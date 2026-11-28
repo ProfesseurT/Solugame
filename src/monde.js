@@ -1895,7 +1895,7 @@ void main() {
       c.font = `italic ${Math.round(H * 0.22)}px Georgia, 'Times New Roman', serif`; c.fillText('de Noël · dégustation au domaine', W / 2, H * 0.79);
       for (const x of [26, W - 26]) { c.beginPath(); c.arc(x, H / 2, 7, 0, Math.PI * 2); c.fill(); } // (les œillets)
     };
-    for (const [dz, r] of [[0.03, 0], [-0.03, Math.PI]]) { const k = atlas.poser(768, 84, banderole, 5.3, 0.52, -90, 4.72, Z + dz, r); (k.copies.length ? k.copies[k.copies.length - 1].g : k.g).userData.plage = PARVIS4.banderole; }
+    for (const [dz, r] of [[0.03, 0], [-0.03, Math.PI]]) { const k = atlas.poser(512, 56, banderole, 5.3, 0.52, -90, 4.72, Z + dz, r); (k.copies.length ? k.copies[k.copies.length - 1].g : k.g).userData.plage = PARVIS4.banderole; }
   }
   /* -- Le hangar ouvert (Teddy, 25/11/2026 : « un gros garage ouvert pour ranger le tracteur, l'enjambeur, un transpalette
      et d'autres machines, derrière le chai, un peu caché mais accessible ») : au nord-est de la cour, derrière le bout du
