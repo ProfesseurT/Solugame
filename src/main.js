@@ -28,7 +28,7 @@ import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule } from '.
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM } from './textes.js';
-import { Paliers } from './qualite.js';
+import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
@@ -60,9 +60,15 @@ const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { r
 const canvas = $('vue');
 let renderer;
 try {
-  // anticrénelage (MSAA) sur ordinateur seulement, et pas sur un écran haute densité : l'image y est déjà calculée en double
-  // résolution, le MSAA quadruplerait encore le travail de la carte graphique pour un gain invisible
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !tactile && (window.devicePixelRatio || 1) < 1.5, stencil: false, powerPreference: 'high-performance' });
+  // Anticrénelage (MSAA 4x). Sur ordinateur, sauf sur un écran haute densité : l'image y est déjà calculée à la densité de
+  // l'écran (des pixels deux fois plus fins), le MSAA quadruplerait le travail de la carte graphique pour un gain invisible.
+  // Sur téléphone, oui, sauf sur un appareil modeste : l'image y est calculée moins fine que l'écran (1,25 à 1,6 fois les
+  // pixels CSS sur un écran à 3), ses marches se voyaient (fils, piquets, bords des toits sur le ciel) ; leurs cartes
+  // graphiques à tuiles résolvent le MSAA dans la tuile, sans mémoire de plus (mesuré sous Chrome, M1, 390 x 844 : environ
+  // 0,8 ms de carte graphique de plus par image aux paliers moyen et faible, un cinquième ; si c'est trop, la résolution
+  // adaptative baisse le ratio, qualite.js). ?aa=1 ou ?aa=0 l'impose (essais : mesurer ce qu'il coûte).
+  const aa = new URLSearchParams(location.search).get('aa');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : (window.devicePixelRatio || 1) < 1.5, stencil: false, powerPreference: 'high-performance' });
 } catch (e) {
   $('erreur').hidden = false;
   throw e;
@@ -1686,7 +1692,19 @@ function nuitA(minutes) {
   if (m >= 380 && m < 450) return 1 - lisse((m - 380) / 70);
   return 1;
 }
-function majNuit() { const n = nuitA(jeu.minutes); if (n !== UNI.uNuit.value) { monde.nuit(n); allumerPhares(lisse((n - 0.15) / 0.5)); } }
+// L'heure dorée (modeles.js : uDore ; monde.js : nuit), de 0 (un jour clair de décembre) à 1 : le matin jusque vers 9 h 30,
+// le ciel s'éclaircit jusqu'à 10 h 30 ; l'après-midi se dore de 14 h 30 à 16 h 50 (en Anjou, le 8 décembre, le soleil se lève
+// vers 8 h 30 et se couche vers 17 h), puis la nuit prend le relais (nuitA). Le départ, à 17 h 40 : dorée.
+function doreA(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  if (m < 570 || m >= 1010) return 1;
+  if (m < 630) return 1 - lisse((m - 570) / 60);
+  return m < 870 ? 0 : lisse((m - 870) / 140);
+}
+function majNuit() {
+  const n = nuitA(jeu.minutes), d = doreA(jeu.minutes);
+  if (n !== UNI.uNuit.value || d !== UNI.uDore.value) { const phares = n !== UNI.uNuit.value; monde.nuit(n, d); if (phares) allumerPhares(lisse((n - 0.15) / 0.5)); }
+}
 // Les phares, la nuit : ceux des voitures de la départementale, et du véhicule qu'on conduit (moteur en marche)
 function phares() {
   const on = UNI.uNuit.value > 0.15;
