@@ -62,7 +62,13 @@ for (const [c, t] of [['#e9ecef', T.crepi], ['#cdd0d3', T.crepi], ['#aaa69e', T.
 // uNuit : 0 en plein jour (la lumière dorée), 1 en pleine nuit (main.js, d'après l'heure ; monde.js : nuit)
 // uLampes : les lampes d'un intérieur qui en dépend (definirInterieur : allumage), de 0 (éteintes, des veilleuses dans
 // les couloirs) à 1 ; chez Solumatic, éteintes quand le bureau est vide (solumatic.js : lumieres)
-export const UNI = { uTemps: { value: 0 }, uLoin: { value: 140 }, uNuit: { value: 0 }, uLampes: { value: 1 } };
+// uDore : la lumière du jour, de 0 (un jour clair de décembre, le soleil bas mais blanc, le ciel bleu pâle) à 1 (l'heure
+// dorée, le matin et à la fin de l'après-midi) ; uCielH, uCielZ : le ciel que reflètent vitres, eau et carrosseries (son
+// horizon, son zénith), d'après l'heure (monde.js : nuit)
+// uHerbe : jusqu'où l'on voit les herbes hautes et les cailloux de la cour (le palier) ; ils rapetissent jusqu'à rien avant
+// (detailler : fondu), au lieu d'apparaître d'un coup par cases de 48 m
+export const UNI = { uTemps: { value: 0 }, uLoin: { value: 140 }, uNuit: { value: 0 }, uLampes: { value: 1 }, uDore: { value: 1 }, uHerbe: { value: 58 },
+  uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) } };
 
 // Bruit tuilable 128 x 128 : R grain fin, G grandes taches, B mouchetis, A plaques
 function bruitTuilable() {
@@ -157,6 +163,9 @@ export function texturePeinte(l, h, peindre, quand) {
 }
 
 const V3 = v => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
+// une couleur écrite en hexadécimal (sRGB), en constante GLSL dans l'espace linéaire où l'on calcule (comme les couleurs
+// des sommets)
+const LIN = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const V2 = v => { const l = Math.hypot(v.x, v.z); return `vec2(${(v.x / l).toFixed(4)}, ${(v.z / l).toFixed(4)})`; };
 
 /* ---------------------------------------------------------------- ambiance commune à toutes les matières
@@ -168,9 +177,12 @@ export const GLSL_BRUME = `
 const vec3 SOLEIL_DIR = ${V3(SOLEIL)};
 // le jour, d'après la couleur de la brume (claire le jour, bleu nuit la nuit) : la lueur du soleil s'éteint avec lui
 float cl_jour(vec3 base) { return smoothstep(0.12, 0.55, max(base.r, max(base.g, base.b))); }
+// la lueur du soleil dans la brume, d'après la brume elle aussi : orangée à l'heure dorée (la brume est chaude), d'un blanc
+// chaud par un jour clair de décembre (la brume est d'un gris bleuté)
+vec3 cl_lueur(vec3 base) { return mix(vec3(1.0, 0.84, 0.64), vec3(1.0, 0.62, 0.3), smoothstep(0.05, 0.5, base.r - base.b)); }
 vec3 cl_brumeLarge(vec3 base, float k) {
   float s = max(k, 0.0), s2 = s * s, s4 = s2 * s2;
-  return base * mix(vec3(0.86, 0.84, 0.98), vec3(1.0), smoothstep(-0.7, 0.2, k)) + vec3(1.0, 0.62, 0.3) * (s4 * s * 0.42 * cl_jour(base));
+  return base * mix(vec3(0.87, 0.87, 0.98), vec3(1.0), smoothstep(-0.7, 0.2, k)) + cl_lueur(base) * (s4 * s * 0.42 * cl_jour(base));
 }
 float cl_halo(float k) {
   float s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
@@ -178,7 +190,7 @@ float cl_halo(float k) {
 }
 vec3 cl_brume(vec3 base, vec3 d) {
   float k = dot(d, SOLEIL_DIR);
-  return cl_brumeLarge(base, k) + vec3(1.0, 0.62, 0.3) * cl_halo(k) * cl_jour(base);
+  return cl_brumeLarge(base, k) + cl_lueur(base) * cl_halo(k) * cl_jour(base);
 }`;
 {
   const C = THREE.ShaderChunk;
@@ -216,9 +228,9 @@ vec3 cl_brume(vec3 base, vec3 d) {
   C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   color = NeutralToneMapping( color );
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-  color = mix( vec3( l ), color, 1.12 );
-  color += vec3( 0.03, 0.012, -0.028 ) * smoothstep( 0.4, 1.0, l );
-  color += vec3( -0.012, -0.002, 0.026 ) * ( 1.0 - smoothstep( 0.02, 0.42, l ) );
+  color = mix( vec3( l ), color, 1.08 );
+  color += vec3( 0.026, 0.011, -0.024 ) * smoothstep( 0.4, 1.0, l );
+  color += vec3( -0.008, -0.002, 0.017 ) * ( 1.0 - smoothstep( 0.02, 0.42, l ) );
   return saturate( color );
 }`);
   // PCF à 4 lectures, interpolées (bord d'ombre adouci sur un texel) au lieu des 17 lectures d'origine
@@ -252,13 +264,16 @@ uniform sampler2D tCailloux;
 uniform float uNuit;
 uniform float uTemps;
 uniform float uLoin;
+uniform float uDore;
+uniform vec3 uCielH;
+uniform vec3 uCielZ;
 varying vec3 vPosM;
 varying float vMat;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 normaleMonde() { return normalize(cross(dFdx(vPosM), dFdy(vPosM))); }
 const vec2 SOLEIL_XZ = ${V2(SOLEIL)}; // vers le soleil, au sol
-// éclat moyen de chaque matière, pour la version allégée au loin
-const float KLOIN[20] = float[20](1.0, 0.92, 0.9, 0.96, 0.94, 1.0, 0.92, 0.88, 0.9, 1.0, 0.9, 1.0, 0.86, 0.96, 1.0, 1.0, 1.0, 0.9, 0.97, 0.84);
+// éclat moyen de chaque matière (celui du détail de près), pour la version allégée au loin
+const float KLOIN[21] = float[21](1.0, 0.92, 0.85, 0.94, 0.94, 0.9, 0.93, 0.88, 0.9, 1.0, 0.87, 0.86, 0.86, 0.96, 1.0, 1.0, 1.0, 0.9, 0.97, 0.84, 0.95);
 // Les bureaux de Solumatic (types 21 à 27) : on ne les voit que dedans, de près (pas de version allégée au loin). Quelques
 // lectures du bruit, pas de boucle ; les joints et l'ossature s'adoucissent avec la distance (fwidth : pas de moiré).
 // (une ligne de largeur w, d : la distance au bord, en mètres)
@@ -310,6 +325,36 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
   }
   return col * k;
 }
+// Les champs au-delà des prés, en décembre (type 13) : des parcelles droites, en lanières de 34 à 70 m sur 52, chacune sa
+// culture (labour brun, blé d'hiver levé, chaume pâle, pré, colza vert sombre, friche), ses sillons ou ses rangs dans un sens
+// ou dans l'autre ; entre elles, une bordure d'herbe plus sombre (une haie basse, un fossé). Calculées ici, d'après la
+// position : leurs bords sont droits (la couleur des sommets, d'un triangle à l'autre, faisait des dents de scie).
+vec3 cl_champ(vec2 p, out float sillon) {
+  vec2 q = p + vec2(37.0, 11.0);
+  float rz = floor(q.y / 52.0), lx = 34.0 + 36.0 * h21(vec2(rz, 9.0)), u = q.x / lx + h21(vec2(rz, 4.0));
+  vec2 c = vec2(floor(u), rz);
+  float t = h21(c), sens = step(0.5, h21(c + 5.0));
+  vec3 col = t < 0.22 ? ${LIN('#6e5a45')} : t < 0.42 ? ${LIN('#7f9150')} : t < 0.56 ? ${LIN('#a39674')} : t < 0.76 ? ${LIN('#7b934d')} : t < 0.88 ? ${LIN('#566f3c')} : ${LIN('#8d8664')};
+  // sillons (labour), rangs (blé, colza), andains (chaume) ; le pré et la friche, rien
+  float pas = t < 0.22 ? 0.9 : t < 0.56 ? 0.35 : t < 0.76 ? 0.0 : t < 0.88 ? 0.5 : 0.0;
+  float v = mix(q.x, q.y, sens), fw = fwidth(v);
+  sillon = pas > 0.0 ? (0.5 + 0.5 * sin(v / pas * 6.2832)) * (1.0 - smoothstep(pas * 0.25, pas * 0.6, fw)) * (t < 0.22 ? 0.16 : 0.08) : 0.0;
+  // la bordure : une bande d'herbe de 1,5 m, adoucie au loin
+  float bx = min(fract(u), 1.0 - fract(u)) * lx, bz = min(fract(q.y / 52.0), 1.0 - fract(q.y / 52.0)) * 52.0, b = min(bx, bz);
+  float fb = fwidth(b);
+  return mix(col, ${LIN('#5f7340')}, 1.0 - smoothstep(1.5 - fb, 1.5 + fb, b));
+}
+// L'empreinte d'un pixel sur la surface, en mètres (posée au début de cl_detail) : un motif plus fin qu'elle (joints,
+// sillons, gravillons) se fond dans sa moyenne au lieu de scintiller ou de faire du moiré au loin.
+float cl_fw = 0.01;
+// un trait (un joint) de demi-largeur w ; d : la distance au trait le plus proche, pas : l'écart entre deux traits (en
+// mètres). Net de près, adouci sur un pixel, sa proportion seule au loin.
+float cl_trait(float d, float w, float pas) {
+  float fw = max(cl_fw, 1e-4);
+  return mix(clamp((w - d) / fw + 0.5, 0.0, 1.0), min(2.0 * w / pas, 1.0), smoothstep(0.25 * pas, pas, fw));
+}
+// ce qui reste d'un motif de taille donnée : 1 de près, 0 quand il ne fait plus que deux ou trois pixels
+float cl_motif(float pas) { return 1.0 - smoothstep(0.2 * pas, 0.7 * pas, cl_fw); }
 vec3 cl_detail(vec3 col) {
   vec3 an = abs(normaleMonde());
   bool sol = an.y > 0.7;
@@ -317,41 +362,72 @@ vec3 cl_detail(vec3 col) {
   int m = int(vMat + 0.5);
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
   if (m >= 21 && m <= 27) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
+  float sillon = 0.0;
+  if (m == 13) col = cl_champ(vPosM.xz, sillon);
+  // l'herbe d'hiver : ses nuances, vert sombre et vert jauni, en grandes taches (les mêmes de près et de loin)
+  if (m == 4) col *= mix(vec3(0.76, 0.88, 0.74), vec3(1.14, 1.06, 0.8), g * 0.7 + texture(tBruit, uv * 0.017 + 0.71).g * 0.3);
+  // la vieille chaussée, le béton : un gris un peu chaud, pas bleu
+  else if (m == 3) col = vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.03, 0.98) * 1.06;
   // fausse occlusion ambiante : le pied de tout ce qui est vertical s'assombrit près du sol
   float pied = sol ? 1.0 : mix(m == 1 ? 0.7 : 0.8, 1.0, smoothstep(0.0, m == 1 ? 1.6 : 1.1, vPosM.y));
-  if (distance(vPosM, cameraPosition) > uLoin) {
-    if (m >= 28) return col * (0.96 + 0.06 * g) * pied; // (Solumatic : types 28 et 29, hors de la table KLOIN)
-    if (m == 4) col *= mix(vec3(0.8, 0.92, 0.73), vec3(1.16, 1.06, 0.8), g);
-    return col * KLOIN[m] * (0.93 + 0.14 * g) * pied;
-  }
+  // Au loin, la version allégée (l'éclat moyen de chaque matière) ; de près, le détail ; entre les deux, sur le dernier
+  // cinquième, l'une se fond dans l'autre (plus de ligne nette à la distance où l'on passe de l'une à l'autre).
+  float dist = distance(vPosM, cameraPosition);
+  vec3 loin = m >= 28 ? col * (0.96 + 0.06 * g) * pied : col * KLOIN[min(m, 20)] * (0.93 + 0.14 * g) * pied; // (Solumatic : 28 et 29, hors de la table)
+  if (dist > uLoin) return loin;
+  vec2 dUV = fwidth(uv);
+  cl_fw = max(dUV.x, dUV.y);
   float f = texture(tBruit, uv * 0.73).r;
   float k = 0.95 + 0.1 * f;
   if (m == 1) {
+    // Le tuffeau en pierre de taille : des assises de 34 cm, des blocs de 52 à 82 cm (leur longueur change d'une assise à
+    // l'autre), des joints fins de mortier ; chaque bloc son ton (plus jaune, plus gris), ses arêtes émoussées (le haut
+    // accroche la lumière, le bas dans l'ombre), les petits trous de la pierre tendre ; par endroits, la patine grise que
+    // la pluie dessine en coulures.
     if (!sol) {
-      float r = floor(uv.y / 0.36), x = uv.x / 0.64 + r * 0.5;
-      vec2 fr = vec2(fract(x), fract(uv.y / 0.36));
-      float joint = max(step(fr.x, 0.035), step(fr.y, 0.06));
-      k *= mix(0.93 + 0.09 * h21(vec2(floor(x), r)), 0.82, joint);
+      float hr = 0.34, r = floor(uv.y / hr), L = 0.52 + 0.3 * h21(vec2(r, 5.0)), x = uv.x / L + h21(vec2(r, 2.0)) * 7.0;
+      vec2 c = vec2(floor(x), r), fr = vec2(fract(x), fract(uv.y / hr));
+      float dx = min(fr.x, 1.0 - fr.x) * L, dy = min(fr.y, 1.0 - fr.y) * hr, mo = cl_motif(hr), t = h21(c);
+      float arete = (fr.y > 0.5 ? 0.05 : -0.07) * (1.0 - smoothstep(0.004, 0.025, dy)) * cl_motif(0.06);
+      float trou = cl_fw < 0.028 ? smoothstep(0.93, 0.985, texture(tBruit, uv * 4.3).b) * cl_motif(0.04) : 0.0; // (de près seulement)
+      k *= (0.95 + mo * (0.1 * (t - 0.5) + arete)) * (1.0 - 0.14 * trou);
+      k = mix(k, 0.84, max(cl_trait(dx, 0.006, L), cl_trait(dy, 0.006, hr)));
+      col *= mix(vec3(1.0), t > 0.7 ? vec3(1.04, 1.01, 0.92) : vec3(0.97, 0.98, 1.0), mo * 0.8);
+      float coule = smoothstep(0.55, 0.78, texture(tBruit, vec2(uv.x * 0.8, uv.y * 0.045) + 0.13).r) * smoothstep(0.3, 0.7, g);
+      col *= 1.0 - coule * vec3(0.12, 0.12, 0.1);
     }
     k *= 0.9 + 0.14 * g;
   } else if (m == 2) {
-    float r = floor(vPosM.y / 0.2), x = (vPosM.x + vPosM.z) / 0.3 + r * 0.5;
-    vec2 fr = vec2(fract(x), fract(vPosM.y / 0.2));
-    k = 0.86 + 0.16 * h21(vec2(floor(x), r)) + 0.06 * f;
-    k *= mix(1.0, 0.72, step(fr.y, 0.12)) * mix(1.0, 0.86, step(fr.x, 0.04));
+    // L'ardoise d'Angers : 22 cm de large, un pureau de 12 cm (9 cm de haut sur un toit à 45 degrés), à joints croisés ;
+    // l'épaisseur du bord de chaque ardoise fait une ligne d'ombre, les joints montants sont fins ; chacune son ton, de
+    // bleu-gris à gris violacé
+    float hr = 0.09, w = 0.22, r = floor(vPosM.y / hr), x = (vPosM.x + vPosM.z) / w + r * 0.5;
+    vec2 c = vec2(floor(x), r);
+    float dy = min(fract(vPosM.y / hr), 1.0 - fract(vPosM.y / hr)) * hr, dx = min(fract(x), 1.0 - fract(x)) * w;
+    float mo = cl_motif(hr), t = h21(c);
+    k = (0.88 + mo * 0.2 * (t - 0.5) + 0.06 * f) * (1.0 - 0.3 * cl_trait(dy, 0.007, hr)) * (1.0 - 0.14 * cl_trait(dx, 0.003, w));
+    col *= mix(vec3(1.0), vec3(0.97, 0.97, 1.05), mo * step(0.6, t));
     k *= 0.9 + 0.16 * g;
   } else if (m == 3) {
-    float s = texture(tBruit, uv * 2.9).b;
-    k = (0.82 + 0.3 * s * s + 0.08 * f) * (0.9 + 0.2 * g);
-    k *= mix(1.0, 0.86, smoothstep(0.62, 0.7, texture(tBruit, uv * 0.11).a));
+    // La vieille chaussée : ses gravillons, des taches d'usure, des reprises rectangulaires (une tranchée rebouchée,
+    // l'enrobé plus noir, son joint de bitume), le faïençage là où elle est la plus usée. Le béton du chai, plus clair, a la
+    // même matière, sans reprises ni faïençage (rt).
+    float s = texture(tBruit, uv * 2.9).b, mo = cl_motif(0.06), rt = 1.0 - smoothstep(0.22, 0.25, col.g);
+    k = (0.84 + 0.28 * mix(0.333, s * s, mo) + 0.08 * f) * (0.9 + 0.2 * g);
+    k *= mix(1.0, 0.92, smoothstep(0.63, 0.7, texture(tBruit, uv * 0.11).a));
+    vec2 pr = uv / vec2(3.3, 1.9), cr = floor(pr), er = min(fract(pr), 1.0 - fract(pr)) * vec2(3.3, 1.9);
+    float rep = step(0.9, h21(cr + 17.0)) * cl_motif(0.6) * rt;
+    k *= 1.0 - rep * (0.14 + 0.25 * cl_trait(min(er.x, er.y), 0.02, 1.9));
+    float nv = texture(tBruit, uv * 0.08 + 0.4).r - 0.5, fis = 1.0 - smoothstep(0.0, 0.004 + fwidth(nv), abs(nv));
+    k *= 1.0 - 0.18 * fis * cl_motif(0.4) * smoothstep(0.66, 0.8, g) * rt;
   } else if (m == 20) {
     float s = texture(tBruit, uv * 2.9).b;
-    k = (0.86 + 0.22 * s * s + 0.06 * f) * (0.96 + 0.06 * g);
+    k = (0.86 + 0.22 * mix(0.333, s * s, cl_motif(0.06)) + 0.06 * f) * (0.96 + 0.06 * g);
   } else if (m == 4) {
+    // l'herbe : le grain des brins de près ; des touffes sèches, paille, çà et là (l'hiver)
     float s = texture(tBruit, uv * 1.7).b;
-    float t2 = texture(tBruit, uv * 0.017 + 0.71).g;
-    col *= mix(vec3(0.78, 0.9, 0.72), vec3(1.2, 1.08, 0.8), g * 0.7 + t2 * 0.3);
-    k = 0.8 + 0.32 * s * f + 0.06;
+    k = 0.8 + 0.32 * mix(0.25, s * f, cl_motif(0.12)) + 0.06;
+    col = mix(col, col * vec3(1.16, 1.0, 0.66), smoothstep(0.66, 0.82, texture(tBruit, uv * 0.13 + 0.2).g) * 0.45);
   } else if (m == 5) {
     // cailloux (tCailloux : 0,9 m de côté) : chaque galet sa teinte et son relief, éclairé du côté du soleil ; le sable
     // entre eux, plus sombre, grenu ; par-dessus, les grandes taches du sol
@@ -360,27 +436,34 @@ vec3 cl_detail(vec3 col) {
     k = mix(0.74 + 0.16 * f, 0.8 + 0.3 * c.r, galet) * (0.78 + 0.44 * c.g) * (1.0 + 0.45 * relief) * (0.92 + 0.12 * g);
     col *= mix(vec3(0.94, 0.97, 1.04), vec3(1.07, 1.0, 0.88), c.g);
   } else if (m == 6) {
-    // terre travaillée : mottes et sillons dans le sens des rangs (axe z)
-    k = 0.8 + 0.24 * texture(tBruit, uv * 2.3).b + 0.06 * sin(vPosM.x * 9.0 + f * 4.0);
+    // la terre des vignes en décembre : mottes et sillons dans le sens des rangs (axe z), les petites pierres blanches du
+    // tuffeau qui affleurent, de l'herbe par endroits
+    float mo = cl_motif(0.7);
+    k = 0.8 + 0.24 * texture(tBruit, uv * 2.3).b + 0.06 * sin(vPosM.x * 9.0 + f * 4.0) * mo;
+    k = mix(k, 1.22, smoothstep(0.4, 0.7, texture(tCailloux, uv / 1.7 + 0.3).r) * 0.4 * cl_motif(0.08));
     col = mix(col, col * vec3(0.92, 1.12, 0.78), smoothstep(0.5, 0.75, g) * 0.8);
   } else if (m == 7) {
-    float id = floor(uv.x / 0.17);
-    k = 0.84 + 0.07 * sin((uv.y + f * 0.4) * 32.0 + h21(vec2(id, 1.0)) * 6.0) + 0.12 * h21(vec2(id, 3.0));
-    k *= mix(1.0, 0.72, step(fract(uv.x / 0.17), 0.07));
+    // planches de 17 cm : le fil, une teinte par planche, le joint
+    float id = floor(uv.x / 0.17), fx = fract(uv.x / 0.17);
+    k = 0.84 + 0.07 * sin((uv.y + f * 0.4) * 32.0 + h21(vec2(id, 1.0)) * 6.0) * cl_motif(0.2) + 0.12 * mix(0.5, h21(vec2(id, 3.0)), cl_motif(0.17));
+    k *= 1.0 - 0.28 * cl_trait(min(fx, 1.0 - fx) * 0.17, 0.006, 0.17);
   } else if (m == 8) {
     float s = texture(tBruit, uv * 1.9).b;
-    k = 0.7 + 0.42 * s * (0.65 + 0.35 * f) + 0.08 * g;
+    k = 0.7 + 0.42 * mix(0.5, s, cl_motif(0.5)) * (0.65 + 0.35 * f) + 0.08 * g;
   } else if (m == 10) {
-    vec2 p = uv / 0.3, c = floor(p), fr = fract(p + vec2(mod(c.y, 2.0) * 0.5, 0.0));
-    float joint = max(step(fr.x, 0.08), step(fract(p.y), 0.08));
-    k = (0.86 + 0.16 * h21(floor(p + vec2(mod(c.y, 2.0) * 0.5, 0.0)))) * mix(1.0, 0.7, joint) * (0.94 + 0.1 * f);
+    // pavés de 30 cm, rangs décalés : chacun son ton, son bord un peu plus sombre, le joint
+    vec2 p = uv / 0.3, c = floor(p), fr = fract(p + vec2(mod(c.y, 2.0) * 0.5, 0.0)), ed = min(fr, 1.0 - fr) * 0.3;
+    float mo = cl_motif(0.3);
+    k = (0.86 + 0.16 * mix(0.5, h21(floor(p + vec2(mod(c.y, 2.0) * 0.5, 0.0))), mo)) * (0.94 + 0.1 * f);
+    k *= 1.0 - 0.07 * (1.0 - smoothstep(0.01, 0.04, min(ed.x, ed.y))) * cl_motif(0.08);
+    k *= 1.0 - 0.3 * max(cl_trait(ed.x, 0.012, 0.3), cl_trait(ed.y, 0.012, 0.3));
   } else if (m == 11) {
     vec2 t = vec2(uTemps * 0.05, uTemps * 0.03);
     k = 0.7 + 0.2 * texture(tBruit, vPosM.xz * 0.3 + t).g + 0.1 * texture(tBruit, vPosM.xz * 0.5 - t.yx).g;
   } else if (m == 12) {
     k = mix(0.7, 1.0, smoothstep(0.25, 0.6, texture(tBruit, uv * 1.3).r));
   } else if (m == 13) {
-    k = 0.9 + 0.06 * sin(dot(vPosM.xz, vec2(0.5, 0.3))) + 0.12 * g;
+    k = (0.92 + 0.12 * g + 0.05 * f) * (1.0 - sillon);
   } else if (m == 16) {
     // peinture lisse, sans grain ; la saleté de la route sur le bas de caisse (d'après la hauteur : elle suit la voiture)
     k = 0.98 + 0.04 * g;
@@ -390,16 +473,18 @@ vec3 cl_detail(vec3 col) {
     // sauf là où il est tombé (plaques), et se salit par endroits
     float hr = 0.27, r = floor(uv.y / hr), lx = 0.32 + 0.3 * h21(vec2(r, 5.0)), xx = uv.x / lx + h21(vec2(r, 2.0)) * 3.0;
     vec2 c = vec2(floor(xx), r), fr = vec2(fract(xx), fract(uv.y / hr)), ed = min(fr, 1.0 - fr) * vec2(lx, hr);
+    float mo = cl_motif(hr);
     // chaque pierre ne remplit pas toute sa case : hauteur et longueur propres, le reste est du mortier et des cales
     float hs = 0.6 + 0.4 * h21(c + 4.0), ws = 0.72 + 0.28 * h21(c + 7.0);
-    float j = max(1.0 - smoothstep(0.01, 0.035, min(ed.x, ed.y) + 0.02 * (f - 0.5)), max(smoothstep(hs - 0.08, hs, fr.y), smoothstep(ws - 0.06, ws, fr.x)) * 0.8);
-    float km = mix((0.8 + 0.28 * h21(c)) * (0.92 + 0.14 * g) * mix(1.0, 0.9, 1.0 - smoothstep(0.0, 0.25, fr.y)), 1.04, j); // le bas de chaque pierre un peu dans l'ombre
-    vec3 cm = mix(col * mix(vec3(1.0), vec3(1.06, 1.0, 0.9), h21(c + 9.0) * 0.6), col * vec3(1.08, 1.06, 1.0), j);
+    float j = max(cl_trait(min(ed.x, ed.y) + 0.02 * (f - 0.5), 0.018, hr), max(smoothstep(hs - 0.08, hs, fr.y), smoothstep(ws - 0.06, ws, fr.x)) * 0.8 * mo);
+    float km = mix((0.8 + 0.28 * mix(0.5, h21(c), mo)) * (0.92 + 0.14 * g) * mix(1.0, 0.9, (1.0 - smoothstep(0.0, 0.25, fr.y)) * mo), 1.04, j); // le bas de chaque pierre un peu dans l'ombre
+    vec3 cm = mix(col * mix(vec3(1.0), vec3(1.06, 1.0, 0.9), h21(c + 9.0) * 0.6 * mo), col * vec3(1.08, 1.06, 1.0), j);
     if (m == 17) { col = cm; k = km * (0.96 + 0.08 * f); }
     else {
-      // l'enduit tombe surtout en pied de mur (l'humidité), par plaques aux bords irréguliers
-      float m0 = texture(tBruit, uv * 0.09 + 0.5).a + 0.24 * (1.0 - smoothstep(0.5, 1.8, vPosM.y)) + 0.12 * (f - 0.5);
-      float tombe = smoothstep(0.8, 0.84, m0) * smoothstep(0.55, 0.75, vPosM.y);
+      // l'enduit tombe surtout en pied de mur (l'humidité), par plaques aux bords irréguliers (deux tailles de bruit : la
+      // lisière n'a plus les marches de la texture)
+      float m0 = texture(tBruit, uv * 0.09 + 0.5).a * 0.72 + texture(tBruit, uv * 0.31 + 0.2).a * 0.28 + 0.24 * (1.0 - smoothstep(0.5, 1.8, vPosM.y)) + 0.1 * (f - 0.5);
+      float tombe = smoothstep(0.765, 0.79, m0) * smoothstep(0.55, 0.75, vPosM.y);
       float ke = (0.95 + 0.08 * g + 0.04 * f) * mix(1.0, 0.9, smoothstep(0.55, 0.8, texture(tBruit, uv * 0.05).g));
       col = mix(col, cm * vec3(0.9, 0.88, 0.84), tombe);
       k = mix(ke, km * 0.95, tombe);
@@ -409,10 +494,10 @@ vec3 cl_detail(vec3 col) {
     vec2 p = uv / vec2(0.16, 0.14);
     float rr = floor(p.y);
     vec2 q = vec2(p.x + mod(rr, 2.0) * 0.5 + h21(vec2(rr, 4.0)) * 0.3, p.y), c = floor(q), fr = fract(q), ed = min(fr, 1.0 - fr);
-    float bord = min(ed.x * 0.16, ed.y * 0.14);
-    k = (0.8 + 0.3 * h21(c)) * mix(0.84, 1.0, smoothstep(0.0, 0.05, bord)) * (0.93 + 0.12 * f) * (0.9 + 0.16 * g);
-    k = mix(k, 0.55, 1.0 - smoothstep(0.006, 0.02, bord));
-    col *= mix(vec3(1.0), vec3(1.05, 0.98, 0.9), h21(c + 3.0));
+    float bord = min(ed.x * 0.16, ed.y * 0.14), mo = cl_motif(0.14);
+    k = (0.8 + 0.3 * mix(0.5, h21(c), mo)) * mix(1.0, mix(0.84, 1.0, smoothstep(0.0, 0.05, bord)), cl_motif(0.06)) * (0.93 + 0.12 * f) * (0.9 + 0.16 * g);
+    k = mix(k, 0.55, cl_trait(bord, 0.01, 0.15));
+    col *= mix(vec3(1.0), vec3(1.05, 0.98, 0.9), h21(c + 3.0) * mo);
   } else if (m == 28) {
     // (Solumatic) l'enduit blanc taloché fin : son grain serré, des nuances douces d'une passe à l'autre ; en pied de mur,
     // les éclaboussures de la pluie, à la lisière irrégulière ; sous la couvertine (le mur fait 4,35 m), des coulures
@@ -429,7 +514,7 @@ vec3 cl_detail(vec3 col) {
     // (Solumatic) le grillage ; le polyester, couché : ses fibres, en nuages (leur opacité est dans GLSL_ALPHA)
     k = sol ? 0.9 + 0.16 * texture(tBruit, uv * 2.3).r * (0.7 + 0.3 * g) : 0.97 + 0.06 * f;
   }
-  return col * k * pied;
+  return mix(col * k * pied, loin, smoothstep(uLoin * 0.8, uLoin, dist));
 }
 // (Solumatic, type 29) debout, le grillage des panneaux rigides : fils verticaux tous les 5,5 cm, horizontaux tous les
 // 20 cm, plus serrés vus de biais, leur moyenne au loin (pas de moiré) ; couché, le polyester ondulé, laiteux
@@ -442,37 +527,50 @@ float cl_translucide(vec3 n, vec3 v) {
   float b = 1.0 / max(abs(dot(n, v)), 0.12), u = abs(n.x) > abs(n.z) ? vPosM.z : vPosM.x;
   return 1.0 - (1.0 - cl_fil(u, 0.055, min(0.006 * b, 0.05))) * (1.0 - cl_fil(vPosM.y, 0.2, 0.008 * min(b, 3.0)));
 }`;
-// Lumières propres : vitres et eau qui reflètent le ciel, fenêtres allumées, réverbères
+// Lumières propres : vitres et eau qui reflètent le ciel (uCielH, uCielZ : celui de l'heure), fenêtres allumées, réverbères.
+// Le jour clair (uDore à 0), les lampes du dehors sont éteintes et presque toutes les fenêtres aussi ; à l'heure dorée (en
+// décembre, le soleil se couche vers 17 h) on allume ; la nuit, tout brille plus fort. Les lampes des intérieurs (le chai,
+// le bureau, l'entrepôt : definirInterieur) restent allumées le jour : cl_lampeJ, rendu après l'éclairage, là où le soleil
+// n'entre pas.
 const GLSL_EMISSIF = `
+float cl_lampeJ = 0.0;
 {
   int me = int(vMat + 0.5);
   if (me == 9 || me == 15) {
     vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
     if (dot(nW, vd) < 0.0) nW = -nW;
     vec3 r = reflect(-vd, nW);
-    vec3 ciel = mix(vec3(1.0, 0.7, 0.48), vec3(0.3, 0.4, 0.7), clamp(r.y * 2.5, 0.0, 1.0)) * mix(1.0, 0.12, uNuit); // la nuit, le ciel reflété s'assombrit
+    vec3 ciel = mix(uCielH, uCielZ, clamp(r.y * 2.5, 0.0, 1.0)) * mix(1.0, 0.12, uNuit); // la nuit, le ciel reflété s'assombrit
     float fr = pow(1.0 - max(dot(nW, vd), 0.0), 3.0);
     totalEmissiveRadiance += ciel * (me == 15 ? 0.06 + 0.3 * fr : 0.16 + 0.55 * fr);
-    if (me == 15) totalEmissiveRadiance += vec3(1.0, 0.58, 0.26) * (0.42 + 0.1 * sin(vPosM.y * 9.0 + vPosM.x * 3.0)) * (1.0 + 0.8 * uNuit); // fenêtres allumées
+    if (me == 15) totalEmissiveRadiance += vec3(1.0, 0.58, 0.26) * (0.42 + 0.1 * sin(vPosM.y * 9.0 + vPosM.x * 3.0)) * (mix(0.12, 1.0, uDore) + 0.8 * uNuit); // fenêtres allumées
   } else if (me == 11) {
     vec2 t = vec2(uTemps * 0.05, uTemps * 0.035), p = vPosM.xz * 0.35;
     float a = texture(tBruit, p + t).g, b = texture(tBruit, p + t + vec2(0.04, 0.0)).g, c = texture(tBruit, p + t + vec2(0.0, 0.04)).g;
     vec3 n = normalize(vec3((a - b) * 3.0, 1.0, (a - c) * 3.0)), vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, n);
-    vec3 ciel = mix(vec3(0.95, 0.62, 0.45), vec3(0.3, 0.4, 0.68), clamp(r.y * 1.6, 0.0, 1.0));
+    vec3 ciel = mix(uCielH * vec3(0.95, 0.9, 0.94), uCielZ, clamp(r.y * 1.6, 0.0, 1.0));
     float fr = 0.1 + 0.6 * pow(1.0 - max(dot(n, vd), 0.0), 5.0);
-    totalEmissiveRadiance += (ciel * fr * 0.45 + vec3(1.0, 0.8, 0.5) * pow(max(dot(r, ${V3(SOLEIL)}), 0.0), 120.0) * 1.2) * mix(1.0, 0.12, uNuit);
+    totalEmissiveRadiance += (ciel * fr * 0.45 + mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.8, 0.5), uDore) * pow(max(dot(r, ${V3(SOLEIL)}), 0.0), 120.0) * 1.2) * mix(1.0, 0.12, uNuit);
   } else if (me == 14) {
-    totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * (1.1 + 1.2 * uNuit); // réverbères : plus vifs la nuit
+    // réverbères et lampes : éteints le jour clair (le verre, à peine), allumés à l'heure dorée, plus vifs la nuit
+    float jl = mix(0.06, 1.1, uDore);
+    cl_lampeJ = 1.1 - jl;
+    totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * (jl + 1.2 * uNuit);
+  } else if (me == 2) {
+    // l'ardoise reflète un peu le ciel en incidence rasante : sous un soleil bas, les toits paraissent argentés
+    vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
+    float c = 1.0 - max(dot(nW, vd), 0.0), c2 = c * c;
+    totalEmissiveRadiance += mix(uCielH, uCielZ, 0.5) * (0.015 + 0.13 * c2 * c2) * mix(1.0, 0.12, uNuit);
   } else if (me == 16) {
     // carrosserie : le vernis reflète le ciel (ou le sol, vers le bas), surtout en incidence rasante, et un petit éclat du soleil
     vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, nW);
-    vec3 ciel = r.y > 0.0 ? mix(vec3(1.0, 0.72, 0.5), vec3(0.34, 0.45, 0.75), clamp(r.y * 2.2, 0.0, 1.0))
+    vec3 ciel = r.y > 0.0 ? mix(uCielH * vec3(1.0, 1.03, 1.04), uCielZ * vec3(1.13, 1.12, 1.07), clamp(r.y * 2.2, 0.0, 1.0))
                           : mix(vec3(0.55, 0.45, 0.34), vec3(0.16, 0.15, 0.13), clamp(-r.y * 5.0, 0.0, 1.0));
     float c = 1.0 - max(dot(nW, vd), 0.0), c2 = c * c;
     float s = max(dot(r, ${V3(SOLEIL)}), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
-    totalEmissiveRadiance += (ciel * (0.035 + 0.42 * c2 * c2 * c) + vec3(1.0, 0.85, 0.6) * (s16 * s16 * 0.55)) * mix(1.0, 0.15, uNuit);
+    totalEmissiveRadiance += (ciel * (0.035 + 0.42 * c2 * c2 * c) + mix(vec3(1.0, 0.95, 0.88), vec3(1.0, 0.85, 0.6), uDore) * (s16 * s16 * 0.55)) * mix(1.0, 0.15, uNuit);
   } else if (me == 29) {
     // (Solumatic) le polyester ondulé : le jour passe au travers, il luit
     if (abs(normaleMonde().y) > 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.5 * (1.0 - 0.9 * uNuit);
@@ -499,12 +597,14 @@ vec3 cl_vent(vec3 w, float t) {
 // Options : vent [amplitude, y bas, y haut, vitesse] (balancement des instances selon la hauteur locale),
 // ventSommets (poids de vent lu dans l'attribut aVent des géométries fusionnées),
 // teinteFeuillage (la couleur d'instance ne teinte que le feuillage), ondule (rangs de vigne irréguliers),
-// transparente (vitre traversée du regard : opacité selon l'angle de vue).
+// transparente (vitre traversée du regard : opacité selon l'angle de vue), adoucir (k : les feuillages arrondis, leur
+// normale lissée à k ; le reste à facettes, comme avec flatShading, sur une matière créée sans flatShading).
 export function detailler(m, typeFixe, o = {}) {
   const attr = typeFixe === undefined, vent = o.vent, vs0 = !vent && attr && o.ventSommets;
   m.onBeforeCompile = sh => {
     sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.uNuit = UNI.uNuit;
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
+    sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.uHerbe = UNI.uHerbe;
     if (vent) sh.uniforms.uVent = { value: new THREE.Vector4(...vent) };
     const poids = vent ? 'float pv = clamp((position.y - uVent.y) / (uVent.z - uVent.y), 0.0, 1.0); pv *= pv * uVent.x; float tv = uTemps * uVent.w;' + (attr ? ' pv *= step(7.5, aMat) * step(aMat, 8.5);' : '')
       : vs0 ? 'float pv = aVent * 0.16; float tv = uTemps * 1.6;' : '';
@@ -516,6 +616,7 @@ uniform float uTemps;
 ${attr ? 'attribute float aMat;' : ''}
 ${vs0 ? 'attribute float aVent;' : ''}
 ${vent ? 'uniform vec4 uVent;' : ''}
+${o.fondu ? 'uniform float uHerbe;' : ''}
 ${GLSL_VENT}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 ${poids ? `{
@@ -536,6 +637,14 @@ ${poids ? `{
   dv = (dv * im) / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
   #endif
   transformed += dv;
+}` : ''}${o.fondu ? `
+{ // (fondu : de 60 % de uHerbe à uHerbe, la touffe rapetisse autour de son pied jusqu'à rien)
+  #ifdef USE_INSTANCING
+  vec3 pied = (modelMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0))).xyz;
+  #else
+  vec3 pied = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #endif
+  transformed *= 1.0 - smoothstep(uHerbe * 0.6, uHerbe, distance(pied.xz, cameraPosition.xz));
 }` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
   { vec4 pm = vec4(transformed, 1.0);
@@ -552,11 +661,20 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (m.flatShading ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL)
+      .replace('#include <common>', '#include <common>\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL)
+      // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
+      // sommet, moyenne de ses faces, mêlée à celle de la facette ; tout le reste à facettes)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (o.adoucir ? `{
+  vec3 nPlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+  if ( vMat > 7.5 && vMat < 8.5 ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, ${o.adoucir.toFixed(2)} ) ); }
+  else normal = nPlat;
+}` : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = cl_detail(diffuseColor.rgb);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''));
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''))
+      // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
+      .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '');
   m.customProgramCacheKey = () => cle;
   return m;
 }
@@ -565,8 +683,11 @@ export const matiere = (type, couleur, parSommet, o) => detailler(new THREE.Mesh
 
 // Une seule matière pour presque tout le décor : couleurs et types portés par les sommets.
 export const MAT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+// Le terrain : la même, éclairée en lissant ses normales (les collines sans facettes).
+export const MAT_SOL = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
 // La même, pour les quartiers du décor qui contiennent des feuillages agités par le vent (attribut aVent).
-export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), undefined, { ventSommets: true });
+// Les houppiers des arbres y sont arrondis (adoucir).
+export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }), undefined, { ventSommets: true, adoucir: 0.72 });
 // Vitres qu'on traverse du regard (cabine du van) : la même matière, transparente, vue des deux côtés, en une passe.
 // Elle reflète le ciel comme les autres vitres et devient plus opaque en incidence rasante. Ne projette pas d'ombre.
 export const MAT_VITRE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { transparente: true });
@@ -780,6 +901,7 @@ export function definirInterieur(boites) {
   const relief = boites.some(b => b.relief) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
+#define CL_INTERIEUR
 vec3 cl_pm = ( vec4( geometryPosition - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
 float cl_dehors = 1.0;
 ${dans.join('\n')}`)

@@ -93,7 +93,8 @@ const HORS_JEU = /Failed to load resource: net::ERR_|AudioContext encountered an
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !HORS_JEU.test(m.text())) erreurs.push(m.type() + ': ' + m.text()); });
 const LENT = Number(process.env.LENT || 1);
 if (LENT > 1) await page.emulateCPUThrottling(LENT);
-await page.goto('file://' + join(root, 'index.html') + (process.env.QUALITE ? '?qualite=' + process.env.QUALITE : ''), { waitUntil: 'load', timeout: 120000 });
+// (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
+await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
 const ev = (f, ...a) => page.evaluate(f, ...a);
 const capture = async nom => { await new Promise(r => setTimeout(r, 250)); await page.screenshot({ path: join(sortie, nom + '.jpg'), type: 'jpeg', quality: 85 }); console.log('capture', join('essais', dossier, nom + '.jpg')); };
@@ -4417,6 +4418,36 @@ if (scenario === 'photo') {
   await capture('personnage');
   await ev(() => { CL.photo(); { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.2, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.teleporter(-30, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; });
   await capture('conduite');
+}
+
+if (scenario === 'rendu') {
+  // Le rendu comparé avant et après un changement de matière, de lumière ou d'anticrénelage : les mêmes points de vue, à
+  // l'heure du départ (17 h 40), à midi, le matin, la nuit ; un mur, une rue, un toit de près ; le chai dedans, le château.
+  // HEURES=17.67,12 : les heures voulues (par défaut 17 h 40 et midi, puis la nuit au bourg).
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const heure = h => ev(h => { const j = CL.jeu; j.minutes = Math.floor(j.minutes / 1440) * 1440 + Math.round(h * 60); CL.step(3); }, h);
+  const sol = (x, z) => ev((x, z) => CL.relief.sol(x, z), x, z);
+  const yC = await sol(-222, -232), yV = await sol(-262, -262), yB = await sol(-262, -250);
+  const vues = {
+    domaine: [-84, 4, -36, -99, 1.5, -58], route: [-20, 3.2, 13, 40, 3, 8], bourg: [10, 3.2, 13, 60, 3, 6],
+    place: [88, 4.5, -30, 82, 3, -66], vignes: [-118, 3, 22, -140, 1, 60],
+    mur: [57.6, 1.7, 5.4, 60.5, 2.6, 1.5], rue: [91, 1.25, 12.5, 99, 0.2, 8.5], toits: [96, 9.5, 24, 118, 5, 4],
+    parvis: [-86.5, 2.2, -44, -79, 0.6, -49], soleil: [-60, 2.2, -20, -135, 25, 35], dessus: [10, 60, 95, -30, 0, -20],
+    chateau: [-222, yC + 4, -232, -280, 38, -285], village: [-262, yV + 1.8, -262, -285, 33, -285], belvedere: [-262, yB + 16, -250, -120, 0, -90],
+  };
+  const heures = (process.env.HEURES || '17.67,12').split(',').map(Number);
+  for (const h of heures) {
+    await heure(h);
+    const suffixe = h === 17.67 ? '' : '-' + String(h).replace('.', 'h');
+    for (const [nom, v] of Object.entries(vues)) { await ev(v => { CL.photo(...v); CL.step(2); }, v); await capture(nom + suffixe); }
+  }
+  await ev(() => { const j = CL.joueur; j.placer(-96, -47, 0.5); CL.step(2); CL.photo(j.pos.x + 1.2, 1.75, j.pos.z + 2.4, j.pos.x, 1.15, j.pos.z); });
+  await capture('personnage');
+  // dans le chai : on y entre à pied (la caméra se pose au fond de la halle)
+  await ev(() => { CL.photo(); CL.teleporter(-72, -48, Math.PI / 2); CL.step(30); });
+  await capture('chai');
+  await heure(21.5);
+  for (const nom of ['bourg', 'place', 'rue', 'domaine']) { await ev(v => { CL.photo(...v); CL.step(2); }, vues[nom]); await capture(nom + '-nuit'); }
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

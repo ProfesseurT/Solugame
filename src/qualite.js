@@ -14,6 +14,9 @@ export const QUALITES = {
   haut: { nom: 'haut', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 2048, boite: 96, ombrePas: 1, herbe: 95, herbeN: 1, vigne: 95, parcelle: 120, brume: [75, 350], loin: 200, tache: 0.36, aniso: 4, persos: 200 },
 };
 const ORDRE_Q = ['faible', 'moyen', 'haut'];
+// un appareil modeste : quatre cœurs ou moins, 2 Go de mémoire ou moins (sur téléphone : le palier faible d'emblée, et pas
+// d'anticrénelage, main.js)
+export const appareilModeste = () => (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
 
 export class Paliers {
   // c : { renderer, scene, camera, monde, tactile, mesures, redimensionner(), regler(q) : réglages propres au jeu (main.js) }
@@ -21,8 +24,7 @@ export class Paliers {
     this.c = c;
     this.dpr = window.devicePixelRatio || 1;
     this.forcee = QUALITES[new URLSearchParams(location.search).get('qualite')] || null;
-    const modeste = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
-    this.q = this.forcee || (c.tactile ? (modeste ? QUALITES.faible : QUALITES.moyen) : QUALITES.haut);
+    this.q = this.forcee || (c.tactile ? (appareilModeste() ? QUALITES.faible : QUALITES.moyen) : QUALITES.haut);
     this.ratio = Math.min(this.dpr, this.q.ratioMax); this.ratioMaxEff = this.ratio;
     c.renderer.setPixelRatio(this.ratio);
     this.pret = false; this.nCompil = 0;
