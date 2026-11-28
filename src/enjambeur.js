@@ -41,7 +41,8 @@ export function enjambeur() {
   const groupe = new THREE.Group();
   const caisse = new THREE.Group(); groupe.add(caisse);
   const CANARD = '#25656e', CANARD_F = '#1c4c53', CREME = '#efe3c6', GRIS = '#3b3d44', FONCE = '#2b2c31', NOIR = '#1e1e22';
-  const ACIER = '#5d6b78', BLANC = '#eef0ec', PEINT = T.carrosserie;
+  const ACIER = '#5d6b78', BLANC = '#eef0ec', PEINT = T.carrosserie, TERREUX = '#4a4641', MOTEUR = '#45443f'; // (le bas des
+  // jambes et les moteurs de roue, un peu de terre des inter-rangs : sobre)
   const at = new Atelier(), atV = new Atelier(), corps = [];
   const peint = (g, c = CANARD) => teinter(g, c, PEINT);
 
@@ -62,8 +63,8 @@ export function enjambeur() {
   for (const s of [1, -1]) {
     corps.push(peint(B(0.13, 1.22, 0.18, CANARD, s * XJ, 1.69, ZR)));
     corps.push(C(0.085, 0.085, 0.34, 8, '#9aa1a8', s * XJ, 0.98, ZR), C(0.1, 0.1, 0.06, 8, GRIS, s * XJ, 1.12, ZR));
-    corps.push(B(0.1, 0.5, 0.14, FONCE, s * XJ, 0.68, ZR));
-    corps.push(C(0.16, 0.16, 0.16, 10, GRIS, s * (XJ + 0.06), R, ZR, 'x'), C(0.09, 0.09, 0.05, 8, FONCE, s * (XJ + 0.16), R, ZR, 'x'));
+    corps.push(B(0.1, 0.5, 0.14, TERREUX, s * XJ, 0.68, ZR));
+    corps.push(C(0.16, 0.16, 0.16, 10, MOTEUR, s * (XJ + 0.06), R, ZR, 'x'), C(0.09, 0.09, 0.05, 8, FONCE, s * (XJ + 0.16), R, ZR, 'x'));
     // le flexible hydraulique du moteur de roue, le long de la jambe
     barre(at, [s * (XJ - 0.08), 2.2, ZR - 0.06], [s * (XJ - 0.08), 0.62, ZR - 0.06], 0.012, NOIR, 0);
     // les garde-boue arrière, tenus par une console sur la jambe
@@ -215,7 +216,7 @@ export function enjambeur() {
   [1, -1].forEach((s, i) => {
     const atJ = new Atelier();
     gardeBoue(atJ, s * (VOIE - XJ), 0, 0, 0.17, 0.6, CANARD, PEINT);
-    const g = [...atJ.geos(), B(0.1, 0.66, 0.14, FONCE, 0, 0.3, 0), C(0.16, 0.16, 0.16, 10, GRIS, s * 0.06, 0, 0, 'x'), B(0.2, 0.05, 0.06, FONCE, s * 0.12, 0.56, 0)];
+    const g = [...atJ.geos(), B(0.1, 0.66, 0.14, TERREUX, 0, 0.3, 0), C(0.16, 0.16, 0.16, 10, MOTEUR, s * 0.06, 0, 0, 'x'), B(0.2, 0.05, 0.06, FONCE, s * 0.12, 0.56, 0)];
     pivots[i].add(fixe(new THREE.Mesh(fusion(g), MAT))); // (sans ombre portée : sous le portique, elle ne se voit pas)
   });
 

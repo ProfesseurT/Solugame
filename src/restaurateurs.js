@@ -67,8 +67,12 @@ export class Restaurateurs {
   get rencontres() { return this.liste.filter(r => r.statut !== 'inconnu'); }
   get signees() { return this.liste.filter(r => r.statut === 'signee'); }
   // pendant ses heures, et pas pendant son coup de feu (repassez). Le jour des portes ouvertes (mission 4), Clémence, le
-  // traiteur, attend avec ses plateaux dès 7 h (mission4.js : attendTraiteur)
-  voulu(r, m) { return heuresOuverture(m) || r.visite !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce')); }
+  // traiteur, attend avec ses plateaux dès 7 h (mission4.js : attendTraiteur) ; venue goûter aux portes ouvertes, elle
+  // n'est pas devant son restaurant en même temps (portes.js : ailleurs)
+  voulu(r, m) {
+    if (r.visite === null && this.j.visiteurs?.ailleurs(r.id)) return false;
+    return heuresOuverture(m) || r.visite !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce'));
+  }
   occupe(r) { const m = mn(this.j.minutes); return r.F.heures.some(([a, b]) => m >= a && m < b); }
   // la fin de son coup de feu en cours (minutes de jeu), et ce qu'on en dit (« 14 h », « 13 h 30 »)
   finCoupDeFeu(r) {

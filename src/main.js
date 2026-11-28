@@ -27,8 +27,8 @@ import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
-import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM } from './textes.js';
-import { Paliers } from './qualite.js';
+import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
+import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
@@ -61,9 +61,15 @@ const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { r
 const canvas = $('vue');
 let renderer;
 try {
-  // anticrénelage (MSAA) sur ordinateur seulement, et pas sur un écran haute densité : l'image y est déjà calculée en double
-  // résolution, le MSAA quadruplerait encore le travail de la carte graphique pour un gain invisible
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !tactile && (window.devicePixelRatio || 1) < 1.5, stencil: false, powerPreference: 'high-performance' });
+  // Anticrénelage (MSAA 4x). Sur ordinateur, sauf sur un écran haute densité : l'image y est déjà calculée à la densité de
+  // l'écran (des pixels deux fois plus fins), le MSAA quadruplerait le travail de la carte graphique pour un gain invisible.
+  // Sur téléphone, oui, sauf sur un appareil modeste : l'image y est calculée moins fine que l'écran (1,25 à 1,6 fois les
+  // pixels CSS sur un écran à 3), ses marches se voyaient (fils, piquets, bords des toits sur le ciel) ; leurs cartes
+  // graphiques à tuiles résolvent le MSAA dans la tuile, sans mémoire de plus (mesuré sous Chrome, M1, 390 x 844 : environ
+  // 0,8 ms de carte graphique de plus par image aux paliers moyen et faible, un cinquième ; si c'est trop, la résolution
+  // adaptative baisse le ratio, qualite.js). ?aa=1 ou ?aa=0 l'impose (essais : mesurer ce qu'il coûte).
+  const aa = new URLSearchParams(location.search).get('aa');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : (window.devicePixelRatio || 1) < 1.5, stencil: false, powerPreference: 'high-performance' });
 } catch (e) {
   $('erreur').hidden = false;
   throw e;
@@ -146,7 +152,8 @@ const parvis = new Parvis({ scene, camera, emettre, cle: jour => {
   const Q = jeu.portes, j = jourDe(jeu.minutes);
   if (jour === 'tournee') return j > 0 ? 'tourneeMatin' : jour;
   if (jour === 'portes') return Q && !Q.invitationsParties ? 'portesAvant' : jour;
-  if (jour === 'portesApres') return Q && Q.jourJ !== null && j > Q.jourJ + 1 ? 'libre' : jour;
+  // (le lendemain de la fête, ou le premier jour où ils reviennent travailler : ils ne travaillent pas le dimanche)
+  if (jour === 'portesApres') { if (!Q || Q.jourJ === null) return jour; let d = Q.jourJ + 1; while (d < Q.jourJ + 5 && !parvis.heures(d * 1440 + 600)) d++; return j > d ? 'libre' : jour; }
   return jour;
 } });
 const tonnellerie = new Tonnellerie({ scene, camera, emettre }); // la tonnellerie de la zone d'activités : le feu, ceux qui y travaillent
@@ -935,7 +942,9 @@ ETQ_ACTION.push(etqPortable, etqPoser, etqCaisse);
 const etqDanser = hud.action(PM.etiquettes.danser); ETQ_ACTION.push(etqDanser);
 const DANSE_J = { s: 0, b: 0, a: 0, d: 0.8, sc: 0, sp: 0, k: 1 };
 let mesJ = -1, danseDite = false;
-const dansable = () => !jeu.dedans && !jeu.auVolant && !joueur.danse && !joueur.service && !gestes.actif && visiteurs.dansable(joueur.pos.x, joueur.pos.z) && !presMaison();
+// (sur la piste, même tout près de la porte de la maison : pendant la soirée, danser passe avant ; la porte ne sert qu'après
+// 21 h, la soirée finie : mission4.js, refusDormir)
+const dansable = () => !jeu.dedans && !jeu.auVolant && !joueur.danse && !joueur.service && !gestes.actif && visiteurs.dansable(joueur.pos.x, joueur.pos.z);
 function danser() {
   ctrl.relacher();
   joueur.danse = DANSE_J; DANSE_J.a = 0; DANSE_J.s = 0; mesJ = -1;
@@ -1002,7 +1011,9 @@ const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehi
 // assistée (AUTOS : une voiture immobile, sans emprise) : on ne leur roule jamais dessus, même en mode WTF
 const ecole = new Ecole({ scene, camera, lieux: L });
 // les visiteurs des portes ouvertes (mission 4, le jour J ; portes.js)
-const visiteurs = new Visiteurs({ jeu, scene, camera, col, hud, son, lieux: L });
+// (les invités qui viennent goûter : Gilles, l'agent municipal ; Hugues Ravenel, le propriétaire du château ; Clémence, le
+// traiteur ; leur apparence d'ailleurs dans le jeu, lue quand la cour se prépare)
+const visiteurs = new Visiteurs({ jeu, scene, camera, col, hud, son, lieux: L, invites: () => ({ gilles: CLIENTS_3D.mairie, hugues: PROPRIO, clemence: restos.get(P4.traiteur)?.F.perso }) });
 jeu.visiteurs = visiteurs;
 const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
 OBSTACLES.push(...ecole.obstacles);
@@ -1324,8 +1335,8 @@ function agir() {
   if (jeu.auVolant) { if (Math.abs(tr.v) < 1.5) descendre(); return; }
   if (verres.servable) { verres.servir(verres.servable); return; }
   if (restos.presentable) { restos.presenter(restos.presentable); return; } // un restaurateur du coin
-  if (presMaison()) { dormir(); return; }
-  if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste
+  if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste (avant la porte de la maison, toute proche)
+  if (presMaison()) { const non = portesOuvertes.refusDormir; if (non) hud.dire(non); else dormir(); return; } // (pas pendant la fête : mission4.js)
   if (chien.caressable(joueur.pos)) { caresser(); return; }
   const v = vehiculeProche();
   if (v) { monter(v); return; }
@@ -1453,7 +1464,7 @@ function guider(dt) {
   hud.guide(ligne);
   // une phrase, une fois par étape et par véhicule voulu : dans un autre véhicule, ou à pied loin de lui
   const cle = (M === mission ? 'm1' : M === traitement ? 'm2' : M === habillage ? 'm3' : 'm4') + ':' + M.etape + ':' + liste.join('+');
-  if (cle !== guideDit && !hud.parle && !tel.ouvert && (jeu.auVolant || dmin > 15)) {
+  if (cle !== guideDit && !hud.parle && !tel.ouvert && !M.attendAnnonce && (jeu.auVolant || dmin > 15)) { // (après l'annonce du jour : mission4.js)
     guideDit = cle;
     hud.dire((jeu.auVolant ? GV.mauvais : GV.pied)(liste.map(g => GV.noms[g]).join(' ou '), raison));
   }
@@ -1688,7 +1699,19 @@ function nuitA(minutes) {
   if (m >= 380 && m < 450) return 1 - lisse((m - 380) / 70);
   return 1;
 }
-function majNuit() { const n = nuitA(jeu.minutes); if (n !== UNI.uNuit.value) { monde.nuit(n); allumerPhares(lisse((n - 0.15) / 0.5)); } }
+// L'heure dorée (modeles.js : uDore ; monde.js : nuit), de 0 (un jour clair de décembre) à 1 : le matin jusque vers 9 h 30,
+// le ciel s'éclaircit jusqu'à 10 h 30 ; l'après-midi se dore de 14 h 30 à 16 h 50 (en Anjou, le 8 décembre, le soleil se lève
+// vers 8 h 30 et se couche vers 17 h), puis la nuit prend le relais (nuitA). Le départ, à 17 h 40 : dorée.
+function doreA(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  if (m < 570 || m >= 1010) return 1;
+  if (m < 630) return 1 - lisse((m - 570) / 60);
+  return m < 870 ? 0 : lisse((m - 870) / 140);
+}
+function majNuit() {
+  const n = nuitA(jeu.minutes), d = doreA(jeu.minutes);
+  if (n !== UNI.uNuit.value || d !== UNI.uDore.value) { const phares = n !== UNI.uNuit.value; monde.nuit(n, d); if (phares) allumerPhares(lisse((n - 0.15) / 0.5)); }
+}
 // Les phares, la nuit : ceux des voitures de la départementale, et du véhicule qu'on conduit (moteur en marche)
 function phares() {
   const on = UNI.uNuit.value > 0.15;
@@ -1820,6 +1843,7 @@ function dormir() {
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
 const HAUT_MONTER = { van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75 }; // hauteur de l'étiquette « Monter » (le tracteur : 3,6 m)
+let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquoi on ne va pas dormir, dit une fois)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
   if (cible) {
@@ -1852,12 +1876,16 @@ function reperes(dt, ego, cible) {
   const pr = restos.presentable;
   if (pr) hud.libeller(etqPresenter, restos.libelle(pr));
   hud.placer(etqPresenter, pr ? pr.p.pos.x : 0, pr ? pr.p.pos.y + 2.5 : 0, pr ? pr.p.pos.z : 0, !!pr);
-  // devant la porte de la maison du domaine : rentrer dormir
-  const dodo = !pcPres && !servable && !pr && !tel.ouvert && !joueur.service && !gestes.actif && presMaison();
-  hud.placer(etqDormir, L.maison.x, 2.6, L.maison.z - 0.4, dodo);
-  // la soirée des portes ouvertes : sur la piste, « Danser » (au-dessus de soi)
-  const dz = !dodo && !pcPres && !servable && !pr && !tel.ouvert && dansable();
+  // la soirée des portes ouvertes : sur la piste, « Danser » (au-dessus de soi) ; avant « Rentrer dormir », la porte est
+  // tout près de la piste
+  const dz = !pcPres && !servable && !pr && !tel.ouvert && dansable();
   hud.placer(etqDanser, joueur.pos.x, joueur.pos.y + 2.3, joueur.pos.z, dz);
+  // devant la porte de la maison du domaine : rentrer dormir (pas pendant la fête : mission4.js, refusDormir ; devant la
+  // porte, une phrase dit pourquoi, une fois en arrivant)
+  const pm = !dz && !pcPres && !servable && !pr && !tel.ouvert && !joueur.service && !gestes.actif && presMaison(), non = pm && portesOuvertes.refusDormir;
+  const dodo = pm && !non;
+  if (non && !nonDit) { nonDit = true; hud.dire(non); } else if (!pm) nonDit = false;
+  hud.placer(etqDormir, L.maison.x, 2.6, L.maison.z - 0.4, dodo);
   // le chien, tout près, à pied : le caresser (avant de monter dans un véhicule)
   const caresse = !dodo && !dz && !pcPres && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
@@ -2032,7 +2060,7 @@ function avantRendu(ego) {
 // recalculées par image : au bourg 2 250 -> 1 310, sur la place 2 250 -> 1 360, au domaine 2 270 -> 680, au château
 // 3 140 -> 1 220.
 // Un personnage hors du champ de la caméra et à plus de 32 m (sans ombre portée) n'a pas besoin de ses os : ni recalculés
-// ici, ni posés par pieton.js (lod.js : horsVue ; son temps s'accumule, il est reposé en revenant dans le champ, 2 m avant
+// ici, ni posés par pieton.js (lod.js : horsVue ; il est reposé d'un coup, comme placé, en revenant dans le champ, 2 m avant
 // le bord de l'image). Au volant d'un véhicule (son parent bouge), il suit toujours.
 {
   const MAJ0 = THREE.Object3D.prototype.updateMatrixWorld;
@@ -2145,7 +2173,7 @@ for (const b of document.querySelectorAll('.perso')) {
   b.addEventListener('click', () => jeu.changerHeros(b.dataset.h + (choixHeros.endsWith('2') ? '2' : '')));
 }
 // Jouer : la mission 1 ; ou directement la mission 2 ou la 3 (la tournée prend un bon quart d'heure)
-function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', ou 'reprendre' (la partie enregistrée)
+function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse' (la caisse des portes ouvertes, rejouée), ou 'reprendre' (la partie enregistrée)
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
@@ -2156,6 +2184,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', ou 'repr
   etat = 'jeu';
   cam.yaw = joueur.h; cam.pret = false;
   if (m === 'reprendre') reprendrePartie(SAUVE.partie);
+  else if (m === 'caisse') rejouerCaisse();
   else if (m === 'traitement') { lendemain(); mission2 = false; jeu.minutes = 1440 + 420; horloge(0); traitement.demarrer(); } // le lendemain d'une tournée faite, 7 h
   else if (m === 'habillage') { surlendemain(); mission3 = false; jeu.minutes = 2 * 1440 + 420; horloge(0); habillage.demarrer(); } // le jour d'après, 7 h
   else if (m === 'portes') { jourPortes(); mission4 = false; jeu.minutes = 3 * 1440 + 420; horloge(0); portesOuvertes.demarrer(); voirPortes(); } // le lendemain de l'habillage, 7 h
@@ -2245,6 +2274,15 @@ function reprendrePartie(P) {
   joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false;
   hud.banniere(MISSIONS.reprise, MISSIONS.enCours[libelle(P)], 3);
 }
+// La caisse des portes ouvertes, rejouée seule (la mission 4 gagnée ; l'app Missions, l'accueil) : une partie faite au jour
+// J, 10 h, tout installé, de nouvelles commandes (mission4.js : partieCaisse), reprise comme une partie enregistrée ; les
+// portes ouvrent, les clients arrivent ; on est au domaine, la caisse à quelques pas
+function rejouerCaisse() {
+  const { minutes, etat } = portesOuvertes.partieCaisse();
+  reprendrePartie({ mission: 'portes', minutes, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } });
+  hud.vider(); hud.banniere(...PM.bannieres.rejouerCaisse(dateJeu(portesOuvertes.jourJ)), 4);
+  hud.dire([...PM.dialogues.rejouerCaisse, ...PM.dialogues.caisse]);
+}
 // ce qu'on dit de la partie enregistrée (à l'accueil, à la reprise) : la mission, ou rentrer dormir, ou tout est gagné
 const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo1' : P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
   : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission);
@@ -2261,6 +2299,10 @@ const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo
     const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C.n;
     d.replaceChildren(n, C.jour, document.createElement('br'), C.mois);
     b.querySelector('.mi-t').textContent = M4.titre; b.querySelector('.mi-app').textContent = C.app; b.querySelector('.mi-v').textContent = C.apres;
+    // (la mission gagnée : « Rejouer la caisse », sous la carte, et le meilleur service : missionsAccueil)
+    const k = document.createElement('button'); k.className = 'mi-caisse'; k.id = 'mi-caisse'; k.hidden = true; k.textContent = MISSIONS.caisse.bouton;
+    const rec = document.createElement('small'); rec.className = 'mi-rec'; rec.id = 'mi-rec'; rec.hidden = true;
+    li.classList.add('mi-li4'); li.append(k, rec);
     ol.appendChild(li);
     ol.setAttribute('aria-label', C.aria);
     ol.style.gridTemplateColumns = 'repeat(auto-fit,minmax(122px,1fr))'; ol.style.width = 'min(100%,640px)';
@@ -2279,11 +2321,23 @@ function missionsAccueil() {
     b.classList.toggle('verrou', !ok); b.classList.toggle('gagnee', g); b.classList.toggle('suivante', ok && !g && !reprise && M.id === aJouer);
     b.setAttribute('aria-label', `${M.n}, ${M.titre} : ${g ? 'gagnée, à rejouer' : ok ? 'à jouer' : `fermée, elle s'ouvre quand la ${MISSIONS.liste[i - 1].n.toLowerCase()} est gagnée`}`);
   }
+  // la caisse rejouée : la mission 4 gagnée ; le meilleur service de l'appareil (sauvegarde.js : caisse)
+  const kc = $('mi-caisse'), rc = $('mi-rec'), best = meilleurService();
+  if (kc) { kc.hidden = !G.portes; rc.hidden = !G.portes || !best; rc.textContent = best || ''; }
   const M = MISSIONS.liste[IDS.indexOf(aJouer)];
   $('jouer-t').textContent = reprise ? 'Continuer' : 'Jouer';
   $('jouer-s').textContent = reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} · ${M.titre}`;
 }
+// le meilleur service à la caisse, en une ligne (« Meilleur service : médaille d'argent, 1 correction, 4 min 12 s »), ou ''
+function meilleurService() {
+  const m = SAUVE.caisse.meilleur, K = PORTES_ORDI.caisse.bilan;
+  if (!m) return '';
+  const t = m.temps < 60 ? `${m.temps} s` : `${Math.floor(m.temps / 60)} min ${String(m.temps % 60).padStart(2, '0')} s`;
+  return MISSIONS.caisse.meilleur(K.medailles[m.medaille].toLowerCase(), m.corrections, t);
+}
+jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
 $('jouer').addEventListener('click', () => lancer(SAUVE.partie?.etat ? 'reprendre' : aJouer));
+$('mi-caisse')?.addEventListener('click', () => lancer('caisse'));
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) lancer(b.dataset.m); });
 $('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)

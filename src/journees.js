@@ -95,6 +95,8 @@ export class Journees {
     const jt = dateJeu(this.jourTournee, 'semaine');
     return {
       jour: this.jour, fini: false, apres: c.apres, fin: c.fin, objectif: m => this.objectif(m),
+      // (au château, le bon signé : les flyers et l'affiche, au propriétaire ; mission.js : apresId)
+      objectifApres: x => (x && x.id === 'chateau' ? JX.objectifs.flyers : null),
       clients: JX.livraisons.clients.map(x => ({ ...x, note: typeof x.note === 'function' ? x.note(jt) : x.note, livre: JX.dialogues.livre(x) })),
     };
   }

@@ -6,7 +6,8 @@
 // clients dans Vitisoft, Brevo envoie l'email ou le SMS personnalisé » ; la sélection part vers Brevo, qui compose à
 // partir d'un modèle et envoie ; Brevo récupère les données dans le CRM de Vitisoft, sans export ni import ; statistiques
 // d'ouverture et de clics. Quatre écrans : l'invitation par email (le modèle des portes ouvertes, au prénom de chacun, la
-// mention sanitaire, la désinscription), le SMS (STOP), les relances automatiques (Automatisations), le merci.
+// mention sanitaire, la désinscription), le SMS (la mention sanitaire, STOP ; le nombre de SMS par contact : nSms), les
+// relances automatiques (Automatisations), le merci (aux clients passés en caisse dont on a l'adresse e-mail).
 // L'état est celui de la mission (mission4.js : campagne, envoyerEmail, envoyerSms, activerRelances, stats,
 // envoyerMerci) ; textes.js PORTES (les messages) et PORTES_ORDI (ce que dit le jeu, les contacts fictifs).
 import { PORTES as P, PORTES_ORDI as O } from './textes.js';
@@ -14,6 +15,14 @@ import { son } from './audio.js';
 import { esc, dateJeu } from './outils.js';
 
 const pct = x => Math.round(x * 100) + ' %';
+// Le nombre de SMS d'un message (le codage des SMS, pas Brevo) : en alphabet GSM, un seul jusqu'à 160 caractères, puis 153
+// par SMS (deux caractères pour ceux de l'extension) ; un seul caractère hors de cet alphabet (« ë », « ê »...) : 70, puis 67
+const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà', GSM_X = '^{}\\[~]|€';
+export function nSms(t) {
+  let n = 0;
+  for (const c of t) { if (GSM.includes(c)) n++; else if (GSM_X.includes(c)) n += 2; else return t.length <= 70 ? 1 : Math.ceil(t.length / 67); }
+  return n <= 160 ? 1 : Math.ceil(n / 153);
+}
 
 export class Brevo {
   constructor(pc) {
@@ -30,7 +39,8 @@ export class Brevo {
   montrer(onglet) { this.onglet = onglet || this.voulu || this.onglet; if (this.onglet === 'merci' && !this.avecMerci) this.onglet = 'email'; this.vu(); }
   // le merci ouvert : la mission attend maintenant qu'on l'envoie d'ici (pc.js : aFaire)
   vu() { if (this.onglet === 'merci') this.pc.merciVu = true; }
-  perso(s, prenom) { return s.replaceAll('{prenom}', prenom).replaceAll('{date}', this.pc.dateJ); }
+  // la personnalisation : le prénom, la date du jour J ; {passe} accordé au contact c (sa civilité)
+  perso(s, prenom, c = null) { return s.replaceAll('{prenom}', prenom).replaceAll('{date}', this.pc.dateJ).replaceAll('{passe}', c && c.civ === 'Madame' ? 'passée' : 'passé'); }
 
   action(a) {
     const P4 = this.P4, [nom, x] = a;
@@ -38,7 +48,7 @@ export class Brevo {
       case 'bv-onglet': this.onglet = x; this.vu(); return;
       case 'bv-contact': this.k = (this.k + 1) % O.contacts.filter(c => c.email).length; return;
       case 'bv-email': if (P4.envoyerEmail()) { son.jouer('envoye'); this.pc.toast(O.brevo.emailParti(P.selection.email)); } return;
-      case 'bv-sms': if (P4.envoyerSms()) { son.jouer('envoye'); this.pc.toast(O.brevo.smsParti(P.selection.sms)); } return;
+      case 'bv-sms': if (P4.envoyerSms()) { son.jouer('envoye'); this.pc.toast(O.brevo.smsParti(P.selection.sms, nSms(this.perso(P.sms, '')))); } return;
       case 'bv-relances':
         if (!P4.campagne.email) { son.jouer('erreur'); this.pc.toast(O.brevo.relancesSansEmail); return; }
         if (P4.activerRelances()) { son.jouer('succes'); this.pc.toast(O.brevo.relancesActives); } return;
@@ -53,7 +63,7 @@ export class Brevo {
     let t = '';
     if (f.app !== 'brevo') t = f.quoi === 'courrier' || f.quoi === 'routage' ? B.versCourrier : f.quoi === 'stats' || f.quoi === 'merci' ? B.versStats : B.versVitisoft;
     else if (f.quoi !== this.onglet) t = B.onglet[f.quoi];
-    else t = B.consigne[f.quoi](f.quoi === 'merci' ? this.P4.stats.destinataires : 0);
+    else t = B.consigne[f.quoi](f.quoi === 'merci' ? this.P4.stats.destinataires : f.quoi === 'sms' ? nSms(this.perso(P.sms, '')) : 0);
     return t ? `<p class="consigne bv-consigne">${esc(t)}</p>` : '';
   }
 
@@ -76,8 +86,8 @@ export class Brevo {
     return `<div class="bv-pied">${fait ? `<p class="bv-fait">${esc(txt)}</p>` : `<button class="bv-bt${guide}" data-a="${cle}">${attente}</button>`}</div>`;
   }
   // l'aperçu d'un email : le modèle, au prénom d'un contact de la liste
-  apercu(m, prenom, cta) {
-    return `<article class="bv-mail"><header>${esc(P.domaine)}</header><h4>${esc(m.titre)}</h4>${m.corps.map(p => `<p>${esc(this.perso(p, prenom))}</p>`).join('')}
+  apercu(m, prenom, cta, c = null) {
+    return `<article class="bv-mail"><header>${esc(P.domaine)}</header><h4>${esc(m.titre)}</h4>${m.corps.map(p => `<p>${esc(this.perso(p, prenom, c))}</p>`).join('')}
       ${cta ? `<span class="bv-cta">${esc(cta)}</span>` : ''}<footer><p class="bv-evin">${esc(P.email.mention)}</p><p>${esc(O.brevo.pied)} <u>${esc(P.email.desinscription)}</u></p></footer></article>`;
   }
   email() {
@@ -91,11 +101,11 @@ export class Brevo {
       ${this.bouton('bv-email', fait, O.brevo.emailParti(P.selection.email))}`;
   }
   sms() {
-    const fait = this.P4.campagne.sms, txt = this.perso(P.sms, '');
+    const fait = this.P4.campagne.sms, txt = this.perso(P.sms, ''), k = nSms(txt);
     return `<div class="bv-titre"><h3>${esc(O.brevo.invitationSms)}</h3>${this.statut(fait)}</div>
-      ${this.champs([['Expéditeur', esc(O.brevo.expSms)], ['Destinataires', esc(O.brevo.destSms(P.selection.sms))], ['Message', `${esc(txt)}<small class="bv-car">${txt.length} caractères</small>`]])}
+      ${this.champs([['Expéditeur', esc(O.brevo.expSms)], ['Destinataires', esc(O.brevo.destSms(P.selection.sms, k))], ['Message', `${esc(txt)}<small class="bv-car">${txt.length} caractères · ${k} SMS</small>`]])}
       <div class="bv-tel"><div class="bv-ecran"><small>${esc(O.brevo.expSms)}</small><p class="bv-bulle">${esc(txt)}</p></div></div>
-      ${this.bouton('bv-sms', fait, O.brevo.smsParti(P.selection.sms))}`;
+      ${this.bouton('bv-sms', fait, O.brevo.smsParti(P.selection.sms, k))}`;
   }
   // les relances automatiques : un scénario qui part de l'invitation envoyée (Automatisations)
   relances() {
@@ -108,12 +118,13 @@ export class Brevo {
     return `<div class="bv-titre"><h3>${esc(O.brevo.relances)}</h3>${this.statut(C.relances, 'Active')}</div>
       <p class="bv-depart">${esc(O.brevo.declencheur(P.selection.email))}</p><ol class="bv-flux">${etapes}</ol>${pied}`;
   }
-  // le merci, par mail, à ceux qui sont passés (les invités venus, les nouveaux clients qui ont pris leur ticket par mail)
+  // le merci, par mail, aux clients passés en caisse dont on a l'adresse e-mail (ceux du fichier qui en ont une, les
+  // nouveaux qui l'ont donnée pour leur ticket par mail) ; l'aperçu : Anne Martin, la première cliente de la caisse
   merci() {
     const P4 = this.P4, n = P4.stats.destinataires, c = O.contacts[0];
     return `<div class="bv-titre"><h3>${esc(O.brevo.merci)}</h3>${this.statut(P4.merci)}</div>
       ${this.champs([['Expéditeur', esc(P.domaine)], ['Destinataires', esc(O.brevo.destMerci(n))], ['Objet', esc(P.merci.objet)], ['Modèle', esc(O.brevo.modeleMerci)]])}
-      <div class="bv-apercu"><p class="bv-pour">Aperçu pour <b>${esc(c.prenom + ' ' + c.nom)}</b></p>${this.apercu({ titre: O.brevo.titreMerci, corps: P.merci.corps }, c.prenom, '')}</div>
+      <div class="bv-apercu"><p class="bv-pour">Aperçu pour <b>${esc(c.prenom + ' ' + c.nom)}</b></p>${this.apercu({ titre: O.brevo.titreMerci, corps: P.merci.corps }, c.prenom, '', c)}</div>
       ${this.bouton('bv-merci', P4.merci, O.brevo.merciParti(n))}`;
   }
 }

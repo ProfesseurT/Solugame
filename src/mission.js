@@ -56,6 +56,7 @@ export class Mission {
     this.vehProspect = null; // le véhicule dont on est descendu chez le prospect (on y remonte après)
     this.attenteCheque = false; this.drm = 'a_faire'; // a_faire, calcul, faite
     this.appelEnCours = null; this.attenteBL = null; this.message = NOTIFS.matin;
+    this.apresId = null; // (un autre jour, mission 4 : le client livré, ce qui se passe après le bon signé, au château les flyers)
     this.tour = [];     // la tournée lancée : les arrêts qui restent, dans l'ordre (le premier est le prochain)
     this.places = {};   // genre du véhicule -> les 18 cartons qu'il peut porter (colonne i / 3) -> id du client
     this.palette = [];  // les piles de la palette du chai (main.js) : { client, n, groupe }, montrées une fois signées
@@ -300,6 +301,8 @@ export class Mission {
     if (e === 'pc') return this.toutFait ? OBJECTIFS.pcFini : OBJECTIFS.pc(this.tachesFaites);
     if (e === 'chargement') return OBJECTIFS.chai;
     if (this.attenteBL) { const c = this.client(this.attenteBL); return this.blPret ? OBJECTIFS.bl(c.du) : OBJECTIFS.livrer(c.du); }
+    // (un autre jour, mission 4 : le bon signé au château, les flyers et l'affiche ; journees.js)
+    if (this.apresId && this.jour && this.jour.objectifApres) { const t = this.jour.objectifApres(this.client(this.apresId)); if (t) return t; }
     if (this.attenteCheque) return OBJECTIFS.cheque(r.du);
     if (p.statut === 'visite' || p.statut === 'deguste') return OBJECTIFS.deguster(p.du);
     // pendant la saisie d'une commande (téléphone, ou le bureau sur le portable) : la quantité dite au téléphone
@@ -620,8 +623,8 @@ export class Mission {
     son.jouer('carton');
     j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
     // (un autre jour, mission 4 : au château, les flyers et l'affiche avant de repartir ; main.js s'en charge, puis fini)
-    const veh = c.veh, fini = () => { this.arretFait(id); j.remonter(veh); }; // on retourne au volant
-    if (this.jour && this.jour.apres && this.jour.apres(c, fini)) return;
+    const veh = c.veh, fini = () => { this.apresId = null; this.arretFait(id); j.remonter(veh); }; // on retourne au volant
+    if (this.jour && this.jour.apres && this.jour.apres(c, fini)) { this.apresId = id; return; }
     fini();
   }
 

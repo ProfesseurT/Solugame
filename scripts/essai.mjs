@@ -53,17 +53,28 @@
 //   velo      le vélo du joueur : prendre un vélo garé, le chèque à vélo, pédaler, tourner, freiner, descendre, le reprendre,
 //             un vélo couché poussé par le van, la conduite assistée pas bloquée, emprunter le vélo d'un cycliste, la nuit
 //   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (la cour rangée, tracteur, mairie,
-//             installation meuble par meuble, banderole), le traiteur, le portable, la caisse avec les visiteurs, Marc, la
-//             dégustation, la carte de fin, les statistiques pour demain, le lendemain
+//             installation meuble par meuble, banderole ; pas de lit tant que la cour n'est pas prête), le jour J (l'annonce
+//             avant le véhicule ; pas de lit pendant la fête), le traiteur, le portable, la caisse avec les visiteurs, Marc,
+//             la dégustation, la carte de fin, les statistiques pour demain, le lendemain
 //   lendemain la veille (comme portes), le jour J abrégé, puis le lendemain : le parvis revenu, le matériel sur la remorque,
-//             les statistiques au bureau du chai, le merci, le matériel rendu à la mairie pièce par pièce, bouclé ; la
-//             sauvegarde et la reprise (le lendemain, une vieille partie au supplément du jour J)
-//   portesordi les écrans de l'ordinateur de la mission 4 : ciblage guidé, Brevo, courrier, relances, caisse, statistiques
-//   visiteurs les visiteurs des portes ouvertes : la cour, la file de la caisse, la dégustation, la fermeture
-//   soiree    la soirée des portes ouvertes : à table (de vraies places), un verre servi à table, la carte de fin et le temps
-//             qui saute, le bal (guirlandes, danseurs, le joueur qui danse), la fermeture, les voitures qui repartent
+//             Marc après l'annonce du jour (les chiffres d'abord), ses tickets jusqu'à 21 h, les statistiques au bureau du
+//             chai (dont ceux de Marc), le merci, le matériel rendu à la mairie pièce par pièce, bouclé ; le lundi, le
+//             parvis parle encore de la fête ; la sauvegarde et la reprise (le lendemain, une vieille partie au supplément
+//             du jour J)
+//   portesordi les écrans de l'ordinateur de la mission 4 : ciblage guidé, Brevo (le SMS, sa mention sanitaire, 2 SMS),
+//             courrier, relances, caisse (la fiche du client au comptoir, « Ticket N° TK-... », les ventes du jour HT
+//             produit par produit), statistiques (rien que des tickets), le merci aux clients passés en caisse
+//   visiteurs les visiteurs des portes ouvertes : la cour, la file de la caisse (pas de buffet sans les plateaux), la
+//             dégustation, la fermeture
+//   soiree    la soirée des portes ouvertes : à table (de vraies places), les invités venus goûter (Gilles, Hugues Ravenel,
+//             Clémence), un verre servi à table, la carte de fin et le temps qui saute, le bal (guirlandes, danseurs, le
+//             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), la fermeture, les voitures
+//             qui repartent
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
+//   rejouercaisse la caisse des portes ouvertes rejouée seule, la mission 4 gagnée : « Rejouer la caisse » et le meilleur
+//             service sur l'accueil et dans l'app Missions ; le jour J à 10 h, tout installé, un nouveau tirage ; les dix
+//             clients, le bilan, Marc ; rejouée depuis le téléphone (la page rechargée)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -93,7 +104,8 @@ const HORS_JEU = /Failed to load resource: net::ERR_|AudioContext encountered an
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !HORS_JEU.test(m.text())) erreurs.push(m.type() + ': ' + m.text()); });
 const LENT = Number(process.env.LENT || 1);
 if (LENT > 1) await page.emulateCPUThrottling(LENT);
-await page.goto('file://' + join(root, 'index.html') + (process.env.QUALITE ? '?qualite=' + process.env.QUALITE : ''), { waitUntil: 'load', timeout: 120000 });
+// (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
+await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
 const ev = (f, ...a) => page.evaluate(f, ...a);
 const capture = async nom => { await new Promise(r => setTimeout(r, 250)); await page.screenshot({ path: join(sortie, nom + '.jpg'), type: 'jpeg', quality: 85 }); console.log('capture', join('essais', dossier, nom + '.jpg')); };
@@ -348,7 +360,7 @@ if (scenario === 'aides') {
     J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
     // la Cave du Pressoir : pendant la saisie, l'objectif donne la quantité ; commande signée puis chargée
     T.ouvrir('bureau'); appeler('cave');
-    log.push(['pendant la saisie : « saisissez 6 cartons »', objectif().includes('saisissez 6 cartons')]);
+    log.push([`pendant la saisie : « ${objectif()} »`, objectif() === 'Commande de la Cave du Pressoir : saisissez 6 cartons']);
     saisir(6); T.fermer(); CL.step(12 * 60);
     { const p = CL.vehicule('tracteur').p.pos; J.joueur.placer(p.x + 2.4, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste();
     auChai();
@@ -886,6 +898,14 @@ if (scenario === 'habillage') {
   // la zone d'activités ; on dételle ; Julien rentre les six palox au chariot élévateur ; on rentre dormir ; le message
   // de l'imprimerie (photo, lien de la fiche) ; on va reprendre la remorque, Julien attelle ; on la ramène au chai, on la
   // dételle ; la carte de fin
+  // (Marc tutoie, dans tout le jeu : un salarié du domaine, qui travaille avec nous ; ses répliques des missions 3 et 4)
+  {
+    const T = await import(new URL('../src/textes.js', import.meta.url)), l = [];
+    const voir = o => { if (Array.isArray(o)) o.forEach(voir); else if (o && typeof o === 'object') { if (o.qui === 'Marc' && typeof o.txt === 'string') l.push(o.txt); else Object.values(o).forEach(voir); } else if (typeof o === 'function') { for (const a of [[true], [false], ['x', 'y']]) { try { voir(o(...a)); } catch (_) { /* (une réplique qui veut autre chose) */ } } } };
+    voir(T.HABILLAGE); voir(T.PORTES_MISSION);
+    const vous = l.filter(t => /\b(vous|votre|vos|Venez|Arrêtez|Reculez|Laissez|Prenez)\b/.test(t));
+    ok(l.length >= 25 && !vous.length, `Marc tutoie, en mission 3 comme en mission 4 (${l.length} répliques${vous.length ? ' ; au vous : ' + vous.join(' / ') : ''})`);
+  }
   const r = await ev(async () => {
     const J = CL.jeu, H = CL.habillage, R = J.remorque, tel = J.tel, L = J.lieux, log = [];
     const obj = () => document.querySelector('#objectif')?.textContent || '', toast = () => document.querySelector('#app .ph-toast')?.textContent || '', app = () => document.querySelector('#app').textContent;
@@ -1770,7 +1790,7 @@ if (scenario === 'diversite') {
   ok(r.aines / r.n > 0.12 && r.jeunes / r.n > 0.12 && r.voutes >= 3 && r.cannes >= 1 && r.gris >= 8, 'des jeunes et des aînés (' + r.gris + ' aux cheveux gris ou blancs, ' + r.voutes + ' voûtés, ' + r.cannes + ' avec une canne)');
   ok(['courte', 'pleine', 'bouc', 'moustache'].every(b => r.barbes.includes(b)), 'des barbes : courte, pleine, bouc, moustache');
   ok(['manteau', 'doudoune'].every(t => r.tenues.includes(t)) && r.echarpes >= 4 && r.chapeaux.length >= 4, 'décembre : manteaux, doudounes, ' + r.echarpes + ' écharpes, ' + r.chapeaux.length + ' sortes de couvre-chefs');
-  ok(max <= 4800 && moy <= 4500, 'triangles par personnage : ' + Math.round(moy) + ' en moyenne, ' + max + ' au plus (plafonds 4 500 et 4 800 : les visages, les mains à doigts, 27/11/2026)');
+  ok(max <= 5000 && moy <= 4500, 'triangles par personnage : ' + Math.round(moy) + ' en moyenne, ' + max + ' au plus (plafonds 4 500 et 5 000 : les visages, les mains à doigts, 27/11/2026 ; la tête plus fine, les tabliers, les lacets, 28/11/2026)');
   ok(r.enfantOk, 'une apparence d\'enfant : ni barbe, ni foulard, ni canne, ni dos voûté, ni cheveux gris');
   // de près, quelques visages de tous les teints au soleil, et la place
   await ev(() => {
@@ -2116,6 +2136,13 @@ async function veille4(ev, capture, ok) {
         Q.etape === 'materiel' && !Q.rangee && Math.floor(J.minutes / 1440) === 10 && J.minutes % 1440 < 7 * 60 + 10 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && !CL.mRem.materiel.visible
         && F.etat === 'absents' && vus && CL.parvis.ouvriers.every(o => !o.present && !o.p.m.groupe.visible) && marc.etat === 'range' && marc.p.m.groupe.visible && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.matSol.visible
         && T.obj().includes('Rangez la cour') && !J.guide]);
+      // (la veille, de jour, la cour pas prête : pas de lit ; une phrase dit pourquoi)
+      const Hd = J.hud, d0 = Hd.dire, dits = []; Hd.dire = function (l, f) { for (const x of l) dits.push(x.txt); return d0.call(this, l, f); };
+      const m0 = J.minutes, ancre = J.joueur.pos.clone(), h0 = J.joueur.h; CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(10);
+      const etq = T.vu('Rentrer dormir'); CL.agir(); CL.step(30);
+      Hd.dire = d0;
+      log.push([`la veille, de jour, la cour pas prête : pas de « Rentrer dormir » à la porte de la maison (« ${dits.find(x => x.startsWith('Pas encore')) || dits.join(' / ')} »)`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && Q.etape === 'materiel' && dits.some(x => x.startsWith('Pas encore : demain, ce sont les portes ouvertes'))]);
+      CL.teleporter(ancre.x, ancre.z, h0); CL.step(5);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2357,7 +2384,7 @@ if (scenario === 'portes') {
       // bureau avertisse : la suite du banc garde son heure, la circulation du bourg aussi)
       log.push([`la campagne partie : les livraisons du jour, avant d'aller dormir (objectif : ${T.obj()})`, Q.invitationsParties && Q.etape === 'livraisons' && T.obj().includes('campagne est partie')]);
       Q.livrerTout();
-      log.push([`livrées : rentrer dormir, une semaine passe (objectif : ${Q.objectif})`, Q.livre && Q.etape === 'semaine' && Q.objectif.includes('semaine') && Q.cible === L.maison && CL.affiche.visible]);
+      log.push([`livrées : rentrer dormir, réveil la veille des portes ouvertes (objectif : ${Q.objectif})`, Q.livre && Q.etape === 'semaine' && Q.objectif.includes('la veille des portes ouvertes') && Q.cible === L.maison && CL.affiche.visible]);
       J.pc.lever(); CL.step(60);
       log.push(['levé du portable, sorti du bureau', !J.pc.ouvert && T.sortirBureau()]);
       log.push(['la partie s\'enregistre (la mission 4, la campagne envoyée)', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'semaine' && P.etat.campagne.relances && P.etat.jourJ === 11; })()]);
@@ -2372,8 +2399,19 @@ if (scenario === 'portes') {
   r = await ev(async () => {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, log = [], T = T4;
     try {
+      // (ce qui se dit, dans l'ordre)
+      const H = J.hud, d0 = H.dire.bind(H); window.DITS = [];
+      H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); };
       CL.dormir(); CL.step(60 * 4);
       log.push([`le samedi 19 décembre, 7 h : le jour J ; les plateaux, chez Clémence, en van (objectif : ${T.obj()})`, Q.etape === 'traiteur' && Math.floor(J.minutes / 1440) === 11 && CL.monde.decorPortes.decor.visible && T.obj().includes('van') && J.guide && J.guide.v.genre === 'van']);
+      for (let n = 0; n < 60 * 20 && !DITS.some(x => x.startsWith('Il me faut le van')); n++) CL.step(1);
+      const iA = DITS.findIndex(x => x.includes('C\'est le jour des portes ouvertes')), iV = DITS.findIndex(x => x.startsWith('Il me faut le van'));
+      log.push([`le jour J : l'annonce du jour d'abord, puis « Il me faut le van » (${iA}, ${iV})`, iA >= 0 && iV > iA]);
+      // dormir : pas pendant la fête (une phrase dit pourquoi ; pas d'étiquette « Rentrer dormir »)
+      const m0 = J.minutes; CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(5);
+      const etq = T.vu('Rentrer dormir'); CL.agir(); CL.step(30);
+      log.push([`le jour J, devant la porte de la maison : pas de « Rentrer dormir », on ne dort pas (« ${DITS.filter(x => x.includes('dormir')).pop()} »)`, !etq && !J.gestes.actif && Math.floor(J.minutes / 1440) === 11 && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir : les portes ouvertes durent jusqu\'à 21 h'))]);
+      CL.teleporter(-99, -55, 0); CL.step(5);
       T.monterDans('van');
       const a = T.rouler(() => J.gestes.actif && Q.occupe);
       const C = J.portesMonde.clemence;
@@ -2655,7 +2693,7 @@ if (scenario === 'livraisons') {
       const ecran = T.app;
       for (let n = 0; n < 4000 && m.appelEnCours; n++) CL.step(1);
       CL.step(12);
-      log.push([`l'appel de la Cave du Pressoir (l'écran d'appel), puis la commande à préparer (objectif : ${obj()})`, ecran === 'appel' && T.app === 'commande' && m.client('cave').statut === 'commande' && obj().includes('saisissez 3 cartons')]);
+      log.push([`l'appel de la Cave du Pressoir (l'écran d'appel), puis la commande à préparer (objectif : ${obj()})`, ecran === 'appel' && T.app === 'commande' && m.client('cave').statut === 'commande' && obj().includes('saisissez 3 cartons') && obj().startsWith('Commande de la Cave du Pressoir')]);
       clic('[data-a="qte:1"]'); clic('[data-a="signer"]');
       const refus = m.client('cave').statut === 'commande';
       clic('[data-a="qte:1"]'); clic('[data-a="qte:1"]'); clic('[data-a="signer"]');
@@ -2741,6 +2779,7 @@ if (scenario === 'livraisons') {
       let k = 0; for (; k < 6000 && J.gestes.actif && !(CL.jeu.joueur.porte && CL.jeu.joueur.porte.visible && CL.proprio.p.porte && CL.proprio.p.porte.visible); k++) CL.step(1);
       CL.step(20);
       log.push(['le bon signé : on va le voir, on lui tend les flyers (il les tient), puis l\'affiche roulée', m.client('chateau').statut === 'livree' && J.gestes.actif && k < 6000]);
+      log.push([`pendant les flyers, l'objectif : « ${obj()} »`, obj() === 'Donnez les flyers et l\'affiche à Hugues Ravenel']);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2752,7 +2791,7 @@ if (scenario === 'livraisons') {
       let tenu = false, ban = '';
       for (let k = 0; k < 6000 && J.gestes.actif; k++) { CL.step(1); if (CL.proprio.p.porte && CL.proprio.p.porte.visible) tenu = true; if (!ban && q('#ban-t').textContent.includes('Château')) ban = q('#ban-s').textContent; }
       log.push([`il les prend (bannière : « ${ban} ») ; on remonte au volant`, tenu && !!ban && J.auVolant]);
-      log.push([`tout est livré : la semaine (objectif : ${obj()})`, Q.livre && Q.etape === 'semaine' && m.jour.fini && obj().includes('une semaine passe') && Q.cible === L.maison]);
+      log.push([`tout est livré : la semaine (objectif : ${obj()})`, Q.livre && Q.etape === 'semaine' && m.jour.fini && obj().includes('la veille des portes ouvertes') && Q.cible === L.maison]);
       for (let k = 0; k < 60 * 30 && !(CL.affiche && CL.affiche.visible && CL.flyersPoses && CL.flyersPoses.visible); k++) CL.step(1);
       log.push(['le propriétaire pose l\'affiche sur le mur de la cour, les flyers sur la table de l\'accueil des visites', !!CL.affiche && CL.affiche.visible && CL.flyersPoses.visible]);
       for (let k = 0; k < 60 * 40 && CL.proprio.etat !== 'dedans'; k++) CL.step(1);
@@ -2845,6 +2884,9 @@ if (scenario === 'lendemain') {
       // une vieille partie, au supplément du jour J (avant ce lot : l'étape 'stats') : gardée pour la reprise, plus bas
       { const P = CL.sauver(); window.VIEILLE = P && JSON.parse(JSON.stringify(P)); if (window.VIEILLE) { window.VIEILLE.etat.etape = 'stats'; delete window.VIEILLE.etat.rangee; } }
       J.minutes = 11 * 1440 + 19 * 60 + 40; CL.step(5);
+      // (ce qui se dit, dans l'ordre)
+      const H = J.hud, d0 = H.dire.bind(H); window.DITS = [];
+      H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); };
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
       const R = J.remorque, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0], ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
       const banCachee = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) < 1e-6;
@@ -2853,6 +2895,12 @@ if (scenario === 'lendemain') {
         && Object.values(CL.monde.parvis4.objets).every(O => O.boites.every(b => CL.col.boites.includes(b))) && F.coinP.nVu === 0 && !CL.chien.fete && !CL.parvis.cache
         && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.mRem.materiel.userData.plages.nVu === 16 && marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4
         && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.monde.portableBureau.visible && T.obj().includes('mairie') && T.obj().includes('statistiques') && Q.cible === L.pc]);
+      // Marc attend l'annonce du jour ; sa phrase suit l'ordre guidé (les chiffres au bureau, puis le tracteur) ; il tutoie
+      for (let n = 0; n < 60 * 20 && !DITS.some(x => x.startsWith('Marc: Tout est chargé')); n++) CL.step(1);
+      const iA = DITS.findIndex(x => x.includes('Le lendemain des portes ouvertes')), iM = DITS.findIndex(x => x.startsWith('Marc: Tout est chargé'));
+      log.push([`le lendemain : l'annonce du jour d'abord, puis Marc (« ${DITS[iM]} »), qui renvoie d'abord au bureau (la balise : le bureau du chai)`, iA >= 0 && iM > iA && DITS[iM].includes('Quand tu auras regardé tes chiffres au bureau') && Q.cible === L.pc]);
+      // (Marc a tenu la caisse jusqu'à 21 h : ses tickets, à la fermeture ou au réveil ; mission4.js, comblerMarc)
+      log.push([`Marc a encaissé jusqu'à 21 h : ${Q.nMarc} tickets à lui, à la suite des nôtres (TK-0011...), à la fermeture`, Q.nMarc >= 20 && Q.caisse.tickets.length === 10 + Q.nMarc && Q.caisse.tickets[10].par === 'marc' && Q.caisse.tickets[10].n === 11]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2871,7 +2919,8 @@ if (scenario === 'lendemain') {
       // (7 h 40, le temps de lire : les ouvriers du parvis arrivent, sans qu'on les voie arriver)
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 7 * 60 + 40; CL.step(60);
       const e = document.querySelector('#pc-ecran').textContent, st = Q.stats;
-      log.push([`Vitisoft s'ouvre sur les statistiques des portes ouvertes : ${st.tickets} tickets, ${st.ca} €, panier moyen ${st.panier} € ; vues (objectif : ${T.obj()})`, J.pc.vue === 'statistiques' && e.includes('Tickets de caisse') && e.includes('Remercier les visiteurs') && Q.statsVues && st.tickets === 10 && T.obj().includes('emerciez')]);
+      log.push([`Vitisoft s'ouvre sur les statistiques des portes ouvertes : ${st.tickets} tickets (dont ${st.marc} par Marc), ${st.ca} €, panier moyen ${st.panier} € ; vues (objectif : ${T.obj()})`, J.pc.vue === 'statistiques' && e.includes('Tickets de caisse') && e.includes('Remercier les clients') && Q.statsVues && st.tickets === 10 + st.marc && T.obj().includes('emerciez')
+        && !e.includes('Visiteurs') && !e.includes('Invités venus') && e.includes('Bouteilles de vin') && e.includes('Clients ciblés venus acheter') && e.includes('Nouvelles fiches clients') && (!st.marc || e.includes(`dont ${st.marc} par Marc`))]);
       window.CLE = J.minutes;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -2882,7 +2931,7 @@ if (scenario === 'lendemain') {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4;
     try {
       document.querySelector('[data-a="po-merci"]').click(); CL.step(3);
-      log.push(['« Remercier les visiteurs » : la fenêtre Brevo, sur le merci', J.pc.fenetre === 'brevo']);
+      log.push(['« Remercier les clients » : la fenêtre Brevo, sur le merci', J.pc.fenetre === 'brevo']);
       Q.envoyerMerci(); CL.step(10);
       log.push([`le merci parti ; reste le matériel (objectif : ${T.obj()})`, Q.merci && Q.etape === 'lendemain' && T.obj().includes('tracteur')]);
       log.push(['la partie s\'enregistre (le lendemain, le merci parti, le matériel pas encore rendu)', (() => { const P = CL.sauver(); window.MILIEU = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'lendemain' && P.etat.materiel === 'demonte' && P.etat.merci; })()]);
@@ -2930,6 +2979,10 @@ if (scenario === 'lendemain') {
       T.descendre(); CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 2);
       const R = J.remorque, tr = CL.vehicule('tracteur').p.pos;
       log.push(['la nuit d\'après : la remorque, vide, et le tracteur rangés sous le hangar ; le domaine est à nous', Q.etape === 'libre' && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
+      // (le dimanche, les ouvriers du parvis ne travaillent pas : le lundi, ils parlent encore de la fête ; le mardi, plus)
+      const jP = Math.floor(J.minutes / 1440), P = CL.parvis, cleLundi = P.c.cle(P.jour);
+      J.minutes += 1440; const cleMardi = P.c.cle(P.jour); J.minutes -= 1440;
+      log.push([`le lundi (jour ${jP}, la fête le jour ${Q.jourJ}), les ouvriers du parvis reviennent et parlent de la fête (${cleLundi}) ; le mardi, plus (${cleMardi})`, jP === Q.jourJ + 2 && cleLundi === 'portesApres' && cleMardi === 'libre']);
       // la reprise : le lendemain, au milieu
       CL.SAUVE.enregistrer(window.MILIEU); CL.SAUVE.fige = true;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
@@ -3247,12 +3300,18 @@ if (scenario === 'portesordi') {
     log.push(['email envoyé : « Envoyée », le SMS mis en évidence', P4.campagne.email && Q('.bv-statut.ok') && GUIDE().join() === 'bv-onglet:sms']);
     CLIC('[data-a="bv-onglet:sms"]');
     log.push(['le SMS : la date, STOP, Envoyer mis en évidence', PC().includes('STOP') && PC().includes(pc.dateJ) && GUIDE().join() === 'bv-sms']);
+    // (la mention sanitaire, comme dans l'email et la lettre ; plus de 160 caractères en alphabet GSM : 2 SMS par contact,
+    // au compteur et dans la consigne)
+    log.push([`le SMS : la mention sanitaire, ${Q('.bv-car')?.textContent}, la consigne le dit`, Q('.bv-bulle')?.textContent.includes('L\'abus d\'alcool est dangereux pour la santé') && /\d+ caractères · 2 SMS/.test(Q('.bv-car')?.textContent || '') && PC().includes('2 SMS par contact') && PC().includes('246 contacts avec un numéro de mobile (492 SMS)')]);
     CLIC('[data-a="bv-sms"]');
     log.push(['SMS envoyé ; la consigne renvoie à Vitisoft pour le courrier, sa fenêtre mise en évidence dans la barre', P4.campagne.sms && Q('.bv-consigne').textContent.includes('courrier') && GUIDE().join() === 'tache:vitisoft']);
     CLIC('[data-a="bv-onglet:email"]');
     return log;
   });
   await capture('po-brevo-email');
+  await ev(() => { CLIC('[data-a="bv-onglet:sms"]'); }); // (le SMS envoyé : la mention, le compteur)
+  await capture('po-brevo-sms');
+  await ev(() => { CLIC('[data-a="bv-onglet:email"]'); });
   // 3. le courrier, puis les relances
   await etape('courrier', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc;
@@ -3312,12 +3371,14 @@ if (scenario === 'portesordi') {
   // le premier client guidé
   await etape('caisse premier client', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc;
-    P4.etape = 'caisse'; P4.caisse.ouverte = true;
+    P4.etape = 'caisse'; P4.caisse.ouverte = true; window.V0 = CL.jeu.ventes; // (les ventes du jour avant la caisse)
     pc.ouvrir('caisse');
     log.push(['pc.ouvrir(\'caisse\') : la caisse en plein écran, pas le bureau d\'icônes ; « Se lever » reste', pc.ouvert && pc.ecran === 'caisse' && !!Q('.cs-win') && !Q('.pc-icones') && !!Q('[data-a="quitter"]')]);
     log.push(['sans client : « En attente du client suivant »', PC().includes('En attente du client suivant')]);
     const C = SUIVANT();
     log.push([`le premier client au comptoir : ${C.nom}, ce qu'il dit ; la consigne, la famille ROUGES mise en évidence`, PC().includes(C.nom) && PC().includes(C.dit) && !!Q('.cs-consigne') && GUIDE().join() === 'cs-famille:rouges']);
+    // (sa fiche remonte : client connu ; caisse-caveau)
+    log.push([`sa fiche client remonte au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Client connu']);
     // suivre le guide jusqu'au produit choisi (capture), puis jusqu'au ticket
     CLIC('[data-a="cs-famille:rouges"]');
     log.push(['les produits de la famille, « Cuvée du Clos, rouge » mis en évidence', GUIDE().join() === 'cs-produit:closRouge' && !!Q('.cs-grille.produits')]);
@@ -3346,7 +3407,10 @@ if (scenario === 'portesordi') {
     let n = 0;
     while (P4.caisse.i === 0 && n++ < 12) { const g = GUIDE(); if (g.length !== 1) throw new Error('guide : ' + g.join()); CLIC(`[data-a="${g[0]}"]`); }
     log.push([`le premier client servi en suivant le guide jusqu'au bout (${n} touches : Sans remise, CARTE, Facturette)`, P4.caisse.i === 1 && P4.caisse.tickets.length === 1 && n <= 3]);
-    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement (sans remise : pas de ligne de remise)', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte') && !PC().includes('Remise 0')]);
+    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement (sans remise : pas de ligne de remise) ; « Ticket N° TK-0001 », pas une facture', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte') && !PC().includes('Remise 0') && Q('.cs-facturette').textContent.includes('Ticket N° TK-0001') && !PC().includes('Facture N°')]);
+    // (les ventes du jour, HT : du vin à 20 % de TVA ; le HUD le dit)
+    { const t = P4.caisse.tickets[0], ht = Math.round(t.total / 1.2 * 100) / 100;
+      log.push([`les ventes du jour, HT : ${t.total} € TTC de vin, +${(CL.jeu.ventes - V0).toFixed(2)} € HT (« ${document.querySelector('#argent small').textContent} »)`, Math.abs(CL.jeu.ventes - V0 - ht) < 0.005 && document.querySelector('#argent small').textContent === 'Ventes du jour HT']); }
     return log;
   });
   await new Promise(r => setTimeout(r, 900)); // (la facturette s'imprime en animation)
@@ -3362,6 +3426,7 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="cs-mode:especes"]');
     log.push([`le mode touché avant la remise : refusé (« ${document.querySelector('.pc-toast').textContent} »)`, cs.mode === '' && document.querySelector('.pc-toast').textContent.includes('remise')]);
     CLIC('[data-a="cs-remise:0"]'); CLIC('[data-a="cs-mode:especes"]');
+    log.push(['la fenêtre Règlement : « Ticket N° TK-0002 », pas « Facture N° »', PC().includes('Ticket N°TK-0002') && !PC().includes('Facture N°')]);
     // (sur un petit écran, la fenêtre défile : redessinée à chaque touche, elle garde sa place ; le client reste en vue)
     const z = Q('.cs-reg-corps'), deborde = z.scrollHeight > z.clientHeight + 1, voulu = Math.min(160, z.scrollHeight - z.clientHeight);    z.scrollTop = voulu; CLIC('[data-a="cs-billet:20"]');
     const z2 = Q('.cs-reg-corps'), cl = Q('.cs-reg-corps>.cs-client').getBoundingClientRect(), bz = z2.getBoundingClientRect();
@@ -3381,12 +3446,16 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="cs-ticket:facturette"]');
     log.push(['corrigé : le ticket sort, le rendu sur la facturette', P4.caisse.i === 2 && PC().includes('Rendu')]);
     // client 3 : nouveau, un carton de six : pas de remise (dès 12 bouteilles) ; le ticket par mail
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 10 });
+    C = SUIVANT();
+    log.push([`${C.nom} au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Nouveau client']);
+    SAISIR(C.achats); REGLER(C, { remise: 10 });
     log.push([`10 % pour six bouteilles : ${C.nom} n'y a pas droit (« ${REFUS()} »)`, P4.caisse.i === 2 && REFUS().includes('aucune remise') && REFUS().includes('12 bouteilles')]);
     CLIC('[data-a="cs-remise:0"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
     log.push([`corrigé : ticket par mail, nouvelle fiche client`, P4.caisse.i === 3 && !!Q('.cs-mail') && PC().includes('Nouvelle fiche client')]);
-    // client 4 : la carte de fidélité oubliée, puis la remise de 5 %
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 0 });
+    // client 4 : la carte de fidélité oubliée, puis la remise de 5 % (sa fiche le disait)
+    C = SUIVANT();
+    log.push([`${C.nom} au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Client connu · Carte de fidélité']);
+    SAISIR(C.achats); REGLER(C, { remise: 0 });
     log.push([`carte de fidélité oubliée : ${C.nom} la réclame (« ${REFUS()} »)`, P4.caisse.i === 3 && REFUS().includes('carte de fidélité') && REFUS().includes('5 %')]);
     CLIC('[data-a="cs-remise:5"]');
     log.push(['5 % sur tout le ticket : la remise et le net à payer suivent (54,00 € → 51,30 €)', PC().includes('Remise 5 %') && PC().includes('-2,70') && PC().includes('51,30')]);
@@ -3454,12 +3523,21 @@ if (scenario === 'portesordi') {
   // 6. les statistiques et le merci
   await etape('statistiques', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc, s = P4.stats;
+    // (les ventes du jour, HT, produit par produit : le vin, le crémant, les coffrets, le verre gravé à 20 % ; le jus de
+    // raisin et le confit à 5,5 % ; la remise d'un ticket répartie sur ses lignes)
+    { const TVA = { jus: 5.5, confit: 5.5 }, T = P4.caisse.tickets; let ht = 0, cinq = 0;
+      for (const t of T) { let h = 0; for (const [id, q] of t.lignes) { const ttc = P4.sousTotal([[id, q]]) / 100; h += ttc * t.total / t.sousTotal / (1 + (TVA[id] || 20) / 100); if (TVA[id]) cinq++; } ht += Math.round(h * 100) / 100; }
+      log.push([`les ventes du jour, HT, produit par produit : +${(CL.jeu.ventes - V0).toFixed(2)} € (attendu ${ht.toFixed(2)} € ; ${cinq} lignes à 5,5 %), pas le TTC divisé par 1,2 (${(s.ca / 1.2).toFixed(2)} €)`, Math.abs(CL.jeu.ventes - V0 - ht) < 0.02 && cinq > 0 && Math.abs(ht - s.ca / 1.2) > 0.5]); }
     // (les statistiques arrivent le lendemain matin, au bureau du chai : mission4.js, statsPretes)
     P4.etape = 'lendemain'; P4.range = true;
     pc.ouvrir(CL.jeu.appliPC()); pc.lancer('vitisoft'); pc.afficher();
     log.push(['le lendemain, au bureau du chai, le portable s\'ouvre sur Vitisoft, Analyse > Statistiques', pc.ecran === 'bureau' && pc.fenetre === 'vitisoft' && pc.vue === 'statistiques' && !!Q('.vs-menu button.on[data-a="vue:statistiques"]')]);
     const t = PC();
-    log.push([`les chiffres : ${s.tickets} tickets, ${s.ca} € TTC, panier moyen ${s.panier} €, ${s.bouteilles} bouteilles, ${s.visiteurs} visiteurs, ${s.invitesVenus} invités venus`, t.includes('Tickets de caisse') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes(String(s.visiteurs)) && t.includes(String(s.invitesVenus))]);
+    // (rien que des chiffres tirés des tickets : ni visiteurs, ni invités venus ; les clients du fichier, ciblés par les
+    // invitations, et les nouvelles fiches, des tickets par mail des nouveaux)
+    log.push([`les chiffres : ${s.tickets} tickets, ${s.ca} € TTC, panier moyen ${s.panier} €, ${s.bouteilles} bouteilles de vin, ${s.cibles} clients ciblés venus acheter, ${s.fiches} nouvelles fiches`,
+      t.includes('Tickets de caisse') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes('Bouteilles de vin') && t.includes('Clients ciblés venus acheter') && t.includes('Nouvelles fiches clients')
+      && !t.includes('Visiteurs') && !t.includes('Invités venus') && s.tickets === 10 && s.cibles === 8 && s.fiches === 2]);
     log.push([`les ventes par familles en barres (${document.querySelectorAll('#pc .po-barre').length}) ; la campagne : envoyés par canal, ouvertures, clics`, document.querySelectorAll('#pc .po-barre').length === Object.keys(s.parFamille).length && ['312', '246', '226', '61 %', '19 %'].every(x => t.includes(x))]);
     // cohérentes avec les tickets faits : le chiffre d'affaires (la somme des tickets), les remises (sous-total moins total),
     // les familles après remise (leur somme fait le chiffre d'affaires, au centime), le panier moyen
@@ -3469,14 +3547,16 @@ if (scenario === 'portesordi') {
       cent(s.ca) === somme(x => cent(x.total)) && cent(s.remises) === somme(x => cent(x.sousTotal) - cent(x.total)) && s.nRemises === T.filter(x => x.remise).length
       && fam === cent(s.ca) && s.panier === Math.round(s.ca * 100 / T.length) / 100 && cent(s.ca) === 65920 && cent(s.remises) === 4230
       && t.includes('Remises accordées') && t.includes('42,30') && t.includes('remises déduites')]);
-    log.push(['« Remercier les visiteurs » mis en évidence ; le pense-bête « Après les portes ouvertes »', GUIDE().join() === 'po-merci' && PC().includes('Après les portes ouvertes')]);
+    log.push(['« Remercier les clients » mis en évidence ; le pense-bête « Après les portes ouvertes »', GUIDE().join() === 'po-merci' && PC().includes('Après les portes ouvertes')]);
     return log;
   });
   await capture('po-stats');
   await etape('merci', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc, n = P4.stats.destinataires;
     CLIC('[data-a="po-merci"]');
-    log.push([`le merci dans Brevo : ${n} visiteurs, l'aperçu, Envoyer mis en évidence`, pc.fenetre === 'brevo' && pc.brevo.onglet === 'merci' && PC().includes(String(n) + ' visiteurs') && PC().includes('Merci d\'être passé') && GUIDE().join() === 'bv-merci']);
+    // (aux clients passés en caisse dont on a l'adresse e-mail : huit des dix, Robin et Lefebvre n'en ont pas ; l'aperçu pour
+    // Anne Martin, accordé : « passée »)
+    log.push([`le merci dans Brevo : ${n} clients passés en caisse, l'aperçu (« Merci d'être passée »), Envoyer mis en évidence`, pc.fenetre === 'brevo' && pc.brevo.onglet === 'merci' && n === 8 && PC().includes(n + ' clients passés en caisse') && PC().includes('Merci d\'être passée aux portes') && GUIDE().join() === 'bv-merci']);
     log.push(['l\'invitation, une fois les portes ouvertes passées : ouvertures et clics', (() => { CLIC('[data-a="bv-onglet:email"]'); const r = PC().includes('61 %'); CLIC('[data-a="bv-onglet:merci"]'); return r; })()]);
     CLIC('[data-a="bv-merci"]');
     log.push(['merci envoyé : la mission le sait (portes.merci), plus rien à faire', P4.merci && pc.aFaire() === null && PC().includes('Merci envoyé')]);
@@ -3689,6 +3769,12 @@ if (scenario === 'visiteurs') {
     log.push([`ils vont au bar (${V.bar.filter(s => s.pris).length} places prises), au buffet, au chêne, flânent`, V.groupes.some(g => g.act === 'bar') && V.groupes.some(g => g.act && g.act !== 'bar')]);
     log.push([`sans le décor de l'événement (ni tables ni piste), personne ne s'assoit ni ne danse dans le vide (${V.assis} assis, ${V.danseurs} danseurs)`, CL.monde.decorPortes.decor.visible || (V.assis === 0 && V.danseurs === 0)]);
     log.push(['personne dans un mur, personne sous un véhicule', VI.m === 0 && VI.so === 0]);
+    // (les plateaux de Clémence pas encore au buffet : personne n'y va ; mission4.js, plateaux ; portes.js, buffetGarni)
+    { const Q = CL.portes, a0 = Q.actif, p0 = Q.plateaux; Q.actif = true; Q.plateaux = 'aucun';
+      for (const g of V.groupes) if (g.etat === 'cour' && g.act === 'buffet') V.choisir(g);
+      let pris = 0; for (let k = 0; k < 20; k++) { VI.jouer(1); pris = Math.max(pris, V.groupes.filter(g => g.act === 'buffet').length + V.buffet.filter(s => s.pris).length); }
+      log.push([`le buffet sans les plateaux de Clémence : personne n'y va (${pris})`, pris === 0 && !V.buffetGarni]);
+      Q.actif = a0; Q.plateaux = p0; }
     log.push([`l'image de jeu la plus longue pendant que la cour se remplit (créations en étapes, arrivées, champs de distance ; sans le rendu) : ${VI.tMax.toFixed(1)} ms`, true]);
     CL.teleporter(-86, -47, -Math.PI / 2); VI.jouer(1);
     const avec = VI.mesurer(), n = V.presents;
@@ -3813,8 +3899,10 @@ if (scenario === 'visiteurs') {
     V.fermer();
     CL.photo(-60, 30, 40, -40, 0, 80); // (la caméra regarde ailleurs)
     for (let i = 0; i < 150 && (V.presents > 0 || V.places.some(p => p.roule)); i++) CL.step(60); // (les voitures garées le long de l'allée repartent en roulant)
-    const reste = V.presents, voit = V.places.filter(p => p.m?.visible || !p.boite.fantome).length;
-    log.push([`fermer : ils repartent tous (${reste} encore là), les voitures avec eux (${voit})`, reste === 0 && voit === 0 && !V.actif]);
+    const reste = V.presents, vv = V.places.filter(p => p.m?.visible || !p.boite.fantome), voit = vv.length;
+    // (ce qui reste, pour comprendre : à qui est la voiture, où elle en est de son chemin, ce qui l'entoure)
+    const qui = vv.map(p => `${p.k}:${p.g ? (p.g.invite ? p.g.invite.id : p.g.def ? p.g.def.id : 'groupe') + '/' + p.g.etat + '/' + p.g.voiture : 'personne'}`).join(' ');
+    log.push([`fermer : ils repartent tous (${reste} encore là), les voitures avec eux (${voit}${voit ? ' : ' + qui + ' ; ' + vv.map(p => `${p.k} pos=${p.m.position.x.toFixed(1)},${p.m.position.z.toFixed(1)} s=${p.roule && p.roule.s.toFixed(1)} v=${p.roule && p.roule.v.toFixed(2)} route=${p.chemin && p.chemin.route.toFixed(1)} len=${p.chemin && p.chemin.len.toFixed(1)} arret=${p.roule && p.roule.arret.toFixed(1)}`).join(' ') + ' ; joueur ' + CL.jeu.joueur.pos.x.toFixed(1) + ',' + CL.jeu.joueur.pos.z.toFixed(1) + ' ; véhicules ' + CL.jeu.vehicules.map(v => v.genre + '@' + v.p.pos.x.toFixed(1) + ',' + v.p.pos.z.toFixed(1)).join(' ') + ' ; voitures dép. ' + (CL.voitures ? CL.voitures().map(v => v.x.toFixed(0) + '/' + v.sens).join(' ') : '?') : ''})`, reste === 0 && voit === 0 && !V.actif]);
     CL.photo(); CL.teleporter(-86, -47, -Math.PI / 2); CL.step(30);
     // la nuit : personne (même portes ouvertes)
     V.ouvrir(); J.minutes = 4 * 1440 + 15 * 60; CL.step(2); for (let i = 0; i < 20; i++) CL.step(60);
@@ -3900,6 +3988,14 @@ if (scenario === 'soiree') {
     // la reprise (« Continuer ») : le jour J, la dégustation ; la cour remplie, Marc à la caisse
     CL.jouer(); CL.step(60);
     log.push([`la partie reprise le jour J à 16 h, la dégustation : les portes ouvertes, Marc à la caisse, la cour remplie (${V.presents} visiteurs)`, Q.etape === 'degustation' && Q.ouvert && V.actif && V.marc && V.presents >= 10 && CL.monde.decorPortes.decor.visible]);
+    // (ce qui se dit, dans l'ordre)
+    { const H = J.hud, d0 = H.dire.bind(H); window.DITS = []; H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); }; }
+    // ceux qui avaient promis de venir goûter : à 16 h, Gilles et Hugues Ravenel sont déjà là (Clémence, en fin d'après-midi)
+    const inv = id => V.invites.find(g => g.invite.id === id);
+    log.push([`16 h : les invités venus goûter (${V.invites.filter(g => g.etat === 'cour').map(g => g.invite.tx.qui).join(', ')}), à l'apparence de leur personnage ; Clémence pas encore`,
+      inv('gilles')?.etat === 'cour' && inv('hugues')?.etat === 'cour' && inv('clemence')?.etat === 'absent' && inv('gilles').chef.o.chapeau === 'casquette' && inv('hugues').chef.o.echarpe === '#7d2333']);
+    { const v = inv('gilles').chef; CL.teleporter(v.p.pos.x + 1.6, v.p.pos.z + 1.6, 0); CL.step(30); }
+    log.push([`près de Gilles : « ${DITS.find(x => x.startsWith('Gilles:')) || '...'} »`, DITS.some(x => x.startsWith('Gilles: Je passe en voisin'))]);
     CL.teleporter(-89.5, -46, -Math.PI / 2); SO.jouer(40);
     const pl = SO.places(), enf = SO.assis().filter(v => v.enfant);
     log.push([`l'après-midi, des visiteurs à table : ${pl.n} assis, ${pl.ok} à une vraie place (posés sur le banc, à sa hauteur, face à la table, une assiette devant eux), dont ${enf.length} enfants`, pl.n >= 3 && pl.ok === pl.n]);
@@ -3907,6 +4003,9 @@ if (scenario === 'soiree') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // (Gilles, venu goûter : à l'apparence de l'agent municipal de la veille)
+  await ev(() => { const v = CL.visiteurs.invites.find(g => g.invite.id === 'gilles').chef, p = v.p.pos; CL.photo(p.x + 2.2, 1.7, p.z + 1.6, p.x, 1.2, p.z); CL.step(3); });
+  await capture('soiree-invite-gilles');
   await ev(() => { const v = SO.assis()[0], s = v.siege; CL.photo(s.ax + Math.sin(s.h + 2.4) * 2.6, 1.6, s.az + Math.cos(s.h + 2.4) * 2.6, s.x, 0.75, s.z); CL.step(3); });
   await capture('soiree-table');
   // un verre servi à table (un adulte assis), jamais à un enfant
@@ -3943,9 +4042,16 @@ if (scenario === 'soiree') {
     const h1 = J.minutes % 1440;
     log.push([`on n'attend pas la soirée : un fondu, le temps saute de ${Math.floor(h0 / 60)} h ${Math.floor(h0 % 60)} à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)} ; l'objectif : « ${SO.obj()} »`, h0 < 18 * 60 && h1 >= 18 * 60 + 29 && h1 < 18 * 60 + 33 && SO.obj().includes('tombée de la nuit') && !V.soiree]);
     log.push([`à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)}, la nuit tombant : la cour est remplie, plus de monde à table (${SO.assis().length})`, V.presents >= 10 && SO.assis().length >= 4]);
+    // Clémence, venue entre ses deux services : dans la cour, plus devant son restaurant
+    const cl = V.invites.find(g => g.invite.id === 'clemence'), R = CL.restos.get('clemence');
+    log.push([`${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)} : Clémence est venue goûter (${cl && cl.etat}), elle n'est plus devant son restaurant`, !!cl && cl.invite.venu && cl.etat === 'cour' && !CL.restos.voulu(R, J.minutes)]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // (Clémence, venue entre ses deux services)
+  await ev(() => { const v = CL.visiteurs.invites.find(g => g.invite.id === 'clemence').chef, p = v.p.pos; CL.photo(p.x + 2.2, 1.7, p.z + 1.6, p.x, 1.2, p.z); CL.step(3); });
+  await capture('soiree-invite-clemence');
+  await ev(() => CL.photo());
   // à la tombée de la nuit : les guirlandes, le bal, la piste
   r = await ev(async () => {
     const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, P4 = J.lieux.portesOuvertes, G = P4.lumieres;
@@ -3995,6 +4101,16 @@ if (scenario === 'soiree') {
     const log = [], J = CL.jeu, j = CL.joueur;
     CL.photo(); CL.ctrl.ky = -1; CL.step(30); CL.ctrl.ky = 0; CL.step(10);
     log.push(['il marche : il ne danse plus', !j.danse]);
+    // (au bord de la piste, côté maison, tout près de la porte : « Danser » passe avant « Rentrer dormir »)
+    CL.teleporter(-100, -56.4, Math.PI); CL.step(20);
+    const danse = SO.etq('Danser'), dodo = SO.etq('Rentrer dormir');
+    CL.agir(); CL.step(30);
+    log.push([`au bord de la piste, côté maison : « Danser » (${danse}), pas « Rentrer dormir » (${dodo}) ; on danse`, danse && !dodo && !!j.danse && !J.gestes.actif]);
+    CL.ctrl.ky = -1; CL.step(20); CL.ctrl.ky = 0; CL.step(5);
+    // (à la porte de la maison, avant 21 h : pas de lit, une phrase dit pourquoi)
+    const m0 = J.minutes; CL.teleporter(J.lieux.maison.x, J.lieux.maison.z + 1, Math.PI); CL.step(10);
+    const etq = SO.etq('Rentrer dormir'); CL.agir(); CL.step(30);
+    log.push([`la soirée, à la porte de la maison (${J.heureTxt}) : pas de « Rentrer dormir », on ne dort pas avant 21 h`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir'))]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -4417,6 +4533,280 @@ if (scenario === 'photo') {
   await capture('personnage');
   await ev(() => { CL.photo(); { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.2, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.teleporter(-30, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; });
   await capture('conduite');
+}
+
+if (scenario === 'engins') {
+  // Les véhicules de près (design) : chacun posé sur le lot à vendre de la zone d'activités (à plat, dégagé), vu de trois
+  // quarts avant, de profil, de trois quarts arrière et de près, de jour ; les voitures de chaque silhouette ; le camion de
+  // la tonnellerie ; la circulation au bourg et au château ; la nuit, les phares. Mesures : triangles et appels de dessin par
+  // véhicule. ENGINS=van,citadine : seulement ceux-là.
+  const seul = process.env.ENGINS ? process.env.ENGINS.split(',') : null, veut = n => !seul || seul.includes(n);
+  const S = [194, -30]; // le studio
+  await ev(() => { CL.jouer(); CL.step(60); CL.jeu.minutes = 12 * 60; CL.step(5); });
+  await new Promise(r => setTimeout(r, 1500));
+  // ce que coûte un objet : triangles (visibles) et appels de dessin
+  const cout = () => ev(nom => {
+    const o = window.__obj; let tri = 0, appels = 0;
+    o.traverse(m => {
+      if (!m.isMesh || !m.visible) return;
+      let p = m.parent; while (p && p !== o) { if (!p.visible) return; p = p.parent; }
+      const g = m.geometry, n = g.index ? Math.min(g.index.count, g.drawRange.count) : Math.min(g.attributes.position.count, g.drawRange.count);
+      tri += (n / 3) * (m.isInstancedMesh ? m.count : 1); appels++;
+    });
+    return `${nom} : ${Math.round(tri)} triangles, ${appels} appels de dessin`;
+  }, '');
+  // vues autour d'un objet posé en (x, z), cap h ; L : sa longueur, H : sa hauteur
+  const vues = async (nom, L, H) => {
+    const V = { avant: [0.8, 0.45, 0.9], profil: [1, 0.3, 0], arriere: [-0.8, 0.45, -0.9], pres: [0.55, 0.35, 0.55], face: [0.12, 0.12, 1], dos: [-0.12, 0.16, -1] };
+    for (const [k, [a, b, c]] of Object.entries(V)) {
+      await ev((a, b, c, L, H, k) => {
+        const g = window.__obj, h = g.rotation.y, x = g.position.x, z = g.position.z, y = g.position.y, d = k === 'pres' ? L * 0.75 + 1 : k === 'face' || k === 'dos' ? L * 0.55 + 1.6 : L * 1.15 + 2.2;
+        // (a : vers l'avant, c : sur le côté gauche ; dans le repère du véhicule)
+        const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+        const ex = (fx * c + lx * a), ez = (fz * c + lz * a), n = Math.hypot(ex, ez) || 1;
+        const px = x + ex / n * d, pz = z + ez / n * d, py = y + H * 0.5 + b * d;
+        const vx = k === 'pres' ? x + fx * L * 0.3 : x, vz = k === 'pres' ? z + fz * L * 0.3 : z;
+        CL.photo(px, py, pz, vx, y + H * 0.4, vz); CL.step(2);
+      }, a, b, c, L, H, k);
+      await capture(nom + '-' + k);
+    }
+  };
+  const vehicules = [['tracteur', 4.6, 3.2], ['van', 4.4, 1.9], ['enjambeur', 4.8, 4.4]];
+  for (const [genre, L, H] of vehicules) {
+    if (!veut(genre)) continue;
+    await ev((genre, S) => { const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3); window.__obj = v.m.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, genre, S);
+    console.log(await cout().then(t => t.replace(/^ :/, genre + ' :')));
+    await vues(genre, L, H);
+    await ev((genre) => { const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
+  }
+  // ce que coûtent les voitures en jeu (ENGINS=mesure) : au palier moyen, au bourg et sur la départementale (la
+  // circulation), au château (ses voitures garées, ses deux voitures qui montent) ; trois mesures par endroit, la médiane
+  if (seul && seul.includes('mesure')) {
+    // fabriquer une voiture (une couleur jamais vue : rien en cache), en jeu : 24 voitures, le temps de chacune
+    console.log('mesure fabrication : ' + await ev(() => {
+      const t = [];
+      for (let k = 0; k < 24; k++) { const c = '#' + (0x102030 + k * 0x050709).toString(16).padStart(6, '0'), a = performance.now(); const m = CL.village.c.voiture(c); t.push(performance.now() - a); m.parent.remove(m); }
+      t.sort((a, b) => a - b);
+      return `médiane ${t[12].toFixed(2)} ms par voiture, la plus longue ${t[23].toFixed(2)} ms`;
+    }));
+    await ev(() => { CL.palier('moyen'); CL.step(5); });
+    for (const [nom, x, z, h] of [['bourg', 60, 10, Math.PI / 2], ['route', -30, 10, Math.PI / 2], ['château', null, null, 0]]) {
+      const res = [];
+      for (let k = 0; k < 3; k++) res.push(await ev((x, z, h) => {
+        if (x === null) { const g = CL.GAREES.find(g => g.m.position.y > 20); x = g.x + 6; z = g.z + 6; h = Math.atan2(-6, -6); }
+        CL.teleporter(x, z, h); CL.step(120); CL.bench(20); return CL.bench(120);
+      }, x, z, h));
+      const ms = res.map(r => parseFloat(r)).sort((a, b) => a - b)[1];
+      console.log(`mesure ${nom.padEnd(8)} médiane ${ms.toFixed(2)} ms ; ${res.map(r => r.split(', qualité')[0]).join(' | ')}`);
+    }
+  }
+  // monter et descendre (ENGINS=montee) : le personnage à gauche du véhicule, agir ; captures pendant la montée, assis,
+  // pendant la descente ; caméra fixe de trois quarts à gauche
+  if (seul && seul.includes('montee')) for (const genre of ['tracteur', 'van', 'enjambeur']) {
+    if (seul.length > 1 && !seul.includes(genre)) continue;
+    const pose = await ev((genre, S) => {
+      const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3);
+      const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+      const loc = (x, z) => [S[0] + x * lx + z * fx, S[1] + x * lz + z * fz];
+      const [px, pz] = loc(1.7, genre === 'enjambeur' ? -0.4 : 0.1);
+      CL.joueur.placer(px, pz, h - Math.PI / 2); CL.step(3);
+      const [cx, cz] = loc(4.2, 2.6), [tx, tz] = loc(0.6, 0);
+      window.__cam = [cx, genre === 'enjambeur' ? 3.4 : 2.2, cz, tx, genre === 'enjambeur' ? 2.2 : 1.1, tz];
+      CL.photo(...window.__cam); CL.agir(); CL.step(1);
+      return CL.jeu.auVolant;
+    }, genre, S);
+    for (let i = 0; i < 4; i++) { await ev(i => { CL.step(i === 0 ? 14 : 22); CL.photo(...window.__cam); }, i); await capture(`montee-${genre}-${i}`); }
+    await ev(() => { CL.finirGeste(); CL.step(10); CL.photo(...window.__cam); });
+    const assis = await ev(() => CL.jeu.auVolant);
+    await capture(`montee-${genre}-assis`);
+    await ev(() => { CL.agir(); CL.step(30); CL.photo(...window.__cam); }); await capture(`montee-${genre}-descente`);
+    await ev(() => { CL.finirGeste(); CL.step(5); });
+    console.log(`${genre} : au volant ${assis ? 'oui' : 'NON'}${pose ? ' (déjà avant)' : ''}, traversées ${await ev(() => CL.traversees)}`);
+    await ev(genre => { CL.photo(); const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
+  }
+  if (veut('remorque')) {
+    await ev(S => { CL.attelage.poser(S[0], S[1], 0.6); CL.mRem.groupe.visible = true; CL.step(3); window.__obj = CL.mRem.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, S);
+    console.log((await cout()).replace(/^ :/, 'remorque :'));
+    await vues('remorque', 8.4, 2.0);
+    await ev(() => { CL.attelage.poser(-210, -160, 0); CL.step(2); });
+  }
+  for (const [nom, k] of [['chariot', 'mChariot'], ['transpalette', 'mTP']]) {
+    if (!veut(nom)) continue;
+    await ev((k, S) => { const m = CL[k]; m.groupe.position.set(S[0], 0, S[1]); m.groupe.rotation.y = 0.6; m.groupe.visible = true; m.groupe.updateMatrixWorld(true); window.__obj = m.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, k, S);
+    console.log((await cout()).replace(/^ :/, nom + ' :'));
+    await vues(nom, 3.2, 2.2);
+    await ev(k => { CL[k].groupe.position.set(-220, 0, -170); }, k);
+  }
+  // les voitures : une de chaque silhouette (une couleur qui la donne : engins.js, voiture), créée et posée au studio
+  const NOMS = ['citadine', 'suv', 'berline', 'break', 'citadine', 'utilitaire', 'suv'];
+  const modeleDe = c => { const v = parseInt(c.slice(1), 16); return NOMS[((Math.imul(v, 3266489917) >>> 0) >>> 15) % NOMS.length]; };
+  const CAND = ['#d64541', '#f2efe6', '#3867a8', '#6c8f4e', '#e9e6de', '#5c6f8a', '#8a3a32', '#d8cfa6', '#2f4a6b', '#c9cdd2', '#1f2a3a', '#3b3f46', '#c9a23a', '#4f6272'];
+  for (const nom of ['citadine', 'berline', 'break', 'utilitaire', 'suv']) {
+    if (!veut(nom) && !veut('voitures')) continue;
+    const c = CAND.find(c => modeleDe(c) === nom);
+    if (!c) { console.log(nom + ' : aucune couleur'); continue; }
+    const info = await ev((c, S) => {
+      const m = CL.village.c.voiture(c);
+      m.position.set(S[0], 0, S[1]); m.rotation.y = 0.6; m.updateMatrixWorld(true);
+      window.__obj = m; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3);
+      m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
+      return { L: bb.max.z - bb.min.z, H: bb.max.y, W: bb.max.x - bb.min.x, nom: m.userData.nom };
+    }, c, S);
+    console.log(`${info.nom} (${c}) : ${info.L.toFixed(2)} x ${info.W.toFixed(2)} x ${info.H.toFixed(2)} m`);
+    console.log((await cout()).replace(/^ :/, nom + ' :'));
+    await vues(nom, info.L, info.H);
+    await ev(() => { window.__obj.parent.remove(window.__obj); CL.step(2); });
+  }
+  if (veut('camion')) {
+    await ev(() => { CL.teleporter(225, -28, 0); CL.photo(224.5, 3.2, -26.5, 217.6, 1.4, -34.6); CL.step(3); }); await capture('camion-avant');
+    await ev(() => { CL.photo(211, 2.6, -40, 217.6, 1.2, -34.6); CL.step(3); }); await capture('camion-arriere');
+    await ev(() => { CL.photo(219.2, 1.3, -41.2, 217.6, 0.8, -37.9); CL.step(3); }); await capture('camion-plaque');
+    await ev(() => { CL.teleporter(-175, 24, 0); CL.step(3); CL.photo(-193, 2.2, 23.5, -185, 1.1, 18.6); CL.step(3); }); await capture('camion-relais');
+  }
+  if (veut('circulation')) {
+    await ev(() => { CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(240); }); await capture('bourg-circulation');
+    await ev(() => { const c = CL.jeu.lieux.chateau; const g = CL.GAREES.find(g => g.m.position.y > 20); CL.teleporter(g.x + 6, g.z + 6, 0); CL.step(5); CL.photo(g.x + 7, g.m.position.y + 2.2, g.z + 7, g.x, g.m.position.y + 0.6, g.z); CL.step(3); }); await capture('chateau-garees');
+  }
+  if (veut('nuit')) {
+    await ev(() => { CL.jeu.minutes = 22 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(300); }); await capture('nuit-bourg');
+    await ev(() => { const v = CL.voitures()[0]; CL.photo(v.x + (v.sens > 0 ? 14 : -14), 1.8, v.z + 3, v.x, 0.7, v.z); CL.step(2); }); await capture('nuit-voiture');
+  }
+}
+
+if (scenario === 'rendu') {
+  // Le rendu comparé avant et après un changement de matière, de lumière ou d'anticrénelage : les mêmes points de vue, à
+  // l'heure du départ (17 h 40), à midi, le matin, la nuit ; un mur, une rue, un toit de près ; le chai dedans, le château.
+  // HEURES=17.67,12 : les heures voulues (par défaut 17 h 40 et midi, puis la nuit au bourg).
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const heure = h => ev(h => { const j = CL.jeu; j.minutes = Math.floor(j.minutes / 1440) * 1440 + Math.round(h * 60); CL.step(3); }, h);
+  const sol = (x, z) => ev((x, z) => CL.relief.sol(x, z), x, z);
+  const yC = await sol(-222, -232), yV = await sol(-262, -262), yB = await sol(-262, -250);
+  const vues = {
+    domaine: [-84, 4, -36, -99, 1.5, -58], route: [-20, 3.2, 13, 40, 3, 8], bourg: [10, 3.2, 13, 60, 3, 6],
+    place: [88, 4.5, -30, 82, 3, -66], vignes: [-118, 3, 22, -140, 1, 60],
+    mur: [57.6, 1.7, 5.4, 60.5, 2.6, 1.5], rue: [91, 1.25, 12.5, 99, 0.2, 8.5], toits: [96, 9.5, 24, 118, 5, 4],
+    parvis: [-86.5, 2.2, -44, -79, 0.6, -49], soleil: [-60, 2.2, -20, -135, 25, 35], dessus: [10, 60, 95, -30, 0, -20],
+    chateau: [-222, yC + 4, -232, -280, 38, -285], village: [-262, yV + 1.8, -262, -285, 33, -285], belvedere: [-262, yB + 16, -250, -120, 0, -90],
+  };
+  const heures = (process.env.HEURES || '17.67,12').split(',').map(Number);
+  for (const h of heures) {
+    await heure(h);
+    const suffixe = h === 17.67 ? '' : '-' + String(h).replace('.', 'h');
+    for (const [nom, v] of Object.entries(vues)) { await ev(v => { CL.photo(...v); CL.step(2); }, v); await capture(nom + suffixe); }
+  }
+  await ev(() => { const j = CL.joueur; j.placer(-96, -47, 0.5); CL.step(2); CL.photo(j.pos.x + 1.2, 1.75, j.pos.z + 2.4, j.pos.x, 1.15, j.pos.z); });
+  await capture('personnage');
+  // dans le chai : on y entre à pied (la caméra se pose au fond de la halle)
+  await ev(() => { CL.photo(); CL.teleporter(-72, -48, Math.PI / 2); CL.step(30); });
+  await capture('chai');
+  await heure(21.5);
+  for (const nom of ['bourg', 'place', 'rue', 'domaine']) { await ev(v => { CL.photo(...v); CL.step(2); }, vues[nom]); await capture(nom + '-nuit'); }
+}
+
+if (scenario === 'rejouercaisse') {
+  // La caisse des portes ouvertes rejouée seule (Teddy, 28/11/2026 : « que le joueur aime recommencer la mission et
+  // utiliser la caisse de Vitisoft ») : avant la mission 4 gagnée, pas de bouton ; gagnée (et un meilleur service gardé sur
+  // l'appareil), l'accueil montre « Rejouer la caisse » sous la carte 4 et le meilleur service ; un clic : le jour J, 10 h,
+  // tout installé (le décor, le buffet garni, le portable sur la table de la caisse), les portes ouvertes, un nouveau tirage
+  // des commandes ; « Tenir la caisse », les dix vrais clients au comptoir, le bilan (la phrase dit où rejouer), Marc prend
+  // la relève ; la mission reste gagnée ; l'app Missions : « Rejouer la caisse » et le meilleur service ; confirmé, la page
+  // se recharge, la caisse repart à 10 h avec le tirage suivant.
+  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
+  let r = await ev(() => {
+    const q = s => document.querySelector(s), log = [];
+    log.push(['avant la mission 4 gagnée : pas de « Rejouer la caisse » sur l\'accueil', !!q('#mi-caisse') && q('#mi-caisse').hidden && q('#mi-rec').hidden]);
+    for (const id of ['tournee', 'traitement', 'habillage', 'portes']) CL.SAUVE.gagner(id);
+    CL.SAUVE.effacerPartie();
+    CL.SAUVE.enregistrerCaisse({ parties: 2, meilleur: { medaille: 'argent', corrections: 1, temps: 252, ca: 640 } });
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await page.reload({ waitUntil: 'load' }); await attendre();
+  r = await ev(() => {
+    const q = s => document.querySelector(s), log = [];
+    log.push([`la mission 4 gagnée : sous la carte 4, « ${q('#mi-caisse').textContent} » et « ${q('#mi-rec').textContent} »`, !q('#mi-caisse').hidden && q('#mi-caisse').textContent === 'Rejouer la caisse'
+      && !q('#mi-rec').hidden && q('#mi-rec').textContent === 'Meilleur service : médaille d\'argent, 1 correction, 4 min 12 s' && q('.mi[data-m="portes"]').classList.contains('gagnee')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('accueil-rejouer-caisse');
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, V = CL.visiteurs, D = CL.monde.decorPortes, log = [];
+    // (les répliques et les bannières, dans l'ordre)
+    const H = J.hud, d0 = H.dire.bind(H), b0 = H.banniere.bind(H); window.DITS = [];
+    H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); };
+    H.banniere = (a, b, t) => { DITS.push('[' + a + ' | ' + b + ']'); return b0(a, b, t); };
+    document.querySelector('#mi-caisse').click(); CL.step(60 * 2);
+    const h = J.minutes % 1440, ban = DITS.find(x => x.startsWith('[Rejouer la caisse'));
+    log.push([`« Rejouer la caisse » : le ${Q.dateJ}, ${J.heureTxt} ; la caisse ouverte, le décor installé, le buffet garni, le portable sur la table de la caisse, les portes ouvertes ; tirage ${Q.tirage} (${ban})`,
+      Q.actif && Q.etape === 'caisse' && Math.floor(J.minutes / 1440) === 11 && h >= 600 && h < 606 && Q.caisse.ouverte && Q.caisse.i === 0 && Q.caisse.tickets.length === 0
+      && Q.materiel === 'installe' && Q.plateaux === 'buffet' && Q.portable === 'pose' && D.decor.visible && D.plateaux.visible && D.portable.visible && !CL.monde.portableBureau.visible
+      && Q.ouvert && V.actif && Q.tirage === 2 && CL.SAUVE.caisse.parties === 3 && !!ban && DITS.some(x => x.includes('dix nouvelles commandes'))]);
+    log.push([`l'objectif : « ${document.querySelector('#objectif').textContent} » ; la balise sur la caisse`, document.querySelector('#objectif').textContent.includes('Tenir la caisse') && Q.cible === J.lieux.portesOuvertes.caisse]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await new Promise(res => setTimeout(res, 1500)); // (le fondu, en temps réel)
+  await ev(() => { const P4 = CL.jeu.lieux.portesOuvertes; CL.teleporter(P4.caisse.vendeur.x - 3, P4.caisse.vendeur.z + 4, Math.PI * 0.8); CL.step(30); });
+  await capture('rejouer-caisse-10h');
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, V = CL.visiteurs, P4 = J.lieux.portesOuvertes, log = [];
+    const vu = e => [...document.querySelectorAll('#etiquettes .etiquette')].some(x => !x.hidden && x.textContent.includes(e));
+    const V0 = P4.caisse.vendeur; CL.teleporter(V0.x - 0.2, V0.z + 1.2, Math.PI); CL.step(5);
+    log.push(['à la table de la caisse : « Tenir la caisse »', vu('Tenir la caisse')]);
+    CL.agir(); CL.finirGeste(); CL.step(3);
+    log.push(['l\'ordinateur s\'ouvre sur la caisse', J.pc.ouvert && J.pc.ecran === 'caisse' && Q.aLaCaisse]);
+    let ordre = [], bons = 0;
+    for (let i = 0; i < 10; i++) {
+      let n = 0;
+      for (; n < 60 * 90 && !Q.clientCaisse; n++) CL.step(1);
+      const C = Q.clientCaisse;
+      if (!C) break;
+      ordre.push(V.comptoir && V.comptoir.def ? V.comptoir.def.id : '?');
+      if (Q.encaisser({ lignes: C.achats.map(l => l.slice()), remise: C.remise || 0, paiement: C.paiement, percu: C.percu, ticket: C.ticket }) === null) bons++;
+      CL.step(20);
+    }
+    log.push([`les dix clients au comptoir, dans l'ordre (${ordre.join(', ')}), dix tickets (TK-0001 à TK-0010)`, ordre.join() === CL.PORTES_CLIENTS.join() && bons === 10 && Q.caisse.tickets.map(t => t.n).join() === '1,2,3,4,5,6,7,8,9,10' && Q.etape === 'releve']);
+    for (let n = 0; n < 60 * 4; n++) CL.step(1);
+    const b = document.querySelector('#pc .cs-bilan'), t = b ? b.textContent : '';
+    log.push([`le bilan du service (${Q.caisse.bilan && Q.caisse.bilan.medaille}) : la phrase dit où rejouer la caisse`, !!b && t.includes('Rejouer la caisse') && t.includes('app Missions') && t.includes('accueil')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('rejouer-caisse-bilan');
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [];
+    document.querySelector('#pc [data-a="cs-marc"]')?.click();
+    for (let n = 0; n < 60 * 40 && Q.etape === 'releve'; n++) CL.step(1);
+    CL.step(10);
+    log.push([`la suite : Marc prend la caisse, la dégustation (objectif : ${document.querySelector('#objectif').textContent}) ; la mission reste gagnée`, Q.releve && Q.etape === 'degustation' && CL.SAUVE.gagnees.portes === true]);
+    const q = s => document.querySelector(s);
+    q('#poche').click(); J.tel.action('ouvrir:missions'); CL.step(2);
+    const a = q('#app').textContent;
+    log.push([`l'app Missions : « Rejouer la caisse » et le meilleur service (${(a.match(/Meilleur service[^.]*s/) || [''])[0]})`, !!q('#app [data-a="rejouer:caisse"]') && a.includes('Meilleur service :') && !!q('#app [data-a="rejouer:portes"]')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { for (const c of [document.querySelector('#app'), document.querySelector('#app .ap-corps'), document.querySelector('#app .ms:last-of-type')?.parentElement]) if (c) c.scrollTop = c.scrollHeight; });
+  await capture('missions-rejouer-caisse');
+  r = await ev(() => {
+    const q = s => document.querySelector(s), log = [];
+    q('#app [data-a="rejouer:caisse"]').click(); CL.step(1);
+    log.push(['« Rejouer la caisse » demande confirmation', !!q('#app [data-a="rejouerOk:caisse"]') && q('#app').textContent.includes('Le jour J, 10 h') && q('#app').textContent.includes('remplacée')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('missions-rejouer-caisse-confirme');
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), ev(() => document.querySelector('#app [data-a="rejouerOk:caisse"]').click())]);
+  await attendre();
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [];
+    CL.step(60 * 2);
+    log.push([`rejouée depuis le téléphone : lancée tout de suite, le ${Q.dateJ} à ${J.heureTxt}, la caisse ouverte, le tirage suivant (${Q.tirage})`, document.querySelector('#accueil').hidden && Q.etape === 'caisse' && Q.caisse.i === 0
+      && Math.floor(J.minutes / 1440) === 11 && J.minutes % 1440 < 606 && Q.tirage === 3 && CL.SAUVE.caisse.parties === 4 && CL.SAUVE.gagnees.portes === true]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

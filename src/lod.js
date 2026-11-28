@@ -27,7 +27,8 @@
 //                             la fin de la brume. Rend une poignée (retirer).
 //   lod.retirer(poignee)
 //   lod.horsVue(groupe)       un personnage (perso.js : GroupePerso) hors du champ et trop loin pour que son ombre se voie :
-//                             main.js ne recalcule pas ses os, pieton.js ne le pose pas (son temps s'accumule)
+//                             main.js ne recalcule pas ses os, pieton.js ne le pose pas (reposé d'un coup en revenant dans
+//                             le champ)
 // Le décor fusionné passe par monde.js (Grille) : une géométrie qui porte userData.detail = t (mètres) est rangée dans un
 // maillage à part de son quartier, dessiné seulement de près (lod.ajouter, o.boite).
 import * as THREE from 'three';

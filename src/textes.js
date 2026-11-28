@@ -42,7 +42,7 @@ export const NOTIFS = {
 export const OBJECTIFS = {
   tel: 'Regardez votre téléphone',
   rappels: n => `Le bureau : traitez les tâches du jour (${n} sur 5)`,
-  saisie: c => `Commande ${c.du} : saisissez ${c.demande} carton${s(c.demande)}`,
+  saisie: c => `Commande ${c.de} : saisissez ${c.demande} carton${s(c.demande)}`,
   chai: 'Chargez les commandes signées au chai, en tracteur ou en van',
   tournee: 'Le bureau, écran Tournée : lancez la tournée, ou allez à un arrêt',
   signatures: 'Les clients signent leurs commandes sur leur téléphone',
@@ -337,7 +337,7 @@ export const PORTES_ORDI = {
     routage: n => `La lettre et les étiquettes sont prêtes : touchez « Envoyer en routage » (${n} courriers).`,
     relances: 'Dernière chose : les relances automatiques par mail, dans Brevo (Automatisations).',
     fini: 'Email, SMS, courrier, relances : les invitations sont parties. Levez-vous du portable.',
-    stats: 'Les portes ouvertes en chiffres. Puis touchez « Remercier les visiteurs » : le merci part par mail, dans Brevo.',
+    stats: 'Les portes ouvertes en chiffres, tirés des tickets de caisse. Puis touchez « Remercier les clients » : le merci part par mail, dans Brevo.',
     statsMenu: 'Les chiffres des portes ouvertes : dans le menu, Analyse, touchez « Statistiques ».',
     merci: 'Le merci se fait dans Brevo : sa fenêtre est dans la barre des tâches.',
     merciFait: 'Merci envoyé : les portes ouvertes sont bouclées. Levez-vous du portable.',
@@ -348,7 +348,7 @@ export const PORTES_ORDI = {
     invitations: 'Les invitations', cibler: 'Cibler les particuliers de la région', email: 'L\'email (Brevo)', sms: 'Le SMS (Brevo)',
     courrier: 'Le courrier, en routage', relances: 'Les relances automatiques',
     caisse: 'La caisse', clients: (n, t) => `Encaisser les clients : ${n} sur ${t}`,
-    apres: 'Après les portes ouvertes', stats: 'Les statistiques', merci: 'Remercier les visiteurs',
+    apres: 'Après les portes ouvertes', stats: 'Les statistiques', merci: 'Remercier les clients',
   },
   // le courrier (Créer le courrier, depuis la sélection) : le publipostage, les étiquettes, le routage
   courrier: 'Créer le courrier',
@@ -363,11 +363,12 @@ export const PORTES_ORDI = {
     invitationSms: 'Invitation aux portes ouvertes, par SMS',
     modele: 'Portes ouvertes (modèle)',
     destEmail: n => `${n} contacts avec une adresse e-mail`,
-    destSms: n => `${n} contacts avec un numéro de mobile`,
+    // (k : le nombre de SMS par contact, au-delà de 160 caractères : brevo.js, nSms)
+    destSms: (n, k = 1) => `${n} contacts avec un numéro de mobile${k > 1 ? ` (${n * k} SMS)` : ''}`,
     expSms: 'CLOS LIBRE',
     pied: 'Vous recevez cet e-mail en tant que client du Domaine du Clos Libre.',
     emailParti: n => `Envoyée à ${n} contacts.`,
-    smsParti: n => `Envoyé à ${n} contacts.`,
+    smsParti: (n, k = 1) => `Envoyé à ${n} contacts${k > 1 ? ` (${n * k} SMS)` : ''}.`,
     relances: 'Relances des portes ouvertes',
     declencheur: n => `Départ : l'invitation par email, envoyée à ${n} contacts. Ensuite, Brevo envoie tout seul :`,
     relancesActives: 'Relances activées : elles partiront toutes seules.',
@@ -375,14 +376,14 @@ export const PORTES_ORDI = {
     merci: 'Merci de votre visite',
     titreMerci: 'Merci de votre visite',
     modeleMerci: 'Remerciement (modèle)',
-    destMerci: n => `${n} visiteurs : les invités venus et les nouveaux clients`,
-    merciParti: n => `Merci envoyé à ${n} visiteurs.`,
+    destMerci: n => `${n} clients passés en caisse, dont on a l'adresse e-mail`,
+    merciParti: n => `Merci envoyé à ${n} clients.`,
     // la consigne en haut de la page
     consigne: {
       email: () => 'L\'invitation part du modèle des portes ouvertes, au prénom de chacun, avec la mention sanitaire et le lien de désinscription. Touchez Envoyer.',
-      sms: () => 'Le SMS, pour ceux qui ont un mobile : court, avec STOP pour ne plus en recevoir. Touchez Envoyer.',
+      sms: n => `Le SMS, pour ceux qui ont un mobile : avec la mention sanitaire, comme l'email, et STOP pour ne plus en recevoir. Plus de 160 caractères : ${n} SMS par contact. Touchez Envoyer.`,
       relances: () => 'Les relances partent toutes seules : une semaine avant à ceux qui n\'ont pas ouvert l\'invitation, la veille à tous. Touchez Activer.',
-      merci: n => `Le merci, par mail, aux ${n} visiteurs passés. Touchez Envoyer.`,
+      merci: n => `Le merci, par mail, aux ${n} clients passés en caisse dont on a l'adresse e-mail (les nouveaux l'ont donnée pour leur ticket). Touchez Envoyer.`,
     },
     onglet: { email: 'Ouvrez l\'invitation par email (à gauche).', sms: 'L\'email est parti. Passez au SMS (à gauche).', relances: 'Ouvrez les relances : Automatisations (à gauche).', merci: 'Ouvrez le merci (à gauche).' },
     versCourrier: 'Email et SMS partis. Le courrier se fait dans Vitisoft : revenez-y (barre des tâches).',
@@ -402,6 +403,11 @@ export const PORTES_ORDI = {
     personne: 'Personne au comptoir.',
     billets: 'Le client donne :',
     mail: n => `Ticket envoyé par mail : ${n}.`,
+    // la fiche du client au comptoir (caisse-caveau : « Le client connu remonte au moment de l'encaissement, avec son
+    // historique et son tarif ») : client connu, sa carte de fidélité ou le Club ; un nouveau, pas encore de fiche
+    fiche: { connu: 'Client connu', carte: 'Carte de fidélité', club: 'Club des amis du Clos', nouveau: 'Nouveau client', titre: 'Fiche client' },
+    // le ticket de caisse (caisse-caveau : « Tickets de caisse, édités sur place ») : sa propre série, pas celle des factures
+    ticketN: 'Ticket N°',
     nouveau: n => `Nouvelle fiche client : ${n}.`,
     merci: 'Merci de votre visite, à bientôt au domaine.',
     // la fenêtre Règlement, en trois temps : la remise (sur tout le ticket), le mode de règlement, le ticket
@@ -441,7 +447,7 @@ export const PORTES_ORDI = {
       premier: 'Votre premier service à la caisse : le record à battre.',
       avant: (m, c, t) => `Le précédent : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
       meilleur: (m, c, t) => `Votre meilleur service : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
-      rejouer: 'Les commandes changent à chaque partie : une fois la mission gagnée, rejouez-la depuis l\'app Missions du téléphone.',
+      rejouer: 'Les commandes changent à chaque partie. La mission gagnée, « Rejouer la caisse » (dans l\'app Missions du téléphone, ou sur l\'accueil) vous remet au comptoir à 10 h, avec dix nouvelles commandes.',
       appris: 'Dans Vitisoft',
       lecons: [
         'Chaque vente sort du stock, met à jour la fiche client et alimente la compta : pas de carnet à ressaisir lundi.',
@@ -462,8 +468,12 @@ export const PORTES_ORDI = {
     journee: 'La journée',
     campagne: 'La campagne',
     note: 'Les ventes des clients ciblés reviennent dans les statistiques de Vitisoft.',
-    remercier: 'Remercier les visiteurs',
-    merciFait: n => `Merci envoyé à ${n} visiteurs, par Brevo.`,
+    remercier: 'Remercier les clients',
+    merciFait: n => `Merci envoyé à ${n} clients, par Brevo.`,
+    // les tuiles, tirées des tickets de caisse (statistiques-pilotage : nombre de factures, panier moyen, ventes par
+    // familles ; marketing-emailing : les ventes des clients ciblés) : les tickets de Marc compris
+    tuiles: { tickets: 'Tickets de caisse', marc: n => `dont ${n} par Marc`, ca: 'Chiffre d\'affaires TTC', panier: 'Panier Moyen TTC', remises: 'Remises accordées',
+      bouteilles: 'Bouteilles de vin', cibles: 'Clients ciblés venus acheter', fiches: 'Nouvelles fiches clients' },
   },
 };
 
@@ -753,12 +763,12 @@ export const HABILLAGE = {
     luMessage: [{ qui: '', txt: 'Pour le QR code, il me faut les valeurs du labo : un échantillon à l\'œnologue d\'abord.' }, { qui: '', txt: 'Il y a un carton du Clos ouvert dans le chai. Pendant ce temps, Marc sortira la remorque du hangar et la chargera.' }],
     echantillon: [{ qui: '', txt: 'Une bouteille du Clos : l\'échantillon pour le labo. Direction le bourg.' }],
     apresLabo: [{ qui: '', txt: 'Le bulletin arrivera sur le téléphone. Je rentre au domaine : la remorque doit être prête.' }],
-    prete: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Venez avec le tracteur, je vous aide à l\'atteler.' }],
-    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Arrêtez-vous devant le timon, je vous guide.' }],
+    prete: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Viens avec le tracteur, je t\'aide à l\'atteler.' }],
+    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide.' }],
     pasTracteur: [{ qui: '', txt: 'Six palox, c\'est trop lourd : il faut le tracteur pour tirer la remorque.' }],
     pasTracteurRetour: [{ qui: 'Julien', txt: 'Bonjour ! Pour la remorque, il faut le tracteur.' }],
-    timon: [{ qui: 'Marc', txt: 'Arrêtez-vous juste devant le timon, dans son axe.' }],
-    marcAide: [{ qui: 'Marc', txt: 'Reculez doucement... Stop ! Je lève la béquille et je mets la goupille.' }],
+    timon: [{ qui: 'Marc', txt: 'Arrête-toi juste devant le timon, dans son axe.' }],
+    marcAide: [{ qui: 'Marc', txt: 'Recule doucement... Stop ! Je lève la béquille et je mets la goupille.' }],
     attelee: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Le bulletin est arrivé : la fiche Viticode, puis l\'imprimerie.' }],
     atteleeAvant: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'J\'attends le bulletin du labo pour la fiche Viticode.' }],
     versEntrepot: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
@@ -792,8 +802,8 @@ export const HABILLAGE = {
     versChai: [{ qui: 'Julien', txt: 'C\'est bon ! Bonne route, et bonne vente.' }, { qui: '', txt: 'Je la ramène au chai.' }],
     fin: [{ qui: '', txt: 'Le Clos 2025 est habillé, et chaque bouteille dit ce qu\'elle contient.' }],
     // Marc, à la fin : il rentre les palox au chai avec le transpalette ; quand on fonce sur lui, il s'écarte en criant
-    // (Teddy, 25/11/2026)
-    marcDecharge: [{ qui: 'Marc', txt: 'Laissez, je m\'en occupe : je rentre les palox au chai avec le transpalette.' }],
+    // (Teddy, 25/11/2026). Marc tutoie, dans tout le jeu : un salarié du domaine, qui travaille avec nous (Teddy, 28/11/2026)
+    marcDecharge: [{ qui: 'Marc', txt: 'Laisse, je m\'en occupe : je rentre les palox au chai avec le transpalette.' }],
     marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }],
     marcCri: 'Attention aux accidents du travail ! Ça va te coûter cher !',
   },
@@ -996,6 +1006,18 @@ export const PORTES_VISITEURS = {
   salutSoir: ['Bonsoir !', 'Bravo pour la fête !', 'Joyeux Noël !', 'Quelle belle soirée !', 'Bonsoir, merci de nous recevoir !'],
   arriveeSoir: ['Bonsoir ! On vient pour le bal !', 'Le SMS disait « bal le soir » : nous voilà !', 'On a reçu votre mail, alors on vient danser !', 'Bonsoir ! C\'est bien ici, la soirée ?'],
   merciSoir: ['Merci, bonne soirée !', 'Merci, et joyeux Noël !', 'Parfait, merci !', 'Bonne fin de soirée !'],
+  // ceux qui avaient promis de venir goûter (portes.js : INVITES) : Clémence (« en fin d'après-midi, entre mes deux
+  // services »), Gilles, l'agent municipal (« Je passerai goûter votre Clos »), Hugues Ravenel, le propriétaire du château
+  // (« Je viendrai goûter votre Clos ») ; en arrivant, quand on passe près d'eux, quand on leur sert un verre, au buffet ;
+  // Clémence repart avant son service du soir
+  invites: {
+    clemence: { qui: 'Clémence', bonjour: 'Me voilà, comme promis ! Je me suis échappée entre mes deux services.', verre: 'Votre Clos 2025... Avec mon sandre au beurre blanc, ce serait très juste.',
+      buffet: 'Mes fouées ont du succès, on dirait. Ça fait plaisir.', depart: 'Je file : mon service du soir m\'attend. Bravo pour la fête !' },
+    gilles: { qui: 'Gilles', bonjour: 'Je passe en voisin, comme promis ! Les tables du comité tiennent le coup ?', verre: 'Fameux, votre Clos ! J\'en parlerai au comité des fêtes.',
+      buffet: 'Ça, c\'est un buffet ! Au comité, on fait des sandwichs.' },
+    hugues: { qui: 'Hugues Ravenel', bonjour: 'Bonjour ! Votre affiche fait son effet : nos visiteurs du château m\'en ont parlé.', verre: 'Excellent. Il ferait merveille à nos réceptions.',
+      buffet: 'Les fouées de La Table de Clémence : vous avez bien choisi.' },
+  },
   // à la fermeture, ils disent au revoir
   depart: ['Merci pour cette belle soirée !', 'Bonne nuit, et joyeux Noël !', 'À l\'année prochaine !', 'Merci, quelle fête !', 'On reviendra, c\'est promis !'],
 };
@@ -1094,31 +1116,35 @@ export const PORTES = {
   email: {
     objet: 'Portes ouvertes de Noël au Domaine du Clos Libre, {date}',
     titre: 'Portes ouvertes de Noël',
-    corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 21 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, le buffet de Clémence, de La Table de Clémence, et la visite du chai. À la tombée de la nuit, on danse sous les guirlandes.', 'Entrée libre : venez en famille, entre amis.'],
+    corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 21 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, et le buffet de Clémence, de La Table de Clémence. À la tombée de la nuit, on danse sous les guirlandes.', 'Entrée libre : venez en famille, entre amis.'],
     bouton: 'Je viens', mention: 'L\'abus d\'alcool est dangereux pour la santé. À consommer avec modération.', desinscription: 'Se désinscrire',
   },
-  sms: 'Domaine du Clos Libre : portes ouvertes de Noël {date}, 10 h à 21 h. Dégustation, buffet, bal le soir. Répondez STOP pour ne plus recevoir de SMS.',
-  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur, visite du chai, et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
+  // le SMS : la mention sanitaire comme dans l'email et la lettre (L3323-4) ; en alphabet GSM (sans « ë » : un seul
+  // caractère hors de cet alphabet et chaque SMS ne compte plus que 70 caractères) : 2 SMS par contact (brevo.js : nSms)
+  sms: 'Domaine du Clos Libre : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé. Répondez STOP pour ne plus recevoir de SMS.',
+  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
   // les relances automatiques, par mail (Brevo)
   relances: [
     { id: 'j7', quand: 'Une semaine avant', qui: 'Ceux qui n\'ont pas ouvert l\'invitation', objet: 'Plus qu\'une semaine : les portes ouvertes de Noël' },
     { id: 'j1', quand: 'La veille', qui: 'Tous les invités', objet: 'C\'est demain : on vous attend au domaine' },
   ],
-  // la caisse : les familles (une grande touche de couleur chacune, comme la capture) et les produits, prix TTC au caveau
+  // la caisse : les familles (une grande touche de couleur chacune, comme la capture) et les produits, prix TTC au caveau ;
+  // leur taux de TVA (le vin, le crémant, les coffrets, le verre gravé : 20 % ; le jus de raisin et le confit de vin, des
+  // denrées alimentaires : 5,5 %) : les ventes du jour, HT, se calculent produit par produit (mission4.js : ht)
   familles: [
     { id: 'rouges', nom: 'ROUGES', c: '#8e2a3b', encre: '#fff' }, { id: 'blancs', nom: 'BLANCS', c: '#f2e27a' }, { id: 'bulles', nom: 'CRÉMANT', c: '#b9a6f0' },
     { id: 'coffrets', nom: 'COFFRETS DE NOËL', c: '#7a7a2a', encre: '#fff' }, { id: 'epicerie', nom: 'EPICERIE FINE', c: '#c4c4c4' }, { id: 'divers', nom: 'DIVERS', c: '#fbbf72' },
   ],
   produits: [
-    { id: 'closRouge', famille: 'rouges', nom: 'Cuvée du Clos, rouge', ttc: 12 },
-    { id: 'clos2025', famille: 'rouges', nom: 'Le Clos 2025, rouge', ttc: 15.5 },
-    { id: 'closBlanc', famille: 'blancs', nom: 'Cuvée du Clos, blanc', ttc: 11 },
-    { id: 'perrieres', famille: 'blancs', nom: 'Les Perrières 2024, blanc', ttc: 13.5 },
-    { id: 'cremant', famille: 'bulles', nom: 'Crémant du Clos', ttc: 14 },
-    { id: 'coffret', famille: 'coffrets', nom: 'Coffret de Noël, 3 bouteilles', ttc: 39 },
-    { id: 'jus', famille: 'epicerie', nom: 'Jus de raisin du domaine', ttc: 6.5 },
-    { id: 'confit', famille: 'epicerie', nom: 'Confit de vin rouge', ttc: 7 },
-    { id: 'verre', famille: 'divers', nom: 'Verre gravé du domaine', ttc: 4 },
+    { id: 'closRouge', famille: 'rouges', nom: 'Cuvée du Clos, rouge', ttc: 12, tva: 20 },
+    { id: 'clos2025', famille: 'rouges', nom: 'Le Clos 2025, rouge', ttc: 15.5, tva: 20 },
+    { id: 'closBlanc', famille: 'blancs', nom: 'Cuvée du Clos, blanc', ttc: 11, tva: 20 },
+    { id: 'perrieres', famille: 'blancs', nom: 'Les Perrières 2024, blanc', ttc: 13.5, tva: 20 },
+    { id: 'cremant', famille: 'bulles', nom: 'Crémant du Clos', ttc: 14, tva: 20 },
+    { id: 'coffret', famille: 'coffrets', nom: 'Coffret de Noël, 3 bouteilles', ttc: 39, tva: 20 },
+    { id: 'jus', famille: 'epicerie', nom: 'Jus de raisin du domaine', ttc: 6.5, tva: 5.5 },
+    { id: 'confit', famille: 'epicerie', nom: 'Confit de vin rouge', ttc: 7, tva: 5.5 },
+    { id: 'verre', famille: 'divers', nom: 'Verre gravé du domaine', ttc: 4, tva: 20 },
   ],
   // Les remises du domaine (fictives ; voir les sources en tête du bloc), sur tout le ticket, à la fin, avant le
   // règlement : une seule, la plus forte (pas de cumul). Les bouteilles de vin : rouges, blancs, crémant ; un coffret de
@@ -1136,7 +1162,8 @@ export const PORTES = {
   // Les dix clients de la caisse, dans l'ordre où ils se présentent (portes.js les fait venir et les habille : id, fem,
   // coul ; textes PORTES_VISITEURS.bonjour par id). Ce qui ne change pas : qui ils sont (nom, initiales, couleur), nouveau
   // (pas encore dans le fichier : la fiche se crée avec le ticket par mail ; le merci), carte (la carte de fidélité du
-  // domaine), club (le Club des amis du Clos). Ce qui change d'une partie à l'autre : leur commande, tirée parmi les leurs
+  // domaine), club (le Club des amis du Clos), email (une adresse e-mail dans le fichier, comme les contacts de
+  // PORTES_ORDI : le merci ; un nouveau la donne à la caisse, pour son ticket par mail). Ce qui change d'une partie à l'autre : leur commande, tirée parmi les leurs
   // (mission4.js : tirer ; la première partie prend la première de chacun) : ce qu'ils disent (dit), ce qu'ils achètent
   // ([produit, quantité]), leur règlement, ce qu'ils donnent en espèces (percu), le ticket (facturette ou par mail). Leur
   // remise se déduit des règles (mission4.js : remiseDe). La difficulté monte doucement, rang après rang : le premier est
@@ -1144,7 +1171,7 @@ export const PORTES = {
   // bouteilles, le club, la carte et douze bouteilles (pas de cumul), les coffrets qui comptent pour trois. Montants : avec
   // 5 ou 15 %, un total en euros ronds (pas de demi-centime) ; en espèces, des billets de 5, 10, 20 et 50 €.
   clients: [
-    { id: 'martin', nom: 'Mme Martin', ini: 'AM', coul: '#8e2a3b', fem: true, commandes: [
+    { id: 'martin', nom: 'Mme Martin', ini: 'AM', coul: '#8e2a3b', fem: true, email: true, commandes: [
       { dit: 'Bonjour ! Deux Cuvée du Clos rouge et un Crémant du Clos, s\'il vous plaît. Je paie par carte, et un ticket papier.', achats: [['closRouge', 2], ['cremant', 1]], paiement: 'carte', ticket: 'facturette' },
       { dit: 'Bonjour ! Un Clos 2025 et deux Cuvée du Clos blanc, s\'il vous plaît. Par carte, avec un ticket papier.', achats: [['clos2025', 1], ['closBlanc', 2]], paiement: 'carte', ticket: 'facturette' },
       { dit: 'Bonjour ! Deux Perrières et un jus de raisin pour mon petit-fils, s\'il vous plaît. Par carte, et un ticket papier.', achats: [['perrieres', 2], ['jus', 1]], paiement: 'carte', ticket: 'facturette' },
@@ -1164,12 +1191,12 @@ export const PORTES = {
       { dit: 'Six Cuvée du Clos blanc, comme d\'habitude. Voici ma carte de fidélité : 5 %, n\'est-ce pas ? Par chèque, et un ticket papier.', achats: [['closBlanc', 6]], paiement: 'cheque', ticket: 'facturette' },
       { dit: 'Quatre Perrières et un confit de vin rouge. J\'ai ma carte de fidélité, 5 %. Je fais un chèque ; un ticket papier, s\'il vous plaît.', achats: [['perrieres', 4], ['confit', 1]], paiement: 'cheque', ticket: 'facturette' },
     ] },
-    { id: 'diallo', nom: 'Famille Diallo', ini: 'FD', coul: '#16a085', commandes: [
+    { id: 'diallo', nom: 'Famille Diallo', ini: 'FD', coul: '#16a085', email: true, commandes: [
       { dit: 'Deux jus de raisin pour les enfants et deux Cuvée du Clos blanc. Par carte, et le ticket par mail.', achats: [['jus', 2], ['closBlanc', 2]], paiement: 'carte', ticket: 'mail' },
       { dit: 'Trois jus de raisin, un Crémant du Clos et une Cuvée du Clos rouge. Par carte, et le ticket par mail, s\'il vous plaît.', achats: [['jus', 3], ['cremant', 1], ['closRouge', 1]], paiement: 'carte', ticket: 'mail' },
       { dit: 'Un carton de six Cuvée du Clos rouge, un carton de six Cuvée du Clos blanc, et deux jus de raisin pour les enfants. Sans contact ; le ticket par mail.', achats: [['closRouge', 6], ['closBlanc', 6], ['jus', 2]], paiement: 'sans', ticket: 'mail' },
     ] },
-    { id: 'bernard', nom: 'M. Bernard', ini: 'PB', coul: '#7a2233', commandes: [
+    { id: 'bernard', nom: 'M. Bernard', ini: 'PB', coul: '#7a2233', email: true, commandes: [
       { dit: 'Deux cartons de six Cuvée du Clos rouge : douze bouteilles. Par carte, et un ticket papier.', achats: [['closRouge', 12]], paiement: 'carte', ticket: 'facturette' },
       { dit: 'Un carton de six Cuvée du Clos rouge, et un carton de six Cuvée du Clos blanc. Par carte. Un ticket papier, oui.', achats: [['closRouge', 6], ['closBlanc', 6]], paiement: 'carte', ticket: 'facturette' },
       { dit: 'Douze Clos 2025, deux cartons : c\'est pour les fêtes de famille. Je paie par carte, avec un ticket papier.', achats: [['clos2025', 12]], paiement: 'carte', ticket: 'facturette' },
@@ -1179,17 +1206,17 @@ export const PORTES = {
       { dit: 'Deux Perrières et un verre gravé. Voilà quarante euros, en espèces. Le ticket par mail : je ne suis jamais venue.', achats: [['perrieres', 2], ['verre', 1]], paiement: 'especes', percu: 40, ticket: 'mail' },
       { dit: 'Un Crémant du Clos, un jus de raisin et un confit de vin rouge. En espèces : trente euros. Et le ticket par mail, je suis nouvelle.', achats: [['cremant', 1], ['jus', 1], ['confit', 1]], paiement: 'especes', percu: 30, ticket: 'mail' },
     ] },
-    { id: 'karim', nom: 'Sophie et Karim', ini: 'SK', coul: '#2e86de', club: true, commandes: [
+    { id: 'karim', nom: 'Sophie et Karim', ini: 'SK', coul: '#2e86de', club: true, email: true, commandes: [
       { dit: 'Deux crémants et deux verres gravés, c\'est pour un cadeau. On est membres du Club des amis du Clos ! Sans contact, et un ticket papier.', achats: [['cremant', 2], ['verre', 2]], paiement: 'sans', ticket: 'facturette' },
       { dit: 'Deux Clos 2025 et deux crémants. On est du Club des amis du Clos ! En espèces : voilà soixante euros. Un ticket papier.', achats: [['clos2025', 2], ['cremant', 2]], paiement: 'especes', percu: 60, ticket: 'facturette' },
       { dit: 'Deux coffrets de Noël, un pour chaque famille. On est membres du Club des amis du Clos. Sans contact ; un ticket papier.', achats: [['coffret', 2]], paiement: 'sans', ticket: 'facturette' },
     ] },
-    { id: 'petit', nom: 'M. Petit', ini: 'GP', coul: '#5d6b72', carte: true, commandes: [
+    { id: 'petit', nom: 'M. Petit', ini: 'GP', coul: '#5d6b72', carte: true, email: true, commandes: [
       { dit: 'Quatre Clos 2025 et deux Cuvée du Clos blanc. J\'ai la carte de fidélité. Par chèque, et le ticket par mail.', achats: [['clos2025', 4], ['closBlanc', 2]], paiement: 'cheque', ticket: 'mail' },
       { dit: 'Six Clos 2025 et six Cuvée du Clos blanc. Et j\'ai la carte de fidélité ! Par chèque, et le ticket par mail.', achats: [['clos2025', 6], ['closBlanc', 6]], paiement: 'cheque', ticket: 'mail' },
       { dit: 'Un coffret de Noël et trois Cuvée du Clos rouge. Voici ma carte de fidélité. Par chèque ; le ticket par mail.', achats: [['coffret', 1], ['closRouge', 3]], paiement: 'cheque', ticket: 'mail' },
     ] },
-    { id: 'garnier', nom: 'Mme Garnier', ini: 'MG', coul: '#b5821f', fem: true, commandes: [
+    { id: 'garnier', nom: 'Mme Garnier', ini: 'MG', coul: '#b5821f', fem: true, email: true, commandes: [
       { dit: 'Quatre coffrets de Noël, pour toute la famille. Par carte, et par mail pour le ticket.', achats: [['coffret', 4]], paiement: 'carte', ticket: 'mail' },
       { dit: 'Un coffret de Noël et deux Perrières. En espèces : voilà soixante-dix euros. Par mail, pour le ticket.', achats: [['coffret', 1], ['perrieres', 2]], paiement: 'especes', percu: 70, ticket: 'mail' },
       { dit: 'Six Clos 2025 et six crémants : c\'est pour le réveillon. Par carte, et le ticket par mail.', achats: [['clos2025', 6], ['cremant', 6]], paiement: 'carte', ticket: 'mail' },
@@ -1223,10 +1250,12 @@ export const PORTES = {
     percu: (e, rendu) => `Je vous ai donné ${e} € : touchez mes billets, la caisse calcule le rendu (${rendu}).`,
     ticket: t => (t === 'mail' ? 'Le ticket par mail, s\'il vous plaît.' : 'Un ticket papier, s\'il vous plaît : la facturette.'),
   },
-  // les chiffres de la journée et de la campagne (statistiques, données fictives)
-  bilan: { visiteurs: 64, invitesVenus: 41, ouvertures: 0.61, clics: 0.19 },
-  // le merci, par mail (Brevo)
-  merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être passé aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
+  // les chiffres de la campagne (statistiques d'ouverture et de clics : marketing-emailing ; données fictives) ; ceux de la
+  // journée se tirent des tickets (mission4.js : stats)
+  bilan: { ouvertures: 0.61, clics: 0.19 },
+  // le merci, par mail (Brevo), aux clients passés en caisse dont on a l'adresse e-mail ; {passe} : « passé », « passée »
+  // ou « passés », d'après le contact (brevo.js : perso)
+  merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
 };
 
 export const MISSIONS = {
@@ -1240,6 +1269,15 @@ export const MISSIONS = {
   carte4: { n: '19', jour: 'sam.', mois: 'déc.', app: 'Vitisoft · Brevo', apres: 'Après la mission\u00a03', aria: 'Les quatre missions : chacune s\'ouvre quand la précédente est gagnée' },
   note: 'La partie s\'enregistre toute seule sur cet appareil. À l\'accueil, « Continuer » la reprend, au domaine.',
   confirme: t => `Rejouer « ${t} » ? La partie en cours sera remplacée ; les missions gagnées le restent.`,
+  // la caisse des portes ouvertes, rejouée seule (mission 4 gagnée) : le jour J à 10 h, tout installé, dix nouvelles
+  // commandes ; le meilleur service (sauvegarde.js : caisse)
+  caisse: {
+    bouton: 'Rejouer la caisse', titre: 'la caisse des portes ouvertes',
+    confirme: 'Rejouer la caisse des portes ouvertes ? Le jour J, 10 h : tout est installé, dix clients, dix nouvelles commandes. La partie en cours sera remplacée ; les missions gagnées le restent.',
+    texte: 'Le jour J, 10 h : tout est installé, dix clients au comptoir, de nouvelles commandes à chaque fois.',
+    meilleur: (m, c, t) => `Meilleur service : ${m}, ${c} correction${c > 1 ? 's' : ''}, ${t}`,
+    aucun: 'Pas encore de service à la caisse sur cet appareil.',
+  },
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
   enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les quatre missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
@@ -1482,7 +1520,7 @@ export const PORTES_MISSION = {
     sms: ['Brevo', 'Les SMS partent'],
     courrier: ['Vitisoft', 'Le courrier part au routage postal'],
     relances: ['Brevo', 'Les relances partiront toutes seules'],
-    semaine: date => ['Une semaine plus tard', pDate(date)],
+    semaine: date => ['La veille des portes ouvertes', pDate(date)],
     attelee: ['Remorque attelée', 'Direction la mairie'],
     charge: ['Matériel chargé', 'Tables, bancs et sono'],
     installe: ['La cour', 'Prête pour les portes ouvertes'],
@@ -1496,10 +1534,11 @@ export const PORTES_MISSION = {
     buffet: ['Le buffet', 'Garni'],
     pose: ['La caisse', 'Le portable en place'],
     ouverture: ['10 h', 'Les portes ouvrent'],
+    rejouerCaisse: date => ['Rejouer la caisse', `${pDate(date)}, 10 h`],
     ticket: (i, n) => ['Ticket encaissé', `${i} sur ${n}`],
     caisseFinie: ['La caisse', 'Dix tickets, dix clients servis'],
     fin: ['Mission 4 gagnée', 'Les portes ouvertes de Noël'],
-    merci: ['Brevo', 'Le merci part à tous ceux qui sont passés'],
+    merci: n => ['Brevo', `Le merci part à ${n} clients passés en caisse`],
     soiree: ['En fin d\'après-midi...', 'La soirée des portes ouvertes'],
     bal: ['La nuit tombe', 'Les guirlandes s\'allument : on danse !'],
     fermeture: ['21 h', 'Les invités repartent'],
@@ -1513,7 +1552,7 @@ export const PORTES_MISSION = {
     courrier: 'Vitisoft : le courrier, pour ceux qui n\'ont pas d\'adresse e-mail',
     courrierRecherche: 'Vitisoft : relancez la recherche des particuliers de la région, puis le courrier',
     relances: 'Brevo : programmez les relances automatiques par mail',
-    semaine: 'Tout est parti. Rentrez dormir : une semaine passe',
+    semaine: 'Tout est parti. Rentrez dormir : vous vous réveillerez la veille des portes ouvertes',
     tracteur: 'Prenez le tracteur : Marc a sorti la remorque, au bord de l\'allée',
     retour: 'Rentrez au domaine : Marc sort la remorque',
     atteler: 'En tracteur, arrêtez-vous devant le timon : Marc vous aide à atteler',
@@ -1534,7 +1573,7 @@ export const PORTES_MISSION = {
     rendreMairie: 'À la mairie, sur la place du bourg : rendez le matériel du comité des fêtes',
     dechargement: 'L\'agent municipal décharge le matériel',
     statsLendemain: 'Au bureau du chai, sur l\'ordinateur : les statistiques des portes ouvertes, dans Vitisoft',
-    merciLendemain: 'Remerciez par mail tous ceux qui sont passés : « Remercier les visiteurs », dans Vitisoft, puis Brevo',
+    merciLendemain: 'Remerciez par mail les clients passés en caisse : « Remercier les clients », dans Vitisoft, puis Brevo',
     van: 'Prenez le van : les plateaux du traiteur, chez Clémence',
     traiteur: 'En van, chez Clémence (La Table de Clémence, rue de la place) : les plateaux du traiteur',
     buffet: 'Rapportez les plateaux au buffet, dans la cour du domaine',
@@ -1548,7 +1587,7 @@ export const PORTES_MISSION = {
     degustation: (n, k) => `Au bar de dégustation : servez un verre du Clos aux invités (${n} sur ${k})`,
     fin: 'Les portes ouvertes de Noël',
     stats: 'En supplément : à la caisse, les statistiques des portes ouvertes, dans Vitisoft',
-    merci: 'En supplément : remerciez par mail tous ceux qui sont passés, dans Brevo',
+    merci: 'En supplément : remerciez par mail les clients passés en caisse, dans Brevo',
     libre: 'Les portes ouvertes sont finies : le domaine est à vous',
     // la soirée (portes.js) : avant le bal, le bal (on danse, on sert à table), les invités partis
     soireeAvant: 'La soirée commence à la tombée de la nuit : profitez de la fête',
@@ -1558,9 +1597,10 @@ export const PORTES_MISSION = {
     // la nuit (outils.js : HORAIRES) : ce qui attend quelqu'un de fermé
     nuit: {
       portes: 'Les visiteurs sont partis. Rentrez dormir : les portes ouvertes reprennent demain',
-      marc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler demain matin',
-      mairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous chercherez le matériel demain matin',
+      marc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler demain matin ; les portes ouvertes seront décalées d\'un jour',
+      mairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous chercherez le matériel demain matin ; les portes ouvertes seront décalées d\'un jour',
       traiteur: 'Il fait nuit : La Table de Clémence est fermée. Rentrez dormir, les portes ouvertes attendront demain',
+      traiteurFete: 'La Table de Clémence est fermée. Les portes ouvertes durent jusqu\'à 21 h ; ensuite, rentrez dormir : elles reprendront demain',
       rendreMarc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, vous rendrez le matériel demain matin',
       rendreMairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous rendrez le matériel demain matin',
     },
@@ -1583,11 +1623,11 @@ export const PORTES_MISSION = {
     mainsPrises: [{ qui: '', txt: 'J\'ai les mains prises : d\'abord, je le pose.' }],
     installer: [{ qui: 'Marc', txt: 'On décharge ! Prends deux tables et celle de la caisse, pose-les à leur place ; moi, je fais le buffet, la sono, le bar et les guirlandes.' }],
     tablePosee: (n, caisse) => [{ qui: '', txt: caisse ? 'La table de la caisse est en place.' : n < 3 ? 'Une table de plus.' : 'Mes tables sont en place.' }],
-    prete: [{ qui: 'Marc', txt: 'La remorque est prête, au bord de l\'allée. Venez avec le tracteur, je vous aide à atteler.' }],
-    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête. Arrêtez-vous devant le timon, je vous guide.' }],
+    prete: [{ qui: 'Marc', txt: 'La remorque est prête, au bord de l\'allée. Viens avec le tracteur, je t\'aide à atteler.' }],
+    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête. Arrête-toi devant le timon, je te guide.' }],
     pasTracteur: [{ qui: '', txt: 'Pour la remorque, il faut le tracteur.' }],
-    timon: [{ qui: 'Marc', txt: 'Arrêtez-vous juste devant le timon, dans son axe.' }],
-    marcAide: [{ qui: 'Marc', txt: 'Reculez doucement... Stop ! Je lève la béquille et je mets la goupille.' }],
+    timon: [{ qui: 'Marc', txt: 'Arrête-toi juste devant le timon, dans son axe.' }],
+    marcAide: [{ qui: 'Marc', txt: 'Recule doucement... Stop ! Je lève la béquille et je mets la goupille.' }],
     attelee: [{ qui: 'Marc', txt: 'C\'est attelé. Direction la mairie : le comité des fêtes nous a sorti son matériel sur la place.' }],
     marcRentre: [{ qui: '', txt: 'Marc est rentré chez lui : on attellera demain matin.' }],
     mairie: qui => [{ qui, txt: 'Bonjour ! Le matériel du comité des fêtes : les tables pliantes, les bancs et la sono. Restez au volant, je vous charge tout ça.' }],
@@ -1599,7 +1639,7 @@ export const PORTES_MISSION = {
     // le jour J
     jourJ: date => [{ qui: '', txt: `${pDate(date)}. C'est le jour des portes ouvertes : on ouvre à 10 h.` }, { qui: '', txt: 'D\'abord, les plateaux du traiteur, chez Clémence ; puis le portable du bureau, pour la caisse.' }],
     clemence: [{ qui: 'Clémence', txt: 'Bonjour ! Vos plateaux sont prêts : rillettes, fromages de chèvre, fouées. Tout est dans les cartons, chargez !' }],
-    clemenceFin: [{ qui: 'Clémence', txt: 'Bonne fête ! Je passerai goûter votre Clos 2025 cet après-midi.' }],
+    clemenceFin: [{ qui: 'Clémence', txt: 'Bonne fête ! Je passerai goûter votre Clos 2025 en fin d\'après-midi, entre mes deux services.' }],
     clemenceFermee: [{ qui: '', txt: 'La Table de Clémence est fermée à cette heure-ci.' }],
     pasVan: [{ qui: 'Clémence', txt: 'Bonjour ! Pour mes plateaux, il faut le van : ils sont fragiles.' }],
     buffet: [{ qui: '', txt: 'Les plateaux sont sur le buffet. Maintenant, le portable du bureau, pour la caisse.' }],
@@ -1616,7 +1656,7 @@ export const PORTES_MISSION = {
     fin: [{ qui: '', txt: 'Le Clos 2025 a trouvé ses amateurs.' }],
     stats: [{ qui: 'Marc', txt: 'Tiens, je te laisse la place : regarde un peu ce que ça a donné.' }],
     marcReprend: [{ qui: 'Marc', txt: 'Je reprends la caisse.' }],
-    merci: [{ qui: '', txt: 'Le merci est parti à tous ceux qui sont passés.' }],
+    merci: [{ qui: '', txt: 'Le merci est parti aux clients passés en caisse : ceux dont on a l\'adresse e-mail.' }],
     fermeture: [{ qui: '', txt: '21 h : la sono se tait, les derniers invités repartent. Quelle fête !' }],
     // la soirée : le temps qui saute après la carte de fin, le bal, Marc qui garde la caisse le soir
     soiree: [{ qui: '', txt: 'La fête continue : à la tombée de la nuit, on allume les guirlandes et la sono passe au bal.' }],
@@ -1624,9 +1664,17 @@ export const PORTES_MISSION = {
     marcSoir: ['La caisse tourne encore, ce soir !', 'Belle soirée, hein ?', 'Je ferme la caisse à 21 h.', 'Il y a encore du monde, ce soir !'],
     marcFerme: [{ qui: 'Marc', txt: 'Je ferme la caisse. Bonne nuit, et bravo pour la fête !' }],
     danse: [{ qui: '', txt: 'En rythme ! Pour s\'arrêter de danser, il suffit de marcher.' }],
+    // dormir : pas pendant la fête (jusqu'à 21 h) ; la veille, pas tant qu'il fait jour et que la cour n'est pas prête ; la
+    // veille, la nuit tombée, la fête pas installée : dormir la décale d'un jour (on le dit au réveil)
+    pasDormir: [{ qui: '', txt: 'Pas question d\'aller dormir : les portes ouvertes durent jusqu\'à 21 h.' }],
+    pasDormirVeille: [{ qui: '', txt: 'Pas encore : demain, ce sont les portes ouvertes. D\'abord, la cour à préparer avec Marc.' }],
+    decale: dateJ => [{ qui: '', txt: `La cour n'était pas prête : les portes ouvertes sont décalées d'un jour, ${dateJ}.` }],
+    report: [{ qui: '', txt: 'La nuit tombe et la cour n\'est pas prête : si je vais dormir maintenant, les portes ouvertes seront décalées d\'un jour.' }],
+    // la caisse rejouée (l'app Missions, l'accueil) : 10 h, de nouveaux clients
+    rejouerCaisse: [{ qui: '', txt: 'La caisse, encore une fois : dix clients, dix nouvelles commandes. Le portable est sur la table de la caisse.' }],
     // le lendemain
     lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' }],
-    preteLendemain: [{ qui: 'Marc', txt: 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' }],
+    preteLendemain: chiffres => [{ qui: 'Marc', txt: chiffres ? 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' : 'Tout est chargé sur la remorque. Quand tu auras regardé tes chiffres au bureau, viens avec le tracteur : je t\'attelle.' }],
     atteleeLendemain: [{ qui: 'Marc', txt: 'C\'est attelé. Gilles t\'attend à la mairie.' }],
     rendre: (qui, dimanche) => [{ qui, txt: dimanche ? 'Bonjour ! Je suis de permanence ce dimanche, pour le matériel du comité. Alors, cette fête ? Restez au volant, je décharge.' : 'Bonjour ! Alors, cette fête ? Restez au volant, je décharge.' }],
     rendu: qui => [{ qui, txt: 'Tout y est, merci ! Le comité des fêtes vous le prêtera quand vous voudrez.' }],
@@ -1639,8 +1687,9 @@ export const PORTES_MISSION = {
     ranger: { nettoyeur: 'Ranger le nettoyeur', pompe: 'Ranger la pompe à vin', brouette: 'Ranger la brouette' },
     poserObjet: { nettoyeur: 'Poser le nettoyeur', pompe: 'Poser la pompe à vin', brouette: 'Poser la brouette' },
     prendreTable: 'Prendre une table', poserTable: 'Poser la table', poserCaisse: 'Poser la table de la caisse' },
-  // le jour J, les statistiques ouvertes dans Vitisoft (pc.js) : on les regarde le lendemain (c'est le jeu qui le dit)
-  statsDemain: 'Les portes ouvertes sont en cours. Les statistiques de la journée, on les regardera demain matin, au calme.',
+  // le jour J, les statistiques ouvertes dans Vitisoft (pc.js) : on les regarde le lendemain (c'est le jeu qui le dit : une
+  // consigne, pas un texte de Vitisoft)
+  statsDemain: 'Les portes ouvertes sont en cours : les statistiques de la journée, on les regardera demain matin, au calme.',
   // la fin de la mission 3, qui propose de rentrer dormir (main.js : finMission3) ; l'objectif d'ici là (mission3.js)
   apres3: ' Rentrez dormir : demain, on prépare les portes ouvertes de Noël.',
   dodo3: 'Le Clos 2025 est habillé. Rentrez dormir : demain, on prépare les portes ouvertes',
@@ -1666,10 +1715,11 @@ export const PORTES_MISSION = {
     rinceur: ['Les invitations sont parties ? Je rince les barriques : le jour J, elles brilleront.', 'Recule un peu, ça éclabousse !'],
     porteuse: ['Les invitations sont parties ? Ma voisine a reçu un SMS !', 'Je range les caisses : il faudra de la place dans la cour pour les portes ouvertes.'],
   },
-  // le lendemain (parvis.js : le jour 'portesApres')
+  // le lendemain, ou le premier jour où ils reviennent travailler (pas le dimanche : main.js, parvis ; parvis.js : le jour
+  // 'portesApres')
   parvisApres: {
-    rinceur: ['Belle fête, hier ! Les barriques ont repris leur place.', 'Recule un peu, ça éclabousse !'],
-    porteuse: ['Ma voisine est venue hier : elle a adoré le Clos !', 'Tout est revenu à sa place, on dirait qu\'il ne s\'est rien passé.'],
+    rinceur: ['Belle fête, ces portes ouvertes ! Les barriques ont repris leur place.', 'Recule un peu, ça éclabousse !'],
+    porteuse: ['Ma voisine est venue aux portes ouvertes : elle a adoré le Clos !', 'Tout est revenu à sa place, on dirait qu\'il ne s\'est rien passé.'],
   },
 };
 // (parvis.js lit PARVIS[nom][jour] : le jour des portes ouvertes, ce qu'en disent ceux qui travaillent sur le parvis)
@@ -1802,12 +1852,14 @@ export const JOURNEES = {
       { qui: 'Hugues Ravenel', txt: 'Donnez ! Les flyers à l\'accueil des visites : nos visiteurs les prendront en passant.' },
     ],
     affiche: [{ qui: 'Hugues Ravenel', txt: 'Et l\'affiche sur le mur, à côté du châtelet : tout le monde passe devant. Je viendrai goûter votre Clos.' }],
-    fin: [{ qui: '', txt: 'Trois livraisons, et le château annonce les portes ouvertes. Rentrez dormir : une semaine passe.' }],
+    fin: [{ qui: '', txt: 'Trois livraisons, et le château annonce les portes ouvertes. Rentrez dormir : vous vous réveillerez la veille des portes ouvertes.' }],
   },
   objectifs: {
     attente: 'La campagne est partie',
     appel: c => `Le bureau, Ma journée : appelez ${c.du} (rappel promis)`,
     commande: c => `Le bureau : préparez la commande ${c.de}`,
+    // au château, le bon signé : les flyers et l'affiche (main.js : livraisonsMonde.apres ; mission.js : apresId)
+    flyers: 'Donnez les flyers et l\'affiche à Hugues Ravenel',
   },
   bannieres: {
     flyers: ['Château des Tourelles', 'Les portes ouvertes affichées'],

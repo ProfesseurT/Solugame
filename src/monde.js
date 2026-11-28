@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
 import { Atelier, camion, figer } from './engins.js';
 import { chariot } from './remorque.js';
@@ -241,7 +241,7 @@ export function construireMonde(scene, col, opts) {
   {
     // le dégradé se calcule aux sommets ; seuls les pixels proches du soleil font le halo serré et le disque
     const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
-      uniforms: { uBrume: { value: brumeC }, uMilieu: { value: new THREE.Color('#e38a78') }, uZenith: { value: new THREE.Color('#2b4888') }, uNuit: { value: 0 } },
+      uniforms: { uBrume: { value: brumeC }, uMilieu: { value: new THREE.Color('#e38a78') }, uZenith: { value: new THREE.Color('#2b4888') }, uNuit: { value: 0 }, uDore: UNI.uDore },
       vertexShader: `varying vec3 vDir;
 varying vec3 vCiel;
 uniform vec3 uBrume, uMilieu, uZenith;
@@ -252,12 +252,13 @@ void main() {
   vec3 d = normalize(position);
   float y = max(d.y, 0.0), k = dot(d, SOLEIL_DIR), s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
   vec3 c = mix(cl_brumeLarge(uBrume, k), uMilieu, smoothstep(0.0, 0.22, y));
-  vCiel = mix(c, uZenith, smoothstep(0.12, 0.75, y)) + vec3(1.0, 0.68, 0.38) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
+  vCiel = mix(c, uZenith, smoothstep(0.12, 0.75, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
       fragmentShader: `varying vec3 vDir;
 varying vec3 vCiel;
-uniform float uNuit;
+uniform float uNuit, uDore;
+uniform vec3 uBrume;
 ${GLSL_BRUME}
 void main() {
   vec3 c = vCiel;
@@ -266,9 +267,10 @@ void main() {
   if (k > 0.72 && jour > 0.0) {
     // le soleil couché : halo et disque s'éteignent
     float y = max(d.y, 0.0);
-    c += vec3(1.0, 0.62, 0.3) * cl_halo(k) * (1.0 - smoothstep(0.0, 0.22, y)) * (1.0 - smoothstep(0.12, 0.75, y)) * jour;
-    c += vec3(1.0, 0.68, 0.38) * pow(k, 120.0) * 0.9 * smoothstep(-0.04, 0.08, d.y) * jour;
-    c = mix(c, vec3(5.0, 4.0, 2.8), smoothstep(0.99885, 0.9992, k) * jour);
+    vec3 lu = cl_lueur(uBrume);
+    c += lu * cl_halo(k) * (1.0 - smoothstep(0.0, 0.22, y)) * (1.0 - smoothstep(0.12, 0.75, y)) * jour;
+    c += lu * pow(k, 120.0) * 0.9 * smoothstep(-0.04, 0.08, d.y) * jour;
+    c = mix(c, mix(vec3(5.0, 4.75, 4.3), vec3(5.0, 4.0, 2.8), uDore), smoothstep(0.99885, 0.9992, k) * jour); // le disque, blanc à midi
   }
   if (uNuit > 0.0 && d.y > 0.02) {
     // les étoiles, quand la nuit tombe : une sur quelques centaines de cases du ciel, d'éclat inégal
@@ -299,7 +301,17 @@ void main() {
       c.copy(bas).lerp(haut, lisse((y - 90) / 70)).lerp(lueur, Math.pow(lum, 6) * 0.7);
       cc.setXYZ(i, c.r, c.g, c.b);
     }
-    const nuages = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }));
+    const matN = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false });
+    // les couleurs des sommets sont celles de l'heure dorée (le dessous doré, le dessus mauve) ; par un jour clair (uDore à
+    // 0), des nuages blancs, le dessous gris ; la nuit, gris bleu (plus de nuages mauves)
+    matN.onBeforeCompile = sh => {
+      sh.uniforms.uDore = UNI.uDore; sh.uniforms.uNuit = UNI.uNuit;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHautN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHautN = smoothstep( 95.0, 150.0, position.y );');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHautN;\nuniform float uDore, uNuit;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuse * mix( vec3( 0.7, 0.73, 0.79 ), vec3( 1.02 ), vHautN ), diffuseColor.rgb, uDore * ( 1.0 - uNuit ) );');
+    };
+    matN.customProgramCacheKey = () => 'nuages';
+    const nuages = new THREE.Mesh(g, matN);
     nuages.renderOrder = ORDRE.nuages; nuages.frustumCulled = false; nuages.name = 'nuages'; ciel.add(nuages); ciel.userData.nuages = nuages;
   }
   scene.add(ciel);
@@ -320,18 +332,28 @@ void main() {
      où il est (sa direction est dans les shaders) mais s'éteint ; le ciel, la brume et les nuages passent au bleu nuit,
      les étoiles paraissent ; la lumière du soleil devient un clair de lune, pâle et bleuté (qui garde des ombres douces),
      et l'ambiance reste assez claire pour jouer ; fenêtres et réverbères brillent plus fort (modeles.js, uNuit). */
-  const JOUR = { brume: new THREE.Color(BRUME), milieu: new THREE.Color('#e38a78'), zenith: new THREE.Color('#2b4888'), ciel: new THREE.Color('#d3cfe6'), sol: new THREE.Color('#9a6a45'), soleil: new THREE.Color('#ffb46e'), nuages: new THREE.Color('#ffffff') };
+  /* Le jour clair (d, de 0 à 1 : uDore, main.js doreA), en décembre : le soleil reste bas (à midi, 19 degrés au-dessus de
+     l'horizon en Anjou ; celui du jeu est à 24) mais sa lumière est d'un blanc chaud, le ciel d'un bleu pâle, une brume
+     légère d'un gris bleuté, la terre renvoie une lumière brune ; le matin et à la fin de l'après-midi, l'heure dorée
+     (JOUR : la lumière du départ, 17 h 40). */
+  const JOUR = { brume: new THREE.Color(BRUME), milieu: new THREE.Color('#e38a78'), zenith: new THREE.Color('#2b4888'), ciel: new THREE.Color('#d3cfe6'), sol: new THREE.Color('#9a6a45'), soleil: new THREE.Color('#ffb46e'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(1.0, 0.7, 0.48), cielZ: new THREE.Color(0.3, 0.4, 0.7) };
+  const CLAIR = { brume: new THREE.Color('#c2ccd6'), milieu: new THREE.Color('#a9c0d8'), zenith: new THREE.Color('#4776b4'), ciel: new THREE.Color('#c3d1e6'), sol: new THREE.Color('#8a7a62'), soleil: new THREE.Color('#ffe6c9'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(0.74, 0.8, 0.86), cielZ: new THREE.Color(0.3, 0.45, 0.76) };
   const NUIT = { brume: new THREE.Color('#2b3452'), milieu: new THREE.Color('#2a3354'), zenith: new THREE.Color('#0a1130'), ciel: new THREE.Color('#a3aed6'), sol: new THREE.Color('#45404c'), soleil: new THREE.Color('#9fb3ea'), nuages: new THREE.Color('#3a4262') };
-  let lumieresSolu = null; // (les lumières de la nuit chez Solumatic : zoneActivites)
-  function nuit(n) {
-    UNI.uNuit.value = n;
+  let lumieresSolu = null, flaquesNuit = null; // (les lumières de la nuit chez Solumatic : zoneActivites ; sous les réverbères : plus bas)
+  function nuit(n, d = UNI.uDore.value) {
+    UNI.uNuit.value = n; UNI.uDore.value = d;
     if (lumieresSolu) { lumieresSolu.visible = n > 0.02; lumieresSolu.material.opacity = 0.75 * lisse(n); }
-    const D = ciel.userData.dome.material.uniforms, m = (k, c) => c.copy(JOUR[k]).lerp(NUIT[k], n);
-    D.uNuit.value = n; m('brume', D.uBrume.value); m('milieu', D.uMilieu.value); m('zenith', D.uZenith.value);
+    if (flaquesNuit) { flaquesNuit.visible = n > 0.02; flaquesNuit.material.opacity = 0.62 * lisse(n); }
+    // (le haut du ciel reste bleu plus longtemps que l'horizon : il se dore en dernier, sans passer par le mauve)
+    const D = ciel.userData.dome.material.uniforms, m = (k, c, dk = d) => c.copy(CLAIR[k]).lerp(JOUR[k], dk).lerp(NUIT[k], n);
+    D.uNuit.value = n; m('brume', D.uBrume.value); m('milieu', D.uMilieu.value, d * d); m('zenith', D.uZenith.value, d * d);
     if (scene.fog) scene.fog.color.copy(D.uBrume.value);
     m('nuages', ciel.userData.nuages.material.color);
-    m('ciel', hemi.color); m('sol', hemi.groundColor); hemi.intensity = 1.75 - 0.6 * n;
-    m('soleil', soleilL.color); soleilL.intensity = 3.15 - 2.45 * lisse(n); // le soleil, puis la lune
+    // par un jour clair, le soleil compte plus que le ciel (des ombres plus franches, moins bleues) ; la nuit, le ciel
+    m('ciel', hemi.color); m('sol', hemi.groundColor); hemi.intensity = 1.75 - 0.35 * (1 - d) * (1 - n) - 0.6 * n;
+    // le soleil (plus blanc à midi, de la même force perçue), puis la lune
+    m('soleil', soleilL.color); soleilL.intensity = (3.15 - 0.2 * (1 - d)) * (1 - lisse(n)) + 0.7 * lisse(n);
+    UNI.uCielH.value.copy(CLAIR.cielH).lerp(JOUR.cielH, d); UNI.uCielZ.value.copy(CLAIR.cielZ).lerp(JOUR.cielZ, d);
   }
 
   /* ------------------------------------------------------------ terrain */
@@ -359,12 +381,15 @@ void main() {
     const trie = new Uint32Array(garde.length);
     for (let j = 0; j < nT; j++) { const t = ordre[j]; trie[j * 3] = garde[t * 3]; trie[j * 3 + 1] = garde[t * 3 + 1]; trie[j * 3 + 2] = garde[t * 3 + 2]; }
     g.setIndex(new THREE.BufferAttribute(trie, 1));
+    // normales lissées, calculées sur la grille indexée avant de la déplier : les collines sont rondes, sans facettes (le
+    // sol garde ses triangles : relief.js, sol)
+    g.computeVertexNormals();
     g = g.toNonIndexed();
     g.deleteAttribute('uv');
-    g.computeVertexNormals();
     const q = g.attributes.position, cols = new Float32Array(q.count * 3), types = new Float32Array(q.count), c = new THREE.Color();
-    // teintes lues une fois (et non à chaque triangle)
-    const herbes = ['#8ea04f', '#97a855', '#86994a', '#9aa95a'].map(h => new THREE.Color(h));
+    // teintes lues une fois (et non à chaque triangle) ; l'herbe d'une seule teinte (ses nuances sont dans le shader : plus de
+    // damier de triangles), les champs redessinés dans le shader (modeles.js : cl_champ)
+    const herbes = ['#87994c'].map(h => new THREE.Color(h));
     const champs = ['#c9b46a', '#93a84e', '#d8a83c', '#b86b32', '#7d9146', '#8a6a48', '#56713d', '#a9a24f'].map(h => new THREE.Color(h));
     const qa = q.array;
     for (let i = 0; i < q.count; i += 3) {
@@ -391,7 +416,7 @@ void main() {
       let r2 = 0;
       for (let i = j * 9; i < f * 9; i += 3) r2 = Math.max(r2, sp.center.distanceToSquared(v.set(qa[i], qa[i + 1], qa[i + 2])));
       sp.radius = Math.sqrt(r2); m.boundingSphere = sp;
-      const sol = new THREE.Mesh(m, MAT);
+      const sol = new THREE.Mesh(m, MAT_SOL);
       sol.receiveShadow = true; sol.renderOrder = ORDRE.sol; sol.name = 'terrain';
       scene.add(sol);
       j = f;
@@ -450,13 +475,21 @@ void main() {
   // mailles du grand terrain, élagués hors champ.
   {
     const Z = ZONE, L = Z.nx + 1, BLOC = 6 * FIN, c = new THREE.Color();
-    const herbes = ['#8ea04f', '#97a855', '#86994a', '#9aa95a'].map(h => new THREE.Color(h));
+    const herbes = ['#87994c'].map(h => new THREE.Color(h));
+    // la normale lissée d'un sommet, d'après ses voisins de la grille (au bord, d'un seul côté)
+    const hG = (a, b) => GRILLE[Math.min(Z.nz, Math.max(0, b)) * L + Math.min(Z.nx, Math.max(0, a))];
+    const NG = new Float32Array(GRILLE.length * 3);
+    for (let b = 0; b <= Z.nz; b++) for (let a = 0; a <= Z.nx; a++) {
+      const nx = (hG(a - 1, b) - hG(a + 1, b)) / ((Math.min(Z.nx, a + 1) - Math.max(0, a - 1)) * Z.pas), nz = (hG(a, b - 1) - hG(a, b + 1)) / ((Math.min(Z.nz, b + 1) - Math.max(0, b - 1)) * Z.pas);
+      const l = Math.hypot(nx, 1, nz), k = (b * L + a) * 3;
+      NG[k] = nx / l; NG[k + 1] = 1 / l; NG[k + 2] = nz / l;
+    }
     const champs = ['#c9b46a', '#93a84e', '#d8a83c', '#b86b32', '#7d9146', '#8a6a48', '#56713d', '#a9a24f'].map(h => new THREE.Color(h));
     for (let b0 = 0; b0 < Z.nz; b0 += BLOC) for (let a0 = 0; a0 < Z.nx; a0 += BLOC) {
       const a1 = Math.min(Z.nx, a0 + BLOC), b1 = Math.min(Z.nz, b0 + BLOC), n = (a1 - a0) * (b1 - b0) * 6;
-      const pos = new Float32Array(n * 3), cols = new Float32Array(n * 3), types = new Float32Array(n);
+      const pos = new Float32Array(n * 3), cols = new Float32Array(n * 3), types = new Float32Array(n), nor = new Float32Array(n * 3);
       let k = 0;
-      const sommet = (a, b) => { pos[k * 3] = Z.x0 + a * Z.pas; pos[k * 3 + 1] = GRILLE[b * L + a] - 0.02; pos[k * 3 + 2] = Z.z0 + b * Z.pas; k++; };
+      const sommet = (a, b) => { const j = (b * L + a) * 3; pos[k * 3] = Z.x0 + a * Z.pas; pos[k * 3 + 1] = GRILLE[b * L + a] - 0.02; pos[k * 3 + 2] = Z.z0 + b * Z.pas; nor[k * 3] = NG[j]; nor[k * 3 + 1] = NG[j + 1]; nor[k * 3 + 2] = NG[j + 2]; k++; };
       for (let b = b0; b < b1; b++) for (let a = a0; a < a1; a++) for (let t = 0; t < 2; t++) {
         const k0 = k;
         if (t === 0) { sommet(a, b); sommet(a, b + 1); sommet(a + 1, b); } else { sommet(a, b + 1); sommet(a + 1, b + 1); sommet(a + 1, b); }
@@ -470,8 +503,8 @@ void main() {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       g.setAttribute('aMat', new THREE.BufferAttribute(types, 1));
-      g.computeVertexNormals(); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, MAT);
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, MAT_SOL);
       m.receiveShadow = true; m.renderOrder = ORDRE.sol; m.name = 'terrain';
       scene.add(m);
     }
@@ -4394,6 +4427,38 @@ void main() {
   // les vitres des boutiques, transparentes (un seul maillage)
   if (vitresB.length) { const vb = new THREE.Mesh(fusion(vitresB), MAT_VITRINE); vb.renderOrder = 3; vb.name = 'vitrines'; scene.add(vb); }
 
+  /* La nuit, sous chaque réverbère, lanterne et applique du dehors (le bourg, la place, le château, le domaine, la zone
+     d'activités ; Solumatic a les siennes), une flaque de lumière chaude au sol : pas de vraie lampe (three.js recompilerait
+     tout), un seul maillage additif, la même matière que les flaques de Solumatic (rien de plus à compiler), caché le jour.
+     Les lampes sont retrouvées dans le décor avant sa fusion : les petites pièces de la couleur des lampes, à plus de 2,4 m
+     du sol, hors des intérieurs. */
+  {
+    const LAMPE = new THREE.Color('#ffe1a0'), F = [], S0 = SITE.cl;
+    for (const l of bati.cases.values()) for (const g of l) {
+      const a = g.attributes, b = g.boundingBox;
+      if (!a.aMat || a.aMat.array[0] !== T.lampe || Math.abs(a.color.array[1] - LAMPE.g) > 0.01 || Math.abs(a.color.array[2] - LAMPE.b) > 0.01) continue;
+      if (Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) > 0.7) continue;
+      const x = (b.min.x + b.max.x) / 2, y = (b.min.y + b.max.y) / 2, z = (b.min.z + b.max.z) / 2, h = y - sol(x, z);
+      if (h < 2.4 || h > 7.5) continue;
+      if (interieurs.some(q => x > q.min[0] && x < q.max[0] && z > q.min[2] && z < q.max[2])) continue;
+      if (x > S0.o && x < S0.e && z > S0.n && z < S0.s) continue;
+      if (F.some(f => Math.abs(f[0] - x) < 1.2 && Math.abs(f[1] - z) < 1.2)) continue;
+      F.push([x, z, Math.min(5.5, 1.05 * h)]);
+    }
+    if (F.length) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const c = cv.getContext('2d'), img = c.createImageData(64, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 32 - 1, v = (y + 0.5) / 32 - 1, d = Math.min(1, u * u + v * v), i = (y * 64 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * (1 - d) * (1 - d); img.data[i + 3] = 255; }
+      c.putImageData(img, 0, 0);
+      // (sans mipmaps ni étalonnage de l'image, comme les guirlandes des portes ouvertes, plus bas : de loin, la plus petite
+      // étendrait la tache à tout le carré, et CustomToneMapping bleuit le noir de ses bords, qui dessinerait le carré)
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+      const G = F.map(([x, z, r]) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, sol(x, z) + 0.1, z));
+      flaquesNuit = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      flaquesNuit.renderOrder = 4; flaquesNuit.visible = false; flaquesNuit.matrixAutoUpdate = false; flaquesNuit.name = 'flaques des réverbères';
+      scene.add(flaquesNuit);
+    }
+  }
   const velosGares = garerVelos();
   bati.ajouter(scene, true, porteurs);
   proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
@@ -4428,7 +4493,7 @@ void main() {
     }
     const gT = new THREE.BufferGeometry();
     gT.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gT.computeVertexNormals();
-    const matH = matiere(T.feuillage, null, false, { vent: [0.1, 0.0, 0.52, 2.4] });
+    const matH = matiere(T.feuillage, null, false, { vent: [0.1, 0.0, 0.52, 2.4], fondu: true });
     matH.side = THREE.DoubleSide;
     const cases = new Map();
     // pas d'herbe sur le chemin des Grands Champs ni sur leur placette (filtrées après coup : le tirage reste le même)
@@ -4459,7 +4524,7 @@ void main() {
   // octaèdres aplatis, en instances rangées par cases de 48 m, comptés et affichés de près comme les herbes. Leur
   // propre tirage au sort : le reste du monde ne bouge pas.
   {
-    const r = hasard(97), gC = new THREE.OctahedronGeometry(1, 0), matC = matiere(T.gravier, null, false);
+    const r = hasard(97), gC = new THREE.OctahedronGeometry(1, 0), matC = matiere(T.gravier, null, false, { fondu: true });
     const TEINTES = ['#d4c7a8', '#e2d8c0', '#bfb092', '#ece4d0', '#a99c84', '#d8c49c'].map(h => new THREE.Color(h));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), pv = new THREE.Vector3(), c = new THREE.Color();
     const cases = new Map();
@@ -4950,7 +5015,7 @@ void main() {
   /* ------------------------------------------------------------ réglages selon la qualité, mise à jour par image */
   let herbeLoin = 70, vigneLoin = 60, parcelleLoin = 90, dernierX = 1e9, dernierZ = 1e9;
   function regler(q) {
-    herbeLoin = q.herbe; vigneLoin = q.vigne; parcelleLoin = q.parcelle;
+    herbeLoin = q.herbe; vigneLoin = q.vigne; parcelleLoin = q.parcelle; UNI.uHerbe.value = q.herbe;
     for (const h of herbes) h.im.count = Math.max(1, Math.round(h.n * q.herbeN));
     ao.material.opacity = q.ombres ? 0.85 : 1;
     dernierX = 1e9;

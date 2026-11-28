@@ -1,9 +1,8 @@
 // Le personnage à pied et les passants : déplacement (accélération et freinage doux, virages, demi-tour,
 // recul contre un mur, saut de côté) ; la pose est calculée par anim.js.
 import * as THREE from 'three';
-import { Anim } from './anim.js';
+import { Anim, TERRAIN } from './anim.js';
 import { OS } from './perso.js';
-import { sol } from './relief.js';
 import { angle, versAngle, borne, mix } from './outils.js';
 
 const SAUT = 0.55; // durée d'un saut de côté (s)
@@ -33,7 +32,7 @@ export class Pieton {
     this.hv = 0; this.vr = 0; this.om = 0; this.acc = 0;
     this.choc = 0; this.saut = 0; this.sautT = 0; this.sx = 0; this.sz = 0; this.atterri = 0;
     this.conduite = false; this.maj = false; this.salutAvant = false;
-    this.dtPose = -1;        // le temps pas encore posé : hors du champ de la caméra et loin (main.js, lod.js : horsVue) ; -1 : jamais posé
+    this.dtPose = -1;        // le temps passé sans pose, hors du champ de la caméra et loin (main.js, lod.js : horsVue) ; -1 : jamais posé
     // ce que les autres modules posent sur un personnage (anim.js les lit à chaque image) : tous déclarés ici, dans cet
     // ordre, pour que tous les personnages aient la même forme. Une propriété ajoutée plus tard donne une autre forme à
     // l'objet ; au-delà de quatre formes, V8 lit chaque nombre à virgule par un accès générique, qui le met en boîte : des
@@ -124,17 +123,17 @@ export class Pieton {
         this.om = dt > 0 ? angle(this.hv - h0) / dt : 0;
         this.vr = 0;
       }
-      this.pos.y = sol(this.pos.x, this.pos.z); // les pieds sur le sol (relief.js : la colline du château)
+      this.pos.y = TERRAIN.sol(this.pos.x, this.pos.z); // le sol sous le corps (relief.js : la colline du château) ; chaque pied a le sien (anim.js)
       g.position.copy(this.pos); g.rotation.y = this.hv;
     }
     this.maj = false;
     this.conduite = this.assis && !!g.parent && !g.parent.isScene;
-    // hors du champ et loin (ni vu ni son ombre) : la pose attend, son temps s'accumule ; reposé en revenant dans le champ,
-    // 2 m avant le bord de l'image (lod.js), avec ce temps, 0,1 s au plus (le pas le plus long du jeu, derrière le portable :
-    // anim.js n'en voit pas d'autre). Posé au moins une fois (créé hors du champ, il n'entre pas dans l'image dans sa pose de
+    // hors du champ et loin (ni vu ni son ombre) : la pose attend (lod.js). Revenu dans le champ, 2 m avant le bord de
+    // l'image, il est reposé d'un coup, comme placé (placer : les pieds où la pose les veut, sur le sol où il est maintenant,
+    // les lissages au bout). Posé au moins une fois (créé hors du champ, il n'entre pas dans l'image dans sa pose de
     // construction).
     if (g.horsVue && this.dtPose >= 0) { this.dtPose += dt; return; }
-    this.anim.poser(Math.min(0.1, dt + Math.max(0, this.dtPose)), this, t);
+    this.anim.poser(this.dtPose > 0 ? 0 : dt, this, t);
     this.dtPose = 0;
   }
   // Assis au volant d'une voiture (son poste a un plafond), à sa place : on mesure la tête (chapeau compris) dans la pose
