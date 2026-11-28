@@ -9,8 +9,14 @@
 //   à l'autre ; le rang de la partie est gardé dans le navigateur, sauvegarde.js : caisse), sa remise d'après les règles
 //   du domaine (remiseDe : carte de fidélité 5 %, dès 12 bouteilles de vin 10 %, Club des amis du Clos 15 %, la plus
 //   forte), ce que le joueur a saisi vérifié contre sa commande (encaisser : les corrections comptées par sorte), les
-//   tickets ; le temps de service (compterService) ; après le dixième, le bilan (médaille, meilleur service) ;
-// - les statistiques des portes ouvertes et le merci par mail (stats, envoyerMerci).
+//   tickets (leur numéro : TK-0001..., pas celui des factures ; numero) ; le temps de service (compterService) ; après le
+//   dixième, le bilan (médaille, meilleur service) ; ensuite Marc tient la caisse : ses clients ont aussi leur ticket
+//   (ticketMarc, comblerMarc) ; les ventes du jour, HT, produit par produit (ht : chaque produit a son taux de TVA) ;
+// - les statistiques des portes ouvertes, tirées des tickets (stats : tickets, dont ceux de Marc, chiffre d'affaires,
+//   panier, remises, bouteilles de vin, clients ciblés venus acheter, nouvelles fiches), et le merci par mail aux clients
+//   passés en caisse dont on a l'adresse e-mail (envoyerMerci) ;
+// - la caisse rejouée seule, la mission gagnée (partieCaisse : le jour J à 10 h, tout installé, de nouvelles commandes ;
+//   main.js : lancer('caisse'), l'app Missions et l'accueil).
 // Chaque action réussie appelle signal(nom) : le déroulé de la mission (les étapes, les objectifs, la logistique) s'y
 // branche. pc.js (l'ordinateur) lit cet état et appelle ces méthodes ; portes.js (les visiteurs) fait venir les clients.
 //
@@ -97,6 +103,9 @@ export class PortesOuvertes {
     this.servis = 0; this.servis0 = 0; // les invités servis au bar (servis0 : avant une reprise)
     this.range = false;      // la nuit d'après : le décor rangé, le portable revenu au bureau
     this.saute = false; this.tReleve = 0;
+    this.minuteReleve = null; // l'heure où Marc a pris la caisse (ses tickets jusqu'à 21 h : comblerMarc)
+    this.rndMarc = null;      // le tirage des clients de Marc (ticketMarc)
+    this.reportDit = false; this.decale = false; // la veille : la nuit tombée, la cour pas prête (on le dit) ; le jour J décalé d'un jour (au réveil)
     this.caisseLancee = false; // les clients appelés à la caisse (portes.js : ouvrirCaisse, au premier « Tenir la caisse »)
     this.statsVues = false;    // le supplément : les statistiques regardées (pc.js : signal 'statsVues')
     // la soirée : le temps a sauté (ou n'avait pas à sauter) ; le bal annoncé ; le joueur a dansé (main.js) ; la bulle de Marc
@@ -149,7 +158,7 @@ export class PortesOuvertes {
     this.tirage = n;
     this.commandes = P.clients.map((c, k) => {
       const cmd = c.commandes[v[k]], du = this.remiseDe(cmd.achats, c);
-      return { id: c.id, nom: c.nom, ini: c.ini, coul: c.coul, fem: !!c.fem, nouveau: !!c.nouveau, carte: !!c.carte, club: !!c.club, variante: v[k],
+      return { id: c.id, nom: c.nom, ini: c.ini, coul: c.coul, fem: !!c.fem, nouveau: !!c.nouveau, carte: !!c.carte, club: !!c.club, email: !!c.email, variante: v[k],
         dit: cmd.dit, achats: cmd.achats, paiement: cmd.paiement, percu: cmd.percu || 0, ticket: cmd.ticket, remise: du.taux, motif: du.motif, du };
     });
     return this.commandes;
@@ -192,15 +201,53 @@ export class PortesOuvertes {
     const r = this.verifier(C, t);
     if (r) { const K = this.caisse; K.nCorrections++; K.corrections[r[0]] = (K.corrections[r[0]] || 0) + 1; K.derniere = r[0]; return r[1]; }
     const st = this.sousTotal(C.achats) / 100, tot = this.total(C.achats, C.remise);
-    const ticket = { client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
-      paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes };
+    const ticket = { n: this.caisse.tickets.length + 1, par: 'joueur', client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
+      paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes,
+      fiche: C.nouveau ? 'nouveau' : 'connu', email: C.email || C.ticket === 'mail' }; // (un nouveau donne son adresse pour le ticket par mail)
     this.caisse.tickets.push(ticket);
-    this.j.ventes += arrondi(tot / 1.2); this.j.hud?.argent(this.j.ventes); // (les ventes du jour, HT comme celles de la tournée)
+    this.vendre(ticket);
     this.caisse.i++;
     if (this.j.visiteurs) this.j.visiteurs.servi(ticket);
     this.signal('ticket');
     if (this.caisse.i >= P.clients.length) { this.caisse.bilan = this.faireBilan(); this.signal('caisseFinie'); }
     return null;
+  }
+  // Le HT de lignes [[produit, quantité]] vendues total euros TTC (la remise répartie sur les lignes, comme stats) : chaque
+  // produit à son taux de TVA (PORTES.produits : 20 % le vin, 5,5 % le jus de raisin et le confit)
+  ht(lignes, total) {
+    const brut = lignes.map(([id, q]) => centimes(id) * q), S = brut.reduce((a, x) => a + x, 0) || 1;
+    let h = 0;
+    lignes.forEach(([id, q], i) => { h += total * 100 * brut[i] / S / (1 + (PRODUITS.get(id).tva ?? 20) / 100); });
+    return Math.round(h) / 100;
+  }
+  // un ticket fait : les ventes du jour (HT, comme celles de la tournée : le HUD)
+  vendre(t) { this.j.ventes = arrondi(this.j.ventes + this.ht(t.lignes, t.total)); this.j.hud?.argent(this.j.ventes); }
+  // le numéro d'un ticket de caisse : sa propre série (pas celle des factures du domaine, F-2026-...)
+  numero(n) { return 'TK-' + String(n).padStart(4, '0'); }
+  get nMarc() { let n = 0; for (const t of this.caisse.tickets) if (t.par === 'marc') n++; return n; }
+  // Un client de Marc (après la relève ; portes.js : serviMarc, ou comblerMarc) : sa commande, l'une de celles de PORTES (des
+  // commandes plausibles) ; un client du fichier (ciblé par les invitations) ou nouveau ; un client connu a parfois la carte
+  // de fidélité, et souvent une adresse e-mail ; un nouveau prend parfois son ticket par mail (sa fiche se crée) ; la remise
+  // d'après les règles du domaine. Un ticket comme les autres (les statistiques, le merci) ; rend le ticket.
+  ticketMarc() {
+    const K = this.caisse, r = this.rndMarc || (this.rndMarc = hasard(9301 + this.tirage * 7 + K.tickets.length));
+    const toutes = P.clients.flatMap(c => c.commandes), cmd = toutes[Math.floor(r() * toutes.length)];
+    const fiche = r() < 0.7 ? 'connu' : 'nouveau', carte = fiche === 'connu' && r() < 0.25;
+    const ticket = fiche === 'nouveau' ? (r() < 0.6 ? 'mail' : 'facturette') : cmd.ticket;
+    const email = ticket === 'mail' || (fiche === 'connu' && r() < 0.65);
+    const du = this.remiseDe(cmd.achats, { carte }), tot = this.total(cmd.achats, du.taux);
+    const t = { n: K.tickets.length + 1, par: 'marc', client: null, nom: '', lignes: cmd.achats.map(([id, q]) => [id, q]), remise: du.taux, motif: du.motif, sousTotal: this.sousTotal(cmd.achats) / 100, total: tot,
+      paiement: cmd.paiement === 'especes' ? 'carte' : cmd.paiement, ticket, rendu: 0, minutes: this.j.minutes, fiche, email };
+    K.tickets.push(t);
+    this.vendre(t);
+    return t;
+  }
+  // À la fermeture (ou au réveil, la fête finie) : Marc a tenu la caisse de la relève à 21 h, même quand on ne le regardait
+  // pas (loin de la cour, le temps qui saute à la soirée) : un ticket toutes les 25 minutes au moins
+  comblerMarc() {
+    if (!this.releve || this.jourJ === null) return;
+    const debut = this.minuteReleve ?? this.jourJ * 1440 + 11 * 60, attendus = Math.floor(Math.max(0, this.jourJ * 1440 + P.fermeture - debut) / 25);
+    for (let k = this.nMarc; k < attendus; k++) this.ticketMarc();
   }
   // ce qui ne va pas dans la saisie t pour le client C : [sorte, ce qu'il dit], ou null ; dans l'ordre de la caisse (les
   // produits, la remise, le règlement, les espèces, le ticket)
@@ -222,7 +269,7 @@ export class PortesOuvertes {
   // service gardé dans le navigateur (sauvegarde.js : caisse ; d'abord la médaille, puis moins de corrections, puis plus
   // vite)
   faireBilan() {
-    const K = this.caisse, s = this.stats, n = K.nCorrections, t = Math.round(K.temps), S = PO.caisse.bilan.seuils;
+    const K = this.caisse, s = this.statsDe(K.tickets.filter(x => x.par !== 'marc')), n = K.nCorrections, t = Math.round(K.temps), S = PO.caisse.bilan.seuils;
     const medaille = n <= S.or[0] && t <= S.or[1] ? 'or' : n <= S.argent[0] && t <= S.argent[1] ? 'argent' : 'bronze';
     const moi = { medaille, corrections: n, temps: t, ca: s.ca }, X = SAUVE.caisse, m = X.meilleur;
     const record = !m || RANG[medaille] < RANG[m.medaille] || (medaille === m.medaille && (n < m.corrections || (n === m.corrections && t < m.temps)));
@@ -232,12 +279,16 @@ export class PortesOuvertes {
   }
 
   /* ------------------------------------------------------------ les statistiques, le merci */
-  // Les chiffres des tickets faits, une vue indépendante du moment où on la regarde (pc.js, Analyse > Statistiques) :
-  // tickets, chiffre d'affaires, panier moyen, remises accordées (montant, nombre de tickets remisés), bouteilles de vin
-  // (un coffret en compte trois), ventes par famille (après remise : la remise d'un ticket répartie sur ses lignes au
-  // centime, leur somme fait le chiffre d'affaires) ; la journée et la campagne
-  get stats() {
-    const T = this.caisse.tickets, parFamille = {};
+  // Les chiffres des tickets faits (ceux du joueur et ceux de Marc), une vue indépendante du moment où on la regarde (pc.js,
+  // Analyse > Statistiques) : tickets (dont ceux de Marc), chiffre d'affaires, panier moyen, remises accordées (montant,
+  // nombre de tickets remisés), bouteilles de vin (un coffret en compte trois), ventes par famille (après remise : la remise
+  // d'un ticket répartie sur ses lignes au centime, leur somme fait le chiffre d'affaires) ; clients ciblés venus acheter
+  // (du fichier : les invitations sont allées à tous les particuliers de la région), nouvelles fiches (un nouveau, son
+  // ticket par mail) ; destinataires du merci (une adresse e-mail) ; la campagne. Rien d'autre que les tickets : ni
+  // visiteurs ni invités comptés (aucune source ne dit que Vitisoft les compte).
+  get stats() { return this.statsDe(this.caisse.tickets); }
+  statsDe(T) {
+    const parFamille = {};
     let ca = 0, remises = 0, nRemises = 0, bouteilles = 0;
     for (const t of T) {
       const L = t.lignes, brut = L.map(([id, q]) => centimes(id) * q), S = brut.reduce((a, x) => a + x, 0), tot = Math.round(t.total * 100), rem = S - tot;
@@ -251,9 +302,13 @@ export class PortesOuvertes {
       bouteilles += this.bouteilles(L);
     }
     ca /= 100; remises /= 100;
-    const B = P.bilan, nouveaux = T.filter(t => t.ticket === 'mail' && P.clients.find(c => c.id === t.client)?.nouveau).length;
-    return { tickets: T.length, ca, panier: T.length ? arrondi(ca / T.length) : 0, remises, nRemises, bouteilles, parFamille, visiteurs: B.visiteurs, invitesVenus: B.invitesVenus,
-      ouvertures: B.ouvertures, clics: B.clics, envoyes: { ...P.selection }, destinataires: B.invitesVenus + nouveaux };
+    // (un ticket d'une vieille partie : sa fiche et son adresse e-mail d'après son client)
+    const def = t => P.clients.find(c => c.id === t.client), fiche = t => t.fiche || (def(t)?.nouveau ? 'nouveau' : 'connu');
+    const mail = t => t.email ?? (!!def(t)?.email || t.ticket === 'mail');
+    const B = P.bilan, marc = T.filter(t => t.par === 'marc').length;
+    return { tickets: T.length, marc, ca, panier: T.length ? arrondi(ca / T.length) : 0, remises, nRemises, bouteilles, parFamille,
+      cibles: T.filter(t => fiche(t) === 'connu').length, fiches: T.filter(t => fiche(t) === 'nouveau' && t.ticket === 'mail').length,
+      ouvertures: B.ouvertures, clics: B.clics, envoyes: { ...P.selection }, destinataires: T.filter(mail).length };
   }
   envoyerMerci() { if (this.merci) return false; this.merci = true; this.signal('merci'); return true; }
 
@@ -269,7 +324,7 @@ export class PortesOuvertes {
     else if (nom === 'ticket') hud.banniere(...B.ticket(this.caisse.i, P.clients.length), 2.2); // (le son : la caisse, caisse.js)
     else if (nom === 'caisseFinie') { this.aller('releve'); this.tReleve = 1.8; hud.banniere(...B.caisseFinie, 3); }
     else if (nom === 'statsVues') this.statsVues = true; // (pc.js : les statistiques des portes ouvertes regardées)
-    else if (nom === 'merci') { son.jouer('envoye'); hud.banniere(...B.merci, 3); hud.dire(D.merci); this.boucler(); }
+    else if (nom === 'merci') { son.jouer('envoye'); hud.banniere(...B.merci(this.stats.destinataires), 3); hud.dire(D.merci); this.boucler(); }
     this.recaler();
     this.itin = null; this.tObj = 0;
   }
@@ -315,6 +370,22 @@ export class PortesOuvertes {
     const X = SAUVE.caisse; this.tirer(X.parties || 0); X.parties = (X.parties || 0) + 1; SAUVE.enregistrerCaisse(X);
     this.aller('message');
     this.j.hud.vider(); this.j.hud.banniere(...PM.bannieres.titre(this.date), 4.5);
+  }
+  // La caisse rejouée seule (Teddy, 28/11/2026 : « que le joueur aime recommencer la mission et utiliser la caisse de
+  // Vitisoft » ; l'app Missions, l'accueil, une fois la mission gagnée) : une partie faite au jour J, 10 h, comme si tout
+  // avait tenu (le jour des invitations le lendemain de l'habillage, main.js : lancer('portes') ; la campagne partie, les
+  // livraisons faites, la cour installée, les plateaux au buffet, le portable sur la table de la caisse), la caisse ouverte,
+  // de nouvelles commandes (le rang suivant sur l'appareil : tirer). main.js la reprend comme une partie enregistrée
+  // (reprendrePartie). Après le dixième ticket, la suite : Marc, la dégustation, la soirée. Rend { minutes, etat }.
+  partieCaisse() {
+    const X = SAUVE.caisse, n = X.parties || 0; X.parties = n + 1; SAUVE.enregistrerCaisse(X);
+    const jA = 3, jJ = jA + P.semaine + 1, filtres = {};
+    for (const f of P.filtres) filtres[f.id] = f.voulu;
+    const etat = { filtres, selection: true, campagne: { ouverte: true, email: true, sms: true, courrier: true, relances: true },
+      caisse: { ouverte: true, i: 0, tickets: [], tirage: n, corrections: {}, nCorrections: 0, temps: 0 }, merci: false,
+      etape: 'caisse', jourJ: jJ, materiel: 'installe', plateaux: 'buffet', portable: 'pose', ouvert: false, ferme: false, releve: false, servis: 0,
+      range: false, annonce: false, rangee: true, livre: true, jl: jA, liv: null };
+    return { minutes: jJ * 1440 + P.ouverture, etat };
   }
   aller(e) { this.etape = e; this.t = 0; this.itin = null; this.tObj = 0; }
   // le jour des invitations : l'étape d'après ce qui est fait (l'ordinateur peut prendre un autre ordre)
@@ -370,7 +441,7 @@ export class PortesOuvertes {
     if (e === 'livraisons') { if (this.livOuverte) this.j.mission.reveil(); return null; }
     if (e === 'semaine') { if (jour >= this.jourJ) this.jourJ = jour + 1; this.veille(); return 'veille'; }
     if (e === 'materiel' && this.materiel === 'installe') { this.jourJ = jour; this.jourDeFete(); return 'jourJ'; }
-    if (e === 'materiel') { if (jour >= this.jourJ) this.jourJ = jour + 1; return null; }
+    if (e === 'materiel') { if (jour >= this.jourJ) { this.jourJ = jour + 1; this.decale = true; } this.reportDit = false; return null; }
     if (JOUR_J.includes(e)) {
       if (this.ouvert && this.V) this.V.fermer();
       this.jourJ = jour; this.ouvert = false; this.ferme = false; this.dit = true; this.caisseLancee = false;
@@ -380,6 +451,7 @@ export class PortesOuvertes {
     // (le soir du jour J, ou une vieille partie : le supplément 'stats', ou 'libre' le jour J)
     if ((APRES.includes(e) || e === 'stats') && e !== 'lendemain' && jour > this.jourJ && !this.range) {
       this.range = true; this.rangee = false;
+      if (!this.ferme) this.comblerMarc(); // (Marc a tenu la caisse jusqu'à 21 h)
       if (this.ouvert && !this.ferme && this.V) this.V.fermer();
       this.ferme = true; this.aLaCaisse = false;
       this.lendemain();
@@ -411,6 +483,17 @@ export class PortesOuvertes {
     this.aller('traiteur');
     this.j.hud.vider(); this.j.hud.banniere(...PM.bannieres.jourJ(this.date), 4);
   }
+  // Rentrer dormir (main.js : devant la porte de la maison) : pas pendant la fête (le jour J, jusqu'à 21 h) ; la veille,
+  // pas tant qu'il fait jour et que la cour n'est pas prête. Rend ce qu'on se dit, ou null (on peut dormir)
+  get refusDormir() {
+    if (!this.actif) return null;
+    const m = this.j.minutes, h = heureDe(m), e = this.etape;
+    if (this.jourJ !== null && !this.range && jourDe(m) === this.jourJ && h < P.fermeture && (JOUR_J.includes(e) || APRES.includes(e))) return PM.dialogues.pasDormir;
+    if (e === 'materiel' && this.materiel !== 'installe' && h >= 7 * 60 && h < P.soiree) return PM.dialogues.pasDormirVeille;
+    return null;
+  }
+  // l'annonce du jour pas encore dite (main.js : guider ne dit pas encore quel véhicule prendre)
+  get attendAnnonce() { return this.actif && !this.dit && ['message', 'materiel', 'lendemain', 'traiteur', 'portable'].includes(this.etape); }
   aider(lignes, cle) {
     if (!lignes || this.tRappel > 0 || (cle === this.aideCle && this.horloge - this.aideT < 25)) return;
     this.j.hud.dire(lignes); this.tRappel = RAPPEL; this.aideCle = cle; this.aideT = this.horloge;
@@ -425,7 +508,7 @@ export class PortesOuvertes {
     const min = this.j.minutes;
     if (JOUR_J.includes(this.etape) && this.jourJ !== null && (jourDe(min) > this.jourJ || (jourDe(min) === this.jourJ && heureDe(min) >= P.fermeture))) return 'portes';
     if (this.etape === 'materiel' && this.materiel === 'aucun') return !this.attelee ? (this.ouvertA('salarie') ? null : 'marc') : (this.ouvertA('mairie') ? null : 'mairie');
-    if (this.etape === 'traiteur' && this.plateaux === 'aucun' && !this.porte) return this.ouvertA('traiteur') ? null : 'traiteur';
+    if (this.etape === 'traiteur' && this.plateaux === 'aucun' && !this.porte) return this.ouvertA('traiteur') ? null : jourDe(min) === this.jourJ && heureDe(min) >= 7 * 60 && heureDe(min) < P.fermeture ? 'traiteurFete' : 'traiteur';
     return null;
   }
   // La prochaine destination ; rien quand on y est (au bureau, à la caisse) ou qu'il n'y a qu'à attendre
@@ -554,7 +637,7 @@ export class PortesOuvertes {
       const h = heureDe(j.minutes);
       if (!this.ouvert && !this.ferme && h >= P.ouverture && h < P.fermeture && !this.saute) this.ouvrirPortes();
       if (this.ouvert && !this.ferme && h >= P.fermeture && APRES.includes(e0)) {
-        this.ferme = true; V?.fermer(); this.itin = null;
+        this.ferme = true; this.comblerMarc(); V?.fermer(); this.itin = null;
         hud.banniere(...PM.bannieres.fermeture, 3); hud.dire(this.releve ? [...PM.dialogues.fermeture, ...PM.dialogues.marcFerme] : PM.dialogues.fermeture);
       }
     }
@@ -570,6 +653,10 @@ export class PortesOuvertes {
         break;
       case 'materiel':
         if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(this.rangee ? PM.dialogues.veille(this.date) : [...PM.dialogues.veille(this.date), ...PM.dialogues.marcRange]); }
+        // (la veille passée en dormant, la cour pas prête : le jour J décalé, on le dit ; la nuit tombée, la cour toujours pas
+        // prête : dormir le décalerait, on le dit)
+        if (this.decale && this.t > 1.5) { this.decale = false; hud.dire(PM.dialogues.decale(this.dateJ)); }
+        if (!this.reportDit && this.materiel !== 'installe' && heureDe(j.minutes) >= P.soiree && jourDe(j.minutes) === this.jourJ - 1) { this.reportDit = true; hud.dire(PM.dialogues.report); }
         this.veilleSur();
         break;
       case 'lendemain':
@@ -661,7 +748,7 @@ export class PortesOuvertes {
     if (this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert || this.materiel !== 'demonte' || !M) return;
     const v = j.auVolant ? Math.abs(j.tr.v) : 0, lent = j.auVolant && v < 2.5, arrete = !j.auVolant || v < 0.6;
     if (!this.attelee) {
-      if (!this.annonce && M.marc && M.marc.etat === 'dehors' && j.distance(R.ici) < 34) { this.annonce = true; this.itin = null; M.marc.p.saluer?.(); j.hud.dire(PM.dialogues.preteLendemain); return; }
+      if (!this.annonce && this.dit && !j.hud.parle && M.marc && M.marc.etat === 'dehors' && j.distance(R.ici) < 34) { this.annonce = true; this.itin = null; M.marc.p.saluer?.(); j.hud.dire(PM.dialogues.preteLendemain(this.merci)); return; }
       if (j.auVolant && arrete && (j.distance(R.ici) < 14 || j.distance(R.approche) < 6)) {
         if (j.veh.genre !== 'tracteur') this.aider(PM.dialogues.pasTracteur, 'remorque');
         else if (!this.ouvertA('salarie')) this.aider(PM.dialogues.marcRentre, 'remorque');
@@ -811,7 +898,7 @@ export class PortesOuvertes {
     this.occupe = true;
     j.hud.dire(PM.dialogues.caisseFinie);
     this.M.marcVient(() => {
-      this.occupe = false; this.releve = true; this.V?.releve();
+      this.occupe = false; this.releve = true; this.minuteReleve = j.minutes; this.V?.releve();
       this.aller('degustation');
       j.hud.dire([...PM.dialogues.marcReleve, ...PM.dialogues.degustation]);
     });
@@ -870,7 +957,7 @@ export class PortesOuvertes {
     const e = this.etape === 'message' ? 'ciblage' : this.etape === 'fin' ? 'soiree' : this.etape;
     return { ...this.instantaneCommun(), etape: e, jourJ: this.jourJ, materiel: this.materiel, plateaux: this.plateaux, portable: this.portable,
       ouvert: this.ouvert, ferme: this.ferme, releve: this.releve, servis: this.servis, range: this.range, annonce: this.annonce, rangee: this.rangee,
-      livre: this.livre, jl: this.jourLivre, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
+      livre: this.livre, jl: this.jourLivre, mr: this.minuteReleve, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
   }
   reprendre(o) {
     this.reprendreCommun(o);
@@ -885,6 +972,7 @@ export class PortesOuvertes {
     this.dit = true;
     this.livre = !!o.livre || (!!o.campagne?.relances && !JOUR_A.includes(o.etape)); this.livOuverte = false; // (une partie d'avant les livraisons, déjà plus loin : faites)
     this.jourLivre = Number.isFinite(o.jl) ? o.jl : null;
+    this.minuteReleve = Number.isFinite(o.mr) ? o.mr : null; this.rndMarc = null;
     // (une vieille partie : le supplément 'stats' du jour J n'existe plus ; c'est le soir de la fête)
     this.aller(o.etape === 'stats' ? 'soiree' : o.etape);
     this.recaler();

@@ -134,7 +134,8 @@ export class Telephone {
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Dans le jeu complet.'); return;
-      // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js)
+      // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js) ; la caisse des portes
+      // ouvertes seule ('caisse' : main.js, lancer)
       case 'rejouer': this.confirme = arg; break;
       case 'rejouerNon': this.confirme = null; break;
       case 'rejouerOk': SAUVE.rejouer(arg); return;
@@ -752,13 +753,19 @@ export class Telephone {
       <div class="bat"><p class="ap-sur">Bulletin d'analyse · ${esc(v.nom)}, ${esc(v.couleur)} · lot ${esc(v.lot)}</p>${lignes}</div>
       <p class="bulle">${esc(L.fin)}</p>${H.publiee ? '' : '<button class="ap-bt plein large" data-a="ouvrir:viticode">Ouvrir Viticode</button>'}</div>`;
   }
-  // Missions : où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation
+  // Missions : où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
+  // gagnée, la caisse se rejoue seule (le jour J, 10 h, de nouvelles commandes) et le meilleur service est rappelé
   missions() {
-    const G = SAUVE.gagnees, cours = this.jeu.enCoursId, c = MISSIONS.liste.find(x => x.id === this.confirme);
-    const conf = c ? `<div class="carte-a-faire ms-conf"><p>${esc(MISSIONS.confirme(c.titre))}</p><div class="reg-choix"><button class="ap-bt plein" data-a="rejouerOk:${c.id}">Rejouer</button><button class="ap-bt" data-a="rejouerNon">Annuler</button></div></div>` : '';
+    const G = SAUVE.gagnees, cours = this.jeu.enCoursId, K = MISSIONS.caisse, c = MISSIONS.liste.find(x => x.id === this.confirme);
+    const oui = (id, t) => `<div class="reg-choix"><button class="ap-bt plein" data-a="rejouerOk:${id}">${esc(t)}</button><button class="ap-bt" data-a="rejouerNon">Annuler</button></div>`;
+    const conf = this.confirme === 'caisse' ? `<div class="carte-a-faire ms-conf"><p>${esc(K.confirme)}</p>${oui('caisse', K.bouton)}</div>`
+      : c ? `<div class="carte-a-faire ms-conf"><p>${esc(MISSIONS.confirme(c.titre))}</p>${oui(c.id, 'Rejouer')}</div>` : '';
     const lignes = MISSIONS.liste.map(M => {
       const gagnee = !!G[M.id], etat = gagnee ? '<b class="ms-e ok">Gagnée ✓</b>' : M.id === cours ? '<b class="ms-e cours">En cours</b>' : '<b class="ms-e">À venir</b>';
-      return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${gagnee ? `<button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>` : ''}</div>`;
+      const caisse = M.id === 'portes' && gagnee;
+      const rec = caisse ? `<p class="ms-rec">${esc((this.jeu.meilleurService && this.jeu.meilleurService()) || K.aucun)}</p><p class="ap-note">${esc(K.texte)}</p>` : '';
+      const bts = gagnee ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>${caisse ? `<button class="ap-bt plein" data-a="rejouer:caisse">${esc(K.bouton)}</button>` : ''}</div>` : '';
+      return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${rec}${bts}</div>`;
     }).join('');
     const resto = this.jeu.restos ? this.jeu.restos.ligneMissions() : ''; // (hors mission : les restaurateurs du coin, dès le premier rencontré)
     return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;

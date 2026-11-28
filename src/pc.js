@@ -253,7 +253,7 @@ export class PC {
     if (P4 && P4.actif && P4.etape !== 'avant') {
       const N = O.penseBete, C = P4.campagne;
       if (P4.statsAFaire || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
-      if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(P4.caisse.tickets.length, PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
+      if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(Math.min(P4.caisse.i, PORTES.clients.length), PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
     if (H && H.actif && H.bulletin && !H.envoye) return note('Dans Viticode', [['Créer la fiche du Clos 2025', H.publiee], ['La tester', H.testee], ['Télécharger le QR code', H.telecharge], ['L\'envoyer à l\'imprimerie', H.envoye]]);
@@ -367,8 +367,8 @@ export class PC {
   vuePortes() {
     const P4 = this.jeu.portes;
     if (!P4) return '';
-    // (le jour J, elles se regardent le lendemain matin : mission4.js, statsPretes)
-    if (this.vue === 'statistiques') return !P4.caisse.tickets.length ? '' : P4.statsPretes ? this.statistiques() : `<h2>${esc(O.stats.titre(this.dateJ))}</h2><p class="vs-texte">${esc(PM.statsDemain)}</p>`;
+    // (le jour J, elles se regardent le lendemain matin : mission4.js, statsPretes ; c'est le jeu qui le dit, une consigne)
+    if (this.vue === 'statistiques') return !P4.caisse.tickets.length ? '' : P4.statsPretes ? this.statistiques() : `<h2>${esc(O.stats.titre(this.dateJ))}</h2><p class="consigne vs-consigne">${esc(PM.statsDemain)}</p>`;
     if (!P4.actif && !P4.selection) return '';
     if (this.vue === 'clients') return this.clients();
     if (this.vue === 'courrier') return P4.selection ? this.courrier() : this.clients();
@@ -442,13 +442,14 @@ export class PC {
       <p class="po-bas">${bas}<button class="vs-bt" data-a="vue:clients">Retour à la sélection</button></p><div class="po-courrier">${lettre}${etiq}</div>`;
   }
   // Analyse > Statistiques, après les portes ouvertes (statistiques-pilotage : nombre de factures, panier moyen, ventes
-  // par familles de produits ; marketing-emailing : ouvertures, clics, les ventes des clients ciblés) ; « Remercier les
-  // visiteurs » ouvre le merci dans Brevo
+  // par familles de produits ; marketing-emailing : ouvertures, clics, les ventes des clients ciblés) : rien que des
+  // chiffres tirés des tickets (les nôtres et ceux de Marc : mission4.js, stats) ; « Remercier les clients » ouvre le merci
+  // dans Brevo
   statistiques() {
-    const P4 = this.jeu.portes, s = P4.stats, S = O.stats, f = this.aFaire();
-    const tuile = (cl, v, t) => `<div class="vs-tu ${cl}"><b>${v}</b><span>${t}</span></div>`;
-    const tuiles = tuile('noir', s.tickets, 'Tickets de caisse') + tuile('vert', eur(s.ca), 'Chiffre d\'affaires TTC') + tuile('orange', eur(s.panier), 'Panier Moyen TTC')
-      + tuile('violet', eur(s.remises), 'Remises accordées') + tuile('noir', s.bouteilles, 'Bouteilles vendues') + tuile('bleu', s.visiteurs, 'Visiteurs') + tuile('rouge', s.invitesVenus, 'Invités venus');
+    const P4 = this.jeu.portes, s = P4.stats, S = O.stats, T = S.tuiles, f = this.aFaire();
+    const tuile = (cl, v, t, sous = '') => `<div class="vs-tu ${cl}"><b>${v}</b><span>${esc(t)}${sous ? `<br><small>${esc(sous)}</small>` : ''}</span></div>`;
+    const tuiles = tuile('noir', s.tickets, T.tickets, s.marc ? T.marc(s.marc) : '') + tuile('vert', eur(s.ca), T.ca) + tuile('orange', eur(s.panier), T.panier)
+      + tuile('violet', eur(s.remises), T.remises) + tuile('noir', s.bouteilles, T.bouteilles) + tuile('bleu', s.cibles, T.cibles) + tuile('rouge', s.fiches, T.fiches);
     const max = Math.max(1, ...Object.values(s.parFamille).map(k => k.ca));
     const barres = PORTES.familles.filter(F => s.parFamille[F.id]).map(F => {
       const k = s.parFamille[F.id];

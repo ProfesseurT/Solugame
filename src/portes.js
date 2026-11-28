@@ -20,7 +20,13 @@
 //   (sa fiche : comptoir.def), ou null ; il dit bonjour ; servi(ticket) : son ticket est fait, il s'en va avec ses achats
 //   (un sac, un coffret ou des cartons), le suivant avance ;
 // - releve() : Marc tient la caisse (mission4.js le mène) ; des visiteurs passent chez lui, attendent quelques secondes et
-//   repartent servis ; nServis repart de zéro ;
+//   repartent servis, chacun son ticket (mission4.js : ticketMarc) ; nServis repart de zéro ;
+// - les invités (Teddy, 28/11/2026 : ceux qui avaient promis de venir goûter : Clémence, Gilles, Hugues Ravenel) : chacun à
+//   son heure, une fois, à l'apparence de son personnage ailleurs dans le jeu (main.js : c.invites) ; au bar d'abord, puis
+//   au buffet, à table ; une réplique (sous-titrée à leur nom) en arrivant, quand on passe près d'eux, quand on leur sert
+//   un verre ; Clémence repart avant son service du soir ; ailleurs(id) : il est ici (restaurateurs.js : pas devant son
+//   restaurant en même temps) ;
+// - le buffet : personne n'y va tant que les plateaux de Clémence n'y sont pas (mission4.js : plateaux) ;
 // - candidats(f) : ceux qu'on peut servir (verres.js : f(personne, portée)), au bar de dégustation ou assis à table, et ceux
 //   qui boivent le verre qu'on leur a servi ; nServis : combien ont eu leur verre (depuis la relève) ; jamais un enfant ;
 // - soiree : la soirée a commencé (on danse) ; dansable(x, z) : on peut danser là (main.js : « Danser ») ; battement : où en
@@ -77,6 +83,18 @@ const LAINES = ['#f1c40f', '#e74c3c', '#ecf0f1', '#9b59b6', '#3498db', '#e84393'
 // route du château) : leur modèle qui roule (roues à part, phares) est déjà construit, rien à fabriquer en cours de partie
 const COULEURS = ['#d64541', '#3867a8', '#f2efe6', '#4f6272', '#6c8f4e', '#c9a23a'];
 const VINS = new Set(P.produits.filter(p => ['rouges', 'blancs', 'bulles'].includes(p.famille)).map(p => p.id));
+// ce qu'on dit sans parler du buffet (les plateaux pas encore là)
+const TABLE_SANS = TX.table.filter(t => !t.includes('Clémence')), VERRE_SANS = TX.verre.filter(t => !t.includes('buffet'));
+// Ceux qui avaient promis de venir goûter (textes.js : PORTES_VISITEURS.invites) : l'après-midi du jour J, l'heure où ils
+// arrivent (Gilles, puis Hugues Ravenel ; Clémence entre ses deux services, en fin d'après-midi) et celle où ils repartent
+// au plus tard (Clémence : son service du soir). Le temps qui saute à la soirée (mission4.js : la fin de l'après-midi) :
+// ceux dont c'est l'heure sont déjà là (remplir). Une visite chacun, de cinq activités (le bar d'abord).
+const INVITES = [
+  { id: 'gilles', h0: 14 * 60, h1: 20 * 60 },
+  { id: 'hugues', h0: 15 * 60, h1: 20 * 60 + 30 },
+  { id: 'clemence', h0: 16 * 60 + 30, h1: 19 * 60 + 20 },
+];
+const PROGRAMME_INVITE = 5;
 // le chemin des voitures qui repartent : le milieu de l'allée, la file de la départementale vers l'ouest (vehicules.js : zVoie)
 const ALLEE_X = -90.6, VOIE_Z = 8.3, VIRAGE = 5.6;
 const V = new THREE.Vector3(), VU = new THREE.Vector3(), M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -222,7 +240,8 @@ export class Visiteurs {
     this.marc = false;      // Marc tient la caisse
     this.L = null;          // l'implantation (monde.js : lieux.portesOuvertes), trouvée à la première ouverture
     this.gens = [];         // tous les visiteurs (leur personnage créé en approchant)
-    this.groupes = [];      // les groupes : les visiteurs, puis les dix clients
+    this.groupes = [];      // les groupes : les visiteurs, puis les dix clients, puis les invités
+    this.invites = [];      // les groupes des invités (INVITES), chacun d'une personne
     this.clients = [];      // les dix groupes des clients de la caisse, dans l'ordre de PORTES.clients
     this.file = [];         // la file de la caisse : file[0] au comptoir
     this.places = [];       // le parking : chaque place et sa voiture
@@ -380,8 +399,11 @@ export class Visiteurs {
     // les visiteurs : les groupes, les clients ; leur apparence tirée d'avance (créés en approchant)
     const generaux = GROUPES.map(([a, e], i) => this.groupe(null, -1, a, e, hasard(7100 + i * 37)));
     P.clients.forEach((def, k) => this.clients.push(this.groupe(def, k, 1, 0, hasard(8200 + k * 53))));
-    // l'ordre de création : les premiers arrivés d'abord (un client, un groupe, ...)
+    // l'ordre de création : les premiers arrivés d'abord (un client, un groupe, ...) ; les invités après
     for (let i = 0; i < Math.max(generaux.length, this.clients.length); i++) for (const g of [this.clients[i], generaux[i]]) if (g) for (const v of g.membres) this.aCreer.push(v);
+    // les invités, à l'apparence de leur personnage (main.js : c.invites)
+    const looks = this.c.invites ? this.c.invites() : {};
+    for (const I of INVITES) if (looks[I.id] && TX.invites[I.id]) { const g = this.groupe(null, -1, 1, 0, hasard(8600), { ...I, o: looks[I.id], tx: TX.invites[I.id] }); this.invites.push(g); this.aCreer.push(g.chef); }
     // les bulles : quatre étiquettes partagées
     for (let i = 0; i < 4; i++) this.bulles.push({ o: this.c.hud.etiquette('', 'bulle'), v: null });
     return true;
@@ -399,10 +421,12 @@ export class Visiteurs {
     for (let x = ALLEE_X - VIRAGE - 0.6; x > ALLEE_X - VIRAGE - 55; x -= 0.6) add(x, VOIE_Z);
     return { pts: new Float32Array(pts), n: pts.length / 3, len: pts[pts.length - 1], route: (zA - z0) }; // (route : à partir de là, on s'engage sur la départementale)
   }
-  // un groupe : def (un client de la caisse) ou null, a adultes, e enfants ; r : son tirage au sort (l'apparence)
-  groupe(def, k, a, e, r) {
+  // un groupe : def (un client de la caisse) ou null, a adultes, e enfants ; r : son tirage au sort (l'apparence) ;
+  // invite : un des invités (INVITES, son apparence o, ses répliques tx), seul
+  groupe(def, k, a, e, r, invite = null) {
     const g = { id: this.groupes.length, def, k, membres: [], chef: null, etat: 'absent', act: null, spot: null, tAct: 0, tTotal: 0, voiture: -1, programme: 0,
-      tRetour: 0, fini: false, caisse: false, dit: false, bar: false, assiettes: false, piste: null, bord: null, couple: false, tTchin: 0, loin: false };
+      tRetour: 0, fini: false, caisse: false, dit: false, bar: false, assiettes: false, piste: null, bord: null, couple: false, tTchin: 0, loin: false,
+      invite: invite ? { ...invite, venu: false, goute: false, parti: false, dit_bonjour: false, dit_verre: false, dit_buffet: false, dit_depart: false } : null };
     const pk = l => l[Math.floor(r() * l.length)];
     const adulte = (femme, age, profil, coul) => {
       const ap = tirerApparence(r, { femme, hiver: true, age, profil, canne: false });
@@ -418,7 +442,11 @@ export class Visiteurs {
         corpulence: 0.95 + r() * 0.12, epaules: 0.92, hanches: 1, carreaux: false, imprime: false, lunettes: !!ap.lunettes };
       return this.membre(g, o, true, ap);
     };
-    if (def) {
+    if (invite) {
+      // l'invité : son personnage d'ailleurs dans le jeu, tel quel
+      const o = invite.o;
+      this.membre(g, { ...o }, false, { age: o.age || 'adulte', femme: !!o.femme, coiffure: o.coiffure || 'court', teint: -1 });
+    } else if (def) {
       // le client de la caisse : à son apparence (fem, coul) ; ceux qui l'accompagnent (même âge, souvent même famille)
       const chef = adulte(!!def.fem, r() < 0.3 ? 'jeune' : r() < 0.6 ? 'adulte' : 'aine', undefined, def.coul);
       for (const q of AVEC[def.id] || []) { if (typeof q === 'number') enfant(q, chef); else adulte(q === 'f', chef.ap.age, r() < 0.7 ? chef.ap.profil : undefined); }
@@ -553,7 +581,22 @@ export class Visiteurs {
   /* ------------------------------------------------------------ arriver, choisir, repartir */
   // un groupe qui peut venir comme visiteur : pas un client de la caisse (le soir, ceux qui ont acheté reviennent danser) ;
   // un visiteur comme les autres (un client déjà passé à la caisse)
-  libreDe(g) { return !g.def || (g.fini && this.soiree); }
+  libreDe(g) { return (!g.def && !g.invite) || (g.fini && this.soiree); }
+  // le buffet garni : les plateaux de Clémence y sont (mission4.js ; sans la mission, un banc d'essai : oui)
+  get buffetGarni() { const Q = this.c.jeu.portes; return !Q || !Q.actif || Q.plateaux === 'buffet'; }
+  // un invité est-il ici (arrivé, pas encore reparti) ? (restaurateurs.js : Clémence n'est pas devant son restaurant)
+  ailleurs(id) { for (const g of this.invites) if (g.invite.id === id && g.etat !== 'absent') return true; return false; }
+  // un invité dit sa réplique (cle : bonjour, verre, buffet, depart) : sous-titrée à son nom si personne ne parle, sinon dans
+  // une bulle ; une fois chacune
+  direInvite(v, cle) {
+    const I = v.g.invite, txt = I && I.tx[cle], J = this.c.jeu.joueur;
+    if (!txt || I['dit_' + cle] || !v.p || Math.hypot(J.pos.x - v.p.pos.x, J.pos.z - v.p.pos.z) > 20) return false; // (trop loin : on ne l'entend pas)
+    I['dit_' + cle] = true;
+    const hud = this.c.hud;
+    if (!hud.parle) hud.dire([{ qui: I.tx.qui, txt }]); else this.dire(v, txt, 3.4);
+    this.tParle = 4;
+    return true;
+  }
   general(g) { return !g.def || g.fini; }
   // le décor de l'événement est installé (monde.js : les tables, la piste, les guirlandes ; main.js : voirPortes)
   get decor() { const G = this.L && this.L.lumieres; return !G || !G.mesh.parent || G.mesh.parent.visible; }
@@ -593,6 +636,16 @@ export class Visiteurs {
       this.choisir(g, true, soir ? (r < 0.45 ? 'danse' : r < 0.85 ? 'table' : null) : tard && r < 0.65 ? 'table' : null);
       n += g.membres.length;
     }
+    // les invités dont c'est l'heure, pas encore venus : au bar (ils sont venus goûter), ou à table
+    for (const g of this.invites) {
+      const I = g.invite;
+      if (I.venu || g.etat !== 'absent' || h < I.h0 || h >= I.h1 - 30) continue;
+      for (const v of g.membres) this.creer(v, true);
+      I.venu = true; g.voiture = -1;
+      g.etat = 'cour'; g.act = null; g.programme = PROGRAMME_INVITE; g.caisse = false; g.tTotal = 0; g.assiettes = false;
+      for (const v of g.membres) this.montrer(v, COUR.x, COUR.z, 0);
+      this.choisir(g, true, 'bar');
+    }
   }
   // L'activité suivante du groupe : le bar, le buffet (une assiette chacun, puis à table), une table, le chêne, flâner ; le
   // soir, danser, regarder danser ; ou repartir (passer à la caisse avant, chez Marc). poser : chacun d'un coup à sa place
@@ -604,7 +657,7 @@ export class Visiteurs {
     this.liberer(g);
     g.assiettes = avant === 'buffet';
     if (this.general(g) && g.programme <= 0) {
-      if (this.marc && !g.caisse && this.rnd() < 0.7 && this.file.length < this.slots.length && this.prochain >= this.clients.length) { g.caisse = true; this.enFile(g); return; }
+      if (this.marc && !g.caisse && !g.invite && this.rnd() < 0.7 && this.file.length < this.slots.length && this.prochain >= this.clients.length) { g.caisse = true; this.enFile(g); return; }
       this.partir(g); return;
     }
     g.programme--;
@@ -619,13 +672,14 @@ export class Visiteurs {
     const sieges = decor && this.sieges.length && avant !== 'table' ? this.placesA(g) : null;
     const W = POIDS;
     W[0] = libresBar >= adultes.length && avant !== 'bar' ? (degust ? (soir ? 4 : 7) : soir ? 1.5 : 3) : 0;
-    W[1] = libresBuf >= 1 && avant !== 'buffet' && !g.assiettes ? (soir ? 1.5 : tard ? 3 : 2) : 0;
+    W[1] = this.buffetGarni && libresBuf >= 1 && avant !== 'buffet' && !g.assiettes ? (soir ? 1.5 : tard ? 3 : 2) : 0; // (pas de buffet sans les plateaux)
     W[2] = avant !== 'chene' && cheneLibre && !soir ? 2 : 0;
     W[3] = flaneLibre ? (soir ? 0.6 : 2) : 0;
     W[4] = sieges ? (g.assiettes ? 12 : soir ? 4.5 : tard ? 3.5 : 1.5) : 0;
     W[5] = soir && pisteLibre && avant !== 'danse' ? 9 : soir && pisteLibre ? 3 : 0;
     W[6] = soir && bordLibre && avant !== 'regarde' && avant !== 'danse' ? 3 : 0;
     let act = -1;
+    if (g.invite && !g.invite.goute && !force) force = 'bar'; // (un invité vient goûter : le bar d'abord)
     if (force) { act = ACTS.indexOf(force); if (!(W[act] > 0)) act = -1; }
     if (act < 0) {
       let tot = 0; for (let i = 0; i < W.length; i++) tot += W[i];
@@ -634,6 +688,7 @@ export class Visiteurs {
       for (let i = 0; i < W.length; i++) { x -= W[i]; if (x < 0 && W[i] > 0) { act = i; break; } }
     }
     g.act = ACTS[act]; g.bar = act === 0;
+    if (g.invite && act === 0) g.invite.goute = true;
     if (act === 0 || act === 1) {
       // chacun sa place, la plus proche de celle du premier ; les enfants près d'un parent, un pas en arrière ; sans place
       // (le buffet plein), derrière le premier
@@ -828,9 +883,9 @@ export class Visiteurs {
   serviMarc(v) {
     const k = this.file.indexOf(v);
     if (k >= 0) { this.file.splice(k, 1); v.enFile = false; this.ranger(); }
-    const r = this.rnd();
+    const r = this.rnd(), Q = this.c.jeu.portes, t = Q && Q.actif && Q.releve ? Q.ticketMarc() : null; // (son ticket : mission4.js)
     this.nMarc++;
-    this.emporter(v, r < 0.2 ? [['clos2025', 6]] : r < 0.32 ? [['coffret', 1]] : [['closRouge', 2]]);
+    this.emporter(v, t ? t.lignes : r < 0.2 ? [['clos2025', 6]] : r < 0.32 ? [['coffret', 1]] : [['closRouge', 2]]);
     this.dire(v, this.choix(this.soiree ? TX.merciSoir : TX.merci), 2.2);
     this.partir(v.g);
   }
@@ -964,6 +1019,8 @@ export class Visiteurs {
     const saut = this.mPrec !== null && Math.abs(E.minutes - this.mPrec) > 20;
     this.mPrec = E.minutes;
     if (saut || nuit) {
+      // (un invité là au moment du saut, pas encore reparti : toujours là après, si c'est encore son heure ; remplir)
+      if (saut) for (const g of this.invites) if (g.etat === 'cour' && !g.invite.parti) g.invite.venu = false;
       if (this.presents > 0 || this.roulent()) { for (const g of this.groupes) if (g.etat !== 'absent') this.disparaitre(g); this.file.length = 0; this.comptoir = null; }
       if (saut && ouvertes && !nuit) this.remplir();
       if (nuit) { this.sons(0, null, dt); this.guirlandes(false); return; }
@@ -1009,6 +1066,16 @@ export class Visiteurs {
       if (!g) for (const c of this.groupes) if (this.libreDe(c) && c.etat === 'absent' && c.tRetour <= 0 && this.crees(c) && this.presents + c.membres.length <= pop) { g = c; break; }
       if (g && this.arriver(g)) this.tArrivee = this.presents < 10 ? 2 + this.rnd() * 2 : this.soiree ? 3 + this.rnd() * 4 : 6 + this.rnd() * 6;
       else this.tArrivee = 1;
+    }
+    // les invités : à leur heure, une fois (créés d'abord) ; à l'heure de repartir (Clémence : son service du soir), ils
+    // finissent ce qu'ils font et s'en vont
+    for (const g of this.invites) {
+      const I = g.invite;
+      if (ouvertes && !I.venu && g.etat === 'absent' && m >= I.h0 && m < I.h1 - 30) {
+        if (!this.crees(g)) this.prioriser(g);
+        else if (this.arriver(g)) { I.venu = true; g.programme = PROGRAMME_INVITE; }
+      }
+      if (g.etat === 'cour' && m >= I.h1 && !I.parti) { I.parti = true; g.programme = 0; g.tAct = Math.min(g.tAct, 0); this.direInvite(g.chef, 'depart'); }
     }
     // la caisse : le prochain client prend la file (dans l'ordre), le comptoir, Marc après la relève
     if (this.caisse) {
@@ -1107,7 +1174,7 @@ export class Visiteurs {
     // on lui sert un verre, il le boit : il ne bouge pas (verres.js le tourne vers celui qui sert)
     if (p.aServir || p.verre > 0) {
       p.update(dt, 0, 0, 0, false, col, t);
-      if (v.tRep > 0 && p.tVerre > 0 && (v.tRep -= dt) <= 0) this.dire(v, this.choix(TX.verre), 3);
+      if (v.tRep > 0 && p.tVerre > 0 && (v.tRep -= dt) <= 0 && !(v.g.invite && this.direInvite(v, 'verre'))) this.dire(v, this.choix(this.buffetGarni ? TX.verre : VERRE_SANS), 3);
       return;
     }
     // un enfant suit son parent qui marche
@@ -1136,7 +1203,7 @@ export class Visiteurs {
       p.regard = J && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 4 ? REGARD.set(J.pos.x, J.pos.y + 1.6, J.pos.z) : null;
       p.update(dt, V.x, V.z, 1, false, col, t, vit);
       // en arrivant, ils croisent le joueur : l'invitation reçue
-      if (J && !v.g.dit && v === v.g.chef && v.g.etat === 'cour' && v.g.tTotal < 40 && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 5) { v.g.dit = true; this.dire(v, this.choix(this.soiree ? TX.arriveeSoir : TX.arrivee), 3); }
+      if (J && !v.g.dit && v === v.g.chef && v.g.etat === 'cour' && v.g.tTotal < 40 && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 5) { v.g.dit = true; if (!(v.g.invite && this.direInvite(v, 'bonjour'))) this.dire(v, this.choix(this.soiree ? TX.arriveeSoir : TX.arrivee), 3); }
       return;
     }
     if (v.etat === 'va') {
@@ -1152,7 +1219,9 @@ export class Visiteurs {
       p.regard = REGARD.set(J.pos.x, J.pos.y + 1.6, J.pos.z);
       if (dj < 3.2 && !v.salue && !p.porte && !v.accessoire?.visible) {
         v.salue = true; p.salut = !p.saisir;
-        if (this.tParle <= 0) this.dire(v, this.choix(v.enfant ? TX.enfant : v.place && v.place.sorte === 'bar' && !v.servi ? TX.attente : v.place && v.place.sorte === 'buffet' ? TX.buffet : this.soiree ? TX.salutSoir : TX.salut), 2.6);
+        const auBuffet = v.place && v.place.sorte === 'buffet';
+        if (v.g.invite && (this.direInvite(v, 'bonjour') || (auBuffet && this.direInvite(v, 'buffet')))) { /* (l'invité : sa réplique) */ }
+        else if (this.tParle <= 0) this.dire(v, this.choix(v.enfant ? TX.enfant : v.place && v.place.sorte === 'bar' && !v.servi ? TX.attente : auBuffet ? TX.buffet : this.soiree ? TX.salutSoir : TX.salut), 2.6);
       } else p.salut = false;
     } else { p.regard = v.regard; p.salut = false; }
     // au bar, pas encore servi : on peut lui servir un verre (jamais à un enfant)
@@ -1166,11 +1235,12 @@ export class Visiteurs {
     const p = v.p, g = v.g;
     if (v.verreJ && !(p.verre > 0) && !p.aServir) v.verreJ = false;
     if (v.autoVerre) { p.tVerre += dt; if ((p.verre -= dt) <= 0) { p.verre = 0; v.autoVerre = false; } }
-    if (v.tRep > 0 && v.verreJ && p.tVerre > 0 && (v.tRep -= dt) <= 0) this.dire(v, this.choix(TX.verre), 3);
+    if (v.tRep > 0 && v.verreJ && p.tVerre > 0 && (v.tRep -= dt) <= 0 && !(v.g.invite && this.direInvite(v, 'verre'))) this.dire(v, this.choix(this.buffetGarni ? TX.verre : VERRE_SANS), 3);
     const dj = J ? Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) : 1e9;
     if (dj < 3.5) {
       p.regard = REGARD.set(J.pos.x, J.pos.y + 1.6, J.pos.z);
-      if (dj < 2.6 && !v.salue && this.tParle <= 0 && !v.enfant) { v.salue = true; this.dire(v, this.choix(TX.table), 2.8); }
+      if (dj < 2.6 && !v.salue && !v.enfant && v.g.invite && this.direInvite(v, 'bonjour')) v.salue = true;
+      if (dj < 2.6 && !v.salue && this.tParle <= 0 && !v.enfant) { v.salue = true; this.dire(v, this.choix(this.buffetGarni ? TX.table : TABLE_SANS), 2.8); }
     } else if ((v.tRegard -= dt) <= 0) {
       // un voisin de table, la piste (le soir), devant soi
       v.tRegard = 2.5 + this.rnd() * 5;
@@ -1276,7 +1346,16 @@ export class Visiteurs {
       const aJ = a;
       for (const ve of this.c.jeu.vehicules || []) a = Math.min(a, devant(ve.p.pos.x, ve.p.pos.z, 1.0) - 1.6);
       for (const v of this.gens) if (v.present) a = Math.min(a, devant(v.p.pos.x, v.p.pos.z, 0.2));
-      for (const q of this.places) if (q !== pl && q.roule && q.roule.t <= 0) a = Math.min(a, devant(q.m.position.x, q.m.position.z, 0.9) - 2.2);
+      for (const q of this.places) if (q !== pl && q.roule && q.roule.t <= 0) {
+        let d = devant(q.m.position.x, q.m.position.z, 0.9) - 2.2;
+        // (deux voitures qui se déboîtent en même temps et se barrent la route l'une à l'autre : la plus avancée passe, à
+        // égalité celle de la première place ; l'autre attend derrière)
+        if (d < 3.2 && (q.roule.s < R.s - 0.01 || (Math.abs(q.roule.s - R.s) <= 0.01 && q.k > pl.k))) {
+          const qx = q.m.position.x, qz = q.m.position.z, sx = Math.sin(q.m.rotation.y), sz = Math.cos(q.m.rotation.y), rx = x - qx, rz = z - qz, av = rx * sx + rz * sz;
+          if (av > 0 && av < 12 && Math.abs(rx * sz - rz * sx) < 2.1 && av - 2.2 < 3.2) d = 1e9;
+        }
+        a = Math.min(a, d);
+      }
       let bloque = a < 3.2;
       // (on ne se déboîte que si aucune autre voiture qui repart n'est tout près : chacune son tour)
       if (R.s < 0.3) for (const q of this.places) if (q !== pl && q.roule && q.roule.t <= 0 && q.roule.s >= 0.3 && Math.hypot(q.m.position.x - x, q.m.position.z - z) < 9) bloque = true;

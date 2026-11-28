@@ -15,7 +15,10 @@
 // bouteilles de vin, le Club des amis du Clos ; jamais cumulées), avec le compte des bouteilles de la vente. Puis le mode
 // de règlement, puis le ticket : trois temps numérotés.
 // En haut, le client au comptoir (mission4.js : clientCaisse, sa commande tirée pour la partie ; portes.js le fait venir)
-// et ce qu'il demande (sa phrase reste affichée). Le premier est guidé touche par touche (une consigne du jeu, ce qu'il
+// et ce qu'il demande (sa phrase reste affichée) ; sa fiche remonte (caisse-caveau : « Le client connu remonte au moment
+// de l'encaissement, avec son historique et son tarif ») : une pastille, client connu et sa carte de fidélité ou le Club
+// des amis du Clos, ou nouveau client (fiche). Le ticket a son numéro, sa propre série (mission4.js : numero ; « Ticket
+// N° », pas « Facture N° » : les factures du domaine ont la leur). Le premier est guidé touche par touche (une consigne du jeu, ce qu'il
 // faut toucher mis en évidence, comme le Registre phyto) ; les suivants non : il faut l'écouter. Le ticket choisi, la vente
 // est vérifiée (mission4.js : encaisser) : le client corrige (sa phrase dans une seconde bulle, qui apprend la règle), ou
 // le ticket sort (la facturette qui s'imprime, le tiroir-caisse pour les espèces, ou « envoyé par mail ») et l'écran se
@@ -131,7 +134,7 @@ export class Caisse {
     const r = P4.encaisser({ lignes: this.lignes.map(l => [l.id, l.q]), remise: this.remise, paiement: this.mode, percu: esp ? this.percu : this.net, ticket });
     if (r) { this.refus = r; this.refusSorte = P4.caisse.derniere; son.jouer('erreur'); return; }
     const t = P4.caisse.tickets[P4.caisse.tickets.length - 1];
-    this.ticket = { ...t, n: P4.caisse.tickets.length, nouveau: !!C.nouveau, heure: this.pc.jeu.heureTxt };
+    this.ticket = { ...t, n: t.n || P4.caisse.tickets.length, nouveau: !!C.nouveau, heure: this.pc.jeu.heureTxt };
     this.tTicket = ticket === 'mail' ? 2.6 : 3.4;
     if (esp) son.caisse('tiroir');
     if (ticket === 'mail') son.jouer('envoye'); else son.caisse('imprimante');
@@ -176,13 +179,19 @@ export class Caisse {
     return s.startsWith(deja) && deja.length < s.length ? 'cs-touche:' + s[deja.length] : 'cs-supp';
   }
 
+  // la pastille de la fiche client (O.caisse.fiche) : nouveau client ; client connu, et sa carte de fidélité ou le Club
+  fiche(C) {
+    const F = O.caisse.fiche, t = C.nouveau ? F.nouveau : C.club ? `${F.connu} · ${F.club}` : C.carte ? `${F.connu} · ${F.carte}` : F.connu;
+    return `<span class="cs-fiche${C.nouveau ? ' nouveau' : C.club ? ' club' : C.carte ? ' carte' : ''}" title="${esc(F.titre)}">${esc(t)}</span>`;
+  }
+
   /* ------------------------------------------------------------ l'écran */
   html() {
     const P4 = this.P4, C = P4 ? P4.clientCaisse : null, premier = C && P4.caisse.i === 0;
     const g = premier ? this.guide(C) : null, gd = cle => (g && g.cle === cle ? ' guide' : '');
     // le client au comptoir : son nom, ce qu'il demande (affiché tant qu'il est là), ce qu'il vient de dire pour corriger
     const fini = P4 && P4.caisse.i >= P.clients.length;
-    const client = C ? `<div class="cs-client"><i class="cs-av" style="background:${C.coul}">${esc(C.ini)}</i><div class="cs-paroles"><b>${esc(C.nom)}</b>
+    const client = C ? `<div class="cs-client"><i class="cs-av" style="background:${C.coul}">${esc(C.ini)}</i><div class="cs-paroles"><b>${esc(C.nom)}</b>${this.fiche(C)}
         <p class="cs-dit">${esc(C.dit)}</p>${this.refus ? `<p class="cs-refus">${esc(this.refus)}</p>` : ''}</div><span class="cs-rang">${O.caisse.rang(P4.caisse.i + 1, P.clients.length)}</span></div>`
       : `<div class="cs-client vide"><i class="cs-av"></i><b>${esc(fini ? O.caisse.finie : O.caisse.attente)}</b></div>`;
     const consigne = g ? `<p class="consigne cs-consigne">${esc(g.txt)}</p>` : '';
@@ -236,7 +245,7 @@ export class Caisse {
     const etape = (n, fait, corps) => `<section class="cs-etape${fait ? ' fait' : ''}"><h4><i>${n}</i>${esc(E[n - 1])}</h4>${corps}</section>`;
     return `<div class="vs-modal cs-modal"><section class="vs-reg cs-reg"><header class="win-titre"><span>Règlement</span></header><div class="cs-reg-corps">
       ${client}
-      <div class="vs-champs"><label>Facture N°<b>${this.P4.caisse.tickets.length + 1}</b></label><label>Sous-total :<b>${eur(brut)}</b></label>
+      <div class="vs-champs"><label>${esc(O.caisse.ticketN)}<b>${esc(this.P4.numero(this.P4.caisse.tickets.length + 1))}</b></label><label>Sous-total :<b>${eur(brut)}</b></label>
         <label>Remise${choisie && this.remise ? ` ${this.remise} %` : ''} :<b>${choisie && this.remise ? '-' + eur(arrondi(brut - net)) : eur(0)}</b></label><label class="net">Net à Payer :<b>${eur(net)}</b></label>
         <label class="rouge">Montant Perçu :<b>${eur(percu)}</b></label><label>${rendu ? 'Rendu :' : 'Restant dû :'}<b>${eur(rendu || reste)}</b></label></div>
       <button class="vs-sortir${gd('cs-sortir')}${this.refusSorte === 'produits' ? ' rappel' : ''}" data-a="cs-sortir"><i>✕</i>Sortir</button>
@@ -248,12 +257,12 @@ export class Caisse {
     const t = this.ticket, nomRemise = id => (P.remises.regles.find(x => x.id === id) || {}).nom || '';
     const st = t.sousTotal ?? arrondi(t.lignes.reduce((s, [id, q]) => s + PRODUITS.get(id).ttc * q, 0));
     if (t.ticket === 'mail') {
-      return `<div class="cs-sortie" data-a="cs-fermer-ticket"><div class="cs-mail"><b>@</b><p>${esc(O.caisse.mail(t.nom))}</p>${t.nouveau ? `<p class="cs-nouv">${esc(O.caisse.nouveau(t.nom))}</p>` : ''}<p class="cs-mt">${eur(t.total)}</p>
+      return `<div class="cs-sortie" data-a="cs-fermer-ticket"><div class="cs-mail"><b>@</b><p>${esc(O.caisse.mail(t.nom))}</p>${t.nouveau ? `<p class="cs-nouv">${esc(O.caisse.nouveau(t.nom))}</p>` : ''}<p class="cs-mt">${eur(t.total)}</p><small>${esc(O.caisse.ticketN)} ${esc(this.P4.numero(t.n))}</small>
         ${t.remise ? `<p class="cs-rem-mail">Remise ${t.remise} % : -${eur(arrondi(st - t.total))}</p>` : ''}</div></div>`;
     }
     const lignes = t.lignes.map(([id, q]) => { const p = PRODUITS.get(id); return `<p><span>${q} x ${esc(p.nom)}</span><span>${eur(p.ttc * q)}</span></p>`; }).join('');
     const rem = t.remise ? `<p><span>Sous-total</span><span>${eur(st)}</span></p><p class="rem"><span>Remise ${t.remise} %<small>${esc(nomRemise(t.motif))}</small></span><span>-${eur(arrondi(st - t.total))}</span></p>` : '';
-    return `<div class="cs-sortie" data-a="cs-fermer-ticket"><div class="cs-facturette"><b>${esc(P.domaine)}</b><small>${esc(this.pc.dateTicket)} · ${esc(t.heure)} · N° ${t.n}</small>
+    return `<div class="cs-sortie" data-a="cs-fermer-ticket"><div class="cs-facturette"><b>${esc(P.domaine)}</b><small>${esc(this.pc.dateTicket)} · ${esc(t.heure)} · ${esc(O.caisse.ticketN)} ${esc(this.P4.numero(t.n))}</small>
       <hr>${lignes}${rem}<hr><p class="tot"><span>TOTAL TTC</span><span>${eur(t.total)}</span></p>
       <p><span>${esc(P.paiements[t.paiement])}</span><span>${eur(t.paiement === 'especes' ? t.total + t.rendu : t.total)}</span></p>
       ${t.rendu ? `<p><span>Rendu</span><span>${eur(t.rendu)}</span></p>` : ''}<hr><small>${esc(O.caisse.merci)}</small></div></div>`;
