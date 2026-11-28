@@ -2737,7 +2737,11 @@ if (scenario === 'portesordi') {
     SAISIR(C.achats);
     CLIC('[data-a="cs-mode:especes"]');
     log.push([`le mode touché avant la remise : refusé (« ${document.querySelector('.pc-toast').textContent} »)`, cs.mode === '' && document.querySelector('.pc-toast').textContent.includes('remise')]);
-    CLIC('[data-a="cs-remise:0"]'); CLIC('[data-a="cs-mode:especes"]'); CLIC('[data-a="cs-billet:20"]');
+    CLIC('[data-a="cs-remise:0"]'); CLIC('[data-a="cs-mode:especes"]');
+    // (sur un petit écran, la fenêtre défile : redessinée à chaque touche, elle garde sa place ; le client reste en vue)
+    const z = Q('.cs-reg-corps'), deborde = z.scrollHeight > z.clientHeight + 1, voulu = Math.min(160, z.scrollHeight - z.clientHeight);    z.scrollTop = voulu; CLIC('[data-a="cs-billet:20"]');
+    const z2 = Q('.cs-reg-corps'), cl = Q('.cs-reg-corps>.cs-client').getBoundingClientRect(), bz = z2.getBoundingClientRect();
+    log.push([`la fenêtre Règlement ${deborde ? 'défile (petit écran) et garde sa place après une touche, le client en vue' : 'tient sans défiler'}`, !deborde || (getComputedStyle(z2).overflowY === 'auto' && Math.abs(z2.scrollTop - voulu) <= 1 && cl.top >= bz.top - 1 && cl.top < bz.top + 20)]);
     log.push(['espèces : les billets, le montant perçu, le restant dû', !!Q('.cs-billets') && PC().includes('Restant dû')]);
     return log;
   });

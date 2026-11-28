@@ -468,13 +468,14 @@ export class PC {
     const m = this.jeu.mission, f = this.fenetre;
     // ce qui défile garde sa place quand on redessine le même écran
     const haut = s => this.el.querySelector(s)?.scrollTop || 0, menu = haut('.vs-menu'), main = haut('.vs-main'), bu = haut('.pt-bureau'), tel = this.jeu.tel;
-    const bv = haut('.bv-main'), cs = haut('.cs-corps');
+    const bv = haut('.bv-main'), cs = haut('.cs-corps'), reg = haut('.cs-reg-corps');
     const pied = `<p class="pc-h"><b class="pc-heure">${this.jeu.heureTxt}</b>${dateJeu(this.jour, 'chiffres')}</p>`;
     // mission 4 : la caisse, en plein écran (le portable sur le parvis) ; « Se lever » reste possible
     if (this.ecran === 'caisse') {
       $('pc-ecran').innerHTML = `<div class="pc-bureau pc-caisse"><section class="win cs-win"><header class="win-titre"><span>Sélection des produits</span></header>${this.caisse.html()}</section>
         <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches"><span class="pc-t on"><span class="ic vitisoft">${ICONES.vitisoft}</span><b>Vitisoft</b></span></div>${pied}</footer></div>`;
       const e = this.el.querySelector('.cs-corps'); if (e) e.scrollTop = cs;
+      const r = this.el.querySelector('.cs-reg-corps'); if (r) r.scrollTop = reg; // (la fenêtre Règlement, sur un petit écran)
       this.montrerGuide();
       return;
     }
