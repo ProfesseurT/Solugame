@@ -3425,7 +3425,12 @@ if (scenario === 'design') {
   // les écrans du jeu, aux mêmes moments d'un essai à l'autre (le tour design : captures avant et après) : le HUD à pied et
   // au volant, la bannière avec un sous-titre, le téléphone et chacune de ses applis, le portable du bureau du chai et
   // Vitisoft, le bon de livraison, la carte de fin, la nuit ; mission 2 et 3 : le registre et Viticode au téléphone
-  const pas = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => 'interrompu : ' + e.message); if (r) ok(false, nom + ' ' + r); else await capture('d-' + nom); };
+  const pas = async (nom, f, ...a) => {
+    const r = await ev(f, ...a).catch(e => 'interrompu : ' + e.message);
+    if (r) { ok(false, nom + ' ' + r); return; }
+    if (nom.startsWith('fin')) await new Promise(t => setTimeout(t, 1100)); // (la carte et sa médaille arrivées)
+    await capture('d-' + nom);
+  };
   await ev(() => { CL.jouer(); CL.step(240); });
   await pas('hud-pied', () => { const M = CL.jeu.lieux.maison; CL.teleporter(M.x + 0.6, M.z + 2.4, Math.PI); CL.step(40); });
   await pas('hud-parle', () => { const H = CL.jeu.hud; H.dire([{ qui: 'Marc', txt: 'Les commandes de Noël sont dans le bureau. Appelle d\'abord la Cave des Arches.' }]); H.banniere('Nouvelle tâche', 'Rappeler la Cave des Arches'); CL.step(20); });
@@ -3465,6 +3470,7 @@ if (scenario === 'design') {
     CL.versMission3(); CL.step(300); H.messageLu(); H.echantillon = 'depose'; H.bulletin = true; CL.step(5);
     tel.ouvrir('viticode'); document.querySelector('#app [data-a="vc-fiche"]').click(); CL.step(2);
   });
+  await pas('fin-m2', () => { CL.jeu.tel.fermer(); CL.jeu.finMission2(); CL.step(5); });
 }
 
 if (scenario === 'photo') {
