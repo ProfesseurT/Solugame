@@ -47,6 +47,7 @@ import { PortesOuvertes } from './mission4.js';
 import { Visiteurs } from './portes.js';
 import { SAUVE } from './sauvegarde.js';
 import { Reseau, longueur, ecart } from './reseau.js';
+import { lod } from './lod.js';
 
 const T0 = performance.now(); // mesures du démarrage (banc d'essai)
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
@@ -82,6 +83,7 @@ renderer.toneMappingExposure = 1.06;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(BRUME, 60, 290);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1300);
+lod.camera = camera; // les niveaux de détail (lod.js) se comptent depuis cette caméra
 const col = new Collisions();
 const t0Monde = performance.now();
 const monde = construireMonde(scene, col, { mobile: tactile });
@@ -2057,16 +2059,27 @@ function avantRendu(ego) {
 // Le reste à l'identique ; une classe qui a sa propre mise à jour (SkinnedMesh : bindMatrixInverse) la garde. Matrices
 // recalculées par image : au bourg 2 250 -> 1 310, sur la place 2 250 -> 1 360, au domaine 2 270 -> 680, au château
 // 3 140 -> 1 220.
+// Un personnage hors du champ de la caméra et à plus de 32 m (sans ombre portée) n'a pas besoin de ses os : ils ne sont pas
+// recalculés ici (lod.js : horsVue ; il est toujours posé, ses os repartent de sa pose du moment en revenant dans le champ,
+// 2 m avant le bord de l'image). Au volant d'un véhicule (son parent bouge), il suit toujours.
 {
   const MAJ0 = THREE.Object3D.prototype.updateMatrixWorld;
   const descendre = (o, force) => {
     if (o.updateMatrixWorld !== MAJ0) { o.updateMatrixWorld(force); return; }
+    if (o.horsVue !== undefined) { o.horsVue = !force && o.parent === scene && lod.horsVue(o); if (o.horsVue) return; }
     if (o.matrixAutoUpdate) o.updateMatrix();
     if (o.matrixWorldNeedsUpdate || force) { o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); o.matrixWorldNeedsUpdate = false; force = true; }
     const e = o.children;
     for (let i = 0; i < e.length; i++) if (e[i].matrixWorldAutoUpdate !== false) descendre(e[i], force);
   };
+  // La scène elle-même ne bouge jamais : sans cela, three.js recalculait sa matrice à chaque image et l'en marquait changée,
+  // ce qui forçait tout ce qu'elle contient (le décor figé compris, et les personnages hors du champ : horsVue n'agissait
+  // jamais) à refaire sa matrice du monde. Avec horsVue (28/11/2026, palier haut), multiplications de matrices par image,
+  // rendu compris : au domaine 1 560 -> 950, sur la place 2 680 -> 1 920, au bourg 3 190 -> 2 600, à l'école 3 010 -> 2 280,
+  // au château 2 820 -> 2 570, la cour des portes ouvertes 2 560 -> 1 940.
+  scene.matrixAutoUpdate = false;
   scene.updateMatrixWorld = function (force) {
+    lod.maj(hauteurE * paliers.ratio, paliers.q); // (la caméra de l'image, avant les personnages et les détails : lod.js)
     if (this.matrixAutoUpdate) this.updateMatrix();
     if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; }
     const e = this.children;
@@ -2342,7 +2355,7 @@ mesures.script = Math.round(performance.now() - T0);
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil

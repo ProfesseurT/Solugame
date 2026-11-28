@@ -29,8 +29,11 @@ const head = src.slice(0, a).replace(/>\s*\n\s*</g, '><').trim();
 const css = (await transform(src.slice(a + 7, b), { loader: 'css', minify: true, charset: 'utf8' })).code.trim();
 const body = src.slice(b + 8).replace(/<!--[\s\S]*?-->/g, '').replace(/>\s*\n\s*</g, '><').trim();
 
+// NOMS=1 : les noms des fonctions gardés (pour lire un profil du processeur : scripts/essai-perf.mjs, PROFIL=1), la page
+// écrite dans dist/noms.html (index.html et dist/jeu.html ne changent pas)
+const NOMS = !!process.env.NOMS;
 const res = await build({
-  entryPoints: [join(srcDir, 'main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020',
+  entryPoints: [join(srcDir, 'main.js')], bundle: true, minify: !NOMS, format: 'iife', target: 'es2020',
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning',
   plugins: [allegeThree({ srcDir })],
 });
@@ -47,6 +50,7 @@ const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;
 
 await mkdir(join(root, 'dist'), { recursive: true });
+if (NOMS) { await writeFile(join(root, 'dist', 'noms.html'), page); console.log('dist/noms.html (noms gardés)'); process.exit(0); }
 await writeFile(join(root, 'dist', 'jeu.html'), fragment);
 await writeFile(join(root, 'index.html'), page);
 

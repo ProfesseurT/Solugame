@@ -1082,8 +1082,9 @@ class OsPerso extends THREE.Bone {
 // les matrices de ses 18 os à chaque image (three.js ne descend dans un enfant que si son matrixWorldAutoUpdate est vrai).
 // L'accesseur est sur la classe, pas posé sur chaque groupe (Object.defineProperty, une fonction par personnage) : tous les
 // groupes ont ainsi la même forme pour V8, et le parcours de la scène par three.js reste rapide.
+// (horsVue : hors du champ de la caméra et trop loin pour son ombre, main.js et lod.js : ses os ne sont pas recalculés)
 class GroupePerso extends THREE.Group {
-  constructor() { super(); this.maillage = null; }
+  constructor() { super(); this.maillage = null; this.horsVue = false; }
   get matrixWorldAutoUpdate() { return this.visible && (this.maillage === null || this.maillage.visible); }
   set matrixWorldAutoUpdate(v) { /* (le constructeur de three.js l'écrit : on l'ignore) */ }
 }

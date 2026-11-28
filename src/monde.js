@@ -10,6 +10,7 @@ import { chariot } from './remorque.js';
 import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
+import { lod } from './lod.js';
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA } from './relief.js';
 
 export { SOLEIL };
@@ -58,32 +59,43 @@ function petit(g) {
   const grand = Math.max(x, y, z), mince = Math.min(x, y, z);
   return grand < 0.8 || (mince < 0.13 && grand < 2.6);
 }
+// Un détail fin (userData.detail = t, en mètres : la taille de ce qu'il montre) est rangé à part, par cases de 32 m et par
+// classe de taille (1, 2, 4, 8... cm) : un maillage dessiné seulement là où ce détail fait au moins un pixel et demi à l'écran
+// (lod.js ; la distance comptée jusqu'à la boîte de la case). De quoi ajouter du détail de près sans rien coûter au loin.
+const classeDetail = t => Math.pow(2, Math.floor(Math.log2(Math.max(0.01, t) * 100))) / 100;
 class Grille {
-  constructor() { this.cases = new Map(); this.maillages = []; }
+  constructor() { this.cases = new Map(); this.maillages = []; this.details = []; }
   push(...gs) {
     for (const g of gs) {
       if (!g.boundingBox) g.computeBoundingBox();
-      const b = g.boundingBox, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2;
-      const k = Math.hypot(x, z) > 195 ? 'loin' + Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 10) : Math.floor(x / 64) + ',' + Math.floor(z / 64);
+      const b = g.boundingBox, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, t = g.userData.detail;
+      const k = t ? 'd' + classeDetail(t) + ':' + Math.floor(x / 32) + ',' + Math.floor(z / 32)
+        : Math.hypot(x, z) > 195 ? 'loin' + Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 10) : Math.floor(x / 64) + ',' + Math.floor(z / 64);
       let l = this.cases.get(k);
-      if (!l) this.cases.set(k, l = []);
+      if (!l) { this.cases.set(k, l = []); l.detail = t ? classeDetail(t) : 0; }
       l.push(g);
     }
     return this.cases.size;
   }
   ajouter(scene, ombre, porteurs) {
     for (let l of this.cases.values()) {
+      const detail = l.detail;
       // le vent n'existe que sur certaines géométries (feuillages) : les autres reçoivent un poids nul
       const vent = l.some(g => g.attributes.aVent);
       if (vent) for (const g of l) if (!g.attributes.aVent) g.setAttribute('aVent', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-      // Les petits détails (cadres, volets, vitres, appuis, portes plaquées, pots) sont rangés en dernier : leur ombre
-      // ne fait pas un texel de la carte d'ombre, la passe d'ombre s'arrête avant eux (même maillage, rien de copié).
-      let nOmbre = 0;
+      // Les petits détails (cadres, volets, vitres, appuis, portes plaquées, pots) sont rangés en dernier. (La passe d'ombre
+      // devait s'arrêter avant eux. Depuis le lot 2, elle comptait des sommets là où il faut des indices : inactive dans 27
+      // quartiers sur 36, elle ôtait par accident l'ombre des petits détails dans les 9 autres (le drapeau de la mairie, des
+      // détails des façades au fond de la place). Réparée, elle retire 45 % des triangles du décor de la passe d'ombre mais
+      // des ombres visibles disparaissent : le banc du chêne, les piquets des vignes, les appuis, les jeux de l'école, le
+      // porche de Solumatic ; un critère qui n'en fasse disparaître aucune n'en retire presque rien, et toute la passe d'ombre
+      // coûte 0,6 à 1,2 ms de carte graphique au palier haut, sur 3 à 7 (requêtes de temps). Retirée le 28/11/2026 : les
+      // petits détails portent leur ombre partout (3 % de triangles en plus dans la passe d'ombre). Le rangement est gardé :
+      // l'ordre des triangles, donc l'image, ne change pas.)
       if (ombre) {
         const gros = [], petits = [];
         for (const g of l) (petit(g) ? petits : gros).push(g);
         l = gros.concat(petits);
-        for (const g of gros) nOmbre += g.attributes.position.count;
       }
       // (un vélo garé qu'on peut prendre, velos.js : GARES ; ses triangles gardent leur ordre, sa plage d'indices est notée)
       // (de même, un objet du parvis du chai qu'on range pour les portes ouvertes, mission 4 : userData.plage, ses morceaux)
@@ -92,14 +104,12 @@ class Grille {
       const geo = indexer(fusion(l), true), m = new THREE.Mesh(geo, vent ? MAT_VENT : MAT);
       for (let i = 0; i < gares.length; i += 3) { const G = gares[i]; G.maillage = m; G.i0 = gares[i + 1]; G.n = gares[i + 2]; }
       for (let i = 0; i < plages.length; i += 3) { const P = plages[i], d = P.morceaux[P.morceaux.length - 1]; if (d && d.m === m && d.i0 + d.n === plages[i + 1]) d.n += plages[i + 2]; else P.morceaux.push({ m, i0: plages[i + 1], n: plages[i + 2] }); }
-      if (ombre && nOmbre < geo.attributes.position.count) {
-        m.onBeforeShadow = () => geo.setDrawRange(0, nOmbre);
-        m.onAfterShadow = () => geo.setDrawRange(0, Infinity);
-      }
-      m.castShadow = ombre; m.receiveShadow = true; m.renderOrder = ORDRE.bati; m.name = ombre ? 'décor' : 'détails';
-      if (!ombre) { geo.computeBoundingSphere(); this.maillages.push(m); }
+      m.castShadow = ombre; m.receiveShadow = true; m.renderOrder = ORDRE.bati; m.name = detail ? 'détails fins' : ombre ? 'décor' : 'détails';
+      if (!ombre && !detail) { geo.computeBoundingSphere(); this.maillages.push(m); }
       scene.add(m);
-      if (ombre) { m.geometry.computeBoundingBox(); porteurs.push(porteur(m, m.geometry.boundingBox)); }
+      if (ombre || detail) geo.computeBoundingBox();
+      if (ombre) porteurs.push(porteur(m, geo.boundingBox));
+      if (detail) { this.details.push(m); lod.ajouter(m, { taille: detail, boite: geo.boundingBox }); }
     }
     this.cases.clear();
   }

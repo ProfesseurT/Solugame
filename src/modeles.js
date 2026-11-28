@@ -683,6 +683,26 @@ export const matiere = (type, couleur, parSommet, o) => detailler(new THREE.Mesh
 
 // Une seule matière pour presque tout le décor : couleurs et types portés par les sommets.
 export const MAT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+// Des instances (caisses, palox, cartons, bouteilles, moineaux) et des maillages à peau (les vélos qui roulent) prennent
+// aussi MAT : chacune de ces deux sortes reçoit sa jumelle (même shader, même clé de programme : rien de plus à compiler).
+// three.js garde le programme en cours de chaque matière ; la même matière dessinée tour à tour sur un maillage simple, des
+// instances et un maillage à peau refaisait à chaque fois le calcul de tous ses paramètres et de la clé de son programme
+// (cinq fois par image, le quart de ce que le jeu jetait au ramasse-miettes : mesuré le 28/11/2026). Rien ne change à
+// l'image.
+for (const Classe of [THREE.InstancedMesh, THREE.SkinnedMesh]) {
+  const jumelle = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  Object.defineProperty(Classe.prototype, 'material', { configurable: true, get() { return this.matiere_; }, set(m) { this.matiere_ = m === MAT ? jumelle : m; } });
+}
+// De même pour la passe d'ombre : three.js y dessine tout ce qui porte une ombre avec une seule matière de profondeur, dans
+// l'ordre de la scène ; à chaque passage d'un maillage simple à des instances (avec ou sans couleur par instance), il en
+// refaisait les paramètres et la clé du programme. Les instances ont les leurs (le même programme, déjà compilé ; les
+// personnages, le chien et les vélos avaient déjà la leur). Rien ne change à l'image.
+{
+  const profondeur = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const sans = profondeur(), avec = profondeur();
+  Object.defineProperty(THREE.InstancedMesh.prototype, 'customDepthMaterial', { configurable: true,
+    get() { return this.profondeur_ !== undefined ? this.profondeur_ : this.instanceColor ? avec : sans; }, set(m) { this.profondeur_ = m; } });
+}
 // Le terrain : la même, éclairée en lissant ses normales (les collines sans facettes).
 export const MAT_SOL = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
 // La même, pour les quartiers du décor qui contiennent des feuillages agités par le vent (attribut aVent).
