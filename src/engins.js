@@ -934,7 +934,7 @@ export function camion(couleur = '#f2f3f1') {
   L.push(B(0.42, 0.42, 0.72, '#2b2d32', 0.82, 0.72, 0.55), B(0.43, 0.04, 0.73, '#55585e', 0.82, 0.94, 0.55));
   for (const s of [1, -1]) L.push(B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.6, -0.55), B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.86, -0.55));
   // les roues : simples à l'avant, jumelées à l'arrière ; les garde-boue et leurs bavettes
-  const R = 0.46, ZAV = 2.42, ZAR = -1.55, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 12, cote, dedans, '#c4c8cd').clone(); deplacer(g, x, R, z); L.push(g); };
+  const R = 0.46, ZAV = 2.42, ZAR = -1.55, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 16, cote, dedans, '#d9dcdf', 'tole').clone(); deplacer(g, x, R, z); L.push(g); };
   for (const s of [1, -1]) { roueEn(s * 0.98, ZAV, s, true); roueEn(s * 1.1, ZAR, s, false); roueEn(s * 0.82, ZAR, s, true); }
   for (const s of [1, -1]) {
     L.push(B(0.36, 0.05, 1.1, NR, s * 0.98, 0.99, ZAV), B(0.36, 0.3, 0.05, NR, s * 0.98, 0.84, ZAV + 0.55));
@@ -951,7 +951,10 @@ export function camion(couleur = '#f2f3f1') {
   for (let x = -1.05; x <= 1.06; x += 0.15) L.push(B(0.03, 1.2, 0.03, '#55585e', x, yP + 0.7, zp1 - 0.05));
   // l'arrière : les feux, les catadioptres, la plaque, la barre anti-encastrement
   for (const s of [1, -1]) L.push(B(0.34, 0.13, 0.05, '#9a1820', s * 0.92, 0.86, zp0 - 0.03), B(0.12, 0.13, 0.05, '#e9e6e0', s * 0.62, 0.86, zp0 - 0.03), B(0.1, 0.06, 0.02, '#c47a2a', s * 1.15, 0.86, zp0 - 0.03));
-  L.push(B(0.52, 0.11, 0.02, '#ecebe3', 0, 0.74, zp0 - 0.03), B(2.2, 0.1, 0.1, '#3b3f46', 0, 0.5, zp0 + 0.05));
+  immat(at, 0.69, zp0 - 0.045, -1); immat(at, 0.73, zA + 0.162, 1);
+  L.push(B(0.56, 0.15, 0.024, NR, 0, 0.745, zp0 - 0.031)); // (le support de la plaque arrière, pendu au cadre du plateau)
+  for (const x of [-0.2, 0.2]) L.push(B(0.04, 0.2, 0.024, NR, x, 0.9, zp0 - 0.031));
+  L.push(B(2.2, 0.1, 0.1, '#3b3f46', 0, 0.5, zp0 + 0.05));
   for (const x of [-0.6, 0.6]) L.push(B(0.08, 0.36, 0.08, FONCE, x, 0.7, zp0 + 0.08));
   return { geos: [...at.geos(), ...L], plateau: yP, long: [zp0, zp1] };
 }
@@ -1139,15 +1142,16 @@ function placeOptiques(M) {
   const W = lin(M.W), ys = lin(M.ys), zF = M.zs[M.zs.length - 1], zR = M.zs[0], wF = W(zF), sF = ys(zF), wR = W(zR), sR = ys(zR);
   return { zF, zR, av: [0.34, wF - 0.012, sF - 0.115, sF - 0.02], ar: [0.44, wR - 0.012, sR - 0.17, sR - 0.02] };
 }
-// Une plaque d'immatriculation de 52 x 11 cm, centrée en x = 0, son bas à y0, dans le plan z, tournée vers sz : le cadre,
-// le fond blanc, deux bandes bleues sans lettre, sept caractères fictifs et deux tirets (des traits : rien de lisible)
-function immat(at, y0, z, sz) {
+// Une plaque d'immatriculation de 52 x 11 cm, centrée en x = cx (0 sans rien dire), son bas à y0, dans le plan z, tournée
+// vers sz : le cadre, le fond blanc, deux bandes bleues sans lettre, sept caractères fictifs et deux tirets (des traits :
+// rien de lisible). Aussi pour la remorque (remorque.js).
+export function immat(at, y0, z, sz, cx = 0) {
   const d = 0.0015 * sz;
-  plaque(at, -0.27, 0.27, y0 - 0.008, y0 + 0.118, z, sz, '#1d1e22', 0);
-  plaque(at, -0.26, 0.26, y0, y0 + 0.11, z + d, sz, '#f1f0ea', 0);
-  for (const s of [1, -1]) plaque(at, s * 0.26, s * 0.224, y0, y0 + 0.11, z + 2 * d, sz, '#2a4a9a', 0);
+  plaque(at, cx - 0.27, cx + 0.27, y0 - 0.008, y0 + 0.118, z, sz, '#1d1e22', 0);
+  plaque(at, cx - 0.26, cx + 0.26, y0, y0 + 0.11, z + d, sz, '#f1f0ea', 0);
+  for (const s of [1, -1]) plaque(at, cx + s * 0.26, cx + s * 0.224, y0, y0 + 0.11, z + 2 * d, sz, '#2a4a9a', 0);
   const L = [1, 1, 0, 1, 1, 1, 0, 1, 1], larg = c => c ? 0.032 : 0.016, total = L.reduce((a, c) => a + larg(c), 0) + 0.012 * (L.length - 1);
-  let x = -total / 2;
+  let x = cx - total / 2;
   for (const c of L) {
     const l = larg(c);
     if (c) plaque(at, x, x + l, y0 + 0.022, y0 + 0.088, z + 2 * d, sz, '#1d1e22', 0);

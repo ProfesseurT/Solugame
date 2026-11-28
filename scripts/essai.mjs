@@ -4441,10 +4441,10 @@ if (scenario === 'engins') {
   }, '');
   // vues autour d'un objet posé en (x, z), cap h ; L : sa longueur, H : sa hauteur
   const vues = async (nom, L, H) => {
-    const V = { avant: [0.8, 0.45, 0.9], profil: [1, 0.3, 0], arriere: [-0.8, 0.45, -0.9], pres: [0.55, 0.35, 0.55] };
+    const V = { avant: [0.8, 0.45, 0.9], profil: [1, 0.3, 0], arriere: [-0.8, 0.45, -0.9], pres: [0.55, 0.35, 0.55], face: [0.12, 0.12, 1], dos: [-0.12, 0.16, -1] };
     for (const [k, [a, b, c]] of Object.entries(V)) {
       await ev((a, b, c, L, H, k) => {
-        const g = window.__obj, h = g.rotation.y, x = g.position.x, z = g.position.z, y = g.position.y, d = k === 'pres' ? L * 0.75 + 1 : L * 1.15 + 2.2;
+        const g = window.__obj, h = g.rotation.y, x = g.position.x, z = g.position.z, y = g.position.y, d = k === 'pres' ? L * 0.75 + 1 : k === 'face' || k === 'dos' ? L * 0.55 + 1.6 : L * 1.15 + 2.2;
         // (a : vers l'avant, c : sur le côté gauche ; dans le repère du véhicule)
         const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
         const ex = (fx * c + lx * a), ez = (fz * c + lz * a), n = Math.hypot(ex, ez) || 1;
@@ -4462,6 +4462,44 @@ if (scenario === 'engins') {
     console.log(await cout().then(t => t.replace(/^ :/, genre + ' :')));
     await vues(genre, L, H);
     await ev((genre) => { const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
+  }
+  // ce que coûtent les voitures en jeu (ENGINS=mesure) : au palier moyen, au bourg et sur la départementale (la
+  // circulation), au château (ses voitures garées, ses deux voitures qui montent) ; trois mesures par endroit, la médiane
+  if (seul && seul.includes('mesure')) {
+    await ev(() => { CL.palier('moyen'); CL.step(5); });
+    for (const [nom, x, z, h] of [['bourg', 60, 10, Math.PI / 2], ['route', -30, 10, Math.PI / 2], ['château', null, null, 0]]) {
+      const res = [];
+      for (let k = 0; k < 3; k++) res.push(await ev((x, z, h) => {
+        if (x === null) { const g = CL.GAREES.find(g => g.m.position.y > 20); x = g.x + 6; z = g.z + 6; h = Math.atan2(-6, -6); }
+        CL.teleporter(x, z, h); CL.step(120); CL.bench(20); return CL.bench(120);
+      }, x, z, h));
+      const ms = res.map(r => parseFloat(r)).sort((a, b) => a - b)[1];
+      console.log(`mesure ${nom.padEnd(8)} médiane ${ms.toFixed(2)} ms ; ${res.map(r => r.split(', qualité')[0]).join(' | ')}`);
+    }
+  }
+  // monter et descendre (ENGINS=montee) : le personnage à gauche du véhicule, agir ; captures pendant la montée, assis,
+  // pendant la descente ; caméra fixe de trois quarts à gauche
+  if (seul && seul.includes('montee')) for (const genre of ['tracteur', 'van', 'enjambeur']) {
+    if (seul.length > 1 && !seul.includes(genre)) continue;
+    const pose = await ev((genre, S) => {
+      const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3);
+      const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+      const loc = (x, z) => [S[0] + x * lx + z * fx, S[1] + x * lz + z * fz];
+      const [px, pz] = loc(1.7, genre === 'enjambeur' ? -0.4 : 0.1);
+      CL.joueur.placer(px, pz, h - Math.PI / 2); CL.step(3);
+      const [cx, cz] = loc(4.2, 2.6), [tx, tz] = loc(0.6, 0);
+      window.__cam = [cx, genre === 'enjambeur' ? 3.4 : 2.2, cz, tx, genre === 'enjambeur' ? 2.2 : 1.1, tz];
+      CL.photo(...window.__cam); CL.agir(); CL.step(1);
+      return CL.jeu.auVolant;
+    }, genre, S);
+    for (let i = 0; i < 4; i++) { await ev(i => { CL.step(i === 0 ? 14 : 22); CL.photo(...window.__cam); }, i); await capture(`montee-${genre}-${i}`); }
+    await ev(() => { CL.finirGeste(); CL.step(10); CL.photo(...window.__cam); });
+    const assis = await ev(() => CL.jeu.auVolant);
+    await capture(`montee-${genre}-assis`);
+    await ev(() => { CL.agir(); CL.step(30); CL.photo(...window.__cam); }); await capture(`montee-${genre}-descente`);
+    await ev(() => { CL.finirGeste(); CL.step(5); });
+    console.log(`${genre} : au volant ${assis ? 'oui' : 'NON'}${pose ? ' (déjà avant)' : ''}, traversées ${await ev(() => CL.traversees)}`);
+    await ev(genre => { CL.photo(); const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
   }
   if (veut('remorque')) {
     await ev(S => { CL.attelage.poser(S[0], S[1], 0.6); CL.mRem.groupe.visible = true; CL.step(3); window.__obj = CL.mRem.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, S);
@@ -4499,6 +4537,8 @@ if (scenario === 'engins') {
   if (veut('camion')) {
     await ev(() => { CL.teleporter(225, -28, 0); CL.photo(224.5, 3.2, -26.5, 217.6, 1.4, -34.6); CL.step(3); }); await capture('camion-avant');
     await ev(() => { CL.photo(211, 2.6, -40, 217.6, 1.2, -34.6); CL.step(3); }); await capture('camion-arriere');
+    await ev(() => { CL.photo(219.2, 1.3, -41.2, 217.6, 0.8, -37.9); CL.step(3); }); await capture('camion-plaque');
+    await ev(() => { CL.teleporter(-175, 24, 0); CL.step(3); CL.photo(-193, 2.2, 23.5, -185, 1.1, 18.6); CL.step(3); }); await capture('camion-relais');
   }
   if (veut('circulation')) {
     await ev(() => { CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(240); }); await capture('bourg-circulation');
