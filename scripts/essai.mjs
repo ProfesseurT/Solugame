@@ -2054,7 +2054,8 @@ if (scenario === 'portes') {
   // relances) ; une semaine passe en dormant ; la veille, Marc attelle la remorque vide, à la mairie l'agent municipal
   // charge le matériel du comité des fêtes, retour dans la cour, l'installation (un fondu) ; le jour J, les plateaux de
   // Clémence en van, portés au buffet ; le portable du bureau porté jusqu'à la table de la caisse ; 10 h (le temps saute) ;
-  // la caisse (les dix tickets, un refus) ; Marc prend la caisse ; la dégustation (cinq invités servis : réglé à la main,
+  // la caisse (les commandes tirées pour la partie, les dix tickets, un refus, le bilan du service) ; Marc prend la caisse ;
+  // la dégustation (cinq invités servis : réglé à la main,
   // portes.js est vide ici) ; la carte de fin ; le supplément (les statistiques, le merci) ; 18 h ; la sauvegarde et la
   // reprise ; l'accueil à quatre cartes
   const pre = () => {
@@ -2089,9 +2090,13 @@ if (scenario === 'portes') {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4;
     try {
       CL.jouer(); CL.step(30);
+      // (trois missions 4 déjà commencées sur cet appareil : cette partie tire les commandes de la quatrième ; sauvegarde.js)
+      CL.SAUVE.enregistrerCaisse({ parties: 3, meilleur: null });
       CL.versMission4(); CL.step(60 * 6);
       log.push([`au réveil, le vendredi 11 décembre : la mission 4 ; les portes ouvertes le ${Q.dateJ} ; la balise : le bureau du chai (objectif : ${T.obj()})`,
         Q.actif && J.enCoursId === 'portes' && Q.etape === 'ciblage' && Math.floor(J.minutes / 1440) === 3 && Q.jourJ === 11 && Q.dateJ === 'samedi 19 décembre' && Q.cible === L.pc && T.obj().includes('Vitisoft')]);
+      log.push([`les commandes de la caisse tirées pour cette partie (tirage ${Q.tirage} : ${Q.commandes.map(c => c.variante).join('')}), la suivante en tirera d'autres`, Q.tirage === 3 && CL.SAUVE.caisse.parties === 4]);
+      sessionStorage.setItem('essai-variantes', Q.commandes.map(c => c.variante).join('')); // (comparées après le rechargement)
       log.push(['entré au bureau du chai, assis au portable : l\'ordinateur s\'ouvre sur Vitisoft (l\'icône mise en évidence)', T.entrerBureau() && (() => { const B = L.bureau; CL.teleporter(B.devant.x, B.devant.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return J.pc.ouvert && J.pc.conseil === 'vitisoft' && J.appliPC() === 'vitisoft'; })()]);
       const faux = Q.rechercher();
       Q.filtrer('categorie', 'particulier'); const faux2 = Q.rechercher();
@@ -2251,6 +2256,11 @@ if (scenario === 'portes') {
       }
       const voulu = CL.PORTES_CLIENTS.join();
       log.push([`la caisse : les dix clients arrivent au comptoir dans l'ordre (${ordre.join(', ')} ; ${attenteMax.toFixed(0)} s d'attente au plus), un ticket faux refusé (« ${refus} »), les dix bons tickets ; la relève`, ordre.join() === voulu && refus.length > 0 && bons === 10 && Q.caisse.tickets.length === 10 && Q.etape === 'releve']);
+      // le bilan du service sur l'écran de la caisse : Marc attend qu'on le ferme
+      for (let n = 0; n < 60 * 4; n++) CL.step(1);
+      const bilan = document.querySelector('#pc .cs-bilan');
+      log.push([`le bilan du service (${Q.caisse.bilan && Q.caisse.bilan.medaille}, ${Q.caisse.bilan && Q.caisse.bilan.corrections} correction) : l'ordinateur reste ouvert dessus`, !!bilan && J.pc.ouvert && Q.etape === 'releve' && Q.caisse.bilan.corrections === 1]);
+      document.querySelector('#pc [data-a="cs-marc"]')?.click();
       const marc = CL.gens3.liste[2];
       for (let n = 0; n < 60 * 40 && Q.etape === 'releve'; n++) CL.step(1);
       CL.step(10);
@@ -2330,6 +2340,7 @@ if (scenario === 'portes') {
       CL.jouer(); CL.step(60);
       const D = CL.monde.decorPortes;
       log.push([`reprise : le jour J, le décor installé, le buffet garni, le portable encore au bureau (objectif : ${T.obj()})`, Q.actif && Q.etape === 'portable' && Q.plateaux === 'buffet' && Q.materiel === 'installe' && D.decor.visible && D.plateaux.visible && !D.portable.visible && CL.monde.portableBureau.visible && Math.floor(J.minutes / 1440) === 11 && T.obj().includes('portable')]);
+      log.push([`reprise : les mêmes commandes à la caisse (tirage ${Q.tirage} : ${Q.commandes.map(c => c.variante).join('')})`, Q.tirage === 3 && Q.commandes.map(c => c.variante).join('') === sessionStorage.getItem('essai-variantes')]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2525,9 +2536,12 @@ if (scenario === 'portesordi') {
   // Mission 4, les écrans de l'ordinateur (pc.js, brevo.js, caisse.js ; l'état réglé à la main, sans le déroulé) : le
   // ciblage guidé dans Vitisoft jusqu'à la sélection (refus, compte qui suit les filtres, historique remis), la campagne en
   // un clic (Brevo : l'email personnalisé, la mention, la désinscription ; le SMS et STOP ; les relances refusées avant
-  // l'email), le courrier (publipostage, étiquettes, routage), les relances activées, le pense-bête ; la caisse : le
-  // premier client guidé pas à pas, les neuf autres sans guide (des erreurs corrigées : montant perçu, remise oubliée,
-  // mauvais ticket, mauvais règlement), la facturette, le ticket par mail ; les statistiques et le merci ; captures
+  // l'email), le courrier (publipostage, étiquettes, routage), les relances activées, le pense-bête ; la caisse : les
+  // commandes tirées pour la partie (deux tirages différents, une reprise qui garde le sien, le guide pour chaque commande
+  // du premier client), le premier client guidé touche par touche (la remise à la fin, l'affichette), les neuf autres sans
+  // guide (des erreurs corrigées : montant perçu, remise pour six bouteilles, carte de fidélité oubliée, mauvais ticket,
+  // douze bouteilles à 5 %, produit en trop, mauvais règlement, coffrets qui comptent pour trois), la facturette et sa
+  // remise, le ticket par mail, le bilan du service (médaille, record) ; les statistiques cohérentes et le merci ; captures
   const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message, false]]); for (const [msg, c] of r) ok(c, msg); };
   await ev(() => {
     // s'asseoir au portable du bureau du chai (entrer par la porte, la chaise)
@@ -2545,21 +2559,23 @@ if (scenario === 'portesordi') {
     window.GUIDE = () => [...document.querySelectorAll('#pc .guide')].map(e => e.dataset.a);
     // la caisse : le client suivant arrive au comptoir (portes.js le fait venir ; ici, à la main)
     window.SUIVANT = () => { CL.visiteurs.comptoir = { def: null }; CL.visiteurs.comptoir.def = CL.portes.clientCaisse; CL.step(2); return CL.portes.clientCaisse; };
-    // saisir une vente au clavier de la caisse : les produits (par Favoris), la quantité au pavé, la remise
-    window.SAISIR = (achats, remise = 0) => {
+    // saisir une vente au clavier de la caisse : les produits (par Favoris), la quantité au pavé ; VALIDER
+    window.SAISIR = achats => {
       for (const [id, q] of achats) {
         CLIC('[data-a="cs-favoris"]'); CLIC(`[data-a="cs-produit:${id}"]`);
         if (q === 12 || q === 24) CLIC(`[data-a="cs-touche:${q}"]`); else for (const d of String(q)) CLIC(`[data-a="cs-touche:${d}"]`);
-        if (remise) { CLIC('[data-a="cs-cible:remise"]'); for (const d of String(remise)) CLIC(`[data-a="cs-touche:${d}"]`); }
         CLIC('[data-a="cs-suivant"]');
       }
       CLIC('[data-a="cs-valider"]');
     };
-    window.REGLER = (C, ticket = C.ticket, mode = C.paiement) => {
-      CLIC(`[data-a="cs-mode:${mode}"]`);
+    // la fenêtre Règlement : la remise (sur tout le ticket), le mode, les billets, le ticket
+    window.REGLER = (C, o = {}) => {
+      const { remise = C.remise, ticket = C.ticket, mode = C.paiement } = o;
+      CLIC(`[data-a="cs-remise:${remise}"]`); CLIC(`[data-a="cs-mode:${mode}"]`);
       if (mode === 'especes') { let r = C.percu; for (const b of [50, 20, 10, 5]) while (r >= b) { CLIC(`[data-a="cs-billet:${b}"]`); r -= b; } }
       CLIC(`[data-a="cs-ticket:${ticket}"]`);
     };
+    window.REFUS = () => Q('.cs-refus')?.textContent || '';
     CL.jouer(); CL.step(120);
   });
   // 1. la préparation : le ciblage guidé dans Vitisoft
@@ -2641,7 +2657,35 @@ if (scenario === 'portesordi') {
   });
   await capture('po-brevo-relances-fini');
   await ev(() => { CLIC('[data-a="quitter"]'); CL.step(30); });
-  // 4. la caisse : le premier client guidé
+  // 4. la caisse. Les commandes de la partie (mission4.js : tirer) : deux tirages donnent des commandes différentes, les
+  // dix clients restent les mêmes, chaque tirage a des remises de valeurs différentes, une partie reprise garde son
+  // tirage ; le premier client est guidé jusqu'au ticket quelle que soit sa commande
+  await etape('tirages', () => {
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse, cle = L => L.map(c => c.id + JSON.stringify(c.achats) + c.paiement + c.ticket).join('|');
+    const t = [0, 1, 2].map(n => cle(P4.tirer(n)));
+    log.push([`les commandes changent d'une partie à l'autre (tirages 0, 1, 2 : ${[0, 1, 2].map(n => P4.tirer(n).map(c => c.variante).join('')).join(', ')})`, t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]]);
+    log.push(['les dix clients gardent qui ils sont, dans le même ordre', P4.commandes.map(c => c.id).join() === CL.PORTES_CLIENTS.join()]);
+    let ok = true, ex = '';
+    for (let n = 0; n < 30; n++) { const r = P4.tirer(n).map(c => c.remise), v = new Set(r.filter(Boolean)); if (r.filter(Boolean).length < 3 || v.size < 2) ok = false; if (n === 3) ex = r.join(' '); }
+    log.push([`chaque partie a plusieurs remises, de valeurs différentes (30 tirages ; le quatrième : ${ex})`, ok]);
+    P4.tirer(7); const o = JSON.parse(JSON.stringify(P4.instantaneCommun())), avant = cle(P4.commandes);
+    P4.tirer(0); P4.reprendreCommun(o);
+    log.push([`une partie reprise garde son tirage (${P4.tirage})`, P4.tirage === 7 && cle(P4.commandes) === avant]);
+    // le guide du premier client, pour chacune de ses commandes possibles (sans encaisser)
+    const essais = [];
+    for (let v = 0; v < 3; v++) {
+      let n = 0; while (n < 50 && P4.tirer(n)[0].variante !== v) n++;
+      const C = P4.commandes[0]; cs.vider();
+      let k = 0, g = cs.guide(C);
+      for (; k < 40 && !g.cle.startsWith('cs-ticket'); k++) { cs.action(g.cle.split(':')); g = cs.guide(C); }
+      essais.push(`commande ${v} : ${k} touches`);
+      if (!(g.cle === 'cs-ticket:' + C.ticket && cs.remise === C.remise && cs.mode === C.paiement)) ok = false;
+    }
+    cs.vider(); P4.tirer(0);
+    log.push([`le premier client guidé jusqu'au ticket, quelle que soit sa commande (${essais.join(', ')})`, ok]);
+    return log;
+  });
+  // le premier client guidé
   await etape('caisse premier client', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc;
     P4.etape = 'caisse'; P4.caisse.ouverte = true;
@@ -2662,24 +2706,42 @@ if (scenario === 'portesordi') {
     return log;
   });
   await capture('po-caisse-selection');
+  await etape('caisse premier client, la remise', () => {
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
+    log.push(['plus de remise à la saisie des produits (ni champ %, ni tarif remisé)', !Q('[data-a="cs-cible:remise"]') && !PC().includes('Tarif remisé') && PC().includes('Montant')]);
+    CLIC('[data-a="cs-valider"]');
+    const c = Q('.cs-consigne')?.textContent || '';
+    log.push([`VALIDER : la fenêtre Règlement en trois temps (remise, règlement, ticket), l'affichette des remises ; « Sans remise » mis en évidence (« ${c} »)`,
+      cs.reglement && document.querySelectorAll('#pc .cs-etape').length === 3 && !!Q('.cs-affichette') && ['5 %', '10 %', '15 %', 'Club des amis du Clos', 'Dans cette vente : 3 bouteilles'].every(x => Q('.cs-affichette').textContent.includes(x))
+      && GUIDE().join() === 'cs-remise:0' && c.includes('Sans remise') && document.querySelectorAll('#pc .vs-mode.attente').length === 7]);
+    return log;
+  });
+  await capture('po-caisse-remise');
   await etape('caisse premier client, règlement', () => {
     const log = [], P4 = CL.portes;
     let n = 0;
     while (P4.caisse.i === 0 && n++ < 12) { const g = GUIDE(); if (g.length !== 1) throw new Error('guide : ' + g.join()); CLIC(`[data-a="${g[0]}"]`); }
-    log.push([`le premier client servi en suivant le guide jusqu'au bout (${n} touches : VALIDER, CARTE, Facturette)`, P4.caisse.i === 1 && P4.caisse.tickets.length === 1 && n <= 4]);
-    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte')]);
+    log.push([`le premier client servi en suivant le guide jusqu'au bout (${n} touches : Sans remise, CARTE, Facturette)`, P4.caisse.i === 1 && P4.caisse.tickets.length === 1 && n <= 3]);
+    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement (sans remise : pas de ligne de remise)', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte') && !PC().includes('Remise 0')]);
     return log;
   });
+  await new Promise(r => setTimeout(r, 900)); // (la facturette s'imprime en animation)
   await capture('po-caisse-facturette');
   // 5. les neuf autres, sans guide : il faut les écouter (et corriger quand ils le disent)
   await etape('caisse client 2, espèces', () => {
-    const log = [], P4 = CL.portes;
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
     CL.step(220);
     log.push(['le ticket rangé, l\'écran vidé : en attente du client suivant', !Q('.cs-facturette') && PC().includes('En attente du client suivant') && !Q('.cs-lignes li')]);
     const C = SUIVANT();
     log.push([`${C.nom} : pas de consigne ni de mise en évidence, sa phrase reste affichée`, !Q('.cs-consigne') && GUIDE().length === 0 && PC().includes(C.dit)]);
     SAISIR(C.achats);
-    CLIC('[data-a="cs-mode:especes"]'); CLIC('[data-a="cs-billet:20"]');
+    CLIC('[data-a="cs-mode:especes"]');
+    log.push([`le mode touché avant la remise : refusé (« ${document.querySelector('.pc-toast').textContent} »)`, cs.mode === '' && document.querySelector('.pc-toast').textContent.includes('remise')]);
+    CLIC('[data-a="cs-remise:0"]'); CLIC('[data-a="cs-mode:especes"]');
+    // (sur un petit écran, la fenêtre défile : redessinée à chaque touche, elle garde sa place ; le client reste en vue)
+    const z = Q('.cs-reg-corps'), deborde = z.scrollHeight > z.clientHeight + 1, voulu = Math.min(160, z.scrollHeight - z.clientHeight);    z.scrollTop = voulu; CLIC('[data-a="cs-billet:20"]');
+    const z2 = Q('.cs-reg-corps'), cl = Q('.cs-reg-corps>.cs-client').getBoundingClientRect(), bz = z2.getBoundingClientRect();
+    log.push([`la fenêtre Règlement ${deborde ? 'défile (petit écran) et garde sa place après une touche, le client en vue' : 'tient sans défiler'}`, !deborde || (getComputedStyle(z2).overflowY === 'auto' && Math.abs(z2.scrollTop - voulu) <= 1 && cl.top >= bz.top - 1 && cl.top < bz.top + 20)]);
     log.push(['espèces : les billets, le montant perçu, le restant dû', !!Q('.cs-billets') && PC().includes('Restant dû')]);
     return log;
   });
@@ -2689,52 +2751,80 @@ if (scenario === 'portesordi') {
     let C = P4.clientCaisse;
     // client 2 : le mauvais montant perçu, corrigé
     CLIC('[data-a="cs-ticket:facturette"]');
-    log.push([`montant perçu faux : ${C.nom} le dit (« ${Q('.cs-refus')?.textContent} »), le client reste`, P4.caisse.i === 1 && (Q('.cs-refus')?.textContent || '').includes('50')]);
+    log.push([`montant perçu faux : ${C.nom} le dit (« ${REFUS()} »), le client reste`, P4.caisse.i === 1 && REFUS().includes('50')]);
     CLIC('[data-a="cs-effacer"]'); CLIC('[data-a="cs-billet:50"]');
     log.push(['50 € perçus : le rendu affiché (11,00 €)', PC().includes('Rendu') && PC().includes('11,00')]);
     CLIC('[data-a="cs-ticket:facturette"]');
     log.push(['corrigé : le ticket sort, le rendu sur la facturette', P4.caisse.i === 2 && PC().includes('Rendu')]);
-    // client 3 : nouveau, le ticket par mail
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C);
-    log.push([`${C.nom} : ticket par mail, nouvelle fiche client`, P4.caisse.i === 3 && !!Q('.cs-mail') && PC().includes('Nouvelle fiche client')]);
-    // client 4 : la remise de fidélité oubliée, puis corrigée
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C);
-    log.push([`remise oubliée : ${C.nom} la réclame (« ${Q('.cs-refus')?.textContent} »)`, P4.caisse.i === 3 && (Q('.cs-refus')?.textContent || '').includes('5 %')]);
-    CLIC('[data-a="cs-sortir"]'); CLIC('[data-a="cs-suppr:0"]');
-    SAISIR(C.achats, C.remise);
-    log.push(['la ligne remisée de 5 % : le total suit', PC().includes('51,30')]);
-    REGLER(C);
-    log.push(['corrigé : encaissé avec sa remise', P4.caisse.i === 4 && P4.caisse.tickets[3].remise === 5]);
+    // client 3 : nouveau, un carton de six : pas de remise (dès 12 bouteilles) ; le ticket par mail
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 10 });
+    log.push([`10 % pour six bouteilles : ${C.nom} n'y a pas droit (« ${REFUS()} »)`, P4.caisse.i === 2 && REFUS().includes('aucune remise') && REFUS().includes('12 bouteilles')]);
+    CLIC('[data-a="cs-remise:0"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push([`corrigé : ticket par mail, nouvelle fiche client`, P4.caisse.i === 3 && !!Q('.cs-mail') && PC().includes('Nouvelle fiche client')]);
+    // client 4 : la carte de fidélité oubliée, puis la remise de 5 %
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 0 });
+    log.push([`carte de fidélité oubliée : ${C.nom} la réclame (« ${REFUS()} »)`, P4.caisse.i === 3 && REFUS().includes('carte de fidélité') && REFUS().includes('5 %')]);
+    CLIC('[data-a="cs-remise:5"]');
+    log.push(['5 % sur tout le ticket : la remise et le net à payer suivent (54,00 € → 51,30 €)', PC().includes('Remise 5 %') && PC().includes('-2,70') && PC().includes('51,30')]);
+    CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push(['corrigé : la facturette, son sous-total et sa remise (la carte de fidélité)', P4.caisse.i === 4 && P4.caisse.tickets[3].remise === 5 && P4.caisse.tickets[3].total === 51.3 && PC().includes('Sous-total') && PC().includes('Remise 5 %') && PC().includes('Carte de fidélité')]);
+    return log;
+  });
+  await new Promise(r => setTimeout(r, 900));
+  await capture('po-caisse-facturette-remise');
+  await etape('caisse clients 5 à 10', () => {
+    const log = [], P4 = CL.portes;
+    let C;
     // client 5 : le mauvais ticket, puis le bon
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, 'facturette');
-    log.push([`mauvais ticket : ${C.nom} veut le sien par mail`, P4.caisse.i === 4 && (Q('.cs-refus')?.textContent || '').includes('mail')]);
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { ticket: 'facturette' });
+    log.push([`mauvais ticket : ${C.nom} veut le sien par mail`, P4.caisse.i === 4 && REFUS().includes('mail')]);
     CLIC('[data-a="cs-ticket:mail"]');
     log.push(['corrigé : parti par mail', P4.caisse.i === 5]);
-    // client 6 : douze bouteilles, la touche 12
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C);
-    log.push([`${C.nom} : douze bouteilles à la touche 12`, P4.caisse.i === 6 && P4.caisse.tickets[5].total === 144]);
+    // client 6 : douze bouteilles (la touche 12) : 10 %, pas 5
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 5 });
+    log.push([`douze bouteilles, 5 % : ${C.nom} corrige (« ${REFUS()} »)`, P4.caisse.i === 5 && REFUS().includes('12') && REFUS().includes('10 %')]);
+    CLIC('[data-a="cs-remise:10"]');
+    log.push(['10 % : 144,00 € → 129,60 €', PC().includes('129,60')]);
+    CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push([`corrigé : ${C.nom}, douze bouteilles à la touche 12, 10 %`, P4.caisse.i === 6 && P4.caisse.tickets[5].total === 129.6 && P4.caisse.tickets[5].sousTotal === 144]);
     // client 7 : espèces et ticket par mail
     C = SUIVANT(); SAISIR(C.achats); REGLER(C);
     log.push([`${C.nom} : espèces, rendu, ticket par mail`, P4.caisse.i === 7 && P4.caisse.tickets[6].rendu === 7.5]);
-    // client 8 : un produit en trop, enlevé
+    // client 8 : le club (15 %) ; un produit en trop, enlevé (la remise et le mode restent choisis)
     C = SUIVANT();
     SAISIR([...C.achats, ['jus', 1]]); REGLER(C);
-    log.push([`un produit en trop : ${C.nom} le dit`, P4.caisse.i === 7 && (Q('.cs-refus')?.textContent || '').includes('Jus de raisin')]);
-    CLIC('[data-a="cs-sortir"]'); CLIC(`[data-a="cs-suppr:${C.achats.length}"]`); CLIC('[data-a="cs-valider"]'); REGLER(C);
-    log.push(['corrigé : encaissé', P4.caisse.i === 8]);
+    log.push([`un produit en trop : ${C.nom} le dit`, P4.caisse.i === 7 && REFUS().includes('Jus de raisin')]);
+    CLIC('[data-a="cs-sortir"]'); CLIC(`[data-a="cs-suppr:${C.achats.length}"]`); CLIC('[data-a="cs-valider"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push([`corrigé : encaissé, la remise du club gardée (15 % : ${P4.caisse.tickets[7]?.total} €)`, P4.caisse.i === 8 && P4.caisse.tickets[7].remise === 15 && P4.caisse.tickets[7].total === 30.6]);
     // client 9 : le mauvais règlement, puis le bon
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, C.ticket, 'carte');
-    log.push([`mauvais règlement : ${C.nom} paie par chèque`, P4.caisse.i === 8 && (Q('.cs-refus')?.textContent || '').includes('chèque')]);
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { mode: 'carte' });
+    log.push([`mauvais règlement : ${C.nom} paie par chèque`, P4.caisse.i === 8 && REFUS().includes('chèque')]);
     REGLER(C);
     log.push(['corrigé : encaissé', P4.caisse.i === 9]);
-    // client 10
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C);
+    // client 10 : quatre coffrets (un coffret compte pour trois bouteilles) : 10 %
+    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 0 });
+    log.push([`quatre coffrets sans remise : ${C.nom} compte (« ${REFUS()} »)`, P4.caisse.i === 9 && REFUS().includes('coffret compte pour trois') && REFUS().includes('10 %')]);
+    CLIC('[data-a="cs-remise:10"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
     log.push([`les dix clients encaissés (${P4.caisse.tickets.length} tickets)`, P4.caisse.i === 10 && P4.caisse.tickets.length === 10]);
     CL.step(220);
-    log.push(['après le dixième : la caisse dit que Marc arrive', PC().includes('Marc arrive')]);
+    const b = Q('.cs-bilan')?.textContent || '', B = P4.caisse.bilan;
+    log.push([`après le dixième : le bilan du service (${B && B.medaille}, ${B && B.corrections} corrections, ${B && B.temps} s)`, !!B && !!Q('.cs-bilan') && b.includes('Médaille de bronze') && b.includes('Corrections demandées') && b.includes('la remise ×4')
+      && b.includes(B.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && b.includes('Dans Vitisoft') && !!Q('[data-a="cs-marc"]')]);
+    log.push(['l\'ordinateur reste ouvert sur le bilan (Marc attend qu\'on le ferme) ; derrière, la caisse dit que Marc arrive', CL.jeu.pc.ouvert && CL.portes.etape === 'releve' && PC().includes('Marc arrive')]);
+    log.push(['le meilleur service gardé dans le navigateur', (() => { const m = CL.SAUVE.caisse.meilleur; return m && m.medaille === 'bronze' && m.corrections === 8; })()]);
+    // un service sans correction, en 100 s : l'or, nouveau record (sans toucher au bilan montré)
+    const K = P4.caisse, n0 = K.nCorrections, t0 = K.temps; K.nCorrections = 0; K.temps = 100;
+    const or = P4.faireBilan(); K.nCorrections = n0; K.temps = t0;
+    log.push([`un service sans correction en 1 min 40 s : ${or.medaille}, nouveau record`, or.medaille === 'or' && or.record && CL.SAUVE.caisse.meilleur.medaille === 'or']);
+    return log;
+  });
+  await new Promise(r => setTimeout(r, 1300)); // (la carte et la médaille arrivent en animation)
+  await capture('po-caisse-bilan');
+  await etape('caisse, Marc', () => {
+    const log = [];
     log.push(['le pense-bête de la caisse (sur le bureau de l\'ordinateur) : 10 sur 10', CL.jeu.pc.penseBete(CL.mission).includes('10 sur 10')]);
-    CLIC('[data-a="quitter"]'); CL.step(10);
-    log.push(['« Se lever » : l\'ordinateur se ferme', !CL.jeu.pc.ouvert]);
+    CLIC('[data-a="cs-marc"]'); CL.step(10);
+    log.push(['« Laisser la caisse à Marc » : l\'ordinateur se ferme', !CL.jeu.pc.ouvert]);
     return log;
   });
   // 6. les statistiques et le merci
@@ -2746,6 +2836,14 @@ if (scenario === 'portesordi') {
     const t = PC();
     log.push([`les chiffres : ${s.tickets} tickets, ${s.ca} € TTC, panier moyen ${s.panier} €, ${s.bouteilles} bouteilles, ${s.visiteurs} visiteurs, ${s.invitesVenus} invités venus`, t.includes('Tickets de caisse') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes(String(s.visiteurs)) && t.includes(String(s.invitesVenus))]);
     log.push([`les ventes par familles en barres (${document.querySelectorAll('#pc .po-barre').length}) ; la campagne : envoyés par canal, ouvertures, clics`, document.querySelectorAll('#pc .po-barre').length === Object.keys(s.parFamille).length && ['312', '246', '226', '61 %', '19 %'].every(x => t.includes(x))]);
+    // cohérentes avec les tickets faits : le chiffre d'affaires (la somme des tickets), les remises (sous-total moins total),
+    // les familles après remise (leur somme fait le chiffre d'affaires, au centime), le panier moyen
+    const T = P4.caisse.tickets, cent = x => Math.round(x * 100), somme = f => T.reduce((a, x) => a + f(x), 0);
+    const fam = Object.values(s.parFamille).reduce((a, k) => a + cent(k.ca), 0);
+    log.push([`cohérentes avec les tickets : ${s.ca} € (somme des tickets), ${s.remises} € de remises sur ${s.nRemises} tickets, les familles font ${fam / 100} €, panier ${s.panier} €`,
+      cent(s.ca) === somme(x => cent(x.total)) && cent(s.remises) === somme(x => cent(x.sousTotal) - cent(x.total)) && s.nRemises === T.filter(x => x.remise).length
+      && fam === cent(s.ca) && s.panier === Math.round(s.ca * 100 / T.length) / 100 && cent(s.ca) === 65920 && cent(s.remises) === 4230
+      && t.includes('Remises accordées') && t.includes('42,30') && t.includes('remises déduites')]);
     log.push(['« Remercier les visiteurs » mis en évidence ; le pense-bête « Après les portes ouvertes »', GUIDE().join() === 'po-merci' && PC().includes('Après les portes ouvertes')]);
     return log;
   });
@@ -2768,10 +2866,14 @@ if (scenario === 'portesordi') {
     pc.lancer('vitisoft'); pc.voir('statistiques'); const stats = moy(40, () => pc.afficher());
     pc.voir('clients'); const clients = moy(40, () => pc.afficher());
     P4.etape = 'caisse'; pc.ecran = 'caisse'; const caisse = moy(40, () => pc.afficher());
+    // la fenêtre Règlement ouverte (la remise, l'affichette, les espèces) ; le bilan du service
+    const cs = pc.caisse; cs.lignes = [{ id: 'closRouge', q: 12 }, { id: 'cremant', q: 2 }]; cs.reglement = true; cs.remise = 10; cs.mode = 'especes';
+    const reglement = moy(40, () => pc.afficher()); cs.vider();
+    cs.bilanVu = false; const bilan = moy(40, () => pc.afficher()); cs.bilanVu = true;
     const image = moy(2000, () => pc.update(1 / 60));
     pc.ecran = 'bureau'; P4.etape = 'stats'; pc.afficher();
     const f = x => x.toFixed(2).replace('.', ',');
-    return [[`redessiner l'écran : caisse ${f(caisse)} ms, Clients / contacts ${f(clients)} ms, statistiques ${f(stats)} ms, Brevo ${f(brevo)} ms ; ouvert sur la caisse, ${f(image * 1000)} µs par image`, Math.max(caisse, clients, stats, brevo) < 12 && image < 0.05]];
+    return [[`redessiner l'écran : caisse ${f(caisse)} ms, règlement ${f(reglement)} ms, bilan ${f(bilan)} ms, Clients / contacts ${f(clients)} ms, statistiques ${f(stats)} ms, Brevo ${f(brevo)} ms ; ouvert sur la caisse, ${f(image * 1000)} µs par image`, Math.max(caisse, reglement, bilan, clients, stats, brevo) < 12 && image < 0.05]];
   });
   await ev(() => { CLIC('[data-a="quitter"]'); CL.step(10); });
 }
@@ -2894,9 +2996,10 @@ if (scenario === 'visiteurs') {
   // repartent tous ; la nuit, personne ; ce que ça coûte.
   const PO = await ev(() => {
     // (la base commune, 5fa68dd : monde.js pose lieux.portes puis le remplace par les portes des boutiques ; tant que la
-    // mission ne l'a pas renommé, l'implantation est remise ici sous un autre nom, portes.js la trouve)
+    // mission ne l'a pas renommé, l'implantation est remise ici sous un autre nom, portes.js la trouve ; ajoutée à celle de
+    // monde.js, sans la remplacer : le jeu peut peupler après cet appel, et il lit lieux.portesOuvertes.agent)
     const L = CL.monde.lieux;
-    if (!(L.portes && L.portes.caisse)) L.portesOuvertes = {
+    if (!(L.portes && L.portes.caisse)) L.portesOuvertes = { ...L.portesOuvertes,
       caisse: { x: -80.4, z: -57.2, h: Math.PI / 2, vendeur: { x: -79.5, z: -57.2, h: -Math.PI / 2 }, file: [[-81.6, -57.2], [-82.6, -57.3], [-83.6, -57.5], [-84.6, -57.8], [-85.6, -58.2], [-86.6, -58.6]] },
       bar: { x: -92.6, z: -51.4, h: 0, places: [[-91.2, -50.2], [-91.0, -52.6], [-92.6, -53.4], [-94.2, -52.8], [-94.4, -50.0], [-92.8, -49.4]] },
       buffet: { x: -97.0, z: -40.6, h: 0, places: [[-95.6, -41.8], [-97.0, -42.0], [-98.4, -41.8]] },

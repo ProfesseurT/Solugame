@@ -452,6 +452,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .po-planche{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;background:#fff;border:1px solid #ccc}
 .po-planche p{margin:0;padding:6px 7px;border:1px dashed #b9b9b9;border-radius:4px;font:400 10.5px/1.3 var(--vsf)}
 .po-tuiles .vs-tu{min-height:86px}.po-tuiles .vs-tu b{font-size:24px;white-space:nowrap}
+.po-tuiles{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.po-tuiles .vs-tu{padding:8px 4px;font-size:11.5px}.po-tuiles .vs-tu b{font-size:21px}
 .po-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px;align-items:start}
 .po-barres{display:grid;gap:7px;padding:10px}
 .po-barre{display:grid;grid-template-columns:118px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12px}
@@ -543,13 +544,60 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .cs-choisi{margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cs-prix label{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:6px}
 .cs-prix label b{min-height:22px;box-sizing:border-box;padding:2px 6px;border:1px solid #b9b9b9;background:#fff;text-align:right;font:400 14px/1.2 var(--vsf)}
-.cs-prix label.cs-rem{grid-template-columns:auto 52px auto minmax(0,1fr)}
-.cs-rem .cs-champ{min-height:26px;border:1px solid #b9b9b9;font-size:15px}
 .cs-valider,.cs-suivant{flex:none;min-height:42px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:#1aa38b;color:#fff;font:700 17px/1 var(--vsf)}
 .cs-valider i,.cs-suivant i{font:900 24px/1 var(--vsf);font-style:normal}
-.cs-reg{width:min(100%,720px)}
+.vs-modal.cs-modal{display:flex;align-items:center;justify-content:center} /* (en grille, la rangée grandit avec la fenêtre : rien ne défilait, le bas était coupé sur téléphone) */
+.cs-reg{width:min(100%,880px)}
 .cs-reg-corps{overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px}
-.cs-reg-corps>.cs-client,.cs-billets,.cs-tickets,.cs-reg-corps>.vs-modes{grid-column:1/3}
+.cs-reg-corps>.cs-client,.cs-reg-corps>.consigne,.cs-temps{grid-column:1/3}
+.cs-reg-corps>.cs-client{position:sticky;top:-12px;z-index:2;box-shadow:0 3px 8px rgba(0,0,0,.12)} /* (ce que dit le client reste en vue quand on fait défiler) */
+/* (la fenêtre Règlement en trois temps : la remise, le mode de règlement, le ticket ; l'affichette du domaine ; sur un
+   grand écran, la remise à gauche, le règlement et le ticket à droite : tout tient sans défiler) */
+.cs-reg .vs-champs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
+.cs-reg .vs-champs label{grid-template-columns:minmax(0,1fr) minmax(0,108px);gap:6px;font-size:13px}.cs-reg .vs-champs label b{padding:5px 7px;font-size:15px}
+.cs-reg .vs-champs label.net b{font-weight:700;background:#fff5cf}
+.cs-temps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;align-items:start}.cs-temps-d{display:grid;gap:10px}
+.cs-reg .vs-modes{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cs-reg .vs-mode{min-height:60px;font-size:11px}.cs-reg .vs-mode svg{width:26px;height:26px}
+.cs-etape{display:grid;gap:8px;padding:8px 10px 10px;border:1px solid #d5d5d5;border-radius:8px;background:#f8f8f8}
+.cs-etape h4{margin:0;display:flex;align-items:center;gap:8px;font:700 14px/1 var(--vsf);color:#333}
+.cs-etape h4 i{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#2b6a8f;color:#fff;font:700 13px/1 var(--vsf);font-style:normal}
+.cs-etape.fait h4 i{background:#1aa38b}
+.cs-remise{display:grid;gap:10px}
+.cs-remises{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cs-rm{min-height:54px;border:0;border-radius:8px;background:#f47b20;color:#fff;font:700 20px/1 var(--vsf)}
+.cs-rm.sans{background:#767676;font-size:14px;line-height:1.15}
+.cs-rm.on{background:#a8470a;box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #a8470a}.cs-rm.sans.on{background:#3d3d3d;box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #3d3d3d}
+.cs-affichette{display:grid;gap:3px;margin:0;padding:8px 10px;background:#fff6b0;border:1px solid #e3d77a;box-shadow:0 2px 5px rgba(0,0,0,.18);transform:rotate(-.7deg);font:500 12px/1.3 var(--ui);color:#3b3420}
+.cs-affichette>b{font:800 12.5px/1.2 var(--ui);text-transform:uppercase;letter-spacing:.04em}
+.cs-affichette p{margin:0;display:flex;justify-content:space-between;gap:8px}.cs-affichette p b{color:#a8470a;white-space:nowrap}
+.cs-affichette small{font-size:11px;color:#6b6040}.cs-affichette em{font:italic 700 12.5px/1.3 var(--ui);color:#1f4f8a}
+.vs-mode.attente,.cs-tk.attente{opacity:.45}
+.cs-reg .cs-tickets{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cs-reg .cs-tk{min-height:58px}.cs-reg .cs-tk svg{width:26px;height:26px}
+.cs-reg .cs-billets{flex-wrap:nowrap;gap:5px}.cs-reg .cs-billets span{flex:none}.cs-reg .cs-billets button{flex:1;min-width:0;height:36px;padding:0 4px;font-size:14px;white-space:nowrap}
+.cs-facturette .rem span:first-child{display:grid}.cs-facturette .rem small{text-align:left;font-size:10px}
+.cs-mail .cs-rem-mail{color:#a8470a;font-weight:700}
+/* (le bilan du service, après le dixième ticket) */
+.cs-fin{display:flex;overflow:auto;padding:10px;background:rgba(0,0,0,.45)}
+.cs-bilan{width:min(96%,470px);margin:auto;display:grid;gap:9px;padding:16px 18px;border-radius:12px;background:#fff;color:#222;box-shadow:0 12px 34px rgba(0,0,0,.45);animation:cs-imprime .5s ease-out both}
+.cs-bilan header{display:flex;align-items:center;gap:12px}
+.cs-bilan header small{display:block;font:700 11.5px/1.2 var(--ui);color:#777;text-transform:uppercase;letter-spacing:.05em}.cs-bilan header b{font:700 23px/1.15 var(--vsf)}
+.cs-medaille{flex:none;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.3);animation:cs-medaille .8s cubic-bezier(.3,1.6,.5,1) .25s both}
+.cs-medaille i{font:900 32px/1 Arial,sans-serif;font-style:normal;color:rgba(255,255,255,.95);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.cs-medaille.or{background:radial-gradient(circle at 35% 30%,#fff3b0,#e8b923 48%,#9c7004)}
+.cs-medaille.argent{background:radial-gradient(circle at 35% 30%,#fff,#c4cad0 48%,#737b82)}
+.cs-medaille.bronze{background:radial-gradient(circle at 35% 30%,#ffdcb8,#c27c3e 48%,#71400f)}
+@keyframes cs-medaille{from{transform:scale(.2) rotate(-40deg);opacity:0}to{transform:none;opacity:1}}
+.cs-chiffres{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cs-chiffres div{padding:6px 9px;border-radius:6px;background:#f2f2f2}.cs-chiffres .large{grid-column:1/3}
+.cs-chiffres dt{font:600 11.5px/1.2 var(--ui);color:#666}.cs-chiffres dd{margin:2px 0 0;font:700 17px/1.2 var(--vsf)}.cs-chiffres dd small{font:500 12px/1.2 var(--ui);color:#555}
+.cs-record{display:inline-block;margin:0 4px 0 0;padding:3px 10px;border-radius:99px;background:#1aa38b;color:#fff;font:700 13px/1.2 var(--ui)}
+#pc .cs-win .vs-sortir.rappel{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
+.cs-facturette p span:last-child{flex:none;white-space:nowrap}
+.cs-meilleur,.cs-viser,.cs-rejouer{margin:0;font:500 13px/1.35 var(--ui);color:#444}.cs-viser{font-weight:700;color:#a8470a}.cs-rejouer{font-size:12px;color:#666}
+.cs-lecon{margin:0;padding:8px 10px;border-left:4px solid #1aa38b;background:#eef8f5;font:500 13px/1.4 var(--ui);color:#24433b}
+.cs-lecon b{display:block;margin-bottom:2px;font:700 11px/1.2 var(--ui);text-transform:uppercase;letter-spacing:.05em;color:#1a7f6a}
+.cs-marc{min-height:46px;border:0;border-radius:8px;background:#1aa38b;color:#fff;font:700 16px/1 var(--vsf)}
+.vs-tu.violet{background:#8e44ad}
 .cs-billets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
 .cs-billets button{min-width:62px;height:40px;border:1px solid #6b8f5e;border-radius:6px;background:#dcebd2;color:#234;font:700 15px/1 var(--vsf)}
 .cs-billets .cs-eff{background:#eee;border-color:#aaa}
@@ -570,6 +618,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
   .po-table tbody tr:nth-child(n+5){display:none}
   .po-courrier,.po-stats{grid-template-columns:1fr}.po-lettre{padding:12px;font-size:11.5px}
   .po-tuiles .vs-tu{min-height:62px}.po-tuiles .vs-tu b{font-size:18px}
+  .po-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.po-tuiles .vs-tu:last-child{grid-column:1/3}
   .po-barre{grid-template-columns:76px minmax(0,1fr) auto;gap:5px;font-size:10.5px}
   .bv-tete{height:40px;gap:8px;padding:0 10px}.bv-liste{font-size:10.5px}
   .bv-corps{flex-direction:column}
@@ -591,7 +640,6 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
   .cs-qte span{padding:6px 8px;font-size:13px}.cs-champ{min-height:30px;font-size:17px}
   .cs-pave button{min-height:38px;font-size:18px}
   .cs-prix label{grid-template-columns:minmax(0,1fr) 64px;gap:4px}.cs-prix label b{font-size:12px;min-height:22px}
-  .cs-prix label.cs-rem{grid-template-columns:auto 40px auto minmax(0,1fr)}
   .cs-valider,.cs-suivant{min-height:36px;font-size:13.5px;gap:6px}.cs-valider i,.cs-suivant i{font-size:18px}
   .cs-lignes{max-height:none}
   .cs-total{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
@@ -600,6 +648,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
   .cs-reg .vs-champs{padding-right:0}
   .cs-reg .vs-sortir{position:static;width:auto;height:38px;display:flex;align-items:center;gap:6px;padding:0 14px;justify-self:end}
   .cs-tickets{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cs-tk{min-height:58px;font-size:11px}.cs-tk svg{width:24px;height:24px}
+  .cs-reg .vs-champs{grid-template-columns:1fr 1fr;gap:4px 8px}.cs-reg .vs-champs label{grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:11px}.cs-reg .vs-champs label b{padding:4px 5px;font-size:13px}
+  .cs-temps{grid-template-columns:1fr;gap:8px}.cs-temps-d{gap:8px}.cs-reg-corps>.cs-client{top:-8px}
+  .cs-reg .cs-billets{flex-wrap:wrap}.cs-reg .cs-billets span{flex-basis:100%}.cs-reg .cs-billets button{font-size:13px}
+  .cs-etape{gap:6px;padding:6px}.cs-etape h4{font-size:13px}
+  .cs-remise{grid-template-columns:1fr;gap:8px}.cs-remises{gap:5px}.cs-rm{min-height:46px;font-size:17px}.cs-rm.sans{font-size:11.5px}
+  .cs-affichette{padding:6px 8px;font-size:11px;transform:none}.cs-affichette em{font-size:11.5px}
+  .cs-bilan{padding:12px;gap:7px}.cs-bilan header b{font-size:19px}.cs-medaille{width:50px;height:50px}.cs-medaille i{font-size:25px}
+  .cs-chiffres dd{font-size:15px}.cs-lecon,.cs-meilleur,.cs-viser{font-size:12px}
   .cs-billets button{min-width:50px;height:36px;font-size:13px}
 }
 @media (max-width:700px),(max-aspect-ratio:1/1){
