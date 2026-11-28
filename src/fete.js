@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { MAT, B, C, fusion, geoPlages, Plages, compacter } from './modeles.js';
 import { pileCaisses } from './parvis.js';
-import { MATERIEL, pieceSeule, milieuVoyage, voirPiece, montrerMateriel } from './remorque.js';
+import { MATERIEL, pieceSeule, milieuVoyage, voirPiece } from './remorque.js';
 import { sol } from './relief.js';
 import { PORTES_MISSION as PM } from './textes.js';
 
@@ -33,9 +33,8 @@ const COIN = { nettoyeur: [-74.5, -49.4, Math.PI / 2], pompe: [-73.35, -49.45, 0
 const COIN_ORDRE = ['nettoyeur', 'pompe', 'brouette', 'c0', 'c1'];
 const COIN_BOITES = { nettoyeur: [0.66, 0.56], pompe: [0.6, 0.62], brouette: [0.64, 1.75], c0: [0.58, 0.4], c1: [0.58, 0.4] };
 const PILE = 4, PILES = 2; // (Marc : deux voyages, quatre caisses à chaque fois)
-// rouler un objet devant soi : son cap par rapport au nôtre (sa poignée vers nous), sa distance, la poignée (hauteur, demi-
-// largeur des mains)
-// (main : la distance de la poignée devant soi ; prise : où il est dans le décor, tourné de 0)
+// rouler un objet devant soi : son cap par rapport au nôtre (sa poignée vers nous), sa distance, la poignée (main : sa
+// distance devant soi, y : sa hauteur, demi : la demi-largeur des mains) ; prise : où il est dans le décor (tourné de 0)
 const ROULE = { nettoyeur: { rot: -Math.PI / 2, d: 0.72, main: 0.47, y: 1.05, demi: 0.25, prise: [-81.6, -47.6] }, pompe: { rot: Math.PI / 2, d: 0.85, main: 0.36, y: 0.88, demi: 0.09, prise: [-78.05, -48.35] },
   brouette: { rot: 0, d: 1.2, main: 0.3, y: 0.74, demi: 0.27, prise: [-81.35, -40.6] } };
 // le chemin de Marc, de la remorque plateau à la grande porte du chai, entre ce qui encombre encore le parvis ; dedans
@@ -93,15 +92,16 @@ export class Fete {
   // la balise de la mission (mission4.js : prochain), des lieux qui ne changent pas d'une image à l'autre
   get mains() { return !!(this.roule || this.tient); }
   get marcOccupe() { return !!(this.rangement && !this.rangement.fini) || !!this.installation; }
+  // (lue à chaque image : des objets faits une fois)
   get prochain() {
-    const L = this.lieux || (this.lieux = { coin: {}, prise: {}, meuble: {} });
-    if (this.roule) { const k = this.roule.k; return { lieu: L.coin[k] || (L.coin[k] = { x: COIN[k][0], z: COIN[k][1] }), nom: 'Le chai' }; }
-    if (this.tient) { const k = this.tient.k; return { lieu: L.meuble[k] || (L.meuble[k] = this.place(k)), nom: k === 'caisse' ? 'La caisse' : 'La table' }; }
+    const L = this.lieux || (this.lieux = { coin: {}, prise: {}, meuble: {}, remorque: { lieu: V0, nom: 'La remorque' } });
+    if (this.roule) { const k = this.roule.k; return L.coin[k] || (L.coin[k] = { lieu: { x: COIN[k][0], z: COIN[k][1] }, nom: 'Le chai' }); }
+    if (this.tient) { const k = this.tient.k; return L.meuble[k] || (L.meuble[k] = { lieu: this.place(k), nom: k === 'caisse' ? 'La caisse' : 'La table' }); }
     if (this.rangement && !this.rangement.fini) {
-      const k = J_OBJETS.find(q => this.objVu[q]);
-      return k ? { lieu: L.prise[k] || (L.prise[k] = { x: ROULE[k].prise[0], z: ROULE[k].prise[1] }), nom: PM.etiquettes.ranger[k].replace('Ranger ', '').replace(/^./, c => c.toUpperCase()) } : null;
+      let k = null; for (const q of J_OBJETS) if (this.objVu[q]) { k = q; break; }
+      return k ? L.prise[k] || (L.prise[k] = { lieu: { x: ROULE[k].prise[0], z: ROULE[k].prise[1] }, nom: PM.etiquettes.ranger[k].replace('Ranger ', '').replace(/^./, c => c.toUpperCase()) }) : null;
     }
-    if (this.installation && this.meubleJ && this.installation.tables.length) return { lieu: this.ouPrendre, nom: 'La remorque' };
+    if (this.installation && this.meubleJ && this.installation.tables.length) { this.ouPrendre; return L.remorque; }
     return null;
   }
   // L'étiquette de la cour, à pied, à cet endroit (main.js : reperes, agir) : { txt, x, y, z, agir() }, ou null
@@ -305,14 +305,16 @@ export class Fete {
   piece(q) { const I = this.installation; return q === 't' ? I.tables.shift() : q === 'b' ? I.bancs.shift() : q; }
   oter(liste) { for (const q of liste) { const k = this.piece(q); if (k !== undefined) voirPiece(this.c.mRem.materiel, k, false); } }
   // le meuble suivant pour le joueur (celui qu'il porte, ou le prochain à prendre), ou null
-  get meubleJ() { const I = this.installation; return I ? J_MEUBLES.find(k => !I.j.includes(k)) || null : null; }
+  get meubleJ() { const I = this.installation; if (I) for (const k of J_MEUBLES) if (!I.j.includes(k)) return k; return null; }
   // la place d'un meuble (x, z, le côté d'où on le pose)
   place(k) {
-    const P4 = this.P4;
-    if (k.startsWith('table')) { const [x, z] = P4.tables[+k[5]]; return { x, z }; }
-    if (k === 'guirlandes') return { x: -90.6, z: -35.4 };
-    return { x: P4[k].x, z: P4[k].z };
+    const P4 = this.P4, D = this.places || (this.places = {});
+    if (D[k]) return D[k];
+    if (k.startsWith('table')) { const [x, z] = P4.tables[+k[5]]; return (D[k] = { x, z }); }
+    if (k === 'guirlandes') return (D[k] = { x: -90.6, z: -35.4 });
+    return (D[k] = { x: P4[k].x, z: P4[k].z });
   }
+
   // le point de la remorque d'où l'on prend une pièce (le flanc le plus proche de p), au sol ; et le dessus de la pièce
   flanc(p, k, out) {
     const att = this.c.att, P = MATERIEL.rem[k], loc = att.versMonde(0, 0, P[2], v1), gx = Math.cos(att.h), gz = -Math.sin(att.h);
