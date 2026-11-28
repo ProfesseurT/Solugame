@@ -21,6 +21,10 @@
 // seul (charger au chai, les tâches du bureau, Vitisoft au bureau du chai), sinon de rentrer dormir (la balise sur la
 // maison) ; au réveil, la journée reprend où elle en était, et le bureau dit ce qui reste. Les étoiles de retard ne
 // montent pas quand les clients sont fermés. La tournée se finit en une soirée, ou le lendemain.
+// Finie (ou une mission suivante lancée depuis l'accueil), elle est validée (valider) : rien ne la relance. Un autre jour de
+// livraisons (mission 4, le jour des invitations : ouvrirJour, journees.js) : ses commandes à la place de celles de la
+// tournée, la même mécanique (le bureau, la palette, le chai, la tournée, le bon de livraison) ; la mission 4 lit son
+// objectif, sa balise, son itinéraire, et sait quand tout est livré (fermerJour).
 import { DIALOGUES, OBJECTIFS, NOTIFS, BANNIERES, CLIENTS, RETARD, PROSPECT } from './textes.js';
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
@@ -62,21 +66,25 @@ export class Mission {
     this.tRappel = 0; this.aideCle = null; this.aideT = -1e9; this.tRelance = 0; // aides et relances
     this.introDite = false; this.dec = 0;
     this.resume = NOTIFS.matin; // ce que le bureau dit de la journée (Ma journée) : le matin du jour 0, puis au réveil
+    // un autre jour de livraisons (mission 4 : ouvrirJour ; journees.js) : ses arrêts, ses commandes ; null : la tournée
+    this.jour = null; this.ordre = ORDRE; this.livraisons = LIVRAISONS; this.anciens = []; // (anciens : les commandes de la tournée, un autre jour)
   }
   client(id) { for (const c of this.clients) if (c.id === id) return c; return null; }
   compter(statut) { let n = 0; for (const c of this.clients) if (c.statut === statut) n++; return n; }
   // les arrêts de la journée, dans l'ordre de la tournée : le chèque, les livraisons, le prospect
-  get arrets() { return ORDRE.map(id => this.arretDe(id)); }
-  arretDe(id) { return id === RETARD.id ? this.retardataire : id === PROSPECT.id ? this.prospect : this.client(id); }
+  get arrets() { return this.ordre.map(id => this.arretDe(id)); }
+  // (un autre jour : seulement ses commandes ; l'épicerie y est une livraison)
+  arretDe(id) { return this.jour ? this.client(id) : id === RETARD.id ? this.retardataire : id === PROSPECT.id ? this.prospect : this.client(id); }
   genre(a) { return a === this.retardataire ? 'cheque' : a === this.prospect ? 'prospect' : 'client'; }
   // un arrêt est prêt quand on peut y aller : le passage à l'épicerie ou chez le prospect ajouté, la commande chargée
   pret(a) { return a.statut === (this.genre(a) === 'client' ? 'chargee' : 'attendu'); }
-  fait(a) { return FAITS[this.genre(a)].includes(a.statut); }
-  get arretsPrets() { return ORDRE.filter(id => this.pret(this.arretDe(id))); }
+  // (rien à faire chez qui n'a rien ce jour-là : clients.js, un client d'un autre jour)
+  fait(a) { return !a || FAITS[this.genre(a)].includes(a.statut); }
+  get arretsPrets() { return this.ordre.filter(id => this.pret(this.arretDe(id))); }
   get arretCourant() { return this.etape === 'livraisons' ? this.tour[0] || null : null; }
   // les commandes signées qui attendent sur la palette du chai
   get aCharger() { return this.clients.filter(c => c.statut === 'signee'); }
-  get dehorsFini() { return ORDRE.every(id => this.fait(this.arretDe(id))); }
+  get dehorsFini() { return this.ordre.every(id => this.fait(this.arretDe(id))); }
   get nbEnvoyees() { return this.clients.filter(c => ['envoyee', 'signee'].includes(c.statut)).length; }
   // tâches du jour faites dans le bureau : commandes envoyées (ou plus loin), passages à l'épicerie et au prospect ajoutés
   get nbTaches() {
@@ -89,18 +97,19 @@ export class Mission {
      Un arrêt fermé ne se fait pas (on dit pourquoi) ; le soir, le client rentre une fois l'affaire en cours finie
      (clients.js : horaire, occupe) ; quand tous les arrêts qui restent sont fermés, c'est la nuit de la tournée (fermes) :
      l'objectif propose ce qui se fait seul, sinon de rentrer dormir. */
-  horaire(id) { return HORAIRE[id] || 'commerce'; }
+  horaire(id) { const c = this.jour && this.client(id); return (c && c.metier) || HORAIRE[id] || 'commerce'; }
   ouvertA(id) { return ouvert(this.j.minutes, this.horaire(id)); }
   // une affaire en cours avec lui : une livraison (les cartons posés, le bon à signer), le chèque, la dégustation
   occupe(id) { return this.attenteBL === id || (id === RETARD.id && this.attenteCheque) || (id === PROSPECT.id && ['visite', 'deguste'].includes(this.prospect.statut)); }
   get fermes() {
     let reste = false;
-    for (const id of ORDRE) { if (this.fait(this.arretDe(id))) continue; reste = true; if (this.ouvertA(id) || this.occupe(id)) return false; }
+    for (const id of this.ordre) { if (this.fait(this.arretDe(id))) continue; reste = true; if (this.ouvertA(id) || this.occupe(id)) return false; }
     return reste;
   }
   get soir() { const h = heureDe(this.j.minutes); return h >= SOIR || h < 5 * 60; }
   get salut() { return heureDe(this.j.minutes) >= SOIR ? 'Bonsoir' : 'Bonjour'; }
-  arrivee(id) { const A = DIALOGUES.arrivee[id]; return typeof A === 'function' ? A(this.salut) : A; }
+  // (un autre jour : ce que dit chacun, avec sa commande)
+  arrivee(id) { const c = this.jour && this.client(id), A = (c && c.arrivee) || DIALOGUES.arrivee[id]; return typeof A === 'function' ? A(this.salut) : A; }
   // les tâches du bureau qui se font maintenant : une commande à préparer, un passage à ajouter, un appel (de 8 h à 20 h)
   get tachesPossibles() {
     return this.compter('commande') + (this.retardataire.statut === 'a_planifier' ? 1 : 0) + (this.prospect.statut === 'a_planifier' ? 1 : 0)
@@ -110,7 +119,8 @@ export class Mission {
   get aFaireAuPC() {
     const r = this.retardataire.statut, l = [];
     if (r === 'recupere' || r === 'depose') l.push('le règlement');
-    if (this.clients.some(c => c.statut === 'livree' || c.statut === 'facturee')) l.push('les factures');
+    // (un autre jour, les factures se font quand on veut : elles n'attendent pas la nuit)
+    if (!this.jour && this.clients.some(c => c.statut === 'livree' || c.statut === 'facturee')) l.push('les factures');
     if (this.drm === 'a_faire') l.push('la DRM');
     return l;
   }
@@ -131,7 +141,7 @@ export class Mission {
       appels: this.compter('a_traiter') + this.compter('proposee'), commandes: this.compter('commande'),
       livraisons: this.clients.filter(c => ['envoyee', 'signee', 'chargee'].includes(c.statut)).length,
       cheque: r === 'a_planifier' || r === 'attendu', prospect: p === 'a_planifier' || p === 'attendu',
-      pc: this.dehorsFini,
+      pc: !this.jour && this.dehorsFini,
     };
   }
   // au réveil (main.js : dormir), la journée d'hier pas finie : le bureau dit ce qui reste (« Chaque matin, il vous dit qui
@@ -149,7 +159,7 @@ export class Mission {
   // les piles de la palette du chai : celles de chaque client, 3 cartons au plus (une colonne du véhicule chacune)
   pilesPrevues() {
     const piles = [];
-    for (const id of LIVRAISONS) for (let n = this.client(id).demande; n > 0; n -= 3) piles.push({ client: id, n: Math.min(3, n) });
+    for (const id of this.livraisons) for (let n = this.client(id).demande; n > 0; n -= 3) piles.push({ client: id, n: Math.min(3, n) });
     return piles;
   }
   // les cartons que porte le véhicule v (créés au premier chargement)
@@ -162,6 +172,29 @@ export class Mission {
   }
 
   demarrer() { this.etape = 'debut'; this.t = 0; }
+  // La tournée derrière nous (main.js : le réveil d'après ; une mission lancée depuis l'accueil sans avoir joué la 1) : ses
+  // tâches sont faites (le bureau les montre faites, datées : journees.js), rien ne la relance
+  valider() {
+    for (const c of this.clients) if (c.statut !== 'transmise') { c.statut = 'transmise'; c.cartons = c.demande; c.veh = null; c.jourF = c.jourF ?? 0; }
+    this.retardataire.statut = 'saisi'; this.prospect.statut = 'a_rappeler'; this.drm = 'faite';
+    this.tour = []; this.attenteBL = null; this.blPret = false; this.attenteCheque = false; this.appelEnCours = null;
+  }
+  // Un autre jour de livraisons (mission 4, le jour des invitations : journees.js, livraisons) : ses commandes remplacent
+  // celles de la tournée, la même mécanique les mène (le bureau, la palette du chai, le chargement, la tournée, le bon de
+  // livraison) ; J : { jour, clients, objectif(m), apres(client, fini), fin() }. main.js refait la palette.
+  ouvrirJour(J) {
+    this.valider();
+    // (les commandes de la tournée restent dans Vitisoft : ses factures, ses commandes ; pc.js lit anciens avec clients)
+    if (!this.jour) this.anciens = this.clients.map(c => ({ ...c, jourF: c.jourF ?? 0 }));
+    this.jour = J;
+    this.clients = J.clients.map(c => ({ ...c, statut: c.statut || 'a_traiter', cartons: c.statut === 'signee' ? c.demande : 0, tSign: 0, tRep: 0, veh: null }));
+    this.ordre = this.livraisons = this.clients.map(c => c.id);
+    this.tour = []; this.places = {}; this.deposes = []; this.etoiles = 0; this.retard = 0;
+    this.objAff = null; this.itin = null; this.tRelance = 0; this.aideCle = null; this.introDite = true;
+    this.aller('journee');
+  }
+  // tout est livré ce jour-là : la mission 4 reprend la main (ses commandes restent, pour Ma journée)
+  fermerJour() { if (this.jour) this.jour.fini = true; this.tour = []; this.aller('libre'); }
   // La sauvegarde (sauvegarde.js, main.js) : ce qui fait l'avancement de la tournée, pris à un moment sûr (rien en cours :
   // ni chargement, ni livraison, ni chèque, ni dégustation, ni appel), et sa reprise. Les commandes envoyées ou proposées
   // repartent de leur attente ; à la reprise, on est au domaine (main.js remet ce qui se voit : palette, cartons, clients).
@@ -172,7 +205,7 @@ export class Mission {
   instantane() {
     return {
       etape: this.etape === 'fin' ? 'dodo' : this.etape, etoiles: this.etoiles, tour: [...this.tour],
-      clients: this.clients.map(c => ({ s: c.statut, n: c.cartons, v: c.veh ? c.veh.genre : null })),
+      clients: this.clients.map(c => ({ s: c.statut, n: c.cartons, v: c.veh ? c.veh.genre : null, f: c.jourF ?? null })),
       r: this.retardataire.statut, p: this.prospect.statut, drm: this.drm === 'calcul' ? 'a_faire' : this.drm,
       places: Object.fromEntries(Object.entries(this.places).map(([g, P]) => [g, [...P]])),
     };
@@ -181,7 +214,7 @@ export class Mission {
     const vs = this.j.vehicules;
     this.clients.forEach((c, i) => {
       const x = o.clients[i];
-      c.statut = x.s; c.cartons = x.n; c.veh = x.v ? vs.find(v => v.genre === x.v) || null : null;
+      c.statut = x.s; c.cartons = x.n; c.veh = x.v ? vs.find(v => v.genre === x.v) || null : null; if (x.f != null) c.jourF = x.f;
       if (c.statut === 'proposee') c.tRep = 5;
       if (c.statut === 'envoyee') c.tSign = 8;
       if (c.statut === 'chargee' && !c.veh) c.statut = 'signee'; // (ne devrait pas arriver) : la commande attend sur la palette
@@ -282,8 +315,12 @@ export class Mission {
       const a = this.arretDe(this.tour[0]), g = this.genre(a);
       return g === 'cheque' ? OBJECTIFS.cheque(a.du) : g === 'prospect' ? OBJECTIFS.prospect(a.du) : OBJECTIFS.livrer(a.du);
     }
+    // un autre jour (mission 4) : d'abord ce qui se fait dans le bureau (l'appel, la commande), pour tout charger d'un coup
+    const J = this.jour && !nuit && this.jour.objectif(this);
+    if (J) return J;
     if (this.aCharger.length) return OBJECTIFS.chai;
     if (this.arretsPrets.length && !nuit) return OBJECTIFS.tournee;
+    if (this.jour) return this.compter('a_traiter') && !appelPossible(j.minutes) ? OBJECTIFS.tot : OBJECTIFS.signatures;
     const n = this.nbTaches;
     // le matin, avant 8 h : il ne reste que des appels, le bureau ne les passe pas encore
     if (!this.tachesPossibles && this.compter('a_traiter') && !appelPossible(j.minutes)) return OBJECTIFS.tot;
@@ -334,6 +371,8 @@ export class Mission {
     }
     this.relancer(dt);
     // étoiles de retard : des clients ont signé et attendent leurs cartons (boutique ouverte : la nuit, personne n'attend)
+    // (un autre jour, mission 4 : pas d'étoiles ; l'objectif, la mission 4 l'écrit : mission4.js, livraisons)
+    if (this.jour) return;
     if (['journee', 'livraisons', 'chargement'].includes(this.etape) && this.clients.some(c => (c.statut === 'signee' || c.statut === 'chargee') && this.ouvertA(c.id)) && !j.tel.ouvert && !j.gestes.actif) {
       this.retard += dt;
       if (this.retard > RETARD_ETOILE && this.etoiles < 5) { this.retard = 0; this.etoiles++; hud.etoiles(this.etoiles); son.jouer('etoile'); }
@@ -390,7 +429,7 @@ export class Mission {
       }
     }
     // chez un client
-    const ids = this.etape === 'livraisons' && this.tour.length ? [this.tour[0], ...ORDRE.filter(id => id !== this.tour[0])] : ORDRE;
+    const O = this.ordre, ids = this.etape === 'livraisons' && this.tour.length ? [this.tour[0], ...O.filter(id => id !== this.tour[0])] : O;
     for (const id of ids) {
       const c = this.arretDe(id), g = this.genre(c);
       if (this.fait(c)) continue;
@@ -477,8 +516,9 @@ export class Mission {
     if (c.mode === 'message') { j.tel.client = id; j.tel.app = 'message'; j.tel.afficher(); return; }
     this.appelEnCours = id;
     j.tel.notifier(null);
+    j.hud.vider(); // (ce qu'on se disait avant l'appel s'efface : l'écran d'appel montre la conversation)
     j.tel.client = id; j.tel.tAppel = 0; j.tel.app = 'appel'; j.tel.afficher();
-    j.hud.dire(DIALOGUES.appel[id], () => {
+    j.hud.dire(c.appel || DIALOGUES.appel[id], () => {
       this.appelEnCours = null;
       c.statut = 'commande';
       j.tel.client = id; j.tel.app = 'commande'; j.tel.afficher();
@@ -548,6 +588,8 @@ export class Mission {
     this.itin = null;
     if (this.dehorsFini) {
       this.tour = [];
+      // (un autre jour, mission 4 : tout est livré, elle reprend la main)
+      if (this.jour) { for (const v of j.vehicules) v.p.charge = 0; const fin = this.jour.fin; this.fermerJour(); if (fin) fin(); return; }
       this.aller('retour'); for (const v of j.vehicules) v.p.charge = 0;
       j.hud.dire(this.chequeADeposer ? DIALOGUES.retour : DIALOGUES.retourPC);
       return;
@@ -576,9 +618,11 @@ export class Mission {
     for (let i = 0; i < P.length; i++) if (P[i] === id) { c.veh.m.cartons[i].visible = false; P[i] = null; }
     c.veh.p.charge = Math.max(0, c.veh.p.charge - c.cartons);
     son.jouer('carton');
-    j.hud.dire(DIALOGUES.livre(c, this.soir));
-    this.arretFait(id);
-    j.remonter(c.veh); // on retourne au volant
+    j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
+    // (un autre jour, mission 4 : au château, les flyers et l'affiche avant de repartir ; main.js s'en charge, puis fini)
+    const veh = c.veh, fini = () => { this.arretFait(id); j.remonter(veh); }; // on retourne au volant
+    if (this.jour && this.jour.apres && this.jour.apres(c, fini)) return;
+    fini();
   }
 
   /* ------------------------------------------------------------ au bureau du chai, et sur le portable (Vitisoft) */
@@ -606,7 +650,7 @@ export class Mission {
   }
   calculerDRM() { if (this.drm === 'a_faire') { this.drm = 'calcul'; son.jouer('envoi'); } }
   drmCalculee() { if (this.drm === 'calcul') { this.drm = 'faite'; son.jouer('envoye'); } }
-  facturer(id) { const c = this.client(id); if (c.statut === 'livree') { c.statut = 'facturee'; son.jouer('notif'); } }
+  facturer(id) { const c = this.client(id); if (c.statut === 'livree') { c.statut = 'facturee'; c.jourF = jourDe(this.j.minutes); son.jouer('notif'); } } // (jourF : la date de la facture, qui ne bouge plus)
   transmettre(id) {
     const c = this.client(id), j = this.j;
     if (c.statut !== 'facturee') return;

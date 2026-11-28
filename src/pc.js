@@ -21,7 +21,8 @@
 // - Analyse > Statistiques : les portes ouvertes en chiffres, et « Remercier les visiteurs » (le merci, dans Brevo).
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
-import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O } from './textes.js';
+import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
+import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
 import { son } from './audio.js';
 import { $, esc, eur, dateJeu, jourDe } from './outils.js';
@@ -120,9 +121,11 @@ export class PC {
     if (app === 'caisse' && P4 && P4.etape === 'stats') { this.ecran = 'bureau'; this.conseil = null; this.lancer('vitisoft'); this.voir('statistiques'); }
     else if (app === 'caisse') { this.ecran = 'caisse'; this.caisse.clientVu = null; }
     else if (app) { this.ecran = 'bureau'; this.conseil = app; this.fenetre = null; }
+    this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
-  fermer() { this.ouvert = false; this.el.hidden = true; }
+  // (le message du bas oublié : caché puis montré, son animation repartait, et l'on relisait au retour le dernier message)
+  fermer() { this.ouvert = false; this.el.hidden = true; this.elToast.classList.remove('vu'); }
   // un écran de l'appli app a changé (telephone.js : rafraichir ; le bulletin du labo, le réseau revenu) : redessiné s'il
   // est devant
   rafraichir(app) { if (this.ouvert && NAVIGATEUR.includes(this.fenetre) && this.ecrans[this.fenetre].startsWith(app)) this.afficher(); }
@@ -162,7 +165,8 @@ export class PC {
     }
     // après les portes ouvertes : les statistiques, puis « Remercier les visiteurs » (dans les statistiques), puis le
     // merci dans Brevo une fois sa fenêtre ouverte dessus
-    if (P4.etape === 'stats' && !P4.merci) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
+    // (le lendemain des portes ouvertes, au bureau du chai : mission4.js, statsAFaire)
+    if (P4.statsAFaire) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
     return null;
   }
   // l'appli que la mission 4 attend sur l'ordinateur (main.js : jeu.appliPC, l'icône à mettre en évidence), ou null
@@ -170,6 +174,7 @@ export class PC {
     const P4 = this.jeu.portes;
     if (!P4 || !P4.actif) return null;
     if (P4.etape === 'caisse') return 'caisse';
+    if (P4.etape === 'livraisons' && P4.livOuverte) return 'bureau'; // (les livraisons du jour : Le bureau, l'appel de la Cave du Pressoir)
     const f = this.aFaire(); return f ? f.app : null;
   }
   // la vue où s'ouvre Vitisoft : celle qu'attend la mission 4, ou le tableau de bord
@@ -182,7 +187,7 @@ export class PC {
   voir(vue) {
     this.vue = vue;
     const P4 = this.jeu.portes;
-    if (vue === 'statistiques' && P4 && P4.caisse.tickets.length && !this.statsVues) { this.statsVues = true; P4.signal('statsVues'); }
+    if (vue === 'statistiques' && P4 && P4.statsPretes && P4.caisse.tickets.length && !this.statsVues) { this.statsVues = true; P4.signal('statsVues'); }
   }
   // le jour des portes ouvertes (outils.js : dateJeu) : la mission le dit (portes.jourJ), sinon on le déduit de l'étape
   // (la préparation : une semaine plus un jour plus tard ; la veille : demain)
@@ -240,9 +245,14 @@ export class PC {
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
     // les statistiques et le merci
+    // (le jour des invitations, la campagne partie : les trois livraisons ; journees.js, mission.js)
+    if (P4 && P4.actif && P4.etape === 'livraisons' && m.jour) {
+      const X = JX.penseBete, a = m.client('cave'), ch = m.client('chateau');
+      return note(X.titre, [[X.appel, !!a && a.statut !== 'a_traiter' && a.statut !== 'commande'], ...m.clients.map(c => [X.livrer(c), m.fait(c)]), [X.flyers, !!ch && m.fait(ch)]]);
+    }
     if (P4 && P4.actif && P4.etape !== 'avant') {
       const N = O.penseBete, C = P4.campagne;
-      if (P4.etape === 'stats' || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
+      if (P4.statsAFaire || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(P4.caisse.tickets.length, PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
@@ -262,7 +272,7 @@ export class PC {
   // le tableau de bord : les tuiles des captures (date, heure, compteurs), des raccourcis, le chiffre d'affaires
   accueil(m) {
     const d = dateJeu(this.jour, 'tuile'), retard = m.retardataire.statut === 'saisi' ? 0 : 1;
-    const faites = m.clients.filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
+    const faites = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
     return `<div class="vs-tuiles">
       <div class="vs-tu orange date"><span>${d.jour}</span><b>${d.n}</b><span>${d.mois}</span></div>
       <div class="vs-tu orange heure"><b class="pc-heure">${this.jeu.heureTxt}</b></div>
@@ -291,8 +301,8 @@ export class PC {
       : `<span>${esc(V.chequeAttendu)}</span>`;
     const ligne = (n, d, nom, ttc, ech, du, etat, cl = '') => `<tr${cl}><td data-l="Facture"><b>${n}</b></td><td data-l="Date">${d}</td><td data-l="Client">${esc(nom)}</td>
       <td data-l="Montant TTC" class="n">${eur(ttc)}</td><td data-l="Échéance">${ech}</td><td data-l="Reste dû" class="n">${eur(du)}</td><td data-l="État" class="a">${etat}</td></tr>`;
-    const neuves = m.clients.filter(c => ['facturee', 'transmise'].includes(c.statut)).reverse()
-      .map(c => ligne(c.facture, dateJeu(this.jour, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(this.jour + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'));
+    const neuves = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).reverse()
+      .map(c => { const d = c.jourF ?? this.jour; return ligne(c.facture, dateJeu(d, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(d + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'); });
     const retard = ligne(r.facture, V.retardDate, r.nom, r.ttc, V.retardEcheance, saisi ? 0 : r.ttc, act, saisi ? '' : ' class="retard"');
     const anciennes = V.anciennes.map(([n, d, nom, ttc]) => ligne(n, d, nom, ttc, d, 0, 'Réglée'));
     return `<table class="vs-grille"><caption>Liste des factures / Règlements</caption>
@@ -313,7 +323,7 @@ export class PC {
   }
   // Liste des commandes / BL : les commandes arrivées du bureau, seulement celles que le client a signées en ligne
   commandes(m) {
-    const arrivees = m.clients.filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
+    const arrivees = [...m.clients, ...m.anciens].filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
     const restos = this.jeu.restos ? this.jeu.restos.pourVitisoft() : []; // les commandes signées des restaurateurs du coin
     if (!arrivees.length && !restos.length) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
     const total = arrivees.reduce((s, c) => s + m.htClient(c), 0) + restos.reduce((s, c) => s + c.ht, 0), transmises = arrivees.filter(c => c.statut === 'transmise').length;
@@ -357,7 +367,8 @@ export class PC {
   vuePortes() {
     const P4 = this.jeu.portes;
     if (!P4) return '';
-    if (this.vue === 'statistiques') return P4.caisse.tickets.length ? this.statistiques() : '';
+    // (le jour J, elles se regardent le lendemain matin : mission4.js, statsPretes)
+    if (this.vue === 'statistiques') return !P4.caisse.tickets.length ? '' : P4.statsPretes ? this.statistiques() : `<h2>${esc(O.stats.titre(this.dateJ))}</h2><p class="vs-texte">${esc(PM.statsDemain)}</p>`;
     if (!P4.actif && !P4.selection) return '';
     if (this.vue === 'clients') return this.clients();
     if (this.vue === 'courrier') return P4.selection ? this.courrier() : this.clients();
@@ -375,7 +386,8 @@ export class PC {
     const P4 = this.jeu.portes, f = this.aFaire(), K = O.consigne, S = PORTES.selection;
     if (!P4 || !P4.actif) return '';
     let t = '';
-    if (!f) t = PREPA.includes(P4.etape) && P4.invitationsParties ? K.fini : P4.etape === 'stats' && P4.merci ? K.merciFait : '';
+    if (!f) t = PREPA.includes(P4.etape) && P4.invitationsParties ? K.fini : P4.statsPretes && P4.merci ? K.merciFait : '';
+
     else if (f.app === 'brevo') t = f.quoi === 'relances' ? K.relances : f.quoi === 'merci' ? K.merci : K.brevo;
     else if (f.quoi === 'stats' || f.quoi === 'merci') t = this.vue === 'statistiques' ? K.stats : K.statsMenu;
     else if (this.vue !== 'clients' && this.vue !== 'courrier') t = K.menu;
@@ -436,7 +448,7 @@ export class PC {
     const P4 = this.jeu.portes, s = P4.stats, S = O.stats, f = this.aFaire();
     const tuile = (cl, v, t) => `<div class="vs-tu ${cl}"><b>${v}</b><span>${t}</span></div>`;
     const tuiles = tuile('noir', s.tickets, 'Tickets de caisse') + tuile('vert', eur(s.ca), 'Chiffre d\'affaires TTC') + tuile('orange', eur(s.panier), 'Panier Moyen TTC')
-      + tuile('noir', s.bouteilles, 'Bouteilles vendues') + tuile('bleu', s.visiteurs, 'Visiteurs') + tuile('rouge', s.invitesVenus, 'Invités venus');
+      + tuile('violet', eur(s.remises), 'Remises accordées') + tuile('noir', s.bouteilles, 'Bouteilles vendues') + tuile('bleu', s.visiteurs, 'Visiteurs') + tuile('rouge', s.invitesVenus, 'Invités venus');
     const max = Math.max(1, ...Object.values(s.parFamille).map(k => k.ca));
     const barres = PORTES.familles.filter(F => s.parFamille[F.id]).map(F => {
       const k = s.parFamille[F.id];
@@ -450,7 +462,7 @@ export class PC {
     const merci = P4.merci ? `<p class="po-fait"><span class="vs-ok">${esc(S.merciFait(s.destinataires))}</span></p>`
       : `<p class="po-bas"><button class="vs-bt vert gros${f && f.app === 'vitisoft' ? ' guide' : ''}" data-a="po-merci">${esc(S.remercier)}</button></p>`;
     return `<h2>${esc(S.titre(this.dateJ))}</h2>${merci}<div class="vs-tuiles po-tuiles">${tuiles}</div>
-      <div class="po-stats"><section class="po-boite"><header>${esc(S.familles)}</header><div class="po-barres">${barres}</div></section>
+      <div class="po-stats"><section class="po-boite"><header>${esc(S.familles)}</header><div class="po-barres">${barres}</div><p class="vs-note">${esc(S.remises(eur(s.remises), s.nRemises))}</p></section>
       <section class="po-boite"><header>${esc(S.campagne)}</header>${camp}<p class="vs-note">${esc(S.note)}</p></section></div>`;
   }
 
@@ -467,13 +479,14 @@ export class PC {
     const m = this.jeu.mission, f = this.fenetre;
     // ce qui défile garde sa place quand on redessine le même écran
     const haut = s => this.el.querySelector(s)?.scrollTop || 0, menu = haut('.vs-menu'), main = haut('.vs-main'), bu = haut('.pt-bureau'), tel = this.jeu.tel;
-    const bv = haut('.bv-main'), cs = haut('.cs-corps');
+    const bv = haut('.bv-main'), cs = haut('.cs-corps'), reg = haut('.cs-reg-corps');
     const pied = `<p class="pc-h"><b class="pc-heure">${this.jeu.heureTxt}</b>${dateJeu(this.jour, 'chiffres')}</p>`;
     // mission 4 : la caisse, en plein écran (le portable sur le parvis) ; « Se lever » reste possible
     if (this.ecran === 'caisse') {
       $('pc-ecran').innerHTML = `<div class="pc-bureau pc-caisse"><section class="win cs-win"><header class="win-titre"><span>Sélection des produits</span></header>${this.caisse.html()}</section>
         <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches"><span class="pc-t on"><span class="ic vitisoft">${ICONES.vitisoft}</span><b>Vitisoft</b></span></div>${pied}</footer></div>`;
       const e = this.el.querySelector('.cs-corps'); if (e) e.scrollTop = cs;
+      const r = this.el.querySelector('.cs-reg-corps'); if (r) r.scrollTop = reg; // (la fenêtre Règlement, sur un petit écran)
       this.montrerGuide();
       return;
     }

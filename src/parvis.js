@@ -18,7 +18,7 @@ import { perso } from './perso.js';
 import { Pieton } from './pieton.js';
 import { son } from './audio.js';
 import { PARVIS } from './textes.js';
-import { hasard, versAngle, borne, lisse } from './outils.js';
+import { hasard, versAngle, borne, lisse, jourDe, jourSemaine, ferie } from './outils.js';
 
 const rnd = hasard(83);
 const LIBRE = { resoudre: () => false, rangs: () => false }; // les ouvriers suivent des chemins dégagés
@@ -39,6 +39,8 @@ const NIDS = [[-86, -38.6, -79.3, -37.6], [-81, -42.9, -78.6, -42.1]];
 const PERCHES = [[-84.4, 0.79, -34.93], [-83.2, 0.79, -34.93], [-82.3, 0.79, -34.93], [-81.2, 1.11, -33.5], [-79.4, 1.11, -33.5], [-77.6, 1.11, -33.5],
   [-77, 1.43, -44.8], [-77, 1.43, -43.3], [-76.35, 6.25, -44.5], [-76.35, 6.25, -41.2]];
 const CHEMINEE = [[-95.37, 13.95, -64], [-95.03, 13.95, -64]];
+// (le parvis rangé pour les portes ouvertes, mission 4 : ni la remorque ni le chantier des barriques ; le muret, le toit)
+const PERCHES_FETE = PERCHES.filter((P, i) => i >= 3 && i !== 6 && i !== 7);
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ');
 // chaque caisse un peu de travers (les piles ne sont jamais au cordeau)
@@ -52,11 +54,17 @@ const geoCaisse = () => fusion([B(0.56, 0.26, 0.38, '#5f7a62', 0, -0.01, 0), B(0
 const geoLance = () => fusion([B(0.04, 0.13, 0.05, '#2b2b30', 0, -0.06, 0.02), B(0.05, 0.05, 0.16, '#e0b12a', 0, 0, 0.06),
   B(0.022, 0.022, 0.86, '#9aa1a8', 0, 0, 0.56), B(0.04, 0.04, 0.07, '#2b2b30', 0, 0, 1.0), B(0.03, 0.03, 0.08, '#1e1e22', 0, -0.1, -0.03)]);
 
+// une pile de n caisses de vendange, son dessous au sol (Marc les rentre au chai la veille des portes ouvertes : fete.js)
+export function pileCaisses(n) { const L = []; for (let i = 0; i < n; i++) L.push(geoCaisse().translate(0, 0.14 + i * 0.28, 0)); return fusion(L); }
+
 export class Parvis {
   // c : { scene, camera, emettre } (main.js). Construit au démarrage (les géométries sont finies avec la scène) ; les
   // ouvriers arrivent avec les autres habitants (peupler).
   constructor(c) {
     this.c = c; this.jour = 'tournee'; this.k = 6; this.porte = false; this.tFumee = 0; this.tObs = 0;
+    // la mission 4 (fete) : les ouvriers absents la veille et le jour des portes ouvertes ; les caisses que Marc rentre au
+    // chai (ote : de la remorque, une fois les palettes vides) ; toutes cachées, le parvis rangé (cache)
+    this.absents = false; this.ote = 0; this.cache = false;
     const sc = c.scene;
     // les caisses : 24 places sur la remorque, 24 sur les palettes
     // (et une de plus, la caisse qu'on porte : dans le même appel de dessin)
@@ -108,15 +116,39 @@ export class Parvis {
 
   // les caisses à leur place : sur la remorque ce qui reste (moins celle qu'on porte), sur les palettes ce qui est rangé
   ranger() {
-    const reste = N - this.k - (this.porte ? 1 : 0), im = this.caisses;
+    const reste = this.cache ? 0 : N - this.k - this.ote - (this.porte ? 1 : 0), k = this.cache ? 0 : this.k, im = this.caisses;
     // cachées : réduites à rien, mais à leur place (la sphère englobante reste serrée autour des piles)
     const poser = (i, P, vu) => { m1.makeRotationY(vu ? BIAIS[i] : 0); if (!vu) m1.scale(v1.set(0, 0, 0)); im.setMatrixAt(i, m1.setPosition(P[0], P[1], P[2])); };
-    for (let i = 0; i < N; i++) { poser(i, REM[i], i < reste); poser(N + i, PAL[i], i < this.k); }
+    for (let i = 0; i < N; i++) { poser(i, REM[i], i < reste); poser(N + i, PAL[i], i < k); }
     if (!this.porte) poser(2 * N, PAL[0], false);
     im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.needsUpdate = true; this.plein = true; // tout le tampon part, cette image
   }
   // le lendemain de la tournée (mission 2) : ils en parlent, et du traitement ; le jour d'après (mission 3), de l'habillage
   lendemain(jour = 'traitement') { this.jour = jour; }
+  // Les portes ouvertes (mission 4 ; fete.js) : 'absents' (la veille et le jour J, personne ne travaille sur le parvis : ils
+  // sont partis d'un coup, derrière le fondu du réveil), 'range' (de plus, les caisses rangées, les moineaux ne se posent
+  // plus sur la remorque ni sur le chantier, rangés eux aussi), 'normal' (le lendemain : tout revient, ils reprennent).
+  fete(etat) {
+    const absents = etat !== 'normal', cache = etat === 'range';
+    if (etat === 'normal') { this.k = 6; this.ote = 0; }
+    this.absents = absents; this.cache = cache;
+    for (const o of this.ouvriers) {
+      const present = !absents && this.heures(this.minutes ?? 600);
+      o.present = present; o.p.m.groupe.visible = present;
+      if (o === this.po && this.porte) { this.porte = false; o.p.porte = null; }
+      if (o === this.po) this.aller(N - this.k - 1, true);
+    }
+    this.jet.visible = false;
+    // (un moineau posé sur ce qui vient d'être rangé redescend picorer)
+    if (cache) for (const b of this.vols) if (b.etat === 'perche' && !PERCHES_FETE.some(P => Math.abs(P[0] - b.x) < 0.4 && Math.abs(P[2] - b.z) < 0.4)) { b.x = b.bx = b.ax = NIDS[b.n][0] + 0.5; b.z = b.bz = b.az = NIDS[b.n][1] + 0.4; b.y = b.by = 0.03; b.etat = 'sol'; }
+    this.ranger();
+  }
+  heures(m) { const j = jourDe(m); m = ((m % 1440) + 1440) % 1440; return m >= 450 && m < 1110 && jourSemaine(j) !== 0 && !ferie(j); } // (du lundi au samedi, hors jours fériés : outils.js)
+  // Marc rentre n caisses au chai (fete.js) : celles des palettes d'abord (le dessus), puis celles de la remorque
+  oter(n) {
+    const a = Math.min(n, this.k); this.k -= a; this.ote = Math.min(N - this.k, this.ote + n - a);
+    this.ranger();
+  }
 
   // vu : (x, z) est devant la caméra, à moins de 45 m
   vu(x, z) {
@@ -143,7 +175,8 @@ export class Parvis {
       }
     }
     // les ouvriers : de 7 h 30 à 18 h 30 ; ils n'arrivent ni ne partent sous les yeux
-    const present = m >= 450 && m < 1110;
+    this.minutes = c.minutes;
+    const present = !this.absents && this.heures(c.minutes); // (leurs heures, leurs jours : outils.js, le calendrier)
     for (const o of this.ouvriers) {
       const p = o.p;
       if (o.present !== present && !this.vu(p.pos.x, p.pos.z)) {
@@ -169,7 +202,7 @@ export class Parvis {
     o.tParle -= dt;
     if (!c.aPied || d > 3.4 || o.tParle > 0) return;
     o.tParle = 40;
-    const l = PARVIS[o.nom][this.jour];
+    const k = this.c.cle ? this.c.cle(this.jour) : this.jour, l = PARVIS[o.nom][k] || PARVIS[o.nom][this.jour]; // (ce que l'on dit suit le jour et l'état : main.js, cle)
     o.p.saluer(); this.hud.bulle(o.p.etq, l[o.i++ % l.length], 3);
   }
 
@@ -296,7 +329,7 @@ export class Parvis {
       let sx = 0.55;
       if (b.etat === 'sol') {
         if (peur) {
-          const P = PERCHES[Math.floor(rnd() * PERCHES.length)];
+          const L = this.cache ? PERCHES_FETE : PERCHES, P = L[Math.floor(rnd() * L.length)];
           this.envol(b, P[0] + (rnd() - 0.5) * 0.3, P[1], P[2] + (rnd() - 0.5) * 0.1, 0.8);
         } else if ((b.tSaut -= dt) <= 0) {
           // un petit saut, au hasard, sans quitter son coin

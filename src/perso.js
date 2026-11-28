@@ -1439,19 +1439,53 @@ export function* persoPas(o0) {
   }
   const cc = o.chapeauC || '#1f2a44';
   if (o.chapeau === 'casquette') {
-    // calotte, visière arrondie et un peu tombante, petit écusson
-    add(T, habiller(ellipsoide(S(1, cc, 0, yc + 0.055, zc - 0.004, rx * 1.2, 0.075, rz * 1.13, 1), 0, yc + 0.055, zc - 0.004, rx * 1.2, 0.075, rz * 1.13), cc, Z.toile));
-    const Pt = [], N = 7, y0 = yc + 0.043, zv = zc - 0.004 + rz * 1.13 * 0.8;
-    const bordV = i => { const a = Math.PI * i / (N - 1), x = -Math.cos(a) * 0.092, zz = Math.sin(a) * 0.072; return [x, y0 - 0.012 * (x / 0.092) ** 2 - 0.16 * zz, zv + zz]; };
+    // (Teddy, 28/11/2026 : « elles font dépasser le crâne ») La calotte n'est plus un ellipsoïde posé dessus : c'est une
+    // coque de la forme même de la tête (la boule du crâne, ses tempes plus larges en haut), posée sur la couche de cheveux
+    // la plus épaisse à chaque endroit (epaisseurs) plus 4 mm, un peu bombée sur le dessus. Elle descend jusqu'au bandeau
+    // (bande : au-dessus des oreilles, plus bas derrière, au milieu du front devant) puis rentre sous les cheveux : ni crâne
+    // ni cheveux ne la traversent. Le crâne caché dessous n'est pas dessiné (couches). La visière part du bord de la
+    // calotte en suivant la courbe du front, plus de coins en l'air ; petit écusson, bouton sur le dessus.
+    const bande = (x, y, z) => y - 0.3 - 0.12 * z; // (positif : sous la casquette ; unités de la sphère)
+    const kCalotte = (x, y, z) => { let k = 1.035; for (const f of epaisseurs) k = Math.max(k, f(x, y, z)); return k + 0.045 + 0.03 * Math.max(0, y) * Math.max(0, y); };
+    const kc0 = (x, y, z) => 1 + (kCalotte(x, y, z) - 1) * Math.max(-0.4, Math.min(1, bande(x, y, z) / 0.05)); // (le bord rentre à peine : sans pli)
+    const gc = boule(rx, ry, rz, 0, yc, zc, 4, kc0, jaw, 1.0, relief);
+    couches.push((x, y, z) => bande(x, y, z) > 0.02);
+    add(T, finir(gc, cc, Z.toile, uvSphere(gc, Z.toile, 0, yc, zc, rx)));
+    // la visière : sa racine sur le bord avant de la calotte (azimut f de -78° à 78°), sa longueur nulle aux bouts
+    const Pt = [], N = 11, ep = 0.008, rac = [], bout = [];
+    for (let i = 0; i < N; i++) {
+      const f = (i / (N - 1) * 2 - 1) * 1.36, cf = Math.cos(f), sf = Math.sin(f);
+      let y = 0.36; for (let it = 0; it < 4; it++) y = 0.3 + 0.12 * Math.sqrt(1 - y * y) * cf + 0.03; // (juste au-dessus du bord)
+      const h = Math.sqrt(1 - y * y), ux = h * sf, uz = h * cf, r0 = pointTete(ux, y, uz, kc0(ux, y, uz) - 0.004);
+      const s = Math.abs(f) / 1.36, L = 0.074 * Math.sqrt(Math.max(0, 1 - s * s)), dl = Math.hypot(sf * 0.55, cf);
+      rac.push(r0);
+      bout.push([r0[0] + L * sf * 0.55 / dl, r0[1] - 0.2 * L - 0.012 * s * s, r0[2] + L * cf / dl]);
+    }
     for (let i = 0; i < N - 1; i++) {
-      const a = bordV(i), b = bordV(i + 1), c0 = [0, y0, zv - 0.01];
-      Pt.push(...c0, ...a, ...b);                                        // dessus
-      Pt.push(c0[0], c0[1] - 0.008, c0[2], b[0], b[1] - 0.008, b[2], a[0], a[1] - 0.008, a[2]); // dessous
-      Pt.push(...a, b[0], b[1] - 0.008, b[2], ...b, ...a, a[0], a[1] - 0.008, a[2], b[0], b[1] - 0.008, b[2]); // tranche
+      const a = rac[i], b = rac[i + 1], ta = bout[i], tb = bout[i + 1], bas = p => [p[0], p[1] - ep, p[2]];
+      Pt.push(...a, ...ta, ...tb, ...a, ...tb, ...b);                                    // dessus
+      Pt.push(...bas(a), ...bas(tb), ...bas(ta), ...bas(a), ...bas(b), ...bas(tb));      // dessous
+      Pt.push(...ta, ...bas(tb), ...tb, ...ta, ...bas(ta), ...bas(tb));                  // tranche
     }
     const v = nouvelle(Pt);
     add(T, finir(v, cc, Z.toile, uvBoite(v, Z.toile)));
-    add(T, boite(0.03, 0.017, 0.005, '#e9e1d0', Z.uni, 0, yc + 0.083, zc - 0.004 + rz * 1.13 * 0.925, -0.4));
+    // le bandeau : un ruban tout autour, du ras des cheveux au-dessus du bord (il cache le bord en dents de la coque)
+    const Pb = [], NB = 28, surBord = (f, d, e) => {
+      const cf = Math.cos(f), sf = Math.sin(f);
+      let y = 0.3; for (let it = 0; it < 4; it++) y = 0.3 + 0.12 * Math.sqrt(1 - y * y) * cf + d;
+      const h = Math.sqrt(1 - y * y), ux = h * sf, uz = h * cf;
+      return pointTete(ux, y, uz, kCalotte(ux, y, uz) + e);
+    };
+    for (let i = 0; i < NB; i++) {
+      const f0 = 2 * Math.PI * i / NB, f1 = 2 * Math.PI * (i + 1) / NB;
+      // (le bas entre dans les cheveux : pas de jour entre eux et la casquette ; les deux faces, le bord net vu d'en dessous)
+      const a0 = surBord(f0, -0.025, -0.058), a1 = surBord(f1, -0.025, -0.058), b0 = surBord(f0, 0.075, 0.001), b1 = surBord(f1, 0.075, 0.001);
+      Pb.push(...a0, ...a1, ...b1, ...a0, ...b1, ...b0, ...a0, ...b1, ...a1, ...a0, ...b0, ...b1);
+    }
+    const vb = nouvelle(Pb);
+    add(T, finir(vb, fonce(cc, 0.9), Z.toile, uvBoite(vb, Z.toile)));
+    const ec = pointTete(0, 0.62, Math.sqrt(1 - 0.62 * 0.62), kCalotte(0, 0.62, 0.78) + 0.004), sommet = [0, yc + ry * kCalotte(0, 1, 0), zc]; // (au pôle : pointTete y diviserait par zéro)
+    add(T, boite(0.03, 0.017, 0.005, '#e9e1d0', Z.uni, ec[0], ec[1], ec[2], -0.55), boulette(0.009, cc, Z.toile, sommet[0], sommet[1], sommet[2], 1, 0.6, 1, 1));
   }
   if (o.chapeau === 'beret') { const g = boule(0.12, 0.048, 0.125, 0.01, yc + 0.096, zc - 0.022, 1, null); add(T, finir(g, cc, Z.feutre, uvSphere(g, Z.feutre, 0.01, yc + 0.096, zc - 0.022, 0.12)), boite(0.01, 0.022, 0.01, cc, Z.feutre, 0.013, yc + 0.145, zc - 0.022)); }
   if (o.chapeau === 'paille') add(T, habiller(C(0.215, 0.215, 0.012, 12, '#d8c07a', 0, yc + 0.068, zc - 0.006), '#d8c07a', Z.paille), habiller(C(0.098, 0.11, 0.1, 10, '#d8c07a', 0, yc + 0.12, zc - 0.006), '#d8c07a', Z.paille), habiller(C(0.112, 0.112, 0.026, 10, cc, 0, yc + 0.086, zc - 0.006), cc, Z.toile));

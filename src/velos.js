@@ -26,7 +26,7 @@ import { Pieton } from './pieton.js';
 import { perso, OS, DIM } from './perso.js';
 import { VL } from './anim.js';
 import { ROUTE, CHATEAU, sol } from './relief.js';
-import { hasard, angle, borne, amortir, versAngle } from './outils.js';
+import { hasard, angle, borne, amortir, versAngle, sorteEcole } from './outils.js';
 import { Tracteur, natureSol } from './vehicules.js';
 import { VELOS as REPLIQUES } from './textes.js';
 
@@ -1099,16 +1099,17 @@ function chemins() {
 /* ---------------------------------------------------------------- qui roule
    Chacun : son chemin, sa place au départ (s0), son genre de vélo et sa couleur, sa vitesse sur le plat, ses heures (en
    minutes depuis minuit), ce qu'il porte (perso.js ; chapeau 'casque' : le casque est ajouté ici, sur la tête), son panier ;
-   lumiere : il roule encore le soir, phare allumé ; suit : il suit celui-là (la mère derrière son enfant). En décembre :
+   lumiere : il roule encore le soir, phare allumé ; suit : il suit celui-là (la mère derrière son enfant) ; ecole : un jour
+   d'école, seulement après la sortie (16 h 40), sinon ses heures (le mercredi, le week-end, les vacances : outils.js). En décembre :
    vestes matelassées, bonnets, coupe-vent et manches longues. */
 const DEFS = [
-  { chemin: 'est', s0: 30, genre: 'course', couleur: '#c0392b', vc: 8.2, h: [420, 1155], casque: '#f2f0ea',
+  { chemin: 'est', s0: 30, genre: 'course', couleur: '#c0392b', vc: 8.2, h: [450, 1110], casque: '#f2f0ea',
     p: { peau: '#e0ac69', cheveux: '#2b1d0e', coiffure: 'court', barbe: false, tenue: 'gilet', haut: '#1f2a44', manches: '#e84e1b', bas: '#1b1c1f', chaussures: '#1b1c1f', lunettes: true, taille: 1.0, corpulence: 0.9 } },
   { chemin: 'est', s0: 300, genre: 'ville', couleur: '#2f5d50', vc: 4.4, h: [450, 1230], lumiere: true, panier: 'baguette',
     p: { femme: true, peau: '#f1c27d', cheveux: '#6b4423', coiffure: 'carre', tenue: 'veste', matelasse: true, haut: '#7a2233', col: '#5a1626', bas: '#2c3e50', chapeau: 'bonnet', chapeauC: '#e9e1cf', taille: 0.95 } },
   { chemin: 'ouest', s0: 150, genre: 'vae', couleur: '#f2efe6', vc: 6.0, h: [420, 1290], lumiere: true, casque: '#5d6b72', sacoche: '#7a2233',
     p: { peau: '#ffdbac', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, tenue: 'veste', matelasse: true, haut: '#2f4a6b', bas: '#5d4037', lunettes: true, taille: 0.98, corpulence: 1.1 } },
-  { chemin: 'ouest', s0: 470, genre: 'course', couleur: '#1f1f24', vc: 7.6, h: [480, 1125], casque: '#1f1f24', guidoline: '#16a085',
+  { chemin: 'ouest', s0: 470, genre: 'course', couleur: '#1f1f24', vc: 7.6, h: [480, 1110], casque: '#1f1f24', guidoline: '#16a085',
     p: { femme: true, peau: '#c68642', cheveux: '#151515', coiffure: 'queue', tenue: 'gilet', haut: '#16a085', manches: '#f2efe6', bas: '#1b1c1f', chaussures: '#f2efe6', lunettes: true, taille: 0.97 } },
   { chemin: 'chateau', s0: 260, genre: 'course', couleur: '#2e86de', vc: 7.4, h: [480, 1110], casque: '#c0392b', bidon: '#f1c40f',
     p: { peau: '#e8b896', cheveux: '#b55239', coiffure: 'court', barbe: true, tenue: 'pull', haut: '#f1c40f', bas: '#1b1c1f', chaussures: '#1b1c1f', taille: 1.02, corpulence: 0.88 } },
@@ -1116,11 +1117,11 @@ const DEFS = [
     p: { femme: true, peau: '#ffdbac', cheveux: '#d9c08c', coiffure: 'queue', tenue: 'veste', matelasse: true, haut: '#c8553d', bas: '#34495e', taille: 0.94 } },
   { chemin: 'bourg', s0: 110, genre: 'ville', couleur: '#8e2a3b', vc: 4.1, h: [450, 1170], lumiere: true, panier: 'poireaux', selle2: '#563a28',
     p: { peau: '#e0ac69', cheveux: '#9a9a9a', coiffure: 'court', barbe: true, tenue: 'veste', matelasse: true, haut: '#6d4c41', bas: '#2c3e50', chapeau: 'beret', chapeauC: '#1f2a44', taille: 0.97, corpulence: 1.05 } },
-  { chemin: 'bourg', s0: 420, genre: 'vtt', couleur: '#e84e1b', vc: 5.0, h: [480, 1140], casque: '#202428',
+  { chemin: 'bourg', s0: 420, genre: 'vtt', couleur: '#e84e1b', vc: 5.0, h: [480, 1110], casque: '#202428',
     p: { peau: '#8d5524', cheveux: '#151515', coiffure: 'court', tenue: 'pull', haut: '#27ae60', bas: '#34495e', chaussures: '#e9e6de', taille: 0.9, corpulence: 0.86 } },
-  { chemin: 'place', s0: 6, genre: 'enfant', couleur: '#e84393', vc: 2.3, h: [540, 1110], casque: '#f1c40f',
+  { chemin: 'place', s0: 6, genre: 'enfant', couleur: '#e84393', vc: 2.3, h: [540, 1110], ecole: true, casque: '#f1c40f',
     p: { peau: '#f1c27d', cheveux: '#6b4423', coiffure: 'queue', femme: true, tenue: 'veste', matelasse: true, haut: '#2e86de', bas: '#34495e', chaussures: '#e84393', taille: 0.62, corpulence: 0.9 } },
-  { chemin: 'place', s0: 0.5, genre: 'ville', couleur: '#e9e1cf', vc: 2.5, h: [540, 1110], suit: 8, panier: 'fleurs', casque: '#2a3e5c',
+  { chemin: 'place', s0: 0.5, genre: 'ville', couleur: '#e9e1cf', vc: 2.5, h: [540, 1110], ecole: true, suit: 8, panier: 'fleurs', casque: '#2a3e5c',
     p: { femme: true, peau: '#f1c27d', cheveux: '#2b1d0e', coiffure: 'chignon', tenue: 'veste', matelasse: true, haut: '#2a3e5c', bas: '#3b3b42', taille: 0.95 } },
   { chemin: 'gc', s0: 20, genre: 'vtt', couleur: '#3a4a2a', vc: 5.2, h: [480, 1080], casque: '#e84e1b',
     p: { peau: '#d4a373', cheveux: '#3f2a1c', coiffure: 'court', barbe: true, tenue: 'gilet', haut: '#3a4a2a', manches: '#d35400', bas: '#202428', chaussures: '#3b3b42', taille: 1.03 } },
@@ -1275,7 +1276,7 @@ export class Velos {
     if (this.file.length) { const f = this.file.shift(); f(); }
     this.E = E;
     for (const c of this.liste) {
-      const d = c.def, voulu = m >= d.h[0] && m < d.h[1];
+      const d = c.def, voulu = m >= d.h[0] && m < d.h[1] && (!d.ecole || m >= 1000 || sorteEcole(E.minutes) !== 'ecole');
       // ils arrivent et partent hors de la vue, et loin du joueur (là où ils en sont de leur chemin)
       if (voulu !== c.present) {
         if (voulu) this.placer(c);

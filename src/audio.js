@@ -1,7 +1,7 @@
 // Sons composés en code (Web Audio), sans aucun fichier : moteur du tracteur en plusieurs couches,
-// roulement selon le sol, pas, ambiance du village (vent, oiseaux le jour et grillons la nuit, rumeur de la place),
+// roulement selon le sol, pas, ambiance du village (vent, oiseaux le jour et la chouette la nuit, rumeur de la place),
 // Radio Sarment (deux morceaux originaux et un indicatif), sons du téléphone, bruitages ; les portes ouvertes (mission 4,
-// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original).
+// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original ; le soir, « Le Bal du Clos »).
 // Léger pour un téléphone : peu de nœuds permanents (le moteur et la rumeur ne sont branchés que
 // quand ils servent), notes groupées dans un seul filtre, et tout le son est mis en pause quand il est
 // coupé ou que la page est cachée. Rien n'est programmé quand le son est coupé.
@@ -195,7 +195,7 @@ function creerMoteur() {
 
 /* ---------------------------------------------------------------- ambiance */
 let A = null;
-let tAmb = 0, tOiseau = 2;
+let tAmb = 0, tOiseau = 2, rumeurK = 1; // (rumeurK : la place plus ou moins peuplée, 0 la nuit : son.rumeur)
 const PLACE = { x: 95, z: -46 };
 function creerAmbiance() {
   // vent : souffle grave dont le timbre et le volume ondulent lentement
@@ -238,10 +238,19 @@ function oiseau(vol) {
     }
   }
 }
-// la nuit, les grillons : trois stridulations aiguës, rapides
-function grillon(vol) {
-  const t = ctx.currentTime + Math.random() * 0.3, f = hasard(4100, 4600);
-  for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) note(f, t + i * 0.18 + k * 0.022, 0.016, 'sine', vol, amb);
+// la nuit de décembre (plus de grillons en hiver : audit du 28/11/2026), de loin en loin, la chouette hulotte : le mâle,
+// un « hou » long qui glisse, un silence, puis un « hou-hou-hou » qui chevrote ; ou la femelle, un « kewick » aigu
+function chouette(vol) {
+  const t = ctx.currentTime + Math.random() * 0.3;
+  if (Math.random() < 0.7) {
+    const f = hasard(390, 440), o = note(f, t, 0.75, 'sine', vol, amb, 0, false);
+    o.frequency.setValueAtTime(f * 1.04, t); o.frequency.exponentialRampToValueAtTime(f * 0.94, t + 0.7);
+    for (let i = 0; i < 4; i++) { const p = note(f * 0.97, t + 1.9 + i * 0.13, 0.12, 'sine', vol * (i ? 0.8 : 1), amb, 0, false); p.frequency.setValueAtTime(f * 1.02, t + 1.9 + i * 0.13); }
+    const l = note(f * 0.98, t + 2.45, 0.6, 'sine', vol * 0.85, amb, 0, false); l.frequency.exponentialRampToValueAtTime(f * 0.9, t + 3.0);
+  } else {
+    const o = note(1500, t, 0.32, 'triangle', vol * 0.7, amb, 0, false);
+    o.frequency.setValueAtTime(1200, t); o.frequency.exponentialRampToValueAtTime(1750, t + 0.12); o.frequency.exponentialRampToValueAtTime(1350, t + 0.3);
+  }
 }
 
 /* ---------------------------------------------------------------- pas */
@@ -280,11 +289,29 @@ const AIR = [
 const AIR_ACC = ['F', 'Bb', 'F', 'C', 'Gm', 'C', 'C7', 'F', 'F', 'Bb', 'C', 'F', 'F', 'Bb', 'C7', 'F'];
 const AIR_ACCORDS = { F: { b: [41, 48], c: [57, 60, 65] }, Bb: { b: [46, 41], c: [58, 62, 65] }, C: { b: [48, 43], c: [55, 60, 64] }, C7: { b: [48, 43], c: [55, 58, 64] }, Gm: { b: [43, 50], c: [55, 58, 62] } };
 const AIR_CROCHE = 0.25;
-let S = null, sPas = 0, sProchaine = 0;
+/* Le soir, « Le Bal du Clos » (la soirée des portes ouvertes, portes.js) : un air original en do majeur, à quatre temps,
+   à 128 à la noire, plus enlevé ; par la vraie sono du comité des fêtes (ses enceintes sur pied : plus de graves) : la
+   grosse caisse sur chaque temps, le claquement des mains sur le deux et le quatre, la charleston à contretemps, une basse
+   qui saute d'octave en croches, des accords piqués à contretemps, la mélodie d'un orgue clair. Une mesure, huit croches ;
+   deux accords dans une mesure : le second à la moitié. */
+const BAL = [
+  [76, 79, 79, 76, 72, '-', 74, 76], [77, 76, 74, '-', 72, '-', 69, '-'], [72, 77, 77, 76, 77, '-', 81, '-'], [79, '-', 77, 76, 74, '-', null, null],
+  [76, 79, 79, 76, 72, '-', 74, 76], [77, 76, 74, '-', 76, '-', 81, '-'], [79, 77, 76, 74, 74, '-', 71, 74], [72, '-', '-', '-', null, null, 79, 81],
+  [84, '-', 81, '-', 77, '-', 81, 84], [83, '-', 79, '-', 74, '-', 79, 83], [81, '-', 79, 76, 72, '-', 76, 79], [77, 76, 74, 72, 71, '-', 79, 81],
+  [84, '-', 81, '-', 79, 76, 79, '-'], [81, '-', 79, 76, 72, '-', 76, '-'], [77, 76, 77, 79, 81, '-', 79, 74], [72, '-', '-', '-', null, null, null, null],
+];
+const BAL_ACC = [['C'], ['Am'], ['F'], ['G'], ['C'], ['Am'], ['Dm', 'G'], ['C'], ['F'], ['G'], ['Em', 'Am'], ['Dm', 'G'], ['C'], ['Am'], ['F', 'G'], ['C']];
+const BAL_ACCORDS = { C: { b: 36, c: [60, 64, 67] }, Am: { b: 45, c: [57, 60, 64] }, F: { b: 41, c: [57, 60, 65] }, G: { b: 43, c: [55, 59, 62] }, Dm: { b: 38, c: [57, 62, 65] }, Em: { b: 40, c: [55, 59, 64] } };
+const BAL_CROCHE = 60 / 128 / 2;
+const AIRS = [{ croche: AIR_CROCHE, n: AIR.length * 8 }, { croche: BAL_CROCHE, n: BAL.length * 8 }];
+let S = null, sPas = 0, sProchaine = 0, sAir = 0, sJoue = false;
 function creerSono() {
+  // deux chemins : le petit haut-parleur de l'après-midi (sans graves ni aigus), la sono du soir (les graves passent)
   const g = gain(0), hp = filtre('highpass', 260), lp = filtre('lowpass', 3200);
   g.connect(hp); hp.connect(lp);
-  S = { g, brancher: branchement(lp, amb) };
+  const g2 = gain(0), hp2 = filtre('highpass', 70), lp2 = filtre('lowpass', 6500);
+  g2.connect(hp2); hp2.connect(lp2);
+  S = { g, g2, brancher: branchement(lp, amb), brancher2: branchement(lp2, amb) };
 }
 function jouerSono(k, t) {
   const mes = Math.floor(k / 8) % AIR.length, p = k % 8, m = AIR[mes][p], a = AIR_ACCORDS[AIR_ACC[mes]];
@@ -297,9 +324,29 @@ function jouerSono(k, t) {
   if (p === 0 || p === 4) note(f(a.b[p ? 1 : 0]), t, 0.32, 'triangle', 0.09, S.g, 0, true);
   if (p === 2 || p === 6) voix([f(a.c[0]), f(a.c[1]), f(a.c[2])], 'triangle', null, t, 0.22, 0.03, S.g, 1600, true);
 }
+const DET_ORG = [0, 7];
+function jouerBal(k, t) {
+  const mes = Math.floor(k / 8) % BAL.length, p = k % 8, m = BAL[mes][p], ac = BAL_ACC[mes], a = BAL_ACCORDS[ac[ac.length > 1 && p >= 4 ? 1 : 0]], c = BAL_CROCHE, d = S.g2;
+  // la grosse caisse sur les temps (un coup grave qui descend), les mains sur le deux et le quatre, la charleston à contretemps
+  if (p % 2 === 0) { const o = note(150, t, 0.16, 'sine', 0.22, d, 0, true); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.13); }
+  if (p === 2 || p === 6) { bruit(t, 0.11, 1500, 0.11, 'bandpass', d); bruit(t + 0.012, 0.08, 2200, 0.06, 'bandpass', d); }
+  if (p % 2 === 1) bruit(t, 0.035, 7500, 0.045, 'highpass', d);
+  // la basse, d'octave en octave
+  note(f(a.b + (p % 2 ? 12 : 0)), t, c * 0.9, 'square', 0.035, d, 520, false);
+  // les accords piqués, à contretemps
+  if (p % 2 === 1) voix([f(a.c[0]), f(a.c[1]), f(a.c[2])], 'sawtooth', null, t, c * 0.6, 0.016, d, 2200, true);
+  // la mélodie
+  if (typeof m === 'number') {
+    let n = 1;
+    while (p + n < 8 && BAL[mes][p + n] === '-') n++;
+    voix([f(m), f(m)], 'square', DET_ORG, t, n * c * 0.92, 0.03, d, 2600, false);
+  }
+}
 
 /* ---------------------------------------------------------------- l'objet son */
 export const son = {
+  // la rumeur de la place suit le monde qui s'y trouve (main.js : les passants présents ; 0 quand le bourg dort)
+  rumeur(k) { rumeurK = k; },
   get actif() { return actif; },
   demarrer() {
     if (ctx) { if (ctx.state === 'suspended' && actif) ctx.resume(); return; }
@@ -409,16 +456,16 @@ export const son = {
     // rumeur de la place, branchée seulement quand on est assez près
     const dp = Math.hypot(x - PLACE.x, z - PLACE.z), kr = borne(1 - (dp - 6) / 28, 0, 1);
     A.brancherRumeur(kr > 0);
-    A.rg.gain.setTargetAtTime(0.035 * kr * kr, t, 0.6);
+    A.rg.gain.setTargetAtTime(0.035 * kr * kr * rumeurK, t, 0.6);
     // vent : un peu plus présent dans les vignes, loin du bourg ; dedans, à peine (ni oiseaux ni grillons)
     A.vg.gain.setTargetAtTime(dedans ? 0.004 : dp > 90 ? 0.026 : 0.016, t, dedans ? 0.4 : 2);
     if (dedans) return;
-    // oiseaux, surtout à pied, et moins près de la route ; la nuit (de 19 h 30 à 6 h 40), les grillons
+    // oiseaux, surtout à pied, et moins près de la route ; la nuit (de 19 h 30 à 6 h 40), de loin en loin une chouette
     tOiseau -= 0.25;
     if (tOiseau <= 0) {
       tOiseau = hasard(2.5, 8);
       const route = Math.abs(z - 10) < 20 ? 0.5 : 1, m = ((minutes % 1440) + 1440) % 1440, nuit = m > 1170 || m < 400;
-      if (actif && (aPied || Math.random() < 0.35)) { if (nuit) grillon(0.012 * route); else oiseau(0.022 * route * (aPied ? 1 : 0.7)); }
+      if (actif && (aPied || Math.random() < 0.35)) { if (nuit) { if (Math.random() < 0.22) chouette(0.02 * route); } else oiseau(0.022 * route * (aPied ? 1 : 0.7)); }
     }
   },
   // le nettoyeur haute pression du parvis du chai (parvis.js) : le jet, un souffle aigu, et le moteur ; k de 0 à 1 selon
@@ -541,18 +588,30 @@ export const son = {
       }
     }
   },
-  // La sono des portes ouvertes (portes.js) : « Noël au Clos » (AIR, plus haut), k de 0 à 1 selon la distance. À appeler
-  // souvent (au moins cinq fois par seconde) : l'air se programme 0,4 s d'avance ; k à zéro, plus rien n'est programmé et le
-  // haut-parleur se débranche.
-  sono(k) {
+  // La sono des portes ouvertes (portes.js) : « Noël au Clos » (AIR, plus haut) l'après-midi, « Le Bal du Clos » (BAL) le
+  // soir (air : 1), k de 0 à 1 selon la distance. À appeler souvent (au moins cinq fois par seconde) : l'air se programme
+  // 0,4 s d'avance ; k à zéro, plus rien n'est programmé et le haut-parleur se débranche. Quand l'air change, il reprend au
+  // début, après un court silence.
+  sono(k, air = 0) {
     if (!ctx) return;
     if (!S) creerSono();
     const t = ctx.currentTime, on = actif && k > 0.02;
-    S.brancher(on);
-    S.g.gain.setTargetAtTime(on ? 0.7 * k * k : 0, t, 0.4);
+    if (air !== sAir) { sAir = air; sPas = 0; sProchaine = t + 0.6; }
+    S.brancher(on && !air); S.brancher2(on && !!air);
+    S.g.gain.setTargetAtTime(on && !air ? 0.7 * k * k : 0, t, 0.4);
+    S.g2.gain.setTargetAtTime(on && air ? 0.6 * k * k : 0, t, 0.4);
+    sJoue = on;
     if (!on) return;
     if (sProchaine < t) sProchaine = t + 0.05;
-    while (sProchaine < t + 0.4) { jouerSono(sPas, sProchaine); sProchaine += AIR_CROCHE; sPas = (sPas + 1) % (AIR.length * 8); }
+    const A = AIRS[sAir];
+    while (sProchaine < t + 0.4) { (sAir ? jouerBal : jouerSono)(sPas, sProchaine); sProchaine += A.croche; sPas = (sPas + 1) % A.n; }
+  },
+  // Où en est l'air de la sono, en temps (une noire : deux croches) : à virgule, il avance avec la musique qu'on entend
+  // (portes.js : les danseurs en rythme) ; -1 quand elle ne joue pas
+  battement() {
+    if (!ctx || !S || !sJoue || ctx.state !== 'running') return -1; // (le son en pause : l'horloge du jeu prend le relais)
+    const A = AIRS[sAir], k = sPas - (sProchaine - ctx.currentTime) / A.croche;
+    return (((k % A.n) + A.n) % A.n) / 2;
   },
   // La cloche de l'école (ecole.js : la classe, les récréations, la sortie) : une dizaine de coups, chacun des partiels
   // inharmoniques d'une cloche qui s'éteignent ; k selon la distance
@@ -654,6 +713,26 @@ export const son = {
         bruit(t + 0.45, 0.35, 220, 0.4);
         tAllume = t + 0.5;
       } break;
+    }
+  },
+  // La caisse de Vitisoft (caisse.js, mission 4) : 'tiroir', le tiroir-caisse qui s'ouvre (un timbre clair, le tiroir qui
+  // glisse et bute) ; 'imprimante', la facturette qui s'imprime (le crépitement de la tête thermique, la coupe) ;
+  // 'remise', la remise appliquée (deux petites notes) ; 'medaille', le bilan du service (une montée, une note tenue)
+  caisse(nom) {
+    if (!ctx || !actif) return;
+    const t = ctx.currentTime;
+    if (nom === 'tiroir') {
+      note(2637, t, 0.6, 'sine', 0.05, sfx, 0, true); note(3951, t + 0.01, 0.4, 'sine', 0.025, sfx, 0, true);
+      { const fl = bruit(t + 0.08, 0.22, 700, 0.22, 'bandpass'); fl.frequency.exponentialRampToValueAtTime(260, t + 0.28); }
+      bruit(t + 0.3, 0.09, 240, 0.4);
+    } else if (nom === 'imprimante') {
+      for (let i = 0; i < 12; i++) bruit(t + i * 0.05, 0.035, 2600 + (i & 1) * 700, 0.045, 'bandpass');
+      bruit(t + 0.66, 0.05, 3800, 0.08, 'highpass');
+    } else if (nom === 'remise') {
+      note(f(84), t, 0.09, 'triangle', 0.06, sfx, 0, true); note(f(88), t + 0.07, 0.16, 'triangle', 0.06, sfx, 0, true);
+    } else if (nom === 'medaille') {
+      [72, 76, 79, 84].forEach((n, i) => note(f(n), t + i * 0.1, 0.24, 'triangle', 0.1, sfx));
+      voix([f(84), f(88), f(91)], 'triangle', null, t + 0.42, 1.1, 0.05, sfx, 2600);
     }
   },
 };

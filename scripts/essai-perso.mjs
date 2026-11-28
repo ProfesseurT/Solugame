@@ -4,6 +4,7 @@
 // Usage : node scripts/essai-perso.mjs <scenario> [dossier]
 //   galerie   héros et passants alignés, de face et de dos
 //   marche    images d'une marche, d'une petite course et d'une course, de profil
+//   casquettes toutes les coiffures sous une casquette, de près (face, trois quarts, profil, dos, dessus)
 //   poses     téléphone, salut, assis, regard, saut, recul, au volant
 //   perf      coût du calcul des poses (ms pour 14 personnages) et croissance du tas
 //   alloc     octets alloués par appel (update, sync, poser...) : seuls restent les nombres mis en boîte par V8
@@ -115,6 +116,39 @@ if (scenario === 'marche') {
     B.vue(0.2, 2.2, 7.5, 0, 0.6, 0, 42); B.rendre();
   });
   await capture('planche-demi-tour');
+}
+
+if (scenario === 'casquettes') {
+  // (Teddy, 28/11/2026 : « elles font dépasser le crâne ») toutes les coiffures sous une casquette, de près : de face, de
+  // trois quarts, de profil, de dos, d'en haut
+  await ev(() => {
+    const C = [
+      B.HEROS.vigneron, B.HEROS.vigneronne,
+      { peau: '#e0ac69', cheveux: '#7a5230', coiffure: 'court', haut: '#5a6b2f', bas: '#5a6b2f', chapeau: 'casquette', chapeauC: '#2f4a6b' },
+      { age: 'aine', peau: '#c68a5e', cheveux: '#9a9a9a', coiffure: 'court', barbe: 'moustache', haut: '#2f4a6b', bas: '#2f3440', chapeau: 'casquette', chapeauC: '#2f4a6b' },
+      { peau: '#c68642', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, haut: '#3c5a8a', bas: '#2f2f35', chapeau: 'casquette', chapeauC: '#7a2233', corpulence: 1.35 },
+      { femme: true, peau: '#835a40', cheveux: '#22170f', nature: 'crepu', coiffure: 'locks', attache: true, haut: '#4a5a3a', bas: '#4a5a3a', chapeau: 'casquette', chapeauC: '#8a3a32' },
+      { peau: '#8d5524', cheveux: '#151515', nature: 'crepu', coiffure: 'degrade', haut: '#c0392b', bas: '#2c3e50', chapeau: 'casquette', chapeauC: '#1f2a44' },
+      { femme: true, peau: '#ffdbac', cheveux: '#b55239', coiffure: 'carre', haut: '#2e86de', bas: '#34495e', chapeau: 'casquette', chapeauC: '#c8553d' },
+      { femme: true, peau: '#f1c27d', cheveux: '#d9c08c', coiffure: 'long', haut: '#8e44ad', bas: '#1e272e', chapeau: 'casquette', chapeauC: '#2f4a32' },
+      { peau: '#d4a373', cheveux: '#2b1d0e', coiffure: 'rase', haut: '#f39c12', bas: '#455a64', chapeau: 'casquette', chapeauC: '#3b3b3b' },
+      { femme: true, peau: '#6b4226', cheveux: '#151515', nature: 'crepu', coiffure: 'tresses', haut: '#16a085', bas: '#2c3e50', chapeau: 'casquette', chapeauC: '#7a2233' },
+      { age: 8, peau: '#f1c27d', cheveux: '#6b4423', coiffure: 'court', haut: '#e84393', bas: '#34495e', chapeau: 'casquette', chapeauC: '#c8553d' },
+    ];
+    window.L = C.map((o, i) => B.creer(o, -2.0 + (i % 6) * 0.8, -Math.floor(i / 6) * 1.6, 0));
+    for (const p of L) for (let i = 0; i < 4; i++) p.sync(1 / 60, i / 60);
+  });
+  for (const [nom, dz, dx, dy] of [['face', 1.0, 0, 0.05], ['trois-quarts', 0.75, 0.62, 0.12], ['profil', 0.02, 1.0, 0.04], ['dos', -1.0, 0.1, 0.1], ['dessus', 0.5, 0.35, 0.65]]) {
+    for (const r of [0, 1]) {
+      await ev((dz, dx, dy, r) => {
+        for (const [i, p] of L.entries()) p.m.groupe.visible = Math.floor(i / 6) === r;
+        const y = 1.55; B.vue(dx * 4.4, y + dy * 4.4, -r * 1.6 + dz * 4.4, 0, y - 0.05, -r * 1.6, 34); B.rendre();
+      }, dz, dx, dy, r);
+      await capture(`casquettes-${nom}-${r + 1}`);
+    }
+  }
+  await ev(() => { for (const p of L) p.m.groupe.visible = true; const p = L[2].m.groupe.position; B.vue(p.x + 0.35, 1.72, p.z + 0.42, p.x, 1.66, p.z, 30); B.rendre(); }); await capture('casquette-pres-marc');
+  await ev(() => { const p = L[3].m.groupe.position; B.vue(p.x - 0.42, 1.7, p.z - 0.3, p.x, 1.62, p.z, 30); B.rendre(); }); await capture('casquette-pres-aine-dos');
 }
 
 if (scenario === 'poses') {

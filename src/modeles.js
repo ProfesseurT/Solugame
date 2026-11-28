@@ -865,3 +865,28 @@ export function fusion(liste) {
 export function poser(liste, x, z, rot, dest, y = 0) {
   for (const g of liste) { if (rot) tournerY(g, rot); deplacer(g, x, y, z); dest.push(g); }
 }
+// Des morceaux d'une géométrie indexée, montrés ou cachés un à un sans appel de dessin de plus (mission 4 : le parvis du chai
+// rangé, le décor de la fête installé meuble par meuble, le matériel du comité des fêtes pièce par pièce) : caché, un morceau
+// a tous ses indices sur un même sommet (des triangles vides) ; seule sa plage repart à la carte graphique (addUpdateRange).
+// geo : indexée ; offs : où commence chaque morceau dans l'index (offs[k] à offs[k + 1]) ; vu : montrés au départ.
+export class Plages {
+  constructor(geo, offs, vu = true) {
+    this.geo = geo; this.offs = offs; this.n = offs.length - 1; this.orig = geo.index.array.slice(); this.vu = new Array(this.n).fill(true); this.nVu = this.n;
+    if (!vu) for (let k = 0; k < this.n; k++) this.voir(k, false);
+  }
+  voir(k, vu) {
+    if (this.vu[k] === vu) return;
+    this.vu[k] = vu; this.nVu += vu ? 1 : -1;
+    const ix = this.geo.index, a = ix.array, i0 = this.offs[k], n = this.offs[k + 1] - i0;
+    if (!n) return;
+    if (vu) a.set(this.orig.subarray(i0, i0 + n), i0); else a.fill(this.orig[i0], i0, i0 + n);
+    ix.addUpdateRange(i0, n); ix.needsUpdate = true;
+  }
+  tout(vu) { for (let k = 0; k < this.n; k++) this.voir(k, vu); }
+}
+// une liste de listes de géométries (non indexées) fusionnée, indexée et compactée, avec ses plages (un morceau par liste)
+export function geoPlages(listes) {
+  const L = [], offs = [0];
+  for (const l of listes) { let n = 0; for (const g of l) { n += g.attributes.position.count; L.push(g); } offs.push(offs[offs.length - 1] + n); }
+  return { geo: compacter(indexer(fusion(L), true)), offs };
+}

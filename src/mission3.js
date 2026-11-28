@@ -157,6 +157,8 @@ export class Habillage {
     if (this.livre) return this.decharge ? { lieu: L.maison, nom: 'Maison' } : null;
     if (this.echantillon === 'aucun') return { lieu: this.j.carton, nom: 'Le chai' };
     if (this.echantillon === 'pris') return { lieu: L.arrets.labo, nom: 'Labo d\'œnologie' };
+    // (le bulletin arrivé : Viticode, sur le téléphone, d'abord ; pas de balise tant que la fiche et le BAT ne sont pas faits)
+    if (this.bulletin && this.bat !== 'ok') return null;
     // l'atteler : la balise devant le timon (la conduite assistée s'y arrête, alignée)
     if (!this.attelee) return { lieu: R.approche, nom: 'Remorque du Clos' };
     if (this.bat !== 'ok') return null;
@@ -198,7 +200,12 @@ export class Habillage {
     const nuit = this.nuit;
     if (nuit) return O.nuit[nuit];
     if (this.sms) return this.attelee ? O.chai : this.enTracteur ? O.reprendre : O.reprendreTracteur;
-    if (this.livre) return this.decharge ? O.attente : O.dechargement;
+    // (l'habillage fini avant la fermeture de l'imprimerie : le message arrive le jour même, vers l'heure dite ; sinon, demain)
+    if (this.livre) {
+      if (!this.decharge) return O.dechargement;
+      const fin = this.minDecharge + HABILLER, finJour = Math.floor(this.minDecharge / 1440) * 1440 + HORAIRES.imprimerie[1];
+      return fin <= finJour && this.j.minutes < fin + 60 ? O.attenteJour(`${Math.floor((fin % 1440) / 60)} h`) : O.attente;
+    }
     if (this.echantillon === 'aucun') return O.echantillon;
     if (this.echantillon === 'pris') return O.labo;
     // le bulletin arrivé : Viticode d'abord (on est sur le téléphone) ; sinon, la remorque
