@@ -288,6 +288,11 @@ export class Fete {
   }
   lacher() { const j = this.J.joueur; if (j.porte === this.poignee) j.porte = null; this.poignee.removeFromParent(); this.roule = null; }
   get nRanges() { return this.rangement ? this.rangement.j.size : 0; }
+  // notre part faite (la cour rangée de notre côté, ou nos trois tables posées) : il ne reste que celle de Marc
+  get notrePartFaite() {
+    const R = this.rangement, I = this.installation;
+    return (!!R && !R.fini && R.j.size >= J_OBJETS.length && !this.roule) || (!!I && !I.fini && I.j.length >= J_MEUBLES.length && !this.tient);
+  }
 
   /* ------------------------------------------------------------ l'installation, au retour de la mairie */
   // fin : tout est posé. Marc sort du chai ; le joueur est descendu du tracteur (main.js)
@@ -425,8 +430,12 @@ export class Fete {
     const h = this.c.monde.halleChai.visible && this.coinP.nVu > 0;
     if (this.coin.visible !== h) this.coin.visible = h;
     if (this.roule) this.suivre();
-    // (Marc et l'agent municipal pressent le pas : un supplément de leurs gestes)
-    if (this.marcVite) { const f = this.c.marc(); if (f.etat === 'range' && f.gestes.actif) f.gestes.update(dt * this.marcVite, t); }
+    // (Marc et l'agent municipal pressent le pas : un supplément de leurs gestes ; notre part faite, Marc presse encore le
+    // pas, et plus encore quand on ne le regarde pas : on n'attend pas à le regarder finir)
+    if (this.marcVite) {
+      const f = this.c.marc();
+      if (f.etat === 'range' && f.gestes.actif) f.gestes.update(dt * (this.marcVite + (this.notrePartFaite ? (this.vu(f.p.pos.x, f.p.pos.z) ? 2.2 : 6) : 0)), t);
+    }
     if (this.agentVite) { const a = this.c.agent(); if (a && a.etat === 'range' && a.gestes.actif) a.gestes.update(dt * this.agentVite, t); }
     // le reste du parvis, rangé par Marc pendant qu'on va à la mairie : quand on ne le regarde pas
     if (this.reste) {
