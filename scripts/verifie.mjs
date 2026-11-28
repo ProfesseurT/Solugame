@@ -62,6 +62,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'portes', '1280x800', 'portes']).then(r => ({ ...r, nom: 'mission 4, les portes ouvertes (de bout en bout)' })),
   lancer(['scripts/essai.mjs', 'portesordi', '1280x800', 'portesordi']).then(r => ({ ...r, nom: 'mission 4 : l\'ordinateur (Vitisoft, Brevo, le courrier, la caisse, les statistiques)' })),
   lancer(['scripts/essai.mjs', 'visiteurs', '1280x800', 'visiteurs']).then(r => ({ ...r, nom: 'mission 4 : les visiteurs (la cour, la file de la caisse, la dégustation)' })),
+  lancer(['scripts/essai.mjs', 'livraisons', '1280x800', 'livraisons']).then(r => ({ ...r, nom: 'le bureau au fil des jours ; mission 4 : les livraisons du jour des invitations (le château, ses flyers et son affiche)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);

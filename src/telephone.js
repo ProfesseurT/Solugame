@@ -8,6 +8,7 @@ import { son } from './audio.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe } from './outils.js';
+import { JOURNEES as JX } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js)
 
 export const ICONES = {
   bureau: '<svg viewBox="0 0 24 24"><path d="M9 7V5.5h6V7" fill="none" stroke="#fff" stroke-width="2"/><rect x="3" y="7" width="18" height="12" rx="2.5" fill="#fff"/><rect x="3" y="11.5" width="18" height="1.6" fill="#8e2a3b" opacity=".35"/></svg>',
@@ -299,6 +300,7 @@ export class Telephone {
   // Ma journée : les 3 rappels, avec l'action du moment pour chacun ; le bureau appelle les clients de 8 h à 20 h (outils.js :
   // appelPossible) : avant, après, le bouton dit pourquoi et quand rappeler
   bureau() {
+    if (this.jeu.journees && this.jeu.journees.actif) return this.bureauJours(); // (la tournée derrière nous : journees.js)
     const m = this.jeu.mission, e = m.etape, appel = appelPossible(this.jeu.minutes), tot = heureDe(this.jeu.minutes) < 12 * 60;
     const lignes = m.clients.map(c => {
       let tag = `<span class="tag ${c.tagC}">${esc(m.tagDe(c))}</span>`, bt;
@@ -334,6 +336,47 @@ export class Telephone {
       <p class="ap-h">Règlement en retard</p>${reglement}
       <p class="ap-h">Prospect</p>${prospect}${RR ? RR.rubrique() : ''}</div>`;
   }
+  // Ma journée, les jours d'après la tournée (journees.js ; Teddy, 28/11/2026 : « les tâches de la mission 1 doivent être
+  // validées, et même d'autres fictives entre temps ; interactif dans la vie de tous les jours ») : en haut, ce qui presse
+  // (le bon de livraison, ce qui est à charger, la tournée prête, un restaurateur à rappeler) ; aujourd'hui, les livraisons
+  // du jour (le jour des invitations : l'appel, la commande, la signature, comme à la tournée), ce qui s'est fait depuis ce
+  // matin, ou la consigne du jour ; les restaurateurs rencontrés ; ce qui a été fait, jour par jour (la tournée validée,
+  // datée ; les jours suivants)
+  bureauJours() {
+    const J = this.jeu.journees, m = this.jeu.mission, D = J.duJour, appel = appelPossible(this.jeu.minutes), tot = heureDe(this.jeu.minutes) < 12 * 60, auj = J.jour;
+    const ligneFait = x => `<div class="rappel"><span class="av" style="background:${x.coul}">${esc(x.ini)}</span><div class="rq"><b>${esc(x.nom)} · ${esc(x.lieu)}</b><span>${esc(x.txt)}</span><div class="rl"><span class="tag ok">${esc(x.tag)}</span>${x.jour === auj && x.h ? `<span class="ap-note">${Math.floor(x.h / 60)} h ${String(x.h % 60).padStart(2, '0')}</span>` : ''}</div></div></div>`;
+    // les livraisons du jour : chaque client, avec l'action du moment (appeler, préparer la commande) ou où il en est
+    const livraisons = D ? m.clients.map(c => {
+      let tag = `<span class="tag ${c.tagC}">${esc(c.tag)}</span>`, bt = '';
+      if (c.statut === 'a_traiter' && !appel) { tag = `<span class="tag decroche">${tot ? 'Trop tôt pour appeler' : 'Trop tard pour appeler'}</span>`; bt = `<button class="ap-bt" disabled>${tot ? 'Dès 8 h' : 'Demain, 8 h'}</button>`; }
+      else if (c.statut === 'a_traiter') bt = `<button class="ap-bt plein" data-a="rappel:${c.id}"${m.appelEnCours ? ' disabled' : ''}>${esc(c.action)}</button>`;
+      else if (c.statut === 'commande') bt = `<button class="ap-bt plein" data-a="cmd:${c.id}">Préparer la commande</button>`;
+      else if (c.statut !== 'signee' || c.tagC !== 'ok') { const [k, t] = STATUTS[c.statut]; tag = `<span class="tag ${k}">${t}</span>`; }
+      return `<div class="rappel"><span class="av" style="background:${c.coul}">${c.ini}</span><div class="rq"><b>${esc(c.nom)} · ${esc(c.lieu)}</b><span>${esc(c.note)}</span><div class="rl">${tag}${bt}</div></div></div>`;
+    }).join('') : '';
+    const faits = J.faits(), duJour = faits.filter(x => x.jour === auj), avant = faits.filter(x => x.jour !== auj);
+    let carte = '';
+    const prets = D ? m.arretsPrets.length : 0, aCharger = D ? m.aCharger.length : 0;
+    if (m.attenteBL && m.blPret) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Livraison en cours</p><b>${esc(m.client(m.attenteBL).nom)}</b><button class="ap-bt plein" data-a="bl">Faire signer le bon de livraison</button></div>`;
+    else if (aCharger) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Commande${aCharger > 1 ? 's' : ''} signée${aCharger > 1 ? 's' : ''}</p><b>${aCharger} à charger au chai</b></div>`;
+    else if (m.etape === 'journee' && prets) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Tournée du jour</p><b>${prets} arrêt${prets > 1 ? 's' : ''} prêt${prets > 1 ? 's' : ''}</b><button class="ap-bt plein" data-a="ouvrir:tournee">Voir la tournée</button></div>`;
+    const RR = this.jeu.restos;
+    if (!carte && RR) carte = RR.carte();
+    // les compteurs du matin : rappels du jour, livraisons qui restent, règlements reçus aujourd'hui
+    const rappels = D ? m.compter('a_traiter') + m.compter('proposee') : 0, aLivrer = D ? m.clients.filter(c => !m.fait(c)).length : 0, regles = duJour.filter(x => x.tag === 'Réglée').length;
+    const consigne = D ? '' : J.consigne;
+    // ce qui a été fait, jour par jour (hier, avant-hier...), du plus récent au plus ancien
+    let fait = '', jourVu = null;
+    for (const x of avant) {
+      if (x.jour !== jourVu) { jourVu = x.jour; fait += `<p class="ap-note">${x.jour === auj - 1 ? 'Hier, ' : ''}${esc(dateJeu(x.jour))}</p>`; }
+      fait += ligneFait(x);
+    }
+    return this.entete('Le bureau', 'bureau') + this.onglets('bureau') + `<div class="ap-corps">${carte}
+      <p class="ap-sur">Ma journée · ${esc(dateJeu(auj))}</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(J.resume)}</p>
+      <div class="tuiles"><div class="tu ${rappels ? 'rouge' : 'bleu'}"><b>${rappels}</b>Rappel${rappels > 1 ? 's' : ''} du jour</div><div class="tu bleu"><b>${aLivrer}</b>Livraison${aLivrer > 1 ? 's' : ''} à faire</div><div class="tu bleu"><b>${regles}</b>Règlement${regles > 1 ? 's' : ''} reçu${regles > 1 ? 's' : ''}</div></div>
+      <p class="ap-h">Aujourd'hui</p>${consigne ? `<p class="consigne">${esc(consigne)}</p>` : ''}${livraisons}${duJour.map(ligneFait).join('')}${!consigne && !livraisons && !duJour.length ? `<p class="ap-note">${esc(JX.rienAujourdhui)}</p>` : ''}
+      ${RR ? RR.rubrique() : ''}${fait ? `<p class="ap-h">Fait</p>${fait}` : ''}</div>`;
+  }
   // Commandes : le formulaire du client en cours, la confirmation d'envoi, ou la liste
   commande() {
     const m = this.jeu.mission, c = m.client(this.client);
@@ -355,15 +398,19 @@ export class Telephone {
       <div class="fc-ok"><span class="roue petite"></span><b>Commande ${c.numero} envoyée</b></div>
       <p class="ap-txt">${esc(BUREAU.envoi(c))}</p><span class="tag decroche">Signature en attente</span>
       <button class="ap-bt plein large" data-a="ouvrir:bureau">Retour à Ma journée</button></div>`;
-    // une commande n'existe qu'à partir de l'appel (ou de la réponse au message) : elle se prépare pendant
-    const lignes = m.clients.filter(x => !['a_traiter', 'proposee'].includes(x.statut)).map(x => {
+    // une commande n'existe qu'à partir de l'appel (ou de la réponse au message) : elle se prépare pendant ; les jours d'après
+    // la tournée, seulement celles du jour (journees.js)
+    const JJ = this.jeu.journees, duJour = !(JJ && JJ.actif && !JJ.duJour);
+    const lignes = m.clients.filter(x => duJour && !['a_traiter', 'proposee'].includes(x.statut)).map(x => {
       const [k, t] = STATUTS[x.statut];
       const act = x.statut === 'commande' ? `<button class="ap-bt plein" data-a="cmd:${x.id}">Préparer</button>` : `<span class="tag ${k}">${t}</span>`;
       const qte = x.statut === 'commande' ? 'Quantité à saisir' : `${x.cartons} cartons`;
       return `<div class="arret"><span class="num" style="background:${x.coul}">${x.ini}</span><div class="rq"><b>${x.numero} · ${esc(x.nom)}</b><span>${qte} · ${esc(x.produit)}</span></div>${act}</div>`;
     }).join('');
-    const resto = this.jeu.restos ? this.jeu.restos.lignesCommandes() : ''; // (les restaurateurs du coin)
-    return tete + `<div class="ap-corps"><p class="ap-sur">Commandes du jour</p>${lignes || resto ? lignes + resto : `<p class="ap-txt">${esc(BUREAU.aucuneCommande)}</p>`}${m.clients.some(x => x.statut === 'signee') || (resto && this.jeu.restos.signees.length) ? `<p class="ap-note">${esc(BUREAU.signee)}</p>` : ''}</div>`;
+    let resto = this.jeu.restos ? this.jeu.restos.lignesCommandes() : ''; // (les restaurateurs du coin)
+    // (les jours d'après la tournée, sans livraisons à faire : les commandes du jour faites sans nous, journees.js)
+    if (!duJour) resto = JJ.commandes().map(x => `<div class="arret"><span class="num" style="background:${x.coul}">${esc(x.ini)}</span><div class="rq"><b>${x.numero} · ${esc(x.nom)}</b><span>${x.cartons} cartons · ${esc(x.produit)}</span></div><span class="tag ok">${esc(x.tag)}</span></div>`).join('') + resto;
+    return tete + `<div class="ap-corps"><p class="ap-sur">Commandes du jour</p>${lignes || resto ? lignes + resto : `<p class="ap-txt">${esc(BUREAU.aucuneCommande)}</p>`}${(duJour && m.clients.some(x => x.statut === 'signee')) || (resto && this.jeu.restos.signees.length) ? `<p class="ap-note">${esc(BUREAU.signee)}</p>` : ''}</div>`;
   }
   message() {
     const c = this.jeu.mission.client(this.client);
@@ -377,10 +424,13 @@ export class Telephone {
   tournee() {
     const m = this.jeu.mission, e = m.etape, libre = ['journee', 'livraisons'].includes(e) && !m.attenteBL && !m.attenteCheque;
     const tete = this.entete('Tournée', 'bureau', 'ouvrir:bureau') + this.onglets('tournee'), nuit = m.fermes;
+    // (les jours d'après la tournée, sans livraison ce jour-là : journees.js)
+    const JJ = this.jeu.journees;
+    if (JJ && JJ.actif && !JJ.duJour) return tete + `<div class="ap-corps"><p class="ap-sur">Tournée du jour</p><p class="ap-txt">${esc(JX.tourneeVide)}</p></div>`;
     const prets = m.arretsPrets, courant = m.arretCourant;
     const arrets = m.arrets.map((c, i) => {
       const id = c.id, g = m.genre(c), fait = m.fait(c), pret = m.pret(c), dansTour = e === 'livraisons' && m.tour.includes(id);
-      const quoi = g === 'cheque' ? `Récupérer le chèque de la facture ${c.facture} (${eur(c.ttc)})` : g === 'prospect' ? 'Prospect : passer le voir, lui faire goûter le rouge' : `Livrer ${c.cartons || c.demande} cartons, faire signer le bon de livraison`;
+      const quoi = g === 'cheque' ? `Récupérer le chèque de la facture ${c.facture} (${eur(c.ttc)})` : g === 'prospect' ? 'Prospect : passer le voir, lui faire goûter le rouge' : c.quoi || `Livrer ${c.cartons || c.demande} cartons, faire signer le bon de livraison`;
       let etat;
       if (fait) etat = `<span class="tag ok">${g === 'cheque' ? 'Récupéré' : g === 'prospect' ? 'Rencontré' : 'Livré'}</span>`;
       else if (id === courant) etat = '<span class="tag jour">En cours</span>';

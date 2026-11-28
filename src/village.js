@@ -21,8 +21,10 @@ import { Pieton, Passant } from './pieton.js';
 import { ROUTE, CHATEAU, DEMI, sol } from './relief.js';
 import { VILLAGE } from './textes.js';
 import { hasard, angle, versAngle, borne } from './outils.js';
+import { lisse } from './outils.js';
 
 const LIBRE = { resoudre: () => false, rangs: () => false }; // le serveur suit l'allée de sa terrasse
+const RANGE = 3.0; // m : de combien une voiture se range sur le bas-côté, au stop d'en bas
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const PORTE_PLATEAU = [0, 1.0, 0.34]; // le plateau du serveur, devant lui (repère du personnage, en mètres)
 
@@ -71,6 +73,7 @@ class VoitureTour {
     this.mesh = mesh; this.C = chemin; this.s = s; this.v = 0; this.a = 0; this.arret = 0; this.klaxon = false;
     this.attente = 0; this.detresse = 0; this.x = 0; this.y = 0; this.z = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.feux = mesh.userData.feux || null; mesh.rotation.order = 'YXZ'; this.conducteur = null; this.cri = null;
+    this.range = 0; // garée sur le bas-côté au stop d'en bas, de 0 à 1 (elle laisse passer qui descend ou monte derrière elle)
     this.poser();
   }
   // un véhicule (ou le personnage) la touche : elle s'arrête, feux de détresse
@@ -80,8 +83,12 @@ class VoitureTour {
     this.x = C.X[i] + (C.X[i + 1] - C.X[i]) * f; this.z = C.Z[i] + (C.Z[i + 1] - C.Z[i]) * f; this.y = C.Y[i] + (C.Y[i + 1] - C.Y[i]) * f;
     const a = Math.max(0, i - 2), b = Math.min(C.n - 1, i + 3), hx = C.X[b] - C.X[a], hz = C.Z[b] - C.Z[a], l = Math.hypot(hx, hz) || 1;
     this.ax = hx / l; this.az = hz / l; this.h = Math.atan2(this.ax, this.az);
+    // (au stop d'en bas, elle se range sur le bas-côté, à sa droite : qui la suit ne l'attend pas ; la conduite assistée
+    // du joueur descend du château, pilote.js)
+    let lacet = 0;
+    if (this.range > 0) { const k = lisse(this.range) * RANGE; this.x -= this.az * k; this.z += this.ax * k; this.y = sol(this.x, this.z); lacet = -0.32 * Math.sin(Math.PI * this.range); }
     this.mesh.position.set(this.x, this.y, this.z);
-    this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h, 0);
+    this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h + lacet, 0);
   }
   // devant elle (dans sa file, 18 m) : l'écart libre jusqu'à ce qui la gêne (un véhicule : on s'arrête plus loin)
   ecart(liste, libre) {
@@ -98,7 +105,10 @@ class VoitureTour {
     if (dt <= 0) return false;
     const C = this.C, i = Math.min(C.n - 1, Math.floor(this.s));
     let libre = this.ecart(autres, this.ecart(gens, this.ecart(obstacles, 1e9)));
-    libre = Math.min(libre, C.L - 0.8 - this.s); // le stop, en bas
+    // le stop, en bas ; une autre déjà rangée au stop : on se range 7 m avant elle
+    let stop = C.L;
+    for (let k = 0; k < autres.length; k++) { const o = autres[k]; if (o !== this && o.C && o.range > 0.2 && o.s > this.s) stop = Math.min(stop, o.s - 7); }
+    libre = Math.min(libre, stop - 0.8 - this.s);
     // vitesse voulue : celle du chemin (en anticipant les lacets), l'écart, l'arrêt après un choc
     let cible = C.V[i];
     for (let k = 4; k <= 28; k += 4) { const j = Math.min(C.n - 1, i + k); cible = Math.min(cible, Math.sqrt(C.V[j] * C.V[j] + 5 * k)); }
@@ -113,10 +123,11 @@ class VoitureTour {
     this.s = Math.min(C.L, this.s + this.v * dt);
     // arrêtée devant quelque chose : elle klaxonne une fois
     let cri = false;
-    if (this.v < 0.3 && libre < 8 && C.L - this.s > 2) { this.arret += dt; if (this.arret > 1.3 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; }
-    this.attente = this.s >= C.L - 1.2 && this.v < 0.1 ? this.attente + dt : 0;
+    if (this.v < 0.3 && libre < 8 && stop - this.s > 2) { this.arret += dt; if (this.arret > 1.3 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; }
+    this.attente = this.s >= stop - 1.2 && this.v < 0.1 ? this.attente + dt : 0;
+    this.range = borne(this.range + (this.attente > 0.6 ? dt : -dt) * 0.55, 0, 1);
     const ess = this.mesh.userData.essieux;
-    if (ess) { const r = this.v * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += r; }
+    if (ess) { const r = (this.v + (this.range > 0 && this.range < 1 ? 1.4 : 0)) * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += r; }
     this.poser();
     if (this.feux) {
       const on = (this.detresse > 0) && (performance.now() % 700 < 380);
@@ -263,7 +274,8 @@ export class Village {
     for (const v of this.voitures) {
       if (v.update(dt, c.obstacles, this.pos, this.voitures) && Math.hypot(v.x - c.ego.x, v.z - c.ego.z) < 50) klaxon(v);
       // en bas, au stop : elle remonte (une autre arrive du bourg) quand personne ne regarde
-      if (v.attente > 5 && !this.vu(v.x, v.z)) { v.s = 0; v.v = 4; v.attente = 0; v.poser(); }
+      // (pas sur qui entre dans la route du château : le départ libre)
+      if (v.attente > 5 && !this.vu(v.x, v.z) && Math.hypot(c.ego.x - v.C.X[0], c.ego.z - v.C.Z[0]) > 14) { v.s = 0; v.v = 4; v.attente = 0; v.range = 0; v.poser(); }
       const co = v.conducteur;
       if (co) {
         const pres = (v.x - cam.x) ** 2 + (v.z - cam.z) ** 2 < 6400;

@@ -47,7 +47,7 @@ export const OBJECTIFS = {
   tournee: 'Le bureau, écran Tournée : lancez la tournée, ou allez à un arrêt',
   signatures: 'Les clients signent leurs commandes sur leur téléphone',
   livrer: nom => `Tournée : livrez ${nom}`,
-  bl: nom => `Faites signer le bon de livraison à ${nom}`,
+  bl: nom => `Faites signer le bon de livraison à ${nom}`.replace(' à le ', ' au '), // (« au Bar Le Cep », « au Château des Tourelles »)
   cheque: nom => `Tournée : récupérez le chèque de ${nom}`,
   prospect: nom => `Tournée : passez voir ${nom}, aux Grands Champs`,
   deguster: nom => `Faites goûter le rouge : servez un verre à ${nom}`,
@@ -1612,4 +1612,124 @@ export const GUIDE_VEHICULE = {
   // dit une fois par étape : à pied, loin de lui ; ou en montant dans un autre
   pied: (quoi, raison) => [{ qui: '', txt: `Il me faut ${quoi} : ${raison}.` }],
   mauvais: (quoi, raison) => [{ qui: '', txt: `Pas celui-là : il me faut ${quoi}. ${raison[0].toUpperCase() + raison.slice(1)}.` }],
+};
+
+/* ---------------------------------------------------------------- le bureau, les jours d'après la tournée (journees.js)
+   La tournée derrière nous (mission.js : valider), Le bureau ne la relance plus : Ma journée montre ses tâches faites, datées
+   du jour où elle s'est finie, puis ce qui s'est fait les jours suivants (des rappels, des commandes signées et livrées, des
+   règlements reçus, une tâche planifiée : fictifs), chaque chose à son heure. Le jour des invitations des portes ouvertes
+   (mission 4), la campagne partie, les livraisons du jour (Teddy, 28/11/2026 : « après la mise en place de la stratégie
+   marketing, il faut livrer une cargaison au château là-haut, suite à une commande, donc ton bureau t'avertit que tu dois le
+   faire » ; « 2 livraisons de plus (3 en tout) avant d'aller dormir pour les portes ouvertes » ; « quand on arrive au
+   château, tu en profites pour distribuer un tas de flyers et une affiche au propriétaire afin d'annoncer les portes
+   ouvertes ») : la commande du château, signée en ligne ; celle de l'Épicerie du Bourg, signée en ligne ; le rappel promis à
+   la Cave du Pressoir (on appelle, on prépare la commande pendant l'appel, elle la signe, on la livre).
+   Ce que fait Le bureau, seulement ce que disent sa page et ses données (vitisoft.fr : fonctionnalites/le-bureau-application-
+   commerciale et src/data/bureau.ts, lues le 28/11/2026) : « il vous dit chaque jour qui rappeler, quoi proposer et qui doit
+   encore payer » ; Ma journée : chaque client à contacter, avec la raison (« rappel promis lundi, réassort de Noël, 6 cartons
+   attendus ») ; les occasions repérées dans vos ventes (un réachat de saison) ; l'argent qui rentre (reste à encaisser, qui
+   relancer) ; le fil du client (appels, notes, factures, commandes signées en ligne) ; tâches et travail d'équipe (qui fait
+   quoi, pour quand) ; la commande préparée pendant l'appel, signée sur le téléphone du client par un lien personnel, sans
+   compte, reprise dans Vitisoft sans ressaisie ; la tournée (les arrêts dans l'ordre : encaisser, livrer, faire signer). Ni
+   prix, ni date, ni « IA » dans ce qu'on dit du produit. Le château, son propriétaire, les commandes, leurs numéros et leurs
+   montants : fictifs (les vins et leurs prix : ceux de la tournée, CLIENTS). Les flyers et l'affiche : imprimés par
+   l'imprimerie Saint-Vincent (celle de l'habillage), arrivés au chai ce jour-là ; l'affiche porte la mention sanitaire de la
+   loi Évin (Code de la santé publique, L3323-4), comme les invitations. */
+export const JOURNEES = {
+  // les cinq tâches de la tournée, faites (d'après CLIENTS, RETARD, PROSPECT : les mêmes numéros, les mêmes montants)
+  tournee: {
+    commande: c => `Commande ${c.numero} signée en ligne : ${c.demande} carton${s(c.demande)} de ${c.produit}, livrée, bon de livraison ${c.bl} signé`,
+    cheque: r => `Facture ${r.facture} en retard : le chèque de ${eur(r.ttc)} récupéré à la tournée, le règlement saisi dans Vitisoft`,
+    prospect: 'Visite : a goûté la Cuvée du Clos, rouge, pour sa carte d\'hiver. À rappeler.',
+    tags: { commande: 'Livrée', cheque: 'Réglée', prospect: 'À rappeler' },
+  },
+  // les jours d'après, faits sans qu'on les voie faire (fictifs) : h, l'heure en minutes ; tag, ce que montre le fil
+  jours: {
+    traitement: [
+      { h: 8 * 60 + 50, ini: 'LT', coul: '#2f5d50', nom: 'Restaurant La Treille', lieu: 'Le Bourg', txt: 'Rappel passé : du blanc pour le réveillon. Commande C-1210, 2 cartons de Cuvée du Clos, blanc, signée en ligne', tag: 'Signée en ligne', cmd: { numero: 'C-1210', cartons: 2, produit: 'Cuvée du Clos, blanc' } },
+      { h: 9 * 60 + 15, ini: 'CP', coul: '#8e2a3b', nom: 'Cave du Pressoir', lieu: 'Le Bourg', txt: 'Facture F-2026-0127 réglée par virement : 410,40 €', tag: 'Réglée' },
+      { h: 16 * 60 + 30, ini: 'LT', coul: '#2f5d50', nom: 'Restaurant La Treille', lieu: 'Le Bourg', txt: 'Commande C-1210 livrée par Marc, bon de livraison BL-0415 signé', tag: 'Livrée', cmd: { numero: 'C-1210', cartons: 2, produit: 'Cuvée du Clos, blanc' } },
+    ],
+    habillage: [
+      { h: 9 * 60 + 40, ini: 'LC', coul: '#1f3b4d', nom: 'Bar Le Cep', lieu: 'Le Bourg', txt: 'Facture F-2026-0128 réglée par carte : 165,60 €', tag: 'Réglée' },
+      { h: 11 * 60 + 20, ini: 'LT', coul: '#2f5d50', nom: 'Restaurant La Treille', lieu: 'Le Bourg', txt: 'Facture F-2026-0129 réglée par virement : 192,24 €', tag: 'Réglée' },
+      { h: 15 * 60, ini: 'AM', coul: '#5a6b2f', nom: 'Auberge du Moulin', lieu: 'Les Grands Champs', txt: 'Prospection : le rappel planifié d\'ici quelques semaines, quand il refait sa carte', tag: 'Planifié' },
+    ],
+  },
+  // ce que le jeu dit dans Ma journée (une consigne : c'est le jeu qui parle, pas l'appli), selon le jour
+  consignes: {
+    traitement: 'Aujourd\'hui, le traitement d\'hiver : rien ne presse au bureau.',
+    habillage: 'Aujourd\'hui, l\'habillage du Clos 2025 : rien ne presse au bureau.',
+    invitations: 'Les invitations des portes ouvertes d\'abord : Vitisoft, sur l\'ordinateur du bureau du chai.',
+    portes: 'Les portes ouvertes se préparent : rien ne presse au bureau.',
+    fete: 'Aujourd\'hui, les portes ouvertes : le bureau attendra demain.',
+    libre: 'Rien de prévu au bureau aujourd\'hui.',
+  },
+  // le sous-titre de Ma journée
+  resume: {
+    rien: 'Pas de rappel aujourd\'hui.',
+    jour: (appels, liv) => `Aujourd'hui : ${liste([...(appels ? [`${appels} rappel${s(appels)}`] : []), `${liv} livraison${s(liv)}`])}.`,
+    fini: 'Les livraisons du jour sont faites.',
+  },
+  // le jour des invitations : les trois livraisons, dans l'ordre de la tournée (mission.js les mène comme celles de la
+  // tournée : le statut de départ, la quantité, les numéros) ; note : la raison, dans Ma journée (j : le jour de la semaine
+  // où la tournée a livré la cave)
+  livraisons: {
+    chateau: 'Château des Tourelles', proprio: 'Hugues Ravenel',
+    flyersFait: '. Les flyers et l\'affiche des portes ouvertes, donnés au propriétaire', // (le fait, les jours d'après)
+    clients: [
+      { id: 'epicerie', ini: 'EB', coul: '#2f4a6b', nom: 'Épicerie du Bourg', du: 'l\'Épicerie du Bourg', de: 'de l\'Épicerie du Bourg', lieu: 'Le Bourg', fem: true, statut: 'signee',
+        note: 'Commande de Noël signée en ligne : du crémant pour ses paniers garnis', tag: 'Signée en ligne', tagC: 'ok',
+        produit: 'Crémant du Clos', demande: 2, pu: 11.5, numero: 'C-1211', bl: 'BL-0416', facture: 'F-2026-0131',
+        arrivee: salut => [{ qui: 'Épicerie du Bourg', txt: `${salut} ! Le crémant de mes paniers de Noël. Et la facture, cette fois, je la règle à temps, promis !` }] },
+      { id: 'cave', ini: 'CP', coul: '#8e2a3b', nom: 'Cave du Pressoir', du: 'la Cave du Pressoir', de: 'de la Cave du Pressoir', lieu: 'Le Bourg', fem: true, statut: 'a_traiter',
+        mode: 'appel', action: 'Appeler', note: j => `Rappel promis : réassort de Noël, 6 cartons de rouge livrés ${j}`, tag: 'Rappel promis', tagC: 'jour',
+        produit: 'Cuvée du Clos, rouge', demande: 3, pu: 9.5, numero: 'C-1213', bl: 'BL-0418', facture: 'F-2026-0133',
+        appel: [
+          { qui: 'Cave du Pressoir', txt: 'Allô ? Vous tombez bien : votre rouge part comme des petits pains, il ne m\'en reste presque plus pour Noël.' },
+          { qui: 'Vous', txt: 'Je vous prépare la commande pendant qu\'on parle. Combien ?' },
+          { qui: 'Cave du Pressoir', txt: 'Trois cartons. Envoyez-la-moi, je la signe sur mon téléphone.' },
+        ],
+        arrivee: [{ qui: 'Cave du Pressoir', txt: 'Ah, mon rouge ! Juste à temps : il m\'en restait deux bouteilles en rayon.' }] },
+      { id: 'chateau', ini: 'CT', coul: '#5b4a7a', nom: 'Château des Tourelles', du: 'le Château des Tourelles', de: 'du Château des Tourelles', lieu: 'Le château', statut: 'signee',
+        note: 'Commande signée en ligne : le crémant de sa réception de Noël. Le propriétaire veut bien annoncer vos portes ouvertes à ses visiteurs', tag: 'Signée en ligne', tagC: 'ok',
+        produit: 'Crémant du Clos', demande: 6, pu: 11.5, numero: 'C-1212', bl: 'BL-0417', facture: 'F-2026-0132',
+        quoi: 'Livrer 6 cartons, faire signer le bon de livraison ; donner les flyers et l\'affiche des portes ouvertes',
+        arrivee: salut => [{ qui: 'Hugues Ravenel', txt: `${salut} ! Le crémant de notre réception. Posez les cartons devant le châtelet, je signe le bon.` }] },
+    ],
+  },
+  notifs: { chateau: c => `${c.nom} : commande ${c.numero} signée en ligne, à livrer aujourd'hui.` },
+  dialogues: {
+    campagne: [{ qui: '', txt: 'Email, SMS, courrier, relances : la campagne est partie.' }],
+    // le bureau avertit (la notification) : la commande du château, les deux autres livraisons, d'où viennent les flyers
+    chateau: [
+      { qui: '', txt: 'Le téléphone vibre : le bureau. Le château, là-haut, a signé une commande de crémant pour sa réception de Noël.' },
+      { qui: '', txt: 'Trois livraisons avant d\'aller dormir : le château, l\'Épicerie du Bourg, et la Cave du Pressoir, à rappeler d\'abord, dans Le bureau.' },
+      { qui: '', txt: 'Sur la palette du chai, avec les cartons du château : les flyers et l\'affiche des portes ouvertes, arrivés ce matin de l\'imprimerie Saint-Vincent.' },
+    ],
+    livre: c => [{ qui: '', txt: `Bon de livraison ${c.bl} signé par ${c.du}.` }],
+    // au château, le bon signé : les flyers, puis l'affiche (le propriétaire les pose lui-même)
+    flyers: dateJ => [
+      { qui: 'Vous', txt: `Et voici des flyers et une affiche : nos portes ouvertes de Noël, ${dateJ}, au domaine.` },
+      { qui: 'Hugues Ravenel', txt: 'Donnez ! Les flyers à l\'accueil des visites : nos visiteurs les prendront en passant.' },
+    ],
+    affiche: [{ qui: 'Hugues Ravenel', txt: 'Et l\'affiche sur le mur, à côté du châtelet : tout le monde passe devant. Je viendrai goûter votre Clos.' }],
+    fin: [{ qui: '', txt: 'Trois livraisons, et le château annonce les portes ouvertes. Rentrez dormir : une semaine passe.' }],
+  },
+  objectifs: {
+    attente: 'La campagne est partie',
+    appel: c => `Le bureau, Ma journée : appelez ${c.du} (rappel promis)`,
+    commande: c => `Le bureau : préparez la commande ${c.de}`,
+  },
+  bannieres: {
+    flyers: ['Château des Tourelles', 'Les portes ouvertes affichées'],
+    fin: ['Trois livraisons', 'Le château annonce les portes ouvertes'],
+  },
+  // le pense-bête de l'ordinateur (pc.js), ce jour-là
+  penseBete: { titre: 'Les livraisons du jour', appel: 'Rappeler la Cave du Pressoir', livrer: c => `Livrer ${c.du}`, flyers: 'Les flyers et l\'affiche au château' },
+  // l'écran Tournée, un jour sans livraison ; Ma journée, rien encore aujourd'hui
+  tourneeVide: 'Pas de tournée aujourd\'hui : rien à livrer.',
+  rienAujourdhui: 'Rien d\'autre pour l\'instant.',
+  // l'affiche des portes ouvertes (main.js la peint, avec la date du jour J)
+  affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: 'DOMAINE DU CLOS LIBRE', heures: 'de 10 h à 18 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Visite du chai', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
 };

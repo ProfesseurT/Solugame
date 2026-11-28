@@ -2124,7 +2124,11 @@ if (scenario === 'portes') {
       Q.envoyerCourrier(); CL.step(5);
       log.push(['le courrier parti : les relances, dans Brevo', Q.etape === 'relances' && J.appliPC() === 'brevo']);
       Q.activerRelances(); CL.step(10);
-      log.push([`tout est parti : rentrer dormir, une semaine passe (objectif : ${T.obj()})`, Q.invitationsParties && Q.etape === 'semaine' && T.obj().includes('semaine') && Q.cible === L.maison]);
+      // (les livraisons du jour des invitations : le banc livraisons les joue ; ici, faites d'un coup, sans attendre que le
+      // bureau avertisse : la suite du banc garde son heure, la circulation du bourg aussi)
+      log.push([`la campagne partie : les livraisons du jour, avant d'aller dormir (objectif : ${T.obj()})`, Q.invitationsParties && Q.etape === 'livraisons' && T.obj().includes('campagne est partie')]);
+      Q.livrerTout();
+      log.push([`livrées : rentrer dormir, une semaine passe (objectif : ${Q.objectif})`, Q.livre && Q.etape === 'semaine' && Q.objectif.includes('semaine') && Q.cible === L.maison && CL.affiche.visible]);
       J.pc.lever(); CL.step(60);
       log.push(['levé du portable, sorti du bureau', !J.pc.ouvert && T.sortirBureau()]);
       log.push(['la partie s\'enregistre (la mission 4, la campagne envoyée)', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'semaine' && P.etat.campagne.relances && P.etat.jourJ === 11; })()]);
@@ -2360,6 +2364,269 @@ if (scenario === 'portes') {
   // ce que coûte la mission : la cour installée, de jour, des deux côtés
   const mesures = await ev(() => { CL.teleporter(-88.6, -45.5, -0.9); CL.step(30); const a = CL.bench(120); CL.monde.decorPortes.decor.visible = false; const b = CL.bench(120); CL.monde.decorPortes.decor.visible = true; return [a, b]; });
   console.log('la cour installée : ' + mesures[0] + '\nsans le décor : ' + mesures[1]);
+}
+
+if (scenario === 'livraisons') {
+  // Le bureau au fil des jours et les livraisons du jour des invitations (journees.js ; Teddy, 28/11/2026). D'abord le
+  // bureau cohérent : la mission 2 lancée depuis l'accueil sans avoir joué la 1 (ses tâches validées, datées du mardi, aucun
+  // bouton d'appel de la tournée ; les clients de la tournée rentrés chez eux), ce qui arrive dans la journée à son heure,
+  // Commandes et Tournée sans rien de la tournée ; la mission 3 (hier : la journée de traitement) ; la mission 4. Puis le
+  // jour des invitations : la campagne partie (l'API de mission4.js), le bureau avertit d'une commande du château (la
+  // notification, la palette du chai, les flyers sur la pile du château) ; l'appel de la Cave du Pressoir (la commande
+  // préparée pendant l'appel, signée en ligne) ; le pense-bête de l'ordinateur ; la nuit, dormir ne fait pas passer la
+  // semaine (le matin, le bureau dit ce qui reste) ; la partie enregistrée, la page rechargée, « Continuer » ; le chargement
+  // au chai ; la tournée lancée ; l'épicerie et la cave livrées ; le château en conduite assistée par sa route (sur sa
+  // file, sans choc) ; le bon de livraison, les flyers et l'affiche donnés, posés par le propriétaire, visibles ; la
+  // semaine ; repartir du château (la conduite assistée fait demi-tour dans l'allée) ; dormir : la veille, Ma journée garde
+  // les trois livraisons ; ce que ça coûte.
+  const pre = () => {
+    const q = s => document.querySelector(s), J = CL.jeu, L = J.lieux, T = J.tel;
+    window.B5 = {
+      q, obj: () => q('#objectif')?.textContent || '', dit: () => [J.hud.ligne, ...J.hud.file].filter(Boolean).map(l => l.txt).join(' '),
+      app: () => q('#app').textContent,
+      clic: s => { const e = q(s); if (!e) throw new Error('absent : ' + s + ' (appli ' + T.app + ', étape ' + CL.mission.etape + ')'); if (e.disabled) throw new Error('désactivé : ' + s); e.click(); },
+      saisir: n => { for (let i = 0; i < n; i++) B5.clic('[data-a="qte:1"]'); B5.clic('[data-a="signer"]'); },
+      geste: () => { for (let n = 0; n < 6000 && J.gestes.actif; n++) CL.step(1); CL.step(5); },
+      silence: () => { J.hud.vider(); for (let n = 0; n < 1200 && J.hud.parle; n++) CL.step(1); },
+      monterDans: genre => CL.remonter(genre),
+      descendre: () => { if (J.auVolant) { CL.ctrl.ky = 1; for (let k = 0; k < 300 && Math.abs(CL.tr.v) > 0.3; k++) CL.step(1); CL.ctrl.ky = 0; CL.agir(); CL.finirGeste(); CL.step(3); } },
+      // conduite assistée au doigt jusqu'à ce que but() soit vrai : durée, chocs, l'écart à la file
+      rouler(but, max = 60 * 200) {
+        const C = CL.ctrl; let t = 0, chocs = 0, ou = '', arret = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max && !but(); k++) {
+          CL.step(1); t += 1 / 60;
+          if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
+          if (arret > 25) break;
+        }
+        C.id = null;
+        return { t: Math.round(t), chocs: chocs + ou, ok: but() && !chocs, x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1) };
+      },
+      livrer: id => { const a = L.arrets[id]; CL.teleporter(a.x + 3, a.z, -Math.PI / 2); CL.step(30); CL.finirGeste(4000); CL.step(10); T.encre = 200; if (!q('#bt-livrer')) throw new Error('pas de bon de livraison chez ' + id + ' : ' + JSON.stringify({ app: T.app, bl: CL.mission.blPret, att: CL.mission.attenteBL, st: CL.mission.client(id).statut, h: J.heureTxt, dit: B5.dit() })); q('#bt-livrer').disabled = false; B5.clic('#bt-livrer'); CL.step(10); CL.finirGeste(3000); CL.step(5); },
+      auChai: () => { CL.teleporter(-83.4, -47.4, 2.83); CL.step(30); B5.geste(); },
+      heure: (j, h, m = 0) => { J.minutes = j * 1440 + h * 60 + m; CL.step(2); },
+      vu: e => [...document.querySelectorAll('#etiquettes .etiquette')].some(x => !x.hidden && x.textContent.includes(e)),
+    };
+  };
+  await ev(pre);
+  // le bureau cohérent, les missions 2, 3 et 4 lancées sans avoir joué la 1
+  let r = await ev(() => {
+    const { q, app, obj } = B5, J = CL.jeu, T = J.tel, m = CL.mission, L = J.lieux, log = [];
+    try {
+      CL.lancer('traitement'); CL.step(60 * 3);
+      T.ouvrir('bureau'); let a = app();
+      log.push([`mission 2, lancée de l'accueil : la tournée validée (« Hier, mardi 8 décembre », ses trois commandes, le chèque, le prospect), aucun bouton de la tournée`,
+        a.includes('Hier, mardi 8 décembre') && a.includes('Commande C-1194 signée en ligne') && a.includes('C-1196') && a.includes('Facture F-2026-0098') && a.includes('Auberge du Moulin') && !q('#app [data-a^="rappel:"]') && !q('#app [data-a="cheque"]') && !q('#app [data-a="prospect"]') && a.includes('le traitement d\'hiver')]);
+      log.push(['la tournée faite partout : les clients de la tournée rentrés chez eux, Vitisoft sans rien à faire', CL.clients.liste.filter(f => ['cave', 'bar', 'treille', 'epicerie', 'auberge'].includes(f.id)).every(f => f.etat === 'dedans' && !f.p.m.groupe.visible) && m.retardataire.statut === 'saisi' && m.drm === 'faite']);
+      T.fermer(); B5.heure(1, 10, 0); T.ouvrir('bureau'); a = app();
+      log.push(['10 h : ce qui s\'est fait ce matin arrive (La Treille rappelée, sa commande signée ; la Cave du Pressoir a réglé sa facture)', a.includes('Rappel passé : du blanc pour le réveillon') && a.includes('F-2026-0127 réglée par virement') && !a.includes('livrée par Marc')]);
+      T.action('ouvrir:commande');
+      log.push(['Commandes : rien de la tournée ; la commande de La Treille, signée ce matin', app().includes('C-1210') && app().includes('Signée en ligne') && !app().includes('C-1194')]);
+      T.action('ouvrir:tournee');
+      log.push(['Tournée : pas de tournée aujourd\'hui', app().includes('Pas de tournée aujourd\'hui') && !q('#app [data-a^="aller:"]')]);
+      T.action('ouvrir:bureau');
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('bureau-mission2');
+  r = await ev(() => {
+    const { q, app } = B5, J = CL.jeu, T = J.tel, log = [];
+    try {
+      T.fermer(); CL.versMission3(); CL.step(60 * 3);
+      B5.heure(2, 16, 0); T.ouvrir('bureau'); const a = app();
+      log.push(['mission 3 : hier, la journée de traitement (La Treille livrée par Marc) ; aujourd\'hui, deux règlements reçus et un rappel planifié ; avant-hier, la tournée', a.includes('Hier, mercredi 9 décembre') && a.includes('livrée par Marc') && a.includes('F-2026-0128 réglée par carte') && a.includes('rappel planifié') && a.includes('mardi 8 décembre') && a.includes('l\'habillage du Clos 2025') && !q('#app [data-a^="rappel:"]')]);
+      T.fermer(); CL.versMission4(); CL.step(60 * 6);
+      T.ouvrir('bureau'); const b = app();
+      log.push(['mission 4, le jour des invitations : les invitations d\'abord (la consigne), rien à livrer pour l\'instant ; hier, l\'habillage', CL.portes.etape === 'ciblage' && b.includes('Les invitations des portes ouvertes d\'abord') && b.includes('Hier, jeudi 10 décembre') && !q('#app [data-a^="rappel:"]') && !CL.mission.jour]);
+      T.fermer();
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // le jour des invitations : la campagne partie, le bureau avertit
+  r = await ev(() => {
+    const { q, app, obj, dit } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      B5.heure(3, 9, 30);
+      Q.filtrer('categorie', 'particulier'); Q.filtrer('zone', 'region'); Q.rechercher(); Q.ouvrirCampagne(); Q.envoyerEmail(); Q.envoyerSms(); Q.envoyerCourrier(); Q.activerRelances();
+      CL.step(10);
+      const avant = Q.etape === 'livraisons' && !Q.livOuverte;
+      CL.step(60 * 4);
+      const ch = m.client('chateau'), vis = m.palette.filter(p => p.groupe.visible).map(p => p.client).join(',');
+      log.push([`la campagne partie : les livraisons ; un instant plus tard, le bureau avertit (« ${m.message} ») ; le téléphone vibre`, avant && Q.livOuverte && !!m.jour && T.notif === 'bureau' && m.message.includes('Château des Tourelles') && m.message.includes('C-1212') && dit().includes('Le château, là-haut')]);
+      log.push([`la palette du chai : les piles signées (${vis}), les flyers et l'affiche sur la première pile du château ; la cave à rappeler`, vis === 'epicerie,chateau,chateau' && m.palette.find(p => p.client === 'chateau').groupe.children.length === 1 && ch.statut === 'signee' && m.client('cave').statut === 'a_traiter']);
+      log.push([`l'objectif : « ${obj()} » ; d'abord l'appel : ni balise, ni véhicule à prendre`, obj().includes('appelez la Cave du Pressoir') && !Q.cible && !J.guide && !document.querySelector('#guide-veh:not([hidden])')]);
+      T.ouvrir(); const a = app();
+      log.push(['le téléphone s\'ouvre sur Le bureau : les trois livraisons, l\'appel de la cave ; hier, l\'habillage', T.app === 'bureau' && a.includes('Château des Tourelles') && a.includes('Épicerie du Bourg') && a.includes('Rappel promis : réassort de Noël, 6 cartons de rouge livrés mardi') && !!q('#app [data-a="rappel:cave"]') && a.includes('Hier, jeudi 10 décembre')]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('bureau-livraisons');
+  // la palette du chai : les cartons signés, les flyers et l'affiche roulée sur la pile du château
+  await ev(() => { CL.jeu.tel.fermer(); CL.teleporter(-73.4, -49.8, -0.6); CL.step(90); });
+  await capture('palette');
+  await ev(() => { CL.teleporter(-96, -50, 0); CL.step(30); });
+  r = await ev(() => {
+    const { q, app, obj, clic, saisir } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      // l'ordinateur : Le bureau mis en évidence, le pense-bête des livraisons
+      T.fermer(); J.pc.ouvrir(J.appliPC()); CL.step(2);
+      const note = q('#pc .pc-note')?.textContent || '';
+      log.push([`l'ordinateur : Le bureau mis en évidence, le pense-bête (« ${note} »)`, J.pc.conseil === 'bureau' && note.includes('Rappeler la Cave du Pressoir') && note.includes('Livrer le Château des Tourelles') && note.includes('flyers')]);
+      J.pc.fermer();
+      // l'appel de la cave : la commande préparée pendant l'appel (la quantité dite), envoyée, signée en ligne
+      T.ouvrir('bureau'); clic('[data-a="rappel:cave"]'); CL.step(5);
+      const ecran = T.app;
+      for (let n = 0; n < 4000 && m.appelEnCours; n++) CL.step(1);
+      CL.step(12);
+      log.push([`l'appel de la Cave du Pressoir (l'écran d'appel), puis la commande à préparer (objectif : ${obj()})`, ecran === 'appel' && T.app === 'commande' && m.client('cave').statut === 'commande' && obj().includes('saisissez 3 cartons')]);
+      clic('[data-a="qte:1"]'); clic('[data-a="signer"]');
+      const refus = m.client('cave').statut === 'commande';
+      clic('[data-a="qte:1"]'); clic('[data-a="qte:1"]'); clic('[data-a="signer"]');
+      log.push(['une mauvaise quantité refusée ; trois cartons, envoyée pour signature', refus && m.client('cave').statut === 'envoyee' && app().includes('sans créer de compte')]);
+      T.fermer(); for (let n = 0; n < 3000 && m.client('cave').statut === 'envoyee'; n++) CL.step(1);
+      CL.step(2);
+      log.push([`signée en ligne : sa pile sur la palette (objectif : ${obj()})`, m.client('cave').statut === 'signee' && m.palette.filter(p => p.groupe.visible).length === 4 && obj().includes('Chargez')]);
+      // la nuit : les clients fermés ; dormir ne fait pas passer la semaine, le matin le bureau dit ce qui reste
+      B5.heure(3, 20, 30); CL.step(10);
+      log.push([`20 h 30 : l'objectif (« ${obj()} »)`, obj().startsWith('Il fait nuit : chargez au chai')]);
+      CL.dormir(); CL.step(60 * 2);
+      log.push([`dormir : 7 h le lendemain, toujours les livraisons (pas de semaine) ; le bureau dit ce qui reste (« ${m.message} »)`, Math.floor(J.minutes / 1440) === 4 && Q.etape === 'livraisons' && Q.jourJ === 11 && m.etape === 'journee' && m.message.startsWith('Ce matin') && m.message.includes('3 livraisons')]);
+      T.ouvrir('bureau');
+      log.push(['Ma journée, le lendemain : les livraisons d\'hier continuent', app().includes('Château des Tourelles') && app().includes('Signée en ligne')]);
+      T.fermer();
+      log.push(['la partie s\'enregistre au milieu des livraisons', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'livraisons' && P.etat.liv && P.etat.liv.clients[1].s === 'signee' && P.bureau && P.bureau.portes === 3; })()]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // la page rechargée, « Continuer »
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 800));
+  await ev(pre);
+  r = await ev(() => {
+    const { q, app, obj } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      CL.jouer(); CL.step(60);
+      const vis = m.palette.filter(p => p.groupe.visible).length;
+      log.push([`reprise : les livraisons rouvertes, la cave signée, quatre piles sur la palette (objectif : ${obj()})`, Q.etape === 'livraisons' && Q.livOuverte && !!m.jour && m.client('cave').statut === 'signee' && vis === 4 && obj().includes('Chargez') && J.journees.debuts.portes === 3]);
+      // le chargement au chai, en van : les trois commandes
+      B5.monterDans('van'); B5.auChai();
+      log.push(['au chai, en van : les trois commandes chargées', ['epicerie', 'cave', 'chateau'].every(id => m.client(id).statut === 'chargee') && m.palette.every(p => !p.groupe.visible) && J.auVolant]);
+      T.ouvrir('tournee');
+      log.push([`l'écran Tournée : l'épicerie, la cave, le château (« ${m.client('chateau').quoi} »)`, app().includes('donner les flyers') && !!q('#app [data-a="tournee"]')]);
+      B5.clic('[data-a="tournee"]'); CL.step(5);
+      log.push([`la tournée lancée (objectif : ${obj()})`, m.etape === 'livraisons' && m.tour.join(',') === 'epicerie,cave,chateau' && obj().includes('livrez l\'Épicerie du Bourg')]);
+      B5.livrer('epicerie'); B5.livrer('cave');
+      log.push([`l'épicerie et la cave livrées, leurs bons signés ; ensuite le château (objectif : ${obj()})`, m.client('epicerie').statut === 'livree' && m.client('cave').statut === 'livree' && obj().includes('livrez le Château des Tourelles') && Q.cible === L.arrets.chateau]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // le château, en conduite assistée
+  r = await ev(() => {
+    const { q, app, obj, dit } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      if (!J.auVolant) CL.remonter('van');
+      // (de la cave, sur la départementale : dans la boucle du bourg, posé de travers par le banc, le van frôlait un platane)
+      CL.teleporter(40, 8.4, -Math.PI / 2); CL.step(5);
+      // (la file : à droite de la route du château, à 1,6 m de son axe ; mesurée en route, loin du tour)
+      window.ECART5 = { e: 0, n: 0 };
+      const mesurer = () => { const p = CL.tr.pos, E = window.ECART5; if (p.z < -60 && p.z > -300 && Math.hypot(p.x - CL.relief.CHATEAU.x, p.z - CL.relief.CHATEAU.z) > 45) { const k = CL.relief.procheRoute(p.x, p.z, 8); if (k.i >= 0) { E.e += k.d; E.n++; } } };
+      const ro = B5.rouler(() => { mesurer(); return CL.tr.pos.z < -150 || J.gestes.actif || !!m.attenteBL; }, 60 * 200);
+      log.push([`en conduite assistée, de la départementale à la route du château (${ro.t} s, ${ro.chocs} choc)`, ro.ok && CL.tr.pos.z < -150]);
+      window.RO5 = ro;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('route-chateau');
+  r = await ev(() => {
+    const { q, app, obj, dit } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      const E = window.ECART5, mesurer = () => { const p = CL.tr.pos; if (p.z < -60 && p.z > -300 && Math.hypot(p.x - CL.relief.CHATEAU.x, p.z - CL.relief.CHATEAU.z) > 45) { const k = CL.relief.procheRoute(p.x, p.z, 8); if (k.i >= 0) { E.e += k.d; E.n++; } } };
+      const ro = B5.rouler(() => { mesurer(); return J.gestes.actif || !!m.attenteBL; }, 60 * 200), ecart = E.e / Math.max(1, E.n);
+      log.push([`la montée jusqu'au château (${ro.t} s, ${ro.chocs} choc, à ${ecart.toFixed(1)} m de l'axe en moyenne : sa file de droite) ; arrivé dans l'allée du châtelet (${ro.x}, ${ro.z})`, ro.ok && m.attenteBL === 'chateau' && Math.hypot(CL.tr.pos.x - L.arrets.chateau.x, CL.tr.pos.z - L.arrets.chateau.z) < 6 && ecart > 0.8 && ecart < 2.4]);
+      for (let k = 0; k < 6000 && J.gestes.actif; k++) CL.step(1);
+      CL.step(10);
+      const P = CL.proprio;
+      log.push([`le propriétaire (« ${dit()} »), les cartons posés devant lui ; le bon de livraison à signer`, !!P && P.p.m.groupe.visible && m.blPret && T.ouvert && T.app === 'bl' && m.deposes.filter(x => x.userData.client === 'chateau').length === 2]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('chateau-bl');
+  r = await ev(() => {
+    const { q, app, obj, dit } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      T.encre = 200; q('#bt-livrer').disabled = false; B5.clic('#bt-livrer'); CL.step(10);
+      // (jusqu'à ce qu'on lui tende l'affiche roulée : la capture)
+      let k = 0; for (; k < 6000 && J.gestes.actif && !(CL.jeu.joueur.porte && CL.jeu.joueur.porte.visible && CL.proprio.p.porte && CL.proprio.p.porte.visible); k++) CL.step(1);
+      CL.step(20);
+      log.push(['le bon signé : on va le voir, on lui tend les flyers (il les tient), puis l\'affiche roulée', m.client('chateau').statut === 'livree' && J.gestes.actif && k < 6000]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('chateau-flyers');
+  r = await ev(() => {
+    const { q, app, obj, dit } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      let tenu = false, ban = '';
+      for (let k = 0; k < 6000 && J.gestes.actif; k++) { CL.step(1); if (CL.proprio.p.porte && CL.proprio.p.porte.visible) tenu = true; if (!ban && q('#ban-t').textContent.includes('Château')) ban = q('#ban-s').textContent; }
+      log.push([`il les prend (bannière : « ${ban} ») ; on remonte au volant`, tenu && !!ban && J.auVolant]);
+      log.push([`tout est livré : la semaine (objectif : ${obj()})`, Q.livre && Q.etape === 'semaine' && m.jour.fini && obj().includes('une semaine passe') && Q.cible === L.maison]);
+      for (let k = 0; k < 60 * 30 && !(CL.affiche && CL.affiche.visible && CL.flyersPoses && CL.flyersPoses.visible); k++) CL.step(1);
+      log.push(['le propriétaire pose l\'affiche sur le mur de la cour, les flyers sur la table de l\'accueil des visites', !!CL.affiche && CL.affiche.visible && CL.flyersPoses.visible]);
+      for (let k = 0; k < 60 * 40 && CL.proprio.etat !== 'dedans'; k++) CL.step(1);
+      log.push(['puis il rentre ses cartons au château', CL.proprio.etat === 'dedans' && m.deposes.filter(x => x.userData.client === 'chateau').every(x => !x.visible)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const A = CL.jeu.lieux.chateau.affiche; CL.photo(A.x + 1.2, A.y + 0.6, A.z - 4.6, A.x + 1.4, A.y - 0.3, A.z + 0.5); CL.step(2); });
+  await capture('chateau-affiche');
+  await ev(() => { const A = CL.jeu.lieux.chateau.affiche; CL.photo(A.x - 0.4, A.y + 0.1, A.z - 1.6, A.x, A.y, A.z); CL.step(2); });
+  await capture('affiche-pres');
+  await ev(() => { const F = CL.jeu.lieux.chateau.accueil; CL.photo(F.x + 0.5, F.y + 0.9, F.z - 1.4, F.x, F.y, F.z); CL.step(2); });
+  await capture('flyers-table');
+  await ev(() => { CL.photo(); CL.step(2); });
+  r = await ev(() => {
+    const { obj } = B5, J = CL.jeu, T = J.tel, m = CL.mission, Q = CL.portes, L = J.lieux, log = [];
+    try {
+      // repartir du château : la conduite assistée fait demi-tour dans l'allée et redescend
+      if (!J.auVolant) CL.remonter('van');
+      const z0 = CL.tr.pos.z, ro = B5.rouler(() => CL.tr.pos.z < L.arrets.chateau.z - 16, 60 * 60);
+      log.push([`repartir du château en conduite assistée : demi-tour dans l'allée, ressorti par le portail (${ro.t} s, ${ro.chocs} choc)`, ro.ok]);
+      J.hud.vider();
+      CL.teleporter(-96, -52, 0); CL.step(3);
+      if (J.auVolant) { B5.descendre(); CL.teleporter(-100, -57, Math.PI); CL.step(3); }
+      CL.dormir(); CL.step(60 * 4);
+      log.push([`dormir : une semaine passe, la veille (le ${Q.date})`, Q.etape === 'materiel' && Math.floor(J.minutes / 1440) === 10]);
+      T.ouvrir('bureau'); const a = B5.app();
+      // (les livraisons commencées le vendredi 11, finies le samedi 12 au matin : datées du samedi)
+      log.push(['Ma journée, la veille : les livraisons dans ce qui a été fait, le samedi 12 (le château, ses flyers et son affiche) ; la tournée, toujours', a.includes('Château des Tourelles') && a.includes('flyers et l\'affiche des portes ouvertes, donnés au propriétaire') && a.includes('samedi 12 décembre') && a.includes('C-1194') && !document.querySelector('#app [data-a^="rappel:"]')]);
+      log.push(['l\'affiche et les flyers toujours au château', CL.affiche.visible && CL.flyersPoses.visible]);
+      document.querySelector('#app').scrollTop = 520; // (ce qui a été fait)
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('veille-bureau');
+  await ev(() => CL.jeu.tel.fermer());
+  // ce que ça coûte : au château, l'affiche et les flyers en vue (le village du château tout créé : dix secondes avant),
+  // puis cachés, puis de nouveau en vue (le village vit : ses gens bougent d'une mesure à l'autre)
+  const mesures = await ev(() => {
+    const C = CL.relief.CHATEAU; CL.jeu.minutes = 10 * 1440 + 11 * 60; CL.teleporter(C.x - 3, C.z - 23, 0.3); CL.step(60 * 10);
+    const vu = v => { CL.affiche.visible = v; CL.flyersPoses.visible = v; };
+    const a = CL.bench(120); vu(false); const b = CL.bench(120); vu(true); const c = CL.bench(120);
+    return [a, b, c];
+  });
+  console.log('au château, avec l\'affiche et les flyers : ' + mesures[0] + '\nsans : ' + mesures[1] + '\navec, de nouveau : ' + mesures[2]);
 }
 
 if (scenario === 'velo') {

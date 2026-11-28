@@ -8,6 +8,7 @@ import { son } from './audio.js';
 import { versAngle, angle, lisse, mix, borne } from './outils.js';
 import { MAT } from './modeles.js';
 import { geoCarton, geoCheque, geoBouteille, PAS_CARTON } from './engins.js';
+import { sol as solA } from './relief.js';
 
 const angleVers = (a, b) => angle(b - a); // le plus court chemin de l'angle a à l'angle b
 const OUVERTE = -1.15;  // angle de la portière du van grande ouverte (rad)
@@ -651,9 +652,9 @@ export class Gestes {
     this.cadre = cadreEntre(this.cible, f, v);
     const etapes = [...this.etapesDescendre(v, sorti), ...this.ouvrirCote(v)];
     cols.forEach(({ c, n }, i) => {
-      // en rang, à 0,9 m devant le client
+      // en rang, à 0,9 m devant le client (sur le sol : relief.js, la colline du château)
       const dec = (i - (cols.length - 1) / 2) * 0.44;
-      const sol = () => pose.set(f.x + fx * 0.9 + fz * dec, DEMI - 0.04, f.z + fz * 0.9 - fx * dec);
+      const sol = () => { const x = f.x + fx * 0.9 + fz * dec, z = f.z + fz * 0.9 - fx * dec; return pose.set(x, solA(x, z) + DEMI - 0.04, z); };
       etapes.push(...spot);
       etapes.push(this.prendre(w => this.colonneMonde(v, c, w), n, () => { for (let l = 0; l < 3; l++) v.m.cartons[3 * c + l].visible = false; }, v.m.ridelle || 0));
       etapes.push(...this.allerA(() => { sol(); pt.x = pose.x + fx * 0.6; pt.z = pose.z + fz * 0.6; return pt; }, () => f.h + Math.PI));
@@ -751,6 +752,20 @@ export class Gestes {
         b.position.set(0, 0.95 + k * 0.12, 0.3 + k * 0.22);
         this.immobile(dt, t);
         if (T > 1.05 && b.visible) { b.visible = false; this.j.porte = null; donne(); }
+      },
+    };
+  }
+  // tendre l'objet o qu'on porte (objet : mission 4, les flyers, l'affiche roulée) à celui qui est devant soi : donne()
+  // quand il change de main
+  tendreObjet(o, donne) {
+    return {
+      duree: 1.4,
+      debut: () => { o.visible = true; o.position.set(0, 0.95, 0.3); this.j.porte = o; son.jouer('tap'); },
+      maj: (dt, t, u, T) => {
+        const k = lisse(T / 0.6);
+        o.position.set(0, 0.95 + k * 0.12, 0.3 + k * 0.22);
+        this.immobile(dt, t);
+        if (T > 0.95 && o.visible) { o.visible = false; this.j.porte = null; donne(); }
       },
     };
   }

@@ -105,6 +105,18 @@ export class Clients {
       this.horaires(f, min, f.p.pos, true);
     }
   }
+  // Un autre jour de livraisons (mission 4 : mission.js, ouvrirJour) : ceux qui attendent une livraison (ids), pas encore
+  // servis, ressortent à leur place, sans qu'on les voie (on est loin, au bureau du chai) ; fermés à cette heure-ci, ils
+  // ressortiront au matin (horaires)
+  ressortir(ids) {
+    const m = this.c.mission, min = this.c.jeu.minutes;
+    for (const f of this.liste) {
+      if (!f.porte || !ids.includes(f.id) || m.fait(m.arretDe(f.id))) continue;
+      const ouv = ouvert(min, m.horaire ? m.horaire(f.id) : 'commerce');
+      f.gestes.g = null; f.t = 0; f.ferme = !ouv; f.etat = ouv ? 'dehors' : 'dedans';
+      f.p.placer(f.l.x, f.l.z, f.l.h); f.p.m.groupe.visible = ouv; f.p.porte = null;
+    }
+  }
   // une partie reprise (sauvegarde.js) : ceux dont l'affaire est faite sont déjà rentrés chez eux
   reprendre() {
     const m = this.c.mission;

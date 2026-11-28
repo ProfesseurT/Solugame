@@ -22,6 +22,7 @@
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O } from './textes.js';
+import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
 import { son } from './audio.js';
 import { $, esc, eur, dateJeu, jourDe } from './outils.js';
@@ -171,6 +172,7 @@ export class PC {
     const P4 = this.jeu.portes;
     if (!P4 || !P4.actif) return null;
     if (P4.etape === 'caisse') return 'caisse';
+    if (P4.etape === 'livraisons' && P4.livOuverte) return 'bureau'; // (les livraisons du jour : Le bureau, l'appel de la Cave du Pressoir)
     const f = this.aFaire(); return f ? f.app : null;
   }
   // la vue où s'ouvre Vitisoft : celle qu'attend la mission 4, ou le tableau de bord
@@ -241,6 +243,11 @@ export class PC {
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
     // les statistiques et le merci
+    // (le jour des invitations, la campagne partie : les trois livraisons ; journees.js, mission.js)
+    if (P4 && P4.actif && P4.etape === 'livraisons' && m.jour) {
+      const X = JX.penseBete, a = m.client('cave'), ch = m.client('chateau');
+      return note(X.titre, [[X.appel, !!a && a.statut !== 'a_traiter' && a.statut !== 'commande'], ...m.clients.map(c => [X.livrer(c), m.fait(c)]), [X.flyers, !!ch && m.fait(ch)]]);
+    }
     if (P4 && P4.actif && P4.etape !== 'avant') {
       const N = O.penseBete, C = P4.campagne;
       if (P4.etape === 'stats' || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);

@@ -14,6 +14,11 @@ import { Hud } from './hud.js';
 import { Telephone } from './telephone.js';
 import { PC } from './pc.js';
 import { Mission, COULEUR } from './mission.js';
+// le bureau, les jours d'après la tournée ; les livraisons du jour des invitations (mission 4) et le château
+import { Journees } from './journees.js';
+import { JOURNEES as JX } from './textes.js';
+import { fusion, C as Cyl, texturePeinte } from './modeles.js';
+import { PAS_CARTON } from './engins.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, MATERIEL, materielSol, pieceSeule, montrerMateriel } from './remorque.js';
 import { Traitement } from './mission2.js';
@@ -444,6 +449,8 @@ function montrerFin(F, phyto) {
 }
 const tel = new Telephone(jeu);
 const mission = new Mission(jeu);
+const journees = new Journees(jeu); // (Le bureau, les jours d'après la tournée : journees.js)
+jeu.journees = journees;
 // La mission 2 (mission2.js) : le pulvérisateur de l'enjambeur (ses bras se déplient dans les parcelles du jour)
 const pulve = mEnj.pulve;
 const traitement = new Traitement(jeu, { monde, particules, pulve, deplier: (P, k) => deplierEnjambeur(mEnj, k), v: new THREE.Vector3(), rnd: hasard(97) });
@@ -957,8 +964,9 @@ function descendre() {
 // Les cartons (mission.js) : charger ceux de la palette du chai (chai.js : le véhicule entre, on charge dedans, il
 // ressort), décharger ceux d'un client, puis remonter au volant
 const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite: { couperMoteur, auVolant, aPied },
-  // on vient charger : la grande porte s'ouvre (la tournée : ce qui est signé ; l'habillage : les cartons du Clos)
-  aCharger: () => enCours() === mission && (mission.aCharger.length > 0 || mission.etape === 'chargement'),
+  // on vient charger : la grande porte s'ouvre (la tournée : ce qui est signé ; l'habillage : les cartons du Clos ; un autre
+  // jour de livraisons, mission 4 : mission.jour)
+  aCharger: () => (enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement'),
   ouverte: () => !!dechChai && !dechChai.fini });
 jeu.charger = (piles, place, fin) => chai.charger(piles, place, fin);
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
@@ -989,6 +997,128 @@ jeu.donner = (f, dialogue, donne, fin) => {
 jeu.remonter = v => {
   if (jeu.auVolant || gestes.actif || jeu.dedans || joueur.assis || Math.hypot(joueur.pos.x - v.p.pos.x, joueur.pos.z - v.p.pos.z) > 15) return;
   gestes.remonter(v, () => auVolant(v));
+};
+/* ------------------------------------------------------------------ les livraisons du jour des invitations (mission 4)
+   La journée que la mission 4 ouvre dans mission.js (ouvrirJour ; journees.js) : la palette du chai refaite d'après ses
+   commandes, et sur la première pile du château, les flyers et l'affiche des portes ouvertes ; ceux qui attendent une
+   livraison ressortent devant chez eux (clients.js : ressortir) ; le propriétaire du château (créé la première fois : un
+   aîné en manteau de laine vert, écharpe bordeaux, lunettes) attend devant la tour ouest du châtelet. Au château, le bon
+   signé : on lui tend les flyers, puis l'affiche roulée ; il pose l'affiche sur le mur ouest de la cour, les flyers sur la
+   table de l'accueil des visites, puis rentre ses cartons (clients.js). L'affiche (peinte une fois, avec la date du jour J
+   que disent les invitations : mission4.js, dateJ) et les flyers restent au château. Coût : un personnage de plus, le jour
+   des invitations seulement ; l'affiche, un maillage et une texture de 256 x 362, sur la matière de la bâche de Solumatic
+   (aucun programme de plus) ; les flyers, un maillage. */
+const PROPRIO = { age: 'aine', peau: '#ecc9a8', cheveux: '#cfcac2', coiffure: 'court', barbe: 'courte', tenue: 'manteau', haut: '#3d4a3a', col: '#e9e1cf', bas: '#4a4038', echarpe: '#7d2333', lunettes: true, lunettesC: '#3a3a3a', chaussures: '#4a3424' };
+// les flyers (une pile de feuilles, le bandeau bordeaux et or), l'affiche roulée, les deux ensemble (sur la palette, dans ses bras)
+const FEUILLES = (x, y, z) => [B(0.15, 0.03, 0.21, '#f2ede2', x, y + 0.015, z), B(0.152, 0.004, 0.212, '#7d2333', x, y + 0.032, z), B(0.11, 0.002, 0.05, '#e0b13a', x, y + 0.035, z - 0.06)];
+const ROULEAU = (x, y, z) => [Cyl(0.032, 0.032, 0.44, 8, '#f2ede2', x, y + 0.032, z, 'x'), Cyl(0.034, 0.034, 0.05, 8, '#7d2333', x, y + 0.032, z, 'x')];
+const GEO_FLYERS = compacter(fusion(FEUILLES(0, 0, 0))), GEO_ROULEAU = compacter(fusion(ROULEAU(0, 0, 0))), GEO_LOT = compacter(fusion([...FEUILLES(-0.07, 0, 0), ...ROULEAU(0.04, 0.032, 0.03)]));
+let proprio = null, affiche = null, flyersPoses = null;
+// le propriétaire du château, créé la première fois (rentré chez lui tant qu'il n'attend rien : clients.js)
+function proprioLa() {
+  if (proprio) return proprio;
+  const l = L.figurants.chateau, p = new Pieton(perso(PROPRIO));
+  scene.add(p.m.groupe); p.placer(l.x, l.z, l.h);
+  clients.ajouter(p, l, 'chateau');
+  proprio = clients.liste[clients.liste.length - 1];
+  proprio.etat = 'dedans'; p.m.groupe.visible = false;
+  return proprio;
+}
+// la palette du chai, d'après les commandes du jour (signées : montrées) ; les flyers et l'affiche sur la première pile du château
+function refairePalette() {
+  const pal = mission.palette[0].groupe.parent, off = [[-0.3, -0.25], [0.3, -0.25], [-0.3, 0.25], [0.3, 0.25]];
+  for (const p of mission.palette) { pal.remove(p.groupe); p.groupe.dispose(); }
+  let lot = false;
+  mission.palette = mission.pilesPrevues().slice(0, off.length).map((p, i) => {
+    const g = pileCartons(p.n); g.position.set(off[i][0], L.palette.y + 0.14, off[i][1]); pal.add(g);
+    g.visible = mission.client(p.client).statut === 'signee';
+    if (p.client === 'chateau' && !lot) { lot = true; const o = new THREE.Mesh(GEO_LOT, MAT); o.position.y = (p.n - 1) * PAS_CARTON + 0.14; o.castShadow = true; g.add(o); }
+    return { ...p, groupe: g };
+  });
+}
+// l'affiche des portes ouvertes : le bandeau bordeaux, le domaine, le titre, la date du jour J et les heures, le programme,
+// la mention sanitaire (textes.js : JOURNEES.affiche)
+function peindreAffiche(c, W, H) {
+  const A = JX.affiche, bas = 168;
+  c.fillStyle = '#f4efe4'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#7d2333'; c.fillRect(0, 0, W, bas); c.fillStyle = '#e0b13a'; c.fillRect(0, bas, W, 4);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#e0b13a'; c.font = 'bold 14px Georgia, serif'; c.fillText(A.domaine, W / 2, 24);
+  c.fillStyle = '#f4efe4'; c.font = 'bold 36px Georgia, serif'; A.titre.forEach((t, i) => c.fillText(t, W / 2, 62 + i * 38));
+  c.fillStyle = '#7d2333'; c.font = 'bold 22px Georgia, serif'; c.fillText(majuscule(portesOuvertes.dateJ), W / 2, bas + 28);
+  c.font = '17px Georgia, serif'; c.fillText(A.heures, W / 2, bas + 52);
+  c.fillStyle = '#3b2f2a'; c.font = '14px Arial, sans-serif'; A.lignes.forEach((t, i) => c.fillText(t, W / 2, bas + 82 + i * 19));
+  c.font = '9px Arial, sans-serif'; A.mention.forEach((t, i) => c.fillText(t, W / 2, H - 28 + i * 11));
+}
+// l'affiche sur le mur, les flyers sur la table de l'accueil (créés la première fois)
+function montrerAffiche(a, f) {
+  if ((a || f) && !affiche) {
+    const A = L.chateau.affiche, F = L.chateau.accueil;
+    affiche = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.85), new THREE.MeshLambertMaterial({ map: texturePeinte(256, 362, peindreAffiche, 'tot') }));
+    affiche.position.set(A.x, A.y, A.z); affiche.rotation.y = A.h; affiche.name = 'affiche des portes ouvertes'; affiche.updateMatrix(); affiche.matrixAutoUpdate = false; scene.add(affiche);
+    flyersPoses = new THREE.Mesh(GEO_FLYERS, MAT); flyersPoses.position.set(F.x, F.y, F.z); flyersPoses.rotation.y = 0.18; flyersPoses.name = 'flyers des portes ouvertes';
+    flyersPoses.updateMatrix(); flyersPoses.matrixAutoUpdate = false; scene.add(flyersPoses);
+  }
+  if (affiche) { affiche.visible = a; flyersPoses.visible = f; }
+}
+jeu.livraisonsMonde = {
+  // la journée ouverte (mission4.js : ouvrirLivraisons) : le propriétaire, la palette, ceux qui attendent
+  ouvrir() { proprioLa(); refairePalette(); clients.ressortir(mission.ordre); },
+  // l'affiche et les flyers au château : les livraisons faites, ou le château livré
+  voir() { const ch = mission.jour && mission.client('chateau'), on = portesOuvertes.livre || (!!ch && mission.fait(ch)); montrerAffiche(on, on); },
+  // une partie reprise (reprendrePartie) : les piles signées, les cartons chargés, ceux déjà livrés rentrés chez eux
+  reprise() {
+    const Q = portesOuvertes;
+    if (Q.etape === 'livraisons' && Q.livOuverte) {
+      for (const p of mission.palette) p.groupe.visible = mission.client(p.client).statut === 'signee';
+      for (const v of VEHICULES) {
+        const Pl = mission.places[v.genre];
+        if (!Pl || !v.m.cartons) continue;
+        let n = 0; Pl.forEach((id, i) => { v.m.cartons[i].visible = !!id; if (id) n++; }); v.p.charge = n;
+      }
+      clients.reprendre(); clients.ressortir(mission.ordre);
+    }
+    this.voir();
+  },
+  // Au château, le bon de livraison signé (mission.js : livrer) : les flyers et l'affiche. Rend vrai s'il s'en charge ;
+  // fini() quand on peut repartir (on remonte au volant)
+  apres(c, fini) {
+    if (c.id !== 'chateau') return false;
+    const f = proprioLa(), G = f.gestes, P = f.p, F = L.figurants.chateau, A = L.chateau.affiche, Ac = L.chateau.accueil, CH = relief.CHATEAU;
+    const oF = gestes.objet('flyers', GEO_FLYERS, 0.08), oR = gestes.objet('rouleau', GEO_ROULEAU, 0.2); // (dans nos bras)
+    const pF = G.objet('flyers', GEO_FLYERS, 0.08), pL = G.objet('lot', GEO_LOT, 0.12);                  // (dans les siens)
+    const tenir = o => { pF.visible = pL.visible = false; o.visible = true; o.position.set(0, 0.98, 0.3); P.porte = o; };
+    const V = new THREE.Vector3(), D = JX.dialogues.flyers(portesOuvertes.dateJ);
+    let recu = 0;
+    // lui : il nous regarde, prend les flyers puis l'affiche ; il va poser l'affiche au mur, les flyers sur la table (en
+    // passant devant la tour ouest), puis il rentre ses cartons (clients.js : ranger)
+    f.etat = 'range'; G.g = null; P.salut = false;
+    G.lancer([
+      { maj: (dt, t) => { P.h = Math.atan2(joueur.pos.x - P.pos.x, joueur.pos.z - P.pos.z); P.regard = V.set(joueur.pos.x, joueur.pos.y + 1.6, joueur.pos.z); G.immobile(dt, t); return recu >= 2 && !hud.parle; } },
+      { action: () => { P.regard = null; } },
+      ...G.allerA(() => ({ x: CH.x - 4.9, z: CH.z - 17.5 }), () => -0.8),
+      ...G.allerA(() => ({ x: A.x, z: A.z - 0.72 }), () => 0),
+      { duree: 1.3, maj: (dt, t, u, T) => { G.immobile(dt, t); if (T > 0.7 && pL.visible) { montrerAffiche(true, false); tenir(pF); son.jouer('tap'); } } },
+      ...G.allerA(() => ({ x: CH.x - 5.4, z: CH.z - 17.4 }), () => 1),
+      ...G.allerA(() => ({ x: Ac.x, z: Ac.z - 0.72 }), () => 0),
+      G.poserObjet(pF, w => w.set(Ac.x, Ac.y, Ac.z), () => montrerAffiche(true, true)),
+      { duree: 0.5, maj: (dt, t) => G.immobile(dt, t) },
+    ], () => { f.etat = 'dehors'; f.t = 0; f.l = { x: P.pos.x, z: P.pos.z, h: P.h }; P.porte = null; });
+    // nous : à côté de lui (pas sur les cartons posés), on lui tend les flyers, puis l'affiche roulée
+    const v = veh, pt = { x: F.x + 1.0, z: F.z - 0.85 }, ici = () => Math.atan2(P.pos.x - pt.x, P.pos.z - pt.z);
+    let dit = false;
+    const parler = l => ({ debut: () => { dit = false; hud.dire(l, () => { dit = true; }); }, maj: (dt, t) => { gestes.immobile(dt, t); return dit; } });
+    gestes.cadrerEntre(pt, F, v);
+    gestes.lancer([
+      ...gestes.allerA(() => pt, ici),
+      parler([D[0]]),
+      gestes.tendreObjet(oF, () => { recu = 1; tenir(pF); }),
+      parler([D[1]]),
+      gestes.tendreObjet(oR, () => { recu = 2; tenir(pL); son.jouer('succes'); hud.banniere(...JX.bannieres.flyers, 3); }),
+      parler(JX.dialogues.affiche),
+    ], fini);
+    return true;
+  },
 };
 /* ------------------------------------------------------------------ les voitures des autres
    Une voiture de la départementale arrêtée (on s'est planté devant elle : elle attend), à portée de main : son conducteur
@@ -1457,6 +1587,7 @@ function phares() {
 let mission2 = false, mission3 = false, mission4 = false, reveil4 = null, resAff = true;
 function lendemain() {
   mission.aller('libre');
+  mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
   parvis.lendemain();
   vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h);
   const vv = VEHICULES.find(v => v.genre === 'van'); vv.p.placer(L.van.x, L.van.z, L.van.h);
@@ -1467,6 +1598,7 @@ function lendemain() {
 // leur place, vides ; la remorque de palox du Clos 2025 au domaine ; la mission 3 commence (mission3.js)
 function surlendemain() {
   mission.aller('libre');
+  mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
   if (traitement.actif) traitement.aller('libre');
   parvis.lendemain('habillage');
   for (const v of VEHICULES) {
@@ -1485,6 +1617,7 @@ function surlendemain() {
 // les véhicules à leur place, vides ; la remorque rangée vide sous le hangar, le carton ouvert du chai rangé
 function jourPortes() {
   mission.aller('libre');
+  mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
   if (traitement.actif) traitement.aller('libre');
   if (habillage.actif) habillage.aller('libre');
   parvis.lendemain('portes');
@@ -1637,6 +1770,7 @@ function miseAJour(dt) {
   if (!isoles) particules.fontaine(dtm, L.fontaine);
   guider(dt); // le bon véhicule pour l'étape en cours (avant la mission : son objectif le reprend)
   enCours().update(dt);
+  journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
   restos.update(dt); // les restaurateurs du coin : relances, signatures, notifications (jamais par-dessus une mission)
   // la ligne d'habillage tourne dès que les premiers palox sont rentrés (mission 3) ; le chariot, dessiné de près
   if (monde.ligne && !isoles) monde.ligne.maj(dtm, habillage.decharge || (!!dech && dech.avancement > 0.15), camera.position.x, camera.position.z);
@@ -1705,7 +1839,7 @@ function majTaches() {
   { const g = mRem.groupe; t.poser(g.position.x, g.position.z, 1.2, 3.15, 0, g.position.y, g.quaternion); } // la remorque de palox
   if (mChariot.groupe.visible) { const g = mChariot.groupe; t.poser(g.position.x, g.position.z, 0.62, 1.35, 0, 0, g.quaternion); }
   for (const p of passants) if (ombrePerso(p.p.m, p.p.pos.x, p.p.pos.z)) t.poser(p.p.pos.x, p.p.pos.z, 0.4, 0.4, 0, p.p.pos.y);
-  for (const f of clients.liste) if (clients.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0);
+  for (const f of clients.liste) if (clients.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0, f.p.pos.y); // (le propriétaire du château, sur sa colline)
   for (const f of gens3.liste) if (gens3.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0);
   for (const f of gens4.liste) if (gens4.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0);
   for (const p of assis) if (ombrePerso(p.m, p.m.groupe.position.x, p.m.groupe.position.z)) t.poser(p.m.groupe.position.x, p.m.groupe.position.z, 0.45, 0.45, 0);
@@ -1889,7 +2023,7 @@ function sauver() {
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
   const M = enCours();
   if (!M.stable) return;
-  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now() });
+  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane() });
 }
 addEventListener('pagehide', sauver);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
@@ -1898,12 +2032,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sauve
 // bureau, l'argent, les étoiles) ; on est au domaine, à pied, les véhicules à leur place.
 function reprendrePartie(P) {
   jeu.minutes = P.minutes; jeu.ventes = P.ventes || 0; hud.argent(jeu.ventes);
+  journees.reprendre(P.bureau); // (le jour où chaque mission a commencé : les dates de Ma journée)
   if (P.mission === 'portes') {
     // la mission 4 : ce qui se voit d'après l'état (le décor, le buffet, le portable, la remorque de la veille, Marc à la
     // caisse) ; les plateaux encore dans le van ; les portes rouvertes, la caisse et Marc, aux heures d'ouverture du jour J
     jourPortes(); mission4 = false; horloge(0);
     const Q = portesOuvertes;
     Q.reprendre(P.etat);
+    jeu.livraisonsMonde.reprise(); // (les livraisons du jour des invitations : la palette, les cartons, le château)
     if (Q.etape === 'materiel' && Q.materiel === 'aucun') jeu.portesMonde.veille();
     if (['traiteur', 'portable', 'caisse', 'degustation', 'stats'].includes(Q.etape) && !Q.range) {
       preparerJourJ();
@@ -2134,3 +2270,6 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+// le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
+window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
+Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
