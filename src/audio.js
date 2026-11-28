@@ -1,7 +1,7 @@
 // Sons composés en code (Web Audio), sans aucun fichier : moteur du tracteur en plusieurs couches,
 // roulement selon le sol, pas, ambiance du village (vent, oiseaux le jour et grillons la nuit, rumeur de la place),
 // Radio Sarment (deux morceaux originaux et un indicatif), sons du téléphone, bruitages ; les portes ouvertes (mission 4,
-// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original).
+// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original ; le soir, « Le Bal du Clos »).
 // Léger pour un téléphone : peu de nœuds permanents (le moteur et la rumeur ne sont branchés que
 // quand ils servent), notes groupées dans un seul filtre, et tout le son est mis en pause quand il est
 // coupé ou que la page est cachée. Rien n'est programmé quand le son est coupé.
@@ -598,7 +598,7 @@ export const son = {
   // Où en est l'air de la sono, en temps (une noire : deux croches) : à virgule, il avance avec la musique qu'on entend
   // (portes.js : les danseurs en rythme) ; -1 quand elle ne joue pas
   battement() {
-    if (!ctx || !S || !sJoue) return -1;
+    if (!ctx || !S || !sJoue || ctx.state !== 'running') return -1; // (le son en pause : l'horloge du jeu prend le relais)
     const A = AIRS[sAir], k = sPas - (sProchaine - ctx.currentTime) / A.croche;
     return (((k % A.n) + A.n) % A.n) / 2;
   },

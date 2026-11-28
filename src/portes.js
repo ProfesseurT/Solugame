@@ -73,8 +73,9 @@ const HAUTS = ['#c0392b', '#2e86de', '#27ae60', '#8e44ad', '#f39c12', '#16a085',
 const BAS = ['#2c3e50', '#34495e', '#5d4037', '#455a64', '#1e272e', '#6d4c41', '#8a7f6a'];
 const DOUDOUNES = ['#e74c3c', '#f1c40f', '#3498db', '#e84393', '#1abc9c', '#9b59b6', '#ff7f50', '#27ae60', '#5dade2', '#ff6fa8'];
 const LAINES = ['#f1c40f', '#e74c3c', '#ecf0f1', '#9b59b6', '#3498db', '#e84393', '#27ae60', '#ff7f50'];
-// les voitures des visiteurs : des couleurs déjà garées ailleurs (monde.js, lieux.garees), leur modèle est déjà construit
-const COULEURS = ['#8a3a32', '#2f4a6b', '#e9e6de', '#6c8f4e', '#c9cdd2', '#1f2a3a', '#d8cfa6', '#5c6f8a'];
+// les voitures des visiteurs : les couleurs des voitures qui roulent déjà (main.js : la départementale ; village.js : la
+// route du château) : leur modèle qui roule (roues à part, phares) est déjà construit, rien à fabriquer en cours de partie
+const COULEURS = ['#d64541', '#3867a8', '#f2efe6', '#4f6272', '#6c8f4e', '#c9a23a'];
 const VINS = new Set(P.produits.filter(p => ['rouges', 'blancs', 'bulles'].includes(p.famille)).map(p => p.id));
 // le chemin des voitures qui repartent : le milieu de l'allée, la file de la départementale vers l'ouest (vehicules.js : zVoie)
 const ALLEE_X = -90.6, VOIE_Z = 8.3, VIRAGE = 5.6;
@@ -526,7 +527,7 @@ export class Visiteurs {
     return (dx * VU.x + dz * VU.z) / d > 0.35;
   }
   // une voiture garée apparaît (ou disparaît) sur sa place ; sa boîte de collision avec elle. Son modèle (engins.js : ses
-  // roues qui tournent et ses phares, pour repartir ; une couleur déjà garée ailleurs), créé la première fois, immobile
+  // roues qui tournent et ses phares, pour repartir ; une couleur qui roule déjà ailleurs), créé la première fois, immobile
   // (sa matrice une fois) tant qu'elle ne roule pas
   garer(pl, on) {
     if (on && !pl.m) {
@@ -589,7 +590,7 @@ export class Visiteurs {
       g.etat = 'cour'; g.act = null; g.programme = 2 + Math.floor(this.rnd() * 3) + (soir || tard ? 3 : 0); g.caisse = false; g.tTotal = 0; g.assiettes = false;
       for (const v of g.membres) this.montrer(v, COUR.x, COUR.z, 0);
       const r = this.rnd();
-      this.choisir(g, true, soir ? (r < 0.45 ? 'danse' : r < 0.85 ? 'table' : null) : tard && r < 0.5 ? 'table' : null);
+      this.choisir(g, true, soir ? (r < 0.45 ? 'danse' : r < 0.85 ? 'table' : null) : tard && r < 0.65 ? 'table' : null);
       n += g.membres.length;
     }
   }
@@ -830,7 +831,7 @@ export class Visiteurs {
     const r = this.rnd();
     this.nMarc++;
     this.emporter(v, r < 0.2 ? [['clos2025', 6]] : r < 0.32 ? [['coffret', 1]] : [['closRouge', 2]]);
-    this.dire(v, this.choix(TX.merci), 2.2);
+    this.dire(v, this.choix(this.soiree ? TX.merciSoir : TX.merci), 2.2);
     this.partir(v.g);
   }
   // le verre servi (verres.js, au bar ou à table) : on le compte ; la réplique après la première gorgée
@@ -1135,7 +1136,7 @@ export class Visiteurs {
       p.regard = J && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 4 ? REGARD.set(J.pos.x, J.pos.y + 1.6, J.pos.z) : null;
       p.update(dt, V.x, V.z, 1, false, col, t, vit);
       // en arrivant, ils croisent le joueur : l'invitation reçue
-      if (J && !v.g.dit && v === v.g.chef && v.g.etat === 'cour' && v.g.tTotal < 40 && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 5) { v.g.dit = true; this.dire(v, this.choix(TX.arrivee), 3); }
+      if (J && !v.g.dit && v === v.g.chef && v.g.etat === 'cour' && v.g.tTotal < 40 && Math.hypot(J.pos.x - p.pos.x, J.pos.z - p.pos.z) < 5) { v.g.dit = true; this.dire(v, this.choix(this.soiree ? TX.arriveeSoir : TX.arrivee), 3); }
       return;
     }
     if (v.etat === 'va') {
@@ -1151,7 +1152,7 @@ export class Visiteurs {
       p.regard = REGARD.set(J.pos.x, J.pos.y + 1.6, J.pos.z);
       if (dj < 3.2 && !v.salue && !p.porte && !v.accessoire?.visible) {
         v.salue = true; p.salut = !p.saisir;
-        if (this.tParle <= 0) this.dire(v, this.choix(v.enfant ? TX.enfant : v.place && v.place.sorte === 'bar' && !v.servi ? TX.attente : v.place && v.place.sorte === 'buffet' ? TX.buffet : TX.salut), 2.6);
+        if (this.tParle <= 0) this.dire(v, this.choix(v.enfant ? TX.enfant : v.place && v.place.sorte === 'bar' && !v.servi ? TX.attente : v.place && v.place.sorte === 'buffet' ? TX.buffet : this.soiree ? TX.salutSoir : TX.salut), 2.6);
       } else p.salut = false;
     } else { p.regard = v.regard; p.salut = false; }
     // au bar, pas encore servi : on peut lui servir un verre (jamais à un enfant)
@@ -1196,6 +1197,7 @@ export class Visiteurs {
     D.a += (v.dA - D.a) * Math.min(1, dt * 1.2);
     const mes = Math.floor(this.battement / 8);
     if (mes !== v.dMes) { if (v.dMes >= 0) this.styleDanse(v); v.dMes = mes; }
+    if (g.couple && v.dRang === 1 && !g.bord) D.s = g.adultes[0].danse.s; // (en couple, on danse le même pas)
     let h = v.th;
     // un couple : face à face (la distance entre eux pour les mains, anim.js)
     if (g.couple && v.dRang < 2 && !g.bord) {

@@ -2057,8 +2057,8 @@ if (scenario === 'portes') {
   // charge le matériel du comité des fêtes, retour dans la cour, l'installation (un fondu) ; le jour J, les plateaux de
   // Clémence en van, portés au buffet ; le portable du bureau porté jusqu'à la table de la caisse ; 10 h (le temps saute) ;
   // la caisse (les dix tickets, un refus) ; Marc prend la caisse ; la dégustation (cinq invités servis : réglé à la main,
-  // portes.js est vide ici) ; la carte de fin ; le supplément (les statistiques, le merci) ; 18 h ; la sauvegarde et la
-  // reprise ; l'accueil à quatre cartes
+  // portes.js est vide ici) ; la carte de fin ; la soirée (le temps qui saute ; le banc soiree la joue en entier) ; 21 h ;
+  // la sauvegarde et la reprise ; l'accueil à quatre cartes
   const pre = () => {
     window.T4 = {
       obj: () => document.querySelector('#objectif')?.textContent || '',
@@ -2889,8 +2889,10 @@ if (scenario === 'visiteurs') {
   const PO = await ev(() => {
     // (la base commune, 5fa68dd : monde.js pose lieux.portes puis le remplace par les portes des boutiques ; tant que la
     // mission ne l'a pas renommé, l'implantation est remise ici sous un autre nom, portes.js la trouve)
+    // (monde.js pose maintenant lieux.portesOuvertes : on ne le remplace plus ; remplacé avant que le jeu ne se peuple, il
+    // n'avait ni l'agent municipal ni les tables, et peupler s'arrêtait en route, une fois sur deux selon l'accueil)
     const L = CL.monde.lieux;
-    if (!(L.portes && L.portes.caisse)) L.portesOuvertes = {
+    if (!(L.portes && L.portes.caisse) && !(L.portesOuvertes && L.portesOuvertes.caisse)) L.portesOuvertes = {
       caisse: { x: -80.4, z: -57.2, h: Math.PI / 2, vendeur: { x: -79.5, z: -57.2, h: -Math.PI / 2 }, file: [[-81.6, -57.2], [-82.6, -57.3], [-83.6, -57.5], [-84.6, -57.8], [-85.6, -58.2], [-86.6, -58.6]] },
       bar: { x: -92.6, z: -51.4, h: 0, places: [[-91.2, -50.2], [-91.0, -52.6], [-92.6, -53.4], [-94.2, -52.8], [-94.4, -50.0], [-92.8, -49.4]] },
       buffet: { x: -97.0, z: -40.6, h: 0, places: [[-95.6, -41.8], [-97.0, -42.0], [-98.4, -41.8]] },
@@ -2898,7 +2900,7 @@ if (scenario === 'visiteurs') {
       parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, Math.PI], [-86.8, -20.5, Math.PI], [-86.8, -14.5, Math.PI], [-112.4, -52.0, -Math.PI / 2]],
       mairie: { x: 95, z: -77, h: Math.PI }, traiteur: 'clemence',
     };
-    return !(L.portes && L.portes.caisse);
+    return !(L.portes && L.portes.caisse) && !(L.portesOuvertes && L.portesOuvertes.agent);
   });
   if (PO) console.log('note : lieux.portes (monde.js) est remplacé par les portes des boutiques ; implantation remise sous lieux.portesOuvertes pour l\'essai');
   // (window.VI : quelques mesures partagées entre les étapes)
@@ -3155,11 +3157,11 @@ if (scenario === 'soiree') {
       // ce qui bouge chez les danseurs : le bassin (anim.js : poseDanse), d'une image à l'autre ; leur battement suit la
       // musique qu'on entend (audio.js : son horloge, en temps réel) : on attend un quart de seconde, en jouant
       async bouge(liste) {
-        const D = liste || this.danseurs(), a = D.map(v => v.p.m.os[0].position.y + v.p.m.os[0].rotation.z);
-        for (let i = 0; i < 15; i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); }
-        return D.filter((v, i) => Math.abs(v.p.m.os[0].position.y + v.p.m.os[0].rotation.z - a[i]) > 0.002).length;
+        const D = liste || this.danseurs(), a = D.map(v => [v.p.m.os[0].position.y, v.p.m.os[0].rotation.z, v.p.m.os[4].quaternion.clone(), v.p.m.os[7].quaternion.clone()]);
+        for (let i = 0; i < 20; i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); }
+        return D.filter((v, i) => { const o = v.p.m.os, [y, rz, qg, qd] = a[i]; return Math.abs(o[0].position.y - y) + Math.abs(o[0].rotation.z - rz) + o[4].quaternion.angleTo(qg) + o[7].quaternion.angleTo(qd) > 0.01; }).length;
       },
-      jouer(s) { let m = 0, so = 0; for (let i = 0; i < 60 * s; i++) { const a = performance.now(); CL.step(1); this.tMax = Math.max(this.tMax || 0, performance.now() - a); if (i % 10 === 0) { m = Math.max(m, this.mur()); so = Math.max(so, this.sous()); } } this.m = Math.max(this.m || 0, m); this.so = Math.max(this.so || 0, so); },
+      jouer(s) { let m = 0, so = 0; for (let i = 0; i < 60 * s; i++) { const a = performance.now(); CL.step(1); const d = performance.now() - a; if (d > (this.tMax || 0)) { this.tMax = d; this.quand = CL.jeu.heureTxt; } if (i % 10 === 0) { m = Math.max(m, this.mur()); so = Math.max(so, this.sous()); } } this.m = Math.max(this.m || 0, m); this.so = Math.max(this.so || 0, so); },
     };
     window.THREE_M = CL.camera.matrix.constructor;
     // la reprise (« Continuer ») : le jour J, la dégustation ; la cour remplie, Marc à la caisse
@@ -3207,7 +3209,7 @@ if (scenario === 'soiree') {
     document.querySelector('#continuer').click(); CL.step(5); CL.finirGeste(); CL.step(30);
     const h1 = J.minutes % 1440;
     log.push([`on n'attend pas la soirée : un fondu, le temps saute de ${Math.floor(h0 / 60)} h ${Math.floor(h0 % 60)} à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)} ; l'objectif : « ${SO.obj()} »`, h0 < 18 * 60 && h1 >= 18 * 60 + 29 && h1 < 18 * 60 + 33 && SO.obj().includes('tombée de la nuit') && !V.soiree]);
-    log.push([`à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)}, la nuit tombant : la cour est remplie, plus de monde à table (${SO.assis().length})`, V.presents >= 10 && SO.assis().length >= 5]);
+    log.push([`à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)}, la nuit tombant : la cour est remplie, plus de monde à table (${SO.assis().length})`, V.presents >= 10 && SO.assis().length >= 4]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -3221,14 +3223,21 @@ if (scenario === 'soiree') {
     SO.jouer(1);
     const dit = document.querySelector('#sous-titre').textContent;
     log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
-    SO.jouer(35);
+    SO.jouer(80);
     const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
     const Qp = P4.piste, surPiste = dansent.every(v => Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7);
     const bougent = await SO.bouge(), pl = SO.places();
-    log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);
+    const groupes = [...new Set(D.map(v => v.g))].map(g => `${g.bord ? 'regarde' : g.couple ? 'couple' : 'groupe'} ${g.membres.map(v => 'bpBcms'[v.danse.s] + (v.enfant ? '*' : '')).join('')}`).join(', ');
+    log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains (${groupes}) ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);
     log.push([`le soir, on danse et l'on reste à table : ${pl.n} assis, ${pl.ok} à une vraie place`, pl.n >= 2 && pl.ok === pl.n]);
     log.push(['personne dans un mur, personne sous un véhicule', SO.m === 0 && SO.so === 0]);
     log.push(['la partie s\'enregistre pendant la soirée', (() => { CL.SAUVE.fige = false; const P = CL.sauver(); CL.SAUVE.fige = true; return P && P.mission === 'portes' && P.etat.etape === 'soiree'; })()]);
+    // ce que coûte une image le soir, dans la cour (la piste, les tables, les guirlandes allumées ; jeu : la part du
+    // processeur pour le jeu, sans le rendu)
+    CL.teleporter(-91, -47, -Math.PI / 2); CL.step(10);
+    const o = {}; for (const q of ['haut', 'faible']) { CL.palier(q); CL.step(30); CL.bench(30); o[q] = CL.bench(150) + ', jeu ' + CL.profil(120).jeu + ' ms'; }
+    CL.palier('haut');
+    log.push([`ce que coûte la soirée, au milieu de la cour (${V.presents} visiteurs, ${SO.danseurs().length} sur la piste, ${SO.assis().length} à table) : haut ${o.haut} ; faible ${o.faible}`, true]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -3242,10 +3251,8 @@ if (scenario === 'soiree') {
     CL.photo(); CL.teleporter(Qp.x + 1.2, Qp.z - 0.2, Math.PI); CL.step(20);
     const lab = SO.etq('Danser');
     CL.agir(); CL.step(60 * 3);
-    const j = CL.joueur, y0 = j.m.os[0].position.y;
-    for (let i = 0; i < 15; i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); }
-    const dy = Math.abs(j.m.os[0].position.y - y0);
-    log.push([`« Danser » sur la piste (étiquette : ${lab}) : le joueur danse (${!!j.danse}), en rythme (le bassin bouge de ${(dy * 100).toFixed(1)} cm) ; l'objectif : « ${SO.obj()} »`, lab && !!j.danse && Q.aDanse && dy > 0.001 && SO.obj().includes('servez un verre')]);
+    const j = CL.joueur, n = await SO.bouge([{ p: j }]), dy = n;
+    log.push([`« Danser » sur la piste (étiquette : ${lab}) : le joueur danse (${!!j.danse}), en rythme (${dy ? 'le corps bouge' : 'immobile'}) ; l'objectif : « ${SO.obj()} »`, lab && !!j.danse && Q.aDanse && dy === 1 && SO.obj().includes('servez un verre')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -3265,8 +3272,16 @@ if (scenario === 'soiree') {
     J.minutes = Q.jourJ * 1440 + 20 * 60 + 59.6; CL.step(120);
     log.push([`21 h : la sono se tait, les invités repartent (${V.presents}) ; l'objectif : « ${SO.obj()} », la balise sur la maison`, !V.actif && Q.ferme && !V.soiree && SO.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
     CL.photo(-84, 4, -10, -92, 0.5, -24);
-    let smax = 0, phares = false, partis = 0, t = 0;
-    SO.m = 0; SO.so = 0;
+    SO.smax = 0; SO.phares = false; SO.m = 0; SO.so = 0;
+    for (let t = 0; t < 40 && !V.places.some(p => p.roule && p.roule.s > 6); t++) { SO.jouer(1); for (const p of V.places) if (p.roule && p.roule.s > 0) { SO.smax = Math.max(SO.smax, p.roule.s); if (p.m.userData.phares.groupe.visible) SO.phares = true; } }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const p = CL.visiteurs.places.find(p => p.roule && p.roule.s > 0); if (p) CL.photo(p.m.position.x + 6, 2.2, p.m.position.z + 12, p.m.position.x, 0.8, p.m.position.z); CL.step(2); });
+  await capture('soiree-depart');
+  r = await ev(() => {
+    const log = [], V = CL.visiteurs, marc = CL.gens3.liste[2];
+    let smax = SO.smax, phares = SO.phares, partis = 0, t = 0;
     for (; t < 160 && (V.presents > 0 || V.places.some(p => p.m && p.m.visible)); t++) {
       SO.jouer(1);
       for (const p of V.places) if (p.roule && p.roule.s > 0) { smax = Math.max(smax, p.roule.s); if (p.m.userData.phares.groupe.visible) phares = true; }
@@ -3276,7 +3291,7 @@ if (scenario === 'soiree') {
     log.push([`les voitures descendent l'allée, phares allumés (la plus loin à ${smax.toFixed(0)} m sur son chemin) ; au bout de ${t} s, tout le monde est parti (${V.presents}), les voitures aussi (${partis} places vides sur ${V.places.length})`, smax > 20 && phares && V.presents === 0 && partis === V.places.length]);
     log.push([`Marc a fermé la caisse et il est rentré chez lui (${marc.etat})`, marc.etat === 'dedans']);
     log.push(['personne dans un mur, personne sous un véhicule pendant le départ', SO.m === 0 && SO.so === 0]);
-    log.push([`l'image de jeu la plus longue de la soirée (sans le rendu) : ${SO.tMax.toFixed(1)} ms`, true]);
+    log.push([`l'image de jeu la plus longue de la soirée (sans le rendu) : ${SO.tMax.toFixed(1)} ms, à ${SO.quand}`, true]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);

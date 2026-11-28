@@ -40,6 +40,7 @@ const MEMO = Array.from({ length: 32 }, () => new THREE.Quaternion()), vMemo = n
 const PREC = Array.from({ length: 18 }, () => new THREE.Quaternion()), vPrec = new THREE.Vector3();
 // les styles de danse (poseDanse), leurs noms pour changeJeu (on glisse d'un pas à l'autre)
 const DANSES = ['balance', 'pas', 'bras', 'couple', 'mains', 'saut'];
+const AXE_X = new THREE.Vector3(1, 0, 0);
 
 /* ---------------------------------------------------------------- la foulée
    Repère du personnage : origine au sol sous le bassin, z vers l'avant. La chaussure (perso.js) : du talon à la
@@ -833,6 +834,8 @@ export class Anim {
     v1.copy(o[OS.bassin].position); o[OS.bassin].position.copy(vMemo).lerp(v1, w);
     const baisse = Math.sin(PI * w) * (p.baisse ?? 0.3);
     o[OS.ventre].rotation.x += baisse * 0.6; o[OS.poitrine].rotation.x += baisse * 0.5; o[OS.tete].rotation.x -= baisse * 0.5;
+    // (le banc d'une table, portes.js : on passe les jambes par-dessus, les cuisses levées au milieu du geste)
+    if (p.table > 0 && !conduite) { q2.setFromAxisAngle(AXE_X, -0.95 * Math.sin(PI * w)); o[OS.cuisseG].quaternion.premultiply(q2); o[OS.cuisseD].quaternion.premultiply(q2); }
   }
 
   // Servir : S = { t, duree }. On lève le verre et la bouteille, on verse, on range la bouteille, on tend le verre ;

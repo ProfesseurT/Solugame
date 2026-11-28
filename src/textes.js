@@ -953,6 +953,10 @@ export const PORTES_VISITEURS = {
   regarde: ['Bravo !', 'Allez, allez !', 'Ils dansent bien, ces deux-là !', 'Je vous rejoins tout à l\'heure.'],
   enfantDanse: ['Regarde, je saute !', 'Encore une danse !', 'Papa, viens danser !', 'C\'est la meilleure fête !'],
   joueurDanse: ['Bravo !', 'Ça, c\'est de la danse !', 'Le domaine danse aussi !', 'Allez, on applaudit !', 'Quelle ambiance !'],
+  // le soir, les mêmes en version du soir : saluer, arriver, repartir de chez Marc
+  salutSoir: ['Bonsoir !', 'Bravo pour la fête !', 'Joyeux Noël !', 'Quelle belle soirée !', 'Bonsoir, merci de nous recevoir !'],
+  arriveeSoir: ['Bonsoir ! On vient pour le bal !', 'Le SMS disait « bal le soir » : nous voilà !', 'On a reçu votre mail, alors on vient danser !', 'Bonsoir ! C\'est bien ici, la soirée ?'],
+  merciSoir: ['Merci, bonne soirée !', 'Merci, et joyeux Noël !', 'Parfait, merci !', 'Bonne fin de soirée !'],
   // à la fermeture, ils disent au revoir
   depart: ['Merci pour cette belle soirée !', 'Bonne nuit, et joyeux Noël !', 'À l\'année prochaine !', 'Merci, quelle fête !', 'On reviendra, c\'est promis !'],
 };
