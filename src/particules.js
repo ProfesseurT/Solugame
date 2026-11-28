@@ -45,9 +45,14 @@ export class Particules {
       if (i !== n) { pool[i] = pool[n]; pool[n] = p; } // garde les vivantes au début, sans rien créer
       n++;
     }
-    this.n = n; im.count = n;
-    im.instanceMatrix.needsUpdate = true;
-    im.instanceColor.needsUpdate = true;
+    // seulement les particules vivantes partent à la carte graphique (rien quand il n'y en a pas ; avant, les 220 à chaque
+    // image : 17 Ko)
+    if (n) {
+      im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges();
+      im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceColor.addUpdateRange(0, n * 3);
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+    }
+    this.n = n; im.count = n; im.visible = n > 0; // (sans particule, pas d'appel de dessin du tout)
   }
   // la fontaine f (x, y, z) coule : quatre filets du bassin haut vers le bassin bas, un petit jet au centre ; seulement
   // si la caméra est à moins de 80 m
@@ -86,7 +91,10 @@ export class Taches {
     tm4.compose(tp.set(x, y + 0.075, z), q || tq.setFromAxisAngle(AXE_Y, rot), te.set(rx, 1, rz));
     this.im.setMatrixAt(this.n++, tm4);
   }
-  fin() { this.im.count = this.n; this.im.instanceMatrix.needsUpdate = true; }
+  fin() {
+    const im = this.im; im.count = this.n; im.visible = this.n > 0;
+    if (this.n) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, this.n * 16); im.instanceMatrix.needsUpdate = true; }
+  }
 }
 
 /* Traces de pneus laissées en dérapant sur l'asphalte et les pavés : bandes sombres posées au sol, en instances, dans une
@@ -97,7 +105,7 @@ export class Traces {
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ color: '#1b1816', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const im = new THREE.InstancedMesh(g, m, max);
-    im.frustumCulled = false; im.renderOrder = 1; im.count = 0; im.name = 'traces';
+    im.frustumCulled = false; im.renderOrder = 1; im.count = 0; im.name = 'traces'; im.visible = false; // (montrées à la première trace)
     scene.add(im);
     this.im = im; this.max = max; this.n = 0; this.der = [null, null]; // dernier point de chaque roue
   }
@@ -113,7 +121,7 @@ export class Traces {
       this.im.setMatrixAt(i, qm);
       this.im.instanceMatrix.addUpdateRange(i * 16, 16);
       this.im.instanceMatrix.needsUpdate = true;
-      this.im.count = Math.min(this.n, this.max);
+      this.im.count = Math.min(this.n, this.max); this.im.visible = true;
     }
     d.x = x; d.z = z; d.y = y;
   }
