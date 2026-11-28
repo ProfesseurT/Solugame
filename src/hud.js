@@ -80,9 +80,14 @@ export class Hud {
   }
 
   /* sous-titres : file de répliques */
+  // (une réplique déjà affichée ou déjà en attente n'est pas redite : deux aides qui se croisent ne s'empilent pas)
   dire(lignes, fin) {
-    this.file.push(...lignes.map(l => ({ ...l })));
-    if (fin) this.file[this.file.length - 1].fin = fin;
+    const meme = (a, b) => a && a.txt === b.txt && a.qui === b.qui;
+    for (const l of lignes) if (!meme(this.ligne, l) && !this.file.some(x => meme(x, l))) this.file.push({ ...l });
+    if (fin) {
+      const d = this.file.length ? this.file[this.file.length - 1] : this.ligne;
+      if (!d) fin(); else if (d.fin) { const f0 = d.fin; d.fin = () => { f0(); fin(); }; } else d.fin = fin;
+    }
     if (!this.ligne) this.suivante();
   }
   suivante() {
@@ -93,7 +98,9 @@ export class Hud {
     if (this.ligne.qui) { const b = document.createElement('b'); b.textContent = this.ligne.qui + ' '; el.appendChild(b); }
     el.appendChild(document.createTextNode(this.ligne.txt));
     el.classList.add('vu');
-    this.tLigne = Math.max(2.4, 1.2 + this.ligne.txt.length * 0.05);
+    // (une file qui s'allonge se rattrape : les répliques passent plus vite, sans jamais devenir illisibles)
+    const n = this.file.length;
+    this.tLigne = Math.max(2.4, 1.2 + this.ligne.txt.length * 0.05) * (n > 6 ? 0.6 : n > 3 ? 0.78 : 1);
   }
   get parle() { return !!this.ligne; }
   // oublie les répliques en attente (sauf celles qui déclenchent une suite)

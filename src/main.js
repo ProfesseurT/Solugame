@@ -2059,8 +2059,14 @@ window.CL = {
   teleporter(x, z, h = 0) { if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h); cam.yaw = h; cam.pret = false; },
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
-  finirGeste(n = 900) { for (let i = 0; i < n && gestes.actif; i++) { this.step(1); if (this.dansVehicule()) this.traversees++; } },
-  traversees: 0,
+  finirGeste(n = 900) {
+    for (let i = 0; i < n && gestes.actif; i++) {
+      this.step(1);
+      const g = this.dansVehicule();
+      if (g) { this.traversees++; if (this.traverseesVues.length < 6) this.traverseesVues.push({ g, x: +joueur.pos.x.toFixed(2), z: +joueur.pos.z.toFixed(2), h: jeu.heureTxt, i: gestes.g ? gestes.g.i : -1, n: gestes.g ? gestes.g.etapes.length : 0 }); }
+    }
+  },
+  traversees: 0, traverseesVues: [], // (les premières images où il traverse un véhicule : pour comprendre un banc qui tombe)
   // le personnage, à pied, est-il dans l'emprise d'un véhicule du domaine ? (il ne doit jamais les traverser)
   dansVehicule(marge = 0.12) {
     if (joueur.assis || joueur.m.groupe.parent !== scene) return null;
