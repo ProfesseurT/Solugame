@@ -19,6 +19,8 @@
 // - le jour des invitations (au réveil, le lendemain de l'habillage ; message, puis ciblage, campagne, courrier,
 //   relances : l'étape suit ce qui est fait, recaler) : au bureau du chai, l'ordinateur ; tout parti (semaine), on rentre
 //   dormir et une semaine passe (main.js : dormir) ;
+//   (entre les deux, livraisons : la campagne partie, le bureau avertit d'une commande signée du château ; trois
+//   livraisons avant d'aller dormir, menées par mission.js, ouvrirJour ; au château, les flyers et l'affiche ; journees.js)
 // - la veille (materiel) : Marc a sorti la remorque, vide, au bord de l'allée ; en tracteur, il attelle ; à la mairie,
 //   sur la place du bourg, l'agent municipal charge le matériel du comité des fêtes ; dans la cour, on l'installe avec Marc
 //   (un fondu : une heure plus tard) ; on rentre dormir ;
@@ -31,6 +33,7 @@
 // matin (les portes ouvertes pas finies le jour J reprennent le lendemain). Ce qui se voit et les gestes passent par
 // main.js (jeu.portesMonde : la remorque, le matériel, les plateaux, le portable, la caisse, Marc, le temps qui saute).
 import { PORTES as P, PORTES_MISSION as PM } from './textes.js';
+import { JOURNEES as JX } from './textes.js'; // (les livraisons du jour des invitations : journees.js)
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
 import { ouvert, heureDe, dateJeu, jourDe, HORAIRES } from './outils.js';
@@ -41,7 +44,8 @@ const RAPPEL = 8;    // secondes au moins entre deux aides dites en route
 const SERVIS = 5;    // les invités servis au bar de dégustation : la mission est gagnée
 // les métiers (outils.js : HORAIRES) : l'agent municipal, Clémence le jour J (elle prépare les plateaux dès 7 h), Marc
 const METIER = { mairie: 'commerce', traiteur: 'commerce', salarie: 'domaine' };
-const JOUR_A = ['message', 'ciblage', 'campagne', 'courrier', 'relances', 'semaine'];
+// (livraisons : la campagne partie, le bureau avertit d'une commande du château ; trois livraisons avant d'aller dormir)
+const JOUR_A = ['message', 'ciblage', 'campagne', 'courrier', 'relances', 'livraisons', 'semaine'];
 const JOUR_J = ['traiteur', 'portable', 'caisse', 'releve', 'degustation'];
 const APRES = ['fin', 'stats', 'libre'];
 
@@ -73,6 +77,9 @@ export class PortesOuvertes {
     this.statsVues = false;    // le supplément : les statistiques regardées (pc.js : signal 'statsVues')
     this.objAff = null; this.itin = null; this.tItin = 0; this.tObj = 0;
     this.tRappel = 0; this.aideCle = null; this.aideT = -1e9;
+    this.livOuverte = false; // les livraisons du jour des invitations ouvertes dans mission.js (ouvrirJour)
+    this.livre = false;      // les trois livraisons faites (le château, l'Épicerie du Bourg, la Cave du Pressoir)
+    this.jourLivre = null;   // le jour où elles l'ont été
   }
 
   /* ------------------------------------------------------------ le ciblage (Vitisoft : Clients / contacts) */
@@ -214,10 +221,44 @@ export class PortesOuvertes {
   recaler() {
     if (!JOUR_A.includes(this.etape) || this.etape === 'message') return;
     const C = this.campagne, avant = this.etape;
-    const e = !C.ouverte && !this.selection ? 'ciblage' : !(C.email && C.sms) ? 'campagne' : !C.courrier ? 'courrier' : !C.relances ? 'relances' : 'semaine';
+    const e = !C.ouverte && !this.selection ? 'ciblage' : !(C.email && C.sms) ? 'campagne' : !C.courrier ? 'courrier' : !C.relances ? 'relances' : !this.livre ? 'livraisons' : 'semaine';
     if (e === avant) return;
     this.aller(e);
-    if (e === 'semaine') this.j.hud.dire(PM.dialogues.semaine);
+    // (la campagne partie : les livraisons du jour ; le bureau avertit un instant plus tard, update)
+    if (e === 'livraisons') this.j.hud.dire(JX.dialogues.campagne);
+    if (e === 'semaine' && !this.livre) this.j.hud.dire(PM.dialogues.semaine);
+  }
+  /* ------------------------------------------------------------ les livraisons du jour des invitations (journees.js)
+     La campagne partie, le bureau avertit (la notification, le téléphone vibre) : le château a signé une commande, à
+     livrer aujourd'hui, avec celle de l'Épicerie du Bourg et la Cave du Pressoir à rappeler. Trois livraisons avant
+     d'aller dormir : mission.js les mène comme la tournée (ouvrirJour : le bureau, la palette du chai, le chargement, la
+     tournée, le bon de livraison ; la nuit, les clients fermés, ça reprend le matin) ; ici, on lit son objectif, sa balise,
+     son itinéraire, le véhicule qu'il faut. Au château, les flyers et l'affiche (main.js : jeu.livraisonsMonde). Tout
+     livré : la semaine. */
+  ouvrirLivraisons(annoncer = true) {
+    const j = this.j, m = j.mission, W = j.livraisonsMonde;
+    this.livOuverte = true;
+    m.ouvrirJour(j.journees.livraisons({ apres: (c, fini) => !!W && W.apres(c, fini), fin: () => this.finLivraisons() }));
+    if (W) W.ouvrir();
+    if (!annoncer) return;
+    m.notifier(JX.notifs.chateau(m.client('chateau')));
+    j.hud.dire(JX.dialogues.chateau);
+    this.itin = null; this.tObj = 0;
+  }
+  finLivraisons() {
+    const j = this.j;
+    this.livre = true; this.jourLivre = jourDe(j.minutes); // (le jour où tout est livré : Ma journée, les jours d'après)
+    son.jouer('succes'); j.hud.banniere(...JX.bannieres.fin, 3.5); j.hud.dire(JX.dialogues.fin);
+    this.recaler();
+  }
+  // (essais : les trois livraisons faites d'un coup, l'affiche et les flyers au château)
+  livrerTout() {
+    const m = this.j.mission;
+    if (this.etape !== 'livraisons') return;
+    if (!this.livOuverte) this.ouvrirLivraisons(false);
+    for (const c of m.clients) { c.statut = 'livree'; c.cartons = c.demande; }
+    if (this.j.livraisonsMonde) this.j.livraisonsMonde.voir();
+    const fin = m.jour && m.jour.fin; m.fermerJour(); if (fin) fin();
   }
   // Une nuit passe (main.js : dormir, derrière le fondu au noir, l'heure déjà au matin). Rend ce qui commence au réveil :
   // 'veille' (une semaine a passé), 'jourJ', 'reprise' (le jour J pas fini : les portes ouvertes reprennent aujourd'hui),
@@ -225,6 +266,8 @@ export class PortesOuvertes {
   nuitPassee() {
     if (!this.actif) return null;
     const jour = jourDe(this.j.minutes), e = this.etape;
+    // (les livraisons pas finies : elles reprennent ce matin, le bureau dit ce qui reste ; pas de semaine qui passe)
+    if (e === 'livraisons') { if (this.livOuverte) this.j.mission.reveil(); return null; }
     if (e === 'semaine') { if (jour >= this.jourJ) this.jourJ = jour + 1; this.veille(); return 'veille'; }
     if (e === 'materiel' && this.materiel === 'installe') { this.jourJ = jour; this.jourDeFete(); return 'jourJ'; }
     if (e === 'materiel') { if (jour >= this.jourJ) this.jourJ = jour + 1; return null; }
@@ -272,6 +315,9 @@ export class PortesOuvertes {
   get prochain() {
     const j = this.j, L = j.lieux, P4 = L.portesOuvertes, e = this.etape;
     if (this.occupe || e === 'avant') return null;
+    // (les livraisons : la balise de mission.js, le chai, un client, la maison la nuit)
+    // (d'abord l'appel de la cave, dans Le bureau : pas de balise d'ici là)
+    if (e === 'livraisons') { const m = j.mission, c = this.livOuverte && !j.journees.bureauDabord(m) ? m.cible : null; return c ? { lieu: c, nom: m.nomCible } : null; }
     if (this.nuit) return { lieu: L.maison, nom: 'Maison' };
     if (e === 'semaine') return { lieu: L.maison, nom: 'Maison' };
     if (JOUR_A.includes(e)) return j.dedans === 'bureau' || j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
@@ -296,6 +342,7 @@ export class PortesOuvertes {
   get nomCible() { const p = this.prochain; return p ? p.nom : ''; }
   // l'itinéraire jusqu'à la balise, refait si l'on s'en écarte (ou si la balise a bougé)
   get route() {
+    if (this.etape === 'livraisons') return this.cible ? this.j.mission.route : null; // (mission.js : vers le chai, par la cour)
     const c = this.cible;
     if (!c) return null;
     const j = this.j, o = j.auVolant ? j.tr.pos : j.joueur.pos;
@@ -305,6 +352,7 @@ export class PortesOuvertes {
   // Le véhicule qu'il faut (main.js : guider) : le tracteur pour la remorque, le van pour les plateaux du traiteur
   get vehiculeVoulu() {
     if (!this.actif || this.occupe || this.nuit || this.porte) return null;
+    if (this.etape === 'livraisons') return this.livOuverte && !this.j.journees.bureauDabord(this.j.mission) ? this.j.mission.vehiculeVoulu : null; // (charger : le van ou le tracteur ; livrer : celui des cartons)
     if (this.etape === 'materiel' && this.materiel === 'aucun' && !this.attelee) return { v: 'tracteur', raison: 'materiel' };
     if (this.etape === 'traiteur' || this.etape === 'portable') {
       if (this.plateaux === 'aucun') return { v: 'van', raison: 'traiteur' };
@@ -322,6 +370,7 @@ export class PortesOuvertes {
     if (e === 'campagne') return !C.ouverte ? O.campagne : C.email && !C.sms ? O.campagneSms : C.sms && !C.email ? O.campagneEmail : O.campagne;
     if (e === 'courrier') return this.selection ? O.courrier : O.courrierRecherche;
     if (e === 'relances') return O.relances;
+    if (e === 'livraisons') return this.livOuverte ? j.mission.objectif : JX.objectifs.attente;
     if (e === 'semaine') return O.semaine;
     const nuit = this.nuit;
     if (nuit) return O.nuit[nuit];
@@ -368,6 +417,11 @@ export class PortesOuvertes {
       case 'message':
         if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(PM.dialogues.reveil(this.date, this.dateJ)); }
         if (this.t > 4) { this.etape = 'ciblage'; this.t = 0; this.recaler(); }
+        break;
+      // la campagne partie, le bureau avertit (la bannière des relances a eu le temps de s'afficher) ; puis mission.js mène
+      case 'livraisons':
+        if (!this.livOuverte) { if (this.t > 3.2) this.ouvrirLivraisons(); }
+        else j.mission.update(dt);
         break;
       case 'materiel':
         if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(PM.dialogues.veille(this.date)); }
@@ -583,12 +637,14 @@ export class PortesOuvertes {
   // La sauvegarde : prise à un moment sûr (pas de geste, rien dans les mains, le matériel pas sur la remorque, Marc pas en
   // route) ; à la reprise, on est au domaine, à pied, la remorque dételée ; main.js remet ce qui se voit
   get stable() {
-    return this.actif && !this.occupe && !this.j.gestes.actif && this.etape !== 'releve' && !this.porte && this.materiel !== 'charge';
+    return this.actif && !this.occupe && !this.j.gestes.actif && this.etape !== 'releve' && !this.porte && this.materiel !== 'charge'
+      && (this.etape !== 'livraisons' || (this.livOuverte && this.j.mission.stable)); // (les livraisons : rien en cours, mission.js)
   }
   instantane() {
     const e = this.etape === 'message' ? 'ciblage' : this.etape === 'fin' ? 'stats' : this.etape;
     return { ...this.instantaneCommun(), etape: e, jourJ: this.jourJ, materiel: this.materiel, plateaux: this.plateaux, portable: this.portable,
-      ouvert: this.ouvert, ferme: this.ferme, releve: this.releve, servis: this.servis, range: this.range, annonce: this.annonce };
+      ouvert: this.ouvert, ferme: this.ferme, releve: this.releve, servis: this.servis, range: this.range, annonce: this.annonce,
+      livre: this.livre, jl: this.jourLivre, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
   }
   reprendre(o) {
     this.reprendreCommun(o);
@@ -599,8 +655,13 @@ export class PortesOuvertes {
     this.range = !!o.range; this.annonce = !!o.annonce; this.attelee = false; this.aLaCaisse = false; this.occupe = false; this.caisseLancee = false;
     this.caisse.ouverte = this.caisse.ouverte || ['caisse', 'degustation', 'stats', 'libre'].includes(o.etape);
     this.dit = true;
+    this.livre = !!o.livre || (!!o.campagne?.relances && !JOUR_A.includes(o.etape)); this.livOuverte = false; // (une partie d'avant les livraisons, déjà plus loin : faites)
+    this.jourLivre = Number.isFinite(o.jl) ? o.jl : null;
     this.aller(o.etape);
     this.recaler();
+    // les livraisons reprises : la journée rouverte dans mission.js, sans l'annoncer ; où elle en était (main.js remet ce
+    // qui se voit)
+    if (this.etape === 'livraisons') { this.ouvrirLivraisons(false); if (o.liv) this.j.mission.reprendre(o.liv); }
   }
 
   // ce que la sauvegarde garde de l'état commun (le déroulé y ajoute le sien)

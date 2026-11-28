@@ -2,9 +2,13 @@
 // (sur la file de droite), règle sa vitesse dans les virages, ralentit derrière une voiture et s'arrête à la destination.
 // Le joueur reprend la main dès qu'il glisse le doigt sur le côté (main.js).
 import { borne } from './outils.js';
+import { procheRoute } from './relief.js';
 
 const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la départementale (on roule à droite)
-const surRoute = (a, b) => Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5; // segment le long de la départementale (z = 10)
+// segment le long de la départementale (z = 10), ou de la route du château (relief.js : ROUTE ; mission 4, la livraison du
+// château : les voitures du château descendent sur l'autre file, village.js)
+const surChateau = p => procheRoute(p[0], p[1], 2).d < 1;
+const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b));
 const CROISIERE = { tracteur: 8.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
 const SONDE = { x: 0, z: 0 }; // point d'essai devant ou derrière le véhicule (demi-tour)
 const COINS = [0, 0.8, -0.8]; // milieu et coins du pare-chocs, sondés pendant un demi-tour
@@ -35,6 +39,16 @@ export class Pilote {
   prendre(route) {
     if (route === this.route) return;
     this.route = route; this.P = route && route.length > 1 ? decaler(route) : null; this.i = -1; this.demi = null;
+  }
+  // la distance du point (x, z) à l'itinéraire, sur les six segments devant nous
+  ecartChemin(x, z) {
+    const P = this.P;
+    let d = 1e9;
+    for (let k = Math.max(0, this.i); k < P.length - 1 && k < this.i + 6; k++) {
+      const A = P[k], B = P[k + 1], ex = B.x - A.x, ez = B.z - A.z, t = borne(((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez || 1), 0, 1);
+      d = Math.min(d, Math.hypot(A.x + ex * t - x, A.z + ez * t - z));
+    }
+    return d;
   }
   // position de p projetée sur le segment i : paramètre (0 au début, 1 à la fin)
   param(i, p) {
@@ -171,6 +185,9 @@ export class Pilote {
     }
     for (let k = 0; k < voitures.length; k++) {
       const v = voitures[k], ex = v.x - pos.x, ez = v.z - pos.z, lo = ex * sx + ez * cz, la = ex * cz - ez * sx;
+      // une voiture du château (village.js : sans sens de circulation) : seulement si elle est sur l'itinéraire, devant nous
+      // (en tournant dans sa route, celle qui attend au stop, rangée sur le bas-côté, n'y est pas)
+      if (v.C !== undefined) { if (lo > 0 && lo < 20 && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 ? 0 : v.v * 0.9); continue; }
       // un cycliste : là où il sera une fois qu'on se sera décalé ; on le suit à sa vitesse, on s'arrête à 5 m de lui
       // (tombé, son vélo par terre : on passe au pas en le poussant, vehicules.js)
       if (v.poussable) { if (lo > 0 && lo < 30 && Math.abs(la) < (tr.demiL ?? 1.2) + 0.8) vc = Math.min(vc, 2.5 + Math.max(0, lo - 5) * 0.8); continue; }

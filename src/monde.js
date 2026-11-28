@@ -3086,6 +3086,12 @@ void main() {
     }
     L.push(B(4.8, 2.6, 1.7, TUF, 0, 5.9, -14.8), B(5.0, 0.3, 1.9, TAILLE, 0, 7.3, -14.8), B(3.3, 0.35, 1.5, TAILLE, 0, 4.55, -14.8));
     L.push(...toit(4.8, 1.7, 1.2, ARD, 0, 7.2, -14.8, false, { mur: TUF, egout: 0.2 }));
+    // l'accueil des visites, devant la tour ouest du châtelet (mission 4 : le propriétaire y pose les flyers des portes
+    // ouvertes, lieux.chateau.accueil) : une table de bois, son tapis bordeaux, les dépliants du château
+    L.push(B(0.9, 0.04, 0.5, '#6b4a30', -3.65, 0.78, -17.75), B(0.92, 0.012, 0.52, '#7d2333', -3.65, 0.806, -17.75), B(0.92, 0.2, 0.01, '#7d2333', -3.65, 0.71, -18.01));
+    for (const sx of [-0.4, 0.4]) for (const sz of [-0.2, 0.2]) L.push(B(0.04, 0.76, 0.04, '#4a3324', -3.65 + sx, 0.38, -17.75 + sz));
+    for (let i = 0; i < 3; i++) L.push(B(0.1, 0.012 + i * 0.004, 0.2, ['#e9dcc0', '#c9a23a', '#dfe6ea'][i], -3.35 - i * 0.13, 0.818, -17.72 + (i % 2) * 0.03));
+    col.boite(CH.x - 4.1, CH.z - 18.02, CH.x - 3.2, CH.z - 17.5); // (pas un bâtiment : la caméra peut passer au-dessus)
     // jardins à la française : un parterre de buis au sud (bassin rond, jet d'eau), deux à l'est et à l'ouest ; des ifs
     // taillés en cône ; le mur de clôture le long de la route du tour, ouvert devant l'allée
     const BUIS = '#4d6a34', IF = '#3f5c3c', haie = (x, z, w, d) => L.push(teinter(B(w, 0.55, d, BUIS, x, 0.27, z), BUIS, T.feuillage));
@@ -3313,7 +3319,7 @@ void main() {
   panneau((c, W, H) => { octo(c, W, H, '#fff'); c.save(); c.translate(W * 0.04, H * 0.04); c.scale(0.92, 0.92); octo(c, W, H, '#c8202a'); c.restore(); c.fillStyle = '#fff'; c.font = 'bold 78px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', W / 2, H / 2 + 4); }, 0.8, 0.8, 91.7, 2.2, 5.2, Math.PI);
   panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('50', W / 2, H / 2 + 6); }, 0.7, 0.7, 24, 2.2, 16.6, -Math.PI / 2);
   panneau(direction('Domaine du Clos Libre', 30), 2.2, 0.36, -93.8, 2.0, 5.6, 0); // (à l'ouest de l'allée : hors du virage d'un tracteur et de sa remorque qui y entrent en venant du bourg)
-  panneau(direction('Château', 34), 1.5, 0.34, -172.2, 2.0, 5.6, 0); // à l'embranchement de la route du château
+  panneau(direction('Château', 34), 1.5, 0.34, -171.2, 2.0, 4.4, 0); // à l'embranchement de la route du château (un peu en retrait du coin : un van qui y tourne sur sa file ne le frôle pas)
 
   /* ------------------------------------------------------------ l'entrepôt de l'imprimeur-étiqueteur (mission 3)
      Un prestataire d'habillage, au sud-est après la dernière maison du bourg : un hangar moderne en bardage métallique
@@ -4687,6 +4693,25 @@ void main() {
   const DECOR4 = decorPortes(PORTES4);
   PORTES4.boites = DECOR4.boites; // (posées à l'installation, retirées au rangement : main.js)
   lieux.chateau = villageChateau; // le village du château qui vit (village.js ; main.js : ses voitures garées)
+  /* La livraison du château (mission 4, le jour des invitations : journees.js, main.js). Le van entre par l'allée du
+     châtelet : arrets.chateau, la balise et le bout de l'itinéraire (la conduite assistée s'arrête 4,2 m avant, entre les
+     piliers du portail et le châtelet, son flanc droit vers l'ouest) ; le propriétaire attend devant la tour ouest
+     (figurants.chateau), il rentre par le passage du châtelet (portes.chateau) ; l'accueil des visites, sa table (accueil :
+     le dessus, où il pose les flyers) ; l'affiche, sur la face nord du mur ouest de la cour (affiche : son milieu, tournée
+     vers le nord). Le réseau : la départementale vers l'ouest jusqu'à l'embranchement, la route du château (un point tous
+     les 8 m de relief.js : ROUTE), l'allée du châtelet. */
+  {
+    // (l'embranchement arrondi, pas un angle droit : la conduite assistée tourne sans dépasser le coin)
+    const C = CHATEAU, R = TRACE, route = [[-90, 10], [R.x[0] + 10, 10], [R.x[0] + 4.5, 9.0], [R.x[0] + 1.2, R.z[0] + 0.1]];
+    lieux.arrets.chateau = { x: C.x, z: C.z - 18.8 };
+    lieux.figurants.chateau = { x: C.x - 2.2, z: C.z - 18.4, h: Math.PI };
+    portes.chateau = { x: C.x, z: C.z - 15.9, rot: Math.PI };
+    villageChateau.accueil = { x: C.x - 3.92, y: C.y + 0.812, z: C.z - 17.76 };
+    villageChateau.affiche = { x: C.x - 6.4, y: C.y + 1.75, z: C.z - 14.43, h: Math.PI };
+    for (let i = 6; i < R.n - 4; i += 8) route.push([+R.x[i].toFixed(2), +R.z[i].toFixed(2)]);
+    route.push([C.x, C.z - C.tour], [C.x, C.z - 18.8]);
+    lieux.reseau.push(route);
+  }
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
   // gerbeur électrique de Marc : transpalette.js) dans la troisième travée, contre le poteau, à côté de la remorque rangée
