@@ -4002,6 +4002,9 @@ if (scenario === 'soiree') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // (Gilles, venu goûter : à l'apparence de l'agent municipal de la veille)
+  await ev(() => { const v = CL.visiteurs.invites.find(g => g.invite.id === 'gilles').chef, p = v.p.pos; CL.photo(p.x + 2.2, 1.7, p.z + 1.6, p.x, 1.2, p.z); CL.step(3); });
+  await capture('soiree-invite-gilles');
   await ev(() => { const v = SO.assis()[0], s = v.siege; CL.photo(s.ax + Math.sin(s.h + 2.4) * 2.6, 1.6, s.az + Math.cos(s.h + 2.4) * 2.6, s.x, 0.75, s.z); CL.step(3); });
   await capture('soiree-table');
   // un verre servi à table (un adulte assis), jamais à un enfant
@@ -4044,6 +4047,10 @@ if (scenario === 'soiree') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // (Clémence, venue entre ses deux services)
+  await ev(() => { const v = CL.visiteurs.invites.find(g => g.invite.id === 'clemence').chef, p = v.p.pos; CL.photo(p.x + 2.2, 1.7, p.z + 1.6, p.x, 1.2, p.z); CL.step(3); });
+  await capture('soiree-invite-clemence');
+  await ev(() => CL.photo());
   // à la tombée de la nuit : les guirlandes, le bal, la piste
   r = await ev(async () => {
     const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, P4 = J.lieux.portesOuvertes, G = P4.lumieres;
