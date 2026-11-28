@@ -1,9 +1,8 @@
 // Le personnage à pied et les passants : déplacement (accélération et freinage doux, virages, demi-tour,
 // recul contre un mur, saut de côté) ; la pose est calculée par anim.js.
 import * as THREE from 'three';
-import { Anim } from './anim.js';
+import { Anim, TERRAIN } from './anim.js';
 import { OS } from './perso.js';
-import { sol } from './relief.js';
 import { angle, versAngle, borne, mix } from './outils.js';
 
 const SAUT = 0.55; // durée d'un saut de côté (s)
@@ -123,7 +122,7 @@ export class Pieton {
         this.om = dt > 0 ? angle(this.hv - h0) / dt : 0;
         this.vr = 0;
       }
-      this.pos.y = sol(this.pos.x, this.pos.z); // les pieds sur le sol (relief.js : la colline du château)
+      this.pos.y = TERRAIN.sol(this.pos.x, this.pos.z); // le sol sous le corps (relief.js : la colline du château) ; chaque pied a le sien (anim.js)
       g.position.copy(this.pos); g.rotation.y = this.hv;
     }
     this.maj = false;
