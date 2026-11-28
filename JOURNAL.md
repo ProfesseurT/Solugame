@@ -1140,3 +1140,30 @@ Fichier 677 / 514 Ko (192 / 159 Ko compressé). Géométrie en mémoire graphiqu
 **Choix faits à la place de Teddy, à valider** : les heures des invités et leurs répliques ; un ticket de Marc toutes les 25 minutes ; les adresses e-mail des dix clients (deux n'en ont pas) ; « TK-0001 » ; le SMS sans « de Noël » ; les taux de TVA ; pas de lit le jour J, même à 7 h.
 
 **Vérifié** : banc `rejouercaisse` ajouté (vingt-sept bancs) ; `portes`, `portesordi` (ordinateur et téléphone), `livraisons`, `lendemain`, `soiree`, `visiteurs`, `habillage` (aucune réplique de Marc ne vouvoie) mis à jour et verts.
+
+## 28/11/2026 · Retours de Teddy (41) : la démarche refaite
+
+**Demande** : « Bon, tu vas faire un gros travail de démarche du personnage. Il fait n'importe quoi, il fait des fentes avant et tout... c'est pas jouable. Tu défais tout, tu refais propre. La démarche et celle des autres aussi. »
+
+**Ce qui n'allait pas** : la démarche du tour design accrochait les pieds au monde ; au doigt, on avance de 1,5 à 3,4 m/s, et le personnage gardait une marche (on ne marche pas au-delà d'environ 2 m/s) : des enjambées démesurées, le bassin qui plongeait pour les atteindre, des fentes. L'ancienne marche avait le même défaut à ces vitesses, en moins visible (à 2,6 m/s, des pas de 1,92 m, la hanche à -32°, les pieds qui glissaient de 24 cm/s), et ses pieds glissaient au départ, à l'arrêt et en tournant (77 cm à l'arrêt, 139 cm sur un demi-tour).
+
+**Fait** : la démarche du tour design retirée tout de suite et mise en ligne (l'ancienne revenue), puis une marche refaite (anim.js `poseDebout`, `repos2`, `foulee` ; pieton.js `pente`) :
+- le petit trot vers 2 m/s, la cadence et l'appui d'après les mesures de la marche et de la course (114 pas/min à 1,4 m/s, 135 à 2 m/s, 160 à 180 en courant), la foulée en découle ; à jambes courtes, plus vive ;
+- le pied posé suit le corps (son point de contact recule de ce que le corps avance et tourne à l'inverse du corps) : il ne glisse pas quand l'allure change, et ne s'écarte jamais au-delà de la portée de la jambe ; le bassin ne descend jamais plus bas que ce qu'une foulée demande : plus de fente ;
+- à l'arrêt, et sous 0,22 m/s, un ou deux petits pas ramènent les pieds sous le corps ; en freinant d'une course, les pas raccourcissent : deux pas et l'on est debout ;
+- en tournant, la pointe du pied posé reste où elle était ; les pieds suivent la pente ;
+- les bras : environ 20° devant en marchant (41 avant, ce qui faisait automate) ; en courant, les coudes à angle droit, les mains près du buste.
+
+**Mesuré** (banc `demarche`, glisse totale des pieds au sol, avant → après) : s'arrêter en marchant 77 → 15 cm, en courant 161 → 19 cm, partir 53 → 8 cm, demi-tour sur place 61 → 24 cm, cercle de 3 m 91 → 29 cm, quart de tour 100 → 34 cm ; aucun pied sous le sol. Coût : 0,060 ms pour 14 personnages (0,054 avant) ; aucune allocation dans `poseDebout` ; le chemin d'un personnage qui marche alloue 14 octets par image (32 avant).
+
+**Vérifié** : planches de chaque allure (lente, normale, pressée, clavier, doigt, petite course, course, vigneronne, enfants, aîné à la canne, corpulent, cartons, téléphone, pente de 15 %) et des suites (s'arrêter, s'arrêter d'une course, partir, demi-tours), regardées une à une ; en jeu, le joueur au clavier, au doigt, en courant, en tournant, en s'arrêtant, sur la route du château (banc `marchejoueur`).
+
+**Reste** : un demi-tour très vif (le corps tourne en 0,3 s) fait encore pivoter le pied posé ; l'atterrissage en courant vite garde un léger frottement (le pied ne s'arrête pas tout à fait avant de toucher le sol).
+
+## 28/11/2026 · L'optimiseur (le tour design)
+
+**Fait** (main.js, modeles.js, monde.js, particules.js, lod.js) : la scène ne refait plus sa matrice à chaque image (three.js forçait tout son contenu, décor figé compris, à refaire la sienne) ; les personnages hors du champ et loin ne recalculent plus leurs os ; moins de programmes recalculés dans la passe d'ombre (des matières de profondeur propres aux instances, des jumelles de MAT) ; seules les particules vivantes partent à la carte graphique ; la passe d'ombre allégée, inactive presque partout et qui ôtait par accident l'ombre de petits détails, retirée ; un système de niveaux de détail (lod.js) prêt pour la suite.
+
+**Mesuré** : 6 à 11 % de temps de processeur en moins par image au palier haut (domaine 1,70 → 1,51 ms, place 2,07 → 1,87), 7 à 19 % au téléphone ; carte graphique, démarrage et mémoire inchangés ; l'image identique, sauf les ombres des petits détails qui reviennent.
+
+**Remarque pour les agents** : la pile de `git stash` est commune à toutes les copies de travail d'un même dépôt ; un agent a appliqué la remise d'un autre. Pas de `stash`/`pop` dans des copies en parallèle (ou `git stash apply <hash>`).
