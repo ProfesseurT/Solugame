@@ -75,6 +75,22 @@ export function dateJeu(j, forme = 'longue') {
 // - domaine : Marc, le salarié du domaine.
 // Fermé, un professionnel rentre chez lui une fois l'affaire en cours finie (clients.js) ; ce qui a besoin de lui attend
 // le matin (mission.js, mission3.js).
+// Le calendrier (audit de cohérence, 28/11/2026 : « ni dimanche, ni jour férié, ni vacances ») : le jour 0 est le mardi
+// 8 décembre 2026 ; jours fériés : Noël (vendredi 25 décembre, jour 17) et le jour de l'An (vendredi 1er janvier 2027,
+// jour 24) ; vacances scolaires de Noël, toutes zones : du samedi 19 décembre 2026 au lundi 4 janvier 2027, reprise des
+// cours ce lundi-là (service-public.gouv.fr, calendrier scolaire 2026-2027). Qui suit quoi : l'école (sorteEcole), les
+// vélos d'enfants, Solumatic (pas les jours fériés), la tonnellerie (du lundi au vendredi), le parvis du domaine (du lundi
+// au samedi), hors jours fériés.
+export const jourSemaine = j => (((j + 2) % 7) + 7) % 7; // 0 : dimanche, 1 : lundi... 6 : samedi
+export const ferie = j => j === 17 || j === 24;
+export const vacances = j => j >= 11 && j <= 26;
+// l'école ce jour-là : 'ecole' (lundi, mardi, jeudi, vendredi), 'loisirs' (le mercredi, et en semaine pendant les vacances :
+// le centre de loisirs), 'ferme' (le samedi, le dimanche, un jour férié)
+export const sorteEcole = minutes => {
+  const j = jourDe(minutes), s = jourSemaine(j);
+  if (s === 0 || s === 6 || ferie(j)) return 'ferme';
+  return vacances(j) || s === 3 ? 'loisirs' : 'ecole';
+};
 export const HORAIRES = {
   commerce: [7 * 60, 19 * 60 + 30],
   restaurant: [7 * 60, 19 * 60 + 30],

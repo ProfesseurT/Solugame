@@ -13,7 +13,7 @@
 //   elles ralentissent dans les lacets, s'arrêtent derrière ce qui leur barre la route (le joueur, un véhicule, un
 //   touriste, l'autre voiture), klaxonnent, s'allument la nuit ; on peut les emprunter (main.js).
 // Les gens ne sont créés que quand on approche du château (deux par image), animés de près, moins souvent plus loin,
-// cachés au-delà de 260 m ; les terrasses servent de 11 h à 23 h, les touristes viennent de 8 h 30 à 19 h 30 (ils
+// cachés au-delà de 260 m ; les terrasses servent le midi (11 h 30 à 14 h 30) et le soir (19 h à 21 h 30 : décembre), les touristes viennent de 8 h 30 à 19 h 30 (ils
 // n'arrivent ni ne partent sous les yeux). Les voitures roulent toujours (un point sur un chemin, rien de plus).
 import * as THREE from 'three';
 import { C, fusion, MAT } from './modeles.js';
@@ -294,7 +294,7 @@ export class Village {
     }
     if (!pres) return;
     for (let k = 0; k < 2 && this.file.length; k++) this.file.shift()();
-    const m = ((c.minutes % 1440) + 1440) % 1440, terrasse = m >= 660 && m < 1380, balade = m >= 510 && m < 1170;
+    const m = ((c.minutes % 1440) + 1440) % 1440, terrasse = (m >= 690 && m < 870) || (m >= 1140 && m < 1290), balade = m >= 510 && m < 1170;
     this.n++;
     for (const g of this.gens) {
       const p = g.p, voulu = g.genre === 'table' || g.genre === 'serveur' ? terrasse : balade;

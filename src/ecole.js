@@ -31,7 +31,7 @@ import { perso, OS } from './perso.js';
 import { Pieton } from './pieton.js';
 import { B, C, S, fusion, MAT, UNI } from './modeles.js';
 import { son } from './audio.js';
-import { hasard, angle, versAngle, borne, lisse, mix } from './outils.js';
+import { hasard, angle, versAngle, borne, lisse, mix, sorteEcole } from './outils.js';
 
 const LIBRE = { resoudre: () => false, rangs: () => false }; // dans la cour et sur les chemins : des chemins dégagés
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -47,9 +47,9 @@ const RETOUR_TOB = [{ x: 125.8, z: -13.9 }, { x: 118.4, z: -13.9 }];
 /* ---------------------------------------------------------------- l'emploi du temps
    jeu.minutes : les minutes depuis le jour 0 (mardi 8 décembre 2026) à minuit. Une minute de jeu toutes les 2 s. */
 const jourDe = m => Math.floor(m / 1440), heureDe = m => m - jourDe(m) * 1440;
-// mardi, mercredi, jeudi, vendredi, samedi, dimanche, lundi
-const SORTES = ['ecole', 'loisirs', 'ecole', 'ecole', 'ferme', 'ferme', 'ecole'];
-const sorteDe = m => SORTES[((jourDe(m) % 7) + 7) % 7];
+// l'école, le centre de loisirs (le mercredi, et en semaine pendant les vacances de Noël), ou fermée (le week-end, un jour
+// férié) : outils.js, sorteEcole (le calendrier)
+const sorteDe = sorteEcole;
 // la cour ouverte (minutes du jour) : un jour d'école, la garderie du matin et les arrivées (jusqu'à 8 h 30), les
 // récréations (10 h, 15 h), la cour après la cantine (11 h 55 à 13 h 25), la sortie et la garderie du soir (16 h 30 à
 // 18 h 30) ; le mercredi, le centre de loisirs (de 8 h à 18 h), le déjeuner et le calme dedans (12 h à 13 h 30)

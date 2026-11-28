@@ -47,6 +47,7 @@ export class Pieton {
     this.caresse = null;     // à genoux devant le chien (gestes.js)
     this.danse = null;       // danser (portes.js, main.js : le joueur) : { s, b, a, d, sc, sp, k } (anim.js : poseDanse)
     this.table = null;       // assis à une table : { h, tM, uM } (anim.js : poseTable ; portes.js)
+    this.surBanc = false;    // le figurant assis sur le banc de la place (main.js : le jour seulement ; ceux de la terrasse, les heures du bar)
     this.appuis = null;      // monter, descendre, temps par temps (gestes.js)
     this.baisse = undefined; // se baisser pour passer en montant (gestes.js)
     this.etq = null; this.servable = false; this.surServi = null; // (main.js, restaurateurs.js, verres.js)
@@ -169,6 +170,9 @@ export class Passant {
     this.vu = new THREE.Vector3(); this.tVu = 0; this.ux = 0; this.uz = 1; this.dx = NaN; this.dz = 0; this.fx = 0; this.fz = 0;
     this.ecrase = 0; // mode WTF : aplati par un véhicule, secondes qui restent avant d'être tout à fait relevé
     this.cri = null; // son étiquette « Hé ! » (main.js)
+    // ses heures dehors (main.js : le bourg dort la nuit ; minutes du jour), présent ou rentré ; fin : un conducteur qui nous
+    // a laissé sa voiture s'en va pour de bon, passé cette heure (secondes du jeu), une fois hors de la vue
+    this.present = true; this.h0 = 0; this.h1 = 1440; this.fin = 0;
     this.nouvelleCible();
     this.p.placer(this.cible.x, this.cible.z, rnd() * 6.28);
     this.nouvelleCible();

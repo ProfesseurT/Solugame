@@ -19,7 +19,7 @@ import { perso, persoPas, tirerApparence, OS } from './perso.js';
 import { Pieton } from './pieton.js';
 import { logoSolumatic } from './logo.js';
 import { SOLUMATIC as TXT, EQUIPE } from './textes.js';
-import { $, hasard, jourDe, heureDe, ouvert, dateJeu, HORAIRES, angle, lisse } from './outils.js';
+import { $, hasard, jourDe, heureDe, ouvert, dateJeu, HORAIRES, angle, lisse, ferie } from './outils.js';
 
 // Le plan en mètres : u vers la droite du plan (l'ouest), v vers le bas (le nord), depuis l'angle intérieur en haut à
 // gauche (au sud-est). Agrandi de 30 % (Teddy, 27/11/2026 : « augmenter les proportions de 30 %, afin qu'on puisse se
@@ -1328,7 +1328,7 @@ function horaire(e, jour) {
 // Mars, à table), 'fume' (dehors, devant l'entrée)
 function etatVoulu(e, m) {
   const jour = jourDe(m), sem = (jour + 2) % 7; // (le jour 0 est un mardi)
-  if (sem === 0 || sem === 6 || !ouvert(m, 'solumatic') || (e.freelance && jour % 2)) return 'absent';
+  if (sem === 0 || sem === 6 || ferie(jour) || !ouvert(m, 'solumatic') || (e.freelance && jour % 2)) return 'absent'; // (ni le week-end ni un jour férié : outils.js)
   const H = horaire(e, jour), h = heureDe(m);
   if (h < H.arrivee || h >= H.depart) return 'absent';
   for (const [a, b] of H.pauses) if (h >= a && h < b) return 'fume';

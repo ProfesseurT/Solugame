@@ -18,7 +18,7 @@ import { perso } from './perso.js';
 import { Pieton } from './pieton.js';
 import { son } from './audio.js';
 import { PARVIS } from './textes.js';
-import { hasard, versAngle, borne, lisse } from './outils.js';
+import { hasard, versAngle, borne, lisse, jourDe, jourSemaine, ferie } from './outils.js';
 
 const rnd = hasard(83);
 const LIBRE = { resoudre: () => false, rangs: () => false }; // les ouvriers suivent des chemins dégagés
@@ -143,7 +143,7 @@ export class Parvis {
     if (cache) for (const b of this.vols) if (b.etat === 'perche' && !PERCHES_FETE.some(P => Math.abs(P[0] - b.x) < 0.4 && Math.abs(P[2] - b.z) < 0.4)) { b.x = b.bx = b.ax = NIDS[b.n][0] + 0.5; b.z = b.bz = b.az = NIDS[b.n][1] + 0.4; b.y = b.by = 0.03; b.etat = 'sol'; }
     this.ranger();
   }
-  heures(m) { m = ((m % 1440) + 1440) % 1440; return m >= 450 && m < 1110; }
+  heures(m) { const j = jourDe(m); m = ((m % 1440) + 1440) % 1440; return m >= 450 && m < 1110 && jourSemaine(j) !== 0 && !ferie(j); } // (du lundi au samedi, hors jours fériés : outils.js)
   // Marc rentre n caisses au chai (fete.js) : celles des palettes d'abord (le dessus), puis celles de la remorque
   oter(n) {
     const a = Math.min(n, this.k); this.k -= a; this.ote = Math.min(N - this.k, this.ote + n - a);
@@ -202,7 +202,7 @@ export class Parvis {
     o.tParle -= dt;
     if (!c.aPied || d > 3.4 || o.tParle > 0) return;
     o.tParle = 40;
-    const l = PARVIS[o.nom][this.jour];
+    const k = this.c.cle ? this.c.cle(this.jour) : this.jour, l = PARVIS[o.nom][k] || PARVIS[o.nom][this.jour]; // (ce que l'on dit suit le jour et l'état : main.js, cle)
     o.p.saluer(); this.hud.bulle(o.p.etq, l[o.i++ % l.length], 3);
   }
 

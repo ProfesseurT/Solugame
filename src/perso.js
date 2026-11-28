@@ -1484,7 +1484,7 @@ export function* persoPas(o0) {
     }
     const vb = nouvelle(Pb);
     add(T, finir(vb, fonce(cc, 0.9), Z.toile, uvBoite(vb, Z.toile)));
-    const ec = pointTete(0, 0.62, Math.sqrt(1 - 0.62 * 0.62), kCalotte(0, 0.62, 0.78) + 0.004), sommet = pointTete(0, 1, 0, kCalotte(0, 1, 0));
+    const ec = pointTete(0, 0.62, Math.sqrt(1 - 0.62 * 0.62), kCalotte(0, 0.62, 0.78) + 0.004), sommet = [0, yc + ry * kCalotte(0, 1, 0), zc]; // (au pôle : pointTete y diviserait par zéro)
     add(T, boite(0.03, 0.017, 0.005, '#e9e1d0', Z.uni, ec[0], ec[1], ec[2], -0.55), boulette(0.009, cc, Z.toile, sommet[0], sommet[1], sommet[2], 1, 0.6, 1, 1));
   }
   if (o.chapeau === 'beret') { const g = boule(0.12, 0.048, 0.125, 0.01, yc + 0.096, zc - 0.022, 1, null); add(T, finir(g, cc, Z.feutre, uvSphere(g, Z.feutre, 0.01, yc + 0.096, zc - 0.022, 0.12)), boite(0.01, 0.022, 0.01, cc, Z.feutre, 0.013, yc + 0.145, zc - 0.022)); }

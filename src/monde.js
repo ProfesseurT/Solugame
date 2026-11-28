@@ -2327,6 +2327,12 @@ void main() {
     bati.push(C(0.48, 0.48, 0.05, 10, '#ece5d8', x, 0.76, z), C(0.05, 0.05, 0.76, 6, '#333', x, 0.38, z),
       C(0.03, 0.03, 2.4, 5, '#ddd', x, 1.5, z), C(0, 1.35, 0.5, 8, '#1f3b4d', x, 2.55, z),
       B(0.42, 0.06, 0.42, '#2d2d33', x - 0.75, 0.46, z), B(0.42, 0.06, 0.42, '#2d2d33', x + 0.75, 0.46, z));
+    // (les chaises de bistrot : leurs quatre pieds et leur dossier, côté rue ; avant, l'assise flottait : audit du 28/11/2026)
+    for (const s of [-1, 1]) {
+      const cx = x + s * 0.75;
+      for (const dx of [-0.17, 0.17]) for (const dz of [-0.17, 0.17]) bati.push(B(0.025, 0.43, 0.025, '#2d2d33', cx + dx, 0.215, z + dz));
+      bati.push(B(0.025, 0.44, 0.38, '#2d2d33', cx + s * 0.195, 0.7, z), B(0.02, 0.06, 0.36, '#2d2d33', cx + s * 0.195, 0.86, z));
+    }
     col.boiteC(x, z, 2.2, 1);
     contact.tache(x, z, 1.5, 1.0, 0.25);
   }

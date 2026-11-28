@@ -138,7 +138,15 @@ const marque = new THREE.Group();
 /* ------------------------------------------------------------------ particules et ombres de contact (particules.js) */
 const particules = new Particules(scene, camera, rnd), emettre = particules.emettre;
 const taches = new Taches(scene);
-const parvis = new Parvis({ scene, camera, emettre }); // le parvis du chai : ceux qui y travaillent, le chien, les moineaux
+// le parvis du chai : ceux qui y travaillent, le chien, les moineaux ; cle : ce qu'ils disent suit le jour et l'état (audit du
+// 28/11/2026 : la tournée qui a pris la nuit, les invitations pas encore parties, le lendemain de la fête, puis les jours d'après)
+const parvis = new Parvis({ scene, camera, emettre, cle: jour => {
+  const Q = jeu.portes, j = jourDe(jeu.minutes);
+  if (jour === 'tournee') return j > 0 ? 'tourneeMatin' : jour;
+  if (jour === 'portes') return Q && !Q.invitationsParties ? 'portesAvant' : jour;
+  if (jour === 'portesApres') return Q && Q.jourJ !== null && j > Q.jourJ + 1 ? 'libre' : jour;
+  return jour;
+} });
 const tonnellerie = new Tonnellerie({ scene, camera, emettre }); // la tonnellerie de la zone d'activités : le feu, ceux qui y travaillent
 const traces = new Traces(scene);
 const effets = new EffetsVehicule(particules, traces, col, rnd); // fumée, traces, feuilles, gravillons du véhicule conduit
@@ -241,6 +249,35 @@ const CLIENTS_3D = {
   // mission 4 : Gilles, l'agent municipal (le matériel du comité des fêtes, sur la place), en veste de travail bleu marine
   mairie: { age: 'aine', peau: '#c68a5e', cheveux: '#9a9a9a', coiffure: 'court', barbe: 'moustache', haut: '#2f4a6b', col: '#e0b13a', bas: '#2f3440', chapeau: 'casquette', chapeauC: '#2f4a6b' },
 };
+// Le bourg dort la nuit (audit de cohérence, 28/11/2026 : « à 2 h 30, deux clients attablés au Bar Le Cep fermé ») : chacun
+// ses heures dehors, décalées d'un passant à l'autre (sorti entre 7 h et 8 h 30, rentré entre 19 h 20 et 21 h 30) ; on
+// arrive et l'on rentre hors de la vue (vuCam) ; les attablés de la terrasse du bar suivent ses heures, l'aîné du banc le
+// jour seulement ; un conducteur qui nous a laissé sa voiture s'en va pour de bon une fois hors de la vue (fin)
+function heuresPassant(p, i) { p.h0 = 7 * 60 + ((i * 37) % 95); p.h1 = 19 * 60 + 20 + ((i * 53) % 130); }
+const VCAM = new THREE.Vector3();
+function vuCam(x, z) {
+  const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz);
+  if (d > 90) return false;
+  if (d < 10) return true;
+  camera.getWorldDirection(VCAM);
+  return (dx * VCAM.x + dz * VCAM.z) / d > 0.3;
+}
+function horairesBourg() {
+  const hm = heureDe(jeu.minutes);
+  for (let i = passants.length - 1; i >= 0; i--) {
+    const p = passants[i];
+    if (p.fin && temps > p.fin && p.ecrase <= 0 && !vuCam(p.p.pos.x, p.p.pos.z)) {
+      scene.remove(p.p.m.groupe); p.p.m.maillage.geometry.dispose(); if (p.cri) { p.cri.vu = false; p.cri.el.remove(); hud.etiquettes.splice(hud.etiquettes.indexOf(p.cri), 1); }
+      passants.splice(i, 1); continue;
+    }
+    const voulu = p.fin > 0 || (hm >= p.h0 && hm < p.h1);
+    if (voulu !== p.present && !vuCam(p.p.pos.x, p.p.pos.z)) { p.present = voulu; p.p.m.groupe.visible = voulu; if (!voulu && p.cri) p.cri.vu = false; }
+  }
+  for (const p of assis) {
+    const banc = p.surBanc, voulu = banc ? hm >= 8 * 60 && hm < 18 * 60 : ouvert(jeu.minutes, 'commerce');
+    if (voulu !== p.m.groupe.visible && !vuCam(p.m.groupe.position.x, p.m.groupe.position.z)) { p.m.groupe.visible = voulu; if (!voulu && p.etq) p.etq.vu = false; }
+  }
+}
 function peupler() {
   if (peuple) return;
   peuple = true;
@@ -248,6 +285,7 @@ function peupler() {
     const p = new Passant(unPassant({}, rnd, { canne: true }), L.place, rnd);
     scene.add(p.p.m.groupe);
     p.bulle = 0; p.cri = hud.etiquette('Hé !', 'bulle'); p.p.etq = p.cri;
+    heuresPassant(p, i);
     passants.push(p);
   }
   const client3D = id => {
@@ -261,6 +299,7 @@ function peupler() {
     p.assis = true;
     p.m.groupe.position.set(s.x, -0.34, s.z); p.m.groupe.rotation.y = s.h;
     p.sync(0, 0); p.pos.copy(p.m.groupe.position); p.etq = hud.etiquette('', 'bulle');
+    p.surBanc = s === L.banc; // (le banc : le jour ; la terrasse : les heures du bar)
     scene.add(p.m.groupe); assis.push(p);
   }
   client3D('epicerie'); // créés en derniers : les autres gardent leurs tirages au sort (tenues)
@@ -271,6 +310,7 @@ function peupler() {
     const p = new Passant(unPassant({}, rr, { canne: true }), zone, rr);
     scene.add(p.p.m.groupe);
     p.bulle = 0; p.cri = hud.etiquette('Hé !', 'bulle'); p.p.etq = p.cri;
+    heuresPassant(p, passants.length);
     passants.push(p);
   }
   // les conducteurs des voitures de la départementale
@@ -319,7 +359,7 @@ function conducteurDescend(p, v, sorti, debout, autour = false) {
     const x = p.pos.x, z = p.pos.z;
     const zone = autour ? { x0: x - 6, z0: z - 6, x1: x + 6, z1: z + 6 } : z > 10 ? { x0: x - 30, z0: 14.4, x1: x + 30, z1: 16.6 } : { x0: x - 30, z0: 3.9, x1: x + 30, z1: 5.9 };
     const pa = new Passant(p.m, zone, rPietons);
-    pa.p.placer(x, z, p.h);
+    pa.p.placer(x, z, p.h); pa.fin = temps + 120; // (il s'en va pour de bon, deux minutes plus tard, hors de la vue)
     pa.cri = hud.etiquette('', 'bulle'); pa.p.etq = pa.cri; pa.bulle = 4;
     if (vole) {
       const ex = x - joueur.pos.x, ez = z - joueur.pos.z, l = Math.hypot(ex, ez) || 1;
@@ -1352,7 +1392,7 @@ function horsDesVoitures() {
 /* ------------------------------------------------------------------ servir un verre de vin (verres.js)
    les passants, les figurants assis ; le prospect, le temps de la dégustation (mission.js) */
 const verres = new Verres({ jeu, hud, mission, hasard: rnd,
-  candidats(f) { for (const p of passants) f(p.p, 2.1); for (const p of assis) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); } });
+  candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); } });
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
@@ -1549,7 +1589,9 @@ function bourg(dtm, ego) {
   DANGER.wtf = jeu.wtf;
   const danger = jeu.auVolant ? DANGER : null, ecraseur = jeu.wtf && jeu.auVolant && Math.abs(tr.v) > 2.5 && veh.genre !== 'velo'; // (à vélo, on n'aplatit personne)
   if (!isoles) {
-    for (const p of passants) passantVit(p, dtm, danger, ecraseur);
+    horairesBourg();
+    { let n = 0; for (let i = 0; i < 7 && i < passants.length; i++) if (passants[i].present) n++; son.rumeur(n / 7); } // (la rumeur de la place : ceux qui y sont)
+    for (const p of passants) if (p.present) passantVit(p, dtm, danger, ecraseur);
     clients.maj(dtm, temps, ego, jeu.auVolant);
   }
   gens3.maj(dtm, temps, ego, jeu.auVolant);
@@ -1583,12 +1625,12 @@ function bourg(dtm, ego) {
   visiteurs.maj(dtm, VISITEURS_C); // (les visiteurs des portes ouvertes : portes.js)
   RESTOS_C.t = temps; RESTOS_C.minutes = jeu.minutes; RESTOS_C.ego = ego; RESTOS_C.aPied = !jeu.auVolant; RESTOS_C.danger = danger;
   restos.maj(dtm, RESTOS_C); // les restaurateurs du coin, devant leur restaurant
-  PIETONS.length = 0; for (const p of passants) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p);
+  PIETONS.length = 0; for (const p of passants) if (p.present) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p);
   VELOS_C.t = temps; VELOS_C.minutes = jeu.minutes; VELOS_C.ego = ego; VELOS_C.joueur = jeu.auVolant || ego === LOIN ? null : joueur; VELOS_C.conduit = jeu.auVolant ? tr : null; VELOS_C.wtf = jeu.wtf;
   velos.maj(dtm, VELOS_C);
   AUTOS.length = 0; for (const v of voitures) AUTOS.push(v); for (const v of village.voitures) AUTOS.push(v); for (const c of velos.cyclistes) if (c.actif) AUTOS.push(c);
   for (const o of ecole.obstacles) if (o.x < 1e5) AUTOS.push(o);
-  for (const p of assis) { p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
+  for (const p of assis) { if (!p.m.groupe.visible) continue; p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
   verres.maj(dtm, temps);
   OBSTACLES[0] = ego;
   // les gestes des autres (un conducteur qui descend de sa voiture)
@@ -1933,7 +1975,7 @@ function majTaches() {
   for (const v of VEHICULES) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); }
   { const g = mRem.groupe; t.poser(g.position.x, g.position.z, 1.2, 3.15, 0, g.position.y, g.quaternion); } // la remorque de palox
   if (mChariot.groupe.visible) { const g = mChariot.groupe; t.poser(g.position.x, g.position.z, 0.62, 1.35, 0, 0, g.quaternion); }
-  for (const p of passants) if (ombrePerso(p.p.m, p.p.pos.x, p.p.pos.z)) t.poser(p.p.pos.x, p.p.pos.z, 0.4, 0.4, 0, p.p.pos.y);
+  for (const p of passants) if (p.present && ombrePerso(p.p.m, p.p.pos.x, p.p.pos.z)) t.poser(p.p.pos.x, p.p.pos.z, 0.4, 0.4, 0, p.p.pos.y);
   for (const f of clients.liste) if (clients.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0, f.p.pos.y); // (le propriétaire du château, sur sa colline)
   for (const f of gens3.liste) if (gens3.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0);
   for (const f of gens4.liste) if (gens4.dehors(f) && ombrePerso(f.p.m, f.p.pos.x, f.p.pos.z)) t.poser(f.p.pos.x, f.p.pos.z, 0.4, 0.4, 0);

@@ -16,7 +16,7 @@ import { perso } from './perso.js';
 import { Pieton } from './pieton.js';
 import { son } from './audio.js';
 import { TONNELLERIE } from './textes.js';
-import { hasard, versAngle, borne, lisse } from './outils.js';
+import { hasard, versAngle, borne, lisse, jourDe, jourSemaine, ferie } from './outils.js';
 
 const rnd = hasard(611);
 const LIBRE = { resoudre: () => false, rangs: () => false }; // ils suivent des chemins dégagés
@@ -89,7 +89,7 @@ export class Tonnellerie {
     const pres = dc < 150;
     this.flammes.visible = pres;
     if (!pres) return;
-    const travail = m >= 450 && m < 1110;
+    const j = jourDe(c.minutes), sj = jourSemaine(j), travail = m >= 450 && m < 1110 && sj >= 1 && sj <= 5 && !ferie(j); // (du lundi au vendredi, hors jours fériés : outils.js)
     // le feu : vif pendant le travail, il couve la nuit
     this.feu += ((travail ? 1 : 0.35) - this.feu) * Math.min(1, dt * 0.2);
     this.majFeu(dt, c.t, dc);

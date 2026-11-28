@@ -78,6 +78,14 @@ export class Restaurateurs {
   heureDite(t) { const x = mn(Math.round(t)), h = Math.floor(x / 60), k = x % 60; return `${h} h${k ? ' ' + String(k).padStart(2, '0') : ''}`; }
   // à repasser voir maintenant : son coup de feu est passé, il est là (le rappel du bureau a sonné ou sonnera)
   aRepasser(r) { return r.statut === 'repasser' && this.j.minutes >= r.tRel && heuresOuverture(this.j.minutes) && !this.occupe(r); }
+  // quand repasser, dit dans le bureau : maintenant, vers l'heure de la fin de son service, ou demain matin s'il est fermé
+  quand(r) {
+    const m = this.j.minutes;
+    if (this.aRepasser(r)) return TX.surPlace;
+    if (m < r.tRel) return TX.vers(this.heureDite(r.tRel - 5));
+    if (!heuresOuverture(m)) return mn(m) < 9 * 60 ? TX.desNeuf : TX.demain;
+    return TX.vers(this.heureDite(this.finCoupDeFeu(r)));
+  }
   // le point (x, z) est-il sous les yeux de la caméra ? (ils arrivent et partent hors de la vue)
   vu(x, z) {
     const cam = this.c.camera, dx = x - cam.position.x, dz = z - cam.position.z, d = Math.hypot(dx, dz);
@@ -276,7 +284,8 @@ export class Restaurateurs {
     this.tNotif = 0;
     const x = this.file.shift(), r = x.r;
     if (x.relance && (r.statut !== 'a_rappeler' || r.vu)) return; // (déjà vue, ou déjà rappelé)
-    if (x.repasser && r.statut !== 'repasser') return; // (déjà repassé le voir)
+    // (déjà repassé le voir ; ou plus le bon moment quand le téléphone se libère : fermé, ou de nouveau en plein coup de feu : il resonnera)
+    if (x.repasser && (r.statut !== 'repasser' || !this.aRepasser(r))) { if (r.statut === 'repasser') r.sonne = false; return; }
     if (x.relance) { r.notifie++; r.tVu = 0; }
     this.message = x.msg;
     tel.notifier('bureau', true); son.jouer('vibre');
@@ -363,7 +372,7 @@ export class Restaurateurs {
   }
   bouton(r) {
     if (r.statut === 'commande') return `<button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer la commande</button>`;
-    if (r.statut === 'repasser') return `<span class="tag ${this.aRepasser(r) ? 'jour' : 'decroche'}">${esc(this.aRepasser(r) ? TX.surPlace : TX.vers(this.heureDite(r.tRel - 5)))}</span>`;
+    if (r.statut === 'repasser') return `<span class="tag ${this.aRepasser(r) ? 'jour' : 'decroche'}">${esc(this.quand(r))}</span>`;
     if (r.statut !== 'a_rappeler') return '';
     if (!heuresOuverture(this.j.minutes)) return `<span class="tag decroche">${esc(TX.ferme)}</span>`;
     if (!this.reseau) return `<span class="tag decroche">${esc(TX.sansReseau)}</span>`;
@@ -373,7 +382,7 @@ export class Restaurateurs {
   fil(r) {
     const F = r.F, c = { numero: r.numero, cartons: r.cartons, produit: F.produit };
     switch (r.statut) {
-      case 'repasser': return this.aRepasser(r) ? TX.repasserPret(F) : TX.repasserNote(F, this.heureDite(r.tRel - 5));
+      case 'repasser': return this.aRepasser(r) ? TX.repasserPret(F) : TX.repasserNote(F, this.quand(r).toLowerCase());
       case 'a_rappeler': return r.motif === 'signature' ? TX.nonSigneeNote(c) : `${TX.propose(F)} ${F.notes[r.gout] || ''}`;
       case 'signee': return TX.signeeNote(c);
       case 'envoyee': return `${BUREAU.envoi(F)}`;

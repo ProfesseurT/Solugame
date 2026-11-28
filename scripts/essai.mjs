@@ -1477,18 +1477,17 @@ if (scenario === 'fermeture') {
       clic('[data-a="vue:accueil"]');
       log.push(['la tuile de la date : mercredi 09 décembre', B.tuile() === 'mercredi 09 décembre']);
       clic('[data-a="fermerF:vitisoft"]'); CL.step(560);
-      log.push([`la tournée finie le lendemain matin : la carte de fin du jour (« ${q('#fin-texte').textContent.split('DRM. ')[1]} »), la mission 1 gagnée`, !q('#fin').hidden && q('#fin-texte').textContent.includes('c\'est demain') && CL.SAUVE.gagnees.tournee === true]);
-      q('#continuer').click(); CL.step(60);
-      log.push([`en journée, l'objectif : « ${obj()} »`, obj().startsWith('La journée de traitement, c\'est demain : rentrez dormir')]);
-      // la mission 2, le lendemain de la tournée : le jeudi 10 décembre
-      if (J.dedans) { const BU = L.bureau; J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
-      CL.dormir(); CL.step(100);
+      // (audit de cohérence, 28/11/2026 : la tournée qui a pris la nuit finit un matin ; la journée de traitement commence
+      // tout de suite, plus de « rentrez dormir » à 8 h du matin ; les dates suivent les cartes de l'accueil, 9 et 10 décembre)
+      log.push([`la tournée finie le lendemain matin : la carte de fin (« ${q('#fin-texte').textContent.split('DRM. ')[1]} »), la mission 1 gagnée`, !q('#fin').hidden && q('#fin-texte').textContent.includes('commence ce matin') && CL.SAUVE.gagnees.tournee === true]);
+      q('#continuer').click(); CL.step(100);
       const R = CL.traitement;
-      log.push([`la mission 2 au réveil, le lendemain de la tournée : « ${q('#ban-t').textContent} », « ${dit()} »`, R.actif && Math.floor(J.minutes) >= 2 * 1440 + 420 && J.minutes < 2 * 1440 + 430 && q('#ban-t').textContent === 'Jeudi 10 décembre' && dit().includes('Jeudi 10 décembre, le lendemain de la tournée.')]);
+      log.push([`la mission 2 tout de suite, le mercredi matin : « ${q('#ban-t').textContent} », « ${dit()} » ; l'objectif : « ${obj()} »`, R.actif && Math.floor(J.minutes / 1440) === 1 && q('#ban-t').textContent === 'Mercredi 9 décembre' && obj().includes('Claire')]);
+      if (J.dedans) { const BU = L.bureau; J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
       T.ouvrir('accueil');
-      log.push([`le téléphone : « ${q('.ph-lieu').textContent} »`, q('.ph-lieu').textContent.startsWith('jeudi 10 décembre')]);
+      log.push([`le téléphone : « ${q('.ph-lieu').textContent} »`, q('.ph-lieu').textContent.startsWith('mercredi 9 décembre')]);
       T.action('fil:claire');
-      log.push(['Claire : il fait sec jusqu\'à samedi', q('#app').textContent.includes('il fait sec jusqu\'à samedi')]);
+      log.push(['Claire : il fait sec jusqu\'à vendredi', q('#app').textContent.includes('il fait sec jusqu\'à vendredi')]);
       T.fermer(); CL.step(30);
       // le Registre phyto : une saisie datée du jour, sans l'année
       R.parcelles.find(p => p.id === 'perrieres').traitee = true; R.aller('traiter'); R.prete = true;
@@ -1497,11 +1496,11 @@ if (scenario === 'fermeture') {
       T.action('rp-suite'); T.action('rp-suite'); T.action('rp-cible:Mildiou'); T.action('rp-suite');
       const recap = q('#app').textContent;
       T.action('rp-enregistrer');
-      log.push([`le registre : « ${R.registre[0].quand} », « ${R.registre[0].par} », sans l'année`, R.registre[0].quand.startsWith('10 décembre · ') && R.registre[0].par.startsWith('vous, le 10 décembre à') && recap.includes('10 décembre') && !recap.includes('2026') && !q('#app').textContent.includes('2026')]);
+      log.push([`le registre : « ${R.registre[0].quand} », « ${R.registre[0].par} », sans l'année`, R.registre[0].quand.startsWith('9 décembre · ') && R.registre[0].par.startsWith('vous, le 9 décembre à') && recap.includes('9 décembre') && !recap.includes('2026') && !q('#app').textContent.includes('2026')]);
       T.fermer();
-      // la mission 3, le jour d'après : le vendredi 11 décembre
+      // la mission 3, le jour d'après : le jeudi 10 décembre
       CL.versMission3(); CL.step(100);
-      log.push([`la mission 3 au réveil : « ${q('#ban-t').textContent} », « ${dit()} »`, CL.habillage.actif && q('#ban-t').textContent === 'Vendredi 11 décembre' && dit().includes('Vendredi 11 décembre. Aujourd\'hui, on habille le Clos 2025')]);
+      log.push([`la mission 3 au réveil : « ${q('#ban-t').textContent} », « ${dit()} »`, CL.habillage.actif && q('#ban-t').textContent === 'Jeudi 10 décembre' && dit().includes('Jeudi 10 décembre. Aujourd\'hui, on habille le Clos 2025')]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   }));
@@ -1520,7 +1519,7 @@ if (scenario === 'fermeture') {
       log.push([`18 h 40, au labo : « ${dit()} » ; Hélène est rentrée, l'échantillon reste dans la poche`, dit().includes('Le labo d\'œnologie est fermé à cette heure-ci. J\'y retourne demain matin.') && oeno.etat === 'dedans' && H.echantillon === 'pris' && !J.gestes.actif]);
       log.push([`l'objectif : « ${obj()} », la balise sur la maison`, obj().startsWith('Il fait nuit : le labo d\'œnologie est fermé. Rentrez dormir') && H.cible === L.maison]);
       CL.agir(); CL.finirGeste(); CL.dormir();
-      log.push(['7 h, le samedi 12 : Hélène devant son labo', Math.floor(J.minutes) === 4 * 1440 + 420 && oeno.etat === 'dehors' && oeno.p.m.groupe.visible && q('#ban-s').textContent === 'Samedi 12 décembre, 7 h']);
+      log.push(['7 h, le vendredi 11 : Hélène devant son labo', Math.floor(J.minutes) === 3 * 1440 + 420 && oeno.etat === 'dehors' && oeno.p.m.groupe.visible && q('#ban-s').textContent === 'Vendredi 11 décembre, 7 h']);
       CL.remonter('van'); { const a = L.arrets.labo; CL.teleporter(a.x - 3, a.z, Math.PI / 2); CL.step(30); } CL.finirGeste(3000); CL.step(60);
       log.push(['le matin, l\'échantillon donné ; Marc prépare la remorque', H.echantillon === 'depose' && marc.etat === 'dehors']);
       CL.step(60 * 26);
@@ -2889,7 +2888,8 @@ if (scenario === 'lendemain') {
       log.push(['la partie s\'enregistre (le lendemain, le merci parti, le matériel pas encore rendu)', (() => { const P = CL.sauver(); window.MILIEU = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'lendemain' && P.etat.materiel === 'demonte' && P.etat.merci; })()]);
       J.pc.lever(); CL.step(120); CL.finirGeste();
       log.push(['sorti du bureau : la balise sur le tracteur', T.sortirBureau() && (CL.step(10), J.guide && J.guide.v.genre === 'tracteur')]);
-      log.push(['pendant ce temps, les ouvriers du parvis sont revenus (7 h 30)', J.minutes % 1440 >= 450 && CL.parvis.ouvriers.every(o => o.present)]);
+      // (le lendemain du samedi des portes ouvertes est un dimanche : les ouvriers du parvis ne travaillent pas ; outils.js, le calendrier)
+      log.push(['ce dimanche, les ouvriers du parvis ne travaillent pas (le parvis est revenu, eux restent chez eux)', J.minutes % 1440 >= 450 && CL.parvis.ouvriers.every(o => !o.present)]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });

@@ -945,8 +945,8 @@ export const TONNELLERIE = {
 
 // Le village du château (village.js) : ceux qui déjeunent en terrasse, le serveur, les touristes, le belvédère
 export const VILLAGE = {
-  attables: ['Bonjour !', 'On est bien, en terrasse, même en décembre.', 'Les rillettes sont excellentes, ici.', 'Vous êtes du coin ? Quel beau village.'],
-  serveur: ['Je vous installe ? Une table au soleil ?', 'Attention, ça passe !', 'Le plat du jour est encore là.'],
+  attables: ['Joyeuses fêtes !', 'On est bien, en terrasse, même en décembre.', 'Les rillettes sont excellentes, ici.', 'Vous êtes du coin ? Quel beau village.'],
+  serveur: ['Je vous installe ? Une table près du chauffage ?', 'Attention, ça passe !', 'La cuisine tourne encore, profitez-en.'],
   touristes: ['Quel château !', 'Vous pourriez nous prendre en photo ?', 'C\'est par où, le belvédère ?', 'Les tours sont magnifiques.'],
   belvedere: ['Quelle vue sur la vallée !', 'On voit les vignes jusqu\'au bourg.', 'Bonjour !'],
 };
@@ -1019,11 +1019,17 @@ export const PARVIS = {
     tournee: ['Salut ! Je finis de rincer les barriques et j\'y vais.', 'Recule un peu, ça éclabousse !', 'Encore deux barriques et c\'est bon pour ce soir.'],
     traitement: ['Bon courage pour le traitement !', 'Je rince les barriques ce matin, elles seront prêtes pour le soutirage.'],
     habillage: ['C\'est aujourd\'hui, l\'habillage du Clos ?', 'Marc préparera la remorque de palox : il faudra le tracteur.'],
+    tourneeMatin: ['La tournée continue ce matin ? Bon courage !', 'Recule un peu, ça éclabousse !'],
+    portesAvant: ['Des portes ouvertes au domaine ? Je rince les barriques, elles brilleront.', 'Recule un peu, ça éclabousse !'],
+    libre: ['Encore une barrique et je fais la pause.', 'Recule un peu, ça éclabousse !'],
   },
   porteuse: {
     tournee: ['Je range les caisses de vendange pour l\'hiver.', 'Bonne tournée ! Les clients vont être contents.', 'Attention, ça glisse près du nettoyeur.'],
     traitement: ['Alors, cette tournée d\'hier ? Bonne journée, et bon traitement !', 'Je range les caisses, la remorque doit repartir.'],
     habillage: ['Le traitement d\'hier s\'est bien passé ? Bon habillage !', 'Pour l\'échantillon du labo, il y a un carton du Clos ouvert dans le chai.'],
+    tourneeMatin: ['Encore des livraisons ce matin ?', 'Attention, ça glisse près du nettoyeur.'],
+    portesAvant: ['On prépare des portes ouvertes, il paraît ? Je range déjà les caisses.', 'Attention, ça glisse près du nettoyeur.'],
+    libre: ['Je range les caisses de vendange pour l\'hiver.', 'Attention, ça glisse près du nettoyeur.'],
   },
 };
 
@@ -1264,7 +1270,7 @@ export const RESTAURATEURS = {
     { id: 'tourelles', nom: 'Le Relais des Tourelles', du: 'du Relais des Tourelles', lieu: 'Le château', genre: 'Restaurant de terroir', qui: 'Odile', ini: 'RT', coul: '#7a2233',
       vin: 'rouge', ...VINS.rouge, demande: 5, penchant: 0.8, heures: [[720, 840]],
       perso: { femme: true, peau: '#f0c8a0', cheveux: '#a8a8a8', coiffure: 'chignon', tenue: 'chemise', haut: '#f4f1ea', col: '#f4f1ea', bas: '#2f2f35', tablier: '#7a2233', lunettes: true, corpulence: 1.12, taille: 0.92 },
-      accroche: ['Bonjour ! Une table au soleil ?', 'Vous avez des bottes de vigneron, vous !'],
+      accroche: ['Bonjour ! Une table au chaud ?', 'Vous avez des bottes de vigneron, vous !'],
       presentation: [...dit('Odile', 'Bonjour ! Odile, du Relais des Tourelles. Vous avez des bottes de vigneron, vous.'),
         ...dit('Vous', 'Je viens du Domaine du Clos Libre, en bas, au bourg. Je vous présente nos vins ?'),
         ...dit('Odile', 'Les touristes me demandent tous un rouge d\'ici. Le mien vient de loin, et ça se voit sur leur tête.', 'Faites-moi goûter votre rouge.')],
@@ -1395,9 +1401,9 @@ export const RESTAURATEURS = {
       },
       revoir: { attente: 'J\'attends votre appel.', signee: 'Merci. Vos bulles ouvriront le menu dès qu\'elles arrivent.', fini: 'Bonne journée.' } },
     { id: 'croisee', nom: 'Le Relais de la Croisée', du: 'du Relais de la Croisée', lieu: 'La départementale', genre: 'Relais routier', qui: 'Gégé', ini: 'RC', coul: '#7a2233',
-      vin: 'rouge', ...VINS.rouge, demande: 6, penchant: 0.7, heures: [[705, 810]],
+      vin: 'rouge', ...VINS.rouge, demande: 6, penchant: 0.7, heures: [[705, 840]],
       perso: { peau: '#c68642', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, tenue: 'chemise', haut: '#3c5a8a', col: '#3c5a8a', bas: '#2f2f35', tablier: '#f4f1ea', chapeau: 'casquette', chapeauC: '#7a2233', corpulence: 1.35, taille: 1.04 },
-      accroche: ['Salut ! Le menu ouvrier est prêt à midi !', 'Garez-vous, il y a de la place !'],
+      accroche: ['Salut ! Le menu ouvrier, c\'est tous les midis !', 'Garez-vous, il y a de la place !'],
       presentation: [...dit('Gégé', 'Salut ! Gégé, du Relais de la Croisée. Trente ans que je nourris les chauffeurs du coin.'),
         ...dit('Vous', 'Je viens du Domaine du Clos Libre, plus loin sur la départementale. Je vous présente nos vins ?'),
         ...dit('Gégé', 'Les chauffeurs, c\'est eau et café : ils reprennent la route. Le quart de rouge du menu, c\'est pour ceux qui rentrent à pied.', 'Il me faut un rouge sérieux. Servez-m\'en un verre.')],
@@ -1431,10 +1437,10 @@ export const RESTAURATEURS = {
   repasserDit: h => dit('Vous', `Pas de souci : je le note dans le bureau, je repasse après votre service, vers ${h}.`),
   encoreOccupe: h => `Toujours le coup de feu ! Encore un peu de patience : vers ${h}, je suis à vous.`,
   revoila: 'Ah, vous revoilà ! Le service est passé, j\'ai cinq minutes pour vous.',
-  repasserNote: (r, h) => `En plein coup de feu quand vous êtes passé : repasser après son service, vers ${h}, lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
-  repasserPret: r => `Son service est fini : passez à pied, ${({ 'Le château': 'au château', 'Le Bourg': 'au bourg', 'La place': 'sur la place', 'Rue de la place': 'rue de la place', 'Les Grands Champs': 'aux Grands Champs' })[r.lieu] || 'chez lui'}, lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
+  repasserNote: (r, q) => `En plein coup de feu quand vous êtes passé : repasser après son service (${q}) lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
+  repasserPret: r => `Son service est fini : passez à pied, ${({ 'Le château': 'au château', 'Le Bourg': 'au bourg', 'La place': 'sur la place', 'Rue de la place': 'rue de la place', 'Les Grands Champs': 'aux Grands Champs', 'La départementale': 'au relais, sur la départementale' })[r.lieu] || 'chez lui'}, lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
   surPlace: 'À aller voir',
-  vers: h => `Vers ${h}`,
+  vers: h => `Vers ${h}`, desNeuf: 'Dès 9 h', demain: 'Demain, dès 9 h',
   nonNote: 'Pas pour l\'instant : garder le contact.',
   refusNote: c => `Commande ${c.numero} pas signée : pas cette fois.`,
   nonSigneeNote: c => `N'a pas signé la commande ${c.numero} : à relancer.`,
@@ -1622,7 +1628,7 @@ export const PORTES_MISSION = {
     lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' }],
     preteLendemain: [{ qui: 'Marc', txt: 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' }],
     atteleeLendemain: [{ qui: 'Marc', txt: 'C\'est attelé. Gilles t\'attend à la mairie.' }],
-    rendre: qui => [{ qui, txt: 'Bonjour ! Alors, cette fête ? Restez au volant, je décharge.' }],
+    rendre: (qui, dimanche) => [{ qui, txt: dimanche ? 'Bonjour ! Je suis de permanence ce dimanche, pour le matériel du comité. Alors, cette fête ? Restez au volant, je décharge.' : 'Bonjour ! Alors, cette fête ? Restez au volant, je décharge.' }],
     rendu: qui => [{ qui, txt: 'Tout y est, merci ! Le comité des fêtes vous le prêtera quand vous voudrez.' }],
     boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti : les portes ouvertes sont bouclées.' }],
   },
@@ -1657,12 +1663,12 @@ export const PORTES_MISSION = {
   },
   // le parvis du chai en parle aussi (parvis.js : PARVIS[nom][jour], ajoutés plus bas)
   parvis: {
-    rinceur: ['Les portes ouvertes : je rince les verres de dégustation.', 'Recule un peu, ça éclabousse !'],
+    rinceur: ['Les invitations sont parties ? Je rince les barriques : le jour J, elles brilleront.', 'Recule un peu, ça éclabousse !'],
     porteuse: ['Les invitations sont parties ? Ma voisine a reçu un SMS !', 'Je range les caisses : il faudra de la place dans la cour pour les portes ouvertes.'],
   },
   // le lendemain (parvis.js : le jour 'portesApres')
   parvisApres: {
-    rinceur: ['Belle fête, hier ! Je rince les verres de dégustation.', 'Recule un peu, ça éclabousse !'],
+    rinceur: ['Belle fête, hier ! Les barriques ont repris leur place.', 'Recule un peu, ça éclabousse !'],
     porteuse: ['Ma voisine est venue hier : elle a adoré le Clos !', 'Tout est revenu à sa place, on dirait qu\'il ne s\'est rien passé.'],
   },
 };

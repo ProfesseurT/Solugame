@@ -47,7 +47,7 @@ import { PORTES as P, PORTES_MISSION as PM, PORTES_ORDI as PO } from './textes.j
 import { JOURNEES as JX } from './textes.js'; // (les livraisons du jour des invitations : journees.js)
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
-import { ouvert, heureDe, dateJeu, jourDe, HORAIRES, hasard, eur } from './outils.js';
+import { ouvert, heureDe, dateJeu, jourDe, HORAIRES, hasard, eur, jourSemaine } from './outils.js';
 import { SAUVE } from './sauvegarde.js';
 
 const PRODUITS = new Map(P.produits.map(p => [p.id, p]));
@@ -679,7 +679,7 @@ export class PortesOuvertes {
   rendreMateriel() {
     const j = this.j;
     this.occupe = true;
-    j.hud.vider(); j.hud.dire(PM.dialogues.rendre(PM.agent));
+    j.hud.vider(); j.hud.dire(PM.dialogues.rendre(PM.agent, jourSemaine(jourDe(j.minutes)) === 0)); // (un dimanche : la permanence de la mairie)
     this.M.rendre(() => {
       this.occupe = false; this.materiel = 'rendu'; this.itin = null;
       son.jouer('succes'); j.hud.banniere(...PM.bannieres.rendu, 3); j.hud.dire(PM.dialogues.rendu(PM.agent));
