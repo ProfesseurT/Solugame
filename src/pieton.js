@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Anim } from './anim.js';
 import { OS } from './perso.js';
 import { sol } from './relief.js';
+// le sol (relief.js) ; les bancs d'essai le remplacent par une pente (TERRAIN.sol)
+export const TERRAIN = { sol };
 import { angle, versAngle, borne, mix } from './outils.js';
 
 const SAUT = 0.55; // durée d'un saut de côté (s)
@@ -51,6 +53,7 @@ export class Pieton {
     this.appuis = null;      // monter, descendre, temps par temps (gestes.js)
     this.baisse = undefined; // se baisser pour passer en montant (gestes.js)
     this.etq = null; this.servable = false; this.surServi = null; // (main.js, restaurateurs.js, verres.js)
+    this.pente = 0; this.penteV = 0; this.tPente = Math.random() * 0.25; // la pente devant soi (sync ; anim.js)
     this.anim = new Anim(modele);
   }
   placer(x, z, h) { this.pos.set(x, 0, z); this.h = h; this.hv = h; this.v = 0; this.vr = 0; this.sautT = 0; this.saut = 0; this.choc = 0; this.sync(0); }
@@ -123,7 +126,15 @@ export class Pieton {
         this.om = dt > 0 ? angle(this.hv - h0) / dt : 0;
         this.vr = 0;
       }
-      this.pos.y = sol(this.pos.x, this.pos.z); // les pieds sur le sol (relief.js : la colline du château)
+      this.pos.y = TERRAIN.sol(this.pos.x, this.pos.z); // les pieds sur le sol (relief.js : la colline du château)
+      // la pente devant soi (anim.js : les pieds la suivent), relevée quatre fois par seconde et lissée
+      if (dt === 0 || (this.tPente -= dt) <= 0) {
+        this.tPente = 0.25;
+        const sx = Math.sin(this.hv) * 0.45, sz = Math.cos(this.hv) * 0.45;
+        const pv = (TERRAIN.sol(this.pos.x + sx, this.pos.z + sz) - TERRAIN.sol(this.pos.x - sx, this.pos.z - sz)) / 0.9;
+        this.penteV = pv < -0.6 ? -0.6 : pv > 0.6 ? 0.6 : pv;
+      }
+      this.pente += (this.penteV - this.pente) * (dt === 0 ? 1 : Math.min(1, dt * 6));
       g.position.copy(this.pos); g.rotation.y = this.hv;
     }
     this.maj = false;

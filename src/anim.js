@@ -47,9 +47,11 @@ const TALON = 0.065, POINTE = 0.15, CH = DIM.cheville, L1 = DIM.cuisse, L2 = DIM
 // Les deux pieds, et les réglages de la foulée, rangés dans des tableaux de nombres : passés à une fonction ou rangés dans
 // un objet, les nombres à virgule seraient mis en boîte par V8, à chaque image. Pour le pied j, à partir de 6j : cheville
 // x, y, z, inclinaison du pied (positive : pointe en bas), lacet, pliure du genou. Foulée : phase du pied, part de l'appui,
-// chemin au sol, foulée, course (0 à 1), levée.
+// chemin au sol, foulée, course (0 à 1), levée, où le pied se pose (a0 : la part de son chemin au sol devant le bassin),
+// recul (en courant, le pied qui quitte le sol remonte vers la fesse avant de revenir devant).
 const PIEDS = new Float64Array(12), X = 0, Y = 1, Z = 2, TG = 3, LACET = 4, F = 5;
-const FOU = new Float64Array(6), Q = 0, BETA = 1, PAS = 2, FS = 3, W = 4, LEVER = 5;
+const ZF = new Float64Array(2); // le point de contact de l'appui, par pied (foulee)
+const FOU = new Float64Array(8), Q = 0, BETA = 1, PAS = 2, FS = 3, W = 4, LEVER = 5, A0 = 6, RECUL = 7;
 // Une jambe (JB : cheville x, y, z, tangage, lacet, pôle y) et un bras (BR : poignet x, y, z, pôle x, y, z, poids) passent
 // aussi par des tableaux : jambeA et brasA, trop longues pour que V8 les insère dans l'appelant, recevraient sinon des
 // nombres mis en boîte, sept par appel (mesuré le 28/11/2026 sur la place : 7 Ko jetés par image dans poseDebout). Les
@@ -69,9 +71,10 @@ function pointe(zf, t, R, k) { R[k + Z] = zf + POINTE - POINTE * Math.cos(t) + C
 // genou plie davantage). Lit FOU, écrit dans PIEDS à partir de k.
 function foulee(k) {
   const R = PIEDS, q = FOU[Q], beta = FOU[BETA], pas = FOU[PAS], S = FOU[FS], w = FOU[W], lever = FOU[LEVER];
-  const a0 = 0.44 - 0.04 * w, th0 = 0.3 * (1 - w), u1 = 0.14, u2 = 0.55 - 0.2 * w, ph1 = 0.75 + 0.2 * w;
+  const a0 = FOU[A0], th0 = 0.3 * (1 - w), u1 = 0.14, u2 = 0.55 - 0.2 * w, ph1 = 0.75 + 0.2 * w;
   if (q < beta) {
     const u = q / beta, zf = pas * (a0 - u);
+    ZF[k === 0 ? 0 : 1] = zf;
     if (u < u1) talon(zf, th0 * (1 - u / u1) ** 2, R, k);
     else if (u < u2) { R[k + Z] = zf; R[k + Y] = 0; R[k + TG] = 0; }
     else pointe(zf, ph1 * ((u - u2) / (1 - u2)) ** 1.5, R, k);
@@ -81,9 +84,12 @@ function foulee(k) {
   const u = (q - beta) / (1 - beta), u2c = u * u, u3 = u2c * u;
   pointe(pas * (a0 - 1), ph1, R, k); const z0 = R[k + Z], y0 = R[k + Y];
   talon(pas * a0, th0, R, k); const z1 = R[k + Z], y1 = R[k + Y];
-  const c = 0.15 + 0.25 * w; // la levée penche vers le début de l'envol (sommet ramené à 1)
-  R[k + Z] = z0 + (z1 - z0) * (3 * u2c - 2 * u3) - (1 - beta) * S * (2 * u3 - 3 * u2c + u);
-  R[k + Y] = mix(y0, y1, lisse(u)) + lever * (Math.sin(PI * u) + c * Math.sin(TAU * u)) / (1 + 1.35 * c * c);
+  const c = 0.15 + 0.15 * w; // la levée penche vers le début de l'envol (sommet ramené à 1 ; au-delà de 0,3, le pied raserait
+  // le sol en glissant avant de se poser)
+  // (en courant, les tangentes réduites : sinon le pied passait loin devant avant de revenir se poser, la jambe tendue)
+  R[k + Z] = z0 + (z1 - z0) * (3 * u2c - 2 * u3) - (1 - beta) * S * (1 - 0.6 * w) * (2 * u3 - 3 * u2c + u) - FOU[RECUL] * Math.sin(PI * u) * (1 - u) * (1 - u);
+  const uy = w > 0.01 ? Math.pow(u, 1 - 0.3 * w) : u; // (en courant, le talon remonte tout de suite)
+  R[k + Y] = mix(y0, y1, lisse(u)) + lever * (Math.sin(PI * uy) + c * Math.sin(TAU * uy)) / (1 + 1.35 * c * c);
   R[k + TG] = mix(ph1, -th0, entre(0.05, 0.8, u));
   R[k + F] = mix(0.1, 0.35, w);
 }
@@ -120,6 +126,11 @@ export class Anim {
     for (const i of [OS.bassin, OS.ventre, OS.poitrine, OS.tete]) this.o[i].rotation.order = 'YXZ';
     const r = Math.random;
     this.ph = r(); this.va = 0; this.wPas = 0; this.bank = 0; this.pench = 0; this.resp = r() * 10;
+    // la marche (poseDebout) : la foulée lissée, le poids de la marche, la mémoire des pieds (x, y, z, tangage, lacet, ROT,
+    // par pied), leur pliure du genou ; un petit pas à l'arrêt (le pied, depuis quand, sa durée, d'où il part, le dernier) ;
+    // le cap à l'image d'avant
+    this.Ss = 1; this.wM = 0; this.ST = new Float64Array(20); this.wC = 0; this.KF = new Float64Array(2); this.POSE = new Float64Array(2); this.R0 = new Float64Array(6); this.KR = 0.06;
+    this.rec = -1; this.recT = 0; this.recD = 0.25; this.recDernier = -1; this.recW = 0; this.hvP = 0; this.enMarche = 0;
     this.ry = 0; this.rp = 0; this.cy = 0; this.cp = 0; this.tCoup = 1 + r() * 3;
     this.poids = 0; this.poidsC = r() < 0.5 ? 1 : -1; this.tPoids = 2 + r() * 5;
     this.wTel = 0; this.envie = 0; this.tEnvie = 8 + r() * 20; this.repos = 0;
@@ -362,66 +373,200 @@ export class Anim {
     qB.copy(b.quaternion); qP.copy(qB).multiply(v.quaternion).multiply(p.quaternion); qPi.copy(qP).invert();
   }
 
-  /* ---------------------------------------------------------------- debout : repos, marche, course */
+  // À l'arrêt (poseDebout) : les pieds restent où la marche les a laissés (ST), puis un petit pas à la fois les ramène à leur
+  // place de repos (sous les hanches, la pointe un peu ouverte ; celui qui ne porte pas, un peu devant) : d'abord le pied en
+  // l'air, ou le plus loin de sa place, ou trop tourné (ROT : on a tourné sur place) ; pas deux fois de suite le même s'il
+  // n'est pas très loin. Pendant un pas, le bassin passe sur l'autre pied (recW). Sans pas à faire, les pieds vont tout
+  // doucement à leur place (le transfert de poids : quelques centimètres). dt = 0 : à leur place d'un coup.
+  repos2(dm) {
+    const A = this.ST, R = this.R0, dt = this.F[0]; // (dt lu dans F, pas passé en argument : il serait mis en boîte)
+    this.recW = 0;
+    if (dt === 0) this.rec = -1;
+    if (this.rec < 0) {
+      let best = -1, bn = 0;
+      for (let j = 0; j < 2 && dt > 0; j++) {
+        const sg = JAMBES[j][1], k = 10 * j, libre = Math.max(0, -sg * this.poids);
+        const ex0 = A[k] - sg * (dm.xh + 0.012), ez0 = A[k + 2] - 0.06 * libre, n = Math.sqrt(ex0 * ex0 + ez0 * ez0) + 0.45 * Math.abs(A[k + 5]) + (A[k + 1] > 0.006 ? 0.5 : 0);
+        if (n > (j === this.recDernier ? 0.14 : 0.05) && n > bn) { best = j; bn = n; }
+      }
+      if (best < 0) {
+        const kk = dt === 0 ? 1 : 1 - Math.exp(-dt * 2.5);
+        for (let j = 0; j < 2; j++) {
+          const sg = JAMBES[j][1], k = 10 * j, libre = Math.max(0, -sg * this.poids);
+          A[k] += (sg * (dm.xh + 0.012) - A[k]) * kk; A[k + 2] += (0.06 * libre - A[k + 2]) * kk;
+          A[k + 1] -= A[k + 1] * kk; A[k + 3] -= A[k + 3] * kk;
+          A[k + 4] += (sg * (0.13 + 0.08 * libre) - A[k + 4]) * kk;
+          if (dt === 0) A[k + 5] = 0;
+          this.KF[j] += (0.06 - this.KF[j]) * kk;
+        }
+        return;
+      }
+      const k = 10 * best;
+      for (let i = 0; i < 6; i++) R[i] = A[k + i];
+      this.KR = this.KF[best]; this.rec = best; this.recT = 0; this.recD = 0.2 + 0.2 * Math.min(1, bn);
+    }
+    // un petit pas : le pied se lève, va à sa place, se repose
+    const j = this.rec, sg = JAMBES[j][1], k = 10 * j, libre = Math.max(0, -sg * this.poids);
+    this.recT += dt;
+    const u = Math.min(1, this.recT / this.recD), e = u * u * (3 - 2 * u), l = Math.sin(PI * u);
+    const rx = sg * (dm.xh + 0.012), rz = 0.06 * libre, d = Math.sqrt((R[0] - rx) * (R[0] - rx) + (R[2] - rz) * (R[2] - rz));
+    A[k] = R[0] + (rx - R[0]) * e; A[k + 2] = R[2] + (rz - R[2]) * e;
+    A[k + 1] = R[1] * (1 - e) + (0.03 + 0.05 * Math.min(1, d / 0.4)) * l;
+    A[k + 3] = R[3] * (1 - e) + 0.15 * l; A[k + 4] = R[4] + (sg * (0.13 + 0.08 * libre) - R[4]) * e; A[k + 5] = R[5] * (1 - e);
+    this.KF[j] = this.KR + (0.06 - this.KR) * e + 0.3 * l;
+    this.recW = -sg * l; // le bassin sur l'autre pied
+    if (u >= 1) { this.rec = -1; this.recDernier = j; }
+  }
+
+  /* ---------------------------------------------------------------- debout : repos, marche, course
+     Refaite le 28/11/2026 (Teddy : « il fait n'importe quoi, il fait des fentes avant, c'est pas jouable ; tu défais tout,
+     tu refais propre ; la démarche et celle des autres aussi »). Les pieds restent dans le repère du personnage (jamais
+     accrochés au monde : rien ne peut les écarter plus que la foulée), mais :
+     - on passe au petit trot vers 2 m/s (nombre de Froude 0,5 ; au doigt, de 1,5 à 3,4 m/s, on marchait à grands pas) ;
+     - la cadence et la part de l'appui suivent les mesures de la marche et de la course ; la foulée en découle ;
+     - la phase avance avec la distance parcourue, et la foulée ne change qu'au fil des pas : le pied posé recule exactement
+       comme le corps avance, il ne glisse pas, même en freinant ; à l'arrêt, les pieds restent où ils sont, puis un ou deux
+       petits pas les ramènent sous le corps (ST, rec) ;
+     - en tournant, le pied posé reste tourné vers où il était (ROT) ; à l'arrêt, un pied trop tourné fait un petit pas ;
+     - les pieds suivent la pente (p.pente, pieton.js) ;
+     - le bassin ne descend jamais plus bas que ce qu'une vraie foulée demande (plus de fente). */
   poseDebout(dt, p, va, sens, br) {
-    const o = this.o, dm = this.m.dim, E = this.m.echelle;
-    // (un enfant : ses jambes, plus courtes ; il court plus tôt, à vitesse égale, et à plus petits pas : kv, sa vitesse
-    // ramenée à des jambes d'adulte, comme le nombre de Froude)
-    const LG = this.long, L1 = LG[0], L2 = LG[1], enf = this.m.enfant, kv = enf ? Math.sqrt(0.806 / ((L1 + L2) * E)) : 1, vk = va * kv;
-    // (bornes, transitions et lissages écrits sur place, comme dans poser : sans petite fonction qui rende un nombre)
-    const z0 = dt === 0, om = Math.min(1, Math.abs(p.om) / 2.2), u1 = Math.min(1, Math.max(0, (va - 0.4) / 0.8)), u2 = Math.min(1, Math.max(0, (va - 0.03) / 0.47)), u3 = Math.min(1, Math.max(0, (vk - 2.4) / 2.2));
-    const tourne = om * (1 - u1 * u1 * (3 - 2 * u1));
-    this.wPas += ((tourne > 0.2 ? 1 : 0) - this.wPas) * (z0 ? 1 : 1 - Math.exp(-dt * 8));
-    const wg = u2 * u2 * (3 - 2 * u2), w = u3 * u3 * (3 - 2 * u3);
-    // Cadence (cycles de deux pas par seconde). En marchant, la foulée suit la longueur des jambes (relation d'Alexander :
-    // foulée / jambe = 2,3 x (v² / g x jambe)^0,3, ici un peu allongée) : des jambes courtes font des pas plus courts et
-    // plus vifs ; en courant, la cadence monte doucement avec la vitesse. Foulée (S, repère du personnage : à son échelle,
-    // sinon les pieds glisseraient) ; part du cycle où le pied est au sol (beta), chemin qu'il y fait (pas).
-    const jw = (L1 + L2) * E, vw = Math.max(va, 0.03);
-    const cadM = vw / (2.45 * jw * Math.pow(vw * vw / (9.81 * jw), 0.3)), cad = cadM + ((1.3 + 0.1 * va) * (enf ? Math.sqrt(kv) : 1) - cadM) * w;
-    this.ph += dt * Math.max(va > 0.03 ? cad : 0, this.wPas * 1.7) * sens;
-    this.ph -= Math.floor(this.ph);
-    const ph = this.ph, beta = 0.6 - 0.3 * w, S = va > 0.03 ? va / (cad * E) : 0, pas = Math.min(beta * S, 1.05 * (L1 + L2) / 0.84);
-    const lever = ((0.03 + 0.06 * Math.min(1, vk / 1.4)) * (1 - w) + 0.26 * w * (L1 + L2) / 0.84) * wg + 0.07 * this.wPas * (1 - wg);
+    const o = this.o, dm = this.m.dim, E = this.m.echelle, P = PIEDS, A = this.ST;
+    const LG = this.long, L1 = LG[0], L2 = LG[1], lv = (L1 + L2) / 0.84;
+    const z0 = dt === 0;
+    // la vitesse ramenée à une jambe d'adulte (hanche à 0,92 m) : à jambes courtes, petits pas plus vifs, trot plus tôt
+    const kv = Math.sqrt(0.92 / ((L1 + L2 + CH) * E)), vn = va * kv;
+    // marche (0) ou course (1)
+    // (lissé dans le temps : en freinant d'une course, la part de l'appui et la levée changeaient en une image, le pied sautait)
+    const u3 = Math.min(1, Math.max(0, (vn - 1.95) / 0.45));
+    this.wC += (u3 * u3 * (3 - 2 * u3) - this.wC) * (z0 ? 1 : 1 - Math.exp(-dt * 5));
+    const w = this.wC;
+    // le mouvement du corps (balancier, bassin, buste) suit la vitesse
+    const u2 = Math.min(1, Math.max(0, (va - 0.04) / 0.5)), wg = u2 * u2 * (3 - 2 * u2);
+    // cadence (cycles de deux pas par seconde) : en marchant, 117 pas/min à 1,4 m/s, 135 à 2 m/s ; en courant, de 160 à
+    // 180 pas/min ; part de l'appui : 61 % en marchant à 1,4 m/s, un tiers en courant vite
+    const vm = vn < 2.4 ? vn : 2.4;
+    const f = ((0.62 + 0.25 * vm) * (1 - w) + (1.22 + 0.05 * vn) * w) * kv;
+    const beta = (0.66 - 0.035 * vm) * (1 - w) + (0.42 - 0.025 * vn) * w, a0 = 0.46 - 0.2 * w;
+    // la vitesse réelle (pas la lissée : le corps arrêté, le pied posé ne doit plus reculer)
+    // on marche au-dessus de 0,35 m/s, on ne marche plus au-dessous de 0,22 m/s : plus lentement (en freinant, en se
+    // rapprochant d'un comptoir), on avance par petits pas (repos2), les pieds posés suivent le corps
+    const vr = p.assis ? 0 : Math.abs(p.vr);
+    this.enMarche = p.saut === 0 && (this.enMarche ? vr > 0.22 : vr > 0.35 && va > 0.2) ? 1 : 0;
+    const bouge = this.enMarche === 1;
+    // la foulée (repère du personnage) : elle va vers celle de la vitesse au fil des pas ; la phase avance avec la distance
+    const St = bouge ? Math.max(0.25, va / (f * E)) : this.Ss;
+    // (on part d'un pas normal, celui d'une marche à 1,1 m/s : une foulée qui grandirait sous le pied posé le ferait glisser)
+    if (z0 || (bouge && this.wM < 0.05)) this.Ss = Math.max(St, 1.1 / (kv * kv * E * (0.62 + 0.25 * 1.1)));
+    // on part : le pied gauche posé sous le corps, le droit à mi-chemin de son pas (rien ne saute)
+    const depart = bouge && this.wM < 0.05;
+    if (depart) this.ph = a0 * beta;
+    // (la phase avance au rythme de la cadence : un pas en l'air dure le même temps quelle que soit l'allure ; le pied posé,
+    // lui, suit le corps, intégré plus bas : il ne glisse pas quand la vitesse change)
+    const dq = bouge ? f * dt : 0;
+    // (vite, et dans le temps : le pied posé ne dépend plus de la foulée, seul le pied en l'air change de cible ; en freinant
+    // d'une course, les pas raccourcissent tout de suite, sans grand écart)
+    this.Ss += (St - this.Ss) * (z0 ? 1 : 1 - Math.exp(-dt * 6));
+    this.ph += dq * sens; this.ph -= Math.floor(this.ph);
+    this.wM = bouge ? (z0 ? 1 : this.wM + (1 - this.wM) * (1 - Math.exp(-dt * 14))) : 0;
+    const ph = this.ph, pas = Math.min(beta * this.Ss, (1.3 + 0.2 * w) * (L1 + L2));
+    const lever = ((0.035 + 0.055 * Math.min(1, vn / 1.4)) * (1 - w) + (0.15 + 0.026 * vn) * w) * lv;
     const c1 = Math.cos(TAU * ph), s1 = Math.sin(TAU * ph);
     const choc = p.choc * p.choc, sj = p.saut > 0 ? Math.sin(PI * p.saut) : 0, att = p.atterri / 0.28;
     const bk = p.om * va * 0.035, pc = p.acc * 0.03;
     this.bank += (-(bk < -0.22 ? -0.22 : bk > 0.22 ? 0.22 : bk) - this.bank) * (z0 ? 1 : 1 - Math.exp(-dt * 6));
     this.pench += ((pc < -0.14 ? -0.14 : pc > 0.2 ? 0.2 : pc) - this.pench) * (z0 ? 1 : 1 - Math.exp(-dt * 5));
     const cr = this.accroupi;
+    // le corps a tourné de dh depuis l'image d'avant : le pied posé, lui, reste tourné vers où il était
+    // (l'écart d'angle calculé sur place : une petite fonction qui rend un nombre le mettrait en boîte, à chaque image)
+    let dh = z0 ? 0 : p.hv - this.hvP; dh -= TAU * Math.round(dh / TAU); this.hvP = p.hv;
 
-    // pieds : où est chaque cheville (repère du personnage), son inclinaison ; mélangés à la pose de repos à l'arrêt
-    const avance = sj * 0.2, monte = sj * 0.26, recule = -sj * 0.12, monteD = sj * 0.4;
-    FOU[BETA] = beta; FOU[PAS] = pas; FOU[FS] = S; FOU[W] = w; FOU[LEVER] = lever;
+    // pieds : la foulée (P) ; la mémoire des pieds (A, dix nombres par pied : x, y au-dessus du pied à plat, z, tangage,
+    // lacet, ROT, le point de contact intégré XI, ZI, l'écart à la foulée au lever OX, OZ) ; le repos (repos2)
+    FOU[BETA] = beta; FOU[PAS] = pas; FOU[FS] = this.Ss; FOU[W] = w; FOU[LEVER] = lever; FOU[A0] = a0; FOU[RECUL] = 0;
+    const kM = this.wM, ds = sens * vr * dt / E, cdh = Math.cos(dh), sdh = Math.sin(dh), LL = L1 + L2;
     for (let j = 0; j < 2; j++) {
-      const sg = JAMBES[j][1], P = PIEDS, k = 6 * j;
-      const q = ph + JAMBES[j][2];
+      const sg = JAMBES[j][1], k = 6 * j, a = 10 * j, q = ph + JAMBES[j][2];
       FOU[Q] = q - Math.floor(q);
       foulee(k);
-      const libre = (1 - wg) * Math.max(0, -sg * this.poids); // le pied qui ne porte pas avance un peu
-      P[k + X] = sg * (dm.xh + 0.014 + 0.018 * (1 - wg) - 0.014 * w);
-      P[k + Y] = DIM.cheville + P[k + Y] * Math.max(wg, this.wPas) + (sg > 0 ? monte : monteD);
-      P[k + Z] = P[k + Z] * wg + 0.06 * libre + (sg > 0 ? avance : recule);
-      P[k + TG] = P[k + TG] * wg - 0.3 * sj; P[k + LACET] = sg * (0.06 + 0.1 * (1 - wg) + 0.08 * libre);
+      P[k + X] = sg * (0.62 * dm.xh + 0.018 - 0.012 * w);
+      P[k + LACET] = sg * 0.05;
+      const appui = FOU[Q] < beta;
+      if (bouge) {
+        let x = P[k + X], z = P[k + Z];
+        if (appui) {
+          // le pied posé : son point de contact recule exactement comme le corps avance, et tourne à l'inverse du corps (il
+          // ne glisse pas, même quand l'allure change) ; jamais hors de portée de la jambe
+          // (au départ, le pied posé part d'où il est : la pose de repos)
+          if (!this.POSE[j] || depart) { A[a + 6] = depart ? A[a] : P[k + X]; A[a + 7] = depart ? A[a + 2] - (P[k + Z] - ZF[j]) : ZF[j]; }
+          else {
+            // (le corps a tourné puis avancé le long de son nouveau cap : pieton.js)
+            const xt = A[a + 6], zt = A[a + 7];
+            A[a + 6] = xt * cdh - zt * sdh; A[a + 7] = xt * sdh + zt * cdh - ds;
+            const zb = -0.85 * LL, zh = 0.75 * LL;
+            A[a + 7] = A[a + 7] < zb ? zb : A[a + 7] > zh ? zh : A[a + 7];
+            A[a + 6] = sg * A[a + 6] < 0 ? 0 : sg * A[a + 6] > 0.3 ? sg * 0.3 : A[a + 6];
+          }
+          x = A[a + 6]; z = A[a + 7] + (P[k + Z] - ZF[j]); // (le roulé du pied, talon ou pointe, autour du contact)
+          A[a + 8] = x - P[k + X]; A[a + 9] = z - P[k + Z];
+        } else {
+          // en l'air : il part d'où il était et rejoint la foulée avant de se poser
+          const u = (FOU[Q] - beta) / (1 - beta), e0 = u / 0.7 < 1 ? u / 0.7 : 1, e = 1 - e0 * e0 * (3 - 2 * e0);
+          x += A[a + 8] * e; z += A[a + 9] * e;
+        }
+        this.POSE[j] = appui ? 1 : 0;
+        // la mémoire suit (au départ, en un instant : kM)
+        const m = z0 ? 1 : kM;
+        const mp = appui ? 1 : m; // (le pied posé : là où il est, sans retard)
+        A[a] += (x - A[a]) * mp; A[a + 1] += (P[k + Y] - A[a + 1]) * m; A[a + 2] += (z - A[a + 2]) * mp;
+        A[a + 3] += (P[k + TG] - A[a + 3]) * m; A[a + 4] += (P[k + LACET] - A[a + 4]) * m;
+        this.KF[j] += (P[k + F] - this.KF[j]) * m;
+      } else {
+        // arrêté, ou presque : un pied posé reste où il est quand le corps tourne ou avance encore un peu
+        this.POSE[j] = j === this.rec ? 0 : 1;
+        if (this.POSE[j] && (dh !== 0 || ds !== 0)) { const xt = A[a], zt = A[a + 2]; A[a] = xt * cdh - zt * sdh; A[a + 2] = xt * sdh + zt * cdh - ds; }
+      }
+    }
+    if (bouge) { this.rec = -1; this.recW = 0; } else { this.repos2(dm); this.POSE[0] = this.POSE[1] = 0; }
+    // ROT : la pointe d'un pied posé reste tournée vers où elle était ; en l'air, elle revient droit
+    for (let j = 0; j < 2; j++) {
+      const a = 10 * j;
+      if (z0) { A[a + 5] = 0; continue; }
+      if ((bouge ? this.POSE[j] : j !== this.rec)) A[a + 5] -= dh; else A[a + 5] *= Math.exp(-dt * 10);
+      A[a + 5] = A[a + 5] < -0.9 ? -0.9 : A[a + 5] > 0.9 ? 0.9 : A[a + 5];
+    }
+    // la cheville de chaque pied (repère du personnage), sur la pente, et le saut de côté
+    const avance = sj * 0.2, monte = sj * 0.26, recule = -sj * 0.12, monteD = sj * 0.4, pente = p.pente;
+    for (let j = 0; j < 2; j++) {
+      const sg = JAMBES[j][1], k = 6 * j, a = 10 * j;
+      P[k + X] = A[a]; P[k + Z] = A[a + 2] + (sg > 0 ? avance : recule);
+      P[k + Y] = CH + A[a + 1] + pente * P[k + Z] + (sg > 0 ? monte : monteD);
+      P[k + TG] = A[a + 3] - 0.3 * sj - (pente > 0.25 ? 0.25 : pente < -0.25 ? -0.25 : pente) * (A[a + 1] < 0.006 ? 1 : 0.5);
+      P[k + LACET] = A[a + 4] + A[a + 5]; P[k + F] = this.KF[j];
     }
 
     // bassin : rotation avec les jambes, bascule sur la jambe d'appui, inclinaison dans les virages. Sa hauteur suit ce
     // que les jambes atteignent : bas quand les deux pieds sont au sol, haut quand la jambe d'appui passe sous lui
     // (le balancement de la marche), jamais plus haut que la pose voulue ; en courant, il plonge à l'appui.
-    const lacetB = -0.13 * wg * (1 - 0.5 * w) * c1;
-    const roulisB = 0.07 * wg * (1 - w) * s1 + 0.045 * this.poids * (1 - wg);
-    const bx = 0.03 * this.poids * (1 - wg) + 0.032 * s1 * wg * (1 - w) - this.bank * 0.35, bz = -0.06 * choc - 0.12 * cr;
-    let yb = LG[4] - 0.014 + wg * (0.011 * (1 - w) - 0.062 * w) - 0.04 * w * wg * Math.cos(2 * TAU * (ph - beta / 2));
-    if (wg > 0.001) {
+    const lacetB = -0.085 * wg * (1 - 0.4 * w) * c1;
+    const roulisB = 0.06 * wg * (1 - w) * s1 + 0.045 * this.poids * (1 - wg) + 0.04 * this.recW;
+    const bx = 0.03 * this.poids * (1 - wg) + 0.024 * s1 * wg * (1 - w) - this.bank * 0.35 + 0.03 * this.recW, bz = -0.06 * choc - 0.12 * cr;
+    const yb0 = LG[4] - 0.014 + wg * (0.011 * (1 - w) - (0.012 + 0.005 * vn) * w);
+    let yb = yb0 - 0.03 * w * wg * Math.cos(2 * TAU * (ph - beta / 2));
+    {
       for (let j = 0; j < 2; j++) {
         // la hanche au plus haut pour que la jambe atteigne sa cheville, le genou plié de f (longueur de la jambe : Le²)
         const sg = JAMBES[j][1], P = PIEDS, k = 6 * j, Le2 = L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(P[k + F]);
         const dx = P[k + X] - bx - sg * dm.xh, dz = P[k + Z] - bz + sg * dm.xh * Math.sin(lacetB);
-        const haut = P[k + Y] + Math.sqrt(Math.max(0.01, Le2 - dx * dx - dz * dz)) - DIM.yHanche - sg * dm.xh * roulisB + (1 - wg) * 0.3;
+        const haut = P[k + Y] + Math.sqrt(Math.max(0.01, Le2 - dx * dx - dz * dz)) - DIM.yHanche - sg * dm.xh * roulisB;
         // le plus petit des deux, raccordé sans cassure sur 2 cm
         const h = Math.max(0.02 - Math.abs(yb - haut), 0) / 0.02;
         yb = Math.min(yb, haut) - h * h * 0.005;
       }
+      // jamais plus bas que ce qu'une foulée demande : un pied trop loin reste un peu court (la jambe tendue), le
+      // bassin ne plonge pas (la fente)
+      const bas = yb0 - 0.04 - 0.025 * w;
+      if (yb < bas) yb = bas;
     }
     const b = o[OS.bassin];
     b.position.set(bx, yb - 0.13 * att - 0.4 * cr, bz);
@@ -439,18 +584,18 @@ export class Anim {
     // bras : balancier opposé aux jambes, un peu plus devant que derrière, la main vient vers le milieu en avançant ; coudes
     // pliés en courant ; bras levés en sautant, en avant au choc. Au repos, un peu écartés du corps, coudes légèrement
     // pliés (des bras tout droits collés au corps font mannequin)
-    const a0 = 0.56 * Math.min(1, vk / 1.3), A = (a0 + (0.75 - a0) * w) * wg * sens, retard = 0.06 * (1 - w);
-    const cG = Math.cos(TAU * (ph - 0.5 - retard)), cD = Math.cos(TAU * (ph - retard)), flot = Math.sin(this.resp * 0.9) * 0.02, devant = 0.1 * marche;
+    const aw = 0.25 * Math.min(1, vn / 1.4), AB = (aw + (0.42 - aw) * w) * wg * sens, retard = 0.06 * (1 - w);
+    const cG = Math.cos(TAU * (ph - 0.5 - retard)), cD = Math.cos(TAU * (ph - retard)), flot = Math.sin(this.resp * 0.9) * 0.02, devant = 0.05 * marche - 0.16 * w * wg;
     const eG = Math.cos(TAU * (ph - 0.5 - 2 * retard)), eD = Math.cos(TAU * (ph - 2 * retard)); // le coude, encore un peu plus en retard
-    const dedansG = 0.07 * marche * Math.max(0, cG), dedansD = 0.07 * marche * Math.max(0, cD), ecart = 0.115 + 0.05 * marche + 0.1 * w;
-    o[OS.brasG].rotation.set(-A * cG - 0.04 - devant - 0.9 * choc - 0.5 * sj + flot, 0.06 * marche * cG, ecart + 1.9 * sj - dedansG);
-    o[OS.brasD].rotation.set(-A * cD - 0.04 - devant - 0.9 * choc - 0.5 * sj - flot, -0.06 * marche * cD, -(ecart + 1.9 * sj - dedansD));
-    const cgM = -0.28 - 0.7 * Math.max(0, eG) * wg - 0.06 * marche, cdM = -0.28 - 0.7 * Math.max(0, eD) * wg - 0.06 * marche;
-    o[OS.coudeG].rotation.set(cgM + (-1.5 + 0.25 * cG - cgM) * w - 0.6 * choc - 0.5 * sj, 0, 0);
-    o[OS.coudeD].rotation.set(cdM + (-1.5 + 0.25 * cD - cdM) * w - 0.6 * choc - 0.5 * sj, 0, 0);
+    const dedansG = (0.04 * marche + 0.08 * w * wg) * Math.max(0, cG), dedansD = (0.04 * marche + 0.08 * w * wg) * Math.max(0, cD), ecart = 0.115 + 0.03 * marche + 0.08 * w * wg;
+    o[OS.brasG].rotation.set(-AB * cG - 0.04 - devant - 0.9 * choc - 0.5 * sj + flot, 0.06 * marche * cG, ecart + 1.9 * sj - dedansG);
+    o[OS.brasD].rotation.set(-AB * cD - 0.04 - devant - 0.9 * choc - 0.5 * sj - flot, -0.06 * marche * cD, -(ecart + 1.9 * sj - dedansD));
+    const cgM = -0.28 - 0.38 * Math.max(0, eG) * wg, cdM = -0.28 - 0.38 * Math.max(0, eD) * wg;
+    o[OS.coudeG].rotation.set(cgM + (-1.4 - 0.2 * cG - cgM) * w * wg - 0.6 * choc - 0.5 * sj, 0, 0);
+    o[OS.coudeD].rotation.set(cdM + (-1.4 - 0.2 * cD - cdM) * w * wg - 0.6 * choc - 0.5 * sj, 0, 0);
     // les mains : détendues, le poignet qui suit un peu le balancement
-    o[OS.mainG].rotation.set(-0.14 - 0.2 * w + 0.12 * marche * eG, 0.1, 0.08);
-    o[OS.mainD].rotation.set(-0.14 - 0.2 * w + 0.12 * marche * eD, -0.1, -0.08);
+    o[OS.mainG].rotation.set(-0.14 - 0.2 * w * wg + 0.1 * marche * eG, 0.1, 0.08);
+    o[OS.mainD].rotation.set(-0.14 - 0.2 * w * wg + 0.1 * marche * eD, -0.1, -0.08);
     // La canne de certains aînés (perso.js, main gauche) : le bras qui la tient balance à peine, et le poignet la garde
     // droite, l'embout près du sol ; elle avance avec le pas
     if (this.m.traits && this.m.traits.canne) {

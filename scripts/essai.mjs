@@ -4522,6 +4522,35 @@ if (scenario === 'design') {
   await pas('fin-m2', () => { CL.jeu.tel.fermer(); CL.jeu.finMission2(); CL.step(5); });
 }
 
+if (scenario === 'marchejoueur') {
+  // La démarche du joueur dans le jeu (Teddy, 28/11/2026 : « il fait des fentes avant, c'est pas jouable ») : au clavier
+  // (1,6 m/s), au doigt (2,6 m/s : le petit trot), en courant (Maj), en tournant, en s'arrêtant, en montant la route du
+  // château ; vu de côté (la caméra suit, devancée de ce que le joueur parcourt avant la capture). Aucune erreur attendue.
+  await ev(() => { CL.jouer(); CL.step(30); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; CL.teleporter(-10, 9.6, Math.PI / 2); CL.step(5); });
+  const suite = async (nom, n, regle) => {
+    for (let i = 0; i < n; i++) {
+      await ev(regle => {
+        const ct = CL.ctrl; (new Function('ct', 'CL', regle))(ct, CL); CL.step(4);
+        const j = CL.joueur, h = j.hv, v = Math.max(0, j.vr) * 0.3, fx = Math.sin(h), fz = Math.cos(h);
+        const x = j.pos.x + fx * v, z = j.pos.z + fz * v, y = j.pos.y;
+        CL.photo(x + Math.cos(h) * 3.4 + fx * 0.4, y + 1.05, z - Math.sin(h) * 3.4 + fz * 0.4, x, y + 0.85, z);
+      }, i === 0 ? regle : '');
+      await capture(`${nom}-${i}`);
+    }
+  };
+  await suite('clavier', 6, 'ct.clav.courir = false; ct.kx = 0; ct.ky = -1;');
+  await suite('arret', 4, 'ct.ky = 0;');
+  await suite('doigt', 6, 'ct.id = 1; ct.jx = 0; ct.jy = -0.5;');
+  await suite('course', 6, 'ct.id = null; ct.jx = 0; ct.jy = 0; ct.ky = -1; ct.clav.courir = true;');
+  await suite('arret-course', 5, 'ct.ky = 0; ct.clav.courir = false;');
+  await suite('virage', 5, 'ct.ky = -1; ct.kx = 1;');
+  await suite('arret2', 3, 'ct.ky = 0; ct.kx = 0;');
+  // la route du château (une pente de 11 %)
+  await ev(() => { CL.photo(); const R = CL.relief.ROUTE, i = Math.floor(R.n * 0.4), h = Math.atan2(R.x[i + 1] - R.x[i], R.z[i + 1] - R.z[i]); CL.teleporter(R.x[i], R.z[i], h); CL.step(5); });
+  await suite('pente', 5, 'ct.ky = -1;');
+  await ev(() => { const ct = CL.ctrl; ct.ky = 0; ct.kx = 0; CL.photo(); CL.step(5); });
+}
+
 if (scenario === 'photo') {
   await ev(() => { CL.jouer(); CL.step(30); });
   const vues = {
