@@ -4466,6 +4466,13 @@ if (scenario === 'engins') {
   // ce que coûtent les voitures en jeu (ENGINS=mesure) : au palier moyen, au bourg et sur la départementale (la
   // circulation), au château (ses voitures garées, ses deux voitures qui montent) ; trois mesures par endroit, la médiane
   if (seul && seul.includes('mesure')) {
+    // fabriquer une voiture (une couleur jamais vue : rien en cache), en jeu : 24 voitures, le temps de chacune
+    console.log('mesure fabrication : ' + await ev(() => {
+      const t = [];
+      for (let k = 0; k < 24; k++) { const c = '#' + (0x102030 + k * 0x050709).toString(16).padStart(6, '0'), a = performance.now(); const m = CL.village.c.voiture(c); t.push(performance.now() - a); m.parent.remove(m); }
+      t.sort((a, b) => a - b);
+      return `médiane ${t[12].toFixed(2)} ms par voiture, la plus longue ${t[23].toFixed(2)} ms`;
+    }));
     await ev(() => { CL.palier('moyen'); CL.step(5); });
     for (const [nom, x, z, h] of [['bourg', 60, 10, Math.PI / 2], ['route', -30, 10, Math.PI / 2], ['château', null, null, 0]]) {
       const res = [];
