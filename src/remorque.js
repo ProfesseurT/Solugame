@@ -12,7 +12,7 @@
 // chariot : origine au sol au milieu de l'empattement, les fourches vers +z, +x à gauche. Rien n'est alloué par image.
 import * as THREE from 'three';
 import { B, C, T, MAT, fusion, teinter, compacter, Plages, geoPlages } from './modeles.js';
-import { Atelier, barre, bloc, roue, feuxDomaine, gyrophare, fixe } from './engins.js';
+import { Atelier, barre, bloc, roue, immat, feuxDomaine, gyrophare, fixe } from './engins.js';
 import { sol } from './relief.js';
 import { angle, borne, lisse, mix } from './outils.js';
 
@@ -223,7 +223,7 @@ export function remorque() {
     at.tri([s * 0.62, 0.68, Z0 - 0.1], [s * 0.74, 0.68, Z0 - 0.1], [s * 0.68, 0.79, Z0 - 0.1], '#c0261c', 0, [0, 0, -1]);
     L.push(B(0.36, 0.42, 0.015, NOIR, s * VOIE, 0.46, -1.13));
   }
-  L.push(B(0.36, 0.13, 0.015, '#ecebe3', 0.25, 0.6, Z0 - 0.09), B(0.38, 0.15, 0.01, '#2c2c2e', 0.25, 0.6, Z0 - 0.082));
+  immat(at, 0.545, Z0 - 0.09, -1, 0.25); L.push(B(0.56, 0.14, 0.02, NOIR, 0.25, 0.6, Z0 - 0.075)); // (la plaque, fictive, sur son support)
   // les garde-boue au-dessus des roues, sous le plateau
   for (const s of [1, -1]) L.push(B(0.4, 0.025, 2.1, NOIR, s * VOIE, RR + 0.47, 0));
   // le timon en A, sa tête et l'anneau (à plat) ; le coffre à outils ; les flexibles lovés
@@ -240,9 +240,9 @@ export function remorque() {
   corps.castShadow = true; corps.receiveShadow = true; corps.name = 'remorque';
   groupe.add(corps);
 
-  // les quatre roues (jante grise, flanc intérieur fermé : on le voit sous le plateau), deux par essieu : un maillage
-  // par essieu, qui tourne autour de lui
-  const roues = ESSIEUX.map(z => { const m = new THREE.Mesh(paire(roue(RR, 0.3, 14, 1, true, '#c9ccd1'), roue(RR, 0.3, 14, -1, true, '#c9ccd1'), VOIE), MAT); m.position.set(0, RR, z); m.castShadow = true; groupe.add(m); return m; });
+  // les quatre roues (jante d'acier emboutie, grise, flanc intérieur fermé : on le voit sous le plateau), deux par
+  // essieu : un maillage par essieu, qui tourne autour de lui
+  const roues = ESSIEUX.map(z => { const m = new THREE.Mesh(paire(roue(RR, 0.3, 16, 1, true, '#c9ccd1', 'tole'), roue(RR, 0.3, 16, -1, true, '#c9ccd1', 'tole'), VOIE), MAT); m.position.set(0, RR, z); m.castShadow = true; groupe.add(m); return m; });
   // la béquille : elle pivote sous le timon (baissée : debout, pied au sol ; levée : couchée vers l'arrière) ; sa manivelle
   const bequille = new THREE.Group(); bequille.position.set(0.1, 0.62, 4.15); groupe.add(bequille);
   bequille.add(fixe(new THREE.Mesh(compacter(fusion([
@@ -677,10 +677,11 @@ export function chariot() {
   const support = new THREE.Group(); support.position.set(0, 1.33, 0.15); support.rotation.x = -0.8; caisse.add(fixe(support));
   const volant = new THREE.Mesh(compacter(fusion([teinter(new THREE.TorusGeometry(0.16, 0.018, 4, 12).rotateX(Math.PI / 2), '#1f1f23'), B(0.3, 0.02, 0.035, '#2a2a2e'), C(0.035, 0.035, 0.04, 8, JAUNE, 0, 0.01, 0), C(0.018, 0.018, 0.07, 6, '#2a2a2e', 0.12, 0.04, 0)])), MAT);
   support.add(volant);
-  const rouesAv = [new THREE.Mesh(paire(roue(0.3, 0.22, 12, 1, true, '#c9ccd1'), roue(0.3, 0.22, 12, -1, true, '#c9ccd1'), 0.43), MAT)];
+  // (des bandages pleins sur des jantes d'acier en deux parties, peintes : le style 'tole' des roues)
+  const rouesAv = [new THREE.Mesh(paire(roue(0.3, 0.22, 12, 1, true, '#c9ccd1', 'tole'), roue(0.3, 0.22, 12, -1, true, '#c9ccd1', 'tole'), 0.43), MAT)];
   rouesAv[0].position.set(0, 0.3, 0.62); rouesAv[0].castShadow = true; groupe.add(rouesAv[0]);
   const pivots = [1, -1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.38, 0.22, -0.72); groupe.add(g); return g; });
-  const rouesAr = pivots.map((g, i) => { const m = new THREE.Mesh(roue(0.22, 0.17, 10, i ? -1 : 1, true, '#c9ccd1'), MAT); g.add(m); return m; });
+  const rouesAr = pivots.map((g, i) => { const m = new THREE.Mesh(roue(0.22, 0.17, 10, i ? -1 : 1, true, '#c9ccd1', 'tole'), MAT); g.add(m); return m; });
   const gyro = gyrophare(caisse, 0, 2.2, -0.78);
   return {
     groupe, caisse, corps, mat2, tablier, volant, rouesAv, rouesAr, pivots, gyro,

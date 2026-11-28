@@ -173,26 +173,53 @@ export function plaque(at, x0, x1, y0, y1, z, sz, col, ty, miroir) {
 }
 
 /* ---------------------------------------------------------------- roues
-   Pneu à n pans (bande de roulement, flanc), jante claire à rayons (une facette sur deux plus sombre : les rayons se
-   lisent aussi bien à l'arrêt qu'en roulant) et cache-moyeu. Centre à l'origine, axe x, face extérieure du côté
-   x > 0 (cote = 1) ou x < 0 (cote = -1). dedans : flanc intérieur (inutile quand il est caché par la caisse). */
+   Un vrai pneu : la bande de roulement et ses deux épaules arrondies, le flanc qui bombe un peu puis rentre jusqu'au
+   crochet de la jante (un caoutchouc un peu moins noir que la bande). La jante : son rebord clair, le creux de la jante
+   (plus sombre), puis la face, en retrait, selon le style :
+   - 'alu' (les voitures) : cinq branches (une facette sur quatre ; n multiple de 5), entre elles le disque de frein dans
+     l'ombre, le moyeu plein et le cache-moyeu ; les branches se lisent à l'arrêt comme en roulant ;
+   - 'tole' (les utilitaires, le fourgon) : une jante d'acier emboutie, ses trous d'aération (une facette sur deux du
+     tour intérieur), le moyeu et ses écrous ;
+   - sinon : la jante à voile d'avant (une facette sur deux plus sombre) et son cache-moyeu.
+   Centre à l'origine, axe x, face extérieure du côté x > 0 (cote = 1) ou x < 0 (cote = -1). dedans : flanc intérieur
+   (inutile quand il est caché par la caisse). Géométries partagées (une par jeu de paramètres). */
 const ROUES = new Map();
-export function roue(r, l, n, cote, dedans, jante = '#c4c8cd') {
-  const cle = [r, l, n, cote, dedans, jante].join();
+export function roue(r, l, n, cote, dedans, jante = '#c4c8cd', style) {
+  const cle = [r, l, n, cote, dedans, jante, style].join();
   let g = ROUES.get(cle);
   if (g) return g;
-  const at = new Atelier(), h = l / 2, rj = r * 0.64, PNEU = '#1c1c20', CREUX = '#34373c';
+  const at = new Atelier(), h = l / 2, PNEU = '#1c1c20', FLANC = '#242428', CREUX = '#34373c', FREIN = '#26282c';
+  const rj = r * (style === 'alu' ? 0.66 : 0.62); // le crochet de la jante (une voiture : une jante de 16 ou 17 pouces)
   const P = (x, rr, a) => [x * cote, Math.cos(a) * rr, Math.sin(a) * rr], X = [cote, 0, 0];
+  const rs = r * 0.955, rb = r * 0.86, hs = h * 0.78, xj = h * 0.86, xf = h * 0.5; // épaule, bombé du flanc, face de la jante
+  const metal = style === 'tole' ? 0 : T.carrosserie, sombre = assombrir(jante, 0.62);
   for (let i = 0; i < n; i++) {
-    const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2;
-    at.quad(P(-h, r, a0), P(h, r, a0), P(h, r, a1), P(-h, r, a1), PNEU, 0, [0, Math.cos(am), Math.sin(am)]);
-    at.quad(P(h, r, a0), P(h, rj, a0), P(h, rj, a1), P(h, r, a1), PNEU, 0, X);
-    at.quad(P(h + 0.004, rj, a0), P(h + 0.004, rj * 0.45, a0), P(h + 0.004, rj * 0.45, a1), P(h + 0.004, rj, a1), i % 2 ? CREUX : jante, T.carrosserie, X);
-    at.tri(P(h + 0.004, rj * 0.45, a0), P(h + 0.004, rj * 0.45, a1), P(h + 0.004, 0, 0), jante, T.carrosserie, X);
+    const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2, cy = Math.cos(am), sz = Math.sin(am);
+    // la bande, ses épaules, le flanc extérieur (bombé), le rebord et le creux de la jante
+    at.quad(P(-hs, r, a0), P(hs, r, a0), P(hs, r, a1), P(-hs, r, a1), PNEU, 0, [0, cy, sz]);
+    for (const s of [1, -1]) at.quad(P(s * hs, r, a0), P(s * h, rs, a0), P(s * h, rs, a1), P(s * hs, r, a1), PNEU, 0, [s * cote * 0.6, cy, sz]);
+    at.quad(P(h, rs, a0), P(h * 1.03, rb, a0), P(h * 1.03, rb, a1), P(h, rs, a1), FLANC, 0, [cote, cy * 0.3, sz * 0.3]);
+    at.quad(P(h * 1.03, rb, a0), P(xj, rj * 1.03, a0), P(xj, rj * 1.03, a1), P(h * 1.03, rb, a1), FLANC, 0, X);
+    at.quad(P(xj, rj * 1.03, a0), P(xj, rj, a0), P(xj, rj, a1), P(xj, rj * 1.03, a1), jante, metal, X);
+    at.quad(P(xj, rj, a0), P(xf, rj * 0.93, a0), P(xf, rj * 0.93, a1), P(xj, rj, a1), sombre, metal, [-cote * 0.3, -cy, -sz]);
+    if (style === 'alu') {
+      // cinq branches sur le disque de frein ; le moyeu plein
+      const branche = i % (n / 5) === 0;
+      at.quad(P(xf, rj * 0.93, a0), P(xf + 0.012, rj * 0.42, a0), P(xf + 0.012, rj * 0.42, a1), P(xf, rj * 0.93, a1), branche ? jante : FREIN, branche ? metal : 0, X);
+      at.quad(P(xf + 0.012, rj * 0.42, a0), P(xf + 0.016, rj * 0.24, a0), P(xf + 0.016, rj * 0.24, a1), P(xf + 0.012, rj * 0.42, a1), jante, metal, X);
+      at.tri(P(xf + 0.016, rj * 0.24, a0), P(xf + 0.016, rj * 0.24, a1), P(xf + 0.02, 0, 0), '#8d9298', T.carrosserie, X);
+    } else if (style === 'tole') {
+      at.quad(P(xf, rj * 0.93, a0), P(xf, rj * 0.62, a0), P(xf, rj * 0.62, a1), P(xf, rj * 0.93, a1), jante, metal, X);
+      at.quad(P(xf, rj * 0.62, a0), P(xf, rj * 0.4, a0), P(xf, rj * 0.4, a1), P(xf, rj * 0.62, a1), i % 2 ? FREIN : jante, metal, X);
+      at.tri(P(xf, rj * 0.4, a0), P(xf, rj * 0.4, a1), P(xf + 0.03, 0, 0), assombrir(jante, 0.85), metal, X);
+    } else {
+      at.quad(P(xf, rj * 0.93, a0), P(xf, rj * 0.45, a0), P(xf, rj * 0.45, a1), P(xf, rj * 0.93, a1), i % 2 ? CREUX : jante, T.carrosserie, X);
+      at.tri(P(xf, rj * 0.45, a0), P(xf, rj * 0.45, a1), P(xf, 0, 0), jante, T.carrosserie, X);
+    }
   }
-  const cache = [0, 1, 2, 3, 4].map(i => P(h + 0.014, rj * 0.28, i / 5 * TAU));
-  at.poly(cache, '#8d9298', T.carrosserie, X);
-  if (dedans) at.poly(Array.from({ length: n }, (_, i) => P(-h, r, i / n * TAU)), PNEU, 0, [-cote, 0, 0]);
+  if (!style) at.poly([0, 1, 2, 3, 4].map(i => P(xf + 0.01, rj * 0.28, i / 5 * TAU)), '#8d9298', T.carrosserie, X);
+  if (style === 'tole') for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * TAU; at.poly([0, 1, 2, 3].map(k => P(xf + 0.034, 0.012, k / 4 * TAU)).map(p => [p[0], p[1] + Math.cos(a) * rj * 0.24, p[2] + Math.sin(a) * rj * 0.24]), '#8d9298', T.carrosserie, X); }
+  if (dedans) at.poly(Array.from({ length: n }, (_, i) => P(-h, rs, i / n * TAU)), FLANC, 0, [-cote, 0, 0]);
   g = fusion(at.geos());
   ROUES.set(cle, g);
   return g;
@@ -229,7 +256,8 @@ export function roues(groupe, g, xAr, yAr, zAr, xAv, yAv, zAv, xPivot = xAv) {
 /* ---------------------------------------------------------------- phares, la nuit
    Pas de vraie lampe (three.js recompilerait toutes les matières, et chaque pixel la paierait) : des glaces qui brillent,
    avec leur halo (un maillage additif), une flaque de lumière sur la route devant le véhicule, et des feux rouges à
-   l'arrière. P : { av : [x, y, z] du phare droit-gauche (+x, repère du véhicule), ar : idem pour un feu arrière, ou null } ;
+   l'arrière. P : { av : [x, y, z] du phare droit-gauche (+x, repère du véhicule), ar : idem pour un feu arrière, ou null,
+   halo : le rayon du halo d'un phare (0,26 m sans rien dire ; une voiture, des optiques plus fines : moins) } ;
    caisse : ce qui porte les feux (la caisse, ou la voiture) ; sol : ce qui porte la flaque, au ras du sol (sans le roulis de
    la caisse). Rend { groupe, flaque } (cachés tant qu'ils ne sont pas allumés : main.js). Matières partagées : allumerPhares(n) règle
    leur éclat d'après la nuit. */
@@ -254,12 +282,12 @@ export function matieresPhares() {
 }
 export function allumerPhares(n) { const M = matieresPhares(); M.glaces.opacity = n; M.flaque.opacity = 0.42 * n; }
 export function eclairage(P, caisse, sol = caisse) {
-  const M = matieresPhares(), groupe = new THREE.Group(), G = [];
+  const M = matieresPhares(), groupe = new THREE.Group(), G = [], halo = P.halo ?? 0.26;
   const disque = (x, y, z, r, coul, sz) => { const g = new THREE.CircleGeometry(r, 12); if (sz < 0) g.rotateY(Math.PI); g.translate(x, y, z); G.push(teinter(g, coul)); };
   for (const s of [1, -1]) {
     const [x, y, z] = P.av;
-    disque(s * x, y, z + 0.01, 0.075, '#fff6e2', 1); disque(s * x, y, z + 0.005, 0.26, '#2e2a24', 1);
-    if (P.ar) { const [xr, yr, zr] = P.ar; disque(s * xr, yr, zr - 0.01, 0.055, '#ff2a1a', -1); disque(s * xr, yr, zr - 0.005, 0.16, '#3a0a06', -1); }
+    disque(s * x, y, z + 0.01, halo * 0.29, '#fff6e2', 1); disque(s * x, y, z + 0.005, halo, '#2e2a24', 1);
+    if (P.ar) { const [xr, yr, zr] = P.ar; disque(s * xr, yr, zr - 0.01, halo * 0.21, '#ff2a1a', -1); disque(s * xr, yr, zr - 0.005, halo * 0.62, '#3a0a06', -1); }
   }
   const glaces = new THREE.Mesh(fusion(G), M.glaces); glaces.renderOrder = 5; glaces.frustumCulled = false;
   // la flaque : 3,2 m de large, 10 m de long, posée au sol devant le pare-chocs
@@ -356,8 +384,11 @@ export function colonnes(caisse, base) {
 }
 
 /* ---------------------------------------------------------------- tracteur
-   Tracteur vigneron compact, orange, sans marque. Capot façonné (coque en sections) qui s'affine vers la calandre, masses
-   avant, garde-boue galbés sur de gros pneus agricoles à crampons en chevrons, poste de conduite ouvert (siège suspendu,
+   Tracteur vigneron étroit, orange, sans marque (Teddy, 28/11/2026 : « coller au maximum à la réalité ») : les cotes d'un
+   tracteur spécialisé vigne, 1,64 m hors tout (voie arrière 1,32 m, pneus de 32 cm), roues arrière de 1,16 m et avant de
+   0,8 m, la plateforme et les garde-boue au-dessus des roues arrière. Capot façonné (coque en sections) qui s'affine vers la
+   calandre, masses avant, garde-boue galbés sur les pneus agricoles à crampons en chevrons (un peu de terre dans les
+   crampons et sur le bas des carters), poste de conduite ouvert (siège suspendu,
    tableau de bord, leviers, pédales), arceau de sécurité à deux montants et toit pare-soleil en porte-à-faux (rien ne
    gêne la montée par le marchepied gauche), relevage trois points et plateau arrière pour les cartons.
    Repère : avant vers +z, +x à gauche, origine au sol au milieu de l'empattement. */
@@ -398,7 +429,7 @@ export function pneuAgricole(r, l, n, cote, nc) {
   const da = h * 0.9 / r;
   for (let i = 0; i < nc; i++) for (const s of [1, -1]) {
     const a = (i + (s > 0 ? 0 : 0.5)) / nc * TAU;
-    barre(at, P(s * h * 0.06, r + 0.022, a), P(s * h * 0.97, rf + 0.03, a - da), 0.026, PN, 0);
+    barre(at, P(s * h * 0.06, r + 0.022, a), P(s * h * 0.97, rf + 0.03, a - da), 0.026, '#29251f', 0); // (un peu de terre dans les crampons)
   }
   const g = fusion(at.geos());
   PNEUS.set(cle, g);
@@ -408,7 +439,7 @@ export function pneuAgricole(r, l, n, cote, nc) {
 export function tracteur() {
   const groupe = new THREE.Group();
   const caisse = new THREE.Group(); groupe.add(caisse);
-  const OR = '#e8742a', GRIS = '#3b3d44', FONCE = '#2b2c31', NOIR = '#1e1e22', CREME = '#efe3c6', PEINT = T.carrosserie;
+  const OR = '#e8742a', GRIS = '#3b3d44', FONCE = '#2b2c31', NOIR = '#1e1e22', CREME = '#efe3c6', PEINT = T.carrosserie, TERREUX = '#4a4641';
   const at = new Atelier(), corps = [];
   const peint = (g, c = OR) => teinter(g, c, PEINT);
 
@@ -442,14 +473,15 @@ export function tracteur() {
   { const ch = B(0.13, 0.012, 0.13, '#26272b'); ch.rotateX(0.5); corps.push(deplacer(ch, 0.3, 2.58, 1.43)); }
 
   /* -- dessous : moteur, carter, support avant, essieu ; masses avant et crochet */
-  corps.push(B(0.66, 0.4, 1.8, GRIS, 0, 0.72, 0.9), B(0.5, 0.2, 0.9, GRIS, 0, 0.45, 0.95));
-  corps.push(B(0.52, 0.32, 0.36, GRIS, 0, 0.62, 1.62), B(1.42, 0.12, 0.14, FONCE, 0, 0.45, 1.35));
+  corps.push(B(0.56, 0.4, 1.8, GRIS, 0, 0.72, 0.9), B(0.46, 0.2, 0.9, TERREUX, 0, 0.45, 0.95));
+  corps.push(B(0.5, 0.32, 0.36, GRIS, 0, 0.6, 1.62), B(0.98, 0.12, 0.14, TERREUX, 0, 0.4, 1.35), C(0.07, 0.07, 0.3, 8, FONCE, 0, 0.48, 1.35, 'z'));
   corps.push(B(0.64, 0.08, 0.3, GRIS, 0, 0.62, 1.98));
   for (let i = 0; i < 6; i++) corps.push(B(0.1, 0.34, 0.26, i % 2 ? FONCE : '#33353b', -0.275 + i * 0.11, 0.84, 2.0));
   corps.push(B(0.12, 0.06, 0.12, '#26272b', 0, 0.55, 2.16));
 
   /* -- transmission, pont arrière ; plancher, marchepieds, poignée ; pédales, leviers */
-  corps.push(B(0.62, 0.52, 1.4, GRIS, 0, 0.86, -0.62), C(0.17, 0.17, 1.56, 10, GRIS, 0, 0.78, -0.9, 'x'));
+  corps.push(B(0.62, 0.52, 1.4, GRIS, 0, 0.86, -0.62), C(0.2, 0.2, 0.5, 10, TERREUX, 0, 0.6, -0.9, 'x'), C(0.1, 0.13, 0.52, 10, TERREUX, 0, 0.58, -0.9, 'x'));
+  for (const s of [1, -1]) corps.push(C(0.09, 0.12, 0.26, 10, TERREUX, s * 0.38, 0.58, -0.9, 'x'));
   corps.push(peint(B(1.34, 0.06, 1.3, FONCE, 0, 1.21, -0.6), FONCE));
   for (let z = -1.15; z < 0.0; z += 0.13) corps.push(B(1.2, 0.012, 0.025, '#4a4c54', 0, 1.246, z));
   for (const s of [1, -1]) {
@@ -474,8 +506,8 @@ export function tracteur() {
   barre(at, [0, 1.62, 0.04], [0, 1.87, -0.15], 0.03, '#222', 0);
 
   /* -- garde-boue arrière : un arc au-dessus de chaque roue, son rebord, sa joue intérieure jusqu'au plancher ; feux */
-  const R = 0.88, xi = 0.72, xo = 1.28, arc = [];
-  for (let i = 0; i <= 12; i++) { const f = (30 + i * 145 / 12) * Math.PI / 180; arc.push([-0.9 + R * Math.cos(f), 0.78 + R * Math.sin(f), f]); }
+  const R = 0.74, xi = 0.47, xo = 0.86, YR = 0.58, arc = [];
+  for (let i = 0; i <= 12; i++) { const f = (30 + i * 145 / 12) * Math.PI / 180; arc.push([-0.9 + R * Math.cos(f), YR + R * Math.sin(f), f]); }
   for (const s of [1, -1]) {
     for (let i = 0; i < arc.length - 1; i++) {
       const [za, ya, fa] = arc[i], [zb, yb] = arc[i + 1], n = [0, Math.sin(fa), Math.cos(fa)];
@@ -483,12 +515,12 @@ export function tracteur() {
       at.quad([s * xi, ya - 0.02, za], [s * xo, ya - 0.02, za], [s * xo, yb - 0.02, zb], [s * xi, yb - 0.02, zb], FONCE, 0, [0, -n[1], -n[2]]);
       // rebord extérieur, un peu plus bas
       const ra = (R - 0.07) / R;
-      at.quad([s * xo, ya, za], [s * xo, yb, zb], [s * xo, 0.78 + (yb - 0.78) * ra, -0.9 + (zb + 0.9) * ra], [s * xo, 0.78 + (ya - 0.78) * ra, -0.9 + (za + 0.9) * ra], OR, PEINT, [s, 0, 0]);
+      at.quad([s * xo, ya, za], [s * xo, yb, zb], [s * xo, YR + (yb - YR) * ra, -0.9 + (zb + 0.9) * ra], [s * xo, YR + (ya - YR) * ra, -0.9 + (za + 0.9) * ra], OR, PEINT, [s, 0, 0]);
     }
     const joue = arc.filter(([, y]) => y > 1.19).map(([z, y]) => [s * xi, y, z]);
     at.poly([...joue, [s * xi, 1.19, joue[joue.length - 1][2]], [s * xi, 1.19, joue[0][2]]], OR, PEINT, [-s, 0, 0]);
     // feu arrière (rouge et orange) sur la joue extérieure du garde-boue, à l'arrière
-    corps.push(B(0.05, 0.1, 0.16, '#24262a', s * 1.26, 1.2, -1.62), B(0.02, 0.07, 0.06, '#9a1820', s * 1.29, 1.2, -1.66), B(0.02, 0.07, 0.06, '#d07a22', s * 1.29, 1.2, -1.58));
+    corps.push(B(0.05, 0.1, 0.16, '#24262a', s * 0.84, 1.08, -1.6), B(0.02, 0.07, 0.06, '#9a1820', s * 0.87, 1.08, -1.64), B(0.02, 0.07, 0.06, '#d07a22', s * 0.87, 1.08, -1.56));
   }
 
   /* -- siège suspendu : soufflet, coussin, dossier incliné, accoudoirs */
@@ -507,11 +539,11 @@ export function tracteur() {
     corps.push(B(0.03, 0.2, 0.13, '#2b2b30', s * 0.88, 2.5, -0.96));
     at.quad([s * 0.86, 2.42, -0.9], [s * 0.86, 2.58, -0.9], [s * 0.86, 2.58, -1.02], [s * 0.86, 2.42, -1.02], '#8ea2b4', T.vitre, [0, 0, 1]);
     // phare de travail, à l'avant du toit
-    corps.push(B(0.12, 0.09, 0.08, '#2b2b30', s * 0.5, 2.92, 0.2), B(0.09, 0.065, 0.01, '#f4efe2', s * 0.5, 2.92, 0.245));
+    corps.push(B(0.12, 0.09, 0.08, '#2b2b30', s * 0.46, 2.92, 0.2), B(0.09, 0.065, 0.01, '#f4efe2', s * 0.46, 2.92, 0.245));
   }
   corps.push(C(0.045, 0.045, 1.24, 8, '#2b2b30', 0, 2.97, ZA, 'x'));
-  corps.push(B(1.56, 0.05, 1.68, '#2b2b30', 0, 2.99, -0.5), peint(B(1.62, 0.07, 1.74, OR, 0, 3.05, -0.5)), peint(B(1.5, 0.03, 1.6, OR, 0, 3.1, -0.5)));
-  corps.push(C(0.07, 0.08, 0.04, 10, '#2b2b30', 0.55, 3.14, -1.0), C(0.055, 0.06, 0.1, 10, '#e88a2a', 0.55, 3.21, -1.0));
+  corps.push(B(1.4, 0.05, 1.68, '#2b2b30', 0, 2.99, -0.5), peint(B(1.46, 0.07, 1.74, OR, 0, 3.05, -0.5)), peint(B(1.34, 0.03, 1.6, OR, 0, 3.1, -0.5)));
+  corps.push(C(0.07, 0.08, 0.04, 10, '#2b2b30', 0.5, 3.14, -1.0), C(0.055, 0.06, 0.1, 10, '#e88a2a', 0.5, 3.21, -1.0));
 
   /* -- arrière : relevage trois points (bras inférieurs, bielles, troisième point), protection de prise de force ;
      plateau pour les cartons et ses ridelles, ses supports ; plaque */
@@ -543,8 +575,8 @@ export function tracteur() {
 
   // roues : une géométrie par côté (jante vers l'extérieur), partagée par tous les tracteurs
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe,
-    [pneuAgricole(0.78, 0.44, 20, 1, 18), pneuAgricole(0.78, 0.44, 20, -1, 18), pneuAgricole(0.45, 0.3, 16, 1, 13), pneuAgricole(0.45, 0.3, 16, -1, 13)],
-    0.98, 0.78, -0.9, 0.84, 0.45, 1.35);
+    [pneuAgricole(0.58, 0.32, 22, 1, 17), pneuAgricole(0.58, 0.32, 22, -1, 17), pneuAgricole(0.4, 0.26, 18, 1, 13), pneuAgricole(0.4, 0.26, 18, -1, 13)],
+    0.66, 0.58, -0.9, 0.6, 0.4, 1.35);
 
   // jusqu'à 18 cartons sur le plateau, en 6 colonnes de 3 (3 de large, 2 de profondeur) ; posés sur la caisse, ils
   // roulent et tanguent avec elle. On charge et on décharge par le côté ou par l'arrière (chargeur : où l'on se tient).
@@ -555,16 +587,16 @@ export function tracteur() {
   // dims : rayons et hauteurs des roues, empattement, cercles de collision (centres le long de l'axe, rayon), point de
   // roulis et tangage ; en plus : position des roues (z et demi-voie), dessus du siège (assise) et plancher sous les pieds
   const dims = {
-    rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.75, -0.35),
-    zAr: -0.9, zAv: 1.35, xAr: 0.98, xAv: 0.84, assise: 1.5, plancher: 1.24,
+    rAr: 0.58, rAv: 0.4, yAr: 0.58, yAv: 0.4, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.68, -0.35),
+    zAr: -0.9, zAv: 1.35, xAr: 0.66, xAv: 0.6, assise: 1.5, plancher: 1.24,
     // emprise au sol (repère de la caisse) : des rectangles [x0, x1, z0, z1] que le personnage contourne (gestes.js)
-    emprise: [[-1.28, 1.28, -1.77, -0.1], [-0.5, 0.5, -2.25, 2.18], [-1.0, 1.0, 0.88, 1.82], [-0.68, 0.68, -2.25, -1.45]],
+    emprise: [[-0.88, 0.88, -1.68, -0.1], [-0.5, 0.5, -2.25, 2.18], [-0.75, 0.75, 0.92, 1.78], [-0.68, 0.68, -2.25, -1.45]],
   };
   return {
     groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant, cartons, chargeur, ridelle, siege: new THREE.Vector3(0, 0.62, -0.62), attelage: new THREE.Vector3(0, 0.55, -2.2),
     dims, volantCentre: new THREE.Vector3(0, 1.9, -0.18), volantRayon: 0.2, volantInclinaison: -0.55,
     phares: eclairage({ av: [0.29, 1.36, 1.88], ar: null }, caisse, groupe),
-    feux: feuxDomaine(caisse, [[0.03, 0.08, 0.075, 1.3, 1.2, -1.66]], null), gyro: gyrophare(caisse, 0.55, 3.21, -1.0),
+    feux: feuxDomaine(caisse, [[0.03, 0.08, 0.075, 0.88, 1.08, -1.64]], null), gyro: gyrophare(caisse, 0.5, 3.21, -1.0),
   };
 }
 
@@ -680,8 +712,7 @@ export function van() {
   grappe(at, (du, dv) => N(du, 0.645 + dv, 0.009), [0, 0, 1], 0.014, '#d9d2c2', PEINT);
   // pare-chocs avant (plastique), plaque claire
   dalle(at, [[0.93, 1.86], [0.93, 2.06], [0.84, 2.16], [-0.84, 2.16], [-0.93, 2.06], [-0.93, 1.86]], [], (u, v, f) => [u, f ? 0.24 : 0.54, v], [0, 1, 0], PLAST_V, 0);
-  plaque(at, -0.26, 0.26, 0.295, 0.415, 2.165, 1, '#2c2c2e', 0);
-  plaque(at, -0.25, 0.25, 0.302, 0.408, 2.168, 1, '#ecebe3', 0);
+  immat(at, 0.3, 2.166, 1);
   // pare-brise, montants, auvent, essuie-glaces
   const GB = [0.862, 1.068, 1.3], GH = [0.8, 1.745, 0.63], nv = [0, 0.703, 0.711];
   atV.quad(GB, [-GB[0], GB[1], GB[2]], [-GH[0], GH[1], GH[2]], GH, VITRE, undefined, nv);
@@ -727,8 +758,7 @@ export function van() {
   at.quad(RR(-0.16, 1.71), RR(0.16, 1.71), RR(0.16, 1.742), RR(-0.16, 1.742), '#9a1820', T.carrosserie, [0, 0, -1]);
   extra.push(B(0.14, 0.035, 0.03, PLAST_V, -0.13, 1.0, -2.055));
   dalle(at, [[0.93, -1.88], [0.93, -2.06], [0.84, -2.14], [-0.84, -2.14], [-0.93, -2.06], [-0.93, -1.88]], [], (u, v, f) => [u, f ? 0.24 : 0.47, v], [0, 1, 0], PLAST_V, 0);
-  plaque(at, 0.26, -0.26, 0.3, 0.42, -2.145, -1, '#2c2c2e', 0);
-  plaque(at, 0.25, -0.25, 0.307, 0.413, -2.148, -1, '#ecebe3', 0);
+  immat(at, 0.31, -2.146, -1);
   extra.push(C(0.032, 0.032, 0.16, 6, '#2a2a2e', -0.5, 0.3, -2.02, 'z'));
 
   /* -- dessous et intérieur */
@@ -791,7 +821,7 @@ export function van() {
   const volant = new THREE.Mesh(geoVolantVan, MAT); support.add(volant); // sans ombre portée : dans la cabine
 
   // roues : une géométrie par côté (jante vers l'extérieur), partagée par l'avant et l'arrière (et par tous les vans)
-  const rG = roue(R, 0.2, 12, 1, true, '#b9bec4'), rD = roue(R, 0.2, 12, -1, true, '#b9bec4');
+  const rG = roue(R, 0.205, 16, 1, true, '#b9bec4', 'tole'), rD = roue(R, 0.205, 16, -1, true, '#b9bec4', 'tole');
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [rG, rD, rG, rD], X, R, ZAR, X, R, ZAV);
 
   // 18 cartons dans l'espace de chargement, en 6 colonnes de 3 (3 de large, 2 de profondeur, en face de la porte
@@ -813,18 +843,18 @@ export function van() {
 }
 
 /* ---------------------------------------------------------------- voitures
-   Trois silhouettes originales, choisies d'après la couleur (ou imposées) : citadine (3,8 m, hayon), berline (4,1 m,
-   coffre), break (4,2 m, barres de toit). Largeur 1,72 m. Une coque basse (capot, flancs, passages de roue, pare-chocs)
-   et une coque vitrée par-dessus (pare-brise, vitres, montants, toit), toutes deux en sections le long de z.
+   Cinq silhouettes originales (MODELES), choisies d'après la couleur (ou imposées), aux proportions des voitures
+   d'aujourd'hui. Une coque basse (capot, ailes, flancs galbés, passages de roue, boucliers) et une coque vitrée par-dessus
+   (pare-brise, vitres, montants, pavillon), toutes deux en sections le long de z.
    Profils : nœuds [z, valeur] interpolés, de l'arrière vers l'avant. gh : stations de la coque vitrée [z, hauteur du
-   toit (null : base d'une vitre, à la ceinture), nature de l'intervalle qui suit]. */
+   pavillon (null : base d'une vitre, à la ceinture), nature de l'intervalle qui suit]. */
 const lin = k => z => {
   if (z <= k[0][0]) return k[0][1];
   for (let i = 1; i < k.length; i++) if (z <= k[i][0]) { const [z0, a] = k[i - 1], [z1, b] = k[i]; return a + (b - a) * (z - z0) / (z1 - z0); }
   return k[k.length - 1][1];
 };
-// stations d'un passage de roue (centre za, rayon ra) : bords, à 50 degrés, sommet
-const archeZ = (za, ra) => [za - ra, za - ra * 0.766, za, za + ra * 0.766, za + ra];
+// stations d'un passage de roue (centre za, rayon ra) : ses bords, à 60 et à 30 degrés, son sommet
+const archeZ = (za, ra) => [za - ra, za - ra * 0.866, za - ra * 0.5, za, za + ra * 0.5, za + ra * 0.866, za + ra];
 /* ---------------------------------------------------------------- décor : véhicules garés, figés
    Un véhicule qui ne bougera jamais (garé dans une cour) n'a pas besoin de ses maillages à part : il est fondu dans son
    quartier du décor, comme les murs (aucun appel de dessin de plus). */
@@ -904,7 +934,7 @@ export function camion(couleur = '#f2f3f1') {
   L.push(B(0.42, 0.42, 0.72, '#2b2d32', 0.82, 0.72, 0.55), B(0.43, 0.04, 0.73, '#55585e', 0.82, 0.94, 0.55));
   for (const s of [1, -1]) L.push(B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.6, -0.55), B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.86, -0.55));
   // les roues : simples à l'avant, jumelées à l'arrière ; les garde-boue et leurs bavettes
-  const R = 0.46, ZAV = 2.42, ZAR = -1.55, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 12, cote, dedans, '#c4c8cd').clone(); deplacer(g, x, R, z); L.push(g); };
+  const R = 0.46, ZAV = 2.42, ZAR = -1.55, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 16, cote, dedans, '#d9dcdf', 'tole').clone(); deplacer(g, x, R, z); L.push(g); };
   for (const s of [1, -1]) { roueEn(s * 0.98, ZAV, s, true); roueEn(s * 1.1, ZAR, s, false); roueEn(s * 0.82, ZAR, s, true); }
   for (const s of [1, -1]) {
     L.push(B(0.36, 0.05, 1.1, NR, s * 0.98, 0.99, ZAV), B(0.36, 0.3, 0.05, NR, s * 0.98, 0.84, ZAV + 0.55));
@@ -921,42 +951,96 @@ export function camion(couleur = '#f2f3f1') {
   for (let x = -1.05; x <= 1.06; x += 0.15) L.push(B(0.03, 1.2, 0.03, '#55585e', x, yP + 0.7, zp1 - 0.05));
   // l'arrière : les feux, les catadioptres, la plaque, la barre anti-encastrement
   for (const s of [1, -1]) L.push(B(0.34, 0.13, 0.05, '#9a1820', s * 0.92, 0.86, zp0 - 0.03), B(0.12, 0.13, 0.05, '#e9e6e0', s * 0.62, 0.86, zp0 - 0.03), B(0.1, 0.06, 0.02, '#c47a2a', s * 1.15, 0.86, zp0 - 0.03));
-  L.push(B(0.52, 0.11, 0.02, '#ecebe3', 0, 0.74, zp0 - 0.03), B(2.2, 0.1, 0.1, '#3b3f46', 0, 0.5, zp0 + 0.05));
+  immat(at, 0.69, zp0 - 0.045, -1); immat(at, 0.73, zA + 0.162, 1);
+  L.push(B(0.56, 0.15, 0.024, NR, 0, 0.745, zp0 - 0.031)); // (le support de la plaque arrière, pendu au cadre du plateau)
+  for (const x of [-0.2, 0.2]) L.push(B(0.04, 0.2, 0.024, NR, x, 0.9, zp0 - 0.031));
+  L.push(B(2.2, 0.1, 0.1, '#3b3f46', 0, 0.5, zp0 + 0.05));
   for (const x of [-0.6, 0.6]) L.push(B(0.08, 0.36, 0.08, FONCE, x, 0.7, zp0 + 0.08));
   return { geos: [...at.geos(), ...L], plateau: yP, long: [zp0, zp1] };
 }
 
+/* Les silhouettes (Teddy, 28/11/2026 : « coller au maximum à la réalité ») : les cotes des voitures de leur catégorie
+   (longueur, empattement, voies, largeur, hauteur, roues de 16 ou 17 pouces, porte-à-faux, garde au sol), le pare-brise
+   couché à 30 degrés environ, la ceinture de caisse haute qui monte vers l'arrière, des vitres plus basses que celles des
+   voitures d'il y a trente ans. Aucune ne copie un modèle (ni calandre, ni optique, ni silhouette d'une marque) :
+   - citadine : 3,96 m, cinq portes et un hayon, 1,74 m de large, 1,49 m de haut, empattement 2,56 m ;
+   - berline : 4,5 m, tricorps, la lunette en pente douce jusqu'à un coffre court, 1,79 m, 1,46 m, empattement 2,7 m ;
+   - break : 4,56 m, le pavillon prolongé jusqu'au hayon presque droit, la custode vitrée, barres de toit ;
+   - utilitaire : 4,22 m, une petite fourgonnette tôlée (les panneaux arrière pleins, deux portes battantes vitrées à
+     l'arrière), boucliers et bas de caisse en plastique noir, jantes en tôle, 1,83 m de haut ;
+   - suv : 4,39 m, garde au sol haute, roues de 17 pouces, passages de roue et bas de caisse en plastique noir, barres
+     de toit, 1,65 m de haut.
+   Options : bas (boucliers, bas de caisse et élargisseurs en plastique noir), jante (couleur) et style (roue : 'alu' ou
+   'tole'), chrome (un jonc chromé sous les vitres), antenne ('fouet' ou 'aileron'), cargo (pas de banquette : une
+   cloison derrière les sièges), barres (de toit). */
 const MODELES = {
   citadine: {
-    zAv: 1.2, zAr: -1.2, ra: 0.36, rr: 0.3, xr: 0.72, wr: 0.67, portes: [0.8, -0.54, -1.16], poignees: [0.0, -0.95],
-    zs: [-1.9, -1.82, -1.7, ...archeZ(-1.2, 0.36), 0.75, ...archeZ(1.2, 0.36), 1.72, 1.82, 1.9],
-    W: [[-1.9, 0.78], [-1.82, 0.84], [-1.7, 0.85], [1.72, 0.85], [1.82, 0.82], [1.9, 0.73]],
-    yb: [[-1.9, 0.3], [-1.7, 0.2], [1.72, 0.2], [1.9, 0.29]],
-    ys: [[-1.9, 0.9], [-1.82, 0.95], [-1.7, 0.96], [0.75, 0.9], [1.72, 0.8], [1.82, 0.76], [1.9, 0.7]],
-    yt: [[-1.9, 0.94], [-1.82, 1.0], [-1.76, 1.01], [0.75, 0.95], [1.72, 0.85], [1.82, 0.8], [1.9, 0.74]],
-    gh: [[-1.76, null, 'lunette'], [-1.44, 1.5, 'plein'], [-1.18, 1.51, 'vitre'], [-0.58, 1.51, 'montant'], [-0.5, 1.51, 'vitre'], [-0.06, 1.5, 'pare-brise'], [0.75, null]],
+    zAv: 1.28, zAr: -1.28, ra: 0.37, rr: 0.31, xr: 0.755, wr: 0.64, portes: [0.86, -0.37, -1.04], poignees: [-0.24, -0.94],
+    jante: '#c9ced3', style: 'alu', antenne: 'fouet',
+    zs: [-1.9, -1.86, -1.8, -1.72, ...archeZ(-1.28, 0.37), -0.37, 0.4, 0.88, ...archeZ(1.28, 0.37), 1.82, 1.94, 2.01, 2.06],
+    W: [[-1.9, 0.76], [-1.86, 0.82], [-1.78, 0.855], [-1.4, 0.87], [1.5, 0.87], [1.82, 0.85], [1.94, 0.8], [2.01, 0.74], [2.06, 0.66]],
+    yb: [[-1.9, 0.36], [-1.78, 0.25], [-1.65, 0.21], [1.65, 0.21], [1.94, 0.23], [2.06, 0.27]],
+    ys: [[-1.9, 0.98], [-1.86, 1.0], [-1.78, 1.02], [-1.0, 1.0], [0.88, 0.96], [1.6, 0.86], [1.94, 0.77], [2.06, 0.69]],
+    yt: [[-1.9, 1.01], [-1.86, 1.05], [-1.8, 1.08], [0.88, 1.02], [1.5, 0.91], [1.82, 0.85], [1.94, 0.81], [2.01, 0.76], [2.06, 0.72]],
+    gh: [[-1.8, null, 'lunette'], [-1.5, 1.42, 'plein'], [-1.26, 1.455, 'vitre'], [-0.42, 1.475, 'montant'], [-0.33, 1.475, 'vitre'], [-0.02, 1.47, 'pare-brise'], [0.88, null]],
   },
   berline: {
-    zAv: 1.3, zAr: -1.28, ra: 0.37, rr: 0.31, xr: 0.735, wr: 0.68, portes: [0.9, -0.47, -1.0], poignees: [0.1, -0.85],
-    zs: [-2.06, -1.98, -1.86, ...archeZ(-1.28, 0.37).slice(0, 2), -1.45, ...archeZ(-1.28, 0.37).slice(2), 0.85, ...archeZ(1.3, 0.37), 1.88, 1.98, 2.06],
-    W: [[-2.06, 0.78], [-1.98, 0.84], [-1.86, 0.86], [1.88, 0.86], [1.98, 0.83], [2.06, 0.74]],
-    yb: [[-2.06, 0.32], [-1.86, 0.2], [1.88, 0.2], [2.06, 0.3]],
-    ys: [[-2.06, 0.86], [-1.98, 0.92], [-1.45, 0.94], [0.85, 0.89], [1.88, 0.79], [1.98, 0.75], [2.06, 0.68]],
-    yt: [[-2.06, 0.9], [-1.98, 0.98], [-1.5, 1.0], [0.85, 0.94], [1.88, 0.84], [1.98, 0.79], [2.06, 0.72]],
-    gh: [[-1.45, null, 'lunette'], [-0.98, 1.42, 'vitre'], [-0.52, 1.43, 'montant'], [-0.42, 1.43, 'vitre'], [0.02, 1.43, 'pare-brise'], [0.85, null]],
+    zAv: 1.35, zAr: -1.35, ra: 0.385, rr: 0.325, xr: 0.775, wr: 0.66, portes: [0.92, -0.36, -1.08], poignees: [-0.22, -0.98],
+    jante: '#b9bec4', style: 'alu', chrome: true, antenne: 'aileron',
+    zs: [-2.27, -2.22, -2.12, -1.8, ...archeZ(-1.35, 0.385), -0.36, 0.3, 0.94, ...archeZ(1.35, 0.385), 1.95, 2.1, 2.18, 2.23],
+    W: [[-2.27, 0.78], [-2.22, 0.85], [-2.12, 0.885], [-1.8, 0.895], [1.6, 0.895], [1.95, 0.87], [2.1, 0.82], [2.18, 0.76], [2.23, 0.68]],
+    yb: [[-2.27, 0.38], [-2.12, 0.27], [-1.8, 0.22], [1.8, 0.22], [2.1, 0.24], [2.23, 0.29]],
+    ys: [[-2.27, 0.96], [-2.22, 1.0], [-2.12, 1.03], [-1.8, 1.04], [-1.0, 1.02], [0.94, 0.97], [1.7, 0.89], [2.1, 0.79], [2.23, 0.71]],
+    yt: [[-2.27, 0.99], [-2.22, 1.05], [-2.14, 1.09], [-1.8, 1.1], [0.94, 1.03], [1.6, 0.93], [1.95, 0.86], [2.1, 0.82], [2.18, 0.77], [2.23, 0.73]],
+    gh: [[-1.8, null, 'lunette'], [-1.02, 1.39, 'vitre'], [-0.4, 1.44, 'montant'], [-0.31, 1.445, 'vitre'], [0.04, 1.44, 'pare-brise'], [0.94, null]],
   },
   break: {
-    zAv: 1.3, zAr: -1.3, ra: 0.37, rr: 0.31, xr: 0.735, wr: 0.69, portes: [0.9, -0.47, -1.05], poignees: [0.1, -0.85], barres: true,
-    zs: [-2.1, -2.02, -1.9, ...archeZ(-1.3, 0.37), 0.85, ...archeZ(1.3, 0.37), 1.88, 1.98, 2.06],
-    W: [[-2.1, 0.79], [-2.02, 0.85], [-1.9, 0.86], [1.88, 0.86], [1.98, 0.83], [2.06, 0.74]],
-    yb: [[-2.1, 0.32], [-1.9, 0.2], [1.88, 0.2], [2.06, 0.3]],
-    ys: [[-2.1, 0.88], [-2.02, 0.93], [-1.9, 0.94], [0.85, 0.89], [1.88, 0.79], [1.98, 0.75], [2.06, 0.68]],
-    yt: [[-2.1, 0.92], [-2.02, 0.98], [-1.98, 0.99], [0.85, 0.94], [1.88, 0.84], [1.98, 0.79], [2.06, 0.72]],
-    gh: [[-1.99, null, 'lunette'], [-1.88, 1.44, 'plein'], [-1.74, 1.445, 'vitre'], [-1.16, 1.45, 'montant'], [-1.06, 1.45, 'vitre'],
-      [-0.52, 1.45, 'montant'], [-0.42, 1.45, 'vitre'], [0.02, 1.45, 'pare-brise'], [0.85, null]],
+    zAv: 1.35, zAr: -1.35, ra: 0.385, rr: 0.325, xr: 0.775, wr: 0.66, portes: [0.92, -0.36, -1.1], poignees: [-0.22, -1.0],
+    jante: '#c9ced3', style: 'alu', chrome: true, antenne: 'aileron', barres: true,
+    zs: [-2.33, -2.29, -2.2, -1.9, ...archeZ(-1.35, 0.385), -0.36, 0.3, 0.94, ...archeZ(1.35, 0.385), 1.95, 2.1, 2.18, 2.23],
+    W: [[-2.33, 0.8], [-2.29, 0.86], [-2.2, 0.885], [-1.8, 0.895], [1.6, 0.895], [1.95, 0.87], [2.1, 0.82], [2.18, 0.76], [2.23, 0.68]],
+    yb: [[-2.33, 0.38], [-2.2, 0.27], [-1.8, 0.22], [1.8, 0.22], [2.1, 0.24], [2.23, 0.29]],
+    ys: [[-2.33, 0.98], [-2.29, 1.02], [-2.2, 1.04], [-1.0, 1.02], [0.94, 0.97], [1.7, 0.89], [2.1, 0.79], [2.23, 0.71]],
+    yt: [[-2.33, 1.02], [-2.29, 1.07], [-2.2, 1.1], [0.94, 1.03], [1.6, 0.93], [1.95, 0.86], [2.1, 0.82], [2.18, 0.77], [2.23, 0.73]],
+    gh: [[-2.2, null, 'lunette'], [-2.04, 1.43, 'plein'], [-1.9, 1.445, 'vitre'], [-1.18, 1.455, 'montant'], [-1.06, 1.455, 'vitre'],
+      [-0.4, 1.46, 'montant'], [-0.31, 1.46, 'vitre'], [0.04, 1.45, 'pare-brise'], [0.94, null]],
+  },
+  utilitaire: {
+    zAv: 1.36, zAr: -1.36, ra: 0.385, rr: 0.32, xr: 0.78, wr: 0.8, portes: [0.95, -0.37, -1.2], poignees: [-0.25, -0.5],
+    jante: '#45484e', style: 'tole', bas: true, antenne: 'fouet', cargo: true,
+    zs: [-2.0, -1.97, -1.95, -1.85, ...archeZ(-1.36, 0.385), -0.37, 0.45, ...archeZ(1.36, 0.385).slice(0, 2), 1.12, ...archeZ(1.36, 0.385).slice(2), 1.95, 2.1, 2.18, 2.22],
+    W: [[-2.0, 0.86], [-1.97, 0.895], [-1.92, 0.905], [1.7, 0.91], [1.95, 0.89], [2.1, 0.84], [2.18, 0.78], [2.22, 0.7]],
+    yb: [[-2.0, 0.4], [-1.92, 0.3], [-1.7, 0.26], [1.75, 0.26], [2.1, 0.28], [2.22, 0.33]],
+    ys: [[-2.0, 1.06], [-1.95, 1.08], [-1.0, 1.08], [1.12, 1.05], [1.75, 0.95], [2.1, 0.86], [2.22, 0.78]],
+    yt: [[-2.0, 1.11], [-1.95, 1.14], [1.12, 1.11], [1.6, 1.01], [1.95, 0.93], [2.1, 0.89], [2.18, 0.84], [2.22, 0.8]],
+    gh: [[-1.95, null, 'lunette'], [-1.92, 1.8, 'plein'], [-1.89, 1.81, 'plein'], [-0.42, 1.815, 'montant'], [-0.32, 1.815, 'vitre'], [0.28, 1.795, 'pare-brise'], [1.12, null]],
+  },
+  suv: {
+    zAv: 1.33, zAr: -1.33, ra: 0.42, rr: 0.345, xr: 0.79, wr: 0.7, portes: [0.88, -0.38, -1.14], poignees: [-0.24, -1.04],
+    jante: '#7d8288', style: 'alu', bas: true, antenne: 'aileron', barres: true,
+    zs: [-2.17, -2.12, -2.03, -1.94, ...archeZ(-1.33, 0.42), -0.38, 0.3, ...archeZ(1.33, 0.42).slice(0, 2), 0.98, ...archeZ(1.33, 0.42).slice(2), 1.95, 2.1, 2.18, 2.22],
+    W: [[-2.17, 0.8], [-2.12, 0.87], [-2.03, 0.9], [-1.75, 0.91], [1.65, 0.91], [1.95, 0.89], [2.1, 0.84], [2.18, 0.77], [2.22, 0.7]],
+    yb: [[-2.17, 0.46], [-2.03, 0.36], [-1.75, 0.32], [1.75, 0.32], [2.1, 0.34], [2.22, 0.4]],
+    ys: [[-2.17, 1.06], [-2.12, 1.1], [-1.94, 1.13], [-1.0, 1.1], [0.98, 1.06], [1.7, 0.98], [2.1, 0.89], [2.22, 0.81]],
+    yt: [[-2.17, 1.1], [-2.12, 1.15], [-1.94, 1.19], [0.98, 1.12], [1.6, 1.04], [1.95, 0.97], [2.1, 0.93], [2.18, 0.88], [2.22, 0.84]],
+    gh: [[-1.94, null, 'lunette'], [-1.74, 1.58, 'plein'], [-1.5, 1.61, 'vitre'], [-1.2, 1.62, 'montant'], [-1.12, 1.62, 'vitre'],
+      [-0.42, 1.63, 'montant'], [-0.33, 1.63, 'vitre'], [0.1, 1.62, 'pare-brise'], [0.98, null]],
   },
 };
-const NOMS = ['break', 'citadine', 'berline'];
+// d'après la couleur : des citadines et des SUV surtout, comme sur les routes de France aujourd'hui (la fourgonnette : le
+// blanc des voitures de la palette, comme les vrais utilitaires)
+const NOMS = ['citadine', 'suv', 'berline', 'break', 'citadine', 'utilitaire', 'suv'];
+// Les peintures : la palette des autres modules (main.js, monde.js, village.js, portes.js) donnée en teintes de jeu, rendue
+// en vraies teintes de carrosserie (des rouges profonds, des bleus sombres, des gris, des blancs un peu cassés) ; une
+// couleur inconnue reste telle quelle. La couleur demandée reste le nom de la voiture (userData.couleur : sa jumelle).
+const PEINTURES = {
+  '#d64541': '#a8262b', '#f2efe6': '#ecebe6', '#3867a8': '#27466e', '#6c8f4e': '#4b5f45', '#8a3a32': '#6e2228',
+  '#2f4a6b': '#22344d', '#e9e6de': '#e4e4e0', '#c9cdd2': '#a9adb2', '#1f2a3a': '#1b1e24', '#d8cfa6': '#b9b3a2',
+  '#5c6f8a': '#56606c', '#3b3f46': '#34373c', '#2f4a3a': '#2c3a33', '#3c5a8a': '#2b4466',
+};
+const peinture = c => PEINTURES[String(c).toLowerCase()] || c;
+// la roue d'une voiture (rayon, largeur et jante de son modèle) ; 20 pans : cinq branches
+const roueVoiture = (M, cote, dedans = false) => roue(M.rr, M.rr > 0.33 ? 0.225 : 0.205, 20, cote, dedans, M.jante, M.style);
 
 // La portière du conducteur d'une voiture (côté +x) : entre le joint du milieu et le joint avant (sans le montant du
 // pare-brise ni le rétroviseur), du bas de caisse au haut de la vitre. test : une facette en fait-elle partie ? (son
@@ -989,9 +1073,9 @@ export function voitureConduite(couleur, nom) {
   for (const e of corps.userData.essieux) corps.remove(e); // ses roues tournent et braquent à part
   const groupe = new THREE.Group(), caisse = new THREE.Group();
   groupe.add(caisse); caisse.add(corps);
-  const rG = compacter(roue(M.rr, 0.2, 14, 1, false)), rD = compacter(roue(M.rr, 0.2, 14, -1, false));
+  const rG = compacter(roueVoiture(M, 1)), rD = compacter(roueVoiture(M, -1));
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [rG, rD, rG, rD], M.xr, M.rr, M.zAr, M.xr, M.rr, M.zAv);
-  const P = posteVoiture(M), L = M.zs[M.zs.length - 1], W = Math.max(...M.W.map(w => w[1])), s = P.siege;
+  const P = posteVoiture(M), zF = M.zs[M.zs.length - 1], zR = M.zs[0], L = Math.max(zF, -zR), W = Math.max(...M.W.map(w => w[1])), s = P.siege;
   return {
     groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant: null, feux: corps.userData.feux, corps, siege: s,
     porte: corps.userData.porte, porteOuverte: -1.1, // la portière du conducteur (gestes.js : portiere)
@@ -999,7 +1083,7 @@ export function voitureConduite(couleur, nom) {
     phares: ph,
     dims: {
       rAr: M.rr, rAv: M.rr, yAr: M.rr, yAv: M.rr, emp: M.zAv - M.zAr, off: [L * 0.48, -L * 0.48], r: W + 0.08, pivot: new THREE.Vector3(0, 0.55, 0),
-      zAr: M.zAr, zAv: M.zAv, xAr: M.xr, xAv: M.xr, assise: P.assise, plancher: P.plancher, emprise: [[-W, W, -L, L]],
+      zAr: M.zAr, zAv: M.zAv, xAr: M.xr, xAv: M.xr, assise: P.assise, plancher: P.plancher, emprise: [[-W, W, zR, zF]],
     },
     volantCentre: P.volant, volantRayon: P.rayon, plafond: P.plafond,
     // la montée (gestes.js : MONTEES.voiture) : sa demi-largeur, l'arrière de la portière (on part de derrière elle, hors
@@ -1007,36 +1091,43 @@ export function voitureConduite(couleur, nom) {
     montee: { genre: 'voiture', W, z: M.portes[1] },
   };
 }
-const PLAST = '#232428', NOIR = '#141518', CHROME = '#cfd3d8', LAQUE = '#191a1e';
+const PLAST = '#232428', NOIR = '#141518', CHROME = '#cfd3d8', LAQUE = '#191a1e', BOITIER = '#1f2226', GLACE = '#cfd8de';
 
-// La carrosserie (et les feux) d'un modèle : coque basse, coque vitrée, décors. Renvoie les deux coques et les profils.
+// La carrosserie d'un modèle : coque basse, coque vitrée. Renvoie les deux coques et les profils.
+// Section de la coque basse (côté +x, du haut vers le bas ; bandeaux k entre deux points) : 0 le dessus (capot, coffre),
+// 1 son arrondi, 2 l'épaule de l'aile (sous les vitres : le pied de la coque vitrée), 3 le haut du flanc sous la ligne de
+// ceinture (optiques, poignées), 4 le bas du flanc, 5 la bande basse (élargisseurs et bas de caisse : en plastique noir
+// pour M.bas), 6 le ciel du passage de roue (ou le dessous du bas de caisse), 7 sa paroi intérieure (ou le dessous),
+// 8 le dessous. Les points 4 (le flanc le plus large, la ligne de caractère) et 3 (l'épaule) font le galbe.
 function carrosserie(M, couleur, at) {
-  const P = [couleur, T.carrosserie], W = lin(M.W), yb = lin(M.yb), ys = lin(M.ys), yt = lin(M.yt);
+  const P = [couleur, T.carrosserie], BAS = M.bas ? [PLAST, 0] : P, W = lin(M.W), yb = lin(M.yb), ys = lin(M.ys), yt = lin(M.yt);
   const arche = z => {
     let y = 0;
     for (const za of [M.zAv, M.zAr]) { const d = Math.abs(z - za); if (d <= M.ra + 1e-6) y = Math.max(y, M.rr + Math.sqrt(Math.max(0, M.ra * M.ra - d * d))); }
     return y;
   };
-  const zLun = M.gh[0][0], zPB = M.gh[M.gh.length - 1][0];
-  // coque basse : haut, arrondi d'épaule, flanc, bas de caisse, passage de roue (ciel puis paroi), dessous
+  const zLun = M.gh[0][0], zPB = M.gh[M.gh.length - 1][0], xIn = M.xr - 0.15;
   const basse = coque(at, M.zs, z => {
-    const w = W(z), b = yb(z), s = ys(z), ar = arche(z);
-    return [[0, yt(z)], [w - 0.07, s + 0.05], [w, s], [w, Math.max(b + 0.12, ar)], ar ? [0.58, ar] : [w - 0.04, b + 0.05], ar ? [0.58, b] : [w - 0.12, b]];
+    const w = W(z), b = yb(z), s = ys(z), t = yt(z), ar = arche(z), lo = Math.max(b + 0.12, ar), y4 = Math.max(lo + 0.1, s - 0.15);
+    const bas = ar ? [[w - 0.012, lo], [xIn, ar], [xIn, b]] : [[w - 0.012, lo], [w - 0.05, b + 0.03], [w - 0.14, b]];
+    // (l'épaule de l'aile ne dépasse pas le capot ni le coffre : pas de creux entre eux ; sous la coque vitrée, elle en est le pied)
+    return [[0, t], [w * 0.55, t - 0.012], [w - 0.07, Math.min(s + 0.05, t - 0.01)], [w - 0.016, s], [w, y4], [w - 0.004, lo + 0.06], ...bas];
   }, (g, k) => {
     const za = M.zs[g], zb = M.zs[g + 1], zm = (za + zb) / 2;
-    if (k === 0 && zm > zLun && zm < zPB) return null; // sous la coque vitrée
-    if (k >= 4) return [NOIR, 0];
-    if (k === 3) return arche(za) && arche(zb) ? [NOIR, 0] : [PLAST, 0];
+    if (k <= 1 && zm > zLun && zm < zPB) return null; // sous la coque vitrée
+    if (k === 5) return BAS;
+    if (k === 6) return arche(za) && arche(zb) ? [NOIR, 0] : [M.bas ? PLAST : '#26272b', 0];
+    if (k >= 7) return [NOIR, 0];
     return P;
   }, true);
-  const A = basse.A, av = A[A.length - 1], ar = A[0];
-  fond(at, av, couleur, T.carrosserie, 1);
-  fond(at, ar, couleur, T.carrosserie, -1);
-  // coque vitrée : toit, montants, vitres (opaques : on ne voit pas l'intérieur des voitures)
+  const A = basse.A;
+  fond(at, A[A.length - 1], couleur, T.carrosserie, 1);
+  fond(at, A[0], couleur, T.carrosserie, -1);
+  // coque vitrée : pavillon un peu bombé, montants, vitres (transparentes : on voit l'habitacle)
   const haute = coque(at, M.gh.map(s => s[0]), (z, i) => {
     const h = M.gh[i][1], yc = ys(z) + 0.05, xb = W(z) - 0.07;
-    if (h == null) return [[0, yc + 0.01], [M.wr - 0.07, yc + 0.006], [M.wr, yc + 0.003], [xb, yc]];
-    return [[0, h + 0.015], [M.wr - 0.07, h], [M.wr, h - 0.05], [xb, yc]];
+    if (h == null) return [[0, yc + 0.01], [M.wr - 0.1, yc + 0.006], [M.wr, yc + 0.003], [xb, yc]];
+    return [[0, h + 0.02], [M.wr - 0.1, h], [M.wr, h - 0.05], [xb, yc]]; // (le bord du pavillon, le montant du pare-brise : 10 cm)
   }, (g, k) => {
     const t = M.gh[g][2];
     if (k === 0) return t === 'pare-brise' || t === 'lunette' ? [VITRE] : P;
@@ -1046,47 +1137,89 @@ function carrosserie(M, couleur, at) {
   return { basse, haute, W, yb, ys, yt, zF: M.zs[M.zs.length - 1], zR: M.zs[0] };
 }
 
+// Où sont les optiques, d'après les bouts de la carrosserie : phares (x0, x1, y0, y1 sur la face avant), feux arrière
+function placeOptiques(M) {
+  const W = lin(M.W), ys = lin(M.ys), zF = M.zs[M.zs.length - 1], zR = M.zs[0], wF = W(zF), sF = ys(zF), wR = W(zR), sR = ys(zR);
+  return { zF, zR, av: [0.34, wF - 0.012, sF - 0.115, sF - 0.02], ar: [0.44, wR - 0.012, sR - 0.17, sR - 0.02] };
+}
+// Une plaque d'immatriculation de 52 x 11 cm, centrée en x = cx (0 sans rien dire), son bas à y0, dans le plan z, tournée
+// vers sz : le cadre, le fond blanc, deux bandes bleues sans lettre, sept caractères fictifs et deux tirets (des traits :
+// rien de lisible). Aussi pour la remorque (remorque.js).
+export function immat(at, y0, z, sz, cx = 0) {
+  const d = 0.0015 * sz;
+  plaque(at, cx - 0.27, cx + 0.27, y0 - 0.008, y0 + 0.118, z, sz, '#1d1e22', 0);
+  plaque(at, cx - 0.26, cx + 0.26, y0, y0 + 0.11, z + d, sz, '#f1f0ea', 0);
+  for (const s of [1, -1]) plaque(at, cx + s * 0.26, cx + s * 0.224, y0, y0 + 0.11, z + 2 * d, sz, '#2a4a9a', 0);
+  const L = [1, 1, 0, 1, 1, 1, 0, 1, 1], larg = c => c ? 0.032 : 0.016, total = L.reduce((a, c) => a + larg(c), 0) + 0.012 * (L.length - 1);
+  let x = cx - total / 2;
+  for (const c of L) {
+    const l = larg(c);
+    if (c) plaque(at, x, x + l, y0 + 0.022, y0 + 0.088, z + 2 * d, sz, '#1d1e22', 0);
+    else plaque(at, x, x + l, y0 + 0.05, y0 + 0.06, z + 2 * d, sz, '#1d1e22', 0);
+    x += l + 0.012;
+  }
+}
+
 // Feux et décors d'une voiture. e : écart à la carrosserie (les feux qui s'allument sont posés un peu devant les glaces).
 // f : si donné, { stop, g, d } reçoivent les feux allumables (à la place des décors).
 function optiques(at, cr, M, e, f) {
-  const { basse, W, yb, ys, zF, zR } = cr;
-  const wF = W(zF), sF = ys(zF), bF = yb(zF), wR = W(zR), sR = ys(zR), bR = yb(zR);
-  const zf = zF + e, zr = zR - e, kAv = basse.zs.length - 2;
+  const { basse, haute, yb } = cr, O = placeOptiques(M), zF = O.zF, zR = O.zR, n = basse.zs.length;
+  const bF = yb(zF), bR = yb(zR), zf = zF + e, zr = zR - e, zAv2 = basse.zs[n - 3], zAr2 = basse.zs[2];
+  const [xp0, xp1, yp0, yp1] = O.av, [xt0, xt1, yt0, yt1] = O.ar, avant = [0, 0, 1];
   if (!f) {
-    // avant : phares (glace et réflecteur, la glace tourne sur le coin), calandre, entrée d'air, plaque
-    plaque(at, 0.385, wF - 0.045, sF - 0.145, sF - 0.018, zf, 1, '#2b2e33', 0, true);
-    plaque(at, 0.4, wF - 0.06, sF - 0.13, sF - 0.03, zf + 0.002, 1, '#dbe3e8', T.vitre, true);
-    plaque(at, 0.44, 0.56, sF - 0.11, sF - 0.05, zf + 0.004, 1, '#f6f3ea', 0, true);
-    decor(at, basse, 2, basse.zs[kAv] + 0.008, zF - 0.002, 0.08, 0.52, e, '#2b2e33', 0);
-    decor(at, basse, 2, basse.zs[kAv] + 0.016, zF - 0.006, 0.12, 0.48, e + 0.002, '#dbe3e8', T.vitre);
-    plaque(at, -0.3, 0.3, sF - 0.17, sF - 0.05, zf, 1, '#1f2125', 0);
-    plaque(at, -0.3, 0.3, sF - 0.115, sF - 0.103, zf + 0.003, 1, CHROME, T.carrosserie);
-    plaque(at, -0.42, 0.42, bF + 0.015, bF + 0.085, zf, 1, '#1f2125', 0);
-    plaque(at, -0.25, 0.25, bF + 0.1, bF + 0.215, zf, 1, '#2c2c2e', 0);
-    plaque(at, -0.24, 0.24, bF + 0.107, bF + 0.208, zf + 0.003, 1, '#ecebe3', 0);
-    // arrière : feux (et leur retour sur le coin), ligne du coffre, plaque, diffuseur
-    plaque(at, 0.445, wR - 0.035, sR - 0.165, sR - 0.015, zr, -1, '#24262a', 0, true);
-    plaque(at, 0.46, wR - 0.05, sR - 0.15, sR - 0.03, zr - 0.002, -1, '#9a1820', T.carrosserie, true);
-    plaque(at, 0.5, 0.6, sR - 0.12, sR - 0.07, zr - 0.004, -1, '#e9e6e0', T.carrosserie, true);
-    decor(at, basse, 2, zR + 0.004, basse.zs[1] - 0.012, 0.04, 0.32, e, '#9a1820', T.carrosserie);
-    plaque(at, -0.44, 0.44, sR - 0.19, sR - 0.178, zr, -1, assombrir(at.couleur, 0.45), T.carrosserie);
-    plaque(at, -0.25, 0.25, bR + 0.17, bR + 0.285, zr, -1, '#2c2c2e', 0);
-    plaque(at, -0.24, 0.24, bR + 0.177, bR + 0.278, zr - 0.003, -1, '#ecebe3', 0);
-    plaque(at, -(wR - 0.05), wR - 0.05, bR + 0.01, bR + 0.1, zr, -1, PLAST, 0);
-    // répétiteur de clignotant sur l'aile avant
-    decor(at, basse, 2, M.zAv + 0.04, M.zAv + 0.12, 0.22, 0.32, e, '#c47a2a', T.carrosserie);
+    // phares : le boîtier sombre, la glace, la lampe, le feu de jour (un trait), leur retour sur l'aile
+    // (un trapèze : le bord intérieur plus bas que l'extérieur, en biais)
+    for (const s of [1, -1]) {
+      at.quad([s * xp0, yp0 - 0.012, zf], [s * xp1, yp0, zf], [s * xp1, yp1, zf], [s * (xp0 + 0.05), yp1 - 0.005, zf], BOITIER, 0, avant);
+      at.quad([s * (xp0 + 0.012), yp0, zf + 0.002], [s * (xp1 - 0.01), yp0 + 0.012, zf + 0.002], [s * (xp1 - 0.01), yp1 - 0.01, zf + 0.002], [s * (xp0 + 0.058), yp1 - 0.015, zf + 0.002], GLACE, T.vitre, avant);
+    }
+    plaque(at, xp0 + 0.045, xp0 + 0.13, yp0 + 0.026, yp1 - 0.024, zf + 0.004, 1, '#f4f1e8', 0, true);
+    plaque(at, xp0 + 0.02, xp1 - 0.02, yp0 + 0.014, yp0 + 0.022, zf + 0.004, 1, '#fbfaf4', 0, true);
+    decor(at, basse, 3, zAv2 + 0.01, zF - 0.002, 0.14, 0.78, e, BOITIER, 0);
+    decor(at, basse, 3, zAv2 + 0.02, zF - 0.006, 0.22, 0.7, e + 0.002, GLACE, T.vitre);
+    // la calandre entre les phares (une lame claire au-dessus), le bouclier : sa grande prise d'air, ses antibrouillards
+    plaque(at, -(xp0 - 0.035), xp0 - 0.035, yp0 + 0.012, yp1 - 0.008, zf, 1, '#16171a', 0);
+    plaque(at, -(xp0 - 0.035), xp0 - 0.035, yp1 - 0.022, yp1 - 0.012, zf + 0.003, 1, M.chrome ? CHROME : '#3a3c42', T.carrosserie);
+    for (let k = 1; k < 4; k++) plaque(at, -(xp0 - 0.05), xp0 - 0.05, yp0 + 0.012 + k * 0.018, yp0 + 0.016 + k * 0.018, zf + 0.002, 1, '#2c2e33', 0);
+    if (M.bas) { plaque(at, -(xp1 + 0.005), xp1 + 0.005, bF, bF + 0.3, zf - 0.002, 1, '#2a2b2f', 0); decor(at, basse, 4, zAv2, zF, 0, 1, e - 0.003, '#2a2b2f', 0); }
+    at.quad([-0.44, bF + 0.03, zf + 0.001], [0.44, bF + 0.03, zf + 0.001], [0.38, bF + 0.14, zf + 0.001], [-0.38, bF + 0.14, zf + 0.001], '#121315', 0, avant);
+    for (let x = -0.36; x < 0.37; x += 0.06) at.quad([x, bF + 0.04, zf + 0.003], [x + 0.008, bF + 0.04, zf + 0.003], [x + 0.008, bF + 0.13, zf + 0.003], [x, bF + 0.13, zf + 0.003], '#2a2c31', 0, avant);
+    for (const s of [1, -1]) {
+      plaque(at, s * 0.5, s * (xp1 - 0.04), bF + 0.045, bF + 0.105, zf, 1, '#121315', 0);
+      plaque(at, s * 0.52, s * 0.58, bF + 0.058, bF + 0.092, zf + 0.002, 1, '#e8e6dc', T.vitre);
+    }
+    immat(at, bF + 0.155, zf, 1);
+    // arrière : feux (et leur retour sur l'aile), recul, le hayon ou le coffre (ses joints), la plaque, le diffuseur noir,
+    // les catadioptres, la ligne du bouclier
+    plaque(at, xt0, xt1, yt0, yt1, zr, -1, '#24262a', 0, true);
+    plaque(at, xt0 + 0.012, xt1 - 0.01, yt0 + 0.012, yt1 - 0.01, zr - 0.002, -1, '#9a1820', T.carrosserie, true);
+    plaque(at, xt0 + 0.03, xt0 + 0.1, yt0 + 0.03, yt0 + 0.065, zr - 0.004, -1, '#e9e6e0', T.carrosserie, true);
+    plaque(at, xt0 + 0.02, xt1 - 0.02, yt1 - 0.04, yt1 - 0.03, zr - 0.004, -1, '#c22a2a', T.carrosserie, true);
+    decor(at, basse, 3, zR + 0.004, zAr2 - 0.004, 0.12, 0.98, e, '#9a1820', T.carrosserie);
+    const J = assombrir(at.couleur, 0.4), bord = bR + 0.15;
+    for (const s of [1, -1]) plaque(at, s * (xt0 - 0.02), s * (xt0 - 0.008), bord, yt1 + 0.03, zr, -1, J, T.carrosserie);
+    plaque(at, -(xt0 - 0.02), xt0 - 0.02, bord - 0.006, bord + 0.006, zr, -1, J, T.carrosserie);
+    if (M.cargo) plaque(at, -0.006, 0.006, bord, yt1 + 0.06, zr - 0.001, -1, J, 0); // les deux portes battantes
+    if (M.bas) { plaque(at, -(xt1 + 0.005), xt1 + 0.005, bR, bR + 0.14, zr + 0.002, -1, '#2a2b2f', 0); decor(at, basse, 4, zR, zAr2, 0, 1, e - 0.003, '#2a2b2f', 0); }
+    immat(at, bR + 0.17, zr, -1);
+    plaque(at, -(xt1 - 0.06), xt1 - 0.06, bR + 0.008, bR + 0.075, zr - 0.001, -1, PLAST, 0);
+    for (const s of [1, -1]) plaque(at, s * (xt1 - 0.12), s * (xt1 - 0.03), bR + 0.09, bR + 0.115, zr - 0.003, -1, '#8e1c1c', T.carrosserie);
+    // répétiteur de clignotant sur l'aile avant, derrière le passage de roue
+    decor(at, basse, 3, M.zAv - M.ra - 0.13, M.zAv - M.ra - 0.06, 0.55, 0.72, e, '#c47a2a', T.carrosserie);
+    // la vitre arrière des portes battantes : leur montant du milieu
+    if (M.cargo) decor(at, haute, 0, haute.zs[0], haute.zs[1], 0, 0.045, 0.004, LAQUE, T.vitre);
     return;
   }
   // feux allumables : stop (deux feux et le troisième en haut de la lunette), clignotants gauche (+x) et droit
-  plaque(f.stop, 0.46, wR - 0.16, sR - 0.15, sR - 0.03, zr, -1, '#fff', 0, true);
+  plaque(f.stop, xt0 + 0.012, xt1 - 0.12, yt0 + 0.02, yt1 - 0.02, zr, -1, '#fff', 0, true);
   // troisième feu stop : en haut de la lunette (ou du hayon), sur un dixième de sa hauteur
-  const h = cr.haute, z0 = h.zs[0], z1 = h.zs[1];
-  const p1 = surCoque(h, z1 - (z1 - z0) * 0.08, 0, 0.35, 0.012), p2 = surCoque(h, z1 - (z1 - z0) * 0.18, 0, 0.35, 0.012);
+  const z0 = haute.zs[0], z1 = haute.zs[1];
+  const p1 = surCoque(haute, z1 - (z1 - z0) * 0.06, 0, 0.35, 0.012), p2 = surCoque(haute, z1 - (z1 - z0) * 0.14, 0, 0.35, 0.012);
   f.stop.quad([-p1[0], p1[1], p1[2]], p1, p2, [-p2[0], p2[1], p2[2]], '#fff', 0, [0, 1, -1]);
   for (const [s, a] of [[1, f.g], [-1, f.d]]) {
-    a.quad([s * (wR - 0.16), sR - 0.15, zr], [s * (wR - 0.05), sR - 0.15, zr], [s * (wR - 0.05), sR - 0.03, zr], [s * (wR - 0.16), sR - 0.03, zr], '#fff', 0, [0, 0, -1]);
-    a.quad([s * (wF - 0.16), sF - 0.13, zf], [s * (wF - 0.06), sF - 0.13, zf], [s * (wF - 0.06), sF - 0.03, zf], [s * (wF - 0.16), sF - 0.03, zf], '#fff', 0, [0, 0, 1]);
-    const q = [[M.zAv + 0.04, 0.22], [M.zAv + 0.12, 0.22], [M.zAv + 0.12, 0.32], [M.zAv + 0.04, 0.32]].map(([z, v]) => surCoque(basse, z, 2, v, e));
+    a.quad([s * (xt1 - 0.11), yt0 + 0.02, zr], [s * (xt1 - 0.012), yt0 + 0.02, zr], [s * (xt1 - 0.012), yt1 - 0.02, zr], [s * (xt1 - 0.11), yt1 - 0.02, zr], '#fff', 0, [0, 0, -1]);
+    a.quad([s * (xp1 - 0.1), yp0 + 0.014, zf], [s * (xp1 - 0.012), yp0 + 0.014, zf], [s * (xp1 - 0.012), yp1 - 0.012, zf], [s * (xp1 - 0.1), yp1 - 0.012, zf], '#fff', 0, [0, 0, 1]);
+    const q = [[M.zAv - M.ra - 0.13, 0.55], [M.zAv - M.ra - 0.06, 0.55], [M.zAv - M.ra - 0.06, 0.72], [M.zAv - M.ra - 0.13, 0.72]].map(([z, v]) => surCoque(basse, z, 3, v, e));
     a.quad(...q.map(p => [p[0] * s, p[1], p[2]]), '#fff', 0, [s, 0, 0]);
   }
 }
@@ -1097,61 +1230,76 @@ const VOITURES = new Map(), FEUX = new Map();
 const MAT_STOP = new THREE.MeshBasicMaterial({ color: '#ff2a1f' });
 const MAT_CLIGNO = new THREE.MeshBasicMaterial({ color: '#ffa21a' });
 
-// voiture(couleur [, modele], roule) : modele 'citadine', 'berline' ou 'break' ; sinon choisi d'après la couleur. Une
-// voiture qui roule (roule = true) a ses roues à part, un maillage par essieu (m.userData.essieux), qui tournent ; garée,
-// elles sont fusionnées à la caisse (aucun appel de dessin de plus).
+// voiture(couleur [, modele], roule) : modele, l'un des MODELES ; sinon choisi d'après la couleur. Une voiture qui roule
+// (roule = true) a ses roues à part, un maillage par essieu (m.userData.essieux), qui tournent ; garée, elles sont
+// fusionnées à la caisse (aucun appel de dessin de plus).
 // Repère : avant vers +z, +x à sa gauche. userData.feux = { stop, g, d } (éteints : sans coût de dessin).
 export function voiture(couleur, modele, roule = false, ouvrante = false) {
   const v = parseInt(String(couleur).replace('#', ''), 16) || 0;
-  const nom = MODELES[modele] ? modele : NOMS[((v >> 16) + 2 * ((v >> 8) & 255) + (v & 255)) % 3];
+  const nom = MODELES[modele] ? modele : NOMS[((Math.imul(v, 3266489917) >>> 0) >>> 15) % NOMS.length]; // (un mélange : des couleurs voisines, des modèles différents)
   const M = MODELES[nom], cle = nom + couleur + (roule ? ' roule' : '') + (ouvrante ? ' porte' : '');
   let geo = VOITURES.get(cle);
   if (!geo) {
-    const at = new Atelier(); at.couleur = couleur;
+    const teinte = peinture(couleur), at = new Atelier(); at.couleur = teinte;
     // ouvrante : la portière du conducteur (avant gauche, +x) à part, pour qu'elle s'ouvre (voitureConduite)
     const P0 = ouvrante ? porteVoiture(M) : null, atP = ouvrante ? new Atelier() : null;
     if (ouvrante) at.detour = { test: P0.test, at: atP };
-    const cr = carrosserie(M, couleur, at);
+    const cr = carrosserie(M, teinte, at);
     optiques(at, cr, M, 0.006);
-    const P = [couleur, T.carrosserie], { basse, W, ys } = cr, extra = [];
-    // joints de portes, poignées
-    const J = assombrir(couleur, 0.5);
-    for (const z of M.portes) { decor(at, basse, 2, z - 0.006, z + 0.006, 0, 1, 0.004, J, T.carrosserie); decor(at, basse, 1, z - 0.006, z + 0.006, 0, 1, 0.004, J, T.carrosserie); }
-    for (const z of M.poignees) decor(at, basse, 2, z - 0.07, z + 0.07, 0.1, 0.17, 0.007, CHROME, T.carrosserie);
-    const iv = M.gh.findIndex(g => g[2] === 'vitre');
-    decor(at, basse, 1, M.gh[iv][0], M.gh[M.gh.length - 1][0], 0, 0.4, 0.003, LAQUE, T.vitre);
-    // rétroviseurs (coque peinte, miroir) au pied du montant avant
-    const zm = M.gh[M.gh.length - 1][0] - 0.14, wm = W(zm), ym = ys(zm) + 0.13;
+    const { basse, W, ys } = cr, extra = [], J = assombrir(teinte, 0.42);
+    const zPB = M.gh[M.gh.length - 1][0], zLun = M.gh[0][0], yToit = Math.max(...M.gh.map(g => g[1] || 0));
+    // joints de portes (de l'épaule au bas de caisse), poignées (un creux sombre, la poignée peinte)
+    for (const z of M.portes) for (const k of [2, 3, 4, 5]) decor(at, basse, k, z - 0.006, z + 0.006, 0, 1, 0.004, J, T.carrosserie);
+    for (const z of M.poignees) {
+      decor(at, basse, 3, z - 0.075, z + 0.075, 0.22, 0.42, 0.005, '#18191c', 0);
+      decor(at, basse, 3, z - 0.065, z + 0.065, 0.25, 0.38, 0.011, M.chrome ? CHROME : teinte, T.carrosserie);
+    }
+    // sous les vitres, un jonc (noir, ou chromé) ; le long du pavillon, la gouttière
+    const iv = M.gh.findIndex(g => g[2] === 'vitre' || g[2] === 'montant');
+    decor(at, basse, 2, M.gh[iv][0], zPB, 0, 0.4, 0.003, M.chrome ? CHROME : LAQUE, T.carrosserie);
+    // rétroviseurs sur la portière : le pied noir, la coque peinte, le miroir, son répétiteur
+    const zm = zPB - 0.2, wm = W(zm), ym = ys(zm) + 0.1;
     for (const s of [1, -1]) {
-      extra.push(teinter(B(0.13, 0.1, 0.075, '#000', s * (wm + 0.02), ym, zm), ...P), B(0.06, 0.03, 0.05, PLAST, s * (wm - 0.05), ym - 0.03, zm + 0.01));
-      at.quad([s * (wm - 0.035), ym - 0.042, zm - 0.04], [s * (wm + 0.075), ym - 0.042, zm - 0.04], [s * (wm + 0.075), ym + 0.042, zm - 0.04], [s * (wm - 0.035), ym + 0.042, zm - 0.04], '#8ea2b4', T.vitre, [0, 0, -1]);
+      extra.push(B(0.07, 0.05, 0.12, PLAST, s * (wm - 0.01), ym - 0.03, zm + 0.02));
+      const g = M.cargo ? 1.35 : 1, x0 = s * (wm + 0.01), x1 = s * (wm + 0.17 * g), yb0 = ym - 0.05 * g, yh = ym + 0.06 * g, za = zm + 0.06, zr0 = zm - 0.04;
+      bloc(at, [[x0, yb0, zr0], [x1, yb0 + 0.01, zr0], [x1, yb0 + 0.01, za - 0.03], [x0, yb0, za], [x0, yh, zr0], [x1, yh - 0.01, zr0], [x1, yh - 0.01, za - 0.04], [x0, yh, za - 0.01]], teinte, T.carrosserie);
+      at.quad([x0 + s * 0.012, yb0 + 0.012, zr0 - 0.002], [x1 - s * 0.012, yb0 + 0.018, zr0 - 0.002], [x1 - s * 0.012, yh - 0.016, zr0 - 0.002], [x0 + s * 0.012, yh - 0.01, zr0 - 0.002], '#8ea2b4', T.vitre, [0, 0, -1]);
     }
-    // barres de toit (break)
+    // barres de toit (break, SUV) : deux longerons sur leurs pieds, à 5 cm du pavillon, dont ils suivent la ligne
     if (M.barres) {
-      const yToit = M.gh[2][1] + 0.01;
-      for (const s of [1, -1]) extra.push(B(0.035, 0.03, 1.6, '#2c2d31', s * 0.5, yToit + 0.045, -0.98), B(0.05, 0.04, 0.06, '#2c2d31', s * 0.5, yToit + 0.02, -1.74), B(0.05, 0.04, 0.06, '#2c2d31', s * 0.5, yToit + 0.02, -0.22));
+      const ih = M.gh.findIndex(g => g[1] != null), ia = M.gh.length - 2, xb = M.wr - 0.05, yA = M.gh[ih][1] + 0.005, yB = M.gh[ia][1] + 0.005;
+      const za = M.gh[ih][0] + 0.06, zb = M.gh[ia][0] - 0.08;
+      for (const s of [1, -1]) {
+        barre(at, [s * xb, yA + 0.035, za], [s * xb, yB + 0.035, zb], 0.016, '#2c2d31', 0);
+        for (const [z, y] of [[za + 0.05, yA], [zb - 0.05, yB]]) extra.push(B(0.035, 0.06, 0.09, '#2c2d31', s * xb, y + 0.005, z));
+      }
     }
-    // baguettes de flanc, essuie-glaces au pied du pare-brise, pot d'échappement, antenne
-    decor(at, basse, 2, M.zAr + M.ra + 0.06, M.zAv - M.ra - 0.06, 0.42, 0.5, 0.006, '#1e1f23', 0);
-    const zPB = M.gh[M.gh.length - 1][0], yPB = ys(zPB) + 0.07, zLun = M.gh[0][0], yToit = Math.max(...M.gh.map(g => g[1] || 0));
-    for (const x0 of [0.06, -0.5]) barre(at, [x0, yPB, zPB - 0.04], [x0 + 0.46, yPB + 0.012, zPB - 0.05], 0.009, '#151517', 0);
-    extra.push(C(0.032, 0.032, 0.16, 6, '#3a3b3f', 0.42, cr.yb(cr.zR) + 0.08, cr.zR - 0.04, 'z'));
-    barre(at, [0.3, yToit, zLun + 0.35], [0.3, yToit + 0.3, zLun + 0.2], 0.005, '#151517', 0);
+    // essuie-glaces au pied du pare-brise, pot d'échappement, antenne (fouet ou aileron de requin)
+    const yPB = ys(zPB) + 0.07;
+    for (const x0 of [0.06, -0.5]) barre(at, [x0, yPB, zPB - 0.04], [x0 + 0.46, yPB + 0.012, zPB - 0.06], 0.009, '#151517', 0);
+    extra.push(C(0.034, 0.034, 0.14, 8, '#3a3b3f', 0.42, cr.yb(cr.zR) + 0.07, cr.zR + 0.02, 'z'), C(0.026, 0.026, 0.02, 8, '#0e0f10', 0.42, cr.yb(cr.zR) + 0.07, cr.zR - 0.055, 'z'));
+    const zA = M.gh[1][0] + 0.12;
+    if (M.antenne === 'aileron') bloc(at, [[0.015, yToit + 0.015, zA - 0.08], [-0.015, yToit + 0.015, zA - 0.08], [-0.015, yToit + 0.015, zA + 0.08], [0.015, yToit + 0.015, zA + 0.08], [0.008, yToit + 0.075, zA - 0.06], [-0.008, yToit + 0.075, zA - 0.06], [-0.008, yToit + 0.02, zA + 0.07], [0.008, yToit + 0.02, zA + 0.07]], M.bas ? '#1d1e22' : teinte, T.carrosserie);
+    else barre(at, [0.3, yToit + 0.01, zA], [0.3, yToit + 0.32, zA - 0.16], 0.004, '#151517', 0);
     at.detour = null; // l'habitacle reste à sa place
     // l'habitacle, qu'on voit par les vitres : plancher, garnitures, ciel de toit, planche de bord, volant (à gauche, +x),
-    // sièges et appuie-têtes, banquette
+    // sièges et appuie-têtes, banquette (une fourgonnette : la cloison derrière les sièges)
     const wi = Math.min(W(zPB), W(zLun)) - 0.12, sol = 0.34, SIEGE = (v & 0x100) ? '#8a7d6a' : '#3a3c42', GARN = '#2f3034';
     at.quad([wi, sol, zLun], [-wi, sol, zLun], [-wi, sol, zPB], [wi, sol, zPB], '#26272b', 0, [0, 1, 0]);
     for (const s of [1, -1]) at.quad([s * wi, sol, zLun], [s * wi, sol, zPB], [s * wi, ys(zPB) - 0.02, zPB], [s * wi, ys(zLun) - 0.02, zLun], GARN, 0, [-s, 0, 0]);
     at.quad([wi, yToit - 0.05, zLun], [-wi, yToit - 0.05, zLun], [-wi, yToit - 0.05, zPB], [wi, yToit - 0.05, zPB], '#cfc8bb', 0, [0, -1, 0]);
     at.quad([wi, sol, zLun + 0.02], [-wi, sol, zLun + 0.02], [-wi, ys(zLun), zLun + 0.02], [wi, ys(zLun), zLun + 0.02], GARN, 0, [0, 0, 1]);
-    extra.push(B(2 * wi, 0.3, 0.42, '#232428', 0, 0.78, zPB - 0.21), C(0.17, 0.17, 0.035, 10, '#141517', 0.37, 0.88, zPB - 0.48, 'z'));
+    const yDash = ys(zPB) - 0.19;
+    extra.push(B(2 * wi, 0.3, 0.42, '#232428', 0, yDash, zPB - 0.21), B(0.36, 0.05, 0.16, '#1b1c1f', 0.37, yDash + 0.17, zPB - 0.36), C(0.17, 0.17, 0.035, 12, '#141517', 0.37, 0.88, zPB - 0.48, 'z'));
     const zs = zPB - 0.98, zb = zPB - 1.86;
     for (const x of [0.37, -0.37]) extra.push(B(0.5, 0.14, 0.5, SIEGE, x, 0.5, zs), B(0.5, 0.55, 0.12, SIEGE, x, 0.84, zs - 0.27), B(0.26, 0.17, 0.1, SIEGE, x, 1.22, zs - 0.3));
-    extra.push(B(2 * wi - 0.1, 0.14, 0.48, SIEGE, 0, 0.5, zb), B(2 * wi - 0.1, 0.5, 0.12, SIEGE, 0, 0.8, zb - 0.27));
-    for (const x of [0.42, -0.42]) extra.push(B(0.24, 0.15, 0.1, SIEGE, x, 1.14, zb - 0.29));
+    if (M.cargo) extra.push(B(2 * wi, yToit - 0.1 - sol, 0.03, '#3a3c42', 0, (yToit - 0.1 + sol) / 2, zs - 0.42));
+    else {
+      extra.push(B(2 * wi - 0.1, 0.14, 0.48, SIEGE, 0, 0.5, zb), B(2 * wi - 0.1, 0.5, 0.12, SIEGE, 0, 0.8, zb - 0.27));
+      for (const x of [0.42, -0.42]) extra.push(B(0.24, 0.15, 0.1, SIEGE, x, 1.14, zb - 0.29));
+    }
     // roues : fusionnées à la caisse pour une voiture garée ; à part pour une voiture qui roule (voir plus bas)
-    if (!roule) for (const [x, z] of [[M.xr, M.zAv], [-M.xr, M.zAv], [M.xr, M.zAr], [-M.xr, M.zAr]]) extra.push(deplacer(roue(M.rr, 0.2, 14, x > 0 ? 1 : -1, false).clone(), x, M.rr, z));
+    if (!roule) for (const [x, z] of [[M.xr, M.zAv], [-M.xr, M.zAv], [M.xr, M.zAr], [-M.xr, M.zAr]]) extra.push(deplacer(roueVoiture(M, x > 0 ? 1 : -1).clone(), x, M.rr, z));
     // les vitres à part : transparentes (MAT_VITRE), on voit l'habitacle
     const lv = at.lots.get(VITRE + '|'), atV = new Atelier();
     at.lots.delete(VITRE + '|'); atV.lots.set(VITRE + '|', lv);
@@ -1179,14 +1327,12 @@ export function voiture(couleur, modele, roule = false, ouvrante = false) {
   m.userData.vitres = geo.vitres; m.userData.corps = geo.corps;
   m.userData.nom = nom; m.userData.couleur = couleur; m.userData.poste = posteVoiture(M);
   if (roule) {
-    // ses phares (allumés la nuit : main.js), d'après la face avant et l'arrière de la carrosserie
-    const ys = lin(M.ys), W = lin(M.W), zF = M.zs[M.zs.length - 1], zR = M.zs[0];
-    m.userData.phares = eclairage({ av: [(0.4 + W(zF) - 0.06) / 2, ys(zF) - 0.08, zF + 0.012], ar: [W(zR) - 0.16, ys(zR) - 0.1, zR - 0.012] }, m);
-  }
-  if (roule) {
+    // ses phares (allumés la nuit : main.js), au milieu des optiques de la face avant et de l'arrière
+    const O = placeOptiques(M);
+    m.userData.phares = eclairage({ av: [(O.av[0] + O.av[1]) / 2, (O.av[2] + O.av[3]) / 2, O.zF + 0.012], ar: [(O.ar[0] + O.ar[1]) / 2, (O.ar[2] + O.ar[3]) / 2, O.zR - 0.012], halo: 0.17 }, m);
     // un essieu : ses deux roues, autour de son axe (géométrie partagée par modèle)
     let ge = ESSIEUX.get(nom);
-    if (!ge) { ge = fusion([deplacer(roue(M.rr, 0.2, 14, 1, false).clone(), M.xr, 0, 0), deplacer(roue(M.rr, 0.2, 14, -1, false).clone(), -M.xr, 0, 0)]); ESSIEUX.set(nom, ge); }
+    if (!ge) { ge = fusion([deplacer(roueVoiture(M, 1).clone(), M.xr, 0, 0), deplacer(roueVoiture(M, -1).clone(), -M.xr, 0, 0)]); ESSIEUX.set(nom, ge); }
     m.userData.essieux = [M.zAv, M.zAr].map(z => { const e = new THREE.Mesh(ge, MAT); e.position.set(0, M.rr, z); e.castShadow = true; m.add(e); return e; });
     m.userData.rayon = M.rr;
   }
@@ -1203,4 +1349,3 @@ export function voiture(couleur, modele, roule = false, ouvrante = false) {
   m.userData.feux = f;
   return m;
 }
-

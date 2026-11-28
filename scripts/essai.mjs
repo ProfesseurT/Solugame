@@ -4419,6 +4419,144 @@ if (scenario === 'photo') {
   await capture('conduite');
 }
 
+if (scenario === 'engins') {
+  // Les véhicules de près (design) : chacun posé sur le lot à vendre de la zone d'activités (à plat, dégagé), vu de trois
+  // quarts avant, de profil, de trois quarts arrière et de près, de jour ; les voitures de chaque silhouette ; le camion de
+  // la tonnellerie ; la circulation au bourg et au château ; la nuit, les phares. Mesures : triangles et appels de dessin par
+  // véhicule. ENGINS=van,citadine : seulement ceux-là.
+  const seul = process.env.ENGINS ? process.env.ENGINS.split(',') : null, veut = n => !seul || seul.includes(n);
+  const S = [194, -30]; // le studio
+  await ev(() => { CL.jouer(); CL.step(60); CL.jeu.minutes = 12 * 60; CL.step(5); });
+  await new Promise(r => setTimeout(r, 1500));
+  // ce que coûte un objet : triangles (visibles) et appels de dessin
+  const cout = () => ev(nom => {
+    const o = window.__obj; let tri = 0, appels = 0;
+    o.traverse(m => {
+      if (!m.isMesh || !m.visible) return;
+      let p = m.parent; while (p && p !== o) { if (!p.visible) return; p = p.parent; }
+      const g = m.geometry, n = g.index ? Math.min(g.index.count, g.drawRange.count) : Math.min(g.attributes.position.count, g.drawRange.count);
+      tri += (n / 3) * (m.isInstancedMesh ? m.count : 1); appels++;
+    });
+    return `${nom} : ${Math.round(tri)} triangles, ${appels} appels de dessin`;
+  }, '');
+  // vues autour d'un objet posé en (x, z), cap h ; L : sa longueur, H : sa hauteur
+  const vues = async (nom, L, H) => {
+    const V = { avant: [0.8, 0.45, 0.9], profil: [1, 0.3, 0], arriere: [-0.8, 0.45, -0.9], pres: [0.55, 0.35, 0.55], face: [0.12, 0.12, 1], dos: [-0.12, 0.16, -1] };
+    for (const [k, [a, b, c]] of Object.entries(V)) {
+      await ev((a, b, c, L, H, k) => {
+        const g = window.__obj, h = g.rotation.y, x = g.position.x, z = g.position.z, y = g.position.y, d = k === 'pres' ? L * 0.75 + 1 : k === 'face' || k === 'dos' ? L * 0.55 + 1.6 : L * 1.15 + 2.2;
+        // (a : vers l'avant, c : sur le côté gauche ; dans le repère du véhicule)
+        const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+        const ex = (fx * c + lx * a), ez = (fz * c + lz * a), n = Math.hypot(ex, ez) || 1;
+        const px = x + ex / n * d, pz = z + ez / n * d, py = y + H * 0.5 + b * d;
+        const vx = k === 'pres' ? x + fx * L * 0.3 : x, vz = k === 'pres' ? z + fz * L * 0.3 : z;
+        CL.photo(px, py, pz, vx, y + H * 0.4, vz); CL.step(2);
+      }, a, b, c, L, H, k);
+      await capture(nom + '-' + k);
+    }
+  };
+  const vehicules = [['tracteur', 4.6, 3.2], ['van', 4.4, 1.9], ['enjambeur', 4.8, 4.4]];
+  for (const [genre, L, H] of vehicules) {
+    if (!veut(genre)) continue;
+    await ev((genre, S) => { const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3); window.__obj = v.m.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, genre, S);
+    console.log(await cout().then(t => t.replace(/^ :/, genre + ' :')));
+    await vues(genre, L, H);
+    await ev((genre) => { const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
+  }
+  // ce que coûtent les voitures en jeu (ENGINS=mesure) : au palier moyen, au bourg et sur la départementale (la
+  // circulation), au château (ses voitures garées, ses deux voitures qui montent) ; trois mesures par endroit, la médiane
+  if (seul && seul.includes('mesure')) {
+    // fabriquer une voiture (une couleur jamais vue : rien en cache), en jeu : 24 voitures, le temps de chacune
+    console.log('mesure fabrication : ' + await ev(() => {
+      const t = [];
+      for (let k = 0; k < 24; k++) { const c = '#' + (0x102030 + k * 0x050709).toString(16).padStart(6, '0'), a = performance.now(); const m = CL.village.c.voiture(c); t.push(performance.now() - a); m.parent.remove(m); }
+      t.sort((a, b) => a - b);
+      return `médiane ${t[12].toFixed(2)} ms par voiture, la plus longue ${t[23].toFixed(2)} ms`;
+    }));
+    await ev(() => { CL.palier('moyen'); CL.step(5); });
+    for (const [nom, x, z, h] of [['bourg', 60, 10, Math.PI / 2], ['route', -30, 10, Math.PI / 2], ['château', null, null, 0]]) {
+      const res = [];
+      for (let k = 0; k < 3; k++) res.push(await ev((x, z, h) => {
+        if (x === null) { const g = CL.GAREES.find(g => g.m.position.y > 20); x = g.x + 6; z = g.z + 6; h = Math.atan2(-6, -6); }
+        CL.teleporter(x, z, h); CL.step(120); CL.bench(20); return CL.bench(120);
+      }, x, z, h));
+      const ms = res.map(r => parseFloat(r)).sort((a, b) => a - b)[1];
+      console.log(`mesure ${nom.padEnd(8)} médiane ${ms.toFixed(2)} ms ; ${res.map(r => r.split(', qualité')[0]).join(' | ')}`);
+    }
+  }
+  // monter et descendre (ENGINS=montee) : le personnage à gauche du véhicule, agir ; captures pendant la montée, assis,
+  // pendant la descente ; caméra fixe de trois quarts à gauche
+  if (seul && seul.includes('montee')) for (const genre of ['tracteur', 'van', 'enjambeur']) {
+    if (seul.length > 1 && !seul.includes(genre)) continue;
+    const pose = await ev((genre, S) => {
+      const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3);
+      const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+      const loc = (x, z) => [S[0] + x * lx + z * fx, S[1] + x * lz + z * fz];
+      const [px, pz] = loc(1.7, genre === 'enjambeur' ? -0.4 : 0.1);
+      CL.joueur.placer(px, pz, h - Math.PI / 2); CL.step(3);
+      const [cx, cz] = loc(4.2, 2.6), [tx, tz] = loc(0.6, 0);
+      window.__cam = [cx, genre === 'enjambeur' ? 3.4 : 2.2, cz, tx, genre === 'enjambeur' ? 2.2 : 1.1, tz];
+      CL.photo(...window.__cam); CL.agir(); CL.step(1);
+      return CL.jeu.auVolant;
+    }, genre, S);
+    for (let i = 0; i < 4; i++) { await ev(i => { CL.step(i === 0 ? 14 : 22); CL.photo(...window.__cam); }, i); await capture(`montee-${genre}-${i}`); }
+    await ev(() => { CL.finirGeste(); CL.step(10); CL.photo(...window.__cam); });
+    const assis = await ev(() => CL.jeu.auVolant);
+    await capture(`montee-${genre}-assis`);
+    await ev(() => { CL.agir(); CL.step(30); CL.photo(...window.__cam); }); await capture(`montee-${genre}-descente`);
+    await ev(() => { CL.finirGeste(); CL.step(5); });
+    console.log(`${genre} : au volant ${assis ? 'oui' : 'NON'}${pose ? ' (déjà avant)' : ''}, traversées ${await ev(() => CL.traversees)}`);
+    await ev(genre => { CL.photo(); const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
+  }
+  if (veut('remorque')) {
+    await ev(S => { CL.attelage.poser(S[0], S[1], 0.6); CL.mRem.groupe.visible = true; CL.step(3); window.__obj = CL.mRem.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, S);
+    console.log((await cout()).replace(/^ :/, 'remorque :'));
+    await vues('remorque', 8.4, 2.0);
+    await ev(() => { CL.attelage.poser(-210, -160, 0); CL.step(2); });
+  }
+  for (const [nom, k] of [['chariot', 'mChariot'], ['transpalette', 'mTP']]) {
+    if (!veut(nom)) continue;
+    await ev((k, S) => { const m = CL[k]; m.groupe.position.set(S[0], 0, S[1]); m.groupe.rotation.y = 0.6; m.groupe.visible = true; m.groupe.updateMatrixWorld(true); window.__obj = m.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, k, S);
+    console.log((await cout()).replace(/^ :/, nom + ' :'));
+    await vues(nom, 3.2, 2.2);
+    await ev(k => { CL[k].groupe.position.set(-220, 0, -170); }, k);
+  }
+  // les voitures : une de chaque silhouette (une couleur qui la donne : engins.js, voiture), créée et posée au studio
+  const NOMS = ['citadine', 'suv', 'berline', 'break', 'citadine', 'utilitaire', 'suv'];
+  const modeleDe = c => { const v = parseInt(c.slice(1), 16); return NOMS[((Math.imul(v, 3266489917) >>> 0) >>> 15) % NOMS.length]; };
+  const CAND = ['#d64541', '#f2efe6', '#3867a8', '#6c8f4e', '#e9e6de', '#5c6f8a', '#8a3a32', '#d8cfa6', '#2f4a6b', '#c9cdd2', '#1f2a3a', '#3b3f46', '#c9a23a', '#4f6272'];
+  for (const nom of ['citadine', 'berline', 'break', 'utilitaire', 'suv']) {
+    if (!veut(nom) && !veut('voitures')) continue;
+    const c = CAND.find(c => modeleDe(c) === nom);
+    if (!c) { console.log(nom + ' : aucune couleur'); continue; }
+    const info = await ev((c, S) => {
+      const m = CL.village.c.voiture(c);
+      m.position.set(S[0], 0, S[1]); m.rotation.y = 0.6; m.updateMatrixWorld(true);
+      window.__obj = m; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3);
+      m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
+      return { L: bb.max.z - bb.min.z, H: bb.max.y, W: bb.max.x - bb.min.x, nom: m.userData.nom };
+    }, c, S);
+    console.log(`${info.nom} (${c}) : ${info.L.toFixed(2)} x ${info.W.toFixed(2)} x ${info.H.toFixed(2)} m`);
+    console.log((await cout()).replace(/^ :/, nom + ' :'));
+    await vues(nom, info.L, info.H);
+    await ev(() => { window.__obj.parent.remove(window.__obj); CL.step(2); });
+  }
+  if (veut('camion')) {
+    await ev(() => { CL.teleporter(225, -28, 0); CL.photo(224.5, 3.2, -26.5, 217.6, 1.4, -34.6); CL.step(3); }); await capture('camion-avant');
+    await ev(() => { CL.photo(211, 2.6, -40, 217.6, 1.2, -34.6); CL.step(3); }); await capture('camion-arriere');
+    await ev(() => { CL.photo(219.2, 1.3, -41.2, 217.6, 0.8, -37.9); CL.step(3); }); await capture('camion-plaque');
+    await ev(() => { CL.teleporter(-175, 24, 0); CL.step(3); CL.photo(-193, 2.2, 23.5, -185, 1.1, 18.6); CL.step(3); }); await capture('camion-relais');
+  }
+  if (veut('circulation')) {
+    await ev(() => { CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(240); }); await capture('bourg-circulation');
+    await ev(() => { const c = CL.jeu.lieux.chateau; const g = CL.GAREES.find(g => g.m.position.y > 20); CL.teleporter(g.x + 6, g.z + 6, 0); CL.step(5); CL.photo(g.x + 7, g.m.position.y + 2.2, g.z + 7, g.x, g.m.position.y + 0.6, g.z); CL.step(3); }); await capture('chateau-garees');
+  }
+  if (veut('nuit')) {
+    await ev(() => { CL.jeu.minutes = 22 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(300); }); await capture('nuit-bourg');
+    await ev(() => { const v = CL.voitures()[0]; CL.photo(v.x + (v.sens > 0 ? 14 : -14), 1.8, v.z + 3, v.x, 0.7, v.z); CL.step(2); }); await capture('nuit-voiture');
+  }
+}
+
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
 try { console.log('heure du jeu à la fin : ' + await ev(() => (CL.jeu ? `jour ${Math.floor(CL.jeu.minutes / 1440)}, ${CL.jeu.heureTxt}` : '?'))); } catch (_) { /* page fermée */ }
 await navigateur.close();
