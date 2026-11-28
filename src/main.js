@@ -849,7 +849,7 @@ ETQ_ACTION.push(etqPortable, etqPoser, etqCaisse);
 // poseDanse, le battement de visiteurs), le pas change toutes les deux mesures ; on s'arrête en marchant (ou de la même
 // touche)
 const etqDanser = hud.action(PM.etiquettes.danser); ETQ_ACTION.push(etqDanser);
-const DANSE_J = { s: 0, b: 0, a: 0, d: 0.8 };
+const DANSE_J = { s: 0, b: 0, a: 0, d: 0.8, sc: 0, sp: 0, k: 1 };
 let mesJ = -1, danseDite = false;
 const dansable = () => !jeu.dedans && !jeu.auVolant && !joueur.danse && !joueur.service && !gestes.actif && visiteurs.dansable(joueur.pos.x, joueur.pos.z) && !presMaison();
 function danser() {

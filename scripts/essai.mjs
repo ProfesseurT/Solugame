@@ -3148,7 +3148,7 @@ if (scenario === 'soiree') {
           const s = v.siege, g = v.p.m.groupe, p = v.p;
           V.couverts.getMatrixAt(s.i, M);
           const bon = Math.hypot(g.position.x - s.x, g.position.z - s.z) < 0.01 && Math.abs(g.position.y - s.y0) < 0.001 && Math.abs(p.y0 + p.siege - 0.4925) < 0.001
-            && (v.enfant ? p.table === 0 : Math.abs(p.y0 + p.table - 0.784) < 0.001) && Math.abs(Math.atan2(Math.sin(g.rotation.y - s.h), Math.cos(g.rotation.y - s.h))) < 0.01
+            && (v.enfant ? p.table === null : Math.abs(p.y0 + p.table.h - 0.784) < 0.001) && Math.abs(Math.atan2(Math.sin(g.rotation.y - s.h), Math.cos(g.rotation.y - s.h))) < 0.01
             && s.pris === v && !vus.has(s) && V.sieges.includes(s) && M.elements[0] !== 0;
           vus.add(s); if (bon) ok++;
         }

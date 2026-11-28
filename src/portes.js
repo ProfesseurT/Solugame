@@ -441,10 +441,10 @@ export class Visiteurs {
       etat: 'repos', spot: null, tx: 0, tz: 0, th: 0, regard: null, place: null, enFile: false, servi: false, tRep: 0, salue: false, dit: false,
       dtA: 0, tBloque: 0, dBest: 1e9, tProche: 0, tCote: 0, cx: 0, cz: 0, accessoire: null, pile: null, bul: null, tMarc: 0, parent: null,
       // la soirée, les tables : le mode (s'asseoir, assis, se lever, danser), ce qu'il fait en arrivant, sa place assise, la
-      // transition (s'asseoir, se lever), son assiette à la main, sa danse (anim.js : p.danse), son verre (servi par le
-      // joueur, ou celui qu'on lève à table), où il regarde
+      // transition (s'asseoir, se lever), son assiette à la main, sa danse, à table ses bouchées (anim.js : p.danse, p.table),
+      // son verre (servi par le joueur, ou celui qu'on lève à table), où il regarde
       mode: 0, but: 0, siege: null, tr: { u: 0, d: 0.75, leve: false, x0: 0, z0: 0, h0: 0, x1: 0, z1: 0, h1: 0 }, plat: null, saisir: null,
-      danse: { s: 0, b: 0, a: 0, d: 0.8 }, dA: 0.7 + Math.random() * 0.45, dOff: (Math.random() - 0.5) * 0.08, dMes: -1, dRang: 0, tourne: 0,
+      danse: { s: 0, b: 0, a: 0, d: 0.8, sc: 0, sp: 0, k: 1 }, tab: { h: 0, tM: 2 + Math.random() * 7, uM: -1 }, dA: 0.7 + Math.random() * 0.45, dOff: (Math.random() - 0.5) * 0.08, dMes: -1, dRang: 0, tourne: 0,
       verreJ: false, autoVerre: false, tParle: 2 + Math.random() * 6, tRegard: 0, vise: new THREE.Vector3(), banc: enfant ? { g: 'banc', u: 0, dphi: Math.random() * 6, parle: 0 } : null };
     if (ap.age === 'aine') v.dA *= 0.75;
     if (enfant) v.parent = g.membres.find(m => !m.enfant) || null;
@@ -622,7 +622,7 @@ export class Visiteurs {
     W[1] = libresBuf >= 1 && avant !== 'buffet' && !g.assiettes ? (soir ? 1.5 : tard ? 3 : 2) : 0;
     W[2] = avant !== 'chene' && cheneLibre && !soir ? 2 : 0;
     W[3] = flaneLibre ? (soir ? 0.6 : 2) : 0;
-    W[4] = sieges ? (g.assiettes ? 12 : soir ? 3 : tard ? 3.5 : 1.5) : 0;
+    W[4] = sieges ? (g.assiettes ? 12 : soir ? 4.5 : tard ? 3.5 : 1.5) : 0;
     W[5] = soir && pisteLibre && avant !== 'danse' ? 9 : soir && pisteLibre ? 3 : 0;
     W[6] = soir && bordLibre && avant !== 'regarde' && avant !== 'danse' ? 3 : 0;
     let act = -1;
@@ -820,7 +820,7 @@ export class Visiteurs {
   reinit(v) {
     const p = v.p;
     if (v.siege) { if (v.siege.pris === v) v.siege.pris = null; this.couvert(v.siege, false); v.siege = null; }
-    p.assis = false; p.table = 0; p.transition = null; p.jeu = null; p.danse = null; p.parle = false;
+    p.assis = false; p.table = null; p.transition = null; p.jeu = null; p.danse = null; p.parle = false;
     v.mode = 0; v.but = 0; v.autoVerre = false;
     this.poserAssiette(v);
   }
@@ -850,7 +850,7 @@ export class Visiteurs {
     const s = v.siege, p = v.p, grp = p.m.groupe, T = v.tr;
     v.but = 0; v.etat = 'repos'; v.mode = ASSOIT;
     this.poserAssiette(v);
-    p.assis = true; p.y0 = s.y0; p.siege = BANC.assise - s.y0; p.table = v.enfant ? 0 : BANC.plateau - s.y0; p.regard = null; p.salut = false; p.jeu = null; p.danse = null;
+    p.assis = true; p.y0 = s.y0; p.siege = BANC.assise - s.y0; p.table = v.enfant ? null : v.tab; v.tab.h = BANC.plateau - s.y0; p.regard = null; p.salut = false; p.jeu = null; p.danse = null;
     if (direct) { T.u = 1; T.leve = false; T.x1 = s.x; T.z1 = s.z; T.h1 = s.h; this.finTransition(v); p.sync(0, 0); return; }
     T.u = 0; T.d = 0.75; T.leve = false; T.x0 = p.pos.x; T.z0 = p.pos.z; T.h0 = p.hv; T.x1 = s.x; T.z1 = s.z; T.h1 = s.h;
     p.transition = 0; grp.position.set(p.pos.x, s.y0, p.pos.z); grp.rotation.y = p.hv;
@@ -887,7 +887,7 @@ export class Visiteurs {
     const p = v.p, T = v.tr, grp = p.m.groupe, s = v.siege;
     p.transition = null;
     if (T.leve) {
-      p.assis = false; p.table = 0; p.jeu = null; v.siege = null; v.mode = 0;
+      p.assis = false; p.table = null; p.jeu = null; v.siege = null; v.mode = 0;
       p.placer(T.x1, T.z1, T.h1);
       return;
     }
