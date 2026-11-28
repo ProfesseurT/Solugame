@@ -1316,6 +1316,8 @@ export const RESTAURATEURS = {
 // la caisse, Marc). Ce qui touche au produit suit les sources en tête du bloc PORTES ; le domaine, l'agent municipal, les
 // plateaux de Clémence : fictifs. Le personnage ne boit jamais : il sert.
 const pDate = d => majuscule(d);
+const PM_NOMS = { nettoyeur: 'le nettoyeur', pompe: 'la pompe à vin', brouette: 'la brouette' }; // (ce qu'on range au chai, la veille)
+
 export const PORTES_MISSION = {
   agent: 'Gilles', // l'agent municipal, à la mairie (main.js : gens4)
   bannieres: {
@@ -1328,7 +1330,12 @@ export const PORTES_MISSION = {
     semaine: date => ['Une semaine plus tard', pDate(date)],
     attelee: ['Remorque attelée', 'Direction la mairie'],
     charge: ['Matériel chargé', 'Tables, bancs et sono'],
-    installe: ['Une heure plus tard', 'Le parvis est prêt'],
+    installe: ['La cour', 'Prête pour les portes ouvertes'],
+    // la veille : la cour rangée ; le lendemain : le matériel rendu, tout bouclé
+    rangee: ['La cour', 'Rangée, place à la fête'],
+    lendemain: date => [pDate(date), 'Le lendemain des portes ouvertes'],
+    rendu: ['Matériel rendu', 'Merci au comité des fêtes'],
+    boucle: ['Les portes ouvertes', 'Bouclées, de A à Z'],
     jourJ: date => [pDate(date), 'Les portes ouvertes de Noël'],
     plateaux: ['Les plateaux de Clémence', 'Chargés dans le van'],
     buffet: ['Le buffet', 'Garni'],
@@ -1356,6 +1363,20 @@ export const PORTES_MISSION = {
     chargement: 'L\'agent municipal charge le matériel sur la remorque',
     cour: 'Ramenez le matériel dans la cour du domaine',
     installe: 'Le parvis est prêt. Rentrez dormir : demain, les portes ouvertes',
+    // la veille : ranger la cour (fete.js), puis installer
+    ranger: n => `Rangez la cour avec Marc : roulez le nettoyeur, la pompe à vin et la brouette jusqu'au chai (${n} sur 3)`,
+    rouler: k => `Roulez ${PM_NOMS[k]} jusqu'au chai : posez-${k === 'nettoyeur' ? 'le' : 'la'} dans le coin rangé, à côté de la porte`,
+    marcRange: 'Marc rentre les dernières caisses au chai',
+    installer: n => `Installez la fête avec Marc : prenez une table sur la remorque et posez-la à sa place (${n} sur 3)`,
+    poserTable: caisse => `Posez la table ${caisse ? 'de la caisse, contre le chai' : 'à sa place'} : suivez la balise`,
+    marcInstalle: 'Marc finit d\'installer : la sono, le bar, les guirlandes',
+    // le lendemain
+    lendemain: 'Rendez le matériel à la mairie, en tracteur ; et au bureau du chai, les statistiques des portes ouvertes',
+    rendreTracteur: 'Prenez le tracteur : le matériel est sur la remorque, au bord de l\'allée',
+    rendreMairie: 'À la mairie, sur la place du bourg : rendez le matériel du comité des fêtes',
+    dechargement: 'L\'agent municipal décharge le matériel',
+    statsLendemain: 'Au bureau du chai, sur l\'ordinateur : les statistiques des portes ouvertes, dans Vitisoft',
+    merciLendemain: 'Remerciez par mail tous ceux qui sont passés : « Remercier les visiteurs », dans Vitisoft, puis Brevo',
     van: 'Prenez le van : les plateaux du traiteur, chez Clémence',
     traiteur: 'En van, chez Clémence (La Table de Clémence, rue de la place) : les plateaux du traiteur',
     buffet: 'Rapportez les plateaux au buffet, dans la cour du domaine',
@@ -1375,6 +1396,8 @@ export const PORTES_MISSION = {
       marc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler demain matin',
       mairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous chercherez le matériel demain matin',
       traiteur: 'Il fait nuit : La Table de Clémence est fermée. Rentrez dormir, les portes ouvertes attendront demain',
+      rendreMarc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, vous rendrez le matériel demain matin',
+      rendreMairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous rendrez le matériel demain matin',
     },
   },
   dialogues: {
@@ -1387,7 +1410,14 @@ export const PORTES_MISSION = {
     relances: [{ qui: '', txt: 'Les relances partiront toutes seules : une semaine avant à ceux qui n\'ont pas ouvert, la veille à tous.' }],
     semaine: [{ qui: '', txt: 'Email, SMS, courrier, relances : tout est parti. Il n\'y a plus qu\'à préparer la fête.' }],
     // la veille
-    veille: date => [{ qui: '', txt: `${pDate(date)}. Demain, les portes ouvertes.` }, { qui: '', txt: 'Le comité des fêtes nous prête ses tables et sa sono : Marc sort la remorque, on va les chercher à la mairie.' }],
+    veille: date => [{ qui: '', txt: `${pDate(date)}. Demain, les portes ouvertes.` }, { qui: '', txt: 'D\'abord, on fait de la place dans la cour avec Marc ; puis on va chercher les tables et la sono du comité des fêtes, à la mairie.' }],
+    marcRange: [{ qui: 'Marc', txt: 'Bonjour ! Roule le nettoyeur, la pompe à vin et la brouette jusqu\'au chai, à côté de la porte ; moi, je rentre les caisses.' }],
+    objetRange: k => [{ qui: '', txt: `${majuscule(PM_NOMS[k])} est au chai.` }],
+    rangee: [{ qui: 'Marc', txt: 'Merci ! Le reste, le chantier des barriques, la petite remorque et les palox, je le rentre au transpalette pendant que tu vas à la mairie. Prends le tracteur, je t\'attelle la remorque.' }],
+    rangerDabord: [{ qui: 'Marc', txt: 'D\'abord, on range la cour : le nettoyeur, la pompe à vin et la brouette, au chai.' }],
+    mainsPrises: [{ qui: '', txt: 'J\'ai les mains prises : d\'abord, je le pose.' }],
+    installer: [{ qui: 'Marc', txt: 'On décharge ! Prends deux tables et celle de la caisse, pose-les à leur place ; moi, je fais le buffet, la sono, le bar et les guirlandes.' }],
+    tablePosee: (n, caisse) => [{ qui: '', txt: caisse ? 'La table de la caisse est en place.' : n < 3 ? 'Une table de plus.' : 'Mes tables sont en place.' }],
     prete: [{ qui: 'Marc', txt: 'La remorque est prête, au bord de l\'allée. Venez avec le tracteur, je vous aide à atteler.' }],
     preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête. Arrêtez-vous devant le timon, je vous guide.' }],
     pasTracteur: [{ qui: '', txt: 'Pour la remorque, il faut le tracteur.' }],
@@ -1399,7 +1429,7 @@ export const PORTES_MISSION = {
     charge: qui => [{ qui, txt: 'Voilà, tout y est. Bonnes portes ouvertes ! Je passerai goûter votre Clos.' }],
     mairieFermee: tot => [{ qui: '', txt: `La mairie est fermée à cette heure-ci. J'y retourne ${tot ? 'à l\'ouverture' : 'demain matin'}.` }],
     pasRemorque: qui => [{ qui, txt: 'Bonjour ! Pour tout ce matériel, il faut la remorque, derrière le tracteur.' }],
-    installe: [{ qui: 'Marc', txt: 'Les tables, les bancs, la sono, les guirlandes : tout est en place. Demain, il n\'y a plus qu\'à ouvrir !' }],
+    installe: [{ qui: 'Marc', txt: 'Les tables, la sono, le bar, les guirlandes : tout est en place. Je range le tracteur et la remorque. Demain, il n\'y a plus qu\'à ouvrir !' }],
     installeSeul: [{ qui: '', txt: 'Les tables, les bancs, la sono, les guirlandes : tout est en place. Demain, il n\'y a plus qu\'à ouvrir.' }],
     // le jour J
     jourJ: date => [{ qui: '', txt: `${pDate(date)}. C'est le jour des portes ouvertes : on ouvre à 10 h.` }, { qui: '', txt: 'D\'abord, les plateaux du traiteur, chez Clémence ; puis le portable du bureau, pour la caisse.' }],
@@ -1422,11 +1452,23 @@ export const PORTES_MISSION = {
     marcReprend: [{ qui: 'Marc', txt: 'Je reprends la caisse.' }],
     merci: [{ qui: '', txt: 'Le merci est parti à tous ceux qui sont passés.' }],
     fermeture: [{ qui: '', txt: '18 h : les derniers visiteurs repartent. Belle journée !' }],
+    // le lendemain
+    lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' }],
+    preteLendemain: [{ qui: 'Marc', txt: 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' }],
+    atteleeLendemain: [{ qui: 'Marc', txt: 'C\'est attelé. Gilles t\'attend à la mairie.' }],
+    rendre: qui => [{ qui, txt: 'Bonjour ! Alors, cette fête ? Restez au volant, je décharge.' }],
+    rendu: qui => [{ qui, txt: 'Tout y est, merci ! Le comité des fêtes vous le prêtera quand vous voudrez.' }],
+    boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti : les portes ouvertes sont bouclées.' }],
   },
   // le bon véhicule (main.js : guider ; GUIDE_VEHICULE : les noms)
   raisons: { materiel: 'lui seul tire la remorque', traiteur: 'les plateaux tiennent dedans' },
   // les étiquettes posées dans le monde (main.js)
-  etiquettes: { prendre: 'Prendre le portable', poser: 'Poser le portable', caisse: 'Tenir la caisse', stats: 'Voir les statistiques' },
+  etiquettes: { prendre: 'Prendre le portable', poser: 'Poser le portable', caisse: 'Tenir la caisse', stats: 'Voir les statistiques',
+    ranger: { nettoyeur: 'Ranger le nettoyeur', pompe: 'Ranger la pompe à vin', brouette: 'Ranger la brouette' },
+    poserObjet: { nettoyeur: 'Poser le nettoyeur', pompe: 'Poser la pompe à vin', brouette: 'Poser la brouette' },
+    prendreTable: 'Prendre une table', poserTable: 'Poser la table', poserCaisse: 'Poser la table de la caisse' },
+  // le jour J, les statistiques ouvertes dans Vitisoft (pc.js) : on les regarde le lendemain (c'est le jeu qui le dit)
+  statsDemain: 'Les portes ouvertes sont en cours. Les statistiques de la journée, on les regardera demain matin, au calme.',
   // la fin de la mission 3, qui propose de rentrer dormir (main.js : finMission3) ; l'objectif d'ici là (mission3.js)
   apres3: ' Rentrez dormir : demain, on prépare les portes ouvertes de Noël.',
   dodo3: 'Le Clos 2025 est habillé. Rentrez dormir : demain, on prépare les portes ouvertes',
@@ -1452,9 +1494,15 @@ export const PORTES_MISSION = {
     rinceur: ['Les portes ouvertes : je rince les verres de dégustation.', 'Recule un peu, ça éclabousse !'],
     porteuse: ['Les invitations sont parties ? Ma voisine a reçu un SMS !', 'Je range les caisses : il faudra de la place dans la cour pour les portes ouvertes.'],
   },
+  // le lendemain (parvis.js : le jour 'portesApres')
+  parvisApres: {
+    rinceur: ['Belle fête, hier ! Je rince les verres de dégustation.', 'Recule un peu, ça éclabousse !'],
+    porteuse: ['Ma voisine est venue hier : elle a adoré le Clos !', 'Tout est revenu à sa place, on dirait qu\'il ne s\'est rien passé.'],
+  },
 };
 // (parvis.js lit PARVIS[nom][jour] : le jour des portes ouvertes, ce qu'en disent ceux qui travaillent sur le parvis)
 PARVIS.rinceur.portes = PORTES_MISSION.parvis.rinceur; PARVIS.porteuse.portes = PORTES_MISSION.parvis.porteuse;
+PARVIS.rinceur.portesApres = PORTES_MISSION.parvisApres.rinceur; PARVIS.porteuse.portesApres = PORTES_MISSION.parvisApres.porteuse;
 
 // Le chien du domaine (chien.js) : ce qu'on lui dit en le caressant (gestes.js : caresser)
 export const CHIEN = {

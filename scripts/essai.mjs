@@ -52,8 +52,12 @@
 //             nuit)
 //   velo      le vélo du joueur : prendre un vélo garé, le chèque à vélo, pédaler, tourner, freiner, descendre, le reprendre,
 //             un vélo couché poussé par le van, la conduite assistée pas bloquée, emprunter le vélo d'un cycliste, la nuit
-//   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (tracteur, mairie, installation), le
-//             traiteur, le portable, la caisse avec les visiteurs, Marc, la dégustation, la carte de fin, le supplément
+//   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (la cour rangée, tracteur, mairie,
+//             installation meuble par meuble, banderole), le traiteur, le portable, la caisse avec les visiteurs, Marc, la
+//             dégustation, la carte de fin, les statistiques pour demain, le lendemain
+//   lendemain la veille (comme portes), le jour J abrégé, puis le lendemain : le parvis revenu, le matériel sur la remorque,
+//             les statistiques au bureau du chai, le merci, le matériel rendu à la mairie pièce par pièce, bouclé ; la
+//             sauvegarde et la reprise (le lendemain, une vieille partie au supplément du jour J)
 //   portesordi les écrans de l'ordinateur de la mission 4 : ciblage guidé, Brevo, courrier, relances, caisse, statistiques
 //   visiteurs les visiteurs des portes ouvertes : la cour, la file de la caisse, la dégustation, la fermeture
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
@@ -2048,6 +2052,230 @@ if (scenario === 'velos') {
   await capture('velos');
 }
 
+// La veille des portes ouvertes (mission 4 ; fete.js), de bout en bout, pour les scénarios portes et lendemain (T4 : les
+// aides du scénario portes, PRE4). Au réveil, la cour à ranger : Marc rentre ses caisses, le joueur roule le nettoyeur, la
+// pompe à vin et la brouette jusqu'au chai (les étiquettes), le reste part quand on ne le regarde plus, Marc va à la
+// remorque ; le van refusé, le tracteur, Marc attelle ; à la mairie, l'agent municipal voyage par voyage ; le retour (la
+// route dégagée : c'est la mission qu'on vérifie, pas la circulation), l'installation meuble par meuble, avec Marc ; la
+// banderole ; le tracteur rangé une fois qu'on ne le regarde plus. Captures : la cour à ranger, le coin rangé du chai, la
+// cour rangée, l'agent municipal qui charge, l'installation en cours, la cour installée, la banderole.
+const PRE4 = () => {
+  window.T4 = {
+    obj: () => document.querySelector('#objectif')?.textContent || '',
+    dit: () => document.querySelector('#sous-titre').textContent,
+    // conduite assistée au doigt jusqu'à ce que but() soit vrai : durée, chocs, butées de la remorque
+    rouler(but, max = 60 * 160) {
+      const C = CL.ctrl, J = CL.jeu; let t = 0, chocs = 0, butees = 0, arret = 0, ou = '';
+      C.id = 1; C.jx = 0; C.jy = 0;
+      for (let k = 0; k < max && !but(); k++) {
+        CL.step(1); t += 1 / 60;
+        if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+        if (CL.attelage.bute) butees++;
+        if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
+        if (arret > 25) break; // (une voiture qui arrive doucement sur la départementale : on lui cède le passage)
+      }
+      C.id = null;
+      return { t: Math.round(t), chocs: chocs + ou, butees, ok: but() && !chocs, x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1) };
+    },
+    monterDans(genre) { const v = CL.vehicule(genre), p = v.p.pos; CL.teleporter(p.x + Math.cos(v.p.h) * 2.4, p.z - Math.sin(v.p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return CL.jeu.auVolant && CL.jeu.veh.genre === genre; },
+    descendre() { if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(3); } },
+    entrerBureau() { const B = CL.jeu.lieux.bureau; CL.teleporter(B.dehors.x - 0.6, B.dehors.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return CL.jeu.dedans === 'bureau'; },
+    sortirBureau() { const B = CL.jeu.lieux.bureau; CL.teleporter(B.dedans.x + 0.3, B.dedans.z, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return !CL.jeu.dedans; },
+    vu: e => [...document.querySelectorAll('#etiquettes .etiquette')].some(x => !x.hidden && x.textContent.includes(e)),
+    // la route dégagée (la circulation n'est pas ce qu'on vérifie ici) : les voitures de la départementale au loin, les
+    // cyclistes ailleurs
+    degager() {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    },
+    // où se tenir pour ranger un objet (du côté de sa poignée), et où le poser au chai
+    PRISE: { nettoyeur: [-82.5, -47.6], pompe: [-77.05, -48.35], brouette: [-81.35, -41.9] },
+    COIN: { nettoyeur: [-75.1, -50.3], pompe: [-73.9, -50.4], brouette: [-73.3, -48.6] },
+  };
+};
+async function veille4(ev, capture, ok) {
+  await ev(PRE4);
+  let r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0];
+    try {
+      const vus = Object.values(F.objVu).every(Boolean);
+      log.push([`une semaine plus tard, le vendredi 18 décembre, 7 h : la veille ; personne ne travaille sur le parvis, tout y est encore ; Marc rentre les caisses au chai ; la remorque vide au bord de l'allée ; le matériel sur la place, l'agent municipal à côté (objectif : ${T.obj()})`,
+        Q.etape === 'materiel' && !Q.rangee && Math.floor(J.minutes / 1440) === 10 && J.minutes % 1440 < 7 * 60 + 10 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && !CL.mRem.materiel.visible
+        && F.etat === 'absents' && vus && CL.parvis.ouvriers.every(o => !o.present && !o.p.m.groupe.visible) && marc.etat === 'range' && marc.p.m.groupe.visible && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.matSol.visible
+        && T.obj().includes('Rangez la cour') && !J.guide]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.photo(-87, 6.5, -37, -79, 0, -46); CL.step(2); });
+  await capture('veille-cour-a-ranger');
+  await ev(() => CL.photo());
+  // ranger la cour
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, col = CL.col, m0 = J.minutes;
+    try {
+      // en tracteur devant la remorque avant d'avoir rangé : Marc le rappelle
+      T.monterDans('tracteur'); CL.teleporter(-90, -9, 0); CL.step(60 * 3);
+      log.push(['en tracteur devant la remorque, la cour pas rangée : Marc demande de ranger d\'abord, pas d\'attelage', J.auVolant && !J.gestes.actif && !R.attelee && Q.aideCle === 'ranger']);
+      T.descendre(); CL.vehicule('tracteur').p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h); CL.step(3);
+      const coinI = k => ['nettoyeur', 'pompe', 'brouette'].indexOf(k);
+      for (const k of ['nettoyeur', 'pompe', 'brouette']) {
+        const O = CL.monde.parvis4.objets[k], [px, pz] = T.PRISE[k];
+        CL.teleporter(px, pz, 0); CL.step(5);
+        const lab = { nettoyeur: 'Ranger le nettoyeur', pompe: 'Ranger la pompe à vin', brouette: 'Ranger la brouette' }[k];
+        const vuLab = T.vu(lab);
+        CL.agir(); CL.finirGeste(); CL.step(3);
+        const pris = F.roule && F.roule.k === k && !F.objVu[k] && O.boites.every(b => !col.boites.includes(b)) && !!J.joueur.porte;
+        // on le roule jusqu'au chai : il nous suit, posé au sol, devant nous
+        CL.teleporter(-79.5, -51.8, Math.PI / 2); CL.step(20);
+        const m = F.roule && F.roule.m, devant = m && Math.hypot(m.position.x - J.joueur.pos.x, m.position.z - J.joueur.pos.z) < 1.4 && m.visible;
+        const [cx, cz] = T.COIN[k];
+        CL.teleporter(cx, cz, 0.6); CL.step(10);
+        const vuPoser = T.vu(lab.replace('Ranger', 'Poser'));
+        CL.agir(); CL.finirGeste(); CL.step(3);
+        const pose = !F.roule && !J.joueur.porte && F.coinP.vu[coinI(k)] && F.rangement.j.has(k);
+        log.push([`${lab} : l'étiquette à côté (${vuLab}), il disparaît du parvis avec sa boîte, on le roule devant soi (${devant}) jusqu'au chai, « ${lab.replace('Ranger', 'Poser')} » (${vuPoser}) : posé dans le coin rangé (objectif : ${T.obj()})`, vuLab && pris && devant && vuPoser && pose]);
+      }
+      CL.teleporter(-73.6, -52.2, Math.PI / 2); CL.step(20);
+      log.push(['au chai, le coin rangé se voit (dessiné avec la halle)', CL.monde.halleChai.visible && F.coin.visible]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2];
+    try {
+      let n = 0; for (; n < 60 * 90 && !Q.rangee; n++) CL.step(1);
+      const m = F.coinP.vu.filter(Boolean).length;
+      log.push([`la cour rangée : Marc a rentré ses deux piles de caisses (${m} objets au coin rangé du chai, ${CL.parvis.k} caisses encore sur les palettes), attendu ${(n / 60).toFixed(0)} s de plus ; Marc dit le reste (objectif : ${T.obj()})`, Q.rangee && m === 5 && T.obj().includes('tracteur') && J.guide && J.guide.v.genre === 'tracteur']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('veille-coin-chai');
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2];
+    try {
+      CL.teleporter(-86.5, -50.5, Math.PI); CL.step(60 * 18);
+      log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle) ; le reste du parvis (le chantier, la remorque plateau, les palox...) attend qu'on ne le regarde plus`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && F.reste]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // le van refusé, le tracteur, Marc attelle, la mairie
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, log = [], T = T4, R = J.remorque, F = CL.fete, ag = CL.gens4.liste[0];
+    try {
+      T.monterDans('van'); CL.teleporter(-90, -9, 0); CL.step(60 * 9);
+      log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && !J.gestes.actif && !R.attelee && Q.aideCle === 'remorque']);
+      T.descendre(); CL.vehicule('van').p.placer(L.van.x, L.van.z, L.van.h); CL.step(3);
+      T.monterDans('tracteur'); CL.teleporter(-90, -9, 0); CL.step(30);
+      log.push(['en tracteur devant le timon : Marc attelle', J.gestes.actif && Q.occupe]);
+      let descendu = false;
+      for (let n = 0; n < 4000 && J.gestes.actif; n++) { CL.step(1); if (!J.auVolant) descendu = true; }
+      CL.step(10);
+      log.push([`attelée par Marc, on est resté au volant ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && !descendu && Q.cible === P4.mairie && T.obj().includes('mairie')]);
+      T.degager();
+      const a = T.rouler(() => J.gestes.actif && Q.occupe);
+      log.push([`en conduite assistée jusqu'à la place du bourg (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal charge`, a.ok && a.butees === 0 && ag.etat === 'range']);
+      const reste = Object.entries(F.objVu).filter(([k, v]) => v).map(([k]) => k);
+      log.push([`pendant ce temps, le reste du parvis est rangé (Marc l'a rentré, on ne le voyait plus : ${reste.length ? reste.join(', ') : 'plus rien'}) ; plus de caisses ; plus personne n'y travaille`, !reste.length && !F.reste && F.etat === 'range' && CL.parvis.cache]);
+      // trois voyages, puis une capture
+      let v = 0, avant = null, t = 0;
+      for (let n = 0; n < 6000 && J.gestes.actif && v < 3; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
+      window.V4 = { v, avant, t };
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const a = CL.attelage.pos, S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo((a.x + S.x) / 2 - 6, 4.2, (a.z + S.z) / 2 + 6, (a.x + S.x) / 2, 0.8, (a.z + S.z) / 2); CL.step(1); });
+  await capture('veille-gilles-charge');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, ag = CL.gens4.liste[0], W = window.V4;
+    try {
+      let { v, avant, t } = W;
+      for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
+      CL.step(10);
+      const P = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
+      log.push([`le matériel chargé pièce par pièce : ${v} voyages de l'agent municipal (deux tables, trois bancs, une enceinte...) en ${(t / 60).toFixed(0)} s ; les seize pièces sur la remorque, plus rien sur la place ; la balise : la cour (objectif : ${T.obj()})`,
+        Q.materiel === 'charge' && v === 8 && t / 60 < 40 && P.nVu === 16 && CL.mRem.materiel.visible && S.nVu === 0 && !CL.matSol.visible && Q.cible && Q.cible.x < -85 && Q.cible.z < -45]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const p = CL.attelage.pos; CL.photo(p.x - 2, 5.5, p.z - 9, p.x + 1, 1.2, p.z); CL.step(2); });
+  await capture('remorque-chargee');
+  await ev(() => CL.photo());
+  // le retour, l'installation
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, marc = CL.gens3.liste[2];
+    try {
+      CL.step(60 * 4);
+      T.degager();
+      const b = T.rouler(() => J.gestes.actif && Q.occupe);
+      log.push([`retour dans la cour (${b.t} s, arrêté en ${b.x}, ${b.z}) : aucun choc, la remorque ne bute pas (${b.chocs}, ${b.butees}) ; on descend du tracteur`, b.ok && b.butees === 0]);
+      CL.finirGeste(); CL.step(10);
+      window.M4 = J.minutes;
+      log.push([`l'installation : à pied, Marc sorti du chai (${marc.etat}), la remorque dans la cour (${CL.attelage.pos.z.toFixed(1)}) (objectif : ${T.obj()})`, Q.materiel === 'installation' && !J.auVolant && marc.etat === 'range' && marc.p.m.groupe.visible && F.installation && F.nMeubles === 0 && T.obj().includes('Installez') && CL.attelage.pos.z < -37]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, att = CL.attelage;
+    try {
+      for (let i = 0; i < 3; i++) {
+        // à côté de la remorque : « Prendre une table »
+        const c = att.versMonde(0, 0, -1.7, { x: 0, y: 0, z: 0 }), s = Math.cos(att.h), z = -Math.sin(att.h);
+        CL.teleporter(c.x + s * 2.2, c.z + z * 2.2, 0); CL.step(5);
+        if (!T.vu('Prendre une table')) { CL.teleporter(c.x - s * 2.2, c.z - z * 2.2, 0); CL.step(5); }
+        const vu = T.vu('Prendre une table'), n0 = CL.mRem.materiel.userData.plages.nVu;
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        const k = F.tient && F.tient.k, n1 = CL.mRem.materiel.userData.plages.nVu, P = F.place(k), cible = Q.cible;
+        CL.teleporter(P.x + 1.9, P.z + 0.6, -1.9); CL.step(5);
+        const lab = k === 'caisse' ? 'Poser la table de la caisse' : 'Poser la table', vuP = T.vu(lab), m0 = F.nMeubles;
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        const ix = F.meubles.ordre.indexOf(k);
+        log.push([`« Prendre une table » (${vu}) : sa pièce quitte la remorque (${n0} puis ${n1} : Marc en prend aussi) ; la balise sur sa place ; « ${lab} » (${vuP}) : le meuble apparaît (${k}), avec sa boîte`, vu && n1 < n0 && cible && Math.hypot(cible.x - P.x, cible.z - P.z) < 0.1 && vuP && F.meubles.plages.vu[ix] && !!F.boitesMeubles[ix] && !F.tient]);
+      }
+      CL.teleporter(-88.6, -45.5, -0.9); CL.step(60 * 4);
+      window.N4 = F.nMeubles;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.photo(-80, 8, -36, -92, 0, -46); CL.step(2); });
+  await capture('veille-installation');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete;
+    try {
+      const n4 = window.N4;
+      for (let n = 0; n < 60 * 120 && Q.materiel !== 'installe'; n++) CL.step(1);
+      CL.step(10);
+      const ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
+      const banVue = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) > 0.3;
+      log.push([`installé avec Marc en ${(J.minutes - window.M4).toFixed(0)} minutes de jeu (${n4} meubles posés pendant nos voyages) : huit meubles, la banderole au portail, la remorque vide ; rentrer dormir (objectif : ${T.obj()})`,
+        Q.materiel === 'installe' && F.nMeubles === 8 && banVue && CL.mRem.materiel.userData.plages.nVu === 0 && J.minutes - window.M4 < 50 && n4 >= 4 && n4 < 8 && T.obj().includes('dormir') && Q.cible === L.maison]);
+      log.push(['les tables arrêtent : une boîte de collision par meuble', (() => { const t = L.portesOuvertes.tables[1]; CL.teleporter(t[0], t[1], 0); CL.step(5); return Math.hypot(J.joueur.pos.x - t[0], J.joueur.pos.z - t[1]) > 0.5; })()]);
+      // le tracteur et la remorque rangés une fois qu'on ne les regarde plus
+      CL.teleporter(-99, -57, Math.PI); CL.step(30);
+      const tr = CL.vehicule('tracteur').p.pos, R = J.remorque;
+      log.push(['on se tourne vers la maison : Marc a rangé le tracteur et la remorque, vide, sous le hangar', Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && !F.tracteurARanger]);
+      log.push(['la partie s\'enregistre (la cour rangée, le décor installé)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'materiel' && P.etat.materiel === 'installe' && P.etat.rangee === true; })()]);
+      CL.teleporter(-88.6, -45.5, -0.9); CL.step(5);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.photo(-80.5, 7.5, -36.5, -92, 0.8, -50); CL.step(2); });
+  await capture('cour-installee');
+  await ev(() => { CL.step(60 * 3); CL.photo(-90, 2.6, -25, -90, 4.4, -34); CL.step(2); });
+  await capture('veille-banderole');
+  await ev(() => CL.photo());
+}
+
 if (scenario === 'portes') {
   // la mission 4, les portes ouvertes (Teddy, 28/11/2026) : au réveil après l'habillage, les invitations (l'ordinateur
   // piloté par l'API de mission4.js : la recherche multi-critères, la campagne, l'email, le SMS, le courrier, les
@@ -2112,69 +2340,12 @@ if (scenario === 'portes') {
       log.push(['levé du portable, sorti du bureau', !J.pc.ouvert && T.sortirBureau()]);
       log.push(['la partie s\'enregistre (la mission 4, la campagne envoyée)', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'semaine' && P.etat.campagne.relances && P.etat.jourJ === 11; })()]);
       CL.dormir(); CL.step(60 * 4);
-      const R = J.remorque, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0];
-      log.push([`une semaine plus tard, le vendredi 18 décembre, 7 h : la veille ; Marc a sorti la remorque vide au bord de l'allée ; le matériel sur la place, l'agent municipal à côté (objectif : ${T.obj()})`,
-        Q.etape === 'materiel' && Math.floor(J.minutes / 1440) === 10 && J.minutes % 1440 < 7 * 60 + 10 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && !CL.mRem.materiel.visible
-        && marc.etat === 'dehors' && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.matSol.visible && T.obj().includes('tracteur') && J.guide && J.guide.v.genre === 'tracteur']);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  await capture('veille-place');
-  // la veille : atteler, la mairie, le retour, l'installation
-  r = await ev(async () => {
-    const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, log = [], T = T4, R = J.remorque, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0];
-    try {
-      // (9 h : les enfants de l'école, sur le trottoir de la rue de la place à l'heure de l'arrivée, comptent pour pilote.js
-      // comme des voitures qui arrivent sur la départementale : la conduite assistée leur céderait le passage sans fin au bas
-      // de la rue ; signalé, pilote.js n'est pas à cette mission)
-      J.minutes = 10 * 1440 + 9 * 60; CL.step(2);
-      T.monterDans('van'); CL.teleporter(-90, -9, 0); CL.step(60 * 9);
-      log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && !J.gestes.actif && !R.attelee && Q.aideCle === 'remorque']);
-      T.descendre(); CL.vehicule('van').p.placer(L.van.x, L.van.z, L.van.h); CL.step(3);
-      T.monterDans('tracteur'); CL.teleporter(-90, -9, 0); CL.step(30);
-      log.push(['en tracteur devant le timon : Marc attelle', J.gestes.actif && Q.occupe]);
-      let descendu = false;
-      for (let n = 0; n < 4000 && J.gestes.actif; n++) { CL.step(1); if (!J.auVolant) descendu = true; }
-      CL.step(10);
-      log.push([`attelée par Marc, on est resté au volant ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && !descendu && Q.cible === P4.mairie && T.obj().includes('mairie')]);
-      const a = T.rouler(() => J.gestes.actif && Q.occupe);
-      log.push([`en conduite assistée jusqu'à la place du bourg (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal charge`, a.ok && a.butees === 0 && ag.etat === 'range']);
-      let porte = 0;
-      for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); if (ag.p.porte) porte++; }
-      CL.step(10);
-      const off = CL.mRem.materiel.userData.offs;
-      log.push([`le matériel chargé (porté par l'agent ${(porte / 60).toFixed(0)} s) : sur la remorque, plus sur la place ; la balise : la cour (objectif : ${T.obj()})`,
-        Q.materiel === 'charge' && CL.mRem.materiel.visible && CL.mRem.materiel.geometry.drawRange.count === off[off.length - 1] && !CL.matSol.visible && porte > 60 && Q.cible === L.remorque.chai.arret]);
-    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
-    return log;
-  });
-  for (const [msg, c] of r) ok(c, msg);
-  await ev(() => { const p = CL.attelage.pos; CL.photo(p.x - 2, 5.5, p.z - 9, p.x + 1, 1.2, p.z); CL.step(2); });
-  await capture('remorque-chargee');
-  await ev(() => CL.photo());
-  r = await ev(async () => {
-    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, ag = CL.gens4.liste[0];
-    try {
-      CL.step(60 * 4);
-      log.push(['l\'agent municipal rentre à la mairie', ag.etat === 'range' || ag.etat === 'dedans']);
-      const m0 = J.minutes, b = T.rouler(() => J.gestes.actif && Q.occupe);
-      if (!b.ok) log.push(['voitures : ' + JSON.stringify(CL.voitures().map(v => [v.x.toFixed(1), v.z.toFixed(1), v.v.toFixed(1), v.sens])) + ' école ' + JSON.stringify(CL.ecole.obstacles.filter(o => o.x < 1e5 && Math.hypot(o.x - CL.tr.pos.x, o.z - CL.tr.pos.z) < 30).map(o => [o.x.toFixed(1), o.z.toFixed(1)])), true]);
-      log.push([`retour dans la cour (${b.t} s, arrêté en ${b.x}, ${b.z}, objectif : ${T.obj()}) : aucun choc, la remorque ne bute pas (${b.chocs}, ${b.butees}) ; l'installation`, b.ok && b.butees === 0]);
-      CL.finirGeste(3000); CL.step(30);
-      const D = CL.monde.decorPortes, R = J.remorque;
-      log.push([`installé, une heure plus tard : le décor des portes ouvertes, la remorque rangée vide sous le hangar, le tracteur à sa place ; rentrer dormir (objectif : ${T.obj()})`,
-        Q.materiel === 'installe' && D.decor.visible && !D.plateaux.visible && !D.portable.visible && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && !CL.mRem.materiel.visible
-        && Math.hypot(CL.vehicule('tracteur').p.pos.x - L.tracteur.x, CL.vehicule('tracteur').p.pos.z - L.tracteur.z) < 1 && J.minutes - m0 > 60 && T.obj().includes('dormir') && Q.cible === L.maison]);
-      log.push(['les tables arrêtent : une boîte de collision par meuble', (() => { const t = L.portesOuvertes.tables[1]; CL.teleporter(t[0], t[1], 0); CL.step(5); return Math.hypot(J.joueur.pos.x - t[0], J.joueur.pos.z - t[1]) > 0.5; })()]);
-      CL.teleporter(-88.6, -45.5, -0.9); CL.step(5);
-    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
-    return log;
-  });
-  for (const [msg, c] of r) ok(c, msg);
-  await ev(() => { CL.photo(-80.5, 7.5, -36.5, -92, 0.8, -50); CL.step(2); });
-  await capture('cour-installee');
-  await ev(() => CL.photo());
+  // la veille : la cour rangée, atteler, la mairie, le retour, l'installation (veille4, plus haut)
+  await veille4(ev, capture, ok);
   // le jour J : le traiteur, le buffet
   r = await ev(async () => {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, log = [], T = T4;
@@ -2286,25 +2457,23 @@ if (scenario === 'portes') {
       log.push([`cinq invités servis (${V.nServis}) : la mission 4 est gagnée`, Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
       CL.step(60 * 6);
       const cta = document.querySelector('#fin-cta');
-      log.push(['la carte de fin : la caisse de Vitisoft, le lien vers la page de la caisse (source du jeu)', J.finVue && document.querySelector('#fin-titre').textContent.includes('caisse') && !cta.hidden && cta.href === 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale' && Q.etape === 'stats']);
+      // (après la carte de fin : le soir de la fête, l'étape de l'agent SOIRÉE ; 'stats' tant qu'elle n'y est pas)
+      log.push(['la carte de fin : la caisse de Vitisoft, le lien vers la page de la caisse (source du jeu)', J.finVue && document.querySelector('#fin-titre').textContent.includes('caisse') && !cta.hidden && cta.href === 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale' && ['stats', 'soiree'].includes(Q.etape)]);
       document.querySelector('#continuer').click(); CL.step(10);
-      log.push([`le supplément : les statistiques, à la caisse (objectif : ${T.obj()})`, !J.finVue && T.obj().includes('statistiques') && Q.cible === P4.caisse]);
-      const V0 = P4.caisse.vendeur, marc = CL.gens3.liste[2];
+      // les statistiques se regardent le lendemain, au bureau du chai (Teddy, 28/11/2026) : plus rien à la caisse ; Vitisoft
+      // dit qu'on les regardera demain matin
+      const V0 = P4.caisse.vendeur;
       CL.teleporter(V0.x - 0.4, V0.z + 1.4, Math.PI); CL.step(5);
-      log.push(['« Voir les statistiques » : Marc laisse la place, l\'ordinateur s\'ouvre (sur les Statistiques de Vitisoft, pc.js)', T.vu('Voir les statistiques') && (() => { CL.agir(); CL.finirGeste(); CL.step(60); return J.pc.ouvert && J.pc.fenetre === 'vitisoft' && J.pc.vue === 'statistiques' && Q.aLaCaisse && Math.hypot(marc.p.pos.x - V0.x, marc.p.pos.z - V0.z) > 1; })()]);
-      const st = Q.stats;
-      log.push([`les statistiques : ${st.tickets} tickets, ${st.ca} €, panier moyen ${st.panier} €`, st.tickets === 10 && st.ca > 0 && st.panier > 0]);
-      Q.signal('statsVues'); CL.step(5);
-      log.push([`regardées (signal statsVues) : le merci (objectif : ${T.obj()})`, T.obj().includes('emerciez')]);
-      Q.envoyerMerci(); CL.step(10);
-      J.pc.lever(); CL.step(60 * 3);
-      log.push(['le merci envoyé (Brevo) ; levé, Marc reprend la caisse ; le domaine est à vous', Q.merci && Q.etape === 'libre' && !Q.aLaCaisse && Math.hypot(marc.p.pos.x - V0.x, marc.p.pos.z - V0.z) < 0.4 && T.obj().includes('finies')]);
-      J.minutes = 11 * 1440 + 18 * 60 + 1; CL.step(10);
-      log.push(['18 h : les visiteurs repartent', Q.ferme && !V.actif]);
-      log.push(['la partie s\'enregistre, la mission gagnée', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'libre' && P.etat.merci; })()]);
-      // la nuit d'après : le décor rangé, le portable revenu au bureau
+      log.push(['à la caisse, plus de « Voir les statistiques » ni de « Tenir la caisse » : les statistiques, ce sera demain au bureau du chai', !T.vu('Voir les statistiques') && !T.vu('Tenir la caisse')]);
+      J.pc.ouvrir('vitisoft'); J.pc.lancer('vitisoft'); J.pc.voir('statistiques'); J.pc.afficher(); CL.step(2);
+      log.push(['le jour J, les statistiques de Vitisoft : on les regardera demain matin (rien de compté comme vu)', document.querySelector('#pc-ecran').textContent.includes('demain matin') && !Q.statsVues && !J.pc.statsVues]);
+      J.pc.fermer(); J.pc.vue = 'accueil';
+      log.push(['la partie s\'enregistre, la mission gagnée', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && ['soiree', 'stats'].includes(P.etat.etape) && CL.SAUVE.gagnees.portes === true; })()]);
+      // la nuit d'après : le lendemain (le scénario lendemain le joue en entier)
+      J.minutes = 11 * 1440 + 19 * 60 + 40; CL.step(5);
       CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60);
-      log.push(['le lendemain : le décor rangé, le portable revenu sur le bureau du chai', Q.range && !CL.monde.decorPortes.decor.visible && CL.monde.portableBureau.visible && !CL.monde.decorPortes.plateaux.visible]);
+      log.push([`le lendemain : le décor rangé, le parvis revenu, le portable sur le bureau du chai ; le matériel à rendre, les statistiques (objectif : ${T.obj()})`, Q.etape === 'lendemain' && Q.range && !CL.monde.decorPortes.decor.visible && CL.fete.etat === 'normal' && CL.monde.portableBureau.visible && !CL.monde.decorPortes.plateaux.visible && T.obj().includes('statistiques')]);
+
       // la reprise : la partie enregistrée au milieu du jour J
       CL.SAUVE.enregistrer(window.P4mid); CL.SAUVE.fige = true; // (plus rien ne s'enregistre d'ici le rechargement)
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
@@ -2337,6 +2506,176 @@ if (scenario === 'portes') {
   // ce que coûte la mission : la cour installée, de jour, des deux côtés
   const mesures = await ev(() => { CL.teleporter(-88.6, -45.5, -0.9); CL.step(30); const a = CL.bench(120); CL.monde.decorPortes.decor.visible = false; const b = CL.bench(120); CL.monde.decorPortes.decor.visible = true; return [a, b]; });
   console.log('la cour installée : ' + mesures[0] + '\nsans le décor : ' + mesures[1]);
+}
+
+if (scenario === 'lendemain') {
+  // La veille et le lendemain des portes ouvertes (mission 4 ; Teddy, 28/11/2026 : « on va ranger le parvis, et tout ce qui
+  // dépasse. ça reviendra le lendemain où il faudra rendre le matos et faire les stats ») : les invitations par l'API, la
+  // veille entière (veille4), le jour J abrégé (dix tickets encaissés par l'API, cinq invités servis : gagnée ; le scénario
+  // portes le joue en vrai), la nuit ; le lendemain : le parvis revenu (les ouvriers aussi), le décor et la banderole
+  // rangés, le matériel démonté sur la remorque au bord de l'allée, Marc à côté ; les statistiques au bureau du chai
+  // (l'icône de Vitisoft), le merci ; Marc attelle ; à la mairie, l'agent municipal décharge pièce par pièce et remercie ;
+  // bouclé ; le tas rentré quand on s'éloigne ; la nuit d'après, la remorque rangée ; la sauvegarde et la reprise (le
+  // lendemain au milieu ; une vieille partie au supplément du jour J, 'stats').
+  await ev(PRE4);
+  let r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [];
+    try {
+      CL.jouer(); CL.step(30); CL.versMission4(); CL.step(60 * 6);
+      Q.filtrer('categorie', 'particulier'); Q.filtrer('zone', 'region'); Q.rechercher(); Q.ouvrirCampagne(); Q.envoyerEmail(); Q.envoyerSms(); Q.envoyerCourrier(); Q.activerRelances(); CL.step(10);
+      log.push(['les invitations parties : rentrer dormir, une semaine passe', Q.etape === 'semaine']);
+      CL.dormir(); CL.step(60 * 4);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await veille4(ev, capture, ok);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, V = CL.visiteurs;
+    try {
+      CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
+      log.push([`le jour J : le parvis toujours rangé, personne n'y travaille, le décor en place, le chien sur sa couverture (fete), le tracteur et la remorque au hangar`, Q.etape === 'traiteur' && F.etat === 'range' && F.nMeubles === 8 && CL.parvis.ouvriers.every(o => !o.present) && CL.chien.fete
+        && Math.hypot(CL.vehicule('tracteur').p.pos.x - L.tracteur.x, CL.vehicule('tracteur').p.pos.z - L.tracteur.z) < 1 && Math.hypot(J.remorque.ici.x - L.remorque.range.x, J.remorque.ici.z - L.remorque.range.z) < 0.5]);
+      // le jour J abrégé : dix tickets (encaisser, comme la caisse le ferait), cinq invités servis
+      Q.plateaux = 'buffet'; Q.portable = 'pose'; Q.caisse.ouverte = true; J.portesMonde.voir();
+      const s0 = V.servi, c0 = V.comptoir; V.servi = () => {}; V.comptoir = { def: {} };
+      for (let i = 0; i < 10; i++) { const C = Q.clientCaisse; Q.encaisser({ lignes: C.achats.map(l => l.slice()), remise: C.remise || 0, paiement: C.paiement, percu: C.percu, ticket: C.ticket }); }
+      V.servi = s0; V.comptoir = c0;
+      Q.releve = true; Q.aller('degustation'); Q.servis0 = 5; CL.step(30);
+      log.push([`dix tickets, cinq invités servis : gagnée (${Q.caisse.tickets.length} tickets)`, Q.caisse.tickets.length === 10 && Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
+      CL.step(60 * 7); document.querySelector('#continuer').click(); CL.step(10);
+      J.pc.ouvrir('vitisoft'); J.pc.lancer('vitisoft'); J.pc.voir('statistiques'); J.pc.afficher(); CL.step(2);
+      log.push(['le jour J, Vitisoft : les statistiques, demain matin', document.querySelector('#pc-ecran').textContent.includes('demain matin') && !Q.statsVues]);
+      J.pc.fermer(); J.pc.vue = 'accueil';
+      // une vieille partie, au supplément du jour J (avant ce lot : l'étape 'stats') : gardée pour la reprise, plus bas
+      { const P = CL.sauver(); window.VIEILLE = P && JSON.parse(JSON.stringify(P)); if (window.VIEILLE) { window.VIEILLE.etat.etape = 'stats'; delete window.VIEILLE.etat.rangee; } }
+      J.minutes = 11 * 1440 + 19 * 60 + 40; CL.step(5);
+      CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
+      const R = J.remorque, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0], ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
+      const banCachee = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) < 1e-6;
+      log.push([`le lendemain, dimanche 20 décembre, 7 h : le décor et la banderole rangés, le parvis revenu (ses objets, leurs boîtes, le coin rangé du chai vide), le chien libre ; le matériel démonté sur la remorque au bord de l'allée, Marc à côté ; l'agent municipal sur la place (objectif : ${T.obj()})`,
+        Q.etape === 'lendemain' && Q.materiel === 'demonte' && Math.floor(J.minutes / 1440) === 12 && F.nMeubles === 0 && banCachee && F.etat === 'normal' && Object.values(F.objVu).every(Boolean)
+        && Object.values(CL.monde.parvis4.objets).every(O => O.boites.every(b => CL.col.boites.includes(b))) && F.coinP.nVu === 0 && !CL.chien.fete && !CL.parvis.cache
+        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.mRem.materiel.userData.plages.nVu === 16 && marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4
+        && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.monde.portableBureau.visible && T.obj().includes('mairie') && T.obj().includes('statistiques') && Q.cible === L.pc]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.step(60 * 4); CL.photo(-87, 6.5, -37, -79, 0, -46); CL.step(2); });
+  await capture('lendemain-parvis');
+  await ev(() => { CL.photo(-83, 5.5, -17, -93, 0.8, -23); CL.step(2); });
+  await capture('lendemain-remorque');
+  await ev(() => CL.photo());
+  // les statistiques, au bureau du chai
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, B = L.bureau;
+    try {
+      log.push(['au bureau du chai, assis au portable (revenu à sa place) : l\'icône de Vitisoft mise en évidence', T.entrerBureau() && (() => { CL.teleporter(B.devant.x, B.devant.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return J.pc.ouvert && J.pc.conseil === 'vitisoft' && J.appliPC() === 'vitisoft'; })()]);
+      J.pc.lancer('vitisoft'); J.pc.afficher(); CL.step(3);
+      // (7 h 40, le temps de lire : les ouvriers du parvis arrivent, sans qu'on les voie arriver)
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 7 * 60 + 40; CL.step(60);
+      const e = document.querySelector('#pc-ecran').textContent, st = Q.stats;
+      log.push([`Vitisoft s'ouvre sur les statistiques des portes ouvertes : ${st.tickets} tickets, ${st.ca} €, panier moyen ${st.panier} € ; vues (objectif : ${T.obj()})`, J.pc.vue === 'statistiques' && e.includes('Tickets de caisse') && e.includes('Remercier les visiteurs') && Q.statsVues && st.tickets === 10 && T.obj().includes('emerciez')]);
+      window.CLE = J.minutes;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('lendemain-stats');
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4;
+    try {
+      document.querySelector('[data-a="po-merci"]').click(); CL.step(3);
+      log.push(['« Remercier les visiteurs » : la fenêtre Brevo, sur le merci', J.pc.fenetre === 'brevo']);
+      Q.envoyerMerci(); CL.step(10);
+      log.push([`le merci parti ; reste le matériel (objectif : ${T.obj()})`, Q.merci && Q.etape === 'lendemain' && T.obj().includes('tracteur')]);
+      log.push(['la partie s\'enregistre (le lendemain, le merci parti, le matériel pas encore rendu)', (() => { const P = CL.sauver(); window.MILIEU = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'lendemain' && P.etat.materiel === 'demonte' && P.etat.merci; })()]);
+      J.pc.lever(); CL.step(120); CL.finirGeste();
+      log.push(['sorti du bureau : la balise sur le tracteur', T.sortirBureau() && (CL.step(10), J.guide && J.guide.v.genre === 'tracteur')]);
+      log.push(['pendant ce temps, les ouvriers du parvis sont revenus (7 h 30)', J.minutes % 1440 >= 450 && CL.parvis.ouvriers.every(o => o.present)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, log = [], T = T4, R = J.remorque, ag = CL.gens4.liste[0];
+    try {
+      T.monterDans('tracteur'); CL.teleporter(-90, -9, 0); CL.step(30);
+      log.push(['en tracteur devant le timon : Marc attelle', J.gestes.actif && Q.occupe]);
+      for (let n = 0; n < 4000 && J.gestes.actif; n++) CL.step(1);
+      CL.step(10);
+      log.push([`attelée ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && Q.cible === P4.mairie && T.obj().includes('mairie')]);
+      T.degager();
+      const a = T.rouler(() => J.gestes.actif && Q.occupe);
+      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal décharge`, a.ok && a.butees === 0 && ag.etat === 'range']);
+      let v = 0, avant = null, t = 0;
+      for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
+      CL.step(10);
+      const Pr = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
+      log.push([`rendu pièce par pièce : ${v} voyages en ${(t / 60).toFixed(0)} s ; les seize pièces en tas sur la place, la remorque vide ; il remercie ; bouclé (objectif : ${T.obj()})`,
+        Q.materiel === 'rendu' && v === 8 && S.nVu === 16 && CL.matSol.visible && Pr.nVu === 0 && Q.etape === 'libre' && T.obj().includes('finies')]);
+      log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const a = CL.attelage.pos, S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo((a.x + S.x) / 2 - 6, 4.2, (a.z + S.z) / 2 + 6, (a.x + S.x) / 2, 0.8, (a.z + S.z) / 2); CL.step(2); });
+  await capture('lendemain-mairie');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, ag = CL.gens4.liste[0];
+    try {
+      CL.step(60 * 5);
+      log.push(['l\'agent municipal rentre à la mairie', ag.etat === 'dedans' || (ag.etat === 'range' && ag.gestes.actif)]);
+      T.degager();
+      CL.teleporter(-60, 10, -Math.PI / 2); CL.step(60 * 2);
+      log.push(['loin de la place, le tas du matériel est rentré (plus dessiné, plus de boîte)', !CL.matSol.visible]);
+      T.descendre(); CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 2);
+      const R = J.remorque, tr = CL.vehicule('tracteur').p.pos;
+      log.push(['la nuit d\'après : la remorque, vide, et le tracteur rangés sous le hangar ; le domaine est à nous', Q.etape === 'libre' && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
+      // la reprise : le lendemain, au milieu
+      CL.SAUVE.enregistrer(window.MILIEU); CL.SAUVE.fige = true;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  const vieille = await ev(() => window.VIEILLE);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 1000));
+  await ev(PRE4);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, R = J.remorque, marc = CL.gens3.liste[2];
+    try {
+      CL.jouer(); CL.step(60);
+      log.push([`reprise du lendemain : le parvis revenu, le décor rangé, le matériel sur la remorque au bord de l'allée, Marc à côté, le merci déjà parti (objectif : ${T.obj()})`,
+        Q.actif && Q.etape === 'lendemain' && Q.materiel === 'demonte' && Q.merci && F.etat === 'normal' && F.nMeubles === 0 && CL.mRem.materiel.userData.plages.nVu === 16 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && marc.etat === 'dehors' && T.obj().includes('tracteur')]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // une vieille partie : au supplément du jour J ('stats')
+  await ev(P => { CL.SAUVE.enregistrer(P); CL.SAUVE.fige = true; }, vieille);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 1000));
+  await ev(PRE4);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [], T = T4, F = CL.fete;
+    try {
+      CL.jouer(); CL.step(60);
+      log.push([`une vieille partie (le supplément du jour J) : reprise le soir de la fête, la cour rangée, le décor en place (étape ${Q.etape})`, Q.actif && Q.etape === 'soiree' && Q.rangee && F.etat === 'range' && F.nMeubles === 8]);
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 19 * 60 + 40; CL.step(5);
+      CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60);
+      log.push(['la nuit passe : le lendemain, le matériel à rendre et les statistiques', Q.etape === 'lendemain' && Q.materiel === 'demonte' && F.etat === 'normal']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // ce que coûte la veille : la cour rangée et installée, de jour (le scénario portes mesure la cour installée)
+  const mesures = await ev(() => { CL.teleporter(-86, -47, -0.9); CL.step(30); return CL.bench(120); });
+  console.log('le lendemain, la cour revenue : ' + mesures);
 }
 
 if (scenario === 'velo') {
@@ -2740,9 +3079,10 @@ if (scenario === 'portesordi') {
   // 6. les statistiques et le merci
   await etape('statistiques', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc, s = P4.stats;
-    P4.etape = 'stats';
-    pc.ouvrir('caisse');
-    log.push(['le jour des statistiques, le portable s\'ouvre sur Vitisoft, Analyse > Statistiques', pc.ecran === 'bureau' && pc.fenetre === 'vitisoft' && pc.vue === 'statistiques' && !!Q('.vs-menu button.on[data-a="vue:statistiques"]')]);
+    // (les statistiques arrivent le lendemain matin, au bureau du chai : mission4.js, statsPretes)
+    P4.etape = 'lendemain'; P4.range = true;
+    pc.ouvrir(CL.jeu.appliPC()); pc.lancer('vitisoft'); pc.afficher();
+    log.push(['le lendemain, au bureau du chai, le portable s\'ouvre sur Vitisoft, Analyse > Statistiques', pc.ecran === 'bureau' && pc.fenetre === 'vitisoft' && pc.vue === 'statistiques' && !!Q('.vs-menu button.on[data-a="vue:statistiques"]')]);
     const t = PC();
     log.push([`les chiffres : ${s.tickets} tickets, ${s.ca} € TTC, panier moyen ${s.panier} €, ${s.bouteilles} bouteilles, ${s.visiteurs} visiteurs, ${s.invitesVenus} invités venus`, t.includes('Tickets de caisse') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes(String(s.visiteurs)) && t.includes(String(s.invitesVenus))]);
     log.push([`les ventes par familles en barres (${document.querySelectorAll('#pc .po-barre').length}) ; la campagne : envoyés par canal, ouvertures, clics`, document.querySelectorAll('#pc .po-barre').length === Object.keys(s.parFamille).length && ['312', '246', '226', '61 %', '19 %'].every(x => t.includes(x))]);
@@ -2769,7 +3109,7 @@ if (scenario === 'portesordi') {
     pc.voir('clients'); const clients = moy(40, () => pc.afficher());
     P4.etape = 'caisse'; pc.ecran = 'caisse'; const caisse = moy(40, () => pc.afficher());
     const image = moy(2000, () => pc.update(1 / 60));
-    pc.ecran = 'bureau'; P4.etape = 'stats'; pc.afficher();
+    pc.ecran = 'bureau'; P4.etape = 'lendemain'; pc.afficher();
     const f = x => x.toFixed(2).replace('.', ',');
     return [[`redessiner l'écran : caisse ${f(caisse)} ms, Clients / contacts ${f(clients)} ms, statistiques ${f(stats)} ms, Brevo ${f(brevo)} ms ; ouvert sur la caisse, ${f(image * 1000)} µs par image`, Math.max(caisse, clients, stats, brevo) < 12 && image < 0.05]];
   });

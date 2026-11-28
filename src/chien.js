@@ -416,7 +416,7 @@ export class Chien {
     this.force = null; // (essais, captures : une posture imposée)
     // ce qu'il fait (etat), depuis quand, jusqu'à quand ; où il va (cx, cz), à quelle allure, et ensuite (suite, hFin)
     this.etat = 'couche'; this.tEtat = 0; this.duree = 40; this.cible = false; this.cx = 0; this.cz = 0; this.allure = 0; this.suite = null; this.hFin = null; this.hVoulu = null;
-    this.tBloque = 0; this.sansMurs = false; this.dort = false; this.tDort = 8; this.spot = COUCHAGES[0];
+    this.tBloque = 0; this.sansMurs = false; this.dort = false; this.tDort = 8; this.spot = COUCHAGES[0]; this.fete = false;
     this.voulu = true; this.minPrec = NaN; this.vuJoueur = 99; this.tSalut = 0; this.tAboie = 0; this.envieSuivre = 0; this.arretJ = 0;
     this.humeur = 0; this.peur = 0; this.essouffle = 0; this.bond = 0; this.tSon = 0; this.qui = null; this.tPas = 0;
     // l'heure (minutes du jour) ; un point libre trouvé (px, pz) ; une sonde (sx, sz, sOk)
@@ -834,6 +834,15 @@ export class Chien {
   choisir(c) {
     if (!this.voulu) { this.rentrer(); return; }
     const r = this.rnd(), soir = this.m24 >= 1110 || this.m24 < 450, joueur = c.aPied && this.dJ < 9;
+    // les portes ouvertes (mission 4 ; main.js : chien.fete) : il reste hors du passage des visiteurs, sur sa couverture, à
+    // sa gamelle, assis à côté ; il ne suit pas, ne garde pas le portail
+    if (this.fete) {
+      const k = this.rnd();
+      if (k < 0.72) this.coucher(COUCHAGES[0]);
+      else if (k < 0.86) this.aller(GAMELLE.x + 0.02, GAMELLE.z + 0.62, V_PAS, 'boit', PI);
+      else this.faire('assis', 6 + this.rnd() * 8);
+      return;
+    }
     if (joueur && this.envieSuivre > 0 && r < 0.4) { this.envieSuivre = 0; this.suivre(); return; }
     const k = this.rnd(), O = this.c.parvis.ouvriers;
     let nO = 0; for (let i = 0; i < O.length; i++) if (O[i].present) nO++;

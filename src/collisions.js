@@ -38,6 +38,19 @@ export class Collisions {
     b.o = { cx, cz, hw: w / 2, hd: d / 2, co, si };
     return b;
   }
+  // remet une boîte retirée (mission 4 : un objet du parvis du chai, rangé la veille des portes ouvertes, revenu le lendemain)
+  remettre(b) {
+    if (this.boites.includes(b)) return b;
+    this.boites.push(b);
+    for (let ix = Math.floor(b.x0 / CASE); ix <= Math.floor(b.x1 / CASE); ix++)
+      for (let iz = Math.floor(b.z0 / CASE); iz <= Math.floor(b.z1 / CASE); iz++) {
+        const k = this.cle(ix, iz);
+        let l = this.cases.get(k);
+        if (!l) this.cases.set(k, l = []);
+        l.push(b);
+      }
+    return b;
+  }
   // retire une boîte (une voiture garée qu'on vient de prendre, main.js)
   retirer(b) {
     const i = this.boites.indexOf(b);
