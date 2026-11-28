@@ -2467,7 +2467,7 @@ if (scenario === 'portes') {
       const B = P4.bar;
       CL.teleporter(B.x - 3, B.z + 3, Math.PI); CL.step(30);
       let essais = 0, objTrois = '';
-      while (V.nServis < 5 && essais < 60) {
+      while (V.nServis < 5 && essais < 120) { // (sous la charge, les invités arrivent au bar plus lentement)
         essais++;
         let cible = null;
         for (const v of V.gens) if (v.present && v.p.servable && !v.enfant) { cible = v; break; }

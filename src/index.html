@@ -712,8 +712,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #jouer{display:grid;justify-items:center;gap:6px;padding:14px 44px 12px;min-width:min(100%,300px)}
 #jouer small{font:700 12px/1 var(--ui);letter-spacing:.04em;text-transform:none;opacity:.78}
 /* les trois missions, trois jours de la semaine : chacune s'ouvre quand la précédente est gagnée (main.js : missionsAccueil) */
-.missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,560px)}
-.missions li{display:flex}
+ol.missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,560px)}
+ol.missions li{display:flex}
 .mi{position:relative;flex:1;display:grid;grid-template-rows:auto 1fr auto;align-content:start;gap:6px;min-height:118px;padding:10px 10px 11px;
   text-align:left;border:1px solid rgba(255,250,242,.16);border-top:3px solid var(--app);border-radius:14px;background:rgba(20,18,30,.82);
   transition:transform .15s,border-color .15s,background .15s}

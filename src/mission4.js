@@ -192,6 +192,7 @@ export class PortesOuvertes {
     const ticket = { client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
       paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes };
     this.caisse.tickets.push(ticket);
+    this.j.ventes += arrondi(tot / 1.2); this.j.hud?.argent(this.j.ventes); // (les ventes du jour, HT comme celles de la tournée)
     this.caisse.i++;
     if (this.j.visiteurs) this.j.visiteurs.servi(ticket);
     this.signal('ticket');

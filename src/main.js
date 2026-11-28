@@ -427,7 +427,13 @@ const jeu = {
   finVue: false,
   tactile,
   // la carte de fin d'une mission (F : textes.js, FIN ou TRAITEMENT.finCarte), avec la prévente du registre après la 2
-  finDemo() { const h = heureDe(this.minutes); montrerFin(h >= 18 * 60 || h < 5 * 60 ? FIN : { ...FIN, texte: FIN.texteJour }, false); },
+  // (la tournée finie un matin, après une nuit dormie : la journée de traitement commence tout de suite, sans renvoyer
+  // se coucher à 8 h ; les cartes de l'accueil, 8 et 9 décembre, restent justes : continuer, traitementCeMatin)
+  finDemo() {
+    const h = heureDe(this.minutes), matin = h >= 5 * 60 && h < 13 * 60 && jourDe(this.minutes) >= 1;
+    mission.matin = matin;
+    montrerFin(h >= 18 * 60 || h < 5 * 60 ? FIN : { ...FIN, texte: matin ? FIN.texteMatin : FIN.texteJour }, false);
+  },
   // une mission gagnée (sauvegarde.js : on pourra la rejouer depuis le téléphone) ; la mission du moment
   gagner(id) { SAUVE.gagner(id); sauver(); },
   get enCoursId() { return portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'; },
@@ -1636,6 +1642,13 @@ function lendemain() {
   vEnjambeur.p.placer(L.enjambeur.x, L.enjambeur.z, L.enjambeur.h);
   mission2 = true;
 }
+// La tournée finie un matin (après une nuit dormie) : la journée de traitement commence tout de suite, là où l'on est
+function traitementCeMatin() {
+  mission.matin = false; mission.aller('libre');
+  mission.valider(); clients.reprendre();
+  parvis.lendemain();
+  hud.vider(); traitement.demarrer();
+}
 // Après la journée de traitement (mission2.js : dodo), le réveil se fait le jeudi (Teddy, 24/11/2026) : les véhicules à
 // leur place, vides ; la remorque de palox du Clos 2025 au domaine ; la mission 3 commence (mission3.js)
 function surlendemain() {
@@ -1688,6 +1701,7 @@ function dormir() {
         const jour = Math.floor(jeu.minutes / 1440), h = jeu.minutes - jour * 1440;
         jeu.minutes = (h >= 420 ? jour + 1 : jour) * 1440 + 420;
         horloge(0);
+        if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
         joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; // sorti dans la cour (dos au mur, la caméra y entrerait)
         if (mission.etape === 'dodo') lendemain();
         else if (traitement.etape === 'dodo') surlendemain();
@@ -1824,7 +1838,7 @@ function miseAJour(dt) {
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
   restos.update(dt); // les restaurateurs du coin : relances, signatures, notifications (jamais par-dessus une mission)
   // la ligne d'habillage tourne dès que les premiers palox sont rentrés (mission 3) ; le chariot, dessiné de près
-  if (monde.ligne && !isoles) monde.ligne.maj(dtm, habillage.decharge || (!!dech && dech.avancement > 0.15), camera.position.x, camera.position.z);
+  if (monde.ligne && !isoles) monde.ligne.maj(dtm, (habillage.attendNuit && ouvert(jeu.minutes, 'imprimerie')) || (!!dech && !dech.fini && dech.avancement > 0.15), camera.position.x, camera.position.z); // (l'habillage fini, la nuit : elle s'arrête)
   voirChariot(mChariot, camera.position.x, camera.position.z);
   voirChariot(mTP, camera.position.x, camera.position.z);
   // la barre d'état du téléphone : sans réseau en bas des Grands Champs (mission 2)
@@ -2147,7 +2161,7 @@ function reprendrePartie(P) {
   hud.banniere(MISSIONS.reprise, MISSIONS.enCours[libelle(P)], 3);
 }
 // ce qu'on dit de la partie enregistrée (à l'accueil, à la reprise) : la mission, ou rentrer dormir, ou tout est gagné
-const libelle = P => (P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
+const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo1' : P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
   : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission);
 // Les missions de l'accueil (Teddy, 25/11/2026 : « les niveaux ne sont pas accessibles dès le début ») : la 1 toujours ;
 // chacune des suivantes quand la précédente est gagnée (ou elle-même déjà gagnée). Le grand bouton : « Continuer » la
@@ -2188,7 +2202,10 @@ $('jouer').addEventListener('click', () => lancer(SAUVE.partie?.etat ? 'reprendr
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) lancer(b.dataset.m); });
 $('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
-$('continuer').addEventListener('click', () => { $('fin').hidden = true; jeu.finVue = false; ctrl.actions.length = 0; });
+$('continuer').addEventListener('click', () => {
+  $('fin').hidden = true; jeu.finVue = false; ctrl.actions.length = 0;
+  if (mission.etape === 'dodo' && mission.matin) traitementCeMatin();
+});
 
 document.addEventListener('gesturestart', e => e.preventDefault());
 requestAnimationFrame(boucle);

@@ -472,11 +472,14 @@ export const FIN = {
   titre: 'C\'est ça, Tournée générale.',
   texte: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. Il est tard : rentrez dormir, la journée de traitement vous attend au réveil.',
   // (la tournée finie en journée, le lendemain matin d'une nuit dormie : main.js finDemo)
+  // (la tournée finie un matin, après une nuit : la journée de traitement commence tout de suite ; main.js finDemo)
+  texteMatin: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. La tournée a pris la soirée et la matinée : la journée de traitement commence ce matin, Claire vous écrit.',
   texteJour: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. La journée de traitement, c\'est demain : rentrez dormir, elle vous attend au réveil.',
   h: 'La suite',
   suite: [
     'Mission 2 : la journée de traitement, avec le Registre phyto',
     'Mission 3 : l\'habillage, avec Viticode et ses QR codes nutritionnels',
+    'Mission 4 : les portes ouvertes, avec Vitisoft, Brevo et la caisse',
     'Dans le jeu complet : le DAE du transporteur, sur GAMMA 2, avec Vitisoft',
   ],
   bouton: 'Continuer',
@@ -629,7 +632,7 @@ export const TRAITEMENT = {
       'En cas de contrôle : PDF, format officiel et fiche Stat\'Phyto',
       'Sur téléphone, tablette et ordinateur, avec le même compte',
     ],
-    bouton: 'Continuer la balade',
+    bouton: 'Continuer',
   },
 };
 
@@ -855,7 +858,7 @@ export const HABILLAGE = {
       'La fiche en 24 langues européennes, sans données collectées sur les consommateurs',
     ],
     cta: 'Créer mes QR codes sur viticode.fr', url: 'https://viticode.fr/',
-    bouton: 'Continuer la balade',
+    bouton: 'Continuer',
   },
 };
 // L'énergie de la fiche (pour 100 ml) : l'alcool (degré x 0,789 g/ml) et les glucides, coefficients de l'annexe XIV
@@ -1216,7 +1219,7 @@ export const MISSIONS = {
   note: 'La partie s\'enregistre toute seule sur cet appareil. À l\'accueil, « Continuer » la reprend, au domaine.',
   confirme: t => `Rejouer « ${t} » ? La partie en cours sera remplacée ; les missions gagnées le restent.`,
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
-  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les quatre missions gagnées : le domaine est à vous' },
+  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les quatre missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
 };
 
