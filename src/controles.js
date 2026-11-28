@@ -124,7 +124,13 @@ export class Controles {
       if (DIR[e.code]) { this.touches.add(DIR[e.code]); e.preventDefault(); }
       else if (e.key === 'Shift') this.clav.courir = true;
       else if (e.code === 'Space') { this.clav.fm = true; e.preventDefault(); }
-      else if (!e.repeat && (k === 'e' || e.key === 'Enter')) this.actions.push('agir');
+      else if (!e.repeat && (k === 'e' || e.key === 'Enter')) {
+        // la carte de fin (index.html, #fin) : E ou Entrée valent « Continuer », comme partout ailleurs « agir » (sauf
+        // Entrée sur un autre bouton ou un lien qui a le focus : le navigateur s'en charge)
+        const c = document.getElementById('continuer'), f = document.activeElement;
+        if (c && c.offsetParent) { if (!(e.key === 'Enter' && f && f !== c && /^(BUTTON|A)$/.test(f.tagName))) { e.preventDefault(); c.click(); } }
+        else this.actions.push('agir');
+      }
       else if (!e.repeat && k === 't') this.actions.push('tel');
       else if (!e.repeat && k === 'm') this.actions.push('son');
       else if (!e.repeat && e.code === 'KeyR') this.actions.push('radio');

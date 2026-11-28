@@ -124,7 +124,8 @@ export class PC {
     this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
-  fermer() { this.ouvert = false; this.el.hidden = true; }
+  // (le message du bas oublié : caché puis montré, son animation repartait, et l'on relisait au retour le dernier message)
+  fermer() { this.ouvert = false; this.el.hidden = true; this.elToast.classList.remove('vu'); }
   // un écran de l'appli app a changé (telephone.js : rafraichir ; le bulletin du labo, le réseau revenu) : redessiné s'il
   // est devant
   rafraichir(app) { if (this.ouvert && NAVIGATEUR.includes(this.fenetre) && this.ecrans[this.fenetre].startsWith(app)) this.afficher(); }

@@ -149,14 +149,20 @@ export class Hud {
     const el = document.createElement('span');
     el.className = 'etiquette ' + (classe || ''); el.textContent = texte; el.hidden = true;
     $('etiquettes').appendChild(el);
-    const o = { el, vu: false, x: 0, y: 0, z: 0, t: 0, sx: -1e9, sy: -1e9 };
+    // borne : une étiquette qu'on touche (action) ou qui guide (cible) reste dans l'écran, même quand son objet en sort
+    // par le bord (une bulle, non : elle suit qui parle) ; w, hh : sa taille, mesurée quand son texte change
+    const o = { el, vu: false, x: 0, y: 0, z: 0, t: 0, sx: -1e9, sy: -1e9, borne: classe === 'action' || classe === 'cible', w: 0, hh: 0, lg: -1, txt: null };
     this.etiquettes.push(o);
     return o;
   }
   placer(o, x, y, z, vu) { o.x = x; o.y = y; o.z = z; o.vu = vu; }
-  // une étiquette d'action (elle se touche, ou touche E au clavier), et son texte
+  // une étiquette d'action (elle se touche, ou touche E au clavier : la touche dessinée au bout), et son texte
   action(texte) { const o = this.etiquette('', 'action'); this.libeller(o, texte); return o; }
-  libeller(o, texte) { const t = this.tactile ? texte : texte + ' (E)'; if (o.el.textContent !== t) o.el.textContent = t; }
+  libeller(o, texte) {
+    if (o.txt === texte) return;
+    o.txt = texte; o.el.textContent = texte;
+    if (!this.tactile) { const k = document.createElement('kbd'); k.textContent = 'E'; o.el.appendChild(k); }
+  }
   // une bulle qui parle (passant, automobiliste, celui qui trinque), montrée duree secondes
   bulle(o, texte, duree) { o.el.textContent = texte; o.t = duree; o.vu = true; }
 
@@ -179,11 +185,22 @@ export class Hud {
       if (vis) {
         v3.set(o.x, o.y, o.z).project(camera);
         vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
-        // n'écrit dans la page que si l'étiquette a bougé d'au moins un demi-pixel
-        const sx = Math.round((v3.x + 1) / 2 * w * 2) / 2, sy = Math.round((1 - v3.y) / 2 * h * 2) / 2;
-        if (vis && (sx !== o.sx || sy !== o.sy)) { o.sx = sx; o.sy = sy; o.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`; }
       }
       if (o.el.hidden === vis) o.el.hidden = !vis;
+      if (!vis) continue;
+      let sx = (v3.x + 1) / 2 * w, sy = (1 - v3.y) / 2 * h;
+      if (o.borne) {
+        // gardée dans l'écran, à 10 px du bord (elle était coupée quand l'objet sortait par le côté) ; sa taille relue
+        // seulement quand son texte change (une seule mise en page)
+        const lg = o.el.textContent.length;
+        if (lg !== o.lg || !o.w) { o.lg = lg; o.w = o.el.offsetWidth; o.hh = o.el.offsetHeight; }
+        const m = o.w / 2 + 10;
+        sx = m * 2 < w ? Math.min(Math.max(sx, m), w - m) : w / 2;
+        sy = Math.min(Math.max(sy, o.hh + 10), h - 10);
+      }
+      // n'écrit dans la page que si l'étiquette a bougé d'au moins un demi-pixel
+      sx = Math.round(sx * 2) / 2; sy = Math.round(sy * 2) / 2;
+      if (sx !== o.sx || sy !== o.sy) { o.sx = sx; o.sy = sy; o.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`; }
     }
   }
 }
