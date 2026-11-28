@@ -1101,3 +1101,42 @@ Fichier 677 / 514 Ko (192 / 159 Ko compressé). Géométrie en mémoire graphiqu
 **La vie du monde** : le bourg dort la nuit (passants et attablés à leurs heures, la rumeur de la place avec eux, les conducteurs qui s'en vont) ; un calendrier (outils.js : dimanches, Noël et le jour de l'An fériés, vacances scolaires de Noël du 19 décembre au 4 janvier d'après service-public.gouv.fr ; l'école, Solumatic, la tonnellerie, le parvis, l'enfant à vélo le suivent) ; une chouette hulotte la nuit au lieu des grillons (pas de grillons en décembre) ; « À repasser voir » qui sonne au bon moment ; des répliques qui suivent l'heure et l'état ; les chaises du bar.
 
 **Bancs** : `fermeture` sautait une nuit de trop (il posait encore l'heure au jour d'avant le changement de date de la mission 3) : corrigé.
+
+## 28/11/2026 · Retours de Teddy (40) : le grand tour design
+
+**Demande** : « Tu vas aussi faire un grand tour design ++ : tes agents designers et UX + rendu 3D lisseur et optimiseur de jeu. Les personnages, démarche, style des voitures et textures doivent être passés en revue afin de coller au maximum à la réalité. On repasse en mode détail à partir de là afin d'avoir un rendu le plus fidèle, mais utilisable sur un navigateur. »
+
+**Organisation** : six agents en parallèle dans des copies du dépôt (interface, personnages, démarche, véhicules, rendu et textures, optimisation). La session a été coupée par la limite d'usage pendant leur travail ; la suivante a retrouvé ce que chacun avait laissé (non commité, parfois au milieu d'une modification) et l'a fait reprendre et finir par un nouvel agent, puis a tout fusionné branche par branche, chaque fusion regardée sur les captures avant/après.
+
+**L'interface** : contrastes AA des applis, une seule consigne du jeu à la fois, les étiquettes gardées dans l'écran, le HUD effacé derrière le portable, la radio et les sous-titres lisibles sur téléphone, le message du téléphone sur plusieurs lignes, la carte de fin qui tient sur un téléphone (« Continuer » toujours à portée), boutons qui s'enfoncent, moins d'animations.
+
+**Les personnages** (perso.js, atlas.js) : la tête aux mesures réelles (16 x 20 x 23,5 cm ; avant trop large et trop longue, le menton fuyant, le crâne en pointe) ; des traits propres à chacun (avant, tout le monde avait le même visage) ; un visage d'aîné (rides, patte-d'oie, sillons, taches) et un visage d'enfant (les garçons avaient le sillon nez-bouche des hommes) ; l'atlas passe à 1024 x 768 ; la lisière des cheveux, l'afro sans trou au front ; le bonnet ne cache plus les yeux ; le tablier à bavette ; pantalons, chaussures et lacets. +4,9 % de triangles par personnage (4 065 → 4 265 en moyenne), le même appel de dessin.
+
+**La démarche** (anim.js, pieton.js ; Teddy, plus tôt : « on dirait un robot ») : les pieds posés ne glissent plus (s'arrêter : 77 cm de glisse → 4 cm ; un demi-tour : 139 → 21 cm ; plus de pied sous le sol) ; la foulée et la cadence d'après la jambe ; le balancier des bras ramené à ce qu'il est (41° → 11° devant) ; on tourne sur la plante ; en courant, le pied remonte vers la fesse.
+
+**Les véhicules** (engins.js) : cinq silhouettes de voitures aux cotes réelles (citadine, berline, break, fourgonnette, SUV ; aucune reconnaissable), de vrais pneus et des jantes, des plaques fictives, le tracteur vigneron étroit ; le porteur, la remorque, le chariot élévateur ; un peu de terre sur l'enjambeur. Mêmes appels de dessin ; 3 à 7 % de triangles en plus selon l'endroit.
+
+**Le rendu et les textures** (modeles.js, monde.js, main.js, qualite.js) : la lumière suit l'heure (avant, il faisait coucher de soleil toute la journée ; maintenant un jour clair de décembre de 10 h 30 à 14 h 30, doré le matin et en fin d'après-midi : en Anjou, le 8 décembre, le soleil se lève vers 8 h 30 et se couche vers 17 h) ; la nuit, des flaques de lumière sous les réverbères ; le tuffeau, l'ardoise d'Angers, la vieille chaussée, les champs de décembre ; plus de scintillement au loin ; la ligne nette vue au château (la bascule vers la version lointaine) a disparu ; le terrain lissé ; le MSAA sur téléphone (environ 0,8 ms de carte graphique de plus, sauf sur un appareil modeste).
+
+**Reste à décider** : les vignes gardent leurs feuilles d'automne en décembre ; l'asphalte de la départementale très sombre à midi ; les ombres (acné, bords en escalier) ; un os d'orteil (la pointe de la chaussure entre de 4 à 5 cm dans le sol au décollage).
+
+**Vérifié** : `npm run verifie` (vingt-sept bancs) vert ; captures avant/après regardées pour chaque part.
+
+## 28/11/2026 · Relecture de la mission 4 de A à Z
+
+**Pourquoi** : la demande du lot 38 (« tu te mets à la place du joueur », « que le joueur aime recommencer la mission et utiliser la caisse de Vitisoft »). Un agent a joué toute la mission par les bancs et relevé 19 constats vérifiés ; un autre les a corrigés.
+
+**Corrigé** :
+- Rejouer la caisse : une fois la mission gagnée, « Rejouer la caisse » sous la carte 4 de l'accueil et dans l'app Missions, avec le meilleur service ; le jour J à 10 h, tout installé, un nouveau tirage (avant, il fallait refaire 30 à 45 minutes de mission pour revoir la caisse).
+- Les statistiques ne lisent que les tickets : ceux de Marc comptent (« dont N par Marc ») ; plus de « Visiteurs 64 » ni d'« Invités venus 41 » (aucune source ne dit que Vitisoft compte les visiteurs) ; le merci va aux clients passés en caisse dont on a l'adresse e-mail.
+- Le SMS porte la mention sanitaire (2 SMS par contact, calculés d'après l'alphabet des SMS ; « de Noël » retiré, le « ë » en faisait 4).
+- Pas de lit le jour J avant 21 h, ni la veille tant que la cour n'est pas prête (dormir déplaçait la fête au dimanche) ; sur la piste, « Danser » passe avant « Rentrer dormir ».
+- « Ventes du jour HT », le HT produit par produit (le jus de raisin et le confit à 5,5 %).
+- Au comptoir, la fiche du client (carte de fidélité, club, nouveau client) ; « Ticket N° TK-0001 » au lieu de « Facture N° 1 ».
+- Marc tutoie le joueur partout (missions 3 et 4) ; il parle après l'annonce du jour ; la phrase du véhicule aussi.
+- Gilles, Hugues Ravenel et Clémence, qui avaient promis de venir goûter, viennent l'après-midi ; personne au buffet avant les plateaux ; « la visite du chai », jamais faite, n'est plus promise ; la veille, Marc presse le pas une fois la part du joueur faite.
+- Des textes : « Commande de la Cave du Pressoir », l'objectif des flyers au château, « Merci d'être passée », « La veille des portes ouvertes » au lieu d'« une semaine plus tard », « Belle fête » entendu le lundi.
+
+**Choix faits à la place de Teddy, à valider** : les heures des invités et leurs répliques ; un ticket de Marc toutes les 25 minutes ; les adresses e-mail des dix clients (deux n'en ont pas) ; « TK-0001 » ; le SMS sans « de Noël » ; les taux de TVA ; pas de lit le jour J, même à 7 h.
+
+**Vérifié** : banc `rejouercaisse` ajouté (vingt-sept bancs) ; `portes`, `portesordi` (ordinateur et téléphone), `livraisons`, `lendemain`, `soiree`, `visiteurs`, `habillage` (aucune réplique de Marc ne vouvoie) mis à jour et verts.
