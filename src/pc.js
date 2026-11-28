@@ -270,7 +270,7 @@ export class PC {
   // le tableau de bord : les tuiles des captures (date, heure, compteurs), des raccourcis, le chiffre d'affaires
   accueil(m) {
     const d = dateJeu(this.jour, 'tuile'), retard = m.retardataire.statut === 'saisi' ? 0 : 1;
-    const faites = m.clients.filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
+    const faites = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
     return `<div class="vs-tuiles">
       <div class="vs-tu orange date"><span>${d.jour}</span><b>${d.n}</b><span>${d.mois}</span></div>
       <div class="vs-tu orange heure"><b class="pc-heure">${this.jeu.heureTxt}</b></div>
@@ -299,8 +299,8 @@ export class PC {
       : `<span>${esc(V.chequeAttendu)}</span>`;
     const ligne = (n, d, nom, ttc, ech, du, etat, cl = '') => `<tr${cl}><td data-l="Facture"><b>${n}</b></td><td data-l="Date">${d}</td><td data-l="Client">${esc(nom)}</td>
       <td data-l="Montant TTC" class="n">${eur(ttc)}</td><td data-l="Échéance">${ech}</td><td data-l="Reste dû" class="n">${eur(du)}</td><td data-l="État" class="a">${etat}</td></tr>`;
-    const neuves = m.clients.filter(c => ['facturee', 'transmise'].includes(c.statut)).reverse()
-      .map(c => ligne(c.facture, dateJeu(this.jour, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(this.jour + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'));
+    const neuves = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).reverse()
+      .map(c => { const d = c.jourF ?? this.jour; return ligne(c.facture, dateJeu(d, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(d + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'); });
     const retard = ligne(r.facture, V.retardDate, r.nom, r.ttc, V.retardEcheance, saisi ? 0 : r.ttc, act, saisi ? '' : ' class="retard"');
     const anciennes = V.anciennes.map(([n, d, nom, ttc]) => ligne(n, d, nom, ttc, d, 0, 'Réglée'));
     return `<table class="vs-grille"><caption>Liste des factures / Règlements</caption>
@@ -321,7 +321,7 @@ export class PC {
   }
   // Liste des commandes / BL : les commandes arrivées du bureau, seulement celles que le client a signées en ligne
   commandes(m) {
-    const arrivees = m.clients.filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
+    const arrivees = [...m.clients, ...m.anciens].filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
     const restos = this.jeu.restos ? this.jeu.restos.pourVitisoft() : []; // les commandes signées des restaurateurs du coin
     if (!arrivees.length && !restos.length) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
     const total = arrivees.reduce((s, c) => s + m.htClient(c), 0) + restos.reduce((s, c) => s + c.ht, 0), transmises = arrivees.filter(c => c.statut === 'transmise').length;

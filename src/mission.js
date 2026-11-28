@@ -67,7 +67,7 @@ export class Mission {
     this.introDite = false; this.dec = 0;
     this.resume = NOTIFS.matin; // ce que le bureau dit de la journée (Ma journée) : le matin du jour 0, puis au réveil
     // un autre jour de livraisons (mission 4 : ouvrirJour ; journees.js) : ses arrêts, ses commandes ; null : la tournée
-    this.jour = null; this.ordre = ORDRE; this.livraisons = LIVRAISONS;
+    this.jour = null; this.ordre = ORDRE; this.livraisons = LIVRAISONS; this.anciens = []; // (anciens : les commandes de la tournée, un autre jour)
   }
   client(id) { for (const c of this.clients) if (c.id === id) return c; return null; }
   compter(statut) { let n = 0; for (const c of this.clients) if (c.statut === statut) n++; return n; }
@@ -184,6 +184,8 @@ export class Mission {
   // livraison) ; J : { jour, clients, objectif(m), apres(client, fini), fin() }. main.js refait la palette.
   ouvrirJour(J) {
     this.valider();
+    // (les commandes de la tournée restent dans Vitisoft : ses factures, ses commandes ; pc.js lit anciens avec clients)
+    if (!this.jour) this.anciens = this.clients.map(c => ({ ...c, jourF: 0 }));
     this.jour = J;
     this.clients = J.clients.map(c => ({ ...c, statut: c.statut || 'a_traiter', cartons: c.statut === 'signee' ? c.demande : 0, tSign: 0, tRep: 0, veh: null }));
     this.ordre = this.livraisons = this.clients.map(c => c.id);
