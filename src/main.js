@@ -2059,9 +2059,9 @@ function avantRendu(ego) {
 // Le reste à l'identique ; une classe qui a sa propre mise à jour (SkinnedMesh : bindMatrixInverse) la garde. Matrices
 // recalculées par image : au bourg 2 250 -> 1 310, sur la place 2 250 -> 1 360, au domaine 2 270 -> 680, au château
 // 3 140 -> 1 220.
-// Un personnage hors du champ de la caméra et à plus de 32 m (sans ombre portée) n'a pas besoin de ses os : ni recalculés
-// ici, ni posés par pieton.js (lod.js : horsVue ; il est reposé d'un coup, comme placé, en revenant dans le champ, 2 m avant
-// le bord de l'image). Au volant d'un véhicule (son parent bouge), il suit toujours.
+// Un personnage hors du champ de la caméra et à plus de 32 m (sans ombre portée) n'a pas besoin de ses os : ils ne sont pas
+// recalculés ici (lod.js : horsVue ; il est toujours posé, ses os repartent de sa pose du moment en revenant dans le champ,
+// 2 m avant le bord de l'image). Au volant d'un véhicule (son parent bouge), il suit toujours.
 {
   const MAJ0 = THREE.Object3D.prototype.updateMatrixWorld;
   const descendre = (o, force) => {
@@ -2076,7 +2076,7 @@ function avantRendu(ego) {
   // ce qui forçait tout ce qu'elle contient (le décor figé compris, et les personnages hors du champ : horsVue n'agissait
   // jamais) à refaire sa matrice du monde. Avec horsVue (28/11/2026, palier haut), multiplications de matrices par image,
   // rendu compris : au domaine 1 560 -> 950, sur la place 2 680 -> 1 920, au bourg 3 190 -> 2 600, à l'école 3 010 -> 2 280,
-  // au château 2 820 -> 2 570, la cour des portes ouvertes 2 560 -> 1 940 ; de 3 à 19 personnages de moins à poser.
+  // au château 2 820 -> 2 570, la cour des portes ouvertes 2 560 -> 1 940.
   scene.matrixAutoUpdate = false;
   scene.updateMatrixWorld = function (force) {
     lod.maj(hauteurE * paliers.ratio, paliers.q); // (la caméra de l'image, avant les personnages et les détails : lod.js)
@@ -2424,9 +2424,6 @@ window.CL = {
   photo(px, py, pz, tx, ty, tz) { camLibre = px !== undefined; if (camLibre) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); } },
   step(n = 60, dt = 1 / 60) {
     paliers.pret = true; // essais : on n'attend pas la compilation en tâche de fond
-    // (sans rendu entre deux pas, un personnage hors du champ au dernier rendu resterait sans pose : lod.js, horsVue ; les
-    // bancs le veulent posé, comme avant)
-    for (const o of scene.children) if (o.horsVue) o.horsVue = false;
     for (let i = 0; i < n; i++) { temps += dt; miseAJour(dt); particules.maj(dt); hud.update(dt, camera, largeur, hauteurE); }
     avantRendu(jeu.auVolant ? tr.pos : joueur.pos);
   },

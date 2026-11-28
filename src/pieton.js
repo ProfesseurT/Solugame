@@ -33,7 +33,6 @@ export class Pieton {
     this.hv = 0; this.vr = 0; this.om = 0; this.acc = 0;
     this.choc = 0; this.saut = 0; this.sautT = 0; this.sx = 0; this.sz = 0; this.atterri = 0;
     this.conduite = false; this.maj = false; this.salutAvant = false;
-    this.dtPose = -1;        // le temps passé sans pose, hors du champ de la caméra et loin (main.js, lod.js : horsVue) ; -1 : jamais posé
     // ce que les autres modules posent sur un personnage (anim.js les lit à chaque image) : tous déclarés ici, dans cet
     // ordre, pour que tous les personnages aient la même forme. Une propriété ajoutée plus tard donne une autre forme à
     // l'objet ; au-delà de quatre formes, V8 lit chaque nombre à virgule par un accès générique, qui le met en boîte : des
@@ -129,13 +128,7 @@ export class Pieton {
     }
     this.maj = false;
     this.conduite = this.assis && !!g.parent && !g.parent.isScene;
-    // hors du champ et loin (ni vu ni son ombre) : la pose attend (lod.js). Revenu dans le champ, 2 m avant le bord de
-    // l'image, il est reposé d'un coup, comme placé (placer : les pieds où la pose les veut, sur le sol où il est maintenant,
-    // les lissages au bout). Posé au moins une fois (créé hors du champ, il n'entre pas dans l'image dans sa pose de
-    // construction).
-    if (g.horsVue && this.dtPose >= 0) { this.dtPose += dt; return; }
-    this.anim.poser(this.dtPose > 0 ? 0 : dt, this, t);
-    this.dtPose = 0;
+    this.anim.poser(dt, this, t);
   }
   // Assis au volant d'une voiture (son poste a un plafond), à sa place : on mesure la tête (chapeau compris) dans la pose
   // de conduite, et l'on s'enfonce dans le siège de ce qu'il faut pour qu'elle passe sous le toit, avec une marge pour
