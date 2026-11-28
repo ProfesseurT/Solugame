@@ -3421,6 +3421,47 @@ if (scenario === 'solumatic') {
   ok(!r.dedans && !r.isoles && r.toit, `on ressort même fermé : dehors, les objets du dehors revenus (${r.n} objets)`);
 }
 
+if (scenario === 'design') {
+  // les écrans du jeu, aux mêmes moments d'un essai à l'autre (le tour design : captures avant et après) : le HUD à pied et
+  // au volant, la bannière avec un sous-titre, le téléphone et chacune de ses applis, le portable du bureau du chai et
+  // Vitisoft, le bon de livraison, la carte de fin, la nuit ; mission 2 et 3 : le registre et Viticode au téléphone
+  const pas = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => 'interrompu : ' + e.message); if (r) ok(false, nom + ' ' + r); else await capture('d-' + nom); };
+  await ev(() => { CL.jouer(); CL.step(240); });
+  await pas('hud-pied', () => { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.6, p.z + 1.5, -1.2); CL.step(30); });
+  await pas('hud-parle', () => { const H = CL.jeu.hud; H.dire([{ qui: 'Marc', txt: 'Les commandes de Noël sont dans le bureau. Appelle d\'abord la Cave des Arches.' }]); H.banniere('Nouvelle tâche', 'Rappeler la Cave des Arches'); CL.step(20); });
+  await pas('tel-accueil', () => { CL.jeu.hud.vider(); CL.step(400); CL.jeu.tel.ouvrir('accueil'); CL.step(5); });
+  for (const app of ['bureau', 'missions', 'reglages', 'messages', 'phyto', 'viticode']) await pas('tel-' + app, a => { CL.jeu.tel.ouvrir(a); CL.step(5); }, app);
+  await pas('tel-commande', () => { const T = CL.jeu.tel; T.ouvrir('bureau'); document.querySelector('#app [data-a="rappel:cave"]')?.click(); CL.step(900); });
+  await pas('tel-commande-refus', () => { const q = s => document.querySelector('#app ' + s); q('[data-a="qte:1"]').click(); q('[data-a="signer"]').click(); CL.step(3); });
+  await pas('tel-tournee', () => { const T = CL.jeu.tel, m = CL.mission; for (const id of ['cave', 'bar', 'treille']) { m.client(id).statut = 'signee'; } T.ouvrir('tournee'); CL.step(5); });
+  await pas('hud-volant', () => { CL.jeu.tel.fermer(); const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.4, p.z, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.teleporter(-30, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(60); CL.ctrl.ky = 0; CL.jeu.basculerRadio(); CL.jeu.basculerRadio(); CL.step(2); });
+  await pas('pc-bureau', () => {
+    const J = CL.jeu, BU = J.lieux.bureau;
+    if (J.auVolant) { CL.tr.v = 0; CL.teleporter(-81.4, -59.4, Math.PI); CL.step(5); CL.agir(); CL.finirGeste(); }
+    J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+    J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+    if (!J.pc.ouvert) return 'pas assis au portable';
+  });
+  await pas('pc-vitisoft', () => { document.querySelector('#pc [data-a="lancer:vitisoft"]').click(); CL.step(2); });
+  await pas('pc-factures', () => { document.querySelector('#pc [data-a="vue:factures"]').click(); CL.step(2); });
+  await pas('pc-reglement', () => { document.querySelector('#pc [data-a="ouvrirReg"]')?.click(); CL.step(2); });
+  await pas('pc-navigateur', () => { document.querySelector('#pc [data-a="lancer:bureau"]').click(); CL.step(2); });
+  await pas('fin', () => { document.querySelector('#pc [data-a="quitter"]')?.click(); CL.step(30); CL.jeu.finDemo(); CL.step(5); });
+  await pas('nuit', () => { document.querySelector('#continuer').click(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 22 * 60; CL.finirGeste(); CL.teleporter(-93, -50, 0.6); CL.step(120); });
+  await pas('tel-phyto-saisie', () => {
+    const J = CL.jeu, T = CL.traitement, tel = J.tel;
+    CL.versMission2(); CL.step(300); tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(30);
+    const p = T.parcelles.find(x => x.id === 'perrieres'); T.prete = true; T.etape = 'traiter'; p.traitee = true; T.notifier('phyto'); CL.step(15);
+    tel.ouvrir('phyto'); document.querySelector('#app [data-a="rp-nouveau"]').click(); CL.step(2);
+  });
+  await pas('hud-m2', () => { CL.jeu.tel.fermer(); CL.step(30); });
+  await pas('tel-vcfiche', () => {
+    const J = CL.jeu, H = CL.habillage, tel = J.tel;
+    CL.versMission3(); CL.step(300); H.messageLu(); H.echantillon = 'depose'; H.bulletin = true; CL.step(5);
+    tel.ouvrir('viticode'); document.querySelector('#app [data-a="vc-fiche"]').click(); CL.step(2);
+  });
+}
+
 if (scenario === 'photo') {
   await ev(() => { CL.jouer(); CL.step(30); });
   const vues = {
