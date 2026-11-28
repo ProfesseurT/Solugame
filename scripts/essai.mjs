@@ -1514,7 +1514,7 @@ if (scenario === 'fermeture') {
       CL.teleporter(J.carton.x - 1.0, J.carton.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(5);
       log.push(['l\'échantillon pris au chai', H.echantillon === 'pris']);
       // 18 h 40 : le labo est fermé
-      B.heure(3, 18, 40); CL.step(5);
+      B.heure(2, 18, 40); CL.step(5);
       CL.remonter('van'); { const a = L.arrets.labo; CL.teleporter(a.x - 3, a.z, Math.PI / 2); CL.step(40); }
       log.push([`18 h 40, au labo : « ${dit()} » ; Hélène est rentrée, l'échantillon reste dans la poche`, dit().includes('Le labo d\'œnologie est fermé à cette heure-ci. J\'y retourne demain matin.') && oeno.etat === 'dedans' && H.echantillon === 'pris' && !J.gestes.actif]);
       log.push([`l'objectif : « ${obj()} », la balise sur la maison`, obj().startsWith('Il fait nuit : le labo d\'œnologie est fermé. Rentrez dormir') && H.cible === L.maison]);
@@ -1529,7 +1529,7 @@ if (scenario === 'fermeture') {
       for (let i = 0; i < 8; i++) H.valeur('glucides', 1); for (let i = 0; i < 2; i++) H.valeur('sucres', 1);
       H.calculer(); H.publier(); H.telecharger();
       log.push(['le bulletin arrivé, la fiche publiée', H.bulletin && H.publiee && H.telecharge]);
-      B.heure(4, 19, 40); CL.step(10);
+      B.heure(3, 19, 40); CL.step(10);
       H.envoyer(); CL.step(60 * 8);
       log.push(['19 h 40 : le QR code envoyé, le BAT n\'arrive pas la nuit ; Marc et Julien rentrés', H.envoye && H.bat === 'aucun' && marc.etat === 'dedans' && !marc.p.m.groupe.visible && julien.etat === 'dedans']);
       log.push([`l'objectif : « ${obj()} »`, obj().startsWith('Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler') && H.cible === L.maison]);
