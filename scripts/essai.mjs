@@ -3301,7 +3301,7 @@ if (scenario === 'portesordi') {
     log.push(['le SMS : la date, STOP, Envoyer mis en évidence', PC().includes('STOP') && PC().includes(pc.dateJ) && GUIDE().join() === 'bv-sms']);
     // (la mention sanitaire, comme dans l'email et la lettre ; plus de 160 caractères en alphabet GSM : 2 SMS par contact,
     // au compteur et dans la consigne)
-    log.push([`le SMS : la mention sanitaire, ${Q('.bv-car')?.textContent}, la consigne le dit`, Q('.bv-bulle')?.textContent.includes('L\'abus d\'alcool est dangereux pour la santé') && /\d+ caractères · 2 SMS/.test(Q('.bv-car')?.textContent || '') && PC().includes('2 SMS par contact')]);
+    log.push([`le SMS : la mention sanitaire, ${Q('.bv-car')?.textContent}, la consigne le dit`, Q('.bv-bulle')?.textContent.includes('L\'abus d\'alcool est dangereux pour la santé') && /\d+ caractères · 2 SMS/.test(Q('.bv-car')?.textContent || '') && PC().includes('2 SMS par contact') && PC().includes('246 contacts avec un numéro de mobile (492 SMS)')]);
     CLIC('[data-a="bv-sms"]');
     log.push(['SMS envoyé ; la consigne renvoie à Vitisoft pour le courrier, sa fenêtre mise en évidence dans la barre', P4.campagne.sms && Q('.bv-consigne').textContent.includes('courrier') && GUIDE().join() === 'tache:vitisoft']);
     CLIC('[data-a="bv-onglet:email"]');

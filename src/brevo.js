@@ -48,7 +48,7 @@ export class Brevo {
       case 'bv-onglet': this.onglet = x; this.vu(); return;
       case 'bv-contact': this.k = (this.k + 1) % O.contacts.filter(c => c.email).length; return;
       case 'bv-email': if (P4.envoyerEmail()) { son.jouer('envoye'); this.pc.toast(O.brevo.emailParti(P.selection.email)); } return;
-      case 'bv-sms': if (P4.envoyerSms()) { son.jouer('envoye'); this.pc.toast(O.brevo.smsParti(P.selection.sms)); } return;
+      case 'bv-sms': if (P4.envoyerSms()) { son.jouer('envoye'); this.pc.toast(O.brevo.smsParti(P.selection.sms, nSms(this.perso(P.sms, '')))); } return;
       case 'bv-relances':
         if (!P4.campagne.email) { son.jouer('erreur'); this.pc.toast(O.brevo.relancesSansEmail); return; }
         if (P4.activerRelances()) { son.jouer('succes'); this.pc.toast(O.brevo.relancesActives); } return;
@@ -101,11 +101,11 @@ export class Brevo {
       ${this.bouton('bv-email', fait, O.brevo.emailParti(P.selection.email))}`;
   }
   sms() {
-    const fait = this.P4.campagne.sms, txt = this.perso(P.sms, '');
+    const fait = this.P4.campagne.sms, txt = this.perso(P.sms, ''), k = nSms(txt);
     return `<div class="bv-titre"><h3>${esc(O.brevo.invitationSms)}</h3>${this.statut(fait)}</div>
-      ${this.champs([['Expéditeur', esc(O.brevo.expSms)], ['Destinataires', esc(O.brevo.destSms(P.selection.sms))], ['Message', `${esc(txt)}<small class="bv-car">${txt.length} caractères · ${nSms(txt)} SMS</small>`]])}
+      ${this.champs([['Expéditeur', esc(O.brevo.expSms)], ['Destinataires', esc(O.brevo.destSms(P.selection.sms, k))], ['Message', `${esc(txt)}<small class="bv-car">${txt.length} caractères · ${k} SMS</small>`]])}
       <div class="bv-tel"><div class="bv-ecran"><small>${esc(O.brevo.expSms)}</small><p class="bv-bulle">${esc(txt)}</p></div></div>
-      ${this.bouton('bv-sms', fait, O.brevo.smsParti(P.selection.sms))}`;
+      ${this.bouton('bv-sms', fait, O.brevo.smsParti(P.selection.sms, k))}`;
   }
   // les relances automatiques : un scénario qui part de l'invitation envoyée (Automatisations)
   relances() {
