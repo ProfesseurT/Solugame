@@ -175,7 +175,7 @@ export class Mission {
   // La tournée derrière nous (main.js : le réveil d'après ; une mission lancée depuis l'accueil sans avoir joué la 1) : ses
   // tâches sont faites (le bureau les montre faites, datées : journees.js), rien ne la relance
   valider() {
-    for (const c of this.clients) if (c.statut !== 'transmise') { c.statut = 'transmise'; c.cartons = c.demande; c.veh = null; }
+    for (const c of this.clients) if (c.statut !== 'transmise') { c.statut = 'transmise'; c.cartons = c.demande; c.veh = null; c.jourF = c.jourF ?? 0; }
     this.retardataire.statut = 'saisi'; this.prospect.statut = 'a_rappeler'; this.drm = 'faite';
     this.tour = []; this.attenteBL = null; this.blPret = false; this.attenteCheque = false; this.appelEnCours = null;
   }
@@ -185,7 +185,7 @@ export class Mission {
   ouvrirJour(J) {
     this.valider();
     // (les commandes de la tournée restent dans Vitisoft : ses factures, ses commandes ; pc.js lit anciens avec clients)
-    if (!this.jour) this.anciens = this.clients.map(c => ({ ...c, jourF: 0 }));
+    if (!this.jour) this.anciens = this.clients.map(c => ({ ...c, jourF: c.jourF ?? 0 }));
     this.jour = J;
     this.clients = J.clients.map(c => ({ ...c, statut: c.statut || 'a_traiter', cartons: c.statut === 'signee' ? c.demande : 0, tSign: 0, tRep: 0, veh: null }));
     this.ordre = this.livraisons = this.clients.map(c => c.id);
@@ -205,7 +205,7 @@ export class Mission {
   instantane() {
     return {
       etape: this.etape === 'fin' ? 'dodo' : this.etape, etoiles: this.etoiles, tour: [...this.tour],
-      clients: this.clients.map(c => ({ s: c.statut, n: c.cartons, v: c.veh ? c.veh.genre : null })),
+      clients: this.clients.map(c => ({ s: c.statut, n: c.cartons, v: c.veh ? c.veh.genre : null, f: c.jourF ?? null })),
       r: this.retardataire.statut, p: this.prospect.statut, drm: this.drm === 'calcul' ? 'a_faire' : this.drm,
       places: Object.fromEntries(Object.entries(this.places).map(([g, P]) => [g, [...P]])),
     };
@@ -214,7 +214,7 @@ export class Mission {
     const vs = this.j.vehicules;
     this.clients.forEach((c, i) => {
       const x = o.clients[i];
-      c.statut = x.s; c.cartons = x.n; c.veh = x.v ? vs.find(v => v.genre === x.v) || null : null;
+      c.statut = x.s; c.cartons = x.n; c.veh = x.v ? vs.find(v => v.genre === x.v) || null : null; if (x.f != null) c.jourF = x.f;
       if (c.statut === 'proposee') c.tRep = 5;
       if (c.statut === 'envoyee') c.tSign = 8;
       if (c.statut === 'chargee' && !c.veh) c.statut = 'signee'; // (ne devrait pas arriver) : la commande attend sur la palette
@@ -650,7 +650,7 @@ export class Mission {
   }
   calculerDRM() { if (this.drm === 'a_faire') { this.drm = 'calcul'; son.jouer('envoi'); } }
   drmCalculee() { if (this.drm === 'calcul') { this.drm = 'faite'; son.jouer('envoye'); } }
-  facturer(id) { const c = this.client(id); if (c.statut === 'livree') { c.statut = 'facturee'; son.jouer('notif'); } }
+  facturer(id) { const c = this.client(id); if (c.statut === 'livree') { c.statut = 'facturee'; c.jourF = jourDe(this.j.minutes); son.jouer('notif'); } } // (jourF : la date de la facture, qui ne bouge plus)
   transmettre(id) {
     const c = this.client(id), j = this.j;
     if (c.statut !== 'facturee') return;

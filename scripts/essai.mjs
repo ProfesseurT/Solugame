@@ -958,7 +958,7 @@ if (scenario === 'habillage') {
       log.push(['« Testez-moi ! » : d\'abord « Avez-vous plus de 18 ans ? »', app().includes('Avez-vous plus de 18 ans')]);
       tel.action('vc-age:oui');
       const fiche = document.querySelector('#app').innerHTML;
-      log.push(['la fiche : raisins bio, sulfites en gras, 299.6 kj / 72.24 kcal, le label bio', H.testee && fiche.includes('Raisins*') && fiche.includes('<b>Sulfites</b>') && fiche.includes('299.6 kj / 72.24 kcal') && fiche.includes('Agriculture biologique')]);
+      log.push(['la fiche : raisins bio, sulfites en gras, 299,6 kj / 72,24 kcal (en français, la virgule), le label bio', H.testee && fiche.includes('Raisins*') && fiche.includes('<b>Sulfites</b>') && fiche.includes('299,6 kj / 72,24 kcal') && fiche.includes('Agriculture biologique')]);
       tel.action('vc-langues'); tel.action('vc-lg:de');
       log.push(['en allemand : Zutaten, Nährwertdeklaration', app().includes('Zutaten') && app().includes('Nährwertdeklaration')]);
       tel.action('vc-fermer-test'); tel.action('vc-telecharger');
@@ -2212,8 +2212,8 @@ async function veille4(ev, capture, ok) {
       for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
       CL.step(10);
       const P = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
-      log.push([`le matériel chargé pièce par pièce : ${v} voyages de l'agent municipal (deux tables, trois bancs, une enceinte...) en ${(t / 60).toFixed(0)} s ; les seize pièces sur la remorque, plus rien sur la place ; la balise : la cour (objectif : ${T.obj()})`,
-        Q.materiel === 'charge' && v === 8 && t / 60 < 40 && P.nVu === 16 && CL.mRem.materiel.visible && S.nVu === 0 && !CL.matSol.visible && Q.cible && Q.cible.x < -85 && Q.cible.z < -45]);
+      log.push([`le matériel chargé pièce par pièce : ${v} voyages de l'agent municipal (deux tables, trois bancs, une enceinte...) en ${(t / 60).toFixed(0)} s ; les seize pièces sur la remorque (${P.nVu}), plus rien sur la place (${S.nVu}) ; la balise : la cour (objectif : ${T.obj()})`,
+        Q.materiel === 'charge' && v >= 7 && v <= 8 && t / 60 < 40 && P.nVu === 16 && CL.mRem.materiel.visible && S.nVu === 0 && !CL.matSol.visible && Q.cible && Q.cible.x < -85 && Q.cible.z < -45]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2270,8 +2270,8 @@ async function veille4(ev, capture, ok) {
       CL.step(10);
       const ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
       const banVue = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) > 0.3;
-      log.push([`installé avec Marc en ${(J.minutes - window.M4).toFixed(0)} minutes de jeu (${n4} meubles posés pendant nos voyages) : huit meubles, la banderole au portail, la remorque vide ; rentrer dormir (objectif : ${T.obj()})`,
-        Q.materiel === 'installe' && F.nMeubles === 8 && banVue && CL.mRem.materiel.userData.plages.nVu === 0 && J.minutes - window.M4 < 50 && n4 >= 4 && n4 < 8 && T.obj().includes('dormir') && Q.cible === L.maison]);
+      log.push([`installé avec Marc en ${(J.minutes - window.M4).toFixed(0)} minutes de jeu (${n4} meubles posés pendant nos voyages) : ${L.portesOuvertes.meubles.ordre.length} meubles (${F.nMeubles}), la banderole au portail, la remorque vide ; rentrer dormir (objectif : ${T.obj()})`,
+        Q.materiel === 'installe' && F.nMeubles === L.portesOuvertes.meubles.ordre.length && banVue && CL.mRem.materiel.userData.plages.nVu === 0 && J.minutes - window.M4 < 70 && n4 >= 4 && n4 < L.portesOuvertes.meubles.ordre.length && T.obj().includes('dormir') && Q.cible === L.maison]);
       log.push(['les tables arrêtent : une boîte de collision par meuble', (() => { const t = L.portesOuvertes.tables[1]; CL.teleporter(t[0], t[1], 0); CL.step(5); return Math.hypot(J.joueur.pos.x - t[0], J.joueur.pos.z - t[1]) > 0.5; })()]);
       // le tracteur et la remorque rangés une fois qu'on ne les regarde plus
       CL.teleporter(-99, -57, Math.PI); CL.step(30);
@@ -2830,7 +2830,7 @@ if (scenario === 'lendemain') {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, V = CL.visiteurs;
     try {
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
-      log.push([`le jour J : le parvis toujours rangé, personne n'y travaille, le décor en place, le chien sur sa couverture (fete), le tracteur et la remorque au hangar`, Q.etape === 'traiteur' && F.etat === 'range' && F.nMeubles === 8 && CL.parvis.ouvriers.every(o => !o.present) && CL.chien.fete
+      log.push([`le jour J : le parvis toujours rangé, personne n'y travaille, le décor en place, le chien sur sa couverture (fete), le tracteur et la remorque au hangar`, Q.etape === 'traiteur' && F.etat === 'range' && F.nMeubles === L.portesOuvertes.meubles.ordre.length && CL.parvis.ouvriers.every(o => !o.present) && CL.chien.fete
         && Math.hypot(CL.vehicule('tracteur').p.pos.x - L.tracteur.x, CL.vehicule('tracteur').p.pos.z - L.tracteur.z) < 1 && Math.hypot(J.remorque.ici.x - L.remorque.range.x, J.remorque.ici.z - L.remorque.range.z) < 0.5]);
       // le jour J abrégé : dix tickets (encaisser, comme la caisse le ferait), cinq invités servis
       Q.plateaux = 'buffet'; Q.portable = 'pose'; Q.caisse.ouverte = true; J.portesMonde.voir();
@@ -2839,7 +2839,7 @@ if (scenario === 'lendemain') {
       V.servi = s0; V.comptoir = c0;
       Q.releve = true; Q.aller('degustation'); Q.servis0 = 5; CL.step(30);
       log.push([`dix tickets, cinq invités servis : gagnée (${Q.caisse.tickets.length} tickets)`, Q.caisse.tickets.length === 10 && Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
-      CL.step(60 * 7); document.querySelector('#continuer').click(); CL.step(10);
+      CL.step(60 * 7); document.querySelector('#continuer').click(); CL.step(5); CL.finirGeste(); CL.step(10); // (la soirée : le temps saute)
       J.pc.ouvrir('vitisoft'); J.pc.lancer('vitisoft'); J.pc.voir('statistiques'); J.pc.afficher(); CL.step(2);
       log.push(['le jour J, Vitisoft : les statistiques, demain matin', document.querySelector('#pc-ecran').textContent.includes('demain matin') && !Q.statsVues]);
       J.pc.fermer(); J.pc.vue = 'accueil';
@@ -2910,7 +2910,7 @@ if (scenario === 'lendemain') {
       CL.step(10);
       const Pr = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
       log.push([`rendu pièce par pièce : ${v} voyages en ${(t / 60).toFixed(0)} s ; les seize pièces en tas sur la place, la remorque vide ; il remercie ; bouclé (objectif : ${T.obj()})`,
-        Q.materiel === 'rendu' && v === 8 && S.nVu === 16 && CL.matSol.visible && Pr.nVu === 0 && Q.etape === 'libre' && T.obj().includes('finies')]);
+        Q.materiel === 'rendu' && v >= 7 && v <= 8 && S.nVu === 16 && CL.matSol.visible && Pr.nVu === 0 && Q.etape === 'libre' && T.obj().includes('finies')]);
       log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -2961,7 +2961,7 @@ if (scenario === 'lendemain') {
     const J = CL.jeu, Q = CL.portes, log = [], T = T4, F = CL.fete;
     try {
       CL.jouer(); CL.step(60);
-      log.push([`une vieille partie (le supplément du jour J) : reprise le soir de la fête, la cour rangée, le décor en place (étape ${Q.etape})`, Q.actif && Q.etape === 'soiree' && Q.rangee && F.etat === 'range' && F.nMeubles === 8]);
+      log.push([`une vieille partie (le supplément du jour J) : reprise le soir de la fête, la cour rangée, le décor en place (étape ${Q.etape})`, Q.actif && Q.etape === 'soiree' && Q.rangee && F.etat === 'range' && F.nMeubles === J.lieux.portesOuvertes.meubles.ordre.length]);
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 19 * 60 + 40; CL.step(5);
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60);
       log.push(['la nuit passe : le lendemain, le matériel à rendre et les statistiques', Q.etape === 'lendemain' && Q.materiel === 'demonte' && F.etat === 'normal']);

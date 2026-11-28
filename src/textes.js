@@ -140,7 +140,7 @@ export const DIALOGUES = {
   // arrêté devant un client qui n'est pas encore prêt : ce qui manque, et où le faire
   pasPret: {
     commande: c => [{ qui: '', txt: `${c.nom} n'a pas encore commandé : ça se prépare dans le bureau, sur votre téléphone.` }],
-    signature: c => [{ qui: '', txt: `${c.nom} n'a pas encore signé sa commande. Patience, il relit.` }],
+    signature: c => [{ qui: '', txt: `${majuscule(c.du || c.nom)} n'a pas encore signé sa commande. Patience, le client relit.` }],
     chai: c => [{ qui: '', txt: `Les cartons ${c.de} attendent au chai : chargez-les d'abord.` }],
     cheque: r => [{ qui: '', txt: `${r.nom} : ajoutez d'abord le passage à la tournée, dans le bureau.` }],
     prospect: p => [{ qui: '', txt: `${p.nom} : ajoutez d'abord la visite à la tournée, dans le bureau.` }],
@@ -289,8 +289,8 @@ export const PHYTO = EN_PREVENTE ? {
 export const MESSAGES = [
   { id: 'compta', de: 'Cabinet comptable', apercu: 'Le journal des ventes arrive bien...',
     fil: ['Le journal des ventes arrive bien, TVA comprise. Bonne soirée !'] },
-  { id: 'transport', de: 'Transporteur', apercu: 'Je passe jeudi prendre les palettes...',
-    fil: ['Je passe jeudi prendre les palettes pour le Canada. Le DAE sera prêt ?'] },
+  { id: 'transport', de: 'Transporteur', apercu: 'Je passe après les fêtes prendre les palettes...',
+    fil: ['Je passe après les fêtes prendre les palettes pour le Canada. Le DAE sera prêt ?'] },
 ];
 
 // Mission 4 : les écrans de l'ordinateur (pc.js : Vitisoft, Brevo, la caisse, les statistiques) ; les libellés d'interface
@@ -731,6 +731,7 @@ export const HABILLAGE = {
     entrepot: 'Emmenez la remorque à l\'imprimerie, dans la zone d\'activités après le bourg',
     dechargement: 'Julien rentre les palox au chariot élévateur',
     attente: 'L\'habillage prend six heures : rentrez dormir au domaine, l\'imprimerie vous écrira',
+    attenteJour: h => `L'habillage prend six heures : l'imprimerie vous écrit vers ${h}. Patientez loin de l'entrepôt (au domaine, au bourg), ou rentrez dormir`,
     reprendreTracteur: 'Prenez le tracteur et allez chercher la remorque à l\'imprimerie',
     reprendre: 'Allez chercher la remorque à l\'imprimerie : arrêtez-vous à l\'entrée de la cour',
     chai: 'Ramenez la remorque au chai, et dételez-la dans la cour',
@@ -763,7 +764,7 @@ export const HABILLAGE = {
     versEntrepot: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
     labo: [
       { qui: 'Hélène', txt: 'Bonjour ! C\'est l\'échantillon du Clos ?' },
-      { qui: '', txt: 'Oui, pour la déclaration nutritionnelle. Rien d\'ajouté à part le soufre, à la mise.' },
+      { qui: 'Vous', txt: 'Oui, pour la déclaration nutritionnelle. Rien d\'ajouté à part le soufre, à la mise.' },
       { qui: 'Hélène', txt: 'Alors en ingrédients : raisins et sulfites. Je lance l\'analyse, le bulletin arrive sur votre téléphone dans la demi-heure.' },
     ],
     sansEchantillon: [{ qui: 'Hélène', txt: 'Bonjour ! Pour l\'analyse, il me faut un échantillon : une bouteille du lot.' }],
@@ -1017,7 +1018,7 @@ export const PARVIS = {
   rinceur: {
     tournee: ['Salut ! Je finis de rincer les barriques et j\'y vais.', 'Recule un peu, ça éclabousse !', 'Encore deux barriques et c\'est bon pour ce soir.'],
     traitement: ['Bon courage pour le traitement !', 'Je rince les barriques ce matin, elles seront prêtes pour le soutirage.'],
-    habillage: ['C\'est aujourd\'hui, l\'habillage du Clos ?', 'Marc prépare la remorque de palox : il faudra le tracteur.'],
+    habillage: ['C\'est aujourd\'hui, l\'habillage du Clos ?', 'Marc préparera la remorque de palox : il faudra le tracteur.'],
   },
   porteuse: {
     tournee: ['Je range les caisses de vendange pour l\'hiver.', 'Bonne tournée ! Les clients vont être contents.', 'Attention, ça glisse près du nettoyeur.'],

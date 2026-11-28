@@ -331,7 +331,13 @@ export class Telephone {
       <span>${esc(p.statut === 'a_rappeler' ? p.fil : p.note)}</span><div class="rl">${etatP}</div></div></div><p class="ap-note">${esc(BUREAU.prospect)}</p>`;
     return this.entete('Le bureau', 'bureau') + this.onglets('bureau') + `<div class="ap-corps">${carte}
       <p class="ap-sur">Ma journée</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(m.resume)}</p>
-      <div class="tuiles"><div class="tu rouge"><b>1</b>Rappel en retard</div><div class="tu bleu"><b>2</b>Rappels du jour</div><div class="tu rouge"><b>1</b>Règlement en retard</div></div>
+      <div class="tuiles">${(() => {
+        // (les tuiles d'après la journée : le rappel en retard, la Cave ; ceux du jour, le bar et La Treille ; le règlement en
+        // retard, tant que le chèque n'est pas récupéré)
+        const reste = id => { const c = m.client(id); return c && ['a_traiter', 'proposee'].includes(c.statut) ? 1 : 0; };
+        const nR = reste('cave'), nJ = reste('bar') + reste('treille'), nG = ['a_planifier', 'attendu'].includes(m.retardataire.statut) ? 1 : 0;
+        return `<div class="tu ${nR ? 'rouge' : 'gris'}"><b>${nR}</b>Rappel en retard</div><div class="tu ${nJ ? 'bleu' : 'gris'}"><b>${nJ}</b>Rappel${nJ > 1 ? 's' : ''} du jour</div><div class="tu ${nG ? 'rouge' : 'gris'}"><b>${nG}</b>Règlement en retard</div>`;
+      })()}</div>
       <p class="ap-h">À faire aujourd'hui</p>${lignes}
       <p class="ap-h">Règlement en retard</p>${reglement}
       <p class="ap-h">Prospect</p>${prospect}${RR ? RR.rubrique() : ''}</div>`;
@@ -433,9 +439,9 @@ export class Telephone {
       const quoi = g === 'cheque' ? `Récupérer le chèque de la facture ${c.facture} (${eur(c.ttc)})` : g === 'prospect' ? 'Prospect : passer le voir, lui faire goûter le rouge' : c.quoi || `Livrer ${c.cartons || c.demande} cartons, faire signer le bon de livraison`;
       let etat;
       if (fait) etat = `<span class="tag ok">${g === 'cheque' ? 'Récupéré' : g === 'prospect' ? 'Rencontré' : 'Livré'}</span>`;
+      else if ((pret || dansTour || id === courant) && !m.ouvertA(id)) etat = '<span class="tag decroche">Fermé</span>'; // (la nuit : outils.js, HORAIRES ; même dans la tournée lancée)
       else if (id === courant) etat = '<span class="tag jour">En cours</span>';
       else if (dansTour) etat = '<span class="tag ok">Dans la tournée</span>';
-      else if (pret && !m.ouvertA(id)) etat = '<span class="tag decroche">Fermé</span>'; // (la nuit : outils.js, HORAIRES)
       else if (pret) etat = libre ? `<button class="ap-bt" data-a="aller:${id}">Y aller</button>` : '<span class="tag decroche">Prêt</span>';
       else if (g === 'client') etat = `<span class="tag decroche">${c.statut === 'signee' ? 'À charger au chai' : c.statut === 'envoyee' ? 'Signature en attente' : 'Commande à prendre'}</span>`;
       else etat = '<span class="tag decroche">À ajouter</span>';
@@ -601,15 +607,16 @@ export class Telephone {
     const nav = `<div class="vc-nav"><button class="ap-ret" data-a="vc-fermer-test" aria-label="Retour">‹</button><span class="url">viticode.fr/fiche-produit</span></div>`;
     if (!this.majeur) return nav + `<div class="vc-age"><div class="jaune">${VC.personne}</div><h3>${esc(L.age)}</h3>
       <div class="reg-choix" style="padding:0 16px"><button class="vc-bt" data-a="vc-age:oui">${esc(L.oui)} ✓</button><button class="vc-bt" data-a="vc-age:non">${esc(L.non)} ✕</button></div></div>`;
+    const nb = x => ((this.langue || 'fr') === 'en' ? String(x) : fr(x)); // (la virgule décimale : 12,5 ; en anglais, le point : 12.5)
     const e = F.energie || { kj: 0, kcal: 0 }, langues = this.menuLangues ? `<div class="vc-langues">${Object.entries(HX.langues).map(([k, l]) => `<button class="vc-puce${k === (this.langue || 'fr') ? ' on' : ''}" data-a="vc-lg:${k}">${esc(l.nom)}</button>`).join('')}<p class="ap-note">${esc(HX.languesNote)}</p></div>` : '';
     const labels = F.labels.map(l => `<span class="vc-label">${l === 'Bio' ? VC.feuille + ' ' + esc(L.labelBio) : esc(l)}</span>`).join('');
     return nav + `<div class="vc-cons"><h2>${esc(F.nom)}</h2>
       <button class="vc-trad" data-a="vc-langues" aria-label="Changer de langue">A文</button>${langues}
-      <div><div class="vc-rang"><span>${esc(L.couleur)}</span><b>${esc(L.rouge)}</b></div><div class="vc-rang"><span>${esc(L.alcool)}</span><b>${F.degre}%</b></div>
+      <div><div class="vc-rang"><span>${esc(L.couleur)}</span><b>${esc(L.rouge)}</b></div><div class="vc-rang"><span>${esc(L.alcool)}</span><b>${nb(F.degre)}%</b></div>
         <div class="vc-rang"><span>${esc(L.millesime)}</span><b>${esc(F.millesime)}</b></div><div class="vc-rang"><span>${esc(L.appellation)}</span><b>${esc(F.appellation)}</b></div></div>
       <div class="vc-carte"><h3>${esc(L.ingredients)}</h3><p style="margin:0">${this.ingredientsTexte(L)}</p>${F.bio ? `<small>${esc(L.bio)}</small>` : ''}</div>
-      <div class="vc-carte"><h3>${esc(L.decl)}</h3><div class="n"><span>${esc(L.energie)}</span><span>${e.kj} kj / ${e.kcal} kcal</span></div>
-        <div class="n"><span>${esc(L.glucides)}</span><span>${F.glucides} g</span></div><div class="n"><span>${esc(L.sucres)}</span><span>${F.sucres} g</span></div>
+      <div class="vc-carte"><h3>${esc(L.decl)}</h3><div class="n"><span>${esc(L.energie)}</span><span>${nb(e.kj)} kj / ${nb(e.kcal)} kcal</span></div>
+        <div class="n"><span>${esc(L.glucides)}</span><span>${nb(F.glucides)} g</span></div><div class="n"><span>${esc(L.sucres)}</span><span>${nb(F.sucres)} g</span></div>
         ${F.negligeable ? `<small>${esc(L.negl)}</small>` : ''}</div>
       ${labels ? `<h3 style="margin:0;text-align:center;font:500 20px/1.2 var(--ui)">${esc(L.labels)}</h3><div class="vc-puces" style="justify-content:center">${labels}</div>` : ''}
       <h3 style="margin:0;text-align:center;font:500 20px/1.2 var(--ui)">${esc(L.conso)}</h3>
@@ -633,7 +640,7 @@ export class Telephone {
     if (!R || !R.actif) return this.entete('Registre phyto', 'phyto') + `<div class="ap-corps">
       <p class="ap-sur">Registre phyto</p><h3>${esc(PHYTO.titre)}</h3><p class="ap-txt">${esc(PHYTO.texte)}</p>
       <a class="ap-bt plein cyan large" href="${esc(LP_URL)}" target="_blank" rel="noopener">${esc(PHYTO.cta)}</a>
-      <p class="ap-note">Mission 2, après la tournée et une nuit de sommeil : un traitement à noter, au fond des vignes, sans réseau.</p></div>`;
+      <p class="ap-note">${(this.jeu.habillage && this.jeu.habillage.actif) || (this.jeu.portes && this.jeu.portes.actif) ? 'La journée de traitement est faite (mission 2) : rejouez-la depuis l\'app Missions pour revoir la saisie dans le registre.' : 'Mission 2, après la tournée et une nuit de sommeil : un traitement à noter, au fond des vignes, sans réseau.'}</p></div>`;
     const A = TX.app, G = A.guide, aN = R.aNoter, n = R.enAttente.length, suite = R.premiereATraiter;
     // la consigne du jeu : quoi faire ici (une parcelle à noter), ou la suite (la parcelle suivante, remonter là où ça
     // capte), ou rien encore à noter
@@ -700,7 +707,7 @@ export class Telephone {
       <button class="ap-bt plein cyan large" data-a="rp-exporter">Exporter</button>${this.apercuPhyto()}</div>`;
   }
   messages() {
-    const R = this.jeu.traitement, H = this.H, sec = dateJeu(jourDe(this.jeu.minutes) + 2, 'semaine'); // (Claire : il fait sec jusqu'au surlendemain)
+    const R = this.jeu.traitement, H = this.H, sec = dateJeu((R && R.jour0 != null ? R.jour0 : jourDe(this.jeu.minutes)) + 2, 'semaine'); // (Claire : il fait sec jusqu'au surlendemain du jour de son message)
     const fils = R && R.actif ? [{ id: 'claire', ...TX.message, fil: TX.message.fil(sec) }, ...MESSAGES] : [...MESSAGES];
     // mission 3 : l'imprimerie (son message du matin, puis l'envoi du QR code et le BAT), le labo (le bulletin)
     if (H && H.actif) {

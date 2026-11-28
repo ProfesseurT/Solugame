@@ -90,7 +90,7 @@ export class Traitement {
   /* ------------------------------------------------------------ déroulé */
   // au réveil (main.js : dormir) : la bannière, le message de Claire
   demarrer() {
-    this.etape = 'debut'; this.t = 0;
+    this.etape = 'debut'; this.t = 0; this.jour0 = jourDe(this.j.minutes); // (le jour du message de Claire : son « il fait sec jusqu'à » n'en bouge plus)
     this.j.hud.banniere(...TX.bannieres.titre(this.date), 4.5);
   }
   aller(e) { this.etape = e; this.t = 0; this.itin = null; }
@@ -104,11 +104,11 @@ export class Traitement {
     return {
       etape: this.etape === 'debut' ? 'message' : this.etape === 'fin' ? 'dodo' : this.etape, lu: this.lu, prete: this.prete,
       parcelles: this.parcelles.map(p => ({ f: p.faites, t: p.traitee, n: p.notee, b: p.v.blocs.map(b => Array.from(b.traite).join('')) })),
-      registre: this.registre.map(l => ({ ...l })),
+      registre: this.registre.map(l => ({ ...l })), jour0: this.jour0,
     };
   }
   reprendre(o) {
-    this.lu = o.lu; this.prete = o.prete; this.dit = true; this.guideDit = o.etape !== 'preparer' && o.etape !== 'message';
+    this.lu = o.lu; this.prete = o.prete; this.dit = true; this.jour0 = o.jour0 ?? jourDe(this.j.minutes); this.guideDit = o.etape !== 'preparer' && o.etape !== 'message';
     this.registre = o.registre.map(l => ({ ...l }));
     this.parcelles.forEach((p, i) => { const x = o.parcelles[i]; if (!x) return; p.faites = x.f; p.traitee = x.t; p.notee = x.n; this.c.monde.retraiter(p.v, x.b); });
     // (une partie d'avant la mission 3 finissait en « libre » : la journée finie, on rentre dormir)
