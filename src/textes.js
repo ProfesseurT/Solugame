@@ -983,6 +983,20 @@ export const PORTES_VISITEURS = {
   buffet: ['C\'est Clémence qui a fait tout ça ?', 'Je reprends juste un petit four.', 'Goûte, c\'est délicieux !', 'On garde de la place pour le dessert.'],
   // un véhicule qui fonce sur eux : un saut de côté
   saut: ['Hé !', 'Holà !', 'Attention !', 'Doucement !'],
+  // assis à table, quand le joueur passe ; quand la table trinque
+  table: ['Venez, il reste de la place !', 'Les fouées de Clémence, quel régal !', 'On est bien, sous les guirlandes.', 'Merci pour l\'invitation !', 'On reste encore un peu, c\'est trop bien.', 'Les enfants, on ne joue pas avec le pain !'],
+  tchin: ['Santé !', 'À la vôtre !', 'Tchin !', 'Joyeux Noël à tous !', 'À la fête !'],
+  // le soir, sur la piste ; ceux qui regardent ; les enfants ; le joueur qui danse tout près
+  danse: ['Allez, on danse !', 'Elle est entraînante, cette musique !', 'Attention à mes pieds !', 'Encore une !', 'Je n\'avais pas dansé depuis le mariage de ma cousine !'],
+  regarde: ['Bravo !', 'Allez, allez !', 'Ils dansent bien, ces deux-là !', 'Je vous rejoins tout à l\'heure.'],
+  enfantDanse: ['Regarde, je saute !', 'Encore une danse !', 'Papa, viens danser !', 'C\'est la meilleure fête !'],
+  joueurDanse: ['Bravo !', 'Ça, c\'est de la danse !', 'Le domaine danse aussi !', 'Allez, on applaudit !', 'Quelle ambiance !'],
+  // le soir, les mêmes en version du soir : saluer, arriver, repartir de chez Marc
+  salutSoir: ['Bonsoir !', 'Bravo pour la fête !', 'Joyeux Noël !', 'Quelle belle soirée !', 'Bonsoir, merci de nous recevoir !'],
+  arriveeSoir: ['Bonsoir ! On vient pour le bal !', 'Le SMS disait « bal le soir » : nous voilà !', 'On a reçu votre mail, alors on vient danser !', 'Bonsoir ! C\'est bien ici, la soirée ?'],
+  merciSoir: ['Merci, bonne soirée !', 'Merci, et joyeux Noël !', 'Parfait, merci !', 'Bonne fin de soirée !'],
+  // à la fermeture, ils disent au revoir
+  depart: ['Merci pour cette belle soirée !', 'Bonne nuit, et joyeux Noël !', 'À l\'année prochaine !', 'Merci, quelle fête !', 'On reviendra, c\'est promis !'],
 };
 
 export const VELOS = {
@@ -1055,8 +1069,9 @@ export const PARVIS = {
 export const PORTES = {
   domaine: 'Domaine du Clos Libre',
   // de la préparation (le réveil de la mission 4) à la veille des portes ouvertes : une semaine passe ; le jour J est
-  // le lendemain de la veille, un samedi si la mission 3 a tenu dans sa journée
-  semaine: 7, ouverture: 10 * 60, fermeture: 18 * 60,
+  // le lendemain de la veille, un samedi si la mission 3 a tenu dans sa journée ; ouvert de 10 h à 21 h, la soirée (le bal)
+  // à la tombée de la nuit (main.js : nuitA, le soir tombe dès 18 h 40)
+  semaine: 7, ouverture: 10 * 60, fermeture: 21 * 60, soiree: 18 * 60 + 40,
   // le fichier clients et la recherche multi-critères (Vitisoft, Clients / contacts) ; les filtres voulus : tous les
   // particuliers de la région (Teddy) ; le compte affiché suit les filtres (base x coefficients, arrondi)
   fichier: 1240,
@@ -1072,11 +1087,11 @@ export const PORTES = {
   email: {
     objet: 'Portes ouvertes de Noël au Domaine du Clos Libre, {date}',
     titre: 'Portes ouvertes de Noël',
-    corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 18 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, le buffet de Clémence, de La Table de Clémence, et la visite du chai.', 'Entrée libre : venez en famille, entre amis.'],
+    corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 21 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, le buffet de Clémence, de La Table de Clémence, et la visite du chai. À la tombée de la nuit, on danse sous les guirlandes.', 'Entrée libre : venez en famille, entre amis.'],
     bouton: 'Je viens', mention: 'L\'abus d\'alcool est dangereux pour la santé. À consommer avec modération.', desinscription: 'Se désinscrire',
   },
-  sms: 'Domaine du Clos Libre : portes ouvertes de Noël {date}, 10 h à 18 h. Dégustation et buffet. Répondez STOP pour ne plus recevoir de SMS.',
-  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 18 h : dégustation, buffet du traiteur, visite du chai.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
+  sms: 'Domaine du Clos Libre : portes ouvertes de Noël {date}, 10 h à 21 h. Dégustation, buffet, bal le soir. Répondez STOP pour ne plus recevoir de SMS.',
+  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur, visite du chai, et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
   // les relances automatiques, par mail (Brevo)
   relances: [
     { id: 'j7', quand: 'Une semaine avant', qui: 'Ceux qui n\'ont pas ouvert l\'invitation', objet: 'Plus qu\'une semaine : les portes ouvertes de Noël' },
@@ -1478,6 +1493,9 @@ export const PORTES_MISSION = {
     caisseFinie: ['La caisse', 'Dix tickets, dix clients servis'],
     fin: ['Mission 4 gagnée', 'Les portes ouvertes de Noël'],
     merci: ['Brevo', 'Le merci part à tous ceux qui sont passés'],
+    soiree: ['En fin d\'après-midi...', 'La soirée des portes ouvertes'],
+    bal: ['La nuit tombe', 'Les guirlandes s\'allument : on danse !'],
+    fermeture: ['21 h', 'Les invités repartent'],
   },
   objectifs: {
     message: 'Au bureau du chai, sur l\'ordinateur : préparez les invitations dans Vitisoft',
@@ -1525,8 +1543,14 @@ export const PORTES_MISSION = {
     stats: 'En supplément : à la caisse, les statistiques des portes ouvertes, dans Vitisoft',
     merci: 'En supplément : remerciez par mail tous ceux qui sont passés, dans Brevo',
     libre: 'Les portes ouvertes sont finies : le domaine est à vous',
+    // la soirée (portes.js) : avant le bal, le bal (on danse, on sert à table), les invités partis
+    soireeAvant: 'La soirée commence à la tombée de la nuit : profitez de la fête',
+    soiree: 'La soirée : dansez sur la piste, servez un verre aux invités attablés. On ferme à 21 h',
+    soireeDanse: 'La soirée : un tour de piste ? Allez danser sous les guirlandes, devant la maison',
+    soireeFin: 'La fête est finie, les invités repartent. Rentrez dormir',
     // la nuit (outils.js : HORAIRES) : ce qui attend quelqu'un de fermé
     nuit: {
+      portes: 'Les visiteurs sont partis. Rentrez dormir : les portes ouvertes reprennent demain',
       marc: 'Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler demain matin',
       mairie: 'Il fait nuit : la mairie est fermée. Rentrez dormir, vous chercherez le matériel demain matin',
       traiteur: 'Il fait nuit : La Table de Clémence est fermée. Rentrez dormir, les portes ouvertes attendront demain',
@@ -1586,7 +1610,13 @@ export const PORTES_MISSION = {
     stats: [{ qui: 'Marc', txt: 'Tiens, je te laisse la place : regarde un peu ce que ça a donné.' }],
     marcReprend: [{ qui: 'Marc', txt: 'Je reprends la caisse.' }],
     merci: [{ qui: '', txt: 'Le merci est parti à tous ceux qui sont passés.' }],
-    fermeture: [{ qui: '', txt: '18 h : les derniers visiteurs repartent. Belle journée !' }],
+    fermeture: [{ qui: '', txt: '21 h : la sono se tait, les derniers invités repartent. Quelle fête !' }],
+    // la soirée : le temps qui saute après la carte de fin, le bal, Marc qui garde la caisse le soir
+    soiree: [{ qui: '', txt: 'La fête continue : à la tombée de la nuit, on allume les guirlandes et la sono passe au bal.' }],
+    bal: [{ qui: '', txt: 'La nuit tombe : les guirlandes s\'allument, la sono passe au bal. Sur la piste, devant la maison, on danse !' }, { qui: 'Marc', txt: 'Je garde la caisse jusqu\'à 21 h. Va danser !' }],
+    marcSoir: ['La caisse tourne encore, ce soir !', 'Belle soirée, hein ?', 'Je ferme la caisse à 21 h.', 'Il y a encore du monde, ce soir !'],
+    marcFerme: [{ qui: 'Marc', txt: 'Je ferme la caisse. Bonne nuit, et bravo pour la fête !' }],
+    danse: [{ qui: '', txt: 'En rythme ! Pour s\'arrêter de danser, il suffit de marcher.' }],
     // le lendemain
     lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' }],
     preteLendemain: [{ qui: 'Marc', txt: 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' }],
@@ -1598,7 +1628,7 @@ export const PORTES_MISSION = {
   // le bon véhicule (main.js : guider ; GUIDE_VEHICULE : les noms)
   raisons: { materiel: 'lui seul tire la remorque', traiteur: 'les plateaux tiennent dedans' },
   // les étiquettes posées dans le monde (main.js)
-  etiquettes: { prendre: 'Prendre le portable', poser: 'Poser le portable', caisse: 'Tenir la caisse', stats: 'Voir les statistiques',
+  etiquettes: { prendre: 'Prendre le portable', poser: 'Poser le portable', caisse: 'Tenir la caisse', stats: 'Voir les statistiques', danser: 'Danser',
     ranger: { nettoyeur: 'Ranger le nettoyeur', pompe: 'Ranger la pompe à vin', brouette: 'Ranger la brouette' },
     poserObjet: { nettoyeur: 'Poser le nettoyeur', pompe: 'Poser la pompe à vin', brouette: 'Poser la brouette' },
     prendreTable: 'Prendre une table', poserTable: 'Poser la table', poserCaisse: 'Poser la table de la caisse' },
@@ -1622,7 +1652,7 @@ export const PORTES_MISSION = {
       'Panier moyen, nombre de factures, ventes par familles de produits',
     ],
     cta: 'Découvrir la caisse sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
-    bouton: 'Continuer : les statistiques',
+    bouton: 'Continuer : la soirée',
   },
   // le parvis du chai en parle aussi (parvis.js : PARVIS[nom][jour], ajoutés plus bas)
   parvis: {
@@ -1782,5 +1812,5 @@ export const JOURNEES = {
   tourneeVide: 'Pas de tournée aujourd\'hui : rien à livrer.',
   rienAujourdhui: 'Rien d\'autre pour l\'instant.',
   // l'affiche des portes ouvertes (main.js la peint, avec la date du jour J)
-  affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: 'DOMAINE DU CLOS LIBRE', heures: 'de 10 h à 18 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Visite du chai', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
+  affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: 'DOMAINE DU CLOS LIBRE', heures: 'de 10 h à 21 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Bal à la tombée de la nuit', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
 };

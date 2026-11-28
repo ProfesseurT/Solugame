@@ -4607,7 +4607,7 @@ void main() {
      posées à l'installation. Repère de chaque meuble : origine au sol sous son milieu, l'avant vers +z, tourné de son cap. */
   function decorPortes(P) {
     // (chaque meuble a son morceau et ses boîtes : installé un à un la veille, au retour de la mairie ; fete.js)
-    const ORDRE4 = ['table0', 'table1', 'table2', 'buffet', 'sono', 'caisse', 'bar', 'guirlandes'], MB = {}, BX = {};
+    const ORDRE4 = [...P.tables.map((t, i) => 'table' + i), 'buffet', 'sono', 'caisse', 'bar', 'guirlandes'], MB = {}, BX = {};
     for (const k of ORDRE4) { MB[k] = []; BX[k] = []; }
     let cur = 'table0';
     const G0 = 0.03, D = { push: (...gs) => MB[cur].push(...gs) }, PL = [], PT = [], boites = [];
@@ -4631,10 +4631,11 @@ void main() {
     // une bouteille du domaine (verre sombre, capsule bordeaux, étiquette), un verre à pied (sur y)
     const bouteille = (L, x, y, z) => L.push(C(0.037, 0.037, 0.2, 7, VERT, x, y + 0.1, z), C(0.015, 0.035, 0.06, 7, VERT, x, y + 0.23, z), C(0.015, 0.015, 0.07, 6, '#7d2333', x, y + 0.295, z), C(0.038, 0.038, 0.08, 7, ETIQ, x, y + 0.09, z, 'y', 0, 0));
     const verre = (L, x, y, z) => L.push(C(0.032, 0.022, 0.07, 6, VERRE, x, y + 0.13, z), C(0.005, 0.005, 0.09, 4, VERRE, x, y + 0.05, z, 'y', 0, 0), C(0.03, 0.03, 0.006, 6, VERRE, x, y + 0.003, z));
-    // les tables des visiteurs, leurs bancs ; au milieu, une bouteille et deux verres
+    // les tables des visiteurs, leurs bancs ; au milieu, une bouteille et deux verres (la nappe tombe peu du côté des bancs :
+    // les genoux de qui s'y assoit passent dessous ; portes.js)
     P.tables.forEach(([x, z, h], i) => {
       cur = 'table' + i;
-      const L = table(1.8, 0.75);
+      const L = table(1.8, 0.75, NAPPE, 0.12);
       for (const s of [-1, 1]) for (const g of banc(1.8)) L.push(deplacer(g, 0, 0, s * 0.72));
       bouteille(L, -0.25, 0.754, 0); verre(L, 0.15, 0.754, 0.14); verre(L, 0.32, 0.754, -0.12);
       poserL(L, x, z, h); boite(x, z, 1.8, 1.75, h);
@@ -4724,13 +4725,25 @@ void main() {
       g.translate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
       return teinter(g, FIL);
     };
+    const AMP = []; // (les ampoules : leur halo, allumé le soir, plus bas)
     const guirlande = (a, b, fl) => {
       const pt = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - fl * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
       let prev = pt(0);
       for (let i = 1; i <= 14; i++) { const q = pt(i / 14); D.push(fil(prev, q)); prev = q; }
       const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.85));
-      for (let k = 1; k < n; k++) { const [x, y, z] = pt(k / n); D.push(C(0.012, 0.012, 0.05, 4, FIL, x, y - 0.03, z), S(0.045, '#ffe1a0', x, y - 0.085, z)); }
+      // (l'ampoule éteinte, de verre dépoli ; allumée le soir : son cœur et son halo, plus bas)
+      for (let k = 1; k < n; k++) { const [x, y, z] = pt(k / n); D.push(C(0.012, 0.012, 0.05, 4, FIL, x, y - 0.03, z), S(0.045, '#efe6cf', x, y - 0.085, z)); AMP.push(x, y - 0.085, z); }
     };
+    // la piste de danse (portes.js : la soirée), entre le vieux chêne et la maison, sous les guirlandes : deux mâts à ses
+    // coins côté chêne, d'où partent deux guirlandes en croix vers la façade de la maison, et une entre eux
+    {
+      const Q = P.piste, mA = [Q.x + Q.dx + 0.4, Q.z + Q.dz + 0.3], mB = [Q.x - Q.dx - 0.2, Q.z + Q.dz + 0.1];
+      for (const [x, z] of [mA, mB]) { D.push(C(0.06, 0.07, 4.1, 6, '#6b4a30', x, 2.05, z), C(0.2, 0.22, 0.12, 8, '#4a4d55', x, 0.06, z)); boite(x, z, 0.3, 0.3); }
+      for (const [a, b, fl] of [
+        [[mA[0], 4.0, mA[1]], [-104.4, 4.1, -58.7], 0.55], [[mB[0], 4.0, mB[1]], [-95.6, 4.1, -58.7], 0.55], [[mA[0], 4.0, mA[1]], [mB[0], 4.0, mB[1]], 0.4],
+        [[mA[0], 4.0, mA[1]], [-99.6, 4.1, -58.7], 0.5], [[mB[0], 4.0, mB[1]], [-99.6, 4.1, -58.7], 0.5],
+      ]) guirlande(a, b, fl);
+    }
     for (const x of [-96.5, -84.5]) { D.push(C(0.06, 0.07, 4.1, 6, '#6b4a30', x, 2.05, -33.95)); boite(x, -33.95, 0.3, 0.3); } // (contre le muret)
     for (const [a, b, fl] of [
       [[-75.9, 3.9, -44.0], [-96.6, 5.5, -45.6], 1.0], [[-75.9, 3.9, -47.6], [-96.8, 5.6, -47.2], 1.0], [[-75.9, 3.9, -56.6], [-97.0, 5.6, -48.4], 1.1],
@@ -4744,7 +4757,46 @@ void main() {
     // le décor : un seul maillage, un morceau par meuble (tous cachés au départ : Plages, modeles.js)
     const { geo, offs } = geoPlages(ORDRE4.map(k => MB[k])), decor = new THREE.Mesh(geo, MAT);
     decor.castShadow = true; decor.receiveShadow = true; decor.visible = false; decor.name = 'portes ouvertes'; scene.add(decor);
-    return { boites, meubles: { ordre: ORDRE4, boites: ORDRE4.map(k => BX[k]), plages: new Plages(geo, offs, false) },
+    // Le soir, les guirlandes s'allument (portes.js : la soirée) : chaque ampoule, un cœur vif et un halo, et des flaques de
+    // lumière chaude au sol, sous la piste et le long des guirlandes. Un seul maillage additif, enfant du décor (caché avec
+    // lui), une seule matière : la tache ronde de la texture pour les flaques, son milieu (blanc) pour les ampoules, la
+    // couleur de chacun dans ses sommets. Sans l'étalonnage de l'image (modeles.js : CustomToneMapping, qui bleuit les tons
+    // très sombres : ajouté, le noir des bords des flaques aurait dessiné leurs carrés). Caché tant que portes.js ne
+    // l'allume pas.
+    const lumieres = {};
+    {
+      // (une géométrie : sa couleur dans ses sommets, ses coordonnées de texture, ou le milieu de la tache)
+      const lum = (g, c, plat) => {
+        if (g.index) g = g.toNonIndexed();
+        for (const k of Object.keys(g.attributes)) if (k !== 'position' && (k !== 'uv' || plat)) g.deleteAttribute(k);
+        const n = g.attributes.position.count, col = new THREE.Color(c), a = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+        if (plat) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
+        g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+        return g;
+      };
+      const G = [], coeur = new THREE.IcosahedronGeometry(0.047, 1), halo = new THREE.IcosahedronGeometry(0.1, 0);
+      for (let i = 0; i < AMP.length; i += 3) G.push(lum(coeur.clone().translate(AMP[i], AMP[i + 1], AMP[i + 2]), '#ffd890', true), lum(halo.clone().translate(AMP[i], AMP[i + 1], AMP[i + 2]), '#2c1e0c', true));
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const c = cv.getContext('2d'), img = c.createImageData(64, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 32 - 1, v = (y + 0.5) / 32 - 1, d = Math.min(1, u * u + v * v), i = (y * 64 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * (1 - d) * (1 - d); img.data[i + 3] = 255; }
+      c.putImageData(img, 0, 0);
+      // (sans mipmaps : de loin, la plus petite étendrait la moyenne de la tache à tout le carré)
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+      const Q = P.piste;
+      lumieres.sol0 = G.reduce((n, g) => n + g.attributes.position.count, 0); // (les flaques viennent après les ampoules)
+      for (const [x, z, r] of [[Q.x - 1.6, Q.z - 1.0, 3.2], [Q.x + 1.6, Q.z + 0.9, 3.2], [Q.x + 1.4, Q.z - 1.2, 2.6], [Q.x - 1.5, Q.z + 1.1, 2.6],
+        [-82, -45.5, 3.4], [-88.5, -46.2, 3.6], [-94.0, -46.8, 3.0], [-84.5, -50.5, 3.2], [-90.5, -48.6, 3.2], [-90.6, -37.6, 3.0], [-86.0, -41.5, 3.0], [-97.0, -40.0, 2.8], [-106.6, -45.4, 2.6]]) {
+        // (une grille qui épouse le sol : posée au ras des dalles de la cour au premier allumage, portes.js ; ici, pendant la
+        // construction, le sol est encore celui du terrain)
+        const g = new THREE.PlaneGeometry(2 * r, 2 * r, 8, 8).rotateX(-Math.PI / 2).translate(x, 0, z), pa = g.attributes.position.array;
+        for (let i = 0; i < pa.length; i += 3) pa[i + 1] = sol(pa[i], pa[i + 2]) + 0.12;
+        G.push(lum(g, '#ad7f42', false));
+      }
+      const m = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      m.renderOrder = 4; m.visible = false; m.name = 'guirlandes allumées'; decor.add(m); lumieres.mesh = m;
+    }
+    return { boites, lumieres, meubles: { ordre: ORDRE4, boites: ORDRE4.map(k => BX[k]), plages: new Plages(geo, offs, false) },
       maillages: { decor, plateaux: maillage(PL, true, 'buffet garni'), portable: maillage(PT, false, 'portable de la caisse') } };
   }
   // (la logistique, mission4.js et main.js : mairie, la balise sur la place du bourg, au pied de la rue de la mairie, où le
@@ -4754,14 +4806,16 @@ void main() {
   // l'autre côté : on en fait le tour) ; plateaux, ses cartons sur le trottoir ; livraison, la balise du retour (le van
   // s'arrête le long du buffet, sur le chemin du portail à la place du van, sa porte coulissante vers lui) ; depot, où l'on
   // se tient pour poser les cartons au pied du buffet ; tables, les tables nappées et leurs bancs (x, z, cap : le long de
-  // x à 0), hors des chemins de la cour)
+  // x à 0), hors des chemins de la cour ; la soirée, portes.js : piste, la piste de danse, son milieu et ses demi-côtés, à
+  // côté de la sono ; les voitures garées le long de l'allée, le nez vers la départementale, repartent par l'allée)
   const PORTES4 = {
     caisse: { x: -80.4, z: -57.2, h: Math.PI / 2, vendeur: { x: -79.5, z: -57.2, h: -Math.PI / 2 }, file: [[-81.6, -57.2], [-82.6, -57.3], [-83.6, -57.5], [-84.6, -57.8], [-85.6, -58.2], [-86.6, -58.6]] },
     bar: { x: -92.6, z: -51.4, h: 0, places: [[-91.2, -50.2], [-91.0, -52.6], [-92.6, -53.4], [-94.2, -52.8], [-94.4, -50.0], [-92.8, -49.4]] },
     buffet: { x: -97.0, z: -40.6, h: 0, places: [[-95.6, -41.8], [-97.0, -42.0], [-98.4, -41.8]] },
-    sono: { x: -104.6, z: -41.2, h: Math.PI / 4 },
+    sono: { x: -105.0, z: -56.0, h: Math.PI / 2 },
+    piste: { x: -99.6, z: -54.3, dx: 3.2, dz: 2.4 },
     entree: { x: -90.6, z: -35.2 },
-    parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, Math.PI], [-86.8, -20.5, Math.PI], [-86.8, -14.5, Math.PI], [-112.4, -52.0, -Math.PI / 2]],
+    parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, 0], [-86.8, -20.5, 0], [-86.8, -14.5, 0], [-112.4, -52.0, -Math.PI / 2]],
     mairie: { x: 100.4, z: -53.0 },
     materiel: { x: 91, z: -57.4, h: 0 },
     agent: { x: 93.7, z: -56.3, h: -2.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
@@ -4769,12 +4823,13 @@ void main() {
     plateaux: { x: 91.35, z: -22.9 },
     livraison: { x: -101, z: -38 },
     depot: { x: -97, z: -38.95, h: Math.PI },
-    tables: [[-93.5, -44.3, Math.PI / 2], [-86.0, -47.6, 0], [-85.0, -41.2, 0]],
+    tables: [[-93.5, -44.3, Math.PI / 2], [-86.0, -47.6, 0], [-85.0, -41.2, 0], [-87.0, -53.2, 0], [-106.5, -45.5, Math.PI / 2]],
     traiteur: 'clemence',
   };
   const DECOR4 = decorPortes(PORTES4);
   PORTES4.boites = DECOR4.boites; // (posées à l'installation, retirées au rangement : main.js)
   PORTES4.meubles = DECOR4.meubles; // (montrés un à un, leurs boîtes avec eux : fete.js)
+  PORTES4.lumieres = DECOR4.lumieres; // (les guirlandes allumées le soir : portes.js)
   lieux.chateau = villageChateau; // le village du château qui vit (village.js ; main.js : ses voitures garées)
   /* La livraison du château (mission 4, le jour des invitations : journees.js, main.js). Le van entre par l'allée du
      châtelet : arrets.chateau, la balise et le bout de l'itinéraire (la conduite assistée s'arrête 4,2 m avant, entre les

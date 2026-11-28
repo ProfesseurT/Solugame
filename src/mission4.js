@@ -33,7 +33,8 @@
 // - le jour J : en van, les plateaux de Clémence (traiteur), portés au buffet ; le portable du bureau, posé sur la table de
 //   la caisse (portable) ; 10 h, les portes ouvrent (en avance, le temps saute à 10 h) ; la caisse : dix clients
 //   (caisse) ; Marc prend la caisse (releve) ; au bar de dégustation, cinq invités servis (degustation) : gagnée (fin, la
-//   carte de fin) ; à 18 h, les visiteurs repartent ;
+//   carte de fin) ; la soirée (soiree : on n'attend pas, le temps saute à la fin de l'après-midi ; à la tombée de la nuit,
+//   les guirlandes, le bal, on danse, Marc garde la caisse ; à 21 h, les invités repartent, on rentre dormir).
 // - le lendemain (Teddy, 28/11/2026 : « Les statistiques arrivent que le lendemain » ; « ça reviendra le lendemain où il
 //   faudra rendre le matos et faire les stats ») : le parvis revenu comme avant, le matériel démonté par Marc sur la
 //   remorque ; dans l'ordre qu'on veut : le rendre à la mairie (Marc attelle, l'agent municipal décharge et remercie), et
@@ -89,7 +90,7 @@ export class PortesOuvertes {
     this.rangee = false;     // la veille : la cour rangée (fete.js)
     this.plateaux = 'aucun'; // van : chargés chez Clémence ; buffet : sur le buffet
     this.portable = 'bureau'; // porte : dans les mains ; pose : sur la table de la caisse
-    this.ouvert = false;     // les portes ont ouvert (portes.js : ouvrir) ; ferme : 18 h, les visiteurs sont repartis
+    this.ouvert = false;     // les portes ont ouvert (portes.js : ouvrir) ; ferme : 21 h, les visiteurs sont repartis
     this.ferme = false;
     this.releve = false;     // Marc tient la caisse
     this.aLaCaisse = false;  // le joueur à la table de la caisse, l'ordinateur ouvert (main.js : tenirCaisse)
@@ -98,6 +99,8 @@ export class PortesOuvertes {
     this.saute = false; this.tReleve = 0;
     this.caisseLancee = false; // les clients appelés à la caisse (portes.js : ouvrirCaisse, au premier « Tenir la caisse »)
     this.statsVues = false;    // le supplément : les statistiques regardées (pc.js : signal 'statsVues')
+    // la soirée : le temps a sauté (ou n'avait pas à sauter) ; le bal annoncé ; le joueur a dansé (main.js) ; la bulle de Marc
+    this.soireeFaite = false; this.balDit = false; this.aDanse = false; this.tMarc = 0;
     this.objAff = null; this.itin = null; this.tItin = 0; this.tObj = 0;
     this.tRappel = 0; this.aideCle = null; this.aideT = -1e9;
     this.livOuverte = false; // les livraisons du jour des invitations ouvertes dans mission.js (ouvrirJour)
@@ -418,6 +421,9 @@ export class PortesOuvertes {
   get nuit() {
     if (this.occupe) return null;
     if (this.etape === 'lendemain' && this.materiel === 'demonte' && this.merci) return !this.attelee ? (this.ouvertA('salarie') ? null : 'rendreMarc') : (this.ouvertA('mairie') ? null : 'rendreMairie');
+    // (le jour J pas fini, les visiteurs partis à la fermeture : les portes ouvertes reprennent demain)
+    const min = this.j.minutes;
+    if (JOUR_J.includes(this.etape) && this.jourJ !== null && (jourDe(min) > this.jourJ || (jourDe(min) === this.jourJ && heureDe(min) >= P.fermeture))) return 'portes';
     if (this.etape === 'materiel' && this.materiel === 'aucun') return !this.attelee ? (this.ouvertA('salarie') ? null : 'marc') : (this.ouvertA('mairie') ? null : 'mairie');
     if (this.etape === 'traiteur' && this.plateaux === 'aucun' && !this.porte) return this.ouvertA('traiteur') ? null : 'traiteur';
     return null;
@@ -455,6 +461,11 @@ export class PortesOuvertes {
       if (!rendu && this.enTracteur) return { lieu: j.remorque.approche, nom: 'Remorque' };
       if (!this.merci) return j.dedans === 'bureau' || j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
       if (!rendu) return { lieu: j.remorque.approche, nom: 'Remorque' };
+    }
+    // la soirée : la piste de danse, tant qu'on n'y a pas dansé ; les invités partis, la maison
+    if (e === 'soiree') {
+      if (this.ferme) return { lieu: L.maison, nom: 'Maison' };
+      if (this.V && this.V.soiree && !this.aDanse && P4.piste) return { lieu: P4.piste, nom: 'La piste de danse' };
     }
     return null;
   }
@@ -515,6 +526,7 @@ export class PortesOuvertes {
     if (e === 'releve') return j.pc.ouvert && j.pc.caisse.attendBilan ? O.bilan : O.releve; // (le bilan du service à l'écran)
     if (e === 'degustation') return O.degustation(Math.min(SERVIS, this.servis), SERVIS);
     if (e === 'fin' || e === 'stats') return O.fin;
+    if (e === 'soiree') return this.ferme ? O.soireeFin : !(this.V && this.V.soiree) ? O.soireeAvant : this.aDanse ? O.soiree : O.soireeDanse;
     if (e === 'lendemain') {
       const rendu = this.materiel === 'rendu';
       if (!rendu && this.attelee) return this.occupe ? O.dechargement : O.rendreMairie;
@@ -541,7 +553,10 @@ export class PortesOuvertes {
     if (this.jourJ !== null && !this.range && jourDe(j.minutes) === this.jourJ && (JOUR_J.includes(e0) || APRES.includes(e0))) {
       const h = heureDe(j.minutes);
       if (!this.ouvert && !this.ferme && h >= P.ouverture && h < P.fermeture && !this.saute) this.ouvrirPortes();
-      if (this.ouvert && !this.ferme && h >= P.fermeture && APRES.includes(e0)) { this.ferme = true; V?.fermer(); hud.dire(PM.dialogues.fermeture); }
+      if (this.ouvert && !this.ferme && h >= P.fermeture && APRES.includes(e0)) {
+        this.ferme = true; V?.fermer(); this.itin = null;
+        hud.banniere(...PM.bannieres.fermeture, 3); hud.dire(this.releve ? [...PM.dialogues.fermeture, ...PM.dialogues.marcFerme] : PM.dialogues.fermeture);
+      }
     }
     switch (e0) {
       case 'message':
@@ -567,7 +582,8 @@ export class PortesOuvertes {
         break;
       case 'releve': this.releveSur(dt); break;
       case 'degustation': if (this.servis >= SERVIS && !this.occupe && !j.gestes.actif) this.finir(); break;
-      case 'fin': if (this.t > 5) { this.aller('stats'); j.finMission4(); } break;
+      case 'fin': if (this.t > 5) { this.aller('soiree'); j.finMission4(); } break;
+      case 'soiree': this.soireeSur(dt); break;
     }
     // l'objectif : dix fois par seconde (il fabrique des textes), tout de suite après un changement d'étape
     if ((this.tObj -= dt) <= 0 || this.etape !== e0) {
@@ -800,6 +816,33 @@ export class PortesOuvertes {
       j.hud.dire([...PM.dialogues.marcReleve, ...PM.dialogues.degustation]);
     });
   }
+  // La soirée, après la carte de fin : on ne l'attend pas, le temps saute à la fin de l'après-midi (un fondu, PORTES.soiree
+  // moins dix minutes ; pas si l'on y est déjà) ; à la tombée de la nuit, le bal (portes.js : on danse) ; Marc garde la
+  // caisse jusqu'à la fermeture (une bulle quand on passe près de lui) ; à 21 h, ils repartent (update)
+  soireeSur(dt) {
+    const j = this.j, M = this.M, h = heureDe(j.minutes);
+    if (!this.soireeFaite) {
+      if (j.finVue || this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert || j.auVolant) return; // (à pied : le fondu ne bouscule rien)
+      this.soireeFaite = true;
+      if (M && jourDe(j.minutes) === this.jourJ && h < P.soiree - 10 && !this.ferme) {
+        this.occupe = true;
+        M.sauterA(this.jourJ * 1440 + P.soiree - 10, () => { this.occupe = false; this.itin = null; j.hud.banniere(...PM.bannieres.soiree, 3.5); j.hud.dire(PM.dialogues.soiree); });
+        return;
+      }
+    }
+    if (!this.balDit && !this.ferme && this.V && this.V.soiree) { this.balDit = true; this.itin = null; son.jouer('succes'); j.hud.banniere(...PM.bannieres.bal, 3.5); j.hud.dire(this.releve ? PM.dialogues.bal : PM.dialogues.bal.slice(0, 1)); }
+    // Marc, à la caisse le soir : quand on passe à pied près de lui
+    const f = M && M.marc;
+    this.tMarc -= dt;
+    if (f && this.marcSoir && this.tMarc <= 0 && !j.auVolant && f.p.m.groupe.visible && j.distance(f.p.pos) < 3.2) {
+      this.tMarc = 40;
+      if (!f.p.etq) f.p.etq = j.hud.etiquette('', 'bulle');
+      const L = PM.dialogues.marcSoir;
+      j.hud.bulle(f.p.etq, L[Math.floor(Math.random() * L.length)], 3);
+    }
+  }
+  // Marc tient la caisse jusqu'à la fermeture, même le soir (main.js : gens3, il ne rentre pas chez lui à 19 h 30)
+  get marcSoir() { return this.actif && this.releve && this.ouvert && !this.ferme && !this.range; }
   // cinq invités servis au bar de dégustation : la mission est gagnée (sauvegarde.js), la carte de fin arrive (update)
   finir() {
     const j = this.j;
@@ -838,7 +881,7 @@ export class PortesOuvertes {
     this.plateaux = o.plateaux || 'aucun'; this.portable = o.portable === 'porte' ? 'bureau' : o.portable || 'bureau';
     this.ouvert = false; this.ferme = !!o.ferme; this.releve = !!o.releve; this.servis0 = o.servis || 0; this.servis = this.servis0;
     this.range = !!o.range; this.annonce = !!o.annonce; this.attelee = false; this.aLaCaisse = false; this.occupe = false; this.caisseLancee = false;
-    this.caisse.ouverte = this.caisse.ouverte || ['caisse', 'degustation', 'stats', 'libre'].includes(o.etape);
+    this.caisse.ouverte = this.caisse.ouverte || ['caisse', 'degustation', 'soiree', 'stats', 'libre'].includes(o.etape);
     this.dit = true;
     this.livre = !!o.livre || (!!o.campagne?.relances && !JOUR_A.includes(o.etape)); this.livOuverte = false; // (une partie d'avant les livraisons, déjà plus loin : faites)
     this.jourLivre = Number.isFinite(o.jl) ? o.jl : null;

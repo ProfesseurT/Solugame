@@ -1,7 +1,7 @@
 // Sons composés en code (Web Audio), sans aucun fichier : moteur du tracteur en plusieurs couches,
 // roulement selon le sol, pas, ambiance du village (vent, oiseaux le jour et grillons la nuit, rumeur de la place),
 // Radio Sarment (deux morceaux originaux et un indicatif), sons du téléphone, bruitages ; les portes ouvertes (mission 4,
-// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original).
+// portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original ; le soir, « Le Bal du Clos »).
 // Léger pour un téléphone : peu de nœuds permanents (le moteur et la rumeur ne sont branchés que
 // quand ils servent), notes groupées dans un seul filtre, et tout le son est mis en pause quand il est
 // coupé ou que la page est cachée. Rien n'est programmé quand le son est coupé.
@@ -280,11 +280,29 @@ const AIR = [
 const AIR_ACC = ['F', 'Bb', 'F', 'C', 'Gm', 'C', 'C7', 'F', 'F', 'Bb', 'C', 'F', 'F', 'Bb', 'C7', 'F'];
 const AIR_ACCORDS = { F: { b: [41, 48], c: [57, 60, 65] }, Bb: { b: [46, 41], c: [58, 62, 65] }, C: { b: [48, 43], c: [55, 60, 64] }, C7: { b: [48, 43], c: [55, 58, 64] }, Gm: { b: [43, 50], c: [55, 58, 62] } };
 const AIR_CROCHE = 0.25;
-let S = null, sPas = 0, sProchaine = 0;
+/* Le soir, « Le Bal du Clos » (la soirée des portes ouvertes, portes.js) : un air original en do majeur, à quatre temps,
+   à 128 à la noire, plus enlevé ; par la vraie sono du comité des fêtes (ses enceintes sur pied : plus de graves) : la
+   grosse caisse sur chaque temps, le claquement des mains sur le deux et le quatre, la charleston à contretemps, une basse
+   qui saute d'octave en croches, des accords piqués à contretemps, la mélodie d'un orgue clair. Une mesure, huit croches ;
+   deux accords dans une mesure : le second à la moitié. */
+const BAL = [
+  [76, 79, 79, 76, 72, '-', 74, 76], [77, 76, 74, '-', 72, '-', 69, '-'], [72, 77, 77, 76, 77, '-', 81, '-'], [79, '-', 77, 76, 74, '-', null, null],
+  [76, 79, 79, 76, 72, '-', 74, 76], [77, 76, 74, '-', 76, '-', 81, '-'], [79, 77, 76, 74, 74, '-', 71, 74], [72, '-', '-', '-', null, null, 79, 81],
+  [84, '-', 81, '-', 77, '-', 81, 84], [83, '-', 79, '-', 74, '-', 79, 83], [81, '-', 79, 76, 72, '-', 76, 79], [77, 76, 74, 72, 71, '-', 79, 81],
+  [84, '-', 81, '-', 79, 76, 79, '-'], [81, '-', 79, 76, 72, '-', 76, '-'], [77, 76, 77, 79, 81, '-', 79, 74], [72, '-', '-', '-', null, null, null, null],
+];
+const BAL_ACC = [['C'], ['Am'], ['F'], ['G'], ['C'], ['Am'], ['Dm', 'G'], ['C'], ['F'], ['G'], ['Em', 'Am'], ['Dm', 'G'], ['C'], ['Am'], ['F', 'G'], ['C']];
+const BAL_ACCORDS = { C: { b: 36, c: [60, 64, 67] }, Am: { b: 45, c: [57, 60, 64] }, F: { b: 41, c: [57, 60, 65] }, G: { b: 43, c: [55, 59, 62] }, Dm: { b: 38, c: [57, 62, 65] }, Em: { b: 40, c: [55, 59, 64] } };
+const BAL_CROCHE = 60 / 128 / 2;
+const AIRS = [{ croche: AIR_CROCHE, n: AIR.length * 8 }, { croche: BAL_CROCHE, n: BAL.length * 8 }];
+let S = null, sPas = 0, sProchaine = 0, sAir = 0, sJoue = false;
 function creerSono() {
+  // deux chemins : le petit haut-parleur de l'après-midi (sans graves ni aigus), la sono du soir (les graves passent)
   const g = gain(0), hp = filtre('highpass', 260), lp = filtre('lowpass', 3200);
   g.connect(hp); hp.connect(lp);
-  S = { g, brancher: branchement(lp, amb) };
+  const g2 = gain(0), hp2 = filtre('highpass', 70), lp2 = filtre('lowpass', 6500);
+  g2.connect(hp2); hp2.connect(lp2);
+  S = { g, g2, brancher: branchement(lp, amb), brancher2: branchement(lp2, amb) };
 }
 function jouerSono(k, t) {
   const mes = Math.floor(k / 8) % AIR.length, p = k % 8, m = AIR[mes][p], a = AIR_ACCORDS[AIR_ACC[mes]];
@@ -296,6 +314,24 @@ function jouerSono(k, t) {
   }
   if (p === 0 || p === 4) note(f(a.b[p ? 1 : 0]), t, 0.32, 'triangle', 0.09, S.g, 0, true);
   if (p === 2 || p === 6) voix([f(a.c[0]), f(a.c[1]), f(a.c[2])], 'triangle', null, t, 0.22, 0.03, S.g, 1600, true);
+}
+const DET_ORG = [0, 7];
+function jouerBal(k, t) {
+  const mes = Math.floor(k / 8) % BAL.length, p = k % 8, m = BAL[mes][p], ac = BAL_ACC[mes], a = BAL_ACCORDS[ac[ac.length > 1 && p >= 4 ? 1 : 0]], c = BAL_CROCHE, d = S.g2;
+  // la grosse caisse sur les temps (un coup grave qui descend), les mains sur le deux et le quatre, la charleston à contretemps
+  if (p % 2 === 0) { const o = note(150, t, 0.16, 'sine', 0.22, d, 0, true); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.13); }
+  if (p === 2 || p === 6) { bruit(t, 0.11, 1500, 0.11, 'bandpass', d); bruit(t + 0.012, 0.08, 2200, 0.06, 'bandpass', d); }
+  if (p % 2 === 1) bruit(t, 0.035, 7500, 0.045, 'highpass', d);
+  // la basse, d'octave en octave
+  note(f(a.b + (p % 2 ? 12 : 0)), t, c * 0.9, 'square', 0.035, d, 520, false);
+  // les accords piqués, à contretemps
+  if (p % 2 === 1) voix([f(a.c[0]), f(a.c[1]), f(a.c[2])], 'sawtooth', null, t, c * 0.6, 0.016, d, 2200, true);
+  // la mélodie
+  if (typeof m === 'number') {
+    let n = 1;
+    while (p + n < 8 && BAL[mes][p + n] === '-') n++;
+    voix([f(m), f(m)], 'square', DET_ORG, t, n * c * 0.92, 0.03, d, 2600, false);
+  }
 }
 
 /* ---------------------------------------------------------------- l'objet son */
@@ -541,18 +577,30 @@ export const son = {
       }
     }
   },
-  // La sono des portes ouvertes (portes.js) : « Noël au Clos » (AIR, plus haut), k de 0 à 1 selon la distance. À appeler
-  // souvent (au moins cinq fois par seconde) : l'air se programme 0,4 s d'avance ; k à zéro, plus rien n'est programmé et le
-  // haut-parleur se débranche.
-  sono(k) {
+  // La sono des portes ouvertes (portes.js) : « Noël au Clos » (AIR, plus haut) l'après-midi, « Le Bal du Clos » (BAL) le
+  // soir (air : 1), k de 0 à 1 selon la distance. À appeler souvent (au moins cinq fois par seconde) : l'air se programme
+  // 0,4 s d'avance ; k à zéro, plus rien n'est programmé et le haut-parleur se débranche. Quand l'air change, il reprend au
+  // début, après un court silence.
+  sono(k, air = 0) {
     if (!ctx) return;
     if (!S) creerSono();
     const t = ctx.currentTime, on = actif && k > 0.02;
-    S.brancher(on);
-    S.g.gain.setTargetAtTime(on ? 0.7 * k * k : 0, t, 0.4);
+    if (air !== sAir) { sAir = air; sPas = 0; sProchaine = t + 0.6; }
+    S.brancher(on && !air); S.brancher2(on && !!air);
+    S.g.gain.setTargetAtTime(on && !air ? 0.7 * k * k : 0, t, 0.4);
+    S.g2.gain.setTargetAtTime(on && air ? 0.6 * k * k : 0, t, 0.4);
+    sJoue = on;
     if (!on) return;
     if (sProchaine < t) sProchaine = t + 0.05;
-    while (sProchaine < t + 0.4) { jouerSono(sPas, sProchaine); sProchaine += AIR_CROCHE; sPas = (sPas + 1) % (AIR.length * 8); }
+    const A = AIRS[sAir];
+    while (sProchaine < t + 0.4) { (sAir ? jouerBal : jouerSono)(sPas, sProchaine); sProchaine += A.croche; sPas = (sPas + 1) % A.n; }
+  },
+  // Où en est l'air de la sono, en temps (une noire : deux croches) : à virgule, il avance avec la musique qu'on entend
+  // (portes.js : les danseurs en rythme) ; -1 quand elle ne joue pas
+  battement() {
+    if (!ctx || !S || !sJoue || ctx.state !== 'running') return -1; // (le son en pause : l'horloge du jeu prend le relais)
+    const A = AIRS[sAir], k = sPas - (sProchaine - ctx.currentTime) / A.croche;
+    return (((k % A.n) + A.n) % A.n) / 2;
   },
   // La cloche de l'école (ecole.js : la classe, les récréations, la sortie) : une dizaine de coups, chacun des partiels
   // inharmoniques d'une cloche qui s'éteignent ; k selon la distance

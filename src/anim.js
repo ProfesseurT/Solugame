@@ -202,6 +202,7 @@ export class Anim {
     else if (conduite) this.poseConduite(dt, p, t, br);
     else if (p.assis) this.poseAssise(br, p);
     else this.poseDebout(dt, p, va, sens, br);
+    if (p.danse && !p.assis && !p.jeu && !p.velo) this.poseDanse(p, br); else if (p.table && p.assis && !conduite && !p.jeu) this.poseTable(p); // (portes.js : danser ; à table)
     this.conduite = conduite;
     this.vivre(p, conduite, immobile, pile);
     // fumer (p.fume), debout ou assis
@@ -832,6 +833,71 @@ export class Anim {
     this.brasIK(0, dm.xh + 0.08, 0.47, 0.34, 0.6, -0.4, -1, w);
   }
 
+  /* ---------------------------------------------------------------- à table (portes.js : les portes ouvertes)
+     Après la pose assise (ou la transition pour s'asseoir, se lever) : p.table = { h, tM, uM } : la hauteur du plateau
+     au-dessus du sol (le bord de la table à une trentaine de centimètres devant soi, l'assiette au-delà), la prochaine
+     bouchée, celle qu'on porte à la bouche. Les avant-bras posés sur la table ; de temps en temps, la main gauche porte
+     une bouchée de l'assiette à la bouche (la main droite reste posée, ou tient le verre qu'on lui sert : poseBoire,
+     après ; en parlant, la main gauche accompagne : vivre, après). En s'asseyant ou en se levant, les jambes passent
+     par-dessus le banc (les cuisses levées au milieu du geste). Assis à table, ni téléphone ni attitude au repos. */
+  poseTable(p) {
+    const T = p.table, o = this.o, g = this.m.groupe, s = this.m.echelle, dt = this.F[0], tr = p.transition, w = tr != null ? tr : 1;
+    this.repos = 0; this.envie = 0;
+    if (tr != null) { q2.setFromAxisAngle(AXE_X, -0.95 * Math.sin(PI * w)); o[OS.cuisseG].quaternion.premultiply(q2); o[OS.cuisseD].quaternion.premultiply(q2); }
+    const wb = entre(0.8, 1, w);
+    if (wb < 0.001) return;
+    this.reperes();
+    const yB = o[OS.bassin].position.y, yT = ((p.y0 || 0) + T.h - g.position.y) / s;
+    if (T.uM < 0 && (T.tM -= dt) <= 0) { T.uM = 0; T.tM = 4 + Math.random() * 8; }
+    let m = 0;
+    if (T.uM >= 0) { T.uM += dt; m = entre(0, 0.45, T.uM) * (1 - entre(1.05, 1.55, T.uM)); if (T.uM > 1.6) T.uM = -1; }
+    this.brasIK(0, 0.14 - 0.1 * m, yT + 0.045 + (yB + 0.58 - yT - 0.045) * m, 0.43 - 0.26 * m, 0.8, -0.6, -0.3, wb);
+    this.brasIK(3, -0.15, yT + 0.04, 0.41, -0.8, -0.6, -0.3, wb);
+    if (wb > 0.99) { o[OS.mainG].rotation.set(0.15 - 0.9 * m, 0.25, 0.3); o[OS.mainD].rotation.set(0.15, -0.25, -0.3); }
+  }
+
+  /* ---------------------------------------------------------------- danser (portes.js : la soirée ; main.js : le joueur)
+     Après la pose debout, qu'elle remplace : p.danse = { s, b, a, d, sc, sp, k } : le style voulu (DANSES) ; le battement,
+     en temps (il avance avec la musique : portes.js) ; l'ampleur (de 0 à 1,3 : on la monte en commençant) ; la distance du
+     partenaire (m, en couple) ; le style montré, le précédent et le passage de l'un à l'autre (0,45 s : on glisse d'un pas
+     à l'autre). Les pieds restent posés, écartés (sauf les pas et les sauts) ; le bassin plie sur chaque temps et passe
+     d'un pied sur l'autre tous les deux temps, le buste répond, la tête hoche. 0 se balancer (les avant-bras devant, qui
+     suivent) ; 1 des pas sur place (le pied du temps se lève, les bras balancent) ; 2 les bras en l'air, les mains qui
+     ondulent ; 3 en couple, face à face, les deux mains dans celles de l'autre ; 4 taper dans ses mains, sur chaque temps
+     (on regarde danser) ; 5 sauter à pieds joints sur chaque temps, les bras en l'air (les enfants). En dansant, ni
+     téléphone ni attitude au repos. */
+  poseDanse(p, br) {
+    const D = p.danse, o = this.o, dm = this.m.dim, LG = this.long, b = o[OS.bassin], dt = this.F[0];
+    this.repos = 0; this.envie = 0;
+    if (D.s !== D.sc) { D.sp = D.sc; D.sc = D.s; D.k = dt > 0 ? 0 : 1; }
+    if (dt > 0 && D.k < 1) D.k = Math.min(1, D.k + dt / 0.45);
+    const kk = D.k * D.k * (3 - 2 * D.k), s1 = D.sc, s0 = D.sp, A = D.a, bt = D.b, i = Math.floor(bt), u = bt - i, pair = i & 1;
+    const k = (LG[0] + LG[1]) / 0.84, xh = dm.xh, plie = 0.5 + 0.5 * Math.cos(TAU * u), cote = Math.sin(PI * bt);
+    const amp = mix(s0 === 4 ? 0.45 : 1, s1 === 4 ? 0.45 : 1, kk), wS = mix(s0 === 5 ? 1 : 0, s1 === 5 ? 1 : 0, kk), wP = mix(s0 === 1 ? 1 : 0, s1 === 1 ? 1 : 0, kk);
+    const saut = u < 0.42 ? Math.sin(PI * u / 0.42) * wS : 0, lift = saut * 0.11 * k * A;
+    const yb = LG[4] - 0.015 - mix(0.038 * plie, (1 - saut) * 0.05 * plie, wS) * k * A * amp + lift;
+    const roul = -0.07 * cote * A * amp, lac = 0.1 * Math.sin(PI * bt + 0.6) * A * amp;
+    b.position.set(0.045 * k * cote * A * amp, yb, 0);
+    b.rotation.set(0.04 + 0.05 * plie * A * amp, lac, roul);
+    o[OS.ventre].rotation.set(0.04 + br * 0.3, -lac * 0.6 + this.ry * 0.12, -roul * 0.7);
+    o[OS.poitrine].rotation.set(0.03 - br + this.rp * 0.12, -lac * 0.5 + this.ry * 0.22, -roul * 0.5 + 0.04 * cote * A);
+    o[OS.tete].rotation.set(-0.04 + 0.07 * plie * A * amp + this.rp * 0.85, this.ry * 0.66, 0.06 * cote * A * amp);
+    this.reperes();
+    JB[5] = 0;
+    for (let j = 0; j < 2; j++) {
+      const sg = JAMBES[j][1], l = pair === j ? Math.sin(PI * u) * wP : 0;
+      this.jambe(JAMBES[j][0], sg, sg * (xh + 0.07 * k), CH + lift + 0.09 * k * l * A, 0.02 + 0.05 * l * A, saut * 0.35 + 0.25 * l, sg * 0.12);
+    }
+    // les mains : la cible de chaque style (DQ : ce qu'en lit mainDanse), celle d'avant et la nouvelle, mêlées
+    DQ[0] = yb; DQ[1] = bt; DQ[2] = plie; DQ[3] = cote; DQ[4] = A; DQ[5] = pair; DQ[6] = Math.min(0.48, Math.max(0.2, (D.d || 0.8) * 0.5 / this.m.echelle - 0.02));
+    for (let c = 0; c <= 3; c += 3) {
+      mainDanse(c, s1, 0, kk); if (kk < 1) mainDanse(c, s0, 6, 1 - kk);
+      if (kk < 1) for (let n = 0; n < 6; n++) DM[n] += DM[6 + n];
+      this.brasIK(c, DM[0], DM[1], DM[2], DM[3], DM[4], DM[5], 1);
+    }
+    o[OS.mainG].rotation.set(-0.2, 0.1, 0.15); o[OS.mainD].rotation.set(-0.2, -0.1, -0.15);
+  }
+
   /* ---------------------------------------------------------------- à vélo (velos.js)
      p.velo : la pose demandée (indices VL), dans le repère du vélo penché, en mètres ; le personnage est posé à son origine,
      sans rotation. Assis sur la selle, le buste penché juste ce qu'il faut pour que les mains tiennent le cintre (un angle
@@ -950,4 +1016,18 @@ export class Anim {
     q1.copy(qP).multiply(o[BRAS[c]].quaternion).multiply(o[BRAS[c + 1]].quaternion).invert().multiply(q);
     o[BRAS[c + 2]].quaternion.slerp(q1, w);
   }
+}
+
+/* ---------------------------------------------------------------- danser : la main c (0 gauche, 3 droite) du style st,
+   pondérée de w, écrite dans DM à partir de o (cible x, y, z, pôle x, y, z ; repère du personnage). DQ : le bassin, le
+   battement, la flexion, le balancement, l'ampleur, le temps pair ou impair, la demi-distance du partenaire (poseDanse) */
+const DQ = new Float64Array(7), DM = new Float64Array(12), AXE_X = new THREE.Vector3(1, 0, 0);
+function mainDanse(c, st, o, w) {
+  const sg = c ? -1 : 1, yb = DQ[0], bt = DQ[1], plie = DQ[2], cote = DQ[3], A = DQ[4], pair = DQ[5];
+  let x, y, z, px = sg * 0.8, py = -0.5, pz = -0.3;
+  if (st === 2 || st === 5) { x = sg * (0.24 + 0.07 * Math.sin(PI * bt * 0.5 + c)); y = yb + 0.88 - 0.06 * plie; z = 0.08; px = sg * 0.9; py = -0.1; }
+  else if (st === 3) { x = sg * 0.17 + 0.03 * cote; y = yb + 0.27 + 0.03 * plie; z = DQ[6]; }
+  else if (st === 4) { x = sg * (0.035 + 0.11 * (1 - plie)); y = yb + 0.4; z = 0.27; }
+  else { x = sg * 0.2 + 0.06 * cote * A; y = yb + 0.2 + 0.04 * plie * A + 0.04 * sg * cote * A; z = 0.22 + (st === 1 ? (pair === (c ? 1 : 0) ? 0.08 : -0.04) * A : 0); py = -0.6; pz = -0.4; }
+  DM[o] = x * w; DM[o + 1] = y * w; DM[o + 2] = z * w; DM[o + 3] = px * w; DM[o + 4] = py * w; DM[o + 5] = pz * w;
 }

@@ -44,11 +44,12 @@ const PORTE_CHAI = { x: -78.4, z: -51.0 }, DEDANS_CHAI = { x: -74.6, z: -51.5 };
 // l'installation : qui pose quoi ; d'où vient la pièce (la remorque, le chai) ; ce qui quitte la remorque quand on la prend
 // et quand on la pose (t : une table, b : un banc, ou le numéro d'une pièce : remorque.js, MATERIEL)
 const J_MEUBLES = ['table0', 'table1', 'caisse'];
-const M_MEUBLES = ['table2', 'buffet', 'sono', 'bar', 'guirlandes'];
+// (les deux tables de plus de la soirée, table3 et table4 : celles du domaine, que Marc sort du chai avec leurs bancs)
+const M_MEUBLES = ['table2', 'buffet', 'sono', 'table3', 'table4', 'bar', 'guirlandes'];
 const INSTALLE = {
   table0: { prise: ['t'], pose: ['b', 'b'] }, table1: { prise: ['t'], pose: ['b', 'b'] }, table2: { prise: ['t'], pose: ['b', 'b'] },
   caisse: { prise: ['t'], pose: [] }, buffet: { prise: ['t'], pose: [15] }, sono: { prise: [12], pose: [13, 14, 't'] },
-  bar: { chai: true, pose: [] }, guirlandes: { chai: true, pose: [] },
+  table3: { chai: true, pose: [] }, table4: { chai: true, pose: [] }, bar: { chai: true, pose: [] }, guirlandes: { chai: true, pose: [] },
 };
 const TENIR = new THREE.Vector3(0, 0.82, 0.45), TENIR_BAS = new THREE.Vector3(0, 0.55, 0.42), V0 = new THREE.Vector3();
 const v1 = new THREE.Vector3(), v3 = new THREE.Vector3();
@@ -363,9 +364,10 @@ export class Fete {
     const k = M_MEUBLES[n], D = INSTALLE[k], c = this.place(k), e = [];
     let o;
     if (D.chai) {
-      o = G.objet(k, k === 'bar' ? this.geoPlanche : this.geoCarton, k === 'bar' ? 0.32 : 0.24);
+      const tb = k.startsWith('table');
+      o = G.objet(tb ? 'table' : k, k === 'bar' ? this.geoPlanche : tb ? this.geoTable : this.geoCarton, k === 'bar' ? 0.32 : tb ? 0.5 : 0.24);
       e.push(...G.allerA(() => PORTE_CHAI, () => Math.PI / 2), ...G.allerA(() => DEDANS_CHAI, () => Math.PI / 2));
-      e.push(G.prendreObjet(o, w => w.set(DEDANS_CHAI.x + 0.6, 0.2, DEDANS_CHAI.z), TENIR, () => {}, 0.8));
+      e.push(G.prendreObjet(o, w => w.set(DEDANS_CHAI.x + 0.6, tb ? 0.5 : 0.2, DEDANS_CHAI.z), TENIR, () => {}, 0.8));
       e.push(...G.allerA(() => PORTE_CHAI, () => -Math.PI / 2));
     } else {
       const piece = D.prise[0] === 't' ? I.tables[0] : D.prise[0], att = this.c.att, Rm = MATERIEL.rem[piece], P = { x: 0, y: 0, z: 0 }, A = { x: 0, y: 0, z: 0 };

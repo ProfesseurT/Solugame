@@ -60,6 +60,8 @@
 //             sauvegarde et la reprise (le lendemain, une vieille partie au supplément du jour J)
 //   portesordi les écrans de l'ordinateur de la mission 4 : ciblage guidé, Brevo, courrier, relances, caisse, statistiques
 //   visiteurs les visiteurs des portes ouvertes : la cour, la file de la caisse, la dégustation, la fermeture
+//   soiree    la soirée des portes ouvertes : à table (de vraies places), un verre servi à table, la carte de fin et le temps
+//             qui saute, le bal (guirlandes, danseurs, le joueur qui danse), la fermeture, les voitures qui repartent
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
@@ -2295,9 +2297,9 @@ if (scenario === 'portes') {
   // charge le matériel du comité des fêtes, retour dans la cour, l'installation (un fondu) ; le jour J, les plateaux de
   // Clémence en van, portés au buffet ; le portable du bureau porté jusqu'à la table de la caisse ; 10 h (le temps saute) ;
   // la caisse (les commandes tirées pour la partie, les dix tickets, un refus, le bilan du service) ; Marc prend la caisse ;
-  // la dégustation (cinq invités servis : réglé à la main,
-  // portes.js est vide ici) ; la carte de fin ; le supplément (les statistiques, le merci) ; 18 h ; la sauvegarde et la
-  // reprise ; l'accueil à quatre cartes
+  // la dégustation (cinq invités servis : réglé à la main, portes.js est vide ici) ; la carte de fin ; la soirée (le temps
+  // qui saute ; le banc soiree la joue en entier ; les statistiques, ce sera le lendemain) ; 21 h ; le lendemain ; la
+  // sauvegarde et la reprise ; l'accueil à quatre cartes
   const pre = () => {
     window.T4 = {
       obj: () => document.querySelector('#objectif')?.textContent || '',
@@ -2483,9 +2485,12 @@ if (scenario === 'portes') {
       log.push([`cinq invités servis (${V.nServis}) : la mission 4 est gagnée`, Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
       CL.step(60 * 6);
       const cta = document.querySelector('#fin-cta');
-      // (après la carte de fin : le soir de la fête, l'étape de l'agent SOIRÉE ; 'stats' tant qu'elle n'y est pas)
-      log.push(['la carte de fin : la caisse de Vitisoft, le lien vers la page de la caisse (source du jeu)', J.finVue && document.querySelector('#fin-titre').textContent.includes('caisse') && !cta.hidden && cta.href === 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale' && ['stats', 'soiree'].includes(Q.etape)]);
-      document.querySelector('#continuer').click(); CL.step(10);
+      log.push(['la carte de fin : la caisse de Vitisoft, le lien vers la page de la caisse (source du jeu) ; « Continuer : la soirée »', J.finVue && document.querySelector('#fin-titre').textContent.includes('caisse') && !cta.hidden && cta.href === 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale' && Q.etape === 'soiree' && document.querySelector('#continuer').textContent === 'Continuer : la soirée']);
+      // la soirée (le banc soiree la joue en entier) : on n'attend pas, le temps saute à la fin de l'après-midi
+      document.querySelector('#continuer').click(); CL.step(5); CL.finirGeste(); CL.step(10);
+      const h = J.minutes % 1440;
+      log.push([`la soirée : le temps saute à ${Math.floor(h / 60)} h ${Math.floor(h % 60)} (objectif : ${T.obj()})`, !J.finVue && h >= 18 * 60 + 29 && h < 18 * 60 + 33 && T.obj().includes('tombée de la nuit')]);
+      log.push(['la partie s\'enregistre, la mission gagnée, la soirée', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && P.etat.etape === 'soiree' && CL.SAUVE.gagnees.portes === true; })()]);
       // les statistiques se regardent le lendemain, au bureau du chai (Teddy, 28/11/2026) : plus rien à la caisse ; Vitisoft
       // dit qu'on les regardera demain matin
       const V0 = P4.caisse.vendeur;
@@ -2494,9 +2499,9 @@ if (scenario === 'portes') {
       J.pc.ouvrir('vitisoft'); J.pc.lancer('vitisoft'); J.pc.voir('statistiques'); J.pc.afficher(); CL.step(2);
       log.push(['le jour J, les statistiques de Vitisoft : on les regardera demain matin (rien de compté comme vu)', document.querySelector('#pc-ecran').textContent.includes('demain matin') && !Q.statsVues && !J.pc.statsVues]);
       J.pc.fermer(); J.pc.vue = 'accueil';
-      log.push(['la partie s\'enregistre, la mission gagnée', (() => { const P = CL.sauver(); return P && P.mission === 'portes' && ['soiree', 'stats'].includes(P.etat.etape) && CL.SAUVE.gagnees.portes === true; })()]);
-      // la nuit d'après : le lendemain (le scénario lendemain le joue en entier)
-      J.minutes = 11 * 1440 + 19 * 60 + 40; CL.step(5);
+      J.minutes = 11 * 1440 + 21 * 60 + 1; CL.step(10);
+      log.push([`21 h : la fête finit, les visiteurs repartent ; rentrer dormir (objectif : ${T.obj()})`, Q.ferme && !V.actif && T.obj().includes('Rentrez dormir') && Q.cible === L.maison]);
+      // la nuit d'après : le décor rangé, le portable revenu au bureau
       CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60);
       log.push([`le lendemain : le décor rangé, le parvis revenu, le portable sur le bureau du chai ; le matériel à rendre, les statistiques (objectif : ${T.obj()})`, Q.etape === 'lendemain' && Q.range && !CL.monde.decorPortes.decor.visible && CL.fete.etat === 'normal' && CL.monde.portableBureau.visible && !CL.monde.decorPortes.plateaux.visible && T.obj().includes('statistiques')]);
 
@@ -3616,10 +3621,11 @@ if (scenario === 'visiteurs') {
   // repartent tous ; la nuit, personne ; ce que ça coûte.
   const PO = await ev(() => {
     // (la base commune, 5fa68dd : monde.js pose lieux.portes puis le remplace par les portes des boutiques ; tant que la
-    // mission ne l'a pas renommé, l'implantation est remise ici sous un autre nom, portes.js la trouve ; ajoutée à celle de
-    // monde.js, sans la remplacer : le jeu peut peupler après cet appel, et il lit lieux.portesOuvertes.agent)
+    // mission ne l'a pas renommé, l'implantation est remise ici sous un autre nom, portes.js la trouve)
+    // (monde.js pose maintenant lieux.portesOuvertes : on ne le remplace plus ; remplacé avant que le jeu ne se peuple, il
+    // n'avait ni l'agent municipal ni les tables, et peupler s'arrêtait en route, une fois sur deux selon l'accueil)
     const L = CL.monde.lieux;
-    if (!(L.portes && L.portes.caisse)) L.portesOuvertes = { ...L.portesOuvertes,
+    if (!(L.portes && L.portes.caisse) && !(L.portesOuvertes && L.portesOuvertes.caisse)) L.portesOuvertes = { ...L.portesOuvertes,
       caisse: { x: -80.4, z: -57.2, h: Math.PI / 2, vendeur: { x: -79.5, z: -57.2, h: -Math.PI / 2 }, file: [[-81.6, -57.2], [-82.6, -57.3], [-83.6, -57.5], [-84.6, -57.8], [-85.6, -58.2], [-86.6, -58.6]] },
       bar: { x: -92.6, z: -51.4, h: 0, places: [[-91.2, -50.2], [-91.0, -52.6], [-92.6, -53.4], [-94.2, -52.8], [-94.4, -50.0], [-92.8, -49.4]] },
       buffet: { x: -97.0, z: -40.6, h: 0, places: [[-95.6, -41.8], [-97.0, -42.0], [-98.4, -41.8]] },
@@ -3627,7 +3633,7 @@ if (scenario === 'visiteurs') {
       parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, Math.PI], [-86.8, -20.5, Math.PI], [-86.8, -14.5, Math.PI], [-112.4, -52.0, -Math.PI / 2]],
       mairie: { x: 95, z: -77, h: Math.PI }, traiteur: 'clemence',
     };
-    return !(L.portes && L.portes.caisse);
+    return !(L.portes && L.portes.caisse) && !(L.portesOuvertes && L.portesOuvertes.agent);
   });
   if (PO) console.log('note : lieux.portes (monde.js) est remplacé par les portes des boutiques ; implantation remise sous lieux.portesOuvertes pour l\'essai');
   // (window.VI : quelques mesures partagées entre les étapes)
@@ -3681,6 +3687,7 @@ if (scenario === 'visiteurs') {
     const A = [...vus].map(v => v.ap), teints = new Set(A.map(a => a.teint)), coif = new Set(A.map(a => a.coiffure)), ages = new Set(A.map(a => a.age)), f = A.filter(a => a.femme).length;
     log.push([`des visiteurs variés : ${A.length} vus, ${teints.size} teints, ${coif.size} coiffures, âges ${[...ages].join(', ')}, ${f} femmes`, teints.size >= 6 && coif.size >= 5 && ages.size >= 3 && f >= 3 && A.length - f >= 3]);
     log.push([`ils vont au bar (${V.bar.filter(s => s.pris).length} places prises), au buffet, au chêne, flânent`, V.groupes.some(g => g.act === 'bar') && V.groupes.some(g => g.act && g.act !== 'bar')]);
+    log.push([`sans le décor de l'événement (ni tables ni piste), personne ne s'assoit ni ne danse dans le vide (${V.assis} assis, ${V.danseurs} danseurs)`, CL.monde.decorPortes.decor.visible || (V.assis === 0 && V.danseurs === 0)]);
     log.push(['personne dans un mur, personne sous un véhicule', VI.m === 0 && VI.so === 0]);
     log.push([`l'image de jeu la plus longue pendant que la cour se remplit (créations en étapes, arrivées, champs de distance ; sans le rendu) : ${VI.tMax.toFixed(1)} ms`, true]);
     CL.teleporter(-86, -47, -Math.PI / 2); VI.jouer(1);
@@ -3805,19 +3812,222 @@ if (scenario === 'visiteurs') {
     // fermer : ils repartent tous (hors de la vue, ils disparaissent avec leur voiture)
     V.fermer();
     CL.photo(-60, 30, 40, -40, 0, 80); // (la caméra regarde ailleurs)
-    for (let i = 0; i < 150 && V.presents > 0; i++) CL.step(60);
+    for (let i = 0; i < 150 && (V.presents > 0 || V.places.some(p => p.roule)); i++) CL.step(60); // (les voitures garées le long de l'allée repartent en roulant)
     const reste = V.presents, voit = V.places.filter(p => p.m?.visible || !p.boite.fantome).length;
     log.push([`fermer : ils repartent tous (${reste} encore là), les voitures avec eux (${voit})`, reste === 0 && voit === 0 && !V.actif]);
     CL.photo(); CL.teleporter(-86, -47, -Math.PI / 2); CL.step(30);
     // la nuit : personne (même portes ouvertes)
     V.ouvrir(); J.minutes = 4 * 1440 + 15 * 60; CL.step(2); for (let i = 0; i < 20; i++) CL.step(60);
     const jour = V.presents;
-    J.minutes = 4 * 1440 + 21 * 60; CL.step(3);
-    log.push([`ouvertes à 15 h (${jour} visiteurs), la nuit à 21 h : personne`, jour > 0 && V.presents === 0 && V.places.every(p => !p.m?.visible)]);
+    J.minutes = 4 * 1440 + 22 * 60 + 30; CL.step(3);
+    log.push([`ouvertes à 15 h (${jour} visiteurs), la nuit à 22 h 30 (la fête finie à 21 h) : personne`, jour > 0 && V.presents === 0 && V.places.every(p => !p.m?.visible)]);
     V.fermer();
     return log;
   });
   for (const [msg, c] of r6) ok(c, msg);
+}
+
+if (scenario === 'soiree') {
+  // La soirée des portes ouvertes (mission 4 ; portes.js, mission4.js ; Teddy, 28/11/2026 : « des gens qui s'installent à
+  // table et d'autres qui dansent quand la soirée commence à arriver ») : la partie reprise le jour J, la dégustation en
+  // cours (la cour remplie, Marc à la caisse) ; l'après-midi, des visiteurs attablés à de vraies places (face à la table, à
+  // la bonne hauteur, une assiette devant eux, jamais dans une table), un verre servi à table, jamais à un enfant ; cinq
+  // invités servis : la carte de fin, « Continuer : la soirée », le temps saute à la fin de l'après-midi ; à la tombée de
+  // la nuit, les guirlandes, le bal (l'objectif mène à la piste) ; des danseurs en mouvement sur la piste (en couple, entre
+  // amis, les enfants qui sautent), ceux qui regardent, plus de monde à table ; le joueur danse (« Danser ») et s'arrête en
+  // marchant ; la partie s'enregistre ; 21 h : la fête finit, ils repartent, leurs voitures descendent l'allée phares
+  // allumés, Marc rentre chez lui, l'objectif dit de rentrer dormir ; personne dans un mur ni sous un véhicule ; ce que ça
+  // coûte.
+  await ev(() => {
+    CL.jouer(); CL.step(30);
+    CL.versMission4(); CL.step(60);
+    const Q = CL.portes, J = CL.jeu;
+    Q.selection = { total: 538 }; for (const k of ['ouverte', 'email', 'sms', 'courrier', 'relances']) Q.campagne[k] = true;
+    Q.caisse.ouverte = true; Q.caisse.i = 10;
+    Q.jourJ = Math.floor(J.minutes / 1440) + 1; Q.materiel = 'installe'; Q.plateaux = 'buffet'; Q.portable = 'pose'; Q.releve = true; Q.servis = 0; Q.etape = 'degustation';
+    CL.SAUVE.enregistrer({ mission: 'portes', minutes: Q.jourJ * 1440 + 16 * 60, ventes: 0, etat: Q.instantane(), quand: Date.now() });
+    CL.SAUVE.fige = true;
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 1500));
+  let r = await ev(() => {
+    const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, col = CL.col, P4 = J.lieux.portesOuvertes;
+    const etq = e => [...document.querySelectorAll('#etiquettes .etiquette')].some(x => !x.hidden && x.textContent.includes(e));
+    // (window.SO : les vérifications partagées entre les étapes)
+    window.SO = {
+      etq, obj: () => document.querySelector('#objectif')?.textContent || '',
+      assis: () => V.gens.filter(v => v.present && v.mode === 2),
+      danseurs: () => V.gens.filter(v => v.present && v.mode === 4),
+      // personne dans un mur (sauf ceux qui sont assis, dans l'emprise de leur table), personne sous un véhicule
+      mur() { let n = 0; for (const v of V.gens) if (v.present && v.p.sautT <= 0 && !v.mode) { const q = { x: v.p.pos.x, z: v.p.pos.z }; col.resoudre(q, v.r * 0.7); if (Math.hypot(q.x - v.p.pos.x, q.z - v.p.pos.z) > 0.01) n++; } return n; },
+      sous() {
+        let n = 0;
+        for (const ve of J.vehicules) {
+          const h = ve.p.h, c = Math.cos(h), s = Math.sin(h);
+          for (const v of V.gens) if (v.present) {
+            const dx = v.p.pos.x - ve.p.pos.x, dz = v.p.pos.z - ve.p.pos.z, x = dx * c - dz * s, z = dx * s + dz * c;
+            for (const [x0, x1, z0, z1] of ve.m.dims.emprise) if (x > x0 && x < x1 && z > z0 && z < z1) n++;
+          }
+        }
+        return n;
+      },
+      // chacun assis à sa place : le corps posé sur la place (au centimètre), à la hauteur du sol sous le banc, le banc et
+      // la table à leur hauteur, tourné vers la table ; une place, une personne ; son assiette devant lui
+      places() {
+        const A = this.assis(), M = new THREE_M(), vus = new Set();
+        let ok = 0;
+        for (const v of A) {
+          const s = v.siege, g = v.p.m.groupe, p = v.p;
+          V.couverts.getMatrixAt(s.i, M);
+          const bon = Math.hypot(g.position.x - s.x, g.position.z - s.z) < 0.01 && Math.abs(g.position.y - s.y0) < 0.001 && Math.abs(p.y0 + p.siege - 0.4925) < 0.001
+            && (v.enfant ? p.table === null : Math.abs(p.y0 + p.table.h - 0.784) < 0.001) && Math.abs(Math.atan2(Math.sin(g.rotation.y - s.h), Math.cos(g.rotation.y - s.h))) < 0.01
+            && s.pris === v && !vus.has(s) && V.sieges.includes(s) && M.elements[0] !== 0;
+          vus.add(s); if (bon) ok++;
+        }
+        return { n: A.length, ok };
+      },
+      // ce qui bouge chez les danseurs : le bassin (anim.js : poseDanse), d'une image à l'autre ; leur battement suit la
+      // musique qu'on entend (audio.js : son horloge, en temps réel) : on attend un quart de seconde, en jouant
+      async bouge(liste) {
+        const D = liste || this.danseurs(), a = D.map(v => [v.p.m.os[0].position.y, v.p.m.os[0].rotation.z, v.p.m.os[4].quaternion.clone(), v.p.m.os[7].quaternion.clone()]);
+        for (let i = 0; i < 20; i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); }
+        return D.filter((v, i) => { const o = v.p.m.os, [y, rz, qg, qd] = a[i]; return Math.abs(o[0].position.y - y) + Math.abs(o[0].rotation.z - rz) + o[4].quaternion.angleTo(qg) + o[7].quaternion.angleTo(qd) > 0.01; }).length;
+      },
+      jouer(s) { let m = 0, so = 0; for (let i = 0; i < 60 * s; i++) { const a = performance.now(); CL.step(1); const d = performance.now() - a; if (d > (this.tMax || 0)) { this.tMax = d; this.quand = CL.jeu.heureTxt; } if (i % 10 === 0) { m = Math.max(m, this.mur()); so = Math.max(so, this.sous()); } } this.m = Math.max(this.m || 0, m); this.so = Math.max(this.so || 0, so); },
+    };
+    window.THREE_M = CL.camera.matrix.constructor;
+    // la reprise (« Continuer ») : le jour J, la dégustation ; la cour remplie, Marc à la caisse
+    CL.jouer(); CL.step(60);
+    log.push([`la partie reprise le jour J à 16 h, la dégustation : les portes ouvertes, Marc à la caisse, la cour remplie (${V.presents} visiteurs)`, Q.etape === 'degustation' && Q.ouvert && V.actif && V.marc && V.presents >= 10 && CL.monde.decorPortes.decor.visible]);
+    CL.teleporter(-89.5, -46, -Math.PI / 2); SO.jouer(40);
+    const pl = SO.places(), enf = SO.assis().filter(v => v.enfant);
+    log.push([`l'après-midi, des visiteurs à table : ${pl.n} assis, ${pl.ok} à une vraie place (posés sur le banc, à sa hauteur, face à la table, une assiette devant eux), dont ${enf.length} enfants`, pl.n >= 3 && pl.ok === pl.n]);
+    log.push([`personne dans un mur (hors des assis, à leur table), personne sous un véhicule`, SO.m === 0 && SO.so === 0]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const v = SO.assis()[0], s = v.siege; CL.photo(s.ax + Math.sin(s.h + 2.4) * 2.6, 1.6, s.az + Math.cos(s.h + 2.4) * 2.6, s.x, 0.75, s.z); CL.step(3); });
+  await capture('soiree-table');
+  // un verre servi à table (un adulte assis), jamais à un enfant
+  r = await ev(() => {
+    const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes;
+    CL.photo();
+    let servi = null, enfantServable = false, label = false;
+    for (let essai = 0; essai < 30 && !servi; essai++) {
+      for (const v of SO.assis()) if (v.enfant && v.p.servable) enfantServable = true;
+      const v = SO.assis().find(v => !v.enfant && v.p.servable);
+      if (!v) { SO.jouer(2); continue; }
+      const s = v.siege; CL.teleporter(s.ax, s.az, s.h); CL.step(4);
+      label = label || SO.etq('Servir un verre');
+      const n0 = V.nServis; CL.agir();
+      for (let i = 0; i < 400 && (J.joueur.service || v.p.verre > 0); i++) CL.step(1);
+      if (V.nServis > n0) servi = v;
+    }
+    log.push([`à table, « Servir un verre » à un adulte assis : il boit son verre (${V.nServis} servi), toujours à sa place ; aucun enfant à servir`, !!servi && label && servi.mode === 2 && !enfantServable && !J.joueur.verre]);
+    // les autres invités, au bar ou à table, jusqu'à cinq
+    for (let essai = 0; essai < 80 && Q.etape === 'degustation'; essai++) {
+      const v = V.gens.find(v => v.present && v.p.servable && !v.enfant);
+      if (!v) { SO.jouer(2); continue; }
+      const p = v.p, s = v.siege;
+      if (s) CL.teleporter(s.ax, s.az, s.h); else { const B = V.L.bar, a = Math.atan2(p.pos.x - B.x, p.pos.z - B.z); CL.teleporter(p.pos.x + Math.sin(a) * 1.1, p.pos.z + Math.cos(a) * 1.1, a + Math.PI); }
+      CL.step(3); CL.agir();
+      for (let i = 0; i < 400 && (J.joueur.service || p.verre > 0); i++) CL.step(1);
+      CL.step(10);
+    }
+    log.push([`cinq invités servis (${V.nServis}) : la mission 4 est gagnée`, Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
+    CL.step(60 * 6);
+    log.push([`la carte de fin, puis « ${document.querySelector('#continuer').textContent} »`, J.finVue && document.querySelector('#continuer').textContent === 'Continuer : la soirée' && Q.etape === 'soiree']);
+    const h0 = J.minutes % 1440;
+    document.querySelector('#continuer').click(); CL.step(5); CL.finirGeste(); CL.step(30);
+    const h1 = J.minutes % 1440;
+    log.push([`on n'attend pas la soirée : un fondu, le temps saute de ${Math.floor(h0 / 60)} h ${Math.floor(h0 % 60)} à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)} ; l'objectif : « ${SO.obj()} »`, h0 < 18 * 60 && h1 >= 18 * 60 + 29 && h1 < 18 * 60 + 33 && SO.obj().includes('tombée de la nuit') && !V.soiree]);
+    log.push([`à ${Math.floor(h1 / 60)} h ${Math.floor(h1 % 60)}, la nuit tombant : la cour est remplie, plus de monde à table (${SO.assis().length})`, V.presents >= 10 && SO.assis().length >= 4]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // à la tombée de la nuit : les guirlandes, le bal, la piste
+  r = await ev(async () => {
+    const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, P4 = J.lieux.portesOuvertes, G = P4.lumieres;
+    const off = !G.mesh.visible;
+    SO.m = 0; SO.so = 0;
+    CL.teleporter(-91, -47, -Math.PI / 2);
+    for (let i = 0; i < 25 && !V.soiree; i++) SO.jouer(1);
+    SO.jouer(1);
+    const dit = document.querySelector('#sous-titre').textContent;
+    log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
+    SO.jouer(80);
+    const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
+    const Qp = P4.piste, surPiste = dansent.every(v => Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7);
+    const bougent = await SO.bouge(), pl = SO.places();
+    const groupes = [...new Set(D.map(v => v.g))].map(g => `${g.bord ? 'regarde' : g.couple ? 'couple' : 'groupe'} ${g.membres.map(v => 'bpBcms'[v.danse.s] + (v.enfant ? '*' : '')).join('')}`).join(', ');
+    log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains (${groupes}) ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);
+    log.push([`le soir, on danse et l'on reste à table : ${pl.n} assis, ${pl.ok} à une vraie place`, pl.n >= 2 && pl.ok === pl.n]);
+    log.push(['personne dans un mur, personne sous un véhicule', SO.m === 0 && SO.so === 0]);
+    log.push(['la partie s\'enregistre pendant la soirée', (() => { CL.SAUVE.fige = false; const P = CL.sauver(); CL.SAUVE.fige = true; return P && P.mission === 'portes' && P.etat.etape === 'soiree'; })()]);
+    // ce que coûte une image le soir, dans la cour (la piste, les tables, les guirlandes allumées ; jeu : la part du
+    // processeur pour le jeu, sans le rendu)
+    CL.teleporter(-91, -47, -Math.PI / 2); CL.step(10);
+    const o = {}; for (const q of ['haut', 'faible']) { CL.palier(q); CL.step(30); CL.bench(30); o[q] = CL.bench(150) + ', jeu ' + CL.profil(120).jeu + ' ms'; }
+    CL.palier('haut');
+    log.push([`ce que coûte la soirée, au milieu de la cour (${V.presents} visiteurs, ${SO.danseurs().length} sur la piste, ${SO.assis().length} à table) : haut ${o.haut} ; faible ${o.faible}`, true]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.jeu.minutes += 50; CL.step(60 * 6); CL.photo(-95.6, 2.0, -49.6, -99.6, 1.0, -54.8); CL.step(3); });
+  await capture('soiree-piste');
+  await ev(() => { CL.photo(-80, 13, -32, -96, 0, -48); CL.step(3); });
+  await capture('soiree-cour');
+  // le joueur danse : « Danser » sur la piste, en rythme ; il s'arrête en marchant
+  r = await ev(async () => {
+    const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, Qp = J.lieux.portesOuvertes.piste;
+    CL.photo(); CL.teleporter(Qp.x + 1.2, Qp.z - 0.2, Math.PI); CL.step(20);
+    const lab = SO.etq('Danser');
+    CL.agir(); CL.step(60 * 3);
+    const j = CL.joueur, n = await SO.bouge([{ p: j }]), dy = n;
+    log.push([`« Danser » sur la piste (étiquette : ${lab}) : le joueur danse (${!!j.danse}), en rythme (${dy ? 'le corps bouge' : 'immobile'}) ; l'objectif : « ${SO.obj()} »`, lab && !!j.danse && Q.aDanse && dy === 1 && SO.obj().includes('servez un verre')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const p = CL.joueur.pos; CL.photo(p.x - 1.2, 1.6, p.z + 3.4, p.x, 1.0, p.z); CL.step(3); });
+  await capture('soiree-joueur');
+  r = await ev(() => {
+    const log = [], J = CL.jeu, j = CL.joueur;
+    CL.photo(); CL.ctrl.ky = -1; CL.step(30); CL.ctrl.ky = 0; CL.step(10);
+    log.push(['il marche : il ne danse plus', !j.danse]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // 21 h : la fête finit ; ils repartent, leurs voitures descendent l'allée, phares allumés ; Marc rentre chez lui
+  r = await ev(() => {
+    const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, marc = CL.gens3.liste[2];
+    CL.teleporter(-91, -40, Math.PI); CL.step(5);
+    J.minutes = Q.jourJ * 1440 + 20 * 60 + 59.6; CL.step(120);
+    log.push([`21 h : la sono se tait, les invités repartent (${V.presents}) ; l'objectif : « ${SO.obj()} », la balise sur la maison`, !V.actif && Q.ferme && !V.soiree && SO.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
+    CL.photo(-84, 4, -10, -92, 0.5, -24);
+    SO.smax = 0; SO.phares = false; SO.m = 0; SO.so = 0;
+    for (let t = 0; t < 40 && !V.places.some(p => p.roule && p.roule.s > 6); t++) { SO.jouer(1); for (const p of V.places) if (p.roule && p.roule.s > 0) { SO.smax = Math.max(SO.smax, p.roule.s); if (p.m.userData.phares.groupe.visible) SO.phares = true; } }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const p = CL.visiteurs.places.find(p => p.roule && p.roule.s > 0); if (p) CL.photo(p.m.position.x + 6, 2.2, p.m.position.z + 12, p.m.position.x, 0.8, p.m.position.z); CL.step(2); });
+  await capture('soiree-depart');
+  r = await ev(() => {
+    const log = [], V = CL.visiteurs, marc = CL.gens3.liste[2];
+    let smax = SO.smax, phares = SO.phares, partis = 0, t = 0;
+    for (; t < 160 && (V.presents > 0 || V.places.some(p => p.m && p.m.visible)); t++) {
+      SO.jouer(1);
+      for (const p of V.places) if (p.roule && p.roule.s > 0) { smax = Math.max(smax, p.roule.s); if (p.m.userData.phares.groupe.visible) phares = true; }
+      if (t === 100) { SO.tMaxAvant = SO.tMax; SO.quandAvant = SO.quand; CL.photo(60, 40, 120, 60, 0, 200); } // (on regarde ailleurs : ceux qui restent disparaissent hors de la vue ; la caméra qui saute si loin fait travailler le reste du monde : mesuré avant)
+    }
+    partis = V.places.filter(p => !p.m || !p.m.visible).length;
+    log.push([`les voitures descendent l'allée, phares allumés (la plus loin à ${smax.toFixed(0)} m sur son chemin) ; au bout de ${t} s, tout le monde est parti (${V.presents}), les voitures aussi (${partis} places vides sur ${V.places.length})`, smax > 20 && phares && V.presents === 0 && partis === V.places.length]);
+    log.push([`Marc a fermé la caisse et il est rentré chez lui (${marc.etat})`, marc.etat === 'dedans']);
+    log.push(['personne dans un mur, personne sous un véhicule pendant le départ', SO.m === 0 && SO.so === 0]);
+    log.push([`l'image de jeu la plus longue de la soirée (sans le rendu) : ${(SO.tMaxAvant ?? SO.tMax).toFixed(1)} ms, à ${SO.quandAvant ?? SO.quand}`, true]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
 }
 
 if (scenario === 'ecole') {
