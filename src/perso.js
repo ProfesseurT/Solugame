@@ -94,8 +94,8 @@ const GLSL_LUSTRE = `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 {
   int iz2 = int(vZone + 0.5);
-  bool peau = ${zones(['peau', 'visageH', 'visageB', 'visageF', 'main', 'pouce'])};
-  float ks = peau ? 0.035 : (${zones(['cheveux', 'crepu', 'tresses', 'locks', 'barbe'])}) ? 0.016 : 0.0;
+  bool peau = ${zones(['peau', 'visageH', 'visageB', 'visageF', 'visageA', 'visageAF', 'visageE', 'main', 'pouce'])};
+  float ks = peau ? 0.035 : (${zones(['cheveux', 'crepu', 'boucle', 'tresses', 'locks', 'barbe'])}) ? 0.016 : 0.0;
   float nl0 = dot(geometryNormal, directLight.direction), nl = max(nl0, 0.0);
   if (ks > 0.0) {
     vec3 lh = normalize(directLight.direction + geometryViewDir);
@@ -200,6 +200,38 @@ function boite(w, h, d, c, zone, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   finir(g, c, zone, uv);
   if (rx || ry || rz) g.applyMatrix4(M4.makeRotationFromEuler(EUL.set(rx, ry, rz)));
   return deplacer(g, x, y, z);
+}
+// Cadre rectangulaire (la monture d'un verre de lunettes) de w x h, ses montants larges de e, épais de d, centré en
+// (x, y, z), tourné vers l'avant : la face, les bords dehors et dedans, sans le dos contre le visage (24 triangles au lieu
+// de quatre boîtes, 48)
+function cadre(x, y, z, w, h, e, d, c, zone) {
+  const P = [], x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, zf = z + d / 2, zb = z - d / 2;
+  const O = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], I = [[x0 + e, y0 + e], [x1 - e, y0 + e], [x1 - e, y1 - e], [x0 + e, y1 - e]];
+  // un quadrilatère, ses triangles tournés vers dir (ou à l'opposé du centre du cadre si dir vaut ±1 : dehors, dedans)
+  const quad = (a, b, c2, dd, dir) => {
+    for (const [p, q, r] of [[a, b, c2], [a, c2, dd]]) {
+      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+      const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], m = [(p[0] + q[0] + r[0]) / 3 - x, (p[1] + q[1] + r[1]) / 3 - y, 0];
+      const vers = Array.isArray(dir) ? dir : [m[0] * dir, m[1] * dir, 0];
+      if (n[0] * vers[0] + n[1] * vers[1] + n[2] * vers[2] < 0) P.push(...p, ...r, ...q); else P.push(...p, ...q, ...r);
+    }
+  };
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, a = O[i], b = O[j], ia = I[i], ib = I[j];
+    quad([a[0], a[1], zf], [b[0], b[1], zf], [ib[0], ib[1], zf], [ia[0], ia[1], zf], [0, 0, 1]);
+    quad([a[0], a[1], zb], [b[0], b[1], zb], [b[0], b[1], zf], [a[0], a[1], zf], 1);
+    quad([ia[0], ia[1], zb], [ib[0], ib[1], zb], [ib[0], ib[1], zf], [ia[0], ia[1], zf], -1);
+  }
+  const g = nouvelle(P);
+  return finir(g, c, zone, uvBoite(g, zone));
+}
+// Plaque horizontale de w x d tournée vers le haut (un lacet sur le dessus d'une chaussure : deux triangles, pas une boîte
+// de douze dont dix ne se voient jamais), penchée de rx autour de x, centrée en (x, y, z)
+function plaque(w, d, c, zone, x, y, z, rx = 0) {
+  const cy = Math.cos(rx), sy = Math.sin(rx), q = (u, v) => [x + u, y - v * sy, z + v * cy];
+  const P = [...q(-w / 2, -d / 2), ...q(-w / 2, d / 2), ...q(w / 2, d / 2), ...q(-w / 2, -d / 2), ...q(w / 2, d / 2), ...q(w / 2, -d / 2)];
+  const g = nouvelle(P);
+  return finir(g, c, zone, uvBoite(g, zone));
 }
 // Boule à facettes de modeles.js, ou cylindre : coordonnées de texture par projection sur les faces
 const habiller = (g, c, zone) => finir(g, c, zone, uvBoite(g, zone));
@@ -313,6 +345,39 @@ function sangle(an, x, yAv, yAr, l, e, c, zone) {
   return out;
 }
 
+// Ruban posé sur le devant d'un loft, de y0 à y1 (n pas), large de l, centré en x, à e de la surface (une fermeture à
+// glissière, une patte de boutonnage) : il suit le galbe du ventre et de la poitrine au lieu de rester droit, une barre qui
+// flottait devant la veste. Coordonnées de texture : u de 0 à 1 en travers, v le long (kv : motifs par mètre).
+function ruban(an, x, y0, y1, l, e, c, zone, n = 6, kv = 1) {
+  const P = [], UV = [], pts = [];
+  for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n; pts.push([surLoft(an, x - l / 2, y, 1, e), surLoft(an, x + l / 2, y, 1, e)]); }
+  let v = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = pts[i], [c2, d] = pts[i + 1], v1 = v + Math.hypot(c2[1] - a[1], c2[2] - a[2]) * kv;
+    P.push(...a, ...b, ...d, ...a, ...d, ...c2); UV.push(0, v, 1, v, 1, v1, 0, v, 1, v1, 0, v1);
+    v = v1;
+  }
+  return finir(nouvelle(P), c, zone, new Float32Array(UV));
+}
+// Pan d'étoffe sur le devant d'un loft (tablier) : de y0 à y1, demi-largeur l0 en y0 et l1 en y1, à e(y) de la surface
+// (e : un nombre, ou une fonction de y : un pan qui s'écarte du corps en descendant), un peu cintré ; ses deux faces
+// (l'envers 2 mm derrière, s'il se voit : envers = false pour un pan posé à plat sur la poitrine)
+function pan(an, y0, y1, l0, l1, e, c, zone, nx = 6, ny = 4, envers = true) {
+  const P = [], E = typeof e === 'function' ? e : () => e, G = [];
+  for (let j = 0; j <= ny; j++) {
+    const y = y0 + (y1 - y0) * j / ny, l = l0 + (l1 - l0) * j / ny, r = [];
+    for (let i = 0; i <= nx; i++) r.push(surLoft(an, (i / nx * 2 - 1) * l, y, 1, E(y)));
+    G.push(r);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = G[j][i], b = G[j][i + 1], c2 = G[j + 1][i + 1], d = G[j + 1][i], q = p => [p[0], p[1], p[2] - 0.002];
+    P.push(...a, ...b, ...c2, ...a, ...c2, ...d);
+    if (envers) P.push(...q(a), ...q(c2), ...q(b), ...q(a), ...q(d), ...q(c2));
+  }
+  const g = nouvelle(P);
+  return finir(g, c, zone, uvBoite(g, zone));
+}
+
 // Échange y et z (un loft construit le long de y devient couché le long de z : chaussures), et remet les triangles à l'endroit
 function coucher(g) {
   for (const nom of ['position', 'normal']) { const p = g.attributes[nom].array; for (let i = 0; i < p.length; i += 3) { const y = p[i + 1]; p[i + 1] = p[i + 2]; p[i + 2] = y; } }
@@ -336,8 +401,10 @@ function paume(g, s, k) { g.userData.paume = [s, k]; return g; }
 // visage (yeux, nez, bouche, menton : un centimètre entre deux rangées) et lâche derrière la tête, sous les cheveux.
 const GABS = new Map();
 // rangées (y sur la sphère unité, du sommet au menton) et colonnes (angle depuis l'avant, en degrés)
-const RANGS_TETE = [1, 0.7, 0.46, 0.3, 0.19, 0.09, 0, -0.09, -0.19, -0.29, -0.38, -0.46, -0.545, -0.59, -0.62, -0.655, -0.7, -0.76, -0.83, -0.9, -1];
-const COLS_TETE = [0, 9, 18, 28, 40, 54, 72, 100, 140, 180];
+// (le dessus du crâne en rangées plus serrées : un crâne chauve rond et non plus en pointe, la lisière du front ; derrière
+// l'oreille, des colonnes plus larges : 4 100 triangles en moyenne par personnage, le plafond du banc est à 4 500)
+const RANGS_TETE = [1, 0.9, 0.72, 0.58, 0.46, 0.37, 0.3, 0.19, 0.09, 0, -0.09, -0.19, -0.29, -0.38, -0.46, -0.545, -0.59, -0.62, -0.655, -0.7, -0.76, -0.83, -0.9, -1];
+const COLS_TETE = [0, 9, 18, 28, 40, 54, 72, 96, 135, 180];
 function gabaritBoule(detail) {
   let G = GABS.get(detail);
   if (G) return G;
@@ -891,10 +958,13 @@ function assembler(G, W, kj, ka) {
 
 /* ---------------------------------------------------------------- le personnage */
 
-// Tête (repère de l'os de la tête) : centre du crâne en (0, YC, ZC), demi-axes RX, RY, RZ. Proportions d'adulte :
-// 17,6 cm de large, 24 cm du menton au sommet, yeux à mi-hauteur.
-const YC = 0.2, ZC = 0.017, RX = 0.088, RY = 0.12, RZ = 0.108;
-const TETE = 1.06; // la tête et ce qu'elle porte, un peu plus grandes que leur modèle : des proportions moins « poupée »
+// Tête (repère de l'os de la tête) : centre du crâne en (0, YC, ZC), demi-axes RX, RY, RZ. Proportions d'adulte
+// (mesures humaines, 28/11/2026) : 16 cm de large, 20 cm du front à l'arrière du crâne, 23,5 cm du menton au sommet, les
+// yeux à mi-hauteur ; de profil, le front et le menton presque à l'aplomb l'un de l'autre, une dizaine de centimètres
+// devant l'oreille, l'arrière du crâne qui dépasse de la nuque (avant : une tête trop large, trop longue, le visage plat
+// et le menton fuyant).
+const YC = 0.2, ZC = 0.012, RX = 0.082, RY = 0.12, RZ = 0.1;
+const TETE = 1.04; // la tête et ce qu'elle porte, à l'échelle du corps (7,5 têtes pour un adulte de 1,78 m)
 
 // Relief du visage (sphère unité : x vers sa gauche, y vers le haut, z vers l'avant ; yeux à y = 0, x = 0,36 ; bouche à
 // y = -0,62) : une avancée vers l'avant, en unités du demi-axe z, sur la face avant seulement. Le front qui fuit, les
@@ -903,26 +973,44 @@ const TETE = 1.06; // la tête et ce qu'elle porte, un peu plus grandes que leur
 // lèvre, le menton. La grille de la tête (gabarit 'tete') a ses rangées sur ces traits. Le crâne, les cheveux, la barbe
 // et ce qu'on pose sur le visage (yeux, paupières, sourcils, nez) suivent le même relief : rien ne flotte ni ne s'enfonce.
 const cloche = (d, s) => Math.exp(-(d * d) / (s * s));
-function reliefVisage(femme, enfant) {
+// V : les traits propres à chacun (variations), K : la corpulence (un visage plus plein, des joues moins creuses)
+function reliefVisage(femme, enfant, V = VARIATION0, K = 1) {
   const ka = femme ? 0.62 : 1, ke = enfant ? 0.55 : 1;
+  // le bas du visage avancé : la mâchoire, la bouche et le menton à l'aplomb du front (de profil), le dessous du menton
+  // presque à plat jusqu'à la gorge ; moins chez un enfant (un visage plus rond, un menton plus petit)
+  const av = (enfant ? 0.14 : femme ? 0.22 : 0.26) + 0.035 * V.avance, kl = 1 + 0.3 * V.levres, kv = Math.max(0, K - 1);
+  const creux = (femme ? 0.008 : 0.024) * Math.max(0.2, Math.min(1.3, 2.1 - 1.1 * K));
   return (x, y, z) => {
     if (z <= 0) return 0;
     const ax = Math.abs(x), avant = Math.min(1, z * 1.6);
     const d = 0.05 * cloche(ax, 0.3) * cloche(y + 0.2, 0.62)                        // l'axe du visage, en avant des côtés
-      + 0.04 * ka * ke * cloche(y - 0.23, 0.075) * cloche(ax - 0.2, 0.34)           // arcades
+      + 0.04 * ka * ke * (1 + 0.35 * V.arcades) * cloche(y - 0.23, 0.075) * cloche(ax - 0.2, 0.34) // arcades
       + 0.022 * ke * cloche(y - 0.13, 0.08) * cloche(x, 0.13)                       // glabelle, racine du nez
       - 0.03 * cloche(y - 0.02, 0.1) * cloche(ax - 0.37, 0.15)                      // orbites
-      + 0.05 * cloche(y + 0.21, 0.12) * cloche(ax - 0.55, 0.16)                     // pommettes
-      - (femme ? 0.008 : 0.024) * cloche(y + 0.48, 0.12) * cloche(ax - 0.62, 0.13)  // joues sous les pommettes
+      + (0.05 + 0.016 * V.pommettes) * cloche(y + 0.21, 0.12) * cloche(ax - 0.55, 0.16) // pommettes
+      - creux * cloche(y + 0.48, 0.12) * cloche(ax - 0.62, 0.13)                    // joues sous les pommettes
+      + 0.05 * kv * cloche(y + 0.5, 0.2) * cloche(ax - 0.6, 0.25)                   // des joues pleines
       + 0.045 * cloche(y + 0.6, 0.15) * cloche(x, 0.34)                             // le museau
-      + 0.02 * cloche(y + 0.585, 0.035) * cloche(x, 0.2)                            // lèvre du haut
+      + 0.02 * kl * cloche(y + 0.585, 0.035) * cloche(x, 0.2)                       // lèvre du haut
       - 0.014 * cloche(y + 0.62, 0.018) * cloche(x, 0.2)                            // la fente de la bouche
-      + (femme ? 0.028 : 0.024) * cloche(y + 0.66, 0.032) * cloche(x, 0.18)         // lèvre du bas
+      + (femme ? 0.028 : 0.024) * kl * cloche(y + 0.66, 0.032) * cloche(x, 0.18)    // lèvre du bas
       - 0.018 * cloche(y + 0.73, 0.04) * cloche(x, 0.2)                             // le creux sous la lèvre
-      + 0.055 * cloche(y + 0.85, 0.09) * cloche(x, 0.26)                            // menton
+      + (0.05 + 0.02 * V.menton) * ke * cloche(y + 0.85, 0.09) * cloche(x, 0.26)    // menton
       - 0.015 * cloche(y - 0.55, 0.15) * cloche(x, 0.6);                            // front qui fuit un peu
-    return d * avant;
+    return (d + av * lisse((-0.06 - y) / 0.6) * avant) * avant;
   };
+}
+// Les traits propres à chacun, de -1 à 1 (mâchoire, menton, pommettes, lèvres, arcades, avancée du bas du visage, nez :
+// longueur, saillie, arête ; sourcils), tirés d'après l'apparence elle-même (sans toucher au tirage au sort du monde :
+// le même personnage a toujours le même visage) : un seul visage pour tous, c'était un peuple de jumeaux.
+const VARIATION0 = { machoire: 0, menton: 0, pommettes: 0, levres: 0, arcades: 0, avance: 0, nezL: 0, nezS: 0, nezA: 0, sourcils: 0 };
+function variations(o, k) {
+  let h = 2166136261;
+  const s = [o.peau, o.cheveux, o.iris, o.taille, o.corpulence, o.nez, o.epaules, o.hanches, o.coiffure, o.barbe, o.age].join('|');
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  const r = hasard(h), V = {};
+  for (const n in VARIATION0) V[n] = (r() + r() - 1) * k; // (une cloche : le plus souvent près de la moyenne)
+  return V;
 }
 
 // Oreille (côté s : 1 gauche, -1 droite) posée sur le côté de la tête (demi-largeur rx), centrée en (yb, zb), à l'échelle
@@ -1053,17 +1141,33 @@ export function* persoPas(o0) {
   const add = (i, ...g) => G[i].push(...g);
 
   /* bassin : hanches, ceinture, étui de sécateur ; jupe ou robe */
-  const anB = [[-0.125, 0.12 * H, 0.085], [-0.085, 0.152 * H * K, 0.1 * K], [-0.02, 0.166 * H * K, 0.113 * K, -0.006], [0.05, 0.158 * H * K, 0.108 * K], [0.1, 0.152 * K * (1 + (H - 1) * 0.4), 0.104 * K + ventre * 0.3]];
+  // (le bas du bassin aussi large que le haut des cuisses, et rentré dedans : la hanche se prolonge dans la cuisse, sans
+  // « culotte » plus étroite entre les deux ; le haut, sous une chemise rentrée, plus étroit qu'elle : la ceinture seule
+  // dépasse)
+  const longue = tenue === 'veste' || tenue === 'gilet' || tenue === 'pull';
+  // (en bas, l'entrejambe : étroit de côté mais aussi profond que le bassin, le devant reste droit, éclairé comme les
+  // cuisses ; un bas de bassin arrondi tourné vers le sol faisait une culotte sombre entre les jambes)
+  const anB = [[-0.19, 0.05 * H * K, 0.09 * K, 0.004], [-0.14, 0.152 * H * K, 0.097 * K, 0.003], [-0.085, 0.168 * H * K, 0.101 * K], [-0.02, 0.17 * H * K, 0.113 * K, -0.006], [0.05, 0.16 * H * K, 0.108 * K],
+    [0.1, (longue || jupe ? 0.152 * K * (1 + (H - 1) * 0.4) : 0.143 * K), (longue || jupe ? 0.104 * K : 0.098 * K) + ventre * 0.3]];
   const cJupe = tenue === 'robe' ? haut : bas;
-  add(0, loft(anB, NT, jupe ? cJupe : bas, jupe ? zJupe : zBas));
+  {
+    // (le bas du bassin éclairé comme le haut des cuisses où il entre : ses normales redressées, sinon tournées vers le
+    // sol, et le soleil bas du jeu y dessinait une culotte sombre entre les jambes)
+    const g = loft(anB, NT, jupe ? cJupe : bas, jupe ? zJupe : zBas), p = g.attributes.position.array, n = g.attributes.normal.array;
+    if (!jupe) for (let i = 0; i < p.length; i += 3) if (p[i + 1] < -0.04 && n[i + 1] > -0.99) {
+      const w = lisse((-0.04 - p[i + 1]) / 0.08), nx = n[i] * (1 - 0.6 * w), ny = n[i + 1] + (Math.max(0.04, n[i + 1]) - n[i + 1]) * w, nz = n[i + 2], l = Math.hypot(nx, ny, nz) || 1;
+      n[i] = nx / l; n[i + 1] = ny / l; n[i + 2] = nz / l;
+    }
+    add(0, g);
+  }
   if (jupe) {
     const long = (tenue === 'robe' ? -0.5 : -0.46) * kj;
     add(0, loft([[long, 0.27 * H, 0.25, 0.025], [-0.2, 0.205 * H * K, 0.165 * K, 0.005], [0.02, 0.17 * H * K, 0.118 * K], [0.1, 0.156 * K, 0.108 * K]], 14, cJupe, zJupe, false, true));
     add(0, loft([[long, 0.276 * H, 0.256, 0.025], [long + 0.025, 0.272 * H, 0.252, 0.025]], 14, fonce(cJupe, 0.8), zJupe, false, false));
   }
   // ceinture visible seulement sous une chemise rentrée (veste, gilet et pull la couvrent)
-  const longue = tenue === 'veste' || tenue === 'gilet' || tenue === 'pull';
-  if (!longue && tenue !== 'salopette' && tenue !== 'robe') {
+  // (ni sous un tablier : son lien fait le tour de la taille, la ceinture et sa boucle passaient au travers)
+  if (!longue && tenue !== 'salopette' && tenue !== 'robe' && !o.tablier) {
     add(0, bande(anB, 0.05, 0.095, 1.03, '#2a2520', Z.ceinture, NT, { kv: 1 / 0.045, v0: 0.05 }), boite(0.048, 0.036, 0.012, '#c9a55a', Z.uni, 0, 0.072, avant(anB, 0.072) * 1.03 + 0.004));
   }
   // les poches de derrière du pantalon (piqûres : l'atlas), un peu tournées pour suivre les fesses
@@ -1083,10 +1187,10 @@ export function* persoPas(o0) {
   const ourlet = fonce(haut, 0.72);
   if (tenue === 'veste' || tenue === 'gilet') {
     // fermeture, poches plaquées, col montant, ourlet
-    if (tenue0 !== 'manteau') add(1, boite(0.012, 0.31, 0.01, '#1d1d22', Z.fermeture, 0, 0.055, avant(anV, 0.055) + 0.003)); // (le manteau se boutonne)
+    if (tenue0 !== 'manteau') add(1, ruban(anV, 0, anV[0][0] + 0.004, 0.22, 0.012, 0.003, '#1d1d22', Z.fermeture, 6, 1 / ZONE[Z.fermeture].tv)); // (le manteau se boutonne)
     add(1,
       boite(0.085, 0.07, 0.012, ourlet, Z.poche, 0.085 * K, 0.0, avant(anV, 0.0) - 0.012, 0, 0.32), boite(0.085, 0.07, 0.012, ourlet, Z.poche, -0.085 * K, 0.0, avant(anV, 0.0) - 0.012, 0, -0.32));
-    if (tenue0 !== 'manteau') add(2, boite(0.012, 0.25, 0.01, '#1d1d22', Z.fermeture, 0, 0.1, avant(anP, 0.1) + 0.003), boite(0.07, 0.06, 0.012, ourlet, Z.poche, 0.075, 0.14, avant(anP, 0.14) - 0.006, 0, 0.3));
+    if (tenue0 !== 'manteau') add(2, ruban(anP, 0, -0.03, 0.27, 0.012, 0.003, '#1d1d22', Z.fermeture, 8, 1 / ZONE[Z.fermeture].tv), boite(0.07, 0.06, 0.012, ourlet, Z.poche, 0.075, 0.14, avant(anP, 0.14) - 0.006, 0, 0.3));
     add(2, col([[-0.025, 0.096, 0.092, 0.004], [0, 0.09, 0.084, 0], [0.058, 0.082, 0.077, -0.016]], o.col || ourlet, Z.toile, kCol)); // col montant
     add(1, bande(anV, -0.1, -0.07, 1.035, ourlet, zOurlet, NT));
   } else if (tenue === 'pull') {
@@ -1117,11 +1221,21 @@ export function* persoPas(o0) {
     for (const s of [1, -1]) add(2, ...sangle(anP, s * 0.092, [0.07, 0.17, 0.24, 0.28], [0.28, 0.2, 0.1, 0.0], 0.035, 0.008, bas, zBas));
   }
   if (o.tablier) {
-    const t = o.tablier;
-    add(0, boite(0.33 * H * K, 0.5, 0.012, t, Z.toile, 0, -0.18, avant(anB, 0.0) + 0.03, -0.08));
-    add(1, boite(0.25 * K, 0.22, 0.012, t, Z.toile, 0, 0.08, avant(anV, 0.08) + 0.006));
-    add(2, boite(0.22 * K, 0.16, 0.012, t, Z.toile, 0, 0.06, avant(anP, 0.06) + 0.008));
-    for (const s of [1, -1]) add(2, ...sangle(anP, s * 0.074, [0.13, 0.22, 0.28, 0.31], [0.3], 0.014, 0.006, fonce(t), Z.toile));
+    // Le tablier à bavette (Teddy, 28/11/2026 : « le plus fidèle possible ») : une toile mince qui épouse le corps, la
+    // bavette sur la poitrine et le ventre, la jupe nouée à la taille qui enveloppe les hanches et s'écarte un peu des
+    // cuisses en descendant (elle suit les jambes qui marchent : bassin, liens), le lien de taille noué dans le dos, le
+    // cordon autour du cou. Avant : trois planches empilées en escalier.
+    const t = o.tablier, ep = y => 0.006 + 0.07 * Math.max(0, -0.08 - y) * Math.max(0, -0.08 - y) * 4;
+    // (sous les hanches, la jupe du tablier tombe devant les deux cuisses : une enveloppe plus large et plus profonde que
+    // le bassin, pas l'entrejambe ; sinon le haut des cuisses passait au travers de ses bords)
+    const anT = [[-0.6, 0.2 * H * K, 0.12 * K], [-0.2, 0.192 * H * K, 0.12 * K], [-0.1, 0.182 * H * K, 0.115 * K], [-0.02, 0.172 * H * K, 0.113 * K, -0.006], ...anB.slice(4)];
+    add(0, pan(anT, -0.56 * kj, 0.075, 0.145 * H * K, 0.148 * H * K, ep, t, Z.toile, 6, 4));
+    add(0, bande(anB, 0.06, 0.082, 1.045, fonce(t, 0.9), Z.toile, 10), boite(0.05, 0.03, 0.016, fonce(t, 0.9), Z.toile, 0, 0.068, -avant(anB, 0.07) * 0.97 - 0.008),
+      barre([0.012, 0.06, -avant(anB, 0.06) - 0.008], [0.03, -0.06, -avant(anB, -0.06) - 0.01], 0.014, 0.004, fonce(t, 0.9), Z.toile),
+      barre([-0.012, 0.06, -avant(anB, 0.06) - 0.008], [-0.026, -0.05, -avant(anB, -0.05) - 0.01], 0.014, 0.004, fonce(t, 0.9), Z.toile));
+    add(1, pan(anV, anV[0][0] + 0.03, 0.22, 0.125 * K, 0.115 * K, 0.006, t, Z.toile, 6, 3, false));
+    add(2, pan(anP, -0.02, 0.17, 0.115 * K, 0.105, 0.007, t, Z.toile, 6, 3, false));
+    for (const s of [1, -1]) add(2, ...sangle(anP, s * 0.074, [0.165, 0.22, 0.28, 0.31], [0.3], 0.014, 0.006, fonce(t), Z.toile));
   }
   // Manteau de laine et doudoune, par-dessus (décembre) : le buste et les manches gonflés de f (le drap, le duvet), le
   // manteau qui descend au-dessus du genou (comme une jupe, il suit un peu les jambes), boutonné, ses revers ; la
@@ -1142,9 +1256,12 @@ export function* persoPas(o0) {
 
   yield; // (étape 2 : la tête)
   /* tête : cou, crâne, visage (projeté de face), yeux et paupières, sourcils, nez, oreilles, cheveux, couvre-chef */
-  const T = 3, yc = YC, zc = ZC, rx = RX, ry = RY, rz = RZ, jaw = femme || PE ? 0.36 : 0.24;
+  // (V : les traits propres à chacun ; jaw : la mâchoire plus étroite que le crâne, plus chez une femme, un enfant)
+  const V = variations(o, PE ? 0.5 : 1);
+  // (un enfant : la tête plus large pour sa hauteur, un visage plus rond : 8 % à 3 ans, 3 % à 11 ans)
+  const T = 3, yc = YC, zc = ZC, rx = RX * (PE ? 1.08 - 0.006 * (o.age - 3) : 1), ry = RY, rz = RZ, jaw = (femme || PE ? 0.36 : 0.24) + 0.05 * V.machoire;
   // surface du visage (sans ses facettes) : z en (x, y), y compté depuis le centre du crâne
-  const relief = reliefVisage(femme, !!PE);
+  const relief = reliefVisage(femme, !!PE, V, PE ? 1 : K);
   const surface = (x, y) => {
     const uy = y / ry, t = uy < 0 ? -uy : 0, kx = 1 - jaw * t * t * t, kz = 1 - jaw * 0.45 * t * t;
     const e = uy > 0.05 ? Math.pow(1 - Math.pow(uy, 2.6), 1 / 2.6) / Math.sqrt(1 - uy * uy) : 1, ux = x / (rx * kx * e), r2 = 1 - ux * ux - uy * uy;
@@ -1154,7 +1271,8 @@ export function* persoPas(o0) {
   // cou : une colonne épaisse, un peu penchée vers l'avant, qui sort des trapèzes ; la nuque remonte jusqu'à l'occiput
   // (elle cache le bas du crâne), la gorge rejoint le dessous de la mâchoire ; la pomme d'Adam d'un homme
   add(T, loft([[-0.07, cou * 1.3, cou * 1.12, -0.03], [-0.01, cou * 1.08, cou * 1.0, -0.02], [0.05, cou * 1.0, cou * (femme || PE ? 1.0 : 1.05), -0.01 + (femme || PE ? 0 : 0.003)], [0.11, cou * 0.98, cou * 1.06, -0.002], [0.155, cou * 0.92, cou * 0.95, -0.01]], 12, peau, Z.peau));
-  const zVisage = femme ? Z.visageF : (o.malRase || (o.barbe && o.barbe !== 'moustache' && o.barbe !== 'bouc')) ? Z.visageB : Z.visageH;
+  // (les aînés : leur visage a des rides ; les enfants, le leur, sans sillon ni fard : atlas.js)
+  const zVisage = PE ? Z.visageE : o.age === 'aine' ? (femme ? Z.visageAF : Z.visageA) : femme ? Z.visageF : (o.malRase || (o.barbe && o.barbe !== 'moustache' && o.barbe !== 'bouc')) ? Z.visageB : Z.visageH;
   // Yeux. Le globe (blanc, iris, pupille, reflet : l'atlas ; la couleur de l'iris est celle des sommets), bombé, un peu
   // plus grand que la fente : son bord passe sous les paupières. Les paupières : un bourrelet autour de la fente, épais en
   // haut (le pli), mince en bas, qui rejoint la peau ; le trait des cils, le pli, l'ombre sous l'arcade sont peints sur
@@ -1202,10 +1320,10 @@ export function* persoPas(o0) {
   {
     const arc = femme ? [[0.011, 0.0185, 0.0021], [0.022, 0.0245, 0.0024], [0.034, 0.0278, 0.002], [0.046, 0.0262, 0.0014], [0.056, 0.0205, 0.0007]]
       : [[0.01, 0.0185, 0.003], [0.021, 0.0232, 0.0033], [0.033, 0.0252, 0.003], [0.045, 0.0246, 0.0022], [0.056, 0.0195, 0.001]];
-    const zs = ZONE[Z.cheveux], n = arc.length;
+    const zs = ZONE[Z.cheveux], n = arc.length, ks = 1 + 0.25 * V.sourcils;
     for (const s of [1, -1]) {
       const Pt = [], Uv = [];
-      const sommet = (k, e) => { const [x0, y0, ep] = arc[k], x = s * x0, y = y0 + e * ep; Pt.push(x, yc + y, surface(x, y) + 0.0009 + 0.0007 * (1 - e * e)); Uv.push((e + 1) * ep / zs.tu, k * 0.012 / zs.tv); };
+      const sommet = (k, e) => { const [x0, y0, ep0] = arc[k], ep = ep0 * ks, x = s * x0, y = y0 + e * ep; Pt.push(x, yc + y, surface(x, y) + 0.0009 + 0.0007 * (1 - e * e)); Uv.push((e + 1) * ep / zs.tu, k * 0.012 / zs.tv); };
       for (let k = 0; k < n - 1; k++) for (const [e0, e1] of [[-1, 0], [0, 1]]) { sommet(k, e0); sommet(k + 1, e0); sommet(k + 1, e1); sommet(k, e0); sommet(k + 1, e1); sommet(k, e1); }
       add(T, finir(surVisage(Pt, Uv, 0, yc, zc - 0.05), fonce(ch, 0.9), Z.cheveux, new Float32Array(Uv)));
     }
@@ -1218,6 +1336,8 @@ export function* persoPas(o0) {
       [-0.032, 0.0118, 0.0172, 0.0022, 0.0015], [-0.0395, 0.0158, 0.0178, 0.003, 0.0032], [-0.0455, 0.015, 0.0115, 0.0012, 0.002], [-0.0495, 0.0085, 0.0012, -0.0012, 0]]
       .map(([y, l, a, b, e]) => (PE ? [y * 0.9, l * 0.84, a * 0.72, b * 0.7, e * 0.7] : [y, l, a, b, e])); // (un enfant : un petit nez)
     if (o.nez) for (let k = 3; k < R.length; k++) R[k][1] *= o.nez; // un nez plus ou moins large (le bout, les ailes)
+    // plus ou moins long (le bout plus bas), saillant (le bout), l'arête plus ou moins haute
+    for (let k = 0; k < R.length; k++) { if (R[k][0] < 0) R[k][0] *= 1 + 0.06 * V.nezL; R[k][2] *= k >= 4 ? 1 + 0.14 * V.nezS : k >= 1 ? 1 + 0.3 * V.nezA : 1; }
     const CO = [-1, -0.7, -0.38, 0, 0.38, 0.7, 1], Pt = [];
     const q = (k, c) => { const [y, l, dm, db, e] = R[k], x = c * l, cc = 1 - c * c; Pt.push(x, yc + y, surface(x, y) + db + (dm - db) * cc * (1.25 - 0.25 * cc) + e * cloche(Math.abs(c) - 0.8, 0.28)); };
     for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < CO.length - 1; i++) { const a = CO[i], b = CO[i + 1]; q(k, a); q(k, b); q(k + 1, b); q(k, a); q(k + 1, b); q(k + 1, a); }
@@ -1225,7 +1345,7 @@ export function* persoPas(o0) {
     add(T, finir(g, peau, zVisage, uvVisage(g, yc)));
   }
   // oreilles : du sourcil au bas du nez, juste derrière le milieu de la tête
-  for (const s of [1, -1]) add(T, oreille(s, peau, rx, yc - 0.012, zc - 0.016, PE ? 0.9 : femme ? 0.92 : 1));
+  for (const s of [1, -1]) add(T, oreille(s, peau, rx, yc - 0.012, zc - 0.008, PE ? 0.9 : femme ? 0.92 : 1));
   yield; // (étape 3 : les cheveux, la barbe, ce qu'on porte sur la tête)
   // cheveux : la forme du crâne agrandie de k. Un champ dit où il y en a (positif dedans, en unités de la sphère) :
   // l'épaisseur monte de zéro à k sur une bande de largeur w, et rentre sous la peau au-dehors. La lisière (épaisseur
@@ -1234,17 +1354,32 @@ export function* persoPas(o0) {
   // les cheveux sont clairsemés (la lisière), leur couleur se fond dans celle de la peau : pas de casque. Chaque couche
   // est notée (couches) : le crâne caché dessous n'est pas dessiné.
   const coif = o.coiffure, voile = !!o.foulard, couches = [], epaisseurs = [];
-  // la nature des cheveux donne leur texture et leur volume : lisses (mèches), bouclés (le motif crépu agrandi), crépus
-  const zCh = o.nature === 'crepu' || o.nature === 'boucle' ? Z.crepu : Z.cheveux, eCh = o.nature === 'boucle' ? 2.3 : 1, kN = zCh === Z.crepu ? 0.035 : 0;
+  // (ce que couvre la calotte d'une casquette, bien à l'intérieur de son bandeau : la même bande que plus bas)
+  const sousCasquette = o.chapeau === 'casquette' ? (x, y, z) => y - 0.3 - 0.12 * z > 0.08 : null;
+  // la nature des cheveux donne leur texture et leur volume : lisses (mèches), bouclés (des anglaises), crépus
+  // (des boucles courtes, une coupe courte ou la couronne d'un crâne dégarni : de petites boucles serrées, le motif crépu ;
+  // les anglaises, seulement sur des cheveux qui tombent)
+  const longs = coif === 'boucles' || coif === 'long' || coif === 'carre' || coif === 'queue' || coif === 'chignon';
+  const zCh = o.nature === 'crepu' || (o.nature === 'boucle' && !longs) ? Z.crepu : o.nature === 'boucle' ? Z.boucle : Z.cheveux, eCh = 1;
+  const kN = o.nature === 'crepu' ? 0.035 : o.nature === 'boucle' ? 0.02 : 0;
   const rampe = (k, d, w) => 1 + (k - 1) * Math.max(-1.6, Math.min(1, d / w));
-  const cP = octets(peau), CHEVEUX_Z = [Z.cheveux, Z.crepu, Z.tresses, Z.locks];
+  const cP = octets(peau), CHEVEUX_Z = [Z.cheveux, Z.crepu, Z.boucle, Z.tresses, Z.locks];
   // (w : largeur de la bande où l'épaisseur monte ; detail : finesse de la boule ; ech : motif agrandi)
   // (vol : l'épaisseur sur le dessus de la tête, en plus : des cheveux qui ont du volume, pas une calotte d'épaisseur égale)
-  const cheveux = (k, champ, sx = 1, sy = 1, sz = 1, dy = 0, c = ch, zone = zCh, w = 0.09, detail = 4, ech = zone === zCh ? eCh : 1, vol = 0) => {
-    const ep = (x, y, z) => rampe(vol ? 1 + (k - 1) * (1 + vol * (y > 0 ? y * y : 0)) : k, champ(x, y, z), w);
-    const g = boule(rx * k * sx, ry * k * sy, rz * k * sz, 0, yc + dy, zc, detail, (x, y, z) => ep(x, y, z) / k, jaw, 0.975 / k, relief);
+  // (affine : les cheveux courts s'amincissent vers les tempes et la nuque, jusqu'à 1 - affine de leur épaisseur : une
+  // coupe, pas un casque au bord net ; devant : moins épais devant, une boule de cheveux qui ne surplombe pas le front)
+  const cheveux = (k, champ, sx = 1, sy = 1, sz = 1, dy = 0, c = ch, zone = zCh, w = 0.09, detail = 4, ech = zone === zCh ? eCh : 1, vol = 0, affine = 0, devant = 0) => {
+    const ep = (x, y, z) => rampe(1 + (k - 1) * (vol ? 1 + vol * (y > 0 ? y * y : 0) : 1) * (affine ? 1 - affine * (1 - lisse((y + 0.45) / 0.6)) : 1) * (devant ? 1 - devant * lisse((z - 0.15) / 0.7) : 1), champ(x, y, z), w);
+    const decale = dy !== 0 || sx !== 1 || sy !== 1 || sz !== 1, ky = dy / ry;
+    // (sous une casquette, les cheveux qu'elle couvre ne sont pas dessinés : sa calotte passe toujours au-dessus d'eux)
+    const g = boule(rx * k * sx, ry * k * sy, rz * k * sz, 0, yc + dy, zc, detail, (x, y, z) => ep(x, y, z) / k, jaw, 0.975 / k, relief, decale ? null : sousCasquette);
     const seuil = Math.min(1.035, 1 + 0.6 * (k - 1)); // (sous une coupe rasée, mince, le crâne est caché aussi)
-    couches.push((x, y, z) => ep(x, y, z) >= seuil); epaisseurs.push(ep);
+    // (une boule décalée ou étirée, l'afro : le point du crâne, en unités de la sphère du crâne, est rapporté à la sienne ;
+    // caché seulement si les cheveux, dans sa direction, passent au-dessus de lui. Évalué comme si elle était centrée, le
+    // crâne était retiré sous une lisière où les cheveux rentrent encore sous la peau : des trous au-dessus du front)
+    couches.push(decale ? (x, y, z) => { const qx = x / sx, qy = (y - ky) / sy, qz = z / sz, l = Math.hypot(qx, qy, qz) || 1; return ep(qx / l, qy / l, qz / l) >= seuil * l; }
+      : (x, y, z) => ep(x, y, z) >= seuil);
+    epaisseurs.push(ep);
     if (CHEVEUX_Z.includes(zone)) {
       // la lisière : de la peau aux cheveux sur le premier tiers de l'épaisseur
       const K = g.userData.k, cc = octets(c), cs = new Uint8Array(K.length * 3);
@@ -1296,8 +1431,10 @@ export function* persoPas(o0) {
   };
   // (une frange pour une personne aux cheveux longs sur deux : d'après ses couleurs, sans rien tirer au sort)
   const lisses = zCh === Z.cheveux, frange = ((octets(ch)[0] + 3 * octets(peau)[1] + (o.iris ? octets(o.iris)[2] : 0)) & 1) === 0;
-  // (la lisière du front remonte aux tempes)
-  const court = (x, y, z) => Math.max(y - 0.5 - 0.1 * cloche(Math.abs(x) - 0.45, 0.17), Math.min(0.25 - z, y + 0.42 + nuque(z)), Math.min(Math.abs(x) - 0.82, y + 0.1, 0.5 - z));
+  // (la lisière du front remonte aux tempes ; elle est à 5 ou 6 cm au-dessus des sourcils, comme un vrai front : avant,
+  // 3,5 cm, une frange de casque)
+  const golfe = femme ? 0 : 0.07; // (les golfes des tempes, chez un homme ; la lisière d'une femme est plus ronde)
+  const court = (x, y, z) => Math.max(y - 0.54 - golfe * cloche(Math.abs(x) - 0.45, 0.17), Math.min(0.25 - z, y + 0.42 + nuque(z)), Math.min(Math.abs(x) - 0.82, y + 0.1, 0.5 - z));
   // ce qui tombe dans le dos (tresses, locks, boucles), derrière la nuque, jusqu'à « bas » sous le centre du crâne ; l : sa
   // largeur
   const dos = (bas, zone, ech, l = 1) => loft([[yc - bas, 0.086 * l, 0.03, zc - 0.135], [yc - 0.17, 0.095 * l, 0.04, zc - 0.112], [yc - 0.05, 0.092 * l, 0.054, zc - 0.07],
@@ -1316,20 +1453,22 @@ export function* persoPas(o0) {
     add(2, loft([[0.07, 0.11 * E * K, 0.05, 0.1 * K + buste * 1.6], [0.14, 0.15 * E * K, 0.05, 0.095 * K + buste]].map(([y, a, b, d]) => [y, a * f, b, d * f]), NT, fc, zf, true, false));
   } else if (coif === 'chauve') add(T, cheveux(1.045, (x, y, z) => Math.min(0.25 - y, y + 0.5 + nuque(z) * 0.6, 0.3 - z)));
   else if (coif === 'carre') {
-    const cc0 = (x, y, z) => Math.max(y - 0.42, Math.min(0.02 - z, y + 0.62));
+    // (le front dégagé plus haut sans frange ; la frange descend plus bas, ses mèches par-dessus)
+    const fr = lisses && frange, cc0 = (x, y, z) => Math.max(y - (fr ? 0.42 : 0.52) - (fr ? 0 : 0.06 * cloche(Math.abs(x) - 0.4, 0.2)), Math.min(0.02 - z, y + 0.62));
     add(T, cheveux(1.06 + kN, cc0, 1, 1, 1, 0, ch, zCh, 0.09, 4, eCh, 0.9), cheveux(1.1 + kN, (x, y, z) => Math.min(-0.08 - z, y + 0.62, 0.6 - y), 1, 1, 1, -0.012));
-    if (lisses && frange) meches(cc0, 1.06, -70, 70, 11, 0.11, 0.34);
+    if (fr) meches(cc0, 1.06, -70, 70, 11, 0.11, 0.34);
   }
   else if (coif === 'long') {
-    { const cl = (x, y, z) => Math.max(y - 0.42, Math.min(0.02 - z, y + 0.6)); add(T, cheveux(1.06 + kN, cl, 1, 1, 1, 0, ch, zCh, 0.09, 4, eCh, 0.9)); if (lisses && frange) meches(cl, 1.06, -70, 70, 11, 0.12, 0.34); }
+    { const fr = lisses && frange, cl = (x, y, z) => Math.max(y - (fr ? 0.42 : 0.52) - (fr ? 0 : 0.06 * cloche(Math.abs(x) - 0.4, 0.2)), Math.min(0.02 - z, y + 0.6)); add(T, cheveux(1.06 + kN, cl, 1, 1, 1, 0, ch, zCh, 0.09, 4, eCh, 0.9)); if (fr) meches(cl, 1.06, -70, 70, 11, 0.12, 0.34); }
     // longueur qui tombe dans le dos, en mèches
     add(T, loft([[yc - 0.3, 0.085, 0.032, zc - 0.085], [yc - 0.17, 0.092, 0.042, zc - 0.078], [yc - 0.05, 0.088, 0.055, zc - 0.058], [yc + 0.03, 0.07, 0.05, zc - 0.045]], 8, ch, zCh, true, false, { ech: eCh }));
   } else if (coif === 'afro') {
     // l'afro : une boule de cheveux crépus autour de la tête, plus large que haute, le front dégagé (une boule plus fine)
-    add(T, cheveux(1.52, (x, y, z) => Math.max(y - 0.46, Math.min(0.3 - z, y + 0.42 + nuque(z)), Math.min(Math.abs(x) - 0.78, y + 0.12, 0.52 - z)), 1.06, 1.0, 1.02, 0.03, ch, Z.crepu, 0.34, 4, 1));
+    // (moins épaisse devant : les cheveux montent du front au lieu de le surplomber)
+    add(T, cheveux(1.5, (x, y, z) => Math.max(y - 0.5, Math.min(0.3 - z, y + 0.42 + nuque(z)), Math.min(Math.abs(x) - 0.78, y + 0.12, 0.52 - z)), 1.06, 1.0, 1.02, 0.03, ch, Z.crepu, 0.3, 4, 1, 0, 0, 0.35));
   } else if (coif === 'boucles') {
     // boucles jusqu'à la mâchoire, du volume, et des boucles dans la nuque
-    add(T, cheveux(1.2 + kN * 0.5, (x, y, z) => Math.max(y - 0.44, Math.min(0.18 - z, y + 0.78), Math.min(Math.abs(x) - 0.74, y + 0.5, 0.42 - z)), 1.04, 1, 1.02, 0, ch, zCh, 0.2));
+    add(T, cheveux(1.2 + kN * 0.5, (x, y, z) => Math.max(y - 0.52, Math.min(0.18 - z, y + 0.78), Math.min(Math.abs(x) - 0.74, y + 0.5, 0.42 - z)), 1.04, 1, 1.02, 0, ch, zCh, 0.2, 4, eCh, 0, 0, 0.25));
     add(T, dos(0.22, zCh, eCh, 1.12));
   } else if (coif === 'degrade') {
     // coupe à blanc sur les côtés : du volume sur le dessus ; les côtés et la nuque rasés de près (la peau se devine)
@@ -1343,12 +1482,18 @@ export function* persoPas(o0) {
     if (o.attache) queue(zt, 1, lk ? 1.35 : 1.25, lk ? 0.36 : 0.44);
     else {
       add(T, dos(lk ? 0.32 : 0.46, zt, 1, lk ? 1.12 : 1.06));
-      if (lk) for (const s of [1, -1]) add(T, loft([[yc - 0.21, 0.024, 0.03, zc - 0.035, s * 0.084], [yc - 0.06, 0.028, 0.04, zc - 0.032, s * 0.09], [yc + 0.0, 0.026, 0.04, zc - 0.03, s * 0.088]], 6, ch, zt, true, false));
+      // (de chaque côté, derrière l'oreille, trois locks qui tombent sur les épaules, un peu écartées : des mèches, pas
+      // un pan d'un seul tenant)
+      if (lk) for (const s of [1, -1]) for (const [dz, bas, ec] of [[-0.012, 0.23, 0.004], [-0.034, 0.25, 0.012], [-0.056, 0.22, 0.008]]) {
+        const x0 = s * (rx + 0.004);
+        add(T, loft([[yc - bas, 0.008, 0.008, zc + dz - 0.012, x0 + s * (ec + 0.012)], [yc - bas * 0.5, 0.0105, 0.0105, zc + dz - 0.006, x0 + s * (ec + 0.008)], [yc + 0.0, 0.011, 0.011, zc + dz, x0 - s * 0.004]], 6, ch, zt, true, false));
+      }
     }
   } else {
     // court, crépu court, chignon, queue
+    // (plus minces aux tempes et à la nuque, tirés en arrière pour une queue ou un chignon)
     const kc = coif === 'court' ? 1.05 + kN : 1.06 + kN;
-    add(T, cheveux(kc, court, 1, 1, 1, 0, ch, zCh, 0.09, 4, eCh, coif === 'court' ? 1.3 : 0.8));
+    add(T, cheveux(kc, court, 1, 1, 1, 0, ch, zCh, 0.09, 4, eCh, coif === 'court' ? 1.3 : 0.8, coif === 'court' || coif === 'crepu' ? 0.55 : 0.45));
   }
   if (!voile && coif === 'chignon') { const g = S(0.052 + kN * 0.4, ch, 0, yc + 0.07, zc - 0.105, 1, 0.9, 1, 1); add(T, finir(g, ch, zCh, uvSphere(g, zCh, 0, yc + 0.07, zc - 0.105, 0.052, eCh))); }
   if (!voile && coif === 'queue') queue(zCh, eCh);
@@ -1383,7 +1528,7 @@ export function* persoPas(o0) {
     const sb = o.barbe === true ? 'courte' : o.barbe, pleine = sb === 'pleine';
     const haut = ax => (ax >= 0.9 ? -0.04 : ax >= 0.6 ? -0.37 + (ax - 0.6) / 0.3 * 0.33 : ax >= 0.32 ? -0.47 + (ax - 0.32) / 0.28 * 0.1 : -0.425);
     const champ = (x, y, z) => {
-      const ax = Math.abs(x), poils = 0.022 * Math.sin(x * 23 + y * 7) + 0.016 * Math.sin(y * 31 - x * 9);
+      const ax = Math.abs(x), poils = 0.008 * Math.sin(x * 23 + y * 7) + 0.006 * Math.sin(y * 31 - x * 9);
       // devant, sous la ligne, hors de la bouche (une ellipse autour des lèvres, de -0,56 à -0,70)
       // vers l'arrière : jusqu'au plan de l'oreille en haut, jusqu'à l'angle de la mâchoire (sous l'oreille) en bas
       const bouche = Math.max((Math.hypot(ax / 0.31, (y + 0.635) / 0.1) - 1) * 0.1, 0.3 - z);
@@ -1393,8 +1538,8 @@ export function* persoPas(o0) {
     };
     const KB = pleine ? 1.08 : 1.065, epais = sb === 'moustache' ? () => 1.03 // épaisse au menton
       : (y, z) => (pleine ? 1.024 : 1.016) + (pleine ? 0.085 : 0.045) * lisse((-0.74 - y) / 0.2) * lisse((z - 0.1) / 0.4);
-    const g = boule(rx * KB, ry * KB, rz * KB, 0, yc, zc, 'tete', (x, y, z) => rampe(epais(y, z), champ(x, y, z), 0.05) / KB, jaw, 0.985 / KB, relief);
-    couches.push((x, y, z) => rampe(epais(y, z), champ(x, y, z), 0.05) >= 1.01); // (la peau sous la barbe n'est pas dessinée)
+    const g = boule(rx * KB, ry * KB, rz * KB, 0, yc, zc, 'tete', (x, y, z) => rampe(epais(y, z), champ(x, y, z), 0.065) / KB, jaw, 0.985 / KB, relief);
+    couches.push((x, y, z) => rampe(epais(y, z), champ(x, y, z), 0.065) >= 1.01); // (la peau sous la barbe n'est pas dessinée)
     add(T, finir(g, fonce(ch, 1.12), Z.barbe, uvSphere(g, Z.barbe, 0, yc, zc, rx))); // un peu plus claire que les cheveux
   }
   // lunettes : montures seules (les yeux restent visibles)
@@ -1402,11 +1547,11 @@ export function* persoPas(o0) {
     const zl = surface(0.0315, 0) + 0.012, m = o.lunettesC || '#222';
     // la face (cercles, pont), puis la charnière qui rejoint la tempe et la branche qui longe la tête jusqu'à l'oreille
     const ch0 = [0.071, yc + 0.011, surface(0.071, 0.011) + 0.005];
-    for (const s of [1, -1]) add(T, boite(0.05, 0.005, 0.005, m, Z.uni, s * 0.0315, yc + 0.013, zl), boite(0.05, 0.004, 0.005, m, Z.uni, s * 0.0315, yc - 0.013, zl),
-      boite(0.004, 0.03, 0.005, m, Z.uni, s * 0.057, yc, zl), boite(0.004, 0.026, 0.005, m, Z.uni, s * 0.006, yc, zl + 0.001),
+    for (const s of [1, -1]) add(T, cadre(s * 0.0315, yc + 0.0003, zl, 0.055, 0.0305, 0.0045, 0.005, m, Z.uni),
       barre([s * 0.056, yc + 0.011, zl - 0.002], [s * ch0[0], ch0[1], ch0[2]], 0.005, 0.005, m, Z.uni, 0.002),
-      barre([s * ch0[0], ch0[1], ch0[2]], [s * 0.095, yc + 0.01, zc + 0.03], 0.004, 0.005, m, Z.uni, 0.002),
-      barre([s * 0.095, yc + 0.01, zc + 0.03], [s * 0.094, yc + 0.004, zc - 0.022], 0.004, 0.005, m, Z.uni, 0.002));
+      // (les branches contre la tempe, puis sur la racine de l'oreille : à la largeur de la tête)
+      barre([s * ch0[0], ch0[1], ch0[2]], [s * (rx * 0.95 + 0.009), yc + 0.01, zc + 0.03], 0.004, 0.005, m, Z.uni, 0.002),
+      barre([s * (rx * 0.95 + 0.009), yc + 0.01, zc + 0.03], [s * (rx + 0.005), yc + 0.004, zc - 0.022], 0.004, 0.005, m, Z.uni, 0.002));
   }
   // Le casque-micro de bureau (o.casque : vrai, ou sa couleur ; Solumatic) : l'arceau par-dessus les cheveux (il suit la
   // coiffure : posé sur le dessus de la couche la plus épaisse), deux oreillettes et leurs coussinets, la perche du micro
@@ -1489,7 +1634,8 @@ export function* persoPas(o0) {
   }
   if (o.chapeau === 'beret') { const g = boule(0.12, 0.048, 0.125, 0.01, yc + 0.096, zc - 0.022, 1, null); add(T, finir(g, cc, Z.feutre, uvSphere(g, Z.feutre, 0.01, yc + 0.096, zc - 0.022, 0.12)), boite(0.01, 0.022, 0.01, cc, Z.feutre, 0.013, yc + 0.145, zc - 0.022)); }
   if (o.chapeau === 'paille') add(T, habiller(C(0.215, 0.215, 0.012, 12, '#d8c07a', 0, yc + 0.068, zc - 0.006), '#d8c07a', Z.paille), habiller(C(0.098, 0.11, 0.1, 10, '#d8c07a', 0, yc + 0.12, zc - 0.006), '#d8c07a', Z.paille), habiller(C(0.112, 0.112, 0.026, 10, cc, 0, yc + 0.086, zc - 0.006), cc, Z.toile));
-  if (o.chapeau === 'bonnet' || o.chapeau === 'pompon') add(T, cheveux(1.1, (x, y) => y - 0.18, 1, 1.12, 1, 0.012, cc, Z.cotes), loft([[yc, rx * 1.12, rz * 1.1, zc], [yc + 0.045, rx * 1.1, rz * 1.08, zc]], 10, fonce(cc, 0.8), Z.cotes, false, false));
+  // (le revers au-dessus des sourcils : posé à hauteur des yeux, il les cachait)
+  if (o.chapeau === 'bonnet' || o.chapeau === 'pompon') add(T, cheveux(1.1, (x, y) => y - 0.28, 1, 1.12, 1, 0.012, cc, Z.cotes), loft([[yc + 0.03, rx * 1.12, rz * 1.09, zc - 0.002], [yc + 0.074, rx * 1.1, rz * 1.07, zc - 0.002]], 10, fonce(cc, 0.8), Z.cotes, false, false));
   if (o.chapeau === 'pompon') add(T, boulette(0.036, o.pomponC || '#ece6da', Z.crepu, 0, yc + 0.166, zc - 0.004, 1, 0.9, 1, 1)); // le pompon, en laine bouclée
   if (o.chapeau === 'feutre') {
     // le chapeau de feutre des aînés : la calotte pincée au sommet, le ruban, le bord
@@ -1573,17 +1719,35 @@ export function* persoPas(o0) {
   /* jambes : cuisse, genou, chaussure ou botte */
   for (const [i, s] of [[10, 1], [13, -1]]) {
     // (un enfant : les longueurs multipliées par kj, les largeurs par rj ; la hanche reste à la largeur du bassin)
-    const anC = [[-0.44 * kj, 0.058 * rj, 0.06 * rj], [-0.2 * kj, 0.077 * K * rj, 0.08 * K * rj], [0, 0.087 * K * H, 0.09 * K]];
-    const anJ = [[-0.4, 0.04, 0.044], [-0.3, 0.046, 0.05, -0.004], [-0.16, 0.057, 0.066, -0.012], [-0.06, 0.059, 0.064, -0.008], [0, 0.058, 0.06]].map(([y, a, b, d]) => [y * kj, a * rj, b * rj, (d || 0) * rj]);
-    add(i, boulette(0.08 * K, jambe, zJambe, s * 0.004, -0.015, 0), loft(anC, NM, jambe, zJambe));
-    add(i + 1, boulette(0.06 * rj, jambe, zJambe, 0, 0, 0), loft(anJ, NM, jambe, zJambe));
+    const anC = [[-0.44 * kj, 0.058 * rj, 0.06 * rj], [-0.2 * kj, 0.077 * K * rj, 0.08 * K * rj], [-0.07, 0.083 * K * H, 0.086 * K, -0.002], [0, 0.082 * K * H, 0.082 * K, -0.006]];
+    // (un pantalon tombe droit du mollet et couvre le haut de la chaussure, son ourlet à 5 cm du sol ; plus près de la
+    // jambe pour une femme, un enfant ; des collants sous une jupe : la jambe elle-même, la cheville fine. Avant : un
+    // revers épais et clair sur tous les pantalons, comme retroussés)
+    const pant = !jupe && !o.bottes, kpj = femme || PE ? 0.9 : 1;
+    const anJ = (pant ? [[-0.43, 0.05 * kpj, 0.055 * kpj, 0.004], [-0.39, 0.048 * kpj, 0.053 * kpj], [-0.3, 0.049 * kpj, 0.054 * kpj, -0.004], [-0.16, 0.057, 0.066, -0.012], [-0.06, 0.059, 0.064, -0.008], [0, 0.058, 0.06]]
+      : [[-0.4, 0.034, 0.038], [-0.3, 0.046, 0.05, -0.004], [-0.16, 0.057, 0.066, -0.012], [-0.06, 0.059, 0.064, -0.008], [0, 0.058, 0.06]]).map(([y, a, b, d]) => [y * kj, a * rj, b * rj, (d || 0) * rj]);
+    add(i, boulette(0.07 * K, jambe, zJambe, 0, -0.035, -0.004), loft(anC, NM, jambe, zJambe));
+    add(i + 1, boulette(0.06 * rj, jambe, zJambe, 0, 0, 0), loft(anJ, NM, jambe, zJambe, !pant));
     if (o.bottes) add(i + 1, loft([[-0.41 * kj, 0.054 * rj, 0.058 * rj], [-0.19 * kj, 0.061 * rj, 0.068 * rj, -0.008]], NM, chau, Z.cuir), loft([[-0.2 * kj, 0.066 * rj, 0.073 * rj, -0.008], [-0.2 * kj + 0.02, 0.066 * rj, 0.073 * rj, -0.008]], NM, fonce(chau, 0.75), Z.cuir));
-    else if (!jupe) add(i + 1, bande(anJ, -0.4 * kj, -0.4 * kj + 0.05, 1.18, jambe, zJambe, NM));
-    // chaussure : volume couché le long du pied (talon, cou-de-pied, bout arrondi) sur une semelle débordante
-    const kp = femme ? 0.9 : 1;
-    const dessus = loft([[-0.078 * kp, 0.036 * kp, 0.03, -0.047], [-0.045 * kp, 0.046 * kp, 0.044, -0.036], [0.06 * kp, 0.048 * kp, 0.034, -0.045], [0.165 * kp, 0.045 * kp, 0.021, -0.054], [0.212 * kp, 0.022 * kp, 0.012, -0.058]], 8, chau, Z.cuir);
-    const semelle = loft([[-0.082 * kp, 0.038 * kp, 0.008, -0.073], [-0.045 * kp, 0.051 * kp, 0.009, -0.072], [0.06 * kp, 0.053 * kp, 0.009, -0.072], [0.165 * kp, 0.05 * kp, 0.009, -0.072], [0.218 * kp, 0.026 * kp, 0.008, -0.071]], 6, '#1a1714', Z.semelle);
+    // (l'ourlet piqué ; un jean sur trois, un revers étroit)
+    else if (pant) add(i + 1, o.tissuBas === 'jean' && (octets(bas)[1] + octets(peau)[2]) % 3 === 0 ? bande(anJ, -0.43 * kj, -0.43 * kj + 0.035, 1.07, jambe, zJambe, NM) : bande(anJ, -0.43 * kj, -0.43 * kj + 0.01, 1.03, fonce(jambe, 0.82), zJambe, NM, { kv: 1 / 0.01 }));
+    // Chaussure : volume couché le long du pied (talon, cou-de-pied, bout arrondi), sur une semelle plus épaisse au talon
+    // et relevée à la pointe (un vrai talon de 2,5 cm, la cambrure) ; un cuir, ou une basket claire, sa semelle blanche
+    // épaisse ; les lacets croisés sur le cou-de-pied (pas sur les bottes). Pied de femme : 10 % plus court.
+    const kp = femme ? 0.9 : 1, basket = clarte(chau) > 0.75, cs0 = basket ? '#f2f0ea' : o.bottes ? '#1f1c19' : '#1a1714', es = basket ? 1.35 : o.bottes ? 1.2 : 1;
+    const dessus = loft([[-0.078 * kp, 0.036 * kp, 0.03, -0.045], [-0.045 * kp, 0.046 * kp, 0.044, -0.034], [0.06 * kp, 0.048 * kp, 0.034, -0.044], [0.165 * kp, 0.045 * kp, 0.021, -0.052], [0.212 * kp, 0.022 * kp, 0.012, -0.054]], 8, chau, Z.cuir);
+    const semelle = loft([[-0.082 * kp, 0.039 * kp, 0.0115 * es, -0.0695 + 0.0115 * (es - 1)], [-0.03 * kp, 0.046 * kp, 0.0105 * es, -0.07 + 0.0105 * (es - 1)], [0.06 * kp, 0.054 * kp, 0.0075 * es, -0.0725 + 0.0075 * (es - 1)],
+      [0.165 * kp, 0.051 * kp, 0.0075 * es, -0.071 + 0.0075 * (es - 1)], [0.214 * kp, 0.032 * kp, 0.007 * es, -0.065 + 0.007 * (es - 1)], [0.222 * kp, 0.018 * kp, 0.005 * es, -0.062 + 0.005 * (es - 1)]], 8, cs0, Z.semelle);
     add(i + 2, coucher(dessus), coucher(semelle));
+    if (!o.bottes) {
+      // les lacets : quatre brins sur la languette, du bas du cou-de-pied vers la cheville, posés sur la facette du dessus
+      // (le cou-de-pied plus haut que le pantalon qui tombe dessus : derrière lui, ils étaient cachés dans sa jambe)
+      const lc = basket ? '#f4f2ec' : fonce(chau, 0.6), cou = [[-0.045 * kp, 0, 0.044, -0.034], [0.06 * kp, 0, 0.034, -0.044], [0.165 * kp, 0, 0.021, -0.052]];
+      for (let k = 0; k < 4; k++) {
+        const zz = (0.125 - k * 0.02) * kp, r = rayon(cou, zz), yy = r[3] + r[2] * Math.cos(Math.PI / 8) + 0.0016;
+        add(i + 2, plaque((0.026 + k * 0.002) * kp, 0.006, lc, Z.uni, 0, yy, zz, 0.2));
+      }
+    }
   }
 
   // Le dos un peu voûté de certains aînés (o.voute, de 0 à 1) : le haut du dos s'arrondit, le buste penche en avant (dans
