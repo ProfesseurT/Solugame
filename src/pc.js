@@ -21,7 +21,7 @@
 // - Analyse > Statistiques : les portes ouvertes en chiffres, et « Remercier les visiteurs » (le merci, dans Brevo).
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
-import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O } from './textes.js';
+import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
 import { son } from './audio.js';
@@ -164,7 +164,8 @@ export class PC {
     }
     // après les portes ouvertes : les statistiques, puis « Remercier les visiteurs » (dans les statistiques), puis le
     // merci dans Brevo une fois sa fenêtre ouverte dessus
-    if (P4.etape === 'stats' && !P4.merci) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
+    // (le lendemain des portes ouvertes, au bureau du chai : mission4.js, statsAFaire)
+    if (P4.statsAFaire) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
     return null;
   }
   // l'appli que la mission 4 attend sur l'ordinateur (main.js : jeu.appliPC, l'icône à mettre en évidence), ou null
@@ -185,7 +186,7 @@ export class PC {
   voir(vue) {
     this.vue = vue;
     const P4 = this.jeu.portes;
-    if (vue === 'statistiques' && P4 && P4.caisse.tickets.length && !this.statsVues) { this.statsVues = true; P4.signal('statsVues'); }
+    if (vue === 'statistiques' && P4 && P4.statsPretes && P4.caisse.tickets.length && !this.statsVues) { this.statsVues = true; P4.signal('statsVues'); }
   }
   // le jour des portes ouvertes (outils.js : dateJeu) : la mission le dit (portes.jourJ), sinon on le déduit de l'étape
   // (la préparation : une semaine plus un jour plus tard ; la veille : demain)
@@ -250,7 +251,7 @@ export class PC {
     }
     if (P4 && P4.actif && P4.etape !== 'avant') {
       const N = O.penseBete, C = P4.campagne;
-      if (P4.etape === 'stats' || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
+      if (P4.statsAFaire || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(P4.caisse.tickets.length, PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
@@ -365,7 +366,8 @@ export class PC {
   vuePortes() {
     const P4 = this.jeu.portes;
     if (!P4) return '';
-    if (this.vue === 'statistiques') return P4.caisse.tickets.length ? this.statistiques() : '';
+    // (le jour J, elles se regardent le lendemain matin : mission4.js, statsPretes)
+    if (this.vue === 'statistiques') return !P4.caisse.tickets.length ? '' : P4.statsPretes ? this.statistiques() : `<h2>${esc(O.stats.titre(this.dateJ))}</h2><p class="vs-texte">${esc(PM.statsDemain)}</p>`;
     if (!P4.actif && !P4.selection) return '';
     if (this.vue === 'clients') return this.clients();
     if (this.vue === 'courrier') return P4.selection ? this.courrier() : this.clients();
@@ -383,7 +385,8 @@ export class PC {
     const P4 = this.jeu.portes, f = this.aFaire(), K = O.consigne, S = PORTES.selection;
     if (!P4 || !P4.actif) return '';
     let t = '';
-    if (!f) t = PREPA.includes(P4.etape) && P4.invitationsParties ? K.fini : P4.etape === 'stats' && P4.merci ? K.merciFait : '';
+    if (!f) t = PREPA.includes(P4.etape) && P4.invitationsParties ? K.fini : P4.statsPretes && P4.merci ? K.merciFait : '';
+
     else if (f.app === 'brevo') t = f.quoi === 'relances' ? K.relances : f.quoi === 'merci' ? K.merci : K.brevo;
     else if (f.quoi === 'stats' || f.quoi === 'merci') t = this.vue === 'statistiques' ? K.stats : K.statsMenu;
     else if (this.vue !== 'clients' && this.vue !== 'courrier') t = K.menu;

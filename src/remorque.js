@@ -11,7 +11,7 @@
 // Repère de la remorque : origine au sol sous le milieu du tandem, avant (le timon) vers +z, +x à gauche. Repère du
 // chariot : origine au sol au milieu de l'empattement, les fourches vers +z, +x à gauche. Rien n'est alloué par image.
 import * as THREE from 'three';
-import { B, C, T, MAT, fusion, teinter, compacter } from './modeles.js';
+import { B, C, T, MAT, fusion, teinter, compacter, Plages, geoPlages } from './modeles.js';
 import { Atelier, barre, bloc, roue, feuxDomaine, gyrophare, fixe } from './engins.js';
 import { sol } from './relief.js';
 import { angle, borne, lisse, mix } from './outils.js';
@@ -87,64 +87,79 @@ function ombrePalox(m) {
 }
 
 /* ---------------------------------------------------------------- le matériel du comité des fêtes (mission 4)
-   Les portes ouvertes (Teddy, 28/11/2026 : « avec le tracteur aller chercher du matériel genre des tables, de la sono ») :
-   quatre pièces, chargées une à une par l'agent municipal : deux piles de tables pliantes (plateaux de bois, pieds
-   repliés), les bancs (deux colonnes), la sono (deux enceintes debout, la caisse de la table de mixage, les pieds
-   repliés couchés, l'enrouleur de câble, le bac des nappes). Repère d'une pièce : origine au sol sous son milieu, le long
-   de x (en travers de la remorque, en travers des bras de qui la porte). La même géométrie sert sur le plateau (MATERIEL.z
-   : le milieu de chaque pièce le long de la remorque) et au sol, sur la place (MATERIEL.sol : le milieu de chaque pièce
-   dans le repère du tas, la première du côté de la remorque, vers +z) : on montre les pièces 0 à k-1 sur la remorque et
-   les suivantes au sol par la plage de dessin (montrerMateriel), sans appel de dessin de plus. */
-export const MATERIEL = { n: 4, z: [-2.3, -1.35, -0.3, 1.3], sol: [1.2, 0.35, -0.45, -1.3] };
+   Les portes ouvertes (Teddy, 28/11/2026 : « avec le tracteur aller chercher du matériel genre des tables, de la sono » ;
+   « Gilles à la mairie charge le matériel pièce par pièce ») : seize pièces, chacune son morceau (Plages, modeles.js) :
+   six tables pliantes (plateau de bois, pieds repliés), six bancs, la sono (deux enceintes debout, la caisse de la table
+   de mixage et les pieds repliés des enceintes, le bac des nappes et l'enrouleur de câble). L'agent municipal les porte
+   par voyages (MATERIEL.voyages : deux tables, trois bancs, une enceinte, la caisse...). Repère d'une pièce : origine au
+   sol sous son milieu, le long de x (en travers de la remorque, en travers des bras de qui la porte). Sur le plateau, les
+   tables en trois piles de deux, les bancs en deux piles de trois, la sono au bout (MATERIEL.rem : x, y, z de chaque
+   pièce) ; au sol, sur la place, le tas (MATERIEL.sol : dans le repère du tas, la première pile du côté de la remorque,
+   vers +z ; empilé à l'envers : le dessus du tas part le premier, et revient le dernier). Pas d'appel de dessin de plus :
+   une pièce cachée l'est par ses indices (voirPiece). */
+const H_TABLE = 0.065, H_BANC = 0.075;
+const REM_M = [[0, 0, -2.55], [0, H_TABLE, -2.55], [0, 0, -1.7], [0, H_TABLE, -1.7], [0, 0, -0.85], [0, H_TABLE, -0.85],
+  [0, 0, 0.0], [0, H_BANC, 0.0], [0, 2 * H_BANC, 0.0], [0, 0, 0.4], [0, H_BANC, 0.4], [0, 2 * H_BANC, 0.4],
+  [-0.55, 0, 1.35], [0.55, 0, 1.35], [0, 0, 2.0], [0, 0, 2.55]];
+const SOL_M = [[0, H_TABLE, 1.6], [0, 0, 1.6], [0, H_TABLE, 0.8], [0, 0, 0.8], [0, H_TABLE, 0.0], [0, 0, 0.0],
+  [0, 2 * H_BANC, -0.55], [0, H_BANC, -0.55], [0, 0, -0.55], [0, 2 * H_BANC, -0.9], [0, H_BANC, -0.9], [0, 0, -0.9],
+  [-0.55, 0, -1.4], [0.55, 0, -1.4], [-0.5, 0, -1.95], [0.45, 0, -1.95]];
+export const MATERIEL = { n: 16, rem: REM_M, sol: SOL_M,
+  // les voyages de l'agent municipal, dans l'ordre du chargement (au déchargement, à l'envers)
+  voyages: [[0, 1], [2, 3], [4, 5], [6, 7, 8], [9, 10, 11], [12], [13], [14, 15]],
+  tas: { cz: -0.14, d: 4.3, l: 2.1 } }; // (la boîte du tas sur la place : son milieu, sa longueur le long de son z, sa largeur)
+
 const BOIS_M = '#9a7b55', BANC_M = '#8d7c66', FER_M = '#3b3d44';
 function pieceMateriel(k) {
   const L = [];
-  if (k < 2) for (let i = 0; i < 5; i++) { // cinq tables pliantes l'une sur l'autre (une pile qui se voit de loin)
-    const y = i * 0.065;
-    L.push(bois(B(1.8, 0.04, 0.75, BOIS_M, 0, y + 0.02, 0), BOIS_M));
-    for (const sz of [-0.27, 0.27]) L.push(B(1.56, 0.02, 0.03, FER_M, 0, y + 0.05, sz));
-    for (const sx of [-0.78, 0.78]) L.push(B(0.03, 0.02, 0.5, FER_M, sx, y + 0.05, 0));
-  } else if (k === 2) for (let i = 0; i < 6; i++) { // six bancs, en deux colonnes de trois
-    const y = Math.floor(i / 2) * 0.075, z = i % 2 ? 0.18 : -0.18;
-    L.push(bois(B(1.8, 0.045, 0.3, BANC_M, 0, y + 0.0225, z), BANC_M), B(1.4, 0.02, 0.03, FER_M, 0, y + 0.055, z));
-  } else { // la sono
-    // deux enceintes debout : la grille grise devant, le haut-parleur et le tweeter, la poignée dessus
-    for (const sx of [-0.55, 0.55]) L.push(B(0.4, 0.76, 0.34, '#1e1e22', sx, 0.38, 0), B(0.34, 0.66, 0.012, '#5a5d64', sx, 0.39, 0.176), C(0.13, 0.13, 0.014, 12, '#2a2b30', sx, 0.3, 0.186, 'z'), C(0.05, 0.05, 0.014, 8, '#2a2b30', sx, 0.6, 0.186, 'z'), B(0.16, 0.03, 0.05, FER_M, sx, 0.775, 0));
-    L.push(B(0.56, 0.32, 0.42, '#2b2d33', 0, 0.16, 0.05), B(0.58, 0.03, 0.44, '#9a9da3', 0, 0.335, 0.05)); // la caisse de la table de mixage
-    for (const sz of [-0.3, -0.36]) L.push(C(0.03, 0.03, 1.2, 6, FER_M, 0, 0.03, sz, 'x')); // les pieds des enceintes, repliés
-    L.push(C(0.13, 0.13, 0.12, 10, '#c0392b', 0.95, 0.13, 0.05, 'z'), C(0.06, 0.06, 0.13, 8, '#1e1e22', 0.95, 0.13, 0.05, 'z')); // l'enrouleur de câble
-    L.push(peint(B(0.5, 0.3, 0.38, '#3b6ea5', -0.98, 0.15, 0.04), '#3b6ea5'), B(0.46, 0.04, 0.34, '#f4f1ea', -0.98, 0.31, 0.04)); // le bac des nappes
+  if (k < 6) { // une table pliante
+    L.push(bois(B(1.8, 0.04, 0.75, BOIS_M, 0, 0.02, 0), BOIS_M));
+    for (const sz of [-0.27, 0.27]) L.push(B(1.56, 0.02, 0.03, FER_M, 0, 0.05, sz));
+    for (const sx of [-0.78, 0.78]) L.push(B(0.03, 0.02, 0.5, FER_M, sx, 0.05, 0));
+  } else if (k < 12) { // un banc (son assise, les pieds repliés dessous)
+    L.push(bois(B(1.8, 0.045, 0.3, BANC_M, 0, 0.0225, 0), BANC_M), B(1.4, 0.02, 0.03, FER_M, 0, 0.055, 0));
+  } else if (k < 14) { // une enceinte debout : la grille grise devant, le haut-parleur et le tweeter, la poignée dessus
+    L.push(B(0.4, 0.76, 0.34, '#1e1e22', 0, 0.38, 0), B(0.34, 0.66, 0.012, '#5a5d64', 0, 0.39, 0.176), C(0.13, 0.13, 0.014, 12, '#2a2b30', 0, 0.3, 0.186, 'z'), C(0.05, 0.05, 0.014, 8, '#2a2b30', 0, 0.6, 0.186, 'z'), B(0.16, 0.03, 0.05, FER_M, 0, 0.775, 0));
+  } else if (k === 14) { // la caisse de la table de mixage ; les pieds des enceintes, repliés, couchés devant
+    L.push(B(0.56, 0.32, 0.42, '#2b2d33', 0, 0.16, 0.05), B(0.58, 0.03, 0.44, '#9a9da3', 0, 0.335, 0.05));
+    for (const sz of [-0.24, -0.3]) L.push(C(0.03, 0.03, 1.2, 6, FER_M, 0, 0.03, sz, 'x'));
+  } else { // le bac des nappes, l'enrouleur de câble posé à côté
+    L.push(peint(B(0.5, 0.3, 0.38, '#3b6ea5', -0.2, 0.15, 0), '#3b6ea5'), B(0.46, 0.04, 0.34, '#f4f1ea', -0.2, 0.31, 0));
+    L.push(C(0.13, 0.13, 0.12, 10, '#c0392b', 0.45, 0.13, 0, 'z'), C(0.06, 0.06, 0.13, 8, '#1e1e22', 0.45, 0.13, 0, 'z'));
   }
   return L;
 }
-// les quatre pièces fusionnées (sol : la disposition du tas sur la place) ; offs : où commence chaque pièce (sommets)
+// les seize pièces fusionnées (sol : la disposition du tas sur la place), un morceau chacune ; toutes cachées au départ
 function geoMateriel(sol) {
-  const L = [], offs = [0];
-  for (let k = 0; k < MATERIEL.n; k++) {
-    const P = pieceMateriel(k);
-    for (const g of P) {
-      g.translate(0, 0, (sol ? MATERIEL.sol : MATERIEL.z)[k]);
-      L.push(g);
-    }
-    offs.push(offs[k] + P.reduce((s, g) => s + g.attributes.position.count, 0));
-  }
-  const g = compacter(fusion(L));
-  g.setDrawRange(0, 0); // (une plage finie : main.js ne la réindexe pas, la plage reste comptée en sommets)
-  return { g, offs };
+  const P = sol ? SOL_M : REM_M, L = [];
+  for (let k = 0; k < MATERIEL.n; k++) L.push(pieceMateriel(k).map(g => g.translate(P[k][0], P[k][1], P[k][2])));
+  const { geo, offs } = geoPlages(L);
+  return { g: geo, plages: new Plages(geo, offs, false) };
 }
-// le tas sur la place (un maillage, à poser) et une pièce seule (portée dans les bras : sa géométrie)
+// le tas sur la place (un maillage, à poser)
 export function materielSol() {
-  const { g, offs } = geoMateriel(true), m = new THREE.Mesh(g, MAT);
-  m.castShadow = true; m.receiveShadow = true; m.name = 'matériel du comité des fêtes'; m.userData.offs = offs;
+  const { g, plages } = geoMateriel(true), m = new THREE.Mesh(g, MAT);
+  m.castShadow = true; m.receiveShadow = true; m.name = 'matériel du comité des fêtes'; m.userData.plages = plages; m.visible = false;
   return m;
 }
-export const pieceSeule = k => compacter(fusion(pieceMateriel(k)));
-// les pièces 0 à k-1 sur la remorque R ; au sol (le tas sol, s'il est donné), de kS à la fin (kS : k, ou k + 1 quand la
-// pièce k est dans les bras de l'agent municipal)
+// les pièces ks (un voyage) dans les bras : leur géométrie, la pile telle qu'elle est sur la remorque, son milieu à
+// l'origine, son dessous au sol
+export function pieceSeule(ks) {
+  ks = [].concat(ks);
+  const c = milieuVoyage(ks, false);
+  return compacter(fusion(ks.flatMap(k => pieceMateriel(k).map(g => g.translate(REM_M[k][0] - c.x, REM_M[k][1] - c.y, REM_M[k][2] - c.z)))));
+}
+// le milieu d'un voyage (ses pièces), le dessous de la pile : sur la remorque, ou au sol (dans le repère du tas)
+export function milieuVoyage(ks, sol) {
+  const P = sol ? SOL_M : REM_M, n = ks.length;
+  return { x: ks.reduce((s, k) => s + P[k][0], 0) / n, y: Math.min(...ks.map(k => P[k][1])), z: ks.reduce((s, k) => s + P[k][2], 0) / n };
+}
+// une pièce montrée ou cachée (m : le matériel de la remorque, ou le tas) ; le maillage n'est dessiné que s'il montre
+// quelque chose
+export function voirPiece(m, k, vu) { const P = m.userData.plages; P.voir(k, vu); m.visible = P.nVu > 0; }
+// les pièces 0 à k-1 sur la remorque R ; au sol (le tas sol, s'il est donné), de kS à la fin
 export function montrerMateriel(R, k, sol = null, kS = k) {
-  const o = R.materiel.userData.offs, n = o[o.length - 1];
-  R.materiel.geometry.setDrawRange(0, o[k]); R.materiel.visible = k > 0;
-  if (sol) { sol.geometry.setDrawRange(o[kS], n - o[kS]); sol.visible = kS < MATERIEL.n; }
+  for (let j = 0; j < MATERIEL.n; j++) { voirPiece(R.materiel, j, j < k); if (sol) voirPiece(sol, j, j >= kS); }
 }
 
 // deux roues d'un essieu (géométries de roue(), centrées) fusionnées en une, à ± voie
@@ -257,7 +272,7 @@ export function remorque() {
   // le matériel du comité des fêtes (mission 4), caché tant qu'il n'est pas chargé (montrerMateriel)
   const mt = geoMateriel(false), materiel = new THREE.Mesh(mt.g, MAT);
   materiel.position.y = BY; fixe(materiel); materiel.castShadow = true; materiel.receiveShadow = true; materiel.visible = false; materiel.name = 'matériel';
-  materiel.userData.offs = mt.offs;
+  materiel.userData.plages = mt.plages;
   groupe.add(materiel);
   return {
     groupe, corps, roues, bequille, goupille, ridelles, feux, palox, materiel,
