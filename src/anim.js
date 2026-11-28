@@ -38,6 +38,8 @@ const vBouche = new THREE.Vector3(), qMain = new THREE.Quaternion();
 const MEMO = Array.from({ length: 32 }, () => new THREE.Quaternion()), vMemo = new THREE.Vector3();
 // la pose de l'image d'avant, le temps qu'un enfant passe d'un jeu à l'autre (poser : lisse)
 const PREC = Array.from({ length: 18 }, () => new THREE.Quaternion()), vPrec = new THREE.Vector3();
+// les styles de danse (poseDanse), leurs noms pour changeJeu (on glisse d'un pas à l'autre)
+const DANSES = ['balance', 'pas', 'bras', 'couple', 'mains', 'saut'];
 
 /* ---------------------------------------------------------------- la foulée
    Repère du personnage : origine au sol sous le bassin, z vers l'avant. La chaussure (perso.js) : du talon à la
@@ -133,6 +135,8 @@ export class Anim {
     this.wParle = 0; this.att = 0; this.tAtt = 4 + r() * 10; this.wAtt = 0; this.tCligne = 0.5 + r() * 4; this.cligne = 0;
     // (déclarés ici aussi : une seule forme d'objet pour tous, voir pieton.js) l'enfant qui change de jeu, à vélo, au bureau
     this.jeuPrec = undefined; this.tLisse = 0; this.colonne = 0; this.epaule = 0; this.bur = null;
+    // (assis à une table, portes.js : la prochaine bouchée, celle qu'on porte à la bouche)
+    this.tMange = 2 + r() * 7; this.uMange = -1;
   }
 
   // dt = 0 : tout se place d'un coup (placement, changement de personnage)
@@ -162,8 +166,8 @@ export class Anim {
       if (r() < 0.35) { this.cy = 0; this.cp = 0; } else { this.cy = (r() * 2 - 1) * 0.95 * a; this.cp = (r() - 0.6) * 0.25 * a; }
     }
     // de temps en temps, un regard au téléphone quand on attend
-    if (immobile && !m.enfant && this.repos > 4 && this.envie <= 0 && (this.tEnvie -= dt) <= 0) { this.envie = 2.5 + r() * 3.5; this.tEnvie = 14 + r() * 24; }
-    if (!immobile) this.envie = 0;
+    if (immobile && !m.enfant && !p.danse && !(p.assis && p.table > 0) && this.repos > 4 && this.envie <= 0 && (this.tEnvie -= dt) <= 0) { this.envie = 2.5 + r() * 3.5; this.tEnvie = 14 + r() * 24; }
+    if (!immobile || p.danse) this.envie = 0;
     this.envie = Math.max(0, this.envie - dt);
     // porter une pile de cartons (gestes.js) : p.porte est la pile, un groupe enfant du personnage (repère du personnage) ;
     // on s'accroupit d'autant plus qu'elle est basse (la prendre sur la palette, la poser au sol)
@@ -194,10 +198,11 @@ export class Anim {
 
     const br = Math.sin(this.resp * TAU / 3.8) * (immobile || p.assis ? 0.016 : 0.006);
     // (un enfant qui joue : ecole.js ; quand il passe d'un jeu à l'autre, sa pose glisse de l'ancienne à la nouvelle ; de
-    // même quand on monte sur un vélo ou qu'on en descend, velos.js)
-    const lisse = (m.enfant || p.velo || this.jeuPrec === 'velo' || this.tLisse > 0) && this.changeJeu(p, dt);
+    // même quand on monte sur un vélo ou qu'on en descend, velos.js ; quand on se met à danser, change de pas, s'arrête)
+    const lisse = (m.enfant || p.velo || p.danse || this.jeuPrec != null || this.tLisse > 0) && this.changeJeu(p, dt);
     if (p.jeu) this.poseJeu(dt, p, t, va, sens, br);
     else if (p.velo) this.poseVelo(p, br); // à vélo (velos.js)
+    else if (p.danse && !p.assis) this.poseDanse(p, br); // danser (portes.js, main.js)
     else if (p.transition != null && p.assis) this.poseTransition(dt, p, t, br, conduite);
     else if (conduite) this.poseConduite(dt, p, t, br);
     else if (p.assis) this.poseAssise(br, p);
@@ -284,7 +289,7 @@ export class Anim {
     const pa = p.parle === true ? 1 : +p.parle || 0;
     // (sans appel inutile à kl : le nombre qu'elle rend serait mis en boîte, à chaque image)
     if (pa || this.wParle) { this.wParle += (pa - this.wParle) * (dt === 0 ? 1 : 1 - Math.exp(-dt * 4)); if (!pa && this.wParle < 0.002) this.wParle = 0; }
-    const libres = !p.fume && !pile && !p.outil && this.wTel < 0.05 && this.wSalut < 0.05 && !p.service && !(p.verre > 0) && !p.appuis && !p.saisir && !(p.caresse && p.caresse.w > 0.01) && !p.jeu && !p.velo;
+    const libres = !p.fume && !pile && !p.outil && this.wTel < 0.05 && this.wSalut < 0.05 && !p.service && !(p.verre > 0) && !p.appuis && !p.saisir && !(p.caresse && p.caresse.w > 0.01) && !p.jeu && !p.velo && !p.danse && !(p.assis && p.table > 0);
     if (this.wParle > 0.01 && !(p.assis && p.clavier) && !conduite) {
       const w = this.wParle;
       // (une seule écriture par os : chacune refait son quaternion)
@@ -462,7 +467,7 @@ export class Anim {
   // Un enfant change de jeu (s'asseoir, se relever, s'accroupir, sauter) : on garde la pose de l'image d'avant ; rend vrai
   // tant qu'il faut glisser de l'une à l'autre (lisserJeu, après la nouvelle pose)
   changeJeu(p, dt) {
-    const jeu = p.jeu ? p.jeu.g : p.velo ? 'velo' : null;
+    const jeu = p.jeu ? p.jeu.g : p.velo ? 'velo' : p.danse ? DANSES[p.danse.s] : null;
     if (jeu !== this.jeuPrec) { if (this.jeuPrec !== undefined && dt > 0) this.tLisse = 0.4; this.jeuPrec = jeu; }
     if (!(this.tLisse > 0 && dt > 0)) return false;
     const o = this.o;
@@ -618,6 +623,60 @@ export class Anim {
     this.brasIK(0, dm.xh + 0.03, yB + 0.06, 0.24, 0.6, -0.4, -1, 1);
     this.brasIK(3, -dm.xh - 0.03, yB + 0.06, 0.24, -0.6, -0.4, -1, 1);
     o[OS.mainG].rotation.set(-0.5, 0, 0.3); o[OS.mainD].rotation.set(-0.5, 0, -0.3);
+    if (p && p.table > 0) this.poseTable(p, yB); // à table (portes.js)
+  }
+
+  /* ---------------------------------------------------------------- assis à une table (portes.js : p.table, la hauteur de son
+     plateau au-dessus du sol ; le bord de la table à une trentaine de centimètres devant soi, l'assiette au-delà) : les
+     avant-bras posés sur la table ; de temps en temps, la main gauche porte une bouchée de l'assiette à la bouche (la main
+     droite reste posée, ou tient le verre qu'on lui sert : poseBoire, après) */
+  poseTable(p, yB) {
+    const o = this.o, g = this.m.groupe, s = this.m.echelle, dt = this.F[0], yT = ((p.y0 || 0) + p.table - g.position.y) / s;
+    if (this.uMange < 0 && (this.tMange -= dt) <= 0) { this.uMange = 0; this.tMange = 4 + Math.random() * 8; }
+    let m = 0;
+    if (this.uMange >= 0) { this.uMange += dt; m = entre(0, 0.45, this.uMange) * (1 - entre(1.05, 1.55, this.uMange)); if (this.uMange > 1.6) this.uMange = -1; }
+    this.brasIK(0, 0.14 - 0.1 * m, yT + 0.045 + (yB + 0.58 - yT - 0.045) * m, 0.43 - 0.26 * m, 0.8, -0.6, -0.3, 1);
+    o[OS.mainG].rotation.set(0.15 - 0.9 * m, 0.25, 0.3);
+    this.brasIK(3, -0.15, yT + 0.04, 0.41, -0.8, -0.6, -0.3, 1);
+    o[OS.mainD].rotation.set(0.15, -0.25, -0.3);
+  }
+
+  /* ---------------------------------------------------------------- danser (portes.js : la soirée ; main.js : le joueur)
+     p.danse = { s, b, a, d } : le style (DANSES) ; le battement, en temps (il avance avec la musique : portes.js) ;
+     l'ampleur (de 0 à 1,3 : on la monte en commençant) ; la distance du partenaire (m, en couple). Les pieds restent posés,
+     écartés (sauf les pas et les sauts) ; le bassin plie sur chaque temps et passe d'un pied sur l'autre tous les deux
+     temps, le buste répond, la tête hoche. 0 se balancer (les avant-bras devant, qui suivent) ; 1 des pas sur place (le
+     pied du temps se lève, les bras balancent) ; 2 les bras en l'air, les mains qui ondulent ; 3 en couple, face à face,
+     les deux mains dans celles de l'autre ; 4 taper dans ses mains, sur chaque temps (on regarde danser) ; 5 sauter à
+     pieds joints sur chaque temps, les bras en l'air (les enfants). */
+  poseDanse(p, br) {
+    const D = p.danse, o = this.o, dm = this.m.dim, LG = this.long, b = o[OS.bassin];
+    const k = (LG[0] + LG[1]) / 0.84, xh = dm.xh, st = D.s, A = D.a, bt = D.b, i = Math.floor(bt), u = bt - i, pair = i & 1;
+    const plie = 0.5 + 0.5 * Math.cos(TAU * u), cote = Math.sin(PI * bt), amp = st === 4 ? 0.45 : 1;
+    const saut = st === 5 && u < 0.42 ? Math.sin(PI * u / 0.42) : 0, lift = saut * 0.11 * k * A;
+    const yb = LG[4] - 0.015 - (st === 5 ? (1 - saut) * 0.05 * plie : 0.038 * plie) * k * A * amp + lift;
+    const roul = -0.07 * cote * A * amp, lac = 0.1 * Math.sin(PI * bt + 0.6) * A * amp;
+    b.position.set(0.045 * k * cote * A * amp, yb, 0);
+    b.rotation.set(0.04 + 0.05 * plie * A * amp, lac, roul);
+    o[OS.ventre].rotation.set(0.04 + br * 0.3, -lac * 0.6 + this.ry * 0.12, -roul * 0.7);
+    o[OS.poitrine].rotation.set(0.03 - br + this.rp * 0.12, -lac * 0.5 + this.ry * 0.22, -roul * 0.5 + 0.04 * cote * A);
+    o[OS.tete].rotation.set(-0.04 + 0.07 * plie * A * amp + this.rp * 0.85, this.ry * 0.66, 0.06 * cote * A * amp);
+    this.reperes();
+    JB[5] = 0;
+    for (let j = 0; j < 2; j++) {
+      const sg = JAMBES[j][1];
+      let y = CH + lift, z = 0.02, tg = saut * 0.35;
+      if (st === 1 && pair === j) { const l = Math.sin(PI * u); y += 0.09 * k * l * A; z += 0.05 * l * A; tg = 0.25 * l; }
+      this.jambe(JAMBES[j][0], sg, sg * (xh + 0.07 * k), y, z, tg, sg * 0.12);
+    }
+    for (let c = 0; c <= 3; c += 3) {
+      const sg = c ? -1 : 1;
+      if (st === 2 || st === 5) this.brasIK(c, sg * (0.24 + 0.07 * Math.sin(PI * bt * 0.5 + c)), yb + 0.88 - 0.06 * plie, 0.08, sg * 0.9, -0.1, -0.3, 1);
+      else if (st === 3) this.brasIK(c, sg * 0.17 + 0.03 * cote, yb + 0.27 + 0.03 * plie, Math.min(0.48, Math.max(0.2, (D.d || 0.8) * 0.5 / this.m.echelle - 0.02)), sg * 0.8, -0.5, -0.3, 1);
+      else if (st === 4) this.brasIK(c, sg * (0.035 + 0.11 * (1 - plie)), yb + 0.4, 0.27, sg * 0.8, -0.5, -0.3, 1);
+      else this.brasIK(c, sg * 0.2 + 0.06 * cote * A, yb + 0.2 + 0.04 * plie * A + 0.04 * sg * cote * A, 0.22 + (st === 1 ? (pair === (c ? 1 : 0) ? 0.08 : -0.04) * A : 0), sg * 0.8, -0.6, -0.4, 1);
+    }
+    o[OS.mainG].rotation.set(-0.2, 0.1, 0.15); o[OS.mainD].rotation.set(-0.2, -0.1, -0.15);
   }
 
   /* ---------------------------------------------------------------- au bureau (p.clavier : assis devant un clavier)

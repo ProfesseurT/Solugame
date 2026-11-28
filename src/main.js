@@ -590,7 +590,7 @@ L.portes.entrepot = L.entrepot.porte;
 // (leurs heures d'ouverture : le labo, l'imprimerie, le domaine ; outils.js, HORAIRES ; mission3.js)
 // (Marc : aussi la veille des portes ouvertes, la remorque sortie et pas encore attelée ; mission4.js)
 const gens3 = new Clients({ jeu, scene, col, mission: { fait: id => habillage.fait(id), arretDe: id => id, deposes: [],
-  horaire: id => habillage.horaire(id), occupe: id => habillage.occupeAvec(id) || (id === 'salarie' && portesOuvertes.occupe),
+  horaire: id => habillage.horaire(id), occupe: id => habillage.occupeAvec(id) || (id === 'salarie' && (portesOuvertes.occupe || portesOuvertes.marcSoir)),
   veut: id => habillage.veut(id) || (id === 'salarie' && portesOuvertes.actif && portesOuvertes.etape === 'materiel' && portesOuvertes.materiel === 'aucun' && !portesOuvertes.attelee) } });
 // l'agent municipal de la mission 4 (créé dans peupler) : dehors la veille des portes ouvertes, à côté du matériel du
 // comité des fêtes sur la place ; le matériel chargé, il rentre à la mairie (clients.js ; mission4.js : fait, veut)
@@ -845,6 +845,19 @@ jeu.portesMonde = {
 // les étiquettes de la mission 4 : prendre le portable (au bureau du chai), le poser, tenir la caisse (à la table)
 const etqPortable = hud.action(PM.etiquettes.prendre), etqPoser = hud.action(PM.etiquettes.poser), etqCaisse = hud.action(PM.etiquettes.caisse);
 ETQ_ACTION.push(etqPortable, etqPoser, etqCaisse);
+// la soirée des portes ouvertes (portes.js) : sur la piste, « Danser » ; on danse en rythme avec la musique (anim.js :
+// poseDanse, le battement de visiteurs), le pas change toutes les deux mesures ; on s'arrête en marchant (ou de la même
+// touche)
+const etqDanser = hud.action(PM.etiquettes.danser); ETQ_ACTION.push(etqDanser);
+const DANSE_J = { s: 0, b: 0, a: 0, d: 0.8 };
+let mesJ = -1, danseDite = false;
+const dansable = () => !jeu.dedans && !jeu.auVolant && !joueur.danse && !joueur.service && !gestes.actif && visiteurs.dansable(joueur.pos.x, joueur.pos.z) && !presMaison();
+function danser() {
+  ctrl.relacher();
+  joueur.danse = DANSE_J; DANSE_J.a = 0; DANSE_J.s = 0; mesJ = -1;
+  portesOuvertes.aDanse = true;
+  if (!danseDite) { danseDite = true; hud.dire(PM.dialogues.danse); }
+}
 const presPortable = () => jeu.dedans === 'bureau' && portesOuvertes.portablePrenable && !bureau.porteDedans && Math.hypot(joueur.pos.x - L.bureau.devant.x, joueur.pos.z - L.bureau.devant.z) < 1.4;
 const presCaisse = () => !jeu.dedans && !jeu.auVolant && Math.hypot(joueur.pos.x - P4.caisse.vendeur.x, joueur.pos.z - P4.caisse.vendeur.z) < 2.3;
 const posable = () => portesOuvertes.portablePosable && presCaisse();
@@ -903,7 +916,7 @@ const ecole = new Ecole({ scene, camera, lieux: L });
 // les visiteurs des portes ouvertes (mission 4, le jour J ; portes.js)
 const visiteurs = new Visiteurs({ jeu, scene, camera, col, hud, son, lieux: L });
 jeu.visiteurs = visiteurs;
-const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r) };
+const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
 OBSTACLES.push(...ecole.obstacles);
 // le choix de la radio est gardé d'une partie à l'autre ; son bandeau se touche pour la couper ou la rallumer
 son.radioCoupee = stocke.lire('tournee-generale-radio') === 'off';
@@ -1082,6 +1095,7 @@ function prendreVelo(s) {
 }
 function agir() {
   if (tel.ouvert || pc.ouvert || jeu.finVue || etat !== 'jeu' || joueur.service || gestes.actif) return; // pas pendant un geste
+  if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
   // mission 4 : prendre le portable du bureau, le poser à la table de la caisse, tenir la caisse ; le portable dans les
   // mains, on ne fait rien d'autre que passer une porte (le poser d'abord)
   if (portesOuvertes.actif) {
@@ -1097,6 +1111,7 @@ function agir() {
   if (verres.servable) { verres.servir(verres.servable); return; }
   if (restos.presentable) { restos.presenter(restos.presentable); return; } // un restaurateur du coin
   if (presMaison()) { dormir(); return; }
+  if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste
   if (chien.caressable(joueur.pos)) { caresser(); return; }
   const v = vehiculeProche();
   if (v) { monter(v); return; }
@@ -1290,6 +1305,18 @@ function marcher(dtm) {
   let ix = ctrl.jx + ctrl.kx, iy = ctrl.jy + ctrl.ky;
   if (tel.ouvert || pc.ouvert || !$('fin').hidden) ix = iy = 0;
   const force = Math.min(1, Math.hypot(ix, iy));
+  // en train de danser (la soirée des portes ouvertes) : en rythme, sur place ; on s'arrête en marchant, ou quand le bal
+  // s'arrête
+  if (joueur.danse) {
+    if (force > 0.15 || !visiteurs.soiree || joueur.service) joueur.danse = null;
+    else {
+      DANSE_J.b = visiteurs.battement; DANSE_J.a += (1.05 - DANSE_J.a) * Math.min(1, dtm * 1.5);
+      const mes = Math.floor(DANSE_J.b / 8);
+      if (mes !== mesJ) { if (mesJ >= 0) DANSE_J.s = (DANSE_J.s + 1) % 3; mesJ = mes; }
+      joueur.update(dtm, 0, 0, 0, false, col, temps);
+      return;
+    }
+  }
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
   let wx = fx * -iy - fz * ix, wz = fz * -iy + fx * ix;
   const wl = Math.hypot(wx, wz) || 1; wx /= wl; wz /= wl;
@@ -1586,8 +1613,11 @@ function reperes(dt, ego, cible) {
   // devant la porte de la maison du domaine : rentrer dormir
   const dodo = !pcPres && !servable && !pr && !tel.ouvert && !joueur.service && !gestes.actif && presMaison();
   hud.placer(etqDormir, L.maison.x, 2.6, L.maison.z - 0.4, dodo);
+  // la soirée des portes ouvertes : sur la piste, « Danser » (au-dessus de soi)
+  const dz = !dodo && !pcPres && !servable && !pr && !tel.ouvert && dansable();
+  hud.placer(etqDanser, joueur.pos.x, joueur.pos.y + 2.3, joueur.pos.z, dz);
   // le chien, tout près, à pied : le caresser (avant de monter dans un véhicule)
-  const caresse = !dodo && !pcPres && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
+  const caresse = !dodo && !dz && !pcPres && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   const vp = !caresse && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
@@ -1905,7 +1935,7 @@ function reprendrePartie(P) {
     const Q = portesOuvertes;
     Q.reprendre(P.etat);
     if (Q.etape === 'materiel' && Q.materiel === 'aucun') jeu.portesMonde.veille();
-    if (['traiteur', 'portable', 'caisse', 'degustation', 'stats'].includes(Q.etape) && !Q.range) {
+    if (['traiteur', 'portable', 'caisse', 'degustation', 'soiree', 'stats'].includes(Q.etape) && !Q.range) {
       preparerJourJ();
       if (Q.plateaux === 'van') {
         const v = VEHICULES.find(x => x.genre === 'van');
