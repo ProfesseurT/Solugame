@@ -5,7 +5,11 @@
 //   envoyerSms), le courrier en publipostage depuis Vitisoft (envoyerCourrier), les relances automatiques par mail
 //   (activerRelances) ;
 // - la caisse du jour J (Vitisoft, la caisse caveau) : le client au comptoir (clientCaisse : portes.js le fait venir),
-//   ce que le joueur a saisi vérifié contre sa commande (encaisser), les tickets ;
+//   sa commande, tirée pour la partie (tirer : les dix clients gardent qui ils sont, leurs commandes changent d'une partie
+//   à l'autre ; le rang de la partie est gardé dans le navigateur, sauvegarde.js : caisse), sa remise d'après les règles
+//   du domaine (remiseDe : carte de fidélité 5 %, dès 12 bouteilles de vin 10 %, Club des amis du Clos 15 %, la plus
+//   forte), ce que le joueur a saisi vérifié contre sa commande (encaisser : les corrections comptées par sorte), les
+//   tickets ; le temps de service (compterService) ; après le dixième, le bilan (médaille, meilleur service) ;
 // - les statistiques des portes ouvertes et le merci par mail (stats, envoyerMerci).
 // Chaque action réussie appelle signal(nom) : le déroulé de la mission (les étapes, les objectifs, la logistique) s'y
 // branche. pc.js (l'ordinateur) lit cet état et appelle ces méthodes ; portes.js (les visiteurs) fait venir les clients.
@@ -30,13 +34,17 @@
 // la nuit (outils.js : HORAIRES), Marc, la mairie et Clémence sont fermés : on le dit, on rentre dormir, ça reprend le
 // matin (les portes ouvertes pas finies le jour J reprennent le lendemain). Ce qui se voit et les gestes passent par
 // main.js (jeu.portesMonde : la remorque, le matériel, les plateaux, le portable, la caisse, Marc, le temps qui saute).
-import { PORTES as P, PORTES_MISSION as PM } from './textes.js';
+import { PORTES as P, PORTES_MISSION as PM, PORTES_ORDI as PO } from './textes.js';
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
-import { ouvert, heureDe, dateJeu, jourDe, HORAIRES } from './outils.js';
+import { ouvert, heureDe, dateJeu, jourDe, HORAIRES, hasard, eur } from './outils.js';
+import { SAUVE } from './sauvegarde.js';
 
 const PRODUITS = new Map(P.produits.map(p => [p.id, p]));
 const arrondi = x => Math.round(x * 100) / 100;
+const centimes = id => Math.round(PRODUITS.get(id).ttc * 100); // (les montants en centimes entiers : pas d'écart d'arrondi)
+const VINS = new Set(['rouges', 'blancs', 'bulles']); // les bouteilles de vin (un coffret de Noël en compte trois)
+const RANG = { or: 0, argent: 1, bronze: 2 };
 const RAPPEL = 8;    // secondes au moins entre deux aides dites en route
 const SERVIS = 5;    // les invités servis au bar de dégustation : la mission est gagnée
 // les métiers (outils.js : HORAIRES) : l'agent municipal, Clémence le jour J (elle prépare les plateaux dès 7 h), Marc
@@ -53,7 +61,11 @@ export class PortesOuvertes {
     this.filtres = {}; for (const f of P.filtres) this.filtres[f.id] = f.options[0][0];
     this.selection = null; // { total, email, sms, courrier } : la recherche lancée avec les bons filtres
     this.campagne = { ouverte: false, email: false, sms: false, courrier: false, relances: false };
-    this.caisse = { ouverte: false, i: 0, tickets: [] }; // i : le rang du client au comptoir (PORTES.clients)
+    // la caisse : i, le rang du client au comptoir (PORTES.clients) ; corrections, par sorte (produits, remise, paiement,
+    // percu, ticket) et leur nombre ; temps, le temps de service (en secondes, un client au comptoir et l'ordinateur ouvert
+    // sur la caisse) ; derniere, la sorte de la dernière correction ; bilan, après le dixième ticket (caisse.js le montre)
+    this.caisse = { ouverte: false, i: 0, tickets: [], corrections: {}, nCorrections: 0, derniere: '', temps: 0, bilan: null };
+    this.tirage = 0; this.commandes = null; this.tirer(0); // les commandes des dix clients, pour cette partie
     this.merci = false;
     // le déroulé
     this.t = 0; this.horloge = 0; this.jourJ = null; this.occupe = false; this.dit = false;
@@ -105,55 +117,120 @@ export class PortesOuvertes {
   get invitationsParties() { const C = this.campagne; return C.email && C.sms && C.courrier && C.relances; }
 
   /* ------------------------------------------------------------ la caisse */
-  // le client au comptoir (sa fiche PORTES.clients), une fois arrivé devant la caisse (portes.js : comptoir), ou null
+  // Les commandes de la partie n (le rang de la mission 4 commencée sur cet appareil : demarrer ; gardé dans la
+  // sauvegarde : une partie reprise garde ses commandes) : pour chaque client de PORTES.clients, l'une des siennes, au
+  // hasard (reproductible : hasard) ; la première partie prend la première de chacun ; deux parties qui se suivent n'ont
+  // jamais les mêmes dix commandes. Chaque commande : le client (qui il est) et ce qu'il prend, avec sa remise (remiseDe).
+  tirer(n) {
+    const variantes = m => { const r = hasard(4111 + m * 7919); return P.clients.map(c => (m ? Math.floor(r() * c.commandes.length) : 0)); };
+    const v = variantes(n);
+    if (n > 0) { const a = variantes(n - 1); if (v.every((x, k) => x === a[k])) { const k = n % v.length; v[k] = (v[k] + 1) % P.clients[k].commandes.length; } }
+    this.tirage = n;
+    this.commandes = P.clients.map((c, k) => {
+      const cmd = c.commandes[v[k]], du = this.remiseDe(cmd.achats, c);
+      return { id: c.id, nom: c.nom, ini: c.ini, coul: c.coul, fem: !!c.fem, nouveau: !!c.nouveau, carte: !!c.carte, club: !!c.club, variante: v[k],
+        dit: cmd.dit, achats: cmd.achats, paiement: cmd.paiement, percu: cmd.percu || 0, ticket: cmd.ticket, remise: du.taux, motif: du.motif, du };
+    });
+    return this.commandes;
+  }
+  // la commande du client de rang k (portes.js : ce qu'il emporte)
+  commande(k) { return this.commandes[k] || null; }
+  // les bouteilles de vin de lignes [[produit, quantité]] (un coffret de Noël en compte trois)
+  bouteilles(lignes) {
+    let b = 0;
+    for (const [id, q] of lignes) { const p = PRODUITS.get(id); if (p) b += p.famille === 'coffrets' ? 3 * q : VINS.has(p.famille) ? q : 0; }
+    return b;
+  }
+  // La remise due (PORTES.remises : la plus forte de celles qui s'appliquent, jamais cumulées) : { taux, motif, nom,
+  // carte, club, b (bouteilles de vin), coffret (un coffret dans la commande) }
+  remiseDe(achats, c) {
+    const R = P.remises, b = this.bouteilles(achats), ok = { fidelite: !!c.carte, carton: b >= R.carton, club: !!c.club };
+    let regle = null;
+    for (const x of R.regles) if (ok[x.id] && (!regle || x.taux > regle.taux)) regle = x;
+    return { taux: regle ? regle.taux : 0, motif: regle ? regle.id : null, nom: regle ? regle.nom : '', carte: !!c.carte, club: !!c.club, b,
+      coffret: achats.some(([id]) => PRODUITS.get(id)?.famille === 'coffrets') };
+  }
+  // le client au comptoir (sa commande de la partie), une fois arrivé devant la caisse (portes.js : comptoir), ou null
   get clientCaisse() {
     const V = this.j.visiteurs;
     if (!this.caisse.ouverte || this.caisse.i >= P.clients.length || !V || !V.comptoir) return null;
-    return P.clients[this.caisse.i];
+    return this.commandes[this.caisse.i];
   }
-  // le total TTC de lignes [[produit, quantité]] avec une remise en %
-  total(lignes, remise = 0) {
-    let s = 0;
-    for (const [id, q] of lignes) { const p = PRODUITS.get(id); if (p) s += p.ttc * q; }
-    return arrondi(s * (1 - remise / 100));
-  }
-  // Ce que le joueur a saisi en caisse : t = { lignes: [[produit, quantité]], remise (%), paiement (PORTES.paiements),
-  // percu (espèces : ce que le client a donné), ticket ('facturette' ou 'mail') }. Rend null (le ticket part, le client
-  // s'en va : portes.js servi) ou ce que dit le client pour corriger (PORTES.refus).
+  // le sous-total TTC de lignes [[produit, quantité]], en centimes ; le total avec une remise en %, en euros
+  sousTotal(lignes) { let c = 0; for (const [id, q] of lignes) if (PRODUITS.has(id)) c += centimes(id) * q; return c; }
+  total(lignes, remise = 0) { return Math.round(this.sousTotal(lignes) * (100 - remise) / 100) / 100; }
+  // le temps de service (caisse.js, à chaque image, l'ordinateur ouvert sur la caisse) : un client au comptoir
+  compterService(dt) { if (this.caisse.i < P.clients.length && this.clientCaisse) this.caisse.temps += dt; }
+  // Ce que le joueur a saisi en caisse : t = { lignes: [[produit, quantité]], remise (%, sur tout le ticket), paiement
+  // (PORTES.paiements), percu (espèces : ce que le client a donné), ticket ('facturette' ou 'mail') }. Rend null (le
+  // ticket part, le client s'en va : portes.js servi) ou ce que dit le client pour corriger (PORTES.refus ; la correction
+  // comptée, par sorte, pour le bilan).
   encaisser(t) {
-    const C = this.clientCaisse, R = P.refus;
+    const C = this.clientCaisse;
     if (!C) return null;
-    const voulu = new Map(), saisi = new Map();
-    for (const [id, q] of C.achats) voulu.set(id, (voulu.get(id) || 0) + q);
-    for (const [id, q] of t.lignes || []) if (q > 0) saisi.set(id, (saisi.get(id) || 0) + q);
-    if (!saisi.size) return R.vide;
-    for (const [id, q] of voulu) { const n = PRODUITS.get(id).nom; if (!saisi.has(id)) return R.manque(n); if (saisi.get(id) !== q) return R.quantite(n, q); }
-    for (const id of saisi.keys()) if (!voulu.has(id)) return R.enTrop(PRODUITS.get(id).nom);
-    if ((t.remise || 0) !== (C.remise || 0)) return R.remise(C.remise || 0);
-    if (t.paiement !== C.paiement) return R.paiement(({ especes: 'en espèces', cheque: 'par chèque', carte: 'par carte', sans: 'par carte, sans contact' })[C.paiement] || P.paiements[C.paiement]);
-    const tot = this.total(C.achats, C.remise || 0);
-    if (C.paiement === 'especes' && arrondi(t.percu || 0) !== C.percu) return R.percu(C.percu, String(arrondi(C.percu - tot).toFixed(2)).replace('.', ',') + ' €');
-    if (t.ticket !== C.ticket) return R.ticket(C.ticket);
-    const ticket = { client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise || 0, total: tot, paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes };
+    const r = this.verifier(C, t);
+    if (r) { const K = this.caisse; K.nCorrections++; K.corrections[r[0]] = (K.corrections[r[0]] || 0) + 1; K.derniere = r[0]; return r[1]; }
+    const st = this.sousTotal(C.achats) / 100, tot = this.total(C.achats, C.remise);
+    const ticket = { client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
+      paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes };
     this.caisse.tickets.push(ticket);
     this.caisse.i++;
     if (this.j.visiteurs) this.j.visiteurs.servi(ticket);
     this.signal('ticket');
-    if (this.caisse.i >= P.clients.length) this.signal('caisseFinie');
+    if (this.caisse.i >= P.clients.length) { this.caisse.bilan = this.faireBilan(); this.signal('caisseFinie'); }
     return null;
+  }
+  // ce qui ne va pas dans la saisie t pour le client C : [sorte, ce qu'il dit], ou null ; dans l'ordre de la caisse (les
+  // produits, la remise, le règlement, les espèces, le ticket)
+  verifier(C, t) {
+    const R = P.refus, voulu = new Map(), saisi = new Map();
+    for (const [id, q] of C.achats) voulu.set(id, (voulu.get(id) || 0) + q);
+    for (const [id, q] of t.lignes || []) if (q > 0) saisi.set(id, (saisi.get(id) || 0) + q);
+    if (!saisi.size) return ['produits', R.vide];
+    for (const [id, q] of voulu) { const n = PRODUITS.get(id).nom; if (!saisi.has(id)) return ['produits', R.manque(n)]; if (saisi.get(id) !== q) return ['produits', R.quantite(n, q, saisi.get(id))]; }
+    for (const id of saisi.keys()) if (!voulu.has(id)) return ['produits', R.enTrop(PRODUITS.get(id).nom)];
+    if ((t.remise || 0) !== C.remise) return ['remise', R.remise(C.du, t.remise || 0)];
+    if (t.paiement !== C.paiement) return ['paiement', R.paiement(PO.caisse.guide.comment[C.paiement] || P.paiements[C.paiement])];
+    if (C.paiement === 'especes' && arrondi(t.percu || 0) !== C.percu) return ['percu', R.percu(C.percu, eur(arrondi(C.percu - this.total(C.achats, C.remise))))];
+    if (t.ticket !== C.ticket) return ['ticket', R.ticket(C.ticket)];
+    return null;
+  }
+  // Après le dixième ticket : les chiffres du service, la médaille (PORTES_ORDI.caisse.bilan.seuils : l'or sans
+  // correction en 5 minutes au plus, l'argent 2 corrections au plus en 8 minutes au plus, sinon le bronze), le meilleur
+  // service gardé dans le navigateur (sauvegarde.js : caisse ; d'abord la médaille, puis moins de corrections, puis plus
+  // vite)
+  faireBilan() {
+    const K = this.caisse, s = this.stats, n = K.nCorrections, t = Math.round(K.temps), S = PO.caisse.bilan.seuils;
+    const medaille = n <= S.or[0] && t <= S.or[1] ? 'or' : n <= S.argent[0] && t <= S.argent[1] ? 'argent' : 'bronze';
+    const moi = { medaille, corrections: n, temps: t, ca: s.ca }, X = SAUVE.caisse, m = X.meilleur;
+    const record = !m || RANG[medaille] < RANG[m.medaille] || (medaille === m.medaille && (n < m.corrections || (n === m.corrections && t < m.temps)));
+    if (record) { X.meilleur = moi; SAUVE.enregistrerCaisse(X); }
+    // (premier : aucun service avant sur cet appareil ; avant : le meilleur d'avant, battu ou pas)
+    return { tickets: s.tickets, ca: s.ca, remises: s.remises, corrections: n, sortes: { ...K.corrections }, temps: t, medaille, record: record && !!m, premier: !m, avant: m, lecon: this.tirage };
   }
 
   /* ------------------------------------------------------------ les statistiques, le merci */
+  // Les chiffres des tickets faits, une vue indépendante du moment où on la regarde (pc.js, Analyse > Statistiques) :
+  // tickets, chiffre d'affaires, panier moyen, remises accordées (montant, nombre de tickets remisés), bouteilles de vin
+  // (un coffret en compte trois), ventes par famille (après remise : la remise d'un ticket répartie sur ses lignes au
+  // centime, leur somme fait le chiffre d'affaires) ; la journée et la campagne
   get stats() {
-    const T = this.caisse.tickets, ca = arrondi(T.reduce((s, t) => s + t.total, 0)), parFamille = {};
-    let bouteilles = 0;
-    for (const t of T) for (const [id, q] of t.lignes) {
-      const p = PRODUITS.get(id), k = parFamille[p.famille] || (parFamille[p.famille] = { q: 0, ca: 0 });
-      k.q += q; k.ca = arrondi(k.ca + p.ttc * q * (1 - t.remise / 100));
-      if (p.famille !== 'epicerie' && p.famille !== 'divers') bouteilles += p.id === 'coffret' ? 3 * q : q;
+    const T = this.caisse.tickets, parFamille = {};
+    let ca = 0, remises = 0, nRemises = 0, bouteilles = 0;
+    for (const t of T) {
+      const L = t.lignes, brut = L.map(([id, q]) => centimes(id) * q), S = brut.reduce((a, x) => a + x, 0), tot = Math.round(t.total * 100), rem = S - tot;
+      ca += tot; if (rem > 0) { remises += rem; nRemises++; }
+      let reste = rem;
+      L.forEach(([id, q], i) => {
+        const p = PRODUITS.get(id), k = parFamille[p.famille] || (parFamille[p.famille] = { q: 0, ca: 0, c: 0 });
+        const part = i === L.length - 1 ? reste : Math.round(rem * brut[i] / (S || 1));
+        reste -= part; k.q += q; k.c += brut[i] - part; k.ca = k.c / 100;
+      });
+      bouteilles += this.bouteilles(L);
     }
+    ca /= 100; remises /= 100;
     const B = P.bilan, nouveaux = T.filter(t => t.ticket === 'mail' && P.clients.find(c => c.id === t.client)?.nouveau).length;
-    return { tickets: T.length, ca, panier: T.length ? arrondi(ca / T.length) : 0, bouteilles, parFamille, visiteurs: B.visiteurs, invitesVenus: B.invitesVenus,
+    return { tickets: T.length, ca, panier: T.length ? arrondi(ca / T.length) : 0, remises, nRemises, bouteilles, parFamille, visiteurs: B.visiteurs, invitesVenus: B.invitesVenus,
       ouvertures: B.ouvertures, clics: B.clics, envoyes: { ...P.selection }, destinataires: B.invitesVenus + nouveaux };
   }
   envoyerMerci() { if (this.merci) return false; this.merci = true; this.signal('merci'); return true; }
@@ -167,7 +244,7 @@ export class PortesOuvertes {
     if (nom === 'selection') { son.jouer('succes'); hud.banniere(...B.selection(P.selection), 3); hud.dire(D.selection(P.selection)); }
     else if (nom === 'campagne') hud.dire(D.campagne);
     else if (nom === 'email' || nom === 'sms' || nom === 'courrier' || nom === 'relances') { son.jouer('envoye'); hud.banniere(...B[nom], 3); hud.dire(D[nom]); }
-    else if (nom === 'ticket') { son.jouer('succes'); hud.banniere(...B.ticket(this.caisse.i, P.clients.length), 2.2); }
+    else if (nom === 'ticket') hud.banniere(...B.ticket(this.caisse.i, P.clients.length), 2.2); // (le son : la caisse, caisse.js)
     else if (nom === 'caisseFinie') { this.aller('releve'); this.tReleve = 1.8; hud.banniere(...B.caisseFinie, 3); }
     else if (nom === 'statsVues') this.statsVues = true; // (pc.js : les statistiques des portes ouvertes regardées)
     else if (nom === 'merci') { son.jouer('envoye'); hud.banniere(...B.merci, 3); hud.dire(D.merci); if (this.etape === 'stats') this.aller('libre'); }
@@ -206,6 +283,8 @@ export class PortesOuvertes {
   // au réveil, le lendemain de l'habillage (main.js : dormir), ou lancée depuis l'accueil
   demarrer() {
     this.actif = true; this.jourJ = jourDe(this.j.minutes) + P.semaine + 1; this.dit = false;
+    // les commandes de la caisse : d'après le rang de cette partie sur l'appareil (sauvegarde.js), le suivant pour la prochaine
+    const X = SAUVE.caisse; this.tirer(X.parties || 0); X.parties = (X.parties || 0) + 1; SAUVE.enregistrerCaisse(X);
     this.aller('message');
     this.j.hud.vider(); this.j.hud.banniere(...PM.bannieres.titre(this.date), 4.5);
   }
@@ -339,7 +418,7 @@ export class PortesOuvertes {
       return O.attente;
     }
     if (e === 'caisse') return this.aLaCaisse ? O.caisse(this.caisse.i, n) : O.tenir(this.caisse.i, n);
-    if (e === 'releve') return O.releve;
+    if (e === 'releve') return j.pc.ouvert && j.pc.caisse.attendBilan ? O.bilan : O.releve; // (le bilan du service à l'écran)
     if (e === 'degustation') return O.degustation(Math.min(SERVIS, this.servis), SERVIS);
     if (e === 'fin') return O.fin;
     if (e === 'stats') return this.aLaCaisse && this.statsVues ? O.merci : O.stats;
@@ -551,11 +630,12 @@ export class PortesOuvertes {
     this.aLaCaisse = false; this.tObj = 0;
     if (this.releve) this.M.marcReprend(); // (le supplément : Marc reprend sa place)
   }
-  // le dixième ticket : l'ordinateur se ferme, on se lève ; Marc sort du chai et prend la caisse
+  // le dixième ticket : le bilan du service sur l'écran de la caisse (on le ferme : « Laisser la caisse à Marc »,
+  // caisse.js), l'ordinateur se ferme, on se lève ; Marc sort du chai et prend la caisse
   releveSur(dt) {
     const j = this.j;
     if (this.occupe || (this.tReleve -= dt) > 0) return;
-    if (j.pc.ouvert) { j.pc.lever(); return; }
+    if (j.pc.ouvert) { if (!(j.pc.ecran === 'caisse' && j.pc.caisse.attendBilan)) j.pc.lever(); return; }
     if (j.gestes.actif) return;
     this.occupe = true;
     j.hud.dire(PM.dialogues.caisseFinie);
@@ -605,14 +685,21 @@ export class PortesOuvertes {
 
   // ce que la sauvegarde garde de l'état commun (le déroulé y ajoute le sien)
   instantaneCommun() {
-    return { filtres: { ...this.filtres }, selection: !!this.selection, campagne: { ...this.campagne }, caisse: { ouverte: this.caisse.ouverte, i: this.caisse.i, tickets: this.caisse.tickets.map(t => ({ ...t, lignes: t.lignes.map(l => l.slice()) })) }, merci: this.merci };
+    const K = this.caisse;
+    return { filtres: { ...this.filtres }, selection: !!this.selection, campagne: { ...this.campagne }, caisse: { ouverte: K.ouverte, i: K.i, tickets: K.tickets.map(t => ({ ...t, lignes: t.lignes.map(l => l.slice()) })),
+      tirage: this.tirage, corrections: { ...K.corrections }, nCorrections: K.nCorrections, temps: K.temps }, merci: this.merci };
   }
   reprendreCommun(o) {
     if (!o) return;
     Object.assign(this.filtres, o.filtres || {});
     this.selection = o.selection ? { ...P.selection } : null;
     Object.assign(this.campagne, o.campagne || {});
-    if (o.caisse) { this.caisse.ouverte = !!o.caisse.ouverte; this.caisse.i = o.caisse.i || 0; this.caisse.tickets = o.caisse.tickets || []; }
+    if (o.caisse) {
+      const K = this.caisse, c = o.caisse;
+      K.ouverte = !!c.ouverte; K.i = c.i || 0; K.tickets = c.tickets || [];
+      K.corrections = { ...(c.corrections || {}) }; K.nCorrections = c.nCorrections || 0; K.temps = c.temps || 0;
+      this.tirer(c.tirage || 0); // (une partie reprise garde ses commandes)
+    }
     this.merci = !!o.merci;
   }
 }

@@ -398,25 +398,59 @@ export const PORTES_ORDI = {
     choisir: 'Choisissez d\'abord un produit.',
     rien: 'Aucun produit dans la vente.',
     mode: 'Choisissez d\'abord le mode de règlement.',
+    remiseDabord: 'Choisissez d\'abord la remise : 5, 10, 15 % ou « Sans remise ».',
     personne: 'Personne au comptoir.',
     billets: 'Le client donne :',
     mail: n => `Ticket envoyé par mail : ${n}.`,
     nouveau: n => `Nouvelle fiche client : ${n}.`,
     merci: 'Merci de votre visite, à bientôt au domaine.',
+    // la fenêtre Règlement, en trois temps : la remise (sur tout le ticket), le mode de règlement, le ticket
+    etapes: ['Remise', 'Règlement', 'Ticket'],
+    sansRemise: 'Sans remise',
+    // (l'affichette du domaine, à côté des boutons : le compte de la vente, écrit au crayon)
+    compte: n => `Dans cette vente : ${n} bouteille${n > 1 ? 's' : ''} de vin.`,
     // le premier client, guidé pas à pas (les suivants : il faut écouter ce qu'ils disent)
     guide: {
       famille: (p, f) => `${p} : touchez la famille ${f}.`,
       produit: p => `Touchez « ${p} ».`,
       quantite: q => `Quantité : ${q}, au pavé numérique.`,
-      remise: r => `Sa remise de fidélité : touchez le champ %, puis ${r}.`,
       suivant: 'Touchez « Produit suivant » : la ligne s\'ajoute, et l\'on choisit le produit suivant.',
       valider: 'Tout y est : touchez VALIDER, pour le règlement.',
       enTrop: p => `${p} n'est pas dans sa commande : touchez la croix pour l'enlever.`,
       sortir: 'La vente n\'est pas juste : touchez Sortir pour la corriger.',
+      remise: (taux, nom, fem) => (taux ? `D'abord la remise, sur tout le ticket : ${nom}, ${taux} % (voir l'affichette). Touchez ${taux} %.`
+        : `D'abord la remise, sur tout le ticket. ${fem ? 'Elle' : 'Il'} n'en a pas : ni carte de fidélité, ni club, moins de 12 bouteilles (voir l'affichette). Touchez « Sans remise ».`),
       mode: (comment, touche) => `Règlement ${comment} : touchez ${touche}.`,
       comment: { especes: 'en espèces', cheque: 'par chèque', carte: 'par carte', sans: 'par carte, sans contact' },
       percu: e => `Montant perçu : ${e} €. Touchez les billets que le client vous donne.`,
       ticket: t => (t === 'mail' ? 'Le ticket : touchez « Par mail ».' : 'Le ticket : touchez « Facturette ».'),
+    },
+    // le bilan du service, après le dixième ticket (caisse.js) : les chiffres, la médaille, le meilleur service gardé dans
+    // le navigateur, ce que fait la caisse (sources en tête du bloc PORTES), de quoi faire mieux
+    bilan: {
+      titre: 'Le service de la caisse',
+      tickets: 'Tickets', ca: 'Chiffre d\'affaires TTC', remises: 'Remises accordées', corrections: 'Corrections demandées', temps: 'Temps de service',
+      medailles: { or: 'Médaille d\'or', argent: 'Médaille d\'argent', bronze: 'Médaille de bronze' },
+      // les médailles : l'or sans correction en 5 minutes au plus, l'argent avec 2 corrections au plus en 8 minutes au plus
+      seuils: { or: [0, 300], argent: [2, 480] },
+      viser: { bronze: 'Pour l\'argent : 2 corrections au plus, en moins de 8 minutes.', argent: 'Pour l\'or : aucune correction, en moins de 5 minutes.', or: 'Le service parfait. Et plus vite encore ?' },
+      // les corrections, par sorte (ce qu'il faut surveiller la prochaine fois)
+      sortes: { produits: 'les produits', remise: 'la remise', paiement: 'le règlement', percu: 'les espèces', ticket: 'le ticket' },
+      aucune: 'aucune',
+      record: 'Nouveau record !',
+      premier: 'Votre premier service à la caisse : le record à battre.',
+      avant: (m, c, t) => `Le précédent : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
+      meilleur: (m, c, t) => `Votre meilleur service : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
+      rejouer: 'Les commandes changent à chaque partie : une fois la mission gagnée, rejouez-la depuis l\'app Missions du téléphone.',
+      appris: 'Dans Vitisoft',
+      lecons: [
+        'Chaque vente sort du stock, met à jour la fiche client et alimente la compta : pas de carnet à ressaisir lundi.',
+        'Caisse, stocks, clients et facturation sont le même logiciel : pas de ressaisie, pas d\'écart d\'inventaire.',
+        'Le client connu remonte au moment de l\'encaissement, avec son historique et son tarif.',
+        'Historique, catégorie tarifaire et fidélité : la fiche client s\'enrichit à chaque passage en caisse.',
+        'Un bouton par moyen de paiement, le ticket en facturette ou par mail : une caisse tactile pensée pour le rush du week-end.',
+      ],
+      marc: 'Laisser la caisse à Marc',
     },
   },
   // les statistiques des portes ouvertes (Vitisoft, Analyse > Statistiques)
@@ -424,6 +458,7 @@ export const PORTES_ORDI = {
     titre: d => `Portes ouvertes de Noël, ${d}`,
     caisse: 'La caisse',
     familles: 'Ventes par familles de produits',
+    remises: (m, n) => `TTC, remises déduites : ${m} sur ${n} ticket${n > 1 ? 's' : ''}.`,
     journee: 'La journée',
     campagne: 'La campagne',
     note: 'Les ventes des clients ciblés reviennent dans les statistiques de Vitisoft.',
@@ -1003,7 +1038,17 @@ export const PARVIS = {
      (l'email), un numéro (le SMS) ; le consentement, le RGPD, une option de désabonnement.
    Les relances automatiques par mail : Teddy, 28/11/2026 (Brevo les envoie). La mention sanitaire de la loi Évin dans
    les invitations (Code de la santé publique, L3323-4). Le domaine, ses clients, ses vins, leurs prix, les chiffres
-   de la campagne et du fichier : fictifs. Le traiteur : Clémence, de La Table de Clémence (un restaurant du jeu). */
+   de la campagne et du fichier : fictifs. Le traiteur : Clémence, de La Table de Clémence (un restaurant du jeu).
+   La remise à la fin du ticket, en boutons 5, 10 et 15 %, avant le règlement : un choix de Teddy (28/11/2026 : « les
+   remises à la fin avant de payer, avec des boutons 5, 10 et 15 %, ça se fera pas au niveau de la sélection du produit » ;
+   la capture de la caisse met la remise sur chaque produit). Les règles des remises (carte de fidélité 5 %, dès 12
+   bouteilles de vin 10 %, Club des amis du Clos 15 %, pas de cumul) : la politique commerciale du domaine, fictive,
+   choisie pour le jeu (rien n'est dit de Vitisoft). Ce que la caisse apprend (le bilan du service) : caisse-caveau.astro,
+   « Chaque vente sort du stock, met à jour la fiche client et alimente votre compta, pas de carnet à ressaisir lundi » ;
+   « Caisse, stocks, clients et facturation sont le même logiciel : pas de ressaisie, pas d'écart d'inventaire » ; « Le
+   client connu remonte au moment de l'encaissement, avec son historique et son tarif » ; « Historique, catégorie
+   tarifaire et fidélité enrichis à chaque passage en caisse » ; « un bouton par moyen de paiement, ticket ou facture par
+   mail » ; « Une caisse tactile pensée pour le rush du week-end ». */
 export const PORTES = {
   domaine: 'Domaine du Clos Libre',
   // de la préparation (le réveil de la mission 4) à la veille des portes ouvertes : une semaine passe ; le jour J est
@@ -1050,32 +1095,107 @@ export const PORTES = {
     { id: 'confit', famille: 'epicerie', nom: 'Confit de vin rouge', ttc: 7 },
     { id: 'verre', famille: 'divers', nom: 'Verre gravé du domaine', ttc: 4 },
   ],
-  // les dix clients de la caisse, dans l'ordre où ils se présentent : ce qu'ils disent, ce qu'ils achètent ([produit,
-  // quantité]), leur remise (%), leur règlement, ce qu'ils donnent en espèces (percu), le ticket (facturette ou par
-  // mail ; par mail : l'adresse de leur fiche client), nouveau : pas encore dans le fichier (le merci)
+  // Les remises du domaine (fictives ; voir les sources en tête du bloc), sur tout le ticket, à la fin, avant le
+  // règlement : une seule, la plus forte (pas de cumul). Les bouteilles de vin : rouges, blancs, crémant ; un coffret de
+  // Noël en compte trois. L'affichette, collée près de la caisse, les rappelle (caisse.js, la fenêtre Règlement).
+  remises: {
+    regles: [
+      { id: 'fidelite', taux: 5, nom: 'Carte de fidélité du domaine' },
+      { id: 'carton', taux: 10, nom: 'Dès 12 bouteilles de vin' },
+      { id: 'club', taux: 15, nom: 'Club des amis du Clos' },
+    ],
+    carton: 12, // (le nombre de bouteilles de vin à partir duquel la remise de 10 % s'applique)
+    affichette: 'Remises du domaine',
+    note: 'Un coffret compte pour 3 bouteilles. Pas de cumul : la plus forte.',
+  },
+  // Les dix clients de la caisse, dans l'ordre où ils se présentent (portes.js les fait venir et les habille : id, fem,
+  // coul ; textes PORTES_VISITEURS.bonjour par id). Ce qui ne change pas : qui ils sont (nom, initiales, couleur), nouveau
+  // (pas encore dans le fichier : la fiche se crée avec le ticket par mail ; le merci), carte (la carte de fidélité du
+  // domaine), club (le Club des amis du Clos). Ce qui change d'une partie à l'autre : leur commande, tirée parmi les leurs
+  // (mission4.js : tirer ; la première partie prend la première de chacun) : ce qu'ils disent (dit), ce qu'ils achètent
+  // ([produit, quantité]), leur règlement, ce qu'ils donnent en espèces (percu), le ticket (facturette ou par mail). Leur
+  // remise se déduit des règles (mission4.js : remiseDe). La difficulté monte doucement, rang après rang : le premier est
+  // simple et guidé (sans remise), puis les espèces et le rendu, le ticket par mail, la carte de fidélité, les douze
+  // bouteilles, le club, la carte et douze bouteilles (pas de cumul), les coffrets qui comptent pour trois. Montants : avec
+  // 5 ou 15 %, un total en euros ronds (pas de demi-centime) ; en espèces, des billets de 5, 10, 20 et 50 €.
   clients: [
-    { id: 'martin', nom: 'Mme Martin', ini: 'AM', coul: '#8e2a3b', fem: true, dit: 'Bonjour ! Deux Cuvée du Clos rouge et un crémant, s\'il vous plaît. Je paie par carte, le ticket suffira.', achats: [['closRouge', 2], ['cremant', 1]], remise: 0, paiement: 'carte', ticket: 'facturette' },
-    { id: 'robin', nom: 'M. et Mme Robin', ini: 'JR', coul: '#2f5d50', dit: 'Un coffret de Noël, pour ma belle-mère. Tenez, cinquante euros.', achats: [['coffret', 1]], remise: 0, paiement: 'especes', percu: 50, ticket: 'facturette' },
-    { id: 'morel', nom: 'Julien Morel', ini: 'JM', coul: '#2c3e66', nouveau: true, dit: 'Un carton de six Clos 2025 ! Sans contact. Le ticket par mail, vous pouvez prendre mon adresse ?', achats: [['clos2025', 6]], remise: 0, paiement: 'sans', ticket: 'mail' },
-    { id: 'lefebvre', nom: 'Mme Lefebvre', ini: 'CL', coul: '#6d4c41', fem: true, dit: 'Quatre Perrières, comme d\'habitude. J\'ai ma remise de fidélité, cinq pour cent. Par chèque.', achats: [['perrieres', 4]], remise: 5, paiement: 'cheque', ticket: 'facturette' },
-    { id: 'diallo', nom: 'Famille Diallo', ini: 'FD', coul: '#16a085', dit: 'Deux jus de raisin pour les enfants et deux Cuvée du Clos blanc. Carte, et le ticket par mail.', achats: [['jus', 2], ['closBlanc', 2]], remise: 0, paiement: 'carte', ticket: 'mail' },
-    { id: 'bernard', nom: 'M. Bernard', ini: 'PB', coul: '#7a2233', dit: 'Deux cartons de rouge, la Cuvée du Clos : douze bouteilles. Par carte. Un ticket, oui.', achats: [['closRouge', 12]], remise: 0, paiement: 'carte', ticket: 'facturette' },
-    { id: 'nguyen', nom: 'Mme Nguyen', ini: 'LN', coul: '#c8553d', fem: true, nouveau: true, dit: 'Un Clos 2025 et un confit de vin rouge. Je vous donne trente euros. Le ticket par mail, s\'il vous plaît.', achats: [['clos2025', 1], ['confit', 1]], remise: 0, paiement: 'especes', percu: 30, ticket: 'mail' },
-    { id: 'karim', nom: 'Sophie et Karim', ini: 'SK', coul: '#2e86de', dit: 'Deux crémants et deux verres gravés, c\'est pour un cadeau. Sans contact, et un ticket.', achats: [['cremant', 2], ['verre', 2]], remise: 0, paiement: 'sans', ticket: 'facturette' },
-    { id: 'petit', nom: 'M. Petit', ini: 'GP', coul: '#5d6b72', dit: 'Trois Clos 2025 et trois Cuvée du Clos blanc. Par chèque. Le ticket par mail.', achats: [['clos2025', 3], ['closBlanc', 3]], remise: 0, paiement: 'cheque', ticket: 'mail' },
-    { id: 'garnier', nom: 'Mme Garnier', ini: 'MG', coul: '#b5821f', fem: true, dit: 'Un coffret de Noël et deux Perrières. Par carte, et par mail pour le ticket.', achats: [['coffret', 1], ['perrieres', 2]], remise: 0, paiement: 'carte', ticket: 'mail' },
+    { id: 'martin', nom: 'Mme Martin', ini: 'AM', coul: '#8e2a3b', fem: true, commandes: [
+      { dit: 'Bonjour ! Deux Cuvée du Clos rouge et un Crémant du Clos, s\'il vous plaît. Je paie par carte, et un ticket papier.', achats: [['closRouge', 2], ['cremant', 1]], paiement: 'carte', ticket: 'facturette' },
+      { dit: 'Bonjour ! Un Clos 2025 et deux Cuvée du Clos blanc, s\'il vous plaît. Par carte, avec un ticket papier.', achats: [['clos2025', 1], ['closBlanc', 2]], paiement: 'carte', ticket: 'facturette' },
+      { dit: 'Bonjour ! Deux Perrières et un jus de raisin pour mon petit-fils, s\'il vous plaît. Par carte, et un ticket papier.', achats: [['perrieres', 2], ['jus', 1]], paiement: 'carte', ticket: 'facturette' },
+    ] },
+    { id: 'robin', nom: 'M. et Mme Robin', ini: 'JR', coul: '#2f5d50', commandes: [
+      { dit: 'Un coffret de Noël, pour ma belle-mère. En espèces : tenez, cinquante euros. Un ticket papier, s\'il vous plaît.', achats: [['coffret', 1]], paiement: 'especes', percu: 50, ticket: 'facturette' },
+      { dit: 'Deux crémants et un verre gravé, c\'est pour nous deux. En espèces : voilà quarante euros. Et un ticket papier.', achats: [['cremant', 2], ['verre', 1]], paiement: 'especes', percu: 40, ticket: 'facturette' },
+      { dit: 'Un coffret de Noël et un confit de vin rouge. En espèces : voilà cinquante euros. Avec un ticket papier.', achats: [['coffret', 1], ['confit', 1]], paiement: 'especes', percu: 50, ticket: 'facturette' },
+    ] },
+    { id: 'morel', nom: 'Julien Morel', ini: 'JM', coul: '#2c3e66', nouveau: true, commandes: [
+      { dit: 'Un carton de six Clos 2025 ! Sans contact. C\'est ma première fois ici : le ticket par mail, vous pouvez prendre mon adresse ?', achats: [['clos2025', 6]], paiement: 'sans', ticket: 'mail' },
+      { dit: 'Un carton de six Cuvée du Clos rouge. Je paie sans contact. Je ne suis jamais venu : le ticket par mail, s\'il vous plaît.', achats: [['closRouge', 6]], paiement: 'sans', ticket: 'mail' },
+      { dit: 'Trois Clos 2025 et trois Perrières, ça me fait un carton. Sans contact. Je suis nouveau : le ticket par mail, prenez mon adresse.', achats: [['clos2025', 3], ['perrieres', 3]], paiement: 'sans', ticket: 'mail' },
+    ] },
+    { id: 'lefebvre', nom: 'Mme Lefebvre', ini: 'CL', coul: '#6d4c41', fem: true, carte: true, commandes: [
+      { dit: 'Quatre Perrières, comme d\'habitude. J\'ai ma carte de fidélité du domaine : ça fait 5 %. Par chèque, avec un ticket papier.', achats: [['perrieres', 4]], paiement: 'cheque', ticket: 'facturette' },
+      { dit: 'Six Cuvée du Clos blanc, comme d\'habitude. Voici ma carte de fidélité : 5 %, n\'est-ce pas ? Par chèque, et un ticket papier.', achats: [['closBlanc', 6]], paiement: 'cheque', ticket: 'facturette' },
+      { dit: 'Quatre Perrières et un confit de vin rouge. J\'ai ma carte de fidélité, 5 %. Je fais un chèque ; un ticket papier, s\'il vous plaît.', achats: [['perrieres', 4], ['confit', 1]], paiement: 'cheque', ticket: 'facturette' },
+    ] },
+    { id: 'diallo', nom: 'Famille Diallo', ini: 'FD', coul: '#16a085', commandes: [
+      { dit: 'Deux jus de raisin pour les enfants et deux Cuvée du Clos blanc. Par carte, et le ticket par mail.', achats: [['jus', 2], ['closBlanc', 2]], paiement: 'carte', ticket: 'mail' },
+      { dit: 'Trois jus de raisin, un Crémant du Clos et une Cuvée du Clos rouge. Par carte, et le ticket par mail, s\'il vous plaît.', achats: [['jus', 3], ['cremant', 1], ['closRouge', 1]], paiement: 'carte', ticket: 'mail' },
+      { dit: 'Un carton de six Cuvée du Clos rouge, un carton de six Cuvée du Clos blanc, et deux jus de raisin pour les enfants. Sans contact ; le ticket par mail.', achats: [['closRouge', 6], ['closBlanc', 6], ['jus', 2]], paiement: 'sans', ticket: 'mail' },
+    ] },
+    { id: 'bernard', nom: 'M. Bernard', ini: 'PB', coul: '#7a2233', commandes: [
+      { dit: 'Deux cartons de six Cuvée du Clos rouge : douze bouteilles. Par carte, et un ticket papier.', achats: [['closRouge', 12]], paiement: 'carte', ticket: 'facturette' },
+      { dit: 'Un carton de six Cuvée du Clos rouge, et un carton de six Cuvée du Clos blanc. Par carte. Un ticket papier, oui.', achats: [['closRouge', 6], ['closBlanc', 6]], paiement: 'carte', ticket: 'facturette' },
+      { dit: 'Douze Clos 2025, deux cartons : c\'est pour les fêtes de famille. Je paie par carte, avec un ticket papier.', achats: [['clos2025', 12]], paiement: 'carte', ticket: 'facturette' },
+    ] },
+    { id: 'nguyen', nom: 'Mme Nguyen', ini: 'LN', coul: '#c8553d', fem: true, nouveau: true, commandes: [
+      { dit: 'Un Clos 2025 et un confit de vin rouge. En espèces : je vous donne trente euros. Le ticket par mail, s\'il vous plaît, c\'est ma première visite.', achats: [['clos2025', 1], ['confit', 1]], paiement: 'especes', percu: 30, ticket: 'mail' },
+      { dit: 'Deux Perrières et un verre gravé. Voilà quarante euros, en espèces. Le ticket par mail : je ne suis jamais venue.', achats: [['perrieres', 2], ['verre', 1]], paiement: 'especes', percu: 40, ticket: 'mail' },
+      { dit: 'Un Crémant du Clos, un jus de raisin et un confit de vin rouge. En espèces : trente euros. Et le ticket par mail, je suis nouvelle.', achats: [['cremant', 1], ['jus', 1], ['confit', 1]], paiement: 'especes', percu: 30, ticket: 'mail' },
+    ] },
+    { id: 'karim', nom: 'Sophie et Karim', ini: 'SK', coul: '#2e86de', club: true, commandes: [
+      { dit: 'Deux crémants et deux verres gravés, c\'est pour un cadeau. On est membres du Club des amis du Clos ! Sans contact, et un ticket papier.', achats: [['cremant', 2], ['verre', 2]], paiement: 'sans', ticket: 'facturette' },
+      { dit: 'Deux Clos 2025 et deux crémants. On est du Club des amis du Clos ! En espèces : voilà soixante euros. Un ticket papier.', achats: [['clos2025', 2], ['cremant', 2]], paiement: 'especes', percu: 60, ticket: 'facturette' },
+      { dit: 'Deux coffrets de Noël, un pour chaque famille. On est membres du Club des amis du Clos. Sans contact ; un ticket papier.', achats: [['coffret', 2]], paiement: 'sans', ticket: 'facturette' },
+    ] },
+    { id: 'petit', nom: 'M. Petit', ini: 'GP', coul: '#5d6b72', carte: true, commandes: [
+      { dit: 'Quatre Clos 2025 et deux Cuvée du Clos blanc. J\'ai la carte de fidélité. Par chèque, et le ticket par mail.', achats: [['clos2025', 4], ['closBlanc', 2]], paiement: 'cheque', ticket: 'mail' },
+      { dit: 'Six Clos 2025 et six Cuvée du Clos blanc. Et j\'ai la carte de fidélité ! Par chèque, et le ticket par mail.', achats: [['clos2025', 6], ['closBlanc', 6]], paiement: 'cheque', ticket: 'mail' },
+      { dit: 'Un coffret de Noël et trois Cuvée du Clos rouge. Voici ma carte de fidélité. Par chèque ; le ticket par mail.', achats: [['coffret', 1], ['closRouge', 3]], paiement: 'cheque', ticket: 'mail' },
+    ] },
+    { id: 'garnier', nom: 'Mme Garnier', ini: 'MG', coul: '#b5821f', fem: true, commandes: [
+      { dit: 'Quatre coffrets de Noël, pour toute la famille. Par carte, et par mail pour le ticket.', achats: [['coffret', 4]], paiement: 'carte', ticket: 'mail' },
+      { dit: 'Un coffret de Noël et deux Perrières. En espèces : voilà soixante-dix euros. Par mail, pour le ticket.', achats: [['coffret', 1], ['perrieres', 2]], paiement: 'especes', percu: 70, ticket: 'mail' },
+      { dit: 'Six Clos 2025 et six crémants : c\'est pour le réveillon. Par carte, et le ticket par mail.', achats: [['clos2025', 6], ['cremant', 6]], paiement: 'carte', ticket: 'mail' },
+    ] },
   ],
   // les modes de règlement de la caisse (les identifiants des boutons, comme la capture)
   paiements: { especes: 'Espèces', cheque: 'Chèque', carte: 'Carte', sans: 'Carte sans contact', bons: 'Bons d\'achats', virement: 'Virement', divers: 'Divers' },
-  // ce que dit le client au comptoir quand le ticket ne correspond pas (le jeu vérifie : mission4.js, encaisser)
+  // Ce que dit le client au comptoir quand le ticket ne correspond pas (le jeu vérifie : mission4.js, encaisser) : une
+  // phrase qui corrige et qui apprend (la règle, ce qui est juste)
   refus: {
     vide: 'Vous n\'avez encore rien passé en caisse.',
-    manque: p => `Il manque ${p}.`,
-    enTrop: p => `${p} ? Je n'en ai pas pris.`,
-    quantite: (p, q) => `${p} : j'en ai pris ${q}.`,
-    remise: r => (r ? `Et ma remise de fidélité, ${r} % ?` : 'Pas de remise pour moi.'),
+    manque: p => `Il manque ${p} : je l'ai demandé.`,
+    enTrop: p => `${p} ? Je n'en ai pas pris : enlevez-le avec la croix rouge.`,
+    quantite: (p, q, n) => `${p} : j'en ai pris ${q}, pas ${n}.`,
+    // la remise : du = { taux, motif, carte, club, b (bouteilles de vin), coffret } (mission4.js : remiseDe) ; donne : la
+    // remise choisie (0, 5, 10, 15)
+    remise: (du, donne) => {
+      const b = du.b, cof = du.coffret ? ' (un coffret compte pour trois)' : '';
+      if (!du.taux) return 'Je n\'ai droit à aucune remise : ni carte de fidélité, ni Club des amis du Clos, et moins de 12 bouteilles de vin.';
+      if (du.motif === 'club') return `Et la remise du Club des amis du Clos ? C'est 15 %${b >= 12 ? ', la plus forte : les remises ne se cumulent pas' : ''}.`;
+      if (du.motif === 'carton') {
+        if (donne === 15) return `15 %, c'est pour le Club des amis du Clos, je n'en suis pas. Avec ${b} bouteilles de vin, c'est 10 %.`;
+        if (du.carte) return `J'ai ${b} bouteilles de vin${cof} : dès 12, c'est 10 %. Ma carte de fidélité ne s'y ajoute pas : on prend la plus forte.`;
+        return `Ça fait ${b} bouteilles de vin${cof} : dès 12, c'est 10 %, c'est sur l'affichette.`;
+      }
+      if (donne === 0) return 'Et ma carte de fidélité ? C\'est 5 %, c\'est sur l\'affichette.';
+      if (donne === 10) return `10 %, c'est dès 12 bouteilles de vin : j'en ai ${b}${cof}. Avec ma carte de fidélité, c'est 5 %.`;
+      return '15 %, c\'est pour le Club des amis du Clos. Moi, j\'ai la carte de fidélité : 5 %.';
+    },
     paiement: m => `Je paie ${m}.`,
-    percu: (e, rendu) => `Je vous ai donné ${e} € : vous me rendez ${rendu}.`,
+    percu: (e, rendu) => `Je vous ai donné ${e} € : touchez mes billets, la caisse calcule le rendu (${rendu}).`,
     ticket: t => (t === 'mail' ? 'Le ticket par mail, s\'il vous plaît.' : 'Un ticket papier, s\'il vous plaît : la facturette.'),
   },
   // les chiffres de la journée et de la campagne (statistiques, données fictives)
@@ -1365,6 +1485,7 @@ export const PORTES_MISSION = {
     tenir: (i, n) => `À la caisse : « Tenir la caisse » et encaissez les visiteurs (${i} sur ${n})`,
     caisse: (i, n) => `La caisse de Vitisoft : encaissez les visiteurs (${i} sur ${n})`,
     releve: 'Marc prend la caisse',
+    bilan: 'Le bilan de votre service à la caisse, puis laissez la caisse à Marc',
     degustation: (n, k) => `Au bar de dégustation : servez un verre du Clos aux invités (${n} sur ${k})`,
     fin: 'Les portes ouvertes de Noël',
     stats: 'En supplément : à la caisse, les statistiques des portes ouvertes, dans Vitisoft',
@@ -1413,7 +1534,8 @@ export const PORTES_MISSION = {
     porteMains: [{ qui: '', txt: 'J\'ai le portable dans les mains : d\'abord, je le pose sur la table de la caisse.' }],
     pose: [{ qui: '', txt: 'Le portable est en place : la caisse de Vitisoft est prête.' }],
     ouverture: [{ qui: '', txt: '10 h : les portes ouvrent. Les premiers visiteurs arrivent.' }],
-    caisse: [{ qui: '', txt: 'Chaque client dit ce qu\'il prend et comment il paie : je le saisis dans la caisse, et le ticket part.' }],
+    caisse: [{ qui: '', txt: 'Chaque client dit ce qu\'il prend et comment il paie : je le saisis dans la caisse, et le ticket part.' },
+      { qui: '', txt: 'Les remises du domaine sont sur l\'affichette : carte de fidélité 5 %, dès 12 bouteilles 10 %, Club des amis du Clos 15 %. Jamais cumulées.' }],
     caisseFinie: [{ qui: '', txt: 'Le dixième ticket est parti.' }],
     marcReleve: [{ qui: 'Marc', txt: 'Je prends la caisse. Va leur faire goûter le Clos !' }],
     degustation: [{ qui: '', txt: 'Au bar de dégustation : un verre du Clos 2025 aux invités. Moi, je ne bois pas : je sers.' }],

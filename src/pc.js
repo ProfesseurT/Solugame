@@ -120,6 +120,7 @@ export class PC {
     if (app === 'caisse' && P4 && P4.etape === 'stats') { this.ecran = 'bureau'; this.conseil = null; this.lancer('vitisoft'); this.voir('statistiques'); }
     else if (app === 'caisse') { this.ecran = 'caisse'; this.caisse.clientVu = null; }
     else if (app) { this.ecran = 'bureau'; this.conseil = app; this.fenetre = null; }
+    this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
   fermer() { this.ouvert = false; this.el.hidden = true; }
@@ -436,7 +437,7 @@ export class PC {
     const P4 = this.jeu.portes, s = P4.stats, S = O.stats, f = this.aFaire();
     const tuile = (cl, v, t) => `<div class="vs-tu ${cl}"><b>${v}</b><span>${t}</span></div>`;
     const tuiles = tuile('noir', s.tickets, 'Tickets de caisse') + tuile('vert', eur(s.ca), 'Chiffre d\'affaires TTC') + tuile('orange', eur(s.panier), 'Panier Moyen TTC')
-      + tuile('noir', s.bouteilles, 'Bouteilles vendues') + tuile('bleu', s.visiteurs, 'Visiteurs') + tuile('rouge', s.invitesVenus, 'Invités venus');
+      + tuile('violet', eur(s.remises), 'Remises accordées') + tuile('noir', s.bouteilles, 'Bouteilles vendues') + tuile('bleu', s.visiteurs, 'Visiteurs') + tuile('rouge', s.invitesVenus, 'Invités venus');
     const max = Math.max(1, ...Object.values(s.parFamille).map(k => k.ca));
     const barres = PORTES.familles.filter(F => s.parFamille[F.id]).map(F => {
       const k = s.parFamille[F.id];
@@ -450,7 +451,7 @@ export class PC {
     const merci = P4.merci ? `<p class="po-fait"><span class="vs-ok">${esc(S.merciFait(s.destinataires))}</span></p>`
       : `<p class="po-bas"><button class="vs-bt vert gros${f && f.app === 'vitisoft' ? ' guide' : ''}" data-a="po-merci">${esc(S.remercier)}</button></p>`;
     return `<h2>${esc(S.titre(this.dateJ))}</h2>${merci}<div class="vs-tuiles po-tuiles">${tuiles}</div>
-      <div class="po-stats"><section class="po-boite"><header>${esc(S.familles)}</header><div class="po-barres">${barres}</div></section>
+      <div class="po-stats"><section class="po-boite"><header>${esc(S.familles)}</header><div class="po-barres">${barres}</div><p class="vs-note">${esc(S.remises(eur(s.remises), s.nRemises))}</p></section>
       <section class="po-boite"><header>${esc(S.campagne)}</header>${camp}<p class="vs-note">${esc(S.note)}</p></section></div>`;
   }
 

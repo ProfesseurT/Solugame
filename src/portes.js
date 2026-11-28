@@ -242,7 +242,7 @@ export class Visiteurs {
     const v = g.chef, k = this.file.indexOf(v);
     if (k >= 0) { this.file.splice(k, 1); v.enFile = false; this.ranger(); }
     if (g.etat === 'cour' || g.etat === 'file') {
-      this.emporter(v, g.def.achats);
+      this.emporter(v, (ticket && ticket.lignes) || this.c.jeu.portes?.commande(g.k)?.achats); // (sa commande de la partie : mission4.js, tirer)
       if (ticket !== null) this.dire(v, this.choix(TX.merci), 2.4);
       this.partir(g);
     }

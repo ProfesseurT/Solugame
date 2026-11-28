@@ -656,4 +656,24 @@ export const son = {
       } break;
     }
   },
+  // La caisse de Vitisoft (caisse.js, mission 4) : 'tiroir', le tiroir-caisse qui s'ouvre (un timbre clair, le tiroir qui
+  // glisse et bute) ; 'imprimante', la facturette qui s'imprime (le crépitement de la tête thermique, la coupe) ;
+  // 'remise', la remise appliquée (deux petites notes) ; 'medaille', le bilan du service (une montée, une note tenue)
+  caisse(nom) {
+    if (!ctx || !actif) return;
+    const t = ctx.currentTime;
+    if (nom === 'tiroir') {
+      note(2637, t, 0.6, 'sine', 0.05, sfx, 0, true); note(3951, t + 0.01, 0.4, 'sine', 0.025, sfx, 0, true);
+      { const fl = bruit(t + 0.08, 0.22, 700, 0.22, 'bandpass'); fl.frequency.exponentialRampToValueAtTime(260, t + 0.28); }
+      bruit(t + 0.3, 0.09, 240, 0.4);
+    } else if (nom === 'imprimante') {
+      for (let i = 0; i < 12; i++) bruit(t + i * 0.05, 0.035, 2600 + (i & 1) * 700, 0.045, 'bandpass');
+      bruit(t + 0.66, 0.05, 3800, 0.08, 'highpass');
+    } else if (nom === 'remise') {
+      note(f(84), t, 0.09, 'triangle', 0.06, sfx, 0, true); note(f(88), t + 0.07, 0.16, 'triangle', 0.06, sfx, 0, true);
+    } else if (nom === 'medaille') {
+      [72, 76, 79, 84].forEach((n, i) => note(f(n), t + i * 0.1, 0.24, 'triangle', 0.1, sfx));
+      voix([f(84), f(88), f(91)], 'triangle', null, t + 0.42, 1.1, 0.05, sfx, 2600);
+    }
+  },
 };
