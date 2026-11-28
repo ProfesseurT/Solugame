@@ -587,7 +587,7 @@ export class PortesOuvertes {
   soireeSur(dt) {
     const j = this.j, M = this.M, h = heureDe(j.minutes);
     if (!this.soireeFaite) {
-      if (j.finVue || this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert) return;
+      if (j.finVue || this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert || j.auVolant) return; // (à pied : le fondu ne bouscule rien)
       this.soireeFaite = true;
       if (M && jourDe(j.minutes) === this.jourJ && h < P.soiree - 10 && !this.ferme) {
         this.occupe = true;

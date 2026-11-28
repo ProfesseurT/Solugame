@@ -1353,6 +1353,14 @@ export class Visiteurs {
     const G = this.L && this.L.lumieres;
     if (!G) return;
     if (on !== this.allumees) { this.allumees = on; G.mesh.visible = on; }
+    // (au premier allumage, les flaques posées au ras du sol, les dalles comprises (relief.js) : plus haut, elles
+    // éclaireraient les chaussures comme si l'on marchait dedans)
+    if (on && !G.pose) {
+      G.pose = true;
+      const pa = G.mesh.geometry.attributes.position;
+      for (let i = G.sol0; i < pa.count; i++) pa.setY(i, sol(pa.getX(i), pa.getZ(i)) + 0.02);
+      pa.needsUpdate = true; G.mesh.geometry.computeBoundingSphere();
+    }
     if (on) G.mesh.material.opacity = 0.4 + 0.6 * UNI.uNuit.value;
   }
 

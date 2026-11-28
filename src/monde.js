@@ -4698,9 +4698,11 @@ void main() {
       // (sans mipmaps : de loin, la plus petite étendrait la moyenne de la tache à tout le carré)
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       const Q = P.piste;
+      lumieres.sol0 = G.reduce((n, g) => n + g.attributes.position.count, 0); // (les flaques viennent après les ampoules)
       for (const [x, z, r] of [[Q.x - 1.6, Q.z - 1.0, 3.2], [Q.x + 1.6, Q.z + 0.9, 3.2], [Q.x + 1.4, Q.z - 1.2, 2.6], [Q.x - 1.5, Q.z + 1.1, 2.6],
         [-82, -45.5, 3.4], [-88.5, -46.2, 3.6], [-94.0, -46.8, 3.0], [-84.5, -50.5, 3.2], [-90.5, -48.6, 3.2], [-90.6, -37.6, 3.0], [-86.0, -41.5, 3.0], [-97.0, -40.0, 2.8], [-106.6, -45.4, 2.6]]) {
-        // (une grille qui épouse le sol, au-dessus des dalles de la cour : à plat, elle passerait dessous par endroits)
+        // (une grille qui épouse le sol : posée au ras des dalles de la cour au premier allumage, portes.js ; ici, pendant la
+        // construction, le sol est encore celui du terrain)
         const g = new THREE.PlaneGeometry(2 * r, 2 * r, 8, 8).rotateX(-Math.PI / 2).translate(x, 0, z), pa = g.attributes.position.array;
         for (let i = 0; i < pa.length; i += 3) pa[i + 1] = sol(pa[i], pa[i + 2]) + 0.12;
         G.push(lum(g, '#ad7f42', false));

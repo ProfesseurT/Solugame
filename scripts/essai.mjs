@@ -3079,7 +3079,7 @@ if (scenario === 'visiteurs') {
     // fermer : ils repartent tous (hors de la vue, ils disparaissent avec leur voiture)
     V.fermer();
     CL.photo(-60, 30, 40, -40, 0, 80); // (la caméra regarde ailleurs)
-    for (let i = 0; i < 150 && V.presents > 0; i++) CL.step(60);
+    for (let i = 0; i < 150 && (V.presents > 0 || V.places.some(p => p.roule)); i++) CL.step(60); // (les voitures garées le long de l'allée repartent en roulant)
     const reste = V.presents, voit = V.places.filter(p => p.m?.visible || !p.boite.fantome).length;
     log.push([`fermer : ils repartent tous (${reste} encore là), les voitures avec eux (${voit})`, reste === 0 && voit === 0 && !V.actif]);
     CL.photo(); CL.teleporter(-86, -47, -Math.PI / 2); CL.step(30);
@@ -3285,13 +3285,13 @@ if (scenario === 'soiree') {
     for (; t < 160 && (V.presents > 0 || V.places.some(p => p.m && p.m.visible)); t++) {
       SO.jouer(1);
       for (const p of V.places) if (p.roule && p.roule.s > 0) { smax = Math.max(smax, p.roule.s); if (p.m.userData.phares.groupe.visible) phares = true; }
-      if (t === 100) CL.photo(60, 40, 120, 60, 0, 200); // (on regarde ailleurs : ceux qui restent disparaissent hors de la vue)
+      if (t === 100) { SO.tMaxAvant = SO.tMax; SO.quandAvant = SO.quand; CL.photo(60, 40, 120, 60, 0, 200); } // (on regarde ailleurs : ceux qui restent disparaissent hors de la vue ; la caméra qui saute si loin fait travailler le reste du monde : mesuré avant)
     }
     partis = V.places.filter(p => !p.m || !p.m.visible).length;
     log.push([`les voitures descendent l'allée, phares allumés (la plus loin à ${smax.toFixed(0)} m sur son chemin) ; au bout de ${t} s, tout le monde est parti (${V.presents}), les voitures aussi (${partis} places vides sur ${V.places.length})`, smax > 20 && phares && V.presents === 0 && partis === V.places.length]);
     log.push([`Marc a fermé la caisse et il est rentré chez lui (${marc.etat})`, marc.etat === 'dedans']);
     log.push(['personne dans un mur, personne sous un véhicule pendant le départ', SO.m === 0 && SO.so === 0]);
-    log.push([`l'image de jeu la plus longue de la soirée (sans le rendu) : ${SO.tMax.toFixed(1)} ms, à ${SO.quand}`, true]);
+    log.push([`l'image de jeu la plus longue de la soirée (sans le rendu) : ${(SO.tMaxAvant ?? SO.tMax).toFixed(1)} ms, à ${SO.quandAvant ?? SO.quand}`, true]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
