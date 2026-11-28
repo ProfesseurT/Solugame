@@ -176,7 +176,7 @@ export class Parvis {
     }
     // les ouvriers : de 7 h 30 à 18 h 30 ; ils n'arrivent ni ne partent sous les yeux
     this.minutes = c.minutes;
-    const present = !this.absents && m >= 450 && m < 1110;
+    const present = !this.absents && this.heures(c.minutes); // (leurs heures, leurs jours : outils.js, le calendrier)
     for (const o of this.ouvriers) {
       const p = o.p;
       if (o.present !== present && !this.vu(p.pos.x, p.pos.z)) {

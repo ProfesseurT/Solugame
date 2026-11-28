@@ -490,7 +490,7 @@ if (scenario === 'voitures') {
       }
       CL.step(120);
       log.push(['volée : il ne tombe qu\'une fois le personnage à sa portière (' + (ecart ?? -1).toFixed(2) + ' m)', ecart !== null && ecart < 0.3]);
-      log.push(['volée : son conducteur est tombé (' + couche.toFixed(2) + '), s\'est relevé, s\'enfuit', J.auVolant && couche < -1.2 && CL.gens.length === nv + 1 && Math.abs(d.m.groupe.rotation.x) < 0.01]);
+      log.push(['volée : son conducteur est tombé (' + couche.toFixed(2) + '), s\'est relevé, s\'enfuit', J.auVolant && couche < -1.2 && CL.gens.some(g => g.p.m === d.m) && Math.abs(d.m.groupe.rotation.x) < 0.01]);
       log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
     return log;
@@ -715,7 +715,7 @@ if (scenario === 'sauvegarde') {
     const q = s => document.querySelector(s), log = [];
     q('#jouer').click(); CL.step(60);
     const T = CL.traitement, p = T.parcelles[0];
-    log.push(['reprise de la mission 2 : la bouillie prête, la parcelle traitée en partie (mêmes travées), le registre', T.etape === 'traiter' && T.prete && p.faites === f
+    log.push([`reprise de la mission 2 : la bouillie prête, la parcelle traitée en partie (mêmes travées), le registre (${T.etape}, ${T.prete}, ${p.faites}/${f}, ${T.registre[0] && T.registre[0].par}, ${CL.jeu.minutes})`, T.etape === 'traiter' && T.prete && p.faites === f
       && p.v.blocs.every((x, j) => Array.from(x.traite).join('') === b[j]) && T.registre[0].par === 'essai' && T.registre[0].statut === 'attente' && CL.jeu.minutes > 1440]);
     return log;
   }, [r3[1], r3[2]]);
@@ -1519,7 +1519,7 @@ if (scenario === 'fermeture') {
       log.push([`18 h 40, au labo : « ${dit()} » ; Hélène est rentrée, l'échantillon reste dans la poche`, dit().includes('Le labo d\'œnologie est fermé à cette heure-ci. J\'y retourne demain matin.') && oeno.etat === 'dedans' && H.echantillon === 'pris' && !J.gestes.actif]);
       log.push([`l'objectif : « ${obj()} », la balise sur la maison`, obj().startsWith('Il fait nuit : le labo d\'œnologie est fermé. Rentrez dormir') && H.cible === L.maison]);
       CL.agir(); CL.finirGeste(); CL.dormir();
-      log.push(['7 h, le vendredi 11 : Hélène devant son labo', Math.floor(J.minutes) === 3 * 1440 + 420 && oeno.etat === 'dehors' && oeno.p.m.groupe.visible && q('#ban-s').textContent === 'Vendredi 11 décembre, 7 h']);
+      log.push([`7 h, le vendredi 11 : Hélène devant son labo (${J.minutes}, ${oeno.etat}, ${oeno.p.m.groupe.visible}, « ${q('#ban-s').textContent} »)`, Math.floor(J.minutes) === 3 * 1440 + 420 && oeno.etat === 'dehors' && oeno.p.m.groupe.visible && q('#ban-s').textContent === 'Vendredi 11 décembre, 7 h']);
       CL.remonter('van'); { const a = L.arrets.labo; CL.teleporter(a.x - 3, a.z, Math.PI / 2); CL.step(30); } CL.finirGeste(3000); CL.step(60);
       log.push(['le matin, l\'échantillon donné ; Marc prépare la remorque', H.echantillon === 'depose' && marc.etat === 'dehors']);
       CL.step(60 * 26);
