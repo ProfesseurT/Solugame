@@ -14,7 +14,9 @@
 import * as THREE from 'three';
 import { entre } from './outils.js';
 
-export const LA = 1024, HA = 512;
+// (1024 x 768 depuis le 28/11/2026 : les visages des aînés, rides comprises, celui des enfants, et les cheveux bouclés en
+// anglaises)
+export const LA = 1024, HA = 768;
 const NEUTRE = 204;                 // multiplicateur 1
 const BORD = 8;                     // marge recopiée autour d'un motif pavé
 
@@ -29,10 +31,14 @@ const PAVES = [
   ['feutre', 768, 384, 64, 0.05, 0.05], ['semelle', 832, 384, 64, 0.05, 0.05], ['fermeture', 768, 448, 64, 1, 0.03], ['ceinture', 832, 448, 64, 0.06, 1],
   // les cheveux crépus et bouclés, les tresses, les locks (dans les cases restées libres : l'atlas garde sa taille)
   ['crepu', 896, 128, 128, 0.045, 0.045], ['tresses', 896, 384, 128, 0.1, 0.11], ['locks', 832, 192, 64, 0.055, 0.07],
+  // les cheveux bouclés (des anglaises en tire-bouchon, et non plus le motif crépu agrandi : des taches de léopard)
+  ['boucle', 512, 512, 128, 0.07, 0.08],
 ];
 // [nom, x, y, largeur, hauteur]
 const ENTIERES = [
   ['visageH', 0, 0, 256, 256], ['visageB', 256, 0, 256, 256], ['visageF', 512, 0, 256, 256],
+  ['visageA', 0, 512, 256, 256], ['visageAF', 256, 512, 256, 256], // les aînés : rides, ridules, plis
+  ['visageE', 640, 512, 256, 256], // les enfants : ni sillon ni fard
   ['oeilG', 768, 0, 128, 64], ['oeilD', 768, 64, 128, 64], ['main', 896, 0, 128, 128],
   ['pouce', 768, 128, 64, 64], ['poche', 832, 128, 64, 64], ['uni', 768, 192, 64, 64],
 ];
@@ -50,7 +56,8 @@ const vec4 ZONES[${ZONE.length}] = vec4[${ZONE.length}](${ZONE.map(z => `vec4(${
 export const FX = 0.1, FY = 0.14;
 // Contour de l'œil (en largeurs et hauteurs d'œil) : coin intérieur, paupière haute, coin extérieur, paupière basse.
 // Le même sert à la géométrie (perso.js) et au dessin, pour que le trait des cils suive le bord.
-export const OEIL = { w: 0.031, h: 0.0125, haut: [[-1, 0], [-0.55, 0.44], [-0.05, 0.52], [0.45, 0.43], [1, 0.08]], bas: [[-1, 0], [-0.55, -0.3], [0, -0.38], [0.55, -0.3], [1, 0.08]], a: 1.16, b: 0.66 };
+// (la paupière du haut couvre le haut de l'iris, celle du bas l'effleure : un regard posé, pas des yeux écarquillés)
+export const OEIL = { w: 0.031, h: 0.0125, haut: [[-1, 0], [-0.55, 0.4], [-0.05, 0.465], [0.45, 0.385], [1, 0.08]], bas: [[-1, 0], [-0.55, -0.3], [0.1, -0.385], [0.6, -0.29], [1, 0.08]], a: 1.16, b: 0.66 };
 
 /* ---------------------------------------------------------------- bruits périodiques */
 
@@ -262,6 +269,25 @@ const MOTIFS = {
       rvb(t, i, m, m, m * 0.98);
     }
   },
+  // cheveux bouclés : des anglaises côte à côte (neuf par motif), chacune une mèche en tire-bouchon vue de côté, qui
+  // ondule d'un bord à l'autre ; le devant de chaque spire éclairé, l'arrière dans l'ombre et caché par les voisines (la
+  // plus proche l'emporte) ; des creux sombres entre les mèches, des mèches plus claires ou plus sombres
+  boucle(T, t) {
+    const n = 9, P = T / 6, A = 3.6, L = 2.6, g = bruit(T, 8), f = bruit(T, 28), cx = new Float32Array(n), ph = new Float32Array(n), cl = new Float32Array(n);
+    for (let j = 0; j < n; j++) { cx[j] = (j + 0.5 + 0.3 * (hacher(j, 61) - 0.5)) * T / n; ph[j] = 2 * Math.PI * hacher(j, 62); cl[j] = 0.88 + 0.24 * hacher(j, 63); }
+    for (let y = 0, i = 0; y < T; y++) for (let x = 0; x < T; x++, i++) {
+      // (des creux moins noirs : sur des cheveux gris ou blancs, une couronne d'aîné, le motif faisait une corde sombre)
+      let best = 0, m = 0.52;
+      for (let j = 0; j < n; j++) {
+        const a = 2 * Math.PI * y / P + ph[j], xc = cx[j] + A * Math.sin(a);
+        let dx = x + 0.5 - xc; dx -= T * Math.round(dx / T);
+        const avant = Math.cos(a), w = L * (0.85 + 0.25 * avant), k = Math.exp(-(dx * dx) / (w * w)) * (1 + 0.6 * avant);
+        if (k > best) { best = k; m = (0.52 + 0.52 * Math.exp(-(dx * dx) / (w * w * 0.5)) * (0.62 + 0.38 * avant)) * cl[j]; }
+      }
+      m = m * Math.min(1, 0.68 + best) + 0.07 * (g[i] - 0.5) + 0.05 * (f[i] - 0.5);
+      rvb(t, i, m, m, m * 0.98);
+    }
+  },
 };
 
 /* ---------------------------------------------------------------- écriture dans l'atlas */
@@ -398,7 +424,7 @@ function visageCommun(buf) {
   const { tache, clair, trait, forme } = pinceaux(buf);
   // lumières : front, arête du nez, pommettes, menton
   clair(0, 0.065, 0.045, 0.03, 1.05, 0.7);
-  clair(0, -0.022, 0.006, 0.02, 1.06, 0.6);
+  clair(0, -0.024, 0.005, 0.016, 1.04, 0.45); // (l'arête : un reflet discret, une longue bande claire allongeait le nez)
   for (const s of [1, -1]) clair(s * 0.045, -0.012, 0.018, 0.012, 1.04, 0.5);
   clair(0, -0.1, 0.013, 0.008, 1.05, 0.6);
   // dessous du menton et de la mâchoire, tempes
@@ -452,6 +478,45 @@ function visagePropre(buf, femme) {
     trait([s * 0.02, -0.042, s * 0.028, -0.056, s * 0.03, -0.073], 0.0026, 0.9, 0.83, 0.83, 0.35);
     tache(s * 0.046, -0.028, 0.022, 0.016, 1, 0.94, 0.92, 0.45);
   }
+}
+
+// Un visage d'enfant (« E », garçons et filles) : ni le sillon du nez à la bouche d'un homme (il vieillissait les petits
+// garçons), ni le trait de paupière d'une femme ; des joues un peu roses, des lèvres à peine plus colorées que la peau
+function visageEnfant(buf) {
+  const { tache, forme } = pinceaux(buf);
+  forme(LEVRE_H, 0.98, 0.87, 0.87, 0.8); forme(LEVRE_B, 0.98, 0.89, 0.89, 0.8);
+  for (const s of [1, -1]) tache(s * 0.044, -0.03, 0.021, 0.016, 1, 0.9, 0.89, 0.42);
+}
+
+// Les rides des aînés (visages « A » et « AF »), en creux : chaque pli est un trait sombre doublé d'un trait clair (le
+// bourrelet de peau qu'il borde). Le front (trois lignes), le pli du lion entre les sourcils, la patte-d'oie au coin des
+// yeux, la poche sous l'œil, le sillon du nez à la bouche, l'amertume au coin des lèvres, les bajoues, quelques taches
+// de vieillesse ; les lèvres plus minces et plus pâles. Plus doux chez une femme.
+function rides(buf, femme) {
+  const { tache, clair, trait } = pinceaux(buf), k = femme ? 0.75 : 1;
+  const pli = (pts, l, a, e) => { trait(pts, l, 0.78, 0.66, 0.64, a * k); trait(pts.map((v, i) => v + (i & 1 ? e : 0)), l * 0.9, 1.08, 1.08, 1.08, 0.3 * k); };
+  // (le front : des lignes ondulées, coupées, plus ou moins marquées, pas des règles)
+  for (const [y, a, d] of [[0.044, 0.3, 0.004], [0.055, 0.38, -0.003], [0.066, 0.26, 0.006]]) {
+    pli([-0.047, y - 0.004, -0.028 + d, y + 0.0012, -0.007 + d, y + 0.0006], 0.0012, a, 0.0015);
+    pli([0.001 + d, y + 0.0014, 0.022, y + 0.0028, 0.045, y - 0.0025], 0.0012, a * 0.85, 0.0015);
+  }
+  for (const s of [1, -1]) {
+    pli([s * 0.0045, 0.013, s * 0.0055, 0.021, s * 0.0068, 0.029], 0.001, 0.4, 0);
+    // patte-d'oie : trois traits en éventail au coin extérieur
+    for (const [a0, a1] of [[0.004, 0.013], [0.0, -0.001], [-0.004, -0.014]]) pli([s * 0.0495, a0, s * 0.056, (a0 + a1) / 2 + 0.0004, s * 0.064, a1], 0.0009, 0.48, 0.0012);
+    // la poche sous l'œil
+    clair(s * 0.032, -0.0118, 0.012, 0.0028, 1.05, 0.5);
+    pli([s * 0.018, -0.0112, s * 0.032, -0.0168, s * 0.047, -0.0108], 0.0013, 0.42, 0.0016);
+    // le sillon du nez à la bouche, et le bourrelet de la joue au-dessus
+    pli([s * 0.0175, -0.034, s * 0.03, -0.054, s * 0.031, -0.079], 0.0022, 0.62, 0);
+    clair(s * 0.036, -0.052, 0.006, 0.016, 1.06, 0.45 * k);
+    // l'amertume, au coin des lèvres ; les bajoues
+    pli([s * 0.0235, -0.078, s * 0.026, -0.088, s * 0.027, -0.099], 0.0015, 0.45, 0);
+    tache(s * 0.046, -0.102, 0.016, 0.012, 0.9, 0.86, 0.86, 0.4 * k);
+  }
+  for (const [x, y, r] of [[0.056, 0.036, 0.0035], [-0.06, 0.022, 0.003], [0.052, -0.028, 0.0028], [-0.044, 0.058, 0.0025]]) tache(x, y, r, r * 0.85, 0.86, 0.76, 0.7, 0.42);
+  // les lèvres plus minces, plus pâles
+  clair(0, YM + 0.004, 0.02, 0.0025, 0.98, 0.35); clair(0, YM - 0.006, 0.018, 0.0028, 0.98, 0.3);
 }
 
 // Barbe de quelques jours : grisé piqueté sur le bas du visage, lèvres épargnées (visage « B »). Sa lisière suit celle de la
@@ -617,9 +682,10 @@ export function texturePersos() {
   {
     const commun = new Float32Array(NV * NV * 3).fill(1);
     visageCommun(commun);
-    for (const [nom, femme] of [['visageH', false], ['visageB', false], ['visageF', true]]) {
+    for (const [nom, femme, aine] of [['visageH', false], ['visageB', false], ['visageF', true], ['visageA', false, true], ['visageAF', true, true], ['visageE', null]]) {
       const buf = commun.slice(), z = ZONE[Z[nom]];
-      visagePropre(buf, femme);
+      if (femme === null) visageEnfant(buf); else visagePropre(buf, femme);
+      if (aine) rides(buf, femme);
       for (let y = 0, i = 0; y < NV; y++) for (let x = 0, d = ((z.y + y) * LA + z.x) * 4; x < NV; x++, i += 3, d += 4) { px[d] = NEUTRE * buf[i]; px[d + 1] = NEUTRE * buf[i + 1]; px[d + 2] = NEUTRE * buf[i + 2]; }
     }
   }

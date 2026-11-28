@@ -9,6 +9,11 @@
 //   perf      coût du calcul des poses (ms pour 14 personnages) et croissance du tas
 //   alloc     octets alloués par appel (update, sync, poser...) : seuls restent les nombres mis en boîte par V8
 //   debug     positions monde des os au volant
+//   revue     planches de la revue des personnages (portraits, corps, enfants, mains et pieds, une file) ; avec
+//             SRC=../essais/ref/src, les mêmes planches faites avec d'autres sources (l'« avant »)
+//   zoom      une seule planche de la revue, de près : ZOOM='groupe;indices;caméra (7 nombres);colonnes;lignes', NOM
+//   mesure    triangles, sommets, octets et temps de création d'un personnage (et de chaque étape de persoPas)
+//   compte    triangles d'apparences types (tablier, coiffures, manteau, les plus lourdes du jeu)
 import puppeteer from 'puppeteer-core';
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -20,10 +25,13 @@ const [scenario = 'galerie', dossier = 'perso-banc'] = process.argv.slice(2);
 const sortie = join(root, 'essais', dossier);
 await mkdir(sortie, { recursive: true });
 
+// (SRC : un autre dossier de sources, relatif à scripts/ : les planches « avant » d'une revue, faites avec le même banc)
+const SRC = process.env.SRC || '../src';
 const code = `
 import * as THREE from 'three';
-import { perso, HEROS } from '../src/perso.js';
-import { Pieton, Passant } from '../src/pieton.js';
+import { perso, persoPas, HEROS, tirerApparence, TEINTS } from '${SRC}/perso.js';
+import { Pieton, Passant } from '${SRC}/pieton.js';
+import { hasard } from '${SRC}/outils.js';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -32,7 +40,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#efb68a');
 scene.add(new THREE.HemisphereLight('#cfcde3', '#9a6a45', 1.8));
 const sol = new THREE.DirectionalLight('#ffb46e', 3.1);
-sol.position.set(-0.75, 0.42, 0.55).normalize().multiplyScalar(30); sol.castShadow = true;
+sol.position.set(...(${JSON.stringify(process.env.SOLEIL || '-0.75,0.42,0.55')}).split(',').map(Number)).normalize().multiplyScalar(30); sol.castShadow = true;
 sol.shadow.mapSize.set(2048, 2048); const sc = sol.shadow.camera; sc.left = sc.bottom = -12; sc.right = sc.top = 12; sc.far = 80;
 sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.04;
 scene.add(sol, sol.target);
@@ -41,7 +49,7 @@ terre.receiveShadow = true; scene.add(terre);
 for (let i = -20; i <= 20; i += 2) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.005, 40), new THREE.MeshBasicMaterial({ color: '#a8987a' })); l.position.set(i, 0.003, 0); scene.add(l); const m = l.clone(); m.rotation.y = Math.PI / 2; m.position.set(0, 0.003, i); scene.add(m); }
 const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
 const col = { nx: 0, nz: 0, resoudre() { return false; }, rangs() { return false; } };
-window.B = { THREE, scene, camera, renderer, perso, HEROS, Pieton, Passant, col,
+window.B = { THREE, scene, camera, renderer, perso, persoPas, HEROS, tirerApparence, TEINTS, hasard, Pieton, Passant, col,
   creer(o, x, z, h) { const p = new Pieton(perso(o)); scene.add(p.m.groupe); p.placer(x, z, h); return p; },
   vue(px, py, pz, tx, ty, tz, fov = 35) { camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); },
   rendre() { renderer.render(scene, camera); },
@@ -149,6 +157,162 @@ if (scenario === 'casquettes') {
   }
   await ev(() => { for (const p of L) p.m.groupe.visible = true; const p = L[2].m.groupe.position; B.vue(p.x + 0.35, 1.72, p.z + 0.42, p.x, 1.66, p.z, 30); B.rendre(); }); await capture('casquette-pres-marc');
   await ev(() => { const p = L[3].m.groupe.position; B.vue(p.x - 0.42, 1.7, p.z - 0.3, p.x, 1.62, p.z, 30); B.rendre(); }); await capture('casquette-pres-aine-dos');
+}
+
+if (scenario === 'revue' || scenario === 'zoom') {
+  // La revue des personnages (Teddy, 28/11/2026 : « le plus fidèle possible ») : des planches aux mêmes points de vue, pour
+  // comparer avant et après. Chaque case est rendue à part (un seul personnage visible, posé au même endroit : même
+  // lumière pour tous). Les gens sont toujours les mêmes (apparences tirées avec des graines fixes, puis précisées).
+  await ev(() => {
+    const A = (g, o, plus = {}) => ({ ...B.tirerApparence(B.hasard(g), o), ...plus });
+    window.G = {
+      portraits: [
+        B.HEROS.vigneron, B.HEROS.vigneronne, B.HEROS.vigneron2, B.HEROS.vigneronne2,
+        A(11, { femme: true, age: 'adulte', teint: 0, profil: 0, couvreChef: false, foulard: false }, { coiffure: 'long', nature: 'lisse', cheveux: '#c4a26a', haut: '#2e86de', bas: '#34495e' }),
+        A(12, { femme: false, age: 'adulte', teint: 15, profil: 2, couvreChef: false }, { coiffure: 'crepu', nature: 'crepu', barbe: 'courte', lunettes: false, haut: '#c0392b', bas: '#2c3e50' }),
+        A(13, { femme: true, age: 'jeune', teint: 13, profil: 2, couvreChef: false, foulard: false }, { coiffure: 'afro', nature: 'crepu', lunettes: false, haut: '#f39c12', bas: '#2c3e50' }),
+        A(14, { femme: false, age: 'aine', teint: 4, profil: 1, couvreChef: false }, { coiffure: 'chauve', barbe: 'moustache', lunettes: true, lunettesC: '#5a3a22', voute: 0, haut: '#7f8c8d', bas: '#455a64' }),
+        A(15, { femme: true, age: 'aine', teint: 2, profil: 0, couvreChef: false, foulard: false }, { coiffure: 'carre', nature: 'lisse', lunettes: true, voute: 0, haut: '#8e44ad', bas: '#34495e' }),
+        A(16, { femme: true, age: 'adulte', teint: 9, profil: 1, foulard: true }, { haut: '#16a085', bas: '#2c3e50' }),
+        A(17, { femme: false, age: 'jeune', teint: 8, profil: 5, couvreChef: false }, { coiffure: 'boucles', nature: 'boucle', barbe: false, malRase: true, lunettes: false, haut: '#27ae60', bas: '#1e272e' }),
+        A(18, { femme: true, age: 'adulte', teint: 11, profil: 2, couvreChef: false, foulard: false }, { coiffure: 'locks', nature: 'crepu', attache: false, lunettes: false, haut: '#d35400', bas: '#34495e' }),
+        A(19, { femme: false, age: 'adulte', teint: 3, profil: 3, couvreChef: false }, { coiffure: 'court', nature: 'lisse', cheveux: '#17120f', barbe: false, malRase: false, lunettes: false, haut: '#34495e', bas: '#2c3e50' }),
+        A(20, { femme: true, age: 'adulte', teint: 6, profil: 0, couvreChef: false, foulard: false }, { coiffure: 'chignon', nature: 'lisse', cheveux: '#3f2a1c', lunettes: false, haut: '#e84393', bas: '#1e272e' }),
+        A(21, { femme: false, age: 'adulte', teint: 16, profil: 2, couvreChef: false }, { coiffure: 'rase', nature: 'crepu', barbe: 'pleine', lunettes: false, haut: '#f1ece2', bas: '#5d4037' }),
+        A(22, { femme: true, age: 'jeune', teint: 1, profil: 0, couvreChef: false, foulard: false }, { coiffure: 'queue', nature: 'lisse', cheveux: '#a3462a', lunettes: false, haut: '#2e86de', bas: '#34495e' }),
+      ],
+      corps: [
+        B.HEROS.vigneron, B.HEROS.vigneronne,
+        { peau: '#e0ac69', cheveux: '#7a5230', coiffure: 'court', tenue: 'salopette', haut: '#5a6b2f', col: '#e9e1cf', bas: '#5a6b2f', chapeau: 'casquette', chapeauC: '#2f4a6b' }, // Marc
+        { peau: '#523326', cheveux: '#17120f', nature: 'crepu', coiffure: 'degrade', barbe: 'courte', iris: '#1f1612', haut: '#1f3b4d', col: '#f2d488', bas: '#2c2c30', tablier: '#e9e3d6' }, // le bar
+        A(31, { femme: false, age: 'aine', hiver: true, teint: 5 }, { tenue: 'manteau', haut: '#26324a', echarpe: '#c8553d', chapeau: 'feutre', chapeauC: '#3a3330', bas: '#2f3440', voute: 0.6 }),
+        A(32, { femme: true, age: 'jeune', hiver: true, teint: 12, foulard: false }, { tenue: 'doudoune', haut: '#c8553d', matelasse: true, chapeau: 'pompon', chapeauC: '#e9e1cf', coiffure: 'tresses', nature: 'crepu', attache: false, bas: '#1e272e' }),
+        A(33, { femme: true, age: 'adulte', teint: 7, foulard: false }, { tenue: 'robe', haut: '#7a2233', imprime: true, collant: '#2e2a2c', bas: '#2e2a2c' }),
+        A(34, { femme: true, age: 'adulte', teint: 3, foulard: false, couvreChef: false }, { tenue: 'chemise', haut: '#f4f6f8', col: '#f4f6f8', bas: '#3a3f4a', casque: true, badge: '#ef6c26', coiffure: 'carre' }), // chez Solumatic
+        A(35, { femme: false, age: 'adulte', teint: 10, couvreChef: false }, { tenue: 'pull', haut: '#8a6a48', bas: '#2c3e50', tissuBas: 'jean', badge: '#ef6c26' }),
+        A(36, { femme: false, age: 'aine', teint: 1, canne: true, hiver: true }, { tenue: 'veste', haut: '#5a6b2f', bas: '#6d4c41', tissuBas: 'velours', voute: 0.9, canne: '#4a3424' }),
+      ],
+      enfants: [3, 5, 7, 9, 11].map((age, i) => ({ ...B.tirerApparence(B.hasard(40 + i), { enfant: true, femme: i % 2 === 1, hiver: true, teint: [2, 14, 6, 10, 0][i] }), age, hauteur: 0.95 + (age - 3) * 0.0625, haut: ['#e84393', '#2e86de', '#f39c12', '#16a085', '#8e44ad'][i], bas: '#34495e', cartable: ['#c0392b', '#2e86de', '#27ae60', '#f39c12', '#8e44ad'][i] })),
+      file: Array.from({ length: 12 }, (_, i) => ({ haut: ['#c0392b', '#2e86de', '#27ae60', '#8e44ad', '#f39c12', '#16a085'][i % 6], bas: ['#2c3e50', '#34495e', '#5d4037', '#455a64'][i % 4], ...B.tirerApparence(B.hasard(100 + i * 31), { hiver: true }) })),
+    };
+    window.P = {};
+    for (const k in G) P[k] = G[k].map(o => { const p = B.creer(o, 0, 0, 0); p.m.groupe.visible = false; for (let i = 0; i < 30; i++) p.sync(1 / 60, i / 60); return p; });
+    // une planche : cols x lignes cases ; chaque case : [personnage, caméra (position et cible relatives à ses pieds), fov]
+    window.planche = (cols, lignes, cases) => {
+      const r = B.renderer, W = innerWidth, H = innerHeight, w = Math.floor(W / cols), h = Math.floor(H / lignes);
+      r.setScissorTest(true); r.setClearColor('#efb68a'); r.clear();
+      cases.forEach(([p, c, fov], i) => {
+        for (const k in P) for (const q of P[k]) q.m.groupe.visible = false;
+        p.m.groupe.visible = true;
+        const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+        r.setViewport(x, y, w, h); r.setScissor(x, y, w, h);
+        B.camera.aspect = w / h; B.vue(c[0], c[1], c[2], c[3], c[4], c[5], fov); B.rendre();
+      });
+      r.setScissorTest(false); r.setViewport(0, 0, W, H);
+    };
+  });
+  // les vues : position et cible de la caméra relatives aux pieds du personnage (hauteurs multipliées par sa taille,
+  // rapportée à un adulte de 1,79 m), fov
+  const vues = {
+    'portraits-face': ['portraits', 4, 2, [0, 1.7, 0.9, 0, 1.67, 0, 24]],
+    'portraits-34': ['portraits', 4, 2, [-0.66, 1.72, 0.7, 0, 1.67, 0.02, 24]],
+    'portraits-profil': ['portraits', 4, 2, [-1.0, 1.7, 0.03, 0, 1.67, 0.03, 24]],
+    'portraits-profil-ombre': ['portraits', 4, 2, [1.0, 1.7, 0.03, 0, 1.67, 0.03, 24]],
+    'portraits-dos': ['portraits', 4, 2, [0.3, 1.76, -0.86, 0, 1.67, 0, 24]],
+    'corps-face': ['corps', 5, 2, [0, 1.04, 3.6, 0, 0.96, 0, 32]],
+    'corps-profil': ['corps', 5, 2, [3.6, 1.04, 0, 0, 0.96, 0, 32]],
+    'corps-dos': ['corps', 5, 2, [0, 1.15, -3.6, 0, 0.96, 0, 32]],
+    'corps-34-haut': ['corps', 5, 2, [1.2, 1.62, 1.5, 0, 1.3, 0, 34]],
+    'enfants-face': ['enfants', 5, 1, [0, 1.04, 2.6, 0, 0.96, 0, 32]],
+    'enfants-profil': ['enfants', 5, 1, [2.6, 1.04, 0, 0, 0.96, 0, 32]],
+    'enfants-visages': ['enfants', 5, 1, [0.4, 1.66, 1.3, 0, 1.6, 0, 30]],
+    'corps-buste': ['corps', 5, 2, [0.5, 1.2, 1.3, 0, 1.12, 0, 34]],
+    'corps-taille': ['corps', 5, 2, [0, 0.95, 1.2, 0, 0.9, 0, 30]],
+  };
+  // zoom : une seule planche, d'après ZOOM = « groupe;indices séparés par des virgules;caméra (7 nombres);colonnes;lignes »
+  // (pour regarder de près ce qu'une revue a montré : ZOOM='corps;3;0.3,1.05,0.5,0,1.0,0,30;1;1')
+  if (scenario === 'zoom') {
+    const [k, ids, cam, cols = '1', lignes = '1'] = (process.env.ZOOM || 'portraits;0;0,1.7,0.9,0,1.67,0,24').split(';');
+    const c = cam.split(',').map(Number), I = ids.split(',').map(Number);
+    await ev((k, I, c, cols, lignes) => {
+      planche(cols, lignes, I.map(i => P[k][i]).map(p => { const s = p.m.enfant ? p.m.traits.hauteur / 1.79 : p.m.echelle / 0.96; return [p, [c[0], c[1] * s, c[2], c[3], c[4] * s, c[5]], c[6]]; }));
+    }, k, I, c, +cols, +lignes);
+    await capture(process.env.NOM || 'zoom');
+  }
+  // (plus de gens que de cases : plusieurs pages)
+  if (scenario === 'revue') for (const [nom, [k, cols, lignes, c]] of Object.entries(vues)) {
+    const n = await ev(k => P[k].length, k), pages = Math.ceil(n / (cols * lignes));
+    for (let pg = 0; pg < pages; pg++) {
+      await ev((k, cols, lignes, c, pg) => {
+        planche(cols, lignes, P[k].slice(pg * cols * lignes, (pg + 1) * cols * lignes).map(p => { const s = p.m.enfant ? p.m.traits.hauteur / 1.79 : p.m.echelle / 0.96; return [p, [c[0], c[1] * s, c[2], c[3], c[4] * s, c[5]], c[6]]; }));
+      }, k, cols, lignes, c, pg);
+      await capture('revue-' + nom + (pages > 1 ? '-' + (pg + 1) : ''));
+    }
+  }
+  // mains de près (dos et paume, peau claire et foncée), chaussures et bottes
+  if (scenario === 'revue') await ev(() => {
+    // (cadrées sur la position de l'os de la main gauche, du pied gauche)
+    const V3 = new B.THREE.Vector3(), os = (p, i) => { B.scene.updateMatrixWorld(true); return p.m.os[i].getWorldPosition(V3).toArray(); };
+    const vue = (p, i, dx, dy, dz, fov) => { const q = os(p, i); return [p, [q[0] + dx, q[1] + dy, q[2] + dz, q[0], q[1] - (i === 6 ? 0.07 : -0.02), q[2] + (i === 12 ? 0.06 : 0)], fov]; };
+    const [a, b] = [P.portraits[0], P.portraits[5]];
+    planche(4, 2, [vue(a, 6, 0.3, 0.04, 0.1, 30), vue(a, 6, 0.03, 0.02, 0.32, 30), vue(b, 6, 0.3, 0.04, 0.1, 30), vue(b, 6, 0.03, 0.02, 0.32, 30),
+      vue(P.corps[0], 12, 0.35, 0.22, 0.5, 30), vue(P.corps[3], 12, 0.35, 0.22, 0.5, 30), vue(P.corps[5], 12, 0.35, 0.22, 0.5, 30), vue(P.portraits[6], 12, 0.35, 0.22, 0.5, 30)]);
+  });
+  if (scenario === 'revue') await capture('revue-mains-pieds');
+  // une file de passants tirés au sort, vus comme en jeu (à quelques mètres)
+  if (scenario === 'revue') await ev(() => {
+    for (const k in P) for (const q of P[k]) q.m.groupe.visible = false;
+    P.file.forEach((p, i) => { p.m.groupe.visible = true; p.placer(-5.5 + i, -1 - (i % 2) * 0.8, 0.25 - (i % 3) * 0.25); for (let j = 0; j < 20; j++) p.sync(1 / 60, j / 60); });
+    B.camera.aspect = innerWidth / innerHeight; B.vue(0, 1.7, 6.5, 0, 1.0, -1.2, 40); B.rendre();
+  });
+  if (scenario === 'revue') await capture('revue-file');
+}
+
+if (scenario === 'mesure') {
+  // Ce que coûte un personnage : triangles, sommets, octets de sa géométrie, temps de création (d'un coup, et l'étape la plus
+  // longue de persoPas), sur 80 apparences tirées comme en jeu, plus les héros et des enfants
+  const r = await ev(() => {
+    const O = [B.HEROS.vigneron, B.HEROS.vigneronne];
+    for (let i = 0; i < 80; i++) O.push({ haut: '#2e86de', bas: '#34495e', ...B.tirerApparence(B.hasard(500 + i * 17), { hiver: i % 3 !== 0, actif: i % 3 === 0 }) });
+    for (let i = 0; i < 12; i++) O.push({ ...B.tirerApparence(B.hasard(900 + i), { enfant: true, hiver: true }), age: 3 + (i % 9), haut: '#e84393', bas: '#34495e', cartable: '#c0392b' });
+    for (let k = 0; k < 2; k++) for (const o of O) B.perso(o); // (échauffement : le compilateur, l'atlas)
+    const tris = [], som = [], oct = [], ms = [];
+    let pasMax = 0; const etapes = [];
+    for (const o of O) {
+      const t0 = performance.now(), m = B.perso(o); ms.push(performance.now() - t0);
+      const g = m.maillage.geometry; tris.push(g.index.count / 3); som.push(g.attributes.position.count);
+      let b = g.index.array.byteLength; for (const n in g.attributes) b += g.attributes[n].array.byteLength; oct.push(b);
+      const it = B.persoPas(o); let s = performance.now(), x = it.next(), k = 0;
+      while (!x.done) { const t = performance.now(); pasMax = Math.max(pasMax, t - s); (etapes[k] = etapes[k] || []).push(t - s); k++; s = t; x = it.next(); }
+      pasMax = Math.max(pasMax, performance.now() - s); (etapes[k] = etapes[k] || []).push(performance.now() - s);
+    }
+    const moy = a => a.reduce((x, y) => x + y, 0) / a.length, f = (a, d = 0) => moy(a).toFixed(d) + ' (max ' + Math.max(...a).toFixed(d) + ')';
+    return 'personnages : ' + O.length + '\ntriangles ' + f(tris) + '\nsommets ' + f(som) + '\noctets ' + f(oct) + '\ncréation (ms) ' + f(ms, 2) + '\nétape la plus longue de persoPas (ms) ' + pasMax.toFixed(2) + '\nhéros : ' + tris[0] + ' et ' + tris[1] + ' triangles'
+      + '\nétapes de persoPas, médiane et max (ms) : ' + etapes.map(a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1].toFixed(2) + '/' + b[b.length - 1].toFixed(2); }).join('  ');
+  });
+  console.log(r);
+}
+
+if (scenario === 'compte') {
+  // Les triangles d'apparences types (un client au tablier, le serveur, des coiffures), pour voir où va le budget
+  const r = await ev(() => {
+    const t = o => B.perso(o).maillage.geometry.index.count / 3, base = { peau: '#e4b38a', cheveux: '#5a4a3a', coiffure: 'court', haut: '#7a5c3f', bas: '#2f3440' };
+    const L = {
+      base, tablier: { ...base, tablier: '#2f4a6b' }, chemise: { ...base, tenue: 'chemise' }, serveur: { ...base, tenue: 'chemise', col: '#f4f1ea', tablier: '#1d1d1d' },
+      bottes: { ...base, bottes: true }, chauve: { ...base, coiffure: 'chauve' }, barbe: { ...base, barbe: 'pleine' }, locks: { ...base, coiffure: 'locks', nature: 'crepu', femme: true },
+      tresses: { ...base, coiffure: 'tresses', nature: 'crepu', femme: true }, afro: { ...base, coiffure: 'afro', nature: 'crepu' }, long: { ...base, coiffure: 'long', femme: true },
+      manteau: { ...base, tenue: 'manteau', echarpe: '#c8553d', chapeau: 'feutre' }, doudoune: { ...base, tenue: 'doudoune', chapeau: 'pompon', pompon: '#fff' },
+      lourd: { ...base, coiffure: 'court', barbe: 'courte', lunettes: true, tenue: 'manteau', echarpe: '#5a5f66', echarpeZ: 3, chapeau: 'casquette', chapeauC: '#c8553d' },
+      lourdSansCasq: { ...base, coiffure: 'court', barbe: 'courte', lunettes: true, tenue: 'manteau', echarpe: '#5a5f66', echarpeZ: 3 },
+      lourdSansBarbe: { ...base, coiffure: 'court', lunettes: true, tenue: 'manteau', echarpe: '#5a5f66', echarpeZ: 3, chapeau: 'casquette', chapeauC: '#c8553d' },
+      lourdSansLun: { ...base, coiffure: 'court', barbe: 'courte', tenue: 'manteau', echarpe: '#5a5f66', echarpeZ: 3, chapeau: 'casquette', chapeauC: '#c8553d' },
+      lourdSansEch: { ...base, coiffure: 'court', barbe: 'courte', lunettes: true, tenue: 'manteau', chapeau: 'casquette', chapeauC: '#c8553d' },
+      salopette: { ...base, femme: true, nature: 'crepu', coiffure: 'queue', attache: true, tenue: 'salopette', tablier: '#5a3f2b', chapeau: 'casquette', chapeauC: '#8a3a32' },
+      cave: { age: 'aine', voute: 0.5, peau: '#e8b896', cheveux: '#dedbd4', coiffure: 'chauve', barbe: 'pleine', haut: '#f0ece4', col: '#f0ece4', bas: '#2f2f35', tablier: '#3b2a26', lunettes: true },
+    };
+    return Object.entries(L).map(([k, o]) => k + ' ' + t(o)).join('\n');
+  });
+  console.log(r);
 }
 
 if (scenario === 'poses') {
