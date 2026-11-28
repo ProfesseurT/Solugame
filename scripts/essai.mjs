@@ -3427,7 +3427,7 @@ if (scenario === 'design') {
   // Vitisoft, le bon de livraison, la carte de fin, la nuit ; mission 2 et 3 : le registre et Viticode au téléphone
   const pas = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => 'interrompu : ' + e.message); if (r) ok(false, nom + ' ' + r); else await capture('d-' + nom); };
   await ev(() => { CL.jouer(); CL.step(240); });
-  await pas('hud-pied', () => { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.6, p.z + 1.5, -1.2); CL.step(30); });
+  await pas('hud-pied', () => { const M = CL.jeu.lieux.maison; CL.teleporter(M.x + 0.6, M.z + 2.4, Math.PI); CL.step(40); });
   await pas('hud-parle', () => { const H = CL.jeu.hud; H.dire([{ qui: 'Marc', txt: 'Les commandes de Noël sont dans le bureau. Appelle d\'abord la Cave des Arches.' }]); H.banniere('Nouvelle tâche', 'Rappeler la Cave des Arches'); CL.step(20); });
   await pas('tel-accueil', () => { CL.jeu.hud.vider(); CL.step(400); CL.jeu.tel.ouvrir('accueil'); CL.step(5); });
   for (const app of ['bureau', 'missions', 'reglages', 'messages', 'phyto', 'viticode']) await pas('tel-' + app, a => { CL.jeu.tel.ouvrir(a); CL.step(5); }, app);
@@ -3447,7 +3447,12 @@ if (scenario === 'design') {
   await pas('pc-reglement', () => { document.querySelector('#pc [data-a="ouvrirReg"]')?.click(); CL.step(2); });
   await pas('pc-navigateur', () => { document.querySelector('#pc [data-a="lancer:bureau"]').click(); CL.step(2); });
   await pas('fin', () => { document.querySelector('#pc [data-a="quitter"]')?.click(); CL.step(30); CL.jeu.finDemo(); CL.step(5); });
-  await pas('nuit', () => { document.querySelector('#continuer').click(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 22 * 60; CL.finirGeste(); CL.teleporter(-93, -50, 0.6); CL.step(120); });
+  await pas('nuit', () => {
+    document.querySelector('#continuer').click(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 22 * 60; CL.finirGeste();
+    const J = CL.jeu, BU = J.lieux.bureau, M = J.lieux.maison;
+    if (J.dedans) { J.joueur.placer(BU.dedans ? BU.dedans.x : -73, BU.dedans ? BU.dedans.z : -61.4, 0); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
+    CL.teleporter(M.x + 0.6, M.z + 2.4, Math.PI); CL.step(120);
+  });
   await pas('tel-phyto-saisie', () => {
     const J = CL.jeu, T = CL.traitement, tel = J.tel;
     CL.versMission2(); CL.step(300); tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(30);

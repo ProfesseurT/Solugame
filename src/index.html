@@ -23,6 +23,9 @@ html,body{height:100%;margin:0;background:var(--nuit);overflow:hidden;overscroll
 #vue{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+:is(#tel,#pc,#fin) :is(button,a):not(:disabled),#jouer,.perso{transition:scale .08s ease-out,filter .15s,background-color .15s,color .15s,opacity .3s}
+:is(#tel,#pc,#fin) :is(button,a):not(:disabled):active,#jouer:not(:disabled):active,.perso:active{scale:.97}
+@media (hover:hover){:is(#tel,#pc) button:not(:disabled):hover,#fin .cta:hover,#jouer:not(:disabled):hover{filter:brightness(1.07)}}
 [hidden]{display:none!important}
 
 /* ---------- HUD */
@@ -95,8 +98,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #voile{position:absolute;inset:0;background:rgba(14,12,22,.35);opacity:0;pointer-events:none;transition:opacity .3s}
 #voile.vu{opacity:1;pointer-events:auto}
 #tel{position:absolute;left:50%;bottom:calc(10px + var(--sb));width:min(92vw,360px);height:min(calc(100% - 64px - var(--st) - var(--sb)),700px);
-  transform:translate(-50%,112%);transition:transform .38s cubic-bezier(.2,.9,.25,1);pointer-events:auto}
-#tel.ouvert{transform:translate(-50%,0)}
+  transform:translate(-50%,112%);transition:transform .38s cubic-bezier(.2,.9,.25,1),visibility 0s .38s;pointer-events:auto;visibility:hidden}
+#tel.ouvert{transform:translate(-50%,0);visibility:visible;transition:transform .38s cubic-bezier(.2,.9,.25,1)}
 @media (max-width:819px){#jeu:has(#tel.ouvert) #obj-bloc{visibility:hidden}}
 @media (min-width:820px){#tel{left:auto;right:calc(40px + var(--sr));transform:translate(0,112%) rotate(4deg)}#tel.ouvert{transform:translate(0,0) rotate(-1deg)}}
 #tel .cadre{height:100%;box-sizing:border-box;padding:10px;border-radius:46px;background:#0d0c12;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 0 0 2px #2b2836}
@@ -106,9 +109,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .barre-statut .ilot{position:absolute;left:50%;top:8px;width:84px;height:22px;margin-left:-42px;border-radius:12px;background:#0d0c12}
 .barre-statut .batt{display:inline-block;width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;margin-left:5px;vertical-align:-1px;background:linear-gradient(90deg,currentColor 70%,transparent 70%)}
 #app{flex:1;overflow-y:auto;overflow-x:hidden;margin-top:-34px;padding-top:34px;position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-.home{position:absolute;left:50%;bottom:6px;width:120px;height:18px;margin-left:-60px;border:0;background:transparent;padding:0}
-.home::after{content:"";position:absolute;left:0;right:0;top:7px;height:5px;border-radius:3px;background:rgba(29,26,38,.55)}
-.ph-toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:999px;background:var(--encre);color:#fff;font:500 13px/1.2 var(--ui);opacity:0;pointer-events:none;white-space:nowrap}
+.home{position:absolute;left:50%;bottom:2px;width:140px;height:26px;margin-left:-70px;border:0;background:transparent;padding:0}
+.home::after{content:"";position:absolute;left:10px;right:10px;top:11px;height:5px;border-radius:3px;background:rgba(29,26,38,.55)}
+.ph-toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 28px);margin:0;padding:9px 14px;border-radius:16px;
+  background:var(--encre);color:#fff;font:500 13px/1.3 var(--ui);text-align:center;opacity:0;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .ph-toast.vu{animation:toast 1.8s ease forwards}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,8px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 .pt-bureau .ph-toast.vu{animation-name:toastPc} /* (sur le portable, le message est déjà centré : sans décalage de côté) */
@@ -341,9 +345,9 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .pc-note span.ok{color:#7d7350;text-decoration:line-through}
 .pc-note span.ok::after{content:'✓';position:absolute;left:2px;top:-4px;font:900 15px/1 var(--ui);color:#1f7a49}
 .pc-barre{position:relative;z-index:3;margin-top:auto;flex:none;height:40px;display:flex;align-items:center;gap:6px;padding:0 6px;background:rgba(16,18,26,.94);color:#fff}
-.pc-lever{flex:none;height:30px;border:0;border-radius:6px;padding:0 12px;background:var(--vitisoft);color:#1d1a26;font:800 12px/1 var(--ui)}
+.pc-lever{flex:none;height:34px;border:0;border-radius:6px;padding:0 12px;background:var(--vitisoft);color:#1d1a26;font:800 12px/1 var(--ui)}
 .pc-taches{flex:1;min-width:0;display:flex;gap:4px;overflow:hidden}
-.pc-t{display:flex;align-items:center;gap:6px;min-width:0;height:32px;border:0;border-radius:5px;padding:0 10px;background:rgba(255,255,255,.08);color:#e8e6ee;font:600 12px/1 var(--ui);white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(255,255,255,.25)}
+.pc-t{display:flex;align-items:center;gap:6px;min-width:0;height:34px;border:0;border-radius:5px;padding:0 10px;background:rgba(255,255,255,.08);color:#e8e6ee;font:600 12px/1 var(--ui);white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(255,255,255,.25)}
 .pc-t.on{background:rgba(255,255,255,.2);box-shadow:inset 0 -2px 0 var(--vitisoft)}
 .pc-t .ic{flex:none;width:18px;height:18px;border-radius:4px;box-shadow:none}
 .pc-t .ic svg{width:13px;height:13px}
@@ -730,7 +734,7 @@ ol.missions li{display:flex}
 .carte-fin p{margin:0;font:400 15px/1.5 var(--ui)}
 .carte-fin ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;text-align:left;font:500 14px/1.4 var(--ui)}
 .carte-fin li{padding-left:22px;position:relative} .carte-fin li::before{content:"";position:absolute;left:4px;top:.45em;width:9px;height:9px;border-radius:2px;background:var(--vitisoft)}
-.carte-fin #fin-phyto{font-size:13px;opacity:.85} a.cta{text-decoration:none} .cta.cyan{background:#1fa9c2;color:#fff;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(31,169,194,.35)}
+.carte-fin #fin-phyto{font-size:13px;opacity:.85} a.cta{text-decoration:none} .cta.cyan{background:var(--phyto);color:#0b2930;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(47,198,224,.35)}
 .cta.viticode{background:var(--viticode);color:#fff;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(232,78,27,.35)}
 #erreur{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:24px;text-align:center;font:500 16px/1.5 var(--ui);background:var(--nuit)}
 @media (min-width:600px) and (min-aspect-ratio:23/20){
@@ -775,7 +779,15 @@ ol.missions li{display:flex}
   .etiquette.action{font-size:17px}
   #tel{height:min(calc(100% - 136px - var(--st) - var(--sb)),700px)} /* (sous l'heure du HUD, plus grande) */
 }
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+/* moins d'animations : tout arrive d'un coup, et rien ne clignote (une animation sans fin, raccourcie, clignotait cent
+   fois par seconde) ; ce qui guide garde un repère fixe */
+@media (prefers-reduced-motion:reduce){
+  *,::before,::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
+  .ph-ico.conseil .ic{box-shadow:0 0 0 3px #fff,0 4px 12px rgba(0,0,0,.25)}
+  .rp-case.guide,.rp-puce.guide,.pas button.guide,.ap-bt.guide{box-shadow:0 0 0 3px rgba(31,169,194,.55)}
+  #pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
+  .mi.suivante{box-shadow:0 0 0 3px rgba(255,195,90,.45)}
+}
 </style>
 <div id="jeu">
   <canvas id="vue" aria-label="Le monde de Tournée générale : un village viticole à l'heure dorée"></canvas>
