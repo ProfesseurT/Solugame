@@ -59,7 +59,7 @@ export class Restaurateurs {
     this.liste = TX.liste.filter(F => places[F.id]).map((F, i) => ({
       id: F.id, F, i, L: places[F.id], p: null, present: false, dtA: 0,
       statut: 'inconnu', gout: null, motif: null, tRel: 0, reste: null, numero: null, cartons: 0, demande: F.demande, signera: false, tSign: 0, appels: 0,
-      notifie: 0, tVu: 0, vu: false, visite: null, tVisite: 0, dit: false, tAccroche: -1e9, iAccroche: 0, laisse: 0,
+      notifie: 0, tVu: 0, vu: false, sonne: false, visite: null, tVisite: 0, dit: false, tAccroche: -1e9, iAccroche: 0, laisse: 0,
     }));
     this.charger();
   }
@@ -70,6 +70,14 @@ export class Restaurateurs {
   // traiteur, attend avec ses plateaux dès 7 h (mission4.js : attendTraiteur)
   voulu(r, m) { return heuresOuverture(m) || r.visite !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce')); }
   occupe(r) { const m = mn(this.j.minutes); return r.F.heures.some(([a, b]) => m >= a && m < b); }
+  // la fin de son coup de feu en cours (minutes de jeu), et ce qu'on en dit (« 14 h », « 13 h 30 »)
+  finCoupDeFeu(r) {
+    const m = this.j.minutes, jm = mn(m), h = r.F.heures.find(([a, b]) => jm >= a && jm < b);
+    return h ? m - jm + h[1] : m;
+  }
+  heureDite(t) { const x = mn(Math.round(t)), h = Math.floor(x / 60), k = x % 60; return `${h} h${k ? ' ' + String(k).padStart(2, '0') : ''}`; }
+  // à repasser voir maintenant : son coup de feu est passé, il est là (le rappel du bureau a sonné ou sonnera)
+  aRepasser(r) { return r.statut === 'repasser' && this.j.minutes >= r.tRel && heuresOuverture(this.j.minutes) && !this.occupe(r); }
   // le point (x, z) est-il sous les yeux de la caméra ? (ils arrivent et partent hors de la vue)
   vu(x, z) {
     const cam = this.c.camera, dx = x - cam.position.x, dz = z - cam.position.z, d = Math.hypot(dx, dz);
@@ -175,20 +183,36 @@ export class Restaurateurs {
       if (d < dmin) { dmin = d; this.presentable = r; }
     }
   }
-  libelle(r) { return r.statut === 'inconnu' ? TX.presenter : `Parler à ${r.F.qui}`; }
+  libelle(r) { return r.statut === 'inconnu' || r.statut === 'repasser' ? TX.presenter : `Parler à ${r.F.qui}`; }
   // « Présenter nos vins » : il se présente et demande à goûter (ou il n'a pas le temps) ; déjà rencontré, un mot
   presenter(r) {
     const j = this.j, p = r.p, F = r.F, J = j.joueur, hud = this.c.hud;
     J.h = Math.atan2(p.pos.x - J.pos.x, p.pos.z - J.pos.z); J.v = 0;
     hud.vider();
-    if (r.statut !== 'inconnu') {
-      const txt = r.statut === 'signee' ? F.revoir.signee : ['non', 'refusee'].includes(r.statut) ? F.revoir.fini : F.revoir.attente;
-      hud.dire([{ qui: F.qui, txt }]);
+    // (Teddy, 28/11/2026 : « quand on va voir un restaurateur spontanément et qu'il nous renvoie pour passer plus tard,
+    // c'est le moment de le mettre dans le bureau et que ça sonne en rappel le bon moment ») En plein coup de feu : noté
+    // dans le bureau, « À repasser voir » ; le bureau sonne quand son service est fini (update). Repassé trop tôt : il le
+    // redit. Repassé à temps : il se présente, comme la première fois, et demande à goûter.
+    if (r.statut === 'inconnu' || r.statut === 'repasser') {
+      if (this.occupe(r)) {
+        const t = this.finCoupDeFeu(r), deja = r.statut === 'repasser';
+        hud.dire(deja ? [{ qui: F.qui, txt: TX.encoreOccupe(this.heureDite(t)) }] : [...F.occupe, ...TX.repasserDit(this.heureDite(t))], () => {
+          if (r.statut !== 'inconnu' && r.statut !== 'repasser') return;
+          const neuf = r.statut === 'inconnu';
+          r.statut = 'repasser'; r.tRel = t + 5; r.sonne = false;
+          if (neuf) { son.jouer('succes'); hud.banniere(...TX.bannieres.repasser(r.F, this.heureDite(t)), 3.2); }
+          this.changer();
+        });
+        return;
+      }
+      r.visite = 'parle'; r.dit = false; r.sonne = true;
+      hud.dire(r.statut === 'repasser' ? [{ qui: F.qui, txt: TX.revoila }, ...F.presentation.slice(1)] : F.presentation, () => { if (r.visite === 'parle') { r.visite = 'verre'; p.servable = true; } });
       return;
     }
-    if (this.occupe(r)) { hud.dire(F.occupe); return; }
-    r.visite = 'parle'; r.dit = false;
-    hud.dire(F.presentation, () => { if (r.visite === 'parle') { r.visite = 'verre'; p.servable = true; } });
+    {
+      const txt = r.statut === 'signee' ? F.revoir.signee : ['non', 'refusee'].includes(r.statut) ? F.revoir.fini : F.revoir.attente;
+      hud.dire([{ qui: F.qui, txt }]);
+    }
   }
   // le verre servi (verres.js) : il goûte ; deux secondes plus tard, il dit ce qu'il en pense (vivre)
   deguster(r) {
@@ -221,6 +245,10 @@ export class Restaurateurs {
         r.statut = 'a_rappeler'; r.vu = false; r.notifie = 0;
         this.file.push({ r, msg: TX.notifs.relance({ ...r.F, motif: r.motif, numero: r.numero }), relance: true });
         this.changer();
+      } else if (r.statut === 'repasser' && !r.sonne && this.aRepasser(r)) {
+        r.sonne = true; r.vu = false;
+        this.file.push({ r, msg: TX.notifs.repasser(r.F), repasser: true });
+        this.changer();
       } else if (r.statut === 'envoyee' && (r.tSign -= dt) <= 0) {
         if (r.signera) {
           r.statut = 'signee';
@@ -248,6 +276,7 @@ export class Restaurateurs {
     this.tNotif = 0;
     const x = this.file.shift(), r = x.r;
     if (x.relance && (r.statut !== 'a_rappeler' || r.vu)) return; // (déjà vue, ou déjà rappelé)
+    if (x.repasser && r.statut !== 'repasser') return; // (déjà repassé le voir)
     if (x.relance) { r.notifie++; r.tVu = 0; }
     this.message = x.msg;
     tel.notifier('bureau', true); son.jouer('vibre');
@@ -325,14 +354,16 @@ export class Restaurateurs {
   /* ------------------------------------------------------------ les écrans (telephone.js, pc.js) */
   // Ma journée : en haut, le rappel du moment (quand la tournée n'a rien de plus pressé à montrer)
   carte() {
-    const r = this.liste.find(x => x.statut === 'a_rappeler') || this.liste.find(x => x.statut === 'commande');
+    const r = this.liste.find(x => x.statut === 'a_rappeler') || this.liste.find(x => x.statut === 'commande') || this.liste.find(x => this.aRepasser(x));
     if (!r) return '';
+    if (r.statut === 'repasser') return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.statuts.repasser[1])}</p><b>${esc(r.F.nom)} · ${esc(r.F.lieu)}</b><span class="ap-note">${esc(this.fil(r))}</span></div>`;
     if (r.statut === 'commande') return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.statuts.commande[1])}</p><b>${esc(r.F.nom)}</b><button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer la commande</button></div>`;
     const pourquoi = r.motif === 'signature' ? TX.nonSigneeNote({ numero: r.numero }) : TX.propose(r.F);
     return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.aRappeler)}</p><b>${esc(r.F.nom)}</b><span class="ap-note">${esc(pourquoi)}</span>${this.bouton(r)}</div>`;
   }
   bouton(r) {
     if (r.statut === 'commande') return `<button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer la commande</button>`;
+    if (r.statut === 'repasser') return `<span class="tag ${this.aRepasser(r) ? 'jour' : 'decroche'}">${esc(this.aRepasser(r) ? TX.surPlace : TX.vers(this.heureDite(r.tRel - 5)))}</span>`;
     if (r.statut !== 'a_rappeler') return '';
     if (!heuresOuverture(this.j.minutes)) return `<span class="tag decroche">${esc(TX.ferme)}</span>`;
     if (!this.reseau) return `<span class="tag decroche">${esc(TX.sansReseau)}</span>`;
@@ -342,6 +373,7 @@ export class Restaurateurs {
   fil(r) {
     const F = r.F, c = { numero: r.numero, cartons: r.cartons, produit: F.produit };
     switch (r.statut) {
+      case 'repasser': return this.aRepasser(r) ? TX.repasserPret(F) : TX.repasserNote(F, this.heureDite(r.tRel - 5));
       case 'a_rappeler': return r.motif === 'signature' ? TX.nonSigneeNote(c) : `${TX.propose(F)} ${F.notes[r.gout] || ''}`;
       case 'signee': return TX.signeeNote(c);
       case 'envoyee': return `${BUREAU.envoi(F)}`;
@@ -357,9 +389,9 @@ export class Restaurateurs {
   rubrique() {
     const R = this.rencontres;
     if (!R.length) return '';
-    const ordre = { a_rappeler: 0, commande: 1, appel: 2, envoyee: 3, nonSignee: 4, rencontre: 5, signee: 6, refusee: 7, non: 8 };
+    const ordre = { a_rappeler: 0, commande: 1, repasser: 2, appel: 3, envoyee: 4, nonSignee: 5, rencontre: 6, signee: 7, refusee: 8, non: 9 };
     const lignes = [...R].sort((a, b) => ordre[a.statut] - ordre[b.statut]).map(r => {
-      if (r.statut === 'a_rappeler') r.vu = true;
+      if (r.statut === 'a_rappeler' || r.statut === 'repasser') r.vu = true;
       const [k, t] = TX.statuts[r.statut] || TX.statuts.a_rappeler;
       return `<div class="rappel resto"><span class="av" style="background:${r.F.coul}">${esc(r.F.ini)}</span><div class="rq"><b>${esc(r.F.nom)} · ${esc(r.F.lieu)}</b><span>${esc(r.F.genre)} · ${esc(r.F.qui)}</span><span>${esc(this.fil(r))}</span><div class="rl"><span class="tag ${k}">${esc(t)}</span>${this.bouton(r)}</div></div></div>`;
     }).join('');
@@ -416,7 +448,7 @@ export class Restaurateurs {
     for (const x of this.liste) {
       if (x.statut === 'inconnu') continue;
       r[x.id] = { s: x.statut === 'appel' ? 'a_rappeler' : x.statut, g: x.gout, m: x.motif, d: x.demande, num: x.numero, c: x.cartons, sg: x.signera, ts: Math.max(0, x.tSign), a: x.appels,
-        reste: x.statut === 'rencontre' || x.statut === 'nonSignee' ? Math.max(0, Math.round(x.tRel - m)) : 0 };
+        reste: x.statut === 'rencontre' || x.statut === 'nonSignee' || x.statut === 'repasser' ? Math.max(0, Math.round(x.tRel - m)) : 0 };
     }
     SAUVE.enregistrerRestos({ n: this.nCmd, r });
   }

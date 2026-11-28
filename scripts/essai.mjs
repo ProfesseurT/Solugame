@@ -1559,7 +1559,7 @@ if (scenario === 'restaurateurs') {
     const avant = { presentable: R.presentable === r, etiquette: !!etq };
     CL.agir(); for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
     CL.step(2); const servable = r.p.servable && CL.jeu.joueur && !!document.querySelector('.etiquette.action:not([hidden])');
-    CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+    CL.agir(); for (let i = 0; i < 3000 && (r.statut === 'inconnu' || r.statut === 'repasser'); i++) CL.step(1);
     return { ...avant, servable, statut: r.statut, gout: r.gout, note: r.gout ? r.F.notes[r.gout] : '', reste: Math.round(r.tRel - J.minutes) };
   }, id);
   // l'appel d'un restaurateur (la relance arrivée) : jusqu'au bout de la conversation
@@ -1591,8 +1591,20 @@ if (scenario === 'restaurateurs') {
     const r = R.get('mariniers');
     CL.teleporter(r.L.x, r.L.z + 1.8, Math.PI); CL.step(120);
     CL.agir(); CL.step(30);
-    log.push(['à midi et demi, Bernard est dans son coup de feu : « repassez », rien dans le bureau', r.statut === 'inconnu' && r.visite === null && CL.jeu.hud.ligne && /Repassez/.test(CL.jeu.hud.ligne.txt)]);
-    for (let i = 0; i < 600 && CL.jeu.hud.parle; i++) CL.step(1);
+    log.push(['à midi et demi, Bernard est dans son coup de feu : « repassez »', r.visite === null && CL.jeu.hud.ligne && /Repassez/.test(CL.jeu.hud.ligne.txt)]);
+    for (let i = 0; i < 1500 && CL.jeu.hud.parle; i++) CL.step(1);
+    // (Teddy, 28/11/2026) noté dans le bureau : « À repasser voir », vers 14 h ; le bureau sonne quand son service est fini
+    T.ouvrir('bureau');
+    log.push([`noté dans le bureau : « À repasser voir », « Vers 14 h » ; rien ne sonne encore (${r.statut}, ${R.file.length})`, r.statut === 'repasser' && q('#app').textContent.includes('À repasser voir') && q('#app').textContent.includes('Vers 14 h') && !R.file.length]);
+    T.fermer(); T.notifier(null); R.message = '';
+    CL.jeu.minutes = 13 * 60 + 50; CL.step(60 * 4);
+    const avant = r.sonne || R.file.length > 0;
+    T.notifier(null); CL.jeu.minutes = 14 * 60 + 6; CL.step(60 * 5);
+    // (une notification à la fois : si celle de la tournée est déjà là, la sienne attend qu'on ouvre le téléphone)
+    log.push([`14 h passées : le bureau sonne (« ${R.message || 'en attente'} »), pas avant`, !avant && r.sonne && (/coup de feu est passé/.test(R.message) || R.file.some(x => x.repasser))]);
+    T.ouvrir('bureau');
+    log.push(['dans le bureau, en haut : à aller voir, son service est fini', q('#app').textContent.includes('Son service est fini') && q('#app').textContent.includes('À aller voir')]);
+    T.fermer(); T.notifier(null); R.message = '';
     CL.jeu.minutes = 15 * 60; CL.step(2);
     return log;
   });

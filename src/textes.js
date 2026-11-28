@@ -1408,24 +1408,34 @@ export const RESTAURATEURS = {
   sansReseau: 'Pas de réseau',
   dira: 'Le bureau vous dira quand le rappeler.',
   plusTardNote: 'A demandé qu\'on le rappelle plus tard.',
+  // en plein coup de feu (Teddy, 28/11/2026) : noté dans le bureau, à repasser voir après son service ; le bureau sonne
+  repasserDit: h => dit('Vous', `Pas de souci : je le note dans le bureau, je repasse après votre service, vers ${h}.`),
+  encoreOccupe: h => `Toujours le coup de feu ! Encore un peu de patience : vers ${h}, je suis à vous.`,
+  revoila: 'Ah, vous revoilà ! Le service est passé, j\'ai cinq minutes pour vous.',
+  repasserNote: (r, h) => `En plein coup de feu quand vous êtes passé : repasser après son service, vers ${h}, lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
+  repasserPret: r => `Son service est fini : passez à pied, ${({ 'Le château': 'au château', 'Le Bourg': 'au bourg', 'La place': 'sur la place', 'Rue de la place': 'rue de la place', 'Les Grands Champs': 'aux Grands Champs' })[r.lieu] || 'chez lui'}, lui faire goûter le ${r.vin === 'cremant' ? 'crémant' : r.vin}.`,
+  surPlace: 'À aller voir',
+  vers: h => `Vers ${h}`,
   nonNote: 'Pas pour l\'instant : garder le contact.',
   refusNote: c => `Commande ${c.numero} pas signée : pas cette fois.`,
   nonSigneeNote: c => `N'a pas signé la commande ${c.numero} : à relancer.`,
   signeeNote: c => `Commande ${c.numero} signée en ligne : ${c.cartons} carton${s(c.cartons)} de ${c.produit}. Elle part dans Vitisoft sans ressaisie.`,
   statuts: {
-    rencontre: ['decroche', 'Rencontré'], a_rappeler: ['jour', 'À rappeler'], commande: ['jour', 'Commande à préparer'], envoyee: ['decroche', 'Signature en attente'],
+    rencontre: ['decroche', 'Rencontré'], repasser: ['jour', 'À repasser voir'], a_rappeler: ['jour', 'À rappeler'], commande: ['jour', 'Commande à préparer'], envoyee: ['decroche', 'Signature en attente'],
     signee: ['ok', 'Signée en ligne'], nonSignee: ['retard', 'Pas signée'], refusee: ['decroche', 'Pas cette fois'], non: ['decroche', 'Pas pour l\'instant'],
   },
   // les notifications du bureau (l'aperçu sur l'écran d'accueil du téléphone)
   notifs: {
     relance: r => (r.motif === 'signature' ? `${r.nom} n'a pas signé la commande ${r.numero} : à relancer.` : `${r.nom} : à rappeler. Proposer ${r.proposer}.`),
     signee: r => `${r.nom} a signé la commande ${r.numero}.`,
+    repasser: r => `${r.qui}, ${r.du} : son coup de feu est passé. Repassez lui faire goûter vos vins.`,
     commande: r => `Commande ${r.du} à préparer.`,
   },
   // la consigne du jeu dans la commande (c'est le jeu qui parle, pas l'appli) : la quantité dite au téléphone
   consigne: r => `${r.nom} a demandé ${r.demande} carton${s(r.demande)}.`,
   bannieres: {
     rencontre: r => ['Restaurateur rencontré', `${r.nom} · noté dans le bureau`],
+    repasser: (r, h) => ['À repasser voir', `${r.nom} · vers ${h} · noté dans le bureau`],
     signee: r => ['Commande signée', `${r.nom} · ${r.cartons} carton${s(r.cartons)} · dans Vitisoft`],
   },
   // l'app Missions : la ligne des restaurants, seulement une fois le premier rencontré
