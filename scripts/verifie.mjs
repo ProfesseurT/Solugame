@@ -4,9 +4,10 @@
 //     (390 x 844), le clavier, la nuit et le matin (1280 x 800), la route du château et la glisse (900 x 600), la diversité
 //     des personnages, le chien du domaine, les vélos et les cyclistes, l'école et ses enfants (1280 x 800), la mission 2,
 //     la mission 3, la sauvegarde, la nuit et les professionnels fermés, les restaurateurs du coin (390 x 844), les abords
-//     et l'intérieur de Solumatic, le vélo du joueur, Viticode et le registre sur l'ordinateur, la mission 4 (1280 x 800),
-//     en même temps ;
-//  3. regarde git : index.html doit aller avec src/ dans le même commit.
+//     et l'intérieur de Solumatic, le vélo du joueur, Viticode et le registre sur l'ordinateur, la mission 4, la radio et
+//     la sono avec la vraie musique (1280 x 800), en même temps ;
+//  3. regarde git : index.html doit aller avec src/ dans le même commit ; musique/ (les fichiers que le jeu va chercher)
+//     doit être commité aussi.
 // Code 1 si le build ou un parcours échoue, ou si le dernier commit a un index.html en retard sur src/.
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +67,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'lendemain', '1280x800', 'lendemain']).then(r => ({ ...r, nom: 'mission 4 : la veille (la cour rangée, l\'installation) et le lendemain (le matériel rendu, les statistiques)' })),
   lancer(['scripts/essai.mjs', 'soiree', '1280x800', 'soiree']).then(r => ({ ...r, nom: 'mission 4 : la soirée (à table, le bal, le joueur qui danse, la fermeture, les voitures qui repartent)' })),
   lancer(['scripts/essai.mjs', 'rejouercaisse', '390x844', 'rejouercaisse']).then(r => ({ ...r, nom: 'mission 4 : rejouer la caisse (l\'accueil, l\'app Missions, le jour J à 10 h, un nouveau tirage)' })),
+  lancer(['scripts/essai.mjs', 'musique', '1280x800', 'musique']).then(r => ({ ...r, nom: 'la vraie musique (la radio et ses stations, la sono, le battement, les airs composés quand les fichiers manquent, les crédits)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);
@@ -73,7 +75,7 @@ for (const r of parcours) {
 }
 
 // Ce que git voit après le build : fichiers du jeu modifiés depuis le dernier commit.
-const modifies = execFileSync('git', ['status', '--porcelain', '--', 'src', 'scripts', 'index.html', 'package.json', 'package-lock.json'], { cwd: root, encoding: 'utf8' })
+const modifies = execFileSync('git', ['status', '--porcelain', '--', 'src', 'scripts', 'index.html', 'musique', 'package.json', 'package-lock.json'], { cwd: root, encoding: 'utf8' })
   .split('\n').filter(Boolean).map(l => l.slice(3));
 const duree = `(${Math.round((Date.now() - t0) / 1000)} s)`;
 if (!modifies.length) {

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ECH, CARTE0 } from './monde.js';
 import { $ } from './outils.js';
+import { son } from './audio.js';
 
 const v3 = new THREE.Vector3();
 const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0 };
@@ -13,7 +14,7 @@ export class Hud {
     this.fond = fondCarte; this.tactile = tactile;
     this.cv = $('minimap'); this.ctx = this.cv.getContext('2d');
     this.file = []; this.ligne = null; this.tLigne = 0; this.finDialogue = null;
-    this.tBan = 0; this.tRadio = 0;
+    this.tBan = 0; this.tRadio = 0; this.annonceVue = 0;
     this.argentV = 0; this.argentAff = 0;
     this.nEtoiles = 0;
     this.etiquettes = [];
@@ -121,12 +122,12 @@ export class Hud {
     const el = $('banniere'); el.classList.remove('vu'); void el.offsetWidth; el.classList.add('vu');
     this.tBan = duree;
   }
-  // bandeau de la radio, à la montée dans un véhicule ou quand on la coupe ou la rallume ; il se touche (couper, rallumer)
+  // bandeau de la radio, à la montée dans un véhicule, quand on change de station ou la coupe, et quand un morceau
+  // commence (son titre et son auteur : audio.js, radioInfo) ; il se touche (la station suivante, puis couper)
   radio(allumee, tactile) {
-    const el = $('radio');
-    el.querySelector('b').textContent = allumee ? 'Radio Sarment' : 'Radio coupée';
-    el.querySelector('span').textContent = allumee ? (tactile ? 'La musette qui décoiffe · touchez pour couper' : 'La musette qui décoiffe · R pour couper')
-      : (tactile ? 'Touchez pour la rallumer' : 'R pour la rallumer');
+    const el = $('radio'), i = allumee ? son.radioInfo : null, sv = son.radioSuivante, t = tactile ? 'Touchez' : 'R';
+    el.querySelector('b').textContent = i ? i.nom : 'Radio coupée';
+    el.querySelector('span').textContent = i ? i.ligne + '\n' + (sv ? `${t} : ${sv}` : `${t} pour couper`) : `${t} pour la rallumer`;
     el.classList.add('vu'); this.tRadio = 3.4;
   }
   etoiles(n) {
@@ -173,6 +174,7 @@ export class Hud {
     }
     if (this.tBan > 0) { this.tBan -= dt; if (this.tBan <= 0) $('banniere').classList.remove('vu'); }
     if (this.tRadio > 0) { this.tRadio -= dt; if (this.tRadio <= 0) $('radio').classList.remove('vu'); }
+    if (son.annonceRadio !== this.annonceVue) { this.annonceVue = son.annonceRadio; this.radio(son.radioAllumee, this.tactile); }
     if (this.argentAff !== this.argentV) {
       const d = this.argentV - this.argentAff;
       this.argentAff += Math.sign(d) * Math.max(1, Math.min(Math.abs(d), Math.abs(d) * dt * 4));
