@@ -56,6 +56,9 @@ const TYPES = new Map(Object.entries({
    à vélos (laiteux, le jour passe au travers). Le trottoir autour du bâtiment : des pavés gris. */
 T.crepi = 28; T.translucide = 29;
 for (const [c, t] of [['#e9ecef', T.crepi], ['#cdd0d3', T.crepi], ['#aaa69e', T.crepi], ['#3c3f45', T.translucide], ['#efe6cc', T.translucide], ['#b4b0a7', T.paves]]) TYPES.set(c, t);
+// (le quartier des Varennes, quartier.js : l'enduit clair des immeubles, le bardage de bois du supermarché)
+T.enduitNeuf = 30;
+for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
 
 // Uniformes partagés par toutes les matières du décor : le temps (vent, eau) et la distance
 // au-delà de laquelle le détail procédural passe en version allégée (réglée par la qualité).
@@ -510,6 +513,12 @@ vec3 cl_detail(vec3 col) {
       float lc = 0.4 + 1.5 * texture(tBruit, vec2(uv.x * 0.37, 0.31)).g;
       col *= 1.0 - 0.1 * smoothstep(4.32 - lc, 4.3, vPosM.y) * smoothstep(0.52, 0.7, texture(tBruit, vec2(uv.x * 1.1, uv.y * 0.035)).r);
     }
+  } else if (m == 30) {
+    // (le quartier des Varennes) l'enduit neuf des immeubles, taloché fin : son grain, des nuances douces d'une passe à
+    // l'autre, un peu sali au pied du mur (sans les coulures de Solumatic, qui dessineraient des lames sur trois étages)
+    float s = texture(tBruit, uv * 4.7).b, r = texture(tBruit, uv * 0.83 + 0.41).r;
+    k = (0.968 + 0.045 * r + 0.03 * (s - 0.5)) * (0.978 + 0.044 * g);
+    if (!sol) col = mix(col, col * vec3(0.86, 0.83, 0.78), (1.0 - smoothstep(0.1, 0.5 + 0.3 * f, vPosM.y)) * 0.5);
   } else if (m == 29) {
     // (Solumatic) le grillage ; le polyester, couché : ses fibres, en nuages (leur opacité est dans GLSL_ALPHA)
     k = sol ? 0.9 + 0.16 * texture(tBruit, uv * 2.3).r * (0.7 + 0.3 * g) : 0.97 + 0.06 * f;

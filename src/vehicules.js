@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, amortir as lisser } from './outils.js';
 import { sol as solEn, chaussee } from './relief.js';
+import { solQuartier } from './quartier.js';
 
 /* ---------------------------------------------------------------- nature du sol
    D'après les surfaces dessinées dans monde.js (routes, place, cour, parcelles) : à reprendre
@@ -20,7 +21,7 @@ export function natureSol(x, z, col) {
   if (x > 92 && x < 98 && z > -80 && z < 6.5) return 'paves';             // rue de la place, en petits pavés
   if (x > -92 && x < -88 && z > -34 && z < 6.5) return 'gravier';         // chemin du domaine
   if (x > -115 && x < -62 && z > -72 && z < -34) return 'gravier';        // cour du domaine
-  return chaussee(x, z) || 'herbe';                                        // la route du château, le tour (relief.js)
+  return solQuartier(x, z) || chaussee(x, z) || 'herbe';                  // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)
 }
 
 // Caractère de chaque sol : bosses (m), fréquence des bosses (par m), résistance au roulement (m/s²), adhérence

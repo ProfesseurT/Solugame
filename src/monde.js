@@ -11,6 +11,7 @@ import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, VITRINES, PORTE_ATELIER, PORT
 import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
+import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA } from './relief.js';
 
 export { SOLEIL };
@@ -4394,6 +4395,8 @@ void main() {
   }
   const za = zoneActivites();
   lumieresSolu = za.lumieres;
+  // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
+  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene });
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
      dessin de plus), une boîte de collision chacun, leur propre tirage au sort (rien ne bouge ailleurs). Un range-vélos (des
@@ -4416,6 +4419,7 @@ void main() {
     // vélos d'enfant, la roue avant dans la fente, tournés vers la place
     R(113.7, -37.2, -Math.PI / 2, { type: 'ratelier', genres: ['enfant'], n: 6, garnis: 4, graine: 53 });
     S(240.5, -15.62, Math.PI / 2, 'ville', '#6b6f73', { contre: 1, selle2: '#1d1e21' });
+    l.push(...velosQuartier(bati, col, plusTard, rangeVelos)); // (le quartier des Varennes : la gare, le supermarché, le square)
     return l;
   }
   definirInterieur(interieurs); // le chai et l'entrepôt : le soleil coupé, les lampes
@@ -4510,7 +4514,7 @@ void main() {
         q.setFromAxisAngle(axe, rnd() * 6.28);
         // dans l'entrepôt de l'imprimeur, sa cour et son accès (mission 3) : tirée au sort comme avant (la suite du tirage
         // ne bouge pas), mais réduite à rien
-        const s = dansEntrepot(x, z, 0.6) || (x > -80 && x < -58 && z > -95 && z < -72) || dansEcole(x, z, 0.4) || SANS_HERBE.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ? 0 : 1; // (ni dans le hangar du domaine, ni devant ; ni dans l'école ; ni sous les terrasses des restaurateurs)
+        const s = dansEntrepot(x, z, 0.6) || (x > -80 && x < -58 && z > -95 && z < -72) || dansEcole(x, z, 0.4) || SANS_HERBE.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) || dansQuartier(x, z, 0.4) ? 0 : 1; // (ni dans le hangar du domaine, ni devant ; ni dans l'école ; ni sous les terrasses des restaurateurs)
         m.compose(pv.set(x, 0, z), q, e.set(k * s, k * (0.8 + rnd() * 0.5) * s, k * s));
         im.setMatrixAt(i, m); im.setColorAt(i, c.copy(pick(TEINTES)));
       }
@@ -4931,6 +4935,7 @@ void main() {
     route.push([C.x, C.z - C.tour], [C.x, C.z - 18.8]);
     lieux.reseau.push(route);
   }
+  lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
   // gerbeur électrique de Marc : transpalette.js) dans la troisième travée, contre le poteau, à côté de la remorque rangée
