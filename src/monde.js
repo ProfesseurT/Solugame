@@ -4888,8 +4888,9 @@ void main() {
       maillages: { decor, plateaux: maillage(PL, true, 'buffet garni'), portable: maillage(PT, false, 'portable de la caisse') } };
   }
   // (la logistique, mission4.js et main.js : mairie, la balise sur la place du bourg, au pied de la rue de la mairie, où le
-  // tracteur s'arrête, sa remorque le long du matériel sorti par le comité des fêtes (materiel : ses tables pliantes, ses
-  // bancs, sa sono, au sol ; agent : l'agent municipal qui attend à côté, sa porte et son chemin jusqu'à elle) ;
+  // tracteur s'arrête, sa remorque le long de la palette préparée par le comité des fêtes (materiel : son milieu au sol, le
+  // sens des fourches, vers la remorque ; ses tables pliantes, ses bancs, sa sono ; le chariot élévateur de la mairie garé
+  // derrière elle, fete.js ; agent : l'agent municipal qui attend à côté, sa porte et son chemin jusqu'à elle) ;
   // chezClemence, la balise de La Table de Clémence, rue de la place (le van s'arrête devant elle, sa porte coulissante de
   // l'autre côté : on en fait le tour) ; plateaux, ses cartons sur le trottoir ; livraison, la balise du retour (le van
   // s'arrête le long du buffet, sur le chemin du portail à la place du van, sa porte coulissante vers lui) ; depot, où l'on
@@ -4905,8 +4906,8 @@ void main() {
     entree: { x: -90.6, z: -35.2 },
     parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, 0], [-86.8, -20.5, 0], [-86.8, -14.5, 0], [-112.4, -52.0, -Math.PI / 2]],
     mairie: { x: 100.4, z: -53.0 },
-    materiel: { x: 91, z: -57.4, h: 0 },
-    agent: { x: 93.7, z: -56.3, h: -2.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
+    materiel: { x: 89.0, z: -56.4, h: 0 },
+    agent: { x: 86.8, z: -57.0, h: 1.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
     chezClemence: { x: 95, z: -28.6 },
     plateaux: { x: 91.35, z: -22.9 },
     livraison: { x: -101, z: -38 },

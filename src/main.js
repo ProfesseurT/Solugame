@@ -20,7 +20,7 @@ import { JOURNEES as JX } from './textes.js';
 import { fusion, C as Cyl, texturePeinte } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, MATERIEL, materielSol, montrerMateriel } from './remorque.js';
+import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
@@ -704,8 +704,9 @@ const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son
 const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
-   Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, le matériel du comité des
-   fêtes sur la place et l'agent municipal qui le charge, voyage par voyage, l'installation dans la cour, meuble par
+   Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
+   fêtes devant la mairie et l'agent municipal qui la pose sur la remorque au chariot élévateur (fete.js : levage ; le
+   lendemain, il la reprend de même), l'installation dans la cour, meuble par
    meuble, avec Marc (fete.js : aussi la cour rangée avant, et le lendemain) ; le jour J, les cartons de plateaux de
    Clémence, chargés dans le van et portés au pied du buffet, le portable du
    bureau porté jusqu'à la table de la caisse, la caisse (l'ordinateur ouvert à la table, debout à la place du vendeur),
@@ -714,17 +715,12 @@ const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, et
 const D4 = monde.decorPortes, P4 = L.portesOuvertes;
 // les lumières de bal de la piste, la nuit de la soirée (piste.js ; la tache ronde des guirlandes allumées)
 const piste = new Piste({ scene, camera, lieux: L, carte: P4.lumieres.mesh.material.map });
-// le matériel du comité des fêtes, au sol sur la place (sa boîte de collision tant qu'il est là ; remorque.js)
-const matSol = materielSol();
-matSol.position.set(P4.materiel.x, relief.sol(P4.materiel.x, P4.materiel.z), P4.materiel.z); matSol.rotation.y = P4.materiel.h; matSol.visible = false;
-matSol.updateMatrix(); matSol.matrixAutoUpdate = false; scene.add(matSol);
 // les cartons de plateaux de Clémence, sur le trottoir devant La Table de Clémence (le jour J, tant qu'on ne les a pas
 // chargés) ; les colonnes du van où ils sont rangés (gestes.js : charger)
 const palClemence = new THREE.Group();
 palClemence.position.set(P4.plateaux.x, relief.sol(P4.plateaux.x, P4.plateaux.z), P4.plateaux.z); palClemence.visible = false; scene.add(palClemence);
 const PILES4 = [-0.28, 0.28].map(z => { const g = pileCartons(3); g.position.set(0, 0.14, z); palClemence.add(g); return g; });
 const colsVan = [];
-let boiteTas = null, tasRendu = false; // (le tas sur la place, sa boîte ; le lendemain, le matériel rendu, jusqu'à ce qu'on s'éloigne)
 // le portable du bureau, fermé, dans les bras ; où il est pris (le bureau du chai) et posé (la table de la caisse)
 const GEO_PORTABLE = compacter(B(0.33, 0.035, 0.24, '#2b2d33', 0, 0.0175, 0));
 const TENIR_PORTABLE = new THREE.Vector3(0, 0.98, 0.3);
@@ -733,7 +729,7 @@ const SUR_BUREAU = new THREE.Vector3(L.bureau.portable.x - 0.1, 0.8, L.bureau.po
 // la grande porte du chai, d'où sort Marc
 const COTE_CAISSE = { x: -80.7, z: -55.3 }, MARC_COTE = { x: -79.0, z: -55.3 }, PORTE_CHAI = { x: -78.4, z: -51.0 };
 // Ce qui se voit d'après l'état de la mission : le décor (et ses boîtes), le buffet garni, le portable posé (ou sur le
-// bureau du chai), les cartons de Clémence, le tas du matériel sur la place
+// bureau du chai), les cartons de Clémence, la palette du matériel et le chariot de la mairie (fete.js : mairie)
 const AVANT4 = ['avant', 'message', 'ciblage', 'campagne', 'courrier', 'relances', 'semaine']; // (avant la veille : le parvis tel qu'en semaine)
 function voirPortes() {
   const Q = portesOuvertes, ici = Q.actif && !Q.range, decor = ici && Q.materiel === 'installe';
@@ -746,12 +742,8 @@ function voirPortes() {
   const pal = ici && (Q.etape === 'traiteur' || Q.etape === 'portable') && Q.plateaux === 'aucun';
   if (pal && !palClemence.visible) for (const g of PILES4) g.visible = true;
   palClemence.visible = pal;
-  const tas = ici && Q.etape === 'materiel' && Q.materiel === 'aucun';
-  if (tas && !boiteTas) { montrerMateriel(mRem, 0, matSol); poserTas(); }
-  else if (!tas && !tasRendu) { if (boiteTas) { col.retirer(boiteTas); boiteTas = null; } montrerMateriel(mRem, mRem.materiel.visible ? MATERIEL.n : 0, matSol, MATERIEL.n); }
+  fete.mairie(ici && Q.etape === 'materiel' && Q.materiel === 'aucun' ? 'veille' : Q.actif && Q.etape === 'lendemain' && Q.materiel === 'demonte' ? 'lendemain' : 'rien');
 }
-// la boîte du tas sur la place (le long de son z : remorque.js, MATERIEL.tas)
-function poserTas() { const S = P4.materiel, T = MATERIEL.tas; if (!boiteTas) boiteTas = col.boiteO(S.x + Math.sin(S.h) * T.cz, S.z + Math.cos(S.h) * T.cz, T.l, T.d, S.h); }
 // Marc range le tracteur et la remorque après l'installation (fete.js) : quand on ne les regarde pas, ou au réveil
 function rangerTracteur(force = false) {
   if (!fete.tracteurARanger || (jeu.auVolant && veh === vTracteur)) return;
@@ -817,20 +809,21 @@ jeu.portesMonde = {
         () => { f.etat = 'dedans'; f.p.m.groupe.visible = false; fete.porteOuverte = false; });
     } : null);
   },
-  // À la mairie : on reste au volant ; l'agent municipal charge le matériel du tas, voyage par voyage (deux tables, trois
-  // bancs, une enceinte... : fete.js), du côté du tas, puis s'écarte et fait signe ; la caméra cadre le tas et la
-  // remorque. fin() : tout est chargé.
-  chargerMateriel(fin) { this.agentVoyages(1, () => { boiteTas && col.retirer(boiteTas); boiteTas = null; fin(); }); },
-  // Le lendemain, à la mairie : l'agent municipal décharge le matériel, voyage par voyage, et le pose en tas sur la place ;
-  // fin() : tout est rendu (le tas reste là jusqu'à ce qu'on s'éloigne)
-  rendre(fin) { tasRendu = true; poserTas(); this.agentVoyages(-1, fin); },
-  agentVoyages(sens, fin) {
-    const v = veh, a = gens4.liste[0], S = P4.materiel;
+  // À la mairie : on reste au volant ; l'agent municipal pose la palette du matériel sur la remorque, au chariot élévateur
+  // de la mairie, d'un seul voyage (fete.js : levage), puis fait signe ; la caméra cadre la palette et sa place sur la
+  // remorque. fin() : tout est chargé. Le lendemain (rendre), il la reprend et la pose au sol devant la mairie (elle y reste,
+  // et le chariot, jusqu'à ce qu'on s'éloigne). levagePossible(sens) : la remorque est-elle arrêtée où le chariot passe ?
+  // (null, ou ce qui ne va pas : remorque.js, poseLevage)
+  chargerMateriel(fin) { this.levage(1, fin); },
+  rendre(fin) { this.levage(-1, fin); },
+  levagePossible(sens) { const r = fete.possible(sens); return r.ok ? null : r.raison; },
+  levage(sens, fin) {
+    const v = veh, a = gens4.liste[0];
     couperMoteur(); ctrl.relacher();
     let fait = false;
-    fete.voyagesAgent(a, sens, () => { fait = true; });
-    gestes.cadrerEntre({ x: S.x, z: S.z }, att.pos, v);
+    const G = fete.levage(a, sens, () => { fait = true; });
     gestes.lancer([{ maj: (dt, t) => { gestes.immobile(dt, t); return fait; } }], fin);
+    gestes.cadre = G.cadre;
   },
   // Dans la cour : on descend du tracteur ; Marc sort du chai ; debut() : à nous, on installe avec lui (fete.js) ; fin() :
   // tout est posé (il range ensuite le tracteur et la remorque, et rentre chez lui)
@@ -855,10 +848,10 @@ jeu.portesMonde = {
     parvis.lendemain('portesApres');
     if (portesOuvertes.materiel === 'rendu') jeu.remorque.ranger();
     else {
-      att.poser(L.remorque.x, L.remorque.z, L.remorque.h); att.vider(); montrerMateriel(mRem, MATERIEL.n);
+      att.poser(L.remorque.x, L.remorque.z, L.remorque.h); att.vider(); placerCharge(mRem, CHARGE_MARC.x, CHARGE_MARC.z, CHARGE_MARC.cote); montrerCharge(mRem.materiel, true);
       this.marcRemorque(); this.agentDehors();
     }
-    tasRendu = false; voirPortes();
+    voirPortes();
   },
   // Chez Clémence : on descend du van, on porte ses deux piles de cartons dans le van, on remonte (gestes.js : charger)
   chargerPlateaux(fin) {
@@ -983,7 +976,8 @@ const chien = new Chien({
 });
 parvis.chien = chien;
 // la veille et le lendemain des portes ouvertes, côté monde (fete.js) : la cour rangée, l'installation, le matériel rendu
-const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, matSol, marc: () => gens3.liste[2], agent: () => gens4.liste[0] });
+const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0],
+  accel: () => (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1) });
 const etqCaresser = hud.action('Caresser le chien'); ETQ_ACTION.push(etqCaresser);
 for (const v of voitures) v.cri = hud.etiquette('Tût tût !', 'bulle');
 // le village du château qui vit (village.js) : ses terrasses, ses touristes, ses deux voitures qui montent et
@@ -1379,6 +1373,7 @@ function sousVehicule(e, p) {
 // les véhicules du joueur, même garés, sont des obstacles : on repousse un cercle (x, z, r) hors de leurs deux cercles
 // (appelé pour chaque passant à chaque image : un véhicule loin du cercle est écarté avant tout calcul d'angle)
 function horsDesVehicules(p, r) {
+  fete.pousser(p, r); // (le chariot de la mairie, pendant son voyage)
   for (let i = 0; i < VEHICULES.length; i++) {
     const e = VEHICULES[i].p, lim = 2.4 + e.d.r + r;
     if (Math.abs(p.x - e.pos.x) > lim || Math.abs(p.z - e.pos.z) > lim) continue;
@@ -1623,12 +1618,8 @@ function bourg(dtm, ego) {
   if (isoles) return; // (chez Solumatic, le bourg attend ; seuls l'œnologue, l'étiqueteur et Marc continuent : la mission 3)
   // l'agent municipal (mission 4) : seulement pendant la mission ; il charge plus vite quand on accélère la scène
   if (portesOuvertes.actif) gens4.maj(dtm * (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1), temps, ego, jeu.auVolant);
-  // la cour rangée, l'installation, le matériel rendu (fete.js) ; le tracteur rangé après l'installation ; le tas rendu,
-  // rentré à la mairie quand on s'est éloigné
-  if (portesOuvertes.actif || fete.etat !== 'normal') {
-    fete.maj(dtm, temps); rangerTracteur();
-    if (tasRendu && !portesOuvertes.occupe && Math.hypot(ego.x - P4.materiel.x, ego.z - P4.materiel.z) > 80) { tasRendu = false; voirPortes(); }
-  }
+  // la cour rangée, l'installation, le chariot de la mairie (fete.js) ; le tracteur rangé après l'installation
+  if (portesOuvertes.actif || fete.etat !== 'normal') { fete.maj(dtm, temps); rangerTracteur(); }
   PARVIS_C.t = temps; PARVIS_C.minutes = jeu.minutes; PARVIS_C.ego = ego; PARVIS_C.aPied = !jeu.auVolant; PARVIS_C.danger = danger;
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
@@ -1817,10 +1808,11 @@ function dormir() {
           if (reveil4 === 'veille') jeu.portesMonde.veille();
           else if (reveil4 === 'jourJ' || reveil4 === 'reprise') preparerJourJ();
           else if (reveil4 === 'lendemain') jeu.portesMonde.lendemain();
-          // (le matériel rendu, la remorque encore attelée : rangée pendant la nuit, le tracteur aussi ; le tas rentré)
-          if (portesOuvertes.range && portesOuvertes.materiel === 'rendu' && reveil4 !== 'lendemain') { if (att.attelee) att.deteler(); jeu.remorque.ranger(); vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h); tasRendu = false; }
+          // (le matériel rendu, la remorque encore attelée : rangée pendant la nuit, le tracteur aussi ; la palette et le
+          // chariot de la mairie rentrés)
+          if (portesOuvertes.range && portesOuvertes.materiel === 'rendu' && reveil4 !== 'lendemain') { if (att.attelee) att.deteler(); jeu.remorque.ranger(); vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h); }
           rangerTracteur(true);
-          voirPortes();
+          fete.apresMairie = false; voirPortes();
         }
         // les professionnels, à 7 h : ceux qui étaient rentrés pour la nuit ressortent (clients.js : reveil)
         clients.reveil(); gens3.reveil(); gens4.reveil();
@@ -2382,7 +2374,7 @@ window.CL = {
   // l'habillage fait d'un coup (essais) : on rentre dormir, la mission 4 (les portes ouvertes) commence au réveil
   // (le soir du jeudi 10 décembre au plus tôt, comme après une mission 3 jouée : le réveil, le vendredi 11 ; les portes ouvertes, le samedi 19)
   versMission4() { habillage.etape = 'dodo'; jeu.minutes = Math.max(jeu.minutes, 2 * 1440 + 18 * 60); horloge(0); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },
-  gens4, matSol, get colsVan() { return colsVan; }, PILES4, fete, // (la mission 4 : l'agent municipal, le tas du matériel, les plateaux ; la cour : fete.js)
+  gens4, get colsVan() { return colsVan; }, PILES4, fete, // (la mission 4 : l'agent municipal, les plateaux ; la cour, le chariot de la mairie : fete.js)
   get voitureProche() { return voitureProche(); },
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
   get veloProche() { return veloProche(); }, prendreVelo, velosJ: VELOS_J, gares: GARES,

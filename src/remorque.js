@@ -88,28 +88,28 @@ function ombrePalox(m) {
 
 /* ---------------------------------------------------------------- le matériel du comité des fêtes (mission 4)
    Les portes ouvertes (Teddy, 28/11/2026 : « avec le tracteur aller chercher du matériel genre des tables, de la sono » ;
-   « Gilles à la mairie charge le matériel pièce par pièce ») : seize pièces, chacune son morceau (Plages, modeles.js) :
-   six tables pliantes (plateau de bois, pieds repliés), six bancs, la sono (deux enceintes debout, la caisse de la table
-   de mixage et les pieds repliés des enceintes, le bac des nappes et l'enrouleur de câble). L'agent municipal les porte
-   par voyages (MATERIEL.voyages : deux tables, trois bancs, une enceinte, la caisse...). Repère d'une pièce : origine au
-   sol sous son milieu, le long de x (en travers de la remorque, en travers des bras de qui la porte). Sur le plateau, les
-   tables en trois piles de deux, les bancs en deux piles de trois, la sono au bout (MATERIEL.rem : x, y, z de chaque
-   pièce) ; au sol, sur la place, le tas (MATERIEL.sol : dans le repère du tas, la première pile du côté de la remorque,
-   vers +z ; empilé à l'envers : le dessus du tas part le premier, et revient le dernier). Pas d'appel de dessin de plus :
-   une pièce cachée l'est par ses indices (voirPiece). */
+   29/11/2026 : « le chargement à la mairie et le déchargement, ça se fait en une fois avec un fenwick de la mairie direct
+   dans la remorque, on sort pas du tracteur. pareil au retour ») : le comité des fêtes a tout préparé sur une seule charge,
+   une palette longue de 2,6 m sur 1,2 (le sens des fourches), que le chariot élévateur de la mairie pose sur la remorque
+   d'un seul voyage (Levage, plus bas). Dix-huit morceaux (Plages, modeles.js) : six tables pliantes (plateau de bois, pieds
+   repliés) en une pile, six bancs en une autre, la sono (deux enceintes debout ; la caisse de transport, la table de
+   mixage et les pieds des enceintes dedans ; posés sur elle, le bac des nappes et l'enrouleur de câble), les deux sangles
+   (16), la palette (17). Les pièces quittent la remorque une à une à l'installation (fete.js : par le dessus des piles ;
+   le bac avant la caisse qui le porte), les sangles d'abord ; la palette reste. Repère d'une pièce : origine au sol sous
+   son milieu, les tables et les bancs le long de x. Repère de la palette : origine au sol sous son milieu, x le long
+   (2,6 m), z le sens des fourches (1,2 m), le dessus du plancher à PAL.h. Pas d'appel de dessin de plus : une pièce cachée
+   l'est par ses indices (voirPiece). */
 const H_TABLE = 0.065, H_BANC = 0.075;
-const REM_M = [[0, 0, -2.55], [0, H_TABLE, -2.55], [0, 0, -1.7], [0, H_TABLE, -1.7], [0, 0, -0.85], [0, H_TABLE, -0.85],
-  [0, 0, 0.0], [0, H_BANC, 0.0], [0, 2 * H_BANC, 0.0], [0, 0, 0.4], [0, H_BANC, 0.4], [0, 2 * H_BANC, 0.4],
-  [-0.55, 0, 1.35], [0.55, 0, 1.35], [0, 0, 2.0], [0, 0, 2.55]];
-const SOL_M = [[0, H_TABLE, 1.6], [0, 0, 1.6], [0, H_TABLE, 0.8], [0, 0, 0.8], [0, H_TABLE, 0.0], [0, 0, 0.0],
-  [0, 2 * H_BANC, -0.55], [0, H_BANC, -0.55], [0, 0, -0.55], [0, 2 * H_BANC, -0.9], [0, H_BANC, -0.9], [0, 0, -0.9],
-  [-0.55, 0, -1.4], [0.55, 0, -1.4], [-0.5, 0, -1.95], [0.45, 0, -1.95]];
-export const MATERIEL = { n: 16, rem: REM_M, sol: SOL_M,
-  // les voyages de l'agent municipal, dans l'ordre du chargement (au déchargement, à l'envers)
-  voyages: [[0, 1], [2, 3], [4, 5], [6, 7, 8], [9, 10, 11], [12], [13], [14, 15]],
-  tas: { cz: -0.14, d: 4.3, l: 2.1 } }; // (la boîte du tas sur la place : son milieu, sa longueur le long de son z, sa largeur)
+// la palette : longueur (x), profondeur (z), le dessus de son plancher, la hauteur de ses patins (le dessus des fourches,
+// dessous le plancher)
+const PAL = { l: 2.6, p: 1.2, h: 0.125, patin: 0.1 };
+// les pièces sur la palette (x, y au-dessus du plancher, z) : les tables du côté du chariot, les bancs derrière, la sono au
+// bout ; le bac sur la caisse de transport
+const CHARGE = [...[0, 1, 2, 3, 4, 5].map(k => [-0.4, k * H_TABLE, -0.2]), ...[0, 1, 2, 3, 4, 5].map(k => [-0.4, k * H_BANC, 0.38]),
+  [0.72, 0, -0.36], [0.72, 0, 0.07], [1.1, 0, 0], [1.1, 0.3, -0.22], [0, 0, 0], [0, 0, 0]];
+export const MATERIEL = { n: 16, SANGLES: 16, PALETTE: 17, PAL, CHARGE };
 
-const BOIS_M = '#9a7b55', BANC_M = '#8d7c66', FER_M = '#3b3d44';
+const BOIS_M = '#9a7b55', BANC_M = '#8d7c66', FER_M = '#3b3d44', SANGLE = '#e07a2a', PAL_C = ['#b8935f', '#a9844f', '#c09a66'];
 function pieceMateriel(k) {
   const L = [];
   if (k < 6) { // une table pliante
@@ -120,46 +120,59 @@ function pieceMateriel(k) {
     L.push(bois(B(1.8, 0.045, 0.3, BANC_M, 0, 0.0225, 0), BANC_M), B(1.4, 0.02, 0.03, FER_M, 0, 0.055, 0));
   } else if (k < 14) { // une enceinte debout : la grille grise devant, le haut-parleur et le tweeter, la poignée dessus
     L.push(B(0.4, 0.76, 0.34, '#1e1e22', 0, 0.38, 0), B(0.34, 0.66, 0.012, '#5a5d64', 0, 0.39, 0.176), C(0.13, 0.13, 0.014, 12, '#2a2b30', 0, 0.3, 0.186, 'z'), C(0.05, 0.05, 0.014, 8, '#2a2b30', 0, 0.6, 0.186, 'z'), B(0.16, 0.03, 0.05, FER_M, 0, 0.775, 0));
-  } else if (k === 14) { // la caisse de la table de mixage ; les pieds des enceintes, repliés, couchés devant
-    L.push(B(0.56, 0.32, 0.42, '#2b2d33', 0, 0.16, 0.05), B(0.58, 0.03, 0.44, '#9a9da3', 0, 0.335, 0.05));
-    for (const sz of [-0.24, -0.3]) L.push(C(0.03, 0.03, 1.2, 6, FER_M, 0, 0.03, sz, 'x'));
-  } else { // le bac des nappes, l'enrouleur de câble posé à côté
-    L.push(peint(B(0.5, 0.3, 0.38, '#3b6ea5', -0.2, 0.15, 0), '#3b6ea5'), B(0.46, 0.04, 0.34, '#f4f1ea', -0.2, 0.31, 0));
-    L.push(C(0.13, 0.13, 0.12, 10, '#c0392b', 0.45, 0.13, 0, 'z'), C(0.06, 0.06, 0.13, 8, '#1e1e22', 0.45, 0.13, 0, 'z'));
+  } else if (k === 14) { // la caisse de transport de la sono (la table de mixage, les pieds des enceintes) : noire, cornières
+    // d'aluminium, deux poignées, deux fermoirs
+    L.push(B(0.32, 0.3, 1.1, '#26272c', 0, 0.15, 0));
+    for (const sx of [-1, 1]) for (const sy of [0.012, 0.288]) L.push(B(0.02, 0.024, 1.11, '#a3a8af', sx * 0.155, sy, 0));
+    for (const sz of [-1, 1]) for (const sy of [0.012, 0.288]) L.push(B(0.33, 0.024, 0.02, '#a3a8af', 0, sy, sz * 0.545));
+    for (const sz of [-0.3, 0.3]) L.push(B(0.03, 0.03, 0.14, FER_M, 0.168, 0.2, sz), B(0.012, 0.05, 0.05, '#c9ccd1', 0.163, 0.24, sz * 1.55));
+  } else if (k === 15) { // le bac des nappes, l'enrouleur de câble couché à côté (sur la caisse de transport)
+    L.push(peint(B(0.3, 0.26, 0.42, '#3b6ea5', 0, 0.13, 0), '#3b6ea5'), B(0.27, 0.04, 0.38, '#f4f1ea', 0, 0.27, 0));
+    L.push(C(0.12, 0.12, 0.11, 10, '#c0392b', 0, 0.12, 0.38, 'x'), C(0.055, 0.055, 0.12, 8, '#1e1e22', 0, 0.12, 0.38, 'x'));
+  } else if (k === MATERIEL.SANGLES) { // deux sangles orange par-dessus les tables et les bancs, leur cliquet
+    for (const x of [-1.05, 0.25]) {
+      const t = CHARGE[5][1] + H_TABLE + 0.004, b = CHARGE[11][1] + H_BANC + 0.004, z0 = -0.2 - 0.38, z1 = 0.38 + 0.155, zm = 0.205;
+      L.push(B(0.05, t, 0.008, SANGLE, x, t / 2, z0), B(0.05, 0.008, zm - z0, SANGLE, x, t, (z0 + zm) / 2), B(0.05, b - t, 0.008, SANGLE, x, (t + b) / 2, zm),
+        B(0.05, 0.008, z1 - zm, SANGLE, x, b, (zm + z1) / 2), B(0.05, b, 0.008, SANGLE, x, b / 2, z1), B(0.07, 0.09, 0.03, '#9a9da3', x, t * 0.55, z0 - 0.015));
+    }
+  } else { // la palette : cinq patins dans le sens des fourches, le plancher de planches en travers
+    for (const x of [-1.25, -0.62, 0, 0.62, 1.25]) L.push(bois(B(0.1, PAL.patin, PAL.p, PAL_C[1], x, PAL.patin / 2, 0), PAL_C[1]));
+    for (let i = 0; i < 7; i++) { const c = PAL_C[i % 3]; L.push(bois(B(PAL.l, PAL.h - PAL.patin, 0.13, c, 0, (PAL.h + PAL.patin) / 2, -0.535 + i * 0.1783), c)); }
   }
   return L;
 }
-// les seize pièces fusionnées (sol : la disposition du tas sur la place), un morceau chacune ; toutes cachées au départ
-function geoMateriel(sol) {
-  const P = sol ? SOL_M : REM_M, L = [];
-  for (let k = 0; k < MATERIEL.n; k++) L.push(pieceMateriel(k).map(g => g.translate(P[k][0], P[k][1], P[k][2])));
+// la charge entière (la palette et tout ce qu'elle porte), un morceau par pièce ; toutes cachées au départ
+function geoCharge() {
+  const L = [];
+  for (let k = 0; k < CHARGE.length; k++) { const [x, y, z] = CHARGE[k], dy = k === MATERIEL.PALETTE ? 0 : PAL.h + y; L.push(pieceMateriel(k).map(g => g.translate(x, dy, z))); }
   const { geo, offs } = geoPlages(L);
   return { g: geo, plages: new Plages(geo, offs, false) };
 }
-// le tas sur la place (un maillage, à poser)
-export function materielSol() {
-  const { g, plages } = geoMateriel(true), m = new THREE.Mesh(g, MAT);
-  m.castShadow = true; m.receiveShadow = true; m.name = 'matériel du comité des fêtes'; m.userData.plages = plages; m.visible = false;
-  return m;
+// La charge seule (au sol devant la mairie, sur les fourches du chariot) : deux maillages d'une même géométrie, tout
+// montré ; origine au sol sous le milieu de la palette, les fourches le long de z
+export function charges() {
+  const { g, plages } = geoCharge();
+  plages.tout(true);
+  return [0, 1].map(i => { const m = new THREE.Mesh(g, MAT); m.castShadow = true; m.receiveShadow = true; m.visible = false; m.name = i ? 'palette portée' : 'palette du comité des fêtes'; return m; });
 }
-// les pièces ks (un voyage) dans les bras : leur géométrie, la pile telle qu'elle est sur la remorque, son milieu à
-// l'origine, son dessous au sol
-export function pieceSeule(ks) {
-  ks = [].concat(ks);
-  const c = milieuVoyage(ks, false);
-  return compacter(fusion(ks.flatMap(k => pieceMateriel(k).map(g => g.translate(REM_M[k][0] - c.x, REM_M[k][1] - c.y, REM_M[k][2] - c.z)))));
-}
-// le milieu d'un voyage (ses pièces), le dessous de la pile : sur la remorque, ou au sol (dans le repère du tas)
-export function milieuVoyage(ks, sol) {
-  const P = sol ? SOL_M : REM_M, n = ks.length;
-  return { x: ks.reduce((s, k) => s + P[k][0], 0) / n, y: Math.min(...ks.map(k => P[k][1])), z: ks.reduce((s, k) => s + P[k][2], 0) / n };
-}
-// une pièce montrée ou cachée (m : le matériel de la remorque, ou le tas) ; le maillage n'est dessiné que s'il montre
-// quelque chose
+// une pièce seule (dans les bras), son milieu à l'origine, son dessous au sol
+export function pieceSeule(ks) { return compacter(fusion([].concat(ks).flatMap(k => pieceMateriel(k)))); }
+// une pièce montrée ou cachée (m : la charge de la remorque) ; le maillage n'est dessiné que s'il montre quelque chose
 export function voirPiece(m, k, vu) { const P = m.userData.plages; P.voir(k, vu); m.visible = P.nVu > 0; }
-// les pièces 0 à k-1 sur la remorque R ; au sol (le tas sol, s'il est donné), de kS à la fin
-export function montrerMateriel(R, k, sol = null, kS = k) {
-  for (let j = 0; j < MATERIEL.n; j++) { voirPiece(R.materiel, j, j < k); if (sol) voirPiece(sol, j, j >= kS); }
+// la charge de la remorque, montrée tout entière, ou cachée
+export function montrerCharge(m, vu) { m.userData.plages.tout(vu); m.visible = vu; }
+// Où est la palette sur la remorque R (repère de la remorque) : son milieu (x, z), le côté d'où viennent les fourches
+// (cote : 1 la gauche, +x ; -1 la droite)
+export function placerCharge(R, x, z, cote) {
+  const m = R.materiel, a = -cote * Math.PI / 2;
+  m.position.set(x, REMORQUE.BY, z); m.rotation.set(0, a, 0); m.updateMatrix();
+  m.userData.pose = { x, z, cote, co: Math.cos(a), si: Math.sin(a) };
+}
+// la pièce k sur la remorque R (repère de la remorque ; y : au-dessus du plateau, son dessous) ; rempli dans out
+export function surRemorque(R, k, out) {
+  const P = R.materiel.userData.pose, [x, y, z] = CHARGE[k];
+  out.x = P.x + x * P.co + z * P.si; out.y = (k === MATERIEL.PALETTE ? 0 : PAL.h + y); out.z = P.z - x * P.si + z * P.co;
+  return out;
 }
 
 // deux roues d'un essieu (géométries de roue(), centrées) fusionnées en une, à ± voie
@@ -269,16 +282,19 @@ export function remorque() {
   REMORQUE.PZ.forEach((z, k) => palox.setMatrixAt(k, M4.makeTranslation(0, BY, z)));
   palox.computeBoundingSphere();
   groupe.add(palox);
-  // le matériel du comité des fêtes (mission 4), caché tant qu'il n'est pas chargé (montrerMateriel)
-  const mt = geoMateriel(false), materiel = new THREE.Mesh(mt.g, MAT);
-  materiel.position.y = BY; fixe(materiel); materiel.castShadow = true; materiel.receiveShadow = true; materiel.visible = false; materiel.name = 'matériel';
+  // le matériel du comité des fêtes sur sa palette (mission 4), caché tant qu'il n'est pas chargé (montrerCharge), à sa
+  // place sur le plateau (placerCharge)
+  const mt = geoCharge(), materiel = new THREE.Mesh(mt.g, MAT);
+  fixe(materiel); materiel.castShadow = true; materiel.receiveShadow = true; materiel.visible = false; materiel.name = 'matériel';
   materiel.userData.plages = mt.plages;
   groupe.add(materiel);
-  return {
+  const R = {
     groupe, corps, roues, bequille, goupille, ridelles, feux, palox, materiel,
     // emprise au sol (repère de la remorque) : ce que le personnage contourne, attelée (gestes.js : contourner)
     dims: { emprise: [[-W / 2 - 0.05, W / 2 + 0.05, Z0 - 0.15, Z1 + 0.1], [-0.3, 0.3, Z1, RZ + 0.1]] },
   };
+  placerCharge(R, CHARGE_MARC.x, CHARGE_MARC.z, CHARGE_MARC.cote);
+  return R;
 }
 
 /* ---------------------------------------------------------------- la remorque, posée ou attelée
@@ -468,13 +484,13 @@ export class Attelage {
   // les palox remis sur la remorque (une partie qui repart de zéro ; ou, la nuit, rechargés à l'imprimerie)
   recharger() {
     for (let k = 0; k < 6; k++) montrerPalox(this.r, k, true);
-    montrerMateriel(this.r, 0);
+    montrerCharge(this.r.materiel, false);
     this.ridelleK[0] = this.ridelleK[1] = 0;
   }
   // vide (rangée sous le hangar, hors de la mission 3 ; ni palox ni matériel du comité des fêtes)
   vider() {
     for (let k = 0; k < 6; k++) montrerPalox(this.r, k, false);
-    montrerMateriel(this.r, 0);
+    montrerCharge(this.r.materiel, false);
     this.ridelleK[0] = this.ridelleK[1] = 0;
   }
 }
@@ -626,9 +642,9 @@ export function etapesDeteler(G, v, att, o) {
    volant ; le mât à deux étages (le second monte quand les fourches passent 1,2 m), ses vérins d'inclinaison et de
    levée, ses chaînes ; le tablier, son dosseret et deux fourches ; roues motrices à l'avant, directrices à l'arrière. */
 const CHARIOT = { FZ: 1.74, assise: 1.04, plancher: 0.74 }; // FZ : le milieu des fourches (repère du chariot)
-export function chariot() {
+export function chariot(couleur = '#e0b13a') {
   const groupe = new THREE.Group(), caisse = new THREE.Group(); groupe.add(caisse);
-  const JAUNE = '#e0b13a', CONTRE = '#3a3c42', MAT_C = '#3b3d44', at = new Atelier(), L = [], j = g => peint(g, JAUNE);
+  const JAUNE = couleur, CONTRE = '#3a3c42', MAT_C = '#3b3d44', at = new Atelier(), L = [], j = g => peint(g, JAUNE);
   // châssis, capot, garde-boue ; le contrepoids, arrondi en haut, et la bouteille de gaz couchée dessus
   L.push(B(0.64, 0.34, 1.9, FONCE, 0, 0.34, -0.15));
   L.push(j(B(1.1, 0.16, 1.25, JAUNE, 0, 0.66, 0.05)), j(B(0.82, 0.26, 0.75, JAUNE, 0, 0.87, -0.42)));
@@ -745,11 +761,12 @@ export function asseoir(p, ch) {
   p.assis = true; p.poste = ch.poste; p.volant = 0; p.porte = null; p.v = 0; p.transition = null; p.salut = false; p.regard = null;
   p.pos.set(ch.groupe.position.x, 0, ch.groupe.position.z);
 }
-export function descendre(p, ch, scene) {
+// (cote : -1, du côté droit)
+export function descendre(p, ch, scene, cote = 1) {
   const g = ch.groupe, h = g.rotation.y;
   scene.add(p.m.groupe);
   p.assis = false; p.poste = null; p.volant = undefined;
-  p.placer(g.position.x + Math.cos(h) * 1.0, g.position.z - Math.sin(h) * 1.0, h + Math.PI / 2);
+  p.placer(g.position.x + Math.cos(h) * cote, g.position.z - Math.sin(h) * cote, h + cote * Math.PI / 2);
 }
 
 /* ---------------------------------------------------------------- le déchargement
@@ -763,13 +780,79 @@ export function descendre(p, ch, scene) {
    (le milieu du palox au sol, h : le cap du chariot qui le pose) } ; conducteur : un Pieton assis au volant (asseoir),
    ou null ; col, scene ; vite : vitesse de la scène. */
 const V3 = new THREE.Vector3();
-export class Dechargement {
+// Une manœuvre de chariot (ou de transpalette) : des étapes jouées l'une après l'autre (route : le long d'un chemin, en
+// marche avant ou arrière ; fourches : à une hauteur ; gyro ; et celles de chaque manœuvre : etape) ; le chariot posé à
+// chaque image, son conducteur avec lui. P : sa pose de départ (x, z, h). Le déchargement des palox (mission 3) et le
+// chariot de la mairie (mission 4) en sont deux.
+class Manoeuvre {
+  constructor(ch, P, conducteur, vite) {
+    this.ch = ch; this.p = conducteur; this.vite = vite;
+    this.x = P.x; this.z = P.z; this.h = P.h; this.y = 0.08; this.braq = 0; this.rotAv = 0; this.rotAr = 0;
+    this.i = 0; this.T = 0; this.fini = false; this.fait = 0; this.duree = 1; this.etapes = [];
+  }
+  get avancement() { return this.fini ? 1 : Math.min(1, this.fait / this.duree); }
+  // le chariot à sa pose (x, z, h), ses roues, son volant, ses fourches ; le conducteur avec lui
+  placer(dt = 0, t = 0) {
+    const ch = this.ch;
+    ch.groupe.position.set(this.x, sol(this.x, this.z), this.z); ch.groupe.rotation.y = this.h; // (sur la dalle : relief.js)
+    lever(ch, this.y);
+    for (const m of ch.rouesAv) m.rotation.x = this.rotAv;
+    for (const m of ch.rouesAr) m.rotation.x = this.rotAr;
+    for (const g of ch.pivots) g.rotation.y = this.braq;
+    ch.volant.rotation.y = -this.braq * 4;
+    if (ch.gyro.visible) ch.gyro.rotation.y += dt * 8;
+    // le conducteur (assis, enfant du chariot) : animé seulement quand le chariot se voit (voirChariot)
+    const p = this.p;
+    if (p && ch.groupe.visible) { p.pos.set(this.x, 0, this.z); p.volant = -this.braq * 3; p.sync(dt, t); }
+  }
+  maj(dt, t) {
+    if (this.fini) return;
+    dt *= this.vite;
+    const e = this.etapes[this.i];
+    if (!e) { this.fin(); return; }
+    this.T += dt;
+    const u = e.duree ? Math.min(1, this.T / e.duree) : 1;
+    if (e.t === 'route') this.rouler(e, u, dt);
+    else if (e.t === 'fourches') { if (e.y0 === undefined) e.y0 = this.y; this.y = mix(e.y0, e.y, lisse(u)); }
+    else if (e.t === 'gyro') this.ch.gyro.visible = e.on;
+    else this.etape(e, u);
+    this.placer(dt, t);
+    if (u >= 1) { this.fait += e.duree || 0; this.i++; this.T = 0; if (e.t === 'fourches') e.y0 = undefined; }
+  }
+  // une étape propre à la manœuvre (e.t), à l'avancement u
+  etape() {}
+  // le long du chemin (départ et arrivée en douceur) ; cap : la tangente (marche arrière : à l'opposé) ; les roues
+  // arrière braquent d'après la courbure
+  rouler(e, u, dt) {
+    const pts = e.pts, n = pts.length;
+    if (!e.cum) { e.cum = [0]; for (let i = 1; i < n; i++) e.cum.push(e.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+    const cum = e.cum, Lt = cum[n - 1], s = lisse(u) * Lt;
+    let i = 1; while (i < n - 1 && cum[i] < s) i++;
+    const a = pts[i - 1], b = pts[i], f = (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+    const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+    const ds = Math.hypot(x - this.x, z - this.z);
+    if (Lt > 1e-3 && (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 > 1e-8) {
+      const h = Math.atan2(b[0] - a[0], b[1] - a[1]) + (e.recul ? Math.PI : 0), dh = angle(h - this.h);
+      this.braq = ds > 1e-4 ? borne(-Math.atan(1.34 * dh / ds) * (e.recul ? -1 : 1), -0.9, 0.9) : this.braq;
+      this.h = angle(this.h + dh);
+    }
+    const sg = e.recul ? -1 : 1;
+    this.rotAv += sg * ds / 0.3; this.rotAr += sg * ds / 0.22;
+    this.x = x; this.z = z;
+    if (u >= 1) this.braq *= 0.5;
+  }
+  // tout de suite à la fin
+  finir() {
+    while (!this.fini) { const e = this.etapes[this.i]; if (!e) { this.fin(); break; } this.T = e.duree || 0; this.maj(e.duree ? e.duree / this.vite : 0, 0); }
+  }
+  fin() { this.fini = true; this.ch.gyro.visible = false; }
+}
+export class Dechargement extends Manoeuvre {
   // L : la pose de départ du chariot (L.chariot), les places (L.stock) ; à l'imprimerie, la porte du hangar (L.porte) ; au
   // chai du domaine (L.chai : Marc et le transpalette, mission 3), l'autre manœuvre ; habille : les palox habillés
   constructor({ ch, att, L, conducteur = null, col, scene, vite = 1, habille = false }) {
-    this.ch = ch; this.att = att; this.p = conducteur; this.col = col; this.scene = scene; this.vite = vite;
-    this.x = L.chariot.x; this.z = L.chariot.z; this.h = L.chariot.h; this.y = 0.08; this.braq = 0; this.rotAv = 0; this.rotAr = 0;
-    this.i = 0; this.T = 0; this.fini = false; this.rel = 0;
+    super(ch, L.chariot, conducteur, vite);
+    this.att = att; this.col = col; this.scene = scene; this.rel = 0;
     this.boites = []; // les palox posés au sol, boîtes du décor (gardées : on pourra les retirer)
     // le palox sur les fourches (un maillage, rattaché au tablier) ; ceux posés dans le hangar (instances, un appel)
     this.porte = ombrePalox(new THREE.Mesh(geoPalox(habille), MAT)); this.porte.castShadow = true; this.porte.visible = false; ch.tablier.add(this.porte);
@@ -853,57 +936,10 @@ export class Dechargement {
     this.placer();
     if (this.ch.boite) { col.retirer(this.ch.boite); this.ch.boite = null; }
   }
-  get avancement() { return this.fini ? 1 : Math.min(1, this.fait / this.duree); }
-  // le chariot à sa pose (x, z, h), ses roues, son volant, ses fourches ; le conducteur avec lui
-  placer(dt = 0, t = 0) {
-    const ch = this.ch;
-    ch.groupe.position.set(this.x, sol(this.x, this.z), this.z); ch.groupe.rotation.y = this.h; // (sur la dalle : relief.js)
-    lever(ch, this.y);
-    for (const m of ch.rouesAv) m.rotation.x = this.rotAv;
-    for (const m of ch.rouesAr) m.rotation.x = this.rotAr;
-    for (const g of ch.pivots) g.rotation.y = this.braq;
-    ch.volant.rotation.y = -this.braq * 4;
-    if (ch.gyro.visible) ch.gyro.rotation.y += dt * 8;
-    // le conducteur (assis, enfant du chariot) : animé seulement quand le chariot se voit (voirChariot)
-    const p = this.p;
-    if (p && ch.groupe.visible) { p.pos.set(this.x, 0, this.z); p.volant = -this.braq * 3; p.sync(dt, t); }
-  }
-  maj(dt, t) {
-    if (this.fini) return;
-    dt *= this.vite;
-    const e = this.etapes[this.i];
-    if (!e) { this.fin(); return; }
-    this.T += dt;
-    const u = e.duree ? Math.min(1, this.T / e.duree) : 1;
-    if (e.t === 'route') this.rouler(e, u, dt);
-    else if (e.t === 'fourches') { if (e.y0 === undefined) e.y0 = this.y; this.y = mix(e.y0, e.y, lisse(u)); }
-    else if (e.t === 'ridelle') this.att.ridelleK[e.cote > 0 ? 0 : 1] = lisse(u);
-    else if (e.t === 'gyro') this.ch.gyro.visible = e.on;
+  etape(e, u) {
+    if (e.t === 'ridelle') { this.att.ridelleK[e.cote > 0 ? 0 : 1] = lisse(u); this.att.sync(0); }
     else if (e.t === 'prendre') this.prendre(e.k);
     else if (e.t === 'poser') this.poser(e.k, e.S);
-    if (e.t === 'ridelle') this.att.sync(0);
-    this.placer(dt, t);
-    if (u >= 1) { this.fait += e.duree || 0; this.i++; this.T = 0; if (e.t === 'fourches') e.y0 = undefined; }
-  }
-  // le long du chemin (départ et arrivée en douceur) ; cap : la tangente (marche arrière : à l'opposé) ; les roues
-  // arrière braquent d'après la courbure
-  rouler(e, u, dt) {
-    const pts = e.pts, n = pts.length;
-    if (!e.cum) { e.cum = [0]; for (let i = 1; i < n; i++) e.cum.push(e.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
-    const cum = e.cum, Lt = cum[n - 1], s = lisse(u) * Lt;
-    let i = 1; while (i < n - 1 && cum[i] < s) i++;
-    const a = pts[i - 1], b = pts[i], f = (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
-    const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
-    const ds = Math.hypot(x - this.x, z - this.z);
-    if (Lt > 1e-3 && (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 > 1e-8) {
-      const h = Math.atan2(b[0] - a[0], b[1] - a[1]) + (e.recul ? Math.PI : 0), dh = angle(h - this.h);
-      this.braq = ds > 1e-4 ? borne(-Math.atan(1.34 * dh / ds) * (e.recul ? -1 : 1), -0.9, 0.9) : this.braq;
-      this.h = angle(this.h + dh);
-    }
-    const sg = e.recul ? -1 : 1;
-    this.rotAv += sg * ds / 0.3; this.rotAr += sg * ds / 0.22;
-    this.x = x; this.z = z;
-    if (u >= 1) this.braq *= 0.5;
   }
   // le palox k passe sur les fourches : il quitte la remorque, celui du tablier (au milieu des fourches, son plancher sur
   // elles) le remplace ; il garde son cap par rapport au chariot
@@ -920,10 +956,6 @@ export class Dechargement {
     if (S.y < 0.1) this.boites.push(this.col.boiteO(S.x, S.z, PALOX.w + 0.05, PALOX.l + 0.05, S.h + this.rel));
     this.porte.visible = false;
   }
-  // tout de suite à la fin : les palox à leurs places, le chariot à sa dernière pose, fourches basses
-  finir() {
-    while (!this.fini) { const e = this.etapes[this.i]; if (!e) { this.fin(); break; } this.T = e.duree || 0; this.maj(e.duree ? e.duree / this.vite : 0, 0); }
-  }
   // la nuit (mission 3) : les palox habillés sont repartis sur la remorque ; le hangar est vide
   vider() {
     this.stock.count = 0;
@@ -936,6 +968,169 @@ export class Dechargement {
     this.ch.boite = this.col.boiteO(g.position.x + Math.sin(this.h) * 0.25, g.position.z + Math.cos(this.h) * 0.25, 1.2, 3.1, this.h);
   }
 }
+/* ---------------------------------------------------------------- le chariot de la mairie (mission 4)
+   Teddy, 29/11/2026 : « le chargement à la mairie et le déchargement, ça se fait en une fois avec un fenwick de la mairie
+   direct dans la remorque, on sort pas du tracteur. pareil au retour ». La palette du comité des fêtes (au sol devant la
+   mairie : S, son milieu et le sens des fourches) et la remorque attelée, arrêtée à côté : le chariot part de sa place
+   (derrière la palette, tourné vers elle), glisse ses fourches dessous, la lève, va jusqu'au flanc de la remorque (la
+   ridelle de ce côté rabattue par l'agent municipal), la monte au-dessus du plateau, avance, la pose, recule et revient à
+   sa place (sens 1) ; ou l'inverse (sens -1 : il la reprend sur la remorque et la pose au sol). Un seul voyage, une courbe
+   douce de l'un à l'autre (l'écart entre la palette et sa place sur la remorque se rattrape en route). Sur le plateau, le
+   bord de la palette au bord du plateau, du côté du chariot (le mât et les roues restent dehors), en face de la palette
+   au sol (sens 1), ou là où elle est (sens -1). poseLevage dit si c'est possible d'où la remorque s'est arrêtée. */
+// CP : le milieu de la palette portée (repère du chariot : devant les montants des fourches) ; NEZ : son bord, sur le
+// plateau, à NEZ du milieu de la remorque (le devant du mât à NEZ + 0,105, dehors) ; RECUL : la place du chariot, derrière
+// la palette au sol ; ATTENTE : devant la remorque, la palette encore dehors (son bord à 0,3 m du flanc)
+const LEV = { CP: 1.745, NEZ: 1.11, RECUL: 1.3, ATTENTE: 1.62 };
+// la palette sur la remorque, chargée par Marc au domaine (le lendemain des portes ouvertes) : sur la moitié gauche
+export const CHARGE_MARC = { x: LEV.NEZ - PAL.p / 2, z: -0.15, cote: 1 };
+// la place du chariot de la mairie, d'après celle de la palette au sol (S : x, z, h)
+export function placeChariotMairie(S) { const fx = Math.sin(S.h), fz = Math.cos(S.h), d = LEV.CP + LEV.RECUL; return { x: S.x - fx * d, z: S.z - fz * d, h: S.h }; }
+const W4 = { x: 0, y: 0, z: 0 };
+// Le voyage du chariot est-il possible, la remorque (att, attelée à son tracteur) arrêtée là ? Rend { ok, raison, ...les
+// poses } ; raison : 'cote' (sens -1 : la palette est sur l'autre moitié du plateau), 'loin' (la remorque trop loin ou trop
+// près de la palette), 'travers' (pas le long de la palette), 'passage' (le tracteur, le décor sur le chemin du chariot)
+export function poseLevage(att, S, sens, col, garde = []) {
+  const h = att.h, gx = Math.cos(h), gz = -Math.sin(h), ax = Math.sin(h), az = Math.cos(h), dx = S.x - att.pos.x, dz = S.z - att.pos.z;
+  const pose = att.r.materiel.userData.pose, cote = sens > 0 ? (dx * gx + dz * gz >= 0 ? 1 : -1) : pose.cote;
+  const r = { ok: false, raison: '', cote, xP: 0, zP: 0, sens, S };
+  if (sens < 0 && (dx * gx + dz * gz) * cote < 0) { r.raison = 'cote'; return r; }
+  const hf = Math.atan2(-cote * gx, -cote * gz);
+  if (Math.cos(angle(hf - S.h)) < 0.82) { r.raison = 'travers'; return r; }
+  r.zP = sens > 0 ? borne(dx * ax + dz * az, REMORQUE.Z0 + PAL.l / 2 + 0.05, REMORQUE.Z1 - PAL.l / 2 - 0.05) : pose.z;
+  r.xP = sens > 0 ? cote * (LEV.NEZ - PAL.p / 2) : pose.x;
+  const Pc = att.versMonde(r.xP, 0, r.zP, { x: 0, y: 0, z: 0 }), fx = Math.sin(hf), fz = Math.cos(hf), sx = Math.sin(S.h), sz = Math.cos(S.h);
+  r.posee = { x: Pc.x - fx * LEV.CP, z: Pc.z - fz * LEV.CP, h: hf };
+  r.attente = { x: r.posee.x - fx * LEV.ATTENTE, z: r.posee.z - fz * LEV.ATTENTE, h: hf };
+  r.prise = { x: S.x - sx * LEV.CP, z: S.z - sz * LEV.CP, h: S.h };
+  r.garage = placeChariotMairie(S);
+  const ex = r.attente.x - r.prise.x, ez = r.attente.z - r.prise.z, avant = ex * sx + ez * sz, cote2 = Math.abs(ex * sz - ez * sx);
+  if (avant < 0.5 || avant > 9 || cote2 > 0.5 * avant + 0.6) { r.raison = 'loin'; return r; }
+  // le chemin du chariot (sa place, la palette au sol, devant la remorque, posée), à 0,75 m près : ni le tracteur, ni le
+  // décor (garde : les boîtes du chariot et de la palette, qu'on ne compte pas)
+  const pts = [r.garage, r.prise, ...chemin(r.prise.x, r.prise.z, S.h, r.attente.x, r.attente.z, hf, false, 8).map(([x, z]) => ({ x, z })), r.posee];
+  const tr = att.tr;
+  for (const b of garde) if (b) b.fantome = true;
+  let bloque = false;
+  for (let i = 0; i < pts.length && !bloque; i++) {
+    const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5));
+    for (let k = 0; k <= n && !bloque; k++) {
+      const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n;
+      W4.x = x; W4.z = z;
+      if (col && col.resoudre(W4, 0.75)) bloque = true;
+      if (tr) for (const o of tr.d.off) if (Math.hypot(x - (tr.pos.x + Math.sin(tr.h) * o), z - (tr.pos.z + Math.cos(tr.h) * o)) < tr.d.r + 1.0) bloque = true;
+    }
+  }
+  for (const b of garde) if (b) b.fantome = false;
+  if (bloque) { r.raison = 'passage'; return r; }
+  r.ok = true;
+  return r;
+}
+export class Levage extends Manoeuvre {
+  // ch : chariot() ; att : la remorque, attelée ; G : poseLevage(...) (ok) ; porte, auSol : la charge sur les fourches, au
+  // sol (charges()) ; conducteur : un Pieton assis au volant (asseoir) ; col ; vite ; son(nom) : un bruit
+  constructor({ ch, att, G, porte, auSol, conducteur = null, col, vite = 1, son = null }) {
+    super(ch, G.garage, conducteur, vite);
+    this.att = att; this.G = G; this.porte = porte; this.auSol = auSol; this.col = col; this.son = son; this.rel = 0;
+    if (porte.parent !== ch.tablier) ch.tablier.add(porte);
+    porte.position.set(0, -PAL.patin, LEV.CP - 1.08); porte.rotation.set(0, 0, 0); porte.visible = false;
+    const S = G.S, E = this.etapes, sens = G.sens;
+    let cur = G.garage;
+    const route = (b, recul, v) => { const pts = chemin(cur.x, cur.z, cur.h, b.x, b.z, b.h, recul, 26), L2 = longueur(pts); E.push({ t: 'route', pts, recul, duree: 0.7 + L2 / v }); cur = b; };
+    const droit = (b, recul, v) => { const pts = [[cur.x, cur.z], [b.x, b.z]]; E.push({ t: 'route', pts, recul, duree: 0.6 + Math.hypot(b.x - cur.x, b.z - cur.z) / v }); cur = b; };
+    const fourches = (y, duree) => E.push({ t: 'fourches', y, duree });
+    // la hauteur du plateau sous la palette, au-dessus du sol sous le chariot posé (la remorque peut pencher un peu)
+    att.r.groupe.updateMatrixWorld(true);
+    const yPl = V3.set(G.xP, REMORQUE.BY, G.zP).applyMatrix4(att.r.groupe.matrixWorld).y - sol(G.posee.x, G.posee.z);
+    const yPose = yPl + PAL.patin, yHaut = yPose + 0.16, yBas = PAL.patin - 0.025;
+    E.push({ t: 'gyro', on: true });
+    if (sens > 0) {
+      fourches(yBas, 0.5); droit(G.prise, false, 0.8); fourches(PAL.patin, 0.25);
+      E.push({ t: 'prendre' }); fourches(0.28, 0.6);
+      route(G.attente, false, 1.5); fourches(yHaut, 1.3);
+      droit(G.posee, false, 0.7); fourches(yPose, 0.6);
+      E.push({ t: 'poser' }); fourches(yPose - 0.05, 0.3);
+      droit(G.attente, true, 0.8); fourches(0.3, 0.9);
+      route(G.garage, true, 1.4); fourches(0.08, 0.6);
+    } else {
+      fourches(0.3, 0.5); route(G.attente, false, 1.6); fourches(yPose - 0.05, 1.2);
+      droit(G.posee, false, 0.7); fourches(yPose, 0.3);
+      E.push({ t: 'prendre' }); fourches(yHaut, 0.6);
+      droit(G.attente, true, 0.8); fourches(0.28, 1.0);
+      route(G.prise, true, 1.5); fourches(PAL.patin, 0.6);
+      E.push({ t: 'poser' }); fourches(yBas, 0.3);
+      droit(G.garage, true, 0.8); fourches(0.08, 0.5);
+    }
+    E.push({ t: 'gyro', on: false });
+    this.duree = E.reduce((s, e) => s + (e.duree || 0), 0);
+    if (ch.boite) { col.retirer(ch.boite); ch.boite = null; }
+    this.placer();
+  }
+  etape(e) {
+    const G = this.G, S = G.S, mat = this.att.r.materiel;
+    if (e.t === 'prendre') {
+      // la palette passe sur les fourches : elle quitte le sol (sa boîte) ou la remorque
+      if (G.sens > 0) { this.auSol.visible = false; if (this.auSol.userData.boite) { this.col.retirer(this.auSol.userData.boite); this.auSol.userData.boite = null; } this.rel = angle(S.h - this.h); }
+      else { const P = mat.userData.pose; montrerCharge(mat, false); this.rel = angle(this.att.h + Math.atan2(P.si, P.co) - this.h); }
+      this.porte.rotation.y = this.rel; this.porte.visible = true;
+      this.son?.('tap');
+    } else if (e.t === 'poser') {
+      this.porte.visible = false;
+      if (G.sens > 0) { placerCharge(this.att.r, G.xP, G.zP, G.cote); montrerCharge(mat, true); }
+      else poserAuSol(this.auSol, S, this.col, this.h + this.rel);
+      this.son?.('tap');
+    }
+  }
+  // garé à sa place, une boîte du décor
+  fin() {
+    this.fini = true; this.ch.gyro.visible = false;
+    const g = this.ch.groupe;
+    this.ch.boite = this.col.boiteO(g.position.x + Math.sin(this.h) * 0.25, g.position.z + Math.cos(this.h) * 0.25, 1.2, 3.1, this.h);
+  }
+  // un personnage (cercle p, r) repoussé hors du chariot et de ce qu'il porte, pendant le voyage
+  pousser(p, r) {
+    if (this.fini) return;
+    const c = Math.cos(this.h), s = Math.sin(this.h), dx = p.x - this.x, dz = p.z - this.z;
+    if (dx > 4.5 || dx < -4.5 || dz > 4.5 || dz < -4.5) return;
+    let lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const porte = this.porte.visible, x1 = porte ? PAL.l / 2 : 0.6, z0 = -1.3, z1 = porte ? LEV.CP + PAL.p / 2 : 2.3;
+    const qx = borne(lx, -x1, x1), qz = borne(lz, z0, z1), ex = lx - qx, ez = lz - qz, d2 = ex * ex + ez * ez;
+    if (d2 >= r * r) return;
+    if (d2 > 1e-9) { const d = Math.sqrt(d2), k = (r - d) / d; lx += ex * k; lz += ez * k; }
+    else if (x1 - Math.abs(lx) < Math.min(lz - z0, z1 - lz)) lx = Math.sign(lx || 1) * (x1 + r);
+    else lz = lz - z0 < z1 - lz ? z0 - r : z1 + r;
+    p.x = this.x + lx * c + lz * s; p.z = this.z - lx * s + lz * c;
+  }
+}
+// la palette au sol, à sa place S (x, z ; h : le sens des fourches), une boîte du décor
+export function poserAuSol(m, S, col, h = S.h) {
+  m.position.set(S.x, sol(S.x, S.z), S.z); m.rotation.set(0, h, 0); m.visible = true;
+  if (!m.userData.boite) m.userData.boite = col.boiteO(S.x, S.z, PAL.l + 0.05, PAL.p + 0.05, h);
+}
+// la palette au sol retirée (elle n'est plus là : chargée, ou rentrée à la mairie)
+export function oterDuSol(m, col) { m.visible = false; if (m.userData.boite) { col.retirer(m.userData.boite); m.userData.boite = null; } }
+// Rabattre la ridelle du côté cote (1 : la gauche) de la remorque attelée, ou la relever (ouvrir : faux) : celui qui le
+// fait (G : ses gestes) va à côté, à la hauteur z (repère de la remorque), y porte les mains, puis la rabat en la tenant
+// par le haut tant qu'elle n'est pas trop basse (ou la relève) ; rend les étapes
+export function etapesRidelle(G, att, cote, z, ouvrir) {
+  const P = { x: 0, y: 0, z: 0 }, W = new THREE.Vector3(), i = cote > 0 ? 0 : 1, H = REMORQUE.W / 2 + 0.01;
+  return [...G.allerA(() => att.versMonde(cote * (H + 0.5), 0, z, P), () => att.h - cote * Math.PI / 2), {
+    duree: ouvrir ? 2.4 : 2.6,
+    debut: () => { G.j.porte = poignee(G); },
+    maj: (dt, t, u) => {
+      const v = lisse(Math.max(0, (u - 0.28) / 0.72)), k = ouvrir ? v : 1 - v, a = k * Math.PI, p = poignee(G);
+      att.ridelleK[i] = k; att.sync(0);
+      // le haut de la ridelle (elle tourne autour de sa charnière, au bas de la rive), les mains dessus : en la rabattant,
+      // jusqu'à ce qu'elle passe l'horizontale (elle finit de tomber seule) ; en la relevant, tout du long
+      const tenue = !ouvrir || k < 0.55;
+      if (tenue) { att.versMonde(cote * (H + 0.3 * Math.sin(a)), REMORQUE.BY + 0.3 * Math.cos(a), z, W); G.local(W, p.position); G.j.porte = p; }
+      else if (G.j.porte === p) G.j.porte = null;
+      G.immobile(dt, t);
+      if (u >= 1 && G.j.porte === p) G.j.porte = null;
+    },
+  }];
+}
+
 // Le chariot à sa place (au début du jeu), une boîte du décor ; voir : dessiné de près seulement
 export function placerChariot(ch, P, col) {
   ch.groupe.position.set(P.x, sol(P.x, P.z), P.z); ch.groupe.rotation.y = P.h; lever(ch, 0.08);
