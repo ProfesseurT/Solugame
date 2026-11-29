@@ -271,7 +271,8 @@ export class PC {
   // le pense-bête : ce qu'il y a à faire dans Vitisoft, d'après ce qui est arrivé (rien d'avance : le chèque déposé au
   // bureau, les commandes livrées) ; la DRM du mois dernier se calcule quand on veut
   penseBete(m) {
-    const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok]) => `<span${ok ? ' class="ok"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
+    // (sous : une ligne sous la précédente, sans case : les bouteilles de la feuille de dégustation)
+    const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok, sous]) => `<span${ok ? ' class="ok"' : sous ? ' class="sous"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
     // la journée de traitement : chaque parcelle à noter dans le registre ; l'habillage : la fiche Viticode jusqu'à l'envoi
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
@@ -287,6 +288,7 @@ export class PC {
       if (P4.statsAFaire || P4.merci || P4.degustAFaire) {
         const n = P4.nBouteilles, L = [[N.stats, this.statsVues], [N.merci, P4.merci]];
         if (n) L.push([N.degust(n), !!P4.degust.facture]);
+        if (n && !P4.degust.facture) for (const [id, q] of P4.bouteillesDegust) L.push([`${q} ${PORTES.produits.find(p => p.id === id).nom}`, false, true]);
         return note(N.apres, L);
       }
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(Math.min(P4.caisse.i, PORTES.clients.length), PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);

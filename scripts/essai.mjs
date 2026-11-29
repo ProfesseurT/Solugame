@@ -3616,7 +3616,7 @@ if (scenario === 'portesordi') {
     const f = P4.bouteillesDegust.map(([id, q]) => id + ' ' + q).join(', ');
     log.push([`la feuille de dégustation du bar : ${f} (${P4.nBouteilles} bouteilles)`, P4.nBouteilles === 6 && P4.bouteillesDegust[0][0] === 'clos2025' && P4.bouteillesDegust[0][1] === 2 && P4.degustAFaire]);
     CLIC('[data-a="reduire"]');
-    log.push(['le merci parti, la suite : l\'icône Caisse du bureau de l\'ordinateur mise en évidence ; le pense-bête dit la facture de dégustation', pc.aFaire()?.app === 'caisse' && !!Q('.pc-ico.conseil[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)')]);
+    log.push(['le merci parti, la suite : l\'icône Caisse du bureau de l\'ordinateur mise en évidence ; le pense-bête dit la facture de dégustation et liste les bouteilles de la feuille', pc.aFaire()?.app === 'caisse' && !!Q('.pc-ico.conseil[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)') && Q('.pc-note').textContent.includes('2 Le Clos 2025, rouge') && document.querySelectorAll('#pc .pc-note .sous').length === 5]);
     CLIC('[data-a="lancer:caisse"]');
     CLIC('[data-a="cs-fenetre:fermer:sel"]');
     log.push(['le lendemain, la croix de la caisse ramène au bureau de l\'ordinateur ; l\'icône la rouvre', pc.ecran === 'bureau' && !!Q('.pc-icones') && document.querySelector('#pc-jeu').hidden]);

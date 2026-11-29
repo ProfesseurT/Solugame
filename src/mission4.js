@@ -625,7 +625,7 @@ export class PortesOuvertes {
     if (!this.actif || this.occupe || this.nuit || this.porte) return null;
     if (this.etape === 'livraisons') return this.livOuverte && !this.j.journees.bureauDabord(this.j.mission) ? this.j.mission.vehiculeVoulu : null; // (charger : le van ou le tracteur ; livrer : celui des cartons)
     if (this.etape === 'materiel' && this.materiel === 'aucun' && !this.attelee && this.rangee) return { v: 'tracteur', raison: 'materiel' };
-    if (this.etape === 'lendemain' && this.materiel === 'demonte' && !this.attelee && this.merci) return { v: 'tracteur', raison: 'materiel' };
+    if (this.etape === 'lendemain' && this.materiel === 'demonte' && !this.attelee && this.merci && !this.degustAFaire) return { v: 'tracteur', raison: 'materiel' }; // (le bureau d'abord : la balise y est)
     if (this.etape === 'traiteur' || this.etape === 'portable') {
       if (this.plateaux === 'aucun') return { v: 'van', raison: 'traiteur' };
       if (this.plateaux === 'van') return { v: 'van', raison: 'cartons' };
@@ -818,7 +818,7 @@ export class PortesOuvertes {
     if (this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert || this.materiel !== 'demonte' || !M) return;
     const v = j.auVolant ? Math.abs(j.tr.v) : 0, lent = j.auVolant && v < 2.5, arrete = !j.auVolant || v < 0.6;
     if (!this.attelee) {
-      if (!this.annonce && this.dit && !j.hud.parle && M.marc && M.marc.etat === 'dehors' && j.distance(R.ici) < 34) { this.annonce = true; this.itin = null; M.marc.p.saluer?.(); j.hud.dire(PM.dialogues.preteLendemain(this.merci)); return; }
+      if (!this.annonce && this.dit && !j.hud.parle && M.marc && M.marc.etat === 'dehors' && j.distance(R.ici) < 34) { this.annonce = true; this.itin = null; M.marc.p.saluer?.(); j.hud.dire(PM.dialogues.preteLendemain(this.merci && !this.degustAFaire)); return; }
       if (j.auVolant && arrete && (j.distance(R.ici) < 14 || j.distance(R.approche) < 6)) {
         if (j.veh.genre !== 'tracteur') this.aider(PM.dialogues.pasTracteur, 'remorque');
         else if (!this.ouvertA('salarie')) this.aider(PM.dialogues.marcRentre, 'remorque');
