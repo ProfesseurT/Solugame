@@ -34,7 +34,8 @@
 // - la veille (materiel) : d'abord, on range la cour avec Marc (le joueur roule le nettoyeur, la pompe à vin et la brouette
 //   jusqu'au chai, Marc y rentre les caisses ; le reste part pendant qu'on va à la mairie : fete.js) ; Marc a sorti la
 //   remorque, vide, au bord de l'allée ; en tracteur, il attelle ; à la mairie, sur la place du bourg, l'agent municipal
-//   charge le matériel du comité des fêtes, voyage par voyage ; dans la cour, on l'installe avec Marc, meuble par meuble
+//   pose la palette du comité des fêtes sur la remorque, au chariot élévateur, d'un seul voyage, on reste au volant
+//   (auChariot ; fete.js : levage) ; dans la cour, on l'installe avec Marc, meuble par meuble
 //   (installation : le joueur pose deux tables et celle de la caisse, Marc le reste) ; on rentre dormir ;
 // - le jour J : en van, les plateaux de Clémence (traiteur), portés au buffet ; le portable du bureau, posé sur la table de
 //   la caisse (portable) ; 10 h, les portes ouvrent (en avance, le temps saute à 10 h) ; la caisse : dix clients
@@ -43,7 +44,8 @@
 //   les guirlandes, le bal, on danse, Marc garde la caisse ; à 21 h, les invités repartent, on rentre dormir).
 // - le lendemain (Teddy, 28/11/2026 : « Les statistiques arrivent que le lendemain » ; « ça reviendra le lendemain où il
 //   faudra rendre le matos et faire les stats ») : le parvis revenu comme avant, le matériel démonté par Marc sur la
-//   remorque ; dans l'ordre qu'on veut : le rendre à la mairie (Marc attelle, l'agent municipal décharge et remercie), et
+//   remorque ; dans l'ordre qu'on veut : le rendre à la mairie (Marc attelle, l'agent municipal reprend la palette au
+//   chariot, on reste au volant, et il remercie), et
 //   au bureau du chai, les statistiques dans Vitisoft, puis le merci par mail ; tout fait : libre.
 // Pour finir toujours : l'objectif est recalculé d'après l'état ; arrivé trop tôt quelque part, on entend ce qui manque ;
 // la nuit (outils.js : HORAIRES), Marc, la mairie et Clémence sont fermés : on le dit, on rentre dormir, ça reprend le
@@ -719,7 +721,7 @@ export class PortesOuvertes {
       }
       if (this.enTracteur && lent && (j.distance(P4.mairie) < 9 || j.distance(P4.materiel) < 9)) {
         if (!this.ouvertA('mairie') || !A || !A.p.m.groupe.visible) { if (arrete) this.aider(PM.dialogues.mairieFermee(this.tot), 'mairie'); }
-        else if (arrete) this.chargerMateriel();
+        else if (arrete) this.auChariot(1);
       }
       return;
     }
@@ -760,8 +762,15 @@ export class PortesOuvertes {
     const A = M.agent;
     if (this.enTracteur && lent && (j.distance(P4.mairie) < 9 || j.distance(P4.materiel) < 9)) {
       if (!this.ouvertA('mairie') || !A || !A.p.m.groupe.visible) { if (arrete) this.aider(PM.dialogues.mairieFermee(this.tot), 'mairie'); }
-      else if (arrete) this.rendreMateriel();
+      else if (arrete) this.auChariot(-1);
     }
+  }
+  // À la mairie, arrêté en tracteur : le chariot de la mairie pose la palette sur la remorque (sens 1) ou la reprend (-1),
+  // si la remorque est arrêtée où il passe (main.js : levagePossible) ; sinon, l'agent municipal dit où la mettre
+  auChariot(sens) {
+    const r = this.M.levagePossible ? this.M.levagePossible(sens) : null;
+    if (!r) { if (sens > 0) this.chargerMateriel(); else this.rendreMateriel(); return; }
+    this.aider(r === 'cote' ? PM.dialogues.chariotCote(PM.agent) : PM.dialogues.chariotPlace(PM.agent, sens < 0), 'chariot');
   }
   rendreMateriel() {
     const j = this.j;
