@@ -82,6 +82,10 @@
 //             Radio Sarment (ses airs), coupée ; descendu, le fichier lâché ; la sono : l'après-midi la musette, le bal
 //             qui enchaîne sur l'électro, le battement qui suit la lecture, la radio qui se tait ; les fichiers absents,
 //             les airs composés ; les crédits du téléphone ; les fichiers et leur poids (servis par un petit serveur local)
+//   quartier  le quartier des Varennes : la rue dans le réseau (une impasse), les bâtiments arrêtent ; en van, en conduite
+//             assistée, au supermarché, à la placette, à la gare (sens unique, quai B), retour ; la vie un mardi (habitants,
+//             clients et chariots, le tabac, les bancs) ; le car de la ligne 12 (au quai, les voyageurs montent, il repart à
+//             h 22) ; la nuit, le dimanche ; le coût ; des captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -5219,6 +5223,164 @@ if (scenario === 'musique') {
   ok(r.n === 14 && r.liens === 26 && r.by === 6 && r.zero === 7 && r.txt.includes('Valse du Clos'), `Crédits musique : 13 morceaux (licence et page de chacun : ${r.by} CC BY 4.0, ${r.zero} CC0) et les airs du jeu`);
   await capture('musique-credits');
   await ev(() => CL.jeu.tel.fermer());
+}
+
+if (scenario === 'quartier') {
+  // Le quartier des Varennes (quartier.js ; Teddy, 29/11/2026 : « une nouvelle route derrière le domaine, en retrait, avec
+  // un joli supermarché inclu dans une petite zone d'habitations à immeubles, pas très hautes. avec un tabac et une gare de
+  // bus ») : le décor (la rue dans le réseau, en impasse ; les bâtiments arrêtent) ; en van, en conduite assistée, du
+  // domaine au parking du supermarché, à la placette (le demi-tour), à la gare (le sens unique, le quai B), et retour, sans
+  // choc ; la vie un mardi à 10 h 30 (habitants, clients et leurs chariots, le tabac, les bancs du square) ; le car de la
+  // ligne 12 (il arrive au quai B, les voyageurs y montent, il part à h 22 et s'en va) ; la nuit (personne, les vitrines
+  // éteintes, plus de car) ; le dimanche après-midi (le supermarché fermé, pas de car) ; ce que ça coûte ; des captures.
+  const Ld = () => CL.jeu.lieux.quartier;
+  await ev(() => {
+    window.TQ = {
+      // la conduite assistée vers c (la mission en cours lui donne sa balise et son itinéraire : remplacés le temps d'aller)
+      aller(c, max = 60 * 150) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0, loinRue = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}, en ${CL.tr.v < 0 ? 'reculant' : 'avançant'})`; }
+          const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          if (d < 7 && arret > 40) break;
+          if (k % 30 === 0 && J.reseau && Math.hypot(CL.tr.pos.x - pts[pts.length - 1][0], CL.tr.pos.z - pts[pts.length - 1][1]) > 3 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
+        }
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 8 && !chocs };
+      },
+      // le personnage poussé hors d'un bâtiment (la collision du décor)
+      dehors(x, z) { const p = { x, z }; return CL.col.resoudre(p, 0.3) && Math.hypot(p.x - x, p.z - z) > 0.5; },
+      presents: genre => CL.quartier.gens.filter(g => g.present && (!genre || g.genre === genre)).length,
+    };
+  });
+  let r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, log = [];
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 10 * 60 + 2; CL.step(5);
+      const Q = L.Q, I = L.immeubles;
+      // le décor : la rue dans le réseau (un itinéraire du domaine au supermarché la prend), une impasse (du domaine au château,
+      // on ne passe pas par elle)
+      const it = J.reseau.itineraire({ x: -90, z: -1 }, L.supermarche), parRue = it.some(([x, z]) => Math.abs(z - Q.rz) < 1 && x > -140);
+      const ch = J.reseau.itineraire({ x: -90, z: -1 }, J.lieux.arrets.chateau), sansRue = !ch.some(([x, z]) => Math.abs(z - Q.rz) < 1 && x > -140);
+      log.push([`la rue des Varennes dans le réseau : du domaine au supermarché, l'itinéraire la prend (${it.length} points) ; vers le château, aucun ne passe par elle (une impasse)`, parRue && sansRue]);
+      // les bâtiments arrêtent : le supermarché, chaque immeuble, la gare (ses abris)
+      const S = Q.sup, bats = [['le supermarché', (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2], ...I.map(b => [b.nom, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2])];
+      const passent = bats.filter(([n, x, z]) => !TQ.dehors(x, z)).map(([n]) => n);
+      log.push([`les bâtiments arrêtent : le supermarché et les ${I.length} immeubles (${passent.length ? 'on traverse : ' + passent.join(', ') : 'aucun ne se traverse'})`, !passent.length]);
+      log.push([`les lieux du quartier : le supermarché, la gare, le tabac, la placette ; ${I.length} immeubles de deux ou trois étages (${I.map(b => b.n + 1).join(', ')} niveaux)`, ['supermarche', 'gare', 'tabac', 'placette', 'J'].every(k => L[k]) && I.length === 5 && I.every(b => b.n >= 2 && b.n <= 3)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // en van, en conduite assistée
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, log = [];
+    try {
+      const v = CL.vehicule('van'), p = v.p.pos; CL.teleporter(p.x + Math.cos(v.p.h) * 2.4, p.z - Math.sin(v.p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push(['au volant du van', J.auVolant && J.veh.genre === 'van']);
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      let a = TQ.aller(L.supermarche);
+      log.push([`du domaine au parking du supermarché, en conduite assistée : la route du château, la rue des Varennes, l'allée du parking (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok]);
+      a = TQ.aller(L.placette);
+      log.push([`jusqu'à la placette, au bout de l'impasse (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
+      J.minutes = Math.floor(J.minutes / 60) * 60 + 35; CL.step(2); // (le car est reparti)
+      a = TQ.aller(L.gare);
+      log.push([`demi-tour, puis la gare routière par l'est, le long des quais (sens unique) jusqu'au quai B (${a.t} s, à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok && CL.tr.pos.z < L.Q.gare.ilot[1]]);
+      a = TQ.aller({ x: -88, z: -38 });
+      log.push([`et retour au domaine, par la sortie ouest de la gare et la route du château (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // la vie, un mardi matin
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier;
+    try {
+      CL.agir(); CL.finirGeste(); CL.step(5);
+      J.minutes = 10 * 60 + 30; CL.teleporter(-50, -127, Math.PI); CL.step(60 * 4);
+      const n = TQ.presents(), hab = TQ.presents('habitant'), cli = Q.gens.filter(g => g.genre === 'client' && g.present), chariots = cli.filter(g => g.p.outil).length;
+      const x0 = cli.map(g => g.p.pos.x + ',' + g.p.pos.z).join(';'); CL.step(60 * 6); const bouge = cli.map(g => g.p.pos.x + ',' + g.p.pos.z).join(';') !== x0;
+      log.push([`un mardi, 10 h 30 : ${n} personnes dans le quartier (${hab} habitants, ${cli.length} clients du supermarché dont ${chariots} poussent un chariot, ils vont et viennent : ${bouge}), ${TQ.presents('banc')} sur les bancs du square, ${TQ.presents('lecteur')} lecteur au tabac`,
+        n >= 10 && hab >= 5 && cli.length >= 2 && chariots >= 1 && bouge && TQ.presents('banc') === 2 && TQ.presents('lecteur') === 1]);
+      log.push(['les vitrines allumées : le supermarché et le tabac sont ouverts', L.vitrines.etat.super === 1 && L.vitrines.etat.tabac === 1]);
+      const p = J.joueur.pos; log.push([`personne au milieu de la chaussée de la rue ni dans un bâtiment`, Q.gens.filter(g => g.present && !g.p.assis).every(g => { const q = { x: g.p.pos.x, z: g.p.pos.z }; return !CL.col.resoudre(q, 0.2) || Math.hypot(q.x - g.p.pos.x, q.z - g.p.pos.z) < 0.25; })]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.photo(-20, 22, -104, -50, 0, -150); CL.step(2); });
+  await capture('quartier-ensemble');
+  await ev(() => { CL.photo(-56, 4.5, -124, -61, 2.4, -152); CL.step(2); });
+  await capture('quartier-supermarche');
+  await ev(() => { CL.photo(-17, 2.4, -129, -24, 2.1, -146); CL.step(2); });
+  await capture('quartier-tabac');
+  await ev(() => { CL.photo(36, 11, -121, 6, 4, -143); CL.step(2); });
+  await capture('quartier-residence');
+  await ev(() => CL.photo());
+  // le car de la ligne 12
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier, car = Q.car;
+    try {
+      // (on attend dans le square, loin de son chemin)
+      CL.teleporter(8, -158, Math.PI); J.minutes = 10 * 60 + 58; CL.step(10);
+      let n = 0; while (car.etat !== 'quai' && n++ < 60 * 60 * 3) CL.step(1);
+      const tArr = J.minutes, monte = Q.gens.filter(g => g.genre === 'voyageur' && !g.assis);
+      log.push([`le car de la ligne 12 monte la route du château, entre dans la rue et la gare, s'arrête au quai B (arrivé à ${Math.floor(tArr / 60) % 24} h ${String(Math.floor(tArr % 60)).padStart(2, '0')}, ${(n / 60).toFixed(0)} s après 10 h 58)`, car.etat === 'quai' && Math.hypot(car.x - L.gare.x, car.z - (L.Q.gare.bord + 1.42)) < 3]);
+      const attendaient = monte.filter(g => g.present).length;
+      n = 0; while (car.etat === 'quai' && n++ < 60 * 60 * 2) CL.step(1);
+      const tDep = J.minutes % 60, partis = monte.filter(g => !g.present).length;
+      log.push([`ceux qui attendaient debout (${attendaient}) sont montés dans le car avant qu'il reparte (${partis} sur ${monte.length})`, partis === monte.length && attendaient >= 1]);
+      log.push([`il repart à h 22, ou dès qu'il a laissé monter (au quai à ${Math.floor(tArr % 60)} min, reparti à ${Math.floor(tDep)} min)`, car.etat === 'depart' && (tArr % 60 >= 22 ? tDep - tArr % 60 < 6 : tDep >= 22 && tDep < 24)]);
+      window.CARPHOTO = null;
+      n = 0; while (car.etat !== 'absent' && n++ < 60 * 60 * 6) { CL.step(1); if (!window.CARPHOTO && car.s > car.C.iQuai + 40) window.CARPHOTO = 1; }
+      log.push([`il redescend la route du château et s'en va (${car.etat}, ${(n / 60).toFixed(0)} s), sans rien heurter (feux de détresse : ${car.detresse > 0})`, car.etat === 'absent' && !(car.detresse > 0)]);
+      // le prochain : au quai, pour la capture
+      J.minutes = Math.floor(J.minutes / 60) * 60 + 58; CL.step(5);
+      n = 0; while (car.etat !== 'quai' && n++ < 60 * 60 * 3) CL.step(1);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const c = CL.quartier.car; CL.photo(c.x + 9, 4.5, c.z + 9, c.x, 1.6, c.z); CL.step(2); });
+  await capture('quartier-gare-car');
+  await ev(() => CL.photo());
+  // la nuit ; le dimanche
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier, car = Q.car;
+    try {
+      // (de nuit, loin, puis on revient : ils sont partis hors de la vue)
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 23 * 60; CL.teleporter(-90, -20, 0); CL.step(60 * 3);
+      CL.teleporter(-50, -127, Math.PI); CL.step(60 * 2);
+      log.push([`la nuit (23 h) : personne dans le quartier (${TQ.presents()}), les vitrines éteintes, plus de car (${car.etat})`, TQ.presents() === 0 && L.vitrines.etat.super < 0.2 && L.vitrines.etat.tabac < 0.2 && car.etat === 'absent']);
+      J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(-90, -20, 0); CL.step(60 * 3); // (le dimanche 13 décembre, 14 h)
+      CL.teleporter(-50, -127, Math.PI); CL.step(60 * 2);
+      log.push([`le dimanche, 14 h : le supermarché et le tabac fermés (${TQ.presents('client')} client), pas de car (${car.etat}) ; des habitants se promènent (${TQ.presents('habitant')})`, TQ.presents('client') === 0 && L.vitrines.etat.super < 0.2 && car.etat === 'absent' && TQ.presents('habitant') >= 3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { CL.jeu.minutes = 4 * 1440 + 21 * 60; CL.step(30); CL.photo(-30, 9, -112, -55, 1, -150); CL.step(2); });
+  await capture('quartier-nuit');
+  await ev(() => CL.photo());
+  // ce que ça coûte, un mardi à 10 h 30, dans la rue, regardant le supermarché ; et du domaine
+  const mesures = await ev(() => {
+    const J = CL.jeu; J.minutes = 7 * 1440 + 10 * 60 + 30; CL.teleporter(-50, -127, Math.PI); CL.step(60 * 6);
+    const a = CL.bench(120); CL.teleporter(-99, -55, Math.PI); CL.step(60 * 2); const b = CL.bench(120);
+    return [a, b];
+  });
+  console.log('dans le quartier, un mardi à 10 h 30 : ' + mesures[0] + '\nau domaine : ' + mesures[1]);
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

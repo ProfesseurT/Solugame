@@ -937,7 +937,9 @@ function finirQuartier(X) {
       boiteC(xd, G.quai[1] + 0.4, 0.8, 0.6);
       banc(G.B + 3.6, G.quai[1] + 0.75, 0, yq); corbeille(G.A + 4, G.quai[1] + 0.5, yq); corbeille(G.x1 - 8.2, G.quai[1] + 0.5, yq);
       for (const x2 of [G.x0 + 12, (G.A + G.B) / 2 - 1, G.x1 - 7.6]) lampadaire(x2, G.quai[1] + 0.25, 0, 1, 6.2);
-      for (const x2 of [G.x0 + 2.2, G.x1 - 2.2]) lampadaire(x2, Q.rz - Q.demi - 1.6, 0, 1, 6.2); // (de part et d'autre des voies d'entrée et de sortie : sur l'herbe)
+      // (de part et d'autre des voies d'entrée et de sortie, au bout du trottoir de l'îlot : pas dans les voies, assez loin
+      // de leur bord pour qu'un car y tourne et qu'un véhicule y fasse demi-tour)
+      for (const x2 of [G.sortie + 6.2, G.entree - 6.2]) lampadaire(x2, Q.rz - Q.demi - 1.6, 0, 1, 6.2);
     }
     // le car de la ligne 18, garé au quai A (le nez à l'ouest, sa porte vers le quai) : décor figé, sa girouette allumée
     {
@@ -1010,7 +1012,7 @@ function finirQuartier(X) {
     lampadaire(SP.park.x0 + 2.5, Q.rz - Q.demi - 1.4, 0, 1, 6.2); lampadaire(-46, Q.rz - Q.demi - 1.4, 0, 1, 6.2);
     // le panneau de l'entrée du parking (le P bleu, le nom du magasin)
     {
-      const x = SP.entree - 4.2, z = Q.rz - Q.demi - 0.9;
+      const x = SP.entree - 6.2, z = Q.rz - Q.demi - 0.9; // (à trois mètres de la voie d'entrée)
       L.push(C(0.04, 0.04, 2.6, 6, '#9aa0a6', x, 1.3, z));
       for (const s of [1, -1]) atlas.poser(160, 128, ENTREE_P, 0.75, 0.6, x, 2.25, z + s * 0.025, s > 0 ? 0 : Math.PI);
       boiteC(x, z, 0.15, 0.15);
@@ -1060,7 +1062,7 @@ function finirQuartier(X) {
     const b0 = Q.imm[0];
     arbre(b0.x0 - 3.5, b0.z1 - 2, 'charme', 8); arbre(b0.x1 + 3.2, b0.z0 + 2.5, 'bouleau', 9);
     // les bandes de stationnement de la rue, les lampadaires restants
-    lampadaire(G.x1 + 1.0, Q.rz - Q.demi - 1.3, 0, 1, 6.2);
+    lampadaire(G.x1 + 3.2, Q.rz - Q.demi - 1.3, 0, 1, 6.2);
   }
 
   /* -- les voitures garées (figées dans le décor : pas d'appel de dessin de plus ; leurs vitres opaques) : dans le parking du
@@ -1389,8 +1391,9 @@ class CarLigne {
    qui arrive, main.js : passantVit), des clients qui poussent leur chariot devant le supermarché, ceux qui attendent le car
    au quai B (ils montent quand il part, d'autres en descendent quand il arrive), au tabac un fumeur et un lecteur de
    journaux, sur les bancs du square deux personnes. Chacun à ses heures (le quartier dort la nuit) ; ils arrivent et
-   partent hors de la vue. Créés quand on approche (deux par image), animés de près, une image sur trois plus loin, plus
-   du tout au-delà de 150 m ; cachés au-delà de 240 m. Le car roule toujours (un point sur son chemin). */
+   partent hors de la vue. Créés quand on approche (deux par image), animés de près, une image sur trois plus loin, ni
+   dessinés ni animés au-delà de 85 m de la caméra ; plus rien au-delà de 240 m. Le car roule toujours (un point sur son
+   chemin). */
 const LIBRE_Q = { resoudre: () => false, rangs: () => false };
 const MAINS_CHARIOT = { d: [-0.21, 1.0, 0.52], g: [0.21, 1.0, 0.52] };
 const vQ = new THREE.Vector3();
@@ -1488,7 +1491,7 @@ export class Quartier {
     const mi = Math.floor(c.minutes);
     if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.08); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); }
     // l'intérieur du supermarché : de près seulement (on ne le voit que par la vitrine)
-    { const I = this.L.vitrines.interieur, vis = (cam.x + 61) ** 2 + (cam.z + 161) ** 2 < 16900; if (I && I.visible !== vis) I.visible = vis; }
+    { const I = this.L.vitrines.interieur, vis = (cam.x + 61) ** 2 + (cam.z + 161) ** 2 < 4900; if (I && I.visible !== vis) I.visible = vis; }
     // le car roule toujours ; son conducteur se voit de près ; ses phares la nuit
     const car = this.car;
     car.autres = this.c.autres ? this.c.autres() : [];
@@ -1523,10 +1526,12 @@ export class Quartier {
       // ils arrivent et partent hors de la vue (un voyageur monte dans le car sous nos yeux)
       if (g.present !== voulu && (!this.vu(p.pos.x, p.pos.z, 90) || (g.genre === 'voyageur' && !voulu && g.etat !== 'attend'))) { g.present = voulu; p.m.groupe.visible = voulu; if (voulu && g.t && g.t.nouvelleCible) g.t.nouvelleCible(); }
       if (!g.present) continue;
-      // de près, à chaque image ; plus loin, une image sur trois ; au-delà de 150 m, rien
-      const d2 = (p.pos.x - cam.x) ** 2 + (p.pos.z - cam.z) ** 2;
+      // de près, à chaque image ; plus loin, une image sur trois ; au-delà de 85 m, ni dessiné ni animé (de la cour du
+      // domaine, à 80 m et plus, ce n'était qu'une poignée de pixels dans la brume : 16 appels de dessin pour rien)
+      const d2 = (p.pos.x - cam.x) ** 2 + (p.pos.z - cam.z) ** 2, vis = d2 < 7225;
+      if (p.m.groupe.visible !== vis) p.m.groupe.visible = vis;
       g.dtA += dt;
-      if (d2 > 22500) continue;
+      if (!vis) continue;
       if (d2 > 3600 && (this.n + gi) % 3) continue;
       const dtg = g.dtA; g.dtA = 0;
       const de = Math.hypot(c.ego.x - p.pos.x, c.ego.z - p.pos.z);
