@@ -57,6 +57,9 @@ export class Journees {
       const d = P.jourLivre ?? this.debut('portes');
       for (const c of JX.livraisons.clients) ajouter(d, 0, c, T.commande(c) + (c.id === 'chateau' ? JX.livraisons.flyersFait : ''), T.tags.commande);
     }
+    // le lendemain des portes ouvertes : la facture de dégustation, une fois faite (mission4.js : sortirDegustation)
+    const F = P && P.degust && P.degust.facture;
+    if (F) { const m = F.minutes || 0, X = JX.degust; ajouter(Math.floor(m / 1440), m % 1440, X, X.txt(P.numero(F.n), F.lignes.reduce((a, l) => a + l[1], 0)), X.tag); }
     L.sort((a, b) => b.jour - a.jour || b.h - a.h);
     return L;
   }
@@ -75,6 +78,7 @@ export class Journees {
       const e = P.etape;
       if (['message', 'ciblage', 'campagne', 'courrier', 'relances'].includes(e)) return C.invitations;
       if (e === 'livraisons' || e === 'semaine') return '';
+      if (e === 'lendemain') return C.lendemain; // (le lendemain : les statistiques, le merci, la facture de dégustation)
       return e === 'materiel' ? C.portes : P.range ? C.libre : C.fete; // (la veille ; le jour J et son soir ; après)
     }
     return C.libre;

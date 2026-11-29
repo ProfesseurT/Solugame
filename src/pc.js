@@ -17,8 +17,11 @@
 //   et « Créer la campagne » (un clic : la fenêtre Brevo s'ouvre, brevo.js) ; « Créer le courrier » (le publipostage, les
 //   étiquettes, « Envoyer en routage ») ;
 // - la fenêtre Brevo, dans le navigateur de l'ordinateur (brevo.js) : l'email, le SMS, les relances, le merci ;
-// - la caisse caveau, le jour J, l'ordinateur posé sur le parvis (caisse.js) : pc.ouvrir('caisse') l'ouvre directement ;
-// - Analyse > Statistiques : les portes ouvertes en chiffres, et « Remercier les visiteurs » (le merci, dans Brevo).
+// - la caisse caveau, le jour J, l'ordinateur posé sur le parvis (caisse.js) : pc.ouvrir('caisse') l'ouvre directement,
+//   plein écran ; ce qui est au jeu (le client, sa phrase, la consigne, l'affichette) au-dessus du portable (#pc-jeu) ;
+// - Analyse > Statistiques : les portes ouvertes en chiffres, et « Remercier les visiteurs » (le merci, dans Brevo) ;
+// - le lendemain, la facture de dégustation : l'icône Caisse du bureau de l'ordinateur ouvre la même caisse (sa croix
+//   ramène au bureau), la feuille de dégustation du bar au-dessus du portable.
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
@@ -31,22 +34,26 @@ import { Brevo } from './brevo.js';
 
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
-const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Registre phyto', brevo: 'Brevo' };
+const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Registre phyto', brevo: 'Brevo', caisse: O.caisse.degust.icone };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
 const ICONES = { vitisoft: '<svg viewBox="0 0 24 24"><path d="M8.6 5.6a7.6 7.6 0 1 0 6.8 0" fill="none" stroke="#fff" stroke-width="3.4"/></svg>', bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
+  // la caisse de Vitisoft (le lendemain des portes ouvertes) : le O du logo sur un tiroir-caisse
+  caisse: '<svg viewBox="0 0 24 24"><path d="M3 15h18v6H3z" fill="#fff"/><path d="M9.6 4.2a4.4 4.4 0 1 0 4.8 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 18h4" stroke="#5e2b44" stroke-width="1.6"/></svg>',
   brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>' };
 // mission 4 : les étapes de la préparation (les invitations, sur l'ordinateur du bureau du chai)
 const PREPA = ['message', 'ciblage', 'campagne', 'courrier', 'relances'];
 // les modes de paiement de la fenêtre Règlement, dans l'ordre des captures
 const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">${d}</svg>`;
 const MODES = [
-  ['especes', 'ESPECES', S('<ellipse cx="9" cy="17" rx="6" ry="2.3"/><ellipse cx="9" cy="13" rx="6" ry="2.3"/><path d="M13 7.5h7M13 4.5h7M16 4.5v7"/>')],
-  ['cheque', 'CHEQUE', S('<rect x="2" y="7" width="20" height="12" rx="1.5"/><path d="M5 15h7M5 11h4M14 15l6-9"/>')],
-  ['carte', 'CARTE', S('<rect x="2" y="5" width="20" height="14" rx="2" fill="#fff"/><path d="M2 10h20" stroke="#1aa38b" stroke-width="3"/>')],
-  ['sans', 'CARTE sans contact', S('<circle cx="6" cy="12" r="1.8" fill="#fff"/><path d="M10 7.5a6 6 0 0 1 0 9M14 5a10 10 0 0 1 0 14M18 3a13 13 0 0 1 0 18"/>')],
-  ['bons', 'Bons d\'Achats', S('<path d="M3 12l9-9h8v8l-9 9z" fill="#fff"/><circle cx="16" cy="8" r="1.6" stroke="#1aa38b"/>')],
-  ['virement', 'VIREMENT', S('<path d="M19 6c-6 0-11 3-11 11"/><path d="M4 14l4 5 4-5" fill="#fff"/>')],
+  // (les icônes de la capture : le billet de 100 et les pièces, le chèque et le stylo, la carte, le sans contact, le bon
+  // d'achat, la flèche du virement, l'étoile)
+  ['especes', 'ESPECES', '<svg viewBox="0 0 24 24" fill="#fff"><text x="1.6" y="9" font-size="9.4" font-weight="700" font-family="Arial,sans-serif">100</text><path d="M1.6 10.6h12.6v1.3H1.6zM1.6 13h10v1.3h-10z"/><ellipse cx="7" cy="18.9" rx="4.3" ry="1.7"/><ellipse cx="17.6" cy="12.4" rx="4.6" ry="1.8"/><ellipse cx="17.6" cy="15.6" rx="4.6" ry="1.8"/><ellipse cx="17.6" cy="18.8" rx="4.6" ry="1.8"/><path d="M13 12.4v6.4M22.2 12.4v6.4" stroke="#fff" stroke-width=".6"/></svg>'],
+  ['cheque', 'CHEQUE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="8" width="21" height="12" rx="1" fill="#fff"/><path d="M12 13h8M12 16h8M4 16h5" stroke="#1da078" stroke-width="1.3"/><path d="M3.2 12.6l8.4-8.4 2.3 2.3-8.4 8.4-3 .7z" fill="#fff" stroke="#1da078" stroke-width=".9"/></svg>'],
+  ['carte', 'CARTE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14.5" rx="1.2" fill="#fff"/><rect x="1.5" y="9" width="21" height="3.2" fill="#1da078"/></svg>'],
+  ['sans', 'CARTE sans contact', '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="6" cy="11" r="2.4" fill="#fff" stroke="none"/><path d="M11 6.2a7 7 0 0 1 0 9.6M15.4 3a11.5 11.5 0 0 1 0 16"/></svg>'],
+  ['bons', 'Bons d\'Achats', '<svg viewBox="0 0 24 24"><path d="M3 12.5L12.8 2.7h7.6v7.6L10.6 20.1z" fill="#fff"/><circle cx="16.4" cy="6.7" r="1.7" fill="#1da078"/><path d="M8.5 13.6l5.2-5.2M10.6 15.7l5.2-5.2" stroke="#1da078" stroke-width="1.4"/></svg>'],
+  ['virement', 'VIREMENT', '<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 5.5c-7.2-1.4-12.6 2.6-12.8 9.7H4.6l5.6 6.4 5.6-6.4h-3.6c.3-4.4 3.6-7.2 8.8-6.9z"/></svg>'],
   ['divers', 'DIVERS', '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.6 4.6 2 7.4-6.4-4.4-6.4 4.4 2-7.4L2 9h7z" fill="#fff"/></svg>'],
 ];
 
@@ -63,6 +70,10 @@ export class PC {
     // portable sur le parvis), la caisse, la fenêtre Brevo, les statistiques déjà vues ; surLever : ce que la mission
     // veut savoir quand on se lève (le portable sur le parvis : mission4.js)
     this.ecran = 'bureau'; this.caisse = new Caisse(this, MODES); this.brevo = new Brevo(this); this.statsVues = false; this.merciVu = false; this.surLever = null;
+    // au-dessus du portable, ce qui est au jeu à la caisse (caisse.js : panneau) ; l'écran du portable prend la hauteur qui
+    // reste dessous (--pj : sa hauteur ; hauteurJeu, relevée à chaque dessin de la caisse et quand la fenêtre change de taille)
+    this.elJeu = $('pc-jeu'); this.hJeu = -1;
+    if (this.elJeu && window.ResizeObserver) new ResizeObserver(() => { if (this.hauteurJeu() && this.ouvert && this.ecran === 'caisse') { this.dernierGuide = ''; this.montrerGuide(); } }).observe(this.elJeu);
     // un message de l'ordinateur (un refus, un envoi fait), par-dessus l'écran redessiné
     this.elToast = document.createElement('p'); this.elToast.className = 'pc-toast'; this.el.querySelector('.moniteur').appendChild(this.elToast);
     this.el.addEventListener('click', e => {
@@ -76,6 +87,7 @@ export class PC {
       if (nom.startsWith('cs-')) { this.caisse.action(a); this.afficher(); return; }
       if (nom.startsWith('bv-')) { this.brevo.action(a); this.afficher(); return; }
       if (nom.startsWith('po-')) { this.actionPortes(a); this.afficher(); return; }
+      if (nom === 'lancer' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; }
       if (nom === 'lancer') { this.lancer(arg); this.afficher(); return; }
       if (nom === 'tache') { this.fenetre = this.fenetre === arg ? null : arg; this.afficher(); return; }
       if (nom === 'reduire') { this.fenetre = null; this.afficher(); return; }
@@ -119,13 +131,25 @@ export class PC {
   ouvrir(app) {
     const P4 = this.jeu.portes;
     if (app === 'caisse' && P4 && P4.etape === 'stats') { this.ecran = 'bureau'; this.conseil = null; this.lancer('vitisoft'); this.voir('statistiques'); }
-    else if (app === 'caisse') { this.ecran = 'caisse'; this.caisse.clientVu = null; }
-    else if (app) { this.ecran = 'bureau'; this.conseil = app; this.fenetre = null; }
+    else if (app === 'caisse') this.ouvrirCaisse();
+    // (le lendemain, la facture de dégustation : l'icône de la caisse, mise en évidence quand c'est elle qu'on attend)
+    else if (app) { const f = this.aFaire(); this.ecran = 'bureau'; this.conseil = f && f.app === 'caisse' ? 'caisse' : app; this.fenetre = null; }
     this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
   // (le message du bas oublié : caché puis montré, son animation repartait, et l'on relisait au retour le dernier message)
-  fermer() { this.ouvert = false; this.el.hidden = true; this.elToast.classList.remove('vu'); }
+  fermer() { this.ouvert = false; this.el.hidden = true; this.elToast.classList.remove('vu'); this.el.classList.remove('caisse'); if (this.elJeu) this.elJeu.hidden = true; }
+  // la caisse, plein écran (le jour J, sur le parvis ; le lendemain, l'icône Caisse) ; sa croix, le lendemain, ramène au
+  // bureau de l'ordinateur (caisse.js : fenetre)
+  ouvrirCaisse() { this.ecran = 'caisse'; this.caisse.clientVu = null; if (this.conseil === 'caisse') this.conseil = null; }
+  fermerCaisse() { this.ecran = 'bureau'; this.afficher(); }
+  // la hauteur de ce qui est au jeu au-dessus du portable, si elle a changé (rend vrai) : l'écran du portable prend le reste
+  hauteurJeu() {
+    const h = this.elJeu && !this.elJeu.hidden ? this.elJeu.offsetHeight : 0;
+    if (h === this.hJeu) return false;
+    this.hJeu = h; this.el.style.setProperty('--pj', h + 'px');
+    return true;
+  }
   // un écran de l'appli app a changé (telephone.js : rafraichir ; le bulletin du labo, le réseau revenu) : redessiné s'il
   // est devant
   rafraichir(app) { if (this.ouvert && NAVIGATEUR.includes(this.fenetre) && this.ecrans[this.fenetre].startsWith(app)) this.afficher(); }
@@ -167,6 +191,8 @@ export class PC {
     // merci dans Brevo une fois sa fenêtre ouverte dessus
     // (le lendemain des portes ouvertes, au bureau du chai : mission4.js, statsAFaire)
     if (P4.statsAFaire) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
+    // (puis la facture de dégustation, dans la caisse : mission4.js, degustAFaire)
+    if (P4.degustAFaire) return { app: 'caisse', quoi: 'degustation' };
     return null;
   }
   // l'appli que la mission 4 attend sur l'ordinateur (main.js : jeu.appliPC, l'icône à mettre en évidence), ou null
@@ -221,8 +247,13 @@ export class PC {
   update(dt) {
     if (!this.ouvert) return;
     const m = this.jeu.mission;
-    // la caisse : un client arrive ou s'en va, le ticket montré disparaît
-    if (this.ecran === 'caisse' && this.caisse.update(dt)) this.afficher();
+    // la caisse : un client arrive ou s'en va, la facture montrée disparaît ; le lendemain, la facture de dégustation sortie
+    // (et montrée), on revient au bureau de l'ordinateur
+    if (this.ecran === 'caisse' && this.caisse.update(dt)) {
+      const P4 = this.jeu.portes;
+      if (P4 && P4.etape !== 'caisse' && P4.degust.facture && !this.caisse.ticket && !this.caisse.cible) this.ecran = 'bureau';
+      this.afficher();
+    }
     if (this.envoi) {
       this.tEnvoi -= dt;
       if (this.tEnvoi <= 0) { m.transmettre(this.envoi); this.envoi = null; this.afficher(); }
@@ -240,7 +271,8 @@ export class PC {
   // le pense-bête : ce qu'il y a à faire dans Vitisoft, d'après ce qui est arrivé (rien d'avance : le chèque déposé au
   // bureau, les commandes livrées) ; la DRM du mois dernier se calcule quand on veut
   penseBete(m) {
-    const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok]) => `<span${ok ? ' class="ok"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
+    // (sous : une ligne sous la précédente, sans case : les bouteilles de la feuille de dégustation)
+    const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok, sous]) => `<span${ok ? ' class="ok"' : sous ? ' class="sous"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
     // la journée de traitement : chaque parcelle à noter dans le registre ; l'habillage : la fiche Viticode jusqu'à l'envoi
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
@@ -252,7 +284,13 @@ export class PC {
     }
     if (P4 && P4.actif && P4.etape !== 'avant') {
       const N = O.penseBete, C = P4.campagne;
-      if (P4.statsAFaire || P4.merci) return note(N.apres, [[N.stats, this.statsVues], [N.merci, P4.merci]]);
+      // (le lendemain : les statistiques, le merci, la facture de dégustation des bouteilles du bar)
+      if (P4.statsAFaire || P4.merci || P4.degustAFaire) {
+        const n = P4.nBouteilles, L = [[N.stats, this.statsVues], [N.merci, P4.merci]];
+        if (n) L.push([N.degust(n), !!P4.degust.facture]);
+        if (n && !P4.degust.facture) for (const [id, q] of P4.bouteillesDegust) L.push([`${q} ${PORTES.produits.find(p => p.id === id).nom}`, false, true]);
+        return note(N.apres, L);
+      }
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(Math.min(P4.caisse.i, PORTES.clients.length), PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
@@ -480,13 +518,20 @@ export class PC {
     const m = this.jeu.mission, f = this.fenetre;
     // ce qui défile garde sa place quand on redessine le même écran
     const haut = s => this.el.querySelector(s)?.scrollTop || 0, menu = haut('.vs-menu'), main = haut('.vs-main'), bu = haut('.pt-bureau'), tel = this.jeu.tel;
-    const bv = haut('.bv-main'), cs = haut('.cs-corps'), reg = haut('.cs-reg-corps');
+    const bv = haut('.bv-main'), cs = haut('.cs-sel'), reg = haut('.cs-reg-corps');
     const pied = `<p class="pc-h"><b class="pc-heure">${this.jeu.heureTxt}</b>${dateJeu(this.jour, 'chiffres')}</p>`;
-    // mission 4 : la caisse, en plein écran (le portable sur le parvis) ; « Se lever » reste possible
-    if (this.ecran === 'caisse') {
-      $('pc-ecran').innerHTML = `<div class="pc-bureau pc-caisse"><section class="win cs-win"><header class="win-titre"><span>Sélection des produits</span></header>${this.caisse.html()}</section>
+    // mission 4 : la caisse, en plein écran (le portable sur le parvis) ; « Se lever » reste possible ; au-dessus du
+    // portable, ce qui est au jeu (le client, la consigne, l'affichette ; caisse.js : rendu)
+    const caisse = this.ecran === 'caisse';
+    this.el.classList.toggle('caisse', caisse && this.ouvert);
+    if (this.elJeu) this.elJeu.hidden = !caisse || !this.ouvert; // (« Laisser la caisse à Marc » : on s'est levé)
+    if (caisse) {
+      const R = this.caisse.rendu(), j = this.elJeu ? this.elJeu.querySelector('.cs-jeu') : null, jh = j ? j.scrollTop : 0;
+      $('pc-ecran').innerHTML = `<div class="pc-bureau pc-caisse">${R.ecran}
         <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches"><span class="pc-t on"><span class="ic vitisoft">${ICONES.vitisoft}</span><b>Vitisoft</b></span></div>${pied}</footer></div>`;
-      const e = this.el.querySelector('.cs-corps'); if (e) e.scrollTop = cs;
+      if (this.elJeu) { this.elJeu.innerHTML = R.jeu; const j2 = this.elJeu.querySelector('.cs-jeu'); if (j2) j2.scrollTop = jh; }
+      this.hauteurJeu(); // (avant de faire défiler jusqu'à ce qu'il faut toucher : l'écran a sa hauteur)
+      const e = this.el.querySelector('.cs-sel'); if (e) e.scrollTop = cs;
       const r = this.el.querySelector('.cs-reg-corps'); if (r) r.scrollTop = reg; // (la fenêtre Règlement, sur un petit écran)
       this.montrerGuide();
       return;
@@ -507,7 +552,8 @@ export class PC {
       <div class="pt-bureau app-${tel.app}">${corps}</div></section>`;
     }
     const brevo = (P4 && P4.campagne.ouverte) || this.conseil === 'brevo' || this.ouvertes.includes('brevo') ? icone('brevo') : '';
-    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${brevo}</div>${this.penseBete(m)}${fen}
+    const caisseIc = P4 && P4.degustAFaire ? icone('caisse') : ''; // (le lendemain des portes ouvertes : la facture de dégustation)
+    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${brevo}${caisseIc}</div>${this.penseBete(m)}${fen}
       <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches">${taches}</div>${pied}</footer></div>`;
     const garder = (s, v) => { const e = this.el.querySelector(s); if (e) e.scrollTop = v; };
     garder('.vs-menu', menu);
@@ -520,7 +566,7 @@ export class PC {
   // mission 4 : ce qu'il faut toucher (mis en évidence) défile jusqu'à se voir, quand il vient de changer (pas à chaque
   // image : on peut faire défiler soi-même) ; seulement dans la zone qui défile (jamais la page du jeu)
   montrerGuide() {
-    const g = this.el.querySelector('#pc-ecran .win .guide'), cle = g ? g.dataset.a : '';
+    const g = this.el.querySelector('#pc-ecran .win .guide, #pc-ecran .cs-reg .guide'), cle = g ? g.dataset.a : '';
     if (g && cle !== this.dernierGuide) {
       let z = g.parentElement; // (la zone qui défile vraiment : selon la taille de l'écran, ce n'est pas la même)
       while (z && z.id !== 'pc-ecran' && !(z.scrollHeight > z.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(z).overflowY))) z = z.parentElement;
