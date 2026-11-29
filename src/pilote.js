@@ -123,6 +123,8 @@ export class Pilote {
       // une voiture tout près qui nous double ou qui roule : on la laisse passer avant de manœuvrer
       let passe = false;
       for (let k = 0; k < voitures.length; k++) { const v = voitures[k]; if (!v.velo && (v.dep || v.v > 0.5) && Math.hypot(v.x - pos.x, v.z - pos.z) < 14) passe = true; }
+      // (un car qui arrive vers nous, plus loin : le temps qu'on tourne, il serait là, et attendrait au ras de notre flanc)
+      for (let k = 0; k < voitures.length && !passe; k++) { const v = voitures[k]; if (v.demiCar && v.v > 0.5 && (pos.x - v.x) * v.ax + (pos.z - v.z) * v.az > -4 && Math.hypot(v.x - pos.x, v.z - pos.z) < 16 + v.v * 4) passe = true; }
       if (passe) { this.actif = true; return cmd(tr.v > 0.2 ? -1 : tr.v < -0.2 ? 1 : 0, 0); }
       this.demi = { phase: 0, t: 0, h0: h, x: pos.x, z: pos.z, tp: 0 };
     }

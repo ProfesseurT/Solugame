@@ -2464,6 +2464,7 @@ window.CL = {
   passants() { return passants.map(p => p.p); },
   get gens() { return passants; }, // les passants eux-mêmes (Passant : attente, ecrase...)
   get pilote() { return pilote; },
+  get autos() { return AUTOS; }, // (ce que voit la conduite assistée : les bancs, pour dire ce qui la retient)
   voitures() { return voitures; },
   get qualite() { return paliers.q; },
   get pret() { return paliers.pret; },

@@ -523,7 +523,7 @@ export class LigneCar {
           const px = o.x + sx * V.d.off[q], pz = o.z + cz * V.d.off[q];
           let e2 = lim, l2 = -1;
           for (let j = i0; j <= i1; j++) { const dx = px - C.X[j] - ox, dz = pz - C.Z[j] - oz, e = dx * dx + dz * dz; if (e < e2) { e2 = e; l2 = j - this.s; } }
-          if (l2 > 0 && l2 - (6.6 + V.d.r) < libre) { libre = l2 - (6.6 + V.d.r); this.obst = o; }
+          if (l2 > 0 && l2 - (9 + V.d.r) < libre) { libre = l2 - (9 + V.d.r); this.obst = o; } // (son avant à 3 m : la place de finir sa manœuvre)
         }
       }
     }
@@ -668,6 +668,9 @@ export class LigneCar {
   joueurPres(o, c) {
     const V = o.veh;
     if (!V || o.demiCar || Math.abs(V.v || 0) > 0.3) return false; // (pas un car de la ligne)
+    // (seulement tourné comme lui, dans sa file : un véhicule garé en face, sur l'autre file, se croise ; devant le labo, le
+    // van tourné vers l'est arrêtait le car nez à nez, et ne pouvait plus faire demi-tour)
+    if (Math.sin(V.h) * this.ax + Math.cos(V.h) * this.az < 0.3) return false;
     const P = c.pied;
     return o === c.conduit || (P !== null && Math.abs(P.x - o.x) < 10 && Math.abs(P.z - o.z) < 10);
   }

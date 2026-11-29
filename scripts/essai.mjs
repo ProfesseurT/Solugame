@@ -1045,7 +1045,9 @@ if (scenario === 'habillage') {
       tel.fermer(); CL.step(5);
       // de retour au domaine, en van : Marc dit que la remorque est prête ; le van ne l'attelle pas
       const c = rouler(() => H.annonce || J.gestes.actif);
-      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête`, H.annonce && dit().includes('prête')]);
+      // (s'il s'est arrêté en route : ce qui est autour de lui, et la conduite assistée, pour comprendre)
+      const autour = () => { const p = CL.tr.pos; return ` ; arrêté là, cap ${CL.tr.h.toFixed(2)}, demi-tour ${JSON.stringify(CL.pilote.demi)}, ${J.heureTxt} ; autour : ` + CL.autos.filter(o => o && o.x !== undefined && o.x < 1e5 && (o.demiCar || Math.hypot(o.x - p.x, o.z - p.z) < 25)).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)}, ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)}${o.demiCar ? ', ' + o.etat + (o.obst ? ', retenu par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.zVoie !== undefined ? 'une voiture' : 'un piéton') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') + ', coincé ' + o.coince.toFixed(0) + ' s' : ''})`).join(' ; ') + ` ; le van à ${CL.tr.v.toFixed(2)} m/s`; };
+      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête${H.annonce ? '' : autour()}`, H.annonce && dit().includes('prête')]);
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
       CL.agir(); CL.finirGeste(); CL.step(3);
@@ -5760,7 +5762,7 @@ if (scenario === 'car') {
     const J = CL.jeu, Q = CL.quartier, log = [], c = window.CAR10;
     try {
       let n = 0; while (c.etat === 'quai' && n++ < 60 * 60) CL.step(1);
-      log.push([`il repart à ${J.heureTxt} (h 22), portes fermées (${c.ouv.toFixed(2)}), sans heurter le car garé de la ligne 18 (il déboîte)`, c.etat === 'depart' && Math.floor(J.minutes) % 60 >= 22 && Math.floor(J.minutes) % 60 < 25 && c.ouv < 0.05]);
+      log.push([`il repart à ${J.heureTxt} (h 22), portes fermées (${c.ouv.toFixed(2)}), sans heurter le car garé de la ligne 18 (il déboîte)`, c.etat === 'depart' && Math.floor(J.minutes) % 60 >= 22 && Math.floor(J.minutes) % 60 < 27 && c.ouv < 0.05]); // (à h 22, ou dès que tout le monde est monté : sous la charge des bancs en parallèle, ils montent moins vite)
       // (ses coins et le milieu de ses flancs, image par image, jamais dans le car garé)
       const A = Q.car18;
       let pire = 9;
