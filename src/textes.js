@@ -133,7 +133,7 @@ export const DIALOGUES = {
   attenteSignature: n => [{ qui: '', txt: `Encore ${n} commande${s(n)} à signer. Patience, les clients relisent.` }],
   rienACharger: [{ qui: '', txt: 'Rien à charger pour l\'instant : les commandes se préparent dans le bureau, sur votre téléphone.' }],
   // un véhicule sans plateau (une voiture empruntée, l'enjambeur) au chai : il ne porte pas de cartons
-  sansPlateau: g => [{ qui: '', txt: `${g === 'enjambeur' ? 'L\'enjambeur' : g === 'velo' ? 'Un vélo' : 'Une voiture'} ne porte pas de cartons : prenez le tracteur ou le van.` }],
+  sansPlateau: g => [{ qui: '', txt: `${g === 'enjambeur' ? 'L\'enjambeur' : g === 'velo' ? 'Un vélo' : g === 'car' ? 'Un car' : 'Une voiture'} ne porte pas de cartons : prenez le tracteur ou le van.` }],
   wtf: on => [{ qui: '', txt: on ? 'Mode WTF : volez les voitures, aplatissez les passants. Ils se relèvent, promis.' : 'Mode WTF coupé : on emprunte les voitures, les passants s\'écartent.' }],
   aPied: [{ qui: '', txt: 'Les cartons à pied ? Prenez plutôt le tracteur ou le van.' }],
   sansCartons: v => [{ qui: '', txt: v === 'van' ? 'Les cartons sont dans le van.' : 'Les cartons sont sur le tracteur.' }],
@@ -199,6 +199,13 @@ export const VOITURES = {
   volee: ['Au voleur !', 'Ma voiture !', 'Hé ! Rendez-la-moi !', 'Revenez ici !'],
   ecrase: ['Aïe !', 'Ouille !', 'Ouch !'],
   releve: ['Chauffard !', 'Ça va pas, non ?!', 'Regardez où vous roulez !', 'Mon dos…', 'Même pas mal !'],
+};
+// Le car de la ligne 12 (autocar.js, quartier.js) : son conducteur, qui nous le prête ou à qui on le vole (mode WTF) ;
+// ses passagers qui s'enfuient (mode WTF)
+export const CARS = {
+  pretee: ['Prenez-le, je finis ma pause café.', 'Doucement dans les virages, il est long !', 'Ramenez-le à la gare, s\'il vous plaît !', 'Les freins sont un peu secs, hein !'],
+  volee: ['Au voleur ! Mon car !', 'Hé ! J\'ai des horaires, moi !', 'Revenez ! Vous n\'avez pas le permis !', 'Arrêtez-le !'],
+  fuite: ['Au secours !', 'On nous vole le car !', 'Il est fou !', 'Sauve qui peut !'],
 };
 
 // Le bureau (extension web de Vitisoft, sur ordinateur, tablette ou smartphone), sur le téléphone et sur le portable

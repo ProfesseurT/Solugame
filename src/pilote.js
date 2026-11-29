@@ -9,7 +9,7 @@ const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la d
 // château : les voitures du château descendent sur l'autre file, village.js)
 const surChateau = p => procheRoute(p[0], p[1], 2).d < 1;
 const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b));
-const CROISIERE = { tracteur: 8.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
+const CROISIERE = { tracteur: 8.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5, car: 10 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
 const SONDE = { x: 0, z: 0 }; // point d'essai devant ou derrière le véhicule (demi-tour)
 const COINS = [0, 0.8, -0.8]; // milieu et coins du pare-chocs, sondés pendant un demi-tour
 // la commande rendue (la même à chaque appel : main.js la lit aussitôt ; jusqu'à trois appels par image pour l'enjambeur)
@@ -187,7 +187,8 @@ export class Pilote {
       const v = voitures[k], ex = v.x - pos.x, ez = v.z - pos.z, lo = ex * sx + ez * cz, la = ex * cz - ez * sx;
       // une voiture du château (village.js : sans sens de circulation) : seulement si elle est sur l'itinéraire, devant nous
       // (en tournant dans sa route, celle qui attend au stop, rangée sur le bas-côté, n'y est pas)
-      if (v.C !== undefined) { if (lo > 0 && lo < 20 && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 ? 0 : v.v * 0.9); continue; }
+      // (le car de la ligne 12, autocar.js : 12 m de long, son milieu plus loin d'autant)
+      if (v.C !== undefined) { const dl = v.demiCar || 0; if (lo > 0 && lo < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 + dl ? 0 : v.v * 0.9); continue; }
       // un cycliste : là où il sera une fois qu'on se sera décalé ; on le suit à sa vitesse, on s'arrête à 5 m de lui
       // (tombé, son vélo par terre : on passe au pas en le poussant, vehicules.js)
       if (v.poussable) { if (lo > 0 && lo < 30 && Math.abs(la) < (tr.demiL ?? 1.2) + 0.8) vc = Math.min(vc, 2.5 + Math.max(0, lo - 5) * 0.8); continue; }

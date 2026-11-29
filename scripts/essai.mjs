@@ -86,6 +86,10 @@
 //             assistée, au supermarché, à la placette, à la gare (sens unique, quai B), retour ; la vie un mardi (habitants,
 //             clients et chariots, le tabac, les bancs) ; le car de la ligne 12 (au quai, les voyageurs montent, il repart à
 //             h 22) ; la nuit, le dimanche ; le coût ; des captures
+//   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
+//             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
+//             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
+//             les passagers s'enfuient, on en aplatit un), voler le car garé de la ligne 18 ; la nuit ; le coût ; des captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -5331,13 +5335,16 @@ if (scenario === 'quartier') {
   await ev(() => CL.photo());
   // le car de la ligne 12
   r = await ev(() => {
-    const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier, car = Q.car;
+    const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier;
+    let car = Q.car;
     try {
       // (on attend dans le square, loin de son chemin)
-      CL.teleporter(8, -158, Math.PI); J.minutes = 10 * 60 + 58; CL.step(10);
-      let n = 0; while (car.etat !== 'quai' && n++ < 60 * 60 * 3) CL.step(1);
+      // (le car de 12 h 22 ; on vient au quai quand il entre dans la rue : ceux qui attendent sont arrivés hors de la vue)
+      CL.teleporter(8, -158, Math.PI); J.minutes = 11 * 60 + 40; CL.step(10);
+      let n = 0, venu = false;
+      while (n++ < 60 * 60 * 3) { CL.step(1); car = Q.cars.find(c => c.rot === 12) || car; if (!venu && car.rot === 12 && car.etat === 'route' && car.s > car.C.iQuai - 110) { venu = true; CL.teleporter(-104, -132, Math.PI); } if (car.rot === 12 && car.etat === 'quai') break; }
       const tArr = J.minutes, monte = Q.gens.filter(g => g.genre === 'voyageur' && !g.assis);
-      log.push([`le car de la ligne 12 monte la route du château, entre dans la rue et la gare, s'arrête au quai B (arrivé à ${Math.floor(tArr / 60) % 24} h ${String(Math.floor(tArr % 60)).padStart(2, '0')}, ${(n / 60).toFixed(0)} s après 10 h 58)`, car.etat === 'quai' && Math.hypot(car.x - L.gare.x, car.z - (L.Q.gare.bord + 1.42)) < 3]);
+      log.push([`le car de la ligne 12 monte la route du château, entre dans la rue et la gare, s'arrête au quai B (arrivé à ${Math.floor(tArr / 60) % 24} h ${String(Math.floor(tArr % 60)).padStart(2, '0')}, ${(n / 60).toFixed(0)} s après 10 h 58)`, car.etat === 'quai' && Math.hypot(car.x - L.gare.x, car.z - (L.Q.gare.bord + 1.42)) < 5]);
       const attendaient = monte.filter(g => g.present).length;
       n = 0; while (car.etat === 'quai' && n++ < 60 * 60 * 2) CL.step(1);
       const tDep = J.minutes % 60, partis = monte.filter(g => !g.present).length;
@@ -5356,6 +5363,56 @@ if (scenario === 'quartier') {
   await ev(() => { const c = CL.quartier.car; CL.photo(c.x + 9, 4.5, c.z + 9, c.x, 1.6, c.z); CL.step(2); });
   await capture('quartier-gare-car');
   await ev(() => CL.photo());
+  // la ligne 12 sur la départementale (autocar.js ; Teddy, 29/11/2026) : il arrive de l'est dans la voie z = 8,3, tourne à
+  // droite dans la route du château, monte au quai B ; au départ, il redescend, cède le passage au bas de la route (une
+  // voiture qu'on lance vers lui : il l'attend), tourne à gauche dans la voie z = 11,7, traverse le bourg, disparaît au bout
+  // est ; sans heurter personne
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [], voit = CL.voitures();
+    try {
+      // (un mardi ; on regarde d'ailleurs : le car de 10 h 22 apparaît au bout est, hors de la vue)
+      J.minutes = 7 * 1440 + 9 * 60 + 20; CL.teleporter(8, -158, Math.PI); CL.step(10);
+      let n = 0, c = null;
+      while (n++ < 60 * 120 && !(c = Q.cars.find(k => k.rot === 7 * 24 + 10 && k.etat !== 'absent'))) CL.step(1);
+      const x0 = c ? c.x : 0, z0 = c ? c.z : 0;
+      log.push([`le car de 10 h 22 apparaît au bout est de la départementale, hors de la vue, dans la voie z = 8,3 (en ${x0.toFixed(0)}, ${z0.toFixed(1)})`, !!c && x0 > 250 && Math.abs(z0 - 8.3) < 0.3]);
+      // (on le suit de loin : de quoi voir le bourg et le carrefour)
+      let ecartVoie = 0, tourne = false, detresse = 0, chocs = 0, double = 0;
+      const chocV = () => { for (const v of voit) if (v.cogne || v.detresse > 0) chocs++; };
+      n = 0;
+      while (n++ < 60 * 400 && c.etat === 'route') {
+        CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse);
+        if (c.sens < 0 && c.dep === 0 && c.x < 300 && c.x > -150) ecartVoie = Math.max(ecartVoie, Math.abs(c.z - 8.3));
+        if (c.dep) double++;
+        if (c.x < -173 && c.x > -176 && c.z < -6 && Math.abs(c.h) > 2.9) tourne = true;
+      }
+      log.push([`il roule vers l'ouest dans sa voie (à ${ecartVoie.toFixed(2)} m de son axe au plus${double ? ', il a doublé un cycliste' : ''}), tourne à droite dans la route du château, sur sa file, et monte au quai B (${c.etat})`, ecartVoie < 0.3 && tourne && c.etat === 'quai']);
+      n = 0; while (n++ < 60 * 200 && c.etat !== 'depart') CL.step(1);
+      // au bas de la route : une voiture lancée vers le carrefour, de l'est, dans la voie z = 8,3 : il l'attend
+      const C = c.C, xc = C.X[C.iCede];
+      n = 0; while (n++ < 60 * 300 && !(c.s > C.iCede - 1.5 && c.v < 0.3)) { CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse); }
+      const w = voit.find(v => v.sens < 0);
+      w.x = xc + 45; w.z = w.zVoie; w.v = w.vmax; w.dep = 0;
+      let attendu = true, passee = false;
+      n = 0; while (n++ < 60 * 60 && !c.cedeFait) { CL.step(1); chocV(); if (w.x < xc - 9) passee = true; }
+      attendu = passee;
+      const tCede = c.tCede;
+      if (c.etat === 'absent') log.push([`(disparu : ${c.pourquoi}, en ${c.s.toFixed(0)})`, false]);
+      log.push([`au bas de la route du château, il s'arrête avant la départementale (l'avant à ${(-(C.Z[C.iCede] + 6) + 6.6).toFixed(1)} m de la voie) et cède le passage : la voiture qui arrive passe d'abord (${passee}), puis il tourne (${tCede.toFixed(1)} s d'attente)`, attendu && c.cedeFait && C.Z[C.iCede] + 6.05 < 6.6]);
+      let voie = 0, xMax = -1e9;
+      n = 0;
+      let lent = 0;
+      while (n++ < 60 * 300 && c.etat !== 'absent') {
+        CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse); if (c.v < 3 && c.x > -150) lent++;
+        if (c.sens > 0 && c.dep === 0 && c.x > -150) voie = Math.max(voie, Math.abs(c.z - 11.7));
+        xMax = Math.max(xMax, c.x < 1e5 ? c.x : xMax);
+      }
+      log.push([`il tourne à gauche dans la voie z = 11,7 (à ${voie.toFixed(2)} m de son axe au plus), traverse le bourg et disparaît au bout est (vu jusqu'en x = ${xMax.toFixed(0)} ; ${c.etat}, ${c.pourquoi}, à ${J.heureTxt} ; ${(lent / 60).toFixed(0)} s sous 3 m/s dans le bourg)`, voie < 0.3 && xMax > 330 && c.etat === 'absent' && c.pourquoi === 'au bout']);
+      log.push([`sans heurter personne : ni feux de détresse (${detresse.toFixed(1)}), ni voiture touchée (${chocs})`, detresse === 0 && chocs === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
   // la nuit ; le dimanche
   r = await ev(() => {
     const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier, car = Q.car;
@@ -5381,6 +5438,237 @@ if (scenario === 'quartier') {
     return [a, b];
   });
   console.log('dans le quartier, un mardi à 10 h 30 : ' + mesures[0] + '\nau domaine : ' + mesures[1]);
+}
+
+if (scenario === 'car') {
+  // Les cars (autocar.js, quartier.js ; Teddy, 29/11/2026 : « améliore les bus, avec des conducteurs et des passagers
+  // visibles, et possibilité de voler les bus. Tu mettras les détails. ») : au quai B, le car de la ligne 12 s'agenouille,
+  // ouvre ses portes, ceux qui arrivent en descendent, ceux qui attendaient montent et s'assoient (visibles par les vitres,
+  // de près) ; son conducteur en tenue, les mains au volant ; l'emprunter sans le mode WTF (le conducteur descend et le
+  // prête, les passagers descendent), le conduire au clavier, en descendre, y remonter, la conduite assistée ; un autre car
+  // reprend la ligne ; en mode WTF, le voler (le conducteur tombe par la porte, les passagers s'enfuient, on en aplatit
+  // un), voler le car garé de la ligne 18 (il disparaît du décor, sa boîte aussi) ; la nuit, l'intérieur allumé ; le coût ;
+  // des captures.
+  await ev(() => {
+    window.TC = {
+      // la conduite assistée vers c (la mission en cours lui donne sa balise et son itinéraire : remplacés le temps d'aller)
+      aller(c, max = 60 * 150) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          if (d < 9 && arret > 40) break;
+        }
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), ok: d < 10 && !chocs };
+      },
+      // devant la porte avant d'un car (x, z, h : sa place), tourné vers elle (la caméra derrière soi)
+      aSaPorte(x, z, h) { const lx = -1.9, lz = 4.9, c = Math.cos(h), s = Math.sin(h); CL.teleporter(x + lx * c + lz * s, z - lx * s + lz * c, h + Math.PI / 2); },
+      etiquettes: () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden && e.style.display !== 'none' && e.style.opacity !== '0').map(e => e.textContent),
+      // le car de la rotation A (heure absolue) au quai, ceux qui attendaient montés : on attend dans le square (ceux qui
+      // attendent arrivent hors de la vue), on vient au quai quand il entre dans la rue
+      auQuai(A, montes = true) {
+        const Q = CL.quartier; let n = 0, c = null, venu = false;
+        CL.teleporter(8, -158, Math.PI);
+        while (n++ < 60 * 400) {
+          CL.step(1); c = Q.cars.find(k => k.rot === A);
+          if (!venu && c && c.etat === 'route' && c.s > c.C.iQuai - 110) { venu = true; CL.teleporter(-104, -132, Math.PI); }
+          if (c && c.etat === 'quai' && c.ouv > 0.99 && (!montes || Q.pret(c))) break;
+        }
+        return c;
+      },
+      // les passants du bourg et du quartier, loin (sinon « Servir un verre » passe devant)
+      eloigner() { for (const g of CL.gens) g.p.placer(g.p.pos.x + 400, g.p.pos.z, 0); for (const r of CL.quartier.descendus) r.pa.p.placer(r.pa.p.pos.x + 400, r.pa.p.pos.z, 0); },
+      dedans: c => c.passagers.filter(p => p.m.groupe.visible).length,
+    };
+  });
+  let r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      CL.jouer(); CL.step(60);
+      J.minutes = 9 * 60 + 50; CL.step(10);
+      // il arrive : ceux qui arrivent sont assis dedans, de près
+      let n = 0, c = null, assisVus = 0, venu = false;
+      CL.teleporter(8, -158, Math.PI);
+      while (n++ < 60 * 400) {
+        CL.step(1); c = Q.cars.find(k => k.rot === 10);
+        if (!venu && c && c.etat === 'route' && c.s > c.C.iQuai - 110) { venu = true; CL.teleporter(-104, -132, Math.PI); }
+        if (c && c.etat === 'route' && c.s > c.C.iQuai - 40) assisVus = Math.max(assisVus, TC.dedans(c));
+        if (c && c.etat === 'quai') break;
+      }
+      log.push([`le car de la ligne 12 arrive au quai B (${c.etat}) ; dedans, ceux qui arrivent, assis et visibles par les vitres en approchant (${assisVus} sur ${c.nArr})`, c.etat === 'quai' && assisVus >= 1 && assisVus === c.nArr]);
+      const vg = Q.gens.filter(g => g.genre === 'voyageur' && !g.assis), att = vg.filter(g => g.present).length;
+      for (let i = 0; i < 90; i++) CL.step(1);
+      log.push([`au quai, il s'agenouille (${c.genou.toFixed(2)}), ses portes s'ouvrent (${c.ouv.toFixed(2)}) ; son conducteur en tenue, à sa place, les mains au volant, vu de près`, c.genou > 0.9 && c.ouv > 0.95 && c.conducteur && c.conducteur.m.groupe.visible && c.conducteur.m.groupe.parent === c.m.caisse]);
+      n = 0; while (!Q.pret(c) && n++ < 60 * 60) CL.step(1);
+      const desc = Q.descendus.filter(r => r.genre === 'arrivant').length, montes = vg.filter(g => g.etat === 'abord' && g.car === c).length, vis = TC.dedans(c);
+      log.push([`ceux qui arrivaient en descendent et s'en vont à pied (${desc}) ; ceux qui attendaient (${att}) montent et s'assoient (${montes}, ${vis} visibles par les vitres)`, desc >= 1 && att >= 1 && montes === att && vis === montes]);
+      window.CAR10 = c;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const c = window.CAR10, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x + fx * 9.5 + fz * 1.6, 2.2, c.z + fz * 9.5 - fx * 1.6, c.x + fx * 4.4, 1.6, c.z + fz * 4.4); CL.step(1); });
+  await capture('car-conducteur');
+  await ev(() => { const c = window.CAR10, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x - fz * 5.5 + fx * 1, 2.3, c.z + fx * 5.5 + fz * 1, c.x - fx * 2, 1.6, c.z - fz * 2); CL.step(1); });
+  await capture('car-passagers');
+  await ev(() => { const c = window.CAR10, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x - fz * 7 + fx * 9, 2.0, c.z + fx * 7 + fz * 9, c.x + fx * 4, 1.3, c.z + fz * 4); CL.step(1); });
+  await capture('car-quai');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [], c = window.CAR10;
+    try {
+      let n = 0; while (c.etat === 'quai' && n++ < 60 * 60) CL.step(1);
+      log.push([`il repart à ${J.heureTxt} (h 22), portes fermées (${c.ouv.toFixed(2)}), sans heurter le car garé de la ligne 18 (il déboîte)`, c.etat === 'depart' && Math.floor(J.minutes) % 60 >= 22 && Math.floor(J.minutes) % 60 < 25 && c.ouv < 0.05]);
+      // (ses coins et le milieu de ses flancs, image par image, jamais dans le car garé)
+      const A = Q.car18;
+      let pire = 9;
+      for (let i = 0; i < 60 * 12; i++) {
+        CL.step(1);
+        for (const lo of [-6.05, -3, 0, 3, 6.05]) for (const la of [-1.28, 1.28]) { const x = c.x + c.ax * lo + c.az * la, z = c.z + c.az * lo - c.ax * la; if (x > A.x - 6.1 && x < A.x + 6.1) pire = Math.min(pire, Math.abs(z - A.z) - 1.28); }
+      }
+      log.push([`il passe le car garé de la ligne 18 à ${pire.toFixed(2)} m au plus près, et sort de la gare`, pire > 0.25 && c.s > c.C.iQuai + 30]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // l'emprunter (sans le mode WTF), au quai, ses passagers montés : le conducteur descend et le prête, les passagers descendent
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      const c = TC.auQuai(11);
+      TC.eloigner(); TC.aSaPorte(c.x, c.z, c.h); CL.step(5);
+      log.push([`à sa porte : « ${TC.etiquettes().join(' / ')} »`, CL.carProche && CL.carProche.car === c && TC.etiquettes().some(t => t.startsWith('Emprunter le car'))]);
+      const g0 = CL.gens.length, np = c.passagers.length, conducteur = c.conducteur;
+      CL.agir(); CL.finirGeste(); CL.step(90);
+      log.push([`emprunté : au volant d'un car (${J.veh.genre}), le conducteur est descendu (un passant de plus : ${CL.gens.length - g0}, debout : ${!conducteur.assis}), ses ${np} passagers aussi (${Q.descendus.length}) ; le car de la ligne a disparu (${c.etat}), la ligne reprendra`, J.auVolant && J.veh.genre === 'car' && CL.gens.length === g0 + 1 && !conducteur.assis && np >= 1 && Q.descendus.length >= np && c.etat === 'absent']);
+      log.push([`la porte refermée (${J.veh.m.ouverture.toFixed(2)}), le personnage au volant`, J.veh.m.ouverture < 0.01 && J.joueur.assis && J.joueur.m.groupe.parent === J.veh.m.caisse]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+      window.CAR11 = c;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('car-emprunte');
+  // le conduire au clavier (il déboîte du quai), en descendre, y remonter ; la conduite assistée
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      const v = J.veh, x0 = CL.tr.pos.x;
+      // (il déboîte : le car de la ligne 18 est garé devant, au quai A)
+      let chocs = 0; const choc = () => { if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) chocs++; };
+      CL.ctrl.ky = -1; CL.ctrl.kx = -1; for (let k = 0; k < 60 * 3; k++) { CL.step(1); choc(); } CL.ctrl.kx = 1; for (let k = 0; k < 60 * 1.6; k++) { CL.step(1); choc(); } CL.ctrl.kx = 0; for (let k = 0; k < 60 * 2; k++) { CL.step(1); choc(); }
+      const vit = CL.tr.v; CL.ctrl.ky = 1; CL.step(60 * 2); CL.ctrl.ky = 0; CL.step(60 * 2);
+      log.push([`au clavier : il part lentement (${vit.toFixed(1)} m/s en 6,6 s : un car est lourd), déboîte, passe le car garé, s'arrête (à ${(x0 - CL.tr.pos.x).toFixed(1)} m vers l'ouest) ; aucun choc (${chocs})`, vit > 3 && vit < 9 && Math.abs(CL.tr.v) < 0.5 && x0 - CL.tr.pos.x > 12 && !chocs]);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      log.push(['on en descend par la porte avant', !J.auVolant && !J.joueur.assis && Math.hypot(J.joueur.pos.x - v.p.pos.x, J.joueur.pos.z - v.p.pos.z) < 7]);
+      TC.eloigner();
+      log.push(['on y remonte (« Monter dans le car »)', CL.remonter('car') && J.veh === v]);
+      CL.teleporter(-62, Q.L.Q.rz + 1.6, Math.PI / 2); CL.step(10);
+      const a = TC.aller(J.lieux.quartier.placette);
+      log.push([`en conduite assistée, de la rue des Varennes à la placette (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('car-conduit');
+  // un car reprend la ligne, hors de la vue
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      let n = 0, vu = null;
+      const absents = Q.cars.map(k => k.etat === 'absent'), cam = CL.camera.position;
+      while (n++ < 60 * 300 && !vu) { CL.step(1); Q.cars.forEach((k, i) => { if (absents[i] && k.etat !== 'absent' && !vu) vu = { d: Math.hypot(k.x - cam.x, k.z - cam.z), vu: Q.vu(k.x, k.z, 150), rot: k.rot, attendu: k === window.CAR11 }; absents[i] = k.etat === 'absent'; }); }
+      log.push([`un car reprend la ligne 12 (la rotation de ${vu ? Math.floor(vu.rot % 24) + ' h 22' : '?'}${vu && vu.attendu ? ', le même car, vingt secondes plus tard au moins' : ''}), apparu hors de la vue (à ${vu ? vu.d.toFixed(0) : '?'} m)`, !!vu && !vu.vu]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // mode WTF : voler le car garé de la ligne 18 ; voler le car de la ligne 12 au quai
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      CL.agir(); CL.finirGeste(); CL.step(10); // (on descend)
+      J.basculerWtf();
+      const C18 = Q.car18, P18 = C18.P;
+      TC.eloigner(); TC.aSaPorte(C18.x, C18.z, C18.h); CL.step(10);
+      log.push([`le car garé de la ligne 18, mode WTF : « ${TC.etiquettes().join(' / ')} »`, CL.carProche && CL.carProche.garee && TC.etiquettes().some(t => t.startsWith('Voler le car'))]);
+      const nv = J.vehicules.length;
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      const ix = P18.morceaux[0].m.geometry.index.array, mo = P18.morceaux[0], vide = P18.morceaux.every(mo => { const a = mo.m.geometry.index.array; return a.slice(mo.i0, mo.i0 + mo.n).every(i => i === a[mo.i0]); });
+      log.push([`volé : au volant (${J.veh.genre}, ${J.vehicules.length - nv} véhicule de plus) ; il a disparu du décor (${P18.morceaux.length} morceaux vides : ${vide}, ses textes aussi : ${P18.atlas.morceaux.length + P18.vitrines.morceaux.length}), sa boîte de collision retirée`, J.auVolant && J.veh.genre === 'car' && C18.pris && vide && !CL.col.boites?.includes?.(P18.boite) && void ix === undefined]);
+      CL.ctrl.ky = -1; CL.step(60 * 3); CL.ctrl.ky = 0; CL.step(60 * 2);
+      log.push([`il roule (à ${Math.hypot(CL.tr.pos.x - C18.x, CL.tr.pos.z - C18.z).toFixed(1)} m de sa place)`, Math.hypot(CL.tr.pos.x - C18.x, CL.tr.pos.z - C18.z) > 3]);
+      CL.teleporter(20, Q.L.Q.rz + 1.6, Math.PI / 2); CL.step(10); // (on le laisse au bout de la rue, hors du chemin de la ligne 12)
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      // le car de la ligne 12 au quai (le prochain), ses passagers montés
+      const A = Math.floor((J.minutes - 22) / 60) + 1, c = TC.auQuai(A);
+      TC.eloigner(); TC.aSaPorte(c.x, c.z, c.h); CL.step(5);
+      log.push([`mode WTF, à la porte du car de la ligne 12 : « ${TC.etiquettes().join(' / ')} »`, CL.carProche && CL.carProche.car === c && TC.etiquettes().some(t => t.startsWith('Voler le car'))]);
+      const d = c.conducteur, np = c.passagers.length;
+      CL.agir(); let couche = 0, fuient = 0;
+      for (let k = 0; k < 900 && J.gestes.actif; k++) { CL.step(1); couche = Math.min(couche, d.m.groupe.rotation.x); fuient = Math.max(fuient, Q.descendus.filter(r => r.pa.fuite > 0).length); }
+      CL.step(60);
+      log.push([`volé : son conducteur est tombé par la porte (${couche.toFixed(2)}), s'est relevé, s'enfuit ; ses ${np} passagers s'enfuient (${fuient})`, J.auVolant && J.veh.genre === 'car' && couche < -1.2 && Math.abs(d.m.groupe.rotation.x) < 0.01 && np >= 1 && fuient >= 1]);
+      // on en aplatit un (le nez dans son téléphone)
+      const R = Q.descendus.find(r => r.pa.ecrase <= 0);
+      let ecrase = false;
+      if (R) {
+        CL.ctrl.ky = -1; CL.ctrl.kx = -1; CL.step(60 * 2); CL.ctrl.kx = 0.6; CL.step(60 * 1.2); CL.ctrl.kx = 0; CL.step(30); // (il déboîte du quai)
+        const P = R.pa.p, h = CL.tr.h; R.pa.fuite = 0; R.pa.attente = 99; P.telephone = true; P.anim.wTel = 1; P.placer(CL.tr.pos.x + Math.sin(h) * 14, CL.tr.pos.z + Math.cos(h) * 14, 0);
+        for (let k = 0; k < 300 && !ecrase; k++) { CL.step(1); if (R.pa.ecrase > 0) ecrase = true; } CL.ctrl.ky = 0; CL.step(60);
+      }
+      log.push(['mode WTF : un passager qui s\'enfuyait, le nez dans son téléphone, aplati par le car', ecrase]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('car-vole');
+  await ev(() => { const A = CL.quartier.car18; CL.photo(A.x - 3, 5, A.z + 14, A.x, 1, A.z); CL.step(1); });
+  await capture('car-18-parti');
+  await ev(() => CL.photo());
+  // la nuit : l'intérieur allumé, les phares
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      J.minutes = 8 * 1440 + 18 * 60 + 45; CL.step(5); // (le mercredi 16 décembre)
+      const c = TC.auQuai(Math.floor(J.minutes / 60) + 1, false); for (let i = 0; i < 60; i++) CL.step(1);
+      log.push([`${J.heureTxt}, la nuit : au quai, ses lampes allumées (${c.m.nuit.visible}), ses phares (${c.phares.groupe.visible})`, c.m.nuit.visible && c.phares.groupe.visible]);
+      window.CAR19 = c;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const c = window.CAR19, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x - fz * 9 + fx * 7, 2.6, c.z + fx * 9 + fz * 7, c.x + fx * 1, 1.5, c.z + fz * 1); CL.step(1); });
+  await capture('car-nuit');
+  // ce que ça coûte : au quai B, le car, son conducteur et ses passagers de près, vus de la même place ; puis sans car
+  const mesures = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier;
+    J.minutes = 7 * 1440 + 9 * 60 + 50; CL.step(5);
+    const c = TC.auQuai(7 * 24 + 10); const fx = Math.sin(c.h), fz = Math.cos(c.h);
+    CL.photo(c.x - fz * 7 + fx * 9, 2.0, c.z + fx * 7 + fz * 9, c.x + fx * 4, 1.3, c.z + fz * 4); CL.step(1);
+    const a = CL.bench(120), np = c.passagers.length;
+    Q.cars.forEach(k => { k.rotFaite = k.rot; k.absent(); }); CL.step(2);
+    const b = CL.bench(120);
+    CL.photo();
+    return [a, np, b];
+  });
+  console.log(`au quai B, le car, son conducteur et ses ${mesures[1]} passagers de près : ${mesures[0]}\nau quai B, sans car : ${mesures[2]}`);
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

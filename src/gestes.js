@@ -112,6 +112,16 @@ const MONTEES = {
     T.push({ d: 0.5, t: 'assis', corps: [m.siege.x, Y, m.siege.z], cap: 0, assis: 1, jambes: 0, mains: [null, null], penche: 0 });
     return construire({ corps: [xc + 0.42, 0, zm], cap: -PI2 }, T, { son: 'marche', baisse: 0.55 });
   },
+  // un car (autocar.js : modeleCar ; montee : x, le flanc de la porte, z, son milieu) : face à la porte avant, on monte la
+  // marche, la main gauche à la barre jaune ; dedans, on se tourne vers le poste, on passe devant le pupitre, on s'assoit
+  car: m => {
+    const { x, z } = m.montee, F = m.dims.plancher, s = m.siege;
+    return construire({ corps: [x - 0.5, 0, z], cap: PI2 }, [
+      { d: 0.55, t: 'pas', corps: [x + 0.3, F, z], pieds: pieds(x + 0.3, F, z, PI2), mains: [[x + 0.22, 1.25, z - 0.47], undefined], penche: 0.18 },
+      { d: 0.55, t: 'pas', corps: [-0.05, F, s.z - 0.18], cap: 0.9, pieds: pieds(-0.05, F, s.z - 0.18, 0.9), mains: [null, undefined], penche: 0.05 },
+      { d: 0.6, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [[s.x + 0.12, F, s.z + 0.42], [s.x - 0.12, F, s.z + 0.42]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
+    ], { son: 'marche', baisse: 0 });
+  },
 };
 const montee = v => v.m.appuis || (v.m.appuis = MONTEES[v.m.montee?.genre || v.genre](v.m));
 // Les fenêtres d'un temps (fractions de sa durée) : le corps ; le pied de tête, l'autre (un seul pied : le premier) ; les mains
@@ -295,8 +305,16 @@ export class Gestes {
       },
     };
   }
-  // la portière du van, ou d'une voiture (son angle d'ouverture : porteOuverte ; sa poignée : poignee)
-  portiere(v, sens) { return this.battant(v.m.porte, v.m.porteOuverte ?? OUVERTE, sens, sens > 0 ? 0.5 : 0.36, v.m.poignee || null); }
+  // la portière du van, ou d'une voiture (son angle d'ouverture : porteOuverte ; sa poignée : poignee) ; la porte d'un car
+  // (ses deux vantaux, autocar.js : ouvrir), dans le soupir de l'air comprimé
+  portiere(v, sens) {
+    if (v.m.ouvrir) {
+      const m = v.m;
+      let k0 = 0;
+      return { duree: 0.9, debut: () => { k0 = m.ouverture; if (Math.abs(k0 - (sens > 0 ? 1 : 0)) > 0.05) son.jouer('pschitt'); }, maj: (dt, t, u) => { m.ouvrir(mix(k0, sens > 0 ? 1 : 0, u)); this.immobile(dt, t); } };
+    }
+    return this.battant(v.m.porte, v.m.porteOuverte ?? OUVERTE, sens, sens > 0 ? 0.5 : 0.36, v.m.poignee || null);
+  }
   // la porte coulissante du van : elle s'écarte du flanc puis glisse vers l'arrière (sens 1), ou l'inverse
   coulissante(v, sens) {
     const pt = v.m.coulissante;
@@ -514,14 +532,14 @@ export class Gestes {
   tomber(v, sorti) {
     const j = () => this.j, A = new THREE.Vector3(), B = new THREE.Vector3();
     let psi = 0;
-    const W = v.m.dims.emprise[0][1], s = v.m.siege, ouverte = Math.abs(v.m.porte.rotation.y - v.m.porteOuverte) < 0.05;
+    const W = v.m.dims.emprise[0][1], s = v.m.siege, ouverte = Math.abs(v.m.porte.rotation.y - v.m.porteOuverte) < 0.05, ch = v.m.chute; // (un car : par la porte, à droite)
     return [...(ouverte ? [] : [this.portiere(v, 1)]), {
       action: () => {
         const g = j().m.groupe;
         g.getWorldPosition(A); this.c.scene.attach(g); g.rotation.order = 'YXZ';
         // face à la voiture, les pieds contre elle, couché sur le dos : la tête au loin
-        psi = v.p.h - Math.PI / 2;
-        versMonde(v, [W + 0.45, 0, s.z], B); B.y = 0;
+        psi = v.p.h - (ch ? ch.cote : 1) * Math.PI / 2;
+        versMonde(v, ch ? [ch.x, 0, ch.z] : [W + 0.45, 0, s.z], B); B.y = 0;
         j().transition = 1; j().baisse = 0;
       },
     }, {

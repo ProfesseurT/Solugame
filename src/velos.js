@@ -1258,6 +1258,8 @@ export class Velos {
     }
     for (const v of E.voitures) for (let k = -1; k <= 1; k += 2) this.ajout(v.x + k * 1.1 * v.sens, v.z, 1.0, v.sens * v.v, 0, false, false, true, null, v);
     for (const v of E.autres) for (let k = -1; k <= 1; k += 2) this.ajout(v.x + k * 1.1 * v.ax, v.z + k * 1.1 * v.az, 1.0, v.ax * v.v, v.az * v.v, false, false, true, null, v);
+    // (les cars de la ligne 12, autocar.js : trois cercles le long de leurs 12 m)
+    if (E.cars) for (const v of E.cars) if (v.x < 1e5) for (let k = -1; k <= 1; k++) this.ajout(v.x + k * v.dc * v.ax, v.z + k * v.dc * v.az, v.rc, v.ax * v.v, v.az * v.v, false, false, true, null, v);
     for (const p of E.passants) if (p.m.groupe.visible) this.ajout(p.pos.x, p.pos.z, 0.36, Math.sin(p.h) * p.v, Math.cos(p.h) * p.v, false, false, false, null, p);
     for (const c of this.liste) {
       if (!c.actif) continue;

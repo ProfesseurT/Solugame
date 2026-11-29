@@ -456,12 +456,13 @@ export const son = {
     if (!moteurOn) { moteurOn = true; rapportPrec = 0; M.brancher(true); if (tAllume < t) tAllume = t; }
     const reg = etat && etat.regime !== undefined ? etat.regime : Math.min(1, 0.15 + a / 14);
     const eff = etat && etat.effort !== undefined ? etat.effort : 0.4;
-    const t0 = Math.max(t, tAllume), van = !!etat && etat.genre !== 'tracteur' && etat.genre !== 'enjambeur'; // le van et les voitures : un moteur à essence
-    const f0 = van ? 36 + 64 * reg : 24 + 46 * reg;
+    // (le car : un gros diesel, plus grave que le tracteur, qui ronronne sans cogner)
+    const car = !!etat && etat.genre === 'car', t0 = Math.max(t, tAllume), van = !car && !!etat && etat.genre !== 'tracteur' && etat.genre !== 'enjambeur'; // le van et les voitures : un moteur à essence
+    const f0 = car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg;
     M.o1.frequency.setTargetAtTime(f0, t0, 0.06);
-    M.lfo.frequency.setTargetAtTime(van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
-    M.lfoG.gain.setTargetAtTime(van ? 0.14 : 0.45, t0, 0.1);
-    M.lp1.frequency.setTargetAtTime((van ? 260 : 180) + 520 * reg + 380 * eff, t0, 0.08);
+    M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
+    M.lfoG.gain.setTargetAtTime(car ? 0.28 : van ? 0.14 : 0.45, t0, 0.1);
+    M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff, t0, 0.08);
     M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.06);
     M.g2.gain.setTargetAtTime(0.012 + 0.07 * eff * (0.3 + reg), t0, 0.1);
     M.bp3.frequency.setTargetAtTime(900 + 1800 * reg, t0, 0.1);
@@ -813,6 +814,8 @@ export const son = {
       case 'claque': bruit(t, 0.16, 280, 0.5); { const o = note(90, t, 0.14, 'sine', 0.22, sfx); o.frequency.exponentialRampToValueAtTime(50, t + 0.14); } break; // portière refermée
       case 'marche': bruit(t, 0.06, 1500, 0.2, 'bandpass'); note(310, t, 0.07, 'triangle', 0.04, sfx, 0, true); break; // pied sur le marchepied (tôle)
       case 'klaxon': note(392, t, 0.38, 'square', 0.05, sfx, 1600); note(494, t, 0.38, 'square', 0.05, sfx, 1600); break;
+      case 'klaxonCar': note(233, t, 0.55, 'sawtooth', 0.05, sfx, 1100); note(294, t, 0.55, 'sawtooth', 0.045, sfx, 1100); break; // (le car : un avertisseur plus grave, plus long)
+      case 'pschitt': { const fl = bruit(t, 0.7, 4200, 0.16, 'highpass'); fl.frequency.exponentialRampToValueAtTime(1500, t + 0.6); bruit(t + 0.05, 0.18, 260, 0.12); } break; // (les portes du car : l'air comprimé qui s'échappe, le vantail qui bute)
       case 'pouet': { // mode WTF : un passant aplati, comme un jouet qui couine
         const a = note(620, t, 0.15, 'square', 0.05, sfx, 2400); a.frequency.exponentialRampToValueAtTime(1500, t + 0.12);
         const b = note(1150, t + 0.16, 0.16, 'square', 0.04, sfx, 2400); b.frequency.exponentialRampToValueAtTime(650, t + 0.3);
