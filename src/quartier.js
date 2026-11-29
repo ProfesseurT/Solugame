@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvert, jourDe, heureDe, jourSemaine, ferie, assombrir } from './outils.js';
 import { Atelier, figer, voiture, camion } from './engins.js';
-import { ROUTE, sol, terrain } from './relief.js';
+import { ROUTE, sol, terrain, GARENNE, voieGarenne } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
 import { CAR, autocar, placeVantaux, DESSINS_CAR, LIGNES, BLEU_CAR, OCRE_CAR, cheminLigne, LigneCar, SERVICE_CAR, enService, prochaineRotation, porteDehors } from './autocar.js';
@@ -278,7 +278,7 @@ function peindreVitrines(c) {
     for (const [t, y] of arrets) { c.fillStyle = '#ffffff'; c.strokeStyle = '#1d1f23'; c.lineWidth = 2; c.beginPath(); c.arc(48, y, 7, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#1d1f23'; c.fillText(t, 70, y + 1); }
   });
   box('girA', (W, H) => DESSINS_CAR.girouette('18', 'GRANDS CHAMPS')(c, W, H));
-  box('girB', (W, H) => DESSINS_CAR.girouette('12', 'BOURG  ZA')(c, W, H));
+  box('girB', (W, H) => DESSINS_CAR.girouette('12', 'ZA DES COTEAUX')(c, W, H));
 }
 class Vitrines {
   constructor() { this.geos = []; this.qui = []; }
@@ -1183,25 +1183,31 @@ export function ouvertQ(minutes, genre) {
 /* ---------------------------------------------------------------- le chemin du car de la ligne 12
    Un point par mètre (autocar.js : cheminLigne), en morceaux nommés, dans l'ordre :
    - departementaleAller : il arrive de l'est par la départementale, dans la voie z = 8,3 (vers l'ouest), du bout du monde
-     (x = 345) jusqu'à l'embranchement de la route du château ;
+     (x = 455, plus loin que le tour des voitures, vehicules.js : BOUT_D) jusqu'à l'embranchement de la route du château ;
+     il traverse la zone d'activités et le bourg ;
    - routeMontee : il tourne à droite dans la route du château (x = -176, relief.js : ROUTE) et la monte sur sa file (le
      côté est) jusqu'à la rue des Varennes ;
    - rueAller : il tourne à droite dans la rue (le raccord, puis la chaussée droite, sur sa file) jusqu'à la gare ;
-   - gare : il y entre par l'est, longe les quais vers l'ouest, s'arrête au quai B (quai), ressort à l'ouest ;
-   - rueRetour : il reprend la rue vers la route du château, sur l'autre file ;
-   - routeDescente : il redescend la route du château sur l'autre file (le côté ouest) et s'arrête au bas, avant la
-     départementale (cede : il y cède le passage) ;
-   - departementaleRetour : il tourne à gauche dans la voie z = 11,7 (vers l'est), traverse le bourg, jusqu'au bout du
-     monde (x = 345 : il disparaît, comme les voitures de la départementale).
-   Le sol : celui des dalles sur la départementale (relief.js : sol) ; ailleurs, le terrain sous l'enrobé. */
+   - gare : il y entre par l'est, longe les quais vers l'ouest, s'arrête au quai B (quai), ressort à l'ouest et tourne à
+     gauche (un quart de cercle de 7,5 m, comme pour entrer) ;
+   - rueEst : il file vers l'est sur sa file, le long du supermarché et de la résidence, jusqu'à la placette ;
+   - garenne : la route de la Garenne sur sa file (relief.js : voieGarenne ; derrière Solumatic, le tunnel), jusqu'à l'arrêt
+     avant la départementale (cede : il y cède le passage, l'avant à 1 m de la ligne) ;
+   - departementaleEst : il tourne à gauche dans la voie z = 11,7 (vers l'est), jusqu'au bout du monde (x = 455 : il
+     disparaît).
+   Une boucle : à l'aller par le bourg, au retour par le tunnel (la girouette : « ZA DES COTEAUX » ; Teddy, 29/11/2026 :
+   « tu vas rejoindre cette nouvelle route en passant par un tunnel pour arriver à la grande route au fond »).
+   Le sol : celui des dalles sur la départementale et la route de la Garenne (relief.js : sol) ; ailleurs, le terrain sous
+   l'enrobé. */
 function cheminCar() {
   const R = ROUTE, F = 1.6, D = [];
   const surRoute = (i, sens) => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1, fx = (R.x[b] - R.x[a]) / l * sens, fz = (R.z[b] - R.z[a]) / l * sens; return [R.x[i] - fz * F, R.z[i] + fx * F]; };
   const surRue = (i, d) => { const n = RACCORD.length, p = RACCORD[i], q = RACCORD[Math.min(n - 1, i + 1)], o = RACCORD[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1; return [p[0] - tz / l * d, p[1] + tx / l * d]; };
-  const zE = Q.rz + 1.6, zW = Q.rz - 1.6, zQ = G.bord + 1.42, xE = G.entree, xO = G.sortie, x0 = R.x[0];
+  const zE = Q.rz + 1.6, zQ = G.bord + 1.42, xE = G.entree, xO = G.sortie, x0 = R.x[0], xS = GARENNE.S.x - F;
   const yR = (x, z) => terrain(x, z) + (x > -126 ? 0.03 : 0.045), yD = (x, z) => sol(x, z);
   const vD = x => (x > 30 && x < 150 ? 8.5 : 10.5); // (dans le bourg, un peu moins vite)
-  const aller = []; for (let x = 345; x > x0 + 14; x -= 15) aller.push([x, 8.3]);
+  // l'aller : de l'est, par la départementale (il traverse la zone d'activités et le bourg), la route du château, la rue
+  const aller = []; for (let x = 455; x > x0 + 14; x -= 15) aller.push([x, 8.3]);
   D.push({ nom: 'departementaleAller', pts: aller, y: yD, v: vD, sens: -1 });
   // (le virage à droite : un quart de cercle de 7,5 m de rayon, serré, qui passe derrière le panneau de l'embranchement)
   const montee = [[x0 + 9.2, 8.3], [x0 + 5.6, 7.7], [x0 + 3.2, 5.9], [x0 + 1.9, 3.4], [x0 + 1.5, 0.2], [x0 + 1.55, -4]];
@@ -1212,19 +1218,23 @@ function cheminCar() {
   D.push({ nom: 'rueAller', pts: rueA, y: yR, v: 7.2 });
   // (il s'arrête au quai B un peu après son milieu, la porte devant l'abri ; au départ, il déboîte (l'arrière passe un
   // instant au-dessus du bord du quai, haut de 20 cm, comme un vrai) : le car de la ligne 18 est garé au quai A, devant
-  // lui ; il le dépasse à plus de 2 m, entre lui et l'îlot, et tourne court vers la sortie)
-  const xB = G.B + 4;
-  D.push({ nom: 'gare', pts: [[xE - 7.5, zE], [xE - 3.4, zE - 0.9], [xE - 0.9, zE - 3.6], [xE, zE - 7.5], [xE, G.voie + 5.5], [xE - 0.5, zQ + 3.6], [xE - 2.4, zQ + 1.0], [xE - 5.2, zQ], [xB, zQ], [xB - 4, zQ + 0.2], [xB - 8, zQ + 1.3], [xB - 12.5, zQ + 3.5], [xB - 17, zQ + 5.2], [xO + 8, zQ + 5.8], [xO + 4.5, zQ + 5.9], [xO + 1.8, zQ + 7.1], [xO + 0.3, zQ + 9.3], [xO, zQ + 11.5], [xO, Q.rz - 6.5], [xO - 0.8, Q.rz - 3.6], [xO - 3.4, zW - 0.2]], y: yR, v: 7.2, quai: [xB, zQ] });
-  const rueR = [[xO - 8, zW], [Q.xa + 6, zW]]; for (let i = RACCORD.length - 1; i >= 7; i -= 3) rueR.push(surRue(i, -1.6));
-  D.push({ nom: 'rueRetour', pts: rueR, y: yR, v: 7.2 });
-  const descente = []; for (let i = IJ - 5; i >= 14; i -= 4) descente.push(surRoute(i, -1));
-  descente.push([x0 - 1.6, -3.6]); // (l'arrêt avant la départementale : l'avant à 2,4 m, 4 m avant sa voie ; un car qui tourne là le frôle)
-  D.push({ nom: 'routeDescente', pts: descente, y: yR, v: 9, cede: true });
+  // lui ; il le dépasse à plus de 2 m, entre lui et l'îlot, et tourne court vers la sortie ; il en sort à gauche, vers l'est
+  // (un quart de cercle de 7,5 m, comme pour entrer : il coupe la voie qui va vers l'ouest)
+  const xB = G.B + 4, cx = xO + 7.5, cz = zE - 7.5;
+  D.push({ nom: 'gare', pts: [[xE - 7.5, zE], [xE - 3.4, zE - 0.9], [xE - 0.9, zE - 3.6], [xE, zE - 7.5], [xE, G.voie + 5.5], [xE - 0.5, zQ + 3.6], [xE - 2.4, zQ + 1.0], [xE - 5.2, zQ], [xB, zQ], [xB - 4, zQ + 0.2], [xB - 8, zQ + 1.3], [xB - 12.5, zQ + 3.5], [xB - 17, zQ + 5.2], [xO + 8, zQ + 5.8], [xO + 4.5, zQ + 5.9], [xO + 1.8, zQ + 7.1], [xO + 0.3, zQ + 9.3], [xO, zQ + 11.5], [cx - 7.5 * Math.cos(0.5), cz + 7.5 * Math.sin(0.5)], [cx - 7.5 * Math.cos(1.05), cz + 7.5 * Math.sin(1.05)], [cx + 1, zE]], y: yR, v: 7.2, quai: [xB, zQ] });
+  // le retour : la rue vers l'est jusqu'à la placette, la route de la Garenne (derrière Solumatic, le tunnel), l'arrêt avant
+  // la départementale (l'avant à 1 m de la ligne du cédez-le-passage), à gauche dans la voie z = 11,7, vers l'est
+  const rueE = []; for (let x = cx + 12; x < Q.placette.x - 4; x += 12) rueE.push([x, zE]);
+  D.push({ nom: 'rueEst', pts: rueE, y: yR, v: 8 });
+  const gar = voieGarenne(1, F).filter((p, k) => k % 3 === 0 && p[0] > Q.placette.x - 4 && p[1] < -2.5);
+  gar.push([xS, -1.2]);
+  // (la placette : il n'y entre pas tant qu'un véhicule du joueur y fait demi-tour)
+  D.push({ nom: 'garenne', pts: gar, y: yD, v: 10, cede: true, zone: { x: Q.placette.x, z: Q.placette.z, r: Q.placette.r + 0.5 } });
   // (le virage à gauche : il coupe la voie z = 8,3 et prend la voie z = 11,7, un quart de cercle de 9 m)
-  const retour = [[x0 - 1.6, 1.8], [x0 - 0.5, 7.0], [x0 + 2.9, 10.5], [x0 + 7.4, 11.7]];
-  for (let x = x0 + 16; x < 350; x += 15) retour.push([x, 11.7]);
-  retour.push([355, 11.7]);
-  D.push({ nom: 'departementaleRetour', pts: retour, y: yD, v: vD, sens: 1 });
+  const retour = [[xS, 1.8], [xS + 1.1, 7.0], [xS + 4.5, 10.5], [xS + 9, 11.7]];
+  for (let x = xS + 18; x < 450; x += 15) retour.push([x, 11.7]);
+  retour.push([455, 11.7]);
+  D.push({ nom: 'departementaleEst', pts: retour, y: yD, v: vD, sens: 1 });
   return cheminLigne(D);
 }
 

@@ -5316,6 +5316,26 @@ if (scenario === 'quartier') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // la placette, où l'on fait demi-tour : le van arrêté en travers (le joueur au volant), le car de 10 h 22 qui y va (la
+  // route de la Garenne, vers le tunnel) l'attend à son bord, sans klaxonner, et passe quand le van s'en va
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.quartier, Q = CL.quartier, log = [], P = L.Q.placette;
+    try {
+      J.minutes = 7 * 1440 + 10 * 60 + 12; CL.teleporter(P.x + 1.5, P.z - 0.5, 0.6); CL.step(30);
+      let n = 0, c = null;
+      while (n++ < 60 * 200) { CL.step(1); c = Q.cars.find(k => k.rot === 7 * 24 + 10 && k.etat === 'depart'); if (c && c.s > c.C.zones[0].i - 25) break; }
+      const Zo = c.C.zones[0];
+      let klaxon = false, vMax = 0, avant = -1e9;
+      for (let k = 0; k < 60 * 25; k++) { CL.step(1); if (c.klaxon) klaxon = true; if (k > 60 * 8) vMax = Math.max(vMax, c.v); avant = Math.max(avant, c.x + c.ax * 6); }
+      log.push([`le van arrêté en travers de la placette : le car de la ligne 12 (vers le tunnel) l'attend à son bord (son avant en x = ${avant.toFixed(1)}, le bord en ${(P.x - P.r).toFixed(1)} ; ${c.zoneAttente ? 'il attend' : c.etat}), sans klaxonner (${klaxon})`, c.zoneAttente && avant < P.x - P.r + 0.5 && vMax < 0.3 && !klaxon]);
+      CL.teleporter(P.x - 30, L.Q.rz - 1.6, -Math.PI / 2); CL.step(10); // (le van s'en va, sur l'autre file)
+      const s0 = c.s;
+      n = 0; while (n++ < 60 * 20 && c.x < P.x + P.r + 8) CL.step(1);
+      log.push([`le van parti, il traverse la placette et prend la route de la Garenne (${(n / 60).toFixed(1)} s, ${(c.s - s0).toFixed(0)} m)`, c.x > P.x + P.r + 8 && c.etat === 'depart']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
   // la vie, un mardi matin
   r = await ev(() => {
     const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier;
@@ -5358,9 +5378,23 @@ if (scenario === 'quartier') {
       const tDep = J.minutes % 60, partis = monte.filter(g => !g.present).length;
       log.push([`ceux qui attendaient debout (${attendaient}) sont montés dans le car avant qu'il reparte (${partis} sur ${monte.length})`, partis === monte.length && attendaient >= 1]);
       log.push([`il repart à h 22, ou dès qu'il a laissé monter (au quai à ${Math.floor(tArr % 60)} min, reparti à ${Math.floor(tDep)} min)`, car.etat === 'depart' && (tArr % 60 >= 22 ? tDep - tArr % 60 < 6 : tDep >= 22 && tDep < 24)]);
-      window.CARPHOTO = null;
-      n = 0; while (car.etat !== 'absent' && n++ < 60 * 60 * 6) { CL.step(1); if (!window.CARPHOTO && car.s > car.C.iQuai + 40) window.CARPHOTO = 1; }
-      log.push([`il redescend la route du château et s'en va (${car.etat}, ${(n / 60).toFixed(0)} s), sans rien heurter (feux de détresse : ${car.detresse > 0})`, car.etat === 'absent' && !(car.detresse > 0)]);
+      // (jusqu'au milieu du tunnel : une capture)
+      const G = CL.relief.GARENNE;
+      n = 0; while (car.etat !== 'absent' && n++ < 60 * 60 * 6) { CL.step(1); if (CL.relief.sousVoute(car.x, car.z) && CL.relief.axeTunnel(car.x, car.z).s > G.L * 0.45) break; }
+      window.CARTUNNEL = { car, n };
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const c = window.CARTUNNEL.car, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x + fx * 16 - fz * 1.5, 2.4, c.z + fz * 16 + fx * 1.5, c.x, 1.6, c.z); CL.step(2); });
+  await capture('quartier-car-tunnel');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, log = [], car = window.CARTUNNEL.car;
+    let n = window.CARTUNNEL.n;
+    try {
+      while (car.etat !== 'absent' && n++ < 60 * 60 * 6) CL.step(1);
+      log.push([`il sort de la gare vers l'est, prend la route de la Garenne et son tunnel, et s'en va (${car.etat}, ${(n / 60).toFixed(0)} s), sans rien heurter (feux de détresse : ${car.detresse > 0})`, car.etat === 'absent' && !(car.detresse > 0)]);
       // le prochain : au quai, pour la capture
       J.minutes = Math.floor(J.minutes / 60) * 60 + 58; CL.step(5);
       n = 0; while (car.etat !== 'quai' && n++ < 60 * 60 * 3) CL.step(1);
@@ -5371,10 +5405,11 @@ if (scenario === 'quartier') {
   await ev(() => { const c = CL.quartier.car; CL.photo(c.x + 9, 4.5, c.z + 9, c.x, 1.6, c.z); CL.step(2); });
   await capture('quartier-gare-car');
   await ev(() => CL.photo());
-  // la ligne 12 sur la départementale (autocar.js ; Teddy, 29/11/2026) : il arrive de l'est dans la voie z = 8,3, tourne à
-  // droite dans la route du château, monte au quai B ; au départ, il redescend, cède le passage au bas de la route (une
-  // voiture qu'on lance vers lui : il l'attend), tourne à gauche dans la voie z = 11,7, traverse le bourg, disparaît au bout
-  // est ; sans heurter personne
+  // la ligne 12, une boucle (autocar.js ; Teddy, 29/11/2026) : il arrive de l'est dans la voie z = 8,3, traverse le bourg,
+  // tourne à droite dans la route du château, monte au quai B ; au départ, il sort de la gare à gauche, file vers l'est sur
+  // sa file jusqu'à la placette, prend la route de la Garenne et son tunnel (ses phares allumés sous la voûte, de jour),
+  // cède le passage avant la départementale (une voiture qu'on lance vers lui : il l'attend), tourne à gauche dans la voie
+  // z = 11,7, disparaît au bout est ; sans heurter personne
   r = await ev(() => {
     const J = CL.jeu, Q = CL.quartier, log = [], voit = CL.voitures();
     try {
@@ -5396,9 +5431,18 @@ if (scenario === 'quartier') {
       }
       log.push([`il roule vers l'ouest dans sa voie (à ${ecartVoie.toFixed(2)} m de son axe au plus${double ? ', il a doublé un cycliste' : ''}), tourne à droite dans la route du château, sur sa file, et monte au quai B (${c.etat})`, ecartVoie < 0.3 && tourne && c.etat === 'quai']);
       n = 0; while (n++ < 60 * 200 && c.etat !== 'depart') CL.step(1);
-      // au bas de la route : une voiture lancée vers le carrefour, de l'est, dans la voie z = 8,3 : il l'attend
-      const C = c.C, xc = C.X[C.iCede];
-      n = 0; while (n++ < 60 * 300 && !(c.s > C.iCede - 1.5 && c.v < 0.3)) { CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse); }
+      // la sortie de la gare, la rue vers l'est (sur sa file), la route de la Garenne, le tunnel
+      const C = c.C, xc = C.X[C.iCede], zE = CL.quartier.L.Q.rz + 1.6, rE = C.morceaux.rueEst, G = CL.relief.GARENNE;
+      let rue = 0, voute = 0, phares = 0, garenne = 9;
+      n = 0;
+      while (n++ < 60 * 300 && c.etat === 'depart' && !(c.s > C.iCede - 1.5 && c.v < 0.3)) {
+        CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse);
+        if (c.s > rE[0] + 4 && c.s < rE[1]) rue = Math.max(rue, Math.abs(c.z - zE));
+        if (CL.relief.sousVoute(c.x, c.z)) { voute++; if (c.phares.groupe.visible) phares++; }
+        if (c.s > rE[1]) garenne = Math.min(garenne, CL.relief.procheGarenne(c.x, c.z, 9));
+      }
+      log.push([`au départ, il sort de la gare à gauche et file vers l'est sur sa file (à ${rue.toFixed(2)} m de son axe au plus), prend la route de la Garenne (à ${garenne.toFixed(1)} m de son axe au plus près : pas sur l'autre file ? ${garenne > 1}) et passe sous la voûte (${(voute / 60).toFixed(1)} s), ses phares allumés de jour (${voute ? Math.round(phares / voute * 100) : 0} %)`, rue < 0.3 && voute > 60 * 6 && phares === voute && garenne > 1]);
+      // au carrefour de la départementale : une voiture lancée vers le carrefour, de l'est, dans la voie z = 8,3 : il l'attend
       const w = voit.find(v => v.sens < 0);
       w.x = xc + 45; w.z = w.zVoie; w.v = w.vmax; w.dep = 0;
       let attendu = true, passee = false;
@@ -5406,16 +5450,15 @@ if (scenario === 'quartier') {
       attendu = passee;
       const tCede = c.tCede;
       if (c.etat === 'absent') log.push([`(disparu : ${c.pourquoi}, en ${c.s.toFixed(0)})`, false]);
-      log.push([`au bas de la route du château, il s'arrête avant la départementale (l'avant à ${(-(C.Z[C.iCede] + 6) + 6.6).toFixed(1)} m de la voie) et cède le passage : la voiture qui arrive passe d'abord (${passee}), puis il tourne (${tCede.toFixed(1)} s d'attente)`, attendu && c.cedeFait && C.Z[C.iCede] + 6.05 < 6.6]);
+      log.push([`au bout de la route de la Garenne, il s'arrête avant la départementale (l'avant à ${(-(C.Z[C.iCede] + 6) + 6.6).toFixed(1)} m de la voie, en x = ${xc.toFixed(1)}) et cède le passage : la voiture qui arrive passe d'abord (${passee}), puis il tourne (${tCede.toFixed(1)} s d'attente)`, attendu && c.cedeFait && C.Z[C.iCede] + 6.05 < 6.6 && Math.abs(xc - G.S.x + 1.6) < 0.3]);
       let voie = 0, xMax = -1e9;
       n = 0;
-      let lent = 0;
       while (n++ < 60 * 300 && c.etat !== 'absent') {
-        CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse); if (c.v < 3 && c.x > -150) lent++;
-        if (c.sens > 0 && c.dep === 0 && c.x > -150) voie = Math.max(voie, Math.abs(c.z - 11.7));
+        CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse);
+        if (c.sens > 0 && c.dep === 0 && c.x > G.S.x + 12) voie = Math.max(voie, Math.abs(c.z - 11.7));
         xMax = Math.max(xMax, c.x < 1e5 ? c.x : xMax);
       }
-      log.push([`il tourne à gauche dans la voie z = 11,7 (à ${voie.toFixed(2)} m de son axe au plus), traverse le bourg et disparaît au bout est (vu jusqu'en x = ${xMax.toFixed(0)} ; ${c.etat}, ${c.pourquoi}, à ${J.heureTxt} ; ${(lent / 60).toFixed(0)} s sous 3 m/s dans le bourg)`, voie < 0.3 && xMax > 330 && c.etat === 'absent' && c.pourquoi === 'au bout']);
+      log.push([`il tourne à gauche dans la voie z = 11,7 (à ${voie.toFixed(2)} m de son axe au plus) et disparaît au bout est (vu jusqu'en x = ${xMax.toFixed(0)} ; ${c.etat}, ${c.pourquoi}, à ${J.heureTxt})`, voie < 0.3 && xMax > 440 && c.etat === 'absent' && c.pourquoi === 'au bout']);
       log.push([`sans heurter personne : ni feux de détresse (${detresse.toFixed(1)}), ni voiture touchée (${chocs})`, detresse === 0 && chocs === 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -5798,7 +5841,7 @@ if (scenario === 'car') {
       log.push([`volé : au volant (${J.veh.genre}, ${J.vehicules.length - nv} véhicule de plus) ; il a disparu du décor (${P18.morceaux.length} morceaux vides : ${vide}, ses textes aussi : ${P18.atlas.morceaux.length + P18.vitrines.morceaux.length}), sa boîte de collision retirée`, J.auVolant && J.veh.genre === 'car' && C18.pris && vide && !CL.col.boites?.includes?.(P18.boite) && void ix === undefined]);
       CL.ctrl.ky = -1; CL.step(60 * 3); CL.ctrl.ky = 0; CL.step(60 * 2);
       log.push([`il roule (à ${Math.hypot(CL.tr.pos.x - C18.x, CL.tr.pos.z - C18.z).toFixed(1)} m de sa place)`, Math.hypot(CL.tr.pos.x - C18.x, CL.tr.pos.z - C18.z) > 3]);
-      CL.teleporter(20, Q.L.Q.rz + 1.6, Math.PI / 2); CL.step(10); // (on le laisse au bout de la rue, hors du chemin de la ligne 12)
+      CL.teleporter(100, Q.L.Q.rz - 1.6, -Math.PI / 2); CL.step(10); // (on le laisse sur la route de la Garenne, sur la file vers l'ouest, la porte côté pré : hors du chemin de la ligne 12, qui file vers l'est)
       CL.agir(); CL.finirGeste(); CL.step(10);
       // le car de la ligne 12 au quai (le prochain), ses passagers montés
       const A = Math.floor((J.minutes - 22) / 60) + 1, c = TC.auQuai(A);
@@ -5843,11 +5886,12 @@ if (scenario === 'car') {
   await ev(() => { const c = window.CAR19, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x - fz * 9 + fx * 7, 2.6, c.z + fx * 9 + fz * 7, c.x + fx * 1, 1.5, c.z + fz * 1); CL.step(1); });
   await capture('car-nuit');
   // au bourg, devant l'épicerie, le tracteur de la tournée arrêté au milieu de la chaussée, le joueur qui en descend : le
-  // car (vers l'ouest, puis vers l'est) attend derrière, ne le frôle pas, et repart quand le tracteur s'en va
+  // car (vers l'ouest : il ne traverse le bourg qu'à l'aller, il repart par le tunnel de la Garenne) attend derrière, ne le
+  // frôle pas, et repart quand le tracteur s'en va
   r = await ev(() => {
     const J = CL.jeu, Q = CL.quartier, log = [];
     try {
-      for (const [sens, h, heure] of [[-1, Math.PI / 2, 9 * 60 + 30], [1, -Math.PI / 2, 12 * 60 + 30]]) {
+      for (const [sens, h, heure] of [[-1, Math.PI / 2, 9 * 60 + 30], [-1, Math.PI / 2, 12 * 60 + 30]]) {
         J.minutes = 9 * 1440 + heure; CL.step(5);
         CL.remonter('tracteur'); CL.teleporter(83, 9.4, h); CL.step(30);
         const loin = k => (k.x - 83) * -sens;

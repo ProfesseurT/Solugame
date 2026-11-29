@@ -145,6 +145,8 @@ export class Pilote {
           // les voitures : là où elles sont, et là où elles seront dans 1,5 s (une voiture lancée arrive vite)
           for (let j = 0; j < voitures.length; j++) {
             const v = voitures[j], dz = pz - v.z;
+            // (le car de la ligne 12 : 12 m de long, dans n'importe quelle direction ; là où il est, et là où il sera dans 1,5 s)
+            if (v.demiCar) { const ex = px - v.x, ez = pz - v.z, lo = ex * v.ax + ez * v.az, la = ex * v.az - ez * v.ax; if (lo > -v.demiCar - 0.8 && lo < v.demiCar + 0.8 + Math.abs(v.v) * 1.5 && Math.abs(la) < 1.28 + 0.8) return false; continue; }
             if (Math.abs(dz) > 2.2) continue;
             const a0 = v.x - 1.1, a1 = v.x + 1.1 + Math.abs(v.v) * 1.5 * (v.sens > 0 ? 1 : 0), b0 = v.x - 1.1 - Math.abs(v.v) * 1.5 * (v.sens < 0 ? 1 : 0), b1 = v.x + 1.1;
             const x0 = Math.min(a0, b0), x1 = Math.max(a1, b1), ex = px < x0 ? x0 - px : px > x1 ? px - x1 : 0;
@@ -190,7 +192,21 @@ export class Pilote {
       // une voiture du château (village.js : sans sens de circulation) : seulement si elle est sur l'itinéraire, devant nous
       // (en tournant dans sa route, celle qui attend au stop, rangée sur le bas-côté, n'y est pas)
       // (le car de la ligne 12, autocar.js : 12 m de long, son milieu plus loin d'autant)
-      if (v.C !== undefined) { const dl = v.demiCar || 0; if (lo > 0 && lo < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 + dl ? 0 : v.v * 0.9); continue; }
+      // (qui vient en face, sur sa file : on ne l'attend que s'il est dans notre couloir, sinon chacun attend l'autre ; le car
+      // de la ligne 12 croise ainsi qui fait demi-tour à la placette des Varennes)
+      if (v.C !== undefined) {
+        const dl = v.demiCar || 0;
+        if (v.ax !== undefined && v.ax * sx + v.az * cz < -0.3) {
+          // (son avant, le plus près de nous : un car de 12 m, de biais, déborde de son milieu)
+          const fx = ex + v.ax * dl, fz = ez + v.az * dl, lf = fx * sx + fz * cz, af = fx * cz - fz * sx, hw = tr.demiL ?? 1.2;
+          const devant = (lo > 0 && lo < 20 + dl && Math.abs(la) < hw + 1.4) || (lf > -1 && lf < 16 && Math.abs(af) < hw + 1.4);
+          // (il roule : on l'attend ; arrêté, on avance au pas, le temps de se ranger dans sa file, sauf s'il touche presque)
+          if (devant) vc = Math.min(vc, v.v > 0.5 ? (Math.min(lo - dl, lf) < 8 ? 0 : 2) : (lf < 3.5 && Math.abs(af) < hw + 1.35 ? 0 : 1.5));
+          continue;
+        }
+        if (lo > 0 && lo < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 + dl ? 0 : v.v * 0.9);
+        continue;
+      }
       // un cycliste : là où il sera une fois qu'on se sera décalé ; on le suit à sa vitesse, on s'arrête à 5 m de lui
       // (tombé, son vélo par terre : on passe au pas en le poussant, vehicules.js)
       if (v.poussable) { if (lo > 0 && lo < 30 && Math.abs(la) < (tr.demiL ?? 1.2) + 0.8) vc = Math.min(vc, 2.5 + Math.max(0, lo - 5) * 0.8); continue; }

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer } from './modeles.js';
 import { Atelier, bloc, barre, roue, roues, eclairage, VITRE } from './engins.js';
 import { angle, borne, lisse, hasard, heureDe, jourSemaine, ferie } from './outils.js';
+import { GARENNE, axeTunnel } from './relief.js';
 
 /* ---------------------------------------------------------------- le modèle
    Un autocar de ligne de 12 m (2,55 m de large, 3,3 m de haut), deux essieux, à plancher bas : la caisse en coque (le
@@ -215,7 +216,7 @@ export const DESSINS_CAR = {
 };
 // ce que montre chaque ligne : ses trois girouettes, sa plaque (des numéros inventés)
 export const LIGNES = {
-  12: { gir: ['GARE ROUTIÈRE', 'BOURG  ZA', 'HORS SERVICE'], plaque: 'FT-512-CT' },
+  12: { gir: ['GARE ROUTIÈRE', 'ZA DES COTEAUX', 'HORS SERVICE'], plaque: 'FT-512-CT' },
   18: { gir: ['GRANDS CHAMPS', 'GRANDS CHAMPS', 'HORS SERVICE'], plaque: 'GH-318-CT' },
 };
 const TEXTURES = {};
@@ -388,14 +389,22 @@ export function cheminLigne(morceaux) {
   }
   for (const i of [iQuai, iCede]) for (let j = Math.max(0, i - 25); j <= Math.min(n - 1, i + 25); j++) Vp[j] = Math.min(Vp[j], Math.max(1.5, Math.sqrt(2 * 1.2 * Math.abs(j - i)) + (j > i ? 0.6 : 0.4)));
   for (let i = 1; i < n; i++) TT[i] = TT[i - 1] + 1.04 / Math.max(1, (Vp[i] + Vp[i - 1]) / 2);
-  return { X: Float32Array.from(X), Z: Float32Array.from(Z), Y, V, SENS, BR, CLI, TT, n, L: n - 1, iQuai, iCede, morceaux: parNom };
+  // les zones où il n'entre pas tant qu'un véhicule du joueur y manœuvre (zone : { x, z, r }, sur le morceau qui y mène ou
+  // qui en part) : il s'arrête l'avant à leur bord (i : son milieu à 6,2 m de plus)
+  const zones = [];
+  for (const m of morceaux) {
+    if (!m.zone) continue;
+    const zo = m.zone, a = Math.max(0, (parNom[m.nom] || [0])[0] - 80);
+    for (let i = a; i < n; i++) if (Math.hypot(X[i] - zo.x, Z[i] - zo.z) < zo.r + 6.2) { zones.push({ i: Math.max(0, i - 1), x: zo.x, z: zo.z, r: zo.r }); break; }
+  }
+  return { X: Float32Array.from(X), Z: Float32Array.from(Z), Y, V, SENS, BR, CLI, TT, n, L: n - 1, iQuai, iCede, zones, morceaux: parNom };
 }
 
 /* ---------------------------------------------------------------- les horaires
    La ligne 12 part du quai B à h 22, de 7 h 22 à 19 h 22, du lundi au samedi (pas les jours fériés : outils.js, ferie). Une
    rotation : A, l'heure absolue de son départ (jour x 24 + heure) ; elle arrive au quai cinq minutes avant ; elle part du
    bout est de la départementale le temps du trajet avant (le temps prévu du chemin : une minute de jeu pour deux secondes),
-   et y revient après. Le trajet d'un bout à l'autre prend plus d'une heure de jeu : deux cars se relaient (k = A % 2). */
+   et y revient après, par le tunnel de la Garenne. Le trajet d'un bout à l'autre prend plus d'une heure de jeu : deux cars se relaient (k = A % 2). */
 export const SERVICE_CAR = { de: 7, a: 19, depart: 22, attente: 5 };
 export const enService = A => { const j = Math.floor(A / 24), h = A - j * 24; return !ferie(j) && jourSemaine(j) !== 0 && h >= SERVICE_CAR.de && h <= SERVICE_CAR.a; };
 export function horaire(A, C) {
@@ -421,14 +430,22 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    Il apparaît là où son horaire le met, hors de la vue, sur une place libre ; il arrive de l'est par la départementale
    (dans la voie z = 8,3), tourne à droite dans la route du château, monte, entre dans la rue des Varennes et la gare, s'arrête
    au quai B (il s'agenouille, ses portes s'ouvrent : pschitt), y attend le départ (h 22, et que tout le monde soit monté),
-   repart, redescend, cède le passage au bas de la route (aux voitures des deux voies, aux cyclistes, au joueur), tourne à
-   gauche dans la voie z = 11,7, traverse le bourg et disparaît au bout est (x > 340), comme les voitures de la
-   départementale. Il s'arrête derrière ce qui lui barre la route et klaxonne ; il double un cycliste (ou ce qui est arrêté)
+   repart, sort de la gare à gauche, file vers l'est jusqu'à la placette, prend la route de la Garenne (derrière Solumatic,
+   le tunnel : ses phares allumés, de jour aussi), cède le passage avant la départementale (aux voitures des deux voies,
+   aux cyclistes, au joueur), tourne à gauche dans la voie z = 11,7 et disparaît au bout est (x = 455, plus loin que le
+   tour des voitures de la départementale, vehicules.js : BOUT_D). Il s'arrête derrière ce qui lui barre la route et klaxonne ; il double un cycliste (ou ce qui est arrêté)
    quand la voie d'en face est libre ; clignotants, feux stop, feux de détresse après un choc ; ses phares et ses lampes
    la nuit. Son conducteur (de près) : les mains au volant qui tourne avec les virages, la tête qui regarde la route, à
    droite et à gauche au stop, la porte au quai. Emprunté (main.js : prendreCar), il disparaît ; un autre reprend la ligne,
    au loin, vingt secondes plus tard au plus tôt. */
 const V1 = new THREE.Vector3();
+// sous la voûte du tunnel de la Garenne, ou sur la route à moins de 40 m de sa tête ouest, de 25 m de sa tête sud (pas
+// sur la départementale ; relief.js) : les phares s'allument, de jour aussi
+function presTunnel(x, z) {
+  if (x < 220 || x > 330 || z < -130 || z > 20) return false;
+  const T = axeTunnel(x, z);
+  return Math.abs(T.v) < 5 && T.s > -40 && T.s < GARENNE.L + 25;
+}
 // la demi-largeur d'un véhicule du joueur (o : sa position, o.veh : sa physique ; son emprise, vehicules.js)
 const demiLargeur = o => { const E = o.veh.d && o.veh.d.emprise; return E ? Math.max(-E[0][0], E[0][1]) : 1; };
 export class LigneCar {
@@ -438,7 +455,7 @@ export class LigneCar {
     this.q = q; this.k = k; this.C = C; this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.dc = 4.3; this.rc = 1.45; this.milieu = true; this.demiCar = 6; this.sens = 0; this.veh = this; this.d = { off: [4.3, -4.3], r: 1.45 };
     this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
-    this.dec = 0; this.dec0 = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0;
+    this.dec = 0; this.dec0 = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0; this.zoneAttente = false;
     this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;
     this.nArr = 0; this.places = new Array(PLACES.length).fill(null); this.r = hasard(4219 + k); this.pourquoi = ''; // (pourquoi il a disparu : les essais)
     const m = this.m = modeleCar(12);
@@ -496,6 +513,18 @@ export class LigneCar {
       if (lo > 0) {
         const g = o.demiCar || (o.veh && o.veh.genre === 'car') ? 14 : o.veh || o.C || o.zVoie !== undefined ? 10 : 7.8;
         if (lo - g < libre) { libre = lo - g; this.obst = o; }
+      }
+      // (un véhicule du joueur en travers, qui manœuvre : son milieu est à côté du chemin, mais l'un de ses deux cercles
+      // y est ; l'écart compté depuis ce cercle)
+      const V = o.veh;
+      if (V && V !== o && V.d && V.d.off && V.genre !== 'car' && V.genre !== 'velo') {
+        const sx = Math.sin(V.h), cz = Math.cos(V.h), lim = (CAR.W / 2 + V.d.r + 0.25) ** 2;
+        for (let q = 0; q < 2; q++) {
+          const px = o.x + sx * V.d.off[q], pz = o.z + cz * V.d.off[q];
+          let e2 = lim, l2 = -1;
+          for (let j = i0; j <= i1; j++) { const dx = px - C.X[j] - ox, dz = pz - C.Z[j] - oz, e = dx * dx + dz * dz; if (e < e2) { e2 = e; l2 = j - this.s; } }
+          if (l2 > 0 && l2 - (6.6 + V.d.r) < libre) { libre = l2 - (6.6 + V.d.r); this.obst = o; }
+        }
       }
     }
     return libre;
@@ -580,6 +609,9 @@ export class LigneCar {
       if (this.s >= C.iCede - 1.2 && this.v < 0.3) { this.tCede += dt; if (this.tCede > 1.2 && this.cedeOk(c)) this.cedeFait = true; }
     }
     if (this.etat === 'depart') this.tDepart += dt;
+    // (une zone où manœuvre un véhicule du joueur, devant lui : il attend à son bord, sans klaxonner)
+    this.zoneAttente = false;
+    for (const Zo of C.zones) if (this.s < Zo.i && this.s > Zo.i - 60 && this.occupee(Zo, c)) { but = Math.min(but, Zo.i); this.zoneAttente = true; }
     libre = Math.min(libre, but - this.s);
     // doubler : sur la départementale, un cycliste qu'on suit (ou ce qui est arrêté devant), la voie d'en face libre
     const i = Math.min(C.n - 1, Math.floor(this.s));
@@ -600,11 +632,12 @@ export class LigneCar {
     if (libre < 0.15 && this.v > 0) this.v = 0;
     this.s = Math.min(C.L, this.s + this.v * dt);
     if (this.etat === 'route' && this.s >= C.iQuai - 0.3 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.fermer = false; this.pschitt(c); this.q.arrivee(this); }
-    if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x > 340)
+    if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x = 455)
     // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
     let cri = false;
-    const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2);
+    const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2) || this.zoneAttente;
     if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; if (this.v > 1) this.coince = 0; }
+    if (this.zoneAttente && this.v < 0.3) this.coince += dt; // (un véhicule laissé là pour de bon : il finit par s'en aller, hors de la vue)
     // les roues tournent et braquent ; le volant, les mains du conducteur
     const BR = C.BR[i] + (this.dep === 1 || this.dep === 3 ? (this.dep === 1 ? 0.05 : -0.05) : 0);
     this.braq += (BR - this.braq) * Math.min(1, dt * 5);
@@ -614,6 +647,16 @@ export class LigneCar {
     this.poser(dt);
     this.feuxMaj(dt, c, libre);
     return cri;
+  }
+  // un véhicule du joueur (un de ses deux cercles) dans la zone Zo
+  occupee(Zo, c) {
+    for (const o of c.obstacles) {
+      const V = o && o.veh;
+      if (!V || V === o || !V.d || !V.d.off || V.genre === 'velo') continue;
+      const sx = Math.sin(V.h), cz = Math.cos(V.h);
+      for (let q = 0; q < 2; q++) if (Math.hypot(o.x + sx * V.d.off[q] - Zo.x, o.z + cz * V.d.off[q] - Zo.z) < Zo.r + V.d.r) return true;
+    }
+    return false;
   }
   // en doublant : ce qui est devant lui, là où il est (sauf celui qu'il double) ; tant qu'il n'a pas quitté sa voie, au pas
   ecartDouble(c) {
@@ -689,7 +732,7 @@ export class LigneCar {
     M.ouvrir(this.ouv);
     M.volant.rotation.y = this.braq * 10;
     M.nuit.visible = nuit && d2 < 25600;
-    this.phares.groupe.visible = this.phares.flaque.visible = nuit;
+    this.phares.groupe.visible = this.phares.flaque.visible = nuit || presTunnel(this.x, this.z);
     const co = this.conducteur;
     if (!co) return;
     if (co.m.groupe.visible !== pres) co.m.groupe.visible = pres;
