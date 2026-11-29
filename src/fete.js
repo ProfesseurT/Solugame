@@ -467,11 +467,21 @@ export class Fete {
         () => { this.agentVite = 0; a.etat = 'dehors'; a.l = { x: a.p.pos.x, z: a.p.pos.z, h: a.p.h }; a.t = 0; fin(); });
       };
     });
-    // (la caméra : le milieu entre la palette et sa place sur la remorque, vu presque de côté, du côté opposé au tracteur et
-    // un peu de celui de la palette : le chariot de profil, la ridelle rabattue, le tracteur au fond)
+    // (la caméra : vue presque de côté, du côté opposé au tracteur et un peu de celui de la palette : le chariot de profil,
+    // la ridelle rabattue, le tracteur au fond ; elle suit le milieu entre la palette et sa place sur la remorque, tiré vers
+    // qui travaille, l'agent municipal ou le chariot : maj, cadrer)
     const C = att.versMonde(L.xP, 0, L.zP, { x: 0, y: 0, z: 0 }), tr = att.tr || att, lat = (tr.pos.x - S.x) * ax + (tr.pos.z - S.z) * az;
-    L.cadre = { x: (S.x + C.x) / 2, z: (S.z + C.z) / 2, h: S.h + (lat >= 0 ? 1.2 : -1.2) };
+    L.milieu = { x: (S.x + C.x) / 2, z: (S.z + C.z) / 2 };
+    L.cadre = { x: L.milieu.x, z: L.milieu.z, h: S.h + (lat >= 0 ? 1.2 : -1.2) };
+    this.cadreLev = L;
     return L;
+  }
+  // la caméra pendant le voyage du chariot : le milieu, tiré vers le chariot (le devant de ses fourches) ou vers l'agent
+  // municipal à pied
+  cadrer() {
+    const L = this.cadreLev, M = L.milieu, c = L.cadre, a = this.c.agent(), lev = this.lev;
+    const x = lev ? lev.x + Math.sin(lev.h) * 1.4 : a.p.pos.x, z = lev ? lev.z + Math.cos(lev.h) * 1.4 : a.p.pos.z;
+    c.x = M.x + (x - M.x) * 0.6; c.z = M.z + (z - M.z) * 0.6;
   }
   // un personnage (cercle p, r) repoussé hors du chariot de la mairie qui roule (main.js : horsDesVehicules)
   pousser(p, r) { if (this.lev) this.lev.pousser(p, r); }
@@ -493,12 +503,17 @@ export class Fete {
     // le chariot de la mairie : son voyage (plus vite, doigt posé) ; dessiné de près ; rentré quand on s'est éloigné
     const cm = this.cm;
     if (cm && cm.sorti) {
+      // (le chariot et la palette au sol, dessinés de près seulement)
       const cam = this.c.camera.position;
       voirChariot(cm.ch, cam.x, cam.z);
+      const vu = !!cm.auSol.userData.boite && cm.ch.groupe.visible;
+      if (cm.auSol.visible !== vu) cm.auSol.visible = vu;
       if (this.lev) {
         this.lev.maj(dt * (this.c.accel ? this.c.accel() : 1), t);
         if (this.lev.fini) { const f = this.lev.fini$; this.lev = null; f?.(); }
-      } else if (this.apresMairie && !this.agentVite) {
+      }
+      if (this.agentVite && this.cadreLev) this.cadrer();
+      else if (this.apresMairie && !this.agentVite) {
         const e = this.J.auVolant ? this.J.tr.pos : this.J.joueur.pos, S = this.P4.materiel;
         if (Math.hypot(e.x - S.x, e.z - S.z) > 80) { this.apresMairie = false; this.mairie('rien'); }
       }

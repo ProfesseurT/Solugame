@@ -917,6 +917,10 @@ if (scenario === 'habillage') {
       C.id = 1; C.jx = 0; C.jy = 0;
       for (let k = 0; k < max && !but(); k++) {
         CL.step(1); t += 1 / 60;
+        // (la route gardée dégagée : une voiture de la départementale qui revient du bout du monde vers le bourg et le
+        // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
+        // chacun attendait l'autre)
+        if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
         if (CL.tr.chocVu > 0.15) chocs++;
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
@@ -2104,6 +2108,10 @@ const PRE4 = () => {
       C.id = 1; C.jx = 0; C.jy = 0;
       for (let k = 0; k < max && !but(); k++) {
         CL.step(1); t += 1 / 60;
+        // (la route gardée dégagée : une voiture de la départementale qui revient du bout du monde vers le bourg et le
+        // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
+        // chacun attendait l'autre)
+        if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
         if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
@@ -2120,17 +2128,18 @@ const PRE4 = () => {
     // la route dégagée (la circulation n'est pas ce qu'on vérifie ici) : les voitures de la départementale au loin, les
     // cyclistes ailleurs
     degager() {
+      this.libre = true;
       for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
       for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
     },
     // où se tenir pour ranger un objet (du côté de sa poignée), et où le poser au chai
     // devant la mairie (fete.js : mairie) : 'veille', la palette au sol, le chariot garé derrière ; 'lendemain', le chariot
-    // seul ; 'rien' : ni l'un ni l'autre (et plus de boîte)
+    // seul ; 'rien' : ni l'un ni l'autre (et plus de boîte). (Dessinés seulement de près : on lit leurs boîtes.)
     mairie(e) {
       const F = CL.fete, cm = F.cm, S = CL.jeu.lieux.portesOuvertes.materiel;
       if (e === 'rien') return !cm || (!cm.sorti && !cm.ch.groupe.visible && !cm.auSol.visible && !cm.ch.boite && !cm.auSol.userData.boite);
       const g = cm && cm.ch.groupe.position, P = { x: S.x - Math.sin(S.h) * 3.045, z: S.z - Math.cos(S.h) * 3.045 };
-      return !!cm && cm.sorti && !!cm.ch.boite && Math.hypot(g.x - P.x, g.z - P.z) < 0.05 && (e === 'veille' ? cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 : !cm.auSol.visible);
+      return !!cm && cm.sorti && !!cm.ch.boite && Math.hypot(g.x - P.x, g.z - P.z) < 0.05 && (e === 'veille' ? !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 : !cm.auSol.userData.boite);
     },
     // le voyage du chariot de la mairie (on vient de s'arrêter, l'agent municipal a commencé), joué jusqu'à arret(L) (L : le
     // voyage en cours, fete.js : lev) ou jusqu'au bout ; ce qu'on y relève (window.LV, depuis levageDebut) : le joueur

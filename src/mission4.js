@@ -768,6 +768,8 @@ export class PortesOuvertes {
   // À la mairie, arrêté en tracteur : le chariot de la mairie pose la palette sur la remorque (sens 1) ou la reprend (-1),
   // si la remorque est arrêtée où il passe (main.js : levagePossible) ; sinon, l'agent municipal dit où la mettre
   auChariot(sens) {
+    if (this.horloge < (this.tChariot || 0)) return; // (le calcul, quatre fois par seconde au plus, tant qu'on reste là)
+    this.tChariot = this.horloge + 0.25;
     const r = this.M.levagePossible ? this.M.levagePossible(sens) : null;
     if (!r) { if (sens > 0) this.chargerMateriel(); else this.rendreMateriel(); return; }
     this.aider(r === 'cote' ? PM.dialogues.chariotCote(PM.agent) : PM.dialogues.chariotPlace(PM.agent, sens < 0), 'chariot');
