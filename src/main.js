@@ -1635,7 +1635,7 @@ function esquiver(f, dt) {
   if (f.tCri <= 0) { f.tCri = 5; hud.bulle(p.etq, HABILLAGE.dialogues.marcCri, 2.8); son.jouer('erreur'); }
 }
 const PARVIS_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r) };
-const VILLAGE_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, ecraseur: false, obstacles: OBSTACLES };
+const VILLAGE_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, ecraseur: false, geste: false, obstacles: OBSTACLES };
 const RESTOS_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r) };
 const ECOLE_C = { t: 0, minutes: 0, ego: null, danger: null, voitures: VOIT_DEP }; // (l'école : ils attendent aux passages piétons qu'aucune voiture n'arrive)
 // un passant (du bourg, ou un touriste du château) : il s'écarte du véhicule qui arrive (il crie) ; en mode WTF, le
@@ -1681,7 +1681,7 @@ function bourg(dtm, ego) {
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
   tonnellerie.maj(dtm, PARVIS_C);
-  VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur;
+  VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;

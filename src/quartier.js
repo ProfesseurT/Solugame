@@ -1245,8 +1245,9 @@ function cheminCar() {
 const LIBRE_Q = { resoudre: () => false, rangs: () => false };
 const MAINS_CHARIOT = { d: [-0.21, 1.0, 0.52], g: [0.21, 1.0, 0.52] };
 const vQ = new THREE.Vector3(), PD = { x: 0, z: 0 };
-// où vont ceux qui descendent au quai B : le trottoir de la gare, le chemin de l'immeuble de derrière
-const SORTIES = [{ x0: -118, z0: -130.0, x1: -96, z1: -128.8 }, { x0: -99.5, z0: -153.5, x1: -97, z1: -151.5 }];
+// où vont ceux qui descendent au quai B (du côté du quai : jamais à travers le car) : le chemin de l'immeuble de derrière, le
+// bout est du quai
+const SORTIES = [{ x0: -99.5, z0: -153.5, x1: -97, z1: -151.5 }, { x0: -92.5, z0: -150, x1: -91, z1: -147.6 }];
 export class Quartier {
   // c : { scene, camera, hud, lieux, son(nom), unPassant(extra, r, oa), passantVit(p, dt, danger, ecraseur), conducteur(vo,
   // tenue) : assis au volant du car, autres() : les voitures du château, voitures : celles de la départementale } (main.js)
@@ -1260,7 +1261,8 @@ export class Quartier {
     this.autos = this.cars;
     this.arrivants = []; this.rA = hasard(4211); this.descendus = []; this.sorties = null;
     this.car18 = this.L.carA; // (le car garé de la ligne 18 : son décor, à voler en mode WTF)
-    this.CTX = { minutes: 0, t: 0, obstacles: [], autres: [], voitures: c.voitures || [], cars: this.cars, cam: c.camera.position, son: c.son };
+    this.CTX = { minutes: 0, t: 0, obstacles: [], autres: [], voitures: c.voitures || [], cars: this.cars, cam: c.camera.position, son: c.son, pied: null, conduit: null };
+    this.vuCar = (x, z, d) => this.vu(x, z, d); // (pour les cars : une fonction faite une fois)
   }
   // le car qui compte pour le quai : celui qui y est, sinon celui qui y va, sinon le premier qui roule
   get car() { return this.cars.find(k => k.etat === 'quai') || this.cars.find(k => k.etat === 'route') || this.cars.find(k => k.etat !== 'absent') || this.cars[0]; }
@@ -1447,15 +1449,16 @@ export class Quartier {
     if (pres && !this.prepare) this.preparer();
     if (pres !== this.vus) { this.vus = pres; for (const g of this.gens) if (g.etat !== 'abord' && g.etat !== 'descend') g.p.m.groupe.visible = pres && g.present; }
     // les cars roulent toujours ; leur conducteur et leurs passagers se voient de près ; leurs phares la nuit
-    const X = this.CTX, nuit = UNI.uNuit.value > 0.25, vu = (x, z, d) => this.vu(x, z, d);
+    const X = this.CTX, nuit = UNI.uNuit.value > 0.25, vu = this.vuCar;
     X.minutes = c.minutes; X.t = c.t; X.obstacles = c.obstacles; X.autres = this.c.autres ? this.c.autres() : X.autres;
+    X.pied = c.aPied ? c.ego : null; X.conduit = c.aPied ? null : c.ego; // (le joueur à pied ; le véhicule où il est)
     for (const car of this.cars) {
       if (car.update(dt, X, vu) && Math.hypot(car.x - c.ego.x, car.z - c.ego.z) < 50) klaxon(car, true);
       if (car.etat === 'absent') continue;
       car.vivre(dt, c.t, cam, nuit);
       if (car.cri.vu) this.c.hud.placer(car.cri, car.x, car.y + 3.7, car.z, true);
       // à pied contre le car : on est repoussé hors de sa caisse
-      if (c.aPied && c.ego) this.repousser(car, c.ego);
+      if (c.aPied && c.ego && !c.geste) this.repousser(car, c.ego); // (pas pendant un geste : il mène le personnage)
       this.passagers(car, dt, c, cam);
     }
     this.sortir(dt, c);
@@ -1511,7 +1514,7 @@ export class Quartier {
   passagers(car, dt, c, cam) {
     const d2 = (car.x - cam.x) ** 2 + (car.z - cam.z) ** 2, pres = d2 < 3600;
     if (car.etat === 'route' && car.s < car.C.iQuai - 4) {
-      const n = this.arrivants.filter(a => a.car === car && a.etat === 'abord').length;
+      let n = 0; for (const a of this.arrivants) if (a.car === car && a.etat === 'abord') n++;
       if (d2 < 8100 && n < car.nArr) {
         let a = this.arrivants.find(x => x.etat === 'libre');
         if (!a && this.arrivants.length < 3) { a = { p: new Pieton(this.c.unPassant({}, this.rA, { canne: true })), genre: 'arrivant', etat: 'libre', car: null, pa: null, tFin: 0, etq: null }; this.c.scene.add(a.p.m.groupe); a.p.m.groupe.visible = false; this.arrivants.push(a); }
@@ -1545,7 +1548,10 @@ export class Quartier {
     S.t = S.wtf ? 0.35 : 0.8;
     const G = S.m.groupe, h = G.rotation.y;
     if (r.car) r.car.lever(r.p);
-    this.descendre(r, G.position.x, G.position.z, h, S.wtf, { x0: G.position.x - 9, z0: G.position.z - 9, x1: G.position.x + 9, z1: G.position.z + 9 }, c.t);
+    // (ils s'en vont du côté de la porte : 4 m devant elle, dans un carré de 8 m)
+    porteDehors(G.position.x, G.position.z, h, PD);
+    const zx = PD.x - Math.cos(h) * 4, zz = PD.z + Math.sin(h) * 4;
+    this.descendre(r, G.position.x, G.position.z, h, S.wtf, { x0: zx - 4, z0: zz - 4, x1: zx + 4, z1: zz + 4 }, c.t);
   }
   // qui attend le car : sur place (debout ou assis) ; le car arrivé, ceux qui sont debout vont à sa porte et y montent
   // (ils s'assoient dedans)

@@ -89,7 +89,8 @@
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
-//             les passagers s'enfuient, on en aplatit un), voler le car garé de la ligne 18 ; la nuit ; le coût ; des captures
+//             les passagers s'enfuient, on en aplatit un), voler le car garé de la ligne 18 ; la nuit ; au bourg, il attend
+//             derrière le tracteur arrêté devant l'épicerie, le joueur qui en descend ; le coût ; des captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -5658,6 +5659,35 @@ if (scenario === 'car') {
   for (const [msg, c] of r) ok(c, msg);
   await ev(() => { const c = window.CAR19, fx = Math.sin(c.h), fz = Math.cos(c.h); CL.photo(c.x - fz * 9 + fx * 7, 2.6, c.z + fx * 9 + fz * 7, c.x + fx * 1, 1.5, c.z + fz * 1); CL.step(1); });
   await capture('car-nuit');
+  // au bourg, devant l'épicerie, le tracteur de la tournée arrêté au milieu de la chaussée, le joueur qui en descend : le
+  // car (vers l'ouest, puis vers l'est) attend derrière, ne le frôle pas, et repart quand le tracteur s'en va
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    try {
+      for (const [sens, h, heure] of [[-1, Math.PI / 2, 9 * 60 + 30], [1, -Math.PI / 2, 12 * 60 + 30]]) {
+        J.minutes = 9 * 1440 + heure; CL.step(5);
+        CL.remonter('tracteur'); CL.teleporter(83, 9.4, h); CL.step(30);
+        const loin = k => (k.x - 83) * -sens;
+        let c = null, n = 0;
+        while (n++ < 60 * 400 && !c) { CL.step(1); c = Q.cars.find(k => k.etat !== 'absent' && k.sens === sens && loin(k) > 14 && loin(k) < 60) || null; }
+        if (!c) { log.push([`vers ${sens < 0 ? 'l\'ouest' : 'l\'est'} : aucun car n'est passé`, false]); continue; }
+        n = 0; while (n++ < 60 * 30 && loin(c) > 22) CL.step(1);
+        CL.traversees = 0; CL.agir(); CL.finirGeste();
+        let dmin = 1e9; for (let k = 0; k < 60 * 12; k++) { CL.step(1); dmin = Math.min(dmin, loin(c)); }
+        const pied = !J.auVolant, attend = c.v < 0.3, tv = CL.traversees;
+        CL.remonter('tracteur'); CL.teleporter(83 - 120 * sens, sens < 0 ? 10.6 : 8.3, h); CL.step(30);
+        // (ce qui le retient encore, s'il ne repart pas : pour comprendre un banc qui tombe)
+        const x0 = c.x, quoi = o => !o ? 'rien' : o.demiCar ? 'un car' : o.velo ? 'un cycliste' : o.veh ? 'un véhicule du joueur (' + (o.veh.genre || '?') + ')' : o.zVoie !== undefined ? 'une voiture' : 'un piéton';
+        let k = 0; for (; k < 60 * 15 && Math.abs(c.x - x0) < 6; k++) CL.step(1);
+        const retenu = Math.abs(c.x - x0) < 6 ? ` ; retenu par ${quoi(c.obst)}${c.obst ? ' en ' + c.obst.x.toFixed(1) + ', ' + c.obst.z.toFixed(1) : ''} (${c.etat}, dep ${c.dep}, le joueur en ${CL.joueur.pos.x.toFixed(0)}, ${CL.joueur.pos.z.toFixed(0)})` : '';
+        log.push([`vers ${sens < 0 ? 'l\'ouest' : 'l\'est'}, devant l'épicerie : le joueur descend du tracteur arrêté au milieu de la chaussée (${pied}, sans traverser : ${tv} images) ; le car attend derrière (à ${dmin.toFixed(1)} m au plus près, arrêté : ${attend}) et repart quand le tracteur s'en va (6 m en ${(k / 60).toFixed(1)} s${retenu})`,
+          pied && tv === 0 && attend && dmin > 8 && !retenu]);
+      }
+      CL.teleporter(-99, -55, 0); CL.step(30);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
   // ce que ça coûte : au quai B, le car, son conducteur et ses passagers de près, vus de la même place ; puis sans car
   const mesures = await ev(() => {
     const J = CL.jeu, Q = CL.quartier;

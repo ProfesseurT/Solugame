@@ -64,7 +64,7 @@ export const TEMPERAMENTS = {
     rapports: [0, 99], resVigne: 1, ressorts: 0, tenue: 0, survirage: 0 },
 };
 const DIMS = { rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.75, -0.35) };
-const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou trois : le car en a un au milieu)
+const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou cinq : le car, 12 m de long, avant et arrière d'abord)
 const tv = new THREE.Vector3();
 
 export class Tracteur {
@@ -236,7 +236,7 @@ export class Tracteur {
     this.sync(dt, t);
   }
 
-  // Deux cercles (avant, arrière ; le car, un de plus au milieu) contre le décor, les voitures (et les cyclistes) et les autres véhicules du joueur : le
+  // Deux cercles (avant, arrière ; le car, trois de plus entre eux) contre le décor, les voitures (et les cyclistes) et les autres véhicules du joueur : le
   // véhicule en est repoussé ; rend s'il y a eu contact (la somme des normales : this.nx, this.nz). rangs : les rangs de
   // vigne arrêtent aussi (le vélo). Ce qui se pousse (poussable : un vélo couché, ou un vélo du joueur qu'il a laissé,
   // velos.js) n'arrête pas le véhicule : il est écarté (pousse(qui, nx, nz, de combien il était dedans)) et glisse.
@@ -251,9 +251,9 @@ export class Tracteur {
       for (let j = 0; j < voitures.length; j++) {
         const vo = voitures[j];
         // ses deux cercles le long de son axe (sur la départementale : x, dans son sens ; au château : ax, az, village.js ;
-        // un cycliste, velos.js : deux petits cercles, dc et rc ; le car de la ligne 12, autocar.js : un troisième au milieu)
+        // un cycliste, velos.js : deux petits cercles, dc et rc ; le car de la ligne 12, autocar.js : cinq, milieu)
         const ax = vo.ax ?? vo.sens, az = vo.az ?? 0, dc = vo.dc ?? 1.1;
-        for (let k = -1; k <= 1; k += vo.milieu ? 1 : 2) {
+        for (let k = -1; k <= 1; k += vo.milieu ? 0.5 : 2) {
           const vx = vo.x + k * dc * ax, vz = vo.z + k * dc * az, dx = c.x - vx, dz = c.z - vz, d2 = dx * dx + dz * dz, R = RC + (vo.rc ?? 1.0);
           if (d2 < R * R && d2 > 1e-6) {
             const d = Math.sqrt(d2);

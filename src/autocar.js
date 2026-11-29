@@ -303,17 +303,19 @@ export function modeleCar(ligne = 12) {
   const nuit = new THREE.Mesh(G.nuit, MAT_NUIT); nuit.visible = false; nuit.renderOrder = 4; caisse.add(nuit);
   // les roues : l'essieu arrière en un maillage, l'avant sur ses pivots
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [G.rG, G.rD, G.rG, G.rD], 1.12, CAR.r, CAR.zAr, 1.12, CAR.r, CAR.zAv);
+  for (const r of [rouesAr[0], ...rouesAv]) r.castShadow = false; // (sous la caisse : son ombre les couvre ; trois appels de dessin de moins)
   const phares = eclairage({ av: [0.95, 0.705, 6.02], ar: [1.11, 0.85, -6.02], halo: 0.2 }, caisse, groupe);
   const siege = new THREE.Vector3(CAR.siege[0], 0, CAR.siege[1]);
-  // de près : le volant, les vantaux
-  let pres = true;
-  const voirDePres = p => { if (p === pres) return; pres = p; volant.visible = p; for (const v of vantaux) v.visible = p; };
+  // de près : le volant, les vantaux (60 m) ; le nom et les plaques (90 m : plus loin, quelques pixels)
+  let pres = true, loin = false;
+  const voirDePres = (p, l = false) => { if (l !== loin) { loin = l; peints.visible = !l; } if (p === pres) return; pres = p; volant.visible = p; for (const v of vantaux) v.visible = p; };
   return {
     groupe, caisse, corps, rouesAr, rouesAv, pivots, essieu, volant, feux, phares, nuit, siege, ouvrir, girouette, voirDePres,
     porte, porteOuverte: 1, ligne, echappement: [0.6, 0.32, -6.05], // (particules.js : le pot, sous l'arrière gauche)
     get ouverture() { return ouv; },
     dims: {
-      rAr: CAR.r, rAv: CAR.r, yAr: CAR.r, yAv: CAR.r, emp: CAR.zAv - CAR.zAr, off: [4.3, -4.3, 0], r: 1.45, pivot: new THREE.Vector3(0, 1.2, 0),
+      // (cinq cercles qui se chevauchent le long de ses 12 m : l'avant et l'arrière d'abord, pilote.js les lit ainsi)
+      rAr: CAR.r, rAv: CAR.r, yAr: CAR.r, yAv: CAR.r, emp: CAR.zAv - CAR.zAr, off: [4.3, -4.3, 0, 2.15, -2.15], r: 1.45, pivot: new THREE.Vector3(0, 1.2, 0),
       zAr: CAR.zAr, zAv: CAR.zAv, xAr: 1.12, xAv: 1.12, assise: CAR.assise, plancher: CAR.plancher,
       emprise: [[-W - 0.05, W + 0.05, CAR.zR - 0.06, 6.05]],
     },
@@ -415,7 +417,7 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    Deux cars se relaient (k : les rotations paires ou impaires). Même interface que les voitures qui roulent pour ce qui
    s'en sert (main.js : AUTOS, pour les chocs du véhicule conduit et la conduite assistée ; OBSTACLES, pour les voitures de
    la départementale et du château ; vehicules.js : cercles, avec veh, h et d ; pilote.js : C, demiCar, sens) : x, z, v,
-   son axe ax, az, ses cercles (dc, rc et un troisième au milieu : milieu), cogner. Absent, il est loin (x = 1e6).
+   son axe ax, az, ses cercles (dc, rc ; milieu : cinq, de -dc à dc), cogner. Absent, il est loin (x = 1e6).
    Il apparaît là où son horaire le met, hors de la vue, sur une place libre ; il arrive de l'est par la départementale
    (dans la voie z = 8,3), tourne à droite dans la route du château, monte, entre dans la rue des Varennes et la gare, s'arrête
    au quai B (il s'agenouille, ses portes s'ouvrent : pschitt), y attend le départ (h 22, et que tout le monde soit monté),
@@ -427,13 +429,15 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    droite et à gauche au stop, la porte au quai. Emprunté (main.js : prendreCar), il disparaît ; un autre reprend la ligne,
    au loin, vingt secondes plus tard au plus tôt. */
 const V1 = new THREE.Vector3();
+// la demi-largeur d'un véhicule du joueur (o : sa position, o.veh : sa physique ; son emprise, vehicules.js)
+const demiLargeur = o => { const E = o.veh.d && o.veh.d.emprise; return E ? Math.max(-E[0][0], E[0][1]) : 1; };
 export class LigneCar {
   // q : le quartier (quartier.js), qui donne : c.scene, c.conducteur(car, tenue), ses passagers (arrivee, depart, pret) ;
   // k : 0 ou 1 ; C : son chemin (cheminLigne)
   constructor(q, k, C) {
     this.q = q; this.k = k; this.C = C; this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.dc = 4.3; this.rc = 1.45; this.milieu = true; this.demiCar = 6; this.sens = 0; this.veh = this; this.d = { off: [4.3, -4.3], r: 1.45 };
-    this.etat = 'absent'; this.rot = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
+    this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
     this.dec = 0; this.dec0 = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0;
     this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;
     this.nArr = 0; this.places = new Array(PLACES.length).fill(null); this.r = hasard(4219 + k); this.pourquoi = ''; // (pourquoi il a disparu : les essais)
@@ -478,15 +482,16 @@ export class LigneCar {
   // le premier obstacle devant lui, sur son chemin (32 m : dans un virage aussi ; à 2,1 m de côté au plus) : l'écart libre
   // (mesuré depuis son milieu : il fait 12 m ; d'axe à axe, 14 m derrière un autre car, 10 m derrière un véhicule, 7,8 m
   // derrière un piéton ou un cycliste)
-  ecart(liste, libre) {
+  ecart(liste, libre, c = null) {
     const C = this.C, i0 = Math.floor(this.s) + 1, i1 = Math.min(C.n - 1, i0 + 32), ox = this.az * this.dec, oz = -this.ax * this.dec;
     for (let k = 0; k < liste.length; k++) {
       const o = liste[k];
       if (!o || o === this || o.x === undefined || o.x > 1e5) continue;
       const ex = o.x - this.x, ez = o.z - this.z;
       if (ex * ex + ez * ez > 1369 || ex * this.ax + ez * this.az < -2) continue;
-      // (le point du chemin le plus proche, de mètre en mètre)
-      let d2 = 4.41, lo = -1;
+      // (le point du chemin le plus proche, de mètre en mètre ; à moins de 2,1 m, ou, un véhicule du joueur arrêté, lui
+      // dedans ou tout près : s'il ne reste pas la place d'un homme entre les deux, place)
+      let d2 = c && this.joueurPres(o, c) ? (CAR.W / 2 + demiLargeur(o) + 0.9) ** 2 : 4.41, lo = -1;
       for (let j = i0; j <= i1; j++) { const dx = o.x - C.X[j] - ox, dz = o.z - C.Z[j] - oz, e = dx * dx + dz * dz; if (e < d2) { d2 = e; lo = j - this.s; } }
       if (lo > 0) {
         const g = o.demiCar || (o.veh && o.veh.genre === 'car') ? 14 : o.veh || o.C || o.zVoie !== undefined ? 10 : 7.8;
@@ -515,7 +520,7 @@ export class LigneCar {
       if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > -4 && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
     }
     // (l'autre car qui arrive par la départementale : on l'attend, sauf s'il est déjà engagé dans son virage, devant nous)
-    const m0 = this.C.morceaux.routeMontee[0];
+    const mm = this.C.morceaux.routeMontee, m0 = mm ? mm[0] : -1e9;
     for (const o of c.cars) if (o !== this && o.etat !== 'absent' && o.z > 4 && o.z < 16 && Math.abs(o.x - x0) < 40 && !(o.s > m0 - 12 && o.s < m0 + 30)) return false;
     return true;
   }
@@ -534,7 +539,7 @@ export class LigneCar {
       const x = C.X[s], z = C.Z[s];
       if (vu(x, z, 150) || !this.placeLibre(c, x, z)) continue;
       // il y est : ses passagers (ceux qui descendront au quai), son conducteur, en route
-      this.rot = H.A; this.s = s; this.v = Math.min(C.V[s], 7); this.a = 0; this.dec = 0; this.dec0 = 0; this.dep = 0; this.passe = null; this.suivi = 0;
+      this.rot = H.A; this.H = H; this.s = s; this.v = Math.min(C.V[s], 7); this.a = 0; this.dec = 0; this.dec0 = 0; this.dep = 0; this.passe = null; this.suivi = 0;
       this.etat = avant ? 'route' : 'depart'; this.cedeFait = s > C.iCede; this.tCede = 0; this.ouv = 0; this.genou = 0; this.fermer = false; this.coince = 0; this.arret = 0; this.klaxon = false; this.detresse = 0;
       this.nArr = avant ? 1 + Math.floor(this.r() * 3) : 0;
       this.mesh.visible = true; this.m.ouvrir(0); this.m.girouette(avant ? 0 : 1); this.asseoir(); this.conducteur.m.groupe.visible = true;
@@ -554,11 +559,11 @@ export class LigneCar {
       this.apparaitre(c, vu);
       return false;
     }
-    const C = this.C, m = c.minutes, H = horaire(this.rot, C);
+    const C = this.C, m = c.minutes, H = this.H;
     // le temps a sauté (on a dormi), il a pris beaucoup de retard, ou il est resté bloqué longtemps : il s'en va, hors de la vue
     if ((m > H.fin + 45 || m < H.debut - 8 || this.coince > 60) && !vu(this.x, this.z, 120)) { this.pourquoi = this.coince > 60 ? 'coincé' : 'hors horaire'; this.rotFaite = this.rot; this.absent(); return false; }
     this.obst = null;
-    let libre = this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9))));
+    let libre = this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9, c))));
     let but = C.L;
     if (this.etat === 'route') but = C.iQuai;
     else if (this.etat === 'quai') {
@@ -572,7 +577,7 @@ export class LigneCar {
       if (this.fermer && this.ouv <= 0 && this.genou <= 0) { this.etat = 'depart'; this.fermer = false; this.tDepart = 0; this.m.girouette(1); }
     } else if (this.etat === 'depart' && !this.cedeFait) {
       but = C.iCede;
-      if (this.s >= C.iCede - 0.5 && this.v < 0.3) { this.tCede += dt; if (this.tCede > 1.2 && this.cedeOk(c)) this.cedeFait = true; }
+      if (this.s >= C.iCede - 1.2 && this.v < 0.3) { this.tCede += dt; if (this.tCede > 1.2 && this.cedeOk(c)) this.cedeFait = true; }
     }
     if (this.etat === 'depart') this.tDepart += dt;
     libre = Math.min(libre, but - this.s);
@@ -598,7 +603,7 @@ export class LigneCar {
     if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x > 340)
     // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
     let cri = false;
-    const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1);
+    const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2);
     if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; if (this.v > 1) this.coince = 0; }
     // les roues tournent et braquent ; le volant, les mains du conducteur
     const BR = C.BR[i] + (this.dep === 1 || this.dep === 3 ? (this.dep === 1 ? 0.05 : -0.05) : 0);
@@ -612,13 +617,31 @@ export class LigneCar {
   }
   // en doublant : ce qui est devant lui, là où il est (sauf celui qu'il double) ; tant qu'il n'a pas quitté sa voie, au pas
   ecartDouble(c) {
-    const P = this.passe; let l = 1e9;
-    for (const L of [c.obstacles, c.voitures, c.cars]) for (const o of L) {
-      if (!o || o === this || o === P || o.x === undefined || o.x > 1e5) continue;
+    const l = this.devant(c.cars, this.devant(c.voitures, this.devant(c.obstacles, 1e9)));
+    return this.dec < this.decBut - 0.4 ? Math.min(l, 4) : l;
+  }
+  // un véhicule du joueur arrêté, le joueur dedans ou tout près à pied (il en descend, il y charge, il livre : au bourg, le
+  // véhicule de la tournée s'arrête au milieu de la chaussée, devant l'épicerie et la Treille)
+  joueurPres(o, c) {
+    const V = o.veh;
+    if (!V || o.demiCar || Math.abs(V.v || 0) > 0.3) return false; // (pas un car de la ligne)
+    const P = c.pied;
+    return o === c.conduit || (P !== null && Math.abs(P.x - o.x) < 10 && Math.abs(P.z - o.z) < 10);
+  }
+  // le doubler : seulement s'il reste la place d'un homme entre les deux (sinon le car attend derrière)
+  place(o, c) {
+    if (!this.joueurPres(o, c)) return true;
+    const la = (o.x - this.x) * this.az - (o.z - this.z) * this.ax;
+    return 3.4 - la - CAR.W / 2 - demiLargeur(o) > 0.9;
+  }
+  devant(L, l) {
+    for (let k = 0; k < L.length; k++) {
+      const o = L[k];
+      if (!o || o === this || o === this.passe || o.x === undefined || o.x > 1e5) continue;
       const ex = o.x - this.x, ez = o.z - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
       if (lo > 0 && lo < 40 && Math.abs(la) < 2.1) l = Math.min(l, lo - (o.veh || o.zVoie !== undefined || o.demiCar ? 10 : 7.8));
     }
-    return this.dec < this.decBut - 0.4 ? Math.min(l, 4) : l;
+    return l;
   }
   doubler(dt, c, libre) {
     const sens = this.sens, o = this.obst;
@@ -627,7 +650,7 @@ export class LigneCar {
     if (this.dep === 0 && sens && o && libre < 18 && assez()) {
       const arrete = o.velo ? false : (Math.abs(o.v || (o.veh && o.veh.v) || 0) < 0.3);
       this.suivi += dt;
-      if ((o.velo && this.suivi > 1.2) || (arrete && this.arret > 3)) {
+      if ((o.velo && this.suivi > 1.2) || (arrete && this.arret > 3 && this.place(o, c))) {
         if (this.enFace(c, o.velo ? 240 : 120)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : 3.4; }
       }
     } else if (this.dep === 0) this.suivi = Math.max(0, this.suivi - dt);
@@ -662,7 +685,7 @@ export class LigneCar {
   // de près : le conducteur (ses mains, sa tête), le volant, les vantaux, les lampes la nuit ; dt : depuis la dernière fois
   vivre(dt, t, cam, nuit) {
     const d2 = (this.x - cam.x) ** 2 + (this.z - cam.z) ** 2, pres = d2 < 6400, M = this.m;
-    M.voirDePres(d2 < 3600);
+    M.voirDePres(d2 < 3600, d2 > 8100);
     M.ouvrir(this.ouv);
     M.volant.rotation.y = this.braq * 10;
     M.nuit.visible = nuit && d2 < 25600;
