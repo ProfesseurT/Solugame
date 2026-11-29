@@ -56,9 +56,8 @@ class Peau {
 }
 
 /* ---------------------------------------------------------------- les repères
-   Une tête P (G.O, G.S) : u vers la tranchée, w l'écart à l'axe (à droite en regardant la tête : pour la tête ouest, vers le
-   nord ; pour la tête sud, vers l'ouest... non : w est l'écart en z pour la tête ouest, en x pour la tête sud), y. Le tunnel :
-   s le long de l'axe, v à droite (de l'ouest vers le sud). */
+   Une tête P (G.O, G.S) : u vers la tranchée, w l'écart à l'axe (en z pour la tête ouest, en x pour la tête sud), y. Le
+   tunnel : s le long de l'axe, v à droite (de l'ouest vers le sud). */
 const ouest = P => P === G.O;
 const mt = (P, u, w, y) => ouest(P) ? [P.x - u, y, P.z + w] : [P.x + w, y, P.z + u];
 // les directions du repère d'une tête dans le monde : vers la tranchée (u), vers w
@@ -95,7 +94,7 @@ export function construireTunnel(K) {
   const iDe = f => { for (let i = 0; i < n; i++) if (f(R.x[i], R.z[i])) return i; return n - 1; };
   const I = { pl: iDe(x => x > 60.78), acces: iDe(x => x >= G.acces), mO: iDe(x => x >= G.O.x - G.O.Lw - 1e-6), tO: iDe(x => x >= G.O.x - 1e-6), tS: iDe((x, z) => x === G.S.x && z >= G.S.z - 1e-6), mS: iDe((x, z) => x === G.S.x && z >= G.S.z + G.S.Lw - 1e-6), dep: iDe((x, z) => x === G.S.x && z >= 6.5 - 1e-6) };
   const tangente = i => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = R.x[b] - R.x[a], dz = R.z[b] - R.z[a], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
-  // un point à droite du tracé (w > 0 : à droite en allant de la placette vers la départementale), au point i (fraction f)
+  // un point à droite du tracé (w > 0 : à droite en allant de la placette vers la départementale), au point i
   const aDroite = (i, w) => { const [tx, tz] = tangente(i); return [R.x[i] - tz * w, R.z[i] + tx * w]; };
   // (par tronçons de 32 m)
   const ATS = new Map(), atDe = i => { const k = Math.floor(i / 32); let a = ATS.get(k); if (!a) ATS.set(k, a = new Atelier()); return a; };

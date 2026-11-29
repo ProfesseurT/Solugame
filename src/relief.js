@@ -309,6 +309,8 @@ const plusProche = (pts, cases, x, z, portee) => {
 };
 // l'écart au tracé (à moins de portee m ; Infinity au-delà), au mètre près
 export const procheGarenne = (x, z, portee) => (x < 40 || z < -140 || z > 22 || x > 340) ? Infinity : plusProche(TRACE0, CASES_G, x, z, portee);
+// dans une tranchée (son fond, entre les murs en aile)
+const dansTranchee = (x, z) => { for (const P of [GARENNE.O, GARENNE.S]) { const T = repereTete(P, x, z); if (Math.abs(T.w) < GARENNE.mur && T.u > -GARENNE.tete && T.u < P.Lw) return true; } return false; };
 // sur la chaussée (ou à m mètres près), tunnel compris
 export const surGarenne = (x, z, m = 0) => procheGarenne(x, z, GARENNE.voie + m + 1.5) < GARENNE.voie + m;
 // ce que la route et son tunnel réservent (ni arbre, ni balle de foin ; à m mètres près) : la route et ses bas-côtés, le
@@ -521,7 +523,7 @@ export function chaussee(x, z) {
     const dx = x - C.x, dz = z - C.z;
     for (const [x0, z0, x1, z1] of COUR) if (dx > x0 && dx < x1 && dz > z0 && dz < z1) return 'gravier';
   }
-  if (x > 40 && x < 330 && z > -130 && z < 12 && surGarenne(x, z, 0.1)) return 'asphalte'; // la route de la Garenne, son tunnel
+  if (x > 40 && x < 330 && z > -130 && z < 12 && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }
