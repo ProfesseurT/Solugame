@@ -204,7 +204,10 @@ export class Pilote {
           if (devant) vc = Math.min(vc, v.v > 0.5 ? (Math.min(lo - dl, lf) < 8 ? 0 : 2) : (lf < 3.5 && Math.abs(af) < hw + 1.35 ? 0 : 1.5));
           continue;
         }
-        if (lo > 0 && lo < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, lo < 8 + dl ? 0 : v.v * 0.9);
+        // (la vraie distance, pas sa projection sur notre cap : de travers, en plein demi-tour, un car à 50 m sur l'itinéraire
+        // semblait à 13 m)
+        const dv = Math.hypot(ex, ez);
+        if (lo > 0 && dv < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, dv < 8 + dl ? 0 : v.v * 0.9);
         continue;
       }
       // un cycliste : là où il sera une fois qu'on se sera décalé ; on le suit à sa vitesse, on s'arrête à 5 m de lui
