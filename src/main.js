@@ -7,7 +7,7 @@ import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, allumerPhares, geoCartonOuvert } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
 import { Pieton, Passant } from './pieton.js';
-import { Tracteur, Voiture, natureSol } from './vehicules.js';
+import { Tracteur, Voiture, natureSol, BOUT_D } from './vehicules.js';
 import { Camera } from './camera.js';
 import { Controles } from './controles.js';
 import { Hud } from './hud.js';
@@ -41,6 +41,7 @@ import { Chien } from './chien.js';
 import { Tonnellerie } from './tonnellerie.js';
 import { Village } from './village.js';
 import { Quartier } from './quartier.js';
+import { Tunnel } from './tunnel.js';
 import { Restaurateurs } from './restaurateurs.js';
 import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from './velos.js';
 import { Ecole } from './ecole.js';
@@ -997,6 +998,8 @@ village.garees = GAREES.filter(g => g.m.position.y > 20).map(g => g.m); // (les 
 const rQuartier = hasard(67);
 const quartier = new Quartier({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), conducteur: vo => asseoirConducteur(vo, rQuartier), autres: () => village.voitures });
 OBSTACLES.push(quartier.car); finir(quartier.car.mesh);
+// le tunnel de la Garenne (tunnel.js) : l'intérieur dessiné de près, les phares et l'écho du moteur sous la voûte
+const tunnel = new Tunnel(monde.tunnel);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
@@ -1656,7 +1659,7 @@ function bourg(dtm, ego) {
     if (temps < r.t) continue;
     REMPLACER.splice(i, 1);
     if (r.village) { village.nouvelleVoiture(r.couleur, 0, r.cri); continue; }
-    const vo = creerVoiture(-340 * r.sens, r.sens, r.vmax, r.couleur); vo.cri = r.cri;
+    const vo = creerVoiture(-BOUT_D * r.sens, r.sens, r.vmax, r.couleur); vo.cri = r.cri;
     asseoirConducteur(vo);
   }
   for (const v of voitures) {
@@ -1712,15 +1715,18 @@ function doreA(minutes) {
 }
 function majNuit() {
   const n = nuitA(jeu.minutes), d = doreA(jeu.minutes);
-  if (n !== UNI.uNuit.value || d !== UNI.uDore.value) { const phares = n !== UNI.uNuit.value; monde.nuit(n, d); if (phares) allumerPhares(lisse((n - 0.15) / 0.5)); }
+  if (n !== UNI.uNuit.value || d !== UNI.uDore.value) monde.nuit(n, d); // (les phares : phares)
 }
 // Les phares, la nuit : ceux des voitures de la départementale, et du véhicule qu'on conduit (moteur en marche)
+// (et sous la voûte du tunnel de la Garenne, de jour : allumés en y entrant, éteints en sortant ; tunnel.js)
+let pharesK = -1;
 function phares() {
-  const on = UNI.uNuit.value > 0.15;
+  const on = UNI.uNuit.value > 0.15, k = Math.max(lisse((UNI.uNuit.value - 0.15) / 0.5), jeu.auVolant ? tunnel.k : 0);
+  if (Math.abs(k - pharesK) > 0.01) { pharesK = k; allumerPhares(k); }
   const allumer = (ph, a) => { if (ph.groupe.visible !== a) { ph.groupe.visible = a; ph.flaque.visible = a; } };
   for (const v of voitures) allumer(v.mesh.userData.phares, on);
   for (const v of village.voitures) allumer(v.mesh.userData.phares, on);
-  for (const v of VEHICULES) allumer(v.m.phares, on && v === veh && (jeu.auVolant || gestes.roule));
+  for (const v of VEHICULES) allumer(v.m.phares, (on || tunnel.k > 0.02) && v === veh && (jeu.auVolant || gestes.roule));
 }
 
 /* ------------------------------------------------------------------ rentrer dormir
@@ -1934,7 +1940,9 @@ function miseAJour(dt) {
   for (let i = 0; i < VELOS_J.length; i++) { const p = VELOS_J[i].p; if (p.bouge) p.glisser(dtm, temps, col); } // (un vélo laissé, poussé)
   if (dech && !dech.fini) { dech.maj(dtm, temps); if (dech.fini) finDechargement(); }
   const ego = jeu.auVolant ? tr.pos : joueur.pos, cap = jeu.auVolant ? tr.h : joueur.h;
-  son.ambiance(dt, ego.x, ego.z, jeu.minutes, !jeu.auVolant || veh.genre === 'velo', !!jeu.dedans); // (à vélo, on entend les oiseaux comme à pied)
+  tunnel.maj(dt, ego, camera.position); // (le tunnel de la Garenne : sous la voûte, ni oiseaux ni vent, le moteur résonne, les phares)
+  son.ambiance(dt, ego.x, ego.z, jeu.minutes, !jeu.auVolant || veh.genre === 'velo', !!jeu.dedans || tunnel.dedans); // (à vélo, on entend les oiseaux comme à pied)
+  son.tunnel(jeu.auVolant ? tunnel.k : 0);
   bourg(dtm, ego);
   phares();
   if (!isoles) particules.fontaine(dtm, L.fontaine);
@@ -2359,7 +2367,7 @@ mesures.script = Math.round(performance.now() - T0);
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, quartier, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil

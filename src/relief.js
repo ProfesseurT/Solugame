@@ -177,6 +177,244 @@ export const GRILLE = new Float32Array((ZONE.nx + 1) * (ZONE.nz + 1));
 // hauteur dans une maille (fx, fz entre 0 et 1), sommets ha (0,0), hd (1,0), hb (0,1), hc (1,1)
 const maille = (ha, hd, hb, hc, fx, fz) => fx + fz <= 1 ? ha + (hd - ha) * fx + (hb - ha) * fz : hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
 
+/* ---------------------------------------------------------------- la route de la Garenne et son tunnel
+   (Teddy, 29/11/2026 : « tu vas rejoindre cette nouvelle route en passant par un tunnel pour arriver à la grande route au
+   fond et aussi à un accès à Solumatic par derrière ») La rue des Varennes (quartier.js) ne s'arrête plus à sa placette :
+   la route de la Garenne en repart vers l'est, au pied des collines, s'infléchit au sud pour passer derrière Solumatic
+   (l'embranchement de son accès arrière, au droit de la rue de la zone), entre sous le plateau de l'est par la tête ouest du
+   tunnel de la Garenne, tourne d'un quart de tour à droite sous la colline (un virage de 46 m de rayon), ressort par la tête
+   sud sur le versant qui descend vers la vallée et rejoint la départementale (le décor : tunnel.js). La chaussée est à
+   y = 0 de bout en bout : le pays est plat de la placette à la zone d'activités, le tunnel est de niveau, la vallée aussi.
+   Chaque tête est au fond d'une tranchée droite (la tête ouest, tournée vers l'ouest, le long de z ; la tête sud, vers le
+   sud, le long de x) bordée de murs en aile. Leur parement (mur), leur dos (dos), le parement et le dos de la tête, le bout
+   de la tranchée sont des lignes de la grille fine de l'est (EST, plus bas) : le terrain y passe du fond de la tranchée au
+   haut des murs dans leur épaisseur, et la tranchée elle-même (son fond, ses murs, la tête) est un trou dans le terrain
+   dessiné, que le décor remplit. Sous la voûte, le sol est la chaussée (terrain : sousVoute).
+   Repères de chaque tête (repereTete) : u, la distance au parement de la tête, vers la tranchée (u > 0 devant, de -tete à 0
+   dans son épaisseur) ; w, l'écart à l'axe. Le tunnel (axeTunnel) : s, l'abscisse sur son axe depuis le parement de la
+   tête ouest (de 0 à L, le parement de la tête sud) ; v, l'écart à droite de l'axe, en allant de l'ouest vers le sud. */
+export const GARENNE = {
+  y: 0, voie: 3.25,                 // la chaussée (deux voies de 3,25 m)
+  demi: 4.5,                        // l'intérieur du tunnel : d'un piédroit à l'autre
+  mur: 6.5, dos: 7.3,               // la tranchée : le parement des murs en aile, leur dos
+  tete: 1.2, haut: 9.0,             // l'épaisseur de la tête ; le dessus de son bandeau (le terrain derrière elle), le parapet au-dessus
+  O: { x: 268, z: -116, Lw: 9 },    // la tête ouest : son parement (en x), l'axe (en z), la longueur de sa tranchée (vers l'ouest)
+  S: { x: 316, z: -24, Lw: 20 },    // la tête sud : l'axe (en x), son parement (en z), la longueur de sa tranchée (vers le sud)
+  C: { x: 270, z: -70 }, R: 46,     // le virage sous la colline : son centre, son rayon (à l'axe)
+  acces: 208.5,                     // l'accès arrière de Solumatic, au droit de la rue de la zone (monde.js : SITE.rue)
+  zN: -116, zP: -125,               // la route derrière Solumatic ; la rue des Varennes, à sa placette (quartier.js : Q.rz)
+  carrefour: { x: 316, z: 10 },     // sur la départementale ; sa bouche (les arrondis de 6 m) de x0 à x1
+  couv: 8.0,                        // le terrain au-dessus du tunnel : jamais plus bas (la voûte et ce qui la couvre)
+};
+{
+  const G = GARENNE;
+  G.A0 = 2; G.A1 = G.A0 + G.R * Math.PI / 2; G.L = G.A1 + (G.S.z - G.C.z);
+  G.carrefour.x0 = G.S.x - G.voie - 6; G.carrefour.x1 = G.S.x + G.voie + 6;
+}
+// le point de l'axe du tunnel à l'abscisse s, et sa direction (AXE : x, z, dx, dz)
+export const AXE = { x: 0, z: 0, dx: 1, dz: 0 };
+export function pointAxe(s) {
+  const G = GARENNE, A = AXE;
+  if (s <= G.A0) { A.x = G.O.x + s; A.z = G.O.z; A.dx = 1; A.dz = 0; }
+  else if (s < G.A1) { const t = (s - G.A0) / G.R; A.x = G.C.x + G.R * Math.sin(t); A.z = G.C.z - G.R * Math.cos(t); A.dx = Math.cos(t); A.dz = Math.sin(t); }
+  else { A.x = G.S.x; A.z = G.C.z + (s - G.A1); A.dx = 0; A.dz = 1; }
+  return A;
+}
+// (x, z) dans le repère du tunnel : TUN.s, TUN.v (à droite de l'axe), TUN.d (l'écart à l'axe, s hors de [0, L] compris)
+export const TUN = { s: 0, v: 0, d: 0 };
+export function axeTunnel(x, z) {
+  const G = GARENNE, T = TUN;
+  T.d = Infinity;
+  // la ligne droite de l'ouest (s jusqu'à A0, sans borne en deçà), le virage, la ligne droite du sud (sans borne au-delà)
+  const s1 = x - G.O.x;
+  if (s1 <= G.A0) { T.s = s1; T.v = z - G.O.z; T.d = Math.abs(T.v); if (s1 < 0) T.d = Math.hypot(T.v, s1); }
+  const ex = x - G.C.x, ez = z - G.C.z, t = Math.atan2(ex, -ez);
+  if (t >= 0 && t <= Math.PI / 2) { const r = Math.hypot(ex, ez), v = G.R - r; if (Math.abs(v) < T.d) { T.s = G.A0 + G.R * t; T.v = v; T.d = Math.abs(v); } }
+  const s3 = G.A1 + ez;
+  if (s3 >= G.A1) { const v = G.S.x - x, d = s3 > G.L ? Math.hypot(v, s3 - G.L) : Math.abs(v); if (d < T.d) { T.s = s3; T.v = v; T.d = d; } }
+  return T;
+}
+// sous la voûte (ou sous la tête) : de la chaussée jusqu'aux piédroits, d'un parement de tête à l'autre
+export function sousVoute(x, z) {
+  const G = GARENNE;
+  if (x < G.O.x || x > G.S.x + G.demi || z < G.O.z - G.demi || z > G.S.z) return false;
+  const T = axeTunnel(x, z);
+  return T.s >= 0 && T.s <= G.L && Math.abs(T.v) < G.demi;
+}
+// (x, z) dans le repère de la tête P (GARENNE.O ou GARENNE.S) : TETE.u, TETE.w
+export const TETE = { u: 0, w: 0 };
+export function repereTete(P, x, z) {
+  const G = GARENNE;
+  if (P === G.O) { TETE.u = G.O.x - x; TETE.w = z - G.O.z; } else { TETE.u = z - G.S.z; TETE.w = x - G.S.x; }
+  return TETE;
+}
+
+// Le tracé de la route, un point par mètre (TRACE_G : x, z), de la placette au carrefour de la départementale : la route
+// derrière Solumatic (un S très doux de la rue des Varennes, à z = -125, à la route du dos de Solumatic, à z = -116), la
+// tranchée ouest, l'axe du tunnel, la tranchée sud, la descente vers la départementale. AIR : ses morceaux à l'air libre
+// (la route jusqu'au bout de la tranchée ouest ; du bout de la tranchée sud au carrefour), pour aplanir le terrain.
+const zRoute = x => x < 120 ? GARENNE.zP : x > 175 ? GARENNE.zN : GARENNE.zP + (GARENNE.zN - GARENNE.zP) * lisse((x - 120) / 55);
+const TRACE0 = [], AIR = [[], []];
+{
+  const G = GARENNE, P = [];
+  for (let x = 52; x < G.O.x; x += 0.25) P.push([x, zRoute(x)]);
+  for (let s = 0; s < G.L; s += 0.25) { const A = pointAxe(s); P.push([A.x, A.z]); }
+  for (let z = G.S.z; z <= G.carrefour.z + 1e-6; z += 0.25) P.push([G.S.x, z]);
+  // rééchantillonné tous les mètres
+  let reste = 1;
+  TRACE0.push(P[0]);
+  for (let i = 1; i < P.length; i++) {
+    let [ax, az] = P[i - 1];
+    const [bx, bz] = P[i];
+    let d = Math.hypot(bx - ax, bz - az);
+    while (d >= reste) { const t = reste / d; ax += (bx - ax) * t; az += (bz - az) * t; TRACE0.push([ax, az]); d -= reste; reste = 1; }
+    reste -= d;
+  }
+  const fin = TRACE0[TRACE0.length - 1];
+  if (Math.hypot(fin[0] - G.S.x, fin[1] - G.carrefour.z) > 0.3) TRACE0.push([G.S.x, G.carrefour.z]); else TRACE0[TRACE0.length - 1] = [G.S.x, G.carrefour.z];
+  for (const p of TRACE0) {
+    if (p[0] <= G.O.x - G.O.Lw + 1e-6 && p[1] < -100) AIR[0].push(p);
+    else if (p[0] === G.S.x && p[1] >= G.S.z + G.S.Lw - 1e-6) AIR[1].push(p);
+  }
+}
+export const TRACE_G = { x: Float32Array.from(TRACE0, p => p[0]), z: Float32Array.from(TRACE0, p => p[1]), n: TRACE0.length };
+// les points les plus proches, rangés dans une grille de 12 m (comme ceux de la route du château)
+function rangement(pts) {
+  const M = new Map();
+  pts.forEach(([x, z], i) => { const k = Math.floor(x / CASE) * 4096 + Math.floor(z / CASE); let l = M.get(k); if (!l) M.set(k, l = []); l.push(i); });
+  return M;
+}
+const CASES_G = rangement(TRACE0), AIRS = AIR.map(l => ({ pts: l, cases: rangement(l), x0: Math.min(...l.map(p => p[0])), x1: Math.max(...l.map(p => p[0])), z0: Math.min(...l.map(p => p[1])), z1: Math.max(...l.map(p => p[1])) }));
+const plusProche = (pts, cases, x, z, portee) => {
+  const n = Math.ceil(portee / CASE), cx = Math.floor(x / CASE), cz = Math.floor(z / CASE);
+  let d2 = portee * portee, best = -1;
+  for (let a = cx - n; a <= cx + n; a++) for (let b = cz - n; b <= cz + n; b++) {
+    const l = cases.get(a * 4096 + b);
+    if (!l) continue;
+    for (const i of l) { const dx = pts[i][0] - x, dz = pts[i][1] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; best = i; } }
+  }
+  return best < 0 ? Infinity : Math.sqrt(d2);
+};
+// l'écart au tracé (à moins de portee m ; Infinity au-delà), au mètre près
+export const procheGarenne = (x, z, portee) => (x < 40 || z < -140 || z > 22 || x > 340) ? Infinity : plusProche(TRACE0, CASES_G, x, z, portee);
+// sur la chaussée (ou à m mètres près), tunnel compris
+export const surGarenne = (x, z, m = 0) => procheGarenne(x, z, GARENNE.voie + m + 1.5) < GARENNE.voie + m;
+// ce que la route et son tunnel réservent (ni arbre, ni balle de foin ; à m mètres près) : la route et ses bas-côtés, le
+// dessus du tunnel, les tranchées et l'arrière des têtes
+export function dansGarenne(x, z, m = 0) {
+  if (x < 40 || x > 345 || z < -150 || z > 22) return false;
+  const G = GARENNE;
+  if (procheGarenne(x, z, 9 + m) < 9 + m) return true;
+  for (const P of [G.O, G.S]) { const T = repereTete(P, x, z); if (Math.abs(T.w) < G.dos + 4 + m && T.u > -G.tete - 6 - m && T.u < P.Lw + 4 + m) return true; }
+  return false;
+}
+
+/* Le terrain retouché autour de la route et du tunnel (formeE) : le relief d'avant, la route aplanie à la chaussée avec ses
+   talus (comme la route du château) là où elle est à l'air libre, les tranchées (leur fond, leurs murs, le déblai derrière
+   eux, en pente de 1,2 pour 1, et l'entaille du coteau au-dessus de chaque tête), et jamais moins que COUV au-dessus du
+   tunnel. Le haut des murs en aile (sommetMur) suit le terrain derrière eux : il descend de la tête (au niveau du
+   bandeau) jusqu'au bout de la tranchée, sans jamais remonter, sans jamais être plus bas que le terrain qu'il retient. */
+const PENTE_D = 1.2, VERGE_G = 7.0, PORTEE_G = VERGE_G + 26;
+const MURS = new Map(); // tête et côté (-1, 1) : le haut du mur tous les 50 cm, de la tête au bout de la tranchée
+{
+  const G = GARENNE;
+  for (const P of [G.O, G.S]) for (const c of [-1, 1]) {
+    const n = Math.round(P.Lw * 2) + 1, T = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const u = k / 2, w = c * (G.dos + 1.5), x = P === G.O ? G.O.x - u : G.S.x + w, z = P === G.O ? G.O.z + w : G.S.z + u;
+      T[k] = Math.min(G.haut, Math.max(0.6, avantRoute(x, z)));
+    }
+    for (let k = n - 2; k >= 0; k--) T[k] = Math.max(T[k], T[k + 1]); // (jamais plus bas que plus loin de la tête)
+    for (let k = 0; k < n; k++) T[k] = Math.max(T[k], G.haut - Math.max(0, k / 2 - 1.5) * 1.6); // (la tête, puis un rampant)
+    T[n - 1] = 0.6;
+    for (let k = n - 2; k > 0 && T[k] - T[k + 1] > 1.6 * 0.5; k--) T[k] = T[k + 1] + 0.8; // (au bout, il descend en pente douce)
+    MURS.set(P.Lw * 10 + c, T);
+  }
+}
+export function sommetMur(P, c, u) {
+  const T = MURS.get(P.Lw * 10 + (c < 0 ? -1 : 1)), f = Math.max(0, Math.min(P.Lw, u)) * 2, k = Math.min(T.length - 2, Math.floor(f));
+  return T[k] + (T[k + 1] - T[k]) * (f - k);
+}
+// le déblai d'une tête (enveloppe : le terrain n'est jamais plus haut) ; c le côté
+function deblai(P, u, w) {
+  const G = GARENNE, aw = Math.abs(w), c = w < 0 ? -1 : 1;
+  const base = u <= 0 ? G.haut : u <= P.Lw ? sommetMur(P, c, u) : sommetMur(P, c, P.Lw) * Math.max(0, 1 - (u - P.Lw) / 4);
+  return base + PENTE_D * (Math.max(0, aw - G.dos) + Math.max(0, -u - G.tete) + Math.max(0, u - P.Lw - 8));
+}
+const talusG = (h, d) => mix(0, h, lisse((d - VERGE_G) / Math.min(24, 4 + 1.4 * Math.abs(h))));
+export function formeE(x, z) {
+  const G = GARENNE;
+  let h = forme(x, z);
+  // la route à l'air libre, aplanie (pas dans les tranchées ni sur la colline du tunnel : elle s'efface au bout des tranchées)
+  let k = 1;
+  for (const P of [G.O, G.S]) { const T = repereTete(P, x, z); if (Math.abs(T.w) < 40 && T.u > -60) k = Math.min(k, lisse((T.u - P.Lw) / 6)); }
+  if (k > 0) {
+    let d = Infinity;
+    for (const A of AIRS) if (x > A.x0 - PORTEE_G && x < A.x1 + PORTEE_G && z > A.z0 - PORTEE_G && z < A.z1 + PORTEE_G) d = Math.min(d, plusProche(A.pts, A.cases, x, z, PORTEE_G));
+    if (d < PORTEE_G) h = mix(h, talusG(h, d), k);
+  }
+  // les tranchées, leurs murs, l'entaille au-dessus des têtes
+  for (const P of [G.O, G.S]) {
+    const T = repereTete(P, x, z), u = T.u, w = T.w;
+    if (Math.abs(w) > 60 || u < -60 || u > P.Lw + 60) continue;
+    if (Math.abs(w) <= G.mur + 1e-6 && u >= -1e-6 && u <= P.Lw + 8) return 0; // le fond de la tranchée (et la route juste après)
+    h = Math.min(h, deblai(P, u, w));
+  }
+  // au-dessus du tunnel
+  const A = axeTunnel(x, z);
+  if (A.s > G.tete && A.s < G.L - G.tete && Math.abs(A.v) < G.dos + 2) h = Math.max(h, G.couv);
+  return h;
+}
+
+/* La grille fine de l'est (EST) : les mailles i0..i1, j0..j1 du grand terrain (de x = 139 à 355, de z = -155 à 15 : la route
+   derrière Solumatic, la zone d'activités, le plateau de l'est et son versant, jusqu'au sud de la départementale), chacune en
+   FIN x FIN, plus des lignes aux parements, aux dos et aux bouts des murs des tranchées et des têtes (une ligne trop proche
+   d'elles, à moins de 35 cm, est retirée). Une grille rectiligne : xs, zs (les lignes), H (les hauteurs, sommet (a, b) en
+   H[b * (nx + 1) + a]) ; ses sommets du bord suivent les arêtes du grand terrain. trou : les mailles de la tranchée (fond,
+   murs, tête), que le terrain dessiné laisse au décor (tunnel.js). Les zones d'activités et la vallée y sont à plat comme
+   avant ; le plateau garde sa forme, à la grille près. */
+export const EST = { i0: 64, i1: 78, j0: 45, j1: 56 };
+{
+  const E = EST, G = GARENNE;
+  E.x0 = BORD + E.i0 * PAS; E.x1 = BORD + E.i1 * PAS; E.z0 = BORD + E.j0 * PAS; E.z1 = BORD + E.j1 * PAS;
+  const lignes = (a, n, speciales) => {
+    const L = [];
+    for (let k = 0; k <= n * FIN; k++) { const v = a + k * PAS / FIN; if (k === 0 || k === n * FIN || !speciales.some(s => Math.abs(s - v) < 0.35)) L.push(v); }
+    return Float64Array.from([...L, ...speciales].sort((p, q) => p - q));
+  };
+  E.xs = lignes(E.x0, E.i1 - E.i0, [G.O.x, G.O.x + G.tete, G.O.x - G.O.Lw, G.S.x - G.dos, G.S.x - G.mur, G.S.x + G.mur, G.S.x + G.dos]);
+  E.zs = lignes(E.z0, E.j1 - E.j0, [G.O.z - G.dos, G.O.z - G.mur, G.O.z + G.mur, G.O.z + G.dos, G.S.z, G.S.z - G.tete, G.S.z + G.S.Lw]);
+  E.nx = E.xs.length - 1; E.nz = E.zs.length - 1;
+  // (pour retrouver la maille : la dernière ligne à gauche de chaque mètre)
+  const index = (L, a, n) => { const t = new Int16Array(n + 2); let i = 0; for (let m = 0; m <= n + 1; m++) { while (i < L.length - 2 && L[i + 1] <= a + m) i++; t[m] = i; } return t; };
+  E.ix = index(E.xs, E.x0, Math.ceil(E.x1 - E.x0)); E.iz = index(E.zs, E.z0, Math.ceil(E.z1 - E.z0));
+  const L = E.nx + 1;
+  E.H = new Float32Array(L * (E.nz + 1));
+  for (let b = 0; b <= E.nz; b++) for (let a = 0; a <= E.nx; a++) {
+    const x = E.xs[a], z = E.zs[b];
+    let h;
+    if (a === 0 || a === E.nx) { const m = Math.min(E.j1 - E.j0 - 1, Math.floor((z - E.z0) / PAS + 1e-9)), z0 = E.z0 + m * PAS; h = mix(forme(x, z0), forme(x, z0 + PAS), (z - z0) / PAS); }
+    else if (b === 0 || b === E.nz) { const m = Math.min(E.i1 - E.i0 - 1, Math.floor((x - E.x0) / PAS + 1e-9)), x0 = E.x0 + m * PAS; h = mix(forme(x0, z), forme(x0 + PAS, z), (x - x0) / PAS); }
+    else h = formeE(x, z);
+    E.H[b * L + a] = h;
+  }
+  // les trous : la tranchée de chaque tête, ses murs et la tête
+  E.trou = new Uint8Array(E.nx * E.nz);
+  for (let b = 0; b < E.nz; b++) for (let a = 0; a < E.nx; a++) {
+    const x = (E.xs[a] + E.xs[a + 1]) / 2, z = (E.zs[b] + E.zs[b + 1]) / 2;
+    for (const P of [G.O, G.S]) { const T = repereTete(P, x, z); if (Math.abs(T.w) < G.dos && T.u > -G.tete && T.u < P.Lw) E.trou[b * E.nx + a] = 1; }
+  }
+}
+// la hauteur du terrain dessiné de l'est en (x, z) (dans EST)
+function hautEst(x, z) {
+  const E = EST, xs = E.xs, zs = E.zs;
+  let a = E.ix[Math.floor(x - E.x0)], b = E.iz[Math.floor(z - E.z0)];
+  while (a < E.nx - 1 && xs[a + 1] <= x) a++;
+  while (b < E.nz - 1 && zs[b + 1] <= z) b++;
+  const L = E.nx + 1, k = b * L + a, H = E.H;
+  return maille(H[k], H[k + 1], H[k + L], H[k + L + 1], (x - xs[a]) / (xs[a + 1] - xs[a]), (z - zs[b]) / (zs[b + 1] - zs[b]));
+}
+
 /* ---------------------------------------------------------------- les dalles
    Chaussées, cours, trottoirs, sols du chai, du bureau, du hangar... sont des dalles posées un peu au-dessus du terrain
    (de 2 à 6 cm : elles ne se mêlent pas à lui). Les pieds, les roues, les ombres de contact se posaient sur le terrain : on
@@ -225,8 +463,11 @@ export function sol(x, z) {
   const d = dessus(x, z);
   return d > t ? d : t;
 }
-// Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné
+// Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné ; sous la voûte du tunnel de
+// la Garenne (et sous ses têtes), la chaussée
 export function terrain(x, z) {
+  const E = EST;
+  if (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1) return sousVoute(x, z) ? GARENNE.y : hautEst(x, z);
   const Z = ZONE;
   if (x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1) {
     const u = (x - Z.x0) / Z.pas, v = (z - Z.z0) / Z.pas, a = Math.min(Z.nx - 1, Math.floor(u)), b = Math.min(Z.nz - 1, Math.floor(v)), L = Z.nx + 1, k = b * L + a;
@@ -268,6 +509,7 @@ export function chaussee(x, z) {
     const dx = x - C.x, dz = z - C.z;
     for (const [x0, z0, x1, z1] of COUR) if (dx > x0 && dx < x1 && dz > z0 && dz < z1) return 'gravier';
   }
+  if (x > 40 && x < 330 && z > -130 && z < 12 && surGarenne(x, z, 0.1)) return 'asphalte'; // la route de la Garenne, son tunnel
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }

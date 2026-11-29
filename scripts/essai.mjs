@@ -86,6 +86,11 @@
 //             assistée, au supermarché, à la placette, à la gare (sens unique, quai B), retour ; la vie un mardi (habitants,
 //             clients et chariots, le tabac, les bancs) ; le car de la ligne 12 (au quai, les voyageurs montent, il repart à
 //             h 22) ; la nuit, le dimanche ; le coût ; des captures
+//   tunnel    la route de la Garenne et son tunnel : la route dans le réseau (la placette n'est plus une impasse, le site de
+//             Solumatic n'est pas un raccourci), le terrain qui ne traverse ni la chaussée ni la voûte ; en van et en
+//             tracteur, en conduite assistée, de la placette à la départementale par le tunnel, puis à l'accès arrière de
+//             Solumatic, sans choc, sur sa file, les phares sous la voûte ; à pied (le sol, les murs, la colline, la
+//             caméra) ; les voitures au carrefour ; la nuit ; le coût ; des captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -5381,6 +5386,184 @@ if (scenario === 'quartier') {
     return [a, b];
   });
   console.log('dans le quartier, un mardi à 10 h 30 : ' + mesures[0] + '\nau domaine : ' + mesures[1]);
+}
+
+if (scenario === 'tunnel') {
+  // La route de la Garenne et son tunnel (relief.js : GARENNE, EST ; tunnel.js ; Teddy, 29/11/2026 : « tu vas rejoindre
+  // cette nouvelle route en passant par un tunnel pour arriver à la grande route au fond et aussi à un accès à Solumatic par
+  // derrière [...] et le tunnel tu vas le chiader ») : la route dans le réseau (la placette n'est plus une impasse, le tunnel
+  // est sur le chemin de la départementale, le site de Solumatic n'est pas un raccourci) ; en van et en tracteur, en
+  // conduite assistée, de la placette à la départementale par le tunnel, puis jusqu'à l'accès arrière de Solumatic, sans
+  // choc, sur la file de droite, les phares allumés sous la voûte, la caméra dessous ; à pied : le sol sous la voûte, sur le
+  // trottoir, les piédroits et les murs en aile arrêtent, du dessus de la colline on ne tombe pas dedans, la caméra sous la
+  // voûte ; les voitures de la départementale passent le carrefour ; la nuit (les têtes éclairées) ; ce que ça coûte ; des
+  // captures.
+  await ev(() => {
+    window.TT = {
+      // la conduite assistée vers c (comme le banc quartier) ; mesure aussi le passage sous la voûte (images, file, caméra,
+      // phares)
+      aller(c, max = 60 * 150) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau, G = CL.relief.GARENNE;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0, dedans = 0, phares = 0, cam = 0, droite = 0, n = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          const p = CL.tr.pos, A = CL.relief.axeTunnel(p.x, p.z);
+          if (CL.relief.sousVoute(p.x, p.z) && A.s > 3 && A.s < G.L - 3) {
+            dedans++; if (J.veh.m.phares.groupe.visible) phares++; cam = Math.max(cam, CL.camera.position.y);
+            // la file de droite : à droite de l'axe dans le sens où l'on roule
+            const sens = Math.sin(CL.tr.h) * (CL.relief.pointAxe(A.s).dx) + Math.cos(CL.tr.h) * CL.relief.pointAxe(A.s).dz > 0 ? 1 : -1;
+            n++; if (A.v * sens > 0.5) droite++;
+          }
+          const d = Math.hypot(p.x - c.x, p.z - c.z);
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          if (d < 7 && arret > 40) break;
+          if (k % 30 === 0 && Math.hypot(p.x - pts[pts.length - 1][0], p.z - pts[pts.length - 1][1]) > 3 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
+        }
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 8 && !chocs, dedans, phares, cam: cam.toFixed(2), droite: n ? droite / n : 0 };
+      },
+      // l'itinéraire passe-t-il sous la voûte ?
+      parTunnel: it => { for (let i = 1; i < it.length; i++) for (let k = 0; k <= 10; k++) { const x = it[i - 1][0] + (it[i][0] - it[i - 1][0]) * k / 10, z = it[i - 1][1] + (it[i][1] - it[i - 1][1]) * k / 10; if (CL.relief.sousVoute(x, z)) return true; } return false; },
+      // marcher dans la direction (wx, wz) pendant s secondes (la direction voulue, d'après la caméra)
+      marcher(wx, wz, s) { for (let k = 0; k < s * 60; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz * wx + fx * wz; CL.ctrl.ky = -fx * wx - fz * wz; CL.step(1); } CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(5); return CL.jeu.joueur.pos; },
+    };
+  });
+  let r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.tunnel, G = CL.relief.GARENNE, log = [];
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 10 * 60 + 2; CL.step(5);
+      const R = J.reseau, Q = J.lieux.quartier;
+      const a = R.itineraire(L.placette, { x: L.carrefour.x - 8, z: 8.3 }), b = R.itineraire({ x: -90, z: -1 }, J.lieux.arrets.chateau);
+      log.push([`la route de la Garenne dans le réseau : de la placette des Varennes à la départementale (${a.length} points), par le tunnel (${TT.parTunnel(a)}) ; vers le château, l'itinéraire ne la prend pas (${!b.some(([x, z]) => x > 50 && z < -100)})`, a.length > 10 && TT.parTunnel(a) && !b.some(([x, z]) => x > 50 && z < -100)]);
+      const c = R.itineraire(Q.supermarche, { x: 95, z: -30 }), parSolu = c.some(([x, z]) => Math.abs(x - G.acces) < 0.5 && z > -106 && z < -99);
+      log.push([`le site de Solumatic n'est pas un raccourci : du supermarché à la place du bourg, l'itinéraire ne passe pas par son accès arrière (${!parSolu})`, !parSolu]);
+      const d = R.itineraire({ x: 280, z: 10 }, L.acces), e = R.itineraire({ x: 212, z: -80 }, L.acces);
+      log.push([`l'accès arrière : de la départementale, par le tunnel (${TT.parTunnel(d)}) ; du tour de Solumatic, par sa grille (${!TT.parTunnel(e) && e.length < 8})`, TT.parTunnel(d) && !TT.parTunnel(e)]);
+      // le terrain : rien au-dessus de la chaussée à l'air libre ; au-dessus du tunnel, la colline couvre la voûte
+      const T = CL.relief.TRACE_G;
+      let haut = 0, ou = '';
+      for (let i = 9; i < T.n - 1; i++) for (const w of [-3.2, 0, 3.2]) {
+        const dx = T.x[i + 1] - T.x[i - 1], dz = T.z[i + 1] - T.z[i - 1], l = Math.hypot(dx, dz), x = T.x[i] - dz / l * w, z = T.z[i] + dx / l * w;
+        const h = CL.relief.terrain(x, z) - CL.relief.sol(x, z); if (h > haut) { haut = h; ou = `${x.toFixed(1)}, ${z.toFixed(1)}`; }
+      }
+      log.push([`le terrain ne traverse jamais la chaussée (de la placette au carrefour, tunnel compris : ${haut.toFixed(3)} m au plus${ou ? ', en ' + ou : ''})`, haut < 0.005]);
+      let couv = 99;
+      for (let s = G.tete + 0.1; s < G.L - G.tete; s += 0.5) for (const v of [-5, -2.5, 0, 2.5, 5]) { const A = CL.relief.pointAxe(s), x = A.x - A.dz * v, z = A.z + A.dx * v; couv = Math.min(couv, CL.relief.formeE(x, z)); }
+      log.push([`au-dessus du tunnel, la colline (son terrain dessiné) ne descend jamais sous ${couv.toFixed(1)} m : la voûte (6,5 m à la clé) reste couverte`, couv >= 7.9]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // en van, puis en tracteur, en conduite assistée
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.tunnel, log = [];
+    try {
+      for (const genre of ['van', 'tracteur']) {
+        const v = CL.vehicule(genre);
+        // (le véhicule d'avant, laissé à l'accès arrière, retourne à sa place : il barrerait la route au suivant)
+        if (J.auVolant) { const w = J.veh, l = J.lieux[w.genre]; CL.agir(); CL.finirGeste(); CL.step(5); if (l) w.p.placer(l.x, l.z, l.h); CL.step(2); }
+        for (let k = 0; k < 40 && !(J.auVolant && J.veh === v); k++) { const a = k * 0.5; J.joueur.placer(v.p.pos.x + Math.cos(a) * 2.6, v.p.pos.z + Math.sin(a) * 2.6, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
+        if (!(J.auVolant && J.veh === v)) { log.push([`au volant du ${genre}`, false]); continue; }
+        CL.teleporter(L.placette.x - 4, L.placette.z, Math.PI / 2); CL.step(30);
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+        let a = TT.aller({ x: L.carrefour.x - 8, z: 8.3 });
+        log.push([`en ${genre}, de la placette à la départementale par le tunnel (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs}) ; sous la voûte ${(a.dedans / 60).toFixed(0)} s, sur la file de droite (${(a.droite * 100).toFixed(0)} %), les phares allumés (${a.phares} images sur ${a.dedans}), la caméra sous la voûte (${a.cam} m au plus)`,
+          a.ok && a.dedans > 60 * 5 && a.droite > 0.9 && a.phares >= a.dedans - 2 && +a.cam < 5.6]);
+        const hors = J.veh.m.phares.groupe.visible;
+        log.push([`ressorti de jour, les phares s'éteignent (${!hors})`, !hors || CL.relief.sousVoute(CL.tr.pos.x, CL.tr.pos.z)]);
+        a = TT.aller(L.acces);
+        log.push([`en ${genre}, de la départementale à l'accès arrière de Solumatic, par le tunnel (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok && a.dedans > 60 * 5]);
+      }
+      CL.agir(); CL.finirGeste(); CL.step(5);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // à pied
+  r = await ev(() => {
+    const J = CL.jeu, G = CL.relief.GARENNE, log = [], R = CL.relief;
+    try {
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      const A = R.pointAxe(60), x = A.x, z = A.z;
+      J.joueur.placer(x, z, Math.atan2(A.dx, A.dz)); CL.step(30);
+      const p = J.joueur.pos, yc = CL.camera.position.y;
+      log.push([`à pied, sous la voûte (au milieu du tunnel) : posé sur la chaussée (y = ${p.y.toFixed(2)}), la caméra dessous (${yc.toFixed(2)} m)`, Math.abs(p.y - 0.03) < 0.02 && yc < 5.3 && yc > 1]);
+      // vers le piédroit de droite : on monte sur le trottoir, puis le mur arrête
+      const dx = -A.dz, dz = A.dx;
+      const q = TT.marcher(dx, dz, 4), Aq = R.axeTunnel(q.x, q.z);
+      log.push([`vers le piédroit : sur le trottoir (y = ${q.y.toFixed(2)}), arrêté par le mur (à ${(G.demi - Math.abs(Aq.v)).toFixed(2)} m de son parement)`, Math.abs(q.y - 0.15) < 0.02 && Math.abs(Aq.v) < G.demi && Math.abs(Aq.v) > G.demi - 0.6]);
+      // le long du tunnel jusqu'à la tête sud
+      J.joueur.placer(x - dx * 1.6, z - dz * 1.6, Math.atan2(A.dx, A.dz)); CL.step(10);
+      let maxY = 0, mn = 99;
+      for (let k = 0; k < 60 * 30 && R.sousVoute(J.joueur.pos.x, J.joueur.pos.z); k++) { const B = R.axeTunnel(J.joueur.pos.x, J.joueur.pos.z), P = R.pointAxe(Math.min(G.L, B.s + 4)), wx = P.x - J.joueur.pos.x, wz = P.z - J.joueur.pos.z, l = Math.hypot(wx, wz) || 1, fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz * wx / l + fx * wz / l; CL.ctrl.ky = -fx * wx / l - fz * wz / l; CL.step(1); maxY = Math.max(maxY, CL.camera.position.y); mn = Math.min(mn, J.joueur.pos.y); }
+      CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(10);
+      const Bf = R.axeTunnel(J.joueur.pos.x, J.joueur.pos.z);
+      log.push([`à pied jusqu'à la tête sud : ressorti (s = ${Bf.s.toFixed(1)} sur ${G.L.toFixed(0)}), jamais plus bas que la chaussée (${mn.toFixed(2)}), la caméra sous la voûte (${maxY.toFixed(2)} m au plus)`, Bf.s > G.L - 1 && mn > 0 && maxY < 5.3]);
+      // du dessus de la colline, on ne tombe pas dans le tunnel : on marche vers son axe, on reste dessus
+      const H = R.pointAxe(70), hx = H.x - H.dz * 12, hz = H.z + H.dx * 12;
+      J.joueur.placer(hx, hz, 0); CL.step(20);
+      const y0 = J.joueur.pos.y, f = TT.marcher(H.dz, -H.dx, 5), Bh = R.axeTunnel(f.x, f.z);
+      log.push([`sur la colline, au-dessus du tunnel (y = ${y0.toFixed(1)}) : en marchant vers lui, on reste dehors (à ${Math.abs(Bh.v).toFixed(1)} m de son axe, y = ${f.y.toFixed(1)})`, f.y > 7 && Math.abs(Bh.v) > G.demi]);
+      // les murs en aile : de la tranchée ouest, on ne grimpe pas sur le talus
+      J.joueur.placer(G.O.x - 4, G.O.z, -Math.PI / 2); CL.step(10);
+      const w = TT.marcher(0, -1, 3);
+      log.push([`dans la tranchée ouest, le mur en aile arrête (z = ${w.z.toFixed(2)}, le parement en ${(G.O.z - G.mur).toFixed(1)})`, w.z > G.O.z - G.mur && w.y < 0.3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // les voitures de la départementale passent le carrefour (elles font le tour du monde plus loin : vehicules.js, BOUT_D)
+  r = await ev(() => {
+    const J = CL.jeu, L = J.lieux.tunnel, log = [];
+    try {
+      CL.teleporter(L.carrefour.x, -14, 0); CL.step(10);
+      const v = CL.voitures().find(w => w.sens > 0); v.x = L.carrefour.x - 60; v.v = v.vmax;
+      let passe = false, vue = 0; for (let k = 0; k < 60 * 20; k++) { CL.step(1); if (v.x > L.carrefour.x + 20) passe = true; if (Math.abs(v.x) <= 440.01) vue++; }
+      log.push([`une voiture de la départementale passe le carrefour sans s'arrêter (${passe}) ; elle fait le tour du monde à ${440} m`, passe && vue > 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // la nuit : les têtes éclairées ; de jour, éteintes
+  r = await ev(() => {
+    const J = CL.jeu, log = [], M = CL.scene.getObjectByName('lumières du tunnel');
+    J.minutes = 11 * 60; CL.step(5); const jour = !M.visible;
+    J.minutes = 21 * 60; CL.step(5); const nuit = M.visible && M.material.opacity > 0.5;
+    J.minutes = 11 * 60; CL.step(5);
+    log.push([`les têtes du tunnel : éteintes le jour (${jour}), éclairées la nuit (${nuit})`, jour && nuit]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // les captures ; dedans, le point de vue d'après l'axe du tunnel ([s, v, y] : relief.js, pointAxe)
+  for (const [nom, v, h] of [['tete-ouest', [244, 5, -110, 268, 4, -116], 11], ['tete-ouest-pres', [258, 2.2, -112, 268, 4.5, -116.5], 11], ['tete-sud', [320, 5, 8, 316, 4, -24], 15],
+    ['dedans', [316.5, 2.2, -55, 314, 2.5, -80], 11], ['niche', [[45, 2, 1.8], [37, -4.6, 1.3]], 11], ['issue', [[66, -2, 1.8], [61, 4.6, 1.4]], 11], ['entree', [271, 2.5, -114.5, 290, 2, -110], 11],
+    ['acces-solumatic', [208, 6, -125, 208.5, 1, -100], 11], ['panneaux', [205, 2.2, -113.5, 240, 1.8, -111.5], 11], ['carrefour', [300, 6, 20, 316, 1, 0], 11], ['vue-placette', [50, 8, -118, 90, 1, -122], 11], ['nuit', [244, 5, -110, 268, 4, -116], 21.5], ['nuit-dedans', [[8, 1.6, 2.2], [30, 0, 2.5]], 21.5]]) {
+    await ev((v, h) => {
+      CL.jeu.minutes = h * 60; CL.teleporter(250, -116, Math.PI / 2); CL.step(20);
+      if (v.length === 2) { const m = ([s, w, y]) => { const A = CL.relief.pointAxe(s); return [A.x - A.dz * w, y, A.z + A.dx * w]; }; v = [...m(v[0]), ...m(v[1])]; }
+      CL.photo(...v); CL.step(3);
+    }, v, h);
+    await capture('tunnel-' + nom);
+  }
+  await ev(() => CL.photo());
+  // ce que ça coûte : à la tête ouest, sous la voûte, au carrefour ; et du domaine (on ne voit pas le tunnel)
+  const mesures = await ev(() => {
+    const J = CL.jeu, o = [];
+    J.minutes = 11 * 60; CL.step(2);
+    for (const [x, z, h] of [[245, -116, Math.PI / 2], [300, -101, 2.4], [316, 0, Math.PI], [-99, -55, Math.PI]]) { CL.teleporter(x, z, h); CL.step(60 * 2); o.push(CL.bench(120)); }
+    return o;
+  });
+  console.log('devant la tête ouest : ' + mesures[0] + '\nsous la voûte : ' + mesures[1] + '\nau carrefour de la départementale : ' + mesures[2] + '\nau domaine : ' + mesures[3]);
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

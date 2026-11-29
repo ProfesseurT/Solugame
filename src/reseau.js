@@ -1,18 +1,20 @@
 // Le réseau des routes et des chemins (lieux.reseau, monde.js) : l'itinéraire le plus court d'un point à un autre, pour
 // la conduite assistée et la mini-carte. Chaque ligne est une suite de points [x, z] ; deux lignes se rejoignent par un
-// point commun (mêmes coordonnées). Une ligne { sens: true, points } ne se parcourt que dans son sens (la boucle du bourg).
+// point commun (mêmes coordonnées). Une ligne { sens: true, points } ne se parcourt que dans son sens (la boucle du bourg) ;
+// { cout: k, points } compte k fois sa longueur (l'accès arrière de Solumatic, un site privé : on n'y passe que pour y
+// aller, pas pour couper ; tunnel.js).
 
 export class Reseau {
   constructor(lignes) {
-    this.n = []; this.adj = []; this.seg = []; // noeuds {x, z}, voisins [{ to, w }], segments { a, b, l, sens }
+    this.n = []; this.adj = []; this.seg = []; // noeuds {x, z}, voisins [{ to, w }], segments { a, b, l (ce qu'il compte), sens }
     const noeud = p => {
       for (let i = 0; i < this.n.length; i++) if (Math.abs(this.n[i].x - p[0]) < 0.05 && Math.abs(this.n[i].z - p[1]) < 0.05) return i;
       this.n.push({ x: p[0], z: p[1] }); this.adj.push([]); return this.n.length - 1;
     };
     for (const L of lignes) {
-      const pts = Array.isArray(L) ? L : L.points, sens = !Array.isArray(L) && L.sens;
+      const pts = Array.isArray(L) ? L : L.points, sens = !Array.isArray(L) && L.sens, cout = (!Array.isArray(L) && L.cout) || 1;
       for (let i = 1; i < pts.length; i++) {
-        const a = noeud(pts[i - 1]), b = noeud(pts[i]), l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        const a = noeud(pts[i - 1]), b = noeud(pts[i]), l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) * cout;
         this.seg.push({ a, b, l, sens });
         this.adj[a].push({ to: b, w: l });
         if (!sens) this.adj[b].push({ to: a, w: l });

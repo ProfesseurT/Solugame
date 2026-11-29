@@ -484,6 +484,27 @@ export const son = {
     M.oc.frequency.setTargetAtTime(1050 + gl * 450, t, 0.08);
     if (gl && !dur) M.gg.gain.setTargetAtTime(P.gg * 1.6 + gl * 0.12, t, 0.05);
   },
+  // Sous la voûte du tunnel de la Garenne (tunnel.js ; k de 0, dehors, à 1, dedans) : le moteur et le roulement résonnent.
+  // Deux échos courts qui reviennent sur eux-mêmes (les parois à 4,5 m, la voûte), assourdis par la pierre ; branchés
+  // seulement dedans (sinon, plus aucun calcul).
+  tunnel(k) {
+    if (!ctx || !M) return;
+    if (!M.echo) {
+      const entree = gain(1), retour = gain(0), lp = filtre('lowpass', 1700), sortie = gain(0);
+      const d1 = ctx.createDelay(0.5), d2 = ctx.createDelay(0.5), f1 = gain(0.42), f2 = gain(0.36);
+      d1.delayTime.value = 0.061; d2.delayTime.value = 0.097;
+      entree.connect(d1); entree.connect(d2); d1.connect(f1); d2.connect(f2); f1.connect(lp); f2.connect(lp);
+      lp.connect(retour); retour.connect(d1); retour.connect(d2); lp.connect(sortie);
+      retour.gain.value = 0.55;
+      M.echo = { sortie, brancherE: branchement(M.bus, entree), brancherS: branchement(sortie, maitre), k: 0 };
+    }
+    const E = M.echo, on = k > 0.02 && moteurOn && actif;
+    if (!on && E.k <= 0.02) return;
+    E.k = on ? k : 0;
+    E.brancherE(on); E.brancherS(on);
+    E.sortie.gain.setTargetAtTime(on ? 0.9 * k : 0, ctx.currentTime, 0.2);
+    M.bus.gain.setTargetAtTime(1 + 0.35 * (on ? k : 0), ctx.currentTime, 0.2); // (sous la voûte, plus fort)
+  },
   // on : on vient de monter dans un véhicule (la radio joue si elle n'est pas coupée), ou d'en descendre
   radio(on) { dansVehicule = on; majRadio(); },
   // le bouton de la radio (le bandeau, R, LB, les Réglages) : la station suivante (musique.js : STATIONS), puis coupée,

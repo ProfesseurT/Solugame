@@ -106,11 +106,13 @@ export class Camera {
     // elle y est, ou quand le véhicule y est (vue de dehors, sous l'avant-toit) ; elle y descend et en remonte en douceur, à
     // mesure qu'on y entre ou qu'on en sort (k : de 2,5 m dehors à 1 m dedans)
     let yc = this.cy + Math.max(hh, this.plancher);
+    // (un toit qui n'est pas un rectangle, le tunnel de la Garenne : sa profondeur et sa hauteur, d'après la place ; tunnel.js)
     for (let i = 0; i < this.toits.length; i++) {
       const T = this.toits[i];
-      const dC = Math.min(camX - T.x0, T.x1 - camX, camZ - T.z0, T.z1 - camZ), dV = Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z);
+      if (T.dedans && (x < T.x0 || x > T.x1 || z < T.z0 || z > T.z1)) continue;
+      const dC = T.dedans ? T.dedans(camX, camZ) : Math.min(camX - T.x0, T.x1 - camX, camZ - T.z0, T.z1 - camZ), dV = T.dedans ? T.dedans(x, z) : Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z);
       const k = lisse(borne((Math.max(dC, dV) + 2.5) / 3.5, 0, 1));
-      if (k > 0) yc = Math.min(yc, T.y + (1 - k) * 8);
+      if (k > 0) yc = Math.min(yc, (T.haut ? T.haut(camX, camZ) : T.y) + (1 - k) * 8);
     }
     this.pos.set(camX, yc, camZ);
     this.regard.set(px + yx * 3.2, this.cy + (vehicule ? 1.8 + 1.2 * grand : 1.6) + Math.max(0, -this.tangage) * 4, pz + yz * 3.2);

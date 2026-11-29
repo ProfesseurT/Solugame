@@ -69,6 +69,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'rejouercaisse', '390x844', 'rejouercaisse']).then(r => ({ ...r, nom: 'mission 4 : rejouer la caisse (l\'accueil, l\'app Missions, le jour J à 10 h, un nouveau tirage)' })),
   lancer(['scripts/essai.mjs', 'quartier', '390x844', 'quartier']).then(r => ({ ...r, nom: 'le quartier des Varennes (la rue, le supermarché, la gare et son car, le tabac, la résidence ; la vie, la nuit, le dimanche)' })),
   lancer(['scripts/essai.mjs', 'musique', '1280x800', 'musique']).then(r => ({ ...r, nom: 'la vraie musique (la radio et ses stations, la sono, le battement, les airs composés quand les fichiers manquent, les crédits)' })),
+  lancer(['scripts/essai.mjs', 'tunnel', '1280x800', 'tunnel']).then(r => ({ ...r, nom: 'la route de la Garenne et son tunnel (le réseau, en van et en tracteur jusqu\'à la départementale et à l\'accès arrière de Solumatic, à pied, la voûte, la nuit)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);

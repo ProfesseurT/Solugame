@@ -356,6 +356,9 @@ function cercles(o) {
   for (let k = 0; k < 2; k++) { const c = CER[k], off = p.d.off[k]; c[0] = o.x + sx * off; c[1] = o.z + cz * off; c[2] = p.d.r; c[3] = p.d.r; }
   return 2;
 }
+// Les voitures de la départementale font le tour du monde : passé x = BOUT_D, elles reviennent de l'autre bout (440 m : le
+// carrefour de la route de la Garenne, en x = 316, n'en voit ni disparaître ni apparaître sous son nez ; tunnel.js)
+export const BOUT_D = 440;
 export class Voiture {
   constructor(mesh, x, sens, vmax) {
     this.mesh = mesh; this.x = x; this.sens = sens; this.vmax = vmax; this.v = vmax; this.a = 0;
@@ -483,7 +486,7 @@ export class Voiture {
     // les roues tournent (un maillage par essieu, engins.js)
     const ess = this.mesh.userData.essieux;
     if (ess) { const a = this.v * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += a; }
-    if (this.x * this.sens > 340) { this.x = -340 * this.sens; this.dep = 0; this.z = this.zVoie; this.passe = null; }
+    if (this.x * this.sens > BOUT_D) { this.x = -BOUT_D * this.sens; this.dep = 0; this.z = this.zVoie; this.passe = null; }
     this.mesh.position.set(this.x, solEn(this.x, this.z), this.z);
     // la voiture s'oriente un peu quand elle change de voie ; la caisse se secoue après un choc
     this.mesh.rotation.set(this.secX, this.base - Math.atan2(dz / dt, Math.max(2, this.v)) * this.sens, this.secZ, 'YXZ');

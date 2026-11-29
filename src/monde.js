@@ -12,13 +12,14 @@ import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
+import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { materielPiste } from './piste.js';
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
 export const ECH = 1.5; // pixels par mètre sur le fond de la mini-carte
-export const CARTE0 = 380, CARTE1 = 260; // le fond de la mini-carte va de -380 à 260 m (x et z) : la zone de jeu, la route du château, la zone d'activités
+export const CARTE0 = 380, CARTE1 = 340; // le fond de la mini-carte va de -380 à 340 m (x et z) : la zone de jeu, la route du château, la zone d'activités, le tunnel de la Garenne
 const TUF = '#ebe0c6', ARD = '#5d626e', ARD2 = '#686d78';
 const FEUILLES_VIGNE = ['#b8642c', '#c9a23a', '#a6823a', '#8a8f3a'], VIGNE_VIERGE = ['#b0402c', '#c2562e', '#8e2a3b', '#d0702f', '#a8452f'];
 
@@ -367,7 +368,7 @@ void main() {
     // les coins du carré ne sont jamais à portée de vue (zone de jeu de 186 m, vue limitée à 620 m) : retirés ; la zone
     // retouchée autour du château a sa grille fine (plus bas)
     const ix = g.index.array, garde = [], proche = j => pa[j * 3] * pa[j * 3] + pa[j * 3 + 2] * pa[j * 3 + 2] < 830 * 830;
-    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1; };
+    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return (x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1) || (x > EST.x0 && x < EST.x1 && z > EST.z0 && z < EST.z1); }; // (la zone de l'est : tunnel.js)
     for (let i = 0; i < ix.length; i += 3) if ((proche(ix[i]) || proche(ix[i + 1]) || proche(ix[i + 2])) && !fine(ix[i], ix[i + 1], ix[i + 2])) garde.push(ix[i], ix[i + 1], ix[i + 2]);
     // Découpé en morceaux : un disque au centre, puis deux couronnes de dix secteurs. Ce qui est derrière la caméra ou
     // au-delà de sa portée n'est plus dessiné (les deux tiers des triangles du terrain, en moyenne). Les triangles sont
@@ -527,7 +528,7 @@ void main() {
   // la départementale ; dans le bourg (x de 22 à 158) une vieille chaussée plus claire, sans bandes blanches, entre deux
   // caniveaux pavés ; au cœur du bourg (x de 70 à 120, carrefour de la rue de la place), elle est pavée
   surf.push(B(442, 0.06, 7, ROUTE, -199, 0, 10), B(136, 0.06, 7, VIEILLE, 90, 0, 10), B(262, 0.06, 7, ROUTE, 289, 0, 10));
-  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 6.85), B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 13.15));
+  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...(x1 > GARENNE.carrefour.x1 ? [[x0, GARENNE.carrefour.x0], [GARENNE.carrefour.x1, x1]] : [[x0, x1]]).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)), B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 13.15)); // (au nord, ouverte au carrefour de la route de la Garenne : tunnel.js)
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
   rect(-200, 6.5, 200, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88');
@@ -3365,6 +3366,8 @@ void main() {
       // le chêne qui poussait là où est maintenant l'entrepôt de l'imprimeur : ses tirages sont faits (le reste du monde ne
       // bouge pas), il n'est pas planté
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
+      // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
+      if (dansGarenne(x, z, 1)) continue;
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3415,7 +3418,7 @@ void main() {
     const a = rnd() * Math.PI * 2, r = 215 + rnd() * 170, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
-    if (!reserve(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6)) bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot));
+    if (!reserve(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot));
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -4034,7 +4037,7 @@ void main() {
         clotures.push(le ? [Math.min(xa, xb), cz - 0.1, Math.max(xa, xb), cz + 0.1] : [cx - 0.1, Math.min(za, zb), cx + 0.1, Math.max(za, zb)]);
         plan.push({ t: 'l', pts: [[xa, za], [xb, zb]], c: '#3b3f46', w: 0.4 });
       };
-      cloture(cl.o, cl.s, grille.x0, cl.s); cloture(grille.x1, cl.s, cl.e, cl.s); cloture(cl.o, cl.s, cl.o, cl.n); cloture(cl.o, cl.n, cl.e, cl.n); cloture(cl.e, cl.n, cl.e, cl.s);
+      cloture(cl.o, cl.s, grille.x0, cl.s); cloture(grille.x1, cl.s, cl.e, cl.s); cloture(cl.o, cl.s, cl.o, cl.n); cloture(cl.o, cl.n, GARENNE.acces - 3.4, cl.n); cloture(GARENNE.acces + 3.4, cl.n, cl.e, cl.n); cloture(cl.e, cl.n, cl.e, cl.s); // (au nord, l'accès arrière : tunnel.js)
       plusTard.push(() => { for (const [a, b, c, d] of clotures) col.boite(a, b, c, d).haut = false; });
       // la grille coulissante, ouverte (rangée le long de la clôture, dedans), son rail, ses piliers, son moteur et son feu ;
       // au pilier est, côté rue, la boîte aux lettres, le visiophone, la plaque au logo
@@ -4051,11 +4054,14 @@ void main() {
       }
       // la route : ses bordures (hautes du côté du trottoir, basses du côté de l'herbe ; rien le long du parking, de plain-pied
       // avec elle), ses lignes de rive (à 30 cm des bords), le long du tour (tourSolu : chaque morceau, un pavé tourné)
+      // (dehors : ni le long du parking, ni à l'accès arrière, au nord, tunnel.js)
       const longer = (d, larg, h, c, y, sansParking) => {
         const P = tourSolu(d, 6);
         for (let i = 1; i < P.length; i++) {
-          const [ax, az] = P[i - 1], [bx, bz] = P[i], lg = Math.hypot(bx - ax, bz - az);
+          let [ax, az] = P[i - 1], [bx, bz] = P[i];
           if (sansParking && (az + bz) / 2 > park[0] - 0.9 && (ax + bx) / 2 > 197.5 && (ax + bx) / 2 < 230.5) continue;
+          if (sansParking && Math.abs(az - bz) < 0.01 && az < n && ax > GARENNE.acces && bx < GARENNE.acces) { const lg = ax - GARENNE.acces - 4.2; L.push(B(lg + larg * 0.6, h, larg, c, ax - lg / 2, y, az)); ax = GARENNE.acces - 4.2; }
+          const lg = Math.hypot(bx - ax, bz - az);
           if (lg > 0.01) L.push(B(larg, h, lg + larg * 0.6, c, (ax + bx) / 2, y, (az + bz) / 2, Math.atan2(bx - ax, bz - az)));
         }
       };
@@ -4136,6 +4142,7 @@ void main() {
         bouleau: ['#dcb84a', '#e8cc62', '#e6e2d8'], pin: ['#3d5636', '#47603c', '#8a5a3a'], charme: ['#a8923c', '#b9a24a', '#6f6a5e'],
       };
       const arbre = (x, z, genre, h0, i) => {
+        if (Math.abs(x - GARENNE.acces) < 4 && z < n) return; // (l'érable de l'accès arrière, au nord : tunnel.js)
         const [c1, c2, ct] = ESS[genre], h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10), a = i * 2.39, ca = Math.cos(a), sa = Math.sin(a);
         const boule = (r, c, dx, y, dz, sx, sy, sz, k = 0.8, d = 0) => L.push(feuille(S(r, c, x + dx * ca - dz * sa, y, z + dx * sa + dz * ca, sx, sy, sz, d), c, k)); // (la masse principale plus fine : d = 1)
         const branche = (y0, y1, dx, dz, r) => L.push(teinter(manche([x, y0, z], [x + dx * ca - dz * sa, y1, z + dx * sa + dz * ca], r, ct), ct, T.bois));
@@ -4398,6 +4405,8 @@ void main() {
   lumieresSolu = za.lumieres;
   // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
   const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene });
+  // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
+  const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
      dessin de plus), une boîte de collision chacun, leur propre tirage au sort (rien ne bouge ailleurs). Un range-vélos (des
@@ -4515,7 +4524,7 @@ void main() {
         q.setFromAxisAngle(axe, rnd() * 6.28);
         // dans l'entrepôt de l'imprimeur, sa cour et son accès (mission 3) : tirée au sort comme avant (la suite du tirage
         // ne bouge pas), mais réduite à rien
-        const s = dansEntrepot(x, z, 0.6) || (x > -80 && x < -58 && z > -95 && z < -72) || dansEcole(x, z, 0.4) || SANS_HERBE.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) || dansQuartier(x, z, 0.4) ? 0 : 1; // (ni dans le hangar du domaine, ni devant ; ni dans l'école ; ni sous les terrasses des restaurateurs)
+        const s = dansEntrepot(x, z, 0.6) || (x > -80 && x < -58 && z > -95 && z < -72) || dansEcole(x, z, 0.4) || SANS_HERBE.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) || dansQuartier(x, z, 0.4) || surGarenne(x, z, 0.6) ? 0 : 1; // (ni dans le hangar du domaine, ni devant ; ni dans l'école ; ni sous les terrasses des restaurateurs ; ni sur la route de la Garenne)
         m.compose(pv.set(x, 0, z), q, e.set(k * s, k * (0.8 + rnd() * 0.5) * s, k * s));
         im.setMatrixAt(i, m); im.setColorAt(i, c.copy(pick(TEINTES)));
       }
@@ -4592,7 +4601,7 @@ void main() {
     // hors de la zone de jeu, ce qu'on peut atteindre reste clair : la route du château, la route du tour, le château, les
     // maisons du village
     c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); }
+    for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
     for (const e of plan) if (e.t === 'o') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.beginPath(); c.arc(X(e.x), Z(e.z), e.r * ECH, 0, 7); c.stroke(); }
     for (const e of plan) if (e.t === 'p' || (e.t === 'b' && (e.x1 < -L || e.z1 < -L))) {
       const P = e.t === 'p' ? e.pts : [[e.x0, e.z0], [e.x1, e.z0], [e.x1, e.z1], [e.x0, e.z1]];
@@ -4602,7 +4611,7 @@ void main() {
     // la zone d'activités, hors de la zone de jeu, reste claire
     c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.clip(); fond();
     // (la route qui fait le tour de Solumatic, sa clôture)
-    for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); }
+    for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
     c.restore();
   }
 
@@ -4650,7 +4659,7 @@ void main() {
       // la rue de la zone d'activités, jusqu'à la route qui fait le tour de Solumatic : on y entre en biais, d'un côté ou de
       // l'autre
       [[205, 10], [208.5, 4.5], [208.5, -42], [SITE.rue, SITE.s]], [[212, 10], [208.5, 4.5]],
-      tourSolu(0, 3),                                                       // la route qui fait le tour de Solumatic
+      tourSolu(0, 3).flatMap((p, i, P) => i && Math.abs(p[1] - P[i - 1][1]) < 0.01 && p[1] < SITE.n + 0.01 && P[i - 1][0] > GARENNE.acces && p[0] < GARENNE.acces ? [[GARENNE.acces, p[1]], p] : [p]), // la route qui fait le tour de Solumatic (au nord, l'accès arrière : tunnel.js)
       // l'accès de l'entrepôt (lieux.entrepot.arret) : en biais depuis la départementale, sans angle droit (la conduite
       // assistée ne passe au tronçon suivant qu'une fois le bout du précédent dépassé : dans un angle droit coupé court,
       // elle croirait le point visé derrière elle et ferait demi-tour), puis tout droit vers le sud, au milieu de la cour :
@@ -4944,6 +4953,7 @@ void main() {
     lieux.reseau.push(route);
   }
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
+  lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
   // gerbeur électrique de Marc : transpalette.js) dans la troisième travée, contre le poteau, à côté de la remorque rangée
@@ -4951,7 +4961,7 @@ void main() {
   lieux.transpalette = { x: -64.45, z: -84.4, h: 0 };
   // les zones couvertes où l'on entre en véhicule : la caméra y reste sous la charpente (camera.js : toits ; le hangar,
   // sablière à 4,84 m)
-  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }];
+  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit]; // (et la voûte du tunnel de la Garenne : tunnel.js)
   lieux.portes = portes; // la porte de chaque client (clients.js) : { x, z, rot } devant le seuil, la façade tournée de rot
   lieux.portesOuvertes = PORTES4; // l'implantation des portes ouvertes (mission 4, plus haut)
   // les restaurateurs à découvrir (restaurateurs.js) : la place de chacun devant son restaurant, tourné vers la rue (ceux du
@@ -5064,5 +5074,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel };
 }

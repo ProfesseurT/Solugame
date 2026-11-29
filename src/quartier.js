@@ -5,8 +5,9 @@
 // La place : derrière le domaine, au nord des chemins de vigne (z = -114), là où le terrain est encore plat (relief.js : le
 // relief naturel ne monte qu'au-delà de 192 m du centre ; rien n'y est retouché). La rue des Varennes s'embranche sur la
 // route du château (le point i = 126 de relief.js ROUTE : un noeud du réseau) et file vers l'est, à z = -125, jusqu'à une
-// placette de retournement ; c'est un cul-de-sac : elle ne raccourcit aucun itinéraire (une boucle vers le bourg, par la
-// mairie, aurait fait passer par elle les livraisons du bourg au château, mission 4). Au nord de la rue, d'ouest en est :
+// placette ; la route de la Garenne en repart vers l'est, par le tunnel de la Garenne, jusqu'à la départementale, au-delà
+// de la zone d'activités (relief.js : GARENNE ; tunnel.js). Elle ne raccourcit aucun itinéraire du bourg (une boucle vers
+// le bourg, par la mairie, aurait fait passer par elle les livraisons du bourg au château, mission 4). Au nord de la rue, d'ouest en est :
 // la gare routière des Varennes (une voie à sens unique le long de deux quais abrités, un îlot planté), derrière elle un
 // petit immeuble ; le supermarché « Le Grand Panier », son parking, sa cour de livraison ; la résidence des Varennes,
 // quatre immeubles autour d'un square, l'aire de jeux, le tabac-presse au pied du premier immeuble.
@@ -104,7 +105,7 @@ const RACCORD = (() => {
 /* ---------------------------------------------------------------- le réseau (reseau.js, monde.js : lieux.reseau)
    La rue, du noeud de la route du château à la placette ; la gare, à sens unique (on entre à l'est, on longe les quais vers
    l'ouest, on ressort à l'ouest) ; le parking du supermarché (l'entrée, l'allée), la voie de service jusqu'à la cour de
-   livraison. Une impasse : aucun itinéraire d'ailleurs à ailleurs n'y passe. */
+   livraison. Au bout, la placette : la route de la Garenne en repart (tunnel.js : ses lignes du réseau). */
 const G = Q.gare, SP = Q.sup;
 export const RESEAU_Q = [
   [...RACCORD.filter((p, i) => i % 5 === 0 || i === RACCORD.length - 1).map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]), [G.sortie, Q.rz], [G.entree, Q.rz], [SP.entree, Q.rz], [-10, Q.rz], [Q.xb, Q.rz], [Q.placette.x, Q.placette.z]],
@@ -380,14 +381,14 @@ export function construireQuartier(K) {
     pave(Q.xa - 0.3, Q.rz - Q.demi, Q.xb + 0.5, Q.rz + Q.demi, ENR);
     for (let x = Q.xa + 4; x < Q.xb - 4; x += 9) SURF.push(B(3, 0.065, 0.12, LIGNE, x + 1.5, 0, Q.rz));
     plan.push({ t: 'l', pts: [[Q.xa, Q.rz], [Q.xb + 1, Q.rz]], c: '#5d6068', w: 6 });
-    // la placette de retournement : un octogone (trois dalles), sa bordure
+    // la placette : un octogone (trois dalles), sa bordure, ouverte à la rue et à la route de la Garenne
     const PL = Q.placette, r = PL.r, c8 = r * Math.cos(Math.PI / 8), s8 = r * Math.sin(Math.PI / 8);
     pave(PL.x - c8, PL.z - s8, PL.x + c8, PL.z + s8, ENR);
     const oct = (dz, k) => { const P4 = [[PL.x - c8, PL.z + dz * s8], [PL.x + c8, PL.z + dz * s8], [PL.x + s8, PL.z + dz * c8], [PL.x - s8, PL.z + dz * c8]]; const at = new Atelier(); at.quad(...P4.map(([x, z]) => [x, 0.03, z]), ENR, undefined, [0, 1, 0]); for (let j = 0; j < 4; j++) { const p = P4[j], q = P4[(j + 1) % 4]; at.quad([p[0], -0.03, p[1]], [q[0], -0.03, q[1]], [q[0], 0.03, q[1]], [p[0], 0.03, p[1]], ENR, undefined, [(p[0] + q[0]) / 2 - PL.x, 0, (p[1] + q[1]) / 2 - PL.z]); } SURF.push(fusion(at.geos())); void k; };
     oct(1, 0); oct(-1, 1);
     for (let k = 0; k < 8; k++) {
       const a0 = (k + 0.5) / 8 * Math.PI * 2, a1 = (k + 1.5) / 8 * Math.PI * 2;
-      if (k === 3) continue; // (l'arrivée de la rue, à l'ouest)
+      if (k === 3 || k === 7) continue; // (l'arrivée de la rue, à l'ouest ; le départ de la route de la Garenne, à l'est)
       const A = [PL.x + Math.cos(a0) * (r + 0.1), PL.z + Math.sin(a0) * (r + 0.1)], Bp = [PL.x + Math.cos(a1) * (r + 0.1), PL.z + Math.sin(a1) * (r + 0.1)], l = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]);
       SURF.push(B(l, 0.14, 0.2, BORD, (A[0] + Bp[0]) / 2, 0, (A[1] + Bp[1]) / 2, -Math.atan2(Bp[1] - A[1], Bp[0] - A[0])));
     }

@@ -912,7 +912,11 @@ export function compacter(g) {
 // pieces, relief }].
 export function definirInterieur(boites) {
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
-  const dans = boites.map((b, i) => `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) ); cl_dehors = min( cl_dehors, cl_k${i} );`);
+  // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
+  // seulement dans la boîte ; le tunnel de la Garenne et son virage : tunnel.js)
+  const dans = boites.map((b, i) => b.forme
+    ? `float cl_k${i} = 1.0; if ( all( greaterThan( cl_pm, ${v(b.min)} ) ) && all( lessThan( cl_pm, ${v(b.max)} ) ) ) cl_k${i} = smoothstep( -0.12, 0.12, ${b.forme} ); cl_dehors = min( cl_dehors, cl_k${i} );`
+    : `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) ); cl_dehors = min( cl_dehors, cl_k${i} );`);
   const somme = (L, b) => L.map(p => `{ vec3 d = cl_pm - ${v(p)}; cl_b += ${f(b.force ?? 1.5)} / ( 1.0 + dot( d, d ) * ${f(b.portee ?? 0.05)} ); }`).join(' ');
   // (b.allumage : les lampes de cette boîte suivent UNI.uLampes ; éteintes, les pièces dans la pénombre, des veilleuses
   // dans les couloirs : les lampes hors des pièces, à 15 %)

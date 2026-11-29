@@ -2,13 +2,15 @@
 // (sur la file de droite), règle sa vitesse dans les virages, ralentit derrière une voiture et s'arrête à la destination.
 // Le joueur reprend la main dès qu'il glisse le doigt sur le côté (main.js).
 import { borne } from './outils.js';
-import { procheRoute } from './relief.js';
+import { procheRoute, procheGarenne } from './relief.js';
 
 const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la départementale (on roule à droite)
 // segment le long de la départementale (z = 10), ou de la route du château (relief.js : ROUTE ; mission 4, la livraison du
-// château : les voitures du château descendent sur l'autre file, village.js)
+// château : les voitures du château descendent sur l'autre file, village.js), ou de la route de la Garenne et son tunnel
+// (relief.js : GARENNE ; le car de la ligne 12 y passe)
 const surChateau = p => procheRoute(p[0], p[1], 2).d < 1;
-const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b));
+const surGarenne = p => procheGarenne(p[0], p[1], 2) < 1.2;
+const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b)) || (surGarenne(a) && surGarenne(b));
 const CROISIERE = { tracteur: 8.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
 const SONDE = { x: 0, z: 0 }; // point d'essai devant ou derrière le véhicule (demi-tour)
 const COINS = [0, 0.8, -0.8]; // milieu et coins du pare-chocs, sondés pendant un demi-tour
