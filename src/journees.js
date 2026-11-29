@@ -75,6 +75,7 @@ export class Journees {
       const e = P.etape;
       if (['message', 'ciblage', 'campagne', 'courrier', 'relances'].includes(e)) return C.invitations;
       if (e === 'livraisons' || e === 'semaine') return '';
+      if (e === 'lendemain') return C.lendemain; // (le lendemain : les statistiques, le merci, la facture de dégustation)
       return e === 'materiel' ? C.portes : P.range ? C.libre : C.fete; // (la veille ; le jour J et son soir ; après)
     }
     return C.libre;

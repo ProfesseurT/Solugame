@@ -337,7 +337,7 @@ export const PORTES_ORDI = {
     routage: n => `La lettre et les étiquettes sont prêtes : touchez « Envoyer en routage » (${n} courriers).`,
     relances: 'Dernière chose : les relances automatiques par mail, dans Brevo (Automatisations).',
     fini: 'Email, SMS, courrier, relances : les invitations sont parties. Levez-vous du portable.',
-    stats: 'Les portes ouvertes en chiffres, tirés des tickets de caisse. Puis touchez « Remercier les clients » : le merci part par mail, dans Brevo.',
+    stats: 'Les portes ouvertes en chiffres, tirés des factures de la caisse. Puis touchez « Remercier les clients » : le merci part par mail, dans Brevo.',
     statsMenu: 'Les chiffres des portes ouvertes : dans le menu, Analyse, touchez « Statistiques ».',
     merci: 'Le merci se fait dans Brevo : sa fenêtre est dans la barre des tâches.',
     merciFait: 'Merci envoyé : les portes ouvertes sont bouclées. Levez-vous du portable.',
@@ -349,6 +349,8 @@ export const PORTES_ORDI = {
     courrier: 'Le courrier, en routage', relances: 'Les relances automatiques',
     caisse: 'La caisse', clients: (n, t) => `Encaisser les clients : ${n} sur ${t}`,
     apres: 'Après les portes ouvertes', stats: 'Les statistiques', merci: 'Remercier les clients',
+    // (la caisse, le bouton Dégustation : les bouteilles ouvertes au bar, sur une seule facture)
+    degust: n => `La facture de dégustation (${n} bouteille${n > 1 ? 's' : ''})`,
   },
   // le courrier (Créer le courrier, depuis la sélection) : le publipostage, les étiquettes, le routage
   courrier: 'Créer le courrier',
@@ -383,70 +385,107 @@ export const PORTES_ORDI = {
       email: () => 'L\'invitation part du modèle des portes ouvertes, au prénom de chacun, avec la mention sanitaire et le lien de désinscription. Touchez Envoyer.',
       sms: n => `Le SMS, pour ceux qui ont un mobile : avec la mention sanitaire, comme l'email, et STOP pour ne plus en recevoir. Plus de 160 caractères : ${n} SMS par contact. Touchez Envoyer.`,
       relances: () => 'Les relances partent toutes seules : une semaine avant à ceux qui n\'ont pas ouvert l\'invitation, la veille à tous. Touchez Activer.',
-      merci: n => `Le merci, par mail, aux ${n} clients passés en caisse dont on a l'adresse e-mail (les nouveaux l'ont donnée pour leur ticket). Touchez Envoyer.`,
+      merci: n => `Le merci, par mail, aux ${n} clients passés en caisse dont on a l'adresse e-mail (les nouveaux l'ont donnée pour leur facture par mail). Touchez Envoyer.`,
     },
     onglet: { email: 'Ouvrez l\'invitation par email (à gauche).', sms: 'L\'email est parti. Passez au SMS (à gauche).', relances: 'Ouvrez les relances : Automatisations (à gauche).', merci: 'Ouvrez le merci (à gauche).' },
     versCourrier: 'Email et SMS partis. Le courrier se fait dans Vitisoft : revenez-y (barre des tâches).',
     versVitisoft: 'La suite se fait dans Vitisoft : revenez-y (barre des tâches).',
     versStats: 'Les chiffres sont dans Vitisoft : Analyse, Statistiques (barre des tâches).',
   },
-  // la caisse (caisse.js)
+  // la caisse (caisse.js) : les deux fenêtres de Vitisoft telles que sur les captures ; ce qui est au jeu (le client, ce
+  // qu'il dit, sa fiche, ses billets, la consigne, l'affichette des remises, la feuille de dégustation) est au-dessus de
+  // l'écran du portable, pas dedans
   caisse: {
     attente: 'En attente du client suivant',
     finie: 'Les dix clients sont passés : Marc arrive pour prendre la caisse.',
     rang: (i, n) => `Client ${i} sur ${n}`,
-    aucun: 'Aucun produit choisi',
     choisir: 'Choisissez d\'abord un produit.',
     rien: 'Aucun produit dans la vente.',
-    mode: 'Choisissez d\'abord le mode de règlement.',
-    remiseDabord: 'Choisissez d\'abord la remise : 5, 10, 15 % ou « Sans remise ».',
     personne: 'Personne au comptoir.',
-    billets: 'Le client donne :',
-    mail: n => `Ticket envoyé par mail : ${n}.`,
     // la fiche du client au comptoir (caisse-caveau : « Le client connu remonte au moment de l'encaissement, avec son
     // historique et son tarif ») : client connu, sa carte de fidélité ou le Club ; un nouveau, pas encore de fiche
     fiche: { connu: 'Client connu', carte: 'Carte de fidélité', club: 'Club des amis du Clos', nouveau: 'Nouveau client', titre: 'Fiche client' },
-    // le ticket de caisse (caisse-caveau : « Tickets de caisse, édités sur place ») : sa propre série, pas celle des factures
-    ticketN: 'Ticket N°',
+    // les points du client, dans la fenêtre Règlement (« Ce client dispose maintenant de : ... Points » : la capture ; fictifs,
+    // un nouveau client n'en a pas ; aucune règle de calcul n'est dite)
+    points: { martin: 1837, robin: 412, lefebvre: 2216, diallo: 655, bernard: 1290, karim: 3045, petit: 1764, garnier: 980 },
+    // la facture (la fenêtre Règlement de la capture : « Facture N° ») : la série des factures du domaine (les ventes au
+    // caveau en sont : VITISOFT.anciennes) ; en A4, en facturette, ou par mail
+    factureN: 'Facture N°',
+    mail: n => `Facture envoyée par mail : ${n}.`,
     nouveau: n => `Nouvelle fiche client : ${n}.`,
     merci: 'Merci de votre visite, à bientôt au domaine.',
-    // la fenêtre Règlement, en trois temps : la remise (sur tout le ticket), le mode de règlement, le ticket
-    etapes: ['Remise', 'Règlement', 'Ticket'],
-    sansRemise: 'Sans remise',
-    // (l'affichette du domaine, à côté des boutons : le compte de la vente, écrit au crayon)
+    // la remise sur toute la facture (Teddy, 29/11/2026 : « les remises globales se font avant de valider la facture / 5 10
+    // 15 ; et s'il n'y a pas de remise, on n'a pas besoin de mettre dans remise ») : à gauche, au-dessus du total
+    remise: 'Remise :',
+    // (l'affichette du domaine, à côté de l'écran : le compte de la vente, écrit au crayon)
     compte: n => `Dans cette vente : ${n} bouteille${n > 1 ? 's' : ''} de vin.`,
-    // le premier client, guidé pas à pas (les suivants : il faut écouter ce qu'ils disent)
+    // le client tend ses billets (le jeu, au-dessus de l'écran) ; le rendu, que la caisse calcule
+    tend: 'vous tend :', prendre: e => `Prendre les ${e} €`, pris: e => `${e} € perçus`, rendu: 'Rendu',
+    // ce que l'ordinateur répond aux boutons qui ne servent pas ici
+    offert: 'Rien d\'offert sur cette vente : le client paie ses bouteilles.',
+    degustPasIci: 'Ce client achète ses bouteilles : le bouton Dégustation, c\'est pour les bouteilles ouvertes au bar.',
+    // une facture validée ne se modifie pas (caisse-caveau, la loi de finances 2018 : « Aucune vente enregistrée ne peut
+    // être modifiée ni supprimée a posteriori ») : on vérifie avant de valider
+    validee: n => `La facture ${n} est validée : elle ne se modifie plus. Encaissez-la.`,
+    avoir: 'Une facture validée ne se modifie pas : elle s\'annule par un avoir. Ici, rien à annuler : tout a été vérifié avant de valider.',
+    multiple: 'Un seul règlement pour cette facture.',
+    voir: 'Aucun règlement à annuler.',
+    fermerJourJ: 'La caisse reste ouverte pendant les portes ouvertes : pour quitter, « Se lever », en bas à gauche.',
+    rienAEncaisser: 'Rien à encaisser : c\'est une dégustation.',
+    // le premier client, guidé touche par touche ; les suivants, il faut les écouter : l'aide revient dès qu'on se trompe
+    // (la caisse ne laisse pas passer un mauvais produit, une mauvaise quantité, une remise oubliée ou en trop, le mauvais
+    // règlement, les billets pas pris, le mauvais ticket)
     guide: {
       famille: (p, f) => `${p} : touchez la famille ${f}.`,
+      retour: (p, f) => `${p} est dans la famille ${f} : la flèche rouge ramène aux familles.`,
       produit: p => `Touchez « ${p} ».`,
       quantite: q => `Quantité : ${q}, au pavé numérique.`,
-      suivant: 'Touchez « Produit suivant » : la ligne s\'ajoute, et l\'on choisit le produit suivant.',
-      valider: 'Tout y est : touchez VALIDER, pour le règlement.',
-      enTrop: p => `${p} n'est pas dans sa commande : touchez la croix pour l'enlever.`,
-      sortir: 'La vente n\'est pas juste : touchez Sortir pour la corriger.',
-      remise: (taux, nom, fem) => (taux ? `D'abord la remise, sur tout le ticket : ${nom}, ${taux} % (voir l'affichette). Touchez ${taux} %.`
-        : `D'abord la remise, sur tout le ticket. ${fem ? 'Elle' : 'Il'} n'en a pas : ni carte de fidélité, ni club, moins de 12 bouteilles (voir l'affichette). Touchez « Sans remise ».`),
+      suivant: 'Touchez « Produit Suivant » : la ligne s\'ajoute, et l\'on choisit le produit suivant.',
+      valider: sans => `${sans ? 'Pas de remise pour ce client (voir l\'affichette) : rien à toucher. ' : ''}Tout y est : touchez VALIDER. Une facture validée ne se modifie plus : on vérifie avant.`,
+      remise: (taux, nom) => `Avant de valider, la remise sur toute la facture : ${nom}, ${taux} % (voir l'affichette). Touchez ${taux} %.`,
+      sansRemise: taux => `Pas de remise pour ce client : touchez ${taux} % pour l'enlever.`,
+      billets: e => `En espèces : le client vous tend ${e} €. Prenez ses billets (au-dessus de l'écran), le montant perçu se remplit.`,
       mode: (comment, touche) => `Règlement ${comment} : touchez ${touche}.`,
       comment: { especes: 'en espèces', cheque: 'par chèque', carte: 'par carte', sans: 'par carte, sans contact' },
-      percu: e => `Montant perçu : ${e} €. Touchez les billets que le client vous donne.`,
-      ticket: t => (t === 'mail' ? 'Le ticket : touchez « Par mail ».' : 'Le ticket : touchez « Facturette ».'),
+      ticket: t => (t === 'mail' ? 'La facture par mail : touchez « Par mail ».' : t === 'a4' ? 'La facture en A4 : touchez « A4 ».' : 'Un ticket papier : touchez « Facturette ».'),
     },
-    // le bilan du service, après le dixième ticket (caisse.js) : les chiffres, la médaille, le meilleur service gardé dans
+    // la facture de dégustation, le lendemain des portes ouvertes (Teddy, 29/11/2026 : « sortir les bouteilles de
+    // dégustation dans la caisse avec une seule facture en dégustation au domaine de toutes les bouteilles notées ») : le
+    // bouton Dégustation de la capture ; ce qu'il fait n'est écrit nulle part : un choix du jeu, à valider par Teddy (la
+    // facture au client « Dégustation au domaine », à 0,00 €, hors des ventes ; les bouteilles sortent, une seule fois)
+    degust: {
+      feuille: 'Feuille de dégustation du bar',
+      date: d => `Portes ouvertes, ${d}`,
+      ligne: 'Dégustation',
+      rien: 'Pas de dégustation à sortir pour l\'instant.',
+      bouton: 'La facture de dégustation : touchez « Dégustation », en bas à droite. La facture ira au client Dégustation au domaine.',
+      dabord: 'D\'abord « Dégustation », en bas à droite : la facture va au client Dégustation au domaine.',
+      enTrop: p => `${p} n'est pas sur la feuille de dégustation.`,
+      deja: p => `${p} : déjà passé.`,
+      quantite: (p, q) => `La feuille dit ${q} bouteille${q > 1 ? 's' : ''} de ${p}.`,
+      manque: p => `Il manque ${p} : il est sur la feuille.`,
+      remise: 'Pas de remise sur une dégustation.',
+      a4: 'La facture de dégustation en A4 : elle se range avec la feuille du bar.',
+      imprimer: 'Rien à encaisser. La facture en A4 : touchez « A4 », elle se range avec la feuille du bar.',
+      faite: n => `Sorties sur la facture ${n}.`,
+      icone: 'Caisse',
+    },
+    // le bilan du service, après le dixième client (caisse.js) : les chiffres, la médaille, le meilleur service gardé dans
     // le navigateur, ce que fait la caisse (sources en tête du bloc PORTES), de quoi faire mieux
     bilan: {
       titre: 'Le service de la caisse',
-      tickets: 'Tickets', ca: 'Chiffre d\'affaires TTC', remises: 'Remises accordées', corrections: 'Corrections demandées', temps: 'Temps de service',
+      tickets: 'Factures', ca: 'Chiffre d\'affaires TTC', remises: 'Remises accordées', corrections: 'Aides du jeu', temps: 'Temps de service',
       medailles: { or: 'Médaille d\'or', argent: 'Médaille d\'argent', bronze: 'Médaille de bronze' },
-      // les médailles : l'or sans correction en 5 minutes au plus, l'argent avec 2 corrections au plus en 8 minutes au plus
+      // les médailles : l'or sans aide en 5 minutes au plus, l'argent avec 2 aides au plus en 8 minutes au plus
       seuils: { or: [0, 300], argent: [2, 480] },
-      viser: { bronze: 'Pour l\'argent : 2 corrections au plus, en moins de 8 minutes.', argent: 'Pour l\'or : aucune correction, en moins de 5 minutes.', or: 'Le service parfait. Et plus vite encore ?' },
-      // les corrections, par sorte (ce qu'il faut surveiller la prochaine fois)
-      sortes: { produits: 'les produits', remise: 'la remise', paiement: 'le règlement', percu: 'les espèces', ticket: 'le ticket' },
+      viser: { bronze: 'Pour l\'argent : 2 aides au plus, en moins de 8 minutes.', argent: 'Pour l\'or : aucune aide, en moins de 5 minutes.', or: 'Le service parfait. Et plus vite encore ?' },
+      // les aides, par sorte (ce qu'il faut surveiller la prochaine fois)
+      sortes: { produits: 'les produits', quantite: 'les quantités', remise: 'la remise', paiement: 'le règlement', especes: 'les espèces', ticket: 'le ticket' },
       aucune: 'aucune',
       record: 'Nouveau record !',
       premier: 'Votre premier service à la caisse : le record à battre.',
-      avant: (m, c, t) => `Le précédent : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
-      meilleur: (m, c, t) => `Votre meilleur service : ${m.toLowerCase()}, ${c} correction${c > 1 ? 's' : ''}, ${t}.`,
+      avant: (m, c, t) => `Le précédent : ${m.toLowerCase()}, ${c} aide${c > 1 ? 's' : ''}, ${t}.`,
+      meilleur: (m, c, t) => `Votre meilleur service : ${m.toLowerCase()}, ${c} aide${c > 1 ? 's' : ''}, ${t}.`,
       rejouer: 'Les commandes changent à chaque partie. La mission gagnée, « Rejouer la caisse » (dans l\'app Missions du téléphone, ou sur l\'accueil) vous remet au comptoir à 10 h, avec dix nouvelles commandes.',
       appris: 'Dans Vitisoft',
       lecons: [
@@ -454,7 +493,8 @@ export const PORTES_ORDI = {
         'Caisse, stocks, clients et facturation sont le même logiciel : pas de ressaisie, pas d\'écart d\'inventaire.',
         'Le client connu remonte au moment de l\'encaissement, avec son historique et son tarif.',
         'Historique, catégorie tarifaire et fidélité : la fiche client s\'enrichit à chaque passage en caisse.',
-        'Un bouton par moyen de paiement, le ticket en facturette ou par mail : une caisse tactile pensée pour le rush du week-end.',
+        'Un bouton par moyen de paiement, le ticket ou la facture par mail : une caisse tactile pensée pour le rush du week-end.',
+        'Une caisse conforme à la loi de finances 2018 : aucune vente enregistrée ne peut être modifiée ni supprimée après coup. On vérifie avant de valider.',
       ],
       marc: 'Laisser la caisse à Marc',
     },
@@ -464,15 +504,15 @@ export const PORTES_ORDI = {
     titre: d => `Portes ouvertes de Noël, ${d}`,
     caisse: 'La caisse',
     familles: 'Ventes par familles de produits',
-    remises: (m, n) => `TTC, remises déduites : ${m} sur ${n} ticket${n > 1 ? 's' : ''}.`,
+    remises: (m, n) => `TTC, remises déduites : ${m} sur ${n} facture${n > 1 ? 's' : ''}.`,
     journee: 'La journée',
     campagne: 'La campagne',
     note: 'Les ventes des clients ciblés reviennent dans les statistiques de Vitisoft.',
     remercier: 'Remercier les clients',
     merciFait: n => `Merci envoyé à ${n} clients, par Brevo.`,
-    // les tuiles, tirées des tickets de caisse (statistiques-pilotage : nombre de factures, panier moyen, ventes par
-    // familles ; marketing-emailing : les ventes des clients ciblés) : les tickets de Marc compris
-    tuiles: { tickets: 'Tickets de caisse', marc: n => `dont ${n} par Marc`, ca: 'Chiffre d\'affaires TTC', panier: 'Panier Moyen TTC', remises: 'Remises accordées',
+    // les tuiles, tirées des factures de la caisse (statistiques-pilotage : nombre de factures, panier moyen, ventes par
+    // familles ; marketing-emailing : les ventes des clients ciblés) : celles de Marc comprises
+    tuiles: { tickets: 'Factures', marc: n => `dont ${n} par Marc`, ca: 'Chiffre d\'affaires TTC', panier: 'Panier Moyen TTC', remises: 'Remises accordées',
       bouteilles: 'Bouteilles de vin', cibles: 'Clients ciblés venus acheter', fiches: 'Nouvelles fiches clients' },
   },
 };
@@ -1085,16 +1125,25 @@ export const PARVIS = {
    Les relances automatiques par mail : Teddy, 28/11/2026 (Brevo les envoie). La mention sanitaire de la loi Évin dans
    les invitations (Code de la santé publique, L3323-4). Le domaine, ses clients, ses vins, leurs prix, les chiffres
    de la campagne et du fichier : fictifs. Le traiteur : Clémence, de La Table de Clémence (un restaurant du jeu).
-   La remise à la fin du ticket, en boutons 5, 10 et 15 %, avant le règlement : un choix de Teddy (28/11/2026 : « les
+   La remise sur toute la facture, en boutons 5, 10 et 15 %, avant de la valider : un choix de Teddy (28/11/2026 : « les
    remises à la fin avant de payer, avec des boutons 5, 10 et 15 %, ça se fera pas au niveau de la sélection du produit » ;
-   la capture de la caisse met la remise sur chaque produit). Les règles des remises (carte de fidélité 5 %, dès 12
+   29/11/2026 : « les remises globales se font avant de valider la facture ; et s'il n'y a pas de remise, on n'a pas besoin
+   de mettre dans remise » ; la capture de la caisse met la remise sur chaque produit). Les écrans de la caisse sont ceux
+   des deux captures (Teddy, 29/11/2026 : « il faut que les écrans soient les mêmes que Vitisoft ») ; la caisse ne laisse
+   pas avancer avec un mauvais produit ou une mauvaise quantité (« il nous aide à prendre le bon ; normalement on ne peut
+   pas modifier une facture ») : caisse-caveau.astro, la loi de finances 2018, « Inaltérabilité : aucune vente enregistrée
+   ne peut être modifiée ni supprimée a posteriori ». Le bouton Dégustation de la capture : ce qu'il fait n'est écrit nulle
+   part ; le jeu en fait la facture des bouteilles ouvertes au bar, au client « Dégustation au domaine », à 0,00 €, hors
+   des ventes (Teddy, 29/11/2026 : « sortir les bouteilles de dégustation dans la caisse avec une seule facture en
+   dégustation au domaine de toutes les bouteilles notées ») : un choix à valider par Teddy. Les règles des remises (carte de fidélité 5 %, dès 12
    bouteilles de vin 10 %, Club des amis du Clos 15 %, pas de cumul) : la politique commerciale du domaine, fictive,
    choisie pour le jeu (rien n'est dit de Vitisoft). Ce que la caisse apprend (le bilan du service) : caisse-caveau.astro,
    « Chaque vente sort du stock, met à jour la fiche client et alimente votre compta, pas de carnet à ressaisir lundi » ;
    « Caisse, stocks, clients et facturation sont le même logiciel : pas de ressaisie, pas d'écart d'inventaire » ; « Le
    client connu remonte au moment de l'encaissement, avec son historique et son tarif » ; « Historique, catégorie
    tarifaire et fidélité enrichis à chaque passage en caisse » ; « un bouton par moyen de paiement, ticket ou facture par
-   mail » ; « Une caisse tactile pensée pour le rush du week-end ». */
+   mail » ; « Une caisse tactile pensée pour le rush du week-end » ; « Conforme à la loi de finances 2018 », « aucune vente
+   enregistrée ne peut être modifiée ni supprimée a posteriori ». */
 export const PORTES = {
   domaine: 'Domaine du Clos Libre',
   // de la préparation (le réveil de la mission 4) à la veille des portes ouvertes : une semaine passe ; le jour J est
@@ -1146,9 +1195,9 @@ export const PORTES = {
     { id: 'confit', famille: 'epicerie', nom: 'Confit de vin rouge', ttc: 7, tva: 5.5 },
     { id: 'verre', famille: 'divers', nom: 'Verre gravé du domaine', ttc: 4, tva: 20 },
   ],
-  // Les remises du domaine (fictives ; voir les sources en tête du bloc), sur tout le ticket, à la fin, avant le
-  // règlement : une seule, la plus forte (pas de cumul). Les bouteilles de vin : rouges, blancs, crémant ; un coffret de
-  // Noël en compte trois. L'affichette, collée près de la caisse, les rappelle (caisse.js, la fenêtre Règlement).
+  // Les remises du domaine (fictives ; voir les sources en tête du bloc), sur toute la facture, avant de la valider : une
+  // seule, la plus forte (pas de cumul). Les bouteilles de vin : rouges, blancs, crémant ; un coffret de Noël en compte
+  // trois. L'affichette, collée près de la caisse, les rappelle (caisse.js : à côté de l'écran).
   remises: {
     regles: [
       { id: 'fidelite', taux: 5, nom: 'Carte de fidélité du domaine' },
@@ -1224,13 +1273,14 @@ export const PORTES = {
   ],
   // les modes de règlement de la caisse (les identifiants des boutons, comme la capture)
   paiements: { especes: 'Espèces', cheque: 'Chèque', carte: 'Carte', sans: 'Carte sans contact', bons: 'Bons d\'achats', virement: 'Virement', divers: 'Divers' },
-  // Ce que dit le client au comptoir quand le ticket ne correspond pas (le jeu vérifie : mission4.js, encaisser) : une
-  // phrase qui corrige et qui apprend (la règle, ce qui est juste)
+  // Ce que redit le client au comptoir quand la caisse ne laisse pas passer (une facture validée ne se modifie plus : tout
+  // se vérifie avant, caisse.js ; mission4.js : verifier) : une phrase qui corrige et qui apprend (la règle, ce qui est juste)
   refus: {
     vide: 'Vous n\'avez encore rien passé en caisse.',
     manque: p => `Il manque ${p} : je l'ai demandé.`,
-    enTrop: p => `${p} ? Je n'en ai pas pris : enlevez-le avec la croix rouge.`,
-    quantite: (p, q, n) => `${p} : j'en ai pris ${q}, pas ${n}.`,
+    enTrop: p => `${p} ? Je n'en prends pas.`,
+    deja: p => `${p}, c'est déjà passé.`,
+    quantite: (p, q, n) => `${p} : j'en prends ${q}, pas ${n}.`,
     // la remise : du = { taux, motif, carte, club, b (bouteilles de vin), coffret } (mission4.js : remiseDe) ; donne : la
     // remise choisie (0, 5, 10, 15)
     remise: (du, donne) => {
@@ -1248,8 +1298,14 @@ export const PORTES = {
     },
     paiement: m => `Je paie ${m}.`,
     percu: (e, rendu) => `Je vous ai donné ${e} € : touchez mes billets, la caisse calcule le rendu (${rendu}).`,
-    ticket: t => (t === 'mail' ? 'Le ticket par mail, s\'il vous plaît.' : 'Un ticket papier, s\'il vous plaît : la facturette.'),
+    especes: e => `Je vous tends ${e} € : prenez mes billets d'abord, la caisse calcule le rendu.`,
+    ticket: t => (t === 'mail' ? 'Le ticket par mail, s\'il vous plaît.' : t === 'a4' ? 'Une facture A4, s\'il vous plaît.' : 'Un ticket papier, s\'il vous plaît : la facturette.'),
   },
+  // La feuille de dégustation du bar, le jour J (un choix du jeu) : à 10 h, Marc a ouvert une bouteille de chaque cuvée du
+  // tour de dégustation (tour) et les a notées ; le Clos 2025, celui qu'on sert aux invités (vedette), une bouteille de plus
+  // tous les six verres servis (verres : 12,5 cl le verre). Le lendemain, une seule facture, au client « Dégustation au
+  // domaine » (caisse.js, le bouton Dégustation), sort toutes les bouteilles notées.
+  degustation: { client: 'Dégustation au domaine', tour: ['clos2025', 'closRouge', 'closBlanc', 'perrieres', 'cremant'], vedette: 'clos2025', verres: 6 },
   // les chiffres de la campagne (statistiques d'ouverture et de clics : marketing-emailing ; données fictives) ; ceux de la
   // journée se tirent des tickets (mission4.js : stats)
   bilan: { ouvertures: 0.61, clics: 0.19 },
@@ -1263,7 +1319,7 @@ export const MISSIONS = {
     { id: 'tournee', n: 'Mission 1', titre: 'La tournée de Noël', texte: 'Les commandes au téléphone, les livraisons au bourg, le chèque, la dégustation, puis Vitisoft au bureau du chai.' },
     { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans le Registre phyto.' },
     { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, les bouteilles habillées à l\'entrepôt de l\'imprimerie.' },
-    { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J.' },
+    { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
   ],
   // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission
   carte4: { n: '19', jour: 'sam.', mois: 'déc.', app: 'Vitisoft · Brevo', apres: 'Après la mission\u00a03', aria: 'Les quatre missions : chacune s\'ouvre quand la précédente est gagnée' },
@@ -1275,7 +1331,7 @@ export const MISSIONS = {
     bouton: 'Rejouer la caisse', titre: 'la caisse des portes ouvertes',
     confirme: 'Rejouer la caisse des portes ouvertes ? Le jour J, 10 h : tout est installé, dix clients, dix nouvelles commandes. La partie en cours sera remplacée ; les missions gagnées le restent.',
     texte: 'Le jour J, 10 h : tout est installé, dix clients au comptoir, de nouvelles commandes à chaque fois.',
-    meilleur: (m, c, t) => `Meilleur service : ${m}, ${c} correction${c > 1 ? 's' : ''}, ${t}`,
+    meilleur: (m, c, t) => `Meilleur service : ${m}, ${c} aide${c > 1 ? 's' : ''}, ${t}`,
     aucun: 'Pas encore de service à la caisse sur cet appareil.',
   },
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
@@ -1535,8 +1591,9 @@ export const PORTES_MISSION = {
     pose: ['La caisse', 'Le portable en place'],
     ouverture: ['10 h', 'Les portes ouvrent'],
     rejouerCaisse: date => ['Rejouer la caisse', `${pDate(date)}, 10 h`],
-    ticket: (i, n) => ['Ticket encaissé', `${i} sur ${n}`],
-    caisseFinie: ['La caisse', 'Dix tickets, dix clients servis'],
+    ticket: (i, n) => ['Facture encaissée', `${i} sur ${n}`],
+    caisseFinie: ['La caisse', 'Dix factures, dix clients servis'],
+    degust: n => ['Facture de dégustation', `${n} bouteille${n > 1 ? 's' : ''} du bar sortie${n > 1 ? 's' : ''}`],
     fin: ['Mission 4 gagnée', 'Les portes ouvertes de Noël'],
     merci: n => ['Brevo', `Le merci part à ${n} clients passés en caisse`],
     soiree: ['En fin d\'après-midi...', 'La soirée des portes ouvertes'],
@@ -1568,7 +1625,8 @@ export const PORTES_MISSION = {
     poserTable: caisse => `Posez la table ${caisse ? 'de la caisse, contre le chai' : 'à sa place'} : suivez la balise`,
     marcInstalle: 'Marc finit d\'installer : la sono, le bar, les guirlandes',
     // le lendemain
-    lendemain: 'Rendez le matériel à la mairie, en tracteur ; et au bureau du chai, les statistiques des portes ouvertes',
+    lendemain: 'Rendez le matériel à la mairie, en tracteur ; et au bureau du chai, les statistiques des portes ouvertes et la facture de dégustation',
+    degustLendemain: 'Au bureau du chai, la caisse de Vitisoft : la facture de dégustation des bouteilles ouvertes au bar',
     rendreTracteur: 'Prenez le tracteur : le matériel est sur la remorque, au bord de l\'allée',
     rendreMairie: 'À la mairie, sur la place du bourg : rendez le matériel du comité des fêtes',
     dechargement: 'L\'agent municipal décharge le matériel',
@@ -1648,10 +1706,14 @@ export const PORTES_MISSION = {
     porteMains: [{ qui: '', txt: 'J\'ai le portable dans les mains : d\'abord, je le pose sur la table de la caisse.' }],
     pose: [{ qui: '', txt: 'Le portable est en place : la caisse de Vitisoft est prête.' }],
     ouverture: [{ qui: '', txt: '10 h : les portes ouvrent. Les premiers visiteurs arrivent.' }],
-    caisse: [{ qui: '', txt: 'Chaque client dit ce qu\'il prend et comment il paie : je le saisis dans la caisse, et le ticket part.' },
+    caisse: [{ qui: '', txt: 'Chaque client dit ce qu\'il prend et comment il paie : je le saisis dans la caisse et je valide la facture. Validée, elle ne se modifie plus : on vérifie avant.' },
       { qui: '', txt: 'Les remises du domaine sont sur l\'affichette : carte de fidélité 5 %, dès 12 bouteilles 10 %, Club des amis du Clos 15 %. Jamais cumulées.' }],
-    caisseFinie: [{ qui: '', txt: 'Le dixième ticket est parti.' }],
-    marcReleve: [{ qui: 'Marc', txt: 'Je prends la caisse. Va leur faire goûter le Clos !' }],
+    caisseFinie: [{ qui: '', txt: 'La dixième facture est partie.' }],
+    marcReleve: [{ qui: 'Marc', txt: 'Je prends la caisse. Va leur faire goûter le Clos !' },
+      { qui: 'Marc', txt: 'Au bar, j\'ai ouvert une bouteille de chaque cuvée ce matin : c\'est noté sur la feuille de dégustation. Celles que tu ouvres, note-les aussi.' }],
+    // (la feuille de dégustation du bar : une autre bouteille du Clos 2025 ouverte, notée)
+    bouteille: n => [{ qui: '', txt: `Une autre bouteille du Clos 2025 ouverte : notée sur la feuille de dégustation (${n} pour le Clos).` }],
+    degust: n => [{ qui: '', txt: `Les ${n} bouteilles ouvertes au bar sont sorties, sur une seule facture : Dégustation au domaine.` }],
     degustation: [{ qui: '', txt: 'Au bar de dégustation : un verre du Clos 2025 aux invités. Moi, je ne bois pas : je sers.' }],
     fin: [{ qui: '', txt: 'Le Clos 2025 a trouvé ses amateurs.' }],
     stats: [{ qui: 'Marc', txt: 'Tiens, je te laisse la place : regarde un peu ce que ça a donné.' }],
@@ -1673,12 +1735,13 @@ export const PORTES_MISSION = {
     // la caisse rejouée (l'app Missions, l'accueil) : 10 h, de nouveaux clients
     rejouerCaisse: [{ qui: '', txt: 'La caisse, encore une fois : dix clients, dix nouvelles commandes. Le portable est sur la table de la caisse.' }],
     // le lendemain
-    lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' }],
+    lendemain: date => [{ qui: '', txt: `${pDate(date)}. Le lendemain des portes ouvertes.` }, { qui: '', txt: 'Marc a tout démonté ce matin : le matériel du comité des fêtes est sur la remorque, à rendre à la mairie. Et ce matin, au calme, les statistiques de la journée, dans Vitisoft, au bureau du chai.' },
+      { qui: '', txt: 'Sans oublier la feuille de dégustation du bar : ses bouteilles sortent dans la caisse, sur une seule facture.' }],
     preteLendemain: chiffres => [{ qui: 'Marc', txt: chiffres ? 'Tout est chargé sur la remorque. Viens avec le tracteur, je t\'attelle.' : 'Tout est chargé sur la remorque. Quand tu auras regardé tes chiffres au bureau, viens avec le tracteur : je t\'attelle.' }],
     atteleeLendemain: [{ qui: 'Marc', txt: 'C\'est attelé. Gilles t\'attend à la mairie.' }],
     rendre: (qui, dimanche) => [{ qui, txt: dimanche ? 'Bonjour ! Je suis de permanence ce dimanche, pour le matériel du comité. Alors, cette fête ? Restez au volant, je décharge.' : 'Bonjour ! Alors, cette fête ? Restez au volant, je décharge.' }],
     rendu: qui => [{ qui, txt: 'Tout y est, merci ! Le comité des fêtes vous le prêtera quand vous voudrez.' }],
-    boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti : les portes ouvertes sont bouclées.' }],
+    boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti, la dégustation est sortie : les portes ouvertes sont bouclées.' }],
   },
   // le bon véhicule (main.js : guider ; GUIDE_VEHICULE : les noms)
   raisons: { materiel: 'lui seul tire la remorque', traiteur: 'les plateaux tiennent dedans' },
@@ -1704,7 +1767,7 @@ export const PORTES_MISSION = {
       'Vitisoft cible, Brevo envoie l\'email ou le SMS personnalisé : plus un seul fichier à exporter',
       'Le courrier postal pour ceux dont vous n\'avez pas l\'adresse e-mail : publipostage, étiquettes, routage',
       'La caisse : une grande touche par famille, la quantité, la remise, le règlement',
-      'Le ticket en facturette, en A4 ou par mail',
+      'La facture en A4, en facturette ou par mail',
       'Panier moyen, nombre de factures, ventes par familles de produits',
     ],
     cta: 'Découvrir la caisse sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
@@ -1801,6 +1864,7 @@ export const JOURNEES = {
     invitations: 'Les invitations des portes ouvertes d\'abord : Vitisoft, sur l\'ordinateur du bureau du chai.',
     portes: 'Les portes ouvertes se préparent : rien ne presse au bureau.',
     fete: 'Aujourd\'hui, les portes ouvertes : le bureau attendra demain.',
+    lendemain: 'Le lendemain des portes ouvertes : au bureau du chai, les statistiques, le merci et la facture de dégustation.',
     libre: 'Rien de prévu au bureau aujourd\'hui.',
   },
   // le sous-titre de Ma journée

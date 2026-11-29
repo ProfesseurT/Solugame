@@ -445,6 +445,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .pc-toast.vu{animation:pcToast 2.6s ease forwards}
 @keyframes pcToast{0%{opacity:0;transform:translate(-50%,8px)}10%,84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
 .ic.brevo,.nav-ic.brevo{background:#3d4f66}
+.ic.caisse{background:#14a183} /* (la caisse de Vitisoft, le lendemain des portes ouvertes : la facture de dégustation) */
 #pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
 @keyframes pc-guide{0%,100%{box-shadow:0 0 0 0 rgba(255,122,47,.8)}50%{box-shadow:0 0 0 7px rgba(255,122,47,0)}}
 .vs-menu button.guide{background:#6b4a2f;outline-offset:-2px!important}
@@ -532,83 +533,146 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .bv-bt{border:0;border-radius:8px;padding:11px 26px;background:#1f2a44;color:#fff;font:700 14px/1 var(--ui)}.bv-bt:disabled{opacity:.45}
 .bv-fait{margin:0;color:#1f7a49;font-weight:700}.bv-note{margin:0;font-size:12px;color:#7a5a12}
 .bv-vide{padding:30px;color:#5b6573}
-/* la caisse caveau : la sélection des produits et le règlement, d'après les deux captures du site */
-.cs-win{background:#ededed;color:#222;font-family:var(--vsf)}
-.cs{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px;color:#222;font-family:var(--vsf)}
-.cs-client{flex:none;display:flex;align-items:flex-start;gap:10px;padding:6px 10px;background:#fff;border:1px solid #cfcfcf;border-radius:6px}
-.cs-av{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#c4c4c4;color:#fff;font:700 14px/1 var(--vsf);font-style:normal}
-.cs-paroles{flex:1;min-width:0}.cs-paroles>b{font:700 14px/1.2 var(--vsf)}
-/* (la fiche du client au comptoir : client connu, sa carte de fidélité ou le Club, ou nouveau client) */
-.cs-fiche{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#e6edf5;color:#2b4a6f;font:700 11px/1.35 var(--ui);vertical-align:1px;white-space:nowrap}
+.vs-tu.violet{background:#8e44ad}
+/* la caisse caveau de Vitisoft : les deux fenêtres des captures du site (vitisoft-caisse-selection-produits,
+   vitisoft-caisse-reglement), mêmes libellés, mêmes couleurs, mêmes places (caisse.js) ; au-dessus du portable, ce qui
+   est au jeu : le client, ce qu'il dit, ses billets, l'affichette des remises, la feuille de dégustation, la consigne */
+#pc-jeu{width:min(96vw,1040px);box-sizing:border-box;margin:0 0 8px;display:grid;gap:6px}
+#pc-jeu[hidden]{display:none}
+#pc.caisse #pc-obj{display:none}
+#pc.caisse .moniteur{max-height:calc(100vh - 54px - var(--st) - var(--sb) - var(--pj,0px))} /* (pc.js mesure --pj, ce qui est au jeu au-dessus) */
+.cs-jeu{display:flex;gap:8px;align-items:stretch}
+.cs-client{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:7px 12px;border-radius:12px;background:rgba(255,250,242,.97);color:var(--encre);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cs-av{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#c4c4c4;color:#fff;font:700 14px/1 var(--ui);font-style:normal}
+.cs-paroles{flex:1;min-width:0;display:grid;gap:4px}
+.cs-qui{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.cs-qui>b{font:800 15px/1.2 var(--ui)}
+.cs-fiche{display:inline-block;padding:2px 8px;border-radius:999px;background:#e6edf5;color:#2b4a6f;font:700 11px/1.35 var(--ui);white-space:nowrap}
 .cs-fiche.carte{background:#fff0cc;color:#7a5200}.cs-fiche.club{background:#ece2ff;color:#5a3796}.cs-fiche.nouveau{background:#dff3e6;color:#1f7a49}
-.cs-dit,.cs-refus{margin:3px 0 0;padding:5px 10px;border-radius:4px 12px 12px 12px;font:500 13.5px/1.35 var(--ui)}
-.cs-dit{background:#fdf2d2;color:#3b3020}.cs-refus{background:#fde0dc;color:#8a1f12;font-weight:700}
-.cs-rang{flex:none;font-size:11px;color:#777}
-.cs-client.vide{align-items:center;color:#666}
-.consigne.cs-consigne{flex:none;margin:0}
-.cs-corps{flex:1;min-height:0;display:grid;grid-template-columns:170px minmax(0,1fr) 250px;grid-template-rows:minmax(0,1fr);grid-template-areas:"gauche centre droite";gap:8px;overflow:auto}
-.cs-gauche{grid-area:gauche;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #c8c8c8}
-.cs-deja{flex:none;padding:7px 4px;background:#f7a823;color:#fff;text-align:center;font:700 12.5px/1.2 var(--vsf)}
-.cs-lignes{flex:1;min-height:40px;overflow:auto;display:grid;align-content:start;gap:3px;margin:0;padding:4px;list-style:none}
-.cs-lignes li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;padding:3px;border-bottom:1px solid #eee;font-size:11.5px}
-.cs-lignes small{color:#c0392b}
-.cs-x{width:22px;height:22px;border:0;border-radius:4px;background:#e74c3c;color:#fff;font:700 15px/1 Arial,sans-serif}
-.cs-total{flex:none;display:grid;gap:3px;margin:0;padding:6px 8px;border-top:1px solid #ccc}
-.cs-total span{font:700 13px/1 var(--vsf)}.cs-total b{padding:5px;border:1px solid #c4c4c4;background:#fff;text-align:center;font:700 18px/1.2 var(--vsf)}
-.cs-centre{grid-area:centre;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
-.cs-outils{display:flex;align-items:center;gap:8px}
-.cs-ret{flex:none;width:42px;height:36px;display:grid;place-items:center;border:0;border-radius:4px;background:#e74c3c}.cs-ret svg{width:22px;height:22px}.cs-ret:disabled{opacity:.4}
-.cs-fav{flex:none;height:36px;border:0;padding:0 16px;background:#9b1b6e;color:#fff;font:700 15px/1 var(--vsf)}
-.cs-rech{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}.cs-rech i{flex:1;height:26px;border:1px solid #bbb;background:#fff}
-.cs-fam{margin:0;font:700 12px/1 var(--vsf);letter-spacing:.04em;color:#555}
-.cs-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px}
-.cs-t{min-height:84px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px;padding:7px 8px;border:1px solid rgba(0,0,0,.35);background:var(--c);color:var(--e);text-align:left;font:700 13.5px/1.15 var(--vsf)}
-.cs-grille.produits .cs-t{min-height:70px;font-size:12.5px}.cs-t small{font:700 13px/1 var(--vsf);opacity:.85}
-.cs-t.on{box-shadow:inset 0 0 0 4px #1aa38b}
-.cs-droite{grid-area:droite;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px}
-.cs-qte{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid #b9b9b9;background:#fff}
-.cs-qte span{display:grid;place-items:center;padding:6px 12px;background:#1aa38b;color:#fff;font:700 15px/1 var(--vsf)}
-.cs-champ{min-height:32px;border:0;background:#fff;color:#222;font:400 20px/1 var(--vsf)}.cs-champ.actif{box-shadow:inset 0 0 0 2px #1aa38b}
-.cs-pave{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.cs-pave button{min-width:0;padding:0;min-height:40px;border:0;border-radius:6px;background:#1f6f8b;color:#fff;font:700 22px/1 var(--vsf)}
-.cs-pave button:disabled{opacity:.55}.cs-pave .cs-supp{grid-row:span 2;font-size:14px}
-.cs-prix{display:grid;gap:3px;font-size:12.5px}
-.cs-choisi{margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cs-prix label{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:6px}
-.cs-prix label b{min-height:22px;box-sizing:border-box;padding:2px 6px;border:1px solid #b9b9b9;background:#fff;text-align:right;font:400 14px/1.2 var(--vsf)}
-.cs-valider,.cs-suivant{flex:none;min-height:42px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:#1aa38b;color:#fff;font:700 17px/1 var(--vsf)}
-.cs-valider i,.cs-suivant i{font:900 24px/1 var(--vsf);font-style:normal}
-.vs-modal.cs-modal{display:flex;align-items:center;justify-content:center} /* (en grille, la rangée grandit avec la fenêtre : rien ne défilait, le bas était coupé sur téléphone) */
-.cs-reg{width:min(100%,880px)}
-.cs-reg-corps{overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px}
-.cs-reg-corps>.cs-client,.cs-reg-corps>.consigne,.cs-temps{grid-column:1/3}
-.cs-reg-corps>.cs-client{position:sticky;top:-12px;z-index:2;box-shadow:0 3px 8px rgba(0,0,0,.12)} /* (ce que dit le client reste en vue quand on fait défiler) */
-/* (la fenêtre Règlement en trois temps : la remise, le mode de règlement, le ticket ; l'affichette du domaine ; sur un
-   grand écran, la remise à gauche, le règlement et le ticket à droite : tout tient sans défiler) */
-.cs-reg .vs-champs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
-.cs-reg .vs-champs label{grid-template-columns:minmax(0,1fr) minmax(0,108px);gap:6px;font-size:13px}.cs-reg .vs-champs label b{padding:5px 7px;font-size:15px}
-.cs-reg .vs-champs label.net b{font-weight:700;background:#fff5cf}
-.cs-temps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;align-items:start}.cs-temps-d{display:grid;gap:10px}
-.cs-reg .vs-modes{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cs-reg .vs-mode{min-height:60px;font-size:11px}.cs-reg .vs-mode svg{width:26px;height:26px}
-.cs-etape{display:grid;gap:8px;padding:8px 10px 10px;border:1px solid #d5d5d5;border-radius:8px;background:#f8f8f8}
-.cs-etape h4{margin:0;display:flex;align-items:center;gap:8px;font:700 14px/1 var(--vsf);color:#333}
-.cs-etape h4 i{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#2b6a8f;color:#fff;font:700 13px/1 var(--vsf);font-style:normal}
-.cs-etape.fait h4 i{background:#1aa38b}
-.cs-remise{display:grid;gap:10px}
-.cs-remises{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.cs-rm{min-height:54px;border:0;border-radius:8px;background:#f47b20;color:#fff;font:700 20px/1 var(--vsf)}
-.cs-rm.sans{background:#767676;font-size:14px;line-height:1.15}
-.cs-rm.on{background:#a8470a;box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #a8470a}.cs-rm.sans.on{background:#3d3d3d;box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #3d3d3d}
-.cs-affichette{display:grid;gap:3px;margin:0;padding:8px 10px;background:#fff6b0;border:1px solid #e3d77a;box-shadow:0 2px 5px rgba(0,0,0,.18);transform:rotate(-.7deg);font:500 12px/1.3 var(--ui);color:#3b3420}
-.cs-affichette>b{font:800 12.5px/1.2 var(--ui);text-transform:uppercase;letter-spacing:.04em}
+.cs-rang{margin-left:auto;font:600 11.5px/1 var(--ui);color:#7a7266}
+.cs-dit,.cs-redit{margin:0;padding:5px 11px;border-radius:4px 14px 14px 14px;font:500 14px/1.3 var(--ui)}
+.cs-dit{background:#fdf2d2;color:#3b3020}.cs-redit{background:#fde0dc;color:#8a1f12;font-weight:700}
+.cs-main{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:600 13.5px/1.3 var(--ui);color:#3b3020}
+.cs-billets{min-height:38px;border:2px solid #4d7a3f;border-radius:8px;padding:0 16px;background:#dcebd2;color:#1f3b16;font:800 15px/1 var(--ui)}
+.cs-main.pris{color:#1f7a49;font-weight:800}.cs-main.pris span{color:#3b3020;font-weight:600}
+.cs-client.vide{align-items:center;color:#555}.cs-client.vide b{font:700 14px/1.3 var(--ui)}
+.cs-affichette{flex:none;width:226px;box-sizing:border-box;display:grid;align-content:start;gap:1px;margin:0;padding:5px 9px 6px;background:#fff6b0;border:1px solid #e3d77a;box-shadow:0 4px 10px rgba(0,0,0,.3);transform:rotate(1deg);font:500 11.5px/1.25 var(--ui);color:#3b3420}
+.cs-affichette>b{font:800 11px/1.25 var(--ui);text-transform:uppercase;letter-spacing:.04em}
 .cs-affichette p{margin:0;display:flex;justify-content:space-between;gap:8px}.cs-affichette p b{color:#a8470a;white-space:nowrap}
-.cs-affichette small{font-size:11px;color:#6b6040}.cs-affichette em{font:italic 700 12.5px/1.3 var(--ui);color:#1f4f8a}
-.vs-mode.attente,.cs-tk.attente{opacity:.45}
-.cs-reg .cs-tickets{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cs-reg .cs-tk{min-height:58px}.cs-reg .cs-tk svg{width:26px;height:26px}
-.cs-reg .cs-billets{flex-wrap:nowrap;gap:5px}.cs-reg .cs-billets span{flex:none}.cs-reg .cs-billets button{flex:1;min-width:0;height:36px;padding:0 4px;font-size:14px;white-space:nowrap}
+.cs-affichette small{font-size:10px;line-height:1.2;color:#6b6040}.cs-affichette em{font:italic 700 11.5px/1.25 var(--ui);color:#1f4f8a}
+.cs-feuille{flex:1;min-width:0;display:grid;gap:4px;padding:9px 14px 10px;border-radius:4px;background:repeating-linear-gradient(#fffdf6 0 21px,#d7e3ee 21px 22px);color:#24304a;box-shadow:0 6px 18px rgba(0,0,0,.35);font:500 14px/22px var(--ui)}
+.cs-feuille header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}.cs-feuille header b{font:800 15px/22px var(--ui);color:#8e2a3b}.cs-feuille header small{font:italic 600 12.5px/22px var(--ui);color:#5b6573}
+.cs-feuille ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:0 22px;font:italic 600 15px/22px 'Segoe Print','Bradley Hand','Comic Sans MS',cursive}
+.cs-feuille li b{margin-right:6px;color:#1f4f8a}
+.cs-feuille .cs-redit{font-style:normal}.cs-faite{margin:0;font:700 13px/22px var(--ui);color:#1f7a49}
+.consigne.cs-consigne{margin:0}
+#pc-jeu .guide,#pc .cs-reg .guide{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
+/* la fenêtre « Sélection des produits » */
+.cs-win{background:#f1f2f1;color:#111;font-family:var(--vsf)}
+.cs-titre{background:linear-gradient(#6b706e,#4d5250 55%,#404543);color:#e6e6e6;padding-right:3px}
+.cs-titre button{flex:none;width:25px;height:19px;margin:0 1px;display:grid;place-items:center;border:1px solid #262928;border-radius:3px;background:linear-gradient(#646966,#3c403e);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.cs-titre button.x{width:42px;margin-left:2px;background:linear-gradient(#e48a74,#cc3b2f 55%,#b42c22)}
+.cs-titre .moins{width:9px;margin-top:7px;border-top:2px solid #f0f0f0}
+.cs-titre .carre{width:8px;height:6px;border:1.5px solid #f0f0f0;border-top-width:3px}
+.cs-titre svg{width:11px;height:11px}
+.cs-sel{flex:1;min-height:0;display:grid;grid-template-columns:17% minmax(0,1fr) 23.4%;grid-template-rows:44px 36px minmax(0,1fr) auto;
+  grid-template-areas:"ret fav droite" "tri rech droite" "deja grille droite" "total bas droite";gap:6px 9px;padding:7px 8px 8px}
+.cs-ret{grid-area:ret;align-self:center;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:3px;background:#eb3f3e}.cs-ret svg{width:27px;height:27px}
+.cs-fav{grid-area:fav;align-self:center;justify-self:start;margin-left:-58px;height:40px;border:0;padding:0 15px;background:#940561;color:#fff;font:700 19px/1 var(--vsf)}
+.cs-rech{display:contents}
+.cs-tri{grid-area:tri;align-self:center;width:28px;height:34px}.cs-tri svg{width:100%;height:100%}
+.cs-rech label{grid-area:tri;align-self:center;justify-self:end;font:400 15px/1 var(--vsf);color:#111;white-space:nowrap}
+.cs-rech i{grid-area:rech;align-self:center;height:30px;border:1px solid #b9bcbf;background:#fff}
+.cs-deja{grid-area:deja;min-height:0;display:flex;flex-direction:column;border:1px solid #c9c9c9;background:#fff}
+.cs-deja>b{flex:none;padding:9px 4px;background:#f09f18;color:#fff;text-align:center;font:700 12.5px/1.2 var(--vsf)}
+.cs-lignes{flex:1;min-height:30px;overflow:auto;margin:0;padding:4px;list-style:none;display:grid;align-content:start;gap:2px}
+.cs-lignes li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px;padding:3px 2px;border-bottom:1px solid #eee;font:400 12px/1.25 var(--vsf)}
+.cs-lignes li small{display:block;color:#8f3a65;font-weight:700}.cs-lignes li b{font-weight:700;white-space:nowrap}
+.cs-client-deg{flex:none;margin:0;padding:4px 6px;background:#f4e8ee;color:#8f3a65;font:700 11.5px/1.2 var(--vsf)}
+.cs-rem{flex:none;margin:0;display:flex;justify-content:space-between;gap:6px;padding:3px 6px;color:#a8470a;font:700 12px/1.3 var(--vsf)}
+.cs-remise{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px;padding:4px 5px 5px;border-top:1px solid #ddd;background:#f6f6f6}
+.cs-remise span{grid-column:1/4}
+.cs-remise span{font:700 12px/1 var(--vsf);color:#333}
+.cs-rm{min-width:0;height:30px;padding:0;border:0;border-radius:4px;background:#fdc067;color:#111;font:700 13px/1 var(--vsf);white-space:nowrap}
+.cs-rm.on{background:#e07b10;color:#fff;box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #e07b10}
+.cs-total{grid-area:total;align-self:end;margin:0;display:grid;gap:5px;padding:0 4px}
+.cs-total span{font:700 15px/1 var(--vsf)}.cs-total b{padding:6px;background:#fff;text-align:center;font:700 19px/1.2 var(--vsf)}
+.cs-grille-c{grid-area:grille;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 17px;gap:5px;border:1px solid #dcdcdc;border-width:1px 0 1px 1px;padding:4px 0 4px 4px;background:#f3f3f3}
+.cs-grille{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(84px,auto);align-content:start;gap:8px;padding:1px}
+.cs-t{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px;padding:6px 7px;border:1px solid #2b2b2b;border-radius:0;background:var(--c);color:var(--e);text-align:left;font:700 14px/1.18 var(--vsf)}
+.cs-grille.produits .cs-t{font-size:13px}.cs-t small{font:700 13px/1 var(--vsf);opacity:.9}
+.cs-t.on{box-shadow:inset 0 0 0 4px #14a183}
+.cs-defil{display:grid;grid-template-rows:17px minmax(0,1fr) 17px;background:#e8eaec;border-left:1px solid #d5d7d9}
+.cs-defil i{display:grid;place-items:center;font:normal 10px/1 Arial,sans-serif;color:#777;background:#f3f3f3;border:1px solid #cfd1d3}
+.cs-defil b{margin:3px 2px;border-radius:2px;background:#dadada;border:1px solid #c4c4c4}
+.cs-bas{grid-area:bas;display:grid}
+.cs-onglets{display:flex;align-items:stretch}
+.cs-onglets b{padding:8px 11px;background:#50514c;color:#fff;font:400 13px/1 var(--vsf);border-right:1px solid #6a6b66}.cs-onglets b.on{background:#ea9f10}
+.cs-onglets span{margin-left:auto;display:flex;align-items:center;gap:2px}.cs-onglets span i{width:20px;height:20px;display:grid;place-items:center;border:1px solid #e1e1e1;font:normal 10px/1 Arial,sans-serif;color:#999;background:#f7f7f7}
+.cs-carton{display:grid;gap:3px;padding:5px 7px 7px;background:#e3e3e1;border:1px solid #cfcfcf}
+.cs-carton small{font:700 12.5px/1 var(--vsf);color:#1a8a74}
+.cs-deroul{width:min(100%,290px);height:30px;display:flex;justify-content:flex-end;background:#fff;border:1px solid #a9a9a9}.cs-deroul em{width:16px;display:grid;place-items:center;background:#f9c543;font:normal 10px/1 Arial,sans-serif;color:#222}
+.cs-droite{grid-area:droite;min-height:0;display:flex;flex-direction:column;gap:5px}
+.cs-cb{display:grid;gap:3px;padding:0 11%;font:400 12px/1 var(--vsf);color:#222}.cs-cb i{height:22px;border:1px solid #a9a9a9;background:#fff}
+.cs-qte{display:grid;grid-template-columns:1fr 1fr;margin:2px 11% 0;border:1px solid #a9a9a9;background:#fff}
+.cs-qte span{display:grid;place-items:center;padding:9px 4px;background:#10a37f;color:#fff;font:700 17px/1 var(--vsf)}
+.cs-champ{min-height:38px;border:0;background:#fff;color:#111;font:400 21px/1 var(--vsf)}
+.cs-pave{flex:1 1 180px;min-height:124px;max-height:196px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:4px;margin-top:3px}
+.cs-pave button{min-width:0;padding:0;border:0;border-radius:6px;background:#0c7e9a;color:#fff;font:700 28px/1 var(--vsf)}
+.cs-pave .cs-supp{grid-row:span 2;background:#0a7aa0;font-size:15px}
+.cs-tarifs{display:grid;gap:5px;margin-top:4px}
+.cs-tarifs label{display:grid;grid-template-columns:minmax(0,1fr) 44% 16px;align-items:center;gap:5px;font:400 14.5px/1 var(--vsf);color:#222}
+.cs-tarifs b{height:28px;box-sizing:border-box;padding:4px 7px;border:1px solid #a9a9a9;background:#fff;text-align:right;font:400 17px/1.15 var(--vsf)}
+.cs-tarifs em{font:700 17px/1 var(--vsf);font-style:normal}
+.cs-tarifs .cs-pct{grid-template-columns:12px 26% 16px minmax(0,1fr) 16px}.cs-tarifs .cs-pct span{font:700 16px/1 var(--vsf)}
+.cs-valider,.cs-suivant{flex:none;min-height:46px;display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;padding:0 8px;border:0;background:#14a183;color:#fff;font:700 19px/1 var(--vsf)}
+.cs-valider{margin-top:6px}.cs-valider i,.cs-suivant i{font:900 34px/1 Arial,sans-serif;font-style:normal;text-align:center}
+.cs-od{flex:0 1 auto;min-height:50px;margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end}
+.cs-offert,.cs-degust{width:58px;height:54px;padding:0;border:0;color:#fff;font:700 12.5px/1.25 var(--vsf)}
+.cs-offert{background:#d94c3e;font-size:13.5px}.cs-degust{background:#8f3a65}.cs-degust.on{box-shadow:inset 0 0 0 3px #fff,0 0 0 2px #8f3a65}
+/* la fenêtre « Règlement » */
+.vs-modal.cs-modal{bottom:40px;display:flex;align-items:center;justify-content:center;padding:8px}
+.cs-reg{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;background:#eff4f2;color:#111;font-family:var(--vsf);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.cs-reg-corps{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:2.7%;row-gap:9px;padding:8px 3.4% 12px;
+  grid-template-areas:"fact fact . . . . sortir" "mont mont mont mult voir . sortir" "mont mont mont cbt cbt . ." "pts pts pts pts pts pts pts" "modes modes modes modes modes modes modes" "modele modele modele banque banque . ." "a4 . fac . mail . avoir"}
+.cs-fact{grid-area:fact;display:grid;gap:4px;font:400 17px/1 var(--vsf)}
+.cs-fact b{width:max-content;min-width:60%;padding:5px 10px;border:1px solid #7d9fc4;border-radius:2px;background:#ebebed;font:700 15px/1.2 var(--vsf)}
+.cs-montants{grid-area:mont;display:grid;gap:9px;align-content:start}
+.cs-montants label{display:grid;grid-template-columns:minmax(0,1fr) 54%;align-items:center;gap:8px;font:400 16px/1 var(--vsf)}
+.cs-montants label span{padding-left:14%}.cs-montants label.rouge{color:#c0392b}
+.cs-montants b{padding:5px 8px;border:1px solid #8d8d8d;background:#f2f2f2;color:#111;text-align:right;font:400 19px/1.25 var(--vsf)}.cs-montants b.grand{padding:10px 8px}
+.cs-multiple,.cs-voir{align-self:start;min-height:62px;border:0;border-radius:8px;color:#fff;padding:4px 6px}
+.cs-multiple{grid-area:mult;background:#1c9c7a;font:italic 700 13px/1.15 var(--vsf)}.cs-voir{grid-area:voir;width:118%;background:#df4d3e;font:400 15px/1.3 var(--vsf)}
+.cs-cbt{grid-area:cbt;align-self:center;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font:400 16px/1 var(--vsf)}.cs-cbt i{height:28px;border:1px solid #8d8d8d;background:#f2f2f2}
+.cs-sortir{grid-area:sortir;align-self:start;justify-self:end;width:100%;max-width:80px;aspect-ratio:1;display:grid;place-content:center;justify-items:center;gap:2px;border:0;border-radius:8px;background:#e75036;color:#fff;font:italic 700 14px/1 var(--vsf)}
+.cs-sortir svg{width:38px;height:38px}
+.cs-points{grid-area:pts;margin:0;padding-left:8%;font:400 17px/1.2 var(--vsf)}.cs-points span{margin-left:14px}
+.cs-modes{grid-area:modes;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:inherit}
+.cs-mode,.cs-tk{min-height:92px;display:grid;justify-items:center;align-content:center;gap:5px;padding:6px 3px;border:0;border-radius:8px;color:#fff;font:italic 700 13px/1.1 var(--vsf);text-align:center}
+.cs-mode{background:#1da078}.cs-mode svg,.cs-tk svg{width:42px;height:42px}
+.cs-mode.on{background:#117463;box-shadow:inset 0 0 0 3px #fff}
+.cs-modele,.cs-banque{position:relative;min-height:46px;display:flex;align-items:center;padding:0 22px 0 5px;background:#2e7193;color:#fff;font:400 19px/1 var(--vsf)}
+.cs-modele{grid-area:modele}.cs-banque{grid-area:banque;align-items:flex-start;padding-top:5px}.cs-banque small{font-size:13px}
+.cs-modele em,.cs-banque em{position:absolute;right:4px;top:6px;bottom:6px;width:12px;display:grid;place-items:center;background:#2484b1;font:normal 9px/1 Arial,sans-serif}
+.cs-tk{background:#306c91}.cs-tk.a4{grid-area:a4}.cs-tk.facturette{grid-area:fac;background:#316f93}.cs-tk.mail{grid-area:mail;background:#2780b6}.cs-tk.avoir{grid-area:avoir;background:#e1503b;font-size:12px}
+/* (la facture qui sort : la facturette, l'A4, le mail ; le bilan du service, après la dixième facture) */
+.cs-sortie{position:absolute;inset:28px 0 40px;z-index:3;display:grid;place-items:center;background:rgba(0,0,0,.3)}
+.cs-facturette{width:236px;display:grid;gap:3px;padding:14px 14px 18px;background:#fff;color:#222;font:400 11.5px/1.35 'Courier New',monospace;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .9s ease-out both}
+.cs-facturette b{text-align:center;font-size:13px}.cs-facturette small{text-align:center}
+.cs-facturette hr{width:100%;margin:4px 0;border:0;border-top:1px dashed #999}
+.cs-facturette p{margin:0;display:flex;justify-content:space-between;gap:8px}.cs-facturette .tot{font-weight:700;font-size:13px}
+.cs-facturette p span:last-child{flex:none;white-space:nowrap}
 .cs-facturette .rem span:first-child{display:grid}.cs-facturette .rem small{text-align:left;font-size:10px}
-.cs-mail .cs-rem-mail{color:#a8470a;font-weight:700}
-/* (le bilan du service, après le dixième ticket) */
+@keyframes cs-imprime{from{transform:translateY(-36px);clip-path:inset(0 0 100% 0)}to{transform:none;clip-path:inset(0)}}
+.cs-a4{width:min(88%,430px);aspect-ratio:21/29.7;max-height:94%;box-sizing:border-box;overflow:hidden;display:grid;align-content:start;gap:10px;padding:5% 6%;background:#fff;color:#222;font:400 12px/1.35 var(--vsf);box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .9s ease-out both}
+.cs-a4 header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.cs-a4 header b{font:700 15px/1.2 var(--vsf);color:#8e2a3b}
+.cs-a4 header span{text-align:right;font:700 13px/1.3 var(--vsf)}.cs-a4 header small{display:block;font-weight:400;color:#666}
+.cs-a4-client{margin:0;justify-self:end;padding:6px 10px;border:1px solid #ccc;font-weight:700}
+.cs-a4 table{width:100%;border-collapse:collapse;font-size:11px}.cs-a4 th{background:#eee;text-align:left;padding:4px}.cs-a4 td{padding:4px;border-bottom:1px solid #eee}.cs-a4 td small{display:block;color:#8f3a65;font-weight:700}
+.cs-a4 th:nth-child(n+2),.cs-a4 td:nth-child(n+2){text-align:right;white-space:nowrap}
+.cs-a4 .tot{margin:0;justify-self:end;display:flex;gap:18px;font:700 14px/1.2 var(--vsf)}
+.cs-mail{width:min(84%,320px);display:grid;justify-items:center;gap:6px;padding:20px;border-radius:12px;background:#fff;color:#222;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .5s ease-out both}
+.cs-mail>b{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#2780b6;color:#fff;font:700 28px/1 var(--vsf)}
+.cs-mail p{margin:0}.cs-mail .cs-nouv{color:#1f7a49;font-weight:700}.cs-mail .cs-mt{font:700 18px/1 var(--vsf)}.cs-mail .cs-rem-mail{color:#a8470a;font-weight:700}
 .cs-fin{display:flex;overflow:auto;padding:10px;background:rgba(0,0,0,.45)}
 .cs-bilan{width:min(96%,470px);margin:auto;display:grid;gap:9px;padding:16px 18px;border-radius:12px;background:#fff;color:#222;box-shadow:0 12px 34px rgba(0,0,0,.45);animation:cs-imprime .5s ease-out both}
 .cs-bilan header{display:flex;align-items:center;gap:12px}
@@ -622,28 +686,23 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-chiffres{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .cs-chiffres div{padding:6px 9px;border-radius:6px;background:#f2f2f2}.cs-chiffres .large{grid-column:1/3}
 .cs-chiffres dt{font:600 11.5px/1.2 var(--ui);color:#666}.cs-chiffres dd{margin:2px 0 0;font:700 17px/1.2 var(--vsf)}.cs-chiffres dd small{font:500 12px/1.2 var(--ui);color:#555}
-.cs-record{display:inline-block;margin:0 4px 0 0;padding:3px 10px;border-radius:99px;background:#1aa38b;color:#fff;font:700 13px/1.2 var(--ui)}
-#pc .cs-win .vs-sortir.rappel{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
-.cs-facturette p span:last-child{flex:none;white-space:nowrap}
+.cs-record{display:inline-block;margin:0 4px 0 0;padding:3px 10px;border-radius:99px;background:#14a183;color:#fff;font:700 13px/1.2 var(--ui)}
 .cs-meilleur,.cs-viser,.cs-rejouer{margin:0;font:500 13px/1.35 var(--ui);color:#444}.cs-viser{font-weight:700;color:#a8470a}.cs-rejouer{font-size:12px;color:#666}
-.cs-lecon{margin:0;padding:8px 10px;border-left:4px solid #1aa38b;background:#eef8f5;font:500 13px/1.4 var(--ui);color:#24433b}
+.cs-lecon{margin:0;padding:8px 10px;border-left:4px solid #14a183;background:#eef8f5;font:500 13px/1.4 var(--ui);color:#24433b}
 .cs-lecon b{display:block;margin-bottom:2px;font:700 11px/1.2 var(--ui);text-transform:uppercase;letter-spacing:.05em;color:#1a7f6a}
-.cs-marc{min-height:46px;border:0;border-radius:8px;background:#1aa38b;color:#fff;font:700 16px/1 var(--vsf)}
-.vs-tu.violet{background:#8e44ad}
-.cs-billets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
-.cs-billets button{min-width:62px;height:40px;border:1px solid #6b8f5e;border-radius:6px;background:#dcebd2;color:#234;font:700 15px/1 var(--vsf)}
-.cs-billets .cs-eff{background:#eee;border-color:#aaa}
-.cs-tickets{display:grid;grid-template-columns:repeat(3,minmax(0,112px));gap:12px}
-.cs-tk{min-height:80px;display:grid;justify-items:center;align-content:center;gap:5px;border:0;border-radius:8px;background:#2b6a8f;color:#fff;font:italic 700 13px/1 var(--vsf)}.cs-tk svg{width:34px;height:34px}
-.cs-sortie{position:absolute;inset:28px 0 0;z-index:3;display:grid;place-items:center;background:rgba(0,0,0,.3)}
-.cs-facturette{width:230px;display:grid;gap:3px;padding:14px 14px 18px;background:#fff;color:#222;font:400 11.5px/1.35 'Courier New',monospace;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .9s ease-out both}
-.cs-facturette b{text-align:center;font-size:13px}.cs-facturette small{text-align:center}
-.cs-facturette hr{width:100%;margin:4px 0;border:0;border-top:1px dashed #999}
-.cs-facturette p{margin:0;display:flex;justify-content:space-between;gap:8px}.cs-facturette .tot{font-weight:700;font-size:13px}
-@keyframes cs-imprime{from{transform:translateY(-36px);clip-path:inset(0 0 100% 0)}to{transform:none;clip-path:inset(0)}}
-.cs-mail{width:min(84%,320px);display:grid;justify-items:center;gap:6px;padding:20px;border-radius:12px;background:#fff;color:#222;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .5s ease-out both}
-.cs-mail>b{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#2b6a8f;color:#fff;font:700 28px/1 var(--vsf)}
-.cs-mail p{margin:0}.cs-mail .cs-nouv{color:#1f7a49;font-weight:700}.cs-mail .cs-mt{font:700 18px/1 var(--vsf)}
+.cs-marc{min-height:46px;border:0;border-radius:8px;background:#14a183;color:#fff;font:700 16px/1 var(--vsf)}
+/* (un écran pas très haut : la fenêtre Règlement se resserre) */
+@media (max-height:860px) and (min-width:701px) and (min-aspect-ratio:1/1){
+  .cs-reg-corps{row-gap:7px;padding-top:6px;padding-bottom:9px}
+  .cs-fact{font-size:15px}.cs-montants{gap:6px}.cs-montants label{font-size:14.5px}.cs-montants b{padding:3px 8px;font-size:17px}.cs-montants b.grand{padding:7px 8px}
+  .cs-multiple,.cs-voir{min-height:52px}.cs-sortir{max-width:68px}.cs-sortir svg{width:30px;height:30px}
+  .cs-points{font-size:15px}.cs-mode,.cs-tk{min-height:74px;font-size:12px}.cs-mode svg,.cs-tk svg{width:34px;height:34px}
+  .cs-modele,.cs-banque{min-height:38px;font-size:16px}
+  .cs-grille{grid-auto-rows:minmax(74px,auto)}.cs-pave button{font-size:25px}
+  .cs-valider,.cs-suivant{min-height:40px;font-size:17px}.cs-valider i,.cs-suivant i{font-size:28px}
+  .cs-qte span{padding:7px 4px;font-size:15px}.cs-champ{min-height:32px;font-size:19px}.cs-cb i{height:19px}
+  .cs-tarifs b{height:25px;font-size:15px}.cs-tarifs label{font-size:13px}.cs-od{min-height:44px}.cs-offert,.cs-degust{height:46px;width:54px;font-size:11.5px}
+}
 @media (max-width:700px),(max-aspect-ratio:1/1){
   .po-filtre{grid-template-columns:1fr;gap:4px}.po-opts button{padding:5px 7px;font-size:11.5px}
   .po-canaux{gap:5px;padding:8px}.po-canaux p{padding:6px;font-size:10.5px}.po-canaux b{font-size:17px}
@@ -660,35 +719,52 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .bv-champs{grid-template-columns:1fr;gap:1px;padding:10px}.bv-champs dt{margin-top:5px}
   .bv-mail h4{font-size:17px}.bv-chiffres b{font-size:16px}
   .bv-flux li{grid-template-columns:1fr;gap:4px}
-  .cs{padding:5px;gap:5px}
-  .cs-client{gap:7px;padding:6px}.cs-av{width:32px;height:32px;font-size:12px}.cs-rang{display:none}
-  .cs-dit,.cs-refus{font-size:12.5px;padding:5px 8px}
-  .cs-corps{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"centre" "droite" "gauche";gap:6px}
-  .cs-centre,.cs-droite{overflow:visible}
-  .cs-rech{display:none}.cs-ret,.cs-fav{height:30px}
-  .cs-grille{gap:5px}.cs-t,.cs-grille.produits .cs-t{min-height:50px;padding:5px;font-size:11px}.cs-t small{font-size:11px}
-  .cs-droite{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"qte pave" "prix pave" "valider pave" "suivant pave";gap:5px;align-items:start}
-  .cs-qte{grid-area:qte}.cs-pave{grid-area:pave}.cs-prix{grid-area:prix;font-size:11px}.cs-valider{grid-area:valider}.cs-suivant{grid-area:suivant}
-  .cs-qte span{padding:6px 8px;font-size:13px}.cs-champ{min-height:30px;font-size:17px}
-  .cs-pave button{min-height:38px;font-size:18px}
-  .cs-prix label{grid-template-columns:minmax(0,1fr) 64px;gap:4px}.cs-prix label b{font-size:12px;min-height:22px}
-  .cs-valider,.cs-suivant{min-height:36px;font-size:13.5px;gap:6px}.cs-valider i,.cs-suivant i{font-size:18px}
-  .cs-lignes{max-height:none}
-  .cs-total{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
-  .cs-reg-corps{grid-template-columns:1fr;gap:8px;padding:8px}
-  .cs-reg-corps>*{grid-column:1!important}
-  .cs-reg .vs-champs{padding-right:0}
-  .cs-reg .vs-sortir{position:static;width:auto;height:38px;display:flex;align-items:center;gap:6px;padding:0 14px;justify-self:end}
-  .cs-tickets{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cs-tk{min-height:58px;font-size:11px}.cs-tk svg{width:24px;height:24px}
-  .cs-reg .vs-champs{grid-template-columns:1fr 1fr;gap:4px 8px}.cs-reg .vs-champs label{grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:11px}.cs-reg .vs-champs label b{padding:4px 5px;font-size:13px}
-  .cs-temps{grid-template-columns:1fr;gap:8px}.cs-temps-d{gap:8px}.cs-reg-corps>.cs-client{top:-8px}
-  .cs-reg .cs-billets{flex-wrap:wrap}.cs-reg .cs-billets span{flex-basis:100%}.cs-reg .cs-billets button{font-size:13px}
-  .cs-etape{gap:6px;padding:6px}.cs-etape h4{font-size:13px}
-  .cs-remise{grid-template-columns:1fr;gap:8px}.cs-remises{gap:5px}.cs-rm{min-height:46px;font-size:17px}.cs-rm.sans{font-size:11.5px}
-  .cs-affichette{padding:6px 8px;font-size:11px;transform:none}.cs-affichette em{font-size:11.5px}
+}
+@media (max-width:700px),(max-aspect-ratio:1/1){
+  /* la caisse sur un téléphone : le même écran, en une colonne qui défile (la recherche, le code barre et les onglets, qui
+     ne servent pas ici, laissent la place) ; le jeu au-dessus, resserré */
+  #pc.caisse .moniteur{height:calc(100dvh - 50px - var(--st) - var(--sb) - var(--pj,0px))}
+  #pc-jeu{gap:4px;margin-bottom:5px}
+  .cs-jeu{flex-direction:column;gap:4px}
+  .cs-client{gap:8px;padding:6px 8px;border-radius:10px}.cs-av{width:32px;height:32px;font-size:12px}
+  .cs-qui>b{font-size:13.5px}.cs-rang{display:none}
+  .cs-dit,.cs-redit{padding:4px 9px;font-size:12.5px}
+  .cs-affichette{width:auto;display:flex;flex-wrap:wrap;gap:2px 10px;padding:4px 8px;transform:none;font-size:10.5px}
+  .cs-affichette>b,.cs-affichette small,.cs-affichette em{display:none}.cs-affichette p{gap:4px}
+  .cs-jeu.reg .cs-affichette{display:none} /* (au règlement, la remise est passée : la place pour le client) */
+  .cs-feuille{padding:6px 10px;font-size:12.5px}.cs-feuille ul{font-size:13.5px}
+  .consigne.cs-consigne{font-size:12.5px}
+  .cs-billets{min-height:34px;font-size:13.5px}
+  .cs-sel{overflow:auto;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:none;grid-auto-rows:max-content;gap:6px;padding:6px;
+    grid-template-areas:"ret fav" "grille grille" "qte pave" "tarifs pave" "suivant pave" "deja deja" "total total" "valider od"}
+  .cs-fav{margin-left:-38%;height:34px;font-size:16px}.cs-ret{width:34px;height:34px}
+  .cs-tri,.cs-rech,.cs-bas,.cs-cb,.cs-defil{display:none}
+  .cs-grille-c{grid-template-columns:minmax(0,1fr);padding:3px;border-width:1px}
+  .cs-grille{overflow:visible;grid-auto-rows:minmax(52px,auto);gap:5px}.cs-t,.cs-grille.produits .cs-t{padding:5px;font-size:11.5px}.cs-t small{font-size:11px}
+  .cs-droite{display:contents}
+  .cs-qte{grid-area:qte;margin:0}.cs-qte span{padding:6px 4px;font-size:13px}.cs-champ{min-height:30px;font-size:17px}
+  .cs-pave{grid-area:pave;margin:0;min-height:176px;max-height:none;gap:3px}.cs-pave button{font-size:18px}.cs-pave .cs-supp{font-size:11.5px}
+  .cs-tarifs{grid-area:tarifs;margin:0;gap:3px;align-content:start}.cs-tarifs label{grid-template-columns:minmax(0,1fr) 11px;gap:1px 3px;font-size:11px}
+  .cs-tarifs label span:first-child{grid-column:1/3}.cs-tarifs .cs-pct{display:none}
+  .cs-tarifs b{height:24px;padding:3px 5px;font-size:13px}.cs-tarifs em{font-size:13px}
+  .cs-suivant{grid-area:suivant;min-height:40px;grid-template-columns:24px minmax(0,1fr);font-size:13px}
+  .cs-valider{grid-area:valider;margin:0;min-height:46px;grid-template-columns:30px minmax(0,1fr);font-size:16px}
+  .cs-valider i,.cs-suivant i{font-size:22px}
+  .cs-od{grid-area:od;min-height:0;align-items:stretch;gap:6px}.cs-offert,.cs-degust{flex:1;width:auto;height:46px;font-size:11.5px}
+  .cs-deja{grid-area:deja;min-height:0}.cs-lignes{max-height:none;min-height:24px}
+  .cs-total{grid-area:total;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}.cs-total b{padding:5px;font-size:17px}
+  .cs-reg-corps{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:6px;row-gap:7px;padding:8px;
+    grid-template-areas:"fact fact fact sortir" "mont mont mont mont" "mult mult voir voir" "cbt cbt cbt cbt" "pts pts pts pts" "modes modes modes modes" "modele modele banque banque" "a4 fac mail avoir"}
+  .cs-fact{font-size:14px}.cs-fact b{font-size:13px}
+  .cs-montants{gap:5px}.cs-montants label{grid-template-columns:minmax(0,1fr) 52%;font-size:13px}.cs-montants label span{padding:0}.cs-montants b{padding:3px 6px;font-size:15px}.cs-montants b.grand{padding:6px}
+  .cs-multiple,.cs-voir{min-height:40px;font-size:12px}.cs-voir{width:auto}.cs-cbt{font-size:13px}.cs-cbt i{height:24px}
+  .cs-sortir{max-width:58px}.cs-sortir svg{width:24px;height:24px}.cs-sortir{font-size:11px}
+  .cs-points{padding:0;font-size:13px}
+  .cs-modes{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .cs-mode,.cs-tk{min-height:60px;padding:4px 2px;font-size:9.5px}.cs-mode svg,.cs-tk svg{width:26px;height:26px}.cs-tk.avoir{font-size:9px}
+  .cs-modele,.cs-banque{min-height:32px;font-size:13px}.cs-banque small{font-size:11px}
   .cs-bilan{padding:12px;gap:7px}.cs-bilan header b{font-size:19px}.cs-medaille{width:50px;height:50px}.cs-medaille i{font-size:25px}
   .cs-chiffres dd{font-size:15px}.cs-lecon,.cs-meilleur,.cs-viser{font-size:12px}
-  .cs-billets button{min-width:50px;height:36px;font-size:13px}
 }
 @media (max-width:700px),(max-aspect-ratio:1/1){
   .moniteur{aspect-ratio:auto;height:calc(100dvh - 92px - var(--st) - var(--sb));max-height:none;padding:6px}
@@ -857,7 +933,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
   *,::before,::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
   .ph-ico.conseil .ic{box-shadow:0 0 0 3px #fff,0 4px 12px rgba(0,0,0,.25)}
   .rp-case.guide,.rp-puce.guide,.pas button.guide,.ap-bt.guide{box-shadow:0 0 0 3px rgba(31,169,194,.55)}
-  #pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
+  #pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil,#pc-jeu .guide,#pc .cs-reg .guide{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
   .mi.suivante{box-shadow:0 0 0 3px rgba(255,195,90,.45)}
 }
 </style>
@@ -889,7 +965,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       </div>
     </div>
   </div>
-  <div id="pc" hidden><p id="pc-obj"></p><div class="moniteur"><div id="pc-ecran" class="pc-ecran"></div></div><div class="pied"></div></div>
+  <div id="pc" hidden><p id="pc-obj"></p><div id="pc-jeu" hidden></div><div class="moniteur"><div id="pc-ecran" class="pc-ecran"></div></div><div class="pied"></div></div>
   <section id="accueil" class="ecran-plein">
     <div class="acc-tete">
       <p class="sur">Solumatic présente</p>
