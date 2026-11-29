@@ -2478,6 +2478,7 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+window.CL.son = son; // le son, la radio et la musique (essais : musique)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });

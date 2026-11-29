@@ -5,6 +5,7 @@
 // Tout texte vient de textes.js.
 import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
 import { son } from './audio.js';
+import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe } from './outils.js';
@@ -131,6 +132,7 @@ export class Telephone {
       case 'fil': this.fil = arg; this.app = 'messages'; if (this.notif === 'messages') this.notifier(null); break;
       case 'son': son.basculer(); break;
       case 'radio': this.jeu.basculerRadio(); break;
+      case 'credits': this.app = 'credits'; break;
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Dans le jeu complet.'); return;
@@ -770,12 +772,24 @@ export class Telephone {
     const resto = this.jeu.restos ? this.jeu.restos.ligneMissions() : ''; // (hors mission : les restaurateurs du coin, dès le premier rencontré)
     return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
   }
+  // Les crédits de la musique (musique.js ; musique/CREDITS.md) : chaque morceau, son auteur, sa licence et sa page, par
+  // station ; les airs composés pour le jeu
+  credits() {
+    const lien = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+    const blocs = STATIONS.filter(st => MORCEAUX.some(m => m.genre === st.id)).map(st => `<div class="ms"><p class="ms-n">${esc(st.nom)}</p>${MORCEAUX.filter(m => m.genre === st.id)
+      .map(m => `<p class="cr"><b>${esc(m.titre)}</b>, ${esc(m.auteur)}<br>${lien(LICENCES[m.licence], m.licence)} · ${lien(m.page, 'la page du morceau')}</p>`).join('')}</div>`).join('');
+    return this.entete('Crédits musique', 'reglages', 'ouvrir:reglages') + `<div class="ap-corps">
+      <p class="ap-note">La radio des véhicules et la sono des portes ouvertes jouent ces morceaux libres de droits, réencodés pour le jeu (en mono, le volume harmonisé, les silences coupés). Le titre et l'auteur s'affichent sur la radio quand un morceau commence.</p>
+      ${blocs}<div class="ms"><p class="ms-n">Radio Sarment</p><p class="cr">${ORIGINAUX.map(esc).join(', ')} : des airs originaux, composés en code pour le jeu.</p></div></div>`;
+  }
   reglages() {
     // le personnage : vigneron ou vigneronne, et son apparence (perso.js : HEROS, vigneron2, vigneronne2)
     const h = this.jeu.choixHeros, f = h.startsWith('vigneronne'), a2 = h.endsWith('2'), id = (fe, a) => (fe ? 'vigneronne' : 'vigneron') + (a ? '2' : '');
     return this.entete('Réglages', 'reglages') + `<div class="ap-corps">
       <button class="reg" data-a="son"><span>Son</span><b>${son.actif ? 'Activé' : 'Coupé'}</b></button>
-      <button class="reg" data-a="radio"><span>Radio des véhicules</span><b>${son.radioAllumee ? 'Allumée' : 'Coupée'}</b></button>
+      <button class="reg" data-a="radio"><span>Radio des véhicules</span><b>${son.radioInfo ? esc(son.radioInfo.nom) : 'Coupée'}</b></button>
+      <p class="ap-note">Touchez pour passer à la station suivante, puis pour la couper.</p>
+      <button class="reg" data-a="credits"><span>Crédits musique</span><b>›</b></button>
       <button class="reg" data-a="wtf"><span>Mode WTF</span><b>${this.jeu.wtf ? 'Activé' : 'Coupé'}</b></button>
       <p class="ap-note">${this.jeu.wtf ? 'On vole les voitures, même garées, et l\'on aplatit les passants (ils se relèvent en râlant).' : 'On emprunte les voitures à leur conducteur : plantez-vous devant, elle s\'arrête. Le mode WTF permet de les voler et d\'aplatir les passants.'}</p>
       <p class="ap-h">Personnage</p>
