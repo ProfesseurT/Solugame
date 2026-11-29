@@ -11,8 +11,11 @@
 //   leur place (le joueur : deux tables et celle de la caisse ; Marc : la troisième table, le buffet, la sono, le bar et,
 //   pour finir, les guirlandes et la banderole) ; chaque meuble apparaît quand il est posé (monde.js : decorPortes, un
 //   morceau par meuble ; sa banderole, deux plaques de l'atlas) ; les pièces quittent la remorque une à une ;
-// - l'agent municipal charge le matériel à la mairie, voyage par voyage, et le lendemain le décharge de même (charger,
-//   rendre) ;
+// - à la mairie, le matériel préparé sur une palette par le comité des fêtes : l'agent municipal rabat la ridelle, monte
+//   sur le chariot élévateur de la mairie et la pose sur la remorque d'un seul voyage, le joueur au volant du tracteur ;
+//   le lendemain, il la reprend de même et la pose au sol (Teddy, 29/11/2026 : « ça se fait en une fois avec un fenwick de
+//   la mairie direct dans la remorque, on sort pas du tracteur. pareil au retour » ; levage, remorque.js : Levage) ; le
+//   chariot et la palette ne sont sortis, garés devant la mairie, que la veille et le lendemain (mairie) ;
 // - le lendemain matin : tout revient sur le parvis (les ouvriers aussi) ; le matériel, démonté par Marc au petit jour,
 //   attend sur la remorque au bord de l'allée.
 // Aucun appel de dessin de plus pour le parvis, le décor, la remorque, la banderole (des indices ou des sommets qu'on
@@ -20,7 +23,7 @@
 import * as THREE from 'three';
 import { MAT, B, C, fusion, geoPlages, Plages, compacter } from './modeles.js';
 import { pileCaisses } from './parvis.js';
-import { MATERIEL, pieceSeule, milieuVoyage, voirPiece } from './remorque.js';
+import { MATERIEL, pieceSeule, voirPiece, surRemorque, chariot, charges, placerChariot, voirChariot, placeChariotMairie, poseLevage, Levage, poserAuSol, oterDuSol, etapesRidelle, asseoir, descendre } from './remorque.js';
 import { sol } from './relief.js';
 import { PORTES_MISSION as PM } from './textes.js';
 
@@ -56,7 +59,7 @@ const v1 = new THREE.Vector3(), v3 = new THREE.Vector3();
 
 export class Fete {
   // c : { jeu, scene, col, monde, gestes (ceux du joueur), parvis, chien, camera, marc() (gens3 : Marc), agent() (gens4 :
-  // l'agent municipal), att et mRem (la remorque : remorque.js), matSol (le tas sur la place), son }
+  // l'agent municipal), att et mRem (la remorque : remorque.js), son, accel() (la scène accélérée, doigt posé : 3) }
   constructor(c) {
     this.c = c;
     const M = c.monde, P4 = c.jeu.lieux.portesOuvertes;
@@ -80,7 +83,10 @@ export class Fete {
     this.geoTable = pieceSeule([0]); this.geoEnceinte = pieceSeule([12]);
     this.geoPlanche = compacter(fusion([B(2.6, 0.05, 0.62, '#6b4a30', 0, 0.025, 0)]));
     this.geoCarton = compacter(fusion([B(0.5, 0.34, 0.4, '#c9a46a', 0, 0.17, 0), B(0.52, 0.02, 0.06, '#7d2333', 0, 0.34, 0), C(0.06, 0.06, 0.1, 6, '#ffe1a0', 0.12, 0.38, 0.05, 'x')]));
-    this.geoCaisses = compacter(pileCaisses(PILE)); this.geoVoyages = [];
+    this.geoCaisses = compacter(pileCaisses(PILE));
+    // le chariot de la mairie et la palette du comité des fêtes (créés la première fois qu'il en faut : mairie) ; leur état
+    // devant la mairie ; le voyage du chariot en cours (levage) ; après un voyage, ils restent là jusqu'à ce qu'on s'éloigne
+    this.cm = null; this.etatMairie = 'rien'; this.lev = null; this.apresMairie = false;
     this.etat = 'normal';
     this.raz();
   }
@@ -299,7 +305,9 @@ export class Fete {
   installerDebut(fin) {
     this.voir('range', null);
     for (const k of this.meubles.ordre) this.voirMeuble(k, false);
-    const I = this.installation = { j: [], m: [], fin, tables: [1, 0, 3, 2, 5, 4], bancs: [8, 7, 6, 11, 10, 9], fini: false };
+    // (les tables et les bancs, du dessus de leur pile au dessous ; Marc enlève d'abord les sangles)
+    const I = this.installation = { j: [], m: [], fin, tables: [5, 4, 3, 2, 1, 0], bancs: [11, 10, 9, 8, 7, 6], fini: false };
+    voirPiece(this.c.mRem.materiel, MATERIEL.SANGLES, false);
     const f = this.c.marc();
     f.gestes.g = null; f.p.outil = null; f.p.porte = null; f.ferme = false;
     f.p.placer(PORTE_CHAI.x, PORTE_CHAI.z, -Math.PI / 2); f.p.m.groupe.visible = true; f.etat = 'range';
@@ -321,29 +329,31 @@ export class Fete {
     return (D[k] = { x: P4[k].x, z: P4[k].z });
   }
 
-  // le point de la remorque d'où l'on prend une pièce (le flanc le plus proche de p), au sol ; et le dessus de la pièce
+  // la pièce k sur la remorque (repère de la remorque : remorque.js, surRemorque) ; son dessus, au-dessus du sol
+  pos(k, out = v1) { return surRemorque(this.c.mRem, k, out); }
+  // le point de la remorque d'où l'on prend une pièce (le flanc le plus proche de p, en face d'elle), au sol
   flanc(p, k, out) {
-    const att = this.c.att, P = MATERIEL.rem[k], loc = att.versMonde(0, 0, P[2], v1), gx = Math.cos(att.h), gz = -Math.sin(att.h);
+    const att = this.c.att, P = this.pos(k), loc = att.versMonde(0, 0, P.z, v3), gx = Math.cos(att.h), gz = -Math.sin(att.h);
     const s = (p.x - loc.x) * gx + (p.z - loc.z) * gz >= 0 ? 1 : -1;
-    att.versMonde(s * 1.7, 0, P[2], out);
+    att.versMonde(s * 1.7, 0, P.z, out);
     return out;
   }
   // à côté de la remorque, les mains libres : on peut y prendre une table
   prenable(p) {
     const I = this.installation;
     if (!I || this.tient || this.roule || !this.meubleJ || !I.tables.length) return false;
-    const att = this.c.att, c = att.versMonde(0, 0, -1.7, v1);
+    const att = this.c.att, P = this.pos(I.tables[0]), c = att.versMonde(P.x, 0, P.z, v1);
     return Math.hypot(p.x - c.x, p.z - c.z) < 3.4 && Math.hypot(p.x - att.pos.x, p.z - att.pos.z) < 5;
   }
-  // l'étiquette « Prendre une table » : au-dessus des piles de tables
-  get ouPrendre() { return this.c.att.versMonde(0, 1.9, -1.7, V0); }
+  // l'étiquette « Prendre une table » : au-dessus de la pile de tables
+  get ouPrendre() { const I = this.installation, P = this.pos(I && I.tables.length ? I.tables[0] : 0); return this.c.att.versMonde(P.x, 1.9, P.z, V0); }
   prendreMeuble(fin) {
     const k = this.meubleJ, G = this.c.gestes, j = this.J.joueur;
     if (!k) return;
     const I = this.installation, piece = I.tables[0], o = G.objet('table', this.geoTable, 0.5), P = this.flanc(j.pos, piece, { x: 0, y: 0, z: 0 });
-    const att = this.c.att, Rm = MATERIEL.rem[piece], A = att.versMonde(0, 0, Rm[2], { x: 0, y: 0, z: 0 });
+    const att = this.c.att, Rm = this.pos(piece, { x: 0, y: 0, z: 0 }), A = att.versMonde(0, 0, Rm.z, { x: 0, y: 0, z: 0 });
     G.lancer([...G.allerA(() => P, () => Math.atan2(A.x - P.x, A.z - P.z)),
-      G.prendreObjet(o, w => { att.versMonde(Rm[0], 1.06 + Rm[1], Rm[2], w); return w; }, TENIR, () => { this.oter(INSTALLE[k].prise); }, 0.9)],
+      G.prendreObjet(o, w => { att.versMonde(Rm.x, 1.06 + Rm.y, Rm.z, w); return w; }, TENIR, () => { this.oter(INSTALLE[k].prise); }, 0.9)],
     () => { this.tient = { k, o }; fin?.(k); });
   }
   // près de sa place, la table portée
@@ -362,7 +372,7 @@ export class Fete {
     if (!I) return;
     if (n >= M_MEUBLES.length) {
       // tout est posé de son côté : il attend à côté de la remorque
-      const P = this.flanc({ x: -92, z: -44 }, 3, { x: 0, y: 0, z: 0 });
+      const P = this.flanc({ x: -92, z: -44 }, 0, { x: 0, y: 0, z: 0 });
       G.lancer([...G.allerA(() => ({ x: P.x - 1.2, z: P.z }), () => Math.PI / 2)], () => { f.etat = 'dehors'; f.l = { x: f.p.pos.x, z: f.p.pos.z, h: f.p.h }; I.marcFini = true; this.finInstallation(); });
       return;
     }
@@ -375,10 +385,10 @@ export class Fete {
       e.push(G.prendreObjet(o, w => w.set(DEDANS_CHAI.x + 0.6, tb ? 0.5 : 0.2, DEDANS_CHAI.z), TENIR, () => {}, 0.8));
       e.push(...G.allerA(() => PORTE_CHAI, () => -Math.PI / 2));
     } else {
-      const piece = D.prise[0] === 't' ? I.tables[0] : D.prise[0], att = this.c.att, Rm = MATERIEL.rem[piece], P = { x: 0, y: 0, z: 0 }, A = { x: 0, y: 0, z: 0 };
+      const piece = D.prise[0] === 't' ? I.tables[0] : D.prise[0], att = this.c.att, Rm = this.pos(piece, { x: 0, y: 0, z: 0 }), P = { x: 0, y: 0, z: 0 }, A = { x: 0, y: 0, z: 0 };
       o = G.objet(D.prise[0] === 't' ? 'table' : 'enceinte', D.prise[0] === 't' ? this.geoTable : this.geoEnceinte, D.prise[0] === 't' ? 0.5 : 0.2);
-      e.push(...G.allerA(() => this.flanc(c, piece, P), () => { att.versMonde(0, 0, Rm[2], A); return Math.atan2(A.x - P.x, A.z - P.z); }));
-      e.push(G.prendreObjet(o, w => { att.versMonde(Rm[0], 1.06 + Rm[1], Rm[2], w); return w; }, D.prise[0] === 't' ? TENIR : TENIR_BAS, () => this.oter(D.prise), 0.9));
+      e.push(...G.allerA(() => this.flanc(c, piece, P), () => { att.versMonde(0, 0, Rm.z, A); return Math.atan2(A.x - P.x, A.z - P.z); }));
+      e.push(G.prendreObjet(o, w => { att.versMonde(Rm.x, 1.06 + Rm.y, Rm.z, w); return w; }, D.prise[0] === 't' ? TENIR : TENIR_BAS, () => this.oter(D.prise), 0.9));
     }
     const vers = { x: 0, z: 0 };
     e.push(...G.allerA(() => { const a = Math.atan2(c.x - f.p.pos.x, c.z - f.p.pos.z); vers.x = c.x - Math.sin(a) * 1.4; vers.z = c.z - Math.cos(a) * 1.4; return vers; }, () => Math.atan2(c.x - vers.x, c.z - vers.z)));
@@ -398,30 +408,83 @@ export class Fete {
   }
   get nInstalles() { const I = this.installation; return I ? I.j.length + I.m.length : this.nMeubles; }
 
-  /* ------------------------------------------------------------ l'agent municipal : charger, décharger (la mairie) */
-  // les voyages de l'agent (a : son entrée de gens4) entre le tas (S : sa place sur la place, matSol) et la remorque ; sens :
-  // 1 charger, -1 décharger. fin : tout est fait (il s'écarte et fait signe)
-  voyagesAgent(a, sens, fin) {
-    const G = a.gestes, S = this.P4.materiel, att = this.c.att, mRem = this.c.mRem, tas = this.c.matSol, W = { x: 0, y: 0, z: 0 }, Q = { x: 0, z: 0 };
-    const s = (S.x - att.pos.x) * Math.cos(att.h) - (S.z - att.pos.z) * Math.sin(att.h) >= 0 ? 1 : -1; // (le côté du tas : +x de la remorque, sa gauche)
-    const surTas = ks => { const m = milieuVoyage(ks, true); return { x: S.x + Math.sin(S.h) * m.z + Math.cos(S.h) * m.x, y: m.y, z: S.z + Math.cos(S.h) * m.z - Math.sin(S.h) * m.x }; };
-    const V = sens > 0 ? MATERIEL.voyages : [...MATERIEL.voyages].reverse(), e = [];
-    a.etat = 'range'; G.g = null; a.p.salut = false; a.p.regard = null;
-    V.forEach((ks, i) => {
-      const iv = MATERIEL.voyages.indexOf(ks), o = G.objet('voyage' + iv, this.geoVoyages[iv] || (this.geoVoyages[iv] = pieceSeule(ks)), ks[0] < 12 ? 0.42 : 0.22), mr = milieuVoyage(ks, false);
-      const tenir = ks[0] < 12 ? TENIR : TENIR_BAS;
-      const auTas = [...G.allerA(() => { const T = surTas(ks); Q.x = T.x + Math.sin(S.h) * 0.85; Q.z = T.z + Math.cos(S.h) * 0.85; return Q; }, () => S.h + Math.PI)];
-      const aRem = [...G.allerA(() => att.versMonde(s * 1.75, 0, mr.z, W), () => att.h - s * Math.PI / 2)];
-      const deTas = G.prendreObjet(o, w => { const T = surTas(ks); return w.set(T.x, tas.position.y + T.y, T.z); }, tenir, () => { for (const k of ks) voirPiece(tas, k, false); }, 0.85);
-      const surRem = G.poserObjet(o, w => { att.versMonde(mr.x, 1.08 + mr.y, mr.z, W); return w.set(W.x, W.y, W.z); }, () => { for (const k of ks) voirPiece(mRem.materiel, k, true); });
-      const deRem = G.prendreObjet(o, w => { att.versMonde(mr.x, 1.08 + mr.y, mr.z, W); return w.set(W.x, W.y, W.z); }, tenir, () => { for (const k of ks) voirPiece(mRem.materiel, k, false); }, 0.85);
-      const surTasP = G.poserObjet(o, w => { const T = surTas(ks); return w.set(T.x, tas.position.y + T.y, T.z); }, () => { tas.visible = true; for (const k of ks) voirPiece(tas, k, true); });
-      if (sens > 0) e.push(...auTas, deTas, ...aRem, surRem); else e.push(...aRem, deRem, ...auTas, surTasP);
-    });
-    e.push(...G.allerA(() => att.versMonde(s * 2.7, 0, 2.2, W), () => att.h - s * Math.PI / 2), { action: () => a.p.saluer?.() }, { duree: 0.8, maj: (dt, t) => G.immobile(dt, t) });
-    this.agentVite = 1.6;
-    G.lancer(e, () => { this.agentVite = 0; a.etat = 'dehors'; a.l = { x: a.p.pos.x, z: a.p.pos.z, h: a.p.h }; a.t = 0; fin(); });
+  /* ------------------------------------------------------------ la mairie : la palette, le chariot, l'agent municipal */
+  // le chariot de la mairie (vert, celui des services techniques) et la palette du comité des fêtes (au sol, sur les
+  // fourches) : créés la première fois qu'il en faut
+  get chariot() {
+    if (!this.cm) {
+      const ch = chariot('#4f7a3a'), [auSol, porte] = charges();
+      ch.groupe.visible = false; ch.groupe.name = 'chariot de la mairie';
+      this.c.scene.add(ch.groupe); this.c.scene.add(auSol);
+      this.cm = { ch, auSol, porte, sorti: false };
+    }
+    return this.cm;
   }
+  // Devant la mairie (main.js : voirPortes) : 'veille' (la palette au sol, le chariot garé derrière elle), 'lendemain' (le
+  // chariot garé, la place de la palette libre), 'rien' (rentrés : ni l'un ni l'autre, sans rien créer). Pendant un voyage
+  // du chariot, ou après, tant qu'on n'est pas loin, rien ne change.
+  mairie(etat) {
+    if (etat === this.etatMairie || this.lev || (this.apresMairie && etat === 'rien')) return;
+    this.etatMairie = etat;
+    if (etat === 'rien' && !this.cm) return;
+    const cm = this.chariot, S = this.P4.materiel, col = this.c.col;
+    if (etat === 'rien') {
+      cm.sorti = false; cm.ch.groupe.visible = false;
+      if (cm.ch.boite) { col.retirer(cm.ch.boite); cm.ch.boite = null; }
+      oterDuSol(cm.auSol, col);
+      return;
+    }
+    placerChariot(cm.ch, placeChariotMairie(S), col); cm.ch.gyro.visible = false; cm.sorti = true;
+    if (etat === 'veille') poserAuSol(cm.auSol, S, col); else oterDuSol(cm.auSol, col);
+  }
+  // Le voyage du chariot est-il possible, d'où la remorque s'est arrêtée ? (sens : 1 charger, -1 rendre) ; remorque.js :
+  // poseLevage, { ok, raison }
+  possible(sens) {
+    const cm = this.chariot;
+    return poseLevage(this.c.att, this.P4.materiel, sens, this.c.col, [cm.ch.boite, cm.auSol.userData.boite]);
+  }
+  // L'agent municipal (a : son entrée de gens4) charge la palette (sens 1) ou la reprend (sens -1) : il va rabattre la
+  // ridelle, monte sur le chariot, fait le voyage, en descend, relève la ridelle, revient à sa place et fait signe ; le
+  // joueur reste au volant. fin : tout est fait. Rend les poses du voyage (main.js : la caméra cadre la palette et la
+  // remorque)
+  levage(a, sens, fin) {
+    const L = this.possible(sens), cm = this.chariot, G = a.gestes, att = this.c.att, S = this.P4.materiel, A = this.P4.agent;
+    // (la ridelle : à côté de la palette sur la remorque, du côté le plus libre ; on y va et on en revient en passant au bout
+    // de la palette au sol, du même côté ; on monte et on descend du chariot de ce côté-là)
+    const zR = L.zP - 1.85 >= -2.9 ? L.zP - 1.85 : L.zP + 1.85, R = att.versMonde(L.cote * 1.66, 0, zR, { x: 0, y: 0, z: 0 });
+    const ax = Math.cos(S.h), az = -Math.sin(S.h), sr = (R.x - S.x) * ax + (R.z - S.z) * az >= 0 ? 1 : -1;
+    const via = { x: S.x + ax * sr * 1.9, z: S.z + az * sr * 1.9 }, gar = L.garage, siege = { x: gar.x + ax * sr * 1.05, z: gar.z + az * sr * 1.05 };
+    const vers = q => () => Math.atan2(q.x - a.p.pos.x, q.z - a.p.pos.z);
+    a.etat = 'range'; G.g = null; a.p.salut = false; a.p.regard = null; a.p.porte = null;
+    this.agentVite = 0.7; this.apresMairie = true;
+    G.lancer([...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, true), ...G.allerA(() => via, vers(siege)), ...G.allerA(() => siege, () => gar.h - sr * Math.PI / 2)], () => {
+      asseoir(a.p, cm.ch); a.etat = 'pilote';
+      this.lev = new Levage({ ch: cm.ch, att, G: L, porte: cm.porte, auSol: cm.auSol, conducteur: a.p, col: this.c.col, vite: 1.5, son: n => son(this.c, n) });
+      this.lev.fini$ = () => {
+        descendre(a.p, cm.ch, this.c.scene, sr); a.etat = 'range';
+        G.lancer([...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, false), ...G.allerA(() => A, () => A.h),
+          { action: () => a.p.saluer?.() }, { duree: 0.8, maj: (dt, t) => G.immobile(dt, t) }],
+        () => { this.agentVite = 0; a.etat = 'dehors'; a.l = { x: a.p.pos.x, z: a.p.pos.z, h: a.p.h }; a.t = 0; fin(); });
+      };
+    });
+    // (la caméra : vue presque de côté, du côté opposé au tracteur et un peu de celui de la palette : le chariot de profil,
+    // la ridelle rabattue, le tracteur au fond ; elle suit le milieu entre la palette et sa place sur la remorque, tiré vers
+    // qui travaille, l'agent municipal ou le chariot : maj, cadrer)
+    const C = att.versMonde(L.xP, 0, L.zP, { x: 0, y: 0, z: 0 }), tr = att.tr || att, lat = (tr.pos.x - S.x) * ax + (tr.pos.z - S.z) * az;
+    L.milieu = { x: (S.x + C.x) / 2, z: (S.z + C.z) / 2 };
+    L.cadre = { x: L.milieu.x, z: L.milieu.z, h: S.h + (lat >= 0 ? 1.2 : -1.2) };
+    this.cadreLev = L;
+    return L;
+  }
+  // la caméra pendant le voyage du chariot : le milieu, tiré vers le chariot (le devant de ses fourches) ou vers l'agent
+  // municipal à pied
+  cadrer() {
+    const L = this.cadreLev, M = L.milieu, c = L.cadre, a = this.c.agent(), lev = this.lev;
+    const x = lev ? lev.x + Math.sin(lev.h) * 1.4 : a.p.pos.x, z = lev ? lev.z + Math.cos(lev.h) * 1.4 : a.p.pos.z;
+    c.x = M.x + (x - M.x) * 0.6; c.z = M.z + (z - M.z) * 0.6;
+  }
+  // un personnage (cercle p, r) repoussé hors du chariot de la mairie qui roule (main.js : horsDesVehicules)
+  pousser(p, r) { if (this.lev) this.lev.pousser(p, r); }
 
   /* ------------------------------------------------------------ à chaque image */
   // dt, t ; ego : le joueur ou son véhicule
@@ -437,6 +500,24 @@ export class Fete {
       if (f.etat === 'range' && f.gestes.actif) f.gestes.update(dt * (this.marcVite + (this.notrePartFaite ? (this.vu(f.p.pos.x, f.p.pos.z) ? 2.2 : 6) : 0)), t);
     }
     if (this.agentVite) { const a = this.c.agent(); if (a && a.etat === 'range' && a.gestes.actif) a.gestes.update(dt * this.agentVite, t); }
+    // le chariot de la mairie : son voyage (plus vite, doigt posé) ; dessiné de près ; rentré quand on s'est éloigné
+    const cm = this.cm;
+    if (cm && cm.sorti) {
+      // (le chariot et la palette au sol, dessinés de près seulement)
+      const cam = this.c.camera.position;
+      voirChariot(cm.ch, cam.x, cam.z);
+      const vu = !!cm.auSol.userData.boite && cm.ch.groupe.visible;
+      if (cm.auSol.visible !== vu) cm.auSol.visible = vu;
+      if (this.lev) {
+        this.lev.maj(dt * (this.c.accel ? this.c.accel() : 1), t);
+        if (this.lev.fini) { const f = this.lev.fini$; this.lev = null; f?.(); }
+      }
+      if (this.agentVite && this.cadreLev) this.cadrer();
+      else if (this.apresMairie && !this.agentVite) {
+        const e = this.J.auVolant ? this.J.tr.pos : this.J.joueur.pos, S = this.P4.materiel;
+        if (Math.hypot(e.x - S.x, e.z - S.z) > 80) { this.apresMairie = false; this.mairie('rien'); }
+      }
+    }
     // le reste du parvis, rangé par Marc pendant qu'on va à la mairie : quand on ne le regarde pas
     if (this.reste) {
       let encore = false;

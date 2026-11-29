@@ -52,29 +52,36 @@
 //             nuit)
 //   velo      le vélo du joueur : prendre un vélo garé, le chèque à vélo, pédaler, tourner, freiner, descendre, le reprendre,
 //             un vélo couché poussé par le van, la conduite assistée pas bloquée, emprunter le vélo d'un cycliste, la nuit
-//   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (la cour rangée, tracteur, mairie,
-//             installation meuble par meuble, banderole ; pas de lit tant que la cour n'est pas prête), le jour J (l'annonce
+//   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (la cour rangée, tracteur, la mairie et
+//             son chariot élévateur, on reste au volant, installation meuble par meuble, banderole ; pas de lit tant que la cour n'est pas prête), le jour J (l'annonce
 //             avant le véhicule ; pas de lit pendant la fête), le traiteur, le portable, la caisse avec les visiteurs, Marc,
 //             la dégustation, la carte de fin, les statistiques pour demain, le lendemain
 //   lendemain la veille (comme portes), le jour J abrégé, puis le lendemain : le parvis revenu, le matériel sur la remorque,
 //             Marc après l'annonce du jour (les chiffres d'abord), ses tickets jusqu'à 21 h, les statistiques au bureau du
-//             chai (dont ceux de Marc), le merci, le matériel rendu à la mairie pièce par pièce, bouclé ; le lundi, le
+//             chai (dont ceux de Marc), le merci, le matériel rendu à la mairie au chariot, bouclé ; le lundi, le
 //             parvis parle encore de la fête ; la sauvegarde et la reprise (le lendemain, une vieille partie au supplément
 //             du jour J)
 //   portesordi les écrans de l'ordinateur de la mission 4 : ciblage guidé, Brevo (le SMS, sa mention sanitaire, 2 SMS),
-//             courrier, relances, caisse (la fiche du client au comptoir, « Ticket N° TK-... », les ventes du jour HT
+//             courrier, relances, caisse (les deux fenêtres des captures, le client au-dessus du portable, rien de faux qui
+//             passe, « Facture N° F-2026-... », les ventes du jour HT
 //             produit par produit), statistiques (rien que des tickets), le merci aux clients passés en caisse
 //   visiteurs les visiteurs des portes ouvertes : la cour, la file de la caisse (pas de buffet sans les plateaux), la
 //             dégustation, la fermeture
 //   soiree    la soirée des portes ouvertes : à table (de vraies places), les invités venus goûter (Gilles, Hugues Ravenel,
 //             Clémence), un verre servi à table, la carte de fin et le temps qui saute, le bal (guirlandes, danseurs, le
-//             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), la fermeture, les voitures
-//             qui repartent
+//             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), les lumières de la piste
+//             (éteintes l'après-midi, allumées le soir, qui suivent la musique, ce qu'elles coûtent ; éteintes à 21 h), la
+//             fermeture, les voitures qui repartent
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
 //   rejouercaisse la caisse des portes ouvertes rejouée seule, la mission 4 gagnée : « Rejouer la caisse » et le meilleur
 //             service sur l'accueil et dans l'app Missions ; le jour J à 10 h, tout installé, un nouveau tirage ; les dix
 //             clients, le bilan, Marc ; rejouée depuis le téléphone (la page rechargée)
+//   musique   la vraie musique (musique.js, musique/) : rien demandé au réseau avant d'écouter ; au volant, un morceau de
+//             la station en flux, son titre sur le bandeau, du son (pas des zéros) ; les stations l'une après l'autre,
+//             Radio Sarment (ses airs), coupée ; descendu, le fichier lâché ; la sono : l'après-midi la musette, le bal
+//             qui enchaîne sur l'électro, le battement qui suit la lecture, la radio qui se tait ; les fichiers absents,
+//             les airs composés ; les crédits du téléphone ; les fichiers et leur poids (servis par un petit serveur local)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -110,6 +117,31 @@ await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la ch
 const ev = (f, ...a) => page.evaluate(f, ...a);
 const capture = async nom => { await new Promise(r => setTimeout(r, 250)); await page.screenshot({ path: join(sortie, nom + '.jpg'), type: 'jpeg', quality: 85 }); console.log('capture', join('essais', dossier, nom + '.jpg')); };
 const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'ÉCHEC ') + msg); if (!cond) erreurs.push('échec : ' + msg); };
+// La musique (musique/) servie comme GitHub Pages (en-tête CORS, plages d'octets) par un petit serveur local, qui note ce
+// qu'on lui demande : le banc musique, et MUSIQUE=1 pour jouer n'importe quel banc avec la vraie musique (sans cela, un
+// navigateur piloté ne va pas chercher les fichiers : musique.js, base)
+let musiqueLocale = null;
+async function serveurMusique() {
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const dossier = join(root, 'musique'), demandes = [];
+  const serveur = createServer((req, res) => {
+    const nom = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
+    demandes.push(nom);
+    let d;
+    try { d = readFileSync(join(dossier, nom)); } catch (_) { res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); res.end(); return; }
+    const plage = /bytes=(\d*)-(\d*)/.exec(req.headers.range || ''), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes' };
+    if (plage) {
+      const a = Number(plage[1] || 0), b = plage[2] ? Number(plage[2]) : d.length - 1;
+      res.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${b}/${d.length}`, 'Content-Length': b - a + 1 }); res.end(d.subarray(a, b + 1));
+    } else { res.writeHead(200, { ...h, 'Content-Length': d.length }); res.end(d); }
+  });
+  await new Promise(r => serveur.listen(0, '127.0.0.1', r));
+  serveur.unref();
+  musiqueLocale = { BASE: `http://127.0.0.1:${serveur.address().port}/`, demandes };
+  return musiqueLocale;
+}
+if (process.env.MUSIQUE) { await serveurMusique(); await ev(B => CL.son.musique.base(B), musiqueLocale.BASE); console.log('la vraie musique, servie par ' + musiqueLocale.BASE); }
 
 if (scenario === 'accueil') {
   await new Promise(r => setTimeout(r, 600));
@@ -917,6 +949,10 @@ if (scenario === 'habillage') {
       C.id = 1; C.jx = 0; C.jy = 0;
       for (let k = 0; k < max && !but(); k++) {
         CL.step(1); t += 1 / 60;
+        // (la route gardée dégagée : une voiture de la départementale qui revient du bout du monde vers le bourg et le
+        // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
+        // chacun attendait l'autre)
+        if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
         if (CL.tr.chocVu > 0.15) chocs++;
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
@@ -2088,10 +2124,12 @@ if (scenario === 'velos') {
 // La veille des portes ouvertes (mission 4 ; fete.js), de bout en bout, pour les scénarios portes et lendemain (T4 : les
 // aides du scénario portes, PRE4). Au réveil, la cour à ranger : Marc rentre ses caisses, le joueur roule le nettoyeur, la
 // pompe à vin et la brouette jusqu'au chai (les étiquettes), le reste part quand on ne le regarde plus, Marc va à la
-// remorque ; le van refusé, le tracteur, Marc attelle ; à la mairie, l'agent municipal voyage par voyage ; le retour (la
-// route dégagée : c'est la mission qu'on vérifie, pas la circulation), l'installation meuble par meuble, avec Marc ; la
+// remorque ; le van refusé, le tracteur, Marc attelle ; à la mairie, l'agent municipal rabat la ridelle et pose la palette
+// du matériel sur la remorque au chariot élévateur, d'un seul voyage, on reste au volant (Teddy, 29/11/2026) ; le retour
+// (la route dégagée : c'est la mission qu'on vérifie, pas la circulation), l'installation meuble par meuble, avec Marc ; la
 // banderole ; le tracteur rangé une fois qu'on ne le regarde plus. Captures : la cour à ranger, le coin rangé du chai, la
-// cour rangée, l'agent municipal qui charge, l'installation en cours, la cour installée, la banderole.
+// cour rangée, la palette et le chariot devant la mairie, le chariot qui la pose (vu du jeu, de près), la remorque
+// chargée, l'installation en cours, la cour installée, la banderole.
 const PRE4 = () => {
   window.T4 = {
     obj: () => document.querySelector('#objectif')?.textContent || '',
@@ -2102,6 +2140,10 @@ const PRE4 = () => {
       C.id = 1; C.jx = 0; C.jy = 0;
       for (let k = 0; k < max && !but(); k++) {
         CL.step(1); t += 1 / 60;
+        // (la route gardée dégagée : une voiture de la départementale qui revient du bout du monde vers le bourg et le
+        // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
+        // chacun attendait l'autre)
+        if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
         if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
@@ -2118,10 +2160,49 @@ const PRE4 = () => {
     // la route dégagée (la circulation n'est pas ce qu'on vérifie ici) : les voitures de la départementale au loin, les
     // cyclistes ailleurs
     degager() {
+      this.libre = true;
       for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
       for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
     },
     // où se tenir pour ranger un objet (du côté de sa poignée), et où le poser au chai
+    // devant la mairie (fete.js : mairie) : 'veille', la palette au sol, le chariot garé derrière ; 'lendemain', le chariot
+    // seul ; 'rien' : ni l'un ni l'autre (et plus de boîte). (Dessinés seulement de près : on lit leurs boîtes.)
+    mairie(e) {
+      const F = CL.fete, cm = F.cm, S = CL.jeu.lieux.portesOuvertes.materiel;
+      if (e === 'rien') return !cm || (!cm.sorti && !cm.ch.groupe.visible && !cm.auSol.visible && !cm.ch.boite && !cm.auSol.userData.boite);
+      const g = cm && cm.ch.groupe.position, P = { x: S.x - Math.sin(S.h) * 3.045, z: S.z - Math.cos(S.h) * 3.045 };
+      return !!cm && cm.sorti && !!cm.ch.boite && Math.hypot(g.x - P.x, g.z - P.z) < 0.05 && (e === 'veille' ? !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 : !cm.auSol.userData.boite);
+    },
+    // le voyage du chariot de la mairie (on vient de s'arrêter, l'agent municipal a commencé), joué jusqu'à arret(L) (L : le
+    // voyage en cours, fete.js : lev) ou jusqu'au bout ; ce qu'on y relève (window.LV, depuis levageDebut) : le joueur
+    // reste au volant ; une seule prise de la palette ; la ridelle rabattue pendant le voyage, relevée à la fin ; le chariot
+    // jamais dans la remorque ni contre le tracteur (le devant de son mât et ses roues avant, hors du plateau)
+    levageDebut() { window.LV = { t: 0, descendu: false, prises: 0, avant: false, ridelle: 0, dedans: 0, pres: 9, fin: 0, agent: '' }; },
+    levage(arret) {
+      const J = CL.jeu, Q = CL.portes, F = CL.fete, att = CL.attelage, ag = CL.gens4.liste[0], W = window.LV;
+      for (let n = 0; n < 60 * 90 && Q.occupe; n++) {
+        if (arret && arret(F.lev)) break;
+        CL.step(1); W.t += 1 / 60;
+        if (!J.auVolant) W.descendu = true;
+        const L = F.lev, p = !!L && L.porte.visible;
+        if (p && !W.avant) W.prises++;
+        W.avant = p;
+        W.ridelle = Math.max(W.ridelle, ...att.ridelleK);
+        if (L) {
+          const h = L.h, c = Math.cos(att.h), s = Math.sin(att.h);
+          for (const [lx, lz] of [[0.3, 1.05], [-0.3, 1.05], [0.56, 0.92], [-0.56, 0.92]]) {
+            const wx = L.x + lx * Math.cos(h) + lz * Math.sin(h), wz = L.z - lx * Math.sin(h) + lz * Math.cos(h), dx = wx - att.pos.x, dz = wz - att.pos.z;
+            const rx = dx * c - dz * s, rz = dx * s + dz * c;
+            if (Math.abs(rx) < 1.2 && rz > -3.3 && rz < 3.0) W.dedans++;
+          }
+          const tr = att.tr; if (tr) W.pres = Math.min(W.pres, Math.hypot(L.x - tr.pos.x, L.z - tr.pos.z));
+        }
+      }
+      W.fin = Math.max(...att.ridelleK); W.agent = ag.etat;
+      return W;
+    },
+    // la palette au-dessus du plateau, dans les bras du chariot
+    auDessus: L => !!L && L.porte.visible && L.y > 1.2 && L.etapes[L.i] && L.etapes[L.i].t === 'route',
     PRISE: { nettoyeur: [-82.5, -47.6], pompe: [-77.05, -48.35], brouette: [-81.35, -41.9] },
     COIN: { nettoyeur: [-75.1, -50.3], pompe: [-73.9, -50.4], brouette: [-73.3, -48.6] },
   };
@@ -2132,9 +2213,9 @@ async function veille4(ev, capture, ok) {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0];
     try {
       const vus = Object.values(F.objVu).every(Boolean);
-      log.push([`une semaine plus tard, le vendredi 18 décembre, 7 h : la veille ; personne ne travaille sur le parvis, tout y est encore ; Marc rentre les caisses au chai ; la remorque vide au bord de l'allée ; le matériel sur la place, l'agent municipal à côté (objectif : ${T.obj()})`,
+      log.push([`une semaine plus tard, le vendredi 18 décembre, 7 h : la veille ; personne ne travaille sur le parvis, tout y est encore ; Marc rentre les caisses au chai ; la remorque vide au bord de l'allée ; devant la mairie, la palette du matériel et le chariot élévateur garé derrière, l'agent municipal à côté (objectif : ${T.obj()})`,
         Q.etape === 'materiel' && !Q.rangee && Math.floor(J.minutes / 1440) === 10 && J.minutes % 1440 < 7 * 60 + 10 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && !CL.mRem.materiel.visible
-        && F.etat === 'absents' && vus && CL.parvis.ouvriers.every(o => !o.present && !o.p.m.groupe.visible) && marc.etat === 'range' && marc.p.m.groupe.visible && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.matSol.visible
+        && F.etat === 'absents' && vus && CL.parvis.ouvriers.every(o => !o.present && !o.p.m.groupe.visible) && marc.etat === 'range' && marc.p.m.groupe.visible && ag.etat === 'dehors' && ag.p.m.groupe.visible && T.mairie('veille')
         && T.obj().includes('Rangez la cour') && !J.guide]);
       // (la veille, de jour, la cour pas prête : pas de lit ; une phrase dit pourquoi)
       const Hd = J.hud, d0 = Hd.dire, dits = []; Hd.dire = function (l, f) { for (const x of l) dits.push(x.txt); return d0.call(this, l, f); };
@@ -2161,7 +2242,10 @@ async function veille4(ev, capture, ok) {
       const coinI = k => ['nettoyeur', 'pompe', 'brouette'].indexOf(k);
       for (const k of ['nettoyeur', 'pompe', 'brouette']) {
         const O = CL.monde.parvis4.objets[k], [px, pz] = T.PRISE[k];
-        CL.teleporter(px, pz, 0); CL.step(5);
+        // (d'abord bien sorti du chai, où l'on vient de poser l'objet d'avant : sinon la caméra reste dans la halle, chai.js,
+        // et sur un téléphone tenu droit l'étiquette du dehors n'est pas dans l'image ; puis tourné vers l'objet)
+        CL.teleporter(-85, -45, 0); CL.step(10);
+        CL.teleporter(px, pz, Math.atan2(O.x - px, O.z - pz)); CL.step(5);
         const lab = { nettoyeur: 'Ranger le nettoyeur', pompe: 'Ranger la pompe à vin', brouette: 'Ranger la brouette' }[k];
         const vuLab = T.vu(lab);
         CL.agir(); CL.finirGeste(); CL.step(3);
@@ -2220,30 +2304,36 @@ async function veille4(ev, capture, ok) {
       log.push([`en conduite assistée jusqu'à la place du bourg (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal charge`, a.ok && a.butees === 0 && ag.etat === 'range']);
       const reste = Object.entries(F.objVu).filter(([k, v]) => v).map(([k]) => k);
       log.push([`pendant ce temps, le reste du parvis est rangé (Marc l'a rentré, on ne le voyait plus : ${reste.length ? reste.join(', ') : 'plus rien'}) ; plus de caisses ; plus personne n'y travaille`, !reste.length && !F.reste && F.etat === 'range' && CL.parvis.cache]);
-      // trois voyages, puis une capture
-      let v = 0, avant = null, t = 0;
-      for (let n = 0; n < 6000 && J.gestes.actif && v < 3; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
-      window.V4 = { v, avant, t };
+      CL.step(10);
+      log.push([`devant la mairie : la palette au sol, le chariot garé derrière elle ; l'agent municipal y va (objectif : ${T.obj()})`, T.mairie('veille') && T.obj().includes('chariot') && T.obj().includes('volant')]);
+      // le voyage du chariot, jusqu'à ce que la palette passe au-dessus du plateau
+      T.levageDebut(); T.levage(T.auDessus);
+      log.push([`la palette dans les fourches, au-dessus du plateau (${CL.fete.lev ? 'étape ' + CL.fete.lev.i : 'pas de voyage : ' + CL.fete.possible(1).raison})`, T.auDessus(CL.fete.lev)]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  await ev(() => { const a = CL.attelage.pos, S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo((a.x + S.x) / 2 - 6, 4.2, (a.z + S.z) / 2 + 6, (a.x + S.x) / 2, 0.8, (a.z + S.z) / 2); CL.step(1); });
-  await capture('veille-gilles-charge');
+  await capture('veille-chariot');
+  await ev(() => { const L = CL.fete.lev; if (L) { CL.photo(L.x - 4.6, 2.5, L.z - 2.4, L.x, 1.0, L.z + 1.8); CL.step(1); } });
+  await capture('veille-chariot-pres');
   await ev(() => CL.photo());
   r = await ev(() => {
-    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, ag = CL.gens4.liste[0], W = window.V4;
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, cm = F.cm;
     try {
-      let { v, avant, t } = W;
-      for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
+      const W = T.levage();
       CL.step(10);
-      const P = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
-      log.push([`le matériel chargé pièce par pièce : ${v} voyages de l'agent municipal (deux tables, trois bancs, une enceinte...) en ${(t / 60).toFixed(0)} s ; les seize pièces sur la remorque (${P.nVu}), plus rien sur la place (${S.nVu}) ; la balise : la cour (objectif : ${T.obj()})`,
-        Q.materiel === 'charge' && v >= 7 && v <= 8 && t / 60 < 40 && P.nVu === 16 && CL.mRem.materiel.visible && S.nVu === 0 && !CL.matSol.visible && Q.cible && Q.cible.x < -85 && Q.cible.z < -45]);
+      const P = CL.mRem.materiel.userData.plages;
+      log.push([`la palette posée sur la remorque au chariot élévateur, d'un seul voyage (${W.prises} prise) en ${W.t.toFixed(0)} s, sans descendre du tracteur (${!W.descendu}) ; la ridelle rabattue pendant le voyage (${W.ridelle.toFixed(2)}), relevée ensuite (${W.fin.toFixed(2)}) ; le chariot ni dans la remorque (${W.dedans}) ni contre le tracteur (${W.pres.toFixed(1)} m) ; l'agent municipal à sa place (${W.agent})`,
+        Q.materiel === 'charge' && W.prises === 1 && !W.descendu && J.auVolant && W.t < 40 && W.ridelle > 0.99 && W.fin < 0.01 && W.dedans === 0 && W.pres > 3 && W.agent === 'dehors']);
+      log.push([`sur la remorque : les seize pièces, les sangles et la palette (${P.nVu}) ; plus rien devant la mairie, le chariot rangé à sa place (balise : la cour ; objectif : ${T.obj()})`,
+        P.nVu === 18 && CL.mRem.materiel.visible && !cm.auSol.visible && !cm.auSol.userData.boite && !F.lev && !!cm.ch.boite && Q.cible && Q.cible.x < -85 && Q.cible.z < -45]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  await ev(() => { const S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo(S.x - 5.5, 3.2, S.z - 4.5, S.x + 0.5, 0.9, S.z + 2.4); CL.step(2); });
+  await capture('veille-mairie-apres');
+  await ev(() => CL.photo());
   await ev(() => { const p = CL.attelage.pos; CL.photo(p.x - 2, 5.5, p.z - 9, p.x + 1, 1.2, p.z); CL.step(2); });
   await capture('remorque-chargee');
   await ev(() => CL.photo());
@@ -2296,8 +2386,9 @@ async function veille4(ev, capture, ok) {
       CL.step(10);
       const ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
       const banVue = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) > 0.3;
-      log.push([`installé avec Marc en ${(J.minutes - window.M4).toFixed(0)} minutes de jeu (${n4} meubles posés pendant nos voyages) : ${L.portesOuvertes.meubles.ordre.length} meubles (${F.nMeubles}), la banderole au portail, la remorque vide ; rentrer dormir (objectif : ${T.obj()})`,
-        Q.materiel === 'installe' && F.nMeubles === L.portesOuvertes.meubles.ordre.length && banVue && CL.mRem.materiel.userData.plages.nVu === 0 && J.minutes - window.M4 < 70 && n4 >= 4 && n4 < L.portesOuvertes.meubles.ordre.length && T.obj().includes('dormir') && Q.cible === L.maison]);
+      const Pv = CL.mRem.materiel.userData.plages.vu;
+      log.push([`installé avec Marc en ${(J.minutes - window.M4).toFixed(0)} minutes de jeu (${n4} meubles posés pendant nos voyages) : ${L.portesOuvertes.meubles.ordre.length} meubles (${F.nMeubles}), la banderole au portail, sur la remorque la palette vide (sans ses sangles) ; rentrer dormir (objectif : ${T.obj()})`,
+        Q.materiel === 'installe' && F.nMeubles === L.portesOuvertes.meubles.ordre.length && banVue && Pv.slice(0, 17).every(v => !v) && Pv[17] && J.minutes - window.M4 < 70 && n4 >= 4 && n4 < L.portesOuvertes.meubles.ordre.length && T.obj().includes('dormir') && Q.cible === L.maison]);
       log.push(['les tables arrêtent : une boîte de collision par meuble', (() => { const t = L.portesOuvertes.tables[1]; CL.teleporter(t[0], t[1], 0); CL.step(5); return Math.hypot(J.joueur.pos.x - t[0], J.joueur.pos.z - t[1]) > 0.5; })()]);
       // le tracteur et la remorque rangés une fois qu'on ne les regarde plus
       CL.teleporter(-99, -57, Math.PI); CL.step(30);
@@ -2481,11 +2572,11 @@ if (scenario === 'portes') {
         CL.step(20);
       }
       const voulu = CL.PORTES_CLIENTS.join();
-      log.push([`la caisse : les dix clients arrivent au comptoir dans l'ordre (${ordre.join(', ')} ; ${attenteMax.toFixed(0)} s d'attente au plus), un ticket faux refusé (« ${refus} »), les dix bons tickets ; la relève`, ordre.join() === voulu && refus.length > 0 && bons === 10 && Q.caisse.tickets.length === 10 && Q.etape === 'releve']);
+      log.push([`la caisse : les dix clients arrivent au comptoir dans l'ordre (${ordre.join(', ')} ; ${attenteMax.toFixed(0)} s d'attente au plus), une facture fausse refusée (« ${refus} »), les dix bonnes factures ; la relève`, ordre.join() === voulu && refus.length > 0 && bons === 10 && Q.caisse.tickets.length === 10 && Q.etape === 'releve']);
       // le bilan du service sur l'écran de la caisse : Marc attend qu'on le ferme
       for (let n = 0; n < 60 * 4; n++) CL.step(1);
       const bilan = document.querySelector('#pc .cs-bilan');
-      log.push([`le bilan du service (${Q.caisse.bilan && Q.caisse.bilan.medaille}, ${Q.caisse.bilan && Q.caisse.bilan.corrections} correction) : l'ordinateur reste ouvert dessus`, !!bilan && J.pc.ouvert && Q.etape === 'releve' && Q.caisse.bilan.corrections === 1]);
+      log.push([`le bilan du service (${Q.caisse.bilan && Q.caisse.bilan.medaille}, ${Q.caisse.bilan && Q.caisse.bilan.aides} aide) : l'ordinateur reste ouvert dessus`, !!bilan && J.pc.ouvert && Q.etape === 'releve' && Q.caisse.bilan.aides === 1]);
       document.querySelector('#pc [data-a="cs-marc"]')?.click();
       const marc = CL.gens3.liste[2];
       for (let n = 0; n < 60 * 40 && Q.etape === 'releve'; n++) CL.step(1);
@@ -2520,6 +2611,8 @@ if (scenario === 'portes') {
       log.push([`trois invités servis : pas encore (objectif : ${objTrois})`, objTrois.includes('3 sur 5')]);
       CL.step(30);
       log.push([`cinq invités servis (${V.nServis}) : la mission 4 est gagnée`, Q.etape === 'fin' && CL.SAUVE.gagnees.portes === true]);
+      // (la feuille de dégustation du bar : une bouteille de chaque cuvée ouverte à 10 h ; les verres servis comptés)
+      log.push([`la feuille de dégustation du bar : ${Q.bouteillesDegust.map(([id, q]) => q + ' ' + id).join(', ')} (${Q.degust.verres} verres servis) ; Marc l'a dit à la relève`, Q.degust.bar && Q.degust.verres >= 5 && Q.nBouteilles === 5 && !Q.degust.facture && (window.DITS || []).some(x => x.includes('feuille de dégustation'))]);
       CL.step(60 * 6);
       const cta = document.querySelector('#fin-cta');
       log.push(['la carte de fin : la caisse de Vitisoft, le lien vers la page de la caisse (source du jeu) ; « Continuer : la soirée »', J.finVue && document.querySelector('#fin-titre').textContent.includes('caisse') && !cta.hidden && cta.href === 'https://vitisoft.fr/fonctionnalites/caisse-caveau/?source=jeu-tournee-generale' && Q.etape === 'soiree' && document.querySelector('#continuer').textContent === 'Continuer : la soirée']);
@@ -2847,8 +2940,9 @@ if (scenario === 'lendemain') {
   // veille entière (veille4), le jour J abrégé (dix tickets encaissés par l'API, cinq invités servis : gagnée ; le scénario
   // portes le joue en vrai), la nuit ; le lendemain : le parvis revenu (les ouvriers aussi), le décor et la banderole
   // rangés, le matériel démonté sur la remorque au bord de l'allée, Marc à côté ; les statistiques au bureau du chai
-  // (l'icône de Vitisoft), le merci ; Marc attelle ; à la mairie, l'agent municipal décharge pièce par pièce et remercie ;
-  // bouclé ; le tas rentré quand on s'éloigne ; la nuit d'après, la remorque rangée ; la sauvegarde et la reprise (le
+  // (l'icône de Vitisoft), le merci ; Marc attelle ; à la mairie, l'agent municipal reprend la palette au chariot élévateur,
+  // on reste au volant, et il remercie ; bouclé (la facture de dégustation faite au bureau, après le merci) ; le tas rentré
+  // quand on s'éloigne ; la nuit d'après, la remorque rangée ; la sauvegarde et la reprise (le
   // lendemain au milieu ; une vieille partie au supplément du jour J, 'stats').
   await ev(PRE4);
   let r = await ev(() => {
@@ -2890,17 +2984,17 @@ if (scenario === 'lendemain') {
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
       const R = J.remorque, marc = CL.gens3.liste[2], ag = CL.gens4.liste[0], ban = CL.monde.parvis4.banderole.morceaux[0], pa = ban.m.geometry.attributes.position.array, i0 = ban.i0 * 3;
       const banCachee = Math.abs(pa[i0] - pa[i0 + 3]) + Math.abs(pa[i0 + 1] - pa[i0 + 7]) < 1e-6;
-      log.push([`le lendemain, dimanche 20 décembre, 7 h : le décor et la banderole rangés, le parvis revenu (ses objets, leurs boîtes, le coin rangé du chai vide), le chien libre ; le matériel démonté sur la remorque au bord de l'allée, Marc à côté ; l'agent municipal sur la place (objectif : ${T.obj()})`,
+      log.push([`le lendemain, dimanche 20 décembre, 7 h : le décor et la banderole rangés, le parvis revenu (ses objets, leurs boîtes, le coin rangé du chai vide), le chien libre ; le matériel démonté, sanglé sur sa palette, sur la remorque au bord de l'allée, Marc à côté ; l'agent municipal sur la place, le chariot de la mairie garé, la place de la palette libre (objectif : ${T.obj()})`,
         Q.etape === 'lendemain' && Q.materiel === 'demonte' && Math.floor(J.minutes / 1440) === 12 && F.nMeubles === 0 && banCachee && F.etat === 'normal' && Object.values(F.objVu).every(Boolean)
         && Object.values(CL.monde.parvis4.objets).every(O => O.boites.every(b => CL.col.boites.includes(b))) && F.coinP.nVu === 0 && !CL.chien.fete && !CL.parvis.cache
-        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.mRem.materiel.userData.plages.nVu === 16 && marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4
-        && ag.etat === 'dehors' && ag.p.m.groupe.visible && CL.monde.portableBureau.visible && T.obj().includes('mairie') && T.obj().includes('statistiques') && Q.cible === L.pc]);
+        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.mRem.materiel.userData.plages.nVu === 18 && marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4
+        && ag.etat === 'dehors' && ag.p.m.groupe.visible && T.mairie('lendemain') && CL.monde.portableBureau.visible && T.obj().includes('mairie') && T.obj().includes('statistiques') && Q.cible === L.pc]);
       // Marc attend l'annonce du jour ; sa phrase suit l'ordre guidé (les chiffres au bureau, puis le tracteur) ; il tutoie
       for (let n = 0; n < 60 * 20 && !DITS.some(x => x.startsWith('Marc: Tout est chargé')); n++) CL.step(1);
       const iA = DITS.findIndex(x => x.includes('Le lendemain des portes ouvertes')), iM = DITS.findIndex(x => x.startsWith('Marc: Tout est chargé'));
       log.push([`le lendemain : l'annonce du jour d'abord, puis Marc (« ${DITS[iM]} »), qui renvoie d'abord au bureau (la balise : le bureau du chai)`, iA >= 0 && iM > iA && DITS[iM].includes('Quand tu auras regardé tes chiffres au bureau') && Q.cible === L.pc]);
       // (Marc a tenu la caisse jusqu'à 21 h : ses tickets, à la fermeture ou au réveil ; mission4.js, comblerMarc)
-      log.push([`Marc a encaissé jusqu'à 21 h : ${Q.nMarc} tickets à lui, à la suite des nôtres (TK-0011...), à la fermeture`, Q.nMarc >= 20 && Q.caisse.tickets.length === 10 + Q.nMarc && Q.caisse.tickets[10].par === 'marc' && Q.caisse.tickets[10].n === 11]);
+      log.push([`Marc a encaissé jusqu'à 21 h : ${Q.nMarc} factures à lui, à la suite des nôtres (F-2026-0144...), à la fermeture`, Q.nMarc >= 20 && Q.caisse.tickets.length === 10 + Q.nMarc && Q.caisse.tickets[10].par === 'marc' && Q.caisse.tickets[10].n === 11]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -2919,7 +3013,7 @@ if (scenario === 'lendemain') {
       // (7 h 40, le temps de lire : les ouvriers du parvis arrivent, sans qu'on les voie arriver)
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 7 * 60 + 40; CL.step(60);
       const e = document.querySelector('#pc-ecran').textContent, st = Q.stats;
-      log.push([`Vitisoft s'ouvre sur les statistiques des portes ouvertes : ${st.tickets} tickets (dont ${st.marc} par Marc), ${st.ca} €, panier moyen ${st.panier} € ; vues (objectif : ${T.obj()})`, J.pc.vue === 'statistiques' && e.includes('Tickets de caisse') && e.includes('Remercier les clients') && Q.statsVues && st.tickets === 10 + st.marc && T.obj().includes('emerciez')
+      log.push([`Vitisoft s'ouvre sur les statistiques des portes ouvertes : ${st.tickets} tickets (dont ${st.marc} par Marc), ${st.ca} €, panier moyen ${st.panier} € ; vues (objectif : ${T.obj()})`, J.pc.vue === 'statistiques' && e.includes('Factures') && e.includes('Remercier les clients') && Q.statsVues && st.tickets === 10 + st.marc && T.obj().includes('emerciez')
         && !e.includes('Visiteurs') && !e.includes('Invités venus') && e.includes('Bouteilles de vin') && e.includes('Clients ciblés venus acheter') && e.includes('Nouvelles fiches clients') && (!st.marc || e.includes(`dont ${st.marc} par Marc`))]);
       window.CLE = J.minutes;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
@@ -2933,8 +3027,15 @@ if (scenario === 'lendemain') {
       document.querySelector('[data-a="po-merci"]').click(); CL.step(3);
       log.push(['« Remercier les clients » : la fenêtre Brevo, sur le merci', J.pc.fenetre === 'brevo']);
       Q.envoyerMerci(); CL.step(10);
-      log.push([`le merci parti ; reste le matériel (objectif : ${T.obj()})`, Q.merci && Q.etape === 'lendemain' && T.obj().includes('tracteur')]);
-      log.push(['la partie s\'enregistre (le lendemain, le merci parti, le matériel pas encore rendu)', (() => { const P = CL.sauver(); window.MILIEU = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'lendemain' && P.etat.materiel === 'demonte' && P.etat.merci; })()]);
+      log.push([`le merci parti ; au bureau, la suite : la facture de dégustation (objectif : ${T.obj()})`, Q.merci && Q.degustAFaire && T.obj().includes('dégustation')]);
+      // la facture de dégustation (le banc portesordi la joue en détail) : l'icône Caisse, la feuille du bar, le guide jusqu'à A4
+      J.pc.fenetre = null; J.pc.afficher(); document.querySelector('#pc [data-a="lancer:caisse"]').click(); CL.step(2);
+      let k = 0;
+      for (; k < 30 && !Q.degust.facture; k++) { const g = document.querySelector('#pc .guide'); if (!g) break; g.click(); CL.step(1); }
+      log.push([`la facture de dégustation : les ${Q.nBouteilles} bouteilles de la feuille du bar, sorties sur une seule facture (${k} touches, ${Q.degust.facture && Q.numero(Q.degust.facture.n)})`, !!Q.degust.facture && Q.degust.facture.lignes.length === 5 && Q.degust.facture.n === Q.caisse.tickets.length + 1]);
+      CL.step(60 * 5);
+      log.push([`le merci parti, la dégustation sortie ; reste le matériel (objectif : ${T.obj()})`, Q.merci && Q.etape === 'lendemain' && T.obj().includes('tracteur') && J.pc.ecran === 'bureau']);
+      log.push(['la partie s\'enregistre (le lendemain, le merci parti, la dégustation sortie, le matériel pas encore rendu)', (() => { const P = CL.sauver(); window.MILIEU = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'lendemain' && P.etat.materiel === 'demonte' && P.etat.merci && !!P.etat.degust.facture; })()]);
       J.pc.lever(); CL.step(120); CL.finirGeste();
       log.push(['sorti du bureau : la balise sur le tracteur', T.sortirBureau() && (CL.step(10), J.guide && J.guide.v.genre === 'tracteur')]);
       // (le lendemain du samedi des portes ouvertes est un dimanche : les ouvriers du parvis ne travaillent pas ; outils.js, le calendrier)
@@ -2953,19 +3054,34 @@ if (scenario === 'lendemain') {
       log.push([`attelée ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && Q.cible === P4.mairie && T.obj().includes('mairie')]);
       T.degager();
       const a = T.rouler(() => J.gestes.actif && Q.occupe);
-      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal décharge`, a.ok && a.butees === 0 && ag.etat === 'range']);
-      let v = 0, avant = null, t = 0;
-      for (let n = 0; n < 6000 && J.gestes.actif; n++) { CL.step(1); t++; const p = ag.p.porte; if (p && !avant) v++; avant = p; }
       CL.step(10);
-      const Pr = CL.mRem.materiel.userData.plages, S = CL.matSol.userData.plages;
-      log.push([`rendu pièce par pièce : ${v} voyages en ${(t / 60).toFixed(0)} s ; les seize pièces en tas sur la place, la remorque vide ; il remercie ; bouclé (objectif : ${T.obj()})`,
-        Q.materiel === 'rendu' && v >= 7 && v <= 8 && S.nVu === 16 && CL.matSol.visible && Pr.nVu === 0 && Q.etape === 'libre' && T.obj().includes('finies')]);
+      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot')]);
+      // le voyage du chariot, jusqu'à ce que la palette repasse au-dessus du plateau
+      T.levageDebut(); T.levage(T.auDessus);
+      log.push([`la palette dans les fourches, au-dessus du plateau (${CL.fete.lev ? 'étape ' + CL.fete.lev.i : 'pas de voyage : ' + CL.fete.possible(-1).raison})`, T.auDessus(CL.fete.lev)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('lendemain-chariot');
+  await ev(() => { const L = CL.fete.lev; if (L) { CL.photo(L.x - 4.6, 2.5, L.z - 2.4, L.x, 1.0, L.z + 1.8); CL.step(1); } });
+  await capture('lendemain-chariot-pres');
+  await ev(() => CL.photo());
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, cm = F.cm, S = L.portesOuvertes.materiel;
+    try {
+      const W = T.levage();
+      CL.step(10);
+      const Pr = CL.mRem.materiel.userData.plages;
+      log.push([`la palette reprise au chariot élévateur, d'un seul voyage (${W.prises} prise) en ${W.t.toFixed(0)} s, sans descendre du tracteur (${!W.descendu}) ; la ridelle rabattue (${W.ridelle.toFixed(2)}), relevée (${W.fin.toFixed(2)}) ; le chariot ni dans la remorque (${W.dedans}) ni contre le tracteur (${W.pres.toFixed(1)} m) ; la palette au sol devant la mairie, avec sa boîte ; la remorque vide (${Pr.nVu}) ; il remercie ; bouclé (objectif : ${T.obj()})`,
+        Q.materiel === 'rendu' && W.prises === 1 && !W.descendu && J.auVolant && W.t < 40 && W.ridelle > 0.99 && W.fin < 0.01 && W.dedans === 0 && W.pres > 3 && W.agent === 'dehors'
+        && cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 && Pr.nVu === 0 && !CL.mRem.materiel.visible && Q.etape === 'libre' && T.obj().includes('finies')]);
       log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  await ev(() => { const a = CL.attelage.pos, S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo((a.x + S.x) / 2 - 6, 4.2, (a.z + S.z) / 2 + 6, (a.x + S.x) / 2, 0.8, (a.z + S.z) / 2); CL.step(2); });
+  await ev(() => { const S = CL.jeu.lieux.portesOuvertes.materiel; CL.photo(S.x - 5.5, 3.2, S.z - 4.5, S.x + 0.5, 0.9, S.z + 2.4); CL.step(2); });
   await capture('lendemain-mairie');
   await ev(() => CL.photo());
   r = await ev(() => {
@@ -2975,7 +3091,7 @@ if (scenario === 'lendemain') {
       log.push(['l\'agent municipal rentre à la mairie', ag.etat === 'dedans' || (ag.etat === 'range' && ag.gestes.actif)]);
       T.degager();
       CL.teleporter(-60, 10, -Math.PI / 2); CL.step(60 * 2);
-      log.push(['loin de la place, le tas du matériel est rentré (plus dessiné, plus de boîte)', !CL.matSol.visible]);
+      log.push(['loin de la place, la palette et le chariot de la mairie sont rentrés (plus dessinés, plus de boîtes)', T.mairie('rien')]);
       T.descendre(); CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 2);
       const R = J.remorque, tr = CL.vehicule('tracteur').p.pos;
       log.push(['la nuit d\'après : la remorque, vide, et le tracteur rangés sous le hangar ; le domaine est à nous', Q.etape === 'libre' && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
@@ -2998,8 +3114,8 @@ if (scenario === 'lendemain') {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, F = CL.fete, R = J.remorque, marc = CL.gens3.liste[2];
     try {
       CL.jouer(); CL.step(60);
-      log.push([`reprise du lendemain : le parvis revenu, le décor rangé, le matériel sur la remorque au bord de l'allée, Marc à côté, le merci déjà parti (objectif : ${T.obj()})`,
-        Q.actif && Q.etape === 'lendemain' && Q.materiel === 'demonte' && Q.merci && F.etat === 'normal' && F.nMeubles === 0 && CL.mRem.materiel.userData.plages.nVu === 16 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && marc.etat === 'dehors' && T.obj().includes('tracteur')]);
+      log.push([`reprise du lendemain : le parvis revenu, le décor rangé, le matériel sur la remorque au bord de l'allée, Marc à côté, le merci déjà parti, la dégustation sortie (objectif : ${T.obj()})`,
+        Q.actif && Q.etape === 'lendemain' && Q.materiel === 'demonte' && Q.merci && !!Q.degust.facture && !Q.degustAFaire && F.etat === 'normal' && F.nMeubles === 0 && CL.mRem.materiel.userData.plages.nVu === 18 && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && marc.etat === 'dehors' && T.obj().includes('tracteur')]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -3215,10 +3331,13 @@ if (scenario === 'portesordi') {
   // un clic (Brevo : l'email personnalisé, la mention, la désinscription ; le SMS et STOP ; les relances refusées avant
   // l'email), le courrier (publipostage, étiquettes, routage), les relances activées, le pense-bête ; la caisse : les
   // commandes tirées pour la partie (deux tirages différents, une reprise qui garde le sien, le guide pour chaque commande
-  // du premier client), le premier client guidé touche par touche (la remise à la fin, l'affichette), les neuf autres sans
-  // guide (des erreurs corrigées : montant perçu, remise pour six bouteilles, carte de fidélité oubliée, mauvais ticket,
-  // douze bouteilles à 5 %, produit en trop, mauvais règlement, coffrets qui comptent pour trois), la facturette et sa
-  // remise, le ticket par mail, le bilan du service (médaille, record) ; les statistiques cohérentes et le merci ; captures
+  // du premier client), les deux fenêtres des captures (leurs libellés), le client et la consigne au-dessus du portable, le
+  // premier client guidé touche par touche, les neuf autres sans guide (la caisse ne laisse rien passer de faux : espèces
+  // sans les billets, un produit qu'il ne prend pas, une mauvaise quantité, une remise en trop, la carte de fidélité
+  // oubliée, le mauvais ticket, douze bouteilles à 5 %, un produit en trop, le mauvais règlement, les coffrets qui comptent
+  // pour trois ; chaque fois le client le redit et l'aide s'allume), la facturette et sa remise, la facture par mail, le
+  // bilan du service (médaille, aides, record) ; les statistiques cohérentes et le merci ; le lendemain, la facture de
+  // dégustation (la feuille du bar, l'icône Caisse, le bouton Dégustation, A4) ; captures
   const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message, false]]); for (const [msg, c] of r) ok(c, msg); };
   await ev(() => {
     // s'asseoir au portable du bureau du chai (entrer par la porte, la chaise)
@@ -3236,23 +3355,25 @@ if (scenario === 'portesordi') {
     window.GUIDE = () => [...document.querySelectorAll('#pc .guide')].map(e => e.dataset.a);
     // la caisse : le client suivant arrive au comptoir (portes.js le fait venir ; ici, à la main)
     window.SUIVANT = () => { CL.visiteurs.comptoir = { def: null }; CL.visiteurs.comptoir.def = CL.portes.clientCaisse; CL.step(2); return CL.portes.clientCaisse; };
-    // saisir une vente au clavier de la caisse : les produits (par Favoris), la quantité au pavé ; VALIDER
-    window.SAISIR = achats => {
+    // saisir une vente au clavier de la caisse : les produits (par Favoris), la quantité au pavé, Produit Suivant ; la remise
+    // sur toute la facture (remise : 5, 10 ou 15) ; VALIDER
+    window.SAISIR = (achats, remise = 0) => {
       for (const [id, q] of achats) {
-        CLIC('[data-a="cs-favoris"]'); CLIC(`[data-a="cs-produit:${id}"]`);
+        CLIC('[data-a="cs-favoris"]'); CLIC(`[data-a="cs-produit:${id}"]`); CLIC('[data-a="cs-cible"]');
         if (q === 12 || q === 24) CLIC(`[data-a="cs-touche:${q}"]`); else for (const d of String(q)) CLIC(`[data-a="cs-touche:${d}"]`);
         CLIC('[data-a="cs-suivant"]');
       }
+      if (remise) CLIC(`[data-a="cs-remise:${remise}"]`);
       CLIC('[data-a="cs-valider"]');
     };
-    // la fenêtre Règlement : la remise (sur tout le ticket), le mode, les billets, le ticket
-    window.REGLER = (C, o = {}) => {
-      const { remise = C.remise, ticket = C.ticket, mode = C.paiement } = o;
-      CLIC(`[data-a="cs-remise:${remise}"]`); CLIC(`[data-a="cs-mode:${mode}"]`);
-      if (mode === 'especes') { let r = C.percu; for (const b of [50, 20, 10, 5]) while (r >= b) { CLIC(`[data-a="cs-billet:${b}"]`); r -= b; } }
-      CLIC(`[data-a="cs-ticket:${ticket}"]`);
+    // la fenêtre Règlement : les billets du client (espèces, au-dessus du portable), le mode, le ticket
+    window.REGLER = C => {
+      if (C.paiement === 'especes') CLIC('[data-a="cs-billets"]');
+      CLIC(`[data-a="cs-mode:${C.paiement}"]`); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
     };
-    window.REFUS = () => Q('.cs-refus')?.textContent || '';
+    // ce que redit le client quand la caisse ne laisse pas passer ; ce qui est au-dessus du portable (le jeu)
+    window.REDIT = () => document.querySelector('#pc-jeu .cs-redit')?.textContent || '';
+    window.JEU = () => document.querySelector('#pc-jeu').textContent;
     CL.jouer(); CL.step(120);
   });
   // 1. la préparation : le ciblage guidé dans Vitisoft
@@ -3354,18 +3475,20 @@ if (scenario === 'portesordi') {
     P4.tirer(7); const o = JSON.parse(JSON.stringify(P4.instantaneCommun())), avant = cle(P4.commandes);
     P4.tirer(0); P4.reprendreCommun(o);
     log.push([`une partie reprise garde son tirage (${P4.tirage})`, P4.tirage === 7 && cle(P4.commandes) === avant]);
-    // le guide du premier client, pour chacune de ses commandes possibles (sans encaisser)
-    const essais = [];
+    // le guide du premier client, pour chacune de ses commandes possibles (sans encaisser) : jusqu'au ticket, sans une
+    // erreur (la caisse ne laisse rien passer de faux : aucune aide comptée)
+    const essais = [], K = P4.caisse, ouv = K.ouverte;
+    K.ouverte = true; CL.visiteurs.comptoir = { def: null };
     for (let v = 0; v < 3; v++) {
       let n = 0; while (n < 50 && P4.tirer(n)[0].variante !== v) n++;
       const C = P4.commandes[0]; cs.vider();
       let k = 0, g = cs.guide(C);
       for (; k < 40 && !g.cle.startsWith('cs-ticket'); k++) { cs.action(g.cle.split(':')); g = cs.guide(C); }
       essais.push(`commande ${v} : ${k} touches`);
-      if (!(g.cle === 'cs-ticket:' + C.ticket && cs.remise === C.remise && cs.mode === C.paiement)) ok = false;
+      if (!(g.cle === 'cs-ticket:' + C.ticket && cs.reglement && cs.remise === C.remise && cs.mode === C.paiement && K.nAides === 0)) ok = false;
     }
-    cs.vider(); P4.tirer(0);
-    log.push([`le premier client guidé jusqu'au ticket, quelle que soit sa commande (${essais.join(', ')})`, ok]);
+    cs.vider(); P4.tirer(0); K.ouverte = ouv; CL.visiteurs.comptoir = null;
+    log.push([`le premier client guidé jusqu'au ticket, quelle que soit sa commande, sans une aide (${essais.join(', ')})`, ok]);
     return log;
   });
   // le premier client guidé
@@ -3374,40 +3497,50 @@ if (scenario === 'portesordi') {
     P4.etape = 'caisse'; P4.caisse.ouverte = true; window.V0 = CL.jeu.ventes; // (les ventes du jour avant la caisse)
     pc.ouvrir('caisse');
     log.push(['pc.ouvrir(\'caisse\') : la caisse en plein écran, pas le bureau d\'icônes ; « Se lever » reste', pc.ouvert && pc.ecran === 'caisse' && !!Q('.cs-win') && !Q('.pc-icones') && !!Q('[data-a="quitter"]')]);
-    log.push(['sans client : « En attente du client suivant »', PC().includes('En attente du client suivant')]);
+    log.push(['sans client : « En attente du client suivant », au-dessus du portable', JEU().includes('En attente du client suivant')]);
     const C = SUIVANT();
-    log.push([`le premier client au comptoir : ${C.nom}, ce qu'il dit ; la consigne, la famille ROUGES mise en évidence`, PC().includes(C.nom) && PC().includes(C.dit) && !!Q('.cs-consigne') && GUIDE().join() === 'cs-famille:rouges']);
-    // (sa fiche remonte : client connu ; caisse-caveau)
-    log.push([`sa fiche client remonte au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Client connu']);
+    // les écrans de la capture : les mêmes libellés, aux mêmes places
+    const t = PC(), titre = Q('.cs-win .win-titre');
+    log.push(['la fenêtre « Sélection des produits » de la capture : sa barre de titre (réduire, agrandir, fermer), la flèche rouge, Favoris, Rech universelle, Produits déjà ajoutés, TOTAL TTC, les onglets, Vente au carton, Code barre, Quantité, le pavé, les tarifs, VALIDER, Produit Suivant, Offert, Dégustation',
+      titre.textContent.includes('Sélection des produits') && titre.querySelectorAll('button').length === 3 && !!Q('.cs-ret') && ['Favoris', 'Rech universelle :', 'Produits déjà ajoutés', 'TOTAL TTC :', 'Carton', 'CRD', 'N° Lot', 'NB P', 'TVA', 'Vente au carton', 'Code barre :', 'Quantité', 'Supp', 'Tarif unitaire :', 'Tarif remisé :', 'VALIDER', 'Produit Suivant', 'Offert', 'Dégus'].every(x => t.includes(x))
+      && document.querySelectorAll('#pc .cs-pave button').length === 15 && document.querySelectorAll('#pc .cs-grille .cs-t').length === 6]);
+    // ce qui est au jeu sort de la fenêtre de Vitisoft : au-dessus du portable
+    log.push([`le client au comptoir, au-dessus du portable (pas dans Vitisoft) : ${C.nom}, ce qu'il dit, sa fiche ; la consigne, la famille ROUGES mise en évidence`,
+      JEU().includes(C.nom) && JEU().includes(C.dit) && !t.includes(C.nom) && !t.includes(C.dit) && !!document.querySelector('#pc-jeu .cs-consigne') && !document.querySelector('#pc-ecran .consigne') && GUIDE().join() === 'cs-famille:rouges']);
+    log.push([`sa fiche client remonte au comptoir : « ${document.querySelector('#pc-jeu .cs-fiche')?.textContent} » ; l'affichette des remises à côté`, document.querySelector('#pc-jeu .cs-fiche')?.textContent === 'Client connu' && !!document.querySelector('#pc-jeu .cs-affichette')]);
+    CLIC('[data-a="cs-fenetre:fermer:sel"]');
+    log.push([`le jour J, la croix de la fenêtre ne ferme pas la caisse (« ${document.querySelector('.pc-toast').textContent} »)`, pc.ecran === 'caisse' && document.querySelector('.pc-toast').textContent.includes('Se lever')]);
     // suivre le guide jusqu'au produit choisi (capture), puis jusqu'au ticket
     CLIC('[data-a="cs-famille:rouges"]');
     log.push(['les produits de la famille, « Cuvée du Clos, rouge » mis en évidence', GUIDE().join() === 'cs-produit:closRouge' && !!Q('.cs-grille.produits')]);
     CLIC('[data-a="cs-produit:closRouge"]');
-    log.push(['la quantité : 2 au pavé mis en évidence', GUIDE().join() === 'cs-touche:2']);
+    log.push(['la quantité : 2 au pavé mis en évidence ; le tarif unitaire et le tarif remisé du produit', GUIDE().join() === 'cs-touche:2' && Q('.cs-tarifs').textContent.includes('12,00')]);
     CLIC('[data-a="cs-touche:2"]');
-    log.push(['« Produit suivant » mis en évidence', GUIDE().join() === 'cs-suivant']);
+    log.push(['« Produit Suivant » mis en évidence', GUIDE().join() === 'cs-suivant']);
     CLIC('[data-a="cs-suivant"]'); CLIC('[data-a="cs-famille:bulles"]'); CLIC('[data-a="cs-produit:cremant"]');
-    log.push([`la ligne ajoutée, le total suit (${Q('.cs-total b').textContent}) ; VALIDER mis en évidence (le crémant : quantité 1)`, Q('.cs-lignes').children.length === 1 && Q('.cs-total b').textContent.startsWith('24,00') && GUIDE().join() === 'cs-valider']);
+    const c = document.querySelector('#pc-jeu .cs-consigne')?.textContent || '';
+    log.push([`la ligne ajoutée, le total suit (${Q('.cs-total b').textContent}) ; pas de remise pour elle, rien à toucher : VALIDER mis en évidence (« ${c} »)`, Q('.cs-lignes').children.length === 1 && Q('.cs-total b').textContent.startsWith('24,00') && GUIDE().join() === 'cs-valider' && c.includes('Pas de remise') && !document.querySelector('#pc .cs-rm.on')]);
     return log;
   });
   await capture('po-caisse-selection');
-  await etape('caisse premier client, la remise', () => {
+  await etape('caisse premier client, le règlement', () => {
     const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
-    log.push(['plus de remise à la saisie des produits (ni champ %, ni tarif remisé)', !Q('[data-a="cs-cible:remise"]') && !PC().includes('Tarif remisé') && PC().includes('Montant')]);
     CLIC('[data-a="cs-valider"]');
-    const c = Q('.cs-consigne')?.textContent || '';
-    log.push([`VALIDER : la fenêtre Règlement en trois temps (remise, règlement, ticket), l'affichette des remises ; « Sans remise » mis en évidence (« ${c} »)`,
-      cs.reglement && document.querySelectorAll('#pc .cs-etape').length === 3 && !!Q('.cs-affichette') && ['5 %', '10 %', '15 %', 'Club des amis du Clos', 'Dans cette vente : 3 bouteilles'].every(x => Q('.cs-affichette').textContent.includes(x))
-      && GUIDE().join() === 'cs-remise:0' && c.includes('Sans remise') && document.querySelectorAll('#pc .vs-mode.attente').length === 7]);
+    const t = Q('.cs-reg').textContent;
+    log.push(['VALIDER : la facture validée, la fenêtre « Règlement » de la capture (Facture N°, Net à Payer, Montant Perçu, Restant du, PAIEMENT MULTIPLE, Voir / annuler règlements, N° Ticket CB, les points, les sept modes, Modèle standard, Banque, A4, Facturette, Par mail, Générer un avoir équivalent, Sortir) ; plus de remise à y choisir',
+      cs.reglement && Q('.cs-reg .win-titre').textContent.includes('Règlement') && ['Facture N°', 'F-2026-0134', 'Net à Payer :', 'Montant Perçu :', 'Restant du :', 'PAIEMENT MULTIPLE', 'Voir / annuler', 'N° Ticket CB :', 'Ce client dispose maintenant de : 1837', 'Points', 'Modèle standard', 'Banque', 'A4', 'Facturette', 'Par mail', 'Générer', 'Sortir'].every(x => t.includes(x))
+      && document.querySelectorAll('#pc .cs-mode').length === 7 && !t.includes('Sans remise') && !document.querySelector('#pc .cs-reg .cs-rm') && GUIDE().join() === 'cs-mode:carte']);
+    CLIC('[data-a="cs-sortir"]');
+    log.push([`Sortir : la facture validée ne se modifie plus (« ${document.querySelector('.pc-toast').textContent} »)`, cs.reglement && document.querySelector('.pc-toast').textContent.includes('ne se modifie plus')]);
     return log;
   });
-  await capture('po-caisse-remise');
-  await etape('caisse premier client, règlement', () => {
+  await capture('po-caisse-reglement');
+  await etape('caisse premier client, la facture', () => {
     const log = [], P4 = CL.portes;
     let n = 0;
-    while (P4.caisse.i === 0 && n++ < 12) { const g = GUIDE(); if (g.length !== 1) throw new Error('guide : ' + g.join()); CLIC(`[data-a="${g[0]}"]`); }
-    log.push([`le premier client servi en suivant le guide jusqu'au bout (${n} touches : Sans remise, CARTE, Facturette)`, P4.caisse.i === 1 && P4.caisse.tickets.length === 1 && n <= 3]);
-    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement (sans remise : pas de ligne de remise) ; « Ticket N° TK-0001 », pas une facture', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte') && !PC().includes('Remise 0') && Q('.cs-facturette').textContent.includes('Ticket N° TK-0001') && !PC().includes('Facture N°')]);
+    while (P4.caisse.i === 0 && n++ < 6) { const g = GUIDE(); if (g.length !== 1) throw new Error('guide : ' + g.join()); CLIC(`[data-a="${g[0]}"]`); }
+    log.push([`le premier client servi en suivant le guide jusqu'au bout (${n} touches : CARTE, Facturette), sans une aide`, P4.caisse.i === 1 && P4.caisse.tickets.length === 1 && n === 2 && P4.caisse.nAides === 0]);
+    log.push(['la facturette sort : le domaine, les lignes, le total, le règlement (sans remise : pas de ligne de remise) ; « Facture N° F-2026-0134 »', !!Q('.cs-facturette') && PC().includes('TOTAL TTC') && PC().includes('Carte') && !PC().includes('Remise 0') && Q('.cs-facturette').textContent.includes('Facture N° F-2026-0134') && !PC().includes('TK-')]);
     // (les ventes du jour, HT : du vin à 20 % de TVA ; le HUD le dit)
     { const t = P4.caisse.tickets[0], ht = Math.round(t.total / 1.2 * 100) / 100;
       log.push([`les ventes du jour, HT : ${t.total} € TTC de vin, +${(CL.jeu.ventes - V0).toFixed(2)} € HT (« ${document.querySelector('#argent small').textContent} »)`, Math.abs(CL.jeu.ventes - V0 - ht) < 0.005 && document.querySelector('#argent small').textContent === 'Ventes du jour HT']); }
@@ -3415,100 +3548,115 @@ if (scenario === 'portesordi') {
   });
   await new Promise(r => setTimeout(r, 900)); // (la facturette s'imprime en animation)
   await capture('po-caisse-facturette');
-  // 5. les neuf autres, sans guide : il faut les écouter (et corriger quand ils le disent)
+  // 5. les neuf autres, sans guide : il faut les écouter ; une erreur, la caisse ne laisse pas passer, le client redit, l'aide
+  // du jeu s'allume pour lui
   await etape('caisse client 2, espèces', () => {
     const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
     CL.step(220);
-    log.push(['le ticket rangé, l\'écran vidé : en attente du client suivant', !Q('.cs-facturette') && PC().includes('En attente du client suivant') && !Q('.cs-lignes li')]);
+    log.push(['la facture rangée, l\'écran vidé : en attente du client suivant', !Q('.cs-facturette') && JEU().includes('En attente du client suivant') && !Q('.cs-lignes li')]);
     const C = SUIVANT();
-    log.push([`${C.nom} : pas de consigne ni de mise en évidence, sa phrase reste affichée`, !Q('.cs-consigne') && GUIDE().length === 0 && PC().includes(C.dit)]);
+    log.push([`${C.nom} : pas de consigne ni de mise en évidence, sa phrase reste affichée`, !document.querySelector('#pc-jeu .cs-consigne') && GUIDE().length === 0 && JEU().includes(C.dit)]);
     SAISIR(C.achats);
+    log.push(['la facture validée : « Facture N° F-2026-0135 » ; le client tend ses billets, au-dessus du portable', PC().includes('F-2026-0135') && !!document.querySelector('#pc-jeu [data-a="cs-billets"]') && JEU().includes('50')]);
     CLIC('[data-a="cs-mode:especes"]');
-    log.push([`le mode touché avant la remise : refusé (« ${document.querySelector('.pc-toast').textContent} »)`, cs.mode === '' && document.querySelector('.pc-toast').textContent.includes('remise')]);
-    CLIC('[data-a="cs-remise:0"]'); CLIC('[data-a="cs-mode:especes"]');
-    log.push(['la fenêtre Règlement : « Ticket N° TK-0002 », pas « Facture N° »', PC().includes('Ticket N°TK-0002') && !PC().includes('Facture N°')]);
-    // (sur un petit écran, la fenêtre défile : redessinée à chaque touche, elle garde sa place ; le client reste en vue)
-    const z = Q('.cs-reg-corps'), deborde = z.scrollHeight > z.clientHeight + 1, voulu = Math.min(160, z.scrollHeight - z.clientHeight);    z.scrollTop = voulu; CLIC('[data-a="cs-billet:20"]');
-    const z2 = Q('.cs-reg-corps'), cl = Q('.cs-reg-corps>.cs-client').getBoundingClientRect(), bz = z2.getBoundingClientRect();
-    log.push([`la fenêtre Règlement ${deborde ? 'défile (petit écran) et garde sa place après une touche, le client en vue' : 'tient sans défiler'}`, !deborde || (getComputedStyle(z2).overflowY === 'auto' && Math.abs(z2.scrollTop - voulu) <= 1 && cl.top >= bz.top - 1 && cl.top < bz.top + 20)]);
-    log.push(['espèces : les billets, le montant perçu, le restant dû', !!Q('.cs-billets') && PC().includes('Restant dû')]);
+    log.push([`ESPECES sans prendre ses billets : refusé, le client le redit (« ${REDIT()} »), l'aide s'allume (les billets mis en évidence)`, !cs.mode && REDIT().includes('50') && GUIDE().join() === 'cs-billets' && P4.caisse.aides.especes === 1]);
+    CLIC('[data-a="cs-billets"]');
+    log.push(['ses billets pris : le montant perçu (50,00 €), restant du 0,00 € ; le rendu (11,00 €), au-dessus du portable ; ESPECES mis en évidence', Q('.cs-montants').textContent.includes('50,00') && Q('.cs-montants').textContent.includes('Restant du :0,00') && JEU().includes('Rendu : 11,00') && GUIDE().join() === 'cs-mode:especes']);
     return log;
   });
-  await capture('po-caisse-reglement');
-  await etape('caisse clients 2 à 10', () => {
-    const log = [], P4 = CL.portes;
-    let C = P4.clientCaisse;
-    // client 2 : le mauvais montant perçu, corrigé
-    CLIC('[data-a="cs-ticket:facturette"]');
-    log.push([`montant perçu faux : ${C.nom} le dit (« ${REFUS()} »), le client reste`, P4.caisse.i === 1 && REFUS().includes('50')]);
-    CLIC('[data-a="cs-effacer"]'); CLIC('[data-a="cs-billet:50"]');
-    log.push(['50 € perçus : le rendu affiché (11,00 €)', PC().includes('Rendu') && PC().includes('11,00')]);
-    CLIC('[data-a="cs-ticket:facturette"]');
-    log.push(['corrigé : le ticket sort, le rendu sur la facturette', P4.caisse.i === 2 && PC().includes('Rendu')]);
-    // client 3 : nouveau, un carton de six : pas de remise (dès 12 bouteilles) ; le ticket par mail
-    C = SUIVANT();
-    log.push([`${C.nom} au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Nouveau client']);
-    SAISIR(C.achats); REGLER(C, { remise: 10 });
-    log.push([`10 % pour six bouteilles : ${C.nom} n'y a pas droit (« ${REFUS()} »)`, P4.caisse.i === 2 && REFUS().includes('aucune remise') && REFUS().includes('12 bouteilles')]);
-    CLIC('[data-a="cs-remise:0"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
-    log.push([`corrigé : ticket par mail, nouvelle fiche client`, P4.caisse.i === 3 && !!Q('.cs-mail') && PC().includes('Nouvelle fiche client')]);
-    // client 4 : la carte de fidélité oubliée, puis la remise de 5 % (sa fiche le disait)
-    C = SUIVANT();
-    log.push([`${C.nom} au comptoir : « ${Q('.cs-fiche')?.textContent} »`, Q('.cs-fiche')?.textContent === 'Client connu · Carte de fidélité']);
-    SAISIR(C.achats); REGLER(C, { remise: 0 });
-    log.push([`carte de fidélité oubliée : ${C.nom} la réclame (« ${REFUS()} »)`, P4.caisse.i === 3 && REFUS().includes('carte de fidélité') && REFUS().includes('5 %')]);
+  await capture('po-caisse-especes');
+  await etape('caisse clients 2 et 3', () => {
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
+    CLIC('[data-a="cs-mode:especes"]'); CLIC('[data-a="cs-ticket:facturette"]');
+    log.push(['encaissé : le rendu sur la facturette', P4.caisse.i === 2 && PC().includes('Rendu') && P4.caisse.tickets[1].rendu === 11]);
+    // client 3 : nouveau, un carton de six Clos 2025 ; un mauvais produit, une mauvaise quantité, une remise en trop
+    const C = SUIVANT();
+    log.push([`${C.nom} au comptoir : « ${document.querySelector('#pc-jeu .cs-fiche')?.textContent} »`, document.querySelector('#pc-jeu .cs-fiche')?.textContent === 'Nouveau client']);
+    CLIC('[data-a="cs-favoris"]'); CLIC('[data-a="cs-produit:closRouge"]'); CLIC('[data-a="cs-touche:6"]'); CLIC('[data-a="cs-suivant"]');
+    log.push([`un produit qu'il ne prend pas : la caisse ne le laisse pas passer, ${C.nom} le dit (« ${REDIT()} ») ; l'aide s'allume : « Le Clos 2025, rouge » mis en évidence`, !Q('.cs-lignes li') && REDIT().includes('Cuvée du Clos, rouge') && GUIDE().join() === 'cs-produit:clos2025' && !!document.querySelector('#pc-jeu .cs-consigne')]);
+    return log;
+  });
+  await capture('po-caisse-aide-produit');
+  await etape('caisse client 3, la suite', () => {
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse, C = P4.clientCaisse;
+    CLIC('[data-a="cs-produit:clos2025"]'); CLIC('[data-a="cs-cible"]'); CLIC('[data-a="cs-touche:5"]'); CLIC('[data-a="cs-suivant"]');
+    log.push([`une mauvaise quantité (5) : refusée (« ${REDIT()} »), Supp mis en évidence`, !Q('.cs-lignes li') && REDIT().includes('6') && REDIT().includes('5') && GUIDE().join() === 'cs-supp']);
+    CLIC('[data-a="cs-supp"]'); CLIC('[data-a="cs-touche:6"]'); CLIC('[data-a="cs-suivant"]');
+    log.push(['six : la ligne passe', Q('.cs-lignes').children.length === 1 && Q('.cs-total b').textContent.startsWith('93,00')]);
+    CLIC('[data-a="cs-remise:10"]');
+    log.push(['la remise sur toute la facture, avant VALIDER : 10 %, le total suit (83,70 €)', Q('.cs-total b').textContent.startsWith('83,70') && Q('.cs-rem')?.textContent.includes('Remise 10 %')]);
+    CLIC('[data-a="cs-valider"]');
+    log.push([`10 % pour six bouteilles : VALIDER refusé, ${C.nom} n'y a pas droit (« ${REDIT()} ») ; la remise mise en évidence pour l'enlever`, !cs.reglement && REDIT().includes('aucune remise') && REDIT().includes('12 bouteilles') && GUIDE().join() === 'cs-remise:10']);
+    CLIC('[data-a="cs-remise:10"]'); CLIC('[data-a="cs-valider"]'); CLIC(`[data-a="cs-mode:${C.paiement}"]`); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push([`encaissé : facture par mail, nouvelle fiche client ; trois aides comptées pour ${C.nom} (produits, quantités, remise)`, P4.caisse.i === 3 && !!Q('.cs-mail') && PC().includes('Nouvelle fiche client') && P4.caisse.nAides === 4 && P4.caisse.aides.produits === 1 && P4.caisse.aides.quantite === 1 && P4.caisse.aides.remise === 1]);
+    return log;
+  });
+  await etape('caisse client 4, la carte de fidélité', () => {
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
+    CL.step(200);
+    const C = SUIVANT();
+    log.push([`${C.nom} au comptoir : « ${document.querySelector('#pc-jeu .cs-fiche')?.textContent} »`, document.querySelector('#pc-jeu .cs-fiche')?.textContent === 'Client connu · Carte de fidélité']);
+    SAISIR(C.achats);
+    log.push([`la carte de fidélité oubliée : VALIDER refusé, ${C.nom} la réclame (« ${REDIT()} »), 5 % mis en évidence`, !cs.reglement && REDIT().includes('carte de fidélité') && REDIT().includes('5 %') && GUIDE().join() === 'cs-remise:5']);
     CLIC('[data-a="cs-remise:5"]');
-    log.push(['5 % sur tout le ticket : la remise et le net à payer suivent (54,00 € → 51,30 €)', PC().includes('Remise 5 %') && PC().includes('-2,70') && PC().includes('51,30')]);
-    CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
-    log.push(['corrigé : la facturette, son sous-total et sa remise (la carte de fidélité)', P4.caisse.i === 4 && P4.caisse.tickets[3].remise === 5 && P4.caisse.tickets[3].total === 51.3 && PC().includes('Sous-total') && PC().includes('Remise 5 %') && PC().includes('Carte de fidélité')]);
+    log.push(['5 % sur toute la facture : la remise et le total suivent (54,00 € → 51,30 €)', Q('.cs-rem').textContent.includes('Remise 5 %') && Q('.cs-rem').textContent.includes('-2,70') && Q('.cs-total b').textContent.startsWith('51,30')]);
+    return log;
+  });
+  await capture('po-caisse-remise');
+  await etape('caisse client 4, encaissé', () => {
+    const log = [], P4 = CL.portes, C = P4.clientCaisse;
+    CLIC('[data-a="cs-valider"]');
+    log.push(['la fenêtre Règlement : le net à payer remisé (51,30 €)', Q('.cs-montants').textContent.includes('51,30')]);
+    CLIC(`[data-a="cs-mode:${C.paiement}"]`); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
+    log.push(['la facturette, son sous-total et sa remise (la carte de fidélité)', P4.caisse.i === 4 && P4.caisse.tickets[3].remise === 5 && P4.caisse.tickets[3].total === 51.3 && PC().includes('Sous-total') && PC().includes('Remise 5 %') && PC().includes('Carte de fidélité')]);
     return log;
   });
   await new Promise(r => setTimeout(r, 900));
   await capture('po-caisse-facturette-remise');
   await etape('caisse clients 5 à 10', () => {
-    const log = [], P4 = CL.portes;
+    const log = [], P4 = CL.portes, cs = CL.jeu.pc.caisse;
     let C;
     // client 5 : le mauvais ticket, puis le bon
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { ticket: 'facturette' });
-    log.push([`mauvais ticket : ${C.nom} veut le sien par mail`, P4.caisse.i === 4 && REFUS().includes('mail')]);
+    C = SUIVANT(); SAISIR(C.achats); CLIC(`[data-a="cs-mode:${C.paiement}"]`); CLIC('[data-a="cs-ticket:facturette"]');
+    log.push([`mauvais ticket : refusé, ${C.nom} veut le sien par mail (« ${REDIT()} »)`, P4.caisse.i === 4 && REDIT().includes('mail') && GUIDE().join() === 'cs-ticket:mail']);
     CLIC('[data-a="cs-ticket:mail"]');
-    log.push(['corrigé : parti par mail', P4.caisse.i === 5]);
+    log.push(['parti par mail', P4.caisse.i === 5]);
     // client 6 : douze bouteilles (la touche 12) : 10 %, pas 5
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 5 });
-    log.push([`douze bouteilles, 5 % : ${C.nom} corrige (« ${REFUS()} »)`, P4.caisse.i === 5 && REFUS().includes('12') && REFUS().includes('10 %')]);
+    C = SUIVANT(); SAISIR(C.achats, 5);
+    log.push([`douze bouteilles, 5 % : VALIDER refusé (« ${REDIT()} »)`, !cs.reglement && REDIT().includes('12') && REDIT().includes('10 %')]);
     CLIC('[data-a="cs-remise:10"]');
-    log.push(['10 % : 144,00 € → 129,60 €', PC().includes('129,60')]);
-    CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
-    log.push([`corrigé : ${C.nom}, douze bouteilles à la touche 12, 10 %`, P4.caisse.i === 6 && P4.caisse.tickets[5].total === 129.6 && P4.caisse.tickets[5].sousTotal === 144]);
-    // client 7 : espèces et ticket par mail
+    log.push(['10 % : 144,00 € → 129,60 €', Q('.cs-total b').textContent.startsWith('129,60')]);
+    CLIC('[data-a="cs-valider"]'); REGLER(C);
+    log.push([`${C.nom}, douze bouteilles à la touche 12, 10 %`, P4.caisse.i === 6 && P4.caisse.tickets[5].total === 129.6 && P4.caisse.tickets[5].sousTotal === 144]);
+    // client 7 : espèces et facture par mail, sans faute
     C = SUIVANT(); SAISIR(C.achats); REGLER(C);
-    log.push([`${C.nom} : espèces, rendu, ticket par mail`, P4.caisse.i === 7 && P4.caisse.tickets[6].rendu === 7.5]);
-    // client 8 : le club (15 %) ; un produit en trop, enlevé (la remise et le mode restent choisis)
+    log.push([`${C.nom} : espèces, rendu, facture par mail, sans aide`, P4.caisse.i === 7 && P4.caisse.tickets[6].rendu === 7.5 && !REDIT()]);
+    // client 8 : le club (15 %) ; un produit en trop, refusé à Produit Suivant
     C = SUIVANT();
-    SAISIR([...C.achats, ['jus', 1]]); REGLER(C);
-    log.push([`un produit en trop : ${C.nom} le dit`, P4.caisse.i === 7 && REFUS().includes('Jus de raisin')]);
-    CLIC('[data-a="cs-sortir"]'); CLIC(`[data-a="cs-suppr:${C.achats.length}"]`); CLIC('[data-a="cs-valider"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
-    log.push([`corrigé : encaissé, la remise du club gardée (15 % : ${P4.caisse.tickets[7]?.total} €)`, P4.caisse.i === 8 && P4.caisse.tickets[7].remise === 15 && P4.caisse.tickets[7].total === 30.6]);
+    CLIC('[data-a="cs-favoris"]'); CLIC('[data-a="cs-produit:jus"]'); CLIC('[data-a="cs-suivant"]');
+    log.push([`un produit en trop : refusé (« ${REDIT()} »)`, !Q('.cs-lignes li') && REDIT().includes('Jus de raisin')]);
+    CLIC('[data-a="cs-retour"]'); SAISIR(C.achats, C.remise); REGLER(C);
+    log.push([`corrigé : encaissé, la remise du club (15 % : ${P4.caisse.tickets[7]?.total} €)`, P4.caisse.i === 8 && P4.caisse.tickets[7].remise === 15 && P4.caisse.tickets[7].total === 30.6]);
     // client 9 : le mauvais règlement, puis le bon
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { mode: 'carte' });
-    log.push([`mauvais règlement : ${C.nom} paie par chèque`, P4.caisse.i === 8 && REFUS().includes('chèque')]);
+    C = SUIVANT(); SAISIR(C.achats, C.remise); CLIC('[data-a="cs-mode:carte"]');
+    log.push([`mauvais règlement : refusé, ${C.nom} paie par chèque (« ${REDIT()} »)`, !cs.mode && REDIT().includes('chèque') && GUIDE().join() === 'cs-mode:cheque']);
     REGLER(C);
-    log.push(['corrigé : encaissé', P4.caisse.i === 9]);
+    log.push(['encaissé', P4.caisse.i === 9]);
     // client 10 : quatre coffrets (un coffret compte pour trois bouteilles) : 10 %
-    C = SUIVANT(); SAISIR(C.achats); REGLER(C, { remise: 0 });
-    log.push([`quatre coffrets sans remise : ${C.nom} compte (« ${REFUS()} »)`, P4.caisse.i === 9 && REFUS().includes('coffret compte pour trois') && REFUS().includes('10 %')]);
-    CLIC('[data-a="cs-remise:10"]'); CLIC(`[data-a="cs-ticket:${C.ticket}"]`);
-    log.push([`les dix clients encaissés (${P4.caisse.tickets.length} tickets)`, P4.caisse.i === 10 && P4.caisse.tickets.length === 10]);
+    C = SUIVANT(); SAISIR(C.achats);
+    log.push([`quatre coffrets sans remise : VALIDER refusé, ${C.nom} compte (« ${REDIT()} »)`, !cs.reglement && REDIT().includes('coffret compte pour trois') && REDIT().includes('10 %')]);
+    CLIC('[data-a="cs-remise:10"]'); CLIC('[data-a="cs-valider"]'); REGLER(C);
+    log.push([`les dix clients encaissés (${P4.caisse.tickets.length} factures, F-2026-0134 à F-2026-0143)`, P4.caisse.i === 10 && P4.caisse.tickets.length === 10 && P4.numero(P4.caisse.tickets[9].n) === 'F-2026-0143']);
     CL.step(220);
     const b = Q('.cs-bilan')?.textContent || '', B = P4.caisse.bilan;
-    log.push([`après le dixième : le bilan du service (${B && B.medaille}, ${B && B.corrections} corrections, ${B && B.temps} s)`, !!B && !!Q('.cs-bilan') && b.includes('Médaille de bronze') && b.includes('Corrections demandées') && b.includes('la remise ×4')
-      && b.includes(B.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && b.includes('Dans Vitisoft') && !!Q('[data-a="cs-marc"]')]);
-    log.push(['l\'ordinateur reste ouvert sur le bilan (Marc attend qu\'on le ferme) ; derrière, la caisse dit que Marc arrive', CL.jeu.pc.ouvert && CL.portes.etape === 'releve' && PC().includes('Marc arrive')]);
-    log.push(['le meilleur service gardé dans le navigateur', (() => { const m = CL.SAUVE.caisse.meilleur; return m && m.medaille === 'bronze' && m.corrections === 8; })()]);
-    // un service sans correction, en 100 s : l'or, nouveau record (sans toucher au bilan montré)
-    const K = P4.caisse, n0 = K.nCorrections, t0 = K.temps; K.nCorrections = 0; K.temps = 100;
-    const or = P4.faireBilan(); K.nCorrections = n0; K.temps = t0;
-    log.push([`un service sans correction en 1 min 40 s : ${or.medaille}, nouveau record`, or.medaille === 'or' && or.record && CL.SAUVE.caisse.meilleur.medaille === 'or']);
+    log.push([`après la dixième : le bilan du service (${B && B.medaille}, ${B && B.aides} aides, ${B && B.temps} s)`, !!B && !!Q('.cs-bilan') && b.includes('Médaille de bronze') && b.includes('Aides du jeu') && b.includes('la remise ×4') && b.includes('Factures')
+      && b.includes(B.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && b.includes('Dans Vitisoft') && !!Q('[data-a="cs-marc"]') && B.aides === 10]);
+    log.push(['l\'ordinateur reste ouvert sur le bilan (Marc attend qu\'on le ferme) ; au-dessus, la caisse dit que Marc arrive', CL.jeu.pc.ouvert && CL.portes.etape === 'releve' && JEU().includes('Marc arrive')]);
+    log.push(['le meilleur service gardé dans le navigateur', (() => { const m = CL.SAUVE.caisse.meilleur; return m && m.medaille === 'bronze' && m.corrections === 10; })()]);
+    // un service sans aide, en 100 s : l'or, nouveau record (sans toucher au bilan montré)
+    const K = P4.caisse, n0 = K.nAides, t0 = K.temps; K.nAides = 0; K.temps = 100;
+    const or = P4.faireBilan(); K.nAides = n0; K.temps = t0;
+    log.push([`un service sans aide en 1 min 40 s : ${or.medaille}, nouveau record`, or.medaille === 'or' && or.record && CL.SAUVE.caisse.meilleur.medaille === 'or']);
     return log;
   });
   await new Promise(r => setTimeout(r, 1300)); // (la carte et la médaille arrivent en animation)
@@ -3517,7 +3665,7 @@ if (scenario === 'portesordi') {
     const log = [];
     log.push(['le pense-bête de la caisse (sur le bureau de l\'ordinateur) : 10 sur 10', CL.jeu.pc.penseBete(CL.mission).includes('10 sur 10')]);
     CLIC('[data-a="cs-marc"]'); CL.step(10);
-    log.push(['« Laisser la caisse à Marc » : l\'ordinateur se ferme', !CL.jeu.pc.ouvert]);
+    log.push(['« Laisser la caisse à Marc » : l\'ordinateur se ferme ; plus rien au-dessus du portable', !CL.jeu.pc.ouvert && document.querySelector('#pc-jeu').hidden]);
     return log;
   });
   // 6. les statistiques et le merci
@@ -3536,7 +3684,7 @@ if (scenario === 'portesordi') {
     // (rien que des chiffres tirés des tickets : ni visiteurs, ni invités venus ; les clients du fichier, ciblés par les
     // invitations, et les nouvelles fiches, des tickets par mail des nouveaux)
     log.push([`les chiffres : ${s.tickets} tickets, ${s.ca} € TTC, panier moyen ${s.panier} €, ${s.bouteilles} bouteilles de vin, ${s.cibles} clients ciblés venus acheter, ${s.fiches} nouvelles fiches`,
-      t.includes('Tickets de caisse') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes('Bouteilles de vin') && t.includes('Clients ciblés venus acheter') && t.includes('Nouvelles fiches clients')
+      t.includes('Factures') && t.includes(s.ca.toLocaleString('fr-FR', { minimumFractionDigits: 2 })) && t.includes('Panier Moyen') && t.includes('Bouteilles de vin') && t.includes('Clients ciblés venus acheter') && t.includes('Nouvelles fiches clients')
       && !t.includes('Visiteurs') && !t.includes('Invités venus') && s.tickets === 10 && s.cibles === 8 && s.fiches === 2]);
     log.push([`les ventes par familles en barres (${document.querySelectorAll('#pc .po-barre').length}) ; la campagne : envoyés par canal, ouvertures, clics`, document.querySelectorAll('#pc .po-barre').length === Object.keys(s.parFamille).length && ['312', '246', '226', '61 %', '19 %'].every(x => t.includes(x))]);
     // cohérentes avec les tickets faits : le chiffre d'affaires (la somme des tickets), les remises (sous-total moins total),
@@ -3563,6 +3711,62 @@ if (scenario === 'portesordi') {
     return log;
   });
   await capture('po-brevo-merci');
+  // 6 bis. le lendemain, la facture de dégustation (Teddy, 29/11/2026 : « sortir les bouteilles de dégustation dans la
+  // caisse avec une seule facture en dégustation au domaine de toutes les bouteilles notées ») : la feuille du bar (une
+  // bouteille de chaque cuvée, le Clos 2025 suivant les verres servis), l'icône Caisse du bureau de l'ordinateur, le bouton
+  // Dégustation, les bouteilles une à une (un produit ou une quantité qui n'est pas sur la feuille : refusé), A4
+  await etape('dégustation, la feuille', () => {
+    const log = [], P4 = CL.portes, pc = CL.jeu.pc;
+    P4.degust.bar = true; P4.degust.verres = 8; // (le jour J : huit verres servis, deux bouteilles du Clos 2025)
+    const f = P4.bouteillesDegust.map(([id, q]) => id + ' ' + q).join(', ');
+    log.push([`la feuille de dégustation du bar : ${f} (${P4.nBouteilles} bouteilles)`, P4.nBouteilles === 6 && P4.bouteillesDegust[0][0] === 'clos2025' && P4.bouteillesDegust[0][1] === 2 && P4.degustAFaire]);
+    CLIC('[data-a="reduire"]');
+    log.push(['le merci parti, la suite : l\'icône Caisse du bureau de l\'ordinateur mise en évidence ; le pense-bête dit la facture de dégustation et liste les bouteilles de la feuille', pc.aFaire()?.app === 'caisse' && !!Q('.pc-ico.conseil[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)') && Q('.pc-note').textContent.includes('2 Le Clos 2025, rouge') && document.querySelectorAll('#pc .pc-note .sous').length === 5]);
+    CLIC('[data-a="lancer:caisse"]');
+    CLIC('[data-a="cs-fenetre:fermer:sel"]');
+    log.push(['le lendemain, la croix de la caisse ramène au bureau de l\'ordinateur ; l\'icône la rouvre', pc.ecran === 'bureau' && !!Q('.pc-icones') && document.querySelector('#pc-jeu').hidden]);
+    CLIC('[data-a="lancer:caisse"]');
+    const j = JEU();
+    log.push(['la caisse s\'ouvre ; au-dessus du portable, la feuille de dégustation du bar (les six bouteilles) ; « Dégustation » mis en évidence', pc.ecran === 'caisse' && j.includes('Feuille de dégustation du bar') && j.includes('Le Clos 2025') && j.includes('Crémant du Clos') && GUIDE().join() === 'cs-degustation']);
+    // (avant le bouton Dégustation : la caisse refuse de valider)
+    CLIC('[data-a="cs-favoris"]'); CLIC('[data-a="cs-produit:closRouge"]'); CLIC('[data-a="cs-valider"]');
+    log.push([`VALIDER sans le bouton Dégustation : refusé (« ${REDIT()} »)`, !pc.caisse.reglement && REDIT().includes('Dégustation')]);
+    CLIC('[data-a="cs-degustation"]');
+    log.push(['« Dégustation » : la facture va au client Dégustation au domaine, les lignes à 0,00 €', PC().includes('Dégustation au domaine') && Q('.cs-total b').textContent.startsWith('0,00') && Q('.cs-lignes').textContent.includes('Dégustation')]);
+    CLIC('[data-a="cs-famille:rouges"]'); CLIC('[data-a="cs-produit:clos2025"]'); CLIC('[data-a="cs-suivant"]');
+    log.push([`une mauvaise quantité : refusée, la feuille dit deux (« ${REDIT()} »)`, Q('.cs-lignes').children.length === 1 && REDIT().includes('2 bouteilles')]);
+    CLIC('[data-a="cs-touche:2"]'); CLIC('[data-a="cs-suivant"]');
+    CLIC('[data-a="cs-favoris"]'); CLIC('[data-a="cs-produit:coffret"]'); CLIC('[data-a="cs-suivant"]');
+    log.push([`un produit qui n'est pas sur la feuille : refusé (« ${REDIT()} »)`, Q('.cs-lignes').children.length === 2 && REDIT().includes('pas sur la feuille')]);
+    return log;
+  });
+  await capture('po-degust-feuille');
+  await etape('dégustation, la facture', () => {
+    const log = [], P4 = CL.portes, pc = CL.jeu.pc;
+    let n = 0;
+    while (!pc.caisse.reglement && n++ < 20) { const g = GUIDE(); if (g.length !== 1) throw new Error('guide : ' + g.join()); CLIC(`[data-a="${g[0]}"]`); }
+    const t = Q('.cs-reg').textContent;
+    log.push([`la feuille saisie en suivant le guide (${n} touches) ; VALIDER : la fenêtre Règlement, rien à payer, A4 mis en évidence`, pc.caisse.reglement && t.includes('F-2026-0144') && Q('.cs-montants').textContent.includes('0,00') && GUIDE().join() === 'cs-ticket:a4']);
+    CLIC('[data-a="cs-mode:carte"]');
+    log.push(['un mode de règlement : rien à encaisser', document.querySelector('.pc-toast').textContent.includes('Rien à encaisser')]);
+    CLIC('[data-a="cs-ticket:facturette"]');
+    log.push([`une facturette : refusée (« ${REDIT()} »)`, !P4.degust.facture && REDIT().includes('A4')]);
+    CLIC('[data-a="cs-ticket:a4"]');
+    const a = Q('.cs-a4')?.textContent || '';
+    log.push(['A4 : la facture de dégustation sort, une seule, toutes les bouteilles de la feuille, Dégustation au domaine, 0,00 € ; elle ne compte pas dans les ventes', !!P4.degust.facture && P4.degust.facture.n === 11 && a.includes('FACTURE') && a.includes('F-2026-0144') && a.includes('Dégustation au domaine') && a.includes('Le Clos 2025') && a.includes('0,00')
+      && P4.stats.tickets === 10 && P4.caisse.tickets.length === 10 && !P4.degustAFaire]);
+    log.push(['le pense-bête coche la facture de dégustation', pc.penseBete(CL.mission).includes('class="ok">La facture de dégustation')]);
+    return log;
+  });
+  await new Promise(r => setTimeout(r, 1000));
+  await capture('po-degust-a4');
+  await etape('dégustation, retour au bureau', () => {
+    const log = [], P4 = CL.portes, pc = CL.jeu.pc;
+    CL.step(60 * 5);
+    log.push(['la facture montrée, la caisse se referme : le bureau de l\'ordinateur, plus d\'icône Caisse, plus rien au-dessus du portable', pc.ecran === 'bureau' && !Q('[data-a="lancer:caisse"]') && document.querySelector('#pc-jeu').hidden]);
+    log.push(['la partie garde la facture de dégustation', (() => { const o = JSON.parse(JSON.stringify(P4.instantaneCommun())); return o.degust.facture && o.degust.facture.n === 11 && o.degust.verres === 8 && o.degust.bar; })()]);
+    return log;
+  });
   // 7. ce que coûtent ces écrans : redessiner (à chaque touche seulement), et l'ordinateur ouvert sur la caisse, à chaque
   // image (un client qui arrive, le ticket qui disparaît)
   await etape('mesures', () => {
@@ -3570,10 +3774,12 @@ if (scenario === 'portesordi') {
     const brevo = moy(40, () => pc.afficher());
     pc.lancer('vitisoft'); pc.voir('statistiques'); const stats = moy(40, () => pc.afficher());
     pc.voir('clients'); const clients = moy(40, () => pc.afficher());
+    // (un client au comptoir, le temps de mesurer : le deuxième, en espèces)
+    const K = P4.caisse, i0 = K.i; K.i = 1; CL.visiteurs.comptoir = { def: null };
     P4.etape = 'caisse'; pc.ecran = 'caisse'; const caisse = moy(40, () => pc.afficher());
-    // la fenêtre Règlement ouverte (la remise, l'affichette, les espèces) ; le bilan du service
-    const cs = pc.caisse; cs.lignes = [{ id: 'closRouge', q: 12 }, { id: 'cremant', q: 2 }]; cs.reglement = true; cs.remise = 10; cs.mode = 'especes';
-    const reglement = moy(40, () => pc.afficher()); cs.vider();
+    // la fenêtre Règlement ouverte (les billets du client, le rendu) ; le bilan du service
+    const cs = pc.caisse; cs.lignes = [{ id: 'coffret', q: 1 }]; cs.reglement = true; cs.percu = 50;
+    const reglement = moy(40, () => pc.afficher()); cs.vider(); K.i = i0; CL.visiteurs.comptoir = null;
     cs.bilanVu = false; const bilan = moy(40, () => pc.afficher()); cs.bilanVu = true;
     const image = moy(2000, () => pc.update(1 / 60));
     pc.ecran = 'bureau'; P4.etape = 'lendemain'; pc.afficher();
@@ -3925,7 +4131,10 @@ if (scenario === 'soiree') {
   // amis, les enfants qui sautent), ceux qui regardent, plus de monde à table ; le joueur danse (« Danser ») et s'arrête en
   // marchant ; la partie s'enregistre ; 21 h : la fête finit, ils repartent, leurs voitures descendent l'allée phares
   // allumés, Marc rentre chez lui, l'objectif dit de rentrer dormir ; personne dans un mur ni sous un véhicule ; ce que ça
-  // coûte.
+  // coûte. Les lumières de la piste (piste.js ; Teddy, 29/11/2026 : « tu ajoutes des lumières de fête sur la piste de
+  // danse ») : leur matériel posé avec la sono (les pieds dans les collisions), éteintes et sans calcul l'après-midi ;
+  // allumées à la tombée de la nuit, les éclats de la boule sur les pavés et la façade, couleurs et mouvements qui suivent
+  // la musique ; un appel de dessin de plus, leur calcul, l'image avec et sans ; éteintes à 21 h, plus rien de calculé.
   await ev(() => {
     CL.jouer(); CL.step(30);
     CL.versMission4(); CL.step(60);
@@ -3988,6 +4197,10 @@ if (scenario === 'soiree') {
     // la reprise (« Continuer ») : le jour J, la dégustation ; la cour remplie, Marc à la caisse
     CL.jouer(); CL.step(60);
     log.push([`la partie reprise le jour J à 16 h, la dégustation : les portes ouvertes, Marc à la caisse, la cour remplie (${V.presents} visiteurs)`, Q.etape === 'degustation' && Q.ouvert && V.actif && V.marc && V.presents >= 10 && CL.monde.decorPortes.decor.visible]);
+    // les lumières de la piste : leur matériel posé avec la sono (les deux pieds arrêtent qui passe) ; éteintes l'après-midi,
+    // rien de calculé
+    { const PI = CL.piste, pieds = PI.R.pieds.filter(p => { const q = { x: p.x, z: p.z }; return col.resoudre(q, 0.1); }).length;
+      log.push([`l'après-midi, les lumières de la piste éteintes (allumées à ${PI.allumee}, ${PI.mesh.visible ? 'dessinées' : 'cachées'}, ${PI.nMaj} images calculées) ; leurs deux pieds posés avec la sono (${pieds} dans les collisions)`, PI.allumee === 0 && !PI.mesh.visible && PI.nMaj === 0 && pieds === 2]); }
     // (ce qui se dit, dans l'ordre)
     { const H = J.hud, d0 = H.dire.bind(H); window.DITS = []; H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); }; }
     // ceux qui avaient promis de venir goûter : à 16 h, Gilles et Hugues Ravenel sont déjà là (Clémence, en fin d'après-midi)
@@ -4008,6 +4221,9 @@ if (scenario === 'soiree') {
   await capture('soiree-invite-gilles');
   await ev(() => { const v = SO.assis()[0], s = v.siege; CL.photo(s.ax + Math.sin(s.h + 2.4) * 2.6, 1.6, s.az + Math.cos(s.h + 2.4) * 2.6, s.x, 0.75, s.z); CL.step(3); });
   await capture('soiree-table');
+  // (le matériel des lumières de la piste, posé avec la sono, éteint l'après-midi)
+  await ev(() => { CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(3); });
+  await capture('soiree-piste-jour');
   // un verre servi à table (un adulte assis), jamais à un enfant
   r = await ev(() => {
     const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes;
@@ -4062,13 +4278,29 @@ if (scenario === 'soiree') {
     SO.jouer(1);
     const dit = document.querySelector('#sous-titre').textContent;
     log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
+    const PI = CL.piste, k0 = PI.allumee;
+    log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
+    // (sous la charge des bancs en parallèle, les groupes arrivent plus tard sur la piste : on leur laisse le temps)
+    for (let i = 0; i < 8 && SO.danseurs().filter(v => v.danse.s !== 4).length < 4; i++) SO.jouer(20);
     const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
-    const Qp = P4.piste, surPiste = dansent.every(v => Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7);
+    const Qp = P4.piste, surPiste = dansent.every(v => v.g.bord || (Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7)); // (un enfant qui regarde saute au bord : pas sur la piste)
     const bougent = await SO.bouge(), pl = SO.places();
     const groupes = [...new Set(D.map(v => v.g))].map(g => `${g.bord ? 'regarde' : g.couple ? 'couple' : 'groupe'} ${g.membres.map(v => 'bpBcms'[v.danse.s] + (v.enfant ? '*' : '')).join('')}`).join(', ');
     log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains (${groupes}) ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);
     log.push([`le soir, on danse et l'on reste à table : ${pl.n} assis, ${pl.ok} à une vraie place`, pl.n >= 2 && pl.ok === pl.n]);
+    // les lumières suivent la musique : face à la piste, ce que jouent les projecteurs, les derbys, la boule, à un temps au
+    // moins d'écart (la musique qu'on entend avance en temps réel : on joue en attendant)
+    {
+      CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(2);
+      const a = { c: [...PI.cPar], n: PI.nTps, rot: PI.rot, ang: PI.angle, b: V.battement, p: PI.pos.slice() }, nr = PI.reflets;
+      for (let i = 0; i < 240 && (i < 40 || PI.nTps === a.n); i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); } // (au moins un temps)
+      const dc = PI.cPar.reduce((s, v, i) => s + Math.abs(v - a.c[i]), 0), db = V.battement - a.b;
+      let bouge = 0; for (let i = 0; i < PI.pos.length; i++) bouge = Math.max(bouge, Math.abs(PI.pos[i] - a.p[i]));
+      log.push([`les lumières, pleinement allumées (${PI.allumee}), suivent la musique : ${db.toFixed(2)} temps joués, ${PI.nTps - a.n} temps comptés, les projecteurs qui changent (${dc.toFixed(2)}), les derbys qui tournent (${(PI.rot - a.rot).toFixed(2)} rad), la boule aussi (${(PI.angle - a.ang).toFixed(2)} rad) ; ${nr} éclats de la boule sur les pavés et la façade, qui bougent`,
+        PI.allumee === 1 && PI.mesh.visible && PI.nTps > a.n && dc > 0.02 && PI.rot !== a.rot && PI.angle > a.ang && nr >= 40 && bouge > 0.05]);
+      CL.photo();
+    }
     log.push(['personne dans un mur, personne sous un véhicule', SO.m === 0 && SO.so === 0]);
     log.push(['la partie s\'enregistre pendant la soirée', (() => { CL.SAUVE.fige = false; const P = CL.sauver(); CL.SAUVE.fige = true; return P && P.mission === 'portes' && P.etat.etape === 'soiree'; })()]);
     // ce que coûte une image le soir, dans la cour (la piste, les tables, les guirlandes allumées ; jeu : la part du
@@ -4077,6 +4309,17 @@ if (scenario === 'soiree') {
     const o = {}; for (const q of ['haut', 'faible']) { CL.palier(q); CL.step(30); CL.bench(30); o[q] = CL.bench(150) + ', jeu ' + CL.profil(120).jeu + ' ms'; }
     CL.palier('haut');
     log.push([`ce que coûte la soirée, au milieu de la cour (${V.presents} visiteurs, ${SO.danseurs().length} sur la piste, ${SO.assis().length} à table) : haut ${o.haut} ; faible ${o.faible}`, true]);
+    // ce que coûtent les lumières de la piste, face à elle : un appel de dessin (la même image, avec et sans) ; leur calcul ;
+    // l'image avec et sans (le monde vit entre les deux mesures)
+    {
+      CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(5);
+      const appels = () => { const inf = CL.renderer.info; inf.autoReset = false; inf.reset(); CL.renderer.render(CL.scene, CL.camera); inf.autoReset = true; return inf.render.calls; };
+      appels(); const a1 = appels(); PI.mesh.visible = false; const a0 = appels(); PI.mesh.visible = true; // (la première : la carte d'ombre)
+      const t0 = performance.now(); for (let i = 0; i < 300; i++) PI.maj(V, PI.t + 1 / 60); const tm = (performance.now() - t0) / 300;
+      const m = {}; for (const c of [false, true]) { PI.coupe = c; CL.step(120); CL.bench(20); m[c ? 'sans' : 'avec'] = CL.bench(120); }
+      PI.coupe = false; CL.step(120); CL.photo();
+      log.push([`ce que coûtent les lumières de la piste, face à elle (palier haut) : ${a1 - a0} appel de dessin de plus, leur calcul ${tm.toFixed(3)} ms par image ; avec : ${m.avec} ; éteintes : ${m.sans}`, a1 - a0 === 1 && PI.allumee === 1]);
+    }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -4097,6 +4340,14 @@ if (scenario === 'soiree') {
   for (const [msg, c] of r) ok(c, msg);
   await ev(() => { const p = CL.joueur.pos; CL.photo(p.x - 1.2, 1.6, p.z + 3.4, p.x, 1.0, p.z); CL.step(3); });
   await capture('soiree-joueur');
+  // les lumières de la piste (on a dansé : la balise de l'objectif n'y est plus) : face à elle, depuis la cour, au pied de
+  // la boule à facettes
+  await ev(() => { CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(3); });
+  await capture('soiree-lumieres');
+  await ev(() => { CL.photo(-86, 5, -40, -99.6, 1.0, -54.5); CL.step(3); });
+  await capture('soiree-lumieres-cour');
+  await ev(() => { CL.photo(-97.5, 1.6, -51.5, -99.8, 2.9, -54.8); CL.step(3); });
+  await capture('soiree-boule');
   r = await ev(() => {
     const log = [], J = CL.jeu, j = CL.joueur;
     CL.photo(); CL.ctrl.ky = -1; CL.step(30); CL.ctrl.ky = 0; CL.step(10);
@@ -4120,6 +4371,8 @@ if (scenario === 'soiree') {
     CL.teleporter(-91, -40, Math.PI); CL.step(5);
     J.minutes = Q.jourJ * 1440 + 20 * 60 + 59.6; CL.step(120);
     log.push([`21 h : la sono se tait, les invités repartent (${V.presents}) ; l'objectif : « ${SO.obj()} », la balise sur la maison`, !V.actif && Q.ferme && !V.soiree && SO.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
+    { const PI = CL.piste, n0 = PI.nMaj; CL.step(30);
+      log.push([`21 h : les lumières de la piste éteintes avec la musique (${PI.allumee}, ${PI.mesh.visible ? 'dessinées' : 'cachées'}), plus rien de calculé (${PI.nMaj - n0} images)`, PI.allumee === 0 && !PI.mesh.visible && PI.nMaj === n0]); }
     CL.photo(-84, 4, -10, -92, 0.5, -24);
     SO.smax = 0; SO.phares = false; SO.m = 0; SO.so = 0;
     for (let t = 0; t < 40 && !V.places.some(p => p.roule && p.roule.s > 6); t++) { SO.jouer(1); for (const p of V.places) if (p.roule && p.roule.s > 0) { SO.smax = Math.max(SO.smax, p.roule.s); if (p.m.userData.phares.groupe.visible) SO.phares = true; } }
@@ -4746,7 +4999,7 @@ if (scenario === 'rejouercaisse') {
     log.push(['avant la mission 4 gagnée : pas de « Rejouer la caisse » sur l\'accueil', !!q('#mi-caisse') && q('#mi-caisse').hidden && q('#mi-rec').hidden]);
     for (const id of ['tournee', 'traitement', 'habillage', 'portes']) CL.SAUVE.gagner(id);
     CL.SAUVE.effacerPartie();
-    CL.SAUVE.enregistrerCaisse({ parties: 2, meilleur: { medaille: 'argent', corrections: 1, temps: 252, ca: 640 } });
+    CL.SAUVE.enregistrerCaisse({ parties: 2, meilleur: { medaille: 'argent', corrections: 1, temps: 252, ca: 640 } }); // (corrections : les aides, sous leur ancien nom)
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -4754,7 +5007,7 @@ if (scenario === 'rejouercaisse') {
   r = await ev(() => {
     const q = s => document.querySelector(s), log = [];
     log.push([`la mission 4 gagnée : sous la carte 4, « ${q('#mi-caisse').textContent} » et « ${q('#mi-rec').textContent} »`, !q('#mi-caisse').hidden && q('#mi-caisse').textContent === 'Rejouer la caisse'
-      && !q('#mi-rec').hidden && q('#mi-rec').textContent === 'Meilleur service : médaille d\'argent, 1 correction, 4 min 12 s' && q('.mi[data-m="portes"]').classList.contains('gagnee')]);
+      && !q('#mi-rec').hidden && q('#mi-rec').textContent === 'Meilleur service : médaille d\'argent, 1 aide, 4 min 12 s' && q('.mi[data-m="portes"]').classList.contains('gagnee')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -4795,7 +5048,7 @@ if (scenario === 'rejouercaisse') {
       if (Q.encaisser({ lignes: C.achats.map(l => l.slice()), remise: C.remise || 0, paiement: C.paiement, percu: C.percu, ticket: C.ticket }) === null) bons++;
       CL.step(20);
     }
-    log.push([`les dix clients au comptoir, dans l'ordre (${ordre.join(', ')}), dix tickets (TK-0001 à TK-0010)`, ordre.join() === CL.PORTES_CLIENTS.join() && bons === 10 && Q.caisse.tickets.map(t => t.n).join() === '1,2,3,4,5,6,7,8,9,10' && Q.etape === 'releve']);
+    log.push([`les dix clients au comptoir, dans l'ordre (${ordre.join(', ')}), dix factures (F-2026-0134 à F-2026-0143)`, ordre.join() === CL.PORTES_CLIENTS.join() && bons === 10 && Q.caisse.tickets.map(t => t.n).join() === '1,2,3,4,5,6,7,8,9,10' && Q.numero(Q.caisse.tickets[9].n) === 'F-2026-0143' && Q.etape === 'releve']);
     for (let n = 0; n < 60 * 4; n++) CL.step(1);
     const b = document.querySelector('#pc .cs-bilan'), t = b ? b.textContent : '';
     log.push([`le bilan du service (${Q.caisse.bilan && Q.caisse.bilan.medaille}) : la phrase dit où rejouer la caisse`, !!b && t.includes('Rejouer la caisse') && t.includes('app Missions') && t.includes('accueil')]);
@@ -4836,6 +5089,136 @@ if (scenario === 'rejouercaisse') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+}
+
+if (scenario === 'musique') {
+  const { readFileSync, readdirSync, statSync } = await import('node:fs');
+  const dossier = join(root, 'musique'), { BASE, demandes } = musiqueLocale || await serveurMusique();
+  const dormir = ms => new Promise(r => setTimeout(r, ms));
+  const attendreQue = async (f, ms = 15000, ...a) => { try { await page.waitForFunction(f, { timeout: ms, polling: 100 }, ...a); return true; } catch (_) { return false; } };
+  // les fichiers : ceux du catalogue, et rien d'autre ; le poids
+  {
+    const cat = await ev(() => CL.son.musique.MORCEAUX.map(m => m.f + '.mp3')), mp3 = readdirSync(dossier).filter(f => f.endsWith('.mp3'));
+    const total = mp3.reduce((s, f) => s + statSync(join(dossier, f)).size, 0), credits = readFileSync(join(dossier, 'CREDITS.md'), 'utf8');
+    ok(cat.length === mp3.length && cat.every(f => mp3.includes(f)), `musique/ : les ${cat.length} fichiers du catalogue, rien d'autre`);
+    ok(total <= 15 * 1024 * 1024, `musique/ : ${(total / 1048576).toFixed(1)} Mo au plus 15`);
+    ok(await ev(() => CL.son.musique.MORCEAUX.every(m => m.bpm > 60 && m.t0 >= 0 && m.t0 < 60 / m.bpm && m.pas <= 150)), 'chaque morceau a son tempo et son premier temps');
+    const manque = (await ev(() => CL.son.musique.MORCEAUX.map(m => [m.titre, m.page]))).filter(([t, u]) => !credits.includes(t) || !credits.includes(u));
+    ok(!manque.length, 'CREDITS.md nomme chaque morceau et sa page' + (manque.length ? ' (manque : ' + manque.map(m => m[0]).join(', ') + ')' : ''));
+  }
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  let r = await ev(B => {
+    const log = [], M = CL.son.musique;
+    CL.jouer(); CL.step(60);
+    log.push(['un banc (navigateur piloté) : pas de fichiers, la radio joue ses airs', M.radio && M.radio.etat === 'vide']);
+    M.base(B);
+    log.push(['les deux éléments audio : en flux (preload none), aucun fichier', M.radio.el.preload === 'none' && M.sono.el.preload === 'none' && !M.radio.morceau && !M.sono.morceau]);
+    return log;
+  }, BASE);
+  for (const [m, c] of r) ok(c, m);
+  await dormir(1500);
+  ok(demandes.length === 0, `à pied, rien n'est demandé au réseau (${demandes.length} demandes)`);
+  // au volant : la station de départ (Sarment Musette), un morceau en flux, son titre sur le bandeau
+  ok(await ev(() => CL.remonter('tracteur')), 'au volant du tracteur');
+  ok(await attendreQue(() => CL.son.musique.radio.etat === 'joue'), 'la radio joue un vrai morceau (' + await ev(() => CL.son.musique.radio.etat) + ')');
+  await dormir(600); await ev(() => CL.step(2));
+  r = await ev(() => {
+    const L = CL.son.musique.radio, m = L.morceau, b = document.querySelector('#radio');
+    return { g: m && m.genre, t: m && m.titre, a: m && m.auteur, nom: b.querySelector('b').textContent, ligne: b.querySelector('span').textContent, vu: b.classList.contains('vu'), synth: CL.son.musique.synth, ct: L.el.currentTime };
+  });
+  ok(r.g === 'musette' && !r.synth, `Sarment Musette : « ${r.t} », ${r.a} (${r.ct.toFixed(1)} s lues)`);
+  ok(r.vu && r.nom === 'Sarment Musette' && r.ligne.includes(r.t) && r.ligne.includes(r.a), `le bandeau : « ${r.nom} / ${r.ligne.replace('\n', ' / ')} »`);
+  await capture('musique-bandeau');
+  const n1 = new Set(demandes).size;
+  ok(n1 === 1, `un seul fichier demandé (${[...new Set(demandes)].join(', ')})`);
+  const nv = await ev(() => CL.son.musique.niveau('radio'));
+  ok(nv > -45, `du son sort de la radio (${nv.toFixed(1)} dB : pas des zéros, l'en-tête CORS suffit)`);
+  // les stations l'une après l'autre
+  for (const [id, nom] of [['electro', 'Sarment Électro'], ['rock', 'Sarment Rock']]) {
+    await ev(() => CL.jeu.basculerRadio());
+    ok(await attendreQue(g => CL.son.musique.radio.etat === 'joue' && CL.son.musique.radio.morceau.genre === g, 15000, id), `la station suivante : ${nom}`);
+    await dormir(300); await ev(() => CL.step(2));
+    r = await ev(() => ({ nom: document.querySelector('#radio b').textContent, ligne: document.querySelector('#radio span').textContent, t: CL.son.musique.radio.morceau.titre }));
+    ok(r.nom === nom && r.ligne.includes(r.t), `le bandeau : « ${r.nom} / ${r.ligne.replace('\n', ' / ')} »`);
+  }
+  const nvReel = await ev(() => CL.son.musique.niveau('radio'));
+  await ev(() => CL.jeu.basculerRadio());
+  await dormir(2500);
+  r = await ev(() => ({ synth: CL.son.musique.synth, etat: CL.son.musique.radio.etat, nom: document.querySelector('#radio b').textContent }));
+  const nvSynth = await ev(() => CL.son.musique.niveau('radio'));
+  ok(r.synth && r.etat !== 'joue' && r.nom === 'Radio Sarment', `Radio Sarment : ses airs composés (${r.etat})`);
+  ok(Math.abs(nvReel - nvSynth) < 4, `la radio : un vrai morceau ${nvReel.toFixed(1)} dB, ses airs ${nvSynth.toFixed(1)} dB`);
+  await ev(() => CL.jeu.basculerRadio()); await ev(() => CL.step(2));
+  r = await ev(() => ({ on: CL.son.radioAllumee, nom: document.querySelector('#radio b').textContent, synth: CL.son.musique.synth }));
+  ok(!r.on && r.nom === 'Radio coupée' && !r.synth, 'puis coupée');
+  await ev(() => CL.jeu.basculerRadio());
+  ok(await attendreQue(() => CL.son.musique.radio.etat === 'joue' && CL.son.musique.radio.morceau.genre === 'musette'), 'puis de nouveau Sarment Musette');
+  // la sono des portes ouvertes (portes.js l'appelle ; ici, à la main) : l'après-midi la musette, la radio se tait
+  await ev(() => { window.__sono = [1, 0]; window.__iv = setInterval(() => CL.son.sono(window.__sono[0], window.__sono[1]), 100); });
+  ok(await attendreQue(() => CL.son.musique.sono.etat === 'joue'), 'la sono joue');
+  r = await ev(() => ({ g: CL.son.musique.sono.morceau.genre, radio: CL.son.musique.radio.etat, reel: CL.son.musique.reel }));
+  ok(r.g === 'musette' && r.reel && r.radio === 'pause', `l'après-midi, la musette ; la radio se tait (${r.radio}) : un seul morceau à la fois`);
+  await dormir(1000);
+  const nvJour = await ev(() => CL.son.musique.niveau('jour', 2500));
+  // le soir : le bal commence par la musette, le battement suit la lecture
+  await ev(() => { window.__sono[1] = 1; });
+  ok(await attendreQue(() => CL.son.musique.sono.etat === 'joue' && CL.son.musique.sono.limite === 100), 'le bal du soir commence');
+  await dormir(500);
+  const nvSoir = await ev(() => CL.son.musique.niveau('soir', 2500));
+  const b1 = await ev(() => { const L = CL.son.musique.sono, m = L.morceau; return { b: CL.son.battement(), r: (L.el.currentTime - m.t0) * m.pas / 60, pas: m.pas, g: m.genre, t: performance.now() }; });
+  await dormir(2000);
+  const b2 = await ev(() => { const L = CL.son.musique.sono, m = L.morceau; return { b: CL.son.battement(), r: (L.el.currentTime - m.t0) * m.pas / 60, t: performance.now() }; });
+  const attendu = (b2.t - b1.t) / 1000 * b1.pas / 60, ecart = (b2.b - b1.b) - attendu;
+  ok(b1.g === 'musette' && Math.abs(ecart) < 0.25, `le battement avance avec la lecture : ${(b2.b - b1.b).toFixed(2)} pas en ${((b2.t - b1.t) / 1000).toFixed(2)} s à ${b1.pas.toFixed(1)} pas/min (attendu ${attendu.toFixed(2)})`);
+  ok(Math.abs((b2.b - b2.r) - Math.round(b2.b - b2.r)) < 0.02, `le battement tombe sur les temps du morceau (décalé de ${(b2.b - b2.r).toFixed(3)} pas)`);
+  // le bal enchaîne : au bout de 100 s, le morceau s'efface et l'électro suit (on saute à 101 s)
+  await ev(() => { CL.son.musique.sono.el.currentTime = 101; });
+  ok(await attendreQue(() => CL.son.musique.sono.etat === 'joue' && CL.son.musique.sono.morceau.genre === 'electro', 20000), 'le bal enchaîne : l\'électro après la musette');
+  const b3 = await ev(() => CL.son.battement());
+  ok(b3 > b2.b, `le battement ne revient pas en arrière (${b2.b.toFixed(1)} puis ${b3.toFixed(1)})`);
+  await capture('musique-sono');
+  // la sono se tait : la radio reprend son morceau
+  await ev(() => { window.__sono[0] = 0; });
+  ok(await attendreQue(() => CL.son.musique.radio.etat === 'joue'), 'la sono se tait, la radio reprend');
+  await ev(() => clearInterval(window.__iv));
+  // descendu : la radio se tait, puis lâche son fichier
+  await ev(() => { CL.agir(); CL.finirGeste(); CL.step(10); });
+  r = await ev(() => ({ volant: CL.jeu.auVolant, etat: CL.son.musique.radio.etat }));
+  ok(!r.volant && r.etat === 'pause', `descendu : la radio en pause (${r.etat})`);
+  await dormir(21000);
+  r = await ev(() => ({ etat: CL.son.musique.radio.etat, src: CL.son.musique.radio.el.getAttribute('src'), sono: CL.son.musique.sono.etat }));
+  ok(r.etat === 'vide' && !r.src && r.sono === 'vide', `20 s plus tard, les fichiers sont lâchés (radio ${r.etat}, sono ${r.sono})`);
+  const n2 = demandes.length;
+  await dormir(1000);
+  ok(demandes.length === n2, 'plus rien n\'est demandé au réseau');
+  // les fichiers ne viennent pas : la radio retombe sur ses airs, en silence
+  await ev(() => CL.son.musique.base('http://127.0.0.1:9/'));
+  ok(await ev(() => CL.remonter('tracteur')), 'de nouveau au volant, les fichiers introuvables');
+  ok(await attendreQue(() => CL.son.musique.synth, 15000), 'la radio retombe sur ses airs (Radio Sarment)');
+  await ev(() => CL.step(2));
+  r = await ev(() => ({ nom: document.querySelector('#radio b').textContent, etat: CL.son.musique.radio.etat }));
+  ok(r.nom === 'Radio Sarment' && r.etat === 'vide', `le bandeau : « ${r.nom} »`);
+  await ev(() => { window.__sono = [1, 0]; window.__iv = setInterval(() => CL.son.sono(window.__sono[0], window.__sono[1]), 100); });
+  await dormir(2500);
+  const nvJourS = await ev(() => CL.son.musique.niveau('jour', 2500));
+  await ev(() => { window.__sono[1] = 1; }); await dormir(2500);
+  const nvSoirS = await ev(() => CL.son.musique.niveau('soir', 2500));
+  ok(await ev(() => !CL.son.musique.reel && CL.son.battement() >= 0), 'la sono aussi : le bal composé en code, son battement');
+  ok(Math.abs(nvJour - nvJourS) < 8 && Math.abs(nvSoir - nvSoirS) < 8, `la sono, un vrai morceau à côté des airs composés : l'après-midi ${nvJour.toFixed(1)} dB (airs ${nvJourS.toFixed(1)} dB), le soir ${nvSoir.toFixed(1)} dB (airs ${nvSoirS.toFixed(1)} dB)`);
+  await ev(() => { clearInterval(window.__iv); CL.son.sono(0); });
+  await ev(() => { CL.son.sono(0); CL.son.musique.base(undefined); });
+  // les crédits, dans les Réglages du téléphone
+  r = await ev(() => {
+    const T = CL.jeu.tel; T.ouvrir('reglages');
+    const reg = document.querySelector('#app').textContent;
+    document.querySelector('#app [data-a="credits"]').click();
+    const cr = [...document.querySelectorAll('#app .cr')], liens = [...document.querySelectorAll('#app .cr a')];
+    return { reg: reg.includes('Radio des véhicules') && reg.includes('Crédits musique'), n: cr.length, liens: liens.length, by: liens.filter(a => a.href.includes('/by/4.0')).length, zero: liens.filter(a => a.href.includes('/zero/1.0')).length, txt: document.querySelector('#app').textContent };
+  });
+  ok(r.reg, 'Réglages : la radio (sa station) et « Crédits musique »');
+  ok(r.n === 14 && r.liens === 26 && r.by === 6 && r.zero === 7 && r.txt.includes('Valse du Clos'), `Crédits musique : 13 morceaux (licence et page de chacun : ${r.by} CC BY 4.0, ${r.zero} CC0) et les airs du jeu`);
+  await capture('musique-credits');
+  await ev(() => CL.jeu.tel.fermer());
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)

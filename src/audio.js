@@ -5,18 +5,36 @@
 // Léger pour un téléphone : peu de nœuds permanents (le moteur et la rumeur ne sont branchés que
 // quand ils servent), notes groupées dans un seul filtre, et tout le son est mis en pause quand il est
 // coupé ou que la page est cachée. Rien n'est programmé quand le son est coupé.
+// La vraie musique (musique.js, 29/11/2026) : les stations de la radio (musette, électro, rock) et la sono des portes
+// ouvertes jouent des morceaux libres de droits, en flux, par le même chemin que les airs composés (le filtre de la radio,
+// le haut-parleur qui s'éloigne) ; quand les fichiers ne viennent pas, ces airs reprennent.
 import { borne } from './outils.js';
+import { Lecteur, STATIONS, base as baseMusique, forcerBase, MORCEAUX } from './musique.js';
 let ctx = null, maitre, musique, sfx, amb, bruitBuf, grainsBuf;
 let actif = true, radio = false, prochaine = 0, pas = 0, segment = 0;
-// la radio joue quand on est dans un véhicule, sauf si le joueur l'a coupée (choix gardé d'une partie à l'autre)
+// la radio joue quand on est dans un véhicule, sauf si le joueur l'a coupée (choix gardé d'une partie à l'autre) ; sa
+// station aussi (musique.js : STATIONS ; 'sarment' : les airs composés)
 let dansVehicule = false, radioCoupee = false;
-function majRadio() {
+const CLE_STATION = 'tournee-generale-station';
+let station = (() => { try { return localStorage.getItem(CLE_STATION); } catch (_) { return null; } })();
+if (!STATIONS.some(s => s.id === station)) station = STATIONS[0].id;
+// les deux lecteurs (créés avec le contexte) ; synth : la radio joue ses airs composés ; tEchec : quand un fichier n'est
+// pas venu (2 min sans réessayer) ; sonoProche : la sono de la fête joue un vrai morceau (la radio se tait : un seul à la
+// fois) ; annonce : un morceau de la radio commence (hud.js montre le bandeau)
+let LR = null, LS = null, synth = false, tEchec = -1e9, sonoProche = false, annonce = 0;
+const musiqueDispo = () => baseMusique() !== null && performance.now() - tEchec > 120000;
+const radioReelle = () => station !== 'sarment' && musiqueDispo();
+// force : une autre station (un autre morceau tout de suite) ; toujours : refaire même si rien n'a bougé
+function majRadio(force = false, toujours = force) {
   const on = dansVehicule && !radioCoupee;
-  if (on === radio) return;
+  if (on === radio && !toujours) return;
   radio = on;
   if (!ctx) return;
   musique.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.25);
-  if (on) { pas = 0; segment = 0; prochaine = 0; } // à chaque mise en marche : l'indicatif
+  const reel = on && radioReelle();
+  if (reel && !sonoProche && actif) LR.jouer(station, 0, force); else LR.arreter(); // (le son coupé : rien ne se charge)
+  if (on && !reel && !synth) { pas = 0; segment = 0; prochaine = 0; } // à chaque mise en marche : l'indicatif
+  synth = on && !reel;
 }
 
 const f = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -115,7 +133,7 @@ function indicatif(t) {
   return 2.5;
 }
 function planifier() {
-  if (!ctx || !radio || !actif || ctx.state !== 'running') return;
+  if (!ctx || !synth || !actif || ctx.state !== 'running') return;
   if (prochaine < ctx.currentTime) prochaine = ctx.currentTime + 0.05;
   while (prochaine < ctx.currentTime + 0.3) {
     const seg = PROGRAMME[segment % PROGRAMME.length];
@@ -305,6 +323,14 @@ const BAL_ACCORDS = { C: { b: 36, c: [60, 64, 67] }, Am: { b: 45, c: [57, 60, 64
 const BAL_CROCHE = 60 / 128 / 2;
 const AIRS = [{ croche: AIR_CROCHE, n: AIR.length * 8 }, { croche: BAL_CROCHE, n: BAL.length * 8 }];
 let S = null, sPas = 0, sProchaine = 0, sAir = 0, sJoue = false;
+/* La vraie musique à la sono (musique.js) : l'après-midi, la musette par le petit haut-parleur, en fond ; le soir, le
+   bal : la musette d'abord, puis l'électro et le rock, chaque morceau enchaîné au bout de 100 s (SOIR) ; les mêmes
+   chemins que les airs composés. Le battement suit la lecture : où l'on en est du morceau, en pas (musique.js : pas,
+   t0), décalé d'un nombre entier de pas au début de chaque morceau pour ne jamais revenir en arrière ; entre deux
+   morceaux, l'horloge au dernier tempo. sReel : la sono joue un vrai morceau (sinon, ses airs) ; sSoir : les morceaux du
+   bal déjà commencés. VOL : le volume d'un vrai morceau (-16 LUFS) à côté des airs composés. */
+const SOIR = ['musette', 'electro', 'rock'], VOL = { radio: 0.5, jour: 0.14, soir: 0.3 };
+let sReel = false, sSoir = 0, bat = 0, batT = 0, batPas = 128, batN = -1, batDecal = 0;
 function creerSono() {
   // deux chemins : le petit haut-parleur de l'après-midi (sans graves ni aigus), la sono du soir (les graves passent)
   const g = gain(0), hp = filtre('highpass', 260), lp = filtre('lowpass', 3200);
@@ -312,6 +338,10 @@ function creerSono() {
   const g2 = gain(0), hp2 = filtre('highpass', 70), lp2 = filtre('lowpass', 6500);
   g2.connect(hp2); hp2.connect(lp2);
   S = { g, g2, brancher: branchement(lp, amb), brancher2: branchement(lp2, amb) };
+  // le lecteur de la sono passe par les deux chemins (leurs gains choisissent)
+  LS = new Lecteur(ctx, g, 1); LS.g.connect(g2);
+  LS.debut = () => { if (sAir) sSoir++; };
+  LS.echec = () => { tEchec = performance.now(); };
 }
 function jouerSono(k, t) {
   const mes = Math.floor(k / 8) % AIR.length, p = k % 8, m = AIR[mes][p], a = AIR_ACCORDS[AIR_ACC[mes]];
@@ -358,9 +388,16 @@ export const son = {
     const hp = filtre('highpass', 170), lp = filtre('lowpass', 3800);
     musique = gain(0);
     musique.connect(hp); hp.connect(lp); lp.connect(maitre);
-    if (radio) musique.gain.value = 0.9;
     sfx = gain(0.75); sfx.connect(maitre);
     amb = gain(0.9); amb.connect(maitre);
+    // la vraie musique de la radio (musique.js), par le même filtre que ses airs ; puis la sono (son lecteur), et les deux
+    // déverrouillés pendant ce geste (iOS)
+    LR = new Lecteur(ctx, musique, VOL.radio);
+    LR.debut = () => { annonce++; };
+    LR.echec = () => { tEchec = performance.now(); annonce++; majRadio(false, true); };
+    creerSono();
+    const deverrouiller = () => { LR.deverrouiller(); LS.deverrouiller(); };
+    deverrouiller();
     const n = ctx.sampleRate * 2;
     bruitBuf = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = bruitBuf.getChannelData(0);
@@ -373,14 +410,22 @@ export const son = {
       for (let j = 0; j < L; j++) g[i + j] += a * Math.exp(-j / (L * 0.25)) * (Math.random() * 2 - 1);
     }
     creerMoteur(); creerAmbiance();
+    if (radio) { radio = false; majRadio(); } // (monté avant que le son ne démarre)
     setInterval(planifier, 60);
     // téléphone : on coupe tout quand la page est cachée ; au premier toucher qui suit (iOS peut
     // refuser de reprendre sans geste, ou après un appel), on relance
     document.addEventListener('visibilitychange', () => {
       if (!ctx) return;
       if (document.hidden) ctx.suspend(); else if (actif) ctx.resume();
+      LR.suspendre(document.hidden || !actif); LS.suspendre(document.hidden || !actif);
     });
-    const relancer = () => { if (ctx && actif && !document.hidden && ctx.state !== 'running') ctx.resume(); };
+    let libre = false;
+    const relancer = () => {
+      if (!libre) { libre = true; deverrouiller(); } // (le premier toucher du jeu)
+      if (LR.etat === 'pause' && LR.veut) LR.reprendre(); // (un play() refusé faute de geste)
+      if (LS.etat === 'pause' && LS.veut) LS.reprendre();
+      if (ctx && actif && !document.hidden && ctx.state !== 'running') ctx.resume();
+    };
     addEventListener('pointerdown', relancer, true); addEventListener('keydown', relancer, true);
   },
   basculer() {
@@ -389,6 +434,7 @@ export const son = {
       maitre.gain.setTargetAtTime(actif ? 0.85 : 0, ctx.currentTime, 0.05);
       if (actif) ctx.resume();
       else setTimeout(() => { if (!actif && ctx) ctx.suspend(); }, 300); // son coupé : plus aucun calcul
+      if (actif) majRadio(false, true); else { LR.arreter(); LS.arreter(); } // (ni rien de chargé ; la sono reprend à son prochain appel)
     }
     return actif;
   },
@@ -440,10 +486,49 @@ export const son = {
   },
   // on : on vient de monter dans un véhicule (la radio joue si elle n'est pas coupée), ou d'en descendre
   radio(on) { dansVehicule = on; majRadio(); },
-  // le bouton de la radio : coupe ou rallume ; renvoie vrai si elle est allumée
-  basculerRadio() { radioCoupee = !radioCoupee; majRadio(); return !radioCoupee; },
+  // le bouton de la radio (le bandeau, R, LB, les Réglages) : la station suivante (musique.js : STATIONS), puis coupée,
+  // puis la première ; sans les fichiers, coupée ou ses airs. Le souffle d'une radio qu'on règle. Renvoie vrai si elle
+  // est allumée.
+  basculerRadio() {
+    const i = STATIONS.findIndex(s => s.id === station);
+    if (!musiqueDispo()) radioCoupee = !radioCoupee;
+    else if (radioCoupee) { radioCoupee = false; station = STATIONS[0].id; }
+    else if (i === STATIONS.length - 1) radioCoupee = true;
+    else station = STATIONS[i + 1].id;
+    try { localStorage.setItem(CLE_STATION, station); } catch (_) { /* navigation privée */ }
+    majRadio(true);
+    if (ctx && radio && actif && !synth) { const s = bruit(ctx.currentTime, 0.45, 500, 0.05, 'bandpass', musique); s.frequency.exponentialRampToValueAtTime(3500, ctx.currentTime + 0.42); }
+    return !radioCoupee;
+  },
   set radioCoupee(v) { radioCoupee = !!v; majRadio(); },
   get radioAllumee() { return !radioCoupee; },
+  // ce que dit le bandeau de la radio (hud.js) : la station, et le morceau qu'on entend (son titre et son auteur : le crédit
+  // que demande la licence CC BY) ou ce que joue la station ; null, coupée
+  get radioInfo() {
+    if (radioCoupee) return null;
+    const s = STATIONS.find(x => x.id === (radioReelle() ? station : 'sarment')), m = radioReelle() && LR && LR.annonce && LR.morceau;
+    return { nom: s.nom, ligne: m ? `${m.titre} · ${m.auteur}` : s.sous };
+  },
+  // ce que fera le bouton : le nom de la station suivante, ou null (couper, ou rallumer quand elle est coupée)
+  get radioSuivante() {
+    if (!musiqueDispo() || (!radioCoupee && station === STATIONS[STATIONS.length - 1].id)) return null;
+    return radioCoupee ? STATIONS[0].nom : STATIONS[STATIONS.findIndex(s => s.id === station) + 1].nom;
+  },
+  // un morceau de la radio commence, ou la radio retombe sur ses airs (hud.js : le bandeau)
+  get annonceRadio() { return annonce; },
+  // les bancs d'essai : les lecteurs, l'adresse des fichiers (musique.js : base), le niveau d'un chemin (dB, sur ms : la
+  // radio, la sono de l'après-midi, celle du soir)
+  musique: {
+    get radio() { return LR; }, get sono() { return LS; }, get synth() { return synth; }, get reel() { return sReel; }, MORCEAUX,
+    base(b) { forcerBase(b); tEchec = -1e9; },
+    niveau(quoi, ms = 600) {
+      if (!ctx) return -Infinity;
+      const a = ctx.createAnalyser(), src = quoi === 'radio' ? musique : quoi === 'jour' ? S.g : quoi === 'soir' ? S.g2 : maitre;
+      a.fftSize = 2048; src.connect(a);
+      const d = new Float32Array(a.fftSize);
+      return new Promise(ok => { let s = 0, n = 0; const iv = setInterval(() => { a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; n++; } }, 40); setTimeout(() => { clearInterval(iv); src.disconnect(a); ok(10 * Math.log10(s / n + 1e-12)); }, ms); });
+    },
+  },
   // un pas sur le sol donné ('asphalte', 'paves', 'gravier', 'herbe', 'vigne'), à la vitesse v (m/s)
   pas(sol, v) { if (ctx && actif) unPas(sol, v || 1.5); },
   // l'ambiance autour de (x, z) à l'heure du jeu (minutes depuis minuit) ; à appeler à chaque image
@@ -596,6 +681,22 @@ export const son = {
     if (!ctx) return;
     if (!S) creerSono();
     const t = ctx.currentTime, on = actif && k > 0.02;
+    // la radio se tait quand la sono joue un vrai morceau (un seul à la fois)
+    const proche = on && musiqueDispo();
+    if (proche !== sonoProche) { sonoProche = proche; majRadio(false, true); }
+    if (musiqueDispo()) {
+      const bal = air !== sAir;
+      sAir = air; sReel = true; sJoue = on;
+      S.brancher(on && !air); S.brancher2(on && !!air);
+      S.g.gain.setTargetAtTime(on && !air ? VOL.jour * k * k : 0, t, 0.4);
+      S.g2.gain.setTargetAtTime(on && air ? VOL.soir * k * k : 0, t, 0.4);
+      if (bal && air) sSoir = 0;
+      if (!on) { LS.arreter(); return; }
+      LS.jouer(air ? SOIR[sSoir % SOIR.length] : 'musette', air ? 100 : 0, bal);
+      LS.tic();
+      return;
+    }
+    if (sReel) { sReel = false; LS.arreter(); }
     if (air !== sAir) { sAir = air; sPas = 0; sProchaine = t + 0.6; }
     S.brancher(on && !air); S.brancher2(on && !!air);
     S.g.gain.setTargetAtTime(on && !air ? 0.7 * k * k : 0, t, 0.4);
@@ -610,6 +711,15 @@ export const son = {
   // (portes.js : les danseurs en rythme) ; -1 quand elle ne joue pas
   battement() {
     if (!ctx || !S || !sJoue || ctx.state !== 'running') return -1; // (le son en pause : l'horloge du jeu prend le relais)
+    if (sReel) {
+      const t = ctx.currentTime, r = LS.tic();
+      if (r === r) {
+        if (LS.n !== batN) { batN = LS.n; batDecal = Math.ceil(bat - r); }
+        bat = r + batDecal; batPas = LS.morceau.pas;
+      } else if (batT) bat += (t - batT) * batPas / 60;
+      batT = t;
+      return bat;
+    }
     const A = AIRS[sAir], k = sPas - (sProchaine - ctx.currentTime) / A.croche;
     return (((k % A.n) + A.n) % A.n) / 2;
   },

@@ -12,6 +12,7 @@ import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
+import { materielPiste } from './piste.js';
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA } from './relief.js';
 
 export { SOLEIL };
@@ -4766,7 +4767,9 @@ void main() {
       }
       poserL(M, Q.x, Q.z, Q.h, PL);
     }
-    // la sono : la table et la table de mixage, deux enceintes sur pied, les câbles ; deux bottes de paille à côté
+    // la sono : la table et la table de mixage, deux enceintes sur pied, les câbles ; deux bottes de paille à côté ; les
+    // lumières de bal de la piste (piste.js : avec la sono, la boule à facettes et son pin spot avec les guirlandes)
+    const LUM = materielPiste(P);
     {
       cur = 'sono';
       const Q = P.sono, L = [B(0.9, 0.04, 0.5, FER, 0, 0.72, 0), B(0.46, 0.06, 0.32, '#2b2d33', 0, 0.77, 0)];
@@ -4784,6 +4787,9 @@ void main() {
         poserL([B(0.95, 0.45, 0.48, '#d9c27a', 0, 0.225, 0), B(0.97, 0.03, 0.5, '#c4aa62', 0, 0.12, 0), B(0.97, 0.03, 0.5, '#c4aa62', 0, 0.33, 0)], x, z, h);
         boite(x, z, 0.95, 0.48, h);
       }
+      // les lumières de bal de la piste (piste.js) : les deux pieds et leurs projecteurs, ceux de la façade, les câbles
+      D.push(...LUM.sono);
+      for (const [x, z, w, d] of LUM.boites) boite(x, z, w, d);
     }
     // la table de la caisse, contre la façade du chai : la nappe, un pan bordeaux côté clients (-z), le terminal de
     // paiement, l'imprimante des tickets, les sacs du domaine ; derrière, deux cartons de six
@@ -4828,6 +4834,7 @@ void main() {
         [[mA[0], 4.0, mA[1]], [-104.4, 4.1, -58.7], 0.55], [[mB[0], 4.0, mB[1]], [-95.6, 4.1, -58.7], 0.55], [[mA[0], 4.0, mA[1]], [mB[0], 4.0, mB[1]], 0.4],
         [[mA[0], 4.0, mA[1]], [-99.6, 4.1, -58.7], 0.5], [[mB[0], 4.0, mB[1]], [-99.6, 4.1, -58.7], 0.5],
       ]) guirlande(a, b, fl);
+      D.push(...LUM.guirlandes); // (la boule à facettes, pendue au croisement des deux guirlandes en croix ; son pin spot, sur mB)
     }
     for (const x of [-96.5, -84.5]) { D.push(C(0.06, 0.07, 4.1, 6, '#6b4a30', x, 2.05, -33.95)); boite(x, -33.95, 0.3, 0.3); } // (contre le muret)
     for (const [a, b, fl] of [
@@ -4885,8 +4892,9 @@ void main() {
       maillages: { decor, plateaux: maillage(PL, true, 'buffet garni'), portable: maillage(PT, false, 'portable de la caisse') } };
   }
   // (la logistique, mission4.js et main.js : mairie, la balise sur la place du bourg, au pied de la rue de la mairie, où le
-  // tracteur s'arrête, sa remorque le long du matériel sorti par le comité des fêtes (materiel : ses tables pliantes, ses
-  // bancs, sa sono, au sol ; agent : l'agent municipal qui attend à côté, sa porte et son chemin jusqu'à elle) ;
+  // tracteur s'arrête, sa remorque le long de la palette préparée par le comité des fêtes (materiel : son milieu au sol, le
+  // sens des fourches, vers la remorque ; ses tables pliantes, ses bancs, sa sono ; le chariot élévateur de la mairie garé
+  // derrière elle, fete.js ; agent : l'agent municipal qui attend à côté, sa porte et son chemin jusqu'à elle) ;
   // chezClemence, la balise de La Table de Clémence, rue de la place (le van s'arrête devant elle, sa porte coulissante de
   // l'autre côté : on en fait le tour) ; plateaux, ses cartons sur le trottoir ; livraison, la balise du retour (le van
   // s'arrête le long du buffet, sur le chemin du portail à la place du van, sa porte coulissante vers lui) ; depot, où l'on
@@ -4902,8 +4910,8 @@ void main() {
     entree: { x: -90.6, z: -35.2 },
     parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, 0], [-86.8, -20.5, 0], [-86.8, -14.5, 0], [-112.4, -52.0, -Math.PI / 2]],
     mairie: { x: 100.4, z: -53.0 },
-    materiel: { x: 91, z: -57.4, h: 0 },
-    agent: { x: 93.7, z: -56.3, h: -2.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
+    materiel: { x: 89.0, z: -56.4, h: 0 },
+    agent: { x: 86.8, z: -57.0, h: 1.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
     chezClemence: { x: 95, z: -28.6 },
     plateaux: { x: 91.35, z: -22.9 },
     livraison: { x: -101, z: -38 },
