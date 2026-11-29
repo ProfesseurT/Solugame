@@ -278,6 +278,18 @@ const TRACE0 = [], AIR = [[], []];
   }
 }
 export const TRACE_G = { x: Float32Array.from(TRACE0, p => p[0]), z: Float32Array.from(TRACE0, p => p[1]), n: TRACE0.length };
+// La file de droite (à voie mètres de l'axe, 1,6 comme la conduite assistée), un point par mètre : vers la départementale
+// (sens = 1 : de la placette au carrefour) ou vers la placette (sens = -1). Pour ce qui roule sur la route (le car de la
+// ligne 12 : quartier.js) ; le carrefour (GARENNE.carrefour : la bouche de x0 à x1, sur le bord nord de la départementale,
+// z = 6,5) et le bord est de la placette (x = 60,78) en sont les deux bouts.
+export function voieGarenne(sens = 1, voie = 1.6) {
+  const n = TRACE0.length, out = [];
+  for (let k = 0; k < n; k++) {
+    const i = sens > 0 ? k : n - 1 - k, a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = (TRACE0[b][0] - TRACE0[a][0]) * sens, dz = (TRACE0[b][1] - TRACE0[a][1]) * sens, l = Math.hypot(dx, dz) || 1;
+    out.push([TRACE0[i][0] - dz / l * voie, TRACE0[i][1] + dx / l * voie]);
+  }
+  return out;
+}
 // les points les plus proches, rangés dans une grille de 12 m (comme ceux de la route du château)
 function rangement(pts) {
   const M = new Map();

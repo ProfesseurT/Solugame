@@ -82,7 +82,7 @@
 //             Radio Sarment (ses airs), coupée ; descendu, le fichier lâché ; la sono : l'après-midi la musette, le bal
 //             qui enchaîne sur l'électro, le battement qui suit la lecture, la radio qui se tait ; les fichiers absents,
 //             les airs composés ; les crédits du téléphone ; les fichiers et leur poids (servis par un petit serveur local)
-//   quartier  le quartier des Varennes : la rue dans le réseau (une impasse), les bâtiments arrêtent ; en van, en conduite
+//   quartier  le quartier des Varennes : la rue dans le réseau (vers le château, elle n'est pas un raccourci), les bâtiments arrêtent ; en van, en conduite
 //             assistée, au supermarché, à la placette, à la gare (sens unique, quai B), retour ; la vie un mardi (habitants,
 //             clients et chariots, le tabac, les bancs) ; le car de la ligne 12 (au quai, les voyageurs montent, il repart à
 //             h 22) ; la nuit, le dimanche ; le coût ; des captures
@@ -5233,7 +5233,7 @@ if (scenario === 'musique') {
 if (scenario === 'quartier') {
   // Le quartier des Varennes (quartier.js ; Teddy, 29/11/2026 : « une nouvelle route derrière le domaine, en retrait, avec
   // un joli supermarché inclu dans une petite zone d'habitations à immeubles, pas très hautes. avec un tabac et une gare de
-  // bus ») : le décor (la rue dans le réseau, en impasse ; les bâtiments arrêtent) ; en van, en conduite assistée, du
+  // bus ») : le décor (la rue dans le réseau, pas un raccourci vers le château ; les bâtiments arrêtent) ; en van, en conduite assistée, du
   // domaine au parking du supermarché, à la placette (le demi-tour), à la gare (le sens unique, le quai B), et retour, sans
   // choc ; la vie un mardi à 10 h 30 (habitants, clients et leurs chariots, le tabac, les bancs du square) ; le car de la
   // ligne 12 (il arrive au quai B, les voyageurs y montent, il part à h 22 et s'en va) ; la nuit (personne, les vitrines
@@ -5275,11 +5275,11 @@ if (scenario === 'quartier') {
     try {
       CL.jouer(); CL.step(60); J.minutes = 10 * 60 + 2; CL.step(5);
       const Q = L.Q, I = L.immeubles;
-      // le décor : la rue dans le réseau (un itinéraire du domaine au supermarché la prend), une impasse (du domaine au château,
+      // le décor : la rue dans le réseau (un itinéraire du domaine au supermarché la prend), pas un raccourci (du domaine au château,
       // on ne passe pas par elle)
       const it = J.reseau.itineraire({ x: -90, z: -1 }, L.supermarche), parRue = it.some(([x, z]) => Math.abs(z - Q.rz) < 1 && x > -140);
       const ch = J.reseau.itineraire({ x: -90, z: -1 }, J.lieux.arrets.chateau), sansRue = !ch.some(([x, z]) => Math.abs(z - Q.rz) < 1 && x > -140);
-      log.push([`la rue des Varennes dans le réseau : du domaine au supermarché, l'itinéraire la prend (${it.length} points) ; vers le château, aucun ne passe par elle (une impasse)`, parRue && sansRue]);
+      log.push([`la rue des Varennes dans le réseau : du domaine au supermarché, l'itinéraire la prend (${it.length} points) ; vers le château, aucun ne passe par elle`, parRue && sansRue]);
       // les bâtiments arrêtent : le supermarché, chaque immeuble, la gare (ses abris)
       const S = Q.sup, bats = [['le supermarché', (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2], ...I.map(b => [b.nom, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2])];
       const passent = bats.filter(([n, x, z]) => !TQ.dehors(x, z)).map(([n]) => n);
@@ -5299,7 +5299,7 @@ if (scenario === 'quartier') {
       let a = TQ.aller(L.supermarche);
       log.push([`du domaine au parking du supermarché, en conduite assistée : la route du château, la rue des Varennes, l'allée du parking (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok]);
       a = TQ.aller(L.placette);
-      log.push([`jusqu'à la placette, au bout de l'impasse (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
+      log.push([`jusqu'à la placette, au bout de la rue (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
       J.minutes = Math.floor(J.minutes / 60) * 60 + 35; CL.step(2); // (le car est reparti)
       a = TQ.aller(L.gare);
       log.push([`demi-tour, puis la gare routière par l'est, le long des quais (sens unique) jusqu'au quai B (${a.t} s, à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok && CL.tr.pos.z < L.Q.gare.ilot[1]]);
