@@ -15,7 +15,7 @@
 // appelé par monde.js : fusionné par quartiers comme le reste, ses collisions posées après les herbes, son propre tirage
 // au sort), le car (autocar) et ce qui vit (Quartier : main.js).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, texturePeinte } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
 import { hasard, lisse, borne, angle, versAngle, ouvert, jourDe, heureDe, jourSemaine, ferie, assombrir } from './outils.js';
 import { Atelier, bloc, barre, roue, figer, voiture, camion, eclairage, VITRE } from './engins.js';
 import { ROUTE, sol, terrain } from './relief.js';
@@ -229,7 +229,7 @@ function peindreVitrines(c) {
   });
   box('blanc', (W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); });
   // les horaires de la gare (rétroéclairés) : les deux lignes de Cars Tuffeau, leurs départs (ceux que fait le car qui vit :
-  // la ligne 12, du lundi au samedi, à h 18), le plan des lignes
+  // la ligne 12, du lundi au samedi, à h 22), le plan des lignes
   box('horaires', (W, H) => {
     c.fillStyle = '#f7f5ef'; c.fillRect(0, 0, W, H);
     c.fillStyle = BLEU_CAR; c.fillRect(0, 0, W, 58); c.fillStyle = OCRE_CAR; c.fillRect(0, 58, W, 6);
@@ -242,7 +242,7 @@ function peindreVitrines(c) {
       c.fillStyle = '#1d1f23'; c.font = '16px "Courier New", monospace';
       deps.forEach((t, i) => c.fillText(t, 20 + (i % 7) * 70, y + 56 + Math.floor(i / 7) * 22));
     };
-    ligne(78, '12', BLEU_CAR, 'Les Varennes - Bourg - ZA des Coteaux', 'Quai B  ·  du lundi au samedi', ['7 h 18', '8 h 18', '9 h 18', '10 h 18', '11 h 18', '12 h 18', '13 h 18', '14 h 18', '15 h 18', '16 h 18', '17 h 18', '18 h 18', '19 h 18']);
+    ligne(78, '12', BLEU_CAR, 'Les Varennes - Bourg - ZA des Coteaux', 'Quai B  ·  du lundi au samedi', ['7 h 22', '8 h 22', '9 h 22', '10 h 22', '11 h 22', '12 h 22', '13 h 22', '14 h 22', '15 h 22', '16 h 22', '17 h 22', '18 h 22', '19 h 22']);
     ligne(200, '18', '#8a5a2b', 'Les Varennes - Château des Tourelles - Les Grands Champs', 'Quai A  ·  du lundi au samedi', ['8 h 05', '12 h 05', '17 h 05']);
     c.fillStyle = '#4a4f55'; c.font = 'italic 15px Arial, sans-serif'; c.fillText('Pas de car le dimanche ni les jours fériés.', 16, 300);
     // le plan des deux lignes
@@ -309,16 +309,24 @@ class Vitrines {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide }));
     m.renderOrder = 1; m.name = 'vitrines du quartier'; m.matrixAutoUpdate = false;
     scene.add(m);
-    const base = geo.attributes.color.array.slice(), etat = { super: 1, tabac: 1, gare: 1 };
+    const etat = { super: 1, tabac: 1, gare: 1 }, formes = { super: [], tabac: [], gare: [] }, BASES = new WeakMap();
+    // la couleur d'origine d'un attribut (copiée au premier changement : main.js, finir, l'a compactée au démarrage, des
+    // octets) ; écrire k fois elle
+    const teinte = (a, i0, n, k) => {
+      let b = BASES.get(a.array); if (!b) BASES.set(a.array, b = a.array.slice());
+      const ent = !(a.array instanceof Float32Array), s = a.itemSize;
+      for (let i = i0 * s; i < (i0 + n) * s; i++) a.array[i] = ent ? Math.round(b[i] * k) : b[i] * k;
+      a.addUpdateRange(i0 * s, n * s); a.needsUpdate = true;
+    };
     // allumer(qui, k) : k de 0 (éteint) à 1 ; seule la plage changée repart à la carte graphique
     const allumer = (qui, k) => {
       if (etat[qui] === k) return;
       etat[qui] = k;
       const a = geo.attributes.color;
-      for (const [i0, c] of plages[qui]) { for (let i = i0 * 3; i < (i0 + c) * 3; i++) a.array[i] = base[i] * k; a.addUpdateRange(i0 * 3, c * 3); }
-      a.needsUpdate = true;
+      for (const [i0, c] of plages[qui]) teinte(a, i0, c, k);
+      for (const o of formes[qui]) { const c = o.geometry.attributes.color; teinte(c, 0, c.count, Math.max(k, 0.16)); }
     };
-    return { m, allumer, etat };
+    return { m, allumer, etat, formes };
   }
 }
 
@@ -330,7 +338,7 @@ class Vitrines {
    (lieux.quartier) et ses lignes du réseau. Son propre tirage au sort (hasard(2911)) : rien ne bouge ailleurs. */
 export function construireQuartier(K) {
   const { bati, proches, contact, atlas, plan, col, plusTard, vitres, interieurs, dallesDe, scene } = K;
-  const L = [], D = [], SURF = [], boites = [], boitesO = [], V = new Vitrines();
+  const L = [], D = [], SURF = [], INT = [], boites = [], boitesO = [], V = new Vitrines();
   const rq = hasard(2911), entre = (a, b) => a + (b - a) * rq();
   const rect = (x0, z0, x1, z1, c) => plan.push({ t: 'r', x0, z0, x1, z1, c });
   const bat = (x0, z0, x1, z1) => { contact.jupe(x0 - 0.07, z0 - 0.07, x1 + 0.07, z1 + 0.07, 1.6, 0.45); plan.push({ t: 'b', x0, z0, x1, z1 }); };
@@ -408,11 +416,12 @@ export function construireQuartier(K) {
     // l'îlot : bordures autour (l'herbe du terrain dedans)
     bordure(G.x0 + 6, zi[1] - 0.11, G.x1 - 6, zi[1] + 0.11); bordure(G.x0 + 5.9, zi[1], G.x0 + 6.1, zi[0]); bordure(G.x1 - 6.1, zi[1], G.x1 - 5.9, zi[0]);
     // le quai : 20 cm de haut, pavé de gris, sa bande d'éveil blanche au bord ; une bordure haute qui le tient
-    pave(G.x0 + 7, q1, G.x1 - 4, q0, PAVG, 0.2, 0.16);
-    SURF.push(B(G.x1 - 4 - G.x0 - 7, 0.22, 0.25, '#e3dfd3', (G.x0 + 7 + G.x1 - 4) / 2, 0.1, q0 - 0.12), B(G.x1 - 4 - G.x0 - 7, 0.012, 0.42, '#efeadd', (G.x0 + 7 + G.x1 - 4) / 2, 0.206, q0 - 0.5));
-    for (const x of [G.x0 + 7, G.x1 - 4]) SURF.push(B(0.25, 0.22, q0 - q1, '#e3dfd3', x, 0.1, (q0 + q1) / 2));
-    SURF.push(B(G.x1 - 4 - G.x0 - 7 + 0.25, 0.22, 0.25, '#e3dfd3', (G.x0 + 7 + G.x1 - 4) / 2, 0.1, q1));
-    rect(G.x0 + 7, q1, G.x1 - 4, q0, '#b4b0a7');
+    const qa = G.x0 + 7, qb = G.x1 - 6.5, qm = (qa + qb) / 2; // (au bout est, la place du car qui tourne pour entrer)
+    pave(qa, q1, qb, q0, PAVG, 0.2, 0.16);
+    SURF.push(B(qb - qa, 0.22, 0.25, '#e3dfd3', qm, 0.1, q0 - 0.12), B(qb - qa, 0.012, 0.42, '#efeadd', qm, 0.206, q0 - 0.5));
+    for (const x of [qa, qb]) SURF.push(B(0.25, 0.22, q0 - q1, '#e3dfd3', x, 0.1, (q0 + q1) / 2));
+    SURF.push(B(qb - qa + 0.25, 0.22, 0.25, '#e3dfd3', qm, 0.1, q1));
+    rect(qa, q1, qb, q0, '#b4b0a7');
     // les marquages : la voie des bus (« BUS » n'est pas écrit : des flèches), les emplacements des deux quais, le passage piéton
     for (const xq of [G.A, G.B]) for (const dx of [-6.6, 6.6]) SURF.push(B(0.15, 0.065, 2.8, LIGNE, xq + dx, 0, q0 + 1.6));
     for (const xq of [G.A, G.B]) SURF.push(B(13.2, 0.065, 0.15, LIGNE, xq, 0, q0 + 3.0));
@@ -463,7 +472,7 @@ export function construireQuartier(K) {
   const nSurf = SURF.length;
   void nSurf;
   // (la suite : les bâtiments, le mobilier ; plus bas, le maillage des surfaces)
-  return finirQuartier({ K, L, D, SURF, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK });
+  return finirQuartier({ K, L, D, SURF, INT, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK });
 }
 
 /* ---------------------------------------------------------------- un immeuble de la résidence
@@ -661,35 +670,41 @@ function supermarche(X) {
   atlas.poser(160, 80, (c, W, Hh) => { c.fillStyle = '#f6edd5'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#1f4a33'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 15px Georgia, serif'; c.fillText('Ouvert', W / 2, 13); c.font = '12px Georgia, serif'; c.fillText('du lundi au samedi', W / 2, 32); c.fillText('8 h 30 - 20 h', W / 2, 47); c.fillText('le dimanche 9 h - 12 h 30', W / 2, 64); }, 0.6, 0.3, xp + 2.05, 1.5, z1 + 0.05, 0);
   // l'auvent : la toiture mince, sa sous-face de bois, sa rive, ses poteaux, ses spots (la nuit, leurs flaques)
   {
-    const za = SP.park.z1 + 0.6, zb = z1, zm = (za + zb) / 2, xa = x0 - 1, xb = SP.service - 3.2, xmA = (xa + xb) / 2;
-    L.push(B(xb - xa, 0.22, zb - za + 0.2, '#dfe2e4', xmA, 4.05, zm), B(xb - xa, 0.05, zb - za, BOIS_Q, xmA, 3.92, zm), B(xb - xa + 0.06, 0.38, 0.08, ANTH, xmA, 4.0, za - 0.06));
-    for (let x = xa + 1.2; x < xb - 0.5; x += 5.9) { L.push(C(0.09, 0.09, 3.9, 10, ANTH, x, 1.95, za + 0.35), C(0.16, 0.18, 0.16, 10, ANTH, x, 0.12, za + 0.35)); X.boiteC(x, za + 0.35, 0.3, 0.3); }
+    // (l'auvent couvre le parvis, de la façade jusqu'à 30 cm de la bordure ; ses poteaux, sur le parvis)
+    const za = z1, zb = SP.park.z1 - 0.3, zm = (za + zb) / 2, xa = x0 - 1, xb = SP.service - 3.2, xmA = (xa + xb) / 2, zp = zb - 0.45;
+    L.push(B(xb - xa, 0.22, za - zb + 0.2, '#dfe2e4', xmA, 4.05, zm), B(xb - xa, 0.05, za - zb, BOIS_Q, xmA, 3.92, zm), B(xb - xa + 0.06, 0.38, 0.08, ANTH, xmA, 4.0, zb + 0.06));
+    for (let x = xa + 1.2; x < xb - 0.5; x += 5.9) { L.push(C(0.09, 0.09, 3.9, 10, ANTH, x, 1.95, zp), C(0.16, 0.18, 0.16, 10, ANTH, x, 0.12, zp)); X.boiteC(x, zp, 0.3, 0.3); }
     for (let x = xa + 3.3; x < xb - 1; x += 5.9) L.push(B(0.22, 0.04, 0.22, LAMPE, x, 3.88, zm));
   }
-  // dedans : le sol, le faux plafond et ses néons, les caisses, les gondoles (l'éclairage : definirInterieur)
+  // dedans (un maillage à part, X.INT : éteint quand le magasin est fermé) : le sol, le faux plafond et ses néons (dans les
+  // vitrines allumées), les murs, les caisses, les gondoles ; l'éclairage : definirInterieur
   {
-    const xi0 = x0 + ep, xi1 = x1 - ep, zi0 = z0 + ep, zi1 = z1 - 0.12, NEON = '#eef0f2';
-    D.push(B(xi1 - xi0, 0.03, zi1 - zi0, '#d8d9d4', cx, 0.015, (zi0 + zi1) / 2), B(xi1 - xi0, 0.05, zi1 - zi0, '#f2f1ec', cx, 4.02, (zi0 + zi1) / 2));
+    const xi0 = x0 + ep, xi1 = x1 - ep, zi0 = z0 + ep, zi1 = z1 - 0.12, I = X.INT, PEINT = '#e8e6df';
+    I.push(B(xi1 - xi0, 0.03, zi1 - zi0, '#d8d9d4', cx, 0.015, (zi0 + zi1) / 2), B(xi1 - xi0, 0.05, zi1 - zi0, '#f2f1ec', cx, 4.02, (zi0 + zi1) / 2));
+    I.push(B(0.02, 4.0, zi1 - zi0, PEINT, xi0 + 0.01, 2.0, (zi0 + zi1) / 2), B(0.02, 4.0, zi1 - zi0, PEINT, xi1 - 0.01, 2.0, (zi0 + zi1) / 2), B(xi1 - xi0, 0.3, 0.02, '#a9a399', cx, 0.15, zi1 - 0.02));
     const lampes = [];
-    for (let x = xi0 + 2.5; x < xi1 - 1; x += 4.2) for (let z = zi1 - 2.5; z > zi0 + 1; z -= 4.5) { D.push(B(1.2, 0.03, 0.3, NEON, x, 3.985, z)); if (lampes.length < 16 && Math.abs(z - (zi1 - 2.5)) < 0.1 || Math.abs(z - (zi1 - 11.5)) < 0.1) lampes.push([x, 3.6, z]); }
-    interieurs.push({ min: [xi0, -1, zi0], max: [xi1, 4.3, zi1 + 0.05], lampes: lampes.slice(0, 16), couleur: [0.97, 0.98, 1.0], fond: [0.55, 0.55, 0.53], force: 1.2, portee: 0.045 });
+    for (let x = xi0 + 2.5; x < xi1 - 1; x += 4.2) for (let z = zi1 - 2.5; z > zi0 + 1; z -= 4.5) {
+      V.forme(B(1.2, 0.03, 0.3, '#ffffff', x, 3.985, z), 'super', new THREE.Color('#f4f8ff'));
+      if (lampes.length < 12 && Math.round((x - xi0 - 2.5) / 4.2) % 2 === 0 && Math.round((zi1 - 2.5 - z) / 4.5) % 2 === 0) lampes.push([x, 3.6, z]);
+    }
+    interieurs.push({ min: [xi0, -1, zi0], max: [xi1, 4.3, zi1 + 0.05], lampes, couleur: [0.97, 0.98, 1.0], fond: [0.5, 0.5, 0.49], force: 1.3, portee: 0.04 });
     // les caisses : le meuble, le tapis, l'écran, le numéro allumé sur son mât
     for (let k = 0; k < 4; k++) {
       const x = g0 + 1.6 + k * 2.6, z = zi1 - 2.6;
       if (Math.abs(x - xp) < 1.6) continue;
-      D.push(B(0.8, 0.85, 2.6, '#f2f1ec', x, 0.43, z), B(0.5, 0.04, 2.4, '#2b2b30', x - 0.05, 0.87, z), B(0.7, 0.04, 0.06, GRIS, x, 0.9, z + 1.25));
-      D.push(B(0.32, 0.22, 0.04, '#2b2b30', x + 0.25, 1.1, z + 0.6), B(0.28, 0.17, 0.012, '#9fd3ff', x + 0.25, 1.1, z + 0.62), B(0.04, 1.4, 0.04, ANTH, x - 0.3, 1.55, z + 1.1), B(0.3, 0.3, 0.06, '#1f4a33', x - 0.3, 2.35, z + 1.1));
+      I.push(B(0.8, 0.85, 2.6, '#f2f1ec', x, 0.43, z), B(0.5, 0.04, 2.4, '#2b2b30', x - 0.05, 0.87, z), B(0.7, 0.04, 0.06, GRIS, x, 0.9, z + 1.25));
+      I.push(B(0.32, 0.22, 0.04, '#2b2b30', x + 0.25, 1.1, z + 0.6), B(0.28, 0.17, 0.012, '#9fd3ff', x + 0.25, 1.1, z + 0.62), B(0.04, 1.4, 0.04, ANTH, x - 0.3, 1.55, z + 1.1), B(0.3, 0.3, 0.06, '#1f4a33', x - 0.3, 2.35, z + 1.1));
       X.atlasNumero(k + 1, x - 0.3, 2.35, z + 1.14);
     }
     // les gondoles, perpendiculaires à la façade : leurs étagères chargées de produits (des bandes de couleur)
     const rp = hasard(512), PROD = ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#2e86de', '#8e44ad', '#ecf0f1', '#d35400', '#7ab33a', '#b9772e', '#3a1820', '#6e1f2e'];
     for (let x = xi0 + 2.2; x < xi1 - 1.5; x += 2.75) {
       const zg0 = zi0 + 4.0, zg1 = zi1 - 5.2, zm = (zg0 + zg1) / 2, lg = zg1 - zg0;
-      D.push(B(0.9, 1.75, lg, '#e8e6df', x, 0.875, zm), B(1.0, 0.12, lg + 0.1, '#c9ccd1', x, 0.06, zm), B(0.12, 0.35, 0.9, '#1f4a33', x, 2.1, zg1 - 0.2));
+      I.push(B(0.9, 1.75, lg, '#e8e6df', x, 0.875, zm), B(1.0, 0.12, lg + 0.1, '#c9ccd1', x, 0.06, zm), B(0.12, 0.35, 0.9, '#1f4a33', x, 2.1, zg1 - 0.2));
       for (const s of [-1, 1]) for (let r = 0; r < 4; r++) {
         const y = 0.28 + r * 0.4;
-        D.push(B(0.06, 0.03, lg, '#b9bec4', x + s * 0.5, y - 0.02, zm));
-        for (let z = zg0 + 0.05; z < zg1 - 0.1;) { const l = 0.4 + rp() * 0.9, h = 0.16 + rp() * 0.14; D.push(B(0.05, h, Math.min(l, zg1 - z) - 0.04, PROD[Math.floor(rp() * PROD.length)], x + s * 0.47, y + h / 2, z + l / 2)); z += l; }
+        I.push(B(0.06, 0.03, lg, '#b9bec4', x + s * 0.5, y - 0.02, zm));
+        for (let z = zg0 + 0.05; z < zg1 - 0.1;) { const l = 0.4 + rp() * 0.9, h = 0.16 + rp() * 0.14; I.push(B(0.05, h, Math.min(l, zg1 - z) - 0.04, PROD[Math.floor(rp() * PROD.length)], x + s * 0.47, y + h / 2, z + l / 2)); z += l; }
       }
     }
     // le mur du fond, peint (allumé aux heures d'ouverture), au-dessus des rayons
@@ -746,9 +761,9 @@ export function autocar() {
   const co = coqueCar(at, [zR, zF], demi, (g, k) => (k === 5 ? [BLEU_CAR, T.carrosserie] : P));
   const A0 = co.A[0], A1 = co.A[1];
   fondCar(at, A0, BL_CAR, T.carrosserie, -1); fondCar(at, A1, BL_CAR, T.carrosserie, 1);
-  // la livrée : le filet ocre, deux bandes bleues qui montent vers l'arrière (en marches), les passages de roue
+  // la livrée : le filet ocre sous les vitres, le bas bleu ardoise, l'arrière bleu jusqu'au toit ; les passages de roue
   decorCar(at, co, 4, zR, zF, 0.83, 0.9, 0.004, OCRE_CAR, T.carrosserie);
-  for (let i = 0; i < 6; i++) { const z0 = zR + i * 0.6, h = 0.9 - i * 0.12; decorCar(at, co, 4, z0, z0 + 0.62, Math.max(0.0, h - 0.12), h, 0.004, i % 2 ? OCRE_CAR : BLEU_CAR, T.carrosserie); }
+  decorCar(at, co, 4, zR, zR + 0.45, 0, 0.83, 0.004, BLEU_CAR, T.carrosserie); decorCar(at, co, 3, zR, zR + 0.45, 0, 1, 0.004, BLEU_CAR, T.carrosserie);
   for (const z of [CAR.zAv, CAR.zAr]) { decorCar(at, co, 5, z - 0.68, z + 0.68, 0, 1, 0.006, '#1d1f23', 0); decorCar(at, co, 4, z - 0.66, z + 0.66, 0.92, 1, 0.006, '#1d1f23', 0); }
   // les vitres latérales (de l'arrière jusqu'au poste) et leurs montants ; côté conducteur, sa vitre ; côté porte, la porte
   decorCar(atV, co, 4, zR + 0.5, 4.15, 0.08, 0.74, 0.005, VITRE, T.vitre);
@@ -819,7 +834,7 @@ const DESSINS_CAR = {
 
 /* ---------------------------------------------------------------- le reste du décor, puis tout est rangé */
 function finirQuartier(X) {
-  const { K, L, D, SURF, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK } = X;
+  const { K, L, D, SURF, INT, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK } = X;
   const { bati, proches, contact, atlas, plan, col, plusTard, vitres, dallesDe, scene } = K;
   X.boiteC = boiteC;
   // le numéro allumé d'une caisse (une case par chiffre)
@@ -920,8 +935,8 @@ function finirQuartier(X) {
       const xd = (G.A + G.B) / 2 + 1.5;
       L.push(B(0.7, 1.65, 0.5, '#e6e4de', xd, yq + 0.83, G.quai[1] + 0.4), B(0.72, 0.3, 0.52, BLEU_CAR, xd, yq + 1.5, G.quai[1] + 0.4), B(0.4, 0.3, 0.02, '#9fd3ff', xd, yq + 1.2, G.quai[1] + 0.66));
       boiteC(xd, G.quai[1] + 0.4, 0.8, 0.6);
-      banc(G.B + 4.5, G.quai[1] + 0.75, 0, yq); corbeille(G.A + 4, G.quai[1] + 0.5, yq); corbeille(G.x1 - 5.5, G.quai[1] + 0.5, yq);
-      for (const x2 of [G.x0 + 12, (G.A + G.B) / 2 - 1, G.x1 - 6.8]) lampadaire(x2, G.quai[1] + 0.25, 0, 1, 6.2);
+      banc(G.B + 3.6, G.quai[1] + 0.75, 0, yq); corbeille(G.A + 4, G.quai[1] + 0.5, yq); corbeille(G.x1 - 8.2, G.quai[1] + 0.5, yq);
+      for (const x2 of [G.x0 + 12, (G.A + G.B) / 2 - 1, G.x1 - 7.6]) lampadaire(x2, G.quai[1] + 0.25, 0, 1, 6.2);
       for (const x2 of [G.x0 + 2.2, G.x1 - 2.2]) lampadaire(x2, Q.rz - Q.demi - 1.6, 0, 1, 6.2); // (de part et d'autre des voies d'entrée et de sortie : sur l'herbe)
     }
     // le car de la ligne 18, garé au quai A (le nez à l'ouest, sa porte vers le quai) : décor figé, sa girouette allumée
@@ -1106,6 +1121,13 @@ function finirQuartier(X) {
   scene.add(surfaces);
   bati.push(...L); proches.push(...D);
   const vit = V.maillage(scene);
+  // l'intérieur du supermarché : un maillage à part (pas d'ombre portée), assombri quand le magasin est fermé (la couleur de
+  // ses sommets : vit.allumer), dessiné de près seulement (Quartier.maj)
+  {
+    const m = new THREE.Mesh(fusion(INT), MAT);
+    m.receiveShadow = true; m.renderOrder = 1; m.name = 'intérieur du supermarché'; m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere();
+    scene.add(m); vit.interieur = m; vit.formes.super.push(m);
+  }
   plusTard.push(() => {
     for (const [a, b, c, d] of boites) col.boite(a, b, c, d).haut = d - b > 4 || c - a > 4;
     for (const [x, z, w, d, rot] of boitesO) col.boiteO(x, z, w, d, rot).haut = false;
@@ -1214,4 +1236,342 @@ export function velosQuartier(dest, col, plusTard, rangeVelos) {
     [-47.5, SP.z1 + 2.0, 0, { n: 3, garnis: 4, graine: 73, y: 0.045, genres: ['ville', 'ville', 'vae', 'enfant'] }],
     [4.2, -151.5, Math.PI / 2, { n: 2, garnis: 3, graine: 79, genres: ['ville', 'vtt', 'enfant', 'course'] }],
   ].map(([x, z, rot, o]) => ({ x, z, genre: 'range', n: rangeVelos(dest, differe, x, z, rot, o) }));
+}
+
+/* ================================================================ ce qui vit
+   Les heures : le supermarché ouvre du lundi au samedi de 8 h 30 à 20 h, le dimanche de 9 h à 12 h 30 ; le tabac-presse de
+   7 h à 19 h 30, le dimanche de 8 h à 12 h 30 ; les deux ferment les jours fériés (outils.js : ferie). Le car de la ligne
+   12 part du quai B à h 22, de 7 h 22 à 19 h 22, du lundi au samedi (les horaires de la gare le disent). */
+export function ouvertQ(minutes, genre) {
+  const j = jourDe(minutes), h = heureDe(minutes);
+  if (ferie(j)) return false;
+  if (jourSemaine(j) === 0) return genre === 'tabac' ? h >= 8 * 60 && h < 12 * 60 + 30 : h >= 9 * 60 && h < 12 * 60 + 30;
+  return ouvert(minutes, genre);
+}
+export const SERVICE_CAR = { de: 7, a: 19, depart: 22 }; // (la ligne 12 : une rotation par heure, de 7 h à 19 h ; départ à h 22)
+const carEnService = minutes => { const j = jourDe(minutes), h = Math.floor(heureDe(minutes) / 60); return !ferie(j) && jourSemaine(j) !== 0 && h >= SERVICE_CAR.de && h <= SERVICE_CAR.a; };
+
+/* ---------------------------------------------------------------- le chemin du car
+   Il monte la route du château sur sa file (le côté est), tourne à droite dans la rue des Varennes, la suit sur sa file
+   jusqu'à la gare, y entre par l'est, longe les quais vers l'ouest et s'arrête au quai B ; puis il ressort à l'ouest,
+   reprend la rue vers la route du château et redescend celle-ci sur l'autre file. Un point par mètre (x, z, le sol y),
+   la vitesse permise d'après la courbure ; iQuai : l'arrêt au quai B. */
+function cheminCar() {
+  const R = ROUTE, F = 1.6, pts = [];
+  const surRoute = (i, sens) => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1, fx = (R.x[b] - R.x[a]) / l * sens, fz = (R.z[b] - R.z[a]) / l * sens; return [R.x[i] - fz * F, R.z[i] + fx * F]; };
+  const surRue = (i, d) => { const n = RACCORD.length, p = RACCORD[i], q = RACCORD[Math.min(n - 1, i + 1)], o = RACCORD[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1; return [p[0] - tz / l * d, p[1] + tx / l * d]; };
+  for (let i = 14; i <= IJ - 10; i += 4) pts.push(surRoute(i, 1));
+  for (let i = 5; i < RACCORD.length; i += 3) pts.push(surRue(i, 1.6));
+  const zE = Q.rz + 1.6, zW = Q.rz - 1.6, zQ = G.bord + 1.42, xE = G.entree, xO = G.sortie;
+  pts.push([Q.xa + 6, zE], [xE - 14, zE], [xE - 7.5, zE], [xE - 3.4, zE - 0.9], [xE - 0.9, zE - 3.6], [xE, zE - 7.5], [xE, G.voie + 5.5], [xE - 0.7, zQ + 3.4], [xE - 3.2, zQ + 0.9], [xE - 7.2, zQ]);
+  const iQuai0 = pts.length;
+  pts.push([G.B, zQ], [G.B - 4, zQ], [xO + 9.5, zQ], [xO + 4.4, zQ - 0.6 + 0.6], [xO + 1.4, zQ + 2.4], [xO, zQ + 6.5], [xO, Q.rz - 6.5], [xO - 0.8, Q.rz - 3.6], [xO - 3.4, zW - 0.2], [xO - 8, zW], [Q.xa + 6, zW]);
+  for (let i = RACCORD.length - 1; i >= 7; i -= 3) pts.push(surRue(i, -1.6));
+  for (let i = IJ - 5; i >= 12; i -= 4) pts.push(surRoute(i, -1));
+  // Catmull-Rom, puis rééchantillonné tous les mètres
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  const E = [pts[0], ...pts, pts[pts.length - 1]], fin = [], marque = [];
+  for (let i = 1; i < E.length - 2; i++) {
+    const a = E[i - 1], b = E[i], c = E[i + 1], d = E[i + 2], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * 3));
+    if (i - 1 === iQuai0) marque.push(fin.length);
+    for (let k = 0; k < n; k++) fin.push([cr(a[0], b[0], c[0], d[0], k / n), cr(a[1], b[1], c[1], d[1], k / n)]);
+  }
+  fin.push(pts[pts.length - 1]);
+  const X = [fin[0][0]], Z = [fin[0][1]];
+  let reste = 1, iq = 0;
+  for (let i = 1; i < fin.length; i++) {
+    let [ax, az] = fin[i - 1];
+    const [bx, bz] = fin[i];
+    let d = Math.hypot(bx - ax, bz - az);
+    while (d >= reste) { const t = reste / d; ax += (bx - ax) * t; az += (bz - az) * t; X.push(ax); Z.push(az); d -= reste; reste = 1; }
+    reste -= d;
+    if (i === marque[0]) iq = X.length - 1;
+  }
+  const n = X.length, Y = new Float32Array(n), V = new Float32Array(n);
+  for (let i = 0; i < n; i++) Y[i] = terrain(X[i], Z[i]) + (X[i] > -126 ? 0.03 : 0.045);
+  const cap = i => { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); return Math.atan2(X[b] - X[a], Z[b] - Z[a]); };
+  for (let i = 0; i < n; i++) { const k = Math.abs(angle(cap(Math.min(n - 1, i + 3)) - cap(Math.max(0, i - 3)))) / 6; V[i] = Math.max(2.8, Math.min(X[i] > -150 ? 7.2 : 9, Math.sqrt(2.2 / Math.max(k, 1e-4)))); }
+  return { X: Float32Array.from(X), Z: Float32Array.from(Z), Y, V, n, L: n - 1, iQuai: iq };
+}
+
+/* ---------------------------------------------------------------- le car de la ligne 12, qui vit
+   Même interface que les voitures qui roulent pour ce qui s'en sert (main.js : AUTOS, pour les chocs du véhicule conduit et
+   la conduite assistée ; OBSTACLES, pour les voitures du château qui le suivent) : x, z, v, son axe ax, az, ses deux
+   cercles (dc, rc), cogner. Absent, il est loin (x = 1e6). Il arrive à h 00 par le bas de la route du château (personne ne
+   le voit apparaître), s'arrête au quai B jusqu'au départ (h 22, au moins trois minutes), repart et redescend ; en bas, il
+   disparaît quand personne ne regarde. Il s'arrête derrière ce qui lui barre la route et klaxonne ; ses phares la nuit. */
+class CarLigne {
+  constructor(q) {
+    this.q = q; this.C = cheminCar(); this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
+    this.dc = 4.3; this.rc = 1.45; this.etat = 'absent'; this.creneau = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null; this.veh = true;
+    const A = autocar(), g = new THREE.Group(); g.rotation.order = 'YXZ'; g.visible = false; g.name = 'car de la ligne 12';
+    const corps = new THREE.Mesh(fusion([...A.geos.filter((x, i) => i < A.geos.length - 4), ...A.sieges]), MAT); corps.castShadow = true; g.add(corps);
+    // (les roues, à part : un maillage par essieu, qui tournent)
+    const ge = fusion(A.geos.slice(A.geos.length - 4, A.geos.length - 2).map(x => { const c = x.clone(); deplacer(c, 0, -CAR.r, -CAR.zAv); return c; }));
+    this.essieux = [CAR.zAv, CAR.zAr].map(z => { const m = new THREE.Mesh(ge, MAT); m.position.set(0, CAR.r, z); m.castShadow = true; g.add(m); return m; });
+    for (const x of A.geos.slice(A.geos.length - 2)) x.dispose();
+    const vitres = new THREE.Mesh(fusion(A.vitres), MAT_VITRE); vitres.renderOrder = 3; g.add(vitres);
+    // les textes : le nom du réseau (peint, éclairé comme la caisse), la girouette et le numéro (des diodes, allumées)
+    const tex = texturePeinte(512, 128, (c, W, H) => { c.save(); c.beginPath(); c.rect(0, 0, 512, 64); c.clip(); DESSINS_CAR.nom(c, 512, 64); c.restore(); c.save(); c.translate(0, 64); DESSINS_CAR.girouette('12', 'GARE ROUTIÈRE')(c, 384, 32); c.restore(); c.save(); c.translate(384, 64); DESSINS_CAR.numero('12')(c, 64, 32); c.restore(); }, 'repos');
+    const plan = (t, u0, v0, u1, v1) => { const p = new THREE.PlaneGeometry(t.w, t.h), uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), 1 - (v0 + (1 - uv.getY(i)) * (v1 - v0))); p.rotateY(t.rot); p.translate(t.x, t.y, t.z); return p; };
+    const noms = A.textes.filter(t => t.k === 'nom').map(t => plan(t, 0, 0, 1, 0.5)), leds = [plan(A.textes.find(t => t.k === 'girouette'), 0, 0.5, 0.75, 0.75), plan(A.textes.find(t => t.k === 'numero'), 0.75, 0.5, 0.875, 0.75)];
+    const mN = new THREE.Mesh(fusion(noms), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.5 })); g.add(mN);
+    const mL = new THREE.Mesh(fusion(leds), new THREE.MeshBasicMaterial({ map: tex })); g.add(mL);
+    g.userData.poste = { siege: new THREE.Vector3(CAR.siege[0], 0.6, CAR.siege[2]), assise: 0.5, plancher: 0.36, volant: new THREE.Vector3(CAR.siege[0], 1.45, 5.3), rayon: 0.22, plafond: () => 3.1 };
+    this.mesh = g; this.feux = null; this.phares = eclairage({ av: [0.95, 0.7, 6.02], ar: [1.1, 0.95, -6.02], halo: 0.2 }, g);
+    q.c.scene.add(g);
+  }
+  // un véhicule (ou le personnage) le touche : il s'arrête, feux de détresse
+  cogner(qui, nx, nz, force) { this.v *= 0.3; this.a = 0; this.detresse = Math.max(this.detresse, (force ?? 0.5) > 0.6 ? 4 : 1); }
+  poser() {
+    const C = this.C, i = Math.min(C.n - 2, Math.max(0, Math.floor(this.s))), f = borne(this.s - i, 0, 1);
+    this.x = C.X[i] + (C.X[i + 1] - C.X[i]) * f; this.z = C.Z[i] + (C.Z[i + 1] - C.Z[i]) * f; this.y = C.Y[i] + (C.Y[i + 1] - C.Y[i]) * f;
+    const a = Math.max(0, i - 4), b = Math.min(C.n - 1, i + 4), hx = C.X[b] - C.X[a], hz = C.Z[b] - C.Z[a], l = Math.hypot(hx, hz) || 1;
+    this.ax = hx / l; this.az = hz / l; this.h = Math.atan2(this.ax, this.az);
+    this.mesh.position.set(this.x, this.y, this.z);
+    this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h, 0);
+  }
+  absent() { this.etat = 'absent'; this.mesh.visible = false; this.x = this.z = 1e6; this.v = 0; this.phares.groupe.visible = this.phares.flaque.visible = false; if (this.conducteur) this.conducteur.m.groupe.visible = false; }
+  // devant lui (dans sa file, 24 m) : l'écart libre jusqu'à ce qui le gêne (mesuré depuis son milieu : il fait 12 m)
+  ecart(liste, libre) {
+    for (let k = 0; k < liste.length; k++) {
+      const o = liste[k];
+      if (!o || o === this || o.x === undefined) continue;
+      const ex = o.x - this.x, ez = o.z - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
+      if (lo > 0 && lo < 26 && Math.abs(la) < 2.1) libre = Math.min(libre, lo - (o.veh || o.C ? 10 : 7.8));
+    }
+    return libre;
+  }
+  // à chaque image (c : celui de la vie du quartier) ; rend vrai quand il klaxonne
+  update(dt, c, vu) {
+    const m = c.minutes, h = Math.floor(heureDe(m) / 60), mn = heureDe(m) % 60, cr = jourDe(m) * 24 + h, C = this.C;
+    if (this.etat === 'absent') {
+      // une rotation par heure de service : il arrive quand personne ne regarde le bas de la route du château
+      if (carEnService(m) && mn < 9 && cr !== this.creneau && !vu(C.X[0], C.Z[0], 120) && !vu(C.X[6], C.Z[6], 120)) {
+        this.creneau = cr; this.s = 0; this.v = 4; this.etat = 'route'; this.mesh.visible = true; this.poser();
+        if (this.conducteur) this.conducteur.m.groupe.visible = true;
+      }
+      return false;
+    }
+    // (le temps a sauté : on a dormi, ou le car est en retard d'une heure) : il s'en va, hors de la vue
+    if (this.etat !== 'fin' && (cr - this.creneau > 1 || cr < this.creneau) && !vu(this.x, this.z, 90)) { this.absent(); return false; }
+    let libre = this.ecart(c.obstacles, this.ecart(c.autres, 1e9));
+    let but = C.L;
+    if (this.etat === 'route') but = C.iQuai;
+    if (this.etat === 'quai') { but = this.s; this.tQuai += dt; if ((cr > this.creneau || mn >= SERVICE_CAR.depart) && this.tQuai > 6) { this.etat = 'depart'; this.q.depart(); } }
+    libre = Math.min(libre, but - this.s);
+    const i = Math.min(C.n - 1, Math.floor(this.s));
+    let cible = C.V[i];
+    for (let k = 4; k <= 32; k += 4) { const j = Math.min(C.n - 1, i + k); cible = Math.min(cible, Math.sqrt(C.V[j] * C.V[j] + 3 * k)); }
+    const marge = Math.max(0, libre);
+    cible = Math.min(cible, marge / 1.3, Math.sqrt(3.2 * marge));
+    if (this.detresse > 0) { this.detresse -= dt; cible = 0; }
+    let aV = borne((cible - this.v) * 1.6, -5, 1.6);
+    if (libre < 0.4) aV = -7;
+    this.a += borne(aV - this.a, -10 * dt, 3 * dt);
+    this.v = borne(this.v + this.a * dt, 0, 9);
+    if (libre < 0.15 && this.v > 0) this.v = 0;
+    this.s = Math.min(C.L, this.s + this.v * dt);
+    if (this.etat === 'route' && this.s >= C.iQuai - 0.3 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.q.arrivee(); }
+    if (this.etat === 'depart' && this.s >= C.L - 0.4) this.etat = 'fin';
+    if (this.etat === 'fin' && !vu(this.x, this.z, 120)) { this.absent(); return false; }
+    // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois
+    let cri = false;
+    if (this.v < 0.3 && libre < 9 && this.etat !== 'quai' && this.etat !== 'fin' && Math.abs(this.s - C.iQuai) > 1) { this.arret += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; }
+    const r = this.v * dt / CAR.r; for (const e of this.essieux) e.rotation.x += r;
+    this.poser();
+    return cri;
+  }
+}
+
+/* ---------------------------------------------------------------- les gens du quartier
+   Des habitants qui vont et viennent sur les trottoirs et dans le square (les passants du jeu : ils s'écartent du véhicule
+   qui arrive, main.js : passantVit), des clients qui poussent leur chariot devant le supermarché, ceux qui attendent le car
+   au quai B (ils montent quand il part, d'autres en descendent quand il arrive), au tabac un fumeur et un lecteur de
+   journaux, sur les bancs du square deux personnes. Chacun à ses heures (le quartier dort la nuit) ; ils arrivent et
+   partent hors de la vue. Créés quand on approche (deux par image), animés de près, une image sur trois plus loin, plus
+   du tout au-delà de 150 m ; cachés au-delà de 240 m. Le car roule toujours (un point sur son chemin). */
+const LIBRE_Q = { resoudre: () => false, rangs: () => false };
+const MAINS_CHARIOT = { d: [-0.21, 1.0, 0.52], g: [0.21, 1.0, 0.52] };
+const vQ = new THREE.Vector3();
+export class Quartier {
+  // c : { scene, camera, hud, lieux, unPassant(extra, r, oa), passantVit(p, dt, danger, ecraseur), conducteur(vo) : assis au
+  // volant du car, autres() : les voitures du château } (main.js)
+  constructor(c) {
+    this.c = c; this.L = c.lieux.quartier; this.gens = []; this.file = []; this.prepare = false; this.vus = false; this.n = 0; this.r = hasard(4207);
+    this.centre = { x: -45, z: -150 }; this.minute = -1; this.autos = []; this.pos = [];
+    this.car = new CarLigne(this); c.conducteur(this.car); this.car.conducteur.m.groupe.visible = false; this.car.cri = c.hud.etiquette('Tût tût !', 'bulle');
+    this.autos.push(this.car);
+  }
+  // (x, z) est devant la caméra, à moins de d mètres
+  vu(x, z, d = 80) {
+    const cam = this.c.camera, dx = x - cam.position.x, dz = z - cam.position.z, l = Math.hypot(dx, dz);
+    if (l > d) return false;
+    if (l < 8) return true;
+    cam.getWorldDirection(vQ);
+    return (dx * vQ.x + dz * vQ.z) / l > 0.3;
+  }
+  preparer() {
+    this.prepare = true;
+    const r = this.r, Z = {
+      trottoirGare: { x0: -120, z0: -130.1, x1: -92, z1: -128.7 }, trottoirRes: { x0: -27, z0: -132.3, x1: 38, z1: -130.9 },
+      square: { x0: -24, z0: -158.2, x1: 37, z1: -156.8 }, parvis: { x0: -75, z0: -149.7, x1: -46, z1: -147.4 }, quai: { x0: -119, z0: -149.6, x1: -92, z1: -146.2 },
+    };
+    // les habitants : sur les trottoirs, dans le square, sur le quai
+    for (const [z, n] of [[Z.trottoirGare, 2], [Z.trottoirRes, 3], [Z.square, 3], [Z.quai, 1]]) for (let i = 0; i < n; i++) this.file.push(() => this.passant(z, r, 'habitant'));
+    // les clients du supermarché, leur chariot
+    for (let i = 0; i < 3; i++) this.file.push(() => this.passant(Z.parvis, r, 'client', i < 2));
+    // ceux qui attendent le car (deux debout, un assis sous l'abri)
+    for (let i = 0; i < 3; i++) this.file.push(() => this.voyageur(r, i));
+    // au tabac : un fumeur, un lecteur de journaux ; sur les bancs du square
+    this.file.push(() => this.tabac(r, 'fumeur'), () => this.tabac(r, 'lecteur'));
+    for (const [x, z, h] of [[-19, -155.6, Math.PI], [14, -159.4, 0]]) this.file.push(() => this.surBanc(x, z, h, r)); // (deux bancs du square : finirQuartier)
+  }
+  ajouter(g) { g.p.m.groupe.visible = this.vus && g.present; g.etq = g.etq || this.c.hud.etiquette('', 'bulle'); g.dtA = 0; this.gens.push(g); }
+  passant(zone, r, genre, chariot = false) {
+    const t = new Passant(this.c.unPassant({}, r, { canne: !chariot }), zone, r);
+    t.cri = this.c.hud.etiquette('', 'bulle'); t.p.etq = t.cri; t.bulle = 0;
+    if (chariot) {
+      // le chariot qu'il pousse, devant lui (à l'échelle du personnage), ses mains sur la poignée
+      const E = t.p.m.echelle, gc = new THREE.Group(), L = [];
+      const P = (w, h, d, col, x, y, z) => L.push(B(w, h, d, col, x, y, z));
+      for (const s of [-1, 1]) { P(0.025, 0.42, 0.025, '#9aa0a6', s * 0.26, 0.78, -0.43); P(0.025, 0.42, 0.025, '#9aa0a6', s * 0.26, 0.78, 0.43); P(0.025, 0.025, 0.88, '#9aa0a6', s * 0.26, 0.99, 0); P(0.025, 0.025, 0.88, '#9aa0a6', s * 0.26, 0.57, 0); P(0.025, 0.5, 0.025, '#9aa0a6', s * 0.24, 0.3, 0.35); }
+      for (const z of [-0.43, 0.43]) { P(0.54, 0.025, 0.025, '#9aa0a6', 0, 0.99, z); P(0.54, 0.025, 0.025, '#9aa0a6', 0, 0.57, z); }
+      for (let k = -3; k <= 3; k++) P(0.012, 0.4, 0.012, '#b9bec4', k * 0.07, 0.78, 0.44);
+      P(0.52, 0.02, 0.86, '#b9bec4', 0, 0.56, 0); P(0.5, 0.06, 0.07, '#c0392b', 0, 1.03, -0.5);
+      for (const [x, z] of [[-0.2, -0.32], [0.2, -0.32], [-0.18, 0.36], [0.18, 0.36]]) P(0.04, 0.1, 0.1, '#1d1f23', x, 0.05, z);
+      // (des courses dans le panier)
+      for (const [x, z, col, hh] of [[-0.1, 0.1, '#e8c43a', 0.2], [0.12, -0.05, '#c0392b', 0.14], [0.0, 0.25, '#7ab33a', 0.18], [0.1, 0.3, '#ecf0f1', 0.25]]) P(0.16, hh, 0.16, col, x, 0.6 + hh / 2, z);
+      const m = new THREE.Mesh(fusion(L), MAT); m.castShadow = false; gc.add(m);
+      gc.scale.setScalar(1 / E); gc.position.set(0, 0, 1.03 / E);
+      t.p.m.groupe.add(gc); t.p.outil = MAINS_CHARIOT; t.allure = Math.min(t.allure, 1.05);
+    }
+    this.c.scene.add(t.p.m.groupe);
+    this.ajouter({ p: t.p, t, genre, present: true, h0: 7 * 60 + Math.floor(r() * 90), h1: 19 * 60 + Math.floor(r() * 120) });
+  }
+  // qui attend le car au quai B : debout près de l'abri (le téléphone à la main, parfois), ou assis sur son banc
+  voyageur(r, i) {
+    const A = this.L.abris[1], assis = i === 2; // (l'abri du quai B ; A.z : le milieu de son banc)
+    const p = new Pieton(this.c.unPassant({}, r, assis ? { assis: true } : { canne: true }));
+    const g = { p, genre: 'voyageur', present: false, assis, k: i, etat: 'attend', place: assis ? { x: A.x - 0.4, z: A.z, h: 0 } : { x: A.x + 2.3 + i * 0.9, z: A.z + 1.1 - i * 0.5, h: Math.PI / 2 + (i - 0.5) * 0.6 }, t: r() * 8 };
+    if (assis) { p.assis = true; p.y0 = 0.2; p.h = 0; p.m.groupe.position.set(g.place.x, 0.2 - 0.34, g.place.z); p.m.groupe.rotation.y = 0; p.sync(0, 0); p.pos.copy(p.m.groupe.position); }
+    else p.placer(g.place.x, g.place.z, g.place.h);
+    this.c.scene.add(p.m.groupe);
+    this.ajouter(g);
+  }
+  tabac(r, quoi) {
+    const b = Q.imm[1], p = new Pieton(this.c.unPassant(quoi === 'fumeur' ? { chapeau: 'casquette' } : {}, r, { canne: true }));
+    const pl = quoi === 'fumeur' ? { x: b.tabac[0] + 0.9, z: b.z1 + 1.3, h: Math.PI * 0.85 } : { x: b.tabac[1] - 3.15, z: b.z1 + 1.35, h: Math.PI };
+    p.placer(pl.x, pl.z, pl.h);
+    if (quoi === 'fumeur') p.fume = true;
+    this.c.scene.add(p.m.groupe);
+    this.ajouter({ p, genre: quoi, present: false, place: pl, t: r() * 10 });
+  }
+  surBanc(x, z, h, r) {
+    const p = new Pieton(this.c.unPassant({}, r, { assis: true }));
+    p.assis = true; p.y0 = 0; p.h = h;
+    p.m.groupe.position.set(x, -0.34, z); p.m.groupe.rotation.y = h;
+    p.sync(0, 0); p.pos.copy(p.m.groupe.position);
+    this.c.scene.add(p.m.groupe);
+    this.ajouter({ p, genre: 'banc', present: false, t: r() * 20 });
+  }
+  // le car arrive au quai : deux voyageurs en descendent (des habitants de plus, un moment) ; il part : ceux qui attendaient
+  // sont montés (ils réapparaîtront pour le suivant, hors de la vue)
+  arrivee() { for (const g of this.gens) if (g.genre === 'voyageur' && g.present && !g.assis) g.etat = 'monte'; }
+  depart() { for (const g of this.gens) if (g.genre === 'voyageur') { g.etat = 'parti'; if (g.present) { g.present = false; g.p.m.groupe.visible = false; } } }
+
+  // à chaque image. c : { t, minutes, ego, aPied, danger, ecraseur, obstacles } (main.js : VILLAGE_C) ; autres() : les
+  // voitures du château
+  maj(dt, c, klaxon) {
+    const cam = this.c.camera.position, dc = Math.hypot(cam.x - this.centre.x, cam.z - this.centre.z), m = ((c.minutes % 1440) + 1440) % 1440;
+    // les vitrines : allumées aux heures d'ouverture (une fois par minute de jeu)
+    const mi = Math.floor(c.minutes);
+    if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.08); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); }
+    // l'intérieur du supermarché : de près seulement (on ne le voit que par la vitrine)
+    { const I = this.L.vitrines.interieur, vis = (cam.x + 61) ** 2 + (cam.z + 161) ** 2 < 16900; if (I && I.visible !== vis) I.visible = vis; }
+    // le car roule toujours ; son conducteur se voit de près ; ses phares la nuit
+    const car = this.car;
+    car.autres = this.c.autres ? this.c.autres() : [];
+    if (car.update(dt, { minutes: c.minutes, obstacles: c.obstacles, autres: car.autres }, (x, z, d) => this.vu(x, z, d)) && Math.hypot(car.x - c.ego.x, car.z - c.ego.z) < 50) klaxon(car);
+    if (car.etat !== 'absent') {
+      const co = car.conducteur, pres = (car.x - cam.x) ** 2 + (car.z - cam.z) ** 2 < 6400;
+      if (co && co.m.groupe.visible !== pres) co.m.groupe.visible = pres;
+      if (co && pres) { co.pos.set(car.x, car.y, car.z); co.sync(dt, c.t); }
+      const nuit = UNI.uNuit.value > 0.25;
+      car.phares.groupe.visible = car.phares.flaque.visible = nuit;
+      if (car.cri.vu) this.c.hud.placer(car.cri, car.x, car.y + 3.6, car.z, true);
+      // à pied contre le car : on est repoussé hors de sa caisse
+      if (c.aPied && c.ego) this.repousser(c.ego);
+    }
+    // les gens : seulement quand on approche
+    const pres = dc < 240;
+    if (pres && !this.prepare) this.preparer();
+    if (pres !== this.vus) { this.vus = pres; for (const g of this.gens) g.p.m.groupe.visible = pres && g.present; }
+    if (!pres) return;
+    for (let k = 0; k < 2 && this.file.length; k++) this.file.shift()();
+    const sup = ouvertQ(c.minutes, 'supermarche'), tab = ouvertQ(c.minutes, 'tabac'), service = carEnService(c.minutes), mn = m % 60;
+    this.n++;
+    for (let gi = 0; gi < this.gens.length; gi++) {
+      const g = this.gens[gi], p = g.p;
+      let voulu;
+      if (g.genre === 'habitant') voulu = m >= g.h0 && m < g.h1;
+      else if (g.genre === 'client') voulu = sup && m >= 8 * 60 + 40;
+      else if (g.genre === 'voyageur') voulu = service && g.etat !== 'parti' ? (car.etat === 'route' || car.etat === 'quai' || (car.etat === 'absent' && mn >= 2 && mn < SERVICE_CAR.depart)) : false;
+      else if (g.genre === 'fumeur' || g.genre === 'lecteur') voulu = tab && (g.genre === 'lecteur' || mn % 20 < 11);
+      else voulu = m >= 9 * 60 && m < 17 * 60 + 30;
+      if (g.genre === 'voyageur' && g.etat === 'parti' && !(car.etat === 'quai' || car.etat === 'route') && !this.vu(p.pos.x, p.pos.z, 90)) { g.etat = 'attend'; if (!g.assis) p.placer(g.place.x, g.place.z, g.place.h); }
+      // ils arrivent et partent hors de la vue (un voyageur monte dans le car sous nos yeux)
+      if (g.present !== voulu && (!this.vu(p.pos.x, p.pos.z, 90) || (g.genre === 'voyageur' && !voulu && g.etat !== 'attend'))) { g.present = voulu; p.m.groupe.visible = voulu; if (voulu && g.t && g.t.nouvelleCible) g.t.nouvelleCible(); }
+      if (!g.present) continue;
+      // de près, à chaque image ; plus loin, une image sur trois ; au-delà de 150 m, rien
+      const d2 = (p.pos.x - cam.x) ** 2 + (p.pos.z - cam.z) ** 2;
+      g.dtA += dt;
+      if (d2 > 22500) continue;
+      if (d2 > 3600 && (this.n + gi) % 3) continue;
+      const dtg = g.dtA; g.dtA = 0;
+      const de = Math.hypot(c.ego.x - p.pos.x, c.ego.z - p.pos.z);
+      if (g.genre === 'habitant' || g.genre === 'client') this.c.passantVit(g.t, dtg, c.danger, c.ecraseur);
+      else if (g.genre === 'voyageur') this.majVoyageur(g, dtg, c, de);
+      else {
+        // assis sur un banc, au tabac : sur place ; ils regardent qui passe tout près, le téléphone de temps en temps
+        g.t -= dtg; if (g.t < 0) { p.telephone = g.genre !== 'fumeur' && !p.telephone; g.t = p.telephone ? 5 + Math.random() * 6 : 10 + Math.random() * 16; }
+        p.regard = c.aPied && de < 3.5 ? vQ.set(c.ego.x, 1.6 + (c.ego.y || 0), c.ego.z) : null;
+        if (p.assis) p.sync(dtg, c.t); else { if (g.genre === 'lecteur') p.h = versAngle(p.h, g.place.h, dtg * 2); p.update(dtg, 0, 0, 0, false, LIBRE_Q, c.t); }
+      }
+      if (g.etq && g.etq.vu) this.c.hud.placer(g.etq, p.pos.x, (p.assis ? p.m.groupe.position.y + 0.34 : p.pos.y) + (p.assis ? 1.75 : 2.3), p.pos.z, true);
+    }
+  }
+  // qui attend le car : sur place (debout ou assis) ; le car arrivé, ceux qui sont debout vont à sa porte et y montent
+  majVoyageur(g, dt, c, de) {
+    const p = g.p, car = this.car;
+    if (g.assis) { p.regard = car.etat === 'route' ? vQ.set(car.x, 2, car.z) : null; p.sync(dt, c.t); return; }
+    if (g.etat === 'monte' && car.etat === 'quai') {
+      // la porte du car (à l'avant, à sa droite)
+      const px = car.x + car.ax * 4.9 - car.az * 1.6, pz = car.z + car.az * 4.9 + car.ax * 1.6, ex = px - p.pos.x, ez = pz - p.pos.z, d = Math.hypot(ex, ez);
+      if (d < 0.45) { g.etat = 'parti'; g.present = false; p.m.groupe.visible = false; return; }
+      p.telephone = false; p.update(dt, ex / d, ez / d, 1, false, LIBRE_Q, c.t, 1.2);
+      return;
+    }
+    g.t -= dt; if (g.t < 0) { p.telephone = !p.telephone; g.t = p.telephone ? 6 + Math.random() * 8 : 8 + Math.random() * 10; }
+    p.regard = car.etat === 'route' ? vQ.set(car.x, 2, car.z) : c.aPied && de < 3.5 ? vQ.set(c.ego.x, 1.6, c.ego.z) : null;
+    p.update(dt, 0, 0, 0, false, LIBRE_Q, c.t);
+  }
+  // le personnage, à pied, ne traverse pas le car : repoussé hors de sa caisse (un rectangle de 12 x 2,55 m)
+  repousser(e) {
+    const car = this.car, ex = e.x - car.x, ez = e.z - car.z, lo = ex * car.ax + ez * car.az, la = ex * car.az - ez * car.ax, hl = CAR.L / 2 + 0.3, hw = CAR.W / 2 + 0.3;
+    if (Math.abs(lo) > hl || Math.abs(la) > hw) return;
+    const dl = hl - Math.abs(lo), dw = hw - Math.abs(la);
+    if (dw < dl) { const k = Math.sign(la) * dw; e.x += car.az * k; e.z -= car.ax * k; } else { const k = Math.sign(lo) * dl; e.x += car.ax * k; e.z += car.az * k; }
+  }
+  // les taches de contact ; vu(m, x, z) : main.js, ombrePerso
+  taches(t, vu) {
+    if (this.car.etat !== 'absent' && this.car.mesh.visible) t.poser(this.car.x, this.car.z, 1.45, 6.2, this.car.h, this.car.y);
+    if (!this.vus) return;
+    for (const g of this.gens) {
+      const p = g.p;
+      if (!g.present || !p.m.groupe.visible) continue;
+      const x = p.assis ? p.m.groupe.position.x : p.pos.x, z = p.assis ? p.m.groupe.position.z : p.pos.z;
+      if (vu(p.m, x, z)) t.poser(x, z, 0.4, 0.4, 0, p.assis ? p.m.groupe.position.y + 0.34 : p.pos.y);
+    }
+  }
 }

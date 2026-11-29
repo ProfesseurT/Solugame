@@ -40,6 +40,7 @@ import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Tonnellerie } from './tonnellerie.js';
 import { Village } from './village.js';
+import { Quartier } from './quartier.js';
 import { Restaurateurs } from './restaurateurs.js';
 import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from './velos.js';
 import { Ecole } from './ecole.js';
@@ -994,6 +995,11 @@ const village = new Village({
   passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur),
 });
 village.garees = GAREES.filter(g => g.m.position.y > 20).map(g => g.m); // (les voitures garées du château : cachées de loin, comme ses gens)
+// le quartier des Varennes (quartier.js) : ses habitants, ses clients, ceux qui attendent le car ; le car de la ligne 12 (les
+// voitures le voient : OBSTACLES ; le véhicule qu'on conduit et la conduite assistée aussi : AUTOS)
+const rQuartier = hasard(67);
+const quartier = new Quartier({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), conducteur: vo => asseoirConducteur(vo, rQuartier), autres: () => village.voitures });
+OBSTACLES.push(quartier.car); finir(quartier.car.mesh);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
@@ -1632,6 +1638,7 @@ function bourg(dtm, ego) {
   tonnellerie.maj(dtm, PARVIS_C);
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
+  quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
   ecole.maj(dtm, ECOLE_C);
   VISITEURS_C.t = temps; VISITEURS_C.minutes = jeu.minutes; VISITEURS_C.ego = ego; VISITEURS_C.joueur = jeu.auVolant ? null : joueur; VISITEURS_C.aPied = !jeu.auVolant; VISITEURS_C.danger = danger;
@@ -1643,6 +1650,7 @@ function bourg(dtm, ego) {
   velos.maj(dtm, VELOS_C);
   AUTOS.length = 0; for (const v of voitures) AUTOS.push(v); for (const v of village.voitures) AUTOS.push(v); for (const c of velos.cyclistes) if (c.actif) AUTOS.push(c);
   for (const o of ecole.obstacles) if (o.x < 1e5) AUTOS.push(o);
+  for (const v of quartier.autos) if (v.x < 1e5) AUTOS.push(v);
   for (const p of assis) { if (!p.m.groupe.visible) continue; p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
   verres.maj(dtm, temps);
   OBSTACLES[0] = ego;
@@ -2016,6 +2024,7 @@ function majTaches() {
   chien.taches(t, ombrePerso);
   tonnellerie.taches(t, ombrePerso);
   village.taches(t, ombrePerso);
+  quartier.taches(t, ombrePerso);
   restos.taches(t, ombrePerso);
   ecole.taches(t, ombrePerso);
   visiteurs.taches(t, ombrePerso);
@@ -2355,7 +2364,7 @@ mesures.script = Math.round(performance.now() - T0);
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, quartier, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
