@@ -4281,6 +4281,8 @@ if (scenario === 'soiree') {
     const PI = CL.piste, k0 = PI.allumee;
     log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
+    // (sous la charge des bancs en parallèle, les groupes arrivent plus tard sur la piste : on leur laisse le temps)
+    for (let i = 0; i < 8 && SO.danseurs().filter(v => v.danse.s !== 4).length < 4; i++) SO.jouer(20);
     const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
     const Qp = P4.piste, surPiste = dansent.every(v => v.g.bord || (Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7)); // (un enfant qui regarde saute au bord : pas sur la piste)
     const bougent = await SO.bouge(), pl = SO.places();
