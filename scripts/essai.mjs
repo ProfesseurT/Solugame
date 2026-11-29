@@ -4077,7 +4077,7 @@ if (scenario === 'soiree') {
     log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
     const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
-    const Qp = P4.piste, surPiste = dansent.every(v => Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7);
+    const Qp = P4.piste, surPiste = dansent.every(v => v.g.bord || (Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7)); // (un enfant qui regarde saute au bord : pas sur la piste)
     const bougent = await SO.bouge(), pl = SO.places();
     const groupes = [...new Set(D.map(v => v.g))].map(g => `${g.bord ? 'regarde' : g.couple ? 'couple' : 'groupe'} ${g.membres.map(v => 'bpBcms'[v.danse.s] + (v.enfant ? '*' : '')).join('')}`).join(', ');
     log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains (${groupes}) ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);

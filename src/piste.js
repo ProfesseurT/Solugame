@@ -209,7 +209,7 @@ export class Piste {
       const hx = p.tx - p.x, hz = p.tz - p.z, l = Math.hypot(hx, hz), ux = hx / l, uz = hz / l, el = (p.y - Y) / p.L;
       const b = p.r, a = b * Math.min(1.8, 1 / el), sh = (a - b) * 0.35;
       this.quad(O.taches + i, p.tx + ux * sh, y0, p.tz + uz * sh, ux * a, 0, uz * a, uz * b, 0, -ux * b);
-      p.k = 0.26 * Math.min(1.2, 4.5 / p.L); // (plus loin, plus étalée : moins vive)
+      p.k = 0.17 * Math.min(1.2, 4.5 / p.L); // (plus loin, plus étalée : moins vive)
     });
     this.R.murs.forEach((m, i) => this.quad(O.murs + i, m.x, 1.85, MUR, 1.1, 0, 0, 0, 2.75, 0));
   }
