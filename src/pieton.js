@@ -44,6 +44,7 @@ export class Pieton {
     this.bout = null; this.bouffee = false; this.bouche = null;
     this.clavierZ = null;    // le clavier à tant de mètres devant soi (anim.js : poseClavier)
     this.siege = 0; this.y0 = 0; // assis : la hauteur du siège, celle du sol dessous (anim.js : poseAssise)
+    this.passager = false;   // assis dans un véhicule sans le conduire (un passager du car : autocar.js)
     this.jeu = null;         // un enfant qui joue (ecole.js)
     this.velo = null;        // à vélo (velos.js)
     this.caresse = null;     // à genoux devant le chien (gestes.js)
@@ -138,7 +139,7 @@ export class Pieton {
       g.position.copy(this.pos); g.rotation.y = this.hv;
     }
     this.maj = false;
-    this.conduite = this.assis && !!g.parent && !g.parent.isScene;
+    this.conduite = this.assis && !this.passager && !!g.parent && !g.parent.isScene;
     this.anim.poser(dt, this, t);
   }
   // Assis au volant d'une voiture (son poste a un plafond), à sa place : on mesure la tête (chapeau compris) dans la pose

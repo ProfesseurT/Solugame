@@ -27,7 +27,7 @@ import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
-import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
+import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
@@ -42,6 +42,7 @@ import { Tonnellerie } from './tonnellerie.js';
 import { Village } from './village.js';
 import { Quartier } from './quartier.js';
 import { Tunnel } from './tunnel.js';
+import { modeleCar, porteDehors } from './autocar.js';
 import { Restaurateurs } from './restaurateurs.js';
 import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from './velos.js';
 import { Ecole } from './ecole.js';
@@ -350,10 +351,11 @@ function peupler() {
   }
   voirPortes();
 }
-// Un conducteur au volant d'une voiture de la départementale (son propre tirage au sort) ; on le voit par les vitres
+// Un conducteur au volant d'une voiture de la départementale (son propre tirage au sort) ; on le voit par les vitres ;
+// tenue : celle de son métier (le conducteur du car : autocar.js, UNIFORME)
 const rConducteurs = hasard(53), rPietons = hasard(59);
-function asseoirConducteur(vo, r = rConducteurs) {
-  const p = new Pieton(unPassant({}, r, { assis: true })), P = vo.mesh.userData.poste;
+function asseoirConducteur(vo, r = rConducteurs, tenue = {}) {
+  const p = new Pieton(unPassant(tenue, r, { assis: true })), P = vo.mesh.userData.poste;
   vo.mesh.add(p.m.groupe); p.m.groupe.position.copy(P.siege);
   p.assis = true; p.poste = P; p.volant = 0; p.m.maillage.castShadow = false;
   p.caler();
@@ -364,7 +366,7 @@ function asseoirConducteur(vo, r = rConducteurs) {
 // un passant du bas-côté de sa voie : il nous la prête de bon cœur, ou il s'enfuit en criant au voleur. sorti() : il a
 // quitté son siège ; debout() : il est sur ses pieds, à l'écart.
 const GESTES_PNJ = []; // les gestes en cours des autres (main.js les fait avancer : bourg)
-function conducteurDescend(p, v, sorti, debout, autour = false) {
+function conducteurDescend(p, v, sorti, debout, autour = false, R = REPLIQUES) {
   const G = new Gestes({ jeu, scene, col, acteur: p }), vole = jeu.wtf;
   G.lancer(vole ? G.tomber(v, sorti) : G.etapesDescendre(v, sorti, false), () => {
     debout?.();
@@ -376,8 +378,8 @@ function conducteurDescend(p, v, sorti, debout, autour = false) {
     if (vole) {
       const ex = x - joueur.pos.x, ez = z - joueur.pos.z, l = Math.hypot(ex, ez) || 1;
       pa.fx = ex / l; pa.fz = ez / l; pa.fuite = 2.2;
-      hud.bulle(pa.cri, pick(REPLIQUES.volee), 2.4);
-    } else hud.bulle(pa.cri, pick(REPLIQUES.pretee), 3.2);
+      hud.bulle(pa.cri, pick(R.volee), 2.4);
+    } else hud.bulle(pa.cri, pick(R.pretee), 3.2);
     passants.push(pa);
   });
   GESTES_PNJ.push(G);
@@ -694,7 +696,7 @@ jeu.appliPC = () => {
 
 // étiquettes posées dans le monde
 const etqVelo = hud.action('Prendre le vélo'); // (un vélo garé, ou celui d'un cycliste : veloProche)
-const etqMonter = hud.action('Monter'), etqServir = hud.action('Servir un verre'), etqDescendre = hud.action('Descendre'), etqPrendre = hud.action('Emprunter la voiture'), etqDormir = hud.action('Rentrer dormir');
+const etqMonter = hud.action('Monter'), etqServir = hud.action('Servir un verre'), etqDescendre = hud.action('Descendre'), etqPrendre = hud.action('Emprunter la voiture'), etqDormir = hud.action('Rentrer dormir'), etqCar = hud.action('Emprunter le car');
 const etqEchantillon = hud.action('Prendre un échantillon'); // mission 3 : le carton ouvert du chai
 const etqPresenter = hud.action(''); // les restaurateurs du coin : « Présenter nos vins » (restaurateurs.js)
 const etqCible = hud.etiquette('', 'cible');
@@ -703,7 +705,7 @@ const bureau = new Bureau({ jeu, monde, scene, gestes, hud, ctrl, cam, mission, 
 // les bureaux de Solumatic, dans la zone d'activités (solumatic.js) : la porte d'entrée, ceux qui y travaillent
 for (const o of [monde.soleil, monde.soleil.target, monde.hemi, monde.interieurSolu, monde.porteSolu.parent, joueur.m.groupe, taches.im]) GARDES.add(o);
 const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, regarder, isoler, emettre, garder: o => GARDES.add(o) });
-const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo]; // celles qui se touchent (toucher)
+const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo, etqCar]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
    Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
@@ -996,8 +998,11 @@ village.garees = GAREES.filter(g => g.m.position.y > 20).map(g => g.m); // (les 
 // le quartier des Varennes (quartier.js) : ses habitants, ses clients, ceux qui attendent le car ; le car de la ligne 12 (les
 // voitures le voient : OBSTACLES ; le véhicule qu'on conduit et la conduite assistée aussi : AUTOS)
 const rQuartier = hasard(67);
-const quartier = new Quartier({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), conducteur: vo => asseoirConducteur(vo, rQuartier), autres: () => village.voitures });
-OBSTACLES.push(quartier.car); finir(quartier.car.mesh);
+const quartier = new Quartier({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), conducteur: (vo, tenue) => asseoirConducteur(vo, rQuartier, tenue), autres: () => village.voitures, voitures, son: nom => son.jouer(nom) });
+for (const car of quartier.cars) { OBSTACLES.push(car); finir(car.mesh); }
+// (ce qui roule sur la départementale, pour qui doit le laisser passer : les voitures, et le car quand il y est ; l'école,
+// les visiteurs des portes ouvertes)
+const VOIT_DEP = [...voitures];
 // le tunnel de la Garenne (tunnel.js) : l'intérieur dessiné de près, les phares et l'écho du moteur sous la voûte
 const tunnel = new Tunnel(monde.tunnel);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
@@ -1011,7 +1016,7 @@ const AUTOS = [];
 const velos = new Velos({ scene, camera, hud, col, son });
 for (const c of velos.cyclistes) OBSTACLES.push(c);
 const PIETONS = []; // (ceux que les cyclistes évitent : les passants du bourg, les touristes du château)
-const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
+const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, cars: quartier.cars, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
 // l'école des Tilleuls (ecole.js) : ses enfants, ses adultes, les parents ; créés quand on approche. Dans la rue, chacun
 // est un obstacle pour les voitures de la départementale (OBSTACLES) et pour le véhicule qu'on conduit et sa conduite
 // assistée (AUTOS : une voiture immobile, sans emprise) : on ne leur roule jamais dessus, même en mode WTF
@@ -1021,7 +1026,7 @@ const ecole = new Ecole({ scene, camera, lieux: L });
 // traiteur ; leur apparence d'ailleurs dans le jeu, lue quand la cour se prépare)
 const visiteurs = new Visiteurs({ jeu, scene, camera, col, hud, son, lieux: L, invites: () => ({ gilles: CLIENTS_3D.mairie, hugues: PROPRIO, clemence: restos.get(P4.traiteur)?.F.perso }) });
 jeu.visiteurs = visiteurs;
-const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
+const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures: VOIT_DEP }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
 OBSTACLES.push(...ecole.obstacles);
 // le choix de la radio est gardé d'une partie à l'autre ; son bandeau se touche pour la couper ou la rallumer
 son.radioCoupee = stocke.lire('tournee-generale-radio') === 'off';
@@ -1029,10 +1034,12 @@ $('radio').addEventListener('click', e => { e.stopPropagation(); if (jeu.auVolan
 
 /* ------------------------------------------------------------------ monter, conduire, descendre ; les gestes de la mission */
 // le véhicule à portée de main (le plus proche, à moins de 5 m), ou null
+const PCAR = { x: 0, z: 0 };
 function vehiculeProche() {
   let best = null, dmin = 5;
   // (un vélo : à moins de 1,6 m)
-  for (const v of VEHICULES) { const d = Math.hypot(joueur.pos.x - v.p.pos.x, joueur.pos.z - v.p.pos.z) + (v.genre === 'velo' ? 3.4 : 0); if (d < dmin) { dmin = d; best = v; } }
+  // (un car : à moins de 2,8 m de sa porte avant)
+  for (const v of VEHICULES) { const P = v.genre === 'car' ? porteDehors(v.p.pos.x, v.p.pos.z, v.p.h, PCAR) : v.p.pos, d = Math.hypot(joueur.pos.x - P.x, joueur.pos.z - P.z) + (v.genre === 'velo' ? 3.4 : v.genre === 'car' ? 2.2 : 0); if (d < dmin) { dmin = d; best = v; } }
   return best;
 }
 // Installé au volant (fin de la montée, gestes.js) : le moteur démarre
@@ -1290,6 +1297,48 @@ function prendreVoiture(c) {
     ...gestes.etapesMonter(v, monter),
   ]);
 }
+/* ------------------------------------------------------------------ les cars (autocar.js, quartier.js ; Teddy, 29/11/2026 :
+   « possibilité de voler les bus »)
+   Le car de la ligne 12 arrêté (au quai, ou planté devant lui), tout près de sa porte avant : son conducteur nous le prête
+   (en mode WTF, on le lui vole : on lui ouvre la porte, il en tombe) ; ses passagers descendent (en mode WTF, ils
+   s'enfuient). En mode WTF, aussi le car de la ligne 18 garé au quai A : il disparaît du décor. On prend sa place : un
+   car qu'on conduit (autocar.js : modeleCar, sa girouette « HORS SERVICE »), un véhicule du joueur (genre 'car'). Un
+   autre car reprend la ligne 12, au loin, vingt secondes plus tard au plus tôt (autocar.js : LigneCar). */
+const carProche = () => quartier.carProche(joueur.pos.x, joueur.pos.z, jeu.wtf);
+function prendreCar(c) {
+  if (gestes.actif) return;
+  const L12 = c.car, m = modeleCar(c.garee ? 18 : 12);
+  m.girouette(2); finir(m.groupe);
+  const v = creerVehicule('car', m, c.garee ? quartier.retirerCar18(col, monde.parvis4.ao) : { x: L12.x, z: L12.z, h: L12.h }, posteDe(m));
+  veh = v; tr = v.p; tm = v.m;
+  ctrl.relacher();
+  const monter = () => auVolant(v);
+  if (c.garee) { gestes.lancer(gestes.etapesMonter(v, monter)); return; }
+  // son conducteur passe dans celui qu'on conduit, à sa place, les portes comme elles étaient ; ses passagers aussi (ils
+  // descendent ensuite, un à un : quartier.js, preter)
+  const p = L12.conducteur, G = p.m.groupe;
+  m.ouvrir(L12.ouv);
+  m.caisse.add(G); G.position.copy(m.siege); G.rotation.set(0, 0, 0);
+  p.poste = v.poste; p.volant = 0; p.regard = null; p.pos.set(L12.x, 0, L12.z); p.sync(0, temps);
+  quartier.preter(L12, m, jeu.wtf);
+  let libre = false, debout = false, tLibre = 0;
+  if (jeu.wtf) {
+    // mode WTF : on va jusqu'à sa porte, on l'ouvre, il en tombe ; on monte une fois qu'il s'est relevé et écarté
+    gestes.lancer([
+      ...gestes.versMontee(v), gestes.portiere(v, 1),
+      { action: () => conducteurDescend(p, v, () => { libre = true; }, () => { debout = true; }, true, REPLIQUES_CAR) },
+      { maj: (dt, t, u, T) => { gestes.immobile(dt, t); if (debout && !tLibre) tLibre = T; return (tLibre && T > tLibre + 0.4) || T > 8; } },
+      ...gestes.etapesMonter(v, monter, true),
+    ]);
+    return;
+  }
+  // sinon il descend, nous laisse la porte ouverte et s'écarte ; puis on monte
+  conducteurDescend(p, v, () => { libre = true; }, undefined, true, REPLIQUES_CAR);
+  gestes.lancer([
+    { maj: (dt, t, u, T) => { gestes.immobile(dt, t); return (libre && T > 0.6) || T > 8; } },
+    ...gestes.etapesMonter(v, monter),
+  ]);
+}
 /* ------------------------------------------------------------------ les vélos (Teddy, 28/11/2026 : « permettre au personnage
    de prendre et faire du vélo, tous les vélos »)
    À pied, tout près : un vélo garé (velos.js : GARES ; il disparaît du décor, un vélo qui roule le remplace, à sa place et
@@ -1349,7 +1398,9 @@ function agir() {
   const vl = !jeu.dedans && veloProche();
   if (vl) { prendreVelo(vl); return; }
   const vc = voitureProche();
-  if (vc) prendreVoiture(vc);
+  if (vc) { prendreVoiture(vc); return; }
+  const vb = !jeu.dedans && carProche();
+  if (vb) prendreCar(vb);
 }
 // Caresser le chien (chien.js, gestes.js) : on s'agenouille près de lui ; une réplique dans une bulle (son propre tirage)
 function caresser() { ctrl.relacher(); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
@@ -1587,9 +1638,9 @@ function esquiver(f, dt) {
   if (f.tCri <= 0) { f.tCri = 5; hud.bulle(p.etq, HABILLAGE.dialogues.marcCri, 2.8); son.jouer('erreur'); }
 }
 const PARVIS_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r) };
-const VILLAGE_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, ecraseur: false, obstacles: OBSTACLES };
+const VILLAGE_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, ecraseur: false, geste: false, obstacles: OBSTACLES };
 const RESTOS_C = { t: 0, minutes: 0, ego: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r) };
-const ECOLE_C = { t: 0, minutes: 0, ego: null, danger: null, voitures }; // (l'école : ils attendent aux passages piétons qu'aucune voiture n'arrive)
+const ECOLE_C = { t: 0, minutes: 0, ego: null, danger: null, voitures: VOIT_DEP }; // (l'école : ils attendent aux passages piétons qu'aucune voiture n'arrive)
 // un passant (du bourg, ou un touriste du château) : il s'écarte du véhicule qui arrive (il crie) ; en mode WTF, le
 // véhicule lancé lui passe dessus, il s'aplatit (il se relève quelques secondes plus tard)
 function passantVit(p, dtm, danger, ecraseur) {
@@ -1603,7 +1654,7 @@ function passantVit(p, dtm, danger, ecraseur) {
   if (p.ecrase <= 0) { horsDesVehicules(p.p.pos, 0.34); if (att.attelee) att.pousser(p.p.pos, 0.34); }
   if (p.cri.vu) hud.placer(p.cri, p.p.pos.x, p.p.pos.y + 2.3, p.p.pos.z, true);
 }
-const klaxonVillage = v => { son.jouer('klaxon'); hud.bulle(v.cri, 'Tût tût !', 1.6); };
+const klaxonVillage = (v, gros = false) => { son.jouer(gros ? 'klaxonCar' : 'klaxon'); hud.bulle(v.cri, 'Tût tût !', 1.6); }; // (gros : le car)
 function bourg(dtm, ego) {
   if (jeu.auVolant) { DANGER.x = tr.pos.x; DANGER.z = tr.pos.z; DANGER.v = tr.v; DANGER.h = tr.h; }
   DANGER.wtf = jeu.wtf;
@@ -1633,7 +1684,7 @@ function bourg(dtm, ego) {
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
   tonnellerie.maj(dtm, PARVIS_C);
-  VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur;
+  VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
@@ -1646,6 +1697,7 @@ function bourg(dtm, ego) {
   VELOS_C.t = temps; VELOS_C.minutes = jeu.minutes; VELOS_C.ego = ego; VELOS_C.joueur = jeu.auVolant || ego === LOIN ? null : joueur; VELOS_C.conduit = jeu.auVolant ? tr : null; VELOS_C.wtf = jeu.wtf;
   velos.maj(dtm, VELOS_C);
   AUTOS.length = 0; for (const v of voitures) AUTOS.push(v); for (const v of village.voitures) AUTOS.push(v); for (const c of velos.cyclistes) if (c.actif) AUTOS.push(c);
+  VOIT_DEP.length = 0; for (const v of voitures) VOIT_DEP.push(v); for (const c of quartier.cars) if (c.sens && c.x < 1e5) VOIT_DEP.push(c);
   for (const o of ecole.obstacles) if (o.x < 1e5) AUTOS.push(o);
   for (const v of quartier.autos) if (v.x < 1e5) AUTOS.push(v);
   for (const p of assis) { if (!p.m.groupe.visible) continue; p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
@@ -1727,6 +1779,7 @@ function phares() {
   for (const v of voitures) allumer(v.mesh.userData.phares, on);
   for (const v of village.voitures) allumer(v.mesh.userData.phares, on);
   for (const v of VEHICULES) allumer(v.m.phares, (on || tunnel.k > 0.02) && v === veh && (jeu.auVolant || gestes.roule));
+  if (veh.m.nuit) veh.m.nuit.visible = on && jeu.auVolant; // (le car qu'on conduit : ses lampes du plafond)
 }
 
 /* ------------------------------------------------------------------ rentrer dormir
@@ -1851,7 +1904,7 @@ function dormir() {
 
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
-const HAUT_MONTER = { van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75 }; // hauteur de l'étiquette « Monter » (le tracteur : 3,6 m)
+const HAUT_MONTER = { van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9 }; // hauteur de l'étiquette « Monter » (le tracteur : 3,6 m)
 let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquoi on ne va pas dormir, dit une fois)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
@@ -1900,7 +1953,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   const vp = !caresse && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
-  if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : 'Monter');
+  if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : 'Monter');
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
   const vl = !vp && !caresse && !pcPres && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;
@@ -1910,6 +1963,11 @@ function reperes(dt, ego, cible) {
   const vc = !vp && !vl && !caresse && !pcPres && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? voitureProche() : null;
   if (vc) hud.libeller(etqPrendre, jeu.wtf ? 'Voler la voiture' : 'Emprunter la voiture');
   hud.placer(etqPrendre, vc ? vc.x : 0, 2.3 + (vc ? vc.y ?? (vc.m ? vc.m.position.y : 0) : 0), vc ? vc.z : 0, !!vc); // (au château : sur son plateau)
+  // un car, à sa porte : celui de la ligne 12 arrêté (à emprunter, ou à voler en mode WTF), celui de la ligne 18 garé (en
+  // mode WTF)
+  const vb = !vp && !vl && !vc && !caresse && !pcPres && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
+  if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
+  hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
   hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
 }
@@ -2007,7 +2065,7 @@ const ombrePerso = (m, x, z) => {
   if (m.maillage.visible !== vu) m.maillage.visible = vu;
   return vu;
 };
-const TACHES = { tracteur: [1.2, 2.1], van: [1.15, 2.5], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95] }; // demi-largeur, demi-longueur
+const TACHES = { tracteur: [1.2, 2.1], van: [1.15, 2.5], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2] }; // demi-largeur, demi-longueur
 function majTaches() {
   const t = taches;
   t.debut();
@@ -2380,7 +2438,8 @@ window.CL = {
     const v = genre ? VEHICULES.find(x => x.genre === genre) : veh;
     this.finirGeste();
     for (let k = 0; k < 40 && !(jeu.auVolant && veh === v); k++) {
-      const a = k * 0.5; joueur.placer(v.p.pos.x + Math.cos(a) * 2.6, v.p.pos.z + Math.sin(a) * 2.6, 0); this.step(2);
+      const a = k * 0.5, P = v.genre === 'car' ? porteDehors(v.p.pos.x, v.p.pos.z, v.p.h, PCAR) : v.p.pos, R = v.genre === 'car' ? 0.4 + 0.05 * k : 2.6; // (un car : devant sa porte)
+      joueur.placer(P.x + Math.cos(a) * R, P.z + Math.sin(a) * R, 0); this.step(2);
       if (bureau.porteDehors || presMaison()) continue; // (devant la porte du bureau du chai ou de la maison, agir y entrerait)
       agir(); this.finirGeste(); for (let n = 0; n < 600 && joueur.service; n++) this.step(1); this.step(2);
     }
@@ -2393,6 +2452,7 @@ window.CL = {
   versMission4() { habillage.etape = 'dodo'; jeu.minutes = Math.max(jeu.minutes, 2 * 1440 + 18 * 60); horloge(0); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },
   gens4, get colsVan() { return colsVan; }, PILES4, fete, // (la mission 4 : l'agent municipal, les plateaux ; la cour, le chariot de la mairie : fete.js)
   get voitureProche() { return voitureProche(); },
+  get carProche() { return carProche(); }, prendreCar, // (les cars : banc car)
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
   get veloProche() { return veloProche(); }, prendreVelo, velosJ: VELOS_J, gares: GARES,
   portes: portesOuvertes, visiteurs, PORTES_CLIENTS: PORTES.clients.map(c => c.id), // (la mission 4 : mission4.js, portes.js)

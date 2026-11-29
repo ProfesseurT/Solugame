@@ -55,12 +55,16 @@ export const TEMPERAMENTS = {
   // une voiture empruntée (ou volée, en mode WTF) : la plus vive, accrocheuse sur la route, perdue dans les vignes
   voiture: { vmax: 23, vmaxVigne: 2.4, vmaxAr: 5, vmaxArVigne: 1.6, acc: 5.6, accAr: 3, frein: 9.5, alat: 8.6, braqMax: 0.58, volant: 8,
     rapports: [0, 5, 10, 15.5, 99], resVigne: 2.2, ressorts: 0.55, tenue: 1, survirage: 0.16 },
+  // un car (autocar.js : emprunté, ou volé en mode WTF) : lourd, lent à partir, il freine long, braque large (6,3 m
+  // d'empattement : un demi-tour de 10 m de rayon), penche dans les virages ; perdu dans les vignes
+  car: { vmax: 15, vmaxVigne: 1.8, vmaxAr: 3, vmaxArVigne: 1.2, acc: 1.5, accAr: 1.2, frein: 5.2, alat: 3.6, braqMax: 0.62, volant: 10,
+    rapports: [0, 3.5, 7.5, 11.5, 99], resVigne: 2.6, ressorts: 0.9, tenue: 0.2, survirage: 0 },
   // un vélo (velos.js : VeloJoueur, sa propre physique) : ce que lisent la conduite assistée et la caméra
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
     rapports: [0, 99], resVigne: 1, ressorts: 0, tenue: 0, survirage: 0 },
 };
 const DIMS = { rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.75, -0.35) };
-const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
+const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou cinq : le car, 12 m de long, avant et arrière d'abord)
 const tv = new THREE.Vector3();
 
 export class Tracteur {
@@ -232,14 +236,14 @@ export class Tracteur {
     this.sync(dt, t);
   }
 
-  // Deux cercles (avant, arrière) contre le décor, les voitures (et les cyclistes) et les autres véhicules du joueur : le
+  // Deux cercles (avant, arrière ; le car, trois de plus entre eux) contre le décor, les voitures (et les cyclistes) et les autres véhicules du joueur : le
   // véhicule en est repoussé ; rend s'il y a eu contact (la somme des normales : this.nx, this.nz). rangs : les rangs de
   // vigne arrêtent aussi (le vélo). Ce qui se pousse (poussable : un vélo couché, ou un vélo du joueur qu'il a laissé,
   // velos.js) n'arrête pas le véhicule : il est écarté (pousse(qui, nx, nz, de combien il était dedans)) et glisse.
   heurter(col, voitures, rangs = false) {
     let touche = false, nx = 0, nz = 0;
     const OFF = this.d.off, RC = this.d.r, fx = Math.sin(this.h), fz = Math.cos(this.h);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < OFF.length; i++) {
       const c = DEUX[i]; c.x = this.pos.x + fx * OFF[i]; c.z = this.pos.z + fz * OFF[i];
       const ox = c.x, oz = c.z;
       if (col.resoudre(c, RC)) { touche = true; nx += col.nx; nz += col.nz; }
@@ -247,9 +251,9 @@ export class Tracteur {
       for (let j = 0; j < voitures.length; j++) {
         const vo = voitures[j];
         // ses deux cercles le long de son axe (sur la départementale : x, dans son sens ; au château : ax, az, village.js ;
-        // un cycliste, velos.js : deux petits cercles, dc et rc)
+        // un cycliste, velos.js : deux petits cercles, dc et rc ; le car de la ligne 12, autocar.js : cinq, milieu)
         const ax = vo.ax ?? vo.sens, az = vo.az ?? 0, dc = vo.dc ?? 1.1;
-        for (let k = -1; k <= 1; k += 2) {
+        for (let k = -1; k <= 1; k += vo.milieu ? 0.5 : 2) {
           const vx = vo.x + k * dc * ax, vz = vo.z + k * dc * az, dx = c.x - vx, dz = c.z - vz, d2 = dx * dx + dz * dz, R = RC + (vo.rc ?? 1.0);
           if (d2 < R * R && d2 > 1e-6) {
             const d = Math.sqrt(d2);

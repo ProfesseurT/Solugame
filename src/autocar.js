@@ -1,0 +1,727 @@
+// Les cars des Cars Tuffeau, un réseau qui n'existe pas (Teddy, 29/11/2026 : « améliore les bus, avec des conducteurs et
+// des passagers visibles, et possibilité de voler les bus. Tu mettras les détails. »).
+//
+// Ici : le modèle du car (autocar : la caisse, l'intérieur, les portes, les feux ; modeleCar : le car qui roule, ses
+// maillages à part), ses textes (le nom du réseau, la girouette, le numéro, la plaque), son chemin d'un point par mètre
+// (cheminLigne : quartier.js lui donne ses morceaux nommés), ses horaires (la ligne 12 : une rotation par heure, départ du
+// quai B à h 22), et le car de la ligne 12 qui vit (LigneCar). Ceux qui attendent au quai, qui montent et qui descendent :
+// quartier.js (Quartier). Le car qu'on conduit : main.js (creerVehicule, genre 'car' ; vehicules.js, TEMPERAMENTS.car ;
+// gestes.js, MONTEES.car).
+import * as THREE from 'three';
+import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer } from './modeles.js';
+import { Atelier, bloc, barre, roue, roues, eclairage, VITRE } from './engins.js';
+import { angle, borne, lisse, hasard, heureDe, jourSemaine, ferie } from './outils.js';
+
+/* ---------------------------------------------------------------- le modèle
+   Un autocar de ligne de 12 m (2,55 m de large, 3,3 m de haut), deux essieux, à plancher bas : la caisse en coque (le
+   pavillon arrondi), le pare-brise incliné et la girouette au-dessus, les vitres latérales et leurs montants, la porte
+   avant à deux vantaux à droite (une ouverture dans la coque, les vantaux à part : ils s'ouvrent), la vitre du conducteur à
+   gauche, les passages de roue, les phares, la calandre, le pare-chocs, les rétroviseurs en oreilles de lapin, les
+   essuie-glaces, les clignotants ; à l'arrière la lunette, la grille du moteur, les feux, la plaque ; la clim sur le toit.
+   Dedans : le plancher, les parois et le plafond, les sièges doubles, les barres de maintien jaunes et leurs boutons
+   d'arrêt rouges, le valideur près de la porte, le poste du conducteur (son siège, sa console, son pupitre, la
+   cloison de sa cabine). La livrée : blanc cassé, le bas bleu ardoise, un filet ocre tuffeau. Repère : l'avant vers +z, au
+   sol ; la gauche (le conducteur) du côté +x, la porte du côté -x. */
+export const BL_CAR = '#f2f0ea', BLEU_CAR = '#3d5a73', OCRE_CAR = '#d6a952';
+const JAUNE = '#e8b923', NOIR = '#1d1f23', ANTH = '#2b2d32';
+export const CAR = {
+  L: 12, W: 2.55, H: 3.3, zAv: 3.4, zAr: -2.9, r: 0.5, zR: -6, zF: 5.75, plancher: 0.36,
+  porte: [4.32, 5.5],                   // la porte avant (de z0 à z1), à droite
+  siege: [0.72, 4.72], assise: 0.92,    // le conducteur : sa place (x, z), le dessus de son assise
+  volant: [0.72, 1.3, 5.1], volantR: 0.24, volantInc: -0.5,
+  plafond: 2.98,
+};
+// les places assises : des sièges doubles de chaque côté de l'allée, rang après rang, de l'arrière vers l'avant (x, z du
+// milieu de l'assise) ; le dessus de l'assise à 0,46 m du plancher
+const RANGS = []; for (let z = -5.2; z < 3.0; z += 0.82) RANGS.push(z);
+export const PLACES = [];
+for (const z of RANGS) for (const x of [0.95, 0.49, -0.49, -0.95]) PLACES.push({ x, z });
+const W = CAR.W / 2;
+export function autocar() {
+  const at = new Atelier(), atV = new Atelier(), atN = new Atelier(), ex = [], { zR, zF } = CAR, P = [BL_CAR, T.carrosserie];
+  const [zp0, zp1] = CAR.porte;
+  // la section (un demi-profil, du toit au bas de caisse) : le pavillon arrondi, le flanc, la bande des vitres (de 1,42 à
+  // 2,66 m), le bas bleu ; les bandes du flanc droit (côté -x) sont celles de 9 à 12
+  const demi = () => [[0, 3.3], [0.9, 3.29], [1.13, 3.22], [1.25, 3.05], [W - 0.003, 2.8], [W - 0.002, 2.66], [W - 0.001, 1.42], [W, 0.95], [W, 0.36]];
+  const zv0 = zR + 0.5, zv1 = 4.15; // (les vitres latérales, de l'arrière jusqu'au poste)
+  // la coque, ouverte aux vitres (on voit dedans : les passagers), à la porte (le flanc droit, du bas de caisse à 2,8 m),
+  // et à la vitre du conducteur (le flanc gauche, devant la porte) ; l'avant, ouvert au pare-brise
+  const co = coqueCar(at, [zR, zv0, zv1, zp0, zp1, zF], demi, (g, k) => (k === 7 ? [BLEU_CAR, T.carrosserie] : P),
+    (g, k) => (g === 1 && (k === 5 || k === 11)) || (g === 3 && (k === 5 || (k >= 9 && k <= 12))));
+  fondCar(at, co.A[0], BL_CAR, T.carrosserie, -1);
+  at.poly([[-W + 0.06, 3.0, zF], [W - 0.06, 3.0, zF], [1.25, 3.05, zF], [1.13, 3.22, zF], [0.9, 3.29, zF], [0, 3.3, zF], [-0.9, 3.29, zF], [-1.13, 3.22, zF], [-1.25, 3.05, zF]], BL_CAR, T.carrosserie, [0, 0, 1]);
+  // la livrée : le filet ocre sous les vitres, l'arrière bleu jusqu'au toit ; les passages de roue (le flanc droit
+  // s'interrompt à la porte)
+  const flancs = (k, z0, z1, v0, v1, e, col, ty, dest = at) => { decorCar(dest, co, k, z0, z1, v0, v1, e, col, ty, [1]); for (const [a, b] of [[z0, Math.min(z1, zp0)], [Math.max(z0, zp1), z1]]) if (b > a) decorCar(dest, co, k, a, b, v0, v1, e, col, ty, [-1]); };
+  flancs(6, zR, zF, 0.34, 0.6, 0.004, OCRE_CAR, T.carrosserie);
+  for (const [k, v1] of [[4, 1], [5, 1], [6, 0.34]]) flancs(k, zR, zR + 0.45, 0, v1, 0.004, BLEU_CAR, T.carrosserie);
+  decorCar(at, co, 3, zR, zR + 0.45, 0, 1, 0.004, BLEU_CAR, T.carrosserie);
+  for (const z of [CAR.zAv, CAR.zAr]) { decorCar(at, co, 7, z - 0.68, z + 0.68, 0, 1, 0.006, NOIR, 0); decorCar(at, co, 6, z - 0.66, z + 0.66, 0.7, 1, 0.006, NOIR, 0); }
+  // les vitres latérales (dans l'ouverture de la coque) et leurs montants (des deux côtés : vus aussi de dedans) ; côté
+  // conducteur, sa vitre
+  decorCar(atV, co, 5, zv0, zv1, 0, 1, 0, VITRE, T.vitre);
+  for (let z = zv0; z <= zv1 + 0.01; z += 1.33) for (const s of [1, -1]) bloc(at, [[s * (W - 0.05), 1.41, z - 0.06], [s * (W + 0.008), 1.41, z - 0.06], [s * (W + 0.008), 1.41, z + 0.06], [s * (W - 0.05), 1.41, z + 0.06], [s * (W - 0.05), 2.67, z - 0.06], [s * (W + 0.008), 2.67, z - 0.06], [s * (W + 0.008), 2.67, z + 0.06], [s * (W - 0.05), 2.67, z + 0.06]], BL_CAR, T.carrosserie);
+  const cote = (s, z0, z1, y0, y1, c, ty, e, dest = at) => dest.quad([s * (W + e), y0, z0], [s * (W + e), y0, z1], [s * (W + e), y1, z1], [s * (W + e), y1, z0], c, ty, [s, 0, 0]);
+  cote(1, zp0, zp1, 1.42, 2.66, VITRE, T.vitre, 0, atV);
+  // l'encadrement de la porte : les deux montants, le linteau (au fond de l'ouverture : l'épaisseur de la paroi)
+  for (const z of [zp0, zp1]) bloc(at, [[-W, 0.36, z - 0.03], [-W + 0.06, 0.36, z - 0.03], [-W + 0.06, 0.36, z + 0.03], [-W, 0.36, z + 0.03], [-W, 2.8, z - 0.03], [-W + 0.06, 2.8, z - 0.03], [-W + 0.06, 2.8, z + 0.03], [-W, 2.8, z + 0.03]], ANTH, 0);
+  at.quad([-W, 2.76, zp0], [-W, 2.76, zp1], [-W + 0.06, 2.76, zp1], [-W + 0.06, 2.76, zp0], ANTH, 0, [0, -1, 0]);
+  // le seuil : une marche en tôle striée et son nez jaune (bien visible)
+  ex.push(B(0.3, 0.02, zp1 - zp0 - 0.08, '#8d9298', -W + 0.14, 0.37, (zp0 + zp1) / 2), B(0.035, 0.022, zp1 - zp0 - 0.08, JAUNE, -W + 0.03, 0.375, (zp0 + zp1) / 2));
+  // l'avant : le bas (pare-chocs, calandre, phares) en saillie, le pare-brise incliné et ses joues, la girouette
+  bloc(at, [[-W, 0.36, zF], [W, 0.36, zF], [W, 0.36, 6.0], [-W, 0.36, 6.0], [-W, 1.0, zF], [W, 1.0, zF], [W, 1.0, 5.98], [-W, 1.0, 5.98]], BL_CAR, T.carrosserie);
+  at.quad([-W + 0.04, 0.36, 6.005], [W - 0.04, 0.36, 6.005], [W - 0.04, 0.5, 6.005], [-W + 0.04, 0.5, 6.005], '#3a3d44', 0, [0, 0, 1]);
+  at.quad([-0.62, 0.56, 6.004], [0.62, 0.56, 6.004], [0.62, 0.86, 6.0], [-0.62, 0.86, 6.0], ANTH, 0, [0, 0, 1]);
+  for (const s of [1, -1]) {
+    at.quad([s * 0.78, 0.62, 6.004], [s * 1.12, 0.62, 6.004], [s * 1.12, 0.79, 6.0], [s * 0.78, 0.79, 6.0], '#e9eef2', T.vitre, [0, 0, 1]);
+    at.quad([s * 1.14, 0.62, 6.004], [s * 1.24, 0.62, 6.004], [s * 1.24, 0.79, 6.0], [s * 1.14, 0.79, 6.0], '#d98a1e', T.vitre, [0, 0, 1]); // (le clignotant)
+  }
+  atV.quad([-W + 0.03, 1.0, 5.985], [W - 0.03, 1.0, 5.985], [W - 0.06, 3.0, 5.8], [-W + 0.06, 3.0, 5.8], VITRE, T.vitre, [0, 0.1, 1]);
+  for (const s of [1, -1]) at.quad([s * W, 1.0, zF], [s * W, 1.0, 5.985], [s * W, 3.0, 5.8], [s * W, 3.0, zF], BL_CAR, T.carrosserie, [s, 0, 0]);
+  bloc(at, [[-W + 0.02, 3.0, zF], [W - 0.02, 3.0, zF], [W - 0.06, 3.0, 5.81], [-W + 0.06, 3.0, 5.81], [-W + 0.1, 3.27, zF], [W - 0.1, 3.27, zF], [W - 0.12, 3.27, 5.79], [-W + 0.12, 3.27, 5.79]], BL_CAR, T.carrosserie);
+  at.quad([-1.0, 3.04, 5.815], [1.0, 3.04, 5.815], [1.0, 3.24, 5.805], [-1.0, 3.24, 5.805], '#111214', 0, [0, 0, 1]);
+  // les essuie-glaces, au repos en bas du pare-brise : le bras, le balai
+  for (const s of [1, -1]) { barre(at, [s * 0.12, 1.06, 5.99], [s * 0.98, 1.14, 5.985], 0.011, NOIR, 0); barre(at, [s * 0.18, 1.1, 5.995], [s * 1.02, 1.17, 5.99], 0.008, '#111214', 0); }
+  // les rétroviseurs en oreilles de lapin, devant le pare-brise
+  for (const s of [1, -1]) { barre(at, [s * 1.22, 2.95, 5.7], [s * 1.42, 2.82, 6.15], 0.025, NOIR, 0); bloc(at, [[s * 1.32, 2.25, 6.12], [s * 1.52, 2.25, 6.12], [s * 1.52, 2.25, 6.22], [s * 1.32, 2.25, 6.22], [s * 1.32, 2.82, 6.12], [s * 1.52, 2.82, 6.12], [s * 1.52, 2.82, 6.22], [s * 1.32, 2.82, 6.22]], NOIR, 0); at.quad([s * 1.335, 2.28, 6.115], [s * 1.505, 2.28, 6.115], [s * 1.505, 2.79, 6.115], [s * 1.335, 2.79, 6.115], '#9fb4c8', T.vitre, [0, 0, -1]); }
+  // les répétiteurs de clignotant sur les flancs, derrière la roue avant
+  for (const s of [1, -1]) cote(s, 2.45, 2.62, 0.82, 0.9, '#d98a1e', T.vitre, 0.008);
+  // l'arrière : la lunette, la grille du moteur, les feux (et leurs clignotants), le pare-chocs
+  at.quad([-1.0, 2.3, zR - 0.004], [1.0, 2.3, zR - 0.004], [1.0, 3.05, zR - 0.004], [-1.0, 3.05, zR - 0.004], VITRE, T.vitre, [0, 0, -1]);
+  at.quad([-0.9, 0.62, zR - 0.004], [0.9, 0.62, zR - 0.004], [0.9, 1.4, zR - 0.004], [-0.9, 1.4, zR - 0.004], ANTH, 0, [0, 0, -1]);
+  for (let y = 0.7; y < 1.36; y += 0.08) at.quad([-0.86, y, zR - 0.007], [0.86, y, zR - 0.007], [0.86, y + 0.025, zR - 0.007], [-0.86, y + 0.025, zR - 0.007], '#4a4f55', 0, [0, 0, -1]);
+  for (const s of [1, -1]) {
+    at.quad([s * 1.0, 0.6, zR - 0.006], [s * 1.22, 0.6, zR - 0.006], [s * 1.22, 1.1, zR - 0.006], [s * 1.0, 1.1, zR - 0.006], '#b8261c', 0, [0, 0, -1]);
+    at.quad([s * 1.0, 1.12, zR - 0.006], [s * 1.22, 1.12, zR - 0.006], [s * 1.22, 1.35, zR - 0.006], [s * 1.0, 1.35, zR - 0.006], '#d98a1e', 0, [0, 0, -1]);
+  }
+  at.quad([-W, 0.36, zR - 0.006], [W, 0.36, zR - 0.006], [W, 0.5, zR - 0.006], [-W, 0.5, zR - 0.006], '#3a3d44', 0, [0, 0, -1]);
+  at.quad([-0.35, 3.1, zR - 0.006], [0.35, 3.1, zR - 0.006], [0.35, 3.16, zR - 0.006], [-0.35, 3.16, zR - 0.006], '#8a1a14', 0, [0, 0, -1]); // (le troisième feu stop)
+  // la clim sur le toit, deux trappes
+  ex.push(B(1.6, 0.26, 2.3, '#e6e4de', 0, 3.42, 0.6), B(0.7, 0.05, 0.7, '#d9d6cf', 0, 3.33, -3.3), B(0.7, 0.05, 0.7, '#d9d6cf', 0, 3.33, 3.0));
+
+  /* -- dedans (vu par les vitres) : les parois tournées vers l'intérieur (la coque ne se voit que du dehors) */
+  const IN = '#c9ccd0', SOL = '#4a4d53', PLAF = '#dcdcd6';
+  at.quad([-W + 0.03, 0.37, zR + 0.03], [W - 0.03, 0.37, zR + 0.03], [W - 0.03, 0.37, 5.7], [-W + 0.03, 0.37, 5.7], SOL, 0, [0, 1, 0]);
+  at.quad([-1.2, CAR.plafond, zR + 0.03], [1.2, CAR.plafond, zR + 0.03], [1.2, CAR.plafond, 5.75], [-1.2, CAR.plafond, 5.75], PLAF, 0, [0, -1, 0]);
+  const paroi = (s, z0, z1, y0, y1) => at.quad([s * (W - 0.03), y0, z0], [s * (W - 0.03), y0, z1], [s * (W - 0.03), y1, z1], [s * (W - 0.03), y1, z0], IN, 0, [-s, 0, 0]);
+  for (const s of [1, -1]) for (const [a, b] of s > 0 ? [[zR + 0.03, 5.7]] : [[zR + 0.03, zp0 - 0.03], [zp1 + 0.03, 5.7]]) { paroi(s, a, b, 0.37, 1.4); paroi(s, a, b, 2.68, CAR.plafond); }
+  at.quad([-W + 0.03, 0.37, zR + 0.04], [W - 0.03, 0.37, zR + 0.04], [W - 0.03, CAR.plafond, zR + 0.04], [-W + 0.03, CAR.plafond, zR + 0.04], IN, 0, [0, 0, 1]);
+  // les sièges doubles (l'assise, le dossier, le pied, la poignée en haut du dossier)
+  const TISSU = '#2f4f6b';
+  for (const z of RANGS) for (const s of [1, -1]) {
+    const x = s * 0.72;
+    ex.push(B(0.92, 0.1, 0.44, TISSU, x, 0.77, z), B(0.92, 0.6, 0.08, TISSU, x, 1.1, z - 0.24), B(0.5, 0.36, 0.3, '#3a3d44', x, 0.55, z), B(0.5, 0.03, 0.03, '#9aa0a6', x, 1.43, z - 0.24));
+  }
+  // les barres de maintien jaunes : des montants le long de l'allée, à la porte ; deux mains courantes sous le plafond ;
+  // les boutons d'arrêt rouges sur les montants
+  for (const z of [-3.6, -1.95, -0.3, 1.35, 2.9]) for (const s of [1, -1]) { barre(at, [s * 0.3, 0.37, z], [s * 0.3, CAR.plafond, z], 0.018, JAUNE, 0); ex.push(B(0.05, 0.07, 0.045, '#c0392b', s * 0.3, 1.38, z + 0.03)); }
+  for (const z of [zp0 + 0.12, zp1 - 0.12]) barre(at, [-W + 0.22, 0.37, z], [-W + 0.22, CAR.plafond, z], 0.02, JAUNE, 0);
+  for (const s of [1, -1]) barre(at, [s * 0.36, 2.72, zR + 0.4], [s * 0.36, 2.72, 3.6], 0.016, JAUNE, 0);
+  // le valideur, au pied de la porte : le poteau, le boîtier, l'écran vert, la cible du titre
+  ex.push(B(0.06, 0.95, 0.06, '#9aa0a6', -0.62, 0.84, 4.15), B(0.2, 0.28, 0.14, ANTH, -0.62, 1.42, 4.15), B(0.12, 0.08, 0.01, '#3fbf6f', -0.62, 1.48, 4.226), B(0.12, 0.06, 0.01, '#f2f0ea', -0.62, 1.36, 4.226));
+  // le poste du conducteur : la console devant lui (plus bas : le volant passe), le pupitre à sa droite (l'écran de vente,
+  // l'imprimante de titres), la cloison de sa cabine derrière la porte, son siège sur son socle
+  ex.push(B(1.0, 0.42, 0.5, ANTH, 0.72, 1.0, 5.58), B(1.5, 0.52, 0.55, ANTH, -0.48, 1.16, 5.55), B(0.42, 0.06, 0.32, '#3a3d44', 0.72, 1.23, 5.55));
+  ex.push(B(0.32, 0.22, 0.03, NOIR, 0.12, 1.5, 5.3, 0), B(0.26, 0.16, 0.012, '#7fb6e6', 0.12, 1.5, 5.284), B(0.26, 0.12, 0.22, '#3a3d44', 0.12, 1.4, 5.15));
+  ex.push(B(0.95, 1.15, 0.05, '#3a3d44', 0.74, 0.94, 4.22), B(0.95, 0.55, 0.03, VITRE, 0.74, 1.8, 4.22));
+  ex.push(B(0.42, 0.44, 0.42, ANTH, CAR.siege[0], 0.59, CAR.siege[1]), B(0.52, 0.1, 0.5, NOIR, CAR.siege[0], 0.87, CAR.siege[1]), B(0.52, 0.72, 0.1, NOIR, CAR.siege[0], 1.34, CAR.siege[1] - 0.27), B(0.3, 0.18, 0.08, NOIR, CAR.siege[0], 1.8, CAR.siege[1] - 0.29));
+  // la colonne de direction, de la console au volant
+  { const [vx, vy, vz] = CAR.volant, a = CAR.volantInc; barre(at, [vx, vy - Math.cos(a) * 0.03, vz + Math.sin(a) * 0.03], [vx, vy - Math.cos(a) * 0.36, vz + Math.sin(a) * 0.36], 0.03, NOIR, 0); }
+  // le pare-soleil du conducteur
+  ex.push(B(0.7, 0.02, 0.28, '#3a3d44', 0.62, 2.78, 5.55));
+
+  /* -- la nuit : les rampes du plafond, la lueur des vitres (un maillage additif, à part) */
+  for (const s of [1, -1]) { atN.quad([s * 0.5, CAR.plafond - 0.012, zR + 0.4], [s * 0.62, CAR.plafond - 0.012, zR + 0.4], [s * 0.62, CAR.plafond - 0.012, 4.0], [s * 0.5, CAR.plafond - 0.012, 4.0], '#fff2d6', 0, [0, -1, 0]); }
+  for (const s of [1, -1]) atN.quad([s * (W - 0.02), 1.45, zR + 0.5], [s * (W - 0.02), 1.45, 4.15], [s * (W - 0.02), 2.62, 4.15], [s * (W - 0.02), 2.62, zR + 0.5], '#5a4a2c', 0, [s, 0, 0]);
+
+  /* -- les vantaux de la porte (dans leur repère : le milieu de leur face intérieure, au ras du flanc) : un cadre sombre,
+     deux vitres, un joint de caoutchouc au milieu */
+  const vantail = sg => {
+    const a = new Atelier(), lz = (zp1 - zp0) / 2 - 0.02, y0 = 0.42, y1 = 2.74;
+    bloc(a, [[-0.035, y0, -lz / 2], [0, y0, -lz / 2], [0, y0, lz / 2], [-0.035, y0, lz / 2], [-0.035, y1, -lz / 2], [0, y1, -lz / 2], [0, y1, lz / 2], [-0.035, y1, lz / 2]], ANTH, 0);
+    for (const [v0, v1] of [[0.55, 1.5], [1.6, 2.62]]) a.quad([-0.037, v0, -lz / 2 + 0.06], [-0.037, v0, lz / 2 - 0.06], [-0.037, v1, lz / 2 - 0.06], [-0.037, v1, -lz / 2 + 0.06], VITRE, T.vitre, [-1, 0, 0]);
+    a.quad([-0.038, y0, sg * lz / 2 - sg * 0.02], [-0.038, y0, sg * lz / 2], [-0.038, y1, sg * lz / 2], [-0.038, y1, sg * lz / 2 - sg * 0.02], '#111214', 0, [-1, 0, 0]);
+    return fusion(a.geos());
+  };
+  const portes = [vantail(1), vantail(-1)]; // (l'avant, l'arrière : leur joint du côté de l'autre)
+
+  /* -- les feux (sans éclairage, cachés tant qu'ils ne servent pas : aucun appel de dessin) */
+  const feux = { stop: [], g: [], d: [], recul: [] };
+  for (const s of [1, -1]) {
+    feux.stop.push(B(0.2, 0.48, 0.01, '#fff', s * 1.11, 0.85, zR - 0.012));
+    feux.recul.push(B(0.14, 0.1, 0.01, '#fff', s * 0.7, 0.55, zR - 0.012));
+    const cl = s > 0 ? feux.g : feux.d;
+    cl.push(B(0.1, 0.17, 0.01, '#fff', s * 1.19, 0.705, 6.012), B(0.2, 0.22, 0.01, '#fff', s * 1.11, 1.235, zR - 0.012), B(0.012, 0.08, 0.17, '#fff', s * (W + 0.012), 0.86, 2.535));
+  }
+  feux.stop.push(B(0.7, 0.06, 0.01, '#fff', 0, 3.13, zR - 0.012));
+
+  // les textes : les deux noms sur les flancs, la girouette avant et celle du flanc droit, le numéro arrière, les plaques
+  const textes = [
+    ...[1, -1].map(s => ({ k: 'nom', w: 3.4, h: 0.44, x: s * (W + 0.012), y: 0.66, z: -1.6, rot: s * Math.PI / 2 })),
+    { k: 'girouette', w: 1.96, h: 0.19, x: 0, y: 3.14, z: 5.822, rot: 0 },
+    { k: 'girouette', w: 1.1, h: 0.11, x: -W + 0.02, y: 2.52, z: 3.45, rot: -Math.PI / 2, cote: true },
+    { k: 'numero', w: 0.5, h: 0.24, x: 0, y: 1.9, z: zR - 0.012, rot: Math.PI },
+    { k: 'plaque', w: 0.52, h: 0.11, x: 0, y: 0.43, z: 6.012, rot: 0 },
+    { k: 'plaque', w: 0.52, h: 0.11, x: 0, y: 1.52, z: zR - 0.012, rot: Math.PI },
+  ];
+  return { geos: [...at.geos(), ...ex], vitres: atV.geos(), nuit: atN.geos(), portes, feux, textes, roue: s => roue(CAR.r, 0.3, 14, s, true, '#c4c8cd', 'tole') };
+}
+// (la coque du car : des sections le long de z, comme engins.js coque ; sauter(g, k) : la bande k du tronçon g est ouverte)
+function coqueCar(at, zs, demi, couleur, sauter = () => false) {
+  const A = zs.map(z => { const H = demi(z); return [...H, ...H.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z]); });
+  const N = A[0].length, n = (N - 1) / 2;
+  for (let g = 0; g < A.length - 1; g++) for (let k = 0; k < N; k++) {
+    if (sauter(g, k)) continue;
+    const c = couleur(g, k <= n ? k : 2 * n - k), k2 = (k + 1) % N, a = A[g], b = A[g + 1];
+    const tx = a[k2][0] - a[k][0], ty = a[k2][1] - a[k][1];
+    at.quad(a[k], a[k2], b[k2], b[k], c[0], c[1], [-ty, tx, 0]);
+  }
+  return { A, zs };
+}
+function fondCar(at, anneau, col, ty, sz) {
+  let cx = 0, cy = 0;
+  for (const p of anneau) { cx += p[0] / anneau.length; cy += p[1] / anneau.length; }
+  const c = [cx, cy, anneau[0][2]];
+  for (let k = 0; k < anneau.length; k++) at.tri(c, anneau[k], anneau[(k + 1) % anneau.length], col, ty, [0, 0, sz]);
+}
+// un rectangle posé sur un flanc de la coque (bande k, de z0 à z1, de la fraction v0 à v1 de la bande), des deux côtés
+function decorCar(at, co, k, z0, z1, v0, v1, e, col, ty, cotes = [1, -1]) {
+  const a = co.A[0];
+  // (la normale de la bande, vers le dehors : la section descend le long du flanc +x)
+  const pt = (z, v, s) => { const p = a[k], q = a[k + 1], x = p[0] + (q[0] - p[0]) * v, y = p[1] + (q[1] - p[1]) * v, nx = -(q[1] - p[1]), ny = q[0] - p[0], l = Math.hypot(nx, ny) || 1; return [s * (x + nx / l * e), y + ny / l * e, z]; };
+  for (const s of cotes) at.quad(pt(z0, v0, s), pt(z1, v0, s), pt(z1, v1, s), pt(z0, v1, s), col, ty, [s, 0, 0]);
+}
+// les vantaux de la porte, ouverts de k (0 fermés, 1 ouverts) : ils s'écartent du flanc, puis glissent, l'un vers l'avant,
+// l'autre vers l'arrière (une porte louvoyante) ; o : la position de chacun (x, z), dans le repère du car
+export function placeVantaux(k, o) {
+  const [zp0, zp1] = CAR.porte, lz = (zp1 - zp0) / 2, e = 0.13 * lisse(k / 0.3), g = 0.5 * lisse((k - 0.2) / 0.8);
+  o[0] = -W - e; o[1] = zp1 - lz / 2 + g; o[2] = -W - e; o[3] = zp0 + lz / 2 - g;
+  return o;
+}
+
+/* ---------------------------------------------------------------- les textes du car
+   Le nom du réseau sur les flancs, la girouette (ligne et destination, en diodes ambrées), le numéro de ligne à l'arrière,
+   une plaque d'immatriculation inventée. Une texture par ligne (512 x 160) : le nom (512 x 64) ; trois girouettes (384 x 32,
+   l'une sous l'autre : l'aller, le retour, hors service) ; le numéro (64 x 32) et la plaque (128 x 32) à côté. */
+export const DESSINS_CAR = {
+  nom: (c, W, H) => { const k = H / 64; c.clearRect(0, 0, W, H); c.fillStyle = '#f2f0ea'; c.font = `italic bold ${Math.round(48 * k)}px Georgia, serif`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('Cars Tuffeau', 16 * k, H * 0.56); c.fillStyle = OCRE_CAR; c.beginPath(); c.arc(W - 46 * k, H / 2, 24 * k, 0, Math.PI * 2); c.fill(); c.fillStyle = BLEU_CAR; c.font = `bold ${Math.round(28 * k)}px Arial, sans-serif`; c.textAlign = 'center'; c.fillText('T', W - 46 * k, H / 2 + 2 * k); },
+  girouette: (ligne, dest) => (c, W, H) => { c.fillStyle = '#0c0c0e'; c.fillRect(0, 0, W, H); c.fillStyle = '#ffb02e'; c.font = 'bold 36px "Courier New", monospace'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(ligne, 12, H / 2 + 2); c.textAlign = 'center'; c.font = 'bold 32px "Courier New", monospace'; c.fillText(dest, W / 2 + 34, H / 2 + 2); },
+  numero: ligne => (c, W, H) => { c.fillStyle = '#0c0c0e'; c.fillRect(0, 0, W, H); c.fillStyle = '#ffb02e'; c.font = 'bold 46px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ligne, W / 2, H / 2 + 3); },
+  plaque: texte => (c, W, H) => {
+    c.fillStyle = '#f4f4f2'; c.fillRect(0, 0, W, H); c.strokeStyle = '#1d1f23'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
+    c.fillStyle = '#2b4c9b'; c.fillRect(1, 1, 13, H - 2); c.fillRect(W - 14, 1, 13, H - 2);
+    c.fillStyle = '#1d1f23'; c.font = 'bold 20px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texte, W / 2, H / 2 + 1);
+  },
+};
+// ce que montre chaque ligne : ses trois girouettes, sa plaque (des numéros inventés)
+export const LIGNES = {
+  12: { gir: ['GARE ROUTIÈRE', 'BOURG  ZA', 'HORS SERVICE'], plaque: 'FT-512-CT' },
+  18: { gir: ['GRANDS CHAMPS', 'GRANDS CHAMPS', 'HORS SERVICE'], plaque: 'GH-318-CT' },
+};
+const TEXTURES = {};
+function textureLigne(l) {
+  if (TEXTURES[l]) return TEXTURES[l];
+  const L = LIGNES[l];
+  return (TEXTURES[l] = texturePeinte(512, 160, c => {
+    const zone = (x, y, w, h, d) => { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); d(c, w, h); c.restore(); };
+    zone(0, 0, 512, 64, DESSINS_CAR.nom);
+    L.gir.forEach((g, i) => zone(0, 64 + 32 * i, 384, 32, DESSINS_CAR.girouette(String(l), g)));
+    zone(384, 64, 64, 32, DESSINS_CAR.numero(String(l)));
+    zone(384, 96, 128, 32, DESSINS_CAR.plaque(L.plaque));
+  }, 'repos'));
+}
+// un rectangle de texte (t : autocar().textes) qui montre la zone [u0, v0, u1, v1] de la texture
+function planTexte(t, u0, v0, u1, v1) {
+  const p = new THREE.PlaneGeometry(t.w, t.h), uv = p.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), 1 - (v0 + (1 - uv.getY(i)) * (v1 - v0)));
+  p.rotateY(t.rot); p.translate(t.x, t.y, t.z);
+  return p;
+}
+const ZONES = { nom: [0, 0, 1, 0.4], numero: [0.75, 0.4, 0.875, 0.6], plaque: [0.75, 0.6, 1, 0.8] };
+const zoneGir = i => [0, 0.4 + 0.2 * i, 0.75, 0.6 + 0.2 * i];
+
+/* ---------------------------------------------------------------- le car qui roule
+   modeleCar(ligne) : prêt à poser dans la scène, avec l'interface des véhicules du domaine (vehicules.js : quatre roues,
+   deux pivots de direction, une caisse sur ressorts ; gestes.js : la montée par la porte avant) : groupe (au sol), caisse
+   (le corps, les vitres, les textes, le volant, les vantaux, les feux, les lampes du plafond), les roues ; ouvrir(k) : les
+   vantaux ; girouette(i) : l'aller, le retour, hors service ; phares (engins.js : eclairage) ; nuit : l'intérieur allumé.
+   De près seulement (main.js, quartier.js : voirDePres) : le volant, les vantaux. Un car de la ligne 12 qui vit (LigneCar)
+   et celui qu'on conduit ont le même. */
+const MAT_FEU = { stop: new THREE.MeshBasicMaterial({ color: '#ff2a1f' }), cli: new THREE.MeshBasicMaterial({ color: '#ffa21a' }), recul: new THREE.MeshBasicMaterial({ color: '#fff4dc' }) };
+const MAT_NUIT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+let GEOS = null; // (les géométries du corps, partagées par tous les cars : construites une fois)
+export function modeleCar(ligne = 12) {
+  if (!GEOS) {
+    const A = autocar();
+    GEOS = {
+      corps: fusion(A.geos), vitres: fusion(A.vitres), nuit: fusion(A.nuit), portes: A.portes, textes: A.textes,
+      feux: Object.fromEntries(Object.entries(A.feux).map(([k, l]) => [k, fusion(l)])), rG: A.roue(1), rD: A.roue(-1),
+      volant: fusion([
+        teinter(new THREE.TorusGeometry(CAR.volantR, 0.022, 4, 14).rotateX(Math.PI / 2), '#1d1e22'),
+        B(CAR.volantR * 2 - 0.04, 0.02, 0.035, '#2a2b30'), B(0.035, 0.02, CAR.volantR - 0.02, '#2a2b30', 0, 0, -CAR.volantR / 2),
+        C(0.06, 0.06, 0.05, 8, '#2a2b30', 0, 0.012, 0),
+      ]),
+    };
+    for (const k of ['corps', 'portes']) for (const g of [].concat(GEOS[k])) indexer(g, true);
+  }
+  const G = GEOS, groupe = new THREE.Group(), caisse = new THREE.Group();
+  groupe.add(caisse); groupe.rotation.order = 'YXZ'; groupe.name = 'car';
+  const corps = new THREE.Mesh(G.corps, MAT); corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
+  const vitres = new THREE.Mesh(G.vitres, MAT_VITRE); vitres.renderOrder = 3; caisse.add(vitres);
+  // les textes : les noms et les plaques (peints, éclairés comme la caisse), les girouettes et le numéro (des diodes, allumées)
+  const tex = textureLigne(ligne), TX = G.textes;
+  const peints = new THREE.Mesh(fusion(TX.filter(t => t.k === 'nom' || t.k === 'plaque').map(t => planTexte(t, ...ZONES[t.k]))), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.5 }));
+  caisse.add(peints);
+  const girs = TX.filter(t => t.k === 'girouette'), leds = fusion([...girs.map(t => planTexte(t, ...zoneGir(0))), planTexte(TX.find(t => t.k === 'numero'), ...ZONES.numero)]);
+  const mLeds = new THREE.Mesh(leds, new THREE.MeshBasicMaterial({ map: tex })); caisse.add(mLeds);
+  // (une girouette : 4 sommets par rectangle, les deux premiers rectangles)
+  let gir = 0;
+  const girouette = i => {
+    if (i === gir) return; gir = i;
+    const uv = leds.attributes.uv, [, v0, , v1] = zoneGir(i);
+    for (let j = 0; j < 8; j++) uv.setY(j, j % 4 < 2 ? 1 - v0 : 1 - v1);
+    uv.needsUpdate = true;
+  };
+  // le volant (il tourne), sur sa colonne inclinée vers le conducteur
+  const support = new THREE.Group(); support.position.set(...CAR.volant); support.rotation.x = CAR.volantInc; caisse.add(support);
+  const volant = new THREE.Mesh(G.volant, MAT); support.add(volant);
+  // les deux vantaux de la porte
+  const vantaux = G.portes.map(g => { const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; caisse.add(m); return m; });
+  const pv = [0, 0, 0, 0];
+  let ouv = -1;
+  const ouvrir = k => {
+    k = borne(k, 0, 1); if (k === ouv) return; ouv = k;
+    placeVantaux(k, pv); vantaux[0].position.set(pv[0], 0, pv[1]); vantaux[1].position.set(pv[2], 0, pv[3]);
+    porte.rotation.y = k;
+  };
+  const porte = { rotation: { y: 0 } }; // (gestes.js : l'ouverture de la porte, de 0 à 1 ; porteOuverte : 1)
+  ouvrir(0);
+  // les feux (cachés tant qu'ils ne servent pas)
+  const feux = {};
+  for (const k of ['stop', 'g', 'd', 'recul']) { const m = new THREE.Mesh(G.feux[k], k === 'stop' ? MAT_FEU.stop : k === 'recul' ? MAT_FEU.recul : MAT_FEU.cli); m.visible = false; caisse.add(m); feux[k] = m; }
+  // la nuit : les rampes du plafond et la lueur des vitres
+  const nuit = new THREE.Mesh(G.nuit, MAT_NUIT); nuit.visible = false; nuit.renderOrder = 4; caisse.add(nuit);
+  // les roues : l'essieu arrière en un maillage, l'avant sur ses pivots
+  const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [G.rG, G.rD, G.rG, G.rD], 1.12, CAR.r, CAR.zAr, 1.12, CAR.r, CAR.zAv);
+  for (const r of [rouesAr[0], ...rouesAv]) r.castShadow = false; // (sous la caisse : son ombre les couvre ; trois appels de dessin de moins)
+  const phares = eclairage({ av: [0.95, 0.705, 6.02], ar: [1.11, 0.85, -6.02], halo: 0.2 }, caisse, groupe);
+  const siege = new THREE.Vector3(CAR.siege[0], 0, CAR.siege[1]);
+  // de près : le volant, les vantaux (60 m) ; le nom et les plaques (90 m : plus loin, quelques pixels)
+  let pres = true, loin = false;
+  const voirDePres = (p, l = false) => { if (l !== loin) { loin = l; peints.visible = !l; } if (p === pres) return; pres = p; volant.visible = p; for (const v of vantaux) v.visible = p; };
+  return {
+    groupe, caisse, corps, rouesAr, rouesAv, pivots, essieu, volant, feux, phares, nuit, siege, ouvrir, girouette, voirDePres,
+    porte, porteOuverte: 1, ligne, echappement: [0.6, 0.32, -6.05], // (particules.js : le pot, sous l'arrière gauche)
+    get ouverture() { return ouv; },
+    dims: {
+      // (cinq cercles qui se chevauchent le long de ses 12 m : l'avant et l'arrière d'abord, pilote.js les lit ainsi)
+      rAr: CAR.r, rAv: CAR.r, yAr: CAR.r, yAv: CAR.r, emp: CAR.zAv - CAR.zAr, off: [4.3, -4.3, 0, 2.15, -2.15], r: 1.45, pivot: new THREE.Vector3(0, 1.2, 0),
+      zAr: CAR.zAr, zAv: CAR.zAv, xAr: 1.12, xAv: 1.12, assise: CAR.assise, plancher: CAR.plancher,
+      emprise: [[-W - 0.05, W + 0.05, CAR.zR - 0.06, 6.05]],
+    },
+    volantCentre: new THREE.Vector3(...CAR.volant), volantRayon: CAR.volantR, volantInclinaison: CAR.volantInc, plafond: () => CAR.plafond,
+    // la montée (gestes.js : MONTEES.car) : le flanc de la porte, son milieu ; la chute du conducteur, en mode WTF (par la
+    // porte, du côté droit)
+    montee: { genre: 'car', x: -W, z: (CAR.porte[0] + CAR.porte[1]) / 2 }, chute: { x: -W - 0.55, z: (CAR.porte[0] + CAR.porte[1]) / 2 + 0.2, cote: -1 },
+    places: PLACES,
+  };
+}
+// la porte avant, vue du dehors (le point où l'on se tient pour monter, au pied de la marche), dans le monde
+export function porteDehors(x, z, h, out = { x: 0, z: 0 }) {
+  const lx = -W - 0.6, lz = (CAR.porte[0] + CAR.porte[1]) / 2, c = Math.cos(h), s = Math.sin(h);
+  out.x = x + lx * c + lz * s; out.z = z - lx * s + lz * c;
+  return out;
+}
+
+/* ---------------------------------------------------------------- le chemin
+   cheminLigne(morceaux) : morceaux = [{ nom, pts : [[x, z]...] (des points de passage), y(x, z) : le sol, v : la vitesse
+   permise (m/s, ou une fonction de x, z), sens : sur la départementale, +1 vers l'est, -1 vers l'ouest (on y double un
+   cycliste ; la conduite assistée du joueur lui cède le passage), quai : [x, z] (l'arrêt), cede : vrai (le dernier point :
+   on y cède le passage) }]. Lissé (Catmull-Rom), un point par mètre ; rend X, Z, Y, V (la vitesse permise d'après la
+   courbure), SENS, BR (l'angle des roues avant : la courbure), CLI (les clignotants : 1 à gauche, -1 à droite, dans les
+   35 m avant un virage franc), TT (le temps prévu depuis le départ, en secondes : les horaires), n, L, iQuai, iCede, et
+   morceaux : { nom: [début, fin] }. */
+export function cheminLigne(morceaux) {
+  const pts = [], mo = [];
+  morceaux.forEach((m, k) => { for (const p of m.pts) { pts.push(p); mo.push(k); } });
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  const E = [pts[0], ...pts, pts[pts.length - 1]], fin = [], fk = [];
+  for (let i = 1; i < E.length - 2; i++) {
+    const a = E[i - 1], b = E[i], c = E[i + 1], d = E[i + 2], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * 3));
+    for (let k = 0; k < n; k++) { fin.push([cr(a[0], b[0], c[0], d[0], k / n), cr(a[1], b[1], c[1], d[1], k / n)]); fk.push(mo[i]); } // (un morceau commence au segment qui mène à son premier point, finit à son dernier point)
+  }
+  fin.push(pts[pts.length - 1]); fk.push(mo[mo.length - 1]);
+  const X = [fin[0][0]], Z = [fin[0][1]], K = [fk[0]];
+  let reste = 1;
+  for (let i = 1; i < fin.length; i++) {
+    let [ax, az] = fin[i - 1];
+    const [bx, bz] = fin[i];
+    let d = Math.hypot(bx - ax, bz - az);
+    while (d >= reste) { const t = reste / d; ax += (bx - ax) * t; az += (bz - az) * t; X.push(ax); Z.push(az); K.push(fk[i - 1]); d -= reste; reste = 1; }
+    reste -= d;
+  }
+  const n = X.length, Y = new Float32Array(n), V = new Float32Array(n), SENS = new Int8Array(n), BR = new Float32Array(n), CLI = new Int8Array(n), TT = new Float32Array(n);
+  const cap = i => { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); return Math.atan2(X[b] - X[a], Z[b] - Z[a]); };
+  const parNom = {};
+  for (let i = 0; i < n; i++) {
+    const m = morceaux[K[i]], k = Math.abs(angle(cap(Math.min(n - 1, i + 3)) - cap(Math.max(0, i - 3)))) / 6, vm = typeof m.v === 'function' ? m.v(X[i], Z[i]) : m.v;
+    Y[i] = m.y(X[i], Z[i]); V[i] = Math.max(2.8, Math.min(vm, Math.sqrt(2.2 / Math.max(k, 1e-4)))); SENS[i] = m.sens || 0;
+    BR[i] = Math.atan(6.3 * angle(cap(Math.min(n - 1, i + 4)) - cap(Math.max(0, i - 4))) / 8);
+    (parNom[m.nom] || (parNom[m.nom] = [i, i]))[1] = i;
+  }
+  // les clignotants : un virage franc (plus de 50 degrés en 30 m) devant soi, à moins de 35 m
+  for (let i = 0; i < n; i++) {
+    for (let d = 0; d <= 35; d += 5) {
+      const j = Math.min(n - 1, i + d), tour = angle(cap(Math.min(n - 1, j + 30)) - cap(j));
+      if (Math.abs(tour) > 0.9) { CLI[i] = tour > 0 ? 1 : -1; break; }
+    }
+  }
+  // le temps prévu : la vitesse permise, atteinte et quittée en douceur (1 m/s² pour partir, 1,4 pour freiner)
+  const Vp = Float32Array.from(V);
+  for (let i = 1; i < n; i++) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i - 1] * Vp[i - 1] + 2 * 1.0));
+  for (let i = n - 2; i >= 0; i--) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i + 1] * Vp[i + 1] + 2 * 1.4));
+  let iQuai = 0, iCede = 0;
+  for (const m of morceaux) {
+    const [a, b] = parNom[m.nom] || [0, 0];
+    if (m.quai) { let d = 1e9; for (let i = a; i <= b; i++) { const e = Math.hypot(X[i] - m.quai[0], Z[i] - m.quai[1]); if (e < d) { d = e; iQuai = i; } } }
+    if (m.cede) iCede = b;
+  }
+  for (const i of [iQuai, iCede]) for (let j = Math.max(0, i - 25); j <= Math.min(n - 1, i + 25); j++) Vp[j] = Math.min(Vp[j], Math.max(1.5, Math.sqrt(2 * 1.2 * Math.abs(j - i)) + (j > i ? 0.6 : 0.4)));
+  for (let i = 1; i < n; i++) TT[i] = TT[i - 1] + 1.04 / Math.max(1, (Vp[i] + Vp[i - 1]) / 2);
+  return { X: Float32Array.from(X), Z: Float32Array.from(Z), Y, V, SENS, BR, CLI, TT, n, L: n - 1, iQuai, iCede, morceaux: parNom };
+}
+
+/* ---------------------------------------------------------------- les horaires
+   La ligne 12 part du quai B à h 22, de 7 h 22 à 19 h 22, du lundi au samedi (pas les jours fériés : outils.js, ferie). Une
+   rotation : A, l'heure absolue de son départ (jour x 24 + heure) ; elle arrive au quai cinq minutes avant ; elle part du
+   bout est de la départementale le temps du trajet avant (le temps prévu du chemin : une minute de jeu pour deux secondes),
+   et y revient après. Le trajet d'un bout à l'autre prend plus d'une heure de jeu : deux cars se relaient (k = A % 2). */
+export const SERVICE_CAR = { de: 7, a: 19, depart: 22, attente: 5 };
+export const enService = A => { const j = Math.floor(A / 24), h = A - j * 24; return !ferie(j) && jourSemaine(j) !== 0 && h >= SERVICE_CAR.de && h <= SERVICE_CAR.a; };
+export function horaire(A, C) {
+  const dep = A * 60 + SERVICE_CAR.depart, arr = dep - SERVICE_CAR.attente;
+  return { A, dep, arr, debut: arr - C.TT[C.iQuai] / 2, fin: dep + (C.TT[C.L] - C.TT[C.iQuai]) / 2 };
+}
+// le car en service autour de la minute m, k donné (ou null) ; la prochaine rotation à partir de m (le quai : ceux qui
+// attendent)
+export function rotationDe(m, k, C) {
+  const h0 = Math.floor(m / 60);
+  for (let A = h0 - 2; A <= h0 + 2; A++) { if (A % 2 !== k || !enService(A)) continue; const H = horaire(A, C); if (m >= H.debut && m < H.fin) return H; }
+  return null;
+}
+export function prochaineRotation(m) { const h0 = Math.floor((m - SERVICE_CAR.depart) / 60); for (let A = h0; A < h0 + 72; A++) if (enService(A) && A * 60 + SERVICE_CAR.depart >= m - 0.5) return A; return null; }
+// (en minutes de la journée : pour les essais et l'affichage)
+export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) + ' h ' + String(Math.floor(h % 60)).padStart(2, '0'); };
+
+/* ---------------------------------------------------------------- le car de la ligne 12, qui vit
+   Deux cars se relaient (k : les rotations paires ou impaires). Même interface que les voitures qui roulent pour ce qui
+   s'en sert (main.js : AUTOS, pour les chocs du véhicule conduit et la conduite assistée ; OBSTACLES, pour les voitures de
+   la départementale et du château ; vehicules.js : cercles, avec veh, h et d ; pilote.js : C, demiCar, sens) : x, z, v,
+   son axe ax, az, ses cercles (dc, rc ; milieu : cinq, de -dc à dc), cogner. Absent, il est loin (x = 1e6).
+   Il apparaît là où son horaire le met, hors de la vue, sur une place libre ; il arrive de l'est par la départementale
+   (dans la voie z = 8,3), tourne à droite dans la route du château, monte, entre dans la rue des Varennes et la gare, s'arrête
+   au quai B (il s'agenouille, ses portes s'ouvrent : pschitt), y attend le départ (h 22, et que tout le monde soit monté),
+   repart, redescend, cède le passage au bas de la route (aux voitures des deux voies, aux cyclistes, au joueur), tourne à
+   gauche dans la voie z = 11,7, traverse le bourg et disparaît au bout est (x > 340), comme les voitures de la
+   départementale. Il s'arrête derrière ce qui lui barre la route et klaxonne ; il double un cycliste (ou ce qui est arrêté)
+   quand la voie d'en face est libre ; clignotants, feux stop, feux de détresse après un choc ; ses phares et ses lampes
+   la nuit. Son conducteur (de près) : les mains au volant qui tourne avec les virages, la tête qui regarde la route, à
+   droite et à gauche au stop, la porte au quai. Emprunté (main.js : prendreCar), il disparaît ; un autre reprend la ligne,
+   au loin, vingt secondes plus tard au plus tôt. */
+const V1 = new THREE.Vector3();
+// la demi-largeur d'un véhicule du joueur (o : sa position, o.veh : sa physique ; son emprise, vehicules.js)
+const demiLargeur = o => { const E = o.veh.d && o.veh.d.emprise; return E ? Math.max(-E[0][0], E[0][1]) : 1; };
+export class LigneCar {
+  // q : le quartier (quartier.js), qui donne : c.scene, c.conducteur(car, tenue), ses passagers (arrivee, depart, pret) ;
+  // k : 0 ou 1 ; C : son chemin (cheminLigne)
+  constructor(q, k, C) {
+    this.q = q; this.k = k; this.C = C; this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
+    this.dc = 4.3; this.rc = 1.45; this.milieu = true; this.demiCar = 6; this.sens = 0; this.veh = this; this.d = { off: [4.3, -4.3], r: 1.45 };
+    this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
+    this.dec = 0; this.dec0 = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0;
+    this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;
+    this.nArr = 0; this.places = new Array(PLACES.length).fill(null); this.r = hasard(4219 + k); this.pourquoi = ''; // (pourquoi il a disparu : les essais)
+    const m = this.m = modeleCar(12);
+    this.mesh = m.groupe; m.groupe.visible = false; m.groupe.name = 'car de la ligne 12';
+    m.groupe.userData.poste = { siege: m.siege, assise: CAR.assise, plancher: CAR.plancher, volant: m.volantCentre, rayon: CAR.volantR, inclinaison: CAR.volantInc, plafond: m.plafond };
+    this.phares = m.phares; this.feux = m.feux;
+    q.c.scene.add(m.groupe);
+  }
+  // un véhicule (ou le personnage) le touche : il s'arrête, feux de détresse
+  cogner(qui, nx, nz, force) { this.v *= 0.3; this.a = 0; this.detresse = Math.max(this.detresse, (force ?? 0.5) > 0.6 ? 4 : 1); }
+  // son conducteur (assis à sa place, dans la caisse : il s'agenouille avec elle)
+  asseoir() {
+    if (this.conducteur) return;
+    this.q.c.conducteur(this, UNIFORME);
+    const p = this.conducteur; this.m.caisse.add(p.m.groupe); p.m.groupe.position.copy(this.m.siege); p.m.groupe.visible = this.mesh.visible;
+  }
+  // le point du chemin en s, décalé de dec vers la gauche
+  poser(dt = 0) {
+    const C = this.C, i = Math.min(C.n - 2, Math.max(0, Math.floor(this.s))), f = borne(this.s - i, 0, 1);
+    let x = C.X[i] + (C.X[i + 1] - C.X[i]) * f, z = C.Z[i] + (C.Z[i + 1] - C.Z[i]) * f;
+    this.y = C.Y[i] + (C.Y[i + 1] - C.Y[i]) * f;
+    const a = Math.max(0, i - 4), b = Math.min(C.n - 1, i + 4), hx = C.X[b] - C.X[a], hz = C.Z[b] - C.Z[a], l = Math.hypot(hx, hz) || 1;
+    this.ax = hx / l; this.az = hz / l;
+    x += this.az * this.dec; z -= this.ax * this.dec;
+    // (en changeant de voie, il s'oriente un peu vers où il va)
+    const lacet = dt > 0 ? Math.atan2(-(this.dec - this.dec0) / dt, Math.max(2, this.v)) : 0; this.dec0 = this.dec;
+    this.x = x; this.z = z; this.h = Math.atan2(this.ax, this.az) + lacet;
+    this.mesh.position.set(x, this.y, z);
+    this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h, 0);
+    // la caisse : agenouillée au quai (le côté de la porte descend), elle plonge au freinage, penche dans les virages
+    const c = this.m.caisse;
+    c.rotation.set(borne(-0.004 * this.a, -0.02, 0.02), 0, this.genou * 0.035 + borne(this.v * this.v * C.BR[i] * 0.0025, -0.02, 0.02));
+    c.position.y = -this.genou * 0.045;
+  }
+  absent() {
+    this.etat = 'absent'; this.mesh.visible = false; this.x = this.z = 1e6; this.v = 0; this.sens = 0;
+    this.phares.groupe.visible = this.phares.flaque.visible = false; this.m.nuit.visible = false;
+    if (this.conducteur) this.conducteur.m.groupe.visible = false;
+    this.q.vide(this); // (ses passagers rendus : quartier.js)
+  }
+  // le premier obstacle devant lui, sur son chemin (32 m : dans un virage aussi ; à 2,1 m de côté au plus) : l'écart libre
+  // (mesuré depuis son milieu : il fait 12 m ; d'axe à axe, 14 m derrière un autre car, 10 m derrière un véhicule, 7,8 m
+  // derrière un piéton ou un cycliste)
+  ecart(liste, libre, c = null) {
+    const C = this.C, i0 = Math.floor(this.s) + 1, i1 = Math.min(C.n - 1, i0 + 32), ox = this.az * this.dec, oz = -this.ax * this.dec;
+    for (let k = 0; k < liste.length; k++) {
+      const o = liste[k];
+      if (!o || o === this || o.x === undefined || o.x > 1e5) continue;
+      const ex = o.x - this.x, ez = o.z - this.z;
+      if (ex * ex + ez * ez > 1369 || ex * this.ax + ez * this.az < -2) continue;
+      // (le point du chemin le plus proche, de mètre en mètre ; à moins de 2,1 m, ou, un véhicule du joueur arrêté, lui
+      // dedans ou tout près : s'il ne reste pas la place d'un homme entre les deux, place)
+      let d2 = c && this.joueurPres(o, c) ? (CAR.W / 2 + demiLargeur(o) + 0.9) ** 2 : 4.41, lo = -1;
+      for (let j = i0; j <= i1; j++) { const dx = o.x - C.X[j] - ox, dz = o.z - C.Z[j] - oz, e = dx * dx + dz * dz; if (e < d2) { d2 = e; lo = j - this.s; } }
+      if (lo > 0) {
+        const g = o.demiCar || (o.veh && o.veh.genre === 'car') ? 14 : o.veh || o.C || o.zVoie !== undefined ? 10 : 7.8;
+        if (lo - g < libre) { libre = lo - g; this.obst = o; }
+      }
+    }
+    return libre;
+  }
+  // la voie d'en face est-elle libre, devant lui, sur portee mètres (sur la départementale : les voitures qui viennent en
+  // face, ce qui est dans la voie d'en face) ?
+  enFace(c, portee) {
+    const sens = this.sens;
+    for (const v of c.voitures) { const dx = (v.x - this.x) * sens; if (v.sens !== sens && dx > -12 && dx < portee) return false; }
+    const zA = this.C.Z[Math.floor(this.s)] + (sens > 0 ? -3.4 : 3.4);
+    for (const o of c.obstacles) { if (!o || o === this || o.x === undefined) continue; const dx = (o.x - this.x) * sens; if (Math.abs(o.z - zA) < 2.4 && dx > -8 && dx < 45) return false; }
+    return true;
+  }
+  // au bas de la route du château : peut-il tourner à gauche dans la départementale ? (les voitures des deux voies, les
+  // cyclistes, le joueur à pied ou en véhicule, un autre car)
+  cedeOk(c) {
+    const x0 = this.C.X[this.C.iCede];
+    for (const v of c.voitures) { const ex = (x0 - v.x) * v.sens; if (ex > -9 && ex < 12 + v.v * 6) return false; }
+    // (un cycliste qui vient vers le carrefour, à moins de 30 m, ou qui y est ; le joueur, un véhicule, tout près)
+    for (const o of c.obstacles) {
+      if (!o || o === this || o.x === undefined || o.x > 1e5 || o.z < 4 || o.z > 16) continue;
+      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > -4 && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
+    }
+    // (l'autre car qui arrive par la départementale : on l'attend, sauf s'il est déjà engagé dans son virage, devant nous)
+    const mm = this.C.morceaux.routeMontee, m0 = mm ? mm[0] : -1e9;
+    for (const o of c.cars) if (o !== this && o.etat !== 'absent' && o.z > 4 && o.z < 16 && Math.abs(o.x - x0) < 40 && !(o.s > m0 - 12 && o.s < m0 + 30)) return false;
+    return true;
+  }
+  // apparaître (absent) : la rotation que son horaire lui donne maintenant, là où il devrait être, hors de la vue, sur une
+  // place libre (en avance ou en retard de quelques dizaines de mètres s'il le faut)
+  apparaitre(c, vu) {
+    const m = c.minutes, H = rotationDe(m, this.k, this.C);
+    if (!H || H.A === this.rotFaite || m > H.fin - 3) return false;
+    const C = this.C, sDe = t => { let a = 0, b = C.L; while (b - a > 1) { const mi = (a + b) >> 1; if (C.TT[mi] < t) a = mi; else b = mi; } return a; };
+    const avant = m < H.arr, s0 = avant ? sDe((m - H.debut) * 2) : m < H.dep ? C.iQuai : sDe(C.TT[C.iQuai] + (m - H.dep) * 2);
+    for (let k = 0; k <= 16; k++) {
+      const s = s0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 12;
+      if (s < 2 || s > C.L - 30 || (avant ? s > C.iQuai : s < C.iQuai + 18)) continue;
+      if (s > C.iQuai - 30 && s < C.iQuai) continue; // (pas dans la gare : il y entre)
+      if (Math.abs(s - C.iCede) < 30 || C.V[s] < 5) continue; // (ni au carrefour d'en bas, ni dans un virage)
+      const x = C.X[s], z = C.Z[s];
+      if (vu(x, z, 150) || !this.placeLibre(c, x, z)) continue;
+      // il y est : ses passagers (ceux qui descendront au quai), son conducteur, en route
+      this.rot = H.A; this.H = H; this.s = s; this.v = Math.min(C.V[s], 7); this.a = 0; this.dec = 0; this.dec0 = 0; this.dep = 0; this.passe = null; this.suivi = 0;
+      this.etat = avant ? 'route' : 'depart'; this.cedeFait = s > C.iCede; this.tCede = 0; this.ouv = 0; this.genou = 0; this.fermer = false; this.coince = 0; this.arret = 0; this.klaxon = false; this.detresse = 0;
+      this.nArr = avant ? 1 + Math.floor(this.r() * 3) : 0;
+      this.mesh.visible = true; this.m.ouvrir(0); this.m.girouette(avant ? 0 : 1); this.asseoir(); this.conducteur.m.groupe.visible = true;
+      this.poser();
+      return true;
+    }
+    return false;
+  }
+  placeLibre(c, x, z) {
+    for (const l of [c.obstacles, c.autres, c.voitures, c.cars]) for (const o of l) { if (!o || o === this || o.x === undefined) continue; if (Math.abs(o.x - x) < 18 && Math.abs(o.z - z) < 18) return false; }
+    return true;
+  }
+  // à chaque image (c : { minutes, t, obstacles, autres, voitures, cars, cam }) ; rend vrai quand il klaxonne
+  update(dt, c, vu) {
+    if (this.etat === 'absent') {
+      if (this.attente > 0) { this.attente -= dt; return false; } // (emprunté : la ligne reprend vingt secondes plus tard au plus tôt)
+      this.apparaitre(c, vu);
+      return false;
+    }
+    const C = this.C, m = c.minutes, H = this.H;
+    // le temps a sauté (on a dormi), il a pris beaucoup de retard, ou il est resté bloqué longtemps : il s'en va, hors de la vue
+    if ((m > H.fin + 45 || m < H.debut - 8 || this.coince > 60) && !vu(this.x, this.z, 120)) { this.pourquoi = this.coince > 60 ? 'coincé' : 'hors horaire'; this.rotFaite = this.rot; this.absent(); return false; }
+    this.obst = null;
+    let libre = this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9, c))));
+    let but = C.L;
+    if (this.etat === 'route') but = C.iQuai;
+    else if (this.etat === 'quai') {
+      but = this.s; this.tQuai += dt;
+      this.ouv = Math.min(1, this.ouv + dt * (this.fermer ? -1.4 : 1.4) * (this.tQuai > 0.6 || this.fermer ? 1 : 0));
+      if (this.fermer) this.ouv = Math.max(0, this.ouv);
+      this.genou = borne(this.genou + dt * (this.fermer ? -0.9 : 0.9), 0, 1);
+      // le départ : h 22 passé, au moins six secondes au quai, tout le monde monté (quartier.js : pret) ; les portes se
+      // ferment, il se relève, il part
+      if (!this.fermer && ((m >= H.dep && this.tQuai > 6 && this.q.pret(this)) || this.tQuai > 45)) { this.fermer = true; this.pschitt(c); this.q.depart(this); }
+      if (this.fermer && this.ouv <= 0 && this.genou <= 0) { this.etat = 'depart'; this.fermer = false; this.tDepart = 0; this.m.girouette(1); }
+    } else if (this.etat === 'depart' && !this.cedeFait) {
+      but = C.iCede;
+      if (this.s >= C.iCede - 1.2 && this.v < 0.3) { this.tCede += dt; if (this.tCede > 1.2 && this.cedeOk(c)) this.cedeFait = true; }
+    }
+    if (this.etat === 'depart') this.tDepart += dt;
+    libre = Math.min(libre, but - this.s);
+    // doubler : sur la départementale, un cycliste qu'on suit (ou ce qui est arrêté devant), la voie d'en face libre
+    const i = Math.min(C.n - 1, Math.floor(this.s));
+    this.sens = C.SENS[i];
+    this.doubler(dt, c, libre);
+    if (this.dep === 2) libre = Math.min(but - this.s, this.ecartDouble(c));
+    // vitesse voulue : celle du chemin (en anticipant les virages), l'écart, l'arrêt après un choc
+    let cible = C.V[i];
+    for (let k = 4; k <= 40; k += 4) { const j = Math.min(C.n - 1, i + k); cible = Math.min(cible, Math.sqrt(C.V[j] * C.V[j] + 2.6 * k)); }
+    const marge = Math.max(0, libre);
+    cible = Math.min(cible, marge / 1.3, Math.sqrt(2.6 * marge));
+    if (this.detresse > 0) { this.detresse -= dt; cible = 0; }
+    if (this.dep === 1) cible = Math.min(cible, Math.max(this.v, 3));
+    let aV = borne((cible - this.v) * 1.4, -4.5, 1.3);
+    if (libre < 0.4) aV = -6;
+    this.a += borne(aV - this.a, -9 * dt, 2.5 * dt);
+    this.v = borne(this.v + this.a * dt, 0, 11);
+    if (libre < 0.15 && this.v > 0) this.v = 0;
+    this.s = Math.min(C.L, this.s + this.v * dt);
+    if (this.etat === 'route' && this.s >= C.iQuai - 0.3 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.fermer = false; this.pschitt(c); this.q.arrivee(this); }
+    if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x > 340)
+    // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
+    let cri = false;
+    const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2);
+    if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; if (this.v > 1) this.coince = 0; }
+    // les roues tournent et braquent ; le volant, les mains du conducteur
+    const BR = C.BR[i] + (this.dep === 1 || this.dep === 3 ? (this.dep === 1 ? 0.05 : -0.05) : 0);
+    this.braq += (BR - this.braq) * Math.min(1, dt * 5);
+    const r = this.v * dt / CAR.r, M = this.m;
+    M.rouesAr[0].rotation.x += r; M.rouesAv[0].rotation.x += r; M.rouesAv[1].rotation.x += r;
+    M.pivots[0].rotation.y = M.pivots[1].rotation.y = this.braq;
+    this.poser(dt);
+    this.feuxMaj(dt, c, libre);
+    return cri;
+  }
+  // en doublant : ce qui est devant lui, là où il est (sauf celui qu'il double) ; tant qu'il n'a pas quitté sa voie, au pas
+  ecartDouble(c) {
+    const l = this.devant(c.cars, this.devant(c.voitures, this.devant(c.obstacles, 1e9)));
+    return this.dec < this.decBut - 0.4 ? Math.min(l, 4) : l;
+  }
+  // un véhicule du joueur arrêté, le joueur dedans ou tout près à pied (il en descend, il y charge, il livre : au bourg, le
+  // véhicule de la tournée s'arrête au milieu de la chaussée, devant l'épicerie et la Treille)
+  joueurPres(o, c) {
+    const V = o.veh;
+    if (!V || o.demiCar || Math.abs(V.v || 0) > 0.3) return false; // (pas un car de la ligne)
+    const P = c.pied;
+    return o === c.conduit || (P !== null && Math.abs(P.x - o.x) < 10 && Math.abs(P.z - o.z) < 10);
+  }
+  // le doubler : seulement s'il reste la place d'un homme entre les deux (sinon le car attend derrière)
+  place(o, c) {
+    if (!this.joueurPres(o, c)) return true;
+    const la = (o.x - this.x) * this.az - (o.z - this.z) * this.ax;
+    return 3.4 - la - CAR.W / 2 - demiLargeur(o) > 0.9;
+  }
+  devant(L, l) {
+    for (let k = 0; k < L.length; k++) {
+      const o = L[k];
+      if (!o || o === this || o === this.passe || o.x === undefined || o.x > 1e5) continue;
+      const ex = o.x - this.x, ez = o.z - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
+      if (lo > 0 && lo < 40 && Math.abs(la) < 2.1) l = Math.min(l, lo - (o.veh || o.zVoie !== undefined || o.demiCar ? 10 : 7.8));
+    }
+    return l;
+  }
+  doubler(dt, c, libre) {
+    const sens = this.sens, o = this.obst;
+    if (!sens) { if (this.dep) { this.dep = 3; } } // (hors de la départementale : on revient dans sa voie)
+    const assez = () => { const j = Math.min(this.C.n - 1, Math.floor(this.s) + 90); return this.C.SENS[j] === sens; };
+    if (this.dep === 0 && sens && o && libre < 18 && assez()) {
+      const arrete = o.velo ? false : (Math.abs(o.v || (o.veh && o.veh.v) || 0) < 0.3);
+      this.suivi += dt;
+      if ((o.velo && this.suivi > 1.2) || (arrete && this.arret > 3 && this.place(o, c))) {
+        if (this.enFace(c, o.velo ? 240 : 120)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : 3.4; }
+      }
+    } else if (this.dep === 0) this.suivi = Math.max(0, this.suivi - dt);
+    if (this.dep) this.tDep += dt;
+    if (this.dep === 1 && this.tDep > 1.2) this.dep = 2;
+    if (this.dep === 2) {
+      const P = this.passe, av = P ? (this.x - P.x) * sens : 99;
+      // quelqu'un arrive en face : encore derrière, on se rabat derrière ; à sa hauteur, on finit
+      if (!this.enFace(c, 70) && av < -4) { this.dep = 3; this.tDep = 0; this.suivi = -5; }
+      else if (av > 13) { this.dep = 3; this.tDep = 0; }
+    }
+    if (this.dep === 3 && Math.abs(this.dec) < 0.02) { this.dep = 0; this.passe = null; this.dec = 0; }
+    // (de côté : d'autant plus vite qu'il roule ; il s'oriente vers où il va, poser)
+    const but = this.dep === 2 ? this.decBut : 0, vl = (0.35 + 0.2 * this.v) * dt;
+    this.dec += borne(but - this.dec, -vl, vl);
+  }
+  // les portes au quai : le soupir de l'air comprimé, de près
+  pschitt(c) { if (c.son && Math.hypot(this.x - c.cam.x, this.z - c.cam.z) < 45) c.son('pschitt'); }
+  feuxMaj(dt, c, libre) {
+    const F = this.feux, C = this.C, i = Math.min(C.n - 1, Math.floor(this.s));
+    this.tCli += dt;
+    const on = this.tCli % 0.7 < 0.38, det = this.detresse > 0 && on;
+    // les clignotants : le virage qui vient, en partant du quai (à gauche), en doublant (à gauche, puis à droite)
+    let cli = this.etat === 'quai' ? (this.fermer ? 1 : 0) : C.CLI[i];
+    if (this.etat === 'depart' && this.tDepart < 3) cli = 1;
+    if (this.dep === 1 || this.dep === 2) cli = this.dep === 1 ? 1 : 0;
+    if (this.dep === 3) cli = -1;
+    if (this.etat === 'depart' && !this.cedeFait && this.s > C.iCede - 30) cli = 1;
+    F.g.visible = (cli === 1 && on) || det; F.d.visible = (cli === -1 && on) || det;
+    F.stop.visible = this.a < -0.6 || (this.v < 0.4 && (libre < 14 || this.etat === 'quai'));
+  }
+  // de près : le conducteur (ses mains, sa tête), le volant, les vantaux, les lampes la nuit ; dt : depuis la dernière fois
+  vivre(dt, t, cam, nuit) {
+    const d2 = (this.x - cam.x) ** 2 + (this.z - cam.z) ** 2, pres = d2 < 6400, M = this.m;
+    M.voirDePres(d2 < 3600, d2 > 8100);
+    M.ouvrir(this.ouv);
+    M.volant.rotation.y = this.braq * 10;
+    M.nuit.visible = nuit && d2 < 25600;
+    this.phares.groupe.visible = this.phares.flaque.visible = nuit;
+    const co = this.conducteur;
+    if (!co) return;
+    if (co.m.groupe.visible !== pres) co.m.groupe.visible = pres;
+    if (!pres) return;
+    co.volant = this.braq;
+    // où il regarde : la route devant lui ; au stop, à gauche puis à droite ; au quai, la porte (le rétroviseur)
+    const C = this.C, j = Math.min(C.n - 1, Math.floor(this.s) + 16 + Math.floor(this.v * 1.5));
+    if (this.etat === 'quai') { porteDehors(this.x, this.z, this.h, V1); V1.y = 1.4; }
+    else if (this.etat === 'depart' && !this.cedeFait && this.s > C.iCede - 4) { const g = Math.floor(t / 1.4) % 2; V1.set(this.x + (g ? -25 : 25), 1.6, 9); }
+    else V1.set(C.X[j] + this.az * this.dec, 1.8, C.Z[j] - this.ax * this.dec);
+    co.regard = V1;
+    co.pos.set(this.x, this.y, this.z); co.sync(dt, t);
+  }
+  // une place libre (au hasard, d'abord vers l'avant), ou -1
+  placeLibreDedans() {
+    const n = PLACES.length, i0 = Math.floor(this.r() * 8);
+    for (let k = 0; k < n; k++) { const i = n - 1 - ((i0 + k) % n); if (!this.places[i]) return i; }
+    return -1;
+  }
+  // un passager s'assoit (p : un Pieton du quartier), ou se lève
+  assoir(p) {
+    const i = this.placeLibreDedans();
+    if (i < 0) return false;
+    this.places[i] = p;
+    const P = PLACES[i], g = p.m.groupe;
+    this.m.caisse.add(g); g.position.set(P.x, CAR.plancher - 0.34, P.z + 0.04); g.rotation.set(0, 0, 0); g.scale.setScalar(p.m.echelle);
+    p.assis = true; p.passager = true; p.y0 = CAR.plancher; p.siege = 0.46; p.transition = null; p.regard = null; p.telephone = false; p.outil = null;
+    p.m.maillage.castShadow = false; p.sync(0, 0);
+    return true;
+  }
+  lever(p) { const i = this.places.indexOf(p); if (i >= 0) this.places[i] = null; p.assis = false; p.passager = false; p.y0 = 0; p.siege = 0; }
+  get passagers() { return this.places.filter(Boolean); }
+}
+// la tenue du conducteur des Cars Tuffeau : un pull marine sur une chemise bleu ciel, un pantalon marine, son badge
+export const UNIFORME = { tenue: 'pull', haut: '#24324a', col: '#a9c6e0', bas: '#1d2533', badge: '#2f5d8a' };

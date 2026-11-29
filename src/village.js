@@ -124,7 +124,9 @@ class VoitureTour {
     // arrêtée devant quelque chose : elle klaxonne une fois
     let cri = false;
     if (this.v < 0.3 && libre < 8 && stop - this.s > 2) { this.arret += dt; if (this.arret > 1.3 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; }
-    this.attente = this.s >= stop - 1.2 && this.v < 0.1 ? this.attente + dt : 0;
+    // (au stop : arrêtée à 2 m près ; elle freine fort au dernier moment, et s'arrêtait parfois 1,3 m avant : elle ne se
+    // rangeait jamais, et bloquait la file, le car de la ligne 12 compris)
+    this.attente = this.s >= stop - 2 && this.v < 0.1 ? this.attente + dt : 0;
     this.range = borne(this.range + (this.attente > 0.6 ? dt : -dt) * 0.55, 0, 1);
     const ess = this.mesh.userData.essieux;
     if (ess) { const r = (this.v + (this.range > 0 && this.range < 1 ? 1.4 : 0)) * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += r; }
@@ -275,7 +277,8 @@ export class Village {
       if (v.update(dt, c.obstacles, this.pos, this.voitures) && Math.hypot(v.x - c.ego.x, v.z - c.ego.z) < 50) klaxon(v);
       // en bas, au stop : elle remonte (une autre arrive du bourg) quand personne ne regarde
       // (pas sur qui entre dans la route du château : le départ libre)
-      if (v.attente > 5 && !this.vu(v.x, v.z) && Math.hypot(c.ego.x - v.C.X[0], c.ego.z - v.C.Z[0]) > 14) { v.s = 0; v.v = 4; v.attente = 0; v.range = 0; v.poser(); }
+      // (pas sous un car de la ligne 12 qui tourne là : autocar.js)
+      if (v.attente > 5 && !this.vu(v.x, v.z) && Math.hypot(c.ego.x - v.C.X[0], c.ego.z - v.C.Z[0]) > 14 && !c.obstacles.some(o => o && o.demiCar && Math.hypot(o.x - v.C.X[0], o.z - v.C.Z[0]) < 16)) { v.s = 0; v.v = 4; v.attente = 0; v.range = 0; v.poser(); }
       const co = v.conducteur;
       if (co) {
         const pres = (v.x - cam.x) ** 2 + (v.z - cam.z) ** 2 < 6400;

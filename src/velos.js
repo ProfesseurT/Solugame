@@ -1258,6 +1258,8 @@ export class Velos {
     }
     for (const v of E.voitures) for (let k = -1; k <= 1; k += 2) this.ajout(v.x + k * 1.1 * v.sens, v.z, 1.0, v.sens * v.v, 0, false, false, true, null, v);
     for (const v of E.autres) for (let k = -1; k <= 1; k += 2) this.ajout(v.x + k * 1.1 * v.ax, v.z + k * 1.1 * v.az, 1.0, v.ax * v.v, v.az * v.v, false, false, true, null, v);
+    // (les cars de la ligne 12, autocar.js : cinq cercles le long de leurs 12 m)
+    if (E.cars) for (const v of E.cars) if (v.x < 1e5) for (let k = -1; k <= 1; k += 0.5) this.ajout(v.x + k * v.dc * v.ax, v.z + k * v.dc * v.az, v.rc, v.ax * v.v, v.az * v.v, false, false, true, null, v);
     for (const p of E.passants) if (p.m.groupe.visible) this.ajout(p.pos.x, p.pos.z, 0.36, Math.sin(p.h) * p.v, Math.cos(p.h) * p.v, false, false, false, null, p);
     for (const c of this.liste) {
       if (!c.actif) continue;
@@ -1466,6 +1468,7 @@ export class Velos {
   voieLibre(e, c, E, face) {
     for (const v of E.voitures) if (!this.passeLoin(e, c, face, v.x, v.z, v.sens * v.v, 0)) return false;
     for (const v of E.autres) if (!this.passeLoin(e, c, face, v.x, v.z, v.ax * v.v, v.az * v.v)) return false;
+    if (E.cars) for (const v of E.cars) if (v.x < 1e5 && !this.passeLoin(e, c, face, v.x, v.z, v.ax * v.v, v.az * v.v)) return false; // (les cars de la ligne 12)
     const p = E.conduit;
     if (p && !this.passeLoin(e, c, face, p.pos.x, p.pos.z, Math.sin(p.h) * p.v, Math.cos(p.h) * p.v)) return false;
     return true;
@@ -1474,6 +1477,9 @@ export class Velos {
   // sens quand on tourne à gauche)
   passeLoin(e, c, face, x, z, vx, vz) {
     const rx = e.x - x, rz = e.z - z, d = Math.hypot(rx, rz), v = Math.hypot(vx, vz);
+    // (arrêté derrière nous : il attend que l'on passe ; une voiture du château, le car, au stop du bas de la route : chacun
+    // attendait l'autre)
+    if (v < 0.8 && (x - c.x) * c.ax + (z - c.z) * c.az < -1) return true;
     if (d < 7) return false;
     if (v < 0.8 || d > 60) return true;
     if (face && (vx * c.ax + vz * c.az) / v > -0.5) return true;
