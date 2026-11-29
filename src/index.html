@@ -582,7 +582,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-tri{grid-area:tri;align-self:center;width:28px;height:34px}.cs-tri svg{width:100%;height:100%}
 .cs-rech label{grid-area:tri;align-self:center;justify-self:end;font:400 15px/1 var(--vsf);color:#111;white-space:nowrap}
 .cs-rech i{grid-area:rech;align-self:center;height:30px;border:1px solid #b9bcbf;background:#fff}
-.cs-deja{grid-area:deja;min-height:0;display:flex;flex-direction:column;border:1px solid #c9c9c9;background:#fff}
+.cs-deja{grid-area:deja;min-height:0;display:flex;flex-direction:column;border:1px solid #c9c9c9;background:#f3f3f3}
 .cs-deja>b{flex:none;padding:9px 4px;background:#f09f18;color:#fff;text-align:center;font:700 12.5px/1.2 var(--vsf)}
 .cs-lignes{flex:1;min-height:30px;overflow:auto;margin:0;padding:4px;list-style:none;display:grid;align-content:start;gap:2px}
 .cs-lignes li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px;padding:3px 2px;border-bottom:1px solid #eee;font:400 12px/1.25 var(--vsf)}
@@ -635,7 +635,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-reg-corps{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:2.7%;row-gap:9px;padding:8px 3.4% 12px;
   grid-template-areas:"fact fact . . . . sortir" "mont mont mont mult voir . sortir" "mont mont mont cbt cbt . ." "pts pts pts pts pts pts pts" "modes modes modes modes modes modes modes" "modele modele modele banque banque . ." "a4 . fac . mail . avoir"}
 .cs-fact{grid-area:fact;display:grid;gap:4px;font:400 17px/1 var(--vsf)}
-.cs-fact b{width:max-content;min-width:60%;padding:5px 10px;border:1px solid #7d9fc4;border-radius:2px;background:#ebebed;font:700 15px/1.2 var(--vsf)}
+.cs-fact b{width:max-content;min-width:60%;padding:5px 10px;border:1px solid #7d9fc4;border-radius:2px;background:#ebebed;font:400 16px/1.2 var(--vsf)}
 .cs-montants{grid-area:mont;display:grid;gap:9px;align-content:start}
 .cs-montants label{display:grid;grid-template-columns:minmax(0,1fr) 54%;align-items:center;gap:8px;font:400 16px/1 var(--vsf)}
 .cs-montants label span{padding-left:14%}.cs-montants label.rouge{color:#c0392b}
@@ -647,12 +647,13 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-sortir svg{width:38px;height:38px}
 .cs-points{grid-area:pts;margin:0;padding-left:8%;font:400 17px/1.2 var(--vsf)}.cs-points span{margin-left:14px}
 .cs-modes{grid-area:modes;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:inherit}
-.cs-mode,.cs-tk{min-height:92px;display:grid;justify-items:center;align-content:center;gap:5px;padding:6px 3px;border:0;border-radius:8px;color:#fff;font:italic 700 13px/1.1 var(--vsf);text-align:center}
-.cs-mode{background:#1da078}.cs-mode svg,.cs-tk svg{width:42px;height:42px}
+.cs-mode,.cs-tk{min-height:92px;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 3px;border:0;border-radius:8px;color:#fff;font:italic 700 13px/1.1 var(--vsf);text-align:center}
+.cs-mode{background:#1da078}.cs-mode svg,.cs-tk svg{width:min(54%,56px);height:auto;aspect-ratio:1}
 .cs-mode.on{background:#117463;box-shadow:inset 0 0 0 3px #fff}
 .cs-modele,.cs-banque{position:relative;min-height:46px;display:flex;align-items:center;padding:0 22px 0 5px;background:#2e7193;color:#fff;font:400 19px/1 var(--vsf)}
 .cs-modele{grid-area:modele}.cs-banque{grid-area:banque;align-items:flex-start;padding-top:5px}.cs-banque small{font-size:13px}
 .cs-modele em,.cs-banque em{position:absolute;right:4px;top:6px;bottom:6px;width:12px;display:grid;place-items:center;background:#2484b1;font:normal 9px/1 Arial,sans-serif}
+.cs-tk.avoir svg{width:min(34%,40px)}
 .cs-tk{background:#306c91}.cs-tk.a4{grid-area:a4}.cs-tk.facturette{grid-area:fac;background:#316f93}.cs-tk.mail{grid-area:mail;background:#2780b6}.cs-tk.avoir{grid-area:avoir;background:#e1503b;font-size:12px}
 /* (la facture qui sort : la facturette, l'A4, le mail ; le bilan du service, après la dixième facture) */
 .cs-sortie{position:absolute;inset:28px 0 40px;z-index:3;display:grid;place-items:center;background:rgba(0,0,0,.3)}
@@ -696,7 +697,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .cs-reg-corps{row-gap:7px;padding-top:6px;padding-bottom:9px}
   .cs-fact{font-size:15px}.cs-montants{gap:6px}.cs-montants label{font-size:14.5px}.cs-montants b{padding:3px 8px;font-size:17px}.cs-montants b.grand{padding:7px 8px}
   .cs-multiple,.cs-voir{min-height:52px}.cs-sortir{max-width:68px}.cs-sortir svg{width:30px;height:30px}
-  .cs-points{font-size:15px}.cs-mode,.cs-tk{min-height:74px;font-size:12px}.cs-mode svg,.cs-tk svg{width:34px;height:34px}
+  .cs-points{font-size:15px}.cs-mode,.cs-tk{min-height:78px;font-size:12px}.cs-mode svg,.cs-tk svg{width:min(46%,42px)}
   .cs-modele,.cs-banque{min-height:38px;font-size:16px}
   .cs-grille{grid-auto-rows:minmax(74px,auto)}.cs-pave button{font-size:25px}
   .cs-valider,.cs-suivant{min-height:40px;font-size:17px}.cs-valider i,.cs-suivant i{font-size:28px}
@@ -761,7 +762,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .cs-sortir{max-width:58px}.cs-sortir svg{width:24px;height:24px}.cs-sortir{font-size:11px}
   .cs-points{padding:0;font-size:13px}
   .cs-modes{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  .cs-mode,.cs-tk{min-height:60px;padding:4px 2px;font-size:9.5px}.cs-mode svg,.cs-tk svg{width:26px;height:26px}.cs-tk.avoir{font-size:9px}
+  .cs-mode,.cs-tk{min-height:62px;padding:4px 2px;font-size:9.5px}.cs-mode svg,.cs-tk svg{width:30px}.cs-tk.avoir{font-size:9px}
   .cs-modele,.cs-banque{min-height:32px;font-size:13px}.cs-banque small{font-size:11px}
   .cs-bilan{padding:12px;gap:7px}.cs-bilan header b{font-size:19px}.cs-medaille{width:50px;height:50px}.cs-medaille i{font-size:25px}
   .cs-chiffres dd{font-size:15px}.cs-lecon,.cs-meilleur,.cs-viser{font-size:12px}

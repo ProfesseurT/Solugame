@@ -3403,6 +3403,8 @@ if (scenario === 'portesordi') {
     log.push([`le client au comptoir, au-dessus du portable (pas dans Vitisoft) : ${C.nom}, ce qu'il dit, sa fiche ; la consigne, la famille ROUGES mise en évidence`,
       JEU().includes(C.nom) && JEU().includes(C.dit) && !t.includes(C.nom) && !t.includes(C.dit) && !!document.querySelector('#pc-jeu .cs-consigne') && !document.querySelector('#pc-ecran .consigne') && GUIDE().join() === 'cs-famille:rouges']);
     log.push([`sa fiche client remonte au comptoir : « ${document.querySelector('#pc-jeu .cs-fiche')?.textContent} » ; l'affichette des remises à côté`, document.querySelector('#pc-jeu .cs-fiche')?.textContent === 'Client connu' && !!document.querySelector('#pc-jeu .cs-affichette')]);
+    CLIC('[data-a="cs-fenetre:fermer:sel"]');
+    log.push([`le jour J, la croix de la fenêtre ne ferme pas la caisse (« ${document.querySelector('.pc-toast').textContent} »)`, pc.ecran === 'caisse' && document.querySelector('.pc-toast').textContent.includes('Se lever')]);
     // suivre le guide jusqu'au produit choisi (capture), puis jusqu'au ticket
     CLIC('[data-a="cs-famille:rouges"]');
     log.push(['les produits de la famille, « Cuvée du Clos, rouge » mis en évidence', GUIDE().join() === 'cs-produit:closRouge' && !!Q('.cs-grille.produits')]);
@@ -3454,7 +3456,7 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="cs-mode:especes"]');
     log.push([`ESPECES sans prendre ses billets : refusé, le client le redit (« ${REDIT()} »), l'aide s'allume (les billets mis en évidence)`, !cs.mode && REDIT().includes('50') && GUIDE().join() === 'cs-billets' && P4.caisse.aides.especes === 1]);
     CLIC('[data-a="cs-billets"]');
-    log.push(['ses billets pris : le montant perçu (50,00 €), le rendu (11,00 €) ; ESPECES mis en évidence', Q('.cs-montants').textContent.includes('50,00') && Q('.cs-montants').textContent.includes('Rendu') && Q('.cs-montants').textContent.includes('11,00') && GUIDE().join() === 'cs-mode:especes']);
+    log.push(['ses billets pris : le montant perçu (50,00 €), restant du 0,00 € ; le rendu (11,00 €), au-dessus du portable ; ESPECES mis en évidence', Q('.cs-montants').textContent.includes('50,00') && Q('.cs-montants').textContent.includes('Restant du :0,00') && JEU().includes('Rendu : 11,00') && GUIDE().join() === 'cs-mode:especes']);
     return log;
   });
   await capture('po-caisse-especes');
@@ -3615,6 +3617,9 @@ if (scenario === 'portesordi') {
     log.push([`la feuille de dégustation du bar : ${f} (${P4.nBouteilles} bouteilles)`, P4.nBouteilles === 6 && P4.bouteillesDegust[0][0] === 'clos2025' && P4.bouteillesDegust[0][1] === 2 && P4.degustAFaire]);
     CLIC('[data-a="reduire"]');
     log.push(['le merci parti, la suite : l\'icône Caisse du bureau de l\'ordinateur mise en évidence ; le pense-bête dit la facture de dégustation', pc.aFaire()?.app === 'caisse' && !!Q('.pc-ico.conseil[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)')]);
+    CLIC('[data-a="lancer:caisse"]');
+    CLIC('[data-a="cs-fenetre:fermer:sel"]');
+    log.push(['le lendemain, la croix de la caisse ramène au bureau de l\'ordinateur ; l\'icône la rouvre', pc.ecran === 'bureau' && !!Q('.pc-icones') && document.querySelector('#pc-jeu').hidden]);
     CLIC('[data-a="lancer:caisse"]');
     const j = JEU();
     log.push(['la caisse s\'ouvre ; au-dessus du portable, la feuille de dégustation du bar (les six bouteilles) ; « Dégustation » mis en évidence', pc.ecran === 'caisse' && j.includes('Feuille de dégustation du bar') && j.includes('Le Clos 2025') && j.includes('Crémant du Clos') && GUIDE().join() === 'cs-degustation']);

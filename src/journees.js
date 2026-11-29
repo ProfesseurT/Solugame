@@ -57,6 +57,9 @@ export class Journees {
       const d = P.jourLivre ?? this.debut('portes');
       for (const c of JX.livraisons.clients) ajouter(d, 0, c, T.commande(c) + (c.id === 'chateau' ? JX.livraisons.flyersFait : ''), T.tags.commande);
     }
+    // le lendemain des portes ouvertes : la facture de dégustation, une fois faite (mission4.js : sortirDegustation)
+    const F = P && P.degust && P.degust.facture;
+    if (F) { const m = F.minutes || 0, X = JX.degust; ajouter(Math.floor(m / 1440), m % 1440, X, X.txt(P.numero(F.n), F.lignes.reduce((a, l) => a + l[1], 0)), X.tag); }
     L.sort((a, b) => b.jour - a.jour || b.h - a.h);
     return L;
   }

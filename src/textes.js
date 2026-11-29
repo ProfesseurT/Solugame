@@ -1900,6 +1900,8 @@ export const JOURNEES = {
         arrivee: salut => [{ qui: 'Hugues Ravenel', txt: `${salut} ! Le crémant de notre réception. Posez les cartons devant le châtelet, je signe le bon.` }] },
     ],
   },
+  // le lendemain des portes ouvertes, la facture de dégustation faite (Ma journée, « Fait »)
+  degust: { ini: 'DD', coul: '#8f3a65', nom: 'Dégustation au domaine', lieu: 'Le domaine', tag: 'Sortie', txt: (n, b) => `Facture ${n} : les ${b} bouteilles ouvertes au bar des portes ouvertes, sorties sur une seule facture` },
   notifs: { chateau: c => `${c.nom} : commande ${c.numero} signée en ligne, à livrer aujourd'hui.` },
   dialogues: {
     campagne: [{ qui: '', txt: 'Email, SMS, courrier, relances : la campagne est partie.' }],

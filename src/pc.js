@@ -46,12 +46,14 @@ const PREPA = ['message', 'ciblage', 'campagne', 'courrier', 'relances'];
 // les modes de paiement de la fenêtre Règlement, dans l'ordre des captures
 const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">${d}</svg>`;
 const MODES = [
-  ['especes', 'ESPECES', '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><text x="2.2" y="8.6" fill="#fff" stroke="none" font-size="8.6" font-weight="700" font-family="Arial,sans-serif">100</text><path d="M2 10.6h12M2 12.6h10"/><ellipse cx="17.5" cy="12" rx="4" ry="1.6" fill="#fff"/><ellipse cx="17.5" cy="15.2" rx="4" ry="1.6" fill="#fff"/><ellipse cx="17.5" cy="18.4" rx="4" ry="1.6" fill="#fff"/><ellipse cx="7.5" cy="18.6" rx="4" ry="1.6" fill="#fff"/></svg>'],
-  ['cheque', 'CHEQUE', S('<rect x="2" y="7" width="20" height="12" rx="1.5"/><path d="M5 15h7M5 11h4M14 15l6-9"/>')],
-  ['carte', 'CARTE', S('<rect x="2" y="5" width="20" height="14" rx="2" fill="#fff"/><path d="M2 10h20" stroke="#1aa38b" stroke-width="3"/>')],
-  ['sans', 'CARTE sans contact', S('<circle cx="6" cy="12" r="1.8" fill="#fff"/><path d="M10 7.5a6 6 0 0 1 0 9M14 5a10 10 0 0 1 0 14M18 3a13 13 0 0 1 0 18"/>')],
-  ['bons', 'Bons d\'Achats', S('<path d="M3 12l9-9h8v8l-9 9z" fill="#fff"/><circle cx="16" cy="8" r="1.6" stroke="#1aa38b"/>')],
-  ['virement', 'VIREMENT', S('<path d="M19 6c-6 0-11 3-11 11"/><path d="M4 14l4 5 4-5" fill="#fff"/>')],
+  // (les icônes de la capture : le billet de 100 et les pièces, le chèque et le stylo, la carte, le sans contact, le bon
+  // d'achat, la flèche du virement, l'étoile)
+  ['especes', 'ESPECES', '<svg viewBox="0 0 24 24" fill="#fff"><text x="1.6" y="9" font-size="9.4" font-weight="700" font-family="Arial,sans-serif">100</text><path d="M1.6 10.6h12.6v1.3H1.6zM1.6 13h10v1.3h-10z"/><ellipse cx="7" cy="18.9" rx="4.3" ry="1.7"/><ellipse cx="17.6" cy="12.4" rx="4.6" ry="1.8"/><ellipse cx="17.6" cy="15.6" rx="4.6" ry="1.8"/><ellipse cx="17.6" cy="18.8" rx="4.6" ry="1.8"/><path d="M13 12.4v6.4M22.2 12.4v6.4" stroke="#fff" stroke-width=".6"/></svg>'],
+  ['cheque', 'CHEQUE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="8" width="21" height="12" rx="1" fill="#fff"/><path d="M12 13h8M12 16h8M4 16h5" stroke="#1da078" stroke-width="1.3"/><path d="M3.2 12.6l8.4-8.4 2.3 2.3-8.4 8.4-3 .7z" fill="#fff" stroke="#1da078" stroke-width=".9"/></svg>'],
+  ['carte', 'CARTE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14.5" rx="1.2" fill="#fff"/><rect x="1.5" y="9" width="21" height="3.2" fill="#1da078"/></svg>'],
+  ['sans', 'CARTE sans contact', '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="6" cy="11" r="2.4" fill="#fff" stroke="none"/><path d="M11 6.2a7 7 0 0 1 0 9.6M15.4 3a11.5 11.5 0 0 1 0 16"/></svg>'],
+  ['bons', 'Bons d\'Achats', '<svg viewBox="0 0 24 24"><path d="M3 12.5L12.8 2.7h7.6v7.6L10.6 20.1z" fill="#fff"/><circle cx="16.4" cy="6.7" r="1.7" fill="#1da078"/><path d="M8.5 13.6l5.2-5.2M10.6 15.7l5.2-5.2" stroke="#1da078" stroke-width="1.4"/></svg>'],
+  ['virement', 'VIREMENT', '<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 5.5c-7.2-1.4-12.6 2.6-12.8 9.7H4.6l5.6 6.4 5.6-6.4h-3.6c.3-4.4 3.6-7.2 8.8-6.9z"/></svg>'],
   ['divers', 'DIVERS', '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.6 4.6 2 7.4-6.4-4.4-6.4 4.4 2-7.4L2 9h7z" fill="#fff"/></svg>'],
 ];
 
@@ -69,9 +71,9 @@ export class PC {
     // veut savoir quand on se lève (le portable sur le parvis : mission4.js)
     this.ecran = 'bureau'; this.caisse = new Caisse(this, MODES); this.brevo = new Brevo(this); this.statsVues = false; this.merciVu = false; this.surLever = null;
     // au-dessus du portable, ce qui est au jeu à la caisse (caisse.js : panneau) ; l'écran du portable prend la hauteur qui
-    // reste dessous (--pj : sa hauteur, relevée quand elle change, après la mise en page : pas de calcul forcé à chaque touche)
-    this.elJeu = $('pc-jeu');
-    if (this.elJeu && window.ResizeObserver) new ResizeObserver(() => this.el.style.setProperty('--pj', this.elJeu.offsetHeight + 'px')).observe(this.elJeu);
+    // reste dessous (--pj : sa hauteur ; hauteurJeu, relevée à chaque dessin de la caisse et quand la fenêtre change de taille)
+    this.elJeu = $('pc-jeu'); this.hJeu = -1;
+    if (this.elJeu && window.ResizeObserver) new ResizeObserver(() => { if (this.hauteurJeu() && this.ouvert && this.ecran === 'caisse') { this.dernierGuide = ''; this.montrerGuide(); } }).observe(this.elJeu);
     // un message de l'ordinateur (un refus, un envoi fait), par-dessus l'écran redessiné
     this.elToast = document.createElement('p'); this.elToast.className = 'pc-toast'; this.el.querySelector('.moniteur').appendChild(this.elToast);
     this.el.addEventListener('click', e => {
@@ -141,6 +143,13 @@ export class PC {
   // bureau de l'ordinateur (caisse.js : fenetre)
   ouvrirCaisse() { this.ecran = 'caisse'; this.caisse.clientVu = null; if (this.conseil === 'caisse') this.conseil = null; }
   fermerCaisse() { this.ecran = 'bureau'; this.afficher(); }
+  // la hauteur de ce qui est au jeu au-dessus du portable, si elle a changé (rend vrai) : l'écran du portable prend le reste
+  hauteurJeu() {
+    const h = this.elJeu && !this.elJeu.hidden ? this.elJeu.offsetHeight : 0;
+    if (h === this.hJeu) return false;
+    this.hJeu = h; this.el.style.setProperty('--pj', h + 'px');
+    return true;
+  }
   // un écran de l'appli app a changé (telephone.js : rafraichir ; le bulletin du labo, le réseau revenu) : redessiné s'il
   // est devant
   rafraichir(app) { if (this.ouvert && NAVIGATEUR.includes(this.fenetre) && this.ecrans[this.fenetre].startsWith(app)) this.afficher(); }
@@ -519,6 +528,7 @@ export class PC {
       $('pc-ecran').innerHTML = `<div class="pc-bureau pc-caisse">${R.ecran}
         <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches"><span class="pc-t on"><span class="ic vitisoft">${ICONES.vitisoft}</span><b>Vitisoft</b></span></div>${pied}</footer></div>`;
       if (this.elJeu) { this.elJeu.innerHTML = R.jeu; const j2 = this.elJeu.querySelector('.cs-jeu'); if (j2) j2.scrollTop = jh; }
+      this.hauteurJeu(); // (avant de faire défiler jusqu'à ce qu'il faut toucher : l'écran a sa hauteur)
       const e = this.el.querySelector('.cs-sel'); if (e) e.scrollTop = cs;
       const r = this.el.querySelector('.cs-reg-corps'); if (r) r.scrollTop = reg; // (la fenêtre Règlement, sur un petit écran)
       this.montrerGuide();

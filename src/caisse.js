@@ -344,18 +344,19 @@ export class Caisse {
       </div></div>`;
   }
 
-  // la fenêtre « Règlement » (la capture) : la facture validée, son numéro ; le net, le montant perçu, le restant dû (ou le
-  // rendu, en espèces) ; les sept modes ; A4, Facturette, Par mail ; l'avoir
+  // la fenêtre « Règlement » (la capture) : la facture validée, son numéro ; le net, le montant perçu, le restant dû ; les
+  // sept modes ; A4, Facturette, Par mail ; l'avoir
   fenReglement(K, gd) {
     const P4 = this.P4, net = this.net, esp = K.paiement === 'especes', percu = esp ? this.percu : this.mode ? net : 0;
-    const reste = arrondi(Math.max(0, net - percu)), rendu = arrondi(Math.max(0, percu - net));
+    const reste = arrondi(Math.max(0, net - percu)); // (le rendu, en espèces : au-dessus du portable, et sur la facturette)
     const points = K.degust || K.nouveau ? 0 : O.caisse.points[K.id] || 0;
-    const modes = this.modes.map(([id, t, svg]) => `<button class="cs-mode${this.mode === id ? ' on' : ''}${gd('cs-mode:' + id)}" data-a="cs-mode:${id}">${svg}<span>${t}</span></button>`).join('');
+    // (les libellés sur deux lignes, comme la capture : « CARTE / sans contact », « Bons / d'Achats »)
+    const modes = this.modes.map(([id, t, svg]) => `<button class="cs-mode${this.mode === id ? ' on' : ''}${gd('cs-mode:' + id)}" data-a="cs-mode:${id}">${svg}<span>${esc(t).replace('CARTE sans', 'CARTE<br>sans').replace('Bons d', 'Bons<br>d')}</span></button>`).join('');
     const T = (id, t) => `<button class="cs-tk ${id}${gd('cs-ticket:' + id)}" data-a="cs-ticket:${id}">${IC[id]}<span>${t}</span></button>`;
     return `<div class="vs-modal cs-modal"><section class="cs-reg">${titre('Règlement', 'reg')}<div class="cs-reg-corps">
       <label class="cs-fact">${esc(O.caisse.factureN)}<b>${esc(P4.numero(P4.caisse.tickets.length + 1))}</b></label>
       <div class="cs-montants"><label><span>Net à Payer :</span><b>${eur(net)}</b></label><label class="rouge"><span>Montant Perçu :</span><b class="grand">${eur(percu)}</b></label>
-        <label><span>${rendu ? 'Rendu :' : 'Restant du :'}</span><b>${eur(rendu || reste)}</b></label></div>
+        <label><span>Restant du :</span><b>${eur(reste)}</b></label></div>
       <button class="cs-multiple" data-a="cs-multiple">PAIEMENT MULTIPLE</button><button class="cs-voir" data-a="cs-voir">Voir / annuler<br>règlements</button>
       <label class="cs-cbt">N° Ticket CB :<i></i></label>
       <button class="cs-sortir" data-a="cs-sortir">${IC.croix}<span>Sortir</span></button>
