@@ -2003,7 +2003,9 @@ if (scenario === 'velos') {
     CL.jouer(); CL.step(120);
     // la caméra suit un cycliste (il est créé en approchant : le vélo, puis le cycliste)
     const suivre = (c, n, dx = 2.6, dy = 1.1) => { for (let k = 0; k < n; k++) { const s = Math.sin(c.h), co = Math.cos(c.h); CL.photo(c.x + co * dx, c.y + dy, c.z - s * dx, c.x, c.y + 0.8, c.z); CL.step(1); } };
-    const loinVoitures = () => { for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; };
+    // (les voitures au loin ; les cars de la ligne 12 aussi, partis, la ligne reprend dans deux minutes : autocar.js)
+    const loinCars = () => { for (const k of CL.quartier.cars) { if (k.etat !== 'absent') { k.rotFaite = k.rot; k.absent(); } k.attente = 120; } };
+    const loinVoitures = () => { for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; loinCars(); };
     // 1. ils roulent, sur leurs chemins
     const p0 = C.map(c => [c.x, c.z]);
     CL.step(600);
@@ -2034,7 +2036,7 @@ if (scenario === 'velos') {
     {
       const c = C[0], v = CL.voitures().find(w => w.sens > 0);
       // (rien en face pendant l'essai : celles qui vont vers l'ouest partent de derrière lui)
-      suivre(c, 10); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : c.x - 60;
+      suivre(c, 10); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : c.x - 60; loinCars();
       v.x = c.x - 40; v.z = v.zVoie; v.v = v.vmax; v.dep = 0; v.passe = null; v.suivi = 0;
       let gapMin = 1e9, ralenti = false, double = false, latMin = 1e9;
       for (let k = 0; k < 60 * 25 && !double; k++) {

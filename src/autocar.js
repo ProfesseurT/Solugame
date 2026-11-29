@@ -509,7 +509,11 @@ export class LigneCar {
   cedeOk(c) {
     const x0 = this.C.X[this.C.iCede];
     for (const v of c.voitures) { const ex = (x0 - v.x) * v.sens; if (ex > -9 && ex < 12 + v.v * 6) return false; }
-    for (const o of c.obstacles) { if (!o || o === this || o.x === undefined || o.x > 1e5) continue; if (o.z > 4 && o.z < 16 && Math.abs(o.x - x0) < (o.velo ? 34 : 18)) return false; }
+    // (un cycliste qui vient vers le carrefour, à moins de 30 m, ou qui y est ; le joueur, un véhicule, tout près)
+    for (const o of c.obstacles) {
+      if (!o || o === this || o.x === undefined || o.x > 1e5 || o.z < 4 || o.z > 16) continue;
+      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > -4 && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
+    }
     // (l'autre car qui arrive par la départementale : on l'attend, sauf s'il est déjà engagé dans son virage, devant nous)
     const m0 = this.C.morceaux.routeMontee[0];
     for (const o of c.cars) if (o !== this && o.etat !== 'absent' && o.z > 4 && o.z < 16 && Math.abs(o.x - x0) < 40 && !(o.s > m0 - 12 && o.s < m0 + 30)) return false;
