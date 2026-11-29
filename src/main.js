@@ -45,6 +45,7 @@ import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from '.
 import { Ecole } from './ecole.js';
 import { PortesOuvertes } from './mission4.js';
 import { Visiteurs } from './portes.js';
+import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
@@ -711,6 +712,8 @@ const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, et
    Marc qui sort du chai et prend la caisse, le temps qui saute à 10 h. Le décor (monde.js : decorPortes) n'est montré, et
    ses boîtes de collision posées, que pendant la mission (voirPortes, d'après l'état de mission4.js). */
 const D4 = monde.decorPortes, P4 = L.portesOuvertes;
+// les lumières de bal de la piste, la nuit de la soirée (piste.js ; la tache ronde des guirlandes allumées)
+const piste = new Piste({ scene, camera, lieux: L, carte: P4.lumieres.mesh.material.map });
 // le matériel du comité des fêtes, au sol sur la place (sa boîte de collision tant qu'il est là ; remorque.js)
 const matSol = materielSol();
 matSol.position.set(P4.materiel.x, relief.sol(P4.materiel.x, P4.materiel.z), P4.materiel.z); matSol.rotation.y = P4.materiel.h; matSol.visible = false;
@@ -2042,7 +2045,7 @@ function avantRendu(ego) {
   placerLumiere(ego.x, ego.z, camLibre ? 0 : ego.y);
   voirLoin();
   majTaches();
-  if (!isoles) monde.maj(camera.position.x, camera.position.z);
+  if (!isoles) { monde.maj(camera.position.x, camera.position.z); piste.maj(visiteurs, temps); }
   // dans le bureau, la pièce ne reçoit pas d'ombre portée : on ne recalcule pas la carte d'ombre
   const q = paliers.q;
   if (q.ombres && !jeu.dedans && ++nOmbre >= q.ombrePas) {
@@ -2478,6 +2481,7 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });

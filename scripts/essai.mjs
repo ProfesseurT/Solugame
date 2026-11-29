@@ -68,8 +68,9 @@
 //             dégustation, la fermeture
 //   soiree    la soirée des portes ouvertes : à table (de vraies places), les invités venus goûter (Gilles, Hugues Ravenel,
 //             Clémence), un verre servi à table, la carte de fin et le temps qui saute, le bal (guirlandes, danseurs, le
-//             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), la fermeture, les voitures
-//             qui repartent
+//             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), les lumières de la piste
+//             (éteintes l'après-midi, allumées le soir, qui suivent la musique, ce qu'elles coûtent ; éteintes à 21 h), la
+//             fermeture, les voitures qui repartent
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
 //   rejouercaisse la caisse des portes ouvertes rejouée seule, la mission 4 gagnée : « Rejouer la caisse » et le meilleur
@@ -3925,7 +3926,10 @@ if (scenario === 'soiree') {
   // amis, les enfants qui sautent), ceux qui regardent, plus de monde à table ; le joueur danse (« Danser ») et s'arrête en
   // marchant ; la partie s'enregistre ; 21 h : la fête finit, ils repartent, leurs voitures descendent l'allée phares
   // allumés, Marc rentre chez lui, l'objectif dit de rentrer dormir ; personne dans un mur ni sous un véhicule ; ce que ça
-  // coûte.
+  // coûte. Les lumières de la piste (piste.js ; Teddy, 29/11/2026 : « tu ajoutes des lumières de fête sur la piste de
+  // danse ») : leur matériel posé avec la sono (les pieds dans les collisions), éteintes et sans calcul l'après-midi ;
+  // allumées à la tombée de la nuit, les éclats de la boule sur les pavés et la façade, couleurs et mouvements qui suivent
+  // la musique ; un appel de dessin de plus, leur calcul, l'image avec et sans ; éteintes à 21 h, plus rien de calculé.
   await ev(() => {
     CL.jouer(); CL.step(30);
     CL.versMission4(); CL.step(60);
@@ -3988,6 +3992,10 @@ if (scenario === 'soiree') {
     // la reprise (« Continuer ») : le jour J, la dégustation ; la cour remplie, Marc à la caisse
     CL.jouer(); CL.step(60);
     log.push([`la partie reprise le jour J à 16 h, la dégustation : les portes ouvertes, Marc à la caisse, la cour remplie (${V.presents} visiteurs)`, Q.etape === 'degustation' && Q.ouvert && V.actif && V.marc && V.presents >= 10 && CL.monde.decorPortes.decor.visible]);
+    // les lumières de la piste : leur matériel posé avec la sono (les deux pieds arrêtent qui passe) ; éteintes l'après-midi,
+    // rien de calculé
+    { const PI = CL.piste, pieds = PI.R.pieds.filter(p => { const q = { x: p.x, z: p.z }; return col.resoudre(q, 0.1); }).length;
+      log.push([`l'après-midi, les lumières de la piste éteintes (allumées à ${PI.allumee}, ${PI.mesh.visible ? 'dessinées' : 'cachées'}, ${PI.nMaj} images calculées) ; leurs deux pieds posés avec la sono (${pieds} dans les collisions)`, PI.allumee === 0 && !PI.mesh.visible && PI.nMaj === 0 && pieds === 2]); }
     // (ce qui se dit, dans l'ordre)
     { const H = J.hud, d0 = H.dire.bind(H); window.DITS = []; H.dire = (l, f) => { for (const x of l) DITS.push((x.qui ? x.qui + ': ' : '') + x.txt); return d0(l, f); }; }
     // ceux qui avaient promis de venir goûter : à 16 h, Gilles et Hugues Ravenel sont déjà là (Clémence, en fin d'après-midi)
@@ -4008,6 +4016,9 @@ if (scenario === 'soiree') {
   await capture('soiree-invite-gilles');
   await ev(() => { const v = SO.assis()[0], s = v.siege; CL.photo(s.ax + Math.sin(s.h + 2.4) * 2.6, 1.6, s.az + Math.cos(s.h + 2.4) * 2.6, s.x, 0.75, s.z); CL.step(3); });
   await capture('soiree-table');
+  // (le matériel des lumières de la piste, posé avec la sono, éteint l'après-midi)
+  await ev(() => { CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(3); });
+  await capture('soiree-piste-jour');
   // un verre servi à table (un adulte assis), jamais à un enfant
   r = await ev(() => {
     const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes;
@@ -4062,6 +4073,8 @@ if (scenario === 'soiree') {
     SO.jouer(1);
     const dit = document.querySelector('#sous-titre').textContent;
     log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
+    const PI = CL.piste, k0 = PI.allumee;
+    log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
     const D = SO.danseurs(), dansent = D.filter(v => v.danse.s !== 4), couples = dansent.filter(v => v.danse.s === 3 && v.danse.d < 1.2), mains = D.filter(v => v.danse.s === 4), enf = dansent.filter(v => v.enfant);
     const Qp = P4.piste, surPiste = dansent.every(v => Math.abs(v.p.pos.x - Qp.x) < Qp.dx + 0.7 && Math.abs(v.p.pos.z - Qp.z) < Qp.dz + 0.7);
@@ -4069,6 +4082,18 @@ if (scenario === 'soiree') {
     const groupes = [...new Set(D.map(v => v.g))].map(g => `${g.bord ? 'regarde' : g.couple ? 'couple' : 'groupe'} ${g.membres.map(v => 'bpBcms'[v.danse.s] + (v.enfant ? '*' : '')).join('')}`).join(', ');
     log.push([`sur la piste : ${dansent.length} danseurs (${couples.length} en couple, les mains dans celles de l'autre ; ${enf.length} enfants), ${mains.length} qui regardent en tapant dans leurs mains (${groupes}) ; ${bougent} sur ${D.length} en mouvement d'une image à l'autre`, dansent.length >= 4 && surPiste && bougent >= Math.min(D.length, 4)]);
     log.push([`le soir, on danse et l'on reste à table : ${pl.n} assis, ${pl.ok} à une vraie place`, pl.n >= 2 && pl.ok === pl.n]);
+    // les lumières suivent la musique : face à la piste, ce que jouent les projecteurs, les derbys, la boule, à un temps au
+    // moins d'écart (la musique qu'on entend avance en temps réel : on joue en attendant)
+    {
+      CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(2);
+      const a = { c: [...PI.cPar], n: PI.nTps, rot: PI.rot, ang: PI.angle, b: V.battement, p: PI.pos.slice() }, nr = PI.reflets;
+      for (let i = 0; i < 240 && (i < 40 || PI.nTps === a.n); i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); } // (au moins un temps)
+      const dc = PI.cPar.reduce((s, v, i) => s + Math.abs(v - a.c[i]), 0), db = V.battement - a.b;
+      let bouge = 0; for (let i = 0; i < PI.pos.length; i++) bouge = Math.max(bouge, Math.abs(PI.pos[i] - a.p[i]));
+      log.push([`les lumières, pleinement allumées (${PI.allumee}), suivent la musique : ${db.toFixed(2)} temps joués, ${PI.nTps - a.n} temps comptés, les projecteurs qui changent (${dc.toFixed(2)}), les derbys qui tournent (${(PI.rot - a.rot).toFixed(2)} rad), la boule aussi (${(PI.angle - a.ang).toFixed(2)} rad) ; ${nr} éclats de la boule sur les pavés et la façade, qui bougent`,
+        PI.allumee === 1 && PI.mesh.visible && PI.nTps > a.n && dc > 0.02 && PI.rot !== a.rot && PI.angle > a.ang && nr >= 40 && bouge > 0.05]);
+      CL.photo();
+    }
     log.push(['personne dans un mur, personne sous un véhicule', SO.m === 0 && SO.so === 0]);
     log.push(['la partie s\'enregistre pendant la soirée', (() => { CL.SAUVE.fige = false; const P = CL.sauver(); CL.SAUVE.fige = true; return P && P.mission === 'portes' && P.etat.etape === 'soiree'; })()]);
     // ce que coûte une image le soir, dans la cour (la piste, les tables, les guirlandes allumées ; jeu : la part du
@@ -4077,6 +4102,17 @@ if (scenario === 'soiree') {
     const o = {}; for (const q of ['haut', 'faible']) { CL.palier(q); CL.step(30); CL.bench(30); o[q] = CL.bench(150) + ', jeu ' + CL.profil(120).jeu + ' ms'; }
     CL.palier('haut');
     log.push([`ce que coûte la soirée, au milieu de la cour (${V.presents} visiteurs, ${SO.danseurs().length} sur la piste, ${SO.assis().length} à table) : haut ${o.haut} ; faible ${o.faible}`, true]);
+    // ce que coûtent les lumières de la piste, face à elle : un appel de dessin (la même image, avec et sans) ; leur calcul ;
+    // l'image avec et sans (le monde vit entre les deux mesures)
+    {
+      CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(5);
+      const appels = () => { const inf = CL.renderer.info; inf.autoReset = false; inf.reset(); CL.renderer.render(CL.scene, CL.camera); inf.autoReset = true; return inf.render.calls; };
+      appels(); const a1 = appels(); PI.mesh.visible = false; const a0 = appels(); PI.mesh.visible = true; // (la première : la carte d'ombre)
+      const t0 = performance.now(); for (let i = 0; i < 300; i++) PI.maj(V, PI.t + 1 / 60); const tm = (performance.now() - t0) / 300;
+      const m = {}; for (const c of [false, true]) { PI.coupe = c; CL.step(120); CL.bench(20); m[c ? 'sans' : 'avec'] = CL.bench(120); }
+      PI.coupe = false; CL.step(120); CL.photo();
+      log.push([`ce que coûtent les lumières de la piste, face à elle (palier haut) : ${a1 - a0} appel de dessin de plus, leur calcul ${tm.toFixed(3)} ms par image ; avec : ${m.avec} ; éteintes : ${m.sans}`, a1 - a0 === 1 && PI.allumee === 1]);
+    }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -4097,6 +4133,14 @@ if (scenario === 'soiree') {
   for (const [msg, c] of r) ok(c, msg);
   await ev(() => { const p = CL.joueur.pos; CL.photo(p.x - 1.2, 1.6, p.z + 3.4, p.x, 1.0, p.z); CL.step(3); });
   await capture('soiree-joueur');
+  // les lumières de la piste (on a dansé : la balise de l'objectif n'y est plus) : face à elle, depuis la cour, au pied de
+  // la boule à facettes
+  await ev(() => { CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(3); });
+  await capture('soiree-lumieres');
+  await ev(() => { CL.photo(-86, 5, -40, -99.6, 1.0, -54.5); CL.step(3); });
+  await capture('soiree-lumieres-cour');
+  await ev(() => { CL.photo(-97.5, 1.6, -51.5, -99.8, 2.9, -54.8); CL.step(3); });
+  await capture('soiree-boule');
   r = await ev(() => {
     const log = [], J = CL.jeu, j = CL.joueur;
     CL.photo(); CL.ctrl.ky = -1; CL.step(30); CL.ctrl.ky = 0; CL.step(10);
@@ -4120,6 +4164,8 @@ if (scenario === 'soiree') {
     CL.teleporter(-91, -40, Math.PI); CL.step(5);
     J.minutes = Q.jourJ * 1440 + 20 * 60 + 59.6; CL.step(120);
     log.push([`21 h : la sono se tait, les invités repartent (${V.presents}) ; l'objectif : « ${SO.obj()} », la balise sur la maison`, !V.actif && Q.ferme && !V.soiree && SO.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
+    { const PI = CL.piste, n0 = PI.nMaj; CL.step(30);
+      log.push([`21 h : les lumières de la piste éteintes avec la musique (${PI.allumee}, ${PI.mesh.visible ? 'dessinées' : 'cachées'}), plus rien de calculé (${PI.nMaj - n0} images)`, PI.allumee === 0 && !PI.mesh.visible && PI.nMaj === n0]); }
     CL.photo(-84, 4, -10, -92, 0.5, -24);
     SO.smax = 0; SO.phares = false; SO.m = 0; SO.so = 0;
     for (let t = 0; t < 40 && !V.places.some(p => p.roule && p.roule.s > 6); t++) { SO.jouer(1); for (const p of V.places) if (p.roule && p.roule.s > 0) { SO.smax = Math.max(SO.smax, p.roule.s); if (p.m.userData.phares.groupe.visible) SO.phares = true; } }

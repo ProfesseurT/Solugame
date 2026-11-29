@@ -11,6 +11,7 @@ import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, VITRINES, PORTE_ATELIER, PORT
 import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
+import { materielPiste } from './piste.js';
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA } from './relief.js';
 
 export { SOLEIL };
@@ -4762,7 +4763,9 @@ void main() {
       }
       poserL(M, Q.x, Q.z, Q.h, PL);
     }
-    // la sono : la table et la table de mixage, deux enceintes sur pied, les câbles ; deux bottes de paille à côté
+    // la sono : la table et la table de mixage, deux enceintes sur pied, les câbles ; deux bottes de paille à côté ; les
+    // lumières de bal de la piste (piste.js : avec la sono, la boule à facettes et son pin spot avec les guirlandes)
+    const LUM = materielPiste(P);
     {
       cur = 'sono';
       const Q = P.sono, L = [B(0.9, 0.04, 0.5, FER, 0, 0.72, 0), B(0.46, 0.06, 0.32, '#2b2d33', 0, 0.77, 0)];
@@ -4780,6 +4783,9 @@ void main() {
         poserL([B(0.95, 0.45, 0.48, '#d9c27a', 0, 0.225, 0), B(0.97, 0.03, 0.5, '#c4aa62', 0, 0.12, 0), B(0.97, 0.03, 0.5, '#c4aa62', 0, 0.33, 0)], x, z, h);
         boite(x, z, 0.95, 0.48, h);
       }
+      // les lumières de bal de la piste (piste.js) : les deux pieds et leurs projecteurs, ceux de la façade, les câbles
+      D.push(...LUM.sono);
+      for (const [x, z, w, d] of LUM.boites) boite(x, z, w, d);
     }
     // la table de la caisse, contre la façade du chai : la nappe, un pan bordeaux côté clients (-z), le terminal de
     // paiement, l'imprimante des tickets, les sacs du domaine ; derrière, deux cartons de six
@@ -4824,6 +4830,7 @@ void main() {
         [[mA[0], 4.0, mA[1]], [-104.4, 4.1, -58.7], 0.55], [[mB[0], 4.0, mB[1]], [-95.6, 4.1, -58.7], 0.55], [[mA[0], 4.0, mA[1]], [mB[0], 4.0, mB[1]], 0.4],
         [[mA[0], 4.0, mA[1]], [-99.6, 4.1, -58.7], 0.5], [[mB[0], 4.0, mB[1]], [-99.6, 4.1, -58.7], 0.5],
       ]) guirlande(a, b, fl);
+      D.push(...LUM.guirlandes); // (la boule à facettes, pendue au croisement des deux guirlandes en croix ; son pin spot, sur mB)
     }
     for (const x of [-96.5, -84.5]) { D.push(C(0.06, 0.07, 4.1, 6, '#6b4a30', x, 2.05, -33.95)); boite(x, -33.95, 0.3, 0.3); } // (contre le muret)
     for (const [a, b, fl] of [
