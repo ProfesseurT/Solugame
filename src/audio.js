@@ -743,6 +743,16 @@ export const son = {
     if (!ctx || !actif || k < 0.05) return;
     bruit(ctx.currentTime, 0.035, 2600, 0.07 * k, 'bandpass');
   },
+  // le chariot élévateur de la mairie (fete.js, remorque.js Levage) : son moteur thermique au ralenti, qui monte quand il
+  // roule, et le sifflement de l'hydraulique quand les fourches montent ou descendent ; k de 0 à 1 selon la distance.
+  // Rejoué tous les quarts de seconde tant qu'il tourne (Teddy, 29/11/2026 : le chariot roulait sans bruit).
+  chariot(k, roule, leve) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    note(roule ? 47 : 36, t, 0.3, 'sawtooth', (0.03 + 0.015 * roule) * k, sfx, roule ? 420 : 260);
+    bruit(t, 0.3, roule ? 520 : 340, (0.018 + 0.012 * roule) * k, 'lowpass');
+    if (leve) note(610, t, 0.3, 'triangle', 0.009 * k, sfx, 1300);
+  },
   feu(k) {
     if (!ctx || !actif || k < 0.02) return;
     const t = ctx.currentTime;

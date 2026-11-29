@@ -768,6 +768,50 @@ export function descendre(p, ch, scene, cote = 1) {
   p.assis = false; p.poste = null; p.volant = undefined;
   p.placer(g.position.x + Math.cos(h) * cote, g.position.z - Math.sin(h) * cote, h + cote * Math.PI / 2);
 }
+// Monter sur le chariot et en descendre comme sur un vrai (Teddy, 29/11/2026 : l'agent municipal montait et descendait
+// d'un coup), étape par étape (gestes.js : G, les gestes de celui qui conduit). Monter : debout à côté, tourné vers lui, un
+// pied sur le marchepied, on se hisse sur le plancher, puis on se tourne et l'on s'assoit, les mains au volant à la fin ;
+// assis (asseoir) dès le début, dans le repère du chariot, la pose debout mêlée à la pose au volant (anim.js :
+// transition). Descendre : on se lève en se tournant vers son côté (cote : 1 la gauche, -1 la droite), on pose le pied sur
+// le marchepied, on descend à côté (descendre). Le chariot ne bouge pas pendant ce temps.
+const MARCHE = 0.42, BORD = 0.62; // (le marchepied : sa hauteur, sa distance au milieu du chariot)
+export function etapesMonterChariot(G, ch) {
+  const A = new THREE.Vector3(), M = new THREE.Vector3(), V = new THREE.Vector3();
+  let r0 = 0;
+  return [{
+    duree: 1.5,
+    debut: () => {
+      const p = G.j, g = ch.groupe;
+      g.updateMatrixWorld(true);
+      A.set(p.pos.x, g.position.y, p.pos.z); ch.caisse.worldToLocal(A);
+      r0 = angle(p.hv - g.rotation.y);
+      M.set((Math.sign(A.x) || 1) * BORD, MARCHE, ch.siege.z);
+      asseoir(p, ch); p.transition = 0; p.baisse = 0.25;
+      p.m.groupe.position.copy(A); p.m.groupe.rotation.set(0, r0, 0);
+    },
+    maj: (dt, t, u) => {
+      const p = G.j, m = p.m.groupe, k1 = lisse(borne(u / 0.5, 0, 1)), k2 = lisse(borne((u - 0.38) / 0.62, 0, 1));
+      V.copy(A).lerp(M, k1); V.y += Math.sin(Math.PI * k1) * 0.12; V.lerp(ch.siege, k2);
+      m.position.copy(V); m.rotation.set(0, r0 * (1 - k2), 0);
+      p.transition = k2;
+      p.sync(dt, t);
+    },
+  }];
+}
+export function etapesDescendreChariot(G, ch, scene, cote = 1) {
+  const D = new THREE.Vector3(cote, 0, 0), M = new THREE.Vector3(cote * BORD, MARCHE, ch.siege.z), V = new THREE.Vector3(), r1 = cote * Math.PI / 2;
+  return [{
+    duree: 1.3,
+    debut: () => { const p = G.j; p.transition = 1; p.baisse = 0.25; },
+    maj: (dt, t, u) => {
+      const p = G.j, m = p.m.groupe, k1 = lisse(borne(u / 0.6, 0, 1)), k2 = lisse(borne((u - 0.5) / 0.5, 0, 1));
+      V.copy(ch.siege).lerp(M, k1).lerp(D, k2); V.y += Math.sin(Math.PI * k2) * 0.1;
+      m.position.copy(V); m.rotation.set(0, r1 * k1, 0);
+      p.transition = 1 - k1;
+      p.sync(dt, t);
+    },
+  }, { action: () => { const p = G.j; descendre(p, ch, scene, cote); p.transition = null; p.baisse = undefined; } }];
+}
 
 /* ---------------------------------------------------------------- le déchargement
    Le chariot part de sa place, vient au flanc de la remorque dételée (le côté tourné vers le hangar), rabat sa ridelle,
@@ -789,6 +833,7 @@ class Manoeuvre {
     this.ch = ch; this.p = conducteur; this.vite = vite;
     this.x = P.x; this.z = P.z; this.h = P.h; this.y = 0.08; this.braq = 0; this.rotAv = 0; this.rotAr = 0;
     this.i = 0; this.T = 0; this.fini = false; this.fait = 0; this.duree = 1; this.etapes = [];
+    this.moteur = null; this.tSon = 0; // (le bruit du moteur, s'il y en a un : moteur(x, z, roule, leve), tous les quarts de seconde)
   }
   get avancement() { return this.fini ? 1 : Math.min(1, this.fait / this.duree); }
   // le chariot à sa pose (x, z, h), ses roues, son volant, ses fourches ; le conducteur avec lui
@@ -807,9 +852,10 @@ class Manoeuvre {
   }
   maj(dt, t) {
     if (this.fini) return;
-    dt *= this.vite;
     const e = this.etapes[this.i];
     if (!e) { this.fin(); return; }
+    if (this.moteur && (this.tSon -= dt) <= 0) { this.tSon = 0.25; this.moteur(this.x, this.z, e.t === 'route' ? 1 : 0, e.t === 'fourches' ? 1 : 0); }
+    dt *= this.vite;
     this.T += dt;
     const u = e.duree ? Math.min(1, this.T / e.duree) : 1;
     if (e.t === 'route') this.rouler(e, u, dt);
@@ -1028,10 +1074,11 @@ export function poseLevage(att, S, sens, col, garde = []) {
 }
 export class Levage extends Manoeuvre {
   // ch : chariot() ; att : la remorque, attelée ; G : poseLevage(...) (ok) ; porte, auSol : la charge sur les fourches, au
-  // sol (charges()) ; conducteur : un Pieton assis au volant (asseoir) ; col ; vite ; son(nom) : un bruit
-  constructor({ ch, att, G, porte, auSol, conducteur = null, col, vite = 1, son = null }) {
+  // sol (charges()) ; conducteur : un Pieton assis au volant (asseoir) ; col ; vite ; son(nom) : un bruit ; moteur(x, z,
+  // roule, leve) : le bruit du moteur (Manoeuvre)
+  constructor({ ch, att, G, porte, auSol, conducteur = null, col, vite = 1, son = null, moteur = null }) {
     super(ch, G.garage, conducteur, vite);
-    this.att = att; this.G = G; this.porte = porte; this.auSol = auSol; this.col = col; this.son = son; this.rel = 0;
+    this.att = att; this.G = G; this.porte = porte; this.auSol = auSol; this.col = col; this.son = son; this.rel = 0; this.moteur = moteur;
     if (porte.parent !== ch.tablier) ch.tablier.add(porte);
     porte.position.set(0, -PAL.patin, LEV.CP - 1.08); porte.rotation.set(0, 0, 0); porte.visible = false;
     const S = G.S, E = this.etapes, sens = G.sens;

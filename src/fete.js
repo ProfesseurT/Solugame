@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { MAT, B, C, fusion, geoPlages, Plages, compacter } from './modeles.js';
 import { pileCaisses } from './parvis.js';
-import { MATERIEL, pieceSeule, voirPiece, surRemorque, chariot, charges, placerChariot, voirChariot, placeChariotMairie, poseLevage, Levage, poserAuSol, oterDuSol, etapesRidelle, asseoir, descendre } from './remorque.js';
+import { MATERIEL, pieceSeule, voirPiece, surRemorque, chariot, charges, placerChariot, voirChariot, placeChariotMairie, poseLevage, Levage, poserAuSol, oterDuSol, etapesRidelle, asseoir, etapesMonterChariot, etapesDescendreChariot } from './remorque.js';
 import { sol } from './relief.js';
 import { PORTES_MISSION as PM } from './textes.js';
 
@@ -444,7 +444,7 @@ export class Fete {
     return poseLevage(this.c.att, this.P4.materiel, sens, this.c.col, [cm.ch.boite, cm.auSol.userData.boite]);
   }
   // L'agent municipal (a : son entrée de gens4) charge la palette (sens 1) ou la reprend (sens -1) : il va rabattre la
-  // ridelle, monte sur le chariot, fait le voyage, en descend, relève la ridelle, revient à sa place et fait signe ; le
+  // ridelle, monte sur le chariot (par le marchepied), fait le voyage, en descend, relève la ridelle, revient à sa place et fait signe ; le
   // joueur reste au volant. fin : tout est fait. Rend les poses du voyage (main.js : la caméra cadre la palette et la
   // remorque)
   levage(a, sens, fin) {
@@ -457,12 +457,14 @@ export class Fete {
     const vers = q => () => Math.atan2(q.x - a.p.pos.x, q.z - a.p.pos.z);
     a.etat = 'range'; G.g = null; a.p.salut = false; a.p.regard = null; a.p.porte = null;
     this.agentVite = 0.7; this.apresMairie = true;
-    G.lancer([...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, true), ...G.allerA(() => via, vers(siege)), ...G.allerA(() => siege, () => gar.h - sr * Math.PI / 2)], () => {
-      asseoir(a.p, cm.ch); a.etat = 'pilote';
-      this.lev = new Levage({ ch: cm.ch, att, G: L, porte: cm.porte, auSol: cm.auSol, conducteur: a.p, col: this.c.col, vite: 1.5, son: n => son(this.c, n) });
+    // (le moteur du chariot : plus fort de près, audio.js chariot)
+    const moteur = (x, z, roule, leve) => { const cam = this.c.camera.position, k = Math.max(0, 1 - Math.hypot(x - cam.x, z - cam.z) / 45); this.c.son?.chariot(k * k, roule, leve); };
+    G.lancer([...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, true), ...G.allerA(() => via, vers(siege)), ...G.allerA(() => siege, () => gar.h - sr * Math.PI / 2), ...etapesMonterChariot(G, cm.ch)], () => {
+      asseoir(a.p, cm.ch); a.p.baisse = undefined; a.etat = 'pilote';
+      this.lev = new Levage({ ch: cm.ch, att, G: L, porte: cm.porte, auSol: cm.auSol, conducteur: a.p, col: this.c.col, vite: 1.5, son: n => son(this.c, n), moteur });
       this.lev.fini$ = () => {
-        descendre(a.p, cm.ch, this.c.scene, sr); a.etat = 'range';
-        G.lancer([...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, false), ...G.allerA(() => A, () => A.h),
+        a.etat = 'range';
+        G.lancer([...etapesDescendreChariot(G, cm.ch, this.c.scene, sr), ...G.allerA(() => via, vers(R)), ...etapesRidelle(G, att, L.cote, zR, false), ...G.allerA(() => A, () => A.h),
           { action: () => a.p.saluer?.() }, { duree: 0.8, maj: (dt, t) => G.immobile(dt, t) }],
         () => { this.agentVite = 0; a.etat = 'dehors'; a.l = { x: a.p.pos.x, z: a.p.pos.z, h: a.p.h }; a.t = 0; fin(); });
       };
