@@ -379,7 +379,7 @@ function remplage(at, b, d0, d1, col) {
    Fondu dans le décor (monde.js : bati) : X, ce qui porte son ombre ; D, les détails fins (crochets, fleurons, petits
    ornements : dessinés de près seulement) ; DG, les ornements moyens (gargouilles, statues du portail). */
 function dehors(K) {
-  const at = new Atelier(), X = [], D = [], DG = [];
+  const at = new Atelier(), atD = new Atelier(), X = [], D = [], DG = []; // (atD : les moulures et les remplages, détails fins)
   const roof = (a, b, c, d, ext, col = ARD) => at.quad(a, b, c, d, col, undefined, ext);
 
   /* -- les murs des bas-côtés, leur socle, leurs fenêtres, leur corniche */
@@ -404,14 +404,14 @@ function dehors(K) {
     if (!t.rond) {
       const P = contour(t, 0.2).slice(1, -1);
       const P2 = [[P[0][0] - 0.25, P[0][1]], ...P, [P[P.length - 1][0] + 0.25, P[P.length - 1][1]]];
-      ruban(at, F, P2, 0, 0.12, 0, 0.11, TU, undefined, [t.c, t.yk]);
+      ruban(atD, F, P2, 0, 0.12, 0, 0.11, TU, undefined, [t.c, t.yk]);
     } else {
       const P = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; P.push([t.c + Math.cos(a) * (t.a + 0.2), t.yk + Math.sin(a) * (t.a + 0.2)]); }
-      ruban(at, F, P, 0, 0.18, 0, 0.12, TU, undefined, [t.c, t.yk]);
+      ruban(atD, F, P, 0, 0.18, 0, 0.12, TU, undefined, [t.c, t.yk]);
     }
     const G = contour(t, 0).map(([u, y]) => fp(F, u, y, -b.vit));
     polygone(at, G, VIT, undefined, fv(F, 0, 0, 1));
-    remplage(at, b, -b.vit + 0.09, -b.vit - 0.05, TU);
+    remplage(atD, b, -b.vit + 0.09, -b.vit - 0.05, TU);
   }
 
   /* -- les contreforts des bas-côtés, leurs culées, leurs pinacles et les arcs-boutants de la nef */
@@ -745,7 +745,7 @@ function dehors(K) {
   X.push(B(0.16, 0.8, 2 * VB1, GR3, XT0 - 0.5, 0.4, ZC), B(0.16, 0.8, 2 * VB1, GR3, XT1 + 0.5, 0.4, ZC));
 
   X.push(...at.geos());
-  return { X, D, DG };
+  return { X, D, DG, DA: atD.geos() };
 }
 
 /* ------------------------------------------------------------------ le parvis
@@ -988,7 +988,8 @@ function dedans(K) {
 
   /* -- les sols : le dallage de la nef et des bas-côtés, le transept ; la croisée et son estrade ; le chœur en damier noir et
      blanc, trois degrés ; le sanctuaire, deux degrés ; la prédelle du maître-autel. Tous des sols (relief.js : dalle). */
-  const sol = (x0, z0, x1, z1, y, col = COUL.dalle) => { I.push(B(x1 - x0, 0.06, z1 - z0, col, (x0 + x1) / 2, y - 0.03, (z0 + z1) / 2)); dalleS(x0, z0, x1, z1, y); };
+  // (un sol surélevé est un bloc plein jusqu'au dallage : ses contremarches se voient)
+  const sol = (x0, z0, x1, z1, y, col = COUL.dalle) => { const h = Math.max(0.06, y - Y0 + 0.06); I.push(B(x1 - x0, h, z1 - z0, col, (x0 + x1) / 2, y - h / 2, (z0 + z1) / 2)); dalleS(x0, z0, x1, z1, y); };
   sol(TX0 + TEP - 0.05, ZC - 3.4, TX1, ZC + 3.4, Y0);
   sol(XF + 0.45, ZC - VA0, XT1, ZC + VA0, Y0);
   sol(XT0 + 0.45, ZC - VB0, XT1 - 0.45, ZC - VA0, Y0); sol(XT0 + 0.45, ZC + VA0, XT1 - 0.45, ZC + VB0, Y0);
@@ -1002,6 +1003,7 @@ function dedans(K) {
     I.push(B(0.5, 0.05, z1 - z, n % 2 ? '#2f3034' : '#e2dccd', x + 0.25, NIV.choeur - 0.025, (z + z1) / 2));
   }
   dalleS(XT1 + 0.3, ZC - VNI, XCH - 0.6, ZC + VNI, NIV.choeur);
+  I.push(B(XCH - XT1 - 0.9, NIV.choeur - Y0 + 0.03, 2 * VNI + 0.02, '#e2dccd', (XT1 + 0.3 + XCH - 0.6) / 2, (NIV.choeur + Y0) / 2 - 0.04, ZC)); // (le bloc du chœur, sous le damier)
   for (let k = 0; k < 2; k++) sol(XCH - 0.6 + k * 0.3, ZC - VNI, XCH + 0.1, ZC + VNI, NIV.choeur + 0.15 * (k + 1), '#e2dccd');
   // le sanctuaire : le sol du chevet (un éventail de dalles), la bordure de marbre rouge
   {
@@ -1965,7 +1967,9 @@ export function construireEglise(K) {
   const { bati, contact, plan, col, plusTard, scene, sansHerbe } = K;
   const E = dehors(K), Pv = parvis(K);
   bati.push(...E.X, ...Pv.X);
-  bati.push(...fin([...E.D, ...Pv.D], 0.14), ...fin(E.DG, 0.3));
+  bati.push(...fin([...E.D, ...Pv.D], 0.1), ...fin(E.DG, 0.24), ...fin(E.DA, 0.12));
+  const nt = L => L.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
+  const stats = { dehors: nt(E.X) + nt(Pv.X), details: nt(E.D) + nt(Pv.D) + nt(E.DA), ornements: nt(E.DG) };
   // la porte : le vantail du sud, sur ses gonds (côté sud), qui s'ouvre vers dedans (gestes.js : passer)
   const porte = new THREE.Group(), vantail = new THREE.Group();
   {
@@ -2034,14 +2038,14 @@ export function construireEglise(K) {
   const V = vitraux(tex), feux = flammes(D2.F3);
   const interieur = new THREE.Group(); interieur.name = 'intérieur de l\'église'; interieur.visible = false;
   const mI = new THREE.Mesh(indexer(fusion([...D.I, ...D.at.geos()]), true), MAT);
-  mI.receiveShadow = true; mI.castShadow = false; mI.name = 'église (dedans)';
+  mI.receiveShadow = true; mI.castShadow = false; mI.name = 'église (dedans)'; stats.dedans = mI.geometry.index.count / 3;
   const mP = new THREE.Mesh(fusion(D.PG), new THREE.MeshLambertMaterial({ map: tex })); mP.name = 'église (tableaux)';
   interieur.add(mI, mP, V.verre, V.flaques, V.rais, V.poussiere, feux);
   for (const o of interieur.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
   scene.add(interieur);
   // l'éclairage du dedans (modeles.js : definirInterieur) : le soleil coupé, une pénombre, les lampes de chaque volume
   {
-    const LA = D2.LAMPES, o = { couleur: [1.0, 0.78, 0.52], fond: [0.27, 0.27, 0.31], force: 1.25, portee: 0.035, relief: true };
+    const LA = D2.LAMPES, o = { couleur: [1.0, 0.78, 0.52], fond: [0.24, 0.24, 0.285], force: 1.2, portee: 0.035, relief: true };
     const poly = (cx, cz, n, a0, da, ap, xMin, yMax) => {
       const t = []; for (let k = 0; k < n; k++) { const a = (a0 + da * k) * Math.PI / 180; t.push(`dot( cl_pm.xz - vec2( ${cx.toFixed(2)}, ${cz.toFixed(2)} ), vec2( ${Math.cos(a).toFixed(4)}, ${Math.sin(a).toFixed(4)} ) ) - ${ap.toFixed(3)}`); }
       t.push(`${xMin.toFixed(2)} - cl_pm.x`, `cl_pm.y - ${yMax.toFixed(2)}`);
@@ -2067,20 +2071,20 @@ export function construireEglise(K) {
   {
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
     const c = cv.getContext('2d'), img = c.createImageData(64, 128);
-    for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 64, v = (y + 0.5) / 128, a = Math.pow(v, 1.6) * Math.pow(Math.sin(Math.PI * u), 0.7), i = (y * 64 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * a; img.data[i + 3] = 255; }
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 64, v = (y + 0.5) / 128, a = (0.25 + 0.75 * Math.pow(v, 1.3)) * Math.pow(Math.sin(Math.PI * u), 0.7), i = (y * 64 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * a; img.data[i + 3] = 255; }
     c.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     const G = [];
-    const voile = (x, z, w, h, y0, ry) => G.push(new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y0 + h / 2, z));
-    voile(TX0 - 0.16, ZC, 2 * TD + 1.8, 36, 0.2, -Math.PI / 2); voile(TXP - 0.14, ZC, 6.8, 14, 0.1, -Math.PI / 2);
-    for (const s of [-1, 1]) voile(XF - 0.6, ZC + s * 7.6, 5.4, 13, 0.1, -Math.PI / 2);
-    voile(XTC, ZC + TD + 0.16, TX1 - TX0 + 1.0, 30, 0.2, 0);
-    facade = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: t, color: '#ffd9a6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, side: THREE.DoubleSide }));
+    const voile = (x, z, w, h, y0, ry, k) => { const g = new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y0 + h / 2, z), n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(k), 3)); G.push(g); };
+    voile(TX0 - 0.16, ZC, 2 * TD + 1.8, 40, 0.2, -Math.PI / 2, 1.0); voile(TXP - 0.14, ZC, 6.8, 14, 0.1, -Math.PI / 2, 0.45);
+    for (const s of [-1, 1]) voile(XF - 0.6, ZC + s * 7.6, 5.4, 13, 0.1, -Math.PI / 2, 0.6);
+    voile(XTC, ZC + TD + 0.16, TX1 - TX0 + 1.0, 34, 0.2, 0, 0.7);
+    facade = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: t, color: '#ffd9a6', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, side: THREE.DoubleSide }));
     facade.visible = false; facade.renderOrder = 4; facade.name = 'façade éclairée'; facade.matrixAutoUpdate = false; scene.add(facade);
   }
 
   return {
-    porte: vantail, aiguilles: aig, interieur, verre: V.verre, flaques: V.flaques, rais: V.rais, poussiere: V.poussiere, U: V.U, flammes: feux, facade, tex,
+    porte: vantail, aiguilles: aig, interieur, stats, verre: V.verre, flaques: V.flaques, rais: V.rais, poussiere: V.poussiere, U: V.U, flammes: feux, facade, tex,
     get colPorte() { return colPorte; },
     lieux: {
       // devant la porte (sur le palier des marches), le seuil, dedans ; le cap pour entrer (vers l'est) ; le vantail
@@ -2388,9 +2392,11 @@ export class Eglise {
     { const jr = jourDe(m); if (jr !== this.jourL) { this.jourL = jr; this.L.lumignons.forEach((i, k) => { this.aOn.array[i] = R_LUMIGNONS[(k + jr * 5) % 24]; }); this.aOn.needsUpdate = true; this.avent(jr); } }
     const vu = J.dedans === 'eglise' || Math.abs(E.porte.rotation.y) > 0.01;
     if (vu !== this.vu || (vu && (this.tV = (this.tV || 0) + dt) > 0.5)) { this.vu = vu; this.tV = 0; this.voir(); }
-    // ceux qui y viennent : créés en approchant (à moins de 80 m), leurs heures
-    const ego = J.auVolant ? J.tr.pos : J.joueur.pos, dE = Math.hypot(ego.x - 140, ego.z - ZC);
-    if (this.n < GENS.length && dE < 80) this.creer(false);
+    // ceux qui y viennent : leurs heures
+    const ego = J.auVolant ? J.tr.pos : J.joueur.pos, dE = Math.hypot(ego.x - 140, ego.z - ZC); // (l'orgue s'entend dehors à moins de 45 m)
+    // (créés en approchant de la porte, à pied ou non, à moins de 45 m ; pas depuis un autre intérieur : chez Solumatic, à 60 m,
+    // ils changeaient la scène retirée)
+    if (this.n < GENS.length && (!J.dedans || this.dedans) && Math.hypot(ego.x - L.dehors.x, ego.z - L.dehors.z) < 45) this.creer(false);
     if ((this.tH -= dt) <= 0) { this.tH = 0.5; this.horaires(); }
     this.orgue = this.gens.some(g => g.id === 'organiste' && g.mode === 'orgue');
     if (this.dedans) {

@@ -2531,6 +2531,7 @@ const PLANS = [
   { nom: 'Le domaine', duree: 9, heros: [-92, -56, -0.93], de: [-96.1, 1.65, -53.1], a: [-95.3, 1.5, -53.7], vise: [-92, 1.2, -56], decale: 0.3, decaleV: 0.16 },
   { nom: 'Les Perrières', duree: 8, de: [-152, 9, -104], a: [-141, 7.5, -93], vise: [-95, 2, -52], viseA: [-92, 2, -54], decale: 0.2 },
   { nom: 'Le bourg', duree: 8, de: [80.5, 5.4, -30], a: [85, 4.3, -33.8], vise: [95, 1.6, -46], decale: 0.25 },
+  { nom: 'L\'église Saint-Vincent', duree: 9, de: [97, 1.8, -40], a: [101, 2.0, -44.5], vise: [117, 8, -52], viseA: [118, 30, -52], decale: 0.24 }, // (eglise.js : le regard monte le long de la tour)
   { nom: 'Les Grands Champs', duree: 8, de: [-71, 5.2, 172], a: [-63, 5.8, 165], vise: [-36, 6.5, 147], decale: 0.2 },
   { nom: 'Le château', duree: 9, de: [-224, 44, -233], a: [-236, 43, -245], vise: [-280, 38, -287], decale: 0.15 },
 ];

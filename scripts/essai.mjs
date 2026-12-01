@@ -2170,6 +2170,127 @@ if (scenario === 'conduite') {
   for (const [msg, c] of r) ok(c, msg);
 }
 
+if (scenario === 'eglise') {
+  // L'église Saint-Vincent (eglise.js ; Teddy, 01/12/2026 : « une eglise de Loire atlantique majestueuse et authentique ») :
+  // vue de la place, de loin et de près, de jour, à l'heure dorée, la nuit (la façade éclairée) ; rien ne gêne les passants,
+  // les cyclistes, la conduite assistée autour de la place ; fermée la nuit (on le dit) ; entrer (l'extérieur retiré, la
+  // caméra sous les voûtes), marcher dans la nef, regarder le chœur, l'orgue, les vitraux, la crèche ; ceux qui y viennent
+  // (l'organiste à sa console, qui joue, la sacristine, un fidèle) ; allumer un lumignon, s'asseoir, se lever ; la
+  // fermeture (la sacristine nous raccompagne) ; ressortir (tout revient) ; le coût ; des captures.
+  const vue = async (nom, h, cam, j) => { await ev((h, cam, j) => { const J = CL.jeu; J.minutes = Math.floor(J.minutes / 1440) * 1440 + h; if (j) CL.teleporter(...j); CL.step(50); CL.photo(...cam); CL.step(2); }, h, cam, j); await capture(nom); };
+  await ev(() => { CL.jouer(); CL.step(60); });
+  await vue('place-jour', 660, [86, 1.8, -46, 140, 26, -52], [88, -47, 1.57]);
+  await vue('loin-sud', 660, [172, 9, 34, 140, 30, -52], [175, 22, 0]);
+  await vue('loin-domaine', 660, [-70, 8, -20, 120, 40, -52], [-72, -22, 1.57]);
+  await vue('sud-est', 660, [196, 3, -12, 150, 20, -52], [194, -14, 0]);
+  await vue('portail', 660, [109.5, 1.7, -50.2, 117, 5.2, -52], [111, -51, 1.57]);
+  await vue('doree', 975, [84, 2.2, -38, 140, 26, -52], [88, -47, 1.57]);
+  await vue('nuit', 1290, [84, 2.2, -38, 140, 26, -52], [88, -47, 1.57]);
+  await ev(() => CL.photo());
+  const r = await ev(async () => {
+    const J = CL.jeu, E = CL.eglise, L = J.lieux.eglise, log = [], jour = Math.floor(J.minutes / 1440);
+    const heure = h => { J.minutes = jour * 1440 + h; CL.step(40); };
+    const boites = CL.col.boites.filter(b => !b.fantome && b.x0 > 111 && b.x1 < 185 && b.z0 > -72 && b.z1 < -33);
+    const dansEglise = (x, z, m = 0) => boites.some(b => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m);
+    // le réseau des routes (la conduite assistée) ne passe pas à moins de 3 m de l'église
+    const seg = (P, f) => { for (let i = 1; i < P.length; i++) for (let k = 0; k <= 20; k++) { const x = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / 20, z = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / 20; if (f(x, z)) return true; } return false; };
+    log.push(['le réseau des routes (la conduite assistée) passe loin de l\'église', !J.lieux.reseau.some(l => seg(Array.isArray(l) ? l : l.points, (x, z) => dansEglise(x, z, 3)))]);
+    // les passants de la place, les cyclistes, les enfants de l'école : deux minutes à 11 h, jamais dans l'église, et ils bougent
+    heure(660);
+    const P0 = CL.passants().map(p => [p.pos.x, p.pos.z]);
+    let dedansP = 0, dedansC = 0, dedansE = 0;
+    for (let k = 0; k < 120; k++) {
+      CL.step(60);
+      for (const p of CL.passants()) if (dansEglise(p.pos.x, p.pos.z)) dedansP++;
+      for (const c of CL.velos.cyclistes) if (c.actif && dansEglise(c.x, c.z)) dedansC++;
+      for (const g of CL.ecole.gens || []) if (g.p && g.p.m.groupe.visible && dansEglise(g.p.pos.x, g.p.pos.z)) dedansE++;
+    }
+    const bouges = CL.passants().filter((p, i) => Math.hypot(p.pos.x - P0[i][0], p.pos.z - P0[i][1]) > 1).length;
+    log.push([`deux minutes à 11 h : aucun passant, cycliste ni enfant de l'école dans l'église (${dedansP}, ${dedansC}, ${dedansE}) ; ${bouges} passants sur ${P0.length} ont bougé`, dedansP + dedansC + dedansE === 0 && bouges >= P0.length / 2]);
+    // fermée la nuit : devant la porte, à 21 h, on ne rentre pas, on le dit
+    heure(21 * 60);
+    CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10);
+    const etqF = E.etq.entrer.el.textContent;
+    CL.agir(); CL.finirGeste(); CL.step(20);
+    log.push([`à 21 h, l'église est fermée : « ${etqF} », on ne rentre pas, la phrase le dit`, !J.dedans && etqF.includes('fermée') && document.querySelector('#sous-titre').textContent.includes('fermée')]);
+    // le jour, on entre : la porte, le fondu, l'extérieur retiré de la scène, la caméra sous les voûtes
+    heure(10 * 60 + 30);
+    const nScene = CL.scene.children.length;
+    CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10);
+    const etqE = !E.etq.entrer.el.hidden && E.etq.entrer.el.textContent;
+    CL.agir(); CL.finirGeste(2000); CL.step(60);
+    log.push([`à 10 h 30, « ${etqE} » : on entre ; l'extérieur retiré de la scène (${nScene} -> ${CL.scene.children.length} objets), le dedans dessiné`, J.dedans === 'eglise' && !!CL.isoles && CL.scene.children.length < nScene / 3 && CL.monde.eglise.interieur.visible]);
+    // l'organiste à la tribune (un mardi à 10 h 30), la sacristine, l'orgue qui joue
+    const et = E.etats(), org = et.find(g => g.id === 'organiste'), sac = et.find(g => g.id === 'sacristine');
+    log.push([`l'organiste à sa console (${org.mode}), la sacristine dans le chœur (${sac.mode}), l'orgue joue`, org.mode === 'orgue' && org.visible && sac.visible && sac.mode !== 'cache' && E.orgue]);
+    // marcher dans la nef, au clavier, jusqu'au milieu : on avance, aucun pilier ni banc traversé
+    CL.teleporter(122.5, -52, Math.PI / 2); CL.step(5);
+    CL.ctrl.ky = -1; CL.step(60 * 4); CL.ctrl.ky = 0; CL.step(30);
+    const jx = CL.joueur.pos.x;
+    log.push([`dans l'allée centrale, au clavier, quatre secondes : on avance jusqu'en ${jx.toFixed(1)}, la caméra derrière, sous les voûtes`, jx > 127 && Math.abs(CL.joueur.pos.z + 52) < 1.2 && CL.camera.position.y < 21 && CL.camera.position.y > 1]);
+    // les fidèles : chacun vient à son heure, une à deux fois par jour
+    let vus = new Set();
+    for (let h = 9 * 60; h < 18 * 60; h += 10) { J.minutes = jour * 1440 + h; E.horaires(true); for (const g of E.etats()) if (g.mode !== 'cache') vus.add(g.id); }
+    log.push([`dans la journée, ceux qui viennent : ${[...vus].join(', ')}`, ['organiste', 'sacristine', 'f1', 'f2', 'f3', 'f4'].filter(i => vus.has(i)).length >= 5 && vus.has('mamie')]);
+    heure(10 * 60 + 45); E.horaires(true); CL.step(30);
+    // allumer un lumignon : une flamme de plus
+    const on = () => L.lumignons.reduce((n, i) => n + CL.monde.eglise.flammes.geometry.attributes.aOn.array[i], 0), n0 = on();
+    CL.teleporter(L.cierge.x - 0.4, L.cierge.z, Math.PI / 2); CL.step(10);
+    const etqC = !E.etq.cierge.el.hidden;
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    log.push([`devant le présentoir, « Allumer un cierge » : un lumignon de plus (${n0} -> ${on()})`, etqC && on() === n0 + 1]);
+    // s'asseoir au bout d'un banc, se lever
+    const b = L.bancs.find(q => q.bout && q.s > 0 && Math.abs(q.rang - 137.2) < 0.6);
+    CL.teleporter(b.x + 0.4, ZC_(L) + 0.6, Math.PI / 2); CL.step(10);
+    const etqA = !E.etq.asseoir.el.hidden;
+    CL.agir(); CL.finirGeste(); CL.step(30);
+    const assis = CL.joueur.assis && !!E.assis;
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    log.push(['au bout d\'un banc : « S\'asseoir », assis, puis « Se lever »', etqA && assis && !CL.joueur.assis && !E.assis]);
+    return log;
+    function ZC_(L) { return L.zc; }
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  // les captures du dedans : la nef, le chœur, l'orgue et la rose, les vitraux, la crèche, la Vierge et les lumignons, les voûtes
+  const dedans = async (nom, cam) => { await ev(cam => { CL.photo(...cam); CL.step(3); }, cam); await capture(nom); };
+  await ev(() => { CL.photo(); CL.teleporter(129.5, -52, Math.PI / 2); CL.step(40); });
+  await capture('nef-joueur');
+  await ev(() => { CL.teleporter(139.5, -59.3, 0); CL.step(5); }); // (le personnage hors des vues posées à la main)
+  await dedans('nef-choeur', [129.5, 2.2, -52, 168, 6.5, -52]);
+  await dedans('vers-orgue', [150, 2.4, -52, 122, 9, -52]);
+  await dedans('voutes', [133, 1.8, -52, 145, 17, -52]);
+  await dedans('choeur', [160, 2.6, -52, 172, 5.2, -52]);
+  await dedans('vitraux-sud', [134, 2.2, -50, 139, 6.5, -42]);
+  await dedans('bas-cote-sud', [127, 1.8, -44.6, 150, 3.5, -47]);
+  await dedans('creche', [156.5, 2.2, -45.5, 156.5, 1.8, -38]);
+  await dedans('vierge', [162, 2.0, -58, 169, 1.7, -59.5]);
+  await dedans('croisee', [148, 3.5, -48, 158, 6, -60]);
+  await ev(() => CL.photo());
+  // le coût dedans, puis ressortir (tout revient) ; la fermeture : dedans à 18 h 29, la sacristine raccompagne
+  const r2 = await ev(() => {
+    const J = CL.jeu, E = CL.eglise, L = J.lieux.eglise, log = [];
+    CL.teleporter(131, -52, Math.PI / 2); CL.step(30);
+    const c = CL.bench(60);
+    log.push(['dedans, dans la nef : ' + c, true]);
+    const n = CL.scene.children.length;
+    CL.teleporter(L.dedans.x + 0.3, L.dedans.z, -Math.PI / 2); CL.step(10);
+    const etqS = !E.etq.sortir.el.hidden;
+    CL.agir(); CL.finirGeste(2000); CL.step(30);
+    log.push([`« Sortir » : dehors, tout revient (${n} -> ${CL.scene.children.length} objets dans la scène), le dedans caché`, etqS && !J.dedans && !CL.isoles && CL.scene.children.length > n * 3 && !CL.monde.eglise.interieur.visible]);
+    const d = CL.bench(60);
+    log.push(['dehors, sur le parvis : ' + d, true]);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 18 * 60 + 27; CL.step(5);
+    CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(2000); CL.step(30);
+    const dedans = J.dedans === 'eglise';
+    for (let k = 0; k < 60 * 12 && J.dedans; k++) CL.step(1);
+    CL.finirGeste(2000); CL.step(10);
+    log.push([`à 18 h 27 on entre ; à 18 h 30, l'église ferme : la sacristine nous raccompagne dehors (${J.heureTxt})`, dedans && !J.dedans && !CL.isoles]);
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r2) ok(c, msg);
+  await capture('dehors-apres');
+}
+
 if (scenario === 'perf') {
   await ev(() => { CL.jouer(); CL.step(30); });
   await new Promise(r => setTimeout(r, 1500)); // chauffe (compilation des shaders)

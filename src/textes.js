@@ -1986,7 +1986,7 @@ export const JOURNEES = {
    Enfant », un noël traditionnel du domaine public (la mélodie : Rossat, Chansons populaires recueillies dans la Suisse
    romande, 1917, tome 2, sur Wikisource ; audio.js). */
 export const EGLISE = {
-  etiquettes: { entrer: 'Entrer dans l\'église', sortir: 'Sortir', cierge: 'Allumer un lumignon', asseoir: 'S\'asseoir', lever: 'Se lever' },
+  etiquettes: { entrer: 'Entrer dans l\'église', sortir: 'Sortir', cierge: 'Allumer un cierge', asseoir: 'S\'asseoir', lever: 'Se lever' },
   ferme: q => `L'église est fermée pour la nuit. Elle rouvre ${q}.`,
   etiquetteFerme: q => `Église fermée (rouvre ${q})`,
   fermeture: [{ qui: 'Madeleine, la sacristine', txt: 'On va fermer l\'église ! Je vous laisse sortir, bonne soirée.' }],
