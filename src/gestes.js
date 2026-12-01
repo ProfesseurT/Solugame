@@ -84,6 +84,17 @@ const MONTEES = {
       { d: 0.6, t: 'assis', corps: [s.x, 0, s.z], cap: 0, pieds: [[s.x + 0.1, 0.36, s.z + 0.45], [s.x - 0.1, 0.36, s.z + 0.45]], assis: 1, jambes: 0, penche: 0 },
     ], { baisse: 0.75 });
   },
+  // la Vrille (engins.js : MODELES.sport ; Teddy, 01/12/2026 ; montee : W, z, comme une voiture) : le baquet à 28 cm du sol,
+  // le toit à 1,2 m : on se baisse bien plus, on s'assoit au bord du baquet en pliant les genoux, la tête rentrée, un peu plus
+  // lentement, puis on rentre les jambes, les pieds loin devant sur le plancher bas
+  sport: m => {
+    const { W, z } = m.montee, s = m.siege, F = m.dims.plancher;
+    return construire({ corps: [W + 0.42, 0, z - 0.42], cap: 0 }, [
+      { d: 0.5, t: 'pas', premier: 1, corps: [W + 0.32, 0, s.z], cap: PI2, pieds: pieds(W + 0.32, 0, s.z, PI2, 0.12) },
+      { d: 0.7, t: 'assis', corps: [W - 0.1, 0, s.z], assis: 0.8, penche: 0.3 },
+      { d: 0.7, t: 'assis', corps: [s.x, 0, s.z], cap: 0, pieds: [[s.x + 0.1, F, s.z + 0.62], [s.x - 0.1, F, s.z + 0.62]], assis: 1, jambes: 0, penche: 0 },
+    ], { baisse: 0.95 });
+  },
   // l'enjambeur (enjambeur.js : montee, son échelle et son palier) : face à l'échelle, les mains sur les montants, on
   // grimpe une main puis le pied de l'autre côté, barreau par barreau ; on passe sur le palier, on va à la porte, la main
   // sur la poignée, on entre en se baissant (la tête sous le toit) et l'on s'assoit

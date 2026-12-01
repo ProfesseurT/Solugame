@@ -19,6 +19,8 @@ import { Journees } from './journees.js';
 import { JOURNEES as JX } from './textes.js';
 import { fusion, C as Cyl, texturePeinte } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
+import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
+import { SPORT } from './textes.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
@@ -442,6 +444,86 @@ sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacer
 TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6 }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
 for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
 sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
+/* La Vrille, la voiture de sport cachée (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien
+   configurée quelque part. héhé. » ; engins.js : MODELES.sport ; monde.js : grangeDuMoulin). Pour le jeu, une voiture comme
+   les autres (genre 'voiture' : l'étiquette, la montée, les poteaux qu'elle renverse, laissée loin elle redevient une
+   voiture garée, et l'on peut la reprendre) ; elle a sa physique (Sportive : son tempérament, sa croisière au doigt), sa
+   caméra et son moteur (camera.js, audio.js : tr.sport), sa montée, plus basse (gestes.js : MONTEES.sport).
+   Son tempérament, d'après celui d'une voiture (vehicules.js, la tenue de route : chaque champ y est expliqué ; vehicules.js
+   n'en sait rien d'autre ; les chiffres : le banc sport, scripts/essai.mjs) :
+   - propulsion, vive mais progressive : acc 9,6 m/s² au départ, qui baisse à mesure qu'on approche de vmax (80 : une
+     asymptote ; la résistance de l'air du jeu l'arrête à 56 m/s, 202 km/h, assez pour la départementale, 880 m) ; 0 à
+     100 km/h en 3,4 s, 200 km/h en 16 s ; six rapports (le son : le dernier finit à 57 m/s) ;
+   - des freins puissants : 10,5 m/s², de 100 à 0 en 32 m (l'ABS garde le volant, elle freine droit) ;
+   - de l'adhérence : mu 1,35 (des pneus de sport ; la voiture : 1,2), 1,28 g à la limite ; alat 10,5 (1,07 g : ce que la
+     conduite tient sans peine) ; une direction directe (braqMax 0,56, volant 7) ;
+   - basse (hauteur 0,17 : peu de report de charge, elle reste à plat), l'avant léger (48 % : moteur en retrait), des pneus
+     raides (pneu 13 : réponse vive, le pic vers 8 degrés), l'arrière qui tient un peu plus (arriere 1,08 : à 200 km/h, un
+     changement de file franc ne la fait pas glisser), une glisse qui garde de l'adhérence (muGlisse 0,7 : on la tient à
+     l'accélérateur et au contre-braquage, 4,5 s sans décrocher ; le pied levé, l'arrière raccroche) ;
+   - au frein à main, l'arrière part en douceur, comme une voiture (giration 0,63, frMain 1,5 : 45 degrés à 0,73 s, jamais
+     plus de 32 en un quart de seconde ; plus vive, giration 0,55 et frMain 1,8, elle pivotait de 35 degrés en un quart de
+     seconde) ; un ESP de sport (esp 0,7 : il laisse un peu plus faire avant de rattraper ; coupé au frein à main comme les
+     autres) ; une suspension ferme (ressorts 0,38 : la caisse bouge peu) ; perdue dans les vignes. */
+TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr: 6, vmaxArVigne: 1.4, acc: 9.6, accAr: 3.4, frein: 10.5, alat: 10.5, braqMax: 0.56, volant: 7,
+  rapports: [0, 9, 16, 24, 33, 44, 57], resVigne: 2.6, ressorts: 0.38,
+  mu: 1.35, muGlisse: 0.7, avant: 0.48, hauteur: 0.17, giration: 0.63, pneu: 13, arriere: 1.08, esp: 0.7, freinAr: 0.85, frMain: 1.5 };
+// Sa physique : celle des véhicules du joueur, son tempérament, sa croisière au doigt (16 m/s, plus vite vers le haut :
+// pilote.js, conduire). Lancée vite, un pas d'image peut dépasser l'épaisseur d'un mur (à 56 m/s et 20 images/s, 2,8 m) :
+// elle avance alors en plusieurs pas, jamais plus de 0,7 m chacun (le choc le plus fort de l'image est gardé).
+class Sportive extends Tracteur {
+  constructor(modele, genre) { super(modele, genre); this.T = TEMPERAMENTS.sport; this.croisiere = 16; this.sport = true; }
+  update(dt, ...a) {
+    const n = Math.min(5, Math.ceil(Math.abs(this.v) * dt / 0.7));
+    if (n <= 1) { super.update(dt, ...a); return; }
+    let choc = 0;
+    for (let i = 0; i < n; i++) { super.update(dt / n, ...a); choc = Math.max(choc, this.chocVu); }
+    this.chocVu = choc;
+  }
+}
+/* La grange du moulin : la Vrille y attend sous sa bâche, figée dans le décor (monde.js : L.sport, une voiture garée de
+   plus). Quand on la prend : elle et sa bâche s'effacent du décor (sa boîte, sa tache aussi), sa jumelle prend sa place ;
+   la bâche s'envole vers l'arrière et retombe en tas au fond de la grange (un maillage, le temps de l'envol, puis le tas),
+   les deux vantaux s'ouvrent en grand (ils quittent le décor : deux maillages, sur leurs charnières ; leurs boîtes
+   retirées), une bannière dit son nom (la première fois). Hors de ce moment, rien n'est calculé ; le tas et les vantaux ne
+   sont dessinés que de près (moins de 140 m). */
+const GRANGE = { t: -1, housse: null, tas: null, vantaux: [], vue: false }, SPORT_L = [L.sport];
+sourceGarees({
+  liste: () => SPORT_L,
+  prise(g) {
+    g.pris = true; effacerDuDecor(g.P);
+    const G = g.grange;
+    GRANGE.housse = new THREE.Mesh(compacter(housseSport()), MAT); GRANGE.housse.position.set(g.x, g.y, g.z); GRANGE.housse.castShadow = true; scene.add(GRANGE.housse);
+    effacerDuDecor(G.PP);
+    GRANGE.vantaux = G.portes.map(p => { col.retirer(p.boite); const m = new THREE.Mesh(compacter(p.geo), MAT); m.position.set(p.x, 0, p.z); m.rotation.y = p.a; m.castShadow = true; scene.add(m); return { m, a0: p.a, a1: p.ouvert }; });
+    GRANGE.t = 0;
+    son.jouer('envoi'); son.jouer('portiere');
+    if (!GRANGE.vue) { GRANGE.vue = true; hud.banniere(SPORT.banniere[0], SPORT.banniere[1], 4.5); }
+  },
+});
+function grange(dt) {
+  const g = L.sport, cp = camera.position, pres = Math.hypot(cp.x - g.x, cp.z - g.z) < 140;
+  for (const v of GRANGE.vantaux) v.m.visible = pres;
+  if (GRANGE.tas) GRANGE.tas.visible = pres;
+  if (GRANGE.t < 0) return;
+  GRANGE.t += dt;
+  const t = GRANGE.t;
+  // la bâche : soulevée, puis tirée vers l'arrière, elle s'affaisse et retombe en tas au fond (1,4 s)
+  if (GRANGE.housse) {
+    const H = GRANGE.housse, u = lisse(Math.min(1, Math.max(0, (t - 0.2) / 1.2)));
+    H.position.set(g.x, g.y + 0.3 * Math.min(1, t / 0.2) * (1 - u), g.z - 3.1 * u);
+    H.scale.set(1 + 0.04 * u, 1 - 0.82 * u, 1 - 0.55 * u);
+    H.rotation.z = 0.12 * Math.sin(u * Math.PI);
+    if (t > 1.4) {
+      scene.remove(H); H.geometry.dispose(); GRANGE.housse = null;
+      GRANGE.tas = new THREE.Mesh(compacter(tasHousse()), MAT); GRANGE.tas.position.set(g.x - 0.2, g.y, g.z - 3.3); GRANGE.tas.castShadow = true; scene.add(GRANGE.tas);
+    }
+  }
+  // les vantaux s'ouvrent en grand (1,8 s) et claquent contre la façade
+  const k = lisse(Math.min(1, t / 1.8));
+  for (const v of GRANGE.vantaux) v.m.rotation.y = v.a0 + (v.a1 - v.a0) * k;
+  if (t > 1.8) { son.jouer('claque'); GRANGE.t = -1; }
+}
 // les voitures de la départementale, avec leur conducteur (assis à la première image : peupler)
 const voitures = [];
 function creerVoiture(x, sens, vmax, c) {
@@ -1445,7 +1527,7 @@ function prendreGaree(g) {
   const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
   finir(m.groupe);
   g.src.prise(g);
-  const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m));
+  const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique)
   v.prise = { couleur, nom };
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
@@ -1914,6 +1996,7 @@ function bourg(dtm, ego) {
   restos.maj(dtm, RESTOS_C); // les restaurateurs du coin, devant leur restaurant
   MOBILIER_C.t = temps; MOBILIER_C.minutes = jeu.minutes; MOBILIER_C.ego = ego; MOBILIER_C.danger = danger; MOBILIER_C.ecraseur = ecraseur;
   mobilier.maj(dtm, MOBILIER_C); // les poteaux renversés qui tombent ; les services techniques (mobilier.js)
+  grange(dtm); // la grange du moulin : la bâche qui s'envole, les vantaux qui s'ouvrent (la Vrille, plus haut)
   PIETONS.length = 0; for (const p of passants) if (p.present) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p);
   VELOS_C.t = temps; VELOS_C.minutes = jeu.minutes; VELOS_C.ego = ego; VELOS_C.joueur = jeu.auVolant || ego === LOIN ? null : joueur; VELOS_C.conduit = jeu.auVolant ? tr : null; VELOS_C.wtf = jeu.wtf;
   velos.maj(dtm, VELOS_C);
@@ -2779,6 +2862,7 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essais : banc sport)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
 window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)

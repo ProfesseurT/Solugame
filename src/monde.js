@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
-import { Atelier, camion, figer } from './engins.js';
+import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
 import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
@@ -1623,6 +1623,105 @@ void main() {
     panneau(direction('Les Grands Champs', 34), 2.0, 0.34, -51.8, 2.0, 15.2, Math.PI / 2);
     rnd = rndMonde;
     return ailes;
+  }
+  /* La grange du moulin (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien configurée quelque part.
+     héhé. ») : une vieille grange de moellons à l'écart, derrière le moulin des Grands Champs, au bout du hameau (x de -20 à
+     -12, z de 157,5 à 168,5 ; 4,2 m à l'égout, un toit d'ardoise), ses grandes portes au sud, sur les champs : on ne voit
+     l'intérieur ni du chemin, ni de la placette, ni de la départementale. Dedans, sous une vieille bâche kaki, la Vrille
+     (engins.js : MODELES.sport, housseSport), son nez jaune qui dépasse ; des bottes de paille, un établi et ses outils, des
+     pneus, des bidons, une échelle, une ampoule nue au bout de son fil (la nuit, sa flaque de lumière : plus bas,
+     flaquesNuit). Le vantail ouest entrouvert (on passe à pied), l'autre fermé ; quand on prend la voiture, la bâche
+     s'envole et les deux vantaux s'ouvrent en grand (main.js : la grange du moulin). Sur la carte, la grange seule. Son
+     propre tirage au sort (le reste du monde ne bouge pas) ; ses collisions posées après les herbes, les herbes réduites à
+     rien dedans et devant. La voiture et sa bâche, figées dans le décor parmi les détails fins (userData.detail : un
+     maillage à part, dessiné de près seulement ; aucun appel de dessin au loin), notées (P : main.js les efface quand on la
+     prend, avec sa boîte et sa tache) ; les vantaux aussi, dans le décor de la grange (PP). lieux.sport : { x, z, h, y,
+     couleur, nom, genre, demi, P (une voiture garée de plus : main.js, sourceGarees), grange : { PP, portes : chaque vantail
+     { geo (dans le repère de sa charnière), x, z (la charnière), a (son angle), ouvert (grand ouvert), boite }, toit,
+     murs, porte : l'ouverture } }. */
+  function grangeDuMoulin() {
+    const r = hasard(1903), X0 = -20, X1 = -12, Z0 = 157.5, Z1 = 168.5, H = 4.2, E = 0.5, xm = (X0 + X1) / 2, zm = (Z0 + Z1) / 2;
+    const PO = { x0: -17.9, x1: -14.1, h: 3.4 }, MO = '#c7b593', BOIS = '#6b4a30', BOIS2 = '#5b3a2a', PAILLE = '#d6b058', L = [];
+    // le sol de terre battue (une dalle) ; devant les portes, un peu de gravier et deux ornières
+    L.push(B(X1 - X0 - 2 * E, 0.08, Z1 - Z0 - 2 * E, '#6f5238', xm, 0, zm), B(PO.x1 - PO.x0, 0.07, E, '#6f5238', xm, 0, Z1 - E / 2), B(6.5, 0.06, 5, '#c9b993', xm, 0, Z1 + 2.5));
+    for (const x of [xm - 0.8, xm + 0.8]) L.push(B(0.25, 0.005, 4.6, '#7a5c3f', x, 0.032, Z1 + 2.5)); // (moins de 1,2 m² : pas une dalle)
+    // les murs de moellons, leurs chaînes d'angle de tuffeau ; la porte : ses jambages de tuffeau, son linteau de bois
+    L.push(B(X1 - X0, H, E, MO, xm, H / 2, Z0 + E / 2), B(E, H, Z1 - Z0, MO, X0 + E / 2, H / 2, zm), B(E, H, Z1 - Z0, MO, X1 - E / 2, H / 2, zm));
+    L.push(B(PO.x0 - X0, H, E, MO, (X0 + PO.x0) / 2, H / 2, Z1 - E / 2), B(X1 - PO.x1, H, E, MO, (PO.x1 + X1) / 2, H / 2, Z1 - E / 2), B(PO.x1 - PO.x0, H - PO.h, E, MO, xm, PO.h + (H - PO.h) / 2, Z1 - E / 2));
+    for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) for (let k = 0; k < 6; k++) {
+      const l = k % 2 ? 0.34 : 0.56, y = 0.35 + k * 0.7, sx = x < xm ? 1 : -1, sz = z < zm ? 1 : -1;
+      L.push(B(l, 0.34, 0.04, TUF, x + sx * l / 2, y, z - sz * 0.02), B(0.04, 0.34, l, TUF, x - sx * 0.02, y, z + sz * l / 2));
+    }
+    for (const x of [PO.x0 - 0.15, PO.x1 + 0.15]) L.push(B(0.32, PO.h, 0.06, TUF, x, PO.h / 2, Z1 + 0.01));
+    L.push(B(PO.x1 - PO.x0 + 0.7, 0.3, 0.08, BOIS2, xm, PO.h + 0.15, Z1 + 0.02), B(PO.x1 - PO.x0 + 0.7, 0.3, 0.08, BOIS2, xm, PO.h + 0.15, Z1 - E - 0.02));
+    // le toit d'ardoise, faîtage nord-sud ; les pignons vus de dedans ; deux entraits, une panne faîtière
+    L.push(...toit(X1 - X0, Z1 - Z0, 2.6, ARD, xm, H, zm, true, { mur: MO, dessous: '#5a3f2b', faitiere: ARD2, egout: 0.35, rive: 0.18 }));
+    {
+      const at = new Atelier();
+      for (const [z, s] of [[Z0 + E + 0.01, 1], [Z1 - E - 0.01, -1]]) at.poly([[X0 + E, H, z], [X1 - E, H, z], [X1 - E, H + 0.29, z], [xm, H + 2.37, z], [X0 + E, H + 0.29, z]], MO, T.moellon, [0, 0, s]);
+      L.push(...at.geos());
+    }
+    for (const z of [Z0 + 3.5, Z1 - 3.5]) L.push(B(X1 - X0 - 2 * E, 0.2, 0.18, BOIS2, xm, H - 0.12, z));
+    L.push(B(0.18, 0.2, Z1 - Z0 - 2 * E, BOIS2, xm, H + 2.2, zm));
+    // une ampoule nue au bout de son fil, au-dessus de la voiture (la nuit : flaquesNuit la trouve)
+    L.push(C(0.006, 0.006, 0.6, 4, '#1e1e22', xm + 0.3, H - 0.32, zm - 0.6), S(0.055, '#ffe1a0', xm + 0.3, H - 0.66, zm - 0.6, 1, 1.25, 1, 1));
+    // les bottes de paille (au fond, à l'ouest), l'établi et ses outils (au fond, à l'est), les pneus, les bidons, l'échelle
+    const bottes = [[X0 + 1.0, Z0 + 1.1, 0], [X0 + 1.0, Z0 + 2.05, 0], [X0 + 2.05, Z0 + 1.1, 0], [X0 + 1.0, Z0 + 1.1, 1], [X0 + 1.0, Z0 + 2.05, 1], [X0 + 1.0, Z0 + 1.6, 2]];
+    for (const [x, z, n] of bottes) L.push(B(0.95, 0.38, 0.5, PAILLE, x + (r() - 0.5) * 0.08, 0.23 + n * 0.38, z, Math.PI / 2 + (r() - 0.5) * 0.12));
+    for (let i = 0; i < 9; i++) L.push(B(0.3 + r() * 0.3, 0.02, 0.2 + r() * 0.3, PAILLE, X0 + 1.2 + r() * 3, 0.05, Z0 + 2.6 + r() * 2.5, r() * 3));
+    const xe = X1 - E - 0.4;
+    L.push(B(0.7, 0.07, 2.2, '#9a7b55', xe, 0.92, Z0 + 2.2), B(0.6, 0.04, 2.0, '#7d6b55', xe, 0.32, Z0 + 2.2));
+    for (const dz of [-1.0, 1.0]) for (const dx of [-0.28, 0.28]) L.push(B(0.07, 0.92, 0.07, BOIS2, xe + dx, 0.46, Z0 + 2.2 + dz));
+    L.push(B(0.04, 1.1, 2.2, '#8d7c66', X1 - E - 0.03, 1.75, Z0 + 2.2));
+    for (const [y, z, w, h, c] of [[1.9, Z0 + 1.4, 0.04, 0.5, '#2b2b30'], [1.8, Z0 + 1.8, 0.3, 0.05, '#c0392b'], [1.95, Z0 + 2.2, 0.05, 0.45, '#2b2b30'], [1.75, Z0 + 2.6, 0.06, 0.32, '#e0b12a'], [1.9, Z0 + 3.0, 0.05, 0.4, '#2b2b30']]) L.push(B(0.03, h, w, c, X1 - E - 0.06, y, z));
+    L.push(B(0.22, 0.14, 0.18, '#3b5f8e', xe, 1.03, Z0 + 1.5), B(0.3, 0.08, 0.14, '#c0392b', xe, 0.99, Z0 + 2.8));
+    for (let k = 0; k < 4; k++) L.push(C(0.36, 0.36, 0.24, 12, '#1e1e22', X1 - E - 0.5, 0.13 + k * 0.25, Z0 + 4.0), C(0.21, 0.21, 0.25, 10, '#55585e', X1 - E - 0.5, 0.13 + k * 0.25, Z0 + 4.0));
+    L.push(B(0.2, 0.32, 0.14, '#c0392b', X1 - E - 0.3, 0.2, Z0 + 4.8), B(0.2, 0.32, 0.14, '#2f6b3a', X1 - E - 0.55, 0.2, Z0 + 4.85));
+    for (const dz of [-0.2, 0.2]) L.push(barreBois(X0 + E + 0.05, 0.02, Z1 - 2.2 + dz, X0 + E + 0.55, 3.4, Z1 - 2.2 + dz));
+    for (let k = 1; k < 11; k++) { const t = k / 11; L.push(B(0.05, 0.04, 0.44, BOIS, X0 + E + 0.05 + 0.5 * t, 0.02 + 3.38 * t, Z1 - 2.2)); }
+    dallesDe(L); // (le sol de terre battue, le gravier devant)
+    bati.push(...L);
+    contact.jupe(X0 - 0.05, Z0 - 0.05, X1 + 0.05, Z1 + 0.05, 1.5, 0.45);
+    plan.push({ t: 'b', x0: X0, z0: Z0, x1: X1, z1: Z1 });
+    SANS_HERBE.push([X0 - 0.6, Z0 - 0.6, X1 + 0.6, Z1 + 5.4]);
+    // la Vrille sous sa bâche, le nez à 1,15 m des portes ; figée dans le décor (les détails fins : de près seulement)
+    const couleur = '#e8b21c', xc = xm, zc = Z1 - E - 1.15 - 2.22, y = 0.04, P = { morceaux: [], boite: null, contact: null };
+    const mv = voiture(couleur, 'sport');
+    for (const g of [...figer(mv), housseSport()]) { g.translate(xc, y, zc); g.userData = { ...g.userData, plage: P, detail: 0.16 }; bati.push(g); }
+    { const a0 = contact.a.length; contact.tache(xc, zc, 1.1, 2.35, 0.45, y + 0.02); P.contact = [a0, contact.a.length]; }
+    // les vantaux : des planches verticales, trois traverses, une écharpe dedans ; dans le repère de leur charnière, le
+    // vantail ouest vers +x, l'est vers -x ; dans le décor tels qu'ils sont au départ (PP)
+    const PP = { morceaux: [], boite: null, contact: null }, LV = (PO.x1 - PO.x0) / 2, HV = PO.h - 0.06;
+    const vantail = s => {
+      const V = [];
+      for (let k = 0; k < 9; k++) { const w = LV / 9; V.push(B(w - 0.008, HV, 0.05, ['#6e5a44', '#6b4a30', '#7a5c3f'][k % 3], s * (k + 0.5) * w, HV / 2 + 0.03, 0.025)); }
+      for (const yv of [0.4, HV / 2, HV - 0.35]) V.push(B(LV - 0.06, 0.16, 0.05, BOIS2, s * LV / 2, yv, -0.025));
+      const ec = new THREE.BoxGeometry(0.12, Math.hypot(LV - 0.2, HV / 2 - 0.75), 0.04);
+      ec.rotateZ(-s * Math.atan2(LV - 0.2, HV / 2 - 0.75)); ec.translate(s * LV / 2, HV / 4 + 0.2, -0.045);
+      V.push(teinter(ec, BOIS2, T.bois), B(0.04, 0.05, 0.4, '#2b2b30', s * 0.1, 0.6, 0.06), B(0.04, 0.05, 0.4, '#2b2b30', s * 0.1, HV - 0.5, 0.06));
+      return fusion(V);
+    };
+    const portes = [
+      { geo: vantail(1), x: PO.x0, z: Z1 + 0.02, a: -1.08, ouvert: -2.9, boite: null },
+      { geo: vantail(-1), x: PO.x1, z: Z1 + 0.02, a: 0, ouvert: 2.9, boite: null },
+    ];
+    for (const p of portes) { const g = p.geo.clone(); g.rotateY(p.a); g.translate(p.x, 0, p.z); g.userData = { plage: PP }; bati.push(g); }
+    // les collisions, une fois les herbes semées : les murs (la porte laisse passer), les vantaux tels qu'ils sont, la
+    // voiture, les bottes, l'établi, les pneus
+    plusTard.push(() => {
+      for (const [a, b, c, d] of [[X0, Z0, X1, Z0 + E], [X0, Z0, X0 + E, Z1], [X1 - E, Z0, X1, Z1], [X0, Z1 - E, PO.x0, Z1], [PO.x1, Z1 - E, X1, Z1]]) col.boite(a, b, c, d).haut = true;
+      for (const p of portes) p.boite = col.boiteO(p.x + Math.cos(p.a) * LV / 2 * (p.x < xm ? 1 : -1), p.z - Math.sin(p.a) * LV / 2 * (p.x < xm ? 1 : -1) + 0.03, LV, 0.1, p.a);
+      P.boite = col.boiteC(xc, zc, 1.95, 4.45);
+      for (const [a, b, c, d] of [[X0 + E, Z0 + E, X0 + 2.6, Z0 + 2.4], [xe - 0.4, Z0 + 1.0, X1 - E, Z0 + 3.4], [X1 - E - 0.9, Z0 + 3.6, X1 - E, Z0 + 5.1]]) col.boite(a, b, c, d);
+    });
+    return { x: xc, z: zc, h: 0, y, couleur, nom: 'sport', genre: 'voiture', demi: [0.98, 2.2], P, pris: false,
+      grange: { PP, portes, toit: { x0: X0, z0: Z0, x1: X1, z1: Z1, y: H - 0.2 }, murs: { x0: X0, z0: Z0, x1: X1, z1: Z1, e: E }, porte: PO } };
+  }
+  // une planche, un montant (l'échelle de la grange) : un pavé de a à b
+  function barreBois(x0, y0, z0, x1, y1, z1) {
+    const l = Math.hypot(x1 - x0, y1 - y0, z1 - z0), g = new THREE.BoxGeometry(0.06, l, 0.05);
+    g.rotateZ(-Math.atan2(x1 - x0, y1 - y0)); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    return teinter(g, '#6b4a30', T.bois);
   }
   /* Les camions de livraison garés : celui du Relais de la Croisée, celui de la tonnellerie, celui du supermarché des Varennes
      (quartier.js). Chacun se prend (Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire. partout. ») :
@@ -4485,6 +4584,7 @@ void main() {
   }
   definirInterieur(interieurs); // le chai et l'entrepôt : le soleil coupé, les lampes
   const moulin = hameau();
+  const grangeSport = grangeDuMoulin(); // (derrière le moulin, la Vrille sous sa bâche)
   relaisCroisee(); // (le relais routier de la départementale : un restaurateur à découvrir)
   const enseignes = atlas.maillage();
   scene.add(enseignes);
@@ -5017,7 +5117,8 @@ void main() {
   lieux.transpalette = { x: -64.45, z: -84.4, h: 0 };
   // les zones couvertes où l'on entre en véhicule : la caméra y reste sous la charpente (camera.js : toits ; le hangar,
   // sablière à 4,84 m)
-  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit]; // (et la voûte du tunnel de la Garenne : tunnel.js)
+  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit]; // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin)
+  lieux.sport = grangeSport; // la Vrille, cachée dans la grange du moulin (grangeDuMoulin ; main.js la fait prendre)
   lieux.portes = portes; // la porte de chaque client (clients.js) : { x, z, rot } devant le seuil, la façade tournée de rot
   lieux.portesOuvertes = PORTES4; // l'implantation des portes ouvertes (mission 4, plus haut)
   // les restaurateurs à découvrir (restaurateurs.js) : la place de chacun devant son restaurant, tourné vers la rue (ceux du

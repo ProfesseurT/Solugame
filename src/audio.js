@@ -211,6 +211,41 @@ function creerMoteur() {
   M = { bus, mg, o1, lp1, lfo, lfoG, o2, g2, bp3, g3, rf, rg, gs, gf, gg, fg, oc, cg, brancher: branchement(bus, maitre) };
 }
 
+/* Le moteur de la Vrille (main.js : Sportive ; Teddy, 01/12/2026 : « une bagnole de sport ultra bien configurée ») : le
+   même graphe, joué autrement. Un gros moteur à essence qui monte haut (de 55 Hz au ralenti à 230 Hz à la zone rouge),
+   rond et bourru au ralenti (la modulation à la moitié du régime), rauque à pleine charge (le filtre s'ouvre, l'harmonique
+   et le souffle de l'échappement montent) ; au passage d'un rapport, la coupure d'allumage et son claquement ; en
+   rétrogradant, un coup de gaz (le régime saute un dixième de seconde) ; au lever de pied, haut dans les tours,
+   l'échappement pétarade (deux à quatre claquements graves, leur crépitement). Rien de plus à calculer : le moteur appelle
+   ceci dix fois par seconde. */
+let tHautSport = -1;
+function moteurSport(t, t0, a, reg, eff, e) {
+  const f0 = 34 + 196 * reg;
+  M.o1.frequency.setTargetAtTime(f0, t0, 0.05);
+  M.lfo.frequency.setTargetAtTime(f0 * 0.5, t0, 0.05);
+  M.lfoG.gain.setTargetAtTime(0.05 + 0.3 * (1 - reg), t0, 0.1);
+  M.lp1.frequency.setTargetAtTime(380 + 1500 * reg + 700 * eff, t0, 0.06);
+  M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.05);
+  M.g2.gain.setTargetAtTime(0.02 + 0.11 * eff * (0.3 + reg), t0, 0.08);
+  M.bp3.frequency.setTargetAtTime(1100 + 2600 * reg, t0, 0.08);
+  M.g3.gain.setTargetAtTime(0.008 + 0.05 * eff * reg, t0, 0.08);
+  M.mg.gain.setTargetAtTime(0.13 + 0.08 * reg, t0, 0.1);
+  if (e.rapport !== undefined && e.rapport !== rapportPrec) {
+    if (rapportPrec && a > 3 && actif) {
+      if (e.rapport < rapportPrec) { M.o1.frequency.setTargetAtTime(f0 * 1.32, t, 0.025); M.o2.frequency.setTargetAtTime(f0 * 2.64, t, 0.025); M.mg.gain.setTargetAtTime(0.24, t, 0.03); }
+      else { M.o1.frequency.setTargetAtTime(f0 * 0.82, t, 0.02); M.mg.gain.setTargetAtTime(0.08, t, 0.02); bruit(t + 0.02, 0.05, 260, 0.3, 'lowpass'); }
+    }
+    rapportPrec = e.rapport;
+  }
+  const ped = e.pedale ?? 0;
+  if (ped > 0.6) tHautSport = t;
+  if (actif && tHautSport > 0 && ped < 0.2 && t - tHautSport < 0.45 && reg > 0.45 && a > 6) {
+    tHautSport = -1;
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) { const ti = t + 0.05 + i * 0.075 + Math.random() * 0.04; bruit(ti, 0.045, 150 + Math.random() * 140, 0.42, 'lowpass'); bruit(ti + 0.01, 0.02, 2600, 0.06, 'bandpass'); }
+  }
+}
+
 /* ---------------------------------------------------------------- ambiance */
 let A = null;
 let tAmb = 0, tOiseau = 2, rumeurK = 1; // (rumeurK : la place plus ou moins peuplée, 0 la nuit : son.rumeur)
@@ -458,20 +493,23 @@ export const son = {
     const eff = etat && etat.effort !== undefined ? etat.effort : 0.4;
     // (le car, le camion de livraison : un gros diesel, plus grave que le tracteur, qui ronronne sans cogner)
     const car = !!etat && (etat.genre === 'car' || etat.genre === 'camion'), t0 = Math.max(t, tAllume), van = !car && !!etat && etat.genre !== 'tracteur' && etat.genre !== 'enjambeur'; // le van et les voitures : un moteur à essence
-    const f0 = car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg;
-    M.o1.frequency.setTargetAtTime(f0, t0, 0.06);
-    M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
-    M.lfoG.gain.setTargetAtTime(car ? 0.28 : van ? 0.14 : 0.45, t0, 0.1);
-    M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff, t0, 0.08);
-    M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.06);
-    M.g2.gain.setTargetAtTime(0.012 + 0.07 * eff * (0.3 + reg), t0, 0.1);
-    M.bp3.frequency.setTargetAtTime(900 + 1800 * reg, t0, 0.1);
-    M.g3.gain.setTargetAtTime(0.004 + 0.03 * eff * reg, t0, 0.1);
-    M.mg.gain.setTargetAtTime(0.12 + 0.05 * reg, t0, 0.12);
-    // changement de rapport : petit claquement
-    if (etat && etat.rapport !== undefined && etat.rapport !== rapportPrec) {
-      if (rapportPrec && a > 1 && actif) bruit(t, 0.06, 380, 0.25, 'lowpass');
-      rapportPrec = etat.rapport;
+    if (etat && etat.sport) moteurSport(t, t0, a, reg, eff, etat); // (la Vrille : son moteur à elle, plus bas)
+    else {
+      const f0 = car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg;
+      M.o1.frequency.setTargetAtTime(f0, t0, 0.06);
+      M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
+      M.lfoG.gain.setTargetAtTime(car ? 0.28 : van ? 0.14 : 0.45, t0, 0.1);
+      M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff, t0, 0.08);
+      M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.06);
+      M.g2.gain.setTargetAtTime(0.012 + 0.07 * eff * (0.3 + reg), t0, 0.1);
+      M.bp3.frequency.setTargetAtTime(900 + 1800 * reg, t0, 0.1);
+      M.g3.gain.setTargetAtTime(0.004 + 0.03 * eff * reg, t0, 0.1);
+      M.mg.gain.setTargetAtTime(0.12 + 0.05 * reg, t0, 0.12);
+      // changement de rapport : petit claquement
+      if (etat && etat.rapport !== undefined && etat.rapport !== rapportPrec) {
+        if (rapportPrec && a > 1 && actif) bruit(t, 0.06, 380, 0.25, 'lowpass');
+        rapportPrec = etat.rapport;
+      }
     }
     // roulement selon le sol
     const P = ROUL[(etat && etat.sol) || 'asphalte'] || ROUL.herbe, kv = Math.min(1, a / 8);

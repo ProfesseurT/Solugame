@@ -120,6 +120,11 @@
 //             secousse, volant : leurs à-coups, par morceau du chemin), les horaires qui tiennent, l'îlot de la gare jamais
 //             touché, ce que coûte le car ; le van arrêté dans sa voie : l'arrêt en douceur, le dépassement ; captures de
 //             trois virages (la montée, la rue des Varennes, la sortie de la gare) ; traces.json (image par image)
+//   sport     la Vrille, la voiture de sport cachée dans la grange du moulin (01/12/2026) : la grange, la voiture figée sous
+//             sa bâche (dessinée de près seulement), vue d'aucune route, l'indice de Gégé ; la prendre (l'étiquette sans et
+//             avec le mode WTF, la bâche qui s'envole, les vantaux, la bannière), la tête sous le toit, son moteur, sortir,
+//             descendre et remonter ; ses chiffres (0 à 100, pointe, freinage, adhérence, frein à main, glisse tenue, haute
+//             vitesse, un mur à pleine vitesse) ; ce qu'elle coûte ; laissée loin et reprise ; captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -4501,6 +4506,285 @@ if (scenario === 'poteaux') {
     const e0 = M.stats.parEquipe; let fini = false;
     for (let k = 0; k < 60 * 240 && !fini; k++) { CL.step(1); fini = !M.equipe; }
     log.push([`l'équipe finit à pied (le panneau remis : ${it.etat}) et s'en va`, fini && it.etat === 'debout' && M.stats.parEquipe === e0 + 1]);
+    return log;
+  });
+}
+
+if (scenario === 'sport') {
+  // La Vrille, la voiture de sport cachée (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien
+  // configurée quelque part. héhé. » ; engins.js : MODELES.sport ; monde.js : grangeDuMoulin ; main.js : Sportive). La
+  // grange du moulin : sur la carte, la grange seule ; l'intérieur vu d'aucune route (le chemin des Grands Champs, sa
+  // placette, la départementale, la route du château, la rue des Varennes : d'aucun de leurs points on ne voit la voiture,
+  // les murs la cachent, la porte donne sur les champs) ; la voiture et sa bâche figées dans le décor, dessinées de près
+  // seulement ; l'étiquette sans et avec le mode WTF ; la prendre (la bâche qui s'envole, les vantaux qui s'ouvrent, la
+  // bannière) ; le conducteur assis, la tête sous le toit ; sortir de la grange. Ses chiffres, au clavier, sur la
+  // départementale dégagée : le 0 à 100 km/h, la vitesse de pointe, le freinage de 100 à 0, l'adhérence en virage, le frein
+  // à main, la glisse tenue à l'accélérateur, la tenue à haute vitesse (droit devant, un changement de file), un mur à
+  // pleine vitesse (pas traversé). Ce qu'elle coûte. Des captures (dans sa grange, de près de six côtés, en roulant, la nuit).
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' / '), false]]); for (const [msg, c] of r) ok(c, msg); };
+  await ev(() => {
+    CL.jouer(); CL.step(60);
+    const J = CL.jeu; J.minutes = 1 * 1440 + 10 * 60 + 30; CL.step(2); // (mercredi, 10 h 30)
+    window.SP = {
+      g: CL.monde.lieux.sport,
+      // les commandes au clavier (ky -1 : accélérer, +1 : freiner ; kx -1 : à gauche ; fm : frein à main)
+      clavier(ky, kx, fm) { const c = CL.ctrl; c.id = null; c.jx = c.jy = 0; c.ky = ky; c.kx = kx; c.fm = !!fm; },
+      lacher() { this.clavier(0, 0, false); },
+      // la départementale dégagée (ni voitures, ni cyclistes) ; le décor retiré le temps d'un essai (on mesure la voiture)
+      degager() {
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+        for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+      },
+      // (et les poteaux du bord de la route, qu'une glisse irait renverser : mobilier.js)
+      sansDecor(f) { CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; try { return f(); } finally { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; } },
+      // sur la départementale, file vers l'est (z = 11,7), à v m/s ; au bout, on revient 340 m en arrière sans rien changer
+      lancer(x, v) { this.degager(); this.lacher(); CL.teleporter(x, 11.7, Math.PI / 2); CL.step(2); const tr = CL.tr; tr.v = v; tr.sol = 'asphalte'; return tr; },
+      boucle(tr) { if (tr.pos.x > 170) { tr.pos.x -= 340; this.degager(); } }, // (les voitures de la départementale, qui font le tour, renvoyées au loin)
+      beta: tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))),
+    };
+  });
+  // 1. la grange, la voiture sous sa bâche
+  await etape('la grange', () => {
+    const { g } = SP, G = g.grange, M = G.murs, log = [];
+    log.push([`la Vrille à sa place (${g.x}, ${g.z.toFixed(2)}), dans la grange du moulin (x de ${M.x0} à ${M.x1}, z de ${M.z0} à ${M.z1})`, g.x > M.x0 && g.x < M.x1 && g.z > M.z0 && g.z < M.z1]);
+    // figée dans le décor (ses triangles, sa bâche), parmi les détails fins (un maillage à part, dessiné de près) ; sa boîte
+    const mo = g.P.morceaux, plein = mo.length > 0 && mo.every(m => { const a = m.m.geometry.index.array; for (let i = m.i0 + 1; i < m.i0 + m.n; i++) if (a[i] !== a[m.i0]) return true; return false; });
+    SP.detail = mo[0] && mo[0].m;
+    log.push([`la voiture et sa bâche dans le décor (${mo.length} morceau(x), ${mo.reduce((s, m) => s + m.n, 0) / 3} triangles, maillage « ${SP.detail && SP.detail.name} »), sa boîte`, plein && SP.detail.name === 'détails fins' && CL.col.boites.includes(g.P.boite)]);
+    // pas un véhicule du joueur (ni sur la mini-carte)
+    log.push(['pas un véhicule du joueur avant qu\'on la prenne (rien sur la mini-carte)', !CL.jeu.vehicules.some(v => v.prise && v.prise.nom === 'sport')]);
+    // vue d'aucune route : de chaque point des routes voisines vers les coins et le milieu de la voiture, la ligne sort de la
+    // grange par un mur (pas par la porte, au sud, qui donne sur les champs)
+    const PO = G.porte, routes = [];
+    for (let x = -200; x <= 200; x += 5) routes.push(['la départementale', x, 11.7], ['la départementale', x, 8.3]);
+    for (let z = 14; z <= 126; z += 4) routes.push(['le chemin des Grands Champs', -55, z]);
+    for (let x = -69; x <= -42; x += 3) for (let z = 124; z <= 142; z += 3) routes.push(['la placette du hameau', x, z]);
+    for (const Lg of CL.monde.lieux.reseau) {
+      const pts = Array.isArray(Lg) ? Lg : Lg.points;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+        for (let k = 0; k < n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (Math.hypot(x - g.x, z - g.z) < 400) routes.push(['le réseau des routes', x, z]); }
+      }
+    }
+    const cibles = [[g.x, g.z], [g.x - 0.95, g.z - 2.2], [g.x + 0.95, g.z - 2.2], [g.x - 0.95, g.z + 2.2], [g.x + 0.95, g.z + 2.2]];
+    let vus = 0, n = 0, porte = [];
+    for (const [nom, x, z] of routes) for (const [cx, cz] of cibles) {
+      n++;
+      // où la ligne quitte le rectangle de la grange (de la voiture vers la route)
+      const dx = x - cx, dz = z - cz; let t = Infinity, cote = '';
+      if (dx > 0) { const u = (M.x1 - cx) / dx; if (u < t) { t = u; cote = 'est'; } } else if (dx < 0) { const u = (M.x0 - cx) / dx; if (u < t) { t = u; cote = 'ouest'; } }
+      if (dz > 0) { const u = (M.z1 - cz) / dz; if (u < t) { t = u; cote = 'sud'; } } else if (dz < 0) { const u = (M.z0 - cz) / dz; if (u < t) { t = u; cote = 'nord'; } }
+      const sx = cx + dx * t;
+      if (cote === 'sud' && sx > PO.x0 && sx < PO.x1) { vus++; if (porte.length < 3) porte.push(nom + ' ' + x.toFixed(0) + ', ' + z.toFixed(0)); }
+    }
+    log.push([`vue d'aucune route : ${n} lignes de vue (${routes.length} points de route, cinq points de la voiture), ${vus} par la porte` + (porte.length ? ' (' + porte.join(' ; ') + ')' : ''), vus === 0]);
+    // dessinée de près seulement : de la départementale, au-dessus de la grange, à 150 m, son maillage n'est pas dessiné
+    CL.teleporter(g.x, 11.7, Math.PI); CL.photo(g.x, 4, 20, g.x, 1, g.z); CL.step(2); CL.renderer.render(CL.scene, CL.camera);
+    const loin = SP.detail.visible;
+    CL.photo(g.x + 3, 2, g.z + 9, g.x, 0.8, g.z); CL.step(2); CL.renderer.render(CL.scene, CL.camera);
+    const pres = SP.detail.visible;
+    CL.photo();
+    log.push([`dessinée de près seulement (à ${(Math.hypot(0, g.z - 20)).toFixed(0)} m : ${loin ? 'dessinée' : 'cachée'} ; à 9 m : ${pres ? 'dessinée' : 'cachée'})`, !loin && pres]);
+    // l'indice : Gégé, devant le Relais de la Croisée, le lance aux passants (textes.js : SPORT.indice, son accroche)
+    const gege = CL.restos.liste.find(r => r.id === 'croisee'), ind = gege && gege.F.accroche.find(a => /grange du moulin/.test(a));
+    log.push([`l'indice, dans ce que Gégé lance aux passants : « ${ind} »`, !!ind]);
+    return log;
+  });
+  // des captures : la grange de dehors, la porte entrouverte (le nez jaune sous la bâche), la bâche de près
+  for (const [nom, v] of [['grange', [8, 3, 13, 0, 1.6, -1]], ['grange-porte', [-0.6, 1.6, 6.5, 0, 0.8, 0]], ['grange-bache', [2.6, 2.4, 2.8, 0, 0.6, 0]], ['grange-nuit', [-0.6, 1.6, 6.5, 0, 0.8, 0]]]) {
+    await ev((nom, v) => { const g = SP.g; if (nom === 'grange-nuit') CL.jeu.minutes = 1440 + 22 * 60; CL.teleporter(g.x + 5, g.z + 9, Math.PI); CL.photo(g.x + v[0], v[1], g.z + v[2], g.x + v[3], v[4], g.z + v[5]); CL.step(3); }, nom, v);
+    await capture('sport-' + nom);
+  }
+  await ev(() => { CL.photo(); CL.jeu.minutes = 1 * 1440 + 10 * 60 + 30; CL.step(2); });
+  // 2. la prendre : l'étiquette sans et avec le mode WTF ; la bâche, les vantaux, la bannière ; au volant, la tête sous le toit
+  await etape('la prendre', () => {
+    const { g } = SP, J = CL.jeu, log = [];
+    CL.teleporter(g.x - 0.5, g.z + 3.55, Math.PI); CL.step(4); // (entré par le vantail entrouvert, devant son nez)
+    const pres = CL.voitureProche === g;
+    if (J.wtf) J.basculerWtf();
+    const e0 = pres && CL.libellePrendre(g); CL.step(2);
+    const vuE0 = [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith('Prendre la voiture'));
+    J.basculerWtf(); const e1 = CL.voitureProche === g && CL.libellePrendre(g); CL.step(2);
+    const vuE1 = [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith('Voler la voiture'));
+    J.basculerWtf();
+    log.push([`à pied devant son nez, entré par le vantail entrouvert : « ${e0} », en mode WTF « ${e1} »`, e0 === 'Prendre la voiture' && e1 === 'Voler la voiture' && vuE0 && vuE1]);
+    SP.trav = CL.traversees;
+    const t0 = performance.now(); CL.agir(); const ms = performance.now() - t0;
+    SP.msPrise = ms;
+    CL.step(30);
+    const H = CL.grange.housse && CL.grange.housse.parent && CL.grange.housse.position.z < g.z - 0.05; // (déjà tirée vers l'arrière)
+    const ban = document.getElementById('ban-t').textContent;
+    log.push([`prise (${ms.toFixed(1)} ms : la jumelle à fabriquer, la bâche et les vantaux) : la bannière « ${ban} », la bâche qui s'envole`, ban === 'La Vrille' && !!H]);
+    const mo = g.P.morceaux, vide = mo.every(m => { const a = m.m.geometry.index.array; for (let i = m.i0; i < m.i0 + m.n; i++) if (a[i] !== a[m.i0]) return false; return true; });
+    log.push(['l\'originale et sa bâche effacées du décor (ses triangles vides, sa boîte retirée), plus proposée', g.pris && vide && !CL.col.boites.includes(g.P.boite) && CL.voitureProche !== g]);
+    CL.finirGeste(); CL.step(150);
+    const P = g.grange.portes, ouvertes = P.every(p => !CL.col.boites.includes(p.boite));
+    const V = CL.grange.vantaux, tas = CL.grange.tas;
+    log.push([`les vantaux ouverts en grand (à ${V.map(v => Math.abs(v.m.rotation.y * 180 / Math.PI).toFixed(0)).join(' et ')} degrés), leurs boîtes retirées ; la bâche en tas au fond (${tas ? (g.z - tas.position.z).toFixed(1) + ' m derrière elle' : 'pas de tas'})`, ouvertes && V.length === 2 && V.every(v => Math.abs(v.m.rotation.y) > 2.8) && !!tas && !CL.grange.housse]);
+    const v = J.veh, p = CL.joueur;
+    log.push([`au volant de la Vrille (${v.genre}, ${v.prise && v.prise.nom}, sa physique : vmax ${v.p.T.vmax}, mu ${v.p.T.mu})`, J.auVolant && v.genre === 'voiture' && v.prise.nom === 'sport' && v.p.sport && v.p.T.vmax === 80]);
+    // la tête sous le toit : enfoncé dans le baquet de ce qu'il faut (creux), sans buter sur la borne (0,25)
+    log.push([`assis dans le baquet, la tête sous le toit (enfoncé de ${(p.creux * 100).toFixed(0)} cm, le siège à ${v.m.dims.assise} m, le toit à ${v.m.plafond(v.m.siege.z).toFixed(2)} m au-dessus de lui)`, p.creux < 0.249]);
+    // son moteur (audio.js : moteurSport) : au ralenti, à fond, un rapport qui change, le pied levé haut dans les tours
+    let err = null;
+    try { const e = { genre: 'voiture', sport: true, regime: 0.15, effort: 0.2, rapport: 1, pedale: 0, sol: 'gravier' }; CL.son.moteur(true, 0, e); Object.assign(e, { regime: 0.9, effort: 1, rapport: 3, pedale: 1 }); CL.son.moteur(true, 30, e); Object.assign(e, { rapport: 2, pedale: 0.1 }); CL.son.moteur(true, 28, e); } catch (x) { err = x.message; }
+    log.push([`son moteur à elle joue sans erreur (ralenti, pleine charge, rétrogradage, pétarades)${err ? ' : ' + err : ''}`, !err]);
+    return log;
+  });
+  await ev(() => { const g = SP.g; CL.photo(g.x + 2.2, 1.45, g.z + 0.9, g.x + 0.35, 0.85, g.z - 0.25); CL.step(2); });
+  await capture('sport-volant');
+  // 3. sortir de la grange, au clavier : droit devant, par la porte, sans choc
+  await etape('sortir', () => {
+    const { g } = SP, J = CL.jeu, tr = CL.tr, log = [];
+    let choc = 0;
+    for (let k = 0; k < 240; k++) { SP.clavier(k < 150 ? -0.6 : 1, 0, false); CL.step(1); choc = Math.max(choc, tr.chocVu); }
+    SP.lacher(); CL.step(30);
+    log.push([`sortie de la grange par la porte, droit devant (z ${tr.pos.z.toFixed(1)}, sans choc : ${choc.toFixed(2)})`, tr.pos.z > g.grange.murs.z1 + 2.5 && choc < 0.15]);
+    // en descendre (sa montée à rebours), y remonter : jamais au travers de la voiture
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const pied = !J.auVolant, re = CL.remonter('voiture') && J.veh.p.sport;
+    log.push([`on en descend, on y remonte (MONTEES.sport), sans jamais traverser la voiture (${CL.traversees - SP.trav} images, la prise comprise)`, pied && re && CL.traversees === SP.trav]);
+    return log;
+  });
+  await ev(() => { const g = SP.g, p = CL.tr.pos; CL.photo(p.x + 7, 2.2, p.z + 6, p.x, 0.7, p.z - 0.5); CL.step(2); });
+  await capture('sport-sortie');
+  // 4. ses chiffres, sur la départementale dégagée
+  await etape('les chiffres', () => {
+    const log = [], DEG = 180 / Math.PI;
+    const R = SP.sansDecor(() => {
+      const o = {};
+      // le 0 à 100 km/h (27,8 m/s), au clavier, à fond ; la vitesse de pointe (60 s à fond)
+      let tr = SP.lancer(-170, 0); tr.pedale = 0; tr.v = 0; CL.step(1);
+      let t = 0, t100 = null, t200 = null, vmax = 0;
+      for (let k = 0; k < 60 * 60; k++) {
+        SP.clavier(-1, 0, false); tr.sol = 'asphalte'; CL.step(1); SP.boucle(tr); t += 1 / 60;
+        if (t100 === null && tr.v >= 27.78) t100 = t;
+        if (t200 === null && tr.v >= 200 / 3.6) t200 = t;
+        vmax = Math.max(vmax, tr.v);
+      }
+      o.t100 = t100; o.vmax = vmax; o.t200 = t200;
+      // la tenue à haute vitesse : lancée à 50 m/s, droit devant 5 s (la dérive de côté, le cap), puis un changement de file
+      tr = SP.lancer(-170, 50); tr.pedale = 1;
+      let dCap = 0, vT = 0, h0 = tr.h;
+      for (let k = 0; k < 300; k++) { SP.clavier(-1, 0, false); tr.sol = 'asphalte'; CL.step(1); SP.boucle(tr); dCap = Math.max(dCap, Math.abs(tr.h - h0)); vT = Math.max(vT, Math.abs(tr.vT)); }
+      o.droit = { v: tr.v, dCap: dCap * DEG, vT };
+      let bmax = 0, z0 = tr.pos.z;
+      for (let k = 0; k < 150; k++) { SP.clavier(-1, k < 21 ? -1 : k < 42 ? 1 : 0, false); tr.sol = 'asphalte'; CL.step(1); SP.boucle(tr); bmax = Math.max(bmax, Math.abs(SP.beta(tr))); }
+      o.file = { v: tr.v, dz: tr.pos.z - z0, bmax: bmax * DEG, glisse: tr.glisse };
+      // le freinage de 100 à 0 (la flèche du bas)
+      tr = SP.lancer(-150, 27.78); tr.pedale = 0.3;
+      for (let k = 0; k < 20; k++) { SP.clavier(0, 0, false); tr.sol = 'asphalte'; CL.step(1); tr.v = 27.78; }
+      let x0 = tr.pos.x, tb = 0, devB = 0; const hB = tr.h;
+      for (let k = 0; k < 60 * 6 && tr.v > 0.05; k++) { SP.clavier(1, 0, false); tr.sol = 'asphalte'; CL.step(1); tb += 1 / 60; devB = Math.max(devB, Math.abs(tr.h - hB)); }
+      o.frein = { d: tr.pos.x - x0, t: tb, dev: devB * DEG };
+      // l'adhérence en virage : à 22 m/s, le volant qui tourne peu à peu (3 s), l'accélérateur qui tient la vitesse ;
+      // l'accélération de côté la plus forte avant que les pneus ne glissent
+      tr = SP.lancer(-150, 22); let aMax = 0, aGlisse = 0;
+      for (let k = 0; k < 240; k++) { const kx = -Math.min(1, k / 180); SP.clavier(tr.v < 22 ? -1 : 0, kx, false); tr.sol = 'asphalte'; CL.step(1); tr.v = Math.max(tr.v, 21.5); const a = Math.abs(tr.v * tr.lacet); if (tr.glisse < 0.3) aMax = Math.max(aMax, a); aGlisse = Math.max(aGlisse, a); }
+      o.lat = { aMax, aGlisse };
+      // le frein à main, volant à fond, à 18 m/s, sans gaz (2 s) : le cap image par image
+      for (const v0 of [12, 18, 24]) {
+        tr = SP.lancer(-150, v0); const h0 = tr.h, C = [], V = []; let b = 0;
+        for (let k = 0; k < 120; k++) { SP.clavier(0, -1, true); tr.sol = 'asphalte'; CL.step(1); let d = tr.h - h0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; C.push(Math.abs(d) * DEG); V.push(tr.v); if (tr.v > 3) b = Math.max(b, Math.abs(SP.beta(tr)) * DEG); }
+        let saut = 0; for (let i = 15; i < C.length; i++) if (V[i] > 5) saut = Math.max(saut, Math.abs(C[i] - C[i - 15]));
+        const i45 = C.findIndex(c => c >= 45);
+        o['fm' + v0] = { c25: C[14], c50: C[29], c75: C[44], c100: C[59], c150: C[89], b, saut, t45: i45 < 0 ? 99 : (i45 + 1) / 60, v: tr.v };
+      }
+      // à la limite, en butée de volant et à fond, à 20 m/s (2 s) : l'accélération de côté, l'arrière qui pousse, l'ESP
+      tr = SP.lancer(-150, 20); { let a = 0, b = 0; for (let k = 0; k < 120; k++) { SP.clavier(-1, -1, false); tr.sol = 'asphalte'; CL.step(1); a = Math.max(a, Math.abs(tr.v * tr.lacet)); if (tr.v > 3) b = Math.max(b, Math.abs(SP.beta(tr)) * DEG); } o.butee = { a, b, v: tr.v }; }
+      // la glisse tenue à l'accélérateur (le banc derive, plus vite) : 0,45 s de frein à main, puis l'accélérateur et le
+      // volant règlent l'angle de glisse vers 0,5 rad (environ 29 degrés) ; mesurée de 1,5 à 6 s
+      for (const [nom, v0, sol] of [['tenue', 20, 'asphalte'], ['tenueGravier', 17, 'gravier']]) {
+        tr = SP.lancer(-150, v0); let tenue = 0, vmin = 99, bm = 0, tete = false;
+        for (let k = 0; k < 360; k++) {
+          const b = SP.beta(tr), t = k / 60;
+          if (t < 0.45) SP.clavier(-1, -1, true); else SP.clavier(-1, -Math.max(-1, Math.min(1, (b + 0.5) * 2)), false);
+          tr.sol = sol; CL.step(1);
+          if (t > 1.5) { if (Math.abs(b) > 0.3) tenue += 1 / 60; vmin = Math.min(vmin, tr.v); bm = Math.max(bm, Math.abs(b) * DEG); }
+          if (tr.v < -0.5) tete = true;
+        }
+        o[nom] = { tenue, vmin, bm, tete };
+      }
+      // la glisse tenue 2,5 s, puis le pied levé et le volant droit : l'arrière raccroche
+      tr = SP.lancer(-150, 20); { let b15 = 0, bm = 0; for (let k = 0; k < 330; k++) { const b = SP.beta(tr), t = k / 60; if (t < 0.45) SP.clavier(-1, -1, true); else if (t < 2.5) SP.clavier(-1, -Math.max(-1, Math.min(1, (b + 0.5) * 2)), false); else SP.clavier(0, 0, false); tr.sol = 'asphalte'; CL.step(1); if (t > 2.5) bm = Math.max(bm, Math.abs(b) * DEG); if (t > 4) b15 = Math.max(b15, Math.abs(b) * DEG); } o.raccroche = { b15, bm, v: tr.v }; }
+      // au clavier, par à-coups (gaz à fond ; la flèche du virage quand l'arrière revient, l'autre quand il part trop)
+      tr = SP.lancer(-150, 16); { let tenue = 0, bm = 0; for (let k = 0; k < 240; k++) { const b = SP.beta(tr), t = k / 60; if (t < 0.4) SP.clavier(-1, -1, true); else SP.clavier(-1, b > -0.35 ? -1 : b < -0.6 ? 1 : 0, false); tr.sol = 'asphalte'; CL.step(1); if (t > 1.2 && Math.abs(b) > 0.2) tenue += 1 / 60; bm = Math.max(bm, Math.abs(b) * DEG); } o.akoups = { tenue, bm }; }
+      return o;
+    });
+    SP.lacher(); CL.step(10);
+    SP.chiffres = R;
+    log.push([`0 à 100 km/h en ${R.t100.toFixed(2)} s, 200 km/h en ${R.t200 ? R.t200.toFixed(1) + ' s' : 'jamais'} ; vitesse de pointe ${R.vmax.toFixed(1)} m/s (${(R.vmax * 3.6).toFixed(0)} km/h)`, R.t100 > 3.1 && R.t100 < 3.9 && R.vmax > 50 && R.vmax < 60]);
+    log.push([`à ${(R.droit.v * 3.6).toFixed(0)} km/h, droit devant 5 s : le cap bouge de ${R.droit.dCap.toFixed(2)} degré, ${R.droit.vT.toFixed(2)} m/s de côté au plus`, R.droit.dCap < 0.5 && R.droit.vT < 0.2]);
+    log.push([`un changement de file à ${(R.file.v * 3.6).toFixed(0)} km/h (0,35 s de volant à fond, puis l'autre) : ${Math.abs(R.file.dz).toFixed(1)} m de côté, l'arrière à ${R.file.bmax.toFixed(1)} degrés au plus`, R.file.v > 45 && R.file.bmax < 5 && Math.abs(R.file.dz) > 0.5]);
+    log.push([`freinage de 100 à 0 : ${R.frein.d.toFixed(1)} m en ${R.frein.t.toFixed(2)} s, droit (${R.frein.dev.toFixed(2)} degré)`, R.frein.d > 28 && R.frein.d < 40 && R.frein.dev < 1]);
+    log.push([`adhérence en virage : ${R.lat.aMax.toFixed(1)} m/s² (${(R.lat.aMax / 9.81).toFixed(2)} g) sans glisser, ${R.lat.aGlisse.toFixed(1)} au plus`, R.lat.aMax > 9.5]);
+    for (const v0 of [12, 18, 24]) {
+      const F = R['fm' + v0];
+      log.push([`frein à main et volant à fond à ${v0} m/s : ${F.c25.toFixed(0)}° à 0,25 s, ${F.c50.toFixed(0)}° à 0,5 s, ${F.c75.toFixed(0)}° à 0,75 s, ${F.c100.toFixed(0)}° à 1 s, ${F.c150.toFixed(0)}° à 1,5 s ; 45° à ${F.t45 < 99 ? F.t45.toFixed(2) + ' s' : 'jamais'} ; au plus ${F.saut.toFixed(0)}° en un quart de seconde, l'arrière à ${F.b.toFixed(0)}° au plus (lancée) ; ${F.v.toFixed(1)} m/s à 2 s`,
+        F.c25 < 15 && F.c50 <= 35 && (v0 < 15 || F.c50 > 10) && F.t45 >= 0.7 && F.saut <= 33]);
+    }
+    log.push([`à la limite (à fond, en butée de volant, 20 m/s) : ${R.butee.a.toFixed(1)} m/s² (${(R.butee.a / 9.81).toFixed(2)} g), l'arrière à ${R.butee.b.toFixed(0)}° au plus, ${R.butee.v.toFixed(1)} m/s à 2 s`, R.butee.a > 10.5 && R.butee.b < 30]);
+    log.push([`la glisse tenue à l'accélérateur, à fond (20 m/s, 4,5 s) : ${R.tenue.tenue.toFixed(1)} s au-delà de 17°, ${R.tenue.bm.toFixed(0)}° au plus, ${R.tenue.vmin.toFixed(1)} m/s au moins${R.tenue.tete ? ', un tête-à-queue' : ''}`, R.tenue.tenue > 3.4 && R.tenue.bm < 75 && R.tenue.vmin > 9 && !R.tenue.tete]);
+    log.push([`sur le gravier (17 m/s) : ${R.tenueGravier.tenue.toFixed(1)} s au-delà de 17°, ${R.tenueGravier.bm.toFixed(0)}° au plus, ${R.tenueGravier.vmin.toFixed(1)} m/s au moins`, R.tenueGravier.tenue > 3 && R.tenueGravier.bm < 75 && !R.tenueGravier.tete]);
+    log.push([`la glisse tenue 2,5 s puis le pied levé, le volant droit : l'arrière raccroche (${R.raccroche.bm.toFixed(0)}° au lever de pied, ${R.raccroche.b15.toFixed(1)}° 1,5 s après), ${R.raccroche.v.toFixed(1)} m/s`, R.raccroche.b15 < 6]);
+    log.push([`au clavier, par à-coups (16 m/s, comme le banc derive) : la glisse tenue ${R.akoups.tenue.toFixed(1)} s sur 2,8, ${R.akoups.bm.toFixed(0)}° au plus`, R.akoups.tenue > 1.8 && R.akoups.bm < 70]);
+    return log;
+  });
+  // 5. un mur à pleine vitesse, à 20 images par seconde : il n'est pas traversé (la Vrille avance en plusieurs pas)
+  await etape('le mur', () => {
+    const log = [], tr = SP.lancer(-150, 0), g = SP.g, M = g.grange.murs;
+    // vers le mur nord de la grange (0,5 m d'épaisseur), lancée à 55 m/s, par pas de 1/20 s
+    CL.teleporter(g.x + 2.5, M.z0 - 40, 0); tr.v = 55; tr.pedale = 1;
+    let z = tr.pos.z, dedans = false, choc = 0;
+    for (let k = 0; k < 40; k++) { SP.clavier(-1, 0, false); CL.step(1, 1 / 20); choc = Math.max(choc, tr.chocVu); if (tr.pos.z > M.z0 + M.e) dedans = true; z = tr.pos.z; if (Math.abs(tr.v) < 1) break; }
+    SP.lacher(); tr.v = 0; CL.step(5);
+    log.push([`lancée à 55 m/s contre le mur nord de la grange, 20 images par seconde : arrêtée devant (z ${z.toFixed(1)}, le mur en ${M.z0}), un choc (${choc.toFixed(2)})`, !dedans && choc > 0.15]);
+    return log;
+  });
+  // 6. des captures : de près de six côtés (en plein jour, sur l'herbe devant la grange), en roulant, la nuit
+  await ev(() => { const g = SP.g, J = CL.jeu; SP.lacher(); CL.teleporter(g.x + 14, g.z + 14, 0.6); CL.tr.v = 0; CL.step(20); J.minutes = 1440 + 11 * 60; CL.step(2); });
+  for (const [nom, ang, d, y] of [['avant', 0.55, 6.2, 1.5], ['face', 0, 6.5, 1.0], ['cote', Math.PI / 2, 6.4, 1.2], ['arriere', Math.PI + 0.6, 6.2, 1.6], ['dos', Math.PI, 6.3, 1.1], ['dessus', 0.9, 3.2, 6.5]]) {
+    await ev((ang, d, y) => { const p = CL.tr.pos, h = CL.tr.h + ang; CL.photo(p.x + Math.sin(h) * d, y, p.z + Math.cos(h) * d, p.x, 0.55, p.z); CL.step(2); }, ang, d, y);
+    await capture('sport-' + nom);
+  }
+  await ev(() => { const p = CL.tr.pos, h = CL.tr.h + 0.9; CL.photo(p.x + Math.sin(h) * 1.7, 0.45, p.z + Math.cos(h) * 1.7, p.x + Math.sin(CL.tr.h) * 1.3 + 0.8, 0.35, p.z + Math.cos(CL.tr.h) * 1.3); CL.step(2); });
+  await capture('sport-roue');
+  await ev(() => { CL.photo(); const tr = SP.lancer(-120, 40); for (let k = 0; k < 90; k++) { SP.clavier(-1, 0, false); CL.step(1); } });
+  await capture('sport-route');
+  await ev(() => { const tr = CL.tr; for (let k = 0; k < 60; k++) { SP.clavier(-1, 0, false); CL.step(1); } tr.v = 17; tr.pedale = 0.3; for (let k = 0; k < 75; k++) { const b = SP.beta(tr); SP.clavier(-1, k < 27 ? -1 : -Math.max(-1, Math.min(1, (b + 0.5) * 2)), k < 27); tr.sol = 'asphalte'; CL.step(1); } });
+  await capture('sport-glisse');
+  await ev(() => { SP.lacher(); CL.jeu.minutes = 1440 + 22 * 60; const tr = SP.lancer(-60, 12); for (let k = 0; k < 90; k++) { SP.clavier(-0.4, 0, false); CL.step(1); } });
+  await capture('sport-nuit');
+  await ev(() => { const p = CL.tr.pos, h = CL.tr.h; SP.clavier(1, 0, false); CL.step(40); SP.lacher(); CL.photo(p.x + Math.sin(h) * 7 + 2, 1.3, p.z + Math.cos(h) * 7, p.x, 0.6, p.z); CL.step(2); });
+  await capture('sport-nuit-face');
+  await ev(() => { const p = CL.tr.pos, h = CL.tr.h; SP.clavier(1, 0, false); CL.step(10); CL.photo(p.x - Math.sin(h) * 7 + 2, 1.3, p.z - Math.cos(h) * 7, p.x, 0.6, p.z); CL.step(2); });
+  await capture('sport-nuit-feux');
+  // 7. ce qu'elle coûte : dans la grange, au volant ; de la départementale (la grange au loin : rien de plus)
+  await etape('le coût', () => {
+    const log = [], g = SP.g, J = CL.jeu;
+    SP.lacher(); CL.photo(); J.minutes = 1440 + 11 * 60;
+    CL.teleporter(g.x, g.z + 1, Math.PI); CL.tr.v = 0; CL.step(30);
+    log.push([`au volant de la Vrille, dans sa grange : ${CL.bench(60)}`, true]);
+    CL.teleporter(-16, 11.7, Math.PI / 2); CL.step(30);
+    log.push([`sur la départementale, la grange à 150 m : ${CL.bench(60)} ; le maillage de la voiture cachée : rien (elle est prise)`, true]);
+    const tr = CL.tr, N = 2000, t0 = performance.now();
+    for (let i = 0; i < N; i++) { if (i % 200 === 0) { tr.placer(-150, 11.7, Math.PI / 2); tr.v = 40; } tr.update(1 / 60, 1, 0, CL.col, CL.autos, i / 60, 0); }
+    log.push([`un pas d'image de sa conduite, à 40 m/s : ${((performance.now() - t0) / N * 1000).toFixed(1)} µs ; la jumelle fabriquée en ${SP.msPrise.toFixed(1)} ms (la prise : bâche et vantaux compris)`, true]);
+    return log;
+  });
+  // 8. laissée loin, elle redevient une voiture garée (main.js : laisser) ; reprise, elle a toujours sa physique
+  await etape('laissée', () => {
+    const log = [], J = CL.jeu, g = SP.g;
+    CL.teleporter(g.x + 3, g.z + 16, 0); CL.tr.v = 0; CL.step(10); CL.agir(); CL.finirGeste(); CL.step(5);
+    CL.teleporter(-99, -55, 0); CL.step(5); CL.remonter('tracteur'); CL.agir(); CL.finirGeste(); CL.step(5); // (jamais celle qu'on a conduite en dernier : on a repris le tracteur)
+    CL.laisserVoitures(); CL.step(2);
+    const gv = CL.GAREES.find(x => x.m.userData.nom === 'sport');
+    log.push([`laissée à 240 m, le tracteur conduit depuis : une voiture garée (${gv ? gv.m.userData.couleur : 'aucune'}), plus un véhicule du joueur`, !!gv && !J.vehicules.some(v => v.prise && v.prise.nom === 'sport')]);
+    if (!gv) return log;
+    CL.teleporter(gv.x + 2.3, gv.z, -Math.PI / 2); CL.step(4);
+    const lab = CL.voitureProche === gv && CL.libellePrendre(gv);
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    log.push([`reprise (« ${lab} ») : au volant, sa physique à elle (vmax ${J.veh.p.T.vmax}, ${J.veh.p.sport ? 'Sportive' : 'une voiture'})`, lab === 'Prendre la voiture' && J.auVolant && J.veh.p.sport && J.veh.p.T.vmax === 80]);
     return log;
   });
 }

@@ -53,11 +53,14 @@ export class Camera {
     const velo = vehicule && engin && engin.genre === 'velo' ? 1 : 0;
     // le car, 12 m de long : plus loin et plus haut
     const car = vehicule && engin ? (engin.genre === 'car' ? 1 : engin.genre === 'camion' ? 0.45 : 0) : 0; // (le camion de livraison, 7 m : un peu plus loin aussi)
-    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) : 6.2 + 0.5 * kv) * this.zoom;
-    const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) : 3.0) * (0.75 + 0.25 * this.zoom);
+    // la Vrille (main.js : Sportive ; Teddy, 01/12/2026) : un peu plus près et plus bas, le regard plus bas ; lancée au-delà
+    // de 14 m/s, le champ s'ouvre encore (jusqu'à 7 degrés de plus vers 45 m/s : la vitesse se sent ; rien qu'une matrice)
+    const sport = vehicule && engin && engin.sport ? 1 : 0, ks = sport * Math.min(1, Math.max(0, (av - 14) / 31));
+    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) * (1 - 0.12 * sport) : 6.2 + 0.5 * kv) * this.zoom;
+    const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) * (1 - 0.24 * sport) : 3.0) * (0.75 + 0.25 * this.zoom);
     const kd = pret ? lisser(dt, 2.2) : 1;
     this.dist += (dist - this.dist) * kd; this.haut += (haut - this.haut) * kd;
-    this.fovPlus += ((vehicule ? 9 * kv * kv : 2.5 * kv * kv) - this.fovPlus) * (pret ? lisser(dt, 1.8) : 1);
+    this.fovPlus += ((vehicule ? 9 * kv * kv + 7 * ks * ks : 2.5 * kv * kv) - this.fovPlus) * (pret ? lisser(dt, 1.8) : 1);
 
     /* -- revient derrière après un délai si on l'a tournée à la main ; sinon suit le cap */
     const delai = vehicule ? 1.6 : 2.6;
@@ -118,7 +121,7 @@ export class Camera {
       if (k > 0) yc = Math.min(yc, (T.haut ? T.haut(camX, camZ) : T.y) + (1 - k) * 8);
     }
     this.pos.set(camX, yc, camZ);
-    this.regard.set(px + yx * 3.2, this.cy + (vehicule ? 1.8 + 1.2 * grand : 1.6) + Math.max(0, -this.tangage) * 4, pz + yz * 3.2);
+    this.regard.set(px + yx * 3.2, this.cy + (vehicule ? 1.8 + 1.2 * grand - 0.45 * sport : 1.6) + Math.max(0, -this.tangage) * 4, pz + yz * 3.2);
     this.pret = true;
 
     /* -- secousses : choc (main règle secousse), cahots du tracteur, ronron du moteur ; bruit doux, pas de hasard */

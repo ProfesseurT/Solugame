@@ -1363,6 +1363,16 @@ export const MISSIONS = {
   reprise: 'Partie reprise',
 };
 
+// La Vrille, la voiture de sport cachée dans la grange du moulin (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de
+// sport ultra bien configurée quelque part. héhé. » ; main.js, monde.js : grangeDuMoulin) : une voiture inventée, d'aucune
+// marque. La bannière, quand on la prend la première fois (ses chiffres : ceux du banc sport, scripts/essai.mjs) ; l'indice,
+// dans ce que Gégé lance aux passants, devant le Relais de la Croisée (RESTAURATEURS, plus bas, son accroche : jamais une
+// balise ; le moulin, celui des Grands Champs).
+export const SPORT = {
+  banniere: ['La Vrille', 'Coupé deux places, propulsion. 0 à 100 km/h en 3,4 s.'],
+  indice: 'Paraît qu\'un bolide dort sous une bâche, dans la grange du moulin !',
+};
+
 /* ---------------------------------------------------------------- les restaurateurs du coin (restaurateurs.js)
    Des missions cachées, purement commerciales (Teddy, 26/11/2026 : « si on visite un resto, chaque tenancier peut demander
    une dégustation, et le bureau pourra rappeler de manière aléatoire une relance, et une commande signée ou pas des
@@ -1521,7 +1531,7 @@ export const RESTAURATEURS = {
     { id: 'croisee', nom: 'Le Relais de la Croisée', du: 'du Relais de la Croisée', lieu: 'La départementale', genre: 'Relais routier', qui: 'Gégé', ini: 'RC', coul: '#7a2233',
       vin: 'rouge', ...VINS.rouge, demande: 6, penchant: 0.7, heures: [[705, 840]],
       perso: { peau: '#c68642', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, tenue: 'chemise', haut: '#3c5a8a', col: '#3c5a8a', bas: '#2f2f35', tablier: '#f4f1ea', chapeau: 'casquette', chapeauC: '#7a2233', corpulence: 1.35, taille: 1.04 },
-      accroche: ['Salut ! Le menu ouvrier, c\'est tous les midis !', 'Garez-vous, il y a de la place !'],
+      accroche: ['Salut ! Le menu ouvrier, c\'est tous les midis !', 'Garez-vous, il y a de la place !', SPORT.indice], // (l'indice de la Vrille : SPORT, plus haut)
       presentation: [...dit('Gégé', 'Salut ! Gégé, du Relais de la Croisée. Trente ans que je nourris les chauffeurs du coin.'),
         ...dit('Vous', 'Je viens du Domaine du Clos Libre, plus loin sur la départementale. Je vous présente nos vins ?'),
         ...dit('Gégé', 'Les chauffeurs, c\'est eau et café : ils reprennent la route. Le quart de rouge du menu, c\'est pour ceux qui rentrent à pied.', 'Il me faut un rouge sérieux. Servez-m\'en un verre.')],
