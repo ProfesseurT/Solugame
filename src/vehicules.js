@@ -53,10 +53,11 @@ const ressort = (dt, x, v, c, w, z) => v + (w * w * (c - x) - 2 * z * w * v) * d
    rapporté à sa charge ; frMain, la force du frein à main rapportée à ce que l'arrière porte à l'arrêt (au-delà de 1, les
    roues arrière bloquent). Un tempérament qui n'en dit rien prend DYN. */
 export const TEMPERAMENTS = {
-  // le tracteur : lent, tenace, à l'aise dans les vignes ; lourd de l'arrière, haut, ses pneus agraires peu raides : il
-  // ne glisse presque pas (son frein à main freine ses grandes roues arrière sans les bloquer : elles portent l'essentiel
-  // du poids)
-  tracteur: { vmax: 12.5, vmaxVigne: 4.2, vmaxAr: 3.8, vmaxArVigne: 2.4, acc: 3.8, accAr: 2.2, frein: 6.5, alat: 6.2, braqMax: 0.6, volant: 6,
+  // le tracteur : tenace, à l'aise dans les vignes ; lourd de l'arrière, haut, ses pneus agraires peu raides : il ne
+  // glisse presque pas (son frein à main freine ses grandes roues arrière sans les bloquer : elles portent l'essentiel du
+  // poids). Le gros tracteur de compétition (engins.js, 01/12/2026) : plus de reprise et 50 km/h sur la route, toujours
+  // lent dans les vignes ; la remorque attelée l'alourdit (remorque.js : atteler)
+  tracteur: { vmax: 14, vmaxVigne: 4.2, vmaxAr: 3.8, vmaxArVigne: 2.4, acc: 4.4, accAr: 2.2, frein: 6.5, alat: 6.2, braqMax: 0.6, volant: 6,
     rapports: [0, 3.4, 7.4, 99], resVigne: 1, ressorts: 1,
     mu: 1, muGlisse: 0.85, avant: 0.38, hauteur: 0.3, giration: 0.6, pneu: 8.5, arriere: 1.1, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
   // le van : plus vif et plus rapide sur la route, mal à l'aise entre les rangs ; il glisse un peu moins qu'une voiture

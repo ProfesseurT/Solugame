@@ -3,8 +3,8 @@
 //
 // Chaque véhicule est un corps rigide dans le plan du sol : une boîte tournée (sa carrosserie vue de dessus : la boîte de son
 // maillage, ou l'emprise de son modèle), sa masse et son moment d'inertie en lacet d'après le vrai (MASSES : une voiture
-// 1 300 kg, le van 2 t, le tracteur 3 t, l'enjambeur 4 t, un camion chargé 7,5 t, un car 12 t ; l'inertie d'une boîte pleine,
-// m (L² + l²) / 12 : environ 2 300 kg m² pour une voiture, comme une vraie).
+// 1 300 kg, le van 2 t, le tracteur 6 t (un gros tracteur et ses masses avant), l'enjambeur 4 t, un camion chargé 7,5 t, un
+// car 12 t ; l'inertie d'une boîte pleine, m (L² + l²) / 12 : environ 2 300 kg m² pour une voiture, comme une vraie).
 // Deux boîtes qui se recouvrent (les axes séparateurs) : la normale, la profondeur, le point de contact (l'arête de l'une
 // coupée par la face de l'autre). On les sépare d'après leurs masses, puis une impulsion au point de contact : le rebond
 // (une restitution de 0,3 pour une touchette, 0,1 à 10 m/s et plus : la tôle se froisse) et le frottement de Coulomb (0,4 :
@@ -30,7 +30,7 @@ import { sol as solEn } from './relief.js';
 import { natureSol } from './vehicules.js';
 
 const G = 9.81;
-export const MASSES = { voiture: 1300, van: 2000, tracteur: 3000, enjambeur: 4000, camion: 7500, car: 12000 };
+export const MASSES = { voiture: 1300, van: 2000, tracteur: 6000, enjambeur: 4000, camion: 7500, car: 12000 };
 // l'adhérence d'un pneu qui glisse, selon le sol (vehicules.js : natureSol)
 const ADH = { asphalte: 0.8, paves: 0.75, gravier: 0.6, herbe: 0.5, vigne: 0.45 };
 const SOUS = 1 / 120; // le pas des corps lâchés (deux par image)
@@ -125,7 +125,7 @@ export class Chocs {
         if (d.zAv !== undefined) { c.ea = d.zAv - oc; c.eb = oc - d.zAr; }
         else { c.ea = 0.62 * hl; c.eb = 0.62 * hl; }
         o.p.corps = c; // (vehicules.js : heurter laisse les autres véhicules à chocs.js)
-        c.teinte = teinteDe(o.prise ? o.prise.couleur : o.genre === 'tracteur' ? '#c0392b' : o.genre === 'van' ? '#f1ece2' : '#7a8a6a');
+        c.teinte = teinteDe(o.prise ? o.prise.couleur : o.genre === 'tracteur' ? '#e8742a' : o.genre === 'van' ? '#f1ece2' : '#7a8a6a');
         break;
       }
       case 'dep': case 'tour': case 'garee': {

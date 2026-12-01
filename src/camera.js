@@ -52,7 +52,7 @@ export class Camera {
     // à vélo : plus près et plus bas qu'en voiture, un peu plus loin qu'à pied
     const velo = vehicule && engin && engin.genre === 'velo' ? 1 : 0;
     // le car, 12 m de long : plus loin et plus haut
-    const car = vehicule && engin ? (engin.genre === 'car' ? 1 : engin.genre === 'camion' ? 0.45 : 0) : 0; // (le camion de livraison, 7 m : un peu plus loin aussi)
+    const car = vehicule && engin ? (engin.genre === 'car' ? 1 : engin.genre === 'camion' ? 0.45 : engin.genre === 'tracteur' ? 0.2 : 0) : 0; // (le camion de livraison, 7 m : un peu plus loin aussi ; le gros tracteur, 5,4 m et 3,6 m de haut : un peu aussi)
     // la Vrille (main.js : Sportive ; Teddy, 01/12/2026) : un peu plus près et plus bas, le regard plus bas ; lancée au-delà
     // de 14 m/s, le champ s'ouvre encore (jusqu'à 7 degrés de plus vers 45 m/s : la vitesse se sent ; rien qu'une matrice)
     const sport = vehicule && engin && engin.sport ? 1 : 0, ks = sport * Math.min(1, Math.max(0, (av - 14) / 31));
