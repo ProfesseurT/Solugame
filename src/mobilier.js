@@ -1,0 +1,819 @@
+// Le mobilier de la rue qu'on renverse, et les services techniques qui le remettent d'aplomb (Teddy, 01/12/2026 : « tout ce
+// qui est poteau ou panneau, tu les fais sauter quand on passe dessus en voiture, y'aura des mecs qui viendront les
+// remplacer des fois »).
+//
+// Le registre, pendant la construction du monde (monde.js, quartier.js, tunnel.js) : renversable(genre, x, z) note un poteau
+// ou un panneau, son pied en (x, z) ; it.geos(...) marque ses géométries du décor fusionné (userData.plage : monde.js, Grille,
+// note la plage de ses triangles dans le maillage de son quartier), it.face(g) sa face dans l'atlas des enseignes (la plage de
+// ses sommets), it.boite(b) ses boîtes de collision (it.differee(q) : une boîte posée plus tard, lier la relie), it.nuit la
+// flaque de sa lampe la nuit, it.fils les travées de fils qu'il porte (le poteau électrique), it.tache sa tache de contact.
+// MOBILIER.liste : tous (lieux.mobilier).
+//
+// En jeu (Mobilier, branché dans main.js) :
+// - heurter(tr, genre, dt), avant la physique du véhicule conduit (vehicules.js : le mur ne répond pas) : un véhicule à
+//   moteur (voiture, van, tracteur, enjambeur, car ; pas le vélo ni à pied) qui touche un poteau debout le renverse. Ses
+//   triangles sont recopiés dans un petit maillage à lui (la même matière : rien à compiler), les originaux cachés sans rien
+//   redessiner d'autre (leurs indices sur un même sommet, seule leur plage repart à la carte graphique), sa boîte retirée.
+//   Il pivote sur son pied dans le sens du choc ; lancé, il saute un peu et glisse ; puis il reste couché par terre, visible,
+//   sans gêner personne. Le véhicule est secoué et perd un peu de vitesse selon ce qu'il a heurté (un panneau : presque
+//   rien ; un poteau de bois : plus), jamais arrêté net comme contre un mur. Un son (la tôle, la fonte, le bois qui craque,
+//   le plastique), des éclats. Un réverbère renversé s'éteint (sa flaque de lumière, sa lampe) ; un poteau électrique emporte
+//   ses deux travées de fils.
+// - maj(dt, c), à chaque image : la chute ; plus tard, le remplacement. Une à deux heures du jeu après le choc, aux heures
+//   des services techniques (du lundi au vendredi, hors jours fériés, de 7 h 30 à 18 h ; sinon le jour ouvré suivant, entre
+//   7 h 30 et 9 h), si on le regarde à moins de 150 m, une équipe vient : la camionnette blanche des services techniques
+//   apparaît garée tout près, hors de la vue (et à plus de 4,6 m des routes : la conduite assistée ne voit pas les boîtes du
+//   décor), deux agents en gilet de signalisation en descendent, l'un pose un cône, ils emportent le poteau tombé à la
+//   camionnette (à deux s'il est long), en rapportent un neuf, le relèvent, reprennent le cône et remontent ; la camionnette
+//   repart hors de la vue. D'autres poteaux tombés tout près : la même équipe enchaîne. Loin, ou sans qu'on regarde, il est
+//   simplement remis, sans équipe, hors de la vue (tout près sans qu'on le regarde : une heure du jeu plus tard) ; jamais
+//   sous un véhicule du joueur ni sous ses pieds (on attend qu'il s'en aille). Les agents s'écartent des véhicules comme les
+//   passants (main.js : passantVit ; en mode WTF, on les aplatit comme eux, un gag), les voitures de la départementale les
+//   voient (obstacles). On s'en éloigne (280 m) : tout est fini d'un coup.
+// - camionnettes : la camionnette garée de l'équipe ({ m, x, z, h, boite }, m : un modèle de voiture(), engins.js) ; on peut
+//   la prendre (main.js), prendre(c) le dit à l'équipe, qui finit à pied.
+// Rien de calculé loin du véhicule conduit (une grille de 8 m) ; aucun appel de dessin de plus tant que rien n'est renversé ;
+// un petit maillage par poteau tombé (deux pour un panneau : sa face dans l'atlas).
+import * as THREE from 'three';
+import { MAT, B, C, T, fusion, indexer, compacter } from './modeles.js';
+import { sol } from './relief.js';
+import { hasard, versAngle, lisse, jourDe, heureDe, jourSemaine, ferie } from './outils.js';
+import { persoPas, tirerApparence } from './perso.js';
+import { Passant } from './pieton.js';
+import { voiture } from './engins.js';
+import { lod } from './lod.js';
+import { TRAVAUX } from './textes.js';
+
+/* ---------------------------------------------------------------- le registre (construction du monde) */
+export const MOBILIER = { liste: [], ao: null }; // (ao : le maillage des taches de contact, monde.js)
+class Meuble {
+  constructor(genre, x, z) {
+    this.genre = genre; this.x = x; this.z = z; this.k = MOBILIER.liste.length;
+    this.plage = { morceaux: [], it: this }; this.atlas = { morceaux: [] };
+    this.nuits = []; this.fils = []; this.taches = []; this.boites = [];
+    // en jeu : debout, tombe (il tombe), couche (par terre), equipe (l'équipe s'en occupe)
+    this.etat = 'debout'; this.g = null; this.chute = null; this.du = 0; this.h = 1; this.y0 = 0;
+    this.iNuit = undefined; // (sa flaque dans les lumières de Solumatic : monde.js)
+  }
+  // ses géométries du décor fusionné (Grille) ; rend la liste, à pousser telle quelle
+  geos(...gs) { for (const g of gs) g.userData.plage = this.plage; return gs; }
+  // sa face dans l'atlas des enseignes (Atlas : poser, copie)
+  face(g) { if (g) g.userData.plage = this.atlas; return g; }
+  boite(b) { this.boites.push(b); return b; }
+  // une boîte posée plus tard (le tableau [x0, z0, x1, z1] d'une liste) : lier(q, b) la relie quand elle est posée
+  differee(q) { q.meuble = this; return q; }
+  nuit(m, i0, n) { this.nuits.push({ m, i0, n }); }
+  tache(a0, a1) { this.taches.push({ a0, a1, alpha: null }); }
+}
+export function renversable(genre, x, z) { const it = new Meuble(genre, x, z); MOBILIER.liste.push(it); return it; }
+// une boîte posée plus tard (plusTard) : si son tableau est marqué (differee), elle revient à son poteau
+export function lier(q, b) { if (q.meuble) q.meuble.boites.push(b); return b; }
+
+/* ---------------------------------------------------------------- ce que pèse chaque sorte de mobilier */
+// masse : 0 (une balise de plastique) à 1 (un poteau de bois de 8,6 m) ; elle règle la chute (plus lente), la glissade et le
+// saut (moindres), ce que perd le véhicule (perte : la part de sa vitesse, à pleine vitesse), le son et les éclats
+const GENRES = {
+  panneau: { masse: 0.12, son: 'tole', perte: 0.05, eclat: 0xb9bcc2 },
+  grand: { masse: 0.45, son: 'tole', perte: 0.16, eclat: 0x5d6b78 },
+  reverbere: { masse: 0.55, son: 'fonte', perte: 0.16, eclat: 0x2d2d33, verre: true },
+  lampadaire: { masse: 0.5, son: 'tole', perte: 0.14, eclat: 0x3b3f46, verre: true },
+  lanterne: { masse: 0.35, son: 'fonte', perte: 0.1, eclat: 0x3b3f46, verre: true },
+  poteau: { masse: 1, son: 'bois', perte: 0.32, eclat: 0x8a6a48 },
+  balise: { masse: 0.06, son: 'plastique', perte: 0.02, eclat: 0xf1ece2 },
+  potelet: { masse: 0.22, son: 'tole', perte: 0.06, eclat: 0x3b3f46 },
+  borne: { masse: 0.3, son: 'tole', perte: 0.08, eclat: 0x3b3f46, verre: true },
+};
+const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car']); // (pas le vélo)
+const CASE = 8;
+const REM = { Z0: -3.25, Z1: 2.95, W: 2.3 }; // (la remorque de palox attelée : remorque.js, REMORQUE)
+// les heures des services techniques : du lundi au vendredi, hors jours fériés (outils.js), de 7 h 30 à 18 h
+const VOIRIE = [7 * 60 + 30, 18 * 60];
+const ouvrable = m => { const j = jourDe(m), s = jourSemaine(j), h = heureDe(m); return s >= 1 && s <= 5 && !ferie(j) && h >= VOIRIE[0] && h < VOIRIE[1]; };
+const PROCHE = 150;   // m : à moins de ça (de la caméra), une équipe vient ; plus loin, il est remis sans équipe
+const LOIN = 230;     // m : au-delà, remis même s'il est dans le champ (la brume)
+const ABANDON = 280;  // m : on s'éloigne de l'équipe au travail : tout est fini d'un coup
+const BLANC = '#f1f0ea';
+// la tenue des agents (perso.js : signalisation, le gilet orange et ses bandes) ; le reste tiré au sort (tirerApparence)
+const TENUES = [
+  { tenue: 'pull', haut: '#2f4a6b', col: '#2f4a6b', bas: '#353a42', chaussures: '#2a2420', signalisation: '#ff7a1a' },
+  { tenue: 'veste', haut: '#2f4a6b', col: '#24324a', bas: '#2c3038', chaussures: '#2a2420', signalisation: '#ff7a1a', chapeau: 'casquette', chapeauC: '#2f4a6b' },
+];
+// les mains : le poteau sur l'épaule droite (repère du personnage : +x à sa gauche, +z devant) ; le poteau qu'on relève
+const EPAULE = { d: [-0.21, 1.55, 0.3], g: [-0.08, 1.5, -0.2] };
+const TENIR = { d: [-0.12, 1.22, 0.4], g: [0.1, 1.05, 0.42] };
+
+const AXE = new THREE.Vector3(), V3 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), SONDE = new THREE.Vector3();
+// le cap (dx, dz) et l'angle th depuis la verticale : le poteau penché vers (dx, dz) (son axe y local y pointe)
+function orienter(q, dx, dz, th) { AXE.set(dz, 0, -dx); return q.setFromAxisAngle(AXE, th); }
+
+/* ---------------------------------------------------------------- les copies et les caches */
+// Les triangles de morceaux du décor fusionné (indices i0 à i0 + n de chaque maillage), recopiés dans une géométrie à part,
+// leur pied (px, py, pz) à l'origine ; mêmes attributs, déjà compactés (modeles.js : compacter), sans le vent. Une lampe y
+// devient une pièce peinte : par terre, elle ne s'allume plus (T.lampe).
+function copierDecor(morceaux, px, pz) {
+  let n = 0; for (const mo of morceaux) n += mo.n;
+  const ref = morceaux[0].m.geometry.attributes, noms = Object.keys(ref).filter(k => k !== 'aVent');
+  const vus = new Map(), src = [], index = new Uint32Array(n);
+  let k = 0;
+  for (const mo of morceaux) {
+    const ix = mo.orig || mo.m.geometry.index.array.subarray(mo.i0, mo.i0 + mo.n), base = mo.m.id * 16777216;
+    for (let i = 0; i < mo.n; i++) {
+      const v = ix[i], cle = base + v;
+      let u = vus.get(cle);
+      if (u === undefined) { u = src.length / 2; vus.set(cle, u); src.push(mo.m.geometry, v); }
+      index[k++] = u;
+    }
+  }
+  const nv = src.length / 2, g = new THREE.BufferGeometry();
+  let y0 = Infinity;
+  for (const nom of noms) {
+    const a0 = ref[nom], s0 = a0.itemSize, out = new a0.array.constructor(nv * s0);
+    for (let u = 0; u < nv; u++) {
+      const a = src[2 * u].attributes[nom], v = src[2 * u + 1];
+      if (!a) continue;
+      const s = a.itemSize, A = a.array, m = Math.min(s, s0);
+      for (let j = 0; j < m; j++) out[u * s0 + j] = A[v * s + j];
+      for (let j = m; j < s0; j++) out[u * s0 + j] = a0.normalized ? 255 : 1; // (une couleur sans alpha : opaque)
+    }
+    if (nom === 'position') { for (let u = 0; u < nv; u++) y0 = Math.min(y0, out[u * 3 + 1]); for (let u = 0; u < nv; u++) { out[u * 3] -= px; out[u * 3 + 1] -= y0; out[u * 3 + 2] -= pz; } }
+    if (nom === 'aMat') for (let u = 0; u < nv; u++) if (out[u] === T.lampe) out[u] = T.lisse;
+    g.setAttribute(nom, new THREE.BufferAttribute(out, s0, a0.normalized));
+  }
+  g.setIndex(new THREE.BufferAttribute(nv < 65536 ? Uint16Array.from(index) : index, 1));
+  g.computeBoundingSphere();
+  return { g, y0 };
+}
+// Sa face dans l'atlas des enseignes (les sommets i0 à i0 + n du maillage des enseignes : les triangles qui n'ont que ceux-là)
+function copierFace(morceaux, px, py, pz) {
+  const m = morceaux[0].m, ga = m.geometry, ix = ga.index ? ga.index.array : null, noms = Object.keys(ga.attributes);
+  const map = new Map(), ordre = [], tri = [];
+  for (const mo of morceaux) {
+    const a = mo.i0, b = mo.i0 + mo.n, dans = v => v >= a && v < b;
+    const nt = ix ? ix.length : ga.attributes.position.count;
+    for (let t = 0; t < nt; t += 3) {
+      const v0 = ix ? ix[t] : t, v1 = ix ? ix[t + 1] : t + 1, v2 = ix ? ix[t + 2] : t + 2;
+      if (!dans(v0) || !dans(v1) || !dans(v2)) continue;
+      for (const v of [v0, v1, v2]) { let u = map.get(v); if (u === undefined) { u = ordre.length; map.set(v, u); ordre.push(v); } tri.push(u); }
+    }
+  }
+  if (!tri.length) return null;
+  const g = new THREE.BufferGeometry();
+  for (const nom of noms) {
+    const a = ga.attributes[nom], s = a.itemSize, out = new a.array.constructor(ordre.length * s);
+    for (let u = 0; u < ordre.length; u++) for (let j = 0; j < s; j++) out[u * s + j] = a.array[ordre[u] * s + j];
+    if (nom === 'position') for (let u = 0; u < ordre.length; u++) { out[u * 3] -= px; out[u * 3 + 1] -= py; out[u * 3 + 2] -= pz; }
+    g.setAttribute(nom, new THREE.BufferAttribute(out, s, a.normalized));
+  }
+  g.setIndex(tri); g.computeBoundingSphere();
+  return { g, mat: m.material };
+}
+// cacher (vu faux) ou remontrer des triangles du décor fusionné : leurs indices sur un même sommet, seule leur plage repart
+function voirIndex(mo, vu) {
+  const ix = mo.m.geometry.index, a = ix.array;
+  if (!mo.orig) mo.orig = a.slice(mo.i0, mo.i0 + mo.n);
+  if (vu) a.set(mo.orig, mo.i0); else a.fill(mo.orig[0], mo.i0, mo.i0 + mo.n);
+  ix.addUpdateRange(mo.i0, mo.n); ix.needsUpdate = true;
+}
+// des sommets (la face dans l'atlas, une flaque de lumière, des fils) : réunis en un point, ou remis
+function voirSommets(mo, vu) {
+  const at = mo.m.geometry.attributes.position, a = at.array, i0 = mo.i0 * 3, n = mo.n * 3;
+  if (!mo.origP) mo.origP = a.slice(i0, i0 + n);
+  if (vu) a.set(mo.origP, i0); else for (let i = 0; i < n; i++) a[i0 + i] = mo.origP[i % 3];
+  at.addUpdateRange(i0, n); at.needsUpdate = true;
+}
+
+/* ---------------------------------------------------------------- en jeu */
+export class Mobilier {
+  // c : { scene, camera, col, hud, son, emettre, reseau (reseau.js), passantVit(p, dt, danger, ecraseur), secouer(k) }
+  constructor(c) {
+    this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
+    this.grille = new Map();
+    for (const it of this.liste) this.ranger(it);
+    this.tombent = [];      // ceux qui tombent (animés)
+    this.couches = [];      // ceux qui sont par terre, à remplacer
+    this.camionnettes = []; // la camionnette garée de l'équipe (main.js : on peut la prendre)
+    this.equipe = null;     // l'équipe au travail (ou en route)
+    this.agents = null;     // les deux agents, créés une fois (persoPas : une étape par image)
+    this.gen = null; this.cone = null;
+    // la camionnette, faite dès le départ : sa géométrie (engins.js, voiture : une par modèle et par couleur) reprend la roue
+    // du modèle ; une voiture du même modèle prise par le joueur (voitureConduite) compacte cette roue en place, et une
+    // fourgonnette d'une autre couleur faite ensuite ne se fusionnait plus (mergeGeometries : null)
+    this.van = this.camionnette();
+    this.minutes = 0; this.tDu = 0; this.essais = 0; this.tParle = 0;
+    // les voitures de la départementale voient les agents (main.js : OBSTACLES) ; loin de tout quand ils n'y sont pas
+    this.obstacles = [0, 1].map(() => ({ x: 1e6, z: 1e6, v: 0, sens: 1, ax: 0, az: 0, r: 0.5, demi: 0.5, cogner() {} }));
+    this.stats = { renverses: 0, remis: 0, parEquipe: 0, equipes: 0 };
+    // les routes, de 2 en 2 m, par cases de 8 m : à quelle distance d'une route est-on (la camionnette se gare hors des
+    // voies : la conduite assistée ne voit pas les boîtes du décor)
+    this.routes = new Map();
+    const R = c.reseau;
+    if (R) for (const s of R.seg) {
+      const A = R.n[s.a], Bn = R.n[s.b], l = Math.hypot(Bn.x - A.x, Bn.z - A.z), n = Math.max(1, Math.ceil(l / 2));
+      for (let i = 0; i <= n; i++) { const x = A.x + (Bn.x - A.x) * i / n, z = A.z + (Bn.z - A.z) * i / n, k = this.cle(Math.floor(x / CASE), Math.floor(z / CASE)); let L = this.routes.get(k); if (!L) this.routes.set(k, L = []); L.push(x, z); }
+    }
+  }
+  cle(i, j) { return (i + 512) * 1024 + (j + 512); }
+  // son emprise (ses boîtes, ou son pied) rangée dans la grille
+  ranger(it) {
+    let x0 = it.x - 0.1, z0 = it.z - 0.1, x1 = it.x + 0.1, z1 = it.z + 0.1;
+    for (const b of it.boites) { x0 = Math.min(x0, b.x0); z0 = Math.min(z0, b.z0); x1 = Math.max(x1, b.x1); z1 = Math.max(z1, b.z1); }
+    for (let i = Math.floor(x0 / CASE); i <= Math.floor(x1 / CASE); i++) for (let j = Math.floor(z0 / CASE); j <= Math.floor(z1 / CASE); j++) {
+      const k = this.cle(i, j); let l = this.grille.get(k); if (!l) this.grille.set(k, l = []); l.push(it);
+    }
+  }
+  // la distance de (x, z) à la route la plus proche (8 m au plus)
+  route(x, z) {
+    let d2 = 64; const i0 = Math.floor(x / CASE), j0 = Math.floor(z / CASE);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const L = this.routes.get(this.cle(i, j)); if (!L) continue;
+      for (let k = 0; k < L.length; k += 2) { const dx = L[k] - x, dz = L[k + 1] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; this.routeX = L[k]; this.routeZ = L[k + 1]; } }
+    }
+    return Math.sqrt(d2);
+  }
+  // le cercle (x, z, r) touche-t-il ce poteau (ses boîtes ; sans boîte, son pied) ?
+  touche(it, x, z, r) {
+    if (!it.boites.length) return Math.hypot(x - it.x, z - it.z) < r + 0.1;
+    for (const b of it.boites) {
+      let dx, dz;
+      if (b.o) {
+        const o = b.o, lx = (x - o.cx) * o.co - (z - o.cz) * o.si, lz = (x - o.cx) * o.si + (z - o.cz) * o.co;
+        dx = lx - Math.max(-o.hw, Math.min(o.hw, lx)); dz = lz - Math.max(-o.hd, Math.min(o.hd, lz));
+      } else { dx = x - Math.max(b.x0, Math.min(b.x1, x)); dz = z - Math.max(b.z0, Math.min(b.z1, z)); }
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  }
+  // Avant la physique du véhicule conduit (main.js : conduire) : ses cercles (vehicules.js : d.off, d.r), là où ils seront
+  // dans un instant, contre les poteaux debout de leurs cases. Rend le nombre de poteaux renversés.
+  heurter(tr, genre, dt) {
+    if (!MOTEUR.has(genre)) return 0;
+    const fx = Math.sin(tr.h), fz = Math.cos(tr.h), vx = fx * tr.v + fz * tr.vT, vz = fz * tr.v - fx * tr.vT, s = Math.hypot(vx, vz);
+    if (s < 0.15) return 0;
+    const OFF = tr.d.off, R = tr.d.r + 0.04, ax = vx * dt * 1.5, az = vz * dt * 1.5;
+    let n = 0;
+    for (let i = 0; i < OFF.length; i++) n += this.cercle(tr.pos.x + fx * OFF[i] + ax, tr.pos.z + fz * OFF[i] + az, R, vx, vz, tr);
+    return n;
+  }
+  // la remorque attelée (remorque.js : elle bute contre le décor, même un poteau fin) : ses cercles le long de son plateau,
+  // avec la vitesse du tracteur
+  heurterRemorque(att, tr, dt) {
+    if (!att || !att.tr || !tr) return 0;
+    const fx = Math.sin(tr.h), fz = Math.cos(tr.h), vx = fx * tr.v, vz = fz * tr.v, s = Math.abs(tr.v);
+    if (s < 0.15) return 0;
+    const hx = Math.sin(att.h), hz = Math.cos(att.h), R = REM.W / 2 + 0.04;
+    let n = 0;
+    for (let z = REM.Z0 + R; z <= REM.Z1 - R + 0.6; z += R) n += this.cercle(att.pos.x + hx * z + vx * dt * 1.5, att.pos.z + hz * z + vz * dt * 1.5, R, vx, vz, tr);
+    return n;
+  }
+  cercle(cx, cz, R, vx, vz, tr) {
+    let n = 0;
+    for (let i = Math.floor((cx - R) / CASE); i <= Math.floor((cx + R) / CASE); i++) for (let j = Math.floor((cz - R) / CASE); j <= Math.floor((cz + R) / CASE); j++) {
+      const l = this.grille.get(this.cle(i, j));
+      if (!l) continue;
+      for (let k = 0; k < l.length; k++) {
+        const it = l[k];
+        if (it.etat !== 'debout' || !it.plage.morceaux.length || !this.touche(it, cx, cz, R)) continue;
+        // (on ne renverse pas en s'en éloignant : en reculant contre un poteau qu'on vient de longer)
+        if ((it.x - cx) * vx + (it.z - cz) * vz < -0.3 * Math.hypot(it.x - cx, it.z - cz) * Math.hypot(vx, vz)) continue;
+        this.renverser(it, vx, vz, cx, cz, tr); n++;
+      }
+    }
+    return n;
+  }
+
+  // Le poteau it renversé par un véhicule qui va à (vx, vz), touché par son cercle centré en (cx, cz)
+  renverser(it, vx, vz, cx, cz, tr) {
+    const G = GENRES[it.genre] || GENRES.panneau, c = this.c, r = this.r, s = Math.hypot(vx, vz), m = G.masse;
+    // il tombe dans le sens du véhicule, un peu écarté de son milieu (frôlé de côté, il part de côté)
+    let dx = vx / s, dz = vz / s;
+    { const rx = it.x - cx, rz = it.z - cz, l = Math.hypot(rx, rz) || 1; dx += rx / l * 0.6; dz += rz / l * 0.6; const k = Math.hypot(dx, dz) || 1; dx /= k; dz /= k; }
+    for (const b of it.boites) c.col.retirer(b);
+    this.construire(it);
+    this.voir(it, false);
+    const h = it.h, vb = s * (1 - m) * 0.5;
+    // où il finira couché : au bout de sa glissade ; l'angle pour que sa tête touche le sol (en pente), ce qu'il faut le
+    // soulever pour que rien ne passe sous le sol (une traverse, un bras de lampe)
+    const xf = it.x + dx * vb * vb / 12, zf = it.z + dz * vb * vb / 12;
+    const rest = Math.max(1.05, Math.min(2.1, Math.PI / 2 + Math.atan2(sol(xf, zf) - sol(xf + dx * h, zf + dz * h), h)));
+    it.chute = { dx, dz, sx: dx, sz: dz, th: 0, om: s / (h * (0.6 + m)) * 1.6 + 0.25, vb, vy: s > 4 ? (s - 4) * 0.35 * (1 - m) : 0, y: 0, bx: it.x, bz: it.z, rest, lev: this.soulever(it, dx, dz, rest), rebonds: 0, posee: false, sol0: sol(it.x, it.z) };
+    it.etat = 'tombe'; this.tombent.push(it); this.stats.renverses++;
+    it.du = this.echeance(this.minutes);
+    // le véhicule : secoué, un peu ralenti (jamais arrêté net)
+    const k = Math.min(1, s / 8), perte = G.perte * (0.45 + 0.55 * k);
+    if (tr) { tr.v *= 1 - perte; tr.vT *= 1 - perte * 0.5; if (tr.tgv !== undefined) { tr.tgv -= Math.sign(tr.v || 1) * (0.15 + 0.8 * m) * k; tr.rlv += (r() - 0.5) * 0.5 * m * k; } }
+    c.secouer?.(Math.min(1, 0.08 + (0.12 + 0.6 * m) * k));
+    c.son?.renverse?.(G.son, Math.min(1, 0.35 + 0.65 * k));
+    if (G.verre && s > 3) c.son?.renverse?.('verre', Math.min(1, s / 10));
+    // des éclats (peinture, bois, plastique ; le verre d'une lampe)
+    if (c.emettre) {
+      const y = it.y0 + Math.min(1.1, h * 0.4), nE = 6 + Math.round(8 * k);
+      for (let i = 0; i < nE; i++) c.emettre(it.x + (r() - 0.5) * 0.3, y + r() * 0.4, it.z + (r() - 0.5) * 0.3, dx * s * (0.25 + r() * 0.3) + (r() - 0.5) * 2, 1.2 + r() * 2.2, dz * s * (0.25 + r() * 0.3) + (r() - 0.5) * 2, 0.9 + r() * 0.5, G.eclat, 0.35, 9.8, 0.05);
+      if (G.verre && s > 3) for (let i = 0; i < 8; i++) { const yy = it.y0 + h * 0.92; c.emettre(it.x + dx * 0.4, yy, it.z + dz * 0.4, dx * s * 0.4 + (r() - 0.5) * 3, 0.5 + r() * 1.5, dz * s * 0.4 + (r() - 0.5) * 3, 1.1, 0xfff3c4, 0.25, 9.8, 0.05); }
+    }
+    // l'équipe au travail tout près le voit faire
+    const E = this.equipe;
+    if (E && E.A && Math.hypot(E.it.x - it.x, E.it.z - it.z) < 70) this.dire(E.A.w, TRAVAUX.encore, 2.6, true);
+  }
+  // le petit maillage du poteau tombé : ses triangles recopiés du décor, sa face de l'atlas ; son pied à l'origine
+  construire(it) {
+    if (!it.plage.morceaux.length) return false;
+    const { g, y0 } = copierDecor(it.plage.morceaux, it.x, it.z);
+    it.y0 = y0;
+    const grp = new THREE.Group(), mesh = new THREE.Mesh(g, MAT);
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = 1; grp.add(mesh);
+    let h = 0; const p = g.attributes.position.array;
+    for (let i = 1; i < p.length; i += 3) h = Math.max(h, p[i]);
+    if (it.atlas.morceaux.length) {
+      const f = copierFace(it.atlas.morceaux, it.x, y0, it.z);
+      if (f) { const mf = new THREE.Mesh(f.g, f.mat); mf.renderOrder = 1; grp.add(mf); const q = f.g.attributes.position.array; for (let i = 1; i < q.length; i += 3) h = Math.max(h, q[i]); }
+    }
+    it.h = Math.max(0.6, h);
+    grp.position.set(it.x, y0, it.z); grp.name = 'mobilier renversé';
+    this.c.scene.add(grp);
+    it.g = grp;
+    return true;
+  }
+  // couché à l'angle th dans le sens (dx, dz) : de combien le soulever pour que rien ne passe sous son pied
+  soulever(it, dx, dz, th) {
+    orienter(Q0, dx, dz, th);
+    let y = 0;
+    for (const m of it.g.children) {
+      const p = m.geometry.attributes.position.array;
+      for (let i = 0; i < p.length; i += 3) { V3.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(Q0); if (V3.y < y) y = V3.y; }
+    }
+    return -y + 0.015;
+  }
+  // montrer ou cacher le poteau dans le décor : ses triangles, sa face, sa lampe la nuit, ses fils, sa tache de contact
+  voir(it, vu) {
+    for (const mo of it.plage.morceaux) voirIndex(mo, vu);
+    for (const mo of it.atlas.morceaux) voirSommets(mo, vu);
+    for (const mo of it.nuits) voirSommets(mo, vu);
+    // une travée de fils est tendue entre deux poteaux : cachée tant que l'un des deux est par terre
+    for (const f of it.fils) { const avant = f.bas; f.bas += vu ? -1 : 1; if ((avant === 0) !== (f.bas === 0)) voirSommets(f, f.bas === 0); }
+    const ao = MOBILIER.ao, at = ao && ao.geometry.attributes.color;
+    if (at) for (const t of it.taches) {
+      const A = at.array, s = at.itemSize;
+      if (!t.alpha) { t.alpha = []; for (let i = t.a0; i < t.a1; i++) t.alpha.push(A[i * s + 3]); }
+      for (let i = t.a0; i < t.a1; i++) A[i * s + 3] = vu ? t.alpha[i - t.a0] : 0;
+      at.addUpdateRange(t.a0 * s, (t.a1 - t.a0) * s); at.needsUpdate = true;
+    }
+  }
+  // quand le remplacer : une à deux heures du jeu plus tard, aux heures des services techniques, sinon le jour ouvré suivant
+  echeance(m) {
+    let du = m + 60 + this.r() * 60;
+    for (let k = 0; k < 12 && !ouvrable(du); k++) {
+      const j = jourDe(du), h = heureDe(du);
+      du = (h < VOIRIE[0] ? j : j + 1) * 1440 + VOIRIE[0] + this.r() * 90;
+    }
+    return du;
+  }
+  // tout de suite (essais : le banc poteaux)
+  forcer(it) { it.du = this.minutes; this.tDu = 0; }
+
+  /* -------------------------------------------------------------- la chute */
+  tomber(it, dt) {
+    const c = it.chute, h = it.h, g = it.g;
+    if (c.vb > 0) { c.bx += c.sx * c.vb * dt; c.bz += c.sz * c.vb * dt; if (c.y <= 0) c.vb = Math.max(0, c.vb - 6 * dt); }
+    if (c.y > 0 || c.vy > 0) {
+      c.vy -= 9.81 * dt; c.y += c.vy * dt;
+      if (c.y <= 0) { c.y = 0; if (c.vy < -1.5) { c.vy *= -0.3; this.poussiere(it, 0.4); } else c.vy = 0; }
+    }
+    if (!c.posee) {
+      if (c.y <= 0) c.om += 1.5 * 9.81 / h * Math.sin(Math.max(0.08, c.th)) * dt; // (la pesanteur le couche ; en l'air, il tourne sur son élan)
+      c.th += c.om * dt;
+      if (c.th < 0.05 && c.om < 0) { c.th = 0.05; c.om = 0; } // (rebondi, il ne repasse pas la verticale : il retombe du même côté)
+      if (c.th >= c.rest) {
+        c.th = c.rest;
+        const fort = c.om;
+        if (c.om > 2.2 && c.rebonds < 2) { c.om *= -0.22; c.rebonds++; } else { c.om = 0; if (c.y <= 0) c.posee = true; }
+        if (fort > 0.5 && c.rebonds <= 1) { this.c.son?.renverse?.('sol', Math.min(1, 0.3 + fort * 0.08 + GENRES[it.genre].masse * 0.5)); this.poussiere(it, 1); }
+      }
+    }
+    const lev = c.lev * Math.min(1, Math.max(0, c.th / c.rest));
+    g.position.set(c.bx, it.y0 + sol(c.bx, c.bz) - c.sol0 + c.y + lev, c.bz);
+    orienter(g.quaternion, c.dx, c.dz, c.th);
+    return c.posee && c.vb <= 0 && c.y <= 0 && c.vy === 0;
+  }
+  // un peu de poussière le long du poteau, là où il touche le sol
+  poussiere(it, k) {
+    const e = this.c.emettre, c = it.chute, r = this.r;
+    if (!e) return;
+    for (let i = 0; i < 4 + 6 * k; i++) { const u = r() * it.h, x = c.bx + c.dx * u, z = c.bz + c.dz * u; e(x, sol(x, z) + 0.15, z, (r() - 0.5) * 0.8, 0.3 + r() * 0.5, (r() - 0.5) * 0.8, 1.2, 0xcfc1a0, 0.9, -0.2); }
+  }
+  // couché pour de bon : son maillage ne bouge plus (ses matrices calculées une fois)
+  figer(it) { const g = it.g; g.updateMatrix(); g.updateMatrixWorld(true); g.matrixAutoUpdate = false; for (const o of g.children) { o.updateMatrix(); o.matrixAutoUpdate = false; } }
+  degeler(it) { const g = it.g; g.matrixAutoUpdate = true; for (const o of g.children) o.matrixAutoUpdate = true; }
+  // remis d'aplomb dans le décor : ses triangles, sa face, sa lampe, ses fils, sa boîte ; le petit maillage jeté
+  remettre(it) {
+    this.voir(it, true);
+    for (const b of it.boites) this.c.col.remettre(b);
+    if (it.g) { this.c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null; }
+    it.etat = 'debout'; it.chute = null;
+    const i = this.couches.indexOf(it); if (i >= 0) this.couches.splice(i, 1);
+    this.stats.remis++; this.essais = 0;
+  }
+  // quelqu'un (le joueur, un de ses véhicules) sur sa place : on attend qu'il s'en aille (sa boîte le repousserait)
+  occupe(it, c) {
+    if (Math.hypot(c.ego.x - it.x, c.ego.z - it.z) < 2.6) return true;
+    for (const v of c.vehicules || []) { const p = v.p.pos; if (Math.hypot(p.x - it.x, p.z - it.z) < 3.4) return true; }
+    return false;
+  }
+  // un véhicule du joueur arrêté sur le poteau couché (l'équipe ne pourrait pas le prendre : elle attend qu'il s'en aille)
+  dessus(it, c) {
+    const ch = it.chute; if (!ch) return false;
+    for (const v of c.vehicules || []) { const p = v.p.pos; if (this.segment(p.x, p.z, ch.bx, ch.bz, ch.bx + ch.dx * it.h, ch.bz + ch.dz * it.h) < v.p.d.r + 1.6) return true; }
+    return false;
+  }
+  // vu de la caméra (le poteau couché : sa boule englobante)
+  vu(it) {
+    const g = it.g; if (!g) return lod.vu(it.x, it.y0 + 1, it.z, 2);
+    return lod.vu(g.position.x + (it.chute ? it.chute.dx : 0) * it.h / 2, g.position.y + 0.5, g.position.z + (it.chute ? it.chute.dz : 0) * it.h / 2, it.h / 2 + 0.5);
+  }
+
+  /* -------------------------------------------------------------- à chaque image */
+  // c : { t, minutes, ego, danger, ecraseur, vehicules } (main.js : bourg)
+  maj(dt, c) {
+    this.minutes = c.minutes;
+    for (let i = this.tombent.length - 1; i >= 0; i--) {
+      const it = this.tombent[i];
+      if (this.tomber(it, dt)) { this.tombent.splice(i, 1); it.etat = 'couche'; this.figer(it); this.couches.push(it); }
+    }
+    if (this.gen) this.creer();
+    if (this.equipe) this.travailler(dt, c);
+    // les échéances, une fois par seconde
+    if ((this.tDu -= dt) > 0 || !this.couches.length) return;
+    this.tDu = 1;
+    const cam = this.c.camera.position;
+    for (const it of this.couches) {
+      if (it.etat !== 'couche' || this.minutes < it.du) continue;
+      if (!ouvrable(this.minutes)) { it.du = this.echeance(this.minutes); continue; }
+      const E = this.equipe, d = Math.hypot(cam.x - it.x, cam.z - it.z);
+      // l'équipe est déjà là : elle enchaîne s'il est tout près de sa camionnette
+      if (E && Math.hypot(E.vx - it.x, E.vz - it.z) < 70) { if (!E.file.includes(it) && E.it !== it) E.file.push(it); continue; }
+      // tout près et sous nos yeux : une équipe vient (pas tant qu'un véhicule du joueur est garé dessus) ; loin, ou sans qu'on
+      // le regarde, il est remis, simplement (tout près sans le regarder : on lui laisse une heure du jeu pour qu'on se
+      // retourne)
+      const vu = d < LOIN && this.vu(it);
+      if (d < PROCHE && vu && this.essais < 4) { if (!E && !this.dessus(it, c)) { this.appeler(it, c); return; } continue; }
+      if ((!vu && (d > PROCHE || this.minutes > it.du + 60)) || (vu && (d > LOIN || this.essais >= 4))) { if (!this.occupe(it, c)) this.remettre(it); }
+    }
+  }
+
+  /* -------------------------------------------------------------- l'équipe */
+  // les deux agents, créés une fois, en dix-huit étapes (une par image : perso.js, persoPas) ; le cône ; la camionnette
+  creer() {
+    const G = this.gen;
+    for (const p of G) if (!p.fait) { const r = p.it.next(); if (r.done) { p.fait = true; p.m = r.value; } return; }
+    const { scene, hud } = this.c;
+    this.agents = G.map((p, i) => {
+      const w = new Passant(p.m, { x0: 0, z0: 0, x1: 0, z1: 0 }, hasard(4243 + i));
+      w.allure = 1.15; w.cri = hud.etiquette('', 'bulle'); w.p.etq = w.cri;
+      w.p.m.groupe.visible = false; scene.add(w.p.m.groupe);
+      return { w, but: { x: 0, z: 0 }, dedans: true, i, vide: new THREE.Object3D(), dMin: 1e9, bloque: 0 };
+    });
+    for (const a of this.agents) a.vide.userData.demi = 0.22;
+    // le cône de signalisation (orange, sa bande blanche rétroréfléchissante, son socle noir)
+    const gc = compacter(indexer(fusion([B(0.36, 0.035, 0.36, '#262626', 0, 0.0175, 0), C(0.025, 0.155, 0.52, 12, '#ff6a13', 0, 0.295, 0), C(0.072, 0.094, 0.09, 12, '#f2f2ee', 0, 0.34, 0)]), true));
+    this.cone = new THREE.Mesh(gc, MAT); this.cone.castShadow = true; this.cone.userData.demi = 0.16; this.cone.visible = false; this.cone.name = 'cône';
+    scene.add(this.cone);
+    this.gen = null;
+  }
+  // la camionnette blanche des services techniques (une fourgonnette, engins.js ; sa rampe orange sur le toit) : à part, pour
+  // qu'on puisse la prendre (elle reste un modèle de voiture(), son nom et sa couleur dans userData)
+  camionnette() {
+    const m = voiture(BLANC, 'utilitaire');
+    m.traverse(o => { if (!o.geometry) return; if (!o.geometry.index && o.material && o.material.flatShading) indexer(o.geometry, true); compacter(o.geometry); });
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    // (le toit : le plus haut près de l'axe, sans l'antenne)
+    const bb = m.geometry.boundingBox, pa = m.geometry.attributes.position.array, zc = bb.min.z + (bb.max.z - bb.min.z) * 0.62;
+    let y = 0; for (let i = 0; i < pa.length; i += 3) if (Math.abs(pa[i]) < 0.2) y = Math.max(y, pa[i + 1]);
+    const rampe = new THREE.Mesh(compacter(indexer(fusion([B(1.0, 0.07, 0.24, '#2b2b30', 0, y + 0.035, zc), B(0.36, 0.09, 0.2, '#ff8f1f', 0.3, y + 0.11, zc), B(0.36, 0.09, 0.2, '#ff8f1f', -0.3, y + 0.11, zc)]), true)), MAT);
+    rampe.castShadow = true; m.add(rampe);
+    m.castShadow = true; m.receiveShadow = true; m.name = 'camionnette des services techniques';
+    return m;
+  }
+  // Une équipe pour le poteau it : la camionnette garée hors de la vue (et des routes), les agents qui en descendent
+  appeler(it, c) {
+    if (!this.agents) { if (!this.gen) this.gen = TENUES.map((o, i) => ({ it: persoPas({ ...tirerApparence(hasard(7717 + i * 31), { actif: true }), ...o }), fait: false, m: null })); return; }
+    const P = this.garer(it, c);
+    if (!P) { this.essais++; this.tDu = 3; return; } // (pas de place hors de la vue pour l'instant : on réessaie, puis on renonce)
+    this.essais = 0;
+    if (!this.van) this.van = this.camionnette();
+    const m = this.van, { col, scene } = this.c;
+    m.position.set(P.x, sol(P.x, P.z), P.z); m.rotation.set(0, P.h, 0); m.visible = true;
+    if (!m.parent) scene.add(m);
+    const boite = col.boiteO(P.x, P.z, 1.8, 4.3, P.h); boite.haut = false;
+    const cv = { m, x: P.x, z: P.z, h: P.h, boite };
+    this.camionnettes.length = 0; this.camionnettes.push(cv);
+    this.equipe = { it, file: [], cv, vx: P.x, vz: P.z, vh: P.h, phase: 0, t: 0, porte: null, A: this.agents[0], B: this.agents[1], dit: false };
+    this.stats.equipes++;
+    this.debut(this.equipe);
+  }
+  // la place de la camionnette : autour du poteau, de 7 à 36 m, hors de la vue, hors des voies, sur un sol à peu près plat,
+  // sans rien dessous, un chemin à pied dégagé jusqu'au poteau
+  garer(it, c) {
+    const col = this.c.col, r = this.r, cam = this.c.camera.position, ch = it.chute;
+    const mx = ch ? ch.bx + ch.dx * it.h / 2 : it.x, mz = ch ? ch.bz + ch.dz * it.h / 2 : it.z;
+    let mieux = null, score = 1e9;
+    this.route(it.x, it.z);
+    const rx = this.routeX ?? it.x + 1, rz = this.routeZ ?? it.z, h0 = Math.atan2(rx - it.x, rz - it.z) + Math.PI / 2;
+    for (const d of [7, 9, 12, 15, 19, 24, 30, 36]) {
+      const a0 = r() * Math.PI * 2;
+      for (let k = 0; k < 16; k++) {
+        const a = a0 + k * Math.PI / 8, x = it.x + Math.cos(a) * d, z = it.z + Math.sin(a) * d;
+        if (Math.hypot(x - cam.x, z - cam.z) < 12 || lod.vu(x, sol(x, z) + 1.2, z, 2.8)) continue;
+        if ((c.vehicules || []).some(v => Math.hypot(v.p.pos.x - x, v.p.pos.z - z) < 5)) continue;
+        // hors des voies, le long de la route la plus proche (sinon, le long de celle du poteau)
+        const dr = this.route(x, z);
+        if (dr < 4.6) continue;
+        const h = dr < 8 ? Math.atan2(x - this.routeX, z - this.routeZ) + Math.PI / 2 : h0, fx = Math.sin(h), fz = Math.cos(h);
+        let libre = true;
+        for (const o of [-1.35, 0, 1.35]) { SONDE.set(x + fx * o, 0, z + fz * o); if (col.resoudre(SONDE, 1.0) || col.rangs(SONDE, 1.0, false)) { libre = false; break; } }
+        if (!libre) continue;
+        const yA = sol(x + fx * 2, z + fz * 2), yR = sol(x - fx * 2, z - fz * 2), yG = sol(x + fz, z - fx), yD = sol(x - fz, z + fx);
+        if (Math.abs(yA - yR) > 0.55 || Math.abs(yG - yD) > 0.3) continue;
+        // pas sur le poteau couché
+        if (ch && this.segment(x, z, ch.bx, ch.bz, ch.bx + ch.dx * it.h, ch.bz + ch.dz * it.h) < 2.6) continue;
+        // à pied, de sa porte au poteau : rien en travers
+        const px = x - fz * 1.4, pz = z + fx * 1.4, L = Math.hypot(mx - px, mz - pz), n = Math.ceil(L / 0.5);
+        for (let i = 1; i < n - 2 && libre; i++) { SONDE.set(px + (mx - px) * i / n, 0, pz + (mz - pz) * i / n); if (col.resoudre(SONDE, 0.32) || col.rangs(SONDE, 0.32, false)) libre = false; }
+        if (!libre) continue;
+        const sc = d + (dr < 5.5 ? 12 : 0);
+        if (sc < score) { score = sc; mieux = { x, z, h }; }
+      }
+      if (mieux && score < d + 6) break;
+    }
+    return mieux;
+  }
+  segment(x, z, ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  }
+  // une réplique d'un agent (une à la fois ; urgent : même si on vient d'en dire une)
+  dire(w, liste, duree = 2.6, urgent = false) {
+    if (!w || !w.p.m.groupe.visible || (!urgent && this.tParle > 0)) return;
+    this.c.hud.bulle(w.cri, liste[Math.floor(this.r() * liste.length)], duree); this.tParle = duree + 7;
+  }
+  // un agent va en (x, z) (Passant : sa zone réduite à ce point)
+  // (bloque : depuis quand il n'approche plus ; on ne l'attend pas indéfiniment à un pas de sa place, derrière un obstacle)
+  aller(a, x, z) { const w = a.w; a.but.x = x; a.but.z = z; w.zone.x0 = w.zone.x1 = x; w.zone.z0 = w.zone.z1 = z; w.cible.x = x; w.cible.z = z; w.attente = 0; a.dMin = 1e9; a.bloque = 0; }
+  arrive(a, d = 0.7) { if (a.dedans) return true; const e = Math.hypot(a.w.p.pos.x - a.but.x, a.w.p.pos.z - a.but.z); return e < d || (a.bloque > 2 && e < 3.5) || a.bloque > 6; }
+  // il descend de la camionnette (sa porte latérale, côté trottoir) ; il y remonte
+  sortir(a, E) {
+    const fx = Math.sin(E.vh), fz = Math.cos(E.vh), x = E.vx - fz * 1.35 + fx * (0.4 - a.i * 0.8), z = E.vz + fx * 1.35 + fz * (0.4 - a.i * 0.8);
+    a.w.p.placer(x, z, E.vh - Math.PI / 2); a.w.p.m.groupe.visible = true; a.dedans = false; a.w.attente = 0; a.w.fuite = 0;
+    this.aller(a, x, z);
+  }
+  rentrer(a) { a.dedans = true; a.w.p.m.groupe.visible = false; a.w.p.porte = null; a.w.p.outil = null; a.w.cri.vu = false; }
+  porte(E) { const fx = Math.sin(E.vh), fz = Math.cos(E.vh); return { x: E.vx - fz * 1.35, z: E.vz + fx * 1.35 }; }
+  // ce qui est long se porte à deux
+  long(it) { return it.h > 3.4; }
+  // les points d'un remplacement : où tombe le cône (côté route), où l'on prend le poteau couché (un bout et l'autre, à
+  // deux), où l'on se tient pour le relever
+  points(E) {
+    const it = E.it, c = it.chute, h = it.h, P = this.porte(E);
+    // le côté du poteau couché où l'on se tient : celui de la camionnette
+    let px = -c.dz, pz = c.dx;
+    if ((P.x - c.bx) * px + (P.z - c.bz) * pz < 0) { px = -px; pz = -pz; }
+    const d = this.route(it.x, it.z), rx = this.routeX, rz = this.routeZ;
+    let cx = it.x + px * 1.3, cz = it.z + pz * 1.3;
+    if (d < 7.5 && rx !== undefined) { const l = Math.hypot(rx - it.x, rz - it.z) || 1; cx = it.x + (rx - it.x) / l * Math.min(1.6, l * 0.5); cz = it.z + (rz - it.z) / l * Math.min(1.6, l * 0.5); }
+    const lng = this.long(it), u = lng ? 0.85 : 0.5;
+    // (chaque place où se tenir, d'un côté ou de l'autre du poteau, en revenant vers son pied tant qu'elle tombe dans le
+    // décor : un poteau couché en travers d'une grille, d'un mur, se prend par le bout qu'on atteint)
+    const place = (bx, bz, u0, cote) => {
+      for (let v = u0; v >= -0.3; v -= 0.3) for (const s of [cote, -cote]) {
+        const x = bx + c.dx * h * Math.max(0, v) + px * s, z = bz + c.dz * h * Math.max(0, v) + pz * s;
+        if (this.libre(x, z)) return { x, z };
+      }
+      return { x: bx + px * cote, z: bz + pz * cote };
+    };
+    return {
+      px, pz, cone: this.libre(cx, cz) ? { x: cx, z: cz } : place(it.x, it.z, 0, 1.3),
+      prendA: place(c.bx, c.bz, u, 0.45), prendB: place(c.bx, c.bz, 0.35 / h, 0.45), poserA: place(it.x, it.z, u, 0.45),
+      leverA: place(it.x, it.z, 0, 0.75), leverB: place(it.x, it.z, 0, -0.75),
+    };
+  }
+  // un agent peut-il se tenir là (rien du décor, pas dans les vignes) ?
+  libre(x, z) { SONDE.set(x, 0, z); if (this.c.col.resoudre(SONDE, 0.3)) return false; SONDE.set(x, 0, z); return !this.c.col.rangs(SONDE, 0.3, false); }
+  // l'arrière de la camionnette (on y range le poteau tombé, on y prend le neuf)
+  arriere(E) { const fx = Math.sin(E.vh), fz = Math.cos(E.vh); return { x: E.vx - fx * 2.9, z: E.vz - fz * 2.9 }; }
+  debut(E) {
+    E.phase = 0; E.t = 0; E.pts = this.points(E); E.dit = false;
+    E.it.etat = 'equipe'; this.degeler(E.it);
+    for (const a of [E.A, E.B]) this.sortir(a, E);
+    this.aller(E.A, E.pts.prendA.x, E.pts.prendA.z); this.aller(E.B, E.pts.cone.x, E.pts.cone.z);
+    // B porte le cône
+    const cn = this.cone; E.B.w.p.m.groupe.add(cn); cn.position.set(0, 0.92, 0.36); cn.rotation.set(0, 0, 0); cn.visible = true; E.B.w.p.porte = cn;
+  }
+  phase(E, k) { E.phase = k; E.t = 0; }
+  // la pose du poteau porté : sur l'épaule de A (un poteau court), ou de A à B (long, A devant)
+  epaule(a, out) {
+    const p = a.w.p, k = p.m.echelle || 1, h = p.hv;
+    out.set(p.pos.x - Math.cos(h) * 0.19 * k, p.pos.y + 1.6 * k, p.pos.z + Math.sin(h) * 0.19 * k);
+    return out;
+  }
+  porter(E, k = 1) {
+    const it = E.it, g = it.g, h = it.h, SA = this.epaule(E.A, V3);
+    let ux, uz, mx = SA.x, my = SA.y, mz = SA.z;
+    if (E.porte === 'AB') {
+      const SB = this.epaule(E.B, new THREE.Vector3());
+      ux = SA.x - SB.x; uz = SA.z - SB.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+      mx = (SA.x + SB.x) / 2; my = (SA.y + SB.y) / 2; mz = (SA.z + SB.z) / 2;
+    } else { ux = Math.sin(E.A.w.p.hv); uz = Math.cos(E.A.w.p.hv); }
+    // son milieu à l'épaule, couché le long de la marche
+    const x = mx - ux * h / 2, z = mz - uz * h / 2;
+    orienter(Q0, ux, uz, Math.PI / 2);
+    if (k >= 1) { g.position.set(x, my, z); g.quaternion.copy(Q0); }
+    else { g.position.lerp(V3.set(x, my, z), k); g.quaternion.slerp(Q0, k); }
+  }
+  // couché à sa place (au pied du poteau neuf), à l'angle th
+  coucher(E, th, k = 1) {
+    const it = E.it, c = it.chute, lev = c.lev * Math.min(1, th / c.rest);
+    orienter(Q0, c.dx, c.dz, th); V3.set(it.x, it.y0 + lev, it.z);
+    if (k >= 1) { it.g.position.copy(V3); it.g.quaternion.copy(Q0); } else { it.g.position.lerp(V3, k); it.g.quaternion.slerp(Q0, k); }
+  }
+  // tourner un agent vers (x, z)
+  regarder(a, x, z, dt) { const p = a.w.p; p.h = versAngle(p.h, Math.atan2(x - p.pos.x, z - p.pos.z), 5 * dt); }
+  // s'accroupir (porte : un objet invisible, bas : anim.js s'accroupit d'autant plus qu'il est bas) ; y de 0,9 à 0,25
+  accroupir(a, y) { const v = a.vide; v.position.set(0, y, 0.38); a.w.p.porte = v; }
+  // à chaque image, l'équipe : les agents vivent (ils s'écartent des véhicules), les étapes avancent
+  travailler(dt, c) {
+    const E = this.equipe, it = E.it, cam = this.c.camera.position;
+    this.tParle = Math.max(0, this.tParle - dt);
+    for (const a of [E.A, E.B]) if (!a.dedans) {
+      this.c.passantVit(a.w, dt, c.danger, c.ecraseur);
+      const e = Math.hypot(a.w.p.pos.x - a.but.x, a.w.p.pos.z - a.but.z);
+      if (e < a.dMin - 0.15) { a.dMin = e; a.bloque = 0; } else a.bloque += dt;
+    }
+    for (let i = 0; i < 2; i++) { const a = [E.A, E.B][i], o = this.obstacles[i]; if (a.dedans) { o.x = 1e6; o.z = 1e6; } else { o.x = a.w.p.pos.x; o.z = a.w.p.pos.z; } }
+    // on s'en va loin : tout est fini d'un coup
+    if (Math.hypot(cam.x - E.vx, cam.z - E.vz) > ABANDON) { this.terminer(c); return; }
+    if (E.porte && it.g) this.porter(E, Math.min(1, E.lever ?? 1));
+    // un agent qui s'écarte d'un véhicule, ou aplati (mode WTF) : le travail attend
+    const trouble = [E.A, E.B].some(a => !a.dedans && (a.w.ecrase > 0 || a.w.fuite > 0 || a.w.p.sautT > 0));
+    if ([E.A, E.B].some(a => !a.dedans && a.w.p.sautT > 0 && a.w.ecrase <= 0)) this.dire([E.A, E.B].find(a => a.w.p.sautT > 0).w, TRAVAUX.saute, 2.2);
+    // on passe près d'eux (à pied, ou au pas) : un mot
+    if (!E.dit && Math.hypot(c.ego.x - E.A.w.p.pos.x, c.ego.z - E.A.w.p.pos.z) < 30 && !E.A.dedans) { E.dit = true; this.dire(E.A.w, TRAVAUX.arrivee, 2.6); }
+    else if (!E.A.dedans && Math.hypot(c.ego.x - it.x, c.ego.z - it.z) < 9 && (!c.danger || Math.abs(c.danger.v) < 4)) this.dire(this.r() < 0.5 ? E.A.w : E.B.w, TRAVAUX.joueur, 3);
+    if (trouble) return;
+    E.t += dt;
+    const P = E.pts, A = E.A, Bg = E.B, lng = this.long(it), coince = (E.t > 45 || [A, Bg].some(a => !a.dedans && a.bloque > 8)) && !this.vuAgents(E);
+    switch (E.phase) {
+      case 0: // A va au poteau tombé, B porte le cône
+        if (coince) this.teleporter(E);
+        if (this.arrive(Bg)) { this.regarder(Bg, it.x, it.z, dt); this.phase(E, 1); this.dire(Bg.w, TRAVAUX.cone, 2); }
+        break;
+      case 1: { // B pose le cône
+        const u = Math.min(1, E.t / 1.0);
+        this.regarder(Bg, it.x, it.z, dt);
+        this.cone.position.y = 0.92 - 0.72 * lisse(u);
+        if (u >= 1) {
+          const cn = this.cone, p = Bg.w.p; cn.updateMatrixWorld(true); cn.getWorldPosition(V3);
+          this.c.scene.add(cn); cn.position.set(V3.x, sol(V3.x, V3.z), V3.z); cn.rotation.set(0, this.r() * 6, 0); p.porte = null;
+          if (lng) this.aller(Bg, P.prendB.x, P.prendB.z);
+          this.phase(E, 2);
+        }
+        break;
+      }
+      case 2: // à leur place pour le prendre
+        if (coince) this.teleporter(E);
+        if (this.arrive(A) && (!lng || this.arrive(Bg))) {
+          for (const a of lng ? [A, Bg] : [A]) { this.regarder(a, it.chute.bx + it.chute.dx * it.h / 2, it.chute.bz + it.chute.dz * it.h / 2, dt); }
+          if (E.t > 0.4) this.phase(E, 3);
+        }
+        break;
+      case 3: { // accroupis, ils le prennent ; il monte à l'épaule
+        const u = Math.min(1, E.t / 0.7);
+        for (const a of lng ? [A, Bg] : [A]) this.accroupir(a, u < 0.5 ? 0.9 - 1.3 * u : 0.25 + 1.3 * (u - 0.5));
+        if (u >= 1) {
+          for (const a of lng ? [A, Bg] : [A]) { a.w.p.porte = null; a.w.p.outil = EPAULE; }
+          E.porte = lng ? 'AB' : 'A'; E.lever = 0;
+          const R = this.arriere(E); this.aller(A, R.x, R.z);
+          if (!lng) this.aller(Bg, P.leverB.x, P.leverB.z);
+          this.phase(E, 4);
+        }
+        break;
+      }
+      case 4: // à la camionnette (B suit, à deux)
+        E.lever = Math.min(1, E.t / 0.8);
+        if (lng) this.suivre(E);
+        if (coince) this.teleporter(E);
+        if (this.arrive(A, 1.1)) { it.g.visible = false; this.phase(E, 5); }
+        break;
+      case 5: // le vieux dans la camionnette, le neuf sorti
+        if (lng) this.suivre(E);
+        if (E.t > 1.4) { it.g.visible = true; this.aller(A, P.poserA.x, P.poserA.z); this.phase(E, 6); }
+        break;
+      case 6: // le neuf porté jusqu'à sa place
+        if (lng) this.suivre(E);
+        if (coince) this.teleporter(E);
+        if (this.arrive(A) && (!lng || this.arrive(Bg, 1.6))) { E.porte = null; E.pose = 0; this.phase(E, 7); }
+        break;
+      case 7: { // posé à terre, au pied de sa place
+        const u = Math.min(1, E.t / 0.8);
+        this.coucher(E, it.chute.rest, u);
+        if (u >= 1) {
+          for (const a of [A, Bg]) a.w.p.outil = null;
+          this.aller(A, P.leverA.x, P.leverA.z); this.aller(Bg, P.leverB.x, P.leverB.z);
+          this.phase(E, 8);
+        }
+        break;
+      }
+      case 8: // de part et d'autre du pied
+        if (coince) this.teleporter(E);
+        if (this.arrive(A, 0.5) && this.arrive(Bg, 0.5)) { for (const a of [A, Bg]) a.w.p.outil = TENIR; this.dire(Bg.w, TRAVAUX.lever, 2.8, true); this.phase(E, 9); }
+        break;
+      case 9: { // ils le relèvent
+        for (const a of [A, Bg]) this.regarder(a, it.x, it.z, dt);
+        const u = Math.min(1, E.t / 4.5);
+        this.coucher(E, it.chute.rest * (1 - lisse(u)));
+        if (u >= 1) {
+          for (const a of [A, Bg]) a.w.p.outil = null;
+          this.remettre(it); this.stats.parEquipe++;
+          this.aller(Bg, P.cone.x, P.cone.z);
+          this.phase(E, 10);
+        }
+        break;
+      }
+      case 10: // B reprend le cône
+        if (coince) this.teleporter(E);
+        if (this.arrive(Bg)) {
+          this.regarder(Bg, this.cone.position.x, this.cone.position.z, dt);
+          if (E.t > 0.3) { const cn = this.cone, p = Bg.w.p; p.m.groupe.add(cn); cn.position.set(0, 0.2, 0.36); cn.rotation.set(0, 0, 0); p.porte = cn; this.dire(A.w, TRAVAUX.fini, 2.4); this.phase(E, 11); }
+        }
+        break;
+      case 11: { // relevé, le cône à la main ; à la camionnette
+        const u = Math.min(1, E.t / 0.9);
+        this.cone.position.y = 0.2 + 0.72 * lisse(u);
+        if (u >= 1) { if (E.cv) { const D = this.porte(E); this.aller(A, D.x, D.z); this.aller(Bg, D.x, D.z); } else this.aPied(E); this.phase(E, 12); }
+        break;
+      }
+      case 12: // ils remontent (sans camionnette, prise par le joueur : ils s'en vont à pied, cachés hors de la vue)
+        if (coince) this.teleporter(E);
+        for (const a of [A, Bg]) if (!a.dedans && (E.cv ? this.arrive(a, 1.0) : (!this.vuAgent(a) || this.loinCam(a) > 45) && (this.arrive(a, 2) || E.t > 20))) { this.rentrer(a); if (a === Bg) this.cone.visible = false; }
+        if (A.dedans && Bg.dedans) {
+          const suivant = E.cv && E.file.find(x => x.etat === 'couche');
+          E.file = E.file.filter(x => x.etat === 'couche' && x !== suivant);
+          if (suivant) { E.it = suivant; this.debut(E); } else this.phase(E, 13);
+        }
+        break;
+      case 13: // la camionnette repart, hors de la vue
+        if (!E.cv || !lod.vu(E.vx, sol(E.vx, E.vz) + 1.2, E.vz, 3) || Math.hypot(cam.x - E.vx, cam.z - E.vz) > 220) this.partir();
+        break;
+    }
+  }
+  // sans camionnette (le joueur l'a prise) : ils s'en vont à pied, à l'opposé de la caméra
+  aPied(E) {
+    const cam = this.c.camera.position, dx = E.vx - cam.x, dz = E.vz - cam.z, l = Math.hypot(dx, dz) || 1;
+    for (const a of [E.A, E.B]) if (!a.dedans) this.aller(a, E.vx + dx / l * 40 + (a.i - 0.5) * 2.5, E.vz + dz / l * 40);
+  }
+  loinCam(a) { const c = this.c.camera.position, p = a.w.p.pos; return Math.hypot(c.x - p.x, c.z - p.z); }
+  // B suit A, à la longueur du poteau
+  suivre(E) {
+    const A = E.A.w.p, Bp = E.B.w.p, dx = A.pos.x - Bp.pos.x, dz = A.pos.z - Bp.pos.z, l = Math.hypot(dx, dz) || 1, e = Math.min(E.it.h * 0.62, 5);
+    this.aller(E.B, A.pos.x - dx / l * e, A.pos.z - dz / l * e);
+  }
+  vuAgent(a) { const p = a.w.p.pos; return lod.vu(p.x, p.y + 1, p.z, 1); }
+  vuAgents(E) { return [E.A, E.B].some(a => !a.dedans && this.vuAgent(a)); }
+  // coincés (un mur, un véhicule garé) et hors de la vue : posés là où ils allaient
+  teleporter(E) { for (const a of [E.A, E.B]) if (!a.dedans && !this.arrive(a)) { a.w.p.placer(a.but.x, a.but.z, a.w.p.h); a.dMin = 0; a.bloque = 0; } E.t = 0; }
+  // l'équipe s'en va : la camionnette retirée (sa boîte aussi), les agents cachés
+  partir() {
+    const E = this.equipe;
+    if (E.cv) { this.c.col.retirer(E.cv.boite); this.c.scene.remove(E.cv.m); }
+    this.camionnettes.length = 0;
+    for (const a of [E.A, E.B]) this.rentrer(a);
+    this.cone.visible = false; if (this.cone.parent !== this.c.scene) this.c.scene.add(this.cone);
+    for (const o of this.obstacles) { o.x = 1e6; o.z = 1e6; }
+    this.equipe = null;
+  }
+  // tout fini d'un coup (on est parti loin) : ce qui reste à remettre est remis, l'équipe s'en va
+  terminer(c) {
+    const E = this.equipe;
+    for (const it of [E.it, ...E.file]) if (it.etat === 'equipe' || it.etat === 'couche') { it.etat = 'couche'; if (!this.occupe(it, c)) this.remettre(it); else this.figerSur(it); }
+    E.porte = null;
+    for (const a of [E.A, E.B]) { a.w.p.outil = null; a.w.p.porte = null; }
+    this.partir();
+  }
+  // (un poteau que l'équipe laisse en plan : à terre à sa place, à remettre plus tard)
+  figerSur(it) { if (it.g) { it.g.visible = true; this.coucher({ it }, it.chute.rest); this.figer(it); } it.du = this.minutes + 30; }
+  // le joueur prend la camionnette (main.js : prendreVoiture) : elle n'est plus à l'équipe, qui finit son travail à pied
+  prendre(c) {
+    const i = this.camionnettes.indexOf(c);
+    if (i >= 0) this.camionnettes.splice(i, 1);
+    this.c.col.retirer(c.boite);
+    if (c.m.parent) c.m.parent.remove(c.m);
+    const E = this.equipe;
+    if (!E || E.cv !== c) return;
+    E.cv = null; this.van = null; E.file.length = 0;
+    // (ils y étaient remontés : ils en redescendent et s'en vont à pied, loin de la caméra, cachés hors de la vue)
+    if (E.phase >= 12) {
+      for (const a of [E.A, E.B]) if (a.dedans) this.sortir(a, E);
+      this.aPied(E);
+      if (this.cone.parent !== this.c.scene) this.c.scene.add(this.cone);
+      this.cone.visible = false; E.B.w.p.porte = null; this.phase(E, 12);
+    }
+    this.dire(E.A.w, TRAVAUX.camionnette, 3, true);
+  }
+}

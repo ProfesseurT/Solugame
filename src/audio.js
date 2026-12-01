@@ -638,6 +638,32 @@ export const son = {
     note(2380, t + 0.03, 0.4, 'sine', 0.02 * k, sfx, 0, true);
     bruit(t + 0.1, 0.35, 700, 0.08 * k, 'bandpass');
   },
+  // Un poteau ou un panneau renversé par un véhicule (mobilier.js ; Teddy, 01/12/2026), k de 0 à 1 : 'tole' (le poteau de
+  // tôle qui sonne : des partiels inharmoniques qui tintent, le choc sourd), 'fonte' (un réverbère : plus grave, plus long),
+  // 'bois' (le poteau électrique qui craque : des éclats de bruit secs, le bois qui gémit, le coup sourd), 'plastique' (une
+  // balise : un « toc » creux), 'verre' (la lampe qui se brise : des éclats aigus qui tintent), 'sol' (il tombe par terre)
+  renverse(nom, k = 1) {
+    if (!ctx || !actif || k < 0.03) return;
+    const t = ctx.currentTime;
+    if (nom === 'tole' || nom === 'fonte') {
+      const f0 = (nom === 'fonte' ? 330 : 520) * hasard(0.94, 1.06), d = nom === 'fonte' ? 1.1 : 0.7;
+      bruit(t, 0.08, nom === 'fonte' ? 600 : 1400, 0.4 * k, 'bandpass');
+      { const o = note(nom === 'fonte' ? 75 : 110, t, 0.18, 'sine', 0.25 * k, sfx); o.frequency.exponentialRampToValueAtTime(45, t + 0.18); }
+      for (const [r, a] of [[1, 0.06], [2.76, 0.035], [5.4, 0.02], [8.93, 0.01]]) note(f0 * r, t + 0.005, d / Math.sqrt(r), 'sine', a * k, sfx, 0, true);
+    } else if (nom === 'bois') {
+      for (let i = 0; i < 5; i++) bruit(t + i * 0.035 + Math.random() * 0.02, 0.05, 1800 + Math.random() * 1600, 0.3 * k * (1 - i * 0.12), 'bandpass');
+      { const o = note(180, t + 0.05, 0.6, 'sawtooth', 0.025 * k, sfx, 700); o.frequency.exponentialRampToValueAtTime(95, t + 0.6); } // (le bois qui gémit)
+      bruit(t, 0.3, 240, 0.55 * k);
+      { const o = note(60, t, 0.3, 'sine', 0.3 * k, sfx); o.frequency.exponentialRampToValueAtTime(32, t + 0.3); }
+    } else if (nom === 'plastique') {
+      bruit(t, 0.05, 900, 0.3 * k, 'bandpass'); note(240, t, 0.09, 'triangle', 0.08 * k, sfx, 0, true); note(410, t + 0.01, 0.06, 'triangle', 0.04 * k, sfx, 0, true);
+    } else if (nom === 'verre') {
+      for (let i = 0; i < 7; i++) { const ti = t + 0.02 + Math.random() * 0.18; bruit(ti, 0.04, 5200 + Math.random() * 2400, 0.08 * k, 'highpass'); note(2600 + Math.random() * 2600, ti, 0.18, 'sine', 0.018 * k, sfx, 0, true); }
+    } else if (nom === 'sol') {
+      bruit(t, 0.22, 380, 0.45 * k); bruit(t + 0.02, 0.12, 1500, 0.12 * k, 'bandpass');
+      { const o = note(80, t, 0.2, 'sine', 0.22 * k, sfx); o.frequency.exponentialRampToValueAtTime(40, t + 0.2); }
+    }
+  },
   // la roue libre qui cliquette (rejoué tous les quarts de seconde) : des cliquets d'autant plus serrés que la roue tourne vite
   roueLibre(k, v) {
     if (!ctx || !actif || k < 0.05) return;

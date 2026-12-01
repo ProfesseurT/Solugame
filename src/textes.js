@@ -1081,6 +1081,20 @@ export const VELOS = {
   vole: ['Au voleur ! Mon vélo !', 'Hé ! Rendez-moi ça !', 'Mon vélo ! Revenez !'],
 };
 
+// Les agents des services techniques qui remettent d'aplomb poteaux et panneaux renversés (mobilier.js ; Teddy, 01/12/2026 :
+// « y'aura des mecs qui viendront les remplacer des fois ») : en arrivant, quand on passe près d'eux, quand on en renverse
+// un autre sous leurs yeux, en relevant le poteau, une fois fini. Rien de méchant : la bêtise reste comique.
+export const TRAVAUX = {
+  arrivee: ['Services techniques ! On s\'en occupe.', 'Allez, on remet ça d\'aplomb.', 'Bon. Encore un par terre.'],
+  encore: ['Encore un !', 'Et de deux...', 'Il ne s\'arrête jamais, celui-là ?', 'On n\'est pas sortis de l\'auberge !'],
+  joueur: ['Doucement avec le volant, hein !', 'On le remet droit, ne vous en faites pas.', 'Vous n\'auriez pas vu qui a fait ça ?', 'Le troisième de la semaine !', 'Faites le tour, on travaille.'],
+  cone: ['Je mets le cône.', 'Le cône, d\'abord.'],
+  lever: ['À trois, on le relève. Un, deux, trois !', 'Il est droit ? Un peu à gauche... voilà.', 'Tiens-le bien, je cale le pied.'],
+  fini: ['Et voilà, comme neuf !', 'Allez, au suivant.', 'C\'est reparti.'],
+  saute: ['Hé ! On travaille, là !', 'Oh là ! Doucement !'],
+  camionnette: ['Hé ! Notre camionnette !', 'Bon... on finira à pied.'],
+};
+
 // Le parvis du chai (parvis.js) : ce que disent ceux qui y travaillent quand on passe près d'eux, à pied. Le soir de la
 // tournée ; le lendemain matin, jour du traitement.
 export const PARVIS = {

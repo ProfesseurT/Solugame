@@ -14,6 +14,7 @@ import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { materielPiste } from './piste.js';
+import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
 
 export { SOLEIL };
@@ -167,6 +168,7 @@ class Atlas {
     const g = new THREE.PlaneGeometry(w3, h3);
     g.rotateY(rot); g.translate(x, y, z);
     (lumineux ? this.geosL : this.geos).push(g);
+    this.dernier = g; // (le rectangle qu'on vient de poser : la face d'un panneau qu'on renverse, mobilier.js)
     // le même dessin (la même fonction), à la même taille : une seule case (les deux faces d'une plaque, d'une enseigne,
     // les portières d'un camion, une enseigne répétée)
     const deja = this.cases.find(k => k.dessin === dessin && k.w === w && k.h === h);
@@ -235,6 +237,7 @@ export function construireMonde(scene, col, opts) {
   const rect = (x0, z0, x1, z1, c) => plan.push({ t: 'r', x0, z0, x1, z1, c });
   const bati = new Grille(), proches = new Grille(), contact = new Contact(), atlas = new Atlas(), porteurs = [], vitresB = [];
   const portes = {}; // la porte de chaque client (lieux.portes)
+  let dernierPanneau = null; // (le dernier panneau sur un poteau : panneau, plus bas)
 
   /* ------------------------------------------------------------ ciel
      Dôme dessiné après le décor (seuls les pixels restés vides sont calculés). Son horizon a
@@ -1653,17 +1656,17 @@ void main() {
       plusTard.push(() => { col.boiteO(cx, cz + 0.05, 2.9, 6.9, r); });
       contact.tache(cx, cz, 3.6, 1.5, 0.4);
     }
-    // le grand panneau au bord de la route, sur deux poteaux, tourné vers elle
+    // le grand panneau au bord de la route, sur deux poteaux, tourné vers elle (renversable : mobilier.js)
     {
-      const x = -169, z = 15.0;
-      for (const dx of [-1.9, 1.9]) bati.push(C(0.08, 0.08, 4.2, 8, '#5d6b78', x + dx, 2.1, z));
-      bati.push(B(4.6, 1.5, 0.1, '#5b3a2a', x, 3.55, z + 0.06));
-      enseigne('RELAIS DE LA CROISÉE', { x, z: z - 0.02, rot: Math.PI }, 3.85, 4.4, 0.8, '#7a2233', '#f3e7c9');
+      const x = -169, z = 15.0, it = renversable('grand', x, z);
+      for (const dx of [-1.9, 1.9]) bati.push(...it.geos(C(0.08, 0.08, 4.2, 8, '#5d6b78', x + dx, 2.1, z)));
+      bati.push(...it.geos(B(4.6, 1.5, 0.1, '#5b3a2a', x, 3.55, z + 0.06)));
+      enseigne('RELAIS DE LA CROISÉE', { x, z: z - 0.02, rot: Math.PI }, 3.85, 4.4, 0.8, '#7a2233', '#f3e7c9'); it.face(atlas.dernier);
       atlas.poser(512, 64, (c, W, H) => {
         c.fillStyle = '#f3e7c9'; c.fillRect(0, 0, W, H); c.fillStyle = '#7a2233'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = 'bold 34px Georgia, serif'; c.fillText('RESTAURANT · MENU OUVRIER', W / 2, H / 2 + 2);
-      }, 4.4, 0.55, x, 3.05, z - 0.02, Math.PI);
-      plusTard.push(() => { for (const dx of [-1.9, 1.9]) col.boiteC(x + dx, z, 0.25, 0.25); });
+      }, 4.4, 0.55, x, 3.05, z - 0.02, Math.PI); it.face(atlas.dernier);
+      plusTard.push(() => { for (const dx of [-1.9, 1.9]) it.boite(col.boiteC(x + dx, z, 0.25, 0.25)); });
     }
     rnd = rndMonde;
   }
@@ -2049,7 +2052,7 @@ void main() {
       c.fillStyle = '#2c4f8a'; c.beginPath(); c.roundRect(W * 0.08, H * 0.18, H * 0.64, H * 0.64, 10); c.fill();
       c.fillStyle = '#ffffff'; c.font = `bold ${Math.round(H * 0.5)}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P', W * 0.08 + H * 0.32, H * 0.52);
       c.fillStyle = '#5a3f2b'; c.font = `bold ${Math.round(H * 0.28)}px Georgia, serif`; c.textAlign = 'left'; c.fillText('Visiteurs', W * 0.08 + H * 0.78, H * 0.52);
-    }, 1.3, 0.5, -110.4, 1.3, -46.7, Math.PI / 2);
+    }, 1.3, 0.5, -110.4, 1.3, -46.7, Math.PI / 2, true, true); // (le domaine : pas renversable)
   }
   /* -- l'aire de remplissage (mission 2 ; Teddy, 24/11/2026 : « une espèce de fosse pour le tracteur, avec des détails ») :
      un bac de béton entre deux murets de rétention, où le tracteur entre par le sud et ressort au nord vers les vignes
@@ -2363,10 +2366,11 @@ void main() {
     col.boiteC(x, z, 2, 0.6);
     contact.tache(x, z, 1.4, 0.6, 0.3);
   }
-  for (const [x, z] of [[78.5, -32], [111.5, -32], [78.5, -60.5], [111.5, -60.5]]) {
-    bati.push(C(0.07, 0.1, 4.2, 6, '#2d2d33', x, 2.1, z), B(0.34, 0.44, 0.34, '#ffe1a0', x, 4.35, z), B(0.42, 0.06, 0.42, '#2d2d33', x, 4.6, z));
-    col.boiteC(x, z, 0.4, 0.4);
-    contact.tache(x, z, 0.5, 0.5, 0.35);
+  for (const [x, z] of [[78.5, -32], [111.5, -32], [78.5, -60.5], [111.5, -60.5]]) { // (renversables : mobilier.js)
+    const it = renversable('reverbere', x, z);
+    bati.push(...it.geos(C(0.07, 0.1, 4.2, 6, '#2d2d33', x, 2.1, z), B(0.34, 0.44, 0.34, '#ffe1a0', x, 4.35, z), B(0.42, 0.06, 0.42, '#2d2d33', x, 4.6, z)));
+    it.boite(col.boiteC(x, z, 0.4, 0.4));
+    const a0 = contact.a.length; contact.tache(x, z, 0.5, 0.5, 0.35); it.tache(a0, contact.a.length);
   }
   const terrasse = [[78.8, -62.6], [82.6, -62.6], [86.4, -62.6]];
   for (const [x, z] of terrasse) {
@@ -2382,11 +2386,14 @@ void main() {
     col.boiteC(x, z, 2.2, 1);
     contact.tache(x, z, 1.5, 1.0, 0.25);
   }
-  // panneau d'entrée d'agglomération
-  bati.push(C(0.05, 0.05, 2.4, 5, '#cfcfcf', 24, 1.2, 4.2));
-  enseigne('LE BOURG', { x: 24, z: 4.2, rot: -Math.PI / 2 }, 2.55, 2.2, 0.62, '#ffffff', '#1d1d1d', '#c8202a');
-  bati.push(teinter(new THREE.PlaneGeometry(2.1, 0.58).rotateY(Math.PI / 2).translate(23.98, 2.55, 4.2), '#8d9196'));
-  col.boiteC(24, 4.2, 0.2, 0.2);
+  // panneau d'entrée d'agglomération (renversable : mobilier.js)
+  {
+    const it = renversable('panneau', 24, 4.2);
+    bati.push(...it.geos(C(0.05, 0.05, 2.4, 5, '#cfcfcf', 24, 1.2, 4.2)));
+    enseigne('LE BOURG', { x: 24, z: 4.2, rot: -Math.PI / 2 }, 2.55, 2.2, 0.62, '#ffffff', '#1d1d1d', '#c8202a'); it.face(atlas.dernier);
+    bati.push(...it.geos(teinter(new THREE.PlaneGeometry(2.1, 0.58).rotateY(Math.PI / 2).translate(23.98, 2.55, 4.2), '#8d9196')));
+    it.boite(col.boiteC(24, 4.2, 0.2, 0.2));
+  }
 
   /* ------------------------------------------------------------ l'école
      Teddy, 26/11/2026 : « il manque une école dans ce village et des enfants ; ils sont à l'école, dans une enceinte
@@ -2799,12 +2806,14 @@ void main() {
     for (let z = 7.45; z < 12.6; z += 1.0) L.push(B(2.5, 0.01, 0.5, BLANC, 101.5, 0.04, z));
     for (let x = 92.75; x < 97.4; x += 1.0) L.push(B(0.5, 0.01, 2.4, BLANC, x, 0.036, -27.0));
     // les panneaux : un dessin de l'atlas pour chaque sorte, recopié ; le dos gris, le poteau
+    // (renversables : mobilier.js ; leur boîte posée plus tard, POTEAUX)
     const panneauX = (k, w, h, x, y, z, rot, tri) => {
-      if (k.premier) k.premier = false; else atlas.copie(k, new THREE.PlaneGeometry(w, h).rotateY(rot).translate(x, y, z));
+      const it = renversable('panneau', x - Math.sin(rot) * 0.04, z - Math.cos(rot) * 0.04);
+      if (k.premier) { k.premier = false; it.face(k.g); } else { const gf = new THREE.PlaneGeometry(w, h).rotateY(rot).translate(x, y, z); it.face(gf); atlas.copie(k, gf); }
       const g = tri ? new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, -h / 2, 0, 0, h / 2, 0, w / 2, -h / 2, 0], 3)) : new THREE.PlaneGeometry(w * 0.96, h * 0.96);
       g.computeVertexNormals(); g.rotateY(rot + Math.PI); g.translate(x - Math.sin(rot) * 0.02, y, z - Math.cos(rot) * 0.02);
-      L.push(teinter(g, '#8d9196'), C(0.04, 0.04, y, 6, '#b9bcc2', x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04));
-      return [x, z];
+      L.push(...it.geos(teinter(g, '#8d9196'), C(0.04, 0.04, y, 6, '#b9bcc2', x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04)));
+      return [x, z, it];
     };
     const POTEAUX = [];
     {
@@ -2842,7 +2851,7 @@ void main() {
       col.boite(XP - 0.1, ZN, XB, ZS).haut = true;
       for (const z of BARRIERES) col.boite(112.25, z - 0.08, 114.3, z + 0.08);
       col.boiteC(113.9, -29.35, 0.2, 1.2);
-      for (const [x, z] of POTEAUX) col.boiteC(x, z, 0.15, 0.15);
+      for (const [x, z, it] of POTEAUX) it.boite(col.boiteC(x, z, 0.15, 0.15));
     });
 
     /* -- ce que ecole.js fait vivre : le portail, la porte, l'horloge, la cloche, les fenêtres des classes, les jeux, les
@@ -3053,9 +3062,9 @@ void main() {
       // des balises blanches à bande noire au bord de la chaussée, tous les 28 m, en quinconce
       if (i % 28 === 0 && i > 80) for (const s of [1, -1]) {
         if (MAISONS_ROUTE.some(m => m.s === s && Math.abs(m.i - i) < 4)) continue; // l'allée d'une maison
-        const bx = R.x[i] - tz * s * (DEMI + 1.1), bz = R.z[i] + tx * s * (DEMI + 1.1), by = sol(bx, bz);
-        bati.push(B(0.14, 1.0, 0.14, '#f1ece2', bx, by + 0.5, bz, cap), B(0.15, 0.2, 0.15, '#1d1d1d', bx, by + 0.78, bz, cap));
-        col.boiteC(bx, bz, 0.2, 0.2);
+        const bx = R.x[i] - tz * s * (DEMI + 1.1), bz = R.z[i] + tx * s * (DEMI + 1.1), by = sol(bx, bz), it = renversable('balise', bx, bz); // (renversable : mobilier.js)
+        bati.push(...it.geos(B(0.14, 1.0, 0.14, '#f1ece2', bx, by + 0.5, bz, cap), B(0.15, 0.2, 0.15, '#1d1d1d', bx, by + 0.78, bz, cap)));
+        it.boite(col.boiteC(bx, bz, 0.2, 0.2));
       }
       for (const s of [1, -1]) {
         const vide = vides[s > 0 ? 0 : 1][i];
@@ -3284,8 +3293,9 @@ void main() {
     for (let k = 0; k < 12; k++) {
       const b = k / 12 * Math.PI * 2 + 0.2, x = CH.x + Math.cos(b) * (CH.tour + 4.6), z = CH.z + Math.sin(b) * (CH.tour + 4.6);
       if (procheRoute(x, z, 8).d < 6.5) continue;
-      bati.push(C(0.07, 0.1, 4.2, 6, '#2d2d33', x, Y + 2.1, z), B(0.34, 0.44, 0.34, '#ffe1a0', x, Y + 4.35, z), B(0.42, 0.06, 0.42, '#2d2d33', x, Y + 4.6, z));
-      col.boiteC(x, z, 0.3, 0.3);
+      const it = renversable('reverbere', x, z); // (renversable : mobilier.js)
+      bati.push(...it.geos(C(0.07, 0.1, 4.2, 6, '#2d2d33', x, Y + 2.1, z), B(0.34, 0.44, 0.34, '#ffe1a0', x, Y + 4.35, z), B(0.42, 0.06, 0.42, '#2d2d33', x, Y + 4.6, z)));
+      it.boite(col.boiteC(x, z, 0.3, 0.3));
     }
     // le belvédère : une balustrade au bord du plateau, trois bancs tournés vers la vallée
     for (let k = -6; k <= 6; k++) {
@@ -3381,15 +3391,17 @@ void main() {
   }
 
   /* ------------------------------------------------------------ détails : poteaux et fils, herbes hautes, panneaux, balles de foin */
-  // poteaux électriques en bois le long de la départementale, avec trois fils qui pendent
+  // poteaux électriques en bois le long de la départementale, avec trois fils qui pendent (renversables : mobilier.js ; un
+  // poteau par terre emporte ses deux travées de fils, chacune ses 60 sommets dans le maillage des fils)
   {
     const poteaux = [];
     for (let x = -178; x <= 178; x += 32) poteaux.push(x + (rnd() - 0.5) * 3);
-    const fils = [];
+    const fils = [], its = [];
     poteaux.forEach((x, i) => {
-      bati.push(C(0.1, 0.14, 8.6, 6, '#6e5a44', x, 4.3, 18), B(1.5, 0.1, 0.1, '#5e4a36', x, 8.0, 18));
-      for (const dx of [-0.6, 0, 0.6]) bati.push(C(0.035, 0.05, 0.16, 6, '#e8e4dc', x + dx, 8.13, 18));
-      col.boiteC(x, 18, 0.3, 0.3);
+      const it = renversable('poteau', x, 18); its.push(it);
+      bati.push(...it.geos(C(0.1, 0.14, 8.6, 6, '#6e5a44', x, 4.3, 18), B(1.5, 0.1, 0.1, '#5e4a36', x, 8.0, 18)));
+      for (const dx of [-0.6, 0, 0.6]) bati.push(...it.geos(C(0.035, 0.05, 0.16, 6, '#e8e4dc', x + dx, 8.13, 18)));
+      it.boite(col.boiteC(x, 18, 0.3, 0.3));
       if (i) {
         const x0 = poteaux[i - 1];
         for (const dx of [-0.6, 0, 0.6]) for (let k = 0; k < 10; k++) {
@@ -3400,12 +3412,15 @@ void main() {
     });
     const gf = new THREE.BufferGeometry();
     gf.setAttribute('position', new THREE.Float32BufferAttribute(fils, 3));
-    scene.add(new THREE.LineSegments(gf, new THREE.LineBasicMaterial({ color: '#2b2622' })));
+    const lf = new THREE.LineSegments(gf, new THREE.LineBasicMaterial({ color: '#2b2622' }));
+    scene.add(lf);
+    for (let i = 1; i < its.length; i++) { const t = { m: lf, i0: (i - 1) * 60, n: 60, bas: 0 }; its[i - 1].fils.push(t); its[i].fils.push(t); }
   }
   // réverbères le long de la rue du bourg
-  for (const x of [32, 56, 80, 116, 140]) {
-    bati.push(C(0.07, 0.1, 4.6, 6, '#2d2d33', x, 2.3, 2.9), B(0.12, 0.08, 1.1, '#2d2d33', x, 4.6, 3.4), B(0.34, 0.22, 0.34, '#ffe1a0', x, 4.45, 3.9));
-    col.boiteC(x, 2.9, 0.3, 0.3);
+  for (const x of [32, 56, 80, 116, 140]) { // (renversables : mobilier.js)
+    const it = renversable('reverbere', x, 2.9);
+    bati.push(...it.geos(C(0.07, 0.1, 4.6, 6, '#2d2d33', x, 2.3, 2.9), B(0.12, 0.08, 1.1, '#2d2d33', x, 4.6, 3.4), B(0.34, 0.22, 0.34, '#ffe1a0', x, 4.45, 3.9)));
+    it.boite(col.boiteC(x, 2.9, 0.3, 0.3));
   }
   // poubelles devant quelques maisons
   for (const [x, z] of [[40.5, 2.2], [63, 2.2], [119, 2.2], [52, 17.8], [96.5, 17.8], [134, 17.8]]) {
@@ -3422,11 +3437,17 @@ void main() {
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
-  function panneau(dessin, w, h, x, y, z, rot, poteau = true) {
+  // (on le renverse en véhicule, mobilier.js : un panneau sans poteau est fixé sur celui du précédent, il tombe avec lui ;
+  // fixe : pas renversable, celui du parking du domaine ; dernierPanneau : plus haut, panneau est appelé avant ici)
+  function panneau(dessin, w, h, x, y, z, rot, poteau = true, fixe = false) {
     const W = 256, H = Math.round(256 * h / w);
-    atlas.poser(W, H, dessin, w, h, x, y, z, rot);
-    bati.push(teinter(new THREE.PlaneGeometry(w * 0.96, h * 0.96).rotateY(rot + Math.PI).translate(x - Math.sin(rot) * 0.02, y, z - Math.cos(rot) * 0.02), '#8d9196'));
-    if (poteau) { bati.push(C(0.04, 0.04, y, 6, '#b9bcc2', x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04)); col.boiteC(x, z, 0.15, 0.15); }
+    const it = fixe ? null : poteau ? renversable('panneau', x - Math.sin(rot) * 0.04, z - Math.cos(rot) * 0.04) : dernierPanneau;
+    const m = it ? gs => it.geos(...gs) : gs => gs;
+    atlas.poser(W, H, dessin, w, h, x, y, z, rot); if (it) it.face(atlas.dernier);
+    bati.push(...m([teinter(new THREE.PlaneGeometry(w * 0.96, h * 0.96).rotateY(rot + Math.PI).translate(x - Math.sin(rot) * 0.02, y, z - Math.cos(rot) * 0.02), '#8d9196')]));
+    if (poteau) { bati.push(...m([C(0.04, 0.04, y, 6, '#b9bcc2', x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04)])); const b = col.boiteC(x, z, 0.15, 0.15); if (it) it.boite(b); }
+    if (poteau) dernierPanneau = it;
+    return it;
   }
   // panneau de direction : une flèche blanche cerclée de noir, le nom du lieu (taille de la police en pixels)
   const direction = (texte, px) => (c, W, H) => {
@@ -3744,9 +3765,10 @@ void main() {
     /* -- la rue de la zone : bordures, arbres d'alignement à l'ouest, lampadaires à l'est, une borne d'incendie */
     for (const x of [205.42, 211.58]) L.push(B(0.16, 0.14, 50.6, '#d9cdb2', x, 0, -18.9));
     for (const z of [-6, -18, -30, -40]) feuillu(203.6, z, 6.5, '#8a8f3a', '#a6823a');
-    for (const z of [-8, -28]) {
-      L.push(C(0.06, 0.09, 5.4, 6, GRIS_F, 212.4, 2.7, z), B(1.0, 0.07, 0.1, GRIS_F, 211.95, 5.4, z), B(0.5, 0.1, 0.36, '#ffe1a0', 211.5, 5.33, z));
-      boites.push([212.25, z - 0.15, 212.55, z + 0.15]);
+    for (const z of [-8, -28]) { // (renversables : mobilier.js)
+      const it = renversable('lampadaire', 212.4, z);
+      L.push(...it.geos(C(0.06, 0.09, 5.4, 6, GRIS_F, 212.4, 2.7, z), B(1.0, 0.07, 0.1, GRIS_F, 211.95, 5.4, z), B(0.5, 0.1, 0.36, '#ffe1a0', 211.5, 5.33, z)));
+      boites.push(it.differee([212.25, z - 0.15, 212.55, z + 0.15]));
     }
     L.push(C(0.12, 0.14, 0.7, 8, '#c0392b', 204.6, 0.35, -21.5), C(0.14, 0.14, 0.1, 8, '#c0392b', 204.6, 0.72, -21.5), C(0.05, 0.05, 0.3, 6, '#c0392b', 204.6, 0.5, -21.5, 'x'));
     boites.push([204.4, -21.7, 204.8, -21.3]);
@@ -4103,12 +4125,13 @@ void main() {
         boites.push([223.3, park[1] + 0.2, 223.7, park[1] + 0.5]);
       }
       // les lampadaires (mât anthracite, tête plate à diodes, le bras vers la route) ; leur flaque de lumière, la nuit
+      // (renversables : mobilier.js ; nuitSol[it.iNuit] : leur flaque, la nuit)
       const lampadaire = (x, z, dx, dz) => {
-        const r = Math.atan2(dx, dz), hx = x + dx * 0.78, hz = z + dz * 0.78;
-        L.push(C(0.13, 0.15, 0.36, 8, BETON, x, 0.18, z), C(0.045, 0.065, 5.0, 8, ANTH, x, 2.7, z));
-        L.push(B(0.06, 0.06, 0.85, ANTH, x + dx * 0.4, 5.14, z + dz * 0.4, r), B(0.3, 0.07, 0.64, ANTH, hx, 5.14, hz, r), B(0.24, 0.015, 0.54, LAMPE, hx, 5.1, hz, r));
-        boites.push([x - 0.16, z - 0.16, x + 0.16, z + 0.16]);
-        nuitSol.push([x + dx * 1.0, z + dz * 1.0, 6.5]);
+        const r = Math.atan2(dx, dz), hx = x + dx * 0.78, hz = z + dz * 0.78, it = renversable('lampadaire', x, z);
+        L.push(...it.geos(C(0.13, 0.15, 0.36, 8, BETON, x, 0.18, z), C(0.045, 0.065, 5.0, 8, ANTH, x, 2.7, z)));
+        L.push(...it.geos(B(0.06, 0.06, 0.85, ANTH, x + dx * 0.4, 5.14, z + dz * 0.4, r), B(0.3, 0.07, 0.64, ANTH, hx, 5.14, hz, r), B(0.24, 0.015, 0.54, LAMPE, hx, 5.1, hz, r)));
+        boites.push(it.differee([x - 0.16, z - 0.16, x + 0.16, z + 0.16]));
+        it.iNuit = nuitSol.length; nuitSol.push([x + dx * 1.0, z + dz * 1.0, 6.5]);
       };
       for (const z of [-67.75, -82.75, -97.75]) lampadaire(o - LR / 2 - 0.7, z, 1, 0);
       for (const x of [201.75, 216.75, 231.75]) lampadaire(x, n - LR / 2 - 0.7, 0, 1);
@@ -4116,11 +4139,11 @@ void main() {
       for (const x of [198.4, 230.2]) lampadaire(x, park[1] + 0.35, 0, -1);
       // les bornes lumineuses, au bord du trottoir de l'est ; les potelets, de part et d'autre du passage piéton
       for (const z of [vZ(1.2), vZ(10.0), vZ(14.9), vZ(19.4), vZ(24.2)]) {
-        const x = X1 + 2.72;
-        L.push(C(0.09, 0.09, 0.82, 10, ANTH, x, 0.48, z), C(0.092, 0.092, 0.1, 10, LAMPE, x, 0.79, z), C(0.1, 0.1, 0.035, 10, ANTH, x, 0.86, z));
-        boites.push([x - 0.13, z - 0.13, x + 0.13, z + 0.13]); nuitSol.push([x, z, 1.5]);
+        const x = X1 + 2.72, it = renversable('borne', x, z);
+        L.push(...it.geos(C(0.09, 0.09, 0.82, 10, ANTH, x, 0.48, z), C(0.092, 0.092, 0.1, 10, LAMPE, x, 0.79, z), C(0.1, 0.1, 0.035, 10, ANTH, x, 0.86, z)));
+        boites.push(it.differee([x - 0.13, z - 0.13, x + 0.13, z + 0.13])); it.iNuit = nuitSol.length; nuitSol.push([x, z, 1.5]);
       }
-      for (const d of [-1.65, 1.65]) { const x = X1 + 2.75, z = ENTREE.z + d; L.push(C(0.055, 0.055, 0.9, 8, ANTH, x, 0.52, z), C(0.057, 0.057, 0.06, 8, '#e9e3cf', x, 0.82, z)); boites.push([x - 0.09, z - 0.09, x + 0.09, z + 0.09]); }
+      for (const d of [-1.65, 1.65]) { const x = X1 + 2.75, z = ENTREE.z + d, it = renversable('potelet', x, z); L.push(...it.geos(C(0.055, 0.055, 0.9, 8, ANTH, x, 0.52, z), C(0.057, 0.057, 0.06, 8, '#e9e3cf', x, 0.82, z))); boites.push(it.differee([x - 0.09, z - 0.09, x + 0.09, z + 0.09])); }
       // les panneaux : à l'entrée, dans l'enceinte, la zone 20 et le parking des visiteurs ; au bout de l'accès, l'accueil
       panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('20', W / 2, H / 2 + 6); }, 0.55, 0.55, grille.x1 + 0.85, 2.3, grille.z - 0.85, 0);
       panneau((c, W, H) => {
@@ -4221,6 +4244,8 @@ void main() {
       lumieres = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       lumieres.renderOrder = 4; lumieres.visible = false; lumieres.matrixAutoUpdate = false; lumieres.name = 'lumières Solumatic';
       scene.add(lumieres);
+      // (la flaque d'un lampadaire ou d'une borne renversés s'éteint avec lui : ses quatre sommets, mobilier.js)
+      for (const it of MOBILIER.liste) if (it.iNuit !== undefined) it.nuit(lumieres, it.iNuit * 4, 4);
     }
     // ce qu'on voit au travers (modeles.js, T.translucide) : le grillage de la clôture et le fond de l'abri, le polyester du
     // porche, le toit de l'abri. Un maillage à part, de la matière des vitrines (rien de plus à compiler), élagué hors champ
@@ -4393,12 +4418,13 @@ void main() {
       ['Imprimerie Saint-Vincent', 'Solumatic', 'Tonnellerie du Coteau'].forEach((t, i) => c.fillText(t, W / 2, H * (0.44 + i * 0.19)));
     }, 1.8, 1.4, 187.5, 2.0, 16.4, -Math.PI / 2);
     // (au sud, pas devant l'accès de l'imprimerie, x de 228,7 à 236,7 ; au nord, pas devant la rue)
-    for (const [x, z] of [[195, 4.6], [214.5, 4.6], [231, 4.6], [196, 16.4], [214, 16.4], [243, 16.4]]) {
-      L.push(C(0.06, 0.09, 5.4, 6, '#3b3f46', x, 2.7, z), B(0.1, 0.07, 1.0, '#3b3f46', x, 5.4, z + (z < 10 ? 0.45 : -0.45)), B(0.36, 0.1, 0.5, '#ffe1a0', x, 5.33, z + (z < 10 ? 0.9 : -0.9)));
-      boites.push([x - 0.15, z - 0.15, x + 0.15, z + 0.15]);
+    for (const [x, z] of [[195, 4.6], [214.5, 4.6], [231, 4.6], [196, 16.4], [214, 16.4], [243, 16.4]]) { // (renversables : mobilier.js)
+      const it = renversable('lampadaire', x, z);
+      L.push(...it.geos(C(0.06, 0.09, 5.4, 6, '#3b3f46', x, 2.7, z), B(0.1, 0.07, 1.0, '#3b3f46', x, 5.4, z + (z < 10 ? 0.45 : -0.45)), B(0.36, 0.1, 0.5, '#ffe1a0', x, 5.33, z + (z < 10 ? 0.9 : -0.9))));
+      boites.push(it.differee([x - 0.15, z - 0.15, x + 0.15, z + 0.15]));
     }
     bati.push(...L); proches.push(...D);
-    plusTard.push(() => { for (const [a, b, c, d] of boites) col.boite(a, b, c, d).haut = d - b > 4 || c - a > 4; });
+    plusTard.push(() => { for (const q of boites) { const [a, b, c, d] = q; lier(q, col.boite(a, b, c, d)).haut = d - b > 4 || c - a > 4; } });
     return { porteSolu, toitSolu, interieurSolu, vitresSolu, lumieres, devanture, gens: I.gens, murs: I.murs, portes: I.portes, babyfoot: I.babyfoot };
   }
   const za = zoneActivites();
@@ -4448,6 +4474,7 @@ void main() {
      du sol, hors des intérieurs. */
   {
     const LAMPE = new THREE.Color('#ffe1a0'), F = [], S0 = SITE.cl;
+    // (la lampe d'un réverbère qu'on renverse : sa flaque s'éteint avec lui, mobilier.js ; its : ceux de chaque flaque)
     for (const l of bati.cases.values()) for (const g of l) {
       const a = g.attributes, b = g.boundingBox;
       if (!a.aMat || a.aMat.array[0] !== T.lampe || Math.abs(a.color.array[1] - LAMPE.g) > 0.01 || Math.abs(a.color.array[2] - LAMPE.b) > 0.01) continue;
@@ -4456,8 +4483,9 @@ void main() {
       if (h < 2.4 || h > 7.5) continue;
       if (interieurs.some(q => x > q.min[0] && x < q.max[0] && z > q.min[2] && z < q.max[2])) continue;
       if (x > S0.o && x < S0.e && z > S0.n && z < S0.s) continue;
-      if (F.some(f => Math.abs(f[0] - x) < 1.2 && Math.abs(f[1] - z) < 1.2)) continue;
-      F.push([x, z, Math.min(5.5, 1.05 * h)]);
+      const it = g.userData.plage && g.userData.plage.it, deja = F.find(f => Math.abs(f[0] - x) < 1.2 && Math.abs(f[1] - z) < 1.2);
+      if (deja) { if (it && !deja[3].includes(it)) deja[3].push(it); continue; }
+      F.push([x, z, Math.min(5.5, 1.05 * h), it ? [it] : []]);
     }
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -4471,12 +4499,13 @@ void main() {
       flaquesNuit = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       flaquesNuit.renderOrder = 4; flaquesNuit.visible = false; flaquesNuit.matrixAutoUpdate = false; flaquesNuit.name = 'flaques des réverbères';
       scene.add(flaquesNuit);
+      F.forEach((f, k) => { for (const it of f[3]) it.nuit(flaquesNuit, k * 4, 4); });
     }
   }
   const velosGares = garerVelos();
   bati.ajouter(scene, true, porteurs);
   proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
-  const ao = contact.maillage(); PARVIS4.ao = ao; // (les taches du parvis rangé : fete.js)
+  const ao = contact.maillage(); PARVIS4.ao = ao; MOBILIER.ao = ao; // (les taches du parvis rangé : fete.js ; d'un réverbère renversé : mobilier.js)
   scene.add(ao);
 
   // herbes hautes, en touffes, partout où l'herbe est libre ; rangées par cases de 48 m
@@ -4686,6 +4715,7 @@ void main() {
   };
   lieux.maisonsRoute = MAISONS_ROUTE; // les maisons de la route du château (essais)
   lieux.velos = velosGares; // les vélos garés (velos.js ; essais)
+  lieux.mobilier = MOBILIER; // les poteaux et les panneaux qu'on renverse en véhicule (mobilier.js)
   // Mission 4, les portes ouvertes (mission4.js, portes.js) : l'implantation dans la cour du domaine, le jour J. La caisse
   // (la table du portable, contre la façade du chai, au sud de la grande porte ; vendeur : où se tient qui encaisse,
   // tourné vers les clients ; file : la queue, du comptoir vers l'ouest), le bar de dégustation (à l'est du vieux chêne ;

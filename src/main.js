@@ -46,6 +46,7 @@ import { modeleCar, porteDehors } from './autocar.js';
 import { Restaurateurs } from './restaurateurs.js';
 import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from './velos.js';
 import { Ecole } from './ecole.js';
+import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
 import { Visiteurs } from './portes.js';
 import { Piste } from './piste.js';
@@ -1009,6 +1010,12 @@ const tunnel = new Tunnel(monde.tunnel);
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
 jeu.restos = restos;
+// les poteaux et les panneaux qu'on renverse en véhicule, les services techniques qui les remettent (mobilier.js ; Teddy,
+// 01/12/2026) ; ses agents, les voitures de la départementale les voient (OBSTACLES)
+const mobilier = new Mobilier({ scene, camera, col, hud, son, emettre, reseau, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur),
+  secouer: k => { cam.secousse = Math.max(cam.secousse, k); try { navigator.vibrate?.(Math.round(15 + 30 * k)); } catch (_) { /* rien */ } } });
+OBSTACLES.push(...mobilier.obstacles);
+const MOBILIER_C = { t: 0, minutes: 0, ego: null, danger: null, ecraseur: false, vehicules: VEHICULES };
 const AUTOS = [];
 // les cyclistes (velos.js) : sur la départementale, dans le bourg, vers le château, sur le chemin des Grands Champs ; les
 // voitures les voient (OBSTACLES : elles ralentissent, les doublent), le véhicule qu'on conduit et la conduite assistée
@@ -1564,6 +1571,7 @@ function conduire(dt, dtm, dernier = true) {
   if (ctrl.fm && libre) fm = true;
   // mission 2 : une parcelle finie, l'enjambeur s'arrête tout seul au bout (on la note avant la suivante : mission2.js)
   if (M === traitement && traitement.tArret > 0) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
+  mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm);
   if (M === traitement) traitement.pas(dtm); // les rampes traitent les rangs qu'elles survolent
   if (!dernier) return;
@@ -1693,6 +1701,8 @@ function bourg(dtm, ego) {
   visiteurs.maj(dtm, VISITEURS_C); // (les visiteurs des portes ouvertes : portes.js)
   RESTOS_C.t = temps; RESTOS_C.minutes = jeu.minutes; RESTOS_C.ego = ego; RESTOS_C.aPied = !jeu.auVolant; RESTOS_C.danger = danger;
   restos.maj(dtm, RESTOS_C); // les restaurateurs du coin, devant leur restaurant
+  MOBILIER_C.t = temps; MOBILIER_C.minutes = jeu.minutes; MOBILIER_C.ego = ego; MOBILIER_C.danger = danger; MOBILIER_C.ecraseur = ecraseur;
+  mobilier.maj(dtm, MOBILIER_C); // les poteaux renversés qui tombent ; les services techniques (mobilier.js)
   PIETONS.length = 0; for (const p of passants) if (p.present) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p);
   VELOS_C.t = temps; VELOS_C.minutes = jeu.minutes; VELOS_C.ego = ego; VELOS_C.joueur = jeu.auVolant || ego === LOIN ? null : joueur; VELOS_C.conduit = jeu.auVolant ? tr : null; VELOS_C.wtf = jeu.wtf;
   velos.maj(dtm, VELOS_C);
@@ -1994,6 +2004,7 @@ function miseAJour(dt) {
   else marcher(dtm);
   // la remorque attelée suit le tracteur (aussi pendant un geste : il recule tout seul pour atteler) ; le chariot de
   // l'imprimerie décharge les palox (mission 3)
+  if (att.attelee && jeu.auVolant && !gestes.actif) mobilier.heurterRemorque(att, tr, dtm); // (la remorque attelée renverse aussi : mobilier.js)
   att.maj(dtm, !gestes.roule, voitures);
   for (let i = 0; i < VELOS_J.length; i++) { const p = VELOS_J[i].p; if (p.bouge) p.glisser(dtm, temps, col); } // (un vélo laissé, poussé)
   if (dech && !dech.fini) { dech.maj(dtm, temps); if (dech.fini) finDechargement(); }
@@ -2551,6 +2562,7 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
