@@ -106,6 +106,8 @@ export const HORAIRES = {
   // Grand Panier, le tabac-presse
   supermarche: [8 * 60 + 30, 20 * 60],
   tabac: [7 * 60, 19 * 60 + 30],
+  // l'église Saint-Vincent (eglise.js), ouverte tous les jours : la sacristine ouvre et ferme
+  eglise: [8 * 60 + 30, 18 * 60 + 30],
 };
 // les appels du bureau aux clients (téléphone : Ma journée, les rappels), de 8 h à 20 h
 export const APPELS = [8 * 60, 20 * 60];

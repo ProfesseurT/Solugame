@@ -1976,3 +1976,39 @@ export const JOURNEES = {
   // l'affiche des portes ouvertes (main.js la peint, avec la date du jour J)
   affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: 'DOMAINE DU CLOS LIBRE', heures: 'de 10 h à 21 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Bal à la tombée de la nuit', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
 };
+
+/* L'église Saint-Vincent du bourg (eglise.js ; Teddy, 01/12/2026 : « je veux me retrouver dans une eglise de Loire
+   atlantique majestueuse et authentique »). Rien ici ne touche à un produit. La paroisse, ses clochers voisins, les noms de
+   la plaque aux morts, les horaires des messes et ceux qui viennent à l'église sont inventés. Saint Vincent, diacre et
+   martyr, patron des vignerons, est fêté le 22 janvier (le calendrier liturgique). Les messes affichées ne tombent jamais
+   ici pendant le jeu (le premier dimanche de janvier, au Bourg) : on n'y trouve jamais une messe qui n'a pas lieu. Les
+   heures d'ouverture sont celles du jeu (outils.js : HORAIRES.eglise). L'air que répète l'organiste : « Il est né le divin
+   Enfant », un noël traditionnel du domaine public (la mélodie : Rossat, Chansons populaires recueillies dans la Suisse
+   romande, 1917, tome 2, sur Wikisource ; audio.js). */
+export const EGLISE = {
+  etiquettes: { entrer: 'Entrer dans l\'église', sortir: 'Sortir', cierge: 'Allumer un lumignon', asseoir: 'S\'asseoir', lever: 'Se lever' },
+  ferme: q => `L'église est fermée pour la nuit. Elle rouvre ${q}.`,
+  etiquetteFerme: q => `Église fermée (rouvre ${q})`,
+  fermeture: [{ qui: 'Madeleine, la sacristine', txt: 'On va fermer l\'église ! Je vous laisse sortir, bonne soirée.' }],
+  entree: 'Le silence d\'un coup, l\'odeur de cire et de pierre froide. Tout là-haut, les vitraux.',
+  paroisse: ['PAROISSE SAINT-VINCENT', 'DES COTEAUX'],
+  horaires: (o, f) => [
+    { t: true, txt: 'Église ouverte tous les jours' }, { txt: `de ${o} à ${f}` },
+    { t: true, txt: 'Messes de l\'Avent' }, { txt: 'Dim. 13 déc., 10 h 30 : Saint-Hilaire' }, { txt: 'Dim. 20 déc., 10 h 30 : Les Moulins-Neufs' },
+    { t: true, txt: 'Noël' }, { txt: 'Jeudi 24 déc., 19 h : Saint-Hilaire' }, { txt: 'Vendredi 25 déc., 10 h 30 : Les Moulins-Neufs' },
+    { t: true, txt: 'Au Bourg' }, { txt: 'Le premier dimanche du mois, 10 h 30' },
+  ],
+  affiches: [['CONCERT DE NOËL', 'Chorale des Coteaux', 'dimanche 27 déc.', '16 h', 'entrée libre'], ['VEILLÉE DE NOËL', 'Contes et chants', 'pour les enfants', 'du catéchisme'], ['DENIER DE L\'ÉGLISE', 'Merci de votre', 'soutien !'], 'Catéchisme : le mercredi,', '10 h, salle paroissiale'],
+  plaque: ['ÉGLISE SAINT-VINCENT', 'Rebâtie de 1868 à 1874', 'en granit du pays et tuffeau', 'Saint Vincent, diacre et martyr,', 'patron des vignerons, fêté le 22 janvier'],
+  // la plaque aux morts, dans le bas-côté sud (noms inventés)
+  morts: { titre: ['LA PAROISSE SAINT-VINCENT', 'À SES ENFANTS', 'MORTS POUR LA FRANCE'], dates: '1914 - 1918', noms: ['BOSSIS Joseph', 'BOURCIER Louis', 'BROCHARD Pierre', 'CHAUVET Henri', 'COUTANT Eugène', 'DOUILLARD Jean', 'GAUDIN Alexis', 'GUÉRIN Auguste', 'LEROUX Marcel', 'LIBEAU Célestin', 'MÉNARD Victor', 'OLLIVIER René', 'PINEAU Émile', 'RETAILLEAU Jules', 'TEMPLIER Ernest', 'VINET François'], fin: 'PRIEZ POUR EUX' },
+  exvoto: ['MERCI', 'RECONNAISSANCE À MARIE 1921', 'GRÂCE OBTENUE', 'MERCI SAINT VINCENT 1947'],
+  cierge: ['Une pièce dans le tronc. La petite flamme hésite, puis se tient droite.', 'Une pièce tinte au fond du tronc ; le lumignon prend.', 'La mèche crépite, la flamme monte, toute droite.'],
+  ciergesPleins: 'Tous les lumignons brûlent déjà.',
+  banc: ['Le silence. Au loin, une chaise qui grince.', 'La lumière des vitraux glisse sur les dalles.', 'Tout là-haut, la voûte étoilée du chœur.'],
+  // ceux qui y viennent (eglise.js : GENS)
+  sacristine: ['Bonjour ! La crèche est montée depuis dimanche ; l\'Enfant Jésus n\'y sera que la nuit de Noël.', 'Je change l\'eau des fleurs : avec le chauffage, elles ne tiennent pas trois jours.', 'Les enfants du catéchisme ont peint le ciel étoilé de la crèche.', 'Vous avez vu le vitrail des vendanges ? Le vigneron, c\'est le donateur.'],
+  organiste: 'Là-haut, à la tribune, Lucien répète pour Noël.',
+  fideles: ['Bonjour...', 'Chut...', 'Il fait meilleur ici que dehors !', 'Bonne journée...'],
+  crechier: 'La mangeoire est encore vide : on y couchera l\'Enfant la nuit de Noël.',
+};
