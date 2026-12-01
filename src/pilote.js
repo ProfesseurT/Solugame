@@ -104,7 +104,12 @@ export class Pilote {
         const ex = v.x - pos.x, ez = v.z - pos.z, lo = ex * s0 + ez * c0, la = ex * c0 - ez * s0 + this.decal;
         if (lo > -6 && lo < 26 && la < 0.6 && la > -(tr.demiL + 2.5)) besoinMax = Math.max(besoinMax, la + tr.demiL + 1.25);
       }
-      if (besoinMax > 0 && besoinMax < 2.6) {
+      // (pas un nouveau dépassement à moins de 40 m de la destination : on s'y arrête à 4,2 m, décalé d'autant si l'on était
+      // en train de doubler ; à la mairie, la remorque arrivait ainsi jusqu'à 2 m trop près de la palette et le chariot ne
+      // pouvait plus la prendre, la conduite assistée arrêtée : JOURNAL, lot 45. Un dépassement commencé plus loin se finit
+      // avant ; près du but, on suit le cycliste)
+      const presBut = cible && this.decal < 0.3 && Math.hypot(cible.x - pos.x, cible.z - pos.z) < 40;
+      if (besoinMax > 0 && besoinMax < 2.6 && !presBut) {
         let face = false;
         if (Math.abs(pos.z - 10) < 4) for (let k = 0; k < voitures.length; k++) { const v = voitures[k]; if (!v.velo && v.sens * s0 < -0.3 && (v.x - pos.x) * s0 > -4 && (v.x - pos.x) * s0 < 75) face = true; }
         if (!face) decalC = besoinMax;

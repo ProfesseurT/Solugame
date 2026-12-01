@@ -4006,9 +4006,21 @@ if (scenario === 'lendemain') {
       CL.step(10);
       log.push([`attelée ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && Q.cible === P4.mairie && T.obj().includes('mairie')]);
       T.degager();
-      const a = T.rouler(() => J.gestes.actif && Q.occupe);
+      // (un cycliste du bourg devant le tracteur, sur la boucle, à 30 m de la mairie : la conduite assistée le suit sans le
+      // doubler ; avant, elle s'arrêtait en plein dépassement, décalée vers la palette, la remorque trop près pour le chariot
+      // de la mairie, et ne repartait plus : JOURNAL, lot 45, tombé deux fois sur huit sous la charge)
+      let velo = null;
+      const a = T.rouler(() => {
+        const p = CL.tr.pos, V = CL.velos;
+        if (!velo && p.x > 70 && p.x < 92 && p.z < -45 && Math.hypot(p.x - P4.mairie.x, p.z - P4.mairie.z) < 30) {
+          velo = V.liste.find(c => c.def.chemin === 'bourg' && c.actif && c.etat === 'roule') || true;
+          if (velo !== true) { velo.s = velo.ch.projeter(p.x + Math.sin(CL.tr.h) * 6, p.z + Math.cos(CL.tr.h) * 6); V.placer(velo); velo.v = velo.vc; }
+        }
+        return J.gestes.actif && Q.occupe;
+      });
+      const zR = CL.attelage.pos.z;
       CL.step(10);
-      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot')]);
+      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}${velo && velo !== true ? ', derrière un cycliste' : ''} ; la remorque en z = ${zR.toFixed(2)}, -53,3 sans cycliste) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot') && Math.abs(zR + 53.3) < 0.5]);
       // le voyage du chariot, jusqu'à ce que la palette repasse au-dessus du plateau
       T.levageDebut(); T.levage(T.auDessus);
       log.push([`la palette dans les fourches, au-dessus du plateau (${CL.fete.lev ? 'étape ' + CL.fete.lev.i : 'pas de voyage : ' + CL.fete.possible(-1).raison})`, T.auDessus(CL.fete.lev)]);
