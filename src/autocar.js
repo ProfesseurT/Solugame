@@ -812,7 +812,10 @@ export class LigneCar {
       const arrete = o.velo ? false : (Math.abs(o.v || (o.veh && o.veh.v) || 0) < 0.3);
       this.suivi += dt;
       if ((o.velo && this.suivi > 1.2) || (arrete && this.arret > 3 && this.place(o, c))) {
-        if (this.enFace(c, o.velo ? 240 : 120)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : 3.4; }
+        // (240 m libres en face, aussi pour un véhicule arrêté : parti à l'arrêt derrière lui, le car met une dizaine de
+        // secondes à le doubler, et une voiture qui arrive à 11 m/s en fait 120 ; avec 120 m, elle s'arrêtait nez à nez avec
+        // lui en pleine manœuvre et chacun attendait l'autre, relevé le 01/12/2026 sous la charge des bancs)
+        if (this.enFace(c, 240)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : 3.4; }
       }
     } else if (this.dep === 0) this.suivi = Math.max(0, this.suivi - dt);
     if (this.dep) this.tDep += dt;
@@ -821,7 +824,7 @@ export class LigneCar {
       const P = this.passe, av = P ? (this.x - P.x) * sens : 99;
       // quelqu'un arrive en face : encore derrière (son avant pas encore à sa hauteur), on se rabat derrière ; engagé, on
       // finit (celui d'en face s'arrête pour lui : vehicules.js ; s'en retourner, c'était rentrer dans ce qu'on double)
-      if (!this.enFace(c, 70) && av < -10) { this.dep = 3; this.tDep = 0; this.suivi = -5; }
+      if (!this.enFace(c, 150) && av < -10) { this.dep = 3; this.tDep = 0; this.suivi = -5; } // (150 m : le temps de se rabattre avant qu'elle n'arrive)
       else if (av > 13) { this.dep = 3; this.tDep = 0; }
     }
     if (this.dep === 3 && Math.abs(this.dec) < 0.03 && Math.abs(this.decV) < 0.05) { this.dep = 0; this.passe = null; } // (le reste s'éteint de lui-même)

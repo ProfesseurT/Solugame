@@ -7510,9 +7510,10 @@ if (scenario === 'carfluide') {
   const tout = analyser(boucle.T, boucle.C, `la boucle de ${boucle.rot % 24} h 22 (fin : ${boucle.pourquoi})`);
   ok(boucle.T.length > 60 * 60 && boucle.pourquoi === 'au bout', `le car fait toute sa boucle, jusqu'au bout est (${boucle.T.length} images, ${boucle.pourquoi})`);
   // (les horaires tiennent : le temps prévu du chemin, TT, est celui qu'il met ; au quai avant h 22, au bout avant la fin
-  // de sa rotation)
+  // de sa rotation, à six minutes près : le bout dépend de la circulation, au cédez-le-passage et derrière les voitures
+  // de la départementale ; deux cars se relaient, et un car en retard ne s'en va qu'après 45 minutes)
   { const hm = m => `${Math.floor(m / 60) % 24} h ${String(Math.floor(m % 60)).padStart(2, '0')}`, B = boucle, arr = (B.evts.find(e => e[0] === 'quai') || [0, 0])[1], dep = (B.evts.find(e => e[0] === 'depart') || [0, 0])[1];
-    ok(arr > B.H.arr - 3 && arr < B.H.dep - 1 && dep >= B.H.dep && dep < B.H.dep + 3 && B.fin < B.H.fin + 4, `les horaires tiennent : apparu à ${hm(B.m0)}, au quai à ${hm(arr)} (prévu ${hm(B.H.arr)}), parti à ${hm(dep)} (h 22), au bout à ${hm(B.fin)} (prévu ${hm(B.H.fin)}) ; le chemin prévu en ${B.C.tQuai.toFixed(0)} s jusqu'au quai, ${B.C.tL.toFixed(0)} s en tout`); }
+    ok(arr > B.H.arr - 3 && arr < B.H.dep - 1 && dep >= B.H.dep && dep < B.H.dep + 3 && B.fin < B.H.fin + 6, `les horaires tiennent : apparu à ${hm(B.m0)}, au quai à ${hm(arr)} (prévu ${hm(B.H.arr)}), parti à ${hm(dep)} (h 22), au bout à ${hm(B.fin)} (prévu ${hm(B.H.fin)}) ; le chemin prévu en ${B.C.tQuai.toFixed(0)} s jusqu'au quai, ${B.C.tL.toFixed(0)} s en tout`); }
   const imprevus = tout.arrets.filter(a => !(a.etat === 2 || Math.abs(a.s - boucle.C.iCede) < 3));
   ok(imprevus.length === 0, `aucun arrêt hors du quai et du cédez-le-passage (${imprevus.map(a => a.nom + ' s ' + a.s).join(', ') || 'aucun'})`);
   ok(tout.dw < 0.06, `le cap tourne sans à-coup : la vitesse de lacet change d'au plus ${tout.dw.toFixed(3)} rad/s d'une image à l'autre (moins de 0,06)`);
