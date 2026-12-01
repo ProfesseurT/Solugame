@@ -62,6 +62,13 @@ T.enduitNeuf = 30;
 for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
 // (l'écorce des troncs et des branches, type 40 : posée par monde.js sur les arbres, teinter ; 31 à 39 : l'église)
 T.ecorce = 40;
+// (l'église Saint-Vincent, eglise.js : types 31 à 39, leurs couleurs réservées ; cl_eglise, plus bas) le granit gris du pays,
+// le tuffeau sculpté, le dallage, la dorure, la voûte bleue étoilée d'or du chœur, le marbre, le chêne ciré, l'enduit
+// intérieur à faux joints, le vitrail vu du dehors
+Object.assign(T, { granit: 31, tuffeauS: 32, dallage: 33, dorure: 34, etoiles: 35, marbre: 36, chene: 37, fauxJoints: 38, vitrail: 39 });
+for (const [c, t] of [['#8f9094', T.granit], ['#9b9a97', T.granit], ['#7f8185', T.granit], ['#ddd1b6', T.tuffeauS], ['#cfc2a4', T.tuffeauS], ['#d6ccb8', T.dallage],
+  ['#3e4045', T.dallage], ['#2f3034', T.dallage], ['#e2dccd', T.dallage], ['#c9a24a', T.dorure], ['#b38a36', T.dorure], ['#2b4a8c', T.etoiles], ['#e9e6df', T.marbre],
+  ['#8e3b36', T.marbre], ['#2a2b2e', T.marbre], ['#5a3a22', T.chene], ['#6b4628', T.chene], ['#e8dfcc', T.fauxJoints], ['#2a3440', T.vitrail]]) TYPES.set(c, t);
 
 // Uniformes partagés par toutes les matières du décor : le temps (vent, eau) et la distance
 // au-delà de laquelle le détail procédural passe en version allégée (réglée par la qualité).
@@ -267,6 +274,114 @@ vec3 cl_brume(vec3 base, vec3 d) {
 		return mix( 1.0, shadow, shadowIntensity );`);
 }
 
+// L'église Saint-Vincent (eglise.js ; types 31 à 39). Inséré dans GLSL, avant cl_detail (h21, cl_fw, cl_trait, cl_motif).
+// Le granit gris du pays en moyen appareil (assises de 42 cm) : chaque bloc son ton, ses arêtes, le joint de mortier clair ;
+// son grain (feldspath rosé, biotite noire, les paillettes du mica, de près) ; les lichens jaunes et gris-vert, plus haut et
+// sur ce qui regarde le ciel, le lichen orange par petites plaques ; les coulures sombres sous les larmiers ; le pied du mur
+// verdi. Le tuffeau sculpté, sans joints, sa patine grise dans les creux. Le dallage de pierre en rangs décalés (le marbre
+// noir, poli). La dorure. La voûte du chœur, bleue, semée d'étoiles d'or à cinq branches. Le marbre veiné. Le chêne ciré.
+// L'enduit intérieur à faux joints rouges, le salpêtre au pied, la suie des cierges en haut. Le vitrail vu du dehors : des
+// losanges sertis de plomb, de verre sombre teinté (il reflète le ciel : cl_egliseEmis).
+const GLSL_EGLISE = `
+vec3 cl_eglise(vec3 col, vec2 uv, int m, float g, bool sol) {
+  float dist = distance(vPosM, cameraPosition);
+  float pied = sol ? 1.0 : mix(m == 31 ? 0.74 : 0.84, 1.0, smoothstep(0.0, 1.3, vPosM.y));
+  vec3 loin = col * (m == 39 ? 0.75 : m == 31 ? 0.97 : 0.95) * (0.93 + 0.14 * g) * pied;
+  if (dist > uLoin) return loin;
+  vec2 dUV = fwidth(uv);
+  cl_fw = max(dUV.x, dUV.y);
+  float f = texture(tBruit, uv * 0.73).r, k = 1.0;
+  if (m == 31) {
+    if (!sol) {
+      float hr = 0.42, r = floor(uv.y / hr), L = 0.55 + 0.4 * h21(vec2(r, 3.0)), x = uv.x / L + h21(vec2(r, 8.0)) * 5.0;
+      vec2 c = vec2(floor(x), r), fr = vec2(fract(x), fract(uv.y / hr));
+      float dx = min(fr.x, 1.0 - fr.x) * L, dy = min(fr.y, 1.0 - fr.y) * hr, t = h21(c), mo = cl_motif(hr);
+      k = 0.9 + mo * 0.18 * (t - 0.5);
+      col *= mix(vec3(1.0), t > 0.6 ? vec3(1.05, 1.02, 0.96) : vec3(0.96, 0.98, 1.03), mo);
+      k *= 1.0 + mo * (fr.y > 0.5 ? 0.06 : -0.07) * (1.0 - smoothstep(0.005, 0.03, dy));
+      k = mix(k, 1.1, max(cl_trait(dx, 0.008, L), cl_trait(dy, 0.008, hr)));
+    }
+    float gr = texture(tBruit, uv * 6.1).b, gr2 = texture(tBruit, uv * 13.7 + 0.3).b, mg = cl_motif(0.03);
+    k *= 1.0 + mg * (0.1 * (gr - 0.5) - 0.2 * smoothstep(0.92, 0.98, gr2));
+    col = mix(col, col * vec3(1.08, 1.03, 0.95), mg * smoothstep(0.65, 0.85, gr) * 0.5);
+    k += mg * 0.4 * smoothstep(0.984, 0.995, texture(tBruit, uv * 21.3 + 0.7).b);
+    float li = texture(tBruit, uv * 0.53 + 0.17).a * 0.7 + texture(tBruit, uv * 2.1).g * 0.3;
+    float zl = smoothstep(0.7, 0.8, li) * (sol ? 1.0 : 0.3 + 0.7 * smoothstep(2.0, 14.0, vPosM.y));
+    col = mix(col, vec3(0.6, 0.6, 0.42) * (0.85 + 0.3 * f), zl * 0.32);
+    col = mix(col, vec3(0.8, 0.58, 0.22), smoothstep(0.82, 0.86, texture(tBruit, uv * 0.9 + 0.61).a) * 0.3 * cl_motif(0.1));
+    if (!sol) {
+      float cou = smoothstep(0.56, 0.82, texture(tBruit, vec2(uv.x * 0.9, uv.y * 0.04) + 0.29).r) * smoothstep(0.3, 0.75, g);
+      col *= 1.0 - cou * vec3(0.24, 0.24, 0.2);
+      col = mix(col, col * vec3(0.76, 0.86, 0.64), (1.0 - smoothstep(0.1, 0.9 + 0.5 * f, vPosM.y)) * 0.55);
+    }
+    k *= 0.92 + 0.14 * g;
+  } else if (m == 32) {
+    float s = texture(tBruit, uv * 3.7).b, n2 = texture(tBruit, uv * 0.37 + 0.41).g;
+    k = 0.95 + 0.08 * f + 0.06 * (s - 0.5) * cl_motif(0.05);
+    col *= mix(vec3(1.0), vec3(1.05, 1.0, 0.88), n2 * 0.7);
+    float pat = smoothstep(0.6, 0.85, texture(tBruit, vec2(uv.x * 0.7, uv.y * 0.12) + 0.83).r) * (sol ? 0.3 : 1.0);
+    col = mix(col, col * vec3(0.64, 0.64, 0.62), pat * 0.3);
+    k *= 1.0 - 0.16 * smoothstep(0.94, 0.99, texture(tBruit, uv * 5.1).b) * cl_motif(0.04);
+  } else if (m == 33) {
+    float lum = dot(col, vec3(0.33));
+    if (lum < 0.2) { k = 0.9 + 0.12 * f + 0.06 * texture(tBruit, uv * 4.1).b; }
+    else {
+      vec2 p = uv / 0.7;
+      float rr = floor(p.y);
+      vec2 q = vec2(p.x + mod(rr, 2.0) * 0.5, p.y), c = floor(q), fr = fract(q), ed = min(fr, 1.0 - fr) * 0.7;
+      float mo = cl_motif(0.7), t = h21(c);
+      k = (0.92 + 0.14 * mo * (t - 0.5)) * (0.95 + 0.08 * f);
+      col *= mix(vec3(1.0), t > 0.55 ? vec3(1.03, 1.0, 0.93) : vec3(0.96, 0.98, 1.02), mo);
+      k = mix(k, 0.7, max(cl_trait(ed.x, 0.004, 0.7), cl_trait(ed.y, 0.004, 0.7)));
+      k *= 1.0 - 0.09 * smoothstep(0.7, 0.9, texture(tBruit, uv * 0.6).g);
+    }
+  } else if (m == 34) {
+    k = 0.82 + 0.34 * texture(tBruit, uv * 2.3).b * cl_motif(0.05) + 0.06 * f;
+  } else if (m == 35) {
+    vec2 p = uv / 0.55, c = floor(p), o = vec2(h21(c), h21(c + 7.0)) * 0.6 + 0.2, d = (fract(p) - o) * 0.55;
+    float r = length(d), a = atan(d.y, d.x) + h21(c + 2.0) * 6.28, e = 0.026 + 0.03 * pow(abs(cos(2.5 * a)), 4.0);
+    float st = (1.0 - smoothstep(e - cl_fw, e + cl_fw, r)) * step(0.3, h21(c + 3.0)), mo = cl_motif(0.06);
+    col = mix(col * (0.9 + 0.12 * f) * (0.94 + 0.1 * g), vec3(0.95, 0.68, 0.22), st * mo + 0.06 * (1.0 - mo));
+  } else if (m == 36) {
+    float n = texture(tBruit, uv * 0.45).r * 0.7 + texture(tBruit, uv * 1.3).g * 0.3;
+    float vv = abs(sin((uv.x * 1.3 + uv.y * 0.7 + n * 6.0) * 3.0)), vein = smoothstep(0.93, 1.0, 1.0 - vv) * cl_motif(0.05);
+    k = 0.95 + 0.06 * f - 0.28 * vein - 0.08 * smoothstep(0.6, 0.9, n);
+  } else if (m == 37) {
+    float fil = texture(tBruit, vec2(uv.x * 7.0, uv.y * 0.35)).r;
+    k = 0.8 + 0.26 * fil * cl_motif(0.03) + 0.05 * f;
+    col *= mix(vec3(1.0), vec3(1.1, 0.95, 0.82), fil * 0.4);
+  } else if (m == 38) {
+    if (!sol) {
+      float hr = 0.38, r = floor(uv.y / hr), x = uv.x / 0.62 + mod(r, 2.0) * 0.5;
+      float dx = min(fract(x), 1.0 - fract(x)) * 0.62, dy = min(fract(uv.y / hr), 1.0 - fract(uv.y / hr)) * hr;
+      float jt = max(cl_trait(dx, 0.004, 0.62), cl_trait(dy, 0.004, hr));
+      col = mix(col, vec3(0.62, 0.34, 0.25), jt * 0.65);
+      float sal = smoothstep(0.62, 0.74, texture(tBruit, uv * 0.7 + 0.2).a) * (1.0 - smoothstep(0.6, 2.2, vPosM.y));
+      col = mix(col, vec3(0.93, 0.92, 0.88), sal * 0.5);
+      col *= mix(1.0, 0.86, smoothstep(10.0, 18.0, vPosM.y) * (0.5 + 0.5 * g));
+    }
+    k = 0.95 + 0.05 * f + 0.04 * g;
+  } else if (m == 39) {
+    vec2 q = vec2(uv.x / 0.26 + uv.y / 0.38, uv.x / 0.26 - uv.y / 0.38), c = floor(q), fr = fract(q);
+    float pl = cl_trait(min(min(fr.x, 1.0 - fr.x), min(fr.y, 1.0 - fr.y)) * 0.3, 0.008, 0.3), t = h21(c);
+    col = mix(col, t < 0.25 ? vec3(0.13, 0.04, 0.05) : t < 0.5 ? vec3(0.04, 0.06, 0.13) : t < 0.62 ? vec3(0.14, 0.11, 0.04) : col, 0.45 * cl_motif(0.3));
+    k = mix(0.8 + 0.1 * f, 0.3, pl);
+  }
+  return mix(col * k * pied, loin, smoothstep(uLoin * 0.8, uLoin, dist));
+}
+// (dans GLSL_EMISSIF) le vitrail vu du dehors reflète le ciel ; la dorure et les étoiles de la voûte accrochent la lumière ;
+// le chêne ciré, un lustre
+vec3 cl_egliseEmis(int me, vec3 dc) {
+  vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
+  if (dot(nW, vd) < 0.0) nW = -nW;
+  float fr = pow(1.0 - max(dot(nW, vd), 0.0), 3.0);
+  if (me == 39) { vec3 r = reflect(-vd, nW); return mix(uCielH, uCielZ, clamp(r.y * 2.5, 0.0, 1.0)) * (0.1 + 0.5 * fr) * mix(1.0, 0.12, uNuit); }
+  if (me == 34) return dc * (0.16 + 0.55 * fr);
+  if (me == 35) return dc.r > dc.b * 1.5 ? dc * 0.35 : vec3(0.0);
+  if (me == 37 || me == 36) return dc * 0.12 * fr;
+  return vec3(0.0);
+}`;
+
 const GLSL = `
 uniform sampler2D tBruit;
 uniform sampler2D tCailloux;
@@ -417,6 +532,7 @@ float cl_trait(float d, float w, float pas) {
 }
 // ce qui reste d'un motif de taille donnée : 1 de près, 0 quand il ne fait plus que deux ou trois pixels
 float cl_motif(float pas) { return 1.0 - smoothstep(0.2 * pas, 0.7 * pas, cl_fw); }
+${GLSL_EGLISE}
 // Les vieux murs (tuffeau, moellons, enduit à la chaux) : au pied, l'humidité qui remonte (plus sombre et un peu verte, sa
 // lisière irrégulière, juste au-dessus un liseré de salpêtre blanchâtre) ; tournés au nord (vers -z), un voile vert
 // d'algues, surtout en bas. hy : la hauteur au-dessus du sol (cl_hy).
@@ -438,6 +554,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   int m = int(vMat + 0.5);
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
   if (m >= 21 && m <= 27) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
+  if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
   float sillon = 0.0;
   if (m == 13) col = cl_champ(vPosM.xz, sillon);
   // de grandes taches au sol (cl_G : 15 à 35 m) : l'herbe, la chaussée, la terre, le gravier n'ont pas partout la même
@@ -810,7 +927,7 @@ float cl_lampeJ = 0.0;
   } else if (me == 29) {
     // (Solumatic) le polyester ondulé : le jour passe au travers, il luit
     if (abs(normaleMonde().y) > 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.5 * (1.0 - 0.9 * uNuit);
-  }
+  } else if (me >= 31 && me <= 39) totalEmissiveRadiance += cl_egliseEmis(me, diffuseColor.rgb); // (l'église Saint-Vincent)
 #if CL_NIVEAU > 1
   else if (cl_brille > 0.0 && uFin > 0.5) {
     // Ce qui brille (cl_brille : ardoise, pavés, chaussée polie, flaques) reflète le ciel, flou, plus en incidence rasante

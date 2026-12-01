@@ -226,6 +226,62 @@ export class Camera {
     this.pret = true;
     return d;
   }
+  // Dans l'église (eglise.js) : un grand volume, sous des voûtes à 20 m. La caméra suit plus loin qu'à hauteur d'homme,
+  // un peu basse, et le regard monte de lui-même vers les voûtes ; tournée vers le haut à la main (deux doigts, I et K,
+  // le stick), elle lève les yeux jusqu'aux clés. Les murs et les piliers la rapprochent (murs : des boîtes) ; sous la
+  // tribune, elle reste sous son plancher (sous(x, z) : la hauteur à ne pas dépasser). assis : posée près du banc, le regard
+  // vers le chœur. Rend sa distance au personnage.
+  nef(dt, x, z, y0, h, v, murs, sous, assis = 0) {
+    const ct = this.ctrl;
+    if (ct) {
+      const r = ct.cam;
+      if (r.x || r.y) { this.tourner(-r.x, r.y); r.x = r.y = 0; }
+      if (ct.kcam || ct.kcamY) this.tourner(-ct.kcam * 2.1 * dt, ct.kcamY * 1.1 * dt);
+      if (r.zoom !== 1) { this.zoom = borne(this.zoom * r.zoom, 0.6, 1.5); r.zoom = 1; }
+      if (r.recentrer) { r.recentrer = false; this.tMain = 99; this.recentre = true; }
+    }
+    this.tMain += dt;
+    const pret = this.pret, av = Math.abs(v);
+    if (!pret) { this.tMain = 99; this.tangage = 0; }
+    if (this.tMain > 2.4) {
+      const reprise = Math.min(1, (this.tMain - 2.4) / 1.5), d = angle(h - this.yaw), face = (1 + Math.cos(d)) / 2;
+      let k = 1.4 * Math.min(1, av / 2.5) * face * face;
+      if (this.recentre) { k = Math.max(k, 4); if (Math.abs(d) < 0.03) this.recentre = false; }
+      this.yaw = angle(this.yaw + d * lisser(dt, k * reprise));
+      this.tangage *= 1 - lisser(dt, 0.6 * reprise);
+    }
+    const la = borne(v * 0.2, 0, 0.8), ka = pret ? lisser(dt, 2.4) : 1;
+    this.ax += (Math.sin(h) * la - this.ax) * ka; this.az += (Math.cos(h) * la - this.az) * ka;
+    const kc = pret ? lisser(dt, 10) : 1;
+    this.cx += (x + this.ax - this.cx) * kc; this.cz += (z + this.az - this.cz) * kc;
+    const px = this.cx, pz = this.cz, yx = Math.sin(this.yaw), yz = Math.cos(this.yaw);
+    const D = (assis ? 2.6 : 4.3) * this.zoom, m = 0.3;
+    let libre = D;
+    for (let s = 0.1; s <= D + 0.1; s += 0.1) {
+      const qx = px - yx * s, qz = pz - yz * s;
+      let dedans = false;
+      for (let i = 0; i < murs.length; i++) { const b = murs[i]; if (qx > b[0] - m && qx < b[2] + m && qz > b[1] - m && qz < b[3] + m) { dedans = true; break; } }
+      if (dedans) { libre = Math.max(0.2, s - 0.1); break; }
+    }
+    if (!pret) this.dCol = libre;
+    else this.dCol += (libre - this.dCol) * lisser(dt, libre < this.dCol ? 14 : 1.8);
+    const d = Math.min(D, this.dCol), lever = Math.max(0, -this.tangage), el = 0.2 + Math.max(0, this.tangage) * 0.6 - lever * 0.35;
+    let hy = y0 + (assis ? 1.35 : 1.6) + d * Math.sin(el) + (D - d) * 0.15;
+    const plafond = sous(px - yx * d, pz - yz * d);
+    hy = Math.min(hy, plafond - 0.35);
+    this.hInt = pret && this.hInt != null ? this.hInt + (hy - this.hInt) * lisser(dt, 4) : hy; hy = this.hInt;
+    this.pos.set(px - yx * d * Math.cos(el), Math.max(y0 + 0.5, hy), pz - yz * d * Math.cos(el));
+    // le regard : un peu au-dessus de la tête (la nef monte), et jusqu'aux voûtes quand on lève les yeux
+    const yR = y0 + 1.9 + lever * 34 - Math.max(0, this.tangage) * 1.2;
+    this.regard.set(px + yx * 4.5, Math.min(yR, plafond - 0.2), pz + yz * 4.5);
+    this.c.position.copy(this.pos); this.c.lookAt(this.regard);
+    const fov = this.fovBase + 10;
+    if (Math.abs(this.c.fov - this.fovPose) > 1e-3) this.fovBase = this.c.fov;
+    if (Math.abs(fov - this.c.fov) > 0.02) { this.c.fov = fov; this.c.updateProjectionMatrix(); }
+    this.fovPose = this.c.fov; this.fovPlus = 10;
+    this.pret = true;
+    return d;
+  }
   // Un plan de l'accueil (main.js : PLANS), à la fraction u de sa durée : la caméra glisse de P.de à P.a en regardant de
   // P.vise à P.viseA. Large : le sujet passe à droite du titre ; étroit : en haut de l'écran, au-dessus des boutons.
   plan(P, u, large) {

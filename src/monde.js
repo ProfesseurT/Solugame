@@ -13,6 +13,7 @@ import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
+import { construireEglise } from './eglise.js'; // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
@@ -539,8 +540,8 @@ void main() {
   surf.push(B(130, 0.09, 4, TROTT, 90, 0, 4.5), B(130, 0.09, 4, TROTT, 90, 0, 15.5));
   surf.push(B(67, 0.14, 0.22, BORDURE, 58.5, 0, 6.39), B(57, 0.14, 0.22, BORDURE, 126.5, 0, 6.39), B(130, 0.14, 0.22, BORDURE, 90, 0, 13.61));
   rect(25, 2.5, 155, 6.5, TROTT); rect(25, 13.5, 155, 17.5, TROTT);
-  // rue du bourg vers la place et la mairie : petits pavés ; parvis de l'église
-  surf.push(B(6, 0.062, 90, PAVES, 95, 0, -35), B(3.4, 0.082, 12, '#cdb998', 113.6, 0, -46));
+  // rue du bourg vers la place et la mairie : petits pavés (le parvis de l'église : eglise.js)
+  surf.push(B(6, 0.062, 90, PAVES, 95, 0, -35));
   rect(92, -80, 98, 6.5, '#a89c88');
   // place pavée
   surf.push(B(38, 0.08, 34, '#cdb998', 95, 0, -46));
@@ -576,9 +577,11 @@ void main() {
   surf.push(B(6, 0.09, 8.5, '#aaa69d', -86, 0, -67)); // l'aire de remplissage : un béton clair (ses détails : plus bas)
   surf.push(B(22, 0.055, 8, '#cfc1a0', -69, 0, -76)); rect(-80, -80, -58, -72, '#cfc1a0'); // devant le hangar, du gravier
   rect(-89, -71.25, -83, -62.75, '#a9a399');
-  // parking de l'église
-  surf.push(B(12, 0.055, 9, '#cfc1a0', 121, 0, -59.5));
-  rect(115, -64, 127, -55, '#cfc1a0');
+  // le parking de l'église, au nord de la nef (la grande église occupe l'ancien) : du gravier, six places marquées par des
+  // bordures de granit, l'accès depuis le coin de la place
+  surf.push(B(23.5, 0.055, 8.0, '#cfc1a0', 127.25, 0, -69.0), B(4.2, 0.055, 4.5, '#cfc1a0', 113.6, 0, -65.0));
+  for (let k = 0; k <= 6; k++) surf.push(B(0.12, 0.08, 2.6, '#bdb19b', 117.5 + k * 3.0, 0, -71.4));
+  rect(115.5, -73, 139, -65, '#cfc1a0'); rect(111.5, -67.2, 115.7, -62.8, '#cfc1a0');
   // chemin des Grands Champs et placette du hameau (le hameau lui-même : hameau())
   // il commence au bord de la chaussée (z = 13,5) : il ne recouvre ni la route ni sa ligne de rive
   surf.push(B(4.6, 0.06, 111, '#c9b993', -55, 0, 69), B(27, 0.062, 19, '#c9b993', -56, 0, 133));
@@ -628,9 +631,14 @@ void main() {
     chenin: ['#e2b23a', '#d9a832', '#eac24a', '#cfa13a', '#bca73e', '#e6b845'],
     cabernet: ['#c2562e', '#b0402c', '#d0702f', '#9e3a2e', '#c98a34', '#b84a35'],
   };
-  const parcs = PARCELLES.map(([x0, z0, x1, z1, cep]) => {
-    const q = col.parcelle(x0, z0, x1, z1, 2.2);
-    q.cep = cep;
+  // La vigne du voisin, à l'est de l'école (la quatrième, qui n'est pas au domaine), s'arrête en z = -80 : la grande église
+  // Saint-Vincent et son transept s'étendent au sud (eglise.js). Ses rangs, ses tournières, sa terre, ses collisions sont
+  // coupés là ; ses travées sont tirées au sort jusqu'au bout comme avant (le tirage du monde ne bouge pas), seules celles
+  // d'avant la coupe sont plantées. Les herbes et les arbres l'évitent toujours d'après PARCELLES.
+  const COUPE = { 3: -80 };
+  const parcs = PARCELLES.map(([x0, z0, x1, z1o, cep], i) => {
+    const z1 = COUPE[i] ?? z1o, q = col.parcelle(x0, z0, x1, z1, 2.2);
+    q.cep = cep; q.zr1T = z1o - 2.5;
     surf.push(B(x1 - x0, 0.045, z1 - z0, '#7a5c3f', (x0 + x1) / 2, 0, (z0 + z1) / 2));
     // enherbement un rang sur deux, et tournières enherbées au bout des rangs
     for (let k = 0; k < q.n - 1; k += 2) surf.push(B(1.15, 0.07, q.zr1 - q.zr0 + 1.2, k % 4 ? '#8a9a4c' : '#7f9046', q.xr + (k + 0.5) * q.ecart, 0, (q.zr0 + q.zr1) / 2));
@@ -717,14 +725,16 @@ void main() {
       const pal = PALC[q.cep], blocs = new Map();
       for (let k = 0; k < q.n; k++) {
         const rx = q.xr + k * q.ecart;
-        for (let z = q.zr0; z < q.zr1 - 0.5; z += 6) {
-          let len = Math.min(6, q.zr1 - z);
+        for (let z = q.zr0; z < q.zr1T - 0.5; z += 6) {
+          let len = Math.min(6, q.zr1T - z);
           if (rnd() < 0.11 && len > 3) len -= 1.0 + rnd() * 1.3; // manquant : un ou deux ceps absents
           const t = bruit(rx * 0.09 + 11, z * 0.045);
           c.copy(pal[Math.min(pal.length - 1, Math.floor(t * pal.length * 1.2))]).lerp(pick(pal), 0.3);
+          const ex = 0.92 + rnd() * 0.16, ey = 0.9 + rnd() * 0.2;
+          if (z + len > q.zr1 + 0.01) continue; // (au-delà de la coupe : tirée, pas plantée)
           const cle = Math.floor((rx - q.x0) / 30) + ',' + Math.floor((z + len / 2 - q.z0) / 30);
           if (!blocs.has(cle)) blocs.set(cle, []);
-          blocs.get(cle).push(rx, z + len / 2, len, 0.92 + rnd() * 0.16, 0.9 + rnd() * 0.2, c.r, c.g, c.b);
+          blocs.get(cle).push(rx, z + len / 2, len, ex, ey, c.r, c.g, c.b);
         }
         // fils de palissage, piquets de tête inclinés vers l'extérieur et haubans
         for (const y of [0.62, 1.15, 1.55]) fils.push(rx, y, q.zr0 - 0.1, rx, y, q.zr1 + 0.1);
@@ -2418,46 +2428,14 @@ void main() {
   amenager(RESTOS_BOURG.p108, maison({ x: 108, z: -70, w: 10, d: 8, h: 7, rot: 0, volets: pick(VOLETS), ...devantureDe(RESTOS_BOURG.p108) })); // (Chez Paulette)
   const mairie = maison({ x: 95, z: -87, w: 14, d: 9, h: 8.2, rot: 0, volets: '#5d6f86', drapeau: true, porteC: '#3e4f63' });
   enseigne('MAIRIE', facade(mairie, 0, 0.14), 7.55, 3.2, 0.62, '#efe8da', '#2b2b3a');
-  /* L'église Saint-Vincent (le patron des vignerons), façade vers la place : clocher-porche, nef, chevet arrondi.
-     Repère local : la nef le long de z (clocher en z = 10), tournée de -90° (monde x = 128 - z, monde z = -46 + x). */
-  {
-    const L = [B(10, 9, 24, TUF, 0, 4.5, 0), B(10.2, 0.6, 24.2, '#b9a98b', 0, 0.3, 0), ...toit(10, 24, 5.2, ARD, 0, 9, 0, true, { mur: TUF })];
-    // chevet en demi-cercle, son toit conique, trois petites baies
-    L.push(C(3.8, 3.8, 7.2, 14, TUF, 0, 3.6, -12), C(3.9, 3.9, 0.6, 14, '#b9a98b', 0, 0.3, -12), C(0, 4.25, 3.4, 14, ARD, 0, 8.9, -12));
-    for (const a of [-0.9, 0, 0.9]) {
-      const x = Math.sin(a) * 3.82, z = -12 - Math.cos(a) * 3.82;
-      L.push(B(0.6, 1.9, 0.12, '#3d5f8e', x, 4.0, z, Math.PI - a), deplacer(tournerY(C(0.3, 0.3, 0.12, 8, '#3d5f8e', 0, 0, 0, 'z'), Math.PI - a), x, 4.95, z));
-    }
-    // contreforts entre les baies de la nef ; baies en plein cintre dans leur encadrement de pierre
-    for (const s of [1, -1]) {
-      for (const z of [-11.4, -6.7, -2.1, 2.5, 6.9]) L.push(B(0.9, 6.2, 0.8, TUF, s * 5.45, 3.1, z), B(0.55, 1.6, 0.7, TUF, s * 5.27, 6.9, z));
-      for (const z of [-9, -4.4, 0.2, 4.8]) L.push(B(0.12, 3.0, 1.3, PIERRE, s * 5.02, 4.6, z), C(0.65, 0.65, 0.12, 8, PIERRE, s * 5.02, 6.1, z, 'x'),
-        B(0.14, 2.8, 0.86, '#3d5f8e', s * 5.04, 4.5, z), C(0.43, 0.43, 0.14, 8, '#3d5f8e', s * 5.04, 5.9, z, 'x'));
-    }
-    // croix de pierre au pignon du chevet
-    L.push(B(0.2, 1.2, 0.2, PIERRE, 0, 14.6, -12.1), B(0.8, 0.2, 0.2, PIERRE, 0, 14.85, -12.1));
-    // clocher : bandeau, corniche, abat-sons sur les quatre faces, horloge, porche en plein cintre, marches
-    L.push(B(5.6, 17, 5.6, TUF, 0, 8.5, 10), B(5.8, 0.22, 5.8, APPUI, 0, 9.6, 10), B(6.0, 0.36, 6.0, APPUI, 0, 17.0, 10));
-    for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const t of [-0.75, 0.75]) {
-      const x = nx * 2.83 + nz * t, z = 10 + nz * 2.83 - nx * t, ry = nx ? Math.PI / 2 : 0;
-      L.push(B(0.66, 1.7, 0.1, '#2b2622', x, 14.6, z, ry), C(0.33, 0.33, 0.1, 8, '#2b2622', x, 15.45, z, nx ? 'x' : 'z'));
-      for (const y of [14.0, 14.45, 14.9, 15.35]) L.push(B(0.68, 0.06, 0.16, '#6b4a30', x, y, z, ry));
-    }
-    L.push(C(0.85, 0.85, 0.16, 14, '#f2ead8', 0, 12.0, 12.86, 'z'), B(0.08, 0.6, 0.05, '#222', 0, 12.15, 12.96), B(0.4, 0.07, 0.05, '#222', 0.15, 12.0, 12.97));
-    L.push(C(1.1, 1.1, 0.2, 14, '#3d5f8e', 0, 6.6, 12.86, 'z'), C(1.3, 1.3, 0.16, 14, PIERRE, 0, 6.6, 12.83, 'z'));
-    L.push(B(2.8, 3.0, 0.16, PIERRE, 0, 1.5, 12.84), C(1.4, 1.4, 0.16, 14, PIERRE, 0, 3.0, 12.84, 'z'), B(2.0, 3.0, 0.2, '#4a3324', 0, 1.5, 12.88), C(1.0, 1.0, 0.2, 14, '#4a3324', 0, 3.0, 12.88, 'z'));
-    L.push(B(4.0, 0.12, 1.5, '#cbbf9f', 0, 0.06, 13.55), B(3.4, 0.12, 0.7, '#cbbf9f', 0, 0.18, 13.2));
-    // flèche d'ardoise à huit pans, croix et coq
-    L.push(C(0, 3.3, 10, 8, ARD, 0, 22.2, 10, 'y', Math.PI / 8));
-    L.push(C(0.1, 0.1, 0.2, 6, '#c9a55a', 0, 27.25, 10), B(0.12, 1.9, 0.12, '#2b2b30', 0, 28.2, 10), B(0.95, 0.12, 0.12, '#2b2b30', 0, 28.5, 10));
-    L.push(B(0.42, 0.24, 0.05, '#c9a55a', 0, 29.3, 10), B(0.12, 0.3, 0.05, '#c9a55a', -0.22, 29.4, 10), B(0.1, 0.16, 0.05, '#c9a55a', 0.22, 29.48, 10));
-    poser(L, 128, -46, -Math.PI / 2, bati);
-    const b = col.boite(115.2, -51.95, 140, -40.05); b.haut = true;
-    col.boite(140, -49.8, 143.85, -42.2).haut = true;
-    plan.push({ t: 'b', x0: 115.2, z0: -51, x1: 140, z1: -41 }, { t: 'b', x0: 140, z0: -49.8, x1: 143.8, z1: -42.2 });
-    contact.jupe(116, -52.1, 140.2, -39.9, 1.8, 0.42);
-    contact.tache(140, -46, 4.6, 4.6, 0.4);
-  }
+  /* L'église Saint-Vincent (le patron des vignerons ; Teddy, 01/12/2026 : « une eglise de Loire atlantique majestueuse
+     et authentique ») : une grande église néo-gothique du vignoble nantais, son clocher-porche face à la place, sa nef, son
+     transept, son chœur et son chevet vers l'est (eglise.js). Les deux boîtes de l'ancienne petite église sont posées ici
+     comme avant (le tirage au sort des herbes, qui les évite, ne bouge pas) et retirées après les herbes ; les herbes qui
+     tombent sur la nouvelle sont réduites à rien. */
+  const egliseAncienne = [col.boite(115.2, -51.95, 140, -40.05), col.boite(140, -49.8, 143.85, -42.2)];
+  for (const b of egliseAncienne) b.haut = true;
+  const eglise = construireEglise({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene, dallesDe, sansHerbe: SANS_HERBE, ancienne: egliseAncienne });
   // calvaire de pierre à l'entrée du bourg, croix de fer sur son socle au carrefour du chemin des Grands Champs
   {
     const P = '#cbbf9f';
@@ -3499,6 +3477,8 @@ void main() {
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
+      // de même, les deux platanes du bord de la place qui cacheraient la façade de l'église (eglise.js)
+      if (t === 'platane' && x === 111.5 && (z === -55 || z === -47)) continue;
       bati.push(tr, fe);
       col.boiteC(x, z, 0.6 * k * (t === 'cedre' ? 1.8 : 1), 0.6 * k * (t === 'cedre' ? 1.8 : 1)); // tous arrêtent : les collines se parcourent
       if (y === 0) {
@@ -5111,6 +5091,7 @@ void main() {
   lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
+  lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
   // gerbeur électrique de Marc : transpalette.js) dans la troisième travée, contre le poteau, à côté de la remorque rangée
   lieux.enjambeur = { x: -68.25, z: -87.2, h: 0 };
@@ -5127,7 +5108,7 @@ void main() {
   // deux voitures de visiteurs sur le parking du domaine ; au hameau des Grands Champs, une voiture sur le gravier devant
   // la maison de l'ouest (x de -72 à -64, z de 123 à 133), à côté de sa porte (elle était garée dedans) ; la voiture du
   // personnel de l'imprimerie, garée dans la cour de l'entrepôt, entre ses deux lignes blanches
-  lieux.garees = [[-112.4, -49.4, -Math.PI / 2, '#e9e6de'], [-112.4, -54.6, -Math.PI / 2, '#5c6f8a'], [118.5, -59.5, 0, '#5c6f8a'], [123, -59.5, 0, '#8a3a32'], [100.5, -77.5, Math.PI / 2, '#d8cfa6'], [-61.4, 131.6, Math.PI - 0.06, '#6c8f4e'], [175.1 + DX_EN, 44.0, 0, '#2f4a6b'],
+  lieux.garees = [[-112.4, -49.4, -Math.PI / 2, '#e9e6de'], [-112.4, -54.6, -Math.PI / 2, '#5c6f8a'], [119.0, -69.4, Math.PI, '#5c6f8a'], [125.0, -69.4, Math.PI, '#8a3a32'], [100.5, -77.5, Math.PI / 2, '#d8cfa6'], [-61.4, 131.6, Math.PI - 0.06, '#6c8f4e'], [175.1 + DX_EN, 44.0, 0, '#2f4a6b'],
     // le parking de Solumatic (au sud de la route qui fait le tour) : trois places prises, garées en marche arrière, le nez
     // vers le bâtiment, sur l'enrobé
     [217.25, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#c9cdd2', 0.03], [219.75, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#1f2a3a', 0.03], [224.75, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#f2efe6', 0.03],
@@ -5231,5 +5212,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise };
 }

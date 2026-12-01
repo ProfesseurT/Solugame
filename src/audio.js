@@ -420,6 +420,78 @@ function jouerBal(k, t) {
   }
 }
 
+/* ---------------------------------------------------------------- l'église Saint-Vincent (eglise.js)
+   La réverbération de la nef (une réponse de quatre secondes et demie, du bruit qui s'éteint, les aigus plus vite) où vont
+   les pas et l'orgue quand on est dedans ; branchée seulement là. L'orgue : l'organiste répète « Il est né le divin
+   Enfant », un noël traditionnel du domaine public (la mélodie : Rossat, Chansons populaires recueillies dans la Suisse
+   romande, 1917, tome 2, Wikisource ; en sol majeur, à 2/4), harmonisé simplement à quatre voix : le chant sur un jeu de
+   flûtes doublé à l'octave, deux voix d'accompagnement plus douces, la pédale à l'octave grave. Il joue le refrain, le
+   couplet, le refrain, s'arrête, reprend un passage plus lentement, se trompe et recommence. Dehors, tout près de l'église,
+   on l'entend à peine, étouffé par les murs. */
+// le chant, en doubles croches : [note MIDI, durée] ; le refrain (avec sa levée), le couplet (avec la sienne)
+const REFRAIN = [[62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [72, 1], [71, 1], [69, 2], [67, 2], [69, 2], [69, 2], [62, 2], [67, 2],
+  [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [69, 1], [71, 1], [74, 2], [74, 2], [67, 6], [null, 2]];
+const COUPLET = [[71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [71, 1], [72, 1], [74, 2], [72, 2], [71, 2], [69, 2], [67, 2], [62, 2], [71, 2], [71, 1], [71, 1],
+  [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [74, 2], [74, 2], [74, 1], [74, 1], [72, 2], [71, 2], [69, 6], [null, 2]];
+// les accords, un par temps (quatre doubles croches) à partir du premier temps (après la levée) : la basse, trois voix
+const ACC_O = { G: [43, [55, 59, 62]], D: [38, [54, 57, 62]], D7: [38, [54, 57, 60]], C: [36, [55, 60, 64]], Am: [45, [57, 60, 64]], Bm: [47, [54, 59, 62]] };
+const HAR_R = ['G', 'G', 'G', 'D7', 'G', 'C', 'D', 'G', 'G', 'G', 'G', 'D7', 'G', 'D', 'G', 'G'];
+const HAR_V = ['G', 'G', 'G', 'G', 'G', 'D', 'G', 'G', 'Bm', 'G', 'G', 'G', 'D', 'Am', 'D', 'D'];
+// les notes d'un morceau, en doubles croches : { t, n, d, v (0 le chant, 1 l'accompagnement, 2 la pédale) }, mesures a à b
+function morceau(mel, har, a = 0, b = 99) {
+  const ev = [];
+  let t = -4;
+  for (const [n, d] of mel) { if (n !== null && t >= a * 8 - 4 && t < b * 8) ev.push({ t: t - a * 8 + 4, n, d, v: 0 }); t += d; }
+  for (let k = 0; k < har.length; k++) {
+    if (k < a * 2 || k >= b * 2) continue;
+    const [ba, ch] = ACC_O[har[k]], t0 = k * 4 - a * 8 + 4;
+    ev.push({ t: t0, n: ba, d: 4, v: 2 });
+    for (const n of ch) ev.push({ t: t0, n, d: 4, v: 1 });
+  }
+  return { ev, n: Math.max(...ev.map(e => e.t + e.d)) };
+}
+const SEG_R = morceau(REFRAIN, HAR_R), SEG_V = morceau(COUPLET, HAR_V), SEG_R2 = morceau(REFRAIN, HAR_R, 4, 8), SEG_VX = morceau(COUPLET, HAR_V, 0, 4);
+// la répétition : [morceau, secondes par double croche], ou une pause (secondes)
+const REPETITION = [[SEG_R, 0.16], [SEG_V, 0.16], [SEG_R, 0.16], 7, [SEG_R2, 0.2], 3, [SEG_R2, 0.17], 9, [SEG_VX, 0.15], 2.2, [SEG_V, 0.16], [SEG_R, 0.16], 14];
+let EG = null;
+function creerEglise() {
+  const n = Math.floor(ctx.sampleRate * 4.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, a = t < 0.025 ? 0 : Math.exp(-t * 1.55) * (1 - Math.exp(-(t - 0.025) * 80)); lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * Math.exp(-t * 0.8)); d[i] = lp * a * 0.9; }
+  }
+  const conv = ctx.createConvolver(); conv.buffer = ir;
+  const retour = gain(0.55), envoi = gain(0), og = gain(0), lp = filtre('lowpass', 7000), oe = gain(0.7);
+  conv.connect(retour);
+  sfx.connect(envoi); envoi.connect(conv);
+  og.connect(lp); lp.connect(maitre); og.connect(oe); oe.connect(conv);
+  EG = { conv, retour, envoi, og, lp, brancher: branchement(retour, maitre), seg: 0, pas: 0, prochaine: 0, joue: false };
+  setInterval(planifierOrgue, 70);
+}
+// une note de l'orgue : des sinus aux octaves (8', 4', 2') et une quinte douce, l'attaque un peu lente et son petit souffle
+function noteOrgue(n, t, dur, v) {
+  const fr = f(n), g = ctx.createGain(), fl = ctx.createBiquadFilter(), vol = v === 0 ? 0.075 : v === 1 ? 0.03 : 0.07;
+  fl.type = 'lowpass'; fl.frequency.value = v === 2 ? 700 : 3800; fl.connect(g); g.connect(EG.og);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + Math.max(0.06, dur - 0.06)); g.gain.linearRampToValueAtTime(0, t + dur + 0.12);
+  const H = v === 2 ? [[1, 1], [2, 0.55], [0.5, 0.6]] : v === 0 ? [[1, 1], [2, 0.5], [4, 0.18], [3, 0.08]] : [[1, 1], [2, 0.35]];
+  for (const [k, a] of H) { const o = ctx.createOscillator(), oa = ctx.createGain(); o.type = 'sine'; o.frequency.value = fr * k; oa.gain.value = a; o.connect(oa); oa.connect(fl); o.start(t); o.stop(t + dur + 0.15); }
+  if (v === 0) bruit(t, 0.06, fr * 3, 0.012, 'bandpass', EG.og);
+}
+function planifierOrgue() {
+  if (!ctx || !EG || !EG.joue || !actif || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  if (EG.prochaine < now) EG.prochaine = now + 0.05;
+  while (EG.prochaine < now + 0.35) {
+    const S = REPETITION[EG.seg % REPETITION.length];
+    if (typeof S === 'number') { EG.prochaine += S; EG.seg++; EG.pas = 0; continue; }
+    const [M, dt] = S;
+    if (EG.pas >= M.n) { EG.seg++; EG.pas = 0; continue; }
+    for (const e of M.ev) if (e.t === EG.pas) noteOrgue(e.n, EG.prochaine, e.d * dt * 0.97, e.v);
+    EG.prochaine += dt; EG.pas++;
+  }
+}
+
 /* ---------------------------------------------------------------- l'objet son */
 export const son = {
   // la rumeur de la place suit le monde qui s'y trouve (main.js : les passants présents ; 0 quand le bourg dort)
@@ -910,6 +982,20 @@ export const son = {
     } else if (nom === 'lape') {
       for (let i = 0; i < 3; i++) { bruit(t + i * 0.15, 0.035, 2000 + Math.random() * 400, 0.07 * k, 'bandpass'); note(700 + Math.random() * 200, t + i * 0.15, 0.03, 'sine', 0.025 * k, sfx, 0, true); }
     }
+  },
+  // l'église (eglise.js) : dedans, les pas résonnent ; l'orgue quand l'organiste répète, plein dedans, étouffé dehors (k : de
+  // 0 à 1, selon la distance)
+  eglise(dedans, orgue, k) {
+    if (!ctx || !actif) return;
+    if (!EG) { if (!dedans && !(orgue && k > 0.01)) return; creerEglise(); }
+    const t = ctx.currentTime, on = orgue && k > 0.01;
+    EG.brancher(dedans || on);
+    EG.envoi.gain.setTargetAtTime(dedans ? 0.55 : 0, t, 0.3);
+    EG.og.gain.setTargetAtTime(on ? (dedans ? 1 : 0.22 * k) : 0, t, 0.4);
+    EG.lp.frequency.setTargetAtTime(dedans ? 7000 : 650, t, 0.3);
+    EG.retour.gain.setTargetAtTime(dedans ? 0.55 : 0.12 * k, t, 0.3);
+    if (on && !EG.joue) { EG.joue = true; EG.seg = 0; EG.pas = 0; EG.prochaine = 0; }
+    else if (!on && EG.joue && EG.og.gain.value < 0.005) EG.joue = false;
   },
   jouer(nom) {
     if (!ctx || !actif) return;
