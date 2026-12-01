@@ -57,7 +57,7 @@ class Corps {
     this.tLibre = 0; this.tRepos = 0; this.frein = 'main'; this.perdu = false; this.klaxon = false;
     this.ex = 0; this.ez = 0; this.eh = 0; // (là où on l'a posé la dernière fois : quelqu'un d'autre l'a-t-il déplacé ?)
     this.u = 0; this.sensR = 1; this.sR = 0; this.tBloque = 0; // (le retour : sa vitesse, la file qu'il rejoint)
-    this.touche = false; this.tSon = -9; this.tDit = -9; this.teinte = 0x8a8f96; this.sansBoite = false;
+    this.touche = false; this.dvChoc = 0; this.dwChoc = 0; this.tSon = -9; this.tDit = -9; this.teinte = 0x8a8f96; this.sansBoite = false;
     this.pt = null; this.dansObst = false; this.d = { off: [1.2, -1.2], r: 0.9 }; // (un obstacle pour ceux qui roulent : vehicules.js cercles)
   }
 }
@@ -229,6 +229,7 @@ export class Chocs {
   reposer(c) {
     const o = c.src;
     c.vx = c.vz = c.w = 0;
+    if (c.type !== 'dep' && c.type !== 'tour') c.frein = 'main'; // (garé : le frein à main, de nouveau)
     if (c.type === 'garee' && c.sansBoite) {
       const b = this.c.col.boiteO(c.x, c.z, 2 * c.hw - 0.04, 2 * c.hl - 0.06, c.h);
       b.haut = false; b.vehicule = true; o.boite = b; c.sansBoite = false;
@@ -304,7 +305,13 @@ export class Chocs {
     // remis à leurs propriétaires ; les arrêtés ; ceux qui rejoignent leur file
     for (let i = 0; i < A.length; i++) {
       const c = A[i];
-      if (c.mode === 'mene') { if (c.touche) { c.touche = false; this.ecrire(c, dt); } continue; }
+      if (c.mode === 'mene') {
+        if (c.touche) { c.touche = false; this.ecrire(c, dt); }
+        // (le véhicule conduit, vraiment heurté : il glisse et tourne seul un moment, vehicules.js choquer ; un frôlement, non)
+        if (c.conduit && (c.dvChoc > 0.6 || c.dwChoc > 0.25)) c.src.p.choquer(borne(0.35 + 0.1 * c.dvChoc + 0.4 * c.dwChoc, 0.4, 1.5));
+        c.dvChoc = c.dwChoc = 0;
+        continue;
+      }
       this.ecrire(c, dt);
       if (c.pt) { c.pt.x = c.x; c.pt.z = c.z; }
       if (c.mode === 'libre') this.arret(c, dt);
@@ -331,15 +338,20 @@ export class Chocs {
     const sx = Math.sin(c.h), cz = Math.cos(c.h), L = c.ea + c.eb;
     c.vx += c.gx * h; c.vz += c.gz * h;
     const pied = c.frein === 'pied' && c.tLibre > 0.3; // (le conducteur qui roulait : il freine au bout de 0,3 s)
+    // (ce que chaque essieu a déjà donné pendant ce pas, en long et de côté : les deux tours se partagent son adhérence,
+    // ils ne la doublent pas)
+    let l0 = 0, t0 = 0, l1 = 0, t1 = 0;
     for (let it = 0; it < 2; it++) for (let k = 0; k < 2; k++) {
       const s = k ? -c.eb : c.ea, N = (k ? c.ea : c.eb) / L * c.m * G, cap = c.mu * N * h;
       const vx = c.vx + c.w * s * cz, vz = c.vz - c.w * s * sx; // (la vitesse de l'essieu : v + w perp(s f), perp(f) = (cz, -sx))
       const vL = vx * sx + vz * cz, vT = vx * cz - vz * sx;
-      let pT = -vT / (1 / c.m + s * s / c.I), pL;
-      if (k === 1 && c.frein === 'main') pL = -vL * c.m; // (bloquées)
-      else { const capL = (pied ? 0.75 * c.mu : 0.015) * N * h; pL = -Math.sign(vL) * Math.min(Math.abs(vL) * c.m, capL); }
-      const p = Math.hypot(pL, pT);
-      if (p > cap) { pL *= cap / p; pT *= cap / p; }
+      const oL = k ? l1 : l0, oT = k ? t1 : t0;
+      let nT = oT - vT / (1 / c.m + s * s / c.I), nL = oL - vL * c.m;
+      if (!(k === 1 && c.frein === 'main')) { const capL = (pied ? 0.75 * c.mu : 0.015) * N * h; nL = borne(nL, -capL, capL); } // (bloquées : elles glissent contre leur vitesse)
+      const p = Math.hypot(nL, nT);
+      if (p > cap) { nL *= cap / p; nT *= cap / p; }
+      const pL = nL - oL, pT = nT - oT;
+      if (k) { l1 = nL; t1 = nT; } else { l0 = nL; t0 = nT; }
       c.vx += (pL * sx + pT * cz) / c.m; c.vz += (pL * cz - pT * sx) / c.m;
       c.w += s * pT / c.I;
     }
@@ -559,7 +571,10 @@ export class Chocs {
     if (a.mode === 'mene') a.touche = true;
     if (b.mode === 'mene' && b.type === 'joueur') b.touche = true;
     this.nChocs++;
-    if (this.trace) this.trace.push({ a: a.type, b: b.type, ma: a.m, mb: b.m, Ia: a.I, Ib: b.I, fa: a.fixe, fb: b.fixe || menee, avant: D.avant.slice(), apres: D.apres.slice(), vn, jn, jt, e, t: this.t }); // (les bancs : chaque impulsion)
+    // (ce qu'a reçu le véhicule conduit, en vitesse et en rotation)
+    if (a.conduit) { a.dvChoc = Math.max(a.dvChoc, Math.hypot(Jx, Jz) * ma); a.dwChoc = Math.max(a.dwChoc, Math.abs(D.apres[2] - D.avant[2])); }
+    if (b.conduit) { b.dvChoc = Math.max(b.dvChoc, Math.hypot(Jx, Jz) * mb); b.dwChoc = Math.max(b.dwChoc, Math.abs(D.apres[5] - D.avant[5])); }
+    if (this.trace) this.trace.push({ a: a.type, b: b.type, ma: a.m, mb: b.m, Ia: a.I, Ib: b.I, fa: a.fixe, fb: b.fixe || menee, avant: D.avant.slice(), apres: D.apres.slice(), vn, jn, jt, e, t: this.t, pa: [a.x, a.z], pb: [b.x, b.z], p: [S.px, S.pz] }); // (les bancs : chaque impulsion)
     // la caisse d'une voiture de la départementale encaisse (vehicules.js : secousse) ; le son, les éclats, la caméra
     const k = Math.min(1, -vn / 12);
     if (b.src.encaisser) b.src.encaisser(S.nx, S.nz, k);
@@ -570,6 +585,11 @@ export class Chocs {
     return jn;
   }
 
+  // (les bancs) lance un véhicule posé (un véhicule du joueur garé, une voiture garée) à la vitesse (vx, vz), roues libres
+  lancer(c, vx, vz, w = 0) {
+    if (c.mode === 'pose') this.lire(c);
+    this.lacher(c); c.vx = vx; c.vz = vz; c.w = w; c.frein = 'roule'; this.ecrire(c, 0);
+  }
   // repousse un cercle (x, z, rayon r : un passant, le joueur à pied) hors des corps lâchés (main.js : horsDesVehicules)
   repousser(p, r) {
     const L = this.libres;

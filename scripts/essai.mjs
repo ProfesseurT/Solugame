@@ -843,7 +843,10 @@ if (scenario === 'chocs') {
         const [a1, a2, a3, b1, b2, b3] = r.avant, [A1, A2, A3, B1, B2, B3] = r.apres;
         const P0 = Math.hypot(r.ma * a1 + r.mb * b1, r.ma * a2 + r.mb * b2), dP = Math.hypot(r.ma * (A1 - a1) + r.mb * (B1 - b1), r.ma * (A2 - a2) + r.mb * (B2 - b2));
         const E = v => 0.5 * r.ma * (v[0] ** 2 + v[1] ** 2) + 0.5 * r.Ia * v[2] ** 2 + 0.5 * r.mb * (v[3] ** 2 + v[4] ** 2) + 0.5 * r.Ib * v[5] ** 2;
-        return { dP: dP / Math.max(1, P0), E0: E(r.avant), E1: E(r.apres) };
+        // (le moment cinétique autour du point de contact : chaque masse, sa vitesse et sa rotation ; r : avant ou après)
+        const L = v => { const [ax, az] = r.pa, [bx, bz] = r.pb, [px, pz] = r.p; return r.ma * ((az - pz) * v[0] - (ax - px) * v[1]) + r.Ia * v[2] + r.mb * ((bz - pz) * v[3] - (bx - px) * v[4]) + r.Ib * v[5]; };
+        const L0 = L(r.avant), L1 = L(r.apres);
+        return { dP: dP / Math.max(1, P0), E0: E(r.avant), E1: E(r.apres), L0, L1, dL: Math.abs(L1 - L0) / Math.max(1, Math.abs(L0)) };
       },
       // la vitesse le long d'un cap h (vx, vz)
       along: (vx, vz, h) => vx * Math.sin(h) + vz * Math.cos(h),
@@ -933,6 +936,46 @@ if (scenario === 'chocs') {
   await photo('excentre-apres', [-62, 5, 0], [-70, 0.8, 9]);
   await ev(() => CL.photo());
 
+  // 3 bis. la voiture qu'on conduit réagit comme celle qu'elle heurte (Teddy : « une vraie physique ») : par l'arrière à 8 puis
+  // 12 m/s, décalé d'un mètre (les deux voitures, de même masse, prennent le choc à un mètre de leur axe) : elles tournent
+  // autant l'une que l'autre, juste après et au bout d'une seconde (avant ce lot, la nôtre retrouvait son volant en un
+  // dixième de seconde) ; le moment cinétique conservé au choc ; la tenue de route reprend la main sans à-coup
+  for (const [vit, x0] of [[8, 0], [12, -60]]) {
+    await pas((vit, x0) => {
+      const v = CH.V()[0]; CH.ecarter([v]); CH.poser(v, x0, 1); CL.step(2);
+      const T = CH.lancer(x0 - 14, 12.7, Math.PI / 2, vit), r = T[0], t = CL.tr;
+      if (!r) { CH.ok(`décalé à ${vit} m/s : le choc a eu lieu`, false); return; }
+      const B = CH.bilan(r), h0 = t.h, hb0 = v.hc, enChoc = t.enChoc;
+      CL.step(6);
+      const w = t.lacet, wb = v.corps.w;
+      CL.ctrl.ky = 1; CL.step(54); CL.ctrl.ky = 0; // (on freine)
+      const dh = Math.abs(t.h - h0) * 57.3, dhb = Math.abs(v.hc - hb0) * 57.3;
+      let n = 0, wA = 0; while (t.enChoc && n < 300) { wA = t.lacet; CL.step(1); n++; }
+      CH.ok(`décalé à ${vit} m/s : la nôtre tourne comme la voiture heurtée (au choc ${r.apres[2].toFixed(2)} et ${r.apres[5].toFixed(2)} rad/s ; 0,1 s après ${w.toFixed(2)} et ${wb.toFixed(2)} ; en 1 s ${dh.toFixed(1)} et ${dhb.toFixed(1)} degrés)`, enChoc && w / wb > 0.6 && w / wb < 1.6 && dh / dhb > 0.6 && dh / dhb < 1.8 && dh > 4);
+      CH.ok(`décalé à ${vit} m/s : le moment cinétique autour du point de contact conservé (${B.L0.toFixed(0)} -> ${B.L1.toFixed(0)} kg m²/s), la quantité de mouvement aussi (${(B.dP * 100).toExponential(1)} %), l'énergie baisse (${(B.E0 / 1000).toFixed(1)} -> ${(B.E1 / 1000).toFixed(1)} kJ)`, B.dL < 1e-6 && B.dP < 1e-6 && B.E1 <= B.E0 + 1e-6);
+      CH.ok(`décalé à ${vit} m/s : la tenue de route reprend la main au bout de ${(1 + n / 60).toFixed(2)} s, sans à-coup (rotation ${Math.abs(t.lacet - wA).toFixed(3)} rad/s d'une image à l'autre)`, !t.enChoc && Math.abs(t.lacet - wA) < 0.05);
+      CL.step(60);
+    }, vit, x0);
+  }
+  // 3 ter. arrêté au volant, le tracteur (3 t, roues libres, 7 m/s) nous prend de côté, un mètre devant notre milieu : on est
+  // poussé de côté et l'on tourne
+  await pas(() => {
+    const t = CL.tr; CH.ecarter([]); CL.teleporter(-40, 8.3, -Math.PI / 2); CL.step(5);
+    const Tc = CL.vehicule('tracteur'); Tc.p.placer(-41, 0.3, 0); CL.step(2);
+    const h0 = t.h, z0 = t.pos.z, Tr = CL.chocs.trace = [];
+    CL.chocs.lancer(Tc.p.corps, 0, 7);
+    for (let n = 0; n < 200 && !Tr.length; n++) CL.step(1);
+    const r = Tr.find(q => q.a === 'joueur' && q.b === 'joueur');
+    if (!r) { CH.ok('le tracteur nous prend de côté : le choc a eu lieu', false); return; }
+    const B = CH.bilan(r), w0 = t.lacet;
+    CL.step(60);
+    const dz = t.pos.z - z0, dh = Math.abs(t.h - h0) * 57.3;
+    CH.ok(`le tracteur (3 t) nous prend de côté à 7 m/s : poussés de ${dz.toFixed(2)} m de côté, tournés de ${dh.toFixed(0)} degrés en 1 s (${w0.toFixed(2)} rad/s au choc) ; le moment cinétique conservé (${B.L0.toFixed(0)} -> ${B.L1.toFixed(0)})`, dz > 1 && dh > 15 && Math.abs(B.L1 - B.L0) <= 1e-6 * Math.max(1, Math.abs(B.L0)) + 1e-6);
+    CL.step(240);
+  });
+  await photo('tracteur-cote', [-32, 5, 14], [-40, 0.8, 8]);
+  await ev(() => { CL.photo(); const Tc = CL.vehicule('tracteur'), Lt = CL.monde.lieux.tracteur; if (Tc.p.corps) CL.chocs.oublier(Tc.p.corps); Tc.p.placer(Lt.x, Lt.z, Lt.h); CL.step(2); }); // (le tracteur rentré au hangar)
+
   // 4. trois voitures à la file (60 cm entre elles), la dernière heurtée à 12 m/s : le carambolage
   await pas(() => {
     const V = CH.V().slice(0, 3); CH.ecarter(V);
@@ -987,6 +1030,7 @@ if (scenario === 'chocs') {
       const g = G5.g; CL.chocs.trace = [];
       CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
       CL.step(20); CL.ctrl.ky = 0; CH.freiner(); CL.step(60);
+      for (let i = 0; i < 600 && g.corps.mode !== 'pose'; i++) CL.step(1); // (jusqu'à ce qu'elle s'arrête)
       const d = Math.hypot(g.x - G5.x, g.z - G5.z), b = g.boite, bx = (b.x0 + b.x1) / 2, bz = (b.z0 + b.z1) / 2, c = g.corps;
       CH.ok(`au tracteur (3 t), une voiture garée poussée de ${d.toFixed(2)} m ; arrêtée, sa boîte la suit (à ${Math.hypot(bx - c.x, bz - c.z).toFixed(2)} m de sa caisse), elle est toujours garée`, d > 0.3 && CL.col.boites.includes(b) && Math.hypot(bx - c.x, bz - c.z) < 0.3 && CL.GAREES.includes(g) && c.mode === 'pose');
     });

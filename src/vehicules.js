@@ -125,6 +125,7 @@ export class Tracteur {
     this.rotR = 0; this.rotA = 0; this.vignes = false; this.choc = 0; this.chocVu = 0; this.charge = 0;
     this.autres = []; // les autres véhicules du joueur (main.js), qu'on ne traverse pas
     this.corps = null; // (son corps dans les chocs entre véhicules, chocs.js : il y répond aux voitures et aux autres véhicules)
+    this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0; // (après un choc : glisseChoc, plus bas)
     this.sol = 'gravier';
     // commandes lissées
     this.pedale = 0; this.frein = 0; this.tRecul = 0; this.lacet = 0;
@@ -141,6 +142,7 @@ export class Tracteur {
   placer(x, z, h) {
     this.pos.set(x, 0, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
+    this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
     this.sync(0, 0);
   }
@@ -277,7 +279,9 @@ export class Tracteur {
     let fxMoy = 0, coupe = 0;
     // (une glisse en cours, les roues arrière bloquées ou qui patinent : la tenue de route garde la main, plus bas)
     const lache = Math.max(bloque, this.patin, enGlisse);
-    for (let i = 0; i < n; i++) {
+    // (après un choc, chocs.js : il glisse et tourne seul, glisseChoc ; sinon la tenue de route, telle quelle)
+    if (this.enChoc) this.glisseChoc(dt, n, h, MUG, bloque, (this.v - vAvant) / dt);
+    else for (let i = 0; i < n; i++) {
       const vx = this.v, vT = this.vT, r = this.lacet;
       // la tenue de route ne prend la main que près de la limite des pneus (ce que chaque essieu doit tenir de côté, dans ce
       // qui lui reste d'adhérence : de 72 à 92 %), roues bloquées, qui patinent, ou en glisse ; loin d'elle, un pneu ne
@@ -415,6 +419,60 @@ export class Tracteur {
     this.effort += ((garder ? 0.35 : charge) + this.frein * 0.1 - this.effort) * lisser(dt, 8);
 
     this.sync(dt, t);
+  }
+
+  /* Après un choc (chocs.js ; Teddy, 01/12/2026 : « je veux une vraie physique d'une voiture qui percute et recule / avance
+     en fonction de la vraie physique ») : une impulsion d'un autre véhicule lui a donné une vitesse de côté et une rotation
+     que la tenue de route n'accepte pas (lente, elle ramène la rotation au volant en un dixième de seconde et efface la
+     vitesse de côté : le véhicule heurté loin de son centre ne tournait pas). Pendant au moins t secondes (choquer), puis tant
+     que l'essieu arrière glisse ou que la rotation n'est pas celle que donnent ses roues, il roule comme un corps lâché
+     (chocs.js, pneus), dans le repère du monde (en marche arrière, de travers, tout va) : son centre de gravité (le milieu de
+     sa boîte), ses deux essieux à leur place sur le modèle, chacun sa charge ; un pneu roule en long (le moteur, les freins,
+     la pente : la vitesse, plus haut dans update, le long du cap) et frotte de côté jusqu'à ce qui lui reste d'adhérence (le
+     pneu qui glisse, muGlisse ; moins ce que demandent l'accélérateur ou le frein) ; les roues avant braquées (le volant,
+     la conduite assistée : on garde la main) ; les roues arrière bloquées (frein à main) glissent contre leur vitesse. Au
+     plus quatre secondes ; puis la tenue de route reprend la main là où il en est. */
+  choquer(t) { this.tChoc = Math.max(this.tChoc, t); if (!this.enChoc) { this.enChoc = true; this.dureeChoc = 0; } }
+  glisseChoc(dt, n, h, MUG, bloque, aL) {
+    const D = this.d, c = this.corps, zA = D.zAv ?? 1.35, zR = D.zAr ?? -0.9, EMP = zA - zR;
+    const xc = c ? c.oc : zR + EMP * (this.T.avant ?? DYN.avant), K2 = c ? c.I / c.m : ((this.T.giration ?? DYN.giration) * D.emp) ** 2;
+    // (la charge de chaque essieu d'après où est le centre, sans le report de charge : un freinage qui dépasse ce que les
+    // pneus tiennent ne fait pas tourner la voiture qui glisse de côté)
+    const sF = zA - xc, sR = zR - xc, zf = G * -sR / EMP, zr = G * sF / EMP, u = Math.min(0.75, Math.abs(aL) / (MUG * G)), lat = Math.sqrt(1 - u * u); // (l'ABS : les deux tiers de côté)
+    // (l'état : la vitesse du centre dans le monde, sa position ; v et vT, de l'essieu de référence, pos)
+    let sx = Math.sin(this.h), cz = Math.cos(this.h), r = this.lacet;
+    let VX = sx * this.v + cz * (this.vT + r * xc), VZ = cz * this.v - sx * (this.vT + r * xc);
+    let PX = this.pos.x + sx * xc, PZ = this.pos.z + cz * xc;
+    const cd = Math.cos(this.braq), sd = Math.sin(this.braq);
+    for (let i = 0; i < n; i++) {
+      sx = Math.sin(this.h); cz = Math.cos(this.h);
+      let l0 = 0, t0 = 0, l1 = 0, t1 = 0; // (ce que chaque essieu a déjà donné pendant ce pas : les deux tours se le partagent)
+      for (let it = 0; it < 2; it++) for (let k = 0; k < 2; k++) {
+        const s = k ? sR : sF, N = k ? zr : zf, cR = k ? 1 : cd, sR0 = k ? 0 : sd;
+        // la direction où roule la roue (le cap, braqué à l'avant) et son côté
+        const dx = sx * cR + cz * sR0, dz = cz * cR - sx * sR0, wx = -sx * sR0 + cz * cR, wz = -cz * sR0 - sx * cR;
+        const ax = VX + r * s * cz, az = VZ - r * s * sx; // (la vitesse de l'essieu)
+        const vl = ax * dx + az * dz, vt = ax * wx + az * wz, ct = s * cR, oL = k ? l1 : l0, oT = k ? t1 : t0;
+        let nT = oT - vt / (1 + ct * ct / K2), nL = 0, cap = MUG * N * lat * h;
+        if (k && bloque > 0.5) { nL = oL - vl; cap = MUG * N * h; } // (bloquées : elles glissent contre leur vitesse)
+        const p = Math.hypot(nL, nT);
+        if (p > cap) { nL *= cap / p; nT *= cap / p; }
+        const pL = nL - oL, pT = nT - oT;
+        if (k) { l1 = nL; t1 = nT; } else { l0 = nL; t0 = nT; }
+        const Px = dx * pL + wx * pT, Pz = dz * pL + wz * pT;
+        VX += Px; VZ += Pz; r += s * (cz * Px - sx * Pz) / K2;
+      }
+      PX += VX * h; PZ += VZ * h; this.h = angle(this.h + r * h);
+    }
+    sx = Math.sin(this.h); cz = Math.cos(this.h);
+    const lC = VX * cz - VZ * sx;
+    this.pos.x = PX - sx * xc; this.pos.z = PZ - cz * xc;
+    this.v = VX * sx + VZ * cz; this.vT = lC - r * xc; this.lacet = r; this.wDyn = 0;
+    // fini : l'essieu arrière ne glisse plus de côté, la rotation est celle que donnent ses roues (et le point de référence,
+    // pos, ne glisse presque plus : la tenue de route reprend sans à-coup) ; au plus quatre secondes
+    this.tChoc -= dt; this.dureeChoc += dt;
+    const glR = lC + r * sR, rK = this.v * Math.tan(this.braq) / EMP;
+    if ((this.tChoc <= 0 && Math.abs(glR) < 0.35 && Math.abs(r - rK) < 0.25 && Math.abs(this.vT) < 0.6) || this.dureeChoc > 4) { this.enChoc = false; this.tChoc = 0; }
   }
 
   // Deux cercles (avant, arrière ; le car, trois de plus entre eux) contre le décor, les voitures (et les cyclistes) et les autres véhicules du joueur : le
