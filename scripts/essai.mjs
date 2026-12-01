@@ -2204,8 +2204,9 @@ if (scenario === 'restaurateurs') {
 }
 
 if (scenario === 'diversite') {
-  // La diversité des adultes (perso.js : tirerApparence) : tout le monde créé (le bourg, le village du château, les 22 de
-  // Solumatic, les conducteurs, les ouvriers, les clients), puis leurs traits comptés : des teints de très clair à très
+  // La diversité des adultes (perso.js : tirerApparence) : tout le monde créé (le bourg, le village du château, le quartier
+  // des Varennes, les 22 de Solumatic (tous blancs, Teddy, 01/12/2026), les conducteurs, les ouvriers, les clients), puis
+  // leurs traits comptés : des teints de très clair à très
   // foncé, toutes les coiffures, des femmes une fois sur deux, des aînés (voûtés, une canne), des barbes, des manteaux et
   // des doudounes, des couvre-chefs dont le foulard ; des triangles sous un plafond
   const r = await ev(() => {
@@ -2213,12 +2214,15 @@ if (scenario === 'diversite') {
     if (!CL.village.prepare) CL.village.preparer();
     while (CL.village.file.length) CL.village.file.shift()();
     while (CL.solu.n < CL.solu.L.gens.length) CL.solu.creer();
+    if (!CL.quartier.prepare) CL.quartier.preparer();
+    while (CL.quartier.file.length) CL.quartier.file.shift()();
     CL.step(2);
     const ms = new Set(), tris = [];
     const voir = p => { if (p && p.m && p.m.traits && !ms.has(p.m)) { ms.add(p.m); tris.push(p.m.maillage.geometry.index.count / 3); } };
     for (const p of CL.passants()) voir(p);
     for (const g of CL.village.gens) voir(g.p);
     for (const g of CL.solu.gens) voir(g.p);
+    for (const g of CL.quartier.gens) voir(g.p);
     for (const v of CL.voitures()) voir(v.conducteur);
     for (const w of [...CL.parvis.ouvriers, ...CL.tonnellerie.ouvriers, ...CL.gens3.liste, ...CL.clients.liste]) voir(w.p);
     const T = [...ms].map(m => m.traits), lum = c => { const x = parseInt(c.slice(1), 16); return (0.3 * (x >> 16) + 0.59 * ((x >> 8) & 255) + 0.11 * (x & 255)) / 255; };

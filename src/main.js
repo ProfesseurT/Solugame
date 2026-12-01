@@ -438,7 +438,7 @@ sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacer
 // portières (l'atlas des enseignes : sa matière). Son tempérament (genre 'camion') : un porteur de 7,5 t chargé, lourd et
 // lent à partir comme le car, mais plus court (4 m d'empattement) : il braque plus court, roule un peu plus vite ; d'après
 // celui du car (vehicules.js n'en sait rien d'autre)
-TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], tenue: 0.3, ressorts: 0.85 };
+TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6 }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
 for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
 sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
 // les voitures de la départementale, avec leur conducteur (assis à la première image : peupler)

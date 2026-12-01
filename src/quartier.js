@@ -1314,7 +1314,10 @@ export class Quartier {
       square: { x0: -24, z0: -158.2, x1: 37, z1: -156.8 }, parvis: { x0: -75, z0: -149.7, x1: -46, z1: -147.4 }, quai: { x0: -119, z0: -149.6, x1: -92, z1: -146.2 },
     };
     // les habitants : sur les trottoirs, dans le square, sur le quai
-    for (const [z, n] of [[Z.trottoirGare, 2], [Z.trottoirRes, 3], [Z.square, 3], [Z.quai, 1]]) for (let i = 0; i < n; i++) this.file.push(() => this.passant(z, r, 'habitant'));
+    // (dans le square, une habitante aux cheveux afro : la seule du monde était chez Solumatic, dont l'équipe est blanche
+    // depuis le 01/12/2026 ; la diversité voulue par Teddy le 26/11/2026)
+    const afro = { oa: { profil: 2, femme: true, chapeau: null }, extra: { nature: 'crepu', coiffure: 'afro' } };
+    for (const [z, n] of [[Z.trottoirGare, 2], [Z.trottoirRes, 3], [Z.square, 3], [Z.quai, 1]]) for (let i = 0; i < n; i++) this.file.push(() => this.passant(z, r, 'habitant', false, z === Z.square && i === 0 ? afro : null));
     // les clients du supermarché, leur chariot
     for (let i = 0; i < 3; i++) this.file.push(() => this.passant(Z.parvis, r, 'client', i < 2));
     // ceux qui attendent le car (deux debout, un assis sous l'abri)
@@ -1324,8 +1327,8 @@ export class Quartier {
     for (const [x, z, h] of [[-19, -155.6, Math.PI], [14, -159.4, 0]]) this.file.push(() => this.surBanc(x, z, h, r)); // (deux bancs du square : finirQuartier)
   }
   ajouter(g) { g.p.m.groupe.visible = this.vus && g.present; g.etq = g.etq || this.c.hud.etiquette('', 'bulle'); g.dtA = 0; this.gens.push(g); }
-  passant(zone, r, genre, chariot = false) {
-    const t = new Passant(this.c.unPassant({}, r, { canne: !chariot }), zone, r);
+  passant(zone, r, genre, chariot = false, force = null) {
+    const t = new Passant(this.c.unPassant(force ? force.extra : {}, r, { canne: !chariot, ...(force ? force.oa : {}) }), zone, r);
     t.cri = this.c.hud.etiquette('', 'bulle'); t.p.etq = t.cri; t.bulle = 0;
     if (chariot) {
       // le chariot qu'il pousse, devant lui (à l'échelle du personnage), ses mains sur la poignée

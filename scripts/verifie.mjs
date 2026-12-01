@@ -71,6 +71,10 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'car', '1280x800', 'car']).then(r => ({ ...r, nom: 'les cars (le quai B, les passagers, emprunter, conduire, voler les cars des lignes 12 et 18, la nuit)' })),
   lancer(['scripts/essai.mjs', 'musique', '1280x800', 'musique']).then(r => ({ ...r, nom: 'la vraie musique (la radio et ses stations, la sono, le battement, les airs composés quand les fichiers manquent, les crédits)' })),
   lancer(['scripts/essai.mjs', 'tunnel', '1280x800', 'tunnel']).then(r => ({ ...r, nom: 'la route de la Garenne et son tunnel (le réseau, en van et en tracteur jusqu\'à la départementale et à l\'accès arrière de Solumatic, à pied, la voûte, la nuit)' })),
+  lancer(['scripts/essai.mjs', 'derive', '900x600', 'derive']).then(r => ({ ...r, nom: 'la dérive (frein à main, frein en virage, contre-braquer, la glisse tenue à l\'accélérateur, sur l\'enrobé, le gravier et l\'herbe)' })),
+  lancer(['scripts/essai.mjs', 'poteaux', '390x844', 'poteaux']).then(r => ({ ...r, nom: 'les poteaux et les panneaux renversés, les services techniques qui les remettent, leur camionnette prise' })),
+  lancer(['scripts/essai.mjs', 'garees', '390x844', 'garees']).then(r => ({ ...r, nom: 'toutes les voitures se prennent (garées, figées dans le décor, des visiteurs, les camions)' })),
+  lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);
