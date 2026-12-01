@@ -548,17 +548,18 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     k *= 1.0 - 0.18 * fis * cl_motif(0.4) * smoothstep(0.66, 0.8, g) * rt;
     float nb = texture(tBruit, uv * vec2(0.031, 0.043) + 0.55).r - 0.5, pont = (1.0 - smoothstep(0.005, 0.01 + fwidth(nb), abs(nb))) * smoothstep(0.4, 0.65, G) * rt * cl_motif(0.1);
     k *= 1.0 - 0.4 * pont;
-    float hn = texture(tBruit, vec2(vPosM.x * 0.045, zr * 0.9) + 0.3).r, fa = texture(tBruit, uv * vec2(0.05, 0.11) + 0.83).a;
+    float hn = texture(tBruit, vec2(vPosM.x * 0.045, zr * 0.9) + 0.3).r, fa = texture(tBruit, uv * vec2(0.11, 0.25) + 0.83).a;
     float hu = zr < 3.6 && sol ? (1.0 - smoothstep(0.12, 0.42, abs(zr - 1.75))) * (0.55 + 0.45 * smoothstep(0.35, 0.7, hn)) * cl_motif(0.3) : 0.0;
     k *= 1.0 - 0.1 * hu;
-    // (des flaques, après la pluie : dans le creux au bord de la départementale, rares sur la vieille chaussée du bourg ;
-    // de l'eau boueuse, sombre, qui reflète un ciel flou)
+    // (des flaques, après la pluie : petites et rares, dans le creux au bord de la départementale, plus rares sur la vieille
+    // chaussée du bourg ; de l'eau grise où l'on devine le ciel pâle, le bord humide plus sombre)
     float fh = fa * 0.82 + 0.18 * G + (zr < 3.6 ? 0.2 * smoothstep(2.6, 3.3, zr) - 0.12 : 0.0);
-    float fl = sol ? rt * smoothstep(0.77, 0.785, fh) : 0.0;
+    float fl = sol ? rt * smoothstep(0.785, 0.795, fh) : 0.0;
     if (rel) cl_g += cl_gradH(f * 0.004, uv) * (1.0 - fl);
-    k = mix(k, k * 0.6, fl);
-    k *= 1.0 - 0.22 * (sol ? rt * smoothstep(0.735, 0.77, fh) : 0.0); // (le bord mouillé)
-    cl_brille = max((0.12 * roule + 0.25 * pont) * rt, fl * 0.75);
+    k *= 1.0 - 0.25 * (sol ? rt * smoothstep(0.75, 0.785, fh) : 0.0); // (le bord mouillé)
+    col = mix(col, col * vec3(1.02, 1.0, 0.96), fl);
+    k = mix(k, 0.95, fl);
+    cl_brille = max((0.12 * roule + 0.25 * pont) * rt, fl * 0.4);
   } else if (m == 20) {
     // l'enrobé : ses gravillons, quelques éclats clairs, des taches d'huile çà et là
     float s = texture(tBruit, uv * 2.9).b;
@@ -607,17 +608,19 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     }
   } else if (m == 6) {
     // la terre des vignes en décembre : des mottes (un relief), des sillons dans le sens des rangs (axe z), les petites
-    // pierres blanches du tuffeau qui affleurent, de l'herbe par endroits ; des flaques dans les creux
+    // pierres blanches du tuffeau qui affleurent, de l'herbe par endroits ; çà et là, dans un creux, une petite flaque
+    // d'eau boueuse (brun-gris, où l'on devine le ciel pâle), son bord humide plus sombre
     float mo = cl_motif(0.7), mt = texture(tBruit, uv * 0.9 + 0.27).a, ph = vPosM.x * 9.0 + f * 4.0;
     k = 0.8 + 0.24 * texture(tBruit, uv * 2.3).b + 0.06 * sin(ph) * mo;
     k *= 0.88 + 0.24 * mix(0.5, mt, cl_motif(0.12));
     k = mix(k, 1.22, smoothstep(0.4, 0.7, texture(tCailloux, uv / 1.7 + 0.3).r) * 0.4 * cl_motif(0.08));
     col = mix(col, col * vec3(0.92, 1.12, 0.78), smoothstep(0.5, 0.75, g) * 0.8);
-    float fa = texture(tBruit, uv * vec2(0.13, 0.05) + 0.52).a * 0.8 + 0.2 * cl_G(), fl = sol ? smoothstep(0.8, 0.812, fa) : 0.0;
+    float fa = texture(tBruit, uv * vec2(0.34, 0.14) + 0.52).a * 0.68 + 0.32 * cl_G(), fl = sol ? smoothstep(0.805, 0.815, fa) : 0.0;
     if (rel) { cl_g += cl_gradH(mt * 0.035, uv) * cl_motif(0.12) * (1.0 - fl); cl_pente(vec2(0.25 * cos(ph) * mo * (1.0 - fl), 0.0)); }
-    k *= 1.0 - 0.25 * (sol ? smoothstep(0.74, 0.8, fa) : 0.0);
-    k = mix(k, k * 0.5, fl);
-    cl_brille = fl * 0.6;
+    k *= 1.0 - 0.28 * (sol ? smoothstep(0.77, 0.805, fa) : 0.0);
+    col = mix(col, ${LIN('#6f675b')}, fl);
+    k = mix(k, 0.8 + 0.08 * f, fl);
+    cl_brille = fl * 0.4;
   } else if (m == 7) {
     // planches de 17 cm : le fil, une teinte par planche, le joint en creux (un relief), les planches un peu bombées
     float id = floor(uv.x / 0.17), fx = fract(uv.x / 0.17), dj = min(fx, 1.0 - fx) * 0.17;
@@ -816,6 +819,7 @@ float cl_lampeJ = 0.0;
     vec3 cn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), cv = normalize(cameraPosition - vPosM), r = reflect(-cv, cn);
     float c = 1.0 - max(dot(cn, cv), 0.0), c2 = c * c;
     vec3 ciel = mix(uCielH * 0.42, mix(uCielH, uCielZ, clamp(r.y * 2.2, 0.0, 1.0)), smoothstep(0.03, 0.2, r.y));
+    ciel = mix(vec3(dot(ciel, vec3(0.3, 0.59, 0.11))), ciel, 0.55); // (flou, le bleu s'y perd)
     totalEmissiveRadiance += ciel * ((0.04 + 0.96 * c2 * c2 * c) * cl_brille * 0.7 * mix(1.0, 0.12, uNuit));
   }
 #endif
