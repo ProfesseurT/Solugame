@@ -35,8 +35,9 @@
 //             double sans choc ; les vélos garés ; le phare la nuit
 //   solumatic les bureaux de Solumatic : les horaires (la nuit personne et la porte fermée, Romane seule qui fume devant
 //             l'entrée à 7 h 54 : elle a la clé, la porte s'ouvre, plus de « fermé » à l'écran ; tout le monde à son poste à
-//             10 h, Vanessa les jours pairs, les derniers qui partent le soir), entrer (l'extérieur retiré, la caméra sous le
-//             plafond), les 21 et Vanessa à leur pièce, leurs noms, les casques des deux plateaux, l'écran de qui n'est pas là
+//             10 h, Vanessa tous les jours, les derniers qui partent le soir), entrer (l'extérieur retiré, la caméra sous le
+//             plafond), les 21 et Vanessa à leur pièce (tous blancs ; Vanessa grande et blonde, à la facturation), leurs
+//             noms, les casques des deux plateaux, l'écran de qui n'est pas là
 //             éteint, quelqu'un qui part au café et revient se rasseoir (de près : se lever et s'asseoir en 0,6 s, sans saut),
 //             le baby-foot, chaque pièce atteignable à pied, la nuit le bureau vide éteint (lampes, écrans, télés), la caméra
 //             devant une plante d'angle, ressortir ; captures de chaque pièce (de jour, le soir), de Romane qui fume
@@ -4577,33 +4578,36 @@ if (scenario === 'solumatic') {
   ok(/^Romane : /.test(r.bulle), `elle salue qui passe, avec son prénom (« ${r.bulle} »)`);
   await capture('solu-romane-fume');
   await ev(() => CL.photo());
-  // 3. 10 h : tout le monde à son poste, dans sa pièce ; Vanessa pas là (mercredi, jour impair), son poste rangé
+  // 3. 10 h : tout le monde à son poste, dans sa pièce, Vanessa comprise (le mercredi aussi : elle fait la facturation,
+  // tous les jours ; Teddy, 01/12/2026) ; tous blancs, elle grande et blonde
   r = await ev(() => {
     const S = CL.solu, J = CL.jeu; J.minutes = 1440 + 10 * 60; S.horaires(true); CL.step(60);
-    // (les écrans de chacun : allumés s'il est là ; le voile de Vanessa déplié devant les siens, replié pour les autres)
+    // (les écrans de chacun : allumés, le voile replié)
     const A = S.voileE.geometry.attributes.position.array, deplie = id => (S.ecransDe[id] || []).every(k => Math.hypot(A[k * 12] - A[k * 12 + 3], A[k * 12 + 2] - A[k * 12 + 5]) > 0.1);
-    return { gens: S.etats().map(e => ({ ...e, piece: S.piece(e.x, e.z), voulue: S.gens.find(g => g.id === e.id).e.piece })), range: S.vPas && S.vPas.visible,
-      ecrans: Object.keys(S.ecransDe).length, vanessaEteint: S.allumes.vanessa === false && deplie('vanessa'), autresAllumes: S.gens.filter(g => g.id !== 'vanessa' && S.ecransDe[g.id]).every(g => S.allumes[g.id] && !deplie(g.id)), lum: S.lum };
+    const fem = S.gens.filter(g => g.e.silhouette === 'femme' && g.id !== 'vanessa'), va = S.gens.find(g => g.id === 'vanessa');
+    return { gens: S.etats().map(e => ({ ...e, piece: S.piece(e.x, e.z), voulue: S.gens.find(g => g.id === e.id).e.piece })),
+      ecrans: Object.keys(S.ecransDe).length, allumes: S.gens.filter(g => S.ecransDe[g.id]).every(g => S.allumes[g.id] && !deplie(g.id)), lum: S.lum,
+      teints: S.gens.map(g => g.ap.teint), foulards: S.gens.filter(g => g.ap.foulard).length, natures: [...new Set(S.gens.map(g => g.ap.nature))],
+      vaTaille: va.ap.taille, vaCheveux: va.ap.cheveux, blond: '#c4a26a', tailleMax: Math.max(...fem.map(g => g.ap.taille)), vaEcrans: (S.ecransDe.vanessa || []).length };
   });
   {
-    const sauf = r.gens.filter(g => g.id !== 'vanessa');
-    ok(sauf.length === 21 && sauf.every(g => g.etat === 'poste' && g.piece === g.voulue), `mercredi, 10 h : les 21 à leur poste, dans leur pièce (${sauf.filter(g => g.piece !== g.voulue || g.etat !== 'poste').map(g => g.id + ' ' + g.etat + ' ' + g.piece).join(', ') || 'tous'})`);
-    const v = r.gens.find(g => g.id === 'vanessa');
-    ok(v.etat === 'absent' && !v.visible && r.range, 'Vanessa n\'est pas là le mercredi : son poste est rangé, le portable fermé');
-    ok(r.ecrans >= 20 && r.vanessaEteint && r.autresAllumes && r.lum === 1, `les écrans de ${r.ecrans} postes : celui de Vanessa, absente, éteint ; ceux des autres allumés ; les lampes allumées (${r.lum})`);
+    ok(r.gens.length === 22 && r.gens.every(g => g.etat === 'poste' && g.piece === g.voulue), `mercredi, 10 h : les 22 à leur poste, dans leur pièce, Vanessa à Saturne (${r.gens.filter(g => g.piece !== g.voulue || g.etat !== 'poste').map(g => g.id + ' ' + g.etat + ' ' + g.piece).join(', ') || 'tous'})`);
+    ok(r.ecrans >= 21 && r.allumes && r.lum === 1 && r.vaEcrans === 2, `les écrans de ${r.ecrans} postes allumés (Vanessa : ${r.vaEcrans}, les factures de Vitisoft et la messagerie) ; les lampes allumées (${r.lum})`);
+    ok(r.teints.every(t => t <= 5) && r.foulards === 0 && r.natures.every(n => n === 'lisse' || n === 'boucle'), `tous blancs : les teints ${r.teints.join(', ')} (les six plus clairs), cheveux ${r.natures.join(', ')}`);
+    ok(r.vaCheveux === r.blond && r.vaTaille > r.tailleMax, `Vanessa blonde (${r.vaCheveux}) et la plus grande des femmes de l'équipe (${r.vaTaille} contre ${r.tailleMax.toFixed(3)} au plus)`);
   }
-  // 4. le jeudi (jour pair), Vanessa est là ; on entre : l'extérieur retiré, la caméra sous le plafond
+  // 4. le jeudi, Vanessa est là ; on entre : l'extérieur retiré, la caméra sous le plafond
   r = await ev(() => {
     const S = CL.solu, LS = CL.monde.lieux.solumatic, J = CL.jeu;
     J.minutes = 2 * 1440 + 10 * 60; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(30);
     const n0 = CL.scene.children.length; CL.agir(); CL.finirGeste(); CL.step(30);
     const c = CL.camera.position, v = S.gens.find(g => g.id === 'vanessa');
-    return { dedans: J.dedans, n0, n1: CL.scene.children.length, isoles: !!CL.isoles, cy: c.y, va: v.etat, vapiece: S.piece(v.p.m.groupe.position.x, v.p.m.groupe.position.z), vu: v.p.m.groupe.visible, la: S.vLa.visible,
+    return { dedans: J.dedans, n0, n1: CL.scene.children.length, isoles: !!CL.isoles, cy: c.y, va: v.etat, vapiece: S.piece(v.p.m.groupe.position.x, v.p.m.groupe.position.z), vu: v.p.m.groupe.visible,
       casques: S.gens.filter(g => g.casque).map(g => g.id), plateaux: S.gens.filter(g => ['atelier', 'soleil'].includes(g.e.piece)).length };
   });
   ok(r.dedans === 'solumatic' && r.isoles && r.n1 < 70, `jeudi, 10 h : on entre, l'extérieur retiré de la scène (${r.n0} -> ${r.n1} objets)`);
   ok(r.cy > 1.4 && r.cy < 2.75, `la caméra à hauteur d'homme, sous le plafond de 3 m (y = ${r.cy.toFixed(2)})`);
-  ok(r.va === 'poste' && r.vapiece === 'saturne' && r.vu && r.la, 'Vanessa est là le jeudi, à Saturne, son portable ouvert');
+  ok(r.va === 'poste' && r.vapiece === 'saturne' && r.vu, 'Vanessa est là le jeudi aussi, à Saturne');
   ok(r.casques.length === 8 && r.plateaux === 8, `les casques-micros des deux plateaux (${r.casques.join(', ')})`);
   // 5. leurs noms : en passant près de chacun, une bulle qui commence par son prénom ; ceux qui sont en ligne
   r = await ev(() => {

@@ -927,13 +927,16 @@ export const energie = (degre, glucides) => {
 
 /* L'équipe de Solumatic (solumatic.js) : les 21 du site et Vanessa. Source : la page « À propos » de vitisoft.fr, bloc
    « L'équipe » (dépôt local vitisoft.fr, src/pages/a-propos.astro, lu le 27/11/2026) : les noms et, quand le site les donne,
-   les fonctions (titre). Vanessa, commerciale en freelance, vient certains jours (Teddy, 27/11/2026 : « dans le bureau des
-   sales, elles sont 3 + vanessa ») ; le site ne la cite pas, on ne donne que son prénom. Jérémie s'écrit comme Teddy l'écrit
+   les fonctions (titre). Vanessa fait la facturation, basée dans le bureau des commerciales, Saturne, tous les jours
+   (Teddy, 01/12/2026 : « Vanessa grande et blonde qui fait la facturation et elle se base dans le bureau des sales » ; le
+   27/11 : « dans le bureau des sales, elles sont 3 + vanessa ») ; le site ne la cite pas, on ne donne que son prénom ; grande
+   (taille), blonde (cheveux : une clé de perso.js CHEVEUX), les cheveux longs. Jérémie s'écrit comme Teddy l'écrit
    (le site : « Jeremie »). La place de chacun, d'après Teddy (27/11/2026) : piece (une pièce du plan, solumatic.js : P) ;
    role : ses répliques (SOLUMATIC) et son poste (écrans, casque) ; silhouette : 'femme' ou 'homme' (celles que Teddy
    désigne par « elles » sont des femmes, le patron et l'associé des hommes ; les autres d'après le prénom, à changer ici
    au besoin) ; tenue de bureau d'hiver, sans manteau (perso.js : veste, chemise, pull, gilet, robe, jupe), ses couleurs ;
-   le reste (teint, cheveux, âge, taille) est tiré au sort (perso.js : tirerApparence), sans ressemblance cherchée.
+   le reste (cheveux, âge, taille) est tiré au sort (perso.js : tirerApparence), sans ressemblance cherchée ; le teint
+   seulement parmi les plus clairs (Teddy, 01/12/2026 : « attention, tout le monde est blanc » ; solumatic.js : creer).
    Les répliques ne disent jamais « il » ou « elle » d'un collègue. */
 export const EQUIPE = [
   { id: 'thomas', prenom: 'Thomas', nom: 'Petit', titre: 'Président de Solugroup', piece: 'uranus', role: 'patron', silhouette: 'homme', tenue: 'veste', haut: '#2c3e66', bas: '#2f2f35', col: '#e9eef4', lunettes: true },
@@ -941,7 +944,7 @@ export const EQUIPE = [
   { id: 'romane', prenom: 'Romane', nom: 'Bouijoux', titre: '', piece: 'saturne', role: 'commerciale', silhouette: 'femme', tenue: 'pull', haut: '#b8524a', bas: '#2c3e50' },
   { id: 'alice', prenom: 'Alice', nom: 'Fontaine', titre: '', piece: 'saturne', role: 'commerciale', silhouette: 'femme', tenue: 'veste', haut: '#33404f', bas: '#3a3f48' },
   { id: 'camila', prenom: 'Camila', nom: 'Vendramini', titre: '', piece: 'saturne', role: 'commerciale', silhouette: 'femme', tenue: 'gilet', haut: '#d9c7a7', bas: '#2a2d36' },
-  { id: 'vanessa', prenom: 'Vanessa', nom: '', titre: 'Freelance', piece: 'saturne', role: 'freelance', silhouette: 'femme', tenue: 'chemise', haut: '#f2ede4', bas: '#1f2430', freelance: true },
+  { id: 'vanessa', prenom: 'Vanessa', nom: '', titre: 'Facturation', piece: 'saturne', role: 'facturation', silhouette: 'femme', tenue: 'chemise', haut: '#f2ede4', bas: '#1f2430', taille: 1.05, cheveux: 'blond', nature: 'lisse', coiffure: 'long' },
   { id: 'dylan', prenom: 'Dylan', nom: 'Lecomte', titre: 'Manager dév. logiciel', piece: 'jupiter', role: 'dev', silhouette: 'homme', tenue: 'pull', haut: '#2f3e4e', bas: '#3b4a5e', tissuBas: 'jean' },
   { id: 'emeline', prenom: 'Emeline', nom: 'Marchi', titre: 'Dév. logiciel', piece: 'jupiter', role: 'dev', silhouette: 'femme', tenue: 'pull', haut: '#5f7d4e', bas: '#2c3442', tissuBas: 'jean' },
   { id: 'nathan', prenom: 'Nathan', nom: 'Peltier', titre: 'Dév. Web', piece: 'jupiter', role: 'dev', silhouette: 'homme', tenue: 'gilet', haut: '#8a8f96', bas: '#2f3a4c', tissuBas: 'jean' },
@@ -969,7 +972,7 @@ export const SOLUMATIC = {
   patron: ['Bienvenue chez Solumatic ! Faites comme chez vous.', 'Bonjour ! La porte est toujours ouverte.', 'Ah, bonjour ! Vous avez vu Atlas ? C\'est là qu\'on se réunit.'],
   associe: ['Bonjour ! Neptune, c\'est mon bureau. Entrez.', 'La réunion est à Mercure, si vous la cherchez.', 'Bonjour ! Je relis un contrat, je suis à vous.'],
   commerciale: ['Bonjour ! Je suis au téléphone avec un domaine, deux minutes.', 'Belle journée pour appeler les vignerons.', 'Je note le rappel dans Le bureau et je suis à vous.', 'Une démonstration ? Je regarde mon agenda.'],
-  freelance: ['Bonjour ! Je ne passe que certains jours, alors j\'en profite.', 'Je viens en renfort, et toujours pour le café du matin.', 'Bonjour ! Le poste du bout, c\'est le mien quand je suis là.'],
+  facturation: ['Bonjour ! Je boucle les factures du jour dans Vitisoft.', 'Une relance de règlement à envoyer, et je suis à vous.', 'La facturation, c\'est ici, au poste du bout.', 'Je pointe les règlements arrivés ce matin.'],
   dev: ['Chut, ça compile.', 'Encore une relecture et je pousse.', 'Ça marche sur mon poste, c\'est déjà ça.', 'Le café ? À Mars, au bout du couloir.', 'Vous avez vu le tableau des tâches ?', 'Un bug ? Montrez-moi ça.'],
   partenariats: ['Bonjour ! Je prépare un rendez-vous avec un partenaire.', 'Les partenariats, c\'est par ici.', 'Un café, et j\'appelle le suivant.'],
   devweb: ['Bonjour ! Le site web, c\'est ici.', 'Je relis une page avant la mise en ligne.', 'On regarde d\'abord sur téléphone, toujours.'],

@@ -15,7 +15,7 @@
 // est reprise du plan (ni l'adresse, ni le reste du document). Qui est où : textes.js, EQUIPE.
 import * as THREE from 'three';
 import { B, C, S, fusion, UNI, texturePeinte } from './modeles.js';
-import { perso, persoPas, tirerApparence, OS } from './perso.js';
+import { perso, persoPas, tirerApparence, OS, CHEVEUX } from './perso.js';
 import { Pieton } from './pieton.js';
 import { logoSolumatic } from './logo.js';
 import { SOLUMATIC as TXT, EQUIPE } from './textes.js';
@@ -129,7 +129,7 @@ const L_E = [256, 144], L_TB = [256, 160], L_AF = [96, 136];
 const TAILLES = {
   plan: [280, 380], kakemono: [128, 320], tele: [400, 225], appels: [400, 225], kanban: [336, 200], logo: [512, 121],
   code: L_E, code2: L_E, build: L_E, crm: L_E, priseEnMain: L_E, tickets: L_E, visio: L_E, logiciel: L_E, donnees: L_E, site: L_E,
-  partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E,
+  partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E, factures: L_E,
   'tb:support': L_TB, 'tb:jupiter': L_TB, 'tb:saturne': L_TB, 'tb:mercure': L_TB, 'tb:formation': L_TB, 'tb:venus': L_TB,
   vitisoft: L_AF, viticode: L_AF, lebureau: L_AF, vignes: L_AF, chateau: L_AF, equipe: L_AF, calendrier: L_AF,
   liege: [160, 112], horloge: [96, 96], defib: [64, 80], extinct: [48, 48], baes: [64, 28], enFormation: [128, 36], led: [16, 16],
@@ -267,6 +267,20 @@ function peindre(c) {
       R(x, y + 14, 44, h - 14, '#ffffff'); for (let i = 0; i < 7; i++) R(x + 6, y + 22 + i * 11, i % 3 ? 26 : 32, 4, i === 2 ? ORANGE : '#b8bcc4');
       const tw = (w - 60) / 3;
       for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const tx = x + 50 + i * (tw + 4), ty = y + 20 + j * ((h - 26) / 2); R(tx, ty, tw, (h - 34) / 2, '#ffffff'); R(tx, ty, tw, 3, ['#2e86de', ORANGE, '#2da44e', '#8e44ad', '#e0b13a', '#16a085'][i + j * 3]); R(tx + 5, ty + 9, tw * 0.5, 4, '#5a5f68'); R(tx + 5, ty + 18, tw * 0.3, 7, '#2b2d31'); }
+    },
+    // la facturation (Vanessa) : Vitisoft, la liste des factures (la barre noire, le menu, le tableau ; payée en vert, en
+    // attente en jaune, en retard en rouge, comme au portable du bureau du chai, pc.js)
+    factures(x, y, w, h) {
+      R(x, y, w, h, '#f3f4f6'); R(x, y, w, 14, '#111111'); T('VITISOFT', x + 6, y + 7.5, 8.5, '#ffffff', true, 'left'); R(x + w - 60, y + 5, 52, 4, '#6b6f78');
+      R(x, y + 14, 44, h - 14, '#ffffff'); for (let i = 0; i < 7; i++) R(x + 6, y + 22 + i * 11, i % 3 ? 26 : 32, 4, i === 4 ? ORANGE : '#b8bcc4');
+      T('Liste des factures', x + 52, y + 24, 9, '#2b2d31', true, 'left'); arr(x + w - 58, y + 18, 50, 11, 3, ORANGE);
+      R(x + 50, y + 33, w - 56, 9, '#e4e7eb'); for (let k = 0; k < 4; k++) R(x + 54 + k * 46, y + 36, 24, 3, '#6b6f78');
+      for (let i = 0; i < 8; i++) {
+        const py = y + 44 + i * 12, e = [0, 0, 1, 0, 2, 0, 1, 0][i];
+        R(x + 50, py, w - 56, 11, i % 2 ? '#f7f8fa' : '#ffffff');
+        R(x + 54, py + 4, 32, 3, '#5a5f68'); R(x + 94, py + 4, 46 + r() * 34, 3, e === 2 ? '#c0392b' : '#7b808a'); R(x + w - 78, py + 4, 24, 3, '#2b2d31');
+        arr(x + w - 48, py + 2, 38, 7, 3.5, ['#2da44e', '#e0b13a', '#c0392b'][e]);
+      }
     },
     // l'import des données d'un nouveau client : le tableau, les colonnes reconnues, la barre d'avancement
     donnees(x, y, w, h) {
@@ -436,7 +450,7 @@ export function panneauxSolumatic(affiches, ecrans) {
    embrasures ouvertes), pieces et lampes (pour la lumière : lumiere, ses réglages), affiches, ecrans, gens (leur poste),
    babyfoot }. Tout en coordonnées du monde, déduites des pièces (P), du plan (X, Z) et de SOLU : rien n'est écrit en dur,
    le bâtiment peut encore bouger. Ce qui sert à ceux qui y vivent (les lieux du café, de l'imprimante, du baby-foot, de
-   la réunion ; les horloges ; le poste de Vanessa) est rangé dans VIE. */
+   la réunion ; les horloges) est rangé dans VIE. */
 const VIE = { postes: {}, cafe: [], repas: [], imprimante: [], reunion: [], horloges: [], cibles: {}, plantes: [] };
 export function interieurSolumatic() {
   const G = [], V = [], boites = [], tournees = [], murs = [], portes = [], affiches = [], ecrans = [], gens = [];
@@ -1061,16 +1075,15 @@ export function interieurSolumatic() {
     VIE.cibles.uranus = [xm - 1.0, q.z1 - 1.0];
   }
 
-  // ---- Saturne, les commerciales : un îlot de quatre postes (Le bureau à l'écran, un téléphone chacune), les trois
-  // commerciales et Vanessa (son poste rangé quand elle n'est pas là) ; le tableau de la semaine, une armoire, le
-  // portemanteau, une plante
+  // ---- Saturne, les commerciales : un îlot de quatre postes (un téléphone chacune), les trois commerciales (Le bureau à
+  // l'écran) et Vanessa, la facturation (la liste des factures de Vitisoft ; Teddy, 01/12/2026 : « elle se base dans le
+  // bureau des sales ») ; le tableau de la semaine, une armoire, le portemanteau, une plante
   {
     const q = P.saturne, xi = q.x0 + 2.75, zi = (q.z0 + q.z1) / 2 - 0.45;
     const P4 = [['romane', -0.945, 0.7, EST], ['alice', 0.945, 0.7, OUEST], ['camila', -0.945, -0.7, EST], ['vanessa', 0.945, -0.7, OUEST]];
     for (const [id, dx, dz, h] of P4) {
       const v = id === 'vanessa';
-      poste(xi + dx, zi + dz, h, { qui: id, nom: id, zones: v ? ['crm'] : ['crm', 'mail'], ilot: true, panneau: TISSU[1], tel: true, mug: v ? null : ['#c0392b', '#f4f4f2', ORANGE][P4.findIndex(p => p[0] === id)], papiers: !v, postit: id === 'alice', plante: id === 'camila', chaise: !v, tour: !v, sac: v ? null : MANTEAUX[id.length] });
-      if (v) VIE.vanessa = { x: xi + dx, z: zi + dz, h };
+      poste(xi + dx, zi + dz, h, { qui: id, nom: id, zones: v ? ['factures', 'mail'] : ['crm', 'mail'], ilot: true, panneau: TISSU[1], tel: true, mug: ['#c0392b', '#f4f4f2', ORANGE, '#e0b13a'][P4.findIndex(p => p[0] === id)], papiers: true, postit: id === 'alice', plante: id === 'camila', sac: MANTEAUX[v ? 7 : id.length] });
     }
     auMur(q, 'n', xi, 1.8, (x, z, h) => tableau(x, z, h, 1.6, 0.95, 'tb:saturne'));
     auMur(q, 's', q.x0 + 1.2, 1.2, (x, z, h) => armoire(x, z, h, 1.1, 1.25));
@@ -1305,9 +1318,9 @@ class Grille {
    Teddy (27/11/2026) : « tu mets en place des horaires aussi, y'a toujours Romane qui arrive avant et qui fume devant le
    bureau ». Le bureau est ouvert de l'arrivée de Romane au départ du dernier (outils.js : HORAIRES.solumatic, ouvert), du
    lundi au vendredi. Chacun son heure d'arrivée (de 8 h à 9 h 15) et de départ (de 17 h à 18 h 45), la même d'un jour à
-   l'autre à quelques minutes près ; à midi, certains déjeunent à Mars, les autres sortent ; Vanessa, les jours pairs du
-   jeu (le mardi 8 et le jeudi 10 décembre), de 9 h 30 à 17 h. Romane arrive la première, vers 7 h 45, et fume devant
-   l'entrée jusque vers 8 h 15 ; elle ressort fumer vers 10 h 30 et après le déjeuner. */
+   l'autre à quelques minutes près ; à midi, certains déjeunent à Mars, les autres sortent ; Vanessa aussi, tous les jours
+   (Teddy, 01/12/2026 : elle n'est plus en freelance certains jours, elle fait la facturation). Romane arrive la première,
+   vers 7 h 45, et fume devant l'entrée jusque vers 8 h 15 ; elle ressort fumer vers 10 h 30 et après le déjeuner. */
 const graine = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const HORAIRE = {};
 function horaire(e, jour) {
@@ -1317,7 +1330,6 @@ function horaire(e, jour) {
   let arrivee = 8 * 60 + rb() * 75 + j(), depart = 17 * 60 + rb() * 105 + j();
   const mars = rb() < 0.55 && !['thomas', 'teddy'].includes(e.id), m0 = 12 * 60 + rb() * 30 + j(), midi = [m0, m0 + (mars ? 40 + rb() * 15 : 55 + rb() * 25)];
   const pauses = [];
-  if (e.freelance) { arrivee = 9 * 60 + 30 + j() / 2; depart = 17 * 60 + j() / 2; }
   if (e.id === 'romane') {
     arrivee = 7 * 60 + 45 + j() / 1.6; depart = 17 * 60 + 30 + j(); midi[0] = 12 * 60 + 20 + j() / 2; midi[1] = 13 * 60 + j() / 2;
     pauses.push([arrivee, 8 * 60 + 15 + j() / 2], [10 * 60 + 30 + j(), 10 * 60 + 41 + j()], [midi[1] + 4, midi[1] + 14]);
@@ -1328,7 +1340,7 @@ function horaire(e, jour) {
 // Mars, à table), 'fume' (dehors, devant l'entrée)
 function etatVoulu(e, m) {
   const jour = jourDe(m), sem = (jour + 2) % 7; // (le jour 0 est un mardi)
-  if (sem === 0 || sem === 6 || ferie(jour) || !ouvert(m, 'solumatic') || (e.freelance && jour % 2)) return 'absent'; // (ni le week-end ni un jour férié : outils.js)
+  if (sem === 0 || sem === 6 || ferie(jour) || !ouvert(m, 'solumatic')) return 'absent'; // (ni le week-end ni un jour férié : outils.js)
   const H = horaire(e, jour), h = heureDe(m);
   if (h < H.arrivee || h >= H.depart) return 'absent';
   for (const [a, b] of H.pauses) if (h >= a && h < b) return 'fume';
@@ -1356,8 +1368,8 @@ const heureTxt = m => { const h = Math.floor(m / 60), mi = Math.round(m % 60 / 5
    être. Romane fume devant l'entrée (dehors, elle vit même quand les autres sont cachés). */
 const LIBRE = { resoudre: () => false, rangs: () => false }, NUIT_VITRE = new THREE.Color(), VT = new THREE.Vector3(), VT2 = new THREE.Vector3();
 // ceux qui parlent au casque ou au téléphone : la part du temps où ils sont en ligne, et combien au plus à la fois par pièce
-const APPELS = { support: 0.62, manager: 0.35, formation: 0.72, commerciale: 0.4, freelance: 0.4, partenariats: 0.3, formatrice: 0.2, associe: 0.15, patron: 0.12 };
-const CLAVIER = { dev: 1, donnees: 1, devweb: 1, support: 0.6, manager: 0.5, commerciale: 0.4, freelance: 0.4, partenariats: 0.5, formatrice: 0.6, formation: 0.3, associe: 0.4, patron: 0.3 };
+const APPELS = { support: 0.62, manager: 0.35, formation: 0.72, commerciale: 0.4, facturation: 0.2, partenariats: 0.3, formatrice: 0.2, associe: 0.15, patron: 0.12 };
+const CLAVIER = { dev: 1, donnees: 1, devweb: 1, support: 0.6, manager: 0.5, commerciale: 0.4, facturation: 0.8, partenariats: 0.5, formatrice: 0.6, formation: 0.3, associe: 0.4, patron: 0.3 };
 // devant l'entrée, là où Romane fume, à côté du cendrier sur pied (monde.js : lieux.solumatic.fumeur, cendrier), tournée
 // vers l'est et le parvis
 const FUME = { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0, h: 1.0 };
@@ -1382,7 +1394,7 @@ export class Solumatic {
     this.balle.visible = false; c.scene.add(this.balle); c.garder(this.balle);
     this.bf = { s: 0, t: 0, vs: 0.9, vt: 0.4, tBut: 0, tToc: 0 };
     this.rnd = hasard(31);
-    this.aiguilles(); this.posteVanessa(); this.eteints();
+    this.aiguilles(); this.eteints();
   }
   /* -- les écrans et les lampes (Teddy, 28/11/2026 : la nuit, le bureau vide restait allumé). L'écran d'un poste s'éteint
      quand son occupant n'est pas dans le bâtiment : un voile sombre posé devant (un seul maillage pour tous ; replié, un
@@ -1449,7 +1461,7 @@ export class Solumatic {
   // le chemin d'un point à un autre (essais : marge, la largeur de qui marche ; pas, la finesse de la grille)
   chemin(ax, az, bx, bz, marge, pas) { if (marge == null) return this.grille.chemin(ax, az, bx, bz); const k = marge + ':' + pas; this._gs = this._gs || {}; return (this._gs[k] = this._gs[k] || new Grille(VIE.boites, VIE.tournees, marge, pas)).chemin(ax, az, bx, bz); }
 
-  /* -- les aiguilles des horloges (elles marquent l'heure du jeu) ; le portable de Vanessa, ouvert ou fermé */
+  /* -- les aiguilles des horloges (elles marquent l'heure du jeu) */
   aiguilles() {
     const n = VIE.horloges.length * 2, g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5);
     this.aig = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#1d1f24' }), n); this.aig.name = 'aiguilles'; this.aig.frustumCulled = false;
@@ -1467,24 +1479,6 @@ export class Solumatic {
     });
     this.aig.instanceMatrix.needsUpdate = true;
   }
-  posteVanessa() {
-    const v = VIE.vanessa, it = this.c.monde.interieurSolu; if (!v) return;
-    const r = R2(v.x, v.z, v.h), hp = v.h + 0.15, [lx, lz] = r(0, 0.45), rl = R2(lx, lz, hp);
-    const mk = (liste, nom) => { const m = new THREE.Mesh(fusion(liste), it.material); m.name = nom; m.matrixAutoUpdate = false; it.add(m); return m; };
-    const chaise = lz_ => { const [x, z] = r(0, lz_), [dx, dz] = R2(x, z, v.h)(0, -0.25); return [B(0.5, 0.07, 0.48, TISSU[3], x, 0.47, z, v.h), B(0.46, 0.52, 0.06, TISSU[3], dx, 0.86, dz, v.h), C(0.024, 0.024, 0.34, 6, '#9aa0a6', x, 0.27, z), C(0.28, 0.28, 0.04, 5, NOIR, x, 0.07, z)]; };
-    // là : le portable ouvert (Le bureau à l'écran), son mug, sa chaise reculée ; pas là : le portable fermé, la chaise
-    // rangée sous le bureau
-    const [ax, az] = rl(0, 0.12), [mx, mz] = r(-0.45, 0.35);
-    this.vLa = mk([B(0.34, 0.016, 0.24, '#c9ccd0', lx, 0.748, lz, hp), B(0.34, 0.23, 0.012, '#c9ccd0', ax, 0.87, az, hp), C(0.04, 0.036, 0.095, 10, '#e0b13a', mx, 0.79, mz), ...chaise(-0.1)], 'poste de Vanessa (là)');
-    const [ex, ez] = rl(0, 0.113), g = new THREE.PlaneGeometry(0.31, 0.2), uv = g.attributes.uv, [px, py, pw, ph] = CASES.crm;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (px + uv.getX(i) * pw) / TEX_L, 1 - (py + (1 - uv.getY(i)) * ph) / TEX_H);
-    g.rotateY(hp + Math.PI); g.translate(ex, 0.875, ez);
-    const ecr = it.children.find(o => o.name === 'écrans Solumatic');
-    this.vEcran = new THREE.Mesh(g, ecr ? ecr.material : new THREE.MeshBasicMaterial()); this.vEcran.matrixAutoUpdate = false; this.vEcran.name = 'écran de Vanessa'; it.add(this.vEcran);
-    this.vPas = mk([B(0.34, 0.03, 0.24, '#c9ccd0', lx, 0.755, lz, hp), ...chaise(0.2)], 'poste de Vanessa (pas là)');
-    this.vPas.visible = false;
-  }
-
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get dedans() { return this.c.jeu.dedans === 'solumatic'; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.4); }
@@ -1535,7 +1529,6 @@ export class Solumatic {
     m.toitSolu.visible = !d;
     m.interieurSolu.visible = d || this.porte.rotation.y > 0.01;
     for (const g of this.gens) g.p.m.groupe.visible = g.mode !== 'cache' && (g.dehors ? !d : d);
-    if (this.vLa) { const la = this.gens.some(g => g.id === 'vanessa' && g.etat !== 'absent'); this.vLa.visible = this.vEcran.visible = la; this.vPas.visible = !la; }
   }
   // Une personne de plus (dans l'ordre : Romane d'abord) ; son apparence, tirée d'après son nom (textes.js : EQUIPE). En
   // approchant, une étape par image (perso.js : persoPas, neuf étapes de 0,25 ms en moyenne) ; d'un coup (fini) en entrant.
@@ -1543,7 +1536,14 @@ export class Solumatic {
   creer(fini = true) {
     if (!this.enCreation) {
       const s = this.ordre[this.n], e = EQ[s.id], ra = hasard(graine(e.id) ^ 0x502e); // (le sel : onze coiffures, treize teints)
-      const a = tirerApparence(ra, { femme: e.silhouette === 'femme', actif: true, couvreChef: false, chapeau: null });
+      // tous blancs (Teddy, 01/12/2026 : « attention, tout le monde est blanc ») : les cheveux, les yeux de l'ensemble
+      // européen (perso.js : PROFILS[0]), le teint parmi les six plus clairs (TEINTS), tiré à part : le reste ne bouge pas
+      const teint = Math.floor(hasard(graine(e.id) ^ 0x7e17)() * 6);
+      const a = tirerApparence(ra, { femme: e.silhouette === 'femme', actif: true, couvreChef: false, chapeau: null, profil: 0, teint, foulard: false });
+      // ce que l'équipe fixe (textes.js : EQUIPE) : Vanessa, grande et blonde
+      if (e.cheveux) a.cheveux = CHEVEUX[e.cheveux];
+      if (e.taille) a.taille = e.taille;
+      if (e.nature) a.nature = e.nature;
       // le casque-micro sur les deux plateaux ; le badge au cordon orange, pour tout le monde (perso.js)
       const o = { ...a, tenue: e.tenue, haut: e.haut, bas: e.bas, casque: ['support', 'manager', 'formation'].includes(e.role), badge: ORANGE };
       for (const k of ['col', 'lunettes', 'tissuBas', 'coiffure']) if (e[k] !== undefined) o[k] = e[k];
@@ -1558,7 +1558,7 @@ export class Solumatic {
     const { s, e, o } = C, p = new Pieton(r.value);
     const g = { p, s, e, id: e.id, role: e.role, etq: this.c.hud.etiquette('', 'bulle'), tParle: 0, i: this.n, ph: this.n * 1.7, t: this.rnd() * 8, vu: true, dtA: 0,
       mode: 'cache', etat: 'absent', dehors: false, casque: o.casque, home: { x: s.x, z: s.z, h: s.h, clavier: s.clavier, lever: VIE.postes[e.id].lever }, tApp: 5 + this.rnd() * 20, parle: false,
-      siege: null, tache: null, trajet: null, tr: null, ecran: -1 };
+      siege: null, tache: null, trajet: null, tr: null, ecran: -1, ap: o }; // (ap : son apparence, pour les essais)
     p.m.groupe.visible = false; this.c.scene.add(p.m.groupe); this.c.garder(p.m.groupe); this.gens.push(g); this.n++;
     if (e.id === 'romane') this.romane = g;
     this.placerSelon(g, etatVoulu(e, this.c.jeu.minutes));
