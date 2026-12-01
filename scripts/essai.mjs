@@ -15,6 +15,9 @@
 //             laissée loin redevenue garée ; pas plus de PRISES_MAX voitures prises ; la fermeture des portes ouvertes ;
 //             captures
 //   chateau   la route du château : monter en tracteur et en van, le tour, retenu au bord, à pied sur la pente ; la glisse
+//   derive    la tenue de route : en voiture sur la départementale, au clavier et au doigt, le cap et l'angle de glisse image par
+//             image (frein à main à 8, 15, 20 m/s, tout droit ; frein seul ; frein dans un virage ; contre-braquer ; tout lâcher ;
+//             la glisse tenue sur l'asphalte, le gravier et l'herbe) ; le van, le tracteur ; le coût d'un pas ; captures
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
 //   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, le Registre phyto
@@ -915,6 +918,10 @@ if (scenario === 'chateau') {
         // comme un choc : il saute de côté, ou la voiture pousse son vélo couché, velos.js, et ne s'arrête plus dessus)
         const cyclistes = () => CL.velos.cyclistes.reduce((a, c) => a + (c.sauts || 0), 0) + CL.velos.pousses;
         let cy0 = -1;
+        // (le décor retiré le temps de la glisse, murs, panneaux et rangs de vigne : la tenue de route du 01/12/2026,
+        // vehicules.js, tient une glisse plus régulière, sur un arc qui frôle à 2,8 s le panneau au bord de l'allée du
+        // domaine, et un frôlement efface la vitesse de côté sans compter comme un choc ; banc derive)
+        CL.col.resoudre = () => false; CL.col.rangs = () => false;
         for (let k = 0; k < 300; k++) {
           const tr = CL.tr, beta = Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))), T = k / 60;
           if (T < 0.45) { CL.ctrl.kx = -1; CL.ctrl.fm = true; } else { CL.ctrl.fm = false; CL.ctrl.kx = Math.max(-1, Math.min(1, -(beta + 0.5) * 2)); }
@@ -924,6 +931,7 @@ if (scenario === 'chateau') {
           if (T > 1.5) { if (Math.abs(beta) > 0.3) tenue += 1 / 60; vmin = Math.min(vmin, tr.v); }
           bmax = Math.max(bmax, Math.abs(beta));
         }
+        delete CL.col.resoudre; delete CL.col.rangs;
         CL.ctrl.kx = 0; CL.ctrl.ky = 0;
         log.push(['en voiture, la glisse se tient à l\'accélérateur (' + tenue.toFixed(1) + ' s sur 3,5, à ' + vmin.toFixed(1) + ' m/s au moins), sans tête-à-queue (' + (bmax * 57.3).toFixed(0) + ' degrés au plus)', tenue > 2.5 && vmin > 9 && bmax < 1.3]); }
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
@@ -931,6 +939,168 @@ if (scenario === 'chateau') {
   });
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
+}
+
+if (scenario === 'derive') {
+  // La tenue de route (Teddy, 01/12/2026 : « tu vas améliorer le drift et le rendre beaucoup plus réaliste. là, quand je
+  // hit le brake, ça part à 90 degré trop vite, efface le paramètrage et recommence » ; vehicules.js) : une voiture lancée sur
+  // la départementale, conduite au clavier comme le joueur ; le cap et l'angle de glisse de l'arrière, image par image. Le
+  // frein à main, volant braqué, à 8, 15 et 20 m/s : l'arrière part en douceur (moins de 15 degrés à 0,25 s, 45 jamais avant
+  // 0,7 s, jamais plus de 32 degrés en un quart de seconde) ; tout droit : il reste droit et ralentit ; le frein seul tout
+  // droit : ni glisse ni trace (l'ABS) ; le frein à fond dans un virage : l'arrière rentre un peu, sans plus ; contre-braquer :
+  // il se redresse sans repartir de l'autre côté ; tout lâcher : il raccroche ; la glisse tenue à l'accélérateur (au volant
+  // fin, comme le banc chateau, sur l'asphalte, le gravier et l'herbe ; au clavier, par à-coups ; au doigt, le geste du frein
+  // à main puis le doigt de côté) ; le van glisse, le tracteur à peine ; ce que coûte un pas ; des captures en pleine glisse
+  // et les traces de pneus. (Le car, qui ne glisse jamais, et les courbes de chaque véhicule : le banc hors navigateur de la
+  // tenue de route, dans le compte rendu du lot.)
+  const r = await ev(() => {
+    const J = CL.jeu, log = [], courbes = [], DEG = 180 / Math.PI;
+    const ang = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+    // (la route dégagée : c'est la tenue de route qu'on mesure, pas la circulation)
+    const degager = () => {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      for (const c of CL.velos.cyclistes) if (c.etat === 'roule' && Math.abs(c.z - 10) < 60 && c.x > -300 && c.x < -40) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    };
+    // le clavier (ky -1 : accélérer, +1 : freiner ; kx -1 : à gauche ; fm : espace) ou le doigt (jx, jy : le manche, repère écran)
+    const clavier = (ky, kx, fm) => { CL.ctrl.id = null; CL.ctrl.jx = CL.ctrl.jy = 0; CL.ctrl.ky = ky; CL.ctrl.kx = kx; CL.ctrl.fm = !!fm; };
+    const doigt = (jx, jy) => { CL.ctrl.kx = CL.ctrl.ky = 0; CL.ctrl.fm = false; CL.ctrl.id = 7; CL.ctrl.jx = jx; CL.ctrl.jy = jy; };
+    const lacher = () => clavier(0, 0, false);
+    const betaDe = tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v)));
+    // un essai : lancé à v0 vers l'est sur sa file, une demi-seconde droit devant, puis cmd(t, beta, tr) pose les commandes
+    // (t en s ; beta : l'angle de glisse de l'arrière, rad) ; sol : la nature du sol imposée (l'asphalte d'abord : une
+    // glisse qui sort de la route ne change pas d'adhérence en chemin) ; arrêté au premier choc
+    const essai = (nom, v0, cmd, T, sol = 'asphalte') => {
+      degager(); lacher(); J.minutes = 13 * 60;
+      CL.teleporter(-185, 11.7, Math.PI / 2); CL.step(2);
+      const tr = CL.tr; tr.v = v0; tr.pedale = 0.3;
+      for (let k = 0; k < 30; k++) { clavier(tr.v < v0 ? -1 : 0, 0, false); if (sol) tr.sol = sol; CL.step(1); tr.v = v0; }
+      const h0 = tr.h, C = { nom, t: [], cap: [], beta: [], v: [], glisse: [], choc: false };
+      // (le décor retiré le temps de l'essai, murs, panneaux et rangs de vigne : une glisse tenue court 60 m, et le moindre
+      // frôlement, un panneau au bord de l'allée du domaine, efface la vitesse de côté ; on mesure la tenue de route)
+      CL.col.resoudre = () => false; CL.col.rangs = () => false;
+      try {
+        for (let k = 0; k <= T * 60; k++) {
+          cmd(k / 60, betaDe(tr), tr);
+          if (sol) tr.sol = sol;
+          CL.step(1);
+          if (tr.chocVu > 0.15 || tr.frotte > 0.5) { C.choc = k / 60; break; }
+          C.t.push(k / 60); C.cap.push(ang(tr.h - h0) * DEG); C.beta.push(betaDe(tr) * DEG); C.v.push(tr.v); C.glisse.push(tr.glisse);
+        }
+      } finally { delete CL.col.resoudre; delete CL.col.rangs; }
+      lacher(); CL.step(1);
+      courbes.push(C);
+      return C;
+    };
+    const cap = (C, t) => { const i = Math.min(C.t.length - 1, Math.round(t * 60)); return Math.abs(C.cap[i]); };
+    const bmax = (C, t0 = 0, t1 = 99) => Math.max(0, ...C.beta.filter((b, i) => C.t[i] >= t0 && C.t[i] <= t1).map(Math.abs));
+    // le plus grand pas de cap en un quart de seconde, lancé (une glisse qui « part d'un coup »)
+    const saut = C => { let m = 0; for (let i = 15; i < C.cap.length; i++) if (C.v[i] > 5) m = Math.max(m, Math.abs(C.cap[i] - C.cap[i - 15])); return m; };
+    const quand = (C, d) => { const i = C.cap.findIndex(c => Math.abs(c) >= d); return i < 0 ? 99 : C.t[i]; };
+    const fmt = C => [0.25, 0.5, 0.75, 1, 1.5].filter(t => t <= C.t[C.t.length - 1]).map(t => t + ' s ' + cap(C, t).toFixed(0) + '°').join(', ');
+    const choc = C => (C.choc !== false ? ' (un choc à ' + C.choc.toFixed(2) + ' s)' : '');
+    try {
+      CL.jouer(); CL.step(30);
+      // une voiture (mode WTF : une voiture garée, prise d'un coup, comme le banc chateau)
+      J.basculerWtf(); const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push(['au volant d\'une voiture', J.auVolant && J.veh && J.veh.genre === 'voiture']);
+      // le frein à main, volant à fond (espace et la flèche de gauche), sans gaz
+      for (const v0 of [8, 15, 20]) {
+        const C = essai('frein à main et volant, ' + v0 + ' m/s', v0, () => clavier(0, -1, true), 2), t45 = quand(C, 45);
+        log.push(['frein à main et volant à fond à ' + v0 + ' m/s : ' + fmt(C) + ' ; 45 degrés à ' + (t45 < 99 ? t45.toFixed(2) + ' s' : 'jamais') + ' ; au plus ' + saut(C).toFixed(0) + ' degrés en un quart de seconde' + choc(C),
+          C.t.length > 60 && cap(C, 0.25) < 15 && cap(C, 0.5) <= 35 && (v0 < 10 || cap(C, 0.5) >= 10) && t45 >= 0.7 && saut(C) <= 32]);
+      }
+      // tout droit, le frein à main seul : il reste droit, ralentit, les roues bloquées laissent leurs traces
+      { const C = essai('frein à main tout droit', 15, () => clavier(0, 0, true), 2), dev = Math.max(...C.cap.map(Math.abs));
+        log.push(['frein à main tout droit à 15 m/s : droit (' + dev.toFixed(1) + ' degrés), l\'arrière dans l\'axe (' + bmax(C).toFixed(1) + '), ralenti (' + C.v[C.v.length - 1].toFixed(1) + ' m/s à 2 s), les roues bloquées marquent (glisse ' + Math.max(...C.glisse).toFixed(2) + ')' + choc(C),
+          C.choc === false && dev < 5 && bmax(C) < 5 && C.v[C.v.length - 1] < 9 && Math.max(...C.glisse) > 0.5]); }
+      // tout droit, le frein seul (la flèche du bas) : ni glisse ni trace, l'ABS
+      { const C = essai('frein tout droit', 15, () => clavier(1, 0, false), 2), dev = Math.max(...C.cap.map(Math.abs));
+        log.push(['frein seul tout droit à 15 m/s : droit (' + dev.toFixed(1) + ' degrés), sans glisse (' + bmax(C).toFixed(1) + ' degrés, traces ' + Math.max(...C.glisse).toFixed(2) + '), arrêté (' + C.v[C.v.length - 1].toFixed(1) + ' m/s)',
+          dev < 1 && bmax(C) < 1 && Math.max(...C.glisse) < 0.18 && Math.abs(C.v[C.v.length - 1]) < 0.5]); }
+      // un virage à gauche tenu une seconde, puis le frein à fond, le volant gardé : l'arrière rentre un peu, sans plus
+      { const C = essai('frein dans un virage', 15, (t, b, tr) => clavier(t < 1 ? (tr.v < 15 ? -1 : 0) : 1, -1, false), 2.5), apres = Math.abs(C.cap[C.cap.length - 1] - C.cap[60]);
+        log.push(['frein à fond dans un virage à 15 m/s : l\'arrière rentre de ' + bmax(C, 1).toFixed(0) + ' degrés au plus, ' + apres.toFixed(0) + ' degrés de cap jusqu\'à l\'arrêt' + choc(C),
+          C.t.length > 90 && bmax(C, 1) < 20 && apres < 90]); }
+      // frein à main 0,5 s, puis contre-braquer (la flèche de droite) jusqu'à ce que l'arrière soit revenu, puis droit
+      { let fini = false; const C = essai('contre-braquer', 15, (t, b) => { if (t < 0.5) clavier(0, -1, true); else { if (b > -0.05) fini = true; clavier(0, fini ? 0 : 1, false); } }, 2.5);
+        const autre = Math.max(0, ...C.beta.filter((x, i) => C.t[i] > 0.5));
+        log.push(['frein à main 0,5 s puis contre-braquer : redressé (' + bmax(C, 1.5).toFixed(1) + ' degrés après 1,5 s ; au plus ' + bmax(C, 0, 1.5).toFixed(0) + ' avant), sans repartir de l\'autre côté (' + autre.toFixed(1) + ' degrés)' + choc(C),
+          C.t.length > 120 && bmax(C, 1.5) < 6 && autre < 15]); }
+      // frein à main 0,5 s, puis tout lâché : l'arrière raccroche, le cap se pose
+      { const C = essai('tout lâcher', 15, t => clavier(0, t < 0.5 ? -1 : 0, t < 0.5), 2.5);
+        log.push(['frein à main 0,5 s puis tout lâché : l\'arrière raccroche (' + bmax(C, 1.5).toFixed(1) + ' degrés après 1,5 s), le cap se pose à ' + cap(C, 2.5).toFixed(0) + ' degrés' + choc(C),
+          C.t.length > 140 && bmax(C, 1.5) < 5 && cap(C, 2.5) < 50 && Math.abs(cap(C, 2.5) - cap(C, 1.5)) < 5]); }
+      // la glisse tenue à l'accélérateur, au volant fin (comme le banc chateau) : 0,45 s de frein à main, puis le volant
+      // règle l'angle de glisse vers 0,5 rad ; mesurée de 1,5 à 5 s
+      for (const sol of ['asphalte', 'gravier', 'herbe']) {
+        let tenue = 0, vmin = 99;
+        const C = essai('glisse tenue, ' + sol, 17, (t, b, tr) => {
+          if (t < 0.45) clavier(-1, -1, true); else clavier(-1, -Math.max(-1, Math.min(1, (b + 0.5) * 2)), false);
+          if (t > 1.5) { if (Math.abs(b) > 0.3) tenue += 1 / 60; vmin = Math.min(vmin, tr.v); }
+        }, 5, sol);
+        log.push(['la glisse se tient à l\'accélérateur (' + sol + ') : ' + tenue.toFixed(1) + ' s sur 3,5 au-delà de 17 degrés, à ' + vmin.toFixed(1) + ' m/s au moins, ' + bmax(C).toFixed(0) + ' degrés au plus' + choc(C),
+          tenue > 2.5 && vmin > 9 && bmax(C) < 75]);
+      }
+      // au clavier, par à-coups : gaz, la flèche du virage quand l'arrière revient, l'autre quand il part trop
+      { let tenue = 0; const C = essai('glisse au clavier', 16, (t, b) => {
+          if (t < 0.4) clavier(-1, -1, true); else clavier(-1, b > -0.35 ? -1 : b < -0.6 ? 1 : 0, false);
+          if (t > 1.2 && Math.abs(b) > 0.2) tenue += 1 / 60;
+        }, 4);
+        log.push(['au clavier, par à-coups : la glisse tenue ' + tenue.toFixed(1) + ' s sur 2,8, ' + bmax(C).toFixed(0) + ' degrés au plus' + choc(C), tenue > 1.8 && bmax(C) < 70]); }
+      // au doigt : le geste du frein à main (vers le bas et sur le côté, lancé), puis le doigt de côté et vers le haut (la
+      // croisière accélère) : la glisse part et se règle au doigt, sans tête-à-queue
+      { let tenue = 0; const C = essai('glisse au doigt', 15, (t, b) => {
+          if (t < 0.4) doigt(-0.8, 0.8); else doigt(b > -0.3 ? -0.9 : b < -0.6 ? 0.6 : -0.35, -0.6);
+          if (t > 1.2 && Math.abs(b) > 0.2) tenue += 1 / 60;
+        }, 4);
+        log.push(['au doigt : le frein à main au geste, puis le doigt de côté : ' + bmax(C).toFixed(0) + ' degrés au plus, la glisse tenue ' + tenue.toFixed(1) + ' s' + choc(C), bmax(C) > 15 && bmax(C) < 70]); }
+      // ce que coûte la tenue de route : un pas d'image (quatre pas de 1/240 s), lancé en glisse
+      { const tr = CL.tr; CL.teleporter(-185, 11.7, Math.PI / 2); tr.v = 15;
+        const N = 3000, t0 = performance.now();
+        for (let i = 0; i < N; i++) { if (i % 300 === 0) { tr.placer(-185, 11.7, Math.PI / 2); tr.v = 15; } tr.update(1 / 60, 1, 1, CL.col, CL.autos, i / 60, i % 300 < 25 ? 1 : 0); }
+        const us = (performance.now() - t0) / N * 1000;
+        log.push(['un pas d\'image de la conduite (tenue de route comprise) : ' + us.toFixed(1) + ' µs', us < 60]); }
+      // le van glisse (un peu moins qu'une voiture), le tracteur à peine (l'angle de glisse compté lancé, au-dessus de
+      // 5 m/s : presque arrêté, il ne veut plus rien dire)
+      CL.tr.v = 0; CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      const bLance = C => Math.max(0, ...C.beta.filter((b, i) => C.v[i] > 5).map(Math.abs));
+      for (const [genre, v0, min, max] of [['van', 15, 10, 70], ['tracteur', 8, 0, 10]]) {
+        if (!CL.remonter(genre)) { log.push([genre + ' : remonté', false]); continue; }
+        const C = essai('frein à main et volant (' + genre + '), ' + v0 + ' m/s', v0, () => clavier(0, -1, true), 2);
+        log.push([genre + ', frein à main et volant à fond à ' + v0 + ' m/s : ' + fmt(C) + ', l\'arrière à ' + bLance(C).toFixed(0) + ' degrés au plus, lancé ; au plus ' + saut(C).toFixed(0) + ' degrés de cap en un quart de seconde' + choc(C),
+          C.t.length > 60 && bLance(C) >= min && bLance(C) <= max && cap(C, 0.25) < 15 && saut(C) <= 32]);
+        CL.tr.v = 0; CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    lacher();
+    // les courbes, tous les dixièmes de seconde : t, cap, angle de glisse de l'arrière, vitesse
+    const tab = courbes.map(C => C.nom + (C.choc !== false ? ' (choc à ' + C.choc.toFixed(2) + ' s)' : '') + '\n    ' + C.t.map((t, i) => (i % 6 ? '' : t.toFixed(1) + ' s ' + C.cap[i].toFixed(0) + '°/' + C.beta[i].toFixed(0) + '° ' + C.v[i].toFixed(1))).filter(Boolean).join(' | '));
+    return { log, tab };
+  });
+  for (const [msg, c] of r.log) ok(c, msg);
+  console.log('courbes (temps, cap depuis le départ / angle de glisse de l\'arrière, vitesse en m/s) :\n  ' + r.tab.join('\n  '));
+  // des captures : en pleine glisse (la caméra du jeu, qui suit à moitié la direction où l'on glisse), puis les traces de
+  // pneus vues de haut et de côté
+  await ev(() => {
+    const J = CL.jeu;
+    if (!(J.auVolant && J.veh.genre === 'voiture')) { const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+    CL.col.resoudre = () => false; CL.col.rangs = () => false; // (le décor retiré, comme pour les essais)
+    J.minutes = 13 * 60; CL.teleporter(-185, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 17; CL.tr.pedale = 0.3;
+    for (let k = 0; k < 30; k++) { CL.ctrl.ky = -1; CL.ctrl.kx = 0; CL.step(1); CL.tr.v = 17; }
+    for (let k = 0; k < 96; k++) {
+      const b = Math.atan2(CL.tr.vT, Math.max(1, Math.abs(CL.tr.v)));
+      CL.ctrl.ky = -1; CL.ctrl.fm = k < 27; CL.ctrl.kx = k < 27 ? -1 : -Math.max(-1, Math.min(1, (b + 0.5) * 2)); CL.step(1);
+    }
+  });
+  await capture('glisse');
+  await ev(() => { for (let k = 0; k < 30; k++) { const b = Math.atan2(CL.tr.vT, Math.max(1, Math.abs(CL.tr.v))); CL.ctrl.ky = -1; CL.ctrl.kx = -Math.max(-1, Math.min(1, (b + 0.5) * 2)); CL.step(1); } });
+  await capture('glisse-2');
+  await ev(() => { CL.ctrl.kx = 0; CL.ctrl.ky = 1; CL.step(60); CL.ctrl.ky = 0; const p = CL.tr.pos; CL.photo(p.x - 14, 26, p.z + 10, p.x - 14, 0, p.z + 9.9); CL.step(1); });
+  await capture('traces-dessus');
+  await ev(() => { const p = CL.tr.pos; CL.photo(p.x - 30, 5, p.z + 16, p.x - 12, 0.5, p.z + 4); CL.step(1); });
+  await capture('traces-cote');
+  await ev(() => { CL.photo(); delete CL.col.resoudre; delete CL.col.rangs; });
 }
 
 if (scenario === 'sauvegarde') {

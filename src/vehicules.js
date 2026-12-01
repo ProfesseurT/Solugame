@@ -1,6 +1,6 @@
 // Les véhicules du joueur (tracteur, van, voitures empruntées) et les voitures de la départementale.
 import * as THREE from 'three';
-import { angle, versAngle, borne, bruit, amortir as lisser } from './outils.js';
+import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
 import { sol as solEn, chaussee } from './relief.js';
 import { solQuartier } from './quartier.js';
 
@@ -40,29 +40,65 @@ const ressort = (dt, x, v, c, w, z) => v + (w * w * (c - x) - 2 * z * w * v) * d
 
 /* ---------------------------------------------------------------- tracteur et van
    Une seule physique, réglée par véhicule : dimensions (modèle : rayons et hauteur des roues, empattement,
-   cercles de collision, point de roulis) et tempérament (TEMPERAMENTS : vitesses, reprise, direction, rapports). */
+   cercles de collision, point de roulis) et tempérament (TEMPERAMENTS : vitesses, reprise, direction, rapports ; la tenue
+   de route, plus bas : DYN).
+   La tenue de route (Teddy, 01/12/2026 : « tu vas améliorer le drift et le rendre beaucoup plus réaliste. là, quand je
+   hit le brake, ça part à 90 degré trop vite, efface le paramètrage et recommence ») : mu, l'adhérence de pointe des pneus
+   (fois celle du sol, SOLS) ; muGlisse, ce qui en reste quand ils glissent (roues bloquées, ou en travers bien au-delà du
+   pic) ; avant, la part du poids sur l'essieu avant ; hauteur, celle du centre de gravité, rapportée à l'empattement (le
+   report de charge au freinage et à l'accélération) ; giration, le rayon de giration en lacet, rapporté à l'empattement
+   (l'inertie : l'arrière part en douceur) ; pneu, la raideur de la courbe du pneu (le pic d'adhérence vers 1,9 / pneu
+   radian de dérive) ; arriere, ce que les pneus arrière tiennent de plus que ceux de l'avant (un léger sous-virage, comme
+   sur la route) ; esp, le correcteur de trajectoire (0 : aucun) ; freinAr, ce que le répartiteur donne à l'arrière,
+   rapporté à sa charge ; frMain, la force du frein à main rapportée à ce que l'arrière porte à l'arrêt (au-delà de 1, les
+   roues arrière bloquent). Un tempérament qui n'en dit rien prend DYN. */
 export const TEMPERAMENTS = {
-  // le tracteur : lent, tenace, à l'aise dans les vignes
+  // le tracteur : lent, tenace, à l'aise dans les vignes ; lourd de l'arrière, haut, ses pneus agraires peu raides : il
+  // ne glisse presque pas (son frein à main freine ses grandes roues arrière sans les bloquer : elles portent l'essentiel
+  // du poids)
   tracteur: { vmax: 12.5, vmaxVigne: 4.2, vmaxAr: 3.8, vmaxArVigne: 2.4, acc: 3.8, accAr: 2.2, frein: 6.5, alat: 6.2, braqMax: 0.6, volant: 6,
-    rapports: [0, 3.4, 7.4, 99], resVigne: 1, ressorts: 1, tenue: 0.45, survirage: 0 },
-  // le van : plus vif et plus rapide sur la route, mal à l'aise entre les rangs
+    rapports: [0, 3.4, 7.4, 99], resVigne: 1, ressorts: 1,
+    mu: 1, muGlisse: 0.85, avant: 0.38, hauteur: 0.3, giration: 0.6, pneu: 8.5, arriere: 1.1, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
+  // le van : plus vif et plus rapide sur la route, mal à l'aise entre les rangs ; il glisse un peu moins qu'une voiture
   van: { vmax: 19, vmaxVigne: 2.8, vmaxAr: 4.5, vmaxArVigne: 1.8, acc: 4.6, accAr: 2.6, frein: 8, alat: 7.6, braqMax: 0.55, volant: 7,
-    rapports: [0, 4.2, 8.6, 13.2, 99], resVigne: 1.6, ressorts: 0.7, tenue: 0.8, survirage: 0.08 },
+    rapports: [0, 4.2, 8.6, 13.2, 99], resVigne: 1.6, ressorts: 0.7,
+    mu: 1.1, muGlisse: 0.7, avant: 0.56, hauteur: 0.27, giration: 0.62, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.2 },
   // l'enjambeur : un portique haut, lent sur la route (25 à 30 km/h), chez lui dans les rangs (c'est son métier : peu de
-  // résistance, il les enjambe) ; lourd en haut, il penche et tangue doucement ; braque court (rayon d'environ 3,6 m)
+  // résistance, il les enjambe) ; lourd en haut, il penche et tangue doucement ; braque court (rayon d'environ 3,6 m) ;
+  // il ne glisse presque pas (son frein à main ne bloque pas les roues)
   enjambeur: { vmax: 8.3, vmaxVigne: 3.4, vmaxAr: 2.8, vmaxArVigne: 1.8, acc: 2.4, accAr: 1.6, frein: 5.5, alat: 4.2, braqMax: 0.6, volant: 5,
-    rapports: [0, 2.6, 5.4, 99], resVigne: 0.5, ressorts: 0.85, tenue: 0.25, survirage: 0 },
-  // une voiture empruntée (ou volée, en mode WTF) : la plus vive, accrocheuse sur la route, perdue dans les vignes
+    rapports: [0, 2.6, 5.4, 99], resVigne: 0.5, ressorts: 0.85,
+    mu: 1, muGlisse: 0.85, avant: 0.5, hauteur: 0.5, giration: 0.65, pneu: 6.5, arriere: 1.05, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
+  // une voiture empruntée (ou volée, en mode WTF) : la plus vive, accrocheuse sur la route, perdue dans les vignes ; c'est
+  // elle qui glisse le mieux (propulsion : l'accélérateur tient la glisse)
   voiture: { vmax: 23, vmaxVigne: 2.4, vmaxAr: 5, vmaxArVigne: 1.6, acc: 5.6, accAr: 3, frein: 9.5, alat: 8.6, braqMax: 0.58, volant: 8,
-    rapports: [0, 5, 10, 15.5, 99], resVigne: 2.2, ressorts: 0.55, tenue: 1, survirage: 0.16 },
+    rapports: [0, 5, 10, 15.5, 99], resVigne: 2.2, ressorts: 0.55,
+    mu: 1.2, muGlisse: 0.62, avant: 0.58, hauteur: 0.21, giration: 0.6, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.7 },
   // un car (autocar.js : emprunté, ou volé en mode WTF) : lourd, lent à partir, il freine long, braque large (6,3 m
-  // d'empattement : un demi-tour de 10 m de rayon), penche dans les virages ; perdu dans les vignes
+  // d'empattement : un demi-tour de 10 m de rayon), penche dans les virages ; perdu dans les vignes ; il ne glisse pas (son
+  // frein de parc ne bloque pas les roues en roulant, l'ESP veille)
   car: { vmax: 15, vmaxVigne: 1.8, vmaxAr: 3, vmaxArVigne: 1.2, acc: 1.5, accAr: 1.2, frein: 5.2, alat: 3.6, braqMax: 0.62, volant: 10,
-    rapports: [0, 3.5, 7.5, 11.5, 99], resVigne: 2.6, ressorts: 0.9, tenue: 0.2, survirage: 0 },
+    rapports: [0, 3.5, 7.5, 11.5, 99], resVigne: 2.6, ressorts: 0.9,
+    mu: 0.95, muGlisse: 0.85, avant: 0.36, hauteur: 0.18, giration: 0.5, pneu: 7, arriere: 1.12, esp: 1, freinAr: 0.9, frMain: 0.5 },
   // un vélo (velos.js : VeloJoueur, sa propre physique) : ce que lisent la conduite assistée et la caméra
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
-    rapports: [0, 99], resVigne: 1, ressorts: 0, tenue: 0, survirage: 0 },
+    rapports: [0, 99], resVigne: 1, ressorts: 0 },
 };
+// la tenue de route d'un tempérament qui n'en dit rien (un tempérament fait ailleurs, { ...TEMPERAMENTS.car, ... })
+const DYN = { mu: 1.1, muGlisse: 0.8, avant: 0.55, hauteur: 0.25, giration: 0.55, pneu: 9, arriere: 1.1, esp: 1, freinAr: 0.8, frMain: 1.4 };
+const G = 9.81;
+// le pas de la tenue de route : 1/240 s (quatre pas par image à 60 images/s ; le pneu réagit en quelques centièmes de seconde)
+const PAS = 1 / 240;
+// la courbe du pneu (Pacejka simplifiée, sans courbure) : la force de côté en fraction de ce qu'il porte, d'après l'angle de
+// dérive (rad) ; elle monte, passe un pic vers 1,87 / B radian, puis retombe vers sin(C π/2) = 0,76 en travers
+const PAC_C = 1.45, PIC = Math.tan(Math.PI / (2 * PAC_C));
+const pneu = (alpha, B) => Math.sin(PAC_C * Math.atan(B * alpha));
+// la conduite qu'on a toujours eue en dessous de VCIN (m/s) ; la tenue de route possible au-dessus de VDYN (près de la
+// limite des pneus : plus bas), les deux mêlées entre (à l'arrêt, l'angle de dérive n'a pas de sens ; les manœuvres et les
+// demi-tours en trois temps gardent leur précision)
+const VCIN = 3, VDYN = 6;
+// en glisse, ce que le volant donne de plus de part et d'autre du contre-braquage (rad, environ 14 degrés)
+const GLISSE_VOLANT = 0.25;
 const DIMS = { rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.75, -0.35) };
 const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou cinq : le car, 12 m de long, avant et arrière d'abord)
 const tv = new THREE.Vector3();
@@ -71,8 +107,12 @@ export class Tracteur {
   constructor(modele, genre = 'tracteur') {
     this.m = modele; this.genre = genre; this.T = TEMPERAMENTS[genre]; this.d = { ...DIMS, ...(modele.dims || {}) };
     this.pos = new THREE.Vector3(); this.h = 0; this.v = 0; this.braq = 0;
-    // dérive : vitesse de côté (m/s, positive vers la gauche du véhicule), frein à main lissé 0..1, glissement 0..1
-    this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0;
+    // la tenue de route : vitesse de côté à l'essieu arrière (m/s, positive vers la gauche du véhicule), frein à main lissé
+    // 0..1, ce qui glisse 0..1 (traces, fumée, crissement), en glisse 0..1 (l'arrière parti), l'ESP en service 0..1, les
+    // roues arrière qui patinent 0..1, les gaz que coupe l'ESP 0..1, le volant en butée à fond 0..1, la rotation que l'ESP
+    // attend (rad/s), la part de la tenue de route dans le dernier pas 0..1
+    this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1;
+    this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0;
     this.rotR = 0; this.rotA = 0; this.vignes = false; this.choc = 0; this.chocVu = 0; this.charge = 0;
     this.autres = []; // les autres véhicules du joueur (main.js), qu'on ne traverse pas
     this.sol = 'gravier';
@@ -89,7 +129,7 @@ export class Tracteur {
     modele.groupe.rotation.order = 'YXZ';
   }
   placer(x, z, h) {
-    this.pos.set(x, 0, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.lacet = 0; this.pedale = this.frein = 0; this.braq = 0;
+    this.pos.set(x, 0, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
     this.sync(0, 0);
@@ -112,14 +152,24 @@ export class Tracteur {
     }
     this.pedale += borne(pousse - this.pedale, -5 * dt, 2.6 * dt);
     this.frein += borne(frein - this.frein, -8 * dt, 5 * dt);
-    this.fm += ((fm ? 1 : 0) - this.fm) * lisser(dt, fm ? 12 : 5);
+    // le frein à main se tire en un dixième de seconde environ : les roues arrière bloquent en douceur
+    this.fm += ((fm ? 1 : 0) - this.fm) * lisser(dt, fm ? 9 : 7);
+
+    /* -- ce que portent les pneus (tout est rapporté au kilo : des m/s²). Au freinage la charge passe sur l'avant, à
+       l'accélération sur l'arrière (aLong : l'image d'avant) */
+    const mu = (T.mu ?? DYN.mu) * S.grip, AV = T.avant ?? DYN.avant, HC = T.hauteur ?? DYN.hauteur, axC = borne(this.aLong, -12, 12);
+    const zf = Math.max(0.15 * G, G * AV - axC * HC), zr = Math.max(0.15 * G, G * (1 - AV) + axC * HC);
+    // le frein à main : ce qu'il demande à l'arrière, rapporté à ce que l'arrière porte ; au-delà, ses roues bloquent (bloque
+    // 0..1 ; allégé par un freinage, l'arrière bloque plus tôt). Bloquées, le moteur ne les fait plus tourner.
+    const hb = this.fm * (T.frMain ?? DYN.frMain) * G * (1 - AV) / zr, bloque = entre(0.85, 1.1, hb);
 
     /* -- vitesse */
     const vmax = vign ? T.vmaxVigne : T.vmax, vmaxAr = vign ? T.vmaxArVigne : T.vmaxAr;
     let acc = 0;
     if (this.pedale > 0.01) {
       const r = Math.max(0, this.v) / vmax;
-      acc += this.pedale * T.acc * S.grip * Math.max(0, 1 - r * r);
+      // (roues arrière bloquées, le moteur ne les fait plus tourner ; l'ESP qui rattrape coupe les gaz : coupe)
+      acc += this.pedale * T.acc * S.grip * Math.max(0, 1 - r * r) * (1 - bloque) * (1 - 0.85 * this.coupe);
     } else if (this.pedale < -0.01) {
       const r = Math.max(0, -this.v) / vmaxAr;
       acc += this.pedale * T.accAr * S.grip * Math.max(0, 1 - r * r);
@@ -130,9 +180,10 @@ export class Tracteur {
     if (!garder) res = S.res * (vign ? T.resVigne : 1) * (1 - 0.6 * Math.abs(this.pedale)) + 0.0015 * av0 * av0 + (Math.abs(this.pedale) < 0.05 ? 1.3 : 0);
     if (this.v > vmax) res += 1.2 + (this.v - vmax) * 1.6;      // entrée dans les vignes trop vite
     if (this.v < -vmaxAr) res += 1.5;
-    res += 0.1 * Math.abs(this.aLat);                            // les pneus frottent dans les virages serrés
+    // les pneus frottent dans les virages serrés (lent : la tenue de route, plus bas, donne ce frottement elle-même)
+    res += 0.1 * Math.abs(this.aLat) * (1 - this.wDyn);
     res += this.frein * T.frein * S.grip;
-    res += this.fm * T.frein * 0.28 * S.grip;                    // frein à main : les roues arrière bloquées
+    res += Math.min(1, hb) * (1 - bloque) * mu * zr;             // le frein à main qui ne bloque pas (encore : le car, jamais)
     const vAvant = this.v;
     this.v += acc * dt;
     const dres = res * dt;
@@ -142,55 +193,150 @@ export class Tracteur {
     // la pente : on ralentit en montée, on prend de l'élan en descente (doigt posé, la vitesse est gardée ; arrêté sans
     // pédale, le frein tient)
     if (!garder && (Math.abs(this.v) > 0.4 || Math.abs(this.pedale) > 0.05)) this.v -= 9.81 * 0.8 * this.pente * dt;
-    this.aLong += ((this.v - vAvant) / dt - this.aLong) * lisser(dt, 12);
-    const av = Math.abs(this.v);
+    const vLong = this.v, av = Math.abs(this.v);
 
-    /* -- dérive : le frein à main, ou un gros freinage en plein virage, fait perdre l'adhérence de côté ; l'arrière part.
-       Une fois en travers, on tient la glisse à l'accélérateur (plus longtemps en voiture qu'en tracteur) et on la règle
-       au volant : contre-braquer redresse. Lâchée, l'arrière raccroche en douceur. derive 0..1 : monte vite, retombe
-       lentement ; beta : angle de glisse (positif : le véhicule glisse vers sa gauche) */
-    // (un peu moins sensible, Teddy, 24/11/2026 : un freinage plus fort et plus vite pour partir en travers ; l'accélérateur
-    // tient une glisse déjà lancée, il n'en lance pas une en virage ; l'adhérence revient un peu plus vite)
-    const freinVirage = this.frein > 0.7 && av > 9 && Math.abs(braq) > 0.45 ? (this.frein - 0.7) * 2 : 0;
-    const beta = Math.atan2(this.vT, Math.max(1, av));
-    const tenue = this.pedale > 0.25 && av > 4 && this.derive > 0.3 && Math.abs(beta) > 0.14 ? (0.32 + 0.4 * this.pedale) * T.tenue : 0;
-    // à fond et en butée de volant, bien lancée, une voiture survire : l'arrière se dérobe un peu
-    const survire = this.pedale > 0.9 && Math.abs(braq) > 0.95 && av > 12 ? T.survirage : 0;
-    const cibleD = Math.min(1, this.fm * Math.min(1, av / 3) + freinVirage * 0.6 + tenue + survire);
-    this.derive += (cibleD - this.derive) * lisser(dt, cibleD > this.derive ? 7 : 2.3);
-    const derive = this.derive;
-
-    /* -- direction : angle borné par l'adhérence (au-delà en dérive), volant qui tourne à vitesse finie et revient seul */
-    const lim0 = Math.min(T.braqMax, Math.atan(EMP * T.alat * S.grip / Math.max(0.01, av * av)));
-    const lim = lim0 + (T.braqMax - lim0) * derive;
-    const cible = borne(braq, -1, 1) * lim;
+    /* -- direction : le volant tourne à vitesse finie et revient seul ; son angle est borné par l'adhérence (lim0 : ce qui
+       donne alat, l'accélération de côté que les pneus tiennent sans peine ; la conduite assistée compte dessus). En glisse
+       (enGlisse), le volant compte à partir du contre-braquage qui garde l'angle (les roues avant dans la direction où va
+       l'arrière, le réflexe du conducteur) et va plus loin de part et d'autre (GLISSE_VOLANT) : vers l'intérieur, l'avant
+       tire et la glisse se creuse ; vers l'extérieur, il pousse et redresse ; lâché, l'arrière raccroche en douceur. Le
+       volant tourne alors plus vite (on contre-braque d'un geste). Les roues arrière bloquées (frein à main), la borne
+       s'ouvre aussi : l'arrière ne tient plus, l'avant peut braquer pour le faire partir. */
+    const betaR = Math.atan2(this.vT, Math.max(1, av)); // l'angle de glisse de l'arrière (positif : il part vers la gauche)
+    const enGlisse = entre(0.06, 0.16, Math.abs(betaR)) * entre(VCIN, VDYN, this.v);
+    // à fond et en butée de volant, bien lancé, une voiture survire un peu (Teddy, 24/11/2026 ; CLAUDE.md, la conduite au
+    // doigt) : l'aide laisse les pneus aller jusqu'à leur vraie limite (butee) ; l'arrière, qui pousse, la touche le premier,
+    // et l'ESP le rattrape
+    this.butee += ((this.pedale > 0.9 && Math.abs(braq) > 0.95 && av > 12 ? 1 : 0) - this.butee) * lisser(dt, 3);
+    let lim0 = Math.min(T.braqMax, Math.atan(EMP * T.alat * S.grip / Math.max(0.01, av * av)));
+    if (this.butee > 0.01) lim0 += Math.max(0, Math.min(T.braqMax, Math.atan(EMP * 0.95 * mu * G / Math.max(0.01, av * av))) - lim0) * this.butee;
+    const ouvre = Math.max(enGlisse, bloque * entre(VCIN, VDYN, this.v)); // (roues arrière bloquées : on part en glisse)
+    const cible = borne(betaR * enGlisse + borne(braq, -1, 1) * (lim0 + ouvre * GLISSE_VOLANT), -T.braqMax, T.braqMax);
     const rentre = Math.abs(cible) < Math.abs(this.braq) || cible * this.braq < 0;
-    const vit = (rentre ? 2.4 : 1.35) / (1 + av * 0.07) * (1 + 1.4 * derive); // en dérive, on contre-braque vite
+    const vit = (rentre ? 2.4 : 1.35) / (1 + av * 0.07) * (1 + 3 * enGlisse);
     this.braq += borne(cible - this.braq, -vit * dt, vit * dt);
     this.volant = this.braq * T.volant;
-    let lacetCin = (this.v / EMP) * Math.tan(this.braq) * (1 + 0.55 * derive); // en dérive, l'arrière fait pivoter
-    if (vign && av > 0.5) lacetCin += Math.sin(t * 2.7 + this.pos.z * 0.9) * 0.05 * Math.min(1, av / 3); // les ornières font louvoyer
-    // pas de toupie : au-delà de 45 degrés de glisse, la rotation qui l'aggrave s'éteint (le volant n'y peut plus rien)
-    const exces = Math.abs(beta) - 0.78;
-    if (exces > 0 && lacetCin * beta < 0) lacetCin *= Math.max(0, 1 - exces * 5);
-    this.lacet += (lacetCin - this.lacet) * lisser(dt, 9 - 5 * derive); // en dérive, la rotation a de l'élan
-    if (exces > 0 && this.lacet * beta < 0) this.lacet *= 1 - Math.min(1, exces * 4) * lisser(dt, 8);
-    const dh = this.lacet * dt;
-    this.h = angle(this.h + dh);
-    // la vitesse ne tourne pas avec le véhicule : ce qui reste de côté, les pneus le freinent jusqu'à leur adhérence
-    // (en conduite normale, ils l'effacent entièrement ; en dérive, le véhicule glisse en travers)
-    const cd = Math.cos(dh), sd = Math.sin(dh), vL = this.v * cd + this.vT * sd;
-    this.vT = this.vT * cd - this.v * sd;
-    this.v = vL;
-    const adh = T.alat * S.grip * 1.2 * (1 - 0.8 * derive) * (1 + Math.max(0, exces) * 5) * dt;
-    this.vT -= Math.sign(this.vT) * Math.min(Math.abs(this.vT), adh);
-    // glisser de côté freine (moins quand on accélère dans la glisse : les roues arrière poussent)
-    this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), Math.abs(this.vT) * (0.42 - 0.3 * derive * Math.max(0, this.pedale)) * dt);
-    if (derive > 0.2 && this.pedale > 0 && this.v > 0) this.v += this.pedale * T.acc * 0.3 * derive * dt; // les roues arrière poussent dans la glisse
-    this.glisse = Math.min(1, Math.abs(this.vT) / 3.5);
+
+    /* -- la tenue de route, par pas de PAS : un modèle « bicyclette » (un essieu avant qui braque, un essieu arrière),
+       l'essieu arrière au point de référence du véhicule (pos : c'est autour de lui que le véhicule a toujours tourné, la
+       conduite assistée le suit en poursuite pure). L'état : v (en long), vT (de côté, à l'essieu arrière, positive vers la
+       gauche), lacet. Chaque essieu porte une force de côté d'après son angle de dérive (la courbe du pneu), dans ce qui
+       reste de son adhérence une fois le freinage ou la traction servis (l'ellipse d'adhérence : en long, le pneu porte 15 %
+       de plus ; l'ABS et l'antipatinage gardent 44 % de côté) ; les roues bloquées glissent contre la vitesse de leur
+       contact (muGlisse), aussi de côté : l'arrière part, mais l'inertie en lacet (giration) le fait partir en douceur.
+       Lâché, l'arrière raccroche tout seul ; l'accélérateur tient la glisse (les roues arrière patinent : patin) ;
+       contre-braquer redresse. Loin de leur limite, les pneus ne glissent pas : le véhicule tourne comme avant, autour de
+       pos (wD, plus bas). */
+    const B = T.pneu ?? DYN.pneu, MUG = mu * (T.muGlisse ?? DYN.muGlisse), K2 = ((T.giration ?? DYN.giration) * EMP) ** 2;
+    // (les pneus arrière tiennent un peu plus, et sont un peu plus raides : un léger sous-virage, comme sur la route)
+    const AR = T.arriere ?? DYN.arriere, muR = mu * AR, BR = B * AR;
+    const b = EMP * AV, a = EMP - b, tw = this.d.xAv ?? 0.8; // b : du centre de gravité à l'essieu arrière ; a : à l'avant
+    const capX = 1.15 * mu, fr = this.frein * T.frein * S.grip, partAr = zr / (zf + zr) * (T.freinAr ?? DYN.freinAr);
+    const uF = Math.min(0.9, fr * (1 - partAr) / (capX * zf));
+    const uR = Math.min(0.9, (Math.abs(acc - fr * partAr) + Math.min(1, hb) * (1 - bloque) * mu * zr) / (capX * zr));
+    const latF = Math.sqrt(1 - uF * uF), latR = Math.sqrt(1 - uR * uR);
+    const espK = (T.esp ?? DYN.esp) * this.esp, espMax = 0.6 * mu * zf * tw / K2, pk = PIC / B, patin = this.patin;
+    const wob = vign && av > 0.5 ? Math.sin(t * 2.7 + this.pos.z * 0.9) * 0.05 * Math.min(1, av / 3) : 0; // les ornières font louvoyer
+    const tanB = Math.tan(this.braq), cB = Math.cos(this.braq), sB = Math.sin(this.braq);
+    const n = Math.max(1, Math.ceil(dt / PAS - 1e-6)), h = dt / n, kLacet = lisser(h, 9), kRef = lisser(h, 8), adh = T.alat * S.grip * 1.2 * h;
+    let fxMoy = 0, coupe = 0;
+    // (une glisse en cours, les roues arrière bloquées ou qui patinent : la tenue de route garde la main, plus bas)
+    const lache = Math.max(bloque, this.patin, enGlisse);
+    for (let i = 0; i < n; i++) {
+      const vx = this.v, vT = this.vT, r = this.lacet;
+      // la tenue de route ne prend la main que près de la limite des pneus (ce que chaque essieu doit tenir de côté, dans ce
+      // qui lui reste d'adhérence : de 72 à 92 %), roues bloquées, qui patinent, ou en glisse ; loin d'elle, un pneu ne
+      // glisse pas (l'adhérence), le véhicule suit ses roues : la conduite d'avant, exacte (la conduite assistée, les bancs,
+      // la main du joueur s'y fient). Et seulement lancé.
+      const ay = Math.abs(vx * r), uY = Math.max(ay * (1 - AV) / (muR * zr * latR), ay * AV / (mu * zf * latF));
+      const wD = entre(VCIN, VDYN, vx) * Math.max(entre(0.72, 0.92, uY), lache);
+      this.wDyn = wD;
+      // la conduite d'avant (lente, en marche arrière) : le lacet suit le braquage, en douceur ; le véhicule tourne, sa
+      // vitesse non : ce qui reste de côté, les pneus l'effacent jusqu'à leur adhérence ; glisser de côté freine, les roues
+      // bloquées aussi
+      let kx = vx, kT = vT, kr = r, fxK = 0;
+      if (wD < 1) {
+        kr = r + ((vx / EMP) * tanB + wob - r) * kLacet;
+        const d = kr * h; kT = vT - vx * d; kx = vx + vT * d;
+        kT -= Math.sign(kT) * Math.min(Math.abs(kT), adh);
+        fxK = -Math.sign(kx) * Math.min(Math.abs(kx) / h, Math.abs(kT) * 0.42 + bloque * MUG * zr);
+        kx += fxK * h;
+        if (wD === 0) this.rRef = kr; // (ce que l'ESP attend, prêt quand la tenue de route prend la main)
+      }
+      let dx = vx, dT = vT, dr = r, fxD = 0;
+      if (wD > 0) {
+        const vxa = Math.max(vx, 0.5), vyC = vT + b * r;
+        // les angles de dérive : l'avant, entre ses roues et la vitesse de son essieu ; l'arrière, entre l'axe et la sienne
+        const aF = this.braq - Math.atan2(vT + EMP * r, vxa), aR = -Math.atan2(vT, vxa);
+        const Ff = mu * zf * pneu(aF, B) * latF;
+        let Fr = muR * zr * pneu(aR, BR) * latR * (1 - bloque), Fxr = 0;
+        // les roues arrière qui patinent (patin, plus bas) : leur force est celle d'un pneu qui glisse, contre la vitesse de
+        // glissement de son contact (de côté vT, en long ce dont elles tournent plus vite que le sol) ; le moteur s'y
+        // équilibre : elle sert d'abord à pousser, ce qui reste tient de côté. L'accélérateur tient la glisse.
+        if (patin > 0) {
+          const u = Math.min(0.9, Math.max(0, acc) / (MUG * zr)), dl = Math.max(1.5, Math.abs(vT) * u / Math.sqrt(1 - u * u));
+          Fr += (-MUG * zr * vT / Math.hypot(dl, vT) * (1 - bloque) - Fr) * patin;
+        }
+        if (bloque > 0) { const k = bloque * MUG * zr / Math.max(0.3, Math.hypot(vx, vT)); Fr -= k * vT; Fxr = -k * vx; }
+        const FyB = Ff * cB, FxB = -Ff * sB;
+        let M = (a * FyB - b * Fr) / K2, fesp = 0;
+        // l'ESP : quand le véhicule tourne plus que ne le veut le volant (survirage), il freine la roue avant de
+        // l'extérieur : un couple qui le redresse, un peu de vitesse perdue, et il coupe les gaz (coupe, à l'image d'après) ;
+        // coupé par le frein à main (plus bas). Un gros freinage en virage fait rentrer l'arrière un peu, sans plus.
+        if (espK > 0) {
+          // (la rotation attendue suit le volant avec le temps de réponse du véhicule, rRef : quand on redresse le volant en
+          // sortie de virage, le véhicule qui tourne encore n'est pas en survirage)
+          const rMax = 0.85 * mu * G / vxa;
+          this.rRef += (borne(vxa * tanB / EMP, -rMax, rMax) - this.rRef) * kRef;
+          const e = r - this.rRef, bE = Math.atan2(vT, vxa);
+          // (le lacet en trop, et l'arrière qui part : son angle de glisse près du pic de ses pneus ; en deçà, c'est un
+          // virage, pas une glisse)
+          let m = e * r > 0 ? Math.max(0, Math.abs(e) - 0.03) * 20 * Math.sign(e) : 0;
+          m -= Math.sign(bE) * Math.max(0, Math.abs(bE) - 0.75 * pk) * 25;
+          m = borne(m, -espMax, espMax) * espK; M -= m; fesp = Math.abs(m) * K2 / tw * (1 - uF);
+          coupe = Math.max(coupe, Math.abs(m) / espMax);
+        }
+        // pas de tête-à-queue (Teddy, 24/11/2026 ; gardé, mais sans couperet : l'ancien éteignait net la rotation à 45
+        // degrés) : au-delà de 40 degrés de glisse de l'arrière, un couple le ramène, de plus en plus fort jusqu'à 80, et la
+        // rotation qui l'aggrave s'amortit (le conducteur qui rattrape). Frein à main tenu jusqu'à l'arrêt, volant braqué,
+        // le véhicule a tourné de 60 degrés (lancé à 8 m/s) à 100 (15 et 20 m/s) ; jamais il ne repart en arrière.
+        const bR = Math.atan2(vT, vxa), ex = entre(0.7, 1.4, Math.abs(bR));
+        if (ex > 0) { M += Math.sign(bR) * ex * 6; if (r * bR < 0) M -= r * ex * 8; }
+        fxD = FxB + Fxr - fesp * Math.sign(vx);
+        dr = r + M * h;
+        dx = vx + (fxD + r * vyC) * h;
+        dT = vyC + (FyB + Fr - r * vx) * h - b * dr;
+      }
+      this.v = kx + (dx - kx) * wD; this.vT = kT + (dT - kT) * wD; this.lacet = kr + (dr - kr) * wD;
+      fxMoy += (fxK + (fxD - fxK) * wD) / n;
+      this.h = angle(this.h + (this.lacet + wob * wD) * h);
+      const sx = Math.sin(this.h), sz = Math.cos(this.h);
+      this.pos.x += (sx * this.v + sz * this.vT) * h; this.pos.z += (sz * this.v - sx * this.vT) * h;
+    }
+    this.aLong += ((vLong - vAvant) / dt + fxMoy - this.aLong) * lisser(dt, 12);
+    this.coupe += (coupe - this.coupe) * lisser(dt, coupe > this.coupe ? 20 : 4);
     this.aLat = this.v * this.lacet;
+    // ce qui glisse (les traces, la fumée, le crissement : glisse 0..1) : un pneu au-delà de son pic d'adhérence, les roues
+    // bloquées (en m/s, 3,5 pour tout) ; lent, ce qui reste de côté
+    {
+      const wD = this.wDyn, vxa = Math.max(this.v, 0.5), vF = this.vT + EMP * this.lacet;
+      const aF = this.braq - Math.atan2(vF, vxa), aR = -Math.atan2(this.vT, vxa);
+      const dyn = Math.max(Math.abs(this.vT) * entre(0.8, 1.6, Math.abs(aR) / pk) * (1 - bloque), Math.abs(vF) * entre(0.8, 1.6, Math.abs(aF) / pk));
+      this.glisse = Math.min(1, Math.max(dyn * wD + Math.abs(this.vT) * (1 - wD), Math.hypot(this.v, this.vT) * bloque) / 3.5);
+      this.derive = enGlisse;
+    }
+    // les roues arrière s'emballent (patin 0..1) quand l'arrière glisse au-delà du pic de ses pneus avec du moteur, sans
+    // antipatinage (l'ESP coupé) ; lancées, elles continuent tant qu'on garde l'accélérateur (un pneu qui glisse accroche
+    // moins qu'un pneu qui roule) : elles raccrochent quand on lève le pied ou que l'arrière revient dans l'axe
+    {
+      const aR = Math.abs(Math.atan2(this.vT, Math.max(0.5, this.v)));
+      const veut = this.esp < 1 && this.pedale > 0.3 && this.v > VCIN ? (aR > pk ? 1 : aR < 0.4 * pk ? 0 : this.patin > 0.5 ? 1 : 0) : 0;
+      this.patin += (veut - this.patin) * lisser(dt, veut > this.patin ? 10 : this.pedale > 0.3 ? 2 : 6);
+    }
+    // l'ESP se coupe quand on tire le frein à main (on part en glisse exprès) ; il revient une fois la glisse finie
+    if (this.fm > 0.05) this.esp = 0;
+    else if (Math.abs(Math.atan2(this.vT, Math.max(1, Math.abs(this.v)))) < 0.07) this.esp = Math.min(1, this.esp + dt * 1.5);
     let fx = Math.sin(this.h), fz = Math.cos(this.h);
-    this.pos.x += (fx * this.v + fz * this.vT) * dt; this.pos.z += (fz * this.v - fx * this.vT) * dt;
 
     /* -- deux cercles (avant, arrière) contre le décor, les voitures et l'autre véhicule du domaine */
     const touche = this.heurter(col, voitures);
