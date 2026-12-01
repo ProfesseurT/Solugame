@@ -2,7 +2,7 @@
 // d'une image pendant l'accueil (rendu synchronisé), puis une résolution qui s'adapte en continu.
 // ?qualite=faible|moyen|haut force un palier (essais).
 import * as THREE from 'three';
-import { UNI, BRUIT, CAILLOUX } from './modeles.js';
+import { UNI, BRUIT, CAILLOUX, niveauRelief } from './modeles.js';
 import { SOLEIL } from './monde.js';
 
 export const QUALITES = {
@@ -38,6 +38,8 @@ export class Paliers {
     this.q = q;
     const { renderer, scene, monde, tactile } = this.c, S = monde.soleil, sm = renderer.shadowMap;
     const avant = sm.enabled ? sm.type : -1;
+    // (le niveau des effets du décor, modeles.js : il ne change qu'avec le type d'ombre, qui recompile déjà tout)
+    niveauRelief(q.nom === 'faible' ? 0 : tactile ? 1 : 2);
     sm.enabled = !!q.ombres;
     // ombres douces à 16 lectures sur ordinateur seulement ; sur téléphone, « haut » garde le filtre à 4 lectures du
     // palier moyen : moins de calcul par pixel, et pas de recompilation de tous les shaders quand la sonde monte d'un palier
@@ -57,7 +59,7 @@ export class Paliers {
       this.compiler();
     }
     scene.fog.near = q.brume[0]; scene.fog.far = q.brume[1];
-    UNI.uLoin.value = q.loin;
+    UNI.uLoin.value = q.loin; UNI.uFin.value = ORDRE_Q.indexOf(q.nom); // (modeles.js : le relief simulé le plus fin, pas au palier faible)
     // filtrage anisotrope du bruit des matières (sol vu de biais) : jusqu'à 4 lectures de plus par texture, réservé aux appareils puissants
     for (const t of [BRUIT, CAILLOUX]) if (t.anisotropy !== q.aniso) { t.anisotropy = q.aniso; t.needsUpdate = true; }
     monde.regler(q);
