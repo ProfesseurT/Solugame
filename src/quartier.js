@@ -22,7 +22,7 @@ import { Atelier, figer, voiture, camion } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
-import { CAR, autocar, placeVantaux, DESSINS_CAR, LIGNES, BLEU_CAR, OCRE_CAR, cheminLigne, LigneCar, SERVICE_CAR, enService, prochaineRotation, porteDehors } from './autocar.js';
+import { CAR, autocar, placeVantaux, DESSINS_CAR, LIGNES, BLEU_CAR, OCRE_CAR, cheminLigne, virage, LigneCar, SERVICE_CAR, enService, prochaineRotation, porteDehors } from './autocar.js';
 
 /* ---------------------------------------------------------------- le plan
    Unités en mètres, nord = -z. La rue : son axe z = rz, de xa (la fin du raccord) à xb (la placette), 6 m de chaussée ;
@@ -1219,9 +1219,17 @@ function cheminCar() {
   D.push({ nom: 'departementaleAller', pts: aller, y: yD, v: vD, sens: -1 });
   // (le virage à droite : un quart de cercle de 7,5 m de rayon, serré, qui passe derrière le panneau de l'embranchement)
   const montee = [[x0 + 9.2, 8.3], [x0 + 5.6, 7.7], [x0 + 3.2, 5.9], [x0 + 1.9, 3.4], [x0 + 1.5, 0.2], [x0 + 1.55, -4]];
-  for (let i = 14; i <= IJ - 10; i += 4) montee.push(surRoute(i, 1));
+  // (le virage à droite dans la rue : un arc de 9 m de rayon entre la file de la route du château et celle du raccord, qui
+  // finit là où il touche le raccord ; Teddy, 01/12/2026 : « moins de saccades » : les points posés de part et d'autre du
+  // coin tournaient à 2,2 m, d'un coup, au bord du talus)
+  const dirRoute = i => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1; return [(R.x[b] - R.x[a]) / l, (R.z[b] - R.z[a]) / l]; };
+  const dirRue = i => { const n = RACCORD.length, q = RACCORD[Math.min(n - 1, i + 1)], o = RACCORD[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [(q[0] - o[0]) / l, (q[1] - o[1]) / l]; };
+  let vr = null;
+  for (let k = 2; k < RACCORD.length - 1; k++) { const Bk = surRue(k, 1.6), V = virage(surRoute(IJ - 6, 1), dirRoute(IJ - 6), Bk, dirRue(k), 9); const e = Math.hypot(V.E[0] - Bk[0], V.E[1] - Bk[1]); if (!vr || e < vr.e) vr = { e, k, V }; }
+  const aR = dirRoute(IJ - 6);
+  for (let i = 14; i <= IJ; i += 4) { const p = surRoute(i, 1); if ((vr.V.S[0] - p[0]) * aR[0] + (vr.V.S[1] - p[1]) * aR[1] > 3) montee.push(p); }
   D.push({ nom: 'routeMontee', pts: montee, y: yR, v: 9 });
-  const rueA = []; for (let i = 5; i < RACCORD.length; i += 3) rueA.push(surRue(i, 1.6));
+  const rueA = [...vr.V.pts]; for (let i = vr.k + 3; i < RACCORD.length; i += 3) rueA.push(surRue(i, 1.6));
   rueA.push([Q.xa + 6, zE], [xE - 14, zE]);
   D.push({ nom: 'rueAller', pts: rueA, y: yR, v: 7.2 });
   // (il s'arrête au quai B un peu après son milieu, la porte devant l'abri ; au départ, il déboîte (l'arrière passe un

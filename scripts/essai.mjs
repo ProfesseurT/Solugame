@@ -103,6 +103,10 @@
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
 //             les passagers s'enfuient, on en aplatit un), voler le car garé de la ligne 18 ; la nuit ; au bourg, il attend
 //             derrière le tracteur arrêté devant l'épicerie, le joueur qui en descend ; le coût ; des captures
+//   carfluide les cars sans saccades : un car suivi image par image sur toute sa boucle (cap, tangage, roulis, vitesse,
+//             secousse, volant : leurs à-coups, par morceau du chemin), les horaires qui tiennent, l'îlot de la gare jamais
+//             touché, ce que coûte le car ; le van arrêté dans sa voie : l'arrêt en douceur, le dépassement ; captures de
+//             trois virages (la montée, la rue des Varennes, la sortie de la gare) ; traces.json (image par image)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -5558,7 +5562,8 @@ if (scenario === 'quartier') {
       while (n++ < 60 * 200) { CL.step(1); c = Q.cars.find(k => k.rot === 7 * 24 + 10 && k.etat === 'depart'); if (c && c.s > c.C.zones[0].i - 25) break; }
       const Zo = c.C.zones[0];
       let klaxon = false, vMax = 0, avant = -1e9;
-      for (let k = 0; k < 60 * 25; k++) { CL.step(1); if (c.klaxon) klaxon = true; if (k > 60 * 8) vMax = Math.max(vMax, c.v); avant = Math.max(avant, c.x + c.ax * 6); }
+      // (arrêté au bout de 13 s : à 25 m du bord, il freine en douceur, 0,8 m/s², et finit sans à-coup ; carfluide)
+      for (let k = 0; k < 60 * 25; k++) { CL.step(1); if (c.klaxon) klaxon = true; if (k > 60 * 13) vMax = Math.max(vMax, c.v); avant = Math.max(avant, c.x + c.ax * 6); }
       log.push([`le van arrêté en travers de la placette : le car de la ligne 12 (vers le tunnel) l'attend à son bord (son avant en x = ${avant.toFixed(1)}, le bord en ${(P.x - P.r).toFixed(1)} ; ${c.zoneAttente ? 'il attend' : c.etat}), sans klaxonner (${klaxon})`, c.zoneAttente && avant < P.x - P.r + 0.5 && vMax < 0.3 && !klaxon]);
       CL.teleporter(P.x - 30, L.Q.rz - 1.6, -Math.PI / 2); CL.step(10); // (le van s'en va, sur l'autre file)
       const s0 = c.s;
@@ -6160,6 +6165,156 @@ if (scenario === 'car') {
     return [a, np, b];
   });
   console.log(`au quai B, le car, son conducteur et ses ${mesures[1]} passagers de près : ${mesures[0]}\nau quai B, sans car : ${mesures[2]}`);
+}
+
+if (scenario === 'carfluide') {
+  // Le car qui roule sans saccades (Teddy, 01/12/2026 : « tu améliores les parcours des bus, moins de saccades. ») : un car
+  // de la ligne 12 suivi image par image sur toute sa boucle (la départementale, le bourg, la route du château, la rue, la
+  // gare et le quai B ; la rue vers l'est, la placette, la route de la Garenne et son tunnel, le cédez-le-passage, la
+  // départementale), comme la caméra le voit : sa position, son cap, son tangage, son roulis (le groupe et la caisse), sa
+  // vitesse, son accélération, son volant. On cherche les à-coups : le changement de la vitesse de lacet d'une image à
+  // l'autre, celui du tangage et du roulis, la secousse (la dérivée de l'accélération), les arrêts et redémarrages hors de
+  // ses arrêts (quai, cédez-le-passage, la placette occupée). Puis, devant lui sur la départementale, le van du domaine
+  // arrêté dans sa voie : il freine en douceur, s'arrête derrière, le double (le changement de voie, sans coup de volant).
+  // Captures : le car dans le virage de la montée et à la sortie de la gare, quatre images de suite.
+  // (les champs d'une image : s, v, a, x, y, z, cap, tangage, caisse (tangage, roulis, hauteur), décalage, roues, volant,
+  // état, dépassement, tête du conducteur)
+  await ev(() => {
+    const ETATS = { absent: 0, route: 1, quai: 2, depart: 3 };
+    window.TF = {
+      // le car c suivi (la caméra à côté de lui, de biais : il ne disparaît pas, son conducteur est animé) ; jusqu'à ce
+      // qu'il ait disparu, ou n images ; fin(c) : s'arrêter avant
+      suivre(c, n, fin = () => false) {
+        const L = [], M = c.m;
+        TF.evts = []; let e0 = c.etat;
+        for (let k = 0; k < n && c.etat !== 'absent' && !fin(c); k++) {
+          if (c.etat !== e0) { TF.evts.push([c.etat, CL.jeu.minutes]); e0 = c.etat; }
+          const fx = Math.sin(c.h), fz = Math.cos(c.h);
+          CL.photo(c.x + fz * 14 - fx * 6, c.y + 6, c.z - fx * 14 - fz * 6, c.x, c.y + 1.5, c.z);
+          CL.step(1);
+          if (c.etat === 'absent') break;
+          const g = M.groupe, ca = M.caisse, co = c.conducteur;
+          const o = c.obst, quoi = !o ? 0 : o.demiCar ? 1 : o.velo ? 2 : o.veh && o.veh !== o ? 3 : o.zVoie !== undefined ? 4 : 5;
+          L.push([c.s, c.v, c.a, g.position.x, g.position.y, g.position.z, g.rotation.y, g.rotation.x, ca.rotation.x, ca.rotation.z, ca.position.y, c.dec, M.pivots[0].rotation.y, M.volant.rotation.y, ETATS[c.etat], c.dep, co && co.anim ? co.anim.ry : 0, c.libre ?? 0, quoi, o ? o.x : 0, o ? o.z : 0]);
+        }
+        return L;
+      },
+    };
+  });
+  // les mesures d'une trace : par morceau du chemin, et en tout
+  const analyser = (T, C, titre) => {
+    const dt = 1 / 60, n = T.length, ang = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const mo = Object.entries(C.morceaux), nomDe = s => (mo.find(([, [a, b]]) => s >= a - 0.5 && s <= b + 0.5) || ['?'])[0];
+    const S = {}, tout = { n: 0, dw: 0, dp: 0, dr: 0, j: 0, aMin: 0, aMax: 0, acc: 0, dv: 0, arrets: [], ou: {} };
+    const pire = (o, k, val, s) => { if (val > o[k]) { o[k] = val; o.ou[k] = s.toFixed(0); } };
+    let enMarche = false;
+    for (let k = 3; k < n; k++) {
+      const [s, v, , x, y, z, h, px, cx, cz] = T[k], P = T[k - 1], Q2 = T[k - 2], R3 = T[k - 3];
+      const nom = nomDe(s), o = S[nom] || (S[nom] = { n: 0, dw: 0, dp: 0, dr: 0, j: 0, aMin: 0, aMax: 0, acc: 0, dv: 0, ou: {} });
+      // (la vitesse de lacet, de tangage, de roulis, d'une image à l'autre ; leur changement en une image, en rad/s)
+      const w = ang(h - P[6]) / dt, w1 = ang(P[6] - Q2[6]) / dt;
+      const pt = (px + cx - P[7] - P[8]) / dt, pt1 = (P[7] + P[8] - Q2[7] - Q2[8]) / dt, rl = (cz - P[9]) / dt, rl1 = (P[9] - Q2[9]) / dt;
+      // (la secousse, d'après l'abscisse : trois différences ; l'accélération vue, d'après la position du groupe : deux)
+      const v0 = (s - P[0]) / dt, v1 = (P[0] - Q2[0]) / dt, v2 = (Q2[0] - R3[0]) / dt, a0 = (v0 - v1) / dt, a1 = (v1 - v2) / dt, j = (a0 - a1) / dt;
+      const ax = (x - 2 * P[3] + Q2[3]) / dt / dt, az = (z - 2 * P[5] + Q2[5]) / dt / dt, acc = Math.hypot(ax, az);
+      for (const q of [o, tout]) {
+        q.n++;
+        pire(q, 'dw', Math.abs(w - w1), s); pire(q, 'dp', Math.abs(pt - pt1), s); pire(q, 'dr', Math.abs(rl - rl1), s); pire(q, 'j', Math.abs(j), s); pire(q, 'acc', acc, s);
+        pire(q, 'dv', Math.abs(T[k][13] - P[13]) / dt > 0 ? Math.abs((T[k][13] - P[13]) - (P[13] - Q2[13])) / dt : 0, s);
+        q.aMin = Math.min(q.aMin, a0); q.aMax = Math.max(q.aMax, a0);
+      }
+      // (un arrêt : plus de 1,5 m/s, puis moins de 0,15 ; où, dans quel état)
+      if (v > 1.5) enMarche = true;
+      if (enMarche && v < 0.15) { enMarche = false; tout.arrets.push({ s: +s.toFixed(1), nom, etat: T[k][14], quoi: ['', 'un car', 'un cycliste', 'un véhicule du joueur', 'une voiture', 'un piéton'][T[k][18]], libre: T[k][17], ox: T[k][19], oz: T[k][20] }); }
+    }
+    console.log(`\n${titre} : ${n} images (${(n / 60).toFixed(0)} s), de s = ${T[0][0].toFixed(0)} à ${T[n - 1][0].toFixed(0)}`);
+    console.log('  morceau              images  dlacet  dtangage  droulis  secousse  a min  a max  acc vue  dvolant   (dlacet, dtangage, droulis : rad/s en une image ; secousse : m/s³ ; acc vue : m/s²)');
+    if (C.tt) console.log('  temps (prévu, mis) : ' + Object.entries(S).map(([nom, o]) => `${nom} ${C.tt[nom].toFixed(0)} s, ${(o.n / 60).toFixed(0)} s`).join(' ; '));
+    for (const [nom, o] of [...Object.entries(S), ['TOUT', tout]]) console.log(`  ${nom.padEnd(20)} ${String(o.n).padStart(6)}  ${o.dw.toFixed(3).padStart(6)}  ${o.dp.toFixed(3).padStart(8)}  ${o.dr.toFixed(3).padStart(7)}  ${o.j.toFixed(1).padStart(8)}  ${o.aMin.toFixed(2).padStart(5)}  ${o.aMax.toFixed(2).padStart(5)}  ${o.acc.toFixed(2).padStart(7)}  ${o.dv.toFixed(2).padStart(7)}   (s : ${o.ou.dw}, ${o.ou.dp}, ${o.ou.dr}, ${o.ou.j}, ${o.ou.acc})`);
+    console.log('  arrêts : ' + tout.arrets.map(a => `${a.nom} s ${a.s} (${['absent', 'route', 'quai', 'départ'][a.etat]}${a.quoi ? ', derrière ' + a.quoi + ' en ' + a.ox.toFixed(1) + ', ' + a.oz.toFixed(1) + ', écart ' + a.libre.toFixed(1) : ''})`).join(' ; '));
+    return tout;
+  };
+  // 1. la boucle entière : la rotation de 10 h 22 un mardi, le car 0 apparu au bout est de la départementale
+  const boucle = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier;
+    CL.jouer(); CL.step(60);
+    const c = Q.cars[0], C = c.C, debut = 10 * 60 + 17 - C.TT[C.iQuai] / 2;
+    J.minutes = debut + 0.3; CL.step(2);
+    let n = 0; while (c.rot !== 10 && n++ < 600) CL.step(1);
+    // (ce que coûte le car : son update, image par image)
+    let tU = 0, nU = 0; const u0 = c.update; c.update = function (...a) { const t = performance.now(), r = u0.apply(this, a); tU += performance.now() - t; nU++; return r; };
+    const m0 = J.minutes, T = TF.suivre(c, 60 * 600);
+    delete c.update; TF.cout = tU / Math.max(1, nU);
+    CL.photo();
+    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L, tQuai: C.TT[C.iQuai], tL: C.TT[C.L], tt: Object.fromEntries(Object.entries(C.morceaux).map(([k, [a, b]]) => [k, C.TT[b] - C.TT[Math.max(0, a - 1)]])) }, rot: c.rot, pourquoi: c.pourquoi, m0, H: c.H, evts: TF.evts, fin: J.minutes, cout: TF.cout };
+  });
+  const tout = analyser(boucle.T, boucle.C, `la boucle de ${boucle.rot % 24} h 22 (fin : ${boucle.pourquoi})`);
+  ok(boucle.T.length > 60 * 60 && boucle.pourquoi === 'au bout', `le car fait toute sa boucle, jusqu'au bout est (${boucle.T.length} images, ${boucle.pourquoi})`);
+  // (les horaires tiennent : le temps prévu du chemin, TT, est celui qu'il met ; au quai avant h 22, au bout avant la fin
+  // de sa rotation)
+  { const hm = m => `${Math.floor(m / 60) % 24} h ${String(Math.floor(m % 60)).padStart(2, '0')}`, B = boucle, arr = (B.evts.find(e => e[0] === 'quai') || [0, 0])[1], dep = (B.evts.find(e => e[0] === 'depart') || [0, 0])[1];
+    ok(arr > B.H.arr - 3 && arr < B.H.dep - 1 && dep >= B.H.dep && dep < B.H.dep + 3 && B.fin < B.H.fin + 4, `les horaires tiennent : apparu à ${hm(B.m0)}, au quai à ${hm(arr)} (prévu ${hm(B.H.arr)}), parti à ${hm(dep)} (h 22), au bout à ${hm(B.fin)} (prévu ${hm(B.H.fin)}) ; le chemin prévu en ${B.C.tQuai.toFixed(0)} s jusqu'au quai, ${B.C.tL.toFixed(0)} s en tout`); }
+  const imprevus = tout.arrets.filter(a => !(a.etat === 2 || Math.abs(a.s - boucle.C.iCede) < 3));
+  ok(imprevus.length === 0, `aucun arrêt hors du quai et du cédez-le-passage (${imprevus.map(a => a.nom + ' s ' + a.s).join(', ') || 'aucun'})`);
+  ok(tout.dw < 0.06, `le cap tourne sans à-coup : la vitesse de lacet change d'au plus ${tout.dw.toFixed(3)} rad/s d'une image à l'autre (moins de 0,06)`);
+  ok(tout.dp < 0.06 && tout.dr < 0.06, `le tangage et le roulis sans à-coup (${tout.dp.toFixed(3)} et ${tout.dr.toFixed(3)} rad/s d'une image à l'autre, moins de 0,06)`);
+  ok(tout.j < 4.5, `la secousse reste douce : ${tout.j.toFixed(1)} m/s³ au plus (moins de 4,5)`);
+  ok(tout.aMin > -2.2, `pas de coup de frein : ${tout.aMin.toFixed(2)} m/s² au plus fort (moins de 2,2)`);
+  ok(tout.acc < 3.5, `l'accélération vue de la caisse (virages compris) : ${tout.acc.toFixed(2)} m/s² au plus (moins de 3,5 : pas de coup d'un point du chemin à l'autre)`);
+  console.log(`ce que coûte le car qui roule (update) : ${boucle.cout.toFixed(4)} ms par image en moyenne`);
+  // (dans la gare, sa caisse ne passe jamais sur l'îlot planté, entre la voie des quais et la rue : x de -122 à -90, z de
+  // -135,5 à -130,5 ; le tour de la caisse tous les 50 cm, au plus profond)
+  { let pire = 0, ou = '';
+    for (const r of boucle.T) {
+      const [, , , x, , z, h] = r; if (x < -135 || x > -78 || z < -155 || z > -118) continue;
+      const sx = Math.sin(h), cz = Math.cos(h);
+      for (let lo = -6; lo <= 6.05; lo += 0.5) for (const la of [-1.275, 1.275]) {
+        const px = x + sx * lo + cz * la, pz = z + cz * lo - sx * la;
+        if (px > -122 && px < -90 && pz > -135.5 && pz < -130.5) { const d = Math.min(px + 122, -90 - px, pz + 135.5, -130.5 - pz); if (d > pire) { pire = d; ou = `${px.toFixed(1)}, ${pz.toFixed(1)}`; } }
+      }
+    }
+    ok(pire < 0.3, `dans la gare, la caisse ne monte pas sur l'îlot planté (${pire.toFixed(2)} m au plus profond${ou ? ', en ' + ou : ''})`); }
+  ok(tout.dv < 1.5, `le volant tourne sans à-coup (sa vitesse change d'au plus ${tout.dv.toFixed(2)} rad/s d'une image à l'autre)`);
+  // 2. le van du domaine laissé dans sa voie sur la départementale (x = 250, vers l'ouest), le joueur loin : le car de la
+  // rotation suivante freine en douceur, s'arrête derrière, attend, le double quand la voie d'en face est libre, se rabat
+  const double = await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, log = [];
+    CL.remonter('van'); CL.teleporter(250, 8.3, -Math.PI / 2); CL.step(30); CL.agir(); CL.finirGeste(); CL.step(10);
+    CL.teleporter(-99, -55, 0); CL.step(10);
+    const van = CL.vehicule('van'), c = Q.cars[0], C = c.C, A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
+    J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
+    let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
+    // (la place du van dans le repère du car : ses quatre coins, l'écart de côté au plus près)
+    const E = van.m.dims.emprise[0], vh = van.p.h, vc = Math.cos(vh), vs = Math.sin(vh), coins = [[E[0], E[2]], [E[1], E[2]], [E[0], E[3]], [E[1], E[3]]].map(([x, z]) => [van.p.pos.x + x * vc + z * vs, van.p.pos.z - x * vs + z * vc]);
+    let pres = 9, arretDerriere = 1e9, arrets = 0, enMarche = false, vuDep = false;
+    const T = TF.suivre(c, 60 * 240, k => {
+      for (const [x, z] of coins) { const ex = x - k.x, ez = z - k.z, lo = ex * k.ax + ez * k.az, la = ex * k.az - ez * k.ax; if (Math.abs(lo) < 6.05) pres = Math.min(pres, Math.abs(la) - 1.275); else if (lo > 0 && Math.abs(la) < 1.275) arretDerriere = Math.min(arretDerriere, lo - 6.05); }
+      if (k.v > 1.5) enMarche = true; if (enMarche && k.v < 0.15) { enMarche = false; arrets++; }
+      if (k.dep === 2) vuDep = true;
+      return vuDep && k.dep === 0 && k.x < van.p.pos.x - 40;
+    });
+    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L }, pres, arretDerriere, arrets, vuDep, x: c.x, rot: c.rot, A0 };
+  });
+  const td = analyser(double.T, double.C, `le car de ${double.A0 % 24} h 22 derrière le van arrêté dans sa voie`);
+  { const { writeFileSync } = await import('node:fs'); writeFileSync(join(sortie, 'traces.json'), JSON.stringify({ boucle: boucle.T, double: double.T })); console.log('traces image par image : ' + join('essais', dossier, 'traces.json')); }
+  ok(double.vuDep && double.x < 210, `il double le van arrêté dans sa voie et se rabat (${double.vuDep}, à x = ${double.x.toFixed(0)})`);
+  ok(double.arrets <= 1 && td.aMin > -1.6 && td.j < 4.5, `il s'arrête une fois derrière lui (${double.arrets}), en douceur (${td.aMin.toFixed(2)} m/s² au plus fort, secousse ${td.j.toFixed(1)} m/s³), à ${double.arretDerriere.toFixed(1)} m de son pare-chocs`);
+  ok(td.dw < 0.06 && double.pres > 0.5, `en le doublant, le cap tourne sans à-coup (${td.dw.toFixed(3)} rad/s d'une image à l'autre), à ${double.pres.toFixed(2)} m du van au plus près`);
+  // 3. captures : le virage de la montée, le virage dans la rue des Varennes, la sortie de la gare (quatre images de suite,
+  // d'une même place)
+  await ev(() => { CL.remonter('van'); CL.teleporter(-99, -50, 0); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(10); });
+  for (const [nom, s0, pas, cam] of [['montee', 610, 8, [-150, 20, 24, -174, 0, 2]], ['rue', 736, 8, [-148, 20, -96, -168, 0, -116]], ['gare', 876, 8, [-102, 22, -112, -122, 0, -133]]]) {
+    for (let k = 0; k < 4; k++) {
+      const pret = await ev((s, cam) => {
+        const c = CL.quartier.cars[0];
+        for (let n = 0; n < 60 * 300 && c.etat !== 'absent' && c.s < s; n++) CL.step(1);
+        CL.photo(...cam); CL.step(1);
+        return c.etat !== 'absent' && c.s >= s;
+      }, s0 + k * pas, cam);
+      if (pret) await capture(`carfluide-${nom}-${k + 1}`);
+    }
+  }
+  await ev(() => CL.photo());
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
