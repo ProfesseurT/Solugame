@@ -339,9 +339,28 @@ export function porteDehors(x, z, h, out = { x: 0, z: 0 }) {
    permise (m/s, ou une fonction de x, z), sens : sur la départementale, +1 vers l'est, -1 vers l'ouest (on y double un
    cycliste ; la conduite assistée du joueur lui cède le passage), quai : [x, z] (l'arrêt), cede : vrai (le dernier point :
    on y cède le passage) }]. Lissé (Catmull-Rom), un point par mètre ; rend X, Z, Y, V (la vitesse permise d'après la
-   courbure), SENS, BR (l'angle des roues avant : la courbure), CLI (les clignotants : 1 à gauche, -1 à droite, dans les
-   35 m avant un virage franc), TT (le temps prévu depuis le départ, en secondes : les horaires), n, L, iQuai, iCede, et
-   morceaux : { nom: [début, fin] }. */
+   courbure), VB (la vitesse permise en anticipant : on freine en douceur avant un virage), SENS, CLI (les clignotants : 1
+   à gauche, -1 à droite, dans les 35 m avant un virage franc), TT (le temps prévu depuis le départ, en secondes : les
+   horaires), n, L, iQuai, iCede, et morceaux : { nom: [début, fin] } ; point(s, o) : le point du chemin à l'abscisse s
+   (o.x, o.y, o.z, la tangente o.tx, o.tz), continu, sa tangente aussi.
+   Sans saccades (Teddy, 01/12/2026 : « tu améliores les parcours des bus, moins de saccades. ») : entre deux points, le
+   chemin est une courbe (Hermite, les tangentes du point d'avant et d'après), pas un segment ; le cap, pris d'un point
+   entier à l'autre, sautait à chaque mètre (dans un virage de 7,5 m, 7,6 degrés d'un coup, trois fois par seconde). Le sol
+   est lissé sur quelques mètres (les ressorts : une marche de 1 cm d'un triangle du terrain à l'autre ne secoue pas 12 m de
+   car). */
+// Un virage de rayon R (le milieu du car) entre deux droites : celle d'où l'on vient, par A, de direction a (unitaire),
+// celle où l'on va, par B, de direction b ; rend { pts : l'arc, un point tous les pas mètres, ses deux bouts compris ;
+// S, E : où il commence et finit ; T : de chaque côté du coin, la longueur qu'il prend }. Pour un car de 12 m, un vrai
+// rayon : les points posés à la main tournaient parfois à 2 m (cheminCar, quartier.js).
+export function virage(A, a, B, b, R, pas = 1.5) {
+  const cr = a[0] * b[1] - a[1] * b[0], th = Math.atan2(cr, a[0] * b[0] + a[1] * b[1]);
+  const t = ((B[0] - A[0]) * b[1] - (B[1] - A[1]) * b[0]) / cr, Cx = A[0] + a[0] * t, Cz = A[1] + a[1] * t;
+  const T = R * Math.tan(Math.abs(th) / 2), S = [Cx - a[0] * T, Cz - a[1] * T], E = [Cx + b[0] * T, Cz + b[1] * T];
+  const sg = Math.sign(cr), O = [S[0] - sg * a[1] * R, S[1] + sg * a[0] * R], f0 = Math.atan2(S[1] - O[1], S[0] - O[0]);
+  const n = Math.max(2, Math.ceil(R * Math.abs(th) / pas)), pts = [];
+  for (let k = 0; k <= n; k++) { const f = f0 + th * k / n; pts.push([O[0] + R * Math.cos(f), O[1] + R * Math.sin(f)]); }
+  return { pts, S, E, T };
+}
 export function cheminLigne(morceaux) {
   const pts = [], mo = [];
   morceaux.forEach((m, k) => { for (const p of m.pts) { pts.push(p); mo.push(k); } });
@@ -361,15 +380,29 @@ export function cheminLigne(morceaux) {
     while (d >= reste) { const t = reste / d; ax += (bx - ax) * t; az += (bz - az) * t; X.push(ax); Z.push(az); K.push(fk[i - 1]); d -= reste; reste = 1; }
     reste -= d;
   }
-  const n = X.length, Y = new Float32Array(n), V = new Float32Array(n), SENS = new Int8Array(n), BR = new Float32Array(n), CLI = new Int8Array(n), TT = new Float32Array(n);
+  // (lissé encore, quatre passes de 1, 2, 1 : la courbure ne saute plus d'un point de passage à l'autre ; les lignes
+  // droites ne bougent pas, un virage de 7 m se resserre de 14 cm)
+  for (let p = 0; p < 4; p++) {
+    let px = X[0], pz = Z[0];
+    for (let i = 1; i < X.length - 1; i++) { const x = X[i], z = Z[i]; X[i] = (px + 2 * x + X[i + 1]) / 4; Z[i] = (pz + 2 * z + Z[i + 1]) / 4; px = x; pz = z; }
+  }
+  const n = X.length, Y = new Float32Array(n), V = new Float32Array(n), SENS = new Int8Array(n), CLI = new Int8Array(n), TT = new Float32Array(n);
   const cap = i => { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); return Math.atan2(X[b] - X[a], Z[b] - Z[a]); };
   const parNom = {};
+  // (la vitesse permise : 1,8 m/s² de côté au plus, comme un chauffeur de car qui ménage ses passagers)
   for (let i = 0; i < n; i++) {
     const m = morceaux[K[i]], k = Math.abs(angle(cap(Math.min(n - 1, i + 3)) - cap(Math.max(0, i - 3)))) / 6, vm = typeof m.v === 'function' ? m.v(X[i], Z[i]) : m.v;
-    Y[i] = m.y(X[i], Z[i]); V[i] = Math.max(2.8, Math.min(vm, Math.sqrt(2.2 / Math.max(k, 1e-4)))); SENS[i] = m.sens || 0;
-    BR[i] = Math.atan(6.3 * angle(cap(Math.min(n - 1, i + 4)) - cap(Math.max(0, i - 4))) / 8);
+    Y[i] = m.y(X[i], Z[i]); V[i] = Math.max(2.8, Math.min(vm, Math.sqrt(1.8 / Math.max(k, 1e-4)))); SENS[i] = m.sens || 0;
     (parNom[m.nom] || (parNom[m.nom] = [i, i]))[1] = i;
   }
+  // le sol sous le car, lissé (trois passes de 1, 2, 1 : sur environ 3 m) ; les tangentes du chemin et du sol (Hermite)
+  const YS = Float32Array.from(Y), tmp = new Float32Array(n);
+  for (let p = 0; p < 3; p++) { tmp.set(YS); for (let i = 1; i < n - 1; i++) YS[i] = (tmp[i - 1] + 2 * tmp[i] + tmp[i + 1]) / 4; }
+  const TX = new Float32Array(n), TZ = new Float32Array(n), TY = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), d = b - a; TX[i] = (X[b] - X[a]) / d; TZ[i] = (Z[b] - Z[a]) / d; TY[i] = (YS[b] - YS[a]) / d; }
+  // la vitesse permise en anticipant les virages (on y arrive en freinant de 0,75 m/s² au plus)
+  const VB = Float32Array.from(V);
+  for (let i = n - 2; i >= 0; i--) VB[i] = Math.min(VB[i], Math.sqrt(VB[i + 1] * VB[i + 1] + 2 * 0.75));
   // les clignotants : un virage franc (plus de 50 degrés en 30 m) devant soi, à moins de 35 m
   for (let i = 0; i < n; i++) {
     for (let d = 0; d <= 35; d += 5) {
@@ -377,18 +410,19 @@ export function cheminLigne(morceaux) {
       if (Math.abs(tour) > 0.9) { CLI[i] = tour > 0 ? 1 : -1; break; }
     }
   }
-  // le temps prévu : la vitesse permise, atteinte et quittée en douceur (1 m/s² pour partir, 1,4 pour freiner)
-  const Vp = Float32Array.from(V);
-  for (let i = 1; i < n; i++) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i - 1] * Vp[i - 1] + 2 * 1.0));
-  for (let i = n - 2; i >= 0; i--) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i + 1] * Vp[i + 1] + 2 * 1.4));
+  // le temps prévu : la vitesse permise, atteinte et quittée comme il roule (LigneCar : 0,8 m/s² pour partir, 0,75 pour
+  // ralentir, 0,8 pour s'arrêter au quai et au cédez-le-passage ; 6 % de plus pour la souplesse des démarrages)
   let iQuai = 0, iCede = 0;
   for (const m of morceaux) {
     const [a, b] = parNom[m.nom] || [0, 0];
     if (m.quai) { let d = 1e9; for (let i = a; i <= b; i++) { const e = Math.hypot(X[i] - m.quai[0], Z[i] - m.quai[1]); if (e < d) { d = e; iQuai = i; } } }
     if (m.cede) iCede = b;
   }
-  for (const i of [iQuai, iCede]) for (let j = Math.max(0, i - 25); j <= Math.min(n - 1, i + 25); j++) Vp[j] = Math.min(Vp[j], Math.max(1.5, Math.sqrt(2 * 1.2 * Math.abs(j - i)) + (j > i ? 0.6 : 0.4)));
-  for (let i = 1; i < n; i++) TT[i] = TT[i - 1] + 1.04 / Math.max(1, (Vp[i] + Vp[i - 1]) / 2);
+  const Vp = Float32Array.from(VB);
+  for (const i of [iQuai, iCede]) for (let j = Math.max(0, i - 40); j <= Math.min(n - 1, i + 40); j++) Vp[j] = Math.min(Vp[j], Math.max(0.6, Math.sqrt(2 * 0.8 * Math.abs(j - i))));
+  for (let i = 1; i < n; i++) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i - 1] * Vp[i - 1] + 2 * 0.8));
+  for (let i = n - 2; i >= 0; i--) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i + 1] * Vp[i + 1] + 2 * 0.75));
+  for (let i = 1; i < n; i++) TT[i] = TT[i - 1] + 1.06 / Math.max(0.6, (Vp[i] + Vp[i - 1]) / 2) + (i === iCede ? 3 : 0); // (au cédez-le-passage, l'arrêt et le coup d'œil)
   // les zones où il n'entre pas tant qu'un véhicule du joueur y manœuvre (zone : { x, z, r }, sur le morceau qui y mène ou
   // qui en part) : il s'arrête l'avant à leur bord (i : son milieu à 6,2 m de plus)
   const zones = [];
@@ -397,7 +431,25 @@ export function cheminLigne(morceaux) {
     const zo = m.zone, a = Math.max(0, (parNom[m.nom] || [0])[0] - 80);
     for (let i = a; i < n; i++) if (Math.hypot(X[i] - zo.x, Z[i] - zo.z) < zo.r + 6.2) { zones.push({ i: Math.max(0, i - 1), x: zo.x, z: zo.z, r: zo.r }); break; }
   }
-  return { X: Float32Array.from(X), Z: Float32Array.from(Z), Y, V, SENS, BR, CLI, TT, n, L: n - 1, iQuai, iCede, zones, morceaux: parNom };
+  const Xf = Float32Array.from(X), Zf = Float32Array.from(Z), L = n - 1;
+  // le point du chemin en s (Hermite entre deux points ; au-delà des bouts, dans le prolongement)
+  const point = (s, o) => {
+    if (s <= 0 || s >= L) {
+      const i = s <= 0 ? 0 : L, e = s - i;
+      o.x = Xf[i] + TX[i] * e; o.z = Zf[i] + TZ[i] * e; o.y = YS[i]; o.tx = TX[i]; o.tz = TZ[i];
+      return o;
+    }
+    const i = Math.floor(s), t = s - i, t2 = t * t, t3 = t2 * t, j = i + 1;
+    const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = 3 * t2 - 2 * t3, h11 = t3 - t2;
+    const d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d11 = 3 * t2 - 2 * t;
+    o.x = h00 * Xf[i] + h10 * TX[i] + h01 * Xf[j] + h11 * TX[j];
+    o.z = h00 * Zf[i] + h10 * TZ[i] + h01 * Zf[j] + h11 * TZ[j];
+    o.y = h00 * YS[i] + h10 * TY[i] + h01 * YS[j] + h11 * TY[j];
+    o.tx = d00 * (Xf[i] - Xf[j]) + d10 * TX[i] + d11 * TX[j];
+    o.tz = d00 * (Zf[i] - Zf[j]) + d10 * TZ[i] + d11 * TZ[j];
+    return o;
+  };
+  return { X: Xf, Z: Zf, Y: YS, V, VB, SENS, CLI, TT, n, L, iQuai, iCede, zones, morceaux: parNom, point };
 }
 
 /* ---------------------------------------------------------------- les horaires
@@ -437,8 +489,14 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    quand la voie d'en face est libre ; clignotants, feux stop, feux de détresse après un choc ; ses phares et ses lampes
    la nuit. Son conducteur (de près) : les mains au volant qui tourne avec les virages, la tête qui regarde la route, à
    droite et à gauche au stop, la porte au quai. Emprunté (main.js : prendreCar), il disparaît ; un autre reprend la ligne,
-   au loin, vingt secondes plus tard au plus tôt. */
-const V1 = new THREE.Vector3();
+   au loin, vingt secondes plus tard au plus tôt.
+   Sans saccades (Teddy, 01/12/2026 : « tu améliores les parcours des bus, moins de saccades. ») : le cap va d'un essieu à
+   l'autre, posés sur le chemin continu (cheminLigne : point) ; la vitesse suit le chemin entre ses points, l'arrêt se fait
+   en douceur, l'accélération change d'au plus 2 m/s³ (vitesse) ; le changement de voie passe par un ressort amorti (doubler) ;
+   la caisse tangue et roule sur ses ressorts (poser). Mesuré sur une boucle entière (banc carfluide) : la vitesse de lacet
+   changeait jusqu'à 11 rad/s d'une image à l'autre, 0,01 maintenant ; le plus fort freinage, 79 m/s² (l'arrêt d'un coup au
+   quai), 0,9. Il roule à chaque image (quartier.js : maj), de loin aussi. */
+const V1 = new THREE.Vector3(), PT = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
 // sous la voûte du tunnel de la Garenne, ou sur la route à moins de 40 m de sa tête ouest, de 25 m de sa tête sud (pas
 // sur la départementale ; relief.js) : les phares s'allument, de jour aussi
 function presTunnel(x, z) {
@@ -455,8 +513,13 @@ export class LigneCar {
     this.q = q; this.k = k; this.C = C; this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.dc = 4.3; this.rc = 1.45; this.milieu = true; this.demiCar = 6; this.sens = 0; this.veh = this; this.d = { off: [4.3, -4.3], r: 1.45 };
     this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
-    this.dec = 0; this.dec0 = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0; this.zoneAttente = false;
+    this.dec = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0; this.zoneAttente = false;
     this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;
+    // (sans saccades : le décalage de côté et sa vitesse, le but lissé ; la caisse sur ses ressorts, tangage et roulis et
+    // leur vitesse ; le cap de l'image d'avant ; arrêté derrière quelque chose, il attend qu'il y ait de la place pour
+    // repartir ; les roues avant voulues)
+    this.decV = 0; this.decA = 0; this.decF = 0; this.tg = 0; this.tgV = 0; this.rl = 0; this.rlV = 0; this.hPrec = 0; this.retenu = false; this.braqVoulu = 0;
+    this.uO = 0; this.obstPrec = null; this.libPrec = 0; this.libre = 1e9; this.engage = false; // (ce qui est devant lui : sa vitesse estimée, l'écart ; vitesse)
     this.nArr = 0; this.places = new Array(PLACES.length).fill(null); this.r = hasard(4219 + k); this.pourquoi = ''; // (pourquoi il a disparu : les essais)
     const m = this.m = modeleCar(12);
     this.mesh = m.groupe; m.groupe.visible = false; m.groupe.name = 'car de la ligne 12';
@@ -472,23 +535,37 @@ export class LigneCar {
     this.q.c.conducteur(this, UNIFORME);
     const p = this.conducteur; this.m.caisse.add(p.m.groupe); p.m.groupe.position.copy(this.m.siege); p.m.groupe.visible = this.mesh.visible;
   }
-  // le point du chemin en s, décalé de dec vers la gauche
+  // le car en s, décalé de dec vers la gauche : son milieu sur le chemin, son cap d'un essieu à l'autre (chacun à sa place
+  // sur le chemin : l'avant tourne le premier, comme un vrai), le sol sous ses deux essieux ; dt : depuis l'image d'avant
+  // (les ressorts de la caisse ; 0 : posé d'un coup)
   poser(dt = 0) {
-    const C = this.C, i = Math.min(C.n - 2, Math.max(0, Math.floor(this.s))), f = borne(this.s - i, 0, 1);
-    let x = C.X[i] + (C.X[i + 1] - C.X[i]) * f, z = C.Z[i] + (C.Z[i + 1] - C.Z[i]) * f;
-    this.y = C.Y[i] + (C.Y[i + 1] - C.Y[i]) * f;
-    const a = Math.max(0, i - 4), b = Math.min(C.n - 1, i + 4), hx = C.X[b] - C.X[a], hz = C.Z[b] - C.Z[a], l = Math.hypot(hx, hz) || 1;
-    this.ax = hx / l; this.az = hz / l;
-    x += this.az * this.dec; z -= this.ax * this.dec;
-    // (en changeant de voie, il s'oriente un peu vers où il va)
-    const lacet = dt > 0 ? Math.atan2(-(this.dec - this.dec0) / dt, Math.max(2, this.v)) : 0; this.dec0 = this.dec;
-    this.x = x; this.z = z; this.h = Math.atan2(this.ax, this.az) + lacet;
+    const C = this.C, P = PT, s = this.s;
+    C.point(s + CAR.zAv, P); const fx = P.x, fz = P.z, fy = P.y, tav = Math.atan2(P.tx, P.tz);
+    C.point(s + CAR.zAr, P); const rx = P.x, rz = P.z, ry = P.y;
+    C.point(s, P);
+    let ax = fx - rx, az = fz - rz; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
+    // (en changeant de voie, il s'oriente vers où il va : sa vitesse de côté, vers la gauche, sur sa vitesse)
+    const h0 = Math.atan2(ax, az), lacet = Math.atan2(this.decV, Math.sqrt(this.v * this.v + 4)), h = h0 + lacet;
+    const x = P.x + az * this.dec, z = P.z - ax * this.dec;
+    this.x = x; this.z = z; this.h = h; this.ax = Math.sin(h); this.az = Math.cos(h);
+    this.y = ry + (fy - ry) * -CAR.zAr / (CAR.zAv - CAR.zAr);
+    // (les roues avant : la tangente du chemin sous l'essieu avant, par rapport à la caisse ; en changeant de voie, un peu
+    // plus de côté)
+    this.braqVoulu = angle(tav - h0) + borne(this.decA * 0.06, -0.12, 0.12);
     this.mesh.position.set(x, this.y, z);
-    this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h, 0);
-    // la caisse : agenouillée au quai (le côté de la porte descend), elle plonge au freinage, penche dans les virages
+    this.mesh.rotation.set(-Math.atan2(fy - ry, l), h, 0);
+    // la caisse, sur ses ressorts : agenouillée au quai (le côté de la porte descend), elle plonge au freinage et se
+    // redresse en se balançant à l'arrêt, penche dans les virages (d'après la vitesse de lacet)
+    const kg = lisse(this.genou), tgVoulu = 0.02 * Math.tanh(-0.2 * this.a);
+    if (dt > 0) {
+      const w = angle(h - this.hPrec) / dt, rlVoulu = 0.02 * Math.tanh(0.8 * this.v * w);
+      this.tgV += ((tgVoulu - this.tg) * 48 - this.tgV * 5) * dt; this.tg += this.tgV * dt;
+      this.rlV += ((rlVoulu - this.rl) * 40 - this.rlV * 7) * dt; this.rl += this.rlV * dt;
+    } else { this.tg = tgVoulu; this.tgV = 0; this.rl = 0; this.rlV = 0; }
+    this.hPrec = h;
     const c = this.m.caisse;
-    c.rotation.set(borne(-0.004 * this.a, -0.02, 0.02), 0, this.genou * 0.035 + borne(this.v * this.v * C.BR[i] * 0.0025, -0.02, 0.02));
-    c.position.y = -this.genou * 0.045;
+    c.rotation.set(this.tg, 0, kg * 0.035 + this.rl);
+    c.position.y = -kg * 0.045;
   }
   absent() {
     this.etat = 'absent'; this.mesh.visible = false; this.x = this.z = 1e6; this.v = 0; this.sens = 0;
@@ -496,16 +573,17 @@ export class LigneCar {
     if (this.conducteur) this.conducteur.m.groupe.visible = false;
     this.q.vide(this); // (ses passagers rendus : quartier.js)
   }
-  // le premier obstacle devant lui, sur son chemin (32 m : dans un virage aussi ; à 2,1 m de côté au plus) : l'écart libre
+  // le premier obstacle devant lui, sur son chemin (90 m : dans un virage aussi ; à 2,1 m de côté au plus ; vu de loin,
+  // il freine en douceur, à 32 m il freinait fort) : l'écart libre
   // (mesuré depuis son milieu : il fait 12 m ; d'axe à axe, 14 m derrière un autre car, 10 m derrière un véhicule, 7,8 m
   // derrière un piéton ou un cycliste)
   ecart(liste, libre, c = null) {
-    const C = this.C, i0 = Math.floor(this.s) + 1, i1 = Math.min(C.n - 1, i0 + 32), ox = this.az * this.dec, oz = -this.ax * this.dec;
+    const C = this.C, i0 = Math.floor(this.s) + 1, i1 = Math.min(C.n - 1, i0 + 90), ox = this.az * this.dec, oz = -this.ax * this.dec;
     for (let k = 0; k < liste.length; k++) {
       const o = liste[k];
-      if (!o || o === this || o.x === undefined || o.x > 1e5) continue;
+      if (!o || o === this || o.x === undefined || o.x > 1e5 || (this.engage && o.zVoie !== undefined && o.sens < 0)) continue;
       const ex = o.x - this.x, ez = o.z - this.z;
-      if (ex * ex + ez * ez > 1369 || ex * this.ax + ez * this.az < -2) continue;
+      if (ex * ex + ez * ez > 8464 || ex * this.ax + ez * this.az < -2) continue;
       // (le point du chemin le plus proche, de mètre en mètre ; à moins de 2,1 m, ou, un véhicule du joueur arrêté, lui
       // dedans ou tout près : s'il ne reste pas la place d'un homme entre les deux, place)
       let d2 = c && this.joueurPres(o, c) ? (CAR.W / 2 + demiLargeur(o) + 0.9) ** 2 : 4.41, lo = -1;
@@ -568,11 +646,11 @@ export class LigneCar {
       const x = C.X[s], z = C.Z[s];
       if (vu(x, z, 150) || !this.placeLibre(c, x, z)) continue;
       // il y est : ses passagers (ceux qui descendront au quai), son conducteur, en route
-      this.rot = H.A; this.H = H; this.s = s; this.v = Math.min(C.V[s], 7); this.a = 0; this.dec = 0; this.dec0 = 0; this.dep = 0; this.passe = null; this.suivi = 0;
+      this.rot = H.A; this.H = H; this.s = s; this.v = Math.min(C.VB[s], 7); this.a = 0; this.dec = 0; this.decV = 0; this.decA = 0; this.decF = 0; this.retenu = false; this.dep = 0; this.passe = null; this.suivi = 0;
       this.etat = avant ? 'route' : 'depart'; this.cedeFait = s > C.iCede; this.tCede = 0; this.ouv = 0; this.genou = 0; this.fermer = false; this.coince = 0; this.arret = 0; this.klaxon = false; this.detresse = 0;
       this.nArr = avant ? 1 + Math.floor(this.r() * 3) : 0;
       this.mesh.visible = true; this.m.ouvrir(0); this.m.girouette(avant ? 0 : 1); this.asseoir(); this.conducteur.m.groupe.visible = true;
-      this.poser();
+      this.poser(); this.braq = this.braqVoulu;
       return true;
     }
     return false;
@@ -592,6 +670,9 @@ export class LigneCar {
     // le temps a sauté (on a dormi), il a pris beaucoup de retard, ou il est resté bloqué longtemps : il s'en va, hors de la vue
     if ((m > H.fin + 45 || m < H.debut - 8 || this.coince > 60) && !vu(this.x, this.z, 120)) { this.pourquoi = this.coince > 60 ? 'coincé' : 'hors horaire'; this.rotFaite = this.rot; this.absent(); return false; }
     this.obst = null;
+    // (engagé sur la départementale après le cédez-le-passage, il dégage le carrefour : les voitures qui vont vers l'ouest
+    // s'arrêtent pour lui (vehicules.js), il ne s'arrête pas en travers de leur voie)
+    this.engage = this.cedeFait && this.s > C.iCede - 1 && this.s < C.iCede + 24;
     let libre = this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9, c))));
     let but = C.L;
     if (this.etat === 'route') but = C.iQuai;
@@ -612,41 +693,74 @@ export class LigneCar {
     // (une zone où manœuvre un véhicule du joueur, devant lui : il attend à son bord, sans klaxonner)
     this.zoneAttente = false;
     for (const Zo of C.zones) if (this.s < Zo.i && this.s > Zo.i - 60 && this.occupee(Zo, c)) { but = Math.min(but, Zo.i); this.zoneAttente = true; }
-    libre = Math.min(libre, but - this.s);
     // doubler : sur la départementale, un cycliste qu'on suit (ou ce qui est arrêté devant), la voie d'en face libre
     const i = Math.min(C.n - 1, Math.floor(this.s));
     this.sens = C.SENS[i];
-    this.doubler(dt, c, libre);
-    if (this.dep === 2) libre = Math.min(but - this.s, this.ecartDouble(c));
-    // vitesse voulue : celle du chemin (en anticipant les virages), l'écart, l'arrêt après un choc
-    let cible = C.V[i];
-    for (let k = 4; k <= 40; k += 4) { const j = Math.min(C.n - 1, i + k); cible = Math.min(cible, Math.sqrt(C.V[j] * C.V[j] + 2.6 * k)); }
-    const marge = Math.max(0, libre);
-    cible = Math.min(cible, marge / 1.3, Math.sqrt(2.6 * marge));
-    if (this.detresse > 0) { this.detresse -= dt; cible = 0; }
-    if (this.dep === 1) cible = Math.min(cible, Math.max(this.v, 3));
-    let aV = borne((cible - this.v) * 1.4, -4.5, 1.3);
-    if (libre < 0.4) aV = -6;
-    this.a += borne(aV - this.a, -9 * dt, 2.5 * dt);
-    this.v = borne(this.v + this.a * dt, 0, 11);
-    if (libre < 0.15 && this.v > 0) this.v = 0;
+    this.doubler(dt, c, Math.min(libre, but - this.s));
+    if (this.dep === 2) libre = this.ecartDouble(c);
+    const libreB = but - this.s; // (son but : le quai, le cédez-le-passage, le bord d'une zone occupée, le bout)
+    this.vitesse(dt, libre, libreB);
+    libre = this.libre = Math.min(libre, libreB);
     this.s = Math.min(C.L, this.s + this.v * dt);
-    if (this.etat === 'route' && this.s >= C.iQuai - 0.3 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.fermer = false; this.pschitt(c); this.q.arrivee(this); }
+    if (this.etat === 'route' && this.s >= C.iQuai - 0.5 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.fermer = false; this.pschitt(c); this.q.arrivee(this); }
     if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x = 455)
     // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
     let cri = false;
     const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2) || this.zoneAttente;
     if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; if (this.v > 1) this.coince = 0; }
     if (this.zoneAttente && this.v < 0.3) this.coince += dt; // (un véhicule laissé là pour de bon : il finit par s'en aller, hors de la vue)
-    // les roues tournent et braquent ; le volant, les mains du conducteur
-    const BR = C.BR[i] + (this.dep === 1 || this.dep === 3 ? (this.dep === 1 ? 0.05 : -0.05) : 0);
-    this.braq += (BR - this.braq) * Math.min(1, dt * 5);
+    // les roues tournent et braquent (poser : braqVoulu) ; le volant, les mains du conducteur
+    this.braq += (this.braqVoulu - this.braq) * Math.min(1, dt * 6);
     const r = this.v * dt / CAR.r, M = this.m;
     M.rouesAr[0].rotation.x += r; M.rouesAv[0].rotation.x += r; M.rouesAv[1].rotation.x += r;
     M.pivots[0].rotation.y = M.pivots[1].rotation.y = this.braq;
     this.poser(dt);
     this.feuxMaj(dt, c, libre);
     return cri;
+  }
+  // sa vitesse (Teddy, 01/12/2026 : « moins de saccades ») : celle du chemin, ses virages anticipés (VB, prise entre deux
+  // points, pas d'un mètre à l'autre) ; s'arrêter devant ce qui barre la route (libreO : l'écart, à suivre à sa vitesse
+  // quand ça roule) ou à son but (libreB : le quai, le cédez-le-passage, une zone occupée), en freinant de 0,8 m/s² et de
+  // moins en moins à la fin (l'arrêt sans à-coup) ; l'accélération change d'au plus 2 m/s³ (la secousse), sauf si quelque
+  // chose se met devant lui, tout près : il freine fort ; arrêté derrière quelque chose, il attend un peu de place pour
+  // repartir (pas à petits coups). Avant, l'écart pris d'un mètre à l'autre, 9 m/s³ au freinage, l'arrêt d'un coup au quai
+  // et au cédez-le-passage (de 1 m/s à 0 en une image).
+  vitesse(dt, libreO, libreB) {
+    const C = this.C, i = Math.min(C.n - 2, Math.floor(this.s)), f = borne(this.s - i, 0, 1), v = this.v;
+    let vC = C.VB[i] + (C.VB[i + 1] - C.VB[i]) * f;
+    if (this.detresse > 0) { this.detresse -= dt; vC = 0; }
+    if (this.dep === 1) vC = Math.min(vC, Math.max(v, 3));
+    if (this.dep === 2 && this.dec < this.decBut - 0.4) vC = Math.min(vC, 2.5); // (tant qu'il n'a pas quitté sa voie, au pas)
+    // (le chemin : on suit sa vitesse ; en arrivant sur un virage, on freine déjà de ce qu'elle descend)
+    const pente = v > vC - 0.6 ? Math.min(0, (C.VB[i + 1] * C.VB[i + 1] - C.VB[i] * C.VB[i]) / 2) : 0;
+    let aD = borne(1.2 * (vC - v) + pente, -1.2, 0.8), besoin = 0;
+    // (ce qui est devant : sa vitesse, d'après l'écart qui change, lissée ; une autre chose devant, on repart de zéro)
+    if (this.obst !== this.obstPrec || !(dt > 0) || Math.abs(libreO - this.libPrec) > 3) this.uO = 0;
+    else this.uO += (borne(v + (libreO - this.libPrec) / dt, 0, 15) - this.uO) * Math.min(1, dt * 3);
+    this.obstPrec = this.obst; this.libPrec = libreO;
+    const B = 0.8, c0 = 0.35;
+    for (let k = 0; k < 2; k++) {
+      const u = k ? 0 : this.uO, d = (k ? libreB : libreO) - (k ? 0.25 : 0.25 + 0.9 * u);
+      if (d > 90) continue;
+      // (la vitesse qui permet de s'arrêter à d, ou d'arriver à u ; près du but, la décélération s'éteint)
+      const vS = d > 0 ? Math.sqrt(2 * B * d + u * u + c0 * c0) - c0 : 0, bk = v > u ? (v * v - u * u) / (2 * Math.max(0.05, d)) : 0;
+      let aS = 1.5 * (vS - v) - B * Math.max(0, vS - u) / (vS + c0);
+      // (vu tard, déjà trop vite pour la courbe : la décélération qu'il faut, constante, pas plus)
+      if (v > vS && d > 0.5) aS = Math.max(aS, -1.1 * bk - 0.1);
+      aD = Math.min(aD, aS); besoin = Math.max(besoin, bk);
+    }
+    // (arrêté derrière quelque chose, ou à son but : il repart quand il y a de la place, pas centimètre par centimètre)
+    if (this.retenu) { if (Math.min(libreO - 0.9 * this.uO, libreB) > 1.4) this.retenu = false; else aD = Math.min(aD, -2.3 * v); }
+    // (quelque chose s'est mis devant lui, tout près : il freine aussi fort qu'il faut)
+    const urgence = besoin > 1.8;
+    if (urgence) aD = Math.min(aD, -Math.min(5, besoin));
+    const J = urgence ? 12 : 2;
+    this.a += borne(aD - this.a, -J * dt, J * dt);
+    this.v = Math.min(11, v + this.a * dt);
+    // (arrêté : la vitesse s'éteint d'elle-même près du but, sans dernier coup de frein ; collé à ce qui est devant :
+    // arrêté net)
+    if (this.v < 1e-3 || (libreO < -1 && this.v > 0)) { this.v = 0; if (this.a < 0 || libreO < -1) this.a = 0; }
+    if (this.v < 0.02 && Math.min(libreO - 0.9 * this.uO, libreB) < 1.05) this.retenu = true;
   }
   // un véhicule du joueur (un de ses deux cercles) dans la zone Zo
   occupee(Zo, c) {
@@ -658,10 +772,10 @@ export class LigneCar {
     }
     return false;
   }
-  // en doublant : ce qui est devant lui, là où il est (sauf celui qu'il double) ; tant qu'il n'a pas quitté sa voie, au pas
+  // en doublant : ce qui est devant lui, là où il est (sauf celui qu'il double ; tant qu'il n'a pas quitté sa voie, il va
+  // au pas : vitesse)
   ecartDouble(c) {
-    const l = this.devant(c.cars, this.devant(c.voitures, this.devant(c.obstacles, 1e9)));
-    return this.dec < this.decBut - 0.4 ? Math.min(l, 4) : l;
+    return this.devant(c.cars, this.devant(c.voitures, this.devant(c.obstacles, 1e9)));
   }
   // un véhicule du joueur arrêté, le joueur dedans ou tout près à pied (il en descend, il y charge, il livre : au bourg, le
   // véhicule de la tournée s'arrête au milieu de la chaussée, devant l'épicerie et la Treille)
@@ -704,14 +818,19 @@ export class LigneCar {
     if (this.dep === 1 && this.tDep > 1.2) this.dep = 2;
     if (this.dep === 2) {
       const P = this.passe, av = P ? (this.x - P.x) * sens : 99;
-      // quelqu'un arrive en face : encore derrière, on se rabat derrière ; à sa hauteur, on finit
-      if (!this.enFace(c, 70) && av < -4) { this.dep = 3; this.tDep = 0; this.suivi = -5; }
+      // quelqu'un arrive en face : encore derrière (son avant pas encore à sa hauteur), on se rabat derrière ; engagé, on
+      // finit (celui d'en face s'arrête pour lui : vehicules.js ; s'en retourner, c'était rentrer dans ce qu'on double)
+      if (!this.enFace(c, 70) && av < -10) { this.dep = 3; this.tDep = 0; this.suivi = -5; }
       else if (av > 13) { this.dep = 3; this.tDep = 0; }
     }
-    if (this.dep === 3 && Math.abs(this.dec) < 0.02) { this.dep = 0; this.passe = null; this.dec = 0; }
-    // (de côté : d'autant plus vite qu'il roule ; il s'oriente vers où il va, poser)
-    const but = this.dep === 2 ? this.decBut : 0, vl = (0.35 + 0.2 * this.v) * dt;
-    this.dec += borne(but - this.dec, -vl, vl);
+    if (this.dep === 3 && Math.abs(this.dec) < 0.03 && Math.abs(this.decV) < 0.05) { this.dep = 0; this.passe = null; } // (le reste s'éteint de lui-même)
+    // (de côté, en douceur : le but lissé, puis un ressort amorti, d'autant plus vif qu'il roule ; sa vitesse de côté
+    // l'oriente, son accélération de côté braque un peu les roues : poser. Avant, il glissait de côté à vitesse
+    // constante, et son cap sautait de 14 degrés au début et à la fin du changement de voie)
+    const but = this.dep === 2 ? this.decBut : 0, w = 0.75 + 0.09 * Math.min(this.v, 9);
+    this.decF += (but - this.decF) * Math.min(1, w * dt);
+    this.decA = w * w * (this.decF - this.dec) - 2 * w * this.decV;
+    this.decV += this.decA * dt; this.dec += this.decV * dt;
   }
   // les portes au quai : le soupir de l'air comprimé, de près
   pschitt(c) { if (c.son && Math.hypot(this.x - c.cam.x, this.z - c.cam.z) < 45) c.son('pschitt'); }
@@ -742,10 +861,10 @@ export class LigneCar {
     if (!pres) return;
     co.volant = this.braq;
     // où il regarde : la route devant lui ; au stop, à gauche puis à droite ; au quai, la porte (le rétroviseur)
-    const C = this.C, j = Math.min(C.n - 1, Math.floor(this.s) + 16 + Math.floor(this.v * 1.5));
+    const C = this.C;
     if (this.etat === 'quai') { porteDehors(this.x, this.z, this.h, V1); V1.y = 1.4; }
     else if (this.etat === 'depart' && !this.cedeFait && this.s > C.iCede - 4) { const g = Math.floor(t / 1.4) % 2; V1.set(this.x + (g ? -25 : 25), 1.6, 9); }
-    else V1.set(C.X[j] + this.az * this.dec, 1.8, C.Z[j] - this.ax * this.dec);
+    else { C.point(this.s + 16 + this.v * 1.5, PT); V1.set(PT.x + this.az * this.dec, 1.8, PT.z - this.ax * this.dec); } // (un point qui glisse, pas d'un mètre à l'autre)
     co.regard = V1;
     co.pos.set(this.x, this.y, this.z); co.sync(dt, t);
   }
