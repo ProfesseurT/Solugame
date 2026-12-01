@@ -14,6 +14,10 @@ export class Controles {
     this.kx = 0; this.ky = 0;   // clavier et manette (stick gauche, gâchettes)
     this.courir = false;
     this.fm = false;            // frein à main : espace, ou X / RB à la manette (au volant)
+    // le mode sport, au volant (vehicules.js : SPORT) : Maj, le bouton qui fait courir au clavier ; à la manette, le clic
+    // du stick gauche (L3), qui l'allume et l'éteint (lireManette) ; au doigt, le manche poussé franchement vers le haut
+    // (main.js : conduire)
+    this.sport = false;
     this.actions = [];          // 'agir', 'tel', 'son', 'radio', 'echap'
     this.touchers = [];         // touchers courts {x, y}
     this.actif = true;
@@ -28,7 +32,7 @@ export class Controles {
     this.ignores = new Set();   // doigts à ignorer jusqu'à ce qu'ils se lèvent
     this.souris = null;         // glisser de caméra à la souris (clic droit ou Alt)
     this.clav = { x: 0, y: 0, cx: 0, cy: 0, courir: false, fm: false };
-    this.pad = { x: 0, y: 0, cx: 0, cy: 0, courir: false, fm: false, b: [] };
+    this.pad = { x: 0, y: 0, cx: 0, cy: 0, courir: false, fm: false, sport: false, b: [] };
     this.tPad = 0;
 
     this.rayon();
@@ -171,6 +175,7 @@ export class Controles {
     this.kcam = borne(c.cx + p.cx, -1, 1); this.kcamY = borne(c.cy + p.cy, -1, 1);
     this.courir = c.courir || p.courir;
     this.fm = c.fm || p.fm;
+    this.sport = c.courir || p.sport; // (au volant, Maj : le mode sport ; X y est le frein à main, pas le mode sport)
     this.fleches = c.x !== 0 || c.y !== 0; // les flèches (ou ZQSD) : on marche ; Maj : on court (main.js)
   }
 
@@ -180,7 +185,10 @@ export class Controles {
     this.tPad = requestAnimationFrame(f);
   }
   // disposition standard : stick gauche avancer et tourner, gâchettes accélérer (RT) et freiner (LT),
-  // A agir, Y téléphone, B retour, X courir (au volant : frein à main, comme RB), LB radio, stick droit caméra (clic : derrière)
+  // A agir, Y téléphone, B retour, X courir (au volant : frein à main, comme RB), LB radio, stick droit caméra (clic : derrière).
+  // Le mode sport (au volant) : le clic du stick gauche (L3, le sprint de beaucoup de jeux ; X, le bouton qui fait courir,
+  // est au volant le frein à main) ; un clic l'allume, un autre l'éteint (le tenir enfoncé en dirigeant au même stick serait
+  // pénible) ; il s'éteint aussi en descendant du véhicule (main.js : descendre)
   lireManette() {
     let gp = null;
     try {
@@ -188,7 +196,7 @@ export class Controles {
       if (l) for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) { gp = l[i]; break; }
     } catch (_) { gp = null; }
     const p = this.pad;
-    if (!gp) { p.x = p.y = p.cx = p.cy = 0; p.courir = p.fm = false; this.combiner(); return false; }
+    if (!gp) { p.x = p.y = p.cx = p.cy = 0; p.courir = p.fm = p.sport = false; this.combiner(); return false; }
     const ax = i => gp.axes[i] || 0, bt = i => (gp.buttons[i] && gp.buttons[i].value) || 0;
     const k = morte(ax(0), ax(1), 0.16), kc = morte(ax(2), ax(3), 0.18);
     const rt = bt(7), lt = bt(6);
@@ -203,6 +211,7 @@ export class Controles {
     if (appui(1)) this.actions.push('echap');
     if (appui(11)) this.cam.recentrer = true;
     if (appui(4)) this.actions.push('radio'); // LB : la radio
+    if (appui(10)) p.sport = !p.sport; // L3 : le mode sport, allumé ou éteint
     this.combiner();
     return true;
   }

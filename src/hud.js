@@ -16,7 +16,7 @@ export class Hud {
     this.file = []; this.ligne = null; this.tLigne = 0; this.finDialogue = null;
     this.tBan = 0; this.tRadio = 0; this.annonceVue = 0;
     this.argentV = 0; this.argentAff = 0;
-    this.nEtoiles = 0;
+    this.nEtoiles = 0; this.sportVu = false;
     this.etiquettes = [];
     this.mc = { px: 1e9, pz: 0, yaw: 0, h: 0, cx: 0, cz: 0, zoom: 0, couleur: '', route: null, vk: 0, n: 0 };
   }
@@ -137,6 +137,9 @@ export class Hud {
     this.nEtoiles = n;
   }
   argent(v) { this.argentV = v; }
+  // le témoin du mode sport, sous l'heure (main.js : au volant, le mode sport allumé ; vehicules.js : SPORT) ; écrit
+  // seulement quand il change
+  sport(on) { if (on === this.sportVu) return; this.sportVu = on; $('sport').hidden = !on; }
   heure(txt) { if (this.hTxt !== txt) { this.hTxt = txt; $('heure').textContent = txt; $('tel-h').textContent = txt; } }
   notifier(n) {
     const b = $('badge'); b.textContent = n || ''; b.hidden = !n;

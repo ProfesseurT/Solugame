@@ -115,7 +115,8 @@ export class Pilote {
     // poursuite : angle des roues qui amène le véhicule sur le point visé (positif : à gauche)
     const h = tr.h, sx = Math.sin(h), cz = Math.cos(h), dx = x - pos.x, dz = z - pos.z;
     const lon = dx * sx + dz * cz, lat = dx * cz - dz * sx, Ld = Math.hypot(dx, dz) || 1;
-    const T = tr.T, emp = tr.d.emp, ecartAngle = Math.atan2(lat, lon);
+    // (le tempérament du dernier pas : en mode sport, retouché, vehicules.js ; sinon celui du véhicule)
+    const T = tr.ms > 0 && tr.Te ? tr.Te : tr.T, emp = tr.d.emp, ecartAngle = Math.atan2(lat, lon);
     // le point visé est derrière : demi-tour en trois temps (en avant braqué à gauche, en arrière braqué à droite,
     // puis on repart), comme dans une rue étroite ; on change de temps au bout de l'angle voulu ou contre un obstacle
     // (jamais avec une remorque attelée : en reculant, elle se mettrait en portefeuille ; on tourne en avant, braqué)
@@ -175,7 +176,8 @@ export class Pilote {
     const lim = Math.min(T.braqMax, Math.atan(emp * T.alat / Math.max(0.01, av * av)));
     const braq = borne(delta / lim, -1, 1);
     // vitesse : croisière, moins vite en virage, dans les vignes et près de la destination ; derrière une voiture
-    let vc = (tr.croisiere || CROISIERE[genre] || 8) * (1 - 0.75 * Math.min(1, Math.abs(delta) / T.braqMax));
+    // (le mode sport, que le joueur demande en poussant le doigt vers le haut : un peu plus vite, kCroisiere ; vehicules.js)
+    let vc = (tr.croisiere || CROISIERE[genre] || 8) * (tr.kCroisiere || 1) * (1 - 0.75 * Math.min(1, Math.abs(delta) / T.braqMax));
     if (lon <= 0.5) vc = 2.2;
     if (tr.vignes) vc = Math.min(vc, T.vmaxVigne * 0.85);
     if (cible) {

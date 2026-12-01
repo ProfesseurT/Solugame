@@ -219,17 +219,18 @@ function creerMoteur() {
    l'échappement pétarade (deux à quatre claquements graves, leur crépitement). Rien de plus à calculer : le moteur appelle
    ceci dix fois par seconde. */
 let tHautSport = -1;
+// (le mode sport, ms 0..1 : vehicules.js, SPORT ; la Vrille monte encore plus haut, plus rauque, plus fort)
 function moteurSport(t, t0, a, reg, eff, e) {
-  const f0 = 34 + 196 * reg;
+  const ms = e.ms || 0, f0 = 34 + (196 + 34 * ms) * reg;
   M.o1.frequency.setTargetAtTime(f0, t0, 0.05);
   M.lfo.frequency.setTargetAtTime(f0 * 0.5, t0, 0.05);
-  M.lfoG.gain.setTargetAtTime(0.05 + 0.3 * (1 - reg), t0, 0.1);
-  M.lp1.frequency.setTargetAtTime(380 + 1500 * reg + 700 * eff, t0, 0.06);
+  M.lfoG.gain.setTargetAtTime(0.05 + 0.3 * (1 - reg) + 0.08 * ms, t0, 0.1);
+  M.lp1.frequency.setTargetAtTime(380 + 1500 * reg + 700 * eff + 800 * ms * (0.4 + eff), t0, 0.06);
   M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.05);
-  M.g2.gain.setTargetAtTime(0.02 + 0.11 * eff * (0.3 + reg), t0, 0.08);
+  M.g2.gain.setTargetAtTime((0.02 + 0.11 * eff * (0.3 + reg)) * (1 + 0.7 * ms), t0, 0.08);
   M.bp3.frequency.setTargetAtTime(1100 + 2600 * reg, t0, 0.08);
-  M.g3.gain.setTargetAtTime(0.008 + 0.05 * eff * reg, t0, 0.08);
-  M.mg.gain.setTargetAtTime(0.13 + 0.08 * reg, t0, 0.1);
+  M.g3.gain.setTargetAtTime(0.008 + 0.05 * eff * reg + 0.03 * ms * reg, t0, 0.08);
+  M.mg.gain.setTargetAtTime(0.13 + 0.08 * reg + 0.04 * ms, t0, 0.1);
   if (e.rapport !== undefined && e.rapport !== rapportPrec) {
     if (rapportPrec && a > 3 && actif) {
       if (e.rapport < rapportPrec) { M.o1.frequency.setTargetAtTime(f0 * 1.32, t, 0.025); M.o2.frequency.setTargetAtTime(f0 * 2.64, t, 0.025); M.mg.gain.setTargetAtTime(0.24, t, 0.03); }
@@ -239,10 +240,21 @@ function moteurSport(t, t0, a, reg, eff, e) {
   }
   const ped = e.pedale ?? 0;
   if (ped > 0.6) tHautSport = t;
-  if (actif && tHautSport > 0 && ped < 0.2 && t - tHautSport < 0.45 && reg > 0.45 && a > 6) {
+  // (en mode sport, les pétarades viennent du véhicule, avec ses flammes : petarades, plus bas)
+  if (actif && ms < 0.3 && tHautSport > 0 && ped < 0.2 && t - tHautSport < 0.45 && reg > 0.45 && a > 6) {
     tHautSport = -1;
     const n = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) { const ti = t + 0.05 + i * 0.075 + Math.random() * 0.04; bruit(ti, 0.045, 150 + Math.random() * 140, 0.42, 'lowpass'); bruit(ti + 0.01, 0.02, 2600, 0.06, 'bandpass'); }
+  }
+}
+
+/* Les pétarades du mode sport (vehicules.js : apresSport ; particules.js : les flammes au même moment) : n claquements graves
+   et leur crépitement, de plus en plus faibles ; plus gros sur la Vrille */
+let petVu = 0, petDe = null;
+function petarades(t, n, gros) {
+  for (let i = 0; i < n; i++) {
+    const ti = t + 0.02 + i * 0.07 + Math.random() * 0.035, k = (gros ? 0.46 : 0.34) * (1 - 0.12 * i);
+    bruit(ti, 0.045, 140 + Math.random() * 150, k, 'lowpass'); bruit(ti + 0.008, 0.022, 2400 + Math.random() * 800, k * 0.16, 'bandpass');
   }
 }
 
@@ -493,23 +505,31 @@ export const son = {
     const eff = etat && etat.effort !== undefined ? etat.effort : 0.4;
     // (le car, le camion de livraison : un gros diesel, plus grave que le tracteur, qui ronronne sans cogner)
     const car = !!etat && (etat.genre === 'car' || etat.genre === 'camion'), t0 = Math.max(t, tAllume), van = !car && !!etat && etat.genre !== 'tracteur' && etat.genre !== 'enjambeur'; // le van et les voitures : un moteur à essence
+    // le mode sport (vehicules.js : SPORT ; ms 0..1) : le moteur monte plus haut (le régime, vehicules.js) et sonne plus
+    // rauque (le filtre s'ouvre, l'harmonique grogne, l'échappement souffle) ; un diesel grogne plus grave
+    const ms = (etat && etat.ms) || 0;
     if (etat && etat.sport) moteurSport(t, t0, a, reg, eff, etat); // (la Vrille : son moteur à elle, plus bas)
     else {
-      const f0 = car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg;
+      const f0 = (car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg) * (1 + 0.1 * ms);
       M.o1.frequency.setTargetAtTime(f0, t0, 0.06);
       M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
-      M.lfoG.gain.setTargetAtTime(car ? 0.28 : van ? 0.14 : 0.45, t0, 0.1);
-      M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff, t0, 0.08);
-      M.o2.frequency.setTargetAtTime(f0 * 2, t0, 0.06);
-      M.g2.gain.setTargetAtTime(0.012 + 0.07 * eff * (0.3 + reg), t0, 0.1);
+      M.lfoG.gain.setTargetAtTime((car ? 0.28 : van ? 0.14 : 0.45) + (van ? 0.08 : 0.1) * ms, t0, 0.1);
+      M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff + (van ? 700 : 320) * ms * (0.4 + eff), t0, 0.08);
+      M.o2.frequency.setTargetAtTime(f0 * (van ? 2 : 2 - 0.5 * ms), t0, 0.06);
+      M.g2.gain.setTargetAtTime((0.012 + 0.07 * eff * (0.3 + reg)) * (1 + 0.8 * ms), t0, 0.1);
       M.bp3.frequency.setTargetAtTime(900 + 1800 * reg, t0, 0.1);
-      M.g3.gain.setTargetAtTime(0.004 + 0.03 * eff * reg, t0, 0.1);
-      M.mg.gain.setTargetAtTime(0.12 + 0.05 * reg, t0, 0.12);
+      M.g3.gain.setTargetAtTime(0.004 + 0.03 * eff * reg + 0.025 * ms * reg, t0, 0.1);
+      M.mg.gain.setTargetAtTime(0.12 + 0.05 * reg + 0.035 * ms, t0, 0.12);
       // changement de rapport : petit claquement
       if (etat && etat.rapport !== undefined && etat.rapport !== rapportPrec) {
         if (rapportPrec && a > 1 && actif) bruit(t, 0.06, 380, 0.25, 'lowpass');
         rapportPrec = etat.rapport;
       }
+    }
+    // les pétarades du mode sport (vehicules.js : pet change ; un moteur à essence)
+    if (etat && etat.pet !== undefined) {
+      if (petDe !== etat) { petDe = etat; petVu = etat.pet; }
+      else if (etat.pet !== petVu) { petVu = etat.pet; if (actif) petarades(t, etat.petN || 1, !!etat.sport); }
     }
     // roulement selon le sol
     const P = ROUL[(etat && etat.sol) || 'asphalte'] || ROUL.herbe, kv = Math.min(1, a / 8);

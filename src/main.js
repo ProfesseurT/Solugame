@@ -470,16 +470,11 @@ TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr
   mu: 1.35, muGlisse: 0.7, avant: 0.48, hauteur: 0.17, giration: 0.63, pneu: 13, arriere: 1.08, esp: 0.7, freinAr: 0.85, frMain: 1.5 };
 // Sa physique : celle des véhicules du joueur, son tempérament, sa croisière au doigt (16 m/s, plus vite vers le haut :
 // pilote.js, conduire). Lancée vite, un pas d'image peut dépasser l'épaisseur d'un mur (à 56 m/s et 20 images/s, 2,8 m) :
-// elle avance alors en plusieurs pas, jamais plus de 0,7 m chacun (le choc le plus fort de l'image est gardé).
+// elle avance alors en plusieurs pas, jamais plus de 0,7 m chacun (le choc le plus fort de l'image est gardé : vehicules.js,
+// update ; en mode sport, 246 km/h, jusqu'à huit pas).
 class Sportive extends Tracteur {
   constructor(modele, genre) { super(modele, genre); this.T = TEMPERAMENTS.sport; this.croisiere = 16; this.sport = true; }
-  update(dt, ...a) {
-    const n = Math.min(5, Math.ceil(Math.abs(this.v) * dt / 0.7));
-    if (n <= 1) { super.update(dt, ...a); return; }
-    let choc = 0;
-    for (let i = 0; i < n; i++) { super.update(dt / n, ...a); choc = Math.max(choc, this.chocVu); }
-    this.chocVu = choc;
-  }
+  nPas(dt) { const n = Math.min(5, Math.ceil(Math.abs(this.v) * dt / 0.7)); return this.ms > 0 ? Math.max(n, super.nPas(dt)) : n; }
 }
 /* La grange du moulin : la Vrille y attend sous sa bâche, figée dans le décor (monde.js : L.sport, une voiture garée de
    plus). Quand on la prend : elle et sa bâche s'effacent du décor (sa boîte, sa tache aussi), sa jumelle prend sa place ;
@@ -1252,6 +1247,7 @@ function vehiculeProche() {
 function auVolant(v) {
   veh = v; tr = v.p; tm = v.m;
   jeu.auVolant = true;
+  ctrl.pad.sport = false; ctrl.sport = ctrl.clav.courir; // (le mode sport de la manette, cliqué à pied : éteint en montant)
   if (v.genre === 'velo') { joueur.v = 0; return; } // (en selle : velos.js, MONTAGE ; ni moteur, ni radio)
   joueur.poste = v.poste; joueur.assis = true; joueur.v = 0; joueur.sync(0, temps);
   son.jouer('moteur-on'); son.radio(true); hud.radio(son.radioAllumee, tactile);
@@ -1266,7 +1262,7 @@ function monter(v) {
   gestes.monter(v, () => auVolant(v));
 }
 // Le véhicule reste à l'arrêt (il repartait seul), moteur et radio coupés
-function couperMoteur() { tr.v = 0; tr.vT = 0; tr.fm = 0; tr.pedale = 0; tr.frein = 0; son.radio(false); son.moteur(false, 0); }
+function couperMoteur() { tr.v = 0; tr.vT = 0; tr.fm = 0; tr.pedale = 0; tr.frein = 0; tr.ms = 0; tr.vHaut = 0; tr.kCroisiere = 1; son.radio(false); son.moteur(false, 0); }
 const aPied = () => { jeu.auVolant = false; };
 jeu.remplir = (cuve, debut, fin) => {
   const v = veh;
@@ -1282,7 +1278,7 @@ jeu.remplir = (cuve, debut, fin) => {
 // On coupe le moteur, puis on descend à gauche (gestes.js)
 function descendre() {
   if (gestes.actif) return;
-  couperMoteur(); ctrl.relacher();
+  couperMoteur(); ctrl.relacher(); ctrl.pad.sport = false; ctrl.sport = ctrl.clav.courir; // (le mode sport de la manette s'éteint en descendant)
   gestes.descendre(veh, aPied, () => {});
 }
 // Les cartons (mission.js) : charger ceux de la palette du chai (chai.js : le véhicule entre, on charge dedans, il
@@ -1704,7 +1700,7 @@ function toucher(tp) {
 }
 
 /* ------------------------------------------------------------------ boucle */
-let etat = 'accueil', temps = 0, tSon = 0, pasPrec = 0, tEtq = 0, largeur = 1, hauteurE = 1;
+let etat = 'accueil', temps = 0, tSon = 0, petSon = 0, pasPrec = 0, tEtq = 0, largeur = 1, hauteurE = 1;
 let camLibre = false, minuteAff = -1;
 const DANGER = { x: 0, z: 0, v: 0, h: 0, wtf: false };
 // le passant en p touche-t-il le véhicule e (l'un de ses deux cercles, à la distance où l'on repousse un passant :
@@ -1818,6 +1814,9 @@ function guider(dt) {
 // environ un degré de glisse), la flèche tenue va jusqu'au bout ; changer de flèche repart de zéro. La manette (le stick) et
 // le doigt sont proportionnels : rien à adoucir. x : la part du clavier, -1..1 ; rend le volant -1..1 (même sens).
 let volantClavier = 0;
+// au doigt, le mode sport : le manche poussé vers le haut au-delà de cette part de son rayon (à pied, on court au-delà de
+// 0,82 : pieton.js ; au volant, « un peu plus vite » commence à 0,4)
+const SPORT_DOIGT = 0.85;
 function auClavier(x, dt) {
   if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
   else { if (x * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, x - volantClavier)); }
@@ -1856,16 +1855,24 @@ function conduire(dt, dtm, dernier = true) {
         braq = volant;
         // (on ralentit pour tourner, pas en glisse : le doigt de côté y règle l'angle, l'accélérateur la tient ; Teddy,
         // 01/12/2026, le contre-braquage)
-        const vc = (tr.croisiere || croisiere(veh.genre)) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
+        // (le mode sport, le doigt franchement vers le haut : la croisière du véhicule en sport, kCroisiere ; vehicules.js)
+        const vc = (tr.croisiere || croisiere(veh.genre)) * (tr.kCroisiere || 1) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
         gaz = Math.max(-1, Math.min(1, (vc - tr.v) * 0.9));
       }
     }
   } else if (tactile && libre) gaz = tr.v > 0.3 ? -0.5 : 0;
   if (ctrl.fm && libre) fm = true;
+  // Le mode sport (Teddy, 01/12/2026 : « tu vas aussi ajouter un mode sport dans les voitures avec le même bouton que courir
+  // afin de donner du peps à tous les véhicules » ; vehicules.js : SPORT) : Maj au clavier, le clic du stick gauche à la
+  // manette (controles.js), le doigt poussé franchement vers le haut, au-delà du « un peu plus vite » (la conduite assistée
+  // garde la main si le doigt ne tourne pas : elle roule alors un peu plus vite, mais ne le demande jamais d'elle-même).
+  // Pas dans les rangs de la mission 2 (le guidage de l'enjambeur, ses passages), ni la remorque attelée (sa cinématique).
+  const m2 = M === traitement && (traitement.engage || traitement.guidage || traitement.pulverise || traitement.tArret > 0);
+  const sport = libre && !m2 && !tr.remorque && (ctrl.sport || (ctrl.id !== null && ctrl.jy < -SPORT_DOIGT));
   // mission 2 : une parcelle finie, l'enjambeur s'arrête tout seul au bout (on la note avant la suivante : mission2.js)
   if (M === traitement && traitement.tArret > 0) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
-  tr.update(dtm, gaz, braq, col, AUTOS, temps, fm);
+  tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
   if (M === traitement) traitement.pas(dtm); // les rampes traitent les rangs qu'elles survolent
   if (!dernier) return;
   if (veh.genre === 'velo') {
@@ -1880,7 +1887,8 @@ function conduire(dt, dtm, dernier = true) {
   if (tr.chocVu > 0.15) { son.jouer('choc'); cam.secousse = tr.chocVu; try { navigator.vibrate?.(40); } catch (_) { /* rien */ } }
   effets.maj(dtm, veh); // fumée, traces de dérapage, feuilles dans les vignes, gravillons
   tSon -= dt;
-  if (tSon <= 0) { tSon = 0.1; son.moteur(true, tr.v, tr); }
+  // (aussitôt, une pétarade du mode sport : avec ses flammes, vehicules.js et particules.js)
+  if (tSon <= 0 || tr.pet !== petSon) { tSon = 0.1; petSon = tr.pet; son.moteur(true, tr.v, tr); }
 }
 
 // À pied : le manche (doigt, souris) et le clavier, dans le repère de la caméra ; immobile pendant qu'on sert un verre
@@ -2296,6 +2304,7 @@ function miseAJour(dt) {
     for (let i = 0; i < k; i++) conduire(dt, dtm, i === k - 1);
   }
   else marcher(dtm);
+  hud.sport(jeu.auVolant && !gestes.actif && tr.ms > 0.5); // (le témoin du mode sport : conduire)
   // les chocs entre véhicules (chocs.js) : après le véhicule qu'on conduit, avant les voitures qui roulent (bourg) ; pas chez
   // Solumatic (l'extérieur hors de la scène)
   if (!isoles) chocs.maj(dtm, temps);
@@ -2867,6 +2876,7 @@ window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les se
 window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
+window.CL.effets = effets; window.CL.particules = particules; // ce que soulève le véhicule conduit, les flammes du mode sport (essais : modesport)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });

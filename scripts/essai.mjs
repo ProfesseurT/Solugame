@@ -125,6 +125,11 @@
 //             avec le mode WTF, la bâche qui s'envole, les vantaux, la bannière), la tête sous le toit, son moteur, sortir,
 //             descendre et remonter ; ses chiffres (0 à 100, pointe, freinage, adhérence, frein à main, glisse tenue, haute
 //             vitesse, un mur à pleine vitesse) ; ce qu'elle coûte ; laissée loin et reprise ; captures
+//   modesport le mode sport (01/12/2026 ; vehicules.js : SPORT) : chaque véhicule du joueur (tracteur, van, enjambeur, une
+//             voiture, la Vrille, le car, un vélo), le 0 à 50, 80 et 100 km/h et la pointe, sans et avec ; la roue libre une
+//             fois lâché ; le frein à main, la limite, la glisse au pied ; un mur à fond à 20 images par seconde ; un choc ;
+//             les entrées (Maj, le clic du stick gauche, le doigt, la conduite assistée qui ne l'allume pas) ; le témoin ; les
+//             pétarades, les flammes, la fumée noire, la danseuse ; la caméra ; le coût ; captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -4831,6 +4836,366 @@ if (scenario === 'sport') {
     log.push([`reprise (« ${lab} ») : au volant, sa physique à elle (vmax ${J.veh.p.T.vmax}, ${J.veh.p.sport ? 'Sportive' : 'une voiture'})`, lab === 'Prendre la voiture' && J.auVolant && J.veh.p.sport && J.veh.p.T.vmax === 80]);
     return log;
   });
+}
+
+if (scenario === 'modesport') {
+  // Le mode sport (Teddy, 01/12/2026 : « tu vas aussi ajouter un mode sport dans les voitures avec le même bouton que courir
+  // afin de donner du peps à tous les véhicules » ; vehicules.js : SPORT ; velos.js : SPRINT ; main.js : conduire). Pour
+  // chaque véhicule du joueur (le tracteur, le van, l'enjambeur, une voiture prise, la Vrille, le car, un vélo), sur la
+  // départementale dégagée, au clavier : le 0 à 50, à 80 et à 100 km/h (ou ce qu'il atteint), la vitesse de pointe, sans et
+  // avec le mode sport ; sans lui, le tempérament de toujours. En voiture : lâché à pleine vitesse, il ralentit en roue libre
+  // (sans le frein des vignes) ; le frein à main et la limite en mode sport (pas de tête-à-queue gratuit), la glisse à
+  // l'accélérateur ; un choc en mode sport (la quantité de mouvement conservée). Un mur pris à fond, à 20 images par seconde
+  // (la voiture, la Vrille, le vélo : jamais au travers). Les entrées : Maj au clavier, le clic du stick gauche (une manette
+  // simulée ; X reste le frein à main), le doigt poussé franchement vers le haut (la conduite assistée ne l'allume jamais
+  // d'elle-même, et le garde). Le témoin du HUD. Les pétarades et les flammes d'un moteur à essence (aucun programme de
+  // plus), la fumée noire d'un diesel, le vélo en danseuse. Le coût. Des captures (le témoin, la caméra sans et avec, les
+  // flammes, la Vrille la nuit, le tracteur, le vélo, le témoin sur un téléphone).
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' / '), false]]); for (const [msg, c] of r) ok(c, msg); };
+  await ev(() => {
+    CL.jouer(); CL.step(60);
+    const J = CL.jeu; J.minutes = 1 * 1440 + 10 * 60 + 30; CL.step(2); // (mercredi, 10 h 30)
+    window.MS = {
+      chiffres: {},
+      // les commandes au clavier (ky -1 : accélérer, +1 : freiner ; kx -1 : à gauche ; fm : frein à main ; sport : Maj)
+      clavier(ky, kx, fm, sport) { const c = CL.ctrl; c.id = null; c.jx = c.jy = 0; c.ky = ky; c.kx = kx; c.fm = !!fm; c.sport = !!sport; },
+      doigt(jx, jy) { const c = CL.ctrl; c.kx = c.ky = 0; c.fm = false; c.sport = false; c.id = 7; c.jx = jx; c.jy = jy; },
+      lacher() { this.clavier(0, 0, false, false); },
+      temoin: () => !document.getElementById('sport').hidden,
+      // la départementale dégagée (ni voitures, ni cyclistes) ; le décor retiré le temps d'une mesure (on mesure le véhicule)
+      degager() {
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+        for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+      },
+      sansDecor(f) { CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; try { return f(); } finally { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; } },
+      // sur la départementale, file vers l'est (z = 11,7), à v m/s ; au bout, 340 m en arrière sans rien changer d'autre
+      lancer(x, v) { this.degager(); this.lacher(); CL.teleporter(x, 11.7, Math.PI / 2); CL.step(2); const tr = CL.tr; tr.v = v; tr.sol = 'asphalte'; return tr; },
+      boucle(tr) { if (tr.pos.x > 170) { tr.pos.x -= 340; this.degager(); } },
+      beta: tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))),
+      // la place où l'on a pris le véhicule (on l'y rend avant d'en descendre : hors de la route des essais)
+      noter() { const tr = CL.tr; this.place = { x: tr.pos.x, z: tr.pos.z, h: tr.h }; },
+      descendre() {
+        const J = CL.jeu; if (!J.auVolant) return;
+        const tr = CL.tr, p = this.place; this.lacher(); tr.v = 0;
+        if (p) CL.teleporter(p.x, p.z, p.h);
+        CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
+      },
+      // à fond pendant T secondes, sans ou avec le mode sport (allumé une seconde avant, à l'arrêt) : les temps, la pointe
+      mesurer(sport, T = 35) {
+        return this.sansDecor(() => {
+          const tr = this.lancer(-170, 0); tr.pedale = 0;
+          if (sport) for (let k = 0; k < 60; k++) { this.clavier(0, 0, false, true); tr.sol = 'asphalte'; CL.step(1); tr.v = 0; }
+          const o = { t50: null, t80: null, t100: null, vmax: 0, msMin: 9, propre: true };
+          let t = 0;
+          for (let k = 0; k < 60 * T; k++) {
+            this.clavier(-1, 0, false, sport); tr.sol = 'asphalte'; CL.step(1); this.boucle(tr); t += 1 / 60;
+            if (o.t50 === null && tr.v >= 50 / 3.6) o.t50 = t;
+            if (o.t80 === null && tr.v >= 80 / 3.6) o.t80 = t;
+            if (o.t100 === null && tr.v >= 100 / 3.6) o.t100 = t;
+            o.vmax = Math.max(o.vmax, tr.v); o.msMin = Math.min(o.msMin, tr.ms);
+            // (sans le mode sport : rien n'a bougé, le tempérament est celui du véhicule, le niveau à zéro)
+            if (!sport && (tr.ms !== 0 || (tr.Te && tr.Te !== tr.T) || tr.kCroisiere !== 1)) o.propre = false;
+          }
+          o.ms = tr.ms; o.v = tr.v;
+          return o;
+        });
+      },
+      // les deux mesures d'un véhicule, et leur ligne
+      comparer(nom, gain) {
+        const a = this.mesurer(false), b = this.mesurer(true), f = x => x === null ? 'jamais' : x.toFixed(1) + ' s', k = x => (x * 3.6).toFixed(0);
+        this.chiffres[nom] = { sans: a, avec: b };
+        const g = b.vmax / a.vmax - 1;
+        // (plus vif : il atteint 50 km/h plus tôt, ou, s'il n'y arrive pas, 90 % de sa pointe d'avant plus tôt)
+        return [`${nom} : 0 à 50 km/h ${f(a.t50)} -> ${f(b.t50)}, 0 à 80 ${f(a.t80)} -> ${f(b.t80)}, 0 à 100 ${f(a.t100)} -> ${f(b.t100)} ; pointe ${k(a.vmax)} -> ${k(b.vmax)} km/h (${g >= 0 ? '+' : ''}${(g * 100).toFixed(0)} %) ; sans le mode sport, le tempérament de toujours ; avec, son niveau ${b.msMin.toFixed(2)} au plus bas`,
+          a.propre && b.msMin > 0.95 && g > gain[0] && g < gain[1] && (a.t50 === null || (b.t50 !== null && b.t50 < a.t50))];
+      },
+      // un mur pris à fond, en mode sport, à 20 images par seconde : le mur nord de la grange du moulin (0,5 m d'épaisseur)
+      mur(v0, d = 25) {
+        const g = CL.monde.lieux.sport, M = g.grange.murs, tr = CL.tr, sols = new Set();
+        this.lacher(); CL.teleporter(g.x + 2.5, M.z0 - d, 0); CL.step(2); tr.ms = 1; tr.v = v0; tr.pedale = 1;
+        let z = tr.pos.z, dedans = false, choc = 0, vAv = 0;
+        for (let k = 0; k < 80; k++) {
+          this.clavier(-1, 0, false, true); vAv = tr.v; sols.add(tr.sol); CL.step(1, 1 / 20); choc = Math.max(choc, tr.chocVu);
+          if (tr.pos.z > M.z0 + M.e) dedans = true;
+          z = tr.pos.z; if (tr.chocVu > 0.1 || (k > 3 && Math.abs(tr.v) < 1)) break;
+        }
+        this.lacher(); tr.v = 0; CL.step(5);
+        return { z, dedans, choc, z0: M.z0, v: vAv, sols: [...sols].join(', ') };
+      },
+      // une voiture de la départementale arrêtée dans sa file (banc chocs : CH.poser)
+      poser(v, x, sens) {
+        if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+        v.vmax0 = v.vmax0 ?? v.vmax; v.rattacher(sens, 0); v.vmax = 0.001; v.x = x; v.z = v.zVoie; v.hc = v.base;
+        v.secX = v.secZ = v.secXv = v.secZv = 0; v.mesh.rotation.set(0, v.base, 0, 'YXZ');
+      },
+      liberer() { for (const v of CL.voitures()) v.vmax = v.vmax0 ?? v.vmax; },
+    };
+  });
+  // 1. le tracteur, le van, l'enjambeur (du domaine) : sans et avec le mode sport
+  await etape('tracteur, van, enjambeur', () => {
+    const log = [];
+    for (const [genre, nom, gain] of [['tracteur', 'le tracteur', [0.1, 0.25]], ['van', 'le van', [0.15, 0.35]], ['enjambeur', 'l\'enjambeur', [0.05, 0.2]]]) {
+      MS.descendre();
+      if (!CL.remonter(genre)) { log.push([nom + ' : au volant', false]); continue; }
+      MS.noter();
+      log.push(MS.comparer(nom, gain));
+    }
+    return log;
+  });
+  // 2. les entrées, au volant du van : Maj au clavier, le clic du stick gauche (une manette simulée), le doigt ; le témoin
+  await etape('les entrées', () => {
+    const log = [], J = CL.jeu, C = CL.ctrl, temoin = MS.temoin;
+    MS.descendre(); CL.remonter('van'); MS.noter();
+    const tr = CL.tr;
+    // au clavier : Maj tenu (le bouton qui fait courir), la flèche du haut
+    MS.degager(); MS.lacher(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(5);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft' }));
+    const maj = C.sport && C.courir;
+    for (let k = 0; k < 90; k++) { C.id = null; C.ky = -1; C.kx = 0; CL.step(1); }
+    const msMaj = tr.ms, vuMaj = temoin();
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', code: 'ShiftLeft' }));
+    for (let k = 0; k < 90; k++) { C.id = null; C.ky = -1; C.kx = 0; CL.step(1); }
+    const msApres = tr.ms, vuApres = temoin();
+    log.push([`au clavier, Maj tenu (le bouton qui fait courir) : le mode sport (${maj}), son niveau ${msMaj.toFixed(2)} en 1,5 s, le témoin « SPORT » allumé ; Maj lâché : ${msApres.toFixed(2)} 1,5 s après, le témoin éteint`, maj && msMaj > 0.95 && vuMaj && msApres === 0 && !vuApres && !C.sport]);
+    // à la manette (simulée) : le clic du stick gauche (L3, bouton 10) l'allume, un autre l'éteint ; X (bouton 2) reste le frein
+    // à main, sans le mode sport
+    const gp0 = navigator.getGamepads, B = Array.from({ length: 17 }, () => ({ value: 0 })), pad = { connected: true, axes: [0, 0, 0, 0], buttons: B };
+    navigator.getGamepads = () => [pad];
+    try {
+      const lire = () => C.lireManette();
+      B[7] = { value: 1 }; lire(); // (RT : accélérer)
+      B[10] = { value: 1 }; lire(); B[10] = { value: 0 }; lire();
+      const l3 = C.sport && C.pad.sport;
+      for (let k = 0; k < 60; k++) { lire(); C.id = null; CL.step(1); }
+      const msPad = tr.ms, vuPad = temoin(), accel = C.ky < 0;
+      B[2] = { value: 1 }; lire(); const xFm = C.fm, xSport = C.sport; B[2] = { value: 0 }; lire();
+      B[10] = { value: 1 }; lire(); B[10] = { value: 0 }; lire();
+      const off = !C.sport;
+      for (let k = 0; k < 90; k++) { lire(); C.id = null; CL.step(1); }
+      log.push([`à la manette : un clic du stick gauche (L3) l'allume (${l3}), la gâchette accélère (${accel}), niveau ${msPad.toFixed(2)}, le témoin ${vuPad ? 'allumé' : 'éteint'} ; X : le frein à main (${xFm}), le mode sport gardé (${xSport}) ; un autre clic l'éteint (${off}, niveau ${tr.ms.toFixed(2)} 1,5 s après)`, l3 && accel && msPad > 0.95 && vuPad && xFm && xSport && off && tr.ms === 0]);
+      // allumé à pied, il s'éteint en montant ; allumé au volant, il s'éteint en descendant
+      B[7] = { value: 0 }; lire(); tr.v = 0; CL.step(5);
+      B[10] = { value: 1 }; lire(); B[10] = { value: 0 }; lire();
+      MS.descendre(); const pied = C.pad.sport === false && !C.sport;
+      B[10] = { value: 1 }; lire(); B[10] = { value: 0 }; lire(); const aPied = C.pad.sport;
+      CL.remonter('van'); const monte = !C.pad.sport && !C.sport;
+      log.push([`la manette : le mode sport s'éteint en descendant (${pied}) ; cliqué à pied (${aPied}), éteint en montant (${monte})`, pied && aPied && monte]);
+    } finally { navigator.getGamepads = gp0; C.lireManette(); }
+    MS.noter();
+    // au doigt : posé sans tourner, la conduite assistée mène (vers le bureau du chai) sans jamais allumer le mode sport ;
+    // poussé franchement vers le haut (au-delà de 0,85), le mode sport, la conduite assistée toujours aux commandes, un peu
+    // plus vite ; vers le haut sans plus (0,6), « un peu plus vite », sans le mode sport
+    const m = CL.mission, e0 = m.etape; m.etape = 'retour'; m.itin = null;
+    MS.degager(); CL.teleporter(60, 11.7, -Math.PI / 2); CL.step(3);
+    let pilote = 0, msMax = 0, chocs = 0;
+    for (let k = 0; k < 60 * 6; k++) { MS.doigt(0, -0.2); CL.step(1); if (J.pilote) pilote++; msMax = Math.max(msMax, tr.ms); if (tr.chocVu > 0.15) chocs++; }
+    const v1 = tr.v, vu1 = temoin();
+    log.push([`au doigt, posé sans tourner : la conduite assistée mène (${(pilote / 60).toFixed(1)} s sur 6, ${v1.toFixed(1)} m/s), le mode sport jamais allumé (niveau ${msMax} au plus, le témoin ${vu1 ? 'allumé' : 'éteint'})`, pilote > 300 && msMax === 0 && !vu1]);
+    pilote = 0; let vMax = 0, msD = 0;
+    for (let k = 0; k < 60 * 4; k++) { MS.doigt(0, -0.95); CL.step(1); if (J.pilote) pilote++; vMax = Math.max(vMax, tr.v); msD = tr.ms; if (tr.chocVu > 0.15) chocs++; }
+    const vu2 = temoin(), k2 = tr.kCroisiere;
+    log.push([`au doigt, poussé franchement vers le haut : le mode sport (niveau ${msD.toFixed(2)}, le témoin ${vu2 ? 'allumé' : 'éteint'}), la conduite assistée toujours aux commandes (${(pilote / 60).toFixed(1)} s sur 4), sa croisière ×${k2.toFixed(2)} (${vMax.toFixed(1)} m/s au plus) ; aucun choc (${chocs})`, msD > 0.95 && vu2 && pilote > 200 && k2 > 1.15 && chocs === 0]);
+    for (let k = 0; k < 60 * 2; k++) { MS.doigt(0, -0.6); CL.step(1); }
+    log.push([`au doigt, vers le haut sans plus (0,6 : « un peu plus vite ») : pas de mode sport (niveau ${tr.ms})`, tr.ms === 0 && !temoin()]);
+    MS.lacher(); m.etape = e0; m.itin = null; tr.v = 0; CL.step(5);
+    // à pied, pas de témoin
+    MS.descendre(); log.push(['à pied, pas de témoin', !temoin()]);
+    return log;
+  });
+  // 3. une voiture prise (le parking du domaine) : ses chiffres, la roue libre, le frein à main, la limite, la glisse au pied
+  await etape('une voiture', () => {
+    const log = [], J = CL.jeu, DEG = 180 / Math.PI;
+    MS.descendre();
+    const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+    if (!(J.auVolant && J.veh.genre === 'voiture')) return [['au volant d\'une voiture prise', false]];
+    MS.noter();
+    log.push(MS.comparer('une voiture', [0.15, 0.35]));
+    const R = MS.sansDecor(() => {
+      const o = {};
+      // lâché à pleine vitesse (le pied gardé, puis levé) : la roue libre, sans le frein des vignes
+      let tr = MS.lancer(-170, 0);
+      for (let k = 0; k < 60 * 25; k++) { MS.clavier(-1, 0, false, true); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); }
+      const vS = tr.v; let dMax = 0, vA = tr.v;
+      for (let k = 0; k < 60 * 3; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); dMax = Math.max(dMax, (vA - tr.v) * 60); vA = tr.v; }
+      o.lache = { vS, v3: tr.v, dMax, ms: tr.ms };
+      for (let k = 0; k < 60 * 20; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); }
+      o.lache.v20 = tr.v; o.lache.vH = tr.vHaut;
+      // le frein à main, volant à fond, sans gaz, à 15 et 20 m/s : sans, puis avec le mode sport
+      for (const v0 of [15, 20]) for (const sp of [false, true]) {
+        tr = MS.lancer(-150, v0); if (sp) tr.ms = 1;
+        const h0 = tr.h, C = [], V = []; let b = 0, recule = false;
+        for (let k = 0; k < 120; k++) { MS.clavier(0, -1, true, sp); tr.sol = 'asphalte'; CL.step(1); let d = tr.h - h0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; C.push(Math.abs(d) * DEG); V.push(tr.v); if (tr.v > 3) b = Math.max(b, Math.abs(MS.beta(tr)) * DEG); if (tr.v < -0.5) recule = true; }
+        let saut = 0; for (let i = 15; i < C.length; i++) if (V[i] > 5) saut = Math.max(saut, Math.abs(C[i] - C[i - 15]));
+        const i45 = C.findIndex(c => c >= 45);
+        o['fm' + v0 + (sp ? 's' : '')] = { c25: C[14], c50: C[29], c100: C[59], fin: C[119], b, saut, t45: i45 < 0 ? 99 : (i45 + 1) / 60, recule };
+      }
+      // à la limite : à fond, en butée de volant, à 20 m/s (2 s) ; sans, puis avec
+      for (const sp of [false, true]) {
+        tr = MS.lancer(-150, 20); if (sp) tr.ms = 1; let a = 0, b = 0, recule = false;
+        for (let k = 0; k < 120; k++) { MS.clavier(-1, -1, false, sp); tr.sol = 'asphalte'; CL.step(1); a = Math.max(a, Math.abs(tr.v * tr.lacet)); if (tr.v > 3) b = Math.max(b, Math.abs(MS.beta(tr)) * DEG); if (tr.v < -0.5) recule = true; }
+        o['butee' + (sp ? 's' : '')] = { a, b, v: tr.v, recule };
+      }
+      // la glisse au pied (sans frein à main) : à 12 m/s, à fond, le volant à gauche une seconde, puis le volant qui règle
+      // l'angle vers 0,4 rad ; sans, puis avec (une propulsion en mode sport : les roues arrière patinent)
+      for (const sp of [false, true]) {
+        tr = MS.lancer(-150, 12); if (sp) tr.ms = 1; let bm = 0, tenue = 0, recule = false, patin = 0;
+        for (let k = 0; k < 60 * 4; k++) { const bb = MS.beta(tr), t = k / 60; MS.clavier(-1, t < 1 ? -1 : -Math.max(-1, Math.min(1, (bb + 0.4) * 2)), false, sp); tr.sol = 'asphalte'; CL.step(1); bm = Math.max(bm, Math.abs(bb) * DEG); if (t > 1 && Math.abs(bb) > 0.15) tenue += 1 / 60; if (tr.v < -0.5) recule = true; patin = Math.max(patin, tr.patin); }
+        o['pied' + (sp ? 's' : '')] = { bm, tenue, recule, patin, v: tr.v };
+      }
+      return o;
+    });
+    MS.lacher(); CL.step(5);
+    const L = R.lache;
+    log.push([`lâché à ${(L.vS * 3.6).toFixed(0)} km/h, le pied gardé : il ralentit en roue libre (${L.dMax.toFixed(2)} m/s² au plus, ${(L.v3 * 3.6).toFixed(0)} km/h 3 s après, ${(L.v20 * 3.6).toFixed(0)} km/h 20 s après, sa pointe ordinaire ; le niveau ${L.ms})`, L.dMax < 2.2 && L.v3 > L.vS - 6 && L.ms === 0 && L.vH === 0 && Math.abs(L.v20 - MS.chiffres['une voiture'].sans.vmax) < 0.6]);
+    for (const v0 of [15, 20]) {
+      const a = R['fm' + v0], b = R['fm' + v0 + 's'];
+      log.push([`frein à main et volant à fond à ${v0} m/s, sans -> avec le mode sport : ${a.c25.toFixed(0)}° -> ${b.c25.toFixed(0)}° à 0,25 s, ${a.c50.toFixed(0)}° -> ${b.c50.toFixed(0)}° à 0,5 s, ${a.fin.toFixed(0)}° -> ${b.fin.toFixed(0)}° à 2 s ; 45° à ${a.t45 < 99 ? a.t45.toFixed(2) : 'jamais'} -> ${b.t45 < 99 ? b.t45.toFixed(2) : 'jamais'} s ; au plus ${a.saut.toFixed(0)}° -> ${b.saut.toFixed(0)}° en un quart de seconde ; jamais en arrière`,
+        b.c25 < 18 && b.saut <= 36 && b.t45 >= 0.6 && !b.recule && !a.recule]);
+    }
+    { const a = R.butee, b = R.butees;
+      log.push([`à la limite (à fond, en butée, 20 m/s), sans -> avec : ${(a.a / 9.81).toFixed(2)} -> ${(b.a / 9.81).toFixed(2)} g, l'arrière à ${a.b.toFixed(0)}° -> ${b.b.toFixed(0)}° au plus (l'ESP de sport le laisse glisser un peu plus, le rattrape), ${b.v.toFixed(1)} m/s à 2 s`, b.b < 45 && !b.recule && b.v > 5]); }
+    { const a = R.pied, b = R.pieds;
+      log.push([`la glisse au pied (12 m/s, à fond, sans frein à main), sans -> avec : l'arrière à ${a.bm.toFixed(0)}° -> ${b.bm.toFixed(0)}° au plus, tenue ${a.tenue.toFixed(1)} -> ${b.tenue.toFixed(1)} s au-delà de 9°, les roues arrière qui patinent ${a.patin.toFixed(2)} -> ${b.patin.toFixed(2)} ; pas de tête-à-queue`, b.bm < 75 && !b.recule && b.bm >= a.bm]); }
+    // un mur à fond, en mode sport, à 20 images par seconde
+    { const w = MS.mur(MS.chiffres['une voiture'].avec.vmax);
+      log.push([`la voiture lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur nord de la grange, 20 images par seconde (sur ${w.sols}) : arrêtée devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]); }
+    // un choc en mode sport, par l'arrière dans une voiture arrêtée (chocs.js) : la quantité de mouvement conservée
+    {
+      const V = CL.voitures(), v = V[0];
+      V.forEach((w, i) => { if (w !== v) MS.poser(w, 300 + i * 12, 1); });
+      MS.poser(v, 0, 1);
+      CL.teleporter(-40, 11.7, Math.PI / 2); CL.step(1);
+      const T = CL.chocs.trace = [];
+      for (let i = 0; i < 300 && !T.length; i++) { const t = CL.tr; t.v = 24; t.vT = 0; t.lacet = 0; t.ms = 1; MS.clavier(-1, 0, false, true); CL.step(1); }
+      const r = T[0];
+      CL.chocs.trace = null;
+      if (!r) log.push(['un choc en mode sport : il a eu lieu', false]);
+      else {
+        const [a1, a2, a3, b1, b2, b3] = r.avant, [A1, A2, A3, B1, B2, B3] = r.apres;
+        const P0 = Math.hypot(r.ma * a1 + r.mb * b1, r.ma * a2 + r.mb * b2), dP = Math.hypot(r.ma * (A1 - a1) + r.mb * (B1 - b1), r.ma * (A2 - a2) + r.mb * (B2 - b2)) / Math.max(1, P0);
+        const E = w => 0.5 * r.ma * (w[0] ** 2 + w[1] ** 2) + 0.5 * r.Ia * w[2] ** 2 + 0.5 * r.mb * (w[3] ** 2 + w[4] ** 2) + 0.5 * r.Ib * w[5] ** 2;
+        log.push([`un choc en mode sport, par l'arrière à 24 m/s (${r.a} contre ${r.b}) : la quantité de mouvement conservée (écart ${(dP * 100).toExponential(1)} %), l'énergie baisse (${(E(r.avant) / 1000).toFixed(0)} -> ${(E(r.apres) / 1000).toFixed(0)} kJ)`, dP < 1e-6 && E(r.apres) <= E(r.avant) + 1e-6]);
+      }
+      MS.lacher(); CL.tr.v = 0; CL.step(60); MS.liberer();
+    }
+    // les pétarades et les flammes : lancé en mode sport, le pied levé haut dans les tours ; aucun programme de plus
+    {
+      const tr = CL.tr, F = CL.particules.flammes;
+      MS.degager(); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); tr.v = 14; tr.ms = 1;
+      for (let k = 0; k < 60 * 2; k++) { MS.clavier(-1, 0, false, true); CL.step(1); }
+      CL.renderer.render(CL.scene, CL.camera); const prog0 = CL.renderer.info.programs.length;
+      const pet0 = tr.pet, reg = tr.regime; let flammes = 0, n = 0;
+      for (let k = 0; k < 40; k++) { MS.clavier(0, 0, false, true); CL.step(1); flammes = Math.max(flammes, F.n); if (F.n) n++; }
+      CL.renderer.render(CL.scene, CL.camera);
+      const prog1 = CL.renderer.info.programs.length, pet = tr.pet - pet0;
+      log.push([`le pied levé à ${(tr.v * 3.6).toFixed(0)} km/h, haut dans les tours (régime ${reg.toFixed(2)}) : ${pet} pétarade(s) (${tr.petN} claquement(s)), des flammes au pot (${flammes} à la fois au plus, ${n} images), aucun programme de plus (${prog0} -> ${prog1})`, pet >= 1 && flammes > 0 && prog1 === prog0]);
+      // sans le mode sport : ni pétarade ni flamme
+      for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, false); CL.step(1); }
+      const p1 = tr.pet; let fl = 0;
+      for (let k = 0; k < 60; k++) { MS.clavier(0, 0, false, false); CL.step(1); fl = Math.max(fl, F.n); }
+      log.push([`sans le mode sport, le pied levé : ni pétarade (${tr.pet - p1}) ni flamme (${fl})`, tr.pet === p1 && fl === 0]);
+    }
+    return log;
+  });
+  // des captures : la caméra du jeu sans et avec le mode sport, à la même vitesse ; le témoin ; les flammes
+  await ev(() => { CL.photo(); MS.degager(); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 21; for (let k = 0; k < 150; k++) { MS.clavier(-1, 0, false, false); CL.tr.v = 21; CL.step(1); } MS.fov = [CL.camera.fov, CL.cam.dist, Math.abs(CL.camera.position.y - CL.cam.pos.y)]; });
+  await capture('modesport-camera-sans');
+  await etape('la caméra', () => {
+    const tr = CL.tr; let vib = 0;
+    for (let k = 0; k < 150; k++) { MS.clavier(-1, 0, false, true); tr.v = 21; CL.step(1); if (k > 90) vib = Math.max(vib, Math.abs(CL.camera.position.y - CL.cam.pos.y)); }
+    const [f0, d0, y0] = MS.fov, f1 = CL.camera.fov, d1 = CL.cam.dist;
+    return [[`la caméra à 76 km/h, sans -> avec le mode sport : le champ ${f0.toFixed(1)}° -> ${f1.toFixed(1)}°, la distance ${d0.toFixed(1)} -> ${d1.toFixed(1)} m, elle vibre (${(vib * 100).toFixed(1)} cm ; ${(y0 * 100).toFixed(1)} sans)`, f1 > f0 + 4 && d1 < d0 && vib > y0]];
+  });
+  await capture('modesport-camera-avec');
+  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 16; CL.tr.ms = 1; for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 12; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  await capture('modesport-flammes');
+  await ev(() => { const tr = CL.tr; MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); CL.effets.tFlamme = 6; CL.effets.tJet = 0; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 5.5 + c * 2.2, 1.1, tr.pos.z - c * 5.5 - s * 2.2, tr.pos.x - s * 2, 0.4, tr.pos.z - c * 2); CL.step(2); CL.effets.tFlamme = 6; });
+  await capture('modesport-flammes-pres');
+  await ev(() => { CL.photo(); MS.lacher(); CL.step(10); });
+  // 4. la Vrille : ses chiffres, un mur à fond ; la nuit, ses flammes
+  await etape('la Vrille', () => {
+    const log = [], J = CL.jeu, g = CL.monde.lieux.sport;
+    MS.descendre();
+    CL.teleporter(g.x - 0.5, g.z + 3.55, Math.PI); CL.step(4); CL.agir(); CL.step(30); CL.finirGeste(); CL.step(150);
+    if (!(J.auVolant && J.veh.p.sport)) return [['au volant de la Vrille', false]];
+    MS.place = { x: g.x, z: g.z + 9, h: 0 };
+    log.push(MS.comparer('la Vrille', [0.1, 0.3]));
+    const w = MS.mur(MS.chiffres['la Vrille'].avec.vmax);
+    log.push([`la Vrille lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur nord de la grange, 20 images par seconde (jusqu'à huit pas par image ; sur ${w.sols}) : arrêtée devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]);
+    // le coût d'un pas d'image de sa conduite, à 40 m/s, sans et avec le mode sport
+    const tr = CL.tr, N = 1500, us = [];
+    for (const sp of [0, 1]) {
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) { if (i % 150 === 0) { tr.placer(-150, 11.7, Math.PI / 2); tr.v = 40; tr.ms = sp; } tr.update(1 / 60, 1, 0, CL.col, CL.autos, i / 60, 0, sp); }
+      us.push((performance.now() - t0) / N * 1000);
+    }
+    tr.ms = 0; tr.v = 0;
+    log.push([`un pas d'image de la Vrille à 40 m/s : ${us[0].toFixed(1)} µs sans le mode sport, ${us[1].toFixed(1)} µs avec (un pas de plus au-delà de 0,7 m)`, true]);
+    return log;
+  });
+  await ev(() => { MS.lacher(); CL.jeu.minutes = 1440 + 22 * 60; MS.degager(); CL.teleporter(-110, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 30; CL.tr.ms = 1; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 10; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  await capture('modesport-vrille-nuit');
+  await ev(() => { MS.lacher(); CL.tr.v = 0; CL.jeu.minutes = 1440 + 11 * 60; CL.step(10); });
+  // 5. le car (de la ligne 18, garé : mode WTF)
+  await etape('le car', () => {
+    const log = [], J = CL.jeu, Q = CL.quartier;
+    MS.descendre();
+    if (!J.wtf) J.basculerWtf();
+    const C18 = Q.car18, lx = -1.9, lz = 4.9, c = Math.cos(C18.h), s = Math.sin(C18.h);
+    for (const g of CL.gens) g.p.placer(g.p.pos.x + 400, g.p.pos.z, 0);
+    CL.teleporter(C18.x + lx * c + lz * s, C18.z - lx * s + lz * c, C18.h + Math.PI / 2); CL.step(10);
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    J.basculerWtf();
+    if (!(J.auVolant && J.veh.genre === 'car')) return [['au volant du car', false]];
+    MS.noter();
+    log.push(MS.comparer('le car', [0.05, 0.2]));
+    return log;
+  });
+  // 6. un vélo (de course, s'il y en a un de garé) : on sprinte en danseuse ; un mur à fond
+  await etape('le vélo', () => {
+    const log = [], J = CL.jeu;
+    MS.descendre();
+    const G = CL.gares.find(g => g.genre === 'course' && !g.pris) || CL.gares.find(g => !g.pris && !g.mur), co = Math.cos(G.h), si = Math.sin(G.h);
+    for (const k of [1, -1, 1.4, -1.4]) { CL.teleporter(G.x - co * 0.75 * k, G.z + si * 0.75 * k, G.h); CL.step(3); if (CL.veloProche && CL.veloProche.gare === G) break; }
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    if (!(J.auVolant && J.veh.genre === 'velo')) return [['en selle (' + G.genre + ')', false]];
+    MS.noter();
+    log.push(MS.comparer('un vélo (' + G.genre + ')', [0.15, 0.4]));
+    // en danseuse au sprint, sur le plat
+    const tr = MS.lancer(-120, 6); let dan = 0;
+    for (let k = 0; k < 120; k++) { MS.clavier(-1, 0, false, true); tr.sol = 'asphalte'; CL.step(1); dan = Math.max(dan, tr.dan); }
+    log.push([`au sprint, sur le plat : en danseuse (${dan.toFixed(2)})`, dan > 0.9]);
+    const w = MS.mur(MS.chiffres['un vélo (' + G.genre + ')'].avec.vmax, 8);
+    log.push([`le vélo lancé à ${(w.v * 3.6).toFixed(0)} km/h au sprint contre le mur de la grange, 20 images par seconde (sur ${w.sols}) : arrêté devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.1]);
+    return log;
+  });
+  // (la caméra posée un peu devant : le temps de la capture, le jeu continue, le vélo avance d'environ 2,5 m)
+  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 8; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.tr.sol = 'asphalte'; CL.step(1); } const tr = CL.tr, s = Math.sin(tr.h), c = Math.cos(tr.h), a = 2.5 + tr.v * 0.25; MS.vVelo = tr.v; CL.photo(tr.pos.x + s * (a + 2.2) + c * 3.2, tr.pos.y + 1.2, tr.pos.z + c * (a + 2.2) - s * 3.2, tr.pos.x + s * a, tr.pos.y + 0.9, tr.pos.z + c * a); CL.step(1); });
+  await capture('modesport-velo');
+  // 7. le tracteur, sa fumée noire en mode sport (un diesel) ; le témoin sur un téléphone
+  await etape('la fumée noire', () => {
+    const log = [], P = CL.particules;
+    CL.photo(); MS.descendre(); CL.remonter('tracteur'); MS.noter();
+    MS.degager(); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2);
+    const noire = () => { let n = 0; for (let i = 0; i < P.n; i++) { const h = P.pool[i].c.getHex(); if (h === 0x45434a || h === 0x56535c) n++; } return n; };
+    let sans = 0, avec = 0;
+    for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, false); CL.step(1); sans = Math.max(sans, noire()); }
+    CL.tr.v = 2; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); avec = Math.max(avec, noire()); }
+    log.push([`le tracteur à pleine charge : des bouffées de fumée noire en mode sport (${avec} à la fois), aucune sans (${sans})`, avec > 3 && sans === 0]);
+    return log;
+  });
+  await capture('modesport-tracteur');
+  // (la taille d'un téléphone : changer isMobile ou hasTouch rechargerait la page)
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: W < 600, hasTouch: W < 600 });
+  await ev(() => { for (let k = 0; k < 40; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } });
+  await capture('modesport-temoin-telephone');
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: W < 600 ? 2 : 1, isMobile: W < 600, hasTouch: W < 600 });
+  await ev(() => { MS.lacher(); CL.tr.v = 0; CL.step(10); });
+  // le tableau des chiffres
+  const T = await ev(() => MS.chiffres);
+  const f = x => x === null || x === undefined ? '-' : x.toFixed(1);
+  console.log('les chiffres (sans -> avec le mode sport) : 0 à 50 km/h, 0 à 80, 0 à 100 (s) ; pointe (km/h)');
+  for (const [nom, c] of Object.entries(T)) if (c && c.sans) console.log(`  ${nom.padEnd(22)} ${f(c.sans.t50)} -> ${f(c.avec.t50)} | ${f(c.sans.t80)} -> ${f(c.avec.t80)} | ${f(c.sans.t100)} -> ${f(c.avec.t100)} | ${(c.sans.vmax * 3.6).toFixed(0)} -> ${(c.avec.vmax * 3.6).toFixed(0)}`);
 }
 
 if (scenario === 'portesordi') {

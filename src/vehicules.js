@@ -84,6 +84,29 @@ export const TEMPERAMENTS = {
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
     rapports: [0, 99], resVigne: 1, ressorts: 0 },
 };
+/* Le mode sport (Teddy, 01/12/2026 : « tu vas aussi ajouter un mode sport dans les voitures avec le même bouton que courir
+   afin de donner du peps à tous les véhicules ») : tant qu'on le tient (main.js : Maj, le clic du stick gauche, le doigt
+   poussé franchement vers le haut), le tempérament est retouché par ces facteurs, chacun selon son caractère (ms, 0..1 : il
+   monte en une demi-seconde, retombe en une seconde ; à zéro, le tempérament est celui de toujours, au bit près).
+   acc : la reprise ; vmax : la vitesse de pointe (l'asymptote de la reprise, la résistance de l'air l'arrête avant) ;
+   rapports : les rapports tirés plus haut (le moteur monte plus haut dans les tours avant de passer le suivant : le son) ;
+   alat : ce que la direction s'autorise de côté ; vif : la vitesse du volant ; esp : le correcteur de trajectoire (moins
+   d'1 : il laisse glisser un peu plus ; le couple qui empêche le tête-à-queue, plus bas, reste) ; patin : les roues
+   arrière peuvent patiner à l'accélération sans le frein à main (une propulsion : la glisse se tient au pied) ; croisiere :
+   la vitesse au doigt (pilote.js, main.js) ; essence : pétarades et flammes au lever de pied (audio.js, particules.js ; un
+   diesel crache plutôt sa fumée noire). Un tracteur, l'enjambeur ou un car gagnent peu ; une voiture beaucoup ; la Vrille
+   devient une bête (main.js : Sportive). Le vélo a sa physique (velos.js : VeloJoueur, il sprinte en danseuse). */
+export const SPORT = {
+  tracteur: { acc: 1.3, vmax: 1.15, rapports: 1.2, alat: 1.04, vif: 1.15, esp: 0.85, croisiere: 1.12 },
+  enjambeur: { acc: 1.2, vmax: 1.1, rapports: 1.15, alat: 1, vif: 1.1, esp: 1, croisiere: 1.08 },
+  van: { acc: 1.35, vmax: 1.22, rapports: 1.25, alat: 1.08, vif: 1.25, esp: 0.6, croisiere: 1.2, essence: true },
+  voiture: { acc: 1.45, vmax: 1.28, rapports: 1.3, alat: 1.1, vif: 1.3, esp: 0.45, croisiere: 1.25, patin: true, essence: true },
+  car: { acc: 1.2, vmax: 1.12, rapports: 1.15, alat: 1.03, vif: 1.1, esp: 1, croisiere: 1.08 },
+  camion: { acc: 1.22, vmax: 1.12, rapports: 1.15, alat: 1.04, vif: 1.1, esp: 0.9, croisiere: 1.08 },
+  sport: { acc: 1.4, vmax: 1.25, rapports: 1.15, alat: 1.08, vif: 1.35, esp: 0.4, croisiere: 1.6, patin: true, essence: true },
+};
+// un pas de conduite en mode sport ne dépasse pas cette longueur (m) : plus vite, il avance en plusieurs (un mur fait 0,5 m)
+const PAS_SPORT = 0.7;
 // la tenue de route d'un tempérament qui n'en dit rien (un tempérament fait ailleurs, { ...TEMPERAMENTS.car, ... })
 const DYN = { mu: 1.1, muGlisse: 0.8, avant: 0.55, hauteur: 0.25, giration: 0.55, pneu: 9, arriere: 1.1, esp: 1, freinAr: 0.8, frMain: 1.4 };
 const G = 9.81;
@@ -137,19 +160,82 @@ export class Tracteur {
     this.nx = 0; this.nz = 0; // (heurter : la normale du dernier contact)
     // la pente sous les roues (relief.js) : en long (positive en montée), le véhicule penché d'autant (tangage, roulis)
     this.pente = 0; this.solTg = 0; this.solRl = 0;
+    // le mode sport (SPORT, plus haut) : son niveau 0..1 ; le tempérament retouché (TS, ses rapports RS) ; celui du dernier
+    // pas (Te : la conduite assistée le lit) ; la vitesse atteinte en mode sport, au-delà de vmax, qu'on garde en roue libre
+    // une fois lâché (vHaut : sans le frein des vignes) ; la croisière au doigt (kCroisiere) ; les pétarades (pet : leur
+    // compte, audio.js et particules.js y répondent ; petN : combien de claquements ; tPied : depuis quand le pied est
+    // levé ; arme : le pied était au plancher ; tCrepite : le prochain claquement du moteur qui retient)
+    this.ms = 0; this.TS = null; this.RS = null; this.Te = null; this.vHaut = 0; this.kCroisiere = 1;
+    this.pet = 0; this.petN = 0; this.tPied = 9; this.arme = false; this.tCrepite = 0;
     modele.groupe.rotation.order = 'YXZ';
   }
   placer(x, z, h) {
+    this.vHaut = 0;
     this.pos.set(x, 0, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
     this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
     this.sync(0, 0);
   }
-  // gaz -1..1 (NaN : doigt posé, on garde la vitesse), braq -1..1 (positif : à gauche), fm : frein à main (0 ou 1)
-  update(dt, gaz, braq, col, voitures, t, fm = 0) {
+  // gaz -1..1 (NaN : doigt posé, on garde la vitesse), braq -1..1 (positif : à gauche), fm : frein à main (0 ou 1), sport :
+  // le mode sport demandé (main.js : conduire ; jamais par la conduite assistée elle-même)
+  update(dt, gaz, braq, col, voitures, t, fm = 0, sport = 0) {
     if (dt <= 0) return;
-    const S = SOLS[this.sol] || SOLS.herbe, vign = this.vignes, T = this.T, EMP = this.d.emp;
+    // le mode sport : il monte en une demi-seconde, retombe en une seconde (la puissance ne tombe pas d'un coup) ; sans lui,
+    // rien ne bouge (ms reste à 0)
+    if (sport || this.ms > 0) {
+      this.ms += ((sport ? 1 : 0) - this.ms) * lisser(dt, sport ? 5 : 4);
+      if (!sport && this.ms < 0.02) this.ms = 0;
+    }
+    // (plus vite que PAS_SPORT par image : en plusieurs pas, le choc le plus fort de l'image gardé ; main.js : Sportive)
+    const n = this.nPas(dt);
+    if (n <= 1) this.pas(dt, gaz, braq, col, voitures, t, fm);
+    else {
+      let choc = 0;
+      for (let i = 0; i < n; i++) { this.pas(dt / n, gaz, braq, col, voitures, t, fm); choc = Math.max(choc, this.chocVu); }
+      this.chocVu = choc;
+    }
+    if (this.ms > 0 || this.vHaut > 0 || this.kCroisiere !== 1) this.apresSport(dt);
+  }
+  // en combien de pas avancer pendant dt : un seul, sauf en mode sport (jamais plus de PAS_SPORT chacun)
+  nPas(dt) { return this.ms > 0 ? Math.min(8, Math.ceil(Math.abs(this.v) * dt / PAS_SPORT)) : 1; }
+  // le tempérament du mode sport : celui du véhicule, retouché par ses facteurs (SPORT) au niveau ms ; un objet gardé, rempli
+  // à chaque pas (la remorque attelée change this.T : remorque.js)
+  tSport() {
+    const T = this.T, K = SPORT[this.sport ? 'sport' : this.genre] || SPORT.voiture, m = this.ms;
+    if (!this.TS) { this.TS = {}; this.RS = []; }
+    const S = Object.assign(this.TS, T), R = this.RS, n = T.rapports.length;
+    S.vmax = T.vmax * (1 + (K.vmax - 1) * m); S.acc = T.acc * (1 + (K.acc - 1) * m); S.alat = T.alat * (1 + (K.alat - 1) * m);
+    S.esp = (T.esp ?? DYN.esp) * (1 + (K.esp - 1) * m);
+    R.length = n; for (let i = 0; i < n; i++) R[i] = T.rapports[i] * (1 + (K.rapports - 1) * m);
+    S.rapports = R; S.vif = 1 + (K.vif - 1) * m; S.patinSport = K.patin ? m : 0;
+    return S;
+  }
+  // une fois par image, en mode sport ou juste après : la croisière au doigt, la vitesse gardée au-delà de vmax, les pétarades
+  apresSport(dt) {
+    const K = SPORT[this.sport ? 'sport' : this.genre] || SPORT.voiture, m = this.ms;
+    this.kCroisiere = m > 0 ? 1 + ((K.croisiere ?? 1) - 1) * m : 1;
+    // lâché au-delà de sa vitesse de pointe ordinaire, on ralentit en roue libre (la résistance de l'air, le frein moteur) ;
+    // le frein des vignes (entrer trop vite dans un rang) ne sert qu'à elles
+    if (m > 0) this.vHaut = Math.max(this.vHaut, this.v);
+    else { this.vHaut = Math.min(this.vHaut, this.v); if (this.vHaut <= this.T.vmax) this.vHaut = 0; }
+    // les pétarades d'un moteur à essence (audio.js, particules.js : pet change) : au lever de pied, haut dans les tours,
+    // deux à quatre claquements ; puis, tant que le moteur retient, lancé, un claquement de loin en loin (2,5 s au plus)
+    if (!K.essence || m < 0.3) { this.arme = false; return; }
+    if (this.pedale > 0.6) { this.tPied = 0; this.arme = true; return; }
+    this.tPied += dt;
+    const av = Math.abs(this.v);
+    if (this.arme && this.pedale < 0.2) {
+      this.arme = false;
+      if (this.tPied < 0.45 && this.regime > 0.32 && av > 4) { this.pet++; this.petN = 2 + Math.floor(Math.random() * 3); this.tCrepite = 0.35 + Math.random() * 0.3; }
+    } else if (this.pedale < 0.1 && this.tPied < 2.5 && this.regime > 0.4 && av > 8 && (this.tCrepite -= dt) <= 0) {
+      this.pet++; this.petN = 1; this.tCrepite = 0.25 + Math.random() * 0.5;
+    }
+  }
+  // un pas de conduite (update : un ou plusieurs par image)
+  pas(dt, gaz, braq, col, voitures, t, fm = 0) {
+    const S = SOLS[this.sol] || SOLS.herbe, vign = this.vignes, T = this.ms > 0 ? this.tSport() : this.T, EMP = this.d.emp;
+    this.Te = T;
     const av0 = Math.abs(this.v);
 
     /* -- pédales : on part, on freine et on recule en douceur */
@@ -190,7 +276,9 @@ export class Tracteur {
     // rien quand le doigt est posé (la vitesse est gardée)
     let res = 0;
     if (!garder) res = S.res * (vign ? T.resVigne : 1) * (1 - 0.6 * Math.abs(this.pedale)) + 0.0015 * av0 * av0 + (Math.abs(this.pedale) < 0.05 ? 1.3 : 0);
-    if (this.v > vmax) res += 1.2 + (this.v - vmax) * 1.6;      // entrée dans les vignes trop vite
+    // entrée dans les vignes trop vite (hors des vignes, lâché du mode sport au-delà de vmax : la roue libre, vHaut)
+    const vLim = vign || !this.vHaut ? vmax : Math.max(vmax, this.vHaut);
+    if (this.v > vLim) res += 1.2 + (this.v - vLim) * 1.6;
     if (this.v < -vmaxAr) res += 1.5;
     // les pneus frottent dans les virages serrés (lent : la tenue de route, plus bas, donne ce frottement elle-même)
     res += 0.1 * Math.abs(this.aLat) * (1 - this.wDyn);
@@ -248,7 +336,8 @@ export class Tracteur {
     const ext = enGlisse * BUTEE_GLISSE;
     const cible = borne(ref + u * large, -T.braqMax - (betaR < 0 ? ext : 0), T.braqMax + (betaR > 0 ? ext : 0));
     const rentre = Math.abs(cible) < Math.abs(this.braq) || cible * this.braq < 0;
-    const vit0 = (rentre ? 2.4 : 1.35) / (1 + av * 0.07);
+    let vit0 = (rentre ? 2.4 : 1.35) / (1 + av * 0.07);
+    if (T.vif) vit0 *= T.vif; // (le mode sport : une direction plus vive)
     const dedans = (cible - this.braq) * betaR < 0 && (cible - ref) * betaR < -1e-3; // (vers l'intérieur, au-delà de la direction où va la voiture)
     const vit = vit0 + ((dedans ? VIT_DEDANS : VIT_CONTRE) - vit0) * enGlisse;
     this.braq += borne(cible - this.braq, -vit * dt, vit * dt);
@@ -369,7 +458,8 @@ export class Tracteur {
     // moins qu'un pneu qui roule) : elles raccrochent quand on lève le pied ou que l'arrière revient dans l'axe
     {
       const aR = Math.abs(Math.atan2(this.vT, Math.max(0.5, this.v)));
-      const veut = this.esp < 1 && this.pedale > 0.3 && this.v > VCIN ? (aR > pk ? 1 : aR < 0.4 * pk ? 0 : this.patin > 0.5 ? 1 : 0) : 0;
+      // (en mode sport, une propulsion patine aussi sans le frein à main : SPORT, patin)
+      const veut = (this.esp < 1 || T.patinSport > 0.5) && this.pedale > 0.3 && this.v > VCIN ? (aR > pk ? 1 : aR < 0.4 * pk ? 0 : this.patin > 0.5 ? 1 : 0) : 0;
       this.patin += (veut - this.patin) * lisser(dt, veut > this.patin ? 10 : this.pedale > 0.3 ? 2 : 6);
     }
     // l'ESP se coupe quand on tire le frein à main (on part en glisse exprès) ; il revient une fois la glisse finie
@@ -414,7 +504,8 @@ export class Tracteur {
     const lo = RAPPORTS[rap - 1], hi = Math.min(RAPPORTS[rap], T.vmax);
     const dansRapport = borne((av - lo) / (hi - lo), 0, 1);
     const charge = Math.abs(this.pedale);
-    const regCible = av < 0.3 ? 0.12 + charge * 0.3 : 0.22 + dansRapport * 0.72 + charge * 0.06;
+    let regCible = av < 0.3 ? 0.12 + charge * 0.3 : 0.22 + dansRapport * 0.72 + charge * 0.06;
+    if (this.ms > 0) regCible = Math.min(1.05, regCible + this.ms * (av < 0.3 ? 0.04 : 0.07)); // (le mode sport : plus haut dans les tours)
     this.regime += (regCible - this.regime) * lisser(dt, regCible < this.regime ? 9 : 5);
     this.effort += ((garder ? 0.35 : charge) + this.frein * 0.1 - this.effort) * lisser(dt, 8);
 

@@ -78,6 +78,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'garees', '390x844', 'garees']).then(r => ({ ...r, nom: 'toutes les voitures se prennent (garées, figées dans le décor, des visiteurs, les camions)' })),
   lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
   lancer(['scripts/essai.mjs', 'chocs', '900x600', 'chocs']).then(r => ({ ...r, nom: 'les chocs entre véhicules (par l\'arrière, de côté, loin du centre, à la file, une voiture garée et une figée poussées, le car, les murs ; la voiture heurtée qui reprend sa route)' })),
+  lancer(['scripts/essai.mjs', 'modesport', '900x600', 'modesport']).then(r => ({ ...r, nom: 'le mode sport (chaque véhicule sans et avec, Maj, le stick, le doigt, le témoin, les flammes, un mur à fond)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);

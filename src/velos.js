@@ -676,6 +676,8 @@ function elan(o, qui, nx, nz) {
 }
 
 // le vélo qu'on conduit : sa vitesse de pointe en pédalant (m/s, sur le plat), sa reprise (m/s²), sa vitesse au doigt
+// (SPRINT : le mode sport, on sprinte en danseuse : de quoi les multiplier)
+const SPRINT = { vmax: 1.3, reprise: 1.7, croisiere: 1.3 };
 const VMAX = { ville: 6.4, course: 11, vtt: 8.2, vae: 7.2, enfant: 4.2 };
 const REPRISE = { ville: 2.0, course: 2.6, vtt: 2.3, vae: 2.8, enfant: 1.6 };
 const CROISE = { ville: 4.8, course: 8.5, vtt: 6, vae: 6.2, enfant: 3.3 };
@@ -715,9 +717,26 @@ export class VeloJoueur extends Tracteur {
   reveiller() { this.m.groupe.matrixWorldAutoUpdate = true; }
   figer() { this.m.groupe.updateMatrixWorld(true); this.m.groupe.matrixWorldAutoUpdate = false; }
 
-  // gaz -1..1 (NaN : doigt posé, on garde la vitesse), braq -1..1 (positif : à gauche), fm : on freine fort
-  update(dt, gaz, braq, col, voitures, t, fm = 0) {
+  // gaz -1..1 (NaN : doigt posé, on garde la vitesse), braq -1..1 (positif : à gauche), fm : on freine fort, sport : le mode
+  // sport (main.js : Maj, L3, le doigt poussé franchement vers le haut ; vehicules.js : SPORT) : à vélo, on sprinte, en
+  // danseuse (SPRINT : la vitesse de pointe, la reprise, la croisière au doigt ; pedaler : la danseuse, la cadence)
+  update(dt, gaz, braq, col, voitures, t, fm = 0, sport = 0) {
     if (dt <= 0) return;
+    if (sport || this.ms > 0) {
+      this.ms += ((sport ? 1 : 0) - this.ms) * amortir(dt, sport ? 5 : 4);
+      if (!sport && this.ms < 0.02) this.ms = 0;
+      this.kCroisiere = this.ms > 0 ? 1 + (SPRINT.croisiere - 1) * this.ms : 1;
+    }
+    // (au sprint, plus de 0,4 m par image : en plusieurs pas, le choc le plus fort gardé ; un mur fait 0,5 m, le vélo 0,3 de
+    // rayon : jamais au travers)
+    const n = this.ms > 0 ? Math.min(4, Math.ceil(Math.abs(this.v) * dt / 0.4)) : 1;
+    if (n <= 1) { this.pasVelo(dt, gaz, braq, col, voitures, t, fm); return; }
+    let choc = 0;
+    for (let i = 0; i < n; i++) { this.pasVelo(dt / n, gaz, braq, col, voitures, t, fm); choc = Math.max(choc, this.chocVu); }
+    this.chocVu = choc;
+  }
+  // un pas (update : un ou plusieurs par image)
+  pasVelo(dt, gaz, braq, col, voitures, t, fm) {
     const genre = this.m.genre, sol0 = this.sol, av0 = Math.abs(this.v), horsRoute = sol0 === 'herbe' || sol0 === 'vigne' || sol0 === 'gravier';
     /* -- les pédales et les freins */
     const garder = Number.isNaN(gaz);
@@ -732,15 +751,18 @@ export class VeloJoueur extends Tracteur {
     this.pedale += borne(pousse - this.pedale, -4 * dt, 3 * dt);
     this.frein += borne(frein - this.frein, -8 * dt, 6 * dt);
     /* -- la vitesse */
-    const vmax = this.vmax * (sol0 === 'herbe' || sol0 === 'vigne' ? (genre === 'vtt' ? 0.8 : 0.5) : sol0 === 'gravier' ? (genre === 'course' ? 0.7 : 0.88) : 1);
+    const vm0 = this.ms > 0 ? this.vmax * (1 + (SPRINT.vmax - 1) * this.ms) : this.vmax, rep = this.ms > 0 ? this.reprise * (1 + (SPRINT.reprise - 1) * this.ms) : this.reprise;
+    const vmax = vm0 * (sol0 === 'herbe' || sol0 === 'vigne' ? (genre === 'vtt' ? 0.8 : 0.5) : sol0 === 'gravier' ? (genre === 'course' ? 0.7 : 0.88) : 1);
     let acc = 0;
-    if (this.pedale > 0.01) { const r = Math.max(0, this.v) / vmax; acc = this.pedale * this.reprise * Math.max(0, 1 - r * r * r); }
+    if (this.pedale > 0.01) { const r = Math.max(0, this.v) / vmax; acc = this.pedale * rep * Math.max(0, 1 - r * r * r); }
     else if (this.pedale < -0.01 && this.v > -0.8) acc = this.pedale * 1.2;
     let res = 0;
     if (!garder) {
       res = (ROULE[sol0] ?? 0.4) * (horsRoute ? (genre === 'vtt' ? 0.6 : genre === 'course' ? 1.6 : 1) : 1) + 0.004 * av0 * av0;
       if (Math.abs(this.pedale) < 0.05) res += 0.22 + (this.pied > 0.5 && Math.abs(this.v) < 1.2 ? 3 : 0); // (on ne pédale plus : on freine un peu ; pied à terre, on s'arrête)
-      if (this.v > vmax) res += (this.v - vmax) * 1.2; // (entré dans l'herbe trop vite)
+      // (entré dans l'herbe trop vite ; sur la route, lâché du sprint au-delà de vmax : la roue libre, vHaut)
+      const vLim = horsRoute || !this.vHaut ? vmax : Math.max(vmax, this.vHaut);
+      if (this.v > vLim) res += (this.v - vLim) * 1.2;
     }
     res += this.frein * 5.2;
     const vAvant = this.v;
@@ -752,6 +774,8 @@ export class VeloJoueur extends Tracteur {
     // la pente : on peine en montée, on file en descente ; arrêté, le pied tient le vélo
     if (!garder && (Math.abs(this.v) > 0.3 || this.pedale > 0.05)) this.v -= 9.81 * this.pente * dt;
     this.aLong += ((this.v - vAvant) / dt - this.aLong) * amortir(dt, 12);
+    if (this.ms > 0) this.vHaut = Math.max(this.vHaut, this.v);
+    else if (this.vHaut) { this.vHaut = Math.min(this.vHaut, this.v); if (this.vHaut <= vmax) this.vHaut = 0; }
     /* -- la direction : bornée par ce que tient le pneu ; arrêté, pied à terre, on tourne le vélo sur place */
     const av = Math.abs(this.v), EMP = this.d.emp;
     const lim = Math.min(0.7, Math.atan(EMP * 5 / Math.max(0.01, av * av)));
@@ -788,12 +812,13 @@ export class VeloJoueur extends Tracteur {
     const piedC = this.arretT > 0.12 || v < -0.05 ? 1 : av > 0.9 ? 0 : this.pied;
     this.pied += borne(piedC - this.pied, -2.2 * dt, 3.5 * dt);
     this.roueLibre = v > 0.4 && this.pedale < 0.05;
-    const danC = this.pente > 0.05 && v > 1 && this.pedale > 0.5 && (genre === 'course' || genre === 'vtt') ? 1 : 0;
+    // (en danseuse dans les côtes, sur un vélo de course ou un VTT ; et quand on sprinte, le mode sport, sur tous)
+    const danC = (this.pente > 0.05 && (genre === 'course' || genre === 'vtt')) || this.ms > 0.5 ? (v > 1 && this.pedale > 0.5 ? 1 : 0) : 0;
     this.dan += borne(danC - this.dan, -1.5 * dt, 1.5 * dt);
     const TH = this.mani;
     if (this.pied > 0.05) { const vise = -2.2 + Math.round((TH + 2.2) / TAU) * TAU; this.mani += borne(vise - TH, -3 * dt, 3 * dt); }
     else if (this.roueLibre) { const vise = Math.PI / 2 + Math.round((TH - Math.PI / 2) / Math.PI) * Math.PI; this.mani += borne(vise - TH, -2.5 * dt, 2.5 * dt); }
-    else { const rpm = (this.dan > 0.5 ? 58 : 52) + 36 * Math.min(1, av / this.vmax); this.mani += rpm / 60 * TAU * dt * Math.min(1, 0.3 + av); }
+    else { const rpm = (this.dan > 0.5 ? 58 : 52) + 36 * Math.min(1, av / this.vmax) + 18 * this.ms; this.mani += rpm / 60 * TAU * dt * Math.min(1, 0.3 + av); }
     this.roue += v * dt / this.m.D.R;
     const inclC = borne(Math.atan(v * this.lacet / 9.81), -0.55, 0.55) * (1 - this.pied) - 0.075 * Math.sin(this.mani) * this.dan + 0.12 * this.pied;
     this.incl += (inclC - this.incl) * amortir(dt, 8);

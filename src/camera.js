@@ -56,11 +56,14 @@ export class Camera {
     // la Vrille (main.js : Sportive ; Teddy, 01/12/2026) : un peu plus près et plus bas, le regard plus bas ; lancée au-delà
     // de 14 m/s, le champ s'ouvre encore (jusqu'à 7 degrés de plus vers 45 m/s : la vitesse se sent ; rien qu'une matrice)
     const sport = vehicule && engin && engin.sport ? 1 : 0, ks = sport * Math.min(1, Math.max(0, (av - 14) / 31));
-    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) * (1 - 0.12 * sport) : 6.2 + 0.5 * kv) * this.zoom;
-    const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) * (1 - 0.24 * sport) : 3.0) * (0.75 + 0.25 * this.zoom);
+    // le mode sport (vehicules.js : SPORT ; engin.ms 0..1) : un peu plus bas et plus près, le champ qui s'ouvre de 3 degrés,
+    // et encore de 6 lancé (de 6 à 24 m/s : kms) ; plus bas, l'image qui vibre un peu à haute vitesse
+    const ms = vehicule && engin ? engin.ms || 0 : 0, kms = ms * Math.min(1, Math.max(0, (av - 6) / 18));
+    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) * (1 - 0.12 * sport) * (1 - 0.06 * ms) : 6.2 + 0.5 * kv) * this.zoom;
+    const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) * (1 - 0.24 * sport) * (1 - 0.08 * ms) : 3.0) * (0.75 + 0.25 * this.zoom);
     const kd = pret ? lisser(dt, 2.2) : 1;
     this.dist += (dist - this.dist) * kd; this.haut += (haut - this.haut) * kd;
-    this.fovPlus += ((vehicule ? 9 * kv * kv + 7 * ks * ks : 2.5 * kv * kv) - this.fovPlus) * (pret ? lisser(dt, 1.8) : 1);
+    this.fovPlus += ((vehicule ? 9 * kv * kv + 7 * ks * ks + 3 * ms + 6 * kms * kms : 2.5 * kv * kv) - this.fovPlus) * (pret ? lisser(dt, 1.8) : 1);
 
     /* -- revient derrière après un délai si on l'a tournée à la main ; sinon suit le cap */
     const delai = vehicule ? 1.6 : 2.6;
@@ -128,7 +131,7 @@ export class Camera {
     this.tb += dt;
     if (this.secousse > 0) this.secousse = Math.max(0, this.secousse - dt * 2.2);
     let amp = this.secousse * this.secousse * 0.3;
-    if (engin) amp += (engin.cahot || 0) * 0.06 + (Math.abs(engin.v) > 0.1 ? 0.004 : 0.006);
+    if (engin) amp += (engin.cahot || 0) * 0.06 + (Math.abs(engin.v) > 0.1 ? 0.004 : 0.006) + kms * kms * 0.03; // (le mode sport, lancé : ça vibre)
     const t = this.tb;
     const ox = (Math.sin(t * 31.7) + 0.6 * Math.sin(t * 17.3 + 1.3)) * amp * 0.5;
     const oy = (Math.sin(t * 27.1 + 0.7) + 0.6 * Math.sin(t * 13.9 + 2.1)) * amp * 0.5;
