@@ -1203,6 +1203,7 @@ function convertirFigee(g, S) {
     finir(m.groupe);
     const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille poussée dans sa grange : sa physique à elle, comme prise : prendreGaree)
     v.prise = { couleur, nom };
+    v.aPrendre = true; // (poussé, jamais pris : « Prendre le camion », pas « Monter dans le camion » ; monter)
     return { type: 'joueur', src: v };
   }
   const n = voitureGaree(g.x, g.z, g.h, couleur, g.y ?? 0, nom, true);
@@ -1261,7 +1262,7 @@ function auVolant(v) {
 // On monte (gestes.js : on va à la portière ou au marchepied, on s'installe), puis le moteur démarre
 function monter(v) {
   if (gestes.actif) return;
-  veh = v; tr = v.p; tm = v.m;
+  veh = v; tr = v.p; tm = v.m; v.aPrendre = false;
   ctrl.relacher();
   gestes.monter(v, () => auVolant(v));
 }
@@ -2257,7 +2258,8 @@ function reperes(dt, ego, cible) {
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   const vp = !caresse && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
-  if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
+  if (vp && vp.aPrendre) hud.libeller(etqMonter, (jeu.wtf ? 'Voler ' : 'Prendre ') + (vp.genre === 'camion' ? 'le camion' : 'la voiture')); // (une voiture garée ou un camion poussés par un choc, chocs.js : convertirFigee)
+  else if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
   const vl = !vp && !caresse && !pcPres && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;

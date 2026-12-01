@@ -1062,6 +1062,31 @@ if (scenario === 'chocs') {
     CH.ok(`une voiture figée du quartier, touchée au tracteur : effacée du décor, sa jumelle à sa place, poussée de ${n ? Math.hypot(n.x - x, n.z - z).toFixed(2) : '?'} m`, g.pris && !CL.col.boites.includes(g.P.boite) && n && Math.hypot(n.x - x, n.z - z) > 0.2 && CL.col.boites.includes(n.boite));
   });
 
+  // 6 bis. un camion de livraison figé (le Relais de la Croisée, la tonnellerie, le supermarché), touché au tracteur : il
+  // devient un véhicule du joueur à sa place ; à pied tout près, « Prendre le camion » (« Voler le camion » en mode WTF),
+  // pas « Monter dans le camion » tant qu'on ne l'a pas pris (JOURNAL, lot 45, « Reste »)
+  await pas(() => {
+    const C = CL.monde.lieux.camions, libre = (x, z) => !CL.col.resoudre({ x, z }, 1.1), J = CL.jeu;
+    const g = C.find(q => { if (q.pris) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 5.5; d < 13; d += 1) if (!libre(q.x - s * d, q.z - c * d)) return false; return true; });
+    if (!g) { CH.ok('un camion figé avec de la place derrière', false); return; }
+    const x = g.x, z = g.z;
+    CL.teleporter(g.x - Math.sin(g.h) * 10, g.z - Math.cos(g.h) * 10, g.h); CL.step(3);
+    CL.chocs.trace = [];
+    CL.ctrl.ky = -1; for (let i = 0; i < 300 && !CL.chocs.trace.length; i++) CL.step(1);
+    CL.step(15); CL.ctrl.ky = 0; CH.freiner(); CL.step(30);
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const lab = () => { CL.step(2); return [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | '); };
+    const V = CL.jeu.vehicules.find(q => q.genre === 'camion' && Math.hypot(q.p.pos.x - x, q.p.pos.z - z) < 4);
+    if (!V) { CH.ok(`le camion figé touché au tracteur (${g.nom || ''}) : un véhicule du joueur à sa place`, false); return; }
+    CL.teleporter(V.p.pos.x + Math.cos(V.p.h) * 2.2, V.p.pos.z - Math.sin(V.p.h) * 2.2, 0); CL.step(5);
+    const l0 = lab(); J.basculerWtf(); const l1 = lab(); J.basculerWtf();
+    CL.remonter('camion'); const auVolant = J.auVolant && J.veh === V; CL.agir(); CL.finirGeste(); CL.step(5);
+    CL.teleporter(V.p.pos.x + Math.cos(V.p.h) * 2.2, V.p.pos.z - Math.sin(V.p.h) * 2.2, 0); CL.step(5);
+    const l2 = lab();
+    CH.ok(`un camion figé touché au tracteur : à pied, « ${l0} », en mode WTF « ${l1} » ; pris, puis laissé : « ${l2} »`, g.pris && l0.includes('Prendre le camion') && l1.includes('Voler le camion') && auVolant && l2.includes('Monter dans le camion'));
+    CL.remonter('tracteur');
+  });
+
   // 8. le car de la ligne 12, arrêté au quai : on lui rentre dedans par l'arrière à 8 m/s ; on rebondit, il bouge à peine
   await pas(() => { CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('voiture'); });
   const c8 = await pas(() => {
