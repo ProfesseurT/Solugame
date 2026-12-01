@@ -734,19 +734,24 @@ function supermarche(X) {
     L.push(B(2.2, 2.0, 1.6, '#2f6f8f', -58, 1.0, zq - 1.0), B(2.3, 0.15, 1.7, '#255a75', -58, 2.05, zq - 1.0)); boite(-59.2, zq - 1.9, -56.8, zq);
     for (const [x, c] of [[-44.2, '#3a7a3a'], [-42.6, '#3a7a3a'], [-41.0, '#e0b13a']]) { L.push(B(1.35, 1.15, 1.0, c, x, 0.62, zq - 0.65), B(1.38, 0.08, 1.05, assombrir(c, 0.8), x, 1.24, zq - 0.65)); for (const s of [-1, 1]) L.push(C(0.1, 0.1, 0.06, 8, '#1d1f23', x + s * 0.5, 0.1, zq - 0.65, 'x')); }
     boite(-45, zq - 1.2, -40.2, zq);
-    // le camion de livraison de l'enseigne (un porteur, sa caisse frigorifique blanche, le nom sur les flancs), le cul au quai
+    // le camion de livraison de l'enseigne (un porteur, sa caisse frigorifique blanche, le nom sur les flancs), le cul au quai.
+    // Il se prend (Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire. partout. ») : noté comme ceux
+    // de monde.js (K.camions : sa place, ses morceaux dans le décor, son nom dans l'atlas, sa boîte, sa tache ; sa caisse)
     const K = camion('#f2f3f1'), [zp0, zp1] = K.long, cxT = xq, czT = zq - 2.35 - (K.long[1] - zp0) / 2 - 0.2 - 0;
-    const geos = [...K.geos, B(2.4, 2.4, zp1 - zp0, '#f4f4f2', 0, K.plateau + 1.2, (zp0 + zp1) / 2), B(2.3, 0.4, 0.2, '#c9ccd1', 0, K.plateau + 2.5, zp1 - 0.1)];
+    const caisse = () => [B(2.4, 2.4, zp1 - zp0, '#f4f4f2', 0, K.plateau + 1.2, (zp0 + zp1) / 2), B(2.3, 0.4, 0.2, '#c9ccd1', 0, K.plateau + 2.5, zp1 - 0.1)];
+    const geos = [...K.geos, ...caisse()];
     const posT = { x: cxT, z: czT + 0.0 }, capT = Math.PI; // (le nez vers le nord, l'arrière contre le quai)
     for (const g of geos) { g.rotateY(capT); g.translate(posT.x, 0, posT.z - (zp0) * -1 * 0 + 0); }
     // (le camion tourné d'un demi-tour : son arrière, à zp0 dans son repère, est à z = posT.z - zp0 ; on le recule au quai)
     const recul = (zq - 2.3) - (posT.z - zp0);
-    for (const g of geos) { deplacer(g, 0, 0, recul); L.push(g); }
+    const CG = { x: posT.x, z: posT.z + recul, h: capT, y: 0, couleur: '#f2f3f1', genre: 'camion', demi: [1.25, 3.6], P: { morceaux: [], atlas: { morceaux: [] }, boite: null, contact: null }, charge: caisse, noms: [], pris: false };
+    if (X.K.camions) X.K.camions.push(CG);
+    for (const g of geos) { deplacer(g, 0, 0, recul); g.userData = { ...g.userData, plage: CG.P }; L.push(g); } // (un userData à elle : une roue clonée partage celui de sa géométrie gardée)
     const zc = posT.z + recul - (zp0 + zp1) / 2;
-    for (const s of [1, -1]) X.K.atlas.poser(256, 64, CAMION_SUPER, 3.6, 0.9, posT.x + s * 1.215, K.plateau + 1.4, zc, s * Math.PI / 2);
+    for (const s of [1, -1]) { const k = X.K.atlas.poser(256, 64, CAMION_SUPER, 3.6, 0.9, posT.x + s * 1.215, K.plateau + 1.4, zc, s * Math.PI / 2), g = k.copies.length ? k.copies[k.copies.length - 1].g : k.g; g.userData.plage = CG.P.atlas; CG.noms.push(g); }
     const lgT = K.long[1] + 2.8;
-    boite(posT.x - 1.3, zc - lgT / 2 - 0.4, posT.x + 1.3, zc + lgT / 2);
-    X.K.contact.tache(posT.x, zc, 1.5, 4.2, 0.4);
+    X.boitesO.push([posT.x, zc - 0.2, 2.6, lgT + 0.4, 0, CG.P]); // (sa boîte : boitesO, notée)
+    { const C0 = X.K.contact, a0 = C0.a.length; C0.tache(posT.x, zc, 1.5, 4.2, 0.4); CG.P.contact = [a0, C0.a.length]; }
   }
   return { xp };
 }
@@ -995,16 +1000,19 @@ function finirQuartier(X) {
   }
 
   /* -- les voitures garées (figées dans le décor : pas d'appel de dessin de plus ; leurs vitres opaques) : dans le parking du
-     supermarché, le long de la rue devant la résidence */
+     supermarché, le long de la rue devant la résidence. Chacune se prend (Teddy, 01/12/2026 : « tu vas rendre TOUTES les
+     voitures possible à conduire. partout. ») : ses morceaux sont notés (P : ses triangles dans le décor fusionné, sa boîte
+     de collision, sa tache de contact) ; main.js (prendreGaree, effacerDuDecor) la cache sans rien redessiner d'autre et
+     met sa jumelle à sa place (sa couleur, son modèle : nom) */
   const GAREES = [];
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6', '#2f4a6b', '#a3aab2'];
     const garer = (x, z, rot, c) => {
-      const m = voiture(c), gs = figer(m), v = m.userData.vitres.clone();
-      for (const g of [...gs, v]) { if (!g.attributes.aMat) continue; g.rotateY(rot); g.translate(x, 0.03, z); L.push(g); }
-      boitesO.push([x, z, 1.85, 4.3, rot]);
-      const q = Math.abs(Math.sin(rot)) > 0.5; contact.tache(x, z, q ? 2.2 : 1.05, q ? 1.05 : 2.2, 0.4);
-      GAREES.push({ x, z, h: rot, c });
+      const m = voiture(c), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], boite: null, contact: null };
+      for (const g of [...gs, v]) { if (!g.attributes.aMat) continue; g.rotateY(rot); g.translate(x, 0.03, z); g.userData = { ...g.userData, plage: P }; L.push(g); } // (ses vitres : un clone, qui partageait le userData de la géométrie gardée)
+      boitesO.push([x, z, 1.85, 4.3, rot, P]);
+      const q = Math.abs(Math.sin(rot)) > 0.5, a0 = contact.a.length; contact.tache(x, z, q ? 2.2 : 1.05, q ? 1.05 : 2.2, 0.4); P.contact = [a0, contact.a.length];
+      GAREES.push({ x, z, h: rot, c, couleur: c, nom: m.userData.nom, y: 0.03, genre: 'voiture', P, pris: false });
     };
     const libres = PARK.filter(p => !p.pmr);
     for (const k of [1, 4, 9, 12, 17, 22, 25]) { const p = libres[k % libres.length]; if (p) garer(p.x, p.z + (p.h ? 0.3 : -0.3), p.h + (rq() < 0.3 ? Math.PI : 0), COUL[Math.floor(rq() * COUL.length)]); }

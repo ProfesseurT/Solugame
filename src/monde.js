@@ -1621,6 +1621,23 @@ void main() {
     rnd = rndMonde;
     return ailes;
   }
+  /* Les camions de livraison garés : celui du Relais de la Croisée, celui de la tonnellerie, celui du supermarché des Varennes
+     (quartier.js). Chacun se prend (Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire. partout. ») :
+     lieux.camions, chacun { x, z, h (sa place, au sol), couleur (la cabine), genre : 'camion', demi (sa demi-largeur, sa
+     demi-longueur), P : ses morceaux notés (ses triangles dans le décor fusionné, Grille : userData.plage ; le nom aux
+     portières dans l'atlas : P.atlas ; sa boîte de collision, sa tache de contact : main.js les efface quand on le prend),
+     charge() : ce qu'il porte, dans son repère (engins.js : camionConduit), noms : les rectangles de son nom dans l'atlas }.
+     Le décor ne change pas. */
+  const CAMIONS = [];
+  const camionGare = (x, z, h, couleur, charge) => {
+    const c = { x, z, h, y: 0, couleur, genre: 'camion', demi: [1.25, 3.6], P: { morceaux: [], atlas: { morceaux: [] }, boite: null, contact: null }, charge, noms: [], pris: false };
+    CAMIONS.push(c);
+    return c;
+  };
+  // (ses géométries dans le décor : notées ; son nom dans l'atlas : noté, gardé pour sa jumelle ; sa tache de contact)
+  const noterCamion = (c, gs) => { for (const g of gs) g.userData = { ...g.userData, plage: c.P }; return gs; }; // (un userData à chacune : une roue clonée partage celui de sa géométrie gardée, three.js : copy)
+  const nomCamion = (c, k) => { const g = k.copies.length ? k.copies[k.copies.length - 1].g : k.g; g.userData.plage = c.P.atlas; c.noms.push(g); };
+  const tacheCamion = (c, ...a) => { const a0 = contact.a.length; contact.tache(...a); c.P.contact = [a0, contact.a.length]; };
   /* Le Relais de la Croisée, un relais routier au bord de la départementale, en face de l'embranchement de la route du
      château (un restaurateur à découvrir : restaurateurs.js). Un long bâtiment bas, façade vers la route (devanture, store,
      enseigne), sa terrasse de tables sous parasols, son parking de gravier (un camion de livraison, deux voitures :
@@ -1643,15 +1660,17 @@ void main() {
     {
       const cx = -184.6, cz = 18.6, r = Math.PI / 2, K = camion('#3c5a8a'), [zp0] = K.long, co = Math.cos(r), si = Math.sin(r);
       const M = (lx, y, lz) => ({ x: cx + lx * co + lz * si, y, z: cz + lz * co - lx * si });
-      poser(K.geos, cx, cz, r, bati);
-      for (let k = 0; k < 3; k++) { const q = M(0, K.plateau, zp0 + 0.75 + k * 1.3); bati.push(B(1.1, 0.13, 1.1, '#a8825a', q.x, q.y + 0.065, q.z, r), B(1.02, 0.95, 1.02, '#dcd6c8', q.x, q.y + 0.6, q.z, r)); }
+      // (ses trois palettes filmées, dans son repère : dans le décor, et sur le camion qu'on prend)
+      const palettes = () => { const l = []; for (let k = 0; k < 3; k++) { const z = zp0 + 0.75 + k * 1.3; l.push(B(1.1, 0.13, 1.1, '#a8825a', 0, K.plateau + 0.065, z), B(1.02, 0.95, 1.02, '#dcd6c8', 0, K.plateau + 0.6, z)); } return l; };
+      const CG = camionGare(cx, cz, r, '#3c5a8a', palettes);
+      poser(noterCamion(CG, [...K.geos, ...palettes()]), cx, cz, r, bati);
       const nom = (c, W, H) => { // (les deux portières : une seule case)
         c.clearRect(0, 0, W, H); c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = 'bold 32px Georgia, serif'; c.fillText('Transports', W / 2, H * 0.3); c.font = 'italic 30px Georgia, serif'; c.fillText('Gaudrel', W / 2, H * 0.74);
       };
-      for (const s of [1, -1]) { const q = M(s * 1.152, 1.52, 2.66); atlas.poser(256, 100, nom, 0.78, 0.3, q.x, q.y, q.z, s * Math.PI / 2 + r); }
-      plusTard.push(() => { col.boiteO(cx, cz + 0.05, 2.9, 6.9, r); });
-      contact.tache(cx, cz, 3.6, 1.5, 0.4);
+      for (const s of [1, -1]) { const q = M(s * 1.152, 1.52, 2.66); nomCamion(CG, atlas.poser(256, 100, nom, 0.78, 0.3, q.x, q.y, q.z, s * Math.PI / 2 + r)); }
+      plusTard.push(() => { CG.P.boite = col.boiteO(cx, cz + 0.05, 2.9, 6.9, r); });
+      tacheCamion(CG, cx, cz, 3.6, 1.5, 0.4);
     }
     // le grand panneau au bord de la route, sur deux poteaux, tourné vers elle
     {
@@ -4351,15 +4370,21 @@ void main() {
       // tonnellerie sur ses portières ; le chariot élévateur, garé près du stock (le même que celui de l'imprimerie, figé)
       {
         const cx = 217.6, cz = -34.6, K = camion('#2f4a3a'), [zp0] = K.long;
-        poser(K.geos, cx, cz, 0, L);
-        for (const dx of [-0.55, 0.55]) for (let k = 0; k < 4; k++) barrique(cx + dx, K.plateau + 0.475, cz + zp0 + 0.55 + k * 0.82, 'y', false);
-        for (let k = 0; k < 4; k++) { const z = cz + zp0 + 0.55 + k * 0.82; L.push(B(2.3, 0.03, 0.06, '#e8962a', cx, K.plateau + 0.96, z)); for (const s of [1, -1]) L.push(B(0.02, 0.5, 0.06, '#e8962a', cx + s * 1.16, K.plateau + 0.72, z)); }
+        // (ses huit barriques debout et leurs sangles, dans son repère : dans le décor, et sur le camion qu'on prend)
+        const barriques = () => {
+          const l = [];
+          for (const dx of [-0.55, 0.55]) for (let k = 0; k < 4; k++) l.push(deplacer(geoBarrique('y'), dx, K.plateau + 0.475, zp0 + 0.55 + k * 0.82));
+          for (let k = 0; k < 4; k++) { const z = zp0 + 0.55 + k * 0.82; l.push(B(2.3, 0.03, 0.06, '#e8962a', 0, K.plateau + 0.96, z)); for (const s of [1, -1]) l.push(B(0.02, 0.5, 0.06, '#e8962a', s * 1.16, K.plateau + 0.72, z)); }
+          return l;
+        };
+        const CG = camionGare(cx, cz, 0, '#2f4a3a', barriques);
+        poser(noterCamion(CG, [...K.geos, ...barriques()]), cx, cz, 0, L);
         const nom = (c, W, H) => { // (les deux portières : une seule case)
           c.clearRect(0, 0, W, H); c.fillStyle = '#efe3c8'; c.textAlign = 'center'; c.textBaseline = 'middle';
           c.font = 'bold 70px Georgia, serif'; c.fillText('Tonnellerie', W / 2, H * 0.3); c.font = 'italic 56px Georgia, serif'; c.fillText('du Coteau', W / 2, H * 0.74);
         };
-        for (const s of [1, -1]) atlas.poser(512, 200, nom, 0.78, 0.3, cx + s * 1.152, 1.52, cz + 2.66, s * Math.PI / 2);
-        boites.push([cx - 1.45, cz - 3.4, cx + 1.45, cz + 3.5]); contact.tache(cx, cz, 1.5, 3.6, 0.4);
+        for (const s of [1, -1]) nomCamion(CG, atlas.poser(512, 200, nom, 0.78, 0.3, cx + s * 1.152, 1.52, cz + 2.66, s * Math.PI / 2));
+        plusTard.push(() => { const b = CG.P.boite = col.boite(cx - 1.45, cz - 3.4, cx + 1.45, cz + 3.5); b.haut = true; }); tacheCamion(CG, cx, cz, 1.5, 3.6, 0.4);
       }
       {
         const cx = 224.6, cz = -13.6;
@@ -4404,7 +4429,7 @@ void main() {
   const za = zoneActivites();
   lumieresSolu = za.lumieres;
   // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
-  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene });
+  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS }); // (camions : celui du supermarché y est noté)
   // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
   const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
@@ -4953,6 +4978,7 @@ void main() {
     lieux.reseau.push(route);
   }
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
+  lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
