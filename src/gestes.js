@@ -122,6 +122,19 @@ const MONTEES = {
       { d: 0.6, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [[s.x + 0.12, F, s.z + 0.42], [s.x - 0.12, F, s.z + 0.42]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
     ], { son: 'marche', baisse: 0 });
   },
+  // un camion (engins.js : camionConduit ; montee : x, le flanc, z, le milieu des marchepieds, M1 et M2 leurs dessus, F le
+  // plancher de la cabine ; Teddy, 01/12/2026) : la portière ouverte, face aux marches, la main gauche au montant avant, la
+  // droite au montant arrière ; un pied puis l'autre sur chaque marche ; on se hisse dans la cabine, assis au bord du siège,
+  // puis on se tourne vers l'avant en rentrant les jambes
+  camion: m => {
+    const { x, z, M1, M2, F } = m.montee, s = m.siege;
+    return construire({ corps: [x + 0.62, 0, z], cap: -PI2 }, [
+      { d: 0.5, t: 'pas', pieds: [[x - 0.05, M1, z + 0.1], [x - 0.05, M1, z - 0.1]], corps: [x + 0.12, M1, z], mains: [[x + 0.02, 1.75, z + 0.48], [x + 0.02, 1.6, z - 0.38]], penche: 0.25 },
+      { d: 0.46, t: 'pas', premier: 1, pieds: [[x - 0.07, M2, z + 0.1], [x - 0.07, M2, z - 0.1]], corps: [x + 0.06, M2, z], mains: [[x - 0.02, 2.1, z + 0.48], [x - 0.02, 1.95, z - 0.38]], penche: 0.2 },
+      { d: 0.5, t: 'assis', corps: [x - 0.32, F, s.z + 0.1], cap: -1.1, pieds: [[x - 0.22, F, z + 0.12], [x - 0.24, F, z - 0.06]], mains: [[x - 0.1, 2.35, z + 0.45], null], assis: 0.6, jambes: 0.7, penche: 0.2 },
+      { d: 0.55, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [[s.x + 0.1, F, s.z + 0.45], [s.x - 0.1, F, s.z + 0.45]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
+    ], { son: 'marche', baisse: 0.1 });
+  },
 };
 const montee = v => v.m.appuis || (v.m.appuis = MONTEES[v.m.montee?.genre || v.genre](v.m));
 // Les fenêtres d'un temps (fractions de sa durée) : le corps ; le pied de tête, l'autre (un seul pied : le premier) ; les mains

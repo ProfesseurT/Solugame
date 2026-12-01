@@ -891,20 +891,69 @@ export function figer(objet) {
 // batteries, les garde-boue et leurs bavettes, les roues (jumelées à l'arrière), le plateau de bois, ses ridelles
 // d'aluminium et leurs ranchers, la cloison avant à claire-voie, les feux arrière, la plaque, la barre anti-encastrement.
 // couleur : la cabine. Rend { geos, plateau : la hauteur du plancher, long : [arrière, avant] du plateau }.
-export function camion(couleur = '#f2f3f1') {
+// roulant (camionConduit ; Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire. partout. ») : le même
+// camion, mais la cabine creuse (plancher, pavillon, paroi arrière, flancs et face avant autour des vitres), ses vitres
+// transparentes à part (vitres), la portière du conducteur à part (porte : { geos, vitres, charniere : [x, z] }), ses deux
+// sièges, sa planche de bord, son volant ; sans les roues (elles tournent à part). Garé, rien ne change.
+export function camion(couleur = '#f2f3f1', roulant = false) {
   const at = new Atelier(), L = [], P = [couleur, T.carrosserie], FONCE = '#2b2d32', NR = '#1d1f23', ALU = '#a3aab2';
   // la cabine : un bloc dont la face avant penche vers l'arrière ; zf(y) : sa face avant à la hauteur y
   const y0 = 0.98, y1 = 2.95, zA = 3.42, zH = 3.24, zr = 1.98, zf = y => zA + (zH - zA) * (y - y0) / (y1 - y0);
   const zA2 = zA - 0.12, zH2 = zH - 0.12, xs = y => 1.15 - 0.05 * (y - y0) / (y1 - y0); // (xs : le flanc, à la hauteur y)
-  bloc(at, [[-1.15, y0, zr], [1.15, y0, zr], [1.15, y0, zA2], [-1.15, y0, zA2], [-1.1, y1, zr + 0.02], [1.1, y1, zr + 0.02], [1.1, y1, zH2], [-1.1, y1, zH2]], ...P);
-  bloc(at, [[-1.04, y0, zA2], [1.04, y0, zA2], [1.04, y0, zA], [-1.04, y0, zA], [-1.0, y1, zH2], [1.0, y1, zH2], [1.0, y1, zH], [-1.0, y1, zH]], ...P);
-  // les coins avant en pans coupés, le toit un peu bombé
-  for (const s of [1, -1]) { at.quad([s * 1.15, y0, zA2], [s * 1.04, y0, zA], [s * 1.0, y1, zH], [s * 1.1, y1, zH2], ...P, [s, 0, 1]); at.tri([s * 1.1, y1, zH2], [s * 1.0, y1, zH], [s * 1.0, y1, zH2], ...P, [0, 1, 0]); }
+  const vy0 = 1.98, vy1 = 2.74, av = [0, 0.09, 1];
+  const atV = roulant ? new Atelier() : at, atP = roulant ? new Atelier() : null, atPV = roulant ? new Atelier() : null; // (roulant : les vitres, la portière à part)
+  if (!roulant) {
+    bloc(at, [[-1.15, y0, zr], [1.15, y0, zr], [1.15, y0, zA2], [-1.15, y0, zA2], [-1.1, y1, zr + 0.02], [1.1, y1, zr + 0.02], [1.1, y1, zH2], [-1.1, y1, zH2]], ...P);
+    bloc(at, [[-1.04, y0, zA2], [1.04, y0, zA2], [1.04, y0, zA], [-1.04, y0, zA], [-1.0, y1, zH2], [1.0, y1, zH2], [1.0, y1, zH], [-1.0, y1, zH]], ...P);
+    // les coins avant en pans coupés
+    for (const s of [1, -1]) { at.quad([s * 1.15, y0, zA2], [s * 1.04, y0, zA], [s * 1.0, y1, zH], [s * 1.1, y1, zH2], ...P, [s, 0, 1]); at.tri([s * 1.1, y1, zH2], [s * 1.0, y1, zH], [s * 1.0, y1, zH2], ...P, [0, 1, 0]); }
+  } else {
+    // la cabine creuse, en pans de 5 cm : bout(y), le bout avant d'un flanc à la hauteur y (le pan coupé commence là)
+    const e = 0.05, bout = y => zA2 + (zH2 - zA2) * (y - y0) / (y1 - y0), Z = (z, y) => typeof z === 'function' ? z(y) : z;
+    // un pan de flanc (côté s), de z0 à z1 (des nombres, ou des fonctions de y), de ya à yb ; dans l'atelier dest
+    const flanc = (s, z0, z1, ya, yb, dest = at, c = P) => {
+      const xo = y => s * xs(y), xi = y => s * (xs(y) - e);
+      bloc(dest, [[xi(ya), ya, Z(z0, ya)], [xo(ya), ya, Z(z0, ya)], [xo(ya), ya, Z(z1, ya)], [xi(ya), ya, Z(z1, ya)], [xi(yb), yb, Z(z0, yb)], [xo(yb), yb, Z(z0, yb)], [xo(yb), yb, Z(z1, yb)], [xi(yb), yb, Z(z1, yb)]], ...c);
+    };
+    // un pan de la face avant, de xa à xb (sa demi-largeur rétrécit en montant), de ya à yb
+    const avant = (xa, xb, ya, yb, c = P) => {
+      const k = y => 1 - 0.04 * (y - y0) / (y1 - y0);
+      bloc(at, [[xa * k(ya), ya, zf(ya) - e], [xb * k(ya), ya, zf(ya) - e], [xb * k(ya), ya, zf(ya)], [xa * k(ya), ya, zf(ya)], [xa * k(yb), yb, zf(yb) - e], [xb * k(yb), yb, zf(yb) - e], [xb * k(yb), yb, zf(yb)], [xa * k(yb), yb, zf(yb)]], ...c);
+    };
+    // le plancher, le pavillon, la paroi arrière
+    bloc(at, [[-1.12, y0, zr], [1.12, y0, zr], [1.12, y0, zA2], [-1.12, y0, zA2], [-1.12, y0 + 0.06, zr], [1.12, y0 + 0.06, zr], [1.12, y0 + 0.06, zA2], [-1.12, y0 + 0.06, zA2]], '#2b2d32', 0);
+    bloc(at, [[-1.1, y1 - e, zr + 0.02], [1.1, y1 - e, zr + 0.02], [1.1, y1 - e, zH2], [-1.1, y1 - e, zH2], [-1.1, y1, zr + 0.02], [1.1, y1, zr + 0.02], [1.1, y1, zH2], [-1.1, y1, zH2]], ...P);
+    bloc(at, [[-1.0, y1 - e, zH2], [1.0, y1 - e, zH2], [1.0, y1 - e, zH], [-1.0, y1 - e, zH], [-1.0, y1, zH2], [1.0, y1, zH2], [1.0, y1, zH], [-1.0, y1, zH]], ...P);
+    bloc(at, [[-1.15, y0, zr], [1.15, y0, zr], [1.15, y0, zr + e], [-1.15, y0, zr + e], [-1.1, y1, zr + 0.02], [1.1, y1, zr + 0.02], [1.1, y1, zr + 0.02 + e], [-1.1, y1, zr + 0.02 + e]], ...P);
+    // la face avant : sous le pare-brise, au-dessus, les montants (sombres) ; le pare-brise (transparent)
+    avant(-1.04, 1.04, y0, vy0 - 0.04); avant(-1.04, 1.04, vy1 + 0.04, y1);
+    avant(-1.04, 1.04, vy0 - 0.04, vy0, [NR, 0]); avant(-1.04, 1.04, vy1, vy1 + 0.04, [NR, 0]);
+    for (const s of [1, -1]) avant(s * 0.96, s * 1.04, vy0, vy1, [NR, 0]);
+    atV.quad([-0.97, vy0, zf(vy0) + 0.002], [0.97, vy0, zf(vy0) + 0.002], [0.95, vy1, zf(vy1) + 0.002], [-0.95, vy1, zf(vy1) + 0.002], VITRE, undefined, av);
+    // les coins avant en pans coupés (épais de 5 cm)
+    for (const s of [1, -1]) bloc(at, [[s * 1.15, y0, zA2], [s * 1.04, y0, zA], [s * 0.99, y0, zA - e], [s * (1.15 - e), y0, zA2 - 0.01], [s * 1.1, y1, zH2], [s * 1.0, y1, zH], [s * 0.96, y1, zH - e], [s * (1.1 - e), y1, zH2 - 0.01]], ...P);
+    // les flancs : côté passager (s = -1), sous la vitre, ses montants, au-dessus ; sa vitre
+    flanc(-1, zr, bout, y0, vy0); flanc(-1, zr, 2.3, vy0, 2.75); flanc(-1, y => 3.1 - 0.1 * (y - vy0) / (2.75 - vy0), bout, vy0, 2.75); flanc(-1, zr, bout, 2.75, y1);
+    // côté conducteur (s = 1) : derrière la portière, au-dessus, le bout avant ; la portière (atP), sur sa charnière à l'avant
+    const zp = 2.235, zq = 3.13, yp = 2.83;
+    flanc(1, zr, zp, y0, y1); flanc(1, zp, bout, yp, y1); flanc(1, zq, bout, y0, yp);
+    flanc(1, zp, zq, y0, vy0, atP); flanc(1, zp, 2.3, vy0, yp, atP); flanc(1, y => 3.1 - 0.1 * (y - vy0) / (2.75 - vy0), zq, vy0, yp, atP); flanc(1, 2.3, 3.1, 2.75, yp, atP);
+    const xi = y => xs(y) - e - 0.004;
+    atP.quad([xi(y0 + 0.1), y0 + 0.1, zp + 0.03], [xi(y0 + 0.1), y0 + 0.1, zq - 0.03], [xi(vy0), vy0, zq - 0.03], [xi(vy0), vy0, zp + 0.03], '#2f3034', 0, [-1, 0, 0]); // (la contre-porte)
+    // dedans : deux sièges sur leur socle, la planche de bord, le volant (incliné), le levier de vitesses
+    const SIEGE = '#3a3c42';
+    for (const x of [0.55, -0.55]) L.push(B(0.4, 0.28, 0.4, FONCE, x, 1.18, 2.45), B(0.5, 0.16, 0.5, SIEGE, x, 1.38, 2.45), B(0.5, 0.7, 0.12, SIEGE, x, 1.82, 2.14), B(0.28, 0.18, 0.1, SIEGE, x, 2.3, 2.12));
+    L.push(B(2.1, 0.42, 0.4, '#232428', 0, 1.74, 3.06), B(0.5, 0.05, 0.2, '#1b1c1f', 0.55, 1.97, 3.02), B(0.04, 0.3, 0.04, '#141517', 0.12, 1.25, 2.75));
+    const vol = C(CAMION_POSTE.rayon, CAMION_POSTE.rayon, 0.035, 14, '#141517', 0, 0, 0, 'y'); vol.rotateX(CAMION_POSTE.inclinaison); vol.translate(...CAMION_POSTE.volant); L.push(vol);
+    L.push(C(0.03, 0.03, 0.42, 6, '#141517', 0.55, 1.82, 3.1, 'z')); // (la colonne)
+  }
+  // le toit un peu bombé
   bloc(at, [[-1.08, y1, zr + 0.06], [1.08, y1, zr + 0.06], [1.04, y1, zH - 0.04], [-1.04, y1, zH - 0.04], [-0.9, y1 + 0.09, zr + 0.2], [0.9, y1 + 0.09, zr + 0.2], [0.88, y1 + 0.09, zH - 0.2], [-0.88, y1 + 0.09, zH - 0.2]], ...P);
   // le pare-brise, son joint noir, le pare-soleil ; les essuie-glaces
-  const vy0 = 1.98, vy1 = 2.74, av = [0, 0.09, 1];
-  at.quad([-1.02, vy0 - 0.04, zf(vy0 - 0.04) + 0.006], [1.02, vy0 - 0.04, zf(vy0 - 0.04) + 0.006], [1.0, vy1 + 0.04, zf(vy1 + 0.04) + 0.006], [-1.0, vy1 + 0.04, zf(vy1 + 0.04) + 0.006], NR, 0, av);
-  at.quad([-0.97, vy0, zf(vy0) + 0.012], [0.97, vy0, zf(vy0) + 0.012], [0.95, vy1, zf(vy1) + 0.012], [-0.95, vy1, zf(vy1) + 0.012], VITRE, undefined, av);
+  if (!roulant) {
+    at.quad([-1.02, vy0 - 0.04, zf(vy0 - 0.04) + 0.006], [1.02, vy0 - 0.04, zf(vy0 - 0.04) + 0.006], [1.0, vy1 + 0.04, zf(vy1 + 0.04) + 0.006], [-1.0, vy1 + 0.04, zf(vy1 + 0.04) + 0.006], NR, 0, av);
+    at.quad([-0.97, vy0, zf(vy0) + 0.012], [0.97, vy0, zf(vy0) + 0.012], [0.95, vy1, zf(vy1) + 0.012], [-0.95, vy1, zf(vy1) + 0.012], VITRE, undefined, av);
+  }
   L.push(B(2.12, 0.08, 0.22, NR, 0, 2.84, zH + 0.04));
   for (const x of [-0.45, 0.35]) barre(at, [x, vy0 + 0.03, zf(vy0) + 0.03], [x + 0.36, vy0 + 0.22, zf(vy0 + 0.22) + 0.03], 0.008, NR, 0);
   // la calandre (ses barres, l'emblème), le pare-chocs, les phares et leurs clignotants, les feux de gabarit du toit
@@ -917,12 +966,15 @@ export function camion(couleur = '#f2f3f1') {
     L.push(B(0.2, 0.08, 0.02, '#f4efe2', s * 0.9, 1.2, zf(1.2) + 0.012));
   }
   for (const x of [-0.35, 0, 0.35]) L.push(B(0.1, 0.05, 0.05, '#e8962a', x, y1 + 0.12, zH - 0.24));
-  // les portières : les vitres, le joint, la poignée ; deux marchepieds ; les rétroviseurs sur leurs bras
+  // les portières : les vitres, le joint, la poignée ; deux marchepieds ; les rétroviseurs sur leurs bras (roulant : la
+  // portière du conducteur, à part, porte sa vitre et sa poignée)
   for (const s of [1, -1]) {
-    const x = y => s * (xs(y) + 0.008), cot = [s, 0, 0];
-    at.quad([x(1.98), 1.98, 2.3], [x(1.98), 1.98, 3.1], [x(2.75), 2.75, 3.0], [x(2.75), 2.75, 2.3], VITRE, undefined, cot);
-    at.quad([x(0.98), 0.98, 2.22], [x(0.98), 0.98, 2.25], [x(2.82), 2.82, 2.25], [x(2.82), 2.82, 2.22], NR, 0, cot);
-    L.push(B(0.03, 0.04, 0.2, '#55585e', s * (xs(1.72) + 0.015), 1.72, 2.45));
+    const x = y => s * (xs(y) + 0.008), cot = [s, 0, 0], ap = roulant && s > 0 ? atPV : atV;
+    ap.quad([x(1.98), 1.98, 2.3], [x(1.98), 1.98, 3.1], [x(2.75), 2.75, 3.0], [x(2.75), 2.75, 2.3], VITRE, undefined, cot);
+    if (!roulant || s < 0) {
+      at.quad([x(0.98), 0.98, 2.22], [x(0.98), 0.98, 2.25], [x(2.82), 2.82, 2.25], [x(2.82), 2.82, 2.22], NR, 0, cot);
+      L.push(B(0.03, 0.04, 0.2, '#55585e', s * (xs(1.72) + 0.015), 1.72, 2.45));
+    } else atP.quad([s * (xs(1.62) + 0.03), 1.62, 2.35], [s * (xs(1.62) + 0.03), 1.62, 2.55], [s * (xs(1.66) + 0.03), 1.66, 2.55], [s * (xs(1.66) + 0.03), 1.66, 2.35], '#55585e', 0, cot); // (la poignée)
     L.push(B(0.32, 0.04, 0.48, '#3b3f46', s * 1.02, 0.55, 2.72), B(0.3, 0.04, 0.48, '#3b3f46', s * 1.04, 0.82, 2.72), B(0.04, 0.32, 0.04, FONCE, s * 1.16, 0.7, 2.5), B(0.04, 0.32, 0.04, FONCE, s * 1.16, 0.7, 2.94));
     barre(at, [s * 1.12, 2.62, 3.12], [s * 1.38, 2.6, 3.22], 0.018, NR, 0); barre(at, [s * 1.12, 2.0, 3.16], [s * 1.38, 2.2, 3.22], 0.018, NR, 0);
     L.push(B(0.07, 0.48, 0.24, NR, s * 1.42, 2.36, 3.22), B(0.07, 0.42, 0.2, '#3a5068', s * 1.42, 2.36, 3.1));
@@ -933,9 +985,9 @@ export function camion(couleur = '#f2f3f1') {
   L.push(C(0.26, 0.26, 0.9, 12, ALU, -0.82, 0.72, 0.55, 'z'), B(0.04, 0.32, 0.06, FONCE, -0.62, 0.72, 0.2), B(0.04, 0.32, 0.06, FONCE, -0.62, 0.72, 0.9));
   L.push(B(0.42, 0.42, 0.72, '#2b2d32', 0.82, 0.72, 0.55), B(0.43, 0.04, 0.73, '#55585e', 0.82, 0.94, 0.55));
   for (const s of [1, -1]) L.push(B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.6, -0.55), B(0.05, 0.05, 1.4, '#7d8288', s * 1.13, 0.86, -0.55));
-  // les roues : simples à l'avant, jumelées à l'arrière ; les garde-boue et leurs bavettes
-  const R = 0.46, ZAV = 2.42, ZAR = -1.55, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 16, cote, dedans, '#d9dcdf', 'tole').clone(); deplacer(g, x, R, z); L.push(g); };
-  for (const s of [1, -1]) { roueEn(s * 0.98, ZAV, s, true); roueEn(s * 1.1, ZAR, s, false); roueEn(s * 0.82, ZAR, s, true); }
+  // les roues : simples à l'avant, jumelées à l'arrière (roulant : à part, camionConduit) ; les garde-boue et leurs bavettes
+  const { R, ZAV, ZAR } = CAMION_ROUES, roueEn = (x, z, cote, dedans) => { const g = roue(R, 0.27, 16, cote, dedans, '#d9dcdf', 'tole').clone(); deplacer(g, x, R, z); L.push(g); };
+  if (!roulant) for (const s of [1, -1]) { roueEn(s * 0.98, ZAV, s, true); roueEn(s * 1.1, ZAR, s, false); roueEn(s * 0.82, ZAR, s, true); }
   for (const s of [1, -1]) {
     L.push(B(0.36, 0.05, 1.1, NR, s * 0.98, 0.99, ZAV), B(0.36, 0.3, 0.05, NR, s * 0.98, 0.84, ZAV + 0.55));
     L.push(B(0.62, 0.05, 1.2, NR, s * 0.96, 1.0, ZAR), B(0.6, 0.42, 0.02, NR, s * 0.96, 0.58, ZAR - 0.66));
@@ -956,7 +1008,66 @@ export function camion(couleur = '#f2f3f1') {
   for (const x of [-0.2, 0.2]) L.push(B(0.04, 0.2, 0.024, NR, x, 0.9, zp0 - 0.031));
   L.push(B(2.2, 0.1, 0.1, '#3b3f46', 0, 0.5, zp0 + 0.05));
   for (const x of [-0.6, 0.6]) L.push(B(0.08, 0.36, 0.08, FONCE, x, 0.7, zp0 + 0.08));
-  return { geos: [...at.geos(), ...L], plateau: yP, long: [zp0, zp1] };
+  if (!roulant) return { geos: [...at.geos(), ...L], plateau: yP, long: [zp0, zp1] };
+  // (la portière, dans le repère de sa charnière : à l'avant de la porte, sur le flanc)
+  const [cx, cz] = CAMION_POSTE.charniere, vers = g => { g.translate(-cx, 0, -cz); return g; };
+  return { geos: [...at.geos(), ...L], vitres: atV.geos(), porte: { geos: atP.geos().map(vers), vitres: atPV.geos().map(vers), charniere: [cx, cz] }, plateau: yP, long: [zp0, zp1] };
+}
+// (les roues du camion ; son poste de conduite : le siège du conducteur, le volant et son inclinaison, la charnière de sa
+// portière, ses marchepieds, le plancher de la cabine)
+const CAMION_ROUES = { R: 0.46, ZAV: 2.42, ZAR: -1.55, xAv: 0.98, xAr: 0.96, jumelle: 0.14 };
+const CAMION_POSTE = { siege: [0.55, 2.45], assise: 1.46, plancher: 1.04, volant: [0.55, 1.95, 2.92], rayon: 0.21, inclinaison: -0.6, charniere: [1.13, 3.13], M1: 0.57, M2: 0.84, plafond: 2.83 };
+let ROUES_CAMION = null; // (les roues du camion qui roule : jumelées à l'arrière, partagées)
+
+/* Un camion qu'on conduit (le camion de livraison garé : pris, ou volé en mode WTF ; Teddy, 01/12/2026) : le même camion que
+   celui du décor (camion(couleur, true) : la cabine creuse, on voit le conducteur par ses vitres), avec l'interface des
+   voitures qu'on conduit (vehicules.js : quatre roues, l'avant qui braque, une caisse sur ressorts ; gestes.js : la montée
+   par ses deux marchepieds, MONTEES.camion). o.charge : ce qu'il porte (des géométries dans son repère, posées sur le
+   plateau : palettes, barriques, caisse frigorifique) ; o.noms : les rectangles de l'atlas des enseignes (le nom sur les
+   portières, posés dans le monde : o.x, o.z, o.h, la place du camion garé), montrés de la matière o.matNoms. */
+export function camionConduit(couleur, o = {}) {
+  const K = camion(couleur, true), groupe = new THREE.Group(), caisse = new THREE.Group();
+  groupe.add(caisse);
+  const corps = new THREE.Mesh(fusion([...K.geos, ...(o.charge || [])]), MAT); corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
+  const vitres = new THREE.Mesh(fusion(K.vitres), MAT_VITRE); vitres.renderOrder = 3; caisse.add(vitres);
+  // la portière du conducteur, sur sa charnière (à l'avant) ; elle s'ouvre vers l'extérieur (rotation < 0)
+  const ch = new THREE.Group(); ch.position.set(K.porte.charniere[0], 0, K.porte.charniere[1]); caisse.add(ch);
+  const pt = new THREE.Mesh(fusion(K.porte.geos), MAT); pt.castShadow = true; ch.add(pt);
+  if (K.porte.vitres.length) { const pv = new THREE.Mesh(fusion(K.porte.vitres), MAT_VITRE); pv.renderOrder = 3; ch.add(pv); }
+  if (o.noms && o.noms.length && o.matNoms) {
+    // le nom aux portières : les mêmes rectangles que dans le décor (leurs coordonnées de l'atlas), ramenés dans le repère du
+    // camion ; celui du conducteur sur sa portière (il s'ouvre avec elle)
+    const M = new THREE.Matrix4().makeRotationY(o.h).setPosition(o.x, 0, o.z).invert(), V = new THREE.Vector3();
+    for (const g0 of o.noms) {
+      const g = g0.clone().applyMatrix4(M); g.computeBoundingBox(); g.boundingBox.getCenter(V);
+      const porte = V.x > 0;
+      if (porte) g.translate(-K.porte.charniere[0], 0, -K.porte.charniere[1]);
+      const n = new THREE.Mesh(g, o.matNoms); n.renderOrder = 3; (porte ? ch : caisse).add(n);
+    }
+  }
+  // les roues : simples à l'avant, jumelées à l'arrière (deux par côté : un seul maillage pour les quatre)
+  const RC = CAMION_ROUES, { R } = RC;
+  if (!ROUES_CAMION) {
+    const r = (c, d) => roue(R, 0.27, 16, c, d, '#d9dcdf', 'tole').clone(); // (des copies : main.js les indexe et les compacte ; celles du décor restent telles quelles)
+    const jum = c => fusion([deplacer(r(c, false).clone(), c * RC.jumelle, 0, 0), deplacer(r(c, true).clone(), -c * RC.jumelle, 0, 0)]);
+    ROUES_CAMION = [jum(1), jum(-1), r(1, true), r(-1, true)];
+  }
+  const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, ROUES_CAMION, RC.xAr, R, RC.ZAR, RC.xAv, R, RC.ZAV);
+  const P = CAMION_POSTE, siege = new THREE.Vector3(P.siege[0], 0, P.siege[1]), zr = K.long[0] - 0.08, zF = 3.62;
+  return {
+    groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant: null, corps, siege,
+    porte: ch, porteOuverte: -1.35, poignee: new THREE.Vector3(0.03, 1.64, 2.45 - P.charniere[1]), // (gestes.js : portiere)
+    phares: eclairage({ av: [0.76, 0.9, 3.62], ar: [0.92, 0.86, zr + 0.02] }, caisse, groupe),
+    feux: feuxDomaine(caisse, [[0.34, 0.13, 0.01, 0.92, 0.86, K.long[0] - 0.06]], [[0.12, 0.13, 0.01, 0.62, 0.86, K.long[0] - 0.06]]),
+    echappement: [-0.98, 3.08, 1.86], // (particules.js : la fumée sort en haut, derrière la cabine)
+    dims: {
+      rAr: R, rAv: R, yAr: R, yAv: R, emp: RC.ZAV - RC.ZAR, off: [2.3, 0.05, -2.08], r: 1.3, pivot: new THREE.Vector3(0, 0.95, 0.4),
+      zAr: RC.ZAR, zAv: RC.ZAV, xAr: RC.xAr, xAv: RC.xAv, assise: P.assise, plancher: P.plancher, emprise: [[-1.22, 1.22, zr, zF]],
+    },
+    volantCentre: new THREE.Vector3(...P.volant), volantRayon: P.rayon, volantInclinaison: P.inclinaison, plafond: () => P.plafond,
+    // la montée (gestes.js : MONTEES.camion) : le flanc, le milieu des marchepieds, leurs dessus, le plancher de la cabine
+    montee: { genre: 'camion', x: 1.13, z: 2.62, M1: P.M1, M2: P.M2, F: P.plancher },
+  };
 }
 
 /* Les silhouettes (Teddy, 28/11/2026 : « coller au maximum à la réalité ») : les cotes des voitures de leur catégorie
@@ -1068,12 +1179,17 @@ function posteVoiture(M) {
 /* Une voiture qu'on conduit (empruntée, ou volée en mode WTF) : la même carrosserie que celle qui roulait ou attendait,
    avec l'interface du tracteur et du van (vehicules.js : quatre roues, deux pivots de direction, une caisse sur ressorts ;
    gestes.js : la montée par la portière du conducteur). Pas de plateau : elle ne porte pas de cartons. */
+const ROUES_CONDUITE = new Map();
 export function voitureConduite(couleur, nom) {
   const M = MODELES[nom], corps = voiture(couleur, nom, true, true), ph = corps.userData.phares;
   for (const e of corps.userData.essieux) corps.remove(e); // ses roues tournent et braquent à part
   const groupe = new THREE.Group(), caisse = new THREE.Group();
   groupe.add(caisse); caisse.add(corps);
-  const rG = compacter(roueVoiture(M, 1)), rD = compacter(roueVoiture(M, -1));
+  // (ses roues : des copies, compactées une fois par modèle ; celles des voitures garées restent telles quelles, une voiture
+  // garée fabriquée plus tard, laissée par le joueur, les fusionne à sa caisse : main.js, laisser)
+  let rr = ROUES_CONDUITE.get(nom);
+  if (!rr) ROUES_CONDUITE.set(nom, rr = [compacter(roueVoiture(M, 1).clone()), compacter(roueVoiture(M, -1).clone())]);
+  const [rG, rD] = rr;
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [rG, rD, rG, rD], M.xr, M.rr, M.zAr, M.xr, M.rr, M.zAv);
   const P = posteVoiture(M), zF = M.zs[M.zs.length - 1], zR = M.zs[0], L = Math.max(zF, -zR), W = Math.max(...M.W.map(w => w[1])), s = P.siege;
   return {

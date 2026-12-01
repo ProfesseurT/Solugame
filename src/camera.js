@@ -52,7 +52,7 @@ export class Camera {
     // à vélo : plus près et plus bas qu'en voiture, un peu plus loin qu'à pied
     const velo = vehicule && engin && engin.genre === 'velo' ? 1 : 0;
     // le car, 12 m de long : plus loin et plus haut
-    const car = vehicule && engin && engin.genre === 'car' ? 1 : 0;
+    const car = vehicule && engin ? (engin.genre === 'car' ? 1 : engin.genre === 'camion' ? 0.45 : 0) : 0; // (le camion de livraison, 7 m : un peu plus loin aussi)
     const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) : 6.2 + 0.5 * kv) * this.zoom;
     const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) : 3.0) * (0.75 + 0.25 * this.zoom);
     const kd = pret ? lisser(dt, 2.2) : 1;

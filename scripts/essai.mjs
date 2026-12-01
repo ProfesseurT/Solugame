@@ -8,6 +8,12 @@
 //             en deux fois (VEHICULE=van : en van)
 //   nuit      au clavier, marcher et courir (Maj) ; la nuit qui tombe, les phares ; rentrer dormir, le matin revient
 //   voitures  les voitures des autres : conducteurs, emprunt, remplacement, pas de cartons ; mode WTF : vol, passant aplati
+//   garees    toutes les voitures se conduisent (01/12/2026) : chaque sorte de voiture garée (domaine, château, imprimerie,
+//             Relais de la Croisée, quartier des Varennes figée dans le décor, visiteur des portes ouvertes) et les trois
+//             camions de livraison : l'étiquette sans et avec le mode WTF, prise (l'originale effacée : maillage ou triangles
+//             du décor, boîte, tache, nom aux portières), sa jumelle à sa place, rouler, descendre, remonter ; une voiture
+//             laissée loin redevenue garée ; pas plus de PRISES_MAX voitures prises ; la fermeture des portes ouvertes ;
+//             captures
 //   chateau   la route du château : monter en tracteur et en van, le tour, retenu au bord, à pied sur la pente ; la glisse
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
@@ -489,8 +495,9 @@ if (scenario === 'voitures') {
         log.push([`aucune des ${CL.GAREES.length} voitures garées n'est dans un bâtiment` + (dans.length ? ` (${dans.map(g => g.x.toFixed(1) + ', ' + g.z.toFixed(1)).join(' ; ')})` : ''), CL.GAREES.length >= 16 && !dans.length]); }
       { const ex = CL.voitures().map(v => { const c = v.conducteur; c.m.groupe.visible = true; c.pos.set(v.x, 0, v.z); c.sync(1 / 60, 1); return depasse(c, v.mesh.userData.poste); });
         log.push(['la tête des conducteurs passe sous le toit (' + ex.map(e => (e * 100).toFixed(0)).join(', ') + ' cm)', ex.every(e => e < 0)]); }
-      { const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.step(5); }
-      log.push(['sans le mode WTF, une voiture garée reste fermée', !CL.voitureProche && !J.auVolant && !J.gestes.actif]);
+      // (Teddy, 01/12/2026 : toutes les voitures se conduisent ; sans le mode WTF, une voiture garée se prend : banc garees)
+      { const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); }
+      log.push(['sans le mode WTF, une voiture garée se prend : « Prendre la voiture »', CL.voitureProche === CL.GAREES[0] && CL.libellePrendre(CL.voitureProche) === 'Prendre la voiture' && !J.auVolant]);
       const v = CL.voitures().find(x => x.sens > 0);
       CL.teleporter(v.x + 30, v.zVoie, -Math.PI / 2);
       for (let i = 0; i < 900 && Math.abs(v.v) > 0.3; i++) CL.step(1);
@@ -554,6 +561,225 @@ if (scenario === 'voitures') {
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
     return log;
   });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('fin');
+}
+
+if (scenario === 'garees') {
+  // Toutes les voitures se conduisent, partout (Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire.
+  // partout. »). Pour chaque sorte de voiture garée (le parking du domaine, le village du château, la voiture du personnel de
+  // l'imprimerie, le Relais de la Croisée, une voiture figée du quartier des Varennes, une voiture de visiteur des portes
+  // ouvertes, les camions) : à pied tout près, l'étiquette sans le mode WTF (« Prendre ») puis avec (« Voler ») ; on la
+  // prend : l'originale a disparu (ni double, ni boîte de collision, ni tache), sa jumelle à sa place, de sa couleur et de
+  // son modèle ; on roule quelques mètres, on descend, on remonte, on redescend. Puis : une voiture prise et laissée loin
+  // redevient une voiture garée (et se reprend) ; ce que ça coûte ; personne ne traverse un véhicule ; des captures.
+  const prep = await ev(() => {
+    const J = CL.jeu;
+    // les outils du banc (window.GA) : se poser à côté d'un véhicule garé g, là où on peut le prendre ; le prendre ; rouler ;
+    // descendre ; remonter
+    window.GA = {
+      log: [],
+      dem: g => g.demi || [0.9, 2.2],
+      // un point à pied, à 0,9 m de sa carrosserie (derrière, devant, à gauche, à droite), d'où il est proposé
+      seposer(g) {
+        const [W, Lg] = this.dem(g), co = Math.cos(g.h), si = Math.sin(g.h);
+        const pts = [[0, -Lg - 0.9], [0, Lg + 0.9], [W + 0.9, 0], [-W - 0.9, 0], [W + 0.9, -Lg * 0.6], [-W - 0.9, Lg * 0.6]];
+        if (g.genre === 'camion') pts.unshift([W + 0.9, Lg * 0.4], [-W - 0.9, 0]); // (un camion : le flanc du conducteur, à sa portière)
+        for (const [lx, lz] of pts) {
+          const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si;
+          CL.teleporter(x, z, Math.atan2(g.x - x, g.z - z)); CL.step(4); // (la caméra derrière soi : l'étiquette à l'écran)
+          if (Math.hypot(J.joueur.pos.x - x, J.joueur.pos.z - z) > 0.2) continue; // (repoussé : ce point est dans une boîte du décor)
+          if (CL.voitureProche === g) return true;
+        }
+        return false;
+      },
+      etiquette(txt) { CL.step(2); return [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(txt)); },
+      // l'étiquette sans le mode WTF, puis avec ; prendre (en mode WTF si wtf) ; au volant de sa jumelle, à sa place
+      prendre(nom, g, genre = 'voiture', wtf = false) {
+        const Lb = genre === 'camion' ? ['Prendre le camion', 'Voler le camion'] : ['Prendre la voiture', 'Voler la voiture'];
+        const pres = this.seposer(g);
+        if (J.wtf) J.basculerWtf();
+        const e0 = pres && CL.libellePrendre(g) === Lb[0] && this.etiquette(Lb[0]);
+        J.basculerWtf(); const e1 = CL.voitureProche === g && CL.libellePrendre(g) === Lb[1] && this.etiquette(Lb[1]);
+        if (!wtf) J.basculerWtf();
+        J.hud.vider && J.hud.vider();
+        this.log.push([`${nom} : à pied tout près, « ${Lb[0]} », en mode WTF « ${Lb[1]} »` + (e0 && e1 ? '' : ` (proche ${pres}, sans ${e0}, WTF ${e1})`), e0 && e1]);
+        const { nom: mod, couleur } = g.m ? g.m.userData : g, x = g.x, z = g.z, avant = J.veh;
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        const v = J.veh, tm = v.m.corps && v.m.corps.userData.nom ? v.m.corps.userData : null; // (un camion : sa couleur, v.prise)
+        const ok = J.auVolant && v !== avant && v.genre === genre && J.vehicules.includes(v) && Math.hypot(v.p.pos.x - x, v.p.pos.z - z) < 0.05 && (tm ? tm.nom === mod && tm.couleur === couleur : v.prise.couleur === couleur);
+        this.log.push([`${nom} : prise${wtf ? ' (volée)' : ''}, au volant de sa jumelle à sa place (${genre === 'camion' ? 'un camion' : tm ? tm.nom + ' ' + tm.couleur : '?'})`, ok]);
+        return v;
+      },
+      // rouler quelques mètres (en marche arrière d'abord : garées le nez contre un mur), descendre, remonter, redescendre
+      rouler(nom, v) {
+        const p0 = { x: v.p.pos.x, z: v.p.pos.z }, n = v.genre === 'camion' ? 220 : 110; // (un camion part lentement)
+        let d = 0;
+        for (const ky of [1, -1]) {
+          CL.ctrl.ky = ky; CL.step(n); CL.ctrl.ky = 0;
+          for (let i = 0; i < 600 && Math.abs(v.p.v) > 0.2; i++) CL.step(1); // (on la laisse s'arrêter)
+          d = Math.hypot(v.p.pos.x - p0.x, v.p.pos.z - p0.z);
+          if (d > 2) break;
+        }
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        const pied = !CL.jeu.auVolant;
+        const re = CL.remonter(); // (le dernier conduit)
+        const re2 = CL.jeu.auVolant && CL.jeu.veh === v;
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        this.log.push([`${nom} : elle roule (${d.toFixed(1)} m), on en descend, on y remonte, on en redescend`, d > 2 && pied && re && re2 && !CL.jeu.auVolant]);
+        this.laissees.push(v);
+      },
+      laissees: [],
+      // une étape du banc : ses erreurs dans le journal, sans arrêter les suivantes
+      etape(nom, f) { try { f(); } catch (e) { this.log.push([nom + ' : interrompu, ' + e.message, false]); } },
+    };
+    CL.jouer(); CL.step(60);
+    J.minutes = 1 * 1440 + 10 * 60 + 30; CL.step(2); // (mercredi, 10 h 30 : en plein jour)
+    return CL.GAREES.length;
+  });
+  console.log('voitures garées à leur maillage :', prep);
+  // (une étape : une erreur dans la page est un échec, le banc continue)
+  const pas = async (f, ...a) => { try { return await ev(f, ...a); } catch (e) { ok(false, 'étape interrompue : ' + String(e.message).split('\n')[0]); return null; } };
+  // (une capture : la caméra posée devant (x, z), à d mètres, h de haut)
+  const voir = async (nom, x, y, z, dx, dz) => { await ev((x, y, z, dx, dz) => { CL.photo(x + dx, y + 3.2, z + dz, x, y + 0.8, z); CL.step(2); }, x, y, z, dx, dz); await capture(nom); await ev(() => { CL.photo(); }); };
+
+  // 1. le parking du domaine (sous le cèdre) : sans le mode WTF ; capture avant, après
+  {
+    const g0 = await ev(() => { const g = CL.GAREES[0]; return { x: g.x, y: g.m.position.y, z: g.z }; });
+    await voir('domaine-avant', g0.x, g0.y, g0.z, 6, 5);
+    await pas(() => {
+      const g = CL.GAREES[0], b = g.boite, v = GA.prendre('le parking du domaine', g);
+      GA.log.push(['le parking du domaine : l\'originale retirée (ni maillage, ni boîte, ni dans la liste)', !g.m.parent && !CL.col.boites.includes(b) && !CL.GAREES.includes(g)]);
+      GA.rouler('le parking du domaine', v);
+    });
+    await voir('domaine-apres', g0.x, g0.y, g0.z, 6, 5);
+  }
+  // 2. le village du château (sur son plateau), en mode WTF ; 3. la voiture du personnel de l'imprimerie ; 4. le Relais de la
+  // Croisée
+  await pas(() => {
+    const cas = [
+      ['le village du château', g => g.m.position.y > 20, true],
+      ['la voiture du personnel de l\'imprimerie', g => g.x > 220 && Math.abs(g.z - 44) < 1, false],
+      ['le Relais de la Croisée', g => Math.abs(g.x + 171.4) < 0.2 && Math.abs(g.z - 21.2) < 0.2, false],
+    ];
+    for (const [nom, f, wtf] of cas) {
+      const g = CL.GAREES.find(f);
+      if (!g) { GA.log.push([nom + ' : trouvée', false]); continue; }
+      const b = g.boite, v = GA.prendre(nom, g, 'voiture', wtf);
+      GA.log.push([nom + ' : l\'originale retirée', !g.m.parent && !CL.col.boites.includes(b) && !CL.GAREES.includes(g)]);
+      GA.rouler(nom, v);
+      if (wtf && CL.jeu.wtf) CL.jeu.basculerWtf();
+    }
+  });
+  // 5. une voiture figée dans le décor du quartier des Varennes : ses triangles effacés, sa boîte, sa tache
+  {
+    const g0 = await ev(() => { const g = CL.monde.lieux.quartier.garees[0]; return { x: g.x, y: g.y, z: g.z }; });
+    await voir('quartier-avant', g0.x, g0.y, g0.z, 5, 6);
+    await pas(() => {
+      const G = CL.monde.lieux.quartier.garees, g = G[0], P = g.P, ao = CL.monde.parvis4.ao.geometry.attributes.color;
+      const plein = P.morceaux.length > 0 && P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0 + 1; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return true; return false; });
+      GA.log.push([`le quartier : ${G.length} voitures figées, chacune ses morceaux dans le décor (${P.morceaux.length} pour la première), sa boîte, sa tache`, G.length >= 8 && G.every(q => q.P.morceaux.length && q.P.boite && q.P.contact) && plein]);
+      const v = GA.prendre('une voiture figée du quartier des Varennes', g);
+      const vide = P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return false; return true; });
+      let tache = true; { const [a0, a1] = P.contact; for (let i = a0; i < a1; i++) if (ao.array[i * ao.itemSize + 3] !== 0) tache = false; }
+      const autres = G.slice(1).every(q => q.P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0 + 1; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return true; return false; }));
+      GA.log.push(['le quartier : la figée effacée du décor (ses triangles vides, sa boîte retirée, sa tache transparente), les autres intactes', g.pris && vide && !CL.col.boites.includes(P.boite) && tache && autres]);
+      GA.rouler('le quartier', v);
+    });
+    await voir('quartier-apres', g0.x, g0.y, g0.z, 5, 6);
+  }
+  // 6. une voiture prise, laissée loin (celle du parking du domaine : on est allé au château) : redevenue une voiture garée
+  // (un maillage, une boîte), à sa place, qu'on reprend ; au-delà de PRISES_MAX voitures prises (sept voitures du quartier
+  // prises l'une après l'autre, tout près), la plus éloignée redevient garée, même sous les yeux ; jamais celle qu'on conduit
+  await pas(() => {
+    const J = CL.jeu, v = GA.laissees[0], x = v.p.pos.x, z = v.p.pos.z, h = v.p.h;
+    const g = CL.GAREES.find(q => Math.hypot(q.x - x, q.z - z) < 0.01);
+    GA.log.push(['la voiture prise au parking du domaine, laissée loin : redevenue une voiture garée à sa place (un véhicule de moins)', !J.vehicules.includes(v) && !v.m.groupe.parent && !!g && Math.abs(g.h - h) < 1e-6 && !!g.m.parent && CL.col.boites.includes(g.boite)]);
+    if (g) {
+      const v2 = GA.prendre('la voiture laissée', g);
+      GA.log.push(['la voiture laissée se reprend, la même (couleur, modèle)', v2.m.corps.userData.couleur === v.m.corps.userData.couleur && v2.m.corps.userData.nom === v.m.corps.userData.nom]);
+      CL.agir(); CL.finirGeste(); CL.step(5);
+    }
+    const N = () => J.vehicules.filter(q => q.prise && q.genre === 'voiture').length, G = CL.monde.lieux.quartier.garees;
+    let pris = 0;
+    for (const q of G) { if (q.pris || pris >= 7) continue; GA.prendre('le quartier, une de plus', q); pris++; CL.agir(); CL.finirGeste(); CL.step(5); }
+    const n0 = N();
+    for (let k = 0; k < 6; k++) CL.laisserVoitures();
+    GA.log.push([`les voitures prises ne s'accumulent pas : ${n0} prises, ${N()} gardées (au plus ${CL.PRISES_MAX}), celle qu'on vient de conduire gardée`, n0 > CL.PRISES_MAX && N() <= CL.PRISES_MAX && J.vehicules.includes(J.veh)]);
+  });
+  // 6 bis. les camions de livraison (le Relais de la Croisée, la tonnellerie, le supermarché des Varennes), figés dans le
+  // décor : « Prendre le camion » ; pris, ses triangles, son nom aux portières, sa boîte, sa tache effacés, les autres camions
+  // intacts ; sa jumelle porte son chargement et son nom (celui du conducteur sur sa portière) ; on la conduit, on en descend
+  // par ses marchepieds, on y remonte ; on voit le conducteur par les vitres ; captures
+  {
+    const C0 = await pas(() => CL.monde.lieux.camions.map(c => ({ x: c.x, z: c.z, h: c.h })));
+    for (const [i, nom] of [[2, 'le camion du Relais de la Croisée'], [0, 'le camion de la tonnellerie'], [1, 'le camion du supermarché des Varennes']]) {
+      const c = C0 && C0[i];
+      if (!c) { ok(false, nom + ' : trouvé'); continue; }
+      const dx = Math.sin(c.h) * 3 + Math.cos(c.h) * 8, dz = Math.cos(c.h) * 3 - Math.sin(c.h) * 8;
+      await voir('camion' + i + '-avant', c.x, 0, c.z, dx, dz);
+      const vu = await pas((i, nom) => {
+        const C = CL.monde.lieux.camions, g = C[i], P = g.P, J = CL.jeu, ao = CL.monde.parvis4.ao.geometry.attributes.color;
+        const plein = mo => { const a = mo.m.geometry.index.array; for (let k = mo.i0 + 1; k < mo.i0 + mo.n; k++) if (a[k] !== a[mo.i0]) return true; return false; };
+        GA.log.push([`${nom} : noté dans le décor (${P.morceaux.length} morceaux, son nom aux deux portières, sa boîte, sa tache)`, P.morceaux.length > 0 && P.morceaux.every(plein) && P.atlas.morceaux.length === 2 && g.noms.length === 2 && !!P.boite && !!P.contact]);
+        const v = GA.prendre(nom, g, 'camion');
+        const vide = P.morceaux.every(mo => !plein(mo));
+        const nomVide = P.atlas.morceaux.every(mo => { const a = mo.m.geometry.attributes.position.array; for (let k = 3; k < mo.n * 3; k++) if (a[mo.i0 * 3 + k] !== a[mo.i0 * 3 + k % 3]) return false; return true; });
+        let tache = true; { const [a0, a1] = P.contact; for (let k = a0; k < a1; k++) if (ao.array[k * ao.itemSize + 3] !== 0) tache = false; }
+        const autres = C.filter(q => q !== g && !q.pris).every(q => q.P.morceaux.every(plein));
+        GA.log.push([`${nom} : l'original effacé du décor (ses triangles, son nom, sa boîte, sa tache), les autres camions intacts`, g.pris && vide && nomVide && tache && !CL.col.boites.includes(P.boite) && autres]);
+        let noms = 0; v.m.groupe.traverse(o => { if (o.isMesh && o.material === CL.monde.panneaux[0].material) noms++; });
+        const tri = v.m.corps.geometry.index ? v.m.corps.geometry.index.count / 3 : v.m.corps.geometry.attributes.position.count / 3;
+        GA.log.push([`${nom} : sa jumelle, son chargement (${Math.round(tri)} triangles) et son nom aux deux portières (${noms}), au volant (genre camion, son tempérament)`, noms === 2 && tri > 1500 && v.genre === 'camion' && !!v.p.T && v.p.T.vmax === 16]);
+        GA.camion = v;
+        return { x: v.p.pos.x, z: v.p.pos.z, h: v.p.h };
+      }, i, nom);
+      if (!vu) continue;
+      // de près : le conducteur à son volant, vu par la vitre de sa portière (avant de bouger)
+      const vx = vu.x + Math.cos(vu.h) * 4.2 + Math.sin(vu.h) * 2.6, vz = vu.z - Math.sin(vu.h) * 4.2 + Math.cos(vu.h) * 2.6, cx = vu.x + Math.sin(vu.h) * 2.5, cz = vu.z + Math.cos(vu.h) * 2.5;
+      await ev((vx, vz, cx, cz) => { CL.photo(vx, 2.6, vz, cx, 1.9, cz); CL.step(2); }, vx, vz, cx, cz); await capture('camion' + i + '-conducteur'); await ev(() => CL.photo());
+      await pas(nom => {
+        const v = GA.camion, J = CL.jeu;
+        GA.log.push([`${nom} : le conducteur assis dans la cabine (sous le pavillon)`, J.auVolant && J.joueur.m.groupe.parent === v.m.caisse && v.m.plafond(0) > 2.5]);
+        GA.rouler(nom, v);
+      }, nom);
+      await voir('camion' + i + '-apres', c.x, 0, c.z, dx, dz);
+    }
+  }
+  // 7. une voiture de visiteur des portes ouvertes (mission 4, le jour J) : prise, ses propriétaires repartent à pied ; la
+  // fermeture se passe
+  {
+    const pl0 = await pas(() => {
+      const J = CL.jeu, V = CL.visiteurs;
+      CL.versMission4(); CL.step(10);
+      J.minutes = 4 * 1440 + 10 * 60; CL.step(2);
+      CL.teleporter(-86, -47, -Math.PI / 2); CL.step(10); // (dans la cour, le dos au parking : les voitures y arrivent hors de la vue)
+      V.ouvrir();
+      for (let i = 0; i < 90 && !V.places.some(p => p.m && p.m.visible && !p.roule && p.g); i++) CL.step(60);
+      const pl = V.places.find(p => p.m && p.m.visible && !p.roule && p.g);
+      return pl ? { k: pl.k, x: pl.x, y: pl.m.position.y, z: pl.z } : null;
+    });
+    if (!pl0) ok(false, 'une voiture de visiteur garée sur le parking');
+    else {
+      await voir('visiteur-avant', pl0.x, pl0.y, pl0.z, 5, 6);
+      await pas(k => {
+        const V = CL.visiteurs, pl = V.places[k], g = pl.g, b = pl.boite;
+        const v = GA.prendre('une voiture de visiteur (portes ouvertes)', pl);
+        GA.log.push(['la voiture de visiteur : cachée sur sa place, sa boîte fantôme ; ses propriétaires repartiront à pied', !pl.m.visible && b.fantome && !pl.g && g.voiture === -1]);
+        GA.rouler('la voiture de visiteur', v);
+        // la journée continue jusqu'à la fermeture : ils repartent tous, à pied ou dans leur voiture, sans erreur
+        CL.step(60 * 20);
+        CL.teleporter(-86, -47, -Math.PI / 2); CL.step(30);
+        V.fermer();
+        CL.photo(-60, 30, 40, -40, 0, 80); // (la caméra regarde ailleurs : hors de la vue, ils disparaissent)
+        for (let i = 0; i < 150 && (V.presents > 0 || V.places.some(p => p.roule)); i++) CL.step(60);
+        CL.photo();
+        GA.log.push([`la fermeture : tout le monde est reparti, à pied ou en voiture (${V.presents} encore là), les propriétaires de la voiture prise aussi (${g.etat})`, V.presents === 0 && g.etat === 'absent' && !V.places.some(p => p.roule)]);
+      }, pl0.k);
+      await voir('visiteur-apres', pl0.x, pl0.y, pl0.z, 5, 6);
+    }
+  }
+  const r = await ev(() => { GA.log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]); return GA.log; });
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
 }

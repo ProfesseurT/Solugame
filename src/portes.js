@@ -569,6 +569,23 @@ export class Visiteurs {
     pl.roule = null;
     if (!on) pl.g = null;
   }
+  // Les voitures garées sur le parking, qu'on peut prendre (main.js : SOURCES_GAREES ; Teddy, 01/12/2026 : « tu vas rendre
+  // TOUTES les voitures possible à conduire. partout. ») : là, immobiles (pas celle qui repart) ; chaque place a la sienne
+  // (pl : x, z, h, m). La liste est refaite à chaque appel, sans allocation.
+  garees() {
+    const l = this.lesGarees || (this.lesGarees = []);
+    l.length = 0;
+    for (const pl of this.places) if (pl.m && pl.m.visible && !pl.roule) { pl.y = pl.m.position.y; pl.genre = 'voiture'; l.push(pl); }
+    return l;
+  }
+  // La voiture de la place pl prise par le joueur (main.js : prendreGaree ; sa jumelle prend sa place) : cachée, sa boîte
+  // fantôme ; ses propriétaires repartiront à pied, par l'allée (déjà en chemin vers elle : ils changent de cap). La place
+  // resservira, hors de la vue, quand aucun véhicule du joueur n'y sera plus (placeLibre).
+  prendreVoiture(pl) {
+    const g = pl.g;
+    pl.m.visible = false; pl.boite.fantome = true; pl.g = null; pl.roule = null;
+    if (g && g.voiture === pl.k) { g.voiture = -1; if (g.etat === 'part') this.partir(g); }
+  }
   // la place est-elle libre ? (personne, aucun véhicule du joueur, pas sous les yeux)
   placeLibre(pl) {
     if (pl.g || pl.roule || this.vu(pl.x, pl.z) || this.vu(pl.spot.x, pl.spot.z)) return false;
