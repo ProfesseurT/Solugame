@@ -74,8 +74,15 @@ class VoitureTour {
     this.attente = 0; this.detresse = 0; this.x = 0; this.y = 0; this.z = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.feux = mesh.userData.feux || null; mesh.rotation.order = 'YXZ'; this.conducteur = null; this.cri = null;
     this.range = 0; // garée sur le bas-côté au stop d'en bas, de 0 à 1 (elle laisse passer qui descend ou monte derrière elle)
+    // les chocs entre véhicules (chocs.js) : son corps ; lâchée par un choc, ou qui rejoint sa route, chocs.js la mène (x, z,
+    // h, sa vitesse le long de son cap vc) ; rigide : vehicules.js (heurter) la laisse à chocs.js
+    this.corps = null; this.rigide = true; this.vc = 0; this.tCl = 0;
     this.poser();
   }
+  // de retour sur son chemin après un choc (chocs.js) : au point s (elle l'a rejoint, dans son sens), à la vitesse v
+  rattacher(s, v) { this.s = s; this.v = Math.max(0, v); this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.arret = 0; this.klaxon = false; this.poser(); }
+  // trop loin de sa route, retournée ou coincée, hors de la vue (chocs.js) : elle repart d'en bas, comme quand elle remonte
+  revenir() { this.s = 0; this.v = 0; this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.poser(); }
   // un véhicule (ou le personnage) la touche : elle s'arrête, feux de détresse
   cogner(qui, nx, nz, force) { this.v *= 0.3; this.a = 0; this.detresse = Math.max(this.detresse, (force ?? 0.5) > 0.6 ? 4 : 1); }
   poser() {
@@ -103,6 +110,25 @@ class VoitureTour {
   // renvoie vrai quand elle klaxonne
   update(dt, obstacles, gens, autres) {
     if (dt <= 0) return false;
+    // lâchée par un choc, arrêtée là, ou qui rejoint sa route (chocs.js la mène) : ici, posée sur la pente, les roues, les
+    // feux de détresse (les feux stop tant qu'elle freine)
+    if (this.corps && this.corps.mode !== 'mene') {
+      if (this.detresse > 0) this.detresse -= dt;
+      this.attente = 0; this.range = 0;
+      const ax = Math.sin(this.h), az = Math.cos(this.h), e = 1.3;
+      this.y = sol(this.x, this.z);
+      const tg = (sol(this.x + ax * e, this.z + az * e) - sol(this.x - ax * e, this.z - az * e)) / (2 * e);
+      this.mesh.position.set(this.x, this.y, this.z);
+      this.mesh.rotation.set(-Math.atan(tg), this.h, 0);
+      const ess = this.mesh.userData.essieux;
+      if (ess) { const r = this.vc * dt / this.mesh.userData.rayon; for (const e2 of ess) e2.rotation.x += r; }
+      if (this.feux) {
+        this.tCl += dt;
+        const on = this.detresse > 0 && this.tCl % 0.7 < 0.38;
+        this.feux.g.visible = on; this.feux.d.visible = on; this.feux.stop.visible = this.corps.mode === 'libre';
+      }
+      return false;
+    }
     const C = this.C, i = Math.min(C.n - 1, Math.floor(this.s));
     let libre = this.ecart(autres, this.ecart(gens, this.ecart(obstacles, 1e9)));
     // le stop, en bas ; une autre déjà rangée au stop : on se range 7 m avant elle

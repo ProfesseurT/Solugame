@@ -96,8 +96,10 @@ export class Collisions {
     return true;
   }
 
-  // Résout un cercle contre tout le décor proche. Renvoie true en cas de contact.
-  resoudre(p, r) {
+  // Résout un cercle contre tout le décor proche. Renvoie true en cas de contact. sansVehicules : sans les boîtes des
+  // véhicules garés (b.vehicule : chocs.js les heurte comme des corps, d'après leurs masses ; un véhicule qui a son corps
+  // les traverse ici, Teddy, 01/12/2026)
+  resoudre(p, r, sansVehicules = false) {
     let touche = false;
     this.vu++;
     const ix0 = Math.floor((p.x - r) / CASE), ix1 = Math.floor((p.x + r) / CASE);
@@ -107,7 +109,7 @@ export class Collisions {
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const b = l[i];
-        if (b.vu === this.vu || b.fantome) continue; // fantome : compte pour la caméra (dedans), n'arrête personne
+        if (b.vu === this.vu || b.fantome || (sansVehicules && b.vehicule)) continue; // fantome : compte pour la caméra (dedans), n'arrête personne
         b.vu = this.vu;
         if (this.pousser(p, r, b)) touche = true;
       }

@@ -558,6 +558,8 @@ export class Visiteurs {
   // roues qui tournent et ses phares, pour repartir ; une couleur qui roule déjà ailleurs), créé la première fois, immobile
   // (sa matrice une fois) tant qu'elle ne roule pas
   garer(pl, on) {
+    // (poussée hors de sa place par un choc, chocs.js : la place reprend sa position et sa boîte de collision d'origine)
+    if (pl.orig) { const O = pl.orig, col = this.c.col; if (pl.boite !== O.boite) col.retirer(pl.boite); col.remettre(O.boite); pl.boite = O.boite; pl.x = O.x; pl.z = O.z; pl.h = O.h; pl.orig = null; }
     if (on && !pl.m) {
       const m = pl.m = voiture(COULEURS[pl.k % COULEURS.length], undefined, true);
       m.receiveShadow = true; m.name = 'voiture de visiteur'; m.matrixAutoUpdate = false;

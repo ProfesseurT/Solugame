@@ -512,6 +512,7 @@ export class LigneCar {
   constructor(q, k, C) {
     this.q = q; this.k = k; this.C = C; this.s = 0; this.v = 0; this.a = 0; this.x = 1e6; this.z = 1e6; this.y = 0; this.ax = 0; this.az = 1; this.h = 0;
     this.dc = 4.3; this.rc = 1.45; this.milieu = true; this.demiCar = 6; this.sens = 0; this.veh = this; this.d = { off: [4.3, -4.3], r: 1.45 };
+    this.corps = null; this.rigide = true; // (les chocs entre véhicules, chocs.js : très lourd, il suit son chemin ; vehicules.js, heurter, le lui laisse)
     this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
     this.dec = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0; this.zoneAttente = false;
     this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;

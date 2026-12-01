@@ -124,6 +124,7 @@ export class Tracteur {
     this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0;
     this.rotR = 0; this.rotA = 0; this.vignes = false; this.choc = 0; this.chocVu = 0; this.charge = 0;
     this.autres = []; // les autres véhicules du joueur (main.js), qu'on ne traverse pas
+    this.corps = null; // (son corps dans les chocs entre véhicules, chocs.js : il y répond aux voitures et aux autres véhicules)
     this.sol = 'gravier';
     // commandes lissées
     this.pedale = 0; this.frein = 0; this.tRecul = 0; this.lacet = 0;
@@ -420,16 +421,21 @@ export class Tracteur {
   // véhicule en est repoussé ; rend s'il y a eu contact (la somme des normales : this.nx, this.nz). rangs : les rangs de
   // vigne arrêtent aussi (le vélo). Ce qui se pousse (poussable : un vélo couché, ou un vélo du joueur qu'il a laissé,
   // velos.js) n'arrête pas le véhicule : il est écarté (pousse(qui, nx, nz, de combien il était dedans)) et glisse.
+  // Un véhicule qui a son corps dans les chocs entre véhicules (chocs.js ; Teddy, 01/12/2026 : « une vraie physique d'une
+  // voiture qui percute ») ne voit ici ni les voitures (rigide : celles qui roulent, le car), ni les voitures garées (leurs
+  // boîtes de collision : vehicule), ni les autres véhicules du joueur : chocs.js les heurte, d'après leurs masses (le vélo
+  // n'en a pas : tout reste comme avant pour lui).
   heurter(col, voitures, rangs = false) {
     let touche = false, nx = 0, nz = 0;
-    const OFF = this.d.off, RC = this.d.r, fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const OFF = this.d.off, RC = this.d.r, fx = Math.sin(this.h), fz = Math.cos(this.h), chocs = !!this.corps;
     for (let i = 0; i < OFF.length; i++) {
       const c = DEUX[i]; c.x = this.pos.x + fx * OFF[i]; c.z = this.pos.z + fz * OFF[i];
       const ox = c.x, oz = c.z;
-      if (col.resoudre(c, RC)) { touche = true; nx += col.nx; nz += col.nz; }
+      if (col.resoudre(c, RC, chocs)) { touche = true; nx += col.nx; nz += col.nz; }
       if (rangs && col.rangs(c, RC, true)) { touche = true; nx += col.nx; nz += col.nz; }
       for (let j = 0; j < voitures.length; j++) {
         const vo = voitures[j];
+        if (chocs && vo.rigide) continue;
         // ses deux cercles le long de son axe (sur la départementale : x, dans son sens ; au château : ax, az, village.js ;
         // un cycliste, velos.js : deux petits cercles, dc et rc ; le car de la ligne 12, autocar.js : cinq, milieu)
         const ax = vo.ax ?? vo.sens, az = vo.az ?? 0, dc = vo.dc ?? 1.1;
@@ -444,6 +450,7 @@ export class Tracteur {
         }
       }
       for (const a of this.autres) { // les autres véhicules du joueur, garés (deux cercles eux aussi)
+        if (chocs && !a.poussable) continue;
         const ax = Math.sin(a.h), az = Math.cos(a.h);
         for (const o of a.d.off) {
           const dx = c.x - (a.pos.x + ax * o), dz = c.z - (a.pos.z + az * o), d2 = dx * dx + dz * dz, R = RC + a.d.r;
@@ -558,7 +565,25 @@ export class Voiture {
     mesh.rotation.y = this.base;
     mesh.position.set(x, solEn(x, this.z), this.z); // (les roues sur la chaussée, pas dans sa dalle : relief.js)
     this.feux = mesh.userData.feux || null;
+    // les chocs entre véhicules (chocs.js) : son corps ; lâchée par un choc, ou qui rejoint sa file, chocs.js la mène (son
+    // cap hc, sa vitesse le long de son cap vc) ; rigide : vehicules.js (heurter) la laisse à chocs.js
+    this.corps = null; this.rigide = true; this.hc = this.base; this.vc = 0;
   }
+  // la file d'un sens (1 : vers l'est, z = 11,7 ; -1 : vers l'ouest, z = 8,3)
+  voieDe(sens) { return sens > 0 ? 11.7 : 8.3; }
+  // un choc (chocs.js) : la caisse encaisse, elle penche dans le sens du choc ; (nx, nz) vers la voiture, k de 0 à 1
+  encaisser(nx, nz, k) {
+    const s = Math.sin(this.hc), c = Math.cos(this.hc), av = nx * s + nz * c, lat = nx * c - nz * s;
+    this.secXv += av * 3.2 * k; this.secZv -= lat * 4 * k;
+  }
+  // de retour dans sa file après un choc (chocs.js) : le sens où elle regarde maintenant (son cap), sa vitesse
+  rattacher(sens, v) {
+    if (sens !== this.sens) { this.sens = sens; this.zVoie = this.voieDe(sens); this.zAutre = this.voieDe(-sens); this.base = sens > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    this.v = Math.max(0, v); this.a = 0; this.dep = 0; this.passe = null; this.suivi = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.zPasse = this.zAutre;
+  }
+  // trop loin de sa route, retournée ou coincée après un choc, hors de la vue (chocs.js) : elle revient par le bout de la
+  // départementale, dans sa file (comme quand elle fait le tour du monde)
+  revenir() { this.x = -BOUT_D * this.sens; this.z = this.zVoie; this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
   // devant moi, dans la voie z : écart libre (m) jusqu'au plus proche obstacle ou voiture
   ecart(obstacles, voitures, z) {
     let libre = 1e9, obst = null;
@@ -619,6 +644,22 @@ export class Voiture {
     this.secZv = ressort(dt, this.secZ, this.secZv, 0, 10, 0.25); this.secZ += this.secZv * dt;
     this.secX = borne(this.secX, -0.12, 0.12); this.secZ = borne(this.secZ, -0.12, 0.12);
     if (this.detresse > 0) this.detresse -= dt;
+    // lâchée par un choc, arrêtée là, ou qui rejoint sa file (chocs.js la mène : x, z, hc, vc) : ici, la caisse, les roues
+    // et les feux (de détresse ; les feux stop tant qu'elle freine)
+    if (this.corps && this.corps.mode !== 'mene') {
+      const ess = this.mesh.userData.essieux;
+      if (ess) { const a = this.vc * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += a; }
+      this.mesh.position.set(this.x, solEn(this.x, this.z), this.z);
+      this.mesh.rotation.set(this.secX, this.hc, this.secZ, 'YXZ');
+      this.cligno = 0; this.dep = 0; this.passe = null;
+      if (this.feux) {
+        this.tCl += dt;
+        const on = this.detresse > 0 && this.tCl % 0.7 < 0.38;
+        this.feux.g.visible = on; this.feux.d.visible = on; this.feux.stop.visible = this.corps.mode === 'libre';
+      }
+      return false;
+    }
+    this.hc = this.mesh.rotation.y; // (son cap : chocs.js le lit, et le reprend au choc)
     const libre = this.ecart(obstacles, voitures, this.dep === 2 ? this.zPasse : this.z);
     // vitesse voulue : garder 1,2 s d'écart et pouvoir s'arrêter à 2 m en freinant à 2,5 m/s² ;
     // accélération et freinage progressifs (à-coups bornés)

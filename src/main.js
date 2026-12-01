@@ -49,6 +49,7 @@ import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
 import { Visiteurs } from './portes.js';
+import { Chocs } from './chocs.js';
 import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { Reseau, longueur, ecart } from './reseau.js';
@@ -1084,6 +1085,73 @@ jeu.visiteurs = visiteurs;
 sourceGarees({ liste: () => visiteurs.garees(), prise: pl => visiteurs.prendreVoiture(pl) });
 const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures: VOIT_DEP }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
 OBSTACLES.push(...ecole.obstacles);
+/* ------------------------------------------------------------------ les chocs entre véhicules (chocs.js ; Teddy, 01/12/2026 :
+   « gros point : tu vas activer le choc avec les autres bagnoles : je veux une vraie physique d'une voiture qui percute et
+   recule / avance en fonction de la vraie physique. »)
+   Chaque véhicule est un corps (sa boîte, sa masse) : les véhicules du joueur (celui qu'on conduit : sa physique à lui reçoit
+   l'impulsion), les voitures de la départementale et du château, les cars, toutes les voitures garées (SOURCES_GAREES : à
+   leur maillage, celles des visiteurs, la camionnette des services techniques ; figées dans le décor, celles du quartier des
+   Varennes et les camions : touchées, elles deviennent une voiture garée à son maillage, ou un véhicule du joueur, puis on
+   les pousse : convertirFigee). Ce qui a quitté sa place est un obstacle pour ceux qui roulent (OBSTACLES) ; un corps lâché
+   repousse les passants (horsDesVehicules). Après le véhicule qu'on conduit, avant les voitures qui roulent (miseAJour). */
+const chocs = new Chocs({
+  col, obstacles: OBSTACLES, garees: SOURCES_GAREES,
+  vu: (x, z) => vuCam(x, z),
+  conduit: v => jeu.auVolant && v === veh,
+  // (on ne le pousse pas : celui que mène un geste ; le tracteur garé, sa remorque attelée)
+  fixe: v => (gestes.roule && v === veh) || (att.attelee && v === vTracteur && !(jeu.auVolant && v === veh)),
+  ego: () => jeu.auVolant ? null : joueur.pos,
+  convertir: (g, S) => convertirFigee(g, S),
+  choc: (a, b, k, x, z) => chocVu(a, b, k, x, z),
+  klaxon: c => { const o = c.src; if (o.cri && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 50) { son.jouer('klaxon'); hud.bulle(o.cri, 'Tût tût !', 1.6); } },
+});
+chocs.source('joueur', () => VEHICULES);
+chocs.source('dep', () => voitures);
+chocs.source('tour', () => village.voitures);
+chocs.source('car', () => quartier.cars);
+// Un véhicule figé dans le décor, touché (g, de la source S) : retiré du décor comme quand on le prend (S.prise), sa
+// jumelle à sa place : une voiture garée à son maillage (GAREES), ou, s'il a son modèle à lui (un camion), un véhicule du
+// joueur qu'on n'a pas encore conduit
+function convertirFigee(g, S) {
+  if (g.pris) return null;
+  const { couleur, nom } = g;
+  S.prise(g);
+  if (g.modele || g.genre === 'camion') {
+    const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
+    finir(m.groupe);
+    const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m));
+    v.prise = { couleur, nom };
+    return { type: 'joueur', src: v };
+  }
+  const n = voitureGaree(g.x, g.z, g.h, couleur, g.y ?? 0, nom, true);
+  finir(n.m);
+  return { type: 'garee', src: n };
+}
+// Un choc (chocs.js) entre deux véhicules, ou contre un mur (b : null), k de 0 à 1 (la vitesse d'approche) : la tôle qui se
+// froisse (plus fort de près, plus grave pour un tracteur, un camion, un car), des étincelles, des éclats de carrosserie à
+// leurs couleurs (au-delà d'une touchette), du verre (un gros choc) ; au volant, la caméra secouée et le téléphone qui
+// vibre ; le conducteur d'une voiture heurtée râle
+const LOIN_CHOC = 70;
+function chocVu(a, b, k, x, z) {
+  const cp = camera.position, d = Math.hypot(x - cp.x, z - cp.z);
+  if (d > LOIN_CHOC) return;
+  son.froisse(k * (1 - d / LOIN_CHOC), Math.min(1, Math.max(0, (Math.max(a.m, b ? b.m : 0) - 1500) / 5000)));
+  const y = relief.sol(x, z) + 0.55, R = Math.random;
+  for (let i = 0, n = 3 + Math.round(12 * k); i < n; i++) emettre(x, y + R() * 0.3, z, (R() - 0.5) * 7 * k, 1 + R() * 2.5 * k, (R() - 0.5) * 7 * k, 0.25 + R() * 0.25, R() < 0.5 ? 0xffd27a : 0xffa43a, 0.22, 9);
+  if (k > 0.12) for (let i = 0, n = 2 + Math.round(10 * k); i < n; i++) { const c = b && R() < 0.5 ? b : a; emettre(x + (R() - 0.5), y, z + (R() - 0.5), (R() - 0.5) * 4 * k, 1.2 + R() * 2.5 * k, (R() - 0.5) * 4 * k, 1.4, R() < 0.75 ? c.teinte : 0x2a2a2e, 0.5, 9); }
+  if (k > 0.5) for (let i = 0; i < 6; i++) emettre(x + (R() - 0.5), y + 0.4, z + (R() - 0.5), (R() - 0.5) * 3, 1 + R() * 2, (R() - 0.5) * 3, 1.2, 0xd6eef5, 0.3, 9);
+  const moi = c => c && c.type === 'joueur' && c.src === veh && jeu.auVolant;
+  if (moi(a) || moi(b)) {
+    cam.secousse = Math.max(cam.secousse, 0.15 + 0.85 * k);
+    if (k > 0.2) try { navigator.vibrate?.(Math.round(20 + 60 * k)); } catch (_) { /* rien */ }
+  }
+  rale(a, k); rale(b, k);
+}
+// le conducteur d'une voiture heurtée râle (une fois toutes les quatre secondes au plus)
+function rale(c, k) {
+  if (!c || (c.type !== 'dep' && c.type !== 'tour') || !c.src.cri || !c.src.conducteur || k < 0.08 || temps - c.tDit < 4) return;
+  c.tDit = temps; hud.bulle(c.src.cri, pick(CHOCS_VOITURE), 2.4);
+}
 // le choix de la radio est gardé d'une partie à l'autre ; son bandeau se touche pour la couper ou la rallumer
 son.radioCoupee = stocke.lire('tournee-generale-radio') === 'off';
 $('radio').addEventListener('click', e => { e.stopPropagation(); if (jeu.auVolant) { son.jouer('tap'); jeu.basculerRadio(); } });
@@ -1568,6 +1636,7 @@ function sousVehicule(e, p) {
 // (appelé pour chaque passant à chaque image : un véhicule loin du cercle est écarté avant tout calcul d'angle)
 function horsDesVehicules(p, r) {
   fete.pousser(p, r); // (le chariot de la mairie, pendant son voyage)
+  chocs.repousser(p, r); // (une voiture lâchée par un choc, qui glisse : chocs.js)
   for (let i = 0; i < VEHICULES.length; i++) {
     const e = VEHICULES[i].p, lim = 2.4 + e.d.r + r;
     if (Math.abs(p.x - e.pos.x) > lim || Math.abs(p.z - e.pos.z) > lim) continue;
@@ -2144,6 +2213,9 @@ function miseAJour(dt) {
     for (let i = 0; i < k; i++) conduire(dt, dtm, i === k - 1);
   }
   else marcher(dtm);
+  // les chocs entre véhicules (chocs.js) : après le véhicule qu'on conduit, avant les voitures qui roulent (bourg) ; pas chez
+  // Solumatic (l'extérieur hors de la scène)
+  if (!isoles) chocs.maj(dtm, temps);
   // la remorque attelée suit le tracteur (aussi pendant un geste : il recule tout seul pour atteler) ; le chariot de
   // l'imprimerie décharge les palox (mission 3)
   if (att.attelee && jeu.auVolant && !gestes.actif) mobilier.heurterRemorque(att, tr, dtm); // (la remorque attelée renverse aussi : mobilier.js)
@@ -2708,6 +2780,7 @@ window.CL = {
 };
 window.CL.chien = chien; // le chien du domaine (essais)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
+window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)

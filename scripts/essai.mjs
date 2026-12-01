@@ -14,6 +14,12 @@
 //             du décor, boîte, tache, nom aux portières), sa jumelle à sa place, rouler, descendre, remonter ; une voiture
 //             laissée loin redevenue garée ; pas plus de PRISES_MAX voitures prises ; la fermeture des portes ouvertes ;
 //             captures
+//   chocs     les chocs entre véhicules (chocs.js, 01/12/2026) : par l'arrière à 10 m/s (la quantité de mouvement conservée,
+//             l'énergie qui baisse, elle avance, on ralentit), de côté (elle glisse), loin de son centre (elle tourne), trois à
+//             la file (le carambolage), poussée vers les maisons (jamais dans un mur), la voiture heurtée qui rejoint sa file
+//             et repart, au tracteur une voiture garée poussée (sa boîte la suit, on la prend là) et une figée du quartier (sa
+//             jumelle), le car (on rebondit, il bouge à peine), la route du château (elle rejoint son chemin) ; le coût ;
+//             captures avant, au choc, après
 //   chateau   la route du château : monter en tracteur et en van, le tour, retenu au bord, à pied sur la pente ; la glisse
 //   derive    la tenue de route : en voiture sur la départementale, au clavier et au doigt, le cap et l'angle de glisse image par
 //             image (frein à main à 8, 15, 20 m/s, tout droit ; frein seul ; frein dans un virage ; contre-braquer ; tout lâcher ;
@@ -791,6 +797,296 @@ if (scenario === 'garees') {
     }
   }
   const r = await ev(() => { GA.log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]); return GA.log; });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('fin');
+}
+
+if (scenario === 'chocs') {
+  // Les chocs entre véhicules (chocs.js ; Teddy, 01/12/2026 : « gros point : tu vas activer le choc avec les autres bagnoles :
+  // je veux une vraie physique d'une voiture qui percute et recule / avance en fonction de la vraie physique. ») : en voiture,
+  // dans une voiture arrêtée par l'arrière à 10 m/s (la quantité de mouvement conservée, l'énergie qui baisse ; elle avance,
+  // on ralentit), de côté (elle glisse), loin de son centre (elle tourne), trois voitures à la file (le carambolage) ; la
+  // voiture heurtée qui rejoint sa file et repart ; au tracteur, une voiture garée poussée (sa boîte la suit, on la prend
+  // là), une voiture figée du quartier des Varennes (sa jumelle à sa place, poussée) ; le car (on rebondit, il bouge à
+  // peine, feux de détresse) ; poussée contre les maisons, une voiture n'y entre pas ; ce que ça coûte ; des captures.
+  await ev(() => {
+    const J = CL.jeu;
+    window.CH = {
+      log: [],
+      ok(m, c) { this.log.push([m, !!c]); },
+      V: () => CL.voitures(),
+      // une voiture de la départementale arrêtée en x, dans la file du sens donné (sa vitesse de croisière gardée)
+      poser(v, x, sens) {
+        if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+        v.vmax0 = v.vmax0 ?? v.vmax; v.rattacher(sens, 0); v.vmax = 0.001; v.x = x; v.z = v.zVoie; v.hc = v.base;
+        v.secX = v.secZ = v.secXv = v.secZv = 0; v.mesh.rotation.set(0, v.base, 0, 'YXZ');
+      },
+      liberer(v) { v.vmax = v.vmax0 ?? 11; },
+      // les autres loin, arrêtées
+      ecarter(garder) { CL.voitures().forEach((v, i) => { if (!garder.includes(v)) this.poser(v, 300 + i * 12, 1); }); },
+      // le véhicule conduit lancé de (x, z) vers h à v m/s (tenu à cette vitesse jusqu'au premier choc) : les impulsions
+      lancer(x, z, h, v, max = 300) {
+        CL.teleporter(x, z, h); CL.step(1);
+        const T = CL.chocs.trace = [];
+        for (let i = 0; i < max && !T.length; i++) { const t = CL.tr; t.v = v; t.vT = 0; t.lacet = 0; CL.step(1); }
+        return T;
+      },
+      // freiner jusqu'à l'arrêt (clavier)
+      freiner() { CL.ctrl.ky = 1; for (let i = 0; i < 240 && Math.abs(CL.tr.v) > 0.2; i++) CL.step(1); CL.ctrl.ky = 0; CL.step(2); },
+      // la quantité de mouvement et l'énergie, avant et après une impulsion
+      bilan(r) {
+        const [a1, a2, a3, b1, b2, b3] = r.avant, [A1, A2, A3, B1, B2, B3] = r.apres;
+        const P0 = Math.hypot(r.ma * a1 + r.mb * b1, r.ma * a2 + r.mb * b2), dP = Math.hypot(r.ma * (A1 - a1) + r.mb * (B1 - b1), r.ma * (A2 - a2) + r.mb * (B2 - b2));
+        const E = v => 0.5 * r.ma * (v[0] ** 2 + v[1] ** 2) + 0.5 * r.Ia * v[2] ** 2 + 0.5 * r.mb * (v[3] ** 2 + v[4] ** 2) + 0.5 * r.Ib * v[5] ** 2;
+        return { dP: dP / Math.max(1, P0), E0: E(r.avant), E1: E(r.apres) };
+      },
+      // la vitesse le long d'un cap h (vx, vz)
+      along: (vx, vz, h) => vx * Math.sin(h) + vz * Math.cos(h),
+      // un coin (enfoncé de 3 cm, gardé) d'une boîte de voiture dans une boîte du décor de plus de 8 cm ?
+      dansMur(c) {
+        const sx = Math.sin(c.h), cz = Math.cos(c.h);
+        let pire = 0;
+        for (const [l, t] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1]]) {
+          const x = c.x + sx * l * (c.hl - 0.03) + cz * t * (c.hw - 0.03), z = c.z + cz * l * (c.hl - 0.03) - sx * t * (c.hw - 0.03), P = { x, z };
+          if (CL.col.resoudre(P, 0.001, true)) pire = Math.max(pire, Math.hypot(P.x - x, P.z - z));
+        }
+        return pire;
+      },
+      // prendre une voiture garée (sa jumelle, au volant)
+      prendre(g) { g.src = CL.sourcesGarees.find(S => S.liste().includes(g)); CL.prendreVoiture(g); CL.finirGeste(); CL.step(3); return J.veh; },
+    };
+    CL.jouer(); CL.step(60);
+    J.minutes = 1 * 1440 + 10 * 60; CL.step(2); // (mercredi, 10 h : en plein jour)
+    // la voiture garée du parking du domaine : on la prend
+    CH.prendre(CL.GAREES[0]);
+    CH.ok('au volant d\'une voiture prise au parking du domaine, son corps dans les chocs (1 300 kg)', J.auVolant && J.veh.genre === 'voiture' && J.veh.p.corps && J.veh.p.corps.m === 1300);
+  });
+  const pas = async (f, ...a) => { try { return await ev(f, ...a); } catch (e) { ok(false, 'étape interrompue : ' + String(e.message).split('\n').slice(0, 4).join(' | ')); return null; } };
+  const photo = async (nom, p, t) => { await ev((p, t) => { CL.photo(p[0], p[1], p[2], t[0], t[1], t[2]); CL.step(1, 1e-6); }, p, t); await capture(nom); };
+
+  // 1. par l'arrière, à 10 m/s, dans une voiture arrêtée : la quantité de mouvement conservée, l'énergie qui baisse ; elle
+  // avance, on ralentit ; captures avant, au choc, après
+  await pas(() => { const v = CH.V()[0]; CH.ecarter([v]); CH.poser(v, 0, 1); CL.teleporter(-14, 11.7, Math.PI / 2); CL.step(2); });
+  await photo('arriere-avant', [-6, 3.5, 3], [-4, 0.8, 11.7]);
+  const r1 = await pas(() => {
+    const v = CH.V()[0], T = CH.lancer(-14, 11.7, Math.PI / 2, 10), r = T[0];
+    if (!r) { CH.ok('par l\'arrière : le choc a eu lieu', false); return null; }
+    const B = CH.bilan(r), va = CH.along(r.apres[0], r.apres[1], Math.PI / 2), vb = CH.along(r.apres[3], r.apres[4], Math.PI / 2);
+    CH.ok(`par l'arrière à 10 m/s (${r.a} contre ${r.b}, approche ${(-r.vn).toFixed(2)} m/s, restitution ${r.e.toFixed(2)}) : la voiture heurtée part à ${vb.toFixed(2)} m/s, la nôtre tombe à ${va.toFixed(2)} m/s`, r.b === 'dep' && vb > 4 && vb < 7 && va > 3 && va < 6);
+    CH.ok(`par l'arrière : la quantité de mouvement conservée (écart ${(B.dP * 100).toExponential(1)} %), l'énergie baisse (${(B.E0 / 1000).toFixed(1)} kJ -> ${(B.E1 / 1000).toFixed(1)} kJ)`, B.dP < 1e-6 && B.E1 <= B.E0 + 1e-6);
+    window.R1 = { x0: v.x };
+    return { x: v.x };
+  });
+  await capture('arriere-choc');
+  await pas(() => {
+    CL.step(60);
+    const v = CH.V()[0];
+    CH.ok(`par l'arrière : 1 s après, elle a avancé de ${(v.x - R1.x0).toFixed(2)} m, lâchée (${v.corps.mode}), feux de détresse`, v.x - R1.x0 > 1.5 && v.corps.mode === 'libre' && v.detresse > 0);
+  });
+  await capture('arriere-apres');
+  await ev(() => CL.photo());
+  // 7. la voiture heurtée rejoint sa file et repart (sa vitesse rendue) ; on s'arrête derrière
+  await pas(() => {
+    CH.freiner();
+    const v = CH.V()[0]; CH.liberer(v);
+    let n = 0; while (n++ < 60 * 30 && v.corps.mode !== 'mene') CL.step(1);
+    CL.step(120);
+    CH.ok(`par l'arrière : elle reprend sa route (${(n / 60).toFixed(1)} s), dans sa file (z ${v.z.toFixed(2)}), à ${v.v.toFixed(1)} m/s`, v.corps.mode === 'mene' && Math.abs(v.z - v.zVoie) < 0.25 && v.v > 1);
+  });
+
+  // 2. de côté, en plein milieu : elle glisse de côté, sans presque tourner ; elle revient dans sa file
+  await pas(() => { const v = CH.V()[1]; CH.ecarter([v]); CH.poser(v, -40, -1); CL.teleporter(-40, 22, Math.PI); CL.step(2); });
+  await photo('cote-avant', [-48, 4, 2], [-40, 0.8, 9]);
+  await pas(() => {
+    const v = CH.V()[1], z0 = v.z, h0 = v.hc, T = CH.lancer(-40, 22, Math.PI, 8), r = T[0];
+    if (!r) { CH.ok('de côté : le choc a eu lieu', false); return; }
+    const B = CH.bilan(r);
+    CL.step(90);
+    CH.ok(`de côté à 8 m/s, en plein milieu : poussée de ${(z0 - v.z).toFixed(2)} m de côté, tournée de ${(Math.abs(v.hc - h0) * 57.3).toFixed(0)} degrés ; quantité de mouvement (${(B.dP * 100).toExponential(1)} %), énergie ${(B.E0 / 1000).toFixed(1)} -> ${(B.E1 / 1000).toFixed(1)} kJ`, z0 - v.z > 0.6 && Math.abs(v.hc - h0) < 0.35 && B.dP < 1e-6 && B.E1 <= B.E0 + 1e-6);
+  });
+  await capture('cote-apres');
+  await ev(() => CL.photo());
+  await pas(() => {
+    CH.freiner(); CL.teleporter(-40, 30, Math.PI); CL.step(2);
+    const v = CH.V()[1]; CH.liberer(v);
+    let n = 0; while (n++ < 60 * 40 && v.corps.mode !== 'mene') CL.step(1);
+    CL.step(60);
+    CH.ok(`de côté : elle rejoint sa file en douceur (${(n / 60).toFixed(1)} s) et repart (z ${v.z.toFixed(2)}, ${v.v.toFixed(1)} m/s)`, v.corps.mode === 'mene' && Math.abs(v.z - v.zVoie) < 0.25 && v.v > 0.5);
+  });
+
+  // 3. loin de son centre (vers l'avant) : elle tourne
+  await pas(() => {
+    const v = CH.V()[2]; CH.ecarter([v]); CH.poser(v, -70, -1); CL.step(2);
+    const h0 = v.hc, T = CH.lancer(-71.6, 22, Math.PI, 8), r = T[0];
+    if (!r) { CH.ok('loin de son centre : le choc a eu lieu', false); return; }
+    let wMax = 0; for (let i = 0; i < 60; i++) { CL.step(1); wMax = Math.max(wMax, Math.abs(v.corps.w)); }
+    CL.step(60);
+    const B = CH.bilan(r);
+    CH.ok(`loin de son centre (1,6 m vers l'avant) : elle tourne (jusqu'à ${wMax.toFixed(2)} rad/s, ${(Math.abs(v.hc - h0) * 57.3).toFixed(0)} degrés) ; énergie ${(B.E0 / 1000).toFixed(1)} -> ${(B.E1 / 1000).toFixed(1)} kJ`, wMax > 0.5 && Math.abs(v.hc - h0) > 0.25 && B.E1 <= B.E0 + 1e-6);
+    CH.freiner();
+  });
+  await photo('excentre-apres', [-62, 5, 0], [-70, 0.8, 9]);
+  await ev(() => CL.photo());
+
+  // 4. trois voitures à la file (60 cm entre elles), la dernière heurtée à 12 m/s : le carambolage
+  await pas(() => {
+    const V = CH.V().slice(0, 3); CH.ecarter(V);
+    V.forEach((v, i) => CH.poser(v, -60 + i * 4.8, 1)); CL.teleporter(-80, 11.7, Math.PI / 2); CL.step(2);
+    window.R4 = V.map(v => v.x);
+  });
+  await photo('file-avant', [-62, 4, 1], [-55, 0.8, 11.7]);
+  await pas(() => {
+    const V = CH.V().slice(0, 3), T = CH.lancer(-80, 11.7, Math.PI / 2, 12);
+    CL.step(10);
+  });
+  await capture('file-choc');
+  await pas(() => {
+    const V = CH.V().slice(0, 3); CL.step(110);
+    const d = V.map((v, i) => v.x - R4[i]);
+    CH.ok(`trois à la file, la dernière heurtée à 12 m/s : elles avancent toutes (${d.map(x => x.toFixed(2)).join(', ')} m), la première poussée par la deuxième`, d.every(x => x > 0.3) && V[2].corps.mode !== 'mene');
+    CH.ok(`trois à la file : aucune ne traverse l'autre (écart des pare-chocs ${[0, 1].map(i => (V[i + 1].x - V[i].x - 2 * V[i].corps.hl).toFixed(2)).join(', ')} m)`, [0, 1].every(i => V[i + 1].x - V[i].x > 2 * V[i].corps.hl - 0.15));
+    CH.freiner();
+  });
+  await capture('file-apres');
+  await ev(() => { CL.photo(); for (const v of CH.V()) CH.liberer(v); });
+
+  // 9. descendue de la rue de la place à 15 m/s, une voiture poussée de côté vers les maisons d'en face : elle n'entre pas
+  // dans le mur
+  await pas(() => {
+    const v = CH.V()[3]; CH.ecarter([v]); CH.poser(v, 95, -1); CL.step(2);
+    const T = CH.lancer(95, -22, 0, 15);
+    let pire = 0, nb = 0;
+    for (let i = 0; i < 180; i++) { CL.step(1); const p = CH.dansMur(v.corps); pire = Math.max(pire, p); if (p > 0.08) nb++; }
+    CH.ok(`poussée vers les maisons à 15 m/s (déplacée de ${(v.z - 8.3).toFixed(2)} m) : jamais dans un mur (au pire ${(pire * 100).toFixed(0)} cm, ${nb} images au-delà de 8 cm)`, T.length && v.z - 8.3 > 2 && nb === 0);
+    CH.freiner();
+  });
+  await photo('mur-apres', [102, 4, 2], [95, 0.8, 14]);
+  await ev(() => { CL.photo(); CH.liberer(CH.V()[3]); });
+
+  // 5. au tracteur, une voiture garée poussée : elle bouge, sa boîte la suit, elle reste à prendre là où elle est
+  const g5 = await pas(() => {
+    const J = CL.jeu;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    CH.ok('le tracteur repris', CL.remonter('tracteur'));
+    // une voiture garée avec 6 m de libre devant elle et 8 m derrière
+    const libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.0); };
+    const g = CL.GAREES.find(q => { if (q.m.position.y > 5) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 12; d += 1) { if (!libre(q.x - s * d, q.z - c * d)) return false; } for (let d = 3.5; d < 7; d += 1) if (!libre(q.x + s * d, q.z + c * d)) return false; return true; });
+    if (!g) { CH.ok('une voiture garée avec de la place devant et derrière', false); return null; }
+    window.G5 = { g, x: g.x, z: g.z, h: g.h };
+    CL.teleporter(g.x - Math.sin(g.h) * 8.5, g.z - Math.cos(g.h) * 8.5, g.h); CL.step(3);
+    return { x: g.x, z: g.z, h: g.h };
+  });
+  if (g5) {
+    await photo('garee-avant', [g5.x + Math.cos(g5.h) * 7, 3.5, g5.z - Math.sin(g5.h) * 7], [g5.x, 0.8, g5.z]);
+    await pas(() => {
+      const g = G5.g; CL.chocs.trace = [];
+      CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
+      CL.step(20); CL.ctrl.ky = 0; CH.freiner(); CL.step(60);
+      const d = Math.hypot(g.x - G5.x, g.z - G5.z), b = g.boite, bx = (b.x0 + b.x1) / 2, bz = (b.z0 + b.z1) / 2, c = g.corps;
+      CH.ok(`au tracteur (3 t), une voiture garée poussée de ${d.toFixed(2)} m ; arrêtée, sa boîte la suit (à ${Math.hypot(bx - c.x, bz - c.z).toFixed(2)} m de sa caisse), elle est toujours garée`, d > 0.3 && CL.col.boites.includes(b) && Math.hypot(bx - c.x, bz - c.z) < 0.3 && CL.GAREES.includes(g) && c.mode === 'pose');
+    });
+    await photo('garee-apres', [g5.x + Math.cos(g5.h) * 7, 3.5, g5.z - Math.sin(g5.h) * 7], [g5.x, 0.8, g5.z]);
+    await pas(() => {
+      CL.photo(); const g = G5.g, J = CL.jeu;
+      CL.agir(); CL.finirGeste(); CL.step(5);
+      // à pied à côté d'elle : on la prend là
+      const s = Math.sin(g.h), c = Math.cos(g.h);
+      for (const k of [1, -1]) { CL.teleporter(g.x + c * k * 2.1, g.z - s * k * 2.1, g.h); CL.step(4); if (CL.voitureProche === g) break; }
+      CH.ok('la voiture poussée se prend là où elle est (« Prendre la voiture »)', CL.voitureProche === g && CL.libellePrendre(g) === 'Prendre la voiture');
+      // (on remonte dans le tracteur par derrière : à côté de la voiture, agir la prendrait)
+      const t = CL.vehicule('tracteur').p; CL.teleporter(t.pos.x - Math.sin(t.h) * 3.4, t.pos.z - Math.cos(t.h) * 3.4, t.h); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
+      CH.ok('remonté dans le tracteur', J.auVolant && J.veh.genre === 'tracteur');
+    });
+  }
+
+  // 6. une voiture figée du quartier des Varennes : touchée, sa jumelle à sa place, poussée
+  await pas(() => {
+    const G = CL.monde.lieux.quartier.garees, libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.1); };
+    const g = G.find(q => { if (q.pris) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 11; d += 1) if (!libre(q.x - s * d, q.z - c * d)) return false; return true; });
+    if (!g) { CH.ok('une voiture figée du quartier avec de la place derrière', false); return; }
+    const n0 = CL.GAREES.length, x = g.x, z = g.z;
+    CL.teleporter(g.x - Math.sin(g.h) * 8, g.z - Math.cos(g.h) * 8, g.h); CL.step(3);
+    CL.chocs.trace = [];
+    CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
+    CL.step(15); CL.ctrl.ky = 0; CH.freiner(); CL.step(60);
+    const n = CL.GAREES.find(q => Math.hypot(q.x - x, q.z - z) < 4 && CL.GAREES.indexOf(q) >= n0);
+    CH.ok(`une voiture figée du quartier, touchée au tracteur : effacée du décor, sa jumelle à sa place, poussée de ${n ? Math.hypot(n.x - x, n.z - z).toFixed(2) : '?'} m`, g.pris && !CL.col.boites.includes(g.P.boite) && n && Math.hypot(n.x - x, n.z - z) > 0.2 && CL.col.boites.includes(n.boite));
+  });
+
+  // 8. le car de la ligne 12, arrêté au quai : on lui rentre dedans par l'arrière à 8 m/s ; on rebondit, il bouge à peine
+  await pas(() => { CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('voiture'); });
+  const c8 = await pas(() => {
+    const J = CL.jeu, Q = CL.quartier;
+    J.minutes = 1 * 1440 + 9 * 60 + 50; CL.step(2);
+    CL.teleporter(8, -158, Math.PI);
+    let c = null;
+    for (let n = 0; n < 60 * 500; n++) { CL.step(1); c = Q.cars.find(k => k.etat === 'quai' && k.ouv > 0.5); if (c) break; }
+    if (!c) { CH.ok('un car au quai', false); return null; }
+    window.C8 = { c, x: c.x, z: c.z };
+    return { x: c.x, z: c.z, h: c.h };
+  });
+  if (c8) {
+    await photo('car-avant', [c8.x - Math.sin(c8.h) * 14 + Math.cos(c8.h) * 6, 4, c8.z - Math.cos(c8.h) * 14 - Math.sin(c8.h) * 6], [c8.x - Math.sin(c8.h) * 6, 1, c8.z - Math.cos(c8.h) * 6]);
+    await pas(() => {
+      // (dans l'axe de sa caisse, au milieu de son arrière : il est arrêté au quai, dans la courbe de la gare)
+      const c = C8.c, k = c.corps, h = k.h, T = CH.lancer(k.x - Math.sin(h) * (k.hl + 8.5), k.z - Math.cos(h) * (k.hl + 8.5), h, 8), r = T[0];
+      if (!r) { CH.ok('le car : le choc a eu lieu', false); return; }
+      const va = CH.along(r.apres[0], r.apres[1], h);
+      let dMax = 0; for (let i = 0; i < 120; i++) { CL.step(1); dMax = Math.max(dMax, Math.hypot(c.x - C8.x, c.z - C8.z)); }
+      // (au milieu de son arrière, on repartirait à -0,3 m/s ; la bordure du quai nous décale, on le prend sur un coin : on
+      // tourne en rebondissant)
+      CH.ok(`dans le car (12 t) à 8 m/s : on rebondit (${va.toFixed(2)} m/s dans l'axe, ${Math.abs(r.apres[2]).toFixed(1)} rad/s), il bouge à peine (${(dMax * 100).toFixed(0)} cm au plus), feux de détresse`, r.b === 'car' && va < 1.5 && dMax < 0.5 && c.detresse > 0);
+      CH.freiner();
+    });
+    await photo('car-apres', [c8.x - Math.sin(c8.h) * 14 + Math.cos(c8.h) * 6, 4, c8.z - Math.cos(c8.h) * 14 - Math.sin(c8.h) * 6], [c8.x - Math.sin(c8.h) * 6, 1, c8.z - Math.cos(c8.h) * 6]);
+    await ev(() => CL.photo());
+  }
+
+  // 10. une voiture de la route du château, arrêtée dans la montée : heurtée par l'arrière à 7 m/s, elle est lâchée, puis
+  // rejoint son chemin et remonte
+  const t10 = await pas(() => {
+    const vt = CL.village.voitures[0], C = vt.C;
+    if (vt.corps && vt.corps.mode !== 'mene') CL.chocs.oublier(vt.corps);
+    vt.s = 70; vt.v = 0; vt.a = 0; vt.range = 0; vt.detresse = 99; vt.poser(); // (arrêtée : feux de détresse tant qu'on ne la touche pas)
+    const i = 56, h = Math.atan2(C.X[70] - C.X[i], C.Z[70] - C.Z[i]);
+    CL.teleporter(C.X[i], C.Z[i], h); CL.step(2);
+    window.T10 = { vt, x: vt.x, z: vt.z, h };
+    return { x: vt.x, y: vt.y, z: vt.z, h };
+  });
+  if (t10) {
+    await photo('chateau-avant', [t10.x + Math.cos(t10.h) * 9 - Math.sin(t10.h) * 6, t10.y + 4, t10.z - Math.sin(t10.h) * 9 - Math.cos(t10.h) * 6], [t10.x - Math.sin(t10.h) * 5, t10.y + 0.8, t10.z - Math.cos(t10.h) * 5]);
+    await pas(() => {
+      const { vt, h } = T10, T = CH.lancer(CL.tr.pos.x, CL.tr.pos.z, h, 7), r = T[0];
+      CL.step(40);
+      const d = Math.hypot(vt.x - T10.x, vt.z - T10.z);
+      CH.ok(`la route du château : heurtée par l'arrière à 7 m/s dans la montée (${r ? r.b : 'pas de choc'}), elle avance de ${d.toFixed(2)} m, lâchée`, r && r.b === 'tour' && d > 0.8 && vt.corps.mode !== 'mene');
+      CH.freiner();
+    });
+    await capture('chateau-choc');
+    await pas(() => {
+      const { vt } = T10;
+      CL.ctrl.ky = 1; CL.step(60); CL.ctrl.ky = 0; // (on recule un peu)
+      let n = 0; while (n++ < 60 * 40 && vt.corps.mode !== 'mene') CL.step(1);
+      const s0 = vt.s; CL.step(180);
+      CH.ok(`la route du château : elle rejoint son chemin (${(n / 60).toFixed(1)} s) et remonte (${(vt.s - s0).toFixed(1)} m en 3 s)`, vt.corps.mode === 'mene' && vt.s - s0 > 3);
+    });
+    await ev(() => CL.photo());
+  }
+
+  // ce que ça coûte : chocs.js à chaque image, au volant sur la départementale et dans le bourg (les voitures, les cars, les
+  // voitures garées), et à pied au domaine (rien d'actif)
+  await pas(() => {
+    const K = CL.chocs, m0 = K.maj; let T = 0, n = 0, N = 0;
+    K.maj = function (dt, t) { const a = performance.now(); m0.call(this, dt, t); T += performance.now() - a; n++; N += this.cands.length; };
+    for (const v of CH.V()) CH.liberer(v);
+    CL.teleporter(20, 11.7, Math.PI / 2); CL.step(2); CL.ctrl.ky = -1; CL.step(240); CL.ctrl.ky = 0;
+    const auVolant = T / n, cands = N / n; T = 0; n = 0;
+    CL.agir(); CL.finirGeste(); CL.step(5); CL.teleporter(-99, -55, 0); T = 0; n = 0; CL.step(240);
+    const aPied = T / n;
+    K.maj = m0;
+    CH.ok(`le coût : ${auVolant.toFixed(3)} ms par image au volant dans le bourg (${cands.toFixed(0)} véhicules regardés), ${aPied.toFixed(3)} ms à pied`, auVolant < 0.5 && aPied < 0.2);
+  });
+  const r = await ev(() => CH.log);
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
 }

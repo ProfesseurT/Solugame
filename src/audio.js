@@ -664,6 +664,24 @@ export const son = {
       { const o = note(80, t, 0.2, 'sine', 0.22 * k, sfx); o.frequency.exponentialRampToValueAtTime(40, t + 0.2); }
     }
   },
+  // Deux véhicules qui se heurtent (chocs.js ; Teddy, 01/12/2026 : « une vraie physique d'une voiture qui percute »), k de 0
+  // à 1 : la violence du choc (la vitesse d'approche) et la distance ; lourd de 0 à 1 (un tracteur, un camion, un car : plus
+  // grave). Le coup sourd des deux masses, la tôle qui se froisse (un bruit large et des craquements secs, d'autant plus
+  // longs que le choc est fort), la carrosserie qui résonne (des partiels inharmoniques) ; un gros choc, du verre et du
+  // plastique qui tombent. Une touchette : un « bonk » mat.
+  froisse(k, lourd = 0) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime, d = 0.12 + 0.3 * k;
+    { const o = note(78 - 28 * lourd, t, 0.18 + 0.22 * k, 'sine', 0.3 * Math.sqrt(k), sfx); o.frequency.exponentialRampToValueAtTime(32, t + 0.18 + 0.22 * k); }
+    bruit(t, d, 240 + 420 * k, 0.55 * k);
+    for (let i = 0; i < 2 + Math.round(6 * k); i++) bruit(t + Math.random() * d * 0.7, 0.03 + Math.random() * 0.05, 900 + Math.random() * 2600, 0.16 * k, 'bandpass');
+    const f0 = (210 - 70 * lourd) * hasard(0.9, 1.1);
+    for (const [r, a] of [[1, 0.045], [2.32, 0.03], [3.71, 0.018], [5.13, 0.01]]) note(f0 * r, t + 0.005, (0.25 + 0.5 * k) / Math.sqrt(r), 'sine', a * k, sfx, 0, true);
+    if (k > 0.5) for (let i = 0; i < 7; i++) {
+      const ti = t + 0.06 + Math.random() * 0.35;
+      bruit(ti, 0.035, 4800 + Math.random() * 3000, 0.06 * k, 'highpass'); note(2600 + Math.random() * 2600, ti, 0.16, 'sine', 0.012 * k, sfx, 0, true);
+    }
+  },
   // la roue libre qui cliquette (rejoué tous les quarts de seconde) : des cliquets d'autant plus serrés que la roue tourne vite
   roueLibre(k, v) {
     if (!ctx || !actif || k < 0.05) return;
