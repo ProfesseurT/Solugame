@@ -1612,7 +1612,7 @@ void main() {
     maison({ x: -74, z: 146, w: 8, d: 7, h: 5.6, rot: Math.PI / 2, volets: '#8e6f5a' });
     // quelques arbres, un banc, un puits
     for (const [x, z, r] of [[-62.5, 119.5, 2.1], [-47.5, 120.5, 1.8], [-30, 136, 2.4], [-79, 136, 2.2], [-45, 152, 2.0]]) {
-      bati.push(C(0.2, 0.28, 3.5, 6, '#5e4a36', x, 1.75, z), S(r, pick(['#c9a23a', '#b8642c', '#7f9046']), x, 3.4 + r * 0.6, z, 1, 0.9, 1, 1)); // (le tronc entre dans le feuillage)
+      bati.push(teinter(C(0.2, 0.28, 3.5, 6, '#5e4a36', x, 1.75, z), '#5e4a36', T.ecorce), S(r, pick(['#c9a23a', '#b8642c', '#7f9046']), x, 3.4 + r * 0.6, z, 1, 0.9, 1, 1)); // (le tronc entre dans le feuillage)
       col.boiteC(x, z, 0.6, 0.6);
     }
     bati.push(B(1.6, 0.08, 0.4, '#6b4a30', -63.5, 0.45, 137, Math.PI / 2), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 136.4), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 137.6));
@@ -2123,10 +2123,10 @@ void main() {
       const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz), g = new THREE.CylinderGeometry(r1, r0, l, 7, 1, false);
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / l, dy / l, dz / l)));
       g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-      return teinter(g, ECORCE, T.bois);
+      return teinter(g, ECORCE, T.ecorce);
     };
     const L = [];
-    L.push(teinter(C(0.62, 0.95, 4.4, 10, ECORCE, X, 2.2, Z), ECORCE, T.bois), teinter(C(0.95, 1.35, 0.55, 10, ECORCE, X, 0.27, Z), ECORCE, T.bois));
+    L.push(teinter(C(0.62, 0.95, 4.4, 10, ECORCE, X, 2.2, Z), ECORCE, T.ecorce), teinter(C(0.95, 1.35, 0.55, 10, ECORCE, X, 0.27, Z), ECORCE, T.ecorce));
     const tete = [X, 4.2, Z];
     for (const [dx, dy, dz, r] of [[3.6, 3.3, 0.8, 0.3], [-3.2, 3.6, -1.4, 0.32], [0.9, 4.0, 3.5, 0.28], [-1.1, 3.8, -3.6, 0.3], [0.3, 5.4, 0.2, 0.34]]) L.push(branche(tete, [X + dx, 4.2 + dy, Z + dz], 0.5, r));
     // le houppier : de grosses touffes (le vent les balance un peu)
@@ -2786,8 +2786,8 @@ void main() {
     /* -- les tilleuls : un tronc, un houppier de touffes que le vent balance ; un banc rond autour du premier, une grille de
        fonte au pied du second */
     const tilleul = (X, Z) => {
-      L.push(teinter(C(0.2, 0.3, 3.6, 8, '#6a5441', X, 1.8, Z), '#6a5441', T.bois));
-      L.push(teinter(C(0.08, 0.13, 1.6, 6, '#6a5441', X + 0.55, 3.9, Z - 0.3, 'y'), '#6a5441', T.bois));
+      L.push(teinter(C(0.2, 0.3, 3.6, 8, '#6a5441', X, 1.8, Z), '#6a5441', T.ecorce));
+      L.push(teinter(C(0.08, 0.13, 1.6, 6, '#6a5441', X + 0.55, 3.9, Z - 0.3, 'y'), '#6a5441', T.ecorce));
       [[0, 5.6, 0, 2.6], [1.4, 4.9, 0.6, 1.9], [-1.3, 5.0, -0.7, 1.9], [0.5, 6.6, -0.9, 1.7], [-0.6, 4.6, 1.3, 1.6]].forEach(([dx, y, dz, r], i) => {
         const c = ['#c9a845', '#b9a23c', '#d9b04a', '#a3a240', '#c79a3a'][i], g = teinter(S(r, c, X + dx, y, Z + dz, 1, 0.82, 1, 1), c, T.feuillage), p = g.attributes.position, w = new Float32Array(p.count);
         for (let k = 0; k < p.count; k++) w[k] = 0.25 + 0.55 * Math.max(0, (p.getY(k) - (y - r * 0.82)) / (r * 1.64));
@@ -3469,7 +3469,7 @@ void main() {
       g.setAttribute('aVent', new THREE.BufferAttribute(poids, 1));
       g.attributes.aMat.array.fill(T.feuillage);
     }
-    modele.tronc.attributes.aMat.array.fill(T.bois);
+    modele.tronc.attributes.aMat.array.fill(T.ecorce);
     const copie = (g, couleur) => {
       const n = g.clone(), a = n.attributes.color.array;
       cc.set(couleur);
@@ -3852,7 +3852,7 @@ void main() {
       g.setAttribute('aVent', new THREE.BufferAttribute(w, 1));
       return g;
     };
-    const tronc = (x, z, r, h, c = '#5e4a36') => L.push(teinter(C(r * 0.6, r, h, 6, c, x, h / 2, z), c, T.bois));
+    const tronc = (x, z, r, h, c = '#5e4a36') => L.push(teinter(C(r * 0.6, r, h, 6, c, x, h / 2, z), c, T.ecorce));
     // des arbres plantés là (pas tirés au sort) : sapin (des cônes étagés), feuillu, cyprès
     const sapin = (x, z, h = 11) => {
       tronc(x, z, 0.24, h * 0.35);
@@ -4286,24 +4286,24 @@ void main() {
         if (Math.abs(x - GARENNE.acces) < 4 && z < n) return; // (l'érable de l'accès arrière, au nord : tunnel.js)
         const [c1, c2, ct] = ESS[genre], h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10), a = i * 2.39, ca = Math.cos(a), sa = Math.sin(a);
         const boule = (r, c, dx, y, dz, sx, sy, sz, k = 0.8, d = 0) => L.push(feuille(S(r, c, x + dx * ca - dz * sa, y, z + dx * sa + dz * ca, sx, sy, sz, d), c, k)); // (la masse principale plus fine : d = 1)
-        const branche = (y0, y1, dx, dz, r) => L.push(teinter(manche([x, y0, z], [x + dx * ca - dz * sa, y1, z + dx * sa + dz * ca], r, ct), ct, T.bois));
+        const branche = (y0, y1, dx, dz, r) => L.push(teinter(manche([x, y0, z], [x + dx * ca - dz * sa, y1, z + dx * sa + dz * ca], r, ct), ct, T.ecorce));
         let rc; const n0 = L.length;
         if (genre === 'pin') {
-          L.push(teinter(C(0.12, 0.2, h * 0.76, 7, ct, x, h * 0.38, z), ct, T.bois)); branche(h * 0.6, h * 0.74, h * 0.15, 0.4, 0.06); branche(h * 0.55, h * 0.7, -h * 0.13, -0.3, 0.06);
+          L.push(teinter(C(0.12, 0.2, h * 0.76, 7, ct, x, h * 0.38, z), ct, T.ecorce)); branche(h * 0.6, h * 0.74, h * 0.15, 0.4, 0.06); branche(h * 0.55, h * 0.7, -h * 0.13, -0.3, 0.06);
           boule(h * 0.2, c1, 0, h * 0.82, 0, 1.4, 0.45, 1.3, 0.5, 1); boule(h * 0.14, c2, h * 0.17, h * 0.74, h * 0.06, 1.3, 0.5, 1.2, 0.5); boule(h * 0.13, c1, -h * 0.15, h * 0.76, -h * 0.08, 1.3, 0.5, 1.2, 0.5);
           rc = h * 0.3;
         } else if (genre === 'bouleau') {
-          L.push(teinter(C(0.08, 0.13, h * 0.8, 6, ct, x, h * 0.4, z), ct, T.bois));
+          L.push(teinter(C(0.08, 0.13, h * 0.8, 6, ct, x, h * 0.4, z), ct, T.ecorce));
           for (let k = 0; k < 4; k++) L.push(B(0.2 - k * 0.02, 0.035, 0.2 - k * 0.02, '#2e2a26', x, 0.9 + k * h * 0.13, z, k));
           boule(h * 0.2, c1, 0, h * 0.62, 0, 0.85, 1.6, 0.85, 0.8, 1); boule(h * 0.14, c2, 0.45, h * 0.78, 0.2, 0.9, 1.3, 0.9);
           rc = h * 0.2;
         } else if (genre === 'charme') {
-          L.push(teinter(C(0.1, 0.17, h * 0.34, 7, ct, x, h * 0.17, z), ct, T.bois));
+          L.push(teinter(C(0.1, 0.17, h * 0.34, 7, ct, x, h * 0.17, z), ct, T.ecorce));
           boule(h * 0.2, c1, 0, h * 0.58, 0, 0.8, 2.0, 0.8, 0.6, 1); boule(h * 0.13, c2, 0.3, h * 0.76, 0.2, 0.9, 1.6, 0.9, 0.6);
           rc = h * 0.17;
         } else {
           const large = genre === 'chene' ? 1.3 : genre === 'erable' ? 1.1 : 1;
-          L.push(teinter(C(0.15 * large, 0.26 * large, h * 0.52, 7, ct, x, h * 0.26, z), ct, T.bois));
+          L.push(teinter(C(0.15 * large, 0.26 * large, h * 0.52, 7, ct, x, h * 0.26, z), ct, T.ecorce));
           branche(h * 0.4, h * 0.62, h * 0.2 * large, 0.3, 0.075); branche(h * 0.42, h * 0.6, -h * 0.17 * large, -0.4, 0.07); branche(h * 0.45, h * 0.7, 0.2, h * 0.16, 0.06);
           boule(h * 0.3, c1, 0, h * 0.66, 0, large, 1.0, large, 0.8, 1);
           boule(h * 0.19, c2, h * 0.17 * large, h * 0.56, h * 0.08, 1, 0.9, 1); boule(h * 0.18, c1, -h * 0.15 * large, h * 0.6, -h * 0.1, 1, 1, 1); boule(h * 0.15, c2, h * 0.02, h * 0.86, -h * 0.04, 1, 1, 1);
