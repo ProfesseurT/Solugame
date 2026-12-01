@@ -1201,7 +1201,7 @@ function convertirFigee(g, S) {
   if (g.modele || g.genre === 'camion') {
     const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
     finir(m.groupe);
-    const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m));
+    const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille poussée dans sa grange : sa physique à elle, comme prise : prendreGaree)
     v.prise = { couleur, nom };
     return { type: 'joueur', src: v };
   }
