@@ -1661,6 +1661,18 @@ function guider(dt) {
     hud.dire((jeu.auVolant ? GV.mauvais : GV.pied)(liste.map(g => GV.noms[g]).join(' ou '), raison));
   }
 }
+// Le volant au clavier en glisse (Teddy, 01/12/2026 : « ok, on va améliorer le contrebreaquage des voitures. ») : une flèche
+// est tout ou rien. Hors glisse, rien ne change (la direction a sa propre vitesse, vehicules.js). En glisse (tr.derive), le
+// volant y va en un quart de seconde et revient en un dixième : une petite touche corrige un peu (70 ms dans le virage :
+// environ un degré de glisse), la flèche tenue va jusqu'au bout ; changer de flèche repart de zéro. La manette (le stick) et
+// le doigt sont proportionnels : rien à adoucir. x : la part du clavier, -1..1 ; rend le volant -1..1 (même sens).
+let volantClavier = 0;
+function auClavier(x, dt) {
+  if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
+  else { if (x * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, x - volantClavier)); }
+  const g = tr.derive || 0;
+  return x + (volantClavier - x) * g;
+}
 function conduire(dt, dtm, dernier = true) {
   let gaz = 0, braq = 0, fm = false;
   const libre = !tel.ouvert && !pc.ouvert && !jeu.finVue;
@@ -1677,7 +1689,8 @@ function conduire(dt, dtm, dernier = true) {
     gaz = avance > 0 ? engage.gaz : tr.v > 0.3 ? (avance < 0 ? -1 : -0.6) : tr.v < -0.3 ? 0.6 : 0;
   }
   else if (ctrl.clavier && libre) {
-    gaz = -ctrl.ky; braq = -ctrl.kx;
+    // (le clavier : ce qui n'est pas le stick de la manette ; les bancs posent ctrl.kx eux-mêmes, comme des flèches)
+    gaz = -ctrl.ky; braq = -Math.max(-1, Math.min(1, auClavier(ctrl.kx - ctrl.pad.x, dtm) + ctrl.pad.x));
     // dans une parcelle du jour, la bouillie prête (mission2.js) : flèche du haut seule, le guidage suit les passages
     if (M === traitement && traitement.guidage && ctrl.ky < 0 && !ctrl.kx) { const auto = pilote.commande(tr, veh.genre, M.cible, AUTOS, col); if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; } }
   }
@@ -1690,7 +1703,9 @@ function conduire(dt, dtm, dernier = true) {
       if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; }
       else {
         braq = volant;
-        const vc = (tr.croisiere || croisiere(veh.genre)) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq)) * (tr.vignes ? 0.45 : 1);
+        // (on ralentit pour tourner, pas en glisse : le doigt de côté y règle l'angle, l'accélérateur la tient ; Teddy,
+        // 01/12/2026, le contre-braquage)
+        const vc = (tr.croisiere || croisiere(veh.genre)) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
         gaz = Math.max(-1, Math.min(1, (vc - tr.v) * 0.9));
       }
     }

@@ -18,6 +18,10 @@
 //   derive    la tenue de route : en voiture sur la départementale, au clavier et au doigt, le cap et l'angle de glisse image par
 //             image (frein à main à 8, 15, 20 m/s, tout droit ; frein seul ; frein dans un virage ; contre-braquer ; tout lâcher ;
 //             la glisse tenue sur l'asphalte, le gravier et l'herbe) ; le van, le tracteur ; le coût d'un pas ; captures
+//   contre    le contre-braquage (01/12/2026) : rattraper une glisse au clavier (la flèche lâchée à temps, ou tenue trop
+//             longtemps ; sans et avec l'accélérateur : le balancier), tout lâcher, l'accélérateur seul (les roues avant vers
+//             où va la voiture), une petite touche dans une glisse tenue, la glisse tenue à 20, 30, 40 degrés au stick et au
+//             doigt puis redressée, une glisse posée tenue au clavier ; captures en plein contre-braquage
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
 //   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, le Registre phyto
@@ -1101,6 +1105,187 @@ if (scenario === 'derive') {
   await ev(() => { const p = CL.tr.pos; CL.photo(p.x - 30, 5, p.z + 16, p.x - 12, 0.5, p.z + 4); CL.step(1); });
   await capture('traces-cote');
   await ev(() => { CL.photo(); delete CL.col.resoudre; delete CL.col.rangs; });
+}
+
+if (scenario === 'contre') {
+  // Le contre-braquage (Teddy, 01/12/2026 : « ok, on va améliorer le contrebreaquage des voitures. » ; vehicules.js,
+  // Tracteur.update, la direction ; main.js, conduire : le clavier en glisse, la croisière du doigt). Une voiture lancée à
+  // 15 m/s sur la départementale, le frein à main et la flèche de gauche une demi-seconde (l'arrière part à droite, vers 30
+  // degrés), puis un joueur, par le vrai chemin des entrées (controles.js : les flèches du clavier, tout ou rien ; le stick de
+  // la manette ; le manche du doigt), qui voit l'angle avec un temps de réaction (0,13 s au clavier, 0,1 s au stick et au
+  // doigt). On mesure : rattraper au clavier (la flèche tenue jusqu'à voir l'arrière revenu, puis lâchée ; ou tenue trop
+  // longtemps ; sans et avec l'accélérateur) : le temps, ce qui part de l'autre côté (le balancier), la rotation qui suit ;
+  // tout lâcher, l'accélérateur seul (les roues avant dans la direction où va la voiture) ; une petite touche dans une glisse
+  // tenue (proportionnelle) ; la glisse tenue à 20, 30, 40 degrés au stick et au doigt (un joueur qui corrige, proportionnel,
+  // intégral et dérivé), puis redressée ; au clavier, une glisse posée tenue 3 s ; des captures en plein contre-braquage.
+  // (Les mêmes joueurs, hors navigateur, sur la physique d'avant : le compte rendu du lot ; HTML= une autre page, pour comparer.)
+  const r = await ev(() => {
+    const J = CL.jeu, C = CL.ctrl, log = [], courbes = [], DEG = 180 / Math.PI;
+    const ang = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+    const degager = () => {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      for (const c of CL.velos.cyclistes) if (c.etat === 'roule' && Math.abs(c.z - 10) < 60 && c.x > -300 && c.x < -40) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    };
+    // les entrées par leur vrai chemin : le clavier (x -1 : flèche de gauche ; y -1 : flèche du haut, accélérer ; fm : espace),
+    // la manette (le stick : x ; la gâchette d'accélérateur : y -1), le doigt (le manche : jx, jy, repère écran)
+    const clavier = (x, y, fm) => { C.id = null; C.jx = C.jy = 0; C.pad.x = C.pad.y = 0; C.pad.fm = false; C.clav.x = x; C.clav.y = y; C.clav.fm = !!fm; C.combiner(); };
+    const manette = (x, y) => { C.id = null; C.jx = C.jy = 0; C.clav.x = C.clav.y = 0; C.clav.fm = false; C.pad.x = x; C.pad.y = y; C.pad.fm = false; C.combiner(); };
+    const doigt = (jx, jy) => { C.clav.x = C.clav.y = 0; C.clav.fm = false; C.pad.x = C.pad.y = 0; C.pad.fm = false; C.combiner(); C.id = 7; C.jx = jx; C.jy = jy; };
+    // (au doigt : le volant u, -1..1, positif à gauche, d'après la zone morte et la courbe de main.js, conduire)
+    const doigtVolant = (u, jy) => doigt(Math.abs(u) < 0.005 ? 0 : -Math.sign(u) * (0.2 + 0.8 * Math.pow(Math.min(1, Math.abs(u)), 1 / 1.2)), jy);
+    const lacher = () => clavier(0, 0, false);
+    const betaDe = tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v)));
+    // où va l'essieu avant (rad, dans le repère de la voiture, positif à gauche) : les roues lâchées s'y mettent
+    const betaAv = tr => Math.atan2(tr.vT + tr.d.emp * tr.lacet, Math.max(1, Math.abs(tr.v)));
+    const T0 = 0.5; // (la fin du frein à main : le joueur prend la main)
+    // un essai : lancé à 15 m/s vers l'est, une demi-seconde droit devant, T0 de frein à main et de flèche de gauche (gaz : la
+    // flèche du haut aussi), puis joueur(t, vu, tr) pose les commandes (t depuis T0 ; vu : l'angle de glisse de l'arrière que
+    // le joueur voit, en degrés, négatif : l'arrière à droite, avec son temps de réaction)
+    const essai = (nom, joueur, T, o = {}) => {
+      const v0 = o.v0 ?? 15, retard = o.retard ?? 8;
+      degager(); lacher(); J.minutes = 13 * 60;
+      CL.teleporter(-185, 11.7, Math.PI / 2); CL.step(2);
+      const tr = CL.tr; tr.v = v0; tr.pedale = 0.3;
+      for (let k = 0; k < 30; k++) { clavier(0, tr.v < v0 ? -1 : 0, false); tr.sol = 'asphalte'; CL.step(1); tr.v = v0; }
+      const h0 = tr.h, R = { nom, t: [], cap: [], beta: [], av: [], braq: [], r: [], v: [], choc: false }, vus = [];
+      // (le décor retiré, murs, rangs de vigne, poteaux et panneaux, et ce qui passe sur la route, un cycliste ou un car créé
+      // en chemin : on mesure la tenue de route, comme le banc derive ; sous la charge d'autres bancs, un cycliste frôlé
+      // faisait tomber la glisse tenue au stick)
+      CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; tr.heurter = () => false;
+      try {
+        for (let k = 0; k <= (T0 + T) * 60; k++) {
+          const t = k / 60, b = betaDe(tr) * DEG; vus.push(b);
+          if (t < T0) clavier(-1, o.gaz ? -1 : 0, true);
+          else joueur(t - T0, vus[Math.max(0, vus.length - 1 - retard)], tr);
+          tr.sol = 'asphalte';
+          CL.step(1);
+          if (tr.chocVu > 0.15 || tr.frotte > 0.5) { R.choc = t; break; }
+          R.t.push(t - T0); R.cap.push(ang(tr.h - h0) * DEG); R.beta.push(betaDe(tr) * DEG); R.av.push(betaAv(tr) * DEG); R.braq.push(tr.braq * DEG); R.r.push(tr.lacet * DEG); R.v.push(tr.v);
+        }
+      } finally { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete tr.heurter; }
+      lacher(); C.id = null; CL.step(1);
+      courbes.push(R);
+      return R;
+    };
+    const entre = (R, t0, t1) => R.beta.filter((b, i) => R.t[i] >= t0 && R.t[i] <= t1);
+    // rattraper (l'arrière part à droite : angle négatif) : rattrapé quand il est revenu à 5 degrés ; le balancier : ce qui
+    // part de l'autre côté (positif) ; ce qui reste une seconde après ; la rotation la plus vive vers la droite ensuite
+    // (degrés par seconde) ; le nombre de passages d'un côté à l'autre au-delà de 2 degrés
+    const rattrapage = (R, d = 0) => {
+      const i = R.t.findIndex((t, k) => t >= d && R.beta[k] > -5), tc = i < 0 ? 99 : R.t[i] - d;
+      const L = entre(R, d, 99), pic = -Math.min(0, ...L), autre = Math.max(0, ...L), reste = Math.max(0, ...entre(R, d + tc + 1, 99).map(Math.abs));
+      const snap = Math.max(0, ...R.r.filter((x, k) => R.t[k] >= d + tc).map(x => -x));
+      let passages = 0, s = 0;
+      for (let k = 0; k < R.t.length; k++) if (R.t[k] >= d && Math.abs(R.beta[k]) > 2) { const sg = Math.sign(R.beta[k]); if (s && sg !== s) passages++; s = sg; }
+      return { pic, tc, autre, reste, snap, passages };
+    };
+    // une glisse tenue vers cible (degrés), de t0 à t1 : l'écart moyen, le plus bas, le plus haut, le temps à moins de 7 degrés
+    const tenue = (R, cible, t0 = 1, t1 = 4) => {
+      const L = entre(R, t0, t1).map(b => -b);
+      if (L.length < (t1 - t0) * 55) return { ecart: 99, min: 0, max: 0, dans: 0 };
+      return { ecart: L.reduce((s, b) => s + Math.abs(b - cible), 0) / L.length, min: Math.min(...L), max: Math.max(...L), dans: L.filter(b => Math.abs(b - cible) < 7).length / 60 };
+    };
+    // le joueur qui tient un angle au stick ou au doigt : proportionnel, intégral et dérivé sur l'angle qui manque (rad) ;
+    // rend le volant -1..1 (positif : à gauche, dans le virage)
+    const PID = cible => { let I = 0, e0 = null, de = 0; return vu => { const e = (cible + vu) / DEG, h = 1 / 60; if (e0 !== null) de += ((e - e0) / h - de) * 0.2; e0 = e; I = Math.max(-1, Math.min(1, I + 1.5 * e * h)); return Math.max(-1, Math.min(1, 2 * e + 0.35 * de + I)); }; };
+    const f1 = x => x.toFixed(1), f0 = x => x.toFixed(0);
+    const dire = (nom, R, x) => nom + ' : rattrapée en ' + f1(x.tc) + ' s (de ' + f0(x.pic) + ' degrés), de l\'autre côté ' + f1(x.autre) + ' degrés, ' + f1(x.reste) + ' une seconde après, puis vers la droite à ' + f0(x.snap) + ' degrés/s au plus, ' + x.passages + ' passage(s) d\'un côté à l\'autre' + (R.choc !== false ? ' (choc à ' + f1(R.choc) + ' s)' : '');
+    const direT = (nom, cible, x) => nom + ', la glisse tenue à ' + cible + ' degrés : ' + f1(x.ecart) + ' degrés d\'écart en moyenne, de ' + f0(x.min) + ' à ' + f0(x.max) + ', ' + f1(x.dans) + ' s sur 3 à moins de 7 degrés';
+    try {
+      CL.jouer(); CL.step(30);
+      J.basculerWtf(); const g = CL.GAREES[0]; J.joueur.placer(g.x + 2.2, g.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push(['au volant d\'une voiture', J.auVolant && J.veh && J.veh.genre === 'voiture']);
+
+      // 1. au clavier, la flèche de droite tenue jusqu'à voir l'arrière revenu (à 4 degrés), puis lâchée ; puis tenue 1,2 s
+      // (trop longtemps : la voiture tourne à droite, sans repartir en glisse) ; sans gaz, puis l'accélérateur gardé
+      for (const gaz of [0, -1]) {
+        let fini = false;
+        const R = essai('clavier, contre-braquer puis lâcher' + (gaz ? ', gaz' : ''), (t, vu) => { if (vu > -4) fini = true; clavier(fini ? 0 : 1, gaz, false); }, 3, { gaz: !!gaz }), x = rattrapage(R);
+        log.push([dire('au clavier, la flèche tenue puis lâchée' + (gaz ? ', l\'accélérateur gardé' : ''), R, x), x.tc < 1.4 && x.autre < 4 && x.reste < 2 && x.passages <= 1]);
+      }
+      for (const gaz of [0, -1]) {
+        const R = essai('clavier, contre-braquer trop longtemps' + (gaz ? ', gaz' : ''), t => clavier(t < 1.2 ? 1 : 0, gaz, false), 3, { gaz: !!gaz }), x = rattrapage(R);
+        log.push([dire('au clavier, la flèche tenue 1,2 s (trop longtemps)' + (gaz ? ', l\'accélérateur gardé' : ''), R, x), x.tc < 1.4 && x.autre < 5 && x.reste < 3]);
+      }
+      // 2. tout lâché (l'arrière raccroche) ; l'accélérateur seul (la glisse se tient, un peu moins chaque seconde) ; les
+      // roues avant lâchées dans la direction où va l'essieu avant
+      {
+        const R = essai('tout lâché', () => clavier(0, 0, false), 3), x = rattrapage(R);
+        log.push([dire('tout lâché', R, x), x.tc < 1.2 && x.autre < 3]);
+      }
+      {
+        const R = essai('accélérateur seul', () => clavier(0, -1, false), 3, { gaz: true });
+        const a1 = -R.beta[R.t.findIndex(t => t >= 1)], a2 = -R.beta[R.t.findIndex(t => t >= 2)], max = Math.max(...entre(R, 0, 9).map(b => -b));
+        const L = R.beta.map((b, i) => [b, R.braq[i] - R.av[i], R.t[i]]).filter(([b, , t]) => t > 0.3 && Math.abs(b) > 10).map(y => Math.abs(y[1]));
+        const roues = L.length ? L.reduce((s, y) => s + y, 0) / L.length : 99;
+        log.push(['l\'accélérateur seul, sans volant : la glisse à ' + f0(a1) + ' degrés après 1 s, ' + f0(a2) + ' après 2 s, ' + f0(max) + ' au plus ; les roues avant à ' + f1(roues) + ' degrés en moyenne de la direction où va l\'essieu avant', a1 > 15 && a2 > 5 && max < 45 && roues < 5]);
+      }
+      // 3. une petite touche : la glisse tenue à 30 degrés au stick 2 s, puis le clavier seul, l'accélérateur gardé : rien, ou
+      // une touche de n images ; l'angle 0,6 s après, comparé à rien
+      {
+        const touche = (n, dir) => { const pid = PID(30); const R = essai('touche ' + n + ' ' + dir, (t, vu) => { if (t < 2) manette(-pid(vu), -1); else clavier(Math.round((t - 2) * 60) < n ? dir : 0, -1, false); }, 2.8, { gaz: true, retard: 6 }); return { a: -R.beta[R.t.findIndex(t => t >= 2.6)], min: Math.min(...entre(R, 2, 9)) }; };
+        const r0 = touche(0, 0), d = (n, dir) => { const x = touche(n, dir); return { d: x.a - r0.a, min: x.min }; };
+        const dd4 = d(4, -1), dd15 = d(15, -1), dc8 = d(8, 1), dct = d(99, 1);
+        log.push(['une petite touche dans une glisse tenue (0,6 s après, comparé à rien) : 70 ms dans le virage ' + f1(dd4.d) + ' degrés, 250 ms ' + f1(dd15.d) + ' ; 130 ms de contre-braquage ' + f1(dc8.d) + ' ; la flèche de contre-braquage tenue ' + f1(dct.d) + ', sans repartir de l\'autre côté (' + f1(Math.max(0, dct.min)) + ' degrés)',
+          Math.abs(dd4.d) < 3 && dd15.d > 4 && dd15.d < 16 && dc8.d < 0 && dc8.d > -6 && dct.d < -8 && dct.min < 5]);
+      }
+      // 4. la glisse tenue à 20, 30 et 40 degrés au stick, à 30 au doigt (de 1 à 4 s après le frein à main), l'accélérateur gardé
+      for (const [mode, cible] of [['manette', 20], ['manette', 30], ['manette', 40], ['doigt', 30]]) {
+        const pid = PID(cible);
+        const R = essai(mode + ', ' + cible + ' degrés', (t, vu) => { const u = pid(vu); if (mode === 'manette') manette(-u, -1); else doigtVolant(u, -0.6); }, 4.2, { gaz: true, retard: 6 }), x = tenue(R, cible);
+        log.push([direT(mode === 'manette' ? 'au stick' : 'au doigt', cible, x) + (R.choc !== false ? ' (choc)' : ''), x.ecart < 5 && x.dans > 2.2 && x.max < 55]);
+      }
+      // 5. au stick et au doigt : tenue à 30 degrés 1,5 s, puis redresser (le volant à demi vers la droite jusqu'à voir
+      // l'arrière revenu), puis tout droit
+      for (const mode of ['doigt', 'manette']) {
+        let fini = false; const pid = PID(30);
+        const R = essai(mode + ', tenir puis redresser', (t, vu) => {
+          let u; if (t < 1.5) u = pid(vu); else { if (vu > -4) fini = true; u = fini ? 0 : -0.5; }
+          if (mode === 'manette') manette(-u, t < 1.5 ? -1 : 0); else doigtVolant(u, t < 1.5 ? -0.6 : -0.3);
+        }, 4, { gaz: true, retard: 6 }), x = rattrapage(R, 1.5);
+        log.push([dire((mode === 'manette' ? 'au stick' : 'au doigt') + ', la glisse tenue puis redressée à demi-volant', R, x), x.tc < 1.2 && x.autre < 4 && x.reste < 2]);
+      }
+      // 6. au clavier : la glisse posée à la cible au stick 2 s, puis le clavier seul 3 s (il anticipe 0,3 s : en dessous de la
+      // cible moins 3 degrés, la flèche du virage ; au-dessus de la cible plus 5, celle du contre-braquage ; l'accélérateur
+      // gardé) : à 40 degrés, tenue ; à 20 et 30, jamais en tête-à-queue (tout ou rien, une petite glisse se perd encore
+      // parfois : le contre-braquage tenu un peu trop la referme)
+      for (const cible of [20, 30, 40]) {
+        const pid = PID(cible); let prev = null, vit = 0;
+        const R = essai('clavier, glisse posée à ' + cible + ' degrés', (t, vu) => {
+          const a = -vu; if (prev !== null) vit += ((a - prev) * 60 - vit) * 0.17; prev = a;
+          if (t < 2) return manette(-pid(vu), -1);
+          const p = a + vit * 0.3; clavier(p < cible - 3 ? -1 : p > cible + 5 ? 1 : 0, -1, false);
+        }, 5, { gaz: true }), x = tenue(R, cible, 2, 5);
+        log.push([direT('au clavier, une glisse posée', cible, x), cible === 40 ? x.ecart < 6 && x.min > 20 : x.max < 50]);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    lacher(); C.id = null;
+    const tab = courbes.map(R => R.nom + (R.choc !== false ? ' (choc à ' + R.choc.toFixed(2) + ' s)' : '') + '\n    ' + R.t.map((t, i) => (i % 6 ? '' : t.toFixed(1) + ' s ' + R.cap[i].toFixed(0) + '°/' + R.beta[i].toFixed(0) + '° r' + R.r[i].toFixed(0) + ' roues' + R.braq[i].toFixed(0) + ' av' + R.av[i].toFixed(0) + ' ' + R.v[i].toFixed(1))).filter(Boolean).join(' | '));
+    return { log, tab };
+  });
+  for (const [msg, c] of r.log) ok(c, msg);
+  if (process.env.COURBES) console.log('courbes (temps depuis la fin du frein à main, cap / angle de glisse de l\'arrière, lacet en degrés/s, braquage des roues avant, direction où va l\'essieu avant, vitesse) :\n  ' + r.tab.join('\n  '));
+  // des captures en plein contre-braquage : la caméra du jeu, puis les roues avant de près (de côté et de dessus)
+  await ev(() => {
+    const J = CL.jeu, C = CL.ctrl;
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+    CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; CL.tr.heurter = () => false;
+    J.minutes = 13 * 60; CL.teleporter(-185, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 15; CL.tr.pedale = 0.3;
+    const cl = (x, y, fm) => { C.id = null; C.pad.x = C.pad.y = 0; C.clav.x = x; C.clav.y = y; C.clav.fm = !!fm; C.combiner(); };
+    for (let k = 0; k < 30; k++) { cl(0, -1, false); CL.step(1); CL.tr.v = 15; }
+    for (let k = 0; k < 30; k++) { cl(-1, 0, true); CL.step(1); }
+    // (la flèche de droite tenue un tiers de seconde : les roues avant en butée de contre-braquage, 43 degrés, au-delà de la
+    // direction où va la voiture)
+    for (let k = 0; k < 20; k++) { cl(1, 0, false); CL.step(1); }
+  });
+  await capture('contre');
+  // (a : vers l'avant de la voiture, s : vers sa gauche, y : la hauteur ; la caméra puis le point visé)
+  const vue = v => ev(v => { const tr = CL.tr, fx = Math.sin(tr.h), fz = Math.cos(tr.h), p = tr.pos, P = (a, s, y) => [p.x + fx * a + fz * s, y, p.z + fz * a - fx * s]; CL.photo(...P(v[0], v[1], v[2]), ...P(v[3], v[4], v[5])); CL.step(1); }, v);
+  await vue([6, -5, 4, 1, 0, 0.2]);
+  await capture('contre-roues');
+  await vue([3.5, 3.5, 5.5, 1.36, 0, 0.2]);
+  await capture('contre-dessus');
+  await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
 }
 
 if (scenario === 'sauvegarde') {
