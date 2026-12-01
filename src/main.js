@@ -34,6 +34,7 @@ import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
+import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
 import { Chai } from './chai.js';
 import { Verres } from './verres.js';
 import { Clients } from './clients.js';
@@ -114,6 +115,8 @@ function regarder(dedans = vueDedans, loin = 16) {
   vueDedans = dedans; if (dedans) vueLoin = loin;
   camera.far = dedans ? vueLoin : paliers.q.brume[1] * 1.6 + 60; camera.near = dedans && vueLoin > 20 ? 0.08 : 0.3; camera.updateProjectionMatrix();
   monde.ciel.visible = !dedans;
+  // (dans l'église, plus longue que la brume n'est loin : la brume repoussée au-delà du chevet ; eglise.js)
+  if (scene.fog) { const q = paliers.q, b = dedans && vueLoin > q.brume[0]; scene.fog.near = b ? vueLoin * 1.5 : q.brume[0]; scene.fog.far = b ? vueLoin * 3 : q.brume[1]; }
 }
 // Chez Solumatic, l'extérieur n'est ni dessiné ni calculé : on retire de la scène tout ce qui n'est pas l'intérieur (la
 // lumière, le personnage, la porte d'entrée, ceux qui y travaillent, les taches de contact restent) et on le remet en
@@ -834,7 +837,10 @@ const bureau = new Bureau({ jeu, monde, scene, gestes, hud, ctrl, cam, mission, 
 // les bureaux de Solumatic, dans la zone d'activités (solumatic.js) : la porte d'entrée, ceux qui y travaillent
 for (const o of [monde.soleil, monde.soleil.target, monde.hemi, monde.interieurSolu, monde.porteSolu.parent, joueur.m.groupe, taches.im]) GARDES.add(o);
 const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, regarder, isoler, emettre, garder: o => GARDES.add(o) });
-const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo, etqCar]; // celles qui se touchent (toucher)
+// l'église Saint-Vincent (eglise.js) : sa porte, son dedans (l'extérieur retiré de la scène, comme chez Solumatic), ceux qui y
+// viennent, l'orgue
+const eglise = new Eglise({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, renderer, regarder, isoler, garder: o => GARDES.add(o) });
+const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo, etqCar]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
    Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
@@ -1670,6 +1676,7 @@ function agir() {
   }
   if (bureau.agir()) return; // la porte, le chèque, le portable (bureau.js)
   if (solu.agir()) return; // la porte d'entrée de Solumatic (solumatic.js)
+  if (eglise.agir()) return; // l'église : la porte, un lumignon, un banc (eglise.js)
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
   if (jeu.auVolant) { if (Math.abs(tr.v) < 1.5) descendre(); return; }
   if (verres.servable) { verres.servir(verres.servable); return; }
@@ -1889,6 +1896,7 @@ function marcher(dtm) {
   let ix = ctrl.jx + ctrl.kx, iy = ctrl.jy + ctrl.ky;
   if (tel.ouvert || pc.ouvert || !$('fin').hidden) ix = iy = 0;
   const force = Math.min(1, Math.hypot(ix, iy));
+  if (eglise.assisJ(dtm, force, temps)) return; // (assis sur un banc de l'église : pousser le manche fait se lever)
   // en train de danser (la soirée des portes ouvertes) : en rythme, sur place ; on s'arrête en marchant, ou quand le bal
   // s'arrête
   if (joueur.danse) {
@@ -2234,7 +2242,8 @@ function reperes(dt, ego, cible) {
   const fa = libre4 && !jeu.auVolant && !jeu.dedans ? fete.action(joueur.pos) : null;
   if (fa) hud.libeller(etqFete, fa.txt);
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
-  const pcPres = bureau.maj() || solu.maj(dt, temps) || pp || po || tc || !!fa || fete.mains;
+  const egl = eglise.maj(dt, temps); // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
+  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains;
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif);
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
@@ -2334,6 +2343,7 @@ function miseAJour(dt) {
   // regarde (charger, décharger, le chèque) a son cadre ; sinon, elle suit
   if (camLibre) { /* posée à la main (captures) */ }
   else if (jeu.dedans === 'solumatic') solu.camera(dt);
+  else if (jeu.dedans === 'eglise') eglise.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
   else if (chai.camera(dt, ego)) { /* posée au fond de la halle */ }
   else if (gestes.cadre) cam.cadrer(dt, gestes.cadre, col);
@@ -2379,7 +2389,7 @@ function majTaches() {
   const t = taches;
   t.debut();
   if (!jeu.auVolant && joueur.m.groupe.visible) t.poser(joueur.pos.x, joueur.pos.z, 0.42, 0.42, 0, joueur.pos.y);
-  if (isoles) { solu.taches(t); t.fin(); return; } // (chez Solumatic : ceux qui y sont, debout)
+  if (isoles) { solu.taches(t); eglise.taches(t); t.fin(); return; } // (chez Solumatic, dans l'église : ceux qui y sont, debout)
   for (const v of VEHICULES) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); }
   { const g = mRem.groupe; t.poser(g.position.x, g.position.z, 1.2, 3.15, 0, g.position.y, g.quaternion); } // la remorque de palox
   if (mChariot.groupe.visible) { const g = mChariot.groupe; t.poser(g.position.x, g.position.z, 0.62, 1.35, 0, 0, g.quaternion); }
@@ -2734,7 +2744,7 @@ mesures.script = Math.round(performance.now() - T0);
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, tonnellerie, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
