@@ -2022,8 +2022,13 @@ if (scenario === 'habillage') {
       CL.finirGeste(4000); CL.step(10);
       { const D = L.entrepot.depot, p = R.ici;
         log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')]); }
-      let n = 0; for (; n < 60 * 150 && !H.decharge; n++) CL.step(1);
+      // (Julien monte sur son chariot par le marchepied, la pose debout mêlée à la pose assise ; le moteur du chariot tourne)
+      const jul = CL.gens3.liste[1], chariot0 = CL.son.chariot; let monte = 0, sons = 0;
+      CL.son.chariot = (...a) => { sons++; return chariot0(...a); };
+      let n = 0; for (; n < 60 * 150 && !H.decharge; n++) { CL.step(1); if (jul.p.transition > 0.1 && jul.p.transition < 0.9) monte++; }
+      CL.son.chariot = chariot0;
       CL.step(10);
+      log.push([`Julien monte sur son chariot (${(monte / 60).toFixed(1)} s, pas d'un coup) ; son moteur s'entend (${sons} fois)`, monte > 20 && sons > 10]);
       log.push([`les six palox rentrés au chariot (${Math.round(n / 60)} s) ; la ligne tourne ; l'habillage prend l'après-midi : rentrer dormir (objectif : ${obj()})`, H.decharge && J.chariot.fini && obj().includes('dormir') && H.cible === L.maison]);
       // rentrer dormir : au réveil, le message de l'imprimerie ; la remorque rechargée, tournée vers la sortie
       CL.agir(); CL.finirGeste(); CL.step(3);

@@ -22,7 +22,7 @@ import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
+import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
@@ -764,16 +764,19 @@ jeu.carton = CARTON3;
 const cartonOuvert = new THREE.Mesh(geoCartonOuvert(), MAT);
 cartonOuvert.position.set(CARTON3.x, relief.sol(CARTON3.x, CARTON3.z), CARTON3.z); cartonOuvert.castShadow = true; cartonOuvert.receiveShadow = true; cartonOuvert.visible = false;
 scene.add(cartonOuvert);
-// Julien (l'étiqueteur) va à son chariot, s'assoit, rentre les six palox près de la ligne, en descend (remorque.js)
+// Julien (l'étiqueteur) va à son chariot, y monte par le marchepied et s'assoit (comme l'agent municipal de la mission 4 ;
+// avant, il s'y retrouvait assis d'un coup), rentre les six palox près de la ligne, en descend (remorque.js) ; son moteur
+// (audio.js chariot : le ralenti, plus fort quand il roule, l'hydraulique des fourches ; avant, le chariot roulait sans bruit)
 const VITE_CHARIOT = 2.5;
+const moteurChariot = (x, z, roule, leve) => { const c = camera.position, k = Math.max(0, 1 - Math.hypot(x - c.x, z - c.z) / 45); son.chariot(k * k, roule, leve); };
 jeu.chariot = {
   get fini() { return !!dech && dech.fini; },
   get avancement() { return dech ? dech.avancement : 0; },
   lancer() {
     const f = gens3.liste[1], G = f.gestes, C = L.entrepot.chariot, P = { x: C.x + 1.1, z: C.z };
     f.etat = 'range'; G.g = null; f.p.salut = false; f.p.regard = null;
-    G.lancer([...G.allerA(() => P, () => -Math.PI / 2), {
-      action: () => { asseoirChariot(f.p, mChariot); dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); },
+    G.lancer([...G.allerA(() => P, () => -Math.PI / 2), ...etapesMonterChariot(G, mChariot), {
+      action: () => { asseoirChariot(f.p, mChariot); f.p.baisse = undefined; dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); dech.moteur = moteurChariot; },
     }]);
   },
 };
