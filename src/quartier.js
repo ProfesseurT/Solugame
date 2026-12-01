@@ -22,6 +22,7 @@ import { Atelier, figer, voiture, camion } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
+import { renversable, lier } from './mobilier.js'; // (les poteaux et les panneaux qu'on renverse en véhicule)
 import { CAR, autocar, placeVantaux, DESSINS_CAR, LIGNES, BLEU_CAR, OCRE_CAR, cheminLigne, virage, LigneCar, SERVICE_CAR, enService, prochaineRotation, porteDehors } from './autocar.js';
 
 /* ---------------------------------------------------------------- le plan
@@ -348,7 +349,7 @@ export function construireQuartier(K) {
   const rq = hasard(2911), entre = (a, b) => a + (b - a) * rq();
   const rect = (x0, z0, x1, z1, c) => plan.push({ t: 'r', x0, z0, x1, z1, c });
   const bat = (x0, z0, x1, z1) => { contact.jupe(x0 - 0.07, z0 - 0.07, x1 + 0.07, z1 + 0.07, 1.6, 0.45); plan.push({ t: 'b', x0, z0, x1, z1 }); };
-  const boite = (x0, z0, x1, z1) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
+  const boite = (x0, z0, x1, z1) => { const q = [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]; boites.push(q); return q; }; // (rend la boîte : un poteau renversable la garde, mobilier.js)
   const boiteC = (x, z, w, d) => boite(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
   // un rectangle de dalle (pavé mince posé au sol : la rue, un trottoir), de x0 à x1, de z0 à z1, son dessus à y
   const pave = (x0, z0, x1, z1, c, y = 0.03, ep = 0.06, dest = SURF) => { const g = B(x1 - x0, ep, z1 - z0, c, (x0 + x1) / 2, y - ep / 2, (z0 + z1) / 2); dest.push(g); return g; };
@@ -792,16 +793,18 @@ function finirQuartier(X) {
     boiteC(x, z, 0.6, 0.6); plan.push({ t: 'a', x, z, r: rc }); contact.tache(x, z, rc * 0.85, rc * 0.85, 0.3);
   };
   /* -- le mobilier : lampadaires (leur flaque la nuit : monde.js, flaquesNuit), lanternes du square, bancs, corbeilles, haies */
+  // (lampadaires et lanternes : renversables en véhicule, mobilier.js)
   const lampadaire = (x, z, dx, dz, h = 6.2, double = false) => {
-    L.push(C(0.065, 0.1, h, 8, ANTH, x, h / 2, z), C(0.15, 0.17, 0.5, 8, ANTH, x, 0.25, z));
+    const it = renversable('lampadaire', x, z);
+    L.push(...it.geos(C(0.065, 0.1, h, 8, ANTH, x, h / 2, z), C(0.15, 0.17, 0.5, 8, ANTH, x, 0.25, z)));
     for (const s of double ? [1, -1] : [1]) {
       const ex = x + dx * s * 1.1, ez = z + dz * s * 1.1;
-      L.push(B(Math.abs(dx) * 1.1 + 0.07, 0.07, Math.abs(dz) * 1.1 + 0.07, ANTH, (x + ex) / 2, h - 0.05, (z + ez) / 2));
-      L.push(B(dx ? 0.62 : 0.3, 0.13, dz ? 0.62 : 0.3, ANTH, ex, h - 0.08, ez), B(dx ? 0.5 : 0.22, 0.04, dz ? 0.5 : 0.22, LAMPE, ex, h - 0.16, ez));
+      L.push(...it.geos(B(Math.abs(dx) * 1.1 + 0.07, 0.07, Math.abs(dz) * 1.1 + 0.07, ANTH, (x + ex) / 2, h - 0.05, (z + ez) / 2)));
+      L.push(...it.geos(B(dx ? 0.62 : 0.3, 0.13, dz ? 0.62 : 0.3, ANTH, ex, h - 0.08, ez), B(dx ? 0.5 : 0.22, 0.04, dz ? 0.5 : 0.22, LAMPE, ex, h - 0.16, ez)));
     }
-    boiteC(x, z, 0.3, 0.3);
+    it.differee(boiteC(x, z, 0.3, 0.3));
   };
-  const lanterne = (x, z) => { L.push(C(0.05, 0.07, 3.4, 8, ANTH, x, 1.7, z), C(0.15, 0.11, 0.35, 8, ANTH, x, 3.55, z), C(0.11, 0.09, 0.22, 8, LAMPE, x, 3.36, z), C(0.03, 0.2, 0.14, 8, ANTH, x, 3.8, z)); boiteC(x, z, 0.25, 0.25); };
+  const lanterne = (x, z) => { const it = renversable('lanterne', x, z); L.push(...it.geos(C(0.05, 0.07, 3.4, 8, ANTH, x, 1.7, z), C(0.15, 0.11, 0.35, 8, ANTH, x, 3.55, z), C(0.11, 0.09, 0.22, 8, LAMPE, x, 3.36, z), C(0.03, 0.2, 0.14, 8, ANTH, x, 3.8, z))); it.differee(boiteC(x, z, 0.25, 0.25)); };
   const banc = (x, z, rot, y = 0) => {
     const co = Math.cos(rot), si = Math.sin(rot), P = (w, h, d, c, lx, ly, lz) => L.push(B(w, h, d, c, x + lx * co + lz * si, y + ly, z + lz * co - lx * si, rot));
     for (const k of [-0.15, 0, 0.15]) P(1.8, 0.04, 0.12, BOIS_Q, 0, 0.45, k);
@@ -847,11 +850,11 @@ function finirQuartier(X) {
     const abris = [abri(G.A - 2.8), abri(G.B - 2.8)];
     // les poteaux d'arrêt : le mât, le drapeau (la lettre du quai, le réseau, les lignes)
     for (const [xq, lettre, lignes] of [[G.A, 'A', '18'], [G.B, 'B', '12']]) {
-      const x = xq - 6.4, z = G.bord - 0.45;
-      L.push(C(0.04, 0.04, 2.9, 8, '#9aa0a6', x, yq + 1.45, z));
+      const x = xq - 6.4, z = G.bord - 0.45, it = renversable('panneau', x, z); // (renversable : mobilier.js)
+      L.push(...it.geos(C(0.04, 0.04, 2.9, 8, '#9aa0a6', x, yq + 1.45, z)));
       const dessin = (c, W, H) => { c.fillStyle = '#f7f5ef'; c.fillRect(0, 0, W, H); c.fillStyle = BLEU_CAR; c.fillRect(0, 0, W, 46); c.fillStyle = '#f7f5ef'; c.font = 'bold 36px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(lettre, W / 2, 25); c.fillStyle = BLEU_CAR; c.font = 'italic bold 11px Georgia, serif'; c.fillText('Cars Tuffeau', W / 2, 60); c.fillStyle = lignes === '12' ? BLEU_CAR : '#8a5a2b'; c.fillRect(W / 2 - 17, 72, 34, 24); c.fillStyle = '#ffffff'; c.font = 'bold 17px Arial, sans-serif'; c.fillText(lignes, W / 2, 85); c.fillStyle = '#1d1f23'; c.font = '9px Arial, sans-serif'; c.fillText(lignes === '12' ? 'Bourg - ZA' : 'Grands Champs', W / 2, 110); };
-      for (const s of [1, -1]) atlas.poser(64, 128, dessin, 0.4, 0.8, x + s * 0.025, yq + 2.35, z, s * Math.PI / 2);
-      boiteC(x, z, 0.2, 0.2);
+      for (const s of [1, -1]) { atlas.poser(64, 128, dessin, 0.4, 0.8, x + s * 0.025, yq + 2.35, z, s * Math.PI / 2); it.face(atlas.dernier); }
+      it.differee(boiteC(x, z, 0.2, 0.2));
     }
     // les horaires, à l'ouest du quai, sur deux pieds ; le distributeur de titres ; bancs, corbeilles ; lampadaires
     {
@@ -938,18 +941,18 @@ function finirQuartier(X) {
     }
     // la place réservée : le panneau (et le même pictogramme peint au sol, couché)
     {
-      const p = PARK.pmr, k = atlas.poser(128, 128, PMR, 0.45, 0.45, p.x - 1.45, 1.9, p.z - 2.5, 0);
-      L.push(C(0.03, 0.03, 2.1, 6, '#9aa0a6', p.x - 1.45, 1.05, p.z - 2.52)); boiteC(p.x - 1.45, p.z - 2.52, 0.15, 0.15);
+      const p = PARK.pmr, k = atlas.poser(128, 128, PMR, 0.45, 0.45, p.x - 1.45, 1.9, p.z - 2.5, 0), it = renversable('panneau', p.x - 1.45, p.z - 2.52); it.face(atlas.dernier);
+      L.push(...it.geos(C(0.03, 0.03, 2.1, 6, '#9aa0a6', p.x - 1.45, 1.05, p.z - 2.52))); it.differee(boiteC(p.x - 1.45, p.z - 2.52, 0.15, 0.15));
       atlas.copie(k, new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(p.x, 0.068, p.z + 0.6));
     }
     for (const x of [-73.5, -54.5]) lampadaire(x, SP.park.z1 - 0.3, 0, 1, 7, false);
     lampadaire(SP.park.x0 + 2.5, Q.rz - Q.demi - 1.4, 0, 1, 6.2); lampadaire(-46, Q.rz - Q.demi - 1.4, 0, 1, 6.2);
     // le panneau de l'entrée du parking (le P bleu, le nom du magasin)
     {
-      const x = SP.entree - 6.2, z = Q.rz - Q.demi - 0.9; // (à trois mètres de la voie d'entrée)
-      L.push(C(0.04, 0.04, 2.6, 6, '#9aa0a6', x, 1.3, z));
-      for (const s of [1, -1]) atlas.poser(160, 128, ENTREE_P, 0.75, 0.6, x, 2.25, z + s * 0.025, s > 0 ? 0 : Math.PI);
-      boiteC(x, z, 0.15, 0.15);
+      const x = SP.entree - 6.2, z = Q.rz - Q.demi - 0.9, it = renversable('panneau', x, z); // (à trois mètres de la voie d'entrée ; renversable)
+      L.push(...it.geos(C(0.04, 0.04, 2.6, 6, '#9aa0a6', x, 1.3, z)));
+      for (const s of [1, -1]) { atlas.poser(160, 128, ENTREE_P, 0.75, 0.6, x, 2.25, z + s * 0.025, s > 0 ? 0 : Math.PI); it.face(atlas.dernier); }
+      it.differee(boiteC(x, z, 0.15, 0.15));
     }
     corbeille(-66.4, SP.z1 + 0.8, 0.045); corbeille(-51, SP.z1 + 0.8, 0.045);
     banc(-56, SP.z1 + 0.9, 0, 0.045);
@@ -1022,33 +1025,36 @@ function finirQuartier(X) {
   /* -- les panneaux : à l'embranchement (la direction du quartier dans les deux sens, le cédez-le-passage, le nom de la rue),
      l'entrée de la zone 30, la gare routière */
   {
-    const poteau = (x, z, h = 2.7) => { L.push(C(0.04, 0.04, h, 6, '#9aa0a6', x, h / 2, z)); boiteC(x, z, 0.15, 0.15); };
-    const deux = (W, H, dessin, w, h, x, y, z, rot) => { for (const s of [0, Math.PI]) atlas.poser(W, H, dessin, w, h, x + Math.sin(rot + s) * 0.022, y, z + Math.cos(rot + s) * 0.022, rot + s); };
+    // (tous renversables, mobilier.js : poteau rend le panneau, ses faces s'y ajoutent ; deux : la plaque à deux faces)
+    const poteau = (x, z, h = 2.7) => { const it = renversable('panneau', x, z); L.push(...it.geos(C(0.04, 0.04, h, 6, '#9aa0a6', x, h / 2, z))); it.differee(boiteC(x, z, 0.15, 0.15)); return it; };
+    const deux = (W, H, dessin, w, h, x, y, z, rot, it) => { for (const s of [0, Math.PI]) { atlas.poser(W, H, dessin, w, h, x + Math.sin(rot + s) * 0.022, y, z + Math.cos(rot + s) * 0.022, rot + s); if (it) it.face(atlas.dernier); } };
     // la direction du quartier : en montant la route du château (sur sa droite, avant l'embranchement), en descendant
     {
       const R = ROUTE, i1 = IJ - 9, tx = R.x[i1 + 2] - R.x[i1 - 2], tz = R.z[i1 + 2] - R.z[i1 - 2], l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l;
-      const x1 = R.x[i1] - nx * -4.6, z1 = R.z[i1] - nz * -4.6, y1 = terrain(x1, z1);
-      L.push(C(0.04, 0.04, 2.2, 6, '#9aa0a6', x1 - 0.5, y1 + 1.1, z1), C(0.04, 0.04, 2.2, 6, '#9aa0a6', x1 + 0.5, y1 + 1.1, z1)); boiteC(x1, z1, 1.2, 0.15);
-      atlas.poser(256, 96, DIRECTION(1), 1.5, 0.56, x1 - tx / l * 0.03, y1 + 1.75, z1 - tz / l * 0.03, Math.atan2(-tx, -tz));
-      const i2 = IJ + 9, x2 = R.x[i2] + nx * -4.8, z2 = R.z[i2] + nz * -4.8, y2 = terrain(x2, z2);
-      L.push(C(0.04, 0.04, 2.2, 6, '#9aa0a6', x2 - 0.5, y2 + 1.1, z2), C(0.04, 0.04, 2.2, 6, '#9aa0a6', x2 + 0.5, y2 + 1.1, z2)); boiteC(x2, z2, 1.2, 0.15);
-      atlas.poser(256, 96, DIRECTION(-1), 1.5, 0.56, x2 + tx / l * 0.03, y2 + 1.75, z2 + tz / l * 0.03, Math.atan2(tx, tz));
+      const x1 = R.x[i1] - nx * -4.6, z1 = R.z[i1] - nz * -4.6, y1 = terrain(x1, z1), it1 = renversable('grand', x1, z1);
+      L.push(...it1.geos(C(0.04, 0.04, 2.2, 6, '#9aa0a6', x1 - 0.5, y1 + 1.1, z1), C(0.04, 0.04, 2.2, 6, '#9aa0a6', x1 + 0.5, y1 + 1.1, z1))); it1.differee(boiteC(x1, z1, 1.2, 0.15));
+      atlas.poser(256, 96, DIRECTION(1), 1.5, 0.56, x1 - tx / l * 0.03, y1 + 1.75, z1 - tz / l * 0.03, Math.atan2(-tx, -tz)); it1.face(atlas.dernier);
+      const i2 = IJ + 9, x2 = R.x[i2] + nx * -4.8, z2 = R.z[i2] + nz * -4.8, y2 = terrain(x2, z2), it2 = renversable('grand', x2, z2);
+      L.push(...it2.geos(C(0.04, 0.04, 2.2, 6, '#9aa0a6', x2 - 0.5, y2 + 1.1, z2), C(0.04, 0.04, 2.2, 6, '#9aa0a6', x2 + 0.5, y2 + 1.1, z2))); it2.differee(boiteC(x2, z2, 1.2, 0.15));
+      atlas.poser(256, 96, DIRECTION(-1), 1.5, 0.56, x2 + tx / l * 0.03, y2 + 1.75, z2 + tz / l * 0.03, Math.atan2(tx, tz)); it2.face(atlas.dernier);
     }
     // le cédez-le-passage de la rue (pour qui en sort), le nom de la rue sur le même poteau ; la zone 30 en entrant
     {
       const p = RACCORD[9], q = RACCORD[11], tx = q[0] - p[0], tz = q[1] - p[1], l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l;
       const x = p[0] - nx * (Q.demi + 1.0), z = p[1] - nz * (Q.demi + 1.0), y = terrain(x, z), rot = Math.atan2(tx, tz);
-      L.push(C(0.04, 0.04, 2.6, 6, '#9aa0a6', x, y + 1.3, z)); boiteC(x, z, 0.15, 0.15);
-      atlas.poser(128, 112, CEDEZ, 0.75, 0.66, x + Math.sin(rot) * 0.03, y + 2.25, z + Math.cos(rot) * 0.03, rot);
-      deux(256, 64, PLAQUE_RUE, 0.8, 0.2, x, y + 1.6, z, rot + Math.PI / 2);
+      const ic = renversable('panneau', x, z);
+      L.push(...ic.geos(C(0.04, 0.04, 2.6, 6, '#9aa0a6', x, y + 1.3, z))); ic.differee(boiteC(x, z, 0.15, 0.15));
+      atlas.poser(128, 112, CEDEZ, 0.75, 0.66, x + Math.sin(rot) * 0.03, y + 2.25, z + Math.cos(rot) * 0.03, rot); ic.face(atlas.dernier);
+      deux(256, 64, PLAQUE_RUE, 0.8, 0.2, x, y + 1.6, z, rot + Math.PI / 2, ic);
       const x3 = Q.xa + 2, z3 = Q.rz + Q.demi + 0.9;
-      poteau(x3, z3, 2.4); atlas.poser(96, 128, ZONE30, 0.5, 0.66, x3 - 0.03, 2.0, z3, -Math.PI / 2);
-      deux(256, 64, PLAQUE_RUE, 0.8, 0.2, -36, 1.5, Q.rz - Q.demi - 0.6, 0); L.push(C(0.04, 0.04, 1.6, 6, '#9aa0a6', -36, 0.8, Q.rz - Q.demi - 0.6));
+      const i3 = poteau(x3, z3, 2.4); atlas.poser(96, 128, ZONE30, 0.5, 0.66, x3 - 0.03, 2.0, z3, -Math.PI / 2); i3.face(atlas.dernier);
+      const ip = renversable('panneau', -36, Q.rz - Q.demi - 0.6); // (sans boîte : on la frôlait sans s'y arrêter)
+      deux(256, 64, PLAQUE_RUE, 0.8, 0.2, -36, 1.5, Q.rz - Q.demi - 0.6, 0, ip); L.push(...ip.geos(C(0.04, 0.04, 1.6, 6, '#9aa0a6', -36, 0.8, Q.rz - Q.demi - 0.6)));
     }
     // la gare routière : un panneau bleu avant son entrée (pour qui vient de l'embranchement)
     {
       const x = G.x1 + 3.2, z = Q.rz + Q.demi + 0.9;
-      poteau(x, z, 2.4); atlas.poser(192, 96, VERS_GARE, 0.9, 0.45, x - 0.03, 2.05, z, -Math.PI / 2);
+      const ig = poteau(x, z, 2.4); atlas.poser(192, 96, VERS_GARE, 0.9, 0.45, x - 0.03, 2.05, z, -Math.PI / 2); ig.face(atlas.dernier);
     }
   }
 
@@ -1068,7 +1074,7 @@ function finirQuartier(X) {
     scene.add(m); vit.interieur = m; vit.formes.super.push(m);
   }
   plusTard.push(() => {
-    for (const [a, b, c, d] of boites) col.boite(a, b, c, d).haut = d - b > 4 || c - a > 4;
+    for (const q of boites) { const [a, b, c, d] = q; lier(q, col.boite(a, b, c, d)).haut = d - b > 4 || c - a > 4; }
     for (const [x, z, w, d, rot, P] of boitesO) { const b = col.boiteO(x, z, w, d, rot); b.haut = false; if (P) P.boite = b; }
   });
   return {

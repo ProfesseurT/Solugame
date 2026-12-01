@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { B, C, S, teinter, fusion, deplacer, indexer, T, MAT, MAT_SOL, UNI } from './modeles.js';
 import { lisse, hache, borne } from './outils.js';
+import { renversable, lier } from './mobilier.js'; // (les panneaux, les lampadaires et les balises qu'on renverse en véhicule)
 import { Atelier } from './engins.js';
 import { GARENNE as G, EST, TRACE_G, pointAxe, axeTunnel, repereTete, sommetMur, dalle, dansZA, procheGarenne } from './relief.js';
 import { logoSolumatic } from './logo.js';
@@ -283,7 +284,7 @@ export function construireTunnel(K) {
     return m;
   });
   plusTard.push(() => {
-    for (const [a, b, c, d, h] of boites) col.boite(a, b, c, d).haut = h;
+    for (const q of boites) { const [a, b, c, d, h] = q; lier(q, col.boite(a, b, c, d)).haut = h; }
     for (const [x, z, w, d, rot, h] of boitesO) col.boiteO(x, z, w, d, rot).haut = h;
   });
   return { reseau, toit, interieur, lumieres, lieux: { ouest: { x: G.O.x, z: G.O.z }, sud: { x: G.S.x, z: G.S.z }, carrefour: { ...G.carrefour }, placette: { x: 52, z: -125 }, acces: { x: G.acces, z: -108.6 }, L: G.L } };
@@ -611,19 +612,23 @@ const ACCES_SOLU = (c, W, H) => {
   c.font = `${24 * k}px Arial, sans-serif`; c.fillText('personnel et livraisons', W / 2, H * 0.84);
 };
 function mobilier(L, D, atlas, boites, R, I, aDroite) {
-  // un panneau (sa face dans l'atlas, son dos gris, son poteau) ; rot : vers où il regarde
+  // un panneau (sa face dans l'atlas, son dos gris, son poteau) ; rot : vers où il regarde. Renversable (mobilier.js) : un
+  // panneau sans poteau est fixé sur celui du précédent
+  let it = null;
   const panneau = (dessin, Wp, Hp, w, h, x, y, z, rot, poteau = true) => {
-    atlas.poser(Wp, Hp, dessin, w, h, x, y, z, rot);
-    L.push(teinter(new THREE.PlaneGeometry(w * 0.96, h * 0.96).rotateY(rot + Math.PI).translate(x - Math.sin(rot) * 0.02, y, z - Math.cos(rot) * 0.02), '#8d9196'));
-    if (poteau) { L.push(C(0.04, 0.04, y, 6, GALVA, x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04)); boites.push([x - 0.08, z - 0.08, x + 0.08, z + 0.08, false]); }
+    if (poteau) it = renversable('panneau', x - Math.sin(rot) * 0.04, z - Math.cos(rot) * 0.04);
+    atlas.poser(Wp, Hp, dessin, w, h, x, y, z, rot); it.face(atlas.dernier);
+    L.push(...it.geos(teinter(new THREE.PlaneGeometry(w * 0.96, h * 0.96).rotateY(rot + Math.PI).translate(x - Math.sin(rot) * 0.02, y, z - Math.cos(rot) * 0.02), '#8d9196')));
+    if (poteau) { L.push(...it.geos(C(0.04, 0.04, y, 6, GALVA, x - Math.sin(rot) * 0.04, y / 2, z - Math.cos(rot) * 0.04))); boites.push(it.differee([x - 0.08, z - 0.08, x + 0.08, z + 0.08, false])); }
   };
   // le cap d'un panneau tourné vers qui arrive au point i du tracé (sens : 1 vers la départementale, -1 vers la placette)
   const face = (i, sens) => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2); return Math.atan2(-(R.x[b] - R.x[a]) * sens, -(R.z[b] - R.z[a]) * sens); };
   const lampadaire = (x, z, dx, dz, h = 6.4) => {
-    L.push(C(0.13, 0.15, 0.36, 8, BETON, x, 0.18, z), C(0.045, 0.065, h - 0.4, 8, ANTH, x, (h - 0.4) / 2 + 0.2, z));
+    const il = renversable('lampadaire', x, z);
+    L.push(...il.geos(C(0.13, 0.15, 0.36, 8, BETON, x, 0.18, z), C(0.045, 0.065, h - 0.4, 8, ANTH, x, (h - 0.4) / 2 + 0.2, z)));
     const r = Math.atan2(dx, dz), hx = x + dx * 0.95, hz = z + dz * 0.95;
-    L.push(B(0.06, 0.06, 1.0, ANTH, x + dx * 0.48, h - 0.06, z + dz * 0.48, r), B(0.3, 0.07, 0.64, ANTH, hx, h - 0.06, hz, r), B(0.24, 0.015, 0.54, LAMPE, hx, h - 0.1, hz, r));
-    boites.push([x - 0.16, z - 0.16, x + 0.16, z + 0.16, false]);
+    L.push(...il.geos(B(0.06, 0.06, 1.0, ANTH, x + dx * 0.48, h - 0.06, z + dz * 0.48, r), B(0.3, 0.07, 0.64, ANTH, hx, h - 0.06, hz, r), B(0.24, 0.015, 0.54, LAMPE, hx, h - 0.1, hz, r)));
+    boites.push(il.differee([x - 0.16, z - 0.16, x + 0.16, z + 0.16, false]));
   };
   // avant chaque tête, à droite de qui y va : vers la tête ouest, sur la route du dos de Solumatic ; vers la tête sud, sur la
   // courte montée depuis la départementale (le nom et la longueur, les feux, la vitesse et la hauteur) ; après chaque tête,
@@ -657,7 +662,7 @@ function mobilier(L, D, atlas, boites, R, I, aDroite) {
   // les balises, tous les 50 m, des deux côtés (un catadioptre orange à droite, blanc à gauche)
   for (let i = I.pl + 20; i < I.mO - 20; i += 50) {
     if (Math.abs(i - I.acces) < 14) continue;
-    for (const s of [-1, 1]) { const [x, z] = aDroite(i, s * 4.6), r = face(i, 1); L.push(B(0.12, 1.0, 0.12, '#f2efe6', x, 0.5, z, r), B(0.125, 0.22, 0.125, '#1d1d1d', x, 0.74, z, r), teinter(B(0.05, 0.12, 0.13, s > 0 ? '#ffb347' : '#f4f4f2', x, 0.86, z, r), s > 0 ? '#ffb347' : '#f4f4f2', T.lampe)); }
+    for (const s of [-1, 1]) { const [x, z] = aDroite(i, s * 4.6), r = face(i, 1), ib = renversable('balise', x, z); L.push(...ib.geos(B(0.12, 1.0, 0.12, '#f2efe6', x, 0.5, z, r), B(0.125, 0.22, 0.125, '#1d1d1d', x, 0.74, z, r), teinter(B(0.05, 0.12, 0.13, s > 0 ? '#ffb347' : '#f4f4f2', x, 0.86, z, r), s > 0 ? '#ffb347' : '#f4f4f2', T.lampe))); }
   }
   // les glissières, à la sortie de chaque tranchée, des deux côtés : des poteaux tous les 2 m, la lisse ondulée
   for (const [P, u0, u1] of [[G.O, G.O.Lw - 0.3, G.O.Lw + 16], [G.S, G.S.Lw - 0.3, G.S.Lw + 7.5]]) for (const c of [-1, 1]) {

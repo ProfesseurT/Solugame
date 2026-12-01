@@ -1254,6 +1254,15 @@ export function* persoPas(o0) {
     if (!o.foulard) for (const s of [1, -1]) add(2, barre(surCol(anCol, kCol * f, s * 0.03, 0.02, 0.004), surLoft(anP, s * 0.07, 0.17, 1, 0.006 + avant(anP, 0.17) * (f - 1)), 0.05, 0.007, fonce(haut, 0.9), Z.feutre));
   }
   if (tenue0 === 'doudoune') add(2, loft([[0.25, 0.085, 0.045, -0.115 * f], [0.31, 0.096, 0.06, -0.106 * f], [0.36, 0.074, 0.048, -0.09 * f]], 10, haut, Z.matelasse));
+  // Le gilet de signalisation (o.signalisation : sa couleur ; les agents des services techniques, mobilier.js ; Teddy,
+  // 01/12/2026) : sans manches, par-dessus la tenue, ses deux bandes grises rétroréfléchissantes autour du buste, ses
+  // bretelles sur les épaules (une toile mince qui suit le buste, comme le tablier)
+  if (o.signalisation) {
+    const gv = o.signalisation, gris = '#d9dee2', k = 1.045 * f;
+    add(1, bande(anV, anV[0][0] + 0.02, 0.2, k, gv, Z.toile, NT), bande(anV, 0.02, 0.06, k + 0.012, gris, Z.uni, NT));
+    add(2, bande(anP, -0.02, 0.215, k, gv, Z.toile, NT), bande(anP, 0.1, 0.14, k + 0.012, gris, Z.uni, NT));
+    for (const s of [1, -1]) add(2, ...sangle(anP, s * 0.1, [0.2, 0.25, 0.29], [0.29, 0.25, 0.2], 0.05, 0.009, gv, Z.toile));
+  }
 
   yield; // (étape 2 : la tête)
   /* tête : cou, crâne, visage (projeté de face), yeux et paupières, sourcils, nez, oreilles, cheveux, couvre-chef */
