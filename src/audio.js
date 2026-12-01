@@ -510,16 +510,19 @@ export const son = {
     const ms = (etat && etat.ms) || 0;
     if (etat && etat.sport) moteurSport(t, t0, a, reg, eff, etat); // (la Vrille : son moteur à elle, plus bas)
     else {
-      const f0 = (car ? 19 + 34 * reg : van ? 36 + 64 * reg : 24 + 46 * reg) * (1 + 0.1 * ms);
+      // (le gros tracteur de compétition, engins.js : plus grave, le « teuf-teuf » plus lent et plus appuyé, qui gronde
+      // davantage sous la charge, son échappement plus sourd et plus fort)
+      const gros = !!etat && etat.genre === 'tracteur';
+      const f0 = (car ? 19 + 34 * reg : van ? 36 + 64 * reg : gros ? 19 + 40 * reg : 24 + 46 * reg) * (1 + 0.1 * ms);
       M.o1.frequency.setTargetAtTime(f0, t0, 0.06);
-      M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : 5 + 10 * reg, t0, 0.06);
-      M.lfoG.gain.setTargetAtTime((car ? 0.28 : van ? 0.14 : 0.45) + (van ? 0.08 : 0.1) * ms, t0, 0.1);
-      M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : 180) + 520 * reg + 380 * eff + (van ? 700 : 320) * ms * (0.4 + eff), t0, 0.08);
+      M.lfo.frequency.setTargetAtTime(car ? 9 + 13 * reg : van ? 16 + 22 * reg : gros ? 4 + 9 * reg : 5 + 10 * reg, t0, 0.06);
+      M.lfoG.gain.setTargetAtTime((car ? 0.28 : van ? 0.14 : gros ? 0.5 : 0.45) + (van ? 0.08 : 0.1) * ms, t0, 0.1);
+      M.lp1.frequency.setTargetAtTime((car ? 150 : van ? 260 : gros ? 150 : 180) + 520 * reg + (gros ? 440 : 380) * eff + (van ? 700 : 320) * ms * (0.4 + eff), t0, 0.08);
       M.o2.frequency.setTargetAtTime(f0 * (van ? 2 : 2 - 0.5 * ms), t0, 0.06);
-      M.g2.gain.setTargetAtTime((0.012 + 0.07 * eff * (0.3 + reg)) * (1 + 0.8 * ms), t0, 0.1);
-      M.bp3.frequency.setTargetAtTime(900 + 1800 * reg, t0, 0.1);
-      M.g3.gain.setTargetAtTime(0.004 + 0.03 * eff * reg + 0.025 * ms * reg, t0, 0.1);
-      M.mg.gain.setTargetAtTime(0.12 + 0.05 * reg + 0.035 * ms, t0, 0.12);
+      M.g2.gain.setTargetAtTime(((gros ? 0.02 : 0.012) + (gros ? 0.095 : 0.07) * eff * (0.3 + reg)) * (1 + 0.8 * ms), t0, 0.1);
+      M.bp3.frequency.setTargetAtTime((gros ? 700 : 900) + (gros ? 1500 : 1800) * reg, t0, 0.1);
+      M.g3.gain.setTargetAtTime((gros ? 0.006 : 0.004) + (gros ? 0.042 : 0.03) * eff * reg + 0.025 * ms * reg, t0, 0.1);
+      M.mg.gain.setTargetAtTime((gros ? 0.14 : 0.12) + (gros ? 0.06 : 0.05) * reg + 0.035 * ms, t0, 0.12);
       // changement de rapport : petit claquement
       if (etat && etat.rapport !== undefined && etat.rapport !== rapportPrec) {
         if (rapportPrec && a > 1 && actif) bruit(t, 0.06, 380, 0.25, 'lowpass');

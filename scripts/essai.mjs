@@ -304,7 +304,7 @@ if (scenario === 'parcours') {
     // le soir : les ouvriers du parvis sont partis pendant la tournée, les moineaux dorment
     { const P = CL.parvis, h = CL.jeu.minutes % 1440; log.push(['le soir (' + Math.floor(h / 60) + ' h), le parvis est calme : ouvriers partis, moineaux couchés', h < 1110 || (P.ouvriers.every(o => !o.present && !o.p.m.groupe.visible) && P.oiseaux.count === 0)]); }
     log.push(['les clients ont rangé leurs cartons et sont rentrés dans leur boutique', CL.clients.liste.length === 5 && CL.clients.liste.every(f => f.etat === 'dedans' && !f.p.m.groupe.visible) && m.deposes.every(p => !p.visible)]);
-    log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+    log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     return log;
   }, process.env.VEHICULE || 'tracteur').catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r) ok(c, msg);
@@ -373,7 +373,7 @@ if (scenario === 'souple') {
     for (let n = 0; n < 2400 && m.prospect.statut !== 'a_rappeler'; n++) CL.step(1);
     log.push(['prospect rencontré : tout est fait dehors, retour au bureau du chai', m.prospect.statut === 'a_rappeler' && m.etape === 'retour' && m.cible === L.pc]);
     log.push(['11 cartons posés devant les clients, véhicule vide', m.deposes.reduce((s, p) => s + p.userData.n, 0) === 11 && CL.vehicule(VEH).m.cartons.every(c => !c.visible)]);
-    log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+    log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     return log;
   }, process.env.VEHICULE || 'tracteur').catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r) ok(c, msg);
@@ -962,7 +962,7 @@ if (scenario === 'chocs') {
       CL.step(60);
     }, vit, x0);
   }
-  // 3 ter. arrêté au volant, le tracteur (3 t, roues libres, 7 m/s) nous prend de côté, un mètre devant notre milieu : on est
+  // 3 ter. arrêté au volant, le tracteur (6 t, roues libres, 7 m/s) nous prend de côté, un mètre devant notre milieu : on est
   // poussé de côté et l'on tourne
   await pas(() => {
     const t = CL.tr; CH.ecarter([]); CL.teleporter(-40, 8.3, -Math.PI / 2); CL.step(5);
@@ -975,7 +975,7 @@ if (scenario === 'chocs') {
     const B = CH.bilan(r), w0 = t.lacet;
     CL.step(60);
     const dz = t.pos.z - z0, dh = Math.abs(t.h - h0) * 57.3;
-    CH.ok(`le tracteur (3 t) nous prend de côté à 7 m/s : poussés de ${dz.toFixed(2)} m de côté, tournés de ${dh.toFixed(0)} degrés en 1 s (${w0.toFixed(2)} rad/s au choc) ; le moment cinétique conservé (${B.L0.toFixed(0)} -> ${B.L1.toFixed(0)})`, dz > 1 && dh > 15 && Math.abs(B.L1 - B.L0) <= 1e-6 * Math.max(1, Math.abs(B.L0)) + 1e-6);
+    CH.ok(`le tracteur (6 t) nous prend de côté à 7 m/s : poussés de ${dz.toFixed(2)} m de côté, tournés de ${dh.toFixed(0)} degrés en 1 s (${w0.toFixed(2)} rad/s au choc) ; le moment cinétique conservé (${B.L0.toFixed(0)} -> ${B.L1.toFixed(0)})`, dz > 1 && dh > 15 && Math.abs(B.L1 - B.L0) <= 1e-6 * Math.max(1, Math.abs(B.L0)) + 1e-6);
     CL.step(240);
   });
   await photo('tracteur-cote', [-32, 5, 14], [-40, 0.8, 8]);
@@ -1037,7 +1037,7 @@ if (scenario === 'chocs') {
       CL.step(20); CL.ctrl.ky = 0; CH.freiner(); CL.step(60);
       for (let i = 0; i < 600 && g.corps.mode !== 'pose'; i++) CL.step(1); // (jusqu'à ce qu'elle s'arrête)
       const d = Math.hypot(g.x - G5.x, g.z - G5.z), b = g.boite, bx = (b.x0 + b.x1) / 2, bz = (b.z0 + b.z1) / 2, c = g.corps;
-      CH.ok(`au tracteur (3 t), une voiture garée poussée de ${d.toFixed(2)} m ; arrêtée, sa boîte la suit (à ${Math.hypot(bx - c.x, bz - c.z).toFixed(2)} m de sa caisse), elle est toujours garée`, d > 0.3 && CL.col.boites.includes(b) && Math.hypot(bx - c.x, bz - c.z) < 0.3 && CL.GAREES.includes(g) && c.mode === 'pose');
+      CH.ok(`au tracteur (6 t), une voiture garée poussée de ${d.toFixed(2)} m ; arrêtée, sa boîte la suit (à ${Math.hypot(bx - c.x, bz - c.z).toFixed(2)} m de sa caisse), elle est toujours garée`, d > 0.3 && CL.col.boites.includes(b) && Math.hypot(bx - c.x, bz - c.z) < 0.3 && CL.GAREES.includes(g) && c.mode === 'pose');
     });
     await photo('garee-apres', [g5.x + Math.cos(g5.h) * 7, 3.5, g5.z - Math.sin(g5.h) * 7], [g5.x, 0.8, g5.z]);
     await pas(() => {
@@ -2831,6 +2831,8 @@ if (scenario === 'chien') {
       // chien : sinon « Caresser le chien » passe avant « Monter »)
       const v = CL.vehicule(genre), sg = recul ? -1 : 1;
       if (J.auVolant) { CL.agir(); CL.finirGeste(); }
+      // (l'autre véhicule rangé à sa place : lancé avant, il a pu s'arrêter là où l'on monte, et l'on y monterait)
+      { const a = CL.vehicule(genre === 'van' ? 'tracteur' : 'van'), P = J.lieux[a.genre]; a.p.placer(P.x, P.z, P.h); }
       v.p.placer(C.x, C.z + sg * (d + 6), Math.PI); CL.teleporter(C.x - 2.4, C.z + sg * (d + 6), 0); CL.step(3); CL.agir(); CL.finirGeste();
       if (!J.auVolant || J.veh !== v) throw new Error('pas monté dans ' + genre);
       CL.tr.placer(C.x, C.z + sg * d, Math.PI); CL.step(2);
@@ -6782,6 +6784,50 @@ if (scenario === 'engins') {
     console.log(`${genre} : au volant ${assis ? 'oui' : 'NON'}${pose ? ' (déjà avant)' : ''}, traversées ${await ev(() => CL.traversees)}`);
     await ev(genre => { CL.photo(); const v = CL.vehicule(genre); v.p.placer(-200 - Math.random() * 20, -150, 0); CL.step(2); }, genre);
   }
+  // le tracteur en jeu (ENGINS=jeu ; Teddy, 01/12/2026 : « on veut un gros tracteur de compet ») : à côté du van et du
+  // personnage (l'échelle), au volant derrière lui sur la départementale (la caméra qui le suit), la remorque attelée, dans
+  // sa travée du hangar, au chai (la grande porte), la nuit (phares, feux, gyrophare)
+  if (seul && seul.includes('jeu')) {
+    const T = await ev(() => { const v = CL.vehicule('tracteur'); return [v.p.pos.x, v.p.pos.z, v.p.h]; });
+    await ev(S => {
+      const t = CL.vehicule('tracteur'), v = CL.vehicule('van');
+      t.p.placer(S[0], S[1], 0.6); v.p.placer(S[0] + Math.cos(0.6) * 3.6, S[1] - Math.sin(0.6) * 3.6, 0.6);
+      CL.joueur.placer(S[0] - Math.cos(0.6) * 2.2 + Math.sin(0.6) * 0.5, S[1] + Math.sin(0.6) * 2.2 + Math.cos(0.6) * 0.5, 0.6 - Math.PI / 2); CL.step(4);
+      CL.photo(S[0] + Math.sin(0.6) * 9 - Math.cos(0.6) * 6, 2.6, S[1] + Math.cos(0.6) * 9 + Math.sin(0.6) * 6, S[0] + Math.cos(0.6) * 0.8, 1.3, S[1] - Math.sin(0.6) * 0.8); CL.step(2);
+    }, S);
+    await capture('jeu-echelle');
+    await ev(S => { CL.photo(S[0] + Math.cos(0.6) * 12, 2.0, S[1] - Math.sin(0.6) * 12, S[0], 1.4, S[1]); CL.step(2); }, S); await capture('jeu-cote-van');
+    await ev(S => { const v = CL.vehicule('van'); v.p.placer(-108, -37.5, Math.PI / 2); CL.photo(); CL.step(2); }, S);
+    // au volant, sur la départementale, vers l'est : la caméra qui le suit
+    const pret = await ev(() => {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      CL.vehicule('tracteur').p.placer(-40, 8.4, Math.PI / 2); CL.step(2);
+      const ok = CL.remonter('tracteur'); CL.tr.placer(-40, 8.4, Math.PI / 2); CL.step(30);
+      CL.ctrl.ky = -1; CL.step(150); return ok;
+    });
+    console.log('au volant du tracteur : ' + (pret ? 'oui' : 'NON'));
+    await capture('jeu-route');
+    await ev(() => { CL.ctrl.ky = 0; CL.ctrl.kx = -1; CL.ctrl.ky = -1; CL.step(50); }); await capture('jeu-virage');
+    await ev(() => { CL.ctrl.kx = 0; CL.ctrl.ky = 1; CL.step(120); CL.ctrl.ky = 0; CL.step(10); }); await capture('jeu-arret');
+    // la remorque attelée, derrière lui (vue de côté, puis la caméra qui suit)
+    await ev(() => {
+      const t = CL.tr; t.placer(-20, 8.4, Math.PI / 2); CL.step(2);
+      CL.attelage.poser(-20 - 2.2 - 5.0, 8.4, Math.PI / 2); CL.mRem.groupe.visible = true; CL.attelage.recharger(); CL.attelage.atteler(t); CL.step(4);
+      CL.photo(-24, 3.2, 1.0, -22, 1.2, 8.4); CL.step(2);
+    });
+    await capture('jeu-remorque');
+    await ev(() => { CL.photo(); CL.ctrl.ky = -1; CL.step(120); }); await capture('jeu-remorque-route');
+    await ev(() => { CL.ctrl.ky = 1; CL.step(120); CL.ctrl.ky = 0; CL.attelage.deteler(); CL.attelage.poser(-210, -160, 0); CL.step(2); });
+    // dans sa travée du hangar, vu de la cour ; devant la grande porte du chai, puis dedans (la porte : 3,6 m)
+    await ev(T => { CL.tr.placer(T[0], T[1], T[2]); CL.step(3); CL.photo(T[0] + 3, 2.4, T[1] + 13, T[0], 1.6, T[1]); CL.step(3); }, T);
+    await capture('jeu-hangar');
+    await ev(() => { CL.tr.placer(-79, -52, Math.PI / 2); CL.step(60); CL.photo(-86, 3.5, -47, -76, 2, -52); CL.step(2); }); await capture('jeu-porte-chai');
+    await ev(() => { CL.tr.placer(-70.2, -52, Math.PI / 2); CL.step(30); CL.photo(); CL.step(30); }); await capture('jeu-chai');
+    // la nuit : phares, feux, gyrophare (il roule)
+    await ev(() => { CL.jeu.minutes = 22 * 60; CL.tr.placer(-40, 8.4, Math.PI / 2); CL.step(30); CL.ctrl.ky = -1; CL.step(90); }); await capture('jeu-nuit');
+    await ev(() => { CL.ctrl.ky = 0; CL.step(2); const t = CL.tr; CL.photo(t.pos.x + 9, 2.2, t.pos.z + 3, t.pos.x, 1.4, t.pos.z); CL.ctrl.ky = 1; CL.step(3); }); await capture('jeu-nuit-feux');
+    await ev(() => { CL.ctrl.ky = 0; CL.photo(); CL.jeu.minutes = 12 * 60; CL.step(5); });
+  }
   if (veut('remorque')) {
     await ev(S => { CL.attelage.poser(S[0], S[1], 0.6); CL.mRem.groupe.visible = true; CL.step(3); window.__obj = CL.mRem.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, S);
     console.log((await cout()).replace(/^ :/, 'remorque :'));
@@ -7645,7 +7691,7 @@ if (scenario === 'car') {
       CL.agir(); CL.finirGeste(); CL.step(90);
       log.push([`emprunté : au volant d'un car (${J.veh.genre}), le conducteur est descendu (un passant de plus : ${CL.gens.length - g0}, debout : ${!conducteur.assis}), ses ${np} passagers aussi (${Q.descendus.length}) ; le car de la ligne a disparu (${c.etat}), la ligne reprendra`, J.auVolant && J.veh.genre === 'car' && CL.gens.length === g0 + 1 && !conducteur.assis && np >= 1 && Q.descendus.length >= np && c.etat === 'absent']);
       log.push([`la porte refermée (${J.veh.m.ouverture.toFixed(2)}), le personnage au volant`, J.veh.m.ouverture < 0.01 && J.joueur.assis && J.joueur.m.groupe.parent === J.veh.m.caisse]);
-      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
       window.CAR11 = c;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -7669,7 +7715,7 @@ if (scenario === 'car') {
       CL.teleporter(-62, Q.L.Q.rz + 1.6, Math.PI / 2); CL.step(10);
       const a = TC.aller(J.lieux.quartier.placette);
       log.push([`en conduite assistée, de la rue des Varennes à la placette (${a.t} s, à ${a.d} m) ; aucun choc (${a.chocs})`, a.ok]);
-      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -7722,7 +7768,7 @@ if (scenario === 'car') {
         for (let k = 0; k < 300 && !ecrase; k++) { CL.step(1); if (R.pa.ecrase > 0) ecrase = true; } CL.ctrl.ky = 0; CL.step(60);
       }
       log.push(['mode WTF : un passager qui s\'enfuyait, le nez dans son téléphone, aplati par le car', ecrase]);
-      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+      log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });

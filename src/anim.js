@@ -25,8 +25,9 @@ const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 const _t = new THREE.Vector3(), _n = new THREE.Vector3(), _u = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 const JAMBES = [[OS.cuisseG, 1, 0], [OS.cuisseD, -1, 0.5]];
-// poste de conduite du tracteur (repère de sa caisse) : assise, plancher, centre et rayon du volant ; le van donne le sien (p.poste)
-const POSTE_TRACTEUR = { assise: 1.5, plancher: 1.24, volant: new THREE.Vector3(0, 1.9, -0.18), rayon: 0.2 };
+// poste de conduite du tracteur (repère de sa caisse ; engins.js, tracteur : dims.assise, dims.plancher, volantCentre,
+// volantRayon) : assise, plancher, centre et rayon du volant ; le van donne le sien (p.poste)
+const POSTE_TRACTEUR = { assise: 1.8, plancher: 1.54, volant: new THREE.Vector3(0, 2.2, -0.18), rayon: 0.2 };
 const BRAS = [OS.brasG, OS.coudeG, OS.mainG, OS.brasD, OS.coudeD, OS.mainD];
 // à vélo (velos.js : p.velo, un Float64Array de VL.N nombres) : le dessus de la selle, les poignées gauche et droite, les
 // axes des pédales gauche et droite (x, y, z, repère du vélo penché, en mètres) ; l'angle du pédalier ; danseuse et pied à

@@ -11,7 +11,7 @@ const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la d
 const surChateau = p => procheRoute(p[0], p[1], 2).d < 1;
 const surGarenne = p => procheGarenne(p[0], p[1], 2) < 1.2;
 const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b)) || (surGarenne(a) && surGarenne(b));
-const CROISIERE = { tracteur: 8.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5, car: 10 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
+const CROISIERE = { tracteur: 9.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5, car: 10 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
 const SONDE = { x: 0, z: 0 }; // point d'essai devant ou derrière le véhicule (demi-tour)
 const COINS = [0, 0.8, -0.8]; // milieu et coins du pare-chocs, sondés pendant un demi-tour
 // la commande rendue (la même à chaque appel : main.js la lit aussitôt ; jusqu'à trois appels par image pour l'enjambeur)

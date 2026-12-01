@@ -2216,7 +2216,7 @@ function dormir() {
 
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
-const HAUT_MONTER = { van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6 }; // hauteur de l'étiquette « Monter » (le tracteur : 3,6 m)
+const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
 let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquoi on ne va pas dormir, dit une fois)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
@@ -2383,7 +2383,7 @@ const ombrePerso = (m, x, z) => {
   if (m.maillage.visible !== vu) m.maillage.visible = vu;
   return vu;
 };
-const TACHES = { tracteur: [1.2, 2.1], van: [1.15, 2.5], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6] }; // demi-largeur, demi-longueur
+const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.5], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6] }; // demi-largeur, demi-longueur
 function majTaches() {
   const t = taches;
   t.debut();
@@ -2756,10 +2756,11 @@ window.CL = {
     const v = genre ? VEHICULES.find(x => x.genre === genre) : veh;
     this.finirGeste();
     for (let k = 0; k < 40 && !(jeu.auVolant && veh === v); k++) {
-      const a = k * 0.5, P = v.genre === 'car' ? porteDehors(v.p.pos.x, v.p.pos.z, v.p.h, PCAR) : v.p.pos, R = v.genre === 'car' ? 0.4 + 0.05 * k : 2.6; // (un car : devant sa porte)
+      // (un car : devant sa porte ; le gros tracteur, 5,4 m de long : plus loin, hors de son emprise)
+      const a = k * 0.5, P = v.genre === 'car' ? porteDehors(v.p.pos.x, v.p.pos.z, v.p.h, PCAR) : v.p.pos, R = v.genre === 'car' ? 0.4 + 0.05 * k : v.genre === 'tracteur' ? 3.7 : 2.6;
       joueur.placer(P.x + Math.cos(a) * R, P.z + Math.sin(a) * R, 0); this.step(2);
       if (bureau.porteDehors || presMaison()) continue; // (devant la porte du bureau du chai ou de la maison, agir y entrerait)
-      agir(); this.finirGeste(); for (let n = 0; n < 600 && joueur.service; n++) this.step(1); this.step(2);
+      agir(); this.finirGeste(2400); for (let n = 0; n < 600 && joueur.service; n++) this.step(1); this.step(2); // (un geste peut être long : une livraison autour du gros tracteur, par l'arrière)
     }
     return jeu.auVolant && veh === v;
   },
@@ -2800,7 +2801,7 @@ window.CL = {
     for (let i = 0; i < n && gestes.actif; i++) {
       this.step(1);
       const g = this.dansVehicule();
-      if (g) { this.traversees++; if (this.traverseesVues.length < 6) this.traverseesVues.push({ g, x: +joueur.pos.x.toFixed(2), z: +joueur.pos.z.toFixed(2), h: jeu.heureTxt, i: gestes.g ? gestes.g.i : -1, n: gestes.g ? gestes.g.etapes.length : 0 }); }
+      if (g) { this.traversees++; if (this.traverseesVues.length < 6) { const V = VEHICULES.find(v => v.genre === g).p; this.traverseesVues.push({ g, x: +joueur.pos.x.toFixed(2), z: +joueur.pos.z.toFixed(2), v: [+V.pos.x.toFixed(2), +V.pos.z.toFixed(2), +V.h.toFixed(2)], h: jeu.heureTxt, i: gestes.g ? gestes.g.i : -1, n: gestes.g ? gestes.g.etapes.length : 0 }); } }
     }
   },
   traversees: 0, traverseesVues: [], // (les premières images où il traverse un véhicule : pour comprendre un banc qui tombe)
