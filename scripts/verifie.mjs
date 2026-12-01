@@ -75,6 +75,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'contre', '900x600', 'contre']).then(r => ({ ...r, nom: 'le contre-braquage (rattraper sans balancier au clavier, une petite touche, la glisse tenue au stick, au doigt et au clavier)' })),
   lancer(['scripts/essai.mjs', 'poteaux', '390x844', 'poteaux']).then(r => ({ ...r, nom: 'les poteaux et les panneaux renversés, les services techniques qui les remettent, leur camionnette prise' })),
   lancer(['scripts/essai.mjs', 'sport', '900x600', 'sport']).then(r => ({ ...r, nom: 'la Vrille, cachée dans la grange du moulin (la trouver, la prendre, ses chiffres, ses glisses, la nuit)' })),
+  lancer(['scripts/essai.mjs', 'eglise', '900x600', 'eglise']).then(r => ({ ...r, nom: 'l\'église Saint-Vincent (fermée la nuit, entrer, l\'orgue, ceux qui y viennent, un cierge, un banc, la fermeture, ressortir ; rien ne gêne la place)' })),
   lancer(['scripts/essai.mjs', 'garees', '390x844', 'garees']).then(r => ({ ...r, nom: 'toutes les voitures se prennent (garées, figées dans le décor, des visiteurs, les camions)' })),
   lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
   lancer(['scripts/essai.mjs', 'chocs', '900x600', 'chocs']).then(r => ({ ...r, nom: 'les chocs entre véhicules (par l\'arrière, de côté, loin du centre, à la file, une voiture garée et une figée poussées, le car, les murs ; la voiture heurtée qui reprend sa route)' })),

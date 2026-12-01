@@ -125,6 +125,12 @@
 //             avec le mode WTF, la bâche qui s'envole, les vantaux, la bannière), la tête sous le toit, son moteur, sortir,
 //             descendre et remonter ; ses chiffres (0 à 100, pointe, freinage, adhérence, frein à main, glisse tenue, haute
 //             vitesse, un mur à pleine vitesse) ; ce qu'elle coûte ; laissée loin et reprise ; captures
+//   eglise    l'église Saint-Vincent (eglise.js, 02/12/2026) : vue de la place, du domaine, du sud, de jour, à l'heure dorée,
+//             la nuit (la façade éclairée) ; le réseau, les passants, les cyclistes, les enfants de l'école jamais dedans ;
+//             fermée la nuit ; entrer (l'extérieur retiré), l'organiste et l'orgue, la sacristine, ceux qui viennent dans la
+//             journée, la nef au clavier, « Allumer un cierge », « S'asseoir », « Se lever », la fermeture de 18 h 30,
+//             ressortir (tout revient) ; le coût dedans et dehors ; captures du dedans (la nef, le chœur, l'orgue, les voûtes,
+//             les vitraux, la crèche, la Vierge, la croisée)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.

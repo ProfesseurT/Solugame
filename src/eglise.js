@@ -963,7 +963,7 @@ function panneau(G, id, p0, p1, p2, p3) {
 // un panneau debout dans le plan F (u0..u1, y0..y1) à la profondeur d
 const panneauF = (G, id, F, u0, u1, y0, y1, d) => {
   // (tourné vers le dedans : la face avant regarde -N ; sinon on le retourne, l'image dans le bon sens)
-  if (-F.U[2] * -F.N[0] + F.U[0] * -F.N[2] < 0) [u0, u1] = [u1, u0];
+  if (Math.sign(u1 - u0) * (-F.U[2] * -F.N[0] + F.U[0] * -F.N[2]) < 0) [u0, u1] = [u1, u0];
   panneau(G, id, fp(F, u0, y0, d), fp(F, u1, y0, d), fp(F, u1, y1, d), fp(F, u0, y1, d));
 };
 
@@ -1435,10 +1435,10 @@ function dedans2(K, D) {
   /* -- la plaque aux morts (bras sud du transept, au mur ouest), son drapeau tricolore replié, la palme de bronze */
   {
     const u = ZC + 10.95, d = -0.92;
-    panneauF(PG, 'morts', FBO, u + 0.62, u - 0.62, Y0 + 1.6, Y0 + 2.55, d);
+    panneauF(PG, 'morts', FBO, u + 0.62, u - 0.62, Y0 + 1.6, Y0 + 2.55, d - 0.025);
     const p = fp(FBO, u, Y0 + 2.07, d + 0.02); I.push(B(0.04, 1.05, 1.36, '#d8d2c4', p[0], p[1], p[2]));
     for (const [k, c] of [[0, '#1f3b7a'], [1, BLANC], [2, '#b8202a']]) { const q = fp(FBO, u - 0.66, Y0 + 2.9 - k * 0.0, d - 0.04 - k * 0.0); I.push(B(0.03, 0.5, 0.08, c, q[0], q[1] - 0.3, q[2] + 0.08 * (k - 1))); }
-    const q = fp(FBO, u, Y0 + 1.45, d - 0.05); I.push(S(0.06, '#7a6a3a', q[0], q[1], q[2] + 0.2, 0.6, 1, 3, 0), S(0.06, '#7a6a3a', q[0], q[1], q[2] - 0.2, 0.6, 1, 3, 0));
+    const q = fp(FBO, u, Y0 + 1.42, d - 0.03); I.push(B(0.03, 0.04, 0.9, '#8a6a2a', q[0], q[1], q[2])); // (une baguette de bronze sous la plaque)
   }
 
   /* -- la crèche de Noël (bras sud du transept) : le rocher et la mousse, l'étable et son toit de chaume, la mangeoire vide
