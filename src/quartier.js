@@ -1206,6 +1206,32 @@ export function ouvertQ(minutes, genre) {
   if (jourSemaine(j) === 0) return genre === 'tabac' ? h >= 8 * 60 && h < 12 * 60 + 30 : h >= 9 * 60 && h < 12 * 60 + 30;
   return ouvert(minutes, genre);
 }
+/* ---------------------------------------------------------------- la chaussée au virage de l'embranchement
+   (x, z) est-il sur l'enrobé dessiné là où la rue s'embranche sur la route du château (sa chaussée, à 3 m de son axe ; la
+   bouche évasée ; le raccord, à Q.demi de son axe) ? Les mêmes mesures que le décor, plus haut (construireQuartier : la
+   rue) ; pour les bancs (carfluide : le car ne coupe pas l'herbe au virage). */
+export function surJonction(x, z) {
+  // la route du château (l'axe, un point par mètre près du noeud)
+  for (let i = IJ - 40; i <= IJ + 40; i++) { const dx = ROUTE.x[i] - x, dz = ROUTE.z[i] - z; if (dx * dx + dz * dz < 9) return true; }
+  // le raccord
+  const R = RACCORD, n = R.length;
+  for (let i = 0; i < n - 1; i++) {
+    const A = R[i], Bq = R[i + 1], ex = Bq[0] - A[0], ez = Bq[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * ex + (z - A[1]) * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.hypot(A[0] + ex * t - x, A[1] + ez * t - z) < Q.demi) return true;
+  }
+  // la bouche : du bord de la route du château, évasé de 4,5 m de part et d'autre, au premier profil de la rue hors d'elle
+  const a = ROUTE, tx0 = a.x[IJ + 4] - a.x[IJ - 4], tz0 = a.z[IJ + 4] - a.z[IJ - 4], l0 = Math.hypot(tx0, tz0), cx = tx0 / l0, cz = tz0 / l0;
+  const dCh = (px, pz) => Math.abs((px - Q.J[0]) * cz - (pz - Q.J[1]) * cx);
+  const prof = i => { const p = R[i], q = R[Math.min(n - 1, i + 1)], o = R[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1, nx = -tz / l * Q.demi, nz = tx / l * Q.demi; return [[p[0] + nx, p[1] + nz], [p[0] - nx, p[1] - nz]]; };
+  let i0 = 1; while (i0 < n - 1) { const [g, d] = prof(i0); if (dCh(g[0], g[1]) > 3.05 && dCh(d[0], d[1]) > 3.05) break; i0++; }
+  const [g, d] = prof(i0), ex = cz * 3.02, ez = -cx * 3.02, sg = Math.sign((g[0] - Q.J[0]) * cx + (g[1] - Q.J[1]) * cz) || 1;
+  const bord = k => [Q.J[0] + ex + cx * k, Q.J[1] + ez + cz * k], kg = (g[0] - Q.J[0]) * cx + (g[1] - Q.J[1]) * cz, kd = (d[0] - Q.J[0]) * cx + (d[1] - Q.J[1]) * cz;
+  const poly = [bord(kg + sg * 4.5), bord(kd - sg * 4.5), d, g];
+  let dedans = false;
+  for (let i = 0, j = 3; i < 4; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) dedans = !dedans; }
+  return dedans;
+}
+
 /* ---------------------------------------------------------------- le chemin du car de la ligne 12
    Un point par mètre (autocar.js : cheminLigne), en morceaux nommés, dans l'ordre :
    - departementaleAller : il arrive de l'est par la départementale, dans la voie z = 8,3 (vers l'ouest), du bout du monde
@@ -1224,10 +1250,17 @@ export function ouvertQ(minutes, genre) {
    Une boucle : à l'aller par le bourg, au retour par le tunnel (la girouette : « ZA DES COTEAUX » ; Teddy, 29/11/2026 :
    « tu vas rejoindre cette nouvelle route en passant par un tunnel pour arriver à la grande route au fond »).
    Le sol : celui des dalles sur la départementale et la route de la Garenne (relief.js : sol) ; ailleurs, le terrain sous
-   l'enrobé. */
-function cheminCar() {
+   l'enrobé.
+   Là où il peut doubler un véhicule laissé sur son chemin (double : la route du château, la rue, la route de la Garenne,
+   deux voies ; autocar.js : cheminLigne, DB, hors des virages, des carrefours, du quai, de la placette). */
+// (le virage de l'embranchement : FV, DV, les files serrées vers l'axe de la route du château et du raccord ; RV, le rayon ;
+// AV, AP, sur combien de mètres il s'en écarte avant et y revient après. Cherchés au banc : la caisse élargie de 15 cm reste
+// sur l'enrobé ; sur la route du château, il ne dépasse l'axe que de 0,8 m, une voiture du château qui descend le croise
+// sans s'arrêter, village.js ; lui, s'il la voit dans son couloir, l'attend)
+const VIRAGE_CAR = { FV: 0.5, DV: 0, RV: 8.5, AV: 30, AP: 14 };
+function cheminCar(VIR = VIRAGE_CAR) {
   const R = ROUTE, F = 1.6, D = [];
-  const surRoute = (i, sens) => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1, fx = (R.x[b] - R.x[a]) / l * sens, fz = (R.z[b] - R.z[a]) / l * sens; return [R.x[i] - fz * F, R.z[i] + fx * F]; };
+  const surRoute = (i, sens, f = F) => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1, fx = (R.x[b] - R.x[a]) / l * sens, fz = (R.z[b] - R.z[a]) / l * sens; return [R.x[i] - fz * f, R.z[i] + fx * f]; };
   const surRue = (i, d) => { const n = RACCORD.length, p = RACCORD[i], q = RACCORD[Math.min(n - 1, i + 1)], o = RACCORD[Math.max(0, i - 1)], tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1; return [p[0] - tz / l * d, p[1] + tx / l * d]; };
   const zE = Q.rz + 1.6, zQ = G.bord + 1.42, xE = G.entree, xO = G.sortie, x0 = R.x[0], xS = GARENNE.S.x - F;
   const yR = (x, z) => terrain(x, z) + (x > -126 ? 0.03 : 0.045), yD = (x, z) => sol(x, z);
@@ -1237,19 +1270,26 @@ function cheminCar() {
   D.push({ nom: 'departementaleAller', pts: aller, y: yD, v: vD, sens: -1 });
   // (le virage à droite : un quart de cercle de 7,5 m de rayon, serré, qui passe derrière le panneau de l'embranchement)
   const montee = [[x0 + 9.2, 8.3], [x0 + 5.6, 7.7], [x0 + 3.2, 5.9], [x0 + 1.9, 3.4], [x0 + 1.5, 0.2], [x0 + 1.55, -4]];
-  // (le virage à droite dans la rue : un arc de 9 m de rayon entre la file de la route du château et celle du raccord, qui
-  // finit là où il touche le raccord ; Teddy, 01/12/2026 : « moins de saccades » : les points posés de part et d'autre du
-  // coin tournaient à 2,2 m, d'un coup, au bord du talus)
+  // (le virage à droite dans la rue : un arc de RV mètres de rayon entre la file de la route du château et celle du raccord,
+  // qui finit là où il touche le raccord ; Teddy, 01/12/2026 : « moins de saccades » : les points posés de part et d'autre du
+  // coin tournaient à 2,2 m, d'un coup, au bord du talus. Pour que ses 12 m restent sur l'enrobé (JOURNAL, lot 43,
+  // « Reste » : il coupait l'herbe du coin, l'intérieur de la caisse rentrant d'un demi-mètre sous l'arc, plus sa
+  // demi-largeur), il prend le virage large, comme un chauffeur de car : serré vers l'axe de la route du château (FV au lieu
+  // de 1,6 m) sur les AV mètres d'avant, vers celui du raccord (DV) au bout de l'arc, et y revient en douceur sur AP mètres)
+  const { FV, DV, RV, AV, AP } = VIR, doux = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const dirRoute = i => { const a = Math.max(0, i - 2), b = Math.min(R.n - 1, i + 2), l = Math.hypot(R.x[b] - R.x[a], R.z[b] - R.z[a]) || 1; return [(R.x[b] - R.x[a]) / l, (R.z[b] - R.z[a]) / l]; };
   const dirRue = i => { const n = RACCORD.length, q = RACCORD[Math.min(n - 1, i + 1)], o = RACCORD[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [(q[0] - o[0]) / l, (q[1] - o[1]) / l]; };
   let vr = null;
-  for (let k = 2; k < RACCORD.length - 1; k++) { const Bk = surRue(k, 1.6), V = virage(surRoute(IJ - 6, 1), dirRoute(IJ - 6), Bk, dirRue(k), 9); const e = Math.hypot(V.E[0] - Bk[0], V.E[1] - Bk[1]); if (!vr || e < vr.e) vr = { e, k, V }; }
+  for (let k = 2; k < RACCORD.length - 1; k++) { const Bk = surRue(k, DV), V = virage(surRoute(IJ - 6, 1, FV), dirRoute(IJ - 6), Bk, dirRue(k), RV); const e = Math.hypot(V.E[0] - Bk[0], V.E[1] - Bk[1]); if (!vr || e < vr.e) vr = { e, k, V }; }
   const aR = dirRoute(IJ - 6);
-  for (let i = 14; i <= IJ; i += 4) { const p = surRoute(i, 1); if ((vr.V.S[0] - p[0]) * aR[0] + (vr.V.S[1] - p[1]) * aR[1] > 3) montee.push(p); }
-  D.push({ nom: 'routeMontee', pts: montee, y: yR, v: 9 });
-  const rueA = [...vr.V.pts]; for (let i = vr.k + 3; i < RACCORD.length; i += 3) rueA.push(surRue(i, 1.6));
+  for (let i = 14; i <= IJ; i += 2) {
+    const p0 = surRoute(i, 1), d = (vr.V.S[0] - p0[0]) * aR[0] + (vr.V.S[1] - p0[1]) * aR[1];
+    if (d > 3 && (i % 4 === 2 || d < AV + 4)) montee.push(surRoute(i, 1, F + (FV - F) * doux(1 - (d - 3) / AV)));
+  }
+  D.push({ nom: 'routeMontee', pts: montee, y: yR, v: 9, double: true });
+  const rueA = [...vr.V.pts]; for (let i = vr.k + 3; i < RACCORD.length; i += 3) rueA.push(surRue(i, DV + (1.6 - DV) * doux((i - vr.k - 2) / AP)));
   rueA.push([Q.xa + 6, zE], [xE - 14, zE]);
-  D.push({ nom: 'rueAller', pts: rueA, y: yR, v: 7.2 });
+  D.push({ nom: 'rueAller', pts: rueA, y: yR, v: 7.2, double: true });
   // (il s'arrête au quai B un peu après son milieu, la porte devant l'abri ; au départ, il déboîte (l'arrière passe un
   // instant au-dessus du bord du quai, haut de 20 cm, comme un vrai) : le car de la ligne 18 est garé au quai A, devant
   // lui ; il le dépasse à plus de 2 m, entre lui et l'îlot, et tourne court vers la sortie ; il en sort à gauche, vers l'est
@@ -1259,11 +1299,11 @@ function cheminCar() {
   // le retour : la rue vers l'est jusqu'à la placette, la route de la Garenne (derrière Solumatic, le tunnel), l'arrêt avant
   // la départementale (l'avant à 1 m de la ligne du cédez-le-passage), à gauche dans la voie z = 11,7, vers l'est
   const rueE = []; for (let x = cx + 12; x < Q.placette.x - 4; x += 12) rueE.push([x, zE]);
-  D.push({ nom: 'rueEst', pts: rueE, y: yR, v: 8 });
+  D.push({ nom: 'rueEst', pts: rueE, y: yR, v: 8, double: true });
   const gar = voieGarenne(1, F).filter((p, k) => k % 3 === 0 && p[0] > Q.placette.x - 4 && p[1] < -2.5);
   gar.push([xS, -1.2]);
   // (la placette : il n'y entre pas tant qu'un véhicule du joueur y fait demi-tour)
-  D.push({ nom: 'garenne', pts: gar, y: yD, v: 10, cede: true, zone: { x: Q.placette.x, z: Q.placette.z, r: Q.placette.r + 0.5 } });
+  D.push({ nom: 'garenne', pts: gar, y: yD, v: 10, cede: true, double: true, zone: { x: Q.placette.x, z: Q.placette.z, r: Q.placette.r + 0.5 } });
   // (le virage à gauche : il coupe la voie z = 8,3 et prend la voie z = 11,7, un quart de cercle de 9 m)
   const retour = [[xS, 1.8], [xS + 1.1, 7.0], [xS + 4.5, 10.5], [xS + 9, 11.7]];
   for (let x = xS + 18; x < 450; x += 15) retour.push([x, 11.7]);
@@ -1308,6 +1348,7 @@ export class Quartier {
     this.car18 = this.L.carA; // (le car garé de la ligne 18 : son décor, à voler en mode WTF)
     this.CTX = { minutes: 0, t: 0, obstacles: [], autres: [], voitures: c.voitures || [], cars: this.cars, cam: c.camera.position, son: c.son, pied: null, conduit: null };
     this.vuCar = (x, z, d) => this.vu(x, z, d); // (pour les cars : une fonction faite une fois)
+    this.surJonction = surJonction; this.cheminCar = cheminCar; // (les bancs : le car reste sur la chaussée au virage de l'embranchement)
   }
   // le car qui compte pour le quai : celui qui y est, sinon celui qui y va, sinon le premier qui roule
   get car() { return this.cars.find(k => k.etat === 'quai') || this.cars.find(k => k.etat === 'route') || this.cars.find(k => k.etat !== 'absent') || this.cars[0]; }

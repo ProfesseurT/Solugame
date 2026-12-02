@@ -22,11 +22,16 @@ import { ROUTE, CHATEAU, DEMI, sol } from './relief.js';
 import { VILLAGE } from './textes.js';
 import { hasard, angle, versAngle, borne } from './outils.js';
 import { lisse } from './outils.js';
+import { COUCHES } from './mobilier.js'; // (les poteaux couchés : elles s'arrêtent devant, les contournent s'il y a la place)
 
 const LIBRE = { resoudre: () => false, rangs: () => false }; // le serveur suit l'allée de sa terrasse
 const RANGE = 3.0; // m : de combien une voiture se range sur le bas-côté, au stop d'en bas
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const PORTE_PLATEAU = [0, 1.0, 0.34]; // le plateau du serveur, devant lui (repère du personnage, en mètres)
+// un poteau couché devant une voiture (VoitureTour : poteaux) : l'écart jusqu'à lui dans son couloir, le décalage vers la
+// gauche qu'il faudrait pour passer, s'il en reste à passer
+const PO = { libre: 1e9, besoin: 0, reste: false, devant: 1e9 };
+const DEC_MAX = 3.2; // m : pour contourner, elle se décale jusque sur l'autre file (3,1 m plus à gauche), pas au-delà
 
 /* ---------------------------------------------------------------- le chemin des voitures
    De la départementale au château par la file de droite, le tour par la file extérieure, la descente par l'autre file ;
@@ -77,12 +82,15 @@ class VoitureTour {
     // les chocs entre véhicules (chocs.js) : son corps ; lâchée par un choc, ou qui rejoint sa route, chocs.js la mène (x, z,
     // h, sa vitesse le long de son cap vc) ; rigide : vehicules.js (heurter) la laisse à chocs.js
     this.corps = null; this.rigide = true; this.vc = 0; this.tCl = 0;
+    // un poteau couché devant elle (mobilier.js) : elle le contourne par la gauche, décalée de dec (decBut : où elle va,
+    // decV : sa vitesse de côté) ; tPoteau : depuis quand elle attend derrière
+    this.dec = 0; this.decV = 0; this.decBut = 0; this.tPoteau = 0;
     this.poser();
   }
   // de retour sur son chemin après un choc (chocs.js) : au point s (elle l'a rejoint, dans son sens), à la vitesse v
-  rattacher(s, v) { this.s = s; this.v = Math.max(0, v); this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.arret = 0; this.klaxon = false; this.poser(); }
+  rattacher(s, v) { this.s = s; this.v = Math.max(0, v); this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.arret = 0; this.klaxon = false; this.dec = this.decV = this.decBut = 0; this.poser(); }
   // trop loin de sa route, retournée ou coincée, hors de la vue (chocs.js) : elle repart d'en bas, comme quand elle remonte
-  revenir() { this.s = 0; this.v = 0; this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.poser(); }
+  revenir() { this.s = 0; this.v = 0; this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.dec = this.decV = this.decBut = 0; this.poser(); }
   // un véhicule (ou le personnage) la touche : elle s'arrête, feux de détresse
   cogner(qui, nx, nz, force) { this.v *= 0.3; this.a = 0; this.detresse = Math.max(this.detresse, (force ?? 0.5) > 0.6 ? 4 : 1); }
   poser() {
@@ -94,6 +102,8 @@ class VoitureTour {
     // du joueur descend du château, pilote.js)
     let lacet = 0;
     if (this.range > 0) { const k = lisse(this.range) * RANGE; this.x -= this.az * k; this.z += this.ax * k; this.y = sol(this.x, this.z); lacet = -0.32 * Math.sin(Math.PI * this.range); }
+    // (décalée vers la gauche pour contourner un poteau couché ; tournée vers où elle va)
+    if (this.dec > 1e-3) { this.x += this.az * this.dec; this.z -= this.ax * this.dec; this.y = sol(this.x, this.z); lacet += Math.atan2(this.decV, Math.max(2, this.v)); }
     this.mesh.position.set(this.x, this.y, this.z);
     this.mesh.rotation.set(-Math.atan2(C.Y[b] - C.Y[a], l), this.h + lacet, 0);
   }
@@ -106,6 +116,35 @@ class VoitureTour {
       if (lo > 0 && lo < 18 && Math.abs(la) < 1.9) libre = Math.min(libre, lo - (o.veh || o.C ? 6 : 3.2));
     }
     return libre;
+  }
+  // Les poteaux couchés devant elle (25 m ; leurs points tous les 50 cm, vus de sa file : lo devant, la à gauche) : PO.libre,
+  // l'écart jusqu'au premier dans son couloir (elle, décalée de dec : sa demi-largeur, la sienne, 20 cm) ; PO.besoin, de
+  // combien se décaler à gauche pour que sa droite passe ; PO.devant, le plus proche de ce qui reste à passer ; PO.reste
+  poteaux() {
+    PO.libre = 1e9; PO.besoin = 0; PO.reste = false; PO.devant = 1e9;
+    const bx = this.x - this.az * this.dec, bz = this.z + this.ax * this.dec; // (sa place dans sa file)
+    for (let k = 0; k < COUCHES.length; k++) {
+      const o = COUCHES[k];
+      if ((o.x - bx) ** 2 + (o.z - bz) ** 2 > 1225) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 0.5)), lim = 0.95 + o.r + 0.2;
+      for (let q = 0; q <= n; q++) {
+        const ex = o.x0 + (o.x1 - o.x0) * q / n - bx, ez = o.z0 + (o.z1 - o.z0) * q / n - bz, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
+        if (lo < -3.5 || lo > 25 || la < -lim) continue; // (derrière elle, ou à sa droite, hors de sa file)
+        PO.reste = true; PO.besoin = Math.max(PO.besoin, la + lim); PO.devant = Math.min(PO.devant, lo);
+        if (lo > 0 && Math.abs(la - this.dec) < lim) PO.libre = Math.min(PO.libre, lo - 4.5);
+      }
+    }
+    return PO;
+  }
+  // la voie de gauche, décalée de d, libre devant elle (40 m) ? (les véhicules, l'autre voiture, le car ; le joueur)
+  enFace(d, obstacles, autres) {
+    for (const L of [obstacles, autres]) for (let k = 0; k < L.length; k++) {
+      const o = L[k];
+      if (!o || o === this || o.x === undefined || o.x > 1e5) continue;
+      const ex = o.x - this.x, ez = o.z - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax + this.dec;
+      if (lo > -6 && lo < 40 + (o.demiCar || 0) && Math.abs(la - d) < 2.2 + (o.demiCar ? 0.4 : 0)) return false;
+    }
+    return true;
   }
   // renvoie vrai quand elle klaxonne
   update(dt, obstacles, gens, autres) {
@@ -131,6 +170,20 @@ class VoitureTour {
     }
     const C = this.C, i = Math.min(C.n - 1, Math.floor(this.s));
     let libre = this.ecart(autres, this.ecart(gens, this.ecart(obstacles, 1e9)));
+    // un poteau couché (mobilier.js) : elle s'arrête devant ; arrêtée là depuis 1,5 s, s'il reste la place de passer à gauche
+    // sans quitter la route, et que rien n'arrive en face, elle le contourne, au pas, puis revient dans sa file ; quelqu'un
+    // arrive en face avant qu'elle soit à sa hauteur : elle se rabat derrière lui et attend
+    if (COUCHES.length || this.dec > 0 || this.decBut > 0) {
+      this.poteaux();
+      libre = Math.min(libre, PO.libre);
+      if (this.decBut === 0) {
+        this.tPoteau = PO.libre < 6 && this.v < 0.3 ? this.tPoteau + dt : Math.min(0, this.tPoteau + dt);
+        if (this.tPoteau > 1.5 && PO.besoin > 0 && PO.besoin <= DEC_MAX && this.enFace(Math.max(PO.besoin, 1.2), obstacles, autres)) this.decBut = Math.max(PO.besoin, 1.2);
+      } else if (!PO.reste) this.decBut = 0;
+      else if (PO.devant > 4 && !this.enFace(this.decBut, obstacles, autres)) { this.decBut = 0; this.tPoteau = -4; }
+      this.decV = borne((this.decBut - this.dec) * 1.4, -1.1, 1.1); this.dec = Math.max(0, this.dec + this.decV * dt);
+      if (this.dec < 1e-3 && this.decBut === 0) { this.dec = 0; this.decV = 0; }
+    }
     // le stop, en bas ; une autre déjà rangée au stop : on se range 7 m avant elle
     let stop = C.L;
     for (let k = 0; k < autres.length; k++) { const o = autres[k]; if (o !== this && o.C && o.range > 0.2 && o.s > this.s) stop = Math.min(stop, o.s - 7); }
@@ -140,6 +193,7 @@ class VoitureTour {
     for (let k = 4; k <= 28; k += 4) { const j = Math.min(C.n - 1, i + k); cible = Math.min(cible, Math.sqrt(C.V[j] * C.V[j] + 5 * k)); }
     const marge = Math.max(0, libre);
     cible = Math.min(cible, marge / 1.2, Math.sqrt(5 * marge));
+    if (Math.abs(this.decBut - this.dec) > 0.3) cible = Math.min(cible, 1.5); // (elle déboîte, ou se rabat, au pas)
     if (this.detresse > 0) { this.detresse -= dt; cible = 0; }
     let aV = borne((cible - this.v) * 2, -7, 2.2);
     if (libre < 0.6) aV = -9;

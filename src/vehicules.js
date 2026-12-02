@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
 import { sol as solEn, chaussee, autreEtage } from './relief.js';
 import { solQuartier } from './quartier.js';
+import { COUCHES } from './mobilier.js'; // (les poteaux couchés : les voitures de la départementale s'arrêtent devant)
 
 /* ---------------------------------------------------------------- nature du sol
    D'après les surfaces dessinées dans monde.js (routes, place, cour, parcelles) : à reprendre
@@ -701,6 +702,23 @@ function cercles(o) {
   for (let k = 0; k < 2; k++) { const c = CER[k], off = p.d.off[k]; c[0] = o.x + sx * off; c[1] = o.z + cz * off; c[2] = p.d.r; c[3] = p.d.r; }
   return 2;
 }
+// un véhicule du joueur de travers sur la chaussée de la départementale (plus de 37 degrés de son axe, son milieu sur la
+// chaussée), tourné vers la voie z : il manœuvre, un demi-tour en trois temps qui va y entrer (pilote.js) ; arrêté au bord
+// d'un chemin, il attend pour s'engager et n'y est pas ; qui sort de la route de l'autre côté, un tracteur qui tourne vers
+// l'imprimerie, n'en a pas besoin
+const enManoeuvre = (o, z) => !!o.veh && o.veh !== o && Math.abs(o.z - 10) < 3.5 && Math.abs(Math.sin(o.veh.h)) < 0.8 && (z - o.z) * Math.cos(o.veh.h) > 0;
+// Un poteau couché (mobilier.js : COUCHES) dans la voie z ? Le morceau qui y est (à moins de la demi-largeur d'une voiture,
+// plus 25 cm, plus sa demi-largeur à lui) : VOIE.x0, VOIE.x1, de l'ouest à l'est, élargi de sa demi-largeur
+const VOIE = { x0: 0, x1: 0 };
+function dansVoie(o, z) {
+  const lim = 1.11 + o.r, za = o.z0 - z, zb = o.z1 - z;
+  if ((za > lim && zb > lim) || (za < -lim && zb < -lim)) return false;
+  let ta = 0, tb = 1;
+  if (Math.abs(zb - za) > 1e-6) { let t0 = (-lim - za) / (zb - za), t1 = (lim - za) / (zb - za); if (t0 > t1) { const e = t0; t0 = t1; t1 = e; } ta = Math.max(0, t0); tb = Math.min(1, t1); if (ta > tb) return false; }
+  const xa = o.x0 + (o.x1 - o.x0) * ta, xb = o.x0 + (o.x1 - o.x0) * tb;
+  VOIE.x0 = Math.min(xa, xb) - o.r; VOIE.x1 = Math.max(xa, xb) + o.r;
+  return true;
+}
 // Les voitures de la départementale font le tour du monde : passé x = BOUT_D, elles reviennent de l'autre bout (440 m : le
 // carrefour de la route de la Garenne, en x = 316, n'en voit ni disparaître ni apparaître sous son nez ; tunnel.js)
 export const BOUT_D = 440;
@@ -739,16 +757,29 @@ export class Voiture {
   // départementale, dans sa file (comme quand elle fait le tour du monde)
   revenir() { this.x = -BOUT_D * this.sens; this.z = this.zVoie; this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
   // devant moi, dans la voie z : écart libre (m) jusqu'au plus proche obstacle ou voiture
+  // (un véhicule du joueur de travers sur la chaussée, qui manœuvre, un demi-tour : on le voit de plus loin sur le côté, et
+  // l'on s'arrête plus loin, enManoeuvre ; sinon, quand il sortait un instant de notre voie, on avançait, et il n'avait plus
+  // la place de finir : devant le labo, le van ne pouvait plus ni avancer ni reculer, JOURNAL, lot 46)
   ecart(obstacles, voitures, z) {
     let libre = 1e9, obst = null;
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
       if (Math.abs(o.z - z) > LOIN_VOIE) continue; // (garé loin de la route : aucun de ses cercles n'y touche)
-      const n = cercles(o);
+      // (déjà à sa hauteur, dx négatif : seulement s'il touche vraiment sa caisse, 0,86 m, plus 10 cm ; un cycliste arrêté à
+      // côté d'elle, à 1,5 m, la retenait, et lui attendait qu'elle passe : devant le labo, au milieu du van garé, JOURNAL,
+      // lot 46)
+      const n = cercles(o), large = enManoeuvre(o, z) ? 1.8 : 0;
       for (let k = 0; k < n; k++) {
         const c = CER[k], dx = (c[0] - this.x) * this.sens - LONG / 2 - c[3];
-        if (dx > -5 && dx < libre && Math.abs(c[1] - z) < 1.11 + c[2]) { libre = dx; obst = o; }
+        if (dx > -5 && dx < libre && Math.abs(c[1] - z) < (dx > 0 ? 1.11 : 0.96) + c[2] + large) { libre = dx; obst = o; }
       }
+    }
+    // les poteaux couchés (mobilier.js) : le morceau qui est dans la voie, son bout le plus proche
+    for (let i = 0; i < COUCHES.length; i++) {
+      const o = COUCHES[i];
+      if (!dansVoie(o, z)) continue;
+      const dx = ((this.sens > 0 ? VOIE.x0 : VOIE.x1) - this.x) * this.sens - LONG / 2;
+      if (dx > -LONG && dx < libre) { libre = dx; obst = o; }
     }
     for (let i = 0; i < voitures.length; i++) {
       const o = voitures[i];
@@ -764,11 +795,20 @@ export class Voiture {
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
       if (Math.abs(o.z - this.zAutre) > LOIN_VOIE) continue;
+      // (le car de la ligne 12 dans cette voie, de loin aussi : devant le labo, une voiture doublait le van garé et se
+      // retrouvait nez à nez avec lui, chacun attendant l'autre, JOURNAL, lot 46)
+      if (o.demiCar && Math.abs(o.z - this.zAutre) < 2.4) { const dx = (o.x - this.x) * this.sens; if (dx > -12 && dx < portee) return false; }
       const n = cercles(o);
       for (let k = 0; k < n; k++) {
         const c = CER[k], dx = (c[0] - this.x) * this.sens;
         if (dx > -6 && dx < 40 && Math.abs(c[1] - this.zAutre) < 1.11 + c[2]) return false;
       }
+    }
+    // (un poteau couché en travers des deux voies : on attend)
+    for (let i = 0; i < COUCHES.length; i++) {
+      if (!dansVoie(COUCHES[i], this.zAutre)) continue;
+      const a = (VOIE.x0 - this.x) * this.sens, b = (VOIE.x1 - this.x) * this.sens;
+      if (Math.max(a, b) > -6 && Math.min(a, b) < 40) return false;
     }
     for (let i = 0; i < voitures.length; i++) {
       const o = voitures[i];
@@ -817,8 +857,9 @@ export class Voiture {
     const libre = this.ecart(obstacles, voitures, this.dep === 2 ? this.zPasse : this.z);
     // vitesse voulue : garder 1,2 s d'écart et pouvoir s'arrêter à 2 m en freinant à 2,5 m/s² ;
     // accélération et freinage progressifs (à-coups bornés)
-    // devant le tracteur ou le van, on s'arrête plus loin : il doit pouvoir manœuvrer (demi-tour en trois temps)
-    const marge = Math.max(0, libre - (this.obst && this.obst.veh ? 6 : 2));
+    // devant le tracteur ou le van, on s'arrête plus loin : il doit pouvoir manœuvrer (demi-tour en trois temps ; plus loin
+    // encore s'il est déjà de travers) ; devant un poteau couché, la place de déboîter pour le contourner
+    const o = this.obst, marge = Math.max(0, libre - (o && o.veh ? (enManoeuvre(o, this.z) ? 8 : 6) : o && o.couche ? 4 : 2));
     let cible = Math.min(this.vmax, marge / 1.2, Math.sqrt(5 * marge));
     if (this.detresse > 0) cible = 0; // arrêtée le temps de reprendre ses esprits
     if (this.dep === 2 && !this.passe && Math.abs(this.z - this.zVoie) < 2.2) cible = Math.min(cible, 1.5); // déboîte au pas
@@ -839,7 +880,8 @@ export class Voiture {
     // doubler ce qui bloque la route (le tracteur arrêté, le personnage), si la voie d'en face est libre
     // (un véhicule du joueur qui manœuvre, un demi-tour : on ne le double qu'une fois resté immobile un moment)
     this.immobile = this.obst && this.obst.veh && Math.abs(this.obst.veh.v) > 0.3 ? 0 : this.immobile + dt;
-    if (this.dep === 0 && this.obst && this.arret > 2 && this.immobile > 2.5 && this.voieLibre(obstacles, voitures)) { this.dep = 1; this.tDep = 0; this.xPasse = this.obst.x; this.passe = null; this.zPasse = this.zAutre; }
+    // (un poteau couché : on le double jusqu'à son bout le plus loin)
+    if (this.dep === 0 && this.obst && this.arret > 2 && this.immobile > 2.5 && this.voieLibre(obstacles, voitures)) { this.dep = 1; this.tDep = 0; this.xPasse = this.obst.couche ? (this.sens > 0 ? Math.max(this.obst.x0, this.obst.x1) : Math.min(this.obst.x0, this.obst.x1)) + this.sens * this.obst.r : this.obst.x; this.passe = null; this.zPasse = this.zAutre; }
     // derrière un cycliste (velos.js) : on le suit à sa vitesse, puis, rien n'arrivant en face (de loin : doubler un vélo
     // prend du temps), on le double à cheval sur la ligne du milieu (1,5 m entre lui et nous). Si quelqu'un arrive en face
     // quand on est encore derrière lui, on se rabat derrière ; à sa hauteur, on finit ; devant lui, on se rabat devant.
@@ -851,6 +893,14 @@ export class Voiture {
       const av = (this.x - this.passe.x) * this.sens;
       if (av < -3.2) { this.dep = 3; this.tDep = 0; this.passe = null; this.suivi = -4; }
       else if (av > 4.6) { this.dep = 3; this.tDep = 0; this.passe = null; }
+    }
+    // (un véhicule arrêté qu'on double, ou un poteau couché, passe nul : quelque chose arrive en face dans la voie où l'on
+    // double, à moins de 60 m ; encore derrière lui, on se rabat derrière ; déjà passé, notre milieu 5 m au-delà du sien, on
+    // se rabat devant, si sa voie est libre devant nous ; entre les deux, on finit, celui d'en face s'arrête pour nous.
+    // Devant le labo, la voiture qui doublait le van garé s'arrêtait à 3 m de finir, nez à nez avec le car)
+    if (!this.passe && this.dep === 2 && !this.voieLibre(obstacles, voitures, 60)) {
+      const av = (this.x - this.xPasse) * this.sens;
+      if (av < -2 || (av > 5 && this.ecart(obstacles, voitures, this.zVoie) > 1)) { this.dep = 3; this.tDep = 0; }
     }
     if (this.dep) this.tDep += dt;
     if (this.dep === 1 && this.tDep > 1.1) this.dep = 2;
