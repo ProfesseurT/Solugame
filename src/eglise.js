@@ -919,8 +919,9 @@ function pilier(I, x, z, r, cap, grand = false) {
 function fut(I, x, z, y0, y1, r = 0.14) { I.push(C(r, r, y1 - y0, 8, TU, x, (y0 + y1) / 2, z), C(r + 0.12, r, 0.22, 8, TU, x, y1 - 0.11, z), B(2 * r + 0.3, 0.08, 2 * r + 0.3, TU2, x, y1 + 0.03, z)); }
 
 /* ------------------------------------------------------------------ l'atlas du dedans
-   Une seule texture peinte en code (texturePeinte : le canevas rendu une fois envoyé) : les vitraux (leurs cases), le
-   chemin de croix, la plaque aux morts, les ex-voto, deux dalles funéraires, le tableau des cantiques, le ciel de la crèche.
+   Un atlas peint en code (texturePeinte : le canevas rendu une fois envoyé ; les plombs des vitraux à part, texturesDedans) :
+   les vitraux (leurs cases), le chemin de croix, la plaque aux morts, les ex-voto, deux dalles funéraires, le tableau des
+   cantiques, le ciel de la crèche.
    Les cases rangées « en ligne d'horizon », comme l'atlas des enseignes (monde.js). */
 const CASES = [
   ...['vincent', 'cana', 'vendanges', 'martin', 'clair', 'annonciation', 'nativite', 'anne', 'hilaire', 'felix', 'bapteme'].map(id => [id, 144, 448]),
@@ -981,7 +982,7 @@ const XTRIB = 128.8; // le devant de la tribune
 const YTRIB = 5.6;   // son plancher
 const XORGUE = TX0 + TEP + 3.75; // la console de l'orgue (l'organiste lui tourne le dos à la nef)
 function dedans(K) {
-  const at = new Atelier(), I = [], PG = [], murs = [], boites = [], R = hasard(1874);
+  const at = new Atelier(), I = [], PG = [], murs = [], boites = [], R = hasard(1874), doux = new Doux();
   const L = (x0, z0, x1, z1, camera = false) => { boites.push([x0, z0, x1, z1]); if (camera) murs.push([x0, z0, x1, z1]); };
   const fines = (u0, u1, pas = 0.15) => { const P = []; for (let u = u0; u <= u1 + 1e-6; u += pas) P.push(+u.toFixed(4)); return P; };
   const dalleS = (x0, z0, x1, z1, y) => dalle([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y);
@@ -995,16 +996,16 @@ function dedans(K) {
   sol(XT0 + 0.45, ZC - VB0, XT1 - 0.45, ZC - VA0, Y0); sol(XT0 + 0.45, ZC + VA0, XT1 - 0.45, ZC + VB0, Y0);
   sol(XT1, ZC - VA0, XCH + 0.1, ZC - VN, Y0); sol(XT1, ZC + VN, XCH + 0.1, ZC + VA0, Y0);
   // l'estrade de la croisée (l'autel face au peuple, l'ambon) : un degré tout autour
-  { const x0 = 153.6, x1 = 159.8, w = 3.6; sol(x0 - 0.35, ZC - w - 0.35, x1 + 0.35, ZC + w + 0.35, Y0 + 0.15, '#e2dccd'); sol(x0, ZC - w, x1, ZC + w, NIV.croisee, '#e2dccd'); }
+  { const x0 = 153.6, x1 = 159.8, w = 3.6; sol(x0 - 0.35, ZC - w - 0.35, x1 + 0.35, ZC + w + 0.35, Y0 + 0.15, '#e2dccd'); sol(x0, ZC - w, x1, ZC + w, NIV.croisee, '#e2dccd'); doux.rect(x0 - 0.35, ZC - w - 0.35, x1 + 0.35, ZC + w + 0.35, Y0, 0.3, 0.35); doux.rect(x0, ZC - w, x1, ZC + w, Y0 + 0.15, 0.24, 0.25); }
   // les trois degrés du chœur, son damier de marbre noir et blanc, puis les deux degrés du sanctuaire
-  for (let k = 0; k < 3; k++) sol(XT1 - 0.9 + k * 0.3, ZC - VNI, XT1 + 0.3, ZC + VNI, Y0 + 0.15 * (k + 1), '#e2dccd');
+  for (let k = 0; k < 3; k++) { sol(XT1 - 0.9 + k * 0.3, ZC - VNI, XT1 + 0.3, ZC + VNI, Y0 + 0.15 * (k + 1), '#e2dccd'); doux.rect(XT1 - 0.9 + k * 0.3, ZC - VNI, XT1 + 0.3, ZC + VNI, Y0 + 0.15 * k, 0.24, 0.24); }
   for (let x = XT1 + 0.3; x < XCH - 0.6 - 1e-6; x += 0.5) for (let z = ZC - VNI; z < ZC + VNI - 1e-6; z += 0.5) {
     const n = Math.round((x - XT1) / 0.5) + Math.round((z - ZC) / 0.5), z1 = Math.min(z + 0.5, ZC + VNI);
     I.push(B(0.5, 0.05, z1 - z, n % 2 ? '#2f3034' : '#e2dccd', x + 0.25, NIV.choeur - 0.025, (z + z1) / 2));
   }
   dalleS(XT1 + 0.3, ZC - VNI, XCH - 0.6, ZC + VNI, NIV.choeur);
   I.push(B(XCH - XT1 - 0.9, NIV.choeur - Y0 + 0.03, 2 * VNI + 0.02, '#e2dccd', (XT1 + 0.3 + XCH - 0.6) / 2, (NIV.choeur + Y0) / 2 - 0.04, ZC)); // (le bloc du chœur, sous le damier)
-  for (let k = 0; k < 2; k++) sol(XCH - 0.6 + k * 0.3, ZC - VNI, XCH + 0.1, ZC + VNI, NIV.choeur + 0.15 * (k + 1), '#e2dccd');
+  for (let k = 0; k < 2; k++) { sol(XCH - 0.6 + k * 0.3, ZC - VNI, XCH + 0.1, ZC + VNI, NIV.choeur + 0.15 * (k + 1), '#e2dccd'); doux.rect(XCH - 0.6 + k * 0.3, ZC - VNI, XCH + 0.1, ZC + VNI, NIV.choeur + 0.15 * k, 0.24, 0.24); }
   // le sanctuaire : le sol du chevet (un éventail de dalles), la bordure de marbre rouge
   {
     const P = [[XCH, ZC - 4.55], ...COINS.slice(1, 5).map(([x, z]) => [XCH + (x - XCH) * 0.905, ZC + (z - ZC) * 0.905]), [XCH, ZC + 4.55]];
@@ -1013,7 +1014,7 @@ function dedans(K) {
       dalle([[XCH + 0.1, ZC], [P[i - 1][0], P[i - 1][1]], [P[i][0], P[i][1]], [P[i][0], P[i][1]]], NIV.sanctuaire);
     }
     I.push(B(0.3, 0.04, 2 * VNI, COUL.marbreR, XCH + 0.25, NIV.sanctuaire + 0.005, ZC));
-    sol(XAUTEL - 1.0, ZC - 2.1, XAUTEL + 1.1, ZC + 2.1, NIV.predelle, '#e2dccd');
+    sol(XAUTEL - 1.0, ZC - 2.1, XAUTEL + 1.1, ZC + 2.1, NIV.predelle, '#e2dccd'); doux.rect(XAUTEL - 1.0, ZC - 2.1, XAUTEL + 1.1, ZC + 2.1, NIV.sanctuaire, 0.28, 0.3);
   }
   // le sol des absidioles (un demi-octogone)
   for (const A of ABS) for (let i = 1; i < A.P.length; i++) {
@@ -1154,15 +1155,15 @@ function dedans(K) {
   }
 
   /* -- les piliers : la nef (cantonnés), la croisée (huit colonnettes), les répondants contre la tour et le chevet */
-  for (const x of [131.5, 136.5, 141.5, 146.5]) for (const s of [-1, 1]) { pilier(I, x, ZC + s * VN, 0.55, CAP); L(x - 0.85, ZC + s * VN - 0.85, x + 0.85, ZC + s * VN + 0.85, true); }
+  for (const x of [131.5, 136.5, 141.5, 146.5]) for (const s of [-1, 1]) { pilier(I, x, ZC + s * VN, 0.55, CAP); L(x - 0.85, ZC + s * VN - 0.85, x + 0.85, ZC + s * VN + 0.85, true); doux.rond(x, ZC + s * VN, 0.95, Y0, 0.56, 0.5); }
   // (à l'entrée du chevet, une pile engagée de chaque côté, sous la retombée des arcades du chœur)
-  for (const s of [-1, 1]) { pilier(I, XCH - 0.1, ZC + s * VN, 0.5, CAP); L(XCH - 0.85, ZC + s * VN - 0.8, XCH + 0.6, ZC + s * VN + 0.8, true); }
+  for (const s of [-1, 1]) { pilier(I, XCH - 0.1, ZC + s * VN, 0.5, CAP); L(XCH - 0.85, ZC + s * VN - 0.8, XCH + 0.6, ZC + s * VN + 0.8, true); doux.rond(XCH - 0.1, ZC + s * VN, 0.9, Y0, 0.54, 0.5); }
   for (const x of [XT0, XT1]) for (const s of [-1, 1]) {
-    pilier(I, x, ZC + s * VN, 0.72, CAP, true); L(x - 1.05, ZC + s * VN - 1.05, x + 1.05, ZC + s * VN + 1.05, true);
+    pilier(I, x, ZC + s * VN, 0.72, CAP, true); L(x - 1.05, ZC + s * VN - 1.05, x + 1.05, ZC + s * VN + 1.05, true); doux.rond(x, ZC + s * VN, 1.12, Y0, 0.58, 0.55);
     for (const [dx, dz] of [[-0.62, -0.62 * s], [0.62, -0.62 * s], [-0.62, 0.62 * s], [0.62, 0.62 * s]]) fut(I, x + dx, ZC + s * VN + dz, CAP, VN0, 0.13);
     fut(I, x, ZC + s * (VN - 0.95), CAP, VN0, 0.2);
   }
-  for (const s of [-1, 1]) { const z = ZC + s * VN; I.push(C(0.4, 0.4, CAP - Y0, 12, TU, TX1 + 0.15, (CAP + Y0) / 2, z)); L(TX1, z - 0.55, TX1 + 0.6, z + 0.55, true); }
+  for (const s of [-1, 1]) { const z = ZC + s * VN; I.push(C(0.4, 0.4, CAP - Y0, 12, TU, TX1 + 0.15, (CAP + Y0) / 2, z)); L(TX1, z - 0.55, TX1 + 0.6, z + 0.55, true); doux.rond(TX1 + 0.15, z, 0.4, Y0, 0.4, 0.5); }
 
   /* -- la tribune au revers de la façade : son plancher, ses trois arcs, sa balustrade ajourée ; le grand orgue (le buffet de
      chêne, ses trois tourelles et ses plates-faces de tuyaux d'étain, leurs claires-voies dorées), le positif de dos sur la
@@ -1206,8 +1207,24 @@ function dedans(K) {
     I.push(B(0.6, 1.5, 1.7, CH, XTRIB - 0.3, y0 + 1.15 + 0.4, ZC), B(0.66, 0.12, 1.8, CH2, XTRIB - 0.3, y0 + 2.36, ZC));
     for (let i = 0; i < 9; i++) { const zp = ZC - 0.7 + i * 0.175, lp = 0.6 + 0.35 * (1 - Math.abs(i - 4) / 4); I.push(C(0.05, 0.05, lp, 8, '#a3aab2', XTRIB + 0.02, y0 + 1.45 + lp / 2, zp)); }
     // les bénitiers, sous la tribune : une coquille de pierre sur un fût
-    for (const s of [-1, 1]) { const z = ZC + s * 2.0, x = 127.6; I.push(C(0.1, 0.13, 0.85, 8, TU, x, Y0 + 0.43, z), C(0.36, 0.18, 0.2, 12, TU, x, Y0 + 0.95, z), C(0.3, 0.3, 0.02, 12, '#8fa6b0', x, Y0 + 1.04, z)); L(x - 0.38, z - 0.38, x + 0.38, z + 0.38); }
+    for (const s of [-1, 1]) { const z = ZC + s * 2.0, x = 127.6; I.push(C(0.1, 0.13, 0.85, 8, TU, x, Y0 + 0.43, z), C(0.36, 0.18, 0.2, 12, TU, x, Y0 + 0.95, z), C(0.3, 0.3, 0.02, 12, '#8fa6b0', x, Y0 + 1.04, z)); L(x - 0.38, z - 0.38, x + 0.38, z + 0.38); doux.rond(x, z, 0.13, Y0, 0.36, 0.32); }
   }
+  // les ombres douces au pied des murs, sous la tribune, au pied de ses piles, sous l'orgue
+  for (const s of [-1, 1]) {
+    const zm = ZC + s * VA0;
+    doux.mur(XF + 0.45, zm, XT0 + 0.45, zm, 0, -s, Y0); doux.mur(XT1 - 0.45, zm, XCH + 0.1, zm, 0, -s, Y0);
+    doux.mur(XF + 0.45, ZC + s * TD, XF + 0.45, zm, 1, 0, Y0);
+    doux.mur(XF + 0.45, ZC + s * TD, TX1, ZC + s * TD, 0, s, Y0);
+    doux.mur(TX0 + TEP, ZC + s * 3.35, TX1, ZC + s * 3.35, 0, -s, Y0);
+    doux.mur(XT0 + 0.45, ZC + s * VB0, XT1 - 0.45, ZC + s * VB0, 0, -s, Y0);
+    doux.mur(XT0 + 0.45, ZC + s * VA0, XT0 + 0.45, ZC + s * VB0, 1, 0, Y0); doux.mur(XT1 - 0.45, ZC + s * VA0, XT1 - 0.45, ZC + s * VB0, -1, 0, Y0);
+  }
+  doux.mur(TX0 + TEP, ZC - 3.35, TX0 + TEP, ZC - 1.4, 1, 0, Y0); doux.mur(TX0 + TEP, ZC + 1.4, TX0 + TEP, ZC + 3.35, 1, 0, Y0);
+  for (const Pn of PANS) { const off = (Pn.L - Pn.Li) / 2, a = fp(Pn.F, off, 0, -0.9), b = fp(Pn.F, Pn.L - off, 0, -0.9); doux.mur(a[0], a[2], b[0], b[2], -Pn.F.N[0], -Pn.F.N[2], NIV.sanctuaire); }
+  for (const P of PANS_ABS) { const a = fp(P.F, 0, 0, -0.7), b = fp(P.F, P.L, 0, -0.7); doux.mur(a[0], a[2], b[0], b[2], -P.F.N[0], -P.F.N[2], Y0); }
+  doux.rect(TX0 + TEP, ZC - VNI, XTRIB, ZC + VNI, Y0, 0.16, 1.2);
+  for (const [z0, z1] of [[ZC - VNI, ZC - 4.42], [ZC - 1.78, ZC - 1.32], [ZC + 1.32, ZC + 1.78], [ZC + 4.42, ZC + VNI]]) doux.rect(XTRIB - 0.45, z0, XTRIB, z1, Y0, 0.4, 0.4);
+  doux.rect(TX0 + TEP + 0.15, ZC - 3.3, TX0 + TEP + 1.75, ZC + 3.3, YTRIB, 0.35, 0.4); doux.rect(XORGUE - 0.9, ZC - 0.95, XORGUE + 0.75, ZC + 0.95, YTRIB, 0.3, 0.3);
   // les murs pour la caméra du dedans (camera.js : nef) : le tour de l'église, épais vers dehors
   for (const s of [-1, 1]) {
     const z = (a, b) => s < 0 ? [ZC - b, ZC - a] : [ZC + a, ZC + b];
@@ -1219,7 +1236,7 @@ function dedans(K) {
   }
   murs.push([TX0 - 1.5, ZC - TD, TX0 + TEP, ZC + TD], [XCH + 4.3, ZC - 5.2, XCH + 6.5, ZC + 5.2]);
   for (const A of ABS) murs.push([XCH + 1.95, A.cz - 2.6, XCH + 3.5, A.cz + 2.6]);
-  return { at, I, PG, murs, boites, L };
+  return { at, I, PG, murs, boites, L, doux };
 }
 
 /* ------------------------------------------------------------------ le mobilier, les statues, la crèche, les lumières
@@ -1228,7 +1245,7 @@ function dedans(K) {
    prier, l'orgue, l'autel, la sacristie). */
 const LIN_ = (x0, x1, n) => Array.from({ length: n }, (_, i) => x0 + (x1 - x0) * i / (n - 1));
 function dedans2(K, D) {
-  const { at, I, PG, L } = D, F3 = [], LAMPES = { nef: [], tour: [], basN: [], basS: [], transept: [], choeur: [], basChN: [], basChS: [], abside: [], absN: [], absS: [] };
+  const { at, I, PG, L, doux } = D, F3 = [], LAMPES = { nef: [], tour: [], basN: [], basS: [], transept: [], choeur: [], basChN: [], basChS: [], abside: [], absN: [], absS: [] };
   const lieux = { bancs: [], lumignons: [], prier: {}, chemins: {} };
   const flamme = (x, y, z, sorte = 0, on = 1) => { F3.push([x, y, z, sorte, on]); return F3.length - 1; };
   const tourner = (G, rot, x, y, z) => { for (const g of G) { if (rot) tournerY(g, rot); deplacer(g, x, y, z); I.push(g); } };
@@ -1239,7 +1256,8 @@ function dedans2(K, D) {
   for (const x of RANGS) for (const s of [-1, 1]) {
     const court = s < 0 && Math.abs(x - 141.5) < 1.3, z0 = ZC + s * 1.05, z1 = ZC + s * (court ? 3.0 : 4.25), zc = (z0 + z1) / 2, l = Math.abs(z1 - z0);
     I.push(B(0.42, 0.05, l, CH, x, Y0 + 0.45, zc), B(0.05, 0.5, l, CH, x - 0.23, Y0 + 0.74, zc), B(0.18, 0.03, l, CH2, x - 0.31, Y0 + 0.93, zc), B(0.16, 0.07, l, CH2, x + 0.3, Y0 + 0.13, zc));
-    for (const z of [z0, z1]) I.push(B(0.66, 0.98, 0.05, CH2, x - 0.03, Y0 + 0.49, z), S(0.12, CH2, x - 0.03, Y0 + 1.0, z, 1.6, 0.6, 0.4, 0));
+    for (const z of [z0, z1]) { I.push(B(0.66, 0.98, 0.05, CH2, x - 0.03, Y0 + 0.49, z), S(0.12, CH2, x - 0.03, Y0 + 1.0, z, 1.6, 0.6, 0.4, 0)); doux.rect(x - 0.36, z - 0.025, x + 0.3, z + 0.025, Y0, 0.42, 0.12); }
+    doux.rect(x - 0.36, Math.min(z0, z1), x + 0.38, Math.max(z0, z1), Y0, 0.36, 0.26);
     for (const k of court ? [0.45] : [0.45, 1.5, 2.6]) lieux.bancs.push({ x: x + 0.05, z: ZC + s * (1.05 + k), h: Math.PI / 2, s, rang: x, bout: k < 1 });
   }
   L(129.25, ZC - 4.33, 149.0, ZC - 0.97); L(129.25, ZC + 0.97, 149.0, ZC + 4.33);
@@ -1248,6 +1266,7 @@ function dedans2(K, D) {
     const P = '#7a5c3a';
     for (const [dx, dz] of [[-0.18, -0.18], [-0.18, 0.18], [0.18, -0.18], [0.18, 0.18]]) I.push(B(0.035, dx < 0 ? 0.95 : 0.45, 0.035, P, x + dx, Y0 + (dx < 0 ? 0.475 : 0.225), z + dz));
     I.push(B(0.4, 0.04, 0.4, '#c4a05a', x, Y0 + 0.46, z), B(0.03, 0.06, 0.38, P, x - 0.18, Y0 + 0.72, z), B(0.03, 0.06, 0.38, P, x - 0.18, Y0 + 0.88, z));
+    doux.rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2, Y0, 0.24, 0.16);
   }
   L(152.9, ZC - 14.5, 158.9, ZC - 10.1);
 
@@ -1262,6 +1281,7 @@ function dedans2(K, D) {
     pinacle(at, I, x, z, 0.32, y + 3.26, y + 3.6, y + 4.6, OR2);
     statue(I, x, y + 4.62, z, 0, 0.6, { robe: BLANC, chair: '#e8d2b8', nimbe: OR, attribut: 'livre' });
     L(x - 0.9, z - 1.3, x + 1.25, z + 0.8);
+    doux.rond(x, z, 0.22, Y0, 0.4, 0.45); doux.rect(x + 0.75, z - 1.25, x + 1.2, z - 0.5, Y0, 0.3, 0.3);
     lieux.chaire = { x, y, z };
   }
 
@@ -1280,7 +1300,10 @@ function dedans2(K, D) {
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; I.push(S(0.09, k % 3 ? '#2f5a34' : '#3f6b3a', cx + Math.cos(a) * 0.32, cy + 0.02, cz + Math.sin(a) * 0.32, 1.3, 0.7, 1.3, 0)); if (k % 4 === 1) I.push(S(0.03, '#a02028', cx + Math.cos(a) * 0.34, cy + 0.08, cz + Math.sin(a) * 0.34)); }
     lieux.avent = [];
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, px = cx + Math.cos(a) * 0.32, pz = cz + Math.sin(a) * 0.32; I.push(C(0.035, 0.035, 0.26, 8, k === 2 ? '#d88aa8' : '#5b3a6e', px, cy + 0.15, pz)); lieux.avent.push(flamme(px, cy + 0.31, pz, 0, 0)); }
-    L(153.2, ZC - 4.0, 160.2, ZC + 4.0);
+    doux.rect(x - 0.5, ZC - 1.05, x + 0.5, ZC + 1.05, y, 0.36, 0.3); doux.rect(154.85, ZC + 2.42, 155.35, ZC + 2.98, y, 0.33, 0.25);
+    doux.rect(159.0, ZC - 2.7, 159.62, ZC - 2.1, y, 0.33, 0.25); doux.rond(cx, cz, 0.06, y, 0.3, 0.25);
+    // (l'estrade se parcourt, ses degrés aussi : l'autel, l'ambon, le siège et la couronne arrêtent)
+    L(x - 0.55, ZC - 1.1, x + 0.55, ZC + 1.1); L(154.8, ZC + 2.4, 155.4, ZC + 3.0); L(158.95, ZC - 2.75, 159.65, ZC - 2.05); L(cx - 0.36, cz - 0.36, cx + 0.36, cz + 0.36);
     lieux.autelCroisee = { x, z: ZC };
     LAMPES.transept.push([156.5, 11.5, ZC], [156.5, 4.5, ZC]);
   }
@@ -1293,7 +1316,7 @@ function dedans2(K, D) {
       I.push(B(0.32, 0.07, l, MB, x, y + 0.82, zc), B(0.36, 0.12, l, '#2a2b2e', x, y + 0.06, zc));
       for (let z = Math.min(z0, z1) + 0.1; z < Math.max(z0, z1); z += 0.16) I.push(B(0.025, 0.66, 0.025, FER, x, y + 0.44, z));
       for (let z = Math.min(z0, z1) + 0.4; z < Math.max(z0, z1); z += 0.8) I.push(C(0.12, 0.12, 0.02, 10, OR2, x, y + 0.45, z, 'x'));
-      L(x - 0.2, Math.min(z0, z1), x + 0.2, Math.max(z0, z1));
+      L(x - 0.2, Math.min(z0, z1), x + 0.2, Math.max(z0, z1)); doux.rect(x - 0.18, Math.min(z0, z1), x + 0.18, Math.max(z0, z1), y, 0.32, 0.22);
     }
   }
 
@@ -1304,6 +1327,7 @@ function dedans2(K, D) {
     for (let k = 0; k <= 6; k++) { const x = x0 + l * k / 6; I.push(B(0.06, 0.9, 0.5, CH2, x, y + 0.55, z)); pinacle(at, I, x, z + s * 0.3, 0.14, y + 2.92, y + 3.1, y + 3.6, CH2); if (k < 6) lieux.bancs.push({ x: x + l / 12, z: z - s * 0.02, h: -s * Math.PI / 2, s: 0, stalle: true, y0: y + 0.18 }); }
     I.push(B(l, 0.95, 0.35, CH, xm, y + 0.48, z - s * 0.75), B(l, 0.04, 0.42, CH2, xm, y + 0.97, z - s * 0.75));
     L(x0 - 0.1, Math.min(z - s * 1.0, z + s * 0.5), x1 + 0.1, Math.max(z - s * 1.0, z + s * 0.5));
+    doux.rect(x0, Math.min(z - s * 0.92, z + s * 0.44), x1, Math.max(z - s * 0.92, z + s * 0.44), y, 0.36, 0.3);
   }
 
   /* -- le maître-autel et son retable doré : la table de marbre et ses arcatures dorées, l'Agneau, les gradins, le tabernacle
@@ -1339,6 +1363,7 @@ function dedans2(K, D) {
     for (const z of [ZC - 2.2, ZC - 0.85, ZC + 0.85, ZC + 2.2]) { I.push(B(0.22, 4.2, 0.22, OR2, xr - 0.05, y0 + 2.6, z)); pinacle(at, I, xr - 0.05, z, 0.22, y0 + 4.7, y0 + 5.0, y0 + 6.1, OR); }
     I.push(B(0.12, 2.2, 0.12, OR, xr - 0.05, y0 + 7.4, ZC), B(0.12, 0.12, 0.9, OR, xr - 0.05, y0 + 7.9, ZC));
     L(x - 0.55, ZC - 2.3, xr + 0.3, ZC + 2.3);
+    doux.rect(x - 0.48, ZC - 1.35, x + 0.48, ZC + 1.35, y, 0.38, 0.3);
     lieux.autel = { x: x - 0.85, z: ZC, y: NIV.sanctuaire };
     // la lampe du sanctuaire, rouge, suspendue à sa chaîne
     const lx = x - 1.7, lz = ZC - 2.4;
@@ -1355,7 +1380,7 @@ function dedans2(K, D) {
     I.push(B(0.6, 0.95, 1.4, MB, x, Y0 + 0.475, z), B(0.66, 0.05, 1.5, MB, x, Y0 + 0.97, z), B(0.62, 0.02, 1.42, BLANC, x - 0.01, Y0 + 1.0, z), C(0.32, 0.36, 0.7, 8, TU, x + 0.55, Y0 + 1.35, z));
     statue(I, x + 0.55, Y0 + 1.7, z, -Math.PI / 2, 1.55, nord ? { robe: BLANC, manteau: '#3d6fb0', voile: '#3d6fb0', chair: '#ecd6bc', nimbe: OR, couronne: OR, attribut: 'enfant' } : { robe: '#d9c9a8', manteau: '#7a5a3a', chair: '#e3c9a8', nimbe: OR, attribut: 'lys' });
     for (const dz of [-0.45, 0.45]) { I.push(C(0.05, 0.07, 0.2, 8, OR, x - 0.05, Y0 + 1.1, z + dz), C(0.03, 0.03, 0.26, 6, CIRE, x - 0.05, Y0 + 1.33, z + dz)); flamme(x - 0.05, Y0 + 1.48, z + dz); }
-    L(x - 0.35, z - 0.8, XCH + 2.2, z + 0.8);
+    L(x - 0.35, z - 0.8, XCH + 2.2, z + 0.8); doux.rect(x - 0.3, z - 0.7, x + 0.3, z + 0.7, Y0, 0.38, 0.3); doux.rond(x + 0.55, z, 0.36, Y0, 0.35, 0.3);
     (nord ? LAMPES.absN : LAMPES.absS).push([x - 0.4, 2.2, z]);
     lieux.prier[nord ? 'vierge' : 'joseph'] = { x: XCH - 0.9, z, h: Math.PI / 2 };
     if (nord) {
@@ -1370,6 +1395,8 @@ function dedans2(K, D) {
       I.push(B(0.3, 0.5, 0.3, '#4a3324', px, Y0 + 1.1, pz + 1.1), B(0.32, 0.03, 0.32, FER, px, Y0 + 1.36, pz + 1.1), B(0.3, 0.75, 0.05, FER, px - 0.05, Y0 + 0.4, pz + 1.1));
       I.push(B(0.6, 0.12, 0.5, CH, XCH - 0.6, Y0 + 0.06, pz), B(0.08, 0.9, 0.5, CH, XCH - 0.88, Y0 + 0.45, pz), B(0.22, 0.04, 0.5, CH2, XCH - 0.8, Y0 + 0.92, pz, 0)); // (le prie-Dieu)
       L(px - 0.35, pz - 0.85, px + 0.35, pz + 1.3);
+      for (const [dx, dz] of [[-0.25, -0.75], [-0.25, 0.75], [0.25, -0.75], [0.25, 0.75]]) doux.rond(px + dx, pz + dz, 0.03, Y0, 0.3, 0.14);
+      doux.rect(px - 0.15, pz + 0.95, px + 0.15, pz + 1.25, Y0, 0.32, 0.2); doux.rect(XCH - 0.9, pz - 0.25, XCH - 0.3, pz + 0.25, Y0, 0.3, 0.2);
       lieux.cierge = { x: px - 0.75, z: pz, h: Math.PI / 2, rack: { x: px, z: pz } };
       LAMPES.basChN.push([px, 1.6, pz]);
       // les ex-voto au mur du bas-côté du chœur, près de la Vierge
@@ -1386,7 +1413,7 @@ function dedans2(K, D) {
     G.push(B(2.8, 0.14, 1.05, CH2, 0, 2.55, 0), B(0.06, 0.6, 0.06, CH2, 0, 3.15, 0.2), B(0.36, 0.06, 0.06, CH2, 0, 3.3, 0.2));
     tourner(G, r, x, Y0, z);
     gable(at, I, face([x, 0, z + (s < 0 ? 0.5 : -0.5)], [s < 0 ? 1 : -1, 0, 0], [0, 0, s < 0 ? 1 : -1]), -0.6, 0.6, Y0 + 2.62, Y0 + 3.35, 0, 0.06, CH2, false);
-    L(x - 1.4, z - 0.5, x + 1.4, z + 0.5);
+    L(x - 1.4, z - 0.5, x + 1.4, z + 0.5); doux.rect(x - 1.38, z - 0.48, x + 1.38, z + 0.48, Y0, 0.42, 0.36);
   }
 
   /* -- le baptistère (la première travée du bas-côté nord) : les fonts de pierre, leur couvercle de cuivre et sa croix ; le
@@ -1398,6 +1425,7 @@ function dedans2(K, D) {
     for (let xx = 121.95 + 0.2; xx < 126.4; xx += 0.14) I.push(B(0.02, 0.85, 0.02, FER, xx, Y0 + 0.42, ZC - VNE - 0.25));
     I.push(B(4.4, 0.04, 0.04, FER, 124.2, Y0 + 0.85, ZC - VNE - 0.25));
     L(121.95, ZC - VNE - 0.32, 126.3, ZC - VNE - 0.18); L(x - 0.65, z - 0.65, x + 0.65, z + 0.65);
+    doux.rond(x, z, 0.62, Y0, 0.4, 0.45); doux.rond(x + 1.2, z + 0.9, 0.12, Y0, 0.3, 0.2); doux.rect(121.95, ZC - VNE - 0.27, 126.3, ZC - VNE - 0.23, Y0, 0.18, 0.12);
   }
 
   /* -- les statues des piliers (plâtre peint, sur leur console, sous un petit dais) : Jeanne d'Arc, sainte Thérèse, saint
@@ -1481,7 +1509,7 @@ function dedans2(K, D) {
     }
     for (let x = x0; x <= x1; x += 0.6) I.push(B(0.05, 0.6, 0.05, '#6e4a2e', x, Y0 + 0.3, z0 - 0.15));
     I.push(B(x1 - x0, 0.05, 0.04, '#6e4a2e', xc, Y0 + 0.55, z0 - 0.15), B(x1 - x0, 0.05, 0.04, '#6e4a2e', xc, Y0 + 0.3, z0 - 0.15));
-    L(x0 - 0.1, z0 - 0.25, x1 + 0.1, z1);
+    L(x0 - 0.1, z0 - 0.25, x1 + 0.1, z1); doux.rect(x0, z0, x1, z1, Y0, 0.36, 0.32);
     lieux.prier.creche = { x: xc, z: z0 - 0.9, h: 0 };
     LAMPES.transept.push([xc, 3.2, z0 + 0.6]);
   }
@@ -1530,7 +1558,99 @@ function uvBaie(b, u, y) {
 }
 // un point du sol de l'église ? (la nef et les bas-côtés, le transept, le chœur et ses bas-côtés)
 const dansNef = (x, z) => { const v = Math.abs(z - ZC); return (x > XF + 0.5 && x < XCH && v < VA0 - 0.05) || (x > XT0 + 0.5 && x < XT1 - 0.5 && v < VB0 - 0.05); };
-function vitraux(tex) {
+// Ce qui fait de l'ombre à la lumière des vitraux (sa flaque sur le dallage, sur le mur du nord) : les piliers (des cylindres
+// jusqu'au-dessus des chapiteaux, là où les arcades prennent le relais) et les bancs de la nef (un bloc, de leur pied à leur
+// dossier). Le rayon part du point éclairé vers le soleil ; l'ombre est d'autant plus floue que ce qui la porte est loin (la
+// baie est une grande source). Rend la part de lumière qui passe.
+const PILIERS_O = [
+  ...[131.5, 136.5, 141.5, 146.5].flatMap(x => [-1, 1].map(s => [x, ZC + s * VN, 0.78, EG.cap + 1.2])),
+  ...[XT0, XT1].flatMap(x => [-1, 1].map(s => [x, ZC + s * VN, 0.95, EG.cap + 2.0])),
+  ...[-1, 1].map(s => [XCH - 0.1, ZC + s * VN, 0.72, EG.cap + 1.2]), ...[-1, 1].map(s => [TX1 + 0.15, ZC + s * VN, 0.45, EG.cap]),
+];
+const f4 = v => v.toFixed(4);
+const GLSL_OMBRES = `
+const vec3 SOLD = vec3(${f4(SOL.x)}, ${f4(SOL.y)}, ${f4(SOL.z)});
+float pilier(vec3 P, vec4 q) {
+  float u = dot(q.xy - P.xz, SOLD.xz) / ${f4(SOL.x * SOL.x + SOL.z * SOL.z)};
+  if (u <= 0.0 || P.y + SOLD.y * u > q.w) return 1.0;
+  float d = length(P.xz + SOLD.xz * u - q.xy), pen = 0.08 + 0.11 * u;
+  return smoothstep(q.z - pen, q.z + pen, d);
+}
+float ombres(vec3 P) {
+  float k = 1.0;
+${PILIERS_O.map(([x, z, r, h]) => `  k *= pilier(P, vec4(${f4(x)}, ${f4(z)}, ${f4(r)}, ${f4(h)}));`).join('\n')}
+  for (int j = 0; j < 3; j++) {
+    float u = (${f4(Y0 + 0.22)} + 0.32 * float(j) - P.y) / SOLD.y;
+    if (u <= 0.0) continue;
+    vec2 Q = P.xz + SOLD.xz * u; float v = abs(Q.y - ${f4(ZC)});
+    k *= 1.0 - 0.5 * smoothstep(129.0, 129.5, Q.x) * (1.0 - smoothstep(148.8, 149.3, Q.x)) * smoothstep(0.8, 1.15, v) * (1.0 - smoothstep(4.15, 4.5, v));
+  }
+  return k;
+}`;
+
+/* ------------------------------------------------------------------ les ombres douces du dedans
+   Dedans, le soleil est coupé et la carte d'ombre n'est pas lue : sans rien, bancs, piliers, autels et statues semblaient
+   flotter. Deux ancrages : (1) dans les couleurs des sommets, le pied de chaque face verticale posée sur un sol (un banc, un
+   socle de pilier, un autel, une stalle, un confessionnal : plus sombre en bas ; ombrer), sans rien de plus à dessiner ;
+   (2) des taches floues posées sur le sol et au pied des murs, multipliées à l'image (Doux : un maillage, un appel de
+   dessin) : sous et autour des bancs, au pied des piliers, le long des murs, au pied des marches, sous la tribune, les
+   autels, les meubles. Les gens ont leur tache de contact (main.js : majTaches, Eglise.taches). */
+function ombrer(g, niveaux, k = 0.68, hMax = 2.7) {
+  const p = g.attributes.position.array, c = g.attributes.color.array, n = p.length / 9;
+  let nb = 0;
+  for (let t = 0; t < n; t++) {
+    const o = t * 9;
+    const ux = p[o + 3] - p[o], uy = p[o + 4] - p[o + 1], uz = p[o + 5] - p[o + 2], vx = p[o + 6] - p[o], vy = p[o + 7] - p[o + 1], vz = p[o + 8] - p[o + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+    if (!l || Math.abs(ny) / l > 0.35) continue;
+    const y0 = Math.min(p[o + 1], p[o + 4], p[o + 7]), y1 = Math.max(p[o + 1], p[o + 4], p[o + 7]);
+    if (y1 - y0 < 0.04 || y1 - y0 > hMax || !niveaux.some(y => Math.abs(y - y0) < 0.03)) continue;
+    // (plus la face est basse, plus son pied est sombre : un socle de 46 cm, un banc d'un mètre, une stalle de 2,6 m)
+    const kk = 1 - (1 - k) * Math.min(1, 0.55 + 0.35 / (y1 - y0));
+    for (let v = 0; v < 3; v++) if (p[o + v * 3 + 1] < y0 + 0.01) { const i = (t * 3 + v) * 3; c[i] *= kk; c[i + 1] *= kk; c[i + 2] *= kk; nb++; }
+  }
+  return nb;
+}
+const DOUX_K = 1.3; // (la force de toutes les taches, réglée sur les captures)
+class Doux {
+  constructor() { this.P = []; this.Q = []; this.F = []; this.K = []; }
+  quad(a, b, c, d, qa, qb, qc, qd, F, k) { for (const [p, q] of [[a, qa], [b, qb], [c, qc], [a, qa], [c, qc], [d, qd]]) { this.P.push(...p); this.Q.push(...q); this.F.push(...F); this.K.push(Math.min(0.85, k * DOUX_K)); } }
+  // à plat en y : centre (x, z), demi-côtés (hx, hz), coins arrondis de r, flou f, force k (0 rien, 1 noir)
+  plat(x, z, hx, hz, r, f, k, y) {
+    const e = r + f, X0 = x - hx - e, X1 = x + hx + e, Z0 = z - hz - e, Z1 = z + hz + e;
+    y += 0.008;
+    this.quad([X0, y, Z0], [X1, y, Z0], [X1, y, Z1], [X0, y, Z1], [-hx - e, -hz - e], [hx + e, -hz - e], [hx + e, hz + e], [-hx - e, hz + e], [hx, hz, r, f], k);
+  }
+  rect(x0, z0, x1, z1, y, k = 0.35, f = 0.3) { this.plat((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) / 2, Math.abs(z1 - z0) / 2, 0, f, k, y); }
+  rond(x, z, r, y, k = 0.4, f = 0.5) { this.plat(x, z, 0, 0, r, f, k, y); }
+  // le pied d'un mur de (x0, z0) à (x1, z1), sa face tournée vers (nx, nz), son sol en y : une bande sur le sol, une sur le mur
+  mur(x0, z0, x1, z1, nx, nz, y, k = 0.3, f = 0.7, h = 1.0) {
+    const L = Math.hypot(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ux = (x1 - x0) / L, uz = (z1 - z0) / L, a = L / 2;
+    const P = (u, w, yy) => [mx + ux * u + nx * w, yy, mz + uz * u + nz * w];
+    this.quad(P(-a, 0, y + 0.008), P(a, 0, y + 0.008), P(a, f, y + 0.008), P(-a, f, y + 0.008), [-a, 0], [a, 0], [a, f], [-a, f], [a, 0, 0, f], k);
+    this.quad(P(-a, 0.012, y), P(a, 0.012, y), P(a, 0.012, y + h), P(-a, 0.012, y + h), [-a, 0], [a, 0], [a, h], [-a, h], [a, 0, 0, h], k * 0.75);
+  }
+  maillage() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(this.Q, 2));
+    g.setAttribute('aF', new THREE.Float32BufferAttribute(this.F, 4)); g.setAttribute('aK', new THREE.Float32BufferAttribute(this.K, 1));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      vertexShader: `attribute vec2 aQ; attribute vec4 aF; attribute float aK; varying vec2 vQ; varying vec4 vF; varying float vK;
+void main() { vQ = aQ; vF = aF; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vQ; varying vec4 vF; varying float vK;
+void main() {
+  vec2 q = abs(vQ) - vF.xy;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vF.z, s = clamp((d + 0.25 * vF.w) / (1.25 * vF.w), 0.0, 1.0);
+  gl_FragColor = vec4(vec3(1.0 - vK * (1.0 - s) * (1.0 - s)), 1.0);
+}`,
+    }));
+    m.name = 'ombres douces'; m.renderOrder = 1;
+    return m;
+  }
+}
+function vitraux({ couleur: tex, plombs }) {
   const G = { pos: [], uv: [], n: [] }, Lp = { pos: [], uv: [], k: [] }, Ry = { pos: [], c: [], st: [] }, rayons = [];
   for (const b of BAIES) {
     const { F, t } = b, d = -b.vit - 0.012, P = contour(t, 0), y0 = t.rond ? t.yk - t.a : t.ys, y1 = t.rond ? t.yk + t.a : t.yk + flecheArc(t.a, t.R), cy = (y0 + y1) / 2;
@@ -1565,28 +1685,43 @@ function vitraux(tex) {
     rayons.push({ coins: coins.map(c => c.w), H });
   }
   const geo = (o, a) => { const g = new THREE.BufferGeometry(); for (const [n, v, s] of a) g.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); return g; };
-  const U = { map: { value: tex }, uJour: { value: 1 }, uDore: UNI.uDore, uTemps: UNI.uTemps };
+  const U = { map: { value: tex }, plombs: { value: plombs }, uJour: { value: 1 }, uDore: UNI.uDore, uTemps: UNI.uTemps, uTaille: { value: new THREE.Vector2(ATLAS_E.L, ATLAS_E.H) } };
   const FIN_ = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+  // Les verres : la couleur (map) et la couverture des plombs et de la pierre (plombs) ; fw : les texels sous un pixel. Agrandie
+  // (fw < 1), la couverture est seuillée sur un pixel : des plombs fins et nets ; de loin, sa moyenne (les mipmaps). Le grain du
+  // verre ancien (des bulles, des ondes étirées dans le sens de la coulée), plus fin qu'un texel, seulement de près.
   const verre = new THREE.Mesh(geo(G, [['position', G.pos, 3], ['uv', G.uv, 2], ['normal', G.n, 3]]), new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; varying float vSol;
 void main() { vUv = uv; vSol = max(dot(normal, vec3(${SOL.x.toFixed(4)}, ${SOL.y.toFixed(4)}, ${SOL.z.toFixed(4)})), 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float uJour, uDore; varying vec2 vUv; varying float vSol;
+    fragmentShader: `uniform sampler2D map, plombs; uniform float uJour, uDore; uniform vec2 uTaille; varying vec2 vUv; varying float vSol;
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0)), f.x), f.y); }
 void main() {
-  vec3 c = texture2D(map, vUv).rgb;
+  vec4 t = vec4(texture2D(map, vUv).rgb, texture2D(plombs, vUv).r);
+  vec2 px = vUv * uTaille;
+  float fw = max(length(dFdx(px)), length(dFdy(px)));
+  float net = 1.0 - smoothstep(0.55, 1.4, fw), w = clamp(fw * 0.55, 0.03, 0.5);
+  float plomb = mix(t.a, smoothstep(0.56 - w, 0.56 + w, t.a), net);
+  float gr = (vn(px * 2.6) - 0.5) * 0.8 + (vn(px * vec2(0.55, 3.8) + 7.1) - 0.5) * 0.6 + (h21(floor(px * 0.5)) - 0.5) * 0.35;
+  vec3 c = t.rgb * (1.0 + gr * 0.26 * net);
   float k = uJour * (0.62 + 1.5 * vSol) + 0.025;
-  gl_FragColor = vec4(c * k * mix(vec3(1.0), vec3(1.06, 0.98, 0.88), uDore * 0.7), 1.0);
+  vec3 pl = vec3(0.03, 0.027, 0.024) * (0.4 + 0.6 * uJour);
+  gl_FragColor = vec4(mix(c * k * mix(vec3(1.0), vec3(1.06, 0.98, 0.88), uDore * 0.7), pl, plomb), 1.0);
 ${FIN_}`,
   }));
   verre.name = 'vitraux';
-  // la lumière des vitraux sur le dallage : l'image floue de la baie (un niveau de mipmap plus grossier), additive
+  // la lumière des vitraux sur le dallage : l'image floue de la baie (un niveau de mipmap plus grossier, sans ce que couvrent
+  // plombs et pierre), additive ; masquée par les piliers et les bancs qui sont entre elle et la baie (ombres)
   const flaques = new THREE.Mesh(geo(Lp, [['position', Lp.pos, 3], ['uv', Lp.uv, 2], ['aK', Lp.k, 1]]), new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: `attribute float aK; varying vec2 vUv; varying float vK; void main() { vUv = uv; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float uJour, uDore; varying vec2 vUv; varying float vK;
+    vertexShader: `attribute float aK; varying vec2 vUv; varying float vK; varying vec3 vP; void main() { vUv = uv; vK = aK; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D map, plombs; uniform float uJour, uDore; varying vec2 vUv; varying float vK; varying vec3 vP;
+${GLSL_OMBRES}
 void main() {
-  vec3 c = texture2D(map, vUv, 2.2).rgb;
-  gl_FragColor = vec4(c * c * 1.6 * vK * uJour * mix(vec3(1.0), vec3(1.1, 0.95, 0.8), uDore * 0.6), 1.0);
+  vec4 t = vec4(texture2D(map, vUv, 2.2).rgb, texture2D(plombs, vUv, 2.2).r);
+  vec3 c = t.rgb * (1.0 - t.a);
+  gl_FragColor = vec4(c * c * 1.6 * vK * uJour * ombres(vP) * mix(vec3(1.0), vec3(1.1, 0.95, 0.8), uDore * 0.6), 1.0);
 ${FIN_}`,
   }));
   flaques.name = 'lumière des vitraux'; flaques.renderOrder = 5;
@@ -1596,9 +1731,10 @@ ${FIN_}`,
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec2 aC; attribute vec2 aSt; varying vec2 vC; varying vec2 vSt; varying vec3 vP;
 void main() { vC = aC; vSt = aSt; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `uniform sampler2D map; uniform float uJour, uTemps; varying vec2 vC; varying vec2 vSt; varying vec3 vP;
+    fragmentShader: `uniform sampler2D map, plombs; uniform float uJour, uTemps; varying vec2 vC; varying vec2 vSt; varying vec3 vP;
 void main() {
-  vec3 c = mix(vec3(1.0, 0.9, 0.74), texture2D(map, vC, 9.0).rgb * 3.0, 0.2);
+  vec4 tm = vec4(texture2D(map, vC, 9.0).rgb, texture2D(plombs, vC, 9.0).r);
+  vec3 c = mix(vec3(1.0, 0.9, 0.74), tm.rgb * (1.0 - tm.a) * 3.0, 0.2);
   float bord = sin(3.14159 * clamp(vSt.y, 0.0, 1.0)), le = smoothstep(0.0, 0.15, vSt.x) * (1.0 - smoothstep(0.4, 1.0, vSt.x));
   float on = 0.75 + 0.25 * sin(vP.x * 1.3 + vP.y * 0.7 + uTemps * 0.35) * sin(vP.z * 1.1 - uTemps * 0.21);
   // (de près, dans le rayon même, il s'efface : on ne voit un rayon que de loin, de côté)
@@ -1695,8 +1831,11 @@ function cheminLancette(c, x, y, w, h, part, R) {
 // le fond d'une lancette : mosaïque de losanges, sertis de plomb, de deux tons
 function mosaique(c, x, y, w, h, c1, c2, pas = 10) {
   c.fillStyle = c1; c.fillRect(x, y, w, h);
-  c.strokeStyle = c2; c.lineWidth = 2;
-  for (let k = -h; k < w + h; k += pas) { c.beginPath(); c.moveTo(x + k, y); c.lineTo(x + k + h, y + h); c.stroke(); c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + h, y); c.stroke(); }
+  // (le ton plus sombre au bord de chaque losange, puis le plomb fin qui les sertit)
+  for (const [col, l] of [[c2, 1.7], [PLOMB_, 1.05]]) {
+    c.strokeStyle = col; c.lineWidth = l;
+    for (let k = -h; k < w + h; k += pas) { c.beginPath(); c.moveTo(x + k, y); c.lineTo(x + k + h, y + h); c.stroke(); c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + h, y); c.stroke(); }
+  }
   c.fillStyle = 'rgba(255,255,255,0.12)';
   for (let k = 0; k < w * h / 80; k++) c.fillRect(x + ((k * 37) % w), y + ((k * 61) % h), 2, 2);
 }
@@ -1893,10 +2032,14 @@ function peindreStation(c, w, h, i) {
   c.fillStyle = '#2a2018'; c.fillRect(0, 0, w, 13); c.fillStyle = '#e8c860'; c.font = 'bold 10px Georgia, serif'; c.textAlign = 'center'; c.fillText(ROMAINS[i], w / 2, 10);
   c.strokeStyle = '#2a2018'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, w - 3, h - 3);
 }
-function peindreAtlasE(c, Lw, H) {
-  c.fillStyle = '#000'; c.fillRect(0, 0, Lw, H);
+// mode : null (tout, tel quel), 'verre' (les vitraux sans leurs plombs, le reste tel quel), 'masque' (les vitraux seuls : leurs
+// plombs et leur pierre en rouge, le verre en noir ; texturesDedans)
+function peindreAtlasE(c0, Lw, H, mode = null) {
+  const cv = mode ? enveloppe(c0, mode) : c0;
+  c0.fillStyle = mode === 'masque' ? '#f00' : '#000'; c0.fillRect(0, 0, Lw, H);
   for (const id in ATLAS_E.cases) {
-    const k = ATLAS_E.cases[id], f = FORMES[id];
+    const k = ATLAS_E.cases[id], f = FORMES[id], c = f ? cv : c0;
+    if (mode === 'masque' && !f) continue;
     c.save(); c.translate(k.x, k.y); c.beginPath(); c.rect(0, 0, k.w, k.h); c.clip();
     if (DESSINS[id]) peindreDouble(c, k.w, k.h, f, DESSINS[id]);
     else if (id === 'vigne') peindreDouble(c, k.w, k.h, f, { fond: ['bleu', 'bleu2'], e: 'grappe', g: VIGNE_L, d: VIGNE_L });
@@ -1956,6 +2099,39 @@ function tombe(c, w, h, k) {
   (k === 1 ? ['CI-GÎT', 'MESSIRE', 'I. B. DV...', 'PRÊTRE', '17..'] : ['ICI REPOSE', 'DAME', 'M... LE R...', 'PRIEZ DIEV', 'POVR ELLE']).forEach((l, i) => c.fillText(l, w / 2, 70 + i * 10));
 }
 export const peindreDedans = (c, w, h) => peindreAtlasE(c, w, h);
+
+/* ------------------------------------------------------------------ les verres et leurs plombs
+   Agrandis (on s'approche, on regarde depuis la nef), des plombs peints dans la couleur restaient flous : un texel fait
+   1,4 cm, un plomb de deux texels devenait une bande grise de dix pixels. L'atlas est donc peint deux fois par le même
+   dessin, dont on détourne les couleurs (enveloppe) : les verres seuls (les plombs pas tracés : sous un plomb, le verre de
+   la pièce ; RGBA, sRGB, comme avant), puis la couverture des plombs et de la pierre (un seul canal, R8, linéaire : 2,2 Mo
+   de plus avec ses mipmaps). Le shader des verres (vitraux) mêle verre et plomb selon cette couverture : de loin filtrée par
+   les mipmaps (la part de plomb moyennée, rien qui scintille), agrandie seuillée à un pixel d'écran près (le bord du plomb
+   net à toutes les distances), et le grain du verre ancien dessiné plus fin qu'un texel. Deux canevas envoyés tels quels
+   (texturePeinte, chacun quand le navigateur est au repos) : aucune lecture des pixels (une première version lisait et
+   assemblait les deux en RGBA, même taille qu'avant mais 230 à 370 ms d'un coup au repos, la lecture de 7 Mo deux fois). */
+const estPlomb = v => v === PLOMB_, estPierre = v => v === '#000' || v === '#000000';
+// le contexte 2D, ses couleurs détournées : 'verre' (aucun trait de plomb), 'masque' (plomb et pierre en rouge, verre en noir)
+function enveloppe(c, mode) {
+  let trait = null;
+  const tracer = () => { if (!estPlomb(trait)) c.stroke(); };
+  return new Proxy(c, {
+    get(t, k) { if (k === 'stroke' && mode === 'verre') return tracer; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set(t, k, v) {
+      if (k === 'strokeStyle') { trait = v; if (mode === 'masque') v = estPlomb(v) ? '#f00' : '#000'; }
+      else if (k === 'fillStyle' && mode === 'masque') v = estPierre(v) || estPlomb(v) ? '#f00' : '#000';
+      t[k] = v; return true;
+    },
+  });
+}
+// les deux textures : la couleur des verres, la couverture des plombs (texturePeinte : peintes au repos, canevas lâchés)
+function texturesDedans() {
+  const L = ATLAS_E.L, H = ATLAS_E.H;
+  const couleur = texturePeinte(L, H, (c, l, h) => peindreAtlasE(c, l, h, 'verre'), 'repos');
+  const plombs = texturePeinte(L, H, (c, l, h) => peindreAtlasE(c, l, h, 'masque'), 'repos');
+  plombs.format = THREE.RedFormat; plombs.colorSpace = THREE.NoColorSpace; plombs.userData.octets = Math.round(L * H * 4 / 3);
+  return { couleur, plombs };
+}
 
 // les lumignons déjà allumés au départ (un tirage à part : huit sur vingt-quatre)
 const R_LUMIGNONS = (() => { const r = hasard(1225), l = new Array(24).fill(0); let n = 0; while (n < 8) { const k = Math.floor(r() * 24); if (!l[k]) { l[k] = 1; n++; } } return l; })();
@@ -2033,14 +2209,16 @@ export function construireEglise(K) {
   /* -- le dedans : un maillage (MAT), les panneaux peints (l'atlas du dedans), les vitraux, leur lumière, les flammes ; tout
      dans un groupe, caché tant qu'on n'est pas dedans (ou la porte ouverte, tout près) */
   const D = dedans(K), D2 = dedans2(K, D);
-  const tex = texturePeinte(ATLAS_E.L, ATLAS_E.H, peindreDedans, 'repos');
-  tex.anisotropy = 4;
-  const V = vitraux(tex), feux = flammes(D2.F3);
+  const TX = texturesDedans(), tex = TX.couleur;
+  const V = vitraux(TX), feux = flammes(D2.F3);
   const interieur = new THREE.Group(); interieur.name = 'intérieur de l\'église'; interieur.visible = false;
-  const mI = new THREE.Mesh(indexer(fusion([...D.I, ...D.at.geos()]), true), MAT);
+  const gI = fusion([...D.I, ...D.at.geos()]);
+  stats.pieds = ombrer(gI, [Y0, Y0 + 0.15, NIV.croisee, NIV.choeur, NIV.choeur + 0.15, NIV.sanctuaire, NIV.predelle, YTRIB]);
+  const mI = new THREE.Mesh(indexer(gI, true), MAT);
   mI.receiveShadow = true; mI.castShadow = false; mI.name = 'église (dedans)'; stats.dedans = mI.geometry.index.count / 3;
+  const mD = D.doux.maillage(); stats.doux = D.doux.K.length / 6;
   const mP = new THREE.Mesh(fusion(D.PG), new THREE.MeshLambertMaterial({ map: tex })); mP.name = 'église (tableaux)';
-  interieur.add(mI, mP, V.verre, V.flaques, V.rais, V.poussiere, feux);
+  interieur.add(mI, mD, mP, V.verre, V.flaques, V.rais, V.poussiere, feux);
   for (const o of interieur.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
   scene.add(interieur);
   // l'éclairage du dedans (modeles.js : definirInterieur) : le soleil coupé, une pénombre, les lampes de chaque volume
@@ -2084,7 +2262,7 @@ export function construireEglise(K) {
   }
 
   return {
-    porte: vantail, aiguilles: aig, interieur, stats, verre: V.verre, flaques: V.flaques, rais: V.rais, poussiere: V.poussiere, U: V.U, flammes: feux, facade, tex,
+    porte: vantail, aiguilles: aig, interieur, stats, doux: mD, col, verre: V.verre, flaques: V.flaques, rais: V.rais, poussiere: V.poussiere, U: V.U, flammes: feux, facade, tex, texPlombs: TX.plombs,
     get colPorte() { return colPorte; },
     lieux: {
       // devant la porte (sur le palier des marches), le seuil, dedans ; le cap pour entrer (vers l'est) ; le vantail
@@ -2105,24 +2283,134 @@ export function construireEglise(K) {
    crèche), une grand-mère et son petit-fils devant la crèche à la sortie de l'école. Dedans, les flammes vacillent, les
    vitraux s'allument au jour, leur lumière et ses rayons, la poussière ; dehors, la façade éclairée le soir, l'horloge. */
 const LIBRE_ = { nx: 0, nz: 0, resoudre: () => false, rangs: () => false };
-// le petit graphe des allées : la porte, l'allée centrale, le transept, les bas-côtés du chœur, les autels
-const NOEUDS = {
-  E: [TX0 + TEP + 1.4, ZC + 0.4], A: [128.0, ZC], Bn: [150.2, ZC], N: [152.4, ZC - 7.0], S: [152.4, ZC + 7.0],
-  chN: [163.4, ZC - 7.3], chS: [163.4, ZC + 7.3], vierge: [XCH - 0.95, ZC - 7.5], joseph: [XCH - 0.95, ZC + 7.5], rack: [XCH - 2.3, ZC - 7.5],
-  sac: [XT1 + 3.2, ZC - 9.05], chQ: [XCH - 0.35, ZC - 4.2], autel: [XAUTEL - 0.85, ZC - 0.5], creche: [156.5, ZC + 11.3],
-};
-const ARETES = [['E', 'A'], ['A', 'Bn'], ['Bn', 'N'], ['Bn', 'S'], ['N', 'chN'], ['S', 'chS'], ['chN', 'vierge'], ['chN', 'rack'], ['rack', 'vierge'], ['chS', 'joseph'], ['chN', 'sac'], ['chN', 'chQ'], ['chQ', 'autel'], ['S', 'creche']];
-function itineraire(a, b) {
-  const D = {}, P = {}, Q = new Set(Object.keys(NOEUDS)), d = (p, q) => Math.hypot(NOEUDS[p][0] - NOEUDS[q][0], NOEUDS[p][1] - NOEUDS[q][1]);
-  for (const k of Q) D[k] = Infinity; D[a] = 0;
-  while (Q.size) {
-    let u = null; for (const k of Q) if (u === null || D[k] < D[u]) u = k;
-    Q.delete(u); if (u === b) break;
-    for (const [p, q] of ARETES) { const w = p === u ? q : q === u ? p : null; if (w && Q.has(w) && D[u] + d(u, w) < D[w]) { D[w] = D[u] + d(u, w); P[w] = u; } }
+/* -- les allées : une grille de 20 cm sur toute l'église, une case libre si quelqu'un de 32 cm de rayon y tient sans rien
+   toucher (les collisions mêmes du jeu : murs, piliers, bancs, autels, meubles ; collisions.js, resoudre) ; on y cherche un
+   chemin (A*, huit voisins sans couper les coins, comme les bureaux de Solumatic, solumatic.js : Grille), tendu jusqu'au plus
+   loin qu'on voit. Construite par morceaux en approchant (d'un coup en entrant, derrière le fondu) ; les chemins déjà
+   cherchés gardés ; autour de qui gêne (le joueur, un fidèle arrêté), des cases marquées le temps d'une recherche. Ses
+   tableaux (49 000 cases, 1,7 Mo) ne sont faits qu'à la première approche : rien pour qui ne vient jamais à l'église. */
+const MARGE = 0.32;
+class Allees {
+  constructor(col) {
+    this.col = col; this.p = 0.2; this.x0 = TX0 - 0.4; this.z0 = ZC - VB1 - 0.6;
+    this.nx = Math.ceil((XCH + RA + 1.6 - this.x0) / this.p); this.nz = Math.ceil((2 * VB1 + 1.2) / this.p);
+    this.b = null; this.k = 0; this.tour = 0; this.evL = []; this.cache = new Map(); this.q = { x: 0, z: 0 };
   }
-  const L = [b]; while (L[0] !== a && P[L[0]]) L.unshift(P[L[0]]);
-  return L.map(k => NOEUDS[k]);
+  get pret() { return !!this.b && this.k >= this.b.length; }
+  // n cases de plus (rend vrai quand c'est fini)
+  construire(n = 1e9) {
+    if (!this.b) {
+      const m = this.nx * this.nz;
+      this.b = new Uint8Array(m); this.g = new Float32Array(m); this.de = new Int32Array(m); this.tg = new Uint32Array(m); this.tf = new Uint32Array(m);
+      this.ev = new Uint8Array(m); this.tasF = new Float32Array(2 * m); this.tasK = new Int32Array(2 * m);
+    }
+    const q = this.q, N = this.b.length;
+    for (; n > 0 && this.k < N; n--, this.k++) {
+      const i = this.k % this.nx, j = (this.k - i) / this.nx;
+      q.x = this.x0 + (i + 0.5) * this.p; q.z = this.z0 + (j + 0.5) * this.p;
+      this.b[this.k] = this.col.resoudre(q, MARGE) ? 1 : 0;
+    }
+    return this.pret;
+  }
+  bloque(i, j) { if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return true; const k = j * this.nx + i; return this.b[k] === 1 || this.ev[k] === 1; }
+  libre(x, z) { return !this.bloque(Math.floor((x - this.x0) / this.p), Math.floor((z - this.z0) / this.p)); }
+  // la case libre la plus proche, en anneaux jusqu'à 1,6 m : son numéro, ou -1
+  proche(x, z) {
+    const i0 = Math.floor((x - this.x0) / this.p), j0 = Math.floor((z - this.z0) / this.p);
+    for (let r = 0; r < 8; r++) {
+      let m = -1, dm = 1e9;
+      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+        if (Math.max(Math.abs(di), Math.abs(dj)) !== r || this.bloque(i0 + di, j0 + dj)) continue;
+        const cx = this.x0 + (i0 + di + 0.5) * this.p, cz = this.z0 + (j0 + dj + 0.5) * this.p, d = (cx - x) ** 2 + (cz - z) ** 2;
+        if (d < dm) { dm = d; m = (j0 + dj) * this.nx + i0 + di; }
+      }
+      if (m >= 0) return m;
+    }
+    return -1;
+  }
+  // rien ne gêne en ligne droite de a à b ? (chaque case traversée, Amanatides et Woo)
+  vue(ax, az, bx, bz) {
+    const p = this.p, fx = (ax - this.x0) / p, fz = (az - this.z0) / p, gx = (bx - this.x0) / p, gz = (bz - this.z0) / p;
+    let i = Math.floor(fx), j = Math.floor(fz);
+    const i1 = Math.floor(gx), j1 = Math.floor(gz), dx = gx - fx, dz = gz - fz, si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+    const ddx = dx ? Math.abs(1 / dx) : 1e30, ddz = dz ? Math.abs(1 / dz) : 1e30;
+    let tx = dx ? (dx > 0 ? i + 1 - fx : fx - i) * ddx : 1e30, tz = dz ? (dz > 0 ? j + 1 - fz : fz - j) * ddz : 1e30;
+    for (let n = Math.abs(i1 - i) + Math.abs(j1 - j) + 1; n > 0; n--) {
+      if (this.bloque(i, j)) return false;
+      if (tx < tz) { tx += ddx; i += si; } else { tz += ddz; j += sj; }
+    }
+    return true;
+  }
+  marquer(e) {
+    const p = this.p, r = e.r, i0 = Math.max(0, Math.floor((e.x - r - this.x0) / p)), i1 = Math.min(this.nx - 1, Math.floor((e.x + r - this.x0) / p));
+    const j0 = Math.max(0, Math.floor((e.z - r - this.z0) / p)), j1 = Math.min(this.nz - 1, Math.floor((e.z + r - this.z0) / p));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cx = this.x0 + (i + 0.5) * p, cz = this.z0 + (j + 0.5) * p;
+      if ((cx - e.x) ** 2 + (cz - e.z) ** 2 < r * r) { const k = j * this.nx + i; if (!this.ev[k]) { this.ev[k] = 1; this.evL.push(k); } }
+    }
+  }
+  // Le chemin de a à b : des points [x, z] (le premier après a, le dernier b), ou null ; evite : des disques { x, z, r } à
+  // contourner (rétrécis pour laisser libres le départ et l'arrivée). Un chemin du cache est partagé : on ne le modifie pas.
+  chemin(ax, az, bx, bz, evite = null) {
+    const cle = evite ? null : Math.round(ax * 20) + ',' + Math.round(az * 20) + '>' + Math.round(bx * 20) + ',' + Math.round(bz * 20);
+    if (cle) { const c = this.cache.get(cle); if (c !== undefined) return c; }
+    if (evite) for (const e of evite) { const r = Math.min(e.r, Math.hypot(e.x - ax, e.z - az) - 0.06, Math.hypot(e.x - bx, e.z - bz) - 0.06); if (r > 0.3) this.marquer({ x: e.x, z: e.z, r }); }
+    const res = this.chercher(ax, az, bx, bz);
+    for (const k of this.evL) this.ev[k] = 0;
+    this.evL.length = 0;
+    if (cle) { if (this.cache.size > 300) this.cache.clear(); this.cache.set(cle, res); }
+    return res;
+  }
+  chercher(ax, az, bx, bz) {
+    if (this.vue(ax, az, bx, bz)) return [[bx, bz]];
+    const a = this.proche(ax, az), b = this.proche(bx, bz);
+    if (a < 0 || b < 0) return null;
+    const nx = this.nx, nz = this.nz, g = this.g, de = this.de, tg = this.tg, tf = this.tf, T = ++this.tour, B = this.b, EV = this.ev, F = this.tasF, K = this.tasK, cap = F.length;
+    const bi = b % nx, bj = (b - bi) / nx;
+    const hf = k => { const i = k % nx, di = Math.abs(i - bi), dj = Math.abs((k - i) / nx - bj); return 1.4 * (di > dj ? di + 0.414 * dj : dj + 0.414 * di); };
+    let n = 0, trouve = false, max = 40000;
+    const pousser = (k, f) => { if (n >= cap) return; let i = n++; while (i > 0) { const q = (i - 1) >> 1; if (F[q] <= f) break; F[i] = F[q]; K[i] = K[q]; i = q; } F[i] = f; K[i] = k; };
+    g[a] = 0; de[a] = -1; tg[a] = T; pousser(a, 0);
+    while (n > 0 && max-- > 0) {
+      const k = K[0], fl = F[--n], kl = K[n];
+      let i = 0;
+      for (;;) { const c1 = 2 * i + 1; if (c1 >= n) break; const c = c1 + 1 < n && F[c1 + 1] < F[c1] ? c1 + 1 : c1; if (F[c] >= fl) break; F[i] = F[c]; K[i] = K[c]; i = c; }
+      F[i] = fl; K[i] = kl;
+      if (tf[k] === T) continue; tf[k] = T;
+      if (k === b) { trouve = true; break; }
+      const ci = k % nx, cj = (k - ci) / nx, gk = g[k];
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ii = ci + di, jj = cj + dj;
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
+        const kk = jj * nx + ii;
+        if (B[kk] || EV[kk] || (di && dj && (B[k + di] || EV[k + di] || B[k + dj * nx] || EV[k + dj * nx]))) continue;
+        const ng = gk + (di && dj ? 1.414 : 1);
+        if (tg[kk] !== T || ng < g[kk]) { tg[kk] = T; g[kk] = ng; de[kk] = k; pousser(kk, ng + hf(kk)); }
+      }
+    }
+    if (!trouve) return null;
+    const pts = []; for (let k = b; k !== -1; k = de[k]) { const i = k % nx; pts.push([this.x0 + (i + 0.5) * this.p, this.z0 + ((k - i) / nx + 0.5) * this.p]); }
+    pts.reverse(); pts.push([bx, bz]);
+    const res = []; let cx = ax, cz = az, i = 0;
+    while (i < pts.length - 1) { let j = i + 1; for (let k = i + 2; k < pts.length; k++) if (this.vue(cx, cz, pts[k][0], pts[k][1])) j = k; res.push(pts[j]); cx = pts[j][0]; cz = pts[j][1]; i = j; }
+    return res;
+  }
 }
+// La porte (on arrive et l'on repart par là) et les places où l'on se tient, une personne chacune (réservées) : devant le
+// présentoir des lumignons, à genoux devant la Vierge et devant saint Joseph, devant la crèche (la grand-mère et son
+// petit-fils côte à côte), à l'autel et à la porte de la sacristie (la sacristine). [x, z, cap]
+const PORTE_E = [TX0 + TEP + 1.4, ZC + 0.4];
+const vers = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+const PLACES = {
+  cierge: [[XCH - 2.3, ZC - 7.9, Math.PI / 2], [XCH - 2.3, ZC - 7.05, Math.PI / 2]],
+  vierge: [[XCH - 0.95, ZC - 7.5, Math.PI / 2], [XCH - 0.3, ZC - 8.3, vers(XCH - 0.3, ZC - 8.3, XCH + 1.7, ZC - 7.5)]],
+  joseph: [[XCH - 0.95, ZC + 7.5, Math.PI / 2], [XCH - 0.3, ZC + 8.3, vers(XCH - 0.3, ZC + 8.3, XCH + 1.7, ZC + 7.5)]],
+  creche: [[154.4, ZC + 11.25, 0], [158.7, ZC + 11.25, 0], [157.4, ZC + 11.0, 0]],
+  crecheM: [[155.8, ZC + 11.25, 0]], crecheE: [[156.55, ZC + 11.4, -0.15]],
+  autel: [[XAUTEL - 1.05, ZC - 0.5, Math.PI / 2], [XAUTEL - 1.05, ZC + 0.6, Math.PI / 2]],
+  sac: [[XT1 + 3.2, ZC - VA0 + 0.55, Math.PI]],
+};
 // ceux qui y viennent : leur apparence (leur propre tirage), ce qu'ils y font
 const GENS = [
   { id: 'organiste', nom: 'Lucien', o: { femme: false, age: 'aine', hiver: true, assis: true, canne: false }, g: 31, garde: { lunettes: true } },
@@ -2142,6 +2430,7 @@ export class Eglise {
     for (const o of [this.E.interieur, this.E.porte.parent]) c.garder(o);
     this.gens = []; this.n = 0; this.enCreation = null; this.vu = false; this.assis = null; this.tH = 0; this.mAig = -1; this.jourL = -1; this.tBulle = 0; this.dit = false; this.ligneFerme = null;
     this.aOn = this.E.flammes.geometry.attributes.aOn; this.orgue = false; this.rnd = hasard(1874); this.sans = {};
+    this.allees = new Allees(this.E.col); this.res = {}; // (les allées : construites en approchant ; les places prises)
   }
   get dedans() { return this.c.jeu.dedans === 'eglise'; }
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
@@ -2150,7 +2439,7 @@ export class Eglise {
   get ouverte() { return ouvert(this.c.jeu.minutes, 'eglise'); }
   get quand() { const m = this.c.jeu.minutes, h = heureDe(m), o = HORAIRES.eglise[0]; return (h < o ? 'à ' : 'demain à ') + `${Math.floor(o / 60)} h ${String(o % 60).padStart(2, '0')}`; }
   // un banc tout près (le bout d'un rang, côté allée), le présentoir des lumignons
-  get banc() { if (!this.dedans || this.assis || this.c.jeu.auVolant) return null; const j = this.c.jeu.joueur.pos; let m = null, d = 1.05; for (const b of this.L.bancs) { if (!b.bout && !b.stalle) continue; const e = Math.hypot(j.x - b.x - 0.4, j.z - (b.z - Math.sign(b.z - ZC) * 0.35)); if (e < d) { d = e; m = b; } } return m; }
+  get banc() { if (!this.dedans || this.assis || this.c.jeu.auVolant) return null; const j = this.c.jeu.joueur.pos; let m = null, d = 1.05; for (const b of this.L.bancs) { if ((!b.bout && !b.stalle) || (!b.stalle && this.gens.some(o => o.banc && o.banc.rang === b.rang && o.banc.s === b.s))) continue; const e = Math.hypot(j.x - b.x - 0.4, j.z - (b.z - Math.sign(b.z - ZC) * 0.35)); if (e < d) { d = e; m = b; } } return m; }
   get presCierge() { return this.dedans && !this.assis && this.pres(this.L.cierge, 1.3); }
   agir() {
     const c = this.c;
@@ -2169,7 +2458,7 @@ export class Eglise {
   passer(entrer) {
     const c = this.c, E = this.E;
     c.ctrl.relacher();
-    if (entrer) { while (this.n < GENS.length) this.creer(true); this.horaires(true); }
+    if (entrer) { while (this.n < GENS.length) this.creer(true); this.allees.construire(); this.horaires(true); }
     if (E.colPorte) E.colPorte.fantome = true;
     c.gestes.passer(this.L, entrer, {
       fondu: noir => $('fondu').classList.toggle('noir', noir),
@@ -2276,84 +2565,212 @@ export class Eglise {
   // l'arrivée (par la porte si on est dedans ; sinon, déjà à sa place), le départ (vers la porte, ou d'un coup)
   horaires(sauter = false) {
     const m = this.c.jeu.minutes, dedans = this.dedans && !sauter;
+    // (par la porte, un seul à la fois : pas deux qui apparaissent l'un dans l'autre)
+    let porte = dedans && this.gens.some(g => g.mode !== 'cache' && Math.hypot(g.p.pos.x - PORTE_E[0], g.p.pos.z - PORTE_E[1]) < 1.0);
     for (const g of this.gens) {
       const v = this.voulu(g, m), cle = v ? v.quoi + (v.banc ?? '') : null;
       if (cle === g.cle) continue;
+      if (!v) { g.cle = cle; g.voulu = v; if (dedans && g.mode !== 'cache' && g.id !== 'organiste') { if (!g.part) this.partir(g); } else this.cacher(g); continue; }
+      // (déjà là, pour autre chose : il ressort, et revient pour la suite ; à la porte, pas si le joueur s'y tient)
+      if (dedans && g.mode !== 'cache' && g.id !== 'organiste') { if (!g.part) this.partir(g); continue; }
+      if (dedans && g.id !== 'organiste' && g.id !== 'sacristine') { if (porte || this.pres({ x: PORTE_E[0], z: PORTE_E[1] }, 1.4)) continue; porte = true; }
       g.cle = cle; g.voulu = v;
-      if (!v) { if (dedans && g.mode !== 'cache' && g.id !== 'organiste') this.partir(g); else this.cacher(g); continue; }
       this.commencer(g, !dedans || g.id === 'organiste');
     }
   }
-  cacher(g) { const p = g.p; p.assis = false; p.outil = null; p.caresse = null; p.clavier = false; p.transition = null; g.mode = 'cache'; g.ch = null; p.m.groupe.visible = false; this.c.hud.placer(g.etq, 0, 0, 0, false); }
+  cacher(g) { const p = g.p; this.liberer(g); g.banc = null; g.part = false; p.assis = false; p.outil = null; p.caresse = null; p.clavier = false; p.transition = null; p.regard = null; g.mode = 'cache'; g.ch = null; g.tr = null; p.m.groupe.visible = false; this.c.hud.placer(g.etq, 0, 0, 0, false); }
   montrer(g) { g.p.m.groupe.visible = this.E.interieur.visible; }
-  // aller quelque part par les allées (depuis la porte, ou depuis là où l'on est), puis apres()
-  aller(g, but, apres, depuis = null) {
-    const p = g.p, a = depuis || this.noeudProche(p.pos.x, p.pos.z);
-    g.ch = [...itineraire(a, but)]; if (!depuis) g.ch.unshift([p.pos.x, p.pos.z]); g.k = 0; g.apres = apres; g.mode = 'marche';
-    p.assis = false; p.caresse = null; p.outil = null; p.clavier = false; p.transition = null;
+  // une place libre de sa sorte (PLACES), réservée pour g : [x, z, cap], ou null
+  prendre(g, sorte) {
+    this.liberer(g);
+    const L = PLACES[sorte];
+    for (let i = 0; i < L.length; i++) { const k = sorte + i; if (!this.res[k]) { this.res[k] = g; g.place = k; return L[i]; } }
+    return null;
   }
-  noeudProche(x, z) { let m = 'E', d = 1e9; for (const k in NOEUDS) { const e = Math.hypot(NOEUDS[k][0] - x, NOEUDS[k][1] - z); if (e < d) { d = e; m = k; } } return m; }
-  // ce que fait chacun, une fois arrivé : s'asseoir, s'agenouiller, regarder la crèche, allumer un lumignon, jouer de l'orgue
+  liberer(g) { if (g.place && this.res[g.place] === g) delete this.res[g.place]; g.place = null; }
+  // un banc pour g : un rang (et un côté) où personne n'est, ni le joueur assis au bout
+  prendreBanc(g, n) {
+    const B = this.L.bancs.filter(b => !b.stalle), pris = b => (this.assis && this.assis.b.rang === b.rang && this.assis.b.s === b.s) || this.gens.some(o => o !== g && o.banc && o.banc.rang === b.rang && o.banc.s === b.s);
+    for (let i = 0; i < B.length; i++) { const b = B[(((n + i * 7) % B.length) + B.length) % B.length]; if (!pris(b)) { g.banc = b; return b; } }
+    return null;
+  }
+  // Marcher jusqu'à (x, z) par les allées (Allees), puis par les points de fin (l'entrée d'un banc), puis apres() ; debut :
+  // des points d'abord (la sortie d'un banc), le chemin cherché depuis le dernier.
+  marcher(g, x, z, apres, fin = null, debut = null) {
+    const p = g.p, A = this.allees, d = debut ? debut[debut.length - 1] : [p.pos.x, p.pos.z];
+    p.assis = false; p.caresse = null; p.outil = null; p.clavier = false; p.transition = null; p.regard = null;
+    const ch = (A.pret && A.chemin(d[0], d[1], x, z)) || [[x, z]];
+    g.ch = [...(debut || []), ...ch, ...(fin || [])]; g.n0 = debut ? debut.length : 0; g.n1 = g.n0 + ch.length;
+    g.k = 0; g.apres = apres; g.mode = 'marche'; g.attente = 0; g.tRefait = 0; g.but = [x, z]; g.fin = fin;
+  }
+  // aller à une place de sa sorte, puis faire(P) : d'un coup si on ne regarde pas (place), sinon à pied
+  rejoindre(g, sorte, faire, place) {
+    const P = this.prendre(g, sorte);
+    if (!P) return false;
+    const ici = () => { g.p.h = P[2]; faire(P); };
+    if (place) { g.p.placer(P[0], P[1], P[2]); ici(); } else this.marcher(g, P[0], P[1], ici);
+    return true;
+  }
+  // ce que fait chacun, une fois arrivé : s'asseoir sur un banc, s'agenouiller, regarder la crèche, allumer un lumignon,
+  // jouer de l'orgue, ranger (la sacristine) ; place : d'un coup, à sa place (on ne regarde pas), sinon par la porte
   commencer(g, place) {
     const p = g.p, v = g.voulu, q = v.quoi;
+    this.liberer(g); g.banc = null; g.part = false; g.tr = null; p.assis = false; p.caresse = null; p.outil = null; p.regard = null; p.transition = null;
     if (q === 'orgue') { const o = this.L.orgue; p.placer(o.x, o.z, o.h); this.poser(g, o, true); p.clavier = true; p.clavierZ = 0.62; g.mode = 'orgue'; this.montrer(g); return; }
-    const arrivee = () => { if (place) { p.placer(NOEUDS.E[0], NOEUDS.E[1], Math.PI / 2); } };
-    arrivee();
-    if (q === 'sacristine') { const fin = () => this.sacristine(g); if (place) { const f = this.L.fleurs[0]; p.placer(NOEUDS.autel[0], NOEUDS.autel[1], Math.PI / 2); g.tache = { fin: 0 }; fin(); } else { p.placer(NOEUDS.sac[0], NOEUDS.sac[1], 0); this.montrer(g); this.aller(g, 'autel', fin, 'sac'); } return; }
-    if (q === 'banc') {
-      const bancs = this.L.bancs.filter(b => !b.stalle), b = bancs[v.banc % bancs.length], s = Math.sign(b.z - ZC), assise = () => { this.poser(g, b); g.mode = 'prie'; };
-      if (place) { assise(); this.montrer(g); return; }
-      this.montrer(g); this.aller(g, 'Bn', null, 'E'); g.ch = [...itineraire('E', 'A'), [b.x + 0.6, ZC], [b.x + 0.6, b.z - s * 0.1]]; g.ch.unshift([p.pos.x, p.pos.z]); g.apres = assise; return;
+    if (q === 'sacristine') {
+      if (place) this.rejoindre(g, 'autel', () => this.travail(g, 'autel'), true);
+      else { const P = PLACES.sac[0]; p.placer(P[0], P[1], P[2]); this.sacristine(g); }
+      this.montrer(g); return;
     }
-    const but = q === 'cierge' ? 'rack' : q === 'creche' ? 'creche' : q === 'joseph' ? 'joseph' : 'vierge';
-    const ici = () => {
-      const P = NOEUDS[but], hcap = but === 'creche' ? 0 : Math.PI / 2;
-      p.placer(P[0] + (g.id === 'enfant' ? 0.7 : 0), P[1] + (g.id === 'enfant' ? -0.3 : 0), hcap);
-      if (q === 'cierge') { g.mode = 'cierge'; g.tT = 0; p.outil = { d: [-0.08, 1.02, 0.55], g: [0.14, 1.0, 0.3] }; }
-      else if (q === 'creche') { g.mode = 'regarde'; p.regard = { x: 156.5, y: 1.2, z: ZC + 13.6 }; }
-      else { g.mode = 'genou'; p.caresse = { x: 0.0, y: 0.95, z: 0.26, w: 0 }; }
-    };
-    if (place) { ici(); this.montrer(g); return; }
-    this.montrer(g); this.aller(g, but, ici, 'E');
-    if (g.id === 'enfant') g.ch = g.ch.map(([x, z]) => [x + 0.55, z - 0.4]);
+    if (!place) { const e = g.id === 'enfant'; p.placer(PORTE_E[0] - (e ? 0.6 : 0), PORTE_E[1] + (e ? 0.65 : 0), Math.PI / 2); }
+    this.montrer(g);
+    const sorte = q === 'creche' ? (g.id === 'mamie' ? 'crecheM' : g.id === 'enfant' ? 'crecheE' : 'creche') : q;
+    const faire = {
+      cierge: () => { g.mode = 'cierge'; g.tT = 0; p.outil = { d: [-0.08, 1.02, 0.55], g: [0.14, 1.0, 0.3] }; },
+      creche: () => { g.mode = 'regarde'; p.regard = { x: 156.5, y: 1.2, z: ZC + 13.6 }; },
+      vierge: () => this.genou(g), joseph: () => this.genou(g),
+    }[q];
+    if (q !== 'banc' && this.rejoindre(g, sorte, faire, place)) return;
+    // un banc (ou, toutes les places prises, un banc quand même)
+    const b = this.prendreBanc(g, v.banc ?? 0);
+    if (!b) { if (!this.rejoindre(g, 'creche', () => { g.mode = 'regarde'; p.regard = { x: 156.5, y: 1.2, z: ZC + 13.6 }; }, place)) g.mode = 'debout'; return; }
+    if (place) { this.poser(g, b); g.mode = 'prie'; return; }
+    const s = Math.sign(b.z - ZC);
+    this.marcher(g, b.x + 0.5, ZC + s * 0.5, () => this.asseoirG(g, b), [[b.x + 0.5, b.z]]);
   }
+  genou(g) { g.mode = 'genou'; g.p.caresse = { x: 0, y: 0.95, z: 0.26, w: 0 }; }
   // s'asseoir à une place { x, z, h, y0 } (d'un coup)
   poser(g, l, clavier = false) {
     const p = g.p, grp = p.m.groupe;
     p.assis = true; p.transition = null; p.y0 = l.y0 ?? Y0; p.siege = l.siege ?? 0.45; p.clavier = clavier;
     grp.position.set(l.x, 0, l.z); grp.rotation.y = l.h; p.h = p.hv = l.h; p.pos.set(l.x, 0, l.z); p.sync(0, 0);
   }
-  partir(g) { this.aller(g, 'E', () => this.cacher(g)); }
+  // s'asseoir sur un banc (entré dans le rang : on se tourne, on s'assoit, 0,9 s) ; se lever (0,8 s, devant le banc)
+  asseoirG(g, b) {
+    const p = g.p;
+    g.mode = 'assoit'; g.tr = { t: 0, d: 0.9, x0: p.pos.x, z0: p.pos.z, h0: p.h, b, apres: null };
+    p.assis = true; p.transition = 0; p.y0 = b.y0 ?? Y0; p.siege = 0.45; p.v = 0;
+  }
+  leverG(g, apres) { g.mode = 'leve'; g.tr = { t: 0, d: 0.8, b: g.banc, apres }; g.p.transition = 1; }
+  relever(g, apres) { g.mode = 'releve'; g.tr = { apres }; }
+  // repartir par la porte : se lever d'abord (sortir du rang par l'allée), se relever d'un genou
+  partir(g) {
+    g.part = true; this.liberer(g);
+    const fin = () => this.cacher(g), aller = debut => this.marcher(g, PORTE_E[0], PORTE_E[1], fin, null, debut);
+    const b = g.banc, allee = b ? [[b.x + 0.5, ZC + Math.sign(b.z - ZC) * 0.5]] : null;
+    if (g.mode === 'prie' || g.mode === 'assoit') this.leverG(g, () => aller(allee));
+    else if (g.mode === 'leve') g.tr.apres = () => aller(allee);
+    else if (g.mode === 'genou' || g.mode === 'releve') this.relever(g, () => aller(null));
+    else if (g.mode === 'marche' && b && g.k >= g.n1) aller(allee);
+    else aller(null);
+  }
   // la sacristine : les fleurs de l'autel, les cierges de la Vierge, la crèche, un tour par la sacristie
   sacristine(g) {
-    const p = g.p, r = this.rnd(), but = r < 0.45 ? 'autel' : r < 0.7 ? 'vierge' : r < 0.88 ? 'creche' : 'sac', ici = this.noeudProche(p.pos.x, p.pos.z);
-    const faire = () => {
-      g.mode = 'travail'; g.tT = 25 + this.rnd() * 40;
-      if (but === 'autel') { p.h = Math.PI / 2; p.outil = { d: [-0.15, 1.25, 0.5], g: [0.15, 1.25, 0.5] }; }
-      else if (but === 'vierge') { p.h = Math.PI / 2; p.outil = { d: [-0.05, 1.1, 0.45], g: [0.2, 0.95, 0.35] }; }
-      else if (but === 'creche') { p.h = 0; p.regard = { x: 156.5, y: 1.0, z: ZC + 13.6 }; }
-      else { g.tT = 8; }
-    };
-    if (ici === but) faire(); else this.aller(g, but, faire);
+    const r = this.rnd(), sorte = r < 0.45 ? 'autel' : r < 0.7 ? 'vierge' : r < 0.88 ? 'creche' : 'sac';
+    if (!this.rejoindre(g, sorte, () => this.travail(g, sorte), false) && !this.rejoindre(g, 'autel', () => this.travail(g, 'autel'), false)) this.travail(g, 'sac');
   }
-  // une image de la vie : marcher le long de son chemin, prier, allumer, travailler ; une parole quand on passe tout près
+  travail(g, sorte) {
+    const p = g.p;
+    g.mode = 'travail'; g.tT = sorte === 'sac' ? 8 : 25 + this.rnd() * 40;
+    if (sorte === 'autel') p.outil = { d: [-0.15, 1.25, 0.5], g: [0.15, 1.25, 0.5] };
+    else if (sorte === 'vierge') p.outil = { d: [-0.05, 1.1, 0.45], g: [0.2, 0.95, 0.35] };
+    else if (sorte === 'creche') p.regard = { x: 156.5, y: 1.0, z: ZC + 13.6 };
+  }
+  // (o, en (ox, oz), est-il juste devant p qui marche vers (ux, uz) ?)
+  devantDe(p, ux, uz, ox, oz, loin) { const rx = ox - p.pos.x, rz = oz - p.pos.z, av = rx * ux + rz * uz; return av > 0.05 && av < loin && Math.abs(rx * uz - rz * ux) < 0.5; }
+  // (o marche-t-il dans le même sens ?)
+  memeSens(o, ux, uz) { const q = o.ch && o.ch[o.k]; if (!q || o.attente > 0) return false; const dx = q[0] - o.p.pos.x, dz = q[1] - o.p.pos.z, l = Math.hypot(dx, dz) || 1; return (dx * ux + dz * uz) / l > 0.5; }
+  // Un pas le long de son chemin. Quelqu'un devant (le joueur, un autre arrêté ou qui vient en face) : on attend, puis on le
+  // contourne (le chemin refait autour de lui, s'il n'est pas trop long ; sinon on attend qu'il passe) ; dans le même sens,
+  // on le suit à son pas. Dans un rang de bancs (les points du début et de la fin), on attend seulement.
+  pas(g, dt, t, J) {
+    const p = g.p, q = g.ch[g.k];
+    if (!q) { g.mode = 'debout'; g.ch = null; const f = g.apres; g.apres = null; if (f) f(); return; }
+    const dern = g.k === g.ch.length - 1, ex = q[0] - p.pos.x, ez = q[1] - p.pos.z, dd = Math.hypot(ex, ez);
+    if (dd < (dern ? 0.1 : 0.28)) { g.k++; return; }
+    const ux = ex / dd, uz = ez / dd, i = this.gens.indexOf(g);
+    g.tRefait -= dt;
+    let o = null, suivre = 0, moi = false;
+    if (!J.assis && this.devantDe(p, ux, uz, J.pos.x, J.pos.z, 0.95)) { o = { x: J.pos.x, z: J.pos.z, r: 0.72 }; moi = true; }
+    else for (let k = 0; k < this.gens.length; k++) {
+      const h = this.gens[k];
+      if (h === g || h.mode === 'cache' || h.id === 'organiste' || h.p.assis || !this.devantDe(p, ux, uz, h.p.pos.x, h.p.pos.z, 0.85)) continue;
+      if (h.mode === 'marche' && this.memeSens(h, ux, uz)) { suivre = Math.max(0.12, h.p.v); continue; }
+      // (deux qui se croisent : le premier de la liste contourne, l'autre attend un peu plus)
+      o = { x: h.p.pos.x, z: h.p.pos.z, r: 0.64, prio: h.mode === 'marche' && k < i };
+      break;
+    }
+    if (o) {
+      g.attente += dt;
+      const dans = g.k >= g.n0 && g.k < g.n1;
+      if (dans && g.tRefait <= 0 && g.attente > (o.prio ? 2.5 : 0.6) && this.allees.pret) {
+        g.tRefait = 1.5;
+        const reste = Math.hypot(g.ch[g.n1 - 1][0] - p.pos.x, g.ch[g.n1 - 1][1] - p.pos.z);
+        const ch = this.allees.chemin(p.pos.x, p.pos.z, g.but[0], g.but[1], [o]);
+        let l = 0; if (ch) { let x = p.pos.x, z = p.pos.z; for (const [a, b] of ch) { l += Math.hypot(a - x, b - z); x = a; z = b; } }
+        if (ch && l < reste * 2.2 + 5) { g.ch = [...ch, ...(g.fin || [])]; g.n0 = 0; g.n1 = ch.length; g.k = 0; g.attente = 0; g.contourne = (g.contourne || 0) + 1; }
+        else if (moi) g.attendJ = (g.attendJ || 0) + 1;
+      }
+      if (p.m.groupe.visible) p.update(dt, 0, 0, 0, false, LIBRE_, t + g.ph);
+      return;
+    }
+    g.attente = 0;
+    let v = Math.min(g.id === 'enfant' ? 1.05 : g.G.o?.age === 'aine' ? 0.8 : 1.0, (dern ? 0.3 : 0.62) + dd * 1.4);
+    if (suivre) v = Math.min(v, suivre + 0.05);
+    p.update(dt, ux, uz, 1, false, LIBRE_, t + g.ph, v);
+  }
+  // personne ne traverse personne : ceux qui sont debout s'écartent l'un de l'autre (celui qui marche bouge), et le joueur est
+  // tenu hors d'eux (il ne les traverse pas)
+  ecarter(J, joueur) {
+    const L = this.gens.filter(g => g.mode !== 'cache' && g.id !== 'organiste' && !g.p.assis), R = 0.58;
+    for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+      const A = L[a].p.pos, Bp = L[b].p.pos, dx = Bp.x - A.x, dz = Bp.z - A.z, d = Math.hypot(dx, dz);
+      if (d >= R || d < 1e-5) continue;
+      const ma = L[a].mode === 'marche', mb = L[b].mode === 'marche', e = R - d, ka = ma && mb ? 0.5 : ma ? 1 : 0, kb = ma && mb ? 0.5 : mb ? 1 : 0;
+      A.x -= dx / d * e * ka; A.z -= dz / d * e * ka; Bp.x += dx / d * e * kb; Bp.z += dz / d * e * kb;
+    }
+    for (const g of L) { g.p.m.groupe.position.x = g.p.pos.x; g.p.m.groupe.position.z = g.p.pos.z; }
+    if (!joueur) return;
+    for (const g of L) {
+      const P = g.p.pos, dx = J.pos.x - P.x, dz = J.pos.z - P.z, d = Math.hypot(dx, dz), Rj = J.r + 0.26;
+      if (d >= Rj || d < 1e-5) continue;
+      J.pos.x = P.x + dx / d * Rj; J.pos.z = P.z + dz / d * Rj; J.m.groupe.position.x = J.pos.x; J.m.groupe.position.z = J.pos.z;
+    }
+  }
+  // une image de la vie : marcher, s'asseoir et se lever, prier, allumer, travailler ; une parole quand on passe tout près
   vivre(dt, t) {
-    const c = this.c, j = c.jeu.joueur.pos, cam = c.camera.position;
+    const c = this.c, J = c.jeu.joueur, j = J.pos, cam = c.camera.position;
     this.tBulle -= dt;
     for (const g of this.gens) {
       const p = g.p;
       if (g.mode === 'cache') continue;
-      const vu = p.m.groupe.visible, dc = Math.hypot(cam.x - p.pos.x, cam.z - p.pos.z);
-      if (g.mode === 'marche') {
-        const q = g.ch[g.k];
-        if (!q) { g.mode = 'debout'; const f = g.apres; g.apres = null; if (f) f(); continue; }
-        const dx = q[0] - p.pos.x, dz = q[1] - p.pos.z, l = Math.hypot(dx, dz);
-        if (l < 0.25) { g.k++; continue; }
-        p.update(dt, dx, dz, 1, false, LIBRE_, t + g.ph, g.id === 'enfant' ? 1.05 : g.G.o?.age === 'aine' ? 0.8 : 1.0);
+      const vu = p.m.groupe.visible, dc = Math.hypot(cam.x - p.pos.x, cam.z - p.pos.z), T = g.tr;
+      if (g.mode === 'marche') this.pas(g, dt, t, J);
+      else if (g.mode === 'assoit') {
+        T.t += dt; const u = Math.min(1, T.t / T.d), k = lisse(u * 1.3), grp = p.m.groupe, b = T.b;
+        grp.position.set(T.x0 + (b.x - T.x0) * k, 0, T.z0 + (b.z - T.z0) * k); grp.rotation.set(0, T.h0 + angle(b.h - T.h0) * k, 0);
+        p.transition = lisse((u - 0.2) / 0.8); p.pos.x = grp.position.x; p.pos.z = grp.position.z; p.h = p.hv = grp.rotation.y; p.sync(dt, t + g.ph);
+        if (u >= 1) { this.poser(g, b); g.mode = 'prie'; g.tr = null; }
+      } else if (g.mode === 'leve') {
+        T.t += dt; const u = Math.min(1, T.t / T.d), b = T.b, dx = b.x + 0.5, k = lisse((u - 0.3) / 0.7), grp = p.m.groupe;
+        grp.position.set(b.x + (dx - b.x) * k, 0, b.z); p.transition = 1 - lisse(u / 0.8); p.pos.x = grp.position.x; p.pos.z = b.z; p.sync(dt, t + g.ph);
+        if (u >= 1) { p.assis = false; p.transition = null; p.y0 = 0; p.siege = 0; p.placer(dx, b.z, b.h); g.tr = null; g.mode = 'debout'; if (T.apres) T.apres(); }
+      } else if (g.mode === 'releve') {
+        if (p.caresse) p.caresse.w = Math.max(0, p.caresse.w - dt * 1.8);
+        if (!p.caresse || p.caresse.w <= 0) { p.caresse = null; g.mode = 'debout'; g.tr = null; if (T.apres) T.apres(); }
+        else if (vu) p.update(dt, 0, 0, 0, false, LIBRE_, t + g.ph);
       } else if (p.assis) { if (vu && dc < 60) p.sync(dt, t + g.ph); }
       else {
         if (g.mode === 'genou' && p.caresse) p.caresse.w = Math.min(1, p.caresse.w + dt * 1.5);
-        if (g.mode === 'cierge') { g.tT += dt; if (g.tT > 3 && p.outil) { p.outil = null; const libres = this.L.lumignons.filter(i => !this.aOn.array[i]); if (libres.length) { this.aOn.array[libres[Math.floor(this.rnd() * libres.length)]] = 1; this.aOn.needsUpdate = true; } this.aller(g, 'vierge', () => { g.mode = 'genou'; p.h = Math.PI / 2; p.caresse = { x: 0, y: 0.95, z: 0.26, w: 0 }; }); continue; } }
+        if (g.mode === 'cierge') {
+          g.tT += dt;
+          if (g.tT > 3 && p.outil) {
+            p.outil = null; const libres = this.L.lumignons.filter(i => !this.aOn.array[i]);
+            if (libres.length) { this.aOn.array[libres[Math.floor(this.rnd() * libres.length)]] = 1; this.aOn.needsUpdate = true; }
+            if (!this.rejoindre(g, 'vierge', () => this.genou(g), false)) g.mode = 'regarde';
+            continue;
+          }
+        }
         if (g.mode === 'travail') { g.tT -= dt; if (g.tT <= 0) { p.outil = null; p.regard = null; this.sacristine(g); continue; } }
         if (vu && dc < 60) p.update(dt, 0, 0, 0, false, LIBRE_, t + g.ph);
       }
@@ -2369,6 +2786,7 @@ export class Eglise {
         if (g.etq.vu) c.hud.placer(g.etq, p.pos.x, (p.assis ? Y0 + 1.5 : p.pos.y + 2.0), p.pos.z, true);
       }
     }
+    this.ecarter(J, !this.assis && !c.gestes.actif && !c.jeu.auVolant);
   }
 
   /* -- par image (main.js : avec les étiquettes) ; rend vrai si une étiquette de l'église est montrée */
@@ -2397,6 +2815,7 @@ export class Eglise {
     // (créés en approchant de la porte, à pied ou non, à moins de 45 m ; pas depuis un autre intérieur : chez Solumatic, à 60 m,
     // ils changeaient la scène retirée)
     if (this.n < GENS.length && (!J.dedans || this.dedans) && Math.hypot(ego.x - L.dehors.x, ego.z - L.dehors.z) < 45) this.creer(false);
+    else if (!this.allees.pret && (!J.dedans || this.dedans) && Math.hypot(ego.x - L.dehors.x, ego.z - L.dehors.z) < 45) this.allees.construire(2500); // (puis les allées, par morceaux)
     if ((this.tH -= dt) <= 0) { this.tH = 0.5; this.horaires(); }
     this.orgue = this.gens.some(g => g.id === 'organiste' && g.mode === 'orgue');
     if (this.dedans) {
@@ -2430,7 +2849,8 @@ export class Eglise {
   // les taches de contact de ceux qui sont debout, dedans (main.js : majTaches)
   taches(T) { for (const g of this.gens) if (g.mode !== 'cache' && !g.p.assis && g.p.m.groupe.visible) T.poser(g.p.pos.x, g.p.pos.z, 0.4, 0.4, 0, g.p.pos.y); }
   // (essais) où en est chacun
-  etats() { return this.gens.map(g => ({ id: g.id, mode: g.mode, quoi: g.voulu && g.voulu.quoi, x: +g.p.pos.x.toFixed(2), z: +g.p.pos.z.toFixed(2), visible: g.p.m.groupe.visible })); }
+  etats() { return this.gens.map(g => ({ id: g.id, mode: g.mode, quoi: g.voulu && g.voulu.quoi, x: +g.p.pos.x.toFixed(2), z: +g.p.pos.z.toFixed(2), visible: g.p.m.groupe.visible, assis: g.p.assis, place: g.place, banc: g.banc ? g.banc.rang + ':' + g.banc.s : null, entree: g.mode === 'marche' && (g.k < g.n0 || g.k >= g.n1), contourne: g.contourne || 0, attendJ: g.attendJ || 0 })); }
 }
+Eglise.PLACES = PLACES; // (essais)
 // l'école ce jour-là (outils.js : sorteEcole), pour la grand-mère et son petit-fils
 const sorteEcoleJ = m => { const j = jourDe(m), s = jourSemaine(j); return s === 0 || s === 6 ? 'ferme' : s === 3 ? 'loisirs' : 'ecole'; };
