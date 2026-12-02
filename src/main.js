@@ -432,11 +432,12 @@ const SRC_GAREES = sourceGarees({
 });
 // Un véhicule figé dans le décor fusionné (P : ses morceaux, notés par monde.js, Grille : userData.plage), effacé sans rien
 // redessiner d'autre : ses indices sur un même sommet (des triangles vides), seule leur plage repart à la carte graphique ;
-// ses textes dans l'atlas (P.atlas : le nom aux portières) réunis en un point ; sa boîte de collision retirée ; sa tache de
-// contact transparente (le maillage des taches : monde.js)
+// ses textes dans l'atlas (P.atlas : le nom aux portières) et ses vitres transparentes (P.vitres : quartier.js, un maillage
+// à part) réunis en un point ; sa boîte de collision retirée ; sa tache de contact transparente (le maillage des taches :
+// monde.js)
 function effacerDuDecor(P) {
   for (const mo of P.morceaux) { const ix = mo.m.geometry.index, a = ix.array; a.fill(a[mo.i0], mo.i0, mo.i0 + mo.n); ix.addUpdateRange(mo.i0, mo.n); ix.needsUpdate = true; }
-  if (P.atlas) for (const mo of P.atlas.morceaux) { const at = mo.m.geometry.attributes.position, a = at.array, i0 = mo.i0 * 3, n = mo.n * 3; for (let i = 3; i < n; i++) a[i0 + i] = a[i0 + i % 3]; at.addUpdateRange(i0, n); at.needsUpdate = true; }
+  for (const S of [P.atlas, P.vitres]) if (S) for (const mo of S.morceaux) { const at = mo.m.geometry.attributes.position, a = at.array, i0 = mo.i0 * 3, n = mo.n * 3; for (let i = 3; i < n; i++) a[i0 + i] = a[i0 + i % 3]; at.addUpdateRange(i0, n); at.needsUpdate = true; }
   if (P.boite) col.retirer(P.boite);
   const at = monde.parvis4.ao && monde.parvis4.ao.geometry.attributes.color;
   if (at && P.contact) { const [a0, a1] = P.contact, s = at.itemSize; for (let i = a0; i < a1; i++) at.array[i * s + 3] = 0; at.addUpdateRange(a0 * s, (a1 - a0) * s); at.needsUpdate = true; }

@@ -717,9 +717,30 @@ if (scenario === 'garees') {
       let tache = true; { const [a0, a1] = P.contact; for (let i = a0; i < a1; i++) if (ao.array[i * ao.itemSize + 3] !== 0) tache = false; }
       const autres = G.slice(1).every(q => q.P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0 + 1; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return true; return false; }));
       GA.log.push(['le quartier : la figée effacée du décor (ses triangles vides, sa boîte retirée, sa tache transparente), les autres intactes', g.pris && vide && !CL.col.boites.includes(P.boite) && tache && autres]);
+      // (ses vitres : transparentes comme celles de sa jumelle, dans un maillage à part, effacées avec elle ; JOURNAL, lot 44,
+      // « Reste » : opaques tant qu'elle était garée)
+      const mv = P.vitres && P.vitres.morceaux[0] && P.vitres.morceaux[0].m, pos = mv && mv.geometry.attributes.position.array;
+      const vitresVides = !!mv && P.vitres.morceaux.every(mo => { for (let i = 3; i < mo.n * 3; i++) if (pos[mo.i0 * 3 + i] !== pos[mo.i0 * 3 + i % 3]) return false; return true; });
+      const vitresAutres = G.slice(1).every(q => q.P.vitres && q.P.vitres.morceaux.length && q.P.vitres.morceaux.every(mo => mo.m === mv && mo.n > 0));
+      const vj = []; v.m.groupe.traverse(o => { if (o.isMesh && o.material.transparent && o.material !== CL.monde.panneaux[0].material) vj.push(o.material); });
+      GA.log.push([`le quartier : leurs vitres transparentes, de la matière de celles de la jumelle (un maillage pour toutes, ${mv ? mv.geometry.attributes.position.count : 0} sommets), effacées avec elle`, !!mv && !!mv.parent && vj.includes(mv.material) && vitresVides && vitresAutres]);
       GA.rouler('le quartier', v);
     });
     await voir('quartier-apres', g0.x, g0.y, g0.z, 5, 6);
+    // une figée et une jumelle côte à côte, de près : les mêmes vitres (la jumelle de la figée prise, posée à côté d'une autre)
+    const cote = await pas(() => {
+      const G = CL.monde.lieux.quartier.garees, q = G.find(x => !x.pris && Math.abs(Math.sin(x.h)) > 0.5), v = GA.laissees[GA.laissees.length - 1];
+      if (!q || !v) return null;
+      const co = Math.cos(q.h), si = Math.sin(q.h);
+      GA.avant = { v, x: v.p.pos.x, z: v.p.pos.z, h: v.p.h }; // (remise ensuite là où on l'a laissée : à côté d'une figée, elle gênerait de la prendre)
+      v.p.placer(q.x + co * 2.6, q.z - si * 2.6, q.h); CL.step(2);
+      const mx = q.x + co * 1.3, mz = q.z - si * 1.3, fx = Math.sin(q.h), fz = Math.cos(q.h);
+      return { p: [mx + fx * 3.8 - co * 2.2, 2.2, mz + fz * 3.8 + si * 2.2], t: [mx, 0.9, mz] };
+    });
+    if (cote) {
+      await ev(c => { CL.photo(...c.p, ...c.t); CL.step(2); }, cote); await capture('vitres-cote-a-cote');
+      await ev(() => { CL.photo(); const A = GA.avant; A.v.p.placer(A.x, A.z, A.h); CL.step(2); });
+    }
   }
   // 6. une voiture prise, laissée loin (celle du parking du domaine : on est allé au château) : redevenue une voiture garée
   // (un maillage, une boîte), à sa place, qu'on reprend ; au-delà de PRISES_MAX voitures prises (sept voitures du quartier
