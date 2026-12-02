@@ -10,7 +10,8 @@
 // tombée de la nuit (PORTES.soiree), les guirlandes s'allument, la sono passe au bal (audio.js), on danse sur la piste, à
 // deux en se tenant les mains, entre amis, les enfants qui sautent ; d'autres regardent et tapent dans leurs mains ; plus
 // de monde à table. À la fermeture (PORTES.fermeture), la musique s'arrête, ils disent au revoir, rejoignent leur voiture
-// qui repart par l'allée, phares allumés. L'implantation : monde.js, lieux.portesOuvertes (la caisse et sa file, le bar,
+// qui repart par l'allée, phares allumés ; poussée par un choc (chocs.js), ils vont à elle là où elle est, elle repart de
+// là si elle peut rejoindre l'allée, sinon elle disparaît hors de la vue avec eux. L'implantation : monde.js, lieux.portesOuvertes (la caisse et sa file, le bar,
 // le buffet, les tables, la piste, la sono, l'entrée, le parking des visiteurs, les guirlandes allumées).
 // L'interface avec la mission (mission4.js) :
 // - ouvrir(plein) : les portes ouvrent (10 h), les visiteurs commencent à arriver (plein : la cour déjà remplie, derrière
@@ -97,7 +98,7 @@ const INVITES = [
 const PROGRAMME_INVITE = 5;
 // le chemin des voitures qui repartent : le milieu de l'allée, la file de la départementale vers l'ouest (vehicules.js : zVoie)
 const ALLEE_X = -90.6, VOIE_Z = 8.3, VIRAGE = 5.6;
-const V = new THREE.Vector3(), VU = new THREE.Vector3(), M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const V = new THREE.Vector3(), VU = new THREE.Vector3(), M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), SONDE = { x: 0, z: 0 };
 
 // L'implantation des portes ouvertes (monde.js) : lieux.portes, ou l'objet de lieux qui a la caisse, le bar et le buffet
 // (le nom peut changer : lieux.portes sert aussi aux portes des boutiques des clients)
@@ -410,16 +411,60 @@ export class Visiteurs {
   }
   // Le chemin d'une voiture qui repart d'une place le long de l'allée (le nez vers la départementale) : elle se déboîte
   // vers le milieu de l'allée, la descend, tourne à droite sur la départementale (sa file vers l'ouest) et s'éloigne ; un
-  // point tous les 50 cm environ (x, z, et la distance parcourue)
-  chemin(x0, z0) {
+  // point tous les 50 cm environ (x, z, et la distance parcourue). h0 : une voiture poussée hors de sa place par un choc
+  // (cheminPoussee), qui part de là où elle est, le long de son cap, et rejoint le milieu de l'allée par une courbe
+  // d'Hermite (n0 : ses points, au début du chemin)
+  chemin(x0, z0, h0 = null) {
     const pts = [];
     const add = (x, z) => { const n = pts.length; pts.push(x, z, n ? pts[n - 1] + Math.hypot(x - pts[n - 3], z - pts[n - 2]) : 0); };
-    for (let i = 0; i <= 14; i++) { const t = i / 14; add(x0 + (ALLEE_X - x0) * lisse(t), z0 + 6.5 * t); }
-    const zA = VOIE_Z - VIRAGE, z1 = z0 + 6.5;
+    const zA = VOIE_Z - VIRAGE;
+    let z1 = z0 + 6.5;
+    if (h0 === null) for (let i = 0; i <= 14; i++) { const t = i / 14; add(x0 + (ALLEE_X - x0) * lisse(t), z0 + 6.5 * t); }
+    else {
+      z1 = z0 + Math.max(6.5, 2.2 * Math.abs(ALLEE_X - x0) + 2);
+      const k = (z1 - z0) * 1.1, fx = Math.sin(h0) * k, fz = Math.cos(h0) * k;
+      for (let i = 0; i <= 16; i++) { const t = i / 16, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = 3 * t2 - 2 * t3, d = t3 - t2; add(a * x0 + b * fx + c * ALLEE_X, a * z0 + b * fz + c * z1 + d * k); }
+    }
+    const n0 = pts.length / 3, lCourbe = pts[pts.length - 1];
     for (let z = z1 + 0.5; z < zA; z += 0.5) add(ALLEE_X, z);
     for (let i = 1; i <= 16; i++) { const a = i / 16 * Math.PI / 2; add(ALLEE_X - VIRAGE + VIRAGE * Math.cos(a), zA + VIRAGE * Math.sin(a)); }
     for (let x = ALLEE_X - VIRAGE - 0.6; x > ALLEE_X - VIRAGE - 55; x -= 0.6) add(x, VOIE_Z);
-    return { pts: new Float32Array(pts), n: pts.length / 3, len: pts[pts.length - 1], route: (zA - z0) }; // (route : à partir de là, on s'engage sur la départementale)
+    // (route : à partir de là, on s'engage sur la départementale ; une voiture poussée : la longueur de sa courbe, puis l'allée)
+    return { pts: new Float32Array(pts), n: pts.length / 3, len: pts[pts.length - 1], route: h0 === null ? zA - z0 : lCourbe + zA - z1, n0 };
+  }
+  // Une voiture poussée hors de sa place (chocs.js : orig) qui repart : de là où elle est, si elle le peut (le nez à moins de
+  // 60 degrés de la départementale, à moins de 8 m du milieu de l'allée, assez loin du bout de l'allée, rien en travers de sa
+  // courbe jusqu'à l'allée : une autre voiture garée, un arbre, un muret ; sa boîte à elle mise de côté), sinon null : elle
+  // disparaîtra hors de la vue avec ses passagers, comme celles qui ne repartent pas par l'allée
+  cheminPoussee(pl) {
+    const zA = VOIE_Z - VIRAGE;
+    if (Math.cos(pl.h) < 0.5 || Math.abs(pl.x - ALLEE_X) > 8 || pl.z > zA - 9) return null;
+    const C = this.chemin(pl.x, pl.z, pl.h), col = this.c.col, b = pl.boite, f = b.fantome;
+    if (C.pts[(C.n0 - 1) * 3 + 1] > zA - 1) return null;
+    b.fantome = true;
+    let libre = true;
+    for (let i = 1; i < C.n0 && libre; i++) { SONDE.x = C.pts[i * 3]; SONDE.z = C.pts[i * 3 + 1]; if (col.resoudre(SONDE, 0.95)) libre = false; }
+    b.fantome = f;
+    return libre ? C : null;
+  }
+  // où les propriétaires d'une voiture poussée hors de sa place vont pour y monter : à sa portière (repère de la voiture :
+  // +x à sa gauche, +z devant), sinon de l'autre côté, derrière, devant ; un endroit à part (son champ de distance refait)
+  spotPoussee(pl) {
+    this.majGrille();
+    const G = this.grille, co = Math.cos(pl.h), si = Math.sin(pl.h);
+    let s = pl.spotP;
+    if (!s) { s = pl.spotP = { id: this.spots.length, sorte: 'park', x: 0, z: 0, x0: 0, z0: 0, h: 0, regard: null, f: null, k: -1, pris: null, demande: false }; this.spots.push(s); }
+    let px = pl.x + co * 1.6, pz = pl.z - si * 1.6;
+    for (const [lx, lz] of [[1.6, 0.3], [-1.6, 0.3], [0, -3], [0, 3]]) {
+      const x = pl.x + lx * co + lz * si, z = pl.z + lz * co - lx * si;
+      if (G.libre(G.case(x, z))) { px = x; pz = z; break; }
+    }
+    s.x = s.x0 = px; s.z = s.z0 = pz; s.h = Math.atan2(pl.x - px, pl.z - pz);
+    s.f = null; s.demande = false; s.k = G.proche(px, pz);
+    if (s.k >= 0 && !G.libre(G.case(px, pz))) { s.x = G.cx(s.k); s.z = G.cz(s.k); }
+    if (this.calcul && this.calcul.s === s) this.calcul = null;
+    const i = this.aChamp.indexOf(s); if (i >= 0) this.aChamp.splice(i, 1);
+    return s;
   }
   // un groupe : def (un client de la caisse) ou null, a adultes, e enfants ; r : son tirage au sort (l'apparence) ;
   // invite : un des invités (INVITES, son apparence o, ses répliques tx), seul
@@ -836,7 +881,8 @@ export class Visiteurs {
     if (g.chef.enFile) { const k = this.file.indexOf(g.chef); if (k >= 0) this.file.splice(k, 1); g.chef.enFile = false; this.ranger(); }
     if (this.comptoir && this.comptoir.g === g) this.comptoir = null;
     g.etat = 'part'; g.act = null; g.tTotal = 0; g.assiettes = false; g.loin = false;
-    const s = g.voiture >= 0 ? this.places[g.voiture].spot : this.sortie;
+    // (leur voiture, poussée hors de sa place par un choc : ils vont là où elle est)
+    const pl = g.voiture >= 0 ? this.places[g.voiture] : null, s = pl ? (pl.orig ? this.spotPoussee(pl) : pl.spot) : this.sortie;
     g.spot = s;
     g.membres.forEach((v, i) => { const o = (i - (g.membres.length - 1) / 2) * 0.75; this.viser(v, s, s.x + Math.cos(s.h) * o, s.z - Math.sin(s.h) * o, s.h, null); });
   }
@@ -846,13 +892,16 @@ export class Visiteurs {
     if (g.voiture >= 0) this.garer(this.places[g.voiture], false);
     g.voiture = -1; g.etat = 'absent'; g.act = null; g.tRetour = 60 + this.rnd() * 40;
   }
-  // arrivés à leur voiture garée le long de l'allée : ils montent (le temps de boucler sa ceinture), elle repart
+  // arrivés à leur voiture garée le long de l'allée : ils montent (le temps de boucler sa ceinture), elle repart ; poussée
+  // hors de sa place par un choc, de là où elle est (cheminPoussee : sinon, rend faux, elle ne repart pas par l'allée)
   embarquer(g) {
-    const pl = this.places[g.voiture];
+    const pl = this.places[g.voiture], C = pl.orig ? this.cheminPoussee(pl) : pl.chemin;
+    if (!C) return false;
     for (const v of g.membres) this.cacher(v);
-    pl.roule = { s: 0, v: 0, t: 1.4 + this.rnd(), arret: 0, bloque: 0, klaxon: false };
+    pl.roule = { s: 0, v: 0, t: 1.4 + this.rnd(), arret: 0, bloque: 0, klaxon: false, C, attente: 0 };
     pl.boite.fantome = true;
     g.etat = 'roule';
+    return true;
   }
   // ce qu'on emporte : des cartons (six bouteilles ou plus), le coffret de Noël, ou un sac
   emporter(v, achats) {
@@ -1148,7 +1197,7 @@ export class Visiteurs {
     } else if (g.etat === 'part') {
       // (arrivés à la voiture, au bout de l'allée ; ou une minute plus tard, où qu'ils soient : ils disparaîtront hors de la vue)
       if (this.arrives(g)) {
-        if (g.voiture >= 0 && this.places[g.voiture].chemin) this.embarquer(g);
+        if (g.voiture >= 0 && this.places[g.voiture].chemin) { if (!this.embarquer(g)) g.etat = 'fin'; }
         else if (g.voiture < 0 && !g.loin) { g.loin = true; const s = this.loin; g.membres.forEach((v, i) => this.viser(v, s, s.x - i * 0.8, s.z + (i % 2) * 0.5, s.h, null)); }
         else g.etat = 'fin';
       }
@@ -1356,7 +1405,7 @@ export class Visiteurs {
       const g = pl.g;
       if (loin) { this.finVoiture(pl, g); continue; }
       if (R.t > 0) { R.t -= dt; continue; }
-      const C = pl.chemin, m = pl.m, x = m.position.x, z = m.position.z;
+      const C = R.C || pl.chemin, m = pl.m, x = m.position.x, z = m.position.z;
       // ce qui est devant elle : le joueur, ses véhicules, les visiteurs, une autre voiture qui repart
       DEV[0] = x; DEV[1] = z; DEV[2] = Math.sin(m.rotation.y); DEV[3] = Math.cos(m.rotation.y); DEV[4] = 12;
       // (la distance de ce qui est devant : on le suit au pas, on s'arrête à 3 m)
@@ -1392,7 +1441,9 @@ export class Visiteurs {
       R.bloque = bloque && R.v < 0.2 && aJ < 3.2 ? R.bloque + dt : 0;
       if (R.bloque > 6 && !R.klaxon) { R.klaxon = true; son.jouer('klaxon'); }
       R.s += R.v * dt;
-      if (R.s >= C.len - 0.5 || (R.s > C.route + 12 && !this.vu(x, z))) { this.finVoiture(pl, g); continue; }
+      // (partie de là où un choc l'avait poussée, et coincée une demi-minute : elle s'en va hors de la vue)
+      R.attente = bloque && R.v < 0.2 ? R.attente + dt : 0;
+      if (R.s >= C.len - 0.5 || (R.s > C.route + 12 && !this.vu(x, z)) || (C !== pl.chemin && R.attente > 30 && !this.vu(x, z))) { this.finVoiture(pl, g); continue; }
       // la position sur le chemin, le cap vers un point un peu plus loin
       let i = R.i || 0;
       const P = C.pts;

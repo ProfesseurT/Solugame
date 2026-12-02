@@ -812,6 +812,89 @@ if (scenario === 'garees') {
       await voir('visiteur-apres', pl0.x, pl0.y, pl0.z, 5, 6);
     }
   }
+  // 8. deux voitures de visiteurs poussées hors de leur place par un choc (chocs.js : orig ; JOURNAL, lot 45, « Reste » :
+  // elles repartaient de leur place d'origine, d'un coup) : la plus avancée le long de l'allée poussée tout droit, une autre
+  // poussée de biais et tournée. À la fermeture, leurs propriétaires vont à elles, là où elles sont ; chacune repart de là
+  // (elle rejoint l'allée) ou, si elle ne peut pas (de travers, quelque chose en travers), disparaît hors de la vue avec eux ;
+  // jamais l'une ne revient à sa place d'origine sous nos yeux. Captures.
+  {
+    const r8 = await pas(() => {
+      const V = CL.visiteurs, log = [];
+      CL.teleporter(-86, -47, Math.PI); CL.step(10); // (dans la cour, le dos au parking : les voitures y arrivent hors de la vue)
+      V.ouvrir();
+      const prets = () => V.places.filter(p => p.m && p.m.visible && !p.roule && p.g && p.chemin && (p.g.etat === 'cour' || p.g.etat === 'file'));
+      for (let i = 0; i < 160 && prets().length < 2; i++) CL.step(60);
+      const L2 = prets().sort((a, b) => b.z - a.z);
+      if (L2.length < 2) return { log: [['deux voitures de visiteurs garées le long de l\'allée, leurs propriétaires dans la cour', false]] };
+      const [pA, pB] = L2;
+      CL.teleporter(-80, -52, Math.PI); CL.step(5); // (dans la cour, loin du parking)
+      // (comme après un choc, chocs.js : contact puis ecrire ; lâchée, lancée)
+      const pousser = (pl, vx, vz, w) => {
+        const c = pl.corps; if (!c) return null;
+        CL.chocs.lacher(c); c.ex = pl.x; c.ez = pl.z; c.eh = pl.h; c.vx = vx; c.vz = vz; c.w = w;
+        for (let i = 0; i < 900 && c.mode !== 'pose'; i++) CL.step(1);
+        return c;
+      };
+      const O = [pA, pB].map(p => ({ x: p.x, z: p.z, h: p.h }));
+      pousser(pA, 0, 4.5, 0); pousser(pB, 1.2, 2.5, 5);
+      const Pq = [pA, pB].map(p => ({ x: p.x, z: p.z, h: p.h }));
+      const dA = Math.hypot(Pq[0].x - O[0].x, Pq[0].z - O[0].z), dB = Math.hypot(Pq[1].x - O[1].x, Pq[1].z - O[1].z), tB = Math.abs(Pq[1].h - O[1].h) * 180 / Math.PI;
+      const peutA = !!V.cheminPoussee(pA), peutB = !!V.cheminPoussee(pB);
+      log.push([`deux voitures de visiteurs poussées : la plus avancée de ${dA.toFixed(2)} m tout droit (son chemin vers l'allée libre maintenant : ${peutA}), l'autre de ${dB.toFixed(2)} m, tournée de ${tB.toFixed(0)} degrés (${peutB})`, dA > 0.5 && dB > 0.3 && !!pA.orig && !!pB.orig]);
+      window.G8 = { pA, pB, O, Pq };
+      return { log, x: (Pq[0].x + Pq[1].x) / 2, z: (Pq[0].z + Pq[1].z) / 2 };
+    });
+    if (r8) {
+      for (const [m, c] of r8.log) ok(c, m);
+      if (r8.x !== undefined) {
+        await voir('visiteur-poussees', r8.x, 0, r8.z, 8, 9);
+        // (on regarde le parking : elles repartent sous nos yeux ; une capture quand la plus avancée a fait quelques mètres)
+        await pas((x, z) => {
+          const V = CL.visiteurs, { pA, pB, O } = G8;
+          G8.suivi = [pA, pB].map(() => ({ depart: null, vu0: 1e9, parti: false, fin: false }));
+          G8.i = 0; G8.detour = false;
+          G8.pas = () => {
+            CL.step(1); G8.i++;
+            [pA, pB].forEach((pl, k) => {
+              const S = G8.suivi[k], R = pl.roule, m = pl.m;
+              if (R && R.t <= 0 && !S.depart) S.depart = { x: m.position.x, z: m.position.z, propre: R.C !== pl.chemin };
+              if (R) S.parti = true;
+              if (m.visible && Math.hypot(m.position.x - O[k].x, m.position.z - O[k].z) < 0.05) S.vu0 = Math.min(S.vu0, G8.i); // (revenue à sa place d'origine, visible)
+              if (pl.g && pl.g.etat === 'fin') S.fin = true;
+            });
+          };
+          CL.photo(x + 9, 5, z + 10, x, 0.8, z);
+          V.fermer();
+          for (let i = 0; i < 60 * 90 && !(pA.roule && pA.roule.s > 4); i++) G8.pas();
+          CL.photo(pA.m.position.x + 8, 4.5, pA.m.position.z + 9, pA.m.position.x, 0.8, pA.m.position.z); CL.step(1, 1e-6);
+        }, r8.x, r8.z);
+        await capture('visiteur-poussee-repart');
+        const r9 = await pas(() => {
+          const V = CL.visiteurs, { pA, pB, O, Pq } = G8, log = [], suivi = G8.suivi;
+          CL.photo(); CL.photo((Pq[0].x + Pq[1].x) / 2 + 9, 5, (Pq[0].z + Pq[1].z) / 2 + 10, (Pq[0].x + Pq[1].x) / 2, 0.8, (Pq[0].z + Pq[1].z) / 2);
+          for (let i = 0; i < 60 * 150; i++) {
+            G8.pas();
+            // (celles qui ne repartent pas par l'allée disparaissent hors de la vue : on regarde ailleurs une fois leurs
+            // propriétaires arrivés)
+            if (!G8.detour && suivi.some(S => S.fin) && suivi.every(S => S.fin || S.parti)) { G8.detour = true; CL.photo(-60, 30, 40, -40, 0, 80); }
+            if (i > 120 && V.presents === 0 && !V.places.some(p => p.roule)) break;
+          }
+          CL.photo();
+          suivi.forEach((S, k) => {
+            const nom = k ? 'l\'autre' : 'la plus avancée', P = Pq[k];
+            if (S.depart) log.push([`${nom} repart de là où le choc l'a laissée (à ${Math.hypot(S.depart.x - P.x, S.depart.z - P.z).toFixed(2)} m), par son propre chemin vers l'allée, pas de sa place d'origine (à ${Math.hypot(S.depart.x - O[k].x, S.depart.z - O[k].z).toFixed(2)} m)`, S.depart.propre && Math.hypot(S.depart.x - P.x, S.depart.z - P.z) < 0.3]);
+            else log.push([`${nom} ne peut pas rejoindre l'allée : ses propriétaires arrivés à elle, elle disparaît hors de la vue avec eux`, S.fin && !pl(k).m.visible]);
+            log.push([`${nom} ne revient jamais à sa place d'origine sous nos yeux`, S.vu0 === 1e9]);
+          });
+          function pl(k) { return k ? pB : pA; }
+          log.push([`la fermeture : tout le monde est reparti (${V.presents} encore là), plus aucune voiture qui roule ; les places reprennent leur position et leur boîte`, V.presents === 0 && !V.places.some(p => p.roule) && !pA.orig && !pB.orig && pA.x === O[0].x && pB.z === O[1].z]);
+          log.push([`la plus avancée a bien rejoint l'allée`, !!suivi[0].depart]);
+          return log;
+        });
+        if (r9) for (const [m, c] of r9) ok(c, m);
+      }
+    }
+  }
   const r = await ev(() => { GA.log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]); return GA.log; });
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
