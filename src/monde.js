@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -15,6 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireEglise } from './eglise.js'; // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
+import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
 
@@ -23,7 +24,6 @@ export const BRUME = '#efb68a';
 export const ECH = 1.5; // pixels par mètre sur le fond de la mini-carte
 export const CARTE0 = 380, CARTE1 = 340; // le fond de la mini-carte va de -380 à 340 m (x et z) : la zone de jeu, la route du château, la zone d'activités, le tunnel de la Garenne
 const TUF = '#ebe0c6', ARD = '#5d626e', ARD2 = '#686d78';
-const FEUILLES_VIGNE = ['#b8642c', '#c9a23a', '#a6823a', '#8a8f3a'], VIGNE_VIERGE = ['#b0402c', '#c2562e', '#8e2a3b', '#d0702f', '#a8452f'];
 
 /* Le site de Solumatic, au fond de la zone d'activités (Teddy, 27/11/2026 : « y'a une route qui fait le tour du bureau avec
    des arbres de l'autre côté de la route et une clôture ») : autour du bâtiment (X0..X1, Z0..Z1 : SOLU, murs compris), le
@@ -237,6 +237,18 @@ export function construireMonde(scene, col, opts) {
   const plan = []; // dessin de la mini-carte
   const rect = (x0, z0, x1, z1, c) => plan.push({ t: 'r', x0, z0, x1, z1, c });
   const bati = new Grille(), proches = new Grille(), contact = new Contact(), atlas = new Atlas(), porteurs = [], vitresB = [];
+  // les arbres en hiver (arbres.js) : le tronc et les charpentières avec le décor (une ombre), les branches et les rameaux en
+  // détails sans ombre (proches), l'enveloppe des brindilles dans ramures, les feuilles mortes au pied (tapis : sur le plat,
+  // moins sous les platanes des trottoirs, qu'on balaie)
+  const ramures = new Ramures(), tapis = new Tapis();
+  const planter = (espece, x, y, z, h, o = {}) => {
+    const a = arbreHiver(espece, x, y, z, h, o);
+    bati.push(a.gros);
+    if (a.moyens) proches.push(a.moyens);
+    ramures.ajouter(a.couronne);
+    if (y === 0 && !o.loin) tapis.ajouter(x, y, z, (o.R ?? h * 0.35) * 0.9, espece === 'platane' ? 0.5 : 0.75);
+    return a;
+  };
   const portes = {}; // la porte de chaque client (lieux.portes)
   let dernierPanneau = null; // (le dernier panneau sur un poteau : panneau, plus bas)
 
@@ -548,32 +560,36 @@ void main() {
   surf.push(B(16, 0.081, 9, '#cdb998', 95, 0, -77));
   rect(76, -63, 114, -29, '#cdb998'); rect(87, -82, 103, -72, '#cdb998');
   // chemin et cour du domaine
-  surf.push(B(4, 0.06, 41.5, '#c9b993', -90, 0, -14.25));
+  surf.push(cheminTrace(B(4, 0.06, 41.5, '#c9b993', -90, 0, -14.25), [[-90, -35], [-90, 6.5]])); // (ses traces de roues : modeles.js, CHEMIN)
   surf.push(B(53, 0.055, 38, '#cfc1a0', -88.5, 0, -53));
   rect(-92, -34, -88, 6.5, '#c9b993'); rect(-115, -72, -62, -34, '#cfc1a0');
   // L'aire de remplissage du pulvérisateur, au nord de la cour (dalle de béton), et les chemins de vigne qui partent
   // derrière le domaine vers le nord des Perrières et du Clos (mission 2 : la journée de traitement). Un chemin : une
   // bande de terre battue le long de ses points, à plat.
   const CHEMINS = [[[-86, -66], [-87.5, -80], [-100, -114], [-147, -114]], [[-87.5, -80], [-72, -114], [-36, -114]]];
-  for (const pts0 of CHEMINS) {
+  CHEMINS.forEach((pts0, ic) => {
     // (dessiné à partir du bord nord de l'aire de remplissage, qu'il ne traverse plus ; le réseau part du milieu de l'aire)
     const pts = pts0[0][0] === -86 && pts0[0][1] === -66 ? [[-86.3, -71.6], ...pts0.slice(1)] : pts0;
+    // une bande d'un seul tenant, raccordée en onglet aux coudes (plus de disque qui chevauche les tronçons : les traces des
+    // roues y passent sans couture, cheminTrace) ; le second chemin un peu plus bas, là où il part du premier
+    const y = ic ? 0.044 : 0.05, nrm = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+    const G = [], Dr = [];
+    for (let i = 0; i < pts.length; i++) {
+      const n0 = nrm(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), n1 = nrm(pts[Math.min(i, pts.length - 2)], pts[Math.min(i + 1, pts.length - 1)]);
+      let mx = n0[0] + n1[0], mz = n0[1] + n1[1]; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+      const k = 2.1 / (mx * n0[0] + mz * n0[1]);
+      G.push([pts[i][0] + mx * k, y, pts[i][1] + mz * k]); Dr.push([pts[i][0] - mx * k, y, pts[i][1] - mz * k]);
+    }
     const p = [];
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
-      const A = [ax + nx, 0.05, az + nz], Bb = [ax - nx, 0.05, az - nz], Cc = [bx + nx, 0.05, bz + nz], D = [bx - nx, 0.05, bz - nz];
-      for (const [u, v, w] of [[A, Bb, Cc], [Bb, D, Cc]]) {
-        const ny = (v[2] - u[2]) * (w[0] - u[0]) - (v[0] - u[0]) * (w[2] - u[2]);
-        p.push(...u, ...(ny >= 0 ? v : w), ...(ny >= 0 ? w : v));
-      }
-      // le coin : un disque pour raccorder deux tronçons
-      if (i > 1) for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI * 2, a1 = (k + 1) / 8 * Math.PI * 2; p.push(ax, 0.05, az, ax + Math.cos(a1) * 2.1, 0.05, az + Math.sin(a1) * 2.1, ax + Math.cos(a0) * 2.1, 0.05, az + Math.sin(a0) * 2.1); }
+    for (let i = 1; i < pts.length; i++) for (const [u, v, w] of [[G[i - 1], Dr[i - 1], G[i]], [Dr[i - 1], Dr[i], G[i]]]) {
+      const ny = (v[2] - u[2]) * (w[0] - u[0]) - (v[0] - u[0]) * (w[2] - u[2]);
+      p.push(...u, ...(ny >= 0 ? v : w), ...(ny >= 0 ? w : v));
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
-    surf.push(teinter(g, '#c9b993'));
+    surf.push(cheminTrace(teinter(g, '#c9b993'), pts, true));
     plan.push({ t: 'l', pts, c: '#c9b993', w: 4.2 });
-  }
+  });
   surf.push(B(6, 0.09, 8.5, '#aaa69d', -86, 0, -67)); // l'aire de remplissage : un béton clair (ses détails : plus bas)
   surf.push(B(22, 0.055, 8, '#cfc1a0', -69, 0, -76)); rect(-80, -80, -58, -72, '#cfc1a0'); // devant le hangar, du gravier
   rect(-89, -71.25, -83, -62.75, '#a9a399');
@@ -584,7 +600,7 @@ void main() {
   rect(115.5, -73, 139, -65, '#cfc1a0'); rect(111.5, -67.2, 115.7, -62.8, '#cfc1a0');
   // chemin des Grands Champs et placette du hameau (le hameau lui-même : hameau())
   // il commence au bord de la chaussée (z = 13,5) : il ne recouvre ni la route ni sa ligne de rive
-  surf.push(B(4.6, 0.06, 111, '#c9b993', -55, 0, 69), B(27, 0.062, 19, '#c9b993', -56, 0, 133));
+  surf.push(cheminTrace(B(4.6, 0.06, 111, '#c9b993', -55, 0, 69), [[-55, 13.5], [-55, 124.5]], true), B(27, 0.062, 19, '#c9b993', -56, 0, 133));
   rect(-57.3, 13.5, -52.7, 124.5, '#c9b993'); rect(-69.5, 123.5, -42.5, 142.5, '#c9b993');
   // la cour de l'entrepôt de l'imprimeur : un enrobé neuf (pas de plaques de reprise), son accès depuis la départementale ;
   // devant la grande porte, un seuil de béton et la zone de chargement hachurée de jaune ; les places du personnel ; des
@@ -902,6 +918,24 @@ void main() {
       L.push(teinter(g, c, T.feuillage));
     }
   }
+  // Des tiges plaquées contre un mur (la treille, la vigne vierge en hiver) : items [u0, v0, u1, v1, largeur, retrait], u le
+  // long du mur (x d'une façade, axe 'z' ; z d'un pignon, axe 'x'), v la hauteur, le retrait : z d'une façade, x d'un pignon ;
+  // un quadrilatère chacune, de l'écorce ; un détail fin, dessiné de près seulement (lod.js)
+  function tiges(L, items, axe, s, c) {
+    if (!items.length) return;
+    const P = [], pt = (u, v, r) => axe === 'x' ? [r, v, u] : [u, v, r];
+    for (const [u0, v0, u1, v1, l, r] of items) {
+      const du = u1 - u0, dv = v1 - v0, n = Math.hypot(du, dv) || 1, nu = -dv / n * l / 2, nv = du / n * l / 2;
+      const a = pt(u0 - nu, v0 - nv, r), b = pt(u1 - nu, v1 - nv, r), cc = pt(u1 + nu, v1 + nv, r), dd = pt(u0 + nu, v0 + nv, r);
+      if ((axe === 'x') === (s > 0)) P.push(...a, ...cc, ...b, ...a, ...dd, ...cc); else P.push(...a, ...b, ...cc, ...a, ...cc, ...dd);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.computeVertexNormals();
+    const t = teinter(g, c, T.ecorce);
+    t.userData.detail = 0.08;
+    L.push(t);
+  }
   /* Devanture de boutique en applique : un caisson de bois peint plaqué sur le rez-de-chaussée (soubassement, pilastres,
      bandeau de l'enseigne, corniche, lanternes), une vitrine à petits bois (vraie vitre, transparente : MAT_VITRE) et une
      porte vitrée. Derrière la vitre, sur 25 cm : étagères et marchandises en volume, devant l'intérieur de la boutique
@@ -1206,34 +1240,58 @@ void main() {
         L.push(B(0.72, 0.92, 0.07, '#efe7d6', x, y0 + 0.78, zf + 0.02), B(0.54, 0.74, 0.09, '#2f3c4f', x, y0 + 0.78, zf + 0.03));
       }
     }
-    // une treille au-dessus du rez-de-chaussée (les grappes pendent), ou de la vigne vierge rougie qui grimpe au pignon
+    // une treille au-dessus du rez-de-chaussée, ou de la vigne vierge qui grimpe au pignon ; en décembre, nues (tiges)
     if (!o.vitrine && o.plantes !== false) {
-      const zv = d / 2 + 0.05, items = [];
+      const zv = d / 2 + 0.05;
       if (hm(4) < 0.3) {
-        const xt = colX(porte) + 0.85;
-        L.push(C(0.05, 0.08, 2.75, 5, '#5e4a36', xt, 1.37, zv + 0.03), B(w - 0.9, 0.05, 0.05, '#5e4a36', 0, 2.78, zv + 0.06));
-        for (let x = -w / 2 + 0.55, i = 0; x < w / 2 - 0.45; x += 0.23, i++) for (let r = 0; r < 3; r++) {
-          const j = hache(x * 4.1 + o.z, r + o.x);
-          items.push([x + (j - 0.5) * 0.12, 2.62 + r * 0.17 + (j - 0.5) * 0.12, zv + 0.03 + j * 0.06, 0.15 + 0.06 * j, j * 6.3, FEUILLES_VIGNE[Math.floor(j * 4)]]);
-          if (r === 0 && i % 4 === 1) L.push(teinter(S(0.075, '#3b2340', x, 2.47, zv + 0.09, 1, 1.8, 1), '#3b2340'));
+        // la treille : le cep, le fil de fer, le cordon de vieux bois qui le suit de part et d'autre, ses coursons taillés
+        // courts et quelques sarments nus qui montent en arc (plus de feuilles ni de grappes)
+        const xt = colX(porte) + 0.85, T0 = [];
+        L.push(C(0.05, 0.08, 2.75, 5, '#5e4a36', xt, 1.37, zv + 0.03), B(w - 0.9, 0.02, 0.02, '#3a3a3e', 0, 2.8, zv + 0.06));
+        for (const sg of [-1, 1]) {
+          const x1 = sg < 0 ? -w / 2 + 0.5 : w / 2 - 0.5;
+          let px = xt, py = 2.74;
+          for (let k = 1; k < 60; k++) {
+            const nx = xt + sg * k * 0.35, fin = sg < 0 ? nx <= x1 : nx >= x1, x = fin ? x1 : nx, y = 2.74 + 0.03 * Math.sin(k * 1.7 + o.x);
+            T0.push([px, py, x, y, 0.04 * Math.max(0.45, 1 - k * 0.06), zv + 0.07]);
+            px = x; py = y;
+            if (fin) break;
+          }
         }
-        feuilles(L, items, 'z', 1);
+        for (let x = -w / 2 + 0.6; x < w / 2 - 0.5; x += 0.26) {
+          const j = hache(x * 4.1 + o.z, o.x), j2 = hache(x * 2.3 - o.x, o.z + 1);
+          if (j < 0.55) { T0.push([x, 2.76, x + (j - 0.27) * 0.15, 2.95 + j * 0.12, 0.016, zv + 0.075]); continue; } // un courson
+          let px = x, py = 2.76, an = 1.25 + (j - 0.75) * 1.6;
+          const l = (0.5 + 0.5 * j2) / 4, sens = j > 0.75 ? 1 : -1;
+          for (let k = 0; k < 4; k++) { const nx = px + Math.cos(an) * l, ny = py + Math.sin(an) * l; T0.push([px, py, nx, ny, 0.013 * (1 - k * 0.18), zv + 0.08]); px = nx; py = ny; an -= sens * 0.28; }
+        }
+        tiges(L, T0, 'z', 1, '#6e5038');
       } else if (hm(5) < 0.32) {
-        // vigne vierge : une nappe de feuilles sur le pignon (sans fenêtre), qui part du pied, s'élargit et déborde sur
-        // l'angle de la façade
-        const sx = hm(6) < 0.5 ? 1 : -1, top = h * (0.55 + 0.35 * hm(7)), coin = [];
-        for (let y = 0.25, r = 0; y < top; y += 0.2, r++) {
-          const t = y / top, large = 0.35 + 2.4 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (0.75 + 0.25 * hache(r, o.x));
-          for (let zz = d / 2 - 0.08; zz > d / 2 - large; zz -= 0.21) {
-            const j = hache(zz * 3.1 + o.x, y * 5.3 + o.z);
-            items.push([sx * (w / 2 + 0.03 + j * 0.06), y + (j - 0.5) * 0.12, zz + (j - 0.5) * 0.12, 0.15 + 0.08 * j, j * 6.3, VIGNE_VIERGE[Math.floor(j * 5)]]);
+        // la vigne vierge : ses feuilles sont tombées ; reste sur le pignon (sans fenêtre) le réseau de ses tiges brun rouge,
+        // qui partent du pied près de l'angle, montent en se ramifiant, s'élargissent en éventail vers l'arrière et débordent
+        // sur l'angle de la façade ; quelques dernières feuilles rouges
+        const sx = hm(6) < 0.5 ? 1 : -1, top = h * (0.55 + 0.35 * hm(7)), r = hasard(Math.floor(hm(9) * 1e9)), T0 = [], C0 = [], dern = [];
+        const xp = sx * (w / 2 + 0.035), large = v => 0.45 + 2.4 * Math.sin(Math.PI * Math.min(1, v / top * 1.15));
+        const tige = (u, v, an, reste, l, n) => {
+          for (let k = 0; k < 50 && reste > 0 && l > 0.006; k++) {
+            const nu = u + Math.cos(an) * 0.2, nv = v + Math.sin(an) * 0.2;
+            if (nv > top || nu > d / 2 - 0.04 || nu < d / 2 - large(nv) - 0.15) break;
+            T0.push([u, v, nu, nv, l, xp + sx * k * 0.0004]);
+            if (r() < 0.06 && dern.length < 10) dern.push([xp + sx * 0.01, nv, nu, 0.1 + 0.05 * r(), r() * 6.3, ['#7a2a24', '#8e2a3b', '#6e2a22'][dern.length % 3]]);
+            u = nu; v = nv; reste -= 0.2; l *= 0.985;
+            an += (r() - 0.5) * 0.55 + (1.75 - an) * 0.1; // (elle monte, un peu vers l'arrière, en zigzag)
+            if (r() < 0.3 && n < 5) tige(u, v, an + (r() < 0.6 ? 0.7 : -0.6) * (0.6 + 0.6 * r()), reste * 0.65, l * 0.62, n + 1);
           }
-          if (t > 0.15 && t < 0.9) for (let k = 0; k < 3; k++) {
-            const j = hache(r * 1.3 + k, o.z + k);
-            if (j < 0.75) coin.push([sx * (w / 2 - 0.1 - k * 0.2 - j * 0.1), y + (j - 0.5) * 0.1, d / 2 + 0.03 + j * 0.05, 0.14 + 0.07 * j, j * 6.3, VIGNE_VIERGE[Math.floor(j * 5)]]);
-          }
+        };
+        const nb = 3 + Math.floor(r() * 2);
+        for (let k = 0; k < nb; k++) tige(d / 2 - 0.15 - k * 0.2 - r() * 0.1, 0.05, 1.62 + (r() - 0.3) * 0.3, top * 1.3, 0.032, 0);
+        // sur l'angle de la façade, quelques tiges qui ont tourné le coin
+        for (let k = 0; k < 4; k++) {
+          let px = sx * (w / 2 - 0.03), py = top * (0.2 + 0.18 * k + 0.08 * r()), an = sx > 0 ? Math.PI - 0.25 - 0.3 * r() : 0.25 + 0.3 * r();
+          for (let i = 0; i < 2 + Math.floor(r() * 3); i++) { const nx = px + Math.cos(an) * 0.2, ny = py + Math.sin(an) * 0.2; C0.push([px, py, nx, ny, 0.014, d / 2 + 0.035]); px = nx; py = ny; an += (r() - 0.5) * 0.5; }
         }
-        feuilles(L, items, 'x', sx); feuilles(L, coin, 'z', 1);
+        tiges(L, T0, 'x', sx, '#6a3a2b'); tiges(L, C0, 'z', 1, '#6a3a2b');
+        feuilles(L, dern, 'x', sx);
       }
     }
     const V = [], Pm = [];
@@ -1652,9 +1710,10 @@ void main() {
     maison({ x: -68, z: 128, w: 10, d: 8, h: 6.2, rot: Math.PI / 2, volets: '#6b7f99' });
     maison({ x: -57, z: 149, w: 12, d: 8, h: 6.6, rot: Math.PI, volets: '#9aa3ad' });
     maison({ x: -74, z: 146, w: 8, d: 7, h: 5.6, rot: Math.PI / 2, volets: '#8e6f5a' });
-    // quelques arbres, un banc, un puits
+    // quelques arbres (des fruitiers, nus en décembre, du gui dans certains : arbres.js), un banc, un puits
     for (const [x, z, r] of [[-62.5, 119.5, 2.1], [-47.5, 120.5, 1.8], [-30, 136, 2.4], [-79, 136, 2.2], [-45, 152, 2.0]]) {
-      bati.push(teinter(C(0.2, 0.28, 3.5, 6, '#5e4a36', x, 1.75, z), '#5e4a36', T.ecorce), S(r, pick(['#c9a23a', '#b8642c', '#7f9046']), x, 3.4 + r * 0.6, z, 1, 0.9, 1, 1)); // (le tronc entre dans le feuillage)
+      pick([0, 1, 2]); // (le tirage de la couleur de leur feuillage d'avant : le tirage du hameau ne bouge pas)
+      planter('fruitier', x, sol(x, z), z, 2.4 * r + 1.6, { R: r * 1.25 });
       col.boiteC(x, z, 0.6, 0.6);
     }
     bati.push(B(1.6, 0.08, 0.4, '#6b4a30', -63.5, 0.45, 137, Math.PI / 2), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 136.4), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 137.6));
@@ -2161,23 +2220,11 @@ void main() {
      bordé de tuffeau, un banc circulaire autour du tronc, des feuilles tombées ; le vieux pressoir à cage à côté. */
   {
     const X = -99.5, Z = -46.5, ECORCE = '#5a4636';
-    const branche = (a, b, r0, r1) => {
-      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz), g = new THREE.CylinderGeometry(r1, r0, l, 7, 1, false);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / l, dy / l, dz / l)));
-      g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-      return teinter(g, ECORCE, T.ecorce);
-    };
     const L = [];
     L.push(teinter(C(0.62, 0.95, 4.4, 10, ECORCE, X, 2.2, Z), ECORCE, T.ecorce), teinter(C(0.95, 1.35, 0.55, 10, ECORCE, X, 0.27, Z), ECORCE, T.ecorce));
-    const tete = [X, 4.2, Z];
-    for (const [dx, dy, dz, r] of [[3.6, 3.3, 0.8, 0.3], [-3.2, 3.6, -1.4, 0.32], [0.9, 4.0, 3.5, 0.28], [-1.1, 3.8, -3.6, 0.3], [0.3, 5.4, 0.2, 0.34]]) L.push(branche(tete, [X + dx, 4.2 + dy, Z + dz], 0.5, r));
-    // le houppier : de grosses touffes (le vent les balance un peu)
-    const FEU = ['#6f8a3a', '#8a8f3a', '#a6823a', '#5d7a36', '#7d8a3c'];
-    [[0, 10.0, 0, 4.3], [3.6, 8.4, 0.9, 3.3], [-3.3, 8.6, -1.4, 3.4], [0.9, 8.2, 3.6, 3.1], [-1.1, 8.5, -3.7, 3.2], [2.6, 10.9, -2.1, 2.7], [-2.4, 10.8, 2.2, 2.6], [-3.8, 7.6, 2.0, 2.2], [3.5, 7.8, -2.6, 2.3]].forEach(([dx, y, dz, r], i) => {
-      const c = FEU[i % FEU.length], g = teinter(S(r, c, X + dx, y, Z + dz, 1, 0.78, 1, 1), c, T.feuillage), p = g.attributes.position, w = new Float32Array(p.count);
-      for (let k = 0; k < p.count; k++) w[k] = 0.2 + 0.5 * Math.max(0, (p.getY(k) - (y - r * 0.78)) / (r * 1.56));
-      g.setAttribute('aVent', new THREE.BufferAttribute(w, 1)); L.push(g);
-    });
+    // les cinq maîtresses branches, puis la ramure nue de décembre (arbres.js : un niveau de rameaux de plus que les autres,
+    // il est vu de tout près), quelques feuilles sèches encore accrochées, et l'enveloppe de ses brindilles
+    planter('chene', X, 0, Z, 14, { R: 7, plus: true, feu: 0.45, charp: [[3.6, 3.3, 0.8, 0.5], [-3.2, 3.6, -1.4, 0.52], [0.9, 4.0, 3.5, 0.48], [-1.1, 3.8, -3.6, 0.5], [0.3, 5.4, 0.2, 0.54]].map(([dx, dy, dz, r]) => [X, 4.0, Z, X + dx * 1.2, 4.2 + dy * 1.12, Z + dz * 1.2, r]) });
     // le rond d'herbe, sa bordure de tuffeau, le banc circulaire, des feuilles tombées
     L.push(teinter(C(4.3, 4.3, 0.07, 28, '#8a9a4c', X, 0.035, Z), '#8a9a4c', T.herbe));
     for (let i = 0; i < 24; i++) { const a = (i + 0.5) / 24 * Math.PI * 2; L.push(B(0.2, 0.22, 1.14, '#ebe0c6', X + Math.cos(a) * 4.42, 0.11, Z + Math.sin(a) * 4.42, -a)); }
@@ -2185,7 +2232,7 @@ void main() {
       const a = (i + 0.5) / 8 * Math.PI * 2, r = 1.55;
       L.push(B(0.42, 0.05, 1.2, '#9a7b55', X + Math.cos(a) * r, 0.46, Z + Math.sin(a) * r, -a), B(0.06, 0.44, 0.06, '#5e4a36', X + Math.cos(a) * (r + 0.12), 0.22, Z + Math.sin(a) * (r + 0.12)));
     }
-    for (let i = 0; i < 40; i++) { const a = i * 2.39996, r = 1.6 + (i * 0.37) % 2.5; L.push(B(0.18, 0.006, 0.12, ['#c9822f', '#a6532a', '#d9a832', '#8a5a2a'][i % 4], X + Math.cos(a) * r, 0.075, Z + Math.sin(a) * r, a)); }
+    for (let i = 0; i < 40; i++) { const a = i * 2.39996, r = 1.6 + (i * 0.37) % 2.5; L.push(B(0.18, 0.006, 0.12, ['#7d522d', '#6a4427', '#8d6638', '#5c3d23'][i % 4], X + Math.cos(a) * r, 0.075, Z + Math.sin(a) * r, a)); } // (les feuilles mortes de décembre, brunies)
     bati.push(...L);
     contact.tache(X, Z, 7, 7, 0.32);
     plan.push({ t: 'a', x: X, z: Z, r: 6.5 });
@@ -2793,17 +2840,11 @@ void main() {
     D.push(S(0.03, '#c9a55a', 116.2, 0.9, -10.8));
     contact.jupe(114.95, -10.75, 116.85, -8.75, 0.6, 0.35);
 
-    /* -- les tilleuls : un tronc, un houppier de touffes que le vent balance ; un banc rond autour du premier, une grille de
-       fonte au pied du second */
+    /* -- les tilleuls, nus en décembre (arbres.js : leurs rameaux rouges, l'enveloppe de leurs brindilles, que le vent
+       balance) ; un banc rond autour du premier, une grille de fonte au pied du second */
     const tilleul = (X, Z) => {
-      L.push(teinter(C(0.2, 0.3, 3.6, 8, '#6a5441', X, 1.8, Z), '#6a5441', T.ecorce));
-      L.push(teinter(C(0.08, 0.13, 1.6, 6, '#6a5441', X + 0.55, 3.9, Z - 0.3, 'y'), '#6a5441', T.ecorce));
-      [[0, 5.6, 0, 2.6], [1.4, 4.9, 0.6, 1.9], [-1.3, 5.0, -0.7, 1.9], [0.5, 6.6, -0.9, 1.7], [-0.6, 4.6, 1.3, 1.6]].forEach(([dx, y, dz, r], i) => {
-        const c = ['#c9a845', '#b9a23c', '#d9b04a', '#a3a240', '#c79a3a'][i], g = teinter(S(r, c, X + dx, y, Z + dz, 1, 0.82, 1, 1), c, T.feuillage), p = g.attributes.position, w = new Float32Array(p.count);
-        for (let k = 0; k < p.count; k++) w[k] = 0.25 + 0.55 * Math.max(0, (p.getY(k) - (y - r * 0.82)) / (r * 1.64));
-        g.setAttribute('aVent', new THREE.BufferAttribute(w, 1)); L.push(g);
-      });
-      contact.tache(X, Z, 3.0, 3.0, 0.3);
+      planter('tilleul', X, 0, Z, 9, { R: 3.4 });
+      contact.tache(X, Z, 3.0, 3.0, 0.2);
       plan.push({ t: 'a', x: X, z: Z, r: 2.6 });
     };
     const T1 = { x: 118.6, z: -37.0 }, T2 = { x: 129.4, z: -18.4 };
@@ -3450,8 +3491,10 @@ void main() {
   chateau();
 
   /* ------------------------------------------------------------ arbres
-     Fusionnés avec le décor de leur quartier (aucun appel de dessin en plus) ; le feuillage porte
-     un poids de vent par sommet, plus fort en haut. */
+     En décembre (arbres.js, planter) : leur ramure nue fusionnée avec le décor de leur quartier (le tronc et les grosses
+     branches, avec une ombre ; les branches fines et les rameaux, des détails de près), l'enveloppe de leurs brindilles
+     (ramures), les feuilles mortes au pied (tapis) ; le cèdre reste vert. Un poids de vent par sommet, plus fort au bout
+     des branches. */
   {
     const arbres = [...arbresChateau]; // [x, z, type, y]
     for (let x = -170; x < -14; x += 9) if (Math.abs(x + 90) > 6) arbres.push([x + rnd() * 2, -3.5, 'peuplier']);
@@ -3468,39 +3511,13 @@ void main() {
       const a = rnd() * Math.PI * 2, r = 205 + rnd() * 230, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(z - 10) < 28 || naturelle(x, z) < 3) continue; // (mêmes tirages qu'avant la route du château)
       const t = rnd() < 0.3 ? 'peuplier' : 'chene';
-      if (!reserve(x, z) && !presMaison(x, z, 6) && !presVigne(x, z) && !dansZA(x, z, 8)) arbres.push([x, z, t, sol(x, z)]); // (la zone d'activités : tirés, pas plantés)
+      if (!reserve(x, z) && !presMaison(x, z, 6) && !presVigne(x, z) && !dansZA(x, z, 8)) arbres.push([x, z, t, sol(x, z), true]); // (la zone d'activités : tirés, pas plantés ; true : un arbre des collines, plus simple)
     }
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(), axe = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
-    // modèles construits une fois, puis copiés, recolorés et placés (bien plus rapide que de tout regénérer)
-    const modele = { tronc: C(0.16, 0.26, 1, 6, '#ffffff', 0, 0.5, 0, 'y'), fe1: S(1, '#ffffff', 0, 0, 0, 1, 1, 1, 1), fe0: S(1, '#ffffff', 0, 0, 0, 1, 1, 1, 0) };
-    for (const g of [modele.fe1, modele.fe0]) {
-      const pf = g.attributes.position, poids = new Float32Array(pf.count);
-      for (let i = 0; i < pf.count; i++) poids[i] = 0.25 + 0.75 * (pf.getY(i) + 1) / 2;
-      g.setAttribute('aVent', new THREE.BufferAttribute(poids, 1));
-      g.attributes.aMat.array.fill(T.feuillage);
-    }
-    modele.tronc.attributes.aMat.array.fill(T.ecorce);
-    const copie = (g, couleur) => {
-      const n = g.clone(), a = n.attributes.color.array;
-      cc.set(couleur);
-      for (let i = 0; i < a.length; i += 3) { a[i] = cc.r; a[i + 1] = cc.g; a[i + 2] = cc.b; }
-      return n;
-    };
-    const FEU = {
-      platane: ['#b9a23c', '#c9a845', '#a3a240', '#cf9d3e'], peuplier: ['#e0b53c', '#d9a733', '#e8c450'],
-      chene: ['#6f8a3a', '#8a8f3a', '#a6823a', '#5d7a36', '#b0773a'], cedre: ['#3f5c3c'],
-    };
-    for (const [x, z, t, y = 0] of arbres) {
-      const k = 0.85 + rnd() * 0.35;
-      // tronc (th), centre, largeur et demi-hauteur du feuillage : le tronc monte jusqu'au milieu du bas du feuillage (Teddy,
-      // 25/11/2026 : « il y a un espace entre le tronc et les feuilles » ; le bas d'un feuillage peu facetté est plus haut
-      // que son rayon, et le vent le balance)
-      const [th, fy, fx, fyS] = t === 'peuplier' ? [5.5, 8.2, 1.3, 4.2] : t === 'platane' ? [4.5, 5.6, 2.7, 2.1] : t === 'cedre' ? [4.6, 6, 4.2, 2.6] : [3.4, 4.6, 2.6, 2.2];
-      q.setFromAxisAngle(axe, rnd() * 6.28);
-      const tr = copie(modele.tronc, t === 'platane' ? '#a99a7c' : '#6a5441');
-      tr.applyMatrix4(m.compose(p.set(x, y, z), q, e.set(k * (t === 'cedre' ? 1.8 : 1), th * k, k * (t === 'cedre' ? 1.8 : 1))));
-      const fe = copie(y ? modele.fe0 : modele.fe1, pick(FEU[t]));
-      fe.applyMatrix4(m.compose(p.set(x, y + fy * k, z), q, e.set(fx * k, fyS * k, fx * k * (0.9 + rnd() * 0.2))));
+    // (en décembre, nus : arbres.js ; le cèdre reste vert, en étages)
+    for (const [x, z, t, y = 0, colline = false] of arbres) {
+      // les tirages de l'arbre d'avant, dans le même ordre (sa taille, son orientation, la couleur et la largeur de son
+      // feuillage) : le tirage du monde ne bouge pas
+      const k = 0.85 + rnd() * 0.35, rot = rnd() * 6.28; rnd(); rnd();
       // le chêne qui poussait là où est maintenant l'entrepôt de l'imprimeur : ses tirages sont faits (le reste du monde ne
       // bouge pas), il n'est pas planté
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
@@ -3511,11 +3528,16 @@ void main() {
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
       // de même, les deux platanes du bord de la place qui cacheraient la façade de l'église (eglise.js)
       if (t === 'platane' && x === 111.5 && (z === -55 || z === -47)) continue;
-      bati.push(tr, fe);
+      // (fx : le rayon du houppier d'avant, pour la mini-carte et la tache au pied)
+      const fx = t === 'peuplier' ? 1.3 : t === 'platane' ? 2.7 : t === 'cedre' ? 4.2 : 2.6;
+      if (t === 'cedre') bati.push(cedre(x, y, z, k, rot));
+      else if (t === 'peuplier') planter(t, x, y, z, 13.5 * k, { R: 1.8 * k, loin: colline });
+      else if (t === 'platane') planter(t, x, y, z, 12 * k, { R: 4.2 * k, loin: colline });
+      else planter(t, x, y, z, 9.5 * k, { R: 3.6 * k, loin: colline });
       col.boiteC(x, z, 0.6 * k * (t === 'cedre' ? 1.8 : 1), 0.6 * k * (t === 'cedre' ? 1.8 : 1)); // tous arrêtent : les collines se parcourent
       if (y === 0) {
         plan.push({ t: 'a', x, z, r: fx * k });
-        contact.tache(x, z, fx * k * 0.8, fx * k * 0.8, 0.3);
+        contact.tache(x, z, fx * k * 0.8, fx * k * 0.8, t === 'cedre' ? 0.3 : 0.2); // (sous un arbre nu, l'ombre est légère)
       }
     }
   }
@@ -3871,10 +3893,10 @@ void main() {
       for (let k = 0; k < 4; k++) { const y0 = h * (0.16 + k * 0.2), hh = h * (0.4 - k * 0.055), r = h * (0.22 - k * 0.042); L.push(feuille(C(0, r, hh, 8, k % 2 ? '#2f4a2e' : '#36532f', x, y0 + hh / 2, z), k % 2 ? '#2f4a2e' : '#36532f', 0.5)); }
       boites.push([x - 0.4, z - 0.4, x + 0.4, z + 0.4]); plan.push({ t: 'a', x, z, r: h * 0.2 }); contact.tache(x, z, h * 0.2, h * 0.2, 0.3);
     };
-    const feuillu = (x, z, h = 8, c = '#6f8a3a', c2 = '#8a8f3a') => {
-      tronc(x, z, 0.24, h * 0.6, '#6a5441');
-      L.push(feuille(S(h * 0.32, c, x, h * 0.66, z, 1, 0.82, 1, 1), c), feuille(S(h * 0.2, c2, x + h * 0.14, h * 0.8, z - h * 0.08, 1, 0.9, 1, 0), c2));
-      boites.push([x - 0.35, z - 0.35, x + 0.35, z + 0.35]); plan.push({ t: 'a', x, z, r: h * 0.3 }); contact.tache(x, z, h * 0.26, h * 0.26, 0.3);
+    // (un feuillu : tilleul ou érable, nu en décembre, arbres.js)
+    const feuillu = (x, z, h = 8) => {
+      planter(hache(x * 0.3, z * 0.7) < 0.5 ? 'tilleul' : 'erable', x, 0, z, h * 1.25, { R: h * 0.42 });
+      boites.push([x - 0.35, z - 0.35, x + 0.35, z + 0.35]); plan.push({ t: 'a', x, z, r: h * 0.3 }); contact.tache(x, z, h * 0.26, h * 0.26, 0.2);
     };
     const cypres = (x, z, h = 10) => {
       tronc(x, z, 0.16, h * 0.2);
@@ -3894,7 +3916,7 @@ void main() {
 
     /* -- la rue de la zone : bordures, arbres d'alignement à l'ouest, lampadaires à l'est, une borne d'incendie */
     for (const x of [205.42, 211.58]) L.push(B(0.16, 0.14, 50.6, '#d9cdb2', x, 0, -18.9));
-    for (const z of [-6, -18, -30, -40]) feuillu(203.6, z, 6.5, '#8a8f3a', '#a6823a');
+    for (const z of [-6, -18, -30, -40]) feuillu(203.6, z, 6.5);
     for (const z of [-8, -28]) { // (renversables : mobilier.js)
       const it = renversable('lampadaire', 212.4, z);
       L.push(...it.geos(C(0.06, 0.09, 5.4, 6, GRIS_F, 212.4, 2.7, z), B(1.0, 0.07, 0.1, GRIS_F, 211.95, 5.4, z), B(0.5, 0.1, 0.36, '#ffe1a0', 211.5, 5.33, z)));
@@ -4286,46 +4308,33 @@ void main() {
         c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke();
         c.fillStyle = '#1d1d1d'; c.font = 'bold 28px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Accueil, livraisons', W / 2 - 14, H / 2 + 2);
       }, 1.1, 0.24, uX(13.62), 1.9, s - LR / 2 - 0.45, 0);
-      // de l'autre côté de la route, tout autour : des arbres plantés là (pas tirés au sort), d'essences variées, en couleurs
-      // d'automne : tilleuls et bouleaux à l'ouest, pins, chênes et érables au nord, érables, tilleuls et un chêne à l'est,
-      // des charmes en colonne derrière le parking (le feuillage bouge au vent ; la taille varie d'après le rang). Tous à plus
-      // de 195 m du centre du monde : dans le secteur lointain de Solumatic, rien dans le quartier du bourg voisin
-      const ESS = {
-        tilleul: ['#c9a43a', '#b8922f', '#6a5441'], erable: ['#c8602c', '#d98a36', '#5e4a3c'], chene: ['#7f7a3a', '#8e8a42', '#594634'],
-        bouleau: ['#dcb84a', '#e8cc62', '#e6e2d8'], pin: ['#3d5636', '#47603c', '#8a5a3a'], charme: ['#a8923c', '#b9a24a', '#6f6a5e'],
-      };
+      // de l'autre côté de la route, tout autour : des arbres plantés là (pas tirés au sort), d'essences variées, nus en
+      // décembre (arbres.js), les pins verts : tilleuls et bouleaux à l'ouest, pins, chênes et érables au nord, érables,
+      // tilleuls et un chêne à l'est, des charmes en colonne derrière le parking (qui gardent leurs feuilles sèches ; la taille
+      // varie d'après le rang). Tous à plus de 195 m du centre du monde : dans le secteur lointain de Solumatic, rien dans le
+      // quartier du bourg voisin
+      const PIN = ['#3d5636', '#47603c', '#8a5a3a'];
       const arbre = (x, z, genre, h0, i) => {
         if (Math.abs(x - GARENNE.acces) < 4 && z < n) return; // (l'érable de l'accès arrière, au nord : tunnel.js)
-        const [c1, c2, ct] = ESS[genre], h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10), a = i * 2.39, ca = Math.cos(a), sa = Math.sin(a);
-        const boule = (r, c, dx, y, dz, sx, sy, sz, k = 0.8, d = 0) => L.push(feuille(S(r, c, x + dx * ca - dz * sa, y, z + dx * sa + dz * ca, sx, sy, sz, d), c, k)); // (la masse principale plus fine : d = 1)
-        const branche = (y0, y1, dx, dz, r) => L.push(teinter(manche([x, y0, z], [x + dx * ca - dz * sa, y1, z + dx * sa + dz * ca], r, ct), ct, T.ecorce));
-        let rc; const n0 = L.length;
+        const h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10);
+        let rc;
         if (genre === 'pin') {
+          const [c1, c2, ct] = PIN, a = i * 2.39, ca = Math.cos(a), sa = Math.sin(a), n0 = L.length;
+          const boule = (r, c, dx, y, dz, sx, sy, sz, k = 0.8, d = 0) => L.push(feuille(S(r, c, x + dx * ca - dz * sa, y, z + dx * sa + dz * ca, sx, sy, sz, d), c, k)); // (la masse principale plus fine : d = 1)
+          const branche = (y0, y1, dx, dz, r) => L.push(teinter(manche([x, y0, z], [x + dx * ca - dz * sa, y1, z + dx * sa + dz * ca], r, ct), ct, T.ecorce));
           L.push(teinter(C(0.12, 0.2, h * 0.76, 7, ct, x, h * 0.38, z), ct, T.ecorce)); branche(h * 0.6, h * 0.74, h * 0.15, 0.4, 0.06); branche(h * 0.55, h * 0.7, -h * 0.13, -0.3, 0.06);
           boule(h * 0.2, c1, 0, h * 0.82, 0, 1.4, 0.45, 1.3, 0.5, 1); boule(h * 0.14, c2, h * 0.17, h * 0.74, h * 0.06, 1.3, 0.5, 1.2, 0.5); boule(h * 0.13, c1, -h * 0.15, h * 0.76, -h * 0.08, 1.3, 0.5, 1.2, 0.5);
           rc = h * 0.3;
-        } else if (genre === 'bouleau') {
-          L.push(teinter(C(0.08, 0.13, h * 0.8, 6, ct, x, h * 0.4, z), ct, T.ecorce));
-          for (let k = 0; k < 4; k++) L.push(B(0.2 - k * 0.02, 0.035, 0.2 - k * 0.02, '#2e2a26', x, 0.9 + k * h * 0.13, z, k));
-          boule(h * 0.2, c1, 0, h * 0.62, 0, 0.85, 1.6, 0.85, 0.8, 1); boule(h * 0.14, c2, 0.45, h * 0.78, 0.2, 0.9, 1.3, 0.9);
-          rc = h * 0.2;
-        } else if (genre === 'charme') {
-          L.push(teinter(C(0.1, 0.17, h * 0.34, 7, ct, x, h * 0.17, z), ct, T.ecorce));
-          boule(h * 0.2, c1, 0, h * 0.58, 0, 0.8, 2.0, 0.8, 0.6, 1); boule(h * 0.13, c2, 0.3, h * 0.76, 0.2, 0.9, 1.6, 0.9, 0.6);
-          rc = h * 0.17;
+          // (l'arbre en un seul morceau : rangé dans le quartier de son tronc ; le tronc et les branches ne bougent pas au vent)
+          const parts = L.splice(n0);
+          for (const g of parts) if (!g.attributes.aVent) g.setAttribute('aVent', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+          L.push(fusion(parts));
         } else {
           const large = genre === 'chene' ? 1.3 : genre === 'erable' ? 1.1 : 1;
-          L.push(teinter(C(0.15 * large, 0.26 * large, h * 0.52, 7, ct, x, h * 0.26, z), ct, T.ecorce));
-          branche(h * 0.4, h * 0.62, h * 0.2 * large, 0.3, 0.075); branche(h * 0.42, h * 0.6, -h * 0.17 * large, -0.4, 0.07); branche(h * 0.45, h * 0.7, 0.2, h * 0.16, 0.06);
-          boule(h * 0.3, c1, 0, h * 0.66, 0, large, 1.0, large, 0.8, 1);
-          boule(h * 0.19, c2, h * 0.17 * large, h * 0.56, h * 0.08, 1, 0.9, 1); boule(h * 0.18, c1, -h * 0.15 * large, h * 0.6, -h * 0.1, 1, 1, 1); boule(h * 0.15, c2, h * 0.02, h * 0.86, -h * 0.04, 1, 1, 1);
-          rc = h * 0.32 * large;
+          rc = genre === 'bouleau' ? h * 0.2 : genre === 'charme' ? h * 0.17 : h * 0.32 * large;
+          planter(genre === 'charme' ? 'colonne' : genre, x, 0, z, h * (genre === 'charme' ? 1.1 : 1.05), { R: Math.max(1.4, rc) });
         }
-        // (l'arbre en un seul morceau : rangé dans le quartier de son tronc ; le tronc et les branches ne bougent pas au vent)
-        const parts = L.splice(n0);
-        for (const g of parts) if (!g.attributes.aVent) g.setAttribute('aVent', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-        L.push(fusion(parts));
-        boites.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); plan.push({ t: 'a', x, z, r: rc }); contact.tache(x, z, rc * 0.85, rc * 0.85, 0.3);
+        boites.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); plan.push({ t: 'a', x, z, r: rc }); contact.tache(x, z, rc * 0.85, rc * 0.85, genre === 'pin' ? 0.3 : 0.2);
       };
       let ia = 0;
       const xO = o - LR / 2 - 2, zN = n - LR / 2 - 2, xE = e + LR / 2 + 2, zS = park[1] + 0.8;
@@ -4566,7 +4575,7 @@ void main() {
   const za = zoneActivites();
   lumieresSolu = za.lumieres;
   // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
-  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS }); // (camions : celui du supermarché y est noté)
+  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS, planter }); // (camions : celui du supermarché y est noté ; planter : ses arbres nus, arbres.js)
   // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
   const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
@@ -4641,9 +4650,11 @@ void main() {
   }
   const velosGares = garerVelos();
   bati.ajouter(scene, true, porteurs);
+  ramures.construire(scene); // l'enveloppe des brindilles des arbres nus (arbres.js)
   proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
   const ao = contact.maillage(); PARVIS4.ao = ao; MOBILIER.ao = ao; // (les taches du parvis rangé : fete.js ; d'un réverbère renversé : mobilier.js)
   scene.add(ao);
+  scene.add(tapis.maillage()); // les feuilles mortes au pied des arbres nus (arbres.js)
 
   // herbes hautes, en touffes, partout où l'herbe est libre ; rangées par cases de 48 m
   // pour n'afficher que celles qui sont proches (au loin, elles ne feraient que scintiller)

@@ -62,6 +62,27 @@ T.enduitNeuf = 30;
 for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
 // (l'écorce des troncs et des branches, type 40 : posée par monde.js sur les arbres, teinter ; 31 à 39 : l'église)
 T.ecorce = 40;
+/* Les chemins de gravier : leurs deux traces de roues, le gravier tassé et la bande d'herbe suivent le chemin, quel que soit
+   son sens (droit, de biais, en coude). Le type de matière d'un sommet porte sa distance (signée, en mètres) à l'axe du
+   chemin : allee + k d (sans herbe : l'allée du domaine) ou champs + k d (un chemin des champs, la bande d'herbe au milieu),
+   d de -2,5 à 2,5 m ; la carte graphique l'interpole d'un sommet à l'autre (cl_detail : lat). Rien de plus à envoyer : c'est
+   l'octet du type (aMat), aucun programme de plus. */
+export const CHEMIN = { allee: 100, champs: 200, k: 20, min: 49 };
+// Les sommets d'une géométrie de chemin (déjà teintée) : leur distance à l'axe pts ([[x, z], ...]) dans leur type
+export function cheminTrace(g, pts, herbe = false) {
+  const p = g.attributes.position.array, t = g.attributes.aMat.array, base = herbe ? CHEMIN.champs : CHEMIN.allee;
+  for (let i = 0; i < t.length; i++) {
+    const x = p[i * 3], z = p[i * 3 + 2];
+    let best = Infinity, signe = 1;
+    for (let j = 1; j < pts.length; j++) {
+      const [ax, az] = pts[j - 1], [bx, bz] = pts[j], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz || 1;
+      const s = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2)), dx = x - ax - ux * s, dz = z - az - uz * s, d = dx * dx + dz * dz;
+      if (d < best) { best = d; signe = ux * (z - az) - uz * (x - ax) >= 0 ? 1 : -1; }
+    }
+    t[i] = Math.round(base + CHEMIN.k * signe * Math.min(2.45, Math.sqrt(best)));
+  }
+  return g;
+}
 // (l'église Saint-Vincent, eglise.js : types 31 à 39, leurs couleurs réservées ; cl_eglise, plus bas) le granit gris du pays,
 // le tuffeau sculpté, le dallage, la dorure, la voûte bleue étoilée d'or du chœur, le marbre, le chêne ciré, l'enduit
 // intérieur à faux joints, le vitrail vu du dehors
@@ -552,6 +573,10 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   bool sol = an.y > 0.7, mx = an.x > an.z;
   vec2 uv = sol ? vPosM.xz : (mx ? vPosM.zy : vPosM.xy);
   int m = int(vMat + 0.5);
+  // (un chemin de gravier : son type porte la distance à son axe, lat, en mètres, interpolée d'un sommet à l'autre ; hbC :
+  // un chemin des champs, une bande d'herbe au milieu ; CHEMIN, plus bas)
+  float lat = 9.0, hbC = 0.0;
+  if (vMat > ${CHEMIN.min.toFixed(1)}) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
   if (m >= 21 && m <= 27) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
   if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
@@ -705,24 +730,29 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   } else if (m == 5) {
     // cailloux (tCailloux : 0,9 m de côté) : chaque galet sa teinte et son relief (sa vraie normale : il prend le soleil d'un
     // côté, et plus rien à l'ombre ; au palier faible et au loin, l'ancien relief dessiné), le sable entre eux, plus sombre,
-    // grenu ; par dessus, les grandes taches du sol
+    // grenu ; par dessus, les grandes taches du sol.
+    // Les chemins (lat < 8 : l'allée du domaine, les chemins des vignes derrière le domaine, celui des Grands Champs, dans
+    // leur sens, quel qu'il soit : il est perpendiculaire à la pente de lat, prise d'un pixel à l'autre) : les deux traces des
+    // roues, le gravier tassé, plus sombre et plus fin (ses galets s'effacent) ; au milieu d'un chemin des champs, une bande
+    // d'herbe.
+    float tr = 0.0, dx = abs(lat);
+    if (sol && lat < 8.0) {
+      vec2 px = dFdx(vPosM.xz), py = dFdy(vPosM.xz);
+      float lx = dFdx(lat), ly = dFdy(lat), de = px.x * py.y - px.y * py.x;
+      vec2 gl = vec2(lx * py.y - ly * px.y, ly * px.x - lx * py.x) / (abs(de) > 1e-12 ? de : 1e-12);
+      vec2 sens = dot(gl, gl) > 1e-6 ? normalize(vec2(-gl.y, gl.x)) : vec2(0.0, 1.0);
+      tr = (1.0 - smoothstep(0.18, 0.42, abs(dx - 0.78))) * (0.75 + 0.25 * texture(tBruit, vec2(lat * 0.9, dot(vPosM.xz, sens) * 0.2)).r);
+    }
     vec4 c = texture(tCailloux, uv / 0.9);
     vec2 pc = c.ba * 2.0 - 1.0;
-    float relief = dot(pc, SOLEIL_XZ), galet = smoothstep(0.0, 0.25, c.r);
+    float relief = dot(pc, SOLEIL_XZ) * (1.0 - 0.55 * tr), galet = smoothstep(0.0, 0.25, c.r) * (1.0 - 0.5 * tr);
     k = mix(0.74 + 0.16 * f, 0.8 + 0.3 * c.r, galet) * (0.78 + 0.44 * c.g) * (0.92 + 0.12 * g);
     col *= mix(vec3(0.94, 0.97, 1.04), vec3(1.07, 1.0, 0.88), c.g);
-    if (rel) { cl_pente(-pc * 0.55); k *= 1.0 + 0.12 * relief; } else k *= 1.0 + 0.45 * relief;
-    // l'allée du domaine (x = -90, de z = -35 à 6,5) et le chemin des Grands Champs (x = -55, de z = 13,5 à 124,5) : les
-    // deux traces des roues, le gravier tassé, plus sombre et plus fin ; au milieu du chemin des champs, une bande d'herbe
-    if (sol && vPosM.z < 125.0 && vPosM.z > -35.0) {
-      float ax = vPosM.x + 90.0, bx = vPosM.x + 55.0, champs = abs(bx) < 2.4 && vPosM.z > 13.5 ? 1.0 : 0.0;
-      float dx = abs(ax) < 2.1 && vPosM.z < 6.5 ? abs(ax) : champs > 0.5 ? abs(bx) : 9.0;
-      float tr = (1.0 - smoothstep(0.18, 0.42, abs(dx - 0.78))) * (0.75 + 0.25 * texture(tBruit, uv * vec2(0.9, 0.2)).r);
-      k *= 1.0 - 0.13 * tr;
-      col *= 1.0 - 0.06 * tr;
-      float hb = champs * (1.0 - smoothstep(0.22, 0.4 + 0.15 * f, dx));
-      col = mix(col, ${LIN('#6f8040')} * (0.85 + 0.3 * texture(tBruit, uv * 1.7).b), hb * 0.85);
-    }
+    if (rel) { cl_pente(-pc * 0.55 * (1.0 - 0.6 * tr)); k *= 1.0 + 0.12 * relief; } else k *= 1.0 + 0.45 * relief;
+    k *= 1.0 - 0.13 * tr;
+    col *= 1.0 - 0.06 * tr;
+    float hb = hbC * (1.0 - smoothstep(0.22, 0.4 + 0.15 * f, dx));
+    col = mix(col, ${LIN('#6f8040')} * (0.85 + 0.3 * texture(tBruit, uv * 1.7).b), hb * 0.85);
   } else if (m == 6) {
     // la terre des vignes en décembre : des mottes (un relief), des sillons dans le sens des rangs (axe z), les petites
     // pierres blanches du tuffeau qui affleurent, de l'herbe par endroits ; çà et là, dans un creux, une petite flaque
@@ -984,8 +1014,9 @@ const GLSL_ALPHA = a0 => `
   diffuseColor.a = ${a0.toFixed(2)} + ${(0.95 - a0).toFixed(2)} * cT * cT;
   if (int(vMat + 0.5) == 29) diffuseColor.a = cl_translucide(nT, vT); // (Solumatic : grillage, polyester)
 }`;
-// Vent : balancement doux et rafales qui traversent le paysage (position dans le monde, temps)
-const GLSL_VENT = `
+// Vent : balancement doux et rafales qui traversent le paysage (position dans le monde, temps ; aussi l'enveloppe des
+// brindilles des arbres nus, arbres.js : elle bouge avec leurs branches)
+export const GLSL_VENT = `
 vec3 cl_vent(vec3 w, float t) {
   float rafale = 0.5 + 0.5 * sin(t * 0.31 + w.x * 0.035 + w.z * 0.025);
   float ph = t + w.x * 0.27 + w.z * 0.21;
@@ -1063,10 +1094,11 @@ ${poids ? `{
       .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL)
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
-      // sommet, moyenne de ses faces, mêlée à celle de la facette ; tout le reste à facettes)
+      // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
+      // tout le reste à facettes)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (o.adoucir ? `{
   vec3 nPlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  if ( vMat > 7.5 && vMat < 8.5 ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, ${o.adoucir.toFixed(2)} ) ); }
+  if ( ( vMat > 7.5 && vMat < 8.5 ) || ( vMat > 39.5 && vMat < 40.5 ) ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, ${o.adoucir.toFixed(2)} ) ); }
   else normal = nPlat;
 }` : '') + GLSL_BOSSE)
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );')

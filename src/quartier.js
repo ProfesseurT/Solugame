@@ -147,7 +147,6 @@ const feuille = (g, c, k = 1) => {
   g.setAttribute('aVent', new THREE.BufferAttribute(w, 1));
   return g;
 };
-const sansVent = g => { if (!g.attributes.aVent) g.setAttribute('aVent', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; };
 
 /* ---------------------------------------------------------------- les vitrines allumées
    L'intérieur du supermarché (son mur du fond, peint), son enseigne, l'intérieur du tabac, son bandeau, la carotte : un
@@ -768,29 +767,14 @@ function finirQuartier(X) {
   // le numéro allumé d'une caisse (une case par chiffre)
   X.atlasNumero = (n, x, y, z) => atlas.poser(32, 32, NUMEROS[n] || (NUMEROS[n] = (c, W, H) => { c.fillStyle = '#1f4a33'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6edd5'; c.font = 'bold 22px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), W / 2, H / 2 + 2); }), 0.26, 0.26, x, y, z, 0);
 
-  /* -- les arbres (pas tirés au sort : leur place est dite ; la taille varie d'après leur rang) */
-  const ESS = { tilleul: ['#c9a43a', '#b8922f', '#6a5441'], erable: ['#c8602c', '#d98a36', '#5e4a3c'], charme: ['#a8923c', '#b9a24a', '#6f6a5e'], bouleau: ['#dcb84a', '#e8cc62', '#e6e2d8'], chene: ['#7f7a3a', '#8e8a42', '#594634'] };
+  /* -- les arbres (pas tirés au sort : leur place est dite ; la taille varie d'après leur rang), nus en décembre : leur
+     ramure et l'enveloppe de leurs brindilles (arbres.js, K.planter) ; les charmes gardent leurs feuilles sèches */
   let ia = 0;
   const arbre = (x, z, genre, h0, y = 0) => {
-    const [c1, c2, ct] = ESS[genre], h = h0 * (0.9 + 0.2 * ((ia * 37) % 11) / 10), a = ia++ * 2.39, ca = Math.cos(a), sa = Math.sin(a), parts = [];
-    const boule = (r, c, dx, yy, dz, sx, sy, sz, k = 0.8, d = 0) => parts.push(feuille(S(r, c, x + dx * ca - dz * sa, y + yy, z + dx * sa + dz * ca, sx, sy, sz, d), c, k));
-    if (genre === 'bouleau') {
-      parts.push(teinter(C(0.08, 0.13, h * 0.8, 6, ct, x, y + h * 0.4, z), ct, T.bois));
-      boule(h * 0.2, c1, 0, h * 0.62, 0, 0.85, 1.6, 0.85, 0.8, 1); boule(h * 0.14, c2, 0.45, h * 0.78, 0.2, 0.9, 1.3, 0.9);
-    } else if (genre === 'charme') {
-      parts.push(teinter(C(0.1, 0.17, h * 0.34, 7, ct, x, y + h * 0.17, z), ct, T.bois));
-      boule(h * 0.2, c1, 0, h * 0.58, 0, 0.8, 2.0, 0.8, 0.6, 1); boule(h * 0.13, c2, 0.3, h * 0.76, 0.2, 0.9, 1.6, 0.9, 0.6);
-    } else {
-      const large = genre === 'chene' ? 1.3 : genre === 'erable' ? 1.1 : 1;
-      parts.push(teinter(C(0.15 * large, 0.26 * large, h * 0.52, 7, ct, x, y + h * 0.26, z), ct, T.bois));
-      parts.push(teinter(tige([x, y + h * 0.4, z], [x + h * 0.2 * large * ca, y + h * 0.62, z + h * 0.2 * large * sa], 0.075, ct), ct, T.bois));
-      boule(h * 0.3, c1, 0, h * 0.66, 0, large, 1.0, large, 0.8, 1);
-      boule(h * 0.19, c2, h * 0.17 * large, h * 0.56, h * 0.08, 1, 0.9, 1); boule(h * 0.18, c1, -h * 0.15 * large, h * 0.6, -h * 0.1, 1, 1, 1); boule(h * 0.15, c2, h * 0.02, h * 0.86, -h * 0.04, 1, 1, 1);
-    }
-    for (const g of parts) sansVent(g);
-    L.push(fusion(parts));
+    const h = h0 * (0.9 + 0.2 * ((ia++ * 37) % 11) / 10), large = genre === 'chene' ? 1.3 : genre === 'erable' ? 1.1 : 1;
+    K.planter(genre, x, y, z, h * 1.1, { R: genre === 'bouleau' ? h * 0.22 : genre === 'charme' ? h * 0.26 : h * 0.32 * large });
     const rc = h * 0.3;
-    boiteC(x, z, 0.6, 0.6); plan.push({ t: 'a', x, z, r: rc }); contact.tache(x, z, rc * 0.85, rc * 0.85, 0.3);
+    boiteC(x, z, 0.6, 0.6); plan.push({ t: 'a', x, z, r: rc }); contact.tache(x, z, rc * 0.85, rc * 0.85, 0.2);
   };
   /* -- le mobilier : lampadaires (leur flaque la nuit : monde.js, flaquesNuit), lanternes du square, bancs, corbeilles, haies */
   // (lampadaires et lanternes : renversables en véhicule, mobilier.js)
