@@ -1827,16 +1827,31 @@ function guider(dt) {
 // volant y va en un quart de seconde et revient en un dixième : une petite touche corrige un peu (70 ms dans le virage :
 // environ un degré de glisse), la flèche tenue va jusqu'au bout ; changer de flèche repart de zéro. La manette (le stick) et
 // le doigt sont proportionnels : rien à adoucir. x : la part du clavier, -1..1 ; rend le volant -1..1 (même sens).
-let volantClavier = 0;
+// Une petite glisse tenue au clavier (02/12/2026 ; le banc contre, une glisse posée tenue à 20 ou 30 degrés par un joueur
+// qui tape les flèches : 11 et 10 degrés d'écart, la glisse retombait à 3 ou 5 degrés, perdue) : en glisse, la flèche de
+// contre-braquage commence en douceur, d'autant plus que la glisse est petite (kA : 15 % jusqu'à 17 degrés, tout au-delà de
+// 51) et qu'elle se referme déjà (kF : plus rien à 29 degrés par seconde ; la voiture qui revient a son élan), puis monte
+// à mesure qu'on la tient (kT, de 0,1 à 0,5 s ; tenue plus de 0,35 s, elle ne regarde plus si la glisse se referme : on
+// rattrape une glisse aussi vite qu'avant). Une touche corrige, la flèche tenue rattrape. Ni la flèche du virage, ni hors
+// glisse, ni ce qui n'est pas tout ou rien (les bancs qui posent une part de flèche) : rien ne change.
+let volantClavier = 0, tContreClavier = 0;
+const part = u => Math.max(0, Math.min(1, u)); // (0..1)
 // au doigt, le mode sport : le manche poussé vers le haut au-delà de cette part de son rayon (à pied, on court au-delà de
 // 0,82 : pieton.js ; au volant, « un peu plus vite » commence à 0,4)
 const SPORT_DOIGT = 0.85;
 // (la bulle du joueur à vélo après un choc : conduire)
 let criVelo = null;
 function auClavier(x, dt) {
-  if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
-  else { if (x * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, x - volantClavier)); }
   const g = tr.derive || 0;
+  let xc = x;
+  const b = g > 0 && Math.abs(x) === 1 ? Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))) : 0;
+  if (x * b < 0) {
+    const t = tContreClavier += dt, kT = part((t - 0.1) / 0.4), kL = part((t - 0.35) / 0.25);
+    const kA = Math.max(0.15, part((Math.abs(b) - 0.3) / 0.6)), kF = kL + (1 - kL) * part(1 + Math.sign(b) * (tr.dBeta || 0) / 0.5);
+    xc = x * (kA + (1 - kA) * kT * kF);
+  } else tContreClavier = 0;
+  if (xc === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
+  else { if (xc * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, xc - volantClavier)); }
   return x + (volantClavier - x) * g;
 }
 function conduire(dt, dtm, dernier = true) {
