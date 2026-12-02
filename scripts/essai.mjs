@@ -4430,6 +4430,101 @@ if (scenario === 'velo') {
     CL.photo();
     return log;
   });
+  // 8 bis. les chocs (chocs.js, 02/12/2026 : le vélo monté est un corps de 100 kg ; velos.js : VeloJoueur.heurte, reagir) :
+  // contre le flanc d'une voiture garée du parking du domaine, à 1,6, 3,5 et 6,5 m/s : il rebondit (ce qui revient de la
+  // vitesse d'approche), la voiture ne bouge pas (ni lâchée ni poussée), le vélo jamais dedans ; pied à terre au-delà de
+  // 2,2 m/s ; au-delà de 5, il se couche avec son cycliste, qui se relève en râlant (les bulles), et l'on repart ; une
+  // voiture de la départementale arrive par derrière : elle freine pour lui ; une voiture lancée qui n'a pas freiné (sa
+  // vitesse imposée) le pousse et l'écarte, sans être lâchée (elle freine, klaxonne) ; captures (couché contre la voiture,
+  // relevé)
+  await etape('chocs', () => {
+    const log = [], J = CL.jeu, ct = CL.ctrl;
+    if (!(J.auVolant && J.veh.genre === 'velo')) { const G = CL.gares.find(g => !g.pris && g.genre === 'ville'); CL.teleporter(G.x + Math.cos(G.h) * 0.7, G.z - Math.sin(G.h) * 0.7, G.h); CL.step(3); CL.agir(); CL.finirGeste(); }
+    if (!(J.auVolant && J.veh.genre === 'velo')) return [['à vélo, pour les chocs', false]];
+    for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.step(2);
+    const tr = CL.tr, g = CL.GAREES[0], lx = Math.cos(g.h), lz = -Math.sin(g.h), hb = Math.atan2(-lx, -lz);
+    // (de combien la boîte du vélo, 0,6 x 1,8 m, entre dans celle d'un corps c : ses quatre coins, le milieu de ses deux
+    // bouts ; négatif : à distance)
+    const dans = c => {
+      if (!c) return -9;
+      const s = Math.sin(c.h), k = Math.cos(c.h), fx = Math.sin(tr.h), fz = Math.cos(tr.h), b = tr.corps || { hl: 0.9, hw: 0.3 };
+      let pire = -9;
+      for (const [l, t] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]]) {
+        const x = tr.pos.x + fx * l * b.hl + fz * t * b.hw, z = tr.pos.z + fz * l * b.hl - fx * t * b.hw, dx = x - c.x, dz = z - c.z, lo = dx * s + dz * k, la = dx * k - dz * s;
+        pire = Math.max(pire, Math.min(c.hl - Math.abs(lo), c.hw - Math.abs(la)));
+      }
+      return pire;
+    };
+    const bulles = L => { for (const e of document.querySelectorAll('.etiquette.bulle:not([hidden])')) if (!L.includes(e.textContent)) L.push(e.textContent); };
+    // le vélo lancé vers le flanc de la voiture garée, tenu à v jusqu'au choc, puis lâché
+    const contre = v => {
+      CL.teleporter(g.x + lx * 3.4, g.z + lz * 3.4, hb); CL.step(2);
+      const T = CL.chocs.trace = [], g0 = { x: g.x, z: g.z }, R = { v, vn: 0, retour: 0, pire: -9, tombe: 0, pied: 0, incl: 0, fin: 9, dits: [], nan: false };
+      for (let k = 0; k < 200; k++) {
+        ct.id = null; ct.kx = 0; ct.ky = T.length ? 0 : -1; if (!T.length) tr.v = v;
+        CL.step(1);
+        if (T.length && !R.vn) R.vn = -T[0].vn;
+        if (T.length) R.retour = Math.min(R.retour, tr.v);
+        R.pire = Math.max(R.pire, dans(g.corps)); R.incl = Math.max(R.incl, Math.abs(tr.incl));
+        if (tr.tombe > 0) R.tombe++; else if (R.tombe && R.fin === 9) R.fin = k / 60;
+        if (tr.tPied > 0) R.pied++;
+        if (!Number.isFinite(tr.pos.x + tr.pos.z + tr.h + tr.v)) R.nan = true;
+        bulles(R.dits);
+      }
+      R.dg = Math.hypot(g.x - g0.x, g.z - g0.z); R.lachee = !!g.orig || (g.corps && g.corps.mode !== 'pose');
+      return R;
+    };
+    const f = x => x.toFixed(2), dire = R => `à ${R.v} m/s contre une voiture garée (approche ${f(R.vn)} m/s) : il rebondit (${f(R.retour)} m/s), la voiture ne bouge pas (${(R.dg * 100).toFixed(1)} cm, ${R.lachee ? 'lâchée' : 'pas lâchée'}), le vélo dedans au pire ${(R.pire * 100).toFixed(1)} cm`;
+    const r1 = contre(1.6), r2 = contre(3.5), r3 = contre(6.5);
+    const propre = R => R.vn > 0 && R.retour < -0.2 && R.dg < 0.005 && !R.lachee && R.pire < 0.03 && !R.nan;
+    log.push([dire(r1) + ` ; une touchette : ni pied à terre (${r1.pied}) ni chute (${r1.tombe})`, propre(r1) && !r1.pied && !r1.tombe]);
+    log.push([dire(r2) + ` ; pied à terre (${(r2.pied / 60).toFixed(1)} s), sans chute, une bulle (${r2.dits.join(' / ')})`, propre(r2) && r2.pied > 20 && !r2.tombe && r2.dits.length >= 1]);
+    log.push([dire(r3) + ` ; il se couche avec son cycliste (penché à ${(r3.incl * 57).toFixed(0)} degrés), se relève au bout de ${f(r3.fin)} s en râlant (${r3.dits.join(' / ')})`, propre(r3) && r3.incl > 1.2 && r3.fin < 2.6 && r3.dits.length >= 2]);
+    // et l'on repart (le nez contre la voiture : en reculant des pieds, puis en pédalant, tourné de l'autre côté)
+    { const fin = !tr.tombe && tr.tPied <= 0; ct.ky = 1; for (let k = 0; k < 60; k++) CL.step(1); const vr = tr.v;
+      ct.ky = -1; ct.kx = 1; for (let k = 0; k < 90; k++) CL.step(1); ct.kx = 0; for (let k = 0; k < 60; k++) CL.step(1); const v = tr.v; ct.ky = 1; CL.step(60); ct.ky = 0;
+      log.push([`relevé, on repart : on recule des pieds (${f(vr)} m/s), puis on pédale (${f(v)} m/s)`, fin && vr < -0.3 && v > 1.5 && J.auVolant && !tr.tombe]); }
+    // une voiture de la départementale arrive par derrière, le vélo arrêté dans sa file : elle freine pour lui
+    {
+      const V = CL.voitures(), v = V.find(w => w.sens > 0) || V[0];
+      V.forEach((w, i) => { if (w !== v) w.x = 300 + i * 15; });
+      if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+      CL.teleporter(-60, v.zVoie, v.sens > 0 ? Math.PI / 2 : -Math.PI / 2); CL.step(2); tr.v = 0;
+      v.rattacher(v.sens, 12); v.x = -60 - v.sens * 45; v.z = v.zVoie;
+      const T = CL.chocs.trace = []; let dmin = 99;
+      for (let k = 0; k < 360; k++) { ct.ky = 0; CL.step(1); dmin = Math.min(dmin, Math.abs(v.x - tr.pos.x)); }
+      log.push([`le vélo arrêté dans la file, une voiture arrive à 43 km/h : elle freine, arrêtée à ${f(dmin)} m (d'un milieu à l'autre), sans le toucher (${T.length} choc)`, dmin > 3 && !T.length]);
+      // la même, lancée à 40 km/h, qui n'a pas freiné (sa vitesse imposée jusqu'au choc), le vélo arrêté au bord de sa file
+      if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+      CL.teleporter(-40, v.zVoie - v.sens * 1.0, v.sens > 0 ? Math.PI / 2 : -Math.PI / 2); CL.step(1); tr.v = 0;
+      v.rattacher(v.sens, 11); v.x = -40 - v.sens * 12; v.z = v.zVoie; v.detresse = 0;
+      const T2 = CL.chocs.trace = [], p0 = { x: tr.pos.x, z: tr.pos.z }, dits = [];
+      let pire = -9, mode = 'mene', det = 0, tombe = 0;
+      for (let k = 0; k < 200; k++) {
+        ct.ky = 0; if (k < 90 && !T2.length) v.v = 11;
+        CL.step(1);
+        pire = Math.max(pire, dans(v.corps)); if (v.corps && v.corps.mode !== 'mene') mode = v.corps.mode; det = Math.max(det, v.detresse || 0); if (tr.tombe > 0) tombe++;
+        bulles(dits);
+      }
+      const d = Math.hypot(tr.pos.x - p0.x, tr.pos.z - p0.z);
+      log.push([`une voiture lancée à 40 km/h qui n'a pas freiné : le vélo poussé et écarté (${f(d)} m ; approche ${T2[0] ? f(-T2[0].vn) : '?'} m/s), couché puis relevé (${(tombe / 60).toFixed(1)} s), jamais dedans (${(pire * 100).toFixed(1)} cm) ; la voiture pas lâchée (${mode}), elle freine et klaxonne (${dits.join(' / ')})`,
+        T2.length > 0 && d > 1 && tombe > 60 && pire < 0.05 && mode === 'mene' && det < 4]);
+      V.forEach((w, i) => { w.x = 300 + i * 15; });
+    }
+    // une capture : couché contre la voiture garée, puis relevé
+    CL.teleporter(g.x + lx * 3.4, g.z + lz * 3.4, hb); CL.step(2); CL.chocs.trace = [];
+    for (let k = 0; k < 120 && !(tr.tombe > 0.75); k++) { ct.id = null; ct.ky = CL.chocs.trace.length ? 0 : -1; if (!CL.chocs.trace.length) tr.v = 6.5; CL.step(1); }
+    ct.ky = 0;
+    const s = Math.sin(tr.h), c = Math.cos(tr.h);
+    CL.photo(tr.pos.x - s * 3 + c * 3.5, tr.pos.y + 2.2, tr.pos.z - c * 3 - s * 3.5, tr.pos.x, tr.pos.y + 0.5, tr.pos.z);
+    return log;
+  });
+  // (la capture attend un quart de seconde : le jeu tourne ; le relevé, une seconde plus tard)
+  await capture('velo-contre-garee');
+  await ev(() => { CL.step(50); });
+  await capture('velo-releve');
+  await ev(() => { CL.photo(); CL.step(60); });
   // 9. la nuit, le feu arrière (et le phare des vélos qui en ont) ; un vélo d'enfant de l'école ; ce que ça coûte
   await etape('nuit', () => {
     const log = [], J = CL.jeu;

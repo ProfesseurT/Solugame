@@ -21,6 +21,7 @@ import { fusion, C as Cyl, texturePeinte } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
+import { VELOS as PAROLES_VELO } from './textes.js'; // (le joueur à vélo, après un choc : conduire)
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
@@ -1222,11 +1223,13 @@ const LOIN_CHOC = 70;
 function chocVu(a, b, k, x, z) {
   const cp = camera.position, d = Math.hypot(x - cp.x, z - cp.z);
   if (d > LOIN_CHOC) return;
-  son.froisse(k * (1 - d / LOIN_CHOC), Math.min(1, Math.max(0, (Math.max(a.m, b ? b.m : 0) - 1500) / 5000)));
+  // (le vélo du joueur contre une voiture : un coup sourd, la tôle à peine, quelques étincelles, ni éclats ni verre)
+  const velo = a.genre === 'velo' || (b && b.genre === 'velo');
+  son.froisse(k * (velo ? 0.5 : 1) * (1 - d / LOIN_CHOC), velo ? 0 : Math.min(1, Math.max(0, (Math.max(a.m, b ? b.m : 0) - 1500) / 5000)));
   const y = relief.sol(x, z) + 0.55, R = Math.random;
-  for (let i = 0, n = 3 + Math.round(12 * k); i < n; i++) emettre(x, y + R() * 0.3, z, (R() - 0.5) * 7 * k, 1 + R() * 2.5 * k, (R() - 0.5) * 7 * k, 0.25 + R() * 0.25, R() < 0.5 ? 0xffd27a : 0xffa43a, 0.22, 9);
-  if (k > 0.12) for (let i = 0, n = 2 + Math.round(10 * k); i < n; i++) { const c = b && R() < 0.5 ? b : a; emettre(x + (R() - 0.5), y, z + (R() - 0.5), (R() - 0.5) * 4 * k, 1.2 + R() * 2.5 * k, (R() - 0.5) * 4 * k, 1.4, R() < 0.75 ? c.teinte : 0x2a2a2e, 0.5, 9); }
-  if (k > 0.5) for (let i = 0; i < 6; i++) emettre(x + (R() - 0.5), y + 0.4, z + (R() - 0.5), (R() - 0.5) * 3, 1 + R() * 2, (R() - 0.5) * 3, 1.2, 0xd6eef5, 0.3, 9);
+  for (let i = 0, n = velo ? Math.round(4 * k) : 3 + Math.round(12 * k); i < n; i++) emettre(x, y + R() * 0.3, z, (R() - 0.5) * 7 * k, 1 + R() * 2.5 * k, (R() - 0.5) * 7 * k, 0.25 + R() * 0.25, R() < 0.5 ? 0xffd27a : 0xffa43a, 0.22, 9);
+  if (k > 0.12 && !velo) for (let i = 0, n = 2 + Math.round(10 * k); i < n; i++) { const c = b && R() < 0.5 ? b : a; emettre(x + (R() - 0.5), y, z + (R() - 0.5), (R() - 0.5) * 4 * k, 1.2 + R() * 2.5 * k, (R() - 0.5) * 4 * k, 1.4, R() < 0.75 ? c.teinte : 0x2a2a2e, 0.5, 9); }
+  if (k > 0.5 && !velo) for (let i = 0; i < 6; i++) emettre(x + (R() - 0.5), y + 0.4, z + (R() - 0.5), (R() - 0.5) * 3, 1 + R() * 2, (R() - 0.5) * 3, 1.2, 0xd6eef5, 0.3, 9);
   const moi = c => c && c.type === 'joueur' && c.src === veh && jeu.auVolant;
   if (moi(a) || moi(b)) {
     cam.secousse = Math.max(cam.secousse, 0.15 + 0.85 * k);
@@ -1828,6 +1831,8 @@ let volantClavier = 0;
 // au doigt, le mode sport : le manche poussé vers le haut au-delà de cette part de son rayon (à pied, on court au-delà de
 // 0,82 : pieton.js ; au volant, « un peu plus vite » commence à 0,4)
 const SPORT_DOIGT = 0.85;
+// (la bulle du joueur à vélo après un choc : conduire)
+let criVelo = null;
 function auClavier(x, dt) {
   if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
   else { if (x * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, x - volantClavier)); }
@@ -1891,6 +1896,14 @@ function conduire(dt, dtm, dernier = true) {
     joueur.pos.copy(tr.pos); joueur.sync(dtm, temps);
     if (tr.chocVu > 0.15) { son.jouer('choc'); cam.secousse = tr.chocVu * 0.6; }
     if ((tSon -= dt) <= 0) { tSon = 0.22; if (tr.roueLibre && tr.v > 1.5) son.roueLibre(0.75, tr.v); }
+    // après un choc (chocs.js, velos.js : reagir) : ce que dit le cycliste, une bulle au-dessus de sa tête (couché, sa tête
+    // est à côté du vélo) ; tirée par Math.random (le tirage du jeu, partagé avec les passants, n'en voit rien)
+    if (tr.dire) {
+      const L = PAROLES_VELO[tr.dire]; tr.dire = null;
+      if (!criVelo) criVelo = hud.etiquette('', 'bulle');
+      if (L) hud.bulle(criVelo, L[Math.floor(Math.random() * L.length)], 2.2);
+    }
+    if (criVelo && criVelo.vu) { const s = Math.sin(tr.incl) * 1.9; criVelo.x = tr.pos.x + Math.cos(tr.h) * s; criVelo.y = tr.pos.y + 0.25 + Math.cos(tr.incl) * 1.9; criVelo.z = tr.pos.z - Math.sin(tr.h) * s; }
     return;
   }
   joueur.volant = tr.braq; // les mains suivent la direction

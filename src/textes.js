@@ -1082,6 +1082,11 @@ export const VELOS = {
   pousse: ['Hé ! Mon vélo !', 'Doucement avec mon vélo !', 'Il était là, mon vélo !'],
   prete: ['Tenez, prenez-le. Faites-y attention !', 'Allez-y, je finirai à pied.', 'Prenez-le, je ne suis pas pressé.'],
   vole: ['Au voleur ! Mon vélo !', 'Hé ! Rendez-moi ça !', 'Mon vélo ! Revenez !'],
+  // le joueur à vélo, contre une voiture (chocs.js ; velos.js VeloJoueur.reagir ; 02/12/2026) : pied à terre ; couché, en
+  // tombant, puis en se relevant (un gag : personne n'a rien)
+  oups: ['Oups !', 'Ouh là !', 'Hé, doucement !', 'Pardon, pardon !'],
+  tombe: ['Waouh !', 'Ouh là là !', 'Oh non...'],
+  releve: ['Rien de cassé. On repart !', 'Ça va, ça va... plus de peur que de mal.', 'Je ne l\'avais pas vue, celle-là !', 'Bon. Personne n\'a rien vu.', 'Même pas mal !'],
 };
 
 // Les agents des services techniques qui remettent d'aplomb poteaux et panneaux renversés (mobilier.js ; Teddy, 01/12/2026 :

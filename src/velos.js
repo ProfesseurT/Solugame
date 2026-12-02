@@ -683,6 +683,10 @@ const REPRISE = { ville: 2.0, course: 2.6, vtt: 2.3, vae: 2.8, enfant: 1.6 };
 const CROISE = { ville: 4.8, course: 8.5, vtt: 6, vae: 6.2, enfant: 3.3 };
 // la résistance du sol (m/s²) : sur la route, il roule ; dans l'herbe, il peine (un VTT moins, un vélo de course plus)
 const ROULE = { asphalte: 0.07, paves: 0.16, gravier: 0.24, herbe: 0.5, vigne: 0.9 };
+// Les chocs du vélo monté (reagir) : la vitesse de choc (m/s) au-delà de laquelle on met pied à terre (8 km/h), puis on se
+// couche (18 km/h : un vélo de ville lancé, de face) ; la chute en trois temps (s) : il bascule, il reste couché un instant,
+// il se relève (TOMBE) ; ce que les pneus retiennent de la glisse de côté (m/s², couché : le cadre frotte, plus)
+const V_PIED = 2.2, V_CHUTE = 5, TOMBE = [0.38, 1.25, 1.95], FROTTE_COTE = 7, FROTTE_COUCHE = 9;
 
 /* Le vélo du joueur : un véhicule (main.js : creerVehicule ; vehicules.js : Tracteur, dont il garde l'interface et les
    chocs, heurter) avec sa physique : on pédale (la reprise baisse avec la vitesse, le vélo électrique aide), on freine,
@@ -702,7 +706,33 @@ export class VeloJoueur extends Tracteur {
     this.incl = 0; this.inclV = 0; this.roue = 0; this.mani = -2.2; this.pied = 1; this.dan = 0; this.arretT = 1; this.roueLibre = false;
     this.selleE = 0.1; this.beq = 0; this.mur = 0; this.couche = 0; this.chute = 1;
     this.cavalier = false; this.tenu = false; this.bouge = false; this.svx = 0; this.svz = 0; this.hV = 0;
+    // les chocs (chocs.js : le vélo monté est un corps ; heurte, plus bas) : la glisse de côté (m/s, vers sa gauche) et la
+    // rotation (rad/s) qu'il a reçues ; tPied : pied à terre, encore combien de temps ; tombe : depuis quand il est tombé
+    // (0 : en selle), du côté coteT ; dire : ce que le cycliste dit (main.js : conduire, une bulle ; textes.js VELOS) ;
+    // lacetPas : la rotation à la fin du dernier pas (ce qu'un choc y a changé) ; sonT : le bruit du vélo qui touche le sol ;
+    // tDit : pas deux « Oups ! » de suite
+    this.ecV = 0; this.ecW = 0; this.tPied = 0; this.tombe = 0; this.coteT = 1; this.dire = null; this.lacetPas = 0; this.sonT = false; this.tDit = 0;
     m.mesh.castShadow = true;
+  }
+  // Un choc (chocs.js : sa vitesse d'approche vn, m/s ; ce qu'il a reçu en vitesse, dvx, dvz, en plus de ce que chocs.js a
+  // déjà mis dans v et la rotation) : la part de côté le fait glisser (ses pneus le retiennent : pasVelo), la rotation reçue
+  // le fait tourner ; puis il réagit (reagir)
+  heurte(vn, dvx, dvz) {
+    if (!this.cavalier) return;
+    const lat = dvx * Math.cos(this.h) - dvz * Math.sin(this.h);
+    this.ecV = borne(this.ecV + lat, -7, 7);
+    this.ecW = borne(this.ecW + this.lacet - this.lacetPas, -3, 3);
+    this.reagir(vn, lat);
+  }
+  // Selon la vitesse du choc (vn, m/s ; lat : poussé de côté, vers sa gauche si positif) : une touchette, rien (il a
+  // rebondi) ; au-delà de V_PIED, pied à terre un moment ; au-delà de V_CHUTE, il se couche avec son cycliste, du côté où on
+  // le pousse (de face : d'un côté ou de l'autre), et se relève en râlant (pedaler). Personne n'est blessé : un gag.
+  reagir(vn, lat) {
+    if (this.tombe > 0 || !this.cavalier) return;
+    if (vn > V_CHUTE) {
+      this.tombe = 1e-6; this.coteT = Math.abs(lat) > 0.4 ? Math.sign(lat) : Math.random() < 0.5 ? 1 : -1;
+      this.inclV = 0; this.pedale = 0; this.tPied = 0; this.sonT = false; this.dire = 'tombe';
+    } else if (vn > V_PIED) { this.tPied = Math.max(this.tPied, 0.8); this.pedale = 0; if (this.tDit <= 0) { this.dire = 'oups'; this.tDit = 3; } }
   }
   // un véhicule peut le pousser : laissé là, personne ne le tient
   get poussable() { return !this.cavalier && !this.tenu; }
@@ -713,7 +743,9 @@ export class VeloJoueur extends Tracteur {
     this.couche = 0; this.chute = 1;
     this.sync(0, 0);
   }
-  placer(x, z, h) { this.svx = this.svz = this.hV = 0; this.bouge = false; super.placer(x, z, h); }
+  placer(x, z, h) { this.svx = this.svz = this.hV = 0; this.bouge = false; this.remettre(); super.placer(x, z, h); }
+  // plus rien d'un choc (placé, monté, descendu)
+  remettre() { this.ecV = this.ecW = 0; this.tPied = 0; this.dire = null; if (this.tombe > 0) { this.tombe = 0; this.incl = 0.12; this.inclV = 0; } }
   reveiller() { this.m.groupe.matrixWorldAutoUpdate = true; }
   figer() { this.m.groupe.updateMatrixWorld(true); this.m.groupe.matrixWorldAutoUpdate = false; }
 
@@ -738,6 +770,12 @@ export class VeloJoueur extends Tracteur {
   // un pas (update : un ou plusieurs par image)
   pasVelo(dt, gaz, braq, col, voitures, t, fm) {
     const genre = this.m.genre, sol0 = this.sol, av0 = Math.abs(this.v), horsRoute = sol0 === 'herbe' || sol0 === 'vigne' || sol0 === 'gravier';
+    /* -- après un choc (heurte, reagir) : couché, ou pied à terre, on ne pédale plus, on ne tourne plus ; on freine */
+    if (this.tDit > 0) this.tDit -= dt;
+    if (this.tombe > 0 || this.tPied > 0) {
+      if (this.tombe > 0) this.tombe += dt; else this.tPied -= dt;
+      gaz = 0; braq = 0; fm = 1;
+    }
     /* -- les pédales et les freins */
     const garder = Number.isNaN(gaz);
     let pousse = 0, frein = fm ? 1 : 0;
@@ -765,6 +803,7 @@ export class VeloJoueur extends Tracteur {
       if (this.v > vLim) res += (this.v - vLim) * 1.2;
     }
     res += this.frein * 5.2;
+    if (this.tombe > 0.2) res += 4; // (couché, il frotte)
     const vAvant = this.v;
     this.v += acc * dt;
     const dres = res * dt;
@@ -783,16 +822,22 @@ export class VeloJoueur extends Tracteur {
     this.volant = this.braq;
     let lacet = this.v / EMP * Math.tan(this.braq);
     if (av < 0.35 && Math.abs(braq) > 0.3) lacet = Math.sign(braq) * 1.2 * Math.min(1, (Math.abs(braq) - 0.3) / 0.5);
-    this.lacet = lacet; this.aLat = this.v * lacet; this.vT = 0; this.glisse = 0; this.derive = 0; this.fm = 0;
-    this.h = angle(this.h + lacet * dt);
+    // (après un choc, chocs.js : la rotation reçue s'amortit, la glisse de côté s'use contre les pneus, ou le cadre couché)
+    if (this.ecW) { this.ecW *= Math.exp(-dt * 5); if (Math.abs(this.ecW) < 0.01) this.ecW = 0; }
+    if (this.ecV) { const f = (this.tombe > TOMBE[0] && this.tombe < TOMBE[2] ? FROTTE_COUCHE : FROTTE_COTE) * dt; this.ecV = Math.abs(this.ecV) <= f ? 0 : this.ecV - Math.sign(this.ecV) * f; }
+    this.lacet = lacet + this.ecW; this.aLat = this.v * lacet; this.vT = this.ecV; this.glisse = 0; this.derive = 0; this.fm = 0;
+    this.h = angle(this.h + this.lacet * dt);
     let fx = Math.sin(this.h), fz = Math.cos(this.h);
-    this.pos.x += fx * this.v * dt; this.pos.z += fz * this.v * dt;
-    /* -- contre le décor (et les rangs de vigne), les voitures, les cyclistes, les autres véhicules */
+    this.pos.x += (fx * this.v + fz * this.ecV) * dt; this.pos.z += (fz * this.v - fx * this.ecV) * dt;
+    /* -- contre le décor (et les rangs de vigne), les cyclistes, les voitures et les autres véhicules (monté, ce sont des
+       corps : chocs.js, après la conduite ; heurter les y laisse) */
     const touche = this.heurter(col, voitures, true);
     this.chocVu = 0;
     if (touche) {
       const n = Math.hypot(this.nx, this.nz) || 1, nx = this.nx / n, nz = this.nz / n, sv = this.v >= 0 ? 1 : -1, fn = fx * nx + fz * nz, dot = fn * sv;
-      if (dot < -0.7 && av > 2.2) { this.chocVu = Math.min(1, av / 8); this.v *= -0.12; this.pedale = 0; }
+      // (un mur de face : il rebondit un peu ; assez vite, pied à terre, ou couché : reagir ; la glisse de côté s'arrête net)
+      if (this.ecV * (fz * nx - fx * nz) < 0) this.ecV = 0;
+      if (dot < -0.7 && av > 2.2) { this.chocVu = Math.min(1, av / 8); this.v *= -0.12; this.pedale = 0; if (this.cavalier) this.reagir(-dot * av, 0); }
       else if (dot < 0) {
         this.v -= sv * Math.min(av, (2 + 6 * -dot) * -dot * dt * Math.max(1, av * 0.5));
         const tx = fx - fn * nx, tz = fz - fn * nz;
@@ -802,11 +847,40 @@ export class VeloJoueur extends Tracteur {
     this.sol = natureSol(this.pos.x, this.pos.z, col);
     this.vignes = this.sol === 'vigne';
     this.regime = 0; this.effort = 0; this.cahot = 0; this.frotte = 0;
+    this.lacetPas = this.lacet;
     this.sync(dt, t);
+  }
+
+  // Tombé (reagir) : le vélo bascule avec son cycliste (il reste en selle, les pieds aux pédales, raide comme un piquet :
+  // le cycliste est dans le repère du vélo penché), touche le sol en rebondissant un peu, reste couché un instant, puis se
+  // relève, pied à terre, en râlant (dire : main.js en fait une bulle) ; rend vrai tant que c'est lui qui pose le vélo
+  chuter(dt) {
+    const t = this.tombe, c = this.coteT, COUCHE = 1.3;
+    if (t >= TOMBE[2]) { this.tombe = 0; this.tPied = 0.35; this.inclV = 0; return false; }
+    if (t < TOMBE[1]) {
+      // il bascule, de plus en plus vite (un piquet qui tombe), puis rebondit sur le côté et s'y pose
+      this.inclV += c * (Math.abs(this.incl) < COUCHE ? 5 + 18 * Math.abs(this.incl) : 0) * dt;
+      this.incl += this.inclV * dt;
+      if (this.incl * c >= COUCHE) {
+        this.incl = c * COUCHE;
+        if (!this.sonT) { this.sonT = true; if (SON) SON.chuteVelo(0.8); }
+        this.inclV = this.inclV * c > 0.5 ? -this.inclV * 0.22 : 0;
+      }
+      this.pied += borne(0 - this.pied, -4 * dt, 4 * dt);
+    } else {
+      // il se relève, pied à terre, et râle
+      if (t - dt < TOMBE[1]) this.dire = 'releve';
+      const u = Math.min(1, (t - TOMBE[1]) / (TOMBE[2] - TOMBE[1])), e = u * u * (3 - 2 * u);
+      this.incl = c * COUCHE + (0.12 - c * COUCHE) * e; this.inclV = 0;
+      this.pied += borne(1 - this.pied, -3 * dt, 3 * dt);
+    }
+    this.roue += this.v * dt / this.m.D.R;
+    return true;
   }
 
   // en selle : les pieds (pédaler, roue libre, pied à terre), la danseuse, les roues, le roulis
   pedaler(dt) {
+    if (this.tombe > 0 && this.chuter(dt)) return;
     const v = this.v, av = Math.abs(v), genre = this.m.genre;
     this.arretT = av < 0.3 ? this.arretT + dt : 0;
     const piedC = this.arretT > 0.12 || v < -0.05 ? 1 : av > 0.9 ? 0 : this.pied;
@@ -890,7 +964,7 @@ export const MONTAGE = {
     const p = v.p, m = v.m, pt = { x: 0, z: 0 }, A = { cote: 1, i: 0, b: 0, q: 0, s: 0, sv: 0 }, off = new THREE.Vector3();
     let offH = 0;
     return [
-      { action: () => { p.tenu = true; p.bouge = false; p.svx = p.svz = p.hV = 0; p.reveiller(); A.cote = MONTAGE.cote(p); } },
+      { action: () => { p.tenu = true; p.bouge = false; p.svx = p.svz = p.hV = 0; p.remettre(); p.reveiller(); A.cote = MONTAGE.cote(p); } },
       ...G.allerA(() => MONTAGE.place(p, A.cote, pt), () => p.h),
       // le relever (couché, appuyé, sur sa béquille), les mains aux poignées ; la selle à sa hauteur
       {
@@ -931,7 +1005,7 @@ export const MONTAGE = {
         duree: 0.5,
         debut: () => {
           const j = G.j, g = j.m.groupe;
-          p.tenu = true; p.v = 0; p.pedale = 0; p.pied = 1;
+          p.tenu = true; p.v = 0; p.pedale = 0; p.pied = 1; p.remettre();
           p.sync(0, 0);
           A.cote = MONTAGE.cote(p, G.c.col);
           g.getWorldPosition(de);
