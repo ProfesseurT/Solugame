@@ -99,7 +99,10 @@ B.releve = (j) => {
   const r = { t: 0, h: j.hv, pos: j.pos.clone(), pieds: [], mains: [] };
   for (const [c, ge, pi] of [[OS.cuisseG, OS.genouG, OS.piedG], [OS.cuisseD, OS.genouD, OS.piedD]]) {
     const ta = monde(o[pi], 0, -CHv, -TAL), po = monde(o[pi], 0, -CHv, POI), ch = monde(o[pi], 0, 0, 0);
-    r.pieds.push({ ta, po, ch, genou: angleX(o[ge].quaternion) * D, hanche: sagittal(o[c].quaternion) * D });
+    // (le bout de la chaussure, 22 cm devant la cheville, 1,3 cm au-dessus de la semelle : sur l'os des orteils quand il y
+    // en a un, perso.js ORTEIL)
+    const bo = o.length > OS.orteilG ? monde(o[pi === OS.piedG ? OS.orteilG : OS.orteilD], 0, 0.013, 0.072) : monde(o[pi], 0, -0.067, 0.222);
+    r.pieds.push({ ta, po, ch, bo, genou: angleX(o[ge].quaternion) * D, hanche: sagittal(o[c].quaternion) * D });
   }
   for (const [b, cd, mn] of [[OS.brasG, OS.coudeG, OS.mainG], [OS.brasD, OS.coudeD, OS.mainD]]) r.mains.push({ p: monde(o[mn], 0, -0.07, 0), epaule: sagittal(o[b].quaternion) * D, coude: -angleX(o[cd].quaternion) * D });
   r.bassin = monde(o[OS.bassin], 0, 0, 0);
@@ -122,12 +125,12 @@ function appui(p) {
 B.resumer = (R, dt) => {
   const n = R.length, s = { images: n };
   const A = R.map(r => r.pieds.map(appui));
-  let glisse = 0, gMax = 0, nG = 0, sousSol = 0, poses = [0, 0], dbl = 0, cont = [0, 0], genouAttaque = [], genouAppuiMax = [], genouAppuiMin = [], genouVolMax = [], garde = [], largeur = [], genouDecol = [], hancheDecol = [];
+  let glisse = 0, gMax = 0, nG = 0, sousSol = 0, boutSous = 0, poses = [0, 0], dbl = 0, cont = [0, 0], genouAttaque = [], genouAppuiMax = [], genouAppuiMin = [], genouVolMax = [], garde = [], largeur = [], genouDecol = [], hancheDecol = [];
   for (let k = 0; k < 2; k++) {
     let debut = -1;
     for (let i = 0; i < n; i++) {
       const a = A[i][k], p = R[i].pieds[k];
-      sousSol = Math.min(sousSol, a.bas);
+      sousSol = Math.min(sousSol, a.bas); boutSous = Math.min(boutSous, p.bo.y - B.sol(p.bo.x, p.bo.z));
       if (a.contact) cont[k]++;
       if (i > 0) {
         const b = A[i - 1][k];
@@ -159,7 +162,7 @@ B.resumer = (R, dt) => {
   s.cadence = (poses[0] + poses[1]) / duree * 60;
   s.foulee = (poses[0] + poses[1]) ? dist / ((poses[0] + poses[1]) / 2) : NaN;
   s.appui = (cont[0] + cont[1]) / (2 * n) * 100; s.double = dbl / n * 100;
-  s.glisseMoy = nG ? glisse / (nG * dt) * 100 : 0; s.glisseMax = gMax * 100; s.glisseTot = glisse * 100; s.sousSol = sousSol * 1000;
+  s.glisseMoy = nG ? glisse / (nG * dt) * 100 : 0; s.glisseMax = gMax * 100; s.glisseTot = glisse * 100; s.sousSol = sousSol * 1000; s.boutSous = boutSous * 1000;
   const h0 = R[0].h, lat = R.map(r => (r.bassin.x - r.pos.x) * Math.cos(h0) - (r.bassin.z - r.pos.z) * Math.sin(h0));
   s.bassinVert = pp(R.map(r => r.bassin.y)) * 100; s.bassinLat = pp(lat) * 100;
   s.bassinLacet = pp(R.map(r => r.bLacet - r.h * D)); s.bassinRoulis = pp(R.map(r => r.bRoulis)); s.poitrineLacet = pp(R.map(r => r.pLacet - r.h * D));
@@ -221,7 +224,7 @@ const ALLER = `(j, v, courir, acc) => {
 if (scenario === 'demarche') {
   // la démarche en chiffres, comparée à la biomécanique (marche normale d'un adulte vers 1,4 m/s ; course vers 3 à 5 m/s)
   const lignes = [];
-  const champs = [['vitesse', 'm/s', 2], ['cadence', 'pas/min', 0], ['foulee', 'm', 2], ['appui', '%', 0], ['double', '%', 0], ['glisseMoy', 'cm/s', 1], ['glisseMax', 'cm/s', 0], ['sousSol', 'mm', 1],
+  const champs = [['vitesse', 'm/s', 2], ['cadence', 'pas/min', 0], ['foulee', 'm', 2], ['appui', '%', 0], ['double', '%', 0], ['glisseMoy', 'cm/s', 1], ['glisseMax', 'cm/s', 0], ['sousSol', 'mm', 1], ['boutSous', 'mm', 1],
     ['bassinVert', 'cm', 1], ['bassinLat', 'cm', 1], ['bassinLacet', '°', 1], ['bassinRoulis', '°', 1], ['poitrineLacet', '°', 1], ['contreRot', '', 2], ['teteTangage', '°', 1], ['buste', '°', 1],
     ['genouAttaque', '°', 0], ['genouCharge', '°', 0], ['genouMilieu', '°', 0], ['genouVol', '°', 0], ['genouDecol', '°', 0], ['hancheDecol', '°', 0], ['genouMin', '°', 0], ['hancheMax', '°', 0], ['hancheMin', '°', 0],
     ['epauleAv', '°', 0], ['epauleAr', '°', 0], ['coudeMin', '°', 0], ['coudeMax', '°', 0], ['garde', 'mm', 0], ['largeur', 'cm', 1], ['mainDansCorps', 'images', 0]];
@@ -243,11 +246,11 @@ if (scenario === 'demarche') {
     'cercle 3 m': `(j, f) => { const a = f * 1.4 / 60 / 3; j.update(1 / 60, Math.sin(a), Math.cos(a), 1, false, B.col, f / 60, 1.4); }`,
     'quart de tour': `(j, f) => j.update(1 / 60, f < 120 ? 0 : 1, f < 120 ? 1 : 0, 1, false, B.col, f / 60, 1.3)`,
   };
-  const L2 = ['cas'.padEnd(22) + 'glisse totale cm'.padStart(18) + 'glisse max cm/s'.padStart(17) + 'sous le sol mm'.padStart(16) + 'main dans le corps'.padStart(20)];
+  const L2 = ['cas'.padEnd(22) + 'glisse totale cm'.padStart(18) + 'glisse max cm/s'.padStart(17) + 'sous le sol mm'.padStart(16) + 'bout sous le sol mm'.padStart(21) + 'main dans le corps'.padStart(20)];
   for (const [nom, f] of Object.entries(cas)) {
     const r = await ev(`(() => { B.vider(); const j = B.creer(B.HEROS.vigneron, 0, 0, 0); j.anim.ph = 0; const pas = ${f};
       const R = B.suivre(j, 330, 0, f => pas(j, f)); return B.resumer(R, 1 / 60); })()`);
-    L2.push(nom.padEnd(22) + r.glisseTot.toFixed(1).padStart(18) + r.glisseMax.toFixed(0).padStart(17) + r.sousSol.toFixed(1).padStart(16) + String(r.mainDansCorps).padStart(20));
+    L2.push(nom.padEnd(22) + r.glisseTot.toFixed(1).padStart(18) + r.glisseMax.toFixed(0).padStart(17) + r.sousSol.toFixed(1).padStart(16) + r.boutSous.toFixed(1).padStart(21) + String(r.mainDansCorps).padStart(20));
   }
   console.log('\n' + L2.join('\n'));
 }

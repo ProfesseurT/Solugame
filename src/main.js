@@ -22,7 +22,7 @@ import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
+import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
@@ -762,16 +762,19 @@ jeu.carton = CARTON3;
 const cartonOuvert = new THREE.Mesh(geoCartonOuvert(), MAT);
 cartonOuvert.position.set(CARTON3.x, relief.sol(CARTON3.x, CARTON3.z), CARTON3.z); cartonOuvert.castShadow = true; cartonOuvert.receiveShadow = true; cartonOuvert.visible = false;
 scene.add(cartonOuvert);
-// Julien (l'étiqueteur) va à son chariot, s'assoit, rentre les six palox près de la ligne, en descend (remorque.js)
+// Julien (l'étiqueteur) va à son chariot, y monte par le marchepied et s'assoit (comme l'agent municipal de la mission 4 ;
+// avant, il s'y retrouvait assis d'un coup), rentre les six palox près de la ligne, en descend (remorque.js) ; son moteur
+// (audio.js chariot : le ralenti, plus fort quand il roule, l'hydraulique des fourches ; avant, le chariot roulait sans bruit)
 const VITE_CHARIOT = 2.5;
+const moteurChariot = (x, z, roule, leve) => { const c = camera.position, k = Math.max(0, 1 - Math.hypot(x - c.x, z - c.z) / 45); son.chariot(k * k, roule, leve); };
 jeu.chariot = {
   get fini() { return !!dech && dech.fini; },
   get avancement() { return dech ? dech.avancement : 0; },
   lancer() {
     const f = gens3.liste[1], G = f.gestes, C = L.entrepot.chariot, P = { x: C.x + 1.1, z: C.z };
     f.etat = 'range'; G.g = null; f.p.salut = false; f.p.regard = null;
-    G.lancer([...G.allerA(() => P, () => -Math.PI / 2), {
-      action: () => { asseoirChariot(f.p, mChariot); dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); },
+    G.lancer([...G.allerA(() => P, () => -Math.PI / 2), ...etapesMonterChariot(G, mChariot), {
+      action: () => { asseoirChariot(f.p, mChariot); f.p.baisse = undefined; dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); dech.moteur = moteurChariot; },
     }]);
   },
 };
@@ -1204,6 +1207,7 @@ function convertirFigee(g, S) {
     finir(m.groupe);
     const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille poussée dans sa grange : sa physique à elle, comme prise : prendreGaree)
     v.prise = { couleur, nom };
+    v.aPrendre = true; // (poussé, jamais pris : « Prendre le camion », pas « Monter dans le camion » ; monter)
     return { type: 'joueur', src: v };
   }
   const n = voitureGaree(g.x, g.z, g.h, couleur, g.y ?? 0, nom, true);
@@ -1263,7 +1267,7 @@ function auVolant(v) {
 // On monte (gestes.js : on va à la portière ou au marchepied, on s'installe), puis le moteur démarre
 function monter(v) {
   if (gestes.actif) return;
-  veh = v; tr = v.p; tm = v.m;
+  veh = v; tr = v.p; tm = v.m; v.aPrendre = false;
   ctrl.relacher();
   gestes.monter(v, () => auVolant(v));
 }
@@ -2276,7 +2280,8 @@ function reperes(dt, ego, cible) {
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   const vp = !caresse && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
-  if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
+  if (vp && vp.aPrendre) hud.libeller(etqMonter, (jeu.wtf ? 'Voler ' : 'Prendre ') + (vp.genre === 'camion' ? 'le camion' : 'la voiture')); // (une voiture garée ou un camion poussés par un choc, chocs.js : convertirFigee)
+  else if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
   const vl = !vp && !caresse && !pcPres && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;

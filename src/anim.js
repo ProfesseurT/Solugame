@@ -38,7 +38,7 @@ const vBouche = new THREE.Vector3(), qMain = new THREE.Quaternion();
 // pose debout gardée le temps de la mélanger à la pose au volant (monter, descendre)
 const MEMO = Array.from({ length: 32 }, () => new THREE.Quaternion()), vMemo = new THREE.Vector3();
 // la pose de l'image d'avant, le temps qu'un enfant passe d'un jeu à l'autre (poser : lisse)
-const PREC = Array.from({ length: 18 }, () => new THREE.Quaternion()), vPrec = new THREE.Vector3();
+const PREC = Array.from({ length: 20 }, () => new THREE.Quaternion()), vPrec = new THREE.Vector3();
 
 /* ---------------------------------------------------------------- la foulée
    Repère du personnage : origine au sol sous le bassin, z vers l'avant. La chaussure (perso.js) : du talon à la
@@ -58,6 +58,9 @@ const FOU = new Float64Array(8), Q = 0, BETA = 1, PAS = 2, FS = 3, W = 4, LEVER 
 // nombres mis en boîte, sept par appel (mesuré le 28/11/2026 sur la place : 7 Ko jetés par image dans poseDebout). Les
 // petites jambe et brasIK, elles, s'insèrent.
 const JB = new Float64Array(6), BR = new Float64Array(7);
+// Les orteils de chaque pied (perso.js : OS.orteilG, orteilD), leur pliure par rapport au pied (négative : relevés), que
+// poseDebout donne à jambeA pour la marche et la station debout ; toute autre pose les laisse droits (lus puis remis à 0)
+const ORT = new Float64Array(2);
 // La cheville quand le talon pivote au sol, la pointe relevée de t ; quand la pointe pivote au sol, le talon levé de t.
 // zf : la cheville du pied à plat ; y : au-dessus de sa hauteur à plat
 function talon(zf, t, R, k) { R[k + Z] = zf - TALON + TALON * Math.cos(t) - CH * Math.sin(t); R[k + Y] = TALON * Math.sin(t) + CH * Math.cos(t) - CH; R[k + TG] = -t; }
@@ -363,6 +366,7 @@ export class Anim {
     q1.copy(qB).multiply(cuisse.quaternion).multiply(genou.quaternion).invert();
     q2.setFromEuler(eul.set(A[k + 3], A[k + 4], 0));
     pied.quaternion.multiplyQuaternions(q1, q2);
+    if (o.length > OS.orteilG) { const j = i === OS.cuisseG ? 0 : 1; o[OS.orteilG + j].rotation.set(ORT[j], 0, 0); ORT[j] = 0; }
   }
 
   // Matrices du bassin et de la poitrine dans le repère du personnage (pour placer pieds et mains)
@@ -544,6 +548,11 @@ export class Anim {
       P[k + Y] = CH + A[a + 1] + pente * P[k + Z] + (sg > 0 ? monte : monteD);
       P[k + TG] = A[a + 3] - 0.3 * sj - (pente > 0.25 ? 0.25 : pente < -0.25 ? -0.25 : pente) * (A[a + 1] < 0.006 ? 1 : 0.5);
       P[k + LACET] = A[a + 4] + A[a + 5]; P[k + F] = this.KF[j];
+      // les orteils : le talon levé, la pliure au sol (le pied pivote sur elle, pointe), le bout de la chaussure reste à
+      // plat ; il se redresse avec le pied à mesure que la pliure quitte le sol (sur 6 cm). Avant, la pointe entrait de 4 à
+      // 5 cm dans le sol au décollage.
+      const tp = A[a + 3];
+      if (tp > 0) { const hb = A[a + 1] - (POINTE * Math.sin(tp) + CH * Math.cos(tp) - CH), k1 = hb <= 0 ? 1 : hb >= 0.06 ? 0 : 1 - hb / 0.06; ORT[j] = -tp * k1 * k1 * (3 - 2 * k1); } else ORT[j] = 0;
     }
 
     // bassin : rotation avec les jambes, bascule sur la jambe d'appui, inclinaison dans les virages. Sa hauteur suit ce

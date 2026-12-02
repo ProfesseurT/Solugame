@@ -755,12 +755,16 @@ export class LigneCar {
     // (quelque chose s'est mis devant lui, tout près : il freine aussi fort qu'il faut)
     const urgence = besoin > 1.8;
     if (urgence) aD = Math.min(aD, -Math.min(5, besoin));
+    // (presque arrêté : la décélération s'éteint avec la vitesse, jamais plus de 4 fois la vitesse ; avant, il freinait
+    // encore de 2 cm/s² à 1 mm/s et la vitesse tombait d'un coup à zéro : la secousse de la dernière image, 4 à 4,7 m/s³,
+    // faisait tomber le banc carfluide une fois sur trois)
+    else if (aD < 0 && v < 0.05) aD = Math.max(aD, -4 * v);
     const J = urgence ? 12 : 2;
     this.a += borne(aD - this.a, -J * dt, J * dt);
     this.v = Math.min(11, v + this.a * dt);
     // (arrêté : la vitesse s'éteint d'elle-même près du but, sans dernier coup de frein ; collé à ce qui est devant :
     // arrêté net)
-    if (this.v < 1e-3 || (libreO < -1 && this.v > 0)) { this.v = 0; if (this.a < 0 || libreO < -1) this.a = 0; }
+    if (this.v < 1e-4 || (libreO < -1 && this.v > 0)) { this.v = 0; if (this.a < 0 || libreO < -1) this.a = 0; }
     if (this.v < 0.02 && Math.min(libreO - 0.9 * this.uO, libreB) < 1.05) this.retenu = true;
   }
   // un véhicule du joueur (un de ses deux cercles) dans la zone Zo

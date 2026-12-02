@@ -34,15 +34,19 @@ HEROS.vigneronne2 = { ...HEROS.vigneronne, peau: '#a87757', cheveux: '#22170f', 
 
 /* ---------------------------------------------------------------- squelette */
 
-// 18 os. Repère du personnage : y vers le haut, il regarde vers +z, sa gauche est +x.
+// 20 os. Repère du personnage : y vers le haut, il regarde vers +z, sa gauche est +x. Les orteils (18 et 19 ; JOURNAL,
+// lot 40, « Reste à décider ») : le bout de la chaussure, plié à la naissance des orteils, au sol sous la pliure (ORTEIL :
+// dans le repère du pied, sous la cheville ; anim.js y fait pivoter le pied, POINTE) ; il reste à plat au sol quand le
+// talon se lève (avant, la pointe de la chaussure entrait de 4 à 5 cm dans le sol au décollage).
 export const OS = { bassin: 0, ventre: 1, poitrine: 2, tete: 3, brasG: 4, coudeG: 5, mainG: 6, brasD: 7, coudeD: 8, mainD: 9,
-  cuisseG: 10, genouG: 11, piedG: 12, cuisseD: 13, genouD: 14, piedD: 15, tel: 16, meche: 17 };
-const PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 9, 3];
+  cuisseG: 10, genouG: 11, piedG: 12, cuisseD: 13, genouD: 14, piedD: 15, tel: 16, meche: 17, orteilG: 18, orteilD: 19 };
+const PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 9, 3, 12, 15];
+export const ORTEIL = [0, -0.08, 0.15];
 // Longueurs communes (unités du modèle, avant l'échelle du groupe) : la variété vient de l'échelle et des largeurs.
 export const DIM = { yBassin: 0.98, yHanche: -0.06, cuisse: 0.44, tibia: 0.40, cheville: 0.08, bras: 0.29, avantBras: 0.25, yEpaule: 0.245 };
 
 /* ---------------------------------------------------------------- enfants (l'école : ecole.js)
-   Un enfant (o.age, de 3 à 11 ans) a le même squelette de 18 os ; seules leurs longueurs changent (perso rend m.dim, que
+   Un enfant (o.age, de 3 à 11 ans) a le même squelette de 20 os ; seules leurs longueurs changent (perso rend m.dim, que
    lit anim.js) : la tête plus grosse par rapport au corps (5 têtes de haut à 3 ans, 6,4 à 11 ans, 7,3 pour un adulte du
    jeu), les jambes plus courtes (de 40 à 46 % de la taille, 49 pour un adulte), les bras un peu plus courts, le cou
    enfoncé (l'os de la tête descend d'autant qu'elle grossit : le cou ne s'allonge pas). La taille (o.hauteur, de 0,95 à
@@ -936,7 +940,9 @@ function assembler(G, W, kj, ka) {
           if (cs) { r = cs[k * 3]; gg = cs[k * 3 + 1]; b = cs[k * 3 + 2]; }
           if (pm) { const w = pm[1] * Math.max(0, Math.min(1, (-pm[0] * n[k * 3] - 0.35) * 2)); r += (PAUME[0] - r) * w; gg += (PAUME[1] - gg) * w; b += (PAUME[2] - b) * w; }
           COL[j * 3] = LIN[(r + 0.5) | 0]; COL[j * 3 + 1] = LIN[(gg + 0.5) | 0]; COL[j * 3 + 2] = LIN[(b + 0.5) | 0];
-          const l = liens(i, x - wx, (y - wy) / ky), w = l >= 0 ? Math.round(LIEN[0] * 255) : 0;
+          let l = liens(i, x - wx, (y - wy) / ky), w = l >= 0 ? Math.round(LIEN[0] * 255) : 0;
+          // (le bout de la chaussure suit l'os de ses orteils, en douceur sur 5 cm autour de la pliure)
+          if (i === OS.piedG || i === OS.piedD) { const t = lisse((z - wz - ORTEIL[2] + 0.025) / 0.05); if (t > 0) { l = i === OS.piedG ? OS.orteilG : OS.orteilD; w = Math.round(t * 255); } }
           SI[j * 4] = i; SW[j * 4] = 255 - w;
           if (w) { SI[j * 4 + 1] = l; SW[j * 4 + 1] = w; }
         }
@@ -1079,7 +1085,7 @@ class OsPerso extends THREE.Bone {
   }
 }
 // Le groupe d'un personnage : caché (lui, ou son maillage : trop loin, derrière une cloison), il ne fait plus recalculer
-// les matrices de ses 18 os à chaque image (three.js ne descend dans un enfant que si son matrixWorldAutoUpdate est vrai).
+// les matrices de ses 20 os à chaque image (three.js ne descend dans un enfant que si son matrixWorldAutoUpdate est vrai).
 // L'accesseur est sur la classe, pas posé sur chaque groupe (Object.defineProperty, une fonction par personnage) : tous les
 // groupes ont ainsi la même forme pour V8, et le parcours de la scène par three.js reste rapide.
 // (horsVue : hors du champ de la caméra et trop loin pour son ombre, main.js et lod.js : ses os ne sont pas recalculés)
@@ -1137,6 +1143,7 @@ export function* persoPas(o0) {
     [xh, DIM.yHanche, 0], [0, -L1, 0], [0, -L2, 0],
     [-xh, DIM.yHanche, 0], [0, -L1, 0], [0, -L2, 0],
     PE ? [0, 0.12, -0.19] : [0, -0.07, 0], aQueue ? [0, 0.205, -0.1] : [0, YC + OEIL.h * 0.52, ZC + 0.07], // (un enfant : son cartable, sur le dos ; sans queue de cheval, l'os de la mèche porte les paupières : le clignement)
+    ORTEIL, ORTEIL, // (les orteils : sous la pliure de la chaussure, au sol)
   ];
   const G = P.map(() => []);
   const add = (i, ...g) => G[i].push(...g);

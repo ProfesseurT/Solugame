@@ -1073,6 +1073,31 @@ if (scenario === 'chocs') {
     CH.ok(`une voiture figée du quartier, touchée au tracteur : effacée du décor, sa jumelle à sa place, poussée de ${n ? Math.hypot(n.x - x, n.z - z).toFixed(2) : '?'} m`, g.pris && !CL.col.boites.includes(g.P.boite) && n && Math.hypot(n.x - x, n.z - z) > 0.2 && CL.col.boites.includes(n.boite));
   });
 
+  // 6 bis. un camion de livraison figé (le Relais de la Croisée, la tonnellerie, le supermarché), touché au tracteur : il
+  // devient un véhicule du joueur à sa place ; à pied tout près, « Prendre le camion » (« Voler le camion » en mode WTF),
+  // pas « Monter dans le camion » tant qu'on ne l'a pas pris (JOURNAL, lot 45, « Reste »)
+  await pas(() => {
+    const C = CL.monde.lieux.camions, libre = (x, z) => !CL.col.resoudre({ x, z }, 1.1), J = CL.jeu;
+    const g = C.find(q => { if (q.pris) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 5.5; d < 13; d += 1) if (!libre(q.x - s * d, q.z - c * d)) return false; return true; });
+    if (!g) { CH.ok('un camion figé avec de la place derrière', false); return; }
+    const x = g.x, z = g.z;
+    CL.teleporter(g.x - Math.sin(g.h) * 10, g.z - Math.cos(g.h) * 10, g.h); CL.step(3);
+    CL.chocs.trace = [];
+    CL.ctrl.ky = -1; for (let i = 0; i < 300 && !CL.chocs.trace.length; i++) CL.step(1);
+    CL.step(15); CL.ctrl.ky = 0; CH.freiner(); CL.step(30);
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const lab = () => { CL.step(2); return [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | '); };
+    const V = CL.jeu.vehicules.find(q => q.genre === 'camion' && Math.hypot(q.p.pos.x - x, q.p.pos.z - z) < 4);
+    if (!V) { CH.ok(`le camion figé touché au tracteur (${g.nom || ''}) : un véhicule du joueur à sa place`, false); return; }
+    CL.teleporter(V.p.pos.x + Math.cos(V.p.h) * 2.2, V.p.pos.z - Math.sin(V.p.h) * 2.2, 0); CL.step(5);
+    const l0 = lab(); J.basculerWtf(); const l1 = lab(); J.basculerWtf();
+    CL.remonter('camion'); const auVolant = J.auVolant && J.veh === V; CL.agir(); CL.finirGeste(); CL.step(5);
+    CL.teleporter(V.p.pos.x + Math.cos(V.p.h) * 2.2, V.p.pos.z - Math.sin(V.p.h) * 2.2, 0); CL.step(5);
+    const l2 = lab();
+    CH.ok(`un camion figé touché au tracteur : à pied, « ${l0} », en mode WTF « ${l1} » ; pris, puis laissé : « ${l2} »`, g.pris && l0.includes('Prendre le camion') && l1.includes('Voler le camion') && auVolant && l2.includes('Monter dans le camion'));
+    CL.remonter('tracteur');
+  });
+
   // 8. le car de la ligne 12, arrêté au quai : on lui rentre dedans par l'arrière à 8 m/s ; on rebondit, il bouge à peine
   await pas(() => { CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('voiture'); });
   const c8 = await pas(() => {
@@ -2008,8 +2033,13 @@ if (scenario === 'habillage') {
       CL.finirGeste(4000); CL.step(10);
       { const D = L.entrepot.depot, p = R.ici;
         log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')]); }
-      let n = 0; for (; n < 60 * 150 && !H.decharge; n++) CL.step(1);
+      // (Julien monte sur son chariot par le marchepied, la pose debout mêlée à la pose assise ; le moteur du chariot tourne)
+      const jul = CL.gens3.liste[1], chariot0 = CL.son.chariot; let monte = 0, sons = 0;
+      CL.son.chariot = (...a) => { sons++; return chariot0(...a); };
+      let n = 0; for (; n < 60 * 150 && !H.decharge; n++) { CL.step(1); if (jul.p.transition > 0.1 && jul.p.transition < 0.9) monte++; }
+      CL.son.chariot = chariot0;
       CL.step(10);
+      log.push([`Julien monte sur son chariot (${(monte / 60).toFixed(1)} s, pas d'un coup) ; son moteur s'entend (${sons} fois)`, monte > 20 && sons > 10]);
       log.push([`les six palox rentrés au chariot (${Math.round(n / 60)} s) ; la ligne tourne ; l'habillage prend l'après-midi : rentrer dormir (objectif : ${obj()})`, H.decharge && J.chariot.fini && obj().includes('dormir') && H.cible === L.maison]);
       // rentrer dormir : au réveil, le message de l'imprimerie ; la remorque rechargée, tournée vers la sortie
       CL.agir(); CL.finirGeste(); CL.step(3);
@@ -4140,9 +4170,21 @@ if (scenario === 'lendemain') {
       CL.step(10);
       log.push([`attelée ; la balise : la mairie (objectif : ${T.obj()})`, R.attelee && Q.attelee && Q.cible === P4.mairie && T.obj().includes('mairie')]);
       T.degager();
-      const a = T.rouler(() => J.gestes.actif && Q.occupe);
+      // (un cycliste du bourg devant le tracteur, sur la boucle, à 30 m de la mairie : la conduite assistée le suit sans le
+      // doubler ; avant, elle s'arrêtait en plein dépassement, décalée vers la palette, la remorque trop près pour le chariot
+      // de la mairie, et ne repartait plus : JOURNAL, lot 45, tombé deux fois sur huit sous la charge)
+      let velo = null;
+      const a = T.rouler(() => {
+        const p = CL.tr.pos, V = CL.velos;
+        if (!velo && p.x > 70 && p.x < 92 && p.z < -45 && Math.hypot(p.x - P4.mairie.x, p.z - P4.mairie.z) < 30) {
+          velo = V.liste.find(c => c.def.chemin === 'bourg' && c.actif && c.etat === 'roule') || true;
+          if (velo !== true) { velo.s = velo.ch.projeter(p.x + Math.sin(CL.tr.h) * 6, p.z + Math.cos(CL.tr.h) * 6); V.placer(velo); velo.v = velo.vc; }
+        }
+        return J.gestes.actif && Q.occupe;
+      });
+      const zR = CL.attelage.pos.z;
       CL.step(10);
-      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot')]);
+      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}${velo && velo !== true ? ', derrière un cycliste' : ''} ; la remorque en z = ${zR.toFixed(2)}, -53,3 sans cycliste) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot') && Math.abs(zR + 53.3) < 0.5]);
       // le voyage du chariot, jusqu'à ce que la palette repasse au-dessus du plateau
       T.levageDebut(); T.levage(T.auDessus);
       log.push([`la palette dans les fourches, au-dessus du plateau (${CL.fete.lev ? 'étape ' + CL.fete.lev.i : 'pas de voyage : ' + CL.fete.possible(-1).raison})`, T.auDessus(CL.fete.lev)]);
