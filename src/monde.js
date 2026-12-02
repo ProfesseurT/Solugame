@@ -2358,7 +2358,7 @@ void main() {
   // s'arrête 4,2 m avant ; la brasserie et la pizzeria sur la départementale, hors du passage piéton de x = 101,5 (la
   // pizzeria juste avant lui, le van arrêté face au bas de la rue de la place : arrêté après lui, en repartant vers
   // l'ouest après son demi-tour, le van mordait le trottoir nord et renversait le panneau du passage piéton, une fois sur
-  // deux, comme à l'arrêt de La Treille) ; Chez Paulette au bout d'une antenne de la place, vers le parking de l'église ;
+  // deux, comme à l'arrêt de La Treille) ; Chez Paulette au bout d'une antenne de la place, vers le parking de l'église, à plus de 3 m de son enceinte ;
   // Clémence dans la rue de la place, le van arrêté avant le passage piéton de z = -27)
   const RESTOS_BOURG = {
     n46: { id: 'mariniers', nom: 'BRASSERIE DES MARINIERS', c: '#22313f', encre: '#e8c66a', banne: '#7a2233', genre: 'brasserie', chaise: '#b08a5a', graine: 461,
@@ -2366,7 +2366,7 @@ void main() {
     s114: { id: 'bellavigna', nom: 'PIZZERIA BELLA VIGNA', c: '#2f6b3a', encre: '#f3e7c9', banne: '#b8322a', genre: 'pizzeria', chaise: '#2d2d33', nappe: '#b8322a', graine: 1141,
       tables: [[-3.9, 1.05], [-1.9, 1.05], [0.1, 1.05]], plantes: [[1.95, 0.45, 'olivier']], buches: [-5.1, 0.45], ardoise: [2.45, 1.65], menu: ['Au feu de bois', 'Margherita', 'Quattro formaggi', 'Tiramisu'], tenancier: [4.9, 0.8], arret: [100.5, 9.79] },
     p108: { id: 'paulette', nom: 'CHEZ PAULETTE', c: '#a8452f', encre: '#f6e6c4', banne: '#a8452f', genre: 'bar', chaise: '#b08a5a', graine: 1087, platelage: 3.0,
-      tables: [[-3.6, 1.15], [-1.6, 1.15], [0.4, 1.15], [-2.6, 2.45], [-0.6, 2.45], [1.4, 2.45]], jardinieres: true, ardoise: [-4.7, 3.35], menu: ['Café, croissant', 'Croque-monsieur', 'Œufs mayo', 'Ballon de blanc'], tenancier: [3.4, 1.7], arret: [108.5, -58.5] },
+      tables: [[-3.6, 1.15], [-1.6, 1.15], [0.4, 1.15], [-2.6, 2.45], [-0.6, 2.45], [1.4, 2.45]], jardinieres: true, ardoise: [-4.7, 3.35], menu: ['Café, croissant', 'Croque-monsieur', 'Œufs mayo', 'Ballon de blanc'], tenancier: [3.4, 1.7], arret: [106.7, -57.25] }, // (l'arrêt : à plus de 3 m de l'enceinte de l'église, essai eglise)
     'r86-24': { id: 'clemence', nom: 'LA TABLE DE CLÉMENCE', c: '#2b2b30', encre: '#e3c98a', genre: 'gastro', graine: 8624,
       plantes: [[1.52, 0.4, 'buis'], [3.72, 0.4, 'buis']], pupitre: [-2.8, 0.75], allee: 3.25, tenancier: [0.55, 1.05], arret: [95, -27.0] },
   };
@@ -4875,7 +4875,7 @@ void main() {
       // l'église) ; sur la départementale, au-delà de l'embranchement de la route du château, le parking du Relais de la
       // Croisée (entre son camion et ses voitures). Des impasses : elles ne raccourcissent aucun itinéraire.
       [[95, -53.22], [95, -63.5], [95, -76.5]],
-      [[100.5, -53], [108.5, -58.5]],
+      [[100.5, -53], [106.7, -57.25]],
       // (la départementale au-delà de l'embranchement : son premier point, celui de la route du château, plus bas ; d'elle,
       // tout droit vers la montée de la route du château, son septième point : sans cela, on allait vers l'est jusqu'à
       // l'embranchement pour revenir, en épingle. Le parking du relais, à sens unique : on y entre à l'est, entre le grand
