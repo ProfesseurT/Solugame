@@ -87,11 +87,14 @@ export class Camera {
     const kc = pret ? lisser(dt, 11) : 1;
     this.cx += (x + this.ax - this.cx) * kc; this.cz += (z + this.az - this.cz) * kc; this.cy += (y - this.cy) * (pret ? lisser(dt, 6) : 1);
     let px = this.cx, pz = this.cz;
+    // (ey : l'étage de ce qu'on suit ; sur la colline, au-dessus du tunnel de la Garenne, ses piédroits ne comptent pas, et
+    // le relief derrière soi est la colline, pas la chaussée sous la voûte : collisions.js, relief.js)
+    const ey = this.cy;
     // lancé contre un bâtiment, l'avance peut faire entrer le point suivi dans le mur : on la raccourcit (sinon la caméra
     // bute dès le départ, se colle au point et monte dans le toit)
-    if (col.dedans(px, pz) && !col.dedans(x, z)) {
-      for (let k = 0; k < 4 && col.dedans(px, pz); k++) { px = x + (px - x) * 0.5; pz = z + (pz - z) * 0.5; }
-      if (col.dedans(px, pz)) { px = x; pz = z; }
+    if (col.dedans(px, pz, ey) && !col.dedans(x, z, ey)) {
+      for (let k = 0; k < 4 && col.dedans(px, pz, ey); k++) { px = x + (px - x) * 0.5; pz = z + (pz - z) * 0.5; }
+      if (col.dedans(px, pz, ey)) { px = x; pz = z; }
     }
 
     /* -- les bâtiments : on cherche le premier obstacle entre le point suivi et la caméra */
@@ -100,7 +103,7 @@ export class Camera {
     const n = Math.ceil(libre / 0.45);
     for (let s = 1; s <= n; s++) {
       const dd = libre * s / n;
-      if (col.dedans(px - yx * dd, pz - yz * dd)) { libre = Math.max(1.6, libre * (s - 1) / n - 0.5); break; }
+      if (col.dedans(px - yx * dd, pz - yz * dd, ey)) { libre = Math.max(1.6, libre * (s - 1) / n - 0.5); break; }
     }
     if (!pret) this.dCol = libre;
     else this.dCol += (libre - this.dCol) * lisser(dt, libre < this.dCol ? 14 : 1.8);
@@ -108,7 +111,7 @@ export class Camera {
     const hh = Math.max(1.1, this.haut + this.tangage * this.dist) + (this.dist - d) * 0.45;
 
     // en descente, le relief derrière soi monte : la caméra reste au-dessus (en douceur)
-    const camX = px - yx * d, camZ = pz - yz * d, sous = sol(camX, camZ) + 1.3 - this.cy;
+    const camX = px - yx * d, camZ = pz - yz * d, sous = sol(camX, camZ, ey) + 1.3 - this.cy;
     this.plancher += (sous - this.plancher) * (pret ? lisser(dt, sous > this.plancher ? 9 : 3) : 1);
     // sous un toit (le hangar, Teddy, 26/11/2026 : « ça nous coince sous le toit ») : la caméra reste sous la charpente quand
     // elle y est, ou quand le véhicule y est (vue de dehors, sous l'avant-toit) ; elle y descend et en remonte en douceur, à
@@ -148,7 +151,7 @@ export class Camera {
   // tournée à la main, elle reste où on la met un moment
   cadrer(dt, c, col) {
     if (this.tMain > 1.5) this.yaw = angle(this.yaw + angle(c.h - this.yaw) * lisser(dt, 1.6));
-    this.suivre(dt, c.x, c.z, c.h, 0, false, col, null, sol(c.x, c.z));
+    this.suivre(dt, c.x, c.z, c.h, 0, false, col, null, sol(c.x, c.z, this.pret ? this.cy : undefined)); // (à l'étage où l'on était)
   }
   // Dans le bureau du chai (B : lieux.bureau) : la caméra posée dans un coin suit le personnage (x, z) du regard ; au
   // portable (proche), elle passe derrière son épaule

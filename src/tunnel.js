@@ -84,7 +84,8 @@ const arrondi = (A, coin, c, r, a0, a1, y, nb = 6) => {
 export function construireTunnel(K) {
   const { bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene } = K;
   const L = [], D = [], SURF = [], INT = [[], [], []], boites = [], boitesO = [];
-  const boite = (x0, z0, x1, z1, haut = false) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut]);
+  // (etage : -1, elle n'arrête que ceux d'en dessous, sur la route ; 1, que ceux d'en haut, sur la colline ; 0, tous)
+  const boite = (x0, z0, x1, z1, haut = false, etage = 0) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut, etage]);
   const at = new Atelier();
   terrainEst(scene);
   /* -- la route : la chaussée de la placette au tunnel, la route du dos de Solumatic et son accès arrière, la descente vers
@@ -199,25 +200,32 @@ export function construireTunnel(K) {
   interieurTunnel(INT, D, atlas);
   mobilier(L, D, atlas, boites, R, I, aDroite);
 
-  /* -- les collisions : les piédroits du tunnel (des boîtes tournées le long du virage), les murs en aile, les têtes */
+  /* -- les collisions : les piédroits du tunnel (des boîtes tournées le long du virage), les murs en aile, les têtes.
+     Deux étages (relief.js : sol, GARENNE.etage) : les piédroits du tunnel et ceux des têtes n'arrêtent que ceux d'en
+     dessous (sur la colline, au-dessus de la voûte, on passe : sol y rend la colline) ; les parapets des têtes, que ceux
+     d'en haut (ils retiennent au bord de la tranchée ceux qui viennent de la colline ; la route passe dessous) ; les murs en
+     aile, tous (de la tranchée, on n'y grimpe pas ; de la colline, on n'y tombe pas : ils font garde-fou, avec leur
+     garde-corps). */
   {
     const e = G.demi, f = G.mur;
     // la ligne droite de l'ouest et celle du sud
-    boite(G.O.x, G.O.z - f, G.O.x + G.A0 + 0.4, G.O.z - e, true); boite(G.O.x, G.O.z + e, G.O.x + G.A0 + 0.4, G.O.z + f, true);
-    boite(G.S.x - f, G.C.z - 0.4, G.S.x - e, G.S.z, true); boite(G.S.x + e, G.C.z - 0.4, G.S.x + f, G.S.z, true);
+    boite(G.O.x, G.O.z - f, G.O.x + G.A0 + 0.4, G.O.z - e, true, -1); boite(G.O.x, G.O.z + e, G.O.x + G.A0 + 0.4, G.O.z + f, true, -1);
+    boite(G.S.x - f, G.C.z - 0.4, G.S.x - e, G.S.z, true, -1); boite(G.S.x + e, G.C.z - 0.4, G.S.x + f, G.S.z, true, -1);
     // le virage : un morceau tous les 5 degrés, de chaque côté
     for (let k = 0; k < 18; k++) {
       const t0 = k * 5 * Math.PI / 180, t1 = (k + 1) * 5 * Math.PI / 180, tm = (t0 + t1) / 2;
       for (const s of [-1, 1]) {
         const r = G.R + s * (e + f) / 2, x = G.C.x + r * Math.sin(tm), z = G.C.z - r * Math.cos(tm), l = 2 * (G.R + s * f) * Math.sin((t1 - t0) / 2) + 0.3;
-        boitesO.push([x, z, l, f - e, -tm, true]);
+        boitesO.push([x, z, l, f - e, -tm, true, -1]);
       }
     }
     // les têtes (leurs piédroits, de part et d'autre de l'ouverture) et les murs en aile
     for (const P of [G.O, G.S]) for (const c of [-1, 1]) {
-      const [ax, , az] = mt(P, -G.tete, c * e, 0), [bx, , bz] = mt(P, 0, c * G.dos, 0); boite(ax, az, bx, bz, true);
+      const [ax, , az] = mt(P, -G.tete, c * e, 0), [bx, , bz] = mt(P, 0, c * G.dos, 0); boite(ax, az, bx, bz, true, -1);
       const [cx, , cz] = mt(P, 0, c * f, 0), [dx, , dz] = mt(P, P.Lw, c * G.dos, 0); boite(cx, cz, dx, dz, false);
     }
+    // le parapet de chaque tête, et la corniche du bandeau sous lui (d'un bout à l'autre, débord compris)
+    for (const P of [G.O, G.S]) { const [ax, , az] = mt(P, -0.62, -G.dos - 0.15, 0), [bx, , bz] = mt(P, 0.2, G.dos + 0.15, 0); boite(ax, az, bx, bz, false, 1); }
   }
 
   /* -- le réseau (reseau.js, monde.js : lieux.reseau) : de la placette à la départementale, un point tous les 6 m environ
@@ -284,8 +292,9 @@ export function construireTunnel(K) {
     return m;
   });
   plusTard.push(() => {
-    for (const q of boites) { const [a, b, c, d, h] = q; lier(q, col.boite(a, b, c, d)).haut = h; }
-    for (const [x, z, w, d, rot, h] of boitesO) col.boiteO(x, z, w, d, rot).haut = h;
+    const etage = (b, e) => { if (e < 0) b.sous = G.etage; else if (e > 0) b.sur = G.etage; return b; };
+    for (const q of boites) { const [a, b, c, d, h, e = 0] = q; etage(lier(q, col.boite(a, b, c, d)), e).haut = h; }
+    for (const [x, z, w, d, rot, h, e = 0] of boitesO) etage(col.boiteO(x, z, w, d, rot), e).haut = h;
   });
   return { reseau, toit, interieur, lumieres, lieux: { ouest: { x: G.O.x, z: G.O.z }, sud: { x: G.S.x, z: G.S.z }, carrefour: { ...G.carrefour }, placette: { x: 52, z: -125 }, acces: { x: G.acces, z: -108.6 }, L: G.L } };
 }

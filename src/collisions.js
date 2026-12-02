@@ -1,6 +1,10 @@
 // Collisions au sol, en 2D : boîtes alignées (bâtiments, troncs, murets), rangs de vigne,
 // limites du monde. Grille de 8 m pour ne tester que les obstacles proches.
-import { permis, ramener, SORTIE } from './relief.js';
+// Une boîte peut ne compter qu'en dessous d'une hauteur (sous : les piédroits du tunnel de la Garenne, qu'on longe sur la
+// route, pas sur la colline au-dessus) ou qu'au-dessus (sur : les parapets de ses têtes, qui retiennent au bord de la
+// tranchée ceux qui viennent de la colline, et sous lesquels passe la route) ; resoudre et dedans reçoivent la hauteur de
+// celui qui demande (ses pieds, ses roues ; sans elle, 0 : la route).
+import { permis, ramener, SORTIE, surTunnel, GARENNE } from './relief.js';
 
 const CASE = 8;
 export const LIMITE = 186;
@@ -17,7 +21,7 @@ export class Collisions {
   cle(ix, iz) { return (ix + 512) * 1024 + (iz + 512); }
 
   boite(x0, z0, x1, z1) {
-    const b = { x0, z0, x1, z1, vu: 0 };
+    const b = { x0, z0, x1, z1, vu: 0, sous: Infinity, sur: -Infinity }; // (elle compte pour qui est entre sur et sous)
     this.boites.push(b);
     for (let ix = Math.floor(x0 / CASE); ix <= Math.floor(x1 / CASE); ix++)
       for (let iz = Math.floor(z0 / CASE); iz <= Math.floor(z1 / CASE); iz++) {
@@ -36,6 +40,13 @@ export class Collisions {
     const co = Math.cos(rot), si = Math.sin(rot), ex = (Math.abs(co) * w + Math.abs(si) * d) / 2, ez = (Math.abs(si) * w + Math.abs(co) * d) / 2;
     const b = this.boite(cx - ex, cz - ez, cx + ex, cz + ez);
     b.o = { cx, cz, hw: w / 2, hd: d / 2, co, si };
+    return b;
+  }
+  // la boîte d'un objet posé à la hauteur y (une voiture garée) : au-dessus du tunnel de la Garenne, elle ne compte qu'à
+  // son étage (sur la colline, elle n'arrête pas qui passe dessous ; dans le tunnel, pas qui marche dessus)
+  etager(b, y) {
+    if (!surTunnel((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 4)) return b;
+    if (y > GARENNE.etage) { b.sur = GARENNE.etage; b.sous = Infinity; } else { b.sous = GARENNE.etage; b.sur = -Infinity; }
     return b;
   }
   // remet une boîte retirée (mission 4 : un objet du parvis du chai, rangé la veille des portes ouvertes, revenu le lendemain)
@@ -98,8 +109,8 @@ export class Collisions {
 
   // Résout un cercle contre tout le décor proche. Renvoie true en cas de contact. sansVehicules : sans les boîtes des
   // véhicules garés (b.vehicule : chocs.js les heurte comme des corps, d'après leurs masses ; un véhicule qui a son corps
-  // les traverse ici, Teddy, 01/12/2026)
-  resoudre(p, r, sansVehicules = false) {
+  // les traverse ici, Teddy, 01/12/2026). y : la hauteur du cercle (les boîtes qui ne comptent qu'à un étage : sous, sur)
+  resoudre(p, r, sansVehicules = false, y = 0) {
     let touche = false;
     this.vu++;
     const ix0 = Math.floor((p.x - r) / CASE), ix1 = Math.floor((p.x + r) / CASE);
@@ -109,7 +120,7 @@ export class Collisions {
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const b = l[i];
-        if (b.vu === this.vu || b.fantome || (sansVehicules && b.vehicule)) continue; // fantome : compte pour la caméra (dedans), n'arrête personne
+        if (b.vu === this.vu || b.fantome || (sansVehicules && b.vehicule) || y >= b.sous || y < b.sur) continue; // fantome : compte pour la caméra (dedans), n'arrête personne
         b.vu = this.vu;
         if (this.pousser(p, r, b)) touche = true;
       }
@@ -123,13 +134,13 @@ export class Collisions {
     return touche;
   }
 
-  // Un point est-il dans un bâtiment ? (sert à garder la caméra dehors)
-  dedans(x, z) {
+  // Un point est-il dans un bâtiment ? (sert à garder la caméra dehors ; y : la hauteur de ce qu'elle suit)
+  dedans(x, z, y = 0) {
     const l = this.cases.get(this.cle(Math.floor(x / CASE), Math.floor(z / CASE)));
     if (!l) return false;
     for (let i = 0; i < l.length; i++) {
       const b = l[i];
-      if (!b.haut || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+      if (!b.haut || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || y >= b.sous || y < b.sur) continue;
       if (!b.o) return true;
       const o = b.o, dx = x - o.cx, dz = z - o.cz;
       if (Math.abs(dx * o.co - dz * o.si) < o.hw && Math.abs(dx * o.si + dz * o.co) < o.hd) return true;

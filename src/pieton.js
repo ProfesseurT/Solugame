@@ -57,7 +57,8 @@ export class Pieton {
     this.pente = 0; this.penteV = 0; this.tPente = Math.random() * 0.25; // la pente devant soi (sync ; anim.js)
     this.anim = new Anim(modele);
   }
-  placer(x, z, h) { this.pos.set(x, 0, z); this.h = h; this.hv = h; this.v = 0; this.vr = 0; this.sautT = 0; this.saut = 0; this.choc = 0; this.sync(0); }
+  // (y : la hauteur d'où l'on vient, pour l'étage au-dessus du tunnel de la Garenne ; sans elle, la route)
+  placer(x, z, h, y = 0) { this.pos.set(x, y, z); this.h = h; this.hv = h; this.v = 0; this.vr = 0; this.sautT = 0; this.saut = 0; this.choc = 0; this.sync(0); }
   // un signe de la main (pas plus d'un toutes les 6 s)
   saluer() { const a = this.anim; if (a.tSalut <= 0) { a.salut = 1.9; a.tSalut = 6; } }
   // saut de côté dans la direction (dx, dz)
@@ -75,11 +76,11 @@ export class Pieton {
       // en l'air : élan de côté, petite parabole, le corps se tourne vers le saut
       this.sautT -= dt;
       const u = 1 - Math.max(0, this.sautT) / SAUT;
+      // (la hauteur du saut : anim.js, d'après saut ; pos.y reste celle du sol, l'étage où l'on est : sync)
       this.pos.x += this.sx * 4.4 * dt; this.pos.z += this.sz * 4.4 * dt;
-      this.pos.y = 0.4 * Math.sin(Math.PI * u);
       this.saut = u;
       this.h = versAngle(this.h, Math.atan2(this.sx, this.sz), 14 * dt);
-      if (this.sautT <= 0) { this.pos.y = 0; this.saut = 0; this.atterri = 0.28; this.v = 2.4; }
+      if (this.sautT <= 0) { this.saut = 0; this.atterri = 0.28; this.v = 2.4; }
     } else {
       let cible = 0;
       if (force > 0.08 && this.choc < 0.5) {
@@ -97,9 +98,9 @@ export class Pieton {
       this.v += borne(dv * Math.min(1, dt * 8), -a * dt, a * dt);
       if (Math.abs(this.v) > 0.003) { this.pos.x += Math.sin(this.h) * this.v * dt; this.pos.z += Math.cos(this.h) * this.v * dt; }
     }
-    // collisions ; lancé contre un mur, on recule d'un pas
+    // collisions (à l'étage où l'on est : pos.y, celle de l'image d'avant) ; lancé contre un mur, on recule d'un pas
     let nx = 0, nz = 0, touche = false;
-    if (col.resoudre(this.pos, this.r)) { touche = true; nx += col.nx; nz += col.nz; }
+    if (col.resoudre(this.pos, this.r, false, this.pos.y)) { touche = true; nx += col.nx; nz += col.nz; }
     if (col.rangs(this.pos, this.r, true)) { touche = true; nx += col.nx; nz += col.nz; }
     if (touche && this.choc === 0 && this.sautT <= 0 && this.v > 2.4) {
       const n = Math.hypot(nx, nz) || 1;
@@ -127,12 +128,14 @@ export class Pieton {
         this.om = dt > 0 ? angle(this.hv - h0) / dt : 0;
         this.vr = 0;
       }
-      this.pos.y = TERRAIN.sol(this.pos.x, this.pos.z); // les pieds sur le sol (relief.js : la colline du château)
+      // les pieds sur le sol (relief.js : la colline du château ; au-dessus du tunnel de la Garenne, l'étage où l'on était)
+      const y0 = this.pos.y;
+      this.pos.y = TERRAIN.sol(this.pos.x, this.pos.z, y0);
       // la pente devant soi (anim.js : les pieds la suivent), relevée quatre fois par seconde et lissée
       if (dt === 0 || (this.tPente -= dt) <= 0) {
         this.tPente = 0.25;
         const sx = Math.sin(this.hv) * 0.45, sz = Math.cos(this.hv) * 0.45;
-        const pv = (TERRAIN.sol(this.pos.x + sx, this.pos.z + sz) - TERRAIN.sol(this.pos.x - sx, this.pos.z - sz)) / 0.9;
+        const pv = (TERRAIN.sol(this.pos.x + sx, this.pos.z + sz, y0) - TERRAIN.sol(this.pos.x - sx, this.pos.z - sz, y0)) / 0.9;
         this.penteV = pv < -0.6 ? -0.6 : pv > 0.6 ? 0.6 : pv;
       }
       this.pente += (this.penteV - this.pente) * (dt === 0 ? 1 : Math.min(1, dt * 6));

@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvert, jourDe, heureDe, jourSemaine, ferie, assombrir } from './outils.js';
 import { Atelier, figer, voiture, camion } from './engins.js';
-import { ROUTE, sol, terrain, GARENNE, voieGarenne } from './relief.js';
+import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
 import { renversable, lier } from './mobilier.js'; // (les poteaux et les panneaux qu'on renverse en véhicule)
@@ -1616,7 +1616,7 @@ export class Quartier {
   // le personnage, à pied, ne traverse pas le car : repoussé hors de sa caisse (un rectangle de 12 x 2,55 m)
   repousser(car, e) {
     const ex = e.x - car.x, ez = e.z - car.z, lo = ex * car.ax + ez * car.az, la = ex * car.az - ez * car.ax, hl = CAR.L / 2 + 0.3, hw = CAR.W / 2 + 0.3;
-    if (Math.abs(lo) > hl || Math.abs(la) > hw) return;
+    if (Math.abs(lo) > hl || Math.abs(la) > hw || autreEtage(e.x, e.z, e.y, car.y)) return; // (sur la colline, au-dessus du tunnel de la Garenne : il passe dessous)
     const dl = hl - Math.abs(lo), dw = hw - Math.abs(la);
     if (dw < dl) { const k = Math.sign(la) * dw; e.x += car.az * k; e.z -= car.ax * k; } else { const k = Math.sign(lo) * dl; e.x += car.ax * k; e.z += car.az * k; }
   }

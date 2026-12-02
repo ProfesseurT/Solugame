@@ -713,7 +713,7 @@ export class VeloJoueur extends Tracteur {
     this.couche = 0; this.chute = 1;
     this.sync(0, 0);
   }
-  placer(x, z, h) { this.svx = this.svz = this.hV = 0; this.bouge = false; super.placer(x, z, h); }
+  placer(x, z, h, y) { this.svx = this.svz = this.hV = 0; this.bouge = false; super.placer(x, z, h, y); }
   reveiller() { this.m.groupe.matrixWorldAutoUpdate = true; }
   figer() { this.m.groupe.updateMatrixWorld(true); this.m.groupe.matrixWorldAutoUpdate = false; }
 
@@ -799,7 +799,7 @@ export class VeloJoueur extends Tracteur {
         if (tx * tx + tz * tz > 1e-4) this.h = versAngle(this.h, Math.atan2(tx, tz) + (sv < 0 ? Math.PI : 0), dt * 1.6 * (0.4 - dot));
       }
     }
-    this.sol = natureSol(this.pos.x, this.pos.z, col);
+    this.sol = natureSol(this.pos.x, this.pos.z, col, this.pos.y);
     this.vignes = this.sol === 'vigne';
     this.regime = 0; this.effort = 0; this.cahot = 0; this.frotte = 0;
     this.sync(dt, t);
@@ -825,8 +825,9 @@ export class VeloJoueur extends Tracteur {
   }
   sync(dt, t) {
     const m = this.m, D = m.D, x = this.pos.x, z = this.pos.z, fx = Math.sin(this.h), fz = Math.cos(this.h);
-    // le sol sous les deux roues : la hauteur, la pente (le vélo suit le tangage)
-    const yAv = sol(x + fx * D.F[2], z + fz * D.F[2]), yAr = sol(x + fx * D.A[2], z + fz * D.A[2]);
+    // le sol sous les deux roues : la hauteur, la pente (le vélo suit le tangage ; à l'étage où il était, au-dessus du
+    // tunnel de la Garenne : relief.js)
+    const yAv = sol(x + fx * D.F[2], z + fz * D.F[2], this.pos.y), yAr = sol(x + fx * D.A[2], z + fz * D.A[2], this.pos.y);
     this.pente = (yAv - yAr) / (D.F[2] - D.A[2]);
     this.pos.y = (yAv + yAr) / 2;
     if (this.cavalier && dt > 0) this.pedaler(dt);
@@ -853,7 +854,7 @@ export class VeloJoueur extends Tracteur {
     const k = Math.exp(-dt * (this.couche ? 2.6 : 5));
     this.pos.x += this.svx * dt; this.pos.z += this.svz * dt; this.svx *= k; this.svz *= k;
     this.h = angle(this.h + this.hV * dt); this.hV *= k;
-    if (col.resoudre(this.pos, 0.32)) { const vn = this.svx * col.nx + this.svz * col.nz; if (vn < 0) { this.svx -= vn * col.nx * 1.3; this.svz -= vn * col.nz * 1.3; } }
+    if (col.resoudre(this.pos, 0.32, false, this.pos.y)) { const vn = this.svx * col.nx + this.svz * col.nz; if (vn < 0) { this.svx -= vn * col.nx * 1.3; this.svz -= vn * col.nz * 1.3; } }
     if (this.couche && this.chute < 1) {
       this.inclV += this.couche * 7 * dt; this.incl += this.inclV * dt;
       if (Math.abs(this.incl) >= 1.36) { this.incl = this.couche * 1.36; this.inclV = 0; this.chute = 1; if (SON) SON.chuteVelo(0.7); }
@@ -877,7 +878,7 @@ export const MONTAGE = {
   cote(p, col) {
     if (p.mur) return -p.mur;
     if (Math.abs(p.incl) > 0.5) return -Math.sign(p.incl);
-    if (col) { MONTAGE.place(p, 1, PLACE); const x = PLACE.x, z = PLACE.z; if (col.resoudre(PLACE, 0.3) && Math.hypot(PLACE.x - x, PLACE.z - z) > 0.08) return -1; }
+    if (col) { MONTAGE.place(p, 1, PLACE); const x = PLACE.x, z = PLACE.z; if (col.resoudre(PLACE, 0.3, false, p.pos.y) && Math.hypot(PLACE.x - x, PLACE.z - z) > 0.08) return -1; }
     return 1;
   },
   // la place debout, à côté du vélo, à hauteur du cintre (monde)
@@ -937,13 +938,13 @@ export const MONTAGE = {
           g.getWorldPosition(de);
           G.c.scene.add(g); g.position.copy(de); g.rotation.set(0, p.h, 0);
           p.cavalier = false; j.velo = null; j.assis = false; j.h = j.hv = p.h; j.v = 0;
-          j.pos.set(de.x, 0, de.z);
+          j.pos.set(de.x, p.pos.y, de.z); // (à l'étage du vélo : relief.js, sol)
           MONTAGE.place(p, A.cote, a);
         },
         // (de côté vite d'abord : les jambes passent à côté du cadre pendant que le corps se redresse)
         maj: (dt, t, u) => { const j = G.j, e = 1 - (1 - u) * (1 - u) * (1 - u); j.pos.x = mix(de.x, a.x, e); j.pos.z = mix(de.z, a.z, e); j.sync(dt, t); },
       },
-      { action: () => { const j = G.j; G.c.col.resoudre(j.pos, j.r); j.sync(0, 0); sorti(); } },
+      { action: () => { const j = G.j; G.c.col.resoudre(j.pos, j.r, false, j.pos.y); j.sync(0, 0); sorti(); } },
       // la béquille ; ou couché sur le côté, loin de soi (un vélo de course, un VTT : pas de béquille)
       {
         duree: 0.6,

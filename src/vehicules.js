@@ -1,14 +1,15 @@
 // Les véhicules du joueur (tracteur, van, voitures empruntées) et les voitures de la départementale.
 import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
-import { sol as solEn, chaussee } from './relief.js';
+import { sol as solEn, chaussee, autreEtage } from './relief.js';
 import { solQuartier } from './quartier.js';
 
 /* ---------------------------------------------------------------- nature du sol
    D'après les surfaces dessinées dans monde.js (routes, place, cour, parcelles) : à reprendre
    si une route ou une cour change de place. Sert au roulement du tracteur, à ses cahots et aux pas.
-   Renvoie 'asphalte', 'paves', 'gravier', 'herbe' ou 'vigne' (terre des parcelles). */
-export function natureSol(x, z, col) {
+   Renvoie 'asphalte', 'paves', 'gravier', 'herbe' ou 'vigne' (terre des parcelles). y : la hauteur (sur la colline, au-dessus
+   du tunnel de la Garenne, de l'herbe : relief.js, chaussee). */
+export function natureSol(x, z, col, y) {
   if (col) {
     const P = col.parcelles;
     for (let i = 0; i < P.length; i++) { const q = P[i]; if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return 'vigne'; }
@@ -21,7 +22,7 @@ export function natureSol(x, z, col) {
   if (x > 92 && x < 98 && z > -80 && z < 6.5) return 'paves';             // rue de la place, en petits pavés
   if (x > -92 && x < -88 && z > -34 && z < 6.5) return 'gravier';         // chemin du domaine
   if (x > -115 && x < -62 && z > -72 && z < -34) return 'gravier';        // cour du domaine
-  return solQuartier(x, z) || chaussee(x, z) || 'herbe';                  // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)
+  return solQuartier(x, z) || chaussee(x, z, y) || 'herbe';               // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)
 }
 
 // Caractère de chaque sol : bosses (m), fréquence des bosses (par m), résistance au roulement (m/s²), adhérence
@@ -170,9 +171,10 @@ export class Tracteur {
     this.pet = 0; this.petN = 0; this.tPied = 9; this.arme = false; this.tCrepite = 0;
     modele.groupe.rotation.order = 'YXZ';
   }
-  placer(x, z, h) {
+  // (y : la hauteur où il était, pour l'étage au-dessus du tunnel de la Garenne : relief.js, sol ; sans elle, la route)
+  placer(x, z, h, y = 0) {
     this.vHaut = 0;
-    this.pos.set(x, 0, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
+    this.pos.set(x, y, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
     this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
@@ -494,7 +496,7 @@ export class Tracteur {
     /* -- sol sous les roues */
     DEUX[0].x = this.pos.x + fx; DEUX[0].z = this.pos.z + fz;
     this.vignes = col.rangs(DEUX[0], 0.85, false) || col.rangs(this.pos, 0.85, false);
-    const sol = natureSol(this.pos.x, this.pos.z, col);
+    const sol = natureSol(this.pos.x, this.pos.z, col, this.pos.y);
     this.sol = this.vignes ? 'vigne' : sol === 'vigne' ? 'herbe' : sol; // bout de parcelle hors des rangs : tournière en herbe
 
     /* -- moteur : rapports, régime, effort (pour le son) */
@@ -577,15 +579,16 @@ export class Tracteur {
   // n'en a pas : tout reste comme avant pour lui).
   heurter(col, voitures, rangs = false) {
     let touche = false, nx = 0, nz = 0;
-    const OFF = this.d.off, RC = this.d.r, fx = Math.sin(this.h), fz = Math.cos(this.h), chocs = !!this.corps;
+    const OFF = this.d.off, RC = this.d.r, fx = Math.sin(this.h), fz = Math.cos(this.h), chocs = !!this.corps, y = this.pos.y;
     for (let i = 0; i < OFF.length; i++) {
       const c = DEUX[i]; c.x = this.pos.x + fx * OFF[i]; c.z = this.pos.z + fz * OFF[i];
       const ox = c.x, oz = c.z;
-      if (col.resoudre(c, RC, chocs)) { touche = true; nx += col.nx; nz += col.nz; }
+      if (col.resoudre(c, RC, chocs, y)) { touche = true; nx += col.nx; nz += col.nz; }
       if (rangs && col.rangs(c, RC, true)) { touche = true; nx += col.nx; nz += col.nz; }
       for (let j = 0; j < voitures.length; j++) {
         const vo = voitures[j];
         if (chocs && vo.rigide) continue;
+        if (autreEtage(c.x, c.z, y, vo.y)) continue; // (l'un sur la colline, l'autre dans le tunnel de la Garenne, dessous : relief.js)
         // ses deux cercles le long de son axe (sur la départementale : x, dans son sens ; au château : ax, az, village.js ;
         // un cycliste, velos.js : deux petits cercles, dc et rc ; le car de la ligne 12, autocar.js : cinq, milieu)
         const ax = vo.ax ?? vo.sens, az = vo.az ?? 0, dc = vo.dc ?? 1.1;
@@ -600,7 +603,7 @@ export class Tracteur {
         }
       }
       for (const a of this.autres) { // les autres véhicules du joueur, garés (deux cercles eux aussi)
-        if (chocs && !a.poussable) continue;
+        if ((chocs && !a.poussable) || autreEtage(c.x, c.z, y, a.pos.y)) continue;
         const ax = Math.sin(a.h), az = Math.cos(a.h);
         for (const o of a.d.off) {
           const dx = c.x - (a.pos.x + ax * o), dz = c.z - (a.pos.z + az * o), d2 = dx * dx + dz * dz, R = RC + a.d.r;
@@ -619,12 +622,13 @@ export class Tracteur {
 
   sync(dt, t) {
     const m = this.m, S = SOLS[this.sol] || SOLS.herbe, av = Math.abs(this.v), D = this.d, EMP = D.emp, K = this.T.ressorts;
-    // le sol sous les quatre roues (relief.js) : hauteur, pente en long, dévers ; la caisse suit (en douceur)
+    // le sol sous les quatre roues (relief.js ; à l'étage où il était, au-dessus du tunnel de la Garenne) : hauteur, pente
+    // en long, dévers ; la caisse suit (en douceur)
     {
-      const fx = Math.sin(this.h), fz = Math.cos(this.h), x = this.pos.x, z = this.pos.z;
+      const fx = Math.sin(this.h), fz = Math.cos(this.h), x = this.pos.x, z = this.pos.z, y = this.pos.y;
       const zv = D.zAv ?? 1.35, xv = D.xAv ?? 0.84, zr = -(D.zAr ?? -0.9), xr = D.xAr ?? 0.98;
-      const avG = solEn(x + fx * zv + fz * xv, z + fz * zv - fx * xv), avD = solEn(x + fx * zv - fz * xv, z + fz * zv + fx * xv);
-      const arG = solEn(x - fx * zr + fz * xr, z - fz * zr - fx * xr), arD = solEn(x - fx * zr - fz * xr, z - fz * zr + fx * xr);
+      const avG = solEn(x + fx * zv + fz * xv, z + fz * zv - fx * xv, y), avD = solEn(x + fx * zv - fz * xv, z + fz * zv + fx * xv, y);
+      const arG = solEn(x - fx * zr + fz * xr, z - fz * zr - fx * xr, y), arD = solEn(x - fx * zr - fz * xr, z - fz * zr + fx * xr, y);
       const av2 = (avG + avD) / 2, ar2 = (arG + arD) / 2, L = zv + zr;
       this.pente = (av2 - ar2) / L;
       const tg = Math.atan2(ar2 - av2, L), rl = Math.atan2((avG + arG) - (avD + arD), xv + xr + xv + xr);

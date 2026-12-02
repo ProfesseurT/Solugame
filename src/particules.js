@@ -299,7 +299,7 @@ export class EffetsVehicule {
     const fx = Math.sin(tr.h), fz = Math.cos(tr.h), zr = D.zAr ?? -0.9, xr = D.xAr ?? 0.98, dur = tr.sol === 'asphalte' || tr.sol === 'paves';
     for (let k = 0; k < 2; k++) {
       const s = k ? -1 : 1, x = tr.pos.x + fx * zr + fz * xr * s, z = tr.pos.z + fz * zr - fx * xr * s;
-      const y = solEn(x, z);
+      const y = solEn(x, z, tr.pos.y); // (à son étage, au-dessus du tunnel de la Garenne : relief.js)
       if (dur) this.traces.marquer(k, x, z, v.genre === 'tracteur' ? 0.58 : v.genre === 'enjambeur' ? 0.26 : 0.22, y); else this.traces.lever();
       if (r() < dt * 26 * g) this.emettre(x, y + 0.25, z, (r() - 0.5) * 0.8, 0.5 + r() * 0.6, (r() - 0.5) * 0.8, 1.1, dur ? 0xd9d5cc : POUSSIERE[tr.sol] ?? 0xcfc1a0, dur ? 1.1 : 0.9, -0.25);
     }
