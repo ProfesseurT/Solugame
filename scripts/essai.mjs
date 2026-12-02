@@ -7530,7 +7530,9 @@ if (scenario === 'soiree') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  await ev(() => { CL.jeu.minutes += 50; CL.step(60 * 6); CL.photo(-95.6, 2.0, -49.6, -99.6, 1.0, -54.8); CL.step(3); });
+  // (les mesures d'avant font avancer l'heure du jeu selon la charge de la machine : sans borne, la nuit passait parfois
+  // 21 h, la fête finie, avant la danse ; au plus 20 h 20)
+  await ev(() => { const J = CL.jeu; J.minutes = Math.min(J.minutes + 50, Math.floor(J.minutes / 1440) * 1440 + 20 * 60 + 20); CL.step(60 * 6); CL.photo(-95.6, 2.0, -49.6, -99.6, 1.0, -54.8); CL.step(3); });
   await capture('soiree-piste');
   await ev(() => { CL.photo(-80, 13, -32, -96, 0, -48); CL.step(3); });
   await capture('soiree-cour');
