@@ -15,7 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireEglise } from './eglise.js'; // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
-import { arbreHiver, cedre, Ramures } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, le cèdre
+import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
 
@@ -238,13 +238,15 @@ export function construireMonde(scene, col, opts) {
   const rect = (x0, z0, x1, z1, c) => plan.push({ t: 'r', x0, z0, x1, z1, c });
   const bati = new Grille(), proches = new Grille(), contact = new Contact(), atlas = new Atlas(), porteurs = [], vitresB = [];
   // les arbres en hiver (arbres.js) : le tronc et les charpentières avec le décor (une ombre), les branches et les rameaux en
-  // détails sans ombre (proches), l'enveloppe des brindilles dans ramures
-  const ramures = new Ramures();
+  // détails sans ombre (proches), l'enveloppe des brindilles dans ramures, les feuilles mortes au pied (tapis : sur le plat,
+  // moins sous les platanes des trottoirs, qu'on balaie)
+  const ramures = new Ramures(), tapis = new Tapis();
   const planter = (espece, x, y, z, h, o = {}) => {
     const a = arbreHiver(espece, x, y, z, h, o);
     bati.push(a.gros);
     if (a.moyens) proches.push(a.moyens);
     ramures.ajouter(a.couronne);
+    if (y === 0 && !o.loin) tapis.ajouter(x, y, z, (o.R ?? h * 0.35) * 0.9, espece === 'platane' ? 0.5 : 0.75);
     return a;
   };
   const portes = {}; // la porte de chaque client (lieux.portes)
@@ -4650,6 +4652,7 @@ void main() {
   proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
   const ao = contact.maillage(); PARVIS4.ao = ao; MOBILIER.ao = ao; // (les taches du parvis rangé : fete.js ; d'un réverbère renversé : mobilier.js)
   scene.add(ao);
+  scene.add(tapis.maillage()); // les feuilles mortes au pied des arbres nus (arbres.js)
 
   // herbes hautes, en touffes, partout où l'herbe est libre ; rangées par cases de 48 m
   // pour n'afficher que celles qui sont proches (au loin, elles ne feraient que scintiller)

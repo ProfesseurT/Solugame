@@ -342,6 +342,9 @@ let BRINS = null;
    plaques ; à contre-jour (le soleil bas derrière l'arbre), les brindilles s'allument. La lumière : celle de la scène (le
    soleil, le ciel, la nuit), la normale tirée vers le haut (un éclairage doux, sans face d'ombre franche). */
 const LIN = h => { const c = coul(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+// (l'éclairage de three.js tel qu'il est avant les intérieurs, modeles.js definirInterieur : une enveloppe est toujours
+// dehors, ses pixels ne cherchent pas s'ils sont dans le chai, l'entrepôt, une pièce de Solumatic ou le tunnel)
+const LUMIERE_DEHORS = THREE.ShaderChunk.lights_fragment_begin;
 export const MAT_RAMURE = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false });
 MAT_RAMURE.onBeforeCompile = sh => {
   if (!BRINS) BRINS = textureBrindilles();
@@ -368,6 +371,7 @@ varying vec3 vPosR;
 varying vec3 vNR;
 varying float vDens;
 float cl_tr = 0.0;`)
+    .replace('#include <lights_fragment_begin>', LUMIERE_DEHORS)
     .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 normal = normalize( 0.35 * normal + mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );`)
     .replace('#include <color_fragment>', `#include <color_fragment>
@@ -426,5 +430,46 @@ export class Ramures {
       scene.add(m);
     }
     this.cases.clear();
+  }
+}
+
+/* Le tapis de feuilles mortes au pied des arbres nus : sous le houppier, le sol teinté de brun roux par taches (des feuilles
+   tombées, mouillées), plus serré près du tronc, son bord irrégulier qui s'efface. Un seul maillage pour tout le monde, qui
+   multiplie la couleur du sol déjà dessiné (éclairé, ombré, la nuit comprise : rien à éclairer) ; il s'efface au loin. */
+export class Tapis {
+  constructor() { this.p = []; this.c = []; }
+  // (x, y, z) le pied, r le rayon, k la force (moins sur un trottoir qu'on balaie)
+  ajouter(x, y, z, r, k = 0.5) {
+    const n = 12, R = [];
+    for (let i = 0; i < n; i++) R.push(r * (0.7 + 0.45 * hache(x * 0.71 + i, z * 0.37 - i)));
+    const yy = y + 0.065, pt = i => [x + Math.cos(i / n * 6.283185) * R[i % n], yy, z + Math.sin(i / n * 6.283185) * R[i % n]];
+    for (let i = 0; i < n; i++) {
+      const a = pt(i), b = pt(i + 1);
+      this.p.push(x, yy, z, ...b, ...a);
+      // (la teinte des feuilles, déjà mêlée de blanc selon la force ; alpha : 1 au pied, 0 au bord)
+      const tr = 1 - 0.38 * k, tg = 1 - 0.58 * k, tb = 1 - 0.75 * k;
+      this.c.push(tr, tg, tb, 1, tr, tg, tb, 0, tr, tg, tb, 0);
+    }
+  }
+  maillage() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 4));
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.tBruit = { value: BRUIT };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosT = transformed;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tBruit;\nvarying vec3 vPosT;')
+        .replace('#include <opaque_fragment>', `{
+  // (les feuilles : des taches de 4 à 8 cm, leur moyenne au loin ; la force, plus forte près du tronc, nulle au bord)
+  float f = smoothstep( 0.38, 0.62, texture( tBruit, vPosT.xz * 0.21 + 0.13 ).b ) * 0.75 + 0.25 * texture( tBruit, vPosT.xz * 0.05 ).g;
+  float s = smoothstep( 0.0, 0.7, vColor.a ) * ( 0.35 + 0.9 * f ) * ( 1.0 - smoothstep( 45.0, 100.0, distance( vPosT, cameraPosition ) ) );
+  gl_FragColor = vec4( pow( mix( vec3( 1.0 ), vColor.rgb, s ), vec3( 2.2 ) ), 1.0 ); // (le facteur voulu à l'écran : la sortie repasse en sRGB)
+}`);
+    };
+    m.customProgramCacheKey = () => 'tapis';
+    const ms = new THREE.Mesh(g, m);
+    ms.renderOrder = 1; ms.name = 'feuilles mortes'; ms.matrixAutoUpdate = false;
+    return ms;
   }
 }
