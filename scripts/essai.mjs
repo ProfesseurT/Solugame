@@ -2489,7 +2489,7 @@ if (scenario === 'eglise') {
   await dedans('vitrail-pres', [137.6, 3.4, -45.4, 139, 5.9, -42.7]);
   await dedans('vitrail-tres-pres', [138.5, 4.8, -44.4, 139, 5.6, -42.7]);
   await dedans('vitraux-biais', [124, 2.0, -44.2, 150, 6.5, -42.7]);
-  await dedans('rose-ouest', [131, 9.5, -52, 118, 16.6, -52]);
+  await dedans('rose-ouest', [127.4, 13.2, -50.6, 117.5, 16.6, -52]);
   await dedans('bancs-piliers', [133.2, 1.5, -44.6, 138.5, 0.45, -50.5]);
   await dedans('pied-pilier', [133.9, 1.35, -44.4, 136.4, 0.55, -46.7]);
   await dedans('autel', [163.2, 2.3, -51.0, 168.6, 1.2, -52]);
