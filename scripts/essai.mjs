@@ -5255,11 +5255,21 @@ if (scenario === 'modesport') {
       MS.degager(); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); tr.v = 14; tr.ms = 1;
       for (let k = 0; k < 60 * 2; k++) { MS.clavier(-1, 0, false, true); CL.step(1); }
       CL.renderer.render(CL.scene, CL.camera); const prog0 = CL.renderer.info.programs.length;
-      const pet0 = tr.pet, reg = tr.regime; let flammes = 0, n = 0;
-      for (let k = 0; k < 40; k++) { MS.clavier(0, 0, false, true); CL.step(1); flammes = Math.max(flammes, F.n); if (F.n) n++; }
+      // (la plus longue flamme vue, en mètres ; les appels de dessin avec et sans elles, à la même image)
+      const pet0 = tr.pet, reg = tr.regime; let flammes = 0, n = 0, lmax = 0, appels = null;
+      for (let k = 0; k < 40; k++) {
+        MS.clavier(0, 0, false, true); CL.step(1); flammes = Math.max(flammes, F.n); if (F.n) n++;
+        for (let i = 0; i < F.n; i++) lmax = Math.max(lmax, F.pool[i].l);
+        // (trois rendus : le premier fait aussi la carte d'ombre, que le jeu demande une fois par image)
+        if (F.n >= 2 && !appels) { const I = CL.renderer.info; I.autoReset = false; const a = []; for (const vis of [true, true, false]) { F.im.visible = vis; I.reset(); CL.renderer.render(CL.scene, CL.camera); a.push(I.render.calls); } I.autoReset = true; F.im.visible = true; appels = a.slice(1); }
+      }
       CL.renderer.render(CL.scene, CL.camera);
-      const prog1 = CL.renderer.info.programs.length, pet = tr.pet - pet0;
-      log.push([`le pied levé à ${(tr.v * 3.6).toFixed(0)} km/h, haut dans les tours (régime ${reg.toFixed(2)}) : ${pet} pétarade(s) (${tr.petN} claquement(s)), des flammes au pot (${flammes} à la fois au plus, ${n} images), aucun programme de plus (${prog0} -> ${prog1})`, pet >= 1 && flammes > 0 && prog1 === prog0]);
+      const prog1 = CL.renderer.info.programs.length, pet = tr.pet - pet0, tri = F.im.geometry.attributes.position.count / 3;
+      log.push([`le pied levé à ${(tr.v * 3.6).toFixed(0)} km/h, haut dans les tours (régime ${reg.toFixed(2)}) : ${pet} pétarade(s) (${tr.petN} claquement(s)), des flammes au pot (${flammes} à la fois au plus, ${n} images ; la plus longue ${lmax.toFixed(2)} m : la bouffée), en un appel de dessin (${appels ? appels[1] + ' -> ' + appels[0] : '?'} ; ${tri} triangles la flamme), aucun programme de plus (${prog0} -> ${prog1})`,
+        pet >= 1 && flammes > 0 && lmax > 1.3 && !!appels && appels[0] - appels[1] === 1 && prog1 === prog0]);
+      // ce que coûtent les flammes : leur mise à jour, 24 à la fois
+      { const N = 2000; let us = 0; for (let j = 0; j < N; j++) { if (F.n < 24) for (let i = F.n; i < 24; i++) F.emettre(0, 0, 0, i, 0, 0, 1, 0.3, 0.2); const t0 = performance.now(); F.maj(1 / 60); us += performance.now() - t0; } F.n = 0; F.maj(0);
+        log.push([`les flammes, 24 à la fois : ${(us / N * 1000).toFixed(1)} µs par image (leur mise à jour)`, us / N < 0.2]); }
       // sans le mode sport : ni pétarade ni flamme
       for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, false); CL.step(1); }
       const p1 = tr.pet; let fl = 0;
@@ -5278,11 +5288,20 @@ if (scenario === 'modesport') {
     return [[`la caméra à 76 km/h, sans -> avec le mode sport : le champ ${f0.toFixed(1)}° -> ${f1.toFixed(1)}°, la distance ${d0.toFixed(1)} -> ${d1.toFixed(1)} m, elle vibre (${(vib * 100).toFixed(1)} cm ; ${(y0 * 100).toFixed(1)} sans)`, f1 > f0 + 4 && d1 < d0 && vib > y0]];
   });
   await capture('modesport-camera-avec');
-  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 16; CL.tr.ms = 1; for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 12; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  // (les flammes : lancé en mode sport, le pied levé, la caméra du jeu deux images après la pétarade, la bouffée ; puis
+  // arrêtée, une pétarade de trois claquements vue de près, de jour et de nuit ; les flammes de l'image ralenties cent fois,
+  // le temps de la capture : le jeu tourne entre-temps, elles vivent un dixième de seconde)
+  // (figer : les flammes de l'image ralenties ; oublier : celles d'une capture d'avant, ralenties, qui filent encore)
+  await ev(() => { MS.figer = () => { const F = CL.particules.flammes; for (let i = 0; i < F.n; i++) { F.pool[i].t *= 100; F.pool[i].vie *= 100; } }; MS.oublier = () => { CL.particules.flammes.n = 0; CL.particules.flammes.maj(0); }; });
+  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 16; CL.tr.ms = 1; for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } const tr = CL.tr, p0 = tr.pet; for (let k = 0; k < 60 && tr.pet === p0; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.step(3); MS.figer(); });
   await capture('modesport-flammes');
-  await ev(() => { const tr = CL.tr; MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); CL.effets.tFlamme = 6; CL.effets.tJet = 0; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 5.5 + c * 2.2, 1.1, tr.pos.z - c * 5.5 - s * 2.2, tr.pos.x - s * 2, 0.4, tr.pos.z - c * 2); CL.step(2); CL.effets.tFlamme = 6; });
+  const flammesPres = () => ev(() => { const tr = CL.tr; MS.oublier(); MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); tr.pet++; tr.petN = 3; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 5.5 + c * 2.2, 1.1, tr.pos.z - c * 5.5 - s * 2.2, tr.pos.x - s * 2, 0.4, tr.pos.z - c * 2); CL.step(4); MS.figer(); });
+  await flammesPres();
   await capture('modesport-flammes-pres');
-  await ev(() => { CL.photo(); MS.lacher(); CL.step(10); });
+  await ev(() => { CL.jeu.minutes = 1440 + 22 * 60; CL.step(20); });
+  await flammesPres();
+  await capture('modesport-flammes-nuit');
+  await ev(() => { CL.photo(); MS.oublier(); MS.lacher(); CL.jeu.minutes = 1440 + 11 * 60; CL.step(10); });
   // 4. la Vrille : ses chiffres, un mur à fond ; la nuit, ses flammes
   await etape('la Vrille', () => {
     const log = [], J = CL.jeu, g = CL.monde.lieux.sport;
@@ -5304,8 +5323,11 @@ if (scenario === 'modesport') {
     log.push([`un pas d'image de la Vrille à 40 m/s : ${us[0].toFixed(1)} µs sans le mode sport, ${us[1].toFixed(1)} µs avec (un pas de plus au-delà de 0,7 m)`, true]);
     return log;
   });
-  await ev(() => { MS.lacher(); CL.jeu.minutes = 1440 + 22 * 60; MS.degager(); CL.teleporter(-110, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 30; CL.tr.ms = 1; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 10; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  await ev(() => { MS.lacher(); MS.oublier(); CL.jeu.minutes = 1440 + 22 * 60; MS.degager(); CL.teleporter(-110, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 30; CL.tr.ms = 1; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } const tr = CL.tr, p0 = tr.pet; for (let k = 0; k < 60 && tr.pet === p0; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.step(3); MS.figer(); });
   await capture('modesport-vrille-nuit');
+  await ev(() => { const tr = CL.tr; MS.oublier(); MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); tr.pet++; tr.petN = 3; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 4.5 + c * 2.6, 1.1, tr.pos.z - c * 4.5 - s * 2.6, tr.pos.x - s * 2.2, 0.4, tr.pos.z - c * 2.2); CL.step(4); MS.figer(); });
+  await capture('modesport-vrille-nuit-pres');
+  await ev(() => { CL.photo(); MS.oublier(); });
   await ev(() => { MS.lacher(); CL.tr.v = 0; CL.jeu.minutes = 1440 + 11 * 60; CL.step(10); });
   // 5. le car (de la ligne 18, garé : mode WTF)
   await etape('le car', () => {

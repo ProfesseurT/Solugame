@@ -72,43 +72,78 @@ export class Particules {
 }
 
 /* Les flammes d'échappement du mode sport (vehicules.js : SPORT ; EffetsVehicule, plus bas) : au lever de pied, haut dans
-   les tours, l'échappement d'un moteur à essence crache des langues de feu, au rythme de ses pétarades (audio.js). Un
-   losange allongé, jaune pâle à la sortie du pot, orange puis rouge qui s'efface au bout, en instances, dessiné en
-   lumière ajoutée (il brille aussi la nuit, sans lampe) ; un appel de dessin tant qu'il y en a, aucun sinon. Sa matière est
-   celle des taches de contact (couleurs par sommet avec leur alpha) : pas de programme de plus à compiler. */
+   les tours, l'échappement d'un moteur à essence crache des langues de feu, au rythme de ses pétarades (audio.js). Refaites
+   le 02/12/2026 (« les flammes du mode sport sont petites ») : une langue d'environ un mètre (un mètre et demi sur la
+   Vrille), au cœur bleu à la sortie du pot, blanche puis jaune, orange, rouge qui s'éteint au bout ; vue de derrière, de la
+   caméra qui suit, un disque au cœur bleu et blanc ; autour, un halo orangé, faible (en plein jour, il ne se voit presque
+   pas ; la nuit, il éclaire le pare-chocs et la route). En instances, dessinées en lumière ajoutée (ce qui brille s'ajoute
+   à ce qui est derrière : elles brillent la nuit sans lampe, et de jour restent plus claires que la route) ; un appel de
+   dessin tant qu'il y en a, aucun sinon. Leur matière est celle des taches de contact (couleurs par sommet avec leur alpha,
+   en instances ; ni DoubleSide, ni couleur par instance, ni toneMapped à part) : pas de programme de plus à compiler.
+   Chaque face est doublée à l'envers (vue des deux côtés sans DoubleSide). */
 const fm4 = new THREE.Matrix4(), fq = new THREE.Quaternion(), fp = new THREE.Vector3(), fe = new THREE.Vector3(), fEu = new THREE.Euler(0, 0, 0, 'YXZ');
-export class Flammes {
-  constructor(scene, max = 32) {
-    // le losange : la base (un carré, z = 0,12) orange, le culot (z = -0,15, dans le pot) jaune pâle, la pointe (z = 1)
-    // rouge transparent ; huit faces
-    const B = [[0.5, 0, 0.12], [0, 0.5, 0.12], [-0.5, 0, 0.12], [0, -0.5, 0.12]], A = [0, 0, -0.15], P = [0, 0, 1];
-    // (des couleurs linéaires, saturées : à l'écran, un jaune vif, un orange franc, un rouge qui s'éteint)
-    const pos = [], col = [], C0 = [1, 0.78, 0.32, 1], C1 = [1, 0.3, 0.04, 0.9], C2 = [0.7, 0.05, 0.01, 0];
-    for (let i = 0; i < 4; i++) {
-      const a = B[i], b = B[(i + 1) % 4];
-      pos.push(...A, ...b, ...a); col.push(...C0, ...C1, ...C1);
-      pos.push(...a, ...b, ...P); col.push(...C1, ...C1, ...C2);
+// (en lumière ajoutée, chaque sommet ajoute sa couleur fois son alpha ; des couleurs linéaires, saturées : à l'écran, un
+// bleu électrique, un blanc chaud, un jaune vif, un orange franc, un rouge qui s'éteint)
+// La langue, le long de z (de -0,1, dans le pot, à 1, le bout ; les largeurs en x et y, rapportées à la largeur de la
+// flamme) : pour chaque rang, z, le demi-diamètre r du corps, la couleur du cœur (au milieu), celle de l'enveloppe (à
+// 0,55 r), le halo au bord du corps (son alpha en r ; il s'éteint en HALO)
+const LANGUE = [
+  [-0.04, 0.1, [0.02, 0.1, 0.8, 0.9], [0.02, 0.08, 0.6, 0.5], 0],
+  [0.08, 0.17, [0.03, 0.13, 0.9, 1], [0.03, 0.1, 0.7, 0.6], 0.03],
+  [0.18, 0.26, [0.35, 0.4, 0.9, 1], [0.7, 0.3, 0.2, 0.6], 0.08],
+  [0.3, 0.38, [1, 0.8, 0.42, 1], [1, 0.4, 0.07, 0.8], 0.13],
+  [0.45, 0.44, [1, 0.57, 0.13, 1], [1, 0.26, 0.03, 0.78], 0.11],
+  [0.66, 0.38, [1, 0.31, 0.05, 0.85], [0.92, 0.15, 0.02, 0.55], 0.07],
+  [0.85, 0.24, [0.85, 0.13, 0.02, 0.45], [0.7, 0.07, 0.01, 0.22], 0.02],
+  [1, 0.04, [0.6, 0.05, 0.01, 0], [0.5, 0.03, 0, 0], 0],
+];
+const HALO = 1.35, HALO_C = [1, 0.3, 0.04];
+// le disque vu de derrière (en z = 0,03, face à la caméra qui suit) : de son centre au halo, rayon et couleur
+const DISQUE = [[0, [0.03, 0.14, 0.85, 1]], [0.16, [0.05, 0.18, 0.9, 0.9]], [0.26, [0.9, 0.6, 0.25, 0.85]], [0.42, [1, 0.3, 0.04, 0.6]], [0.6, [1, 0.25, 0.03, 0.14]], [1.5, [1, 0.2, 0.02, 0]]];
+function geoFlamme() {
+  const pos = [], col = [];
+  // un triangle, et le même à l'envers
+  const tri = (a, b, c) => { pos.push(...a.p, ...b.p, ...c.p, ...a.p, ...c.p, ...b.p); col.push(...a.c, ...b.c, ...c.c, ...a.c, ...c.c, ...b.c); };
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  // trois plans qui se croisent sur l'axe, à 60 degrés : de côté, sous tous les angles, une langue aux bords doux
+  for (let k = 0; k < 3; k++) {
+    const ca = Math.cos(k * Math.PI / 3), sa = Math.sin(k * Math.PI / 3), rangs = [];
+    for (const [z, r, cc, ce, h] of LANGUE) {
+      const hl = h ? HALO : r * 1.2, pt = (u, c) => ({ p: [u * ca, u * sa, z], c });
+      const bord = [...HALO_C, h], fin = [...HALO_C, 0];
+      rangs.push([pt(-hl, fin), pt(-r, bord), pt(-0.55 * r, ce), pt(0, cc), pt(0.55 * r, ce), pt(r, bord), pt(hl, fin)]);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 4));
+    for (let i = 0; i + 1 < rangs.length; i++) for (let j = 0; j + 1 < 7; j++) quad(rangs[i][j], rangs[i][j + 1], rangs[i + 1][j + 1], rangs[i + 1][j]);
+  }
+  // le disque, en anneaux de douze
+  const N = 12, anneaux = DISQUE.map(([r, c]) => { const a = []; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2; a.push({ p: [Math.cos(t) * r, Math.sin(t) * r, 0.03], c }); } return a; });
+  for (let i = 0; i < N; i++) tri(anneaux[0][0], anneaux[1][i], anneaux[1][(i + 1) % N]);
+  for (let k = 1; k + 1 < anneaux.length; k++) for (let i = 0; i < N; i++) quad(anneaux[k][i], anneaux[k + 1][i], anneaux[k + 1][(i + 1) % N], anneaux[k][(i + 1) % N]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 4));
+  return g;
+}
+export class Flammes {
+  constructor(scene, max = 48) {
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    const im = new THREE.InstancedMesh(g, m, max);
+    const im = new THREE.InstancedMesh(geoFlamme(), m, max);
     im.frustumCulled = false; im.renderOrder = 6; im.count = 0; im.name = 'flammes'; // (visible jusqu'à la première image : compilée avec le reste, qualite.js)
     scene.add(im);
     this.im = im; this.max = max; this.n = 0;
     this.pool = [];
-    for (let i = 0; i < max; i++) this.pool.push({ x: 0, y: 0, z: 0, vx: 0, vz: 0, h: 0, t: 0, vie: 0, l: 0, w: 0, r: 0 });
+    for (let i = 0; i < max; i++) this.pool.push({ x: 0, y: 0, z: 0, vx: 0, vz: 0, h: 0, p: 0, t: 0, vie: 0, l: 0, w: 0, r: 0 });
   }
-  // une flamme sortie en (x, y, z), vers le cap h (radians, comme les véhicules : avant = (sin h, cos h)), qui suit la vitesse
-  // (vx, vz) du véhicule ; longueur l, largeur w (m), vie (s)
-  emettre(x, y, z, h, vx, vz, l, w, vie) {
+  // une flamme sortie en (x, y, z), vers le cap h (radians, comme les véhicules : avant = (sin h, cos h)), relevée de p (rad,
+  // positif vers le haut), qui suit la vitesse (vx, vz) du véhicule ; longueur l, largeur w (m), vie (s)
+  emettre(x, y, z, h, vx, vz, l, w, vie, p = 0) {
     if (this.n >= this.max) return;
     const f = this.pool[this.n++];
-    f.x = x; f.y = y; f.z = z; f.h = h; f.vx = vx; f.vz = vz; f.l = l; f.w = w; f.vie = vie; f.t = 0; f.r = Math.random() * 6.3;
+    // (r : ses trois plans tournés d'un angle au hasard, de 0 à 60 degrés : ils se répètent au-delà)
+    f.x = x; f.y = y; f.z = z; f.h = h; f.p = p; f.vx = vx; f.vz = vz; f.l = l; f.w = w; f.vie = vie; f.t = 0; f.r = Math.random() * 1.05;
   }
   maj(dt) {
-    const pool = this.pool, im = this.im;
+    const pool = this.pool, im = this.im, R = Math.random;
     let n = 0;
     for (let i = 0; i < this.n; i++) {
       const f = pool[i];
@@ -117,9 +152,12 @@ export class Flammes {
       if (f.t > 0) { f.x += f.vx * dt; f.z += f.vz * dt; }
       f.t += dt;
       if (f.t >= f.vie) continue;
-      const u = f.t / f.vie, k = Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.9)); // (elle jaillit, puis se rétracte)
-      fq.setFromEuler(fEu.set(0, f.h, f.r + u * 3));
-      fm4.compose(fp.set(f.x, f.y, f.z), fq, fe.set(f.w * (0.6 + 0.4 * k), f.w * (0.6 + 0.4 * k), f.l * (0.35 + 0.65 * k)));
+      // elle jaillit (un cinquième de sa vie), puis se rétracte en s'élargissant un peu ; elle tremble d'une image à l'autre
+      const u = f.t / f.vie, monte = Math.min(1, u / 0.2), d = u > 0.2 ? (u - 0.2) / 0.8 : 0;
+      const kl = (0.5 + 0.5 * monte) * (1 - 0.7 * d * d) * (0.88 + 0.24 * R());
+      const kw = (0.65 + 0.35 * monte) * (1 + 0.2 * d - 0.75 * d * d * d) * (0.94 + 0.12 * R());
+      fq.setFromEuler(fEu.set(-f.p, f.h, f.r + u * 1.5));
+      fm4.compose(fp.set(f.x, f.y, f.z), fq, fe.set(f.w * kw, f.w * kw, f.l * kl));
       im.setMatrixAt(n, fm4);
       if (i !== n) { pool[i] = pool[n]; pool[n] = f; }
       n++;
@@ -215,8 +253,11 @@ export class EffetsVehicule {
     this.emettre = particules.emettre; this.traces = traces; this.col = col; this.rnd = rnd;
     this.ech = 0; // (le gros tracteur : ses deux cheminées, à tour de rôle)
     // le mode sport (vehicules.js : SPORT) : les flammes, au rythme des pétarades (tr.pet) ; tFlamme : combien de temps
-    // encore ; petVu, petDe : la dernière pétarade vue, de quel véhicule ; tNoir : la prochaine bouffée noire d'un diesel
+    // encore le feu lèche le pot (tJet : son prochain jet) ; nCl, iCl, tCl : les claquements de la dernière pétarade, combien,
+    // lequel vient, dans combien de temps ; bouffee : le premier est une bouffée ; petVu, petDe : la dernière pétarade vue, de
+    // quel véhicule ; tNoir : la prochaine bouffée noire d'un diesel
     this.flammes = particules.flammes; this.tFlamme = 0; this.tJet = 0; this.petVu = 0; this.petDe = null; this.tNoir = 0;
+    this.nCl = 0; this.iCl = 0; this.tCl = 0; this.bouffee = false;
   }
   choisir(a) { return a[Math.floor(this.rnd() * a.length)]; }
   // point de sortie des gaz du véhicule v (cap : sin sx, cos sz)
@@ -238,7 +279,7 @@ export class EffetsVehicule {
   maj(dt, v) {
     const tr = v.p, r = this.rnd, van = v.genre === 'van' || v.genre === 'voiture'; // (le van, une voiture : le pot en bas, derrière)
     this.derapage(dt, v);
-    if (tr.ms > 0 || this.tFlamme > 0 || tr.pet !== this.petVu) this.sport(dt, v);
+    if (tr.ms > 0 || this.tFlamme > 0 || this.iCl < this.nCl || tr.pet !== this.petVu) this.sport(dt, v);
     const sx = Math.sin(tr.h), sz = Math.cos(tr.h);
     if (r() < dt * (3 + Math.abs(tr.v) * 0.4)) {
       const e = this.echappement(v, sx, sz), k = van ? -0.3 : 0.8;
@@ -259,28 +300,45 @@ export class EffetsVehicule {
     }
   }
   // Le mode sport (vehicules.js : SPORT ; tirages par Math.random : le tirage du jeu, partagé avec les passants, n'en voit
-  // rien). Un moteur à essence : à chaque pétarade (tr.pet change, audio.js la fait claquer), des flammes jaillissent du pot
-  // (de la Vrille, de ses deux sorties), par jets, le temps des claquements. Un diesel (le tracteur, l'enjambeur, le car, un
-  // camion) : à pleine charge, il crache des bouffées de fumée noire.
+  // rien). Un moteur à essence : à chaque pétarade (tr.pet change, audio.js la fait claquer), ses claquements (petN), aux
+  // mêmes instants que ceux d'audio.js (petarades : le premier à 0,02 s, puis tous les 0,07 s, à 0,035 s près) ; au lever de
+  // pied (deux à quatre claquements), le premier est une bouffée de feu : une longue langue et trois courtes et larges qui
+  // partent de travers ; les suivants, des jets de plus en plus courts ; entre eux, le feu lèche encore le pot (tFlamme).
+  // (Pas de suie : les particules sont des cubes, de près ils se voyaient.) Le crépitement d'après (un claquement de loin en loin), un jet seul. La Vrille crache par ses
+  // deux sorties. Un diesel (le tracteur, l'enjambeur, le car, un camion) : à pleine charge, il crache des bouffées de fumée
+  // noire.
   sport(dt, v) {
     const tr = v.p, h = tr.h, sx = Math.sin(h), sz = Math.cos(h), R = Math.random;
-    if (this.petDe !== tr) { this.petDe = tr; this.petVu = tr.pet; this.tFlamme = 0; }
-    else if (tr.pet !== this.petVu) { this.petVu = tr.pet; this.tFlamme = Math.max(this.tFlamme, 0.07 + 0.075 * (tr.petN || 1)); this.tJet = 0; }
-    if (this.tFlamme > 0) {
-      this.tFlamme -= dt;
-      if ((this.tJet -= dt) <= 0) {
-        this.tJet = 0.03 + R() * 0.04; // (par jets : le feu claque, il ne coule pas)
-        // les sorties, au ras de la poupe (le bout de l'emprise du modèle : dedans, la carrosserie cacherait le plus gros
-        // du feu) : la Vrille en a deux, de part et d'autre du milieu ; les autres, un pot, du côté de leur fumée
-        const zR = arriere(v.m) - 0.03, vx = sx * tr.v + sz * tr.vT, vz = sz * tr.v - sx * tr.vT;
-        const n = tr.sport ? 2 : 1, gros = tr.sport ? 1.25 : 1, y = tr.pos.y + (tr.sport ? 0.255 : 0.3);
-        for (let k = 0; k < n; k++) {
-          const o = tr.sport ? (k ? -0.34 : 0.34) : 0.45, x = tr.pos.x + sx * zR + sz * o, z = tr.pos.z + sz * zR - sx * o;
-          // (une langue, et une plus courte et plus large autour, qui part un peu de travers : vue de derrière, de la
-          // caméra qui suit, une gerbe ; de côté, une langue de feu)
-          const l = (0.45 + R() * 0.45) * gros, w = (0.22 + R() * 0.12) * gros;
-          this.flammes.emettre(x, y, z, h + Math.PI + (R() - 0.5) * 0.2, vx, vz, l, w, 0.06 + R() * 0.06);
-          this.flammes.emettre(x, y, z, h + Math.PI + (R() - 0.5) * 0.6, vx, vz, l * 0.5, w * 1.45, 0.04 + R() * 0.04);
+    if (this.petDe !== tr) { this.petDe = tr; this.petVu = tr.pet; this.tFlamme = 0; this.nCl = this.iCl = 0; }
+    else if (tr.pet !== this.petVu) {
+      this.petVu = tr.pet; this.nCl = tr.petN || 1; this.iCl = 0; this.tCl = 0.02 + R() * 0.035; this.bouffee = this.nCl > 1;
+      this.tFlamme = Math.max(this.tFlamme, 0.07 + 0.075 * this.nCl); this.tJet = 0.06;
+    }
+    // ce qui sort cette image : 2, la bouffée ; 1, un claquement (de force f) ; 3, le feu qui lèche le pot entre deux
+    let cl = 0, f = 1;
+    if (this.iCl < this.nCl && (this.tCl -= dt) <= 0) {
+      cl = this.iCl === 0 && this.bouffee ? 2 : 1; f = 1 - 0.12 * this.iCl;
+      this.iCl++; this.tCl = 0.07 + R() * 0.035; this.tJet = 0.035;
+    } else if (this.tFlamme > 0 && (this.tJet -= dt) <= 0) { cl = 3; this.tJet = 0.03 + R() * 0.04; } // (par jets : le feu claque, il ne coule pas)
+    if (this.tFlamme > 0) this.tFlamme -= dt;
+    if (cl) {
+      // les sorties, au ras de la poupe (le bout de l'emprise du modèle : dedans, la carrosserie cacherait le plus gros
+      // du feu) : la Vrille en a deux, de part et d'autre du milieu ; les autres, un pot, du côté de leur fumée
+      const zR = arriere(v.m) - 0.03, vx = sx * tr.v + sz * tr.vT, vz = sz * tr.v - sx * tr.vT, F = this.flammes, ar = h + Math.PI;
+      const n = tr.sport ? 2 : 1, gros = tr.sport ? 1.3 : 1, y = tr.pos.y + (tr.sport ? 0.255 : 0.3);
+      for (let k = 0; k < n; k++) {
+        const o = tr.sport ? (k ? -0.34 : 0.34) : 0.45, x = tr.pos.x + sx * zR + sz * o, z = tr.pos.z + sz * zR - sx * o;
+        if (cl === 2) {
+          // la bouffée : la langue longue, droit derrière, un peu relevée ; trois courtes et larges en gerbe (vue de derrière,
+          // de la caméra qui suit, une boule de feu ; de côté, une langue qui s'ouvre)
+          F.emettre(x, y, z, ar + (R() - 0.5) * 0.12, vx, vz, (1.5 + 0.4 * R()) * gros, 0.42 * gros, 0.16 + 0.06 * R(), 0.04 + 0.06 * R());
+          for (let i = 0; i < 3; i++) F.emettre(x, y, z, ar + (i - 1) * 0.42 + (R() - 0.5) * 0.3, vx, vz, (0.65 + 0.25 * R()) * gros, (0.46 + 0.12 * R()) * gros, 0.12 + 0.07 * R(), -0.06 + 0.45 * R());
+        } else {
+          // un claquement : une langue, et une plus courte et plus large autour, qui part un peu de travers ; le feu qui
+          // lèche le pot entre deux, plus court
+          const l = (cl === 3 ? 0.55 + 0.3 * R() : (0.85 + 0.45 * R()) * f) * gros, w = (0.3 + 0.1 * R()) * gros;
+          F.emettre(x, y, z, ar + (R() - 0.5) * 0.2, vx, vz, l, w, cl === 3 ? 0.05 + 0.04 * R() : 0.07 + 0.05 * R(), 0.05 + 0.1 * R());
+          F.emettre(x, y, z, ar + (R() - 0.5) * 0.7, vx, vz, l * 0.45, w * 1.5, 0.05 + 0.03 * R(), 0.25 * R());
         }
       }
     }
