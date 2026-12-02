@@ -1006,9 +1006,9 @@ export class Mobilier {
         if (u >= 1) { if (E.cv) { const D = this.porte(E); this.aller(A, D.x, D.z); this.aller(Bg, D.x, D.z); } else this.aPied(E); this.phase(E, 12); }
         break;
       }
-      case 12: // ils remontent (sans camionnette, prise par le joueur : ils s'en vont à pied, cachés hors de la vue)
+      case 12: // ils remontent (sans camionnette, prise par le joueur : ils s'en vont à pied, cachés hors de la vue ; arrêtés par une façade encore sous les yeux, au bout d'une minute quand même)
         if (coince) this.teleporter(E);
-        for (const a of [A, Bg]) if (!a.dedans && (E.cv ? this.arrive(a, 1.0) : (!this.vuAgent(a) || this.loinCam(a) > 45) && (this.arrive(a, 2) || E.t > 20))) { this.rentrer(a); if (a === Bg) this.cone.visible = false; }
+        for (const a of [A, Bg]) if (!a.dedans && (E.cv ? this.arrive(a, 1.0) : (!this.vuAgent(a) || this.loinCam(a) > 45 || E.t > 60) && (this.arrive(a, 2) || E.t > 20))) { this.rentrer(a); if (a === Bg) this.cone.visible = false; }
         if (A.dedans && Bg.dedans) {
           const suivant = E.cv && E.file.find(x => x.etat === 'couche');
           E.file = E.file.filter(x => x.etat === 'couche' && x !== suivant);
