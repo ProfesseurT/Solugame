@@ -7800,6 +7800,29 @@ if (scenario === 'tunnel') {
         const q = { x: c.x, z: c.z, y: 0.03 }; CL.quartier.repousser(car, q);
         log.push([`le car de la ligne 12 qui passe dans le tunnel ne pousse pas le joueur qui est sur la colline au-dessus (${bouge.toFixed(2)} m), il pousse celui qui est sur la route (${Math.hypot(q.x - c.x, q.z - c.z).toFixed(2)} m)`, bouge < 0.01 && Math.hypot(q.x - c.x, q.z - c.z) > 1]);
       }
+      // le vrai car de 12 h 22 : reparti du quai B, il passe sous le joueur debout sur la colline, au-dessus de l'axe, sans
+      // s'arrêter pour lui (autocar.js : ecart)
+      {
+        const Q = CL.quartier;
+        // (le van et le tracteur, laissés plus haut à l'accès arrière de Solumatic, sur le chemin du car, retournent à leur place)
+        for (const g of ['van', 'tracteur']) { const w = CL.vehicule(g), l = J.lieux[g]; if (w && l) w.p.placer(l.x, l.z, l.h); }
+        CL.teleporter(8, -158, Math.PI); J.minutes = 12 * 60 + 10; CL.step(10);
+        let car = null, n = 0;
+        while (n++ < 60 * 60 * 4 && !car) { CL.step(1); car = Q.cars.find(c => c.rot === 12 && c.etat === 'depart') || null; }
+        if (!car) log.push([`le car de 12 h 22 reparti du quai B (${Q.cars.map(c => c.rot + ' ' + c.etat).join(', ')})`, false]);
+        else {
+          const c = TT.pt(60, 0);
+          J.joueur.placer(c.x, c.z, 0, 50); CL.step(5);
+          const p = J.joueur.pos, x0 = p.x, z0 = p.z;
+          let dedans = 0, vmin = 99, obst = 0, bouge = 0;
+          for (n = 0; n < 60 * 120; n++) {
+            CL.step(1); bouge = Math.max(bouge, Math.hypot(p.x - x0, p.z - z0));
+            if (R.sousVoute(car.x, car.z)) { dedans++; vmin = Math.min(vmin, car.v); if (car.obst === p) obst++; } else if (dedans) break;
+          }
+          log.push([`le car de 12 h 22 passe sous le joueur debout sur la colline (${(dedans / 60).toFixed(0)} s sous la voûte, jamais plus lent que ${vmin.toFixed(1)} m/s, le joueur son obstacle ${obst} images) ; le joueur n'a pas bougé (${bouge.toFixed(2)} m, y = ${p.y.toFixed(1)})`, dedans > 60 * 5 && vmin > 2 && !obst && bouge < 0.01 && p.y > 20]);
+        }
+        J.minutes = 11 * 60; CL.step(2);
+      }
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
