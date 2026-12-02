@@ -2242,7 +2242,9 @@ function reperes(dt, ego, cible) {
   // statistiques » (à la table de la caisse) ; elles passent devant les autres
   const libre4 = portesOuvertes.actif && !tel.ouvert && !pc.ouvert && !gestes.actif && !joueur.service;
   const pp = libre4 && presPortable(), po = libre4 && posable(), tc = libre4 && !po && tenable();
-  hud.placer(etqPortable, SUR_BUREAU.x, 1.3, SUR_BUREAU.z, pp);
+  // (posée au-dessus de la chaise, comme « S'asseoir au portable » qu'elle remplace : au-dessus du portable, en bout de bureau,
+  // elle sortait du cadre de la caméra de la pièce sur un écran de téléphone en hauteur)
+  hud.placer(etqPortable, L.bureau.chaise.x, 1.45, L.bureau.chaise.z, pp);
   hud.placer(etqPoser, P4.caisse.x, 1.45, P4.caisse.z, po);
   if (tc) hud.libeller(etqCaisse, portesOuvertes.etape === 'stats' ? PM.etiquettes.stats : PM.etiquettes.caisse);
   hud.placer(etqCaisse, P4.caisse.x, 1.45, P4.caisse.z, tc);
