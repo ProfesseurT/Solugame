@@ -8,10 +8,11 @@
 // quartier.js (Quartier). Le car qu'on conduit : main.js (creerVehicule, genre 'car' ; vehicules.js, TEMPERAMENTS.car ;
 // gestes.js, MONTEES.car).
 import * as THREE from 'three';
-import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer } from './modeles.js';
+import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer, deplacer } from './modeles.js';
 import { Atelier, bloc, barre, roue, roues, eclairage, VITRE } from './engins.js';
 import { angle, borne, lisse, hasard, heureDe, jourSemaine, ferie } from './outils.js';
 import { GARENNE, axeTunnel } from './relief.js';
+import { COUCHES } from './mobilier.js'; // (les poteaux couchés : il s'arrête devant, les double s'il a la place)
 
 /* ---------------------------------------------------------------- le modèle
    Un autocar de ligne de 12 m (2,55 m de large, 3,3 m de haut), deux essieux, à plancher bas : la caisse en coque (le
@@ -254,8 +255,12 @@ let GEOS = null; // (les géométries du corps, partagées par tous les cars : c
 export function modeleCar(ligne = 12) {
   if (!GEOS) {
     const A = autocar();
+    // (les vantaux fermés, au bout du corps : de loin, où les vrais ne sont plus dessinés, la porte reste fermée, sans appel
+    // de dessin de plus ; de près, chaque car arrête sa plage de dessin avant eux, nCorps : voirDePres)
+    const pv = placeVantaux(0, [0, 0, 0, 0]), fermes = A.portes.map((g, i) => deplacer(g.clone(), pv[i * 2], 0, pv[i * 2 + 1]));
+    let nCorps = 0; for (const g of A.geos) nCorps += g.attributes.position.count;
     GEOS = {
-      corps: fusion(A.geos), vitres: fusion(A.vitres), nuit: fusion(A.nuit), portes: A.portes, textes: A.textes,
+      corps: fusion([...A.geos, ...fermes]), nCorps, vitres: fusion(A.vitres), nuit: fusion(A.nuit), portes: A.portes, textes: A.textes,
       feux: Object.fromEntries(Object.entries(A.feux).map(([k, l]) => [k, fusion(l)])), rG: A.roue(1), rD: A.roue(-1),
       volant: fusion([
         teinter(new THREE.TorusGeometry(CAR.volantR, 0.022, 4, 14).rotateX(Math.PI / 2), '#1d1e22'),
@@ -267,7 +272,13 @@ export function modeleCar(ligne = 12) {
   }
   const G = GEOS, groupe = new THREE.Group(), caisse = new THREE.Group();
   groupe.add(caisse); groupe.rotation.order = 'YXZ'; groupe.name = 'car';
-  const corps = new THREE.Mesh(G.corps, MAT); corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
+  // (le corps : ses sommets et ses indices partagés par tous les cars, envoyés une fois ; à chacun sa plage de dessin, avec
+  // ou sans les vantaux fermés du bout)
+  if (!G.corps.boundingSphere) G.corps.computeBoundingSphere();
+  const geoCorps = new THREE.BufferGeometry(); geoCorps.setIndex(G.corps.index);
+  for (const k in G.corps.attributes) geoCorps.setAttribute(k, G.corps.attributes[k]);
+  geoCorps.boundingSphere = G.corps.boundingSphere; geoCorps.setDrawRange(0, G.nCorps);
+  const corps = new THREE.Mesh(geoCorps, MAT); corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
   const vitres = new THREE.Mesh(G.vitres, MAT_VITRE); vitres.renderOrder = 3; caisse.add(vitres);
   // les textes : les noms et les plaques (peints, éclairés comme la caisse), les girouettes et le numéro (des diodes, allumées)
   const tex = textureLigne(ligne), TX = G.textes;
@@ -307,9 +318,10 @@ export function modeleCar(ligne = 12) {
   for (const r of [rouesAr[0], ...rouesAv]) r.castShadow = false; // (sous la caisse : son ombre les couvre ; trois appels de dessin de moins)
   const phares = eclairage({ av: [0.95, 0.705, 6.02], ar: [1.11, 0.85, -6.02], halo: 0.2 }, caisse, groupe);
   const siege = new THREE.Vector3(CAR.siege[0], 0, CAR.siege[1]);
-  // de près : le volant, les vantaux (60 m) ; le nom et les plaques (90 m : plus loin, quelques pixels)
+  // de près : le volant, les vantaux (60 m) ; plus loin, les vantaux fermés du corps (au-delà de 60 m, on voyait
+  // l'ouverture de la porte sans rien dedans) ; le nom et les plaques (90 m : plus loin, quelques pixels)
   let pres = true, loin = false;
-  const voirDePres = (p, l = false) => { if (l !== loin) { loin = l; peints.visible = !l; } if (p === pres) return; pres = p; volant.visible = p; for (const v of vantaux) v.visible = p; };
+  const voirDePres = (p, l = false) => { if (l !== loin) { loin = l; peints.visible = !l; } if (p === pres) return; pres = p; volant.visible = p; for (const v of vantaux) v.visible = p; geoCorps.setDrawRange(0, p ? G.nCorps : Infinity); };
   return {
     groupe, caisse, corps, rouesAr, rouesAv, pivots, essieu, volant, feux, phares, nuit, siege, ouvrir, girouette, voirDePres,
     porte, porteOuverte: 1, ligne, echappement: [0.6, 0.32, -6.05], // (particules.js : le pot, sous l'arrière gauche)
@@ -341,8 +353,9 @@ export function porteDehors(x, z, h, out = { x: 0, z: 0 }) {
    on y cède le passage) }]. Lissé (Catmull-Rom), un point par mètre ; rend X, Z, Y, V (la vitesse permise d'après la
    courbure), VB (la vitesse permise en anticipant : on freine en douceur avant un virage), SENS, CLI (les clignotants : 1
    à gauche, -1 à droite, dans les 35 m avant un virage franc), TT (le temps prévu depuis le départ, en secondes : les
-   horaires), n, L, iQuai, iCede, et morceaux : { nom: [début, fin] } ; point(s, o) : le point du chemin à l'abscisse s
-   (o.x, o.y, o.z, la tangente o.tx, o.tz), continu, sa tangente aussi.
+   horaires), DB (où il peut doubler un véhicule arrêté hors de la départementale : morceau.double, une route à deux voies,
+   loin des virages et des carrefours), n, L, iQuai, iCede, et morceaux : { nom: [début, fin] } ; point(s, o) : le point du
+   chemin à l'abscisse s (o.x, o.y, o.z, la tangente o.tx, o.tz), continu, sa tangente aussi.
    Sans saccades (Teddy, 01/12/2026 : « tu améliores les parcours des bus, moins de saccades. ») : entre deux points, le
    chemin est une courbe (Hermite, les tangentes du point d'avant et d'après), pas un segment ; le cap, pris d'un point
    entier à l'autre, sautait à chaque mètre (dans un virage de 7,5 m, 7,6 degrés d'un coup, trois fois par seconde). Le sol
@@ -431,6 +444,14 @@ export function cheminLigne(morceaux) {
     const zo = m.zone, a = Math.max(0, (parNom[m.nom] || [0])[0] - 80);
     for (let i = a; i < n; i++) if (Math.hypot(X[i] - zo.x, Z[i] - zo.z) < zo.r + 6.2) { zones.push({ i: Math.max(0, i - 1), x: zo.x, z: zo.z, r: zo.r }); break; }
   }
+  // où il peut doubler un véhicule arrêté hors de la départementale (morceau.double : une route à deux voies, la voie d'en
+  // face à gauche) : pas dans un virage (la vitesse permise sous 6 m/s, et 15 m de chaque côté), ni près du bout d'un
+  // morceau (un carrefour, 25 m), du quai, du cédez-le-passage, d'une zone (la placette)
+  const DB = new Uint8Array(n);
+  for (const m of morceaux) { if (!m.double || !parNom[m.nom]) continue; const [a, b] = parNom[m.nom]; for (let i = a + 25; i <= b - 25; i++) DB[i] = 1; }
+  for (let i = 0; i < n; i++) if (V[i] < 6) for (let j = Math.max(0, i - 15); j <= Math.min(n - 1, i + 15); j++) DB[j] = 0;
+  const sans = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) DB[i] = 0; };
+  sans(iQuai - 60, iQuai + 25); sans(iCede - 45, iCede + 15); for (const zo of zones) sans(zo.i - 30, zo.i + 45);
   const Xf = Float32Array.from(X), Zf = Float32Array.from(Z), L = n - 1;
   // le point du chemin en s (Hermite entre deux points ; au-delà des bouts, dans le prolongement)
   const point = (s, o) => {
@@ -449,7 +470,7 @@ export function cheminLigne(morceaux) {
     o.tz = d00 * (Zf[i] - Zf[j]) + d10 * TZ[i] + d11 * TZ[j];
     return o;
   };
-  return { X: Xf, Z: Zf, Y: YS, V, VB, SENS, CLI, TT, n, L, iQuai, iCede, zones, morceaux: parNom, point };
+  return { X: Xf, Z: Zf, Y: YS, V, VB, SENS, CLI, TT, DB, n, L, iQuai, iCede, zones, morceaux: parNom, point };
 }
 
 /* ---------------------------------------------------------------- les horaires
@@ -485,8 +506,12 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    repart, sort de la gare à gauche, file vers l'est jusqu'à la placette, prend la route de la Garenne (derrière Solumatic,
    le tunnel : ses phares allumés, de jour aussi), cède le passage avant la départementale (aux voitures des deux voies,
    aux cyclistes, au joueur), tourne à gauche dans la voie z = 11,7 et disparaît au bout est (x = 455, plus loin que le
-   tour des voitures de la départementale, vehicules.js : BOUT_D). Il s'arrête derrière ce qui lui barre la route et klaxonne ; il double un cycliste (ou ce qui est arrêté)
-   quand la voie d'en face est libre ; clignotants, feux stop, feux de détresse après un choc ; ses phares et ses lampes
+   tour des voitures de la départementale, vehicules.js : BOUT_D). Il s'arrête derrière ce qui lui barre la route (un poteau
+   couché aussi : mobilier.js, COUCHES) et klaxonne (de nouveau toutes les 15 s) ; il double un cycliste (ou ce qui est
+   arrêté) quand la voie d'en face est libre ; hors de la départementale aussi (sur la route du château, dans la rue, sur la
+   route de la Garenne : DB), ce qui est arrêté, un véhicule laissé là, un poteau couché ; un véhicule laissé pour de bon dans
+   la placette ne l'empêche plus d'y entrer (occupee) ; il ne s'en va hors de la vue qu'en dernier recours, coincé une minute
+   sans pouvoir doubler ; clignotants, feux stop, feux de détresse après un choc ; ses phares et ses lampes
    la nuit. Son conducteur (de près) : les mains au volant qui tourne avec les virages, la tête qui regarde la route, à
    droite et à gauche au stop, la porte au quai. Emprunté (main.js : prendreCar), il disparaît ; un autre reprend la ligne,
    au loin, vingt secondes plus tard au plus tôt.
@@ -497,6 +522,7 @@ export const heureCar = m => { const h = heureDe(m); return Math.floor(h / 60) +
    changeait jusqu'à 11 rad/s d'une image à l'autre, 0,01 maintenant ; le plus fort freinage, 79 m/s² (l'arrêt d'un coup au
    quai), 0,9. Il roule à chaque image (quartier.js : maj), de loin aussi. */
 const V1 = new THREE.Vector3(), PT = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
+const GAUCHE = new Float32Array(2 * 140); // (la voie de gauche, le long de son chemin : enFace)
 // sous la voûte du tunnel de la Garenne, ou sur la route à moins de 40 m de sa tête ouest, de 25 m de sa tête sud (pas
 // sur la départementale ; relief.js) : les phares s'allument, de jour aussi
 function presTunnel(x, z) {
@@ -515,7 +541,7 @@ export class LigneCar {
     this.corps = null; this.rigide = true; // (les chocs entre véhicules, chocs.js : très lourd, il suit son chemin ; vehicules.js, heurter, le lui laisse)
     this.etat = 'absent'; this.rot = null; this.H = null; this.rotFaite = -1; this.tQuai = 0; this.arret = 0; this.klaxon = false; this.detresse = 0; this.cri = null; this.conducteur = null;
     this.dec = 0; this.decBut = 0; this.dep = 0; this.tDep = 0; this.passe = null; this.obst = null; this.suivi = 0; this.cedeFait = false; this.tCede = 0; this.zoneAttente = false;
-    this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0;
+    this.ouv = 0; this.genou = 0; this.fermer = false; this.tCli = 0; this.tDepart = 0; this.braq = 0; this.coince = 0; this.attente = 0; this.tKlax = 0;
     // (sans saccades : le décalage de côté et sa vitesse, le but lissé ; la caisse sur ses ressorts, tangage et roulis et
     // leur vitesse ; le cap de l'image d'avant ; arrêté derrière quelque chose, il attend qu'il y ait de la place pour
     // repartir ; les roues avant voulues)
@@ -608,13 +634,58 @@ export class LigneCar {
     }
     return libre;
   }
-  // la voie d'en face est-elle libre, devant lui, sur portee mètres (sur la départementale : les voitures qui viennent en
-  // face, ce qui est dans la voie d'en face) ?
+  // les poteaux couchés (mobilier.js : COUCHES) sur son chemin, à 90 m : le premier de leurs points (tous les 60 cm) à moins
+  // de sa demi-largeur, plus la leur, plus 20 cm, du chemin ; son avant s'arrête à 2,5 m
+  ecartCouches(libre) {
+    if (!COUCHES.length) return libre;
+    const C = this.C, i0 = Math.floor(this.s) + 1, i1 = Math.min(C.n - 1, i0 + 90), ox = this.az * this.dec, oz = -this.ax * this.dec;
+    for (let k = 0; k < COUCHES.length; k++) {
+      const o = COUCHES[k];
+      if ((o.x - this.x) ** 2 + (o.z - this.z) ** 2 > 10816) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 0.6)), lim = (CAR.W / 2 + o.r + 0.2) ** 2;
+      for (let q = 0; q <= n; q++) {
+        const px = o.x0 + (o.x1 - o.x0) * q / n, pz = o.z0 + (o.z1 - o.z0) * q / n;
+        for (let j = i0; j <= i1; j++) { const dx = px - C.X[j] - ox, dz = pz - C.Z[j] - oz; if (dx * dx + dz * dz < lim) { const lo = j - this.s - 8.5; if (lo < libre) { libre = lo; this.obst = o; } break; } }
+      }
+    }
+    return libre;
+  }
+  // la voie d'en face est-elle libre, devant lui, sur portee mètres ? Sur la départementale : les voitures qui viennent en
+  // face, ce qui est dans la voie d'en face. Ailleurs (Teddy, JOURNAL lot 43, « Reste » : un véhicule laissé sur son chemin
+  // le retenait jusqu'à ce qu'il s'en aille hors de la vue), le long de son chemin, la voie de gauche (à 3,3 m) : ni voiture
+  // du château, ni l'autre car, ni véhicule du joueur, ni cycliste, ni poteau couché ; une voiture du château qui
+  // descendrait plus tard s'arrête devant lui (village.js), le temps qu'il finisse
   enFace(c, portee) {
     const sens = this.sens;
-    for (const v of c.voitures) { const dx = (v.x - this.x) * sens; if (v.sens !== sens && dx > -12 && dx < portee) return false; }
-    const zA = this.C.Z[Math.floor(this.s)] + (sens > 0 ? -3.4 : 3.4);
-    for (const o of c.obstacles) { if (!o || o === this || o.x === undefined) continue; const dx = (o.x - this.x) * sens; if (Math.abs(o.z - zA) < 2.4 && dx > -8 && dx < 45) return false; }
+    if (sens) {
+      for (const v of c.voitures) { const dx = (v.x - this.x) * sens; if (v.sens !== sens && dx > -12 && dx < portee) return false; }
+      const zA = this.C.Z[Math.floor(this.s)] + (sens > 0 ? -3.4 : 3.4);
+      for (const o of c.obstacles) { if (!o || o === this || o.x === undefined) continue; const dx = (o.x - this.x) * sens; if (Math.abs(o.z - zA) < 2.4 && dx > -8 && dx < 45) return false; }
+      for (const o of COUCHES) {
+        // (le morceau du poteau dans la voie d'en face : à moins de la demi-largeur du car, plus la sienne, de son axe)
+        const lim = CAR.W / 2 + o.r + 0.2, za = o.z0 - zA, zb = o.z1 - zA;
+        if ((za > lim && zb > lim) || (za < -lim && zb < -lim)) continue;
+        let ta = 0, tb = 1;
+        if (Math.abs(zb - za) > 1e-6) { let t0 = (-lim - za) / (zb - za), t1 = (lim - za) / (zb - za); if (t0 > t1) { const e = t0; t0 = t1; t1 = e; } ta = Math.max(0, t0); tb = Math.min(1, t1); if (ta > tb) continue; }
+        const a = (o.x0 + (o.x1 - o.x0) * ta - this.x) * sens, b = (o.x0 + (o.x1 - o.x0) * tb - this.x) * sens;
+        if (Math.max(a, b) > -8 && Math.min(a, b) < 45) return false;
+      }
+      return true;
+    }
+    const C = this.C, i0 = Math.max(0, Math.floor(this.s) - 8), i1 = Math.min(C.n - 2, Math.floor(this.s) + portee), G = GAUCHE;
+    // (les points de la voie de gauche, tous les 2 m)
+    let n = 0;
+    for (let j = i0; j <= i1; j += 2) { const a = Math.max(0, j - 1), b = j + 1, l = Math.hypot(C.X[b] - C.X[a], C.Z[b] - C.Z[a]) || 1; G[n * 2] = C.X[j] + (C.Z[b] - C.Z[a]) / l * 3.3; G[n * 2 + 1] = C.Z[j] - (C.X[b] - C.X[a]) / l * 3.3; if (++n >= G.length / 2) break; }
+    const R2 = (portee + 12) ** 2;
+    for (const Lst of [c.voitures, c.autres, c.cars, c.obstacles]) for (const o of Lst) {
+      if (!o || o === this || o.x === undefined || o.x > 1e5 || (o.x - this.x) ** 2 + (o.z - this.z) ** 2 > R2) continue;
+      const r = (o.demiCar ? 6.5 : 2.8) ** 2;
+      for (let k = 0; k < n; k++) if ((o.x - G[k * 2]) ** 2 + (o.z - G[k * 2 + 1]) ** 2 < r) return false;
+    }
+    for (const o of COUCHES) {
+      const m = Math.max(1, Math.ceil(Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 0.6)), r = (CAR.W / 2 + o.r + 0.3) ** 2;
+      for (let q = 0; q <= m; q++) { const px = o.x0 + (o.x1 - o.x0) * q / m, pz = o.z0 + (o.z1 - o.z0) * q / m; for (let k = 0; k < n; k++) if ((px - G[k * 2]) ** 2 + (pz - G[k * 2 + 1]) ** 2 < r) return false; }
+    }
     return true;
   }
   // au bas de la route du château : peut-il tourner à gauche dans la départementale ? (les voitures des deux voies, les
@@ -674,7 +745,7 @@ export class LigneCar {
     // (engagé sur la départementale après le cédez-le-passage, il dégage le carrefour : les voitures qui vont vers l'ouest
     // s'arrêtent pour lui (vehicules.js), il ne s'arrête pas en travers de leur voie)
     this.engage = this.cedeFait && this.s > C.iCede - 1 && this.s < C.iCede + 24;
-    let libre = this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9, c))));
+    let libre = this.ecartCouches(this.ecart(c.cars, this.ecart(c.voitures, this.ecart(c.autres, this.ecart(c.obstacles, 1e9, c)))));
     let but = C.L;
     if (this.etat === 'route') but = C.iQuai;
     else if (this.etat === 'quai') {
@@ -708,7 +779,8 @@ export class LigneCar {
     // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
     let cri = false;
     const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2) || this.zoneAttente;
-    if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && !this.klaxon) { this.klaxon = true; cri = true; } } else { this.arret = 0; this.klaxon = false; if (this.v > 1) this.coince = 0; }
+    // (retenu longtemps, sans pouvoir doubler : il klaxonne de nouveau toutes les 15 s)
+    if (this.v < 0.3 && libre < 9 && !aSonArret) { this.arret += dt; this.coince += dt; if (this.arret > 1.5 && (!this.klaxon || this.arret > this.tKlax + 15)) { this.klaxon = true; this.tKlax = this.arret; cri = true; } } else { this.arret = 0; this.klaxon = false; this.tKlax = 0; if (this.v > 1) this.coince = 0; }
     if (this.zoneAttente && this.v < 0.3) this.coince += dt; // (un véhicule laissé là pour de bon : il finit par s'en aller, hors de la vue)
     // les roues tournent et braquent (poser : braqVoulu) ; le volant, les mains du conducteur
     this.braq += (this.braqVoulu - this.braq) * Math.min(1, dt * 6);
@@ -767,11 +839,14 @@ export class LigneCar {
     if (this.v < 1e-4 || (libreO < -1 && this.v > 0)) { this.v = 0; if (this.a < 0 || libreO < -1) this.a = 0; }
     if (this.v < 0.02 && Math.min(libreO - 0.9 * this.uO, libreB) < 1.05) this.retenu = true;
   }
-  // un véhicule du joueur (un de ses deux cercles) dans la zone Zo
+  // un véhicule du joueur (un de ses deux cercles) dans la zone Zo, qui y manœuvre : le joueur au volant, ou tout près à pied,
+  // ou il roule encore (laissé là pour de bon, arrêté, le joueur loin : le car entre, et s'arrête derrière lui ou le double,
+  // comme ailleurs ; ecart)
   occupee(Zo, c) {
     for (const o of c.obstacles) {
       const V = o && o.veh;
       if (!V || V === o || !V.d || !V.d.off || V.genre === 'velo') continue;
+      if (o !== c.conduit && Math.abs(V.v || 0) < 0.3 && !(c.pied && Math.abs(c.pied.x - o.x) < 15 && Math.abs(c.pied.z - o.z) < 15)) continue;
       const sx = Math.sin(V.h), cz = Math.cos(V.h);
       for (let q = 0; q < 2; q++) if (Math.hypot(o.x + sx * V.d.off[q] - Zo.x, o.z + cz * V.d.off[q] - Zo.z) < Zo.r + V.d.r) return true;
     }
@@ -806,26 +881,46 @@ export class LigneCar {
       const ex = o.x - this.x, ez = o.z - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
       if (lo > 0 && lo < 40 && Math.abs(la) < 2.1) l = Math.min(l, lo - (o.veh || o.zVoie !== undefined || o.demiCar ? 10 : 7.8));
     }
+    // (les poteaux couchés, sauf celui qu'il double)
+    for (let k = 0; k < COUCHES.length; k++) {
+      const o = COUCHES[k];
+      if (o === this.passe) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 0.6));
+      for (let q = 0; q <= n; q++) {
+        const ex = o.x0 + (o.x1 - o.x0) * q / n - this.x, ez = o.z0 + (o.z1 - o.z0) * q / n - this.z, lo = ex * this.ax + ez * this.az, la = ex * this.az - ez * this.ax;
+        if (lo > 0 && lo < 40 && Math.abs(la) < CAR.W / 2 + o.r + 0.2) l = Math.min(l, lo - 8.5);
+      }
+    }
     return l;
   }
+  // de combien son milieu a dépassé ce qu'il double, le long de son cap (un poteau couché : son bout le plus loin ; 13 m,
+  // c'est l'avant 3,5 m au-delà)
+  depasse(P) {
+    if (!P) return 99;
+    if (P.couche) return Math.min((this.x - P.x0) * this.ax + (this.z - P.z0) * this.az, (this.x - P.x1) * this.ax + (this.z - P.z1) * this.az) - P.r + 3.5;
+    return (this.x - P.x) * this.ax + (this.z - P.z) * this.az;
+  }
   doubler(dt, c, libre) {
-    const sens = this.sens, o = this.obst;
-    if (!sens) { if (this.dep) { this.dep = 3; } } // (hors de la départementale : on revient dans sa voie)
-    const assez = () => { const j = Math.min(this.C.n - 1, Math.floor(this.s) + 90); return this.C.SENS[j] === sens; };
-    if (this.dep === 0 && sens && o && libre < 18 && assez()) {
+    const sens = this.sens, o = this.obst, C = this.C, i = Math.min(C.n - 1, Math.floor(this.s)), db = sens || C.DB[i];
+    if (!db) { if (this.dep && this.dep < 3) { this.dep = 3; } } // (ni sur la départementale, ni là où il peut doubler : on revient dans sa voie)
+    // (de quoi finir : sur la départementale, encore elle 90 m plus loin ; ailleurs, 50 m où il peut doubler)
+    const assez = () => { if (sens) { const j = Math.min(C.n - 1, i + 90); return C.SENS[j] === sens; } for (let j = i; j <= Math.min(C.n - 1, i + 50); j += 5) if (!C.DB[j]) return false; return true; };
+    if (this.dep === 0 && db && o && libre < 18 && assez()) {
       const arrete = o.velo ? false : (Math.abs(o.v || (o.veh && o.veh.v) || 0) < 0.3);
       this.suivi += dt;
-      if ((o.velo && this.suivi > 1.2) || (arrete && this.arret > 3 && this.place(o, c))) {
+      // (hors de la départementale, seulement ce qui est arrêté : un véhicule laissé là, un poteau couché ; un cycliste, il le
+      // suit)
+      if ((o.velo && sens && this.suivi > 1.2) || (arrete && this.arret > 3 && this.place(o, c))) {
         // (240 m libres en face, aussi pour un véhicule arrêté : parti à l'arrêt derrière lui, le car met une dizaine de
         // secondes à le doubler, et une voiture qui arrive à 11 m/s en fait 120 ; avec 120 m, elle s'arrêtait nez à nez avec
         // lui en pleine manœuvre et chacun attendait l'autre, relevé le 01/12/2026 sous la charge des bancs)
-        if (this.enFace(c, 240)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : 3.4; }
+        if (this.enFace(c, 240)) { this.dep = 1; this.tDep = 0; this.passe = o; this.decBut = o.velo ? 2.2 : sens ? 3.4 : 3.3; }
       }
     } else if (this.dep === 0) this.suivi = Math.max(0, this.suivi - dt);
     if (this.dep) this.tDep += dt;
     if (this.dep === 1 && this.tDep > 1.2) this.dep = 2;
     if (this.dep === 2) {
-      const P = this.passe, av = P ? (this.x - P.x) * sens : 99;
+      const P = this.passe, av = this.depasse(P);
       // quelqu'un arrive en face : encore derrière (son avant pas encore à sa hauteur), on se rabat derrière ; engagé, on
       // finit (celui d'en face s'arrête pour lui : vehicules.js ; s'en retourner, c'était rentrer dans ce qu'on double)
       if (!this.enFace(c, 150) && av < -10) { this.dep = 3; this.tDep = 0; this.suivi = -5; } // (150 m : le temps de se rabattre avant qu'elle n'arrive)

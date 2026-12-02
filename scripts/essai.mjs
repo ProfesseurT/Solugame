@@ -8316,7 +8316,16 @@ if (scenario === 'carfluide') {
     const m0 = J.minutes, T = TF.suivre(c, 60 * 600);
     delete c.update; TF.cout = tU / Math.max(1, nU);
     CL.photo();
-    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L, tQuai: C.TT[C.iQuai], tL: C.TT[C.L], tt: Object.fromEntries(Object.entries(C.morceaux).map(([k, [a, b]]) => [k, C.TT[b] - C.TT[Math.max(0, a - 1)]])) }, rot: c.rot, pourquoi: c.pourquoi, m0, H: c.H, evts: TF.evts, fin: J.minutes, cout: TF.cout };
+    // (au virage de l'embranchement, vers la rue des Varennes : le tour de sa caisse, image par image, à moins de 18 m du
+    // noeud, sur la chaussée dessinée ; quartier.js : surJonction. JOURNAL, lot 43, « Reste » : il coupait l'herbe du coin)
+    const sur = Q.surJonction, Jn = CL.jeu.lieux.quartier.J, E = c.m.dims.emprise[0]; let horsV = 0, vusV = 0;
+    for (const r of T) {
+      const x = r[3], z = r[5], h = r[6], sh = Math.sin(h), ch = Math.cos(h);
+      if (Math.hypot(x - Jn.x, z - Jn.z) > 26) continue;
+      vusV++;
+      for (let lz = E[2]; lz <= E[3] + 0.01; lz += 0.5) for (const lx of [E[0], E[1]]) { const px = x + lx * ch + lz * sh, pz = z - lx * sh + lz * ch; if (Math.hypot(px - Jn.x, pz - Jn.z) < 18 && !sur(px, pz)) horsV++; }
+    }
+    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L, tQuai: C.TT[C.iQuai], tL: C.TT[C.L], tt: Object.fromEntries(Object.entries(C.morceaux).map(([k, [a, b]]) => [k, C.TT[b] - C.TT[Math.max(0, a - 1)]])) }, rot: c.rot, pourquoi: c.pourquoi, m0, H: c.H, evts: TF.evts, fin: J.minutes, cout: TF.cout, horsV, vusV };
   });
   const tout = analyser(boucle.T, boucle.C, `la boucle de ${boucle.rot % 24} h 22 (fin : ${boucle.pourquoi})`);
   ok(boucle.T.length > 60 * 60 && boucle.pourquoi === 'au bout', `le car fait toute sa boucle, jusqu'au bout est (${boucle.T.length} images, ${boucle.pourquoi})`);
@@ -8346,6 +8355,7 @@ if (scenario === 'carfluide') {
     }
     ok(pire < 0.3, `dans la gare, la caisse ne monte pas sur l'îlot planté (${pire.toFixed(2)} m au plus profond${ou ? ', en ' + ou : ''})`); }
   ok(tout.dv < 1.5, `le volant tourne sans à-coup (sa vitesse change d'au plus ${tout.dv.toFixed(2)} rad/s d'une image à l'autre)`);
+  ok(boucle.vusV > 100 && boucle.horsV === 0, `au virage de la route du château vers la rue des Varennes, sa caisse reste sur la chaussée (${boucle.horsV} points du tour de la caisse dans l'herbe, sur ${boucle.vusV} images)`);
   // 2. le van du domaine laissé dans sa voie sur la départementale (x = 250, vers l'ouest), le joueur loin : le car de la
   // rotation suivante freine en douceur, s'arrête derrière, attend, le double quand la voie d'en face est libre, se rabat
   const double = await ev(() => {
@@ -8374,7 +8384,8 @@ if (scenario === 'carfluide') {
   // 3. captures : le virage de la montée, le virage dans la rue des Varennes, la sortie de la gare (quatre images de suite,
   // d'une même place)
   await ev(() => { CL.remonter('van'); CL.teleporter(-99, -50, 0); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(10); });
-  for (const [nom, s0, pas, cam] of [['montee', 610, 8, [-150, 20, 24, -174, 0, 2]], ['rue', 736, 8, [-148, 20, -96, -168, 0, -116]], ['gare', 876, 8, [-102, 22, -112, -122, 0, -133]]]) {
+  // (et le virage de l'embranchement vu de dessus : le car sur l'enrobé, de la route du château au raccord)
+  for (const [nom, s0, pas, cam] of [['montee', 610, 8, [-150, 20, 24, -174, 0, 2]], ['rue', 736, 8, [-148, 20, -96, -168, 0, -116]], ['dessus', 736, 6, [-167.5, 46, -116.5, -167.5, 0, -116.51]], ['gare', 876, 8, [-102, 22, -112, -122, 0, -133]]]) {
     for (let k = 0; k < 4; k++) {
       const pret = await ev((s, cam) => {
         const c = CL.quartier.cars[0];
@@ -8385,6 +8396,62 @@ if (scenario === 'carfluide') {
       if (pret) await capture(`carfluide-${nom}-${k + 1}`);
     }
   }
+  // 2 bis. le van laissé pour de bon dans la rue des Varennes, sur le chemin du car (après la gare, vers l'est), le joueur
+  // loin : le car s'arrête derrière, klaxonne, le double par la voie d'en face (hors de la départementale : JOURNAL, lot 43,
+  // « Reste » : il restait derrière jusqu'à s'en aller hors de la vue), se rabat ; jamais dessus ; il ne disparaît pas
+  await ev(() => {
+    const J = CL.jeu, Q = CL.quartier, c = Q.cars[0], C = c.C, [a, b] = C.morceaux.rueEst;
+    let sV = a; while (sV < b && !C.DB[sV]) sV++; sV += 22; // (au début de là où il peut doubler : il a de quoi finir)
+    const hV = Math.atan2(C.X[sV + 2] - C.X[sV - 2], C.Z[sV + 2] - C.Z[sV - 2]);
+    CL.remonter('van'); CL.teleporter(C.X[sV], C.Z[sV], hV); CL.step(30); CL.agir(); CL.finirGeste(); CL.step(10);
+    CL.teleporter(-99, -55, 0); CL.step(10);
+    const van = CL.vehicule('van'), A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
+    if (c.etat !== 'absent') c.absent(); // (encore sur la rotation d'avant)
+    J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
+    let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
+    // (le car, parti du quai, 70 m avant le van)
+    c.etat = 'depart'; c.s = sV - 70; c.v = 6; c.a = 0; c.dep = 0; c.dec = c.decV = c.decF = 0; c.cedeFait = false; c.tDepart = 10; c.retenu = false; c.coince = 0; c.m.girouette(1); c.poser();
+    const E = van.m.dims.emprise[0], vh = van.p.h, vc = Math.cos(vh), vs = Math.sin(vh);
+    const R = TF.R = { c, van, A0, T: [], pres: 9, arrets: 0, enMarche: false, vuDep: false, cris: 0, alors: false, coins: [[E[0], E[2]], [E[1], E[2]], [E[0], E[3]], [E[1], E[3]], [E[0], 0], [E[1], 0]].map(([x, z]) => [van.p.pos.x + x * vc + z * vs, van.p.pos.z - x * vs + z * vc]) };
+    const u0 = c.update; c.update = function (...x) { const r = u0.apply(this, x); if (r) R.cris++; return r; };
+    R.fin = k => {
+      for (const [x, z] of R.coins) { const ex = x - k.x, ez = z - k.z, lo = ex * k.ax + ez * k.az, la = ex * k.az - ez * k.ax; if (Math.abs(lo) < 6.05) R.pres = Math.min(R.pres, Math.abs(la) - 1.275); }
+      if (k.v > 1.5) R.enMarche = true; if (R.enMarche && k.v < 0.15) { R.enMarche = false; R.arrets++; }
+      if (k.dep === 2) R.vuDep = true;
+      const av = (k.x - R.van.p.pos.x) * k.ax + (k.z - R.van.p.pos.z) * k.az;
+      if (k.dep === 2 && !R.alors && Math.abs(av) < 2) { R.alors = true; return true; } // (à sa hauteur : la capture)
+      return R.vuDep && k.dep === 0 && av > 25;
+    };
+    R.T.push(...TF.suivre(c, 60 * 150, R.fin));
+    // (vu de sa droite, d'un peu haut : le van, puis le car qui le double)
+    CL.photo(c.x - c.az * 13 - c.ax * 6, c.y + 8, c.z + c.ax * 13 - c.az * 6, c.x + c.ax * 2, c.y + 0.5, c.z + c.az * 2);
+  });
+  await capture('carfluide-double-rue');
+  const rue = await ev(() => {
+    const R = TF.R, c = R.c;
+    // (la suite, à part : pendant la capture, le jeu a tourné tout seul, les deux traces ne se suivent pas)
+    const T2 = c.etat !== 'absent' && !(R.vuDep && c.dep === 0) ? TF.suivre(c, 60 * 150, R.fin) : [];
+    delete c.update;
+    return { T: R.T, T2, C: { morceaux: c.C.morceaux, iQuai: c.C.iQuai, iCede: c.C.iCede, L: c.C.L }, pres: R.pres, arrets: R.arrets, vuDep: R.vuDep, cris: R.cris, absent: c.etat === 'absent', pourquoi: c.pourquoi, passe: (c.x - R.van.p.pos.x) * c.ax + (c.z - R.van.p.pos.z) * c.az, A0: R.A0 };
+  });
+  const tr2 = analyser(rue.T, rue.C, `le car de ${rue.A0 % 24} h 22 derrière le van laissé dans la rue des Varennes (jusqu'à sa hauteur)`);
+  if (rue.T2.length > 4) { const t3 = analyser(rue.T2, rue.C, '(la suite : il le double, se rabat)'); tr2.dw = Math.max(tr2.dw, t3.dw); tr2.j = Math.max(tr2.j, t3.j); }
+  ok(rue.vuDep && rue.passe > 20 && !rue.absent, `hors de la départementale aussi, il double le van laissé dans la rue et se rabat (${rue.vuDep}, ${rue.passe.toFixed(0)} m plus loin) ; il ne disparaît pas (${rue.absent ? rue.pourquoi : 'non'})`);
+  ok(rue.arrets <= 1 && rue.cris >= 1 && rue.pres > 0.4 && tr2.dw < 0.06 && tr2.j < 4.5, `il s'arrête derrière lui (${rue.arrets}), klaxonne (${rue.cris}), le double à ${rue.pres.toFixed(2)} m au plus près, sans à-coup (${tr2.dw.toFixed(3)} rad/s, secousse ${tr2.j.toFixed(1)} m/s³)`);
+  // 2 ter. la porte vue de loin (JOURNAL, lot 43, « Reste » : au-delà de 60 m, l'ouverture de la porte se voyait sans les
+  // vantaux) : de loin, le corps se dessine avec ses vantaux fermés (sa plage de dessin jusqu'au bout), de près sans eux (les
+  // vrais vantaux, qui s'ouvrent) ; pas d'appel de dessin de plus
+  const portes = await ev(() => {
+    const c = CL.quartier.cars.find(k => k.etat !== 'absent');
+    if (!c) return null;
+    const g = c.m.corps.geometry, n = g.index.count, fx = Math.sin(c.h), fz = Math.cos(c.h);
+    // (du côté de la porte : la droite du car)
+    const voir = (d, y = 2.5) => { CL.photo(c.x - fz * d, c.y + y, c.z + fx * d, c.x, c.y + 1.4, c.z); CL.step(1); return { count: g.drawRange.count, appels: CL.renderer.info.render.calls }; };
+    const loin = voir(75), pres = voir(30), loin2 = voir(68, 14); // (la dernière, d'un peu haut : la capture)
+    return { n, loin: loin.count === Infinity ? 'tout' : loin.count, pres: pres.count, loin2: loin2.count === Infinity ? 'tout' : loin2.count }; // (Infinity ne passe pas la page)
+  });
+  ok(portes && portes.loin === 'tout' && portes.pres < portes.n && portes.loin2 === 'tout', `de loin (75 m), la porte du car fermée (le corps dessiné avec ses vantaux fermés : ${portes ? portes.loin : '?'} indices) ; de près (30 m), sans eux (${portes ? portes.pres : '?'} sur ${portes ? portes.n : '?'}) : les vrais vantaux`);
+  await capture('carfluide-porte-loin');
   await ev(() => CL.photo());
 }
 
