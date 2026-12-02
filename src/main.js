@@ -186,7 +186,7 @@ const VEHICULES = [], VEH_CARTE = [], OBSTACLES = [null], LOINS = []; // (LOINS 
 function creerVehicule(genre, modele, lieu, poste, Physique = Tracteur) {
   scene.add(modele.groupe); LOINS.push(modele.groupe);
   const p = new Physique(modele, genre);
-  p.placer(lieu.x, lieu.z, lieu.h);
+  p.placer(lieu.x, lieu.z, lieu.h, lieu.y); // (lieu.y : une voiture garée sur la colline, au-dessus du tunnel de la Garenne)
   p.pos.veh = p;
   const v = { genre, m: modele, p, poste };
   VEHICULES.push(v); OBSTACLES.push(p.pos);
@@ -412,7 +412,7 @@ function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
   let b;
   if (tournee) b = col.boiteO(x, z, 1.75, 3.9, h);
   else { const t = Math.abs(Math.sin(h)) > 0.5; b = col.boiteC(x, z, t ? 3.9 : 1.75, t ? 1.75 : 3.9); }
-  b.haut = false;
+  b.haut = false; col.etager(b, y); // (sur la colline, au-dessus du tunnel de la Garenne : à son étage seulement)
   const g = { m, x, z, h, y, boite: b, genre: 'voiture' };
   GAREES.push(g);
   return g;
@@ -1533,7 +1533,7 @@ function prendreGaree(g) {
   const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
   finir(m.groupe);
   g.src.prise(g);
-  const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique)
+  const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h, y: g.y }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique ; y : à son étage)
   v.prise = { couleur, nom };
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
@@ -1549,8 +1549,8 @@ function prendreGaree(g) {
    qu'on conduit (ou le dernier conduit). Le camion reste tel quel. */
 const PRISES_MAX = 6, VUE = new THREE.Vector3();
 let tLaisser = 0;
-function surRoute(x, z) {
-  if (Math.abs(z - 10) < 7.5 || relief.chaussee(x, z) || natureSol(x, z) === 'paves') return true;
+function surRoute(x, z, y) {
+  if (Math.abs(z - 10) < 7.5 || relief.chaussee(x, z, y) || natureSol(x, z) === 'paves') return true;
   if ((x > -93 && x < -87 && z > -36 && z < 8) || (Math.abs(x + 55) < 3 && z > 8 && z < 140)) return true; // (l'allée du domaine, le chemin des Grands Champs)
   const Q = L.quartier.Q, G = Q.gare;
   return (x > Q.xa - 26 && x < Q.xb && Math.abs(z - Q.rz) < Q.demi + 1) || Math.hypot(x - Q.placette.x, z - Q.placette.z) < Q.placette.r + 1 || (x > G.x0 && x < G.x1 && z > G.bord && z < Q.rz);
@@ -1565,7 +1565,7 @@ function laisserVoitures(dt) {
     if (!v.prise || v.genre !== 'voiture') continue;
     n++;
     const x = v.p.pos.x, z = v.p.pos.z;
-    if (v === veh || surRoute(x, z)) continue;
+    if (v === veh || surRoute(x, z, v.p.pos.y)) continue; // (y : sur la colline, au-dessus du tunnel de la Garenne, pas sur sa route)
     const d = Math.hypot(x - ego.x, z - ego.z), dc = Math.hypot(x - cp.x, z - cp.z), vu = dc < 8 || ((x - cp.x) * VUE.x + (z - cp.z) * VUE.z) / dc > 0.45;
     if (d > 120 || (d > 50 && !vu)) { laisser(v); return; } // (une par seconde)
     if (d > dLoin) { dLoin = d; loin = v; }
@@ -1574,7 +1574,7 @@ function laisserVoitures(dt) {
 }
 function laisser(v) {
   const p = v.p;
-  finir(voitureGaree(p.pos.x, p.pos.z, p.h, v.prise.couleur, relief.sol(p.pos.x, p.pos.z), v.prise.nom, true).m); // (indexée, compactée : comme celles du démarrage)
+  finir(voitureGaree(p.pos.x, p.pos.z, p.h, v.prise.couleur, relief.sol(p.pos.x, p.pos.z, p.pos.y), v.prise.nom, true).m); // (indexée, compactée : comme celles du démarrage ; à son étage, au-dessus du tunnel de la Garenne)
   retirerVehicule(v);
 }
 // un véhicule du joueur retiré du monde (une voiture laissée : laisser) : de toutes les listes qui le portent
@@ -1728,7 +1728,7 @@ function horsDesVehicules(p, r) {
   chocs.repousser(p, r); // (une voiture lâchée par un choc, qui glisse : chocs.js)
   for (let i = 0; i < VEHICULES.length; i++) {
     const e = VEHICULES[i].p, lim = 2.4 + e.d.r + r;
-    if (Math.abs(p.x - e.pos.x) > lim || Math.abs(p.z - e.pos.z) > lim) continue;
+    if (Math.abs(p.x - e.pos.x) > lim || Math.abs(p.z - e.pos.z) > lim || relief.autreEtage(p.x, p.z, p.y, e.pos.y)) continue; // (l'un sur la colline, l'autre dans le tunnel de la Garenne, dessous)
     const ax = Math.sin(e.h), az = Math.cos(e.h);
     for (const off of e.d.off) {
       const cx = e.pos.x + ax * off, cz = e.pos.z + az * off;
@@ -1933,7 +1933,7 @@ function marcher(dtm) {
   velos.pousser(joueur.pos, joueur.r); // (on ne traverse pas un vélo)
   // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle)
   const pp = Math.floor(joueur.anim.ph * 2);
-  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col), joueur.v); }
+  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y), joueur.v); }
 }
 
 // La vie du bourg : les passants (ils s'écartent du véhicule qui arrive), les clients (ils se tournent vers vous et font

@@ -541,7 +541,7 @@ export class Gestes {
       const j = this.j, g = j.m.groupe;
       this.c.scene.add(g);
       versMonde(v, D.corps, this.cible);
-      j.pos.set(this.cible.x, 0, this.cible.z); this.c.col.resoudre(j.pos, j.r);
+      j.pos.set(this.cible.x, v.p.pos.y, this.cible.z); this.c.col.resoudre(j.pos, j.r, false, j.pos.y); // (à l'étage du véhicule : relief.js, sol)
       j.h = j.hv = v.p.h + D.cap; j.v = 0;
       j.assis = false; j.transition = null; j.baisse = undefined; j.poste = null; j.appuis = null;
       j.sync(0, 0);

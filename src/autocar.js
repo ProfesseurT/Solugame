@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer } from './modeles.js';
 import { Atelier, bloc, barre, roue, roues, eclairage, VITRE } from './engins.js';
 import { angle, borne, lisse, hasard, heureDe, jourSemaine, ferie } from './outils.js';
-import { GARENNE, axeTunnel } from './relief.js';
+import { GARENNE, axeTunnel, autreEtage } from './relief.js';
 
 /* ---------------------------------------------------------------- le modèle
    Un autocar de ligne de 12 m (2,55 m de large, 3,3 m de haut), deux essieux, à plancher bas : la caisse en coque (le
@@ -584,7 +584,7 @@ export class LigneCar {
       const o = liste[k];
       if (!o || o === this || o.x === undefined || o.x > 1e5 || (this.engage && o.zVoie !== undefined && o.sens < 0)) continue;
       const ex = o.x - this.x, ez = o.z - this.z;
-      if (ex * ex + ez * ez > 8464 || ex * this.ax + ez * this.az < -2) continue;
+      if (ex * ex + ez * ez > 8464 || ex * this.ax + ez * this.az < -2 || autreEtage(o.x, o.z, o.y, this.y)) continue; // (o.y : sur la colline, au-dessus du tunnel de la Garenne, il ne le gêne pas)
       // (le point du chemin le plus proche, de mètre en mètre ; à moins de 2,1 m, ou, un véhicule du joueur arrêté, lui
       // dedans ou tout près : s'il ne reste pas la place d'un homme entre les deux, place)
       let d2 = c && this.joueurPres(o, c) ? (CAR.W / 2 + demiLargeur(o) + 0.9) ** 2 : 4.41, lo = -1;

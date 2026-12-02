@@ -109,8 +109,11 @@
 //   tunnel    la route de la Garenne et son tunnel : la route dans le réseau (la placette n'est plus une impasse, le site de
 //             Solumatic n'est pas un raccourci), le terrain qui ne traverse ni la chaussée ni la voûte ; en van et en
 //             tracteur, en conduite assistée, de la placette à la départementale par le tunnel, puis à l'accès arrière de
-//             Solumatic, sans choc, sur sa file, les phares sous la voûte ; à pied (le sol, les murs, la colline, la
-//             caméra) ; les voitures au carrefour ; la nuit ; le coût ; des captures
+//             Solumatic, sans choc, sur sa file, les phares sous la voûte ; à pied (le sol, les murs, la caméra) ; les deux
+//             étages (02/12/2026) : la colline traversée au-dessus de la voûte à pied, en tracteur, en voiture, à vélo, sans
+//             tomber ni être arrêté, le dessus des têtes, le parapet et les murs en aile qui retiennent au bord, la caméra
+//             au-dessus, une voiture laissée là-haut (on en descend sur la colline, garée à son étage, reprise) ; les
+//             voitures au carrefour ; la nuit ; le coût (et celui de sol) ; des captures
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
@@ -7688,11 +7691,6 @@ if (scenario === 'tunnel') {
       CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(10);
       const Bf = R.axeTunnel(J.joueur.pos.x, J.joueur.pos.z);
       log.push([`à pied jusqu'à la tête sud : ressorti (s = ${Bf.s.toFixed(1)} sur ${G.L.toFixed(0)}), jamais plus bas que la chaussée (${mn.toFixed(2)}), la caméra sous la voûte (${maxY.toFixed(2)} m au plus)`, Bf.s > G.L - 1 && mn > 0 && maxY < 5.3]);
-      // du dessus de la colline, on ne tombe pas dans le tunnel : on marche vers son axe, on reste dessus
-      const H = R.pointAxe(70), hx = H.x - H.dz * 12, hz = H.z + H.dx * 12;
-      J.joueur.placer(hx, hz, 0); CL.step(20);
-      const y0 = J.joueur.pos.y, f = TT.marcher(H.dz, -H.dx, 5), Bh = R.axeTunnel(f.x, f.z);
-      log.push([`sur la colline, au-dessus du tunnel (y = ${y0.toFixed(1)}) : en marchant vers lui, on reste dehors (à ${Math.abs(Bh.v).toFixed(1)} m de son axe, y = ${f.y.toFixed(1)})`, f.y > 7 && Math.abs(Bh.v) > G.demi]);
       // les murs en aile : de la tranchée ouest, on ne grimpe pas sur le talus
       J.joueur.placer(G.O.x - 4, G.O.z, -Math.PI / 2); CL.step(10);
       const w = TT.marcher(0, -1, 3);
@@ -7701,6 +7699,238 @@ if (scenario === 'tunnel') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+  // Les deux étages (relief.js : sol(x, z, y), GARENNE.etage ; collisions.js : sous, sur ; Teddy : sur la colline, on passe
+  // au-dessus du tunnel comme partout ailleurs) : à pied, la colline traversée au-dessus de la voûte, en travers de l'axe, près
+  // de la tête ouest (nord-sud), au milieu, près de la tête sud (ouest-est), dans les deux sens, sans tomber (jamais sous
+  // l'étage, jamais plus bas que la colline) ni être arrêté ; la caméra au-dessus de la colline ; le long du dessus de chaque
+  // tête ; vers le bord : le parapet de la tête retient au-dessus de la route, les murs en aile au-dessus de la tranchée ; le
+  // car qui passe dessous ne pousse pas le joueur ; une voiture garée sur la colline n'arrête pas qui passe dessous
+  await ev(() => {
+    const R = CL.relief, G = R.GARENNE;
+    // le point (s, v) du repère du tunnel (relief.js : pointAxe ; v à droite de l'axe)
+    TT.pt = (s, v) => { const A = R.pointAxe(Math.max(0, Math.min(G.L, s))); return { x: A.x - A.dz * v, z: A.z + A.dx * v, dx: A.dx, dz: A.dz }; };
+    // à pied jusqu'à (x, z) (la direction voulue d'après la caméra, à chaque image), en max secondes : arrivé ou non, le plus
+    // bas, le plus grand écart à la colline (sol(x, z, 20) : l'étage du haut), la caméra au plus près de la colline
+    TT.marcherVers = (x, z, max = 12) => {
+      const j = CL.jeu.joueur;
+      let bas = 99, ecart = 0, cam = 99, t = 0, arrive = false;
+      for (; t < max * 60; t++) {
+        const dx = x - j.pos.x, dz = z - j.pos.z, d = Math.hypot(dx, dz);
+        if (d < 0.5) { arrive = true; break; }
+        const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw), wx = dx / d, wz = dz / d;
+        CL.ctrl.kx = -fz * wx + fx * wz; CL.ctrl.ky = -fx * wx - fz * wz; CL.step(1);
+        bas = Math.min(bas, j.pos.y); ecart = Math.max(ecart, Math.abs(j.pos.y - R.sol(j.pos.x, j.pos.z, 20)));
+        const c = CL.camera.position; cam = Math.min(cam, c.y - R.sol(c.x, c.z, 20));
+      }
+      CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(5);
+      return { arrive, t: (t / 60).toFixed(1), bas: bas.toFixed(1), ecart: ecart.toFixed(2), cam: cam.toFixed(2), x: j.pos.x.toFixed(1), z: j.pos.z.toFixed(1), y: j.pos.y.toFixed(2) };
+    };
+    // au volant, jusqu'à (x, z), au clavier (la flèche du haut, et à gauche ou à droite vers le but) : arrivé ou non, le plus
+    // bas, le plus grand écart à la colline, les chocs
+    TT.conduireVers = (x, z, max = 30, gaz = 0.7) => {
+      const p = CL.tr;
+      let bas = 99, ecart = 0, chocs = 0, t = 0, arrive = false;
+      for (; t < max * 60; t++) {
+        const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+        if (d < 2) { arrive = true; break; }
+        let e = Math.atan2(dx, dz) - p.h; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
+        CL.ctrl.kx = Math.max(-1, Math.min(1, -e * 3)); CL.ctrl.ky = -gaz; CL.step(1);
+        bas = Math.min(bas, p.pos.y); ecart = Math.max(ecart, Math.abs(p.pos.y - R.sol(p.pos.x, p.pos.z, 20)));
+        if (p.chocVu > 0.15 || p.frotte > 0.5) chocs++;
+      }
+      CL.ctrl.kx = 0; CL.ctrl.ky = 1; for (let k = 0; k < 120 && Math.abs(p.v) > 0.3; k++) CL.step(1); CL.ctrl.ky = 0; CL.step(5);
+      return { arrive, t: (t / 60).toFixed(1), bas: bas.toFixed(1), ecart: ecart.toFixed(2), chocs, x: p.pos.x.toFixed(1), z: p.pos.z.toFixed(1), y: p.pos.y.toFixed(2) };
+    };
+  });
+  r = await ev(() => {
+    const J = CL.jeu, R = CL.relief, G = R.GARENNE, log = [];
+    try {
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      J.minutes = 11 * 60; CL.step(2);
+      // la colline en travers de l'axe : près de la tête ouest (l'axe le long de x : nord-sud), à 30 m, au milieu (le
+      // virage), à 90 m et près de la tête sud (l'axe le long de z : ouest-est) ; d'un côté à l'autre, puis retour
+      for (const s of [3, 30, 60, 90, G.L - 3]) {
+        const a = TT.pt(s, -11), b = TT.pt(s, 11);
+        J.joueur.placer(a.x, a.z, 0); CL.step(20);
+        const y0 = J.joueur.pos.y, aller = TT.marcherVers(b.x, b.z), retour = TT.marcherVers(a.x, a.z);
+        const bon = m => m.arrive && +m.bas > G.etage && +m.ecart < 0.05;
+        log.push([`à pied, sur la colline au-dessus de la voûte (s = ${s.toFixed(0)} m, y = ${y0.toFixed(1)}) : traversée d'un côté à l'autre (${aller.arrive ? 'en ' + aller.t + ' s' : 'arrêté en ' + aller.x + ', ' + aller.z}), et retour (${retour.arrive ? 'en ' + retour.t + ' s' : 'arrêté en ' + retour.x + ', ' + retour.z}) ; jamais plus bas que ${Math.min(+aller.bas, +retour.bas).toFixed(1)} m, sur la colline à ${Math.max(+aller.ecart, +retour.ecart).toFixed(2)} m près ; la caméra au moins ${Math.min(+aller.cam, +retour.cam).toFixed(2)} m au-dessus d'elle`,
+          bon(aller) && bon(retour) && Math.min(+aller.cam, +retour.cam) > 0.2]);
+      }
+      // juste au-dessus de la voûte, au milieu : debout sur la colline, la caméra dessus
+      {
+        const c = TT.pt(60, 0);
+        J.joueur.placer(c.x, c.z, Math.atan2(c.dx, c.dz), 50); CL.step(30);
+        const p = J.joueur.pos, cm = CL.camera.position;
+        log.push([`posé sur la colline juste au-dessus de la voûte (on y vient d'en haut) : y = ${p.y.toFixed(1)} (la colline ${R.sol(p.x, p.z, 20).toFixed(1)}, la chaussée dessous ${R.sol(p.x, p.z).toFixed(2)}) ; la caméra à ${cm.y.toFixed(1)} m, au-dessus de la colline (${R.sol(cm.x, cm.z, 20).toFixed(1)}) ; le tunnel ne le croit pas dedans (${!CL.tunnel.dedans})`,
+          Math.abs(p.y - R.sol(p.x, p.z, 20)) < 0.01 && p.y > 20 && cm.y > R.sol(cm.x, cm.z, 20) + 1 && !CL.tunnel.dedans]);
+      }
+      // le long du dessus de chaque tête (derrière son parapet), d'un côté de la tranchée à l'autre
+      for (const [nom, P] of [['ouest', G.O], ['sud', G.S]]) {
+        const ou = (u, w) => P === G.O ? { x: P.x - u, z: P.z + w } : { x: P.x + w, z: P.z + u };
+        const a = ou(-0.95, -11), b = ou(-0.95, 11);
+        J.joueur.placer(a.x, a.z, 0); CL.step(20);
+        const m = TT.marcherVers(b.x, b.z), f = J.joueur.pos;
+        log.push([`à pied, le long du dessus de la tête ${nom}, de la colline d'un côté à celle de l'autre (${m.arrive ? 'en ' + m.t + ' s' : 'arrêté en ' + m.x + ', ' + m.z}) : jamais plus bas que ${m.bas} m (le dessus de la tête à ${G.haut} m)`, m.arrive && +m.bas > G.haut - 0.6 && f.y > G.haut - 0.6]);
+        // vers le bord, au-dessus de la route : le parapet retient
+        for (const w of [0, 3.5, -6.6]) {
+          const c = ou(-5, w), d = ou(3, w);
+          J.joueur.placer(c.x, c.z, 0, 50); CL.step(20);
+          const e = TT.marcherVers(d.x, d.z, 5), q = J.joueur.pos, T = R.repereTete(P, q.x, q.z);
+          log.push([`de la colline vers le bord de la tête ${nom} (à ${w} m de l'axe) : retenu par le parapet (à ${(-T.u).toFixed(2)} m de la face, y = ${q.y.toFixed(2)}), jamais plus bas que ${e.bas} m`, !e.arrive && T.u < -0.6 && q.y > G.haut - 1 && +e.bas > G.haut - 1]);
+        }
+        // de la colline, à côté de la tranchée, vers son axe : le mur en aile retient (garde-fou)
+        for (const u of [2, P.Lw / 2]) {
+          for (const c of [-1, 1]) {
+            const g = ou(u, c * 12), h = ou(u, 0);
+            J.joueur.placer(g.x, g.z, 0); CL.step(20);
+            const y0 = J.joueur.pos.y, e = TT.marcherVers(h.x, h.z, 5), q = J.joueur.pos, T = R.repereTete(P, q.x, q.z);
+            log.push([`de la colline vers la tranchée ${nom} (à ${u} m de la tête, côté ${c > 0 ? 'droit' : 'gauche'}, y = ${y0.toFixed(1)}) : retenu derrière le mur en aile (à ${Math.abs(T.w).toFixed(2)} m de l'axe, son dos à ${G.dos} ; y = ${q.y.toFixed(1)}, le haut du mur à ${R.sommetMur(P, c, u).toFixed(1)}, la tranchée à 0), sur la colline à ${e.ecart} m près`, !e.arrive && Math.abs(T.w) > G.dos && +e.ecart < 0.05 && q.y > 1]);
+          }
+        }
+      }
+      // le car qui passe dessous ne pousse pas le joueur, sur la colline (quartier.js : repousser)
+      {
+        const c = TT.pt(40, 0);
+        J.joueur.placer(c.x, c.z, 0, 50); CL.step(10);
+        // (le car en dessous, le joueur à 30 cm de son axe)
+        const car = { x: c.x - c.dz * 0.3, z: c.z + c.dx * 0.3, y: 0.03, ax: c.dx, az: c.dz }, p = J.joueur.pos, x0 = p.x, z0 = p.z;
+        CL.quartier.repousser(car, p);
+        const bouge = Math.hypot(p.x - x0, p.z - z0);
+        const q = { x: c.x, z: c.z, y: 0.03 }; CL.quartier.repousser(car, q);
+        log.push([`le car de la ligne 12 qui passe dans le tunnel ne pousse pas le joueur qui est sur la colline au-dessus (${bouge.toFixed(2)} m), il pousse celui qui est sur la route (${Math.hypot(q.x - c.x, q.z - c.z).toFixed(2)} m)`, bouge < 0.01 && Math.hypot(q.x - c.x, q.z - c.z) > 1]);
+      }
+      // le vrai car de 12 h 22 : reparti du quai B, il passe sous le joueur debout sur la colline, au-dessus de l'axe, sans
+      // s'arrêter pour lui (autocar.js : ecart)
+      {
+        const Q = CL.quartier;
+        // (le van et le tracteur, laissés plus haut à l'accès arrière de Solumatic, sur le chemin du car, retournent à leur place)
+        for (const g of ['van', 'tracteur']) { const w = CL.vehicule(g), l = J.lieux[g]; if (w && l) w.p.placer(l.x, l.z, l.h); }
+        CL.teleporter(8, -158, Math.PI); J.minutes = 12 * 60 + 10; CL.step(10);
+        let car = null, n = 0;
+        while (n++ < 60 * 60 * 4 && !car) { CL.step(1); car = Q.cars.find(c => c.rot === 12 && c.etat === 'depart') || null; }
+        if (!car) log.push([`le car de 12 h 22 reparti du quai B (${Q.cars.map(c => c.rot + ' ' + c.etat).join(', ')})`, false]);
+        else {
+          const c = TT.pt(60, 0);
+          J.joueur.placer(c.x, c.z, 0, 50); CL.step(5);
+          const p = J.joueur.pos, x0 = p.x, z0 = p.z;
+          let dedans = 0, vmin = 99, obst = 0, bouge = 0;
+          for (n = 0; n < 60 * 120; n++) {
+            CL.step(1); bouge = Math.max(bouge, Math.hypot(p.x - x0, p.z - z0));
+            if (R.sousVoute(car.x, car.z)) { dedans++; vmin = Math.min(vmin, car.v); if (car.obst === p) obst++; } else if (dedans) break;
+          }
+          log.push([`le car de 12 h 22 passe sous le joueur debout sur la colline (${(dedans / 60).toFixed(0)} s sous la voûte, jamais plus lent que ${vmin.toFixed(1)} m/s, le joueur son obstacle ${obst} images) ; le joueur n'a pas bougé (${bouge.toFixed(2)} m, y = ${p.y.toFixed(1)})`, dedans > 60 * 5 && vmin > 2 && !obst && bouge < 0.01 && p.y > 20]);
+        }
+        J.minutes = 11 * 60; CL.step(2);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // en tracteur, en voiture, à vélo : la colline traversée au-dessus de la voûte (près de la tête ouest, au milieu, près de la
+  // tête sud), dans le sens de la pente ; une voiture laissée sur la colline, garée, n'arrête pas qui passe dessous
+  r = await ev(() => {
+    const J = CL.jeu, R = CL.relief, G = R.GARENNE, log = [];
+    try {
+      for (const genre of ['tracteur', 'voiture', 'velo']) {
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+        // (une voiture garée, prise ; un vélo garé, pris)
+        let v = null;
+        if (genre === 'voiture') { const g0 = CL.GAREES[0]; for (const [dx, dz] of [[2.6, 0], [-2.6, 0], [0, 3.4], [0, -3.4]]) { CL.teleporter(g0.x + dx, g0.z + dz, 0); CL.step(3); const g = CL.voitureProche; if (g && g.src) { CL.prendreVoiture(g); CL.finirGeste(); CL.step(5); break; } } v = J.auVolant ? J.veh : null; }
+        if (genre === 'velo') { const G0 = CL.gares.find(g => !g.pris && !g.mur && g.genre !== 'enfant'), co = Math.cos(G0.h), si = Math.sin(G0.h); for (const k of [1, -1, 1.4, -1.4]) { CL.teleporter(G0.x - co * 0.75 * k, G0.z + si * 0.75 * k, G0.h); CL.step(3); const q = CL.veloProche; if (q && q.gare === G0) { CL.prendreVelo(q); CL.finirGeste(); CL.step(5); break; } } v = J.auVolant ? J.veh : null; }
+        if (genre === 'tracteur') { const ok = CL.remonter('tracteur'); v = ok ? J.veh : null; }
+        if (!v || !J.auVolant) { log.push([`au volant (${genre})`, false]); continue; }
+        for (const s of [4, 45, G.L - 4]) {
+          // dans le sens de la pente (du plus haut au plus bas des deux côtés)
+          let a = TT.pt(s, -12), b = TT.pt(s, 12);
+          if (R.sol(b.x, b.z) > R.sol(a.x, a.z)) [a, b] = [b, a];
+          // (un peu avant : il prend son élan sur la colline)
+          const h = Math.atan2(b.x - a.x, b.z - a.z);
+          CL.tr.placer(a.x, a.z, h); CL.step(20);
+          const m = TT.conduireVers(b.x, b.z, 40, genre === 'velo' ? 0.6 : 0.5), va = R.axeTunnel(a.x, a.z).v, vf = R.axeTunnel(CL.tr.pos.x, CL.tr.pos.z).v;
+          // (passé de l'autre côté de la voûte et de ses piédroits ; à vélo, la côte d'en face peut l'arrêter)
+          const passe = m.arrive || (vf * va < 0 && Math.abs(vf) > G.mur + 0.5);
+          log.push([`en ${genre}, la colline au-dessus de la voûte (s = ${s.toFixed(0)} m, de ${R.sol(a.x, a.z).toFixed(1)} à ${R.sol(b.x, b.z).toFixed(1)} m) : traversée (${m.arrive ? 'en ' + m.t + ' s' : 'arrêté de l\'autre côté, à ' + Math.abs(vf).toFixed(1) + ' m de l\'axe, y = ' + m.y}), jamais plus bas que ${m.bas} m (la colline sous ses roues, à ${m.ecart} m près de son milieu), ${m.chocs} images de choc`,
+            passe && +m.bas > G.etage && +m.ecart < 1 && !m.chocs]);
+        }
+        // contre le parapet d'une tête, de la colline : retenu au-dessus de la route, posé sur ses roues (pas le nez dans la
+        // tranchée)
+        {
+          const P = genre === 'velo' ? G.S : G.O, d = TT.pt(P === G.O ? 9 : G.L - 9, 0), e = TT.pt(P === G.O ? -6 : G.L + 6, 0);
+          CL.tr.placer(d.x, d.z, Math.atan2(e.x - d.x, e.z - d.z), 50); CL.step(20);
+          // (tout droit, 2,5 s : il bute contre le parapet ; ensuite il glisse le long, sans le passer)
+          let bas = 99, uMax = -99, tg = 0;
+          for (let k = 0; k < 60 * 4; k++) {
+            CL.ctrl.kx = 0; CL.ctrl.ky = -0.6; CL.step(1); bas = Math.min(bas, CL.tr.pos.y);
+            const p = CL.tr.pos, av = CL.tr.m.D ? CL.tr.m.D.F[2] : CL.tr.d.zAv ?? 1.35, f = R.repereTete(P, p.x + Math.sin(CL.tr.h) * av, p.z + Math.cos(CL.tr.h) * av); // (la roue avant ; un vélo : velos.js, D.F)
+            if (Math.abs(f.w) < G.dos) { uMax = Math.max(uMax, f.u); tg = Math.max(tg, Math.abs(CL.tr.solTg)); }
+          }
+          CL.ctrl.ky = 0; CL.step(30);
+          log.push([`en ${genre}, de la colline vers le bord de la tête ${P === G.O ? 'ouest' : 'sud'} : retenu par le parapet (ses roues avant à ${(-uMax).toFixed(2)} m de la face au plus près), jamais plus bas que ${bas.toFixed(2)} m (le dessus de la tête à ${G.haut} m ; le déblai derrière elle penche le véhicule de ${(tg * 180 / Math.PI).toFixed(0)} degrés au plus)`, uMax < -0.62 && bas > G.haut - 0.6]);
+        }
+        // (laissé sur la colline, au-dessus de la voûte : il y reste ; on en descend sur la colline ; on y remonte)
+        if (genre === 'voiture' || genre === 'velo') {
+          const c = TT.pt(genre === 'velo' ? 75 : 60, 0);
+          CL.tr.placer(c.x, c.z, Math.atan2(c.dx, c.dz), 50); CL.step(20);
+          const yv = CL.tr.pos.y; CL.agir(); CL.finirGeste(); CL.step(30);
+          const p = J.joueur.pos, yl = CL.tr.pos.y;
+          log.push([`${genre === 'velo' ? 'un vélo' : 'une voiture'} arrêté${genre === 'velo' ? '' : 'e'} sur la colline juste au-dessus de la voûte (y = ${yv.toFixed(1)}) : on en descend sur la colline (y = ${p.y.toFixed(1)}), pas dans le tunnel ; laissé${genre === 'velo' ? '' : 'e'} là (y = ${yl.toFixed(1)})`, !J.auVolant && yv > 20 && p.y > 20 && yl > 20]);
+          if (genre === 'velo') {
+            // on s'éloigne, on revient, on remonte
+            TT.marcherVers(c.x + c.dz * 10, c.z - c.dx * 10, 6); TT.marcherVers(c.x + c.dz * 1.2, c.z - c.dx * 1.2, 6);
+            CL.agir(); CL.finirGeste(); CL.step(10);
+            log.push([`on y revient à pied et l'on remonte sur le vélo, toujours là-haut (au volant : ${J.auVolant}, y = ${CL.tr.pos.y.toFixed(1)})`, J.auVolant && CL.tr.pos.y > 20]);
+          }
+        }
+      }
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      // la voiture laissée là-haut redevient une voiture garée (main.js : laisser, quand on s'en éloigne ; on a pris le vélo
+      // depuis) : à son étage ; sa boîte arrête sur la colline, pas sur la route du tunnel, dessous
+      {
+        const c = TT.pt(60, 0);
+        CL.teleporter(-99, -55, 0); CL.step(5); CL.laisserVoitures(); CL.step(5);
+        const g = CL.GAREES.find(q => Math.hypot(q.x - c.x, q.z - c.z) < 1);
+        let arreteBas = false, arreteHaut = false;
+        if (g) { arreteBas = CL.col.resoudre({ x: c.x + 0.2, z: c.z }, 0.3, false, 0.03); arreteHaut = CL.col.resoudre({ x: c.x + 0.2, z: c.z }, 0.3, false, g.y); }
+        log.push([`laissée là-haut, elle redevient garée sur la colline (${g ? 'y = ' + g.y.toFixed(1) : 'pas trouvée'}) ; sa boîte arrête sur la colline (${arreteHaut}), pas sur la route du tunnel dessous (${!arreteBas})`, !!g && g.y > 20 && arreteHaut && !arreteBas]);
+        // (on la reprend : à son étage, sur la colline)
+        if (g) {
+          CL.teleporter(-99, -55, 0); CL.step(2);
+          J.joueur.placer(c.x + 2.6 * Math.cos(g.h), c.z - 2.6 * Math.sin(g.h), 0, 50); CL.step(5);
+          const q = CL.voitureProche; if (q && q.src) { CL.prendreVoiture(q); CL.finirGeste(); CL.step(10); }
+          log.push([`reprise là-haut, elle y est toujours (y = ${CL.tr.pos.y.toFixed(1)}, au volant : ${J.auVolant})`, J.auVolant && CL.tr.pos.y > 20]);
+          if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+        }
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // les captures des deux étages : le joueur debout sur la colline juste au-dessus de la voûte (vu de la tranchée ouest, puis
+  // par la caméra du jeu), le tracteur qui la franchit, le joueur dans le tunnel
+  {
+    const poses = [
+      ['colline-joueur', 'pied', 6, 0, 0, [244, 7, -112, 274, 10, -116]],
+      ['colline-joueur-jeu', 'pied', 30, 0, 1, null],
+      ['colline-tracteur', 'tracteur', 5, 0, 0, [246, 6, -104, 274, 11, -116]],
+      ['colline-tracteur-jeu', 'tracteur', 5, 0, 1, null],
+      ['dedans-joueur', 'pied', 60, 1.6, 0, null],
+    ];
+    for (const [nom, qui, s, v, sens, vue] of poses) {
+      await ev((qui, s, v, sens, vue) => {
+        const J = CL.jeu, c = TT.pt(s, v), haut = v === 0 ? 50 : 0, h = Math.atan2(c.dx, c.dz) + (sens ? Math.PI / 2 : 0);
+        J.minutes = 11 * 60;
+        CL.photo();
+        if (qui === 'tracteur') { if (!(J.auVolant && J.veh.genre === 'tracteur')) { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter('tracteur'); } CL.tr.placer(c.x, c.z, h + Math.PI / 2, haut); }
+        else { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } J.joueur.placer(c.x, c.z, h, haut); }
+        CL.cam.yaw = qui === 'tracteur' ? h + Math.PI / 2 : h; CL.cam.pret = false; CL.step(40);
+        if (vue) CL.photo(...vue);
+        CL.step(2);
+      }, qui, s, v, sens, vue);
+      await capture('tunnel-' + nom);
+    }
+    await ev(() => { CL.photo(); if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } });
+  }
   // les voitures de la départementale passent le carrefour (elles font le tour du monde plus loin : vehicules.js, BOUT_D)
   r = await ev(() => {
     const J = CL.jeu, L = J.lieux.tunnel, log = [];
@@ -7740,9 +7970,20 @@ if (scenario === 'tunnel') {
     const J = CL.jeu, o = [];
     J.minutes = 11 * 60; CL.step(2);
     for (const [x, z, h] of [[245, -116, Math.PI / 2], [300, -101, 2.4], [316, 0, Math.PI], [-99, -55, Math.PI]]) { CL.teleporter(x, z, h); CL.step(60 * 2); o.push(CL.bench(120)); }
+    // (sur la colline, au-dessus de la voûte : on y vient d'en haut ; s'il n'y a pas deux étages, on est dans le tunnel)
+    CL.teleporter(300, -101, 2.4); CL.jeu.joueur.placer(300, -101, 2.4, 50); CL.step(60 * 2); o.push(CL.bench(120) + ', y = ' + CL.jeu.joueur.pos.y.toFixed(1));
+    // le coût de sol (relief.js), dans le jeu (les dalles comprises) : un million d'appels autour du tunnel, sans hauteur, à
+    // l'étage de la route, à celui de la colline (ns par appel)
+    const R = CL.relief, N = 1e6, X = new Float64Array(N), Z = new Float64Array(N);
+    for (let i = 0; i < N; i++) { X[i] = 240 + Math.random() * 90; Z[i] = -130 + Math.random() * 110; }
+    const temps = f => { let a = 0; f(); const t0 = performance.now(); a += f(); return ((performance.now() - t0) / N * 1e6).toFixed(1) + (a > -1 ? '' : '!'); };
+    const sansY = () => { let a = 0; for (let i = 0; i < N; i++) a += R.sol(X[i], Z[i]); return a; };
+    const bas = () => { let a = 0; for (let i = 0; i < N; i++) a += R.sol(X[i], Z[i], 0.03); return a; };
+    const haut = () => { let a = 0; for (let i = 0; i < N; i++) a += R.sol(X[i], Z[i], 12); return a; };
+    o.push(`sans hauteur ${temps(sansY)} ns, à l'étage de la route ${temps(bas)} ns, de la colline ${temps(haut)} ns par appel`);
     return o;
   });
-  console.log('devant la tête ouest : ' + mesures[0] + '\nsous la voûte : ' + mesures[1] + '\nau carrefour de la départementale : ' + mesures[2] + '\nau domaine : ' + mesures[3]);
+  console.log('devant la tête ouest : ' + mesures[0] + '\nsous la voûte : ' + mesures[1] + '\nau carrefour de la départementale : ' + mesures[2] + '\nau domaine : ' + mesures[3] + '\nsur la colline, au-dessus de la voûte : ' + mesures[4] + '\nsol, autour du tunnel : ' + mesures[5]);
 }
 
 if (scenario === 'car') {

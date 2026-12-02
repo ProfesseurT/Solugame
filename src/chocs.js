@@ -26,7 +26,7 @@
 // leurs boîtes de collision ont vehicule, Collisions.resoudre les saute pour lui).
 // Sans allocation à chaque image : les corps sont faits une fois par véhicule, les listes réutilisées.
 import { angle, borne } from './outils.js';
-import { sol as solEn } from './relief.js';
+import { sol as solEn, autreEtage } from './relief.js';
 import { natureSol } from './vehicules.js';
 
 const G = 9.81;
@@ -52,6 +52,7 @@ class Corps {
     this.mode = 'pose';
     this.m = 1300; this.I = 2300; this.hw = 0.9; this.hl = 2.2; this.oc = 0; this.R = 2.4; this.ea = 1.3; this.eb = 1.3;
     this.x = 0; this.z = 0; this.h = 0; this.vx = 0; this.vz = 0; this.w = 0; this.v = 0;
+    this.y = 0; // (la hauteur de son sol : sur la colline, au-dessus du tunnel de la Garenne, il ne touche pas ce qui passe dessous)
     this.fixe = false; this.conduit = false; this.actif = false; this.idx = -1; this.vu = 0;
     this.mu = 0.8; this.gx = 0; this.gz = 0; // (l'adhérence du sol sous lui, la pente : une fois par image)
     this.tLibre = 0; this.tRepos = 0; this.frein = 'main'; this.perdu = false; this.klaxon = false;
@@ -160,6 +161,7 @@ export class Chocs {
   lire(c) {
     const h = this.origine(c), sx = Math.sin(h), cz = Math.cos(h), o = c.src;
     c.h = h; c.x = P.x + sx * c.oc; c.z = P.z + cz * c.oc;
+    c.y = c.type === 'joueur' ? o.p.pos.y : c.type === 'garee' ? o.m.position.y : o.y || 0;
     c.vx = c.vz = c.w = 0;
     if (c.mode !== 'mene') return;
     if (c.type === 'joueur') {
@@ -187,7 +189,7 @@ export class Chocs {
       }
       case 'dep': o.x = ox; o.z = oz; o.hc = c.h; o.v = Math.abs(vf); o.vc = vf; break;
       case 'tour': o.x = ox; o.z = oz; o.h = c.h; o.ax = sx; o.az = cz; o.v = Math.abs(vf); o.vc = vf; break;
-      case 'garee': o.x = ox; o.z = oz; o.h = c.h; o.m.position.set(ox, solEn(ox, oz), oz); o.m.rotation.set(0, c.h, 0); o.m.updateMatrix(); break;
+      case 'garee': o.x = ox; o.z = oz; o.h = c.h; c.y = solEn(ox, oz, c.y); if (o.y !== undefined) o.y = c.y; o.m.position.set(ox, c.y, oz); o.m.rotation.set(0, c.h, 0); o.m.updateMatrix(); break; // (à son étage : relief.js, sol)
     }
   }
 
@@ -232,7 +234,7 @@ export class Chocs {
     if (c.type !== 'dep' && c.type !== 'tour') c.frein = 'main'; // (garé : le frein à main, de nouveau)
     if (c.type === 'garee' && c.sansBoite) {
       const b = this.c.col.boiteO(c.x, c.z, 2 * c.hw - 0.04, 2 * c.hl - 0.06, c.h);
-      b.haut = false; b.vehicule = true; o.boite = b; c.sansBoite = false;
+      b.haut = false; b.vehicule = true; this.c.col.etager(b, c.y); o.boite = b; c.sansBoite = false;
     }
   }
 
@@ -297,7 +299,7 @@ export class Chocs {
           const b = K[j];
           if (b === a || (b.actif && b.idx < a.idx) || (a.fixe && b.fixe)) continue;
           const R = a.R + b.R;
-          if (Math.abs(a.x - b.x) > R || Math.abs(a.z - b.z) > R) continue;
+          if (Math.abs(a.x - b.x) > R || Math.abs(a.z - b.z) > R || autreEtage(a.x, a.z, a.y, b.y)) continue; // (l'un sur la colline, l'autre dans le tunnel de la Garenne : relief.js)
           if (sat(a, b)) this.contact(a, b);
         }
       }
@@ -321,10 +323,10 @@ export class Chocs {
   // un corps lâché : ses pneus, la pente, le sol, les murs (deux pas par image)
   rouler(c, dt) {
     c.tLibre += dt;
-    const sol = natureSol(c.x, c.z);
+    const sol = natureSol(c.x, c.z, null, c.y);
     c.mu = ADH[sol] || 0.5;
     // la pente (relief.js) : g fois la pente du sol, vers le bas
-    const e = 0.8, gx = (solEn(c.x + e, c.z) - solEn(c.x - e, c.z)) / (2 * e), gz = (solEn(c.x, c.z + e) - solEn(c.x, c.z - e)) / (2 * e);
+    const e = 0.8, y = c.y, gx = (solEn(c.x + e, c.z, y) - solEn(c.x - e, c.z, y)) / (2 * e), gz = (solEn(c.x, c.z + e, y) - solEn(c.x, c.z - e, y)) / (2 * e);
     c.gx = -G * gx; c.gz = -G * gz;
     const n = Math.max(1, Math.ceil(dt / SOUS - 1e-6)), h = dt / n;
     for (let k = 0; k < n; k++) this.pneus(c, h);
@@ -369,7 +371,7 @@ export class Chocs {
       else { r = 0.08; ol = (i - n < 2 ? 1 : -1) * (c.hl - r); ot = ((i - n) % 2 ? 1 : -1) * (c.hw - r); }
       P.x = c.x + sx * ol + cz * ot; P.z = c.z + cz * ol - sx * ot;
       const x0 = P.x, z0 = P.z;
-      if (!col.resoudre(P, r, true)) continue;
+      if (!col.resoudre(P, r, true, c.y)) continue;
       const dx = P.x - x0, dz = P.z - z0, d = Math.hypot(dx, dz);
       if (d < 1e-6) continue;
       const nx = dx / d, nz = dz / d;
@@ -595,7 +597,7 @@ export class Chocs {
     const L = this.libres;
     for (let i = 0; i < L.length; i++) {
       const c = L[i];
-      if (Math.abs(p.x - c.x) > c.R + r || Math.abs(p.z - c.z) > c.R + r) continue;
+      if (Math.abs(p.x - c.x) > c.R + r || Math.abs(p.z - c.z) > c.R + r || autreEtage(p.x, p.z, p.y, c.y)) continue;
       const sx = Math.sin(c.h), cz = Math.cos(c.h), dx = p.x - c.x, dz = p.z - c.z;
       const lo = dx * sx + dz * cz, la = dx * cz - dz * sx, ql = borne(lo, -c.hl, c.hl), qt = borne(la, -c.hw, c.hw);
       const ex = lo - ql, et = la - qt, d = Math.hypot(ex, et);

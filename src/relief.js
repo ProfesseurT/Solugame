@@ -190,6 +190,11 @@ const maille = (ha, hd, hb, hc, fx, fz) => fx + fz <= 1 ? ha + (hd - ha) * fx + 
    de la tranchée sont des lignes de la grille fine de l'est (EST, plus bas) : le terrain y passe du fond de la tranchée au
    haut des murs dans leur épaisseur, et la tranchée elle-même (son fond, ses murs, la tête) est un trou dans le terrain
    dessiné, que le décor remplit. Sous la voûte, le sol est la chaussée (terrain : sousVoute).
+   Deux étages (Teddy : sur la colline, on passe au-dessus du tunnel comme partout ailleurs) : sol(x, z, y) reçoit la
+   hauteur de celui qui demande ; sous la voûte, au-dessous de GARENNE.etage, la chaussée ; au-dessus, la colline (le
+   terrain dessiné ; sur une tête, le dessus de la tête, derrière son parapet : dessusTete). Sans hauteur, la chaussée,
+   comme avant : les voitures, le car, les cyclistes, les passants sont sur la route. Les piédroits n'arrêtent que ceux
+   d'en dessous, les parapets des têtes que ceux d'en haut (tunnel.js ; collisions.js : sous, sur).
    Repères de chaque tête (repereTete) : u, la distance au parement de la tête, vers la tranchée (u > 0 devant, de -tete à 0
    dans son épaisseur) ; w, l'écart à l'axe. Le tunnel (axeTunnel) : s, l'abscisse sur son axe depuis le parement de la
    tête ouest (de 0 à L, le parement de la tête sud) ; v, l'écart à droite de l'axe, en allant de l'ouest vers le sud. */
@@ -205,6 +210,7 @@ export const GARENNE = {
   zN: -116, zP: -125,               // la route derrière Solumatic ; la rue des Varennes, à sa placette (quartier.js : Q.rz)
   carrefour: { x: 316, z: 10 },     // sur la départementale ; sa bouche (les arrondis de 6 m) de x0 à x1
   couv: 8.0,                        // le terrain au-dessus du tunnel : jamais plus bas (la voûte et ce qui la couvre)
+  etage: 4.0,                       // les deux étages (sol, collisions.js) : plus bas, la route et le tunnel ; plus haut, la colline
 };
 {
   const G = GARENNE;
@@ -241,6 +247,25 @@ export function sousVoute(x, z) {
   const T = axeTunnel(x, z);
   return T.s >= 0 && T.s <= G.L && Math.abs(T.v) < G.demi;
 }
+// sur le dessus d'une tête (dans son épaisseur, d'un dos de mur en aile à l'autre) : on y marche, de la colline, à la
+// hauteur de son bandeau (le parapet arrête avant le bord : tunnel.js)
+export function dessusTete(x, z) {
+  const G = GARENNE;
+  return (x >= G.O.x && x <= G.O.x + G.tete && z > G.O.z - G.dos && z < G.O.z + G.dos) || (z <= G.S.z && z >= G.S.z - G.tete && x > G.S.x - G.dos && x < G.S.x + G.dos);
+}
+// au-dessus du tunnel, en plan (à m mètres près) : sous la voûte, ses piédroits, les têtes ; là, deux étages (ce qui est
+// posé sur la colline n'arrête pas ce qui passe dessous : main.js, une voiture garée laissée là-haut)
+export function surTunnel(x, z, m = 0) {
+  const G = GARENNE;
+  if (x < G.O.x - m || x > G.S.x + G.mur + m || z < G.O.z - G.mur - m || z > G.S.z + m) return false;
+  const T = axeTunnel(x, z);
+  return T.s >= -m && T.s <= G.L + m && Math.abs(T.v) < G.dos + m;
+}
+// deux choses au même endroit, en plan (x, z : l'une d'elles), sont-elles à deux étages (l'une sur la colline ou sur une
+// tête, ya ou yb plus haut que GARENNE.etage, l'autre sur la route, dans le tunnel ou sa tranchée) ? Alors elles ne se
+// touchent pas (vehicules.js, chocs.js, main.js, quartier.js, autocar.js : ce qui se pousse ou se voit en plan). Sans
+// hauteur : la route. Ailleurs, jamais (l'étage d'abord : presque rien quand les deux sont du même côté)
+export const autreEtage = (x, z, ya, yb) => (ya > GARENNE.etage) !== (yb > GARENNE.etage) && surTunnel(x, z, 8);
 // (x, z) dans le repère de la tête P (GARENNE.O ou GARENNE.S) : TETE.u, TETE.w
 export const TETE = { u: 0, w: 0 };
 export function repereTete(P, x, z) {
@@ -470,18 +495,21 @@ function dessus(x, z) {
   return y;
 }
 
-// Le sol où l'on marche et roule : le terrain, ou le dessus d'une dalle (une fois le monde construit)
-export function sol(x, z) {
-  const t = terrain(x, z);
+// Le sol où l'on marche et roule : le terrain, ou le dessus d'une dalle (une fois le monde construit). y : la hauteur de
+// celui qui demande (ses pieds, ses roues, à l'image d'avant), pour l'étage où il est au-dessus du tunnel de la Garenne
+// (terrain) ; sans y, l'étage de la route
+export function sol(x, z, y) {
+  const t = terrain(x, z, y);
   if (!dallesActives) return t;
   const d = dessus(x, z);
   return d > t ? d : t;
 }
 // Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné ; sous la voûte du tunnel de
-// la Garenne (et sous ses têtes), la chaussée
-export function terrain(x, z) {
+// la Garenne (et sous ses têtes), la chaussée ; qui y est plus haut que GARENNE.etage (y) marche sur la colline au-dessus,
+// ou sur le dessus d'une tête
+export function terrain(x, z, y) {
   const E = EST;
-  if (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1) return sousVoute(x, z) ? GARENNE.y : hautEst(x, z);
+  if (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1) return y > GARENNE.etage ? (dessusTete(x, z) ? GARENNE.haut : hautEst(x, z)) : sousVoute(x, z) ? GARENNE.y : hautEst(x, z);
   const Z = ZONE;
   if (x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1) {
     const u = (x - Z.x0) / Z.pas, v = (z - Z.z0) / Z.pas, a = Math.min(Z.nx - 1, Math.floor(u)), b = Math.min(Z.nz - 1, Math.floor(v)), L = Z.nx + 1, k = b * L + a;
@@ -515,15 +543,16 @@ export function reserve(x, z, marge = 0) {
   if (Math.hypot(x - C.x, z - C.z) < C.plateau + 12 + marge) return true;
   return procheRoute(x, z, VERGE + 6 + marge).d < VERGE + 6 + marge;
 }
-// la chaussée (pour la nature du sol) : 'asphalte' sur la route du château, 'paves' sur le tour, null ailleurs
-export function chaussee(x, z) {
+// la chaussée (pour la nature du sol) : 'asphalte' sur la route du château, 'paves' sur le tour, null ailleurs ; y : la
+// hauteur de celui qui demande (sur la colline, au-dessus du tunnel de la Garenne, pas d'enrobé : sol)
+export function chaussee(x, z, y) {
   const C = CHATEAU, d = Math.hypot(x - C.x, z - C.z);
   if (d < C.plateau + 2) {
     if (Math.abs(d - C.tour) < DEMI) return 'paves';
     const dx = x - C.x, dz = z - C.z;
     for (const [x0, z0, x1, z1] of COUR) if (dx > x0 && dx < x1 && dz > z0 && dz < z1) return 'gravier';
   }
-  if (x > 40 && x < 330 && z > -130 && z < 12 && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
+  if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }

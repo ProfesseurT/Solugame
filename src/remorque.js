@@ -338,7 +338,7 @@ export class Attelage {
   poserBoite() {
     if (this.boite) this.col.retirer(this.boite);
     const { Z0, Z1, W } = REMORQUE, zc = (Z0 + Z1) / 2, fx = Math.sin(this.h), fz = Math.cos(this.h);
-    this.boite = this.col.boiteO(this.pos.x + fx * zc, this.pos.z + fz * zc, W + 0.1, Z1 - Z0 + 0.1, this.h);
+    this.boite = this.col.etager(this.col.boiteO(this.pos.x + fx * zc, this.pos.z + fz * zc, W + 0.1, Z1 - Z0 + 0.1, this.h), this.y);
   }
   // l'anneau du timon, au sol (monde)
   anneau(out) { const fx = Math.sin(this.h), fz = Math.cos(this.h); out.x = this.pos.x + fx * REMORQUE.RZ; out.z = this.pos.z + fz * REMORQUE.RZ; return out; }
@@ -410,7 +410,7 @@ export class Attelage {
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const b = l[i];
-        if (b.vu === col.vu || b.fantome) continue;
+        if (b.vu === col.vu || b.fantome || this.y >= b.sous || this.y < b.sur) continue; // (sous, sur : à son étage, au-dessus du tunnel de la Garenne)
         b.vu = col.vu;
         const o = b.o;
         if (o ? recouvre(cx, cz, hw, hd, co, si, o.cx, o.cz, o.hw, o.hd, o.co, o.si)
@@ -461,14 +461,14 @@ export class Attelage {
   // Les roues tournent, la béquille, la goupille et les ridelles suivent leur état.
   sync(dt) {
     const R = this.r, { RZ, RY } = REMORQUE, h = this.h, c = Math.cos(h), s = Math.sin(h), x = this.pos.x, z = this.pos.z;
-    const yG = sol(x + VOIE * c, z - VOIE * s), yD = sol(x - VOIE * c, z + VOIE * s);
+    const yG = sol(x + VOIE * c, z - VOIE * s, this.y), yD = sol(x - VOIE * c, z + VOIE * s, this.y); // (à son étage : relief.js)
     this.y = (yG + yD) / 2;
     let yAv;
     if (this.tr) {
       // la hauteur de l'attelage du tracteur (son groupe, sans la caisse)
       const g = this.tr.m.groupe; g.updateMatrix();
       yAv = V1.copy(this.tr.m.attelage || V2.set(0, RY, ATT_Z)).applyMatrix4(g.matrix).y;
-    } else yAv = sol(x + s * 4.15, z + c * 4.15) + RY;
+    } else yAv = sol(x + s * 4.15, z + c * 4.15, this.y) + RY;
     const tg = Math.atan2(this.y + RY - yAv, RZ), rl = Math.atan2(yG - yD, 2 * VOIE);
     const k = dt > 0 ? 1 - Math.exp(-dt * 12) : 1;
     this.tg += (tg - this.tg) * k; this.rl += (rl - this.rl) * k;
