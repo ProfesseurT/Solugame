@@ -1,0 +1,16 @@
+---
+paths:
+  - "src/remorque.js"
+---
+
+# `src/remorque.js`
+
+(Mission 4 : le matériel du comité des fêtes, `MATERIEL`, `pieceMateriel` : deux piles de cinq tables pliantes, les bancs, la sono (deux enceintes debout, la table de mixage, les pieds, l'enrouleur, le bac des nappes) ; sur la remorque et en tas sur la place, `materielSol`, `montrerMateriel` par la plage de dessin, `pieceSeule` portée.)
+
+Le transpalette du domaine (`transpalette`, `TRANSPALETTE` : un gerbeur électrique à plateforme, même interface que le chariot élévateur ; Marc s'y tient debout, les mains au timon).
+
+La remorque de palox (mission 3) : plateau à ridelles, timon et anneau, béquille, tandem, six palox de bouteilles tirées-bouchées, ou habillées (`habillerPalox` : capsule bordeaux, étiquette) ; `Attelage` : posée, c'est une boîte du décor (`retirer` : plus là du tout ; `vider` : sans ses palox, rangée) ; attelée (`atteler(tr)`), elle suit le tracteur (cinématique à timon, sans portefeuille, posée sur le relief), bute contre le décor, les véhicules et les voitures, repousse les piétons (`pousser`), alourdit le tracteur ; `peutAtteler` ; `etapesAttelerAide` (on reste au volant : le tracteur fait sa manœuvre s'il y en a une, recule sur l'anneau, celui qui aide va au timon, lève la béquille, met la goupille, fait signe), `etapesDeteler` (gestes) ; `chemin`, `parPoses`.
+
+Le chariot élévateur (`chariot`, mât, fourches, `asseoir`) et `Dechargement` : il rentre les six palox de la remorque près de la ligne d'habillage, conduit par Julien (`vite`, `finir` pour une reprise, `vider` : la nuit, les palox repartent sur la remorque) ; au chai du domaine (`L.chai`, `habille`) : Marc et le transpalette, l'autre manœuvre (quart de tour en arrière, la grande porte, deux palox par pile devant les cuves).
+
+La mairie (29/11/2026) : la palette du matériel (2,6 x 1,2 m, deux piles sanglées, la sono et sa caisse ; `charges`, `placerCharge`, `montrerCharge`, `surRemorque`, `CHARGE_MARC`), le voyage du chariot (`Levage`, `poseLevage`, `etapesRidelle`, `poserAuSol`) ; la conduite commune du chariot dans `Manoeuvre`, dont `Dechargement` hérite (`moteur(x, z, roule, leve)` : son bruit, tous les quarts de seconde, s'il en a un) ; `chariot(couleur)` ; monter sur le chariot par le marchepied et s'asseoir, en descendre du même côté (`etapesMonterChariot`, `etapesDescendreChariot` : la pose debout mêlée à la pose au volant).

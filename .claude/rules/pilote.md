@@ -1,0 +1,22 @@
+---
+paths:
+  - "src/pilote.js"
+---
+
+# `src/pilote.js`
+
+Conduite assistée au doigt : suit l'itinéraire de la mission (file de droite, jusqu'au bout), ralentit dans les virages et derrière une voiture, cède le passage au bout d'un chemin ou d'une rue, attend dans sa file que les voitures d'en face soient passées avant de tourner à gauche, s'arrête à destination. `serre` : l'enjambeur engagé dans une parcelle suit ses passages au plus près (point visé proche, jamais de demi-tour en trois temps).
+
+Demi-tour en trois temps : 60° au plus en avant (le nez ne monte pas sur le trottoir d'en face), jamais avec une remorque attelée.
+
+Double un cycliste en se décalant (`decal`) ; laisse passer une voiture qui la double avant un demi-tour ; une voiture d'en face arrêtée sur le côté ne l'arrête plus (on tournait à gauche, chacun attendait l'autre).
+
+Céder le passage : seulement à ce qui roule sur la départementale (un enfant de l'école sur le trottoir de la rue de la place bloquait le bas de la rue).
+
+Un vélo couché devant : elle le contourne en doublant, sinon le pousse au pas (`poussable`) ; un vélo laissé ne l'arrête pas ; un vélo du joueur : sa propre croisière (`tr.croisiere`).
+
+Sur la route de la Garenne, la file de droite ; le car (croisière 10 m/s, sa demi-longueur) ; un car qui vient en face sur sa file ne l'arrête que dans son couloir (son avant compris ; arrêté, elle avance au pas pour se ranger) ; pendant un demi-tour, le car compte de toute sa longueur (à la placette des Varennes, chacun attendait l'autre).
+
+Un poteau couché (02/12/2026 ; mobilier.js `COUCHES`) : elle le contourne comme un cycliste si rien ne vient en face, sinon s'arrête à 4 m, jamais dessus.
+
+Le demi-tour en trois temps (le blocage devant le labo) : il attend 3 s qu'une voiture arrêtée dans la voie où il va tourner reparte, toujours celles qui arrivent ; une voiture arrêtée en plein dépassement ne compte plus comme « qui nous double » ; `place` distingue décor et véhicule (bloqué devant par une voiture et derrière, il ne bouge plus, 6 s au plus, `tenir`) ; « coincé » seulement après 2 s, il recule au pas ; coincé contre un mur hors d'un demi-tour, il recule en braquant vers où il va. `pilote.cede` : il attend exprès (les bancs ne le comptent pas comme un blocage).

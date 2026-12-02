@@ -1,0 +1,22 @@
+---
+paths:
+  - "src/audio.js"
+---
+
+# `src/audio.js`
+
+(Les chocs entre véhicules, `froisse(k, lourd)` : le coup sourd, la tôle froissée, la caisse qui résonne, le verre d'un gros choc ; le moteur de la Vrille, `moteurSport`, un coup de gaz en rétrogradant, des pétarades au lever de pied ; 01/12/2026.)
+
+(Un poteau ou un panneau renversé, `renverse(nom, k)` : tôle, fonte, bois, plastique, verre, sol ; 01/12/2026.)
+
+Sons synthétisés : moteur, pas selon le sol, ambiance (rumeur de la place, douce et grave, seulement près de la fontaine, et seulement aux heures où le bourg vit ; oiseaux le jour, de loin en loin une chouette hulotte la nuit, plus de grillons en décembre ; plus de cloche, demande de Teddy), le nettoyeur haute pression du parvis (`jet`), chez Solumatic les claviers, le baby-foot, les voix étouffées au casque des deux plateaux et la tonalité d'un appel (`clavier`, `babyfoot`, `voix`, `tonalite` ; dedans, ni oiseaux ni chouette), Radio Sarment.
+
+Les portes ouvertes (`foule` : la rumeur ; `sono` : « Noël au Clos », un air original par un petit haut-parleur ; seulement près de la cour).
+
+Le chien (`chien` : aboie, gémit de plaisir, halète, lape) ; la sonnette, le vélo qui tombe, la roue libre (`sonnette`, `chuteVelo`, `roueLibre`) ; le chariot élévateur de la mairie (`chariot` : le ralenti, plus fort quand il roule, l'hydraulique des fourches) ; la cour de récréation, la cloche de l'école, le ballon, la corde (`recre`, `cloche`, `ballon`, `corde`).
+
+La vraie musique (29/11/2026, musique.js) : les stations Sarment Musette, Sarment Électro, Sarment Rock, Radio Sarment (les airs composés), coupée ; la sono joue les morceaux (la musette l'après-midi ; le bal : musette, électro, rock, chaque morceau coupé à 100 s) ; `son.battement()` suit la lecture (tempo et premier temps mesurés de chaque fichier ; -1 quand la sono se tait).
+
+Le tunnel de la Garenne (`tunnel(k)` : deux échos bouclés et assourdis, branchés seulement sous la voûte ; leurs retours à 32 et 52 ms, la voûte et ses 9 m de large, une traîne d'une seconde, mesurés hors ligne, pas écoutés) ; les cars (`klaxonCar`, `pschitt` : les portes au quai, le diesel du car qu'on conduit).
+
+Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde page dont le contexte audio est un OfflineAudioContext) : les pétarades (`claquement`, dans le bus du moteur : au niveau d'un choc de voitures, avant 23 dB sous le moteur), le mode sport plus haut et plus rauque (le van : fondamentale 76 puis 94 Hz ; la Vrille : centre du spectre 380 puis 497 Hz), aucune saturation, aucun clic ; `son.noeudsMoteur` (les bancs).

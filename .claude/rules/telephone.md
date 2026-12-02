@@ -1,0 +1,16 @@
+---
+paths:
+  - "src/telephone.js"
+---
+
+# `src/telephone.js`
+
+(Sur le portable du bureau du chai aussi : `vuePortable(fam, ecran)`, `famille`, `FAMILLES` : Le bureau sans en-tête, Viticode et le registre avec le leur, sans retour vers l'accueil du téléphone ; la feuille de partage devient « Dans vos téléchargements », « L'envoyer à l'imprimerie » ; « Cliquer pour saisir » ; la consigne du registre dit de se lever du portable, `suiteOrdi`.)
+
+Le téléphone (Réglages : son, radio, mode WTF, personnage ; le Registre phyto : l'annonce, puis pendant la mission 2 l'application, aperçu aux données fictives : le registre de la campagne, une saisie en 5 écrans `phytoP` à `phytoR`, l'export ; guidée (Teddy, 26/11/2026) : une consigne du jeu en haut de chaque écran (`TX.app.guide`), ce qu'il faut toucher mis en évidence (`.guide` : la parcelle à cocher, le + de la dose, la cible, Suivant ou Enregistrer quand l'étape est juste), la notification d'une parcelle à noter sur l'écran d'accueil et l'icône de l'appli voulue (`.conseil`), ce qui attend l'envoi ; le réseau dans l'en-tête et la barre d'état) : le bureau (rappels, commandes, signature en ligne, tournée : les 5 arrêts et où ils en sont, « Démarrer la tournée » de tout ce qui est prêt ou « Y aller » à un seul arrêt, bon de livraison signé au doigt), Viticode, Registre phyto, Messages, Missions (où l'on en est : gagnée, en cours, à venir ; rejouer une mission gagnée, après confirmation), Réglages.
+
+Viticode (mission 3 ; son interface suit viticode.fr, ses captures et sa fiche d'exemple, lues le 24/11/2026) : mes fiches produit, la fiche (`vcFiche` : champs, degré, couleur, ingrédients préchargés par catégorie, bio, allergène, glucides et sucres, « Calculer mon énergie », labels, consommation responsable ; une consigne du jeu rappelle le bulletin), son QR code (`vcQr`), « Testez-moi ! » (`vcTest` : « Avez-vous plus de 18 ans ? », la fiche, cinq langues), la personnalisation du QR code (`vcPerso`), la feuille de partage (`vcPartage`), l'appareil photo sur la contre-étiquette (`scan`) ; les fils de l'imprimerie (le BAT à valider) et du labo (le bulletin) dans Messages ; `qrSvg` dessine les QR codes.
+
+La nuit : pas d'appel ni de tournée hors des heures (le bouton dit pourquoi et quand) ; les dates du jour (`dateJeu`).
+
+Les restaurateurs du coin (restaurateurs.js) : la carte « À rappeler » et la rubrique « Restaurateurs rencontrés » de Ma journée, leurs commandes, leur appel (`appelResto`), la ligne « Hors mission » de l'app Missions ; `notifier(app, resto)`, `notifResto` (une relance n'écrase jamais une notification de mission).

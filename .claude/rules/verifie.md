@@ -1,0 +1,12 @@
+---
+paths:
+  - "scripts/verifie.mjs"
+---
+
+# `scripts/verifie.mjs`
+
+`npm run verifie`, avant chaque push : build, mission entière en tracteur et en van, journée à la carte, cas limites, voitures et mode WTF (390 x 844), route du château et glisse, mission 2, mission 3, sauvegarde, les abords et l'intérieur de Solumatic, le vélo du joueur, Viticode et le registre sur l'ordinateur, la mission 4 (de bout en bout, l'ordinateur, les visiteurs, les livraisons du jour des invitations, la veille et le lendemain, la soirée), en parallèle, puis contrôle git (`index.html` doit être commité avec `src/`).
+
+Code 1 si quelque chose ne va pas.
+
+Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, depuis le 01/12/2026 `derive`, `poteaux`, `garees`, `carfluide`, `contre`, `chocs`, `sport`, et depuis le 02/12/2026 `eglise`, `modesport`), six à la fois au plus (`PARALLELE` ; sous la charge, la journée à la carte et la route du château tombent parfois, l'ancien code aussi : `PARALLELE=3` les passe ; depuis le lot 47, le monde plus lourd, `velo` et `poteaux` aussi : `PARALLELE=3 npm run verifie`) : tous ensemble, le jeu ne démarrait plus à temps ; à huit, des bancs tombaient parfois sur un état un peu différent (le jeu tourne en temps réel entre deux appels d'un banc).

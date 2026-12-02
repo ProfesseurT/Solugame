@@ -1,0 +1,18 @@
+---
+paths:
+  - "src/anim.js"
+---
+
+# `src/anim.js`
+
+(Assis : `p.y0`, la hauteur du sol sous la chaise, pour les terrasses et les bancs du château.)
+
+Animation procédurale : marche et course (`foulee` : le pied roule du talon à la pointe sans glisser, la cadence suit la longueur des jambes, le bassin descend au double appui d'après ce que les jambes atteignent), repos, regard, téléphone en main, salut, conduite (poste du tracteur ou du van), saut de côté, servir un verre, boire ; monter et descendre temps par temps (`poseAppuis` : les pieds posés sur les marches, les barreaux, le plancher, les mains aux poignées, le bassin jamais plus haut que ce que les pieds posés permettent) ; un outil tenu des deux mains (`p.outil` : la lance du nettoyeur, parvis.js) ; la main gauche sur une poignée (`p.saisir` : une portière).
+
+La marche n'est pas raide (Teddy, 24/11/2026 : « on dirait un robot ») : bras qui balancent plus devant que derrière, en léger retard sur les jambes (le coude encore un peu plus) et qui plient en passant devant, épaules qui tournent à l'opposé du bassin et penchent à l'inverse, poids sur la jambe d'appui, buste un peu penché, tête qui hoche ; en marchant, on tourne un peu moins sec (pieton.js).
+
+À genoux pour caresser le chien (`poseCaresse`, `p.caresse`) ; à vélo (`poseVelo`, `p.velo`, indices `VL`) ; au bureau (`poseClavier`, `p.clavier`, `p.clavierZ` : taper, la souris, lire, s'adosser, parler au casque), parler (`p.parle` : la tête hoche, une main accompagne), fumer (`poseFume`, `p.fume`, `p.bouffee`), cligner (`cligner`) ; jambes et bras reçoivent leurs nombres par tableaux (`jambeA`, `brasA`) ; les jeux des enfants (`p.jeu`, `poseJeu` : debout, saut, cloche, accroupi, balançoire, ressort, glisse, banc, tir, croisé, dos ; `changeJeu`, `lisserJeu` : aussi en montant sur un vélo et en en descendant, la pose glisse de l'une à l'autre) ; `Anim.long` (les longueurs du personnage, celles d'un enfant) ; la canne des aînés.
+
+La démarche refaite (28/11/2026 ; une première version du tour design, aux pieds accrochés au monde, retirée : Teddy, « il fait n'importe quoi, il fait des fentes avant et tout... c'est pas jouable. tu défais tout tu refais propre. la démarche et celle des autres aussi ») : on passe au petit trot vers 2 m/s (nombre de Froude 0,5 ; au doigt, de 1,5 à 3,4 m/s, on marchait à grands pas) ; la cadence (114 pas/min à 1,4 m/s, 135 à 2 m/s, de 160 à 180 en courant) et la part de l'appui d'après les mesures de la marche et de la course, la foulée en découle, à jambes courtes plus vive ; la phase avance au rythme de la cadence, mais le pied posé suit le corps (intégré : `ST`, son point de contact recule de ce que le corps avance et tourne à l'inverse du corps), il ne glisse pas quand l'allure change, jamais hors de portée de la jambe ; en l'air, il part d'où il était et rejoint la foulée ; le bassin ne descend jamais plus bas que ce qu'une foulée demande (plus de fente) ; sous 0,22 m/s, et à l'arrêt, de petits pas (`repos2`) ramènent les pieds sous le corps (le pied en l'air ou le plus loin d'abord, ou trop tourné : on a tourné sur place) ; la pointe d'un pied posé ne tourne pas avec le corps (`ROT`) ; les pieds suivent la pente (`p.pente`, pieton.js) ; le balancier des bras mesuré (environ 20° devant en marchant ; en courant, les coudes à angle droit, les mains près du buste) ; sans allocation (`poseDebout` 0 octet par appel).
+
+Bancs : essai-perso.mjs `demarche` (la marche en chiffres, et la glisse au départ, à l'arrêt, en virage), `planches`, `glisse`, `cycle` ; essai.mjs `marchejoueur` (le joueur dans le jeu, au clavier, au doigt, en courant, en tournant, en pente).

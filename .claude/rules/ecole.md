@@ -1,0 +1,10 @@
+---
+paths:
+  - "src/ecole.js"
+---
+
+# `src/ecole.js`
+
+L'École des Tilleuls qui vit (Teddy, 26/11/2026 : « il manque une école dans ce village et des enfants ; dans une enceinte fermée ; ils rentrent ; aucune interaction ; l'école sera belle et les enfants divers ») : 24 enfants de 3 à 11 ans (perso.js : `age` en années), trois adultes de l'école, un parent par foyer qui accompagne ; l'emploi du temps déduit de l'heure (jour 0 mardi : garderie 7 h 30, arrivées vers 8 h 20, classe, récréations 10 h et 15 h, cour après la cantine, sortie 16 h 30, garderie jusqu'à 18 h 30 ; mercredi le centre de loisirs ; samedi et dimanche personne ; hors de la vue chacun est reposé d'après l'heure) ; les jeux (balançoires, toboggan, ressorts, sable, corde, marelle, ronde, ballon, billes, chat perché, banc rond, balade), changés d'une récréation à l'autre (`repartir`) ; le portail qu'un adulte ouvre et referme (`gardien`), la porte, la cloche, l'horloge, les classes vues par les fenêtres (`peindreClasses`) ; les chemins de la maison au portail (`lieux.ecole.chemins`, les passages piétons) ; dans la rue, un obstacle pour les voitures et la conduite assistée (`obstacles`, main.js `OBSTACLES` et `AUTOS`) ; ce ne sont pas des passants (ni verre, ni étiquette, ni mode WTF).
+
+Créés à moins de 200 m (un par image), cachés à plus de 120 m, rien de calculé à plus de 215 m ; `CL.ecole.coupe` (l'école sans personne, pour mesurer).
