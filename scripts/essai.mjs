@@ -4728,6 +4728,237 @@ if (scenario === 'poteaux') {
     log.push([`l'équipe finit à pied (le panneau remis : ${it.etat}) et s'en va`, fini && it.etat === 'debout' && M.stats.parEquipe === e0 + 1]);
     return log;
   });
+  // 10. ce qui arrête un poteau qui tombe (JOURNAL, lot 44, « Reste » : il se couchait par-dessus une clôture, dans une
+  // façade, sur une voiture) : chaque poteau poussé dans huit directions (Mobilier.ou), sa pose finale jamais dans le décor
+  // (son axe contre les triangles du décor fusionné, plus haut que 35 cm au-dessus du sol) ni dans une boîte ; le réverbère
+  // de la place poussé vers la grille de l'école (avant : couché à travers) ; ce que ça coûte
+  await ev(() => {
+    const M = CL.mobilier, col = CL.col, sol = CL.relief.sol;
+    const decor = CL.scene.children.filter(o => o.isMesh && (o.name === 'décor' || o.name === 'détails') && o.geometry.index);
+    const siennes = new Set(); for (const it of M.liste) for (const b of it.boites) siennes.add(b);
+    // les triangles du décor près de (x, z) (pas le feuillage : il le traverse)
+    P.tris = (x, z, R) => {
+      const out = [];
+      for (const m of decor) {
+        const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+        if (x + R < bb.min.x || x - R > bb.max.x || z + R < bb.min.z || z - R > bb.max.z) continue;
+        const ix = m.geometry.index.array, p = m.geometry.attributes.position.array, ty = m.geometry.attributes.aMat?.array;
+        for (let t = 0; t < ix.length; t += 3) {
+          const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+          if ((a === b && b === c) || (ty && ty[ix[t]] === 8)) continue;
+          if (Math.max(p[a], p[b], p[c]) < x - R || Math.min(p[a], p[b], p[c]) > x + R || Math.max(p[a + 2], p[b + 2], p[c + 2]) < z - R || Math.min(p[a + 2], p[b + 2], p[c + 2]) > z + R) continue;
+          out.push([p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], p[c], p[c + 1], p[c + 2]]);
+        }
+      }
+      return out;
+    };
+    // le segment (A, B) coupe-t-il le triangle T ? (Möller-Trumbore : t de 0 à 1, ou -1)
+    const coupe = (T, A, B) => {
+      const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e1 = [T[3] - T[0], T[4] - T[1], T[5] - T[2]], e2 = [T[6] - T[0], T[7] - T[1], T[8] - T[2]];
+      const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+      if (Math.abs(det) < 1e-9) return -1;
+      const s = [A[0] - T[0], A[1] - T[1], A[2] - T[2]], u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / det; if (u < 0 || u > 1) return -1;
+      const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (v < 0 || u + v > 1) return -1;
+      const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det; return t >= 0 && t <= 1 ? t : -1;
+    };
+    const dansB = (b, x, z) => b.o ? (Math.abs((x - b.o.cx) * b.o.co - (z - b.o.cz) * b.o.si) < b.o.hw && Math.abs((x - b.o.cx) * b.o.si + (z - b.o.cz) * b.o.co) < b.o.hd) : (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+    // la pose (pied F, direction u, angle th depuis la verticale, longueur h) traverse-t-elle le décor ou une boîte ? (au-delà
+    // de 0,5 m du pied : le pied tient dans son socle)
+    P.traverse = (it, Fx, Fz, ux, uz, th, h, T) => {
+      const yF = it.y0 + sol(Fx, Fz) - sol(it.x, it.z), s = Math.sin(th), c = Math.cos(th);
+      const A = [Fx + ux * s * 0.5, yF + c * 0.5, Fz + uz * s * 0.5], B = [Fx + ux * s * h * 0.97, yF + c * h * 0.97, Fz + uz * s * h * 0.97];
+      for (const t of T) { const k = coupe(t, A, B); if (k >= 0) { const x = A[0] + (B[0] - A[0]) * k, y = A[1] + (B[1] - A[1]) * k, z = A[2] + (B[2] - A[2]) * k; if (y - sol(x, z) > 0.35) return 'le décor en ' + x.toFixed(1) + ', ' + z.toFixed(1); } }
+      for (let u = 0.6; u < h * 0.97; u += 0.3) {
+        const x = Fx + ux * s * u, z = Fz + uz * s * u; if (yF + c * u - sol(x, z) > 2.4) continue;
+        for (const b of col.cases.get(col.cle(Math.floor(x / 8), Math.floor(z / 8))) || []) if (!b.fantome && !siennes.has(b) && !dansB(b, it.x, it.z) && dansB(b, x, z)) return 'une boîte en ' + x.toFixed(1) + ', ' + z.toFixed(1) + (b.haut ? ' (un bâtiment)' : b.vehicule ? ' (une voiture)' : '');
+      }
+      return null;
+    };
+    // la pose réelle d'un poteau couché (son maillage : pied, axe)
+    P.pose = it => { const g = it.g, V = new CL.camera.position.constructor(0, 1, 0).applyQuaternion(g.quaternion), l = Math.hypot(V.x, V.z) || 1; return { Fx: g.position.x, Fz: g.position.z, ux: V.x / l, uz: V.z / l, th: Math.acos(Math.max(-1, Math.min(1, V.y))) }; };
+    // renversé sans véhicule, poussé vers (dx, dz) ; tombé
+    P.renverse = (it, dx, dz, v = 6) => { const ok = M.renverser(it, dx * v, dz * v, it.x - dx * 1.2, it.z - dz * 1.2, null); P.finir(it); return ok; };
+  });
+  await etape('appui', () => {
+    const log = [], M = CL.mobilier, col = CL.col;
+    // chaque poteau, huit directions : où il tombe, sa pose ; avant (couché tout droit, glissé de vb²/12), après
+    let n = 0, avant = 0, apres = 0, appuis = 0, cotes = 0, coinces = 0, ms = 0, msMax = 0; const ex = [];
+    for (const it of M.liste) {
+      if (it.etat !== 'debout' || !it.plage.morceaux.length || !M.construire(it)) continue;
+      const g = it.g; CL.scene.remove(g); for (const o of g.children) o.geometry.dispose(); it.g = null;
+      M.voir(it, false); for (const b of it.boites) col.retirer(b);
+      const T = P.tris(it.x, it.z, it.h + 6);
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a), vb = 3, vy = 0.5, gl0 = vb * vb / 12;
+        if (P.traverse(it, it.x + dx * gl0, it.z + dz * gl0, dx, dz, Math.PI / 2, it.h, T)) avant++;
+        const t0 = performance.now(), O = M.ou(it, dx, dz, 1, vb, vy), d = performance.now() - t0; ms += d; msMax = Math.max(msMax, d);
+        n++;
+        if (O.coince) { coinces++; continue; }
+        const r = P.traverse(it, it.x + O.dx * O.gl, it.z + O.dz * O.gl, O.dx, O.dz, O.rest, it.h, T);
+        if (r) { apres++; if (ex.length < 4) ex.push(`${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)} vers ${(a * 180 / Math.PI).toFixed(0)} : ${r}`); }
+        else if (!O.couche && O.rest > 0.4 && O.rest < 1.1 && !window.P.penche && it.h > 3) window.P.penche = { it, dx, dz }; // (pour la capture : appuyé, franchement)
+        if (!O.couche) appuis++; else if (Math.abs(Math.atan2(dx * O.dz - dz * O.dx, dx * O.dx + dz * O.dz)) > 0.1) cotes++;
+      }
+      M.voir(it, true); for (const b of it.boites) col.remettre(b);
+    }
+    // (le seuil : 3 poses sur 1 230 frôlent une boîte dont on ne connaît pas la hauteur, un parterre, une haie : appuyé à son
+    // bord supposé, à 1 m ; ou la tête d'un poteau qui frôle de 10 cm une barrière dessinée en fines barres)
+    log.push([`chaque poteau poussé dans huit directions (${n} chutes) : dans le décor ou une boîte, avant ${avant}, maintenant ${apres}${ex.length ? ' (' + ex.join(' ; ') + ')' : ''} ; ${n - coinces - appuis} couchés par terre (dont ${cotes} à côté du choc), ${appuis} appuyés contre un obstacle, ${coinces} coincés tout contre un mur (ils restent debout, leur boîte arrête le véhicule) ; ${(ms / n).toFixed(2)} ms par chute (${msMax.toFixed(1)} au plus)`, apres <= 4 && avant > 100 && appuis + cotes > 100 && coinces < n * 0.1]);
+    // le réverbère de la place, poussé vers la grille de l'école (2,8 m plus loin) : appuyé, ou à côté ; jamais à travers
+    const it = P.pres('reverbere', 111.5, -32, 0.3);
+    const ok = it.etat === 'debout' && P.renverse(it, 1, 0), p = ok ? P.pose(it) : null, T = P.tris(it.x, it.z, it.h + 4);
+    const r = p ? P.traverse(it, p.Fx, p.Fz, p.ux, p.uz, p.th, it.h, T) : 'pas tombé';
+    log.push([`le réverbère de la place poussé vers la grille de l'école : ${p ? (p.th < 1.2 ? 'appuyé, à ' + (p.th * 180 / Math.PI).toFixed(0) + ' degrés de la verticale' : 'couché, à ' + (Math.atan2(p.uz, p.ux) * 180 / Math.PI).toFixed(0) + ' degrés du choc') : ''} ; pas à travers (${r || 'rien'})`, ok && !r]);
+    // un poteau qui ne peut que s'appuyer (le premier de la liste) : renversé pour de bon, sa pose
+    const Q = window.P.penche;
+    if (Q && Q.it.etat === 'debout') {
+      const ok2 = P.renverse(Q.it, Q.dx, Q.dz), p2 = ok2 ? P.pose(Q.it) : null, r2 = p2 ? P.traverse(Q.it, p2.Fx, p2.Fz, p2.ux, p2.uz, p2.th, Q.it.h, P.tris(Q.it.x, Q.it.z, Q.it.h + 4)) : 'pas tombé';
+      window.P.appui = Q.it;
+      log.push([`un ${Q.it.genre} (en ${Q.it.x.toFixed(1)}, ${Q.it.z.toFixed(1)}) poussé là où il ne peut pas se coucher : appuyé contre l'obstacle, à ${p2 ? (p2.th * 180 / Math.PI).toFixed(0) : '?'} degrés de la verticale ; pas à travers (${r2 || 'rien'})`, ok2 && p2.th < 1.15 && !r2]);
+    } else window.P.appui = it;
+    return log;
+  });
+  await ev(() => { const it = P.appui, g = it.g.position, c = it.chute; CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 660; CL.step(2); CL.photo(g.x - c.dz * 6 - c.dx * 5, g.y + 9, g.z + c.dx * 6 - c.dz * 5, g.x + c.dx * 1.5, g.y + 1.2, g.z + c.dz * 1.5); });
+  await capture('poteaux-appui');
+  // 11. ce que voient ceux qui roulent (COUCHES) : le panneau de l'entrée du bourg couché en travers de la voie vers l'ouest ;
+  // une voiture de la départementale s'arrête devant, le contourne par la voie d'en face, libre, et revient ; jamais à
+  // travers. Puis le car de la ligne 12 ; puis la conduite assistée (on ne passe jamais dessus)
+  await ev(() => {
+    // la place d'un véhicule (milieu x, z, cap ax, az ; demi-longueur L, demi-largeur W) touche-t-elle le poteau couché o ?
+    P.touche = (o, x, z, ax, az, L, W) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 0.25));
+      for (let q = 0; q <= n; q++) { const ex = o.x0 + (o.x1 - o.x0) * q / n - x, ez = o.z0 + (o.z1 - o.z0) * q / n - z; if (Math.abs(ex * ax + ez * az) < L && Math.abs(ex * az - ez * ax) < W) return true; }
+      return false;
+    };
+  });
+  await etape('voiture-poteau', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu;
+    if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
+    J.joueur.placer(-99, -55, 0); CL.step(3); // (le joueur loin, au domaine)
+    // (un jour où le car roule, plus bas : pas un dimanche, jour 0 un mardi ; ni Noël, ni le jour de l'An)
+    let d = Math.floor(J.minutes / 1440); while (d % 7 === 5 || d === 17 || d === 24) d++;
+    J.minutes = d * 1440 + 660; CL.step(2);
+    const it = P.pres('panneau', 24, 4.2, 0.3);
+    if (it.etat !== 'debout') { for (let k = 0; k < 60 * 60 && it.etat !== 'debout'; k++) CL.step(1); }
+    const ok = P.renverse(it, 0, 1, 5), o = it.obs;
+    it.du = 1e9; window.P.entree = it; // (pas remis pendant l'essai : le temps saute plus bas)
+    log.push([`le panneau de l'entrée du bourg couché vers la route (de ${o ? o.z0.toFixed(1) : '?'} à ${o ? o.z1.toFixed(1) : '?'}) : ceux qui roulent le voient (COUCHES)`, ok && !!o && CL.mobilier.liste.includes(it) && o.z1 > 6.6]);
+    // une voiture vers l'ouest lancée vers lui, rien en face
+    for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
+    for (const c of CL.velos.cyclistes) if (c.etat === 'roule' && Math.abs(c.z - 10) < 6) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    const V = CL.voitures().find(v => v.sens < 0); V.x = it.x + 70; V.v = V.vmax; V.a = 0; V.arret = 0; V.immobile = 0;
+    let touche = 0, arretee = false, double = false, vu = false;
+    for (let k = 0; k < 60 * 70 && V.x > it.x - 25; k++) {
+      CL.step(1);
+      if (P.touche(o, V.x, V.z, -1, 0, 2.1, 0.86)) touche++;
+      if (V.v < 0.3 && V.x > it.x) arretee = true;
+      if (V.dep === 2) double = true;
+      if (!vu && V.dep === 2 && V.x < it.x + 6 && V.x > it.x + 1) { vu = true; break; } // (à sa hauteur : la capture, puis la suite)
+    }
+    window.P.V = { V, touche, arretee, double };
+    CL.photo(it.x - 14, 7.5, 9.5, it.x + 3, 0.3, 9);
+    return log;
+  });
+  await capture('poteaux-voiture-contourne');
+  await etape('voiture-poteau-2', () => {
+    const log = [], it = P.entree, o = it.obs, S = P.V, V = S.V;
+    for (let k = 0; k < 60 * 70 && V.x > it.x - 25; k++) {
+      CL.step(1);
+      if (P.touche(o, V.x, V.z, -1, 0, 2.1, 0.86)) S.touche++;
+      if (V.dep === 2) S.double = true;
+    }
+    log.push([`une voiture de la départementale s'arrête devant (${S.arretee}), le contourne par la voie d'en face (${S.double}), passe (x = ${V.x.toFixed(0)}) ; jamais dessus (${S.touche} images)`, S.arretee && S.double && V.x < it.x - 20 && S.touche === 0]);
+    // (ce que coûte, à une voiture, de regarder devant elle avec un poteau couché sur la route, et sans)
+    const obs = CL.quartier.CTX.obstacles, Vs = CL.voitures(), z = V.zVoie, n = 20000;
+    let t0 = performance.now(); for (let k = 0; k < n; k++) V.ecart(obs, Vs, z); const avec = (performance.now() - t0) / n;
+    const sauve = CL.mobilier.couches.slice(), lst = [...CL.mobilier.tombent]; CL.mobilier.couches.length = 0; CL.mobilier.tombent.length = 0; CL.mobilier.majCouches();
+    t0 = performance.now(); for (let k = 0; k < n; k++) V.ecart(obs, Vs, z); const sans = (performance.now() - t0) / n;
+    CL.mobilier.couches.push(...sauve); CL.mobilier.tombent.push(...lst); CL.mobilier.majCouches();
+    log.push([`ce que coûte à une voiture de regarder devant elle : ${(avec * 1000).toFixed(2)} µs avec le poteau couché, ${(sans * 1000).toFixed(2)} µs sans`, true]);
+    return log;
+  });
+  // (le car : un panneau à l'est, hors du bourg, le long de sa voie, à plus de 90 m du bout de la départementale, d'où il
+  // doublerait sans avoir de quoi finir ; dans le bourg, il ne double pas tant que quelqu'un marche au bord du trottoir d'en
+  // face, et un essai pouvait attendre longtemps)
+  await etape('car-poteau', () => {
+    const log = [], J = CL.jeu, Q = CL.quartier, it = P.pres('panneau', 302.8, 4.3, 0.5);
+    const tombe = it && it.etat === 'debout' && P.renverse(it, 0, 1, 5), o = it && it.obs;
+    if (!tombe || !o || o.z1 < 6.6 || o.z1 > 9) return [[`le panneau de l'est couché dans la voie du car (${o ? o.z1.toFixed(1) : '?'})`, false]];
+    it.du = 1e9;
+    for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
+    for (const k of CL.velos.cyclistes) if (k.etat === 'roule' && Math.abs(k.z - 10) < 6) { k.actif = k.present = false; k.x = k.z = 1e5; if (k.m) k.m.groupe.visible = false; }
+    // le car de la rotation suivante, apparu au bout est, avancé jusqu'à 80 m du panneau (dans la voie vers l'ouest)
+    const c = Q.cars[0], C = c.C, A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
+    if (c.etat !== 'absent') c.absent(); // (encore sur la rotation d'avant)
+    J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
+    let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
+    if (c.etat !== 'route') return [[`le car de ${A0 % 24} h 22 en route (${c.etat})`, false]];
+    let s = 0; for (let i = 0; i < C.n; i++) if (C.SENS[i] < 0 && C.X[i] < it.x + 80) { s = i; break; }
+    c.s = s; c.v = 8; c.a = 0; c.dep = 0; c.dec = 0; c.decV = 0; c.decF = 0; c.retenu = false; c.coince = 0; c.poser();
+    let touche = 0, arrete = false, double = false;
+    for (let k = 0; k < 60 * 120 && c.x > it.x - 25 && c.etat === 'route'; k++) {
+      CL.step(1);
+      if (P.touche(o, c.x, c.z, c.ax, c.az, 6.05, 1.3)) touche++;
+      if (c.v < 0.3 && c.x > it.x) arrete = true;
+      if (c.dep === 2) double = true;
+    }
+    { const n = 5000, t0 = performance.now(); for (let k = 0; k < n; k++) c.ecartCouches(1e9); log.push([`ce que coûte au car de chercher les poteaux couchés sur son chemin (${CL.mobilier.couches.length} par terre) : ${((performance.now() - t0) / n * 1000).toFixed(2)} µs`, true]); }
+    log.push([`le car de la ligne 12 s'arrête devant (${arrete}), le double (${double}), passe (x = ${c.x.toFixed(0)}${c.x > it.x - 20 ? ', ' + c.etat + ', ' + c.v.toFixed(1) + ' m/s, retenu par ' + (c.obst ? (c.obst.couche ? 'un poteau' : c.obst.velo ? 'un cycliste' : c.obst.zVoie !== undefined ? 'une voiture' : 'quelqu\'un') + ' en ' + c.obst.x.toFixed(1) + ', ' + c.obst.z.toFixed(1) : 'rien') : ''}) ; jamais dessus (${touche} images)`, arrete && double && c.x < it.x - 20 && touche === 0]);
+    return log;
+  });
+  await etape('assistee-poteau', () => {
+    const log = [], J = CL.jeu, it = P.entree, o = it.obs;
+    if (!o) return [['le panneau est encore couché', false]];
+    for (const v of CL.voitures()) v.x = v.sens > 0 ? -330 : 330;
+    CL.remonter('van'); CL.mission.etape = 'retour'; CL.mission.itin = null;
+    CL.teleporter(70, 8.4, -Math.PI / 2); CL.step(2);
+    const tr = CL.tr, ct = CL.ctrl, E = tr.m.dims.emprise[0], L = Math.max(-E[2], E[3]), W = Math.max(-E[0], E[1]); ct.id = 1; ct.jx = 0; ct.jy = 0;
+    let touche = 0, vmin = 99, passe = false, decal = 0;
+    for (let k = 0; k < 60 * 40 && !passe; k++) {
+      CL.step(1);
+      if (P.touche(o, tr.pos.x, tr.pos.z, Math.sin(tr.h), Math.cos(tr.h), L, W)) touche++;
+      if (tr.pos.x < 40 && tr.pos.x > it.x) vmin = Math.min(vmin, tr.v);
+      decal = Math.max(decal, CL.pilote.decal);
+      if (tr.pos.x < it.x - 15) passe = true;
+    }
+    ct.id = null; P.freiner();
+    log.push([`la conduite assistée : le panneau couché dépasse dans sa file ; elle le contourne (décalée de ${decal.toFixed(2)} m), ou s'arrête devant ; jamais dessus (${touche} images ; ${passe ? 'passée' : 'arrêtée devant'}, ${vmin.toFixed(1)} m/s au plus lent)`, touche === 0 && (passe || vmin < 0.3)]);
+    return log;
+  });
+  // 12. une voiture du château, une balise couchée en travers de sa file : elle s'arrête, la contourne par l'autre file (rien
+  // ne descend), revient ; jamais dessus
+  await etape('chateau-poteau', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu, R = CL.relief.ROUTE, Vg = CL.village;
+    if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
+    J.joueur.placer(-99, -55, 0); CL.step(3);
+    // une balise debout, sur le bord droit de la montée (son côté, d'après la route : à droite de qui monte), sur la pente
+    let b = null, dir = null;
+    for (const x of M.liste) {
+      if (x.genre !== 'balise' || x.etat !== 'debout' || CL.relief.sol(x.x, x.z) < 4) continue;
+      let i0 = 0, d0 = 1e9; for (let i = 2; i < R.n - 2; i++) { const d = Math.hypot(R.x[i] - x.x, R.z[i] - x.z); if (d < d0) { d0 = d; i0 = i; } }
+      const tx = R.x[i0 + 2] - R.x[i0 - 2], tz = R.z[i0 + 2] - R.z[i0 - 2], l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l; // (la droite de qui monte)
+      if ((x.x - R.x[i0]) * nx + (x.z - R.z[i0]) * nz > 2.5 && d0 < 5) { b = x; dir = [-nx, -nz]; break; }
+    }
+    if (!b) return [['une balise sur le bord droit de la montée', false]];
+    P.renverse(b, dir[0], dir[1], 4);
+    const o = b.obs; b.du = 1e9;
+    if (!o) return [['la balise couchée', false]];
+    // la voiture du château la plus basse, 40 m avant la balise ; l'autre au loin, sur le tour
+    const [vo, autre] = [...Vg.voitures].sort((a, c) => a.s - c.s), C = vo.C;
+    let sB = 0, dB = 1e9; for (let i = 0; i < C.n; i++) { const d = Math.hypot(C.X[i] - o.x, C.Z[i] - o.z); if (d < dB) { dB = d; sB = i; } }
+    if (sB > C.L / 2) return [['la balise sur le chemin de la montée', false]];
+    if (autre) { autre.s = sB + 260; autre.v = 0; autre.poser(); }
+    vo.s = Math.max(0, sB - 40); vo.v = 6; vo.a = 0; vo.range = 0; vo.dec = vo.decV = vo.decBut = 0; vo.detresse = 0; vo.poser();
+    let touche = 0, arretee = false, decMax = 0;
+    for (let k = 0; k < 60 * 60 && vo.s < sB + 15; k++) {
+      CL.step(1);
+      if (P.touche(o, vo.x, vo.z, vo.ax, vo.az, 2.1, 0.95)) touche++;
+      if (vo.v < 0.3 && vo.s < sB) arretee = true;
+      decMax = Math.max(decMax, vo.dec);
+    }
+    log.push([`une voiture du château, une balise couchée dans sa file (${o.r.toFixed(2)} m de demi-largeur) : elle s'arrête (${arretee}), la contourne par l'autre file (décalée de ${decMax.toFixed(1)} m), passe (${vo.s > sB + 14}) ; jamais dessus (${touche} images)`, arretee && decMax > 0.8 && vo.s > sB + 14 && touche === 0]);
+    return log;
+  });
 }
 
 if (scenario === 'sport') {

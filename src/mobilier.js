@@ -34,6 +34,17 @@
 //   la prendre (main.js), prendre(c) le dit à l'équipe, qui finit à pied.
 // Rien de calculé loin du véhicule conduit (une grille de 8 m) ; aucun appel de dessin de plus tant que rien n'est renversé ;
 // un petit maillage par poteau tombé (deux pour un panneau : sa face dans l'atlas).
+// Ce qui l'arrête (JOURNAL, lot 44, « Reste » : il se couchait par-dessus une clôture, un mur, dans une façade, sur une
+// voiture) : avant sa chute, on cherche où il peut se coucher (ou : le décor fusionné le long de sa chute, coupé par trois
+// plans verticaux, son axe et ses deux bords ; les boîtes de collision, pour ce qui n'est pas dans le décor fusionné, les
+// troncs, les voitures garées ; les rangs de vigne) : couché par terre s'il y a la place (sa glissade réduite d'autant), sinon
+// à côté (100 degrés du choc au plus : par terre, il ne traverse rien ; appuyé, sur ce qu'on ne connaît que par sa boîte, il
+// faut deviner sa hauteur), sinon appuyé contre l'obstacle, penché ; tout contre un mur, sans pouvoir pencher, il reste
+// debout (sa boîte arrête le véhicule) ; jamais dedans.
+// Ce que voient les autres d'un poteau couché (COUCHES : sa trace au sol, un segment et son rayon, refaite à chaque image
+// d'après son maillage) : les voitures de la départementale (vehicules.js), celles du château (village.js), le car
+// (autocar.js), la conduite assistée (pilote.js) ralentissent, s'arrêtent devant, le contournent s'il y a la place, ou
+// attendent ; jamais à travers.
 import * as THREE from 'three';
 import { MAT, B, C, T, fusion, indexer, compacter } from './modeles.js';
 import { sol } from './relief.js';
@@ -46,6 +57,17 @@ import { TRAVAUX } from './textes.js';
 
 /* ---------------------------------------------------------------- le registre (construction du monde) */
 export const MOBILIER = { liste: [], ao: null }; // (ao : le maillage des taches de contact, monde.js)
+// Les poteaux par terre (qui tombent, couchés, appuyés), vus de ceux qui roulent : { couche: true, x0, z0, x1, z1 (le pied,
+// la tête, au sol), x, z (le milieu), r (sa demi-largeur, et la marge), v: 0, it }. Refaite à chaque image (Mobilier : maj) ;
+// vide tant que rien n'est renversé.
+export const COUCHES = [];
+// La distance au sol de (x, z) au poteau couché o, et où, le long de lui (0 au pied, 1 à la tête) : SEG.d, SEG.t, SEG.x, SEG.z
+export const SEG = { d: 0, t: 0, x: 0, z: 0 };
+export function distCouche(o, x, z) {
+  const ex = o.x1 - o.x0, ez = o.z1 - o.z0, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - o.x0) * ex + (z - o.z0) * ez) / l2));
+  SEG.t = t; SEG.x = o.x0 + ex * t; SEG.z = o.z0 + ez * t; SEG.d = Math.hypot(x - SEG.x, z - SEG.z);
+  return SEG.d;
+}
 class Meuble {
   constructor(genre, x, z) {
     this.genre = genre; this.x = x; this.z = z; this.k = MOBILIER.liste.length;
@@ -53,6 +75,7 @@ class Meuble {
     this.nuits = []; this.fils = []; this.taches = []; this.boites = [];
     // en jeu : debout, tombe (il tombe), couche (par terre), equipe (l'équipe s'en occupe)
     this.etat = 'debout'; this.g = null; this.chute = null; this.du = 0; this.h = 1; this.y0 = 0;
+    this.large = 0.15; this.obs = null; // (sa demi-largeur, d'après son maillage ; ce que voient ceux qui roulent : COUCHES)
     this.iNuit = undefined; // (sa flaque dans les lumières de Solumatic : monde.js)
   }
   // ses géométries du décor fusionné (Grille) ; rend la liste, à pousser telle quelle
@@ -105,6 +128,40 @@ const TENIR = { d: [-0.12, 1.22, 0.4], g: [0.1, 1.05, 0.42] };
 const AXE = new THREE.Vector3(), V3 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), SONDE = new THREE.Vector3();
 // le cap (dx, dz) et l'angle th depuis la verticale : le poteau penché vers (dx, dz) (son axe y local y pointe)
 function orienter(q, dx, dz, th) { AXE.set(dz, 0, -dx); return q.setFromAxisAngle(AXE, th); }
+
+/* ---------------------------------------------------------------- où il peut tomber
+   Les triangles du décor fusionné autour du pied (TRI : neuf flottants chacun, relevés une fois par chute) ; ce que la
+   chute y touche, dans le plan vertical de chaque direction essayée. PTS : les points touchés (x, z), pour savoir si une
+   boîte de collision est déjà dans le décor (sa hauteur est alors connue) ; une boîte sans décor (un tronc, une voiture
+   garée, une haie) : sa hauteur d'après ce qu'elle est. */
+const MT = T; // (les types de matière, modeles.js : le feuillage ne l'arrête pas)
+const TRI = { n: 0, p: new Float32Array(9 * 2048) };
+const PTS = { n: 0, p: new Float32Array(2 * 512) };
+const S0 = 0.3;          // m : ce qui touche son axe ne compte pas (debout, il le traversait déjà : un avant-toit au-dessus de lui ;
+                         // un mur tout contre lui, sa boîte le voit)
+const BAS = 0.4;         // m : au ras de son pied (moins de 0,5 m), plus bas que ça : son socle, une bordure
+const AU_SOL = 0.3;      // m : couché par terre, il passe par-dessus ce qui est plus bas (une bordure, une dalle)
+const ECARTS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75]; // (les directions essayées, depuis celle du choc ; le côté où il part d'abord)
+const COINCE = 0.12;     // rad : nulle part il ne penche plus que ça (tout contre un mur, sous un avant-toit) : il ne tombe pas
+const ESSAI = { ux: 0, uz: 0, libre: 0, th: 0 };
+// où le rayon (x, z) + (ux, uz) s entre dans la boîte b élargie de w, pour s de 0 à L (ou Infinity)
+function entree(b, x, z, ux, uz, w, L) {
+  let px, pz, dx, dz, hx, hz;
+  if (b.o) { const o = b.o; px = (x - o.cx) * o.co - (z - o.cz) * o.si; pz = (x - o.cx) * o.si + (z - o.cz) * o.co; dx = ux * o.co - uz * o.si; dz = ux * o.si + uz * o.co; hx = o.hw + w; hz = o.hd + w; }
+  else { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; px = x - cx; pz = z - cz; dx = ux; dz = uz; hx = (b.x1 - b.x0) / 2 + w; hz = (b.z1 - b.z0) / 2 + w; }
+  let t0 = 0, t1 = L;
+  for (const [p, d, hh] of [[px, dx, hx], [pz, dz, hz]]) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(p) > hh) return Infinity; continue; }
+    let a = (-hh - p) / d, c = (hh - p) / d; if (a > c) { const e = a; a = c; c = e; }
+    if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) return Infinity;
+  }
+  return t0;
+}
+// (x, z) dans la boîte b élargie de e ?
+function dansBoite(b, x, z, e) {
+  if (b.o) { const o = b.o, lx = (x - o.cx) * o.co - (z - o.cz) * o.si, lz = (x - o.cx) * o.si + (z - o.cz) * o.co; return Math.abs(lx) <= o.hw + e && Math.abs(lz) <= o.hd + e; }
+  return x >= b.x0 - e && x <= b.x1 + e && z >= b.z0 - e && z <= b.z1 + e;
+}
 
 /* ---------------------------------------------------------------- les copies et les caches */
 // Les triangles de morceaux du décor fusionné (indices i0 à i0 + n de chaque maillage), recopiés dans une géométrie à part,
@@ -189,6 +246,12 @@ export class Mobilier {
     this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
     this.grille = new Map();
     for (const it of this.liste) this.ranger(it);
+    // ce qui arrête un poteau qui tombe : le décor fusionné (ses maillages, monde.js : Grille ; pas les détails fins), les
+    // boîtes de collision, sauf celles du mobilier (on ne s'appuie pas sur un autre poteau, qu'on renverserait)
+    this.decor = c.scene.children.filter(o => o.isMesh && (o.name === 'décor' || o.name === 'détails') && o.geometry.index);
+    for (const m of this.decor) if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    this.siennes = new Set(); for (const it of this.liste) for (const b of it.boites) this.siennes.add(b);
+    this.vuB = 0; // (une boîte vue une fois par essai)
     this.tombent = [];      // ceux qui tombent (animés)
     this.couches = [];      // ceux qui sont par terre, à remplacer
     this.camionnettes = []; // la camionnette garée de l'équipe (main.js : on peut la prendre)
@@ -275,27 +338,40 @@ export class Mobilier {
         if (it.etat !== 'debout' || !it.plage.morceaux.length || !this.touche(it, cx, cz, R)) continue;
         // (on ne renverse pas en s'en éloignant : en reculant contre un poteau qu'on vient de longer)
         if ((it.x - cx) * vx + (it.z - cz) * vz < -0.3 * Math.hypot(it.x - cx, it.z - cz) * Math.hypot(vx, vz)) continue;
-        this.renverser(it, vx, vz, cx, cz, tr); n++;
+        if (this.renverser(it, vx, vz, cx, cz, tr)) n++;
       }
     }
     return n;
   }
 
-  // Le poteau it renversé par un véhicule qui va à (vx, vz), touché par son cercle centré en (cx, cz)
+  // Le poteau it renversé par un véhicule qui va à (vx, vz), touché par son cercle centré en (cx, cz) ; rend faux s'il ne
+  // peut pas tomber (coincé tout contre un mur : il reste debout, sa boîte arrête le véhicule)
   renverser(it, vx, vz, cx, cz, tr) {
+    if (it.coinceM !== undefined && this.minutes < it.coinceM) return false; // (coincé il y a un instant : on ne recommence pas)
     const G = GENRES[it.genre] || GENRES.panneau, c = this.c, r = this.r, s = Math.hypot(vx, vz), m = G.masse;
     // il tombe dans le sens du véhicule, un peu écarté de son milieu (frôlé de côté, il part de côté)
     let dx = vx / s, dz = vz / s;
     { const rx = it.x - cx, rz = it.z - cz, l = Math.hypot(rx, rz) || 1; dx += rx / l * 0.6; dz += rz / l * 0.6; const k = Math.hypot(dx, dz) || 1; dx /= k; dz /= k; }
+    // (le côté où il part : celui où le véhicule l'a frôlé)
+    const cote = (vx * (it.z - cz) - vz * (it.x - cx)) >= 0 ? 1 : -1;
     for (const b of it.boites) c.col.retirer(b);
     this.construire(it);
     this.voir(it, false);
-    const h = it.h, vb = s * (1 - m) * 0.5;
-    // où il finira couché : au bout de sa glissade ; l'angle pour que sa tête touche le sol (en pente), ce qu'il faut le
-    // soulever pour que rien ne passe sous le sol (une traverse, un bras de lampe)
-    const xf = it.x + dx * vb * vb / 12, zf = it.z + dz * vb * vb / 12;
-    const rest = Math.max(1.05, Math.min(2.1, Math.PI / 2 + Math.atan2(sol(xf, zf) - sol(xf + dx * h, zf + dz * h), h)));
-    it.chute = { dx, dz, sx: dx, sz: dz, th: 0, om: s / (h * (0.6 + m)) * 1.6 + 0.25, vb, vy: s > 4 ? (s - 4) * 0.35 * (1 - m) : 0, y: 0, bx: it.x, bz: it.z, rest, lev: this.soulever(it, dx, dz, rest), rebonds: 0, posee: false, sol0: sol(it.x, it.z) };
+    const h = it.h;
+    let vb = s * (1 - m) * 0.5, vy = s > 4 ? (s - 4) * 0.35 * (1 - m) : 0;
+    // où il finira : couché par terre au bout de sa glissade (l'angle pour que sa tête touche le sol, en pente), ou appuyé
+    // contre ce qui l'arrête ; ce qu'il faut le soulever pour que rien ne passe sous le sol (une traverse, un bras de lampe)
+    const O = this.ou(it, dx, dz, cote, vb, vy);
+    if (O.coince) {
+      this.voir(it, true); for (const b of it.boites) c.col.remettre(b);
+      c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null;
+      it.coinceM = this.minutes + 0.75;
+      return false;
+    }
+    dx = O.dx; dz = O.dz;
+    if (!O.couche) { vb = 0; vy = 0; } // (appuyé : il pivote sur son pied, sans sauter ni glisser)
+    const rest = O.rest;
+    it.chute = { dx, dz, sx: dx, sz: dz, th: 0, om: s / (h * (0.6 + m)) * 1.6 + 0.25, vb, vy, y: 0, bx: it.x, bz: it.z, rest, lev: this.soulever(it, dx, dz, rest), rebonds: 0, posee: false, sol0: sol(it.x, it.z), gl: 0, glMax: O.gl, appui: !O.couche };
     it.etat = 'tombe'; this.tombent.push(it); this.stats.renverses++;
     it.du = this.echeance(this.minutes);
     // le véhicule : secoué, un peu ralenti (jamais arrêté net)
@@ -313,6 +389,7 @@ export class Mobilier {
     // l'équipe au travail tout près le voit faire
     const E = this.equipe;
     if (E && E.A && Math.hypot(E.it.x - it.x, E.it.z - it.z) < 70) this.dire(E.A.w, TRAVAUX.encore, 2.6, true);
+    return true;
   }
   // le petit maillage du poteau tombé : ses triangles recopiés du décor, sa face de l'atlas ; son pied à l'origine
   construire(it) {
@@ -321,8 +398,9 @@ export class Mobilier {
     it.y0 = y0;
     const grp = new THREE.Group(), mesh = new THREE.Mesh(g, MAT);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = 1; grp.add(mesh);
-    let h = 0; const p = g.attributes.position.array;
-    for (let i = 1; i < p.length; i += 3) h = Math.max(h, p[i]);
+    let h = 0, l2 = 0; const p = g.attributes.position.array;
+    for (let i = 1; i < p.length; i += 3) { h = Math.max(h, p[i]); l2 = Math.max(l2, p[i - 1] * p[i - 1] + p[i + 1] * p[i + 1]); }
+    it.large = Math.max(0.08, Math.sqrt(l2));
     if (it.atlas.morceaux.length) {
       const f = copierFace(it.atlas.morceaux, it.x, y0, it.z);
       if (f) { const mf = new THREE.Mesh(f.g, f.mat); mf.renderOrder = 1; grp.add(mf); const q = f.g.attributes.position.array; for (let i = 1; i < q.length; i += 3) h = Math.max(h, q[i]); }
@@ -342,6 +420,160 @@ export class Mobilier {
       for (let i = 0; i < p.length; i += 3) { V3.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(Q0); if (V3.y < y) y = V3.y; }
     }
     return -y + 0.015;
+  }
+
+  /* -------------------------------------------------------------- où il tombe (rien ne le traverse) */
+  // Le poteau it, poussé vers (dx, dz) (cote : le côté où il part s'il ne peut pas tomber droit devant), lancé (vb : sa
+  // glissade, vy : son saut) : rend { dx, dz, rest, gl, couche } : sa direction, l'angle où il s'arrête depuis la verticale,
+  // ce qu'il peut glisser, couché par terre (ou appuyé contre un obstacle).
+  ou(it, dx, dz, cote, vb, vy) {
+    const h = it.h, w = Math.min(0.35, it.large);
+    // la glissade qu'il ferait (au sol, freinée à 6 m/s² ; en l'air, sur son élan)
+    const gl0 = vb > 0 ? vb * (vy > 0 ? 2 * vy / 9.81 : 0) + vb * vb / 12 : 0;
+    this.trianglesPres(it.x, it.z, Math.min(gl0, 12) + h + 1.5);
+    let mieux = null;
+    for (let k = 0; k < ECARTS.length; k++) {
+      const a = ECARTS[k];
+      const E = this.essai(it, dx, dz, a * cote, h, w, gl0 + h);
+      // il a la place de se coucher : par terre, sa glissade jusqu'à ce qui l'arrête
+      if (E.libre >= h + 0.1) {
+        const gl = Math.min(gl0, Math.max(0, E.libre - h - 0.1)), ux = E.ux, uz = E.uz, fx = it.x + ux * gl, fz = it.z + uz * gl;
+        const rest = Math.max(1.05, Math.min(2.1, Math.PI / 2 + Math.atan2(sol(fx, fz) - sol(fx + ux * h, fz + uz * h), h)));
+        return { dx: ux, dz: uz, rest, gl, couche: true };
+      }
+      // sinon, appuyé : là où il penche le plus (à 40 degrés du choc au plus, si c'est assez penché ; sinon plus loin)
+      if (Math.abs(a) < 1 || !mieux || mieux.th < 0.3) if (!mieux || E.th > mieux.th + 0.02) mieux = { dx: E.ux, dz: E.uz, th: E.th };
+    }
+    return { dx: mieux.dx, dz: mieux.dz, rest: Math.max(0, mieux.th - 0.01), gl: 0, couche: false, coince: mieux.th < COINCE };
+  }
+  // Une direction essayée (l'écart a depuis (dx, dz)) : ESSAI.libre, la place qu'il a devant lui, au ras du sol (ce qui est
+  // plus haut que AU_SOL) ; ESSAI.th, l'angle où il touche le premier obstacle (depuis la verticale), s'il tombe de son pied
+  essai(it, dx, dz, a, h, w, L) {
+    const c = Math.cos(a), s = Math.sin(a), ux = dx * c - dz * s, uz = dx * s + dz * c, E = ESSAI;
+    E.ux = ux; E.uz = uz; E.libre = Infinity; E.th = Infinity;
+    const yF = it.y0, base = it.y0 - sol(it.x, it.z); // (le pied : sur une dalle, une bordure)
+    this.decorVu(it.x, it.z, yF, base, ux, uz, h, w, L);
+    this.boitesVues(it.x, it.z, yF, base, ux, uz, h, w, L);
+    this.rangsVus(it.x, it.z, yF, ux, uz, h, w, L);
+    return E;
+  }
+  // les triangles du décor fusionné dont l'emprise touche le carré de demi-côté R autour de (x, z) (cachés : un poteau
+  // tombé, un vélo pris, sautés ; le feuillage aussi : il passe à travers)
+  trianglesPres(x, z, R) {
+    let n = 0, T = TRI.p;
+    for (const m of this.decor) {
+      const bb = m.geometry.boundingBox;
+      if (x + R < bb.min.x || x - R > bb.max.x || z + R < bb.min.z || z - R > bb.max.z) continue;
+      const ix = m.geometry.index.array, P = m.geometry.attributes.position.array, x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R;
+      const at = m.geometry.attributes.aMat, ty = at ? at.array : null;
+      for (let t = 0; t < ix.length; t += 3) {
+        const a = ix[t], b = ix[t + 1], cc = ix[t + 2];
+        if ((a === b && b === cc) || (ty && ty[a] === MT.feuillage)) continue;
+        const ax = P[a * 3], bx = P[b * 3], cx = P[cc * 3];
+        if ((ax < x0 && bx < x0 && cx < x0) || (ax > x1 && bx > x1 && cx > x1)) continue;
+        const az = P[a * 3 + 2], bz = P[b * 3 + 2], cz = P[cc * 3 + 2];
+        if ((az < z0 && bz < z0 && cz < z0) || (az > z1 && bz > z1 && cz > z1)) continue;
+        if ((n + 1) * 9 > T.length) { const T2 = new Float32Array(T.length * 2); T2.set(T); T = TRI.p = T2; }
+        const k = n * 9;
+        T[k] = ax; T[k + 1] = P[a * 3 + 1]; T[k + 2] = az; T[k + 3] = bx; T[k + 4] = P[b * 3 + 1]; T[k + 5] = bz; T[k + 6] = cx; T[k + 7] = P[cc * 3 + 1]; T[k + 8] = cz;
+        n++;
+      }
+    }
+    TRI.n = n;
+  }
+  // Le décor fusionné le long de la chute : chaque triangle coupé par trois plans verticaux (l'axe du poteau, ses deux bords),
+  // le morceau coupé vu dans le plan de chute (s le long de la chute, y au-dessus du pied). ESSAI.th : le plus petit angle
+  // depuis la verticale de ce qu'il atteint (à moins de h de son pied : l'angle d'un segment vu du pied varie dans un seul
+  // sens, ses bouts suffisent) ; ESSAI.libre : le plus proche de ce qui dépasse du sol de plus de AU_SOL
+  decorVu(x, z, yF, base, ux, uz, h, w, L) {
+    const E = ESSAI, T = TRI.p, nx = -uz, nz = ux;
+    PTS.n = 0;
+    for (const o of [0, -w, w]) {
+      const ox = x + nx * o, oz = z + nz * o;
+      for (let t = 0; t < TRI.n; t++) {
+        const k = t * 9;
+        const d0 = (T[k] - ox) * nx + (T[k + 2] - oz) * nz, d1 = (T[k + 3] - ox) * nx + (T[k + 5] - oz) * nz, d2 = (T[k + 6] - ox) * nx + (T[k + 8] - oz) * nz;
+        if ((d0 > 0 && d1 > 0 && d2 > 0) || (d0 < 0 && d1 < 0 && d2 < 0)) continue;
+        // les deux points où ses côtés traversent le plan (un triangle couché dans le plan : sauté)
+        let np = 0, ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
+        for (let e = 0; e < 3; e++) {
+          const j = (e + 1) % 3, di = e === 0 ? d0 : e === 1 ? d1 : d2, dj = j === 0 ? d0 : j === 1 ? d1 : d2;
+          let f;
+          if (di === 0) f = 0; else if ((di > 0 && dj < 0) || (di < 0 && dj > 0)) f = di / (di - dj); else continue;
+          const px = T[k + e * 3] + (T[k + j * 3] - T[k + e * 3]) * f, py = T[k + e * 3 + 1] + (T[k + j * 3 + 1] - T[k + e * 3 + 1]) * f, pz = T[k + e * 3 + 2] + (T[k + j * 3 + 2] - T[k + e * 3 + 2]) * f;
+          if (np === 0) { ax = px; ay = py; az = pz; } else { bx = px; by = py; bz = pz; }
+          np++;
+        }
+        if (np !== 2) continue;
+        // dans le plan de chute : s le long de la chute (coupé à S0..L), g au-dessus du sol là où il est, y au-dessus du pied
+        let sA = (ax - ox) * ux + (az - oz) * uz, sB = (bx - ox) * ux + (bz - oz) * uz;
+        if ((sA < S0 && sB < S0) || (sA > L && sB > L)) continue;
+        let gA = ay - sol(ax, az), gB = by - sol(bx, bz), yA = ay - yF, yB = by - yF;
+        if (sA > sB) { let e = sA; sA = sB; sB = e; e = gA; gA = gB; gB = e; e = yA; yA = yB; yB = e; e = ax; ax = bx; bx = e; e = az; az = bz; bz = e; }
+        if (sB - sA > 1e-6) {
+          const c0 = Math.max(0, (S0 - sA) / (sB - sA)), c1 = Math.min(1, (L - sA) / (sB - sA)), ds = sB - sA, dg = gB - gA, dy = yB - yA;
+          const s0 = sA + ds * c0, s1 = sA + ds * c1; gB = gA + dg * c1; gA += dg * c0; yB = yA + dy * c1; yA += dy * c0; sA = s0; sB = s1;
+        }
+        // ce qui touche le pied et reste bas : son socle, une bordure
+        if (gA - base < BAS && gB - base < BAS && sB < 0.5) continue;
+        // la place au ras du sol : jusqu'à ce qui dépasse de plus de AU_SOL (noté : une boîte où il y en a est vue ici)
+        const hA = gA - base - AU_SOL, hB = gB - base - AU_SOL;
+        if ((hA > 0 || hB > 0) && PTS.n < 512) { PTS.p[PTS.n * 2] = (ax + bx) / 2; PTS.p[PTS.n * 2 + 1] = (az + bz) / 2; PTS.n++; }
+        if (hA > 0) { if (sA < E.libre) E.libre = sA; }
+        else if (hB > 0) { const sc = sA + (sB - sA) * hA / (hA - hB); if (sc < E.libre) E.libre = sc; }
+        // l'angle où il touche (le segment, à la portée du poteau)
+        const ds = sB - sA, dy = yB - yA;
+        let t0 = 0, t1 = 1;
+        const qa = ds * ds + dy * dy, qb = 2 * (sA * ds + yA * dy), qc = sA * sA + yA * yA - h * h;
+        if (qa > 1e-12) {
+          const D = qb * qb - 4 * qa * qc; if (D < 0) continue;
+          const r = Math.sqrt(D); t0 = Math.max(t0, (-qb - r) / (2 * qa)); t1 = Math.min(t1, (-qb + r) / (2 * qa));
+        } else if (qc > 0) continue;
+        if (t0 > t1) continue;
+        for (const tt of [t0, t1]) { const ph = Math.atan2(sA + ds * tt, yA + dy * tt); if (ph < E.th) E.th = ph; }
+      }
+    }
+  }
+  // Les boîtes de collision le long de la chute (pas celles du mobilier ; pas celle où il se tient, une boîte de tout un
+  // terrain) : leur bord, et leur hauteur (le décor l'a vue : rien à deviner ; sinon un bâtiment, un tronc, haut ; une
+  // voiture garée, 1,45 m ; autre chose, une haie, un banc, 1 m)
+  boitesVues(x, z, yF, base, ux, uz, h, w, L) {
+    const E = ESSAI, col = this.c.col, ex = x + ux * L, ez = z + uz * L, vu = ++this.vuB;
+    for (let i = Math.floor((Math.min(x, ex) - w) / 8); i <= Math.floor((Math.max(x, ex) + w) / 8); i++) for (let j = Math.floor((Math.min(z, ez) - w) / 8); j <= Math.floor((Math.max(z, ez) + w) / 8); j++) {
+      const l = col.cases.get(col.cle(i, j)); if (!l) continue;
+      for (const b of l) {
+        if (b.vuM === vu || b.fantome || this.siennes.has(b)) continue;
+        b.vuM = vu;
+        if (dansBoite(b, x, z, -0.05)) continue;
+        const sb = entree(b, x, z, ux, uz, w, L);
+        if (sb === Infinity) continue;
+        // (le décor l'a vue : il la connaît mieux ; sauf tout contre lui, où il ne regarde pas, S0)
+        let deja = sb < S0 ? false : null;
+        for (let k = 0; k < PTS.n && deja === null; k++) if (dansBoite(b, PTS.p[k * 2], PTS.p[k * 2 + 1], 0.3)) deja = true;
+        if (deja) continue;
+        const petite = b.x1 - b.x0 < 1.6 && b.z1 - b.z0 < 1.6, H = b.haut || (petite && !b.vehicule) ? 40 : b.vehicule ? 1.45 : 1.0;
+        if (sb < E.libre) E.libre = sb;
+        if (sb >= h) continue;
+        const yb = sol(x + ux * sb, z + uz * sb) + H - yF;
+        const th = Math.max(Math.atan2(sb, Math.max(0.05, yb)), Math.asin(Math.min(1, sb / h)));
+        if (th < E.th) E.th = th;
+      }
+    }
+  }
+  // les rangs de vigne (collisions.js : parcelle ; des rangs le long de z, 0,64 m de large, 1,2 m de haut en décembre)
+  rangsVus(x, z, yF, ux, uz, h, w, L) {
+    const E = ESSAI, ex = x + ux * L, ez = z + uz * L;
+    if (Math.abs(ux) < 1e-3) return;
+    for (const q of this.c.col.parcelles) {
+      if (Math.max(x, ex) < q.x0 || Math.min(x, ex) > q.x1 || Math.max(z, ez) < q.zr0 || Math.min(z, ez) > q.zr1) continue;
+      for (let k = 0; k < q.n; k++) {
+        const rx = q.xr + k * q.ecart - Math.sign(ux) * (0.32 + w), sb = (rx - x) / ux;
+        if (sb < 0 || sb > L) continue;
+        const zz = z + uz * sb; if (zz < q.zr0 || zz > q.zr1) continue;
+        if (sb < E.libre) E.libre = sb;
+        if (sb < h) { const th = Math.max(Math.atan2(sb, Math.max(0.05, sol(x + ux * sb, zz) + 1.2 - yF)), Math.asin(Math.min(1, sb / h))); if (th < E.th) E.th = th; }
+      }
+    }
   }
   // montrer ou cacher le poteau dans le décor : ses triangles, sa face, sa lampe la nuit, ses fils, sa tache de contact
   voir(it, vu) {
@@ -373,7 +605,12 @@ export class Mobilier {
   /* -------------------------------------------------------------- la chute */
   tomber(it, dt) {
     const c = it.chute, h = it.h, g = it.g;
-    if (c.vb > 0) { c.bx += c.sx * c.vb * dt; c.bz += c.sz * c.vb * dt; if (c.y <= 0) c.vb = Math.max(0, c.vb - 6 * dt); }
+    // (sa glissade : jusqu'à ce qui l'arrêterait, pas plus : ou)
+    if (c.vb > 0) {
+      const lim = c.glMax ?? Infinity, d = Math.min(c.vb * dt, lim - (c.gl || 0));
+      c.bx += c.sx * d; c.bz += c.sz * d; c.gl = (c.gl || 0) + d;
+      if (c.gl >= lim - 1e-4) c.vb = 0; else if (c.y <= 0) c.vb = Math.max(0, c.vb - 6 * dt);
+    }
     if (c.y > 0 || c.vy > 0) {
       c.vy -= 9.81 * dt; c.y += c.vy * dt;
       if (c.y <= 0) { c.y = 0; if (c.vy < -1.5) { c.vy *= -0.3; this.poussiere(it, 0.4); } else c.vy = 0; }
@@ -430,6 +667,25 @@ export class Mobilier {
     return lod.vu(g.position.x + (it.chute ? it.chute.dx : 0) * it.h / 2, g.position.y + 0.5, g.position.z + (it.chute ? it.chute.dz : 0) * it.h / 2, it.h / 2 + 0.5);
   }
 
+  /* -------------------------------------------------------------- ce que voient ceux qui roulent */
+  // COUCHES : chaque poteau par terre (qui tombe, couché, appuyé, posé par l'équipe ; pas porté à l'épaule, ni rentré dans la
+  // camionnette), la trace au sol de son axe d'après son maillage, plus large d'autant que lui (un panneau, un bras de lampe)
+  majCouches() {
+    COUCHES.length = 0;
+    for (let i = 0; i < this.tombent.length; i++) this.couche(this.tombent[i]);
+    for (let i = 0; i < this.couches.length; i++) this.couche(this.couches[i]);
+  }
+  couche(it) {
+    const g = it.g, E = this.equipe;
+    if (!g || !g.visible || (E && E.it === it && E.porte)) return;
+    V3.set(0, 1, 0).applyQuaternion(g.quaternion);
+    if (Math.hypot(V3.x, V3.z) * it.h < 0.4) return; // (presque debout : relevé)
+    const o = it.obs || (it.obs = { couche: true, it, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, r: 0.4, v: 0 });
+    o.x0 = g.position.x; o.z0 = g.position.z; o.x1 = o.x0 + V3.x * it.h; o.z1 = o.z0 + V3.z * it.h;
+    o.x = (o.x0 + o.x1) / 2; o.z = (o.z0 + o.z1) / 2; o.r = 0.25 + Math.min(0.5, it.large);
+    COUCHES.push(o);
+  }
+
   /* -------------------------------------------------------------- à chaque image */
   // c : { t, minutes, ego, danger, ecraseur, vehicules } (main.js : bourg)
   maj(dt, c) {
@@ -440,6 +696,7 @@ export class Mobilier {
     }
     if (this.gen) this.creer();
     if (this.equipe) this.travailler(dt, c);
+    this.majCouches();
     // les échéances, une fois par seconde
     if ((this.tDu -= dt) > 0 || !this.couches.length) return;
     this.tDu = 1;
