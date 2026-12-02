@@ -5045,6 +5045,62 @@ if (scenario === 'sport') {
     log.push([`au clavier, par à-coups (16 m/s, comme le banc derive) : la glisse tenue ${R.akoups.tenue.toFixed(1)} s sur 2,8, ${R.akoups.bm.toFixed(0)}° au plus`, R.akoups.tenue > 1.8 && R.akoups.bm < 70]);
     return log;
   });
+  // 4 bis. au doigt (02/12/2026), par le vrai chemin des entrées (controles.js : le manche ; main.js : conduire) : la
+  // croisière (le doigt posé, puis vers le haut) ; le geste du frein à main (vers le bas et sur le côté, lancée), puis le
+  // doigt levé : l'arrière raccroche ; le geste puis le doigt de côté et vers le haut, tenu sans corriger : pas de
+  // tête-à-queue ; la glisse tenue à 20, 30, 40 degrés par un joueur qui corrige (comme le banc contre, 0,1 s de réaction) ;
+  // tenue puis redressée à demi-doigt. (Avant : la Vrille, assez puissante pour atteindre sa croisière en glissant, levait
+  // le pied et la glisse retombait d'un coup : à 30 degrés, 8,3 degrés d'écart, 2 s sur 3 dans la cible.)
+  await etape('au doigt', () => {
+    const log = [], C = CL.ctrl, DEG = 180 / Math.PI, tr = CL.tr;
+    const doigt = (jx, jy) => { C.clav.x = C.clav.y = 0; C.clav.fm = false; C.pad.x = C.pad.y = 0; C.pad.fm = false; C.combiner(); C.id = 7; C.jx = jx; C.jy = jy; };
+    const doigtVolant = (u, jy) => doigt(Math.abs(u) < 0.005 ? 0 : -Math.sign(u) * (0.2 + 0.8 * Math.pow(Math.min(1, Math.abs(u)), 1 / 1.2)), jy);
+    const lever = () => { C.id = null; C.jx = C.jy = 0; };
+    const PID = cible => { let I = 0, e0 = null, de = 0; return vu => { const e = (cible + vu) / DEG, h = 1 / 60; if (e0 !== null) de += ((e - e0) / h - de) * 0.2; e0 = e; I = Math.max(-1, Math.min(1, I + 1.5 * e * h)); return Math.max(-1, Math.min(1, 2 * e + 0.35 * de + I)); }; };
+    // (la route dégagée, le décor et les autres corps retirés : on mesure la tenue de route)
+    const essai = (joueur, T, v0 = 18) => SP.sansDecor(() => {
+      const maj = CL.chocs.maj, heurter = tr.heurter; CL.chocs.maj = () => {}; tr.heurter = () => false;
+      try {
+        SP.lancer(-185, v0); tr.pedale = 0.3;
+        for (let k = 0; k < 30; k++) { SP.clavier(tr.v < v0 ? -1 : 0, 0, false); tr.sol = 'asphalte'; CL.step(1); tr.v = v0; }
+        const R = { t: [], b: [], v: [] }, vus = [];
+        for (let k = 0; k <= (0.4 + T) * 60; k++) {
+          const t = k / 60; vus.push(SP.beta(tr) * DEG);
+          if (t < 0.4) doigt(-0.8, 0.8); else joueur(t - 0.4, vus[Math.max(0, vus.length - 7)]);
+          tr.sol = 'asphalte'; CL.step(1);
+          R.t.push(t - 0.4); R.b.push(SP.beta(tr) * DEG); R.v.push(tr.v);
+        }
+        return R;
+      } finally { CL.chocs.maj = maj; tr.heurter = heurter; lever(); SP.lacher(); CL.step(1); }
+    });
+    const entre = (R, t0, t1) => R.b.filter((b, i) => R.t[i] >= t0 && R.t[i] <= t1);
+    const f = x => x.toFixed(1);
+    // la croisière : le doigt posé presque droit, puis vers le haut
+    for (const [jy, nom] of [[0, 'posé'], [-0.6, 'vers le haut']]) {
+      const vm = SP.sansDecor(() => { SP.lancer(-185, 0); let m = 0; for (let k = 0; k < 400; k++) { doigt(0.21, jy); tr.sol = 'asphalte'; CL.step(1); m = Math.max(m, tr.v); } lever(); return m; });
+      log.push([`au doigt, ${nom} : la croisière à ${f(vm)} m/s`, jy ? vm > 19 && vm < 24 : vm > 14.5 && vm < 17.5]);
+    }
+    // le geste du frein à main, puis le doigt levé
+    { const R = essai(() => lever(), 2.5), pic = -Math.min(...R.b), reste = Math.max(...entre(R, 1.2, 9).map(Math.abs));
+      log.push([`le geste du frein à main à 18 m/s (vers le bas et sur le côté), puis le doigt levé : l'arrière part à ${f(pic)} degrés, raccroche (${f(reste)} une seconde après)`, pic > 10 && pic < 40 && reste < 3]); }
+    // le geste, puis le doigt de côté et vers le haut, tenu sans corriger
+    for (const jx of [-0.5, -0.8]) {
+      const R = essai(() => doigt(jx, -0.6), 3), max = Math.max(...R.b.map(Math.abs)), vmin = Math.min(...R.v);
+      log.push([`le geste, puis le doigt tenu de côté (${jx}) et vers le haut 3 s, sans corriger : la glisse jusqu'à ${f(max)} degrés, pas de tête-à-queue (${f(vmin)} m/s au moins)`, max < 60 && vmin > 5]);
+    }
+    // la glisse tenue à 20, 30, 40 degrés (le doigt vers le haut, de côté, qui corrige)
+    for (const cible of [20, 30, 40]) {
+      const pid = PID(cible), R = essai((t, vu) => doigtVolant(pid(vu), -0.6), 4.2), L = entre(R, 1, 4).map(b => -b);
+      const ecart = L.reduce((s, b) => s + Math.abs(b - cible), 0) / L.length, dans = L.filter(b => Math.abs(b - cible) < 7).length / 60;
+      log.push([`au doigt, la glisse tenue à ${cible} degrés : ${f(ecart)} degrés d'écart en moyenne, de ${(Math.min(...L)).toFixed(0)} à ${(Math.max(...L)).toFixed(0)}, ${f(dans)} s sur 3 à moins de 7 degrés`, ecart < 5 && dans > 2.2 && Math.max(...L) < 55]);
+    }
+    // tenue à 30 degrés 1,5 s, puis redressée à demi-doigt
+    { let fini = false; const pid = PID(30);
+      const R = essai((t, vu) => { let u; if (t < 1.5) u = pid(vu); else { if (vu > -4) fini = true; u = fini ? 0 : -0.5; } doigtVolant(u, t < 1.5 ? -0.6 : -0.3); }, 4);
+      const i = R.t.findIndex((t, k) => t >= 1.5 && R.b[k] > -5), tc = i < 0 ? 99 : R.t[i] - 1.5, autre = Math.max(0, ...entre(R, 1.5, 9)), reste = Math.max(...entre(R, 1.5 + tc + 1, 9).map(Math.abs));
+      log.push([`tenue à 30 degrés puis redressée à demi-doigt : rattrapée en ${f(tc)} s, de l'autre côté ${f(autre)} degrés, ${f(reste)} une seconde après`, tc < 1.2 && autre < 4 && reste < 2]); }
+    return log;
+  });
   // 5. un mur à pleine vitesse, à 20 images par seconde : il n'est pas traversé (la Vrille avance en plusieurs pas)
   await etape('le mur', () => {
     const log = [], tr = SP.lancer(-150, 0), g = SP.g, M = g.grange.murs;

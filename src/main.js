@@ -1874,6 +1874,10 @@ function conduire(dt, dtm, dernier = true) {
         // (le mode sport, le doigt franchement vers le haut : la croisière du véhicule en sport, kCroisiere ; vehicules.js)
         const vc = (tr.croisiere || croisiere(veh.genre)) * (tr.kCroisiere || 1) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
         gaz = Math.max(-1, Math.min(1, (vc - tr.v) * 0.9));
+        // (en glisse, le doigt poussé vers le haut tient l'accélérateur, même lancé à la vitesse de croisière : c'est lui qui
+        // tient la glisse ; avant, une voiture assez puissante pour y arriver en glissant, la Vrille, levait le pied et la
+        // glisse retombait d'un coup, de 34 à 5 degrés ; doigt de côté sans plus, la croisière, le pied se lève)
+        if (sy < -0.4 && tr.derive > 0) gaz = Math.max(gaz, tr.derive);
       }
     }
   } else if (tactile && libre) gaz = tr.v > 0.3 ? -0.5 : 0;
