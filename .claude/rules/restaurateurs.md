@@ -19,8 +19,10 @@ La relance plus tard (`tRel`, pendant leurs heures), une notification à la fois
 
 L'appel (`appeler`, l'écran d'appel de la tournée) ; son issue (`issue` : commande, plus tard, non ; `refus` : relancé après une commande pas signée).
 
-La commande (`restoCmd`, `quantite`, `envoyer`, `signera`) ; signée, elle est dans Vitisoft (`pourVitisoft`, pc.js), sans compter dans les ventes du jour (la tournée ne compte qu'à la facture).
+La commande (`restoCmd`, `quantite`, `envoyer`, `signera`) ; signée, elle est dans Vitisoft (pc.js, par mission.js `extras` : voir plus bas), sans compter dans les ventes du jour avant d'être facturée et transmise.
 
 L'app Missions (`ligneMissions` : « Hors mission »).
 
 Sauvegarde à part (`sauver`, `charger` ; sauvegarde.js `restos`), qui survit aux missions rejouées.
+
+La livraison (Teddy, 02/12/2026 ; mission.js : extras) : signée, la commande devient une commande à livrer (`nouvelleCmd`, `commandes`, `cmds` dans l'ordre des signatures ; `h-<id>` ; son bon `BL-0500...`, sa facture `F-2026-0300...` ; `du` réécrit en « le Relais... », `de` le complément ; son statut changé, la sauvegarde et le bureau suivent) ; son arrêt et sa place inscrits dans `lieux.arrets` et `lieux.figurants` au démarrage (la place : `arret`, ceux du château `lieux.arretsChateau`, sinon le point du réseau le plus proche) ; livrable quand il est là (`livrable`) ; sinon quand il revient (`prochaine` : « à 9 h », « demain à 9 h », « lundi à 9 h ») ; le bon signé, il rentre ses cartons par sa porte, une pile par voyage, puis revient à sa place (`livree`, `ranger`, gestes.js ; loin, d'un coup : `finirRange`) ; repassé le voir, il remercie (`revoir.livree`). Chacun ses heures (`horaire`, outils.js `HORAIRES` ; `ouvertR`). Le réassort : livré, deux jours plus tard à ses heures, le bureau propose de le rappeler (`tRea`, `REASSORT`, motif `reassort`) ; il recommande et signe : une nouvelle livraison, l'ancienne reste dans Vitisoft. Le bureau : le statut de la commande dans la rubrique « Prospects rencontrés » et l'onglet Commandes (chaque commande, `HORS.statuts`), son fil (`HORS.fil`). Une notification de commande signée devenue sans objet (déjà chargée) n'est pas montrée. Sauvegarde : toutes ses commandes (`ls`), le réassort (`rea`). Textes : textes.js `HORS`.

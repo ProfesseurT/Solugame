@@ -822,6 +822,44 @@ const gestes = new Gestes({ jeu, scene, col, porte: monde.porteBureau }); // mon
     return { ...p, groupe: g };
   });
 }
+// Les commandes hors tournée (restaurateurs.js : commandes ; mission.js : extras, paletteH) : leurs piles sur les deux
+// palettes posées à l'ouest de celle du jour (monde.js, la halle), quatre piles chacune ; une commande entière ou rien,
+// dans l'ordre des signatures (la suivante attend qu'une place se libère) ; chargée, ses piles s'en vont. Vérifié deux fois
+// par seconde ; rien tant qu'aucune commande n'est signée.
+const PAL_H = [[-1.75, -0.25], [-1.15, -0.25], [-1.75, 0.25], [-1.15, 0.25], [-3.2, -0.25], [-2.6, -0.25], [-3.2, 0.25], [-2.6, 0.25]];
+let tPalH = 0;
+function paletteHors(dt) {
+  if ((tPalH -= dt) > 0) return;
+  tPalH = 0.5;
+  const E = mission.extras, H = mission.paletteH;
+  if (!E.length && !H.length) return;
+  const pal = mission.palette[0].groupe.parent;
+  for (let i = H.length - 1; i >= 0; i--) {
+    const x = H[i], c = mission.client(x.client);
+    if (c && c.statut === 'signee' && x.groupe.visible) continue;
+    pal.remove(x.groupe); x.groupe.dispose(); H.splice(i, 1);
+  }
+  const libres = PAL_H.map((_, i) => i).filter(i => !H.some(x => x.slot === i));
+  for (const c of E) {
+    if (c.statut !== 'signee') { c.surPalette = false; continue; }
+    if (c.surPalette && H.some(x => x.client === c.id)) continue;
+    c.surPalette = false;
+    if (Math.ceil(c.cartons / 3) > libres.length) break;
+    for (let k = c.cartons; k > 0; k -= 3) {
+      const n = Math.min(3, k), slot = libres.shift(), g = pileCartons(n);
+      g.position.set(PAL_H[slot][0], L.palette.y + 0.14, PAL_H[slot][1]); pal.add(g);
+      H.push({ client: c.id, n, groupe: g, slot });
+    }
+    c.surPalette = true;
+  }
+}
+// Les véhicules vidés au réveil (une autre mission commence) : ce qui est chargé des commandes hors tournée y reste
+function viderCartons(v) {
+  const P = mission.places[v.genre];
+  let n = 0;
+  if (v.m.cartons) v.m.cartons.forEach((c, i) => { const h = !!(P && P[i] && mission.estHors(P[i])); c.visible = h; if (h) n++; else if (P) P[i] = null; });
+  v.p.charge = n;
+}
 jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // assis au portable du bureau du chai : l'appli que la mission en cours attend (son icône mise en évidence, pc.js) :
 // Viticode quand le bulletin du labo est là et la fiche pas encore envoyée (mission 3) ; le Registre phyto quand une
@@ -1309,7 +1347,8 @@ function descendre() {
 const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite: { couperMoteur, auVolant, aPied },
   // on vient charger : la grande porte s'ouvre (la tournée : ce qui est signé ; l'habillage : les cartons du Clos ; un autre
   // jour de livraisons, mission 4 : mission.jour)
-  aCharger: () => (enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement'),
+  // (les commandes hors tournée aussi, à tout moment : mission.js, extras)
+  aCharger: () => mission.enChargement || ((enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement')) || mission.extras.some(c => c.statut === 'signee' && c.surPalette),
   ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte });
 jeu.charger = (piles, place, fin) => chai.charger(piles, place, fin);
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
@@ -1807,7 +1846,7 @@ function ouEst(v) {
   return GV.ou.loin;
 }
 function guider(dt) {
-  const M = enCours(), w = M && M.vehiculeVoulu;
+  const M = mission.horsActif ? mission : enCours(), w = M && M.vehiculeVoulu; // (une tournée hors tournée : mission.js, horsActif)
   jeu.guide = null;
   if (!w || jeu.dedans || gestes.actif || etat !== 'jeu') { guideIt = null; hud.guide(null); return; }
   const ok = v => Array.isArray(w.v) ? w.v.includes(v.genre) : typeof w.v === 'string' ? v.genre === w.v : v === w.v;
@@ -1870,7 +1909,7 @@ function conduire(dt, dtm, dernier = true) {
   let gaz = 0, braq = 0, fm = false;
   const libre = !tel.ouvert && !pc.ouvert && !jeu.finVue;
   const M = enCours(), G = jeu.guide;
-  pilote.prendre(G ? G.route : M.route); // (dans le mauvais véhicule : vers le bon)
+  pilote.prendre(G ? G.route : (mission.horsActif ? mission : M).route); // (dans le mauvais véhicule : vers le bon ; une tournée hors tournée : mission.js)
   jeu.pilote = false;
   // mission 2 : l'enjambeur engagé dans un rang fait toute la parcelle tout seul (passages, demi-tours) ; on ne gère que
   // l'avance (Teddy, 24/11/2026) : doigt posé ou flèche du haut, il avance ; glissé vers le bas ou flèche du bas, il
@@ -1892,7 +1931,7 @@ function conduire(dt, dtm, dernier = true) {
     const volant = tourne ? -Math.sign(sx) * Math.pow((ax - 0.2) / 0.8, 1.2) : 0;
     if (sy > 0.45) { gaz = -Math.min(1, (sy - 0.45) / 0.4); braq = volant; if (ax > 0.5 && sy > 0.55 && tr.v > 6) { fm = true; gaz *= 0.3; } } // frein à main : un geste franc, lancé
     else {
-      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.lieu : M.cible, AUTOS, col);
+      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
       if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; }
       else {
         braq = volant;
@@ -2182,8 +2221,7 @@ function surlendemain() {
   for (const v of VEHICULES) {
     const l = v.genre === 'tracteur' ? L.tracteur : v.genre === 'van' ? L.van : v.genre === 'enjambeur' ? L.enjambeur : null;
     if (l) v.p.placer(l.x, l.z, l.h);
-    if (v.m.cartons) for (const c of v.m.cartons) c.visible = false;
-    v.p.charge = 0;
+    viderCartons(v);
   }
   for (const p of mission.palette) p.groupe.visible = false;
   // la remorque de palox rangée vide sous le hangar (Marc la sortira, chargée, pendant qu'on est au labo) ; le carton
@@ -2202,8 +2240,7 @@ function jourPortes() {
   for (const v of VEHICULES) {
     const l = L[v.genre];
     if (l && l.h !== undefined) v.p.placer(l.x, l.z, l.h);
-    if (v.m.cartons) for (const c of v.m.cartons) c.visible = false;
-    v.p.charge = 0;
+    viderCartons(v);
   }
   for (const p of mission.palette) p.groupe.visible = false;
   if (!att.attelee) jeu.remorque.ranger();
@@ -2282,7 +2319,7 @@ function reperes(dt, ego, cible) {
     u.anneau.scale.set(k, 1, k); u.fleche.position.y = 3.2 + Math.sin(temps * 3) * 0.35; u.fleche.rotation.y = temps * 1.6;
     if ((tEtq -= dt) <= 0) {
       tEtq = 0.25;
-      etqCible.el.textContent = (jeu.guide ? jeu.guide.nom : enCours().nomCible) + ' · ' + Math.round(Math.hypot(cible.x - ego.x, cible.z - ego.z)) + ' m';
+      etqCible.el.textContent = (jeu.guide ? jeu.guide.nom : (mission.horsActif ? mission : enCours()).nomCible) + ' · ' + Math.round(Math.hypot(cible.x - ego.x, cible.z - ego.z)) + ' m';
     }
   }
   hud.placer(etqCible, cible ? cible.x : 0, 4.6, cible ? cible.z : 0, !!cible && !tel.ouvert && !jeu.dedans);
@@ -2384,6 +2421,12 @@ function miseAJour(dt) {
   if (!isoles) particules.fontaine(dtm, L.fontaine);
   guider(dt); // le bon véhicule pour l'étape en cours (avant la mission : son objectif le reprend)
   enCours().update(dt);
+  // les commandes hors tournée quand la journée de la tournée ne se joue pas (mission.js : hors) ; une tournée lancée pour
+  // elles mène la balise, l'itinéraire et l'objectif (par-dessus celui de la mission en cours, rendu ensuite)
+  mission.hors(dt, enCours() === mission || (portesOuvertes.actif && portesOuvertes.etape === 'livraisons' && portesOuvertes.livOuverte));
+  paletteHors(dt);
+  if (mission.horsActif && enCours() !== mission) { const o = mission.objectifHors; if (o && hud.objTxt !== o) { objHors = o; hud.objectif(o); } }
+  else if (objHors) { objHors = null; enCours().objAff = null; }
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
   restos.update(dt); // les restaurateurs du coin : relances, signatures, notifications (jamais par-dessus une mission)
   // la ligne d'habillage tourne dès que les premiers palox sont rentrés (mission 3) ; le chariot, dessiné de près
@@ -2395,7 +2438,8 @@ function miseAJour(dt) {
   tel.update(dt);
   pc.update(dt);
   horloge(dtm);
-  const cible = jeu.guide ? jeu.guide.lieu : enCours().cible;
+  const MB = mission.horsActif ? mission : enCours(); // (la balise d'une tournée hors tournée : mission.js, horsActif)
+  const cible = jeu.guide ? jeu.guide.lieu : MB.cible;
   reperes(dt, ego, cible);
   chai.maj(dt, ego, cap, camera.position); // la grande porte, la halle dessinée de près, dedans ou dehors (chai.js)
 
@@ -2413,7 +2457,7 @@ function miseAJour(dt) {
     if (jeu.auVolant && tr.v > 3 && Math.abs(tr.vT) > 0.8) capCam = cap + Math.atan2(tr.vT, tr.v) * 0.55 * Math.min(1, (Math.abs(tr.vT) - 0.8) / 2.5);
     cam.suivre(dt, ego.x, ego.z, capCam, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant, col, jeu.auVolant ? tr : null, ego.y);
   }
-  hud.carte(ego.x, ego.z, cam.yaw, cap, cible, jeu.auVolant ? 1.45 : 2.2, COULEUR, jeu.guide ? jeu.guide.route : enCours().route, jeu.auVolant ? null : VEH_CARTE);
+  hud.carte(ego.x, ego.z, cam.yaw, cap, cible, jeu.auVolant ? 1.45 : 2.2, COULEUR, jeu.guide ? jeu.guide.route : MB.route, jeu.auVolant ? null : VEH_CARTE);
 }
 
 // Le cadre d'ombre suit le joueur, décalé vers l'avant de la caméra (rien de perdu derrière elle),
@@ -2646,7 +2690,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse'
    La partie s'enregistre toute seule, toutes les quatre secondes de jeu et quand on quitte la page, à un moment sûr :
    aucun geste en cours (monter, charger, livrer), rien au chai, et la mission dans un état qu'on sait reprendre
    (mission.js, mission2.js : stable, instantane). À l'accueil, « Continuer » la reprend, au domaine. */
-let tSauve = 0;
+let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
 function sauver() {
   if (etat === 'jeu' && restos.rencontres.length) restos.sauver(); // (les restaurateurs du coin, à part : toujours dans un état sûr)
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;

@@ -20,15 +20,26 @@
 //   premier rencontré. L'état est gardé à part (sauvegarde.js : restos) : il survit aux missions rejouées.
 // - Jamais par-dessus une mission : une seule notification à la fois sur le téléphone (celle d'une mission passe devant,
 //   telephone.js : notifResto) ; ni relance ni appel pendant un appel, un geste, la carte de fin, sans réseau.
+// - Livrée (Teddy, 02/12/2026 : « impossible de les livrer, et de gérer les tournées ») : signée, la commande devient une
+//   commande hors tournée (commandes ; mission.js : extras) : ses cartons attendent au chai, on les charge, son arrêt est
+//   dans l'écran Tournée du bureau, on les livre (le prospect doit être là : livrable), il signe le bon de livraison, puis
+//   rentre ses cartons par sa porte, une pile par voyage (rentrer) ; elle se facture dans Vitisoft. Son arrêt : celui de
+//   sa place (lieux.restaurateurs : arret ; ceux du château, lieux.arretsChateau), sinon le point du réseau le plus proche.
+// - Chacun a ses heures (horaire : une clé de outils.js, HORAIRES ; les restaurateurs, tenancier) : là, il répond, signe,
+//   reçoit ses cartons ; sinon le bureau dit quand (prochaine).
+// - Le réassort : livré, deux jours de jeu plus tard (à ses heures), le bureau propose de le rappeler (motif reassort) ; il
+//   recommande au téléphone, signe, et c'est une nouvelle livraison (une commande de plus dans commandes ; les anciennes
+//   restent, livrées ou facturées, dans Vitisoft).
 // Légèreté : les tenanciers sont créés quand la caméra approche (un par image), animés de près, une image sur trois
 // plus loin, plus du tout au-delà de 150 m ; rien n'est alloué par image.
 import * as THREE from 'three';
 import { Pieton } from './pieton.js';
 import { perso } from './perso.js';
-import { RESTAURATEURS as TX, BUREAU } from './textes.js';
+import { RESTAURATEURS as TX, BUREAU, HORS, DIALOGUES } from './textes.js';
 import { son } from './audio.js';
 import { SAUVE } from './sauvegarde.js';
-import { hasard, esc, eur, ouvert } from './outils.js';
+import { Gestes } from './gestes.js';
+import { hasard, esc, eur, ouvert, dateJeu } from './outils.js';
 
 // Les heures où les restaurateurs sont devant leur restaurant et répondent au téléphone : de 9 h à 19 h 30. (Un autre
 // travail fait fermer les professionnels la nuit et exporte ses heures d'ouverture : à la fusion, ne garder que la sienne.)
@@ -40,16 +51,24 @@ const CREER = 150;       // m : le tenancier est créé quand la caméra approch
 const ANIME = 150;       // m : au-delà, il ne bouge plus
 const ACCROCHE = 9;      // m : à pied, en passant à moins de 9 m, il vous interpelle (une fois par minute au plus)
 const NUM0 = 1197;       // le numéro de la première commande d'un restaurateur (celles de la tournée : C-1194 à C-1196)
+const BL0 = 500, FAC0 = 300; // leurs bons de livraison (BL-0500...) et leurs factures (F-2026-0300...) : loin de ceux des missions
+const RANGE_APRES = 2.5; // s : le bon signé, le temps de nous voir repartir avant de rentrer ses cartons
+const DEDANS = 1.6;      // s : passées dedans entre deux piles
+const REASSORT = 2 * 1440 + 90; // min : livré, le bureau propose de le rappeler pour le réassort deux jours plus tard (vers 10 h 30, s'il est livré vers 9 h)
 const REVOIR = 120;      // s : une relance pas encore vue est notifiée une seconde fois
 const CHATEAU = { 'LE RELAIS DES TOURELLES': 'tourelles', 'CAFÉ DE LA POIVRIÈRE': 'poivriere', 'CRÊPERIE DU CHÂTELET': 'chatelet' };
 const REGARD = new THREE.Vector3(), V = new THREE.Vector3();
 const mn = m => ((m % 1440) + 1440) % 1440;
+// « du Relais », « de la Crêperie », « de Chez Paulette » (textes.js : du, le complément) -> « le Relais », « la Crêperie »,
+// « Chez Paulette » (mission.js : du, ce qu'on livre, qui signe le bon)
+const article = d => d.replace(/^du /, 'le ').replace(/^des /, 'les ').replace(/^de la /, 'la ').replace(/^de l'/, 'l\'').replace(/^de /, '');
 
 export class Restaurateurs {
   // c : { jeu, scene, hud, camera, col }
   constructor(c) {
     this.c = c; this.j = c.jeu; this.message = ''; this.nCmd = 0; this.sale = false; this.tSauve = 0;
     this.file = []; this.tNotif = 0; this.n = 0; this.presentable = null; this.prets = 0;
+    this.cmds = []; this.nLiv = 0; // les commandes signées, à livrer puis livrées (mission.js : extras), dans l'ordre des signatures
     const L = c.jeu.lieux, places = { ...L.restaurateurs };
     // ceux du château : au bord du trottoir, devant l'allée de leur terrasse (la porte, 2,9 m plus loin vers la rue)
     for (const q of L.chateau.restos) {
@@ -60,8 +79,26 @@ export class Restaurateurs {
       id: F.id, F, i, L: places[F.id], p: null, present: false, dtA: 0,
       statut: 'inconnu', gout: null, motif: null, tRel: 0, reste: null, numero: null, cartons: 0, demande: F.demande, signera: false, tSign: 0, appels: 0,
       notifie: 0, tVu: 0, vu: false, sonne: false, visite: null, tVisite: 0, dit: false, tAccroche: -1e9, iAccroche: 0, laisse: 0,
+      cmd: null, g: null, range: null, tRange: 0, horaire: F.horaire || 'tenancier', tRea: 0,
     }));
+    // leur arrêt de livraison et leur place, pour la tournée (mission.js : lieux.arrets, lieux.figurants ; « h-... »)
+    for (const r of this.liste) {
+      const A = r.L.arret || (L.arretsChateau && L.arretsChateau[r.id]) || (() => { const P = c.jeu.reseau.projeter(r.L); return { x: +P.x.toFixed(2), z: +P.z.toFixed(2) }; })();
+      L.arrets['h-' + r.id] = A; L.figurants['h-' + r.id] = r.L;
+    }
     this.charger();
+  }
+  // ses heures (outils.js : HORAIRES ; les restaurateurs : tenancier)
+  ouvertR(r, m) { return ouvert(m, r.horaire); }
+  // quand il sera là la prochaine fois (« à 9 h », « demain à 9 h », « lundi à 9 h ») ; là mais occupé ailleurs : plus tard
+  prochaine(r) {
+    const m0 = this.j.minutes, j0 = Math.floor(m0 / 1440);
+    if (this.ouvertR(r, m0)) return 'plus tard';
+    for (let m = m0 + 15 - (((m0 % 15) + 15) % 15); m < m0 + 5 * 1440; m += 15) if (this.ouvertR(r, m)) {
+      const jj = Math.floor(m / 1440), h = this.heureDite(m);
+      return jj === j0 ? `à ${h}` : jj === j0 + 1 ? `demain à ${h}` : `${dateJeu(jj, 'semaine')} à ${h}`;
+    }
+    return 'plus tard';
   }
   get(id) { return this.liste.find(r => r.id === id) || null; }
   get rencontres() { return this.liste.filter(r => r.statut !== 'inconnu'); }
@@ -71,7 +108,7 @@ export class Restaurateurs {
   // n'est pas devant son restaurant en même temps (portes.js : ailleurs)
   voulu(r, m) {
     if (r.visite === null && this.j.visiteurs?.ailleurs(r.id)) return false;
-    return heuresOuverture(m) || r.visite !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce'));
+    return this.ouvertR(r, m) || r.visite !== null || r.range !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce'));
   }
   occupe(r) { const m = mn(this.j.minutes); return r.F.heures.some(([a, b]) => m >= a && m < b); }
   // la fin de son coup de feu en cours (minutes de jeu), et ce qu'on en dit (« 14 h », « 13 h 30 »)
@@ -81,13 +118,13 @@ export class Restaurateurs {
   }
   heureDite(t) { const x = mn(Math.round(t)), h = Math.floor(x / 60), k = x % 60; return `${h} h${k ? ' ' + String(k).padStart(2, '0') : ''}`; }
   // à repasser voir maintenant : son coup de feu est passé, il est là (le rappel du bureau a sonné ou sonnera)
-  aRepasser(r) { return r.statut === 'repasser' && this.j.minutes >= r.tRel && heuresOuverture(this.j.minutes) && !this.occupe(r); }
+  aRepasser(r) { return r.statut === 'repasser' && this.j.minutes >= r.tRel && this.ouvertR(r, this.j.minutes) && !this.occupe(r); }
   // quand repasser, dit dans le bureau : maintenant, vers l'heure de la fin de son service, ou demain matin s'il est fermé
   quand(r) {
     const m = this.j.minutes;
     if (this.aRepasser(r)) return TX.surPlace;
     if (m < r.tRel) return TX.vers(this.heureDite(r.tRel - 5));
-    if (!heuresOuverture(m)) return mn(m) < 9 * 60 ? TX.desNeuf : TX.demain;
+    if (!this.ouvertR(r, m)) return r.horaire === 'tenancier' ? (mn(m) < 9 * 60 ? TX.desNeuf : TX.demain) : this.prochaine(r).replace(/^./, x => x.toUpperCase());
     return TX.vers(this.heureDite(this.finCoupDeFeu(r)));
   }
   // le point (x, z) est-il sous les yeux de la caméra ? (ils arrivent et partent hors de la vue)
@@ -121,6 +158,8 @@ export class Restaurateurs {
       if (voulu !== r.present && !this.vu(p.pos.x, p.pos.z)) { r.present = voulu; p.m.groupe.visible = voulu; if (voulu) p.placer(r.L.x, r.L.z, r.L.h); }
       if (!r.present) continue;
       const d2 = (p.pos.x - cam.x) ** 2 + (p.pos.z - cam.z) ** 2;
+      // ses cartons livrés : il les rentre (rentrer) ; loin de nous, c'est fait d'un coup
+      if (r.range) { if (d2 > ANIME * ANIME) this.finirRange(r); else { this.ranger(r, dt, c); continue; } }
       if (d2 > ANIME * ANIME && !r.visite) continue;
       r.dtA += dt;
       if (d2 > 3600 && !r.visite && (this.n + r.i) % 3) continue;
@@ -190,7 +229,7 @@ export class Restaurateurs {
     let dmin = PORTEE;
     for (const r of this.liste) {
       const p = r.p;
-      if (!p || !r.present || r.visite || p.servable || p.verre > 0 || p.sautT > 0) continue;
+      if (!p || !r.present || r.visite || r.range || p.servable || p.verre > 0 || p.sautT > 0) continue;
       const d = Math.hypot(p.pos.x - J.x, p.pos.z - J.z);
       if (d < dmin) { dmin = d; this.presentable = r; }
     }
@@ -222,7 +261,8 @@ export class Restaurateurs {
       return;
     }
     {
-      const txt = r.statut === 'signee' ? F.revoir.signee : ['non', 'refusee'].includes(r.statut) ? F.revoir.fini : F.revoir.attente;
+      const livre = r.cmd && !['signee', 'chargee'].includes(r.cmd.statut);
+      const txt = livre ? F.revoir.livree || HORS.revoirLivree : r.statut === 'signee' ? F.revoir.signee : ['non', 'refusee'].includes(r.statut) ? F.revoir.fini : F.revoir.attente;
       hud.dire([{ qui: F.qui, txt }]);
     }
   }
@@ -249,9 +289,17 @@ export class Restaurateurs {
   // À chaque image de jeu (main.js : miseAJour) : les relances qui arrivent (pendant ses heures), les signatures, les
   // notifications, la sauvegarde
   update(dt) {
-    const j = this.j, m = j.minutes, ouvert = heuresOuverture(m), tel = j.tel;
+    const j = this.j, m = j.minutes, tel = j.tel;
     for (const r of this.liste) {
+      const ouvert = this.ouvertR(r, m);
       if (r.reste !== null) { r.tRel = m + r.reste; r.reste = null; } // (une partie reprise : le délai gardé)
+      // le réassort : livré il y a deux jours, à ses heures, le bureau propose de le rappeler
+      if (r.statut === 'signee' && r.tRea && m >= r.tRea && ouvert) {
+        r.tRea = 0; r.statut = 'a_rappeler'; r.motif = 'reassort'; r.demande = r.F.demande; r.vu = false; r.notifie = 0;
+        this.file.push({ r, msg: HORS.reassort(r.F), relance: true });
+        this.changer();
+        continue;
+      }
       if ((r.statut === 'rencontre' || r.statut === 'nonSignee') && ouvert && m >= r.tRel) {
         if (r.statut === 'nonSignee') r.motif = 'signature';
         r.statut = 'a_rappeler'; r.vu = false; r.notifie = 0;
@@ -264,12 +312,14 @@ export class Restaurateurs {
       } else if (r.statut === 'envoyee' && (r.tSign -= dt) <= 0) {
         if (r.signera) {
           r.statut = 'signee';
-          this.file.push({ r, msg: TX.notifs.signee({ ...r.F, numero: r.numero }) });
+          // (elle devient une commande à livrer : ses cartons au chai, son arrêt dans la tournée ; mission.js, main.js)
+          if (!r.cmd || r.cmd.numero !== r.numero) { r.cmd = this.nouvelleCmd(r, 'signee', this.nLiv++); this.cmds.push(r.cmd); }
+          this.file.push({ r, msg: HORS.signee(r.cmd), cmd: r.cmd });
           son.jouer('succes'); j.hud.banniere(...TX.bannieres.signee({ ...r.F, cartons: r.cartons }), 3.4);
         } else { r.statut = 'nonSignee'; r.tRel = m + 40 + hasard(5200 + r.i * 7 + r.appels)() * 50; }
         this.changer();
       } else if (r.statut === 'a_rappeler' && !r.vu && r.notifie > 0 && r.notifie < 2 && (r.tVu += dt) > REVOIR && !this.file.some(x => x.r === r)) {
-        this.file.push({ r, msg: TX.notifs.relance({ ...r.F, motif: r.motif, numero: r.numero }), relance: true });
+        this.file.push({ r, msg: r.motif === 'reassort' ? HORS.reassort(r.F) : TX.notifs.relance({ ...r.F, motif: r.motif, numero: r.numero }), relance: true });
       } else if (r.statut === 'commande' && !tel.ouvert && !j.pc.ouvert && (r.laisse += dt) > 8 && r.laisse < 9 && !this.file.some(x => x.r === r)) {
         this.file.push({ r, msg: TX.notifs.commande(r.F) }); // une commande laissée en plan
       }
@@ -290,6 +340,7 @@ export class Restaurateurs {
     if (x.relance && (r.statut !== 'a_rappeler' || r.vu)) return; // (déjà vue, ou déjà rappelé)
     // (déjà repassé le voir ; ou plus le bon moment quand le téléphone se libère : fermé, ou de nouveau en plein coup de feu : il resonnera)
     if (x.repasser && (r.statut !== 'repasser' || !this.aRepasser(r))) { if (r.statut === 'repasser') r.sonne = false; return; }
+    if (x.cmd && x.cmd.statut !== 'signee') return; // (déjà chargée ou livrée quand le téléphone se libère : plus la peine)
     if (x.relance) { r.notifie++; r.tVu = 0; }
     this.message = x.msg;
     tel.notifier('bureau', true); son.jouer('vibre');
@@ -298,8 +349,8 @@ export class Restaurateurs {
   changer() {
     this.sale = true;
     const j = this.j, tel = j.tel;
-    if (tel.ouvert && ['accueil', 'bureau', 'commande', 'restoCmd', 'missions'].includes(tel.app)) tel.afficher();
-    if (j.pc.ouvert && j.pc.fenetre === 'bureau') j.pc.afficher();
+    if (tel.ouvert && ['accueil', 'bureau', 'commande', 'restoCmd', 'missions', 'tournee'].includes(tel.app)) tel.afficher();
+    if (j.pc.ouvert && (j.pc.fenetre === 'bureau' || j.pc.fenetre === 'vitisoft')) j.pc.afficher();
   }
   // L'issue d'un appel, tirée au sort d'après ce qu'il avait dit (il aimait : plutôt une commande, et signée) et le
   // nombre d'appels déjà passés ; toujours la même pour une même partie
@@ -309,13 +360,14 @@ export class Restaurateurs {
     if (r.appels < 2 && x < p + (1 - p) * 0.55) return 'plusTard';
     return 'non';
   }
-  peutAppeler(r) { return r.statut === 'a_rappeler' && heuresOuverture(this.j.minutes) && this.reseau && !this.j.mission.appelEnCours; }
+  peutAppeler(r) { return r.statut === 'a_rappeler' && this.ouvertR(r, this.j.minutes) && this.reseau && !this.j.mission.appelEnCours; }
   // L'appel (Ma journée, « Appeler ») : l'écran d'appel de la tournée ; la conversation, puis la commande à préparer, ou la
   // suite (rappeler plus tard, un refus poli, la commande pas signée qu'il ne prendra pas)
   appeler(id) {
     const r = this.get(id), j = this.j, tel = j.tel, m = j.mission, hud = this.c.hud, F = r && r.F;
     if (!r || !this.peutAppeler(r)) return;
-    const issue = r.motif === 'signature' ? 'refus' : this.issue(r);
+    const issue = r.motif === 'signature' ? 'refus' : r.motif === 'reassort' ? 'commande' : this.issue(r);
+    if (r.motif === 'reassort') r.signera = true; // (il connaît la maison : il signe)
     m.appelEnCours = 'resto:' + id; r.statut = 'appel'; r.vu = true;
     if (tel.notifResto) tel.notifier(null);
     for (let i = this.file.length - 1; i >= 0; i--) if (this.file[i].r === r) this.file.splice(i, 1);
@@ -326,7 +378,7 @@ export class Restaurateurs {
       m.appelEnCours = null; tel.appelResto = null; r.appels++;
       if (issue === 'commande') {
         r.statut = 'commande'; r.cartons = 0; r.laisse = 0;
-        if (!r.numero) r.numero = 'C-' + (NUM0 + this.nCmd++);
+        if (!r.numero || r.motif === 'reassort') r.numero = 'C-' + (NUM0 + this.nCmd++);
         tel.resto = r.id; tel.app = 'restoCmd';
       } else {
         if (issue === 'plusTard') {
@@ -371,14 +423,14 @@ export class Restaurateurs {
     if (!r) return '';
     if (r.statut === 'repasser') return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.statuts.repasser[1])}</p><b>${esc(r.F.nom)} · ${esc(r.F.lieu)}</b><span class="ap-note">${esc(this.fil(r))}</span></div>`;
     if (r.statut === 'commande') return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.statuts.commande[1])}</p><b>${esc(r.F.nom)}</b><button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer la commande</button></div>`;
-    const pourquoi = r.motif === 'signature' ? TX.nonSigneeNote({ numero: r.numero }) : TX.propose(r.F);
+    const pourquoi = r.motif === 'signature' ? TX.nonSigneeNote({ numero: r.numero }) : r.motif === 'reassort' ? HORS.reassortNote(r.F) : TX.propose(r.F);
     return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(TX.aRappeler)}</p><b>${esc(r.F.nom)}</b><span class="ap-note">${esc(pourquoi)}</span>${this.bouton(r)}</div>`;
   }
   bouton(r) {
     if (r.statut === 'commande') return `<button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer la commande</button>`;
     if (r.statut === 'repasser') return `<span class="tag ${this.aRepasser(r) ? 'jour' : 'decroche'}">${esc(this.quand(r))}</span>`;
     if (r.statut !== 'a_rappeler') return '';
-    if (!heuresOuverture(this.j.minutes)) return `<span class="tag decroche">${esc(TX.ferme)}</span>`;
+    if (!this.ouvertR(r, this.j.minutes)) return `<span class="tag decroche">${esc(r.horaire === 'tenancier' ? TX.ferme : TX.ferme.replace(/ en journée$/, ' ' + this.prochaine(r)))}</span>`;
     if (!this.reseau) return `<span class="tag decroche">${esc(TX.sansReseau)}</span>`;
     return `<button class="ap-bt plein" data-a="r-appel:${r.id}"${this.j.mission.appelEnCours ? ' disabled' : ''}>Appeler</button>`;
   }
@@ -387,8 +439,14 @@ export class Restaurateurs {
     const F = r.F, c = { numero: r.numero, cartons: r.cartons, produit: F.produit };
     switch (r.statut) {
       case 'repasser': return this.aRepasser(r) ? TX.repasserPret(F) : TX.repasserNote(F, this.quand(r).toLowerCase());
-      case 'a_rappeler': return r.motif === 'signature' ? TX.nonSigneeNote(c) : `${TX.propose(F)} ${F.notes[r.gout] || ''}`;
-      case 'signee': return TX.signeeNote(c);
+      case 'a_rappeler': return r.motif === 'signature' ? TX.nonSigneeNote(c) : r.motif === 'reassort' ? HORS.reassortNote(F) : `${TX.propose(F)} ${F.notes[r.gout] || ''}`;
+      case 'signee': {
+        const k = r.cmd;
+        if (!k) return TX.signeeNote(c);
+        if (k.statut === 'signee') return k.surPalette ? HORS.fil.signee(k) : HORS.fil.attente(k);
+        if (k.statut === 'chargee') return HORS.fil.chargee(k, k.veh && k.veh.genre);
+        return k.statut === 'livree' ? HORS.fil.livree(k) : HORS.fil.facturee(k);
+      }
       case 'envoyee': return `${BUREAU.envoi(F)}`;
       case 'nonSignee': return TX.nonSigneeNote(c);
       case 'refusee': return TX.refusNote(c);
@@ -405,19 +463,21 @@ export class Restaurateurs {
     const ordre = { a_rappeler: 0, commande: 1, repasser: 2, appel: 3, envoyee: 4, nonSignee: 5, rencontre: 6, signee: 7, refusee: 8, non: 9 };
     const lignes = [...R].sort((a, b) => ordre[a.statut] - ordre[b.statut]).map(r => {
       if (r.statut === 'a_rappeler' || r.statut === 'repasser') r.vu = true;
-      const [k, t] = TX.statuts[r.statut] || TX.statuts.a_rappeler;
+      const [k, t] = (r.statut === 'signee' && r.cmd && HORS.statuts[r.cmd.statut]) || TX.statuts[r.statut] || TX.statuts.a_rappeler;
       return `<div class="rappel resto"><span class="av" style="background:${r.F.coul}">${esc(r.F.ini)}</span><div class="rq"><b>${esc(r.F.nom)} · ${esc(r.F.lieu)}</b><span>${esc(r.F.genre)} · ${esc(r.F.qui)}</span><span>${esc(this.fil(r))}</span><div class="rl"><span class="tag ${k}">${esc(t)}</span>${this.bouton(r)}</div></div></div>`;
     }).join('');
-    return `<p class="ap-h">${esc(TX.rubrique)}</p>${lignes}`;
+    return `<p class="ap-h">${esc(HORS.rubrique)}</p>${lignes}`;
   }
   // l'onglet Commandes : les commandes des restaurateurs (préparée, envoyée, signée)
   lignesCommandes() {
-    return this.liste.filter(r => r.numero && ['commande', 'envoyee', 'signee', 'nonSignee', 'a_rappeler', 'refusee'].includes(r.statut)).map(r => {
+    const ligne = (F, numero, qte, act) => `<div class="arret"><span class="num" style="background:${F.coul}">${esc(F.ini)}</span><div class="rq"><b>${numero} · ${esc(F.nom)}</b><span>${qte} · ${esc(F.produit)}</span></div>${act}</div>`;
+    const enCours = this.liste.filter(r => r.numero && !this.cmds.some(c => c.numero === r.numero) && (['commande', 'envoyee', 'nonSignee', 'refusee'].includes(r.statut) || (r.statut === 'a_rappeler' && r.motif === 'signature'))).map(r => {
       const st = r.statut === 'a_rappeler' ? 'nonSignee' : r.statut, [k, t] = TX.statuts[st];
       const act = r.statut === 'commande' ? `<button class="ap-bt plein" data-a="r-cmd:${r.id}">Préparer</button>` : `<span class="tag ${k}">${esc(t)}</span>`;
-      const qte = r.statut === 'commande' ? 'Quantité à saisir' : `${r.cartons} cartons`;
-      return `<div class="arret"><span class="num" style="background:${r.F.coul}">${esc(r.F.ini)}</span><div class="rq"><b>${r.numero} · ${esc(r.F.nom)}</b><span>${qte} · ${esc(r.F.produit)}</span></div>${act}</div>`;
-    }).join('');
+      return ligne(r.F, r.numero, r.statut === 'commande' ? 'Quantité à saisir' : `${r.cartons} cartons`, act);
+    });
+    const livraisons = [...this.cmds].reverse().map(c => { const [k, t] = HORS.statuts[c.statut]; return ligne(c.r.F, c.numero, `${c.cartons} cartons`, `<span class="tag ${k}">${esc(t)}</span>`); });
+    return [...enCours, ...livraisons].join('');
   }
   // La commande d'un restaurateur (comme celles de la tournée) : le formulaire, puis la confirmation d'envoi
   ecranCommande(tel) {
@@ -447,10 +507,66 @@ export class Restaurateurs {
     const k = this.rencontres.length;
     if (!k) return '';
     const M = TX.missions;
-    return `<div class="ms"><p class="ms-n">${esc(M.n)}<b class="ms-e cours">${k} sur ${this.liste.length}</b></p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte(k, this.liste.length, this.signees.length))}</p></div>`;
+    const lv = this.cmds.filter(x => !['signee', 'chargee'].includes(x.statut)).length;
+    return `<div class="ms"><p class="ms-n">${esc(M.n)}<b class="ms-e cours">${k} sur ${this.liste.length}</b></p><p class="ms-t">${esc(HORS.missionsTitre)}</p><p class="ap-note">${esc(HORS.missionsTexte(k, this.liste.length, this.signees.length, lv))}</p></div>`;
   }
-  // Vitisoft, Liste des commandes / BL (pc.js) : les commandes signées en ligne, arrivées sans ressaisie
-  pourVitisoft() { return this.signees.map(r => ({ numero: r.numero, nom: r.F.nom, ht: r.cartons * 6 * r.F.pu })); }
+  /* ------------------------------------------------------------ la livraison (mission.js : extras ; main.js : la palette)
+     Une commande signée : un objet comme les clients de la tournée (mission.js le livre, pc.js le facture), qui suit son
+     prospect. Son statut changé, la sauvegarde et le bureau suivent. */
+  get commandes() { return this.cmds; }
+  nouvelleCmd(r, statut, k, numero = r.numero, cartons = r.cartons) {
+    const R = this, F = r.F;
+    const c = {
+      id: 'h-' + r.id, hors: true, r, k, nom: F.nom, du: article(F.du), de: F.du, lieu: F.lieu, ini: F.ini, coul: F.coul, qui: F.qui, fem: F.fem,
+      produit: F.produit, pu: F.pu, cartons, demande: cartons, numero,
+      bl: 'BL-' + String(BL0 + k).padStart(4, '0'), facture: 'F-2026-' + String(FAC0 + k).padStart(4, '0'),
+      veh: null, jourF: null, jourL: null, surPalette: false, s: statut,
+      get statut() { return this.s; },
+      set statut(v) { if (v !== this.s) { this.s = v; R.changer(); } },
+      ouvert: m => R.livrable(r, m),
+      quand: () => R.prochaine(r),
+      absent: () => HORS.absent(c, R.prochaine(r)),
+      arrivee: salut => (F.livraison && F.livraison.arrivee) || HORS.arrivee(F.qui, salut),
+      get livre() { return [...DIALOGUES.livre(c, false), ...((F.livraison && F.livraison.merci) || HORS.merci(F.qui))]; },
+      livree: piles => R.livree(r, piles),
+    };
+    return c;
+  }
+  // il est là pour recevoir ses cartons et signer : à ses heures, devant chez lui (pas parti goûter ailleurs)
+  livrable(r, m) { return this.voulu(r, m) && !(this.j.visiteurs && this.j.visiteurs.ailleurs(r.id)); }
+  // le bon de livraison signé (mission.js : livrer) : il rentre ses cartons, une pile par voyage
+  livree(r, piles) {
+    son.jouer('succes'); this.c.hud.banniere(...HORS.banniere(r.cmd), 3.2);
+    r.range = piles.filter(x => x.visible); r.tRange = 0; r.g = null;
+    r.tRea = this.j.minutes + REASSORT;
+    if (!r.range.length || !r.p || !r.L.porte) this.finirRange(r);
+  }
+  // le rangement, de près : il attend qu'on reparte, va devant chaque pile, la soulève, la porte à sa porte, rentre,
+  // ressort ; à la dernière, il ressort et revient à sa place
+  ranger(r, dt, c) {
+    const p = r.p;
+    if (!r.g) {
+      if ((r.tRange += dt) < RANGE_APRES || this.j.mission.attenteBL === 'h-' + r.id) { p.sync(dt, c.t); this.bulle(p); return; }
+      const G = r.g = new Gestes({ jeu: this.j, scene: this.c.scene, col: this.c.col, acteur: p }), P = r.L.porte, V = new THREE.Vector3(), etapes = [];
+      p.salut = false; p.regard = null;
+      r.range.forEach((pile, i) => {
+        if (i > 0) etapes.push(...G.sortir(P, DEDANS));
+        const devant = () => { const dx = P.x - pile.position.x, dz = P.z - pile.position.z, d = Math.hypot(dx, dz) || 1; return V.set(pile.position.x + dx / d * 0.6, 0, pile.position.z + dz / d * 0.6); };
+        etapes.push(...G.allerA(devant, () => Math.atan2(pile.position.x - V.x, pile.position.z - V.z)));
+        etapes.push(G.prendre(w => w.copy(pile.position), pile.userData.n, () => { pile.visible = false; }));
+        etapes.push(...G.entrer(P));
+      });
+      etapes.push(...G.sortir(P, DEDANS), ...G.allerA(() => r.L, () => r.L.h));
+      G.lancer(etapes, () => { r.range = null; r.g = null; p.porte = null; p.placer(r.L.x, r.L.z, r.L.h); });
+    }
+    r.g.update(dt, c.t);
+    this.bulle(p);
+  }
+  finirRange(r) {
+    if (r.range) for (const pile of r.range) pile.visible = false;
+    r.range = null; r.g = null;
+    if (r.p) { r.p.porte = null; r.p.m.groupe.visible = r.present; r.p.placer(r.L.x, r.L.z, r.L.h); }
+  }
 
   /* ------------------------------------------------------------ la sauvegarde (sauvegarde.js : restos, à part) */
   // ce qui se garde : où en est chacun ; un délai en minutes de jeu qui restent (la partie reprise a son heure à elle) ;
@@ -462,20 +578,35 @@ export class Restaurateurs {
       if (x.statut === 'inconnu') continue;
       r[x.id] = { s: x.statut === 'appel' ? 'a_rappeler' : x.statut, g: x.gout, m: x.motif, d: x.demande, num: x.numero, c: x.cartons, sg: x.signera, ts: Math.max(0, x.tSign), a: x.appels,
         reste: x.statut === 'rencontre' || x.statut === 'nonSignee' || x.statut === 'repasser' ? Math.max(0, Math.round(x.tRel - m)) : 0 };
+      // (ses commandes à livrer et livrées : où elles en sont ; chargée, elle revient sur la palette à la reprise ; le réassort
+      // dans combien de minutes)
+      const ls = this.cmds.filter(c => c.r === x);
+      if (ls.length) r[x.id].ls = ls.map(c => ({ s: c.statut === 'chargee' ? 'signee' : c.statut, k: c.k, n: c.numero, c: c.cartons, jf: c.jourF, jl: c.jourL }));
+      if (x.tRea) r[x.id].rea = Math.max(1, Math.round(x.tRea - m));
     }
-    SAUVE.enregistrerRestos({ n: this.nCmd, r });
+    SAUVE.enregistrerRestos({ n: this.nCmd, nl: this.nLiv, r });
   }
   charger() {
     const o = SAUVE.restos;
     if (!o || !o.r) return;
-    this.nCmd = o.n || 0;
+    this.nCmd = o.n || 0; this.nLiv = o.nl || 0;
     for (const x of this.liste) {
       const s = o.r[x.id];
       if (!s || !TX.statuts[s.s]) continue;
       x.statut = s.s; x.gout = s.g || 'aime'; x.motif = s.m || null; x.demande = s.d || x.F.demande; x.numero = s.num || null; x.cartons = s.c || 0;
       x.signera = !!s.sg; x.tSign = s.ts || 0; x.appels = s.a || 0; x.reste = s.reste || 0;
       if (x.statut === 'commande') x.cartons = 0;
-      if (x.statut === 'a_rappeler') this.file.push({ r: x, msg: TX.notifs.relance({ ...x.F, motif: x.motif, numero: x.numero }), relance: true });
+      // ses commandes (une commande signée d'une partie d'avant ces livraisons : à livrer)
+      const ls = s.ls || (x.statut === 'signee' ? [{ s: 'signee', n: x.numero, c: x.cartons }] : []);
+      for (const l of ls) {
+        const k = l.k ?? this.nLiv++, c = this.nouvelleCmd(x, HORS.statuts[l.s] ? (l.s === 'chargee' ? 'signee' : l.s) : 'signee', k, l.n || x.numero, l.c || x.cartons);
+        this.nLiv = Math.max(this.nLiv, k + 1);
+        c.jourF = l.jf ?? null; c.jourL = l.jl ?? null;
+        this.cmds.push(c); x.cmd = c;
+      }
+      if (s.rea) x.tRea = this.j.minutes + s.rea;
+      if (x.statut === 'a_rappeler') this.file.push({ r: x, msg: x.motif === 'reassort' ? HORS.reassort(x.F) : TX.notifs.relance({ ...x.F, motif: x.motif, numero: x.numero }), relance: true });
     }
+    this.cmds.sort((a, b) => a.k - b.k); // (dans l'ordre des signatures : la palette, la tournée)
   }
 }

@@ -13,4 +13,6 @@ Viticode (mission 3 ; son interface suit viticode.fr, ses captures et sa fiche d
 
 La nuit : pas d'appel ni de tournée hors des heures (le bouton dit pourquoi et quand) ; les dates du jour (`dateJeu`).
 
-Les restaurateurs du coin (restaurateurs.js) : la carte « À rappeler » et la rubrique « Restaurateurs rencontrés » de Ma journée, leurs commandes, leur appel (`appelResto`), la ligne « Hors mission » de l'app Missions ; `notifier(app, resto)`, `notifResto` (une relance n'écrase jamais une notification de mission).
+Les restaurateurs du coin (restaurateurs.js) : la carte « À rappeler » et la rubrique « Prospects rencontrés » de Ma journée, leurs commandes, leur appel (`appelResto`), la ligne « Hors mission » de l'app Missions ; `notifier(app, resto)`, `notifResto` (une relance n'écrase jamais une notification de mission).
+
+Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tournée les montre sous « Hors tournée » (leurs initiales, « À charger au chai », « En préparation au chai », « Y aller »), et seules les jours d'après la tournée ; `tourneePossible` ; Ma journée des jours d'après compte celles à charger, à livrer, prêtes.

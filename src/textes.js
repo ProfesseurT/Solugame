@@ -2017,3 +2017,47 @@ export const EGLISE = {
   fideles: ['Bonjour...', 'Chut...', 'Il fait meilleur ici que dehors !', 'Bonne journée...'],
   crechier: 'La mangeoire est encore vide : on y couchera l\'Enfant la nuit de Noël.',
 };
+
+/* ---------------------------------------------------------------- les commandes hors tournée (mission.js, restaurateurs.js)
+   (Teddy, 02/12/2026 : « il y a un souci de chargement des cartons commandés quand les entreprises à prospecter
+   spontanément valident leur devis, impossible de les livrer, et de gérer les tournées ».) Une commande signée par un
+   prospect du coin se livre comme celles de la tournée : ses cartons sur la palette d'à côté au chai, chargés dans ce qui
+   reste de place, son arrêt dans l'écran Tournée du bureau, le bon de livraison signé au doigt, la facture dans Vitisoft
+   (Factur-X, transmise par Pennylane : ce que disent déjà les textes de la tournée). Ce qu'on dit du produit : rien de plus
+   que la tournée. Ce que disent les prospects en livraison : leur fiche (RESTAURATEURS, livraison), sinon ces mots-ci. */
+export const HORS = {
+  // le bureau : la commande signée, ses cartons au chai
+  signee: c => `${c.nom} a signé la commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} à livrer, ils vous attendent au chai.`,
+  // au chai : ce qui ne passe pas, ce qui ne tient pas
+  remorque: [{ qui: '', txt: 'Avec la remorque attelée, le tracteur ne passe pas la grande porte du chai. Prenez le van.' }],
+  plein: g => [{ qui: '', txt: `${g === 'tracteur' ? 'Le plateau du tracteur est plein' : 'Le van est plein'} : livrez d'abord ce qu'il porte, puis revenez charger.` }],
+  chargePlein: (n, g) => [{ qui: '', txt: `${n > 1 ? `${n} commandes chargées` : 'Une commande chargée'}. ${g === 'tracteur' ? 'Le plateau est plein' : 'Le van est plein'} : le reste attend sur la palette, pour le prochain voyage.` }],
+  // chez le prospect : pas là, ou pas à cette heure-ci (quand : « à 9 h », « demain à 9 h », « lundi à 9 h »)
+  absent: (c, quand) => [{ qui: '', txt: `${c.qui} n'est pas là à cette heure-ci. Je repasserai ${quand}.` }],
+  tourneeAbsents: (cs, quand) => [{ qui: '', txt: cs.length > 1 ? 'Personne n\'est là pour signer à cette heure-ci : la livraison attendra leurs heures.' : `${cs[0].qui} n'est pas là à cette heure-ci : la livraison attendra, ${quand}.` }],
+  objectifFerme: (c, quand) => `Livraison ${c.de} : ${c.qui} sera là ${quand}`,
+  // ce qu'il dit quand on arrive avec ses cartons, quand il a signé (si sa fiche ne le dit pas)
+  arrivee: (qui, salut) => [{ qui, txt: `${salut} ! Mes cartons ! Posez-les là, je vous signe ça.` }],
+  merci: qui => [{ qui, txt: 'Merci ! Je les rentre tout de suite.' }],
+  revoirLivree: 'Merci encore pour la livraison ! Tout est déjà rangé.',
+  // Le bureau : où en est la commande (la rubrique, l'onglet Commandes, l'écran Tournée)
+  statuts: { signee: ['jour', 'À livrer'], chargee: ['ok', 'Chargée'], livree: ['ok', 'Livrée'], facturee: ['ok', 'Facturée'], transmise: ['ok', 'Facturée'] },
+  fil: {
+    signee: c => `Commande ${c.numero} signée en ligne : ${c.cartons} carton${s(c.cartons)} de ${c.produit}. Elle part dans Vitisoft sans ressaisie ; ses cartons attendent au chai.`,
+    attente: c => `Commande ${c.numero} signée en ligne : ${c.cartons} carton${s(c.cartons)} de ${c.produit}. Elle part dans Vitisoft sans ressaisie ; ses cartons se préparent au chai.`,
+    chargee: (c, g) => `Commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} chargé${s(c.cartons)} dans ${g === 'tracteur' ? 'le tracteur' : 'le van'}. À livrer.`,
+    livree: c => `Commande ${c.numero} livrée, bon de livraison ${c.bl} signé. Elle se facture dans Vitisoft.`,
+    facturee: c => `Commande ${c.numero} livrée et facturée (${c.facture}).`,
+  },
+  quoi: c => `Livrer ${c.cartons} carton${s(c.cartons)}, faire signer le bon de livraison`,
+  tournee: 'Hors tournée',
+  tourneeNote: 'Les commandes signées par les prospects rencontrés : à livrer quand vous voulez.',
+  rubrique: 'Prospects rencontrés',
+  missionsTitre: 'Les prospects du coin',
+  missionsTexte: (k, total, sg, lv) => `${k} rencontré${s(k)} sur ${total}${sg ? `, ${sg} commande${s(sg)} signée${s(sg)}` : ''}${lv ? `, ${lv} livrée${s(lv)}` : ''}. Allez les voir à pied, faites goûter vos vins : le bureau dit quand les rappeler.`,
+  banniere: c => ['Commande livrée', `${c.nom} · ${c.cartons} carton${s(c.cartons)} · à facturer dans Vitisoft`],
+  // le réassort : livré il y a deux jours, le bureau propose de le rappeler (« Chaque matin, il vous dit qui rappeler,
+  // quoi proposer » : la page du bureau, BUREAU)
+  reassort: r => `${r.nom} : livré il y a deux jours. À rappeler pour le réassort.`,
+  reassortNote: r => `Livré il y a deux jours : le rappeler pour le réassort de ${r.produit}.`,
+};

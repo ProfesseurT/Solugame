@@ -310,7 +310,7 @@ export class PC {
   // le tableau de bord : les tuiles des captures (date, heure, compteurs), des raccourcis, le chiffre d'affaires
   accueil(m) {
     const d = dateJeu(this.jour, 'tuile'), retard = m.retardataire.statut === 'saisi' ? 0 : 1;
-    const faites = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
+    const faites = [...m.anciens, ...m.clients, ...m.extras].filter(c => ['facturee', 'transmise'].includes(c.statut)).length;
     return `<div class="vs-tuiles">
       <div class="vs-tu orange date"><span>${d.jour}</span><b>${d.n}</b><span>${d.mois}</span></div>
       <div class="vs-tu orange heure"><b class="pc-heure">${this.jeu.heureTxt}</b></div>
@@ -339,7 +339,7 @@ export class PC {
       : `<span>${esc(V.chequeAttendu)}</span>`;
     const ligne = (n, d, nom, ttc, ech, du, etat, cl = '') => `<tr${cl}><td data-l="Facture"><b>${n}</b></td><td data-l="Date">${d}</td><td data-l="Client">${esc(nom)}</td>
       <td data-l="Montant TTC" class="n">${eur(ttc)}</td><td data-l="Échéance">${ech}</td><td data-l="Reste dû" class="n">${eur(du)}</td><td data-l="État" class="a">${etat}</td></tr>`;
-    const neuves = [...m.anciens, ...m.clients].filter(c => ['facturee', 'transmise'].includes(c.statut)).reverse()
+    const neuves = [...m.anciens, ...m.clients, ...m.extras].filter(c => ['facturee', 'transmise'].includes(c.statut)).sort((a, b) => (a.jourF ?? 0) - (b.jourF ?? 0)).reverse()
       .map(c => { const d = c.jourF ?? this.jour; return ligne(c.facture, dateJeu(d, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(d + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'); });
     const retard = ligne(r.facture, V.retardDate, r.nom, r.ttc, V.retardEcheance, saisi ? 0 : r.ttc, act, saisi ? '' : ' class="retard"');
     const anciennes = V.anciennes.map(([n, d, nom, ttc]) => ligne(n, d, nom, ttc, d, 0, 'Réglée'));
@@ -361,10 +361,10 @@ export class PC {
   }
   // Liste des commandes / BL : les commandes arrivées du bureau, seulement celles que le client a signées en ligne
   commandes(m) {
-    const arrivees = [...m.clients, ...m.anciens].filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
-    const restos = this.jeu.restos ? this.jeu.restos.pourVitisoft() : []; // les commandes signées des restaurateurs du coin
-    if (!arrivees.length && !restos.length) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
-    const total = arrivees.reduce((s, c) => s + m.htClient(c), 0) + restos.reduce((s, c) => s + c.ht, 0), transmises = arrivees.filter(c => c.statut === 'transmise').length;
+    // (les commandes hors tournée des prospects du coin aussi : signées, livrées, facturées ; mission.js, extras)
+    const arrivees = [...m.clients, ...m.anciens, ...m.extras].filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
+    if (!arrivees.length) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
+    const total = arrivees.reduce((s, c) => s + m.htClient(c), 0), transmises = arrivees.filter(c => c.statut === 'transmise').length;
     const lignes = arrivees.map(c => {
       const ht = m.htClient(c);
       let act;
@@ -377,9 +377,7 @@ export class PC {
       return `<tr><td data-l="Commande"><b>${c.numero}</b></td><td data-l="Client">${esc(c.nom)}</td>
         <td data-l="Signée en ligne" class="c">✓</td><td data-l="BL signé" class="c">${['livree', 'facturee', 'transmise'].includes(c.statut) ? '✓ ' + c.bl : '·'}</td>
         <td data-l="Montant HT" class="n">${eur(ht)}</td><td data-l="Facture" class="a">${fac}${act}</td></tr>`;
-    }).join('') + restos.map(c => `<tr><td data-l="Commande"><b>${c.numero}</b></td><td data-l="Client">${esc(c.nom)}</td>
-        <td data-l="Signée en ligne" class="c">✓</td><td data-l="BL signé" class="c">·</td>
-        <td data-l="Montant HT" class="n">${eur(c.ht)}</td><td data-l="Facture" class="a"><span class="vs-gris">Pas encore livrée</span></td></tr>`).join('');
+    }).join('');
     return `<table class="vs-grille"><caption>Liste des commandes / BL</caption>
       <thead><tr><th>Commande</th><th>Client</th><th class="c">Signée en ligne</th><th class="c">BL signé</th><th class="n">Montant HT</th><th>Facture</th></tr></thead><tbody>${lignes}</tbody>
       <tfoot><tr><td colspan="4">Total</td><td class="n">${eur(total)}</td><td></td></tr></tfoot></table>

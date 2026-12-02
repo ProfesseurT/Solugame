@@ -1490,6 +1490,8 @@ void main() {
       for (let k = 0; k < 3; k++) for (const dx of [-0.29, 0.29]) for (const dz of [-0.24, 0.24]) H2.push(B(0.56, 0.32, 0.46, (k + (dx > 0) + (dz > 0)) % 2 ? '#b98a55' : '#ad7f4c', x + dx, 0.31 + k * 0.33, z + dz));
     }
     H2.push(B(1.2, 0.14, 1.0, '#9a7b55', -71.4, 0.07, -48.1)); // la palette du jour (lieux.palette)
+    // les deux palettes des commandes hors tournée, à l'ouest de celle du jour (main.js : paletteHors)
+    H2.push(B(1.2, 0.14, 1.0, '#9a7b55', -72.85, 0.07, -48.1), B(1.2, 0.14, 1.0, '#9a7b55', -74.3, 0.07, -48.1));
     // au mur du bureau : le tableau des cuves à la craie ; le lave-mains inox, son robinet, l'essuie-mains ; l'enrouleur
     // d'eau ; la raclette et le balai appuyés au mur ; une grille d'évacuation au sol
     H2.push(B(1.7, 1.05, 0.03, '#6b4a30', -71.5, 1.95, -59.15), B(1.6, 0.95, 0.03, '#2b2f2c', -71.5, 1.95, -59.13));

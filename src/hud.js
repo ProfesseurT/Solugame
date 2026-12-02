@@ -114,6 +114,7 @@ export class Hud {
     el.textContent = txt || ''; el.hidden = !txt;
   }
   objectif(txt) {
+    this.objTxt = txt; // (main.js : l'objectif d'une tournée hors tournée, réécrit s'il a été remplacé)
     const el = $('objectif');
     el.textContent = txt; el.classList.remove('neuf'); void el.offsetWidth; el.classList.add('neuf');
   }

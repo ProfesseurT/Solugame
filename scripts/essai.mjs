@@ -61,6 +61,11 @@
 //             le baby-foot, chaque pièce atteignable à pied, la nuit le bureau vide éteint (lampes, écrans, télés), la caméra
 //             devant une plante d'angle, ressortir ; captures de chaque pièce (de jour, le soir), de Romane qui fume
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
+//   horstournee les commandes hors tournée (02/12/2026) : signée par un restaurateur, sa commande devient une livraison
+//             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
+//             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
+//             lendemain, une autre mission en cours : l'enjambeur refusé, chargée en van, « Y aller » mène la balise et
+//             l'objectif, la nuit il n'est pas là, livrée le matin ; la remorque attelée ; le réassort ; la page rechargée
 //   restaurateurs les restaurateurs du coin : rien avant d'aller les voir, « Présenter nos vins », la dégustation, le bureau,
 //             la relance (jamais pendant un appel de mission), l'appel, une commande signée, une autre pas, la sauvegarde
 //   ecole     l'école des Tilleuls : on n'y entre jamais (à pied, en tracteur, mode WTF), la récréation, la classe, la nuit,
@@ -3181,6 +3186,144 @@ if (scenario === 'fermeture') {
   for (const [msg, c] of r3) ok(c, msg);
 }
 
+if (scenario === 'horstournee') {
+  // Les commandes hors tournée (Teddy, 02/12/2026 : « impossible de les livrer, et de gérer les tournées ») : une commande
+  // signée par un restaurateur du coin a ses piles sur la palette d'à côté au chai ; chargée avec celles de la tournée dans
+  // ce qui reste de place (le van plein, la suivante attend) ; son arrêt dans l'écran Tournée ; livrée dans la tournée, le
+  // bon signé, le tenancier rentre ses cartons ; facturée et transmise dans Vitisoft ; le lendemain, une autre mission en
+  // cours : chargée, « Y aller » mène la balise et l'objectif, livrée, l'objectif de la mission revient ; l'enjambeur, la
+  // remorque attelée, la nuit (il n'est pas là) ; la page rechargée : la chargée revient sur la palette, la livrée le reste
+  const r = await ev(async () => {
+    const q = s => document.querySelector(s), m = CL.mission, T = CL.jeu.tel, J = CL.jeu, L = J.lieux, R = CL.restos, log = [];
+    const clic = s => { const e = q(s); if (!e) throw new Error('absent : ' + s + ' (appli ' + T.app + ', étape ' + m.etape + ')'); if (e.disabled) throw new Error('désactivé : ' + s); e.click(); };
+    const saisir = n => { for (let i = 0; i < n; i++) clic('[data-a="qte:1"]'); clic('[data-a="signer"]'); };
+    const geste = () => { for (let n = 0; n < 4000 && J.gestes.actif; n++) CL.step(1); CL.step(5); };
+    const auChai = () => { CL.teleporter(-83.4, -47.4, 2.83); CL.step(30); geste(); };
+    const livrer = (id, dx = 3) => { const a = L.arrets[id]; CL.teleporter(a.x + dx, a.z, -Math.PI / 2); CL.step(30); CL.finirGeste(4000); CL.step(10); T.encre = 200; const b = q('#bt-livrer'); if (b) { b.disabled = false; b.click(); } CL.step(10); CL.finirGeste(2000); CL.step(5); };
+    // (une commande d'un restaurateur signée d'un coup : comme au bout de l'appel, de la saisie et de la signature en ligne)
+    const signer = (id, n) => { const r = R.get(id); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = n; r.signera = true; r.tSign = 0.05; CL.step(45); return r; };
+    CL.jouer(); CL.step(260);
+    J.minutes = 10 * 60; CL.step(2);
+    // la tournée : deux commandes signées (la cave, 6 cartons ; La Treille, 3)
+    T.ouvrir('bureau'); clic('[data-a="rappel:cave"]'); for (let i = 0; i < 2000 && m.appelEnCours; i++) CL.step(1); saisir(6);
+    clic('[data-a="ouvrir:bureau"]'); clic('[data-a="rappel:treille"]'); for (let i = 0; i < 2000 && m.appelEnCours; i++) CL.step(1); saisir(3); T.fermer();
+    for (let i = 0; i < 3000 && !(m.client('cave').statut === 'signee' && m.client('treille').statut === 'signee'); i++) CL.step(1);
+    // Enzo, à la pizzeria, signe 4 cartons ; Bernard, à la brasserie, 5
+    const enzo = signer('bellavigna', 4);
+    const kE = enzo.cmd;
+    log.push([`signée, la commande d'Enzo devient une livraison : ${kE && kE.id}, ${kE && kE.cartons} cartons, son arrêt et sa place connus`, !!kE && kE.statut === 'signee' && kE.cartons === 4 && !!L.arrets['h-bellavigna'] && !!L.figurants['h-bellavigna'] && m.client('h-bellavigna') === kE]);
+    // (une notification à la fois : celle de la tournée passe devant, la sienne attend dans la file)
+    const dit = [R.message, ...R.file.map(x => x.msg)].find(x => /vous attendent au chai/.test(x || ''));
+    log.push([`ses deux piles sur la palette d'à côté (${m.paletteH.length}), à charger ; le bureau le dit (« ${dit} »)`, m.paletteH.filter(x => x.client === 'h-bellavigna' && x.groupe.visible).length === 2 && kE.surPalette && m.aCharger.includes(kE) && !!dit]);
+    const bernard = signer('mariniers', 5), kB = bernard.cmd;
+    T.ouvrir('tournee');
+    const tt = q('#app').textContent;
+    log.push(['l\'écran Tournée : « Hors tournée », la pizzeria et la brasserie, « À charger au chai »', tt.includes('Hors tournée') && tt.includes('Pizzeria Bella Vigna') && tt.includes('Brasserie des Mariniers') && tt.includes('À charger au chai')]);
+    T.fermer();
+    CL.remonter('van');
+    auChai();
+    const V = CL.vehicule('van');
+    log.push([`au chai : la tournée et Enzo chargés (${V.p.charge} cartons, 5 colonnes) ; Bernard ne tient pas, il attend sur la palette (« ${J.hud.ligne && J.hud.ligne.txt} »)`, m.client('cave').statut === 'chargee' && m.client('treille').statut === 'chargee' && kE.statut === 'chargee' && kE.veh === V && kB.statut === 'signee' && kB.surPalette && V.p.charge === 13]);
+    // la tournée de tout ce qui est prêt : la cave, La Treille, puis la pizzeria
+    T.ouvrir('tournee'); clic('[data-a="tournee"]');
+    log.push([`la tournée lancée : ${m.tour.join(', ')}`, m.tour.join() === 'cave,treille,h-bellavigna' && m.etape === 'livraisons']);
+    livrer('cave'); livrer('treille');
+    // (La Treille est à deux pas : arrêté là, la livraison de la pizzeria commence aussitôt)
+    log.push([`après La Treille, la tournée continue vers la pizzeria (balise : ${m.nomCible}${m.attenteBL ? ', à deux pas : on y est' : ''})`, m.arretCourant === 'h-bellavigna' && (m.cible === L.arrets['h-bellavigna'] || m.attenteBL === 'h-bellavigna') && m.etape === 'livraisons']);
+    { const a = L.arrets['h-bellavigna'], f = L.figurants['h-bellavigna']; CL.teleporter(a.x, a.z, Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2); CL.step(30); CL.finirGeste(4000); CL.step(10); }
+    log.push([`à la pizzeria : les cartons posés devant Enzo, le bon de livraison s'ouvre (${T.app})`, m.attenteBL === 'h-bellavigna' && m.blPret && T.app === 'bl' && q('#app').textContent.includes(kE.bl)]);
+    T.encre = 200; { const b = q('#bt-livrer'); b.disabled = false; b.click(); } CL.step(10); CL.finirGeste(2000); CL.step(5);
+    log.push([`le bon signé : livrée (${kE.statut}), la tournée finie, la mission 1 reprend sa journée`, kE.statut === 'livree' && !m.tour.length && m.etape === 'journee' && V.p.charge === 0]);
+    for (let i = 0; i < 60 * 40 && enzo.range; i++) CL.step(1);
+    log.push(['Enzo rentre ses cartons par sa porte, une pile par voyage, et revient à sa place', !enzo.range && m.deposes.filter(x => x.userData.client === 'h-bellavigna').every(x => !x.visible) && Math.hypot(enzo.p.pos.x - enzo.L.x, enzo.p.pos.z - enzo.L.z) < 0.6]);
+    // Vitisoft : la facture, Pennylane
+    {
+      const P = J.pc, avant = J.ventes; P.ouvrir('vitisoft'); P.lancer('vitisoft'); P.voir('commandes'); P.afficher();
+      const b = q(`[data-a="fac:h-bellavigna"]`); if (b) b.click(); CL.step(2);
+      const e = q(`[data-a="env:h-bellavigna"]`); if (e) e.click(); for (let i = 0; i < 200 && P.envoi; i++) CL.step(1); CL.step(5);
+      P.voir('factures'); P.afficher();
+      const fac = q('#pc-ecran .vs').textContent; P.ouvertes = []; P.fenetre = null; P.fermer();
+      log.push([`Vitisoft : la commande facturée (${kE.facture}) et transmise, les ventes +${Math.round(J.ventes - avant)} € HT`, kE.statut === 'transmise' && fac.includes(kE.facture) && Math.abs(J.ventes - avant - 4 * 6 * kE.pu) < 0.01]);
+    }
+    // le lendemain : la journée de traitement en cours ; la commande de Bernard attend toujours au chai
+    CL.versMission2(); CL.step(60);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(2);
+    T.ouvrir('bureau'); clic('[data-a="ouvrir:tournee"]');
+    const t2 = q('#app').textContent;
+    log.push([`le lendemain (la mission 2 en cours) : l'écran Tournée montre la brasserie à charger`, t2.includes('Hors tournée') && t2.includes('Brasserie des Mariniers') && kB.statut === 'signee' && kB.surPalette]);
+    T.fermer();
+    // l'enjambeur ne porte pas de cartons
+    CL.remonter('enjambeur'); CL.teleporter(-83.4, -47.4, 2.83); CL.step(40);
+    log.push([`en enjambeur, devant le chai : « ${J.hud.ligne && J.hud.ligne.txt} »`, kB.statut === 'signee' && !J.gestes.actif && J.hud.ligne && /ne porte pas de cartons/.test(J.hud.ligne.txt)]);
+    CL.step(60 * 9);
+    CL.remonter('van'); auChai();
+    log.push([`en van : la commande de Bernard chargée (${V.p.charge} cartons) ; l'étape de la tournée n'a pas bougé (${m.etape})`, kB.statut === 'chargee' && V.p.charge === 5 && !['chargement', 'journee', 'livraisons'].includes(m.etape) && !m.enChargement]);
+    T.ouvrir('tournee'); clic('[data-a="aller:h-mariniers"]'); CL.step(3);
+    const objT = J.hud.objTxt;
+    log.push([`« Y aller » : la balise sur la brasserie, l'objectif « ${objT} », le van voulu`, m.horsActif && m.tour.join() === 'h-mariniers' && /Brasserie des Mariniers/.test(objT) && m.cible === L.arrets['h-mariniers']]);
+    // la nuit : Bernard n'est pas là ; arrivé devant, on le dit
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 21 * 60; CL.step(3);
+    { const a = L.arrets['h-mariniers']; CL.teleporter(a.x + 2, a.z, -Math.PI / 2); CL.step(40); }
+    const absent = [J.hud.ligne, ...J.hud.file].find(l => l && /pas là à cette heure-ci/.test(l.txt));
+    log.push([`à 21 h, devant la brasserie : « ${absent && absent.txt} » ; l'objectif « ${J.hud.objTxt} »`, kB.statut === 'chargee' && !m.attenteBL && !!absent && /demain à 9 h/.test(absent.txt) && /sera là demain à 9 h/.test(J.hud.objTxt)]);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 10 * 60; CL.step(3);
+    livrer('h-mariniers', 2);
+    log.push([`le lendemain à 10 h : livrée, la balise et l'objectif rendus à la mission en cours (« ${J.hud.objTxt} »)`, kB.statut === 'livree' && !m.horsActif && !m.tour.length && !/Brasserie/.test(J.hud.objTxt || '')]);
+    // la remorque attelée ne passe pas la grande porte (essai : la remorque déclarée attelée)
+    const k3 = signer('paulette', 2).cmd;
+    CL.remonter('tracteur');
+    { const RM = J.remorque; J.remorque = { attelee: true }; CL.teleporter(-83.4, -47.4, 2.83); CL.step(40); J.remorque = RM; }
+    log.push([`en tracteur, la remorque attelée : « ${J.hud.ligne && J.hud.ligne.txt} »`, k3.statut === 'signee' && J.hud.ligne && /remorque attelée/.test(J.hud.ligne.txt)]);
+    CL.step(60 * 9);
+    CL.teleporter(-90, -40, 0); CL.step(5); auChai();
+    log.push([`sans remorque, le tracteur charge Paulette (${k3.statut})`, k3.statut === 'chargee']);
+    // le réassort : Enzo, livré il y a deux jours, à rappeler ; il recommande, signe : une nouvelle livraison
+    T.fermer(); T.notifier(null); R.message = '';
+    J.minutes = Math.max(J.minutes, enzo.tRea) + 1; CL.step(60 * 6);
+    const rea = enzo.statut === 'a_rappeler' && enzo.motif === 'reassort';
+    T.ouvrir('bureau');
+    log.push([`deux jours après la livraison, le bureau propose de rappeler Enzo pour le réassort (« ${R.message || (R.file[0] && R.file[0].msg)} »)`, rea && q('#app').textContent.includes('réassort')]);
+    T.action('r-appel:bellavigna'); for (let i = 0; i < 4000 && enzo.statut === 'appel'; i++) CL.step(1);
+    log.push([`au téléphone, il recommande (${enzo.statut}, ${enzo.numero})`, enzo.statut === 'commande' && enzo.numero !== kE.numero]);
+    for (let k = 0; k < enzo.demande; k++) clic('[data-a="r-qte:1"]');
+    clic('[data-a="r-signer"]'); T.fermer();
+    for (let i = 0; i < 4000 && enzo.statut === 'envoyee'; i++) CL.step(1);
+    CL.step(40);
+    const k2 = enzo.cmd;
+    log.push([`signée : une nouvelle livraison (${k2.numero}, ${k2.bl}), sur la palette ; l'ancienne reste facturée`, k2 !== kE && k2.statut === 'signee' && k2.surPalette && kE.statut === 'transmise' && R.commandes.includes(kE) && R.commandes.includes(k2)]);
+    T.ouvrir('bureau'); clic('[data-a="ouvrir:commande"]');
+    log.push(['l\'onglet Commandes : les deux commandes d\'Enzo, « À livrer » et « Facturée »', q('#app').textContent.includes(k2.numero) && q('#app').textContent.includes(kE.numero) && q('#app').textContent.includes('À livrer')]);
+    T.fermer();
+    CL.sauver();
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('hors-tournee');
+  // la page rechargée : la commande chargée revient sur la palette, la livrée le reste, la transmise aussi
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 120000 });
+  {
+    const s = await ev(() => {
+      CL.jouer(); CL.step(120);
+      const R = CL.restos, m = CL.mission, k = id => R.get(id).cmd;
+      return { p: k('paulette') && k('paulette').statut, sur: k('paulette') && k('paulette').surPalette, b: k('mariniers') && k('mariniers').statut, e: k('bellavigna') && k('bellavigna').statut, n: R.commandes.filter(c => c.r.id === 'bellavigna').length, piles: m.paletteH.filter(x => x.groupe.visible).length, bl: k('paulette') && k('paulette').bl };
+    });
+    ok(s.p === 'signee' && s.sur && s.piles === 3 && s.b === 'livree' && s.e === 'signee' && s.n === 2, `la page rechargée : Paulette, chargée, revient sur la palette (${s.p}) ; Bernard livrée (${s.b}) ; Enzo : deux commandes, la nouvelle à livrer (${s.e}) ; ${s.piles} piles ; ${s.bl}`);
+  }
+  // les palettes du chai : celle du jour, et les deux d'à côté (Odile, 5 cartons ; Karim, 3 ; Paulette, 2)
+  {
+    const n = await ev(() => {
+      const R = CL.restos, J = CL.jeu;
+      for (const [id, k] of [['tourelles', 5], ['poivriere', 3]]) { const r = R.get(id); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = k; r.signera = true; r.tSign = 0.05; }
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.step(60);
+      CL.teleporter(-70.6, -50.6, Math.PI * 0.85); CL.step(90);
+      return CL.mission.paletteH.filter(x => x.groupe.visible).length;
+    });
+    ok(n === 6, `au chai, sur les palettes d'à côté : ${n} piles (Paulette 1, Enzo 2, Odile 2, Karim 1)`);
+    await capture('palettes-chai');
+  }
+}
+
 if (scenario === 'restaurateurs') {
   // Les restaurateurs du coin (restaurateurs.js) : rien dans le bureau avant d'aller les voir ; « Présenter nos vins » près
   // d'un tenancier ; pas le temps pendant son coup de feu ; la dégustation (le verre servi), sa note dans le bureau, la
@@ -3220,7 +3363,7 @@ if (scenario === 'restaurateurs') {
     CL.jouer(); CL.step(260);
     log.push(['huit restaurateurs, chacun sa place (quatre devantures au bourg, le relais, trois au château)', R.liste.length === 8 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
     T.ouvrir('bureau');
-    log.push(['avant d\'aller les voir : rien dans le bureau, ni dans l\'app Missions, ni balise', !q('#app').textContent.includes('Restaurateurs rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
+    log.push(['avant d\'aller les voir : rien dans le bureau, ni dans l\'app Missions, ni balise', !q('#app').textContent.includes('Prospects rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
     T.fermer();
     // le coup de feu de midi : Bernard n'a pas le temps (repassez)
     CL.jeu.minutes = 12 * 60 + 30; CL.step(2);
@@ -3254,7 +3397,7 @@ if (scenario === 'restaurateurs') {
   const r2 = await ev(() => {
     const q = s => document.querySelector(s), R = CL.restos, T = CL.jeu.tel, log = [];
     T.ouvrir('bureau');
-    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions : « Hors mission », 1 sur 8', q('#app').textContent.includes('Restaurateurs rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && T.missions().includes('Hors mission') && T.missions().includes('1 sur 8')]);
+    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions : « Hors mission », 1 sur 8', q('#app').textContent.includes('Prospects rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && T.missions().includes('Hors mission') && T.missions().includes('1 sur 8')]);
     T.fermer();
     return log;
   });
@@ -3345,7 +3488,7 @@ if (scenario === 'restaurateurs') {
       CL.jouer(); CL.step(60);
       const R = CL.restos, T = CL.jeu.tel; T.ouvrir('bureau');
       const txt = document.querySelector('#app').textContent;
-      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Restaurateurs rencontrés') && txt.includes('Relais de la Croisée'), missions: T.missions().includes('3 sur 8'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
+      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Prospects rencontrés') && txt.includes('Relais de la Croisée'), missions: T.missions().includes('3 sur 8'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
     });
     ok(r.apres === avant && r.bureau && r.missions && r.mariniers > 0, `la page rechargée : les restaurateurs repris tels quels (${r.apres}), la relance de Bernard dans ${r.mariniers} min`);
   }
