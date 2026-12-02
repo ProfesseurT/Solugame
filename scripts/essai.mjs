@@ -1925,8 +1925,10 @@ if (scenario === 'habillage') {
     const dit = () => document.querySelector('#sous-titre').textContent;
     const essai = (a, attendu) => { tel.action(a); return toast().includes(attendu); };
     // conduite assistée au doigt jusqu'à ce que but() soit vrai : durée, chocs, butées de la remorque
+    // (arrêté plus de 12 s : bloqué ; sauf le temps où la conduite assistée laisse exprès passer quelqu'un, pilote.cede, 30 s
+    // au plus : une voiture et le car qui passent au pas devant le labo, JOURNAL, lot 46)
     const rouler = (but, max = 60 * 150) => {
-      const C = CL.ctrl; let t = 0, chocs = 0, butees = 0, arret = 0;
+      const C = CL.ctrl; let t = 0, chocs = 0, butees = 0, arret = 0, cede = 0;
       C.id = 1; C.jx = 0; C.jy = 0;
       for (let k = 0; k < max && !but(); k++) {
         CL.step(1); t += 1 / 60;
@@ -1936,8 +1938,8 @@ if (scenario === 'habillage') {
         if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
         if (CL.tr.chocVu > 0.15) chocs++;
         if (CL.attelage.bute) butees++;
-        if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
-        if (arret > 12) break;
+        if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) { arret += 1 / 60; if (CL.pilote.cede) cede += 1 / 60; } else { arret = 0; cede = 0; }
+        if (arret - Math.min(cede, 30) > 12) break;
       }
       C.id = null;
       return { t: Math.round(t), chocs, butees, ok: but() };
@@ -2013,7 +2015,7 @@ if (scenario === 'habillage') {
       // de retour au domaine, en van : Marc dit que la remorque est prête ; le van ne l'attelle pas
       const c = rouler(() => H.annonce || J.gestes.actif);
       // (s'il s'est arrêté en route : ce qui est autour de lui, et la conduite assistée, pour comprendre)
-      const autour = () => { const p = CL.tr.pos; return ` ; arrêté là, cap ${CL.tr.h.toFixed(2)}, demi-tour ${JSON.stringify(CL.pilote.demi)}, ${J.heureTxt} ; autour : ` + CL.autos.filter(o => o && o.x !== undefined && o.x < 1e5 && (o.demiCar || Math.hypot(o.x - p.x, o.z - p.z) < 25)).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)}, ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)}${o.demiCar ? ', ' + o.etat + (o.obst ? ', retenu par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.zVoie !== undefined ? 'une voiture' : 'un piéton') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') + ', coincé ' + o.coince.toFixed(0) + ' s' : ''})`).join(' ; ') + ` ; le van à ${CL.tr.v.toFixed(2)} m/s`; };
+      const autour = () => { const p = CL.tr.pos; return ` ; arrêté là, cap ${CL.tr.h.toFixed(2)}, demi-tour ${JSON.stringify(CL.pilote.demi)}, ${J.heureTxt} ; autour : ` + CL.autos.filter(o => o && o.x !== undefined && o.x < 1e5 && (o.demiCar || Math.hypot(o.x - p.x, o.z - p.z) < 25)).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)}, ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)}${o.demiCar ? ', ' + o.etat + (o.obst ? ', retenu par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.zVoie !== undefined ? 'une voiture' : 'un piéton') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') + ', coincé ' + o.coince.toFixed(0) + ' s' : ''}${o.zVoie !== undefined ? ', dépasse ' + o.dep + (o.obst ? ', retenue par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.couche ? 'un poteau' : 'quelqu\'un') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') : ''}${o.velo ? ', ' + (o.etat || '') : ''})`).join(' ; ') + ` ; le van à ${CL.tr.v.toFixed(2)} m/s`; };
       log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête${H.annonce ? '' : autour()}`, H.annonce && dit().includes('prête')]);
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
@@ -2029,7 +2031,7 @@ if (scenario === 'habillage') {
       log.push([`attelée par Marc (il est allé au timon : à ${timon.toFixed(1)} m de l'anneau), on est resté au volant ; la balise : l'imprimerie`, R.attelee && H.attelee && !descendu && J.auVolant && J.veh.genre === 'tracteur'
         && timon < 1.2 && ['range', 'dehors'].includes(marc.etat) && H.cible === L.entrepot.depot]);
       const d = rouler(() => J.gestes.actif && H.occupe);
-      log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);
+      log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison${d.ok ? '' : autour()}`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);
       CL.finirGeste(4000); CL.step(10);
       { const D = L.entrepot.depot, p = R.ici;
         log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')]); }
@@ -2056,14 +2058,14 @@ if (scenario === 'habillage') {
       // la reprendre : en tracteur, arrêté à l'entrée de la cour ; il se met en travers, recule ; Julien attelle
       monterDans('tracteur');
       const f = rouler(() => J.gestes.actif && H.occupe);
-      log.push([`en tracteur jusqu'à l'imprimerie (${f.t} s) : aucun choc (${f.chocs}) ; Julien vient atteler`, f.ok && f.chocs === 0]);
+      log.push([`en tracteur jusqu'à l'imprimerie (${f.t} s) : aucun choc (${f.chocs}) ; Julien vient atteler${f.ok ? '' : autour()}`, f.ok && f.chocs === 0]);
       descendu = false;
       for (let k = 0; k < 5000 && J.gestes.actif; k++) { CL.step(1); if (!J.auVolant) descendu = true; }
       CL.step(10);
       log.push([`attelée par Julien, on est resté au volant, le tracteur tourné vers la sortie (cap ${CL.tr.h.toFixed(2)}) ; Marc attend devant le chai, sur le transpalette`, R.attelee && H.attelee && !descendu && Math.cos(CL.tr.h) < -0.95 && julien.etat === 'dehors' && H.cible === L.remorque.chai.arret
         && marc.etat === 'pilote' && Math.hypot(CL.mTP.groupe.position.x + 84.6, CL.mTP.groupe.position.z + 50.6) < 0.5]);
       const g = rouler(() => J.gestes.actif && H.occupe);
-      log.push([`jusqu'au chai (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees}) ; on la pose`, g.ok && g.chocs === 0 && g.butees === 0]);
+      log.push([`jusqu'au chai (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees}) ; on la pose${g.ok ? '' : autour()}`, g.ok && g.chocs === 0 && g.butees === 0]);
       CL.finirGeste(5000); CL.step(10);
       { const C = L.remorque.chai, p = R.ici;
         log.push([`posée au chai, à ${Math.hypot(p.x - C.x, p.z - C.z).toFixed(1)} m de sa place ; Marc rentre les palox au transpalette, la grande porte s'ouvre`, H.marc && !H.rentree && !R.attelee && Math.hypot(p.x - C.x, p.z - C.z) < 2.5 && H.etape === 'jour' && !!CL.dechChai && obj().includes('Marc')]); }

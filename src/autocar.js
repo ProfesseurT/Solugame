@@ -620,10 +620,11 @@ export class LigneCar {
         if (lo - g < libre) { libre = lo - g; this.obst = o; }
       }
       // (un véhicule du joueur en travers, qui manœuvre : son milieu est à côté du chemin, mais l'un de ses deux cercles
-      // y est ; l'écart compté depuis ce cercle)
+      // y est ; l'écart compté depuis ce cercle. Un véhicule dans le sens de la route, sur l'autre voie, seulement s'il touche
+      // sa caisse, 10 cm près : le gros tracteur, 2,76 m de large, à peine décalé, retenait le car, qui le retenait lui aussi)
       const V = o.veh;
       if (V && V !== o && V.d && V.d.off && V.genre !== 'car' && V.genre !== 'velo') {
-        const sx = Math.sin(V.h), cz = Math.cos(V.h), lim = (CAR.W / 2 + V.d.r + 0.25) ** 2;
+        const sx = Math.sin(V.h), cz = Math.cos(V.h), lim = (CAR.W / 2 + (Math.abs(Math.sin(V.h - this.h)) > 0.4 ? V.d.r + 0.25 : demiLargeur(o) + 0.1)) ** 2;
         for (let q = 0; q < 2; q++) {
           const px = o.x + sx * V.d.off[q], pz = o.z + cz * V.d.off[q];
           let e2 = lim, l2 = -1;
