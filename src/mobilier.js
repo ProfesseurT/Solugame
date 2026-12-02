@@ -816,4 +816,44 @@ export class Mobilier {
     }
     this.dire(E.A.w, TRAVAUX.camionnette, 3, true);
   }
+
+  /* -------------------------------------------------------------- la sauvegarde (main.js : instantaneMonde, reprendreMonde)
+     Ce qui est par terre, pas encore remis : son numéro au registre, son état (0 couché, 1 qui tombe encore), son échéance
+     (du, en minutes du jeu : le temps qui reste avant l'équipe, gardé), sa chute (les nombres de it.chute, tels quels : la
+     reprise y retrouve ce que la chute y a mis) et, couché, la pose de son petit maillage (position, quaternion). Celui que
+     l'équipe avait en main : couché à sa place, au pied du poteau (figerSur), l'équipe reviendra tout de suite. L'équipe et
+     sa camionnette ne se gardent pas. */
+  instantane() {
+    const out = [], r3 = x => Math.round(x * 1000) / 1000;
+    for (const it of this.liste) {
+      const c = it.chute;
+      if (it.etat === 'debout' || !c || !it.g) continue;
+      const ch = {};
+      for (const k in c) {
+        const v = c[k];
+        if (typeof v === 'number') ch[k] = r3(v); else if (typeof v === 'boolean') ch[k] = v;
+        else if (Array.isArray(v) && v.every(x => typeof x === 'number')) ch[k] = v.map(r3);
+      }
+      const g = it.g, pose = it.etat === 'couche' ? [g.position.x, g.position.y, g.position.z, g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w].map(r3) : 0;
+      out.push([it.k, it.etat === 'tombe' ? 1 : it.etat === 'equipe' ? 2 : 0, Math.round(it.etat === 'equipe' ? Math.min(it.du, this.minutes) : it.du), ch, pose]);
+    }
+    return out;
+  }
+  // une partie reprise : chacun couché là où il était (qui tombait finit sa chute), caché du décor, sa boîte retirée
+  reprendre(L) {
+    for (const [k, e, du, ch, pose] of Array.isArray(L) ? L : []) {
+      const it = this.liste[k];
+      if (!it || it.etat !== 'debout' || !ch || !this.construire(it)) continue;
+      for (const b of it.boites) this.c.col.retirer(b);
+      this.voir(it, false);
+      it.chute = { ...ch };
+      if (e === 1) { it.etat = 'tombe'; this.tombent.push(it); }
+      else {
+        it.etat = 'couche'; this.couches.push(it);
+        if (e === 0 && pose) { it.g.position.set(pose[0], pose[1], pose[2]); it.g.quaternion.set(pose[3], pose[4], pose[5], pose[6]).normalize(); this.figer(it); }
+        else this.figerSur(it);
+      }
+      it.du = du;
+    }
+  }
 }

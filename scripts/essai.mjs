@@ -720,9 +720,30 @@ if (scenario === 'garees') {
       let tache = true; { const [a0, a1] = P.contact; for (let i = a0; i < a1; i++) if (ao.array[i * ao.itemSize + 3] !== 0) tache = false; }
       const autres = G.slice(1).every(q => q.P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0 + 1; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return true; return false; }));
       GA.log.push(['le quartier : la figée effacée du décor (ses triangles vides, sa boîte retirée, sa tache transparente), les autres intactes', g.pris && vide && !CL.col.boites.includes(P.boite) && tache && autres]);
+      // (ses vitres : transparentes comme celles de sa jumelle, dans un maillage à part, effacées avec elle ; JOURNAL, lot 44,
+      // « Reste » : opaques tant qu'elle était garée)
+      const mv = P.vitres && P.vitres.morceaux[0] && P.vitres.morceaux[0].m, pos = mv && mv.geometry.attributes.position.array;
+      const vitresVides = !!mv && P.vitres.morceaux.every(mo => { for (let i = 3; i < mo.n * 3; i++) if (pos[mo.i0 * 3 + i] !== pos[mo.i0 * 3 + i % 3]) return false; return true; });
+      const vitresAutres = G.slice(1).every(q => q.P.vitres && q.P.vitres.morceaux.length && q.P.vitres.morceaux.every(mo => mo.m === mv && mo.n > 0));
+      const vj = []; v.m.groupe.traverse(o => { if (o.isMesh && o.material.transparent && o.material !== CL.monde.panneaux[0].material) vj.push(o.material); });
+      GA.log.push([`le quartier : leurs vitres transparentes, de la matière de celles de la jumelle (un maillage pour toutes, ${mv ? mv.geometry.attributes.position.count : 0} sommets), effacées avec elle`, !!mv && !!mv.parent && vj.includes(mv.material) && vitresVides && vitresAutres]);
       GA.rouler('le quartier', v);
     });
     await voir('quartier-apres', g0.x, g0.y, g0.z, 5, 6);
+    // une figée et une jumelle côte à côte, de près : les mêmes vitres (la jumelle de la figée prise, posée à côté d'une autre)
+    const cote = await pas(() => {
+      const G = CL.monde.lieux.quartier.garees, q = G.find(x => !x.pris && Math.abs(Math.sin(x.h)) > 0.5), v = GA.laissees[GA.laissees.length - 1];
+      if (!q || !v) return null;
+      const co = Math.cos(q.h), si = Math.sin(q.h);
+      GA.avant = { v, x: v.p.pos.x, z: v.p.pos.z, h: v.p.h }; // (remise ensuite là où on l'a laissée : à côté d'une figée, elle gênerait de la prendre)
+      v.p.placer(q.x + co * 2.6, q.z - si * 2.6, q.h); CL.step(2);
+      const mx = q.x + co * 1.3, mz = q.z - si * 1.3, fx = Math.sin(q.h), fz = Math.cos(q.h);
+      return { p: [mx + fx * 3.8 - co * 2.2, 2.2, mz + fz * 3.8 + si * 2.2], t: [mx, 0.9, mz] };
+    });
+    if (cote) {
+      await ev(c => { CL.photo(...c.p, ...c.t); CL.step(2); }, cote); await capture('vitres-cote-a-cote');
+      await ev(() => { CL.photo(); const A = GA.avant; A.v.p.placer(A.x, A.z, A.h); CL.step(2); });
+    }
   }
   // 6. une voiture prise, laissée loin (celle du parking du domaine : on est allé au château) : redevenue une voiture garée
   // (un maillage, une boîte), à sa place, qu'on reprend ; au-delà de PRISES_MAX voitures prises (sept voitures du quartier
@@ -813,6 +834,89 @@ if (scenario === 'garees') {
         GA.log.push([`la fermeture : tout le monde est reparti, à pied ou en voiture (${V.presents} encore là), les propriétaires de la voiture prise aussi (${g.etat})`, V.presents === 0 && g.etat === 'absent' && !V.places.some(p => p.roule)]);
       }, pl0.k);
       await voir('visiteur-apres', pl0.x, pl0.y, pl0.z, 5, 6);
+    }
+  }
+  // 8. deux voitures de visiteurs poussées hors de leur place par un choc (chocs.js : orig ; JOURNAL, lot 45, « Reste » :
+  // elles repartaient de leur place d'origine, d'un coup) : la plus avancée le long de l'allée poussée tout droit, une autre
+  // poussée de biais et tournée. À la fermeture, leurs propriétaires vont à elles, là où elles sont ; chacune repart de là
+  // (elle rejoint l'allée) ou, si elle ne peut pas (de travers, quelque chose en travers), disparaît hors de la vue avec eux ;
+  // jamais l'une ne revient à sa place d'origine sous nos yeux. Captures.
+  {
+    const r8 = await pas(() => {
+      const V = CL.visiteurs, log = [];
+      CL.teleporter(-86, -47, Math.PI); CL.step(10); // (dans la cour, le dos au parking : les voitures y arrivent hors de la vue)
+      V.ouvrir();
+      const prets = () => V.places.filter(p => p.m && p.m.visible && !p.roule && p.g && p.chemin && (p.g.etat === 'cour' || p.g.etat === 'file'));
+      for (let i = 0; i < 160 && prets().length < 2; i++) CL.step(60);
+      const L2 = prets().sort((a, b) => b.z - a.z);
+      if (L2.length < 2) return { log: [['deux voitures de visiteurs garées le long de l\'allée, leurs propriétaires dans la cour', false]] };
+      const [pA, pB] = L2;
+      CL.teleporter(-80, -52, Math.PI); CL.step(5); // (dans la cour, loin du parking)
+      // (comme après un choc, chocs.js : contact puis ecrire ; lâchée, lancée)
+      const pousser = (pl, vx, vz, w) => {
+        const c = pl.corps; if (!c) return null;
+        CL.chocs.lacher(c); c.ex = pl.x; c.ez = pl.z; c.eh = pl.h; c.vx = vx; c.vz = vz; c.w = w;
+        for (let i = 0; i < 900 && c.mode !== 'pose'; i++) CL.step(1);
+        return c;
+      };
+      const O = [pA, pB].map(p => ({ x: p.x, z: p.z, h: p.h }));
+      pousser(pA, 0, 4.5, 0); pousser(pB, 1.2, 2.5, 5);
+      const Pq = [pA, pB].map(p => ({ x: p.x, z: p.z, h: p.h }));
+      const dA = Math.hypot(Pq[0].x - O[0].x, Pq[0].z - O[0].z), dB = Math.hypot(Pq[1].x - O[1].x, Pq[1].z - O[1].z), tB = Math.abs(Pq[1].h - O[1].h) * 180 / Math.PI;
+      const peutA = !!V.cheminPoussee(pA), peutB = !!V.cheminPoussee(pB);
+      log.push([`deux voitures de visiteurs poussées : la plus avancée de ${dA.toFixed(2)} m tout droit (son chemin vers l'allée libre maintenant : ${peutA}), l'autre de ${dB.toFixed(2)} m, tournée de ${tB.toFixed(0)} degrés (${peutB})`, dA > 0.5 && dB > 0.3 && !!pA.orig && !!pB.orig]);
+      window.G8 = { pA, pB, O, Pq };
+      return { log, x: (Pq[0].x + Pq[1].x) / 2, z: (Pq[0].z + Pq[1].z) / 2 };
+    });
+    if (r8) {
+      for (const [m, c] of r8.log) ok(c, m);
+      if (r8.x !== undefined) {
+        await voir('visiteur-poussees', r8.x, 0, r8.z, 8, 9);
+        // (on regarde le parking : elles repartent sous nos yeux ; une capture quand la plus avancée a fait quelques mètres)
+        await pas((x, z) => {
+          const V = CL.visiteurs, { pA, pB, O } = G8;
+          G8.suivi = [pA, pB].map(() => ({ depart: null, vu0: 1e9, parti: false, fin: false }));
+          G8.i = 0; G8.detour = false;
+          G8.pas = () => {
+            CL.step(1); G8.i++;
+            [pA, pB].forEach((pl, k) => {
+              const S = G8.suivi[k], R = pl.roule, m = pl.m;
+              if (R && R.t <= 0 && !S.depart) S.depart = { x: m.position.x, z: m.position.z, propre: R.C !== pl.chemin };
+              if (R) S.parti = true;
+              if (m.visible && Math.hypot(m.position.x - O[k].x, m.position.z - O[k].z) < 0.05) S.vu0 = Math.min(S.vu0, G8.i); // (revenue à sa place d'origine, visible)
+              if (pl.g && pl.g.etat === 'fin') S.fin = true;
+            });
+          };
+          CL.photo(x + 9, 5, z + 10, x, 0.8, z);
+          V.fermer();
+          for (let i = 0; i < 60 * 90 && !(pA.roule && pA.roule.s > 4); i++) G8.pas();
+          CL.photo(pA.m.position.x + 8, 4.5, pA.m.position.z + 9, pA.m.position.x, 0.8, pA.m.position.z); CL.step(1, 1e-6);
+        }, r8.x, r8.z);
+        await capture('visiteur-poussee-repart');
+        const r9 = await pas(() => {
+          const V = CL.visiteurs, { pA, pB, O, Pq } = G8, log = [], suivi = G8.suivi;
+          CL.photo(); CL.photo((Pq[0].x + Pq[1].x) / 2 + 9, 5, (Pq[0].z + Pq[1].z) / 2 + 10, (Pq[0].x + Pq[1].x) / 2, 0.8, (Pq[0].z + Pq[1].z) / 2);
+          for (let i = 0; i < 60 * 150; i++) {
+            G8.pas();
+            // (celles qui ne repartent pas par l'allée disparaissent hors de la vue : on regarde ailleurs une fois leurs
+            // propriétaires arrivés)
+            if (!G8.detour && suivi.some(S => S.fin) && suivi.every(S => S.fin || S.parti)) { G8.detour = true; CL.photo(-60, 30, 40, -40, 0, 80); }
+            if (i > 120 && V.presents === 0 && !V.places.some(p => p.roule)) break;
+          }
+          CL.photo();
+          suivi.forEach((S, k) => {
+            const nom = k ? 'l\'autre' : 'la plus avancée', P = Pq[k];
+            if (S.depart) log.push([`${nom} repart de là où le choc l'a laissée (à ${Math.hypot(S.depart.x - P.x, S.depart.z - P.z).toFixed(2)} m), par son propre chemin vers l'allée, pas de sa place d'origine (à ${Math.hypot(S.depart.x - O[k].x, S.depart.z - O[k].z).toFixed(2)} m)`, S.depart.propre && Math.hypot(S.depart.x - P.x, S.depart.z - P.z) < 0.3]);
+            else log.push([`${nom} ne peut pas rejoindre l'allée : ses propriétaires arrivés à elle, elle disparaît hors de la vue avec eux`, S.fin && !pl(k).m.visible]);
+            log.push([`${nom} ne revient jamais à sa place d'origine sous nos yeux`, S.vu0 === 1e9]);
+          });
+          function pl(k) { return k ? pB : pA; }
+          log.push([`la fermeture : tout le monde est reparti (${V.presents} encore là), plus aucune voiture qui roule ; les places reprennent leur position et leur boîte`, V.presents === 0 && !V.places.some(p => p.roule) && !pA.orig && !pB.orig && pA.x === O[0].x && pB.z === O[1].z]);
+          log.push([`la plus avancée a bien rejoint l'allée`, !!suivi[0].depart]);
+          return log;
+        });
+        if (r9) for (const [m, c] of r9) ok(c, m);
+      }
     }
   }
   const r = await ev(() => { GA.log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]); return GA.log; });
@@ -1783,6 +1887,176 @@ if (scenario === 'sauvegarde') {
     return log;
   });
   for (const [msg, c] of r6) ok(c, msg);
+  // Ce qui a bougé dans le monde (JOURNAL, lots 44 et 45, « Reste » : tout revenait à sa place) : deux voitures prises et
+  // laissées ailleurs (celle du parking du domaine, redevenue garée au parking des visiteurs, loin du joueur ; une figée du
+  // quartier des Varennes, toujours au joueur), une garée poussée au tracteur, deux poteaux renversés, un vélo garé pris et
+  // posé sur sa béquille, le car garé de la ligne 18 volé ; la page rechargée, « Continuer » : chacun à sa place, l'original
+  // effacé (jamais en double), le temps qui reste avant l'équipe gardé ; les véhicules du domaine rangés, à pied au domaine ;
+  // la partie suivante garde la même chose. Une mission rejouée n'en garde rien. La taille de la partie, avant et après.
+  const r7 = await ev(() => {
+    const J = CL.jeu, L = J.lieux, M = CL.mobilier, Q = CL.quartier, log = [], E = {};
+    try {
+      E.taille0 = JSON.stringify(CL.SAUVE.partie).length;
+      log.push([`rien n'a bougé : la partie n'a pas de champ monde (${E.taille0} caractères)`, !('monde' in CL.SAUVE.partie)]);
+      const descendre = () => { CL.agir(); CL.finirGeste(); CL.step(5); };
+      // (à pied à côté d'un véhicule garé g, d'où il est proposé ; puis on le prend)
+      const prendre = g => {
+        const W = g.demi ? g.demi[0] : 0.9, Lg = g.demi ? g.demi[1] : 2.2, co = Math.cos(g.h), si = Math.sin(g.h);
+        for (const [lx, lz] of [[W + 0.9, 0], [-W - 0.9, 0], [0, -Lg - 0.9], [0, Lg + 0.9]]) {
+          const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si;
+          CL.teleporter(x, z, Math.atan2(g.x - x, g.z - z)); CL.step(4);
+          if (CL.voitureProche === g) break;
+        }
+        CL.agir(); CL.finirGeste(); CL.step(3);
+        return J.veh;
+      };
+      // 1. la voiture du parking du domaine, conduite au parking des visiteurs (plus loin : elle y redeviendra garée)
+      const gA = CL.GAREES[0];
+      E.A0 = { x: gA.x, z: gA.z, c: gA.m.userData.couleur, n: gA.m.userData.nom };
+      const vA = prendre(gA);
+      CL.teleporter(-94.4, -20.5, 0.2); CL.step(10); descendre();
+      E.A = { x: vA.p.pos.x, z: vA.p.pos.z, h: vA.p.h };
+      // 2. une voiture garée poussée au tracteur (de la place devant et derrière elle)
+      CL.remonter('tracteur');
+      const libre = (x, z) => !CL.col.resoudre({ x, z }, 1.0);
+      const gC = CL.GAREES.find(q => { if (q.m.position.y > 5 || !q.id) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 12; d += 1) { if (!libre(q.x - s * d, q.z - c * d)) return false; } for (let d = 3.5; d < 7; d += 1) if (!libre(q.x + s * d, q.z + c * d)) return false; return true; });
+      E.C0 = { x: gC.x, z: gC.z, id: gC.id };
+      CL.teleporter(gC.x - Math.sin(gC.h) * 8.5, gC.z - Math.cos(gC.h) * 8.5, gC.h); CL.step(3);
+      CL.chocs.trace = [];
+      CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
+      CL.step(20); CL.ctrl.ky = 1; for (let i = 0; i < 240 && Math.abs(CL.tr.v) > 0.2; i++) CL.step(1); CL.ctrl.ky = 0; CL.step(60);
+      for (let i = 0; i < 600 && gC.corps.mode !== 'pose'; i++) CL.step(1);
+      E.C = { x: gC.x, z: gC.z, h: gC.h };
+      log.push([`une voiture garée (${gC.id}) poussée au tracteur de ${Math.hypot(gC.x - E.C0.x, gC.z - E.C0.z).toFixed(2)} m, arrêtée`, Math.hypot(gC.x - E.C0.x, gC.z - E.C0.z) > 0.3 && !!gC.orig && gC.corps.mode === 'pose']);
+      descendre(); // (le tracteur laissé là : il sera rangé à la reprise)
+      // 3. deux poteaux renversés (comme par un véhicule qui passe : mobilier.js, renverser), couchés
+      const p1 = M.liste.find(it => it.genre === 'panneau' && it.etat === 'debout' && Math.hypot(it.x - 24.04, it.z - 16.6) < 0.3);
+      const p2 = M.liste.find(it => it.genre === 'reverbere' && it.etat === 'debout');
+      for (const it of [p1, p2]) M.renverser(it, 8, 0, it.x - 1.2, it.z, null);
+      for (let k = 0; k < 600 && (p1.etat === 'tombe' || p2.etat === 'tombe'); k++) CL.step(1);
+      E.P = [p1, p2].map(it => ({ k: it.k, x: it.g.position.x, y: it.g.position.y, z: it.g.position.z, w: it.g.quaternion.w, du: it.du }));
+      log.push([`deux poteaux renversés (${p1.genre}, ${p2.genre}), couchés`, p1.etat === 'couche' && p2.etat === 'couche']);
+      // 4. un vélo garé contre un mur, pris, posé un peu plus loin sur sa béquille
+      const G = CL.gares.find(g => g.genre === 'ville' && g.mur && !g.pris), co = Math.cos(G.h), si = Math.sin(G.h);
+      CL.teleporter(G.x - co * 0.75, G.z + si * 0.75, G.h); CL.step(3);
+      CL.prendreVelo(CL.veloProche); CL.finirGeste(); CL.step(3);
+      const vV = J.veh;
+      CL.teleporter(G.x - co * 3, G.z + si * 3, G.h + 0.4); CL.step(10); descendre();
+      E.V = { src: CL.gares.indexOf(G), x: vV.p.pos.x, z: vV.p.pos.z, h: vV.p.h, incl: vV.p.incl, beq: vV.p.beq, couche: vV.p.couche };
+      log.push([`un vélo garé pris, posé plus loin sur sa béquille (penché ${vV.p.incl.toFixed(2)})`, vV.genre === 'velo' && G.pris && vV.p.beq > 0.9 && !J.auVolant]);
+      // 5. le car garé de la ligne 18 (mode WTF), laissé sur la route de la Garenne
+      J.basculerWtf();
+      const C18 = Q.car18; CL.teleporter(C18.x + Math.sin(C18.h) * 7, C18.z + Math.cos(C18.h) * 7, C18.h); CL.step(3);
+      CL.prendreCar({ garee: true }); CL.finirGeste(); CL.step(5);
+      CL.teleporter(100, Q.L.Q.rz - 1.6, -Math.PI / 2); CL.step(10); descendre();
+      J.basculerWtf();
+      const vK = J.vehicules.find(v => v.genre === 'car');
+      E.K = vK ? { x: vK.p.pos.x, z: vK.p.pos.z, h: vK.p.h } : null;
+      log.push(['le car garé de la ligne 18, volé, laissé sur la route de la Garenne', !!vK && vK.ligne === 18 && C18.pris]);
+      // 5 bis. la Vrille, sortie de sa grange (loin : elle y redeviendra garée) ; le camion du Relais de la Croisée, pris et
+      // laissé à sa place (un camion reste au joueur)
+      const S0 = L.sport, vS = prendre(S0);
+      CL.teleporter(S0.x, S0.z + 12, 0); CL.step(10); descendre();
+      E.S = { x: vS.p.pos.x, z: vS.p.pos.z, h: vS.p.h, x0: S0.x, z0: S0.z };
+      const C2 = L.camions[2], vT = prendre(C2);
+      descendre();
+      E.T = { x: vT.p.pos.x, z: vT.p.pos.z, h: vT.p.h };
+      log.push(['la Vrille sortie de sa grange ; le camion du Relais de la Croisée pris', vS.p.sport && S0.pris && vT.genre === 'camion' && C2.pris && vT.prise.src === 'c2']);
+      // 6. une voiture figée du quartier des Varennes, conduite près du domaine : la dernière conduite, elle reste au joueur
+      const qB = L.quartier.garees[0];
+      const vB = prendre(qB);
+      CL.teleporter(-86.8, -14.5, 0.3); CL.step(10); descendre();
+      E.B = { x: vB.p.pos.x, z: vB.p.pos.z, h: vB.p.h, c: vB.prise.couleur, n: vB.prise.nom };
+      log.push([`une voiture figée du quartier, prise et laissée près du domaine : au joueur, l'originale effacée (${vB.prise.src})`, J.vehicules.includes(vB) && qB.pris && vB.prise.src === 'q0' && vB.genre === 'voiture']);
+      // 7. on s'en va loin : la voiture du parking du domaine redevient garée là où on l'a laissée ; la dernière conduite non
+      CL.teleporter(60, 12.4, 0); CL.step(3);
+      for (let k = 0; k < 3; k++) CL.laisserVoitures();
+      log.push([`la voiture du parking du domaine, laissée au parking des visiteurs : redevenue garée là (on est loin), la dernière conduite gardée au joueur`, J.vehicules.every(v => v !== vA) && CL.GAREES.some(q => Math.hypot(q.x - E.A.x, q.z - E.A.z) < 0.02) && J.vehicules.includes(vB)]);
+      CL.teleporter(-99, -50, 0); CL.step(5);
+      const P = CL.sauver(), Mo = P && P.monde;
+      E.taille1 = JSON.stringify(P).length; E.tailleMonde = JSON.stringify(Mo || {}).length; E.monde = Mo;
+      log.push([`la partie garde ce qui a bougé (${Mo ? `${Mo.ot.length} originaux effacés, ${Mo.ga.length} garées ailleurs, ${Mo.pr.length} véhicules pris, ${Mo.ve.length} vélo, ${Mo.mo.length} poteaux` : 'rien'}) : ${E.taille0} puis ${E.taille1} caractères (le monde : ${E.tailleMonde})`,
+        !!Mo && Mo.ot.length === 5 && Mo.ga.length + Mo.pr.length === 6 && Mo.pr.length >= 3 && Mo.ve.length === 1 && Mo.mo.length === 2 && E.tailleMonde < 2000]);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return [log, E];
+  });
+  for (const [msg, c] of r7[0]) ok(c, msg);
+  const E7 = r7[1];
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  const r8 = await ev(E => {
+    const q = s => document.querySelector(s), J = CL.jeu, L = J.lieux, M = CL.mobilier, Q = CL.quartier, log = [];
+    try {
+      q('#jouer').click(); CL.step(30);
+      const garees = (x, z, d = 0.05) => CL.GAREES.filter(g => Math.hypot(g.x - x, g.z - z) < d);
+      const vehs = (x, z, d = 0.05) => J.vehicules.filter(v => Math.hypot(v.p.pos.x - x, v.p.pos.z - z) < d);
+      const efface = P => P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return false; return true; });
+      // 1. la voiture du parking du domaine, garée au parking des visiteurs
+      const gA = garees(E.A.x, E.A.z);
+      log.push([`reprise : la voiture du parking du domaine garée au parking des visiteurs, une seule, de sa couleur, de son modèle, sa boîte ; plus rien à sa place du démarrage`,
+        gA.length === 1 && gA[0].m.userData.couleur === E.A0.c && gA[0].m.userData.nom === E.A0.n && !!gA[0].m.parent && CL.col.boites.includes(gA[0].boite) && Math.abs(gA[0].h - E.A.h) < 0.002
+        && !garees(E.A0.x, E.A0.z, 1).length && !vehs(E.A0.x, E.A0.z, 1).length]);
+      // 2. la figée du quartier, au joueur, près du domaine ; l'originale effacée du décor
+      const vB = vehs(E.B.x, E.B.z), qB = L.quartier.garees[0];
+      log.push([`la voiture du quartier à sa place, au joueur (une seule, ${vB[0] ? vB[0].prise.nom + ' ' + vB[0].prise.couleur : '?'}) ; la figée effacée du décor, sa boîte retirée : pas en double`,
+        vB.length === 1 && vB[0].genre === 'voiture' && vB[0].prise && vB[0].prise.couleur === E.B.c && vB[0].prise.nom === E.B.n && Math.abs(vB[0].p.h - E.B.h) < 0.002 && qB.pris && efface(qB.P) && !CL.col.boites.includes(qB.P.boite) && !vehs(qB.x, qB.z, 1).length]);
+      // 3. la garée poussée, là où le choc l'a laissée, sa boîte avec elle ; plus rien à sa place
+      const gC = garees(E.C.x, E.C.z);
+      log.push([`la voiture poussée là où le choc l'a laissée (sa boîte, un obstacle pour ceux qui roulent) ; plus rien à sa place d'avant`,
+        gC.length === 1 && !!gC[0].orig && Math.abs(gC[0].h - E.C.h) < 0.002 && CL.col.boites.includes(gC[0].boite) && !garees(E.C0.x, E.C0.z, 0.2).length]);
+      // 4. les deux poteaux couchés là où ils sont tombés, cachés du décor, sans boîte ; le temps avant l'équipe gardé
+      const P = E.P.map(p => ({ p, it: M.liste[p.k] }));
+      log.push([`les deux poteaux couchés là où ils sont tombés (${P.map(({ p, it }) => it.g ? Math.hypot(it.g.position.x - p.x, it.g.position.z - p.z).toFixed(3) : '?').join(', ')} m), cachés du décor, sans boîte ; l'équipe dans le même temps (${P.map(({ p, it }) => Math.round(it.du - p.du)).join(', ')} min d'écart)`,
+        P.every(({ p, it }) => it.etat === 'couche' && it.g && it.g.parent && Math.hypot(it.g.position.x - p.x, it.g.position.y - p.y, it.g.position.z - p.z) < 0.01 && Math.abs(it.g.quaternion.w - p.w) < 0.01
+          && Math.abs(it.du - p.du) <= 1 && it.boites.every(b => !CL.col.boites.includes(b)) && efface(it.plage)) && M.couches.length === 2]);
+      // 5. le vélo sur sa béquille, là où on l'a posé ; le garé effacé du décor
+      const G = CL.gares[E.V.src], vV = vehs(E.V.x, E.V.z).find(v => v.genre === 'velo');
+      const ix = G.maillage.geometry.index.array, videG = Array.from(ix.subarray(G.i0, G.i0 + G.n)).every(i => i === ix[G.i0]);
+      log.push([`le vélo là où on l'a posé, sur sa béquille (penché ${vV ? vV.p.incl.toFixed(2) : '?'}) ; le vélo garé effacé du décor`,
+        !!vV && Math.abs(vV.p.incl - E.V.incl) < 0.01 && Math.abs(vV.p.beq - E.V.beq) < 0.01 && vV.p.couche === E.V.couche && G.pris && videG && !CL.col.boites.includes(G.boite) && CL.velosJ.includes(vV)]);
+      // 6. le car de la ligne 18 là où on l'a laissé ; le garé effacé du décor
+      const vK = E.K && vehs(E.K.x, E.K.z).find(v => v.genre === 'car');
+      log.push(['le car de la ligne 18 là où on l\'a laissé, le garé effacé du décor', !!vK && vK.ligne === 18 && Q.car18.pris && efface(Q.car18.P)]);
+      // 7. la Vrille là où on l'a laissée (garée, ou au joueur), la grange telle qu'on l'a laissée (la bâche en tas, les vantaux
+      // ouverts) ; le camion à sa place, au joueur, son chargement, le figé effacé du décor
+      const S0 = L.sport, Gr = CL.grange, s1 = [...garees(E.S.x, E.S.z).filter(g => g.m.userData.nom === 'sport'), ...vehs(E.S.x, E.S.z).filter(v => v.p.sport)];
+      log.push([`la Vrille là où on l'a laissée (${s1.length === 1 ? (s1[0].m.userData ? 'garée' : 'au joueur') : s1.length}), la grange ouverte, la bâche en tas, sans bannière ; l'originale effacée du décor`,
+        s1.length === 1 && S0.pris && efface(S0.P) && !!Gr.tas && !!Gr.tas.parent && Gr.vantaux.length === 2 && Gr.vantaux.every(v => Math.abs(v.m.rotation.y - v.a1) < 1e-6) && Gr.t < 0 && !Gr.housse]);
+      const vT = vehs(E.T.x, E.T.z).filter(v => v.genre === 'camion'), C2 = L.camions[2];
+      log.push([`le camion du Relais de la Croisée à sa place, au joueur, son chargement ; le figé effacé du décor`, vT.length === 1 && vT[0].prise.src === 'c2' && vT[0].p.T.vmax === 16 && C2.pris && efface(C2.P) && !CL.col.boites.includes(C2.P.boite)]);
+      // les véhicules du domaine rangés, à pied au domaine
+      const rang = g => { const v = CL.vehicule(g), l = L[g]; return Math.hypot(v.p.pos.x - l.x, v.p.pos.z - l.z) < 0.2; };
+      log.push(['le tracteur, le van, l\'enjambeur rangés à leur place ; à pied, au domaine', rang('tracteur') && rang('van') && rang('enjambeur') && !J.auVolant && Math.hypot(J.joueur.pos.x - L.depart.x, J.joueur.pos.z - L.depart.z) < 1]);
+      // la partie suivante garde la même chose
+      const P2 = CL.sauver(), M2 = P2 && P2.monde, Mo = E.monde, tri = l => JSON.stringify([...l].sort());
+      log.push(['la partie suivante garde la même chose (mêmes originaux effacés, autant de véhicules, le vélo, les poteaux)', !!M2 && tri(M2.ot) === tri(Mo.ot) && M2.ga.length + M2.pr.length === Mo.ga.length + Mo.pr.length && M2.ve.length === 1 && M2.mo.length === 2]);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  }, E7);
+  for (const [msg, c] of r8) ok(c, msg);
+  await capture('reprise-monde');
+  // (des captures : les deux voitures laissées près de l'allée, la poussée, le panneau couché, le vélo, le car)
+  if (E7.A && E7.C && E7.P && E7.V) {
+    const vues = [['reprise-voitures', [E7.A.x + 9, 5, E7.A.z + 10], [(E7.A.x + E7.B.x) / 2, 0.8, (E7.A.z + E7.B.z) / 2]], ['reprise-poussee', [E7.C.x + 6, 3.5, E7.C.z + 6], [E7.C.x, 0.8, E7.C.z]],
+      ['reprise-poteau', [E7.P[0].x - 4, 3, E7.P[0].z + 5], [E7.P[0].x + 1, 0.4, E7.P[0].z]], ['reprise-velo', [E7.V.x + 3, 2.2, E7.V.z + 3], [E7.V.x, 0.6, E7.V.z]]];
+    if (E7.K) vues.push(['reprise-car', [E7.K.x - 8, 5, E7.K.z + 12], [E7.K.x, 1.2, E7.K.z]]);
+    if (E7.S) vues.push(['reprise-grange', [E7.S.x0 + 4, 3.2, E7.S.z0 + 15], [E7.S.x0, 1, E7.S.z0 + 2]]);
+    for (const [nom, p, t] of vues) { await ev((p, t) => { CL.photo(p[0], p[1], p[2], t[0], t[1], t[2]); CL.step(2); }, p, t); await capture(nom); }
+    await ev(() => CL.photo());
+  }
+  // rejouer une mission : la page rechargée repart de zéro (rien de ce qui avait bougé)
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), ev(() => CL.SAUVE.rejouer('tournee'))]);
+  await attendre(); await new Promise(r => setTimeout(r, 300));
+  const r9 = await ev(E => {
+    const J = CL.jeu, L = J.lieux, M = CL.mobilier, log = [];
+    CL.step(60);
+    const g0 = CL.GAREES[0], P = CL.sauver();
+    log.push(['une mission rejouée repart de zéro : les voitures à leur place du démarrage, les poteaux debout, le vélo garé, le car de la ligne 18 au quai, la Vrille sous sa bâche, le camion du Relais, aucun véhicule de plus ; la partie sans champ monde',
+      Math.hypot(g0.x - E.A0.x, g0.z - E.A0.z) < 0.01 && !g0.orig && !L.quartier.garees[0].pris && E.P.every(p => M.liste[p.k].etat === 'debout') && !CL.gares[E.V.src].pris && !CL.quartier.car18.pris
+      && !L.sport.pris && !L.camions[2].pris && !CL.grange.tas
+      && J.vehicules.length === 3 && (!P || !('monde' in P))]);
+    return log;
+  }, E7);
+  for (const [msg, c] of r9) ok(c, msg);
 }
 
 if (scenario === 'traitement') {
