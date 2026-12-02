@@ -17,7 +17,7 @@
 // au sort), le car (autocar) et ce qui vit (Quartier : main.js).
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
-import { hasard, angle, versAngle, ouvert, jourDe, heureDe, jourSemaine, ferie, assombrir } from './outils.js';
+import { hasard, angle, versAngle, ouvertLe, heureDe, assombrir } from './outils.js';
 import { Atelier, figer, voiture, camion } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
@@ -1183,12 +1183,10 @@ export function velosQuartier(dest, col, plusTard, rangeVelos) {
 /* ================================================================ ce qui vit
    Les heures : le supermarché ouvre du lundi au samedi de 8 h 30 à 20 h, le dimanche de 9 h à 12 h 30 ; le tabac-presse de
    7 h à 19 h 30, le dimanche de 8 h à 12 h 30 ; les deux ferment les jours fériés (outils.js : ferie). Le car de la ligne
-   12 part du quai B à h 22, de 7 h 22 à 19 h 22, du lundi au samedi (les horaires de la gare le disent). */
+   12 part du quai B à h 22, de 7 h 22 à 19 h 22, du lundi au samedi (les horaires de la gare le disent). Les heures et les
+   jours : outils.js (HORAIRES, JOURS : ouvertLe ; le chef du rayon des vins, un prospect caché, a les mêmes). */
 export function ouvertQ(minutes, genre) {
-  const j = jourDe(minutes), h = heureDe(minutes);
-  if (ferie(j)) return false;
-  if (jourSemaine(j) === 0) return genre === 'tabac' ? h >= 8 * 60 && h < 12 * 60 + 30 : h >= 9 * 60 && h < 12 * 60 + 30;
-  return ouvert(minutes, genre);
+  return ouvertLe(minutes, genre);
 }
 /* ---------------------------------------------------------------- la chaussée au virage de l'embranchement
    (x, z) est-il sur l'enrobé dessiné là où la rue s'embranche sur la route du château (sa chaussée, à 3 m de son axe ; la
@@ -1348,7 +1346,9 @@ export class Quartier {
     this.prepare = true;
     const r = this.r, Z = {
       trottoirGare: { x0: -120, z0: -130.1, x1: -92, z1: -128.7 }, trottoirRes: { x0: -27, z0: -132.3, x1: 38, z1: -130.9 },
-      square: { x0: -24, z0: -158.2, x1: 37, z1: -156.8 }, parvis: { x0: -75, z0: -149.7, x1: -46, z1: -147.4 }, quai: { x0: -119, z0: -149.6, x1: -92, z1: -146.2 },
+      // (le parvis : de la porte vers l'est ; à l'ouest de la porte, Ludovic, le chef du rayon des vins, un prospect caché :
+      // monde.js, lieux.restaurateurs ; les chariots ne passent pas sur lui)
+      square: { x0: -24, z0: -158.2, x1: 37, z1: -156.8 }, parvis: { x0: -64.6, z0: -149.7, x1: -46, z1: -147.4 }, quai: { x0: -119, z0: -149.6, x1: -92, z1: -146.2 },
     };
     // les habitants : sur les trottoirs, dans le square, sur le quai
     // (dans le square, une habitante aux cheveux afro : la seule du monde était chez Solumatic, dont l'équipe est blanche
