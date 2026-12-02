@@ -7916,6 +7916,141 @@ if (scenario === 'tunnel') {
     return o;
   });
   console.log('devant la tête ouest : ' + mesures[0] + '\nsous la voûte : ' + mesures[1] + '\nau carrefour de la départementale : ' + mesures[2] + '\nau domaine : ' + mesures[3]);
+  // Le son, rendu hors ligne et mesuré (02/12/2026 : personne ne peut écouter ici). Une seconde page du jeu dont le contexte
+  // audio est un OfflineAudioContext (48 kHz, mono) ; la boucle du jeu gelée pendant le rendu : le jeu n'avance que par
+  // CL.step, tranche par tranche (0,096 s, 36 quanta), aux arrêts du rendu (suspend). Ni radio, ni ambiance qui change. Le
+  // van puis la Vrille : au ralenti, à fond, le pied levé, sans et avec le mode sport ; la Vrille sous la voûte puis dehors ;
+  // la réponse de l'écho (le moteur coupé net, un clic d'une milliseconde dans son bus), sous la voûte et dehors ; les
+  // pétarades seules, un klaxon, un choc de voitures. Mesuré : crête (aucune saturation), niveau, continu, NaN, fondamentale,
+  // centre du spectre, part au-dessus de 1 kHz, les sauts aux changements (la dérivée seconde rapportée à son 99,9e centile :
+  // un clic s'en détache), les échos (leurs retards, la décroissance : T60 par l'intégrale de Schroeder).
+  {
+    const SR = 48000, DUREE = 50, p2 = await navigateur.newPage();
+    p2.on('pageerror', e => erreurs.push('pageerror (son hors ligne) : ' + e.message));
+    await p2.evaluateOnNewDocument((SR, DUREE) => {
+      const OAC = window.OfflineAudioContext;
+      window.AudioContext = class extends OAC { constructor() { super(1, SR * DUREE, SR); window.__HL = this; } createMediaElementSource() { return this.createGain(); } resume() { return Promise.resolve(); } reprendre() { return super.resume(); } };
+      window.webkitAudioContext = window.AudioContext;
+      window.__GEL = false; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(t => { if (window.__GEL) window.requestAnimationFrame(cb); else cb(t); });
+    }, SR, DUREE);
+    await p2.goto('file://' + (process.env.HTML || join(root, 'index.html')), { waitUntil: 'load', timeout: 120000 });
+    await p2.waitForFunction(() => window.CL, { timeout: 180000 });
+    const plan = await p2.evaluate(async (SR, DUREE) => {
+      const out = [];
+      CL.jouer(); CL.step(30);
+      const ctx = window.__HL, J = CL.jeu, C = CL.ctrl, son = CL.son;
+      if (!ctx) return ['pas de contexte hors ligne'];
+      son.ambiance = () => {}; son.radioCoupee = true;
+      J.minutes = 1440 + 11 * 60;
+      const degager = () => { for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330; for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; } };
+      const clavier = (ky, kx, fm, sport) => { C.id = null; C.jx = C.jy = 0; C.ky = ky; C.kx = kx; C.fm = !!fm; C.sport = !!sport; };
+      const Q = 0.096, P = [], marques = {};
+      let tt = 0;
+      const tranche = (n, f) => { for (let i = 0; i < n; i++) { P.push({ t: tt, f }); tt += Q; } };
+      const marque = nom => { marques[nom] = tt; };
+      const rouler = (ky, sport, v) => () => { clavier(ky, 0, false, sport); if (v !== undefined) CL.tr.v = v; CL.tr.sol = 'asphalte'; CL.step(6); };
+      P.push({ t: 0, f: () => { degager(); CL.remonter('van'); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(10); } });
+      marque('van.ralenti'); tranche(21, rouler(0, false, 0));
+      marque('van.fond'); tranche(42, rouler(-1, false));
+      marque('van.leve'); tranche(21, rouler(0, false));
+      P.push({ t: tt, f: () => { CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 0; } });
+      marque('van.sport.fond'); tranche(42, rouler(-1, true));
+      marque('van.sport.leve'); tranche(21, rouler(0, true));
+      P.push({ t: tt, f: () => { const g = CL.monde.lieux.sport; clavier(0, 1, false, false); CL.tr.v = 0; CL.step(30); clavier(0, 0, false, false); CL.agir(); CL.finirGeste(); CL.step(10); CL.teleporter(g.x - 0.5, g.z + 3.55, Math.PI); CL.step(4); CL.agir(); CL.step(30); CL.finirGeste(); CL.step(120); degager(); CL.teleporter(-170, 11.7, Math.PI / 2); CL.step(10); CL.tr.v = 0; } });
+      marque('vrille.ralenti'); tranche(21, rouler(0, false, 0));
+      marque('vrille.fond'); tranche(42, rouler(-1, false));
+      marque('vrille.leve'); tranche(21, rouler(0, false));
+      P.push({ t: tt, f: () => { CL.teleporter(-170, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 0; } });
+      marque('vrille.sport.fond'); tranche(42, rouler(-1, true));
+      marque('vrille.sport.leve'); tranche(21, rouler(0, true));
+      // (la ligne droite du sud, sous la voûte, puis dehors : la tête sud en z = -24)
+      P.push({ t: tt, f: () => { clavier(0, 0, false, false); CL.teleporter(314.4, -66, 0); CL.step(30); CL.tr.v = 10; } });
+      marque('tunnel.dedans'); tranche(42, rouler(-0.5, false, 10));
+      marque('tunnel.dehors'); tranche(31, rouler(-0.5, false, 10));
+      const clic = t => { const M = son.noeudsMoteur, b = ctx.createBuffer(1, 48, SR); b.getChannelData(0).fill(0.5); const s = ctx.createBufferSource(); s.buffer = b; s.connect(M.bus); s.start(t); };
+      const couper = t => { const M = son.noeudsMoteur; for (const g of [M.mg, M.g2, M.g3, M.rg, M.gg, M.fg, M.cg]) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); } };
+      P.push({ t: tt, f: () => { CL.teleporter(314.4, -50, 0); CL.step(60); CL.tr.v = 0; } });
+      tranche(5, () => { CL.tr.v = 0; CL.step(6); });
+      P.push({ t: tt, f: () => { couper(ctx.currentTime); son.tunnel(1); } });
+      tt += 0.48; marque('ir.dedans'); P.push({ t: tt, f: () => { couper(ctx.currentTime); clic(ctx.currentTime + 0.001); } }); tt += 2.4;
+      P.push({ t: tt, f: () => { son.tunnel(0); } });
+      tt += 1.44; marque('ir.dehors'); P.push({ t: tt, f: () => { couper(ctx.currentTime); clic(ctx.currentTime + 0.001); } }); tt += 1.92;
+      // (une pétarade seule : son.moteur deux fois avec le même état, la seconde avec une pétarade de plus ; le moteur coupé net)
+      const pet = (gros, n) => { const e = { genre: gros ? 'voiture' : 'van', sport: gros, pet: 7, petN: n, regime: 0.6, effort: 0, rapport: 3, pedale: 0, ms: 1, sol: 'asphalte' }; son.moteur(true, 20, e); e.pet = 8; son.moteur(true, 20, e); couper(ctx.currentTime); };
+      marque('pet.vrille'); P.push({ t: tt, f: () => { couper(ctx.currentTime); pet(true, 4); } }); tt += 1.44;
+      marque('pet.van'); P.push({ t: tt, f: () => { couper(ctx.currentTime); pet(false, 4); } }); tt += 1.44;
+      marque('klaxon'); P.push({ t: tt, f: () => { couper(ctx.currentTime); son.jouer('klaxon'); } }); tt += 1.44;
+      marque('froisse'); P.push({ t: tt, f: () => { couper(ctx.currentTime); son.froisse(0.8, 0); } }); tt += 1.44;
+      marque('fin');
+      if (tt > DUREE) out.push('le plan dépasse le rendu');
+      const qa = t => Math.round(t * SR / 128) * 128 / SR, vus = new Set();
+      for (const p of P) {
+        const t = qa(p.t);
+        if (vus.has(t)) continue;
+        vus.add(t);
+        const lot = P.filter(q => qa(q.t) === t);
+        ctx.suspend(t).then(() => { try { for (const q of lot) q.f(); } catch (e) { out.push('erreur à ' + t.toFixed(2) + ' s : ' + e.message); } ctx.reprendre(); }, e => out.push('arrêt refusé à ' + t + ' : ' + e.message));
+      }
+      window.__GEL = true;
+      const buf = await ctx.startRendering();
+      window.__GEL = false;
+      window.__BUF = buf.getChannelData(0); window.__MARQUES = marques; window.__VRILLE = !!(J.auVolant && CL.tr.sport);
+      return out;
+    }, SR, DUREE);
+    for (const m of plan) ok(false, 'son hors ligne : ' + m);
+    const A = await p2.evaluate(SR => {
+      const x = window.__BUF, M = window.__MARQUES, idx = t => Math.max(0, Math.min(x.length, Math.round(t * SR)));
+      const fft = (re, im) => { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const h = i + k + len / 2, ur = re[i + k], ui = im[i + k], vr = re[h] * cr - im[h] * ci, vi = re[h] * ci + im[h] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[h] = ur - vr; im[h] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } } };
+      const seg = (t0, t1) => {
+        const a = idx(t0), b = idx(t1), N = 4096, Pw = new Float64Array(N / 2), D = [];
+        let pic = 0, s = 0, m = 0, nan = 0, d2 = 0;
+        for (let i = a; i < b; i++) { const v = x[i]; if (!Number.isFinite(v)) { nan++; continue; } pic = Math.max(pic, Math.abs(v)); s += v * v; m += v; if (i > a + 1) { const d = Math.abs(v - 2 * x[i - 1] + x[i - 2]); d2 = Math.max(d2, d); D.push(d); } }
+        for (let q = a; q + N <= b; q += N / 2) { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = x[q + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1))); fft(re, im); for (let k = 0; k < N / 2; k++) Pw[k] += re[k] * re[k] + im[k] * im[k]; }
+        let E = 0, Ec = 0, Eh = 0; for (let k = 1; k < N / 2; k++) { const f = k * SR / N; E += Pw[k]; Ec += Pw[k] * f; if (f > 1000) Eh += Pw[k]; }
+        const c = Math.floor((a + b) / 2), W = Math.min(19200, b - a - 2000); let best = 0, lag = 0;
+        if (W > 4000) { let e0 = 0; for (let i = 0; i < W; i++) e0 += x[c - W / 2 + i] ** 2; for (let L = Math.floor(SR / 300); L < SR / 25; L++) { let r = 0; for (let i = 0; i < W - L; i += 2) r += x[c - W / 2 + i] * x[c - W / 2 + i + L]; r /= e0 / 2; if (r > best) { best = r; lag = L; } } }
+        D.sort((u, v) => u - v);
+        return { pic, dB: 20 * Math.log10(Math.sqrt(s / (b - a)) + 1e-12), dc: m / (b - a), nan, centre: E ? Ec / E : 0, aigu: E ? Eh / E : 0, f0: lag ? SR / lag : 0, saut: d2 / (D[Math.floor(D.length * 0.999)] || 1e-12) };
+      };
+      const R = {};
+      for (const [nom, d0, d1] of [['van.ralenti', 0.8, 2.0], ['van.fond', 2.2, 4.0], ['van.sport.fond', 2.2, 4.0], ['van.sport.leve', 0, 1.2], ['vrille.ralenti', 0.8, 2.0], ['vrille.fond', 2.2, 4.0], ['vrille.sport.fond', 2.2, 4.0], ['vrille.sport.leve', 0, 1.2], ['tunnel.dedans', 2.4, 3.2], ['tunnel.dehors', 1.5, 2.9], ['pet.vrille', 0, 0.6], ['pet.van', 0, 0.6], ['klaxon', 0, 0.6], ['froisse', 0, 0.9]]) R[nom] = seg(M[nom] + d0, M[nom] + d1);
+      R.tout = seg(0, M.fin);
+      // (hors des clics de mesure : le rendu jusqu'à la réponse de l'écho)
+      R.jeu = seg(0, M['ir.dedans'] - 0.05);
+      const ir = t => {
+        const a = idx(t), env = [], H = 96;
+        for (let q = a; q < a + SR * 1.4; q += H) { let e = 0; for (let i = 0; i < H; i++) e += x[q + i] ** 2; env.push(10 * Math.log10(e / H + 1e-14)); }
+        const pics = []; for (let i = 3; i < env.length - 1; i++) if (env[i] > env[i - 1] && env[i] >= env[i + 1] && env[i] > env[0] - 40) pics.push([i * 2, +(env[i] - env[0]).toFixed(1)]);
+        const moy = (t0, t1) => { const L = env.slice(t0 / 2, t1 / 2); return L.reduce((q, v) => q + v, 0) / L.length - env[0]; };
+        const fond = env.slice(550, 700).reduce((q, v) => q + Math.pow(10, v / 10), 0) / 150, E = []; let cum = 0;
+        for (let i = 549; i >= 0; i--) { cum += Math.max(0, Math.pow(10, env[i] / 10) - fond); E[i] = cum; }
+        let i5 = -1, i25 = -1; for (let i = 0; i < 550; i++) { const d = 10 * Math.log10(E[i] / E[0] + 1e-12); if (i5 < 0 && d <= -5) i5 = i; if (i25 < 0 && d <= -25) { i25 = i; break; } }
+        return { pics, t60: i5 >= 0 && i25 > i5 ? 3 * (i25 - i5) * 0.002 : 0, d1: moy(100, 300) };
+      };
+      R.irDedans = ir(M['ir.dedans']); R.irDehors = ir(M['ir.dehors']);
+      R.transitions = ['van.sport.fond', 'van.sport.leve', 'vrille.sport.fond', 'vrille.sport.leve', 'tunnel.dedans', 'tunnel.dehors'].map(n => [n, seg(M[n] - 0.05, M[n] + 0.05).saut]);
+      // (la sortie du tunnel : la tête sud franchie vers 4 s après le début, à 10 m/s ; une fenêtre d'une demi-seconde)
+      R.transitions.push(['sortie du tunnel', seg(M['tunnel.dedans'] + 3.9, M['tunnel.dedans'] + 4.4).saut]);
+      R.vrille = window.__VRILLE;
+      return R;
+    }, SR);
+    await p2.close();
+    const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), f3 = v => v.toFixed(3), cr = o => `crête ${f3(o.pic)}, ${f1(o.dB)} dBFS`;
+    const T = A.tout, G = A.jeu;
+    ok(T.nan === 0 && Math.abs(T.dc) < 1e-3 && G.pic < 0.9, `le son hors ligne (${DUREE} s à 48 kHz, la Vrille prise : ${A.vrille}) : aucun NaN (${T.nan}), pas de continu (${T.dc.toExponential(1)}), aucune saturation (le jeu : crête ${f3(G.pic)} ; avec les clics de mesure ${f3(T.pic)})`);
+    const vs = (a, b, nom) => ok(b.f0 > a.f0 * 1.1 && b.centre > a.centre * 1.08 && b.aigu > a.aigu && b.dB - a.dB > 0 && b.dB - a.dB < 5,
+      `${nom} à fond, sans -> avec le mode sport : plus haut (fondamentale ${a.f0.toFixed(0)} -> ${b.f0.toFixed(0)} Hz), plus rauque (centre du spectre ${a.centre.toFixed(0)} -> ${b.centre.toFixed(0)} Hz, au-dessus de 1 kHz ${f1(a.aigu * 100)} -> ${f1(b.aigu * 100)} %), un peu plus fort (${f1(a.dB)} -> ${f1(b.dB)} dBFS ; au ralenti ${f1(A[nom === 'le van' ? 'van.ralenti' : 'vrille.ralenti'].dB)})`);
+    vs(A['van.fond'], A['van.sport.fond'], 'le van'); vs(A['vrille.fond'], A['vrille.sport.fond'], 'la Vrille');
+    const pv = A['pet.vrille'], pa = A['pet.van'], fr = A.froisse, kl = A.klaxon;
+    ok(pv.pic > 0.12 && pv.pic < 0.45 && pa.pic > 0.08 && pa.pic < 0.4 && pv.pic < 1.3 * fr.pic,
+      `les pétarades seules, quatre claquements : la Vrille ${cr(pv)}, le van ${cr(pa)} ; on les entend, pas assourdissantes (un choc de voitures : ${cr(fr)} ; un klaxon : ${cr(kl)}) ; le pied levé en mode sport, au-dessus du moteur (le van ${f3(A['van.sport.leve'].pic)}, la Vrille ${f3(A['vrille.sport.leve'].pic)} ; à fond ${f3(A['van.sport.fond'].pic)}, ${f3(A['vrille.sport.fond'].pic)})`);
+    const D = A.irDedans, E = A.irDehors, pres = (t, l) => D.pics.find(([ms, db]) => Math.abs(ms - t) <= 4 && db > l);
+    ok(!!pres(32, -20) && !!pres(52, -20) && D.t60 > 0.5 && D.t60 < 1.6 && E.d1 < -30 && !E.pics.some(([ms, db]) => ms > 20 && ms < 70 && db > -30),
+      `l'écho, sous la voûte : la voûte et les piédroits (les premiers retours ${JSON.stringify(D.pics.slice(0, 6))}, en ms et dB sous le clic ; pour 5,3 m de voûte au-dessus de la tête et 9 m d'un piédroit à l'autre : 31 et 52 ms), T60 ${f2(D.t60)} s ; dehors, rien ne revient (de 100 à 300 ms : ${f1(E.d1)} dB sous le clic, le souffle du vent)`);
+    const dd = A['tunnel.dedans'].dB - A['tunnel.dehors'].dB;
+    ok(dd > 0.5 && dd < 5, `la Vrille à 36 km/h : sous la voûte ${f1(A['tunnel.dedans'].dB)} dBFS, dehors ${f1(A['tunnel.dehors'].dB)} (+${f1(dd)} dB dedans)`);
+    ok(A.transitions.every(([, s]) => s < 3.5), `pas de clic aux changements (le mode sport, le pied levé, l'entrée et la sortie du tunnel : la plus forte dérivée seconde sur son 99,9e centile ${A.transitions.map(([n, s]) => n + ' ' + f1(s)).join(', ')} ; un clic : bien plus de 10)`);
+  }
 }
 
 if (scenario === 'car') {

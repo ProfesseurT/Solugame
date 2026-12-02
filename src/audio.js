@@ -244,18 +244,25 @@ function moteurSport(t, t0, a, reg, eff, e) {
   if (actif && ms < 0.3 && tHautSport > 0 && ped < 0.2 && t - tHautSport < 0.45 && reg > 0.45 && a > 6) {
     tHautSport = -1;
     const n = 2 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < n; i++) { const ti = t + 0.05 + i * 0.075 + Math.random() * 0.04; bruit(ti, 0.045, 150 + Math.random() * 140, 0.42, 'lowpass'); bruit(ti + 0.01, 0.02, 2600, 0.06, 'bandpass'); }
+    for (let i = 0; i < n; i++) claquement(t + 0.05 + i * 0.075 + Math.random() * 0.04, 0.42 * (1 - 0.12 * i));
   }
 }
 
-/* Les pétarades du mode sport (vehicules.js : apresSport ; particules.js : les flammes au même moment) : n claquements graves
-   et leur crépitement, de plus en plus faibles ; plus gros sur la Vrille */
+/* Les pétarades du mode sport (vehicules.js : apresSport ; particules.js : les flammes au même moment) : n claquements, de
+   plus en plus faibles ; plus gros sur la Vrille ; le crépitement d'après (un seul), plus léger. Rendues hors ligne et
+   mesurées (le banc tunnel, 02/12/2026 ; personne ne les a écoutées) : avant, un bruit coupé sous 300 Hz, 45 ms, presque
+   rien (sa crête à 0,05, 23 dB sous le moteur) ; maintenant un vrai claquement (claquement : sa crête vers 0,25, sous celle
+   d'un choc de voitures), qui passe par le bus du moteur (sous la voûte du tunnel, il résonne avec lui) */
 let petVu = 0, petDe = null;
 function petarades(t, n, gros) {
-  for (let i = 0; i < n; i++) {
-    const ti = t + 0.02 + i * 0.07 + Math.random() * 0.035, k = (gros ? 0.46 : 0.34) * (1 - 0.12 * i);
-    bruit(ti, 0.045, 140 + Math.random() * 150, k, 'lowpass'); bruit(ti + 0.008, 0.022, 2400 + Math.random() * 800, k * 0.16, 'bandpass');
-  }
+  for (let i = 0; i < n; i++) claquement(t + 0.02 + i * 0.07 + Math.random() * 0.035, (gros ? 0.46 : 0.34) * (1 - 0.12 * i) * (n === 1 ? 0.6 : 1));
+}
+// un claquement d'échappement à t, de force k : le coup sourd (un sinus qui tombe de 120 à 55 Hz en 80 ms), le souffle (un
+// bruit coupé vers 750 Hz, 50 ms), la détonation sèche (une bande de bruit vers 2,3 kHz, 25 ms) ; dans le bus du moteur
+function claquement(t, k) {
+  const o = note(105 + Math.random() * 30, t, 0.09, 'sine', 0.45 * k, M.bus, 0, true); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+  bruit(t, 0.05, 650 + Math.random() * 250, 0.9 * k, 'lowpass', M.bus);
+  bruit(t + 0.002, 0.025, 1900 + Math.random() * 900, 0.35 * k, 'bandpass', M.bus);
 }
 
 /* ---------------------------------------------------------------- ambiance */
@@ -618,27 +625,32 @@ export const son = {
     M.oc.frequency.setTargetAtTime(1050 + gl * 450, t, 0.08);
     if (gl && !dur) M.gg.gain.setTargetAtTime(P.gg * 1.6 + gl * 0.12, t, 0.05);
   },
-  // Sous la voûte du tunnel de la Garenne (tunnel.js ; k de 0, dehors, à 1, dedans) : le moteur et le roulement résonnent.
-  // Deux échos courts qui reviennent sur eux-mêmes (les parois à 4,5 m, la voûte), assourdis par la pierre ; branchés
-  // seulement dedans (sinon, plus aucun calcul).
+  // Sous la voûte du tunnel de la Garenne (tunnel.js ; k de 0, dehors, à 1, dedans) : le moteur, le roulement et les
+  // pétarades résonnent. Deux échos courts qui reviennent sur eux-mêmes, assourdis par la pierre : la voûte (5,3 m au-dessus
+  // de la tête du conducteur, aller et retour : 31 ms) et le battement d'un piédroit à l'autre (9 m : 52 ms) ; ensemble, une
+  // queue d'environ une seconde (T60) qui s'assombrit. Branchés seulement dedans (sinon, plus aucun calcul). Rendus hors
+  // ligne et mesurés (le banc tunnel, 02/12/2026 ; personne ne les a écoutés) : avant, 61 et 97 ms (des chemins de 21 et
+  // 33 m : une grande salle, pas une voûte de 9 m) et une queue de 0,8 s ; dehors, rien ne revient.
   tunnel(k) {
     if (!ctx || !M) return;
     if (!M.echo) {
       const entree = gain(1), retour = gain(0), lp = filtre('lowpass', 1700), sortie = gain(0);
-      const d1 = ctx.createDelay(0.5), d2 = ctx.createDelay(0.5), f1 = gain(0.42), f2 = gain(0.36);
-      d1.delayTime.value = 0.061; d2.delayTime.value = 0.097;
+      const d1 = ctx.createDelay(0.5), d2 = ctx.createDelay(0.5), f1 = gain(0.4), f2 = gain(0.35);
+      d1.delayTime.value = 0.031; d2.delayTime.value = 0.052;
       entree.connect(d1); entree.connect(d2); d1.connect(f1); d2.connect(f2); f1.connect(lp); f2.connect(lp);
       lp.connect(retour); retour.connect(d1); retour.connect(d2); lp.connect(sortie);
-      retour.gain.value = 0.55;
+      retour.gain.value = 0.95; // (le tour de boucle : 0,95 x (0,4 + 0,35) = 0,71, toujours sous 1)
       M.echo = { sortie, brancherE: branchement(M.bus, entree), brancherS: branchement(sortie, maitre), k: 0 };
     }
     const E = M.echo, on = k > 0.02 && moteurOn && actif;
     if (!on && E.k <= 0.02) return;
     E.k = on ? k : 0;
     E.brancherE(on); E.brancherS(on);
-    E.sortie.gain.setTargetAtTime(on ? 0.9 * k : 0, ctx.currentTime, 0.2);
+    E.sortie.gain.setTargetAtTime(on ? 0.7 * k : 0, ctx.currentTime, 0.2);
     M.bus.gain.setTargetAtTime(1 + 0.35 * (on ? k : 0), ctx.currentTime, 0.2); // (sous la voûte, plus fort)
   },
+  // (les bancs : les nœuds du moteur, son bus et son écho ; le banc tunnel y envoie un clic et mesure ce qui revient)
+  get noeudsMoteur() { return M; },
   // on : on vient de monter dans un véhicule (la radio joue si elle n'est pas coupée), ou d'en descendre
   radio(on) { dansVehicule = on; majRadio(); },
   // le bouton de la radio (le bandeau, R, LB, les Réglages) : la station suivante (musique.js : STATIONS), puis coupée,
