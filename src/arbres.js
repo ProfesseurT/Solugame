@@ -141,7 +141,7 @@ function enveloppe(pts, E, det, poids, rnd, dens, kFeu = 1) {
   }
   const { p: U, i: I } = sphere(det), nv = U.length / 3;
   const pos = new Float32Array(nv * 3), col = new Float32Array(nv * 4), vent = new Float32Array(nv), de = new Float32Array(nv);
-  const ondes = [0, 1, 2].map(() => [norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), rnd() * 6.28, 2.5 + rnd() * 3]);
+  const ondes = [0, 1, 2, 3, 4].map(() => [norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), rnd() * 6.28, 2.5 + rnd() * 6]); // (des bosses de toutes tailles : le contour n'est pas rond)
   // (la part des feuilles sèches varie d'un arbre à l'autre : un jeune chêne les garde presque toutes, un vieux beaucoup moins)
   const c = coul(E.brin), f = E.feu * kFeu * (0.3 + 0.9 * rnd()), feu = E.fe === 'pale' ? 0.5 + 0.5 * f : 0.5 * f;
   for (let k = 0; k < nv; k++) {
@@ -156,10 +156,10 @@ function enveloppe(pts, E, det, poids, rnd, dens, kFeu = 1) {
       if (v > h) h = v;
     }
     let b = 1;
-    for (const [a, ph, f] of ondes) b += 0.05 * Math.sin((a[0] * ux + a[1] * uy + a[2] * uz) * f + ph);
+    for (const [a, ph, f] of ondes) b += 0.06 * Math.sin((a[0] * ux + a[1] * uy + a[2] * uz) * f + ph);
     const x = cx + (ux * h * ex + ux * E.marge) * b, y = cy + (uy * h * ey + uy * E.marge) * b, z = cz + (uz * h * ez + uz * E.marge) * b;
     pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
-    const sombre = 0.68 + 0.32 * (uy * 0.5 + 0.5);
+    const sombre = 0.85 + 0.15 * (uy * 0.5 + 0.5); // (à peine plus sombre dessous : pas de bord sombre)
     col[k * 4] = c.r * sombre; col[k * 4 + 1] = c.g * sombre; col[k * 4 + 2] = c.b * sombre; col[k * 4 + 3] = feu;
     vent[k] = poids(x, y, z);
     de[k] = dens * 1.5 * (0.8 + 0.2 * (uy * 0.5 + 0.5)); // (une face seulement : la ramure entière dans son opacité)
@@ -378,20 +378,24 @@ normal = normalize( 0.35 * normal + mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) )
 {
   float cl_feu = vColor.a;
   vec3 nW = normalize( vNR ), vd = normalize( cameraPosition - vPosR ), an = abs( nW );
-  float c = abs( dot( nW, vd ) ), bord = smoothstep( 0.03, 0.5, c );
+  float c = abs( dot( nW, vd ) );
   vec2 uv = an.y > max( an.x, an.z ) ? vPosR.xz : ( an.x > an.z ? vPosR.zy : vPosR.xy );
   // les brindilles (deux échelles de la même texture) et leurs rameaux ; des touffes plus serrées et des trouées, à l'échelle
   // de l'arbre (g)
   vec4 b1 = texture( tBrins, uv * 0.83 ), b2 = texture( tBrins, uv * vec2( 2.05, 1.9 ) + 0.37 );
   float tr = 1.0 - ( 1.0 - b1.r ) * ( 1.0 - b1.g ) * ( 1.0 - 0.8 * b2.r );
   float g = texture( tBruit, vPosR.xz * 0.085 + vPosR.y * vec2( 0.05, 0.07 ) + 0.3 ).g;
-  float a = vDens * bord * min( 1.0, 0.08 + 1.25 * tr ) * ( 0.55 + 0.9 * g ) * ( 0.55 + 0.75 * b1.b );
-  diffuseColor.rgb *= ( 0.78 - 0.2 * tr ) * vec3( 1.08, 1.0, 0.86 ); // (une brindille vue de près, plus sombre que la masse ; un peu plus chaude que le ciel qui l'éclaire)
+  // Vers la silhouette (l'enveloppe vue par la tranche, |N.V| petit), la masse des brindilles se dissout : il n'en reste que
+  // des rameaux (la couche épaisse de la texture, G) qui dépassent, de plus en plus rares, sans s'assombrir ; le contour
+  // n'est plus une ligne (avant : un bord net, plus sombre, une bulle)
+  float h = smoothstep( 0.12, 0.8, c ), r = smoothstep( 0.0, 0.3, c + 0.4 * b1.g - 0.32 );
+  float a = vDens * ( 0.55 + 0.9 * g ) * ( 0.55 + 0.75 * b1.b ) * ( h * min( 1.0, 0.08 + 1.25 * tr ) + ( 1.0 - h ) * r * b1.g * 0.5 );
+  diffuseColor.rgb *= ( 0.8 - 0.2 * tr * h ) * vec3( 1.08, 1.0, 0.86 ); // (une brindille vue de près, plus sombre que la masse, pas au bord ; un peu plus chaude que le ciel qui l'éclaire)
   float kf = cl_feu > 0.5 ? ( cl_feu - 0.5 ) * 2.0 : cl_feu * 2.0;
   if ( kf > 0.002 ) {
     vec4 bq = texture( tBruit, uv * 0.75 + 0.4 );
     float m = bq.a * 0.65 + g * 0.35 + 0.12 * ( bq.r - 0.5 );
-    float lf = smoothstep( 0.74 - 0.42 * kf, 0.8 - 0.42 * kf, m ) * smoothstep( 0.0, 0.35, c );
+    float lf = smoothstep( 0.74 - 0.42 * kf, 0.8 - 0.42 * kf, m ) * smoothstep( 0.15, 0.7, c ); // (pas de feuilles au bord : elles le dessinaient)
     diffuseColor.rgb = mix( diffuseColor.rgb, ( cl_feu > 0.5 ? ${LIN('#9c7c4c')} : ${LIN('#7a4c2a')} ) * ( 0.75 + 0.5 * bq.b ), lf );
     a = mix( a, 0.82, lf );
   }
