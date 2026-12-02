@@ -3491,8 +3491,10 @@ void main() {
   chateau();
 
   /* ------------------------------------------------------------ arbres
-     Fusionnés avec le décor de leur quartier (aucun appel de dessin en plus) ; le feuillage porte
-     un poids de vent par sommet, plus fort en haut. */
+     En décembre (arbres.js, planter) : leur ramure nue fusionnée avec le décor de leur quartier (le tronc et les grosses
+     branches, avec une ombre ; les branches fines et les rameaux, des détails de près), l'enveloppe de leurs brindilles
+     (ramures), les feuilles mortes au pied (tapis) ; le cèdre reste vert. Un poids de vent par sommet, plus fort au bout
+     des branches. */
   {
     const arbres = [...arbresChateau]; // [x, z, type, y]
     for (let x = -170; x < -14; x += 9) if (Math.abs(x + 90) > 6) arbres.push([x + rnd() * 2, -3.5, 'peuplier']);
