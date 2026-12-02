@@ -30,13 +30,23 @@ import { sol as solEn, autreEtage } from './relief.js';
 import { natureSol } from './vehicules.js';
 
 const G = 9.81;
-export const MASSES = { voiture: 1300, van: 2000, tracteur: 6000, enjambeur: 4000, camion: 7500, car: 12000 };
+// (le vélo du joueur, monté : environ 15 kg de vélo et son cycliste ; velo, plus bas)
+export const MASSES = { voiture: 1300, van: 2000, tracteur: 6000, enjambeur: 4000, camion: 7500, car: 12000, velo: 100 };
 // l'adhérence d'un pneu qui glisse, selon le sol (vehicules.js : natureSol)
 const ADH = { asphalte: 0.8, paves: 0.75, gravier: 0.6, herbe: 0.5, vigne: 0.45 };
 const SOUS = 1 / 120; // le pas des corps lâchés (deux par image)
 const MU_TOLE = 0.4, E_MUR = 0.15, MU_MUR = 0.5;
 // la restitution d'après la vitesse d'approche (m/s) : une touchette rebondit, un vrai choc froisse
 export const restitution = vn => 0.3 - 0.2 * borne((vn - 1) / 9, 0, 1);
+/* Le vélo du joueur, monté (Teddy, 02/12/2026 : « le vélo du joueur voit toujours les voitures comme des murs ») : un corps
+   de 100 kg, une boîte de 0,6 x 1,8 m. Contre lui, une voiture garée, un véhicule du joueur laissé là, une voiture figée du
+   quartier, une voiture qui roule, le car : un mur qui ne bouge pas (une voiture garée tient sur ses pneus et son frein à
+   main ; une voiture qui roule, sur son moteur ; un vélo ne les pousse pas), et la voiture qui roule freine (un frôlement,
+   cogner) ; une voiture déjà lâchée par un autre choc, si : les masses comptent (100 kg contre 1 300). Le pneu et le
+   cycliste rebondissent plus que la tôle (RESTITUTION_VELO : 0,45 sous 1,5 m/s, 0,15 à 7,5 m/s et plus) ; le vélo
+   encaisse ce qu'il reçoit dans sa physique à lui (velos.js : VeloJoueur.heurte : il recule, glisse de côté, tourne ; au-delà
+   d'une vitesse de choc, pied à terre ; plus fort, il se couche avec son cycliste, qui se relève en râlant). */
+const RESTITUTION_VELO = vn => 0.45 - 0.3 * borne((vn - 1.5) / 6, 0, 1);
 // une voiture qui roulait, à peine touchée (une impulsion de moins de JMIN, enfoncée de moins de 6 cm) : elle freine, sans
 // être lâchée (un frôlement)
 const JMIN = 260;
@@ -59,6 +69,7 @@ class Corps {
     this.ex = 0; this.ez = 0; this.eh = 0; // (là où on l'a posé la dernière fois : quelqu'un d'autre l'a-t-il déplacé ?)
     this.u = 0; this.sensR = 1; this.sR = 0; this.tBloque = 0; // (le retour : sa vitesse, la file qu'il rejoint)
     this.touche = false; this.dvChoc = 0; this.dwChoc = 0; this.tSon = -9; this.tDit = -9; this.teinte = 0x8a8f96; this.sansBoite = false;
+    this.vnChoc = 0; this.dvx = 0; this.dvz = 0; // (le vélo du joueur : la plus forte vitesse d'approche de l'image, ce qu'il a reçu en vitesse)
     this.pt = null; this.dansObst = false; this.d = { off: [1.2, -1.2], r: 0.9 }; // (un obstacle pour ceux qui roulent : vehicules.js cercles)
   }
 }
@@ -99,10 +110,11 @@ export class Chocs {
   // toujours le même tableau) ; les voitures garées : c.garees
   source(type, liste) { this.sources.push({ type, liste }); }
 
-  // le corps d'un véhicule (fait une fois), ou null s'il n'en a pas (un vélo, un car absent, un véhicule garé déjà pris) ;
-  // une voiture garée (type 'garees', de la source S) : à son maillage (garee), ou figée dans le décor (figee)
+  // le corps d'un véhicule (fait une fois), ou null s'il n'en a pas (un vélo laissé là : les véhicules le poussent,
+  // vehicules.js heurter ; un car absent, un véhicule garé déjà pris) ; une voiture garée (type 'garees', de la source S) :
+  // à son maillage (garee), ou figée dans le décor (figee)
   corpsDe(o, type, S) {
-    if (type === 'joueur' && o.genre === 'velo') return null;
+    if (type === 'joueur' && o.genre === 'velo' && !o.p.cavalier) return null;
     if (type === 'car' && !(o.x < 1e5)) return null;
     if (type === 'garees') { if (o.pris) return null; type = o.m ? 'garee' : o.P ? 'figee' : null; if (!type) return null; }
     let c = o.corps;
@@ -309,8 +321,10 @@ export class Chocs {
       const c = A[i];
       if (c.mode === 'mene') {
         if (c.touche) { c.touche = false; this.ecrire(c, dt); }
-        // (le véhicule conduit, vraiment heurté : il glisse et tourne seul un moment, vehicules.js choquer ; un frôlement, non)
-        if (c.conduit && (c.dvChoc > 0.6 || c.dwChoc > 0.25)) c.src.p.choquer(borne(0.35 + 0.1 * c.dvChoc + 0.4 * c.dwChoc, 0.4, 1.5));
+        // (le vélo du joueur : ce qu'il a reçu, sa physique à lui, velos.js ; le véhicule conduit, vraiment heurté : il glisse
+        // et tourne seul un moment, vehicules.js choquer ; un frôlement, non)
+        if (c.genre === 'velo') { if (c.conduit && c.vnChoc > 0 && c.src.p.heurte) c.src.p.heurte(c.vnChoc, c.dvx, c.dvz); c.vnChoc = c.dvx = c.dvz = 0; }
+        else if (c.conduit && (c.dvChoc > 0.6 || c.dwChoc > 0.25)) c.src.p.choquer(borne(0.35 + 0.1 * c.dvChoc + 0.4 * c.dwChoc, 0.4, 1.5));
         c.dvChoc = c.dwChoc = 0;
         continue;
       }
@@ -496,6 +510,17 @@ export class Chocs {
   contact(a, b) {
     // (la vitesse d'approche, avant de rien décider)
     let vn = this.approche(a, b);
+    // le vélo du joueur (toujours a : il est le véhicule conduit, le premier des actifs) : ce qui n'est pas déjà lâché par
+    // un choc est un mur pour lui (RESTITUTION_VELO, plus haut) ; une voiture qui roule freine
+    if (a.genre === 'velo' && b.mode !== 'libre') {
+      if (vn > -0.02 && S.d < 0.01) return;
+      if (b.mode === 'mene' && b.type !== 'car' && b.type !== 'joueur' && b.src.cogner && -vn > 0.3) b.src.cogner(null, S.nx, S.nz, 0.3);
+      const sl = Math.max(0, S.d - 0.005);
+      if (sl > 0) { a.x -= S.nx * sl; a.z -= S.nz * sl; a.touche = true; }
+      vn = this.approche(a, b);
+      if (vn < 0) this.impulsion(a, b, vn, false, false, true);
+      return;
+    }
     // un véhicule figé dans le décor, touché : sa jumelle prend sa place (main.js : convertir), puis on la pousse
     if (b.type === 'figee') {
       if (vn > -0.02 && S.d < 0.01) return;
@@ -539,16 +564,16 @@ export class Chocs {
     return (vbx - vax) * S.nx + (vbz - vaz) * S.nz;
   }
   // l'impulsion du choc (rebond et frottement), appliquée aux deux (essai : seulement mesurée, rend jn ; menee : b ne bouge
-  // pas, ou le car : sa part de l'impulsion dans sa vitesse sur son chemin)
-  impulsion(a, b, vn, essai, menee = false) {
-    const car = b.type === 'car';
+  // pas, ou le car : sa part de l'impulsion dans sa vitesse sur son chemin ; mur : b est un mur pour a, le vélo du joueur)
+  impulsion(a, b, vn, essai, menee = false, mur = false) {
+    const car = b.type === 'car' && !mur;
     const ma = a.fixe ? 0 : 1 / a.m, ia = a.fixe ? 0 : 1 / a.I;
-    const mb = (b.fixe && !car) || menee ? 0 : 1 / b.m, ib = b.fixe || menee ? 0 : 1 / b.I;
+    const mb = (b.fixe && !car) || menee || mur ? 0 : 1 / b.m, ib = b.fixe || menee || mur ? 0 : 1 / b.I;
     const rax = S.px - a.x, raz = S.pz - a.z, rbx = S.px - b.x, rbz = S.pz - b.z;
     const can = raz * S.nx - rax * S.nz, cbn = rbz * S.nx - rbx * S.nz;
     const kn = ma + mb + ia * can * can + ib * cbn * cbn;
     if (kn <= 0) return 0;
-    const e = restitution(-vn), jn = -(1 + e) * vn / kn;
+    const e = (a.genre === 'velo' ? RESTITUTION_VELO : restitution)(-vn), jn = -(1 + e) * vn / kn;
     if (essai) return jn;
     // le frottement : la tôle glisse sur la tôle (Coulomb)
     const vax = a.vx + a.w * raz, vaz = a.vz - a.w * rax, vbx = b.vx + b.w * rbz, vbz = b.vz - b.w * rbx;
@@ -575,11 +600,12 @@ export class Chocs {
     this.nChocs++;
     // (ce qu'a reçu le véhicule conduit, en vitesse et en rotation)
     if (a.conduit) { a.dvChoc = Math.max(a.dvChoc, Math.hypot(Jx, Jz) * ma); a.dwChoc = Math.max(a.dwChoc, Math.abs(D.apres[2] - D.avant[2])); }
+    if (a.genre === 'velo') { a.vnChoc = Math.max(a.vnChoc, -vn); a.dvx -= Jx * ma; a.dvz -= Jz * ma; }
     if (b.conduit) { b.dvChoc = Math.max(b.dvChoc, Math.hypot(Jx, Jz) * mb); b.dwChoc = Math.max(b.dwChoc, Math.abs(D.apres[5] - D.avant[5])); }
     if (this.trace) this.trace.push({ a: a.type, b: b.type, ma: a.m, mb: b.m, Ia: a.I, Ib: b.I, fa: a.fixe, fb: b.fixe || menee, avant: D.avant.slice(), apres: D.apres.slice(), vn, jn, jt, e, t: this.t, pa: [a.x, a.z], pb: [b.x, b.z], p: [S.px, S.pz] }); // (les bancs : chaque impulsion)
     // la caisse d'une voiture de la départementale encaisse (vehicules.js : secousse) ; le son, les éclats, la caméra
     const k = Math.min(1, -vn / 12);
-    if (b.src.encaisser) b.src.encaisser(S.nx, S.nz, k);
+    if (b.src.encaisser && !mur) b.src.encaisser(S.nx, S.nz, k);
     // (le véhicule conduit : son choc, comme contre un mur, vehicules.js chocVu : ce que lisent les bancs « sans choc »)
     if (a.conduit) a.src.p.chocVu = Math.max(a.src.p.chocVu, k);
     if (b.conduit) b.src.p.chocVu = Math.max(b.src.p.chocVu, k);

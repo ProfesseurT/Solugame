@@ -4894,6 +4894,101 @@ if (scenario === 'velo') {
     CL.photo();
     return log;
   });
+  // 8 bis. les chocs (chocs.js, 02/12/2026 : le vélo monté est un corps de 100 kg ; velos.js : VeloJoueur.heurte, reagir) :
+  // contre le flanc d'une voiture garée du parking du domaine, à 1,6, 3,5 et 6,5 m/s : il rebondit (ce qui revient de la
+  // vitesse d'approche), la voiture ne bouge pas (ni lâchée ni poussée), le vélo jamais dedans ; pied à terre au-delà de
+  // 2,2 m/s ; au-delà de 5, il se couche avec son cycliste, qui se relève en râlant (les bulles), et l'on repart ; une
+  // voiture de la départementale arrive par derrière : elle freine pour lui ; une voiture lancée qui n'a pas freiné (sa
+  // vitesse imposée) le pousse et l'écarte, sans être lâchée (elle freine, klaxonne) ; captures (couché contre la voiture,
+  // relevé)
+  await etape('chocs', () => {
+    const log = [], J = CL.jeu, ct = CL.ctrl;
+    if (!(J.auVolant && J.veh.genre === 'velo')) { const G = CL.gares.find(g => !g.pris && g.genre === 'ville'); CL.teleporter(G.x + Math.cos(G.h) * 0.7, G.z - Math.sin(G.h) * 0.7, G.h); CL.step(3); CL.agir(); CL.finirGeste(); }
+    if (!(J.auVolant && J.veh.genre === 'velo')) return [['à vélo, pour les chocs', false]];
+    for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.step(2);
+    const tr = CL.tr, g = CL.GAREES[0], lx = Math.cos(g.h), lz = -Math.sin(g.h), hb = Math.atan2(-lx, -lz);
+    // (de combien la boîte du vélo, 0,6 x 1,8 m, entre dans celle d'un corps c : ses quatre coins, le milieu de ses deux
+    // bouts ; négatif : à distance)
+    const dans = c => {
+      if (!c) return -9;
+      const s = Math.sin(c.h), k = Math.cos(c.h), fx = Math.sin(tr.h), fz = Math.cos(tr.h), b = tr.corps || { hl: 0.9, hw: 0.3 };
+      let pire = -9;
+      for (const [l, t] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0]]) {
+        const x = tr.pos.x + fx * l * b.hl + fz * t * b.hw, z = tr.pos.z + fz * l * b.hl - fx * t * b.hw, dx = x - c.x, dz = z - c.z, lo = dx * s + dz * k, la = dx * k - dz * s;
+        pire = Math.max(pire, Math.min(c.hl - Math.abs(lo), c.hw - Math.abs(la)));
+      }
+      return pire;
+    };
+    const bulles = L => { for (const e of document.querySelectorAll('.etiquette.bulle:not([hidden])')) if (!L.includes(e.textContent)) L.push(e.textContent); };
+    // le vélo lancé vers le flanc de la voiture garée, tenu à v jusqu'au choc, puis lâché
+    const contre = v => {
+      CL.teleporter(g.x + lx * 3.4, g.z + lz * 3.4, hb); CL.step(2);
+      const T = CL.chocs.trace = [], g0 = { x: g.x, z: g.z }, R = { v, vn: 0, retour: 0, pire: -9, tombe: 0, pied: 0, incl: 0, fin: 9, dits: [], nan: false };
+      for (let k = 0; k < 200; k++) {
+        ct.id = null; ct.kx = 0; ct.ky = T.length ? 0 : -1; if (!T.length) tr.v = v;
+        CL.step(1);
+        if (T.length && !R.vn) R.vn = -T[0].vn;
+        if (T.length) R.retour = Math.min(R.retour, tr.v);
+        R.pire = Math.max(R.pire, dans(g.corps)); R.incl = Math.max(R.incl, Math.abs(tr.incl));
+        if (tr.tombe > 0) R.tombe++; else if (R.tombe && R.fin === 9) R.fin = k / 60;
+        if (tr.tPied > 0) R.pied++;
+        if (!Number.isFinite(tr.pos.x + tr.pos.z + tr.h + tr.v)) R.nan = true;
+        bulles(R.dits);
+      }
+      R.dg = Math.hypot(g.x - g0.x, g.z - g0.z); R.lachee = !!g.orig || (g.corps && g.corps.mode !== 'pose');
+      return R;
+    };
+    const f = x => x.toFixed(2), dire = R => `à ${R.v} m/s contre une voiture garée (approche ${f(R.vn)} m/s) : il rebondit (${f(R.retour)} m/s), la voiture ne bouge pas (${(R.dg * 100).toFixed(1)} cm, ${R.lachee ? 'lâchée' : 'pas lâchée'}), le vélo dedans au pire ${(R.pire * 100).toFixed(1)} cm`;
+    const r1 = contre(1.6), r2 = contre(3.5), r3 = contre(6.5);
+    const propre = R => R.vn > 0 && R.retour < -0.2 && R.dg < 0.005 && !R.lachee && R.pire < 0.03 && !R.nan;
+    log.push([dire(r1) + ` ; une touchette : ni pied à terre (${r1.pied}) ni chute (${r1.tombe})`, propre(r1) && !r1.pied && !r1.tombe]);
+    log.push([dire(r2) + ` ; pied à terre (${(r2.pied / 60).toFixed(1)} s), sans chute, une bulle (${r2.dits.join(' / ')})`, propre(r2) && r2.pied > 20 && !r2.tombe && r2.dits.length >= 1]);
+    log.push([dire(r3) + ` ; il se couche avec son cycliste (penché à ${(r3.incl * 57).toFixed(0)} degrés), se relève au bout de ${f(r3.fin)} s en râlant (${r3.dits.join(' / ')})`, propre(r3) && r3.incl > 1.2 && r3.fin < 2.6 && r3.dits.length >= 2]);
+    // et l'on repart (le nez contre la voiture : en reculant des pieds, puis en pédalant, tourné de l'autre côté)
+    { const fin = !tr.tombe && tr.tPied <= 0; ct.ky = 1; for (let k = 0; k < 60; k++) CL.step(1); const vr = tr.v;
+      ct.ky = -1; ct.kx = 1; for (let k = 0; k < 90; k++) CL.step(1); ct.kx = 0; for (let k = 0; k < 60; k++) CL.step(1); const v = tr.v; ct.ky = 1; CL.step(60); ct.ky = 0;
+      log.push([`relevé, on repart : on recule des pieds (${f(vr)} m/s), puis on pédale (${f(v)} m/s)`, fin && vr < -0.3 && v > 1.5 && J.auVolant && !tr.tombe]); }
+    // une voiture de la départementale arrive par derrière, le vélo arrêté dans sa file : elle freine pour lui
+    {
+      const V = CL.voitures(), v = V.find(w => w.sens > 0) || V[0];
+      V.forEach((w, i) => { if (w !== v) w.x = 300 + i * 15; });
+      if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+      CL.teleporter(-60, v.zVoie, v.sens > 0 ? Math.PI / 2 : -Math.PI / 2); CL.step(2); tr.v = 0;
+      v.rattacher(v.sens, 12); v.x = -60 - v.sens * 45; v.z = v.zVoie;
+      const T = CL.chocs.trace = []; let dmin = 99;
+      for (let k = 0; k < 360; k++) { ct.ky = 0; CL.step(1); dmin = Math.min(dmin, Math.abs(v.x - tr.pos.x)); }
+      log.push([`le vélo arrêté dans la file, une voiture arrive à 43 km/h : elle freine, arrêtée à ${f(dmin)} m (d'un milieu à l'autre), sans le toucher (${T.length} choc)`, dmin > 3 && !T.length]);
+      // la même, lancée à 40 km/h, qui n'a pas freiné (sa vitesse imposée jusqu'au choc), le vélo arrêté au bord de sa file
+      if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+      CL.teleporter(-40, v.zVoie - v.sens * 1.0, v.sens > 0 ? Math.PI / 2 : -Math.PI / 2); CL.step(1); tr.v = 0;
+      v.rattacher(v.sens, 11); v.x = -40 - v.sens * 12; v.z = v.zVoie; v.detresse = 0;
+      const T2 = CL.chocs.trace = [], p0 = { x: tr.pos.x, z: tr.pos.z }, dits = [];
+      let pire = -9, mode = 'mene', det = 0, tombe = 0;
+      for (let k = 0; k < 200; k++) {
+        ct.ky = 0; if (k < 90 && !T2.length) v.v = 11;
+        CL.step(1);
+        pire = Math.max(pire, dans(v.corps)); if (v.corps && v.corps.mode !== 'mene') mode = v.corps.mode; det = Math.max(det, v.detresse || 0); if (tr.tombe > 0) tombe++;
+        bulles(dits);
+      }
+      const d = Math.hypot(tr.pos.x - p0.x, tr.pos.z - p0.z);
+      log.push([`une voiture lancée à 40 km/h qui n'a pas freiné : le vélo poussé et écarté (${f(d)} m ; approche ${T2[0] ? f(-T2[0].vn) : '?'} m/s), couché puis relevé (${(tombe / 60).toFixed(1)} s), jamais dedans (${(pire * 100).toFixed(1)} cm) ; la voiture pas lâchée (${mode}), elle freine et klaxonne (${dits.join(' / ')})`,
+        T2.length > 0 && d > 1 && tombe > 60 && pire < 0.05 && mode === 'mene' && det < 4]);
+      V.forEach((w, i) => { w.x = 300 + i * 15; });
+    }
+    // une capture : couché contre la voiture garée, puis relevé
+    CL.teleporter(g.x + lx * 3.4, g.z + lz * 3.4, hb); CL.step(2); CL.chocs.trace = [];
+    for (let k = 0; k < 120 && !(tr.tombe > 0.75); k++) { ct.id = null; ct.ky = CL.chocs.trace.length ? 0 : -1; if (!CL.chocs.trace.length) tr.v = 6.5; CL.step(1); }
+    ct.ky = 0;
+    const s = Math.sin(tr.h), c = Math.cos(tr.h);
+    CL.photo(tr.pos.x - s * 3 + c * 3.5, tr.pos.y + 2.2, tr.pos.z - c * 3 - s * 3.5, tr.pos.x, tr.pos.y + 0.5, tr.pos.z);
+    return log;
+  });
+  // (la capture attend un quart de seconde : le jeu tourne ; le relevé, une seconde plus tard)
+  await capture('velo-contre-garee');
+  await ev(() => { CL.step(50); });
+  await capture('velo-releve');
+  await ev(() => { CL.photo(); CL.step(60); });
   // 9. la nuit, le feu arrière (et le phare des vélos qui en ont) ; un vélo d'enfant de l'école ; ce que ça coûte
   await etape('nuit', () => {
     const log = [], J = CL.jeu;
@@ -5414,6 +5509,62 @@ if (scenario === 'sport') {
     log.push([`au clavier, par à-coups (16 m/s, comme le banc derive) : la glisse tenue ${R.akoups.tenue.toFixed(1)} s sur 2,8, ${R.akoups.bm.toFixed(0)}° au plus`, R.akoups.tenue > 1.8 && R.akoups.bm < 70]);
     return log;
   });
+  // 4 bis. au doigt (02/12/2026), par le vrai chemin des entrées (controles.js : le manche ; main.js : conduire) : la
+  // croisière (le doigt posé, puis vers le haut) ; le geste du frein à main (vers le bas et sur le côté, lancée), puis le
+  // doigt levé : l'arrière raccroche ; le geste puis le doigt de côté et vers le haut, tenu sans corriger : pas de
+  // tête-à-queue ; la glisse tenue à 20, 30, 40 degrés par un joueur qui corrige (comme le banc contre, 0,1 s de réaction) ;
+  // tenue puis redressée à demi-doigt. (Avant : la Vrille, assez puissante pour atteindre sa croisière en glissant, levait
+  // le pied et la glisse retombait d'un coup : à 30 degrés, 8,3 degrés d'écart, 2 s sur 3 dans la cible.)
+  await etape('au doigt', () => {
+    const log = [], C = CL.ctrl, DEG = 180 / Math.PI, tr = CL.tr;
+    const doigt = (jx, jy) => { C.clav.x = C.clav.y = 0; C.clav.fm = false; C.pad.x = C.pad.y = 0; C.pad.fm = false; C.combiner(); C.id = 7; C.jx = jx; C.jy = jy; };
+    const doigtVolant = (u, jy) => doigt(Math.abs(u) < 0.005 ? 0 : -Math.sign(u) * (0.2 + 0.8 * Math.pow(Math.min(1, Math.abs(u)), 1 / 1.2)), jy);
+    const lever = () => { C.id = null; C.jx = C.jy = 0; };
+    const PID = cible => { let I = 0, e0 = null, de = 0; return vu => { const e = (cible + vu) / DEG, h = 1 / 60; if (e0 !== null) de += ((e - e0) / h - de) * 0.2; e0 = e; I = Math.max(-1, Math.min(1, I + 1.5 * e * h)); return Math.max(-1, Math.min(1, 2 * e + 0.35 * de + I)); }; };
+    // (la route dégagée, le décor et les autres corps retirés : on mesure la tenue de route)
+    const essai = (joueur, T, v0 = 18) => SP.sansDecor(() => {
+      const maj = CL.chocs.maj, heurter = tr.heurter; CL.chocs.maj = () => {}; tr.heurter = () => false;
+      try {
+        SP.lancer(-185, v0); tr.pedale = 0.3;
+        for (let k = 0; k < 30; k++) { SP.clavier(tr.v < v0 ? -1 : 0, 0, false); tr.sol = 'asphalte'; CL.step(1); tr.v = v0; }
+        const R = { t: [], b: [], v: [] }, vus = [];
+        for (let k = 0; k <= (0.4 + T) * 60; k++) {
+          const t = k / 60; vus.push(SP.beta(tr) * DEG);
+          if (t < 0.4) doigt(-0.8, 0.8); else joueur(t - 0.4, vus[Math.max(0, vus.length - 7)]);
+          tr.sol = 'asphalte'; CL.step(1);
+          R.t.push(t - 0.4); R.b.push(SP.beta(tr) * DEG); R.v.push(tr.v);
+        }
+        return R;
+      } finally { CL.chocs.maj = maj; tr.heurter = heurter; lever(); SP.lacher(); CL.step(1); }
+    });
+    const entre = (R, t0, t1) => R.b.filter((b, i) => R.t[i] >= t0 && R.t[i] <= t1);
+    const f = x => x.toFixed(1);
+    // la croisière : le doigt posé presque droit, puis vers le haut
+    for (const [jy, nom] of [[0, 'posé'], [-0.6, 'vers le haut']]) {
+      const vm = SP.sansDecor(() => { SP.lancer(-185, 0); let m = 0; for (let k = 0; k < 400; k++) { doigt(0.21, jy); tr.sol = 'asphalte'; CL.step(1); m = Math.max(m, tr.v); } lever(); return m; });
+      log.push([`au doigt, ${nom} : la croisière à ${f(vm)} m/s`, jy ? vm > 19 && vm < 24 : vm > 14.5 && vm < 17.5]);
+    }
+    // le geste du frein à main, puis le doigt levé
+    { const R = essai(() => lever(), 2.5), pic = -Math.min(...R.b), reste = Math.max(...entre(R, 1.2, 9).map(Math.abs));
+      log.push([`le geste du frein à main à 18 m/s (vers le bas et sur le côté), puis le doigt levé : l'arrière part à ${f(pic)} degrés, raccroche (${f(reste)} une seconde après)`, pic > 10 && pic < 40 && reste < 3]); }
+    // le geste, puis le doigt de côté et vers le haut, tenu sans corriger
+    for (const jx of [-0.5, -0.8]) {
+      const R = essai(() => doigt(jx, -0.6), 3), max = Math.max(...R.b.map(Math.abs)), vmin = Math.min(...R.v);
+      log.push([`le geste, puis le doigt tenu de côté (${jx}) et vers le haut 3 s, sans corriger : la glisse jusqu'à ${f(max)} degrés, pas de tête-à-queue (${f(vmin)} m/s au moins)`, max < 60 && vmin > 5]);
+    }
+    // la glisse tenue à 20, 30, 40 degrés (le doigt vers le haut, de côté, qui corrige)
+    for (const cible of [20, 30, 40]) {
+      const pid = PID(cible), R = essai((t, vu) => doigtVolant(pid(vu), -0.6), 4.2), L = entre(R, 1, 4).map(b => -b);
+      const ecart = L.reduce((s, b) => s + Math.abs(b - cible), 0) / L.length, dans = L.filter(b => Math.abs(b - cible) < 7).length / 60;
+      log.push([`au doigt, la glisse tenue à ${cible} degrés : ${f(ecart)} degrés d'écart en moyenne, de ${(Math.min(...L)).toFixed(0)} à ${(Math.max(...L)).toFixed(0)}, ${f(dans)} s sur 3 à moins de 7 degrés`, ecart < 5 && dans > 2.2 && Math.max(...L) < 55]);
+    }
+    // tenue à 30 degrés 1,5 s, puis redressée à demi-doigt
+    { let fini = false; const pid = PID(30);
+      const R = essai((t, vu) => { let u; if (t < 1.5) u = pid(vu); else { if (vu > -4) fini = true; u = fini ? 0 : -0.5; } doigtVolant(u, t < 1.5 ? -0.6 : -0.3); }, 4);
+      const i = R.t.findIndex((t, k) => t >= 1.5 && R.b[k] > -5), tc = i < 0 ? 99 : R.t[i] - 1.5, autre = Math.max(0, ...entre(R, 1.5, 9)), reste = Math.max(...entre(R, 1.5 + tc + 1, 9).map(Math.abs));
+      log.push([`tenue à 30 degrés puis redressée à demi-doigt : rattrapée en ${f(tc)} s, de l'autre côté ${f(autre)} degrés, ${f(reste)} une seconde après`, tc < 1.2 && autre < 4 && reste < 2]); }
+    return log;
+  });
   // 5. un mur à pleine vitesse, à 20 images par seconde : il n'est pas traversé (la Vrille avance en plusieurs pas)
   await etape('le mur', () => {
     const log = [], tr = SP.lancer(-150, 0), g = SP.g, M = g.grange.murs;
@@ -5719,11 +5870,21 @@ if (scenario === 'modesport') {
       MS.degager(); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); tr.v = 14; tr.ms = 1;
       for (let k = 0; k < 60 * 2; k++) { MS.clavier(-1, 0, false, true); CL.step(1); }
       CL.renderer.render(CL.scene, CL.camera); const prog0 = CL.renderer.info.programs.length;
-      const pet0 = tr.pet, reg = tr.regime; let flammes = 0, n = 0;
-      for (let k = 0; k < 40; k++) { MS.clavier(0, 0, false, true); CL.step(1); flammes = Math.max(flammes, F.n); if (F.n) n++; }
+      // (la plus longue flamme vue, en mètres ; les appels de dessin avec et sans elles, à la même image)
+      const pet0 = tr.pet, reg = tr.regime; let flammes = 0, n = 0, lmax = 0, appels = null;
+      for (let k = 0; k < 40; k++) {
+        MS.clavier(0, 0, false, true); CL.step(1); flammes = Math.max(flammes, F.n); if (F.n) n++;
+        for (let i = 0; i < F.n; i++) lmax = Math.max(lmax, F.pool[i].l);
+        // (trois rendus : le premier fait aussi la carte d'ombre, que le jeu demande une fois par image)
+        if (F.n >= 2 && !appels) { const I = CL.renderer.info; I.autoReset = false; const a = []; for (const vis of [true, true, false]) { F.im.visible = vis; I.reset(); CL.renderer.render(CL.scene, CL.camera); a.push(I.render.calls); } I.autoReset = true; F.im.visible = true; appels = a.slice(1); }
+      }
       CL.renderer.render(CL.scene, CL.camera);
-      const prog1 = CL.renderer.info.programs.length, pet = tr.pet - pet0;
-      log.push([`le pied levé à ${(tr.v * 3.6).toFixed(0)} km/h, haut dans les tours (régime ${reg.toFixed(2)}) : ${pet} pétarade(s) (${tr.petN} claquement(s)), des flammes au pot (${flammes} à la fois au plus, ${n} images), aucun programme de plus (${prog0} -> ${prog1})`, pet >= 1 && flammes > 0 && prog1 === prog0]);
+      const prog1 = CL.renderer.info.programs.length, pet = tr.pet - pet0, tri = F.im.geometry.attributes.position.count / 3;
+      log.push([`le pied levé à ${(tr.v * 3.6).toFixed(0)} km/h, haut dans les tours (régime ${reg.toFixed(2)}) : ${pet} pétarade(s) (${tr.petN} claquement(s)), des flammes au pot (${flammes} à la fois au plus, ${n} images ; la plus longue ${lmax.toFixed(2)} m : la bouffée), en un appel de dessin (${appels ? appels[1] + ' -> ' + appels[0] : '?'} ; ${tri} triangles la flamme), aucun programme de plus (${prog0} -> ${prog1})`,
+        pet >= 1 && flammes > 0 && lmax > 1.3 && !!appels && appels[0] - appels[1] === 1 && prog1 === prog0]);
+      // ce que coûtent les flammes : leur mise à jour, 24 à la fois
+      { const N = 2000; let us = 0; for (let j = 0; j < N; j++) { if (F.n < 24) for (let i = F.n; i < 24; i++) F.emettre(0, 0, 0, i, 0, 0, 1, 0.3, 0.2); const t0 = performance.now(); F.maj(1 / 60); us += performance.now() - t0; } F.n = 0; F.maj(0);
+        log.push([`les flammes, 24 à la fois : ${(us / N * 1000).toFixed(1)} µs par image (leur mise à jour)`, us / N < 0.2]); }
       // sans le mode sport : ni pétarade ni flamme
       for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, false); CL.step(1); }
       const p1 = tr.pet; let fl = 0;
@@ -5742,11 +5903,20 @@ if (scenario === 'modesport') {
     return [[`la caméra à 76 km/h, sans -> avec le mode sport : le champ ${f0.toFixed(1)}° -> ${f1.toFixed(1)}°, la distance ${d0.toFixed(1)} -> ${d1.toFixed(1)} m, elle vibre (${(vib * 100).toFixed(1)} cm ; ${(y0 * 100).toFixed(1)} sans)`, f1 > f0 + 4 && d1 < d0 && vib > y0]];
   });
   await capture('modesport-camera-avec');
-  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 16; CL.tr.ms = 1; for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 12; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  // (les flammes : lancé en mode sport, le pied levé, la caméra du jeu deux images après la pétarade, la bouffée ; puis
+  // arrêtée, une pétarade de trois claquements vue de près, de jour et de nuit ; les flammes de l'image ralenties cent fois,
+  // le temps de la capture : le jeu tourne entre-temps, elles vivent un dixième de seconde)
+  // (figer : les flammes de l'image ralenties ; oublier : celles d'une capture d'avant, ralenties, qui filent encore)
+  await ev(() => { MS.figer = () => { const F = CL.particules.flammes; for (let i = 0; i < F.n; i++) { F.pool[i].t *= 100; F.pool[i].vie *= 100; } }; MS.oublier = () => { CL.particules.flammes.n = 0; CL.particules.flammes.maj(0); }; });
+  await ev(() => { MS.degager(); CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 16; CL.tr.ms = 1; for (let k = 0; k < 60; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } const tr = CL.tr, p0 = tr.pet; for (let k = 0; k < 60 && tr.pet === p0; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.step(3); MS.figer(); });
   await capture('modesport-flammes');
-  await ev(() => { const tr = CL.tr; MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); CL.effets.tFlamme = 6; CL.effets.tJet = 0; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 5.5 + c * 2.2, 1.1, tr.pos.z - c * 5.5 - s * 2.2, tr.pos.x - s * 2, 0.4, tr.pos.z - c * 2); CL.step(2); CL.effets.tFlamme = 6; });
+  const flammesPres = () => ev(() => { const tr = CL.tr; MS.oublier(); MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); tr.pet++; tr.petN = 3; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 5.5 + c * 2.2, 1.1, tr.pos.z - c * 5.5 - s * 2.2, tr.pos.x - s * 2, 0.4, tr.pos.z - c * 2); CL.step(4); MS.figer(); });
+  await flammesPres();
   await capture('modesport-flammes-pres');
-  await ev(() => { CL.photo(); MS.lacher(); CL.step(10); });
+  await ev(() => { CL.jeu.minutes = 1440 + 22 * 60; CL.step(20); });
+  await flammesPres();
+  await capture('modesport-flammes-nuit');
+  await ev(() => { CL.photo(); MS.oublier(); MS.lacher(); CL.jeu.minutes = 1440 + 11 * 60; CL.step(10); });
   // 4. la Vrille : ses chiffres, un mur à fond ; la nuit, ses flammes
   await etape('la Vrille', () => {
     const log = [], J = CL.jeu, g = CL.monde.lieux.sport;
@@ -5768,8 +5938,11 @@ if (scenario === 'modesport') {
     log.push([`un pas d'image de la Vrille à 40 m/s : ${us[0].toFixed(1)} µs sans le mode sport, ${us[1].toFixed(1)} µs avec (un pas de plus au-delà de 0,7 m)`, true]);
     return log;
   });
-  await ev(() => { MS.lacher(); CL.jeu.minutes = 1440 + 22 * 60; MS.degager(); CL.teleporter(-110, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 30; CL.tr.ms = 1; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } for (let k = 0; k < 10; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.effets.tFlamme = 4; CL.effets.tJet = 0; CL.step(1); });
+  await ev(() => { MS.lacher(); MS.oublier(); CL.jeu.minutes = 1440 + 22 * 60; MS.degager(); CL.teleporter(-110, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 30; CL.tr.ms = 1; for (let k = 0; k < 90; k++) { MS.clavier(-1, 0, false, true); CL.step(1); } const tr = CL.tr, p0 = tr.pet; for (let k = 0; k < 60 && tr.pet === p0; k++) { MS.clavier(0, 0, false, true); CL.step(1); } CL.step(3); MS.figer(); });
   await capture('modesport-vrille-nuit');
+  await ev(() => { const tr = CL.tr; MS.oublier(); MS.clavier(0, 0, false, true); tr.v = 0; CL.step(2); tr.pet++; tr.petN = 3; const s = Math.sin(tr.h), c = Math.cos(tr.h); CL.photo(tr.pos.x - s * 4.5 + c * 2.6, 1.1, tr.pos.z - c * 4.5 - s * 2.6, tr.pos.x - s * 2.2, 0.4, tr.pos.z - c * 2.2); CL.step(4); MS.figer(); });
+  await capture('modesport-vrille-nuit-pres');
+  await ev(() => { CL.photo(); MS.oublier(); });
   await ev(() => { MS.lacher(); CL.tr.v = 0; CL.jeu.minutes = 1440 + 11 * 60; CL.step(10); });
   // 5. le car (de la ligne 18, garé : mode WTF)
   await etape('le car', () => {
@@ -8445,6 +8618,141 @@ if (scenario === 'tunnel') {
     return o;
   });
   console.log('devant la tête ouest : ' + mesures[0] + '\nsous la voûte : ' + mesures[1] + '\nau carrefour de la départementale : ' + mesures[2] + '\nau domaine : ' + mesures[3] + '\nsur la colline, au-dessus de la voûte : ' + mesures[4] + '\nsol, autour du tunnel : ' + mesures[5]);
+  // Le son, rendu hors ligne et mesuré (02/12/2026 : personne ne peut écouter ici). Une seconde page du jeu dont le contexte
+  // audio est un OfflineAudioContext (48 kHz, mono) ; la boucle du jeu gelée pendant le rendu : le jeu n'avance que par
+  // CL.step, tranche par tranche (0,096 s, 36 quanta), aux arrêts du rendu (suspend). Ni radio, ni ambiance qui change. Le
+  // van puis la Vrille : au ralenti, à fond, le pied levé, sans et avec le mode sport ; la Vrille sous la voûte puis dehors ;
+  // la réponse de l'écho (le moteur coupé net, un clic d'une milliseconde dans son bus), sous la voûte et dehors ; les
+  // pétarades seules, un klaxon, un choc de voitures. Mesuré : crête (aucune saturation), niveau, continu, NaN, fondamentale,
+  // centre du spectre, part au-dessus de 1 kHz, les sauts aux changements (la dérivée seconde rapportée à son 99,9e centile :
+  // un clic s'en détache), les échos (leurs retards, la décroissance : T60 par l'intégrale de Schroeder).
+  {
+    const SR = 48000, DUREE = 50, p2 = await navigateur.newPage();
+    p2.on('pageerror', e => erreurs.push('pageerror (son hors ligne) : ' + e.message));
+    await p2.evaluateOnNewDocument((SR, DUREE) => {
+      const OAC = window.OfflineAudioContext;
+      window.AudioContext = class extends OAC { constructor() { super(1, SR * DUREE, SR); window.__HL = this; } createMediaElementSource() { return this.createGain(); } resume() { return Promise.resolve(); } reprendre() { return super.resume(); } };
+      window.webkitAudioContext = window.AudioContext;
+      window.__GEL = false; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(t => { if (window.__GEL) window.requestAnimationFrame(cb); else cb(t); });
+    }, SR, DUREE);
+    await p2.goto('file://' + (process.env.HTML || join(root, 'index.html')), { waitUntil: 'load', timeout: 120000 });
+    await p2.waitForFunction(() => window.CL, { timeout: 180000 });
+    const plan = await p2.evaluate(async (SR, DUREE) => {
+      const out = [];
+      CL.jouer(); CL.step(30);
+      const ctx = window.__HL, J = CL.jeu, C = CL.ctrl, son = CL.son;
+      if (!ctx) return ['pas de contexte hors ligne'];
+      son.ambiance = () => {}; son.radioCoupee = true;
+      J.minutes = 1440 + 11 * 60;
+      const degager = () => { for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330; for (const c of CL.velos.cyclistes) if (c.etat === 'roule') { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; } };
+      const clavier = (ky, kx, fm, sport) => { C.id = null; C.jx = C.jy = 0; C.ky = ky; C.kx = kx; C.fm = !!fm; C.sport = !!sport; };
+      const Q = 0.096, P = [], marques = {};
+      let tt = 0;
+      const tranche = (n, f) => { for (let i = 0; i < n; i++) { P.push({ t: tt, f }); tt += Q; } };
+      const marque = nom => { marques[nom] = tt; };
+      const rouler = (ky, sport, v) => () => { clavier(ky, 0, false, sport); if (v !== undefined) CL.tr.v = v; CL.tr.sol = 'asphalte'; CL.step(6); };
+      P.push({ t: 0, f: () => { degager(); CL.remonter('van'); CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(10); } });
+      marque('van.ralenti'); tranche(21, rouler(0, false, 0));
+      marque('van.fond'); tranche(42, rouler(-1, false));
+      marque('van.leve'); tranche(21, rouler(0, false));
+      P.push({ t: tt, f: () => { CL.teleporter(-150, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 0; } });
+      marque('van.sport.fond'); tranche(42, rouler(-1, true));
+      marque('van.sport.leve'); tranche(21, rouler(0, true));
+      P.push({ t: tt, f: () => { const g = CL.monde.lieux.sport; clavier(0, 1, false, false); CL.tr.v = 0; CL.step(30); clavier(0, 0, false, false); CL.agir(); CL.finirGeste(); CL.step(10); CL.teleporter(g.x - 0.5, g.z + 3.55, Math.PI); CL.step(4); CL.agir(); CL.step(30); CL.finirGeste(); CL.step(120); degager(); CL.teleporter(-170, 11.7, Math.PI / 2); CL.step(10); CL.tr.v = 0; } });
+      marque('vrille.ralenti'); tranche(21, rouler(0, false, 0));
+      marque('vrille.fond'); tranche(42, rouler(-1, false));
+      marque('vrille.leve'); tranche(21, rouler(0, false));
+      P.push({ t: tt, f: () => { CL.teleporter(-170, 11.7, Math.PI / 2); CL.step(2); CL.tr.v = 0; } });
+      marque('vrille.sport.fond'); tranche(42, rouler(-1, true));
+      marque('vrille.sport.leve'); tranche(21, rouler(0, true));
+      // (la ligne droite du sud, sous la voûte, puis dehors : la tête sud en z = -24)
+      P.push({ t: tt, f: () => { clavier(0, 0, false, false); CL.teleporter(314.4, -66, 0); CL.step(30); CL.tr.v = 10; } });
+      marque('tunnel.dedans'); tranche(42, rouler(-0.5, false, 10));
+      marque('tunnel.dehors'); tranche(31, rouler(-0.5, false, 10));
+      const clic = t => { const M = son.noeudsMoteur, b = ctx.createBuffer(1, 48, SR); b.getChannelData(0).fill(0.5); const s = ctx.createBufferSource(); s.buffer = b; s.connect(M.bus); s.start(t); };
+      const couper = t => { const M = son.noeudsMoteur; for (const g of [M.mg, M.g2, M.g3, M.rg, M.gg, M.fg, M.cg]) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); } };
+      P.push({ t: tt, f: () => { CL.teleporter(314.4, -50, 0); CL.step(60); CL.tr.v = 0; } });
+      tranche(5, () => { CL.tr.v = 0; CL.step(6); });
+      P.push({ t: tt, f: () => { couper(ctx.currentTime); son.tunnel(1); } });
+      tt += 0.48; marque('ir.dedans'); P.push({ t: tt, f: () => { couper(ctx.currentTime); clic(ctx.currentTime + 0.001); } }); tt += 2.4;
+      P.push({ t: tt, f: () => { son.tunnel(0); } });
+      tt += 1.44; marque('ir.dehors'); P.push({ t: tt, f: () => { couper(ctx.currentTime); clic(ctx.currentTime + 0.001); } }); tt += 1.92;
+      // (une pétarade seule : son.moteur deux fois avec le même état, la seconde avec une pétarade de plus ; le moteur coupé net)
+      const pet = (gros, n) => { const e = { genre: gros ? 'voiture' : 'van', sport: gros, pet: 7, petN: n, regime: 0.6, effort: 0, rapport: 3, pedale: 0, ms: 1, sol: 'asphalte' }; son.moteur(true, 20, e); e.pet = 8; son.moteur(true, 20, e); couper(ctx.currentTime); };
+      marque('pet.vrille'); P.push({ t: tt, f: () => { couper(ctx.currentTime); pet(true, 4); } }); tt += 1.44;
+      marque('pet.van'); P.push({ t: tt, f: () => { couper(ctx.currentTime); pet(false, 4); } }); tt += 1.44;
+      marque('klaxon'); P.push({ t: tt, f: () => { couper(ctx.currentTime); son.jouer('klaxon'); } }); tt += 1.44;
+      marque('froisse'); P.push({ t: tt, f: () => { couper(ctx.currentTime); son.froisse(0.8, 0); } }); tt += 1.44;
+      marque('fin');
+      if (tt > DUREE) out.push('le plan dépasse le rendu');
+      const qa = t => Math.round(t * SR / 128) * 128 / SR, vus = new Set();
+      for (const p of P) {
+        const t = qa(p.t);
+        if (vus.has(t)) continue;
+        vus.add(t);
+        const lot = P.filter(q => qa(q.t) === t);
+        ctx.suspend(t).then(() => { try { for (const q of lot) q.f(); } catch (e) { out.push('erreur à ' + t.toFixed(2) + ' s : ' + e.message); } ctx.reprendre(); }, e => out.push('arrêt refusé à ' + t + ' : ' + e.message));
+      }
+      window.__GEL = true;
+      const buf = await ctx.startRendering();
+      window.__GEL = false;
+      window.__BUF = buf.getChannelData(0); window.__MARQUES = marques; window.__VRILLE = !!(J.auVolant && CL.tr.sport);
+      return out;
+    }, SR, DUREE);
+    for (const m of plan) ok(false, 'son hors ligne : ' + m);
+    const A = await p2.evaluate(SR => {
+      const x = window.__BUF, M = window.__MARQUES, idx = t => Math.max(0, Math.min(x.length, Math.round(t * SR)));
+      const fft = (re, im) => { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const h = i + k + len / 2, ur = re[i + k], ui = im[i + k], vr = re[h] * cr - im[h] * ci, vi = re[h] * ci + im[h] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[h] = ur - vr; im[h] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } } };
+      const seg = (t0, t1) => {
+        const a = idx(t0), b = idx(t1), N = 4096, Pw = new Float64Array(N / 2), D = [];
+        let pic = 0, s = 0, m = 0, nan = 0, d2 = 0;
+        for (let i = a; i < b; i++) { const v = x[i]; if (!Number.isFinite(v)) { nan++; continue; } pic = Math.max(pic, Math.abs(v)); s += v * v; m += v; if (i > a + 1) { const d = Math.abs(v - 2 * x[i - 1] + x[i - 2]); d2 = Math.max(d2, d); D.push(d); } }
+        for (let q = a; q + N <= b; q += N / 2) { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = x[q + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1))); fft(re, im); for (let k = 0; k < N / 2; k++) Pw[k] += re[k] * re[k] + im[k] * im[k]; }
+        let E = 0, Ec = 0, Eh = 0; for (let k = 1; k < N / 2; k++) { const f = k * SR / N; E += Pw[k]; Ec += Pw[k] * f; if (f > 1000) Eh += Pw[k]; }
+        const c = Math.floor((a + b) / 2), W = Math.min(19200, b - a - 2000); let best = 0, lag = 0;
+        if (W > 4000) { let e0 = 0; for (let i = 0; i < W; i++) e0 += x[c - W / 2 + i] ** 2; for (let L = Math.floor(SR / 300); L < SR / 25; L++) { let r = 0; for (let i = 0; i < W - L; i += 2) r += x[c - W / 2 + i] * x[c - W / 2 + i + L]; r /= e0 / 2; if (r > best) { best = r; lag = L; } } }
+        D.sort((u, v) => u - v);
+        return { pic, dB: 20 * Math.log10(Math.sqrt(s / (b - a)) + 1e-12), dc: m / (b - a), nan, centre: E ? Ec / E : 0, aigu: E ? Eh / E : 0, f0: lag ? SR / lag : 0, saut: d2 / (D[Math.floor(D.length * 0.999)] || 1e-12) };
+      };
+      const R = {};
+      for (const [nom, d0, d1] of [['van.ralenti', 0.8, 2.0], ['van.fond', 2.2, 4.0], ['van.sport.fond', 2.2, 4.0], ['van.sport.leve', 0, 1.2], ['vrille.ralenti', 0.8, 2.0], ['vrille.fond', 2.2, 4.0], ['vrille.sport.fond', 2.2, 4.0], ['vrille.sport.leve', 0, 1.2], ['tunnel.dedans', 2.4, 3.2], ['tunnel.dehors', 1.5, 2.9], ['pet.vrille', 0, 0.6], ['pet.van', 0, 0.6], ['klaxon', 0, 0.6], ['froisse', 0, 0.9]]) R[nom] = seg(M[nom] + d0, M[nom] + d1);
+      R.tout = seg(0, M.fin);
+      // (hors des clics de mesure : le rendu jusqu'à la réponse de l'écho)
+      R.jeu = seg(0, M['ir.dedans'] - 0.05);
+      const ir = t => {
+        const a = idx(t), env = [], H = 96;
+        for (let q = a; q < a + SR * 1.4; q += H) { let e = 0; for (let i = 0; i < H; i++) e += x[q + i] ** 2; env.push(10 * Math.log10(e / H + 1e-14)); }
+        const pics = []; for (let i = 3; i < env.length - 1; i++) if (env[i] > env[i - 1] && env[i] >= env[i + 1] && env[i] > env[0] - 40) pics.push([i * 2, +(env[i] - env[0]).toFixed(1)]);
+        const moy = (t0, t1) => { const L = env.slice(t0 / 2, t1 / 2); return L.reduce((q, v) => q + v, 0) / L.length - env[0]; };
+        const fond = env.slice(550, 700).reduce((q, v) => q + Math.pow(10, v / 10), 0) / 150, E = []; let cum = 0;
+        for (let i = 549; i >= 0; i--) { cum += Math.max(0, Math.pow(10, env[i] / 10) - fond); E[i] = cum; }
+        let i5 = -1, i25 = -1; for (let i = 0; i < 550; i++) { const d = 10 * Math.log10(E[i] / E[0] + 1e-12); if (i5 < 0 && d <= -5) i5 = i; if (i25 < 0 && d <= -25) { i25 = i; break; } }
+        return { pics, t60: i5 >= 0 && i25 > i5 ? 3 * (i25 - i5) * 0.002 : 0, d1: moy(100, 300) };
+      };
+      R.irDedans = ir(M['ir.dedans']); R.irDehors = ir(M['ir.dehors']);
+      R.transitions = ['van.sport.fond', 'van.sport.leve', 'vrille.sport.fond', 'vrille.sport.leve', 'tunnel.dedans', 'tunnel.dehors'].map(n => [n, seg(M[n] - 0.05, M[n] + 0.05).saut]);
+      // (la sortie du tunnel : la tête sud franchie vers 4 s après le début, à 10 m/s ; une fenêtre d'une demi-seconde)
+      R.transitions.push(['sortie du tunnel', seg(M['tunnel.dedans'] + 3.9, M['tunnel.dedans'] + 4.4).saut]);
+      R.vrille = window.__VRILLE;
+      return R;
+    }, SR);
+    await p2.close();
+    const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), f3 = v => v.toFixed(3), cr = o => `crête ${f3(o.pic)}, ${f1(o.dB)} dBFS`;
+    const T = A.tout, G = A.jeu;
+    ok(T.nan === 0 && Math.abs(T.dc) < 1e-3 && G.pic < 0.9, `le son hors ligne (${DUREE} s à 48 kHz, la Vrille prise : ${A.vrille}) : aucun NaN (${T.nan}), pas de continu (${T.dc.toExponential(1)}), aucune saturation (le jeu : crête ${f3(G.pic)} ; avec les clics de mesure ${f3(T.pic)})`);
+    const vs = (a, b, nom) => ok(b.f0 > a.f0 * 1.1 && b.centre > a.centre * 1.08 && b.aigu > a.aigu && b.dB - a.dB > 0 && b.dB - a.dB < 5,
+      `${nom} à fond, sans -> avec le mode sport : plus haut (fondamentale ${a.f0.toFixed(0)} -> ${b.f0.toFixed(0)} Hz), plus rauque (centre du spectre ${a.centre.toFixed(0)} -> ${b.centre.toFixed(0)} Hz, au-dessus de 1 kHz ${f1(a.aigu * 100)} -> ${f1(b.aigu * 100)} %), un peu plus fort (${f1(a.dB)} -> ${f1(b.dB)} dBFS ; au ralenti ${f1(A[nom === 'le van' ? 'van.ralenti' : 'vrille.ralenti'].dB)})`);
+    vs(A['van.fond'], A['van.sport.fond'], 'le van'); vs(A['vrille.fond'], A['vrille.sport.fond'], 'la Vrille');
+    const pv = A['pet.vrille'], pa = A['pet.van'], fr = A.froisse, kl = A.klaxon;
+    ok(pv.pic > 0.12 && pv.pic < 0.45 && pa.pic > 0.08 && pa.pic < 0.4 && pv.pic < 1.3 * fr.pic,
+      `les pétarades seules, quatre claquements : la Vrille ${cr(pv)}, le van ${cr(pa)} ; on les entend, pas assourdissantes (un choc de voitures : ${cr(fr)} ; un klaxon : ${cr(kl)}) ; le pied levé en mode sport, au-dessus du moteur (le van ${f3(A['van.sport.leve'].pic)}, la Vrille ${f3(A['vrille.sport.leve'].pic)} ; à fond ${f3(A['van.sport.fond'].pic)}, ${f3(A['vrille.sport.fond'].pic)})`);
+    const D = A.irDedans, E = A.irDehors, pres = (t, l) => D.pics.find(([ms, db]) => Math.abs(ms - t) <= 4 && db > l);
+    ok(!!pres(32, -20) && !!pres(52, -20) && D.t60 > 0.5 && D.t60 < 1.6 && E.d1 < -30 && !E.pics.some(([ms, db]) => ms > 20 && ms < 70 && db > -30),
+      `l'écho, sous la voûte : la voûte et les piédroits (les premiers retours ${JSON.stringify(D.pics.slice(0, 6))}, en ms et dB sous le clic ; pour 5,3 m de voûte au-dessus de la tête et 9 m d'un piédroit à l'autre : 31 et 52 ms), T60 ${f2(D.t60)} s ; dehors, rien ne revient (de 100 à 300 ms : ${f1(E.d1)} dB sous le clic, le souffle du vent)`);
+    const dd = A['tunnel.dedans'].dB - A['tunnel.dehors'].dB;
+    ok(dd > 0.5 && dd < 5, `la Vrille à 36 km/h : sous la voûte ${f1(A['tunnel.dedans'].dB)} dBFS, dehors ${f1(A['tunnel.dehors'].dB)} (+${f1(dd)} dB dedans)`);
+    ok(A.transitions.every(([, s]) => s < 3.5), `pas de clic aux changements (le mode sport, le pied levé, l'entrée et la sortie du tunnel : la plus forte dérivée seconde sur son 99,9e centile ${A.transitions.map(([n, s]) => n + ' ' + f1(s)).join(', ')} ; un clic : bien plus de 10)`);
+  }
 }
 
 if (scenario === 'car') {

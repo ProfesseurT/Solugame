@@ -21,6 +21,7 @@ import { fusion, C as Cyl, texturePeinte } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
+import { VELOS as PAROLES_VELO } from './textes.js'; // (le joueur à vélo, après un choc : conduire)
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
 import { Traitement } from './mission2.js';
@@ -1232,11 +1233,13 @@ const LOIN_CHOC = 70;
 function chocVu(a, b, k, x, z) {
   const cp = camera.position, d = Math.hypot(x - cp.x, z - cp.z);
   if (d > LOIN_CHOC) return;
-  son.froisse(k * (1 - d / LOIN_CHOC), Math.min(1, Math.max(0, (Math.max(a.m, b ? b.m : 0) - 1500) / 5000)));
+  // (le vélo du joueur contre une voiture : un coup sourd, la tôle à peine, quelques étincelles, ni éclats ni verre)
+  const velo = a.genre === 'velo' || (b && b.genre === 'velo');
+  son.froisse(k * (velo ? 0.5 : 1) * (1 - d / LOIN_CHOC), velo ? 0 : Math.min(1, Math.max(0, (Math.max(a.m, b ? b.m : 0) - 1500) / 5000)));
   const y = relief.sol(x, z) + 0.55, R = Math.random;
-  for (let i = 0, n = 3 + Math.round(12 * k); i < n; i++) emettre(x, y + R() * 0.3, z, (R() - 0.5) * 7 * k, 1 + R() * 2.5 * k, (R() - 0.5) * 7 * k, 0.25 + R() * 0.25, R() < 0.5 ? 0xffd27a : 0xffa43a, 0.22, 9);
-  if (k > 0.12) for (let i = 0, n = 2 + Math.round(10 * k); i < n; i++) { const c = b && R() < 0.5 ? b : a; emettre(x + (R() - 0.5), y, z + (R() - 0.5), (R() - 0.5) * 4 * k, 1.2 + R() * 2.5 * k, (R() - 0.5) * 4 * k, 1.4, R() < 0.75 ? c.teinte : 0x2a2a2e, 0.5, 9); }
-  if (k > 0.5) for (let i = 0; i < 6; i++) emettre(x + (R() - 0.5), y + 0.4, z + (R() - 0.5), (R() - 0.5) * 3, 1 + R() * 2, (R() - 0.5) * 3, 1.2, 0xd6eef5, 0.3, 9);
+  for (let i = 0, n = velo ? Math.round(4 * k) : 3 + Math.round(12 * k); i < n; i++) emettre(x, y + R() * 0.3, z, (R() - 0.5) * 7 * k, 1 + R() * 2.5 * k, (R() - 0.5) * 7 * k, 0.25 + R() * 0.25, R() < 0.5 ? 0xffd27a : 0xffa43a, 0.22, 9);
+  if (k > 0.12 && !velo) for (let i = 0, n = 2 + Math.round(10 * k); i < n; i++) { const c = b && R() < 0.5 ? b : a; emettre(x + (R() - 0.5), y, z + (R() - 0.5), (R() - 0.5) * 4 * k, 1.2 + R() * 2.5 * k, (R() - 0.5) * 4 * k, 1.4, R() < 0.75 ? c.teinte : 0x2a2a2e, 0.5, 9); }
+  if (k > 0.5 && !velo) for (let i = 0; i < 6; i++) emettre(x + (R() - 0.5), y + 0.4, z + (R() - 0.5), (R() - 0.5) * 3, 1 + R() * 2, (R() - 0.5) * 3, 1.2, 0xd6eef5, 0.3, 9);
   const moi = c => c && c.type === 'joueur' && c.src === veh && jeu.auVolant;
   if (moi(a) || moi(b)) {
     cam.secousse = Math.max(cam.secousse, 0.15 + 0.85 * k);
@@ -1836,14 +1839,31 @@ function guider(dt) {
 // volant y va en un quart de seconde et revient en un dixième : une petite touche corrige un peu (70 ms dans le virage :
 // environ un degré de glisse), la flèche tenue va jusqu'au bout ; changer de flèche repart de zéro. La manette (le stick) et
 // le doigt sont proportionnels : rien à adoucir. x : la part du clavier, -1..1 ; rend le volant -1..1 (même sens).
-let volantClavier = 0;
+// Une petite glisse tenue au clavier (02/12/2026 ; le banc contre, une glisse posée tenue à 20 ou 30 degrés par un joueur
+// qui tape les flèches : 11 et 10 degrés d'écart, la glisse retombait à 3 ou 5 degrés, perdue) : en glisse, la flèche de
+// contre-braquage commence en douceur, d'autant plus que la glisse est petite (kA : 15 % jusqu'à 17 degrés, tout au-delà de
+// 51) et qu'elle se referme déjà (kF : plus rien à 29 degrés par seconde ; la voiture qui revient a son élan), puis monte
+// à mesure qu'on la tient (kT, de 0,1 à 0,5 s ; tenue plus de 0,35 s, elle ne regarde plus si la glisse se referme : on
+// rattrape une glisse aussi vite qu'avant). Une touche corrige, la flèche tenue rattrape. Ni la flèche du virage, ni hors
+// glisse, ni ce qui n'est pas tout ou rien (les bancs qui posent une part de flèche) : rien ne change.
+let volantClavier = 0, tContreClavier = 0;
+const part = u => Math.max(0, Math.min(1, u)); // (0..1)
 // au doigt, le mode sport : le manche poussé vers le haut au-delà de cette part de son rayon (à pied, on court au-delà de
 // 0,82 : pieton.js ; au volant, « un peu plus vite » commence à 0,4)
 const SPORT_DOIGT = 0.85;
+// (la bulle du joueur à vélo après un choc : conduire)
+let criVelo = null;
 function auClavier(x, dt) {
-  if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
-  else { if (x * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, x - volantClavier)); }
   const g = tr.derive || 0;
+  let xc = x;
+  const b = g > 0 && Math.abs(x) === 1 ? Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))) : 0;
+  if (x * b < 0) {
+    const t = tContreClavier += dt, kT = part((t - 0.1) / 0.4), kL = part((t - 0.35) / 0.25);
+    const kA = Math.max(0.15, part((Math.abs(b) - 0.3) / 0.6)), kF = kL + (1 - kL) * part(1 + Math.sign(b) * (tr.dBeta || 0) / 0.5);
+    xc = x * (kA + (1 - kA) * kT * kF);
+  } else tContreClavier = 0;
+  if (xc === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
+  else { if (xc * volantClavier < 0) volantClavier = 0; volantClavier += Math.max(-4 * dt, Math.min(4 * dt, xc - volantClavier)); }
   return x + (volantClavier - x) * g;
 }
 function conduire(dt, dtm, dernier = true) {
@@ -1881,6 +1901,10 @@ function conduire(dt, dtm, dernier = true) {
         // (le mode sport, le doigt franchement vers le haut : la croisière du véhicule en sport, kCroisiere ; vehicules.js)
         const vc = (tr.croisiere || croisiere(veh.genre)) * (tr.kCroisiere || 1) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
         gaz = Math.max(-1, Math.min(1, (vc - tr.v) * 0.9));
+        // (en glisse, le doigt poussé vers le haut tient l'accélérateur, même lancé à la vitesse de croisière : c'est lui qui
+        // tient la glisse ; avant, une voiture assez puissante pour y arriver en glissant, la Vrille, levait le pied et la
+        // glisse retombait d'un coup, de 34 à 5 degrés ; doigt de côté sans plus, la croisière, le pied se lève)
+        if (sy < -0.4 && tr.derive > 0) gaz = Math.max(gaz, tr.derive);
       }
     }
   } else if (tactile && libre) gaz = tr.v > 0.3 ? -0.5 : 0;
@@ -1903,6 +1927,14 @@ function conduire(dt, dtm, dernier = true) {
     joueur.pos.copy(tr.pos); joueur.sync(dtm, temps);
     if (tr.chocVu > 0.15) { son.jouer('choc'); cam.secousse = tr.chocVu * 0.6; }
     if ((tSon -= dt) <= 0) { tSon = 0.22; if (tr.roueLibre && tr.v > 1.5) son.roueLibre(0.75, tr.v); }
+    // après un choc (chocs.js, velos.js : reagir) : ce que dit le cycliste, une bulle au-dessus de sa tête (couché, sa tête
+    // est à côté du vélo) ; tirée par Math.random (le tirage du jeu, partagé avec les passants, n'en voit rien)
+    if (tr.dire) {
+      const L = PAROLES_VELO[tr.dire]; tr.dire = null;
+      if (!criVelo) criVelo = hud.etiquette('', 'bulle');
+      if (L) hud.bulle(criVelo, L[Math.floor(Math.random() * L.length)], 2.2);
+    }
+    if (criVelo && criVelo.vu) { const s = Math.sin(tr.incl) * 1.9; criVelo.x = tr.pos.x + Math.cos(tr.h) * s; criVelo.y = tr.pos.y + 0.25 + Math.cos(tr.incl) * 1.9; criVelo.z = tr.pos.z - Math.sin(tr.h) * s; }
     return;
   }
   joueur.volant = tr.braq; // les mains suivent la direction
