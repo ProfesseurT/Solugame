@@ -5428,7 +5428,9 @@ if (scenario === 'poteaux') {
       if (P.touche(o, V.x, V.z, -1, 0, 2.1, 0.86)) S.touche++;
       if (V.dep === 2) S.double = true;
     }
-    log.push([`une voiture de la départementale s'arrête devant (${S.arretee}), le contourne par la voie d'en face (${S.double}), passe (x = ${V.x.toFixed(0)}) ; jamais dessus (${S.touche} images)`, S.arretee && S.double && V.x < it.x - 20 && S.touche === 0]);
+    // (la voie d'en face libre de loin, elle le contourne en ralentissant, sans s'arrêter ; elle ne s'arrête devant que si
+    // quelque chose arrive en face, le car par exemple : l'un ou l'autre, jamais dessus)
+    log.push([`une voiture de la départementale s'arrête devant (${S.arretee}), le contourne par la voie d'en face (${S.double}), passe (x = ${V.x.toFixed(0)}) ; jamais dessus (${S.touche} images)`, S.double && V.x < it.x - 20 && S.touche === 0]);
     // (ce que coûte, à une voiture, de regarder devant elle avec un poteau couché sur la route, et sans)
     const obs = CL.quartier.CTX.obstacles, Vs = CL.voitures(), z = V.zVoie, n = 20000;
     let t0 = performance.now(); for (let k = 0; k < n; k++) V.ecart(obs, Vs, z); const avec = (performance.now() - t0) / n;
@@ -5457,7 +5459,12 @@ if (scenario === 'poteaux') {
     let s = 0; for (let i = 0; i < C.n; i++) if (C.SENS[i] < 0 && C.X[i] < it.x + 80) { s = i; break; }
     c.s = s; c.v = 8; c.a = 0; c.dep = 0; c.dec = 0; c.decV = 0; c.decF = 0; c.retenu = false; c.coince = 0; c.poser();
     let touche = 0, arrete = false, double = false;
+    // (la voie d'en face gardée libre pendant l'essai : les voitures vers l'est retenues au bout ouest ; sinon, selon où
+    // elles en étaient, le car attendait sa fenêtre plus d'une minute et s'en allait, coincé, hors de la vue. Le car qui
+    // attend ce qui vient en face : bancs carfluide et habillage)
+    const Vs = CL.voitures();
     for (let k = 0; k < 60 * 120 && c.x > it.x - 25 && c.etat === 'route'; k++) {
+      for (const v of Vs) if (v.sens > 0 && v.x < it.x - 250) v.x = -330;
       CL.step(1);
       if (P.touche(o, c.x, c.z, c.ax, c.az, 6.05, 1.3)) touche++;
       if (c.v < 0.3 && c.x > it.x) arrete = true;
