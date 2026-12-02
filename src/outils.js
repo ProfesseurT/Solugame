@@ -108,6 +108,20 @@ export const HORAIRES = {
   tabac: [7 * 60, 19 * 60 + 30],
   // l'église Saint-Vincent (eglise.js), ouverte tous les jours : la sacristine ouvre et ferme
   eglise: [8 * 60 + 30, 18 * 60 + 30],
+  // la mairie du bourg (l'adjointe aux fêtes, une prospect cachée : restaurateurs.js ; ses jours : JOURS, plus bas) ; Gilles,
+  // l'agent municipal de la mission 4, garde ses heures à lui (mission4.js : METIER)
+  mairie: [9 * 60, 17 * 60],
+  // la tonnellerie du Coteau (tonnellerie.js : ses ouvriers ; son patron, un prospect caché) ; du lundi au vendredi : JOURS
+  tonnellerie: [7 * 60 + 30, 18 * 60 + 30],
+};
+// Les jours, en plus des heures (ouvertLe) : semaine, du lundi au vendredi ; dimanche, les heures du dimanche matin ;
+// fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
+export const JOURS = {
+  mairie: { semaine: true },
+  tonnellerie: { semaine: true },
+  // le quartier des Varennes (quartier.js : ouvertQ) : le dimanche matin seulement
+  supermarche: { dimanche: [9 * 60, 12 * 60 + 30] },
+  tabac: { dimanche: [8 * 60, 12 * 60 + 30] },
 };
 // les appels du bureau aux clients (téléphone : Ma journée, les rappels), de 8 h à 20 h
 export const APPELS = [8 * 60, 20 * 60];
@@ -115,6 +129,16 @@ export const APPELS = [8 * 60, 20 * 60];
 // (lu par indices : décomposer le tableau, [a, b] = ..., passerait par un itérateur jeté à chaque appel, des dizaines de
 // fois par image)
 export const ouvert = (minutes, genre = 'commerce') => { const H = HORAIRES[genre] || HORAIRES.commerce, h = heureDe(minutes); return h >= H[0] && h < H[1]; };
+// le même, avec le calendrier de ce métier (JOURS) : fermé le samedi et le dimanche s'il ne travaille qu'en semaine, ses
+// heures du dimanche, les jours fériés ; sans calendrier, ouvert (les restaurateurs du coin : leur horaire, textes.js)
+export const ouvertLe = (minutes, genre = 'commerce') => {
+  const J = JOURS[genre];
+  if (!J) return ouvert(minutes, genre);
+  const j = jourDe(minutes), s = jourSemaine(j);
+  if (ferie(j) || (J.semaine && (s === 0 || s === 6))) return false;
+  if (J.dimanche && s === 0) { const h = heureDe(minutes); return h >= J.dimanche[0] && h < J.dimanche[1]; }
+  return ouvert(minutes, genre);
+};
 // peut-on appeler un client à cette heure du jeu ?
 export const appelPossible = minutes => { const h = heureDe(minutes); return h >= APPELS[0] && h < APPELS[1]; };
 // les minutes d'ouverture d'un métier entre deux heures du jeu (l'habillage, à l'imprimerie : la ligne ne tourne qu'aux

@@ -38,7 +38,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/chocs.js` | Les chocs entre véhicules : corps rigides, contact, impulsions, véhicules lâchés, sons et effets. Fiche : `.claude/rules/chocs.md`. |
 | `src/ecole.js` | L'École des Tilleuls qui vit : 24 enfants, emploi du temps, jeux, portail. Fiche : `.claude/rules/ecole.md`. |
 | `src/velos.js` | Les vélos : modèles, cyclistes et leurs chemins, vélos garés, le vélo du joueur, ses chocs. Fiche : `.claude/rules/velos.md`. |
-| `src/restaurateurs.js` | Les huit restaurateurs du coin, missions cachées : présenter, repasser, relancer, commander. Fiche : `.claude/rules/restaurateurs.md`. |
+| `src/restaurateurs.js` | Les douze prospects du coin, missions cachées (huit restaurateurs, le Grand Panier, la mairie, la tonnellerie, les Volets Bleus) : présenter, repasser, relancer, commander ; la commande signée à livrer, le réassort. Fiche : `.claude/rules/restaurateurs.md`. |
 | `src/modeles.js` | Formes de base, toits, matières et textures procédurales du shader, intérieurs éclairés (`definirInterieur`), `texturePeinte`. Fiche : `.claude/rules/modeles.md`. |
 | `src/perso.js` | Les personnages : un SkinnedMesh de 20 os, apparences et diversité, tenues, enfants, `persoPas`. Fiche : `.claude/rules/perso.md`. |
 | `src/atlas.js` | Atlas des personnages (1024 x 768 depuis le tour design du 28/11/2026) : visages, yeux, main, tissus (toile, jean, maille, cuir...), cheveux, dessinés en code une fois au démarrage et partagés par tous. Les cheveux crépus et bouclés (`crepu`), les tresses, les locks, dans les cases libres ; un visage d'aîné (homme et femme : rides, patte-d'oie, sillons, taches) et un visage d'enfant, les anglaises des cheveux bouclés qui tombent. |
@@ -68,15 +68,15 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/musique.js` | Catalogue et lecteur de la vraie musique (licences libres) : radio et sono. Fiche : `.claude/rules/musique.md`. |
 | `src/mission3.js` | La mission 3 « L'habillage ». Fiche : `.claude/rules/mission3.md`. |
 | `src/mission2.js` | La mission 2 « La journée de traitement ». Fiche : `.claude/rules/mission2.md`. |
-| `src/mission.js` | La mission 1 « La tournée de Noël » ; `ouvrirJour` pour les livraisons de la mission 4. Fiche : `.claude/rules/mission.md`. |
+| `src/mission.js` | La mission 1 « La tournée de Noël » ; `ouvrirJour` pour les livraisons de la mission 4 ; les commandes hors tournée des prospects, livrées à tout moment (`extras`, `hors`). Fiche : `.claude/rules/mission.md`. |
 | `src/sauvegarde.js` | La sauvegarde dans le navigateur : missions gagnées, partie en cours, ce qui a bougé dans le monde. Fiche : `.claude/rules/sauvegarde.md`. |
 | `src/textes.js` | Tous les textes (dialogues, objectifs, missions, équipe, restaurateurs) et leurs sources. Fiche : `.claude/rules/textes.md`. |
-| `src/outils.js` | Petits outils partagés, le temps du jeu (`dateJeu`), `HORAIRES` et `ouvert`, le calendrier. Fiche : `.claude/rules/outils.md`. |
+| `src/outils.js` | Petits outils partagés, le temps du jeu (`dateJeu`), `HORAIRES` et `ouvert`, les jours (`JOURS`, `ouvertLe`), le calendrier. Fiche : `.claude/rules/outils.md`. |
 | `scripts/build.mjs` | Assemble et minifie (esbuild, three.js inclus), refuse tout tiret cadratin ou demi-cadratin. |
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, quarante bancs en parallèle, contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, quarante-deux bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

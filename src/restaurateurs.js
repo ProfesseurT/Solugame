@@ -39,7 +39,7 @@ import { RESTAURATEURS as TX, BUREAU, HORS, DIALOGUES } from './textes.js';
 import { son } from './audio.js';
 import { SAUVE } from './sauvegarde.js';
 import { Gestes } from './gestes.js';
-import { hasard, esc, eur, ouvert, dateJeu } from './outils.js';
+import { hasard, esc, eur, ouvert, ouvertLe, dateJeu } from './outils.js';
 
 // Les heures où les restaurateurs sont devant leur restaurant et répondent au téléphone : de 9 h à 19 h 30. (Un autre
 // travail fait fermer les professionnels la nuit et exporte ses heures d'ouverture : à la fusion, ne garder que la sienne.)
@@ -89,7 +89,7 @@ export class Restaurateurs {
     this.charger();
   }
   // ses heures (outils.js : HORAIRES ; les restaurateurs : tenancier)
-  ouvertR(r, m) { return ouvert(m, r.horaire); }
+  ouvertR(r, m) { return ouvertLe(m, r.horaire); } // (ses jours aussi : la mairie et la tonnellerie, du lundi au vendredi ; outils.js, JOURS)
   // quand il sera là la prochaine fois (« à 9 h », « demain à 9 h », « lundi à 9 h ») ; là mais occupé ailleurs : plus tard
   prochaine(r) {
     const m0 = this.j.minutes, j0 = Math.floor(m0 / 1440);
@@ -247,7 +247,9 @@ export class Restaurateurs {
     if (r.statut === 'inconnu' || r.statut === 'repasser') {
       if (this.occupe(r)) {
         const t = this.finCoupDeFeu(r), deja = r.statut === 'repasser';
-        hud.dire(deja ? [{ qui: F.qui, txt: TX.encoreOccupe(this.heureDite(t)) }] : [...F.occupe, ...TX.repasserDit(this.heureDite(t))], () => {
+        // (un prospect qui n'est pas un restaurant, F.rencontre : pas de coup de feu ni de service, il est occupé)
+        const P = F.rencontre ? HORS.occupe : TX;
+        hud.dire(deja ? [{ qui: F.qui, txt: P.encoreOccupe(this.heureDite(t)) }] : [...F.occupe, ...P.repasserDit(this.heureDite(t))], () => {
           if (r.statut !== 'inconnu' && r.statut !== 'repasser') return;
           const neuf = r.statut === 'inconnu';
           r.statut = 'repasser'; r.tRel = t + 5; r.sonne = false;
@@ -257,7 +259,7 @@ export class Restaurateurs {
         return;
       }
       r.visite = 'parle'; r.dit = false; r.sonne = true;
-      hud.dire(r.statut === 'repasser' ? [{ qui: F.qui, txt: TX.revoila }, ...F.presentation.slice(1)] : F.presentation, () => { if (r.visite === 'parle') { r.visite = 'verre'; p.servable = true; } });
+      hud.dire(r.statut === 'repasser' ? [{ qui: F.qui, txt: (F.rencontre ? HORS.occupe : TX).revoila }, ...F.presentation.slice(1)] : F.presentation, () => { if (r.visite === 'parle') { r.visite = 'verre'; p.servable = true; } });
       return;
     }
     {
@@ -307,7 +309,7 @@ export class Restaurateurs {
         this.changer();
       } else if (r.statut === 'repasser' && !r.sonne && this.aRepasser(r)) {
         r.sonne = true; r.vu = false;
-        this.file.push({ r, msg: TX.notifs.repasser(r.F), repasser: true });
+        this.file.push({ r, msg: (r.F.rencontre ? HORS.occupe : TX.notifs).repasser(r.F), repasser: true });
         this.changer();
       } else if (r.statut === 'envoyee' && (r.tSign -= dt) <= 0) {
         if (r.signera) {
@@ -438,7 +440,10 @@ export class Restaurateurs {
   fil(r) {
     const F = r.F, c = { numero: r.numero, cartons: r.cartons, produit: F.produit };
     switch (r.statut) {
-      case 'repasser': return this.aRepasser(r) ? TX.repasserPret(F) : TX.repasserNote(F, this.quand(r).toLowerCase());
+      case 'repasser': {
+        const P = F.rencontre ? HORS.occupe : TX;
+        return this.aRepasser(r) ? P.repasserPret(F) : P.repasserNote(F, this.quand(r).toLowerCase());
+      }
       case 'a_rappeler': return r.motif === 'signature' ? TX.nonSigneeNote(c) : r.motif === 'reassort' ? HORS.reassortNote(F) : `${TX.propose(F)} ${F.notes[r.gout] || ''}`;
       case 'signee': {
         const k = r.cmd;

@@ -54,6 +54,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'fermeture', '390x844', 'fermeture']).then(r => ({ ...r, nom: 'la nuit, les professionnels fermés' })),
   lancer(['scripts/essai.mjs', 'restaurateurs', '390x844', 'restaurateurs']).then(r => ({ ...r, nom: 'les restaurateurs du coin' })),
   lancer(['scripts/essai.mjs', 'horstournee', '390x844', 'horstournee']).then(r => ({ ...r, nom: 'les commandes hors tournée : chargées, livrées, facturées, le réassort' })),
+  lancer(['scripts/essai.mjs', 'prospects', '1280x800', 'prospects']).then(r => ({ ...r, nom: 'les quatre prospects cachés de plus, les arrêts des douze en van' })),
   lancer(['scripts/essai.mjs', 'chien', '1280x800', 'chien']).then(r => ({ ...r, nom: 'le chien du domaine (balade, fuite, caresse, nuit)' })),
   lancer(['scripts/essai.mjs', 'velos', '1280x800', 'velos']).then(r => ({ ...r, nom: 'vélos et cyclistes' })),
   lancer(['scripts/essai.mjs', 'ecole', '1280x800', 'ecole']).then(r => ({ ...r, nom: 'l\'école et ses enfants' })),

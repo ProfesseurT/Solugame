@@ -12,3 +12,5 @@ Le temps du jeu (Teddy, 26/11/2026 : « les pros qui attendent dehors comme des 
 Une seule source : tout ce qui ouvre ou ferme l'appelle.
 
 Le calendrier (relecture de cohérence, 28/11/2026) : `jourSemaine`, `ferie` (Noël, jour 17 ; le jour de l'An, jour 24), `vacances` (vacances scolaires de Noël, du samedi 19 décembre au lundi 4 janvier, service-public.gouv.fr), `sorteEcole` ('ecole', 'loisirs', 'ferme') : l'école et les vélos d'enfants, Solumatic (pas les jours fériés), la tonnellerie (du lundi au vendredi), le parvis du domaine (du lundi au samedi, pas le dimanche) ; le bourg dort la nuit (passants et attablés à leurs heures, la rumeur de la place avec eux). ; `eglise` : l'église Saint-Vincent, de 8 h 30 à 18 h 30 (02/12/2026).
+
+Les jours (02/12/2026) : `JOURS` (mairie et tonnellerie du lundi au vendredi ; supermarché et tabac, leurs heures du dimanche matin) et `ouvertLe(minutes, genre)` (les heures, les jours, les fériés ; sans calendrier, comme `ouvert`) ; `HORAIRES.mairie`, `HORAIRES.tonnellerie`. quartier.js `ouvertQ` et tonnellerie.js passent par lui (les mêmes heures, vérifié minute par minute sur 40 jours) ; restaurateurs.js `ouvertR` aussi.

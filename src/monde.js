@@ -1708,8 +1708,23 @@ void main() {
       const m = new THREE.Mesh(fusion(L), MAT); m.castShadow = true; m.receiveShadow = true; ailes.add(m);
     }
     scene.add(ailes);
-    // les maisons du hameau
-    maison({ x: -68, z: 128, w: 10, d: 8, h: 6.2, rot: Math.PI / 2, volets: '#6b7f99' });
+    // les maisons du hameau ; celle de l'ouest, aux volets bleus, est une maison d'hôtes (un prospect caché :
+    // restaurateurs.js ; Solange, la propriétaire, sur le gravier devant sa porte, au nord de la voiture garée,
+    // lieux.restaurateurs) : sa plaque de bois peint, entre la porte et la fenêtre (aucun tirage au sort : le hameau ne bouge
+    // pas)
+    const hotes = maison({ x: -68, z: 128, w: 10, d: 8, h: 6.2, rot: Math.PI / 2, volets: '#6b7f99' });
+    {
+      const p = facade(hotes, 1.5, 0.03), s = facade(hotes, 2.75, 1.15);
+      bati.push(B(0.7, 0.5, 0.04, '#5b3a2a', p.x - 0.005, 1.6, p.z, p.rot)); // (le cadre de bois)
+      // (une petite case : l'atlas des enseignes reste sous 4 096 pixels de haut)
+      atlas.poser(128, 88, (c, W, H) => {
+        c.fillStyle = '#3d5a8a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#efe7d6'; c.lineWidth = 3; c.strokeRect(5, 5, W - 10, H - 10);
+        c.fillStyle = '#efe7d6'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = `italic bold ${Math.round(W * 0.128)}px Georgia, serif`; c.fillText('Les Volets Bleus', W / 2, H * 0.33);
+        c.font = `${Math.round(W * 0.09)}px Georgia, serif`; c.fillText('Chambres d\'hôtes', W / 2, H * 0.6); c.fillText('Table d\'hôtes', W / 2, H * 0.78);
+      }, 0.62, 0.42, p.x + 0.02, 1.6, p.z, p.rot);
+      RESTO_LIEUX.voletsbleus = { x: +s.x.toFixed(2), z: +s.z.toFixed(2), h: Math.PI / 2, porte: facade(hotes, 0, 0.35), arret: { x: -54.43, z: 127.3 } }; // (l'arrêt : sur le chemin, à l'entrée de la placette)
+    }
     maison({ x: -57, z: 149, w: 12, d: 8, h: 6.6, rot: Math.PI, volets: '#9aa3ad' });
     maison({ x: -74, z: 146, w: 8, d: 7, h: 5.6, rot: Math.PI / 2, volets: '#8e6f5a' });
     // quelques arbres (des fruitiers, nus en décembre, du gui dans certains : arbres.js), un banc, un puits
@@ -1853,7 +1868,8 @@ void main() {
     rnd = hasard(5157);
     const o = maison({ x: -178, z: 31, w: 15, d: 9, h: 4.3, ht: 2.4, rot: Math.PI, volets: '#7a2233', vitrine: '#7a2233', boutique: 'routier', porteC: '#7a2233', lucarnes: false, plantes: false, tard: true });
     amenager({ id: 'croisee', nom: 'RELAIS DE LA CROISÉE', c: '#7a2233', encre: '#f3e7c9', chaise: '#c0392b', nappe: '#f4f1ea', graine: 5158,
-      tables: [[-5.6, 1.5], [-3.6, 1.5], [-1.6, 1.5]], plantes: [[3.6, 0.5, 'olivier']], ardoise: [2.6, 1.6], menu: ['Menu ouvrier', 'Entrée, plat, fromage', 'Dessert, café', 'Plat du jour'], tenancier: [6.4, 0.85] }, o);
+      tables: [[-5.6, 1.5], [-3.6, 1.5], [-1.6, 1.5]], plantes: [[3.6, 0.5, 'olivier']], ardoise: [2.6, 1.6], menu: ['Menu ouvrier', 'Entrée, plat, fromage', 'Dessert, café', 'Plat du jour'], tenancier: [6.4, 0.85],
+      arret: [-183, 15.6] }, o); // (dans son parking, le long de son devant, entre le camion et la route : lieux.reseau)
     // des parasols au-dessus des tables (pas de store)
     for (const lx of [-5.6, -3.6, -1.6]) { const t = facade(o, lx, 1.5); bati.push(C(0.025, 0.025, 1.75, 5, '#e8e4dc', t.x, 1.63, t.z), C(0, 1.15, 0.4, 8, '#7a2233', t.x, 2.68, t.z), C(1.15, 1.15, 0.06, 8, '#f3e7c9', t.x, 2.47, t.z, 'y', 0, 0)); }
     // le parking de gravier, de la route à la façade ; ses bordures de béton
@@ -2338,15 +2354,21 @@ void main() {
   // avant, puis réduites à rien (le tirage ne bouge pas)
   const SANS_HERBE = [];
   const sansHerbe = (x, z, rot, w, d) => { const t = Math.abs(Math.sin(rot)) > 0.5, ex = (t ? d : w) / 2 + 0.3, ez = (t ? w : d) / 2 + 0.3; SANS_HERBE.push([x - ex, z - ez, x + ex, z + ez]); };
+  // (arret : la balise où l'on vient le livrer en van, sur le réseau des routes, comme lieux.arrets : la conduite assistée
+  // s'arrête 4,2 m avant ; la brasserie et la pizzeria sur la départementale, hors du passage piéton de x = 101,5 (la
+  // pizzeria juste avant lui, le van arrêté face au bas de la rue de la place : arrêté après lui, en repartant vers
+  // l'ouest après son demi-tour, le van mordait le trottoir nord et renversait le panneau du passage piéton, une fois sur
+  // deux, comme à l'arrêt de La Treille) ; Chez Paulette au bout d'une antenne de la place, vers le parking de l'église ;
+  // Clémence dans la rue de la place, le van arrêté avant le passage piéton de z = -27)
   const RESTOS_BOURG = {
     n46: { id: 'mariniers', nom: 'BRASSERIE DES MARINIERS', c: '#22313f', encre: '#e8c66a', banne: '#7a2233', genre: 'brasserie', chaise: '#b08a5a', graine: 461,
-      tables: [[-3.3, 1.05], [-1.3, 1.05], [0.7, 1.05]], paravents: [-4.3], ardoise: [4.08, 0.5], menu: ['Plat du jour', 'Andouillette', 'Friture de Loire', 'Pichets'], tenancier: [1.88, 1.6] },
+      tables: [[-3.3, 1.05], [-1.3, 1.05], [0.7, 1.05]], paravents: [-4.3], ardoise: [4.08, 0.5], menu: ['Plat du jour', 'Andouillette', 'Friture de Loire', 'Pichets'], tenancier: [1.88, 1.6], arret: [50.5, 9.4] },
     s114: { id: 'bellavigna', nom: 'PIZZERIA BELLA VIGNA', c: '#2f6b3a', encre: '#f3e7c9', banne: '#b8322a', genre: 'pizzeria', chaise: '#2d2d33', nappe: '#b8322a', graine: 1141,
-      tables: [[-3.9, 1.05], [-1.9, 1.05], [0.1, 1.05]], plantes: [[1.95, 0.45, 'olivier']], buches: [-5.1, 0.45], ardoise: [2.45, 1.65], menu: ['Au feu de bois', 'Margherita', 'Quattro formaggi', 'Tiramisu'], tenancier: [4.9, 0.8] },
+      tables: [[-3.9, 1.05], [-1.9, 1.05], [0.1, 1.05]], plantes: [[1.95, 0.45, 'olivier']], buches: [-5.1, 0.45], ardoise: [2.45, 1.65], menu: ['Au feu de bois', 'Margherita', 'Quattro formaggi', 'Tiramisu'], tenancier: [4.9, 0.8], arret: [100.5, 9.79] },
     p108: { id: 'paulette', nom: 'CHEZ PAULETTE', c: '#a8452f', encre: '#f6e6c4', banne: '#a8452f', genre: 'bar', chaise: '#b08a5a', graine: 1087, platelage: 3.0,
-      tables: [[-3.6, 1.15], [-1.6, 1.15], [0.4, 1.15], [-2.6, 2.45], [-0.6, 2.45], [1.4, 2.45]], jardinieres: true, ardoise: [-4.7, 3.35], menu: ['Café, croissant', 'Croque-monsieur', 'Œufs mayo', 'Ballon de blanc'], tenancier: [3.4, 1.7] },
+      tables: [[-3.6, 1.15], [-1.6, 1.15], [0.4, 1.15], [-2.6, 2.45], [-0.6, 2.45], [1.4, 2.45]], jardinieres: true, ardoise: [-4.7, 3.35], menu: ['Café, croissant', 'Croque-monsieur', 'Œufs mayo', 'Ballon de blanc'], tenancier: [3.4, 1.7], arret: [108.5, -58.5] },
     'r86-24': { id: 'clemence', nom: 'LA TABLE DE CLÉMENCE', c: '#2b2b30', encre: '#e3c98a', genre: 'gastro', graine: 8624,
-      plantes: [[1.52, 0.4, 'buis'], [3.72, 0.4, 'buis']], pupitre: [-2.8, 0.75], allee: 3.25, tenancier: [0.55, 1.05] },
+      plantes: [[1.52, 0.4, 'buis'], [3.72, 0.4, 'buis']], pupitre: [-2.8, 0.75], allee: 3.25, tenancier: [0.55, 1.05], arret: [95, -27.0] },
   };
   // la devanture d'une maison qui devient un restaurant (rien sans R)
   const devantureDe = R => (R ? { vitrine: R.c, boutique: R.genre, banne: R.banne, porteC: R.c, tirage: true } : {});
@@ -2428,7 +2450,7 @@ void main() {
     if (R.pupitre) ardoise(R.pupitre[0], R.pupitre[1], 'Menu', ['Dégustation', 'en six temps', 'Poissons de Loire', 'Sur réservation'], true);
     // la place du tenancier, tourné vers la rue
     const t = P(R.tenancier[0], R.tenancier[1]);
-    RESTO_LIEUX[R.id] = { x: +t.x.toFixed(2), z: +t.z.toFixed(2), h: rot, porte: o.entree };
+    RESTO_LIEUX[R.id] = { x: +t.x.toFixed(2), z: +t.z.toFixed(2), h: rot, porte: o.entree, arret: { x: R.arret[0], z: R.arret[1] } };
     plusTard.push(() => { for (const [x, z, bw, bd] of boites) col.boiteO(x, z, bw, bd, rot); });
   }
 
@@ -4846,7 +4868,21 @@ void main() {
       [[176 + DX_EN, 10], [179 + DX_EN, 14.8], [179 + DX_EN, 21], [179 + DX_EN, 38.9]],
       [[95, 10], [95, -30]],                                               // la rue de la place, en montant
       // la boucle du bourg, à sens unique : la place, la Cave du Pressoir, le Bar Le Cep, et l'on redescend
-      { sens: true, points: [[95, -30], [86, -40], [78, -46], [81.5, -56], [88, -53.5], [100.5, -53], [101, -40], [96, -27], [95, 8], [95, 10]] },
+      // (le point de x = 95, au nord de la place, sur la ligne d'avant : l'antenne de la mairie y part)
+      { sens: true, points: [[95, -30], [86, -40], [78, -46], [81.5, -56], [88, -53.5], [95, -53.22], [100.5, -53], [101, -40], [96, -27], [95, 8], [95, 10]] },
+      // les antennes des prospects cachés (restaurateurs.js : lieux.restaurateurs, leur arret) : de la place, la rue de la
+      // mairie jusqu'à son parvis (l'adjointe aux fêtes), et vers le coin du bistrot (Chez Paulette, devant le parking de
+      // l'église) ; sur la départementale, au-delà de l'embranchement de la route du château, le parking du Relais de la
+      // Croisée (entre son camion et ses voitures). Des impasses : elles ne raccourcissent aucun itinéraire.
+      [[95, -53.22], [95, -63.5], [95, -76.5]],
+      [[100.5, -53], [108.5, -58.5]],
+      // (la départementale au-delà de l'embranchement : son premier point, celui de la route du château, plus bas ; d'elle,
+      // tout droit vers la montée de la route du château, son septième point : sans cela, on allait vers l'est jusqu'à
+      // l'embranchement pour revenir, en épingle. Le parking du relais, à sens unique : on y entre à l'est, entre le grand
+      // panneau et le poteau électrique, on longe le devant du parking, entre le poteau, le camion et la route, et l'on en
+      // ressort à l'ouest : jamais de demi-tour dans ce parking encombré, où il renversait le poteau)
+      [[TRACE.x[0] + 10, 10], [-172.5, 10], [-178, 10], [-191.5, 10]], [[-178, 10], [+TRACE.x[6].toFixed(2), +TRACE.z[6].toFixed(2)]],
+      { sens: true, points: [[-172.5, 10], [-174.5, 13.8], [-177, 15.5], [-183, 15.6], [-187.5, 15.2], [-190, 12.6], [-191.5, 10]] },
       [[-55, 10], [-55, 124], [-53.2, 134.5]],                             // le chemin des Grands Champs, jusqu'à l'auberge
       [[-84, -45], [-86.5, -56], [-86, -66]],                              // la cour, jusqu'à l'aire de remplissage
       [[-86.5, -56], [-86.5, -50.6]],                                      // de l'aire ou du hangar, tout droit vers la porte du chai
@@ -5129,8 +5165,28 @@ void main() {
     villageChateau.accueil = { x: C.x - 3.92, y: C.y + 0.812, z: C.z - 17.76 };
     villageChateau.affiche = { x: C.x - 6.4, y: C.y + 1.75, z: C.z - 14.43, h: Math.PI };
     for (let i = 6; i < R.n - 4; i += 8) route.push([+R.x[i].toFixed(2), +R.z[i].toFixed(2)]);
+    const dernier = route[route.length - 1]; // (le dernier point de la route avant l'arrivée au tour : on y ressort du tour)
     route.push([C.x, C.z - C.tour], [C.x, C.z - 18.8]);
     lieux.reseau.push(route);
+    /* La route du tour, dans le réseau (les restaurateurs du château, des prospects cachés : on vient les livrer en van ;
+       restaurateurs.js). À sens unique, comme les voitures du château (village.js : le tour dans le sens inverse des
+       aiguilles d'une montre, par la file extérieure) : de l'arrivée de la route (C.x, C.z - C.tour), un point tous les
+       12 degrés sur la file extérieure (à 33,3 m du milieu ; la conduite assistée ne s'y décale pas : pilote.js, decaler),
+       jusqu'au dernier point de la route avant le tour, par où l'on en ressort (repassé par l'arrivée, le van tournait en
+       épingle et renversait les balises de l'entrée de la route). Elle ne raccourcit rien : on n'y entre et n'en sort que
+       par l'arrivée de la route. Les arrêts des trois restaurateurs (lieux.arretsChateau) : sur cette file, 10,2 degrés plus
+       loin que leur place (à 2,9 m de leur porte vers la rue, comme restaurateurs.js), le van arrêté 4,2 m avant (pilote.js),
+       à 2,4 m de côté : il ne les frôle pas. */
+    const RT = 33.3, tour = [[C.x, C.z - C.tour]];
+    for (let a = -96; a >= -444; a -= 12) tour.push([+(C.x + Math.cos(a * Math.PI / 180) * RT).toFixed(2), +(C.z + Math.sin(a * Math.PI / 180) * RT).toFixed(2)]);
+    tour.push(dernier);
+    lieux.reseau.push({ sens: true, points: tour });
+    const IDS = { 'LE RELAIS DES TOURELLES': 'tourelles', 'CAFÉ DE LA POIVRIÈRE': 'poivriere', 'CRÊPERIE DU CHÂTELET': 'chatelet' };
+    lieux.arretsChateau = {};
+    for (const q of villageChateau.restos) {
+      const P = q.porte, x = P.x + Math.sin(P.rot) * 2.9, z = P.z + Math.cos(P.rot) * 2.9, a = Math.atan2(z - C.z, x - C.x) - 10.2 * Math.PI / 180;
+      if (IDS[q.nom]) lieux.arretsChateau[IDS[q.nom]] = { x: +(C.x + Math.cos(a) * RT).toFixed(2), z: +(C.z + Math.sin(a) * RT).toFixed(2) };
+    }
   }
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
   lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
@@ -5148,7 +5204,19 @@ void main() {
   lieux.portes = portes; // la porte de chaque client (clients.js) : { x, z, rot } devant le seuil, la façade tournée de rot
   lieux.portesOuvertes = PORTES4; // l'implantation des portes ouvertes (mission 4, plus haut)
   // les restaurateurs à découvrir (restaurateurs.js) : la place de chacun devant son restaurant, tourné vers la rue (ceux du
-  // château : d'après lieux.chateau.restos)
+  // château : d'après lieux.chateau.restos) ; porte : celle par où il rentre ses cartons ; arret : la balise où on vient le
+  // livrer en van, sur le réseau (comme lieux.arrets : la conduite assistée s'arrête 4,2 m avant ; ceux du château :
+  // lieux.arretsChateau, plus haut). Les prospects cachés qui ne sont pas des restaurants (Teddy, 02/12/2026 : « rajouter
+  // des missions cachées comme ça ») : Ludovic, le chef du rayon des vins du Grand Panier, sous l'auvent, à l'ouest de la
+  // porte, tourné vers le parking (les clients et leurs chariots restent à l'est de la porte : quartier.js), l'arrêt sur
+  // l'allée du parking, à l'ouest du passage piéton ; Brigitte, l'adjointe aux fêtes, devant la mairie, entre deux
+  // fenêtres, à l'ouest du chemin de Gilles (PORTES4 : cheminMairie), l'arrêt au bout de la rue de la mairie ; Hervé, le
+  // patron de la tonnellerie du Coteau, à l'entrée de sa cour, à côté du camion qu'il fait charger, tourné vers la rue de
+  // la zone (les ouvriers de tonnellerie.js travaillent au fond de la cour), l'arrêt dans la rue ; Solange, des Volets
+  // Bleus, au hameau des Grands Champs : hameau()
+  RESTO_LIEUX.grandpanier = { x: -67.3, z: -147.8, h: 0, porte: { x: quartier.lieux.porteSuper.x, z: quartier.lieux.porteSuper.z + 0.35, rot: 0 }, arret: { x: -72, z: -138.3 } };
+  RESTO_LIEUX.mairie = { x: 91.6, z: -81.0, h: 0, porte: facade(mairie, 1.75, 0.35), arret: { x: 95, z: -75.5 } };
+  RESTO_LIEUX.tonnellerie = { x: 214.3, z: -35.0, h: -Math.PI / 2, porte: { x: 232.65, z: -28.25, rot: -Math.PI / 2 }, arret: { x: 208.5, z: -32.0 } };
   lieux.restaurateurs = RESTO_LIEUX;
   // deux voitures de visiteurs sur le parking du domaine ; au hameau des Grands Champs, une voiture sur le gravier devant
   // la maison de l'ouest (x de -72 à -64, z de 123 à 133), à côté de sa porte (elle était garée dedans) ; la voiture du

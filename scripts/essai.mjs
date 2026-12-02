@@ -68,6 +68,10 @@
 //             l'objectif, la nuit il n'est pas là, livrée le matin ; la remorque attelée ; le réassort ; la page rechargée
 //   restaurateurs les restaurateurs du coin : rien avant d'aller les voir, « Présenter nos vins », la dégustation, le bureau,
 //             la relance (jamais pendant un appel de mission), l'appel, une commande signée, une autre pas, la sauvegarde
+//   prospects les prospects cachés qui ne sont pas des restaurants (02/12/2026) : le Grand Panier, la mairie, la tonnellerie,
+//             les Volets Bleus ; chacun à sa place, à ses heures, debout, dans aucun mur, « Présenter nos vins », le verre,
+//             noté ; les champs de la livraison chez les douze ; les arrêts sur le réseau, à 4 à 12 m ; en van, en conduite
+//             assistée, du domaine à chacun, puis aux huit autres (la route du tour) ; captures
 //   ecole     l'école des Tilleuls : on n'y entre jamais (à pied, en tracteur, mode WTF), la récréation, la classe, la nuit,
 //             le mercredi, la sortie de 16 h 30 (portail, parents), aucune étiquette, des enfants divers, ce qu'elle coûte
 //   abords    les abords de Solumatic : le tour du bâtiment par la route (voiture empruntée, van, tracteur : sur sa file,
@@ -3361,7 +3365,7 @@ if (scenario === 'restaurateurs') {
   const r1 = await ev(() => {
     const q = s => document.querySelector(s), R = CL.restos, T = CL.jeu.tel, log = [];
     CL.jouer(); CL.step(260);
-    log.push(['huit restaurateurs, chacun sa place (quatre devantures au bourg, le relais, trois au château)', R.liste.length === 8 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
+    log.push(['douze prospects cachés, chacun sa place (quatre devantures au bourg, le relais, trois au château ; le supermarché, la mairie, la tonnellerie, les chambres d\'hôtes)', R.liste.length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
     T.ouvrir('bureau');
     log.push(['avant d\'aller les voir : rien dans le bureau, ni dans l\'app Missions, ni balise', !q('#app').textContent.includes('Prospects rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
     T.fermer();
@@ -3397,7 +3401,7 @@ if (scenario === 'restaurateurs') {
   const r2 = await ev(() => {
     const q = s => document.querySelector(s), R = CL.restos, T = CL.jeu.tel, log = [];
     T.ouvrir('bureau');
-    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions : « Hors mission », 1 sur 8', q('#app').textContent.includes('Prospects rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && T.missions().includes('Hors mission') && T.missions().includes('1 sur 8')]);
+    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions : « Hors mission », 1 sur 12', q('#app').textContent.includes('Prospects rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && T.missions().includes('Hors mission') && T.missions().includes('1 sur 12')]);
     T.fermer();
     return log;
   });
@@ -3488,7 +3492,7 @@ if (scenario === 'restaurateurs') {
       CL.jouer(); CL.step(60);
       const R = CL.restos, T = CL.jeu.tel; T.ouvrir('bureau');
       const txt = document.querySelector('#app').textContent;
-      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Prospects rencontrés') && txt.includes('Relais de la Croisée'), missions: T.missions().includes('3 sur 8'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
+      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Prospects rencontrés') && txt.includes('Relais de la Croisée'), missions: T.missions().includes('3 sur 12'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
     });
     ok(r.apres === avant && r.bureau && r.missions && r.mariniers > 0, `la page rechargée : les restaurateurs repris tels quels (${r.apres}), la relance de Bernard dans ${r.mariniers} min`);
   }
@@ -3501,6 +3505,145 @@ if (scenario === 'restaurateurs') {
       return m.client('treille').statut;
     });
     ok(m === 'envoyee', 'la mission 1 se joue toujours : La Treille appelée, sa commande envoyée');
+  }
+}
+
+if (scenario === 'prospects') {
+  // Les prospects cachés qui ne sont pas des restaurants (Teddy, 02/12/2026 : « rajouter des missions cachées comme ça » ;
+  // restaurateurs.js, textes.js RESTAURATEURS, monde.js lieux.restaurateurs) : Ludovic au Grand Panier, Brigitte à la
+  // mairie, Hervé à la tonnellerie du Coteau, Solange aux Volets Bleus. Chacun à sa place, à ses heures (outils.js :
+  // ouvertLe), debout, dans aucun mur, « Présenter nos vins », le verre servi, noté dans le bureau ; une capture devant son
+  // lieu. Les champs que lira la livraison (horaire, livraison, revoir.livree) chez les douze. Les arrêts (arret ; ceux du
+  // château : lieux.arretsChateau) sur le réseau, à 4 à 12 m de leur place ; en van, en conduite assistée, du domaine
+  // jusqu'à chacun des quatre, puis de l'un à l'autre jusqu'aux huit autres (les antennes de la place, de la mairie, du
+  // Relais de la Croisée ; la route du tour, à sens unique), sans choc.
+  const NOUVEAUX = ['grandpanier', 'mairie', 'tonnellerie', 'voletsbleus'];
+  await ev(() => {
+    window.TP = {
+      arret(id) { const L = CL.jeu.lieux; return (L.restaurateurs[id] && L.restaurateurs[id].arret) || (L.arretsChateau || {})[id]; },
+      // la conduite assistée vers c (comme le banc quartier : TQ.aller)
+      aller(c, max = 60 * 180) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          TP.calme();
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          if (d < 7 && arret > 40) break;
+          if (k % 30 === 0 && Math.hypot(CL.tr.pos.x - pts[pts.length - 1][0], CL.tr.pos.z - pts[pts.length - 1][1]) > 3 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
+        }
+        const tombes = [...CL.mobilier.couches, ...(CL.mobilier.tombent || [])], renverses = tombes.length;
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou + (renverses ? `, renversé(s) : ${tombes.map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`).join(' ; ')}` : ''), d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 6.5 && !chocs && !renverses, sansChoc: d < 6.5 && !chocs };
+      },
+      // l'heure : un mardi, 15 h ; les poteaux renversés par un trajet d'avant remis (mobilier.js : remettre)
+      degager() { CL.jeu.minutes = 15 * 60; for (const it of [...CL.mobilier.couches]) CL.mobilier.remettre(it); TP.calme(); },
+      // (la circulation tenue à l'écart : ce banc regarde les routes et les arrêts, pas le trafic ; les voitures de la
+      // départementale renvoyées au loin, le car de la ligne 12 qui approche retiré, hors de la vue, les deux voitures du
+      // château mises de côté, loin, le temps des trajets : elles partagent la route du château et la file du tour avec le van)
+      calme() {
+        const P = CL.tr.pos;
+        for (const w of CL.voitures()) if (Math.abs(w.x - P.x) < 70) w.x = w.sens > 0 ? 330 : -330;
+        for (const c of CL.quartier.cars) if (c.etat !== 'absent' && Math.hypot(c.x - P.x, c.z - P.z) < 70) c.absent();
+        for (const w of CL.village.voitures) if (!w.horsBanc) { w.horsBanc = w.update; w.update = () => false; w.x = w.z = 1e5; w.mesh.position.set(1e5, 0, 1e5); }
+      },
+    };
+  });
+  // les douze, leurs champs, leurs arrêts
+  {
+    const r = await ev(() => {
+      CL.jouer(); CL.step(60); CL.jeu.minutes = 15 * 60; CL.step(5); // (le mardi 8 décembre, 15 h : ouverts, hors de leur coup de feu)
+      const R = CL.restos, J = CL.jeu, res = J.reseau, log = [];
+      log.push([`douze prospects (${R.liste.map(r => r.id).join(', ')}), chacun sa place`, R.liste.length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x))]);
+      const champs = R.liste.filter(r => !(typeof r.F.horaire === 'string' && Array.isArray(r.F.livraison?.arrivee) && r.F.livraison.arrivee.every(l => l.qui && l.txt) && Array.isArray(r.F.livraison?.merci) && r.F.livraison.merci.every(l => l.qui && l.txt) && typeof r.F.revoir?.livree === 'string'));
+      log.push([`chez les douze : horaire, livraison (arrivée, merci), revoir.livree${champs.length ? ' ; il manque chez ' + champs.map(r => r.id).join(', ') : ''}`, !champs.length]);
+      const heures = R.liste.filter(r => !(r.F.horaire in { tenancier: 1, supermarche: 1, mairie: 1, tonnellerie: 1 }));
+      log.push(['les horaires : tenancier pour les huit restaurateurs, supermarche, mairie, tonnellerie, tenancier pour les quatre', !heures.length && ['supermarche', 'mairie', 'tonnellerie', 'tenancier'].join() === ['grandpanier', 'mairie', 'tonnellerie', 'voletsbleus'].map(id => R.get(id).F.horaire).join()]);
+      for (const r of R.liste) {
+        const a = TP.arret(r.id), q = a && res.projeter(a), d = a && Math.hypot(a.x - r.L.x, a.z - r.L.z), sur = q && Math.hypot(q.x - a.x, q.z - a.z);
+        log.push([`${r.id} : l'arrêt (${a ? a.x + ', ' + a.z : 'aucun'}) sur le réseau (à ${sur?.toFixed(2)} m), à ${d?.toFixed(1)} m de sa place ; sa porte`, !!a && sur < 1 && d >= 4 && d <= 12 && !!r.L.porte && Number.isFinite(r.L.porte.x)]);
+      }
+      return log;
+    });
+    for (const [msg, c] of r) ok(c, msg);
+  }
+  // leurs heures (outils.js : ouvertLe, d'après leur horaire ; le calendrier, JOURS)
+  {
+    const { ouvertLe } = await import(join(root, 'src', 'outils.js'));
+    const H = await ev(ids => Object.fromEntries(ids.map(id => [id, CL.restos.get(id).F.horaire])), NOUVEAUX);
+    const o = (id, m) => ouvertLe(m, H[id]);
+    const mardi = NOUVEAUX.map(id => o(id, 15 * 60)), samedi = NOUVEAUX.map(id => o(id, 4 * 1440 + 15 * 60));
+    ok(mardi.every(Boolean) && samedi.join() === 'true,false,false,true' && o('grandpanier', 5 * 1440 + 10 * 60) && !o('grandpanier', 5 * 1440 + 15 * 60) && !o('mairie', 17 * 1440 + 10 * 60) && !o('mairie', 18 * 60) && o('tonnellerie', 7 * 60 + 45) && !o('mairie', 7 * 60 + 45),
+      'leurs heures : le mardi à 15 h, tous ; le samedi, le supermarché et les chambres d\'hôtes, pas la mairie ni la tonnellerie ; le dimanche, le supermarché le matin seulement ; à Noël et à 18 h, la mairie fermée ; à 7 h 45, la tonnellerie ouverte, pas la mairie');
+  }
+  // chacun des quatre : à sa place, debout, dans aucun mur, « Présenter nos vins », le verre, noté ; une capture
+  for (const id of NOUVEAUX) {
+    const v = await ev(id => {
+      const R = CL.restos, r = R.get(id), J = CL.jeu, L = r.L;
+      J.minutes = 15 * 60; CL.step(2);
+      CL.teleporter(L.x + Math.sin(L.h) * 1.9, L.z + Math.cos(L.h) * 1.9, L.h + Math.PI); CL.step(120);
+      const p = r.p, place = p && Math.hypot(p.pos.x - L.x, p.pos.z - L.z);
+      const t = { x: L.x, z: L.z }; CL.col.resoudre(t, 0.3);
+      const mur = Math.hypot(t.x - L.x, t.z - L.z);
+      const etq = [...document.querySelectorAll('.etiquette.action')].find(e => !e.hidden && e.textContent.startsWith('Présenter nos vins'));
+      const avant = { cree: !!p, present: r.present && !!p && p.m.groupe.visible, place, debout: !!p && !p.assis && p.pos.y - J.joueur.pos.y < 0.5, mur, presentable: R.presentable === r, etiquette: !!etq };
+      // la capture : de trois quarts, devant lui, son lieu derrière
+      const dx = Math.sin(L.h), dz = Math.cos(L.h), cx = L.x + dx * 5.2 + dz * 2.2, cz = L.z + dz * 5.2 - dx * 2.2;
+      CL.photo(cx, (p ? p.pos.y : 0) + 2.1, cz, L.x - dx * 1.5, (p ? p.pos.y : 0) + 1.7, L.z - dz * 1.5); CL.step(2);
+      return avant;
+    }, id);
+    ok(v.cree && v.present && v.place < 0.3 && v.debout, `${id} : il est là, à sa place (à ${v.place?.toFixed(2)} m), debout`);
+    ok(v.mur < 0.01, `${id} : dans aucun mur ni aucune boîte (repoussé de ${v.mur.toFixed(3)} m)`);
+    ok(v.presentable && v.etiquette, `${id} : « Présenter nos vins », à pied, tout près`);
+    await capture('prospect-' + id);
+    const n = await ev(id => {
+      CL.photo();
+      const R = CL.restos, r = R.get(id);
+      CL.agir(); for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
+      CL.step(2); const servable = r.p.servable;
+      CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+      const banniere = document.querySelector('#ban-t')?.textContent || '';
+      for (let i = 0; i < 600 && CL.jeu.hud.parle; i++) CL.step(1);
+      CL.step(60 * 4); // (la bannière passée : la capture suivante sans elle)
+      return { servable, statut: r.statut, gout: r.gout, note: r.gout ? r.F.notes[r.gout] : '', banniere };
+    }, id);
+    ok(n.servable && n.statut === 'rencontre' && n.banniere === 'Prospect rencontré', `${id} : il demande à goûter, on lui sert un verre ; noté dans le bureau (${n.gout} : « ${n.note} » ; la bannière : « ${n.banniere} »)`);
+  }
+  {
+    const b = await ev(() => { const T = CL.jeu.tel; T.ouvrir('bureau'); const txt = document.querySelector('#app').textContent; T.fermer(); return ['Le Grand Panier', 'Mairie du bourg', 'Tonnellerie du Coteau', 'Les Volets Bleus'].filter(n => !txt.includes(n)); });
+    ok(!b.length, `les quatre dans le bureau${b.length ? ' ; il manque ' + b.join(', ') : ''}`);
+  }
+  // en van, en conduite assistée, l'aller et retour : du domaine à chacun des douze, et retour au domaine (sans poteau
+  // renversé, sans choc, arrêté à moins de 6,5 m de l'arrêt ; la circulation tenue à l'écart, TP.calme) ; une capture du van
+  // arrêté devant chacun des quatre
+  await ev(() => {
+    const v = CL.vehicule('van'), p = v.p.pos;
+    CL.teleporter(p.x + Math.cos(v.p.h) * 2.4, p.z - Math.sin(v.p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5);
+  });
+  for (const id of [...NOUVEAUX, 'mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee', 'tourelles', 'chatelet', 'poivriere']) {
+    const a = await ev(id => { CL.teleporter(-90, -22, 0); CL.step(10); TP.degager(); return TP.aller(TP.arret(id)); }, id);
+    ok(a.ok, `en van, en conduite assistée, du domaine jusqu'à ${id} (${a.t} s ; arrêté à ${a.d} m de l'arrêt, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`);
+    if (NOUVEAUX.includes(id)) {
+      await ev(id => { const L = CL.restos.get(id).L, x = CL.tr.pos.x, z = CL.tr.pos.z; CL.photo(x + (x - L.x) * 0.6 + 4, 9, z + (z - L.z) * 0.6 + 4, (x + L.x) / 2, 0.8, (z + L.z) / 2); CL.step(2); }, id);
+      await capture('arret-' + id);
+      await ev(() => CL.photo());
+    }
+    const b = await ev(() => { TP.degager(); return TP.aller({ x: -88, z: -38 }); });
+    // (au retour, le demi-tour en trois temps juste après l'arrêt frôle parfois un panneau ou une balise du bord, un coup
+    // sur deux ou trois selon la circulation : pilote.js, comme après La Treille dans la mission 1 ; un gag que les services
+    // techniques réparent, compté mais pas un échec ; un choc, si)
+    ok(b.sansChoc, `et de ${id}, retour au domaine (${b.t} s ; à ${b.d} m) ; aucun choc (${b.chocs})`);
   }
 }
 
