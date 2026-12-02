@@ -421,21 +421,27 @@ function jouerBal(k, t) {
 }
 
 /* ---------------------------------------------------------------- l'église Saint-Vincent (eglise.js)
-   La réverbération de la nef (une réponse de quatre secondes et demie, du bruit qui s'éteint, les aigus plus vite) où vont
-   les pas et l'orgue quand on est dedans ; branchée seulement là. L'orgue : l'organiste répète « Il est né le divin
-   Enfant », un noël traditionnel du domaine public (la mélodie : Rossat, Chansons populaires recueillies dans la Suisse
-   romande, 1917, tome 2, Wikisource ; en sol majeur, à 2/4), harmonisé simplement à quatre voix : le chant sur un jeu de
-   flûtes doublé à l'octave, deux voix d'accompagnement plus douces, la pédale à l'octave grave. Il joue le refrain, le
-   couplet, le refrain, s'arrête, reprend un passage plus lentement, se trompe et recommence. Dehors, tout près de l'église,
-   on l'entend à peine, étouffé par les murs. */
+   La réverbération de la nef (une réponse de cinq secondes et demie, du bruit qui s'éteint, les aigus plus vite : 4,6 s pour
+   perdre 60 dB, mesuré hors ligne par le banc eglise, egliseHorsLigne) où vont les pas et l'orgue quand on est dedans ;
+   branchée seulement là. Dans la nef, on entend surtout la nef : le son réverbéré plus fort que le son direct de l'orgue
+   (de 3 dB environ ; avant, le direct dominait de 11 dB et l'orgue sonnait comme dans un salon). L'orgue : l'organiste
+   répète « Il est né le divin Enfant », un noël traditionnel du domaine public (la mélodie : Rossat, Chansons populaires
+   recueillies dans la Suisse romande, 1917, tome 2, Wikisource ; en sol majeur, à 2/4 ; le banc eglise la compare note pour
+   note au code LilyPond de la page), harmonisé simplement à quatre voix : le chant sur un jeu de flûtes doublé à l'octave,
+   deux voix d'accompagnement plus douces, la pédale à l'octave grave. Il joue le refrain, le couplet, le refrain, s'arrête,
+   reprend un passage plus lentement, se trompe et recommence. Dehors, tout près de l'église, on l'entend à peine, étouffé
+   par les murs : le direct et la réverbération passent chacun par un filtre (420 et 450 Hz : la pédale passe, le chant à
+   peine). Rien de tout cela n'a été écouté : mesuré hors ligne (02/12/2026). */
 // le chant, en doubles croches : [note MIDI, durée] ; le refrain (avec sa levée), le couplet (avec la sienne)
 const REFRAIN = [[62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [72, 1], [71, 1], [69, 2], [67, 2], [69, 2], [69, 2], [62, 2], [67, 2],
   [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [69, 1], [71, 1], [74, 2], [74, 2], [67, 6], [null, 2]];
 const COUPLET = [[71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [71, 1], [72, 1], [74, 2], [72, 2], [71, 2], [69, 2], [67, 2], [62, 2], [71, 2], [71, 1], [71, 1],
   [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [74, 2], [74, 2], [74, 1], [74, 1], [72, 2], [71, 2], [69, 6], [null, 2]];
 // les accords, un par temps (quatre doubles croches) à partir du premier temps (après la levée) : la basse, trois voix
-const ACC_O = { G: [43, [55, 59, 62]], D: [38, [54, 57, 62]], D7: [38, [54, 57, 60]], C: [36, [55, 60, 64]], Am: [45, [57, 60, 64]], Bm: [47, [54, 59, 62]] };
-const HAR_R = ['G', 'G', 'G', 'D7', 'G', 'C', 'D', 'G', 'G', 'G', 'G', 'D7', 'G', 'D', 'G', 'G'];
+// (au deuxième temps des mesures 2 et 6, sous « jou-ez » sol-la, un ré suspendu, ré sol la : le D7 qui y était faisait
+// sonner le fa dièse de l'accompagnement une neuvième mineure sous le sol du chant ; le banc eglise compte ces heurts)
+const ACC_O = { G: [43, [55, 59, 62]], D: [38, [54, 57, 62]], Dsus: [38, [55, 57, 62]], D7: [38, [54, 57, 60]], C: [36, [55, 60, 64]], Am: [45, [57, 60, 64]], Bm: [47, [54, 59, 62]] };
+const HAR_R = ['G', 'G', 'G', 'Dsus', 'G', 'C', 'D', 'G', 'G', 'G', 'G', 'Dsus', 'G', 'D', 'G', 'G'];
 const HAR_V = ['G', 'G', 'G', 'G', 'G', 'D', 'G', 'G', 'Bm', 'G', 'G', 'G', 'D', 'Am', 'D', 'D'];
 // les notes d'un morceau, en doubles croches : { t, n, d, v (0 le chant, 1 l'accompagnement, 2 la pédale) }, mesures a à b
 function morceau(mel, har, a = 0, b = 99) {
@@ -454,20 +460,31 @@ const SEG_R = morceau(REFRAIN, HAR_R), SEG_V = morceau(COUPLET, HAR_V), SEG_R2 =
 // la répétition : [morceau, secondes par double croche], ou une pause (secondes)
 const REPETITION = [[SEG_R, 0.16], [SEG_V, 0.16], [SEG_R, 0.16], 7, [SEG_R2, 0.2], 3, [SEG_R2, 0.17], 9, [SEG_VX, 0.15], 2.2, [SEG_V, 0.16], [SEG_R, 0.16], 14];
 let EG = null;
-function creerEglise() {
-  const n = Math.floor(ctx.sampleRate * 4.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+// les réglages, dedans et dehors (son.eglise, egliseHorsLigne) : le direct de l'orgue, son envoi dans la nef, le retour de la
+// nef, l'envoi des pas (les pas : envoi x retour, comme avant)
+const NEF = { direct: 0.6, envoi: 1.15, retour: 0.9, pas: 0.33, dehorsDirect: 0.26, dehorsRetour: 0.14 };
+function reglerEglise(dedans, on, k, t = -1) {
+  const v = (p, x, tc) => { if (t < 0) p.value = x; else p.setTargetAtTime(x, t, tc); };
+  v(EG.envoi.gain, dedans ? NEF.pas : 0, 0.3);
+  v(EG.og.gain, on ? (dedans ? 1 : NEF.dehorsDirect * k) : 0, 0.4);
+  v(EG.lp.frequency, dedans ? 7000 : 420, 0.3);
+  v(EG.retour.gain, dedans ? NEF.retour : NEF.dehorsRetour * k, 0.3);
+  v(EG.lr.frequency, dedans ? 12000 : 450, 0.3);
+}
+function creerEglise() { EG = grapheEglise(); setInterval(planifierOrgue, 70); }
+function grapheEglise() {
+  const n = Math.floor(ctx.sampleRate * 5.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
     let lp = 0;
-    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, a = t < 0.025 ? 0 : Math.exp(-t * 1.55) * (1 - Math.exp(-(t - 0.025) * 80)); lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * Math.exp(-t * 0.8)); d[i] = lp * a * 0.9; }
+    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, a = t < 0.025 ? 0 : Math.exp(-t * 1.27) * (1 - Math.exp(-(t - 0.025) * 80)); lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * Math.exp(-t * 0.8)); d[i] = lp * a * 0.9; }
   }
   const conv = ctx.createConvolver(); conv.buffer = ir;
-  const retour = gain(0.55), envoi = gain(0), og = gain(0), lp = filtre('lowpass', 7000), oe = gain(0.7);
-  conv.connect(retour);
+  const retour = gain(NEF.retour), envoi = gain(0), og = gain(0), od = gain(NEF.direct), lp = filtre('lowpass', 7000), oe = gain(NEF.envoi), lr = filtre('lowpass', 12000);
+  conv.connect(retour); retour.connect(lr);
   sfx.connect(envoi); envoi.connect(conv);
-  og.connect(lp); lp.connect(maitre); og.connect(oe); oe.connect(conv);
-  EG = { conv, retour, envoi, og, lp, brancher: branchement(retour, maitre), seg: 0, pas: 0, prochaine: 0, joue: false };
-  setInterval(planifierOrgue, 70);
+  og.connect(od); od.connect(lp); lp.connect(maitre); og.connect(oe); oe.connect(conv);
+  return { conv, retour, envoi, og, oe, lp, lr, brancher: branchement(lr, maitre), seg: 0, pas: 0, prochaine: 0, joue: false };
 }
 // une note de l'orgue : des sinus aux octaves (8', 4', 2') et une quinte douce, l'attaque un peu lente et son petit souffle
 function noteOrgue(n, t, dur, v) {
@@ -490,6 +507,39 @@ function planifierOrgue() {
     for (const e of M.ev) if (e.t === EG.pas) noteOrgue(e.n, EG.prochaine, e.d * dt * 0.97, e.v);
     EG.prochaine += dt; EG.pas++;
   }
+}
+// (essais) L'orgue rendu hors ligne, sans rien écouter (OfflineAudioContext) : la répétition entière, ou une impulsion, par le
+// même chemin que dans le jeu (dedans : le son direct et la réverbération de la nef ; dehors, tout près : étouffé ; les gains
+// que son.eglise pose une fois établis) ; direct, reverb : garder l'un ou l'autre ; voix : celles qui jouent (0 le chant,
+// 1 l'accompagnement, 2 la pédale). Le contexte du jeu est mis de côté le temps de programmer les notes (rien n'y est
+// programmé). Rend { buf, notes, tFin } : le banc eglise mesure la crête, le niveau, la traîne, le continu, l'équilibre du
+// direct et du réverbéré, les hauteurs jouées.
+async function egliseHorsLigne(o = {}) {
+  const { dedans = true, k = 1, direct = true, reverb = true, impulsion = false, voix = [0, 1, 2], sr = 44100, jusqua = 1e9 } = o;
+  let tFin = 0.05;
+  for (const S of REPETITION) tFin += typeof S === 'number' ? S : S[0].n * S[1];
+  tFin = Math.min(tFin, jusqua);
+  const oc = new OfflineAudioContext(2, Math.ceil((o.duree ?? (impulsion ? 6 : tFin + 5)) * sr), sr), notes = [];
+  const avant = { ctx, maitre, sfx, EG, bruitBuf };
+  try {
+    ctx = oc;
+    bruitBuf = oc.createBuffer(1, sr * 2, sr); { const d = bruitBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    maitre = gain(0.85); maitre.connect(oc.destination); sfx = gain(0.75); sfx.connect(maitre);
+    EG = grapheEglise();
+    reglerEglise(dedans, true, k);
+    if (reverb) EG.lr.connect(maitre); else EG.oe.disconnect();
+    if (!direct) EG.lp.disconnect();
+    if (impulsion) { const b = oc.createBuffer(1, 1, sr), s = oc.createBufferSource(); b.getChannelData(0)[0] = 1; s.buffer = b; s.connect(EG.og); s.start(0.05); }
+    else {
+      let t = 0.05;
+      for (const S of REPETITION) {
+        if (typeof S === 'number') { t += S; continue; }
+        const [M, dt] = S;
+        for (let pas = 0; pas < M.n; pas++, t += dt) for (const e of M.ev) if (e.t === pas && voix.includes(e.v) && t < tFin) { noteOrgue(e.n, t, e.d * dt * 0.97, e.v); notes.push({ t, n: e.n, d: e.d * dt * 0.97, v: e.v, pas: e.t }); }
+      }
+    }
+  } finally { ({ ctx, maitre, sfx, EG, bruitBuf } = avant); }
+  return { buf: await oc.startRendering(), notes, tFin, refrain: REFRAIN, couplet: COUPLET, harmonie: { R: HAR_R, V: HAR_V, accords: ACC_O } };
 }
 
 /* ---------------------------------------------------------------- l'objet son */
@@ -990,12 +1040,18 @@ export const son = {
     if (!EG) { if (!dedans && !(orgue && k > 0.01)) return; creerEglise(); }
     const t = ctx.currentTime, on = orgue && k > 0.01;
     EG.brancher(dedans || on);
-    EG.envoi.gain.setTargetAtTime(dedans ? 0.55 : 0, t, 0.3);
-    EG.og.gain.setTargetAtTime(on ? (dedans ? 1 : 0.22 * k) : 0, t, 0.4);
-    EG.lp.frequency.setTargetAtTime(dedans ? 7000 : 650, t, 0.3);
-    EG.retour.gain.setTargetAtTime(dedans ? 0.55 : 0.12 * k, t, 0.3);
+    reglerEglise(dedans, on, k, t);
     if (on && !EG.joue) { EG.joue = true; EG.seg = 0; EG.pas = 0; EG.prochaine = 0; }
     else if (!on && EG.joue && EG.og.gain.value < 0.005) EG.joue = false;
+  },
+  // (essais, l'église) l'orgue rendu hors ligne (egliseHorsLigne) ; la crête et le niveau de tout ce qui sort, sur ms (dB)
+  egliseEssais: {
+    horsLigne: egliseHorsLigne,
+    crete(ms = 2000) {
+      if (!ctx) return Promise.resolve(null);
+      const a = ctx.createAnalyser(), d = new Float32Array(2048); a.fftSize = 2048; maitre.connect(a);
+      return new Promise(ok => { let s = 0, n = 0, c = 0; const iv = setInterval(() => { a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; n++; if (Math.abs(v) > c) c = Math.abs(v); } }, 40); setTimeout(() => { clearInterval(iv); maitre.disconnect(a); ok({ rms: 10 * Math.log10(s / n + 1e-12), crete: 20 * Math.log10(c + 1e-12), etat: ctx.state }); }, ms); });
+    },
   },
   jouer(nom) {
     if (!ctx || !actif) return;

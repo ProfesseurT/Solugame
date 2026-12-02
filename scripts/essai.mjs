@@ -138,7 +138,13 @@
 //             fermée la nuit ; entrer (l'extérieur retiré), l'organiste et l'orgue, la sacristine, ceux qui viennent dans la
 //             journée, la nef au clavier, « Allumer un cierge », « S'asseoir », « Se lever », la fermeture de 18 h 30,
 //             ressortir (tout revient) ; le coût dedans et dehors ; captures du dedans (la nef, le chœur, l'orgue, les voûtes,
-//             les vitraux, la crèche, la Vierge, la croisée)
+//             les vitraux, la crèche, la Vierge, la croisée) ; depuis le 02/12/2026 (retours 46) : les allées (un chemin de la
+//             porte à chaque place et à chaque banc, sans frôler un meuble), sept qui arrivent ensemble (personne dans
+//             personne ni dans un meuble, le joueur planté dans l'allée contourné ou attendu, il ne les traverse pas), tout le
+//             monde qui repart ; l'orgue rendu hors ligne (crête, niveau, continu, NaN, la nef et le direct, la traîne,
+//             étouffé dehors, la mélodie de l'air de Rossat note pour note, ses hauteurs, les heurts de l'harmonie) et en temps
+//             réel (la nef, la porte, le tracteur) ; captures de près (un vitrail à 4 m et à 2 m, de biais, la rose, le pied
+//             des bancs et des piliers, l'autel, un fidèle qui contourne le joueur)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -2569,6 +2575,177 @@ if (scenario === 'eglise') {
     function ZC_(L) { return L.zc; }
   }).catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r) ok(c, msg);
+  // Ceux qui y viennent ne traversent rien ni personne (retours 46) : les allées (une grille d'après les collisions du jeu),
+  // un chemin de la porte à chaque place et à chaque banc qui ne touche ni banc, ni pilier, ni meuble ; six qui arrivent
+  // ensemble par la porte (quatre fidèles vers des bancs, la Vierge, les lumignons ; la grand-mère et son petit-fils vers la
+  // crèche ; la sacristine qui va et vient) : jamais l'un dans l'autre, jamais dans un meuble ; le joueur planté dans l'allée
+  // centrale : on l'attend ou on le contourne, jamais à moins de 0,5 m ; on ne le traverse pas, il ne les traverse pas.
+  const r3 = await ev(() => {
+    const J = CL.jeu, E = CL.eglise, A = E.allees, log = [], jour = Math.floor(J.minutes / 1440), ZC = J.lieux.eglise.zc;
+    J.minutes = jour * 1440 + 11 * 60 + 20; CL.teleporter(122, ZC, Math.PI / 2); CL.step(20);
+    const meubles = CL.col.boites.filter(b => !b.fantome && b.x0 > 117.5 && b.x1 < 175 && b.z0 > ZC - 17 && b.z1 < ZC + 17);
+    const dansMeuble = (x, z, m) => meubles.some(b => { if (b.o) { const o = b.o, dx = x - o.cx, dz = z - o.cz; return Math.abs(dx * o.co - dz * o.si) < o.hw + m && Math.abs(dx * o.si + dz * o.co) < o.hd + m; } return x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m; });
+    let libres = 0; for (const v of A.b) if (!v) libres++;
+    log.push([`les allées : ${A.nx} x ${A.nz} cases de 20 cm, ${libres} libres, prêtes en entrant`, A.pret && libres > 5000]);
+    // un chemin de la porte à chaque place, à l'entrée de chaque rang de bancs, et de la sacristie à l'autel
+    const P0 = [J.lieux.eglise.dedans.x, J.lieux.eglise.dedans.z - 0.38], buts = [];
+    for (const k of ['cierge', 'vierge', 'joseph', 'creche', 'crecheM', 'crecheE', 'autel', 'sac']) for (const q of E.constructor.PLACES[k]) buts.push([k, q[0], q[1]]);
+    for (const b of J.lieux.eglise.bancs) if (b.bout && !b.stalle) buts.push(['banc', b.x + 0.5, ZC + Math.sign(b.z - ZC) * 0.5]);
+    let sans = [], touche = [], long = 0;
+    for (const [k, x, z] of buts) {
+      const ch = A.chemin(P0[0], P0[1], x, z);
+      if (!ch) { sans.push(k); continue; }
+      let px = P0[0], pz = P0[1];
+      for (let i = 0; i < ch.length - 1; i++) { const [qx, qz] = ch[i]; for (let s = 0; s <= 20; s++) { const x2 = px + (qx - px) * s / 20, z2 = pz + (qz - pz) * s / 20; if (dansMeuble(x2, z2, 0.2)) { touche.push(k); s = 99; i = 1e9; } } px = qx; pz = qz; long++; }
+    }
+    log.push([`un chemin de la porte vers ${buts.length} places et rangs de bancs (${sans.length} sans chemin${sans.length ? ' : ' + [...new Set(sans)].join(', ') : ''}), aucun ne frôle un meuble à moins de 20 cm (${touche.length}${touche.length ? ' : ' + [...new Set(touche)].join(', ') : ''})`, !sans.length && !touche.length]);
+    // six qui arrivent ensemble, le joueur planté dans l'allée centrale, en x = 137
+    // (f1 a son banc au-delà du joueur : il doit passer à côté de lui dans l'allée centrale)
+    const BN = J.lieux.eglise.bancs.filter(b => !b.stalle), loin = BN.findIndex(b => b.bout && b.s > 0 && Math.abs(b.rang - 145.75) < 0.2);
+    const plan = { f1: { quoi: 'banc', banc: loin }, f2: { quoi: 'banc', banc: 11 }, f3: { quoi: 'vierge' }, f4: { quoi: 'cierge' }, mamie: { quoi: 'creche' }, enfant: { quoi: 'creche', enfant: true }, sacristine: { quoi: 'sacristine' } };
+    const vraiVoulu = E.voulu; E.voulu = g => plan[g.id] || null;
+    for (const g of E.gens) if (g.id !== 'organiste') E.cacher(g), g.cle = undefined;
+    CL.teleporter(138.5, ZC + 0.1, -Math.PI / 2); CL.step(2);
+    let dPP = 9, dPJ = 9, dansM = 0, img = 0, vus = 0;
+    const qui = new Set();
+    for (let k = 0; k < 60 * 85; k++) {
+      if (k % 30 === 0) E.horaires();
+      CL.step(1); img++;
+      if (k === 60 * 25) CL.teleporter(138.5, ZC - 0.62, -Math.PI / 2); // (puis il se range un peu)
+      const L = E.gens.filter(g => g.mode !== 'cache' && g.id !== 'organiste'), j = CL.joueur.pos;
+      for (const g of L) {
+        qui.add(g.id);
+        if (g.p.assis) continue;
+        const entree = g.mode === 'marche' && (g.k < g.n0 || g.k >= g.n1);
+        if (!entree && g.mode === 'marche' && dansMeuble(g.p.pos.x, g.p.pos.z, 0.05)) dansM++;
+        dPJ = Math.min(dPJ, Math.hypot(g.p.pos.x - j.x, g.p.pos.z - j.z));
+        for (const h of L) if (h !== g && !h.p.assis) dPP = Math.min(dPP, Math.hypot(g.p.pos.x - h.p.pos.x, g.p.pos.z - h.p.pos.z));
+      }
+      if (L.length >= 7) vus++;
+    }
+    const et = E.etats().filter(g => g.id !== 'organiste'), fin = et.map(g => `${g.id} ${g.mode}`).join(', ');
+    log.push([`sept arrivés par la porte en 85 s (${[...qui].join(', ')}) : ${fin}`, qui.size === 7 && et.filter(g => ['prie', 'genou', 'regarde', 'cierge', 'travail', 'marche'].includes(g.mode)).length === 7 && et.filter(g => g.mode === 'prie').length === 2]);
+    log.push([`personne dans personne (au plus près ${dPP.toFixed(2)} m entre deux qui sont debout), personne dans un meuble en marchant (${dansM} images)`, dPP > 0.45 && dansM === 0]);
+    const att = et.reduce((n, g) => n + g.contourne + g.attendJ, 0);
+    log.push([`le joueur planté dans l'allée : contourné ou attendu (${att} fois), jamais à moins de 0,5 m (au plus près ${dPJ.toFixed(2)} m)`, dPJ > 0.5 && att > 0]);
+    // le joueur marche droit sur la grand-mère devant la crèche : il s'arrête contre elle
+    const mm = E.gens.find(g => g.id === 'mamie');
+    if (mm.mode === 'regarde') {
+      CL.teleporter(mm.p.pos.x, mm.p.pos.z - 2.2, 0); CL.ctrl.ky = -1; CL.step(150); CL.ctrl.ky = 0; CL.step(5);
+      const d = Math.hypot(CL.joueur.pos.x - mm.p.pos.x, CL.joueur.pos.z - mm.p.pos.z);
+      log.push([`le joueur qui marche droit sur la grand-mère s'arrête contre elle (à ${d.toFixed(2)} m ; il était à 2,2 m)`, d > 0.5 && d < 1.0]);
+    } else log.push([`la grand-mère devant la crèche (${mm.mode})`, false]);
+    // tout le monde repart : ils se lèvent, sortent du rang, repartent par la porte
+    E.voulu = () => null; let partis = false;
+    CL.teleporter(150, ZC + 7, 0);
+    for (let k = 0; k < 60 * 110 && !partis; k++) { if (k % 30 === 0) E.horaires(); CL.step(1); partis = E.gens.every(g => g.mode === 'cache' || g.id === 'organiste'); }
+    log.push([`tout le monde repart par la porte (${E.etats().filter(g => g.mode !== 'cache').map(g => g.id + ' ' + g.mode).join(', ') || 'personne'})`, partis]);
+    E.voulu = vraiVoulu; for (const g of E.gens) g.cle = undefined; E.horaires(true);
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r3) ok(c, msg);
+  // (une capture : un fidèle qui contourne le joueur planté dans l'allée centrale, pour gagner son banc)
+  const vu3 = await ev(() => {
+    const J = CL.jeu, E = CL.eglise, ZC = J.lieux.eglise.zc, BN = J.lieux.eglise.bancs.filter(b => !b.stalle), loin = BN.findIndex(b => b.bout && b.s > 0 && Math.abs(b.rang - 145.75) < 0.2);
+    window.__voulu = E.voulu; E.voulu = g => g.id === 'f1' ? { quoi: 'banc', banc: loin } : null;
+    for (const g of E.gens) if (g.id !== 'organiste') E.cacher(g), g.cle = undefined;
+    CL.teleporter(133.5, ZC + 0.42, -Math.PI / 2); CL.step(2);
+    const f = E.gens.find(g => g.id === 'f1');
+    let d = 9;
+    for (let k = 0; k < 60 * 45; k++) { if (k % 30 === 0) E.horaires(); CL.step(1); d = Math.hypot(f.p.pos.x - CL.joueur.pos.x, f.p.pos.z - CL.joueur.pos.z); if (f.mode === 'marche' && f.contourne && d < 1.15 && f.p.pos.x > CL.joueur.pos.x - 0.6) break; }
+    CL.photo(130.2, 3.0, -48.9, 134.2, 0.9, -52);
+    return `${f.mode}, à ${d.toFixed(2)} m du joueur, ${f.contourne || 0} détour(s)`;
+  });
+  await capture('contourne-joueur');
+  console.log('capture : un fidèle qui contourne le joueur (' + vu3 + ')');
+  await ev(() => { const E = CL.eglise; E.voulu = window.__voulu; for (const g of E.gens) g.cle = undefined; CL.photo(); E.horaires(true); });
+  // L'orgue et la réverbération (retours 46 : jamais écoutés ; ici mesurés, pas écoutés). Rendus hors ligne (OfflineAudioContext,
+  // par le même chemin que dans le jeu : audio.js, egliseHorsLigne) : les 45 premières secondes de la répétition, dedans
+  // (tout, le direct seul, la nef seule), dehors devant la porte, une impulsion (la traîne), le chant seul (ses hauteurs) ; la
+  // mélodie comparée à l'air (Rossat, 1917, Wikisource : le code LilyPond de la page), les heurts de l'harmonie sur les temps ;
+  // puis en temps réel, ce qui sort du jeu : dans la nef quand l'organiste joue, devant la porte, au volant du tracteur.
+  const r5 = await ev(async () => {
+    const H = CL.son.egliseEssais, log = [], dB = v => 20 * Math.log10(v + 1e-12), f1 = v => +v.toFixed(1);
+    const st = (buf, t1) => {
+      const sr = buf.sampleRate, b = Math.min(buf.length, Math.floor(t1 * sr)), L = buf.getChannelData(0), R = buf.getChannelData(1), W = Math.floor(0.4 * sr), w = [];
+      // (aigus : la part de l'énergie au-dessus de 1,2 kHz, trois passe-haut du premier ordre à la suite, 18 dB par octave)
+      let c = 0, s = 0, nan = 0, m0 = 0, m1 = 0, n = 0, eh = 0, el = 0;
+      const ah = 1 / (1 + 2 * Math.PI * 1200 / sr), hp = [0, 0, 0], xp = [0, 0, 0];
+      for (let i = 0; i < b; i++) {
+        const l = L[i], r = R[i]; if (!Number.isFinite(l) || !Number.isFinite(r)) { nan++; continue; } c = Math.max(c, Math.abs(l), Math.abs(r)); s += l * l + r * r; m0 += l; m1 += r; n++;
+        let x = l; for (let q = 0; q < 3; q++) { hp[q] = ah * (hp[q] + x - xp[q]); xp[q] = x; x = hp[q]; } eh += x * x; el += l * l;
+      }
+      for (let i = 0; i + W < b; i += W) { let e = 0; for (let j = i; j < i + W; j++) e += L[j] * L[j] + R[j] * R[j]; w.push(10 * Math.log10(e / (2 * W) + 1e-12)); }
+      const ws = w.filter(v => v > -60).sort((p, q) => p - q);
+      return { crete: f1(dB(c)), rms: f1(10 * Math.log10(s / (2 * n) + 1e-12)), med: f1(ws[Math.floor(ws.length / 2)]), p95: f1(ws[Math.floor(ws.length * 0.95)]), dcL: m0 / n, dcR: m1 / n, nan, aigus: f1(10 * Math.log10(eh / (el + 1e-20) + 1e-12)) };
+    };
+    const T = 45, t0 = performance.now();
+    const [tout, dir, rev, dehors, imp, chant] = await Promise.all([
+      H.horsLigne({ jusqua: T }), H.horsLigne({ jusqua: T, reverb: false }), H.horsLigne({ jusqua: T, direct: false }), H.horsLigne({ jusqua: T, dedans: false, k: 1 }),
+      H.horsLigne({ impulsion: true, direct: false }), H.horsLigne({ jusqua: 23, voix: [0], reverb: false })]);
+    const s = st(tout.buf, T), d = st(dir.buf, T), r = st(rev.buf, T), x = st(dehors.buf, T);
+    log.push([`hors ligne (${((performance.now() - t0) / 1000).toFixed(0)} s de calcul), dedans, 45 s et ${tout.notes.length} notes : crête ${s.crete} dBFS, niveau ${s.rms} dBFS (par 0,4 s : médiane ${s.med}, 95 % ${s.p95}), continu ${s.dcL.toExponential(0)} et ${s.dcR.toExponential(0)}, ${s.nan} NaN`, s.crete < -4 && s.nan === 0 && Math.abs(s.dcL) < 1e-3 && Math.abs(s.dcR) < 1e-3]);
+    log.push([`dans la nef, le son réverbéré ${r.rms} dB, le direct de l'orgue ${d.rms} dB : la nef ${f1(r.rms - d.rms)} dB au-dessus`, r.rms - d.rms > 1 && r.rms - d.rms < 7]);
+    {
+      const b = imp.buf, sr = b.sampleRate, L = b.getChannelData(0), R = b.getChannelData(1), e = new Float64Array(b.length);
+      for (let i = 0; i < b.length; i++) e[i] = L[i] * L[i] + R[i] * R[i];
+      for (let i = b.length - 2; i >= 0; i--) e[i] += e[i + 1];
+      const a = db => { for (let i = 0; i < b.length; i++) if (10 * Math.log10(e[i] / e[0] + 1e-30) < db) return i / sr - 0.05; return 99; };
+      const T20 = 3 * (a(-25) - a(-5)), T30 = 2 * (a(-35) - a(-5)), t60 = a(-60);
+      log.push([`la traîne de la nef : T20 ${T20.toFixed(2)} s, T30 ${T30.toFixed(2)} s (4,6 s voulues), l'énergie à -60 dB au bout de ${t60.toFixed(2)} s`, Math.abs(T30 - 4.6) < 0.4 && t60 > 4.0]);
+    }
+    log.push([`dehors devant la porte : ${f1(x.rms - s.rms)} dB, plus sourd (au-dessus de 1,2 kHz : ${x.aigus} dB de son énergie, contre ${s.aigus} dB dedans), crête ${x.crete} dBFS`, x.rms - s.rms < -10 && x.aigus < s.aigus - 8]);
+    // la mélodie : l'air de Rossat (Wikisource, le code LilyPond : sol majeur, 2/4), note pour note et durée pour durée
+    const AIR_R = [[62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [72, 1], [71, 1], [69, 2], [67, 2], [69, 2], [69, 2], [62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [69, 1], [71, 1], [74, 2], [74, 2], [67, 4]];
+    const AIR_V = [[71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [71, 1], [72, 1], [74, 2], [72, 2], [71, 2], [69, 2], [67, 2], [62, 2], [71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [74, 2], [74, 2], [74, 1], [74, 1], [72, 2], [71, 2], [69, 4]];
+    const pareil = (jeu, air) => { const j = jeu.filter(q => q[0] !== null); return j.length === air.length && j.every((q, i) => q[0] === air[i][0] && (i === air.length - 1 ? q[1] >= air[i][1] : q[1] === air[i][1])); };
+    const nomN = n => ['do', 'do#', 'ré', 'ré#', 'mi', 'fa', 'fa#', 'sol', 'sol#', 'la', 'la#', 'si'][n % 12];
+    log.push([`la mélodie jouée est l'air de « Il est né le divin Enfant » (Rossat, 1917) : le refrain (${AIR_R.length} notes, ${AIR_R.slice(0, 8).map(q => nomN(q[0])).join(' ')}...) et le couplet (${AIR_V.length} notes), hauteurs et durées (la dernière tenue sur le point d'orgue)`, pareil(tout.refrain, AIR_R) && pareil(tout.couplet, AIR_V)]);
+    // les hauteurs entendues : le chant seul, sans la nef, une fréquence par note (autocorrélation), le premier refrain
+    {
+      const b = chant.buf, sr = b.sampleRate, L = b.getChannelData(0);
+      let ok = 0, n = 0, pire = 0;
+      for (const q of chant.notes) {
+        const i0 = Math.floor((q.t + 0.12) * sr), i1 = Math.floor((q.t + q.d - 0.005) * sr);
+        if (i1 - i0 < 800) continue;
+        const l0 = Math.floor(sr / 700), l1 = Math.ceil(sr / 230), r = [];
+        let m = 0;
+        for (let l = l0; l <= l1; l++) { let a = 0, e1 = 0, e2 = 0; for (let i = i0; i + l < i1; i++) { a += L[i] * L[i + l]; e1 += L[i] * L[i]; e2 += L[i + l] * L[i + l]; } r[l] = a / Math.sqrt(e1 * e2 + 1e-20); m = Math.max(m, r[l]); }
+        let lb = l0; for (let l = l0 + 1; l < l1; l++) if (r[l] > 0.9 * m && r[l] >= r[l - 1] && r[l] >= r[l + 1]) { lb = l; break; }
+        const y0 = r[lb - 1] ?? r[lb], y2 = r[lb + 1] ?? r[lb], dl = (y0 - y2) / (2 * (y0 - 2 * r[lb] + y2) || 1), f = sr / (lb + dl), cents = 1200 * Math.log2(f / (440 * Math.pow(2, (q.n - 69) / 12)));
+        n++; if (Math.abs(cents) < 40) ok++; pire = Math.max(pire, Math.abs(cents));
+      }
+      log.push([`les hauteurs entendues (le chant seul, ${n} notes du premier refrain, autocorrélation) : ${ok} justes à moins de 40 cents (au pire ${pire.toFixed(0)} cents)`, n >= 30 && ok === n]);
+    }
+    // l'harmonie : sur chaque temps, une note du chant à un demi-ton (seconde mineure, neuvième mineure, septième majeure) d'une
+    // voix de l'accompagnement ou de la pédale
+    {
+      const { R, V, accords } = tout.harmonie, heurts = [];
+      for (const [mel, har, nom] of [[tout.refrain, R, 'refrain'], [tout.couplet, V, 'couplet']]) {
+        let t = -4;
+        for (const [n, du] of mel) { if (n !== null && t >= 0 && t % 4 === 0) { const [ba, ch] = accords[har[t / 4]]; for (const v of [ba, ...ch]) if ([1, 11].includes(((n - v) % 12 + 12) % 12)) heurts.push(`${nom} mesure ${Math.floor(t / 8) + 1} : ${nomN(n)} sur ${har[t / 4]}`); } t += du; }
+      }
+      log.push([`l'harmonie, sur les temps : ${heurts.length} heurt d'un demi-ton entre le chant et l'accompagnement${heurts.length ? ' (' + heurts.join(', ') + ')' : ''}`, heurts.length === 0]);
+    }
+    // en temps réel : ce qui sort du jeu (la crête et le niveau de tout le son, sur 4 à 5 s)
+    const J = CL.jeu, E = CL.eglise, Lg = J.lieux.eglise, jour = Math.floor(J.minutes / 1440), pause = ms => new Promise(q => setTimeout(q, ms));
+    J.minutes = jour * 1440 + 10 * 60 + 40; E.horaires(true); CL.teleporter(140, Lg.zc, Math.PI / 2); CL.step(20);
+    await pause(2500);
+    const nef = await H.crete(5000);
+    CL.teleporter(Lg.dedans.x + 0.3, Lg.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(30);
+    CL.teleporter(Lg.dehors.x - 2.5, Lg.dehors.z, -Math.PI / 2); CL.step(10);
+    await pause(1500);
+    const porte = await H.crete(4000);
+    CL.teleporter(-60, -50, 0); CL.step(10); CL.remonter('tracteur'); CL.step(30); CL.ctrl.ky = -1;
+    await pause(2500);
+    const tracteur = await H.crete(4000);
+    CL.ctrl.ky = 0; CL.step(30);
+    log.push([`en temps réel (${nef && nef.etat}) : dans la nef, l'orgue (${E.orgue ? 'il joue' : 'il ne joue pas'}) crête ${f1(nef.crete)} dBFS, niveau ${f1(nef.rms)} dB ; au volant du tracteur qui roule, la radio : crête ${f1(tracteur.crete)}, niveau ${f1(tracteur.rms)} ; devant la porte, dehors : niveau ${f1(porte.rms)} dB`, nef.crete < -4 && Math.abs(nef.rms - tracteur.rms) < 5 && porte.rms < nef.rms - 12]);
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r5) ok(c, msg);
+  // (de retour dans l'église pour les captures)
+  await ev(() => { const J = CL.jeu, L = J.lieux.eglise; if (J.auVolant) { CL.step(90); CL.agir(); CL.finirGeste(2400); CL.step(10); } J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60 + 50; CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(30); });
   // les captures du dedans : la nef, le chœur, l'orgue et la rose, les vitraux, la crèche, la Vierge et les lumignons, les voûtes
   const dedans = async (nom, cam) => { await ev(cam => { CL.photo(...cam); CL.step(3); }, cam); await capture(nom); };
   await ev(() => { CL.photo(); CL.teleporter(129.5, -52, Math.PI / 2); CL.step(40); });
@@ -2583,6 +2760,16 @@ if (scenario === 'eglise') {
   await dedans('creche', [156.5, 2.2, -45.5, 156.5, 1.8, -38]);
   await dedans('vierge', [162, 2.0, -58, 169, 1.7, -59.5]);
   await dedans('croisee', [148, 3.5, -48, 158, 6, -60]);
+  // de près (02/12/2026, retours 46) : un vitrail du bas-côté à 4 m puis à moins de 2 m (les plombs nets, le grain du
+  // verre), le même de biais et de loin (rien qui scintille), la rose de la façade depuis la nef ; les ombres douces (le
+  // pied des bancs et des piliers, l'autel)
+  await dedans('vitrail-pres', [137.6, 3.4, -45.4, 139, 5.9, -42.7]);
+  await dedans('vitrail-tres-pres', [138.5, 4.8, -44.4, 139, 5.6, -42.7]);
+  await dedans('vitraux-biais', [124, 2.0, -44.2, 150, 6.5, -42.7]);
+  await dedans('rose-ouest', [127.4, 13.2, -50.6, 117.5, 16.6, -52]);
+  await dedans('bancs-piliers', [133.2, 1.5, -44.6, 138.5, 0.45, -50.5]);
+  await dedans('pied-pilier', [133.9, 1.35, -44.4, 136.4, 0.55, -46.7]);
+  await dedans('autel', [163.2, 2.3, -51.0, 168.6, 1.2, -52]);
   await ev(() => CL.photo());
   // le coût dedans, puis ressortir (tout revient) ; la fermeture : dedans à 18 h 29, la sacristine raccompagne
   const r2 = await ev(() => {
