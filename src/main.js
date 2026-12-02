@@ -418,7 +418,11 @@ function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
   return g;
 }
 for (const [x, z, r, c, y = 0] of [...L.garees, ...L.chateau.garees]) voitureGaree(x, z, r, c, y);
-sourceGarees({
+// (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
+// figées du quartier, les camions et la Vrille, plus bas)
+const GAREES0 = GAREES.slice();
+GAREES0.forEach((g, i) => { g.id = 'g' + i; });
+const SRC_GAREES = sourceGarees({
   liste: () => GAREES,
   prise(g) {
     GAREES.splice(GAREES.indexOf(g), 1); col.retirer(g.boite);
@@ -438,7 +442,8 @@ function effacerDuDecor(P) {
   if (at && P.contact) { const [a0, a1] = P.contact, s = at.itemSize; for (let i = a0; i < a1; i++) at.array[i * s + 3] = 0; at.addUpdateRange(a0 * s, (a1 - a0) * s); at.needsUpdate = true; }
 }
 // les voitures garées du quartier des Varennes, figées dans le décor (quartier.js : le parking du supermarché, la rue)
-sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
+L.quartier.garees.forEach((g, i) => { g.id = 'q' + i; });
+const SRC_QUARTIER = sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
 // Les camions de livraison garés, figés dans le décor (monde.js : lieux.camions ; le Relais de la Croisée, la tonnellerie, le
 // supermarché des Varennes) : le camion qu'on conduit (engins.js : camionConduit) porte leur chargement et leur nom aux
 // portières (l'atlas des enseignes : sa matière). Son tempérament (genre 'camion') : un porteur de 7,5 t chargé, lourd et
@@ -446,7 +451,8 @@ sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacer
 // celui du car (vehicules.js n'en sait rien d'autre)
 TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6 }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
 for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
-sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
+L.camions.forEach((g, i) => { g.id = 'c' + i; });
+const SRC_CAMIONS = sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
 /* La Vrille, la voiture de sport cachée (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien
    configurée quelque part. héhé. » ; engins.js : MODELES.sport ; monde.js : grangeDuMoulin). Pour le jeu, une voiture comme
    les autres (genre 'voiture' : l'étiquette, la montée, les poteaux qu'elle renverse, laissée loin elle redevient une
@@ -486,14 +492,20 @@ class Sportive extends Tracteur {
    retirées), une bannière dit son nom (la première fois). Hors de ce moment, rien n'est calculé ; le tas et les vantaux ne
    sont dessinés que de près (moins de 140 m). */
 const GRANGE = { t: -1, housse: null, tas: null, vantaux: [], vue: false }, SPORT_L = [L.sport];
-sourceGarees({
+L.sport.id = 's';
+// la bâche tombée en tas au fond de la grange
+function tasGrange(g) { GRANGE.tas = new THREE.Mesh(compacter(tasHousse()), MAT); GRANGE.tas.position.set(g.x - 0.2, g.y, g.z - 3.3); GRANGE.tas.castShadow = true; scene.add(GRANGE.tas); }
+const SRC_SPORT = sourceGarees({
   liste: () => SPORT_L,
-  prise(g) {
+  // (reprise : une partie reprise où on l'avait déjà prise, reprendreMonde ; la grange telle qu'on l'a laissée, d'un coup :
+  // la bâche en tas, les vantaux grands ouverts, sans bruit ni bannière)
+  prise(g, reprise = false) {
     g.pris = true; effacerDuDecor(g.P);
     const G = g.grange;
-    GRANGE.housse = new THREE.Mesh(compacter(housseSport()), MAT); GRANGE.housse.position.set(g.x, g.y, g.z); GRANGE.housse.castShadow = true; scene.add(GRANGE.housse);
     effacerDuDecor(G.PP);
-    GRANGE.vantaux = G.portes.map(p => { col.retirer(p.boite); const m = new THREE.Mesh(compacter(p.geo), MAT); m.position.set(p.x, 0, p.z); m.rotation.y = p.a; m.castShadow = true; scene.add(m); return { m, a0: p.a, a1: p.ouvert }; });
+    GRANGE.vantaux = G.portes.map(p => { col.retirer(p.boite); const m = new THREE.Mesh(compacter(p.geo), MAT); m.position.set(p.x, 0, p.z); m.rotation.y = reprise ? p.ouvert : p.a; m.castShadow = true; scene.add(m); return { m, a0: p.a, a1: p.ouvert }; });
+    if (reprise) { tasGrange(g); GRANGE.vue = true; return; }
+    GRANGE.housse = new THREE.Mesh(compacter(housseSport()), MAT); GRANGE.housse.position.set(g.x, g.y, g.z); GRANGE.housse.castShadow = true; scene.add(GRANGE.housse);
     GRANGE.t = 0;
     son.jouer('envoi'); son.jouer('portiere');
     if (!GRANGE.vue) { GRANGE.vue = true; hud.banniere(SPORT.banniere[0], SPORT.banniere[1], 4.5); }
@@ -512,10 +524,7 @@ function grange(dt) {
     H.position.set(g.x, g.y + 0.3 * Math.min(1, t / 0.2) * (1 - u), g.z - 3.1 * u);
     H.scale.set(1 + 0.04 * u, 1 - 0.82 * u, 1 - 0.55 * u);
     H.rotation.z = 0.12 * Math.sin(u * Math.PI);
-    if (t > 1.4) {
-      scene.remove(H); H.geometry.dispose(); GRANGE.housse = null;
-      GRANGE.tas = new THREE.Mesh(compacter(tasHousse()), MAT); GRANGE.tas.position.set(g.x - 0.2, g.y, g.z - 3.3); GRANGE.tas.castShadow = true; scene.add(GRANGE.tas);
-    }
+    if (t > 1.4) { scene.remove(H); H.geometry.dispose(); GRANGE.housse = null; tasGrange(g); }
   }
   // les vantaux s'ouvrent en grand (1,8 s) et claquent contre la façade
   const k = lisse(Math.min(1, t / 1.8));
@@ -1206,7 +1215,7 @@ function convertirFigee(g, S) {
     const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
     finir(m.groupe);
     const v = creerVehicule(g.genre === 'camion' ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille poussée dans sa grange : sa physique à elle, comme prise : prendreGaree)
-    v.prise = { couleur, nom };
+    v.prise = { couleur, nom, src: g.id }; // (src : d'où il vient, sauvegarde : un camion y reprend son chargement)
     v.aPrendre = true; // (poussé, jamais pris : « Prendre le camion », pas « Monter dans le camion » ; monter)
     return { type: 'joueur', src: v };
   }
@@ -1534,7 +1543,7 @@ function prendreGaree(g) {
   finir(m.groupe);
   g.src.prise(g);
   const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique)
-  v.prise = { couleur, nom };
+  v.prise = { couleur, nom, src: g.id }; // (src : d'où elle vient, pour la sauvegarde ; un camion y reprend son chargement)
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
   gestes.lancer(gestes.etapesMonter(v, () => auVolant(v)));
@@ -1600,6 +1609,7 @@ function prendreCar(c) {
   const L12 = c.car, m = modeleCar(c.garee ? 18 : 12);
   m.girouette(2); finir(m.groupe);
   const v = creerVehicule('car', m, c.garee ? quartier.retirerCar18(col, monde.parvis4.ao) : { x: L12.x, z: L12.z, h: L12.h }, posteDe(m));
+  v.ligne = c.garee ? 18 : 12; // (sa girouette, sa livrée ; la sauvegarde : instantaneMonde)
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
   const monter = () => auVolant(v);
@@ -1652,6 +1662,7 @@ function prendreVelo(s) {
     const m = modeleVelo(G.genre, G.couleur, { panier: G.o.panier, selle2: G.o.selle2 }, true);
     v = creerVehicule('velo', m, { x: G.x, z: G.z, h: G.h }, null, VeloJoueur);
     v.p.poser(G);
+    v.gare = GARES.indexOf(G); // (d'où il vient : la sauvegarde l'efface du décor à la reprise, instantaneMonde)
   } else {
     const r = velos.ceder(s.cycliste, jeu.wtf);
     v = creerVehicule('velo', r.m, { x: r.x, z: r.z, h: r.h }, null, VeloJoueur);
@@ -2608,7 +2619,89 @@ function sauver() {
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
   const M = enCours();
   if (!M.stable) return;
-  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane() });
+  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() });
+}
+/* Ce que la partie garde du monde (JOURNAL, lots 44 et 45, « Reste » : les voitures qu'on prend, celles qu'un choc a
+   poussées, les poteaux qu'on renverse revenaient tous à leur place) : à la reprise, chacun est où on l'a laissé.
+   - ot : les véhicules garés du démarrage qui ont quitté leur place (pris, ou poussés par un choc), par leur nom (g : à leur
+     maillage, GAREES0 ; q : figés dans le décor du quartier des Varennes ; c : les camions ; s : la Vrille) : effacés comme
+     quand on les prend ;
+   - ga : les voitures garées ailleurs qu'à une place du démarrage (prises puis laissées loin, redevenues garées ; poussées
+     par un choc ; une figée touchée) : [x, z, cap, couleur, modèle, poussée] ; poussée : elle a quitté sa place, un obstacle
+     pour ceux qui roulent (chocs.js : orig) ;
+   - pr : les véhicules pris, toujours au joueur : [genre, x, z, cap, couleur, modèle, d'où (un camion y reprend son
+     chargement), à prendre (un camion poussé jamais pris), ligne (un car)] ;
+   - ve : les vélos pris : [d'où (son numéro dans GARES ; -1 : celui d'un cycliste), genre, couleur, panier, selle, phare, x,
+     z, cap, penché, béquille, couché, direction, pédalier, roues, selle réglée] ; celui qu'on montait, posé sur sa béquille
+     (ou couché) ;
+   - mo : les poteaux et les panneaux renversés, pas encore remis (mobilier.js : instantane, reprendre).
+   Les véhicules du domaine restent rangés à leur place (on reprend au domaine, à pied). Rien de tout ça quand une mission
+   commence ou se rejoue (la page rechargée repart de zéro) ; une partie plus ancienne, sans ce champ : rien à remettre. Rien
+   s'il n'y a rien (le champ absent) ; les nombres au centimètre, les caps au millième. */
+const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
+function instantaneMonde() {
+  const ot = [], ga = [], pr = [], ve = [];
+  for (const g of GAREES0) if (g.orig || !GAREES.includes(g)) ot.push(g.id);
+  for (const l of [L.quartier.garees, L.camions, SPORT_L]) for (const g of l) if (g.pris) ot.push(g.id);
+  for (const g of GAREES) if (!g.id || g.orig) { const u = g.m.userData; ga.push([r2(g.x), r2(g.z), r3(g.h), u.couleur, u.nom, g.orig ? 1 : 0]); }
+  for (const v of VEHICULES) {
+    const p = v.p, x = r2(p.pos.x), z = r2(p.pos.z), h = r3(p.h);
+    if (v.prise) pr.push([v.genre, x, z, h, v.prise.couleur, v.prise.nom, v.prise.src || 0, v.aPrendre ? 1 : 0]);
+    else if (v.genre === 'car') pr.push(['car', x, z, h, 0, 0, 0, 0, v.ligne || 12]);
+    else if (v.genre === 'velo') {
+      const m = v.m, o = m.o || {}, bq = !!(m.G && m.G.bequille), monte = p.cavalier || p.tenu;
+      // (monté, ou tenu à la main : posé comme on le laisse en descendant, velos.js MONTAGE)
+      const pose = monte ? (bq ? [0.1, 1, 0, 0.25] : [-1.36, 0, -1, 0]) : [r3(p.incl), r3(p.beq), p.couche, r3(p.braq)];
+      ve.push([v.gare ?? -1, m.genre, m.couleur, o.panier || 0, o.selle2 || 0, o.lumiere ? 1 : 0, x, z, h, ...pose, r3(p.mani), r3(p.roue), r3(p.selleE)]);
+    }
+  }
+  const mo = mobilier.instantane();
+  return ot.length || ga.length || pr.length || ve.length || mo.length ? { ot, ga, pr, ve, mo } : undefined;
+}
+function reprendreMonde(M) {
+  if (!M) return;
+  // (chacun à part : une entrée qu'une autre version du jeu ne comprend plus est laissée, les autres sont remises)
+  const chacun = (l, f) => { for (const e of Array.isArray(l) ? l : []) try { f(e); } catch (_) { /* laissée */ } };
+  chacun(M.ot, id => {
+    const k = +String(id).slice(1), q = String(id)[0];
+    if (q === 'g') { const g = GAREES0[k]; if (g && GAREES.includes(g)) SRC_GAREES.prise(g); }
+    else if (q === 'q') { const g = L.quartier.garees[k]; if (g && !g.pris) SRC_QUARTIER.prise(g); }
+    else if (q === 'c') { const g = L.camions[k]; if (g && !g.pris) SRC_CAMIONS.prise(g); }
+    else if (id === 's' && !L.sport.pris) SRC_SPORT.prise(L.sport, true);
+  });
+  chacun(M.ga, ([x, z, h, couleur, nom, poussee]) => {
+    const g = voitureGaree(x, z, h, couleur, relief.sol(x, z), nom, true);
+    finir(g.m);
+    if (poussee) g.orig = { x, z, h, boite: null }; // (elle a quitté sa place : chocs.js, obstacle)
+  });
+  chacun(M.pr, ([genre, x, z, h, couleur, nom, src, aPrendre, ligne]) => {
+    if (genre === 'car') {
+      const m = modeleCar(ligne === 18 ? 18 : 12);
+      m.girouette(2); finir(m.groupe);
+      if (ligne === 18 && quartier.car18 && !quartier.car18.pris) quartier.retirerCar18(col, monde.parvis4.ao);
+      creerVehicule('car', m, { x, z, h }, posteDe(m)).ligne = ligne === 18 ? 18 : 12;
+      return;
+    }
+    const gc = typeof src === 'string' && src[0] === 'c' ? L.camions[+src.slice(1)] : null, camion = genre === 'camion';
+    if (camion && !gc) return; // (un camion vient toujours d'un des camions garés : son chargement, son nom)
+    const m = camion ? gc.modele() : voitureConduite(couleur, nom);
+    finir(m.groupe);
+    const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x, z, h }, posteDe(m), nom === 'sport' ? Sportive : undefined);
+    v.prise = { couleur, nom, src: src || undefined };
+    if (aPrendre) v.aPrendre = true;
+  });
+  chacun(M.ve, ([src, genre, couleur, panier, selle2, lumiere, x, z, h, incl, beq, couche, braq, mani, roue, selleE]) => {
+    const G = src >= 0 ? GARES[src] : null;
+    if (G) { if (G.pris) return; prendreGare(G, col); }
+    const m = modeleVelo(genre, couleur, { panier: panier || null, selle2: selle2 || undefined, lumiere: !!lumiere }, true);
+    const v = creerVehicule('velo', m, { x, z, h }, null, VeloJoueur), p = v.p;
+    p.incl = incl; p.beq = beq; p.couche = couche; p.braq = braq; p.mani = mani; p.roue = roue; p.selleE = selleE; p.chute = 1; p.mur = 0;
+    p.sync(0, 0); p.figer();
+    if (G) v.gare = src;
+    VELOS_J.push(v);
+  });
+  try { mobilier.reprendre(M.mo); } catch (_) { /* laissés debout */ }
+  for (const a of VEHICULES) a.p.autres = VEHICULES.filter(b => b !== a).map(b => b.p);
 }
 addEventListener('pagehide', sauver);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
@@ -2677,6 +2770,7 @@ function reprendrePartie(P) {
     bureau.cheque.visible = ['depose', 'saisi'].includes(mission.retardataire.statut);
     hud.etoiles(mission.etoiles);
   }
+  reprendreMonde(P.monde); // (les voitures prises, poussées, les vélos pris, les poteaux renversés : là où on les a laissés)
   joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false;
   hud.banniere(MISSIONS.reprise, MISSIONS.enCours[libelle(P)], 3);
 }

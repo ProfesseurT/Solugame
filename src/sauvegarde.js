@@ -3,7 +3,9 @@
 // - les missions gagnées (on peut les rejouer depuis le téléphone : app Missions) ;
 // - la partie en cours, enregistrée toute seule à des moments sûrs (main.js : sauver ; rien en train de se jouer : ni
 //   geste, ni chargement, ni livraison, ni appel), reprise à l'accueil par « Continuer » : ce qui a été fait est gardé
-//   (mission.js et mission2.js : instantane, reprendre), on reprend au domaine.
+//   (mission.js et mission2.js : instantane, reprendre), on reprend au domaine ; ce qui a bougé dans le monde aussi (les
+//   voitures prises, poussées, les vélos pris, les poteaux renversés : main.js, instantaneMonde, reprendreMonde), une
+//   mission rejouée n'en garde rien.
 // À part, les restaurateurs du coin (restaurateurs.js) : ils survivent aux missions rejouées. À part aussi, la caisse des
 // portes ouvertes (mission 4) : le nombre de parties (le tirage des commandes) et le meilleur service.
 // Rejouer une mission recharge la page (tout repart de zéro, sans rien oublier de remettre) et la lance aussitôt (aLancer).
@@ -19,9 +21,11 @@ export const SAUVE = {
   // missions gagnées : { tournee: true, traitement: true }
   get gagnees() { return lire().gagnees; },
   gagner(id) { const o = lire(); if (!o.gagnees[id]) { o.gagnees[id] = true; ecrire(o); } },
-  // la partie en cours : { mission: 'tournee' | 'traitement' | 'habillage', minutes, ventes, heros, etat, quand } ou null ;
-  // minutes : l'heure et le jour du jeu (depuis le jour 0 à minuit : outils.js, dateJeu), une tournée reprise le lendemain
-  // matin garde son jour (les dates, les heures d'ouverture suivent)
+  // la partie en cours : { mission: 'tournee' | 'traitement' | 'habillage' | 'portes', minutes, ventes, etat, bureau, monde,
+  // quand } ou null ; minutes : l'heure et le jour du jeu (depuis le jour 0 à minuit : outils.js, dateJeu), une tournée
+  // reprise le lendemain matin garde son jour (les dates, les heures d'ouverture suivent) ; monde : ce qui a bougé dans le
+  // monde (les voitures prises et laissées, celles qu'un choc a poussées, les vélos pris, les poteaux renversés : main.js,
+  // instantaneMonde ; absent s'il n'y a rien, ou dans une partie plus ancienne)
   get partie() { return lire().partie; },
   enregistrer(p) { if (this.fige) return; const o = lire(); o.partie = p; ecrire(o); },
   effacerPartie() { const o = lire(); o.partie = null; ecrire(o); },
