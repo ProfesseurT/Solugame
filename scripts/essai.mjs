@@ -4838,7 +4838,7 @@ if (scenario === 'poteaux') {
     if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
     J.joueur.placer(-99, -55, 0); CL.step(3); // (le joueur loin, au domaine)
     // (un jour où le car roule, plus bas : pas un dimanche, jour 0 un mardi ; ni Noël, ni le jour de l'An)
-    let d = Math.floor(J.minutes / 1440); while (d % 7 === 5 || d === 17 || d === 24) d++;
+    let d = Math.floor(J.minutes / 1440) + 1; while (d % 7 === 5 || d === 17 || d === 24) d++; // (le lendemain : le temps ne recule pas, le car n'a pas déjà fait sa rotation)
     J.minutes = d * 1440 + 660; CL.step(2);
     const it = P.pres('panneau', 24, 4.2, 0.3);
     if (it.etat !== 'debout') { for (let k = 0; k < 60 * 60 && it.etat !== 'debout'; k++) CL.step(1); }
@@ -4894,7 +4894,7 @@ if (scenario === 'poteaux') {
     if (c.etat !== 'absent') c.absent(); // (encore sur la rotation d'avant)
     J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
     let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
-    if (c.etat !== 'route') return [[`le car de ${A0 % 24} h 22 en route (${c.etat})`, false]];
+    if (c.etat !== 'route') return [[`le car de ${A0 % 24} h 22 en route (${c.etat}, ${J.heureTxt}, jour ${Math.floor(J.minutes / 1440)})`, false]];
     let s = 0; for (let i = 0; i < C.n; i++) if (C.SENS[i] < 0 && C.X[i] < it.x + 80) { s = i; break; }
     c.s = s; c.v = 8; c.a = 0; c.dep = 0; c.dec = 0; c.decV = 0; c.decF = 0; c.retenu = false; c.coince = 0; c.poser();
     let touche = 0, arrete = false, double = false;
