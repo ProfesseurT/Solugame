@@ -1366,6 +1366,10 @@ export const MISSIONS = {
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
   enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les quatre missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
+  // le jeu fini, pour l'essayer (sauvegarde.js : ESSAI ; les adresses ?fin et ?fin=tout) : sous « Jouer », à l'accueil ; la
+  // bannière au lancement
+  fin: { fin: 'Le jeu fini · les prospects à découvrir', tout: 'Le jeu fini · les prospects aussi',
+    banniere: e => [e === 'tout' ? 'Le jeu fini, prospects compris' : 'Le jeu fini', 'Essai : rien ne s\'enregistre sur cet appareil'] },
 };
 
 // La Vrille, la voiture de sport cachée dans la grange du moulin (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de

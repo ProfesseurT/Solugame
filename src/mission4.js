@@ -222,10 +222,7 @@ export class PortesOuvertes {
     if (!C) return null;
     const r = this.verifier(C, t);
     if (r) { this.aideCaisse(r[0]); return r[1]; }
-    const st = this.sousTotal(C.achats) / 100, tot = this.total(C.achats, C.remise);
-    const ticket = { n: this.caisse.tickets.length + 1, par: 'joueur', client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
-      paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes: this.j.minutes,
-      fiche: C.nouveau ? 'nouveau' : 'connu', email: C.email || C.ticket === 'mail' }; // (un nouveau donne son adresse pour le ticket par mail)
+    const ticket = this.ticketDe(C, this.j.minutes);
     this.caisse.tickets.push(ticket);
     this.vendre(ticket);
     this.caisse.i++;
@@ -233,6 +230,13 @@ export class PortesOuvertes {
     this.signal('ticket');
     if (this.caisse.i >= P.clients.length) { this.caisse.bilan = this.faireBilan(); this.signal('caisseFinie'); }
     return null;
+  }
+  // le ticket du client C, servi comme il le demande (encaisser ; partieFin), à l'heure minutes
+  ticketDe(C, minutes) {
+    const st = this.sousTotal(C.achats) / 100, tot = this.total(C.achats, C.remise);
+    return { n: this.caisse.tickets.length + 1, par: 'joueur', client: C.id, nom: C.nom, lignes: C.achats.map(([id, q]) => [id, q]), remise: C.remise, motif: C.motif, sousTotal: st, total: tot,
+      paiement: C.paiement, ticket: C.ticket, rendu: C.paiement === 'especes' ? arrondi(C.percu - tot) : 0, minutes,
+      fiche: C.nouveau ? 'nouveau' : 'connu', email: C.email || C.ticket === 'mail' }; // (un nouveau donne son adresse pour le ticket par mail)
   }
   // Le HT de lignes [[produit, quantité]] vendues total euros TTC (la remise répartie sur les lignes, comme stats) : chaque
   // produit à son taux de TVA (PORTES.produits : 20 % le vin, 5,5 % le jus de raisin et le confit)
@@ -251,8 +255,9 @@ export class PortesOuvertes {
   // Un client de Marc (après la relève ; portes.js : serviMarc, ou comblerMarc) : sa commande, l'une de celles de PORTES (des
   // commandes plausibles) ; un client du fichier (ciblé par les invitations) ou nouveau ; un client connu a parfois la carte
   // de fidélité, et souvent une adresse e-mail ; un nouveau prend parfois son ticket par mail (sa fiche se crée) ; la remise
-  // d'après les règles du domaine. Un ticket comme les autres (les statistiques, le merci) ; rend le ticket.
-  ticketMarc() {
+  // d'après les règles du domaine. Un ticket comme les autres (les statistiques, le merci) ; rend le ticket. (minutes, vendre :
+  // partieFin, ses tickets faits d'avance, hors des ventes du jour)
+  ticketMarc(minutes = this.j.minutes, vendre = true) {
     const K = this.caisse, r = this.rndMarc || (this.rndMarc = hasard(9301 + this.tirage * 7 + K.tickets.length));
     const toutes = P.clients.flatMap(c => c.commandes), cmd = toutes[Math.floor(r() * toutes.length)];
     const fiche = r() < 0.7 ? 'connu' : 'nouveau', carte = fiche === 'connu' && r() < 0.25;
@@ -260,9 +265,9 @@ export class PortesOuvertes {
     const email = ticket === 'mail' || (fiche === 'connu' && r() < 0.65);
     const du = this.remiseDe(cmd.achats, { carte }), tot = this.total(cmd.achats, du.taux);
     const t = { n: K.tickets.length + 1, par: 'marc', client: null, nom: '', lignes: cmd.achats.map(([id, q]) => [id, q]), remise: du.taux, motif: du.motif, sousTotal: this.sousTotal(cmd.achats) / 100, total: tot,
-      paiement: cmd.paiement === 'especes' ? 'carte' : cmd.paiement, ticket, rendu: 0, minutes: this.j.minutes, fiche, email };
+      paiement: cmd.paiement === 'especes' ? 'carte' : cmd.paiement, ticket, rendu: 0, minutes, fiche, email };
     K.tickets.push(t);
-    this.vendre(t);
+    if (vendre) this.vendre(t);
     return t;
   }
   // À la fermeture (ou au réveil, la fête finie) : Marc a tenu la caisse de la relève à 21 h, même quand on ne le regardait
@@ -444,6 +449,32 @@ export class PortesOuvertes {
       etape: 'caisse', jourJ: jJ, materiel: 'installe', plateaux: 'buffet', portable: 'pose', ouvert: false, ferme: false, releve: false, servis: 0,
       range: false, annonce: false, rangee: true, livre: true, jl: jA, liv: null };
     return { minutes: jJ * 1440 + P.ouverture, etat };
+  }
+  // Le jeu fini (sauvegarde.js : ESSAI, les adresses ?fin et ?fin=tout ; main.js : finDuJeu) : une partie où tout a tenu,
+  // bouclée (libre), au matin du lundi d'après les portes ouvertes, 8 h (un jour ouvré : la mairie et la tonnellerie
+  // ouvertes). Le jour des invitations le lendemain de l'habillage (le vendredi 11) : la campagne partie, les trois livraisons
+  // faites ; le jour J (le samedi 19) : les dix clients servis à la caisse sans aide, de 10 h à 11 h (les commandes de la
+  // première partie : tirer(0)), Marc à la caisse de 11 h à 21 h (un ticket toutes les 25 minutes, comme comblerMarc), cinq
+  // invités servis au bar ; le dimanche, le matériel rendu à la mairie, le merci parti, la dégustation facturée. Faite ici
+  // comme en jouant, puis rendue par instantane (la forme d'une partie enregistrée, celle d'une mission 4 jouée jusqu'au
+  // bout : banc fin) ; main.js la reprend comme une partie enregistrée. Rend { minutes, etat }.
+  partieFin() {
+    const jA = 3, jJ = jA + P.semaine + 1, K = this.caisse, ouv = jJ * 1440 + P.ouverture, D = this.degust;
+    for (const f of P.filtres) this.filtres[f.id] = f.voulu;
+    this.selection = { ...P.selection };
+    Object.assign(this.campagne, { ouverte: true, email: true, sms: true, courrier: true, relances: true });
+    this.livre = true; this.jourLivre = jA; this.jourJ = jJ;
+    this.tirer(0); this.rndMarc = null; this.aidesVues.clear();
+    Object.assign(K, { ouverte: true, i: 0, tickets: [], aides: {}, nAides: 0, temps: 0, bilan: null });
+    for (const C of this.commandes) { K.tickets.push(this.ticketDe(C, ouv + 2 + 5 * K.i)); K.i++; }
+    this.releve = true; this.minuteReleve = ouv + 60;
+    for (let t = this.minuteReleve + 25; t <= jJ * 1440 + P.fermeture; t += 25) this.ticketMarc(t, false);
+    this.servis = 5; D.bar = true; D.verres = 5;
+    D.facture = { n: K.tickets.length + 1, lignes: this.bouteillesDegust.map(l => l.slice()), minutes: (jJ + 1) * 1440 + 10 * 60 + 20 };
+    this.merci = true; this.statsVues = true;
+    Object.assign(this, { materiel: 'rendu', plateaux: 'buffet', portable: 'pose', ouvert: true, ferme: true, range: true, annonce: true, rangee: false });
+    this.aller('libre');
+    return { minutes: (jJ + 2) * 1440 + 8 * 60, etat: this.instantane() };
   }
   aller(e) { this.etape = e; this.t = 0; this.itin = null; this.tObj = 0; }
   // le jour des invitations : l'étape d'après ce qui est fait (l'ordinateur peut prendre un autre ordre)

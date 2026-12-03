@@ -591,8 +591,8 @@ export class Restaurateurs {
     }
     SAUVE.enregistrerRestos({ n: this.nCmd, nl: this.nLiv, r });
   }
-  charger() {
-    const o = SAUVE.restos;
+  // (o : ce que la sauvegarde a gardé ; toutFait, le jeu fini)
+  charger(o = SAUVE.restos) {
     if (!o || !o.r) return;
     this.nCmd = o.n || 0; this.nLiv = o.nl || 0;
     for (const x of this.liste) {
@@ -613,5 +613,18 @@ export class Restaurateurs {
       if (x.statut === 'a_rappeler') this.file.push({ r: x, msg: x.motif === 'reassort' ? HORS.reassort(x.F) : TX.notifs.relance({ ...x.F, motif: x.motif, numero: x.numero }), relance: true });
     }
     this.cmds.sort((a, b) => a.k - b.k); // (dans l'ordre des signatures : la palette, la tournée)
+  }
+  // Le jeu fini, les douze prospects aussi (sauvegarde.js : ESSAI, l'adresse ?fin=tout ; main.js, au démarrage) : chacun
+  // rencontré (il a aimé ou il a été partagé : gout, comme en jouant), rappelé, sa commande signée en ligne, livrée,
+  // facturée et la facture transmise, comme une partie enregistrée (charger). Livrées les jours de mission où l'on roule
+  // (les jours ouvrés d'avant la fête : la mairie et la tonnellerie n'ouvrent qu'en semaine ; la semaine qui passe en
+  // dormant, rien) : du mercredi 9 au vendredi 11, puis la veille, le vendredi 18. Pas de réassort en attente.
+  toutFait() {
+    const JOURS = [1, 1, 1, 2, 2, 2, 3, 3, 3, 10, 10, 10], r = {};
+    this.liste.forEach((x, k) => {
+      const num = 'C-' + (NUM0 + k), j = JOURS[k % JOURS.length], c = x.F.demande;
+      r[x.id] = { s: 'signee', g: this.gout(x), d: c, num, c, sg: true, a: 1, ls: [{ s: 'transmise', k, n: num, c, jf: j, jl: j }] };
+    });
+    this.charger({ n: this.liste.length, nl: this.liste.length, r });
   }
 }

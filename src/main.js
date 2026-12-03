@@ -1190,6 +1190,7 @@ const tunnel = new Tunnel(monde.tunnel);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
+if (SAUVE.essai === 'tout') restos.toutFait(); // (le jeu fini, les douze prospects aussi : sauvegarde.js, ESSAI)
 jeu.restos = restos;
 // les poteaux et les panneaux qu'on renverse en véhicule, les services techniques qui les remettent (mobilier.js ; Teddy,
 // 01/12/2026) ; ses agents, les voitures de la départementale les voient (OBSTACLES)
@@ -2669,7 +2670,7 @@ for (const b of document.querySelectorAll('.perso')) {
   b.addEventListener('click', () => jeu.changerHeros(b.dataset.h + (choixHeros.endsWith('2') ? '2' : '')));
 }
 // Jouer : la mission 1 ; ou directement la mission 2 ou la 3 (la tournée prend un bon quart d'heure)
-function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse' (la caisse des portes ouvertes, rejouée), ou 'reprendre' (la partie enregistrée)
+function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
@@ -2681,6 +2682,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse'
   cam.yaw = joueur.h; cam.pret = false;
   if (m === 'reprendre') reprendrePartie(SAUVE.partie);
   else if (m === 'caisse') rejouerCaisse();
+  else if (m === 'fin') finDuJeu();
   else if (m === 'traitement') { lendemain(); mission2 = false; jeu.minutes = 1440 + 420; horloge(0); traitement.demarrer(); } // le lendemain d'une tournée faite, 7 h
   else if (m === 'habillage') { surlendemain(); mission3 = false; jeu.minutes = 2 * 1440 + 420; horloge(0); habillage.demarrer(); } // le jour d'après, 7 h
   else if (m === 'portes') { jourPortes(); mission4 = false; jeu.minutes = 3 * 1440 + 420; horloge(0); portesOuvertes.demarrer(); voirPortes(); } // le lendemain de l'habillage, 7 h
@@ -2801,6 +2803,7 @@ function reprendrePartie(P) {
     jeu.livraisonsMonde.reprise(); // (les livraisons du jour des invitations : la palette, les cartons, le château)
     if (Q.etape === 'materiel' && Q.materiel === 'aucun') jeu.portesMonde.veille();
     if (Q.etape === 'lendemain') jeu.portesMonde.lendemain();
+    else if (Q.range) parvis.lendemain('portesApres'); // (la fête passée : le parvis en parle, puis plus ; jourPortes l'avait mis avant la fête)
     if (['traiteur', 'portable', 'caisse', 'degustation', 'soiree', 'stats'].includes(Q.etape) && !Q.range) {
       preparerJourJ();
       if (Q.plateaux === 'van') {
@@ -2864,6 +2867,14 @@ function rejouerCaisse() {
   hud.vider(); hud.banniere(...PM.bannieres.rejouerCaisse(dateJeu(portesOuvertes.jourJ)), 4);
   hud.dire([...PM.dialogues.rejouerCaisse, ...PM.dialogues.caisse]);
 }
+// Le jeu fini (sauvegarde.js : ESSAI, les adresses ?fin et ?fin=tout) : une partie bouclée (mission4.js : partieFin), le
+// lundi d'après les portes ouvertes, 8 h, reprise comme une partie enregistrée ; on est au domaine, à pied. Les douze
+// prospects : à découvrir, ou tous livrés (?fin=tout : restaurateurs.js, toutFait, dès le démarrage). Rien ne s'enregistre.
+function finDuJeu() {
+  const { minutes, etat } = portesOuvertes.partieFin();
+  reprendrePartie({ mission: 'portes', minutes, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } });
+  hud.vider(); hud.banniere(...MISSIONS.fin.banniere(SAUVE.essai), 4);
+}
 // ce qu'on dit de la partie enregistrée (à l'accueil, à la reprise) : la mission, ou rentrer dormir, ou tout est gagné
 const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo1' : P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
   : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission);
@@ -2907,7 +2918,7 @@ function missionsAccueil() {
   if (kc) { kc.hidden = !G.portes; rc.hidden = !G.portes || !best; rc.textContent = best || ''; }
   const M = MISSIONS.liste[IDS.indexOf(aJouer)];
   $('jouer-t').textContent = reprise ? 'Continuer' : 'Jouer';
-  $('jouer-s').textContent = reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} · ${M.titre}`;
+  $('jouer-s').textContent = SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} · ${M.titre}`;
 }
 // le meilleur service à la caisse, en une ligne (« Meilleur service : médaille d'argent, 1 correction, 4 min 12 s »), ou ''
 function meilleurService() {
@@ -2917,7 +2928,7 @@ function meilleurService() {
   return MISSIONS.caisse.meilleur(K.medailles[m.medaille].toLowerCase(), m.corrections, t);
 }
 jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
-$('jouer').addEventListener('click', () => lancer(SAUVE.partie?.etat ? 'reprendre' : aJouer));
+$('jouer').addEventListener('click', () => lancer(SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer)); // (?fin : le jeu fini)
 $('mi-caisse')?.addEventListener('click', () => lancer('caisse'));
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) lancer(b.dataset.m); });
 $('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });

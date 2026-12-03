@@ -11,3 +11,4 @@ Code 1 si quelque chose ne va pas.
 
 Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, depuis le 01/12/2026 `derive`, `poteaux`, `garees`, `carfluide`, `contre`, `chocs`, `sport`, et depuis le 02/12/2026 `eglise`, `modesport`), six à la fois au plus (`PARALLELE` ; sous la charge, la journée à la carte et la route du château tombent parfois, l'ancien code aussi : `PARALLELE=3` les passe ; depuis le lot 47, le monde plus lourd, `velo` et `poteaux` aussi : `PARALLELE=3 npm run verifie`) : tous ensemble, le jeu ne démarrait plus à temps ; à huit, des bancs tombaient parfois sur un état un peu différent (le jeu tourne en temps réel entre deux appels d'un banc).
 - (02/12/2026) `horstournee` et `prospects` en plus : quarante-deux bancs.
+- (03/12/2026) `fin` en plus (le jeu fini, `?fin` et `?fin=tout`) : quarante-trois bancs.

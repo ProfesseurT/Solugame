@@ -8347,6 +8347,158 @@ if (scenario === 'rejouercaisse') {
   for (const [msg, c] of r) ok(c, msg);
 }
 
+if (scenario === 'fin') {
+  // Le jeu fini, pour l'essayer (Teddy, 03/12/2026 : « accéder au jeu terminé sans avoir à refaire tout le jeu, avec et sans
+  // les missions cachées » ; sauvegarde.js : ESSAI ; mission4.js : partieFin ; restaurateurs.js : toutFait ; main.js :
+  // finDuJeu). La partie de l'appareil d'abord (une mission gagnée, une partie en cours, des prospects, un meilleur service) ;
+  // l'adresse ?fin : l'accueil (les quatre missions gagnées, « Jouer · Le jeu fini »), le lundi d'après les portes ouvertes,
+  // 8 h, la mission 4 bouclée comme une partie jouée jusqu'au bout (les valeurs d'une partie du banc lendemain : 34 tickets
+  // dont 24 de Marc, la dégustation facturée en 35, le matériel rendu, le merci parti ; la cour revenue, la remorque et le
+  // tracteur rangés), les douze prospects à découvrir (Brigitte : « Présenter nos vins ») ; ?fin=tout : les douze rencontrés,
+  // leurs commandes livrées, facturées, transmises (le bureau, Vitisoft, l'app Missions ; « Parler à Brigitte ») ; une
+  // mission rejouée depuis le téléphone (la page rechargée garde l'adresse) ; jamais rien d'écrit : la partie de l'appareil,
+  // revenue sans ?fin, est celle d'avant.
+  const ADR = q => 'file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [q, process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&');
+  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
+  const CLES = ['tournee-generale-partie', 'tournee-generale-restos', 'tournee-generale-caisse'];
+  const lire = () => ev(K => JSON.stringify(K.map(k => localStorage.getItem(k))), CLES);
+  // la partie de l'appareil
+  await ev(K => {
+    localStorage.setItem(K[0], JSON.stringify({ v: 1, gagnees: { tournee: true }, partie: { mission: 'traitement', minutes: 1440 + 600, ventes: 0, etat: { etape: 'x' }, quand: 1 } }));
+    localStorage.setItem(K[1], JSON.stringify({ v: 1, n: 0, nl: 0, r: {} }));
+    localStorage.setItem(K[2], JSON.stringify({ v: 1, parties: 5, meilleur: { medaille: 'or', corrections: 0, temps: 200, ca: 500 } }));
+  }, CLES);
+  const avant = await lire();
+  // les vérifications communes aux deux adresses : la mission 4 bouclée, le lundi, la cour revenue
+  const VERIF = () => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, K = Q.caisse, log = [], q = s => document.querySelector(s);
+    const jour = Math.floor(J.minutes / 1440), h = J.minutes % 1440, T = K.tickets, marc = T.filter(t => t.par === 'marc').length, S = Q.stats;
+    log.push([`le ${Q.date}, ${J.heureTxt} (jour ${jour}) ; la mission 4 bouclée (${Q.etape}), le jour J le ${Q.dateJ} ; « ${q('#objectif').textContent} »`,
+      q('#accueil').hidden && jour === 13 && h >= 480 && h < 490 && Q.actif && Q.etape === 'libre' && Q.jourJ === 11 && q('#objectif').textContent.includes('finies') && J.enCoursId === 'portes']);
+    log.push([`comme une mission 4 jouée jusqu'au bout : ${T.length} tickets (dont ${marc} de Marc, F-2026-0134 à ${Q.numero(T.length)}), la dégustation facturée (${Q.degust.facture && Q.numero(Q.degust.facture.n)}, ${Q.nBouteilles} bouteilles), le matériel ${Q.materiel}, le merci parti, les invitations et les trois livraisons faites`,
+      T.length === 34 && marc === 24 && T.slice(0, 10).every((t, k) => t.par === 'joueur' && t.client === CL.PORTES_CLIENTS[k]) && T.every((t, k) => t.n === k + 1) && Q.degust.facture?.n === 35 && Q.nBouteilles === 5
+      && Q.materiel === 'rendu' && Q.merci && !Q.degustAFaire && Q.range && Q.ferme && Q.releve && Q.livre && Q.invitationsParties && Q.caisse.nAides === 0 && S.tickets === 34 && S.marc === 24 && S.ca > 0]);
+    const R = J.remorque, tr = CL.vehicule('tracteur').p.pos, P = CL.parvis, D = CL.monde.decorPortes;
+    log.push([`la cour revenue : le décor des portes ouvertes rangé, la remorque vide et le tracteur sous le hangar, le portable sur le bureau du chai, les ouvriers du parvis parlent de la fête (${P.c.cle(P.jour)})`,
+      CL.fete.etat === 'normal' && !D.decor.visible && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1
+      && CL.monde.portableBureau.visible && P.c.cle(P.jour) === 'portesApres']);
+    log.push([`au domaine, à pied ; les ventes du jour à zéro (${J.ventes}) ; les débuts des missions (${JSON.stringify(J.journees.instantane())})`, !J.auVolant && Math.hypot(J.joueur.pos.x - L.depart.x, J.joueur.pos.z - L.depart.z) < 1.5 && J.ventes === 0 && J.journees.debut('tournee') === 0 && J.journees.debut('portes') === 3]);
+    return log;
+  };
+  // Brigitte, l'adjointe aux fêtes (la mairie, du lundi au vendredi) : ce que dit l'étiquette à côté d'elle, à 9 h 30
+  const BRIGITTE = () => {
+    const R = CL.restos, r = R.get('mairie'), J = CL.jeu, L = r.L;
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 9 * 60 + 30; CL.step(2);
+    CL.teleporter(L.x + Math.sin(L.h) * 1.9, L.z + Math.cos(L.h) * 1.9, L.h + Math.PI); CL.step(120);
+    const e = [...document.querySelectorAll('.etiquette.action')].find(x => !x.hidden);
+    return { etq: e ? e.textContent : '', presentable: R.presentable === r, present: !!r.p && r.present };
+  };
+
+  // ?fin
+  await page.goto(ADR('fin'), { waitUntil: 'load', timeout: 120000 }); await attendre();
+  let r = await ev(() => {
+    const q = s => document.querySelector(s), log = [], M = [...document.querySelectorAll('.mi')];
+    log.push([`?fin, l'accueil : « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} » ; les quatre missions gagnées, ouvertes ; « Rejouer la caisse », sans le meilleur service de l'appareil`,
+      q('#jouer-t').textContent === 'Jouer' && q('#jouer-s').textContent === 'Le jeu fini · les prospects à découvrir' && M.length === 4 && M.every(b => b.classList.contains('gagnee') && !b.disabled)
+      && !q('#mi-caisse').hidden && q('#mi-rec').hidden && CL.SAUVE.essai === 'fin' && CL.SAUVE.partie === null && CL.restos.rencontres.length === 0]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('fin-accueil');
+  r = await ev(new Function(`
+    const H = CL.jeu.hud, b0 = H.banniere.bind(H); window.BAN = [];
+    H.banniere = (a, b, t) => { BAN.push(a + ' | ' + b); return b0(a, b, t); };
+    CL.jouer(); CL.step(60);
+    return (${VERIF.toString()})();`));
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(() => [[`la bannière : « ${BAN[BAN.length - 1]} »`, BAN[BAN.length - 1] === 'Le jeu fini | Essai : rien ne s\'enregistre sur cet appareil']]);
+  for (const [msg, c] of r) ok(c, msg);
+  await new Promise(res => setTimeout(res, 1500)); // (le fondu, en temps réel)
+  await capture('fin-domaine');
+  r = await ev(() => {
+    const J = CL.jeu, q = s => document.querySelector(s), log = [];
+    q('#poche').click(); J.tel.action('ouvrir:missions'); CL.step(2);
+    const a = q('#app').textContent, g = (a.match(/Gagnée ✓/g) || []).length;
+    log.push([`l'app Missions : les quatre gagnées (${g}), chacune à rejouer ; pas de ligne « Hors mission » (aucun prospect rencontré)`, g === 4 && document.querySelectorAll('#app [data-a^="rejouer:"]').length === 5 && !a.includes('Hors mission')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('fin-missions');
+  r = await ev(new Function(`
+    const J = CL.jeu, log = []; J.tel.basculer(); CL.step(2);
+    const b = (${BRIGITTE.toString()})();
+    log.push(['les prospects à découvrir : Brigitte, à la mairie, le lundi à 9 h 30 : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Présenter nos vins') && CL.restos.liste.every(r => r.statut === 'inconnu') && CL.mission.extras.length === 0]);
+    // rien ne s'écrit : la sauvegarde de toutes les 4 s, quitter la page
+    for (let k = 0; k < 60 * 12; k++) CL.step(1);
+    CL.sauver(); dispatchEvent(new Event('pagehide'));
+    return log;`));
+  for (const [msg, c] of r) ok(c, msg);
+  ok(await lire() === avant, '?fin : rien d\'écrit sur l\'appareil (la partie, les prospects, la caisse comme avant)');
+
+  // ?fin=tout
+  await page.goto(ADR('fin=tout'), { waitUntil: 'load', timeout: 120000 }); await attendre();
+  r = await ev(new Function(`
+    const q = s => document.querySelector(s), log = [];
+    log.push(['?fin=tout, l\\'accueil : « ' + q('#jouer-s').textContent + ' »', q('#jouer-s').textContent === 'Le jeu fini · les prospects aussi' && CL.SAUVE.essai === 'tout']);
+    CL.jouer(); CL.step(60);
+    return [...log, ...(${VERIF.toString()})()];`));
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(() => {
+    const J = CL.jeu, R = CL.restos, m = CL.mission, q = s => document.querySelector(s), log = [];
+    const E = m.extras, num = E.map(c => c.numero), fac = E.map(c => c.facture);
+    log.push([`les douze prospects rencontrés, leurs commandes signées (${num[0]} à ${num[11]}), livrées, facturées (${fac[0]} à ${fac[11]}), transmises ; aucune à livrer, pas de réassort en attente`,
+      R.liste.length === 12 && R.rencontres.length === 12 && R.liste.every(r => r.statut === 'signee' && r.cmd && r.cmd.statut === 'transmise' && !r.tRea && r.cmd.cartons === r.F.demande)
+      && E.length === 12 && E.every(c => c.statut === 'transmise' && Number.isFinite(c.jourF) && c.jourF === c.jourL && c.jourL <= 10) && m.horsALivrer.length === 0 && new Set(num).size === 12 && num[0] === 'C-1197']);
+    q('#poche').click(); J.tel.action('ouvrir:bureau'); CL.step(2);
+    const lignes = [...document.querySelectorAll('#app .rappel.resto')], tags = lignes.map(l => l.querySelector('.tag')?.textContent);
+    log.push([`le bureau, « Prospects rencontrés » : ${lignes.length} lignes, ${tags.filter(t => t === 'Facturée').length} « Facturée »`, lignes.length === 12 && tags.every(t => t === 'Facturée')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('fin-tout-bureau');
+  r = await ev(() => {
+    const J = CL.jeu, q = s => document.querySelector(s), log = [];
+    J.tel.action('ouvrir:missions'); CL.step(2);
+    const a = q('#app').textContent;
+    log.push([`l'app Missions : « Hors mission », ${(a.match(/\d+ sur 12/) || [''])[0]}`, a.includes('Hors mission') && a.includes('12 sur 12')]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  r = await ev(new Function(`
+    const J = CL.jeu, log = []; J.tel.basculer(); CL.step(2);
+    const b = (${BRIGITTE.toString()})();
+    log.push(['Brigitte, déjà rencontrée et livrée : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Parler à')]);
+    return log;`));
+  for (const [msg, c] of r) ok(c, msg);
+  // une mission rejouée depuis le téléphone : la page rechargée garde ?fin=tout, la mission 1 commence, rien d'écrit
+  await ev(() => { const J = CL.jeu; document.querySelector('#poche').click(); J.tel.action('ouvrir:missions'); CL.step(2); J.tel.action('rejouer:tournee'); CL.step(1); });
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), ev(() => document.querySelector('#app [data-a="rejouerOk:tournee"]').click())]);
+  await attendre();
+  r = await ev(() => {
+    const J = CL.jeu, log = [];
+    CL.step(60);
+    log.push([`rejouée depuis le téléphone : la mission 1 tout de suite (${J.enCoursId}, ${CL.mission.etape}), l'adresse gardée (${location.search}), toujours un essai, les quatre gagnées, les douze prospects livrés`,
+      document.querySelector('#accueil').hidden && J.enCoursId === 'tournee' && CL.mission.etape !== 'libre' && location.search.includes('fin=tout') && CL.SAUVE.essai === 'tout'
+      && Object.keys(CL.SAUVE.gagnees).length === 4 && CL.restos.signees.length === 12]);
+    for (let k = 0; k < 60 * 8; k++) CL.step(1);
+    CL.sauver(); dispatchEvent(new Event('pagehide'));
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  ok(await lire() === avant, '?fin=tout et la mission rejouée : rien d\'écrit sur l\'appareil');
+
+  // sans ?fin : la partie de l'appareil, telle qu'avant
+  await page.goto(ADR(''), { waitUntil: 'load', timeout: 120000 }); await attendre();
+  r = await ev(() => {
+    const q = s => document.querySelector(s), log = [], G = CL.SAUVE.gagnees;
+    log.push([`sans ?fin : « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} » ; gagnée : ${Object.keys(G).join(', ')} ; aucun prospect ; le meilleur service de l'appareil (${q('#mi-rec').textContent || 'rien'})`,
+      CL.SAUVE.essai === null && q('#jouer-t').textContent === 'Continuer' && q('#jouer-s').textContent === 'La journée de traitement, en cours' && Object.keys(G).join() === 'tournee'
+      && CL.restos.rencontres.length === 0 && q('#mi-caisse').hidden && CL.SAUVE.caisse.parties === 5]);
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+}
+
 if (scenario === 'musique') {
   const { readFileSync, readdirSync, statSync } = await import('node:fs');
   const dossier = join(root, 'musique'), { BASE, demandes } = musiqueLocale || await serveurMusique();

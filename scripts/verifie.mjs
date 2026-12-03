@@ -69,6 +69,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'lendemain', '1280x800', 'lendemain']).then(r => ({ ...r, nom: 'mission 4 : la veille (la cour rangée, l\'installation) et le lendemain (le matériel rendu, les statistiques)' })),
   lancer(['scripts/essai.mjs', 'soiree', '1280x800', 'soiree']).then(r => ({ ...r, nom: 'mission 4 : la soirée (à table, le bal, le joueur qui danse, la fermeture, les voitures qui repartent)' })),
   lancer(['scripts/essai.mjs', 'rejouercaisse', '390x844', 'rejouercaisse']).then(r => ({ ...r, nom: 'mission 4 : rejouer la caisse (l\'accueil, l\'app Missions, le jour J à 10 h, un nouveau tirage)' })),
+  lancer(['scripts/essai.mjs', 'fin', '390x844', 'fin']).then(r => ({ ...r, nom: 'le jeu fini (?fin, ?fin=tout) : la mission 4 bouclée, les prospects à découvrir ou livrés, rien d\'écrit sur l\'appareil' })),
   lancer(['scripts/essai.mjs', 'quartier', '390x844', 'quartier']).then(r => ({ ...r, nom: 'le quartier des Varennes (la rue, le supermarché, la gare et son car, le tabac, la résidence ; la vie, la nuit, le dimanche)' })),
   lancer(['scripts/essai.mjs', 'car', '1280x800', 'car']).then(r => ({ ...r, nom: 'les cars (le quai B, les passagers, emprunter, conduire, voler les cars des lignes 12 et 18, la nuit)' })),
   lancer(['scripts/essai.mjs', 'musique', '1280x800', 'musique']).then(r => ({ ...r, nom: 'la vraie musique (la radio et ses stations, la sono, le battement, les airs composés quand les fichiers manquent, les crédits)' })),
