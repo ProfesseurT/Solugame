@@ -640,7 +640,7 @@ if (scenario === 'garees') {
           const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si;
           CL.teleporter(x, z, Math.atan2(g.x - x, g.z - z)); CL.step(4); // (la caméra derrière soi : l'étiquette à l'écran)
           if (Math.hypot(J.joueur.pos.x - x, J.joueur.pos.z - z) > 0.2) continue; // (repoussé : ce point est dans une boîte du décor)
-          if (CL.voitureProche === g) return true;
+          if (CL.voitureProche === g && !CL.restos.presentable) return true; // (un prospect tout près passe d'abord : un autre côté)
         }
         return false;
       },
@@ -2705,7 +2705,7 @@ if (scenario === 'eglise') {
       const T20 = 3 * (a(-25) - a(-5)), T30 = 2 * (a(-35) - a(-5)), t60 = a(-60);
       log.push([`la traîne de la nef : T20 ${T20.toFixed(2)} s, T30 ${T30.toFixed(2)} s (4,6 s voulues), l'énergie à -60 dB au bout de ${t60.toFixed(2)} s`, Math.abs(T30 - 4.6) < 0.4 && t60 > 4.0]);
     }
-    log.push([`dehors devant la porte : ${f1(x.rms - s.rms)} dB, plus sourd (au-dessus de 1,2 kHz : ${x.aigus} dB de son énergie, contre ${s.aigus} dB dedans), crête ${x.crete} dBFS`, x.rms - s.rms < -10 && x.aigus < s.aigus - 8]);
+    log.push([`dehors devant la porte : ${f1(x.rms - s.rms)} dB, plus sourd (au-dessus de 1,2 kHz : ${x.aigus} dB de son énergie, contre ${s.aigus} dB dedans), crête ${x.crete} dBFS`, x.rms - s.rms < -10 && x.aigus < s.aigus - 6]); // (la réponse de la nef est tirée au hasard à chaque rendu : 8,0 à 10,4 dB d'aigus en moins sur sept rendus, 03/12/2026)
     // la mélodie : l'air de Rossat (Wikisource, le code LilyPond : sol majeur, 2/4), note pour note et durée pour durée
     const AIR_R = [[62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [72, 1], [71, 1], [69, 2], [67, 2], [69, 2], [69, 2], [62, 2], [67, 2], [67, 2], [71, 1], [67, 1], [62, 2], [67, 2], [67, 4], [67, 2], [69, 2], [71, 2], [69, 1], [71, 1], [74, 2], [74, 2], [67, 4]];
     const AIR_V = [[71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [71, 1], [72, 1], [74, 2], [72, 2], [71, 2], [69, 2], [67, 2], [62, 2], [71, 2], [71, 1], [71, 1], [74, 2], [74, 2], [71, 2], [71, 2], [74, 4], [71, 2], [74, 2], [74, 2], [74, 1], [74, 1], [72, 2], [71, 2], [69, 4]];
