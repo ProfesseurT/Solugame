@@ -9314,6 +9314,10 @@ if (scenario === 'tunnel') {
       window.AudioContext = class extends OAC { constructor() { super(1, SR * DUREE, SR); window.__HL = this; } createMediaElementSource() { return this.createGain(); } resume() { return Promise.resolve(); } reprendre() { return super.resume(); } };
       window.webkitAudioContext = window.AudioContext;
       window.__GEL = false; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(t => { if (window.__GEL) window.requestAnimationFrame(cb); else cb(t); });
+      // (les branchements de chaque nœud, tenus à jour : le moteur doit rester branché à la sortie du tunnel ; 09/12/2026)
+      const brancher = AudioNode.prototype.connect, debrancher = AudioNode.prototype.disconnect; window.__ARETES = new WeakMap();
+      AudioNode.prototype.connect = function (d, ...r) { let s = window.__ARETES.get(this); if (!s) window.__ARETES.set(this, s = new Set()); s.add(d); return brancher.call(this, d, ...r); };
+      AudioNode.prototype.disconnect = function (...a) { const s = window.__ARETES.get(this); if (s) { if (!a.length) s.clear(); else s.delete(a[0]); } return debrancher.apply(this, a); };
     }, SR, DUREE);
     await p2.goto('file://' + (process.env.HTML || join(root, 'index.html')), { waitUntil: 'load', timeout: 120000 });
     await p2.waitForFunction(() => window.CL, { timeout: 180000 });
@@ -9416,6 +9420,22 @@ if (scenario === 'tunnel') {
       R.vrille = window.__VRILLE;
       return R;
     }, SR);
+    // Le moteur à la sortie du tunnel (Teddy, 09/12/2026 : « le son de la voiture disparaît quand on sort du tunnel ») : l'écho
+    // se débranche 1,5 s après (en temps réel, hors du rendu ci-dessus) ; avant, son disconnect() sans destination coupait
+    // aussi le bus du moteur de la sortie
+    // (la boucle du jeu gelée : la Vrille est encore sous la voûte, chaque image rebrancherait l'écho)
+    const sortie = await p2.evaluate(async () => {
+      window.__GEL = true;
+      const M = CL.son.noeudsMoteur, dest = () => [...(window.__ARETES.get(M.bus) || [])], attendre = () => new Promise(r => setTimeout(r, 2000));
+      CL.son.tunnel(0); await attendre();
+      const avant = dest();
+      CL.son.tunnel(1); const dedans = dest().length; CL.son.tunnel(0);
+      await attendre();
+      const apres = dest();
+      window.__GEL = false;
+      return { avant: avant.length, dedans, apres: apres.length, garde: avant.every(d => apres.includes(d)) };
+    });
+    ok(sortie.avant > 0 && sortie.dedans > sortie.avant && sortie.garde && sortie.apres === sortie.avant, `à la sortie du tunnel, 2 s après, le moteur reste branché à la sortie (ses branchements : ${sortie.avant} dehors, ${sortie.dedans} sous la voûte, ${sortie.apres} une fois sorti)`);
     await p2.close();
     const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), f3 = v => v.toFixed(3), cr = o => `crête ${f3(o.pic)}, ${f1(o.dB)} dBFS`;
     const T = A.tout, G = A.jeu;
