@@ -83,6 +83,15 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
   lancer(['scripts/essai.mjs', 'chocs', '900x600', 'chocs']).then(r => ({ ...r, nom: 'les chocs entre véhicules (par l\'arrière, de côté, loin du centre, à la file, une voiture garée et une figée poussées, le car, les murs ; la voiture heurtée qui reprend sa route)' })),
   lancer(['scripts/essai.mjs', 'modesport', '900x600', 'modesport']).then(r => ({ ...r, nom: 'le mode sport (chaque véhicule sans et avec, Maj, le stick, le doigt, le témoin, les flammes, un mur à fond)' })),
+  // (09/12/2026 : le joueur qui court, les boîtes aux lettres et poubelles, les scintillements, les chariots, la coopérative, les lisseurs)
+  lancer(['scripts/essai.mjs', 'course', '390x844', 'course']).then(r => ({ ...r, nom: 'le joueur qui court sans trembler (le bassin, repoussé avant le dessin, le recul contre un mur)' })),
+  lancer(['scripts/essai.mjs', 'boites', '390x844', 'boites']).then(r => ({ ...r, nom: 'les boîtes aux lettres et poubelles renversées (les lettres, les détritus, l\'équipe qui ramasse, la sauvegarde)' })),
+  lancer(['scripts/essai.mjs', 'scintille', '1280x800', 'scintille'], { AA: '0' }).then(r => ({ ...r, nom: 'les scintillements (l\'ombre en roulant, les matières fondues au loin)' })),
+  lancer(['scripts/essai.mjs', 'chariots', '390x844', 'chariots']).then(r => ({ ...r, nom: 'les chariots du Grand Panier (poussés à pied et à la poignée, heurtés, rangés, l\'employé, la sauvegarde)' })),
+  lancer(['scripts/essai.mjs', 'cooperative', '390x844', 'cooperative']).then(r => ({ ...r, nom: 'la cave coopérative et sa CUMA (la route, le terrain, la vie, la nuit, le coût vu du bourg)' })),
+  lancer(['scripts/essai.mjs', 'lissage-coeur', '390x844', 'lissage-coeur']).then(r => ({ ...r, nom: 'lissage du cœur du monde (rien qu\'on traverse, rien qui flotte)' })),
+  lancer(['scripts/essai.mjs', 'lissage-gens', '1280x800', 'lissage-gens']).then(r => ({ ...r, nom: 'lissage des gens et des véhicules (les conducteurs, les montées, personne dans un mur)' })),
+  lancer(['scripts/essai.mjs', 'lissage-jeu', '390x844', 'lissage-jeu']).then(r => ({ ...r, nom: 'lissage du jeu et de ses écrans (la typographie, rien qui déborde, les étiquettes)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);
