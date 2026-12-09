@@ -3749,12 +3749,18 @@ if (scenario === 'prospects') {
           if (k % 30 === 0 && Math.hypot(CL.tr.pos.x - pts[pts.length - 1][0], CL.tr.pos.z - pts[pts.length - 1][1]) > 3 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
         }
         const tombes = [...CL.mobilier.couches, ...(CL.mobilier.tombent || [])], renverses = tombes.length;
+        // (pas arrivé : ce qui retient la conduite assistée, de près)
+        let pourquoi = '';
+        if (Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z) >= 7) {
+          const P = CL.tr.pos, pl = CL.pilote(), pres = CL.autos.filter(o => Math.hypot(o.x - P.x, o.z - P.z) < 25).map(o => `${o.velo ? 'vélo' : o.poussable ? 'poussable' : o.sens ? 'voiture' : o.genre || 'autre'} à ${Math.hypot(o.x - P.x, o.z - P.z).toFixed(1)} m (${(o.v || 0).toFixed(1)} m/s)`);
+          pourquoi = ` ; pas arrivé : ${CL.tr.v.toFixed(2)} m/s, cap ${CL.tr.h.toFixed(2)}, cède ${pl.cede}, attente ${pl.attente.toFixed(1)} s, demi-tour ${pl.demi ? 'oui' : 'non'}, autour : ${pres.join(', ') || 'rien'}`;
+        }
         C.id = null; CL.step(20);
         delete M.route; delete M.cible;
         if (avant.route) Object.defineProperty(M, 'route', avant.route);
         if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
         const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
-        return { t: (t / 60).toFixed(0), chocs: chocs + ou + (renverses ? `, renversé(s) : ${tombes.map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`).join(' ; ')}` : ''), d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 6.5 && !chocs && !renverses, sansChoc: d < 6.5 && !chocs };
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou + pourquoi + (renverses ? `, renversé(s) : ${tombes.map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`).join(' ; ')}` : ''), d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 6.5 && !chocs && !renverses, sansChoc: d < 6.5 && !chocs };
       },
       // l'heure : un mardi, 15 h ; les poteaux renversés par un trajet d'avant remis (mobilier.js : remettre)
       degager() { CL.jeu.minutes = 15 * 60; for (const it of [...CL.mobilier.couches]) CL.mobilier.remettre(it); TP.calme(); },
