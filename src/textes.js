@@ -1003,6 +1003,17 @@ export const TONNELLERIE = {
   rouleur: ['Pardon, je passe avec la barrique !', 'Celle-là part demain chez un vigneron du coin.', 'Elle roule toute seule, il suffit de la guider.'],
 };
 
+// La cave coopérative (cooperative.js) : ceux qui y travaillent ; aucun chiffre, aucune promesse (une coopérative inventée)
+export const COOPERATIVE = {
+  caviste: ['Bonjour ! Je fais le tour des cuves.', 'Les vins de l\'automne se reposent, on surveille les températures.', 'Attention, le sol est mouillé entre les cuves.'],
+  cavisteHaut: ['Bonjour, en bas !', 'D\'ici, on voit tout le pays.', 'Je vérifie les chapeaux, un par un.'],
+  mecanicien: ['Je prépare le matériel pour la saison.', 'Ce tracteur-là, il a fait toutes les vendanges.', 'Passez au large du pont, s\'il vous plaît.'],
+  laveur: ['Attention, ça éclabousse !', 'Les eaux de lavage vont à la cuve de récupération, rien ne part dans le fossé.', 'Un pulvé propre, c\'est un pulvé qui dure.'],
+  vendeuse: ['Bonjour ! Le caveau est ouvert, entrez donc.', 'Tous les vins des adhérents sont là.', 'Une dégustation ? C\'est avec plaisir.'],
+  cariste: ['Je passe avec la palette !', 'Celle-là part en expédition.', 'Restez bien derrière la ligne jaune.'],
+  tractoriste: ['Je pars prétailler chez un adhérent.', 'La CUMA, c\'est le matériel de tout le monde.', 'Je reviens dans un moment, pardon pour le passage.'],
+};
+
 // Le village du château (village.js) : ceux qui déjeunent en terrasse, le serveur, les touristes, le belvédère
 export const VILLAGE = {
   attables: ['Joyeuses fêtes !', 'On est bien, en terrasse, même en décembre.', 'Les rillettes sont excellentes, ici.', 'Vous êtes du coin ? Quel beau village.'],

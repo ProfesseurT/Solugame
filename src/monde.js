@@ -13,11 +13,12 @@ import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
+import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
 import { construireEglise } from './eglise.js'; // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
@@ -384,7 +385,7 @@ void main() {
     // les coins du carré ne sont jamais à portée de vue (zone de jeu de 186 m, vue limitée à 620 m) : retirés ; la zone
     // retouchée autour du château a sa grille fine (plus bas)
     const ix = g.index.array, garde = [], proche = j => pa[j * 3] * pa[j * 3] + pa[j * 3 + 2] * pa[j * 3 + 2] < 830 * 830;
-    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return (x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1) || (x > EST.x0 && x < EST.x1 && z > EST.z0 && z < EST.z1); }; // (la zone de l'est : tunnel.js)
+    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return (x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1) || (x > EST.x0 && x < EST.x1 && z > EST.z0 && z < EST.z1) || (x > NORD.x0 && x < NORD.x1 && z > NORD.z0 && z < NORD.z1); }; // (la zone de l'est : tunnel.js ; celle du nord : la coopérative, cooperative.js)
     for (let i = 0; i < ix.length; i += 3) if ((proche(ix[i]) || proche(ix[i + 1]) || proche(ix[i + 2])) && !fine(ix[i], ix[i + 1], ix[i + 2])) garde.push(ix[i], ix[i + 1], ix[i + 2]);
     // Découpé en morceaux : un disque au centre, puis deux couronnes de dix secteurs. Ce qui est derrière la caméra ou
     // au-delà de sa portée n'est plus dessiné (les deux tiers des triangles du terrain, en moyenne). Les triangles sont
@@ -822,7 +823,7 @@ void main() {
     gf.setAttribute('position', new THREE.Float32BufferAttribute(fils, 3));
     const lf = new THREE.LineSegments(gf, new THREE.LineBasicMaterial({ color: '#3d3833' }));
     lf.renderOrder = ORDRE.vegetal; lf.name = 'palissage'; scene.add(lf);
-    vignes.fine = gFine; vignes.simple = gSimple;
+    vignes.fine = gFine; vignes.simple = gSimple; vignes.loinG = gLoin; vignes.mat = matV; // (et les vignes des adhérents de la coopérative)
   }
   // Une travée traitée (mission2.js) : le voile bleu-vert de la bouillie bordelaise sur son bois et ses feuilles tombées
   const VOILE = new THREE.Color('#6db3bd'), cT = new THREE.Color();
@@ -3255,11 +3256,13 @@ void main() {
       // des balises blanches à bande noire au bord de la chaussée, tous les 28 m, en quinconce
       if (i % 28 === 0 && i > 80) for (const s of [1, -1]) {
         if (MAISONS_ROUTE.some(m => m.s === s && Math.abs(m.i - i) < 4)) continue; // l'allée d'une maison
+        if (s > 0 && Math.abs(i - JC) < 14) continue; // (l'embranchement de la route de la coopérative : cooperative.js)
         const bx = R.x[i] - tz * s * (DEMI + 1.1), bz = R.z[i] + tx * s * (DEMI + 1.1), by = sol(bx, bz), it = renversable('balise', bx, bz); // (renversable : mobilier.js)
         bati.push(...it.geos(B(0.14, 1.0, 0.14, '#f1ece2', bx, by + 0.5, bz, cap), B(0.15, 0.2, 0.15, '#1d1d1d', bx, by + 0.78, bz, cap)));
         it.boite(col.boiteC(bx, bz, 0.2, 0.2));
       }
       for (const s of [1, -1]) {
+        if (s > 0 && Math.abs(i - JC) < 14) continue; // (ni parapet ni arbre à l'embranchement de la route de la coopérative)
         const vide = vides[s > 0 ? 0 : 1][i];
         const px = R.x[i] - tz * s * 6.6, pz = R.z[i] + tx * s * 6.6;
         if (vide) bati.push(B(0.42, 0.78, 2.12, '#cdbf9f', px, R.y[i] + 0.33, pz, cap), B(0.52, 0.1, 2.12, APPUI, px, R.y[i] + 0.76, pz, cap));
@@ -4602,6 +4605,9 @@ void main() {
   const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS, planter }); // (camions : celui du supermarché y est noté ; planter : ses arbres nus, arbres.js)
   // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
   const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
+  // la cave coopérative et sa CUMA (cooperative.js : son terrain, sa route, ses bâtiments, ses cuves, son matériel, les vignes
+  // des adhérents ; son propre tirage au sort ; ses maillages à elle, de près et de loin)
+  const cooperative = construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
      dessin de plus), une boîte de collision chacun, leur propre tirage au sort (rien ne bouge ailleurs). Un range-vélos (des
@@ -4657,6 +4663,7 @@ void main() {
       if (deja) { if (it && !deja[3].includes(it)) deja[3].push(it); continue; }
       F.push([x, z, Math.min(5.5, 1.05 * h), it ? [it] : []]);
     }
+    for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -4812,6 +4819,12 @@ void main() {
     // la zone d'activités, hors de la zone de jeu, reste claire
     c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.clip(); fond();
     // (la route qui fait le tour de Solumatic, sa clôture)
+    for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
+    c.restore();
+    // la coopérative et les vignes de ses adhérents, hors de la zone de jeu, restent claires (cooperative.js)
+    c.save(); c.beginPath();
+    for (const [x0, z0, x1, z1] of [[COOP.x0 - 3, COOP.z0 - 3, COOP.x1 + 3, COOP.z1 + 3], ...VIGNES_C]) c.rect(X(x0), Z(z0), (x1 - x0) * ECH, (z1 - z0) * ECH);
+    c.clip(); fond();
     for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
     c.restore();
   }
@@ -5191,6 +5204,7 @@ void main() {
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
   lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
+  lieux.cooperative = cooperative.lieux; lieux.reseau.push(...cooperative.reseau); // la coopérative (cooperative.js : sa route, une impasse depuis la route du château)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
@@ -5199,7 +5213,7 @@ void main() {
   lieux.transpalette = { x: -64.45, z: -84.4, h: 0 };
   // les zones couvertes où l'on entre en véhicule : la caméra y reste sous la charpente (camera.js : toits ; le hangar,
   // sablière à 4,84 m)
-  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit]; // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin)
+  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit, ...cooperative.lieux.toits]; // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin ; le hangar de la CUMA, la cuverie, l'auvent de la réception)
   lieux.sport = grangeSport; // la Vrille, cachée dans la grange du moulin (grangeDuMoulin ; main.js la fait prendre)
   lieux.portes = portes; // la porte de chaque client (clients.js) : { x, z, rot } devant le seuil, la façade tournée de rot
   lieux.portesOuvertes = PORTES4; // l'implantation des portes ouvertes (mission 4, plus haut)
@@ -5327,5 +5341,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }

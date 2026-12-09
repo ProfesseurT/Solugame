@@ -130,9 +130,105 @@ const PORTEE = VERGE + 26;
 const talus = (h, d, y) => d < PORTEE ? mix(y, h, lisse((d - VERGE) / Math.min(24, 4 + 1.4 * Math.abs(h - y)))) : h;
 export function forme(x, z) {
   const h = avantRoute(x, z);
-  if (x > -90 || x < -300 || z < -380 || (z > -70 && (x > -140 || x < -212))) return h; // loin de la route
+  if (x > -90 || x < -300 || z < -380 || (z > -70 && (x > -140 || x < -212))) return formeC(h, x, z); // loin de la route (la coopérative, plus bas)
   const q = procheRoute(x, z, PORTEE);
-  return talus(h, q.d, q.y);
+  return formeC(talus(h, q.d, q.y), x, z, q.d);
+}
+
+/* ---------------------------------------------------------------- la coopérative
+   (Teddy, 09/12/2026 : « tu vas créer une ferme derrière la zone d'habitation bien plus loin qui va gérer justement toutes
+   ces parcelles. tu vas faire attention aux détails. » ; « coopérative, grande avec des cuves, et du matériel, qui fait
+   aussi office de CUMA/ETA ») La cave coopérative du pays (cooperative.js : le décor et ce qui vit), au nord des Varennes,
+   au fond du vallon qui sépare la grande colline du nord de celle de l'est : un plateau taillé dans la pente (COOP : à plat
+   à y, ses talus d'autant plus larges que l'écart est grand, déblais au nord-ouest et à l'est, un peu de remblai au sud),
+   et sa route (ROUTE_C : un point par mètre), qui s'embranche sur la route du château (au point JC de ROUTE, à angle
+   droit, vers l'est) et suit à flanc de coteau la courbe de niveau des 15 à 20 m, au-dessus du quartier, jusqu'au portail
+   (profil : le relief lissé, 8,5 % au plus ; déblai côté colline, remblai côté vallée). Une impasse : elle ne raccourcit
+   aucun itinéraire. Le tout est porté par la grille fine du nord (NORD, plus bas) ; ses 40 premiers mètres sont dans celle
+   du château (ZONE). Les vignes des adhérents (VIGNES_C : x0, z0, x1, z1, cépage ; rangs le long de z, dans le sens de
+   la pente), sur les coteaux autour : ni arbre des collines ni balle de foin (reserve). */
+export const COOP = { x0: 104, x1: 188, z0: -346, z1: -266, y: 20, portail: { x: 104, z: -278 } };
+export const VIGNES_C = [[-78, -238, -30, -218, 'chenin'], [-20, -238, 38, -218, 'cabernet'], [50, -244, 90, -219, 'chenin'],
+  [32, -300, 78, -277, 'cabernet'], [118, -384, 176, -360, 'chenin'], [200, -330, 228, -286, 'cabernet']];
+export const JC = 270;
+const PENTE_C = 0.085;
+const SC = (() => {
+  const a = JC - 2, b = JC + 2, l = Math.hypot(ROUTE.x[b] - ROUTE.x[a], ROUTE.z[b] - ROUTE.z[a]), tx = (ROUTE.x[b] - ROUTE.x[a]) / l, tz = (ROUTE.z[b] - ROUTE.z[a]) / l;
+  const J = [ROUTE.x[JC], ROUTE.z[JC]], E = [-tz, tx]; // (vers l'est, à angle droit de la route du château)
+  return echantillonner([J, [J[0] + E[0] * 12, J[1] + E[1] * 12], [-100, -257.5], [-65, -259.5], [-30, -260.5], [5, -261], [40, -261], [68, -263], [88, -270], [100, -277], [COOP.portail.x + 4, COOP.portail.z]]);
+})(), NC = SC.length;
+export const ROUTE_C = { x: new Float32Array(NC), z: new Float32Array(NC), y: new Float32Array(NC), n: NC };
+{
+  // comme celui de la route du château : le relief lissé, la pente bornée ; au départ, la hauteur de la route du château
+  // (ses 7 premiers mètres sont sur sa chaussée et son bas-côté) ; en arrivant, celle du plateau (les 6 derniers mètres
+  // avant le portail et au-delà)
+  const R = ROUTE_C, hn = new Float64Array(NC), fixe = new Float64Array(NC);
+  for (let i = 0; i < NC; i++) { R.x[i] = SC[i][0]; R.z[i] = SC[i][1]; hn[i] = avantRoute(SC[i][0], SC[i][1]); fixe[i] = i < 7 ? ROUTE.y[JC] : SC[i][0] > COOP.portail.x - 6 ? COOP.y : NaN; }
+  const fixer = y => { for (let i = 0; i < NC; i++) if (fixe[i] === fixe[i]) y[i] = fixe[i]; };
+  const lisser = (y, k) => { const o = new Float64Array(NC); for (let i = 0; i < NC; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(NC - 1, i + k); j++) { s += y[j]; c++; } o[i] = s / c; } return o; };
+  const borner = (y, n) => {
+    for (let passe = 0, bouge = 1; passe < n && bouge > 1e-5; passe++) {
+      bouge = 0; fixer(y);
+      for (let i = 1; i < NC; i++) { if (fixe[i] === fixe[i]) continue; const v = Math.min(Math.max(y[i], y[i - 1] - PENTE_C), y[i - 1] + PENTE_C); bouge = Math.max(bouge, Math.abs(v - y[i])); y[i] = v; }
+      for (let i = NC - 2; i >= 0; i--) { if (fixe[i] === fixe[i]) continue; const v = Math.min(Math.max(y[i], y[i + 1] - PENTE_C), y[i + 1] + PENTE_C); bouge = Math.max(bouge, Math.abs(v - y[i])); y[i] = v; }
+    }
+  };
+  let y = lisser(hn, 20); fixer(y);
+  borner(y, 300);
+  for (let k = 0; k < 3; k++) { y = lisser(y, 8); fixer(y); }
+  borner(y, 60); fixer(y);
+  for (let i = 0; i < NC; i++) R.y[i] = y[i];
+}
+const CASES_C = new Map();
+for (let i = 0; i < NC; i++) {
+  const k = Math.floor(ROUTE_C.x[i] / CASE) * 4096 + Math.floor(ROUTE_C.z[i] / CASE);
+  let l = CASES_C.get(k); if (!l) CASES_C.set(k, l = []); l.push(i);
+}
+// le point de la route de la coopérative le plus proche (à moins de portee m) : comme procheRoute
+export const PROCHE_C = { d: Infinity, i: 0, y: 0 };
+export function procheCoop(x, z, portee) {
+  const P = PROCHE_C, n = Math.ceil(portee / CASE), cx = Math.floor(x / CASE), cz = Math.floor(z / CASE);
+  let d2 = portee * portee, best = -1;
+  for (let a = cx - n; a <= cx + n; a++) for (let b = cz - n; b <= cz + n; b++) {
+    const l = CASES_C.get(a * 4096 + b);
+    if (!l) continue;
+    for (const i of l) { const dx = ROUTE_C.x[i] - x, dz = ROUTE_C.z[i] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; best = i; } }
+  }
+  P.i = best; P.d = best < 0 ? Infinity : Math.sqrt(d2); P.y = best < 0 ? 0 : ROUTE_C.y[best];
+  return P;
+}
+// ce que touche la coopérative (son plateau et ses talus, sa route et ses talus), pour ne rien calculer ailleurs
+const BOITE_C = { x0: Math.min(...ROUTE_C.x) - PORTEE, x1: COOP.x1 + 30, z0: COOP.z0 - 30, z1: Math.max(...ROUTE_C.z) + PORTEE };
+const NJ = (() => { const a = JC - 2, b = JC + 2, l = Math.hypot(ROUTE.x[b] - ROUTE.x[a], ROUTE.z[b] - ROUTE.z[a]); return [-(ROUTE.z[b] - ROUTE.z[a]) / l, (ROUTE.x[b] - ROUTE.x[a]) / l]; })();
+// Le relief retouché par la coopérative, sur la hauteur h déjà retouchée par la route du château (dR : la distance à son
+// axe) : le plateau et ses talus, puis la route et les siens. La chaussée de la route du château et ses bas-côtés gardent
+// leur hauteur ; de l'autre côté de la route du château (à l'ouest), rien ne change.
+export function formeC(h, x, z, dR = Infinity) {
+  const B = BOITE_C;
+  if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return h;
+  // (à plat 3 m au-delà de la cour : les mailles de la grille qui la touchent ont leurs quatre sommets à y)
+  const C = COOP, dx = Math.max(C.x0 - 3 - x, 0, x - C.x1 - 3), dz = Math.max(C.z0 - 3 - z, 0, z - C.z1 - 3), dp = Math.hypot(dx, dz);
+  if (dp < 30) h = mix(C.y, h, lisse(dp / Math.min(26, 5 + 1.3 * Math.abs(h - C.y))));
+  if (dR > VERGE) {
+    const q = procheCoop(x, z, PORTEE);
+    if (q.d < PORTEE && !(q.i < 10 && (x - ROUTE.x[JC]) * NJ[0] + (z - ROUTE.z[JC]) * NJ[1] < 0)) h = talus(h, q.d, q.y);
+  }
+  return h;
+}
+// un point (à m mètres près) du plateau, de la route et de ses bas-côtés, ou d'une vigne des adhérents
+export function dansCoop(x, z, m = 0) {
+  const B = BOITE_C, C = COOP;
+  if (x < B.x0 - m || x > Math.max(B.x1, 240) + m || z < B.z0 - 40 - m || z > B.z1 + m) return false;
+  if (x > C.x0 - 12 - m && x < C.x1 + 12 + m && z > C.z0 - 12 - m && z < C.z1 + 12 + m) return true;
+  for (const [x0, z0, x1, z1] of VIGNES_C) if (x > x0 - 3 - m && x < x1 + 3 + m && z > z0 - 3 - m && z < z1 + 3 + m) return true;
+  return procheCoop(x, z, VERGE + 6 + m).d < VERGE + 6 + m;
+}
+// la chaussée de la coopérative (natureSol) : l'enrobé de la route et la cour du plateau, le gravier des bas-côtés
+function chausseeC(x, z) {
+  const C = COOP;
+  if (x > C.x0 - 0.5 && x < C.x1 + 0.5 && z > C.z0 - 0.5 && z < C.z1 + 0.5) return 'asphalte';
+  const d = procheCoop(x, z, DEMI + 1).d;
+  return d < DEMI + 0.2 ? 'asphalte' : d < DEMI + 0.75 ? 'gravier' : null;
 }
 
 /* ---------------------------------------------------------------- les grilles
@@ -146,6 +242,10 @@ export const FIN = 6;
 export const ZONE = { i0: 32, i1: 49, j0: 31, j1: 50 };
 ZONE.x0 = BORD + ZONE.i0 * PAS; ZONE.x1 = BORD + ZONE.i1 * PAS; ZONE.z0 = BORD + ZONE.j0 * PAS; ZONE.z1 = BORD + ZONE.j1 * PAS;
 ZONE.nx = (ZONE.i1 - ZONE.i0) * FIN; ZONE.nz = (ZONE.j1 - ZONE.j0) * FIN; ZONE.pas = PAS / FIN;
+// (la grille fine du nord, plus bas : la coopérative)
+export const NORD = { i0: 49, i1: 70, j0: 30, j1: 41 };
+NORD.x0 = BORD + NORD.i0 * PAS; NORD.x1 = BORD + NORD.i1 * PAS; NORD.z0 = BORD + NORD.j0 * PAS; NORD.z1 = BORD + NORD.j1 * PAS;
+NORD.nx = (NORD.i1 - NORD.i0) * FIN; NORD.nz = (NORD.j1 - NORD.j0) * FIN; NORD.pas = PAS / FIN;
 // hauteurs de la grille fine, sommet (a, b) en GRILLE[b * (nx + 1) + a]
 export const GRILLE = new Float32Array((ZONE.nx + 1) * (ZONE.nz + 1));
 {
@@ -169,8 +269,29 @@ export const GRILLE = new Float32Array((ZONE.nx + 1) * (ZONE.nz + 1));
       if (bordX) h = mix(forme(x, Z.z0 + m * PAS), forme(x, Z.z0 + (m + 1) * PAS), t);
       else h = mix(forme(Z.x0 + m * PAS, z), forme(Z.x0 + (m + 1) * PAS, z), t);
       if (k === 0) h = forme(x, z);
-    } else { const k = b * L + a; h = talus(avantRoute(x, z), Math.sqrt(D2[k]), YR[k]); }
+      if (a === Z.nx && z >= NORD.z0 && z <= NORD.z1) h = forme(x, z); // (à l'est, contre la grille du nord : la même hauteur des deux côtés, la route de la coopérative y passe)
+    } else { const k = b * L + a, d = Math.sqrt(D2[k]); h = formeC(talus(avantRoute(x, z), d, YR[k]), x, z, d); }
     GRILLE[b * L + a] = h;
+  }
+}
+
+/* La grille fine du nord (NORD) : les mailles i0..i1, j0..j1 du grand terrain (de x = -92,7 à 231,8, de z = -386,4 à
+   -216,4 : la route de la coopérative depuis la grille du château, le plateau et ses talus, le vallon), chacune en FIN x FIN,
+   comme ZONE. Ses sommets du bord suivent les arêtes du grand terrain, sauf à l'ouest, contre la grille du château : là, les
+   deux grilles prennent la hauteur retouchée elle-même (la route de la coopérative passe de l'une à l'autre). */
+export const GRILLE_N = new Float32Array((NORD.nx + 1) * (NORD.nz + 1));
+{
+  const Z = NORD, L = Z.nx + 1;
+  for (let b = 0; b <= Z.nz; b++) for (let a = 0; a <= Z.nx; a++) {
+    const x = Z.x0 + a * Z.pas, z = Z.z0 + b * Z.pas;
+    let h;
+    if ((a === 0 && z < ZONE.z0) || a === Z.nx || b === 0 || b === Z.nz) {
+      const bordX = a === 0 || a === Z.nx, k = (bordX ? b : a) % FIN, t = k / FIN, m = Math.floor((bordX ? b : a) / FIN);
+      if (bordX) h = mix(forme(x, Z.z0 + m * PAS), forme(x, Z.z0 + (m + 1) * PAS), t);
+      else h = mix(forme(Z.x0 + m * PAS, z), forme(Z.x0 + (m + 1) * PAS, z), t);
+      if (k === 0) h = forme(x, z);
+    } else h = forme(x, z);
+    GRILLE_N[b * L + a] = h;
   }
 }
 
@@ -515,6 +636,11 @@ export function terrain(x, z, y) {
     const u = (x - Z.x0) / Z.pas, v = (z - Z.z0) / Z.pas, a = Math.min(Z.nx - 1, Math.floor(u)), b = Math.min(Z.nz - 1, Math.floor(v)), L = Z.nx + 1, k = b * L + a;
     return maille(GRILLE[k], GRILLE[k + 1], GRILLE[k + L], GRILLE[k + L + 1], u - a, v - b);
   }
+  const N = NORD; // (la coopérative)
+  if (x > N.x0 && x < N.x1 && z > N.z0 && z < N.z1) {
+    const u = (x - N.x0) / N.pas, v = (z - N.z0) / N.pas, a = Math.min(N.nx - 1, Math.floor(u)), b = Math.min(N.nz - 1, Math.floor(v)), L = N.nx + 1, k = b * L + a;
+    return maille(GRILLE_N[k], GRILLE_N[k + 1], GRILLE_N[k + L], GRILLE_N[k + L + 1], u - a, v - b);
+  }
   if (x * x + z * z < 170 * 170) return 0; // au cœur du monde, tout est plat
   const u = (x - BORD) / PAS, v = (z - BORD) / PAS, i = Math.floor(u), j = Math.floor(v);
   const x0 = BORD + i * PAS, z0 = BORD + j * PAS;
@@ -541,6 +667,7 @@ export function ramener(x, z, r) {
 export function reserve(x, z, marge = 0) {
   const C = CHATEAU;
   if (Math.hypot(x - C.x, z - C.z) < C.plateau + 12 + marge) return true;
+  if (dansCoop(x, z, marge)) return true; // (la coopérative : son plateau, sa route, les vignes des adhérents)
   return procheRoute(x, z, VERGE + 6 + marge).d < VERGE + 6 + marge;
 }
 // la chaussée (pour la nature du sol) : 'asphalte' sur la route du château, 'paves' sur le tour, null ailleurs ; y : la
@@ -553,6 +680,7 @@ export function chaussee(x, z, y) {
     for (const [x0, z0, x1, z1] of COUR) if (dx > x0 && dx < x1 && dz > z0 && dz < z1) return 'gravier';
   }
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
+  if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }
