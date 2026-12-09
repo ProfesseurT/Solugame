@@ -176,6 +176,7 @@ const effets = new EffetsVehicule(particules, traces, col, rnd); // fumée, trac
 let choixHeros = stocke.lire('tournee-generale-heros') || 'vigneron';
 if (!HEROS[choixHeros]) choixHeros = 'vigneron';
 let joueur = new Pieton(perso(HEROS[choixHeros]));
+joueur.pousser = pousserJoueur; // (hors des véhicules et des voitures, dans son update : plus bas)
 scene.add(joueur.m.groupe);
 joueur.placer(L.depart.x, L.depart.z, L.depart.h);
 
@@ -605,7 +606,7 @@ const jeu = {
     if (h === choixHeros || !HEROS[h] || gestes.actif) return;
     choixHeros = h; stocke.ecrire('tournee-generale-heros', h);
     const ancien = joueur;
-    joueur = new Pieton(perso(HEROS[h]));
+    joueur = new Pieton(perso(HEROS[h])); joueur.pousser = pousserJoueur;
     joueur.pos.copy(ancien.pos); joueur.h = ancien.h; joueur.assis = ancien.assis;
     ancien.m.groupe.removeFromParent();
     ancien.m.groupe.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
@@ -1792,6 +1793,18 @@ function horsDesVehicules(p, r) {
     }
   }
 }
+// Le joueur à pied, repoussé hors de ce qui bouge : appelé par son update (pieton.js : pousser), après ses collisions et
+// avant sa vitesse réelle et son dessin (Teddy, 09/12/2026 : « le personnage qui tremble quand on court » ; repoussé
+// après l'update, il était dessiné dans la voiture et courait sur place)
+function pousserJoueur(p) {
+  horsDesVehicules(p.pos, p.r);
+  if (att.attelee) att.pousser(p.pos, p.r);
+  horsDesVoitures();
+  velos.pousser(p.pos, p.r); // (on ne traverse pas un vélo)
+  // (le car de la ligne 12, arrêté sur la départementale : quartier.js le refait après avoir fait rouler ses cars, pour un
+  // car qui avance sur le personnage ; seul, il le repoussait après coup, et l'on courait sur place, dessiné dans le car)
+  for (const car of quartier.cars) if (car.etat !== 'absent') quartier.repousser(car, p.pos);
+}
 // À pied contre une voiture qui roule : on est repoussé (petit saut de côté si elle va vite), elle pile et klaxonne
 function horsDesVoitures() {
   const j = joueur;
@@ -2011,10 +2024,6 @@ function marcher(dtm) {
   // au clavier, les flèches font marcher et Maj courir ; au doigt et à la manette, on marche ou l'on court selon l'appui
   if (joueur.service) joueur.update(dtm, 0, 0, 0, false, col, temps);
   else joueur.update(dtm, wx, wz, force, ctrl.courir, col, temps, ctrl.fleches && !ctrl.courir ? MARCHE : undefined);
-  horsDesVehicules(joueur.pos, joueur.r);
-  if (att.attelee) att.pousser(joueur.pos, joueur.r);
-  horsDesVoitures();
-  velos.pousser(joueur.pos, joueur.r); // (on ne traverse pas un vélo)
   // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle)
   const pp = Math.floor(joueur.anim.ph * 2);
   if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y), joueur.v); }

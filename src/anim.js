@@ -135,6 +135,9 @@ export class Anim {
     // le cap à l'image d'avant
     this.Ss = 1; this.wM = 0; this.ST = new Float64Array(20); this.wC = 0; this.KF = new Float64Array(2); this.POSE = new Float64Array(2); this.R0 = new Float64Array(6); this.KR = 0.06;
     this.rec = -1; this.recT = 0; this.recD = 0.25; this.recDernier = -1; this.recW = 0; this.hvP = 0; this.enMarche = 0;
+    // en courant, la jambe qui quitte le sol relâche le bassin peu à peu (poseDebout) : par jambe, la hauteur que permettait
+    // l'appui à sa dernière image, sa vitesse, et si elle est notée
+    this.RL = new Float64Array(6);
     this.ry = 0; this.rp = 0; this.cy = 0; this.cp = 0; this.tCoup = 1 + r() * 3;
     this.poids = 0; this.poidsC = r() < 0.5 ? 1 : -1; this.tPoids = 2 + r() * 5;
     this.wTel = 0; this.envie = 0; this.tEnvie = 8 + r() * 20; this.repos = 0;
@@ -562,21 +565,49 @@ export class Anim {
     const roulisB = 0.06 * wg * (1 - w) * s1 + 0.045 * this.poids * (1 - wg) + 0.04 * this.recW;
     const bx = 0.03 * this.poids * (1 - wg) + 0.024 * s1 * wg * (1 - w) - this.bank * 0.35 + 0.03 * this.recW, bz = -0.06 * choc - 0.12 * cr;
     const yb0 = LG[4] - 0.014 + wg * (0.011 * (1 - w) - (0.012 + 0.005 * vn) * w);
-    let yb = yb0 - 0.03 * w * wg * Math.cos(2 * TAU * (ph - beta / 2));
+    const yn = yb0 - 0.03 * w * wg * Math.cos(2 * TAU * (ph - beta / 2)); // (le bassin voulu, avant ce que permettent les jambes)
+    let yb = yn;
+    // jamais plus bas que ce qu'une foulée demande : un pied trop loin reste un peu court (la jambe tendue), le bassin ne
+    // plonge pas (la fente) ; en courant, il s'y pose en douceur, sur sb (il butait net, puis restait à plat quatre ou cinq
+    // images)
+    const bas = yb0 - 0.04 - 0.025 * w, sb = 0.03 * w;
     {
       for (let j = 0; j < 2; j++) {
         // la hanche au plus haut pour que la jambe atteigne sa cheville, le genou plié de f (longueur de la jambe : Le²)
         const sg = JAMBES[j][1], P = PIEDS, k = 6 * j, Le2 = L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(P[k + F]);
         const dx = P[k + X] - bx - sg * dm.xh, dz = P[k + Z] - bz + sg * dm.xh * Math.sin(lacetB);
-        const haut = P[k + Y] + Math.sqrt(Math.max(0.01, Le2 - dx * dx - dz * dz)) - DIM.yHanche - sg * dm.xh * roulisB;
+        let haut = P[k + Y] + Math.sqrt(Math.max(0.01, Le2 - dx * dx - dz * dz)) - DIM.yHanche - sg * dm.xh * roulisB;
+        // En courant (Teddy, 09/12/2026 : « le personnage qui tremble quand on court »), la jambe qui quitte le sol relâche
+        // le bassin peu à peu. À la fin de l'appui, le pied loin derrière tient le bassin au plus bas (sur `bas`) ; une fois
+        // levé, la jambe en l'air, le genou peu plié, le tenait encore tant que le pied restait derrière, puis le lâchait
+        // d'un coup quand il passait dessous : le bassin remontait de 5 cm en une image à 3,4 m/s, de 9 cm en trois images à
+        // 5,6 m/s, à chaque pas (sa vitesse verticale sautait de 1,6 à 3,8 m/s d'une image à l'autre). Désormais la jambe en
+        // l'air ne compte plus sur la première moitié de l'envol (son genou plie autant qu'il faut), et revient peu à peu
+        // pour se poser (de 45 à 85 centièmes de l'envol) ; à sa place, ce que permettait l'appui à sa dernière image (sa
+        // hauteur, sa vitesse) continue sur sa lancée et rejoint le bassin voulu sur les 60 premiers centièmes, sans
+        // cassure (`RL`). À la marche (w = 0), rien ne change.
+        if (bouge && w > 0.01 && !z0 && dt > 0) {
+          const r = 3 * j, qj = ph + JAMBES[j][2], qf = qj - Math.floor(qj), RL = this.RL;
+          if (qf < beta) { const c = haut > bas - sb ? haut : bas - sb; RL[r + 1] = RL[r + 2] ? (c - RL[r]) / dt : 0; RL[r] = c; RL[r + 2] = 1; }
+          else {
+            const u = (qf - beta) / (1 - beta), u2 = u < 0.45 ? 0 : u > 0.85 ? 1 : (u - 0.45) / 0.4, s2 = u2 * u2 * u2 * (u2 * (u2 * 6 - 15) + 10);
+            let c = haut + 0.4 * (1 - s2);
+            if (RL[r + 2]) {
+              const ur = u / 0.6;
+              if (ur < 1) {
+                const vv = RL[r + 1] < -1.5 ? -1.5 : RL[r + 1] > 0 ? 0 : RL[r + 1], s = ur * ur * ur * (ur * (ur * 6 - 15) + 10);
+                const ext = RL[r] + vv * u * (1 - beta) / f, vise = yn + 0.01;
+                c = ext + (vise - ext) * s;
+              } else RL[r + 2] = 0;
+            }
+            haut += (c - haut) * w;
+          }
+        } else if (dt > 0) this.RL[3 * j + 2] = 0;
         // le plus petit des deux, raccordé sans cassure sur 2 cm
         const h = Math.max(0.02 - Math.abs(yb - haut), 0) / 0.02;
         yb = Math.min(yb, haut) - h * h * 0.005;
       }
-      // jamais plus bas que ce qu'une foulée demande : un pied trop loin reste un peu court (la jambe tendue), le
-      // bassin ne plonge pas (la fente)
-      const bas = yb0 - 0.04 - 0.025 * w;
-      if (yb < bas) yb = bas;
+      if (yb < bas + sb) { const x = yb - bas; yb = x <= -sb ? bas : bas + (x + sb) * (x + sb) / (4 * sb); }
     }
     const b = o[OS.bassin];
     b.position.set(bx, yb - 0.13 * att - 0.4 * cr, bz);
