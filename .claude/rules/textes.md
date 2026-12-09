@@ -16,3 +16,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (09/12/2026) `CHARIOTS` : les étiquettes des chariots du Grand Panier (`pousser`, `relever`, `prendre`, `lacher`) et ce que dit l'employé qui les ramène (`employe` : `va`, `releve`, `range`, `joueur` quand on lui en prend un, `saute` devant un véhicule).
 
 (09/12/2026) `COOPERATIVE` : ce que disent ceux qui travaillent à la coopérative (cooperative.js : `caviste`, `cavisteHaut`, `mecanicien`, `laveur`, `vendeuse`, `cariste`, `tractoriste`) ; une coopérative inventée : aucun chiffre, aucune promesse.
+
+(09/12/2026, lissage) Les textes restent écrits avec des espaces ordinaires (« Prévente : 4,99 € ») : l'affichage les rend insécables (outils.js `typographie`). `BUREAU.texteMessage` est une fonction du salut (« Bonjour » ou « Bonsoir », mission.js `salut`) : le soir, le message préparé souhaite une bonne soirée.

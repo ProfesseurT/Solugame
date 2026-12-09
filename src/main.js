@@ -27,7 +27,7 @@ import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habi
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
-import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule } from './outils.js';
+import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule, typographie } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
@@ -66,6 +66,7 @@ const T0 = performance.now(); // mesures du démarrage (banc d'essai)
 // script du jeu jusqu'à son arrivée, une à deux secondes sur un réseau mobile lent). Le texte s'affiche aussitôt, la police
 // arrive ensuite (display=swap). Les panneaux du décor sont dessinés avec des polices du système.
 { const l = $('polices'); if (l) l.rel = 'stylesheet'; }
+typographie(document.body); // (les espaces insécables de la typographie française, à l'affichage : outils.js)
 const tactile = matchMedia('(pointer: coarse)').matches;
 const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, ecrire(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* navigation privée */ } } };
 

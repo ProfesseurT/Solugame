@@ -123,6 +123,14 @@
 //             fermeture, les voitures qui repartent
 //   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
+//   lissage-jeu les écrans du jeu passés en revue (lissage du 09/12/2026 ; à lancer au téléphone, 360x640 et 390x844, et à
+//             l'ordinateur, 1280x720) : l'accueil, l'aide, le HUD, chaque appli du téléphone, l'appel et la commande, le
+//             portable et des vues de Vitisoft, le règlement, le navigateur, les missions 2 et 3 écran par écran, les cartes
+//             de fin des missions 1 à 3 ; partout, la typographie (aucune espace ordinaire avant « : ; ? ! », dans les
+//             guillemets, entre un nombre et ce qu'il compte), rien qui sorte du téléphone, du portable ni de l'écran, le
+//             libellé et la valeur des Réglages écartés ; « Continuer » collé en bas d'une carte de fin qui défile ; les
+//             étiquettes du monde : jamais deux qui se chevauchent, jamais sur la mini-carte, l'objectif ou l'argent
+//             (autour du tracteur, du van et de l'enjambeur, sous le hangar) ; captures lj-*
 //   rejouercaisse la caisse des portes ouvertes rejouée seule, la mission 4 gagnée : « Rejouer la caisse » et le meilleur
 //             service sur l'accueil et dans l'app Missions ; le jour J à 10 h, tout installé, un nouveau tirage ; les dix
 //             clients, le bilan, Marc ; rejouée depuis le téléphone (la page rechargée)
@@ -208,6 +216,17 @@ const navigateur = await puppeteer.launch({
   defaultViewport: { width: W, height: H, deviceScaleFactor: W < 600 ? 2 : 1, isMobile: W < 600, hasTouch: W < 600 },
 });
 const page = await navigateur.newPage();
+// La typographie de l'affichage (outils.js, typographie : les espaces insécables U+00A0, le gluon U+2060 des numéros de
+// facture) ôtée à la lecture : les contrôles comparent le texte de la page (textContent, innerText) à celui de textes.js,
+// écrit avec des espaces ordinaires. La fine insécable des milliers (U+202F) reste : toLocaleString('fr-FR') l'écrit aussi.
+// Le banc lissage-jeu lit, lui, les nœuds de texte tels qu'ils s'affichent (Text.data).
+await page.evaluateOnNewDocument(() => {
+  const nu = s => (typeof s === 'string' ? s.replace(/\u00a0/g, ' ').replace(/\u2060/g, '') : s);
+  for (const [P, k] of [[Node.prototype, 'textContent'], [HTMLElement.prototype, 'innerText']]) {
+    const d = Object.getOwnPropertyDescriptor(P, k);
+    Object.defineProperty(P, k, { ...d, get() { return nu(d.get.call(this)); } });
+  }
+});
 const erreurs = [];
 page.on('pageerror', e => erreurs.push('pageerror: ' + e.message));
 // (l'environnement, pas le jeu : une police de Google Fonts qui ne charge pas faute de réseau, le périphérique audio de la
@@ -8536,6 +8555,217 @@ if (scenario === 'design') {
     tel.ouvrir('viticode'); document.querySelector('#app [data-a="vc-fiche"]').click(); CL.step(2);
   });
   await pas('fin-m2', () => { CL.jeu.tel.fermer(); CL.jeu.finMission2(); CL.step(5); });
+}
+
+if (scenario === 'lissage-jeu') {
+  // Les écrans du jeu passés en revue (Teddy, 09/12/2026 : « repérer tous les petits détails de structures, d'incohérences
+  // de jeux et de design ») : à chaque écran, ce qui se voit est contrôlé (LJ, plus bas) ; les captures (lj-*) pour l'œil.
+  // La typographie se lit dans les nœuds de texte tels qu'ils s'affichent (Text.data : la lecture de textContent, elle, rend
+  // des espaces ordinaires, en tête de ce fichier).
+  await ev(() => {
+    const vu = el => {
+      if (!el.isConnected) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return false;
+      for (let e = el; e && e !== document.documentElement; e = e.parentElement) { if (e.hidden) return false; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; }
+      return true;
+    };
+    const nom = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+    const court = el => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    window.LJ = {
+      // une espace ordinaire avant « : ; ? ! », dans les guillemets, entre un nombre et ce qu'il compte, dans les milliers
+      // (outils.js, typo, les rend insécables à l'affichage)
+      typo() {
+        const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), RE = /\S [:;?!»]|« |\d \d{3}(?!\d)|\d [\p{L}€%]/u;
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const p = n.parentElement, m = RE.exec(n.data);
+          if (m && p && !/^(STYLE|SCRIPT|TEXTAREA)$/.test(p.tagName) && vu(p)) out.push(nom(p) + ' « ' + n.data.slice(Math.max(0, m.index - 20), m.index + 8) + ' »');
+        }
+        return out;
+      },
+      // ce qui sort de son cadre en largeur (le téléphone, le portable, l'écran), sauf dans ce qui défile ou coupe exprès ;
+      // le téléphone, penché à l'ordinateur, est mesuré droit
+      deborde(racine, cadre) {
+        const t = document.querySelector('#tel'), tr0 = t.style.transform, tn0 = t.style.transition;
+        t.style.transition = 'none'; t.style.transform = 'none';
+        const C = cadre.getBoundingClientRect(), out = [];
+        for (const el of racine.querySelectorAll('*')) {
+          if (!vu(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.left >= C.left - 1 && r.right <= C.right + 1) continue;
+          let coupe = false;
+          for (let e = el.parentElement; e && e !== racine.parentElement; e = e.parentElement) { const s = getComputedStyle(e); if (s.overflowX !== 'visible') { const R = e.getBoundingClientRect(); if (R.left >= C.left - 1 && R.right <= C.right + 1) { coupe = true; break; } } }
+          if (!coupe) out.push(nom(el) + ' [' + Math.round(r.left - C.left) + ' .. ' + Math.round(r.right - C.left) + ' sur ' + Math.round(C.width) + '] ' + court(el));
+        }
+        t.style.transform = tr0; t.style.transition = tn0;
+        return out;
+      },
+      // les lignes des Réglages : le libellé et la valeur écartés (« Radio des véhicules » et « Radio Sarment »)
+      reglages() {
+        const out = [];
+        for (const b of document.querySelectorAll('#app .reg')) { const [a, c] = b.children; if (!a || !c || !vu(c)) continue; const A = a.getBoundingClientRect(), Cc = c.getBoundingClientRect(); if (Math.min(A.bottom, Cc.bottom) - Math.max(A.top, Cc.top) > 2 && Cc.left - A.right < 8) out.push(court(a) + ' / ' + court(c) + ' (' + (Cc.left - A.right).toFixed(1) + ' px)'); }
+        return out;
+      },
+      // les étiquettes du monde visibles : deux qui se chevauchent ; une sur le HUD du haut
+      etiquettes() {
+        const e = [...document.querySelectorAll('#etiquettes .etiquette')].filter(x => !x.hidden && vu(x)), out = [];
+        const inter = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+        for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) if (inter(e[i].getBoundingClientRect(), e[j].getBoundingClientRect())) out.push('« ' + court(e[i]) + ' » sur « ' + court(e[j]) + ' »');
+        const hud = ['carte', 'obj-bloc', 'statut'].map(id => document.getElementById(id)).filter(x => x && vu(x));
+        for (const x of e) if (!x.classList.contains('bulle')) for (const h of hud) if (inter(x.getBoundingClientRect(), h.getBoundingClientRect())) out.push('« ' + court(x) + ' » sur #' + h.id);
+        return out;
+      },
+      visibles() { return [...document.querySelectorAll('#etiquettes .etiquette')].filter(x => !x.hidden && vu(x)).map(court); },
+      // tout ce qu'on contrôle sur l'écran affiché
+      ecran() {
+        const r = [], tel = document.querySelector('#tel.ouvert #app'), pc = document.querySelector('#pc:not([hidden])');
+        for (const x of LJ.typo()) r.push('typographie : ' + x);
+        if (tel) { for (const x of LJ.deborde(tel, tel)) r.push('sort du téléphone : ' + x); for (const x of LJ.reglages()) r.push('Réglages collés : ' + x); }
+        // à l'ordinateur, le téléphone ouvert à droite : le sous-titre à côté, pas dessous
+        const st = document.querySelector('#sous-titre.vu');
+        if (tel && st && innerWidth >= 820 && vu(st) && (st.textContent || '').trim()) {
+          const t = document.querySelector('#tel'), tr0 = t.style.transform, tn0 = t.style.transition;
+          t.style.transition = 'none'; t.style.transform = 'none';
+          const A = st.getBoundingClientRect(), B = t.getBoundingClientRect();
+          t.style.transform = tr0; t.style.transition = tn0;
+          if (A.right > B.left + 2 && A.left < B.right && A.bottom > B.top && A.top < B.bottom) r.push('sous-titre sous le téléphone : « ' + court(st) + ' » (' + Math.round(A.right - B.left) + ' px)');
+        }
+        if (pc) for (const x of LJ.deborde(pc, document.documentElement)) r.push('sort de l\'écran (portable) : ' + x);
+        for (const x of LJ.deborde(document.querySelector('#hud'), document.documentElement)) r.push('sort de l\'écran (HUD) : ' + x);
+        for (const x of LJ.etiquettes()) r.push('étiquettes : ' + x);
+        return r;
+      },
+    };
+    window.ASSIS = () => {
+      const J = CL.jeu, BU = J.lieux.bureau;
+      CL.finirGeste();
+      if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); }
+      if (!J.dedans) { J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
+      J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      return J.pc.ouvert;
+    };
+    window.CLIC = s => { const e = document.querySelector('#pc ' + s); if (!e) throw new Error('absent du portable : ' + s); e.click(); CL.step(1); };
+    window.TC = s => { const e = document.querySelector('#app ' + s); if (!e) throw new Error('absent du téléphone : ' + s); e.click(); CL.step(1); };
+  });
+  // un écran : on y va (f), on le contrôle, on le capture
+  const pas = async (nom, f, ...a) => {
+    const r = await ev(f, ...a).catch(e => 'interrompu : ' + e.message);
+    if (r) { ok(false, nom + ' : ' + r); return; }
+    // (une bannière arrive agrandie d'une fois et demie et se pose en 0,36 s, une étiquette arrive en fondu : on les attend)
+    await new Promise(t => setTimeout(t, 450));
+    const fautes = await ev(() => LJ.ecran());
+    ok(!fautes.length, nom + (fautes.length ? ' : ' + fautes.slice(0, 6).join(' | ') + (fautes.length > 6 ? ' (et ' + (fautes.length - 6) + ' de plus)' : '') : ''));
+    if (nom.startsWith('fin')) {
+      await new Promise(t => setTimeout(t, 1100)); // (la carte et sa médaille arrivées)
+      // une carte plus haute que l'écran : « Continuer » collé à 10 px du bas, dans son pied de bord à bord (rien du texte
+      // qui défile ne passe à côté ni dessous) ; ou, s'il ne s'est pas collé, à sa place, le bas de la carte en vue
+      const c = await ev(() => {
+        const f = document.querySelector('#fin'), p = document.querySelector('.fin-pied'), C = document.querySelector('.carte-fin');
+        if (f.scrollHeight <= f.clientHeight + 2) return null;
+        f.scrollTop = 0;
+        const r = p.getBoundingClientRect(), k = C.getBoundingClientRect();
+        return { bas: Math.round(innerHeight - r.bottom), g: Math.round(r.left - k.left), d: Math.round(k.right - r.right), carte: Math.round(innerHeight - k.bottom) };
+      });
+      if (c) ok(((c.bas >= 8 && c.bas <= 12) || c.carte >= 0) && c.g <= 2 && c.d <= 2, `${nom} : la carte défile, « Continuer » à ${c.bas} px du bas (le bas de la carte à ${c.carte} px), son pied à ${c.g} et ${c.d} px des bords de la carte`);
+    }
+    await capture('lj-' + nom);
+  };
+  // la typographie elle-même (outils.js, typo) : ce qu'elle rend, et rien de plus quand on la repasse
+  {
+    const r = await ev(async () => {
+      const p = document.createElement('p'); document.body.appendChild(p);
+      const essais = [['Prévente : 4,99 € HT/mois', 'Prévente\u00a0: 4,99\u00a0€ HT/mois'], ['« Continuer » ?', '«\u00a0Continuer\u00a0»\u00a0?'], ['3 500 comptes', '3\u202f500\u00a0comptes'],
+        ['à 7 h 30 ; le F-2026-0098 !', 'à 7\u00a0h\u00a030\u00a0; le F-\u20602026-\u20600098\u00a0!'], ['17:42, 12,5%', '17:42, 12,5%']];
+      const out = [];
+      for (const [a, b] of essais) {
+        p.textContent = a; await new Promise(t => setTimeout(t, 0));
+        const d1 = p.firstChild.data; p.firstChild.data = d1; await new Promise(t => setTimeout(t, 0));
+        out.push([a, d1 === b && p.firstChild.data === b]);
+      }
+      p.remove();
+      return out;
+    });
+    for (const [a, c] of r) ok(c, `la typographie de « ${a} » (insécables, gluon du tiret ; repassée, rien ne change)`);
+  }
+  await new Promise(t => setTimeout(t, 2500));
+  await pas('accueil', () => { });
+  await pas('aide', () => { const d = document.querySelector('#aide details') || document.querySelector('details'); if (d) d.open = true; });
+  await ev(() => { const d = document.querySelector('details[open]'); if (d) d.open = false; CL.jouer(); CL.step(240); });
+  // mission 1 : le HUD, le téléphone et chaque appli
+  await pas('hud', () => { const M = CL.jeu.lieux.maison; CL.teleporter(M.x + 0.6, M.z + 2.4, Math.PI); CL.step(40); });
+  for (const app of ['accueil', 'bureau', 'commande', 'tournee', 'viticode', 'phyto', 'messages', 'missions', 'reglages', 'credits']) await pas('tel-' + app, a => { CL.jeu.hud.vider(); CL.jeu.tel.ouvrir(a); CL.step(3); }, app);
+  // (une réplique longue, le téléphone ouvert : à l'ordinateur, elle passait à moitié sous le téléphone)
+  await pas('tel-sous-titre', () => { CL.jeu.hud.dire([{ qui: '', txt: 'Pour le QR code, il me faut les valeurs du labo : un échantillon à l\'œnologue d\'abord, puis la fiche dans Viticode.' }]); CL.jeu.tel.ouvrir('viticode'); CL.step(30); });
+  await pas('tel-appel', () => { CL.jeu.hud.vider(); CL.step(60); CL.jeu.tel.ouvrir('bureau'); TC('[data-a="rappel:cave"]'); CL.step(200); });
+  await pas('tel-commande-cave', () => { CL.step(700); });
+  await pas('tel-tournee-prete', () => { const m = CL.mission; for (const id of ['cave', 'bar', 'treille']) m.client(id).statut = 'signee'; CL.jeu.tel.ouvrir('tournee'); CL.step(3); });
+  // les étiquettes du monde, la balise sur le véhicule : autour du tracteur, du van et de l'enjambeur, sous le hangar
+  // (une étiquette apparaît en fondu, image après image : chaque place est vue après quelques images dessinées)
+  {
+    await ev(() => { CL.jeu.tel.fermer(); CL.step(30); });
+    const out = [], vus = new Set();
+    for (const g of ['tracteur', 'van', 'enjambeur']) {
+      for (const [dx, dz] of [[3.7, 0], [-3.7, 0], [0, 4], [0, -4], [2.6, 2.6]]) for (let k = 0; k < 8; k += 2) {
+        await ev((g, dx, dz, k) => { const p = CL.vehicule(g).p.pos; CL.teleporter(p.x + dx, p.z + dz, k * Math.PI / 4); CL.step(36); }, g, dx, dz, k);
+        await new Promise(t => setTimeout(t, 250));
+        const r = await ev(() => ({ v: LJ.visibles(), e: LJ.etiquettes() }));
+        for (const v of r.v) if (!/ · \d+ m$/.test(v)) vus.add(v);
+        for (const x of r.e) out.push(g + ' (' + dx + ', ' + dz + ', cap ' + k + ') : ' + x);
+      }
+    }
+    ok([...vus].some(v => v.startsWith('Monter')), 'autour des véhicules du domaine, « Monter » proposé (' + [...vus].join(', ') + ')');
+    ok(!out.length, 'autour des véhicules du domaine, sous le hangar : aucune étiquette sur une autre ni sur le HUD du haut' + (out.length ? ' : ' + out.slice(0, 5).join(' | ') : ''));
+  }
+  // (à 3,7 m à l'est du tracteur, sous le hangar, « Monter dans l'enjambeur » : ramenée en haut de l'écran, elle couvrait
+  // l'objectif)
+  await pas('etiquette-enjambeur', () => { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 3.7, p.z, 0); CL.step(40); });
+  // le portable du bureau du chai : le bureau de l'ordinateur, chaque vue de Vitisoft, le navigateur
+  await pas('pc-bureau', () => { if (!ASSIS()) return 'pas assis au portable'; });
+  await pas('pc-vitisoft', () => { CLIC('[data-a="lancer:vitisoft"]'); });
+  for (const v of ['factures', 'commandes', 'drm', 'clients']) await pas('pc-' + v, v => { CLIC(`[data-a="vue:${v}"]`); }, v);
+  await pas('pc-reglement', () => { CL.mission.retardataire.statut = 'depose'; CLIC('[data-a="vue:factures"]'); CLIC('[data-a="ouvrirReg"]'); });
+  for (const a of ['bureau', 'viticode', 'phyto']) await pas('pc-nav-' + a, a => { CLIC(`[data-a="lancer:${a}"]`); }, a);
+  await pas('fin-m1', () => { CLIC('[data-a="quitter"]'); CL.step(30); CL.jeu.finDemo(); CL.step(5); });
+  // mission 2 : le registre, la saisie en cinq écrans, l'export
+  // (levé du portable, sorti du bureau du chai : sinon la caméra de la pièce resterait, le joueur dans la cour)
+  await pas('m2-hud', () => {
+    document.querySelector('#continuer').click(); CL.step(5);
+    const J = CL.jeu, BU = J.lieux.bureau;
+    if (J.dedans) { J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
+    if (J.dedans) return 'toujours au bureau du chai';
+    CL.versMission2(); CL.step(300);
+  });
+  await pas('m2-claire', () => { CL.jeu.tel.ouvrir('messages'); CL.jeu.tel.action('fil:claire'); CL.step(2); });
+  await pas('m2-phyto', () => { const T = CL.traitement, p = T.parcelles.find(x => x.id === 'perrieres'); T.prete = true; T.etape = 'traiter'; p.traitee = true; T.notifier('phyto'); CL.step(15); CL.jeu.tel.ouvrir('phyto'); CL.step(2); });
+  await pas('m2-phytoP', () => { TC('[data-a="rp-nouveau"]'); });
+  await pas('m2-phytoD', () => { TC('[data-a="rp-cocher:perrieres"]'); TC('[data-a="rp-suite"]'); });
+  await pas('m2-phytoS', () => { for (let i = 0; i < 3; i++) TC('[data-a="rp-dose:cuivre:1"]'); TC('[data-a="rp-suite"]'); });
+  await pas('m2-phytoC', () => { TC('[data-a="rp-suite"]'); });
+  await pas('m2-phytoR', () => { TC('[data-a="rp-cible:Mildiou"]'); TC('[data-a="rp-suite"]'); });
+  await pas('m2-registre', () => { TC('[data-a="rp-enregistrer"]'); CL.step(3); });
+  await pas('m2-export', () => { TC('[data-a="rp-export"]'); });
+  await pas('fin-m2', () => { CL.jeu.tel.fermer(); CL.jeu.finMission2(); CL.step(5); });
+  // mission 3 : les messages, la fiche Viticode, le QR code, le test, la personnalisation, l'envoi
+  await pas('m3-hud', () => { document.querySelector('#continuer').click(); CL.versMission3(); CL.step(300); });
+  await pas('m3-labo', () => { const H = CL.habillage; H.messageLu(); H.echantillon = 'depose'; H.bulletin = true; CL.step(5); CL.jeu.tel.ouvrir('messages'); CL.jeu.tel.action('fil:labo'); });
+  await pas('m3-imprimerie', () => { CL.jeu.tel.ouvrir('messages'); CL.jeu.tel.action('fil:imprimerie'); });
+  await pas('m3-fiche', () => { CL.jeu.tel.ouvrir('viticode'); TC('[data-a="vc-fiche"]'); });
+  await pas('m3-fiche-remplie', () => {
+    for (const k of ['nom', 'millesime', 'appellation', 'lot']) TC(`[data-a="vc-remplir:${k}"]`);
+    TC('[data-a="vc-couleur:Rouge"]'); for (let i = 0; i < 4; i++) TC('[data-a="vc-degre:1"]');
+    TC('[data-a="vc-ingr:raisins"]'); TC('[data-a="vc-bio"]'); TC('[data-a="vc-ingr:sulfites"]');
+    for (let i = 0; i < 8; i++) TC('[data-a="vc-val:glucides:1"]');
+    for (let i = 0; i < 2; i++) TC('[data-a="vc-val:sucres:1"]');
+    TC('[data-a="vc-label:Bio"]'); TC('[data-a="vc-calculer"]'); document.querySelector('#app').scrollTop = 99999;
+  });
+  await pas('m3-qr', () => { TC('[data-a="vc-publier"]'); });
+  await pas('m3-test', () => { TC('[data-a="vc-tester"]'); TC('[data-a="vc-age:oui"]'); });
+  await pas('m3-langues', () => { TC('[data-a="vc-langues"]'); });
+  await pas('m3-perso', () => { TC('[data-a="vc-lg:de"]'); TC('[data-a="vc-fermer-test"]'); TC('[data-a="vc-telecharger"]'); });
+  await pas('m3-partage', () => { TC('[data-a="vc-dl"]'); });
+  await pas('m3-envoye', () => { TC('[data-a="vc-envoyer"]'); CL.step(5); });
+  await pas('fin-m3', () => { CL.jeu.tel.fermer(); CL.jeu.finMission3(); CL.step(5); });
+  if (erreurs.length) console.log('(lissage-jeu : ' + erreurs.length + ' écart(s) relevé(s))');
 }
 
 if (scenario === 'marchejoueur') {

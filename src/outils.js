@@ -41,6 +41,37 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 // la première lettre en capitale (« mercredi 9 décembre » en tête de phrase)
 export const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
 
+/* La typographie française, à l'affichage (lissage du 09/12/2026). Le jeu écrit ses textes avec des espaces ordinaires
+   (« Prévente : 4,99 € ») ; à l'écran, une espace ordinaire se coupe en fin de ligne : au téléphone, le « : » partait seul
+   en tête de la ligne suivante (« une nuit de sommeil / : un traitement à noter »), le nombre restait loin de ce qu'il
+   compte (« 1 règlement en retard et 1 / prospect »), le numéro de facture se coupait à son tiret (« F- / 2026-0098 »).
+   typo : l'espace avant « : ; ! ? » et « » », après « « », entre un nombre et ce qu'il compte (« 6 cartons »,
+   « 8 décembre », « 273,60 € », « 7 h 30 ») devient insécable (U+00A0) ; dans les milliers (« 3 500 »), une fine
+   insécable (U+202F, celle de toLocaleString('fr-FR')) ; un tiret suivi d'un chiffre (« F-2026-0098 », « 2025-2026 ») ne
+   se coupe plus (un gluon invisible, U+2060). Chaque règle ne touche qu'une espace ordinaire ou un tiret nu : repassée
+   sur son propre résultat, elle ne change rien.
+   typographie(racine) : le texte déjà là, puis tout ce qui s'écrit ensuite dans la page (un observateur des mutations :
+   les nœuds de texte seulement, jamais les styles ni les scripts) ; les bancs d'essai relisent le texte avec des
+   espaces ordinaires (scripts/essai.mjs). */
+const TYPO = [
+  [/ ([:;!?»])/g, '\u00a0$1'], [/« /g, '«\u00a0'],
+  [/(\d) (\d{3})(?!\d)/g, '$1\u202f$2'], [/(\d) h (?=\d)/g, '$1\u00a0h\u00a0'], [/(\d) (?=[\p{L}€%])/gu, '$1\u00a0'],
+  [/([A-Z0-9])-(?=\d)/g, '$1-\u2060'],
+];
+export const typo = s => { for (const [re, r] of TYPO) s = s.replace(re, r); return s; };
+export function typographie(racine) {
+  const corriger = n => { const p = n.parentNode; if (!p || p.nodeName === 'STYLE' || p.nodeName === 'SCRIPT' || p.nodeName === 'TEXTAREA') return; const t = typo(n.data); if (t !== n.data) n.data = t; };
+  const parcourir = el => {
+    if (el.nodeType === 3) { corriger(el); return; }
+    if (el.nodeType !== 1 || el.nodeName === 'STYLE' || el.nodeName === 'SCRIPT') return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) corriger(n);
+  };
+  parcourir(racine);
+  new MutationObserver(l => { for (const m of l) { if (m.type === 'characterData') corriger(m.target); else for (const n of m.addedNodes) parcourir(n); } })
+    .observe(racine, { subtree: true, childList: true, characterData: true });
+}
+
 /* ---------------------------------------------------------------- le temps du jeu
    jeu.minutes (main.js) compte les minutes depuis le jour 0 à minuit ; une minute de jeu passe toutes les 2 s. Le jour 0
    est le mardi 8 décembre 2026, le soir de la tournée de Noël (choisi avant le 10 : la DRM de novembre se valide dans CIEL
