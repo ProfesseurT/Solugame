@@ -32,3 +32,5 @@ Les boîtes aux lettres et les poubelles (09/12/2026 ; Teddy : « les boites aux
 - Coût (banc `boites`, palier moyen) : au repos rien de plus (les trois instances de débris cachées) ; une poubelle renversée, 41 morceaux : 6 appels de dessin de plus, les débris 43 à 70 µs par image ; `heurter` 0,22 µs.
 
 Banc : `boites`.
+
+Lissage du 09/12/2026 : touché aussi par les rectangles au sol du véhicule (`emprise`, en plus de ses cercles : les roues arrière du tracteur, 2,76 m de large, débordent de ses cercles aux coins, une boîte aux lettres frôlée y entrait de 70 cm avant d'être touchée) ; poussé alors depuis l'axe du véhicule. Chassée de côté (`lateral`), elle part assez de côté pour que sa tête, couchée, finisse hors de la trace du véhicule (au-delà de sa demi-largeur et 35 cm, d'après la distance de son pied à l'axe ; banc `boites` : la boîte du tracteur, sa tête à 1,92 m de l'axe).

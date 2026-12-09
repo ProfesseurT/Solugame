@@ -6159,7 +6159,7 @@ if (scenario === 'boites') {
     // (sur la chaussée, décalé vers la boîte : le bord du tracteur la touche)
     const s = Math.sign(lat), ox = uz * s * 0.9, oz = -ux * s * 0.9;
     const r = P.lancer(it, ux, uz, 14, 5, ox, oz);
-    window.P.boite = { it, sons: [...SONS] };
+    window.P.boite = { it, sons: [...SONS], ux, uz };
     log.push([`le tracteur à ${r.vAvant.toFixed(1)} m/s sur une boîte aux lettres : il continue (${(r.vApres ?? 0).toFixed(1)} m/s) ; aucun autre renversé (${r.autres.join(', ') || 'aucun'})`, auT && r.touche && r.vApres > r.vAvant * 0.85 && !r.autres.length]);
     const c = D.compter();
     log.push([`au choc : ${c.air} lettres en l'air ; les sons : ${SONS.join(', ')}`, c.air >= 4 && SONS.includes('boite') && SONS.includes('papiers')]);
@@ -6175,6 +6175,14 @@ if (scenario === 'boites') {
     CL.step(60 * 6);
     const b = P.bilan();
     log.push([`la boîte aux lettres couchée au pied de son poteau (${Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z).toFixed(2)} m), sa porte ouverte (${(P.ouv(it) * 180 / Math.PI).toFixed(0)} degrés)`, it.etat === 'couche' && Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z) < 0.3 && P.ouv(it) > 0.4 && P.couche(it).cache]);
+    // (couchée hors de la trace du tracteur : sa tête au-delà de sa demi-largeur ; lissage du 09/12/2026, elle finissait sous
+    // sa roue arrière)
+    {
+      const T = CL.vehicule('tracteur').p, { ux, uz } = P.boite, W = Math.max(...T.d.emprise.map(e => Math.max(-e[0], e[1]))), V = CL.camera.position.clone();
+      let lat = -9; it.g.updateMatrixWorld(true);
+      for (const o of it.g.children) { const q = o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { V.fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld); lat = Math.max(lat, Math.abs((V.x - T.pos.x) * uz - (V.z - T.pos.z) * ux)); } }
+      log.push([`la boîte couchée hors de la trace du tracteur : sa tête à ${lat.toFixed(2)} m de son axe (demi-largeur ${W.toFixed(2)} m)`, lat > W + 0.2]);
+    }
     log.push([`${b.n} lettres (${Object.entries(b.par).map(([k, v]) => k + ' ' + v).join(', ')}) : une ou deux publicités ; au sol en ${b.tPapier.toFixed(2)} s en moyenne ; elles planent (${b.vy.toFixed(2)} m/s), ${b.balance} sur ${b.papiers} se balancent`, b.n >= 5 && (b.par.pub === 1 || b.par.pub === 2) && b.tPapier > 1.2 && b.vy > -1.8 && b.vy < -0.3]);
     P.vue(it, 4, 2.6);
     return log;
