@@ -22,3 +22,5 @@ Un véhicule dont le modèle a un `montage` (un vélo) : ses propres étapes de 
 Un objet porté à deux mains (mission 4 : le portable, une pièce du matériel) : `objet`, `prendreObjet`, `poserObjet`.
 
 Le car (`MONTEES.car` : par la porte avant, la main à la barre ; ses vantaux en guise de portière ; en mode WTF, son conducteur tombe par la porte).
+
+Le van refait en fourgon (09/12/2026, engins.js `van`) : `MONTEES.van` lit `montee` (`x`, le flanc ; `z`, le bord arrière de la portière ; `F`, le plancher de la cabine) et `siege` du modèle, la main gauche au montant du pare-brise ; la porte coulissante glisse de la course du modèle (`glisse`, sinon `GLISSE`).

@@ -1,6 +1,6 @@
 // Modèles du tracteur, du van de livraison et des voitures (géométrie low poly, roues séparées pour tourner).
 import * as THREE from 'three';
-import { B, C, S, T, MAT, MAT_VITRE, fusion, teinter, deplacer, compacter } from './modeles.js';
+import { B, C, S, T, MAT, MAT_VITRE, fusion, teinter, deplacer, compacter, texturePeinte } from './modeles.js';
 import { assombrir, hasard } from './outils.js';
 
 const TAU = Math.PI * 2;
@@ -759,22 +759,115 @@ export function tracteur() {
 }
 
 /* ---------------------------------------------------------------- van de livraison
-   Fourgonnette compacte du domaine, crème avec un liseré bordeaux et une grappe sur les flancs. Caisse creuse :
-   cabine (deux sièges, planche de bord, colonne de direction) et espace de chargement (plancher en bois, passages de
-   roue) se voient par les vitres, qui sont transparentes (matière MAT_VITRE, une géométrie à part). Volant à gauche.
+   Le fourgon du domaine (Teddy, 09/12/2026 : « tu vas améliorer le design du van et te positionner sur un renault trafic
+   2009 » ; la teinte : « Blanc, aux couleurs du domaine »). La silhouette, les proportions et les détails d'un fourgon
+   compact de la fin des années 2000, version courte à toit bas, sans marque ni nom de modèle (aucun logo, rien d'écrit
+   que le domaine) : 4,82 m de long, 1,90 m de large sans les rétroviseurs (2,29 m avec), 1,96 m de haut, 3,10 m
+   d'empattement, des roues de 16 pouces. Le capot court qui plonge sous un pare-brise très couché, les grands phares
+   étirés qui remontent le long du capot et tournent sur les coins, la calandre entre eux, le gros pare-chocs de plastique
+   gris foncé (la prise d'air, la plaque, les antibrouillards) ; la vitre des portières avant et son décroché, les gros
+   rétroviseurs noirs, les baguettes de protection noires, la porte latérale coulissante à droite (vitrée : on voit les
+   cartons ; son rail derrière elle, sur le panneau de custode), deux portes arrière battantes, égales et vitrées, les feux
+   arrière hauts et verticaux dans les montants, le troisième feu stop, l'antenne et les nervures du toit ; jantes en tôle.
+   Blanc utilitaire, un liseré bordeaux tout autour, la grappe et le nom du domaine peints sur les flancs (une texture :
+   un appel de dessin). Caisse creuse : la cabine (la planche de bord profonde et son levier de vitesses, le siège du
+   conducteur et la banquette à deux places, la cloison) et l'espace de chargement (plancher et parois de contreplaqué,
+   passages de roue) se voient par les vitres (MAT_VITRE, à part). Volant à gauche. Le nez, le pare-brise, le toit et le
+   pare-chocs avant sont des surfaces en quadrillage (u : du milieu, 0, au flanc, 1, en super-ellipse : plat au milieu,
+   arrondi aux coins, tangent au flanc) ; les flancs, les portes et l'arrière, des dalles. (Jusqu'au 09/12/2026 : une
+   fourgonnette crème de 3,9 m, empattement 2,6 m.)
    Repère : avant vers +z, +x à gauche, origine au sol au milieu de l'empattement. */
 const VAN = {
-  E: 0.035,            // épaisseur des tôles
-  R: 0.31,             // rayon des roues (et hauteur de leur centre)
-  RA: 0.41,            // rayon des passages de roue
-  X: 0.765,            // demi-voie (centre des roues)
-  ZAV: 1.3, ZAR: -1.3, // essieux
+  E: 0.035,                       // épaisseur des tôles
+  R: 0.33,                        // rayon des roues (des 16 pouces d'utilitaire) et hauteur de leur centre
+  RA: 0.42,                       // rayon des passages de roue
+  X: 0.81,                        // demi-voie (centre des roues)
+  ZAV: 1.55, ZAR: -1.55,          // essieux : 3,10 m d'empattement
+  W: 0.95,                        // demi-largeur de la caisse
+  YS: 0.37, YB: 0.98, YT: 1.86,   // bas de caisse ; haut des flancs droits (au-dessus, ils rentrent : les vitres) ; bord du toit
+  ZB: -2.2, ZP: -2.27,            // bout des flancs ; face arrière (les portes)
 };
-const CREME_V = '#f1ece0', BORDEAUX = '#6d1f2f', PLAST_V = '#4a4d53', NOIR_V = '#1a1b1e', SOMBRE_V = '#2b2d32';
-// demi-largeur du flanc selon la hauteur : vertical jusqu'à la ceinture, puis légèrement rentré vers le toit
-const flancX = y => y <= 1.1 ? 0.9 : 0.9 - 0.07 * Math.min(1, (y - 1.1) / 0.7);
-const capotY = z => 1.068 - (z - 1.3) * 0.27; // dessus du capot
-const nezZ = y => 2.08 - (y - 0.54) * 0.12;   // face avant, au-dessus du pare-chocs
+const BLANC_V = '#f0f0ec', DEDANS_V = '#cdcdc7', BORDEAUX = '#6d1f2f', PLAST_V = '#3d4045', NOIR_V = '#1a1b1e', SOMBRE_V = '#2b2d32';
+const TISSU_V = '#454a55', BOIS_V = '#8d7c66', GARNI_V = '#34373d';
+// demi-largeur du flanc selon la hauteur : droit jusqu'en haut des portes pleines, puis rentré vers le toit (les vitres)
+const flancX = y => y <= VAN.YB ? VAN.W : VAN.W - 0.11 * Math.min(1, (y - VAN.YB) / (VAN.YT - VAN.YB));
+// interpolation linéaire par morceaux (nœuds T croissants, valeurs V ; prolongée au-delà des bouts)
+const itp = (T, V, t) => { let i = 1; while (i < T.length - 1 && t > T[i]) i++; return V[i - 1] + (V[i] - V[i - 1]) * (t - T[i - 1]) / (T[i] - T[i - 1]); };
+// la super-ellipse du plan (exposant 3,5) : la part de la largeur et la part du recul au paramètre u (0 au milieu, 1 au flanc)
+const angleU = u => Math.min(1, Math.max(0, u)) * Math.PI / 2;
+const largeur = u => Math.pow(Math.sin(angleU(u)), 0.57), recul = u => Math.pow(Math.cos(angleU(u)), 0.57);
+// le nez : t de 0 (le bas du pare-brise) à 1 (le haut du pare-chocs) ; y, et z au milieu (zc) et au flanc (zs). Le capot
+// plonge (21 degrés), s'arrondit et tombe sur la calandre
+const NEZ = { t: [0, 0.2, 0.4, 0.6, 0.75, 0.88, 1], y: [1.1, 1.04, 0.97, 0.89, 0.81, 0.73, 0.66], zc: [1.7, 1.9, 2.08, 2.25, 2.35, 2.41, 2.43], zs: [1.5, 1.68, 1.85, 1.99, 2.08, 2.14, 2.16] };
+const nez = (u, t) => { const y = itp(NEZ.t, NEZ.y, t), zc = itp(NEZ.t, NEZ.zc, t), zs = itp(NEZ.t, NEZ.zs, t); return [flancX(y) * largeur(u), y, zs + (zc - zs) * recul(u)]; };
+// le pare-brise et ses montants : w de 0 (le bas, le haut du capot) à 1 (le haut, sous le toit), couché à 39 degrés
+const brise = (u, w) => { const y = 1.1 + 0.76 * w, zc = 1.7 - 0.94 * w, zs = 1.5 - 0.84 * w; return [flancX(y) * largeur(u), y, zs + (zc - zs) * recul(u)]; };
+// le toit en travers : bombé, il tombe sur le bord du flanc (tangent)
+const toitY = x => 1.86 + 0.095 * Math.cbrt(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(x) / 0.84), 6)));
+// le pare-chocs avant : rangées r (0 à 6) de [y, décollement du nez] ; u comme le nez, de 1 à 1,2 son retour sur le flanc
+const PC_AV = [[0.665, -0.03], [0.675, 0.012], [0.645, 0.045], [0.56, 0.06], [0.42, 0.058], [0.31, 0.04], [0.272, -0.03]];
+const pareChocs = (u, r) => {
+  const i = Math.min(PC_AV.length - 2, Math.max(0, Math.floor(r))), k = r - i, [y0, e0] = PC_AV[i], [y1, e1] = PC_AV[i + 1];
+  const y = y0 + (y1 - y0) * k, e = e0 + (e1 - e0) * k, W = VAN.W + e;
+  return u <= 1 ? [W * largeur(u), y, 2.16 + (0.27 + e) * recul(u)] : [W, y, 2.16 - (u - 1) * 0.8];
+};
+// un point de la surface f(u, t), décollé de e le long de sa normale (tournée à l'opposé de c, un point du dedans) ; u
+// borné à [0, umax] pour les différences finies
+function decolle(f, u, t, e, c, umax = 1) {
+  const p = f(u, t);
+  if (!e) return p;
+  const h = 0.004, a = f(Math.min(umax, u + h), t), b = f(Math.max(0, u - h), t), d = f(u, t + h), g = f(u, t - h);
+  const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2], tx = d[0] - g[0], ty = d[1] - g[1], tz = d[2] - g[2];
+  let nx = uy * tz - uz * ty, ny = uz * tx - ux * tz, nz = ux * ty - uy * tx;
+  if (nx * (p[0] - c[0]) + ny * (p[1] - c[1]) + nz * (p[2] - c[2]) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  const l = Math.hypot(nx, ny, nz) || 1;
+  return [p[0] + nx / l * e, p[1] + ny / l * e, p[2] + nz / l * e];
+}
+// Une pièce posée sur la surface f, des deux côtés (x et -x) : uv(a, b) donne le point [u, t] de la surface pour a et b de
+// 0 à 1 ; na x nb cases, décollée de e ; col(i, j) : [couleur, type] d'une case (ou null : pas de case), ou une couleur
+// pour toutes (de type ty). c : un point du dedans (l'orientation des facettes).
+function piece(at, f, uv, na, nb, e, col, ty, c, umax = 1) {
+  const P = [];
+  for (let i = 0; i <= na; i++) { const l = []; P.push(l); for (let j = 0; j <= nb; j++) { const [u, t] = uv(i / na, j / nb); l.push(decolle(f, u, t, e, c, umax)); } }
+  for (const s of [1, -1]) for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) {
+    const k = typeof col === 'function' ? col(i, j) : [col, ty];
+    if (!k) continue;
+    const q = [P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]].map(p => [s * p[0], p[1], p[2]]);
+    at.quad(q[0], q[1], q[2], q[3], k[0], k[1], [(q[0][0] + q[2][0]) / 2 - s * c[0], (q[0][1] + q[2][1]) / 2 - c[1], (q[0][2] + q[2][2]) / 2 - c[2]]);
+  }
+}
+// un quadrillage de la surface sur des colonnes us et des rangées ts données (les nœuds des profils y tombent)
+const quadrillage = (us, ts) => (a, b) => [itp(us.map((_, i) => i / (us.length - 1)), us, a), itp(ts.map((_, i) => i / (ts.length - 1)), ts, b)];
+// un disque (n côtés) posé sur la surface f en [u0, t0], des deux côtés : un antibrouillard
+function rond(at, f, u0, t0, r, e, col, ty, c, umax = 1, n = 10) {
+  const p = decolle(f, u0, t0, e, c, umax), p0 = decolle(f, u0, t0, 0, c, umax), a = decolle(f, u0 + 0.01, t0, e, c, umax), b = decolle(f, u0 - 0.01, t0, e, c, umax);
+  const nn = [p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]], ln = Math.hypot(...nn), N = nn.map(v => v / ln);
+  const lu = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), U = [(a[0] - b[0]) / lu, (a[1] - b[1]) / lu, (a[2] - b[2]) / lu];
+  const V = [N[1] * U[2] - N[2] * U[1], N[2] * U[0] - N[0] * U[2], N[0] * U[1] - N[1] * U[0]];
+  for (const s of [1, -1]) {
+    const pts = [];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, co = Math.cos(a) * r, si = Math.sin(a) * r; pts.push([s * (p[0] + U[0] * co + V[0] * si), p[1] + U[1] * co + V[1] * si, p[2] + U[2] * co + V[2] * si]); }
+    at.poly(pts, col, ty, [s * N[0], N[1], N[2]]);
+  }
+}
+// Le contour plan d'un polygone [u, v] élargi de w (w < 0 : rétréci) : coins en onglet
+function elargir(poly, w) {
+  let A = 0;
+  for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; A += a[0] * b[1] - b[0] * a[1]; }
+  const sg = A > 0 ? 1 : -1, no = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [sg * dy / l, -sg * dx / l]; };
+  return poly.map((v, i) => {
+    const n1 = no(poly[(i + poly.length - 1) % poly.length], v), n2 = no(v, poly[(i + 1) % poly.length]);
+    let bx = n1[0] + n2[0], by = n1[1] + n2[1]; const l = Math.hypot(bx, by) || 1; bx /= l; by /= l;
+    const k = w / Math.max(0.35, bx * n1[0] + by * n1[1]);
+    return [v[0] + bx * k, v[1] + by * k];
+  });
+}
+// un cadre autour d'un polygone (une vitre, une porte) : la bande entre son contour et ce contour élargi de w ; place(u, v)
+// donne le point 3D (déjà décollé)
+function cadre(at, poly, w, place, col, ty, ext) {
+  const g = elargir(poly, w), n = poly.length;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; at.quad(place(...poly[i]), place(...poly[j]), place(...g[j]), place(...g[i]), col, ty, ext); }
+}
 // grappe faite de six grains (hexagones), d'une tige et d'une feuille ; place(du, dv) donne le point 3D
 function grappe(at, place, ext, r, col, ty) {
   const hexa = (cu, cv) => at.poly([0, 1, 2, 3, 4, 5].map(i => place(cu + Math.cos(i / 6 * TAU) * r, cv + Math.sin(i / 6 * TAU) * r)), col, ty, ext);
@@ -783,185 +876,273 @@ function grappe(at, place, ext, r, col, ty) {
   at.quad(place(-r * 0.15, r * 0.8), place(r * 0.25, r * 0.8), place(r * 0.6, r * 2.6), place(r * 0.2, r * 2.6), '#4f3a26', 0, ext);
   at.poly([place(r * 0.4, r * 1.3), place(r * 1.9, r * 1.0), place(r * 3.0, r * 2.1), place(r * 2.2, r * 3.2), place(r * 0.9, r * 2.7)], '#5d7a36', T.carrosserie, ext);
 }
+// Le nom du domaine peint sur les flancs, en bordeaux (une texture, transparente autour des lettres ; la même des deux côtés)
+let MAT_LETTRES_VAN = null;
+function matLettres() {
+  if (MAT_LETTRES_VAN) return MAT_LETTRES_VAN;
+  const tex = texturePeinte(1024, 320, (c, l, h) => {
+    c.clearRect(0, 0, l, h); c.fillStyle = BORDEAUX; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const ecrire = (t, px, y, style) => {
+      c.font = `${style} ${px}px Georgia, 'Times New Roman', serif`;
+      const w = c.measureText(t).width;
+      if (w > l * 0.96) c.font = `${style} ${Math.floor(px * l * 0.96 / w)}px Georgia, 'Times New Roman', serif`;
+      c.fillText(t, l / 2, y);
+    };
+    ecrire('Domaine du', Math.round(h * 0.2), h * 0.25, 'italic');
+    ecrire('CLOS LIBRE', Math.round(h * 0.42), h * 0.66, 'bold');
+    c.fillRect(l * 0.18, h * 0.735, l * 0.64, h * 0.014);
+    ecrire('V I N S   D E   L O I R E', Math.round(h * 0.13), h * 0.92, '');
+  });
+  MAT_LETTRES_VAN = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  return MAT_LETTRES_VAN;
+}
 
 let geoVolantVan = null;
 export function van() {
-  const { E, R, RA, X, ZAV, ZAR } = VAN;
+  const { E, R, RA, X, ZAV, ZAR, W, YS, YB, YT, ZB, ZP } = VAN;
   const groupe = new THREE.Group();
   const caisse = new THREE.Group(); groupe.add(caisse);
   const at = new Atelier(), atV = new Atelier();
-  const PEINT = T.carrosserie;
+  const PEINT = T.carrosserie, VERRE = '#93a5b5';
   const extra = []; // pièces faites avec B et C
+  const DEDANS = [0, 0.75, 0.6]; // un point du dedans du nez (l'orientation des facettes du nez, du pare-brise, du toit)
 
-  /* -- flancs : une dalle par côté, percée des passages de roue et des vitres, légèrement rentrée au-dessus de la ceinture */
-  const arche = za => [-83, -55, -27, 0, 27, 55, 83].map(d => { const t = d * Math.PI / 180; return [za + RA * Math.sin(t), R + RA * Math.cos(t)]; });
-  const silhouette = [[-1.96, 0.36], ...arche(ZAR), ...arche(ZAV), [1.96, 0.36], [1.96, 0.852], [1.3, 1.033], [0.62, 1.765], [-1.96, 1.765]];
-  const vitreCabine = [[1.147, 1.12], [0.627, 1.67], [-0.26, 1.7], [-0.26, 1.12]];
-  // porte coulissante, à droite : une pièce à part qui glisse vers l'arrière (on charge par là) ; sa vitre a un cadre
-  // (son bas contourne le passage de roue arrière, avec un peu de marge)
-  const COULISSANTE = [[-1.18, 0.76], [-1.11, 0.74], [-0.93, 0.6], [-0.86, 0.4], [-0.4, 0.4], [-0.4, 1.745], [-1.18, 1.745]];
-  const vitreLaterale = [[-0.47, 1.14], [-0.47, 1.68], [-1.11, 1.68], [-1.11, 1.14]];
-  const atC = new Atelier(), atCV = new Atelier(), extraC = [];
-  // Porte du conducteur (à gauche) : une pièce à part, qui s'ouvre sur sa charnière avant (gestes.js). Le flanc gauche est
-  // percé à sa forme ; ses bords sombres font les joints. Sa vitre est un peu plus petite que celle d'en face (cadre).
-  const PORTE = [[-0.28, 0.4], [0.86, 0.4], [0.95, 0.78], [1.16, 1.1], [0.55, 1.745], [-0.28, 1.745]];
-  const vitrePorte = [[1.08, 1.14], [0.6, 1.65], [-0.22, 1.68], [-0.22, 1.14]];
-  const CHARNIERE = [0.9, 1.05]; // axe vertical de la porte : x, z
-  const atP = new Atelier(), atPV = new Atelier(), extraP = [];
+  /* -- le nez (capot, coins, face avant), le pare-brise et ses montants, le toit, en quadrillages des deux côtés */
+  const U = [0, 0.18, 0.36, 0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1];
+  const TN = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.68, 0.75, 0.82, 0.88, 0.94, 1];
+  piece(at, nez, quadrillage(U, TN), U.length - 1, TN.length - 1, 0, BLANC_V, PEINT, DEDANS);
+  // le pare-brise (sa vitre, à part) entre un joint noir et les montants peints ; en bas, la grille d'auvent
+  const UV = [0, 0.18, 0.36, 0.5, 0.6, 0.7, 0.8, 0.86];
+  piece(atV, brise, quadrillage(UV, [0.035, 0.965]), UV.length - 1, 1, 0, VITRE, undefined, DEDANS);
+  piece(at, brise, quadrillage([0.86, 0.915], [0, 1]), 1, 1, 0.002, NOIR_V, 0, DEDANS);
+  piece(at, brise, quadrillage([0.915, 0.96, 1], [0, 0.5, 1]), 2, 2, 0, BLANC_V, PEINT, DEDANS);
+  piece(at, brise, quadrillage(UV, [0.965, 1]), UV.length - 1, 1, 0.002, NOIR_V, 0, DEDANS);
+  piece(at, brise, quadrillage(UV, [0, 0.035]), UV.length - 1, 1, 0.002, '#202125', 0, DEDANS);
+  // les essuie-glaces, garés en bas du pare-brise
+  piece(at, brise, (a, b) => [0.06 + 0.56 * a, 0.045 + 0.03 * a + 0.014 * b], 2, 1, 0.012, '#18191c', 0, DEDANS);
+  // le toit : du haut du pare-brise (un bandeau qui se relève) jusqu'à l'arrière, où il s'arrondit sur les portes
+  const toit = (u, k) => {
+    const x0 = 0.84 * largeur(u), zt = brise(u, 1)[2], y = toitY(x0);
+    if (k <= 0) return [x0, YT, zt];
+    if (k <= 1) return [x0, YT + (y - YT) * 0.6, zt - 0.07];
+    if (k <= 2) return [x0, y, zt - 0.2];
+    const Z = [0.2, -0.6, -1.4, ZB];
+    if (k <= 6) return [x0, y, Z[k - 3]];
+    if (k <= 7) return [x0 * 0.965, YT + (y - YT) * 0.7, -2.24];
+    return [x0 * 0.929, YT, ZP];
+  };
+  const toitK = (u, t) => toit(u, Math.round(t));
+  piece(at, toitK, (a, b) => [itp(U.map((_, i) => i / (U.length - 1)), U, a), b * 8], U.length - 1, 8, 0, BLANC_V, PEINT, [0, 1.2, -0.8]);
+  // ses nervures en travers, le plafond (dessous : il porte aussi l'ombre du toit), l'antenne
+  for (const z of [-0.1, -0.55, -1.0, -1.45, -1.9]) {
+    piece(at, (u, t) => { const x = 0.84 * largeur(u); return [x, toitY(x), z + (t - 0.5) * 0.05]; }, (a, b) => [0.72 * a, b], 5, 1, 0.006, assombrir(BLANC_V, 0.95), PEINT, [0, 1.2, z]);
+  }
+  at.quad([0.8, 1.905, 0.62], [-0.8, 1.905, 0.62], [-0.8, 1.905, -2.24], [0.8, 1.905, -2.24], '#d4d4ce', 0, [0, -1, 0]);
+  barre(at, [0, 1.95, 0.42], [0, 2.24, 0.3], 0.006, '#1d1e22', 0);
+  extra.push(B(0.05, 0.03, 0.07, '#1d1e22', 0, 1.955, 0.42));
+
+  /* -- les phares : grands, étirés, du bas de la calandre au coin, puis le long du capot jusqu'à leur pointe ; la calandre */
+  // (leurs bords en [u, t] : le bas, puis le long du flanc ; le haut, le long du capot ; ils se rejoignent à la pointe)
+  const PH_BAS = [[0.2, 0.84], [0.45, 0.875], [0.7, 0.86], [0.9, 0.78], [1, 0.66], [1, 0.45], [1, 0.25]];
+  const PH_HAUT = [[0.24, 0.68], [0.45, 0.63], [0.66, 0.55], [0.82, 0.44], [0.92, 0.34], [0.97, 0.28], [1, 0.25]];
+  const pp = (L, a) => { const n = L.length - 1, k = Math.min(n - 1, Math.floor(a * n)), r = a * n - k; return [L[k][0] + (L[k + 1][0] - L[k][0]) * r, L[k][1] + (L[k + 1][1] - L[k][1]) * r]; };
+  const phare = (a, b) => { const l = pp(PH_BAS, a), h = pp(PH_HAUT, a); return [l[0] + (h[0] - l[0]) * b, l[1] + (h[1] - l[1]) * b]; };
+  const dans = (a0, a1, b0, b1) => (a, b) => phare(a0 + (a1 - a0) * a, b0 + (b1 - b0) * b);
+  piece(at, nez, phare, 12, 2, 0.004, '#24272b', 0, DEDANS);                                      // le boîtier
+  piece(at, nez, dans(0.02, 0.97, 0.12, 0.88), 12, 2, 0.007, '#c9d2d9', T.vitre, DEDANS);           // la glace (reflète le ciel)
+  for (const [a0, a1] of [[0.05, 0.2], [0.26, 0.4]]) {                                                 // croisement, route
+    piece(at, nez, dans(a0, a1, 0.18, 0.82), 2, 2, 0.0085, '#6f777e', T.carrosserie, DEDANS);
+    piece(at, nez, dans(a0 + 0.025, a1 - 0.025, 0.3, 0.7), 2, 1, 0.01, '#f4f4ef', 0, DEDANS);
+  }
+  piece(at, nez, dans(0.6, 0.86, 0.2, 0.8), 3, 1, 0.009, '#d9822b', T.carrosserie, DEDANS);        // le clignotant
+  // la calandre : sombre, deux barres grises ; le joint du capot au-dessus, et le long des phares
+  piece(at, nez, (a, b) => [0.195 * a, 0.87 - 0.18 * b], 2, 1, 0.004, '#17181b', 0, DEDANS);
+  for (const t of [0.74, 0.8]) piece(at, nez, (a, b) => [0.19 * a, t + 0.016 * b], 2, 1, 0.007, '#6a6e75', T.carrosserie, DEDANS);
+  piece(at, nez, (a, b) => [0.24 * a, 0.675 - 0.012 * b], 2, 1, 0.004, '#9c9c98', PEINT, DEDANS);
+  piece(at, nez, (a, b) => { const h = pp(PH_HAUT, a); return [h[0], h[1] - 0.012 - 0.012 * b]; }, 4, 1, 0.004, '#9c9c98', PEINT, DEDANS);
+  const croisement = decolle(nez, ...phare(0.125, 0.5), 0.012, DEDANS);
+
+  /* -- le pare-chocs avant : plastique gris foncé, la prise d'air, la plaque, les antibrouillards */
+  const UB = [...U, 1.1, 1.2], RB = [0, 1, 2, 3, 4, 5, 6], CPC = [0, 0.45, 1.9];
+  piece(at, pareChocs, quadrillage(UB, RB), UB.length - 1, RB.length - 1, 0, PLAST_V, 0, CPC, 1.2);
+  for (const s of [1, -1]) { // le bout du retour, contre le passage de roue
+    const P = RB.map(r => pareChocs(1.2, r));
+    for (let j = 0; j < P.length - 1; j++) at.quad([s * P[j][0], P[j][1], 2.0], [s * P[j + 1][0], P[j + 1][1], 2.0], [s * 0.9, P[j + 1][1], 2.0], [s * 0.9, P[j][1], 2.0], PLAST_V, 0, [0, 0, -1]);
+  }
+  piece(at, pareChocs, (a, b) => [0.3 * a, 4.3 + 0.75 * b], 3, 1, 0.003, '#141518', 0, CPC);
+  piece(at, pareChocs, (a, b) => [0.29 * a, 4.62 + 0.1 * b], 3, 1, 0.006, '#4a4d53', 0, CPC);
+  rond(at, pareChocs, 0.4, 4.15, 0.065, 0.003, '#1d1e22', 0, CPC);
+  rond(at, pareChocs, 0.4, 4.15, 0.046, 0.006, '#d9dee2', T.vitre, CPC);
+  immat(at, 0.435, 2.493, 1);
+
+  /* -- les flancs : une dalle par côté, percée de ses passages de roue, de la portière (à gauche) ou de la vitre avant et
+     de la porte coulissante (à droite) */
+  const arche = za => [-84, -60, -36, -12, 12, 36, 60, 84].map(d => { const a = d * Math.PI / 180; return [za + RA * Math.sin(a), R + RA * Math.cos(a)]; });
+  const avant = TN.slice().reverse().map(t => { const p = nez(1, t); return [p[2], p[1]]; }); // le bord du nez, du bas vers le haut
+  const silhouette = [[ZB, YS], ...arche(ZAR), ...arche(ZAV), [2.16, YS], ...avant, [brise(1, 1)[2], YT], [ZB, YT], [ZB, YB]];
+  // la portière avant (à gauche, elle s'ouvre ; à droite, celle du passager, fixe) : son bord avant passe derrière le
+  // passage de roue et monte le long du montant de pare-brise ; sa vitre et son décroché (plus basse à l'avant)
+  const PORTE = [[0.215, 0.4], [1.09, 0.4], [1.115, 0.6], [1.17, 0.8], [1.27, 0.97], [1.4, 1.07], [1.46, 1.1], [0.663, 1.83], [0.215, 1.83]];
+  const vitrePorte = [[0.275, 1.15], [0.95, 1.15], [1.03, 1.035], [1.3, 1.035], [1.385, 1.11], [0.66, 1.775], [0.275, 1.775]];
+  const bordPorte = y => itp([0.4, 0.6, 0.8, 0.97, 1.07, 1.1], [1.09, 1.115, 1.17, 1.27, 1.4, 1.46], y);
+  const CHARNIERE = [0.955, 1.42]; // l'axe de la portière : x, z (au pied du montant, devant le rétroviseur)
+  // la porte coulissante (à droite) : elle s'écarte du flanc puis glisse vers l'arrière (gestes.js : glisse)
+  const COULISSANTE = [[-0.86, 0.4], [0.12, 0.4], [0.12, 1.83], [-0.86, 1.83]];
+  const vitreLaterale = [[-0.76, 1.15], [0.025, 1.15], [0.055, 1.18], [0.055, 1.745], [0.025, 1.775], [-0.76, 1.775], [-0.79, 1.745], [-0.79, 1.18]];
+  const atP = new Atelier(), atPV = new Atelier(), extraP = [], atC = new Atelier(), atCV = new Atelier(), extraC = [];
+  const lettres = [];
   for (const s of [1, -1]) {
-    const trous = s > 0 ? [PORTE] : [vitreCabine, COULISSANTE];
-    dalle(at, silhouette, trous, (u, v, f) => [s * (flancX(v) - f * E), v, u], [s, 0, 0], CREME_V, PEINT, { colIn: '#d6d0c2', tyIn: 0, colT: SOMBRE_V, tyT: 0 });
-    if (s < 0) atV.poly(vitreCabine.map(([u, v]) => [s * (flancX(v) - E / 2), v, u]), VITRE, undefined, [s, 0, 0]);
-    const F = (z, y, e = 0.005) => [s * (flancX(y) + e), y, z], ext = [s, 0, 0];
-    // liseré bordeaux (une bande et un filet) tout le long ; à gauche, coupé par la porte (qui porte le sien)
-    // z0 et z1 : début et fin de la bande selon la hauteur (le bord avant de la porte est en biais)
-    const bande = (a, z0, z1) => {
-      for (const [y0, y1] of [[0.8, 0.86], [0.765, 0.778]]) a.quad(F(z0(y0), y0), F(z1(y0), y0), F(z1(y1), y1), F(z0(y1), y1), BORDEAUX, PEINT, ext);
-    };
-    const k = z => () => z, avant = y => y < 0.78 ? 0.86 + (y - 0.4) * 0.09 / 0.38 : 0.95 + (y - 0.78) * 0.21 / 0.32;
-    if (s < 0) { bande(at, k(-1.96), k(-1.18)); bande(atC, k(-1.18), k(-0.4)); bande(at, k(-0.4), k(1.9)); }
-    else { bande(at, k(-1.96), k(-0.28)); bande(atP, k(-0.28), avant); bande(at, avant, k(1.9)); }
-    // grappe sur le panneau de chargement
-    grappe(at, (du, dv) => F(-1.56 + du, 1.33 + dv), ext, 0.046, BORDEAUX, PEINT);
-    // joints de portes (traits sombres) : porte avant, et porte coulissante à droite (à gauche, la vraie porte fait les siens)
-    const J = assombrir(CREME_V, 0.45), trait = (a, b) => {
-      const dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy), oz = -dy / l * 0.006, oy = dz / l * 0.006;
-      at.quad(F(a[0] + oz, a[1] + oy, 0.007), F(b[0] + oz, b[1] + oy, 0.007), F(b[0] - oz, b[1] - oy, 0.007), F(a[0] - oz, a[1] - oy, 0.007), J, PEINT, ext);
-    };
-    if (s < 0) {
-      trait([1.16, 1.1], [0.95, 0.78]); trait([0.95, 0.78], [0.87, 0.37]); trait([-0.28, 0.37], [-0.28, 1.76]);
-      trait([-1.18, 1.42], [-1.95, 1.42]);
-    } else at.quad(F(-1.06, 0.93), F(-0.94, 0.93), F(-0.94, 1.03), F(-1.06, 1.03), assombrir(CREME_V, 0.9), PEINT, ext); // trappe à carburant
-    // poignées
-    (s > 0 ? extraP : extra).push(B(0.03, 0.035, 0.15, PLAST_V, s * 0.915, 1.0, -0.12));
-    if (s < 0) extraC.push(B(0.03, 0.035, 0.15, PLAST_V, -0.915, 1.0, -0.56));
-    // rétroviseur : bras, coque, miroir
-    extra.push(B(0.12, 0.035, 0.05, PLAST_V, s * 0.95, 1.13, 1.12), B(0.07, 0.21, 0.13, PLAST_V, s * 1.03, 1.2, 1.12));
-    at.quad([s * 0.998, 1.105, 1.052], [s * 1.062, 1.105, 1.052], [s * 1.062, 1.295, 1.052], [s * 0.998, 1.295, 1.052], '#8ea2b4', T.vitre, [0, 0, -1]);
+    const trous = s > 0 ? [PORTE] : [vitrePorte, COULISSANTE];
+    dalle(at, silhouette, trous, (u, v, f) => [s * (flancX(v) - f * E), v, u], [s, 0, 0], BLANC_V, PEINT, { colIn: DEDANS_V, tyIn: 0, colT: SOMBRE_V, tyT: 0 });
+    const F = (z, y, e = 0.004) => [s * (flancX(y) + e), y, z], ext = [s, 0, 0];
+    // la vitre avant droite (à gauche, elle est sur la portière) et son joint noir
+    if (s < 0) { atV.poly(vitrePorte.map(([u, v]) => [s * (flancX(v) - E / 2), v, u]), VITRE, undefined, ext); cadre(at, vitrePorte, 0.022, (z, y) => F(z, y, 0.003), NOIR_V, 0, ext); }
+    // les joints des portes (des traits sombres, sur le flanc autour d'elles)
+    const J = assombrir(BLANC_V, 0.5);
+    cadre(at, PORTE, 0.008, (z, y) => F(z, y, 0.005), J, PEINT, ext);
+    if (s < 0) cadre(at, COULISSANTE, 0.008, (z, y) => F(z, y, 0.005), J, PEINT, ext);
+    // le liseré bordeaux (une bande et un filet) tout le long ; coupé aux portes, qui portent le leur
+    // (z0, z1 : début et fin selon la hauteur ; le bord avant de la portière est en biais)
+    const bande = (a, z0, z1, Fp = F) => { for (const [y0, y1] of [[0.82, 0.88], [0.785, 0.795]]) a.quad(Fp(z0(y0), y0), Fp(z1(y0), y0), Fp(z1(y1), y1), Fp(z0(y1), y1), BORDEAUX, PEINT, ext); };
+    const k = z => () => z, bp = y => bordPorte(y) + 0.008;
+    if (s > 0) { bande(at, k(ZB), k(0.207)); bande(atP, k(0.215), y => bordPorte(y)); bande(at, bp, k(1.95)); }
+    else { bande(at, k(ZB), k(-0.868)); bande(atC, k(-0.86), k(0.12)); bande(at, k(0.128), k(1.95)); }
+    // les baguettes de protection noires, coupées aux passages de roue et aux portes
+    const baguette = (l, z0, z1) => l.push(B(0.02, 0.12, z1 - z0, NOIR_V, s * (W + 0.007), 0.6, (z0 + z1) / 2));
+    baguette(extra, -2.19, -1.93); baguette(s > 0 ? extraP : extra, 0.225, 1.1);
+    if (s > 0) baguette(extra, -1.17, 0.205); else { baguette(extra, -1.17, -0.868); baguette(extraC, -0.85, 0.11); baguette(extra, 0.128, 0.215); }
+    // les poignées (noires) ; le répétiteur de clignotant sur l'aile
+    (s > 0 ? extraP : extra).push(B(0.03, 0.04, 0.14, NOIR_V, s * (W + 0.012), 1.02, 0.37));
+    at.quad(F(1.62, 0.925), F(1.7, 0.925), F(1.7, 0.955), F(1.62, 0.955), '#d9822b', T.carrosserie, ext);
+    // le gros rétroviseur noir (bras, coque, deux miroirs) : sur la portière (à gauche, il s'ouvre avec elle)
+    const aR = s > 0 ? atP : at;
+    (s > 0 ? extraP : extra).push(B(0.09, 0.05, 0.08, NOIR_V, s * 0.995, 1.1, 1.33), B(0.115, 0.3, 0.12, NOIR_V, s * 1.085, 1.24, 1.33));
+    for (const [y0, y1] of [[1.19, 1.37], [1.11, 1.17]]) aR.quad([s * 1.04, y0, 1.268], [s * 1.13, y0, 1.268], [s * 1.13, y1, 1.268], [s * 1.04, y1, 1.268], VERRE, T.vitre, [0, 0, -1]);
     // passages de roue : ciel et paroi intérieure (cachent l'intérieur), à l'avant plus profonds (les roues braquent)
-    extra.push(B(0.45, 0.16, 0.84, NOIR_V, s * 0.64, 0.72, ZAV), B(0.04, 0.5, 0.84, NOIR_V, s * 0.415, 0.55, ZAV));
-    extra.push(B(0.285, 0.16, 0.84, '#4a4c52', s * 0.7225, 0.72, ZAR), B(0.04, 0.4, 0.84, '#4a4c52', s * 0.6, 0.6, ZAR));
-  }
-
-  /* -- toit : section à pans coupés, prolongée vers l'arrière ; l'avant suit la pente du pare-brise */
-  dalle(at, [[0.835, 1.765], [0.75, 1.86], [-0.75, 1.86], [-0.835, 1.765], [-0.8, 1.745], [0.8, 1.745]], [],
-    (u, v, f) => [u, v, f ? -2.06 : 0.62 - (v - 1.745) * 0.94], [0, 0, 1], CREME_V, PEINT);
-  for (const z of [-0.25, -0.85, -1.45]) at.quad([0.72, 1.864, z - 0.03], [-0.72, 1.864, z - 0.03], [-0.72, 1.864, z + 0.03], [0.72, 1.864, z + 0.03], assombrir(CREME_V, 0.93), PEINT, [0, 1, 0]);
-
-  /* -- avant : capot, face avant, coins, pare-chocs, phares, calandre, plaque */
-  dalle(at, [[0.9, 1.3], [0.9, 1.96], [0.8, 2.04], [-0.8, 2.04], [-0.9, 1.96], [-0.9, 1.3]], [], (u, v, f) => [u, capotY(v) - f * E, v], [0, 1, 0], CREME_V, PEINT);
-  dalle(at, [[0.8, 0.54], [0.8, 0.868], [-0.8, 0.868], [-0.8, 0.54]], [], (u, v, f) => [u, v, nezZ(v) - f * E], [0, 0, 1], CREME_V, PEINT);
-  const N = (x, y, e = 0.005) => [x, y, nezZ(y) + e];
-  for (const s of [1, -1]) {
-    // coin avant (pan coupé entre le flanc et la face avant)
-    const o = [[s * 0.9, 0.54, 1.96], [s * 0.8, 0.54, 2.08], [s * 0.8, 0.868, 2.04], [s * 0.9, 0.852, 1.96]];
-    const d = o.map(([x, y, z]) => [x - s * 0.027, y, z - 0.022]);
-    bloc(at, [o[0], o[1], d[1], d[0], o[3], o[2], d[2], d[3]], CREME_V, PEINT);
-    // phare (glace, réflecteur) qui tourne un peu sur le coin, clignotant
-    at.quad(N(s * 0.445, 0.688, 0.003), N(s * 0.8, 0.688, 0.003), N(s * 0.8, 0.852, 0.003), N(s * 0.445, 0.852, 0.003), '#2b2e33', 0, [0, 0, 1]);
-    at.quad(N(s * 0.46, 0.7), N(s * 0.79, 0.7), N(s * 0.79, 0.84), N(s * 0.46, 0.84), '#dbe3e8', T.vitre, [0, 0, 1]);
-    at.quad(N(s * 0.5, 0.73, 0.008), N(s * 0.62, 0.73, 0.008), N(s * 0.62, 0.81, 0.008), N(s * 0.5, 0.81, 0.008), '#f6f3ea', 0, [0, 0, 1]);
-    const cf = (y, k) => [s * (0.8 + 0.1 * k + 0.004 * 0.77), y, 2.08 - (y - 0.54) * 0.12 * (1 - k) - 0.12 * k + 0.004 * 0.64];
-    at.quad(cf(0.7, 0.05), cf(0.7, 0.55), cf(0.84, 0.55), cf(0.84, 0.05), '#dbe3e8', T.vitre, [s * 0.77, 0, 0.64]);
-    at.quad(N(s * 0.66, 0.62), N(s * 0.78, 0.62), N(s * 0.78, 0.67), N(s * 0.66, 0.67), '#d07a22', T.carrosserie, [0, 0, 1]);
-  }
-  at.quad(N(-0.4, 0.58), N(0.4, 0.58), N(0.4, 0.68), N(-0.4, 0.68), '#232528', 0, [0, 0, 1]);
-  at.quad(N(-0.4, 0.69, 0.006), N(0.4, 0.69, 0.006), N(0.4, 0.705, 0.006), N(-0.4, 0.705, 0.006), BORDEAUX, PEINT, [0, 0, 1]);
-  grappe(at, (du, dv) => N(du, 0.645 + dv, 0.009), [0, 0, 1], 0.014, '#d9d2c2', PEINT);
-  // pare-chocs avant (plastique), plaque claire
-  dalle(at, [[0.93, 1.86], [0.93, 2.06], [0.84, 2.16], [-0.84, 2.16], [-0.93, 2.06], [-0.93, 1.86]], [], (u, v, f) => [u, f ? 0.24 : 0.54, v], [0, 1, 0], PLAST_V, 0);
-  immat(at, 0.3, 2.166, 1);
-  // pare-brise, montants, auvent, essuie-glaces
-  const GB = [0.862, 1.068, 1.3], GH = [0.8, 1.745, 0.63], nv = [0, 0.703, 0.711];
-  atV.quad(GB, [-GB[0], GB[1], GB[2]], [-GH[0], GH[1], GH[2]], GH, VITRE, undefined, nv);
-  for (const s of [1, -1]) {
-    const pts = [[s * 0.9, 1.068, 1.3], [s * 0.79, 1.068, 1.3], [s * 0.73, 1.745, 0.63], [s * 0.835, 1.745, 0.63]];
-    const dec = (p, e) => [p[0], p[1] + nv[1] * e, p[2] + nv[2] * e];
-    bloc(at, [...pts.map(p => dec(p, -0.025)), ...pts.map(p => dec(p, 0.018))], CREME_V, PEINT);
-  }
-  at.quad([0.88, capotY(1.3) + 0.004, 1.3], [-0.88, capotY(1.3) + 0.004, 1.3], [-0.88, capotY(1.37) + 0.004, 1.37], [0.88, capotY(1.37) + 0.004, 1.37], '#26282c', 0, [0, 1, 0]);
-  const vitreP = (x, t, e) => [x, 1.068 + 0.677 * t + nv[1] * e, 1.3 - 0.67 * t + nv[2] * e];
-  for (const [x0, x1] of [[0.06, 0.62], [-0.6, -0.04]]) at.quad(vitreP(x0, 0.03, 0.01), vitreP(x1, 0.1, 0.01), vitreP(x1, 0.115, 0.01), vitreP(x0, 0.045, 0.01), '#1e1f22', 0, nv);
-
-  /* -- arrière : deux portes vitrées, montants avec les feux, pare-chocs, plaque */
-  const xAr = y => y <= 1.1 ? 0.84 : 0.84 - 0.05 * Math.min(1, (y - 1.1) / 0.665);
-  const vitreAr = [[[0.07, 1.06], [0.6, 1.06], [0.6, 1.66], [0.07, 1.66]], [[-0.07, 1.06], [-0.07, 1.66], [-0.6, 1.66], [-0.6, 1.06]]];
-  dalle(at, [[0.84, 0.47], [0.84, 1.1], [0.79, 1.765], [-0.79, 1.765], [-0.84, 1.1], [-0.84, 0.47]], vitreAr,
-    (u, v, f) => [u, v, -2.04 + f * E], [0, 0, -1], CREME_V, PEINT, { colIn: '#d6d0c2', tyIn: 0, colT: SOMBRE_V, tyT: 0 });
-  for (const tr of vitreAr) atV.poly(tr.map(([u, v]) => [u, v, -2.04 + E / 2]), VITRE, undefined, [0, 0, -1]);
-  const RR = (x, y, e = 0.005) => [x, y, -2.04 - e];
-  for (const s of [1, -1]) {
-    // coins arrière (pans coupés), en deux hauteurs (le flanc rentre au-dessus de la ceinture)
-    for (const [y0, y1] of [[0.47, 1.1], [1.1, 1.765]]) {
-      const o = [[s * flancX(y0), y0, -1.96], [s * xAr(y0), y0, -2.04], [s * xAr(y1), y1, -2.04], [s * flancX(y1), y1, -1.96]];
-      const d = o.map(([x, y, z]) => [x - s * 0.028, y, z + 0.021]);
-      bloc(at, [o[0], o[1], d[1], d[0], o[3], o[2], d[2], d[3]], CREME_V, PEINT);
+    extra.push(B(0.46, 0.16, 0.86, NOIR_V, s * 0.7, R + RA, ZAV), B(0.04, 0.5, 0.86, NOIR_V, s * 0.47, 0.58, ZAV));
+    extra.push(B(0.3, 0.16, 0.86, '#4a4c52', s * 0.78, R + RA, ZAR), B(0.04, 0.42, 0.86, '#4a4c52', s * 0.63, 0.62, ZAR));
+    // la grappe et le nom du domaine (lus de l'avant vers l'arrière à gauche, de l'arrière vers l'avant à droite)
+    if (s > 0) {
+      grappe(at, (du, dv) => F(-0.33 - du, 1.42 + dv, 0.005), ext, 0.05, BORDEAUX, PEINT);
+      lettres.push([s, -0.56, -2.0, 1.19, 1.64]);
+    } else {
+      grappe(at, (du, dv) => F(-2.04 + du, 1.42 + dv, 0.005), ext, 0.04, BORDEAUX, PEINT);
+      lettres.push([s, -1.86, -0.94, 1.28, 1.5675]);
+      // le rail de la porte coulissante, sur le panneau de custode
+      extra.push(B(0.02, 0.035, 1.2, '#2a2c30', -(flancX(1.14) + 0.006), 1.14, -1.46));
     }
-    // sur le pan coupé : point à la hauteur y, fraction k de la largeur
-    const cc = (y, k, e = 0.005) => { const x0 = flancX(y), x1 = xAr(y); return [s * (x0 + (x1 - x0) * k + 0.8 * e), y, -1.96 - 0.08 * k - 0.6 * e]; };
+    // les coins arrière : deux pans qui tournent du flanc à la face arrière, en deux hauteurs (le flanc rentre au-dessus)
+    for (const [y0, y1] of [[YS, YB], [YB, YT]]) {
+      const p = (y, k) => { const x = flancX(y); return k === 0 ? [s * x, y, ZB] : k === 1 ? [s * (x - 0.018), y, -2.245] : [s * (x - 0.06), y, ZP]; };
+      for (const [a, b] of [[0, 1], [1, 2]]) {
+        const o = [p(y0, a), p(y0, b), p(y1, b), p(y1, a)], d = o.map(([x, y, z]) => [x - s * 0.03, y, z + 0.03]);
+        bloc(at, [o[0], o[1], d[1], d[0], o[3], o[2], d[2], d[3]], BLANC_V, PEINT);
+      }
+    }
+  }
+
+  /* -- l'arrière : deux portes battantes vitrées, les feux hauts et verticaux dans les montants, le pare-chocs, la plaque */
+  const xP = y => flancX(y) - 0.06;
+  const vitreAr = [[[0.06, 1.13], [0.62, 1.13], [0.64, 1.15], [0.64, 1.69], [0.62, 1.71], [0.06, 1.71]], [[-0.06, 1.13], [-0.06, 1.71], [-0.62, 1.71], [-0.64, 1.69], [-0.64, 1.15], [-0.62, 1.13]]];
+  dalle(at, [[xP(YS), YS], [xP(YB), YB], [xP(YT), YT], [-xP(YT), YT], [-xP(YB), YB], [-xP(YS), YS]], vitreAr,
+    (u, v, f) => [u, v, ZP + f * E], [0, 0, -1], BLANC_V, PEINT, { colIn: DEDANS_V, tyIn: 0, colT: SOMBRE_V, tyT: 0 });
+  for (const v of vitreAr) { atV.poly(v.map(([u, w]) => [u, w, ZP + E / 2]), VITRE, undefined, [0, 0, -1]); cadre(at, v, 0.02, (x, y) => [x, y, ZP - 0.003], NOIR_V, 0, [0, 0, -1]); }
+  const RR = (x, y, e = 0.004) => [x, y, ZP - e];
+  for (const s of [1, -1]) {
+    // les feux : le boîtier, puis de haut en bas rouge, orange, blanc (recul), rouge ; sur la face arrière et le pan du coin
+    const cc = (y, k, e = 0.004) => { const x0 = flancX(y) - 0.018, x1 = flancX(y) - 0.06, z0 = -2.245; return [s * (x0 + (x1 - x0) * k + 0.8 * e), y, z0 + (ZP - z0) * k - 0.6 * e]; };
     const ext = [s * 0.8, 0, -0.6];
-    // feux arrière : rouge, orange, blanc (sur le montant et le pan coupé)
-    at.quad(RR(s * 0.632, 0.865, 0.003), RR(s * 0.828, 0.865, 0.003), RR(s * 0.828, 1.435, 0.003), RR(s * 0.632, 1.435, 0.003), '#24262a', 0, [0, 0, -1]);
-    for (const [y0, y1, col] of [[1.12, 1.42, '#9a1820'], [1.0, 1.12, '#d07a22'], [0.88, 1.0, '#e6e4de']]) {
-      at.quad(RR(s * 0.64, y0), RR(s * 0.82, y0), RR(s * 0.82, y1), RR(s * 0.64, y1), col, T.carrosserie, [0, 0, -1]);
-      at.quad(cc(y0, 0.15), cc(y0, 0.9), cc(y1, 0.9), cc(y1, 0.15), col, T.carrosserie, ext);
+    at.quad(RR(s * 0.69, 0.71, 0.003), RR(s * (xP(0.71) - 0.004), 0.71, 0.003), RR(s * (xP(1.31) - 0.004), 1.31, 0.003), RR(s * 0.69, 1.31, 0.003), '#24262a', 0, [0, 0, -1]);
+    for (const [y0, y1, col] of [[1.06, 1.3, '#9a1820'], [0.95, 1.06, '#d07a22'], [0.84, 0.95, '#e6e4de'], [0.72, 0.84, '#8a141b']]) {
+      at.quad(RR(s * 0.7, y0), RR(s * (xP(y0) - 0.006), y0), RR(s * (xP(y1) - 0.006), y1), RR(s * 0.7, y1), col, T.carrosserie, [0, 0, -1]);
+      at.quad(cc(y0, 0.1), cc(y0, 0.95), cc(y1, 0.95), cc(y1, 0.1), col, T.carrosserie, ext);
     }
-    at.quad(cc(0.8, 0), cc(0.8, 1), cc(0.86, 1), cc(0.86, 0), BORDEAUX, PEINT, ext);
-    at.quad(cc(0.765, 0), cc(0.765, 1), cc(0.778, 1), cc(0.778, 0), BORDEAUX, PEINT, ext);
+    // le liseré, entre les feux ; les charnières des portes (noires)
+    for (const [y0, y1] of [[0.82, 0.88], [0.785, 0.795]]) at.quad(RR(s * 0.004, y0), RR(s * 0.68, y0), RR(s * 0.68, y1), RR(s * 0.004, y1), BORDEAUX, PEINT, [0, 0, -1]);
+    for (const y of [0.72, 1.62]) extra.push(B(0.04, 0.09, 0.03, NOIR_V, s * 0.675, y, ZP - 0.012));
   }
-  at.quad(RR(-0.84, 0.8), RR(0.84, 0.8), RR(0.84, 0.86), RR(-0.84, 0.86), BORDEAUX, PEINT, [0, 0, -1]);
-  at.quad(RR(-0.84, 0.765), RR(0.84, 0.765), RR(0.84, 0.778), RR(-0.84, 0.778), BORDEAUX, PEINT, [0, 0, -1]);
-  const JR = assombrir(CREME_V, 0.45);
-  for (const x of [0, 0.625, -0.625]) at.quad(RR(x - 0.006, 0.47, 0.007), RR(x + 0.006, 0.47, 0.007), RR(x + 0.006, 1.74, 0.007), RR(x - 0.006, 1.74, 0.007), JR, PEINT, [0, 0, -1]);
-  at.quad(RR(-0.16, 1.71), RR(0.16, 1.71), RR(0.16, 1.742), RR(-0.16, 1.742), '#9a1820', T.carrosserie, [0, 0, -1]);
-  extra.push(B(0.14, 0.035, 0.03, PLAST_V, -0.13, 1.0, -2.055));
-  dalle(at, [[0.93, -1.88], [0.93, -2.06], [0.84, -2.14], [-0.84, -2.14], [-0.93, -2.06], [-0.93, -1.88]], [], (u, v, f) => [u, f ? 0.24 : 0.47, v], [0, 1, 0], PLAST_V, 0);
-  immat(at, 0.31, -2.146, -1);
-  extra.push(C(0.032, 0.032, 0.16, 6, '#2a2a2e', -0.5, 0.3, -2.02, 'z'));
+  const JR = assombrir(BLANC_V, 0.5);
+  for (const [x0, x1, y0, y1] of [[-0.006, 0.006, 0.56, 1.84], [0.664, 0.676, 0.56, 1.84], [-0.676, -0.664, 0.56, 1.84], [-0.676, 0.676, 1.832, 1.844]]) at.quad(RR(x0, y0, 0.006), RR(x1, y0, 0.006), RR(x1, y1, 0.006), RR(x0, y1, 0.006), JR, PEINT, [0, 0, -1]);
+  extra.push(B(0.14, 0.04, 0.03, NOIR_V, -0.13, 1.04, ZP - 0.012));   // la poignée, sur la porte de droite
+  extra.push(B(0.3, 0.03, 0.016, '#7a141a', 0, 1.79, ZP - 0.008));        // le troisième feu stop, en haut des portes
+  // le pare-chocs arrière : plastique gris foncé, en U autour des coins, son marchepied au milieu, la plaque, les catadioptres
+  dalle(at, [[0.965, -1.995], [0.965, -2.2], [0.93, -2.285], [0.82, -2.33], [-0.82, -2.33], [-0.93, -2.285], [-0.965, -2.2], [-0.965, -1.995], [-0.9, -1.995], [-0.9, -2.2], [0.9, -2.2], [0.9, -1.995]], [],
+    (u, v, f) => [u, f ? 0.27 : 0.585, v], [0, 1, 0], PLAST_V, 0);
+  at.quad([0.42, 0.589, -2.27], [-0.42, 0.589, -2.27], [-0.42, 0.589, -2.325], [0.42, 0.589, -2.325], '#2a2c30', 0, [0, 1, 0]);
+  immat(at, 0.35, -2.334, -1);
+  for (const s of [1, -1]) at.quad([s * 0.62, 0.4, -2.333], [s * 0.74, 0.4, -2.333], [s * 0.74, 0.44, -2.333], [s * 0.62, 0.44, -2.333], '#8a141b', T.carrosserie, [0, 0, -1]);
+  extra.push(C(0.032, 0.032, 0.14, 6, '#2a2a2e', 0.5, 0.225, -2.27, 'z'));
 
   /* -- dessous et intérieur */
   extra.push(
-    B(0.8, 0.16, 3.8, NOIR_V, 0, 0.33, 0),                                   // châssis
-    B(1.73, 0.05, 1.3, '#373a40', 0, 0.425, 0.25),                           // plancher de la cabine
-    B(1.16, 0.15, 1.6, '#8d7c66', 0, 0.475, -1.2),                           // plancher de chargement (bois)
-    B(0.285, 0.15, 0.48, '#8d7c66', 0.7225, 0.475, -0.64), B(0.285, 0.15, 0.48, '#8d7c66', -0.7225, 0.475, -0.64),
-    B(0.285, 0.15, 0.28, '#8d7c66', 0.7225, 0.475, -1.86), B(0.285, 0.15, 0.28, '#8d7c66', -0.7225, 0.475, -1.86),
-    B(1.73, 0.35, 0.05, SOMBRE_V, 0, 0.6, 0.88),                             // tablier
-    B(0.36, 0.06, 0.16, '#202226', 0.38, 1.07, 0.87),                        // casquette du compteur
-    B(0.2, 0.05, 0.025, '#222326', 0, 1.69, 0.6),                            // rétroviseur intérieur
+    B(0.9, 0.2, 4.3, NOIR_V, 0, 0.39, 0.05),                                 // châssis
+    B(1.5, 0.4, 0.74, NOIR_V, 0, 0.66, 1.84),                                // le moteur, sous le capot
+    B(1.84, 0.04, 1.32, '#2c2e33', 0, 0.5, 0.78),                            // plancher de la cabine
+    B(1.84, 0.45, 0.04, SOMBRE_V, 0, 0.74, 1.44),                            // tablier
+    B(1.8, 0.05, 2.35, BOIS_V, 0, 0.535, -1.07),                             // plancher de chargement (contreplaqué)
+    B(0.3, 0.3, 0.88, BOIS_V, 0.76, 0.71, ZAR), B(0.3, 0.3, 0.88, BOIS_V, -0.76, 0.71, ZAR), // passages de roue, habillés
+    B(0.4, 0.09, 0.22, '#222429', 0.48, 1.2, 1.1),                           // casquette du compteur
+    B(0.22, 0.06, 0.02, '#222326', 0, 1.8, 0.8),                             // rétroviseur intérieur
+    B(0.5, 0.015, 0.22, GARNI_V, 0.46, 1.875, 0.62), B(0.5, 0.015, 0.22, GARNI_V, -0.46, 1.875, 0.62), // pare-soleil
   );
-  bloc(at, [[0.865, 0.78, 0.8], [0.865, 0.8, 1.29], [-0.865, 0.8, 1.29], [-0.865, 0.78, 0.8],
-    [0.865, 1.045, 0.8], [0.865, 1.065, 1.29], [-0.865, 1.065, 1.29], [-0.865, 1.045, 0.8]], '#2e3137', 0); // planche de bord
-  at.quad([-0.11, 0.86, 0.796], [0.11, 0.86, 0.796], [0.11, 0.98, 0.796], [-0.11, 0.98, 0.796], '#1d2836', T.vitre, [0, 0, -1]);
-  // sièges (conducteur à gauche, passager à droite)
-  for (const cx of [0.38, -0.38]) {
-    const TI = '#4d5566';
-    bloc(at, [[cx - 0.24, 0.64, -0.24], [cx + 0.24, 0.64, -0.24], [cx + 0.24, 0.66, 0.2], [cx - 0.24, 0.66, 0.2],
-      [cx - 0.24, 0.765, -0.24], [cx + 0.24, 0.765, -0.24], [cx + 0.24, 0.795, 0.2], [cx - 0.24, 0.795, 0.2]], TI, 0);
-    bloc(at, [[cx - 0.24, 0.76, -0.33], [cx + 0.24, 0.76, -0.33], [cx + 0.24, 0.76, -0.21], [cx - 0.24, 0.76, -0.21],
-      [cx - 0.22, 1.42, -0.45], [cx + 0.22, 1.42, -0.45], [cx + 0.22, 1.42, -0.33], [cx - 0.22, 1.42, -0.33]], TI, 0);
-    extra.push(B(0.24, 0.15, 0.09, TI, cx, 1.53, -0.41), B(0.34, 0.2, 0.34, '#26282c', cx, 0.54, -0.03));
+  // les parois de l'espace de chargement, habillées de contreplaqué (à droite, derrière la porte coulissante)
+  for (const [x, z0, z1, sx] of [[0.912, -2.22, 0.09, -1], [-0.912, -2.22, -0.875, 1]]) at.quad([x, 0.56, z0], [x, 0.56, z1], [x, 1.22, z1], [x, 1.22, z0], BOIS_V, T.bois, [sx, 0, 0]);
+  // la cloison derrière les sièges (sombre côté cabine, peinte côté chargement)
+  dalle(at, [[0.91, 0.52], [0.91, YB], [0.8, 1.9], [-0.8, 1.9], [-0.91, YB], [-0.91, 0.52]], [], (u, v, f) => [u, v, 0.13 - f * 0.03], [0, 0, 1], '#3e4148', 0, { colIn: '#c8c8c2', tyIn: 0 });
+  // la planche de bord, profonde, sous le pare-brise ; le compteur, la console, la boîte à gants, les aérateurs ; le levier
+  // de vitesses sur la planche
+  bloc(at, [[0.88, 0.78, 1.04], [0.88, 0.78, 1.44], [-0.88, 0.78, 1.44], [-0.88, 0.78, 1.04],
+    [0.88, 1.16, 1.04], [0.88, 1.13, 1.6], [-0.88, 1.13, 1.6], [-0.88, 1.16, 1.04]], '#2f3238', 0);
+  for (const [x0, x1, y0, y1, c, t] of [[0.36, 0.6, 1.07, 1.15, '#1d2836', T.vitre], [-0.12, 0.12, 0.86, 1.1, '#1b1d21', 0], [-0.78, -0.3, 0.87, 1.04, '#383b42', 0],
+    [-0.1, -0.02, 1.11, 1.15, '#18191c', 0], [0.02, 0.1, 1.11, 1.15, '#18191c', 0], [0.7, 0.82, 1.08, 1.14, '#18191c', 0], [-0.82, -0.7, 1.08, 1.14, '#18191c', 0]])
+    at.quad([x0, y0, 1.037], [x1, y0, 1.037], [x1, y1, 1.037], [x0, y1, 1.037], c, t, [0, 0, -1]);
+  barre(at, [0.17, 0.98, 1.035], [0.15, 1.07, 0.86], 0.011, '#202226', 0);
+  extra.push(B(0.05, 0.05, 0.05, '#18191c', 0.15, 1.085, 0.85));
+  // le siège du conducteur (à gauche) et la banquette à deux places (à droite) : assise, dossier, appuie-têtes, socle
+  for (const [cx, l, tetes] of [[0.48, 0.5, [0.48]], [-0.47, 0.82, [-0.26, -0.68]]]) {
+    const x0 = cx - l / 2, x1 = cx + l / 2;
+    bloc(at, [[x0, 0.82, 0.3], [x1, 0.82, 0.3], [x1, 0.84, 0.8], [x0, 0.84, 0.8], [x0, 0.92, 0.3], [x1, 0.92, 0.3], [x1, 0.95, 0.8], [x0, 0.95, 0.8]], TISSU_V, 0);
+    bloc(at, [[x0, 0.9, 0.2], [x1, 0.9, 0.2], [x1, 0.9, 0.33], [x0, 0.9, 0.33], [x0 + 0.02, 1.62, 0.14], [x1 - 0.02, 1.62, 0.14], [x1 - 0.02, 1.62, 0.25], [x0 + 0.02, 1.62, 0.25]], TISSU_V, 0);
+    for (const x of tetes) extra.push(B(0.26, 0.17, 0.09, TISSU_V, x, 1.72, 0.19));
+    extra.push(B(l - 0.1, 0.3, 0.44, '#26282c', cx, 0.67, 0.55));
   }
-  // volant (à part, il tourne) : moyeu en volantCentre, incliné vers le conducteur ; colonne fixe dans la planche
-  const volantCentre = new THREE.Vector3(0.38, 1.18, 0.4), volantInclinaison = -1.1;
+  // volant (à part, il tourne) : moyeu en volantCentre, couché vers le conducteur (un volant d'utilitaire) ; colonne fixe
+  const volantCentre = new THREE.Vector3(0.48, 1.3, 0.93), volantInclinaison = -0.95;
   const col = [0, -Math.cos(volantInclinaison), -Math.sin(volantInclinaison)], vc = volantCentre;
-  barre(at, [vc.x + col[0] * 0.03, vc.y + col[1] * 0.03, vc.z + col[2] * 0.03], [vc.x + col[0] * 0.42, vc.y + col[1] * 0.42, vc.z + col[2] * 0.42], 0.028, '#26282c', 0);
+  barre(at, [vc.x + col[0] * 0.03, vc.y + col[1] * 0.03, vc.z + col[2] * 0.03], [vc.x + col[0] * 0.36, vc.y + col[1] * 0.36, vc.z + col[2] * 0.36], 0.03, '#26282c', 0);
 
   const corps = new THREE.Mesh(fusion([...at.geos(), ...extra]), MAT);
   corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
   const vitre = new THREE.Mesh(fusion(atV.geos()), MAT_VITRE);
   vitre.receiveShadow = true; caisse.add(vitre);
-  // la porte du conducteur, dans un groupe posé sur sa charnière : rotation.y négative, elle s'ouvre vers l'extérieur
-  dalle(atP, PORTE, [vitrePorte], (u, v, f) => [flancX(v) - f * E, v, u], [1, 0, 0], CREME_V, PEINT, { colIn: '#d6d0c2', tyIn: 0, colT: SOMBRE_V, tyT: 0 });
+  // le nom du domaine sur les flancs : un rectangle par côté, posé sur la tôle (lu dans le bon sens des deux côtés)
+  {
+    const pos = [], uv = [], idx = [];
+    for (const [s, z0, z1, y0, y1] of lettres) {
+      const n = pos.length / 3;
+      for (const [z, y, u, v] of [[z0, y0, 0, 0], [z1, y0, 1, 0], [z1, y1, 1, 1], [z0, y1, 0, 1]]) { pos.push(s * (flancX(y) + 0.004), y, z); uv.push(u, v); }
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, matLettres()); m.receiveShadow = true; m.name = 'lettres'; caisse.add(fixe(m));
+  }
+  // la portière du conducteur, dans un groupe posé sur sa charnière : rotation.y négative, elle s'ouvre vers l'extérieur
+  dalle(atP, PORTE, [vitrePorte], (u, v, f) => [flancX(v) - f * E, v, u], [1, 0, 0], BLANC_V, PEINT, { colIn: GARNI_V, tyIn: 0, colT: SOMBRE_V, tyT: 0 });
   atPV.poly(vitrePorte.map(([u, v]) => [flancX(v) - E / 2, v, u]), VITRE, undefined, [1, 0, 0]);
+  cadre(atP, vitrePorte, 0.022, (z, y) => [flancX(y) + 0.003, y, z], NOIR_V, 0, [1, 0, 0]);
   const porte = new THREE.Group(); porte.position.set(CHARNIERE[0], 0, CHARNIERE[1]); caisse.add(porte);
   for (const [geos, mat] of [[[...atP.geos(), ...extraP], MAT], [atPV.geos(), MAT_VITRE]]) {
     const g = fusion(geos); deplacer(g, -CHARNIERE[0], 0, -CHARNIERE[1]);
     const m = new THREE.Mesh(g, mat); m.castShadow = mat === MAT; m.receiveShadow = true; porte.add(m);
   }
-  // la porte coulissante : un groupe qu'on écarte du flanc puis qu'on fait glisser vers l'arrière (gestes.js)
-  dalle(atC, COULISSANTE, [vitreLaterale], (u, v, f) => [-(flancX(v) - f * E), v, u], [-1, 0, 0], CREME_V, PEINT, { colIn: '#d6d0c2', tyIn: 0, colT: SOMBRE_V, tyT: 0 });
+  // la porte coulissante : un groupe qu'on écarte du flanc puis qu'on fait glisser vers l'arrière (gestes.js), sa vitre
+  // et son joint noir, sa poignée à l'avant
+  dalle(atC, COULISSANTE, [vitreLaterale], (u, v, f) => [-(flancX(v) - f * E), v, u], [-1, 0, 0], BLANC_V, PEINT, { colIn: DEDANS_V, tyIn: 0, colT: SOMBRE_V, tyT: 0 });
   atCV.poly(vitreLaterale.map(([u, v]) => [-(flancX(v) - E / 2), v, u]), VITRE, undefined, [-1, 0, 0]);
+  cadre(atC, vitreLaterale, 0.022, (z, y) => [-(flancX(y) + 0.003), y, z], NOIR_V, 0, [-1, 0, 0]);
+  extraC.push(B(0.03, 0.04, 0.13, NOIR_V, -(W + 0.012), 1.03, 0.02));
   const coulissante = new THREE.Group(); caisse.add(coulissante);
   for (const [geos, mat] of [[[...atC.geos(), ...extraC], MAT], [atCV.geos(), MAT_VITRE]]) {
     const m = new THREE.Mesh(fusion(geos), mat); m.castShadow = mat === MAT; m.receiveShadow = true; coulissante.add(m);
@@ -970,33 +1151,38 @@ export function van() {
   const support = new THREE.Group(); support.position.copy(volantCentre); support.rotation.x = volantInclinaison; caisse.add(support);
   if (!geoVolantVan) {
     geoVolantVan = fusion([
-      teinter(new THREE.TorusGeometry(0.18, 0.019, 4, 12).rotateX(Math.PI / 2), '#1d1e22'),
-      B(0.32, 0.02, 0.035, '#2a2b30'), B(0.035, 0.02, 0.17, '#2a2b30', 0, 0, -0.085),
-      C(0.055, 0.055, 0.04, 8, '#2a2b30', 0, 0.012, 0),
-      teinter(C(0.026, 0.026, 0.006, 8, '#000', 0, 0.034, 0), BORDEAUX, PEINT),
+      teinter(new THREE.TorusGeometry(0.19, 0.02, 4, 14).rotateX(Math.PI / 2), '#1d1e22'),
+      B(0.34, 0.02, 0.04, '#2a2b30'), B(0.04, 0.02, 0.18, '#2a2b30', 0, 0, -0.09),
+      C(0.06, 0.06, 0.045, 8, '#2a2b30', 0, 0.012, 0),
     ]);
   }
   const volant = new THREE.Mesh(geoVolantVan, MAT); support.add(volant); // sans ombre portée : dans la cabine
 
   // roues : une géométrie par côté (jante vers l'extérieur), partagée par l'avant et l'arrière (et par tous les vans)
-  const rG = roue(R, 0.205, 16, 1, true, '#b9bec4', 'tole'), rD = roue(R, 0.205, 16, -1, true, '#b9bec4', 'tole');
+  const rG = roue(R, 0.2, 16, 1, true, '#c4c8cd', 'tole'), rD = roue(R, 0.2, 16, -1, true, '#c4c8cd', 'tole');
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe, [rG, rD, rG, rD], X, R, ZAR, X, R, ZAV);
 
   // 18 cartons dans l'espace de chargement, en 6 colonnes de 3 (3 de large, 2 de profondeur, en face de la porte
-  // coulissante par où l'on charge) ; on les voit par les vitres. chargeur : où l'on se tient pour charger.
-  const cartons = colonnes(caisse, c => [0.36 - (c % 3) * 0.36, 0.69, -0.82 - Math.floor(c / 3) * 0.36]);
-  const chargeur = { droite: [-1.45, -0.8] };
+  // coulissante par où l'on charge) ; on les voit par sa vitre. chargeur : où l'on se tient pour charger.
+  const cartons = colonnes(caisse, c => [0.36 - (c % 3) * 0.36, 0.7, -0.22 - Math.floor(c / 3) * 0.36]);
+  const chargeur = { droite: [-1.45, -0.4] };
   const dims = {
-    rAr: R, rAv: R, yAr: R, yAv: R, emp: ZAV - ZAR, off: [1.16, -1.14], r: 1.0, pivot: new THREE.Vector3(0, 0.72, -0.1),
-    zAr: ZAR, zAv: ZAV, xAr: X, xAv: X, assise: 0.78, plancher: 0.45,
-    emprise: [[-0.95, 0.95, -2.16, 2.17]],
+    rAr: R, rAv: R, yAr: R, yAv: R, emp: ZAV - ZAR, off: [1.49, -1.31, 0.09], r: 1.0, pivot: new THREE.Vector3(0, 0.8, -0.1),
+    zAr: ZAR, zAv: ZAV, xAr: X, xAv: X, assise: 0.94, plancher: 0.52,
+    emprise: [[-0.97, 0.97, -2.33, 2.49]],
   };
   return {
-    poignee: new THREE.Vector3(0.95 - CHARNIERE[0], 1.0, -0.12 - CHARNIERE[1]), // la poignée de la portière (repère de la portière)
+    poignee: new THREE.Vector3(W + 0.02 - CHARNIERE[0], 1.02, 0.37 - CHARNIERE[1]), // la poignée de la portière (repère de la portière)
     groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant, cartons, vitre, porte, coulissante, chargeur,
-    siege: new THREE.Vector3(0.38, -0.1, -0.05), dims, volantCentre, volantRayon: 0.19, volantInclinaison,
-    phares: eclairage({ av: [0.62, 0.77, 2.09], ar: [0.72, 0.95, -2.18] }, caisse, groupe),
-    feux: feuxDomaine(caisse, [[0.19, 0.31, 0.01, 0.73, 1.27, -2.05]], [[0.19, 0.13, 0.01, 0.73, 0.94, -2.05]]),
+    glisse: 0.98, // (gestes.js : la course de la porte coulissante vers l'arrière)
+    siege: new THREE.Vector3(0.48, -0.1, 0.42), dims, volantCentre, volantRayon: 0.2, volantInclinaison,
+    // la tête sous le toit (pieton.js : caler) : le pavillon, puis le pare-brise devant
+    plafond: z => Math.min(1.9, 1.86 - (z - 0.76) * 0.81),
+    // la montée (gestes.js : MONTEES.van) : le flanc, le bord arrière de la portière, le plancher de la cabine
+    montee: { genre: 'van', x: W, z: 0.215, F: 0.52 },
+    echappement: [0.5, 0.225, -2.35], // (particules.js : le pot, sous le pare-chocs arrière, à gauche)
+    phares: eclairage({ av: croisement, ar: [0.795, 1.18, -2.28] }, caisse, groupe),
+    feux: feuxDomaine(caisse, [[0.13, 0.22, 0.01, 0.79, 1.18, -2.279], [0.15, 0.03, 0.01, 0.075, 1.79, ZP - 0.018]], [[0.13, 0.09, 0.01, 0.79, 0.895, -2.279]]),
   };
 }
 

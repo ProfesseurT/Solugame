@@ -2509,7 +2509,7 @@ const ombrePerso = (m, x, z) => {
   if (m.maillage.visible !== vu) m.maillage.visible = vu;
   return vu;
 };
-const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.5], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6] }; // demi-largeur, demi-longueur
+const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
 function majTaches() {
   const t = taches;
   t.debut();

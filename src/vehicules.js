@@ -62,10 +62,13 @@ export const TEMPERAMENTS = {
   tracteur: { vmax: 14, vmaxVigne: 4.2, vmaxAr: 3.8, vmaxArVigne: 2.4, acc: 4.4, accAr: 2.2, frein: 6.5, alat: 6.2, braqMax: 0.6, volant: 6,
     rapports: [0, 3.4, 7.4, 99], resVigne: 1, ressorts: 1,
     mu: 1, muGlisse: 0.85, avant: 0.38, hauteur: 0.3, giration: 0.6, pneu: 8.5, arriere: 1.1, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
-  // le van : plus vif et plus rapide sur la route, mal à l'aise entre les rangs ; il glisse un peu moins qu'une voiture
-  van: { vmax: 19, vmaxVigne: 2.8, vmaxAr: 4.5, vmaxArVigne: 1.8, acc: 4.6, accAr: 2.6, frein: 8, alat: 7.6, braqMax: 0.55, volant: 7,
+  // le van : plus vif et plus rapide sur la route, mal à l'aise entre les rangs ; il glisse un peu moins qu'une voiture.
+  // (Le fourgon du 09/12/2026, engins.js : 3,10 m d'empattement au lieu de 2,6 ; braqMax, hauteur et giration rapportés à
+  // l'empattement, réglés pour garder le même rayon de braquage, environ 4,2 m à l'essieu arrière, la même hauteur du
+  // centre de gravité, 0,7 m, et la même inertie : avant, 0,55, 0,27 et 0,62.)
+  van: { vmax: 19, vmaxVigne: 2.8, vmaxAr: 4.5, vmaxArVigne: 1.8, acc: 4.6, accAr: 2.6, frein: 8, alat: 7.6, braqMax: 0.63, volant: 7,
     rapports: [0, 4.2, 8.6, 13.2, 99], resVigne: 1.6, ressorts: 0.7,
-    mu: 1.1, muGlisse: 0.7, avant: 0.56, hauteur: 0.27, giration: 0.62, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.2 },
+    mu: 1.1, muGlisse: 0.7, avant: 0.56, hauteur: 0.226, giration: 0.52, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.2 },
   // l'enjambeur : un portique haut, lent sur la route (25 à 30 km/h), chez lui dans les rangs (c'est son métier : peu de
   // résistance, il les enjambe) ; lourd en haut, il penche et tangue doucement ; braque court (rayon d'environ 3,6 m) ;
   // il ne glisse presque pas (son frein à main ne bloque pas les roues)
