@@ -142,6 +142,9 @@
 //             fois lâché ; le frein à main, la limite, la glisse au pied ; un mur à fond à 20 images par seconde ; un choc ;
 //             les entrées (Maj, le clic du stick gauche, le doigt, la conduite assistée qui ne l'allume pas) ; le témoin ; les
 //             pétarades, les flammes, la fumée noire, la danseuse ; la caméra ; le coût ; captures
+//   engins    chaque véhicule de près, de six côtés, triangles et appels de dessin ; ENGINS=van,montee : ceux-là ;
+//             ENGINS=jeu : le tracteur en jeu ; ENGINS=vanjeu : le van en jeu (l'échelle, sa place, la portière, la route,
+//             le chai porte coulissante ouverte et ses 18 cartons, la nuit)
 //   eglise    l'église Saint-Vincent (eglise.js, 02/12/2026) : vue de la place, du domaine, du sud, de jour, à l'heure dorée,
 //             la nuit (la façade éclairée) ; le réseau, les passants, les cyclistes, les enfants de l'école jamais dedans ;
 //             fermée la nuit ; entrer (l'extérieur retiré), l'organiste et l'orgue, la sacristine, ceux qui viennent dans la
@@ -8065,7 +8068,7 @@ if (scenario === 'engins') {
       await capture(nom + '-' + k);
     }
   };
-  const vehicules = [['tracteur', 4.6, 3.2], ['van', 4.4, 1.9], ['enjambeur', 4.8, 4.4]];
+  const vehicules = [['tracteur', 4.6, 3.2], ['van', 4.8, 2.0], ['enjambeur', 4.8, 4.4]];
   for (const [genre, L, H] of vehicules) {
     if (!veut(genre)) continue;
     await ev((genre, S) => { const v = CL.vehicule(genre); v.p.placer(S[0], S[1], 0.6); CL.step(3); window.__obj = v.m.groupe; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3); }, genre, S);
@@ -8131,7 +8134,7 @@ if (scenario === 'engins') {
     }, S);
     await capture('jeu-echelle');
     await ev(S => { CL.photo(S[0] + Math.cos(0.6) * 12, 2.0, S[1] - Math.sin(0.6) * 12, S[0], 1.4, S[1]); CL.step(2); }, S); await capture('jeu-cote-van');
-    await ev(S => { const v = CL.vehicule('van'); v.p.placer(-108, -37.5, Math.PI / 2); CL.photo(); CL.step(2); }, S);
+    await ev(S => { const v = CL.vehicule('van'), L = CL.jeu.lieux.van; v.p.placer(L.x, L.z, L.h); CL.photo(); CL.step(2); }, S);
     // au volant, sur la départementale, vers l'est : la caméra qui le suit
     const pret = await ev(() => {
       for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
@@ -8160,6 +8163,60 @@ if (scenario === 'engins') {
     // la nuit : phares, feux, gyrophare (il roule)
     await ev(() => { CL.jeu.minutes = 22 * 60; CL.tr.placer(-40, 8.4, Math.PI / 2); CL.step(30); CL.ctrl.ky = -1; CL.step(90); }); await capture('jeu-nuit');
     await ev(() => { CL.ctrl.ky = 0; CL.step(2); const t = CL.tr; CL.photo(t.pos.x + 9, 2.2, t.pos.z + 3, t.pos.x, 1.4, t.pos.z); CL.ctrl.ky = 1; CL.step(3); }); await capture('jeu-nuit-feux');
+    await ev(() => { CL.ctrl.ky = 0; CL.photo(); CL.jeu.minutes = 12 * 60; CL.step(5); });
+  }
+  // le van en jeu (ENGINS=vanjeu ; Teddy, 09/12/2026 : « tu vas améliorer le design du van et te positionner sur un renault
+  // trafic 2009 », « Blanc, aux couleurs du domaine ») : à côté du tracteur et du personnage (l'échelle), à sa place dans la
+  // cour, au volant sur la départementale (la caméra qui le suit), au chai la porte coulissante ouverte et ses 18 cartons,
+  // la portière du conducteur ouverte, la nuit (phares, feux, feux stop)
+  if (seul && seul.includes('vanjeu')) {
+    await ev(S => {
+      const t = CL.vehicule('tracteur'), v = CL.vehicule('van');
+      v.p.placer(S[0], S[1], 0.6); t.p.placer(S[0] - Math.cos(0.6) * 4.2, S[1] + Math.sin(0.6) * 4.2, 0.6);
+      CL.joueur.placer(S[0] + Math.cos(0.6) * 1.9 + Math.sin(0.6) * 1.2, S[1] - Math.sin(0.6) * 1.9 + Math.cos(0.6) * 1.2, 0.6 + Math.PI / 2); CL.step(4);
+      CL.photo(S[0] + Math.sin(0.6) * 10 + Math.cos(0.6) * 5, 2.4, S[1] + Math.cos(0.6) * 10 - Math.sin(0.6) * 5, S[0] - Math.cos(0.6) * 1.2, 1.3, S[1] + Math.sin(0.6) * 1.2); CL.step(2);
+    }, S);
+    await capture('vanjeu-echelle');
+    // à sa place dans la cour (main.js : L.van), vu de la cour
+    await ev(() => { CL.vehicule('tracteur').p.placer(-200, -150, 0); const v = CL.vehicule('van'), L = CL.jeu.lieux.van; v.p.placer(L.x, L.z, L.h); CL.step(3); CL.photo(-100, 3, -30, -108, 1, -37.5); CL.step(2); });
+    await capture('vanjeu-place');
+    // la portière du conducteur ouverte (le geste de la montée, arrêté au milieu)
+    await ev(S => {
+      const v = CL.vehicule('van'); v.p.placer(S[0], S[1], 0.6); CL.step(3);
+      const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+      const loc = (x, z) => [S[0] + x * lx + z * fx, S[1] + x * lz + z * fz];
+      const [px, pz] = loc(1.7, 0.1); CL.joueur.placer(px, pz, h - Math.PI / 2); CL.step(3);
+      CL.agir(); CL.step(40);
+      const [cx, cz] = loc(3.6, 2.4), [tx, tz] = loc(0.7, 0.3); CL.photo(cx, 1.9, cz, tx, 1.1, tz); CL.step(1);
+    }, S);
+    await capture('vanjeu-portiere');
+    await ev(() => { CL.finirGeste(); CL.step(10); CL.agir(); CL.step(2); CL.finirGeste(); CL.step(5); CL.photo(); });
+    // au volant, sur la départementale, vers l'est : la caméra qui le suit
+    const pret = await ev(() => {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      CL.vehicule('van').p.placer(-40, 8.4, Math.PI / 2); CL.step(2);
+      const ok = CL.remonter('van'); CL.tr.placer(-40, 8.4, Math.PI / 2); CL.step(30);
+      CL.ctrl.ky = -1; CL.step(150); return ok;
+    });
+    console.log('au volant du van : ' + (pret ? 'oui' : 'NON'));
+    await capture('vanjeu-route');
+    await ev(() => { CL.ctrl.kx = -1; CL.step(50); }); await capture('vanjeu-virage');
+    await ev(() => { CL.ctrl.kx = 0; CL.ctrl.ky = 1; CL.step(120); CL.ctrl.ky = 0; CL.step(10); });
+    // au chai, dedans jusqu'à la palette : la porte coulissante ouverte, les 18 cartons chargés (vue du fond de la halle,
+    // puis par la porte ouverte)
+    await ev(() => {
+      CL.tr.placer(-70.2, -52, Math.PI / 2); CL.step(30);
+      const m = CL.vehicule('van').m; m.coulissante.position.set(-0.06, 0, -(m.glisse ?? 0.78)); for (const c of m.cartons) c.visible = true; CL.step(3);
+    });
+    await capture('vanjeu-chai');
+    await ev(() => { const t = CL.tr, h = t.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+      CL.photo(t.pos.x - lx * 3.2 - fx * 0.6, 1.8, t.pos.z - lz * 3.2 - fz * 0.6, t.pos.x - fx * 0.4, 0.95, t.pos.z - fz * 0.4); CL.step(2); });
+    await capture('vanjeu-cartons');
+    await ev(() => { const m = CL.vehicule('van').m; m.coulissante.position.set(0, 0, 0); for (const c of m.cartons) c.visible = false; CL.photo(); CL.step(2); });
+    // la nuit : phares en roulant, puis les feux de l'arrière au freinage
+    await ev(() => { CL.jeu.minutes = 22 * 60; CL.tr.placer(-40, 8.4, Math.PI / 2); CL.step(30); CL.ctrl.ky = -1; CL.step(90); }); await capture('vanjeu-nuit');
+    await ev(() => { CL.ctrl.ky = 0; CL.step(2); const t = CL.tr; CL.photo(t.pos.x + 7, 1.8, t.pos.z + 5, t.pos.x, 0.9, t.pos.z); CL.step(2); }); await capture('vanjeu-nuit-avant');
+    await ev(() => { const t = CL.tr; CL.photo(t.pos.x - 8, 1.8, t.pos.z + 3, t.pos.x, 1, t.pos.z); CL.ctrl.ky = 1; CL.step(3); }); await capture('vanjeu-nuit-feux');
     await ev(() => { CL.ctrl.ky = 0; CL.photo(); CL.jeu.minutes = 12 * 60; CL.step(5); });
   }
   if (veut('remorque')) {

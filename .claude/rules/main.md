@@ -34,3 +34,5 @@ Les commandes hors tournée (02/12/2026 ; mission.js `hors`, `extras`) : appelé
 (03/12/2026) Les étiquettes suivent l'ordre d'`agir` : à côté d'un restaurateur qu'on peut aborder (`pr`), ni « Prendre la voiture » (`vc`), ni le vélo (`vl`), ni le car (`vb`), ni la caresse du chien (`caresse`), comme déjà « Monter » (`vp`) ; sinon l'étiquette montrée faisait autre chose (Ludovic, à 4,7 m d'une voiture garée du Grand Panier).
 
 (03/12/2026) Le jeu fini (`?fin`, `?fin=tout` ; sauvegarde.js `ESSAI`) : `lancer('fin')`, `finDuJeu` (mission4.js `partieFin`, reprise comme une partie enregistrée ; la bannière « Le jeu fini »), `restos.toutFait()` au démarrage pour `?fin=tout` ; à l'accueil, « Jouer » le lance (`MISSIONS.fin`). `reprendrePartie` : une mission 4 reprise après la fête (`range`) remet le parvis au lendemain de la fête (`parvis.lendemain('portesApres')` ; jourPortes l'avait mis avant la fête : « Continuer » sur une partie bouclée faisait parler les ouvriers de la fête à venir).
+
+(09/12/2026) Le van refait en fourgon de 4,8 m (engins.js `van`) : sa tache de contact (`TACHES.van`) allongée à 2,75 m de demi-longueur.

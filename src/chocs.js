@@ -138,7 +138,7 @@ export class Chocs {
         if (d.zAv !== undefined) { c.ea = d.zAv - oc; c.eb = oc - d.zAr; }
         else { c.ea = 0.62 * hl; c.eb = 0.62 * hl; }
         o.p.corps = c; // (vehicules.js : heurter laisse les autres véhicules à chocs.js)
-        c.teinte = teinteDe(o.prise ? o.prise.couleur : o.genre === 'tracteur' ? '#e8742a' : o.genre === 'van' ? '#f1ece2' : '#7a8a6a');
+        c.teinte = teinteDe(o.prise ? o.prise.couleur : o.genre === 'tracteur' ? '#e8742a' : o.genre === 'van' ? '#eeeeea' : '#7a8a6a');
         break;
       }
       case 'dep': case 'tour': case 'garee': {

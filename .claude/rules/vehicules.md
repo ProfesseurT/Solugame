@@ -24,3 +24,5 @@ Elles font le tour du monde à 440 m (`BOUT_D` : le carrefour de la Garenne, x =
 Le car qu'on conduit (`TEMPERAMENTS.car` : lourd, lent à partir ; cinq cercles le long de ses 12 m, `heurter` lit `OFF.length`).
 
 Les voitures de la départementale (02/12/2026) : un poteau couché dans leur voie (mobilier.js `COUCHES`, `dansVoie`), arrêt à 4 m puis dépassement jusqu'à son bout, ou attente s'il barre les deux voies (`voieLibre`, qui regarde aussi le car à 120 m) ; un véhicule du joueur de travers et tourné vers leur voie (`enManoeuvre`) vu 1,8 m plus large, arrêt à 8 m ; en plein dépassement d'une chose arrêtée, si quelque chose arrive en face, encore derrière elle se rabat derrière, déjà passée devant (c'était le blocage devant le labo : une voiture qui doublait le van garé, nez à nez avec le car, chacun attendant l'autre).
+
+Le van en fourgon de 3,10 m d'empattement (09/12/2026, engins.js `van`) : `TEMPERAMENTS.van` braqMax 0,63, hauteur 0,226, giration 0,52 (rapportés à l'empattement : le même rayon de braquage, la même hauteur du centre de gravité et la même inertie qu'avec les 2,6 m d'avant) ; ses trois cercles (`dims.off`).

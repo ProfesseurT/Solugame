@@ -4819,9 +4819,11 @@ void main() {
   const lieux = {
     depart: { x: -99, z: -55, h: 0 },
     // le tracteur rangé dans le hangar, derrière le chai (sa travée, le nez vers la sortie) ; le van dans la cour : on
-    // choisit l'un ou l'autre pour la tournée
+    // choisit l'un ou l'autre pour la tournée. Le flanc du van à 3,8 m du mur sud de la cour (09/12/2026 : le fourgon de
+    // 4,8 m, engins.js van, garé à 2,8 m comme la fourgonnette d'avant, accrochait le pilier du portail en tournant vers
+    // la route : son avant balaie plus large ; bancs habillage et portes, le van qui part de sa place)
     tracteur: { x: -73.75, z: -87.5, h: 0 },
-    van: { x: -108, z: -37.5, h: Math.PI / 2 },
+    van: { x: -108, z: -38.5, h: Math.PI / 2 },
     chai: { x: -82, z: -52 },
     // dans le chai : où le véhicule s'arrête pour charger, la sortie en marche arrière, la caméra de la halle
     chaiDedans: { x: -70.2, z: -52, h: Math.PI / 2 }, chaiSalle: { camera: { x: -70.6, y: 4.6, z: -40.6 }, centre: { x: -70.8, y: 1.0, z: -50.5 } },
@@ -5209,12 +5211,15 @@ void main() {
   // lieux.arretsChateau, plus haut). Les prospects cachés qui ne sont pas des restaurants (Teddy, 02/12/2026 : « rajouter
   // des missions cachées comme ça ») : Ludovic, le chef du rayon des vins du Grand Panier, sous l'auvent, à l'ouest de la
   // porte, tourné vers le parking (les clients et leurs chariots restent à l'est de la porte : quartier.js), l'arrêt sur
-  // l'allée du parking, à l'ouest du passage piéton ; Brigitte, l'adjointe aux fêtes, devant la mairie, entre deux
-  // fenêtres, à l'ouest du chemin de Gilles (PORTES4 : cheminMairie), l'arrêt au bout de la rue de la mairie ; Hervé, le
-  // patron de la tonnellerie du Coteau, à l'entrée de sa cour, à côté du camion qu'il fait charger, tourné vers la rue de
+  // l'allée du parking, à l'ouest du passage piéton : la conduite assistée s'arrête 4,2 m avant, l'arrière sur le passage,
+  // devant les places vides du rang sud, où le demi-tour du retour a la place de tourner (09/12/2026 : 3,5 m plus à
+  // l'ouest, le fourgon de 4,8 m, engins.js van, restait coincé entre le massif, sa voiture garée et celle d'en face ; la
+  // fourgonnette d'avant y tâtonnait 100 s ; banc prospects) ; Brigitte, l'adjointe aux fêtes, devant la mairie, entre
+  // deux fenêtres, à l'ouest du chemin de Gilles (PORTES4 : cheminMairie), l'arrêt au bout de la rue de la mairie ;
+  // Hervé, le patron de la tonnellerie du Coteau, à l'entrée de sa cour, à côté du camion qu'il fait charger, tourné vers la rue de
   // la zone (les ouvriers de tonnellerie.js travaillent au fond de la cour), l'arrêt dans la rue ; Solange, des Volets
   // Bleus, au hameau des Grands Champs : hameau()
-  RESTO_LIEUX.grandpanier = { x: -67.3, z: -147.8, h: 0, porte: { x: quartier.lieux.porteSuper.x, z: quartier.lieux.porteSuper.z + 0.35, rot: 0 }, arret: { x: -72, z: -138.3 } };
+  RESTO_LIEUX.grandpanier = { x: -67.3, z: -147.8, h: 0, porte: { x: quartier.lieux.porteSuper.x, z: quartier.lieux.porteSuper.z + 0.35, rot: 0 }, arret: { x: -68.5, z: -138.3 } };
   RESTO_LIEUX.mairie = { x: 91.6, z: -81.0, h: 0, porte: facade(mairie, 1.75, 0.35), arret: { x: 95, z: -75.5 } };
   RESTO_LIEUX.tonnellerie = { x: 214.3, z: -35.0, h: -Math.PI / 2, porte: { x: 232.65, z: -28.25, rot: -Math.PI / 2 }, arret: { x: 208.5, z: -32.0 } };
   lieux.restaurateurs = RESTO_LIEUX;

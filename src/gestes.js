@@ -12,7 +12,7 @@ import { sol as solA } from './relief.js';
 
 const angleVers = (a, b) => angle(b - a); // le plus court chemin de l'angle a à l'angle b
 const OUVERTE = -1.15;  // angle de la portière du van grande ouverte (rad)
-const GLISSE = 0.78;    // course de la porte coulissante vers l'arrière (m)
+const GLISSE = 0.78;    // course de la porte coulissante vers l'arrière (m ; le modèle peut donner la sienne : glisse)
 const PORT = new THREE.Vector3(0, 0.95, 0.36); // la pile dans les bras : centre du carton du bas (repère du personnage)
 const DEMI = 0.18;      // demi-largeur d'un carton
 const BRAS = 0.62;      // portée des bras, à plat (repère du personnage) : plus loin, on tire ou on pousse la pile
@@ -67,15 +67,17 @@ const MONTEES = {
       { d: 0.5, t: 'assis', corps: [0, F, -0.62], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
     ], { son: 'marche', baisse: 0.12 });
   },
-  // le van : la portière ouverte, on entre dans l'ouverture, le pied gauche sur le plancher de la cabine, la main gauche
-  // au montant, la droite au dossier ; on se hisse et l'on s'assoit en se tournant vers l'avant
-  van: () => {
-    const F = 0.45;
-    return construire({ corps: [1.25, 0, -0.45], cap: -PI2 }, [
-      { d: 0.45, t: 'pas', corps: [1.24, 0, 0.02], cap: -1.35, pieds: pieds(1.24, 0, 0.02, -1.35) },
-      { d: 0.48, t: 'pas', pieds: [[0.76, F, 0.14], undefined], corps: [0.98, 0.2, 0.03], cap: -1.15, mains: [[0.92, 1.42, 0.42], [0.78, 1.02, -0.36]], penche: 0.25 },
-      { d: 0.62, t: 'assis', corps: [0.38, F, -0.05], cap: 0, pieds: [undefined, [0.3, F, 0.25]], assis: 1, jambes: 0, mains: [null, null], penche: 0.05 },
-    ], { baisse: 0.6 });
+  // le van (engins.js : van ; montee : x, le flanc, z, le bord arrière de la portière, F, le plancher de la cabine ; le
+  // fourgon du 09/12/2026, plus haut et plus long que la fourgonnette d'avant, même geste) : la portière ouverte, on entre
+  // dans l'ouverture, le pied gauche sur le plancher de la cabine, la main gauche au montant du pare-brise, la droite au
+  // dossier ; on se hisse et l'on s'assoit en se tournant vers l'avant
+  van: m => {
+    const { x, z, F } = m.montee, s = m.siege;
+    return construire({ corps: [x + 0.35, 0, z - 0.2], cap: -PI2 }, [
+      { d: 0.45, t: 'pas', corps: [x + 0.32, 0, z + 0.3], cap: -1.35, pieds: pieds(x + 0.32, 0, z + 0.3, -1.35) },
+      { d: 0.5, t: 'pas', pieds: [[x - 0.15, F, z + 0.42], undefined], corps: [x + 0.05, 0.24, z + 0.3], cap: -1.15, mains: [[x - 0.03, 1.55, z + 0.7], [x - 0.15, 1.12, z - 0.07]], penche: 0.25 },
+      { d: 0.62, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [undefined, [s.x - 0.08, F, s.z + 0.3]], assis: 1, jambes: 0, mains: [null, null], penche: 0.05 },
+    ], { baisse: 0.55 });
   },
   // une voiture (engins.js : voitureConduite ; montee : W, la demi-largeur, z, l'arrière de la portière) : on longe la
   // voiture jusqu'à l'ouverture, on se tourne dos au siège, on s'assoit au bord en baissant la tête, les pieds dehors,
@@ -345,14 +347,14 @@ export class Gestes {
   }
   // la porte coulissante du van : elle s'écarte du flanc puis glisse vers l'arrière (sens 1), ou l'inverse
   coulissante(v, sens) {
-    const pt = v.m.coulissante;
+    const pt = v.m.coulissante, G = v.m.glisse ?? GLISSE;
     let claque = false;
     return {
       duree: 0.6,
       debut: () => { if (sens > 0) son.jouer('portiere'); },
       maj: (dt, t, u) => {
         const k = sens > 0 ? u : 1 - u;
-        pt.position.set(-0.06 * Math.min(1, k * 4), 0, -GLISSE * Math.max(0, (k - 0.15) / 0.85));
+        pt.position.set(-0.06 * Math.min(1, k * 4), 0, -G * Math.max(0, (k - 0.15) / 0.85));
         if (sens < 0 && u >= 1 && !claque) { claque = true; son.jouer('claque'); }
         this.immobile(dt, t);
       },
