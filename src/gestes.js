@@ -70,13 +70,16 @@ const MONTEES = {
   // le van (engins.js : van ; montee : x, le flanc, z, le bord arrière de la portière, F, le plancher de la cabine ; le
   // fourgon du 09/12/2026, plus haut et plus long que la fourgonnette d'avant, même geste) : la portière ouverte, on entre
   // dans l'ouverture, le pied gauche sur le plancher de la cabine, la main gauche au montant du pare-brise, la droite au
-  // dossier ; on se hisse et l'on s'assoit en se tournant vers l'avant
+  // dossier ; on se hisse en rentrant la tête, assis au bord du siège, puis on se tourne vers l'avant (lissage du
+  // 09/12/2026 : on passait d'un coup du marchepied au siège, debout, la tête 11 cm dans le toit ; le geste dure toujours
+  // 1,57 s : plus long, la tournée du banc parcours en van arrivait à La Treille à sa fermeture, 19 h 30)
   van: m => {
     const { x, z, F } = m.montee, s = m.siege;
     return construire({ corps: [x + 0.35, 0, z - 0.2], cap: -PI2 }, [
       { d: 0.45, t: 'pas', corps: [x + 0.32, 0, z + 0.3], cap: -1.35, pieds: pieds(x + 0.32, 0, z + 0.3, -1.35) },
-      { d: 0.5, t: 'pas', pieds: [[x - 0.15, F, z + 0.42], undefined], corps: [x + 0.05, 0.24, z + 0.3], cap: -1.15, mains: [[x - 0.03, 1.55, z + 0.7], [x - 0.15, 1.12, z - 0.07]], penche: 0.25 },
-      { d: 0.62, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [undefined, [s.x - 0.08, F, s.z + 0.3]], assis: 1, jambes: 0, mains: [null, null], penche: 0.05 },
+      { d: 0.42, t: 'pas', pieds: [[x - 0.15, F, z + 0.42], undefined], corps: [x + 0.12, 0.2, z + 0.3], cap: -1.2, mains: [[x - 0.03, 1.55, z + 0.7], [x - 0.15, 1.12, z - 0.07]], penche: 0.12 },
+      { d: 0.38, t: 'assis', corps: [s.x + 0.2, F, s.z + 0.04], cap: -0.75, assis: 0.8, jambes: 0.6, penche: 0.3, mains: [undefined, null] },
+      { d: 0.32, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [undefined, [s.x - 0.08, F, s.z + 0.3]], assis: 1, jambes: 0, mains: [null, null], penche: 0.05 },
     ], { baisse: 0.55 });
   },
   // une voiture (engins.js : voitureConduite ; montee : W, la demi-largeur, z, l'arrière de la portière) : on longe la
@@ -102,8 +105,8 @@ const MONTEES = {
     ], { baisse: 0.95 });
   },
   // l'enjambeur (enjambeur.js : montee, son échelle et son palier) : face à l'échelle, les mains sur les montants, on
-  // grimpe une main puis le pied de l'autre côté, barreau par barreau ; on passe sur le palier, on va à la porte, la main
-  // sur la poignée, on entre en se baissant (la tête sous le toit) et l'on s'assoit
+  // grimpe une main puis le pied de l'autre côté, barreau par barreau ; on passe sur le palier, on va à la porte en
+  // s'accroupissant, la main sur la poignée, on entre baissé (la tête sous le toit) et l'on s'assoit
   enjambeur: m => {
     const E = m.montee, { x, z0, z1, pas, n } = E.echelle, YD = E.palier, zm = (z0 + z1) / 2, xp = x + 0.11, xc = x + 0.3, xm = x + 0.06;
     const T = [{ d: 0.45, t: 'pas', corps: [xc + 0.04, 0, zm], pieds: pieds(xc + 0.04, 0, zm, -PI2, 0.09), mains: [[xm, 1.25, z1 - 0.02], [xm, 1.25, z0 + 0.02]], penche: 0.12 }];
@@ -122,12 +125,14 @@ const MONTEES = {
     const pp = [undefined, undefined]; pp[f] = [x - 0.08, YD, f ? zm - 0.09 : zm + 0.09];
     T.push({ d: 0.48, t: 'echelon', pieds: pp, mains: mh, corps: [x + 0.12, YD - 0.25, zm], penche: 0.15 });
     T.push({ d: 0.44, t: 'pas', premier: 1 - f, pieds: pieds(x - 0.1, YD, zm, -PI2, 0.09), corps: [x - 0.1, YD, zm], mains: [[x - 0.2, YD + 0.93, z1 - 0.02], [x - 0.2, YD + 0.93, z0 + 0.02]], penche: 0.05 });
-    // à la porte, la main droite sur la poignée ; on entre en se baissant, tourné vers le siège ; on s'assoit
+    // à la porte, la main droite sur la poignée, on s'accroupit sans s'approcher (le toit déborde au-dessus du palier : la
+    // cabine n'a que 1,49 m sous plafond) ; on entre baissé, tourné vers le siège ; on s'assoit (lissage du 09/12/2026 : on
+    // entrait debout, la tête 32 cm dans le bord du toit)
     const P = E.porte, Y = YD + 0.05;
-    T.push({ d: 0.5, t: 'pas', corps: [P.x + 0.2, Y, P.z + 0.1], cap: -1.25, pieds: pieds(P.x + 0.2, Y, P.z + 0.1, -1.25, 0.09), mains: [null, E.poignee], penche: 0.1 });
-    T.push({ d: 0.6, t: 'assis', corps: [P.x - 0.3, Y, P.z + 0.22], cap: -0.55, pieds: [[P.x - 0.32, Y, P.z + 0.38], [P.x - 0.2, Y, P.z + 0.12]], assis: 0.45, jambes: 0.7, penche: 0.38 });
+    T.push({ d: 0.5, t: 'assis', corps: [P.x + 0.4, Y, P.z + 0.12], cap: -1.2, pieds: pieds(P.x + 0.4, Y, P.z + 0.12, -1.2, 0.09), assis: 0.75, jambes: 0.95, penche: 0.1, mains: [null, E.poignee] });
+    T.push({ d: 0.6, t: 'assis', corps: [P.x - 0.3, Y, P.z + 0.22], cap: -0.55, pieds: [[P.x - 0.32, Y, P.z + 0.38], [P.x - 0.2, Y, P.z + 0.12]], assis: 0.8, jambes: 0.7, penche: 0.35, mains: [null, null] });
     T.push({ d: 0.5, t: 'assis', corps: [m.siege.x, Y, m.siege.z], cap: 0, assis: 1, jambes: 0, mains: [null, null], penche: 0 });
-    return construire({ corps: [xc + 0.42, 0, zm], cap: -PI2 }, T, { son: 'marche', baisse: 0.55 });
+    return construire({ corps: [xc + 0.42, 0, zm], cap: -PI2 }, T, { son: 'marche', baisse: 0.3 });
   },
   // un car (autocar.js : modeleCar ; montee : x, le flanc de la porte, z, son milieu) : face à la porte avant, on monte la
   // marche, la main gauche à la barre jaune ; dedans, on se tourne vers le poste, on passe devant le pupitre, on s'assoit

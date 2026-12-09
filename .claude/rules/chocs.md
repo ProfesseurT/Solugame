@@ -34,3 +34,5 @@ Banc `chocs`. `CL.chocs`.
 Le vélo du joueur, monté (02/12/2026) : un corps de 100 kg (vélo et cycliste, une boîte de 0,6 x 1,8 m) ; ce qui n'a pas déjà été lâché par un autre choc est un mur pour lui (une voiture tient sur ses pneus et son frein à main : ni lâchée, ni convertie, ni sa place d'origine notée), la voiture qui roule et le touche freine et klaxonne ; il rebondit plus que la tôle (`RESTITUTION_VELO` : 0,45 sous 1,5 m/s, 0,15 à 7,5 m/s) et encaisse dans sa physique à lui (velos.js `heurte`) ; un choc de vélo : un coup sourd, quelques étincelles, ni éclats ni verre.
 
 Chaque corps a sa hauteur : pas de choc d'un étage à l'autre (le tunnel de la Garenne, relief.js `autreEtage`).
+
+`dimsMaillage` est exporté (09/12/2026) : main.js `voitureGaree` en tire la boîte de collision d'une voiture garée, la même que celle d'après un choc.

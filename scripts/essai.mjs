@@ -183,6 +183,9 @@
 //   engins    chaque véhicule de près, de six côtés, triangles et appels de dessin ; ENGINS=van,montee : ceux-là ;
 //             ENGINS=jeu : le tracteur en jeu ; ENGINS=vanjeu : le van en jeu (l'échelle, sa place, la portière, la route,
 //             le chai porte coulissante ouverte et ses 18 cartons, la nuit)
+//   lissage-gens  les gens, les bêtes, les véhicules (09/12/2026) : les conducteurs (poignets à la jante, tête sous le
+//             plafond, chevilles au plancher), monter et descendre sans la tête dans le toit (tracteur, van, enjambeur),
+//             personne dans un mur, une maison, une voiture garée, le chien endormi couché sur sa couverture ; captures
 //   eglise    l'église Saint-Vincent (eglise.js, 02/12/2026) : vue de la place, du domaine, du sud, de jour, à l'heure dorée,
 //             la nuit (la façade éclairée) ; le réseau, les passants, les cyclistes, les enfants de l'école jamais dedans ;
 //             fermée la nuit ; entrer (l'extérieur retiré), l'organiste et l'orgue, la sacristine, ceux qui viennent dans la
@@ -6189,7 +6192,7 @@ if (scenario === 'boites') {
     // (sur la chaussée, décalé vers la boîte : le bord du tracteur la touche)
     const s = Math.sign(lat), ox = uz * s * 0.9, oz = -ux * s * 0.9;
     const r = P.lancer(it, ux, uz, 14, 5, ox, oz);
-    window.P.boite = { it, sons: [...SONS] };
+    window.P.boite = { it, sons: [...SONS], ux, uz };
     log.push([`le tracteur à ${r.vAvant.toFixed(1)} m/s sur une boîte aux lettres : il continue (${(r.vApres ?? 0).toFixed(1)} m/s) ; aucun autre renversé (${r.autres.join(', ') || 'aucun'})`, auT && r.touche && r.vApres > r.vAvant * 0.85 && !r.autres.length]);
     const c = D.compter();
     log.push([`au choc : ${c.air} lettres en l'air ; les sons : ${SONS.join(', ')}`, c.air >= 4 && SONS.includes('boite') && SONS.includes('papiers')]);
@@ -6205,6 +6208,14 @@ if (scenario === 'boites') {
     CL.step(60 * 6);
     const b = P.bilan();
     log.push([`la boîte aux lettres couchée au pied de son poteau (${Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z).toFixed(2)} m), sa porte ouverte (${(P.ouv(it) * 180 / Math.PI).toFixed(0)} degrés)`, it.etat === 'couche' && Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z) < 0.3 && P.ouv(it) > 0.4 && P.couche(it).cache]);
+    // (couchée hors de la trace du tracteur : sa tête au-delà de sa demi-largeur ; lissage du 09/12/2026, elle finissait sous
+    // sa roue arrière)
+    {
+      const T = CL.vehicule('tracteur').p, { ux, uz } = P.boite, W = Math.max(...T.d.emprise.map(e => Math.max(-e[0], e[1]))), V = CL.camera.position.clone();
+      let lat = -9; it.g.updateMatrixWorld(true);
+      for (const o of it.g.children) { const q = o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { V.fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld); lat = Math.max(lat, Math.abs((V.x - T.pos.x) * uz - (V.z - T.pos.z) * ux)); } }
+      log.push([`la boîte couchée hors de la trace du tracteur : sa tête à ${lat.toFixed(2)} m de son axe (demi-largeur ${W.toFixed(2)} m)`, lat > W + 0.2]);
+    }
     log.push([`${b.n} lettres (${Object.entries(b.par).map(([k, v]) => k + ' ' + v).join(', ')}) : une ou deux publicités ; au sol en ${b.tPapier.toFixed(2)} s en moyenne ; elles planent (${b.vy.toFixed(2)} m/s), ${b.balance} sur ${b.papiers} se balancent`, b.n >= 5 && (b.par.pub === 1 || b.par.pub === 2) && b.tPapier > 1.2 && b.vy > -1.8 && b.vy < -0.3]);
     P.vue(it, 4, 2.6);
     return log;
@@ -9369,6 +9380,185 @@ if (scenario === 'engins') {
   if (veut('nuit')) {
     await ev(() => { CL.jeu.minutes = 22 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(300); }); await capture('nuit-bourg');
     await ev(() => { const v = CL.voitures()[0]; CL.photo(v.x + (v.sens > 0 ? 14 : -14), 1.8, v.z + 3, v.x, 0.7, v.z); CL.step(2); }); await capture('nuit-voiture');
+  }
+}
+
+if (scenario === 'lissage-gens') {
+  // Le lissage des gens, des bêtes et des véhicules (09/12/2026 ; Teddy : « repérer tous les petits détails de structures,
+  // d'incohérences de jeux et de design ») : ce qui se mesure, gardé ici. Les conducteurs : les poignets à la jante, la tête
+  // (ses sommets, chapeau compris) sous le plafond, les chevilles au plancher (le joueur dans le tracteur, le van,
+  // l'enjambeur ; chaque voiture de la départementale et du château) ; monter et descendre, image par image : la tête jamais
+  // dans le toit (le van refait en fourgon, l'enjambeur et sa cabine de 1,49 m, le tracteur) ; personne au fond d'un mur,
+  // d'une maison, d'une voiture garée (tous les personnages visibles, à trois heures, en sept lieux) ; le chien endormi sur
+  // le flanc, couché sur sa couverture (ses pattes du dessous écartées le soulevaient de 11 cm) ; captures
+  await ev(() => {
+    CL.jouer(); CL.step(120);
+    Object.defineProperty(document, 'hidden', { get: () => !!window.FIGE_ }); // (figé : la boucle du jeu ne bouge plus rien entre deux appels)
+    const V3 = CL.camera.position.constructor, M4 = CL.camera.matrixWorld.constructor, TETE = 3;
+    // les sommets de la tête de p (os de la tête, chapeau compris) dans le repère de par
+    const tete = (p, par) => {
+      par.updateWorldMatrix(true, false); p.m.groupe.updateMatrixWorld(true);
+      const INV = new M4().copy(par.matrixWorld).invert(), mesh = p.m.maillage, g = mesh.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, L = [], v = new V3();
+      for (let i = 0; i < si.count; i++) {
+        if (!((si.getX(i) === TETE && sw.getX(i) > 0.5) || (si.getY(i) === TETE && sw.getY(i) > 0.5))) continue;
+        v.fromBufferAttribute(pos, i); mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld).applyMatrix4(INV); L.push([v.x, v.y, v.z]);
+      }
+      return L;
+    };
+    // un conducteur à son poste P (anim.js : volant, rayon, inclinaison, plafond, plancher)
+    const poste = (p, P) => {
+      const g = p.m.groupe, par = g.parent; par.updateWorldMatrix(true, false); g.updateMatrixWorld(true);
+      const INV = new M4().copy(par.matrixWorld).invert(), w = new V3(), R = { poignets: [], tete: -9, chevilles: [] };
+      const loc = o => { o.updateWorldMatrix(true, false); return w.setFromMatrixPosition(o.matrixWorld).applyMatrix4(INV).clone(); };
+      if (P.volant) {
+        const inc = P.inclinaison, U = inc === undefined ? new V3(0, 1, 0) : new V3(0, -Math.sin(inc), Math.cos(inc)), N = new V3().crossVectors(new V3(1, 0, 0), U);
+        for (const i of [6, 9]) { const d = loc(p.m.os[i]).sub(P.volant), dn = d.dot(N), r = d.clone().addScaledVector(N, -dn).length(); R.poignets.push(Math.hypot(r - P.rayon, dn)); }
+      }
+      if (P.plafond) for (const [, y, z] of tete(p, par)) R.tete = Math.max(R.tete, y - P.plafond(z));
+      if (P.plancher !== undefined) for (const i of [12, 15]) R.chevilles.push(loc(p.m.os[i]).y - P.plancher);
+      return R;
+    };
+    // la caméra de côté, près du volant (un conducteur loin n'est pas animé)
+    const vue = (p, P, d = 1.8) => {
+      const par = p.m.groupe.parent; par.updateWorldMatrix(true, false);
+      const C = new V3().copy(P.volant).applyMatrix4(par.matrixWorld), O = new V3(P.volant.x + d, P.volant.y + 0.35, P.volant.z - 0.5).applyMatrix4(par.matrixWorld);
+      CL.photo(O.x, O.y, O.z, C.x, C.y - 0.1, C.z);
+    };
+    // le dessous du toit, dans le repère du véhicule (au-delà : la tête est dehors) : le tracteur (sa plaque de toit), le van
+    // (le plafond de la cabine ; à la porte, le haut de l'ouverture), l'enjambeur (le toit débordant)
+    const toit = (genre, v, x, y, z) => {
+      const ax = Math.abs(x);
+      if (genre === 'tracteur') return ax < 0.81 && z > -1.49 && z < 0.49 ? y - 3.36 : -9;
+      if (genre === 'van') return ax < 0.93 ? y - v.m.plafond(z) : ax < 1.0 && z > 0.215 && z < 0.66 ? y - 1.83 : -9;
+      return ax < 0.86 && z > 0.28 && z < 2.02 ? y - 4.04 : -9;
+    };
+    const ranger = () => {
+      CL.photo(); FIGE_ = false;
+      CL.finirGeste(); CL.step(2); // (une montée laissée en cours pour sa capture : finie)
+      if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      ['tracteur', 'van', 'enjambeur'].forEach((g, i) => CL.vehicule(g).p.placer(-200 - 10 * i, -150, 0));
+    };
+    window.LG = {
+      // le joueur au volant de chaque véhicule du domaine (au studio de la zone d'activités)
+      volant(genre) {
+        ranger();
+        const v = CL.vehicule(genre); v.p.placer(194, -30, 0.6); CL.step(3);
+        const auV = CL.remonter(genre); CL.tr.placer(194, -30, 0.6); CL.jeu.minutes = 12 * 60; CL.step(30);
+        // (le tracteur : le poste par défaut d'anim.js, POSTE_TRACTEUR ; le dessous de son toit à 3,36 m)
+        const P = CL.joueur.poste || { assise: 1.8, plancher: 1.54, volant: new V3(0, 2.2, -0.18), rayon: 0.2, plafond: () => 3.36 };
+        vue(CL.joueur, P, genre === 'tracteur' ? 2.4 : 1.8); CL.step(1);
+        return { auV, ...poste(CL.joueur, P) };
+      },
+      // chaque voiture de la départementale et du château, son conducteur
+      voitures() {
+        ranger();
+        const L = [];
+        for (const [nom, liste] of [['départementale', CL.voitures()], ['château', CL.village.voitures]]) for (const vo of liste) {
+          if (!vo.conducteur) continue;
+          const P = vo.mesh.userData.poste; vue(vo.conducteur, P); CL.step(1);
+          L.push({ nom: nom + ' ' + (vo.mesh.userData.nom || ''), ...poste(vo.conducteur, P) });
+        }
+        return L;
+      },
+      // monter, s'asseoir, descendre : la tête au plus haut contre le toit, image par image
+      montee(genre) {
+        ranger();
+        const v = CL.vehicule(genre), S = [194, -30]; v.p.placer(S[0], S[1], 0.6); CL.step(3);
+        const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h), J = CL.joueur, par = v.m.caisse || v.m.groupe;
+        J.placer(S[0] + 1.7 * lx + 0.1 * fx, S[1] + 1.7 * lz + 0.1 * fz, h - Math.PI / 2); CL.step(3);
+        const R = { montee: -9, descente: -9, km: 0, kd: 0, auV: false };
+        const mesurer = (ph, k) => { for (const [x, y, z] of tete(J, par)) { const e = toit(genre, v, x, y, z); if (e > R[ph]) { R[ph] = e; R[ph === 'montee' ? 'km' : 'kd'] = k; } } };
+        CL.agir();
+        for (let k = 0; k < 900; k++) { CL.step(1); mesurer('montee', k); if (CL.jeu.auVolant && k > 30 && J.transition == null && !J.appuis) break; }
+        CL.finirGeste(); CL.step(10); R.auV = CL.jeu.auVolant;
+        CL.agir();
+        for (let k = 0; k < 400; k++) { CL.step(1); mesurer('descente', k); if (!CL.jeu.auVolant && J.transition == null && !J.appuis && k > 30) break; }
+        CL.finirGeste(); CL.step(5);
+        R.aPied = !CL.jeu.auVolant;
+        return R;
+      },
+      // rejouer la montée jusqu'à l'image k, figée, vue de côté
+      revoir(genre, k) {
+        ranger();
+        const v = CL.vehicule(genre), S = [194, -30]; v.p.placer(S[0], S[1], 0.6); CL.step(3);
+        const h = v.p.h, lx = Math.cos(h), lz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+        CL.joueur.placer(S[0] + 1.7 * lx + 0.1 * fx, S[1] + 1.7 * lz + 0.1 * fz, h - Math.PI / 2); CL.step(3);
+        CL.agir(); CL.step(k + 1); FIGE_ = true;
+        const p = new V3(), H = genre === 'enjambeur' ? 3.9 : genre === 'tracteur' ? 3.1 : 1.75; CL.joueur.m.groupe.getWorldPosition(p);
+        CL.photo(p.x + lx * 2.6 + fx * 1.4, v.p.pos.y + H + 0.5, p.z + lz * 2.6 + fz * 1.4, p.x, v.p.pos.y + H - 0.1, p.z); CL.bench(1);
+      },
+      // les personnages visibles (leurs pieds) à plus de 0,7 m à l'intérieur d'une boîte de collision : à travers un mur
+      // (pas sur le pas d'une porte, pas assis sur un banc d'église ; l'enceinte de l'école, une seule boîte, compte pas)
+      murs(lieu, out) {
+        const col = CL.col, v = new V3(), M = 0.7, vus = new Set();
+        CL.scene.traverse(o => {
+          if (!o.isSkinnedMesh) return;
+          for (let a = o; a; a = a.parent) if (!a.visible) return;
+          const g = o.parent; if (!g || vus.has(g)) return; vus.add(g);
+          g.updateWorldMatrix(true, false); v.setFromMatrixPosition(g.matrixWorld);
+          for (const b of col.cases.get(col.cle(Math.floor(v.x / 8), Math.floor(v.z / 8))) || []) {
+            if (b.fantome || v.y >= b.sous || v.y < b.sur || (b.haut === false && (b.x1 - b.x0) * (b.z1 - b.z0) > 100)) continue;
+            let d;
+            if (b.o) { const q = b.o, dx = v.x - q.cx, dz = v.z - q.cz; d = Math.min(q.hw - Math.abs(dx * q.co - dz * q.si), q.hd - Math.abs(dx * q.si + dz * q.co)); }
+            else d = Math.min(v.x - b.x0, b.x1 - v.x, v.z - b.z0, b.z1 - v.z);
+            if (d > M) { out.push(`${lieu} : (${v.x.toFixed(1)}, ${v.z.toFixed(1)}) à ${d.toFixed(2)} m dans [${b.x0.toFixed(1)}, ${b.z0.toFixed(1)} ; ${b.x1.toFixed(1)}, ${b.z1.toFixed(1)}]${b.vehicule ? ' (voiture)' : ''}`); break; }
+          }
+        });
+      },
+      // le chien endormi sur le flanc : le plus bas de son corps (dos, poitrine, bassin) et de ses pattes, contre le sol
+      chien() {
+        ranger(); CL.jeu.minutes = 10 * 60; CL.teleporter(-88, -40, 0); CL.step(60);
+        const c = CL.parvis.chien; let n = 0;
+        while (!(c.dort && c.W[3] > 0.97) && n++ < 600) CL.step(30);
+        const g = c.g, M = (() => { let s; g.traverse(o => { if (o.isSkinnedMesh) s = o; }); return s; })(), q = M.geometry.attributes.position, si = M.geometry.attributes.skinIndex, sw = M.geometry.attributes.skinWeight, v = new V3();
+        g.updateMatrixWorld(true);
+        let corps = 9, tout = 9;
+        for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); M.applyBoneTransform(i, v); v.applyMatrix4(M.matrixWorld); const b = sw.getX(i) >= sw.getY(i) ? si.getX(i) : si.getY(i); if (b <= 2) corps = Math.min(corps, v.y); tout = Math.min(tout, v.y); }
+        const sol = CL.relief.sol(g.position.x, g.position.z), h = c.h || 0;
+        CL.photo(g.position.x + Math.sin(h + 1.2) * 2.6, sol + 1.1, g.position.z + Math.cos(h + 1.2) * 2.6, g.position.x, sol + 0.3, g.position.z); CL.step(1);
+        return { dort: c.dort && c.W[3] > 0.97, corps: corps - sol, tout: tout - sol };
+      },
+    };
+  });
+  // (PARTIES=volant,voitures,montee,murs,chien : celles-là seulement)
+  const partie = n => (process.env.PARTIES || 'volant,voitures,montee,murs,chien').split(',').includes(n);
+  // 1. au volant
+  if (partie('volant')) for (const genre of ['tracteur', 'van', 'enjambeur']) {
+    const r = await ev(g => LG.volant(g), genre);
+    ok(r.auV && r.poignets.every(d => d < 0.15) && r.tete < 0.005 && r.chevilles.every(d => d > -0.03 && d < 0.2), `au volant ${genre === 'enjambeur' ? "de l'enjambeur" : 'du ' + genre} : poignets à ${r.poignets.map(d => d.toFixed(3)).join(' et ')} m de la jante, la tête ${r.tete > 0 ? 'DANS le toit de ' + r.tete.toFixed(3) : 'à ' + (-r.tete).toFixed(3) + ' m sous le plafond'}, chevilles à ${r.chevilles.map(d => d.toFixed(3)).join(' et ')} m du plancher`);
+    if (genre === 'van') await capture('lissage-volant-van');
+  }
+  if (partie('voitures')) {
+    const L = await ev(() => LG.voitures());
+    const mal = L.filter(r => !(r.poignets.every(d => d < 0.15) && r.tete < 0.005 && r.chevilles.every(d => d > -0.03 && d < 0.2)));
+    const pire = k => Math.max(...L.map(r => k === 'tete' ? r.tete : Math.max(...r[k])));
+    ok(L.length >= 6 && !mal.length, `${L.length} conducteurs (départementale et château) : poignets à ${pire('poignets').toFixed(3)} m de la jante au plus, la tête à ${(-pire('tete')).toFixed(3)} m sous le toit au moins, chevilles à ${pire('chevilles').toFixed(3)} m du plancher au plus${mal.length ? ' ; mal placés : ' + mal.map(r => r.nom).join(', ') : ''}`);
+  }
+  await ev(() => CL.photo());
+  // 2. monter et descendre : la tête sous le toit
+  if (partie('montee')) for (const genre of ['tracteur', 'van', 'enjambeur']) {
+    const r = await ev(g => LG.montee(g), genre);
+    const f = e => e > 0 ? `DANS le toit de ${e.toFixed(3)} m` : `${(-e).toFixed(3)} m sous le toit`;
+    ok(r.auV && r.aPied && r.montee < 0.01 && r.descente < 0.01, `${genre} : monté, assis, redescendu ; la tête au plus haut ${f(r.montee)} en montant (image ${r.km}), ${f(r.descente)} en descendant (image ${r.kd})`);
+    if (genre !== 'tracteur') { await ev((g, k) => LG.revoir(g, k), genre, r.km); await capture('lissage-montee-' + genre); await ev(() => { FIGE_ = false; CL.photo(); }); }
+  }
+  // 3. personne à travers un mur, une maison, une voiture garée
+  if (partie('murs')) {
+    const out = await ev(async () => {
+      const out = [];
+      for (const h of [8.5, 12.2, 17.5]) for (const [nom, x, z] of [['place', 95, -5], ['bourg', 130, 0], ['domaine', -85, -45], ['Varennes', 40, 120], ['château', -250, 60], ['église', 20, -60], ['zone', 150, 90]]) {
+        CL.jeu.minutes = h * 60; CL.teleporter(x, z, 0); CL.step(30);
+        for (let k = 0; k < 8; k++) { CL.step(30); LG.murs(`${nom} ${Math.floor(h)} h ${Math.round(h % 1 * 60)}`, out); }
+      }
+      return [...new Set(out)];
+    });
+    ok(!out.length, `personne à plus de 70 cm dans un mur, une maison, une voiture garée (sept lieux, trois heures, 168 relevés)${out.length ? ' : ' + out.slice(0, 6).join(' ; ') : ''}`);
+  }
+  // 4. le chien endormi sur le flanc
+  if (partie('chien')) {
+    const r = await ev(() => LG.chien());
+    ok(r.dort && r.corps > -0.03 && r.corps < 0.04 && r.tout > -0.08, `le chien endormi sur le flanc : le corps à ${r.corps.toFixed(3)} m du sol (couché dessus), le plus bas de ses pattes à ${r.tout.toFixed(3)} m`);
+    await capture('lissage-chien-flanc');
   }
 }
 

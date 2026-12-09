@@ -18,3 +18,5 @@ Le soir (20 h à 20 h 10) il rentre par la porte de la maison (`PORTE`), le mati
 La caresse : `caressable`, `debutCaresse`, `pendantCaresse`, `finCaresse` (gestes.js `caresser` ; main.js : l'étiquette « Caresser le chien », `caresser`).
 
 Dessiné et animé à moins de 70 m, son ombre portée à moins de 32 m.
+
+(09/12/2026, lissage) Endormi sur le flanc (`FLANC`), les pattes du dessous sont à plat le long du sol (écart négatif) : écartées comme celles du dessus, elles entraient dans le sol et soulevaient le corps de 11 cm au-dessus de sa couverture (les `CONTACTS` touchaient, pas le corps). Banc `lissage-gens` : le corps à moins de 4 cm du sol.

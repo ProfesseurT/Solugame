@@ -61,7 +61,7 @@
 import * as THREE from 'three';
 import { MAT, B, C, T, fusion, indexer, compacter } from './modeles.js';
 import { sol } from './relief.js';
-import { hasard, versAngle, lisse, jourDe, heureDe, jourSemaine, ferie } from './outils.js';
+import { hasard, versAngle, lisse, borne, jourDe, heureDe, jourSemaine, ferie } from './outils.js';
 import { persoPas, tirerApparence } from './perso.js';
 import { Passant } from './pieton.js';
 import { voiture } from './engins.js';
@@ -376,6 +376,32 @@ export class Mobilier {
     const OFF = tr.d.off, R = tr.d.r + 0.04, ax = vx * dt * 1.5, az = vz * dt * 1.5;
     let n = 0;
     for (let i = 0; i < OFF.length; i++) n += this.cercle(tr.pos.x + fx * OFF[i] + ax, tr.pos.z + fz * OFF[i] + az, R, vx, vz, tr, velo);
+    if (!velo && tr.d.emprise) n += this.emprise(tr, fx, fz, ax, az, vx, vz);
+    return n;
+  }
+  // Ses rectangles au sol aussi (vehicules.js : d.emprise), en plus des cercles (lissage du 09/12/2026 : les roues arrière
+  // du tracteur, 2,76 m de large, débordent de ses cercles aux coins ; une boîte aux lettres frôlée y entrait de 70 cm avant
+  // d'être touchée, la roue passait au travers) ; touché sur le côté, il est poussé depuis l'axe du véhicule
+  emprise(tr, fx, fz, ax, az, vx, vz) {
+    const px = tr.pos.x + ax, pz = tr.pos.z + az, M = 0.12;
+    let n = 0;
+    for (const [x0, x1, z0, z1] of tr.d.emprise) {
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, cx = px + fz * mx + fx * mz, cz = pz - fx * mx + fz * mz, R = Math.hypot(x1 - x0, z1 - z0) / 2 + M;
+      for (let i = Math.floor((cx - R) / CASE); i <= Math.floor((cx + R) / CASE); i++) for (let j = Math.floor((cz - R) / CASE); j <= Math.floor((cz + R) / CASE); j++) {
+        const l = this.grille.get(this.cle(i, j));
+        if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+          const it = l[k];
+          if (it.etat !== 'debout' || !it.plage.morceaux.length) continue;
+          const dx = it.x - px, dz = it.z - pz, lx = dx * fz - dz * fx, lz = dx * fx + dz * fz;
+          if (lx < x0 - M || lx > x1 + M || lz < z0 - M || lz > z1 + M) continue;
+          // (poussé depuis l'axe, à sa hauteur ; pas en s'en éloignant, comme pour un cercle)
+          const ox = px + fx * lz, oz = pz + fz * lz;
+          if ((it.x - ox) * vx + (it.z - oz) * vz < -0.3 * Math.hypot(it.x - ox, it.z - oz) * Math.hypot(vx, vz)) continue;
+          if (this.renverser(it, vx, vz, ox, oz, tr)) n++;
+        }
+      }
+    }
     return n;
   }
   // la remorque attelée (remorque.js : elle bute contre le décor, même un poteau fin) : ses cercles le long de son plateau,
@@ -413,17 +439,22 @@ export class Mobilier {
     // il tombe dans le sens du véhicule, un peu écarté de son milieu (frôlé de côté, il part de côté)
     let dx = vx / s, dz = vz / s;
     { const rx = it.x - cx, rz = it.z - cz, l = Math.hypot(rx, rz) || 1; dx += rx / l * 0.6; dz += rz / l * 0.6; const k = Math.hypot(dx, dz) || 1; dx /= k; dz /= k; }
-    // (une poubelle, une boîte aux lettres : chassée de côté, hors du chemin du véhicule, du côté où il l'a prise ; de face,
-    // d'un côté ou de l'autre ; le véhicule ne lui roule pas dessus, on la voit voler)
-    if (G.lateral) {
-      const ux = vx / s, uz = vz / s, p = (it.x - cx) * uz - (it.z - cz) * ux, sg = Math.abs(p) > 0.05 ? Math.sign(p) : (r() < 0.5 ? -1 : 1);
-      dx = ux + G.lateral * uz * sg; dz = uz - G.lateral * ux * sg; const k = Math.hypot(dx, dz); dx /= k; dz /= k;
-    }
     // (le côté où il part : celui où le véhicule l'a frôlé)
     const cote = (vx * (it.z - cz) - vz * (it.x - cx)) >= 0 ? 1 : -1;
     for (const b of it.boites) c.col.retirer(b);
     this.construire(it);
     this.voir(it, false);
+    // (une poubelle, une boîte aux lettres : chassée de côté, hors du chemin du véhicule, du côté où il l'a prise ; de face,
+    // d'un côté ou de l'autre ; le véhicule ne lui roule pas dessus, on la voit voler)
+    // Assez de côté pour que sa tête, couchée, finisse hors de la trace du véhicule (lissage du 09/12/2026 : à 39 degrés, une
+    // boîte aux lettres prise par le tracteur, 2,76 m de large, se couchait sous sa roue arrière) : le pied à |p| de l'axe du
+    // véhicule, la tête à h plus loin (construire l'a mesuré), au-delà de sa demi-largeur et 35 cm
+    if (G.lateral) {
+      const ux = vx / s, uz = vz / s, ax = tr ? tr.pos.x : cx, az = tr ? tr.pos.z : cz, p = (it.x - ax) * uz - (it.z - az) * ux;
+      const sg = Math.abs(p) > 0.05 ? Math.sign(p) : (r() < 0.5 ? -1 : 1), E = tr?.d?.emprise;
+      const W = E ? Math.max(...E.map(e => Math.max(-e[0], e[1]))) : 1, a = Math.max(Math.atan(G.lateral), Math.asin(borne((W + 0.35 - Math.abs(p)) / Math.max(0.5, it.h), 0, 1)));
+      dx = ux * Math.cos(a) + uz * sg * Math.sin(a); dz = uz * Math.cos(a) - ux * sg * Math.sin(a);
+    }
     const h = it.h, k = Math.min(1, s / 8);
     let vb = s * (1 - m) * 0.5, vy = s > 4 ? (s - 4) * 0.35 * (1 - m) : 0;
     // (une boîte aux lettres : son poteau planté casse au pied, elle se couche là ; une poubelle, une corbeille, lancées :

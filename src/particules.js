@@ -38,8 +38,10 @@ export class Particules {
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.y < p.sol) { p.y = p.sol; p.vy = 0; p.vx *= 0.8; p.vz *= 0.8; }
       p.r += dt * 4;
-      const cx = p.x - cam.x, cy = p.y - cam.y, cz = p.z - cam.z;
-      const k = cx * cx + cy * cy + cz * cz < 9 ? 0.001 : p.s * (p.g < 0 ? 1 + (1 - p.vie / p.v0) * 1.5 : Math.min(1, p.vie * 2));
+      // (une fumée, qui monte, enfle puis se dissout : elle rapetisse jusqu'à rien sur le dernier tiers de sa vie, au lieu
+      // de disparaître d'un coup à sa taille la plus grande ; lissage du 09/12/2026)
+      const cx = p.x - cam.x, cy = p.y - cam.y, cz = p.z - cam.z, f = 1 - p.vie / p.v0;
+      const k = cx * cx + cy * cy + cz * cz < 9 ? 0.001 : p.s * (p.g < 0 ? (1 + f * 1.5) * Math.min(1, (1 - f) * 3.3) : Math.min(1, p.vie * 2));
       pq.setFromAxisAngle(AXE_P, p.r);
       pm.compose(pp.set(p.x, p.y, p.z), pq, pe.set(k, k, k));
       im.setMatrixAt(n, pm); im.setColorAt(n, p.c);
@@ -487,9 +489,12 @@ export class EffetsVehicule {
     this.derapage(dt, v);
     if (tr.ms > 0 || this.tFlamme > 0 || this.iCl < this.nCl || tr.pet !== this.petVu) this.sport(dt, v);
     const sx = Math.sin(tr.h), sz = Math.cos(tr.h);
+    // (une cheminée, le tracteur, l'enjambeur : une fumée claire, en décembre presque de la vapeur, et menue, qui reste en
+    // arrière ; lissage du 09/12/2026 : grise, de 12 à 30 cm, elle suivait le tracteur à 80 % de sa vitesse et volait
+    // au-dessus de lui en gros cubes sombres)
     if (r() < dt * (3 + Math.abs(tr.v) * 0.4)) {
-      const e = this.echappement(v, sx, sz), k = van ? -0.3 : 0.8;
-      this.emettre(e.x, e.y, e.z, sx * tr.v * k + (r() - 0.5) * 0.4, (van ? 0.3 : 1) + r() * 0.6, sz * tr.v * k + (r() - 0.5) * 0.4, 0.7, 0x8a8790, van ? 0.5 : 0.75, -0.3);
+      const e = this.echappement(v, sx, sz), k = van ? -0.3 : 0.3;
+      this.emettre(e.x, e.y, e.z, sx * tr.v * k + (r() - 0.5) * 0.4, (van ? 0.3 : 1) + r() * 0.6, sz * tr.v * k + (r() - 0.5) * 0.4, 0.7, van ? 0x8a8790 : 0xd2d1d6, 0.5, -0.3);
     }
     if (tr.vignes && Math.abs(tr.v) > 0.8 && r() < dt * 30) {
       let c = null;

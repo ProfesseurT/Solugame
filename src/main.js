@@ -55,7 +55,7 @@ import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
 import { Visiteurs } from './portes.js';
-import { Chocs } from './chocs.js';
+import { Chocs, dimsMaillage } from './chocs.js';
 import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { Reseau, longueur, ecart } from './reseau.js';
@@ -416,9 +416,13 @@ const GAREES = [];
 function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
   const m = voiture(c, nom); m.position.set(x, y, z); m.rotation.y = h; m.receiveShadow = true; m.name = 'voiture garée';
   scene.add(m); voituresM.push(m);
+  // (sa boîte : sa carrosserie, celle que lui donne un choc, chocs.js dimsMaillage, 3 cm en retrait des pare-chocs et 2 cm
+  // des flancs ; lissage du 09/12/2026 : 3,9 x 1,75 m pour toutes, on entrait à pied de 20 à 30 cm dans les pare-chocs
+  // d'une berline ou d'un break de 4,5 m)
+  const [hw, hl, oc] = dimsMaillage(m), W = 2 * hw - 0.04, Lg = 2 * hl - 0.06, cx = x + Math.sin(h) * oc, cz = z + Math.cos(h) * oc;
   let b;
-  if (tournee) b = col.boiteO(x, z, 1.75, 3.9, h);
-  else { const t = Math.abs(Math.sin(h)) > 0.5; b = col.boiteC(x, z, t ? 3.9 : 1.75, t ? 1.75 : 3.9); }
+  if (tournee) b = col.boiteO(cx, cz, W, Lg, h);
+  else { const t = Math.abs(Math.sin(h)) > 0.5; b = col.boiteC(cx, cz, t ? Lg : W, t ? W : Lg); }
   b.haut = false; col.etager(b, y); // (sur la colline, au-dessus du tunnel de la Garenne : à son étage seulement)
   const g = { m, x, z, h, y, boite: b, genre: 'voiture' };
   GAREES.push(g);

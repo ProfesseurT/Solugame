@@ -77,7 +77,7 @@ class Corps {
 // la boîte d'un maillage de voiture (engins.js : voiture ; +z vers l'avant, +x à sa gauche) : demi-largeur, demi-longueur,
 // le décalage de son milieu ; gardée par géométrie. La largeur, celle de la caisse sous la ceinture (sous 0,8 m : les
 // rétroviseurs, plus haut, l'élargissaient de 15 cm de chaque côté : deux voitures garées côte à côte se touchaient)
-function dimsMaillage(m) {
+export function dimsMaillage(m) {
   const g = m.geometry;
   if (!g || !g.attributes.position) return DIMS0; // (un groupe : une voiture)
   if (!g.userData.choc) {
@@ -92,7 +92,7 @@ function dimsMaillage(m) {
   }
   return g.userData.choc;
 }
-const DIMS0 = [0.9, 2.2, 0];
+const DIMS0 = [0.9, 2.2, 0]; // (main.js voitureGaree lit aussi dimsMaillage : la boîte d'une voiture garée)
 const teinteDe = c => { const n = typeof c === 'number' ? c : parseInt(String(c || '').replace('#', ''), 16); return Number.isFinite(n) ? n : 0x8a8f96; };
 
 export class Chocs {
