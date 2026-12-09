@@ -115,6 +115,10 @@
 //             assistée, au supermarché, à la placette, à la gare (sens unique, quai B), retour ; la vie un mardi (habitants,
 //             clients et chariots, le tabac, les bancs) ; le car de la ligne 12 (au quai, les voyageurs montent, il repart à
 //             h 22) ; la nuit, le dimanche ; le coût ; des captures
+//   chariots  les chariots du Grand Panier (chariots.js) : le coût devant le supermarché ; des captures (de près, l'abri, de loin,
+//             de très loin, la caméra de jeu, l'employé, la nuit) ; à pied en marchant dedans, à la poignée, contre une voiture
+//             garée, lâché ; en prendre un dans une file, l'y remettre ; le van à 10 et 3 m/s, relever le renversé, une voiture
+//             prise ; rien dans une boîte ; un client devant le van ; le car de la ligne 12 ; l'employé ; la nuit ; la sauvegarde
 //   tunnel    la route de la Garenne et son tunnel : la route dans le réseau (la placette n'est plus une impasse, le site de
 //             Solumatic n'est pas un raccourci), le terrain qui ne traverse ni la chaussée ni la voûte ; en van et en
 //             tracteur, en conduite assistée, de la placette à la départementale par le tunnel, puis à l'accès arrière de
@@ -8884,6 +8888,293 @@ if (scenario === 'quartier') {
   console.log('dans le quartier, un mardi à 10 h 30 : ' + mesures[0] + '\nau domaine : ' + mesures[1]);
 }
 
+if (scenario === 'chariots') {
+  // Les chariots du Grand Panier (chariots.js ; Teddy, 09/12/2026 : « les chariots du supermarché qui sont transparent, on
+  // doit pouvoir les pousser en voiture ou a pied ») : le modèle (en instances, la grille dans le shader) ; les laissés, dans
+  // aucune boîte ; à pied, en marchant dedans, puis à la poignée (« Pousser le chariot », les mains dessus, « Lâcher le
+  // chariot ») contre une voiture garée ; à l'abri, en prendre un et le ranger ; le van à 10 m/s (renversé, « Relever le
+  // chariot ») et au pas (poussé devant) ; une voiture prise ; contre une voiture garée, lancé ; le car de la ligne 12 et une
+  // voiture de la départementale qui l'écartent sans s'arrêter ; les clients et le leur (le van arrive : ils s'écartent
+  // avec) ; l'employé qui ramène les éparpillés ; la sauvegarde (la page rechargée, « Continuer ») ; la nuit ; des captures
+  // (de près, la caméra de jeu, de loin, la nuit) ; le coût.
+  await ev(() => {
+    const f = x => +x.toFixed(2);
+    window.TC = {
+      f,
+      marcher(wx, wz, s, fleches = true) { CL.ctrl.fleches = fleches; for (let k = 0; k < s * 60; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz * wx + fx * wz; CL.ctrl.ky = -fx * wx - fz * wz; CL.step(1); } CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.ctrl.fleches = false; CL.step(5); },
+      // ce qui reste d'un chariot dans une boîte (un mur, une voiture garée, un abri), en mètres
+      dansBoite(c) {
+        let m = 0;
+        for (const k of [-1, 1]) {
+          const o = c.couche ? c.s * 0.5 : 0, P = { x: c.x + Math.cos(c.h) * o + Math.sin(c.h) * k * (c.couche ? 0.22 : 0.25), z: c.z - Math.sin(c.h) * o + Math.cos(c.h) * k * (c.couche ? 0.22 : 0.25) }, x0 = P.x, z0 = P.z;
+          CL.col.resoudre(P, (c.couche ? 0.42 : 0.3) - 0.03, false, c.y); m = Math.max(m, Math.hypot(P.x - x0, P.z - z0));
+        }
+        return f(m);
+      },
+      libres: () => CL.chariots.liste.filter(c => c.etat === 'libre'),
+      // posé là, immobile
+      poser(c, x, z, h) { c.x = x; c.z = z; c.h = h; c.vx = c.vz = c.w = 0; c.couche = false; c.phi = 0; c.phiV = 0; c.sale = true; c.dort = true; c.y = CL.relief.sol(x, z, 0.03); },
+      // les sons des chariots (audio.js chariotCourses), comptés par sorte
+      sons: {},
+      espion() { const s = CL.son; if (!s.chariotCourses) return; const f0 = s.chariotCourses.bind(s); s.chariotCourses = (nom, k, v) => { if (k > 0.02) TC.sons[nom] = (TC.sons[nom] || 0) + 1; return f0(nom, k, v); }; },
+      // lancé contre lui, au volant (genre), de (x, z) au cap h, à la vitesse v (puis freiner) ; rend la vitesse au contact
+      lancer(c, x, z, h, v, max = 360) {
+        CL.teleporter(x, z, h); CL.step(3);
+        let au = 0;
+        for (let k = 0; k < max; k++) { CL.ctrl.ky = Math.abs(CL.tr.v) < v ? -1 : 0; CL.step(1); if (!au && Math.hypot(c.vx, c.vz) > 0.4) { au = Math.abs(CL.tr.v); break; } }
+        CL.ctrl.ky = 1; CL.step(70); CL.ctrl.ky = 0; CL.step(240);
+        return f(au);
+      },
+    };
+    TC.espion();
+    const v = CL.vehicule('van').p; TC.van0 = { x: v.pos.x, z: v.pos.z, h: v.h };
+  });
+  // (le coût devant le supermarché : un mardi à 10 h 30, dans l'allée du parking, face aux abris et au magasin)
+  const cout = await ev(() => {
+    const J = CL.jeu, o = {};
+    CL.jouer(); CL.step(60); J.minutes = 7 * 1440 + 10 * 60 + 30; CL.teleporter(-60, -136, Math.PI); CL.step(60 * 6);
+    for (const q of ['haut', 'moyen']) { CL.palier(q); CL.step(30); CL.bench(30); o[q] = CL.bench(150) + ', jeu ' + CL.profil(120).jeu + ' ms'; }
+    CL.palier('haut');
+    return o;
+  });
+  for (const q in cout) console.log(`devant le supermarché (${q}) : ${cout[q]}`);
+  // des captures (un mardi à 10 h 30) : de près, l'abri, de loin, de très loin (la grille ni ne scintille ni ne disparaît)
+  const vues = [
+    ['chariots-pres', [-51.6, 1.6, -136.7], [-53.4, 0.6, -140.2]],
+    ['chariots-abri', [-57.2, 1.9, -136.8], [-60.3, 0.7, -141.5]],
+    ['chariots-loin', [-30, 6, -112], [-55, 0.8, -140]],
+    ['chariots-tresloin', [-5, 14, -80], [-55, 0.8, -140]],
+  ];
+  await ev(() => { TC.aPlace = CL.chariots.places.map(p => p.occ); }); // (les chariots laissés, chacun par sa place du démarrage)
+  for (const [nom, P, V] of vues) { await ev((P, V) => { CL.photo(...P, ...V); CL.step(2); }, P, V); await capture(nom); }
+  // la caméra de jeu : à la poignée, dans l'allée
+  await ev(() => {
+    const J = CL.jeu, C = CL.chariots, c = C.liste[TC.aPlace[3]];
+    CL.photo(); J.joueur.placer(c.x - Math.sin(c.h) * 1.1, c.z - Math.cos(c.h) * 1.1, c.h); CL.step(3); CL.agir(); CL.step(30);
+    TC.marcher(1, 0, 1.5); TC.marcher(0, 1, 1); CL.step(20);
+  });
+  await capture('chariots-jeu');
+  await ev(() => { const C = CL.chariots; CL.agir(); CL.step(30); C.poser(C.liste[TC.aPlace[3]], 3); CL.step(5); });
+  let r = await ev(() => {
+    const J = CL.jeu, C = CL.chariots, log = [], f = TC.f;
+    try {
+      J.minutes = 7 * 1440 + 10 * 60 + 30; CL.teleporter(-58, -134, Math.PI); CL.step(90); // (un mardi à 10 h 30)
+      const nR = C.rangs.map(r => r.l.length), libres = TC.libres(), dans = libres.filter(c => TC.dansBoite(c) > 0.01);
+      log.push([`47 chariots, un seul modèle en instances (le corps plein et son ombre, la grille et les rabats sans ombre, les roulettes, les courses : ${C.maillages.map(m => m.count).join(', ')}) ; 34 emboîtés dans les quatre files des deux abris (${nR.join(', ')}), 11 laissés sur le parking, dans aucune boîte (${dans.map(c => c.i).join(', ') || 'aucun'}), 2 aux clients`,
+        C.liste.length === 47 && nR.join() === '9,8,10,7' && libres.length === 11 && !dans.length && !C.corps.material.transparent && C.corps.castShadow
+        && C.mGrille.material.transparent && C.mGrille.material.depthWrite && !C.mGrille.castShadow && !C.rabats.castShadow]);
+      // 1. en marchant dedans (au clavier, 1,6 m/s), vers l'ouest : il roule devant, puis s'arrête de lui-même
+      const c = C.liste[TC.aPlace[3]]; TC.poser(c, -55, -138.3, 0.3);
+      J.joueur.placer(-54.1, -138.3, -Math.PI / 2); CL.step(5);
+      TC.marcher(-1, 0, 3);
+      const d1 = f(-55 - c.x), roule = !c.dort; CL.step(60 * 4);
+      log.push([`à pied, en marchant dedans 3 s (à 1,6 m/s) : poussé de ${d1} m devant soi, il roule encore un peu (${roule}) puis s'arrête de lui-même (${c.dort}) ; personne dans personne (${f(Math.hypot(c.x - J.joueur.pos.x, c.z - J.joueur.pos.z))} m)`, d1 > 3.5 && roule && c.dort && Math.hypot(c.x - J.joueur.pos.x, c.z - J.joueur.pos.z) > 0.6]);
+      // 2. à la poignée : « Pousser le chariot », les mains dessus, on le pousse vers l'est, plus lentement
+      TC.poser(c, -58, -138.3, Math.PI / 2); J.joueur.placer(-59.6, -138.1, Math.PI / 2); CL.step(5);
+      const e1 = C.action(J.joueur), t1 = e1 && e1.txt; CL.agir(); CL.step(30);
+      const tenu = C.tenu === c, mains = !!J.joueur.outil && Math.abs(J.joueur.outil.d[1] * J.joueur.m.echelle - 1.02) < 0.01;
+      const x0 = c.x; let vmax = 0; CL.ctrl.fleches = true;
+      for (let k = 0; k < 180; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz; CL.ctrl.ky = -fx; CL.step(1); vmax = Math.max(vmax, J.joueur.v); }
+      CL.ctrl.kx = CL.ctrl.ky = 0; CL.ctrl.fleches = false; CL.step(5);
+      const devant = f((c.x - J.joueur.pos.x) * Math.sin(J.joueur.h) + (c.z - J.joueur.pos.z) * Math.cos(J.joueur.h)), t2 = C.action(J.joueur) && C.action(J.joueur).txt;
+      log.push([`« ${t1} » ; tenu, les mains sur la poignée (à 1,02 m du sol) : ${tenu && mains} ; 3 s au clavier vers l'est : ${f(c.x - x0)} m, à ${f(vmax)} m/s au plus (1,4 voulu), le chariot à ${devant} m devant soi, tourné comme soi ; « ${t2} »`,
+        t1 === 'Pousser le chariot' && tenu && mains && c.x - x0 > 3 && vmax < 1.6 && devant > 0.9 && devant < 1.15 && Math.abs(Math.sin(c.h - J.joueur.h)) < 0.05 && t2 === 'Lâcher le chariot']);
+      // contre une voiture garée (rang A, en x = -50,25) : il s'y arrête, et nous avec
+      CL.ctrl.fleches = true;
+      for (let k = 0; k < 60 * 8 && J.joueur.pos.x < -50.5; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz; CL.ctrl.ky = -fx; CL.step(1); }
+      CL.ctrl.kx = CL.ctrl.ky = 0; CL.ctrl.fleches = false;
+      TC.marcher(0, 1, 4);
+      const contre = TC.dansBoite(c), zj = f(J.joueur.pos.z);
+      log.push([`poussé contre une voiture garée (rang A) : il s'y arrête (${contre} m dedans), et nous derrière lui (z = ${zj})`, contre < 0.02 && C.tenu === c && J.joueur.pos.z < -136.4]);
+      CL.agir(); CL.step(30);
+      log.push([`« Lâcher le chariot » : les mains libres, il reste là`, !C.tenu && !J.joueur.outil && c.etat === 'libre']);
+      // 3. à l'abri : en prendre un (le dernier emboîté), le remettre en le poussant droit dedans
+      const R0 = C.rangs[0], n0 = R0.l.length;
+      J.joueur.placer(R0.x, R0.zb + 0.8, Math.PI); CL.step(5);
+      const t3 = C.action(J.joueur) && C.action(J.joueur).txt; CL.agir(); CL.step(60);
+      const sorti = C.tenu, n1 = R0.l.length, rabat = f(C.liste[R0.l[R0.l.length - 1]].rabat);
+      TC.marcher(0, -1, 2); CL.step(60);
+      const n2 = R0.l.length, der = C.liste[R0.l[R0.l.length - 1]], avant = C.liste[R0.l[R0.l.length - 2]];
+      log.push([`« ${t3} » : le dernier de la file sorti (${n0} puis ${n1}), tenu, le rabat de celui de devant retombé (${rabat}) ; poussé droit dans la file, il s'y emboîte (${n2}), lâché, le rabat de celui de devant levé (${f(avant.rabat)})`,
+        t3 === 'Prendre un chariot' && !!sorti && n1 === n0 - 1 && rabat === 0 && n2 === n0 && der === sorti && der.etat === 'rang' && !C.tenu && avant.rabat > 1.2]);
+      // 4. le van, lancé à 10 m/s dans l'allée : il part, se renverse, reste couché, dans aucune boîte ; « Relever le chariot »
+      CL.remonter('van'); CL.step(10);
+      const c4 = C.liste[TC.aPlace[4]]; TC.poser(c4, -58, -138.3, 0);
+      const s0 = { ...TC.sons }, v4 = TC.lancer(c4, -38, -138.3, -Math.PI / 2, 10);
+      log.push([`le van à ${v4} m/s : il le projette (à ${f(-58 - c4.x)} m), le renverse (${c4.couche}), il ne traverse rien (${TC.dansBoite(c4)} m) ; un bruit de ferraille (${(TC.sons.choc || 0) - (s0.choc || 0)}), sa chute (${(TC.sons.tombe || 0) - (s0.tombe || 0)})`,
+        v4 > 8 && Math.abs(c4.x + 58) > 6 && c4.couche && TC.dansBoite(c4) < 0.02 && (TC.sons.choc || 0) > (s0.choc || 0) && (TC.sons.tombe || 0) > (s0.tombe || 0)]);
+      // 5. le van au pas (3 m/s) : il le pousse devant lui, debout, et passe
+      const c5 = C.liste[TC.aPlace[0]]; TC.poser(c5, -58, -138.3, Math.PI / 2);
+      const v5 = TC.lancer(c5, -48, -138.3, -Math.PI / 2, 3, 600);
+      log.push([`le van à ${v5} m/s : il le pousse devant lui (${f(-58 - c5.x)} m), sans le renverser (${!c5.couche}), dans aucune boîte (${TC.dansBoite(c5)} m)`, v5 > 2 && v5 < 4 && c5.x < -59 && !c5.couche && c5.phi === 0 && TC.dansBoite(c5) < 0.02]);
+      CL.ctrl.ky = 1; CL.step(60); CL.ctrl.ky = 0; CL.agir(); CL.finirGeste(); CL.step(10);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // relever le renversé, à pied ; une voiture prise ; les clients ; le car de la ligne 12
+  r = await ev(() => {
+    const J = CL.jeu, C = CL.chariots, Q = CL.quartier, log = [], f = TC.f;
+    try {
+      // 6. « Relever le chariot » : celui que le van a renversé
+      const c4 = C.liste[TC.aPlace[4]];
+      const P4 = { x: c4.x, z: c4.z };
+      for (const [dx, dz] of [[0, 1.1], [0, -1.1], [1.1, 0], [-1.1, 0], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8]]) { J.joueur.placer(P4.x + dx, P4.z + dz, Math.atan2(-dx, -dz)); CL.step(3); const a = C.action(J.joueur); if (a && a.ch === c4) break; }
+      const e6 = C.action(J.joueur), t6 = e6 && e6.ch === c4 && e6.txt;
+      CL.agir(); CL.step(90);
+      log.push([`« ${t6} » : il est debout (${!c4.couche}, ${f(c4.phi)}), sur ses roulettes, dans aucune boîte (${TC.dansBoite(c4)} m)`, t6 === 'Relever le chariot' && !c4.couche && c4.phi === 0 && c4.etat === 'libre' && TC.dansBoite(c4) < 0.02]);
+      // 7. une voiture garée du parking, prise : lancée à 7 m/s sur un chariot (le van rendu à sa place, hors du parking)
+      { const v = CL.vehicule('van').p; v.placer(TC.van0.x, TC.van0.z, TC.van0.h); CL.step(2); }
+      // (une figée du quartier, rang C : x = -49,45, z = -143,2, nez au nord)
+      let g = null;
+      for (const k of [1, -1]) { J.joueur.placer(-49.45 - k * 2.1, -143.2, Math.PI); CL.step(4); g = CL.voitureProche; if (g && Math.hypot(g.x + 49.45, g.z + 143.2) < 0.3) break; }
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      const prise = J.auVolant && J.veh.genre === 'voiture';
+      const c7 = C.liste[TC.aPlace[6]]; TC.poser(c7, -58, -138.3, 2.2);
+      const s0 = { ...TC.sons }, v7 = TC.lancer(c7, -40, -138.3, -Math.PI / 2, 7);
+      log.push([`une voiture du parking prise (${prise}), à ${v7} m/s : le chariot part (à ${f(Math.hypot(c7.x + 58, c7.z + 138.3))} m), ${c7.couche ? 'renversé' : 'debout'}, dans aucune boîte (${TC.dansBoite(c7)} m) ; la ferraille (${(TC.sons.choc || 0) - (s0.choc || 0)})`,
+        prise && v7 > 5 && Math.hypot(c7.x + 58, c7.z + 138.3) > 4 && TC.dansBoite(c7) < 0.02 && (TC.sons.choc || 0) > (s0.choc || 0)]);
+      // tous les libres, après ces chocs : dans aucune boîte, sur le sol
+      const dans = TC.libres().filter(c => TC.dansBoite(c) > 0.02 || Math.abs(c.y - CL.relief.sol(c.x, c.z, c.y)) > 0.05);
+      log.push([`après les chocs, aucun chariot dans une voiture garée, un mur, un abri, ni sous le sol (${dans.map(c => c.i + ' en ' + f(c.x) + ', ' + f(c.z)).join(' ; ') || 'aucun'})`, !dans.length]);
+      // 8. les clients et leur chariot : le van qui arrive sur l'un d'eux, il s'écarte avec
+      CL.ctrl.ky = 1; CL.step(40); CL.ctrl.ky = 0; CL.remonter('van'); CL.step(5);
+      J.minutes = 7 * 1440 + 10 * 60 + 40; CL.teleporter(-58, -134, Math.PI); CL.step(60 * 3);
+      let vus = [], essai = null;
+      for (let e = 0; e < 8 && !essai; e++) {
+      if (e) CL.step(60 * 2);
+      vus = C.clients.filter(c => !c.cache);
+      // (ils vont et viennent devant le magasin, z = -148,5 : le van arrive par une allée du parking, ou le long de la façade)
+      for (const ch of vus) {
+        for (let a = 0; a < 16 && !essai; a++) {
+          const ux = Math.sin(a * Math.PI / 8), uz = Math.cos(a * Math.PI / 8), x = ch.x + ux * 10, z = ch.z + uz * 10, P = { x, z };
+          CL.col.resoudre(P, 1.8, false, 0); if (Math.hypot(P.x - x, P.z - z) > 0.01) continue;
+          let libre = true; for (let s = 2; s < 9 && libre; s += 0.5) { const Q2 = { x: ch.x + ux * s, z: ch.z + uz * s }; CL.col.resoudre(Q2, 0.9, false, 0); if (Math.hypot(Q2.x - ch.x - ux * s, Q2.z - ch.z - uz * s) > 0.01) libre = false; }
+          if (libre) essai = { ch, x, z, h: Math.atan2(-ux, -uz) };
+        }
+        if (essai) break;
+      }
+      }
+      if (!essai) log.push([`un client avec son chariot devant le magasin, abordable en van (${vus.map(c => f(c.x) + ', ' + f(c.z)).join(' ; ')})`, false]);
+      else {
+        const ch = essai.ch, t = ch.client, p0 = { x: t.p.pos.x, z: t.p.pos.z }, v = CL.tr;
+        CL.teleporter(essai.x, essai.z, essai.h); CL.step(3);
+        let dmin = 9, fuit = false, colle = 0, ecart = 0;
+        for (let k = 0; k < 60 * 4; k++) {
+          CL.ctrl.ky = Math.abs(v.v) < 4 ? -0.7 : 0; CL.step(1);
+          if (t.fuite > 0 || t.p.sautT > 0) fuit = true;
+          const ax = Math.sin(v.h), az = Math.cos(v.h);
+          for (const off of v.d.off) dmin = Math.min(dmin, Math.hypot(ch.x - v.pos.x - ax * off, ch.z - v.pos.z - az * off) - v.d.r);
+          const E = t.p.m.echelle, d = 0.5 * E + 0.53;
+          ecart = Math.max(ecart, Math.hypot(ch.x - t.p.pos.x - Math.sin(t.p.h) * d, ch.z - t.p.pos.z - Math.cos(t.p.h) * d));
+        }
+        CL.ctrl.ky = 1; CL.step(60); CL.ctrl.ky = 0; CL.step(30);
+        log.push([`le van à 4 m/s sur un client et son chariot : il s'écarte (${fuit}, de ${f(Math.hypot(t.p.pos.x - p0.x, t.p.pos.z - p0.z))} m), son chariot avec lui, toujours dans ses mains (${f(ecart)} m), jamais sous le van (le plus près : ${f(dmin)} m du bord)`,
+          fuit && ecart < 0.05 && dmin > 0]);
+      }
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      // 9. le car de la ligne 12 : à son départ du quai B, un chariot sur la rue devant lui (z = -123,4) ; il ne s'arrête pas,
+      // l'écarte, passe ; le chariot dans aucune boîte
+      // (le van rendu à sa place, la voiture prise remise à la sienne : l'allée dégagée, pour l'employé)
+      { const v = CL.vehicule('van').p; v.placer(TC.van0.x, TC.van0.z, TC.van0.h); const w = CL.vehicule('voiture'); if (w) w.p.placer(-49.45, -143.2, Math.PI); }
+      J.joueur.placer(-62, -133, 0); J.minutes = 7 * 1440 + 11 * 60 + 40; CL.step(10);
+      let car = null, n = 0;
+      while (n++ < 60 * 60 * 3) { CL.step(1); car = Q.cars.find(c => (c.etat === 'route' || c.etat === 'depart') && c.ax > 0.9 && c.x > -84 && c.x < -70 && Math.abs(c.z + 123.4) < 1); if (car) break; }
+      if (!car) log.push(['le car de la ligne 12 repart du quai B vers l\'est', false]);
+      else {
+        const c9 = C.liste[TC.aPlace[9]]; TC.poser(c9, car.x + 18, car.z + 0.4, 0.7);
+        let vMin = 99, vAv = car.v, freine = 0, n2 = 0, dmin = 9;
+        while (n2++ < 60 * 12 && car.x < c9.x + 12) {
+          CL.step(1); if (car.v < vAv - 0.02) freine++; vAv = car.v; vMin = Math.min(vMin, car.v);
+          for (let k = -1; k <= 1; k += 0.5) dmin = Math.min(dmin, Math.hypot(c9.x - car.x - k * 4.3 * car.ax, c9.z - car.z - k * 4.3 * car.az) - 1.45);
+        }
+        CL.step(60 * 3);
+        log.push([`le car de la ligne 12, reparti du quai B : un chariot sur la rue devant lui ; il ne freine pas pour lui (${freine} images où il ralentit, ${f(vMin)} m/s au plus bas), l'écarte (le plus près : ${f(dmin)} m de ses flancs, ${c9.couche ? 'renversé' : 'debout'}), passe ; le chariot dans aucune boîte (${TC.dansBoite(c9)} m), hors de son chemin (à ${f(Math.abs(c9.z + 123.4))} m de son axe ou derrière lui)`,
+          freine < 3 && dmin > -0.1 && car.x > c9.x + 5 && TC.dansBoite(c9) < 0.02 && !(car.detresse > 0)]);
+      }
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // 10. l'employé du Grand Panier (un mardi à 14 h) : ceux qui traînent remis à leur place, sauf un, renversé dans l'allée ;
+  // il vient, le relève, le pousse jusqu'à une file, l'y emboîte, revient à son poste
+  r = await ev(() => {
+    const J = CL.jeu, C = CL.chariots, log = [], f = TC.f;
+    try {
+      CL.teleporter(-58, -133, Math.PI); J.minutes = 7 * 1440 + 14 * 60; CL.step(60);
+      // (l'employé lâche ce qu'il ramenait, retourne à son poste ; ceux qui traînent remis à leur place)
+      C.employeLache(null); CL.step(60 * 8);
+      TC.aPlace.forEach((i, k) => { if (C.liste[i].etat === 'libre') C.poser(C.liste[i], k); });
+      // (un de ceux du parking : l'employé a pu en ramener aux abris pendant les essais d'avant)
+      const c = TC.libres().find(c => c.place >= 0); TC.poser(c, -55, -138.6, 0.6); c.couche = true; c.phi = Math.PI / 2; c.s = 1; c.abandon = 0;
+      TC.cE = c; TC.etatsE = [];
+      let n = 0, der = '';
+      while (n++ < 60 * 60) { CL.step(1); const g = C.employe; if (!g) continue; const s = g.etat; if (s !== der) { der = s; TC.etatsE.push(s); } if (s === 'pousse' && g.ch === c) break; }
+      const g = C.employe, p = g && g.t.p;
+      TC.photoE = p && [p.pos.x, p.pos.z, p.h];
+      log.push([`l'employé (gilet jaune) va au chariot renversé, le relève et le prend par la poignée (${TC.etatsE.join(', ')})`, !!g && g.etat === 'pousse' && g.ch === c && !c.couche && c.etat === 'employe' && TC.etatsE.includes('releve')]);
+      if (p) { const fx = Math.sin(p.h), fz = Math.cos(p.h); CL.photo(p.pos.x + fx * 4 - fz * 2.5, 2.2, p.pos.z + fz * 4 + fx * 2.5, p.pos.x + fx * 0.6, 0.8, p.pos.z + fz * 0.6); CL.step(2); }
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('chariots-employe');
+  r = await ev(() => {
+    const J = CL.jeu, C = CL.chariots, log = [], f = TC.f, c = TC.cE, g = C.employe;
+    try {
+      CL.photo();
+      let n = 0, der = 'pousse', dans = 0;
+      while (n++ < 60 * 90) { CL.step(1); if (c.etat === 'employe' && n % 10 === 0) dans = Math.max(dans, TC.dansBoite(c)); if (g.etat !== der) { der = g.etat; TC.etatsE.push(der); } if (c.etat === 'rang' && g.etat === 'poste') break; }
+      const r = C.rangs[c.rang];
+      log.push([`il le pousse sans rien traverser (${dans} m), l'emboîte dans une file (${c.etat}, ${r ? r.l.length : '?'} chariots), revient à son poste (${TC.etatsE.join(', ')}, ${(n / 60).toFixed(0)} s)`, c.etat === 'rang' && !!r && r.l[r.l.length - 1] === c.i && g.etat === 'poste' && dans < 0.02]);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // 11. la nuit (21 h : le supermarché fermé) : ni employé ni clients ; deux chariots laissés là, l'un renversé ; la partie
+  // enregistrée
+  const E = await ev(() => {
+    const J = CL.jeu, C = CL.chariots, log = [], f = TC.f, E = {};
+    try {
+      CL.teleporter(-99, -50, 0); J.minutes = 7 * 1440 + 21 * 60; CL.step(60 * 3);
+      const [a, b] = TC.libres().filter(c => c.place >= 0);
+      TC.poser(a, -52.2, -133.6, 1.1); TC.poser(b, -63.0, -137.9, 2.0); b.couche = true; b.phi = Math.PI / 2; b.s = -1;
+      C.change = true; // (posés à la main : la partie les garde)
+      CL.teleporter(-57, -131, Math.PI); CL.step(60 * 2);
+      const g = C.employe, cl = C.clients.filter(c => !c.cache);
+      log.push([`la nuit (21 h) : pas d'employé (${!!g && g.present}), pas de client ni de chariot de client (${cl.length}) ; les chariots laissés restent où ils sont`, (!g || !g.present) && !cl.length && Math.hypot(a.x + 52.2, a.z + 133.6) < 0.01 && b.couche]);
+      const P = CL.sauver(), M = P && P.monde && P.monde.ch;
+      E.a = [a.i, a.x, a.z, a.h]; E.b = [b.i, b.x, b.z, b.h, b.s]; E.r = C.rangs.map(r => r.l.join(',')); E.M = M; E.n = JSON.stringify(M || {}).length;
+      E.libres = TC.libres().map(c => [c.i, +c.x.toFixed(3), +c.z.toFixed(3), c.couche ? 1 : 0]);
+      log.push([`la partie garde les chariots (${E.n} caractères : ${M ? M.l.length : 0} hors des files, les quatre files)`, !!M && M.l.length === E.libres.length && M.r.length === 4 && E.n < 1500]);
+      CL.photo(a.x - 3.3, 1.6, a.z + 2.6, a.x, 0.4, a.z - 0.2); CL.step(2);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    E.log = log;
+    return E;
+  });
+  for (const [msg, c] of E.log) ok(c, msg);
+  await capture('chariots-nuit');
+  await ev(() => { CL.photo(); CL.teleporter(-57, -131, Math.PI); CL.step(30); });
+  await capture('chariots-nuit-jeu');
+  // 12. la page rechargée, « Continuer » : chacun à sa place, le renversé toujours couché, les files les mêmes
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  r = await ev(E => {
+    const J = CL.jeu, C = CL.chariots, log = [];
+    try {
+      document.querySelector('#jouer').click(); CL.step(30);
+      const a = C.liste[E.a[0]], b = C.liste[E.b[0]], libres = C.liste.filter(c => c.etat === 'libre').map(c => [c.i, +c.x.toFixed(3), +c.z.toFixed(3), c.couche ? 1 : 0]);
+      // (la partie garde les positions au centimètre)
+      const memes = libres.length === E.libres.length && libres.every((l, k) => l[0] === E.libres[k][0] && Math.abs(l[1] - E.libres[k][1]) < 0.006 && Math.abs(l[2] - E.libres[k][2]) < 0.006 && l[3] === E.libres[k][3]), files = C.rangs.map(r => r.l.join(',')).join('|') === E.r.join('|');
+      log.push([`reprise (« Continuer ») : les chariots laissés à leur place (${memes}), le renversé couché du même côté (${b.couche}, ${b.s}), les files les mêmes (${files}) ; leurs caps (${a.h.toFixed(3)} pour ${E.a[3].toFixed(3)}, ${b.h.toFixed(3)} pour ${E.b[3].toFixed(3)})`,
+        memes && files && Math.abs(a.h - E.a[3]) < 0.002 && b.couche && b.s === E.b[4] && Math.abs(b.h - E.b[3]) < 0.002]);
+      J.minutes = 7 * 1440 + 10 * 60 + 30; CL.teleporter(-99, -50, 0); CL.step(30);
+    } catch (e) { log.push(['interrompu : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' / '), false]); }
+    return log;
+  }, E);
+  for (const [msg, c] of r) ok(c, msg);
+}
+
 if (scenario === 'tunnel') {
   // La route de la Garenne et son tunnel (relief.js : GARENNE, EST ; tunnel.js ; Teddy, 29/11/2026 : « tu vas rejoindre
   // cette nouvelle route en passant par un tunnel pour arriver à la grande route au fond et aussi à un accès à Solumatic par
@@ -9913,6 +10204,8 @@ if (scenario === 'carfluide') {
   await capture('carfluide-porte-loin');
   await ev(() => CL.photo());
 }
+
+// (TEMPORAIRE, à retirer : JS=... évalué dans la page)
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
 try { console.log('heure du jeu à la fin : ' + await ev(() => (CL.jeu ? `jour ${Math.floor(CL.jeu.minutes / 1440)}, ${CL.jeu.heureTxt}` : '?'))); } catch (_) { /* page fermée */ }

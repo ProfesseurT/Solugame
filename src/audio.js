@@ -1014,6 +1014,27 @@ export const son = {
     bruit(t, 0.3, roule ? 520 : 340, (0.018 + 0.012 * roule) * k, 'lowpass');
     if (leve) note(610, t, 0.3, 'triangle', 0.009 * k, sfx, 1300);
   },
+  // Les chariots du supermarché des Varennes (chariots.js ; Teddy, 09/12/2026), k de 0 à 1 (la violence, la distance) : 'choc'
+  // (le panier de fil d'acier qui tinte et ferraille : des partiels aigus inharmoniques, brefs, des cliquetis, le coup sourd du
+  // châssis), 'tombe' (il se couche sur le côté : le fracas, puis il racle le sol), 'roule' (les roulettes qui cliquettent et
+  // grondent sur l'enrobé, rejoué tous les quarts de seconde tant qu'il roule ; v, sa vitesse), 'emboite' (rangé à l'abri, il
+  // s'emboîte dans le précédent : un clac métallique)
+  chariotCourses(nom, k, v = 1) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    if (nom === 'roule') {
+      bruit(t, 0.26, 160 + 90 * Math.min(v, 3), 0.05 * k, 'lowpass');
+      const n = Math.min(9, Math.round(2 + v * 2.2));
+      for (let i = 0; i < n; i++) bruit(t + Math.random() * 0.24, 0.006, 2600 + Math.random() * 2400, 0.035 * k, 'bandpass');
+      return;
+    }
+    const f0 = 1180 * hasard(0.92, 1.08), d = nom === 'emboite' ? 0.18 : nom === 'tombe' ? 0.55 : 0.35;
+    { const o = note(nom === 'tombe' ? 90 : 130, t, 0.12, 'sine', (nom === 'emboite' ? 0.06 : 0.16) * k, sfx); o.frequency.exponentialRampToValueAtTime(55, t + 0.12); }
+    for (const [r, a] of [[1, 0.04], [1.53, 0.03], [2.41, 0.022], [3.37, 0.014], [4.73, 0.008]]) note(f0 * r, t + 0.004, d / Math.sqrt(r), 'sine', a * k, sfx, 0, true);
+    const n = nom === 'emboite' ? 2 : 4 + Math.round(6 * k);
+    for (let i = 0; i < n; i++) bruit(t + Math.random() * d * 0.8, 0.012 + Math.random() * 0.02, 2400 + Math.random() * 3600, 0.09 * k, 'bandpass');
+    if (nom === 'tombe') { bruit(t, 0.12, 900, 0.3 * k, 'bandpass'); bruit(t + 0.1, 0.45, 1300, 0.07 * k, 'bandpass'); }
+  },
   feu(k) {
     if (!ctx || !actif || k < 0.02) return;
     const t = ctx.currentTime;

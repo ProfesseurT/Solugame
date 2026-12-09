@@ -129,7 +129,7 @@ export const LIEUX_Q = {
 const ENR = '#4f5158', LIGNE = '#ece6d4', BORD = '#d9cdb2', TROTT = '#bdb19b', PAVG = '#b4b0a7', TUF = '#ebe0c6', ARD = '#5d626e';
 const TAILLE = '#e8decb', SOCLE = '#a99a82', BETON = '#a9a399', ANTH = '#3b3f46', LAMPE = '#ffe1a0', VERRE = '#3a5068', PVC = '#f2efe8';
 const BOIS_Q = '#a97b4f', BOIS_Q2 = '#9c6f45', HAIE = '#4f6b3a', HAIE2 = '#5d7a3f', STAB = '#c9b993', GRIS = '#c9ccd1', MEMBRANE = '#8a8c90';
-const TRANSL = '#3c3f45', POLY = '#efe6cc'; // (T.translucide : les garde-corps, le grillage, le toit des abris ; dans le maillage des vitrines)
+const POLY = '#efe6cc'; // (T.translucide : le toit des abris à chariots ; dans le maillage des vitrines)
 
 // une tige entre deux points (section ronde)
 const tige = (a, b, r, c, seg = 6) => {
@@ -883,35 +883,21 @@ function finirQuartier(X) {
     X.abris = abris;
   }
 
-  /* -- le supermarché, dehors : les arbres de ses massifs, les abris à chariots et leurs chariots emboîtés, quelques
-     chariots laissés, les conteneurs de tri, la place réservée et son panneau, les lampadaires, le panneau de l'entrée */
+  /* -- le supermarché, dehors : les arbres de ses massifs, les abris à chariots (leurs chariots : chariots.js), les
+     conteneurs de tri, la place réservée et son panneau, les lampadaires, le panneau de l'entrée */
   {
     for (const [x, z] of PARK.arbres) arbre(x, z, rq() < 0.5 ? 'tilleul' : 'charme', 7.5);
-    // un chariot (le panier grillagé : T.translucide ; le cadre, la poignée rouge, les roues) ; tourné de rot, en (x, z)
-    const chariot = (x, z, rot, dest = L) => {
-      const co = Math.cos(rot), si = Math.sin(rot), Wp = (lx, lz) => [x + lx * co + lz * si, z + lz * co - lx * si];
-      const P = (w, h, d, c, lx, y, lz) => { const [wx, wz] = Wp(lx, lz); dest.push(B(w, h, d, c, wx, y, wz, rot)); };
-      P(0.52, 0.03, 0.85, '#9aa0a6', 0, 0.55, 0); P(0.56, 0.04, 0.04, '#9aa0a6', 0, 0.98, -0.45); P(0.5, 0.06, 0.07, '#c0392b', 0, 1.02, -0.5);
-      for (const s of [-1, 1]) P(0.03, 0.5, 0.03, '#9aa0a6', s * 0.24, 0.3, 0.35), P(0.03, 0.55, 0.03, '#9aa0a6', s * 0.27, 0.75, -0.44);
-      for (const [lx, lz] of [[-0.2, -0.32], [0.2, -0.32], [-0.18, 0.36], [0.18, 0.36]]) P(0.04, 0.1, 0.1, '#1d1f23', lx, 0.05, lz);
-      const [cx, cz] = Wp(0, 0);
-      const g = B(0.54, 0.42, 0.88, TRANSL, cx, 0.78, cz, rot); vitres.push(g);
-    };
-    X.chariot = chariot;
+    // les abris à chariots : quatre poteaux, le toit translucide, une barre rouge au fond et une main courante de chaque côté
+    // (on y entre par le sud, depuis l'allée) ; les chariots, emboîtés ou laissés, sont à part (chariots.js : en instances,
+    // ils bougent ; Teddy, 09/12/2026 : « les chariots du supermarché qui sont transparent, on doit pouvoir les pousser en
+    // voiture ou a pied »)
     for (const [x, z] of PARK.abris) {
-      // l'abri : quatre poteaux, le toit translucide, la tôle de fond ; deux rangs de chariots emboîtés
       for (const dx of [-1.3, 1.3]) for (const dz of [-2.2, 2.2]) L.push(B(0.07, 2.3, 0.07, ANTH, x + dx, 1.15, z + dz));
       L.push(B(2.8, 0.06, 4.6, ANTH, x, 2.32, z)); vitres.push(teinter(new THREE.PlaneGeometry(2.7, 4.5).rotateX(-Math.PI / 2).translate(x, 2.36, z), POLY));
-      L.push(B(2.6, 0.06, 0.06, '#c0392b', x, 1.0, z - 2.2), B(2.6, 0.06, 0.06, '#c0392b', x, 1.0, z + 2.2));
+      L.push(B(2.6, 0.06, 0.06, '#c0392b', x, 1.0, z - 2.2), B(0.06, 0.06, 4.4, '#c0392b', x - 1.3, 0.95, z), B(0.06, 0.06, 4.4, '#c0392b', x + 1.3, 0.95, z));
       atlas.poser(128, 64, ABRI_CHARIOTS, 1.0, 0.5, x, 2.0, z + 2.25, 0);
-      for (const dx of [-0.6, 0.6]) {
-        // (une file de chariots emboîtés : un long panier, une poignée tous les 30 cm)
-        L.push(B(0.52, 0.03, 3.9, '#9aa0a6', x + dx, 0.55, z)); vitres.push(B(0.54, 0.42, 3.9, TRANSL, x + dx, 0.78, z));
-        for (let k = 0; k < 11; k++) { const zz = z - 1.9 + k * 0.36; D.push(B(0.5, 0.06, 0.07, '#c0392b', x + dx, 1.02, zz)); D.push(B(0.04, 0.1, 0.1, '#1d1f23', x + dx - 0.2, 0.05, zz), B(0.04, 0.1, 0.1, '#1d1f23', x + dx + 0.2, 0.05, zz)); }
-      }
       boite(x - 1.4, z - 2.3, x + 1.4, z + 2.3);
     }
-    chariot(-68.2, SP.park.z1 + 7.4, 0.5); chariot(-50.8, Q.rz - Q.demi - 6.2, -2.2);
     // les conteneurs de tri : le verre (vert), les emballages (jaune), le papier (bleu) ; leurs pictogrammes
     {
       const T0 = PARK.tri;
@@ -1075,7 +1061,7 @@ function finirQuartier(X) {
   });
   return {
     reseau: RESEAU_Q,
-    lieux: { ...LIEUX_Q, Q, vitrines: vit, garees: GAREES, abris: X.abris, carA: X.carA, immeubles: Q.imm.map((b, i) => ({ ...b, H: IM[i].H })), porteSuper: { x: SUP.xp, z: SP.z1 } },
+    lieux: { ...LIEUX_Q, Q, vitrines: vit, garees: GAREES, abris: X.abris, abrisChariots: PARK.abris, carA: X.carA, immeubles: Q.imm.map((b, i) => ({ ...b, H: IM[i].H })), porteSuper: { x: SUP.xp, z: SP.z1 } },
   };
 }
 // (les dessins des panneaux : une fonction chacun, une seule case de l'atlas par dessin)
@@ -1310,7 +1296,6 @@ function cheminCar(VIR = VIRAGE_CAR) {
    - le car emprunté (main.js : prendreCar) : tous descendent, ou s'enfuient en mode WTF (des passants, qu'on peut aplatir).
    Vus par les vitres de près (60 m) : un appel de dessin chacun. */
 const LIBRE_Q = { resoudre: () => false, rangs: () => false };
-const MAINS_CHARIOT = { d: [-0.21, 1.0, 0.52], g: [0.21, 1.0, 0.52] };
 const vQ = new THREE.Vector3(), PD = { x: 0, z: 0 };
 // où vont ceux qui descendent au quai B (du côté du quai : jamais à travers le car) : le chemin de l'immeuble de derrière, le
 // bout est du quai
@@ -1367,21 +1352,8 @@ export class Quartier {
   passant(zone, r, genre, chariot = false, force = null) {
     const t = new Passant(this.c.unPassant(force ? force.extra : {}, r, { canne: !chariot, ...(force ? force.oa : {}) }), zone, r);
     t.cri = this.c.hud.etiquette('', 'bulle'); t.p.etq = t.cri; t.bulle = 0;
-    if (chariot) {
-      // le chariot qu'il pousse, devant lui (à l'échelle du personnage), ses mains sur la poignée
-      const E = t.p.m.echelle, gc = new THREE.Group(), L = [];
-      const P = (w, h, d, col, x, y, z) => L.push(B(w, h, d, col, x, y, z));
-      for (const s of [-1, 1]) { P(0.025, 0.42, 0.025, '#9aa0a6', s * 0.26, 0.78, -0.43); P(0.025, 0.42, 0.025, '#9aa0a6', s * 0.26, 0.78, 0.43); P(0.025, 0.025, 0.88, '#9aa0a6', s * 0.26, 0.99, 0); P(0.025, 0.025, 0.88, '#9aa0a6', s * 0.26, 0.57, 0); P(0.025, 0.5, 0.025, '#9aa0a6', s * 0.24, 0.3, 0.35); }
-      for (const z of [-0.43, 0.43]) { P(0.54, 0.025, 0.025, '#9aa0a6', 0, 0.99, z); P(0.54, 0.025, 0.025, '#9aa0a6', 0, 0.57, z); }
-      for (let k = -3; k <= 3; k++) P(0.012, 0.4, 0.012, '#b9bec4', k * 0.07, 0.78, 0.44);
-      P(0.52, 0.02, 0.86, '#b9bec4', 0, 0.56, 0); P(0.5, 0.06, 0.07, '#c0392b', 0, 1.03, -0.5);
-      for (const [x, z] of [[-0.2, -0.32], [0.2, -0.32], [-0.18, 0.36], [0.18, 0.36]]) P(0.04, 0.1, 0.1, '#1d1f23', x, 0.05, z);
-      // (des courses dans le panier)
-      for (const [x, z, col, hh] of [[-0.1, 0.1, '#e8c43a', 0.2], [0.12, -0.05, '#c0392b', 0.14], [0.0, 0.25, '#7ab33a', 0.18], [0.1, 0.3, '#ecf0f1', 0.25]]) P(0.16, hh, 0.16, col, x, 0.6 + hh / 2, z);
-      const m = new THREE.Mesh(fusion(L), MAT); m.castShadow = false; gc.add(m);
-      gc.scale.setScalar(1 / E); gc.position.set(0, 0, 1.03 / E);
-      t.p.m.groupe.add(gc); t.p.outil = MAINS_CHARIOT; t.allure = Math.min(t.allure, 1.05);
-    }
+    // le chariot qu'il pousse, devant lui, ses mains sur la poignée (chariots.js : le même modèle que les autres, qui le suit)
+    if (chariot && this.c.chariots) this.c.chariots.client(t);
     this.c.scene.add(t.p.m.groupe);
     this.ajouter({ p: t.p, t, genre, present: true, h0: 7 * 60 + Math.floor(r() * 90), h1: 19 * 60 + Math.floor(r() * 120) });
   }

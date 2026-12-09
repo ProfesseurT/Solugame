@@ -62,6 +62,11 @@ T.enduitNeuf = 30;
 for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
 // (l'écorce des troncs et des branches, type 40 : posée par monde.js sur les arbres, teinter ; 31 à 39 : l'église)
 T.ecorce = 40;
+// (les chariots du supermarché des Varennes, chariots.js : le grillage du panier, dessiné dans le shader de MAT_GRILLE ; 41 : un
+// panneau couché, ses fils le long de z tous les 3,2 cm et en travers tous les 11 cm ; 42 : un côté, ses fils debout ; 43 :
+// l'avant, l'arrière, le rabat ; le type dit les axes du panneau dans le repère du chariot : les normales, recalculées en
+// moyennes par indexer, ne le diraient pas)
+T.grille = 41;
 /* Les chemins de gravier : leurs deux traces de roues, le gravier tassé et la bande d'herbe suivent le chemin, quel que soit
    son sens (droit, de biais, en coude). Le type de matière d'un sommet porte sa distance (signée, en mètres) à l'axe du
    chemin : allee + k d (sans herbe : l'allée du domaine) ou champs + k d (un chemin des champs, la bande d'herbe au milieu),
@@ -573,6 +578,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   bool sol = an.y > 0.7, mx = an.x > an.z;
   vec2 uv = sol ? vPosM.xz : (mx ? vPosM.zy : vPosM.xy);
   int m = int(vMat + 0.5);
+  if (m >= 41 && m <= 43) { cl_brille = 0.6; return col; } // (le fil d'acier zingué des chariots : il brille, rien de plus)
   // (un chemin de gravier : son type porte la distance à son axe, lat, en mètres, interpolée d'un sommet à l'autre ; hbC :
   // un chemin des champs, une bande d'herbe au milieu ; CHEMIN, plus bas)
   float lat = 9.0, hbC = 0.0;
@@ -945,9 +951,10 @@ float cl_lampeJ = 0.0;
     float jl = mix(0.06, 1.1, uDore);
     cl_lampeJ = 1.1 - jl;
     totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * (jl + 1.2 * uNuit);
-  } else if (me == 16) {
+  } else if (me == 16 || (me >= 41 && me <= 43)) {
     // carrosserie : le vernis reflète le ciel, la ligne d'horizon et ce qui la borde (cl_reflet), ou le sol, vers le bas,
-    // surtout en incidence rasante ; l'éclat du soleil est dans l'éclairage (cl_brille : ombré comme le reste)
+    // surtout en incidence rasante ; l'éclat du soleil est dans l'éclairage (cl_brille : ombré comme le reste) ; de même le
+    // fil zingué du grillage des chariots (41 à 43)
     vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, nW);
     vec3 ciel = r.y > 0.0 ? cl_reflet(r, 0.0) * vec3(1.06, 1.07, 1.06)
@@ -1014,6 +1021,33 @@ const GLSL_ALPHA = a0 => `
   diffuseColor.a = ${a0.toFixed(2)} + ${(0.95 - a0).toFixed(2)} * cT * cT;
   if (int(vMat + 0.5) == 29) diffuseColor.a = cl_translucide(nT, vT); // (Solumatic : grillage, polyester)
 }`;
+/* Le grillage des chariots du supermarché (MAT_GRILLE ; chariots.js ; Teddy, 09/12/2026 : « les chariots du supermarché qui
+   sont transparent ») : le panier est une poignée de panneaux plats ; leurs fils sont dessinés ici, dans le repère du chariot
+   (vLoc : la position avant les instances ; il roule, sa grille le suit), d'après le type (41 couché, 42 un côté, 43 l'avant,
+   l'arrière, le rabat). Entre les fils, rien (rejeté : la profondeur n'est écrite que là où il y a du fil, un panier se voit à
+   travers un autre) ; de près, chaque fil net, sans crénelage (fwidth) ; plus fins qu'un pixel, ils se fondent en un gris qui
+   ne s'efface jamais (cl_filG : 0,26 par famille de fils au moins, plus que leur vraie moyenne, sinon un panier vu de loin
+   disparaît) ; de biais, les fils se serrent (ils ont leur épaisseur), le panneau vu par la tranche est plein. Fait au tout
+   début du shader (rien d'autre n'est calculé entre les fils : ils sont rejetés avant la lumière et l'ombre). Les tubes,
+   la poignée, le châssis sont un maillage à part, plein, en MAT (chariots.js). */
+const GLSL_FIL_G = `
+varying vec3 vLoc;
+float cl_filG(float u, float pas, float ep) {
+  float fw = max(fwidth(u), 1e-4), d = abs(fract(u / pas + 0.5) - 0.5) * pas;
+  float net = clamp((0.5 * ep - d) / fw + 0.5, 0.0, 1.0);
+  return mix(net, max(min(ep / pas, 1.0), 0.26), smoothstep(0.2 * pas, 0.8 * pas, fw));
+}`;
+const GLSL_GRILLE = `
+{
+  int mG = int(vMat + 0.5);
+  if (mG >= 41 && mG <= 43) {
+    float bG = 1.0 / max(abs(dot(normaleMonde(), normalize(cameraPosition - vPosM))), 0.2);
+    vec2 uG = mG == 41 ? vLoc.xz : mG == 42 ? vLoc.zy : vLoc.xy, pG = mG == 41 ? vec2(0.032, 0.11) : vec2(0.042, 0.095);
+    float aG = 1.0 - (1.0 - cl_filG(uG.x, pG.x, 0.0055 * bG)) * (1.0 - cl_filG(uG.y, pG.y, 0.0055 * bG));
+    if (aG < 0.05) discard;
+    diffuseColor.a = aG;
+  }
+}`;
 // Vent : balancement doux et rafales qui traversent le paysage (position dans le monde, temps ; aussi l'enveloppe des
 // brindilles des arbres nus, arbres.js : elle bouge avec leurs branches)
 export const GLSL_VENT = `
@@ -1043,6 +1077,7 @@ export function detailler(m, typeFixe, o = {}) {
 varying vec3 vPosM;
 varying float vMat;
 uniform float uTemps;
+${o.grille ? 'varying vec3 vLoc;' : ''}
 ${attr ? 'attribute float aMat;' : ''}
 ${vs0 ? 'attribute float aVent;' : ''}
 ${vent ? 'uniform vec4 uVent;' : ''}
@@ -1081,7 +1116,7 @@ ${poids ? `{
   #ifdef USE_INSTANCING
     pm = instanceMatrix * pm;
   #endif
-    vPosM = (modelMatrix * pm).xyz; vMat = ${attr ? 'aMat' : typeFixe.toFixed(1)}; }`);
+    vPosM = (modelMatrix * pm).xyz; vMat = ${attr ? 'aMat' : typeFixe.toFixed(1)};${o.grille ? ' vLoc = position;' : ''} }`);
     if (o.teinteFeuillage) vs = vs.replace('#include <color_vertex>', `vColor = vec3(1.0);
 #ifdef USE_COLOR
   vColor *= color;
@@ -1091,7 +1126,7 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL)
+      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
@@ -1105,10 +1140,12 @@ ${poids ? `{
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''))
+      // (la grille des chariots : au tout début, juste après diffuseColor)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (o.grille ? GLSL_GRILLE : ''))
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
       .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }
@@ -1147,6 +1184,9 @@ export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: 
 export const MAT_VITRE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { transparente: true });
 // Vitrines des boutiques : presque invisibles de face (on voit l'intérieur), réfléchissantes en biais
 export const MAT_VITRINE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { transparente: 0.12 });
+// Le grillage des chariots du supermarché (chariots.js) : dessiné dans le shader (GLSL_GRILLE) ; mêlé aux transparents (le
+// fondu des fils), mais il écrit sa profondeur là où il y a du fil ; vu des deux côtés, en une passe ; sans ombre.
+export const MAT_GRILLE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { grille: true });
 
 const tmpC = new THREE.Color();
 
