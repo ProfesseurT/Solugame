@@ -118,7 +118,7 @@
 //   chariots  les chariots du Grand Panier (chariots.js) : le coût devant le supermarché ; des captures (de près, l'abri, de loin,
 //             de très loin, la caméra de jeu, l'employé, la nuit) ; à pied en marchant dedans, à la poignée, contre une voiture
 //             garée, lâché ; en prendre un dans une file, l'y remettre ; le van à 10 et 3 m/s, relever le renversé, une voiture
-//             prise ; rien dans une boîte ; un client devant le van ; le car de la ligne 12 ; l'employé ; la nuit ; la sauvegarde
+//             prise, un vélo ; rien dans une boîte ; un client devant le van ; le car de la ligne 12 ; l'employé ; la nuit ; la sauvegarde
 //   tunnel    la route de la Garenne et son tunnel : la route dans le réseau (la placette n'est plus une impasse, le site de
 //             Solumatic n'est pas un raccourci), le terrain qui ne traverse ni la chaussée ni la voûte ; en van et en
 //             tracteur, en conduite assistée, de la placette à la départementale par le tunnel, puis à l'accès arrière de
@@ -9037,8 +9037,25 @@ if (scenario === 'chariots') {
       // tous les libres, après ces chocs : dans aucune boîte, sur le sol
       const dans = TC.libres().filter(c => TC.dansBoite(c) > 0.02 || Math.abs(c.y - CL.relief.sol(c.x, c.z, c.y)) > 0.05);
       log.push([`après les chocs, aucun chariot dans une voiture garée, un mur, un abri, ni sous le sol (${dans.map(c => c.i + ' en ' + f(c.x) + ', ' + f(c.z)).join(' ; ') || 'aucun'})`, !dans.length]);
+      // 7 bis. à vélo (un vélo garé du quartier, pris) : lancé à 4 m/s sur un chariot, il le pousse (la voiture remise à sa place)
+      CL.ctrl.ky = 1; CL.step(40); CL.ctrl.ky = 0; CL.agir(); CL.finirGeste(); CL.step(10);
+      { const w = CL.vehicule('voiture'); if (w) w.p.placer(-49.45, -143.2, Math.PI); CL.step(2); }
+      const G = CL.gares.filter(g => !g.pris).sort((a, b) => Math.hypot(a.x + 60, a.z + 140) - Math.hypot(b.x + 60, b.z + 140))[0];
+      if (!G || Math.hypot(G.x + 60, G.z + 140) > 70) log.push([`un vélo garé près du supermarché (${G ? f(G.x) + ', ' + f(G.z) : 'aucun'})`, false]);
+      else {
+        const co = Math.cos(G.h), si = Math.sin(G.h);
+        for (const k of [0.75, -0.75, 1.1, -1.1]) { J.joueur.placer(G.x - co * k, G.z + si * k, G.h); CL.step(3); if (CL.veloProche) break; }
+        CL.prendreVelo(CL.veloProche); CL.finirGeste(); CL.step(5);
+        const aVelo = J.auVolant && J.veh.genre === 'velo';
+        const cV = C.liste[TC.aPlace[2]]; TC.poser(cV, -58, -138.3, 1.9);
+        const vV = TC.lancer(cV, -46, -138.3, -Math.PI / 2, 4, 600);
+        log.push([`à vélo (${aVelo}), à ${vV} m/s : le chariot poussé (à ${f(Math.hypot(cV.x + 58, cV.z + 138.3))} m), dans aucune boîte (${TC.dansBoite(cV)} m)`, aVelo && vV > 2.5 && Math.hypot(cV.x + 58, cV.z + 138.3) > 0.8 && TC.dansBoite(cV) < 0.02]);
+        const velo = J.veh;
+        CL.ctrl.ky = 1; CL.step(40); CL.ctrl.ky = 0; CL.agir(); CL.finirGeste(); CL.step(10);
+        if (velo && velo.genre === 'velo') { velo.p.placer(G.x, G.z, G.h); CL.step(2); } // (reposé à l'arceau : l'allée dégagée, pour l'employé)
+      }
       // 8. les clients et leur chariot : le van qui arrive sur l'un d'eux, il s'écarte avec
-      CL.ctrl.ky = 1; CL.step(40); CL.ctrl.ky = 0; CL.remonter('van'); CL.step(5);
+      CL.remonter('van'); CL.step(5);
       J.minutes = 7 * 1440 + 10 * 60 + 40; CL.teleporter(-58, -134, Math.PI); CL.step(60 * 3);
       let vus = [], essai = null;
       for (let e = 0; e < 8 && !essai; e++) {
