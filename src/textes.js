@@ -1103,6 +1103,20 @@ export const TRAVAUX = {
   camionnette: ['Hé ! Notre camionnette !', 'Bon... on finira à pied.'],
 };
 
+// Les chariots du supermarché des Varennes (chariots.js ; Teddy, 09/12/2026 : « on doit pouvoir les pousser en voiture ou a
+// pied ») : les étiquettes ; ce que dit l'employé du Grand Panier qui ramène aux abris ceux qu'on a éparpillés ; ce que
+// disent les clients quand un chariot leur arrive dessus
+export const CHARIOTS = {
+  pousser: 'Pousser le chariot', relever: 'Relever le chariot', prendre: 'Prendre un chariot', lacher: 'Lâcher le chariot',
+  employe: {
+    va: ['Encore un qui traîne...', 'Allez, on le ramène.', 'Qui a laissé ça là ?'],
+    releve: ['Qui l\'a renversé, celui-là ?', 'Un chariot par terre ! On aura tout vu.'],
+    range: ['Et un de plus à l\'abri.', 'Rangé !', 'Un de moins sur le parking.'],
+    joueur: ['Vous me le rapportez ? Merci !', 'Ah, vous le prenez ? Je vous le laisse.', 'Pas de souci, gardez-le.'],
+    saute: ['Hé ! Doucement !', 'Oh là ! Je range, moi !'],
+  },
+};
+
 // Le parvis du chai (parvis.js) : ce que disent ceux qui y travaillent quand on passe près d'eux, à pied. Le soir de la
 // tournée ; le lendemain matin, jour du traitement.
 export const PARVIS = {

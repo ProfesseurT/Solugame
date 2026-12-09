@@ -114,7 +114,7 @@ export class Pieton {
     // avant la vitesse réelle et le dessin. Repoussé après coup, le personnage était dessiné là où il voulait aller, dans
     // la voiture, et courait sur place sans avancer (sa vitesse réelle ne voyait pas la poussée) ; aux images
     // irrégulières, il tremblait de 4 à 5 pixels d'une image à l'autre.
-    if (this.pousser) this.pousser(this);
+    if (this.pousser) this.pousser(this, dt);
     // vitesse réelle (bloqué contre un mur, on ne marche pas sur place), rotation, accélération
     if (dt > 0) {
       const vr = ((this.pos.x - px) * Math.sin(this.h) + (this.pos.z - pz) * Math.cos(this.h)) / dt;
