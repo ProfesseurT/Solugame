@@ -135,7 +135,7 @@ export class Telephone {
       case 'credits': this.app = 'credits'; break;
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'heros': this.jeu.changerHeros(arg); break;
-      case 'bientot': this.toast('Dans le jeu complet.'); return;
+      case 'bientot': this.toast('Pas dans le jeu.'); return; // (pas de « jeu complet » promis : règle de vérité)
       // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js) ; la caisse des portes
       // ouvertes seule ('caisse' : main.js, lancer)
       case 'rejouer': this.confirme = arg; break;

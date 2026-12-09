@@ -395,7 +395,7 @@ export class PC {
   // un écran qui n'est pas dans la démo : ce qu'il fait, quand on peut le dire
   fiche() {
     const x = V.menu.flatMap(r => r[1]).find(i => i[0] === this.vue), d = V.fiches[this.vue];
-    return `<h2>${esc(x ? x[1] : '')}</h2>${d ? `<p class="vs-texte">${esc(d)}</p>` : ''}<p class="vs-note">Dans le jeu complet.</p>`;
+    return `<h2>${esc(x ? x[1] : '')}</h2>${d ? `<p class="vs-texte">${esc(d)}</p>` : ''}<p class="vs-note">Cet écran n'est pas dans le jeu.</p>`;
   }
 
   /* ------------------------------------------------------------ mission 4 : les écrans de Vitisoft */

@@ -2,7 +2,7 @@
 // sous-titres, bannières, étiquettes posées sur les objets du monde.
 import * as THREE from 'three';
 import { ECH, CARTE0 } from './monde.js';
-import { $ } from './outils.js';
+import { $, heureDe } from './outils.js';
 import { son } from './audio.js';
 
 const v3 = new THREE.Vector3();
@@ -85,7 +85,7 @@ export class Hud {
   // (une réplique déjà affichée ou déjà en attente n'est pas redite : deux aides qui se croisent ne s'empilent pas)
   dire(lignes, fin) {
     const meme = (a, b) => a && a.txt === b.txt && a.qui === b.qui;
-    for (const l of lignes) if (!meme(this.ligne, l) && !this.file.some(x => meme(x, l))) this.file.push({ ...l });
+    for (const l0 of lignes) { const l = { ...l0, txt: this.saluer(l0.txt) }; if (!meme(this.ligne, l) && !this.file.some(x => meme(x, l))) this.file.push(l); }
     if (fin) {
       const d = this.file.length ? this.file[this.file.length - 1] : this.ligne;
       if (!d) fin(); else if (d.fin) { const f0 = d.fin; d.fin = () => { f0(); fin(); }; } else d.fin = fin;
@@ -170,7 +170,14 @@ export class Hud {
     if (!this.tactile) { const k = document.createElement('kbd'); k.textContent = 'E'; o.el.appendChild(k); }
   }
   // une bulle qui parle (passant, automobiliste, celui qui trinque), montrée duree secondes
-  bulle(o, texte, duree) { o.el.textContent = texte; o.t = duree; o.vu = true; }
+  bulle(o, texte, duree) { o.el.textContent = this.saluer(texte); o.t = duree; o.vu = true; }
+  // « Bonjour » le soir : les répliques écrites d'avance (mission 3, l'accroche des restaurateurs...) disent « Bonsoir » à
+  // partir de 18 h et la nuit, comme le salut de mission.js (SOIR) ; heure : les minutes du jeu (main.js) ; 09/12/2026
+  saluer(t) {
+    if (!this.heure || typeof t !== 'string' || !t.startsWith('Bonjour')) return t;
+    const h = heureDe(this.heure());
+    return h >= 18 * 60 || h < 5 * 60 ? 'Bonsoir' + t.slice(7) : t;
+  }
 
   update(dt, camera, w, h) {
     if (this.ligne) {

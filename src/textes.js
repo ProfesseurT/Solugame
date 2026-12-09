@@ -538,7 +538,9 @@ export const FIN = {
     'Mission 2 : la journée de traitement, avec le Registre phyto',
     'Mission 3 : l\'habillage, avec Viticode et ses QR codes nutritionnels',
     'Mission 4 : les portes ouvertes, avec Vitisoft, Brevo et la caisse',
-    'Dans le jeu complet : le DAE du transporteur, sur GAMMA 2, avec Vitisoft',
+    // (règle de vérité : pas de « jeu complet » promis ; ce que fait Vitisoft, CLAUDE.md : il génère DAE et DAES sur
+    // GAMMA 2 ; 09/12/2026)
+    'Hors du jeu : Vitisoft génère aussi les DAE et les DAES sur GAMMA 2',
   ],
   bouton: 'Continuer',
 };

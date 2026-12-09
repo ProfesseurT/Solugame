@@ -643,6 +643,7 @@ const jeu = {
   finMission3() { montrerFin({ ...HABILLAGE.finCarte, texte: HABILLAGE.finCarte.texte + PM.apres3 }, false); },
   finMission4() { montrerFin(PM.finCarte, false); },
 };
+hud.heure = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer)
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
 function montrerFin(F, phyto) {
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
