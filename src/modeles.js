@@ -111,6 +111,11 @@ for (const [c, t] of [['#8f9094', T.granit], ['#9b9a97', T.granit], ['#7f8185', 
 // sonde change de palier
 export const UNI = { uTemps: { value: 0 }, uLoin: { value: 140 }, uNuit: { value: 0 }, uLampes: { value: 1 }, uDore: { value: 1 }, uHerbe: { value: 58 }, uFin: { value: 2 },
   uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) } };
+// L'anticrénelage du contexte (main.js le note à la création du rendu, avant de construire le monde). Les matières
+// découpées (alphaTest : les lettres des enseignes, du van) passent alors leur bord par la couverture des échantillons
+// (alpha-to-coverage) : le MSAA n'adoucit que les arêtes des triangles, le bord d'une lettre découpée restait en marches
+// et scintillait (banc crenelage, 09/12/2026). Sans anticrénelage, rien ne change (la même découpe à 0,5).
+export const RENDU = { aa: false };
 
 // Bruit tuilable 128 x 128 : R grain fin, G grandes taches, B mouchetis, A plaques
 function bruitTuilable() {

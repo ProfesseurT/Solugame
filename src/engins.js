@@ -1,6 +1,6 @@
 // Modèles du tracteur, du van de livraison et des voitures (géométrie low poly, roues séparées pour tourner).
 import * as THREE from 'three';
-import { B, C, S, T, MAT, MAT_VITRE, fusion, teinter, deplacer, compacter, texturePeinte } from './modeles.js';
+import { B, C, S, T, MAT, MAT_VITRE, fusion, teinter, deplacer, compacter, texturePeinte, RENDU } from './modeles.js';
 import { assombrir, hasard } from './outils.js';
 
 const TAU = Math.PI * 2;
@@ -893,7 +893,7 @@ function matLettres() {
     c.fillRect(l * 0.18, h * 0.735, l * 0.64, h * 0.014);
     ecrire('V I N S   D E   L O I R E', Math.round(h * 0.13), h * 0.92, '');
   });
-  MAT_LETTRES_VAN = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  MAT_LETTRES_VAN = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: RENDU.aa, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); // (RENDU.aa : modeles.js)
   return MAT_LETTRES_VAN;
 }
 

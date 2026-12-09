@@ -25,7 +25,12 @@ export class Paliers {
     this.dpr = window.devicePixelRatio || 1;
     this.forcee = QUALITES[new URLSearchParams(location.search).get('qualite')] || null;
     this.q = this.forcee || (c.tactile ? (appareilModeste() ? QUALITES.faible : QUALITES.moyen) : QUALITES.haut);
-    this.ratio = Math.min(this.dpr, this.q.ratioMax); this.ratioMaxEff = this.ratio;
+    // Sur un écran d'ordinateur haute densité, l'anticrénelage (main.js) part d'un rapport de 1,5 : à coût égal, moins de
+    // pixels anticrénelés scintillent bien moins que plus de pixels sans (banc crenelage, M1, palier haut : 1,5 et MSAA
+    // 10,6 ms de carte graphique et un scintillement de 0,59 ; 2 sans MSAA 13,3 ms et 0,83 ; 2 avec 16,3 ms). La sonde et la
+    // résolution adaptative le montent ensuite s'il reste de la marge (jusqu'au ratioMax du palier), ou le baissent.
+    this.depart = c.renderer.getContext().getContextAttributes().antialias && !c.tactile && this.dpr >= 1.5 ? 1.5 : Infinity;
+    this.ratio = Math.min(this.dpr, this.q.ratioMax, this.depart); this.ratioMaxEff = Math.min(this.dpr, this.q.ratioMax);
     c.renderer.setPixelRatio(this.ratio);
     this.pret = false; this.nCompil = 0;
     // sonde : coût réel d'une image, mesuré pendant l'accueil ; dyn : résolution adaptative ensuite
@@ -138,6 +143,6 @@ export class Paliers {
   // impose un palier (essais) : coupe la sonde et la résolution adaptative
   forcer(nom) {
     this.forcee = QUALITES[nom]; this.sonde.finie = true;
-    this.appliquer(this.forcee); this.changerRatio(Math.min(this.dpr, this.forcee.ratioMax));
+    this.appliquer(this.forcee); this.changerRatio(Math.min(this.dpr, this.forcee.ratioMax, this.depart));
   }
 }

@@ -22,3 +22,5 @@ Le vélo du joueur (Teddy, 28/11/2026 : « prendre et faire du vélo, tous les v
 La béquille est un os (`poserOs` : `beq`).
 
 Dans les chocs (02/12/2026 ; chocs.js) : `heurte`, `reagir` (il recule, glisse de côté retenu par ses pneus, tourne) ; au-delà de 2,2 m/s de choc, pied à terre 0,8 s (« Oups ! ») ; au-delà de 5 m/s, il se couche avec son cycliste, raide comme un piquet, rebondit, reste un instant au sol, puis se relève en râlant (textes.js `VELOS.oups`, `tombe`, `releve`) : un gag, personne n'est blessé ; contre un mur de face aussi ; `remettre` (placé, monté, descendu).
+
+(09/12/2026) L'ombre d'un vélo qui roule (un maillage à peau, la matière `MAT`) a sa propre matière de profondeur (`OMBRE_VELO`) : son programme est compilé d'avance (`precompilerOmbre(renderer, scene, camera, carte)`, appelée par main.js à la fin de `boucle`), sans la brume et vers la carte d'ombre, comme la passe d'ombre le demandera ; le premier vélo à portée de l'ombre le compilait en pleine image (8 ms sur ordinateur, 47 sous la charge).

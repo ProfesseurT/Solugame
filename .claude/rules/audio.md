@@ -24,3 +24,5 @@ Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde pag
 (Une boîte aux lettres, une poubelle renversée, `renverse(nom, k)`, 09/12/2026 : `boite` (la tôle mince, le bois du poteau qui craque), `bac` (le plastique creux, le couvercle qui claque), `corbeille` (le métal plus épais), `couvercle`, `papiers` (le froissement), `canette` (le tintement, la canette qui roule) ; jamais écoutés.)
 
 (09/12/2026) Les chariots du supermarché (`chariotCourses(nom, k, v)`, chariots.js) : 'roule' (le grondement et les clics des roulettes, rejoué toutes les 0,25 s par le plus rapide de près), 'choc' (la ferraille : des partiels inharmoniques autour de 1180 Hz, des claquements, un coup sourd), 'tombe' (le choc, plus le fracas et le raclement), 'emboite' (un clac).
+
+(09/12/2026) La réverbération de la nef (`grapheEglise`, calculée en approchant de l'église quand l'orgue joue) : les exponentielles tenues par une multiplication à chaque échantillon, au lieu de trois `Math.exp` par échantillon (le même son à 1,5e-8 près ; 23 -> 8 ms, dans une seule image).

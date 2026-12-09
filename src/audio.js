@@ -481,12 +481,19 @@ function reglerEglise(dedans, on, k, t = -1) {
   v(EG.lr.frequency, dedans ? 12000 : 450, 0.3);
 }
 function creerEglise() { EG = grapheEglise(); setInterval(planifierOrgue, 70); }
+// La réverbération de la nef : 5,6 s de bruit filtré qui décroît (l'enveloppe exp(-1,27 t) x (1 - exp(-80 (t - 0,025))),
+// le filtre qui s'adoucit en exp(-0,8 t)). Calculée quand on approche de l'église pendant que l'orgue joue : les
+// exponentielles tenues par une multiplication à chaque échantillon (le même son, à 1,5e-8 près), au lieu de trois
+// exponentielles par échantillon (09/12/2026 : 23 -> 8 ms, d'un coup dans une image).
 function grapheEglise() {
-  const n = Math.floor(ctx.sampleRate * 5.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  const sr = ctx.sampleRate, n = Math.floor(sr * 5.6), ir = ctx.createBuffer(2, n, sr), i0 = Math.ceil(0.025 * sr);
+  const k1 = Math.exp(-1.27 / sr), k2 = Math.exp(-80 / sr), k3 = Math.exp(-0.8 / sr);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, a = t < 0.025 ? 0 : Math.exp(-t * 1.27) * (1 - Math.exp(-(t - 0.025) * 80)); lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * Math.exp(-t * 0.8)); d[i] = lp * a * 0.9; }
+    let lp = 0, e3 = 1;
+    for (let i = 0; i < i0; i++) { lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * e3); e3 *= k3; } // (les 25 premières ms : rien, le filtre tourne déjà)
+    let e1 = Math.exp(-i0 / sr * 1.27), e2 = Math.exp(-(i0 / sr - 0.025) * 80);
+    for (let i = i0; i < n; i++) { lp += (Math.random() * 2 - 1 - lp) * (0.2 + 0.6 * e3); d[i] = lp * e1 * (1 - e2) * 0.9; e1 *= k1; e2 *= k2; e3 *= k3; }
   }
   const conv = ctx.createConvolver(); conv.buffer = ir;
   const retour = gain(NEF.retour), envoi = gain(0), og = gain(0), od = gain(NEF.direct), lp = filtre('lowpass', 7000), oe = gain(NEF.envoi), lr = filtre('lowpass', 12000);
