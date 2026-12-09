@@ -3752,7 +3752,15 @@ if (scenario === 'prospects') {
         for (let k = 0; k < max; k++) {
           CL.step(1); t++;
           TP.calme();
-          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) {
+            chocs++;
+            if (!ou) {
+              // (ce qu'on a touché : une boîte du décor tout près, une voiture, un car, un chariot)
+              const P = CL.tr.pos, bx = CL.col.boites.filter(b => b.x1 > P.x - 4 && b.x0 < P.x + 4 && b.z1 > P.z - 4 && b.z0 < P.z + 4).map(b => `boîte ${b.x0.toFixed(1)}..${b.x1.toFixed(1)}, ${b.z0.toFixed(1)}..${b.z1.toFixed(1)}`);
+              const au = CL.autos.filter(o => Math.hypot(o.x - P.x, o.z - P.z) < 6).map(o => `${o.velo ? 'vélo' : o.poussable ? 'poussable' : o.sens ? 'voiture' : o.genre || 'autre'} à ${Math.hypot(o.x - P.x, o.z - P.z).toFixed(1)} m`);
+              ou = ` (en ${P.x.toFixed(1)}, ${P.z.toFixed(1)}, cap ${CL.tr.h.toFixed(2)}, ${CL.tr.v.toFixed(1)} m/s, à ${k} images ; près : ${[...bx, ...au].join(', ') || 'rien'})`;
+            }
+          }
           const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
           if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
           if (d < 7 && arret > 40) break;
@@ -3763,7 +3771,8 @@ if (scenario === 'prospects') {
         let pourquoi = '';
         if (Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z) >= 7) {
           const P = CL.tr.pos, pl = CL.pilote, pres = CL.autos.filter(o => Math.hypot(o.x - P.x, o.z - P.z) < 25).map(o => `${o.velo ? 'vélo' : o.poussable ? 'poussable' : o.sens ? 'voiture' : o.genre || 'autre'} à ${Math.hypot(o.x - P.x, o.z - P.z).toFixed(1)} m (${(o.v || 0).toFixed(1)} m/s)`);
-          pourquoi = ` ; pas arrivé : ${CL.tr.v.toFixed(2)} m/s, cap ${CL.tr.h.toFixed(2)}, cède ${pl.cede}, attente ${pl.attente.toFixed(1)} s, demi-tour ${pl.demi ? 'oui' : 'non'}, autour : ${pres.join(', ') || 'rien'}`;
+          const q = R.projeter(P);
+          pourquoi = ` ; pas arrivé : en ${P.x.toFixed(1)}, ${P.z.toFixed(1)}, à ${q ? Math.hypot(q.x - P.x, q.z - P.z).toFixed(1) : '?'} m du réseau, itinéraire ${pts.length} points (fin ${pts[pts.length - 1].map(u => u.toFixed(0)).join(', ')}), point suivi ${pl.i}, ${CL.tr.v.toFixed(2)} m/s, cap ${CL.tr.h.toFixed(2)}, cède ${pl.cede}, attente ${pl.attente.toFixed(1)} s, demi-tour ${pl.demi ? 'oui' : 'non'}, autour : ${pres.join(', ') || 'rien'}`;
         }
         C.id = null; CL.step(20);
         delete M.route; delete M.cible;

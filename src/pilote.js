@@ -216,13 +216,18 @@ export class Pilote {
             if (Math.abs(dz) > 2.2) continue;
             const a0 = v.x - 1.1, a1 = v.x + 1.1 + Math.abs(v.v) * 1.5 * (v.sens > 0 ? 1 : 0), b0 = v.x - 1.1 - Math.abs(v.v) * 1.5 * (v.sens < 0 ? 1 : 0), b1 = v.x + 1.1;
             const x0 = Math.min(a0, b0), x1 = Math.max(a1, b1), ex = px < x0 ? x0 - px : px > x1 ? px - x1 : 0;
-            if (Math.hypot(ex, dz) < 1.6) return roule(v) || v.velo ? 2 : 1; // (un cycliste aussi : il passe ; tenir, 6 s au plus)
+            // (un cycliste aussi : il passe ; tenir, 6 s au plus. Arrêté, il nous attend : passé les 6 s, il ne nous retient
+            // plus, on manœuvre au pas ; devant chez Clémence, deux cyclistes arrêtés devant et derrière le van, chacun
+            // attendait l'autre, sans fin : lissage du 09/12/2026)
+            if (Math.hypot(ex, dz) < 1.6) { if (v.velo && D.tenu >= 6 && Math.abs(v.v || 0) < 0.3) continue; return roule(v) || v.velo ? 2 : 1; }
           }
         }
         return 0;
       };
       // (une voiture, le car, gêne devant, et derrière aussi ça bloque : on ne bouge plus, le temps qu'ils passent, 6 s au
-      // plus ; à petits coups d'avant en arrière, la voiture ne nous voyait jamais immobile et ne nous doublait pas)
+      // plus ; à petits coups d'avant en arrière, la voiture ne nous voyait jamais immobile et ne nous doublait pas. Les 6 s
+      // valent pour tout le demi-tour : remises à zéro à chaque temps, bloqué des deux côtés, il attendait 6 s, changeait de
+      // temps, attendait encore, sans jamais bouger)
       const tenir = b => { D.tenu += 1 / 60; D.tp = 0; D.x = pos.x; D.z = pos.z; D.t = Math.min(D.t, 5); this.cede = true; this.actif = true; return cmd(tr.v > 0.1 ? -1 : tr.v < -0.1 ? 1 : 0, b); };
       if (D.tenu === undefined) { D.tenu = 0; D.px = pos.x; D.pz = pos.z; }
       // (coincé : seulement une fois le temps de repartir dans l'autre sens, 2 s ; avant, à peine arrêté, il changeait déjà
@@ -237,7 +242,7 @@ export class Pilote {
       else if (D.phase === 0) {
         const p = D.t > 0.25 ? place(1) : 0;
         if (p === 2 && place(-1) && D.tenu < 6) return tenir(D.sg);
-        if (D.t > 0.25 && (tourne > 1.05 || p || bloque || D.t > 7)) { D.phase = 1; D.t = 0; D.tp = 0; D.h0 = h; D.tenu = 0; D.px = pos.x; D.pz = pos.z; }
+        if (D.t > 0.25 && (tourne > 1.05 || p || bloque || D.t > 7)) { D.phase = 1; D.t = 0; D.tp = 0; D.h0 = h; D.px = pos.x; D.pz = pos.z; }
         else { this.actif = true; return cmd(borne((2.2 - tr.v) * 0.9, -1, 1), D.sg); }
       }
       if (this.demi && D.phase === 1) {
@@ -245,7 +250,7 @@ export class Pilote {
         if (p === 2 && place(1) && D.tenu < 6) return tenir(-D.sg);
         if (D.t > 0.25 && (p || (D.t > 1 && tourne > 1.4) || bloque || D.t > 6)) {
           const recule = Math.hypot(pos.x - D.px, pos.z - D.pz) > 0.5;
-          D.phase = 0; D.t = 0; D.tp = 0; D.tenu = 0; D.px = pos.x; D.pz = pos.z;
+          D.phase = 0; D.t = 0; D.tp = 0; D.px = pos.x; D.pz = pos.z;
           D.h0 = recule || D.hAv === undefined ? h : D.hAv; D.hAv = D.h0;
         }
         else { this.actif = true; return cmd(tr.v > 0.2 ? -1 : tr.v < -1.8 ? 0 : -0.8, -D.sg); } // (au pas : en arrière, à 3 m/s, il montait sur le trottoir du labo)
