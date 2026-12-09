@@ -22,3 +22,5 @@ Les bouteilles de 75 cl, nue (tirée-bouchée) ou habillée (`geoBouteille`), le
 Le tour design (28/11/2026) : cinq silhouettes de voitures aux cotes réelles, aucune reconnaissable (citadine, berline, break, fourgonnette, SUV ; la couleur choisit la silhouette), de vrais pneus et des jantes (alu, tôle, à voile), des plaques fictives (`immat`, aussi sur le porteur et la remorque), le tracteur vigneron étroit (roues arrière de 1,16 m, voie de 1,32 m ; marchepieds et poste aux mêmes hauteurs pour les gestes), le van aux jantes en tôle, le chariot élévateur, un peu de terre sur l'enjambeur.
 
 Une voiture fabriquée en jeu coûte environ deux fois plus qu'avant (1 à 2 ms).
+
+(09/12/2026) Les lettres du van (`MAT_LETTRES_VAN`) : `alphaToCoverage: RENDU.aa` (modeles.js) : leur bord lissé par le MSAA au lieu de scintiller en roulant.

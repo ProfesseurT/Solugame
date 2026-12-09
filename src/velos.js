@@ -431,7 +431,24 @@ function poserOs(os, D, braq, roue, mani, selle, beq = 0) {
 }
 
 // Un vélo qui roule : un maillage à peau (les géométries de chaque os, chacune liée à son os d'un poids de 1)
-const OMBRE_VELO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); // (le programme d'ombre des personnages : déjà compilé)
+// Son ombre a son propre programme : three.js recopie dans la matière d'ombre la texture de la matière du maillage (les
+// personnages : leur atlas ; MAT n'en a pas). Le premier vélo qui roulait à portée de l'ombre le compilait en pleine image
+// (8 ms sur ordinateur, 47 sous la charge ; 09/12/2026) : il est compilé d'avance (precompilerOmbre, main.js). (side : celui
+// que three.js lui donne à chaque passe d'ombre, MAT étant vu de face.)
+const OMBRE_VELO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide });
+// Compile le programme d'ombre des vélos qui roulent, tel que la passe d'ombre le demandera : les lumières de la scène (la
+// clé du programme compte les ombres et leur sorte), sans la brume (la passe d'ombre n'a pas de scène), la carte d'ombre
+// comme cible (l'espace de couleur de la sortie, sans tonalité). À refaire quand la sorte d'ombre change (main.js : une
+// fois par sorte, la carte faite).
+export function precompilerOmbre(renderer, scene, camera, carte) {
+  const g = new THREE.BufferGeometry(), s = new THREE.Scene(), avant = renderer.getRenderTarget(), brume = scene.fog;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  s.add(new THREE.SkinnedMesh(g, OMBRE_VELO));
+  scene.fog = null; renderer.setRenderTarget(carte);
+  renderer.compile(s, camera, scene);
+  renderer.setRenderTarget(avant); scene.fog = brume;
+  g.dispose();
+}
 function veloRoulant(genre, couleur, o) {
   const { geos, D } = construire(genre, couleur, o);
   const parts = [];

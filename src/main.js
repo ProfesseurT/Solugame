@@ -2,7 +2,7 @@
 import * as relief from './relief.js';
 import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
-import { UNI, compacter, indexer, MAT, B } from './modeles.js';
+import { UNI, compacter, indexer, MAT, B, RENDU } from './modeles.js';
 import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
@@ -50,7 +50,7 @@ import { Chariots } from './chariots.js';
 import { Tunnel } from './tunnel.js';
 import { modeleCar, porteDehors } from './autocar.js';
 import { Restaurateurs } from './restaurateurs.js';
-import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES } from './velos.js';
+import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES, precompilerOmbre } from './velos.js';
 import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
@@ -74,15 +74,21 @@ const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { r
 const canvas = $('vue');
 let renderer;
 try {
-  // Anticrénelage (MSAA 4x). Sur ordinateur, sauf sur un écran haute densité : l'image y est déjà calculée à la densité de
-  // l'écran (des pixels deux fois plus fins), le MSAA quadruplerait le travail de la carte graphique pour un gain invisible.
-  // Sur téléphone, oui, sauf sur un appareil modeste : l'image y est calculée moins fine que l'écran (1,25 à 1,6 fois les
-  // pixels CSS sur un écran à 3), ses marches se voyaient (fils, piquets, bords des toits sur le ciel) ; leurs cartes
-  // graphiques à tuiles résolvent le MSAA dans la tuile, sans mémoire de plus (mesuré sous Chrome, M1, 390 x 844 : environ
-  // 0,8 ms de carte graphique de plus par image aux paliers moyen et faible, un cinquième ; si c'est trop, la résolution
-  // adaptative baisse le ratio, qualite.js). ?aa=1 ou ?aa=0 l'impose (essais : mesurer ce qu'il coûte).
+  // Anticrénelage (MSAA 4x). Sur ordinateur, toujours, aussi sur un écran haute densité (09/12/2026 ; Teddy : « je vois par
+  // exemple des sintillements quand on conduit ») : ce qui scintillait encore en roulant, ce sont les arêtes (branches,
+  // vignes, touffes, bords des toits, petits objets lointains), que la densité seule n'efface pas ; l'image y part d'un
+  // rapport de 1,5 au lieu de 2 (qualite.js : depart), que la résolution adaptative monte s'il reste de la marge. Mesuré
+  // (banc crenelage, M1, 1280 x 800 à double densité, palier haut, cinq vues derrière le van) : le scintillement vu à
+  // l'échelle du pixel CSS 0,83 -> 0,59 (les pixels qui scintillent de plus de 10 niveaux 1,16 % -> 0,22 %), la carte
+  // graphique 13,3 -> 10,6 ms par image, l'image finie 18,6 -> 17,0 ms. Sur téléphone, oui, sauf sur un appareil
+  // modeste : l'image y est calculée moins fine que l'écran (1,25 à 1,6 fois les pixels CSS sur un écran à 3), ses marches
+  // se voyaient (fils, piquets, bords des toits sur le ciel) ; leurs cartes graphiques à tuiles résolvent le MSAA dans la
+  // tuile, sans mémoire de plus (mesuré sous Chrome, M1, 390 x 844 : environ 0,8 ms de carte graphique de plus par image aux
+  // paliers moyen et faible, un cinquième ; si c'est trop, la résolution adaptative baisse le ratio, qualite.js). ?aa=1 ou
+  // ?aa=0 l'impose (essais : mesurer ce qu'il coûte).
   const aa = new URLSearchParams(location.search).get('aa');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : (window.devicePixelRatio || 1) < 1.5, stencil: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : true, stencil: false, powerPreference: 'high-performance' });
+  RENDU.aa = renderer.getContext().getContextAttributes().antialias; // (les lettres découpées, modeles.js)
 } catch (e) {
   $('erreur').hidden = false;
   throw e;
@@ -2654,7 +2660,12 @@ function boucle(maintenant) {
   if (!peuplePrevu) { peuplePrevu = true; setTimeout(peupler, 30); }
   // les premières images compilent les shaders ; ensuite la sonde mesure le vrai coût d'une image (qualite.js)
   paliers.rendreImage(rendre, tDebut);
+  // le programme d'ombre des vélos qui roulent (velos.js), compilé d'avance : une fois la carte d'ombre faite, et de nouveau
+  // si sa sorte change (palier)
+  const sm = renderer.shadowMap;
+  if (sm.enabled && ombreVelo !== sm.type && monde.soleil.shadow.map) { ombreVelo = sm.type; precompilerOmbre(renderer, scene, camera, monde.soleil.shadow.map); }
 }
+let ombreVelo = -1;
 
 function redimensionner() {
   const el = $('jeu');
@@ -3040,6 +3051,8 @@ window.CL = {
   get pret() { return paliers.pret; },
   get ratio() { return paliers.ratio; },
   palier(nom) { paliers.forcer(nom); }, // impose un palier (essais)
+  changerRatio(r) { paliers.changerRatio(r); }, // impose le rapport de pixels (essais : banc crenelage ; après palier, que rien ne le change)
+  get paliers() { return paliers; },
   get etat() { return etat; },
   get joueur() { return joueur; },
   jouer() { $('jouer').click(); },

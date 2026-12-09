@@ -81,6 +81,16 @@
 //   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
 //             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
 //             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
+//   crenelage l'anticrénelage et le rapport de pixels sur un écran haute densité (09/12/2026) : `DPR=2 AA=0|1 node
+//             scripts/essai.mjs crenelage 1280x800` ; derrière le van, pour chaque rapport (RATIOS=2,1.75,1.5,1.25,1 ;
+//             PALIER=haut), ce qui scintille vu à l'échelle du pixel CSS (l'image ramenée à 1280 x 800, ce que l'œil voit
+//             d'un écran à double densité) et le temps de carte graphique d'une image (requêtes de temps) ; TEMPS=1 :
+//             seulement les temps, sans et avec l'anticrénelage, tour à tour dans deux pages (le minimum de trois tours)
+//   lissage-rendu le rendu et la tenue dans la durée (09/12/2026) : un parcours du monde image par image (aucun programme
+//             compilé au premier dessin d'un objet, la plus longue image, le 99e centile), en temps réel la radio en flux et le
+//             téléphone (aucun gel), puis MINUTES (12) de jeu accéléré en tours : rien qui grossisse (programmes,
+//             géométries et textures sorties de la scène sans être libérées, objets, tas, document, sons, écouteurs),
+//             aucune position folle
 //   horstournee les commandes hors tournée (02/12/2026) : signée par un restaurateur, sa commande devient une livraison
 //             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
 //             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
@@ -216,7 +226,8 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const navigateur = await puppeteer.launch({
   executablePath: CHROME, headless: 'new', protocolTimeout: 600000, // (une mission entière se joue en un appel : sous la charge des bancs en parallèle, plus de 3 min)
   args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', `--window-size=${W},${H}`],
-  defaultViewport: { width: W, height: H, deviceScaleFactor: W < 600 ? 2 : 1, isMobile: W < 600, hasTouch: W < 600 },
+  // (DPR=2 : un écran haute densité sur ordinateur, comme le Mac de Teddy ; banc crenelage)
+  defaultViewport: { width: W, height: H, deviceScaleFactor: Number(process.env.DPR) || (W < 600 ? 2 : 1), isMobile: W < 600, hasTouch: W < 600 },
 });
 const page = await navigateur.newPage();
 // La typographie de l'affichage (outils.js, typographie : les espaces insécables U+00A0, le gluon U+2060 des numéros de
@@ -9145,6 +9156,400 @@ if (scenario === 'scintille') {
     if (nom === 'domaine' && r.w === 1280 && !AA) ok(r.moy < 2, `domaine, au palier haut sans anticrénelage : scintillement ${r.moy.toFixed(2)} (2,15 avant le 09/12/2026, 1,88 après ; moins de 2)`);
   }
   await capture('scintille');
+}
+
+if (scenario === 'crenelage' && process.env.TEMPS) {
+  // TEMPS=1 : seulement le temps d'une image, sans et avec l'anticrénelage, mesurés tour à tour dans deux pages du même
+  // navigateur (l'anticrénelage se choisit à la création du contexte) : la machine est partagée, chaque mesure prend le
+  // minimum de trois tours entrelacés (rendu et attente de la carte graphique ; carte graphique seule, requêtes de temps)
+  const RATIOS = (process.env.RATIOS || '2,1.75,1.5,1.25,1').split(',').map(Number), PALIER = process.env.PALIER || 'haut';
+  const VUES = process.env.VUES ? process.env.VUES.split(',') : null;
+  const adr = aa => 'file://' + (process.env.HTML || join(root, 'index.html')) + '?aa=' + aa;
+  const p2 = await navigateur.newPage();
+  p2.on('pageerror', e => erreurs.push('pageerror: ' + e.message));
+  await page.goto(adr(0), { waitUntil: 'load', timeout: 120000 }); await p2.goto(adr(1), { waitUntil: 'load', timeout: 120000 });
+  const pages = [page, p2];
+  for (const p of pages) {
+    await p.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+    await p.evaluate(() => { CL.jouer(); CL.step(30); });
+    ok(await p.evaluate(() => { CL.step(5); return CL.remonter('van'); }), 'au volant du van');
+    await p.evaluate(pa => { CL.palier(pa); CL.step(5); }, PALIER);
+    await p.evaluate(() => {
+      window.__temps = async r => {
+        CL.paliers.pret = false; CL.changerRatio(r);
+        const R = CL.renderer, gl = R.getContext(), px = new Uint8Array(4), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+        const rendre = () => { R.shadowMap.needsUpdate = true; R.render(CL.scene, CL.camera); };
+        for (let i = 0; i < 4; i++) rendre();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const t = [];
+        for (let i = 0; i < 20; i++) { const a = performance.now(); rendre(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); }
+        const qs = [];
+        if (ext) for (let i = 0; i < 20; i++) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); rendre(); gl.endQuery(ext.TIME_ELAPSED_EXT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); qs.push(q); }
+        for (let k = 0; k < 200 && qs.length && !gl.getQueryParameter(qs[qs.length - 1], gl.QUERY_RESULT_AVAILABLE); k++) await new Promise(r => setTimeout(r, 10));
+        const g = [];
+        for (const q of qs) { if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) g.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+        t.sort((a, b) => a - b); g.sort((a, b) => a - b);
+        return { t: t[0], tMed: t[t.length >> 1], g: g.length ? g[0] : null, gMed: g.length ? g[g.length >> 1] : null };
+      };
+    });
+  }
+  const moy = {};
+  for (const [nom, x, z, h, min] of [['domaine', -95, -30, Math.PI, 720], ['route', -30, 10.5, Math.PI / 2, 720], ['bourg', 62, 10.5, Math.PI / 2, 720], ['vignes', -130, 60, 0, 720], ['route-soir', -30, 10.5, Math.PI / 2, 1060]]) {
+    if (VUES && !VUES.includes(nom)) continue;
+    for (const p of pages) await p.evaluate((x, z, h, min) => { CL.jeu.minutes = min; CL.teleporter(x, z, h); CL.step(120); CL.paliers.pret = false; }, x, z, h, min);
+    const res = {};
+    for (let tour = 0; tour < 3; tour++) for (const r of RATIOS) for (let k = 0; k < 2; k++) {
+      const m = await pages[k].evaluate(r => window.__temps(r), r), e = res[r + ':' + k];
+      res[r + ':' + k] = e ? { t: Math.min(e.t, m.t), g: Math.min(e.g ?? 1e9, m.g ?? 1e9), gMed: Math.min(e.gMed ?? 1e9, m.gMed ?? 1e9) } : m;
+    }
+    for (const r of RATIOS) {
+      const a = res[r + ':0'], b = res[r + ':1'];
+      for (const [k, e] of [[0, a], [1, b]]) { const c = (moy[r + ':' + k] = moy[r + ':' + k] || { t: 0, g: 0, gMed: 0, n: 0 }); c.t += e.t; c.g += e.g; c.gMed += e.gMed; c.n++; }
+      console.log(`  ${nom.padEnd(10)} rapport ${r.toFixed(2)} : image finie ${a.t.toFixed(2)} -> ${b.t.toFixed(2)} ms avec l'anticrénelage ; carte graphique ${a.g.toFixed(2)} -> ${b.g.toFixed(2)} ms (médianes ${a.gMed.toFixed(2)} -> ${b.gMed.toFixed(2)})`);
+    }
+  }
+  for (const r of RATIOS) {
+    const a = moy[r + ':0'], b = moy[r + ':1'];
+    if (!a) continue;
+    console.log(`  moyenne   rapport ${r.toFixed(2)} : image finie ${(a.t / a.n).toFixed(2)} -> ${(b.t / b.n).toFixed(2)} ms ; carte graphique ${(a.g / a.n).toFixed(2)} -> ${(b.g / b.n).toFixed(2)} ms (médianes ${(a.gMed / a.n).toFixed(2)} -> ${(b.gMed / b.n).toFixed(2)})`);
+  }
+}
+
+if (scenario === 'crenelage' && !process.env.TEMPS) {
+  // L'anticrénelage et le rapport de pixels sur un écran haute densité (le Mac de Teddy, 09/12/2026 : « je vois par exemple
+  // des sintillements quand on conduit »). Ce qui scintille encore vient des arêtes (branches, ramures, vignes, touffes), que
+  // seul l'anticrénelage efface ; or il était coupé sur un écran d'ordinateur haute densité. Pour comparer des rapports de
+  // pixels différents, chaque image est ramenée à l'échelle du pixel CSS (la moyenne sur la surface de chaque pixel CSS : ce
+  // que l'œil voit d'un écran à double densité, dont il ne distingue pas les pixels) et comparée à la vérité : la même vue
+  // au même rapport, chaque pixel du tampon moyenné sur 4 x 4 positions (avec l'anticrénelage de la page en plus ; les
+  // matières filtrées de même : seul compte ce qui est échantillonné trop grossièrement), ramenée de même. La caméra glisse
+  // de 4 x 4 quarts de pixel CSS (setViewOffset) ; ce qui scintille, c'est l'écart à la vérité qui change d'une position à
+  // l'autre (son écart type, en niveaux de luminance sur 255). Le temps d'une image : jusqu'à l'image finie (rendu et attente de la carte graphique, carte d'ombre
+  // comprise ; le minimum de 15 : la machine est partagée) et celui de la carte graphique seule (requêtes de temps
+  // EXT_disjoint_timer_query_webgl2, une image à la fois ; la médiane et le minimum de 15). DPR=2 AA=0 puis DPR=2 AA=1 :
+  // les deux tableaux à comparer (l'anticrénelage se choisit à la création du contexte). VUES=domaine,route : seulement
+  // celles-là.
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  ok(await ev(() => { CL.step(5); return CL.remonter('van'); }), 'au volant du van');
+  const RATIOS = (process.env.RATIOS || '2,1.75,1.5,1.25,1').split(',').map(Number), PALIER = process.env.PALIER || 'haut';
+  const VUES = process.env.VUES ? process.env.VUES.split(',') : null;
+  await ev(p => { CL.palier(p); CL.step(5); }, PALIER);
+  const AA = await ev(() => CL.renderer.getContext().getContextAttributes().antialias);
+  console.log(`  palier ${PALIER}, densité ${await ev(() => devicePixelRatio)}, anticrénelage ${AA ? 'oui (' + await ev(() => CL.renderer.getContext().getParameter(CL.renderer.getContext().SAMPLES)) + ' échantillons)' : 'non'}`);
+  // (dans la page : les outils de mesure, gardés sur window entre deux appels)
+  await ev(() => {
+    const M = window.__cren = {};
+    M.prep = () => {
+      const R = CL.renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      const cw = Math.round(W / R.getPixelRatio()), ch = Math.round(H / R.getPixelRatio());
+      const poids = (n, s) => { const L = []; for (let i = 0; i < n; i++) { const a = i * s, b = (i + 1) * s, l = []; for (let k = Math.floor(a); k < Math.ceil(b); k++) { const w = Math.min(b, k + 1) - Math.max(a, k); if (w > 1e-6) l.push(k, w / s); } L.push(l); } return L; };
+      return { R, gl, W, H, cw, ch, PX: poids(cw, W / cw), PY: poids(ch, H / ch), buf: new Uint8Array(W * H * 4), acc: new Float32Array(W * H), ligne: new Float32Array(cw * H) };
+    };
+    M.rendre = c => { c.R.shadowMap.needsUpdate = true; c.R.render(CL.scene, CL.camera); };
+    // une image (décalée de dx, dy pixels CSS), sa luminance ajoutée à acc
+    M.lire = (c, dx, dy, k) => {
+      CL.camera.setViewOffset(c.cw, c.ch, dx, dy, c.cw, c.ch); M.rendre(c);
+      c.gl.readPixels(0, 0, c.W, c.H, c.gl.RGBA, c.gl.UNSIGNED_BYTE, c.buf);
+      const b = c.buf, a = c.acc, n = c.W * c.H;
+      for (let i = 0, j = 0; i < n; i++, j += 4) a[i] += k * (0.2126 * b[j] + 0.7152 * b[j + 1] + 0.0722 * b[j + 2]);
+    };
+    // acc ramené à l'échelle du pixel CSS (moyenne sur la surface, séparable)
+    M.css = c => {
+      const { W, H, cw, ch, PX, PY, acc, ligne } = c;
+      for (let y = 0; y < H; y++) for (let x = 0; x < cw; x++) { const l = PX[x]; let s = 0; for (let k = 0; k < l.length; k += 2) s += l[k + 1] * acc[y * W + l[k]]; ligne[y * cw + x] = s; }
+      const o = new Float32Array(cw * ch);
+      for (let y = 0; y < ch; y++) { const l = PY[y]; for (let x = 0; x < cw; x++) { let s = 0; for (let k = 0; k < l.length; k += 2) s += l[k + 1] * ligne[l[k] * cw + x]; o[y * cw + x] = s; } }
+      return o;
+    };
+    // la vérité, au rapport du moment : pour chaque position, 4 x 4 sous-positions dans le pixel du tampon
+    M.verite = c => {
+      const r = c.R.getPixelRatio(), V = [];
+      for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+        c.acc.fill(0);
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) M.lire(c, a / 4 + ((i + 0.5) / 4 - 0.5) / r, b / 4 + ((j + 0.5) / 4 - 0.5) / r, 1 / 16);
+        V.push(M.css(c));
+      }
+      return V;
+    };
+    // un rapport : le scintillement (l'écart à la vérité, son écart type d'une position à l'autre), l'écart moyen, les temps
+    M.mesurer = async r => {
+      CL.paliers.pret = false; CL.changerRatio(r);
+      const c = M.prep(), { gl, cw, ch } = c, px = new Uint8Array(4), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      for (let i = 0; i < 4; i++) M.rendre(c);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let tMin = 1e9;
+      for (let i = 0; i < 15; i++) { const t = performance.now(); M.rendre(c); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); tMin = Math.min(tMin, performance.now() - t); }
+      const qs = [];
+      if (ext) for (let i = 0; i < 15; i++) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); M.rendre(c); gl.endQuery(ext.TIME_ELAPSED_EXT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); qs.push(q); }
+      const J = [];
+      for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { c.acc.fill(0); M.lire(c, a / 4, b / 4, 1); J.push(M.css(c)); }
+      M.V = M.verite(c);
+      CL.camera.clearViewOffset();
+      let fl = 0, n10 = 0, n = 0;
+      const carte = new Float32Array(cw * ch);
+      for (let y = 2; y < ch - 2; y++) for (let x = 2; x < cw - 2; x++) {
+        const p = y * cw + x; let s1 = 0, s2 = 0;
+        for (let k = 0; k < 16; k++) { const e = J[k][p] - M.V[k][p]; s1 += e; s2 += e * e; }
+        const f = Math.sqrt(Math.max(s2 / 16 - (s1 / 16) * (s1 / 16), 0));
+        carte[p] = f; fl += f; n++; if (f > 10) n10++;
+      }
+      for (let k = 0; k < 200 && qs.length && !gl.getQueryParameter(qs[qs.length - 1], gl.QUERY_RESULT_AVAILABLE); k++) await new Promise(r => setTimeout(r, 10));
+      const disjoint = ext ? gl.getParameter(ext.GPU_DISJOINT_EXT) : true, gpu = [];
+      for (const q of qs) { if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+      gpu.sort((a, b) => a - b);
+      M.carte = { carte, cw, ch, fond: J[0] };
+      CL.paliers.pret = true;
+      return { W: c.W, H: c.H, fl: fl / n, n10: n10 / n * 100, gpu: gpu.length && !disjoint ? gpu[gpu.length >> 1] : null, gpuMin: gpu.length ? gpu[0] : null, tMin };
+    };
+    // la carte de ce qui scintille (rouge), sur l'image en gris
+    M.png = () => {
+      const { carte, cw, ch, fond } = M.carte, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const c2 = cv.getContext('2d'), im = c2.createImageData(cw, ch);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const s = (ch - 1 - y) * cw + x, d = (y * cw + x) * 4, g = fond[s] * 0.35, t = Math.min(1, carte[s] / 12);
+        im.data[d] = g + (255 - g) * t; im.data[d + 1] = g * (1 - t); im.data[d + 2] = g * (1 - t); im.data[d + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0); return cv.toDataURL('image/png');
+    };
+  });
+  const { writeFile } = await import('node:fs/promises');
+  const tab = {};
+  for (const [nom, x, z, h, min] of [['domaine', -95, -30, Math.PI, 720], ['route', -30, 10.5, Math.PI / 2, 720], ['bourg', 62, 10.5, Math.PI / 2, 720], ['vignes', -130, 60, 0, 720], ['route-soir', -30, 10.5, Math.PI / 2, 1060]]) {
+    if (VUES && !VUES.includes(nom)) continue;
+    await ev((x, z, h, min) => { CL.jeu.minutes = min; CL.teleporter(x, z, h); CL.step(120); CL.paliers.pret = false; }, x, z, h, min);
+    for (const r of RATIOS) {
+      const m = await ev(r => window.__cren.mesurer(r), r);
+      (tab[nom] = tab[nom] || []).push({ r, ...m });
+      const fic = `crenelage-${nom}-${AA ? 'aa' : 'sans'}-${r}.png`;
+      await writeFile(join(sortie, fic), Buffer.from((await ev(() => window.__cren.png())).split(',')[1], 'base64'));
+      console.log(`  ${nom.padEnd(10)} rapport ${r.toFixed(2)} (${m.W} x ${m.H}) : scintillement ${m.fl.toFixed(3)} (${m.n10.toFixed(2)} % à plus de 10) ; carte graphique ${m.gpu == null ? '?' : m.gpu.toFixed(2)} ms (au mieux ${m.gpuMin == null ? '?' : m.gpuMin.toFixed(2)}), image finie au mieux ${m.tMin.toFixed(2)} ms ; carte : essais/${dossier}/${fic}`);
+    }
+    await ev(() => { CL.paliers.pret = true; });
+  }
+  for (const r of RATIOS) {
+    const L = Object.values(tab).map(t => t.find(e => e.r === r));
+    const moy = k => L.reduce((a, e) => a + (e[k] || 0), 0) / L.length;
+    console.log(`  moyenne   rapport ${r.toFixed(2)}, anticrénelage ${AA ? 'oui' : 'non'} : scintillement ${moy('fl').toFixed(3)} (${moy('n10').toFixed(2)} % à plus de 10), carte graphique ${moy('gpu').toFixed(2)} ms (au mieux ${moy('gpuMin').toFixed(2)}), image finie ${moy('tMin').toFixed(2)} ms`);
+  }
+  await ev(() => { CL.changerRatio(CL.paliers.ratioMaxEff); CL.paliers.pret = true; });
+}
+
+if (scenario === 'lissage-rendu') {
+  // Le rendu et la tenue du jeu dans la durée (09/12/2026, lisseur du rendu). Le palier choisi par la sonde est figé (la
+  // résolution adaptative ne recompile rien pendant le banc). 1. Un parcours du monde, image par image (le jeu, le rendu,
+  // l'attente de la carte graphique) : aucun programme compilé en cours de jeu (au premier dessin d'un objet : une image
+  // gelée), la plus longue image et le 99e centile. 2. En temps réel, la radio qui charge un morceau en flux et le
+  // téléphone : l'intervalle le plus long entre deux images. 3. MINUTES (12 par défaut) de jeu accéléré en tours (le van, le
+  // frein à main, le mode sport, une poubelle renversée, une voiture garée prise et laissée, le téléphone, le bureau et son
+  // portable, Solumatic, l'église, le bourg, une nuit sur deux) : la mémoire (géométries, textures, programmes, objets de la
+  // scène, tas JavaScript après ramasse-miettes, nœuds du document, sons qui jouent, écouteurs) ne grossit pas d'un tour à
+  // l'autre ; aucune position folle (NaN, à plus de 10 km). Les erreurs et avertissements de la console (WebGL compris) font
+  // tomber le banc, comme partout.
+  const MINUTES = Number(process.env.MINUTES || 12);
+  const cdp = await page.target().createCDPSession();
+  // l'accueil tourne : la sonde choisit le palier (un changement recompile tout, en tâche de fond), ses premières images, la
+  // carte d'ombre, comme en vrai
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret && CL.paliers.sonde.finie && CL.paliers.pret, { timeout: 240000, polling: 100 });
+  await new Promise(r => setTimeout(r, 1000));
+  // les sons qui jouent (démarrés, pas encore finis) et les écouteurs posés sur ce qui reste (fenêtre, document, canevas,
+  // éléments audio), comptés dès maintenant
+  await ev(() => {
+    const A = window.__sons = { actifs: 0, crees: 0 }, P = AudioScheduledSourceNode.prototype, st = P.start;
+    P.start = function (...a) { A.crees++; A.actifs++; this.addEventListener('ended', () => A.actifs--, { once: true }); return st.apply(this, a); };
+    const E = window.__ecoute = { n: 0, par: {} }, T = EventTarget.prototype, add = T.addEventListener, rem = T.removeEventListener;
+    const garde = c => c === window || c === document || c === document.body || c instanceof HTMLCanvasElement || c instanceof HTMLMediaElement;
+    T.addEventListener = function (t, f, o) { if (garde(this) && !(o && o.once)) { E.n++; E.par[t] = (E.par[t] || 0) + 1; } return add.call(this, t, f, o); };
+    T.removeEventListener = function (t, f, o) { if (garde(this)) { E.n--; E.par[t] = (E.par[t] || 0) - 1; } return rem.call(this, t, f, o); };
+    // le palier de la sonde, figé (plus de résolution adaptative ni de recompilation pendant le banc)
+    const Q = CL.paliers; Q.sonde.finie = true; Q.forcee = Q.q;
+    // chaque image : le jeu, le rendu, l'attente de la carte graphique ; les programmes compilés au premier dessin
+    const R = CL.renderer, gl = R.getContext(), px = new Uint8Array(4), S = window.__LR = { etape: '', tard: [], images: [] };
+    const orig = R.renderBufferDirect;
+    R.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      const n0 = R.info.programs.length, t = performance.now();
+      orig.call(this, camera, scene, geometry, material, object, group);
+      if (R.info.programs.length > n0) {
+        const ch = []; for (let o = object; o && ch.length < 4; o = o.parent) ch.push(o.name || o.type);
+        const m = material, d = [m.type, m.name, camera.isOrthographicCamera && 'son ombre', object.isSkinnedMesh && 'à peau', object.isInstancedMesh && 'instances' + (object.instanceColor ? ' colorées' : ''), m.map && 'texture', m.transparent && 'transparente', m.side && 'face ' + m.side, m.flatShading && 'facettes', m.vertexColors && 'couleurs', m.color && '#' + m.color.getHexString()].filter(Boolean);
+        S.tard.push(`${S.etape} : ${ch.join(' < ')} (${d.join(', ')}) ${(performance.now() - t).toFixed(1)} ms`);
+      }
+    };
+    S.image = (garder = true) => {
+      const t = performance.now(); CL.step(1); const t1 = performance.now(); R.render(CL.scene, CL.camera); const t2 = performance.now();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t3 = performance.now();
+      if (garder) S.images.push({ e: S.etape, jeu: t1 - t, rendu: t2 - t1, gpu: t3 - t2, cpu: t2 - t, tot: t3 - t });
+    };
+    S.n = (etape, n) => { S.etape = etape; for (let i = 0; i < n; i++) S.image(); };
+  });
+  const palier = await ev(() => `${CL.paliers.q.nom}, rapport ${CL.paliers.ratio}, anticrénelage ${CL.renderer.getContext().getContextAttributes().antialias ? 'oui' : 'non'} ; sonde : ${CL.mesures.sonde || '-'}`);
+  console.log('palier : ' + palier);
+  const n0 = await ev(() => CL.renderer.info.programs.length);
+  // 1. le parcours
+  const E = async (etape, f, n = 40) => { try { await ev((etape, f, n) => { (0, eval)('(' + f + ')')(); window.__LR.n(etape, n); }, etape, f.toString(), n); } catch (e) { ok(false, `${etape} : ${String(e.message).split('\n')[0]}`); } };
+  await E('jouer', () => { CL.jouer(); }, 60);
+  await E('domaine', () => { CL.jeu.minutes = 600; CL.teleporter(-95, -30, Math.PI); });
+  await E('route', () => { CL.teleporter(-30, 10.5, Math.PI / 2); });
+  await E('bourg', () => { CL.teleporter(62, 10.5, Math.PI / 2); });
+  await E('place', () => { CL.teleporter(95, -30, Math.PI); });
+  await E('église, dehors', () => { const L = CL.jeu.lieux.eglise; CL.teleporter(L.dehors.x - 8, L.dehors.z, -Math.PI / 2); });
+  await E('vignes', () => { CL.teleporter(-130, 60, 0); });
+  await E('Grands Champs', () => { CL.teleporter(-55, 150, 0); });
+  await E('château', () => { const C = CL.relief.CHATEAU; CL.teleporter(C.x - 3, C.z - 23, 0.3); });
+  await E('Solumatic, dehors', () => { CL.teleporter(208.5, -38, Math.PI); });
+  await E('tonnellerie', () => { CL.teleporter(222.5, -30.5, 0.9); });
+  await E('Grand Panier', () => { const g = CL.jeu.lieux.restaurateurs.grandpanier.arret; CL.teleporter(g.x, g.z, Math.PI); });
+  await E('chai, dedans', () => { CL.teleporter(-70, -52, Math.PI / 2); }, 60);
+  await E('bureau', () => { const BU = CL.jeu.lieux.bureau; CL.teleporter(-81.4, -59.4, Math.PI); CL.step(5); CL.jeu.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); });
+  await E('portable', () => { CL.jeu.pc.ouvrir(); }, 20);
+  await E('Vitisoft', () => { const b = document.querySelector('[data-a="lancer:vitisoft"]'); if (b) b.click(); }, 20);
+  await E('portable fermé', () => { CL.jeu.pc.fermer(); }, 10);
+  await E('sortir du bureau', () => { const BU = CL.jeu.lieux.bureau; CL.jeu.joueur.placer(BU.dedans ? BU.dedans.x : -71.6, BU.dedans ? BU.dedans.z : -60.2, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); });
+  await E('Solumatic, dedans', () => { const LS = CL.monde.lieux.solumatic; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(20); CL.agir(); CL.finirGeste(); }, 60);
+  await E('sortir de Solumatic', () => { const LS = CL.monde.lieux.solumatic; CL.teleporter(LS.dedans.x - 0.3, LS.dedans.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); });
+  await E('église, dedans', () => { const L = CL.jeu.lieux.eglise; CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 650; CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); }, 60);
+  await E('sortir de l\'église', () => { const L = CL.jeu.lieux.eglise; CL.teleporter(L.dedans.x, L.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); });
+  await E('téléphone', () => { CL.tel.ouvrir(); }, 20);
+  await E('téléphone fermé', () => { CL.tel.fermer(); }, 10);
+  await E('le van', () => { CL.remonter('van'); });
+  await E('le van sur la route', () => { CL.tr.placer(-60, 10.5, Math.PI / 2); CL.ctrl.ky = -1; }, 150);
+  await E('frein à main', () => { CL.ctrl.kx = 1; CL.ctrl.fm = true; }, 60);
+  await E('mode sport', () => { CL.ctrl.kx = 0; CL.ctrl.fm = false; CL.tr.placer(-60, 10.5, Math.PI / 2); CL.ctrl.sport = true; CL.ctrl.ky = -1; }, 120);
+  await E('pied levé', () => { CL.ctrl.ky = 0; }, 60);
+  await E('une poubelle', () => { CL.ctrl.sport = false; const it = CL.mobilier.liste.find(i => i.etat === 'debout' && /poubelle|boite|corbeille/.test(i.genre)); if (it) { CL.teleporter(it.x - 12, it.z, Math.PI / 2); CL.ctrl.ky = -1; } }, 150);
+  await E('arrêt', () => { CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.ctrl.fm = false; }, 30);
+  await E('la nuit au bourg', () => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 22 * 60; CL.tr.placer(62, 10.5, Math.PI / 2); CL.ctrl.ky = -1; }, 90);
+  await E('la nuit, arrêté', () => { CL.ctrl.ky = 0; }, 30);
+  const P1 = await ev(() => {
+    const S = window.__LR, im = S.images, tri = k => im.map(i => i[k]).sort((a, b) => a - b), q = (v, f) => v[Math.min(v.length - 1, Math.floor(v.length * f))];
+    const tot = tri('tot'), cpu = tri('cpu'), pire = im.slice().sort((a, b) => b.tot - a.tot).slice(0, 6), pireC = im.slice().sort((a, b) => b.cpu - a.cpu).slice(0, 6);
+    const f = i => `${i.e} ${i.tot.toFixed(0)} ms (jeu ${i.jeu.toFixed(0)}, rendu ${i.rendu.toFixed(0)}, carte graphique ${i.gpu.toFixed(0)})`;
+    return { n: im.length, med: q(tot, 0.5), p99: q(tot, 0.99), max: tot[tot.length - 1], cpuMed: q(cpu, 0.5), cpuP99: q(cpu, 0.99), cpuMax: cpu[cpu.length - 1], pire: pire.map(f), pireC: pireC.map(f), tard: S.tard, programmes: CL.renderer.info.programs.length };
+  });
+  console.log(`  ${P1.n} images : la médiane ${P1.med.toFixed(1)} ms, le 99e centile ${P1.p99.toFixed(1)}, la plus longue ${P1.max.toFixed(1)} ; au processeur (jeu et rendu) ${P1.cpuMed.toFixed(1)}, ${P1.cpuP99.toFixed(1)}, ${P1.cpuMax.toFixed(1)}`);
+  console.log('  les plus longues : ' + P1.pire.join(' ; '));
+  console.log('  au processeur : ' + P1.pireC.join(' ; '));
+  ok(!P1.tard.length && P1.programmes === n0, `parcours : aucun programme compilé au premier dessin d'un objet (${n0} -> ${P1.programmes}${P1.tard.length ? ' : ' + P1.tard.join(' ; ') : ''})`);
+  // (sous la charge des bancs en parallèle, le processeur va deux à quatre fois moins vite : le seuil est large, il attrape
+  // ce qui gèle l'image, pas une image un peu lente)
+  ok(P1.cpuMax < 150, `parcours : aucune image ne gèle au processeur (la plus longue ${P1.cpuMax.toFixed(0)} ms, au plus 150)`);
+  ok(await ev(() => CL.ctrl.ky === 0 && CL.jeu.auVolant), 'parcours fini au volant du van, arrêté');
+
+  // 2. en temps réel : la radio qui charge un morceau en flux, le téléphone (l'intervalle entre deux images)
+  {
+    const { BASE } = musiqueLocale || await serveurMusique();
+    await ev(B => { CL.son.musique.base(B); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + 11 * 60; CL.tr.placer(-30, 10.5, Math.PI / 2); CL.step(2); }, BASE);
+    await ev(() => {
+      const I = window.__int = { v: [], marche: true }; let der = 0;
+      const f = t => { if (der) I.v.push(t - der); der = t; if (I.marche) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    });
+    const attendre = ms => new Promise(r => setTimeout(r, ms));
+    await attendre(1500);
+    for (let k = 0; k < 3; k++) { await ev(() => CL.jeu.basculerRadio()); await attendre(1500); }
+    await ev(() => CL.tel.ouvrir()); await attendre(1000); await ev(() => CL.tel.fermer()); await attendre(1000);
+    const I = await ev(() => { window.__int.marche = false; const v = window.__int.v.slice().sort((a, b) => a - b); return { n: v.length, med: v[v.length >> 1], p99: v[Math.floor(v.length * 0.99)], max: v[v.length - 1], radio: CL.son.musique.radio.etat }; });
+    console.log(`  en temps réel (${I.n} images) : intervalle médian ${I.med.toFixed(1)} ms, 99e centile ${I.p99.toFixed(1)}, le plus long ${I.max.toFixed(1)} (la radio : ${I.radio})`);
+    ok(I.max < 250, `en temps réel, en changeant de station et au téléphone, aucun gel (le plus long intervalle ${I.max.toFixed(0)} ms, au plus 250)`);
+  }
+
+  // 3. la tenue dans la durée
+  const etat = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const tas = (await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576;
+    return ev(tas => {
+      const M = CL.memoire(), I = CL.renderer.info.memory;
+      // les orphelines : envoyées à la carte graphique (three.js écoute leur dispose) et plus dans la scène, jamais libérées ;
+      // une fuite les fait grossir d'un tour à l'autre (le décor dessiné pour la première fois, les gens créés en
+      // approchant, ce qu'on renverse sont dans la scène : ils ne comptent pas)
+      const envoye = x => !!(x && x._listeners && x._listeners.dispose && x._listeners.dispose.length);
+      const geos = new Set(), texs = new Set(), tex = v => { if (v && v.isTexture) texs.add(v); };
+      CL.scene.traverse(o => {
+        if (o.geometry) geos.add(o.geometry);
+        for (const m of [].concat(o.material || [], o.customDepthMaterial || [])) { for (const k in m) tex(m[k]); if (m.uniforms) for (const k in m.uniforms) tex(m.uniforms[k].value); }
+      });
+      let gS = 0, tS = 0; for (const g of geos) if (envoye(g)) gS++; for (const t of texs) if (envoye(t)) tS++;
+      return { geo: I.geometries, tex: I.textures, geoOrph: I.geometries - gS, texOrph: I.textures - tS, prog: CL.renderer.info.programs.length, objets: M.objets, sommets: M.sommets, tas: +tas.toFixed(1), dom: document.getElementsByTagName('*').length, sons: window.__sons.actifs, ecoute: window.__ecoute.n };
+    }, tas);
+  };
+  const tourDe = async c => ev(c => {
+    const S = window.__LR, J = CL.jeu, ctrl = CL.ctrl, im = (n, k = 4) => { for (let i = 0; i < n; i++) { if (i % k === 0) S.image(false); else CL.step(1); } };
+    // (ce que chaque étape du tour a laissé : géométries et textures de plus)
+    const M = CL.renderer.info.memory, ph = []; let g0 = M.geometries, t0 = M.textures;
+    const note = nom => { if (M.geometries !== g0 || M.textures !== t0) ph.push(`${nom} ${M.geometries - g0 >= 0 ? '+' : ''}${M.geometries - g0}/${M.textures - t0}`); g0 = M.geometries; t0 = M.textures; };
+    const descendre = () => { ctrl.kx = 0; ctrl.ky = 0; ctrl.fm = false; ctrl.sport = false; im(90); if (J.auVolant) { CL.agir(); CL.finirGeste(); } CL.step(5); };
+    S.etape = 'tour ' + c;
+    // le van : la route, le frein à main, le mode sport, une poubelle ou une boîte aux lettres
+    if (!CL.remonter('van')) throw new Error('le van : pas remonté');
+    CL.tr.placer(-60, 10.5, Math.PI / 2); ctrl.ky = -1; im(240);
+    ctrl.kx = c % 2 ? 1 : -1; ctrl.fm = true; im(60); ctrl.kx = 0; ctrl.fm = false;
+    CL.tr.placer(-60, 10.5, Math.PI / 2); ctrl.sport = true; ctrl.ky = -1; im(180); ctrl.sport = false; ctrl.ky = 0; im(60);
+    const it = CL.mobilier.liste.find(i => i.etat === 'debout' && /poubelle|boite|corbeille/.test(i.genre));
+    if (it) { CL.teleporter(it.x - 12, it.z, Math.PI / 2); ctrl.ky = -1; im(150); }
+    descendre(); note('le van');
+    // une voiture garée, prise, conduite, laissée là (loin, elle redevient garée) ; au tour suivant, la même, là où on l'a
+    // laissée (les modèles des voitures sont gardés : une autre à chaque tour en ferait de nouveaux)
+    const G = CL.GAREES, W = window.__laissee, g = W ? G.slice().sort((a, b) => Math.hypot(a.x - W.x, a.z - W.z) - Math.hypot(b.x - W.x, b.z - W.z))[0] : G[0];
+    for (const [dx, dz] of [[2.6, 0], [-2.6, 0], [0, 3.4], [0, -3.4]]) { CL.teleporter(g.x + dx, g.z + dz, 0); CL.step(3); const v = CL.voitureProche; if (v && v.src) { CL.prendreVoiture(v); CL.finirGeste(); CL.step(5); break; } }
+    if (J.auVolant) { ctrl.ky = -1; im(120); window.__laissee = { x: CL.tr.pos.x, z: CL.tr.pos.z }; descendre(); }
+    note('la voiture');
+    // le téléphone ; le bureau du chai et son portable
+    CL.teleporter(-95, -30, Math.PI); im(40); CL.tel.ouvrir(); im(30); CL.tel.fermer(); im(20);
+    const BU = J.lieux.bureau; CL.teleporter(-81.4, -59.4, Math.PI); CL.step(5); J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste();
+    J.pc.ouvrir(); im(20); const b = document.querySelector('[data-a="lancer:vitisoft"]'); if (b) b.click(); im(20); J.pc.fermer(); im(10);
+    for (let k = 0; k < 3 && J.dedans; k++) { J.joueur.placer(BU.dedans ? BU.dedans.x : -71.6, BU.dedans ? BU.dedans.z : -60.2, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); }
+    if (J.dedans) throw new Error('pas sorti du bureau');
+    note('le bureau');
+    // Solumatic, l'église (de jour)
+    const LS = CL.monde.lieux.solumatic; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(20); CL.agir(); CL.finirGeste(); im(120);
+    CL.teleporter(LS.dedans.x - 0.3, LS.dedans.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste();
+    note('Solumatic');
+    const LE = J.lieux.eglise; CL.teleporter(LE.dehors.x - 0.3, LE.dehors.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); im(120);
+    CL.teleporter(LE.dedans.x, LE.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000);
+    note('l\'église');
+    // le bourg qui vit : la place, la départementale, le quartier
+    CL.teleporter(95, -30, Math.PI); im(600); CL.teleporter(62, 10.5, Math.PI / 2); im(600); CL.teleporter(150, 60, 0); im(400);
+    note('le bourg');
+    // une nuit sur deux : rentrer dormir (le jour suivant) ; sinon l'heure avance
+    if (c % 2) CL.dormir(); else { J.minutes += 120; im(200); }
+    note(c % 2 ? 'la nuit' : 'deux heures');
+    return { minutes: J.minutes, auVolant: J.auVolant, dedans: J.dedans || '', ph };
+  }, c);
+  const nTours = Math.max(4, Math.round(MINUTES * 3600 / 4300)); // (un tour : environ 4 300 images de jeu, 1,2 minute)
+  const etats = [];
+  const t0 = Date.now();
+  for (let c = 0; c < nTours; c++) {
+    try { const r = await tourDe(c); if (r.dedans) ok(false, `tour ${c} : resté dedans (${r.dedans})`); if (r.ph.length) console.log(`  tour ${c + 1} : ${r.ph.join(', ')}`); } catch (e) { ok(false, `tour ${c} interrompu : ${String(e.message).split('\n')[0]}`); break; }
+    // (après le premier tour, au milieu, à la fin : on compare le milieu et la fin, une fois le monde dessiné et ce qui se
+    // garde en réserve fait)
+    if (c === 0 || c === Math.floor(nTours / 2) || c === nTours - 1) { const s = await etat(); s.c = c; etats.push(s); console.log(`  après le tour ${c + 1} : ${JSON.stringify(s)}`); }
+  }
+  console.log(`  ${nTours} tours, environ ${(nTours * 4300 / 3600).toFixed(0)} minutes de jeu, en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  const tard = await ev(() => window.__LR.tard.filter(t => t.startsWith('tour')));
+  if (tard.length) console.log('  compilés en cours de jeu : ' + tard.join(' ; '));
+  if (etats.length >= 3) {
+    const [, a, z] = etats;
+    ok(z.prog === a.prog && z.prog === n0, `dans la durée, aucun programme de plus (${n0}, ${a.prog} -> ${z.prog})`);
+    ok(z.geoOrph - a.geoOrph <= 6, `aucune géométrie sortie de la scène sans être libérée (${a.geoOrph} -> ${z.geoOrph} ; en tout ${a.geo} -> ${z.geo}, le monde dessiné une première fois)`);
+    ok(z.texOrph - a.texOrph <= 2, `aucune texture sortie de la scène sans être libérée (${a.texOrph} -> ${z.texOrph} ; en tout ${a.tex} -> ${z.tex})`);
+    ok(z.objets - a.objets <= 120, `les objets de la scène ne grossissent pas (${a.objets} -> ${z.objets})`);
+    ok(z.tas - a.tas <= 12, `le tas JavaScript, après ramasse-miettes, ne grossit pas (${a.tas} -> ${z.tas} Mo)`);
+    ok(z.dom - a.dom <= 60, `les nœuds du document ne grossissent pas (${a.dom} -> ${z.dom})`);
+    ok(z.sons <= Math.max(60, a.sons + 20), `les sons qui jouent ne s'accumulent pas (${a.sons} -> ${z.sons})`);
+    ok(z.ecoute - a.ecoute <= 4, `les écouteurs de la fenêtre, du document, du canevas et des éléments audio ne s'accumulent pas (${a.ecoute} -> ${z.ecoute})`);
+  }
+  // aucune position folle : la scène, les véhicules, les passants, les voitures
+  const fous = await ev(() => {
+    const f = [], fini = v => Number.isFinite(v) && Math.abs(v) < 1e4;
+    CL.scene.traverse(o => { const p = o.position; if (!fini(p.x) || !fini(p.y) || !fini(p.z) || !o.matrixWorld.elements.every(Number.isFinite)) f.push((o.name || o.type) + ' ' + [p.x, p.y, p.z].map(v => +v.toFixed(1)).join(',')); });
+    for (const v of CL.jeu.vehicules) for (const k of ['x', 'y', 'z']) if (!fini(v.p.pos[k])) f.push('véhicule ' + v.genre);
+    for (const p of CL.passants()) if (!fini(p.pos.x) || !fini(p.pos.z)) f.push('passant');
+    for (const v of CL.voitures()) if (!fini(v.x) || !fini(v.z)) f.push('voiture');
+    return [...new Set(f)].slice(0, 12);
+  });
+  ok(!fous.length, `aucune position folle (NaN, à plus de 10 km) dans la scène, les véhicules, les passants, les voitures${fous.length ? ' : ' + fous.join(' ; ') : ''}`);
+  await ev(() => CL.photo(-80, 6, -20, -99, 1, -55)); await ev(() => CL.step(2)); await capture('lissage-rendu-fin');
+  await ev(() => CL.photo());
 }
 
 if (scenario === 'engins') {

@@ -92,6 +92,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'lissage-coeur', '390x844', 'lissage-coeur']).then(r => ({ ...r, nom: 'lissage du cœur du monde (rien qu\'on traverse, rien qui flotte)' })),
   lancer(['scripts/essai.mjs', 'lissage-gens', '1280x800', 'lissage-gens']).then(r => ({ ...r, nom: 'lissage des gens et des véhicules (les conducteurs, les montées, personne dans un mur)' })),
   lancer(['scripts/essai.mjs', 'lissage-jeu', '390x844', 'lissage-jeu']).then(r => ({ ...r, nom: 'lissage du jeu et de ses écrans (la typographie, rien qui déborde, les étiquettes)' })),
+  lancer(['scripts/essai.mjs', 'lissage-rendu', '1280x800', 'lissage-rendu'], { MINUTES: '8' }).then(r => ({ ...r, nom: 'lissage du rendu (aucun programme compilé tard, aucun gel, la mémoire stable sur 8 minutes de jeu)' })),
 ]);
 for (const r of parcours) {
   if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);

@@ -144,7 +144,10 @@ export class Ecole {
     this.cloche.add(new THREE.Mesh(fusion([C(0.08, 0.2, 0.3, 10, '#b08d3a', 0, -0.2, 0), C(0.21, 0.21, 0.04, 10, '#9a7a30', 0, -0.36, 0), B(0.05, 0.1, 0.05, '#2b2b30', 0, -0.02, 0), S(0.035, '#5a4a2a', 0, -0.4, 0)]), MAT));
     this.cloche.position.set(E.cloche.x, E.cloche.y, E.cloche.z);
     const gA = new THREE.BoxGeometry(0.035, 1, 0.025); gA.translate(0, 0.5, 0);
-    this.aiguilles = ajouter(new THREE.InstancedMesh(gA, new THREE.MeshLambertMaterial({ color: '#1d1d1d' }), 2));
+    // (à facettes et colorées par instance, comme les particules : leur programme, compilé au démarrage ; l'école, créée en
+    // approchant, en compilait un en pleine image, 28 ms ; une boîte n'a que des faces planes, rien ne change à l'image)
+    this.aiguilles = ajouter(new THREE.InstancedMesh(gA, new THREE.MeshLambertMaterial({ color: '#1d1d1d', flatShading: true }), 2));
+    for (let i = 0; i < 2; i++) this.aiguilles.setColorAt(i, new THREE.Color(1, 1, 1));
     // les balançoires : deux chaînes et le siège, sous la poutre du portique (le groupe tourne autour d'elle)
     this.balancoires = E.balancoires.map(b => {
       const g = new THREE.Group(), L = [];
@@ -174,7 +177,10 @@ export class Ecole {
     this.cordeM.position.set(Cd.a.x + 0.35, 0.74, Cd.a.z); this.cordeM.userData.lc = lc;
     this.ballon = ajouter(new THREE.Mesh(fusion([S(0.11, '#f4f1ea', 0, 0, 0, 1, 1, 1, 1), S(0.112, '#c0392b', 0, 0, 0, 1, 0.35, 1, 1)]), MAT));
     this.ballon.castShadow = true;
-    this.billes = ajouter(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.022, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), 6));
+    // (les billes : à facettes, comme les particules et les débris, colorées par instance : leur programme, compilé au
+    // démarrage ; lisses, l'école, créée en approchant, en compilait un en pleine image, 30 à 40 ms ; 09/12/2026 ; à 2 cm,
+    // les facettes ne se voient pas)
+    this.billes = ajouter(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.022, 1), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 6));
     const TB = ['#3fa9f5', '#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6', '#ecf0f1'], cc = new THREE.Color();
     for (let i = 0; i < 6; i++) this.billes.setColorAt(i, cc.set(TB[i]));
     this.bil = Array.from({ length: 6 }, (_, i) => ({ x: i < 3 ? E.billes.x + (i - 1) * 0.05 : 1e4, z: E.billes.z + (i < 3 ? 0.03 * (i % 2) : 0), vx: 0, vz: 0 }));
