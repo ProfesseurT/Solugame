@@ -164,7 +164,9 @@ function branchement(noeud, dest) {
   let branche = false, tm = 0;
   return on => {
     if (on) { clearTimeout(tm); tm = 0; if (!branche) { noeud.connect(dest); branche = true; } }
-    else if (branche && !tm) tm = setTimeout(() => { tm = 0; if (branche) { noeud.disconnect(); branche = false; } }, 1500);
+    // (débrancher de dest seulement : le bus du moteur part aussi vers l'écho du tunnel ; un disconnect() sans destination
+    // le coupait de tout, le moteur se taisait 1,5 s après la sortie du tunnel ; Teddy, 09/12/2026)
+    else if (branche && !tm) tm = setTimeout(() => { tm = 0; if (branche) { noeud.disconnect(dest); branche = false; } }, 1500);
   };
 }
 
