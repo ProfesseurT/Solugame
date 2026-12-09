@@ -780,9 +780,10 @@ function parvis(K) {
       for (let x = a + 0.32; x < b - 0.2; x += 0.13) D.push(B(0.02, 0.85, 0.02, FER, x, 0.55, z), S(0.03, FER, x, 0.98, z, 1, 1.6, 1, 0));
     }
   }
-  // le panneau des horaires : deux poteaux de chêne, un petit toit d'ardoise, la feuille sous verre (K.atlas)
+  // le panneau des horaires : deux poteaux de chêne, un petit toit d'ardoise, la feuille sous verre (K.atlas) ; au nord de
+  // l'if, à côté de lui (en ZC - 6,3, il était planté dans l'if, un poteau dans le cône ; lissage du 09/12/2026)
   {
-    const x = 113.9, z = ZC - 6.3;
+    const x = 113.9, z = ZC - 7.7;
     X.push(B(0.1, 2.1, 0.1, CH, x, 1.05, z - 0.5), B(0.1, 2.1, 0.1, CH, x, 1.05, z + 0.5), B(0.08, 1.2, 1.1, CH, x + 0.03, 1.45, z), B(0.5, 0.06, 1.3, ARD, x, 2.12, z));
     K.atlas.poser(180, 200, dessinHoraires, 0.9, 1.0, x - 0.02, 1.45, z, -Math.PI / 2);
   }
@@ -2189,7 +2190,15 @@ export function construireEglise(K) {
       { const [z0, z1] = z(VA0, VB1); L(XT0 - 0.45, z0, XT0 + 0.45, z1); L(XT1 - 0.45, z0, XT1 + 0.45, z1); }
       { const [z0, z1] = z(VB0, VB1); L(XT0 - 0.45, z0, XT1 + 0.45, z1); }
       for (const x of [XT0, XT1]) { const [z0, z1] = z(VB1, VB1 + 1.35); L(x - 0.48, z0, x + 0.48, z1); const [w0, w1] = z(VB1 - 0.98, VB1 - 0.02); L(x === XT0 ? x - 1.8 : x + 0.45, w0, x === XT0 ? x - 0.45 : x + 1.8, w1); }
+      /* (lissage du 09/12/2026 : ce qu'on traversait) le contrefort d'angle de la façade, son retour sur le mur du bas-côté ;
+         le socle des ressauts du portail, sur le palier ; l'if taillé ; la grille basse et ses piles, le long du parvis */
+      { const [z0, z1] = z(VA1, VA1 + 1.3); L(XF - 0.45, z0, XF + 0.5, z1); }
+      { const [z0, z1] = z(2.45, 3.4); L(115.8, z0, TXP, z1, false); }
+      col.boiteC(114.2, ZC + s * 5.6, 1.7, 1.7);
+      { const zg = ZC + s * (VA1 + 0.55); L(111.65, zg - 0.25, XF - 0.35, zg + 0.25, false); }
     }
+    // le panneau des horaires (parvis)
+    col.boiteC(113.9, ZC - 7.7, 0.2, 1.2);
     // le chevet et ses contreforts, les absidioles (des boîtes tournées), la sacristie
     PANS.forEach(P => { const c = fp(P.F, P.L / 2, 0, -0.45); O(c[0], c[2], P.L, 0.9, Math.atan2(-P.F.U[2], P.F.U[0])); });
     for (let k = 1; k <= 4; k++) { const a = (-90 + 36 * k) * Math.PI / 180; O(XCH + Math.cos(a) * (RA + 1.2), ZC + Math.sin(a) * (RA + 1.2), 0.9, 1.6, Math.atan2(-Math.cos(a), Math.sin(a)) + Math.PI / 2); }

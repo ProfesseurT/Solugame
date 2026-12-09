@@ -73,6 +73,11 @@
 //             le baby-foot, chaque pièce atteignable à pied, la nuit le bureau vide éteint (lampes, écrans, télés), la caméra
 //             devant une plante d'angle, ressortir ; captures de chaque pièce (de jour, le soir), de Romane qui fume
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
+//   lissage-coeur  le cœur du monde (le domaine, le bourg, les Grands Champs, les vignes ; 09/12/2026) : le décor coupé à
+//             0,5 et 1,2 m du sol, comparé aux boîtes de collisions (aucun mur, pile, if ou grille où l'on entre, les vélos
+//             garés et les voitures garées mis à part) ; aucune assise, plateau ou dalle qui flotte sans rien dessous ;
+//             rien ne traverse les deux ifs du parvis de l'église ; captures (les chaises de l'auberge, le parvis, le mur
+//             sud de l'école, le pressoir du chai)
 //   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
 //             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
 //             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
@@ -8678,6 +8683,146 @@ if (scenario === 'photo') {
   await capture('personnage');
   await ev(() => { CL.photo(); { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.2, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.teleporter(-30, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; });
   await capture('conduite');
+}
+
+if (scenario === 'lissage-coeur') {
+  // Le lissage du cœur du monde (Teddy, 09/12/2026 : « repérer tous les petits détails de structures, d'incohérences de jeux
+  // et de design ») : ce qu'il a trouvé ne doit pas revenir. Le domaine, le bourg, les Grands Champs, les vignes.
+  // 1. Le décor (ses maillages fusionnés, sans ce que le vent agite) coupé à 0,5 et 1,2 m au-dessus du sol, sur une grille de
+  //    10 cm, comparé aux boîtes de collisions : une cellule dessinée où le joueur (0,34 m) peut se tenir, ou à une cellule
+  //    près, c'est un mur où l'on entre ; les cellules voisines (à 30 cm près) font une tache ; une tache de 9 cellules ou plus
+  //    est un échec. Avant : le mur sud de l'école (291 cellules), les deux ifs et le panneau des horaires du parvis de
+  //    l'église (153, 134), sa grille basse (99, 72, 19), le contrefort d'angle de la façade (17, 17), le ressaut du portail
+  //    (9, 9), le tableau de commande du pressoir du chai (15). Mis à part : les vélos garés (velos.js : leur petite boîte,
+  //    exprès), les voitures garées (main.js : leur boîte de 3,9 x 1,75 m, un peu plus courte que la voiture), les piquets
+  //    de tête des rangs de vigne (6 cellules chacun, sous le seuil).
+  // 2. Les assises, plateaux et dalles (un morceau plat d'au moins 20 x 20 cm, d'au plus 15 cm d'épaisseur) entre 5 cm et
+  //    1 m au-dessus du sol, sans rien dessous qui les porte. Avant : les quatre chaises de la terrasse de l'Auberge du Moulin
+  //    (l'assise à 43 cm, sans pied).
+  // 3. Rien ne traverse les deux ifs taillés du parvis de l'église (avant : le panneau des horaires planté dans celui du nord).
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const R = await ev(() => {
+    const S = CL.relief.sol, col = CL.col;
+    const zone = (x, z) => x > -150 && x < -40 && z > -115 && z < -10 ? 'domaine' : x > 15 && x < 190 && z > -95 && z < 35 ? 'bourg' : x > -110 && x < 0 && z > 90 && z < 175 ? 'champs' : x > -150 && x < 20 && z > -10 && z < 90 ? 'vignes' : null;
+    const NOMS = new Set(['décor', 'détails', 'détails fins', 'chai', 'bureau du chai', 'enseignes']);
+    const maillages = [];
+    CL.scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && NOMS.has(o.name)) maillages.push(o); });
+    const velos = new Map();
+    for (const G of CL.gares || []) if (G.maillage && !G.pris) { let l = velos.get(G.maillage); if (!l) velos.set(G.maillage, l = []); l.push([G.i0, G.i0 + G.n]); }
+    const unVelo = (m, t) => { const l = velos.get(m); if (!l) return false; for (const [a, b] of l) if (t >= a && t < b) return true; return false; };
+    // 1. les murs où l'on entre
+    const X0 = -160, Z0 = -150, X1 = 200, Z1 = 175, PAS = 0.1, NX = Math.round((X1 - X0) / PAS), NZ = Math.round((Z1 - Z0) / PAS), HS = [0.5, 1.2];
+    const grille = new Uint8Array(NX * NZ), P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], ifs = [];
+    const IFS = [[114.2, -57.6], [114.2, -46.4]], rIf = y => 1.15 * (1 - (y - 0.35) / 3.6) - 0.1; // (EG.zc ± 5,6 ; le cône, un peu rentré)
+    for (const m of maillages) {
+      m.updateMatrixWorld();
+      const g = m.geometry, p = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : p.length / 3;
+      const v = g.attributes.aVent ? g.attributes.aVent.array : null, mat = g.attributes.aMat ? g.attributes.aMat.array : null, e = m.matrixWorld.elements;
+      for (let t = 0; t < n; t += 3) {
+        if (unVelo(m, t)) continue;
+        let vent = 0;
+        for (let k = 0; k < 3; k++) {
+          const i = I ? I[t + k] : t + k, x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+          P[k][0] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[k][1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[k][2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          if (v && v[i] > 0) vent = 1;
+        }
+        if (vent) continue;
+        const cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cy = (P[0][1] + P[1][1] + P[2][1]) / 3, cz = (P[0][2] + P[1][2] + P[2][2]) / 3;
+        if (!zone(cx, cz)) continue;
+        // (3. dans un if : tout ce qui n'est pas son feuillage, entre 0,6 et 3,5 m)
+        if (cy > 0.6 && cy < 3.5 && (!mat || mat[I ? I[t] : t] !== 8)) for (const [x, z] of IFS) if (Math.hypot(cx - x, cz - z) < rIf(cy)) ifs.push([m.name, +cx.toFixed(2), +cy.toFixed(2), +cz.toFixed(2)]);
+        const ax = P[1][0] - P[0][0], ay = P[1][1] - P[0][1], az = P[1][2] - P[0][2], bx = P[2][0] - P[0][0], by = P[2][1] - P[0][1], bz = P[2][2] - P[0][2];
+        const ny = az * bx - ax * bz, nl = Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx) || 1;
+        if (Math.abs(ny / nl) > 0.97) continue;
+        const ys = Math.min(P[0][1], P[1][1], P[2][1]), yh = Math.max(P[0][1], P[1][1], P[2][1]), s = S(cx, cz);
+        for (let hi = 0; hi < HS.length; hi++) {
+          const Y = s + HS[hi];
+          if (Y < ys || Y > yh) continue;
+          const pts = [];
+          for (let k = 0; k < 3; k++) { const A = P[k], B = P[(k + 1) % 3]; if ((A[1] - Y) * (B[1] - Y) < 0 || A[1] === Y) { const u = A[1] === B[1] ? 0 : (Y - A[1]) / (B[1] - A[1]); pts.push(A[0] + (B[0] - A[0]) * u, A[2] + (B[2] - A[2]) * u); } }
+          if (pts.length < 4) continue;
+          const L = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]), nn = Math.max(1, Math.ceil(L / (PAS * 0.5)));
+          for (let k = 0; k <= nn; k++) { const u = k / nn, ix = Math.floor((pts[0] + (pts[2] - pts[0]) * u - X0) / PAS), iz = Math.floor((pts[1] + (pts[3] - pts[1]) * u - Z0) / PAS); if (ix >= 0 && iz >= 0 && ix < NX && iz < NZ) grille[iz * NX + ix] |= 1 << hi; }
+        }
+      }
+    }
+    const libre = new Uint8Array(NX * NZ), Pt = { x: 0, z: 0 };
+    const estLibre = c => { if (!libre[c]) { const x = X0 + (c % NX + 0.5) * PAS, z = Z0 + (Math.floor(c / NX) + 0.5) * PAS; Pt.x = x; Pt.z = z; libre[c] = col.resoudre(Pt, 0.34, false, S(x, z)) || col.rangs(Pt, 0.34, false) ? 2 : 1; } return libre[c] === 1; };
+    const marque = new Uint8Array(NX * NZ);
+    let nDessine = 0;
+    for (let c = 0; c < grille.length; c++) {
+      if (!grille[c]) continue;
+      nDessine++;
+      const ix = c % NX, iz = Math.floor(c / NX);
+      let ok = false;
+      for (let dz = -1; dz <= 1 && !ok; dz++) for (let dx = -1; dx <= 1 && !ok; dx++) { const jx = ix + dx, jz = iz + dz; if (jx >= 0 && jz >= 0 && jx < NX && jz < NZ && estLibre(jz * NX + jx)) ok = true; }
+      if (ok) marque[c] = 1;
+    }
+    const amas = [], vu = new Uint8Array(NX * NZ);
+    let nPetits = 0;
+    for (let c = 0; c < marque.length; c++) {
+      if (!marque[c] || vu[c]) continue;
+      const pile = [c]; vu[c] = 1; const a = { n: 0, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
+      while (pile.length) {
+        const k = pile.pop(), ix = k % NX, iz = Math.floor(k / NX); a.n++;
+        a.x0 = Math.min(a.x0, ix); a.x1 = Math.max(a.x1, ix); a.z0 = Math.min(a.z0, iz); a.z1 = Math.max(a.z1, iz);
+        for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue; const j = jz * NX + jx; if (marque[j] && !vu[j]) { vu[j] = 1; pile.push(j); } }
+      }
+      if (a.n >= 9) amas.push([zone(X0 + (a.x0 + a.x1 + 1) / 2 * PAS, Z0 + (a.z0 + a.z1 + 1) / 2 * PAS), a.n, +(X0 + a.x0 * PAS).toFixed(1), +(Z0 + a.z0 * PAS).toFixed(1), +(X0 + (a.x1 + 1) * PAS).toFixed(1), +(Z0 + (a.z1 + 1) * PAS).toFixed(1)]);
+      else nPetits++;
+    }
+    amas.sort((a, b) => b[1] - a[1]);
+    // 2. ce qui flotte
+    const morceaux = [];
+    for (const m of maillages) {
+      const g = m.geometry, p = g.attributes.position.array, I = g.index.array, n = p.length / 3, v = g.attributes.aVent ? g.attributes.aVent.array : null;
+      const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+      const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+      const exclu = new Uint8Array(n);
+      for (let t = 0; t < I.length; t += 3) { if (unVelo(m, t)) exclu[I[t]] = exclu[I[t + 1]] = exclu[I[t + 2]] = 1; const a = f(I[t]), b = f(I[t + 1]), c = f(I[t + 2]); par[b] = a; par[f(c)] = a; }
+      const M = new Map();
+      for (let i = 0; i < n; i++) {
+        const r = f(i), x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+        let o = M.get(r);
+        if (!o) M.set(r, o = { x0: x, x1: x, y0: y, y1: y, z0: z, z1: z, vent: 0, velo: 0, nom: m.name });
+        if (v && v[i] > 0) o.vent = 1; if (exclu[i]) o.velo = 1;
+        if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x; if (z < o.z0) o.z0 = z; if (z > o.z1) o.z1 = z; if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
+      }
+      for (const o of M.values()) { o.cx = (o.x0 + o.x1) / 2; o.cz = (o.z0 + o.z1) / 2; if (!o.vent && !o.velo && zone(o.cx, o.cz)) morceaux.push(o); }
+    }
+    const G2 = new Map(), cle = (i, j) => i * 100000 + j;
+    for (const o of morceaux) for (let i = Math.floor(o.x0 / 2); i <= Math.floor(o.x1 / 2); i++) for (let j = Math.floor(o.z0 / 2); j <= Math.floor(o.z1 / 2); j++) { const k = cle(i, j); let l = G2.get(k); if (!l) G2.set(k, l = []); l.push(o); }
+    const porte = o => { // (quelque chose dessous, qui le touche : un pied, un montant, un voisin à 2 cm près)
+      for (let i = Math.floor(o.x0 / 2); i <= Math.floor(o.x1 / 2); i++) for (let j = Math.floor(o.z0 / 2); j <= Math.floor(o.z1 / 2); j++) for (const q of G2.get(cle(i, j)) || []) {
+        if (q === o || q.x1 < o.x0 - 0.02 || q.x0 > o.x1 + 0.02 || q.z1 < o.z0 - 0.02 || q.z0 > o.z1 + 0.02) continue;
+        if (q.y0 < o.y0 - 0.003 && q.y1 > o.y0 - 0.08) return true;
+      }
+      return false;
+    };
+    const flottent = [];
+    let plats = 0;
+    for (const o of morceaux) {
+      if (o.x1 - o.x0 < 0.2 || o.z1 - o.z0 < 0.2 || o.y1 - o.y0 > 0.15) continue;
+      plats++;
+      const h = o.y0 - Math.max(S(o.cx, o.cz), S(o.x0, o.z0), S(o.x1, o.z0), S(o.x0, o.z1), S(o.x1, o.z1));
+      if (h > 0.05 && h < 1.0 && !porte(o)) flottent.push([zone(o.cx, o.cz), o.nom, +o.cx.toFixed(2), +o.cz.toFixed(2), +(o.x1 - o.x0).toFixed(2), +(o.z1 - o.z0).toFixed(2), +h.toFixed(2)]);
+    }
+    return { maillages: maillages.length, velos: CL.gares.length, nDessine, nPetits, amas, morceaux: morceaux.length, plats, flottent, ifs: ifs.slice(0, 12), nIfs: ifs.length };
+  });
+  console.log(`  ${R.maillages} maillages du décor, ${R.velos} vélos garés mis à part ; ${R.nDessine} cellules de 10 cm dessinées à hauteur du corps ; ${R.nPetits} petites taches (moins de 9 cellules : piquets de tête des rangs, coins de quelques centimètres)`);
+  for (const a of R.amas) console.log(`  on entre dans le décor : ${a[0]}, ${a[1]} cellules, x de ${a[2]} à ${a[4]}, z de ${a[3]} à ${a[5]}`);
+  ok(R.amas.length === 0, `à hauteur du corps, aucun décor où l'on entre (une tache de 9 cellules de 10 cm ou plus) : ${R.amas.length}`);
+  for (const f of R.flottent) console.log(`  flotte : ${f.join(' ')}`);
+  ok(R.flottent.length === 0, `aucune assise, aucun plateau, aucune dalle qui flotte (${R.plats} morceaux plats sur ${R.morceaux}) : ${R.flottent.length}`);
+  for (const f of R.ifs) console.log(`  dans un if du parvis : ${f.join(' ')}`);
+  ok(R.nIfs === 0, `rien ne traverse les deux ifs du parvis de l'église : ${R.nIfs} triangles`);
+  // les captures : à midi, de près
+  await ev(() => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 12 * 60; CL.step(2); });
+  for (const [nom, v] of [['lissage-auberge', [-53, 1.45, 125.5, -50.6, 0.5, 128]], ['lissage-parvis', [110.5, 1.65, -59, 114, 1.45, -58.5]], ['lissage-ecole', [118, 1.7, -7.4, 130, 1.2, -8.2]], ['lissage-pressoir', [-66.2, 1.7, -44.2, -67.4, 1.0, -41.7]]]) {
+    await ev(v => { const S = CL.relief.sol; v[1] += S(v[0], v[2]); v[4] += S(v[3], v[5]); CL.photo(...v); CL.step(2); }, v);
+    await capture(nom);
+  }
+  await ev(() => CL.photo());
 }
 
 if (scenario === 'scintille') {

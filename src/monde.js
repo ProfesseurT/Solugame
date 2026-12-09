@@ -1556,7 +1556,8 @@ void main() {
     // ce qui arrête : cuves, chantiers, pressoir, égrappoir, pompe, établi, palettes
     for (const z of cuves) col.boiteC(-65.6, z, 1.9, 1.9).haut = true;
     for (const [x0, z0, x1, z1] of [[-75, -40.8, -66.1, -39.4], [-70.2, -43.4, -67.0, -42.0], [-74.4, -42.4, -72.8, -41.4], [-68.1, -46.45, -67.1, -45.75], [-75.6, -58.3, -74.8, -56.1], [-73.8, -58.7, -71.2, -57.7],
-      [-69.9, -59.2, -68.9, -58.6], [-75.6, -48.9, -75.05, -46.9], [-75.4, -44.55, -74.1, -43.45], [-75.6, -55.05, -75.35, -54.35]]) col.boite(x0, z0, x1, z1);
+      [-69.9, -59.2, -68.9, -58.6], [-75.6, -48.9, -75.05, -46.9], [-75.4, -44.55, -74.1, -43.45], [-75.6, -55.05, -75.35, -54.35],
+      [-66.95, -41.85, -66.45, -41.55], [-68.0, -59.2, -67.5, -58.75]]) col.boite(x0, z0, x1, z1); // (les deux derniers, lissage du 09/12/2026 : le tableau de commande du pressoir, l'enrouleur d'eau)
     col.boiteC(-73.1, -45.7, 0.72, 0.72);
     // la grande porte : deux vantaux de planches sur leurs gonds, qui s'ouvrent vers la cour (main.js les anime)
     const vantail = s => {
@@ -1685,7 +1686,12 @@ void main() {
     enseigne('AUBERGE DU MOULIN', facade(au, -1.96, 0.37), 3.05, 5.2, 0.54, '#5a6b2f', '#f1e2c4');
     for (const z of [126.5, 129.5]) {
       bati.push(C(0.42, 0.42, 0.04, 10, '#efe7d6', -50.6, 0.74, z), C(0.04, 0.04, 0.72, 5, '#2b2b30', -50.6, 0.36, z), C(0.2, 0.2, 0.02, 8, '#2b2b30', -50.6, 0.01, z));
-      for (const dz of [-0.7, 0.7]) bati.push(B(0.4, 0.04, 0.4, '#5b3a2a', -50.6, 0.45, z + dz), B(0.04, 0.45, 0.4, '#5b3a2a', -50.6 + (dz < 0 ? -0.2 : 0.2), 0.68, z + dz));
+      // (les chaises : quatre pieds, le dossier du côté opposé à la table ; avant, l'assise flottait et le dossier était sur
+      // le côté ; lissage du 09/12/2026)
+      for (const dz of [-0.7, 0.7]) {
+        bati.push(B(0.4, 0.04, 0.4, '#5b3a2a', -50.6, 0.45, z + dz), B(0.4, 0.45, 0.04, '#5b3a2a', -50.6, 0.68, z + dz + Math.sign(dz) * 0.18));
+        for (const ex of [-0.17, 0.17]) for (const ez of [-0.17, 0.17]) bati.push(B(0.03, 0.43, 0.03, '#5b3a2a', -50.6 + ex, 0.215, z + dz + ez));
+      }
       col.boiteC(-50.6, z, 1.0, 2.1);
     }
     // l'ardoise de l'auberge, devant la porte
@@ -3039,8 +3045,10 @@ void main() {
     proches.push(...D);
     // les collisions, une fois les herbes semées : l'enceinte entière (on n'y entre jamais), le bâtiment (il arrête aussi la
     // caméra), les barrières, le panneau d'affichage, les poteaux des panneaux
+    // (l'enceinte jusqu'au dos du mur sud et de son chaperon, en z = -8,15 : arrêtée en ECOLE.z1, elle laissait entrer de
+    // 25 cm dans le mur depuis les jardins ; lissage du 09/12/2026)
     plusTard.push(() => {
-      col.boite(ECOLE.x0, ECOLE.z0, ECOLE.x1, ECOLE.z1).haut = false;
+      col.boite(ECOLE.x0, ECOLE.z0, ECOLE.x1, -8.15).haut = false;
       col.boite(XP - 0.1, ZN, XB, ZS).haut = true;
       for (const z of BARRIERES) col.boite(112.25, z - 0.08, 114.3, z + 0.08);
       col.boiteC(113.9, -29.35, 0.2, 1.2);
