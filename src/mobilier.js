@@ -45,6 +45,19 @@
 // d'après son maillage) : les voitures de la départementale (vehicules.js), celles du château (village.js), le car
 // (autocar.js), la conduite assistée (pilote.js) ralentissent, s'arrêtent devant, le contournent s'il y a la place, ou
 // attendent ; jamais à travers.
+// Les boîtes aux lettres et les poubelles (Teddy, 09/12/2026 : « les boites aux lettres ne se detruisent pas : il faut et
+// poubelles aussi avec un effet de lettre ou detritus qui volent » ; qui les remet ? « Comme les poteaux ») : la boîte aux
+// lettres sur son poteau de bois au bord de la route du château, les poubelles à roulettes des maisons du bourg et de
+// Solumatic, les corbeilles de rue du quartier des Varennes et de l'entrée de Solumatic (GENRES : boite, poubelle,
+// corbeille ; pas les conteneurs de tri du supermarché ni ses bacs à quatre roues, ni la benne de l'imprimerie : trop lourds
+// pour basculer sous un choc, ils seraient poussés ; ni les boîtes fixées à un mur, à un pilier). Leur porte, leur couvercle
+// (it.abattant : un maillage à part, sur sa charnière) s'ouvre au choc et bute à son ouverture la plus grande ; lancée, une
+// poubelle s'envole en tournoyant autour de son milieu et retombe couchée (envol) ; une corbeille roule une fois par terre ;
+// la boîte aux lettres, plantée, casse au pied et se couche là. Ce qu'elles contiennent s'envole (jaillir : des lettres, des
+// enveloppes, des publicités ; des papiers, des canettes, une bouteille, des épluchures), le papier plane (particules.js,
+// Debris), le reste se répand quand elle touche le sol ; une part reste par terre jusqu'à l'équipe, qui ne remplace rien :
+// elle relève l'objet (une poubelle ramenée à sa place en la roulant) et ramasse ce qui en est tombé (redresser). Un vélo
+// lancé les renverse aussi. Gardées dans la sauvegarde avec ce qui est par terre.
 import * as THREE from 'three';
 import { MAT, B, C, T, fusion, indexer, compacter } from './modeles.js';
 import { sol } from './relief.js';
@@ -54,6 +67,7 @@ import { Passant } from './pieton.js';
 import { voiture } from './engins.js';
 import { lod } from './lod.js';
 import { TRAVAUX } from './textes.js';
+import { Debris, DEBRIS } from './particules.js'; // (ce qui vole d'une boîte aux lettres, d'une poubelle)
 
 /* ---------------------------------------------------------------- le registre (construction du monde) */
 export const MOBILIER = { liste: [], ao: null }; // (ao : le maillage des taches de contact, monde.js)
@@ -77,6 +91,7 @@ class Meuble {
     this.etat = 'debout'; this.g = null; this.chute = null; this.du = 0; this.h = 1; this.y0 = 0;
     this.large = 0.15; this.obs = null; // (sa demi-largeur, d'après son maillage ; ce que voient ceux qui roulent : COUCHES)
     this.iNuit = undefined; // (sa flaque dans les lumières de Solumatic : monde.js)
+    this.ab = null; this.gAb = null; // (sa porte, son couvercle : abattant ; son maillage, renversé)
   }
   // ses géométries du décor fusionné (Grille) ; rend la liste, à pousser telle quelle
   geos(...gs) { for (const g of gs) g.userData.plage = this.plage; return gs; }
@@ -86,6 +101,13 @@ class Meuble {
   // une boîte posée plus tard (le tableau [x0, z0, x1, z1] d'une liste) : lier(q, b) la relie quand elle est posée
   differee(q) { q.meuble = this; return q; }
   nuit(m, i0, n) { this.nuits.push({ m, i0, n }); }
+  // sa porte, son couvercle : ses géométries (rend la liste, à pousser telle quelle), sa charnière en (hx, hy, hz), d'axe
+  // horizontal (ax, az) : tourné d'un angle positif autour de lui, il s'ouvre ; max : son ouverture la plus grande (rad)
+  abattant(hx, hy, hz, ax, az, max, ...gs) {
+    this.ab = { plage: { morceaux: [], it: this }, x: hx, y: hy, z: hz, ax, az, max };
+    for (const g of gs) g.userData.plage = this.ab.plage;
+    return gs;
+  }
   tache(a0, a1) { this.taches.push({ a0, a1, alpha: null }); }
 }
 export function renversable(genre, x, z) { const it = new Meuble(genre, x, z); MOBILIER.liste.push(it); return it; }
@@ -105,8 +127,30 @@ const GENRES = {
   balise: { masse: 0.06, son: 'plastique', perte: 0.02, eclat: 0xf1ece2 },
   potelet: { masse: 0.22, son: 'tole', perte: 0.06, eclat: 0x3b3f46 },
   borne: { masse: 0.3, son: 'tole', perte: 0.08, eclat: 0x3b3f46, verre: true },
+  // (09/12/2026) la boîte aux lettres sur son poteau de bois (ancre : planté, il casse au pied, elle se couche là), la
+  // poubelle à roulettes et la corbeille de rue (voltige : lancées, elles s'envolent en tournoyant ; rouler : la corbeille
+  // roule une fois par terre) ; légères, un vélo lancé les renverse aussi (velo) ; l'équipe les relève et ramasse ce qui en
+  // est tombé, sans pièce neuve (redresser) ; contenu : ce qui en sort (CONTENUS) ; bouche : la hauteur de leur ouverture,
+  // rapportée à la leur ; eclats : la part d'éclats d'un poteau ; lateral : chassée de côté d'autant (1 : à 45 degrés)
+  boite: { masse: 0.2, son: 'boite', perte: 0.04, eclat: 0x4a3324, eclats: 0.4, contenu: 'lettres', bouche: 0.88, redresser: true, ancre: true, velo: true, lateral: 0.8 },
+  poubelle: { masse: 0.15, son: 'bac', perte: 0.035, eclat: 0x3d5a4a, eclats: 0.25, contenu: 'detritus', bouche: 0.96, redresser: true, voltige: true, velo: true, lateral: 1.1 },
+  corbeille: { masse: 0.12, son: 'corbeille', perte: 0.03, eclat: 0x2f5d3a, eclats: 0.25, contenu: 'corbeille', bouche: 0.95, redresser: true, voltige: true, rouler: true, velo: true, lateral: 1.1 },
 };
+// (les genres du 09/12/2026, rangés après les autres au registre : les numéros des poteaux d'une partie enregistrée avant
+// ne bougent pas)
+const NOUVEAUX = new Set(['boite', 'poubelle', 'corbeille']);
+// Ce qui sort d'une boîte aux lettres, d'une poubelle, d'une corbeille (particules.js : DEBRIS) : au choc, ce qui
+// s'envole (choc : [nom, poids au tirage]) ; quand elle touche le sol, ce qui se répand de sa bouche (sol) ; combien, d'un
+// choc léger à un choc fort (n, nSol) ; pubs : une ou deux publicités en tête (Teddy : des lettres, des enveloppes blanches,
+// kraft, « une ou deux publicités colorées ») ; noir : un sac noir noué, une fois sur deux, en tête de ce qui se répand
+const CONTENUS = {
+  lettres: { choc: [['lettre', 5], ['kraft', 3]], sol: [['lettre', 3], ['kraft', 2]], n: [5, 12], nSol: [1, 3], pubs: true },
+  detritus: { choc: [['papier', 4], ['froisse', 3], ['sac', 2], ['epluchure', 2.5], ['canette', 1.5], ['trognon', 0.5]], sol: [['canette', 3], ['bouteille', 1.2], ['froisse', 2], ['epluchure', 2], ['trognon', 1], ['papier', 1]], n: [6, 15], nSol: [3, 7], noir: true },
+  corbeille: { choc: [['papier', 3], ['froisse', 3], ['epluchure', 1], ['canette', 1.5]], sol: [['canette', 2], ['bouteille', 1], ['froisse', 2], ['papier', 1], ['trognon', 1]], n: [4, 10], nSol: [2, 4] },
+};
+const LOURDS = new Set(['canette', 'bouteille', 'noir', 'trognon']); // (ce qui se répand reste par terre jusqu'à l'équipe)
 const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car']); // (pas le vélo)
+const V_VELO = 4.2; // m/s : un vélo plus lancé que ça renverse une poubelle, une corbeille, une boîte aux lettres
 const CASE = 8;
 const REM = { Z0: -3.25, Z1: 2.95, W: 2.3 }; // (la remorque de palox attelée : remorque.js, REMORQUE)
 // les heures des services techniques : du lundi au vendredi, hors jours fériés (outils.js), de 7 h 30 à 18 h
@@ -126,6 +170,9 @@ const EPAULE = { d: [-0.21, 1.55, 0.3], g: [-0.08, 1.5, -0.2] };
 const TENIR = { d: [-0.12, 1.22, 0.4], g: [0.1, 1.05, 0.42] };
 
 const AXE = new THREE.Vector3(), V3 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), SONDE = new THREE.Vector3();
+const Q1 = new THREE.Quaternion(), AXE_Y = new THREE.Vector3(0, 1, 0), AXE_AB = new THREE.Vector3(), V4 = new THREE.Vector3(), RESTES = [];
+// la porte, le couvercle de it ouvert de a (rad) : son maillage tourné sur sa charnière
+function ouvrir(it, a) { if (it.gAb) it.gAb.quaternion.setFromAxisAngle(AXE_AB.set(it.ab.ax, 0, it.ab.az), a); }
 // le cap (dx, dz) et l'angle th depuis la verticale : le poteau penché vers (dx, dz) (son axe y local y pointe)
 function orienter(q, dx, dz, th) { AXE.set(dz, 0, -dx); return q.setFromAxisAngle(AXE, th); }
 
@@ -166,8 +213,9 @@ function dansBoite(b, x, z, e) {
 /* ---------------------------------------------------------------- les copies et les caches */
 // Les triangles de morceaux du décor fusionné (indices i0 à i0 + n de chaque maillage), recopiés dans une géométrie à part,
 // leur pied (px, py, pz) à l'origine ; mêmes attributs, déjà compactés (modeles.js : compacter), sans le vent. Une lampe y
-// devient une pièce peinte : par terre, elle ne s'allume plus (T.lampe).
-function copierDecor(morceaux, px, pz) {
+// devient une pièce peinte : par terre, elle ne s'allume plus (T.lampe). (py : le bas de son origine ; sinon, son point le
+// plus bas : la charnière d'une porte, d'un couvercle)
+function copierDecor(morceaux, px, pz, py) {
   let n = 0; for (const mo of morceaux) n += mo.n;
   const ref = morceaux[0].m.geometry.attributes, noms = Object.keys(ref).filter(k => k !== 'aVent');
   const vus = new Map(), src = [], index = new Uint32Array(n);
@@ -192,7 +240,7 @@ function copierDecor(morceaux, px, pz) {
       for (let j = 0; j < m; j++) out[u * s0 + j] = A[v * s + j];
       for (let j = m; j < s0; j++) out[u * s0 + j] = a0.normalized ? 255 : 1; // (une couleur sans alpha : opaque)
     }
-    if (nom === 'position') { for (let u = 0; u < nv; u++) y0 = Math.min(y0, out[u * 3 + 1]); for (let u = 0; u < nv; u++) { out[u * 3] -= px; out[u * 3 + 1] -= y0; out[u * 3 + 2] -= pz; } }
+    if (nom === 'position') { if (py !== undefined) y0 = py; else for (let u = 0; u < nv; u++) y0 = Math.min(y0, out[u * 3 + 1]); for (let u = 0; u < nv; u++) { out[u * 3] -= px; out[u * 3 + 1] -= y0; out[u * 3 + 2] -= pz; } }
     if (nom === 'aMat') for (let u = 0; u < nv; u++) if (out[u] === T.lampe) out[u] = T.lisse;
     g.setAttribute(nom, new THREE.BufferAttribute(out, s0, a0.normalized));
   }
@@ -244,6 +292,17 @@ export class Mobilier {
   // c : { scene, camera, col, hud, son, emettre, reseau (reseau.js), passantVit(p, dt, danger, ecraseur), secouer(k) }
   constructor(c) {
     this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
+    // (les boîtes aux lettres et les poubelles après les poteaux et les panneaux : NOUVEAUX)
+    { const L = this.liste, avant = L.filter(it => !NOUVEAUX.has(it.genre)), apres = L.filter(it => NOUVEAUX.has(it.genre)); L.length = 0; L.push(...avant, ...apres); L.forEach((it, k) => { it.k = k; }); }
+    // ce qui vole d'une boîte aux lettres, d'une poubelle (particules.js) ; une canette qui tombe et roule, une bouteille
+    // de plastique, entendues de près (pas deux à la fois)
+    this.debris = new Debris(c.scene, c.camera, c.col);
+    this.tBruit = 0;
+    this.debris.bruit = (nom, x, z, k) => {
+      const cam = this.c.camera.position, d = Math.hypot(cam.x - x, cam.z - z);
+      if (d > 30 || this.tBruit > 0) return;
+      this.tBruit = 0.12; this.c.son?.renverse?.(nom === 'canette' ? 'canette' : 'plastique', k * (1 - d / 30) * (nom === 'canette' ? 1 : 0.35));
+    };
     this.grille = new Map();
     for (const it of this.liste) this.ranger(it);
     // ce qui arrête un poteau qui tombe : le décor fusionné (ses maillages, monde.js : Grille ; pas les détails fins), les
@@ -308,13 +367,15 @@ export class Mobilier {
   }
   // Avant la physique du véhicule conduit (main.js : conduire) : ses cercles (vehicules.js : d.off, d.r), là où ils seront
   // dans un instant, contre les poteaux debout de leurs cases. Rend le nombre de poteaux renversés.
+  // (un vélo : seulement une poubelle, une corbeille, une boîte aux lettres, et lancé, à plus de V_VELO)
   heurter(tr, genre, dt) {
-    if (!MOTEUR.has(genre)) return 0;
+    const velo = genre === 'velo';
+    if (!velo && !MOTEUR.has(genre)) return 0;
     const fx = Math.sin(tr.h), fz = Math.cos(tr.h), vx = fx * tr.v + fz * tr.vT, vz = fz * tr.v - fx * tr.vT, s = Math.hypot(vx, vz);
-    if (s < 0.15) return 0;
+    if (s < (velo ? V_VELO : 0.15)) return 0;
     const OFF = tr.d.off, R = tr.d.r + 0.04, ax = vx * dt * 1.5, az = vz * dt * 1.5;
     let n = 0;
-    for (let i = 0; i < OFF.length; i++) n += this.cercle(tr.pos.x + fx * OFF[i] + ax, tr.pos.z + fz * OFF[i] + az, R, vx, vz, tr);
+    for (let i = 0; i < OFF.length; i++) n += this.cercle(tr.pos.x + fx * OFF[i] + ax, tr.pos.z + fz * OFF[i] + az, R, vx, vz, tr, velo);
     return n;
   }
   // la remorque attelée (remorque.js : elle bute contre le décor, même un poteau fin) : ses cercles le long de son plateau,
@@ -328,61 +389,80 @@ export class Mobilier {
     for (let z = REM.Z0 + R; z <= REM.Z1 - R + 0.6; z += R) n += this.cercle(att.pos.x + hx * z + vx * dt * 1.5, att.pos.z + hz * z + vz * dt * 1.5, R, vx, vz, tr);
     return n;
   }
-  cercle(cx, cz, R, vx, vz, tr) {
+  cercle(cx, cz, R, vx, vz, tr, velo = false) {
     let n = 0;
     for (let i = Math.floor((cx - R) / CASE); i <= Math.floor((cx + R) / CASE); i++) for (let j = Math.floor((cz - R) / CASE); j <= Math.floor((cz + R) / CASE); j++) {
       const l = this.grille.get(this.cle(i, j));
       if (!l) continue;
       for (let k = 0; k < l.length; k++) {
         const it = l[k];
-        if (it.etat !== 'debout' || !it.plage.morceaux.length || !this.touche(it, cx, cz, R)) continue;
+        if (it.etat !== 'debout' || !it.plage.morceaux.length || (velo && !GENRES[it.genre].velo) || !this.touche(it, cx, cz, R)) continue;
         // (on ne renverse pas en s'en éloignant : en reculant contre un poteau qu'on vient de longer)
         if ((it.x - cx) * vx + (it.z - cz) * vz < -0.3 * Math.hypot(it.x - cx, it.z - cz) * Math.hypot(vx, vz)) continue;
-        if (this.renverser(it, vx, vz, cx, cz, tr)) n++;
+        if (this.renverser(it, vx, vz, cx, cz, tr, velo)) n++;
       }
     }
     return n;
   }
 
   // Le poteau it renversé par un véhicule qui va à (vx, vz), touché par son cercle centré en (cx, cz) ; rend faux s'il ne
-  // peut pas tomber (coincé tout contre un mur : il reste debout, sa boîte arrête le véhicule)
-  renverser(it, vx, vz, cx, cz, tr) {
+  // peut pas tomber (coincé tout contre un mur : il reste debout, sa boîte arrête le véhicule) ; velo : par un vélo
+  renverser(it, vx, vz, cx, cz, tr, velo = false) {
     if (it.coinceM !== undefined && this.minutes < it.coinceM) return false; // (coincé il y a un instant : on ne recommence pas)
     const G = GENRES[it.genre] || GENRES.panneau, c = this.c, r = this.r, s = Math.hypot(vx, vz), m = G.masse;
     // il tombe dans le sens du véhicule, un peu écarté de son milieu (frôlé de côté, il part de côté)
     let dx = vx / s, dz = vz / s;
     { const rx = it.x - cx, rz = it.z - cz, l = Math.hypot(rx, rz) || 1; dx += rx / l * 0.6; dz += rz / l * 0.6; const k = Math.hypot(dx, dz) || 1; dx /= k; dz /= k; }
+    // (une poubelle, une boîte aux lettres : chassée de côté, hors du chemin du véhicule, du côté où il l'a prise ; de face,
+    // d'un côté ou de l'autre ; le véhicule ne lui roule pas dessus, on la voit voler)
+    if (G.lateral) {
+      const ux = vx / s, uz = vz / s, p = (it.x - cx) * uz - (it.z - cz) * ux, sg = Math.abs(p) > 0.05 ? Math.sign(p) : (r() < 0.5 ? -1 : 1);
+      dx = ux + G.lateral * uz * sg; dz = uz - G.lateral * ux * sg; const k = Math.hypot(dx, dz); dx /= k; dz /= k;
+    }
     // (le côté où il part : celui où le véhicule l'a frôlé)
     const cote = (vx * (it.z - cz) - vz * (it.x - cx)) >= 0 ? 1 : -1;
     for (const b of it.boites) c.col.retirer(b);
     this.construire(it);
     this.voir(it, false);
-    const h = it.h;
+    const h = it.h, k = Math.min(1, s / 8);
     let vb = s * (1 - m) * 0.5, vy = s > 4 ? (s - 4) * 0.35 * (1 - m) : 0;
+    // (une boîte aux lettres : son poteau planté casse au pied, elle se couche là ; une poubelle, une corbeille, lancées :
+    // elles s'envolent, leur vol et leur glissade comptés pour savoir où elles finiront ; envol)
+    const vol = G.voltige && s > 5.5 && !velo;
+    if (G.ancre) { vb = 0; vy = 0; } else if (vol) { vb = 0.5 * s * (1 - m); vy = 1.0 + 0.3 * s; }
     // où il finira : couché par terre au bout de sa glissade (l'angle pour que sa tête touche le sol, en pente), ou appuyé
     // contre ce qui l'arrête ; ce qu'il faut le soulever pour que rien ne passe sous le sol (une traverse, un bras de lampe)
     const O = this.ou(it, dx, dz, cote, vb, vy);
     if (O.coince) {
       this.voir(it, true); for (const b of it.boites) c.col.remettre(b);
-      c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null;
+      c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null; it.gAb = null;
       it.coinceM = this.minutes + 0.75;
       return false;
     }
     dx = O.dx; dz = O.dz;
     if (!O.couche) { vb = 0; vy = 0; } // (appuyé : il pivote sur son pied, sans sauter ni glisser)
     const rest = O.rest;
-    it.chute = { dx, dz, sx: dx, sz: dz, th: 0, om: s / (h * (0.6 + m)) * 1.6 + 0.25, vb, vy, y: 0, bx: it.x, bz: it.z, rest, lev: this.soulever(it, dx, dz, rest), rebonds: 0, posee: false, sol0: sol(it.x, it.z), gl: 0, glMax: O.gl, appui: !O.couche };
+    const ch = it.chute = { dx, dz, sx: dx, sz: dz, th: 0, om: s / (h * (0.6 + m)) * 1.6 + 0.25, vb, vy, y: 0, bx: it.x, bz: it.z, rest, lev: this.soulever(it, dx, dz, rest), rebonds: 0, posee: false, sol0: sol(it.x, it.z), gl: 0, glMax: O.gl, appui: !O.couche };
+    // (une boîte aux lettres, une poubelle : la force du choc, ce qui en sortira ; sa porte, son couvercle lancé, jusqu'où
+    // il s'ouvrira ; une corbeille, couchée, roulera de côté ; une poubelle lancée s'envole)
+    if (G.contenu) ch.k = k;
+    if (it.ab) { ch.ouv = 0; ch.ouvV = (5 + 8 * k) * (0.8 + 0.4 * r()); ch.ouvM = this.ouvertureMax(it, dx, dz, rest, ch.lev); ch.ouvF = 0; ch.tOuv = 0; }
+    if (G.rouler && O.couche) { ch.rv = (r() < 0.5 ? -1 : 1) * (0.35 + 1.2 * k) * (0.6 + 0.4 * r()); ch.ro = 0; ch.rr = Math.min(0.3, it.large); }
+    if (vol && O.couche) this.envol(it, s);
     it.etat = 'tombe'; this.tombent.push(it); this.stats.renverses++;
     it.du = this.echeance(this.minutes);
-    // le véhicule : secoué, un peu ralenti (jamais arrêté net)
-    const k = Math.min(1, s / 8), perte = G.perte * (0.45 + 0.55 * k);
-    if (tr) { tr.v *= 1 - perte; tr.vT *= 1 - perte * 0.5; if (tr.tgv !== undefined) { tr.tgv -= Math.sign(tr.v || 1) * (0.15 + 0.8 * m) * k; tr.rlv += (r() - 0.5) * 0.5 * m * k; } }
+    // le véhicule : secoué, un peu ralenti (jamais arrêté net ; un vélo, plus : « Oups ! »)
+    const perte = G.perte * (0.45 + 0.55 * k);
+    if (tr && velo) { tr.v *= 1 - 0.3 * k; if (!(tr.tDit > 0)) { tr.dire = 'oups'; tr.tDit = 3; } }
+    else if (tr) { tr.v *= 1 - perte; tr.vT *= 1 - perte * 0.5; if (tr.tgv !== undefined) { tr.tgv -= Math.sign(tr.v || 1) * (0.15 + 0.8 * m) * k; tr.rlv += (r() - 0.5) * 0.5 * m * k; } }
     c.secouer?.(Math.min(1, 0.08 + (0.12 + 0.6 * m) * k));
     c.son?.renverse?.(G.son, Math.min(1, 0.35 + 0.65 * k));
     if (G.verre && s > 3) c.son?.renverse?.('verre', Math.min(1, s / 10));
+    // ce qu'elle contient s'envole (des lettres, des détritus), avec le froissement des papiers
+    if (G.contenu) { this.jaillir(it, 'choc', s); c.son?.renverse?.('papiers', Math.min(1, 0.35 + 0.65 * k)); }
     // des éclats (peinture, bois, plastique ; le verre d'une lampe)
     if (c.emettre) {
-      const y = it.y0 + Math.min(1.1, h * 0.4), nE = 6 + Math.round(8 * k);
+      const y = it.y0 + Math.min(1.1, h * 0.4), nE = Math.round((6 + 8 * k) * (G.eclats ?? 1));
       for (let i = 0; i < nE; i++) c.emettre(it.x + (r() - 0.5) * 0.3, y + r() * 0.4, it.z + (r() - 0.5) * 0.3, dx * s * (0.25 + r() * 0.3) + (r() - 0.5) * 2, 1.2 + r() * 2.2, dz * s * (0.25 + r() * 0.3) + (r() - 0.5) * 2, 0.9 + r() * 0.5, G.eclat, 0.35, 9.8, 0.05);
       if (G.verre && s > 3) for (let i = 0; i < 8; i++) { const yy = it.y0 + h * 0.92; c.emettre(it.x + dx * 0.4, yy, it.z + dz * 0.4, dx * s * 0.4 + (r() - 0.5) * 3, 0.5 + r() * 1.5, dz * s * 0.4 + (r() - 0.5) * 3, 1.1, 0xfff3c4, 0.25, 9.8, 0.05); }
     }
@@ -400,6 +480,13 @@ export class Mobilier {
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = 1; grp.add(mesh);
     let h = 0, l2 = 0; const p = g.attributes.position.array;
     for (let i = 1; i < p.length; i += 3) { h = Math.max(h, p[i]); l2 = Math.max(l2, p[i - 1] * p[i - 1] + p[i + 1] * p[i + 1]); }
+    // sa porte, son couvercle (abattant) : un maillage à part, son origine sur la charnière (ouvrir le fait tourner)
+    if (it.ab && it.ab.plage.morceaux.length) {
+      const A = it.ab, ga = copierDecor(A.plage.morceaux, A.x, A.z, A.y).g, ma = new THREE.Mesh(ga, MAT), q = ga.attributes.position.array;
+      ma.castShadow = true; ma.receiveShadow = true; ma.renderOrder = 1; ma.position.set(A.x - it.x, A.y - y0, A.z - it.z);
+      grp.add(ma); it.gAb = ma;
+      for (let i = 0; i < q.length; i += 3) { const xx = q[i] + ma.position.x, zz = q[i + 2] + ma.position.z; h = Math.max(h, q[i + 1] + ma.position.y); l2 = Math.max(l2, xx * xx + zz * zz); }
+    }
     it.large = Math.max(0.08, Math.sqrt(l2));
     if (it.atlas.morceaux.length) {
       const f = copierFace(it.atlas.morceaux, it.x, y0, it.z);
@@ -417,9 +504,100 @@ export class Mobilier {
     let y = 0;
     for (const m of it.g.children) {
       const p = m.geometry.attributes.position.array;
-      for (let i = 0; i < p.length; i += 3) { V3.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(Q0); if (V3.y < y) y = V3.y; }
+      for (let i = 0; i < p.length; i += 3) { V3.set(p[i], p[i + 1], p[i + 2]).applyQuaternion(m.quaternion).add(m.position).applyQuaternion(Q0); if (V3.y < y) y = V3.y; }
     }
     return -y + 0.015;
+  }
+  // jusqu'où sa porte, son couvercle peut s'ouvrir, couché à th dans le sens (dx, dz), soulevé de lev : le plus grand angle
+  // (de son ouverture la plus grande, de 0,15 en 0,15 rad) où rien de lui ne passe sous le sol (couché dessus : à peine)
+  ouvertureMax(it, dx, dz, th, lev) {
+    const L = it.gAb; if (!L) return 0;
+    const P = L.geometry.attributes.position.array;
+    orienter(Q0, dx, dz, th); AXE_AB.set(it.ab.ax, 0, it.ab.az);
+    for (let a = it.ab.max; a > 0.04; a -= 0.15) {
+      Q1.setFromAxisAngle(AXE_AB, a);
+      let ok = true;
+      for (let i = 0; i < P.length && ok; i += 3) { V3.set(P[i], P[i + 1], P[i + 2]).applyQuaternion(Q1).add(L.position).applyQuaternion(Q0); if (V3.y + lev < 0.02) ok = false; }
+      if (ok) return a;
+    }
+    return 0;
+  }
+  // Une poubelle, une corbeille lancée (GENRES : voltige) : elle s'envole, son milieu sur une parabole, en tournant sur
+  // elle-même (des tours entiers, autant que sa vitesse en donne), et retombe couchée là où ou l'a permis (sa glissade
+  // comptée), à l'angle où elle se couche (rest, à des tours près). Trop court (un obstacle tout près) : la chute
+  // ordinaire, sur son pied.
+  envol(it, s) {
+    const c = it.chute, hc = it.h * 0.45, sr = Math.sin(c.rest), cr = Math.cos(c.rest);
+    let T = 0, Dl = 0, fx = it.x, fz = it.z;
+    for (let i = 0; i < 2; i++) {
+      const dy = sol(fx, fz) - c.sol0 + c.lev + hc * cr - hc;
+      T = (c.vy + Math.sqrt(Math.max(0, c.vy * c.vy - 2 * 9.81 * dy))) / 9.81;
+      Dl = Math.min(c.glMax, c.vb * T - hc * sr);
+      fx = it.x + c.dx * Dl; fz = it.z + c.dz * Dl;
+    }
+    if (T < 0.3 || Dl < 0.25) return;
+    const omD = 6 + 0.7 * s, tours = Math.max(0, Math.round((omD * T - c.rest) / (2 * Math.PI)));
+    c.vol = 1; c.t = 0; c.T = T; c.vh = (Dl + hc * sr) / T; c.hc = hc; c.om = (c.rest + 2 * Math.PI * tours) / T;
+    c.cx0 = it.x; c.cy0 = it.y0 + hc; c.cz0 = it.z;
+  }
+  // Ce qui sort d'une boîte aux lettres, d'une poubelle (CONTENUS ; particules.js, Debris) : au choc, par son ouverture, ce
+  // qui s'envole (vers où roulait le véhicule, en gerbe ; le papier plane) ; une fois par terre, ce qui se répand de sa
+  // bouche (une canette roule). Autant que le choc est fort (chute.k) ; ce qui se répand de lourd, un tiers du reste et un
+  // papier envolé sur cinq restent par terre jusqu'à l'équipe, qui les ramasse (au plus neuf par objet, 130 en tout)
+  jaillir(it, quand, s = 0) {
+    const G = GENRES[it.genre], C = CONTENUS[G.contenu], D = this.debris, c = it.chute, r = this.r, k = c.k ?? 0.5, choc = quand === 'choc';
+    let ox, oy, oz;
+    if (choc) { ox = it.x; oy = it.y0 + G.bouche * it.h; oz = it.z; }
+    else { V3.set(0, G.bouche * it.h, 0).applyQuaternion(it.g.quaternion).add(it.g.position); ox = V3.x; oy = V3.y + 0.04; oz = V3.z; }
+    const [n0, n1] = choc ? C.n : C.nSol, n = Math.round(n0 + (n1 - n0) * k), L = choc ? C.choc : C.sol;
+    let tot = 0; for (const e of L) tot += e[1];
+    let a = 0, b = 0; for (const Lp of D.listes) for (const p of Lp) if (p.reste) { b++; if (p.it === it) a++; }
+    const pubs = choc && C.pubs ? 1 + (k > 0.5 || r() < 0.3 ? 1 : 0) : 0;
+    for (let i = 0; i < n; i++) {
+      let nom = L[L.length - 1][0];
+      if (i < pubs) nom = 'pub';
+      else if (!choc && C.noir && i === 0 && r() < 0.5) nom = 'noir';
+      else { let u = r() * tot; for (const e of L) if ((u -= e[1]) < 0) { nom = e[0]; break; } }
+      // (au choc, le dernier lancé reste toujours : l'équipe a toujours de quoi ramasser)
+      const reste = a < 9 && b < 130 && (choc ? i === n - 1 || r() < 0.2 : LOURDS.has(nom) || r() < 0.35);
+      if (reste) { a++; b++; }
+      let vx, vy, vz;
+      if (choc) {
+        const fwd = s * (0.1 + 0.3 * r()), e = 2.6 * (0.4 + 0.6 * k);
+        vx = c.dx * fwd + (r() - 0.5) * e; vz = c.dz * fwd + (r() - 0.5) * e; vy = (2.2 + 3.4 * r()) * (0.5 + 0.5 * k) + (DEBRIS[nom].p > 0.5 ? 0.8 : 0);
+      } else {
+        const fwd = (0.6 + 1.6 * r()) * (0.5 + 0.5 * k);
+        vx = c.dx * fwd + (r() - 0.5) * 1.3; vz = c.dz * fwd + (r() - 0.5) * 1.3; vy = 0.4 + 1.4 * r();
+      }
+      D.lancer(nom, ox + (r() - 0.5) * 0.2, oy + (r() - 0.5) * 0.1, oz + (r() - 0.5) * 0.2, vx, vy, vz, null, it, reste);
+    }
+  }
+  // couchée pour la première fois : ce qu'elle contient se répand de sa bouche, les papiers froissés
+  verser(it) {
+    const c = it.chute;
+    if (!GENRES[it.genre].contenu || c.verse) return;
+    c.verse = 1; this.jaillir(it, 'sol');
+    this.c.son?.renverse?.('papiers', 0.2 + 0.3 * (c.k ?? 0.5));
+  }
+  // La porte, le couvercle : lancé par le choc, il s'ouvre (l'élan freiné ; ce qu'il contient le pousse : il finit ouvert),
+  // bute à son ouverture la plus grande (ouvertureMax), y rebondit (le couvercle claque), puis s'y arrête
+  battre(it, c, dt) {
+    if (c.ouvM === undefined || c.ouvF) return;
+    c.tOuv += dt;
+    c.ouvV += (6 - 1.5 * c.ouvV) * dt;
+    c.ouv += c.ouvV * dt;
+    if (c.ouv >= c.ouvM) { c.ouv = c.ouvM; if (c.ouvV > 1.5) { if (c.ouvV > 3) this.c.son?.renverse?.('couvercle', Math.min(1, c.ouvV / 12)); c.ouvV *= -0.3; } else { c.ouvV = 0; c.ouvF = 1; } }
+    else if (c.ouv < 0) { c.ouv = 0; c.ouvV = Math.abs(c.ouvV) * 0.3; }
+    if (c.tOuv > 5) { c.ouv = c.ouvM; c.ouvF = 1; }
+    ouvrir(it, c.ouv);
+  }
+  // Une corbeille couchée roule de côté, sur son flanc, freinée, jusqu'à ce qui l'arrête (les boîtes de collision)
+  rouler(it, c, dt) {
+    const d = c.rv * dt, nx = c.bx - c.dz * d, nz = c.bz + c.dx * d;
+    SONDE.set(nx + c.dx * it.h / 2, 0, nz + c.dz * it.h / 2);
+    if (this.c.col.resoudre(SONDE, c.rr)) { c.rv = 0; return; }
+    c.bx = nx; c.bz = nz; c.ro += d / c.rr;
+    const v = Math.max(0, Math.abs(c.rv) - 1.3 * dt); c.rv = v < 0.03 ? 0 : Math.sign(c.rv) * v;
   }
 
   /* -------------------------------------------------------------- où il tombe (rien ne le traverse) */
@@ -578,6 +756,7 @@ export class Mobilier {
   // montrer ou cacher le poteau dans le décor : ses triangles, sa face, sa lampe la nuit, ses fils, sa tache de contact
   voir(it, vu) {
     for (const mo of it.plage.morceaux) voirIndex(mo, vu);
+    if (it.ab) for (const mo of it.ab.plage.morceaux) voirIndex(mo, vu);
     for (const mo of it.atlas.morceaux) voirSommets(mo, vu);
     for (const mo of it.nuits) voirSommets(mo, vu);
     // une travée de fils est tendue entre deux poteaux : cachée tant que l'un des deux est par terre
@@ -605,6 +784,24 @@ export class Mobilier {
   /* -------------------------------------------------------------- la chute */
   tomber(it, dt) {
     const c = it.chute, h = it.h, g = it.g;
+    // (une poubelle, une corbeille lancée : en vol, son milieu sur sa parabole, elle tourne autour de lui ; envol)
+    if (c.vol) {
+      c.t += dt; const t = Math.min(c.t, c.T);
+      c.th = c.om * t;
+      orienter(g.quaternion, c.dx, c.dz, c.th);
+      V3.set(0, c.hc, 0).applyQuaternion(g.quaternion);
+      g.position.set(c.cx0 + c.dx * c.vh * t - V3.x, c.cy0 + c.vy * t - 4.905 * t * t - V3.y, c.cz0 + c.dz * c.vh * t - V3.z);
+      if (it.ab) this.battre(it, c, dt);
+      if (c.t >= c.T) {
+        // posée, couchée : elle rebondit un peu, glisse encore (jusqu'à ce que ou a permis), ce qu'elle contient se répand
+        c.vol = 0; c.th = c.rest; c.bx = g.position.x; c.bz = g.position.z; c.gl = (c.bx - it.x) * c.dx + (c.bz - it.z) * c.dz;
+        c.y = 0; c.vy = 0; c.vb = c.vh * 0.25; c.om = -Math.min(3.5, c.om * 0.25); c.rebonds = 1; c.posee = false;
+        this.c.son?.renverse?.('sol', Math.min(1, 0.35 + 0.05 * c.vh)); this.poussiere(it, 1);
+        if (it.ab && !c.ouvF) c.ouvV += 3;
+        this.verser(it);
+      }
+      return false;
+    }
     // (sa glissade : jusqu'à ce qui l'arrêterait, pas plus : ou)
     if (c.vb > 0) {
       const lim = c.glMax ?? Infinity, d = Math.min(c.vb * dt, lim - (c.gl || 0));
@@ -624,12 +821,16 @@ export class Mobilier {
         const fort = c.om;
         if (c.om > 2.2 && c.rebonds < 2) { c.om *= -0.22; c.rebonds++; } else { c.om = 0; if (c.y <= 0) c.posee = true; }
         if (fort > 0.5 && c.rebonds <= 1) { this.c.son?.renverse?.('sol', Math.min(1, 0.3 + fort * 0.08 + GENRES[it.genre].masse * 0.5)); this.poussiere(it, 1); }
+        this.verser(it); // (une poubelle, une boîte aux lettres : ce qu'elle contient se répand)
       }
     }
+    if (c.posee && c.rv) this.rouler(it, c, dt);
+    if (it.ab) this.battre(it, c, dt);
     const lev = c.lev * Math.min(1, Math.max(0, c.th / c.rest));
     g.position.set(c.bx, it.y0 + sol(c.bx, c.bz) - c.sol0 + c.y + lev, c.bz);
     orienter(g.quaternion, c.dx, c.dz, c.th);
-    return c.posee && c.vb <= 0 && c.y <= 0 && c.vy === 0;
+    if (c.ro) g.quaternion.multiply(Q1.setFromAxisAngle(AXE_Y, c.ro)); // (une corbeille qui a roulé sur son flanc)
+    return c.posee && c.vb <= 0 && c.y <= 0 && c.vy === 0 && !c.rv && (!it.ab || !!c.ouvF || c.ouvM === undefined);
   }
   // un peu de poussière le long du poteau, là où il touche le sol
   poussiere(it, k) {
@@ -644,7 +845,8 @@ export class Mobilier {
   remettre(it) {
     this.voir(it, true);
     for (const b of it.boites) this.c.col.remettre(b);
-    if (it.g) { this.c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null; }
+    if (it.g) { this.c.scene.remove(it.g); for (const o of it.g.children) o.geometry.dispose(); it.g = null; it.gAb = null; }
+    this.debris.vider(it); // (ce qui en était tombé : ramassé)
     it.etat = 'debout'; it.chute = null;
     const i = this.couches.indexOf(it); if (i >= 0) this.couches.splice(i, 1);
     this.stats.remis++; this.essais = 0;
@@ -690,6 +892,7 @@ export class Mobilier {
   // c : { t, minutes, ego, danger, ecraseur, vehicules } (main.js : bourg)
   maj(dt, c) {
     this.minutes = c.minutes;
+    this.debris.maj(dt); this.tBruit -= dt; // (ce qui vole d'une boîte aux lettres, d'une poubelle)
     for (let i = this.tombent.length - 1; i >= 0; i--) {
       const it = this.tombent[i];
       if (this.tomber(it, dt)) { this.tombent.splice(i, 1); it.etat = 'couche'; this.figer(it); this.couches.push(it); }
@@ -845,8 +1048,13 @@ export class Mobilier {
       }
       return { x: bx + px * cote, z: bz + pz * cote };
     };
+    // (redresser : le milieu de ce qui est couché, et d'où le prendre, à son côté, celui de la camionnette d'abord)
+    V4.set(0, h / 2, 0).applyQuaternion(it.g.quaternion).add(it.g.position);
+    const mil = { x: V4.x, z: V4.z };
+    let prise = { x: mil.x + c.dx * (h / 2 + 0.5), z: mil.z + c.dz * (h / 2 + 0.5) };
+    for (const s of [0.65, -0.65]) if (this.libre(mil.x + px * s, mil.z + pz * s)) { prise = { x: mil.x + px * s, z: mil.z + pz * s }; break; }
     return {
-      px, pz, cone: this.libre(cx, cz) ? { x: cx, z: cz } : place(it.x, it.z, 0, 1.3),
+      mil, prise, px, pz, cone: this.libre(cx, cz) ? { x: cx, z: cz } : place(it.x, it.z, 0, 1.3),
       prendA: place(c.bx, c.bz, u, 0.45), prendB: place(c.bx, c.bz, 0.35 / h, 0.45), poserA: place(it.x, it.z, u, 0.45),
       leverA: place(it.x, it.z, 0, 0.75), leverB: place(it.x, it.z, 0, -0.75),
     };
@@ -858,8 +1066,12 @@ export class Mobilier {
   debut(E) {
     E.phase = 0; E.t = 0; E.pts = this.points(E); E.dit = false;
     E.it.etat = 'equipe'; this.degeler(E.it);
-    for (const a of [E.A, E.B]) this.sortir(a, E);
-    this.aller(E.A, E.pts.prendA.x, E.pts.prendA.z); this.aller(E.B, E.pts.cone.x, E.pts.cone.z);
+    for (const a of [E.A, E.B]) { this.sortir(a, E); a.pc = null; a.pris = false; a.tR = -1; }
+    // (une poubelle, une boîte aux lettres : on la relève, phase 30, redresser ; A va la prendre, ou ramasse d'abord)
+    const G = GENRES[E.it.genre];
+    if (G.redresser) { E.phase = 30; E.sa = 0; E.sb = 0; E.ta = 0; E.tb = 0; if (!G.ancre) this.aller(E.A, E.pts.prise.x, E.pts.prise.z); }
+    else this.aller(E.A, E.pts.prendA.x, E.pts.prendA.z);
+    this.aller(E.B, E.pts.cone.x, E.pts.cone.z);
     // B porte le cône
     const cn = this.cone; E.B.w.p.m.groupe.add(cn); cn.position.set(0, 0.92, 0.36); cn.rotation.set(0, 0, 0); cn.visible = true; E.B.w.p.porte = cn;
   }
@@ -926,8 +1138,7 @@ export class Mobilier {
         this.regarder(Bg, it.x, it.z, dt);
         this.cone.position.y = 0.92 - 0.72 * lisse(u);
         if (u >= 1) {
-          const cn = this.cone, p = Bg.w.p; cn.updateMatrixWorld(true); cn.getWorldPosition(V3);
-          this.c.scene.add(cn); cn.position.set(V3.x, sol(V3.x, V3.z), V3.z); cn.rotation.set(0, this.r() * 6, 0); p.porte = null;
+          this.poserCone(Bg);
           if (lng) this.aller(Bg, P.prendB.x, P.prendB.z);
           this.phase(E, 2);
         }
@@ -1018,7 +1229,104 @@ export class Mobilier {
       case 13: // la camionnette repart, hors de la vue
         if (!E.cv || !lod.vu(E.vx, sol(E.vx, E.vz) + 1.2, E.vz, 3) || Math.hypot(cam.x - E.vx, cam.z - E.vz) > 220) this.partir();
         break;
+      case 30: // une poubelle, une corbeille, une boîte aux lettres : relevée, ce qui en est tombé ramassé (puis phase 10)
+        this.redresser(E, dt, coince);
+        break;
     }
+  }
+  // le cône que B tenait, posé par terre devant lui
+  poserCone(a) {
+    const cn = this.cone; cn.updateMatrixWorld(true); cn.getWorldPosition(V3);
+    this.c.scene.add(cn); cn.position.set(V3.x, sol(V3.x, V3.z), V3.z); cn.rotation.set(0, this.r() * 6, 0); a.w.p.porte = null;
+  }
+  // Phase 30 : une poubelle, une corbeille, une boîte aux lettres (GENRES : redresser ; Teddy, 09/12/2026 : « Comme les
+  // poteaux ») : rien à remplacer. B pose le cône puis ramasse ce qui en est tombé (ramasser) ; A relève la poubelle là où
+  // elle est couchée (son couvercle se rabat), la ramène à sa place en la roulant devant lui, puis ramasse aussi ; la boîte
+  // aux lettres, plantée, se relève à deux sur son pied une fois tout ramassé (sa porte se referme). Fini : remise dans le
+  // décor, B reprend le cône (phase 10, comme pour un poteau). E.sa, E.sb : où en sont A et B.
+  redresser(E, dt, coince) {
+    const it = E.it, A = E.A, Bg = E.B, G = GENRES[it.genre], P = E.pts, g = it.g, c = it.chute;
+    if (coince) this.teleporter(E);
+    // B : le cône, puis ramasser ; pour une boîte aux lettres, ensuite, de l'autre côté de son pied
+    if (E.sb === 0) { if (this.arrive(Bg)) { E.sb = 1; E.tb = 0; this.dire(Bg.w, TRAVAUX.cone, 2); } }
+    else if (E.sb === 1) {
+      E.tb += dt; const u = Math.min(1, E.tb / 1.0);
+      this.regarder(Bg, it.x, it.z, dt); this.cone.position.y = 0.92 - 0.72 * lisse(u);
+      if (u >= 1) { this.poserCone(Bg); E.sb = 2; }
+    } else if (E.sb === 2 && this.ramasser(E, Bg, dt)) { E.sb = 3; if (G.ancre) this.aller(Bg, P.leverB.x, P.leverB.z); }
+    switch (E.sa) {
+      case 0: // (une boîte aux lettres : A ramasse d'abord ; une poubelle : il va la prendre)
+        if (G.ancre) { if (this.ramasser(E, A, dt)) { this.aller(A, P.leverA.x, P.leverA.z); E.sa = 6; } }
+        else if (this.arrive(A, 0.5)) { E.sa = 1; E.ta = 0; }
+        break;
+      case 1: { // accroupi, il la prend
+        E.ta += dt; const u = Math.min(1, E.ta / 0.7);
+        this.regarder(A, P.mil.x, P.mil.z, dt); this.accroupir(A, u < 0.5 ? 0.9 - 1.3 * u : 0.25 + 1.3 * (u - 0.5));
+        if (u >= 1) { A.w.p.porte = null; A.w.p.outil = TENIR; E.p0 = g.position.clone(); E.q0 = g.quaternion.clone(); E.o0 = c.ouv || 0; E.sa = 2; E.ta = 0; }
+        break;
+      }
+      case 2: { // il la relève là où elle est (son couvercle se rabat)
+        E.ta += dt; const u = lisse(Math.min(1, E.ta / 1.1));
+        g.position.lerpVectors(E.p0, V4.set(P.mil.x, it.y0 + sol(P.mil.x, P.mil.z) - c.sol0, P.mil.z), u); g.quaternion.slerpQuaternions(E.q0, Q1.identity(), u);
+        if (it.gAb) { c.ouv = E.o0 * (1 - u); ouvrir(it, c.ouv); }
+        if (u >= 1) {
+          const dx = A.w.p.pos.x - it.x, dz = A.w.p.pos.z - it.z, l = Math.hypot(dx, dz) || 1;
+          if (Math.hypot(P.mil.x - it.x, P.mil.z - it.z) < 0.35) { E.sa = 4; E.ta = 0; E.p0.copy(g.position); }
+          else { this.aller(A, it.x + dx / l * 0.7, it.z + dz / l * 0.7); E.sa = 3; }
+        }
+        break;
+      }
+      case 3: { // il la roule jusqu'à sa place, devant lui
+        const p = A.w.p, x = p.pos.x + Math.sin(p.h) * 0.62, z = p.pos.z + Math.cos(p.h) * 0.62;
+        g.position.set(x, it.y0 + sol(x, z) - c.sol0, z);
+        if (this.arrive(A, 0.3)) { E.sa = 4; E.ta = 0; E.p0.copy(g.position); }
+        break;
+      }
+      case 4: { // posée à sa place
+        E.ta += dt; const u = lisse(Math.min(1, E.ta / 0.4));
+        g.position.lerpVectors(E.p0, V4.set(it.x, it.y0, it.z), u); g.quaternion.identity();
+        if (u >= 1) { A.w.p.outil = null; E.sa = 5; }
+        break;
+      }
+      case 5: if (this.ramasser(E, A, dt)) E.sa = 9; break; // (il ramasse aussi)
+      case 6: // une boîte aux lettres : tout ramassé, les deux de part et d'autre de son pied
+        if (E.sb === 3 && this.arrive(A, 0.5) && this.arrive(Bg, 0.5)) { for (const a of [A, Bg]) a.w.p.outil = TENIR; this.dire(Bg.w, TRAVAUX.lever, 2.8, true); E.sa = 7; E.ta = 0; }
+        break;
+      case 7: { // ils la relèvent (sa porte se referme)
+        for (const a of [A, Bg]) this.regarder(a, it.x, it.z, dt);
+        E.ta += dt; const u = Math.min(1, E.ta / 2.5);
+        this.coucher(E, c.rest * (1 - lisse(u)));
+        if (it.gAb) ouvrir(it, (c.ouv || 0) * (1 - lisse(u)));
+        if (u >= 1) E.sa = 9;
+        break;
+      }
+    }
+    if (E.sa === 9 && E.sb === 3) {
+      for (const a of [A, Bg]) { a.w.p.outil = null; a.w.p.porte = null; }
+      this.remettre(it); this.stats.parEquipe++;
+      this.aller(Bg, P.cone.x, P.cone.z); this.phase(E, 10);
+    }
+  }
+  // Un agent ramasse ce qui est tombé de E.it (ses morceaux gardés, Debris.restes), le plus proche d'abord (pas celui que
+  // l'autre va prendre) : il y va, s'accroupit, le prend (il disparaît), se relève. Rend vrai quand il n'y a plus rien pour lui.
+  ramasser(E, a, dt) {
+    if (a.pc && !a.pris && (a.pc.fin > 0 || !a.pc.reste)) a.pc = null; // (disparu entre-temps)
+    if (!a.pc) {
+      RESTES.length = 0; this.debris.restes(E.it, RESTES);
+      const autre = a === E.A ? E.B : E.A, q = a.w.p.pos;
+      let mieux = null, dm = 1e9;
+      for (const p of RESTES) { if (p === autre.pc) continue; const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < dm) { dm = d; mieux = p; } }
+      if (!mieux) return true;
+      a.pc = mieux; a.pris = false; a.tR = -1; this.aller(a, mieux.x, mieux.z);
+    }
+    const p = a.pc;
+    if (a.tR < 0) { if (this.arrive(a, 0.55)) a.tR = 0; return false; }
+    a.tR += dt; const u = Math.min(1, a.tR / 0.8);
+    this.regarder(a, p.x, p.z, dt);
+    this.accroupir(a, u < 0.5 ? 0.9 - 1.3 * u : 0.25 + 1.3 * (u - 0.5));
+    if (u >= 0.5 && !a.pris) { a.pris = true; this.debris.retirer(p); }
+    if (u >= 1) { a.w.p.porte = null; a.pc = null; a.pris = false; }
+    return false;
   }
   // sans camionnette (le joueur l'a prise) : ils s'en vont à pied, à l'opposé de la caméra
   aPied(E) {
@@ -1065,7 +1373,7 @@ export class Mobilier {
     if (!E || E.cv !== c) return;
     E.cv = null; this.van = null; E.file.length = 0;
     // (ils y étaient remontés : ils en redescendent et s'en vont à pied, loin de la caméra, cachés hors de la vue)
-    if (E.phase >= 12) {
+    if (E.phase >= 12 && E.phase < 30) { // (30 : redresser, en plein travail)
       for (const a of [E.A, E.B]) if (a.dedans) this.sortir(a, E);
       this.aPied(E);
       if (this.cone.parent !== this.c.scene) this.c.scene.add(this.cone);
@@ -1079,7 +1387,8 @@ export class Mobilier {
      (du, en minutes du jeu : le temps qui reste avant l'équipe, gardé), sa chute (les nombres de it.chute, tels quels : la
      reprise y retrouve ce que la chute y a mis) et, couché, la pose de son petit maillage (position, quaternion). Celui que
      l'équipe avait en main : couché à sa place, au pied du poteau (figerSur), l'équipe reviendra tout de suite. L'équipe et
-     sa camionnette ne se gardent pas. */
+     sa camionnette ne se gardent pas. Une poubelle, une boîte aux lettres : sa porte, son couvercle (dans sa chute : ouv) et
+     ce qui en est tombé et attend l'équipe (Debris.garder : [nom, x, z, cap, tour, couleur], reposé par terre). */
   instantane() {
     const out = [], r3 = x => Math.round(x * 1000) / 1000;
     for (const it of this.liste) {
@@ -1092,18 +1401,22 @@ export class Mobilier {
         else if (Array.isArray(v) && v.every(x => typeof x === 'number')) ch[k] = v.map(r3);
       }
       const g = it.g, pose = it.etat === 'couche' ? [g.position.x, g.position.y, g.position.z, g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w].map(r3) : 0;
-      out.push([it.k, it.etat === 'tombe' ? 1 : it.etat === 'equipe' ? 2 : 0, Math.round(it.etat === 'equipe' ? Math.min(it.du, this.minutes) : it.du), ch, pose]);
+      // (une poubelle, une boîte aux lettres : ce qui en est tombé et attend l'équipe ; sa porte, son couvercle : dans ch)
+      const deb = this.debris.garder(it);
+      out.push([it.k, it.etat === 'tombe' ? 1 : it.etat === 'equipe' ? 2 : 0, Math.round(it.etat === 'equipe' ? Math.min(it.du, this.minutes) : it.du), ch, pose, ...(deb.length ? [deb] : [])]);
     }
     return out;
   }
   // une partie reprise : chacun couché là où il était (qui tombait finit sa chute), caché du décor, sa boîte retirée
   reprendre(L) {
-    for (const [k, e, du, ch, pose] of Array.isArray(L) ? L : []) {
+    for (const [k, e, du, ch, pose, deb] of Array.isArray(L) ? L : []) {
       const it = this.liste[k];
       if (!it || it.etat !== 'debout' || !ch || !this.construire(it)) continue;
       for (const b of it.boites) this.c.col.retirer(b);
       this.voir(it, false);
       it.chute = { ...ch };
+      if (ch.ouv) ouvrir(it, ch.ouv); // (sa porte, son couvercle, ouverts comme ils l'étaient)
+      if (Array.isArray(deb)) for (const d of deb) if (Array.isArray(d) && DEBRIS[d[0]]) this.debris.poser(d[0], d[1], d[2], d[3], d[4], d[5], it);
       if (e === 1) { it.etat = 'tombe'; this.tombent.push(it); }
       else {
         it.etat = 'couche'; this.couches.push(it);

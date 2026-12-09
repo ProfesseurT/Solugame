@@ -31,6 +31,11 @@
 //             longtemps ; sans et avec l'accélérateur : le balancier), tout lâcher, l'accélérateur seul (les roues avant vers
 //             où va la voiture), une petite touche dans une glisse tenue, la glisse tenue à 20, 30, 40 degrés au stick et au
 //             doigt puis redressée, une glisse posée tenue au clavier ; captures en plein contre-braquage
+//   boites    les boîtes aux lettres et les poubelles qu'on renverse (09/12/2026, mobilier.js ; banc poteaux : les poteaux
+//             et les panneaux) : le registre, le van sur une poubelle (elle s'envole, son couvercle, les détritus, le papier
+//             qui plane, ce qui disparaît), une voiture qui passe, le tracteur sur une boîte aux lettres (sa porte, les
+//             lettres, les publicités), une corbeille qui roule, le vélo au pas et lancé, la sauvegarde, le coût, l'équipe
+//             qui ramasse et relève ; captures en plein envol, de près et depuis la caméra du jeu
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
 //   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, le Registre phyto
@@ -5523,8 +5528,9 @@ if (scenario === 'poteaux') {
     const tr = CL.tr, ct = CL.ctrl; ct.id = 1; ct.jx = 0; ct.jy = 0;
     let passe = false, vmin = 99, vmax = 0;
     for (let k = 0; k < 60 * 30 && !passe; k++) { CL.step(1); if (tr.pos.x < 40) { vmin = Math.min(vmin, tr.v); vmax = Math.max(vmax, tr.v); } if (tr.pos.x < 5) passe = true; }
+    const ou = `${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)}`, couches = M.liste.filter(x => x.etat !== 'debout').map(x => x.genre + ' ' + x.x.toFixed(0) + ', ' + x.z.toFixed(0)).join(' ; ');
     ct.id = null; P.freiner();
-    log.push([`la conduite assistée passe devant le panneau couché sans s'arrêter (de ${vmin.toFixed(1)} à ${vmax.toFixed(1)} m/s)`, passe && vmin > 2]);
+    log.push([`la conduite assistée passe devant le panneau couché sans s'arrêter (de ${vmin.toFixed(1)} à ${vmax.toFixed(1)} m/s)${passe ? '' : ' ; arrêtée en ' + ou + ', par terre : ' + (couches || 'rien')}`, passe && vmin > 2]);
     return log;
   });
   // 8. ce que ça coûte
@@ -5814,6 +5820,349 @@ if (scenario === 'poteaux') {
       decMax = Math.max(decMax, vo.dec);
     }
     log.push([`une voiture du château, une balise couchée dans sa file (${o.r.toFixed(2)} m de demi-largeur) : elle s'arrête (${arretee}), la contourne par l'autre file (décalée de ${decMax.toFixed(1)} m), passe (${vo.s > sB + 14}) ; jamais dessus (${touche} images)`, arretee && decMax > 0.8 && vo.s > sB + 14 && touche === 0]);
+    return log;
+  });
+}
+
+if (scenario === 'boites') {
+  // les boîtes aux lettres et les poubelles qu'on renverse (mobilier.js, particules.js Debris ; Teddy, 09/12/2026 : « les
+  // boites aux lettres ne se detruisent pas : il faut et poubelles aussi avec un effet de lettre ou detritus qui volent » ;
+  // qui les remet ? « Comme les poteaux ») : le registre (dix boîtes aux lettres, huit poubelles, sept corbeilles ; leur porte,
+  // leur couvercle ; après les poteaux, pour les parties enregistrées ; rien près d'un arrêt de livraison) ; le van sur une
+  // poubelle du bourg (elle s'envole en tournoyant, le couvercle s'ouvre, les détritus jaillissent, le papier plane, les
+  // canettes roulent ; ce qui ne reste pas disparaît) ; le tracteur sur une boîte aux lettres de la route du château (la porte,
+  // les lettres et les publicités) ; le van sur une corbeille du square (elle roule) ; le vélo, au pas puis lancé ; une voiture
+  // de la départementale passe ; l'équipe ramasse et relève (la poubelle, la boîte aux lettres) ; la sauvegarde ; le coût ;
+  // des captures en plein envol, de près et depuis la caméra du jeu
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' / '), false]]); for (const [msg, c] of r) ok(c, msg); };
+  await ev(() => {
+    CL.jouer(); CL.step(120);
+    const M = CL.mobilier, J = CL.jeu, D = M.debris;
+    // les sons demandés (audio.js : renverse), notés
+    window.SONS = []; const s0 = CL.son.renverse; CL.son.renverse = function (n, k) { SONS.push(n); return s0.call(this, n, k); };
+    // (le suivi des morceaux, à chaque pas des débris : les captures laissent tourner le jeu entre deux appels, rien n'est
+    // perdu)
+    const maj0 = D.maj; D.maj = function (dt) { maj0.call(this, dt); if (window.P && P.suivi && P.suivi.on) P.suivre(P.suivi.it, false, dt); };
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2); // (un mardi, 10 h)
+    window.P = {
+      pres: (genre, x, z, d = 1) => M.liste.find(it => it.genre === genre && Math.hypot(it.x - x, it.z - z) < d),
+      // le véhicule conduit lancé de recul mètres en arrière, dans le sens (dx, dz), décalé de (ox, oz), jusqu'à v ; il
+      // s'arrête 14 images après le choc
+      lancer(it, dx, dz, recul, v, ox = 0, oz = 0) {
+        const tr = CL.tr, ct = CL.ctrl, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+        CL.teleporter(it.x - dx * recul + ox, it.z - dz * recul + oz, Math.atan2(dx, dz)); CL.step(2);
+        let vAvant = 0, vApres = null, t0 = -1; const autres = [], debout0 = new Set(M.liste.filter(x => x.etat === 'debout'));
+        P.suivi = null; SONS.length = 0;
+        for (let k = 0; k < 60 * 14; k++) {
+          ct.ky = tr.v < v ? -1 : 0;
+          const avant = tr.v; CL.step(1);
+          if (t0 < 0 && it.etat !== 'debout') { t0 = k; vAvant = avant; P.tDit = tr.tDit; P.suivre(it, true); }
+          if (t0 >= 0 && k === t0 + 6) vApres = tr.v;
+          if (t0 >= 0 && k >= t0 + 6) break;
+        }
+        ct.ky = 0;
+        for (const x of debout0) if (x !== it && x.etat !== 'debout') autres.push(x.genre);
+        return { vAvant, vApres, autres, touche: t0 >= 0 };
+      },
+      // ce qu'on suit, image par image, après un choc : la plus grande hauteur de l'objet, son ouverture, ce qui vole (de
+      // chaque morceau : quand il touche le sol, sa vitesse de descente une fois l'élan passé)
+      suivre(it, debut, dt = 1 / 60) {
+        if (debut) P.suivi = { on: true, it, t: 0, haut: 0, ouv: 0, vol: !!it.chute.vol, n0: D.n, nMax: 0, airMax: 0, papierMax: 0, m: new Map(), sons: [] };
+        const S = P.suivi; S.t += debut ? 0 : dt;
+        if (it.g) { const y = it.g.position.y - CL.relief.sol(it.g.position.x, it.g.position.z); S.haut = Math.max(S.haut, y); }
+        if (it.chute) S.ouv = Math.max(S.ouv, it.chute.ouv || 0);
+        const c = D.compter(); S.nMax = Math.max(S.nMax, c.n); S.airMax = Math.max(S.airMax, c.air); S.papierMax = Math.max(S.papierMax, c.papierAir);
+        for (const L of D.listes) for (const p of L) {
+          if (p.it !== it && !S.m.has(p)) continue;
+          let e = S.m.get(p);
+          if (!e) { e = { nom: p.nom, t0: S.t, tSol: -1, y: p.y, haut: p.y - p.gy, vys: [], pr: [] }; S.m.set(p, e); }
+          if (e.tSol < 0 && (p.tombe || p.mode !== 0)) e.tSol = S.t - e.t0; // (il touche le sol, la première fois)
+          if (p.mode === 0) { e.haut = Math.max(e.haut, p.y - p.gy); if (S.t - e.t0 > 0.9 && dt > 0) e.vys.push((p.y - e.y) / dt); e.pr.push(p.pr); }
+          e.y = p.y;
+        }
+      },
+      // les morceaux suivis : combien de chaque sorte, en combien de temps ils touchent le sol (le papier, le reste), leur
+      // descente une fois l'élan passé, leur hauteur
+      bilan() {
+        const S = P.suivi, par = {}, papier = [], lourd = [], vys = [], hauts = [];
+        let balance = 0;
+        for (const e of S.m.values()) {
+          par[e.nom] = (par[e.nom] || 0) + 1;
+          const pap = ['lettre', 'kraft', 'pub', 'papier', 'sac'].includes(e.nom);
+          if (e.tSol >= 0 && e.t0 < 0.05 && (pap || ['canette', 'bouteille', 'trognon', 'noir'].includes(e.nom))) (pap ? papier : lourd).push(e.tSol); // (lancés au choc : le papier, ce qui est lourd)
+          if (pap) { vys.push(...e.vys); hauts.push(e.haut); let s = 0; for (let i = 1; i < e.pr.length; i++) if (Math.sign(e.pr[i]) !== Math.sign(e.pr[i - 1])) s++; if (s >= 2) balance++; }
+        }
+        const moy = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+        return { par, n: S.m.size, tPapier: moy(papier), tLourd: moy(lourd), vy: moy(vys), haut: hauts.length ? Math.max(...hauts) : 0, balance, papiers: papier.length };
+      },
+      freiner() { const tr = CL.tr, ct = CL.ctrl; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5); },
+      // couché : plus de boîte, son décor caché (porte comprise), un maillage par terre
+      couche(it) {
+        const cache = m => m.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return false; return true; });
+        return { libre: it.boites.every(b => !CL.col.boites.includes(b)), cache: cache(it.plage.morceaux) && (!it.ab || cache(it.ab.plage.morceaux)), g: !!it.g && !!it.g.parent, etat: it.etat };
+      },
+      // remis : sa boîte, ses triangles (porte comprise), plus de maillage, plus rien par terre à lui
+      remis(it) {
+        const ori = m => m.every(mo => !mo.orig || mo.orig.every((v, i) => mo.m.geometry.index.array[mo.i0 + i] === v));
+        let n = 0; for (const L of D.listes) for (const p of L) if (p.it === it) n++;
+        return it.etat === 'debout' && !it.g && it.boites.every(b => CL.col.boites.includes(b)) && ori(it.plage.morceaux) && (!it.ab || ori(it.ab.plage.morceaux)) && n === 0;
+      },
+      restes: it => D.restes(it, []).length,
+      // la caméra posée de l'autre côté de l'objet couché, à l'opposé du véhicule conduit, à d mètres, h plus haut
+      vue(it, d, h) {
+        const g = it.g.position, tr = CL.tr.pos; let ux = g.x - tr.x, uz = g.z - tr.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+        CL.photo(g.x + ux * d - uz * 1.5, g.y + h, g.z + uz * d + ux * 1.5, g.x - ux * 0.5, g.y + 0.2, g.z - uz * 0.5);
+      },
+      // l'angle d'ouverture de sa porte, de son couvercle (le maillage)
+      ouv: it => it.gAb ? 2 * Math.acos(Math.min(1, Math.abs(it.gAb.quaternion.w))) : 0,
+    };
+  });
+  // 1. le registre
+  await etape('registre', () => {
+    const log = [], M = CL.mobilier, L = M.liste, l = CL.monde.lieux, n = {};
+    const N = L.filter(it => ['boite', 'poubelle', 'corbeille'].includes(it.genre));
+    for (const it of N) n[it.genre] = (n[it.genre] || 0) + 1;
+    const sans = N.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => CL.col.boites.includes(b)));
+    const portes = N.filter(it => it.ab && it.ab.plage.morceaux.length);
+    const k0 = L.findIndex(it => N.includes(it)), ordre = L.slice(k0).every(it => N.includes(it)) && L.every((it, k) => it.k === k);
+    log.push([`le registre : ${n.boite} boîtes aux lettres, ${n.poubelle} poubelles, ${n.corbeille} corbeilles (${N.length}) ; toutes avec leur décor et leur boîte posée ; ${portes.length} avec leur porte ou leur couvercle à part ; rangées après les ${k0} poteaux et panneaux (leurs numéros de sauvegarde n'ont pas bougé)`,
+      n.boite === 10 && n.poubelle === 8 && n.corbeille === 7 && !sans.length && portes.length === 18 && ordre && k0 >= 150]);
+    // rien près de là où l'on s'arrête pour livrer (la tournée, les douze prospects, le château) ni d'une porte de client
+    const pts = [...Object.values(l.arrets), ...Object.values(l.portes || {}), ...Object.values(l.arretsChateau || {}), ...Object.values(l.restaurateurs || {}).map(r => r && r.arret).filter(Boolean)].filter(p => p && p.x !== undefined);
+    let dmin = 1e9, pire = null;
+    for (const it of N) for (const p of pts) { const d = Math.hypot(it.x - p.x, it.z - p.z); if (d < dmin) { dmin = d; pire = it; } }
+    log.push([`aucune à moins de 3 m d'un arrêt de livraison ou d'une porte de client (${pts.length} lieux ; la plus proche à ${dmin.toFixed(1)} m : ${pire && pire.genre} en ${pire && pire.x.toFixed(1)}, ${pire && pire.z.toFixed(1)})`, dmin > 3]);
+    log.push(['rien de renversé : rien de plus dessiné (les trois instances de débris cachées, aucun débris)', M.debris.n === 0 && M.debris.ims.every(m => !m.visible) && !CL.scene.children.some(o => o.name === 'mobilier renversé')]);
+    return log;
+  });
+  // au repos (rien de renversé), à pied devant une poubelle du bourg : ce que coûte une image
+  await etape('repos', () => {
+    const it = P.pres('poubelle', 96.5, 17.8, 0.3);
+    CL.jeu.joueur.placer(it.x - 6, it.z - 5, 0.8); CL.step(3); CL.photo(it.x - 7, 2.4, it.z - 6, it.x, 0.8, it.z);
+    window.P.repos = CL.bench(60);
+    CL.photo(it.x - 4.5, 2.2, it.z - 4.5, it.x + 0.5, 0.6, it.z);
+    return [[`au repos, devant une poubelle du bourg : ${P.repos}`, true]];
+  });
+  await capture('boites-poubelle-avant');
+  // 2. le van sur la poubelle de la rangée sud (96,5), lancé à 9 m/s le long du trottoir
+  await etape('van-poubelle', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu, D = M.debris;
+    const auVan = CL.remonter('van');
+    const it = P.pres('poubelle', 96.5, 17.8, 0.3);
+    const r = P.lancer(it, 1, 0, 14, 9, 0, -0.9);
+    const c = it.chute;
+    window.P.van = { it, r, sons: [...SONS], vol: c && !!c.vol, T: c && c.T, tours: c && c.vol ? (c.om * c.T - c.rest) / (2 * Math.PI) : 0 };
+    log.push([`le van à ${r.vAvant.toFixed(1)} m/s sur la poubelle : il continue (${(r.vApres ?? 0).toFixed(1)} m/s) ; elle s'envole (${P.van.vol ? 'en ' + P.van.T.toFixed(2) + ' s, ' + P.van.tours.toFixed(0) + ' tour en plus' : 'non'}) ; aucun autre renversé (${r.autres.join(', ') || 'aucun'})`,
+      auVan && r.touche && r.vApres > r.vAvant * 0.85 && P.van.vol && !r.autres.length]);
+    log.push([`au choc : ${D.compter().air} détritus en l'air ; les sons : ${SONS.join(', ')}`, D.compter().air >= 8 && SONS.includes('bac') && SONS.includes('papiers')]);
+    // (de près : derrière, au ras de la façade, la poubelle qui s'envole de ce côté, le van qui file à côté)
+    { const g = it.g.position; CL.photo(it.x - 5.5, 1.5, it.z + 0.5, g.x + 0.8, g.y + 0.8, g.z); }
+    return log;
+  });
+  await capture('boites-poubelle-envol');
+  await ev(() => { CL.ctrl.ky = 1; CL.photo(); CL.step(1); });
+  await capture('boites-poubelle-envol-jeu');
+  await etape('van-poubelle-2', () => {
+    const log = [], M = CL.mobilier, D = M.debris, it = P.van.it;
+    CL.ctrl.ky = 0; P.freiner();
+    CL.step(60 * 6);
+    const b = P.bilan(), c = it.chute, sons = [...new Set(SONS)];
+    log.push([`la poubelle a volé à ${P.suivi.haut.toFixed(2)} m au plus haut ; couchée à ${Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z).toFixed(1)} m de sa place, son couvercle ouvert (${(P.ouv(it) * 180 / Math.PI).toFixed(0)} degrés ; ${(P.suivi.ouv * 180 / Math.PI).toFixed(0)} au plus)`, P.suivi.haut > 0.3 && it.etat === 'couche' && P.ouv(it) > 0.3 && P.couche(it).libre && P.couche(it).cache]);
+    log.push([`${b.n} détritus (${Object.entries(b.par).map(([k, v]) => k + ' ' + v).join(', ')}) ; au sol, le papier en ${b.tPapier.toFixed(2)} s en moyenne, les canettes et le reste de lourd en ${b.tLourd.toFixed(2)} s ; le papier plane (${b.vy.toFixed(2)} m/s une fois l'élan passé), monte jusqu'à ${b.haut.toFixed(1)} m, ${b.balance} sur ${b.papiers} se balancent`,
+      b.n >= 12 && !(b.tPapier < b.tLourd * 1.3) && b.vy > -1.8 && b.vy < -0.3 && b.haut > 1.5 && b.balance >= 1 && (b.par.canette || 0) + (b.par.bouteille || 0) >= 1]);
+    log.push([`les sons : ${sons.join(', ')} (le plastique creux, le couvercle qui claque, les papiers, le sol, une canette)`, ['bac', 'papiers', 'sol'].every(s => sons.includes(s)) && (sons.includes('canette') || sons.includes('plastique')) && sons.includes('couvercle')]);
+    window.P.restes0 = P.restes(it);
+    log.push([`par terre : ${D.compter().sol} morceaux, dont ${P.restes0} gardés pour l'équipe`, P.restes0 >= 2 && P.restes0 <= 9]);
+    P.vue(it, 4.5, 3);
+    return log;
+  });
+  await capture('boites-poubelle-sol');
+  // ce qui n'est pas gardé disparaît ; une voiture de la départementale passe sans s'arrêter (la poubelle couchée sur le trottoir)
+  await etape('disparus', () => {
+    const log = [], M = CL.mobilier, D = M.debris, it = P.van.it;
+    for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
+    const V = CL.voitures().slice().sort((a, b) => Math.abs(b.zVoie - it.z) - Math.abs(a.zVoie - it.z)).pop(); V.x = it.x - V.sens * 70; V.v = V.vmax; V.a = 0; V.arret = 0; V.immobile = 0;
+    let vmin = 99, passe = false, pourquoi = '';
+    for (let k = 0; k < 60 * 50; k++) {
+      CL.step(1);
+      if (Math.abs(V.x - it.x) < 25 && V.v < vmin) { vmin = V.v; const o = V.obst; pourquoi = `en ${(V.x - it.x).toFixed(1)} m, voie ${V.z.toFixed(1)}, ${o ? (o.couche ? 'un couché ' + o.z0.toFixed(1) + ' à ' + o.z1.toFixed(1) : o.veh ? 'un véhicule en ' + o.x.toFixed(1) + ', ' + o.z.toFixed(1) : 'un obstacle en ' + (o.x ?? 0).toFixed(1) + ', ' + (o.z ?? 0).toFixed(1)) : 'rien devant (une voiture ?)'}`; }
+      if ((V.x - it.x) * V.sens > 30) passe = true;
+    }
+    const c = D.compter();
+    log.push([`50 s plus tard : ${c.n} morceaux par terre, tous gardés pour l'équipe (${c.gardes}) ; les autres ont disparu (${D.stats.lances} lancés)`, c.n === c.gardes && c.gardes === P.restes0 && c.air === 0]);
+    log.push([`une voiture de la départementale passe à côté de la poubelle couchée sans s'arrêter (au plus lent ${vmin.toFixed(1)} m/s${vmin < 4 ? ', ' + pourquoi : ''} ; COUCHES ${it.obs ? 'la voit, de z = ' + it.obs.z0.toFixed(1) + ' à ' + it.obs.z1.toFixed(1) : 'rien'})`, passe && vmin > 4]);
+    return log;
+  });
+  // 3. le tracteur sur une boîte aux lettres de la route du château (la plus basse) : sa porte, les lettres
+  await etape('tracteur-boite', () => {
+    const log = [], M = CL.mobilier, D = M.debris, R = CL.relief.ROUTE;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const auT = CL.remonter('tracteur');
+    const it = M.liste.filter(x => x.genre === 'boite').sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[0];
+    let i0 = 0, d0 = 1e9; for (let i = 2; i < R.n - 2; i++) { const d = Math.hypot(R.x[i] - it.x, R.z[i] - it.z); if (d < d0) { d0 = d; i0 = i; } }
+    const tx = R.x[i0 + 2] - R.x[i0 - 2], tz = R.z[i0 + 2] - R.z[i0 - 2], l = Math.hypot(tx, tz), ux = tx / l, uz = tz / l, nx = it.x - R.x[i0], nz = it.z - R.z[i0], lat = nx * -uz + nz * ux;
+    // (sur la chaussée, décalé vers la boîte : le bord du tracteur la touche)
+    const s = Math.sign(lat), ox = uz * s * 0.9, oz = -ux * s * 0.9;
+    const r = P.lancer(it, ux, uz, 14, 5, ox, oz);
+    window.P.boite = { it, sons: [...SONS] };
+    log.push([`le tracteur à ${r.vAvant.toFixed(1)} m/s sur une boîte aux lettres : il continue (${(r.vApres ?? 0).toFixed(1)} m/s) ; aucun autre renversé (${r.autres.join(', ') || 'aucun'})`, auT && r.touche && r.vApres > r.vAvant * 0.85 && !r.autres.length]);
+    const c = D.compter();
+    log.push([`au choc : ${c.air} lettres en l'air ; les sons : ${SONS.join(', ')}`, c.air >= 4 && SONS.includes('boite') && SONS.includes('papiers')]);
+    { const y = CL.relief.sol(it.x, it.z); CL.photo(it.x + ux * 2.8 - uz * s * 3.2, y + 2.0, it.z + uz * 2.8 + ux * s * 3.2, it.x + ux * 0.6, y + 1.0, it.z + uz * 0.6); }
+    return log;
+  });
+  await capture('boites-lettres-envol');
+  await ev(() => { CL.photo(); CL.step(1); });
+  await capture('boites-lettres-envol-jeu');
+  await etape('tracteur-boite-2', () => {
+    const log = [], M = CL.mobilier, D = M.debris, it = P.boite.it;
+    P.freiner();
+    CL.step(60 * 6);
+    const b = P.bilan();
+    log.push([`la boîte aux lettres couchée au pied de son poteau (${Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z).toFixed(2)} m), sa porte ouverte (${(P.ouv(it) * 180 / Math.PI).toFixed(0)} degrés)`, it.etat === 'couche' && Math.hypot(it.g.position.x - it.x, it.g.position.z - it.z) < 0.3 && P.ouv(it) > 0.4 && P.couche(it).cache]);
+    log.push([`${b.n} lettres (${Object.entries(b.par).map(([k, v]) => k + ' ' + v).join(', ')}) : une ou deux publicités ; au sol en ${b.tPapier.toFixed(2)} s en moyenne ; elles planent (${b.vy.toFixed(2)} m/s), ${b.balance} sur ${b.papiers} se balancent`, b.n >= 5 && (b.par.pub === 1 || b.par.pub === 2) && b.tPapier > 1.2 && b.vy > -1.8 && b.vy < -0.3]);
+    P.vue(it, 4, 2.6);
+    return log;
+  });
+  await capture('boites-lettres-sol');
+  // 4. le van sur une corbeille du square du quartier des Varennes : elle s'envole, couchée elle roule
+  await etape('corbeille', () => {
+    const log = [], M = CL.mobilier, D = M.debris;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    CL.remonter('van');
+    const it = P.pres('corbeille', -12, -159.3, 0.3) || M.liste.find(x => x.genre === 'corbeille');
+    let best = null;
+    for (let a = 0; a < 16; a++) { const dx = Math.cos(a * Math.PI / 8), dz = Math.sin(a * Math.PI / 8); const ok = [3, 6, 9, 12].every(d => { const S = new CL.camera.position.constructor(it.x - dx * d, 0, it.z - dz * d); return !CL.col.resoudre(S, 1.3); }); if (ok) { best = [dx, dz]; break; } }
+    if (!best) return [['un chemin dégagé jusqu\'à la corbeille', false]];
+    const r = P.lancer(it, best[0], best[1], 12, 7, -best[1] * 0.7, best[0] * 0.7);
+    P.freiner();
+    let roule = 0; for (let k = 0; k < 60 * 4; k++) { CL.step(1); if (it.chute && it.chute.ro) roule = Math.max(roule, Math.abs(it.chute.ro)); }
+    log.push([`le van à ${r.vAvant.toFixed(1)} m/s sur une corbeille : couchée (${it.etat}), elle a roulé sur son flanc (${(roule * 180 / Math.PI).toFixed(0)} degrés) ; ${P.bilan().n} détritus ; les sons : ${[...new Set(SONS)].join(', ')}`, r.touche && it.etat === 'couche' && roule > 0.5 && P.bilan().n >= 3 && SONS.includes('corbeille')]);
+    P.vue(it, 4.5, 3);
+    return log;
+  });
+  await capture('boites-corbeille');
+  // 5. le vélo : au pas, il bute contre la poubelle (rien) ; lancé, il la renverse (« Oups ! »)
+  await etape('velo', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const G0 = CL.gares.find(g => !g.pris && !g.mur && g.genre !== 'enfant'), co = Math.cos(G0.h), si = Math.sin(G0.h);
+    for (const k of [1, -1, 1.4, -1.4]) { CL.teleporter(G0.x - co * 0.75 * k, G0.z + si * 0.75 * k, G0.h); CL.step(3); const q = CL.veloProche; if (q && q.gare === G0) { CL.prendreVelo(q); CL.finirGeste(); CL.step(5); break; } }
+    if (!(J.auVolant && J.veh.genre === 'velo')) return [['sur un vélo', false]];
+    for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
+    // (en biais, de l'autre trottoir : la poubelle de la rangée sud, en 134)
+    const it = P.pres('poubelle', 134, 17.8, 0.3), dx = 0.8, dz = 0.6;
+    CL.teleporter(it.x - dx * 6, it.z - dz * 6, Math.atan2(dx, dz)); CL.step(2);
+    let vmax = 0; for (let k = 0; k < 60 * 6; k++) { CL.ctrl.ky = CL.tr.v < 2.2 ? -1 : 0; CL.step(1); vmax = Math.max(vmax, CL.tr.v); } CL.ctrl.ky = 0;
+    log.push([`au pas (${vmax.toFixed(1)} m/s), le vélo bute contre la poubelle : elle reste debout (${it.etat})`, it.etat === 'debout']);
+    P.freiner(); CL.step(240);
+    const r2 = P.lancer(it, dx, dz, 20, 5.6);
+    log.push([`lancé (${r2.vAvant.toFixed(1)} m/s), il la renverse (${it.etat}) ; « Oups ! » (${P.tDit > 2.5})`, r2.touche && r2.vAvant > 4.2 && it.etat !== 'debout' && P.tDit > 2.5]);
+    P.freiner();
+    for (let k = 0; k < 60 * 3; k++) CL.step(1);
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    return log;
+  });
+  // 6. la sauvegarde : ce qui est par terre (la poubelle, son couvercle, ce qui attend l'équipe), gardé puis repris
+  await etape('sauvegarde', () => {
+    const log = [], M = CL.mobilier, D = M.debris, it = P.van.it;
+    const S = JSON.stringify(M.instantane()), e = JSON.parse(S).find(x => x[0] === it.k);
+    const liste = () => D.restes(it, []).map(p => [p.nom, p.x, p.z]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
+    const pose0 = it.g.position.clone(), ouv0 = P.ouv(it), r0 = liste();
+    log.push([`la partie garde la poubelle couchée, son couvercle (${e && e[3].ouv}) et ce qui attend l'équipe (${e && e[5] ? e[5].length : 0} morceaux) : ${S.length} caractères pour ${JSON.parse(S).length} objets par terre`, !!e && e[3].ouv > 0.3 && e[5] && e[5].length === P.restes0]);
+    // (la page rechargée : tout remis, puis repris)
+    const couches = M.liste.filter(x => x.etat === 'couche'); for (const x of couches) M.remettre(x);
+    CL.step(60);
+    const vide = D.n === 0 && couches.every(x => x.etat === 'debout');
+    M.reprendre(JSON.parse(S));
+    CL.step(30);
+    const r1 = liste(), memes = r0.length === r1.length && r0.every((a, i) => a[0] === r1[i][0] && Math.abs(a[1] - r1[i][1]) < 0.002 && Math.abs(a[2] - r1[i][2]) < 0.002);
+    log.push([`reprise : couchée là où elle était (${it.g ? it.g.position.distanceTo(pose0).toFixed(3) : '?'} m), son couvercle ouvert pareil (${(ouv0 * 180 / Math.PI).toFixed(0)} puis ${(P.ouv(it) * 180 / Math.PI).toFixed(0)} degrés), les mêmes morceaux par terre aux mêmes places (${memes ? r1.length + ', à 2 mm près' : JSON.stringify(r0) + ' / ' + JSON.stringify(r1)})`,
+      vide && it.etat === 'couche' && it.g && it.g.position.distanceTo(pose0) < 0.01 && Math.abs(P.ouv(it) - ouv0) < 0.02 && memes && P.couche(it).cache]);
+    return log;
+  });
+  // 7. ce que ça coûte : au repos (rien en l'air, rien par terre), puis pendant l'effet (une poubelle renversée)
+  await etape('cout', () => {
+    const log = [], M = CL.mobilier, D = M.debris, J = CL.jeu, tr = CL.tr;
+    if (P.suivi) P.suivi.on = false; // (le suivi du banc ne compte pas)
+    // heurter : à chaque image, pour le véhicule conduit (sans rien toucher, au bourg)
+    const x0 = tr.pos.x, z0 = tr.pos.z, v0 = tr.v; tr.pos.set(60, 0, 10); tr.v = 12; tr.vT = 0;
+    const t0 = performance.now(); let n = 0; for (let k = 0; k < 20000; k++) n += M.heurter(tr, 'van', 1 / 60);
+    const hm = (performance.now() - t0) / 20000; tr.pos.set(x0, 0, z0); tr.v = v0;
+    // le même cadrage qu'au repos, devant une autre poubelle de la rangée sud ; renversée vers la rue, à 8 m/s
+    const it = P.pres('poubelle', 52, 17.8, 0.3);
+    J.joueur.placer(it.x - 6, it.z - 5, 0.8); CL.step(3); CL.photo(it.x - 7, 2.4, it.z - 6, it.x, 0.8, it.z);
+    const repos = CL.bench(120);
+    M.renverser(it, 0, -8, it.x, it.z + 1.2, null);
+    const nMax = D.compter().n;
+    let tm = 0, ni = 0; const maj0 = D.maj; D.maj = function (dt) { const a = performance.now(); maj0.call(this, dt); tm += performance.now() - a; ni++; };
+    const effet = CL.bench(120);
+    D.maj = maj0;
+    log.push([`au repos (le même cadrage, rien de renversé) : ${repos} ; pendant l'effet (une poubelle renversée, ${nMax} morceaux lancés, ${D.compter().air} encore en l'air après deux secondes) : ${effet} ; les débris : ${(tm / Math.max(1, ni) * 1000).toFixed(1)} µs par image, ${D.ims.filter(m => m.visible).length} appels de dessin ; heurter ${(hm * 1000).toFixed(2)} µs par image (${n})`, n === 0]);
+    log.push([`renversées ${M.stats.renverses}, ${D.stats.lances} morceaux lancés en tout`, M.stats.renverses >= 5]);
+    return log;
+  });
+  // (le van, arrêté près de la poubelle couchée : l'équipe attendrait qu'il s'en aille ; on le gare dans la rue)
+  await ev(() => { CL.remonter('van'); CL.teleporter(60, 11.7, Math.PI / 2); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(5); });
+  // 8. l'équipe : la poubelle de la rangée sud (96,5), regardée de près à 10 h un jour ouvré : le cône, ils ramassent, elle
+  // est relevée, roulée à sa place ; remise
+  await etape('equipe-poubelle', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu, it = P.van.it;
+    let d = Math.floor(J.minutes / 1440) + 1; while (d % 7 === 4 || d % 7 === 5 || d === 17 || d === 24) d++; J.minutes = d * 1440 + 600;
+    for (const x of M.liste) if (x.etat === 'couche' && x !== it) M.remettre(x); // (les autres, loin : remis)
+    const g = it.g.position;
+    J.joueur.placer(g.x - 9, g.z - 6, 0.8); CL.step(3);
+    CL.photo(g.x - 10, 3.5, g.z - 8, g.x, 0.6, g.z); CL.renderer.render(CL.scene, CL.camera);
+    M.forcer(it);
+    let E = null; for (let k = 0; k < 600 && !E; k++) { CL.step(1); E = M.equipe; }
+    if (!E) return [['une équipe vient pour la poubelle', false]];
+    window.P.E = E; const r0 = P.restes(it);
+    let ramasses = 0, releve = false, roule = 0, p0 = null, cone = false;
+    for (let k = 0; k < 60 * 60 && !(E.sa >= 3 && E.sb >= 2); k++) { CL.step(1); if (E.sb >= 2) cone = true; if (E.sa === 2) releve = true; }
+    log.push([`une équipe vient (phase ${E.phase}) : le cône posé (${cone}) ; ils ramassent (${r0 - P.restes(it)} sur ${r0} déjà) ; A relève la poubelle (${releve}) et la roule vers sa place`, E.phase === 30 && cone && releve && M.cone.parent === CL.scene]);
+    { const a = E.A.w.p.pos; CL.photo(a.x - 4, 2.4, a.z - 4.5, a.x + 0.3, 0.7, a.z); }
+    return log;
+  });
+  await capture('boites-equipe-releve');
+  await etape('equipe-poubelle-2', () => {
+    const log = [], M = CL.mobilier, E = P.E, it = P.van.it;
+    let roule = false;
+    for (let k = 0; k < 60 * 120 && it.etat !== 'debout'; k++) { CL.step(1); if (E.sa === 3) roule = true; }
+    log.push([`roulée jusqu'à sa place (${roule}), tout ramassé (${P.restes(it)}), remise dans le décor : son couvercle, sa boîte, ses triangles ; plus de maillage à elle`, P.remis(it) && M.stats.parEquipe >= 1]);
+    let parti = false; for (let k = 0; k < 60 * 120 && !parti; k++) { CL.step(1); parti = !M.equipe; }
+    log.push(['ils reprennent le cône et repartent', parti]);
+    return log;
+  });
+  await ev(() => { const it = P.van.it; CL.photo(it.x - 3, 1.8, it.z - 3.5, it.x, 0.5, it.z); });
+  await capture('boites-poubelle-remise');
+  // 9. la boîte aux lettres : renversée là où on la regarde ; l'équipe ramasse les lettres, la relève à deux sur son pied
+  await etape('equipe-boite', () => {
+    const log = [], M = CL.mobilier, J = CL.jeu, D = M.debris;
+    const it = M.liste.filter(x => x.genre === 'boite').sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[1];
+    J.joueur.placer(it.x + 3, it.z + 3, 0); CL.step(3);
+    const R = CL.relief.ROUTE; let i0 = 0, d0 = 1e9; for (let i = 0; i < R.n; i++) { const d = Math.hypot(R.x[i] - it.x, R.z[i] - it.z); if (d < d0) { d0 = d; i0 = i; } }
+    const nx = it.x - R.x[i0], nz = it.z - R.z[i0], l = Math.hypot(nx, nz) || 1;
+    M.renverser(it, nx / l * 4, nz / l * 4, it.x - nx / l * 1.2, it.z - nz / l * 1.2, null);
+    for (let k = 0; k < 60 * 8; k++) CL.step(1);
+    const r0 = P.restes(it), y = CL.relief.sol(it.x, it.z);
+    J.joueur.placer(it.x - nx / l * 9, it.z - nz / l * 9, 0); CL.step(3);
+    CL.photo(it.x - nx / l * 10 + 2, y + 3.5, it.z - nz / l * 10 + 2, it.x, y + 0.5, it.z); CL.renderer.render(CL.scene, CL.camera);
+    M.forcer(it);
+    let E = null; for (let k = 0; k < 600 && !E; k++) { CL.step(1); E = M.equipe; }
+    if (!E) return [['une équipe vient pour la boîte aux lettres', false]];
+    let leve = false; for (let k = 0; k < 60 * 120 && !(E.sa === 7 && E.ta > 1.2); k++) { CL.step(1); if (E.sa === 7) leve = true; }
+    window.P.bl = it;
+    log.push([`une équipe vient pour la boîte aux lettres (${r0} morceaux à ramasser) : ils ramassent tout (${P.restes(it)}), puis la relèvent à deux sur son pied (${leve})`, leve && P.restes(it) === 0]);
+    CL.photo(it.x - nx / l * 4 + 1.5, y + 2, it.z - nz / l * 4 + 1.5, it.x, y + 0.9, it.z);
+    return log;
+  });
+  await capture('boites-equipe-boite');
+  await etape('equipe-boite-2', () => {
+    const log = [], M = CL.mobilier, it = P.bl;
+    for (let k = 0; k < 60 * 20 && it.etat !== 'debout'; k++) CL.step(1);
+    log.push([`la boîte aux lettres remise (sa porte refermée, sa boîte, ses triangles)`, P.remis(it)]);
+    let parti = false; for (let k = 0; k < 60 * 120 && !parti; k++) { CL.step(1); parti = !M.equipe; }
+    log.push([`l'équipe repart (renversées ${M.stats.renverses}, remises ${M.stats.remis}, dont ${M.stats.parEquipe} par l'équipe)`, parti && M.stats.parEquipe >= 2]);
     return log;
   });
 }

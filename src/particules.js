@@ -227,6 +227,212 @@ export class Traces {
 }
 const qeu = new THREE.Euler();
 
+/* ---------------------------------------------------------------- ce qui vole d'une boîte aux lettres, d'une poubelle
+   Une boîte aux lettres ou une poubelle renversée en véhicule (mobilier.js ; Teddy, 09/12/2026 : « les boites aux lettres
+   ne se detruisent pas : il faut et poubelles aussi avec un effet de lettre ou detritus qui volent ») : des lettres, des
+   enveloppes de kraft, une ou deux publicités, des papiers, des papiers froissés, des canettes, une bouteille, un sac, un sac
+   noir noué, des épluchures. Le papier freine fort dans l'air et plane, une fois l'élan du choc passé : une feuille se
+   balance d'un côté à l'autre en penchant dans le sens où elle glisse (elle descend plus vite au milieu du balancement),
+   ou tourne sur elle-même en glissant (en hélice) ; le reste retombe, rebondit, une canette roule. Par terre, ils restent un
+   moment puis rétrécissent ; ceux qui restent (reste : ce que les services techniques ramassent) attendent qu'on les retire.
+   Rien ne traverse un mur (les boîtes de collision). En instances : trois formes (une plaque, un cylindre, une boule), un
+   appel de dessin chacune tant qu'il y en a (aucun sinon, ni loin de la caméra) ; la matière des particules (le même
+   programme, rien à compiler) ; seuls les morceaux qui bougent partent à la carte graphique, rien quand tout est posé. */
+// f : la forme (0 une plaque, dans le plan x z ; 1 un cylindre, le long de y ; 2 une boule) ; t : sa taille (x, y, z : la
+// plaque entière, le rayon et la hauteur du cylindre, les rayons de la boule) ; c : ses couleurs ; p : sa prise à l'air (1 :
+// une feuille de papier, qui plane ; 0 : rien) ; r : ce qu'il rebondit ; roule : par terre, il roule (couché sur le flanc).
+// (Un peu plus grands que nature, le papier surtout : de la caméra du jeu, à 8 m, une vraie lettre ne fait que quelques
+// points)
+export const DEBRIS = {
+  lettre: { f: 0, t: [0.29, 0.005, 0.15], c: [0xf6f4ee, 0xffffff, 0xedf0f5], p: 1 },
+  kraft: { f: 0, t: [0.31, 0.006, 0.21], c: [0xc99a5b, 0xb98a4e, 0xd3ab72], p: 1 },
+  pub: { f: 0, t: [0.27, 0.004, 0.38], c: [0xe5463b, 0xf2c230, 0x3d8bd6, 0x6dbb45, 0xe06aa8], p: 1 },
+  papier: { f: 0, t: [0.23, 0.005, 0.18], c: [0xf2efe6, 0xe6e1d3, 0xdcd6c6], p: 0.9 },
+  sac: { f: 0, t: [0.36, 0.007, 0.29], c: [0xe9eef1, 0xd3dde4], p: 0.8 },
+  epluchure: { f: 0, t: [0.1, 0.014, 0.045], c: [0xdc8a2e, 0xd9c548, 0x9b7a3e], p: 0.3 },
+  canette: { f: 1, t: [0.04, 0.14, 0.04], c: [0xc8202a, 0xc2c6cc, 0x2f8f4a, 0x2a5db0], p: 0, r: 0.35, roule: true },
+  bouteille: { f: 1, t: [0.05, 0.29, 0.05], c: [0xa9d6e8, 0xc9e7ef], p: 0.05, r: 0.45, roule: true },
+  froisse: { f: 2, t: [0.065, 0.06, 0.07], c: [0xeeebe3, 0xd9d3c4], p: 0.35, r: 0.3 },
+  noir: { f: 2, t: [0.21, 0.18, 0.19], c: [0x34363c], p: 0, r: 0.12 },
+  trognon: { f: 2, t: [0.035, 0.05, 0.035], c: [0xd8c08a], p: 0, r: 0.2 },
+};
+const dm4 = new THREE.Matrix4(), dqa = new THREE.Quaternion(), dqb = new THREE.Quaternion(), dp = new THREE.Vector3(), de = new THREE.Vector3();
+const AXE_X = new THREE.Vector3(1, 0, 0), DSONDE = new THREE.Vector3(), DEUXPI = Math.PI * 2;
+const ramener = a => a - DEUXPI * Math.round(a / DEUXPI); // (un angle entre -pi et pi)
+export class Debris {
+  // col : les collisions (rien ne traverse un mur) ; max : combien à la fois
+  constructor(scene, camera, col, max = 256) {
+    this.camera = camera; this.col = col; this.max = max;
+    const mat = new THREE.MeshLambertMaterial({ flatShading: true }); // (les mêmes réglages que les particules : le même programme)
+    const geos = [new THREE.BoxGeometry(1, 1, 1), new THREE.CylinderGeometry(1, 1, 1, 8), new THREE.IcosahedronGeometry(1, 0)];
+    this.ims = geos.map(g => {
+      const im = new THREE.InstancedMesh(g, mat, max);
+      im.count = 0; im.frustumCulled = false; im.name = 'débris'; im.setColorAt(0, new THREE.Color()); im.visible = false;
+      scene.add(im); return im;
+    });
+    this.listes = [[], [], []];
+    this.libres = [];
+    for (let i = 0; i < max; i++) this.libres.push({ s: null, nom: '', f: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pit: 0, pr: 0, spin: 0, wp: 0, ws: 0, wy: 0, ph: 0, A: 0, w: 0, tilt: 0, ua: 0, helice: false, mode: 0, t: 0, vie: 0, fin: 0, k: 1, c: new THREE.Color(), it: null, reste: false, gx: 1e9, gz: 1e9, gy: 0, lev: 0, rebonds: 0, sale: 0, tombe: 0 });
+    this.bruit = null; // (nom, x, z, k) : un bruit (mobilier.js : une canette qui tombe et roule)
+    this.stats = { lances: 0, retires: 0, poses: 0 };
+  }
+  get n() { return this.listes[0].length + this.listes[1].length + this.listes[2].length; }
+  // un morceau (nom : DEBRIS) en (x, y, z), lancé à (vx, vy, vz) ; sa couleur (sinon, l'une des siennes) ; à qui il est
+  // (it : ce qui l'a laissé tomber, mobilier.js) ; reste : il attend qu'on le ramasse (retirer)
+  lancer(nom, x, y, z, vx, vy, vz, couleur = null, it = null, reste = false) {
+    const S = DEBRIS[nom], p = S && this.libres.pop();
+    if (!p) return null;
+    const R = Math.random;
+    p.s = S; p.nom = nom; p.f = S.f; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz;
+    p.t = 0; p.mode = 0; p.fin = 0; p.k = 1; p.it = it; p.reste = reste; p.rebonds = 0; p.tombe = 0;
+    p.vie = reste ? Infinity : 22 + R() * 20;
+    p.c.setHex(couleur ?? S.c[Math.floor(R() * S.c.length)]);
+    // le balancement d'une feuille (dans le plan vertical de ua, de A mètres, w rad/s, penchée jusqu'à tilt) ; ou l'hélice
+    p.helice = S.p > 0.5 && R() < 0.35; p.ph = R() * DEUXPI; p.A = 0.18 + R() * 0.32; p.w = 2.6 + R() * 2.2; p.tilt = 0.4 + R() * 0.5;
+    p.ua = R() * DEUXPI; p.wy = (R() - 0.5) * 0.5;
+    p.yaw = S.p > 0.5 ? p.ua : R() * DEUXPI; p.pit = R() * DEUXPI; p.pr = p.pit; p.spin = R() * DEUXPI;
+    p.wp = (R() < 0.5 ? -1 : 1) * (6 + R() * 10); p.ws = (R() - 0.5) * 10;
+    p.gx = 1e9; p.lev = 0.012 + R() * 0.01; p.sale = 2;
+    this.listes[p.f].push(p); this.stats.lances++;
+    return p;
+  }
+  // posé par terre, tel quel (une partie reprise : mobilier.js, reprendre)
+  poser(nom, x, z, yaw, spin, couleur, it) {
+    const p = this.lancer(nom, x, 0, z, 0, 0, 0, couleur, it, true);
+    if (!p) return null;
+    p.yaw = yaw; p.spin = spin; p.gx = x; p.gz = z; p.gy = solEn(x, z); this.coucher(p); p.mode = 2; p.vx = p.vz = 0;
+    return p;
+  }
+  // couché par terre (la plaque à plat, le cylindre sur le flanc ; la boule comme elle est) : sa hauteur ; son assiette
+  // quand il s'y pose
+  coucher(p, assiette = true) {
+    const S = p.s;
+    if (S.f === 0) { if (assiette) { p.pit = (Math.random() - 0.5) * 0.06; p.pr = p.pit; } p.y = p.gy + S.t[1] / 2 + p.lev; }
+    else if (S.f === 1) { if (assiette) { p.pit = Math.PI / 2; p.pr = p.pit; } p.y = p.gy + S.t[0]; }
+    else p.y = p.gy + S.t[1] * 0.8;
+  }
+  // les morceaux gardés de it, par terre (mobilier.js : l'équipe les ramasse) ; dans out
+  restes(it, out) {
+    for (const L of this.listes) for (const p of L) if (p.it === it && p.reste && p.fin <= 0 && p.mode === 2) out.push(p);
+    return out;
+  }
+  // ramassé : il disparaît (il rétrécit)
+  retirer(p) { if (p.fin <= 0) p.fin = 0.3; p.reste = false; p.vie = 0; this.stats.retires++; }
+  // tout ce qui reste de it (remis sans équipe ; une partie qu'on quitte)
+  vider(it) { for (const L of this.listes) for (const p of L) if (p.it === it) { p.it = null; if (p.fin <= 0) p.fin = 0.3; p.reste = false; } }
+  // ce qu'on garde de it (la sauvegarde) : [nom, x, z, cap, tour, couleur] de chaque morceau gardé
+  garder(it) {
+    const out = [], r3 = v => Math.round(v * 1000) / 1000;
+    for (const L of this.listes) for (const p of L) if (p.it === it && p.reste && p.fin <= 0) out.push([p.nom, r3(p.x), r3(p.z), r3(p.yaw), r3(p.spin), p.c.getHex()]);
+    return out;
+  }
+  // combien en l'air, par terre, gardés (essais)
+  compter() {
+    let air = 0, sol = 0, gardes = 0, papierAir = 0;
+    for (const L of this.listes) for (const p of L) { if (p.fin > 0) continue; if (p.mode === 0) { air++; if (p.s.p > 0.5) papierAir++; } else sol++; if (p.reste) gardes++; }
+    return { air, sol, gardes, papierAir, n: this.n };
+  }
+  // Un pas : rend faux s'il a fini de disparaître
+  avancer(p, dt) {
+    const S = p.s;
+    if (p.fin > 0) { p.fin -= dt; p.k = Math.max(0, p.fin / 0.6); p.sale = p.sale || 1; return p.fin > 0; }
+    if (p.mode === 2) { if (p.vie !== Infinity && (p.vie -= dt) <= 0) p.fin = 0.6; return true; }
+    p.t += dt; p.sale = p.sale || 1;
+    let x = p.x, z = p.z;
+    if (p.mode === 0) {
+      // en l'air : une traînée (linéaire), presque nulle pendant l'élan du choc (il monte), forte ensuite pour le papier (il
+      // plane à 1 m/s)
+      const P = S.p, u = Math.min(1, p.t / 0.7), kd = 0.15 + P * 9.5 * u * u, e = Math.exp(-kd * dt), vt = 9.81 / kd;
+      p.vx *= e; p.vz *= e; p.vy = (p.vy + vt) * e - vt;
+      let sx = 0, sz = 0, sy = 0;
+      if (P > 0.5) {
+        // le vol plané, une fois l'élan passé (b de 0 à 1) : son plan tourne doucement, il s'y balance ou s'y vrille
+        const b = Math.min(1, Math.max(0, (p.t - 0.25) / 0.7));
+        p.ph += p.w * dt; p.ua += p.wy * dt;
+        const ux = Math.sin(p.ua), uz = Math.cos(p.ua);
+        p.yaw = p.ua;
+        p.pit += p.wp * dt * (p.helice ? 1 : 1 - b); p.spin += p.ws * dt * (1 - b);
+        if (p.helice) { p.wp += (Math.sign(p.wp) * 9 - p.wp) * Math.min(1, dt * 2); sx = ux * 0.5 * b; sz = uz * 0.5 * b; p.pr = p.pit; }
+        else {
+          const sw = p.A * p.w * Math.cos(p.ph) * b; sx = ux * sw; sz = uz * sw; sy = -0.35 * b * Math.cos(2 * p.ph);
+          p.pit = ramener(p.pit); p.pr = p.pit * (1 - b) + p.tilt * Math.sin(p.ph) * b; // (il penche du côté où il glisse)
+        }
+      } else { p.pit += p.wp * dt; p.spin += p.ws * dt; p.pr = p.pit; }
+      x += (p.vx + sx) * dt; z += (p.vz + sz) * dt; p.y += (p.vy + sy) * dt;
+      if (Math.abs(x - p.gx) + Math.abs(z - p.gz) > 0.4) { p.gx = x; p.gz = z; p.gy = solEn(x, z); }
+      // un mur, une façade, une voiture garée : il s'y arrête
+      if (p.y < p.gy + 3) { DSONDE.set(x, 0, z); if (this.col.resoudre(DSONDE, 0.06)) { x = DSONDE.x; z = DSONDE.z; p.vx *= -0.15; p.vz *= -0.15; p.wy = -p.wy; } }
+      const bas = S.f === 0 ? S.t[0] * 0.25 : S.f === 1 ? Math.max(S.t[0], S.t[1] * 0.35) : S.t[1] * 0.8;
+      if (p.y <= p.gy + bas && p.vy + sy < 0) {
+        if (S.r && p.vy < -1.6 && p.rebonds < 2) {
+          // il rebondit (une canette : elle tinte)
+          p.y = p.gy + bas; p.vy = -p.vy * S.r; p.vx *= 0.6; p.vz *= 0.6; p.wp *= 0.5; p.rebonds++;
+          if (!p.tombe) { p.tombe = 1; this.bruit?.(p.nom, x, z, Math.min(1, 0.3 + Math.abs(p.vy) * 0.2)); }
+        } else {
+          // posé : une plaque glisse un peu à plat ; un cylindre se couche en travers de sa course et roule ; une boule roule
+          p.mode = 1; p.vy = 0;
+          const v = Math.hypot(p.vx, p.vz);
+          if (S.f === 0) { p.vx *= 0.3; p.vz *= 0.3; }
+          else if (S.f === 1) { if (v > 0.01) p.yaw = Math.atan2(p.vx, p.vz) + Math.PI / 2; p.spin = 0; p.vx *= 0.75; p.vz *= 0.75; }
+          else { p.vx *= 0.45; p.vz *= 0.45; }
+          this.coucher(p);
+          if (!p.tombe) { p.tombe = 1; if (S.f === 1) this.bruit?.(p.nom, x, z, 0.35); }
+        }
+      }
+    } else {
+      // par terre : il glisse, roule, s'arrête
+      const v = Math.hypot(p.vx, p.vz), dec = S.roule ? 0.8 : S.f === 2 ? 2.5 : 4.5;
+      if (v < 0.03) { p.mode = 2; p.vx = p.vz = 0; this.stats.poses++; }
+      else {
+        const k = Math.max(0, v - dec * dt) / v; p.vx *= k; p.vz *= k;
+        x += p.vx * dt; z += p.vz * dt;
+        if (S.f === 1) p.spin += (p.vz * Math.sin(p.yaw) - p.vx * Math.cos(p.yaw)) * dt / S.t[0]; // (il roule sur son flanc)
+        else if (S.f === 2) p.pit += v * dt / S.t[1];
+        else { p.pit *= Math.exp(-10 * dt); p.pr = p.pit; }
+        if (S.f !== 0) p.pr = p.pit;
+        DSONDE.set(x, 0, z); if (this.col.resoudre(DSONDE, 0.06)) { x = DSONDE.x; z = DSONDE.z; p.vx = p.vz = 0; }
+        if (Math.abs(x - p.gx) + Math.abs(z - p.gz) > 0.4) { p.gx = x; p.gz = z; p.gy = solEn(x, z); }
+        this.coucher(p, false);
+      }
+    }
+    p.x = x; p.z = z;
+    return true;
+  }
+  maj(dt) {
+    const cam = this.camera.position;
+    for (let f = 0; f < 3; f++) {
+      const L = this.listes[f], im = this.ims[f];
+      if (!L.length) { if (im.visible) { im.visible = false; im.count = 0; } continue; }
+      let n = 0, d0 = 1e9, d1 = -1, dmin = 1e9;
+      for (let i = 0; i < L.length; i++) {
+        const p = L[i];
+        if (!this.avancer(p, dt)) { p.it = null; p.s = null; this.libres.push(p); continue; }
+        if (i !== n) { L[n] = p; p.sale = 2; }
+        const cx = p.x - cam.x, cy = p.y - cam.y, cz = p.z - cam.z, d2 = cx * cx + cy * cy + cz * cz;
+        if (d2 < dmin) dmin = d2;
+        if (p.sale) {
+          const S = p.s, k = d2 < 0.16 ? 0.001 : p.k;
+          dqa.setFromAxisAngle(AXE_Y, p.yaw); dqb.setFromAxisAngle(AXE_X, p.pr); dqa.multiply(dqb); dqb.setFromAxisAngle(AXE_Y, p.spin); dqa.multiply(dqb);
+          dm4.compose(dp.set(p.x, p.y, p.z), dqa, de.set(S.t[0] * k, S.t[1] * k, S.t[2] * k));
+          im.setMatrixAt(n, dm4);
+          if (p.sale === 2) im.setColorAt(n, p.c);
+          if (n < d0) d0 = n; if (n > d1) d1 = n;
+          p.sale = 0;
+        }
+        n++;
+      }
+      L.length = n;
+      // (seuls les morceaux qui ont bougé partent à la carte graphique)
+      if (d1 >= 0) {
+        im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges();
+        im.instanceMatrix.addUpdateRange(d0 * 16, (d1 - d0 + 1) * 16); im.instanceColor.addUpdateRange(d0 * 3, (d1 - d0 + 1) * 3);
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      }
+      im.count = n; im.visible = n > 0 && dmin < 160 * 160; // (loin, plus rien de dessiné)
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- ce que soulève un véhicule du domaine
    Fumée d'échappement (au démarrage, en roulant : les deux cheminées chromées du tracteur, le pot bas à l'arrière du van),
    traces de pneus sur l'asphalte et les pavés et fumée des pneus (ou poussière ailleurs) en dérapage, feuilles dans les

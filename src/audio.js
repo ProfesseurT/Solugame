@@ -860,6 +860,44 @@ export const son = {
       bruit(t, 0.22, 380, 0.45 * k); bruit(t + 0.02, 0.12, 1500, 0.12 * k, 'bandpass');
       { const o = note(80, t, 0.2, 'sine', 0.22 * k, sfx); o.frequency.exponentialRampToValueAtTime(40, t + 0.2); }
     }
+    // (09/12/2026, mobilier.js : les boîtes aux lettres et les poubelles qu'on renverse ; Teddy : « avec un effet de lettre
+    // ou detritus qui volent »)
+    else if (nom === 'boite') {
+      // la boîte aux lettres : la tôle mince de la boîte qui sonne (aigu, court), le poteau de bois qui casse au pied
+      const f0 = 780 * hasard(0.92, 1.08);
+      bruit(t, 0.06, 2600, 0.32 * k, 'bandpass');
+      for (const [r, a] of [[1, 0.05], [2.4, 0.03], [3.9, 0.018], [6.1, 0.008]]) note(f0 * r, t + 0.004, 0.42 / Math.sqrt(r), 'sine', a * k, sfx, 0, true);
+      for (let i = 0; i < 3; i++) bruit(t + 0.02 + i * 0.03 + Math.random() * 0.015, 0.045, 1600 + Math.random() * 1400, 0.22 * k * (1 - i * 0.2), 'bandpass');
+      { const o = note(95, t, 0.16, 'sine', 0.2 * k, sfx); o.frequency.exponentialRampToValueAtTime(48, t + 0.16); }
+    } else if (nom === 'bac') {
+      // la poubelle à roulettes : le plastique creux qui résonne (un « boum » grave et sa caisse), le couvercle qui claque
+      { const o = note(130 * hasard(0.92, 1.08), t, 0.32, 'triangle', 0.3 * k, sfx, 900); o.frequency.exponentialRampToValueAtTime(62, t + 0.32); }
+      bruit(t, 0.16, 520, 0.5 * k, 'bandpass');
+      note(240, t + 0.005, 0.2, 'triangle', 0.07 * k, sfx, 0, true); note(395, t + 0.005, 0.14, 'triangle', 0.04 * k, sfx, 0, true);
+      bruit(t + 0.05 + Math.random() * 0.03, 0.04, 1300, 0.22 * k, 'bandpass');
+    } else if (nom === 'corbeille') {
+      // la corbeille de rue : la tôle épaisse, plus grave et plus longue que la boîte aux lettres
+      const f0 = 360 * hasard(0.93, 1.07);
+      bruit(t, 0.08, 1500, 0.35 * k, 'bandpass');
+      for (const [r, a] of [[1, 0.06], [2.1, 0.035], [3.3, 0.02], [5.2, 0.01]]) note(f0 * r, t + 0.005, 0.7 / Math.sqrt(r), 'sine', a * k, sfx, 0, true);
+      { const o = note(85, t, 0.2, 'sine', 0.2 * k, sfx); o.frequency.exponentialRampToValueAtTime(42, t + 0.2); }
+    } else if (nom === 'couvercle') {
+      // le couvercle qui claque en butée
+      bruit(t, 0.035, 1500, 0.28 * k, 'bandpass'); note(300, t, 0.07, 'triangle', 0.08 * k, sfx, 0, true); note(170, t, 0.09, 'sine', 0.1 * k, sfx, 0, true);
+    } else if (nom === 'papiers') {
+      // les papiers qui s'envolent : un froissement, des craquements secs de plus en plus espacés et faibles
+      bruit(t, 0.35, 3800, 0.14 * k, 'bandpass');
+      for (let i = 0; i < 14; i++) { const ti = t + 0.02 + Math.pow(i / 14, 1.5) * 0.9 + Math.random() * 0.04; bruit(ti, 0.025 + Math.random() * 0.05, 2400 + Math.random() * 4500, 0.11 * k * (1 - i / 16), i % 3 ? 'bandpass' : 'highpass'); }
+    } else if (nom === 'canette') {
+      // une canette : elle tinte en tombant, rebondit, puis roule (des cliquetis qui ralentissent, la tôle qui chante un peu)
+      const f0 = 2300 * hasard(0.9, 1.12);
+      note(f0, t, 0.22, 'sine', 0.05 * k, sfx, 0, true); note(f0 * 2.7, t, 0.1, 'sine', 0.025 * k, sfx, 0, true);
+      bruit(t, 0.03, 4200, 0.12 * k, 'bandpass');
+      note(f0 * 1.04, t + 0.14, 0.16, 'sine', 0.03 * k, sfx, 0, true); bruit(t + 0.14, 0.025, 4200, 0.07 * k, 'bandpass');
+      let ti = t + 0.3;
+      for (let i = 0; i < 16; i++) { ti += 0.045 + i * 0.006 + Math.random() * 0.02; bruit(ti, 0.02, 2800 + Math.random() * 1500, 0.05 * k * (1 - i / 18), 'bandpass'); }
+      { const o = note(f0 * 0.5, t + 0.3, 0.9, 'sine', 0.008 * k, sfx, 0, true); o.frequency.linearRampToValueAtTime(f0 * 0.47, t + 1.2); }
+    }
   },
   // Deux véhicules qui se heurtent (chocs.js ; Teddy, 01/12/2026 : « une vraie physique d'une voiture qui percute »), k de 0
   // à 1 : la violence du choc (la vitesse d'approche) et la distance ; lourd de 0 à 1 (un tracteur, un camion, un car : plus
