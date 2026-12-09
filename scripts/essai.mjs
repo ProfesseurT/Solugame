@@ -3762,7 +3762,7 @@ if (scenario === 'prospects') {
         // (pas arrivé : ce qui retient la conduite assistée, de près)
         let pourquoi = '';
         if (Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z) >= 7) {
-          const P = CL.tr.pos, pl = CL.pilote(), pres = CL.autos.filter(o => Math.hypot(o.x - P.x, o.z - P.z) < 25).map(o => `${o.velo ? 'vélo' : o.poussable ? 'poussable' : o.sens ? 'voiture' : o.genre || 'autre'} à ${Math.hypot(o.x - P.x, o.z - P.z).toFixed(1)} m (${(o.v || 0).toFixed(1)} m/s)`);
+          const P = CL.tr.pos, pl = CL.pilote, pres = CL.autos.filter(o => Math.hypot(o.x - P.x, o.z - P.z) < 25).map(o => `${o.velo ? 'vélo' : o.poussable ? 'poussable' : o.sens ? 'voiture' : o.genre || 'autre'} à ${Math.hypot(o.x - P.x, o.z - P.z).toFixed(1)} m (${(o.v || 0).toFixed(1)} m/s)`);
           pourquoi = ` ; pas arrivé : ${CL.tr.v.toFixed(2)} m/s, cap ${CL.tr.h.toFixed(2)}, cède ${pl.cede}, attente ${pl.attente.toFixed(1)} s, demi-tour ${pl.demi ? 'oui' : 'non'}, autour : ${pres.join(', ') || 'rien'}`;
         }
         C.id = null; CL.step(20);
@@ -3856,7 +3856,7 @@ if (scenario === 'prospects') {
     const v = CL.vehicule('van'), p = v.p.pos;
     CL.teleporter(p.x + Math.cos(v.p.h) * 2.4, p.z - Math.sin(v.p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5);
   });
-  for (const id of [...NOUVEAUX, 'mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee', 'tourelles', 'chatelet', 'poivriere']) {
+  for (const id of [...NOUVEAUX, 'mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee', 'tourelles', 'chatelet', 'poivriere'].filter(id => !process.env.TRAJETS || process.env.TRAJETS.split(',').includes(id))) { // (TRAJETS=clemence,paulette : ces trajets-là)
     const a = await ev(id => { CL.teleporter(-90, -22, 0); CL.step(10); TP.degager(); return TP.aller(TP.arret(id)); }, id);
     ok(a.ok, `en van, en conduite assistée, du domaine jusqu'à ${id} (${a.t} s ; arrêté à ${a.d} m de l'arrêt, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`);
     if (NOUVEAUX.includes(id)) {
