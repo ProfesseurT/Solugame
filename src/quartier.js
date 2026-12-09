@@ -796,7 +796,8 @@ function finirQuartier(X) {
     for (const s of [-0.75, 0.75]) { P(0.06, 0.45, 0.45, ANTH, s, 0.225, 0); P(0.06, 0.45, 0.05, ANTH, s, 0.62, -0.25); }
     const q = Math.abs(si) > 0.5; boite(x - (q ? 0.35 : 0.95), z - (q ? 0.95 : 0.35), x + (q ? 0.35 : 0.95), z + (q ? 0.95 : 0.35));
   };
-  const corbeille = (x, z, y = 0) => { L.push(C(0.24, 0.22, 0.75, 10, '#2f5d3a', x, y + 0.45, z), C(0.02, 0.02, 0.1, 4, ANTH, x, y + 0.04, z), C(0.25, 0.25, 0.05, 10, '#24482f', x, y + 0.85, z)); boiteC(x, z, 0.5, 0.5); };
+  // (renversable en véhicule, mobilier.js : elle s'envole, roule, ses papiers et ses canettes s'éparpillent)
+  const corbeille = (x, z, y = 0) => { const it = renversable('corbeille', x, z); L.push(...it.geos(C(0.24, 0.22, 0.75, 10, '#2f5d3a', x, y + 0.45, z), C(0.02, 0.02, 0.1, 4, ANTH, x, y + 0.04, z), C(0.25, 0.25, 0.05, 10, '#24482f', x, y + 0.85, z))); it.differee(boiteC(x, z, 0.5, 0.5)); };
   const haie = (x0, z0, x1, z1, h = 0.9) => { L.push(feuille(B(x1 - x0, h, z1 - z0, HAIE, (x0 + x1) / 2, h / 2, (z0 + z1) / 2), (Math.round(x0 * 7 + z0) % 2) ? HAIE : HAIE2, 0.15)); boite(x0, z0, x1, z1); };
 
   /* -- les immeubles, le supermarché */

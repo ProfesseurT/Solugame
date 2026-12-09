@@ -3293,9 +3293,11 @@ void main() {
         pts.push([px, Math.max(sol(px, pz), k === 3 ? y : -99) + 0.035, pz]);
       }
       allee(pts, 1.3, '#cfc1a0');
-      const bx = R.x[i] - tz * s * (DEMI + 0.9) + tx * 1.4, bz = R.z[i] + tx * s * (DEMI + 0.9) + tz * 1.4, by = sol(bx, bz);
-      bati.push(B(0.08, 1.05, 0.08, '#4a3324', bx, by + 0.52, bz), B(0.42, 0.3, 0.3, pick(['#2f5d50', '#8e2a3b', '#2f4a6b']), bx, by + 1.15, bz, rot), B(0.3, 0.025, 0.015, '#d9cdb2', bx + vx * 0.155, by + 1.2, bz + vz * 0.155, rot));
-      col.boiteC(bx, bz, 0.4, 0.4);
+      // (sa boîte aux lettres : renversable, mobilier.js ; sa porte, côté route, s'ouvre sur sa charnière du bas : abattant)
+      const bx = R.x[i] - tz * s * (DEMI + 0.9) + tx * 1.4, bz = R.z[i] + tx * s * (DEMI + 0.9) + tz * 1.4, by = sol(bx, bz), cb = pick(['#2f5d50', '#8e2a3b', '#2f4a6b']), it = renversable('boite', bx, bz);
+      bati.push(...it.geos(B(0.08, 1.05, 0.08, '#4a3324', bx, by + 0.52, bz), B(0.42, 0.3, 0.27, cb, bx - vx * 0.015, by + 1.15, bz - vz * 0.015, rot)),
+        ...it.abattant(bx + vx * 0.15, by + 1.0, bz + vz * 0.15, vz, -vx, 1.75, B(0.42, 0.3, 0.03, cb, bx + vx * 0.135, by + 1.15, bz + vz * 0.135, rot), B(0.3, 0.025, 0.015, '#d9cdb2', bx + vx * 0.155, by + 1.2, bz + vz * 0.155, rot)));
+      it.boite(col.boiteC(bx, bz, 0.4, 0.4));
       const ax = x - vx * (d / 2 + 4.5), az = z - vz * (d / 2 + 4.5);
       if (procheRoute(ax, az, 9).d > 8.5) arbresChateau.push([ax, az, rm() < 0.5 ? 'chene' : 'cedre', sol(ax, az)]);
     }
@@ -3598,11 +3600,14 @@ void main() {
     bati.push(...it.geos(C(0.07, 0.1, 4.6, 6, '#2d2d33', x, 2.3, 2.9), B(0.12, 0.08, 1.1, '#2d2d33', x, 4.6, 3.4), B(0.34, 0.22, 0.34, '#ffe1a0', x, 4.45, 3.9)));
     it.boite(col.boiteC(x, 2.9, 0.3, 0.3));
   }
-  // poubelles devant quelques maisons
+  // poubelles à roulettes devant quelques maisons (renversables : mobilier.js ; f : de la maison vers la rue ; leurs roues et
+  // leur poignée côté maison, la charnière du couvercle aussi : abattant)
   for (const [x, z] of [[40.5, 2.2], [63, 2.2], [119, 2.2], [52, 17.8], [96.5, 17.8], [134, 17.8]]) {
-    bati.push(B(0.58, 0.95, 0.68, '#3d5a4a', x, 0.48, z), B(0.62, 0.06, 0.74, '#2f4a3c', x, 0.98, z));
-    col.boiteC(x, z, 0.6, 0.7);
-    contact.tache(x, z, 0.6, 0.65, 0.3, 0.1);
+    const f = z < 10 ? 1 : -1, it = renversable('poubelle', x, z);
+    bati.push(...it.geos(B(0.58, 0.95, 0.68, '#3d5a4a', x, 0.48, z), B(0.48, 0.04, 0.04, '#2f4a3c', x, 0.9, z - f * 0.36), C(0.09, 0.09, 0.05, 8, '#1d1d1d', x - 0.28, 0.09, z - f * 0.27, 'x'), C(0.09, 0.09, 0.05, 8, '#1d1d1d', x + 0.28, 0.09, z - f * 0.27, 'x')),
+      ...it.abattant(x, 0.95, z - f * 0.37, -f, 0, 1.9, B(0.62, 0.06, 0.74, '#2f4a3c', x, 0.98, z)));
+    it.boite(col.boiteC(x, z, 0.6, 0.7));
+    const a0 = contact.a.length; contact.tache(x, z, 0.6, 0.65, 0.3, 0.1); it.tache(a0, contact.a.length);
   }
   // balles de foin rondes sur les champs des collines
   for (let i = 0; i < 46; i++) {
@@ -4080,8 +4085,10 @@ void main() {
         const xc = X1 + 0.45, xr = x1 + 1.3, zr = ENTREE.z - 2.4;
         L.push(C(0.115, 0.12, 0.03, 12, '#7d8288', xr, 0.085, zr), C(0.085, 0.085, 0.86, 12, '#c4c8cc', xr, 0.53, zr), C(0.11, 0.11, 0.05, 12, '#9aa0a6', xr, 0.985, zr), C(0.09, 0.09, 0.012, 12, NOIR, xr, 1.012, zr));
         for (let k = -2; k <= 2; k++) L.push(B(0.016, 0.012, 0.17 - Math.abs(k) * 0.03, '#c4c8cc', xr + k * 0.034, 1.018, zr));
-        L.push(C(0.21, 0.19, 0.8, 10, ANTH, xc, 0.47, ENTREE.z - 1.75), C(0.22, 0.22, 0.05, 10, '#5b5f66', xc, 0.895, ENTREE.z - 1.75));
-        boites.push([xr - 0.08, zr - 0.08, xr + 0.08, zr + 0.08], [xc - 0.24, ENTREE.z - 2.0, xc + 0.24, ENTREE.z - 1.5]);
+        // (la corbeille : renversable, mobilier.js ; le cendrier de Romane reste)
+        const ic = renversable('corbeille', xc, ENTREE.z - 1.75);
+        L.push(...ic.geos(C(0.21, 0.19, 0.8, 10, ANTH, xc, 0.47, ENTREE.z - 1.75), C(0.22, 0.22, 0.05, 10, '#5b5f66', xc, 0.895, ENTREE.z - 1.75)));
+        boites.push([xr - 0.08, zr - 0.08, xr + 0.08, zr + 0.08], ic.differee([xc - 0.24, ENTREE.z - 2.0, xc + 0.24, ENTREE.z - 1.5]));
         for (const z of [P0 - 0.6, vZ(2.85)]) { L.push(B(0.7, 0.55, 0.7, BETON, xc + 0.05, 0.345, z), B(0.62, 0.04, 0.62, '#5a4a38', xc + 0.05, 0.6, z), feuille(S(0.42, '#4d6a36', xc + 0.05, 0.86, z, 1, 0.85, 1, 1), '#4d6a36', 0.4)); boites.push([xc - 0.32, z - 0.37, xc + 0.42, z + 0.37]); }
         E(0.07, 0.07, 0.24, BLANC, 3.5, 0.13, e0 - 0.35); E(0.05, 0.12, 0.05, BLANC, 3.6, 0.03, e0 - 0.35);
       }
@@ -4143,10 +4150,12 @@ void main() {
         }
         N(0.12, HT - 1.0, 0.08, BLANC, (HT - 1.0) / 2 + 0.85, 0.04, (xa + xb) / 2 + 0.6);
         boites.push([xa - 0.55, Z0 - 0.9, xb + 0.55, Z0]);
+        // (les deux poubelles à roulettes : renversables, mobilier.js ; la charnière du couvercle du côté de la poignée)
         for (const [x, c] of [[uX(16.45), '#e0b13a'], [uX(15.8), '#5b5f66']]) {
-          L.push(B(0.58, 0.92, 0.7, '#5b5f66', x, 0.53, Z0 - 0.43), B(0.62, 0.05, 0.76, c, x, 1.015, Z0 - 0.43), B(0.5, 0.04, 0.04, NOIR, x, 0.95, Z0 - 0.82));
-          for (const s of [-1, 1]) L.push(C(0.1, 0.1, 0.05, 8, NOIR, x + s * 0.25, 0.17, Z0 - 0.74, 'x'));
-          boites.push([x - 0.32, Z0 - 0.84, x + 0.32, Z0]);
+          const it = renversable('poubelle', x, Z0 - 0.43);
+          L.push(...it.geos(B(0.58, 0.92, 0.7, '#5b5f66', x, 0.53, Z0 - 0.43), B(0.5, 0.04, 0.04, NOIR, x, 0.95, Z0 - 0.82)), ...it.abattant(x, 0.99, Z0 - 0.81, -1, 0, 1.9, B(0.62, 0.05, 0.76, c, x, 1.015, Z0 - 0.43)));
+          for (const s of [-1, 1]) L.push(...it.geos(C(0.1, 0.1, 0.05, 8, NOIR, x + s * 0.25, 0.17, Z0 - 0.74, 'x')));
+          boites.push(it.differee([x - 0.32, Z0 - 0.84, x + 0.32, Z0]));
         }
       }
       // les coulures : un seul morceau, dégradé du gris de la pluie à l'enduit

@@ -16,3 +16,5 @@ Ce qui vit (`Quartier`, main.js `quartier`, `CL.quartier`) : des habitants sur l
 Les gens créés en approchant (deux par image), animés de près, une image sur trois plus loin, ni dessinés ni animés au-delà de 85 m de la caméra, rien au-delà de 240 m.
 
 (02/12/2026) `ouvertQ` passe par outils.js `ouvertLe` (les mêmes heures) ; les clients au chariot restent à l'est de la porte du supermarché : à l'ouest, Ludovic, le chef du rayon des vins, un prospect caché (restaurateurs.js).
+
+Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026).

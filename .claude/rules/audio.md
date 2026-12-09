@@ -20,3 +20,5 @@ La vraie musique (29/11/2026, musique.js) : les stations Sarment Musette, Sarmen
 Le tunnel de la Garenne (`tunnel(k)` : deux échos bouclés et assourdis, branchés seulement sous la voûte ; leurs retours à 32 et 52 ms, la voûte et ses 9 m de large, une traîne d'une seconde, mesurés hors ligne, pas écoutés) ; les cars (`klaxonCar`, `pschitt` : les portes au quai, le diesel du car qu'on conduit).
 
 Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde page dont le contexte audio est un OfflineAudioContext) : les pétarades (`claquement`, dans le bus du moteur : au niveau d'un choc de voitures, avant 23 dB sous le moteur), le mode sport plus haut et plus rauque (le van : fondamentale 76 puis 94 Hz ; la Vrille : centre du spectre 380 puis 497 Hz), aucune saturation, aucun clic ; `son.noeudsMoteur` (les bancs).
+
+(Une boîte aux lettres, une poubelle renversée, `renverse(nom, k)`, 09/12/2026 : `boite` (la tôle mince, le bois du poteau qui craque), `bac` (le plastique creux, le couvercle qui claque), `corbeille` (le métal plus épais), `couvercle`, `papiers` (le froissement), `canette` (le tintement, la canette qui roule) ; jamais écoutés.)
