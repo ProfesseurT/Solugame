@@ -350,7 +350,7 @@ const POSTURES = [
   posture({ crx: 0.24, trx: 0.06 }), // (les pattes : par cinématique inverse, au démarrage ; la queue pend, en crochet)
   posture({ by: 0.3, brx: -0.72, drx: 0.12, prx: 0.1, crx: -0.06, trx: 0.6, q: [-0.45, 0.65, 0.45], av: [0.02, 0.5, 0, -0.3, 0.3], ar: [0.14, -0.52, 2.72, -2.95, 1.5] }),
   posture({ by: 0.2, brx: -0.06, drx: 0.03, crx: -0.12, trx: 0.38, q: [-0.95, 0.75, 0.4], av: [0.04, -0.85, -0.67, 0, 1.57], ar: [0.36, -1.27, 2.95, -3.08, 1.5] }),
-  posture({ by: 0.2, brz: 1.42, drx: 0.02, prx: 0.04, crx: 0.9, trx: -0.25, q: [-0.25, 0.25, 0.3], ore: 0.4, av: [0.1, -0.55, -0.35, 0.35, 0.8], avD: [0.2, -0.3, -0.5, 0.5, 0.7], ar: [0.12, -0.65, 1.0, -0.45, 0.7], arD: [0.22, -0.4, 0.8, -0.3, 0.6] }),
+  posture({ by: 0.2, brz: 1.42, drx: 0.02, prx: 0.04, crx: 0.9, trx: -0.25, q: [-0.25, 0.25, 0.3], ore: 0.4, av: [0.1, -0.55, -0.35, 0.35, 0.8], avD: [-0.12, -0.3, -0.5, 0.5, 0.7], ar: [0.12, -0.65, 1.0, -0.45, 0.7], arD: [-0.1, -0.4, 0.8, -0.3, 0.6] }), // (les pattes du dessous à plat, couchées le long du sol : écartées, elles entraient dans le sol et le corps flottait 11 cm au-dessus ; lissage du 09/12/2026)
   posture({ by: 0.2, brz: 2.65, drx: 0.05, crx: 0.55, trx: 0.2, q: [-0.15, 0.2, 0.3], ore: 0.6, av: [0.15, -1.0, 1.9, 0.9, 0.5], ar: [0.5, -1.15, 1.85, -1.0, 0.5] }),
   posture({ by: 0.4, brx: 0.48, drx: 0.06, prx: 0.12, crx: -0.65, trx: 0.25, q: [-0.3, 0.1, 0.4], av: [0.04, -1.75, -0.45, 0, 1.57], ar: [0.05, -0.55, 0.6, -0.55, 0.5] }),
 ];
