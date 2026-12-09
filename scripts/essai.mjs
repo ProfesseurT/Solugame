@@ -61,6 +61,9 @@
 //             le baby-foot, chaque pièce atteignable à pied, la nuit le bureau vide éteint (lampes, écrans, télés), la caméra
 //             devant une plante d'angle, ressortir ; captures de chaque pièce (de jour, le soir), de Romane qui fume
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
+//   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
+//             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
+//             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
 //   horstournee les commandes hors tournée (02/12/2026) : signée par un restaurateur, sa commande devient une livraison
 //             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
 //             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
@@ -8027,6 +8030,81 @@ if (scenario === 'photo') {
   await capture('personnage');
   await ev(() => { CL.photo(); { const p = CL.vehicule('tracteur').p.pos; CL.teleporter(p.x + 2.2, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.teleporter(-30, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; });
   await capture('conduite');
+}
+
+if (scenario === 'scintille') {
+  // Les scintillements quand on conduit (Teddy, 09/12/2026 : « je vois par exemple des sintillements quand on conduit »).
+  // 1. L'ombre n'a jamais une image de retard sur ce qui roule : le van à 15 m/s sur la départementale, au palier moyen (à
+  //    l'arrêt, la carte d'ombre n'y est refaite qu'une image sur deux), chaque image rendue comparée à la même avec la carte
+  //    refaite pour elle (avant : une image sur deux, 1 % de l'image, autour du van, à plus de 8 niveaux).
+  // 2. Ce qui scintille encore quand l'image glisse d'une fraction de pixel : au palier haut, derrière le van, la caméra
+  //    décalée de 4 x 4 quarts de pixel (setViewOffset) ; entrelacées, les 16 images donnent l'image 4 fois plus fine, sa
+  //    moyenne sur chaque pixel décalé est l'image parfaitement filtrée ; l'écart de l'image rendue à celle-là, d'une phase à
+  //    l'autre (son écart type, en niveaux de luminance sur 255), est ce qui scintille. Une carte par vue (rouge : ce qui
+  //    scintille). Le seuil (domaine, sans circulation) n'est vérifié qu'à 1280 x 800 sans anticrénelage (AA=0 : un Mac à
+  //    écran haute densité) : 2,15 avant le 09/12/2026, 1,88 après.
+  const { writeFile } = await import('node:fs/promises');
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  ok(await ev(() => { CL.step(5); return CL.remonter('van'); }), 'au volant du van');
+  // 1. l'ombre au palier moyen, en roulant
+  await ev(() => { CL.palier('moyen'); CL.jeu.minutes = 960; CL.teleporter(-120, 11.7, Math.PI / 2); CL.step(30); CL.ctrl.ky = -1; for (let i = 0; i < 400 && CL.tr.v < 15; i++) CL.step(1); });
+  const ombre = await ev(() => {
+    const R = CL.renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H, res = [];
+    const lire = () => { R.render(CL.scene, CL.camera); const b = new Uint8Array(n * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+    for (let i = 0; i < 6; i++) {
+      CL.ctrl.ky = -0.35; CL.step(1);
+      const a = lire(), S = CL.monde.soleil, c = S.shadow.camera; R.shadowMap.needsUpdate = true; CL.monde.ombres(S.target.position, c.right, c.top);
+      const b = lire();
+      let s = 0, n8 = 0; for (let p = 0; p < n; p++) { const d = Math.abs(a[p * 4] - b[p * 4]) + Math.abs(a[p * 4 + 1] - b[p * 4 + 1]) + Math.abs(a[p * 4 + 2] - b[p * 4 + 2]); s += d; if (d > 24) n8++; }
+      res.push({ moy: s / n / 3, n8: n8 / n * 100 });
+    }
+    CL.ctrl.ky = 0;
+    return { v: CL.tr.v, q: CL.qualite.nom, pas: CL.qualite.ombrePas, res };
+  });
+  console.log(`  palier ${ombre.q} (carte refaite une image sur ${ombre.pas} à l'arrêt), ${ombre.v.toFixed(1)} m/s : ` + ombre.res.map(r => `${r.moy.toFixed(3)} (${r.n8.toFixed(2)} %)`).join(', '));
+  ok(ombre.res.every(r => r.moy < 0.05 && r.n8 < 0.05), 'en roulant, l\'ombre est celle de l\'image (écart à la carte refaite : moins de 0,05 niveau, moins de 0,05 % des pixels à plus de 8)');
+  // 2. ce qui scintille, au palier haut
+  await ev(() => { CL.palier('haut'); CL.step(5); });
+  const AA = await ev(() => CL.renderer.getContext().getContextAttributes().antialias);
+  for (const [nom, x, z, h, min] of [['domaine', -95, -30, Math.PI, 720], ['route', -30, 10.5, Math.PI / 2, 720], ['bourg', 62, 10.5, Math.PI / 2, 720], ['route-soir', -30, 10.5, Math.PI / 2, 1060]]) {
+    const r = await ev((x, z, h, min) => {
+      CL.jeu.minutes = min; CL.teleporter(x, z, h); CL.step(120);
+      const R = CL.renderer, gl = R.getContext(), cam = CL.camera, sc = CL.scene;
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, k = 1 / R.getPixelRatio(), cw = W * k, ch = H * k, n = W * H, buf = new Uint8Array(n * 4);
+      const rendu = (dx, dy) => { cam.setViewOffset(cw, ch, dx * k, dy * k, cw, ch); R.render(sc, cam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf); const l = new Uint8Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) l[i] = (0.2126 * buf[j] + 0.7152 * buf[j + 1] + 0.0722 * buf[j + 2] + 0.5) | 0; return l; };
+      const J = [];
+      for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) J[b * 4 + a] = rendu(a / 4, b / 4);
+      // (le sens des décalages dans le tampon : un pixel entier, vers la droite ou la gauche, le haut ou le bas)
+      const X1 = rendu(1, 0), Y1 = rendu(0, 1); cam.clearViewOffset();
+      const ecart = (A, B, d) => { let s = 0; for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const p = y * W + x; s += Math.abs(A[p] - B[p + d]); } return s; };
+      const sx = ecart(X1, J[0], 1) < ecart(X1, J[0], -1) ? 1 : -1, sy = ecart(Y1, J[0], W) < ecart(Y1, J[0], -W) ? 1 : -1;
+      const fl = new Float32Array(n);
+      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+        const p = y * W + x;
+        let s1 = 0, s2 = 0;
+        for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+          // (le pixel centré sur l'échantillon : 5 x 5 points, de -2 à +2 quarts, ceux du bord comptés pour moitié)
+          let m = 0;
+          for (let j = 0; j < 5; j++) { const bb = b + j + 2, jb = (bb & 3) * 4, py = (y + sy * ((bb >> 2) - 1)) * W, wj = j === 0 || j === 4 ? 0.5 : 1; for (let i = 0; i < 5; i++) { const aa = a + i + 2; m += wj * (i === 0 || i === 4 ? 0.5 : 1) * J[jb + (aa & 3)][py + x + sx * ((aa >> 2) - 1)]; } }
+          const e = J[b * 4 + a][p] - m / 16; s1 += e; s2 += e * e;
+        }
+        fl[p] = Math.sqrt(Math.max(s2 / 16 - (s1 / 16) * (s1 / 16), 0));
+      }
+      let som = 0, n10 = 0; for (let p = 0; p < n; p++) { som += fl[p]; if (fl[p] > 10) n10++; }
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c2 = cv.getContext('2d'), im = c2.createImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const s = (H - 1 - y) * W + x, d = y * W + x, g = J[0][s] * 0.35, t = Math.min(1, fl[s] / 16);
+        im.data[d * 4] = g + (255 - g) * t; im.data[d * 4 + 1] = g * (1 - t); im.data[d * 4 + 2] = g * (1 - t); im.data[d * 4 + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0);
+      return { moy: som / n, n10: n10 / n * 100, w: W, carte: cv.toDataURL('image/png') };
+    }, x, z, h, min);
+    await writeFile(join(sortie, 'scintille-' + nom + '.png'), Buffer.from(r.carte.split(',')[1], 'base64'));
+    console.log(`  ${nom.padEnd(10)} scintillement ${r.moy.toFixed(3)}, ${r.n10.toFixed(2)} % des pixels à plus de 10 niveaux (${r.w} px, anticrénelage ${AA ? 'oui' : 'non'}) ; carte : essais/${dossier}/scintille-${nom}.png`);
+    if (nom === 'domaine' && r.w === 1280 && !AA) ok(r.moy < 2, `domaine, au palier haut sans anticrénelage : scintillement ${r.moy.toFixed(2)} (2,15 avant le 09/12/2026, 1,88 après ; moins de 2)`);
+  }
+  await capture('scintille');
 }
 
 if (scenario === 'engins') {

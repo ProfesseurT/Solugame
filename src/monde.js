@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -820,7 +820,7 @@ void main() {
     }
     const gf = new THREE.BufferGeometry();
     gf.setAttribute('position', new THREE.Float32BufferAttribute(fils, 3));
-    const lf = new THREE.LineSegments(gf, new THREE.LineBasicMaterial({ color: '#3d3833' }));
+    const lf = lignesFil(gf, '#3d3833', 0.004); // (le fil de fer du palissage, fondu au loin : modeles.js lignesFil)
     lf.renderOrder = ORDRE.vegetal; lf.name = 'palissage'; scene.add(lf);
     vignes.fine = gFine; vignes.simple = gSimple;
   }
@@ -3588,7 +3588,7 @@ void main() {
     });
     const gf = new THREE.BufferGeometry();
     gf.setAttribute('position', new THREE.Float32BufferAttribute(fils, 3));
-    const lf = new THREE.LineSegments(gf, new THREE.LineBasicMaterial({ color: '#2b2622' }));
+    const lf = lignesFil(gf, '#2b2622', 0.012); // (les câbles, fondus au loin : modeles.js lignesFil)
     scene.add(lf);
     for (let i = 1; i < its.length; i++) { const t = { m: lf, i0: (i - 1) * 60, n: 60, bas: 0 }; its[i - 1].fils.push(t); its[i].fils.push(t); }
   }
