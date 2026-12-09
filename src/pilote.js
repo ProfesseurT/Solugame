@@ -74,6 +74,12 @@ export class Pilote {
     const P = this.P;
     this.actif = false; this.cede = false;
     if (!P) return null;
+    // en glisse, le joueur tient le volant (Teddy, 09/12/2026 : « pour le drift, tu vas pas contrebraquer automatiquement,
+    // tu vas laisser le jouer faire. ») : tant que la direction lui est laissée (tr.libre, vehicules.js : la glisse en cours,
+    // ou une course de contre-braquage encore ouverte), pas d'assistance ; le doigt posé au milieu met les roues droites,
+    // dans l'axe de la caisse (main.js, conduire) ; elle reprend la glisse finie. (Pas l'enjambeur engagé dans un rang,
+    // serre : il ne glisse pas, et c'est elle qui l'y mène.)
+    if (tr.libre > 0 && !serre) return null;
     const pos = tr.pos;
     // segment de départ : le plus proche du véhicule ; ensuite on avance quand on a dépassé le bout du segment
     if (this.i < 0) {

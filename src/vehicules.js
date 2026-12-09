@@ -123,16 +123,16 @@ const pneu = (alpha, B) => Math.sin(PAC_C * Math.atan(B * alpha));
 // limite des pneus : plus bas), les deux mêlées entre (à l'arrêt, l'angle de dérive n'a pas de sens ; les manœuvres et les
 // demi-tours en trois temps gardent leur précision)
 const VCIN = 3, VDYN = 6;
-// Le contre-braquage (Teddy, 01/12/2026 : « ok, on va améliorer le contrebreaquage des voitures. » ; la direction, plus bas,
-// dans update). En glisse, les roues avant (rad) : GLISSE_VOLANT, ce que le volant donne vers l'intérieur au-delà de la
-// direction où va la voiture (environ 14 degrés ; avec le frein à main, en plus de ce que l'adhérence permet) ; CONTRE, ce
-// qu'il donne vers l'extérieur, la glisse grande ouverte (16 degrés), moins à mesure qu'elle se referme : en dessous de
-// CONTRE_ANGLE de glisse, et quand elle se referme déjà plus vite que son angle en CONTRE_T secondes ; AMORTI (s), les roues
-// qui suivent la vitesse à laquelle la glisse change (le conducteur qui relâche le volant quand l'arrière revient : pas de
-// balancier) ; BUTEE_GLISSE, ce dont la butée s'ouvre vers le contre-braquage (une voiture : 43 degrés au lieu de 33). Les
-// vitesses du volant en glisse (rad/s) : VIT_CONTRE vers l'extérieur et pour revenir dans la direction où va la voiture
-// (les roues s'y remettent d'elles-mêmes, la chasse), VIT_DEDANS pour braquer vers l'intérieur.
-const GLISSE_VOLANT = 0.25, CONTRE = 0.28, CONTRE_ANGLE = 0.52, CONTRE_T = 0.4, AMORTI = 0.2, BUTEE_GLISSE = 0.17, VIT_CONTRE = 6, VIT_DEDANS = 2.6;
+// Le contre-braquage laissé au joueur (Teddy, 09/12/2026 : « pour le drift, tu vas pas contrebraquer automatiquement, tu
+// vas laisser le jouer faire. » ; la direction, plus bas, dans pas). L'angle des roues avant compte toujours par rapport à
+// la caisse : le volant au milieu, elles sont droites, glisse ou pas. En glisse, la course de la direction s'ouvre (rad) :
+// du côté du contre-braquage, jusqu'à la butée et BUTEE_GLISSE de plus (une voiture : 43 degrés au lieu de 33) ; vers
+// l'intérieur, GLISSE_VOLANT de plus que ce que permet l'adhérence, seulement avec le frein à main (environ 14 degrés ; comme
+// avant). Une course ouverte ne se referme (RETOUR, par seconde) que sous un volant lâché de ce côté, ou la glisse finie
+// depuis FIN_GLISSE secondes : jamais la direction ne bouge d'elle-même sous la main du joueur. VIT_GLISSE : la vitesse des
+// roues en glisse (rad/s), la même dans les deux sens. ESP_GLISSE : l'ESP coupé quand l'arrière glisse au-delà de tant de
+// fois l'angle où ses pneus tiennent le mieux (une voiture : 17 degrés ; plus bas, l'ESP).
+const GLISSE_VOLANT = 0.25, BUTEE_GLISSE = 0.17, VIT_GLISSE = 5, RETOUR = 3, FIN_GLISSE = 0.5, ESP_GLISSE = 1.8;
 const DIMS = { rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05, -0.95], r: 1.12, pivot: new THREE.Vector3(0, 0.75, -0.35) };
 const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou cinq : le car, 12 m de long, avant et arrière d'abord)
 const tv = new THREE.Vector3();
@@ -144,10 +144,12 @@ export class Tracteur {
     // la tenue de route : vitesse de côté à l'essieu arrière (m/s, positive vers la gauche du véhicule), frein à main lissé
     // 0..1, ce qui glisse 0..1 (traces, fumée, crissement), en glisse 0..1 (l'arrière parti), l'ESP en service 0..1, les
     // roues arrière qui patinent 0..1, les gaz que coupe l'ESP 0..1, le volant en butée à fond 0..1, la rotation que l'ESP
-    // attend (rad/s), la part de la tenue de route dans le dernier pas 0..1 ; la direction en glisse : la glisse qui change
-    // (rad/s) et son angle à l'image d'avant
+    // attend (rad/s), la part de la tenue de route dans le dernier pas 0..1 ; la direction en glisse : la course ouverte
+    // vers le contre-braquage, à gauche et à droite 0..1, celle qu'ouvre le frein à main vers l'intérieur 0..1, la direction
+    // laissée au joueur 0..1 (libre : la glisse en cours, ou une course encore ouverte ; la conduite assistée ne la prend
+    // pas, pilote.js), depuis quand la glisse est finie (s)
     this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1;
-    this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0;
+    this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.cG = 0; this.cD = 0; this.ouv = 0; this.libre = 0; this.tFin = 9;
     this.rotR = 0; this.rotA = 0; this.vignes = false; this.choc = 0; this.chocVu = 0; this.charge = 0;
     this.autres = []; // les autres véhicules du joueur (main.js), qu'on ne traverse pas
     this.corps = null; // (son corps dans les chocs entre véhicules, chocs.js : il y répond aux voitures et aux autres véhicules)
@@ -175,7 +177,7 @@ export class Tracteur {
   // (y : la hauteur où il était, pour l'étage au-dessus du tunnel de la Garenne : relief.js, sol ; sans elle, la route)
   placer(x, z, h, y = 0) {
     this.vHaut = 0;
-    this.pos.set(x, y, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.dBeta = 0; this.betaAvant = 0; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
+    this.pos.set(x, y, z); this.h = h; this.v = 0; this.vT = 0; this.fm = 0; this.glisse = 0; this.derive = 0; this.esp = 1; this.patin = 0; this.coupe = 0; this.butee = 0; this.rRef = 0; this.wDyn = 0; this.cG = this.cD = this.ouv = this.libre = 0; this.tFin = 9; this.lacet = 0; this.aLong = this.aLat = 0; this.pedale = this.frein = 0; this.braq = 0;
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
     this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
@@ -301,49 +303,44 @@ export class Tracteur {
 
     /* -- direction : le volant tourne à vitesse finie et revient seul ; son angle est borné par l'adhérence (lim0 : ce qui
        donne alat, l'accélération de côté que les pneus tiennent sans peine ; la conduite assistée compte dessus). Les roues
-       arrière bloquées (frein à main), la borne s'ouvre : l'arrière ne tient plus, l'avant peut braquer pour le faire partir.
-       En glisse (enGlisse), le contre-braquage (Teddy, 01/12/2026 : « ok, on va améliorer le contrebreaquage des voitures. ») :
-       le volant compte à partir de la direction où va la voiture (le joueur montre où il veut aller) :
-       - lâché, les roues s'y remettent d'elles-mêmes (la chasse) : dans la direction où va l'essieu avant quand la glisse se
-         tient ou se referme (elles ne tirent ni ne poussent : l'accélérateur tient l'angle, sans lui l'arrière raccroche),
-         dans celle où va l'arrière quand elle s'ouvre (elles poussent le nez : elle s'ouvre moins vite) ; et elles suivent
-         la vitesse à laquelle la glisse change (AMORTI : quand l'arrière revient, elles se dévirent d'autant ; avant, le
-         contre-braquage restait en place, la voiture repartait de l'autre côté, 27 degrés l'accélérateur gardé) ;
-       - vers l'intérieur, l'avant tire et la glisse se creuse (GLISSE_VOLANT, plus ce que permet l'adhérence avec le frein à
-         main) ; vers l'extérieur, il pousse et redresse (CONTRE), fort quand la glisse est grande et qu'elle ne revient pas,
-         de moins en moins à mesure qu'elle se referme : le volant se dévire tout seul, pas de balancier ;
-       - la butée s'ouvre vers le contre-braquage (BUTEE_GLISSE : avant, les roues en butée à 33 degrés, une glisse de 40
-         degrés ne se rattrapait plus l'accélérateur gardé, la voiture tournait en rond) ;
-       - le volant va vite vers l'extérieur et pour revenir (VIT_CONTRE), moins vite pour braquer vers l'intérieur.
-       Hors glisse, tout est comme avant. */
+       arrière bloquées (frein à main), la borne s'ouvre vers l'intérieur : l'arrière ne tient plus, l'avant peut braquer pour
+       le faire partir (GLISSE_VOLANT).
+       En glisse, le joueur tient le volant (Teddy, 09/12/2026 : « pour le drift, tu vas pas contrebraquer automatiquement,
+       tu vas laisser le jouer faire. ») : l'angle des roues compte par rapport à la caisse, le volant au milieu les met
+       droites, rien ne les tourne à sa place. Seule la course change : la glisse partie d'un côté, celle du contre-braquage
+       s'ouvre jusqu'à la butée (et BUTEE_GLISSE de plus), assez pour rattraper une glisse de 40 degrés ; elle ne se referme
+       que lâchée de ce côté-là, ou la glisse finie depuis FIN_GLISSE (on retrouve alors la direction de tous les jours).
+       Avant (01/12/2026), le volant comptait à partir de la direction où allait la voiture : lâché, les roues s'y remettaient
+       d'elles-mêmes (la chasse), le contre-braquage se défaisait tout seul à mesure que la glisse se refermait (CONTRE,
+       AMORTI) : la voiture contre-braquait à la place du joueur. Hors glisse, tout est comme avant (le frein à main lâché,
+       sa course vers l'intérieur reste ouverte jusqu'au volant au milieu, ou 0,5 s ; avant, elle se refermait d'un coup). */
     const betaR = Math.atan2(this.vT, Math.max(1, av)); // l'angle de glisse de l'arrière (positif : il part vers la gauche)
-    const enGlisse = entre(0.06, 0.16, Math.abs(betaR)) * entre(VCIN, VDYN, this.v);
+    const lance = entre(VCIN, VDYN, this.v), enGlisse = entre(0.06, 0.16, Math.abs(betaR)) * lance;
     // à fond et en butée de volant, bien lancé, une voiture survire un peu (Teddy, 24/11/2026 ; CLAUDE.md, la conduite au
     // doigt) : l'aide laisse les pneus aller jusqu'à leur vraie limite (butee) ; l'arrière, qui pousse, la touche le premier,
     // et l'ESP le rattrape
     this.butee += ((this.pedale > 0.9 && Math.abs(braq) > 0.95 && av > 12 ? 1 : 0) - this.butee) * lisser(dt, 3);
     let lim0 = Math.min(T.braqMax, Math.atan(EMP * T.alat * S.grip / Math.max(0.01, av * av)));
     if (this.butee > 0.01) lim0 += Math.max(0, Math.min(T.braqMax, Math.atan(EMP * 0.95 * mu * G / Math.max(0.01, av * av))) - lim0) * this.butee;
-    const ouvre = Math.max(enGlisse, bloque * entre(VCIN, VDYN, this.v)); // (roues arrière bloquées : on part en glisse)
-    // la glisse qui change (rad/s, lissée : dBeta ; bornée, un choc qui efface la vitesse de côté d'un coup n'y compte pas
-    // pour plus) ; elle se referme quand ferme > 0 ; où va l'essieu avant (betaF)
-    this.dBeta += (borne((betaR - this.betaAvant) / dt, -5, 5) - this.dBeta) * lisser(dt, 25);
-    this.betaAvant = betaR;
-    // (une vraie glisse, au-delà de 6 à 14 degrés : franche ; en deçà, à fond et en butée de volant, la voiture qui survire un
-    // peu tourne comme avant)
-    const ferme = -Math.sign(betaR) * this.dBeta, betaF = Math.atan2(this.vT + EMP * this.lacet, Math.max(1, av)), franche = entre(0.1, 0.25, Math.abs(betaR));
-    const u = borne(braq, -1, 1), ref = (betaR + (betaF - betaR) * entre(-0.8, 0, ferme) * franche + AMORTI * this.dBeta * (1 - bloque)) * enGlisse;
-    // (hors glisse, enGlisse nul : lim0, plus GLISSE_VOLANT avec le frein à main, comme avant)
-    const large0 = lim0 + ouvre * GLISSE_VOLANT, large = u * betaR > 0
-      ? large0 + (CONTRE * Math.min(1, Math.abs(betaR) / CONTRE_ANGLE) * borne(1 - ferme / (Math.abs(betaR) / CONTRE_T + 0.05), 0, 1) - large0) * enGlisse
-      : large0 - lim0 * franche * (1 - bloque);
-    const ext = enGlisse * BUTEE_GLISSE;
-    const cible = borne(ref + u * large, -T.braqMax - (betaR < 0 ? ext : 0), T.braqMax + (betaR > 0 ? ext : 0));
+    // les courses ouvertes : elles s'ouvrent d'un coup (les roues suivent à leur vitesse) quand la glisse part de leur côté
+    // (cG : l'arrière part à gauche, on contre-braque à gauche ; cD, à droite) ou qu'on tire le frein à main (ouv), et ne se
+    // referment que sous un volant qui ne pousse pas de leur côté, ou la glisse finie depuis FIN_GLISSE (tFin). La glisse
+    // se compte ici à la vitesse tout entière (lanceT) : presque en travers, la vitesse en long tombe, la glisse continue.
+    const u = borne(braq, -1, 1), fmOuvre = bloque * lance, k = RETOUR * dt, lanceT = entre(VCIN, VDYN, Math.hypot(this.v, this.vT));
+    const tG = entre(0.06, 0.16, betaR) * lanceT, tD = entre(0.06, 0.16, -betaR) * lanceT;
+    this.tFin = tG > 0 || tD > 0 || fmOuvre > 0 ? 0 : this.tFin + dt;
+    const fin = this.tFin > FIN_GLISSE;
+    this.cG = tG >= this.cG ? tG : fin || u < 0.05 ? Math.max(tG, this.cG - k) : this.cG;
+    this.cD = tD >= this.cD ? tD : fin || u > -0.05 ? Math.max(tD, this.cD - k) : this.cD;
+    this.ouv = fmOuvre >= this.ouv ? fmOuvre : fin || Math.abs(u) < 0.05 ? Math.max(fmOuvre, this.ouv - k) : this.ouv;
+    this.libre = Math.max(tG, tD, this.cG, this.cD);
+    // (hors glisse, cG, cD nuls et ouv celui du frein à main : lim0, plus GLISSE_VOLANT avec le frein à main, comme avant)
+    const base = lim0 + this.ouv * GLISSE_VOLANT, c = u > 0 ? this.cG : this.cD;
+    const cible = borne(u * (base + (T.braqMax + BUTEE_GLISSE - base) * c), -T.braqMax - this.cD * BUTEE_GLISSE, T.braqMax + this.cG * BUTEE_GLISSE);
     const rentre = Math.abs(cible) < Math.abs(this.braq) || cible * this.braq < 0;
     let vit0 = (rentre ? 2.4 : 1.35) / (1 + av * 0.07);
     if (T.vif) vit0 *= T.vif; // (le mode sport : une direction plus vive)
-    const dedans = (cible - this.braq) * betaR < 0 && (cible - ref) * betaR < -1e-3; // (vers l'intérieur, au-delà de la direction où va la voiture)
-    const vit = vit0 + ((dedans ? VIT_DEDANS : VIT_CONTRE) - vit0) * enGlisse;
+    const vit = vit0 + (VIT_GLISSE - vit0) * this.libre;
     this.braq += borne(cible - this.braq, -vit * dt, vit * dt);
     this.volant = this.braq * T.volant;
 
@@ -428,12 +425,12 @@ export class Tracteur {
           m = borne(m, -espMax, espMax) * espK; M -= m; fesp = Math.abs(m) * K2 / tw * (1 - uF);
           coupe = Math.max(coupe, Math.abs(m) / espMax);
         }
-        // pas de tête-à-queue (Teddy, 24/11/2026 ; gardé, mais sans couperet : l'ancien éteignait net la rotation à 45
-        // degrés) : au-delà de 40 degrés de glisse de l'arrière, un couple le ramène, de plus en plus fort jusqu'à 80, et la
-        // rotation qui l'aggrave s'amortit (le conducteur qui rattrape). Frein à main tenu jusqu'à l'arrêt, volant braqué,
-        // le véhicule a tourné de 60 degrés (lancé à 8 m/s) à 100 (15 et 20 m/s) ; jamais il ne repart en arrière.
-        const bR = Math.atan2(vT, vxa), ex = entre(0.7, 1.4, Math.abs(bR));
-        if (ex > 0) { M += Math.sign(bR) * ex * 6; if (r * bR < 0) M -= r * ex * 8; }
+        // (Plus de couple qui ramène l'arrière au-delà de 40 degrés de glisse, comme le conducteur qui rattrape : Teddy,
+        // 09/12/2026, « tu vas laisser le jouer faire » ; sans rien faire, la voiture peut partir en tête-à-queue. Il ne
+        // tourne pas sans fin : ses pneus qui glissent la freinent et, presque en travers, la vitesse en long tombe sous
+        // VDYN, la conduite d'avant reprend la main (le lacet suit les roues, la vitesse de côté s'efface) : elle finit en
+        // travers, arrêtée. Frein à main tenu jusqu'à l'arrêt, volant braqué : 100 degrés à 15 m/s, 104 à 20 ; tout lâché
+        // juste après le frein à main : 109 ; banc derive.)
         fxD = FxB + Fxr - fesp * Math.sign(vx);
         dr = r + M * h;
         dx = vx + (fxD + r * vyC) * h;
@@ -466,9 +463,15 @@ export class Tracteur {
       const veut = (this.esp < 1 || T.patinSport > 0.5) && this.pedale > 0.3 && this.v > VCIN ? (aR > pk ? 1 : aR < 0.4 * pk ? 0 : this.patin > 0.5 ? 1 : 0) : 0;
       this.patin += (veut - this.patin) * lisser(dt, veut > this.patin ? 10 : this.pedale > 0.3 ? 2 : 6);
     }
-    // l'ESP se coupe quand on tire le frein à main (on part en glisse exprès) ; il revient une fois la glisse finie
-    if (this.fm > 0.05) this.esp = 0;
-    else if (Math.abs(Math.atan2(this.vT, Math.max(1, Math.abs(this.v)))) < 0.07) this.esp = Math.min(1, this.esp + dt * 1.5);
+    // L'ESP coupé en glisse (Teddy, 09/12/2026, à la question de l'ESP : « ESP coupé en glisse ») : il se coupe quand on tire
+    // le frein à main (on part en glisse exprès), ou quand l'arrière glisse franchement, au-delà de ESP_GLISSE fois l'angle
+    // où ses pneus tiennent le mieux (une voiture, le van : 17 degrés ; le tracteur 21, le car 25, la Vrille 14 ; le plus
+    // fort freinage en virage, l'ESP en service, n'en fait que 12 : banc derive) ; il ne revient que la glisse finie depuis
+    // FIN_GLISSE (le balancier d'une glisse rattrapée en fait partie : il n'y touche pas). Coupé, il ne freine plus, ne coupe
+    // plus les gaz (coupe : à zéro tout de suite, sans attendre qu'elle retombe), et les roues arrière peuvent patiner : le
+    // joueur rattrape seul, ou part en tête-à-queue.
+    if (this.fm > 0.05 || (this.v > VCIN && Math.abs(Math.atan2(this.vT, Math.max(1, Math.abs(this.v)))) > ESP_GLISSE * PIC / BR)) this.esp = this.coupe = 0;
+    else if (this.tFin > FIN_GLISSE) this.esp = Math.min(1, this.esp + dt * 1.5);
     let fx = Math.sin(this.h), fz = Math.cos(this.h);
 
     /* -- deux cercles (avant, arrière) contre le décor, les voitures et l'autre véhicule du domaine */
