@@ -43,6 +43,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Tonnellerie } from './tonnellerie.js';
+import { Cooperative } from './cooperative.js';
 import { Village } from './village.js';
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
@@ -170,6 +171,7 @@ const parvis = new Parvis({ scene, camera, emettre, cle: jour => {
   return jour;
 } });
 const tonnellerie = new Tonnellerie({ scene, camera, emettre }); // la tonnellerie de la zone d'activités : le feu, ceux qui y travaillent
+const cooperative = new Cooperative({ scene, camera, emettre, col, lieux: L }); // la coopérative : ceux qui y travaillent, le chariot, le tracteur de la CUMA, le portail
 const traces = new Traces(scene);
 const effets = new EffetsVehicule(particules, traces, col, rnd); // fumée, traces, feuilles, gravillons du véhicule conduit
 
@@ -340,6 +342,7 @@ function peupler() {
   for (const vo of voitures) asseoirConducteur(vo);
   parvis.peupler(hud); // le rinceur et la porteuse du parvis du chai (tenues fixées : rien ne change pour les autres)
   tonnellerie.peupler(hud); // le cercleur, le chauffeur, la rouleuse de la tonnellerie (tenues fixées)
+  cooperative.peupler(hud); // les cavistes, le mécanicien, le laveur, la vendeuse, le cariste, le tractoriste de la coopérative (tenues fixées)
   // l'œnologue devant son labo, l'étiqueteur devant l'entrepôt de l'imprimerie (mission 3), créés en derniers
   for (const [id, l] of [['labo', L.figurants.labo], ['entrepot', L.entrepot.figurant], ['salarie', L.remorque]]) {
     const p = new Pieton(perso(CLIENTS_3D[id]));
@@ -448,6 +451,9 @@ function effacerDuDecor(P) {
 // les voitures garées du quartier des Varennes, figées dans le décor (quartier.js : le parking du supermarché, la rue)
 L.quartier.garees.forEach((g, i) => { g.id = 'q' + i; });
 const SRC_QUARTIER = sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
+// celles de la coopérative, figées de même (cooperative.js : devant le caveau, le parking du personnel)
+L.cooperative.garees.forEach((g, i) => { g.id = 'k' + i; }); // (k : la première lettre de chaque source est à elle, reprendreMonde)
+const SRC_COOP = sourceGarees({ liste: () => L.cooperative.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
 // Les camions de livraison garés, figés dans le décor (monde.js : lieux.camions ; le Relais de la Croisée, la tonnellerie, le
 // supermarché des Varennes) : le camion qu'on conduit (engins.js : camionConduit) porte leur chargement et leur nom aux
 // portières (l'atlas des enseignes : sa matière). Son tempérament (genre 'camion') : un porteur de 7,5 t chargé, lourd et
@@ -2098,6 +2104,7 @@ function bourg(dtm, ego) {
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
   tonnellerie.maj(dtm, PARVIS_C);
+  cooperative.maj(dtm, PARVIS_C); // (rien de calculé à plus de 140 m)
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
@@ -2121,6 +2128,7 @@ function bourg(dtm, ego) {
   // conduit, dans AUTOS (poussables : vehicules.js heurter les pousse, la conduite assistée passe au pas)
   { const X = CHARIOTS_C; X.t = temps; X.minutes = jeu.minutes; X.joueur = joueur; X.aPied = !jeu.auVolant; X.vehicules = VEHICULES; X.autos = AUTOS; X.conduit = jeu.auVolant ? tr : null; X.danger = danger; X.ecraseur = ecraseur; X.geste = gestes.actif; X.dedans = !!jeu.dedans;
     chariots.maj(dtm, X); for (const o of chariots.autos(X.conduit)) AUTOS.push(o); }
+  for (const v of cooperative.autos) if (v.x < 1e5) AUTOS.push(v); // (le tracteur de la CUMA, le chariot de la coopérative)
   for (const p of assis) { if (!p.m.groupe.visible) continue; p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
   verres.maj(dtm, temps);
   OBSTACLES[0] = ego;
@@ -2528,6 +2536,7 @@ function majTaches() {
   parvis.taches(t, ombrePerso);
   chien.taches(t, ombrePerso);
   tonnellerie.taches(t, ombrePerso);
+  cooperative.taches(t, ombrePerso);
   village.taches(t, ombrePerso);
   quartier.taches(t, ombrePerso);
   chariots.taches(t, ombrePerso);
@@ -2751,7 +2760,7 @@ const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000
 function instantaneMonde() {
   const ot = [], ga = [], pr = [], ve = [];
   for (const g of GAREES0) if (g.orig || !GAREES.includes(g)) ot.push(g.id);
-  for (const l of [L.quartier.garees, L.camions, SPORT_L]) for (const g of l) if (g.pris) ot.push(g.id);
+  for (const l of [L.quartier.garees, L.camions, SPORT_L, L.cooperative.garees]) for (const g of l) if (g.pris) ot.push(g.id);
   for (const g of GAREES) if (!g.id || g.orig) { const u = g.m.userData; ga.push([r2(g.x), r2(g.z), r3(g.h), u.couleur, u.nom, g.orig ? 1 : 0, r2(g.y || 0)]); }
   for (const v of VEHICULES) {
     const p = v.p, x = r2(p.pos.x), z = r2(p.pos.z), h = r3(p.h), y = r2(p.pos.y);
@@ -2776,6 +2785,7 @@ function reprendreMonde(M) {
     if (q === 'g') { const g = GAREES0[k]; if (g && GAREES.includes(g)) SRC_GAREES.prise(g); }
     else if (q === 'q') { const g = L.quartier.garees[k]; if (g && !g.pris) SRC_QUARTIER.prise(g); }
     else if (q === 'c') { const g = L.camions[k]; if (g && !g.pris) SRC_CAMIONS.prise(g); }
+    else if (q === 'k') { const g = L.cooperative.garees[k]; if (g && !g.pris) SRC_COOP.prise(g); }
     else if (id === 's' && !L.sport.pris) SRC_SPORT.prise(L.sport, true);
   });
   chacun(M.ga, ([x, z, h, couleur, nom, poussee, y]) => {
@@ -2976,7 +2986,7 @@ mesures.script = Math.round(performance.now() - T0);
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil

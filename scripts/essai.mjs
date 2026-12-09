@@ -147,6 +147,12 @@
 //             tomber ni être arrêté, le dessus des têtes, le parapet et les murs en aile qui retiennent au bord, la caméra
 //             au-dessus, une voiture laissée là-haut (on en descend sur la colline, garée à son étage, reprise) ; les
 //             voitures au carrefour ; la nuit ; le coût (et celui de sol) ; des captures
+//   cooperative  la cave coopérative et sa CUMA (09/12/2026) : la route dans le réseau (une impasse : aucun autre itinéraire
+//             ne la prend), le terrain qui ne traverse ni la chaussée ni la cour, les voitures garées, les cuves et les vignes
+//             des adhérents posées ; du domaine à la cuverie et retour au portail en van et en tracteur (conduite assistée,
+//             sans choc) ; à pied (la cour, la cuverie par sa grande porte, ses murs, une cuve, le hangar) ; les trajets du
+//             tracteur de la CUMA dégagés ; la vie à 10 h (cavistes, passerelle, chariot et palettes, le tracteur qui part
+//             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
@@ -10682,6 +10688,293 @@ if (scenario === 'tunnel') {
     ok(dd > 0.5 && dd < 5, `la Vrille à 36 km/h : sous la voûte ${f1(A['tunnel.dedans'].dB)} dBFS, dehors ${f1(A['tunnel.dehors'].dB)} (+${f1(dd)} dB dedans)`);
     ok(A.transitions.every(([, s]) => s < 3.5), `pas de clic aux changements (le mode sport, le pied levé, l'entrée et la sortie du tunnel : la plus forte dérivée seconde sur son 99,9e centile ${A.transitions.map(([n, s]) => n + ' ' + f1(s)).join(', ')} ; un clic : bien plus de 10)`);
   }
+}
+
+if (scenario === 'cooperative') {
+  // La cave coopérative et sa CUMA (cooperative.js ; relief.js : COOP, ROUTE_C ; Teddy, 09/12/2026 : « tu vas créer une
+  // ferme derrière la zone d'habitation bien plus loin qui va gérer justement toutes ces parcelles. tu vas faire attention
+  // aux détails. » ; « coopérative, grande avec des cuves, et du matériel, qui fait aussi office de CUMA/ETA ») : la route
+  // dans le réseau (une impasse : aucun itinéraire des missions ne la prend), le terrain qui ne traverse ni la chaussée ni
+  // la cour, rien qui flotte ni rien d'enterré ; du domaine jusqu'à la cour en van et en tracteur, en conduite assistée,
+  // sans choc ; à pied (la route, la cour, la cuverie par sa grande porte, les murs, les cuves, la caméra) ; ce qui vit aux
+  // heures de travail (les gens, le chariot qui range ses palettes, le tracteur de la CUMA qui part prétailler et revient)
+  // et la nuit (personne, le portail fermé quand on est loin, les flaques des mâts) ; ce que ça coûte, sur place et du
+  // bourg ; des captures.
+  await ev(() => {
+    window.TCO = {
+      // la conduite assistée vers c (comme le banc tunnel)
+      aller(c, max = 60 * 200) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0, yMin = 99;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          const p = CL.tr.pos, d = Math.hypot(p.x - c.x, p.z - c.z);
+          yMin = Math.min(yMin, p.y - CL.relief.sol(p.x, p.z));
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          if (d < 7 && arret > 40) break;
+          if (k % 30 === 0 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
+        }
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 8 && !chocs, yMin };
+      },
+      // marcher dans la direction (wx, wz) pendant s secondes (la direction voulue, d'après la caméra)
+      marcher(wx, wz, s) { for (let k = 0; k < s * 60; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz * wx + fx * wz; CL.ctrl.ky = -fx * wx - fz * wz; CL.step(1); } CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(5); return CL.jeu.joueur.pos; },
+      // marcher vers (x, z) (au plus s secondes) ; rend la plus grande hauteur de la caméra et le plus bas des pieds sous le sol
+      vers(x, z, s = 20) {
+        const J = CL.jeu; let cam = 0, bas = 0;
+        for (let k = 0; k < s * 60; k++) {
+          const p = J.joueur.pos, wx = x - p.x, wz = z - p.z, l = Math.hypot(wx, wz);
+          if (l < 0.4) break;
+          const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = (-fz * wx + fx * wz) / l; CL.ctrl.ky = (-fx * wx - fz * wz) / l; CL.step(1);
+          cam = Math.max(cam, CL.camera.position.y); bas = Math.min(bas, p.y - CL.relief.sol(p.x, p.z));
+        }
+        CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(5);
+        return { p: J.joueur.pos, cam, bas };
+      },
+      // monter dans le véhicule genre (posé à côté, comme le banc tunnel)
+      monter(genre) {
+        const J = CL.jeu, v = CL.vehicule(genre);
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+        for (let k = 0; k < 40 && !(J.auVolant && J.veh === v); k++) { const a = k * 0.5; J.joueur.placer(v.p.pos.x + Math.cos(a) * 2.6, v.p.pos.z + Math.sin(a) * 2.6, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
+        return J.auVolant && J.veh === v;
+      },
+    };
+  });
+  // la route dans le réseau ; le terrain
+  let r = await ev(() => {
+    const J = CL.jeu, L = J.lieux, LC = L.cooperative, log = [], R = CL.relief;
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 10 * 60; CL.step(5);
+      const RS = J.reseau, a = RS.itineraire({ x: -99, z: -55 }, LC.cuverie);
+      const long = it => it.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - it[i - 1][0], p[1] - it[i - 1][1]) : 0), 0);
+      log.push([`la coopérative dans le réseau : du domaine à la cuverie, ${a.length} points, ${long(a).toFixed(0)} m, par la route du château et la route de la coopérative (son dernier point à ${Math.hypot(a[a.length - 1][0] - LC.cuverie.x, a[a.length - 1][1] - LC.cuverie.z).toFixed(1)} m)`,
+        a.length > 10 && Math.hypot(a[a.length - 1][0] - LC.cuverie.x, a[a.length - 1][1] - LC.cuverie.z) < 1]);
+      // aucun itinéraire des missions ne la prend (une impasse) : du domaine aux arrêts de la tournée, au château, aux
+      // parcelles, au labo, à l'entrepôt, à Solumatic, au quartier
+      const CO = R.COOP, surCoop = (x, z) => (x > CO.x0 - 2 && x < CO.x1 && z > CO.z0 && z < CO.z1) || (R.procheCoop(x, z, 3).d < 3 && R.PROCHE_C.i > 14);
+      const dans = it => { for (let i = 1; i < it.length; i++) for (let k = 0; k <= 8; k++) { const x = it[i - 1][0] + (it[i][0] - it[i - 1][0]) * k / 8, z = it[i - 1][1] + (it[i][1] - it[i - 1][1]) * k / 8; if (surCoop(x, z)) return true; } return false; };
+      const buts = [...Object.entries(L.arrets), ['entrepot', L.entrepot && L.entrepot.depot], ['supermarche', L.quartier.supermarche], ['placette', L.tunnel.placette], ['acces Solumatic', L.tunnel.acces], ['chai', L.chai], ['maison', L.maison]].filter(([, b]) => b);
+      const pris = [];
+      for (const [nom, b] of buts) for (const de of [{ x: -99, z: -55 }, { x: -82, z: -52 }, { x: 100, z: 0 }]) { const it = RS.itineraire(de, b); if (dans(it)) pris.push(nom); }
+      log.push([`aucun autre itinéraire ne passe par la coopérative (${buts.length} destinations, depuis le domaine, le chai, le bourg${pris.length ? ' ; la prennent : ' + pris.join(', ') : ''})`, !pris.length]);
+      // le terrain ne traverse pas la chaussée (le ruban posé sur le terrain, un point par mètre : entre ses points, le
+      // terrain ne dépasse pas l'enrobé) ni la cour
+      const RC = R.ROUTE_C, D = R.DEMI;
+      let haut = -9, ou = '';
+      for (let i = 12; i < RC.n - 2; i++) {
+        const a2 = Math.max(0, i - 2), b2 = Math.min(RC.n - 1, i + 2), l = Math.hypot(RC.x[b2] - RC.x[a2], RC.z[b2] - RC.z[a2]), tx = (RC.x[b2] - RC.x[a2]) / l, tz = (RC.z[b2] - RC.z[a2]) / l;
+        const P = (j, w) => { const x = RC.x[j] - tz * w, z = RC.z[j] + tx * w; return [x, R.terrain(x, z) + 0.045, z]; };
+        for (const w of [-D, -D / 2, 0, D / 2, D]) {
+          const A = P(i, w), B = P(i + 1, w);
+          for (const t of [0.25, 0.5, 0.75]) { const x = A[0] + (B[0] - A[0]) * t, z = A[2] + (B[2] - A[2]) * t, y = A[1] + (B[1] - A[1]) * t, h = R.terrain(x, z) - y; if (h > haut) { haut = h; ou = `${x.toFixed(1)}, ${z.toFixed(1)}`; } }
+        }
+        for (const t of [0.25, 0.5, 0.75]) { const A = P(i, -D), B = P(i, D), x = A[0] + (B[0] - A[0]) * t, z = A[2] + (B[2] - A[2]) * t, y = A[1] + (B[1] - A[1]) * t, h = R.terrain(x, z) - y; if (h > haut) { haut = h; ou = `${x.toFixed(1)}, ${z.toFixed(1)}`; } }
+      }
+      log.push([`le terrain ne traverse jamais la chaussée de la route de la coopérative (au plus près, ${(-haut * 100).toFixed(1)} cm sous l'enrobé${ou ? ', en ' + ou : ''})`, haut < -0.003]);
+      let hc = -9, bc = 9;
+      for (let x = CO.x0 + 0.3; x < CO.x1; x += 1.1) for (let z = CO.z0 + 0.3; z < CO.z1; z += 1.1) { hc = Math.max(hc, R.terrain(x, z) - CO.y); bc = Math.min(bc, R.sol(x, z) - CO.y); }
+      log.push([`la cour : le terrain jamais au-dessus du plateau (${(hc * 100).toFixed(1)} cm), le sol partout sur l'enrobé ou les bétons (au plus bas ${(bc * 100).toFixed(1)} cm au-dessus du plateau)`, hc < 0.005 && bc > 0.03]);
+      // ce qui est posé : les voitures garées, les cuves (sur le radier), les vignes des adhérents
+      const gar = LC.garees.map(v => (v.y - R.sol(v.x, v.z)));
+      log.push([`les voitures garées posées sur la cour (écart ${gar.map(e => (e * 100).toFixed(1)).join(', ')} cm)`, gar.every(e => Math.abs(e) < 0.02)]);
+      // les vignes des adhérents : chaque travée au niveau du sol à ses deux bouts
+      let ev2 = 0, mil = 0, nv = 0;
+      for (const p of CL.monde.vignes) if (p.adherents) for (const b of p.blocs) for (let i = 0; i < b.n; i++) {
+        const e = b.im.instanceMatrix.array.subarray(i * 16, i * 16 + 16), x = e[12], zc = e[14], len = e[10], ya = R.terrain(x, zc - len / 2), yb = R.terrain(x, zc + len / 2);
+        ev2 = Math.max(ev2, Math.abs(e[13] - e[9] / 2 - ya), Math.abs(e[13] + e[9] / 2 - yb)); mil = Math.max(mil, Math.abs(e[13] - R.terrain(x, zc))); nv++;
+      }
+      log.push([`les vignes des adhérents posées sur la pente (${nv} travées : à ${(ev2 * 100).toFixed(1)} cm au plus du sol à leurs deux bouts, ${(mil * 100).toFixed(1)} cm au milieu)`, nv > 100 && ev2 < 0.02 && mil < 0.15]);
+      const cuves = CL.monde.cooperative.cuves, ec = cuves.map(c => R.sol(c.x, c.z) - R.COOP.y);
+      log.push([`${cuves.length} cuves dans la cour, sur le radier (${Math.min(...ec).toFixed(2)} à ${Math.max(...ec).toFixed(2)} m au-dessus du plateau)`, cuves.length > 20 && Math.max(...ec) < 0.6 && Math.min(...ec) >= 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // en van puis en tracteur, du domaine jusqu'à la cour, en conduite assistée
+  r = await ev(() => {
+    const J = CL.jeu, LC = J.lieux.cooperative, log = [];
+    try {
+      for (const genre of ['van', 'tracteur']) {
+        if (!TCO.monter(genre)) { log.push([`au volant du ${genre}`, false]); continue; }
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+        const a = TCO.aller(LC.cuverie);
+        log.push([`en ${genre}, du domaine à la cuverie de la coopérative (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs}) ; les roues jamais sous le sol (${(a.yMin * 100).toFixed(1)} cm)`, a.ok && a.yMin > -0.05]);
+        // le retour, jusqu'au portail (le demi-tour dans la cour)
+        const b = TCO.aller({ x: 96, z: -276.6 });
+        log.push([`en ${genre}, de la cuverie au portail, ressorti (${b.t} s, arrêté à ${b.d} m) ; aucun choc (${b.chocs})`, b.ok]);
+        CL.agir(); CL.finirGeste(); CL.step(5);
+        const v = CL.vehicule(genre), l = J.lieux[genre]; v.p.placer(l.x, l.z, l.h); CL.step(2);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // à pied : la cour, la cuverie, les murs, les cuves, le hangar
+  r = await ev(() => {
+    const J = CL.jeu, P = J.lieux.cooperative.plan, log = [], R = CL.relief;
+    try {
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      J.minutes = 10 * 60; J.joueur.placer(96, -277.5, Math.PI / 2); CL.step(20);
+      let m, bas = 0;
+      for (const [x, z] of [[104.5, -278], [108.2, -280.2], [111.5, -281], [118, -285.5], [122.5, -292], [124, -293.5]]) { m = TCO.vers(x, z); bas = Math.min(bas, m.bas); }
+      m.bas = bas;
+      log.push([`à pied, du portail au milieu de la cour (en ${m.p.x.toFixed(1)}, ${m.p.z.toFixed(1)}) ; les pieds jamais sous le sol (${(m.bas * 100).toFixed(1)} cm)`, Math.hypot(m.p.x - 124, m.p.z + 293.5) < 1 && m.bas > -0.03]);
+      // la cuverie par sa grande porte sud, jusqu'au fond ; la caméra sous le toit
+      const CV = P.CV, xp = (CV.pS[0] + CV.pS[1]) / 2;
+      TCO.vers(140, -293.5); TCO.vers(xp, -293.5); TCO.vers(xp, CV.z1 + 2); m = TCO.vers(xp, CV.z1 - 4);
+      const dedans = m.p.z < CV.z1 - 2;
+      m = TCO.vers(xp, CV.z0 + 3, 12);
+      log.push([`dans la cuverie par la grande porte sud (${dedans}), jusqu'au fond (z = ${m.p.z.toFixed(1)}), la caméra sous le toit (${(m.cam - R.COOP.y).toFixed(1)} m au-dessus de la cour au plus, le toit à ${CV.h} m)`, dedans && m.p.z < CV.z1 - 8 && m.cam < R.COOP.y + CV.h]);
+      // le mur arrête (vers l'est, à travers le pignon)
+      m = TCO.vers(CV.x1 + 5, m.p.z, 8);
+      log.push([`le mur est de la cuverie arrête (x = ${m.p.x.toFixed(2)}, le mur en ${CV.x1})`, m.p.x < CV.x1 - 0.1]);
+      // une cuve de la cour arrête
+      const c0 = CL.monde.cooperative.cuves[3];
+      J.joueur.placer(c0.x, c0.z + c0.r + 3.5, Math.PI); CL.step(10);
+      m = TCO.vers(c0.x, c0.z, 6);
+      const dc = Math.hypot(m.p.x - c0.x, m.p.z - c0.z);
+      log.push([`une cuve de la cour arrête (le joueur à ${dc.toFixed(2)} m de son axe, rayon ${c0.r} m)`, dc > c0.r]);
+      // le hangar de la CUMA : on entre (il est ouvert à l'est, entre deux portiques), le mur ouest arrête
+      J.joueur.placer(P.HG.x1 + 4, -320, -Math.PI / 2); CL.step(10);
+      m = TCO.vers(P.HG.x0 - 4, -320, 14);
+      log.push([`sous le hangar de la CUMA (entré par l'est, ${m.p.x.toFixed(1)}), arrêté au fond (le mur ouest en ${P.HG.x0})`, m.p.x < P.HG.x1 - 2 && m.p.x > P.HG.x0]);
+      // une voiture garée devant le caveau se prend (figée dans le décor, comme celles des Varennes : main.js SRC_COOP) ; la
+      // sauvegarde la note
+      const G = J.lieux.cooperative.garees, g = G[0], co = Math.cos(g.h), si = Math.sin(g.h);
+      J.joueur.placer(g.x - co * 2.2, g.z + si * 2.2, g.h); CL.step(10);
+      const vp = CL.voitureProche, lib = vp ? CL.libellePrendre(vp) : '';
+      if (vp === g) { CL.agir(); CL.finirGeste(); CL.step(10); }
+      const pris = g.pris && J.auVolant && !CL.col.boites.includes(g.P.boite), sv = CL.sauver(), note = !!(sv && sv.monde && sv.monde.ot && sv.monde.ot.includes(g.id));
+      log.push([`une voiture garée devant le caveau : « ${lib} », prise (${pris}), sa boîte retirée, notée par la sauvegarde (${g.id} : ${note})`, vp === g && lib === 'Prendre la voiture' && pris && note]);
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // les trajets du tracteur et du chariot : sur le dégagé (les collisions du décor, la largeur de l'engin)
+  r = await ev(() => {
+    const Co = CL.cooperative, log = [], col = CL.col, bad = [];
+    try {
+      // (le long de l'axe, tous les 0,5 m : un disque de 0,75 m contre le décor, de 0,7 m contre les rangs ; les deux bouts du
+      // trajet, dans la travée du hangar, ne comptent pas)
+      const essai = (x, z) => { const p = { x, z }; return col.resoudre(p, 0.75, false, CL.relief.sol(x, z)) || col.rangs({ x, z }, 0.7, false); };
+      let n = 0;
+      for (const [k, C] of Co.chemins.entries()) for (let u = 0; u <= C.l; u += 0.5) {
+        if ((k === 0 && u < 3) || (k === 9 && u > C.l - 3)) continue;
+        let i = 0; while (i < C.s.length - 2 && C.s[i + 1] < u) i++;
+        const t = Math.min(1, (u - C.s[i]) / ((C.s[i + 1] - C.s[i]) || 1)), x = C.x[i] + (C.x[i + 1] - C.x[i]) * t, z = C.z[i] + (C.z[i + 1] - C.z[i]) * t; n++;
+        if (essai(x, z)) { bad.push(`étape ${k} (${x.toFixed(1)}, ${z.toFixed(1)})`); break; }
+      }
+      log.push([`les trajets du tracteur de la CUMA ne touchent rien (${n} points, ${Co.chemins.reduce((a, C) => a + C.l, 0).toFixed(0)} m ; 0,75 m de chaque côté de l'axe${bad.length ? ' ; touchent : ' + bad.join(', ') : ''})`, !bad.length]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // la vie : un mardi à 10 h, puis la nuit
+  r = await ev(() => {
+    const J = CL.jeu, Co = CL.cooperative, log = [];
+    try {
+      // (le joueur loin du passage du tracteur ; la caméra au-dessus de la cour, tournée vers l'ouest : le quai du chariot dans
+      // son dos, il y fait paraître ses palettes)
+      J.minutes = 10 * 60; J.joueur.placer(40, -240, 0); CL.photo(150, 40, -306, 100, 20, -306); CL.step(60 * 3);
+      const vis = Co.gens.filter(o => o.p.m.groupe.visible).map(o => o.nom);
+      log.push([`à 10 h, un mardi : présents ${vis.join(', ')}`, Co.present && vis.length >= 6]);
+      const ca0 = Co.ca.p.pos.clone(), H = Co.CH, e0 = H.etat;
+      let etats = new Set([e0]), haut = 0, k0 = H.ordre.length, heurte = 0, ou = [];
+      for (let k = 0; k < 60 * 120; k++) {
+        CL.step(1); etats.add(H.etat); haut = Math.max(haut, Co.cp.p.pos.y);
+        // (le chariot, son contrepoids et la palette sur ses fourches ne touchent rien du décor ; au quai, la palette passe le
+        // rideau de lanières de la porte)
+        if (H.seg) for (const [d, rr] of [[-0.7, 0.55], [0.3, 0.55], [1.74, 0.4]]) {
+          const p = { x: H.x + Math.sin(H.h) * d, z: H.z + Math.cos(H.h) * d };
+          if (d > 1 && Math.abs(p.x - 165) < 1.6 && p.z > -291.6) continue;
+          if (CL.col.resoudre(p, rr, false, 20.1)) { heurte++; if (ou.length < 3) ou.push(`${H.etat} ${d} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`); }
+        }
+      }
+      log.push([`le caviste a bougé (${ca0.distanceTo(Co.ca.p.pos).toFixed(1)} m) ; la caviste est montée sur la passerelle (${(haut - 20).toFixed(1)} m) ; le chariot : ${[...etats].join(', ')} (palettes au stock : ${k0} puis ${H.ordre.length}), sans rien toucher (${heurte} images${ou.length ? ' : ' + ou.join(', ') : ''})`, ca0.distanceTo(Co.ca.p.pos) > 0.3 && haut > 20 + 10 && etats.has('pose') && etats.has('D') && !heurte]);
+      // le tracteur de la CUMA part prétailler (on ne regarde pas sa travée), et revient
+      const T = Co.T; T.tour = 0; CL.photo(124, 30, -250, 124, 20, -200);
+      let segs = new Set(), loin = 0, sur = 0;
+      for (let k = 0; k < 60 * 400 && !(segs.size > 3 && T.etat === 'range'); k++) {
+        if (k % 120 === 0 && T.etat !== 'range') CL.photo(T.x + 25, T.g.position.y + 20, T.z + 25, T.x, T.g.position.y, T.z);
+        CL.step(1); if (T.etat !== 'range') segs.add(T.seg); loin = Math.max(loin, Math.hypot(T.x - 112.6, T.z + 318));
+        if (T.seg === 3 || T.seg === 5) sur++;
+      }
+      log.push([`le tracteur de la CUMA est parti prétailler (${segs.size} étapes, jusqu'à ${loin.toFixed(0)} m de sa travée, ${(sur / 60).toFixed(0)} s dans les rangs) et rentré (${T.etat})`, segs.size === Co.chemins.length && loin > 50 && T.etat === 'range']);
+      CL.photo();
+      // la nuit : personne ; le portail fermé quand on est loin et qu'on ne le voit pas, ouvert quand on revient
+      J.minutes = 22 * 60; CL.photo(124, 40, -260, 124, 20, -200); CL.step(60 * 2); CL.photo(124, 40, -260, 124, 20, -300); CL.step(30);
+      const nuit = Co.gens.filter(o => o.p.m.groupe.visible).length;
+      log.push([`à 22 h : personne (${nuit} visibles)`, !Co.present && nuit === 0]);
+      J.joueur.placer(40, -240, 0); CL.photo(40, 30, -230, 40, 20, -200); CL.step(60 * 12);
+      const ferme = J.lieux.cooperative.portailM.userData.ouvert, bo = J.lieux.cooperative.portailB.ferme;
+      J.joueur.placer(96, -277.5, Math.PI / 2); CL.photo(); CL.step(60 * 12);
+      const ouvert = J.lieux.cooperative.portailM.userData.ouvert;
+      log.push([`le portail la nuit : fermé quand on est loin (${ferme.toFixed(2)}, sa boîte ${bo ? 'posée' : 'retirée'}), ouvert quand on arrive (${ouvert.toFixed(2)})`, ferme < 0.05 && bo && ouvert > 0.95]);
+      J.minutes = 10 * 60; CL.step(60);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // les captures
+  for (const [nom, v, h] of [
+    ['ensemble', [60, 95, -215, 146, 18, -312], 11], ['ensemble-nord', [230, 80, -380, 140, 18, -300], 11], ['arrivee', [40, 24.5, -262.5, 110, 20, -276], 11], ['route', [-100, 26, -253, 0, 15, -262], 11],
+    ['embranchement', [0, 0, 0, 0, 0, 0], 11], ['portail', [94, 22.2, -284, 118, 21, -276], 11], ['accueil', [110, 23, -262, 135, 21, -282], 11], ['caveau', [133, 21.8, -292, 134, 21.8, -276], 11],
+    ['cuves', [128, 24, -318, 160, 27, -338], 11], ['cuves-pres', [140, 21.7, -330.6, 160, 23, -330], 11], ['passerelle', [133, 36, -326, 160, 32, -337], 11], ['tour', [133, 22, -326, 137, 27, -333], 11],
+    ['quai', [143, 22.5, -296, 147, 21.5, -312], 11], ['pressoirs', [146, 22.8, -298, 148, 21.5, -318], 11], ['cuverie-dedans', [170, 21.7, -301, 170, 22.5, -318], 11], ['chariot', [170, 23.5, -298.5, 166, 21, -291.5], 11],
+    ['hangar', [130, 23, -318, 113, 22, -322], 11], ['atelier', [117, 21.8, -334.5, 110, 21.2, -341], 11], ['lavage', [118, 22.5, -292, 110, 20.5, -300], 11], ['gnr', [124, 21.8, -300, 119.5, 21, -304], 11],
+    ['vignes', [40, 30, -262, 60, 24, -300], 11], ['nuit', [110, 30, -262, 140, 20, -300], 21.5], ['nuit-pres', [124, 22, -284, 140, 21, -300], 21.5]]) {
+    await ev((nom, v, h) => {
+      const J = CL.jeu, R = CL.relief;
+      J.minutes = h * 60; J.joueur.placer(40, -240, 0); CL.step(20);
+      if (nom === 'embranchement') { const x = R.ROUTE.x[R.JC], z = R.ROUTE.z[R.JC], y = R.ROUTE.y[R.JC]; v = [x - 22, y + 9, z + 14, x + 10, y, z - 4]; }
+      CL.photo(...v); CL.step(3);
+    }, nom, v, h);
+    await capture('cooperative-' + nom);
+  }
+  // la mini-carte
+  await ev(() => { CL.photo(); CL.jeu.minutes = 10 * 60; CL.jeu.joueur.placer(124, -293.5, Math.PI); CL.step(30); });
+  await capture('cooperative-minicarte');
+  // ce que ça coûte : sur place, devant les cuves, dans la cuverie ; du bourg et du domaine ; et ce que la coopérative
+  // ajoute au bourg (ses maillages cachés)
+  const mesures = await ev(() => {
+    const J = CL.jeu, o = [];
+    J.minutes = 10 * 60; CL.step(2);
+    const lieux = [[124, -293.5, Math.PI, 'dans la cour'], [138, -320, Math.PI / 2, 'devant les cuves'], [170, -301, Math.PI, 'dans la cuverie'], [60, -262, Math.PI / 2 + 0.4, 'sur la route, en arrivant'], [95, -30, -Math.PI / 2, 'sur la place du bourg (vers l\'ouest)'], [95, -30, Math.PI, 'sur la place du bourg (vers le nord)'], [-99, -55, Math.PI, 'au domaine (vers le nord)']];
+    for (const [x, z, h, nom] of lieux) { J.joueur.placer(x, z, h); CL.teleporter(x, z, h); CL.step(60 * 2); o.push(nom + ' : ' + CL.bench(120)); }
+    // du bourg, sans la coopérative (ses maillages cachés) : ce qu'elle y coûte
+    const objs = []; CL.scene.traverse(x => { if ((x.isMesh || x.isLineSegments) && !/^terrain/.test(x.name) && /coopérative|adhérents|CUMA|palette filmée|prétailleuse/.test(x.name)) objs.push(x); });
+    for (const [x, z, h, nom] of lieux.slice(4)) {
+      J.joueur.placer(x, z, h); CL.teleporter(x, z, h); CL.step(60);
+      const a = CL.bench(120), vis = objs.map(m => m.visible); objs.forEach(m => { m.visible = false; m.layers.disable(0); });
+      const b = CL.bench(120); objs.forEach((m, i) => { m.visible = vis[i]; m.layers.enable(0); });
+      o.push(nom + ', avec / sans la coopérative : ' + a + ' / ' + b);
+      // (ce qu'on en dessine d'ici : les appels de dessin de chacun de ses maillages, la passe principale seule, la même image
+      // rendue sans rien faire avancer)
+      const appels = () => { const inf = CL.renderer.info; inf.autoReset = false; inf.reset(); CL.renderer.render(CL.scene, CL.camera); inf.autoReset = true; return inf.render.calls; }, n0 = appels(), vus = [];
+      for (const m of objs) if (m.visible) { m.layers.disable(0); const k = n0 - appels(); m.layers.enable(0); if (k) vus.push(m.name + ' ' + k); }
+      o.push('  dessinés : ' + (vus.join(', ') || 'rien'));
+    }
+    // la vie, de loin (sa mise à jour quand on est au bourg) : temps par appel
+    const c = { t: 0, minutes: 600, ego: { x: 95, z: -30 }, aPied: true, danger: null, pousser() {} }, N = 20000, t0 = performance.now();
+    for (let i = 0; i < N; i++) CL.cooperative.maj(1 / 60, c);
+    o.push(`la vie de la coopérative, vue du bourg : ${((performance.now() - t0) / N * 1000).toFixed(2)} µs par image`);
+    let tri = 0, som = 0, n = 0; CL.scene.traverse(x => { if (x.isMesh && /coopérative|adhérents/.test(x.name)) { n++; const g = x.geometry; som += g.attributes.position.count * (x.count || 1); tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (x.count || 1); } });
+    o.push(`ses maillages : ${n}, ${(tri / 1000).toFixed(0)} k triangles, ${(som / 1000).toFixed(0)} k sommets (instances comprises)`);
+    o.push('mémoire : ' + JSON.stringify(CL.memoire()));
+    return o;
+  });
+  console.log(mesures.join('\n'));
 }
 
 if (scenario === 'car') {

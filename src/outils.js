@@ -113,12 +113,16 @@ export const HORAIRES = {
   mairie: [9 * 60, 17 * 60],
   // la tonnellerie du Coteau (tonnellerie.js : ses ouvriers ; son patron, un prospect caché) ; du lundi au vendredi : JOURS
   tonnellerie: [7 * 60 + 30, 18 * 60 + 30],
+  // la cave coopérative des Coteaux de la Garenne (cooperative.js : ses cavistes, son mécanicien, la CUMA, son caveau de
+  // vente) ; du lundi au vendredi, fermée les jours fériés : JOURS
+  cooperative: [8 * 60, 17 * 60 + 30],
 };
 // Les jours, en plus des heures (ouvertLe) : semaine, du lundi au vendredi ; dimanche, les heures du dimanche matin ;
 // fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
 export const JOURS = {
   mairie: { semaine: true },
   tonnellerie: { semaine: true },
+  cooperative: { semaine: true },
   // le quartier des Varennes (quartier.js : ouvertQ) : le dimanche matin seulement
   supermarche: { dimanche: [9 * 60, 12 * 60 + 30] },
   tabac: { dimanche: [8 * 60, 12 * 60 + 30] },
