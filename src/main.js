@@ -136,7 +136,7 @@ function isoler(oui) {
 const LX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SOLEIL).normalize();
 const LY = new THREE.Vector3().crossVectors(SOLEIL, LX);
 const DIR = new THREE.Vector3(), CIBLE = new THREE.Vector3();
-let nOmbre = 0;
+let nOmbre = 0, xOmbre = 0, zOmbre = 0; // (là où était ce qu'on suit quand la carte d'ombre a été refaite : avantRendu)
 
 const rnd = hasard(7);
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2539,8 +2539,15 @@ function avantRendu(ego) {
   if (!isoles) { monde.maj(camera.position.x, camera.position.z); piste.maj(visiteurs, temps); }
   // dans le bureau, la pièce ne reçoit pas d'ombre portée : on ne recalcule pas la carte d'ombre
   const q = paliers.q;
-  if (q.ombres && !jeu.dedans && ++nOmbre >= q.ombrePas) {
-    nOmbre = 0; renderer.shadowMap.needsUpdate = true;
+  // Au palier moyen, la carte n'est refaite qu'une image sur deux. Ce qui roule sous la caméra l'attendait une image sur
+  // deux : le van à 15 m/s laissait son ombre 25 cm en arrière, et celle qu'il reçoit de lui-même (son hayon, ses flancs au
+  // soleil rasant) s'allumait et s'éteignait 30 fois par seconde (Teddy, 09/12/2026 : « je vois par exemple des
+  // sintillements quand on conduit » ; mesuré : 1 % de l'image, tout autour du van, de plus de 8 niveaux à chaque image en
+  // retard). Elle est refaite dès que ce qu'on suit a bougé d'un demi-texel depuis la dernière (3,5 cm au palier moyen) :
+  // à chaque image en roulant ou en courant, une image sur deux en marchant ou à l'arrêt.
+  const dx = ego.x - xOmbre, dz = ego.z - zOmbre, demi = 0.5 * q.boite / Math.max(q.ombreTaille, 1), bouge = dx * dx + dz * dz > demi * demi;
+  if (q.ombres && !jeu.dedans && (++nOmbre >= q.ombrePas || bouge)) {
+    nOmbre = 0; renderer.shadowMap.needsUpdate = true; xOmbre = ego.x; zOmbre = ego.z;
     const c = monde.soleil.shadow.camera;
     monde.ombres(monde.soleil.target.position, c.right, c.top);
   }

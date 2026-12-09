@@ -430,20 +430,29 @@ const float KLOIN[21] = float[21](1.0, 0.9, 0.86, 0.93, 0.95, 0.9, 0.92, 0.88, 0
    d'un bout à l'autre du calcul. */
 // une pente du motif (dh/du, dh/dv)
 #define cl_pente(p) cl_g += (p)
+// L'empreinte d'un pixel sur la surface, en mètres (posée au début de cl_detail) : un motif plus fin qu'elle (joints,
+// sillons, gravillons) se fond dans sa moyenne au lieu de scintiller ou de faire du moiré au loin.
+float cl_fw = 0.01;
 // La pente d'une hauteur h (en mètres) calculée par pixel, d'après sa variation d'un pixel à son voisin (dFdx, dFdy), dans le
 // repère du motif (uv) : pour un relief qui fait au moins quelques pixels (mottes, touffes, bosses de l'enduit). Par carré de
-// 2 x 2 pixels.
-vec2 cl_gradH(float h, vec2 uv) {
+// 2 x 2 pixels : une pente par carré, qui saute d'un carré à l'autre quand le relief n'en fait plus que quelques-uns, et
+// la grille des carrés est fixe à l'écran. pas : la taille des plus petites bosses de h (en mètres) ; la pente s'efface
+// entre six et deux pixels et demi par bosse (Teddy, 09/12/2026 : « je vois par exemple des sintillements quand on
+// conduit » : l'herbe, la chaussée, le tuffeau grouillaient de 10 à 30 m devant la caméra ; la pente des touffes, prise sur
+// des bosses de 8 cm, ne s'effaçait qu'à un pixel par bosse).
+vec2 cl_gradH(float h, vec2 uv, float pas) {
   vec2 ux = dFdx(uv), uy = dFdy(uv);
   float hx = dFdx(h), hy = dFdy(h), d = ux.x * uy.y - ux.y * uy.x;
 #if CL_NIVEAU > 1
-  return clamp(vec2(hx * uy.y - hy * ux.y, hy * ux.x - hx * uy.x) / (d + (d < 0.0 ? -1e-12 : 1e-12)), -1.5, 1.5);
+  return clamp(vec2(hx * uy.y - hy * ux.y, hy * ux.x - hx * uy.x) / (d + (d < 0.0 ? -1e-12 : 1e-12)), -1.5, 1.5) * (1.0 - smoothstep(0.15 * pas, 0.4 * pas, cl_fw));
 #else
   return vec2(0.0); // (sur téléphone : le relief dessiné seulement, NIVEAU)
 #endif
 }
-// une arête arrondie : la pente, de 2 au bord (d = 0) à 0 à la largeur e ; rien dans le joint (d < 0)
-float cl_biseau(float d, float e) { return d < 0.0 ? 0.0 : 2.0 * max(1.0 - d / e, 0.0); }
+// une arête arrondie : la pente, de 2 au bord (d = 0) à 0 à la largeur e ; rien dans le joint (d < 0). Le saut au bord du
+// joint, de 0 à 2, est adouci sur un pixel (cl_fw), et l'arête s'efface quand elle ne fait plus que deux pixels : nette,
+// elle tombait d'un pixel à l'autre et l'arête de chaque pavé, de chaque pierre, clignotait en roulant (09/12/2026).
+float cl_biseau(float d, float e) { return 2.0 * max(1.0 - d / e, 0.0) * clamp(d / max(cl_fw, 1e-4) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.25 * e, 0.6 * e, cl_fw)); }
 // Le sol au pied des murs : y = 0 au bourg, au domaine, dans la zone de jeu ; le plateau du château plus haut
 float cl_hy() { return vPosM.y - (distance(vPosM.xz, vec2(${CHATEAU.x.toFixed(1)}, ${CHATEAU.z.toFixed(1)})) < ${(CHATEAU.plateau + 8).toFixed(1)} ? ${CHATEAU.y.toFixed(1)} : 0.0); }
 // les grandes taches au sol (15 à 35 m), la même lecture de près et de loin
@@ -542,14 +551,13 @@ vec3 cl_champ(vec2 p, out float sillon) {
   float fb = fwidth(b);
   return mix(col, ${LIN('#5f7340')}, 1.0 - smoothstep(1.5 - fb, 1.5 + fb, b));
 }
-// L'empreinte d'un pixel sur la surface, en mètres (posée au début de cl_detail) : un motif plus fin qu'elle (joints,
-// sillons, gravillons) se fond dans sa moyenne au lieu de scintiller ou de faire du moiré au loin.
-float cl_fw = 0.01;
 // un trait (un joint) de demi-largeur w ; d : la distance au trait le plus proche, pas : l'écart entre deux traits (en
-// mètres). Net de près, adouci sur un pixel, sa proportion seule au loin.
+// mètres). Net de près, adouci sur un pixel, sa proportion seule au loin. Entre les deux, la part du pixel qu'il couvre :
+// un joint plus fin qu'un pixel n'est plus tracé plein, plus pâle à mesure qu'il s'amincit (avant, il gardait un pixel
+// sombre qui tombait ou non sur le joint, et le pavage grouillait en roulant, 09/12/2026).
 float cl_trait(float d, float w, float pas) {
   float fw = max(cl_fw, 1e-4);
-  return mix(clamp((w - d) / fw + 0.5, 0.0, 1.0), min(2.0 * w / pas, 1.0), smoothstep(0.25 * pas, pas, fw));
+  return mix(max(min(d + 0.5 * fw, w) - max(d - 0.5 * fw, -w), 0.0) / fw, min(2.0 * w / pas, 1.0), smoothstep(0.25 * pas, pas, fw));
 }
 // ce qui reste d'un motif de taille donnée : 1 de près, 0 quand il ne fait plus que deux ou trois pixels
 float cl_motif(float pas) { return 1.0 - smoothstep(0.2 * pas, 0.7 * pas, cl_fw); }
@@ -637,7 +645,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       float trou = cl_fw < 0.028 ? smoothstep(0.93, 0.985, texture(tBruit, uv * 4.3).b) * cl_motif(0.04) : 0.0; // (de près seulement)
       float hy = cl_hy(), alv0 = step(0.66, h21(c + 13.0)) * (1.0 - smoothstep(0.6, 1.3, hy)) * cl_motif(0.12), alv = alv0 * smoothstep(0.5, 0.7, f);
       // (le grain de la pierre au soleil rasant ; les alvéoles, des creux)
-      if (rel) cl_g += cl_gradH(f * (0.0025 - 0.01 * alv0), uv) * mo;
+      if (rel) cl_g += cl_gradH(f * (0.0025 - 0.01 * alv0), uv, 0.043) * mo;
       k *= (0.95 + mo * 0.1 * (t - 0.5)) * (1.0 - 0.14 * trou) * (1.0 - 0.22 * alv);
       k = mix(k, 0.8, max(cl_trait(dx, 0.006, L), cl_trait(dy, 0.006, hr)));
       col *= mix(vec3(1.0), t > 0.7 ? vec3(1.04, 1.01, 0.92) : t < 0.08 ? vec3(1.05, 1.05, 1.04) : vec3(0.97, 0.98, 1.0), mo * 0.8);
@@ -697,7 +705,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     // chaussée du bourg ; de l'eau grise où l'on devine le ciel pâle, le bord humide plus sombre)
     float fh = fa * 0.82 + 0.18 * G + (zr < 3.6 ? 0.2 * smoothstep(2.6, 3.3, zr) - 0.12 : 0.0);
     float fl = sol ? rt * smoothstep(0.785, 0.795, fh) : 0.0;
-    if (rel) cl_g += cl_gradH(f * 0.004, uv) * (1.0 - fl);
+    if (rel) cl_g += cl_gradH(f * 0.004, uv, 0.043) * (1.0 - fl);
     k *= 1.0 - 0.25 * (sol ? rt * smoothstep(0.75, 0.785, fh) : 0.0); // (le bord mouillé)
     col = mix(col, col * vec3(1.02, 1.0, 0.96), fl);
     k = mix(k, 0.95, fl);
@@ -716,7 +724,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     k = 0.8 + 0.32 * mix(0.25, s * f, cl_motif(0.12)) + 0.06;
     k *= 0.9 + 0.2 * mix(0.5, tf, cl_motif(0.1));
     col = mix(col, col * vec3(1.16, 1.0, 0.66), smoothstep(0.66, 0.82, texture(tBruit, uv * 0.13 + 0.2).g) * 0.45);
-    if (rel) cl_g += cl_gradH(tf * 0.025, uv) * cl_motif(0.1);
+    if (rel) cl_g += cl_gradH(tf * 0.025, uv, 0.06) * cl_motif(0.1); // (des bosses de 8 cm, et de 4 cm pour un tiers)
     if (sol) {
       vec2 tc = floor(uv / 7.0), tp = (tc + 0.2 + 0.6 * vec2(h21(tc + 31.0), h21(tc + 37.0))) * 7.0;
       float tr = 0.17 + 0.08 * h21(tc + 41.0), td = distance(uv, tp) / tr;
@@ -745,10 +753,18 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     }
     vec4 c = texture(tCailloux, uv / 0.9);
     vec2 pc = c.ba * 2.0 - 1.0;
-    float relief = dot(pc, SOLEIL_XZ) * (1.0 - 0.55 * tr), galet = smoothstep(0.0, 0.25, c.r) * (1.0 - 0.5 * tr);
+    // (des galets d'un pixel ou moins : le relief dessiné et le seuil des galets fondus dans la moyenne de la texture ; la
+    // texture, même filtrée, laissait au loin un semis de points qui clignotaient en roulant : le filtrage anisotrope
+    // plafonne quand on regarde le sol en rasant, 09/12/2026 ; la teinte de chaque galet reste)
+    float mc = 1.0 - smoothstep(0.03, 0.08, cl_fw);
+    float relief = dot(pc, SOLEIL_XZ) * (1.0 - 0.55 * tr) * mc, galet = mix(0.612, smoothstep(0.0, 0.25, c.r), mc) * (1.0 - 0.5 * tr);
     k = mix(0.74 + 0.16 * f, 0.8 + 0.3 * c.r, galet) * (0.78 + 0.44 * c.g) * (0.92 + 0.12 * g);
     col *= mix(vec3(0.94, 0.97, 1.04), vec3(1.07, 1.0, 0.88), c.g);
-    if (rel) { cl_pente(-pc * 0.55 * (1.0 - 0.6 * tr)); k *= 1.0 + 0.12 * relief; } else k *= 1.0 + 0.45 * relief;
+    // (la normale de chaque galet, de près ; quand un galet ne fait plus que quelques pixels, l'ancien relief dessiné : la
+    // normale lue dans la texture, même filtrée, fait clignoter le soleil rasant d'un pixel à l'autre)
+    float mg = rel ? 1.0 - smoothstep(0.012, 0.035, cl_fw) : 0.0;
+    if (rel) cl_pente(-pc * 0.55 * (1.0 - 0.6 * tr) * mg);
+    k *= 1.0 + mix(0.45, 0.12, mg) * relief;
     k *= 1.0 - 0.13 * tr;
     col *= 1.0 - 0.06 * tr;
     float hb = hbC * (1.0 - smoothstep(0.22, 0.4 + 0.15 * f, dx));
@@ -763,7 +779,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     k = mix(k, 1.22, smoothstep(0.4, 0.7, texture(tCailloux, uv / 1.7 + 0.3).r) * 0.4 * cl_motif(0.08));
     col = mix(col, col * vec3(0.92, 1.12, 0.78), smoothstep(0.5, 0.75, g) * 0.8);
     float fa = texture(tBruit, uv * vec2(0.34, 0.14) + 0.52).a * 0.68 + 0.32 * cl_G(), fl = sol ? smoothstep(0.805, 0.815, fa) : 0.0;
-    if (rel) { cl_g += cl_gradH(mt * 0.035, uv) * cl_motif(0.12) * (1.0 - fl); cl_pente(vec2(0.25 * cos(ph) * mo * (1.0 - fl), 0.0)); }
+    if (rel) { cl_g += cl_gradH(mt * 0.035, uv, 0.069) * cl_motif(0.12) * (1.0 - fl); cl_pente(vec2(0.25 * cos(ph) * mo * (1.0 - fl), 0.0)); }
     k *= 1.0 - 0.28 * (sol ? smoothstep(0.77, 0.805, fa) : 0.0);
     col = mix(col, ${LIN('#6f675b')}, fl);
     k = mix(k, 0.8 + 0.08 * f, fl);
@@ -834,7 +850,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     vec2 bp = vec2((fr.x < ws * 0.5 ? 1.0 : -1.0) * cl_biseau(de.x, 0.05), (fr.y < hs * 0.5 ? 1.0 : -1.0) * cl_biseau(de.y, 0.05)) * 0.16 * cl_motif(0.08) * (1.0 - j);
     if (m == 17) {
       col = cl_murVieux(cm, uv, nW, f, g, hy); k = km * (0.96 + 0.08 * f); if (rel) cl_pente(bp);
-      if (rel) cl_g += cl_gradH(f * 0.006, uv) * (1.0 - j) * cl_motif(0.05); // (la pierre brute, rugueuse)
+      if (rel) cl_g += cl_gradH(f * 0.006, uv, 0.043) * (1.0 - j) * cl_motif(0.05); // (la pierre brute, rugueuse)
     }
     else {
       // l'enduit tombe surtout en pied de mur (l'humidité) et par grandes plaques rares, aux bords irréguliers ; à leur bord,
@@ -847,7 +863,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       col = mix(col, cm * vec3(0.9, 0.88, 0.84), tombe);
       k = mix(ke, km * 0.95, tombe);
       if (rel) cl_pente(bp * tombe);
-      if (rel) cl_g += cl_gradH(smoothstep(0.8, 0.825, m0) * -0.012 + f * 0.003 * (1.0 - tombe), uv) * cl_motif(0.06);
+      if (rel) cl_g += cl_gradH(smoothstep(0.8, 0.825, m0) * -0.012 + f * 0.003 * (1.0 - tombe), uv, 0.043) * cl_motif(0.06);
       col = cl_murVieux(col, uv, nW, f, g, hy);
     }
   } else if (m == 19) {
@@ -1147,6 +1163,26 @@ export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: 
 export const MAT_VITRE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { transparente: true });
 // Vitrines des boutiques : presque invisibles de face (on voit l'intérieur), réfléchissantes en biais
 export const MAT_VITRINE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), undefined, { transparente: 0.12 });
+// Les fils tendus (le palissage des vignes, la ligne électrique de la départementale) : des lignes d'un pixel, sans
+// anticrénelage. Un vrai fil ne couvre plus qu'une part de pixel dès quelques mètres : la ligne pleine, trop marquée,
+// crénelée, grouillait en roulant (Teddy, 09/12/2026 : « je vois par exemple des sintillements quand on conduit »). Elle
+// se fond dans ce qu'il y a derrière selon la part du pixel que couvrirait le fil (ep : son épaisseur, en mètres), jamais
+// moins d'un quart ; pleine de près. uPix : l'angle d'un pixel, d'après la caméra et l'image (onBeforeRender).
+const PIX_FIL = { value: 0.001 };
+export function lignesFil(geo, couleur, ep) {
+  const m = new THREE.LineBasicMaterial({ color: couleur, transparent: true, depthWrite: false });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uPixFil = PIX_FIL; sh.uniforms.uEpFil = { value: ep };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDFil;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDFil = length(mvPosition.xyz);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDFil;\nuniform float uPixFil, uEpFil;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= clamp(uEpFil / (vDFil * uPixFil), 0.25, 1.0);');
+  };
+  m.customProgramCacheKey = () => 'fil';
+  const l = new THREE.LineSegments(geo, m);
+  l.onBeforeRender = (r, s, cam) => { if (cam.isPerspectiveCamera) PIX_FIL.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom * r.getContext().drawingBufferHeight); };
+  return l;
+}
 
 const tmpC = new THREE.Color();
 
