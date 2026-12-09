@@ -20,3 +20,5 @@ Les gens créés en approchant (deux par image), animés de près, une image sur
 Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026).
 
 (09/12/2026) Les chariots (Teddy : « les chariots du supermarché qui sont transparent, on doit pouvoir les pousser en voiture ou a pied ») passent à chariots.js (sa fiche) : le chariot figé (`chariot`, son panier en `T.translucide`, à peine visible), les chariots laissés et les files emboîtées fusionnées au décor sont retirés ; les abris restent ici (poteaux, toit en `POLY`, barre rouge du fond et deux rails, panneau, boîte), leur place est donnée à chariots.js (`lieux.quartier.abrisChariots`) ; un client au chariot demande le sien (`c.chariots.client(t)`), `MAINS_CHARIOT` retiré (chariots.js `mainsDe`).
+
+(09/12/2026, lissage de la périphérie) Le toboggan de l'aire de jeux : deux pieds sous le bout de sa glissière, qui flottait à 16 cm du sol souple.

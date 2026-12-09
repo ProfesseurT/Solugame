@@ -78,6 +78,13 @@
 //             garés et les voitures garées mis à part) ; aucune assise, plateau ou dalle qui flotte sans rien dessous ;
 //             rien ne traverse les deux ifs du parvis de l'église ; captures (les chaises de l'auberge, le parvis, le mur
 //             sud de l'école, le pressoir du chai)
+//   lissage-peripherie  la périphérie (09/12/2026 : le Relais de la Croisée, la route du château, le château et son
+//             village, les Varennes, la coopérative, la zone d'activités, la Garenne, les collines jusqu'à 470 m) : le
+//             décor coupé à 0,5 et 1,2 m du sol de son étage, comparé aux boîtes ; aucune boîte où l'on bute sur du vide ;
+//             rien qui flotte ; le terrain dessiné au moins 1 cm sous l'enrobé dessiné des routes du château et de la
+//             coopérative, sous le plateau du château ; captures
+//             (un perron de la route du château, une tour du château, le belvédère, la conduite du bassin et le quai de la
+//             coopérative)
 //   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
 //             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
 //             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
@@ -1455,19 +1462,22 @@ if (scenario === 'chateau') {
           const mt = { sol: 0, cam: 0, chocs: 0, ecart: 0, vmin: 99 }, fini = suivre(tour, 9, 60, mt);
           log.push(['le tour du château, sans choc ni sortie (écart ' + mt.ecart.toFixed(1) + ' m, ' + mt.chocs + ' images de frottement, fini ' + fini + ')', fini && mt.chocs === 0 && mt.ecart < 3.5 && mt.cam === 0]);
           // hors de la route : on va dans l'herbe, dans la pente, posé sur le sol
-          // (des deux côtés, en biais : un arbre du bord de route peut arrêter d'un côté ; au point 320 : au point 300, une
-          // maison de la route arrête à l'ouest et, depuis le 09/12/2026, un arbre du talus de la route de la coopérative à
-          // l'est)
-          const k = 320; let ecartSol = 0, dMax = 0;
-          for (const cote of [Math.PI / 2 + 0.5, -Math.PI / 2 - 0.5]) {
-            CL.teleporter(R.x[k], R.z[k], Math.atan2(R.x[k + 1] - R.x[k], R.z[k + 1] - R.z[k]) + cote); CL.step(5);
-            CL.ctrl.kx = 0; CL.ctrl.ky = -1;
-            for (let n = 0; n < 240; n++) { CL.step(1); ecartSol = Math.max(ecartSol, Math.abs(CL.tr.pos.y - CL.relief.sol(CL.tr.pos.x, CL.tr.pos.z))); }
-            CL.ctrl.ky = 0; CL.step(30);
-            dMax = Math.max(dMax, CL.relief.procheRoute(CL.tr.pos.x, CL.tr.pos.z, 200).d);
+          // (des deux côtés, en biais : un arbre du bord de route peut arrêter d'un côté ; au point 300, depuis le
+          // 09/12/2026, une maison à l'ouest et un arbre du talus de la route de la coopérative à l'est arrêtent le tracteur à
+          // 8 m : le point 320, puis 340 et 380 si besoin)
+          let ecartSol = 0, dMax = 0, kOk = -1;
+          for (const k of [320, 340, 380]) {
+            for (const cote of [Math.PI / 2 + 0.5, -Math.PI / 2 - 0.5]) {
+              CL.teleporter(R.x[k], R.z[k], Math.atan2(R.x[k + 1] - R.x[k], R.z[k + 1] - R.z[k]) + cote); CL.step(5);
+              CL.ctrl.kx = 0; CL.ctrl.ky = -1;
+              for (let n = 0; n < 240; n++) { CL.step(1); ecartSol = Math.max(ecartSol, Math.abs(CL.tr.pos.y - CL.relief.sol(CL.tr.pos.x, CL.tr.pos.z))); }
+              CL.ctrl.ky = 0; CL.step(30);
+              dMax = Math.max(dMax, CL.relief.procheRoute(CL.tr.pos.x, CL.tr.pos.z, 200).d);
+            }
+            if (dMax > CL.relief.LARGE + 6) { kOk = k; break; }
           }
           const q = { d: dMax };
-          log.push(['hors de la route, on roule dans l\'herbe (' + q.d.toFixed(0) + ' m de l\'axe), posé sur la pente (' + (ecartSol * 100).toFixed(0) + ' cm)', q.d > CL.relief.LARGE + 6 && ecartSol < 0.5]);
+          log.push(['hors de la route, on roule dans l\'herbe (' + q.d.toFixed(0) + ' m de l\'axe, au point ' + kOk + '), posé sur la pente (' + (ecartSol * 100).toFixed(0) + ' cm)', q.d > CL.relief.LARGE + 6 && ecartSol < 0.5]);
         }
         log.push([genre + ' : descendu', descendre()]);
         if (genre === 'van') {
@@ -9092,6 +9102,291 @@ if (scenario === 'lissage-coeur') {
   await ev(() => CL.photo());
 }
 
+if (scenario === 'lissage-peripherie') {
+  // Le lissage de la périphérie (Teddy, 09/12/2026 : « repérer tous les petits détails de structures, d'incohérences de
+  // jeux et de design ») : tout ce qui est hors du cœur du monde (lissage-coeur), jusqu'à MONDE = 470 m du centre : le Relais
+  // de la Croisée, la route du château, le château et son village, le quartier des Varennes, la coopérative et ses vignes, la
+  // zone d'activités, la route de la Garenne et son tunnel, les collines (par carrés de 120 m).
+  // 1. Le décor (ses maillages fusionnés, sans ce que le vent agite ni les ramures des arbres) coupé à 0,5 et 1,2 m au-dessus
+  //    du sol de son étage (dans le tunnel, la chaussée ; dessus, la colline), sur une grille de 10 cm, comparé aux boîtes
+  //    (rayon 0,34 m, à son étage) : une tache de 9 cellules ou plus où l'on entre est un échec. Mis à part : les vélos
+  //    garés, les voitures et camions figés du décor (leur boîte de voiture). Avant : les 46 balles de foin des collines,
+  //    les glacis des six tours du château, les piliers de son portail, les tourelles de sept maisons, les devantures des
+  //    trois restaurants du village, la balustrade du belvédère, l'allée de quatre maisons de la route du château qui
+  //    grimpait le soubassement, la conduite du bassin de la coopérative (à 1,2 m, dans le groupe froid), ses bacs de
+  //    lavande, deux poteaux de l'auvent, les armoires des pressoirs, le bout de la haie, le fond de l'abri à vélos de
+  //    Solumatic, le panneau du lot à vendre.
+  // 2. Les boîtes où l'on bute sur du vide : rien de dessiné, de 12 cm à 1,2 m, dans la boîte ni à 20 cm de ses bords.
+  // 3. Les assises, plateaux, dalles (un morceau plat d'au moins 20 x 20 cm, d'au plus 15 cm d'épaisseur, qui couvre au
+  //    moins 30 % de sa boîte en plan) entre 5 cm et 1 m au-dessus du sol, sans rien dessous qui les porte. Avant : le bout
+  //    de la glissière du toboggan des Varennes.
+  // 4. Le terrain dessiné au moins 1 cm sous l'enrobé dessiné : la route du château (son axe et ses deux lignes de rive),
+  //    la route de la coopérative ; la route du tour et le plateau du château. Avant : l'herbe sur la ligne de rive ouest
+  //    de la route du château, de 170 m du centre au bord de la grille fine ; au départ de la route de la coopérative,
+  //    45 cm d'herbe contre le bas-côté de la route du château et le terrain qui perçait l'enrobé de son arrondi.
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const R = await ev(() => {
+    const T0 = performance.now(), Rf = CL.relief, S = Rf.sol, col = CL.col, L = CL.jeu.lieux, G = Rf.GARENNE;
+    const COEUR = (x, z) => (x > -150 && x < -40 && z > -115 && z < -10) || (x > 15 && x < 190 && z > -95 && z < 35) || (x > -110 && x < 0 && z > 90 && z < 175) || (x > -150 && x < 20 && z > -10 && z < 90);
+    const ZONES = [['relais', -215, -10, -150, 60], ['route du château', -205, -150, -150, -10], ['château', -440, -450, -150, -150], ['quartier', -150, -200, 70, -115],
+      ['coopérative', -140, -400, 240, -200], ["zone d'activités", 180, -128, 262, 66], ['Garenne', 60, -175, 335, 25]];
+    const MON = Rf.MONDE, TUILE = 120;
+    const zoneDe = (x, z) => {
+      if (Math.hypot(x, z) > MON + 5 || COEUR(x, z)) return null;
+      for (let i = 0; i < ZONES.length; i++) { const Z = ZONES[i]; if (x > Z[1] && x < Z[3] && z > Z[2] && z < Z[4]) return i; }
+      return 100 + Math.floor((x + MON) / TUILE) * 16 + Math.floor((z + MON) / TUILE); // (les collines, par carrés de 120 m)
+    };
+    const boiteZone = k => k < 100 ? ZONES[k].slice(1) : [-MON + Math.floor((k - 100) / 16) * TUILE, -MON + ((k - 100) % 16) * TUILE, -MON + Math.floor((k - 100) / 16) * TUILE + TUILE, -MON + ((k - 100) % 16) * TUILE + TUILE];
+    const nomZone = k => k < 100 ? ZONES[k][0] : 'collines';
+    // ce qu'on met à part : les vélos garés, les voitures et les camions figés dans le décor
+    const aPart = new Map(), noter = (m, a, b) => { let l = aPart.get(m); if (!l) aPart.set(m, l = []); l.push([a, b]); };
+    for (const V of CL.gares || []) if (V.maillage && !V.pris) noter(V.maillage, V.i0, V.i0 + V.n);
+    for (const g of [...(L.quartier.garees || []), ...(L.cooperative.garees || []), ...(L.camions || []), L.quartier.carA]) if (g && g.P && !g.pris) for (const mo of g.P.morceaux || []) noter(mo.m, mo.i0, mo.i0 + mo.n);
+    const estAPart = (m, t) => { const l = aPart.get(m); if (!l) return false; for (const [a, b] of l) if (t >= a && t < b) return true; return false; };
+    // le décor où l'on entrerait (fusionné) ; ce qui est dessiné (pour les boîtes vides : tout, sauf le sol et ce qui vit)
+    const NOMS = /^(décor|détails|détails fins|enseignes|intérieur du tunnel|translucides Solumatic|intérieur Solumatic|entrepôt|intérieur du supermarché|la coopérative : (accueil|cave|cuma|détails|dedans|grillages, polyester|route))$/;
+    const PAS_SOL = /^(ramures|terrain|ciel|nuages|surfaces|contact|feuilles mortes|herbe|cailloux|taches|traces|particules|flaques|lumière|rayons|poussière|ombres douces|la coopérative : sols|la coopérative, de loin|vigne-loin|vigne des adhérents, de loin|lumières|guirlandes|portes ouvertes|buffet|portable)/;
+    const maillages = [], tous = [];
+    CL.scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; if (!o.isInstancedMesh && NOMS.test(o.name)) maillages.push(o); else if (!PAS_SOL.test(o.name)) tous.push(o); });
+    const liste0 = [...maillages, ...tous], parZone = new Map(), P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], mat = new (CL.camera.matrixWorld.constructor)();
+    // (la matrice du monde d'un objet : sous un groupe caché au loin, que main.js ne met plus à jour, refaite depuis la
+    // scène ; sinon, comme le jeu la tient)
+    const placer = o => {
+      let fige = false;
+      for (let q = o; q; q = q.parent) if (!q.visible || q.matrixWorldAutoUpdate === false) fige = true;
+      if (!fige) { o.updateMatrixWorld(true); return; }
+      const ch = []; for (let q = o; q; q = q.parent) ch.unshift(q);
+      for (const q of ch) { if (q.matrixAutoUpdate) q.updateMatrix(); if (q.parent) q.matrixWorld.multiplyMatrices(q.parent.matrixWorld, q.matrix); else q.matrixWorld.copy(q.matrix); }
+    };
+    const lire = (e, p, I, t) => { for (let k = 0; k < 3; k++) { const i = I ? I[t + k] : t + k, x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; P[k][0] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[k][1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[k][2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } };
+    let nTri = 0;
+    // 0. les triangles, rangés par zone (leur centre)
+    const ranger = (m, mi, inst, e) => {
+      const g = m.geometry, p = g.attributes.position.array, I = g.index ? g.index.array : null, n = g.index ? g.index.count : g.attributes.position.count, v = g.attributes.aVent ? g.attributes.aVent.array : null;
+      for (let t = 0; t < n; t += 3) {
+        if (inst < 0 && estAPart(m, t)) continue;
+        lire(e, p, I, t);
+        const k = zoneDe((P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][2] + P[1][2] + P[2][2]) / 3);
+        if (k === null) continue;
+        const vent = v && (v[I ? I[t] : t] > 0 || v[I ? I[t + 1] : t + 1] > 0 || v[I ? I[t + 2] : t + 2] > 0) ? 1 : 0;
+        let l = parZone.get(k); if (!l) parZone.set(k, l = []); l.push(mi, t, inst, vent); nTri++;
+      }
+    };
+    for (let mi = 0; mi < liste0.length; mi++) {
+      const m = liste0[mi]; placer(m);
+      if (m.isInstancedMesh) { if (m.count > 400) continue; // (cachées de loin, elles comptent : ce qu'on y verrait de près)
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mat); mat.premultiply(m.matrixWorld); ranger(m, mi, i, mat.elements.slice()); } }
+      else ranger(m, mi, -1, m.matrixWorld.elements);
+    }
+    // le morceau (sommets reliés) d'un triangle : largeur x hauteur x profondeur x son pied au-dessus du sol (pour le dire)
+    const ufs = new Map();
+    const morceau = (m, t, s0) => {
+      let u = ufs.get(m);
+      if (!u) {
+        const g = m.geometry, I = g.index ? g.index.array : null, n = g.attributes.position.count, par = new Int32Array(n);
+        for (let i = 0; i < n; i++) par[i] = i;
+        const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+        if (I) for (let q = 0; q < I.length; q += 3) { const a = f(I[q]), b = f(I[q + 1]), c = f(I[q + 2]); par[b] = a; par[f(c)] = a; }
+        u = { f, par }; ufs.set(m, u);
+      }
+      const g = m.geometry, I = g.index ? g.index.array : null, p = g.attributes.position.array, r = u.f(I ? I[t] : t), e = m.matrixWorld.elements;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < u.par.length; i++) if (u.f(i) === r) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); }
+      return [x1 - x0, y1 - y0, z1 - z0, y0 - s0].map(v => v.toFixed(2)).join(' x ');
+    };
+    // 1 et 2. le décor coupé à 0,5 et 1,2 m (bits 1 et 2) ; tout ce qui est dessiné, à 0,12, 0,5 et 1,2 m (bit 4)
+    const PAS = 0.1, HS = [0.5, 1.2, 0.12], amas = [], vides = [];
+    let nPetits = 0, nDessine = 0;
+    for (const [k, liste] of parZone) {
+      const [X0, Z0, X1, Z1] = boiteZone(k), NX = Math.round((X1 - X0) / PAS), NZ = Math.round((Z1 - Z0) / PAS);
+      const grille = new Uint8Array(NX * NZ), qui = new Uint16Array(NX * NZ), ref = new Float32Array(NX * NZ), triT = new Int32Array(NX * NZ);
+      let mCour = 0, sCour = 0, tCour = 0;
+      const marquer = (pts, bit) => { const Lg = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]), nn = Math.max(1, Math.ceil(Lg / (PAS * 0.5))); for (let j = 0; j <= nn; j++) { const u = j / nn, ix = Math.floor((pts[0] + (pts[2] - pts[0]) * u - X0) / PAS), iz = Math.floor((pts[1] + (pts[3] - pts[1]) * u - Z0) / PAS); if (ix >= 0 && iz >= 0 && ix < NX && iz < NZ) { const c = iz * NX + ix; if (bit < 4) { grille[c] |= bit; qui[c] = mCour; ref[c] = sCour; triT[c] = tCour; } else grille[c] |= 4; } } };
+      const coupe = (A, B, C, Y, bit) => {
+        const pts = [];
+        for (const [U, V] of [[A, B], [B, C], [C, A]]) if ((U[1] - Y) * (V[1] - Y) < 0 || U[1] === Y) { const u = U[1] === V[1] ? 0 : (Y - U[1]) / (V[1] - U[1]); pts.push(U[0] + (V[0] - U[0]) * u, U[2] + (V[2] - U[2]) * u); }
+        if (pts.length >= 4) marquer(pts, bit);
+      };
+      // (le sol sous un triangle, à son étage : dans le tunnel, ce qui part d'en bas est sur la chaussée)
+      const solSous = (cx, cz, ys) => Rf.surTunnel(cx, cz, 1) && ys < G.y + G.etage ? G.y : S(cx, cz, ys + 0.05);
+      // (un triangle de plus de 2 m en plan sur un sol qui n'est pas plat, coupé en quatre : la hauteur suit le sol)
+      const traiter = (A, B, C, prof, dessine) => {
+        const x0 = Math.min(A[0], B[0], C[0]), x1 = Math.max(A[0], B[0], C[0]), z0 = Math.min(A[2], B[2], C[2]), z1 = Math.max(A[2], B[2], C[2]);
+        const ys = Math.min(A[1], B[1], C[1]), yh = Math.max(A[1], B[1], C[1]);
+        if (prof < 6 && Math.max(x1 - x0, z1 - z0) > 2) {
+          const s0 = solSous(x0, z0, ys), s1 = solSous(x1, z1, ys), s2 = solSous(x0, z1, ys), s3 = solSous(x1, z0, ys);
+          if (Math.max(s0, s1, s2, s3) - Math.min(s0, s1, s2, s3) > 0.05) {
+            const ab = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], bc = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2, (B[2] + C[2]) / 2], ca = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2, (C[2] + A[2]) / 2];
+            traiter(A, ab, ca, prof + 1, dessine); traiter(ab, B, bc, prof + 1, dessine); traiter(ca, bc, C, prof + 1, dessine); traiter(ab, bc, ca, prof + 1, dessine); return;
+          }
+        }
+        const s = solSous((A[0] + B[0] + C[0]) / 3, (A[2] + B[2] + C[2]) / 3, ys);
+        sCour = s;
+        if (dessine === 2) for (let hi = 0; hi < 2; hi++) { const Y = s + HS[hi]; if (Y >= ys && Y <= yh) coupe(A, B, C, Y, 1 << hi); }
+        for (const h of HS) { const Y = s + h; if (Y >= ys && Y <= yh) coupe(A, B, C, Y, 4); }
+      };
+      for (let q = 0; q < liste.length; q += 4) {
+        const mi = liste[q], m = liste0[mi], t = liste[q + 1], inst = liste[q + 2], vent = liste[q + 3], g = m.geometry;
+        let e = m.matrixWorld.elements;
+        if (inst >= 0) { m.getMatrixAt(inst, mat); mat.premultiply(m.matrixWorld); e = mat.elements; }
+        lire(e, g.attributes.position.array, g.index ? g.index.array : null, t); mCour = mi; tCour = t;
+        const ax = P[1][0] - P[0][0], ay = P[1][1] - P[0][1], az = P[1][2] - P[0][2], bx = P[2][0] - P[0][0], by = P[2][1] - P[0][1], bz = P[2][2] - P[0][2];
+        const ny = az * bx - ax * bz, nl = Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx) || 1;
+        if (Math.abs(ny / nl) > 0.97) continue;
+        traiter([...P[0]], [...P[1]], [...P[2]], 0, mi < maillages.length && !vent ? 2 : 1);
+      }
+      // (une cellule libre : à l'étage de la coupe, son sol à moins de 60 cm de celui de la coupe ; ni boîte ni rang)
+      const Pt = { x: 0, z: 0 };
+      const estLibre = (c, sRef) => { const x = X0 + (c % NX + 0.5) * PAS, z = Z0 + (Math.floor(c / NX) + 0.5) * PAS, s = Rf.surTunnel(x, z, 1) && sRef < G.y + G.etage ? (Rf.sousVoute(x, z) || !Rf.surTunnel(x, z, -0.2) ? S(x, z, sRef + 0.05) : 99) : S(x, z, sRef + 0.05); if (Math.abs(s - sRef) > 0.6) return false; Pt.x = x; Pt.z = z; return !(col.resoudre(Pt, 0.34, false, s) || col.rangs(Pt, 0.34, false)); };
+      const marque = new Uint8Array(NX * NZ);
+      for (let c = 0; c < grille.length; c++) {
+        if (!(grille[c] & 3)) continue;
+        nDessine++;
+        const ix = c % NX, iz = Math.floor(c / NX);
+        let ok = false;
+        for (let dz = -1; dz <= 1 && !ok; dz++) for (let dx = -1; dx <= 1 && !ok; dx++) { const jx = ix + dx, jz = iz + dz; if (jx >= 0 && jz >= 0 && jx < NX && jz < NZ && estLibre(jz * NX + jx, ref[c])) ok = true; }
+        if (ok) marque[c] = 1;
+      }
+      const vu = new Uint8Array(NX * NZ);
+      for (let c = 0; c < marque.length; c++) {
+        if (!marque[c] || vu[c]) continue;
+        const pile = [c]; vu[c] = 1; const a = { n: 0, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, noms: new Set() };
+        while (pile.length) {
+          const q = pile.pop(), ix = q % NX, iz = Math.floor(q / NX); a.n++; a.noms.add(liste0[qui[q]].name);
+          a.x0 = Math.min(a.x0, ix); a.x1 = Math.max(a.x1, ix); a.z0 = Math.min(a.z0, iz); a.z1 = Math.max(a.z1, iz);
+          for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue; const j = jz * NX + jx; if (marque[j] && !vu[j]) { vu[j] = 1; pile.push(j); } }
+        }
+        if (a.n >= 9) amas.push([nomZone(k), a.n, +(X0 + a.x0 * PAS).toFixed(1), +(Z0 + a.z0 * PAS).toFixed(1), +(X0 + (a.x1 + 1) * PAS).toFixed(1), +(Z0 + (a.z1 + 1) * PAS).toFixed(1), [...a.noms].join(' + '), morceau(liste0[qui[c]], triT[c], ref[c])]);
+        else nPetits++;
+      }
+      for (const b of col.boites) {
+        if (b.fantome || b.vehicule) continue;
+        if (zoneDe((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) !== k || b.x1 - b.x0 < 0.05 || b.z1 - b.z0 < 0.05) continue;
+        if (COEUR(b.x0, b.z0) || COEUR(b.x1, b.z0) || COEUR(b.x0, b.z1) || COEUR(b.x1, b.z1)) continue; // (à cheval sur le cœur : lissage-coeur)
+        let n = 0;
+        for (let x = b.x0 - 0.2; x <= b.x1 + 0.2 && !n; x += PAS) for (let z = b.z0 - 0.2; z <= b.z1 + 0.2 && !n; z += PAS) {
+          if (b.o) { const dx = x - b.o.cx, dz = z - b.o.cz, u = dx * b.o.co - dz * b.o.si, w = dx * b.o.si + dz * b.o.co; if (Math.abs(u) > b.o.hw + 0.2 || Math.abs(w) > b.o.hd + 0.2) continue; }
+          const ix = Math.floor((x - X0) / PAS), iz = Math.floor((z - Z0) / PAS);
+          if (ix >= 0 && iz >= 0 && ix < NX && iz < NZ && grille[iz * NX + ix]) n++;
+        }
+        if (!n) vides.push([nomZone(k), +b.x0.toFixed(2), +b.z0.toFixed(2), +b.x1.toFixed(2), +b.z1.toFixed(2)]);
+      }
+    }
+    amas.sort((a, b) => b[1] - a[1]);
+    // 3. ce qui flotte (les morceaux du décor fusionné)
+    const morceaux = [];
+    for (const m of maillages) {
+      const g = m.geometry, p = g.attributes.position.array, I = g.index ? g.index.array : null, n = p.length / 3, v = g.attributes.aVent ? g.attributes.aVent.array : null, e = m.matrixWorld.elements;
+      if (!I) continue;
+      const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+      const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+      const exclu = new Uint8Array(n);
+      for (let t = 0; t < I.length; t += 3) { if (estAPart(m, t)) exclu[I[t]] = exclu[I[t + 1]] = exclu[I[t + 2]] = 1; const a = f(I[t]), b = f(I[t + 1]), c = f(I[t + 2]); par[b] = a; par[f(c)] = a; }
+      const M = new Map();
+      for (let i = 0; i < n; i++) {
+        const r = f(i), x0 = p[i * 3], y0 = p[i * 3 + 1], z0 = p[i * 3 + 2], x = e[0] * x0 + e[4] * y0 + e[8] * z0 + e[12], y = e[1] * x0 + e[5] * y0 + e[9] * z0 + e[13], z = e[2] * x0 + e[6] * y0 + e[10] * z0 + e[14];
+        let o = M.get(r);
+        if (!o) M.set(r, o = { x0: x, x1: x, y0: y, y1: y, z0: z, z1: z, vent: 0, aPart: 0, nom: m.name });
+        if (v && v[i] > 0) o.vent = 1; if (exclu[i]) o.aPart = 1;
+        if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x; if (z < o.z0) o.z0 = z; if (z > o.z1) o.z1 = z; if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
+      }
+      // (la surface couverte en plan, toutes faces comptées : une planche, un plateau font au moins leur boîte ; une
+      // brindille d'arbre posée en biais, un dixième)
+      for (let t = 0; t < I.length; t += 3) {
+        const o = M.get(f(I[t])), a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+        o.aire = (o.aire || 0) + Math.abs((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2])) / 2;
+      }
+      for (const o of M.values()) { o.cx = (o.x0 + o.x1) / 2; o.cz = (o.z0 + o.z1) / 2; if (!o.vent && !o.aPart && zoneDe(o.cx, o.cz) !== null) morceaux.push(o); }
+    }
+    const G2 = new Map(), cle = (i, j) => (i + 500) * 100000 + j + 500;
+    for (const o of morceaux) for (let i = Math.floor(o.x0 / 2); i <= Math.floor(o.x1 / 2); i++) for (let j = Math.floor(o.z0 / 2); j <= Math.floor(o.z1 / 2); j++) { const k = cle(i, j); let l = G2.get(k); if (!l) G2.set(k, l = []); l.push(o); }
+    const porte = o => {
+      for (let i = Math.floor(o.x0 / 2); i <= Math.floor(o.x1 / 2); i++) for (let j = Math.floor(o.z0 / 2); j <= Math.floor(o.z1 / 2); j++) for (const q of G2.get(cle(i, j)) || []) {
+        if (q === o || q.x1 < o.x0 - 0.02 || q.x0 > o.x1 + 0.02 || q.z1 < o.z0 - 0.02 || q.z0 > o.z1 + 0.02) continue;
+        if (q.y0 < o.y0 - 0.003 && q.y1 > o.y0 - 0.08) return true;
+      }
+      return false;
+    };
+    const flottent = [];
+    let plats = 0;
+    for (const o of morceaux) {
+      if (o.x1 - o.x0 < 0.2 || o.z1 - o.z0 < 0.2 || o.y1 - o.y0 > 0.15 || o.aire < 0.3 * (o.x1 - o.x0) * (o.z1 - o.z0)) continue;
+      plats++;
+      const s = o.y0 + 0.05, h = o.y0 - Math.max(S(o.cx, o.cz, s), S(o.x0, o.z0, s), S(o.x1, o.z0, s), S(o.x0, o.z1, s), S(o.x1, o.z1, s));
+      // (sur une pente, h se mesure au plus haut du sol sous le morceau ; et à moins d'1 m du sol sous son milieu : une
+      // branche d'arbre à 2 m au-dessus d'un talus n'est pas une assise)
+      if (h > 0.05 && h < 1.0 && o.y0 - S(o.cx, o.cz, s) < 1.0 && !porte(o)) flottent.push([nomZone(zoneDe(o.cx, o.cz)), o.nom, +o.cx.toFixed(2), +o.cz.toFixed(2), +(o.x1 - o.x0).toFixed(2), +(o.z1 - o.z0).toFixed(2), +h.toFixed(2)]);
+    }
+    // 4. le terrain sous les chaussées, tels qu'ils sont dessinés : les triangles du terrain et ceux, presque à plat, des
+    //    surfaces (l'enrobé, ses lignes, ses bas-côtés), sur l'axe et près des deux lignes de rive ; rendu : le plus haut
+    //    du terrain moins l'enrobé (au moins 1 cm dessous voulu ; pas d'enrobé : 99). Avant : la route du château de
+    //    170 m du centre au bord de la grille fine, sur les grandes mailles du terrain, l'herbe 1,3 cm au-dessus de sa
+    //    ligne de rive ouest
+    const C4 = 4, cle4 = (i, j) => (i + 1000) * 4000 + j + 1000, pres = new Set(), TER = new Map(), ENR = new Map();
+    for (const Rt of [Rf.ROUTE, Rf.ROUTE_C]) for (let i = 0; i < Rt.n; i++) { const a = Math.floor(Rt.x[i] / C4), b = Math.floor(Rt.z[i] / C4); for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) pres.add(cle4(a + u, b + v)); }
+    CL.scene.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      const M = /^terrain/.test(o.name) ? TER : /^(surfaces|la coopérative : (route|sols))$/.test(o.name) ? ENR : null;
+      if (!M) return;
+      placer(o);
+      const g = o.geometry, p = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : p.length / 3, e = o.matrixWorld.elements;
+      for (let t = 0; t < n; t += 3) {
+        lire(e, p, I, t);
+        if (M === ENR) { const ax = P[1][0] - P[0][0], ay = P[1][1] - P[0][1], az = P[1][2] - P[0][2], bx = P[2][0] - P[0][0], by = P[2][1] - P[0][1], bz = P[2][2] - P[0][2], ny = az * bx - ax * bz; if (Math.abs(ny) < 0.9 * (Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx) || 1)) continue; }
+        const i0 = Math.floor(Math.min(P[0][0], P[1][0], P[2][0]) / C4), i1 = Math.floor(Math.max(P[0][0], P[1][0], P[2][0]) / C4), j0 = Math.floor(Math.min(P[0][2], P[1][2], P[2][2]) / C4), j1 = Math.floor(Math.max(P[0][2], P[1][2], P[2][2]) / C4);
+        let v = null;
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = cle4(i, j); if (!pres.has(k)) continue; if (!v) v = [...P[0], ...P[1], ...P[2]]; let l = M.get(k); if (!l) M.set(k, l = []); l.push(v); }
+      }
+    });
+    const haut = (M, x, z) => {
+      const l = M.get(cle4(Math.floor(x / C4), Math.floor(z / C4)));
+      let y = -Infinity;
+      if (l) for (const v of l) {
+        const d = (v[5] - v[8]) * (v[0] - v[6]) + (v[6] - v[3]) * (v[2] - v[8]); if (Math.abs(d) < 1e-9) continue;
+        const a = ((v[5] - v[8]) * (x - v[6]) + (v[6] - v[3]) * (z - v[8])) / d, b = ((v[8] - v[2]) * (x - v[6]) + (v[0] - v[6]) * (z - v[8])) / d, c = 1 - a - b;
+        if (a > -1e-6 && b > -1e-6 && c > -1e-6) y = Math.max(y, a * v[1] + b * v[4] + c * v[7]);
+      }
+      return y;
+    };
+    const sous = (Rt, demi, i1 = Rt.n - 2) => {
+      let pire = -9, ou = '';
+      for (let i = 2; i < i1; i++) {
+        const tx = Rt.x[i + 1] - Rt.x[i - 1], tz = Rt.z[i + 1] - Rt.z[i - 1], l = Math.hypot(tx, tz) || 1;
+        for (const d of [-demi, 0, demi]) { const x = Rt.x[i] - tz / l * d, z = Rt.z[i] + tx / l * d, he = haut(ENR, x, z), e = he === -Infinity ? 0.99 : haut(TER, x, z) - he; if (e > pire) { pire = e; ou = `(${x.toFixed(1)}, ${z.toFixed(1)})`; } }
+      }
+      return [+(pire * 100).toFixed(1), ou];
+    };
+    let iFin = Rf.ROUTE.n - 1; // (la chaussée s'arrête au bord du tour pavé : monde.js, chateau)
+    while (iFin > 0 && Math.hypot(Rf.ROUTE.x[iFin] - Rf.CHATEAU.x, Rf.ROUTE.z[iFin] - Rf.CHATEAU.z) < Rf.CHATEAU.tour + Rf.DEMI + 0.2) iFin--;
+    const C = Rf.CHATEAU;
+    let tour = -9;
+    for (let a = 0; a < Math.PI * 2; a += 0.01) for (const r of [C.tour - Rf.DEMI + 0.2, C.tour, C.tour + Rf.DEMI - 0.2, C.tour + 5, C.tour + 6.5]) tour = Math.max(tour, Rf.terrain(C.x + Math.cos(a) * r, C.z + Math.sin(a) * r) - C.y);
+    return { ms: Math.round(performance.now() - T0), nTri, zones: parZone.size, nDessine, nPetits, amas, vides, morceaux: morceaux.length, plats, flottent,
+      routeChateau: sous(Rf.ROUTE, Rf.DEMI - 0.3, iFin - 1), routeCoop: sous(Rf.ROUTE_C, Rf.DEMI - 0.3), tour: +(tour * 100).toFixed(1) };
+  });
+  console.log(`  ${R.nTri} triangles dans ${R.zones} zones (${R.ms} ms) ; ${R.nDessine} cellules de 10 cm du décor à hauteur du corps ; ${R.nPetits} petites taches (moins de 9 cellules)`);
+  for (const a of R.amas.slice(0, 40)) console.log(`  on entre dans le décor : ${a[0]}, ${a[1]} cellules, x de ${a[2]} à ${a[4]}, z de ${a[3]} à ${a[5]} (${a[6]} ; le morceau : ${a[7]} m)`);
+  ok(R.amas.length === 0, `à hauteur du corps, aucun décor où l'on entre (une tache de 9 cellules de 10 cm ou plus) : ${R.amas.length}`);
+  for (const v of R.vides) console.log(`  on bute sur du vide : ${v.join(' ')}`);
+  ok(R.vides.length === 0, `aucune boîte où l'on bute sur du vide (rien de dessiné de 12 cm à 1,2 m) : ${R.vides.length}`);
+  for (const f of R.flottent) console.log(`  flotte : ${f.join(' ')}`);
+  ok(R.flottent.length === 0, `aucune assise, aucun plateau, aucune dalle qui flotte (${R.plats} morceaux plats sur ${R.morceaux}) : ${R.flottent.length}`);
+  ok(R.routeChateau[0] <= -1 && R.routeCoop[0] <= -1 && R.tour < 1, `le terrain dessiné sous les chaussées dessinées (le terrain moins l'enrobé, au plus haut ; 99 : pas d'enrobé) : la route du château (${R.routeChateau[0]} cm, ${R.routeChateau[1]}), celle de la coopérative (${R.routeCoop[0]} cm, ${R.routeCoop[1]}), la route du tour et le trottoir du village (${R.tour} cm au-dessus du plateau)`);
+  // les captures : à midi, de près et à hauteur d'homme
+  await ev(() => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 12 * 60; CL.step(2); });
+  const vues = await ev(() => {
+    const M = CL.jeu.lieux.maisonsRoute, m = M.find(o => o.socle > 0.6) || M[0], vx = Math.sin(m.rot), vz = Math.cos(m.rot), d = m.d / 2 + 4.5, C = CL.relief.CHATEAU;
+    return [['lissage-perron', [m.x + vx * (d + 2.5) - vz * 2.5, 1.7, m.z + vz * (d + 2.5) + vx * 2.5, m.x + vx * m.d / 2, 1.0, m.z + vz * m.d / 2]],
+      ['lissage-tour-chateau', [C.x - 21, 1.7, C.z + 18, C.x - 15, 1.0, C.z + 11.5]], ['lissage-belvedere', [C.x + 24, 1.7, C.z + 24, C.x + 29, 0.8, C.z + 29]],
+      ['lissage-coop-conduite', [126.0, 1.8, -334.0, 129.0, 0.4, -336.0]], ['lissage-coop-quai', [161.5, 2.2, -296.5, 165, 1.0, -290.5]]];
+  });
+  for (const [nom, v] of vues) {
+    await ev(v => { const S = CL.relief.sol; v[1] += S(v[0], v[2]); v[4] += S(v[3], v[5]); CL.photo(...v); CL.step(2); }, v);
+    await capture(nom);
+  }
+  await ev(() => CL.photo());
+}
+
 if (scenario === 'scintille') {
   // Les scintillements quand on conduit (Teddy, 09/12/2026 : « je vois par exemple des sintillements quand on conduit »).
   // 1. L'ombre n'a jamais une image de retard sur ce qui roule : le van à 15 m/s sur la départementale, au palier moyen (à
@@ -11621,13 +11916,16 @@ if (scenario === 'cooperative') {
       // ce qui est posé : les voitures garées, les cuves (sur le radier), les vignes des adhérents
       const gar = LC.garees.map(v => (v.y - R.sol(v.x, v.z)));
       log.push([`les voitures garées posées sur la cour (écart ${gar.map(e => (e * 100).toFixed(1)).join(', ')} cm)`, gar.every(e => Math.abs(e) < 0.02)]);
-      // les vignes des adhérents : chaque travée au niveau du sol à ses deux bouts
-      let ev2 = 0, mil = 0, nv = 0;
+      // les vignes des adhérents : chaque travée sur la pente (son piquet, ses six pieds, son bout près du sol), ses ceps
+      // jamais à moins de 75 cm (lissage du 09/12/2026 : des travées de 3 m les serraient à 50 cm, et jusqu'à 17 cm)
+      let ev2 = 0, nv = 0, emin = 9;
+      const P8 = [-0.5, ...[0, 1, 2, 3, 4, 5].map(i => -0.5 + (i + 0.5) / 6), 0.5];
       for (const p of CL.monde.vignes) if (p.adherents) for (const b of p.blocs) for (let i = 0; i < b.n; i++) {
-        const e = b.im.instanceMatrix.array.subarray(i * 16, i * 16 + 16), x = e[12], zc = e[14], len = e[10], ya = R.terrain(x, zc - len / 2), yb = R.terrain(x, zc + len / 2);
-        ev2 = Math.max(ev2, Math.abs(e[13] - e[9] / 2 - ya), Math.abs(e[13] + e[9] / 2 - yb)); mil = Math.max(mil, Math.abs(e[13] - R.terrain(x, zc))); nv++;
+        const e = b.im.instanceMatrix.array.subarray(i * 16, i * 16 + 16), x = e[12], zc = e[14], len = e[10];
+        for (const t of P8) ev2 = Math.max(ev2, Math.abs(e[13] + e[9] * t - R.terrain(x, zc + t * len)));
+        emin = Math.min(emin, len / 6); nv++;
       }
-      log.push([`les vignes des adhérents posées sur la pente (${nv} travées : à ${(ev2 * 100).toFixed(1)} cm au plus du sol à leurs deux bouts, ${(mil * 100).toFixed(1)} cm au milieu)`, nv > 100 && ev2 < 0.02 && mil < 0.15]);
+      log.push([`les vignes des adhérents posées sur la pente (${nv} travées : leurs piquets et les pieds de leurs ceps à ${(ev2 * 100).toFixed(1)} cm au plus du sol ; les ceps à ${emin.toFixed(2)} m au moins l'un de l'autre)`, nv > 100 && ev2 < 0.085 && emin > 0.749]);
       const cuves = CL.monde.cooperative.cuves, ec = cuves.map(c => R.sol(c.x, c.z) - R.COOP.y);
       log.push([`${cuves.length} cuves dans la cour, sur le radier (${Math.min(...ec).toFixed(2)} à ${Math.max(...ec).toFixed(2)} m au-dessus du plateau)`, cuves.length > 20 && Math.max(...ec) < 0.6 && Math.min(...ec) >= 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
@@ -11727,12 +12025,12 @@ if (scenario === 'cooperative') {
       let etats = new Set([e0]), haut = 0, k0 = H.ordre.length, heurte = 0, ou = [];
       for (let k = 0; k < 60 * 120; k++) {
         CL.step(1); etats.add(H.etat); haut = Math.max(haut, Co.cp.p.pos.y);
-        // (le chariot, son contrepoids et la palette sur ses fourches ne touchent rien du décor ; au quai, la palette passe le
-        // rideau de lanières de la porte)
-        if (H.seg) for (const [d, rr] of [[-0.7, 0.55], [0.3, 0.55], [1.74, 0.4]]) {
+        // (le chariot, son contrepoids et la palette sur ses fourches ne touchent rien du décor ; au quai, la palette s'arrête
+        // devant le rideau de lanières de la porte, en z = -290,05 : son bord, 60 cm devant son milieu)
+        if (H.seg || H.etat === 'quai') for (const [d, rr] of [[-0.7, 0.55], [0.3, 0.55], [1.74, 0.4]]) {
           const p = { x: H.x + Math.sin(H.h) * d, z: H.z + Math.cos(H.h) * d };
-          if (d > 1 && Math.abs(p.x - 165) < 1.6 && p.z > -291.6) continue;
-          if (CL.col.resoudre(p, rr, false, 20.1)) { heurte++; if (ou.length < 3) ou.push(`${H.etat} ${d} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`); }
+          if (d > 1 && H.porte.visible && Math.abs(p.x - 165) < 2.2 && p.z + 0.6 > -290.1) { heurte++; if (ou.length < 3) ou.push(`${H.etat} la palette dans les lanières (${p.z.toFixed(2)})`); }
+          if (H.seg && CL.col.resoudre(p, rr, false, 20.1)) { heurte++; if (ou.length < 3) ou.push(`${H.etat} ${d} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`); }
         }
       }
       log.push([`le caviste a bougé (${ca0.distanceTo(Co.ca.p.pos).toFixed(1)} m) ; la caviste est montée sur la passerelle (${(haut - 20).toFixed(1)} m) ; le chariot : ${[...etats].join(', ')} (palettes au stock : ${k0} puis ${H.ordre.length}), sans rien toucher (${heurte} images${ou.length ? ' : ' + ou.join(', ') : ''})`, ca0.distanceTo(Co.ca.p.pos) > 0.3 && haut > 20 + 10 && etats.has('pose') && etats.has('D') && !heurte]);

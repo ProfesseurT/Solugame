@@ -1128,6 +1128,8 @@ function aireDeJeux(X, J) {
     at.quad([a[0], a[1], a[2] - 0.3], [b[0], b[1], b[2] - 0.3], [b[0], b[1], b[2] + 0.3], [a[0], a[1], a[2] + 0.3], JAUNE, 0, [0.4, 1, 0]);
     for (const s of [-1, 1]) at.quad([a[0], a[1], a[2] + s * 0.3], [b[0], b[1], b[2] + s * 0.3], [b[0], b[1] + 0.22, b[2] + s * 0.3], [a[0], a[1] + 0.22, a[2] + s * 0.3], JAUNE, 0, [0, 0, s]);
     L.push(...at.geos(), B(0.5, 0.06, 0.66, JAUNE, b[0] - 0.2, 0.23, b[2]));
+    // (deux pieds sous le bout de la glissière : il flottait à 16 cm du sol souple ; 09/12/2026)
+    for (const s of [-1, 1]) L.push(B(0.05, 0.2, 0.05, '#9aa0a6', b[0] - 0.12, 0.1, b[2] + s * 0.27));
     boite(tx - 3.7, tz - 0.8, tx + 0.8, tz + 1.8);
   }
   // le portique : deux pieds en A de chaque côté, la poutre, deux balançoires (les chaînes, le siège)

@@ -1314,6 +1314,9 @@ void main() {
       L.push(C(1.3, 1.3, ht2, 12, mur, tx, ht2 / 2, tz), C(1.36, 1.36, 0.22, 12, APPUI, tx, ht2 - 0.1, tz), C(0, 1.6, 3.4, 12, ardoise, tx, ht2 + 1.7, tz));
       L.push(C(0.04, 0.04, 0.9, 5, '#7a7f88', tx, ht2 + 3.7, tz));
       for (const y of [2.6, 5.2]) if (y < ht2 - 0.8) L.push(B(0.42, 0.8, 0.12, '#2f3c4f', tx + sx * 0.65, y, tz + 1.12, sx * 0.5));
+      // (sa boîte, posée une fois les herbes semées : elle sort de 1,15 m de la façade et du pignon, on y entrait ; 09/12/2026)
+      const r0 = o.rot || 0, cxT = o.x + tx * Math.cos(r0) + tz * Math.sin(r0), czT = o.z + tz * Math.cos(r0) - tx * Math.sin(r0);
+      plusTard.push(() => { col.boiteO(cxT, czT, 2.6, 2.6, r0).haut = true; });
     }
     // colombages : pans de bois de l'étage (sablières, poteaux aux tableaux des fenêtres, croix de Saint-André entre elles)
     if (o.colombages) {
@@ -1337,8 +1340,9 @@ void main() {
     if (Math.abs(Math.sin(2 * (o.rot || 0))) > 1e-3) {
       // une maison de biais (le village du château, tournée vers lui ; la route du château) : sa boîte tournée, son
       // contour sur la mini-carte
-      const r0 = o.rot || 0, co = Math.cos(r0), si = Math.sin(r0);
-      col.boiteO(o.x, o.z, w, d, r0).haut = true;
+      // (une devanture : sa boîte avance de 36 cm devant la façade, comme celle d'une maison droite ; 09/12/2026)
+      const r0 = o.rot || 0, co = Math.cos(r0), si = Math.sin(r0), av = o.vitrine ? 0.36 : 0;
+      col.boiteO(o.x + si * av / 2, o.z + co * av / 2, w, d + av, r0).haut = true;
       plan.push({ t: 'p', pts: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, z]) => [o.x + x * co + z * si, o.z + z * co - x * si]) });
       return o;
     }
@@ -3201,7 +3205,12 @@ void main() {
         const k = Math.min(i, i1), a = Math.max(0, k - 2), b = Math.min(R.n - 1, k + 2);
         let tx = R.x[b] - R.x[a], tz = R.z[b] - R.z[a];
         const l = Math.hypot(tx, tz); tx /= l; tz /= l;
-        const y = R.y[k] + dy, cur = [R.x[k] - tz * dg, y, R.z[k] + tx * dg, R.x[k] - tz * dd, y, R.z[k] + tx * dd];
+        // (entre le cœur plat du monde et la grille fine, de 170 m du centre à z = ZONE.z1, la route passe sur les grandes
+        // mailles du terrain, qui montent jusqu'à 8 cm au-dessus de son profil, côté ouest : l'herbe y couvrait le bord de
+        // la chaussée et sa ligne de rive. Là, chaque bord se pose sur le terrain dessiné (2 cm sous `terrain`), à dy
+        // au-dessus comme ailleurs ; 09/12/2026)
+        const xg = R.x[k] - tz * dg, zg = R.z[k] + tx * dg, xd = R.x[k] - tz * dd, zd = R.z[k] + tx * dd;
+        const cur = [xg, Math.max(R.y[k], terrain(xg, zg) - 0.02) + dy, zg, xd, Math.max(R.y[k], terrain(xd, zd) - 0.02) + dy, zd];
         if (av) {
           const A = av.slice(0, 3), Bb = av.slice(3), Cc = cur.slice(0, 3), D = cur.slice(3);
           for (const [u, v, w] of [[A, Bb, Cc], [Bb, D, Cc]]) {
@@ -3288,7 +3297,9 @@ void main() {
     const allee = (pts, larg, c) => {
       for (let k = 1; k < pts.length; k++) {
         const a = pts[k - 1], b = pts[k], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz);
-        const g = B(larg, 0.04, l + 0.08, c), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(dx / l, dy / l, dz / l));
+        // (tourné par son cap puis par sa pente, sa largeur à plat : la plus courte rotation depuis +z le penchait sur le
+        // côté, autrement à chaque morceau, et le bord de l'un sortait du suivant ; 09/12/2026)
+        const g = B(larg, 0.04, l + 0.08, c), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.asin(dy / l), Math.atan2(dx, dz), 0, 'YXZ'));
         g.applyQuaternion(q); bati.push(deplacer(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2));
       }
     };
@@ -3299,13 +3310,36 @@ void main() {
         tourelle: genre === 0 && w >= 10, colombages: genre === 1, lucarnes: true });
       if (m.socle > 0.04) bati.push(B(w + 0.24, m.socle + 0.35, d + 0.24, '#b9a98b', x, y - (m.socle + 0.35) / 2, z, rot));
       const vx = Math.sin(rot), vz = Math.cos(rot), pts = [];
-      for (let k = 0; k <= 3; k++) {
-        const t = k / 3, d0 = DEMI + 0.55, d1 = VERGE + 4.5 - 0.3, dl = d0 + (d1 - d0) * t, px = R.x[i] - tz * s * dl, pz = R.z[i] + tx * s * dl;
-        pts.push([px, Math.max(sol(px, pz), k === 3 ? y : -99) + 0.035, pz]);
+      // l'allée va droit à la porte (maison : la fenêtre du milieu du rez-de-chaussée, à gauche du milieu sur une façade de
+      // deux), et monte au seuil par un perron de pierre quand le soubassement le met plus haut que le sol : l'allée de
+      // naguère grimpait le soubassement en rampe, de 1 m parfois (09/12/2026). En repère de la maison (lx le long de la
+      // façade, lz vers la route) : le seuil en lz = d / 2 + 0.42, à y ; les marches de 30 cm vers la route
+      const nf = Math.max(1, Math.floor(w / 3.1)), xd = -w / 2 + (Math.floor(nf / 2) + 0.5) * w / nf, co = Math.cos(rot);
+      const monde = (lx, lz) => [x + lx * co + lz * vx, z + lz * co - lx * vx], solL = (lx, lz) => sol(...monde(lx, lz));
+      const e0 = d / 2 + 0.42;
+      let nm = 0, hs = 0;
+      for (let k = 0; k < 2; k++) { const hT = y - solL(xd, e0 + nm * 0.3 + 0.15); nm = hT > 0.14 ? Math.round(hT / 0.17) : 0; hs = nm ? hT / nm : 0; }
+      if (nm) {
+        const bas = Math.min(solL(xd, d / 2 + 0.1), solL(xd, e0 + nm * 0.3)) - 0.25;
+        // (sous le seuil, le vide entre le soubassement et le bord de la pierre ; puis une marche par contremarche)
+        for (let j = 0; j < nm; j++) {
+          const za = j ? e0 + (j - 1) * 0.3 : d / 2 + 0.08, zb = e0 + j * 0.3, haut = y - j * hs, [cx, cz] = monde(xd, (za + zb) / 2);
+          if (haut - bas > 0.02) bati.push(B(1.3, haut - bas, zb - za, '#cbbf9f', cx, (haut + bas) / 2, cz, rot));
+        }
+        // (sa boîte, posée une fois les herbes semées : on n'entre pas dans ces maisons)
+        if (nm > 1) { const zf = e0 + (nm - 1) * 0.3, [cx, cz] = monde(xd, (d / 2 + zf) / 2); plusTard.push(() => { col.boiteO(cx, cz, 1.3, zf - d / 2, rot); }); }
+      }
+      const dFin = VERGE + 4.5 + d / 2 - (nm ? e0 + (nm - 1) * 0.3 : d / 2 + 0.3);
+      // (en huit morceaux, au lieu de trois : elle suit le sol de plus près sur la pente qui monte à la maison ; 09/12/2026)
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, d0 = DEMI + 0.55, dl = d0 + (dFin - d0) * t, px = R.x[i] - tz * s * dl + co * xd, pz = R.z[i] + tx * s * dl - vx * xd;
+        pts.push([px, Math.max(sol(px, pz), k === 8 && !nm ? y : -99) + 0.035, pz]);
       }
       allee(pts, 1.3, '#cfc1a0');
-      // (sa boîte aux lettres : renversable, mobilier.js ; sa porte, côté route, s'ouvre sur sa charnière du bas : abattant)
-      const bx = R.x[i] - tz * s * (DEMI + 0.9) + tx * 1.4, bz = R.z[i] + tx * s * (DEMI + 0.9) + tz * 1.4, by = sol(bx, bz), cb = pick(['#2f5d50', '#8e2a3b', '#2f4a6b']), it = renversable('boite', bx, bz);
+      // (sa boîte aux lettres : renversable, mobilier.js ; sa porte, côté route, s'ouvre sur sa charnière du bas : abattant ;
+      // à 1,4 m de l'allée, de l'autre côté quand l'allée passe là où elle était)
+      const tl = co * xd * tx - vx * xd * tz, mb = tl > 0.1 ? tl + 1.4 : 1.4;
+      const bx = R.x[i] - tz * s * (DEMI + 0.9) + tx * mb, bz = R.z[i] + tx * s * (DEMI + 0.9) + tz * mb, by = sol(bx, bz), cb = pick(['#2f5d50', '#8e2a3b', '#2f4a6b']), it = renversable('boite', bx, bz);
       bati.push(...it.geos(B(0.08, 1.05, 0.08, '#4a3324', bx, by + 0.52, bz), B(0.42, 0.3, 0.27, cb, bx - vx * 0.015, by + 1.15, bz - vz * 0.015, rot)),
         ...it.abattant(bx + vx * 0.15, by + 1.0, bz + vz * 0.15, vz, -vx, 1.75, B(0.42, 0.3, 0.03, cb, bx + vx * 0.135, by + 1.15, bz + vz * 0.135, rot), B(0.3, 0.025, 0.015, '#d9cdb2', bx + vx * 0.155, by + 1.2, bz + vz * 0.155, rot)));
       it.boite(col.boiteC(bx, bz, 0.4, 0.4));
@@ -3361,7 +3395,10 @@ void main() {
         for (const s of [1, -1]) { p(0.08, 0.16, 2.12, 0.1, TAILLE, 0, s * 0.58); p(0.08, 1.32, 0.16, 0.1, TAILLE, s * 0.98); }
         p(0.1, 0.1, 1.8, 0.06, TAILLE); p(0.1, 1.0, 0.1, 0.06, TAILLE, 0.36); p(0.12, 1.55, 0.12, 0.32, APPUI, -1.12);
       }
-      cols.push([x - r, z - r, x + r, z + r]);
+      // (sa boîte : une croix de deux boîtes autour du glacis, qui déborde le fût de 55 cm au pied ; un carré autour du fût
+      // laissait entrer dans le glacis, 09/12/2026)
+      const R2 = r + 0.5, k2 = 0.72 * R2;
+      cols.push([x - R2, z - k2, x + R2, z + k2], [x - k2, z - R2, x + k2, z + R2]);
     };
     // corps de logis : 30 x 11 m, trois niveaux, toit d'ardoise à forte pente, bandeaux, croisées, lucarnes, cheminées
     L.push(B(30, 12.2, 11, TUF, 0, 6.1, 6), B(30.3, 0.9, 11.3, '#b9a98b', 0, 0.45, 6));
@@ -3443,7 +3480,7 @@ void main() {
       col.boiteO(CH.x + x, CH.z + z, 2.85, 0.45, Math.PI / 2 - a);
     }
     for (const q of [[-12.4, 17.1, -1.6, 25.4], [1.6, 17.1, 12.4, 25.4], [19.1, -8.4, 25.9, 8.4], [-25.9, -8.4, -19.1, 8.4]]) cols.push(q); // les parterres
-    for (const s of [1, -1]) L.push(B(0.8, 2.2, 0.8, TUF, s * 4.4, 1.1, -28.2), S(0.32, TAILLE, s * 4.4, 2.45, -28.2)); // piliers du portail
+    for (const s of [1, -1]) { L.push(B(0.8, 2.2, 0.8, TUF, s * 4.4, 1.1, -28.2), S(0.32, TAILLE, s * 4.4, 2.45, -28.2)); cols.push([s * 4.4 - 0.4, -28.6, s * 4.4 + 0.4, -27.8]); } // piliers du portail (leur boîte : 09/12/2026)
     finirPlaques(L);
     poser(L, CH.x, CH.z, 0, bati, Y);
     for (const [x0, z0, x1, z1] of cols) {
@@ -3507,6 +3544,7 @@ void main() {
     for (let k = -6; k <= 6; k++) {
       const b = Math.PI / 4 + k * 0.045, x = CH.x + Math.cos(b) * (CH.tour + 6.6), z = CH.z + Math.sin(b) * (CH.tour + 6.6);
       bati.push(B(0.3, 0.9, 0.3, APPUI, x, Y + 0.45, z), B(1.75, 0.14, 0.34, APPUI, x, Y + 0.95, z, Math.PI / 2 - b));
+      col.boiteO(x, z, 1.75, 0.34, Math.PI / 2 - b); // (la balustrade arrête : on la traversait, 09/12/2026)
       if (k % 4 === 0) {
         const xb = CH.x + Math.cos(b) * (CH.tour + 5.1), zb = CH.z + Math.sin(b) * (CH.tour + 5.1), rb = Math.PI / 2 - b;
         bati.push(B(1.9, 0.1, 0.5, '#6b4a30', xb, Y + 0.48, zb, rb), B(0.1, 0.45, 0.5, '#2d2d33', xb + Math.cos(b + Math.PI / 2) * 0.8, Y + 0.22, zb + Math.sin(b + Math.PI / 2) * 0.8, rb), B(0.1, 0.45, 0.5, '#2d2d33', xb - Math.cos(b + Math.PI / 2) * 0.8, Y + 0.22, zb - Math.sin(b + Math.PI / 2) * 0.8, rb));
@@ -3625,7 +3663,8 @@ void main() {
     const a = rnd() * Math.PI * 2, r = 215 + rnd() * 170, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
-    if (!reserve(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot));
+    // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
+    if (!reserve(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -3971,6 +4010,7 @@ void main() {
       c.fillStyle = '#2c3e66'; c.font = 'bold 34px Arial, sans-serif'; c.fillText('Lot disponible', W / 2, H * 0.58);
       c.font = '22px Arial, sans-serif'; c.fillText('à vendre', W / 2, H * 0.82);
     }, 1.8, 1.2, 196, 1.6, -14, 0);
+    boites.push([195.1, -14.12, 196.9, -13.88]); // (le panneau, 1,8 m de large à hauteur de tête sur son seul poteau ; 09/12/2026)
 
     /* -- Solumatic, au fond, et son site clos (SITE). Le bâtiment : un rez-de-chaussée à toit plat de 27,75 x 33,3 m dedans
        (le plan des bureaux agrandi de 30 % : solumatic.js), l'enduit blanc (Teddy, 27/11/2026 : « améliorer grandement la
@@ -4399,6 +4439,7 @@ void main() {
           L.push(B(0.07, 2.32, 0.07, ANTH, x, 1.16, az1 - 0.05), B(0.07, 2.12, 0.07, ANTH, x, 1.06, az0 + 0.05), manche([x, 2.32, az1 - 0.05], [x, 2.12, az0 + 0.05], 0.035, ANTH));
           boites.push([x - 0.06, az1 - 0.11, x + 0.06, az1 + 0.01], [x - 0.06, az0 - 0.01, x + 0.06, az0 + 0.11]);
         }
+        boites.push([ax0, az1 - 0.08, ax1, az1 + 0.01]); // (le fond grillagé : on le traversait, 09/12/2026)
         L.push(B(ax1 - ax0, 0.08, 0.06, ANTH, am, 2.3, az1 - 0.05), B(ax1 - ax0, 0.08, 0.06, ANTH, am, 2.1, az0 + 0.05));
         const at = new Atelier(); at.quad([ax0 - 0.1, 2.36, az1 + 0.12], [ax1 + 0.1, 2.36, az1 + 0.12], [ax1 + 0.1, 2.14, az0 - 0.15], [ax0 - 0.1, 2.14, az0 - 0.15], POLY, undefined, [0, 1, 0]);
         trans.push(...at.geos(), deplacer(teinter(new THREE.PlaneGeometry(ax1 - ax0, 1.9), GRILLAGE), am, 1.15, az1 - 0.03));
