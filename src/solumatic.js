@@ -1138,7 +1138,7 @@ export function interieurSolumatic() {
     for (const dx of [-2.1, -0.3]) G.push(B(0.03, 1.8, 0.45, GRIS, q.x1 + dx, 0.9, q.z1 - 0.25));
     col(q.x1 - 2.15, q.z1 - 0.5, q.x1 - 0.25, q.z1);
     for (let i = 0; i < 2; i++) { const x = q.x1 - 0.4 - i * 0.65, z = q.z0 + 0.55; G.push(B(0.62, 2.0, 1.0, '#1c1e22', x, 1.0, z), B(0.54, 1.84, 0.01, '#2a3442', x, 1.0, z + 0.505)); for (let k = 0; k < 9; k++) G.push(B(0.03, 0.018, 0.012, ['#3ddc84', '#3ddc84', '#4aa3ff', '#ffb02e'][(k + i) % 4], x - 0.18 + ((k * 7 + i) % 5) * 0.08, 0.35 + k * 0.17, z + 0.512)); }
-    col(q.x1 - 1.05, q.z0, q.x1, q.z0 + 1.1);
+    col(q.x1 - 1.38, q.z0, q.x1, q.z0 + 1.1); // (les deux baies : la seconde, de q.x1 - 1,36 à - 0,74, en sortait de 31 cm ; 09/12/2026)
     G.push(B(0.4, 0.65, 0.32, '#2b2d31', q.x0 + 0.3, 0.33, q.z0 + 0.3)); col(q.x0, q.z0, q.x0 + 0.5, q.z0 + 0.5);
     table(q.x0 + 2.4, q.z0 + 0.6, 1.6, 0.7, '#e7e2d8');
     for (let i = 0; i < 6; i++) G.push(B(0.24, 0.1 + (i % 3) * 0.05, 0.31, ['#f6f4ee', '#e0b13a', '#c49a6c'][i % 3], q.x0 + 1.85 + (i % 3) * 0.3, 0.8 + Math.floor(i / 3) * 0.12, q.z0 + 0.6));

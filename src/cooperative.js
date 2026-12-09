@@ -232,18 +232,49 @@ export function construireCooperative(K) {
   const iFin = n - 1;
   {
     const P = [], Lg = [], Ld = [], Gg = [], Gd = [];
-    const pt = (i, w, dy) => { const [x, z] = aDroite(i, w); return [x, terrain(x, z) + dy, z]; };
-    for (let i = i0; i < iFin; i++) {
-      const e0 = evase(i), e1 = evase(i + 1);
-      // la chaussée (évasée au départ), les lignes de rive (à 20 cm du bord), les bas-côtés en gravier
-      P.push([pt(i, -DEMI - e0, 0.045), pt(i, DEMI + e0, 0.045), pt(i + 1, DEMI + e1, 0.045), pt(i + 1, -DEMI - e1, 0.045)]);
-      if (!e0 && i < iFin - 7) { Lg.push([pt(i, -DEMI + 0.2, 0.05), pt(i, -DEMI + 0.34, 0.05), pt(i + 1, -DEMI + 0.34, 0.05), pt(i + 1, -DEMI + 0.2, 0.05)]); Ld.push([pt(i, DEMI - 0.34, 0.05), pt(i, DEMI - 0.2, 0.05), pt(i + 1, DEMI - 0.2, 0.05), pt(i + 1, DEMI - 0.34, 0.05)]); }
-      if (i < iFin - 5) { Gg.push([pt(i, -DEMI - e0 - 0.55, 0.035), pt(i, -DEMI - e0, 0.035), pt(i + 1, -DEMI - e1, 0.035), pt(i + 1, -DEMI - e1 - 0.55, 0.035)]); Gd.push([pt(i, DEMI + e0, 0.035), pt(i, DEMI + e0 + 0.55, 0.035), pt(i + 1, DEMI + e1 + 0.55, 0.035), pt(i + 1, DEMI + e1, 0.035)]); }
+    // une section en travers de la route : au point i, ou (f) entre i - 1 et i ; pt(w, dy) : à w de l'axe, dy au-dessus
+    // du terrain
+    const section = (i, f = 1) => {
+      const [tx, tz] = tan(i), x = R.x[i - 1 < 0 ? 0 : i - 1] + (R.x[i] - R.x[i - 1 < 0 ? 0 : i - 1]) * f, z = R.z[i - 1 < 0 ? 0 : i - 1] + (R.z[i] - R.z[i - 1 < 0 ? 0 : i - 1]) * f;
+      return (w, dy) => { const X = x - tz * w, Z = z + tx * w; return [X, terrain(X, Z) + dy, Z]; };
+    };
+    // (le départ au bord même de l'enrobé de la route du château, 5 cm dessus : il commençait au premier mètre hors de son
+    // bas-côté, jusqu'à 45 cm d'herbe entre les deux ; l'arrondi coupé en largeurs d'1,5 m au plus : son terrain, le talus
+    // de la route du château, n'est pas plan et perçait l'enrobé ; 09/12/2026)
+    const dA = i0 > 0 ? procheRoute(R.x[i0 - 1], R.z[i0 - 1], 12).d : 0, dB = procheRoute(R.x[i0], R.z[i0], 12).d;
+    const SEC = [{ p: section(i0, i0 > 0 && dB > dA ? Math.min(1, Math.max(-1.5, (DEMI - 0.05 - dA) / (dB - dA))) : 1), e: RA, i: i0 }];
+    for (let i = i0; i <= iFin; i++) SEC.push({ p: section(i, 1), e: evase(i), i });
+    // la chaussée (évasée au départ). Chaque section a ses sommets en travers (deux, ou d'1,5 m au plus d'écart dans
+    // l'arrondi), partagés par les deux travées qui s'y touchent et cousus à ceux de la suivante sans sommet posé au milieu
+    // d'un bord (sinon, une marche d'un ou deux centimètres et l'herbe vue par la fente)
+    const V = SEC.map(({ p, e }) => { const m = e ? Math.ceil((DEMI + e) / 0.75) : 1; return Array.from({ length: m + 1 }, (_, k) => p(-DEMI - e + k / m * 2 * (DEMI + e), 0.045)); });
+    for (let s = 0; s < SEC.length - 1; s++) {
+      const A = V[s], Bv = V[s + 1], na = A.length - 1, nb = Bv.length - 1;
+      for (let ka = 0, kb = 0; ka < na || kb < nb;) {
+        if (kb === nb || (ka < na && (ka + 1) / na <= (kb + 1) / nb)) { P.push([A[ka], A[ka + 1], Bv[kb]]); ka++; } else { P.push([A[ka], Bv[kb + 1], Bv[kb]]); kb++; }
+      }
+    }
+    // (relevée là où le terrain passerait au-dessus : chaque triangle au moins 2 cm au-dessus de `terrain` en tout point,
+    // ses trois sommets d'autant ; dans l'arrondi, entre le talus de la route du château et le plat du départ, le terrain
+    // n'est pas plan et perçait l'enrobé de 6 cm)
+    for (const [u, v, w] of P) {
+      let lev = 0;
+      for (let a = 0; a <= 8; a++) for (let b = 0; a + b <= 8; b++) { const c = 8 - a - b, x = (u[0] * a + v[0] * b + w[0] * c) / 8, z = (u[2] * a + v[2] * b + w[2] * c) / 8; lev = Math.max(lev, terrain(x, z) + 0.02 - (u[1] * a + v[1] * b + w[1] * c) / 8); }
+      if (lev > 0) for (const q of [u, v, w]) q[1] += lev;
+    }
+    // l'enrobé sur une section, à w de l'axe (dy au-dessus) : pour les lignes, les bas-côtés, le cédez-le-passage
+    const surS = (s, w, dy) => { const Q = V[s], e = SEC[s].e, m = Q.length - 1, q = SEC[s].p(w, 0), u = Math.min(m, Math.max(0, (w + DEMI + e) / (2 * (DEMI + e)) * m)), k = Math.min(m - 1, Math.floor(u)); q[1] = Q[k][1] + (Q[k + 1][1] - Q[k][1]) * (u - k) + dy; return q; };
+    // les lignes de rive (à 20 cm du bord), les bas-côtés en gravier (contre l'enrobé, 1 cm dessous)
+    for (let s = 0; s < SEC.length - 1; s++) {
+      const { p: a, e: e0, i } = SEC[s], { p: b, e: e1 } = SEC[s + 1], A = V[s], Bv = V[s + 1], dn = q => [q[0], q[1] - 0.01, q[2]];
+      if (!e0 && i < iFin - 7) { Lg.push([surS(s, -DEMI + 0.2, 0.005), surS(s, -DEMI + 0.34, 0.005), surS(s + 1, -DEMI + 0.34, 0.005), surS(s + 1, -DEMI + 0.2, 0.005)]); Ld.push([surS(s, DEMI - 0.34, 0.005), surS(s, DEMI - 0.2, 0.005), surS(s + 1, DEMI - 0.2, 0.005), surS(s + 1, DEMI - 0.34, 0.005)]); }
+      if (i < iFin - 5) { Gg.push([a(-DEMI - e0 - 0.55, 0.035), dn(A[0]), dn(Bv[0]), b(-DEMI - e1 - 0.55, 0.035)]); Gd.push([dn(A[A.length - 1]), a(DEMI + e0 + 0.55, 0.035), b(DEMI + e1 + 0.55, 0.035), dn(Bv[Bv.length - 1])]); }
     }
     const at = atDe(SURF);
-    for (const [Q, c] of [[P, ENR], [Lg, LIGNE], [Ld, LIGNE], [Gg, GRAV], [Gd, GRAV]]) for (const q of Q) at.quad(q[0], q[1], q[2], q[3], c, c === ENR ? T.enrobe : c === LIGNE ? T.peinture : T.gravier, [0, 1, 0]);
-    // le cédez-le-passage peint, en arrivant sur la route du château
-    for (let k = 0; k < 5; k++) { const [x, z] = aDroite(i0 + 1, -DEMI + 0.6 + k * 0.5); at.quad([x - 0.2, terrain(x, z) + 0.052, z - 0.12], [x + 0.2, terrain(x, z) + 0.052, z - 0.12], [x + 0.2, terrain(x, z) + 0.052, z + 0.12], [x - 0.2, terrain(x, z) + 0.052, z + 0.12], LIGNE, T.peinture, [0, 1, 0]); }
+    for (const t of P) at.tri(t[0], t[1], t[2], ENR, T.enrobe, [0, 1, 0]);
+    for (const [Q, c] of [[Lg, LIGNE], [Ld, LIGNE], [Gg, GRAV], [Gd, GRAV]]) for (const q of Q) at.quad(q[0], q[1], q[2], q[3], c, c === LIGNE ? T.peinture : T.gravier, [0, 1, 0]);
+    // le cédez-le-passage peint, en arrivant sur la route du château (sur la section du point i0 + 1)
+    for (let k = 0; k < 5; k++) { const [x, y, z] = surS(2, -DEMI + 0.6 + k * 0.5, 0.007); at.quad([x - 0.2, y, z - 0.12], [x + 0.2, y, z - 0.12], [x + 0.2, y, z + 0.12], [x - 0.2, y, z + 0.12], LIGNE, T.peinture, [0, 1, 0]); }
     plan.push({ t: 'l', pts: Array.from({ length: Math.ceil(n / 4) }, (_, k) => [R.x[Math.min(n - 1, k * 4)], R.z[Math.min(n - 1, k * 4)]]), c: '#8b857b', w: 6 });
   }
   // les balises (tous les 28 m, en quinconce), les glissières là où la route est en remblai (le terrain d'origine plus de
@@ -331,7 +362,7 @@ export function construireCooperative(K) {
     for (let x = 108; x < 186; x += 1.6) haie(1.5, 1.5 + 0.2 * Math.sin(x * 1.7), 1.2, x, Z1 + 1.4);
     for (let z = GATE.z1 + 2.5; z < Z1 + 1.5; z += 1.6) haie(1.2, 1.5 + 0.15 * Math.sin(z * 1.3), 1.5, X0 - 1.4, z);
     for (let z = Z0 + 1; z < GATE.z0 - 2.5; z += 1.6) haie(1.2, 1.6 + 0.15 * Math.sin(z * 1.3), 1.5, X0 - 1.4, z);
-    boite(108, Z1 + 0.8, 186, Z1 + 2.0, false); boite(X0 - 2.0, GATE.z1 + 1.8, X0 - 0.8, Z1 + 2, false); boite(X0 - 2.0, Z0 + 0.2, X0 - 0.8, GATE.z0 - 1.8, false);
+    boite(107.2, Z1 + 0.8, 186, Z1 + 2.0, false); boite(X0 - 2.0, GATE.z1 + 1.8, X0 - 0.8, Z1 + 2, false); boite(X0 - 2.0, Z0 + 0.2, X0 - 0.8, GATE.z0 - 1.8, false);
     // les piliers du portail, le rail, la motorisation, le feu orange, le visiophone
     for (const z of [GATE.z0, GATE.z1]) { b(0.3, 2.2, 0.3, ANTH, X0, 1.1, z); b(0.36, 0.06, 0.36, ANTH, X0, 2.23, z); boite(X0 - 0.17, z - 0.17, X0 + 0.17, z + 0.17, false); }
     b(0.1, 0.03, GATE.z1 - GATE.z0 + 11, '#7d8288', X0 + 0.35, 0.05, (GATE.z0 + GATE.z1) / 2 - 5.5, 0, SURF);
@@ -407,7 +438,7 @@ export function construireCooperative(K) {
     b(1.0, 2.3, 0.05, '#3a5068', c.x0 + 5.0, 1.25, c.z0 + 0.02, 0, DET); b(0.04, 0.5, 0.05, '#c9ccd1', c.x0 + 5.4, 1.2, c.z0 - 0.02, 0, DET);
     b(c.x1 - c.x0 + 1.2, 0.18, 2.2, ANTH, xm, 3.9, c.z0 - 1.0); for (const x of [c.x0 + 0.4, c.x1 - 0.4]) b(0.1, 3.8, 0.1, ANTH, x, 1.9, c.z0 - 1.95);
     panneau(256, 48, CAVEAU, 5.0, 0.94, xm, 4.35, c.z0 - 0.02, Math.PI);
-    for (const x of [c.x0 + 0.8, c.x1 - 0.8]) { b(0.9, 0.5, 0.5, '#6b6f73', x, 0.25, c.z0 - 0.5); b(0.8, 0.35, 0.4, '#6f7d4f', x, 0.6, c.z0 - 0.5, 0, DET); }
+    for (const x of [c.x0 + 0.8, c.x1 - 0.8]) { b(0.9, 0.5, 0.5, '#6b6f73', x, 0.25, c.z0 - 0.5); b(0.8, 0.35, 0.4, '#6f7d4f', x, 0.6, c.z0 - 0.5, 0, DET); boite(x - 0.45, c.z0 - 0.75, x + 0.45, c.z0 - 0.25, false); }
     // (une barrique debout et une ardoise, devant la porte : la vendeuse y range des bouteilles)
     cy(0.33, 0.33, 0.95, '#7a4a2a', c.x0 + 3.0, 0.48, c.z0 - 1.2, 12); cy(0.34, 0.34, 0.05, '#3a3a3e', c.x0 + 3.0, 0.8, c.z0 - 1.2, 12, 'y', DET); cy(0.34, 0.34, 0.05, '#3a3a3e', c.x0 + 3.0, 0.16, c.z0 - 1.2, 12, 'y', DET);
     for (let k = 0; k < 4; k++) { cy(0.038, 0.038, 0.22, k % 2 ? '#5a1626' : '#d8c48a', c.x0 + 2.85 + k * 0.1, 1.06, c.z0 - 1.2 + (k % 2) * 0.08, 6, 'y', DET); cy(0.014, 0.014, 0.08, NOIR, c.x0 + 2.85 + k * 0.1, 1.21, c.z0 - 1.2 + (k % 2) * 0.08, 5, 'y', DET); }
@@ -577,7 +608,7 @@ export function construireCooperative(K) {
     const yT = x => yB + (yH - yB) * (x - r.x0) / (r.x1 - r.x0);
     // les poteaux (à l'ouest et le long du nord), les pannes, la couverture et son dessous, la gouttière
     for (const z of [r.z0 + 0.2, -315, -308.5, r.z1 - 0.2]) { b(0.26, yB, 0.22, '#6b7076', r.x0 + 0.2, yB / 2, z); boite(r.x0 + 0.05, z - 0.15, r.x0 + 0.35, z + 0.15, false); }
-    for (const x of [144, 150]) { b(0.24, yT(x), 0.2, '#6b7076', x, yT(x) / 2, r.z0 + 0.15); }
+    for (const x of [144, 150]) { b(0.24, yT(x), 0.2, '#6b7076', x, yT(x) / 2, r.z0 + 0.15); boite(x - 0.15, r.z0 + 0.03, x + 0.15, r.z0 + 0.27, false); }
     {
       const at = atDe(L), x0 = r.x0 - 0.6, x1 = r.x1, z0 = r.z0 - 0.3, z1 = r.z1 + 0.5, y0 = Y + yT(x0), y1 = Y + yT(x1);
       at.quad([x0, y0 + 0.14, z0], [x1, y1 + 0.14, z0], [x1, y1 + 0.14, z1], [x0, y0 + 0.14, z1], TOLE, 0, [0, 1, 0]);
@@ -627,7 +658,7 @@ export function construireCooperative(K) {
       b(1.0, 0.1, 1.6, INOX2, x, yA + R0 + 0.03, zc); b(1.06, 0.05, 1.66, '#c9ccd1', x, yA + R0 + 0.1, zc, 0, DET);
       for (const s of [-1, 1]) { b(0.22, yA, 0.22, '#5d626a', x - 1.0, yA / 2, zc + s * (Lg / 2 + 0.4)); b(0.22, yA, 0.22, '#5d626a', x + 1.0, yA / 2, zc + s * (Lg / 2 + 0.4)); b(2.2, 0.18, 0.2, '#5d626a', x, yA - 0.2, zc + s * (Lg / 2 + 0.4)); }
       b(2.0, 0.35, Lg + 0.4, INOX2, x, 0.45, zc); b(1.8, 0.02, Lg + 0.2, '#6b7076', x, 0.63, zc, 0, DET);
-      b(0.8, 1.7, 0.45, '#e9ebe8', x + 1.75, 0.85, zc + Lg / 2 + 0.2); b(0.5, 0.3, 0.02, NOIR, x + 1.75, 1.3, zc + Lg / 2 + 0.43, 0, DET);
+      b(0.8, 1.7, 0.45, '#e9ebe8', x + 1.75, 0.85, zc + Lg / 2 + 0.2); b(0.5, 0.3, 0.02, NOIR, x + 1.75, 1.3, zc + Lg / 2 + 0.43, 0, DET); boite(x + 1.33, zc + Lg / 2 - 0.05, x + 2.17, zc + Lg / 2 + 0.45, false);
       boite(x - 1.2, zc - Lg / 2 - 0.6, x + 1.2, zc + Lg / 2 + 0.6);
       plan.push({ t: 'r', x0: x - 1.2, z0: zc - Lg / 2, x1: x + 1.2, z1: zc + Lg / 2, c: '#a3aab2' });
     };
@@ -882,7 +913,13 @@ export function construireCooperative(K) {
     b(s.x1 - s.x0 - 0.5, 0.04, s.z1 - s.z0 - 0.5, EAU, xb, 1.0, zb, 0, LOTS.accueil);
     for (const [x0, z0, x1, z1] of [[s.x0, s.z1, s.x1, s.z1], [s.x1, s.z0, s.x1, s.z1], [s.x0, s.z0, s.x0, s.z1]]) gardeCorps(x0, z0, x1, z1, 1.3, L, 1.0, '#4f6b3a');
     panneau(160, 100, BASSIN, 0.7, 0.44, xb, 0.8, s.z1 + 0.02, 0);
-    tube([s.x0 + 0.4, 1.2, s.z1 - 0.3], [s.x0 + 0.4, 1.2, -330.0], 0.06, '#3b3f46', DET); tube([s.x0 + 0.4, 1.2, -330.0], [s.x0 + 0.4, 0.06, -328.0], 0.06, '#3b3f46', DET);
+    // (la conduite sort du mur ouest et file au ras du sol, sur ses colliers, à l'ouest du groupe froid, jusqu'au regard
+    // où elle s'enterre : elle courait à 1,2 m sans support et traversait le caisson du groupe froid, 09/12/2026)
+    { const xc = 128.1, zs = s.z1 - 0.7;
+      tube([s.x0 + 0.1, 0.9, zs], [xc, 0.9, zs], 0.06, '#3b3f46', DET); tube([xc, 0.9, zs], [xc, 0.12, zs + 0.5], 0.06, '#3b3f46', DET);
+      tube([xc, 0.12, zs + 0.5], [xc, 0.12, -327.9], 0.06, '#3b3f46', DET);
+      for (let z = zs + 1.6; z < -328.3; z += 2.2) b(0.18, 0.06, 0.08, '#6b7076', xc, 0.03, z, 0, DET);
+      b(0.62, 0.05, 0.62, '#5d626a', xc, 0.025, -327.6, 0, DET); b(0.5, 0.012, 0.5, '#3b3f46', xc, 0.056, -327.6, 0, DET); }
     boite(s.x0, s.z0, s.x1, s.z1);
     plan.push({ t: 'r', x0: s.x0, z0: s.z0, x1: s.x1, z1: s.z1, c: '#7d8f8f' });
   }
@@ -906,6 +943,7 @@ export function construireCooperative(K) {
      est de la terre (terrainNord). Dans vignes (monde.maj : de près, de loin), après les parcelles du monde */
   {
     const rv = hasard(5531), m = new THREE.Matrix4(), cc = new THREE.Color(), fils = [], at = atDe(SURF);
+    const P8 = [-0.5, ...[0, 1, 2, 3, 4, 5].map(i => -0.5 + (i + 0.5) / 6), 0.5]; // (le long d'une travée : son piquet, ses six ceps, son bout)
     const PALC = { chenin: PAL.chenin.map(h => new THREE.Color(h)), cabernet: PAL.cabernet.map(h => new THREE.Color(h)) };
     const TETE = [-1, 1].map(s2 => teinter(new THREE.BoxGeometry(0.11, 2.1, 0.11).translate(0, 1.0, 0).rotateX(s2 * 0.2), '#7d6b55'));
     // un ruban d'herbe sur le terrain, le long de z (de za à zb, centré en x, large de w), ou le long de x, par pas de 1,3 m
@@ -920,17 +958,40 @@ export function construireCooperative(K) {
       const pal = PALC[cep], blocs = new Map();
       for (let k = 0; k < q.n; k++) {
         const rx = q.xr + k * q.ecart;
-        // (une travée est droite, de 6 m : là où la pente se creuse ou se bombe, plus courte, jusqu'à 3 m, pour que le pied
-        // de ses ceps reste à 6 cm du sol)
-        const ecartT = (za, l) => { const ya = terrain(rx, za), yb = terrain(rx, za + l); let e = 0; for (const t of [0.25, 0.5, 0.75]) e = Math.max(e, Math.abs(terrain(rx, za + l * t) - ya - (yb - ya) * t)); return e; };
-        for (let z = q.zr0, pas = 6; z < q.zr1 - 0.5; z += pas) {
-          pas = 6; while (pas > 3 && ecartT(z, Math.min(pas, q.zr1 - z)) > 0.06) pas -= 0.5;
-          let len = Math.min(pas, q.zr1 - z);
-          if (rv() < 0.1 && len > 3) len -= 1.0 + rv() * 1.3;
+        // (une travée est droite : son piquet, ses six ceps, posés sur une droite. Le rang est coupé en travées de 4,5 à 7 m
+        // (les ceps de 75 cm à 1,17 m l'un de l'autre) là où leurs pieds restent au plus près du sol : chaque travée sur la
+        // droite la plus proche de ses huit points (ses deux bouts, ses six pieds : moindres carrés), le découpage qui en
+        // éloigne le moins le pire (programmation dynamique, au pas de 25 cm environ). 09/12/2026 : raccourcies jusqu'à
+        // 3 m là où la pente se creuse, les travées serraient leurs six ceps à 50 cm)
+        const N = Math.max(1, Math.round((q.zr1 - q.zr0) / 0.25)), pas = (q.zr1 - q.zr0) / N, Hs = 0.125, ns = Math.ceil((q.zr1 - q.zr0) / Hs) + 2;
+        const Ys = new Float32Array(ns); for (let j = 0; j < ns; j++) Ys[j] = terrain(rx, q.zr0 + j * Hs);
+        const yA = z => { const u = Math.max(0, Math.min(ns - 1.001, (z - q.zr0) / Hs)), j = Math.floor(u); return Ys[j] + (Ys[j + 1] - Ys[j]) * (u - j); };
+        const ajuste = (za, l, out) => { let sy = 0, sty = 0, stt = 0; for (const t of P8) { const y = yA(za + (t + 0.5) * l); sy += y; sty += t * y; stt += t * t; } const a = sy / P8.length, b2 = sty / stt; let e = 0; for (const t of P8) e = Math.max(e, Math.abs(yA(za + (t + 0.5) * l) - a - b2 * t)); out[0] = a; out[1] = b2; return e; };
+        // (d'abord le pire écart possible du rang, D ; puis, chaque travée à D au plus (à 4 cm si D est moindre), le découpage
+        // aux travées les plus proches de 6 m, des ceps à un mètre comme dans les vignes du monde)
+        const fit = [0, 0], dev = new Float32Array((N + 1) * 30).fill(-1), cout = new Float64Array(N + 1), prec = new Int32Array(N + 1);
+        const ecart = (i, j) => { const k = j * 30 + (j - i); if (dev[k] < 0) dev[k] = Math.ceil(ajuste(q.zr0 + i * pas, (j - i) * pas, fit) * 200) / 200; return dev[k]; };
+        const decoupe = (lim) => {
+          cout.fill(Infinity); prec.fill(-1); cout[0] = 0;
+          for (let j = 1; j <= N; j++) for (let i = j - 1; i >= 0 && (j - i) * pas <= 7.001; i--) {
+            if ((j - i) * pas < 4.499 && !(i === 0 && j === N) || cout[i] === Infinity) continue;
+            const e = ecart(i, j), l = (j - i) * pas, c = lim < 0 ? Math.max(cout[i], e) : e > lim ? Infinity : cout[i] + (l - 6) * (l - 6);
+            if (c < cout[j]) { cout[j] = c; prec[j] = i; }
+          }
+          return cout[N];
+        };
+        decoupe(Math.max(decoupe(-1), 0.04));
+        const coupes = []; for (let j = N; j > 0 && prec[j] >= 0; j = prec[j]) coupes.unshift([q.zr0 + prec[j] * pas, (j - prec[j]) * pas]);
+        if (!coupes.length) coupes.push([q.zr0, q.zr1 - q.zr0]); // (un rang de 7 à 9 m : aucun ne l'a ici)
+        for (const [z, l] of coupes) {
+          // (un manquant : un ou deux ceps absents au bout d'une longue travée, les autres à leur écart)
+          let len = l;
+          if (rv() < 0.1 && l > 5.7) len -= Math.min(l - 4.6, 0.8 + rv() * 0.6);
           cc.copy(pal[Math.floor(rv() * pal.length)]);
+          ajuste(z, len, fit);
           const cle = Math.floor((rx - x0) / 30) + ',' + Math.floor((z + len / 2 - z0) / 30);
-          if (!blocs.has(cle)) blocs.set(cle, []);
-          blocs.get(cle).push(rx, z + len / 2, len, 0.92 + rv() * 0.16, 0.9 + rv() * 0.2, cc.r, cc.g, cc.b);
+          if (!blocs.has(cle)) blocs.set(cle, { t: [], y: [] });
+          blocs.get(cle).t.push(rx, z + len / 2, len, 0.92 + rv() * 0.16, 0.9 + rv() * 0.2, cc.r, cc.g, cc.b); blocs.get(cle).y.push(fit[0], fit[1]);
         }
         // le palissage (trois fils, d'un piquet à l'autre, sur le terrain), les piquets de tête et leurs haubans
         for (const y of [0.62, 1.15, 1.55]) for (let za = q.zr0 - 0.1; za < q.zr1 + 0.1 - 0.01; za += 3) { const zb = Math.min(q.zr1 + 0.1, za + 3); fils.push(rx, terrain(rx, za) + y, za, rx, terrain(rx, zb) + y, zb); }
@@ -947,20 +1008,21 @@ export function construireCooperative(K) {
       plan.push({ t: 'r', x0, z0, x1, z1, c: '#7a5c3f' }, { t: 'rangs', q, c: cep === 'chenin' ? '#b39a74' : '#9c6c58' });
     }
     for (const G of GROUPES) {
-      const listes = G.flatMap(({ blocs }) => [...blocs.values()]), nt = listes.reduce((a, l) => a + l.length / 8, 0), loin = new THREE.InstancedMesh(vignes.loinG, vignes.mat, nt);
+      const listes = G.flatMap(({ blocs }) => [...blocs.values()]), nt = listes.reduce((a, l) => a + l.t.length / 8, 0), loin = new THREE.InstancedMesh(vignes.loinG, vignes.mat, nt);
       // (la boîte du groupe : la distance de la caméra au groupe décide de près ou de loin, monde.js maj)
       const q = { x0: Math.min(...G.map(g => g.q.x0)), z0: Math.min(...G.map(g => g.q.z0)), x1: Math.max(...G.map(g => g.q.x1)), z1: Math.max(...G.map(g => g.q.z1)) };
       let it = 0;
       const blocsP = [];
-      for (const travees of listes) {
+      for (const { t: travees, y: ajustes } of listes) {
         const n2 = travees.length / 8, im = new THREE.InstancedMesh(vignes.fine, vignes.mat, n2), bb = new THREE.Box3(), i0 = it;
         let sx = 0, sz = 0;
         for (let i = 0; i < n2; i++) {
-          const o = i * 8, x = travees[o], zc = travees[o + 1], len = travees[o + 2], ya = terrain(x, zc - len / 2), yb = terrain(x, zc + len / 2), yc = (ya + yb) / 2;
+          const o = i * 8, x = travees[o], zc = travees[o + 1], len = travees[o + 2], yc = ajustes[i * 2], pente = ajustes[i * 2 + 1];
           sx += x; sz += zc;
-          bb.expandByPoint(v0.set(x - 0.4, Math.min(ya, yb), zc - len / 2)).expandByPoint(v0.set(x + 0.4, Math.max(ya, yb) + 2, zc + len / 2));
-          // (comme les travées du monde, l'échelle (ey, ex, len) ; ici cisaillée : le sol monte de ya à yb le long de la travée)
-          m.set(travees[o + 4], 0, 0, x, 0, travees[o + 3], yb - ya, yc, 0, 0, len, zc, 0, 0, 0, 1);
+          bb.expandByPoint(v0.set(x - 0.4, yc - Math.abs(pente) / 2, zc - len / 2)).expandByPoint(v0.set(x + 0.4, yc + Math.abs(pente) / 2 + 2, zc + len / 2));
+          // (comme les travées du monde, l'échelle (ey, ex, len) ; ici cisaillée : la travée monte de pente le long de sa
+          // longueur, sur la droite ajustée à ses pieds)
+          m.set(travees[o + 4], 0, 0, x, 0, travees[o + 3], pente, yc, 0, 0, len, zc, 0, 0, 0, 1);
           im.setMatrixAt(i, m); im.setColorAt(i, cc.setRGB(travees[o + 5], travees[o + 6], travees[o + 7]));
           loin.setMatrixAt(it, m); loin.setColorAt(it++, cc);
         }
@@ -1276,8 +1338,9 @@ function surChemin(C, u, out) {
 // (le long du même mur, à l'est : COOP_PLAN.STOCK). Quatre manœuvres sans coin vif, deux arcs chacune (Teddy n'aime pas les
 // véhicules qui pivotent sur place) : A, en marche arrière, du quai à l'allée (le nez vers l'est) ; B, en avant, l'allée
 // puis le virage vers la place (le nez vers le sud, les fourches sur la place) ; C, en marche arrière, de la place à
-// l'allée (le nez vers l'ouest) ; D, en avant, l'allée puis le virage vers le quai.
-const QX = 165, QZ = -292.14, ZL = -294.6, ZP = -292.94, RA = 2.46, RB = 1.66, FZ = 1.74;
+// l'allée (le nez vers l'ouest) ; D, en avant, l'allée puis le virage vers le quai. Au quai, le chariot s'arrête la
+// palette à 16 cm du rideau de lanières (QZ = ZL + RA ; elle le traversait de 25 cm, 09/12/2026).
+const QX = 165, RA = 2.1, ZL = -294.6, QZ = ZL + RA, ZP = -292.94, RB = 1.66, FZ = 1.74;
 const trajetsChariot = xs => ({
   A: chemin(arc(QX - RA, QZ, RA, 0, Math.PI / 2), true, 1.0, { brut: true }),
   B: chemin([[QX - RA, ZL], ...arc(xs - RB, ZP, RB, Math.PI / 2, 0)], false, 1.6, { brut: true }),
