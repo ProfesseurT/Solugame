@@ -55,6 +55,7 @@ export class Pieton {
     this.baisse = undefined; // se baisser pour passer en montant (gestes.js)
     this.etq = null; this.servable = false; this.surServi = null; // (main.js, restaurateurs.js, verres.js)
     this.pente = 0; this.penteV = 0; this.tPente = Math.random() * 0.25; // la pente devant soi (sync ; anim.js)
+    this.pousser = null;     // ce qui repousse le personnage après ses collisions, avant qu'on le dessine (main.js : le joueur, hors des véhicules et des voitures)
     this.anim = new Anim(modele);
   }
   // (y : la hauteur d'où l'on vient, pour l'étage au-dessus du tunnel de la Garenne ; sans elle, la route)
@@ -102,10 +103,18 @@ export class Pieton {
     let nx = 0, nz = 0, touche = false;
     if (col.resoudre(this.pos, this.r, false, this.pos.y)) { touche = true; nx += col.nx; nz += col.nz; }
     if (col.rangs(this.pos, this.r, true)) { touche = true; nx += col.nx; nz += col.nz; }
-    if (touche && this.choc === 0 && this.sautT <= 0 && this.v > 2.4) {
+    // (lancé : la vitesse à laquelle on allait vraiment, à l'image d'avant. Avec la vitesse voulue, qui remonte même
+    // bloqué, on reculait contre le mur toutes les 0,6 s tant qu'on poussait le manche : le personnage tressautait sur
+    // place ; Teddy, 09/12/2026 : « le personnage qui tremble quand on court »)
+    if (touche && this.choc === 0 && this.sautT <= 0 && this.v > 2.4 && this.vr > 2.4) {
       const n = Math.hypot(nx, nz) || 1;
       if ((Math.sin(this.h) * nx + Math.cos(this.h) * nz) / n < -0.55) { this.choc = 1; this.v = -1.1; }
     }
+    // Ce qui bouge et repousse (le joueur : les véhicules, la remorque, les voitures, les vélos, les cars ; main.js),
+    // avant la vitesse réelle et le dessin. Repoussé après coup, le personnage était dessiné là où il voulait aller, dans
+    // la voiture, et courait sur place sans avancer (sa vitesse réelle ne voyait pas la poussée) ; aux images
+    // irrégulières, il tremblait de 4 à 5 pixels d'une image à l'autre.
+    if (this.pousser) this.pousser(this);
     // vitesse réelle (bloqué contre un mur, on ne marche pas sur place), rotation, accélération
     if (dt > 0) {
       const vr = ((this.pos.x - px) * Math.sin(this.h) + (this.pos.z - pz) * Math.cos(this.h)) / dt;

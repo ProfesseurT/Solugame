@@ -7,6 +7,9 @@
 //   souple    la journée à la carte : le chèque seul, une tournée avec ce qui est déjà signé, un arrêt seul, chargement
 //             en deux fois (VEHICULE=van : en van)
 //   nuit      au clavier, marcher et courir (Maj) ; la nuit qui tombe, les phares ; rentrer dormir, le matin revient
+//   course    le personnage qui court, image par image (09/12/2026) : le bassin et la tête au trot et en courant, à 60, 120
+//             images/s et aux images irrégulières (ce que saute sa vitesse verticale, à l'écran) ; contre un mur, un seul
+//             recul ; contre le tracteur, dessiné là où il est, sans courir sur place ; une foulée de côté (HTML= : avant)
 //   voitures  les voitures des autres : conducteurs, emprunt, remplacement, pas de cartons ; mode WTF : vol, passant aplati
 //   garees    toutes les voitures se conduisent (01/12/2026) : chaque sorte de voiture garée (domaine, château, imprimerie,
 //             Relais de la Croisée, quartier des Varennes figée dans le décor, visiteur des portes ouvertes) et les trois
@@ -8014,6 +8017,117 @@ if (scenario === 'marchejoueur') {
   await ev(() => { CL.photo(); const R = CL.relief.ROUTE, i = Math.floor(R.n * 0.4), h = Math.atan2(R.x[i + 1] - R.x[i], R.z[i + 1] - R.z[i]); CL.teleporter(R.x[i], R.z[i], h); CL.step(5); });
   await suite('pente', 5, 'ct.ky = -1;');
   await ev(() => { const ct = CL.ctrl; ct.ky = 0; ct.kx = 0; CL.photo(); CL.step(5); });
+}
+
+if (scenario === 'course') {
+  // Le personnage qui court (Teddy, 09/12/2026 : « le personnage qui tremble quand on court »), image par image, par le vrai
+  // chemin des entrées : au doigt (3 et 3,4 m/s : le trot ; force 0,65 et 0,8), en courant au clavier (Maj, 5,6 m/s), à la
+  // marche au clavier (1,6 m/s, pour voir qu'elle n'a pas bougé), sur la départementale, à 60 images/s, à 120, et à des
+  // images irrégulières (17 et 33 ms ; la suite 8, 17, 17, 33, 17, 8, 17, 25 ms). On mesure la hauteur du bassin (os) :
+  // son amplitude, sa vitesse verticale et ce qu'elle saute d'une image à l'autre (la foulée lâchait le bassin d'un coup :
+  // de 2,6 à 3,8 m/s d'une image à l'autre, à chaque pas) ; à l'écran (la caméra du jeu), la seconde différence du bassin
+  // et de la tête (pixels). Puis courir contre un mur, le manche tenu 4 s : un seul recul (il en refaisait un toutes les
+  // 0,6 s), et il ne court pas sur place ; courir contre le tracteur garé : dessiné là où il est (il l'était dans le
+  // tracteur, repoussé après coup), sans courir sur place. Des captures de côté, une foulée image par image (5,6 m/s).
+  // (HTML= une autre page construite : la même mesure sur la version d'avant.)
+  // (la départementale dégagée : ni voitures, ni cars de la ligne 12 ; l'un d'eux sur le chemin du joueur l'arrête, et sa
+  // foulée avec : la vitesse réelle la plus basse de chaque essai est notée)
+  await ev(() => {
+    CL.jouer(); CL.step(30); window.requestAnimationFrame = () => 0;
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+    for (const car of CL.quartier.cars) { car.absent(); car.attente = 1e9; }
+  });
+  const ENTREES = {
+    marche: "ct.touches.add('h'); ct.clav.courir = false; ct.majClavier();",
+    trot: 'ct.id = 1; ct.jx = 0; ct.jy = -0.65;',
+    trot2: 'ct.id = 1; ct.jx = 0; ct.jy = -0.8;',
+    course: "ct.touches.add('h'); ct.clav.courir = true; ct.majClavier();",
+  };
+  const CADENCES = { '60': [1000 / 60], '120': [1000 / 120], '17/33': [1000 / 60, 1000 / 30], 'irr': [8.3, 16.7, 16.6, 33.3, 16.7, 8.4, 16.7, 25] };
+  const mesurer = (entree, dts) => ev((entree, dts) => {
+    const ct = CL.ctrl, j = CL.joueur, cam = CL.camera, V3 = cam.position.constructor, v = new V3();
+    ct.touches.clear(); ct.clav.courir = false; ct.id = null; ct.jx = ct.jy = 0; ct.majClavier();
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; // (elles reviennent : à chaque essai, au loin)
+    CL.photo(); CL.teleporter(-60, 9.6, Math.PI / 2); CL.step(5);
+    (new Function('ct', 'CL', entree))(ct, CL);
+    CL.step(90);
+    const yb = [], dt = [], sb = [], st = [], vs = [];
+    const ecran = p => { v.copy(p).project(cam); return (1 - v.y) / 2 * innerHeight; };
+    for (let i = 0; i < 240; i++) {
+      const d = dts[i % dts.length] / 1000;
+      CL.step(1, d);
+      cam.updateMatrixWorld(); j.m.groupe.updateMatrixWorld(true);
+      j.m.os[0].getWorldPosition(v); yb.push(v.y); sb.push(ecran(v));
+      j.m.os[3].getWorldPosition(v); st.push(ecran(v));
+      dt.push(d); vs.push(j.vr);
+    }
+    ct.touches.clear(); ct.clav.courir = false; ct.id = null; ct.jx = ct.jy = 0; ct.majClavier(); CL.step(30);
+    let saut = 0, vmax = 0, ymin = 1e9, ymax = -1e9, prec = null;
+    for (let i = 1; i < yb.length; i++) {
+      const w = (yb[i] - yb[i - 1]) / dt[i];
+      vmax = Math.max(vmax, Math.abs(w)); if (prec !== null) saut = Math.max(saut, Math.abs(w - prec)); prec = w;
+      ymin = Math.min(ymin, yb[i]); ymax = Math.max(ymax, yb[i]);
+    }
+    const d2 = a => { let s = 0, m = 0; for (let i = 1; i < a.length - 1; i++) { const x = a[i + 1] - 2 * a[i] + a[i - 1]; s += x * x; m = Math.max(m, Math.abs(x)); } return [Math.sqrt(s / (a.length - 2)), m]; };
+    return { saut, vmax, amp: ymax - ymin, sb: d2(sb), st: d2(st), v: vs.reduce((s, x) => s + x, 0) / vs.length, vmin: Math.min(...vs) };
+  }, entree, dts);
+  const res = {};
+  for (const [nom, entree] of Object.entries(ENTREES)) for (const [cad, dts] of Object.entries(CADENCES)) {
+    if (nom === 'marche' && cad !== '60') continue;
+    const r = res[nom + ' ' + cad] = await mesurer(entree, dts);
+    console.log(`${(nom + ' ' + cad).padEnd(14)} ${r.v.toFixed(2)} m/s (au moins ${r.vmin.toFixed(2)}) : bassin ${(r.amp * 100).toFixed(1)} cm, vitesse verticale ${r.vmax.toFixed(2)} m/s, saut d'une image à l'autre ${r.saut.toFixed(2)} m/s ; à l'écran (seconde différence, px) bassin ${r.sb[0].toFixed(2)} / ${r.sb[1].toFixed(1)}, tête ${r.st[0].toFixed(2)} / ${r.st[1].toFixed(1)}`);
+  }
+  // (une foulée sans à-coup : à 60 images/s, une vitesse verticale qui ne saute pas de plus de 1 m/s d'une image à l'autre ;
+  // aux images irrégulières, où une image de 33 ms en double l'écart, 1,6 m/s ; avant : 1,7 à 3,8 m/s)
+  for (const nom of ['trot', 'trot2', 'course']) {
+    ok(res[nom + ' 60'].saut < 1 && res[nom + ' 120'].saut < 1, `${nom} : le bassin ne saute pas d'une image à l'autre (60 et 120 images/s : ${res[nom + ' 60'].saut.toFixed(2)} et ${res[nom + ' 120'].saut.toFixed(2)} m/s)`);
+    ok(res[nom + ' 17/33'].saut < 1.6 && res[nom + ' irr'].saut < 1.6, `${nom} : ni aux images irrégulières (${res[nom + ' 17/33'].saut.toFixed(2)} et ${res[nom + ' irr'].saut.toFixed(2)} m/s)`);
+    ok(res[nom + ' 60'].amp > 0.02 && res[nom + ' 60'].amp < 0.07, `${nom} : le bassin monte et descend encore (${(res[nom + ' 60'].amp * 100).toFixed(1)} cm)`);
+  }
+  // contre un mur (le nord de la cour du domaine), le manche tenu 4 s
+  const mur = await ev(() => {
+    const ct = CL.ctrl, j = CL.joueur;
+    CL.photo(); CL.teleporter(-100, -36, Math.PI); CL.step(5);
+    ct.touches.add('h'); ct.clav.courir = true; ct.majClavier();
+    let chocs = 0, avant = 0, va = 0, n = 0;
+    for (let i = 0; i < 300; i++) { CL.step(1); if (j.choc > avant) chocs++; avant = j.choc; if (i >= 180) { va = Math.max(va, j.anim.va); n++; } }
+    ct.touches.clear(); ct.clav.courir = false; ct.majClavier(); CL.step(30);
+    return { chocs, va, x: j.pos.x, z: j.pos.z };
+  });
+  console.log(`mur : ${mur.chocs} recul(s) en 5 s, arrêté en (${mur.x.toFixed(1)}, ${mur.z.toFixed(1)}), allure de l'animation au plus ${mur.va.toFixed(2)} m/s`);
+  ok(mur.chocs === 1, `contre un mur, le manche tenu : un seul recul (${mur.chocs})`);
+  ok(mur.va < 0.5, `bloqué contre le mur, il ne court pas sur place (${mur.va.toFixed(2)} m/s)`);
+  // contre le tracteur garé, posé en travers de la départementale
+  const trac = await ev(() => {
+    const ct = CL.ctrl, j = CL.joueur, e = CL.vehicule('tracteur').p;
+    window.__trac = [e.pos.x, e.pos.z, e.h]; e.placer(-20, 9.6, 0); CL.photo(); CL.teleporter(-27, 9.6, Math.PI / 2); CL.step(5);
+    ct.touches.add('h'); ct.clav.courir = true; ct.majClavier();
+    let ecart = 0, dedans = 0, va = 0;
+    for (let i = 0; i < 180; i++) {
+      CL.step(1);
+      const g = j.m.groupe.position; ecart = Math.max(ecart, Math.hypot(g.x - j.pos.x, g.z - j.pos.z));
+      const ax = Math.sin(e.h), az = Math.cos(e.h);
+      for (const off of e.d.off) dedans = Math.max(dedans, e.d.r + j.r - Math.hypot(g.x - e.pos.x - ax * off, g.z - e.pos.z - az * off));
+      if (i >= 120) va = Math.max(va, j.anim.va);
+    }
+    ct.touches.clear(); ct.clav.courir = false; ct.majClavier(); CL.step(30);
+    return { ecart, dedans, va };
+  });
+  console.log(`tracteur : dessiné à ${(trac.ecart * 1000).toFixed(1)} mm de là où il est, au plus ${(trac.dedans * 100).toFixed(1)} cm dans le tracteur, allure de l'animation au plus ${trac.va.toFixed(2)} m/s`);
+  ok(trac.ecart < 0.001 && trac.dedans < 0.01, 'contre le tracteur : dessiné là où il est, pas dedans');
+  ok(trac.va < 0.5, `contre le tracteur : il ne court pas sur place (${trac.va.toFixed(2)} m/s)`);
+  // une foulée vue de côté, image par image (la caméra suit en x)
+  await ev(() => {
+    const ct = CL.ctrl; CL.jeu.minutes = 12 * 60; CL.vehicule('tracteur').p.placer(...window.__trac);
+    CL.photo(); CL.teleporter(-60, 9.6, Math.PI / 2); CL.step(5);
+    ct.touches.add('h'); ct.clav.courir = true; ct.majClavier(); CL.step(90);
+  });
+  for (let i = 0; i < 12; i++) {
+    // (la boucle du jeu est arrêtée pour ces essais : l'image est rendue ici)
+    await ev(() => { CL.step(1); const j = CL.joueur, x = j.pos.x, y = j.pos.y, z = j.pos.z; CL.photo(x, y + 1.0, z + 4.2, x, y + 0.9, z); CL.renderer.render(CL.scene, CL.camera); });
+    await capture(`foulee-${i}`);
+  }
+  await ev(() => { const ct = CL.ctrl; ct.touches.clear(); ct.clav.courir = false; ct.majClavier(); CL.photo(); CL.step(5); });
 }
 
 if (scenario === 'photo') {
