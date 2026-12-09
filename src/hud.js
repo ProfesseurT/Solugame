@@ -7,6 +7,7 @@ import { son } from './audio.js';
 
 const v3 = new THREE.Vector3();
 const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0 };
+const CADRES = ['carte', 'obj-bloc', 'statut']; // le HUD du haut, que les étiquettes évitent
 
 export class Hud {
   // fondCarte : le fond de la mini-carte (monde.js) ; tactile : les étiquettes d'action ne disent pas la touche E
@@ -17,7 +18,7 @@ export class Hud {
     this.tBan = 0; this.tRadio = 0; this.annonceVue = 0;
     this.argentV = 0; this.argentAff = 0;
     this.nEtoiles = 0; this.sportVu = false;
-    this.etiquettes = [];
+    this.etiquettes = []; this.cadres = []; this.tCadres = 0; this.places = []; // (places : les étiquettes bornées posées à l'image en cours)
     this.mc = { px: 1e9, pz: 0, yaw: 0, h: 0, cx: 0, cz: 0, zoom: 0, couleur: '', route: null, vk: 0, n: 0 };
   }
 
@@ -111,12 +112,12 @@ export class Hud {
   guide(txt) {
     if (txt === this.gTxt) return;
     this.gTxt = txt; const el = $('guide-veh');
-    el.textContent = txt || ''; el.hidden = !txt;
+    el.textContent = txt || ''; el.hidden = !txt; this.tCadres = 0; // (le cadre de l'objectif a changé : relu à l'image suivante)
   }
   objectif(txt) {
     this.objTxt = txt; // (main.js : l'objectif d'une tournée hors tournée, réécrit s'il a été remplacé)
     const el = $('objectif');
-    el.textContent = txt; el.classList.remove('neuf'); void el.offsetWidth; el.classList.add('neuf');
+    el.textContent = txt; el.classList.remove('neuf'); void el.offsetWidth; el.classList.add('neuf'); this.tCadres = 0;
   }
   banniere(titre, sous, duree = 4) {
     $('ban-t').textContent = titre; $('ban-s').textContent = sous || '';
@@ -179,12 +180,16 @@ export class Hud {
     if (this.tBan > 0) { this.tBan -= dt; if (this.tBan <= 0) $('banniere').classList.remove('vu'); }
     if (this.tRadio > 0) { this.tRadio -= dt; if (this.tRadio <= 0) $('radio').classList.remove('vu'); }
     if (son.annonceRadio !== this.annonceVue) { this.annonceVue = son.annonceRadio; this.radio(son.radioAllumee, this.tactile); }
+    // le HUD du haut (la mini-carte, l'objectif et le véhicule qu'il faut, l'argent et l'heure) : ses cadres, relus deux fois
+    // par seconde, que les étiquettes bornées évitent (plus bas)
+    if ((this.tCadres -= dt) <= 0) { this.tCadres = 0.5; for (let i = 0; i < CADRES.length; i++) { const el = $(CADRES[i]); this.cadres[i] = el && el.offsetParent && el.offsetHeight ? el.getBoundingClientRect() : null; } }
     if (this.argentAff !== this.argentV) {
       const d = this.argentV - this.argentAff;
       this.argentAff += Math.sign(d) * Math.max(1, Math.min(Math.abs(d), Math.abs(d) * dt * 4));
       if (Math.abs(this.argentV - this.argentAff) < 1) this.argentAff = this.argentV;
       $('argent-v').textContent = Math.round(this.argentAff).toLocaleString('fr-FR') + ' €';
     }
+    const P = this.places; let n = 0;
     for (const o of this.etiquettes) {
       if (o.t > 0) { o.t -= dt; if (o.t <= 0) o.vu = false; }
       let vis = o.vu;
@@ -203,6 +208,18 @@ export class Hud {
         const m = o.w / 2 + 10;
         sx = m * 2 < w ? Math.min(Math.max(sx, m), w - m) : w / 2;
         sy = Math.min(Math.max(sy, o.hh + 10), h - 10);
+        // ni sur la mini-carte, ni sur l'objectif, ni sur l'argent, ni sur une étiquette bornée déjà posée à cette image : une
+        // étiquette qui y tomberait passe dessous, jusqu'à trouver sa place (passée sous l'argent, elle peut tomber sur
+        // l'objectif). Un véhicule haut vu de près, l'enjambeur sous le hangar : « Monter dans l'enjambeur », ramenée en haut
+        // de l'écran, couvrait l'objectif ; tout près du tracteur, « Monter » et sa balise, « Tracteur · 4 m », ramenées au
+        // même endroit, se couvraient (lissage du 09/12/2026)
+        for (let k = 0, bouge = true; bouge && k < 6; k++) {
+          bouge = false;
+          for (const R of this.cadres) if (R && sx + o.w / 2 > R.left && sx - o.w / 2 < R.right && sy - o.hh < R.bottom + 6 && sy > R.top) { sy = R.bottom + 6 + o.hh; bouge = true; }
+          for (let i = 0; i < n; i += 4) if (sx + o.w / 2 > P[i] && sx - o.w / 2 < P[i + 2] && sy - o.hh < P[i + 3] + 4 && sy > P[i + 1]) { sy = P[i + 3] + 4 + o.hh; bouge = true; }
+        }
+        sy = Math.min(sy, h - 10);
+        P[n++] = sx - o.w / 2; P[n++] = sy - o.hh; P[n++] = sx + o.w / 2; P[n++] = sy;
       }
       // n'écrit dans la page que si l'étiquette a bougé d'au moins un demi-pixel
       sx = Math.round(sx * 2) / 2; sy = Math.round(sy * 2) / 2;

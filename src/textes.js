@@ -218,7 +218,8 @@ export const BUREAU = {
   envoi: c => `${c.nom} reçoit un lien personnel, propre à cette commande : il la relit, la confirme et la signe sur son téléphone, sans créer de compte.`,
   signee: 'Signée. Elle part dans Vitisoft sans ressaisie, prête à préparer et à facturer.',
   message: 'Message préparé : vous le relisez et le modifiez avant d\'envoyer.',
-  texteMessage: 'Bonjour ! Comme chaque fin d\'année, je vous mets de côté du Crémant du Clos pour les fêtes ? Bonne journée.',
+  // (salut : « Bonjour » ou « Bonsoir », selon l'heure, mission.js ; le soir, le message ne souhaite plus une bonne journée)
+  texteMessage: salut => `${salut} ! Comme chaque fin d'année, je vous mets de côté du Crémant du Clos pour les fêtes ? ${salut === 'Bonsoir' ? 'Bonne soirée' : 'Bonne journée'}.`,
   tournee: 'Les arrêts dans l\'ordre, et ce qu\'il y a à faire chez chacun.',
   itineraire: 'Itinéraire suggéré, au départ du domaine',
   rienDePret: 'Rien de prêt pour l\'instant : ajoutez les passages dans Ma journée, chargez au chai les commandes signées.',

@@ -107,6 +107,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #tel.ouvert{transform:translate(-50%,0);visibility:visible;transition:transform .38s cubic-bezier(.2,.9,.25,1)}
 @media (max-width:819px){#jeu:has(#tel.ouvert) #obj-bloc{visibility:hidden}}
 @media (min-width:820px){#tel{left:auto;right:calc(40px + var(--sr));transform:translate(0,112%) rotate(4deg)}#tel.ouvert{transform:translate(0,0) rotate(-1deg)}}
+/* le téléphone ouvert à droite d'un grand écran : le sous-titre se centre dans la place libre à sa gauche (à 1280 px, il
+   passait à moitié sous le téléphone) */
+@media (min-width:820px){#jeu:has(#tel.ouvert) #sous-titre{left:calc((100% - 400px - var(--sr)) / 2);max-width:min(760px,100% - 440px - var(--sr))}}
 #tel .cadre{height:100%;box-sizing:border-box;padding:10px;border-radius:46px;background:#0d0c12;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 0 0 2px #2b2836}
 #tel .ecran{position:relative;height:100%;border-radius:36px;overflow:hidden;background:var(--papier);color:var(--encre);display:flex;flex-direction:column}
 .barre-statut{flex:none;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:700 13px/1 var(--ui);color:var(--encre);position:relative;z-index:2}
@@ -200,6 +203,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .onglets button.on{background:#fff;color:var(--vin)}
 .carte-a-faire.bureau{background:#f7e6e8;border-color:#e3b6be}
 .cd-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-block:1px solid var(--trait)}
+.cd-ligne+.cd-ligne{border-top:0} /* (des lignes à la suite, le bulletin d'analyse, les produits du registre : un seul trait entre deux, pas deux) */
 .cd-ligne small{color:var(--gris)}
 .pas{display:flex;align-items:center;gap:10px;flex:none}
 /* consigne du jeu dans l'écran d'une appli (téléphone, portable du bureau du chai) : c'est le jeu qui parle, pas l'appli.
@@ -233,7 +237,8 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .msg b{font-size:15px;color:var(--encre)}
 .fil{align-content:start}
 .bulle{margin:0;max-width:85%;padding:10px 13px;border-radius:16px 16px 16px 4px;background:#fff;border:1px solid var(--trait)}
-.reg{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--trait);background:#fff;border-radius:14px;padding:14px;font:500 15px/1 var(--ui);color:var(--encre)}
+.reg{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:1.5px solid var(--trait);background:#fff;border-radius:14px;padding:14px;font:500 15px/1.2 var(--ui);color:var(--encre)}
+.reg b{text-align:right} /* (la valeur à droite, écartée du libellé : « Radio des véhicules » et « Radio Sarment » se touchaient à 360 px) */
 .reg-choix{display:flex;gap:8px}
 .ap-res{display:flex;align-items:flex-end;gap:2px;height:14px} .ap-res b{width:3px;background:#fff;border-radius:1px} .ap-res b:nth-child(1){height:4px} .ap-res b:nth-child(2){height:7px} .ap-res b:nth-child(3){height:10px} .ap-res b:nth-child(4){height:13px} .ap-res.non b{opacity:.3}
 .rp-ligne{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--trait)} .rp-ligne p{margin:0} .rp-quand{display:flex;justify-content:space-between;align-items:center;gap:8px} .rp-p{font-size:13px;color:#4a4655}
@@ -330,10 +335,10 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 
 /* ---------- le portable du bureau du chai : le bureau d'un ordinateur, ses icônes (Vitisoft, Le bureau), ses fenêtres */
 #pc{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:0;background:rgba(12,10,18,.6);padding:calc(10px + var(--st)) 10px calc(10px + var(--sb))}
-#pc-obj{margin:0 0 8px;max-width:min(96vw,1040px);box-sizing:border-box;font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(20,18,30,.85);border-left:4px solid var(--vitisoft);color:#fff}
+#pc-obj{margin:0 0 8px;max-width:min(96vw,100vw - 20px,1040px);box-sizing:border-box;font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(20,18,30,.85);border-left:4px solid var(--vitisoft);color:#fff}
 #pc-obj:empty{display:none}
-.moniteur{width:min(96vw,1040px);aspect-ratio:16/10;max-height:calc(100vh - 110px);box-sizing:border-box;padding:12px;border-radius:14px;background:#141318;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 2px #2a2833}
-.pied{width:min(100vw,1100px);height:14px;border-radius:2px 2px 16px 16px;background:linear-gradient(#4a4752,#1c1b22);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.moniteur{width:min(96vw,100vw - 20px,1040px);aspect-ratio:16/10;max-height:calc(100vh - 110px);box-sizing:border-box;padding:12px;border-radius:14px;background:#141318;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 2px #2a2833}
+.pied{width:min(100vw - 20px,1100px);height:14px;border-radius:2px 2px 16px 16px;background:linear-gradient(#4a4752,#1c1b22);box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .pc-ecran{height:100%;border-radius:4px;overflow:hidden;background:#3a5470}
 .pc-bureau{position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden;
   background:linear-gradient(180deg,#58809f 0%,#a7bfd0 46%,#e2d3a6 55%,#8a9a50 55.5%,#56662e 100%)}
@@ -543,7 +548,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 /* la caisse caveau de Vitisoft : les deux fenêtres des captures du site (vitisoft-caisse-selection-produits,
    vitisoft-caisse-reglement), mêmes libellés, mêmes couleurs, mêmes places (caisse.js) ; au-dessus du portable, ce qui
    est au jeu : le client, ce qu'il dit, ses billets, l'affichette des remises, la feuille de dégustation, la consigne */
-#pc-jeu{width:min(96vw,1040px);box-sizing:border-box;margin:0 0 8px;display:grid;gap:6px}
+#pc-jeu{width:min(96vw,100vw - 20px,1040px);box-sizing:border-box;margin:0 0 8px;display:grid;gap:6px}
 #pc-jeu[hidden]{display:none}
 #pc.caisse #pc-obj{display:none}
 #pc.caisse .moniteur{max-height:calc(100vh - 54px - var(--st) - var(--sb) - var(--pj,0px))} /* (pc.js mesure --pj, ce qui est au jeu au-dessus) */
@@ -882,7 +887,13 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 @keyframes medaille{from{opacity:0;transform:translateY(-26px) scale(.4) rotate(-40deg)}}
 #fin{padding-top:calc(54px + var(--st))}
 /* une carte plus haute que l'écran (la mission 2 et sa prévente) : « Continuer » reste en bas, toujours à portée du pouce */
-#continuer{position:sticky;bottom:calc(10px + var(--sb));z-index:1;box-shadow:0 8px 24px rgba(255,122,47,.35),0 0 0 8px var(--nuit-2)}
+/* (arrêté en bas, il passait à moitié sur le texte et le lien de prévente : son pied, du fond de la carte et de bord à bord,
+   l'en détache ; fondu en haut, sur 8 px, pour l'ombre du bouton du dessus. L'écran de fin garde 28 px en bas, en plus de la
+   zone du geste, que le collé compte : à -18 px, le pied s'arrête à 10 px du bas (plus la zone du geste) et son ombre
+   décalée couvre ces 10 px ; il laissait voir 38 px de texte qui défilait dessous) */
+.fin-pied{position:sticky;bottom:-18px;z-index:1;justify-self:stretch;margin:-8px -20px 0;padding-top:8px;display:grid;justify-items:center;
+  background:linear-gradient(transparent,var(--nuit-2) 8px);box-shadow:0 10px 0 var(--nuit-2)}
+#continuer{box-shadow:0 8px 24px rgba(255,122,47,.35)}
 .carte-fin h2{margin:0;font:900 clamp(40px,11vw,64px)/1.1 var(--titre);text-transform:uppercase;color:var(--or);text-wrap:balance}
 .carte-fin p{margin:0;font:400 15px/1.5 var(--ui)}
 .carte-fin ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;text-align:left;font:500 14px/1.4 var(--ui)}
@@ -908,7 +919,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
   #tel{height:calc(100% - 20px - var(--st) - var(--sb));width:min(46vw,330px)}
 }
 @media (max-width:480px){.carte-fin{gap:10px;padding:22px 16px}.carte-fin h2{font-size:clamp(36px,10.5vw,48px)}.carte-fin p{font-size:14px}
-  .carte-fin ul{font-size:13.5px;gap:5px}#continuer{font-size:24px;padding:14px 28px}}
+  .carte-fin ul{font-size:13.5px;gap:5px}#continuer{font-size:24px;padding:14px 28px}.fin-pied{margin-inline:-16px}}
 @media (max-width:480px){.acc-tete .logo{font-size:clamp(70px,21vw,104px)}.accroche{font-size:15px}.mi{padding:9px 8px 10px}.mi-t{font-size:13px}}
 @media (max-width:480px) and (max-height:700px){.accroche{display:none}}
 @media (max-width:480px){#sous-titre{bottom:calc(92px + var(--sb));max-width:calc(100vw - 32px)}
@@ -1012,7 +1023,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <ul id="fin-suite"></ul>
       <p id="fin-phyto" hidden></p>
       <a id="fin-cta" class="cta cyan" target="_blank" rel="noopener" hidden></a>
-      <button id="continuer" class="cta">Continuer</button>
+      <div class="fin-pied"><button id="continuer" class="cta">Continuer</button></div>
     </div>
   </section>
   <p id="erreur" hidden>Votre navigateur ne sait pas afficher la 3D (WebGL). Essayez avec un navigateur récent, sur ordinateur ou téléphone.</p>

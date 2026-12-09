@@ -426,7 +426,7 @@ export class Telephone {
     const c = this.jeu.mission.client(this.client);
     return this.entete('Proposer', 'bureau', 'ouvrir:bureau') + `<div class="ap-corps">
       <p class="ap-sur">À ${esc(c.nom)}</p><p class="ap-note">${esc(BUREAU.message)}</p>
-      <p class="bulle moi">${esc(BUREAU.texteMessage)}</p>
+      <p class="bulle moi">${esc(BUREAU.texteMessage(this.jeu.mission.salut))}</p>
       <button class="ap-bt plein large" data-a="msg">Envoyer le message</button></div>`;
   }
   // Tournée : les arrêts du jour dans l'ordre, ce qu'il y a à faire chez chacun et où il en est ; on lance la tournée de
@@ -784,7 +784,7 @@ export class Telephone {
     const blocs = STATIONS.filter(st => MORCEAUX.some(m => m.genre === st.id)).map(st => `<div class="ms"><p class="ms-n">${esc(st.nom)}</p>${MORCEAUX.filter(m => m.genre === st.id)
       .map(m => `<p class="cr"><b>${esc(m.titre)}</b>, ${esc(m.auteur)}<br>${lien(LICENCES[m.licence], m.licence)} · ${lien(m.page, 'la page du morceau')}</p>`).join('')}</div>`).join('');
     return this.entete('Crédits musique', 'reglages', 'ouvrir:reglages') + `<div class="ap-corps">
-      <p class="ap-note">La radio des véhicules et la sono des portes ouvertes jouent ces morceaux libres de droits, réencodés pour le jeu (en mono, le volume harmonisé, les silences coupés). Le titre et l'auteur s'affichent sur la radio quand un morceau commence.</p>
+      <p class="ap-note">La radio des véhicules et la sono des portes ouvertes jouent ces morceaux sous licence libre (leur auteur et leur licence ci-dessous), réencodés pour le jeu (en mono, le volume harmonisé, les silences coupés). Le titre et l'auteur s'affichent sur la radio quand un morceau commence.</p>
       ${blocs}<div class="ms"><p class="ms-n">Radio Sarment</p><p class="cr">${ORIGINAUX.map(esc).join(', ')} : des airs originaux, composés en code pour le jeu.</p></div></div>`;
   }
   reglages() {
