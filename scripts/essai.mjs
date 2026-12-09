@@ -5308,11 +5308,12 @@ if (scenario === 'velo') {
     const G = CL.gares.find(g => !g.pris && (g.genre === 'course' || g.genre === 'vtt')), co = Math.cos(G.h), si = Math.sin(G.h);
     CL.teleporter(G.x + co * 0.7, G.z - si * 0.7, G.h); CL.step(3);
     if (CL.veloProche?.gare !== G) CL.teleporter(G.x - co * 0.7, G.z + si * 0.7, G.h), CL.step(3);
+    const etiq = document.querySelector('.action:not([hidden])')?.textContent || '?', proche = CL.veloProche?.gare === G;
     CL.agir(); CL.finirGeste();
     const veh = J.veh, ok1 = J.auVolant && veh.genre === 'velo' && veh.m.genre === G.genre;
     const ct = CL.ctrl; ct.ky = -1; CL.step(120); ct.ky = 1; CL.step(150); ct.ky = 0; CL.step(20);
     CL.agir(); CL.finirGeste();
-    log.push([`un ${G.genre === 'vtt' ? 'VTT' : 'vélo de course'} pris dans un range-vélos, roulé, laissé couché sur le côté (penche ${veh.p.incl.toFixed(2)})`, ok1 && !J.auVolant && Math.abs(Math.abs(veh.p.incl) - 1.36) < 0.02 && veh.p.couche !== 0]);
+    log.push([`un ${G.genre === 'vtt' ? 'VTT' : 'vélo de course'} pris dans un range-vélos, roulé, laissé couché sur le côté (penche ${veh.p.incl.toFixed(2)})${ok1 ? '' : ` ; pas pris : « ${etiq} », le vélo le plus proche ${proche ? 'celui-là' : 'un autre'}`}`, ok1 && !J.auVolant && Math.abs(Math.abs(veh.p.incl) - 1.36) < 0.02 && veh.p.couche !== 0]);
     CL.photo(veh.p.pos.x + 2.2, veh.p.pos.y + 1.6, veh.p.pos.z + 2.2, veh.p.pos.x, veh.p.pos.y + 0.3, veh.p.pos.z);
     return log;
   });
@@ -5468,8 +5469,8 @@ if (scenario === 'velo') {
         pire = Math.max(pire, dans(v.corps)); if (v.corps && v.corps.mode !== 'mene') mode = v.corps.mode; det = Math.max(det, v.detresse || 0); if (tr.tombe > 0) tombe++;
         bulles(dits);
       }
-      const d = Math.hypot(tr.pos.x - p0.x, tr.pos.z - p0.z);
-      log.push([`une voiture lancée à 40 km/h qui n'a pas freiné : le vélo poussé et écarté (${f(d)} m ; approche ${T2[0] ? f(-T2[0].vn) : '?'} m/s), couché puis relevé (${(tombe / 60).toFixed(1)} s), jamais dedans (${(pire * 100).toFixed(1)} cm) ; la voiture pas lâchée (${mode}), elle freine et klaxonne (${dits.join(' / ')})`,
+      const d = Math.hypot(tr.pos.x - p0.x, tr.pos.z - p0.z), etat = T2.length ? '' : ` ; aucun choc : la voiture à ${f((v.x - p0.x) * v.sens)} m du vélo, ${f(v.v)} m/s, ${v.corps ? v.corps.mode : 'sans corps'}, dep ${v.dep}, obstacle ${v.obst ? (v.obst.veh ? 'véhicule' : v.obst.velo ? 'vélo' : v.obst.couche ? 'poteau' : 'autre') : 'aucun'}`;
+      log.push([`une voiture lancée à 40 km/h qui n'a pas freiné : le vélo poussé et écarté (${f(d)} m ; approche ${T2[0] ? f(-T2[0].vn) : '?'} m/s), couché puis relevé (${(tombe / 60).toFixed(1)} s), jamais dedans (${(pire * 100).toFixed(1)} cm) ; la voiture pas lâchée (${mode}), elle freine et klaxonne (${dits.join(' / ')})${etat}`,
         T2.length > 0 && d > 1 && tombe > 60 && pire < 0.05 && mode === 'mene' && det < 4]);
       V.forEach((w, i) => { w.x = 300 + i * 15; });
     }
