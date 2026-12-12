@@ -1454,7 +1454,10 @@ export const MISSIONS = {
     { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans le Registre phyto.' },
     { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, les bouteilles habillées à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
+    { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },
   ],
+  // la cinquième carte (mission 5, main.js l'ajoute après la quatrième) : le jour, l'appli, d'après quelle mission
+  carte5: { n: '21', jour: 'lun.', mois: 'déc.', app: 'Le bureau · Vitisoft', apres: 'Après la mission\u00a04', aria: 'Les cinq missions : chacune s\'ouvre quand la précédente est gagnée' },
   // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission
   carte4: { n: '19', jour: 'sam.', mois: 'déc.', app: 'Vitisoft · Brevo', apres: 'Après la mission\u00a03', aria: 'Les quatre missions : chacune s\'ouvre quand la précédente est gagnée' },
   note: 'La partie s\'enregistre toute seule sur cet appareil. À l\'accueil, « Continuer » la reprend, au domaine.',
@@ -1469,7 +1472,7 @@ export const MISSIONS = {
     aucun: 'Pas encore de service à la caisse sur cet appareil.',
   },
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
-  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les quatre missions gagnées : le domaine est à vous' },
+  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes finies : le domaine est à vous', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Les cinq missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
   // le jeu fini, pour l'essayer (sauvegarde.js : ESSAI ; les adresses ?fin et ?fin=tout) : sous « Jouer », à l'accueil ; la
   // bannière au lancement
@@ -2090,6 +2093,7 @@ export const GUIDE_VEHICULE = {
     cartons: 'les cartons sont dedans',
     pulve: 'c\'est lui qui porte le pulvérisateur',
     remorque: 'lui seul tire la remorque de palox',
+    citerne: 'lui seul tire la citerne', // (mission 5 : la citerne de vrac, sur la remorque)
   },
   // la ligne sous l'objectif : « L'enjambeur : sous le hangar, derrière le chai » (plusieurs : séparés d'un point)
   ligne: (nom, ou) => `${nom[0].toUpperCase() + nom.slice(1)} : ${ou}`,
@@ -2325,4 +2329,209 @@ export const CHARGEMENT = {
     velos: 'Les vélos', hameau: 'Les Grands Champs', fusion: 'Le décor', herbes: 'Les herbes et les cailloux', carte: 'La mini-carte',
     vehicules: 'Les véhicules', finitions: 'Les finitions', ombres: 'Les ombres et la lumière', gens: 'Les gens du bourg', pret: 'Prêt',
   },
+};
+
+/* ---------------------------------------------------------------- la mission 5, « Le vin en vrac » (mission5.js)
+   Teddy, 12/12/2026 : « Le vin en vrac. Livrer une cuve à la coopérative avec une citerne sur remorque, pesée au
+   pont-bascule à l'aller et au retour. Vitisoft génère le document des douanes sur Gamma 2. »
+   Sources (dépôt vitisoft.fr, lues le 12/12/2026) :
+   - src/content/blog/gamma-2-circulation-vins-dae-daes.md : « DAE (Document d'Accompagnement Électronique) : pour les
+     produits circulant en suspension de droits (export, vente en vrac, expéditions entre entrepositaires) » ; « Vitisoft
+     génère vos documents de circulation à partir de vos factures et de vos mouvements de stock, et alimente Gamma 2 sans
+     double saisie » ; Gamma 2 en service depuis le 25 juin 2025 ; « sans accès à Gamma 2, un domaine ne peut plus expédier
+     légalement de vin en suspension de droits vers un professionnel » ; la DRM ne passe pas par Gamma 2.
+   - src/pages/fonctionnalites/drm-declarations-douanieres.astro : « Les DAE et les DAES sont générés sur GAMMA 2 en DTI+,
+     à l'expédition » ; la DRM, Vitisoft la calcule à partir des ventes et des mouvements de stock ; à la fin du mois, on
+     la vérifie, on dépose le fichier chez l'interprofession, on la valide dans CIEL (Vitisoft ne transmet rien directement
+     à la douane) ; son édition « détaille en plus les ventes en CRD, en vrac, sous DSA et sous DAE ».
+   - src/pages/fonctionnalites/le-bureau-application-commerciale.astro : la commande préparée pendant l'appel, signée par
+     le client sur son téléphone, par un lien personnel, sans compte ; elle arrive dans Vitisoft sans ressaisie.
+   Les factures : Vitisoft les fait (Factur-X), Pennylane les transporte (règles du client, CLAUDE.md).
+   Fiction du jeu, sans prétention réglementaire : la coopérative qui rachète du vrac pour un assemblage, Bertrand, Sylvain
+   et Martine, les 30 hL de chenin 2025, le prix (180 € HT l'hectolitre), les numéros (commande, facture), les poids des
+   pesées, la cuve où il part. Le DAE n'a ni numéro ni code dans le jeu (aucune source n'en dit le format). On dit « les
+   douanes ». Jamais d'échappatoire : sans DAE, on ne part pas. */
+export const VRAC = {
+  coop: 'Cave coopérative des Coteaux de la Garenne', coopCourt: 'La coopérative',
+  lieu: 'Au nord des Varennes',
+  bertrand: { nom: 'Bertrand', ini: 'BG', coul: '#6b4a8a', titre: 'Bertrand, à la coopérative' },
+  vin: { nom: 'Chenin 2025', produit: 'Chenin 2025, vin blanc en vrac', hl: 30, pu: 180 },
+  commande: 'C-1214',
+  // les pesées au pont-bascule (kg) : le tracteur et la citerne pleine, puis vides ; le net, les 30 hL de chenin
+  poids: { charge: 10780, vide: 7800 },
+  cuve: 12, // (la cuve de la coopérative où part le chenin : fictive)
+  // le message de la coopérative (Messages), sa confirmation après la livraison
+  message: {
+    de: 'Bertrand, coopérative de la Garenne', apercu: 'Il nous manque du chenin pour un assemblage...',
+    fil: [
+      'Bonjour ! Ici Bertrand, à la cave coopérative des Coteaux de la Garenne.',
+      'Il nous manque un peu de chenin pour finir un assemblage : on vous rachèterait 30 hL de votre chenin 2025, en vrac.',
+      'Livré aujourd\'hui si vous pouvez, à la réception, avec votre citerne. Appelez-moi à partir de 8 h, on fait la commande au téléphone.',
+    ],
+    recu: 'Bien reçu, vos 30 hL de chenin...',
+    recuFil: n => [`Bien reçu, vos 30 hL de chenin : ils sont dans la cuve ${n}, l'assemblage est sauvé.`, 'Merci pour la réactivité, et à la prochaine ! Bertrand'],
+  },
+  // Le bureau (téléphone) : la carte du jour, l'appel, la commande
+  carte: { sur: 'La coopérative', titre: '30 hL de chenin 2025 en vrac', appeler: 'Appeler Bertrand', ferme: 'Fermée', tot: 'Dès 8 h', demain: 'Demain, 8 h', signee: 'Commande signée : à facturer dans Vitisoft' },
+  consigneCmd: 'Bertrand vous en demande 30 hL : réglez la quantité, puis envoyez-lui la commande à signer.',
+  noteCmd: 'Vin en vrac, à l\'hectolitre. Livré à la réception de la coopérative, en citerne.',
+  appel: [
+    { qui: 'Bertrand', txt: 'Allô ? Bertrand, à la coopérative. Alors, ce chenin ?' },
+    { qui: 'Vous', txt: 'Trente hectos de chenin 2025, c\'est bon pour nous. Je vous prépare la commande pendant qu\'on parle.' },
+    { qui: 'Bertrand', txt: 'Parfait, envoyez-la, je la signe sur mon téléphone. Vous passez au pont-bascule à l\'aller et au retour, comme d\'habitude.' },
+  ],
+  appelFerme: (tot) => [{ qui: '', txt: tot ? 'La coopérative ouvre à 8 h : Bertrand décroche à ce moment-là.' : 'La coopérative est fermée (de 8 h à 17 h 30, en semaine) : on rappellera Bertrand à l\'ouverture.' }],
+  // les dialogues de la journée
+  dialogues: {
+    reveil: d => [{ qui: '', txt: `${d}. Un message de la coopérative, sur le téléphone.` }],
+    lu: [{ qui: '', txt: 'Trente hectos de chenin pour la coopérative. Marc a déjà sorti la citerne : je l\'appelle à 8 h, et on la remplit.' }],
+    signee: [{ qui: '', txt: 'Bertrand a signé : la commande est dans Vitisoft, sans ressaisie. Reste à la facturer, et le DAE.' }],
+    marcBonjour: [{ qui: 'Marc', txt: 'Salut ! La citerne est propre, je l\'ai mise au bord de l\'allée. On la remplit ? Je branche le tuyau sur la pompe du chai.' }],
+    remplir: [{ qui: 'Marc', txt: 'Deux longueurs de tuyau jusqu\'au chai, la pompe en route : surveille la jauge.' }],
+    rempli: [{ qui: 'Marc', txt: 'Trente hectos pile. J\'ai fermé la vanne et rangé le tuyau.' }],
+    remplieSansTracteur: [{ qui: 'Marc', txt: 'Elle est pleine. Va chercher le tracteur sous le hangar, je t\'aide à atteler.' }],
+    marcAide: [{ qui: 'Marc', txt: 'Recule doucement, je te guide.' }],
+    attelee: [{ qui: 'Marc', txt: 'C\'est attelé. Et le DAE ? Sans lui, le vin ne sort pas du domaine.' }],
+    atteleeVide: [{ qui: 'Marc', txt: 'C\'est attelé. Bouge pas, je la remplis.' }],
+    pasTracteur: [{ qui: 'Marc', txt: 'Pas avec ça ! La citerne pleine, il faut le tracteur.' }],
+    timon: [{ qui: 'Marc', txt: 'Mets-toi bien dans l\'axe, devant le timon, et arrête-toi.' }],
+    marcRentre: [{ qui: '', txt: 'Marc est rentré chez lui : il revient demain à 7 h pour la citerne.' }],
+    // pas de DAE, pas de départ (jamais d'échappatoire)
+    sansDae: [{ qui: 'Marc', txt: 'Hé ! Pas de DAE, pas de départ. Le vin voyage en suspension de droits : le DAE se génère dans Vitisoft, au bureau du chai.' }],
+    sansFacture: [{ qui: 'Marc', txt: 'Attends ! La commande n\'est pas encore facturée, et sans facture, pas de DAE. Vitisoft, au bureau du chai.' }],
+    sansCommande: [{ qui: 'Marc', txt: 'Bertrand n\'a pas encore signé la commande : on ne part pas avec trente hectos sans elle.' }],
+    vide: [{ qui: 'Marc', txt: 'Elle est vide ! On la remplit d\'abord.' }],
+    factureFaite: [{ qui: '', txt: 'La facture est faite. Maintenant, le DAE : Vitisoft le génère à partir de la facture.' }],
+    dae: [{ qui: '', txt: 'Le DAE est généré sur Gamma 2. En route pour la coopérative : le pont-bascule d\'abord.' }],
+    daePasAttelee: [{ qui: '', txt: 'Le DAE est prêt. Reste à atteler la citerne, puis la coopérative.' }],
+    // la coopérative
+    arrivee: [{ qui: 'Martine', txt: 'Bonjour ! Montez sur le pont, avancez jusqu\'au bout et arrêtez-vous au feu.' }],
+    pesee1: [{ qui: 'Martine', txt: 'Pesée en charge, c\'est noté. Allez à la réception, devant la cuverie : Sylvain vous attend.' }],
+    caviste: [{ qui: 'Sylvain', txt: 'Salut ! Le DAE, il est fait ?' }, { qui: 'Vous', txt: 'Généré ce matin dans Vitisoft : 30 hL de chenin 2025, en vrac.' }, { qui: 'Sylvain', txt: 'Je regarde... trente hectos de chenin, en suspension de droits, de chez vous à chez nous. C\'est bon, je branche.' }],
+    pompe: [{ qui: 'Sylvain', txt: 'Ça part en cuve 12. Il est beau, votre chenin.' }],
+    vidange: [{ qui: 'Sylvain', txt: 'Vide ! Repassez à la bascule pour la pesée à vide. Bonne route !' }],
+    pesee2: [{ qui: 'Martine', txt: 'Pesée à vide. Voilà votre ticket : le net, c\'est le vin livré. Bonne journée !' }],
+    retour: [{ qui: '', txt: 'Livré. Retour au domaine : la citerne se pose devant le chai.' }],
+    coopFermee: tot => [{ qui: '', txt: tot ? 'La coopérative ouvre à 8 h : la bascule et la réception aussi.' : 'La coopérative est fermée (de 8 h à 17 h 30, en semaine) : on livrera à l\'ouverture.' }],
+    pasCiterne: [{ qui: 'Martine', txt: 'Vous venez pour le vrac ? Il me faut la citerne, attelée au tracteur.' }],
+    confirme: [{ qui: '', txt: 'Bertrand confirme : les 30 hL sont en cuve. Reste Vitisoft : la facture avec Pennylane, et la DRM.' }],
+    posee: [{ qui: '', txt: 'La citerne est posée. Au bureau du chai : la facture part avec Pennylane, et la DRM de décembre compte la sortie.' }],
+    fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, déclarés. Rentrez dormir quand vous voulez.' }],
+    pasPorte: [{ qui: '', txt: 'La citerne d\'abord : posez-la devant le chai, dans la cour.' }],
+  },
+  objectifs: {
+    message: 'Lisez le message de la coopérative (Messages)',
+    tot: 'La coopérative ouvre à 8 h : en attendant, Marc remplit la citerne, au bord de l\'allée',
+    attendre: 'La coopérative ouvre à 8 h : appelez Bertrand à ce moment-là (Le bureau)',
+    appeler: 'Appelez Bertrand, à la coopérative, depuis Le bureau',
+    commande: 'Le bureau : préparez la commande, 30 hL de chenin 2025',
+    signature: 'Bertrand signe la commande sur son téléphone',
+    remplir: 'Au bord de l\'allée, Marc remplit la citerne : rejoignez-le',
+    tracteur: 'Prenez le tracteur : lui seul tire la citerne',
+    atteler: 'En tracteur, arrêtez-vous devant le timon de la citerne : Marc vous aide à atteler',
+    facture: 'Au bureau du chai, dans Vitisoft : facturez la commande de la coopérative',
+    factureSans: 'La commande n\'est pas encore signée : Le bureau, sur le téléphone',
+    dae: 'Dans Vitisoft : générez le DAE de la commande, sur Gamma 2',
+    coop: 'Emmenez la citerne à la coopérative, au nord des Varennes : le pont-bascule d\'abord',
+    // (pendant la scène de la coopérative)
+    scene: { pont: 'Le pont-bascule : la pesée en charge', cuve: 'À la réception : Sylvain vide la citerne en cuve', vide: 'Le pont-bascule : la pesée à vide' },
+    reprendre: 'Remontez dans le tracteur : la citerne attend, attelée',
+    poser: 'Rentrez au domaine : posez la citerne devant le chai, dans la cour',
+    vitisoft: 'Au bureau du chai, dans Vitisoft : envoyez la facture avec Pennylane, puis la DRM de décembre',
+    pennylane: 'Dans Vitisoft : envoyez la facture de la coopérative avec Pennylane',
+    drm: 'Dans Vitisoft, Déclarations douanes : la DRM de décembre et sa sortie en vrac',
+    fin: 'Trente hectolitres livrés, facturés, déclarés',
+    libre: 'Les cinq missions sont finies : le domaine est à vous',
+    dodo: 'Le vin en vrac est livré : rentrez dormir quand vous voulez',
+    // la nuit : ce qui attend la coopérative ou Marc, fermés
+    nuit: {
+      appel: 'La coopérative est fermée : vous appellerez Bertrand à l\'ouverture. Rentrez dormir',
+      coop: 'La coopérative est fermée : vous livrerez à l\'ouverture. Rentrez dormir',
+      marc: 'Marc est rentré chez lui : la citerne attend demain matin. Rentrez dormir',
+    },
+  },
+  bannieres: {
+    titre: d => ['Mission 5 : le vin en vrac', `${d}, 7 h`],
+    signee: ['Commande signée', 'Elle arrive dans Vitisoft, sans ressaisie'],
+    remplie: ['Citerne remplie', '30 hL de chenin 2025'],
+    attelee: ['Citerne attelée', 'Le tracteur la tire'],
+    facture: ['Facture créée', 'Vente en vrac, en Factur-X'],
+    dae: ['DAE généré', 'Sur Gamma 2, à partir de la facture'],
+    livree: ['Chenin livré', '30 hL en cuve à la coopérative'],
+    posee: ['Citerne posée', 'Devant le chai'],
+    transmise: ['Facture envoyée', 'Pennylane la transmet'],
+    drm: ['DRM de décembre', 'La sortie en vrac sous DAE est comptée'],
+    fin: ['Le vin en vrac', 'Mission 5 réussie !'],
+  },
+  // le ticket du pont-bascule (main.js, index.html : #ticket)
+  ticket: {
+    titre: 'Pont-bascule · Coteaux de la Garenne',
+    charge: 'Pesée en charge', vide: 'Pesée à vide', net: 'Poids net',
+    vehicule: 'Tracteur et citerne du Domaine du Clos Libre',
+    kg: n => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kg`,
+  },
+  // la jauge de la citerne, pendant qu'on la remplit ou que la coopérative la vide (main.js, index.html : #ticket)
+  jauge: { titre: 'Citerne inox · Chenin 2025', volume: 'Dans la citerne', hl: v => `${v.toFixed(1).replace('.', ',')} hL sur 30` },
+  // la balise de la citerne (mission5.js)
+  etiquette: 'Citerne de vrac',
+  // Vitisoft (pc.js) : la ligne de la commande, la facture, le DAE, la DRM de décembre
+  pc: {
+    consigne: {
+      facturer: 'Liste des commandes / BL : la commande de la coopérative est arrivée, signée. Facturez-la.',
+      dae: 'La facture est faite : générez le DAE de la commande, sur Gamma 2.',
+      apres: 'Le DAE est prêt. La citerne part à la coopérative : le pont-bascule, la réception.',
+      pennylane: 'Le chenin est livré : envoyez la facture avec Pennylane.',
+      drm: 'Déclarations douanes > DRM / DMS : regardez la DRM de décembre, et sa sortie en vrac sous DAE.',
+      fini: 'Tout est fait : vous pouvez fermer Vitisoft.',
+    },
+    pasSignee: 'Bertrand n\'a pas encore signé la commande : elle arrivera ici dès qu\'il l\'aura signée.',
+    pasLivree: 'La facture partira avec Pennylane une fois le chenin livré.',
+    facture: {
+      titre: 'Facture · vente en vrac', ligne: 'Chenin 2025, vin blanc en vrac', unite: 'hL',
+      note: 'Créée à partir de la commande signée, sans ressaisie. Elle part en Factur-X ; Pennylane la transmettra.',
+      creer: 'Créer la facture',
+    },
+    dae: {
+      bouton: 'Générer le DAE', attente: 'Vitisoft alimente Gamma 2...', voir: 'Voir le DAE', fait: 'DAE ✓',
+      titre: 'DAE · Document d\'accompagnement électronique',
+      lignes: f => [
+        ['Expéditeur', 'Domaine du Clos Libre'],
+        ['Destinataire', 'Cave coopérative des Coteaux de la Garenne'],
+        ['Produit', 'Chenin 2025, vin blanc en vrac'],
+        ['Volume', '30 hL'],
+        ['Circulation', 'En suspension de droits : vente en vrac, d\'un entrepositaire à un autre'],
+        ['Facture', f],
+        ['Transport', 'Citerne sur remorque, tracteur du domaine'],
+      ],
+      note: 'Généré sur Gamma 2 en DTI+, à l\'expédition, à partir de la facture et du mouvement de stock : sans double saisie.',
+    },
+    drm: {
+      titre: 'DRM de décembre', etat: 'en cours', etatFin: 'prête à la fin du mois',
+      texte: 'Vitisoft la calcule à partir de vos ventes et de vos mouvements de stock. À la fin du mois, vous la vérifiez, vous déposez le fichier chez votre interprofession et vous la validez dans CIEL.',
+      detail: 'Le détail des sorties',
+      ligne: ['Vente en vrac, sous DAE', 'Chenin 2025 · Cave coopérative des Coteaux de la Garenne'],
+      crd: 'L\'édition détaille les ventes en CRD, en vrac, sous DSA et sous DAE : celles du caveau et des portes ouvertes y sont aussi.',
+      voir: 'Voir le détail des sorties', vu: 'Détail vérifié ✓',
+      avant: 'Le chenin n\'est pas encore livré : sa sortie comptera dans la DRM le jour où il part.',
+    },
+    tache: { facture: 'La commande de la coopérative facturée', dae: 'Le DAE généré sur Gamma 2', pennylane: 'La facture envoyée avec Pennylane', drm: 'La DRM de décembre regardée' },
+  },
+  // la carte de fin (sources : en tête du bloc)
+  finCarte: {
+    sur: 'Fin de la mission 5',
+    titre: 'Le vrac, sans double saisie.',
+    texte: 'La commande préparée pendant l\'appel et signée sur le téléphone de la coopérative ; la facture faite à partir d\'elle ; le DAE généré sur Gamma 2 à partir de la facture ; la DRM qui compte la sortie en vrac. Rien n\'a été saisi deux fois.',
+    h: 'Dans Vitisoft',
+    suite: [
+      'Les DAE et les DAES générés sur Gamma 2 en DTI+, à l\'expédition',
+      'Vos documents de circulation faits à partir de vos factures et de vos mouvements de stock',
+      'La DRM calculée chaque mois : vous la vérifiez, vous la validez dans CIEL',
+      'Son édition détaille les ventes en CRD, en vrac, sous DSA et sous DAE',
+      'Les factures en Factur-X, transmises par Pennylane',
+    ],
+    cta: 'Découvrir la DRM et les DAE sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/drm-declarations-douanieres/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
+    bouton: 'Continuer',
+  },
+  // Ma journée (journees.js), le jour du vrac
+  consigne: 'La coopérative rachète 30 hL de chenin en vrac : la commande se prépare pendant l\'appel.',
 };

@@ -27,6 +27,7 @@
 // La mission 3, l'habillage (Teddy, 12/12/2026) : l'intervention d'habillage, Produits / Stocks > Interventions, et le
 // stock, Produits (plus bas : interv..., habill... ; mission3.js tient l'état).
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
+import { VRAC as VX } from './textes.js'; // (la mission 5 : la commande de la coopérative, sa facture, son DAE, la DRM de décembre)
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
 import { son } from './audio.js';
@@ -90,6 +91,7 @@ export class PC {
       if (nom.startsWith('bv-')) { this.brevo.action(a); this.afficher(); return; }
       if (nom.startsWith('po-')) { this.actionPortes(a); this.afficher(); return; }
       if (nom.startsWith('iv-')) { this.actionInterv(a); this.afficher(); return; } // (mission 3 : l'intervention d'habillage)
+      if (nom.startsWith('vx-')) { this.actionVrac(nom); this.afficher(); return; } // (la mission 5)
       if (nom === 'lancer' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; }
       if (nom === 'lancer') { this.lancer(arg); this.afficher(); return; }
       if (nom === 'tache') { this.fenetre = this.fenetre === arg ? null : arg; this.afficher(); return; }
@@ -107,6 +109,7 @@ export class PC {
         // fait ici, comme sur le téléphone
         if (w === 'bureau' && nom === 'rappel' && m.client(arg)?.mode === 'appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); m.rappel(arg); return; }
         if (w === 'bureau' && nom === 'r-appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); tel.action(b.dataset.a); return; } // (un restaurateur du coin)
+        if (w === 'bureau' && nom === 'v5-appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); tel.action(b.dataset.a); return; } // (la coopérative, mission 5)
         if (w === 'bureau' && nom === 'bl') { if (m.blPret) { this.fermer(); tel.ouvrir('bl'); } return; }
         if (nom === 'accueil') return;
         tel.app = this.ecrans[w];
@@ -179,6 +182,8 @@ export class PC {
   // routage, relances, stats, merci) ; null s'il n'y a rien à faire sur l'ordinateur. D'après ce qui est fait (pas
   // seulement l'étape) : on peut tout faire dans l'ordre qu'on veut.
   aFaire() {
+    const V5 = this.vracActif;
+    if (V5) { const q = V5.aFairePC; return q ? { app: 'vitisoft', quoi: 'vrac:' + q } : null; } // (la mission 5)
     const P4 = this.jeu.portes;
     if (!P4 || !P4.actif) return null;
     if (PREPA.includes(P4.etape)) {
@@ -212,6 +217,7 @@ export class PC {
     if (this.aFaireHabill()) return 'interventions'; // (mission 3 : l'habillage à noter)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return 'accueil';
+    if (f.quoi.startsWith('vrac:')) return f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; // (la mission 5)
     return f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : f.quoi === 'routage' ? 'courrier' : 'clients';
   }
   // aller à une vue de Vitisoft ; les statistiques des portes ouvertes vues, la suite est le merci
@@ -280,6 +286,9 @@ export class PC {
     const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok, sous]) => `<span${ok ? ' class="ok"' : sous ? ' class="sous"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
     // la journée de traitement : chaque parcelle à noter dans le registre ; l'habillage : la fiche Viticode jusqu'à l'envoi
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
+    // (la mission 5 : la commande de la coopérative, de la facture à la DRM)
+    const V5 = this.vracActif;
+    if (V5 && V5.cmd === 'signee') { const T = VX.pc.tache; return note('Dans Vitisoft', [[T.facture, !!V5.facture], [T.dae, V5.dae === 'fait'], [T.pennylane, V5.transmise], [T.drm, V5.drm]]); }
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
     // les statistiques et le merci
     // (le jour des invitations, la campagne partie : les trois livraisons ; journees.js, mission.js)
@@ -349,9 +358,10 @@ export class PC {
       .map(c => { const d = c.jourF ?? this.jour; return ligne(c.facture, dateJeu(d, 'chiffres'), c.nom, m.htClient(c) * 1.2, dateJeu(d + V.echeanceJ, 'chiffres'), m.htClient(c) * 1.2, c.statut === 'transmise' ? 'Factur-X, transmise' : 'Factur-X'); });
     const retard = ligne(r.facture, V.retardDate, r.nom, r.ttc, V.retardEcheance, saisi ? 0 : r.ttc, act, saisi ? '' : ' class="retard"');
     const anciennes = V.anciennes.map(([n, d, nom, ttc]) => ligne(n, d, nom, ttc, d, 0, 'Réglée'));
+    const V5 = this.jeu.vrac, f5 = V5 && V5.facture ? ligne(V5.facture, dateJeu(this.jour, 'chiffres'), VX.coop, V5.ht * 1.2, dateJeu(this.jour + V.echeanceJ, 'chiffres'), V5.ht * 1.2, V5.transmise ? 'Factur-X, transmise' : 'Factur-X') : ''; // (la mission 5)
     return `<table class="vs-grille"><caption>Liste des factures / Règlements</caption>
       <thead><tr><th>Facture</th><th>Date</th><th>Client</th><th class="n">Montant TTC</th><th>Échéance</th><th class="n">Reste dû</th><th>État</th></tr></thead>
-      <tbody>${saisi ? '' : retard}${neuves.join('')}${saisi ? retard : ''}${anciennes.join('')}</tbody></table>
+      <tbody>${saisi ? '' : retard}${f5}${neuves.join('')}${saisi ? retard : ''}${anciennes.join('')}</tbody></table>
       ${saisi ? `<p class="vs-note">${esc(V.reglementSaisi)}</p>` : ''}`;
   }
   // la fenêtre Règlement (d'après la capture) : la facture en retard, réglée par chèque
@@ -369,8 +379,9 @@ export class PC {
   commandes(m) {
     // (les commandes hors tournée des prospects du coin aussi : signées, livrées, facturées ; mission.js, extras)
     const arrivees = [...m.clients, ...m.anciens, ...m.extras].filter(c => !['a_traiter', 'proposee', 'commande', 'envoyee'].includes(c.statut));
-    if (!arrivees.length) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
-    const total = arrivees.reduce((s, c) => s + m.htClient(c), 0), transmises = arrivees.filter(c => c.statut === 'transmise').length;
+    const v5 = this.vracLigne(); // (la mission 5 : la commande de la coopérative, signée en ligne)
+    if (!arrivees.length && !v5) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
+    const total = arrivees.reduce((s, c) => s + m.htClient(c), 0) + (v5 ? v5.ht : 0), transmises = arrivees.filter(c => c.statut === 'transmise').length + (v5 && this.jeu.vrac.transmise ? 1 : 0);
     const lignes = arrivees.map(c => {
       const ht = m.htClient(c);
       let act;
@@ -385,10 +396,11 @@ export class PC {
         <td data-l="Montant HT" class="n">${eur(ht)}</td><td data-l="Facture" class="a">${fac}${act}</td></tr>`;
     }).join('');
     return `<table class="vs-grille"><caption>Liste des commandes / BL</caption>
-      <thead><tr><th>Commande</th><th>Client</th><th class="c">Signée en ligne</th><th class="c">BL signé</th><th class="n">Montant HT</th><th>Facture</th></tr></thead><tbody>${lignes}</tbody>
+      <thead><tr><th>Commande</th><th>Client</th><th class="c">Signée en ligne</th><th class="c">BL signé</th><th class="n">Montant HT</th><th>Facture</th></tr></thead><tbody>${v5 ? v5.html : ''}${lignes}</tbody>
       <tfoot><tr><td colspan="4">Total</td><td class="n">${eur(total)}</td><td></td></tr></tfoot></table>
       <p class="vs-note">${esc(V.arrivees)}. ${esc(V.factureCreee)} ${esc(V.transmise)}</p>
-      ${transmises ? `<p class="vs-note"><b>${transmises > 1 ? `${transmises} factures transmises` : '1 facture transmise'}.</b> ${esc(V.journal)}</p>` : ''}`;
+      ${transmises ? `<p class="vs-note"><b>${transmises > 1 ? `${transmises} factures transmises` : '1 facture transmise'}.</b> ${esc(V.journal)}</p>` : ''}
+      ${this.vracFenetre()}`;
   }
   drm(m) {
     const faite = m.drm === 'faite';
@@ -396,7 +408,88 @@ export class PC {
       : m.drm === 'calcul' ? '<p class="vs-note"><span class="vs-envoi"><i class="roue petite"></i>Vitisoft calcule la DRM...</span></p>'
         : '<p><button class="vs-bt vert gros" data-a="drm">Calculer la DRM</button></p>';
     const tab = faite ? `<table class="vs-grille drm"><caption>DRM ${esc(V.mois)}</caption><tbody>${V.drmLignes.map(([t, v]) => `<tr><td data-l="Poste">${esc(t)}</td><td data-l="Volume" class="n">${hl(v)}</td></tr>`).join('')}</tbody></table>` : '';
-    return `<h2>DRM / DMS</h2><p class="vs-texte">${esc(V.drmTitre)} : <b>${esc(V.mois)}</b>. ${esc(V.drm)}</p>${tab}${bas}`;
+    return `<h2>DRM / DMS</h2>${this.vracDrm()}<p class="vs-texte">${esc(V.drmTitre)} : <b>${esc(V.mois)}</b>. ${esc(V.drm)}</p>${tab}${bas}`;
+  }
+
+  /* ------------------------------------------------------------ mission 5 : le vin en vrac (mission5.js) */
+  // la mission 5 en cours (sa journée), ou null
+  get vracActif() { const V5 = this.jeu.vrac; return V5 && V5.actif && V5.etape === 'jour' ? V5 : null; }
+  // les actions : facturer (la fenêtre de la facture, puis la créer), générer le DAE, le voir, envoyer avec Pennylane,
+  // le détail des sorties de la DRM de décembre
+  actionVrac(nom) {
+    const V5 = this.jeu.vrac;
+    if (!V5) return;
+    if (nom === 'vx-fac') this.vracFen = 'facture';
+    else if (nom === 'vx-creer') { if (V5.facturer()) this.vracFen = null; }
+    else if (nom === 'vx-dae') { if (V5.genererDae()) this.vracFen = null; }
+    else if (nom === 'vx-voir') this.vracFen = 'dae';
+    else if (nom === 'vx-fermer') this.vracFen = null;
+    else if (nom === 'vx-env') V5.envoyerPennylane();
+    else if (nom === 'vx-drm') V5.voirDrm();
+  }
+  // la consigne du jeu en haut de Vitisoft
+  vracConsigne() {
+    const V5 = this.vracActif, K = VX.pc.consigne;
+    if (!V5) return this.jeu.vrac.etape === 'fin' ? `<p class="consigne vs-consigne">${esc(K.fini)}</p>` : '';
+    const q = V5.aFairePC;
+    const t = V5.cmd !== 'signee' ? VX.pc.pasSignee : q === 'facture' ? K.facturer : q === 'dae' ? K.dae : q === 'pennylane' ? K.pennylane : q === 'drm' ? K.drm
+      : !V5.livree ? (V5.dae === 'attente' ? '' : K.apres) : V5.transmise && V5.drm ? K.fini : '';
+    return t ? `<p class="consigne vs-consigne">${esc(t)}</p>` : '';
+  }
+  // la ligne de la commande de la coopérative dans la Liste des commandes / BL : { ht, html }, ou null
+  vracLigne() {
+    const V5 = this.jeu.vrac;
+    if (!V5 || !V5.actif || V5.cmd !== 'signee') return null;
+    const D = VX.pc.dae, q = V5.aFairePC;
+    const g = k => (q === k ? ' guide' : '');
+    const fx = V5.facture ? `<span class="vs-fx">${V5.facture} · Factur-X</span>` : '';
+    let act;
+    if (!V5.facture) act = `<button class="vs-bt${g('facture')}" data-a="vx-fac">Facturer</button>`;
+    else if (V5.dae === 'aucun') act = `<button class="vs-bt vert${g('dae')}" data-a="vx-dae">${esc(D.bouton)}</button>`;
+    else if (V5.dae === 'attente') act = `<span class="vs-envoi"><i class="roue petite"></i>${esc(D.attente)}</span>`;
+    else {
+      const dae = `<button class="vs-bt blanc dae" data-a="vx-voir">${esc(D.fait)}</button>`;
+      act = dae + (V5.tEnvoi ? '<span class="vs-envoi"><i class="roue petite"></i>Pennylane transmet...</span>'
+        : V5.transmise ? '<span class="vs-ok">Transmise ✓</span>'
+          : V5.livree ? `<button class="vs-bt vert${g('pennylane')}" data-a="vx-env">Envoyer avec Pennylane</button>` : '<span class="vs-gris">Pas encore livrée</span>');
+    }
+    const html = `<tr class="vrac"><td data-l="Commande"><b>${VX.commande}</b></td><td data-l="Client">${esc(VX.coop)}<br><small>${esc(VX.vin.produit)} · ${VX.vin.hl} hL</small></td>
+      <td data-l="Signée en ligne" class="c">✓</td><td data-l="BL signé" class="c">${V5.livree ? '✓ livrée' : '·'}</td>
+      <td data-l="Montant HT" class="n">${eur(V5.ht)}</td><td data-l="Facture" class="a">${fx}${act}</td></tr>`;
+    return { ht: V5.ht, html };
+  }
+  // la fenêtre de la facture (avant de la créer) ou du DAE (une fois généré)
+  vracFenetre() {
+    const V5 = this.jeu.vrac, w = this.vracFen;
+    if (!V5 || !w) return '';
+    const F = VX.pc.facture, D = VX.pc.dae, v = VX.vin, ht = V5.ht;
+    const ligne = (a, b) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td></tr>`;
+    if (w === 'facture') {
+      return `<div class="vs-modal"><section class="vs-reg vs-vrac"><header class="win-titre"><span>${esc(F.titre)}</span></header><div class="vs-reg-corps">
+        <div><p class="vs-texte"><b>${esc(VX.coop)}</b><br>${esc(VX.lieu)} · commande ${VX.commande}, signée en ligne</p>
+        <table class="vs-grille"><thead><tr><th>Désignation</th><th class="n">Quantité</th><th class="n">Prix HT</th><th class="n">Total HT</th></tr></thead>
+        <tbody><tr><td data-l="Désignation">${esc(F.ligne)}</td><td data-l="Quantité" class="n">${v.hl} ${F.unite}</td><td data-l="Prix HT" class="n">${eur(v.pu)}</td><td data-l="Total HT" class="n">${eur(ht)}</td></tr></tbody></table>
+        <table class="vs-grille vs-tot"><tbody>${ligne('Total HT', eur(ht))}${ligne('TVA 20 %', eur(ht * 0.2))}${ligne('Total TTC', eur(ht * 1.2))}</tbody></table>
+        <p class="vs-note">${esc(F.note)}</p>
+        <p><button class="vs-bt vert gros guide" data-a="vx-creer">${esc(F.creer)}</button></p></div>
+        <button class="vs-sortir" data-a="vx-fermer"><i>✕</i>Sortir</button></div></section></div>`;
+    }
+    return `<div class="vs-modal"><section class="vs-reg vs-vrac"><header class="win-titre"><span>${esc(D.titre)}</span></header><div class="vs-reg-corps">
+      <div><table class="vs-grille vs-dae"><tbody>${D.lignes(V5.facture || '').map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+      <p class="vs-note">${esc(D.note)}</p></div>
+      <button class="vs-sortir" data-a="vx-fermer"><i>✕</i>Sortir</button></div></section></div>`;
+  }
+  // la DRM de décembre, en cours : la sortie en vrac sous DAE (une fois le chenin livré), son détail
+  vracDrm() {
+    const V5 = this.jeu.vrac;
+    if (!V5 || !V5.actif || V5.cmd !== 'signee') return '';
+    const X = VX.pc.drm, q = V5.aFairePC;
+    let corps;
+    if (!V5.livree) corps = `<p class="vs-note">${esc(X.avant)}</p>`;
+    else if (!V5.drm) corps = `<p><button class="vs-bt vert${q === 'drm' ? ' guide' : ''}" data-a="vx-drm">${esc(X.voir)}</button></p>`;
+    else corps = `<table class="vs-grille drm"><caption>${esc(X.detail)}</caption><tbody><tr><td data-l="Poste">${esc(X.ligne[0])}<br><small>${esc(X.ligne[1])}</small></td><td data-l="Volume" class="n">${hl(VX.vin.hl)}</td></tr></tbody></table>
+      <p class="vs-note">${esc(X.crd)}</p><p class="vs-note"><span class="vs-ok">${esc(X.vu)}</span></p>`;
+    return `<section class="vs-drm5"><h3>${esc(X.titre)} <small>${esc(X.etat)}</small></h3><p class="vs-texte">${esc(X.texte)}</p>${corps}</section>`;
   }
   // un écran qui n'est pas dans la démo : ce qu'il fait, quand on peut le dire
   fiche() {
@@ -421,12 +514,14 @@ export class PC {
     if (this.aFaireHabill()) return this.menuHabill(); // (mission 3 : Interventions)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return null;
+    if (f.quoi.startsWith('vrac:')) { const w = f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; return this.vue === w ? null : w; } // (la mission 5)
     const v = f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : 'clients';
     return this.vue === v || (v === 'clients' && this.vue === 'courrier') ? null : v;
   }
   // la consigne du jeu en haut de Vitisoft (comme le Registre phyto : c'est le jeu qui parle, pas l'appli)
   consigneVs() {
     const h = this.consigneHabill(); if (h) return h; // (mission 3 : l'intervention d'habillage)
+    if (this.jeu.vrac && this.jeu.vrac.actif) return this.vracConsigne(); // (la mission 5 ; finie : rien des portes ouvertes)
     const P4 = this.jeu.portes, f = this.aFaire(), K = O.consigne, S = PORTES.selection;
     if (!P4 || !P4.actif) return '';
     let t = '';

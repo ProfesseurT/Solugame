@@ -69,7 +69,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'lendemain', '1280x800', 'lendemain']).then(r => ({ ...r, nom: 'mission 4 : la veille (la cour rangée, l\'installation) et le lendemain (le matériel rendu, les statistiques)' })),
   lancer(['scripts/essai.mjs', 'soiree', '1280x800', 'soiree']).then(r => ({ ...r, nom: 'mission 4 : la soirée (à table, le bal, le joueur qui danse, la fermeture, les voitures qui repartent)' })),
   lancer(['scripts/essai.mjs', 'rejouercaisse', '390x844', 'rejouercaisse']).then(r => ({ ...r, nom: 'mission 4 : rejouer la caisse (l\'accueil, l\'app Missions, le jour J à 10 h, un nouveau tirage)' })),
-  lancer(['scripts/essai.mjs', 'fin', '390x844', 'fin']).then(r => ({ ...r, nom: 'le jeu fini (?fin, ?fin=tout) : la mission 4 bouclée, les prospects à découvrir ou livrés, rien d\'écrit sur l\'appareil' })),
+  lancer(['scripts/essai.mjs', 'fin', '390x844', 'fin']).then(r => ({ ...r, nom: 'le jeu fini (?fin, ?fin=tout) : les cinq missions bouclées, les prospects à découvrir ou livrés, rien d\'écrit sur l\'appareil' })),
   lancer(['scripts/essai.mjs', 'quartier', '390x844', 'quartier']).then(r => ({ ...r, nom: 'le quartier des Varennes (la rue, le supermarché, la gare et son car, le tabac, la résidence ; la vie, la nuit, le dimanche)' })),
   lancer(['scripts/essai.mjs', 'car', '1280x800', 'car']).then(r => ({ ...r, nom: 'les cars (le quai B, les passagers, emprunter, conduire, voler les cars des lignes 12 et 18, la nuit)' })),
   lancer(['scripts/essai.mjs', 'musique', '1280x800', 'musique']).then(r => ({ ...r, nom: 'la vraie musique (la radio et ses stations, la sono, le battement, les airs composés quand les fichiers manquent, les crédits)' })),
@@ -92,6 +92,8 @@ const parcours = await Promise.all([
   // (12/12/2026 : le chat du domaine, le dérapage à vélo)
   lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la caresse, dans les bras, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
   lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
+  lancer(['scripts/essai.mjs', 'cuma', '1280x720', 'cuma']).then(r => ({ ...r, nom: 'la CUMA (les balises et panneaux de la route de la coopérative renversés et remis, les machines prises, empruntées, volées, rendues le matin, la sauvegarde)' })),
+  lancer(['scripts/essai.mjs', 'vrac', '1280x800', 'vrac']).then(r => ({ ...r, nom: 'mission 5, le vin en vrac (Le bureau, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule, la réception, la DRM, la nuit, la reprise)' })),
   lancer(['scripts/essai.mjs', 'lissage-coeur', '1280x720', 'lissage-coeur']).then(r => ({ ...r, nom: 'lissage du cœur du monde (rien qu\'on traverse, rien qui flotte)' })),
   lancer(['scripts/essai.mjs', 'lissage-peripherie', '1280x720', 'lissage-peripherie']).then(r => ({ ...r, nom: 'lissage de la périphérie et de la coopérative (rien qu\'on traverse, rien qui flotte, le terrain sous les routes)' })),
   lancer(['scripts/essai.mjs', 'lissage-gens', '1280x800', 'lissage-gens']).then(r => ({ ...r, nom: 'lissage des gens et des véhicules (les conducteurs, les montées, personne dans un mur)' })),

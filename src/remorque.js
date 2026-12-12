@@ -288,14 +288,81 @@ export function remorque() {
   fixe(materiel); materiel.castShadow = true; materiel.receiveShadow = true; materiel.visible = false; materiel.name = 'matériel';
   materiel.userData.plages = mt.plages;
   groupe.add(materiel);
+  // la citerne inox (mission 5, le vin en vrac), cachée tant qu'on ne l'a pas posée sur le plateau (montrerCiterne)
+  const citerne = citerneVrac(); groupe.add(citerne.groupe);
   const R = {
-    groupe, corps, roues, bequille, goupille, ridelles, feux, palox, materiel,
+    groupe, corps, roues, bequille, goupille, ridelles, feux, palox, materiel, citerne,
     // emprise au sol (repère de la remorque) : ce que le personnage contourne, attelée (gestes.js : contourner)
     dims: { emprise: [[-W / 2 - 0.05, W / 2 + 0.05, Z0 - 0.15, Z1 + 0.1], [-0.3, 0.3, Z1, RZ + 0.1]] },
   };
   placerCharge(R, CHARGE_MARC.x, CHARGE_MARC.z, CHARGE_MARC.cote);
   return R;
 }
+
+/* ---------------------------------------------------------------- la citerne de vrac (mission 5, mission5.js)
+   Une citerne inox couchée sur trois berceaux, sur le plateau de la remorque (les ridelles restent) : les fonds bombés, la
+   passerelle et son garde-corps sur le dessus, deux trous d'homme, l'échelle à l'avant ; à l'arrière, la vanne de vidange
+   (sa poignée rouge, son bouchon) et le tube de niveau, où le vin monte et descend (niveauCiterne). Repère de la remorque :
+   l'avant vers +z, le plateau à BY. */
+const INOX = '#a3aab2', INOX_F = '#757c85', CHENIN = '#e2c25a';
+const CIT = { r: 0.66, y: REMORQUE.BY + 0.2 + 0.66, z0: -2.45, z1: 2.05, fond: 0.24, tube: { x: 0.52, z: -2.86, y0: 1.36, h: 1.08 }, vanne: { y: 1.42, z: -3.12 } };
+function citerneVrac() {
+  const { BY, W } = REMORQUE, { r, y, z0, z1, fond } = CIT, at = new Atelier(), L = [], inox = g => teinter(g, INOX, T.carrosserie);
+  // la virole et ses deux fonds bombés ; deux cerclages sombres
+  L.push(inox(C(r, r, z1 - z0, 20, INOX, 0, y, (z0 + z1) / 2, 'z', 0, 0)));
+  for (const [z, s] of [[z0, -1], [z1, 1]]) L.push(inox(new THREE.SphereGeometry(r, 20, 8, 0, TAU, s > 0 ? 0 : Math.PI / 2, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, fond / r).translate(0, y, z)));
+  for (const z of [z0 + 1.45, z1 - 1.45]) L.push(peint(C(r + 0.012, r + 0.012, 0.05, 20, INOX_F, 0, y, z, 'z', 0, 0), INOX_F));
+  // les trois berceaux
+  for (const z of [z0 + 0.35, (z0 + z1) / 2, z1 - 0.35]) {
+    L.push(peint(B(1.5, 0.08, 0.16, GRIS, 0, BY + 0.04, z), GRIS));
+    for (const s of [1, -1]) L.push(peint(B(0.12, 0.42, 0.14, GRIS, s * 0.5, BY + 0.25, z), GRIS));
+  }
+  // le dessus : passerelle en caillebotis, garde-corps d'un côté, deux trous d'homme et leurs couvercles
+  L.push(B(0.46, 0.03, z1 - z0 - 0.6, '#8d939b', 0, y + r + 0.05, (z0 + z1) / 2));
+  for (let z = z0 + 0.4; z <= z1 - 0.35; z += 1.1) barre(at, [-0.26, y + r + 0.05, z], [-0.26, y + r + 0.95, z], 0.018, '#d9b23a', T.carrosserie);
+  barre(at, [-0.26, y + r + 0.95, z0 + 0.4], [-0.26, y + r + 0.95, z1 - 0.35], 0.02, '#d9b23a', T.carrosserie);
+  barre(at, [-0.26, y + r + 0.52, z0 + 0.4], [-0.26, y + r + 0.52, z1 - 0.35], 0.014, '#d9b23a', T.carrosserie);
+  for (const z of [z0 + 1.0, z1 - 1.0]) {
+    L.push(inox(C(0.24, 0.24, 0.16, 14, INOX, 0.1, y + r + 0.06, z)), peint(C(0.27, 0.27, 0.04, 14, INOX_F, 0.1, y + r + 0.16, z), INOX_F));
+    L.push(B(0.06, 0.05, 0.1, FONCE, 0.36, y + r + 0.17, z)); // (le volant de serrage)
+  }
+  // l'échelle à l'avant, côté gauche
+  for (const x of [-0.72, -0.46]) barre(at, [x, BY + 0.1, z1 + 0.3], [x, y + r + 0.1, z1 + 0.05], 0.018, INOX_F, T.carrosserie);
+  for (let k = 1; k <= 6; k++) { const yy = BY + 0.1 + k * 0.27, zz = z1 + 0.3 - k * 0.04; L.push(B(0.26, 0.025, 0.03, INOX_F, -0.59, yy, zz)); }
+  // la vanne de vidange, à l'arrière en bas : la tubulure, le corps, la poignée rouge, le bouchon et sa chaînette
+  const V = CIT.vanne;
+  L.push(inox(C(0.055, 0.055, 0.5, 10, INOX, 0, V.y, (z0 - fond * 0.2 + V.z) / 2, 'z', 0, 0)));
+  L.push(peint(C(0.1, 0.1, 0.1, 12, INOX_F, 0, V.y, V.z + 0.1, 'z'), INOX_F), peint(B(0.3, 0.035, 0.05, '#c0392b', 0.12, V.y + 0.12, V.z + 0.1), '#c0392b'));
+  L.push(peint(C(0.075, 0.075, 0.05, 10, FONCE, 0, V.y, V.z - 0.02, 'z'), FONCE));
+  // le tube de niveau, à droite du fond arrière : le verre, ses deux pattes, la règle graduée
+  const U = CIT.tube;
+  L.push(teinter(C(0.028, 0.028, U.h, 8, '#d3dde2', U.x, U.y0 + U.h / 2, U.z, 'y', 0, 0), '#d3dde2', T.vitre));
+  for (const yy of [U.y0, U.y0 + U.h]) barre(at, [U.x, yy, U.z], [U.x * 0.9, yy, z0 - 0.08], 0.016, INOX_F, T.carrosserie);
+  L.push(B(0.05, U.h, 0.012, '#e9ebe8', U.x + 0.06, U.y0 + U.h / 2, U.z));
+  for (let k = 0; k <= 6; k++) L.push(B(0.03, 0.008, 0.004, NOIR, U.x + 0.06, U.y0 + 0.08 + k * (U.h - 0.16) / 6, U.z - 0.008));
+  const groupe = new THREE.Group();
+  const corps = fixe(new THREE.Mesh(compacter(fusion([...at.geos(), ...L])), MAT));
+  corps.castShadow = true; corps.receiveShadow = true; corps.name = 'citerne';
+  groupe.add(corps);
+  // le vin dans le tube de niveau : une colonne qu'on étire (niveauCiterne)
+  const niveau = new THREE.Mesh(compacter(fusion([C(0.02, 0.02, 1, 8, CHENIN, 0, 0.5, 0, 'y', 0, 1)])), MAT);
+  niveau.position.set(U.x, U.y0 + 0.04, U.z); niveau.scale.y = 0.001; niveau.visible = false;
+  groupe.add(niveau);
+  groupe.visible = false;
+  return { groupe, corps, niveau, k: 0, W };
+}
+// la citerne sur le plateau (les palox et le matériel cachés), ou plus de citerne
+export function montrerCiterne(R, on) {
+  R.citerne.groupe.visible = on;
+  if (on) { R.palox.visible = false; R.materiel.visible = false; }
+}
+// le vin dans la citerne, de 0 (vide) à 1 (les 30 hL) : la colonne du tube de niveau
+export function niveauCiterne(R, k) {
+  const c = R.citerne, U = CIT.tube; c.k = k;
+  c.niveau.visible = k > 0.005; c.niveau.scale.y = Math.max(0.001, k * (U.h - 0.1));
+}
+// où brancher le tuyau (la vanne de vidange, à l'arrière ; repère de la remorque) et où se tenir pour l'ouvrir
+export const VANNE = { x: 0, y: CIT.vanne.y, z: CIT.vanne.z - 0.06, debout: { x: 0.75, z: CIT.vanne.z - 0.55 } };
 
 /* ---------------------------------------------------------------- la remorque, posée ou attelée
    col : les collisions (posée, la remorque est une boîte tournée ; attelée, elle n'en a plus et c'est elle qui bute).
@@ -357,6 +424,15 @@ export class Attelage {
     tr.T = { ...tr.T, acc: tr.T.acc * 0.62, accAr: tr.T.accAr * 0.6, frein: tr.T.frein * 0.72, vmax: Math.min(tr.T.vmax, 10.5), vmaxAr: Math.min(tr.T.vmaxAr, 2.6), alat: tr.T.alat * 0.85 };
     this.bequilleK = 0; this.goupilleK = 1;
     this.prec.ok = false;
+  }
+  // attelée : remise droite derrière le tracteur (une scène qui saute d'un endroit à l'autre : mission5.js)
+  aligner() {
+    const tr = this.tr;
+    if (!tr) return;
+    const fx = Math.sin(tr.h), fz = Math.cos(tr.h), hx = tr.pos.x + fx * ATT_Z, hz = tr.pos.z + fz * ATT_Z;
+    this.h = tr.h; this.pos.x = hx - fx * REMORQUE.RZ; this.pos.z = hz - fz * REMORQUE.RZ; this.v = 0; this.bute = false;
+    this.prec.x = tr.pos.x; this.prec.z = tr.pos.z; this.prec.h = tr.h; this.prec.ok = true;
+    this.sync(0);
   }
   // dételée : elle reste où elle est, béquille baissée ; elle redevient une boîte du décor
   deteler() {
