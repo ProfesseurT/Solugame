@@ -12960,7 +12960,10 @@ if (scenario === 'tunnel') {
       `${nom} à fond, sans -> avec le mode sport : plus haut (fondamentale ${a.f0.toFixed(0)} -> ${b.f0.toFixed(0)} Hz), plus rauque (centre du spectre ${a.centre.toFixed(0)} -> ${b.centre.toFixed(0)} Hz, au-dessus de 1 kHz ${f1(a.aigu * 100)} -> ${f1(b.aigu * 100)} %), un peu plus fort (${f1(a.dB)} -> ${f1(b.dB)} dBFS ; au ralenti ${f1(A[nom === 'le van' ? 'van.ralenti' : 'vrille.ralenti'].dB)})`);
     vs(A['van.fond'], A['van.sport.fond'], 'le van'); vs(A['vrille.fond'], A['vrille.sport.fond'], 'la Vrille');
     const pv = A['pet.vrille'], pa = A['pet.van'], fr = A.froisse, kl = A.klaxon;
-    ok(pv.pic > 0.12 && pv.pic < 0.45 && pa.pic > 0.08 && pa.pic < 0.4 && pv.pic < 1.3 * fr.pic,
+    // (12/12/2026) la crête des claquements dépend de la phase du moteur au moment où ils tombent dans le rendu hors ligne
+    // (le temps réel en décide) : 0,236 à 0,282 pour la Vrille, 0,213 à 0,234 pour le choc, d'un passage à l'autre ; la
+    // borne de crête passe de 1,3 à 1,5 fois le choc, et le niveau moyen (stable : 9 dB sous le choc) dit « pas assourdissantes »
+    ok(pv.pic > 0.12 && pv.pic < 0.45 && pa.pic > 0.08 && pa.pic < 0.4 && pv.pic < 1.5 * fr.pic && pv.dB < fr.dB - 3 && pa.dB < fr.dB - 3,
       `les pétarades seules, quatre claquements : la Vrille ${cr(pv)}, le van ${cr(pa)} ; on les entend, pas assourdissantes (un choc de voitures : ${cr(fr)} ; un klaxon : ${cr(kl)}) ; le pied levé en mode sport, au-dessus du moteur (le van ${f3(A['van.sport.leve'].pic)}, la Vrille ${f3(A['vrille.sport.leve'].pic)} ; à fond ${f3(A['van.sport.fond'].pic)}, ${f3(A['vrille.sport.fond'].pic)})`);
     const D = A.irDedans, E = A.irDehors, pres = (t, l) => D.pics.find(([ms, db]) => Math.abs(ms - t) <= 4 && db > l);
     ok(!!pres(32, -20) && !!pres(52, -20) && D.t60 > 0.5 && D.t60 < 1.6 && E.d1 < -30 && !E.pics.some(([ms, db]) => ms > 20 && ms < 70 && db > -30),
