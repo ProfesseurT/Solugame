@@ -29,16 +29,17 @@
 // le portail et les palettes sont cachés.
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, MAT_SOL, MAT_VITRINE, MAT_VITRE, lignesFil } from './modeles.js';
-import { Atelier, bloc, barre, figer, pneuAgricole, voiture } from './engins.js';
-import { enjambeur } from './enjambeur.js';
+import { Atelier, bloc, barre, figer, pneuAgricole, voiture, roues, eclairage, fixe } from './engins.js';
+import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { chariot, asseoir } from './remorque.js';
 import { COOP, ROUTE_C, VIGNES_C, NORD, GRILLE_N, JC, ROUTE, DEMI, dalle, sol, terrain, procheRoute, reserve } from './relief.js';
 import { hache, hasard, borne, angle, versAngle, ouvertLe } from './outils.js';
 import { perso } from './perso.js';
 import { Pieton } from './pieton.js';
 import { son } from './audio.js';
-import { COOPERATIVE } from './textes.js';
+import { COOPERATIVE, CUMA as MACHINES_T } from './textes.js';
 import { lod } from './lod.js';
+import { renversable, lier } from './mobilier.js'; // (les balises et les panneaux qu'on renverse ; rangés après les autres : COOP)
 
 const Y = COOP.y;
 const ENR = '#4f5158', LIGNE = '#ece6d4', GRAV = '#cfc1a0', BETON = '#a9a399', DALLE_B = '#8f8a80', INOX = '#a3aab2', INOX2 = '#757c85';
@@ -149,9 +150,21 @@ export function construireCooperative(K) {
     const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.5));
     for (let k = 0; k <= n; k++) b(0.045, h, 0.045, c, x0 + (x1 - x0) * k / n, y + h / 2, z0 + (z1 - z0) * k / n, 0, l);
   };
+  // un renversable de la coopérative (12/12/2026 : « les bornes et les panneaux qui vont jusqu'à la CUMA sautent pas ») :
+  // rangé au registre après tous ceux d'avant (mobilier.js : rang), les numéros des parties enregistrées ne bougent pas
+  const coop = it => { it.rang = 2; return it; };
   const boite = (x0, z0, x1, z1, haut = true) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut]);
   // une plaque de l'atlas (face vers rot), à y au-dessus du plateau
   const panneau = (W, H, dessin, w, h, x, y, z, rot, lumineux = false) => atlas.poser(W, H, dessin, w, h, x, Y + y, z, rot, lumineux);
+  // un panneau sur son poteau (galvanisé, du sol au bas de la plaque ; le poteau en xp), renversable (mobilier.js), sa boîte
+  // posée plus tard (le dos de la plaque, nu : celui du panneau lui-même)
+  const panneauPoteau = (W, H, dessin, w, h, x, y, z, rot, xp) => {
+    const it = coop(renversable('panneau', xp, z));
+    panneau(W, H, dessin, w, h, x, y, z, rot); it.face(atlas.dernier);
+    const yp = y + h / 2 - 0.05;
+    L.push(...it.geos(B(0.04, yp, 0.04, GALVA, xp, Y + yp / 2, z), B(0.03, h * 0.96, w * 0.96, '#8d9196', x - Math.sin(rot) * 0.02, Y + y, z)));
+    boitesO.push(it.differee([xp, z, 0.15, 0.15, 0]));
+  };
   // une dalle de sol posée sur le plateau (son dessus à Y + dy : relief.js, dalle ; pieds et roues s'y posent)
   const sole = (x0, z0, x1, z1, c, dy = 0.045, l = SURF) => { l.push(B(x1 - x0, 0.06, z1 - z0, c, (x0 + x1) / 2, Y + dy - 0.03, (z0 + z1) / 2)); dalle([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], Y + dy); };
   const ombreSol = (x0, z0, x1, z1, l = 0.9, a = 0.5) => contact.jupe(x0, z0, x1, z1, l, a, Y + 0.08);
@@ -285,8 +298,9 @@ export function construireCooperative(K) {
     for (let i = i0 + 24; i < iFin - 10; i += 14) {
       const s = (Math.floor(i / 14) % 2) ? 1 : -1, [x, z] = aDroite(i, s * (DEMI + 1.0)), y = terrain(x, z), [tx, tz] = tan(i), cap = Math.atan2(tx, tz);
       if (remblai(i, s)) continue;
-      L.push(B(0.14, 1.0, 0.14, '#f1ece2', x, y + 0.5, z, cap), B(0.15, 0.2, 0.15, NOIR, x, y + 0.78, z, cap), teinter(B(0.05, 0.12, 0.16, s > 0 ? '#ffb347' : '#f4f4f2', x, y + 0.86, z, cap), s > 0 ? '#ffb347' : '#f4f4f2', T.lampe));
-      boitesO.push([x, z, 0.2, 0.2, cap]);
+      const it = coop(renversable('balise', x, z)); // (renversable : mobilier.js ; sa boîte reliée quand elle est posée, plusTard)
+      L.push(...it.geos(B(0.14, 1.0, 0.14, '#f1ece2', x, y + 0.5, z, cap), B(0.15, 0.2, 0.15, NOIR, x, y + 0.78, z, cap), teinter(B(0.05, 0.12, 0.16, s > 0 ? '#ffb347' : '#f4f4f2', x, y + 0.86, z, cap), s > 0 ? '#ffb347' : '#f4f4f2', T.lampe)));
+      boitesO.push(it.differee([x, z, 0.2, 0.2, cap]));
     }
     for (const s of [-1, 1]) {
       let debut = -1;
@@ -319,9 +333,10 @@ export function construireCooperative(K) {
     for (const s of [-1, 1]) {
       const x = jx + ex * 4.6 + tx * s * 11, z = jz + ez * 4.6 + tz * s * 11, y = terrain(x, z), rot = Math.atan2(-tx * s, -tz * s);
       // (s = 1 : qui vient de ce côté a la coopérative à sa gauche ; le dos du panneau, nu)
-      L.push(C(0.04, 0.04, 2.6, 6, GALVA, x, y + 1.3, z), B(1.96, 0.34, 0.03, GALVA, x, y + 2.3, z, rot));
-      atlas.poser(256, 40, s > 0 ? DIR_G : DIR_D, 1.9, 0.3, x + Math.sin(rot) * 0.02, y + 2.3, z + Math.cos(rot) * 0.02, rot);
-      boitesO.push([x, z, 0.15, 0.15, 0]);
+      const it = coop(renversable('panneau', x, z));
+      L.push(...it.geos(C(0.04, 0.04, 2.6, 6, GALVA, x, y + 1.3, z), B(1.96, 0.34, 0.03, GALVA, x, y + 2.3, z, rot)));
+      atlas.poser(256, 40, s > 0 ? DIR_G : DIR_D, 1.9, 0.3, x + Math.sin(rot) * 0.02, y + 2.3, z + Math.cos(rot) * 0.02, rot); it.face(atlas.dernier);
+      boitesO.push(it.differee([x, z, 0.15, 0.15, 0]));
     }
   }
 
@@ -393,8 +408,9 @@ export function construireCooperative(K) {
     L.push(B(1.2, 2.5, 0.3, '#3b3f46', tx, Y + 1.25, tz, rot), B(1.3, 0.12, 0.4, '#3b3f46', tx, Y + 2.56, tz, rot), B(1.5, 0.25, 0.5, BETON, tx, Y + 0.12, tz, rot));
     atlas.poser(160, 320, TOTEM, 1.0, 2.0, tx + Math.sin(rot) * 0.16, Y + 1.38, tz + Math.cos(rot) * 0.16, rot);
     boitesO.push([tx, tz, 1.3, 0.45, rot]);
-    panneau(64, 64, V10, 0.6, 0.6, COOP.x0 + 2.2, 2.0, GATE.z1 + 1.0, -Math.PI / 2); b(0.04, 2.0, 0.04, GALVA, COOP.x0 + 2.25, 1.0, GATE.z1 + 1.0); boite(COOP.x0 + 2.1, GATE.z1 + 0.9, COOP.x0 + 2.4, GATE.z1 + 1.1, false);
-    panneau(160, 100, EPI, 0.8, 0.5, COOP.x0 + 2.2, 1.5, GATE.z0 - 1.0, -Math.PI / 2); b(0.04, 1.8, 0.04, GALVA, COOP.x0 + 2.25, 0.9, GATE.z0 - 1.0);
+    // (le 10 km/h et les EPI, sur leur poteau, à l'entrée : renversables)
+    panneauPoteau(64, 64, V10, 0.6, 0.6, COOP.x0 + 2.2, 2.0, GATE.z1 + 1.0, -Math.PI / 2, COOP.x0 + 2.25);
+    panneauPoteau(160, 100, EPI, 0.8, 0.5, COOP.x0 + 2.2, 1.5, GATE.z0 - 1.0, -Math.PI / 2, COOP.x0 + 2.25);
     // le pont-bascule : le tablier d'acier, à fleur, son cadre peint en jaune et noir, les plaques de visite, quatre bornes
     const xm = (PB.x0 + PB.x1) / 2, zm = (PB.z0 + PB.z1) / 2;
     sole(PB.x0, PB.z0, PB.x1, PB.z1, '#7d8288', 0.07);
@@ -809,11 +825,23 @@ export function construireCooperative(K) {
     return bb;
   };
   const tracteurFige = (couleur, sans = -1) => { const T2 = tracteurEtroit(couleur); return [...T2.corps, ...T2.roues.filter((r, i) => i !== sans).map(r => r.g.translate(r.x, r.y, r.z))]; };
+  // une machine qu'on prend (12/12/2026 ; main.js, machines) : ses triangles notés (P : effacés quand on la prend, remis
+  // quand elle revient, Cooperative), sa boîte ; x, z, demi : le milieu et les demi-côtés de sa boîte (l'étiquette, la
+  // distance) ; ox, oz, h : son origine et son cap (machineConduite la remet là)
+  const machine = (genre, gs, x, z, rot) => {
+    const P = { morceaux: [], boite: null };
+    gs = gs.map(g => { const h = g.index ? g.toNonIndexed() : g; h.userData.plage = P; return h; });
+    const bb = objet(gs, x, z, rot, L, 0.05, false), co = Math.cos(rot), si = Math.sin(rot);
+    const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, bx = x + cx * co + cz * si, bz = z + cz * co - cx * si;
+    boitesO.push([bx, bz, bb.max.x - bb.min.x, bb.max.z - bb.min.z, rot, P]);
+    MACHINES.push({ id: 'm' + MACHINES.length, genre, x: bx, z: bz, h: rot, demi: [(bb.max.x - bb.min.x) / 2, (bb.max.z - bb.min.z) / 2], ox: x, oz: z, y: Y + 0.05, P, pris: false });
+  };
+  const MACHINES = [];
   {
     L = LOTS.cuma;
-    objet(machineVendanger(), 113.4, -330.0, Math.PI / 2);
-    objet(figer(enjambeur().groupe), 113.0, -324.0, Math.PI / 2);
-    objet(tracteurFige('#2f6b3a'), 114.6, -312.0, Math.PI / 2); objet(broyeur(), 111.9, -312.0, Math.PI / 2);
+    machine('vendangeuse', machineVendanger(), 113.4, -330.0, Math.PI / 2);
+    { const e = enjambeur(); deplierEnjambeur(e, 0); machine('enjambeurC', figer(e.groupe), 113.0, -324.0, Math.PI / 2); }
+    machine('etroit', tracteurFige('#2f6b3a'), 114.6, -312.0, Math.PI / 2); objet(broyeur(), 111.9, -312.0, Math.PI / 2);
     objet(rogneuse(), 125.4, -343.6, 0);
     objet(conquet('#b8442e'), 133.4, -312.6, 0.04); objet(conquet('#2f5f9a'), 135.9, -312.8, -0.03);
     objet(pulverisateur(), 131.8, -306.6, Math.PI);
@@ -886,7 +914,7 @@ export function construireCooperative(K) {
     b(0.2, 4.0, 0.2, '#5d626a', a.x1 - 0.6, 2.05, a.z0 + 0.8); tube([a.x1 - 0.6, 3.9, a.z0 + 0.8], [a.x1 - 3.2, 3.9, a.z0 + 2.4], 0.06, '#5d626a');
     cy(0.32, 0.32, 0.3, '#c9302c', a.x1 - 3.2, 3.6, a.z0 + 2.4, 12, 'x');
     b(0.8, 1.0, 0.6, '#e0b12a', a.x1 - 0.9, 0.56, a.z0 + 2.2); b(0.82, 0.08, 0.62, NOIR, a.x1 - 0.9, 1.1, a.z0 + 2.2);
-    panneau(160, 100, LAVAGE, 0.9, 0.56, a.x1 + 0.02, 1.7, a.z0 + 4.2, Math.PI / 2); b(0.04, 1.9, 0.04, GALVA, a.x1 + 0.1, 0.95, a.z0 + 4.2);
+    panneauPoteau(160, 100, LAVAGE, 0.9, 0.56, a.x1 + 0.02, 1.7, a.z0 + 4.2, Math.PI / 2, a.x1 + 0.1);
     boite(a.x1 - 0.75, a.z0 + 0.65, a.x1 - 0.45, a.z0 + 0.95, false); boite(a.x1 - 1.35, a.z0 + 1.85, a.x1 - 0.45, a.z0 + 2.55, false);
     objet(pulverisateur(), xm + 1.2, zm + 1.6, -Math.PI / 2, L, 0.06);
     plan.push({ t: 'r', x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, c: '#a8a49a' });
@@ -1109,7 +1137,7 @@ export function construireCooperative(K) {
   const portailB = { b: null };
   plusTard.push(() => {
     for (const [x0, z0, x1, z1, haut] of boites) col.boite(x0, z0, x1, z1).haut = haut;
-    for (const [x, z, w, d, rot, P] of boitesO) { const bo = col.boiteO(x, z, w, d, rot); bo.haut = false; if (P) P.boite = bo; }
+    for (const q of boitesO) { const [x, z, w, d, rot, P] = q, bo = col.boiteO(x, z, w, d, rot); bo.haut = false; if (P) P.boite = bo; lier(q, bo); } // (lier : la boîte d'une balise, d'un panneau, mobilier.js)
     for (const [x, z, h] of arbres) col.boiteC(x, z, 0.5, 0.5);
     // le portail fermé (la nuit) : une boîte qu'on retire le jour
     portailB.b = col.boite(GATE.x - 0.1, GATE.z0, GATE.x + 0.35, GATE.z1); col.retirer(portailB.b);
@@ -1128,7 +1156,7 @@ export function construireCooperative(K) {
   }
   const lieuxC = {
     portail: { x: GATE.x, z: (GATE.z0 + GATE.z1) / 2 }, entree: { x: 116, z: -286.5 }, caveau: { x: 134.2, z: -284.6, h: 0 },
-    hangar: { x: 124.5, z: -321 }, cuverie: { x: 170, z: -293.5 }, garees, plan: COOP_PLAN, y: Y,
+    hangar: { x: 124.5, z: -321 }, cuverie: { x: 170, z: -293.5 }, garees, machines: MACHINES, plan: COOP_PLAN, y: Y,
     cheminV: CHEMIN_V, portailM: portail, portailB, lavage: { pulve: LAV.pulve, laveur: LAV.laveur },
     toits: [{ x0: HG.x0, z0: HG.z0, x1: HG.x1, z1: HG.z1, y: Y + 5.6 }, { x0: CV.x0, z0: CV.z0, x1: CV.x1, z1: CV.z1, y: Y + 8.6 }, { x0: RC.x0, z0: RC.z0, x1: RC.x1, z1: RC.z1, y: Y + 5.9 }],
     flaques: FLAQUES,
@@ -1160,7 +1188,9 @@ const pneu = (r, l, cote, n = 14) => pneuAgricole(r, l, n, cote, Math.max(8, n -
 // Le tracteur vigneron étroit (1,5 m hors tout) : capot étroit et sa calandre, masse avant, la cabine (quatre montants,
 // toit, vitres teintées), les ailes des roues arrière, le siège, le volant, l'échappement, le relevage arrière. Rend
 // { corps, roues : [{ g, x, y, z, r }] (avant gauche, avant droite, arrière gauche, arrière droite ; g centrée), poste }
-export function tracteurEtroit(couleur = '#2f6b3a') {
+// (12/12/2026 : deux marchepieds à gauche, devant la roue arrière ; porte : la vitre de la portière gauche et sa poignée à
+// part, dans le repère de sa charnière, le montant avant (0,52, 0, 0,08) : machineConduite, qu'on conduit)
+export function tracteurEtroit(couleur = '#2f6b3a', porte = false) {
   const L = [], at = new Atelier(), F = '#2b2c31', G = '#3b3d44';
   L.push(B(0.5, 0.32, 3.0, F, 0, 0.5, 0.15));                                                     // le châssis
   bloc(at, [[-0.33, 0.6, 0.15], [0.33, 0.6, 0.15], [0.3, 0.6, 1.9], [-0.3, 0.6, 1.9], [-0.31, 1.32, 0.15], [0.31, 1.32, 0.15], [0.28, 1.12, 1.9], [-0.28, 1.12, 1.9]], couleur, T.carrosserie);
@@ -1170,8 +1200,11 @@ export function tracteurEtroit(couleur = '#2f6b3a') {
   L.push(B(1.08, 0.06, 1.2, F, 0, 1.12, -0.5));
   for (const [x, z] of [[-0.52, 0.08], [0.52, 0.08], [-0.52, -1.08], [0.52, -1.08]]) L.push(B(0.06, 1.42, 0.06, G, x, 1.84, z));
   L.push(peint(B(1.16, 0.1, 1.36, couleur, 0, 2.58, -0.5), couleur), B(1.0, 0.03, 1.2, '#d9dcdf', 0, 2.52, -0.5));
-  L.push(B(0.98, 1.2, 0.02, VITRE, 0, 1.86, 0.08), B(0.98, 1.0, 0.02, VITRE, 0, 1.96, -1.08));
-  for (const s of [-1, 1]) L.push(B(0.02, 1.2, 1.1, VITRE, s * 0.52, 1.86, -0.5), B(0.03, 0.03, 0.18, '#c9ccd1', s * 0.535, 1.6, -0.2));
+  // (celui qu'on conduit, porte : ses vitres à part, transparentes, on y voit le conducteur : machineConduite)
+  const vitres = porte ? [] : L;
+  vitres.push(B(0.98, 1.2, 0.02, VITRE, 0, 1.86, 0.08), B(0.98, 1.0, 0.02, VITRE, 0, 1.96, -1.08));
+  for (const s of [-1, 1]) if (!porte || s < 0) { vitres.push(B(0.02, 1.2, 1.1, VITRE, s * 0.52, 1.86, -0.5)); L.push(B(0.03, 0.03, 0.18, '#c9ccd1', s * 0.535, 1.6, -0.2)); }
+  for (const y of [0.42, 0.8]) L.push(B(0.26, 0.04, 0.3, F, 0.66, y, 0.0)); L.push(B(0.04, 0.5, 0.04, F, 0.78, 0.62, 0.0)); // (les marchepieds)
   for (const s of [-1, 1]) L.push(B(0.02, 0.1, 0.06, G, s * 0.6, 2.2, 0.12), B(0.02, 0.22, 0.14, '#1d1d1d', s * 0.68, 2.12, 0.16)); // les rétroviseurs
   // le siège, le volant ; les ailes arrière ; l'échappement ; le relevage
   L.push(B(0.44, 0.1, 0.42, '#2b2b30', 0, 1.42, -0.62), B(0.44, 0.5, 0.08, '#2b2b30', 0, 1.7, -0.86));
@@ -1182,7 +1215,8 @@ export function tracteurEtroit(couleur = '#2f6b3a') {
   const corps = [...L, ...at.geos()];
   const roues = [];
   for (const [x, y, z, r, l] of [[-0.55, 0.4, 1.2, 0.4, 0.22], [0.55, 0.4, 1.2, 0.4, 0.22], [-0.62, 0.62, -0.8, 0.62, 0.3], [0.62, 0.62, -0.8, 0.62, 0.3]]) roues.push({ g: pneu(r, l, x > 0 ? 1 : -1), x, y, z, r });
-  return { corps, roues, poste: { assise: 1.47, plancher: 1.15, volant: new THREE.Vector3(0, 1.75, -0.16), rayon: 0.18, inclinaison: -0.7 }, siege: new THREE.Vector3(0, 1.15 - 0.62, -0.62) };
+  const portiere = porte ? [B(0.03, 0.03, 0.18, '#c9ccd1', 0.015, 1.6, -0.28)] : null, porteVitre = porte ? [B(0.02, 1.2, 1.1, VITRE, 0, 1.86, -0.58)] : null;
+  return { corps, roues, porte: portiere, porteVitre, vitres: porte ? vitres : null, poste: { assise: 1.47, plancher: 1.15, volant: new THREE.Vector3(0, 1.75, -0.16), rayon: 0.18, inclinaison: -0.7 }, siege: new THREE.Vector3(0, 1.15 - 0.62, -0.62) };
 }
 const peint = (g, c) => teinter(g, c, T.carrosserie);
 // la prétailleuse, portée à l'avant et déportée à droite (x < 0 : la droite du tracteur) : le bras, le mât, deux colonnes
@@ -1204,8 +1238,12 @@ export function pretailleuse(couleur = '#d9772b') {
 }
 // la machine à vendanger automotrice : deux flancs qui enjambent le rang, le pont qui les relie, la tête de récolte (les
 // secoueurs), deux bennes inox en haut, la cabine vitrée à l'avant, la plate-forme et son échelle, quatre roues
-export function machineVendanger() {
-  const L = [], R0 = '#b8442e', W = '#eceae4', F = '#2b2c31';
+// (12/12/2026, on la conduit : main.js, machines ; la cabine haussée de 25 cm, on s'y assoit la tête sous le toit ;
+// l'échelle sur le flanc gauche, devant la roue arrière, comme celle de l'enjambeur : gestes.js, MONTEES.enjambeur ;
+// conduite : les roues à part, centrées, pour machineConduite)
+export const VENDANGEUSE = { echelle: { x: 1.78, z0: 0.95, z1: 1.35, pas: 0.3 }, palier: 3.78, porte: { x: 0.7, z: 0.8 } };
+export function machineVendanger(conduite = false) {
+  const L = [], R0 = '#b8442e', W = '#eceae4', F = '#2b2c31', E = VENDANGEUSE.echelle;
   for (const s of [-1, 1]) {
     L.push(peint(B(0.55, 2.5, 4.6, R0, s * 1.05, 1.95, -0.1), R0), B(0.56, 0.5, 4.4, W, s * 1.05, 0.95, -0.1));
     L.push(B(0.6, 0.6, 0.6, F, s * 1.05, 0.75, 1.6), B(0.6, 0.6, 0.6, F, s * 1.05, 0.75, -1.8));
@@ -1213,11 +1251,95 @@ export function machineVendanger() {
   }
   L.push(peint(B(2.65, 0.6, 4.6, R0, 0, 3.4, -0.1), R0));
   for (const s of [-1, 1]) L.push(B(1.1, 1.0, 2.0, INOX, s * 0.68, 4.2, -1.1), B(1.14, 0.06, 2.04, INOX2, s * 0.68, 4.72, -1.1));
-  L.push(B(1.4, 1.3, 1.3, VITRE, 0, 4.35, 1.4), peint(B(1.5, 0.1, 1.45, W, 0, 5.05, 1.4), W), B(1.5, 0.1, 1.4, F, 0, 3.72, 1.4));
-  L.push(B(0.8, 0.06, 1.0, F, 1.4, 3.75, 1.3)); for (let k = 0; k < 6; k++) L.push(B(0.4, 0.03, 0.08, F, 1.5, 0.6 + k * 0.52, 2.05));
+  L.push(peint(B(1.5, 0.1, 1.45, W, 0, 5.32, 1.4), W), B(1.5, 0.1, 1.4, F, 0, 3.72, 1.4));
+  // la cabine : une boîte de verre teinté ; conduite, quatre montants et des vitres transparentes (on y voit le conducteur)
+  const vitres = [];
+  if (!conduite) L.push(B(1.4, 1.55, 1.3, VITRE, 0, 4.5, 1.4));
+  else {
+    for (const [x, z] of [[-0.69, 0.76], [0.69, 0.76], [-0.69, 2.04], [0.69, 2.04]]) L.push(B(0.06, 1.55, 0.06, F, x, 4.5, z));
+    vitres.push(B(1.32, 1.5, 0.02, VITRE, 0, 4.5, 2.04), B(1.32, 1.5, 0.02, VITRE, 0, 4.5, 0.76), B(0.02, 1.5, 1.22, VITRE, -0.69, 4.5, 1.4), B(0.02, 1.5, 1.22, VITRE, 0.69, 4.5, 1.4));
+  }
+  // la plate-forme, sa rambarde avant ; l'échelle (deux montants jusqu'au-dessus de la rambarde, un barreau tous les 30 cm)
+  L.push(B(0.8, 0.06, 1.0, F, 1.4, 3.75, 1.3), B(0.04, 0.9, 0.04, F, 1.78, 4.2, 1.8), B(0.04, 0.04, 0.5, F, 1.78, 4.65, 1.57));
+  for (const z of [E.z0, E.z1]) L.push(B(0.05, 4.75, 0.05, F, E.x, 2.37, z));
+  for (let y = 0.3; y < VENDANGEUSE.palier - 0.1; y += E.pas) L.push(B(0.04, 0.035, E.z1 - E.z0, F, E.x, y, (E.z0 + E.z1) / 2));
+  L.push(B(0.42, 0.05, 0.06, F, E.x - 0.2, 1.6, E.z0), B(0.42, 0.05, 0.06, F, E.x - 0.2, 1.6, E.z1)); // (ses attaches au flanc)
   const roues = [];
-  for (const [x, z, r] of [[-1.05, 1.6, 0.6], [1.05, 1.6, 0.6], [-1.05, -1.8, 0.6], [1.05, -1.8, 0.6]]) { const g = pneu(r, 0.34, x > 0 ? 1 : -1); g.translate(x + (x > 0 ? 0.1 : -0.1), r, z); roues.push(g); }
+  for (const [x, z, r] of [[-1.05, 1.6, 0.6], [1.05, 1.6, 0.6], [-1.05, -1.8, 0.6], [1.05, -1.8, 0.6]]) { const g = pneu(r, 0.34, x > 0 ? 1 : -1); if (!conduite) g.translate(x + (x > 0 ? 0.1 : -0.1), r, z); roues.push(g); }
+  if (conduite) return { corps: L, roues, vitres };
   return [...L, ...roues];
+}
+/* ---------------------------------------------------------------- les machines qu'on conduit
+   (Teddy, 12/12/2026 : « il faut pouvoir utiliser les machines la bas, les voler quoi » ; main.js, machines) : la même
+   interface que les véhicules du domaine (engins.js : tracteur ; enjambeur.js) pour la conduite (vehicules.js : Tracteur,
+   groupe, caisse, roues, pivots, volant, dims), les gestes (gestes.js : montee, siege, porte), l'animation (le poste) :
+   genre 'etroit' (un tracteur vigneron étroit ; o.pretailleuse : celui de la CUMA, sa prétailleuse à l'avant), 'vendangeuse'
+   (la machine à vendanger), 'enjambeurC' (l'enjambeur de la CUMA, celui d'enjambeur.js, ses bras repliés), 'elevateur'
+   (le chariot élévateur, remorque.js : chariot ; son origine ramenée à l'essieu avant, les roues arrière directrices :
+   arriere, que main.js, Machine, tourne à l'envers). Les mêmes origines que dans le décor : prise, elle est où elle était. */
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const verre = gs => { const m = new THREE.Mesh(fusion(gs), MAT_VITRE); m.receiveShadow = true; m.userData.jetable = true; return fixe(m); }; // (les vitres : transparentes)
+const maille = (gs, ombre = true) => { const m = new THREE.Mesh(fusion(gs.map(g => g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = ombre; m.receiveShadow = true; m.userData.jetable = true; return fixe(m); };
+function volantDe(caisse, c, inclinaison, r) {
+  const support = new THREE.Group(); support.position.copy(c); support.rotation.x = inclinaison; caisse.add(fixe(support));
+  const v = new THREE.Mesh(fusion([teinter(new THREE.TorusGeometry(r, 0.02, 4, 14).rotateX(Math.PI / 2), '#1f1f23'), B(r * 1.9, 0.025, 0.04, '#2a2a2e'), C(0.04, 0.04, 0.05, 8, '#3b3d44', 0, 0.01, 0)]), MAT);
+  v.userData.jetable = true; support.add(v); return v;
+}
+export function machineConduite(genre, o = {}) {
+  if (genre === 'enjambeurC') { const m = enjambeur(); deplierEnjambeur(m, 0); return m; }
+  if (genre === 'elevateur') {
+    const ch = chariot(o.couleur || '#d2562c'), D = 0.62, vide = () => new THREE.Object3D();
+    for (const c of [...ch.caisse.children, ch.rouesAv[0], ...ch.pivots]) { c.position.z -= D; c.updateMatrix(); }
+    const s = ch.siege.clone(); s.z -= D;
+    return {
+      groupe: ch.groupe, caisse: ch.caisse, volant: ch.volant, gyro: ch.gyro, tablier: ch.tablier,
+      rouesAv: [ch.rouesAv[0], vide()], rouesAr: [vide(), vide()], pivots: [vide(), vide()], arriere: { pivots: ch.pivots, roues: ch.rouesAr },
+      siege: s, volantCentre: V3(0, 1.33, 0.15 - D), volantRayon: 0.16, volantInclinaison: -0.8, plafond: () => 2.05,
+      dims: { rAv: 0.3, rAr: 0.22, yAv: 0.3, yAr: 0.22, emp: 1.34, zAv: 0, zAr: -1.34, xAv: 0.43, xAr: 0.38, off: [0.4, -0.55, -1.2], r: 0.62, pivot: V3(0, 0.5, -0.7),
+        assise: ch.poste.assise, plancher: ch.poste.plancher, emprise: [[-0.58, 0.58, -1.88, 1.68]] },
+      montee: { genre: 'chariot', x: 0.56, z: -0.55, F: ch.poste.plancher },
+      echappement: [0.3, 0.3, -1.9],
+      // (ses phares de travail, sur les montants du toit de protection ; ses feux à l'arrière du contrepoids)
+      phares: eclairage({ av: [0.42, 1.9, -0.3], ar: [0.45, 0.95, -1.88], halo: 0.08 }, ch.caisse, ch.groupe),
+    };
+  }
+  const groupe = new THREE.Group(), caisse = new THREE.Group(); groupe.add(caisse);
+  if (genre === 'vendangeuse') {
+    const M = machineVendanger(true), F = VENDANGEUSE.palier, A = F + 0.42, sz = 1.25;
+    // dans la cabine : le siège, le pupitre, le volant
+    caisse.add(maille([...M.corps, B(0.5, 0.1, 0.45, '#2b2b30', 0, A - 0.05, sz), B(0.5, 0.55, 0.08, '#2b2b30', 0, A + 0.25, sz - 0.24), B(0.9, 0.5, 0.25, '#3b3d44', 0, F + 0.25, 1.95)]), verre(M.vitres));
+    const R = M.roues, W = roues(groupe, [R[3], R[2], R[1], R[0]], 1.15, 0.6, -1.8, 1.15, 0.6, 1.6);
+    const E = VENDANGEUSE; let n = 0; for (let y = 0.3; y < E.palier - 0.1; y += E.echelle.pas) n++;
+    const vc = V3(0, F + 0.75, sz + 0.48);
+    return {
+      groupe, caisse, ...W, volant: volantDe(caisse, vc, -0.6, 0.18), siege: V3(0, A - 0.88, sz),
+      volantCentre: vc, volantRayon: 0.18, volantInclinaison: -0.6, plafond: () => 5.24,
+      dims: { rAr: 0.6, rAv: 0.6, yAr: 0.6, yAv: 0.6, emp: 3.4, zAr: -1.8, zAv: 1.6, xAr: 1.15, xAv: 1.15, off: [1.25, -1.35, 0], r: 1.42, pivot: V3(0, 1.6, 0),
+        assise: A, plancher: F, emprise: [[-1.38, 1.95, -2.45, 2.25]] },
+      montee: { genre: 'enjambeur', echelle: { ...E.echelle, n }, palier: F, porte: E.porte, poignee: [E.porte.x + 0.06, F + 0.55, E.porte.z + 0.03] },
+      echappement: [-0.55, 5.1, -0.2],
+      phares: eclairage({ av: [0.5, 3.5, 2.22], ar: [1.2, 1.6, -2.42], halo: 0.16 }, caisse, groupe),
+    };
+  }
+  // un tracteur vigneron étroit (celui du hangar, ou celui de la CUMA et sa prétailleuse)
+  const T2 = tracteurEtroit(o.couleur || '#2f6b3a', true), P = o.pretailleuse ? pretailleuse() : null;
+  caisse.add(maille([...T2.corps, ...(P ? P.corps : [])]), verre(T2.vitres));
+  if (P) for (const [gs, x, z] of P.disques) { const d = maille(gs, false); d.position.set(x, 0, z); d.updateMatrix(); caisse.add(d); }
+  const porte = new THREE.Group(); porte.position.set(0.52, 0, 0.08); caisse.add(porte); porte.add(maille(T2.porte, false), verre(T2.porteVitre));
+  const R = T2.roues, W = roues(groupe, [R[3].g, R[2].g, R[1].g, R[0].g], 0.62, 0.62, -0.8, 0.55, 0.4, 1.2);
+  const vc = V3(0, 1.75, -0.16);
+  return {
+    groupe, caisse, ...W, porte, volant: volantDe(caisse, vc, -0.7, 0.18), siege: T2.siege,
+    volantCentre: vc, volantRayon: 0.18, volantInclinaison: -0.7, plafond: () => 2.5,
+    dims: { rAr: 0.62, rAv: 0.4, yAr: 0.62, yAv: 0.4, emp: 2.0, zAr: -0.8, zAv: 1.2, xAr: 0.62, xAv: 0.55, off: [1.25, -0.95, 0.15], r: 0.78, pivot: V3(0, 0.75, -0.3),
+      assise: 1.47, plancher: 1.15, emprise: [[-0.78, 0.82, -1.75, 2.2], ...(P ? [[-1.62, -0.2, 2.05, 2.85]] : [])] },
+    // (gestes.js : MONTEES.tracteur ; les deux marchepieds, le seuil de la cabine ; les mains au montant avant, à la poignée
+    // du tableau de bord, le long du montant arrière, au volant)
+    montee: { genre: 'tracteur', M: [0.44, 0.82, 1.15], F: 1.15, x: 0.66, z: 0.0,
+      mains: { montant: [[0.56, 1.25, 0.1], [0.56, 1.65, 0.1]], tableau: [0.3, 1.55, 0.05], rampe: [[0.56, 1.45, -0.3], [0.56, 1.75, -0.5], [0.56, 2.0, -0.62]], volant: [0.15, 1.71, -0.16] } },
+    echappement: [0.36, 2.62, 0.25],
+    phares: eclairage({ av: [0.26, 1.02, 1.93], ar: [0.62, 1.1, -1.32], halo: 0.12 }, caisse, groupe),
+  };
 }
 // le broyeur d'inter-rang : le carter, le rouleau arrière, l'attelage trois points
 export function broyeur() {
@@ -1469,12 +1591,12 @@ export class Cooperative {
   maj(dt, c) {
     if (!this.gens.length) return;
     const cam = this.c.camera.position, dc = Math.hypot(cam.x - CENTRE.x, cam.z - CENTRE.z), T = this.T;
-    const dT = T.etat === 'range' ? dc : Math.min(dc, Math.hypot(cam.x - T.x, cam.z - T.z));
+    const dT = T.etat !== 'route' ? dc : Math.min(dc, Math.hypot(cam.x - T.x, cam.z - T.z)); // ('pris' : on nous l'a prêté, machines)
     // le portail : fermé la nuit, jamais sous les yeux ni quand on est dedans ou tout près ; il s'ouvre quand on arrive (le
     // détecteur) ; les flaques de lumière des mâts : monde.js (flaquesNuit)
     const travail = ouvertLe(c.minutes, 'cooperative'), e = c.ego, de = Math.hypot(e.x - this.L.portail.x, e.z - this.L.portail.z);
     const dedans = e.x > COOP.x0 - 1 && e.x < COOP.x1 && e.z > COOP.z0 && e.z < COOP.z1;
-    const fermer = !travail && !dedans && de > 30 && T.etat === 'range';
+    const fermer = !travail && !dedans && de > 30 && T.etat !== 'route';
     if (fermer !== this.ferme && (!fermer || (de > 60 && !this.vu(this.L.portail.x, this.L.portail.z)))) this.ferme = fermer;
     this.majPortail(dt);
     if (dT > 140) {
@@ -1485,7 +1607,7 @@ export class Cooperative {
         this.CH.ch.groupe.visible = false; this.obsC.x = 1e6; this.palettes.visible = false;
         if (this.L.portailM) this.L.portailM.visible = false; // (de si loin, un trait : un appel de dessin de moins)
         // (le tracteur parti, qu'on ne voit plus : il est rentré)
-        if (T.etat !== 'range') { T.etat = 'range'; T.tour = 150 + rv() * 150; this.poserTracteur(BAY_T.x, BAY_T.z, BAY_T.h, 0); }
+        if (T.etat === 'route') { T.etat = 'range'; T.tour = 150 + rv() * 150; this.poserTracteur(BAY_T.x, BAY_T.z, BAY_T.h, 0); }
         T.g.visible = false; this.obsT.x = 1e6;
         this.figerGroupes(true);
       }
@@ -1495,17 +1617,19 @@ export class Cooperative {
     this.loinDe = false;
     // présents aux heures de travail ; ils arrivent et partent quand on ne les voit pas
     if (this.present !== travail) {
-      const vus = this.gens.some(o => o.p.m.groupe.visible && this.vu(o.p.pos.x, o.p.pos.z)) || (T.etat !== 'range' && this.vu(T.x, T.z));
+      const vus = this.gens.some(o => o.p.m.groupe.visible && this.vu(o.p.pos.x, o.p.pos.z)) || (T.etat === 'route' && this.vu(T.x, T.z));
       if (!vus) { this.present = travail; this.rentrer(); }
     }
     const P = this.present, pres = dc < 110;
     for (const o of [this.ca, this.cp, this.me, this.la]) o.p.m.groupe.visible = P && pres;
     this.ve.p.m.groupe.visible = P && pres && this.ve.etat !== 'dedans';
-    this.CH.ch.groupe.visible = pres; this.cr.p.m.groupe.visible = P && pres;
-    T.g.visible = T.etat !== 'range' || pres;
-    if (P && pres) { this.majCaviste(dt, c); this.majCavisteHaut(dt, c); this.majMecanicien(dt, c); this.majLaveur(dt, c); this.majVendeuse(dt, c); this.majChariot(dt, c); }
+    const pC = this.CH.etat === 'pris';
+    this.CH.ch.groupe.visible = pres && !pC; if (this.cr.etatM !== 'geste') this.cr.p.m.groupe.visible = this.cr.etatM === 'part' || (P && pres);
+    T.g.visible = T.etat === 'route' || (T.etat === 'range' && pres);
+    if (P && pres) { this.majCaviste(dt, c); this.majCavisteHaut(dt, c); this.majMecanicien(dt, c); this.majLaveur(dt, c); this.majVendeuse(dt, c); if (!pC) this.majChariot(dt, c); }
     else { this.lance.visible = false; this.jet.visible = false; this.cle.visible = false; }
-    if (pres) Object.assign(this.obsC, { x: this.CH.x, z: this.CH.z, ax: Math.sin(this.CH.h), az: Math.cos(this.CH.h), y: this.CH.ch.groupe.position.y });
+    if (pC) this.attendre(this.cr, dt, c, P && pres);
+    if (pres && !pC) Object.assign(this.obsC, { x: this.CH.x, z: this.CH.z, ax: Math.sin(this.CH.h), az: Math.cos(this.CH.h), y: this.CH.ch.groupe.position.y });
     else this.obsC.x = 1e6;
     this.majTracteur(dt, c, P);
     for (const o of this.gens) if (o.p.etq.vu) this.hud.placer(o.p.etq, o.p.pos.x, (o.p.assis ? o.p.m.groupe.getWorldPosition(w2).y : o.p.pos.y) + 2.25, o.p.pos.z, true);
@@ -1525,7 +1649,7 @@ export class Cooperative {
   rentrer() {
     this.lance.visible = false; this.jet.visible = false; this.cle.visible = false;
     const H = this.CH;
-    if (H.etat !== 'quai' || H.seg) { H.etat = 'quai'; H.seg = null; H.porte.visible = false; H.leve = 0.08; this.poserChariot(QX, QZ, 0, 0.08); }
+    if (H.etat !== 'pris' && (H.etat !== 'quai' || H.seg)) { H.etat = 'quai'; H.seg = null; H.porte.visible = false; H.leve = 0.08; this.poserChariot(QX, QZ, 0, 0.08); }
     H.pause = 2;
     this.cp.k = 0; this.cp.sens = 1; this.cp.haut = false; this.cp.pause = 0; this.cp.p.placer(this.cp.montee[0][0], this.cp.montee[0][1], Math.PI);
     this.ve.etat = 'dedans'; this.ve.t = 5;
@@ -1700,6 +1824,7 @@ export class Cooperative {
   // Le tracteur de la CUMA : rangé dans sa travée ; de temps en temps (aux heures de travail), il part prétailler
   majTracteur(dt, c, P) {
     const T = this.T, S = this.chemins, e = c.ego;
+    if (T.etat === 'pris') { this.obsT.x = 1e6; this.attendre(this.tc, dt, c, P && Math.hypot(this.c.camera.position.x - CENTRE.x, this.c.camera.position.z - CENTRE.z) < 110); return; }
     if (T.etat === 'range') {
       this.tc.p.m.groupe.visible = false;
       if (P && (T.tour -= dt) <= 0 && !this.vu(BAY_T.x, BAY_T.z)) { T.etat = 'route'; T.seg = 0; T.u = 0; T.i = {}; T.pause = 1; }
@@ -1737,6 +1862,96 @@ export class Cooperative {
     Object.assign(this.obsT, { x: x + fx * 0.3, z: z + fz * 0.3, ax: fx, az: fz, y: T.g.position.y, v });
   }
 
+  /* -- les machines qu'on prend (Teddy, 12/12/2026 : « il faut pouvoir utiliser les machines la bas, les voler quoi » ;
+     main.js, machines). Celles du hangar (lieux.machines : figées dans le décor) ; le tracteur de la CUMA rangé dans sa
+     travée (personne dessus) ou arrêté en route (son tractoriste nous le prête) ; le chariot élévateur à son quai (aux
+     heures de travail, le cariste nous le prête). Prise, une machine quitte le décor (ses triangles, sa boîte), ou le
+     tracteur et le chariot de la coopérative sont cachés ('pris') ; celui qui la conduisait en descend (main.js, le
+     geste ; etatM : 'geste'), s'éloigne de quelques pas, puis, quand on ne le voit pas, l'attend à sa place, debout
+     (attendre : 'attend' ; il le dit quand on passe). Elle revient le lendemain matin (main.js, rendreMachines : rendre). */
+  machines() {
+    const l = this.dispo || (this.dispo = []), T = this.T, H = this.CH;
+    l.length = 0;
+    for (const M of this.L.machines) if (!M.pris) l.push(M);
+    if (!this.gens.length || this.loinDe) return l;
+    if (T.etat === 'range' || (T.etat === 'route' && T.v === 0 && T.g.visible)) {
+      const e = this.vT || (this.vT = { id: 'mT', genre: 'etroit', pretailleuse: true, vivant: 'T', demi: [0.8, 2.2] }), s = Math.sin(T.h), co = Math.cos(T.h);
+      Object.assign(e, { x: T.x + s * 0.5, z: T.z + co * 0.5, h: T.h, ox: T.x, oz: T.z, y: T.g.position.y, conducteur: T.etat === 'route' ? this.tc : null });
+      l.push(e);
+    }
+    if (H.etat === 'quai' && H.ch.groupe.visible) {
+      const e = this.vC || (this.vC = { id: 'mC', genre: 'elevateur', vivant: 'C', demi: [0.6, 1.6] }), s = Math.sin(H.h), co = Math.cos(H.h);
+      Object.assign(e, { x: H.x + s * 0.3, z: H.z + co * 0.3, h: H.h, ox: H.x + s * 0.62, oz: H.z + co * 0.62, y: H.ch.groupe.position.y, conducteur: this.present ? this.cr : null });
+      l.push(e);
+    }
+    return l;
+  }
+  // on la prend : rend celui qui la conduisait (le geste de descendre : main.js), ou null
+  prendre(M) {
+    if (M.vivant) {
+      const T = M.vivant === 'T', o = T ? this.tc : this.cr;
+      if (T) { this.T.etat = 'pris'; this.T.g.visible = false; this.obsT.x = 1e6; }
+      else { const H = this.CH; H.etat = 'pris'; H.seg = null; H.porte.visible = false; H.ch.groupe.visible = false; this.obsC.x = 1e6; }
+      o.p.porte = null; o.attente = 0;
+      if (M.conducteur) { o.etatM = 'geste'; return o; }
+      this.aPied(o, false, true);
+      return null;
+    }
+    M.pris = true; this.voirMachine(M, false);
+    return null;
+  }
+  // une machine figée : ses triangles effacés (ceux d'avant gardés) ou remis, sa boîte retirée ou remise
+  voirMachine(M, oui) {
+    for (const mo of M.P.morceaux) {
+      const ix = mo.m.geometry.index, a = ix.array;
+      if (!oui) { if (!mo.sauve) mo.sauve = a.slice(mo.i0, mo.i0 + mo.n); a.fill(a[mo.i0], mo.i0, mo.i0 + mo.n); } else if (mo.sauve) a.set(mo.sauve, mo.i0);
+      ix.addUpdateRange(mo.i0, mo.n); ix.needsUpdate = true;
+    }
+    if (M.P.boite) { if (oui) this.c.col.remettre(M.P.boite); else this.c.col.retirer(M.P.boite); }
+  }
+  // celui qui la conduisait est descendu (main.js : fin du geste ; vole : en mode WTF, il s'enfuit) ; tout de suite : il
+  // n'était pas là (le tracteur rangé, le chariot la nuit), il attend déjà à sa place
+  aPied(o, vole, tout = false) {
+    const p = o.p, sc = this.c.scene;
+    if (p.m.groupe.parent !== sc) { p.m.groupe.removeFromParent(); sc.add(p.m.groupe); }
+    p.assis = false; p.poste = null; p.transition = null; p.appuis = null;
+    o.etatM = tout ? 'attend' : 'part'; o.fuite = vole ? 2.6 : 1.2; o.t = 4 + rv() * 2; o.tParle = tout ? 0 : 6;
+    const [x, z, h] = o === this.tc ? ATTENTE_T : ATTENTE_C;
+    if (tout) p.placer(x, z, h); else { const cam = this.c.camera.position, dx = p.pos.x - cam.x, dz = p.pos.z - cam.z, d = Math.hypot(dx, dz) || 1; o.fx = dx / d; o.fz = dz / d; }
+  }
+  // il s'éloigne, puis l'attend à sa place (debout, il regarde qui passe ; visible : aux heures de travail, de près)
+  attendre(o, dt, c, visible) {
+    if (o.etatM === 'geste' || !o.etatM) return;
+    const p = o.p, e = c.ego;
+    if (o.etatM === 'part') {
+      p.m.groupe.visible = true;
+      p.update(dt, o.fx, o.fz, 1, o.fuite > 2, LIBRE, c.t, o.fuite);
+      if ((o.t -= dt) <= 0 && !this.vu(p.pos.x, p.pos.z)) { const [x, z, h] = o === this.tc ? ATTENTE_T : ATTENTE_C; p.placer(x, z, h); o.etatM = 'attend'; }
+      return;
+    }
+    p.m.groupe.visible = visible;
+    if (!visible) return;
+    const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z);
+    p.regard = c.aPied && d < 4 ? w2.set(e.x, p.pos.y + 1.6, e.z) : null;
+    p.update(dt, 0, 0, 0, false, LIBRE, c.t);
+    c.pousser(p.pos, 0.34);
+    o.tParle -= dt;
+    if (c.aPied && d < 3.2 && o.tParle <= 0) { o.tParle = 40; const l = MACHINES_T.attente[o.nom]; p.saluer(); this.hud.bulle(p.etq, l[(o.attente = (o.attente || 0) + 1) % l.length], 3); }
+  }
+  // elle revient à sa place (main.js : rendreMachines, le lendemain matin) ; celui qui l'attendait se remet au volant
+  rendre(id) {
+    if (id === 'mT' || id === 'mC') {
+      const T = id === 'mT', o = T ? this.tc : this.cr;
+      if (T) { if (this.T.etat !== 'pris') return; this.T.etat = 'range'; this.T.tour = 150 + rv() * 150; this.poserTracteur(BAY_T.x, BAY_T.z, BAY_T.h, 0); }
+      else { const H = this.CH; if (H.etat !== 'pris') return; H.etat = 'quai'; H.seg = null; H.pause = 2; H.leve = 0.08; this.poserChariot(QX, QZ, 0, 0.08); }
+      o.etatM = null; o.p.regard = null;
+      asseoir(o.p, T ? { caisse: this.T.caisse, siege: this.T.siege, poste: this.T.poste, groupe: this.T.g } : this.CH.ch);
+      return;
+    }
+    const M = this.L.machines.find(m => m.id === id);
+    if (M && M.pris) { M.pris = false; this.voirMachine(M, true); }
+  }
+
   // les taches de contact ; vu(m, x, z) : main.js, ombrePerso
   taches(t, vu) {
     if (this.loinDe) return;
@@ -1746,4 +1961,6 @@ export class Cooperative {
   }
 }
 const BAY_T = { x: 112.6, z: -318, h: Math.PI / 2 }; // (la travée du tracteur, sous le hangar ; le nez vers la cour)
+// (où attendent le tractoriste et le cariste quand on leur a pris leur machine : machines ; [x, z, cap])
+const ATTENTE_T = [118.2, -315.6, -Math.PI / 2], ATTENTE_C = [161.6, -291.0, Math.PI * 0.75];
 const MECA = [[112.5, -337.5, Math.PI], [113.6, -337.5, Math.PI], [106.6, -341.2, -Math.PI / 2]]; // (devant le pont, à l'établi)

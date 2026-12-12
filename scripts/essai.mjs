@@ -6833,8 +6833,9 @@ if (scenario === 'boites') {
     for (const it of N) n[it.genre] = (n[it.genre] || 0) + 1;
     const sans = N.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => CL.col.boites.includes(b)));
     const portes = N.filter(it => it.ab && it.ab.plage.morceaux.length);
-    const k0 = L.findIndex(it => N.includes(it)), ordre = L.slice(k0).every(it => N.includes(it)) && L.every((it, k) => it.k === k);
-    log.push([`le registre : ${n.boite} boîtes aux lettres, ${n.poubelle} poubelles, ${n.corbeille} corbeilles (${N.length}) ; toutes avec leur décor et leur boîte posée ; ${portes.length} avec leur porte ou leur couvercle à part ; rangées après les ${k0} poteaux et panneaux (leurs numéros de sauvegarde n'ont pas bougé)`,
+    // (après elles, seulement les balises et panneaux de la coopérative, rang 2 : 12/12/2026)
+    const k0 = L.findIndex(it => N.includes(it)), ordre = L.slice(k0, k0 + N.length).every(it => N.includes(it)) && L.slice(k0 + N.length).every(it => it.rang === 2) && L.every((it, k) => it.k === k);
+    log.push([`le registre : ${n.boite} boîtes aux lettres, ${n.poubelle} poubelles, ${n.corbeille} corbeilles (${N.length}) ; toutes avec leur décor et leur boîte posée ; ${portes.length} avec leur porte ou leur couvercle à part ; rangées après les ${k0} poteaux et panneaux (leurs numéros de sauvegarde n'ont pas bougé), avant les ${L.length - k0 - N.length} de la coopérative`,
       n.boite === 10 && n.poubelle === 8 && n.corbeille === 7 && !sans.length && portes.length === 18 && ordre && k0 >= 150]);
     // rien près de là où l'on s'arrête pour livrer (la tournée, les douze prospects, le château) ni d'une porte de client
     const pts = [...Object.values(l.arrets), ...Object.values(l.portes || {}), ...Object.values(l.arretsChateau || {}), ...Object.values(l.restaurateurs || {}).map(r => r && r.arret).filter(Boolean)].filter(p => p && p.x !== undefined);
@@ -7046,8 +7047,12 @@ if (scenario === 'boites') {
     let roule = false;
     for (let k = 0; k < 60 * 120 && it.etat !== 'debout'; k++) { CL.step(1); if (E.sa === 3) roule = true; }
     log.push([`roulée jusqu'à sa place (${roule}), tout ramassé (${P.restes(it)}), remise dans le décor : son couvercle, sa boîte, ses triangles ; plus de maillage à elle`, P.remis(it) && M.stats.parEquipe >= 1]);
+    // (la camionnette ne repart que hors de la vue : la caméra, figée sur la photo d'avant, se détourne d'elle, et une image
+    // rendue met lod.js à jour ; sa place dépend du tirage au sort, qui a bougé avec les balises de la coopérative, 12/12/2026)
+    if (M.equipe) { const g = { x: it.x, z: it.z }, Q0 = M.equipe; CL.photo(g.x, 3, g.z, g.x + (g.x - Q0.vx), 1.5, g.z + (g.z - Q0.vz)); CL.renderer.render(CL.scene, CL.camera); }
     let parti = false; for (let k = 0; k < 60 * 120 && !parti; k++) { CL.step(1); parti = !M.equipe; }
-    log.push(['ils reprennent le cône et repartent', parti]);
+    const Q = M.equipe, pq = Q && [Q.A, Q.B].map(a => `${a.dedans ? 'dedans' : a.w.p.pos.x.toFixed(1) + ', ' + a.w.p.pos.z.toFixed(1)}`).join(' ; ');
+    log.push([`ils reprennent le cône et repartent${Q ? ` (phase ${Q.phase}, ${Q.it.genre} ${Q.it.k} en ${Q.it.x.toFixed(1)}, ${Q.it.z.toFixed(1)}, ${Q.it.etat}, file ${Q.file.map(x => x.genre + ' ' + x.k + ' ' + x.etat).join(', ')} ; agents ${pq} ; camionnette ${Q.vx.toFixed(1)}, ${Q.vz.toFixed(1)})` : ''}`, parti]);
     return log;
   });
   await ev(() => { const it = P.van.it; CL.photo(it.x - 3, 1.8, it.z - 3.5, it.x, 0.5, it.z); });
@@ -12842,6 +12847,423 @@ if (scenario === 'cooperative') {
     let tri = 0, som = 0, n = 0; CL.scene.traverse(x => { if (x.isMesh && /coopérative|adhérents/.test(x.name)) { n++; const g = x.geometry; som += g.attributes.position.count * (x.count || 1); tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (x.count || 1); } });
     o.push(`ses maillages : ${n}, ${(tri / 1000).toFixed(0)} k triangles, ${(som / 1000).toFixed(0)} k sommets (instances comprises)`);
     o.push('mémoire : ' + JSON.stringify(CL.memoire()));
+    return o;
+  });
+  console.log(mesures.join('\n'));
+}
+
+if (scenario === 'cuma') {
+  // Les bornes, les panneaux et les machines de la coopérative (Teddy, 12/12/2026 : « les bornes et les panneaux qui vont
+  // jusqu'à la CUMA sautent pas. Et il faut pouvoir utiliser les machines la bas, les voler quoi ») : le registre (les
+  // balises de la route, les panneaux de l'embranchement et du plateau, rangés après tous les autres) ; en van, une balise
+  // de la route renversée, en tracteur un panneau de l'embranchement ; l'équipe qui vient et les remet ; une balise couchée,
+  // la conduite assistée de la coopérative au domaine ; chaque machine (la machine à vendanger, l'enjambeur, le tracteur
+  // vigneron du hangar, le tracteur de la CUMA rangé, le chariot élévateur et son cariste) : l'étiquette, la prendre,
+  // rouler 30 m, en descendre, y remonter ; la sauvegarde (la page rechargée, « Continuer ») ; le lendemain matin, elles
+  // sont rentrées ; le mode WTF (« Voler ... », le tractoriste arrêté en route qui en tombe, le cariste qui en saute ; ils
+  // attendent leur machine) ; le coût sur place ; des captures `cuma-*`.
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' / '), false]]); for (const [msg, c] of r) ok(c, msg); };
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
+  const outils = () => {
+    window.TCU = {
+      // la conduite assistée vers c (comme les bancs tunnel et cooperative) ; rend aussi le chemin parcouru (od)
+      aller(c, max = 60 * 200) {
+        const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
+        let pts = R.itineraire(CL.tr.pos, c);
+        const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+        Object.defineProperty(M, 'route', { configurable: true, get: () => pts });
+        Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, chocs = 0, ou = '', arret = 0, od = 0, px = CL.tr.pos.x, pz = CL.tr.pos.z, maxArret = 0;
+        C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max; k++) {
+          CL.step(1); t++;
+          if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) {
+            chocs++;
+            if (!ou) {
+              // (les boîtes à moins de 3 m : de quoi trouver ce qu'on a touché)
+              const p = CL.tr.pos, pr = CL.col.boites.filter(b => Math.max(b.x0 - p.x, p.x - b.x1, 0) < 3 && Math.max(b.z0 - p.z, p.z - b.z1, 0) < 3).map(b => `[${b.x0.toFixed(1)}..${b.x1.toFixed(1)}, ${b.z0.toFixed(1)}..${b.z1.toFixed(1)}${b.o ? ' o' : ''}${b.fantome ? ' f' : ''}]`);
+              ou = ` (en ${p.x.toFixed(1)}, ${p.z.toFixed(1)}, cap ${(CL.tr.h * 180 / Math.PI).toFixed(0)}, ${CL.tr.v.toFixed(1)} m/s ; près : ${pr.join(' ')} ; autres : ${(CL.tr.autres || []).filter(a => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < 8).map(a => a.pos.x.toFixed(1) + ',' + a.pos.z.toFixed(1)).join(' ')})`;
+            }
+          }
+          const p = CL.tr.pos, d = Math.hypot(p.x - c.x, p.z - c.z);
+          od += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z;
+          if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+          maxArret = Math.max(maxArret, arret);
+          if (d < 7 && arret > 40) break;
+          if (k % 30 === 0 && arret > 600) pts = R.itineraire(CL.tr.pos, c);
+        }
+        C.id = null; CL.step(20);
+        delete M.route; delete M.cible;
+        if (avant.route) Object.defineProperty(M, 'route', avant.route);
+        if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+        const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+        return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), od, x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 8 && !chocs, arret: (maxArret / 60).toFixed(1) };
+      },
+      // monter dans le véhicule v (à pied, autour de lui)
+      monter(v) {
+        const J = CL.jeu;
+        if (J.auVolant && J.veh === v) return true;
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+        for (let k = 0; k < 40 && !(J.auVolant && J.veh === v); k++) { const a = k * 0.5, r = 2.6 + (v.m.dims.emprise[0][1] || 1); J.joueur.placer(v.p.pos.x + Math.cos(a) * r, v.p.pos.z + Math.sin(a) * r, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
+        return J.auVolant && J.veh === v;
+      },
+      descendre() { CL.agir(); CL.finirGeste(); CL.step(5); return !CL.jeu.auVolant; },
+      // à pied à côté de la machine g (ses quatre côtés tour à tour), jusqu'à ce qu'elle soit proposée
+      proposer(g) {
+        const W = g.demi[0], Lg = g.demi[1], co = Math.cos(g.h), si = Math.sin(g.h);
+        for (const [lx, lz] of [[W + 0.8, 0], [-W - 0.8, 0], [0, Lg + 0.8], [0, -Lg - 0.8], [W + 0.8, Lg * 0.5], [-W - 0.8, Lg * 0.5]]) {
+          const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si;
+          CL.jeu.joueur.placer(x, z, Math.atan2(g.x - x, g.z - z)); CL.step(4);
+          const vp = CL.voitureProche;
+          if (vp && vp.id === g.id) return vp;
+        }
+        return null;
+      },
+      // la machine id parmi celles qu'on peut prendre
+      dispo: id => CL.cooperative.machines().find(m => m.id === id),
+      // lancé de recul mètres en arrière dans le sens (dx, dz), décalé de (ox, oz), jusqu'à la vitesse v, sur it (comme le banc poteaux)
+      lancer(it, dx, dz, recul, v, ox = 0, oz = 0) {
+        const tr = CL.tr, ct = CL.ctrl, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+        CL.teleporter(it.x - dx * recul + ox, it.z - dz * recul + oz, Math.atan2(dx, dz)); CL.step(2);
+        let vAvant = 0, t0 = -1;
+        for (let k = 0; k < 60 * 12; k++) {
+          ct.ky = tr.v < v ? -1 : 0;
+          const avant = tr.v; CL.step(1);
+          if (t0 < 0 && it.etat !== 'debout') { t0 = k; vAvant = avant; }
+          if (t0 >= 0 && k > t0 + 14) break;
+        }
+        ct.ky = 0;
+        for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+        for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1);
+        return { vAvant, touche: t0 >= 0 };
+      },
+      // remis : debout, ses boîtes et ses triangles d'origine
+      remis: it => it.etat === 'debout' && !it.g && it.boites.every(b => CL.col.boites.includes(b)) && it.plage.morceaux.every(mo => !mo.orig || mo.orig.every((v, i) => mo.m.geometry.index.array[mo.i0 + i] === v)),
+      couche: it => it.etat === 'couche' && it.boites.every(b => !CL.col.boites.includes(b)) && it.plage.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return false; return true; }),
+      // le point de la route de la coopérative le plus proche de (x, z), et la direction de la route
+      route(x, z) {
+        const RC = CL.relief.ROUTE_C; let i0 = 0, d0 = 1e9;
+        for (let i = 0; i < RC.n; i++) { const d = Math.hypot(RC.x[i] - x, RC.z[i] - z); if (d < d0) { d0 = d; i0 = i; } }
+        const a = Math.max(0, i0 - 3), b = Math.min(RC.n - 1, i0 + 3);
+        return { i: i0, x: RC.x[i0], z: RC.z[i0], dx: RC.x[b] - RC.x[a], dz: RC.z[b] - RC.z[a], d: d0 };
+      },
+      // une machine prise : rouler (la conduite assistée vers c), en descendre, y remonter
+      essai(id, c) {
+        const J = CL.jeu, v = CL.machine(id), o = {};
+        if (!v || !(J.auVolant && J.veh === v)) return { pris: false };
+        const x0 = v.p.pos.x, z0 = v.p.pos.z, y0 = v.p.pos.y;
+        // (du fond du hangar ou du quai, tout droit d'abord, à la main : la conduite assistée ne voit pas les poteaux du hangar)
+        // puis tourné vers l'allée qui longe le hangar (x = 124,5), comme on le ferait : la conduite assistée ferait un
+        // demi-tour en trois temps entre les machines et les mâts)
+        const C = CL.ctrl; let sorti = 0, px = v.p.pos.x, pz = v.p.pos.z;
+        for (let k = 0; k < 60 * 8 && sorti < (id === 'mC' ? 0 : 6); k++) { C.ky = CL.tr.v < 2 ? -1 : 0; CL.step(1); sorti += Math.hypot(v.p.pos.x - px, v.p.pos.z - pz); px = v.p.pos.x; pz = v.p.pos.z; }
+        if (id !== 'mC') {
+          const ecart = () => { const a = Math.atan2(124.5 - v.p.pos.x, -296 - v.p.pos.z) - v.p.h; return Math.atan2(Math.sin(a), Math.cos(a)); };
+          let sens = ecart() < 0 ? 1 : -1, e0 = Math.abs(ecart());
+          for (let k = 0; k < 60 * 8 && Math.abs(ecart()) > 0.25; k++) {
+            C.ky = CL.tr.v < 1.6 ? -1 : 0; C.kx = sens; CL.step(1); sorti += Math.hypot(v.p.pos.x - px, v.p.pos.z - pz); px = v.p.pos.x; pz = v.p.pos.z;
+            if (k === 20 && Math.abs(ecart()) > e0) sens = -sens; // (le sens du clavier : vérifié)
+          }
+          C.kx = 0;
+        }
+        C.ky = 0;
+        o.a = TCU.aller(c);
+        o.a.od += sorti;
+        o.dep = Math.hypot(v.p.pos.x - x0, v.p.pos.z - z0);
+        o.sol = v.p.pos.y - CL.relief.sol(v.p.pos.x, v.p.pos.z, v.p.pos.y);
+        o.descendu = TCU.descendre();
+        o.libelle = '';
+        for (let k = 0; o.descendu && !o.libelle && k < 40; k++) { CL.step(1); const q = CL.etqMonter; if (q.vu) o.libelle = q.txt; }
+        o.remonte = TCU.monter(v);
+        o.pris = true; o.y0 = y0;
+        return o;
+      },
+    };
+  };
+  await ev(outils);
+  // 1. le registre
+  await etape('registre', () => {
+    CL.jouer(); CL.step(120);
+    const log = [], M = CL.mobilier, L = M.liste, C = L.filter(it => it.rang === 2), n = {};
+    for (const it of C) n[it.genre] = (n[it.genre] || 0) + 1;
+    const RC = CL.relief.ROUTE_C, P = CL.relief.COOP;
+    const surRoute = it => { for (let i = 0; i < RC.n; i += 2) if (Math.hypot(RC.x[i] - it.x, RC.z[i] - it.z) < 9) return true; return false; };
+    const route = C.filter(it => it.genre === 'balise' && surRoute(it)).length, plateau = C.filter(it => it.genre === 'panneau' && it.x > P.x0 && it.x < P.x1 && it.z > P.z0 && it.z < P.z1).length;
+    const apres = C.every(it => it.k >= L.length - C.length), complet = C.every(it => it.plage.morceaux.length && it.boites.length);
+    log.push([`le registre : ${L.length} en tout, dont ${C.length} à la coopérative (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')} ; ${route} balises le long de sa route, ${plateau} panneaux sur le plateau), rangés après tous les autres (numéros ${C.length ? C[0].k : '?'} à ${C.length ? C[C.length - 1].k : '?'}), chacun ses triangles et sa boîte`,
+      C.length >= 20 && route >= 15 && plateau >= 2 && (n.panneau || 0) >= 4 && apres && complet]);
+    return log;
+  });
+  // 2. en van, une balise de la route ; en tracteur, un panneau de l'embranchement
+  await etape('renverser', () => {
+    const log = [], J = CL.jeu, M = CL.mobilier, C = M.liste.filter(it => it.rang === 2);
+    J.minutes = 10 * 60; CL.step(2);
+    const vVan = CL.vehicule('van'), vTr = CL.vehicule('tracteur');
+    if (!TCU.monter(vVan)) { log.push(['au volant du van', false]); return log; }
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+    // une balise au milieu de la route
+    const bal = C.filter(it => it.genre === 'balise').map(it => [it, TCU.route(it.x, it.z)]).filter(([, r]) => r.i > 60 && r.i < CL.relief.ROUTE_C.n - 60);
+    const [b1, r1] = bal[Math.floor(bal.length / 2)];
+    const l1 = Math.hypot(r1.x - b1.x, r1.z - b1.z) || 1;
+    const a = TCU.lancer(b1, r1.dx, r1.dz, 14, 9, (r1.x - b1.x) / l1 * 0.7, (r1.z - b1.z) / l1 * 0.7);
+    log.push([`en van à ${a.vAvant.toFixed(1)} m/s, une balise de la route de la coopérative (${b1.x.toFixed(1)}, ${b1.z.toFixed(1)}) : renversée, couchée, sa boîte retirée, ses triangles cachés (${b1.etat})`, a.touche && TCU.couche(b1)]);
+    window.TCU.b1 = b1;
+    // en tracteur, un panneau de l'embranchement (venant de la route de la coopérative)
+    if (!TCU.monter(vTr)) { log.push(['au volant du tracteur', false]); return log; }
+    const RC = CL.relief.ROUTE_C, pans = C.filter(it => it.genre === 'panneau' && Math.hypot(it.x - RC.x[0], it.z - RC.z[0]) < 25);
+    const p1 = pans[0];
+    if (!p1) { log.push(['un panneau à l\'embranchement', false]); return log; }
+    const s = 14, dx = p1.x - RC.x[s], dz = p1.z - RC.z[s];
+    const b = TCU.lancer(p1, dx, dz, Math.min(12, Math.hypot(dx, dz)), 5);
+    log.push([`en tracteur à ${b.vAvant.toFixed(1)} m/s, le panneau de direction de l'embranchement (${pans.length} panneaux là) : renversé, couché (${p1.etat})`, b.touche && TCU.couche(p1)]);
+    window.TCU.p1 = p1;
+    return log;
+  });
+  await ev(() => { const b = TCU.b1; if (!b || !b.g) return; const g = b.g.position; CL.photo(g.x + 4, g.y + 2.2, g.z + 5, g.x, g.y + 0.2, g.z); CL.step(2); });
+  await capture('cuma-balise-couchee');
+  await ev(() => { const b = TCU.p1; if (!b || !b.g) return; const g = b.g.position; CL.photo(g.x + 5, g.y + 2.6, g.z + 6, g.x, g.y + 0.3, g.z); CL.step(2); });
+  await capture('cuma-panneau-couche');
+  // 3. l'équipe vient pour la balise qu'on regarde, puis la remet ; le panneau, loin, remis sans équipe
+  await etape('equipe', () => {
+    const log = [], J = CL.jeu, M = CL.mobilier, it = TCU.b1;
+    if (!it) return [['la balise renversée', false]];
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const vTr = CL.vehicule('tracteur'), vVan = CL.vehicule('van');
+    // (les véhicules rangés à leur place : l'équipe ne vient pas sous un véhicule du joueur)
+    for (const v of [vTr, vVan]) { const l = J.lieux[v.genre]; v.p.placer(l.x, l.z, l.h); }
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2);
+    const r = TCU.route(it.x, it.z), l = Math.hypot(r.dx, r.dz);
+    J.joueur.placer(it.x - r.dx / l * 13, it.z - r.dz / l * 13, Math.atan2(r.dx, r.dz)); CL.step(3);
+    const y = CL.relief.sol(it.x, it.z);
+    CL.photo(it.x - r.dx / l * 15, y + 3, it.z - r.dz / l * 15, it.x, y + 0.5, it.z);
+    CL.renderer.render(CL.scene, CL.camera);
+    M.forcer(it);
+    let E = null, essais = 0;
+    for (let k = 0; k < 900 && !E; k++) { CL.step(1); if (M.equipe) E = M.equipe; essais = Math.max(essais, M.essais || 0); }
+    if (E) {
+      const v = E.cv, vu = CL.lod.vu(v.x, CL.relief.sol(v.x, v.z) + 1.2, v.z, 2.8);
+      log.push([`une équipe vient pour la balise : la camionnette garée à ${Math.hypot(v.x - it.x, v.z - it.z).toFixed(1)} m, hors de la vue (${vu ? 'vue !' : 'pas vue'}), à ${M.route(v.x, v.z).toFixed(1)} m de la route`, !vu]);
+      window.TCU.E = E;
+    } else log.push([`une équipe vient pour la balise qu'on regarde (${essais} essais pour garer la camionnette)`, false]);
+    return log;
+  });
+  await ev(() => { const E = TCU.E; if (!E) return; for (let k = 0; k < 60 * 40 && E.phase < 4; k++) CL.step(1); const a = E.A.w.p.pos; CL.photo(a.x - 6, a.y + 3, a.z - 6, a.x, a.y + 1, a.z); CL.step(2); });
+  await capture('cuma-equipe');
+  await etape('remise', () => {
+    const log = [], J = CL.jeu, M = CL.mobilier, it = TCU.b1, p1 = TCU.p1;
+    let k = 0; for (; k < 60 * 400 && (it.etat !== 'debout' || M.equipe); k++) CL.step(1);
+    log.push([`la balise relevée par l'équipe et remise dans le décor (sa boîte, ses triangles) en ${(k / 60).toFixed(0)} s ; l'équipe repartie`, TCU.remis(it) && !M.equipe]);
+    // le panneau de l'embranchement, loin et pas regardé : remis sans équipe
+    J.joueur.placer(124, -293.5, Math.PI); CL.photo(); CL.step(10);
+    if (p1.etat !== 'debout') { M.forcer(p1); for (let k2 = 0; k2 < 600 && p1.etat !== 'debout'; k2++) CL.step(1); }
+    log.push([`le panneau de l'embranchement remis (loin, sans qu'on le regarde ; ${p1.etat})`, TCU.remis(p1)]);
+    return log;
+  });
+  await ev(() => { const b = TCU.b1, y = CL.relief.sol(b.x, b.z); CL.photo(b.x + 4, y + 2.2, b.z + 5, b.x, y + 0.6, b.z); CL.step(2); });
+  await capture('cuma-balise-remise');
+  // 4. une balise couchée sur la route ; en van, la conduite assistée de la coopérative au domaine
+  await etape('conduite', () => {
+    const log = [], J = CL.jeu, M = CL.mobilier, C = M.liste.filter(it => it.rang === 2 && it.genre === 'balise');
+    const vVan = CL.vehicule('van');
+    vVan.p.placer(150, -293.5, -Math.PI / 2); CL.step(2);
+    if (!TCU.monter(vVan)) return [['au volant du van', false]];
+    // une balise du côté qu'on descend, couchée là
+    const cand = C.map(it => [it, TCU.route(it.x, it.z)]).filter(([, r]) => r.i > 40 && r.i < CL.relief.ROUTE_C.n - 80);
+    const [b2, r2] = cand[Math.floor(cand.length / 3)];
+    const l2 = Math.hypot(r2.x - b2.x, r2.z - b2.z) || 1, pos = { x: CL.tr.pos.x, z: CL.tr.pos.z, h: CL.tr.h };
+    const a = TCU.lancer(b2, r2.dx, r2.dz, 14, 8, (r2.x - b2.x) / l2 * 0.7, (r2.z - b2.z) / l2 * 0.7);
+    log.push([`une balise couchée sur la route (${b2.etat})`, a.touche && b2.etat === 'couche']);
+    M.forcer(b2); b2.du = J.minutes + 600; // (l'équipe ne vient pas tout de suite)
+    CL.teleporter(150, -293.5, -Math.PI / 2); CL.step(10);
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+    const n0 = M.stats.renverses, cible = J.lieux.van;
+    const r = TCU.aller(cible, 60 * 240);
+    log.push([`en van, de la cour de la coopérative au domaine en conduite assistée : ${r.t} s, arrêté à ${r.d} m (en ${r.x}, ${r.z}), le plus long arrêt ${r.arret} s ; aucun choc (${r.chocs}) ; rien de renversé en route (${M.stats.renverses - n0})`, r.ok && M.stats.renverses === n0]);
+    window.TCU.b2 = b2;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    return log;
+  });
+  // 5. les machines : l'étiquette, la prendre, rouler 30 m, en descendre, y remonter
+  const machines = [
+    ['m0', 'vendangeuse', 'Prendre la machine à vendanger', { x: 116, z: -286.5 }, [145, -298.6]],
+    ['m1', 'enjambeurC', 'Prendre l\'enjambeur', { x: 116, z: -286.5 }, [152.5, -298.6]],
+    ['m2', 'etroit', 'Prendre le tracteur', { x: 116, z: -286.5 }, [147, -288.6]],
+    ['mT', 'etroit', 'Prendre le tracteur', { x: 116, z: -286.5 }, [153.5, -288.6]],
+    ['mC', 'elevateur', 'Emprunter le chariot élévateur', { x: 124, z: -293.5 }, null],
+  ];
+  const poses = {};
+  for (const [id, genre, lib, cible, place] of machines) {
+    await etape('machine ' + id, (id, genre, lib, cible) => {
+      const log = [], J = CL.jeu, Co = CL.cooperative;
+      try {
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+        J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2);
+        J.joueur.placer(124, -300, Math.PI); CL.step(30);
+        if (id === 'mC') { Co.rentrer(); Co.CH.pause = 1e9; CL.step(5); }
+        if (id === 'mT' && Co.T.etat !== 'range') { Co.T.etat = 'range'; Co.T.tour = 1e9; CL.step(2); }
+        if (id === 'mT') Co.T.tour = 1e9;
+        const g = TCU.dispo(id);
+        if (!g) return [[`la machine ${id} à prendre`, false]];
+        const vp = TCU.proposer(g), l = vp ? CL.libellePrendre(vp) : '';
+        log.push([`${id} : « ${l} »`, l === lib]);
+        if (!vp) return log;
+        const cond = vp.conducteur ? vp.conducteur.p : null;
+        CL.agir(); CL.finirGeste(1200); CL.step(5);
+        const v = CL.machine(id);
+        let decor = true;
+        if (g.P) decor = g.pris && !CL.col.boites.includes(g.P.boite) && g.P.morceaux.every(mo => { const a = mo.m.geometry.index.array; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) return false; return true; });
+        const vivant = id === 'mT' ? Co.T.etat === 'pris' && !Co.T.g.visible : id === 'mC' ? Co.CH.etat === 'pris' && !Co.CH.ch.groupe.visible : true;
+        log.push([`${id} prise : au volant (${J.auVolant && J.veh === v}), ${g.P ? 'effacée du décor, sa boîte retirée' : 'celle de la coopérative cachée'} (${decor && vivant})${cond ? ` ; le cariste descendu, à ${Math.hypot(cond.pos.x - v.p.pos.x, cond.pos.z - v.p.pos.z).toFixed(1)} m` : ''}`,
+          !!v && J.auVolant && J.veh === v && v.genre === genre && decor && vivant && (!cond || !cond.assis)]);
+        const e = TCU.essai(id, cible);
+        log.push([`${id} : en conduite assistée jusqu'à (${cible.x}, ${cible.z}) : ${e.a ? e.a.od.toFixed(0) : '?'} m parcourus (${e.a ? e.a.t : '?'} s, arrêté à ${e.a ? e.a.d : '?'} m), aucun choc (${e.a ? e.a.chocs : '?'}) ; les roues sur le sol (${e.sol !== undefined ? (e.sol * 100).toFixed(1) : '?'} cm) ; descendu (« ${e.libelle} »), remonté`,
+          e.pris && e.a.od >= 30 && e.a.ok && Math.abs(e.sol) < 0.15 && e.descendu && /Monter dans/.test(e.libelle) && e.remonte]);
+        window.TCU.dernier = { id, x: v.p.pos.x, z: v.p.pos.z, h: v.p.h };
+      } catch (er) { log.push([`${id} : interrompu : ${er.message} ${String(er.stack || '').split('\n').slice(1, 3).join(' / ')}`, false]); }
+      return log;
+    }, id, genre, lib, cible);
+    // la caméra du jeu en roulant ; puis rangée à l'écart des chemins de la cour (les suivantes passent) ; au volant, de
+    // côté (l'échelle du personnage)
+    await ev(() => { CL.photo(); const C = CL.ctrl; C.ky = -1; for (let k = 0; k < 90; k++) CL.step(1); C.ky = 0; C.kx = 0; });
+    await capture(`cuma-${id}-jeu`);
+    await ev(P => {
+      const C = CL.ctrl; for (let k = 0; k < 200 && Math.abs(CL.tr.v) > 0.1; k++) { C.ky = CL.tr.v > 0 ? 1 : -1; CL.step(1); } C.ky = 0; CL.step(5);
+      if (P) { CL.tr.placer(P[0], P[1], Math.PI / 2); CL.step(5); }
+      const v = CL.jeu.veh, p = v.p.pos, h = v.p.h, s = Math.sin(h), c = Math.cos(h), H = v.genre === 'vendangeuse' ? 4.4 : v.genre === 'enjambeurC' ? 3.8 : 1.6;
+      CL.photo(p.x - c * 4.8 + s * 1.2, p.y + H + 0.5, p.z + s * 4.8 + c * 1.2, p.x, p.y + H - 0.1, p.z);
+      CL.step(2);
+    }, place);
+    await capture(`cuma-${id}-volant`);
+  }
+  // le chariot élévateur : les roues arrière tournent, il braque court
+  await etape('chariot', () => {
+    const log = [], J = CL.jeu, v = CL.machine('mC');
+    if (!v || J.veh !== v || !J.auVolant) return [['au volant du chariot élévateur', false]];
+    const C = CL.ctrl, h0 = v.p.h; let braq = 0;
+    C.ky = -1; C.kx = 1;
+    for (let k = 0; k < 120; k++) { CL.step(1); braq = Math.max(braq, Math.abs(v.m.arriere.pivots[0].rotation.y)); }
+    C.ky = 0; C.kx = 0; for (let k = 0; k < 200 && Math.abs(CL.tr.v) > 0.1; k++) { C.ky = CL.tr.v > 0 ? 1 : -1; CL.step(1); } C.ky = 0; CL.step(5);
+    const dh = Math.abs(Math.atan2(Math.sin(v.p.h - h0), Math.cos(v.p.h - h0)));
+    log.push([`le chariot élévateur braque par ses roues arrière (${(braq * 180 / Math.PI).toFixed(0)} degrés) ; en 2 s il a tourné de ${(dh * 180 / Math.PI).toFixed(0)} degrés`, braq > 0.4 && dh > 0.6]);
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    return log;
+  });
+  // le cariste et le tractoriste, sans leur machine : ils l'attendent (debout, à leur place, sans gêner)
+  await etape('attente', () => {
+    const log = [], J = CL.jeu, Co = CL.cooperative;
+    J.joueur.placer(140, -270, 0); CL.photo(124, 40, -340, 124, 20, -300); CL.step(60 * 8); CL.photo(); CL.step(2);
+    const cr = Co.cr, tc = Co.tc;
+    log.push([`le cariste attend son chariot (${cr.etatM}, en ${cr.p.pos.x.toFixed(1)}, ${cr.p.pos.z.toFixed(1)}, debout) ; le tractoriste aussi (${tc.etatM})`, cr.etatM === 'attend' && !cr.p.assis && tc.etatM === 'attend' && !tc.p.assis]);
+    // il le dit quand on passe
+    J.joueur.placer(cr.p.pos.x + 2, cr.p.pos.z + 1.5, 0); CL.step(30);
+    const dit = cr.p.etq.el.textContent || '';
+    log.push([`le cariste le dit quand on passe (« ${dit} »)`, cr.p.m.groupe.visible && cr.p.etq.vu && dit.length > 5]);
+    return log;
+  });
+  await ev(() => { const p = CL.cooperative.cr.p.pos; CL.photo(p.x - 3.5, p.y + 1.9, p.z - 3, p.x, p.y + 1.2, p.z); CL.step(2); });
+  await capture('cuma-cariste-attend');
+  // 6. la sauvegarde : la page rechargée, « Continuer » : les machines où on les a laissées
+  const avant = await ev(() => {
+    const J = CL.jeu, o = { ok: false, m: {} };
+    if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+    J.joueur.placer(124, -300, 0); CL.step(10);
+    for (const id of ['m0', 'm1', 'm2', 'mT', 'mC']) { const v = CL.machine(id); if (v) o.m[id] = [v.p.pos.x, v.p.pos.z, v.p.h, v.genre]; }
+    const sv = CL.sauver(), Mo = sv && sv.monde;
+    o.pr = Mo && Mo.pr ? Mo.pr.filter(e => typeof e[6] === 'string' && e[6][0] === 'm').length : 0;
+    o.mo = Mo && Mo.mo ? Mo.mo.length : 0;
+    o.b2 = TCU.b2 ? TCU.b2.k : -1;
+    o.ok = true;
+    return o;
+  });
+  ok(avant.pr === 5, `la sauvegarde note les cinq machines prises (${avant.pr}) et la balise couchée (${avant.mo} poteau couché)`);
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  await ev(outils);
+  await etape('reprise', A => {
+    const log = [], J = CL.jeu, Co = CL.cooperative, LC = J.lieux.cooperative, M = CL.mobilier;
+    document.querySelector('#jouer').click(); CL.step(60);
+    for (const [id, [x, z, h, genre]] of Object.entries(A.m)) {
+      const v = CL.machine(id), n = J.vehicules.filter(w => w.machine === id).length;
+      const ici = v && Math.hypot(v.p.pos.x - x, v.p.pos.z - z) < 0.05 && Math.abs(v.p.h - h) < 0.01 && v.genre === genre;
+      const D = LC.machines.find(m => m.id === id);
+      const parti = D ? D.pris && !CL.col.boites.includes(D.P.boite) : id === 'mT' ? Co.T.etat === 'pris' : Co.CH.etat === 'pris';
+      log.push([`reprise : ${id} (${genre}) là où on l'a laissée, une seule (${n}), ${D ? 'toujours effacée du décor' : 'pas en double à la coopérative'}`, ici && n === 1 && parti]);
+    }
+    const b2 = M.liste[A.b2];
+    log.push([`la balise couchée notée : couchée à la reprise (${b2 ? b2.etat : '?'})`, !!b2 && b2.etat === 'couche']);
+    return log;
+  }, avant);
+  // 7. le lendemain matin, elles sont rentrées
+  await etape('lendemain', () => {
+    const log = [], J = CL.jeu, Co = CL.cooperative, LC = J.lieux.cooperative;
+    if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+    CL.step(60); CL.dormir(); CL.step(60);
+    const restent = J.vehicules.filter(v => v.machine).map(v => v.machine);
+    const decor = LC.machines.every(M => !M.pris && CL.col.boites.includes(M.P.boite) && M.P.morceaux.every(mo => !mo.sauve || mo.sauve.every((x, i) => mo.m.geometry.index.array[mo.i0 + i] === x)));
+    log.push([`le lendemain matin (${Math.floor(J.minutes / 60)} h), les machines laissées sont rentrées à leur place : plus à nous (${restent.join(', ') || 'aucune'}), les trois du hangar remises dans le décor (${decor}), le tracteur et le chariot de la coopérative (${Co.T.etat}, ${Co.CH.etat}), leurs conducteurs au volant (${Co.tc.p.assis}, ${Co.cr.p.assis})`,
+      !restent.length && decor && Co.T.etat === 'range' && Co.CH.etat === 'quai' && Co.tc.p.assis && Co.cr.p.assis && Co.tc.etatM === null && Co.cr.etatM === null]);
+    return log;
+  });
+  // 7 bis. le tractoriste arrêté en route nous prête son tracteur (il en descend, s'écarte, attend) ; une nuit, il le retrouve
+  await etape('emprunter', () => {
+    const log = [], J = CL.jeu, Co = CL.cooperative, T = Co.T;
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2);
+    J.joueur.placer(124, -300, Math.PI); CL.step(30);
+    T.etat = 'route'; T.seg = 0; T.u = 0; T.i = {}; T.pause = 1e9; CL.step(20);
+    const g = TCU.dispo('mT'), vp = g ? TCU.proposer(g) : null, l = vp ? CL.libellePrendre(vp) : '';
+    log.push([`le tracteur de la CUMA arrêté, son tractoriste au volant : « ${l} »`, l === 'Emprunter le tracteur' && !!vp && !!vp.conducteur]);
+    if (!vp) return log;
+    const o = vp.conducteur, p = o.p;
+    CL.agir(); let tombe = false;
+    for (let k = 0; k < 900 && !J.auVolant; k++) { CL.step(1); if (p.m.groupe.rotation.x < -0.8) tombe = true; }
+    CL.finirGeste(); CL.step(5);
+    const v = CL.machine('mT');
+    log.push([`il descend (sans tomber : ${!tombe}), nous le laisse, on monte (au volant : ${J.auVolant && J.veh === v}) ; lui à pied (${o.etatM}), à ${Math.hypot(p.pos.x - v.p.pos.x, p.pos.z - v.p.pos.z).toFixed(1)} m`, !!v && J.auVolant && J.veh === v && !tombe && !p.assis && (o.etatM === 'part' || o.etatM === 'attend')]);
+    CL.tr.placer(145, -298.6, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+    CL.dormir(); CL.step(60);
+    log.push([`une nuit : le tracteur rentré, le tractoriste au volant (${T.etat}, ${o.p.assis}, ${J.vehicules.some(w => w.machine === 'mT') ? 'encore à nous' : 'plus à nous'})`, T.etat === 'range' && o.p.assis && !J.vehicules.some(w => w.machine === 'mT')]);
+    return log;
+  });
+  // 8. le mode WTF : voler le tracteur de la CUMA arrêté en route (le tractoriste en tombe), le tracteur du hangar, le
+  // chariot élévateur (le cariste en saute)
+  for (const [id, lib, place] of [['mT', 'Voler le tracteur', [145, -298.6]], ['m2', 'Voler le tracteur', [152.5, -298.6]], ['mC', 'Voler le chariot élévateur', null]]) {
+    await etape('wtf ' + id, (id, lib, place) => {
+      const log = [], J = CL.jeu, Co = CL.cooperative;
+      try {
+        // (celle d'avant rangée à l'écart : à côté d'elle, « Monter » passerait avant « Voler »)
+        if (J.auVolant) { if (place) { CL.tr.placer(place[0], place[1], Math.PI / 2); CL.step(5); } CL.agir(); CL.finirGeste(); CL.step(5); }
+        J.wtf = true;
+        J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2);
+        J.joueur.placer(124, -300, Math.PI); CL.step(30);
+        if (id === 'mT') { const T = Co.T; T.etat = 'route'; T.seg = 0; T.u = 0; T.i = {}; T.pause = 1e9; CL.step(20); }
+        if (id === 'mC') { Co.rentrer(); Co.CH.pause = 1e9; CL.step(5); }
+        const g = TCU.dispo(id);
+        if (!g) return [[`${id} à voler`, false]];
+        const vp = TCU.proposer(g), l = vp ? CL.libellePrendre(vp) : '';
+        log.push([`mode WTF, ${id} : « ${l} »${vp && vp.conducteur ? ' (quelqu\'un au volant)' : ''}`, l === lib && (id === 'm2' || !!(vp && vp.conducteur))]);
+        if (!vp) return log;
+        const o = vp.conducteur, p = o ? o.p : null;
+        CL.agir();
+        let tombe = false;
+        for (let k = 0; k < 900 && !J.auVolant; k++) { CL.step(1); if (p && p.m.groupe.parent === CL.scene) tombe = true; }
+        CL.finirGeste(); CL.step(5);
+        const v = CL.machine(id);
+        log.push([`${id} volée : au volant (${J.auVolant && J.veh === v})${p ? `, ${o.nom} tombé puis relevé (${o.etatM}), à ${Math.hypot(p.pos.x - v.p.pos.x, p.pos.z - v.p.pos.z).toFixed(1)} m, debout` : ''}`, !!v && J.auVolant && J.veh === v && (!p || (tombe && !p.assis && (o.etatM === 'part' || o.etatM === 'attend')))]);
+        if (p) { for (let k = 0; k < 60 * 3; k++) CL.step(1); log.push([`${o.nom} s'enfuit (${Math.hypot(p.pos.x - v.p.pos.x, p.pos.z - v.p.pos.z).toFixed(1)} m de sa machine au bout de 3 s)`, Math.hypot(p.pos.x - v.p.pos.x, p.pos.z - v.p.pos.z) > 4]); }
+      } catch (er) { log.push([`${id} : interrompu : ${er.message} ${String(er.stack || '').split('\n').slice(1, 3).join(' / ')}`, false]); }
+      return log;
+    }, id, lib, place);
+  }
+  await ev(() => { const v = CL.jeu.veh, p = v.p.pos, o = CL.cooperative.cr.p.pos; CL.photo(p.x - 6, p.y + 3, p.z - 6, (p.x + o.x) / 2, p.y + 1, (p.z + o.z) / 2); CL.step(2); });
+  await capture('cuma-wtf');
+  // 9. ce que ça coûte sur place : dans la cour, au volant de la machine à vendanger ; au hangar
+  const mesures = await ev(() => {
+    const J = CL.jeu, o = [];
+    J.wtf = false; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+    CL.photo();
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(2);
+    for (const [x, z, h, nom] of [[124, -300, -Math.PI / 2, 'devant le hangar, à pied'], [124, -293.5, Math.PI, 'dans la cour, à pied']]) { J.joueur.placer(x, z, h); CL.teleporter(x, z, h); CL.step(60 * 2); o.push(nom + ' : ' + CL.bench(120)); }
+    const v = CL.machine('m2');
+    if (v && TCU.monter(v)) { CL.teleporter(124, -293.5, Math.PI); CL.step(60 * 2); o.push('au volant du tracteur du hangar, dans la cour : ' + CL.bench(120)); }
     return o;
   });
   console.log(mesures.join('\n'));

@@ -86,6 +86,19 @@ export const TEMPERAMENTS = {
   car: { vmax: 15, vmaxVigne: 1.8, vmaxAr: 3, vmaxArVigne: 1.2, acc: 1.5, accAr: 1.2, frein: 5.2, alat: 3.6, braqMax: 0.62, volant: 10,
     rapports: [0, 3.5, 7.5, 11.5, 99], resVigne: 2.6, ressorts: 0.9,
     mu: 0.95, muGlisse: 0.85, avant: 0.36, hauteur: 0.18, giration: 0.5, pneu: 7, arriere: 1.12, esp: 1, freinAr: 0.9, frMain: 0.5 },
+  // les machines de la coopérative (12/12/2026 ; main.js : Machine, leur famille donne la caméra et le son) : le tracteur
+  // vigneron étroit (plus léger et plus court que le gros tracteur du domaine, chez lui dans les rangs) ; la machine à
+  // vendanger (lourde, haute, lente sur la route, braque court) ; le chariot élévateur (roues arrière directrices : il
+  // tourne dans un mouchoir, lent ; ses bandages pleins, perdus dans les vignes)
+  etroit: { vmax: 11, vmaxVigne: 4.5, vmaxAr: 3.5, vmaxArVigne: 2.4, acc: 3.6, accAr: 2.0, frein: 6, alat: 5.5, braqMax: 0.62, volant: 6,
+    rapports: [0, 3, 6.5, 99], resVigne: 0.8, ressorts: 0.9,
+    mu: 1, muGlisse: 0.85, avant: 0.42, hauteur: 0.32, giration: 0.6, pneu: 8.5, arriere: 1.1, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
+  vendangeuse: { vmax: 6.5, vmaxVigne: 3, vmaxAr: 2.2, vmaxArVigne: 1.5, acc: 1.8, accAr: 1.3, frein: 4.5, alat: 3.4, braqMax: 0.55, volant: 4.5,
+    rapports: [0, 2.2, 4.5, 99], resVigne: 0.5, ressorts: 0.8,
+    mu: 1, muGlisse: 0.85, avant: 0.5, hauteur: 0.55, giration: 0.7, pneu: 6.5, arriere: 1.05, esp: 0.6, freinAr: 0.9, frMain: 0.5 },
+  elevateur: { vmax: 4.6, vmaxVigne: 1.4, vmaxAr: 3.5, vmaxArVigne: 1.1, acc: 2.2, accAr: 2.0, frein: 6, alat: 3.2, braqMax: 0.85, volant: 7,
+    rapports: [0, 99], resVigne: 2.5, ressorts: 0.4,
+    mu: 1, muGlisse: 0.8, avant: 0.55, hauteur: 0.35, giration: 0.55, pneu: 9, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 0.5 },
   // un vélo (velos.js : VeloJoueur, sa propre physique) : ce que lisent la conduite assistée et la caméra
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
     rapports: [0, 99], resVigne: 1, ressorts: 0 },

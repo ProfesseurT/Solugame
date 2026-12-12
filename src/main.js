@@ -44,7 +44,8 @@ import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
 import { Tonnellerie } from './tonnellerie.js';
-import { Cooperative } from './cooperative.js';
+import { Cooperative, machineConduite } from './cooperative.js';
+import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
 import { Village } from './village.js';
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
@@ -542,6 +543,22 @@ TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr
 // pilote.js, conduire). Lancée vite, un pas d'image peut dépasser l'épaisseur d'un mur (à 56 m/s et 20 images/s, 2,8 m) :
 // elle avance alors en plusieurs pas, jamais plus de 0,7 m chacun (le choc le plus fort de l'image est gardé : vehicules.js,
 // update ; en mode sport, 246 km/h, jusqu'à huit pas).
+/* Les machines de la coopérative et de la CUMA (Teddy, 12/12/2026 : « il faut pouvoir utiliser les machines la bas, les
+   voler quoi » ; cooperative.js : machines, machineConduite). Leur genre à elles (etroit, vendangeuse, enjambeurC,
+   elevateur : ni une mission, ni la place d'un véhicule du domaine ne les confond avec le tracteur ou l'enjambeur du
+   domaine) ; leur physique, celle de leur famille (MACHINE_FAMILLE : la caméra, le son, le mode sport), réglée par leur
+   tempérament (vehicules.js : TEMPERAMENTS) ; le chariot élévateur tourne par ses roues arrière (son origine à l'essieu
+   avant : arriere, tourné à l'envers). */
+const MACHINE_FAMILLE = { etroit: 'tracteur', vendangeuse: 'enjambeur', enjambeurC: 'enjambeur', elevateur: 'tracteur' };
+const MACHINE_G = new Set(Object.keys(MACHINE_FAMILLE));
+class Machine extends Tracteur {
+  constructor(modele, genre) { super(modele, MACHINE_FAMILLE[genre]); this.T = TEMPERAMENTS[genre] || this.T; }
+  sync(dt, t) {
+    super.sync(dt, t);
+    const A = this.m.arriere;
+    if (A) for (let k = 0; k < 2; k++) { A.pivots[k].rotation.y = -this.braq; A.roues[k].rotation.x = this.rotR; }
+  }
+}
 class Sportive extends Tracteur {
   constructor(modele, genre) { super(modele, genre); this.T = TEMPERAMENTS.sport; this.croisiere = 16; this.sport = true; }
   nPas(dt) { const n = Math.min(5, Math.ceil(Math.abs(this.v) * dt / 0.7)); return this.ms > 0 ? Math.max(n, super.nPas(dt)) : n; }
@@ -1621,13 +1638,20 @@ function voitureProche() {
     const d = auBord(g, x, z) + 2.2;
     if (d < dmin) { dmin = d; best = g; g.src = S; }
   }
+  // les machines de la coopérative (pas dans SOURCES_GAREES : ni les chocs, ni la conversion d'une figée ne les voient)
+  for (const g of cooperative.machines()) {
+    if (Math.abs(g.x - x) > 9 || Math.abs(g.z - z) > 9) continue;
+    const d = auBord(g, x, z) + 2.2;
+    if (d < dmin) { dmin = d; best = g; }
+  }
   return best;
 }
 // l'étiquette (etiquettes) : une voiture qu'on nous prête ; une voiture ou un camion garés, qu'on prend ; en mode WTF, on vole
 const garee = c => !!c.src;
-const libellePrendre = c => jeu.wtf ? (c.genre === 'camion' ? 'Voler le camion' : 'Voler la voiture') : !garee(c) ? 'Emprunter la voiture' : c.genre === 'camion' ? 'Prendre le camion' : 'Prendre la voiture';
+const libellePrendre = c => MACHINE_G.has(c.genre) ? (jeu.wtf ? 'Voler ' : c.conducteur ? 'Emprunter ' : 'Prendre ') + CUMA.noms[c.genre] : jeu.wtf ? (c.genre === 'camion' ? 'Voler le camion' : 'Voler la voiture') : !garee(c) ? 'Emprunter la voiture' : c.genre === 'camion' ? 'Prendre le camion' : 'Prendre la voiture';
 function prendreVoiture(c) {
   if (gestes.actif) return;
+  if (MACHINE_G.has(c.genre)) { prendreMachine(c); return; }
   if (garee(c)) { prendreGaree(c); return; }
   const iv = village.voitures.includes(c), mesh = c.mesh, h = mesh.rotation.y, { nom, couleur } = mesh.userData;
   const m = voitureConduite(couleur, nom);
@@ -1676,6 +1700,68 @@ function prendreGaree(g) {
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
   gestes.lancer(gestes.etapesMonter(v, () => auVolant(v)));
+}
+// Une machine de la coopérative (cooperative.js : machines) : sa jumelle qu'on conduit, là où elle est (machineConduite) ;
+// celle du décor s'efface (ses triangles, sa boîte), le tracteur ou le chariot de la coopérative se cachent ; si quelqu'un
+// la conduit (le tractoriste arrêté en route, le cariste au quai), il nous la prête et en descend, ou, en mode WTF, on va
+// lui ouvrir, il en tombe, se relève et s'enfuit (conducteurCoop) ; puis on monte. Elle revient le lendemain matin
+// (rendreMachines).
+function prendreMachine(c) {
+  const m = machineConduite(c.genre, { pretailleuse: c.pretailleuse });
+  finir(m.groupe);
+  const o = cooperative.prendre(c);
+  const v = creerVehicule(c.genre, m, { x: c.ox, z: c.oz, h: c.h, y: c.y }, posteDe(m), Machine);
+  v.prise = { couleur: 0, nom: c.pretailleuse ? 'pretailleuse' : 0, src: c.id }; v.machine = c.id; // (src : la sauvegarde)
+  veh = v; tr = v.p; tm = v.m;
+  ctrl.relacher();
+  const monter = () => auVolant(v);
+  if (!o) { gestes.lancer(gestes.etapesMonter(v, monter)); return; }
+  // celui qui la conduisait passe dans la jumelle, à sa place
+  const p = o.p;
+  m.caisse.add(p.m.groupe); p.m.groupe.position.copy(m.siege); p.m.groupe.rotation.set(0, 0, 0);
+  p.assis = true; p.poste = v.poste; p.pos.set(c.ox, v.p.pos.y, c.oz); p.sync(0, temps);
+  let libre = false, debout = false, tLibre = 0;
+  const descend = () => conducteurCoop(o, v, () => { libre = true; }, () => { debout = true; });
+  if (jeu.wtf) {
+    gestes.lancer([
+      ...gestes.versMontee(v), ...(m.porte ? [gestes.portiere(v, 1)] : []),
+      { action: descend },
+      { maj: (dt, t, u, T) => { gestes.immobile(dt, t); if (debout && !tLibre) tLibre = T; return (tLibre && T > tLibre + 0.4) || T > 8; } },
+      ...gestes.etapesMonter(v, monter, true),
+    ]);
+    return;
+  }
+  descend();
+  gestes.lancer([
+    { maj: (dt, t, u, T) => { gestes.immobile(dt, t); return (libre && T > 0.6) || T > 8; } },
+    ...gestes.etapesMonter(v, monter),
+  ]);
+}
+// celui qui conduisait une machine de la coopérative en descend (ou en tombe, en mode WTF) ; à terre, la coopérative le
+// reprend (cooperative.js : aPied ; il s'éloigne, puis attend sa machine à sa place)
+function conducteurCoop(o, v, sorti, debout) {
+  const p = o.p, G = new Gestes({ jeu, scene, col, acteur: p }), vole = jeu.wtf;
+  G.lancer(vole ? G.tomber(v, sorti) : G.etapesDescendre(v, sorti, false), () => {
+    debout?.();
+    cooperative.aPied(o, vole);
+    hud.bulle(p.etq, pick(vole ? CUMA.volee : CUMA.pretee), vole ? 2.4 : 3.2);
+  });
+  GESTES_PNJ.push(G);
+}
+// Le lendemain matin (le jour change, à 6 h, ou l'on a dormi), une machine prise qu'on ne conduit pas revient à sa place :
+// la CUMA est venue la chercher, où qu'on l'ait laissée (remise à sa place, on n'y voit pas de différence) ; celui qui
+// l'attendait se remet au volant (cooperative.js : rendre)
+let jourMachines = null;
+function rendreMachines() {
+  const j = Math.floor((jeu.minutes - 360) / 1440);
+  if (jourMachines === null || j <= jourMachines) { jourMachines = j; return; }
+  jourMachines = j;
+  for (const v of VEHICULES.slice()) {
+    if (!v.machine) continue;
+    if (v === veh) { if (jeu.auVolant || gestes.actif) continue; veh = vTracteur; tr = veh.p; tm = veh.m; }
+    retirerVehicule(v); cooperative.rendre(v.machine);
+    v.m.groupe.traverse(o => { if (o.userData.jetable) o.geometry.dispose(); }); // (ses maillages à lui : cooperative.js, maille)
+  }
 }
 /* Les voitures prises s'accumulent : chacune est un véhicule du joueur (une jumelle à fabriquer, 1 à 2 ms ; sept appels de
    dessin ; ses cercles, que voient les passants, le chien, les voitures). Une voiture prise puis laissée loin (à plus de
@@ -2429,7 +2515,7 @@ function dormir() {
 
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
-const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
+const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6, etroit: 3.0, vendangeuse: 5.8, enjambeurC: 4.9, elevateur: 2.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
 let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquoi on ne va pas dormir, dit une fois)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
@@ -2494,7 +2580,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqChariot, ch ? ch.x : 0, ch ? ch.y : 0, ch ? ch.z : 0, !!ch);
   const vp = !ch && !bete && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
   if (vp && vp.aPrendre) hud.libeller(etqMonter, (jeu.wtf ? 'Voler ' : 'Prendre ') + (vp.genre === 'camion' ? 'le camion' : 'la voiture')); // (une voiture garée ou un camion poussés par un choc, chocs.js : convertirFigee)
-  else if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
+  else if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : MACHINE_G.has(vp.genre) ? 'Monter dans ' + CUMA.noms[vp.genre] : 'Monter');
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
   const vl = !vp && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;
@@ -2505,14 +2591,14 @@ function reperes(dt, ego, cible) {
   // Ludovic se tient à 4,7 m d'une voiture garée du Grand Panier)
   const vc = !vp && !vl && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? voitureProche() : null;
   if (vc) hud.libeller(etqPrendre, libellePrendre(vc));
-  hud.placer(etqPrendre, vc ? vc.x : 0, (vc && vc.genre === 'camion' ? 3.6 : 2.3) + (vc ? vc.y ?? (vc.m ? vc.m.position.y : 0) : 0), vc ? vc.z : 0, !!vc); // (au château : sur son plateau)
+  hud.placer(etqPrendre, vc ? vc.x : 0, (vc && vc.genre === 'camion' ? 3.6 : vc && MACHINE_G.has(vc.genre) ? HAUT_MONTER[vc.genre] : 2.3) + (vc ? vc.y ?? (vc.m ? vc.m.position.y : 0) : 0), vc ? vc.z : 0, !!vc); // (au château : sur son plateau)
   // un car, à sa porte : celui de la ligne 12 arrêté (à emprunter, ou à voler en mode WTF), celui de la ligne 18 garé (en
   // mode WTF)
   const vb = !vp && !vl && !vc && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
   if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
   hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
-  hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
+  hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (MACHINE_G.has(veh.genre) ? HAUT_MONTER[veh.genre] + 0.1 : veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
 }
 
 function miseAJour(dt) {
@@ -2550,7 +2636,7 @@ function miseAJour(dt) {
   son.ambiance(dt, ego.x, ego.z, jeu.minutes, !jeu.auVolant || veh.genre === 'velo', !!jeu.dedans || tunnel.dedans); // (à vélo, on entend les oiseaux comme à pied)
   son.tunnel(jeu.auVolant ? tunnel.k : 0);
   bourg(dtm, ego);
-  if (!gestes.actif && !isoles) laisserVoitures(dt); // (les voitures prises puis laissées loin : redevenues garées ; pas chez Solumatic, l'extérieur hors de la scène)
+  if (!gestes.actif && !isoles) { laisserVoitures(dt); rendreMachines(); } // (les voitures prises puis laissées loin : redevenues garées ; pas chez Solumatic, l'extérieur hors de la scène)
   phares();
   if (!isoles) particules.fontaine(dtm, L.fontaine);
   guider(dt); // le bon véhicule pour l'étape en cours (avant la mission : son objectif le reprend)
@@ -2622,7 +2708,7 @@ const ombrePerso = (m, x, z) => {
   if (m.maillage.visible !== vu) m.maillage.visible = vu;
   return vu;
 };
-const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
+const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6], etroit: [0.8, 2.0], vendangeuse: [1.45, 2.4], enjambeurC: [1.35, 2.25], elevateur: [0.62, 1.5] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
 function majTaches() {
   const t = taches;
   t.debut();
@@ -2900,6 +2986,20 @@ function instantaneMonde() {
   const mo = mobilier.instantane(), ch = chariots.instantane();
   return ot.length || ga.length || pr.length || ve.length || mo.length || ch ? { ot, ga, pr, ve, mo, ch } : undefined;
 }
+// une machine de la coopérative prise (src : son numéro, cooperative.js : machines ; mT, le tracteur de la CUMA ; mC, le
+// chariot élévateur) : retirée du décor ou de la coopérative, sa jumelle là où on l'a laissée
+function reprendreMachine(genre, x, z, h, y, nom, src) {
+  if (typeof src !== 'string') return;
+  const vivant = src === 'mT' ? 'T' : src === 'mC' ? 'C' : null; // (le tracteur de la CUMA et le chariot : la coopérative peuplée)
+  if (vivant && !cooperative.gens.length) return;
+  const M = vivant ? { vivant } : L.cooperative.machines.find(m => m.id === src);
+  if (!M || M.pris || M.genre && M.genre !== genre) return;
+  cooperative.prendre(M);
+  const m = machineConduite(genre, { pretailleuse: nom === 'pretailleuse' });
+  finir(m.groupe);
+  const v = creerVehicule(genre, m, { x, z, h, y }, posteDe(m), Machine);
+  v.prise = { couleur: 0, nom, src }; v.machine = src;
+}
 function reprendreMonde(M) {
   if (!M) return;
   // (chacun à part : une entrée qu'une autre version du jeu ne comprend plus est laissée, les autres sont remises)
@@ -2919,6 +3019,7 @@ function reprendreMonde(M) {
   });
   chacun(M.pr, ([genre, x, z, h, couleur, nom, src, aPrendre, ligne, y]) => {
     if (y !== undefined) y = relief.sol(x, z, y); // (à son étage : sur la colline ou sur la route, dessous)
+    if (MACHINE_G.has(genre)) { reprendreMachine(genre, x, z, h, y, nom, src); return; } // (une machine de la coopérative)
     if (genre === 'car') {
       const m = modeleCar(ligne === 18 ? 18 : 12);
       m.girouette(2); finir(m.groupe);
@@ -3133,6 +3234,8 @@ window.CL = {
   plan(i, u) { allerPlan(i); planFige = u == null ? null : { u }; }, PLANS,
   get tr() { return tr; },
   vehicule(genre) { return VEHICULES.find(v => v.genre === genre); },
+  machine(id) { return VEHICULES.find(v => v.machine === id); }, // (une machine de la coopérative prise : cooperative.js, machines)
+  get etqMonter() { return etqMonter; }, // (« Monter dans ... » : son texte, txt, et s'il est proposé, vu)
   passants() { return passants.map(p => p.p); },
   get gens() { return passants; }, // les passants eux-mêmes (Passant : attente, ecrase...)
   get pilote() { return pilote; },
