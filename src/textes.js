@@ -2071,10 +2071,9 @@ export const CHIEN = {
 // chat (une bulle au-dessus de lui).
 export const CHAT = {
   nom: 'Mildiou',
-  etiquettes: { caresser: 'Caresser le chat', prendre: 'Prendre le chat dans les bras', poser: 'Poser le chat' },
+  etiquettes: { prendre: 'Prendre le chat dans les bras', poser: 'Poser le chat' },
   caresse: ['Salut Mildiou.', 'Le seul mildiou qu\'on ne traite pas.', 'Tu ronronnes comme un tracteur, toi.', 'Qui c\'est le plus beau matou ?', 'Mildiou, mon grand...', 'Tu as fait ta tournée, toi aussi ?', 'Doucement, doucement...'],
   bras: ['Oh, le gros pépère.', 'Tu en pèses, un poids.', 'Allez, un petit câlin.', 'Tu sens le foin, toi.'],
-  piege: ['Aïe ! Le piège du ventre...', 'Aïe ! Je me suis fait avoir.', 'Ça m\'apprendra à toucher le ventre.'],
   capot: ['Allez, descends du capot, Mildiou.', 'Pardon, il faut que j\'y aille.', 'Le capot n\'est pas un radiateur !'],
   cadeau: ['Une souris... Merci, Mildiou.', 'Oh, un cadeau. Il ne fallait pas.', 'Bon chasseur. Mais non merci.'],
   bulles: { miaou: 'Miaou', mraou: 'Mraou !', mrrp: 'Mrrp ?', feule: 'Pfffch !', ronron: 'Rrrr...' },

@@ -48,6 +48,7 @@ export class Pieton {
     this.jeu = null;         // un enfant qui joue (ecole.js)
     this.velo = null;        // à vélo (velos.js)
     this.caresse = null;     // à genoux devant le chien (gestes.js)
+    this.caresseBras = false; // le chat qu'on tient dans les bras, qu'on caresse arrêté (main.js, anim.js)
     this.danse = null;       // danser (portes.js, main.js : le joueur) : { s, b, a, d, sc, sp, k } (anim.js : poseDanse)
     this.table = null;       // assis à une table : { h, tM, uM } (anim.js : poseTable ; portes.js)
     this.surBanc = false;    // le figurant assis sur le banc de la place (main.js : le jour seulement ; ceux de la terrasse, les heures du bar)

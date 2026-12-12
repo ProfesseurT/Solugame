@@ -2238,6 +2238,14 @@ void main() {
     L.push(B(0.2, 0.32, 0.14, '#c0392b', -71.6, 0.21, -93.3), C(0.012, 0.012, 1.3, 4, '#9a7b55', -76.0, 0.75, -92.8, 'y'), B(0.35, 0.08, 0.06, '#5e4a36', -76.0, 0.1, -92.8));
     // dehors, à l'ouest : la cuve à gazole sur son bac de rétention, sa pompe et son pistolet
     L.push(B(1.4, 0.3, 2.4, '#8d9196', -78.3, 0.15, -86.5), C(0.62, 0.62, 2.0, 14, '#2f6b3a', -78.3, 0.95, -86.5, 'z'), B(0.25, 0.5, 0.2, '#c0392b', -78.3, 1.75, -85.5), C(0.03, 0.03, 0.9, 5, '#1e1e22', -77.9, 1.1, -85.4));
+    // derrière elle, contre le pignon, des palox vides empilés en trois colonnes (2, 4 et 6) : le chemin du chat jusqu'au toit
+    // (chat.js : PALOX, Teddy, 12/12/2026 : « peut aussi se balader sur les toits de temps en temps ») ; pas plus à l'ouest
+    // que la cuve (le chemin des vignes passe là)
+    for (const [z, n] of [[-91.0, 2], [-92.05, 4], [-93.1, 6]]) {
+      for (let i = 0; i < n; i++) { const y = 0.38 + 0.76 * i; L.push(B(1.2, 0.72, 1.0, i % 3 === 1 ? '#56616a' : '#4f5a63', -77.2, y, z), B(1.24, 0.06, 1.04, '#5c6873', -77.2, y + 0.36, z)); }
+      for (const dx of [-0.45, 0.45]) L.push(B(0.14, 0.06, 1.0, '#4f5a63', -77.2 + dx, 0.03, z));
+    }
+    contact.jupe(-77.82, -93.62, -76.58, -90.48, 0.9, 0.35);
     dallesDe(L); // (la dalle de béton du hangar)
     bati.push(...L);
     contact.jupe(x0 - 0.05, z0 - 0.05, x1 + 0.05, z0 + 0.25, 1.4, 0.4);
@@ -2245,7 +2253,7 @@ void main() {
     plusTard.push(() => {
       for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.25], [x0, z0, x0 + 0.25, z1], [x1 - 0.25, z0, x1, z1]]) col.boite(a, b, c, d).haut = true;
       for (const x of [x0 + 0.13, -71, -65.5, x1 - 0.13]) col.boiteC(x, z1 - 0.13, 0.26, 0.26);
-      for (const [a, b, c, d] of [[-64.0, z0, -61.2, z0 + 1.05], [x1 - 0.72, -89.2, x1, -86.8], [-61.65, -92.05, -60.75, -91.15], [-64.4, -90.4, -62.4, -89.0], [-79.0, -87.7, -77.6, -85.3]]) col.boite(a, b, c, d);
+      for (const [a, b, c, d] of [[-64.0, z0, -61.2, z0 + 1.05], [x1 - 0.72, -89.2, x1, -86.8], [-61.65, -92.05, -60.75, -91.15], [-64.4, -90.4, -62.4, -89.0], [-79.0, -87.7, -77.6, -85.3], [-77.82, -93.62, -76.58, -90.48]]) col.boite(a, b, c, d);
     });
   }
   /* -- L'arbre centenaire, au milieu de la cour (Teddy, 25/11/2026 : « un arbre centenaire au milieu, avec un peu d'herbe

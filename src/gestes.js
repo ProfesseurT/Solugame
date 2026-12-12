@@ -931,7 +931,8 @@ export class Gestes {
   // poitrail), on s'agenouille (anim.js : caresse), la main droite sur sa tête et sa nuque (ou sur son ventre), on le
   // caresse ; il remue la queue, lèche la main, gémit de plaisir ; on se relève. dire() : une réplique, une fois à genoux.
   // La caméra regarde la scène de côté. S'il s'en va (un véhicule arrive), on se relève aussitôt.
-  // (le chien, le chat : chat.js a les mêmes ; debout, la durée : bete.caresse.debout, bete.dureeCaresse)
+  // (le chat ne passe plus par ici : il se caresse dans les bras, main.js caresseBras ; debout, la durée : bete.caresse.debout,
+  // bete.dureeCaresse, si une autre bête s'y met)
   caresser(chien, dire, fin) {
     const place = { x: 0, z: 0, h: 0 }, cadre = { x: 0, z: 0, h: 0 }, main = new THREE.Vector3(), l = new THREE.Vector3(), C = { x: 0, y: 0, z: 0, w: 0, debout: false };
     const D = chien.dureeCaresse || 5.2;

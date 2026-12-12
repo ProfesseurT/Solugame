@@ -1352,7 +1352,7 @@ parvis.chat = chat;
 const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0],
   accel: () => (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1) });
 const etqCaresser = hud.action('Caresser le chien'); ETQ_ACTION.push(etqCaresser);
-const etqChat = hud.action(CHAT.etiquettes.caresser); ETQ_ACTION.push(etqChat);
+const etqChat = hud.action(CHAT.etiquettes.prendre); ETQ_ACTION.push(etqChat);
 const etqChariot = hud.action('Pousser le chariot'); ETQ_ACTION.push(etqChariot); // (les chariots du Grand Panier : chariots.js)
 for (const v of voitures) v.cri = hud.etiquette('Tût tût !', 'bulle');
 // le village du château qui vit (village.js) : ses terrasses, ses touristes, ses deux voitures qui montent et
@@ -2022,10 +2022,10 @@ function caresser() { ctrl.relacher(); gestes.caresser(chien, () => hud.bulle(ch
 // laisse faire), le poser devant soi
 const TENIR_CHAT = new THREE.Vector3(0, 1.15, 0.25), placeChat = { x: 0, z: 0, h: 0 }, ptChat = new THREE.Vector3();
 const repliqueChat = (L) => L[Math.floor(chat.rnd() * L.length)];
+let chatParle = false; // (dans les bras : ce qu'on lui dit en le caressant, une fois)
 function actionChat(ac) {
   ctrl.relacher();
   const o = chat.porteur;
-  if (ac === 'caresser') { gestes.caresser(chat, () => chat.c.dire(repliqueChat(CHAT.caresse))); return; }
   if (ac === 'prendre') {
     if (o.parent !== joueur.m.groupe) { joueur.m.groupe.add(o); o.scale.setScalar(1 / joueur.m.echelle); }
     chat.debutPrise(joueur.pos.x, joueur.pos.z, placeChat);
@@ -2380,6 +2380,10 @@ function bourg(dtm, ego) {
   chat.fete = chien.fete;
   if (chat.porte && (jeu.auVolant || jeu.dedans || (joueur.porte !== chat.porteur && !gestes.actif))) chat.lacher();
   chat.maj(dtm, PARVIS_C);
+  // dans les bras, on le caresse (arrêté : anim.js) ; au bout de quelques secondes, on lui parle
+  const caresseChat = chat.porte && joueur.porte === chat.porteur && !gestes.actif;
+  joueur.caresseBras = caresseChat; chat.caresseBras = caresseChat && Math.abs(joueur.vr) < 0.2 ? 1 : 0;
+  if (!chat.porte) chatParle = false; else if (caresseChat && chat.tPorte > 4 && !chatParle) { chatParle = true; chat.c.dire(repliqueChat(CHAT.caresse)); }
   tonnellerie.maj(dtm, PARVIS_C);
   cooperative.maj(dtm, PARVIS_C); // (rien de calculé à plus de 140 m)
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
@@ -2673,7 +2677,7 @@ function reperes(dt, ego, cible) {
   // le chien, tout près, à pied : le caresser (avant de monter dans un véhicule)
   const caresse = !dodo && !dz && !pcPres && !servable && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
-  // le chat, tout près, à pied : le caresser, le prendre dans les bras juste après ; dans les bras : le poser
+  // le chat, tout près, à pied : le prendre dans les bras (on l'y caresse) ; dans les bras : le poser
   const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && !jeu.dedans && !jeu.auVolant;
   const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
   if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
@@ -3333,6 +3337,9 @@ window.CL = {
   dormir() { if (jeu.auVolant) return; joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); this.step(2); },
   // remonter dans un véhicule laissé ailleurs (essais) : à côté, d'un côté puis de l'autre, jusqu'à être au volant (dans le
   // bourg, un passant tout près fait passer « Servir un verre » devant « Monter »)
+  // monter dans un véhicule comme en le touchant du doigt (toucher : sans passer par agir, qui poserait d'abord le chat
+  // qu'on tient)
+  monterTouche(genre) { const v = VEHICULES.find(x => x.genre === genre); joueur.placer(v.p.pos.x + 2.6, v.p.pos.z, -Math.PI / 2); this.step(2); monter(v); this.finirGeste(2400); this.step(2); return jeu.auVolant && veh === v; },
   remonter(genre) {
     const v = genre ? VEHICULES.find(x => x.genre === genre) : veh;
     this.finirGeste();

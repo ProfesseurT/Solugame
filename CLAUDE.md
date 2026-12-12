@@ -23,7 +23,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/verres.js` | Servir un verre : qui peut-on servir, le geste, celui qui trinque et boit. |
 | `src/parvis.js` | Le parvis du chai qui vit : rinceur, porteuse de caisses, moineaux, fumée. Fiche : `.claude/rules/parvis.md`. |
 | `src/chien.js` | Le chien du domaine (beauceron, 28 os) : postures, allures, sa vie, sa fuite devant les véhicules, la caresse. Fiche : `.claude/rules/chien.md`. |
-| `src/chat.js` | Le chat du domaine (Mildiou, 30 os) : ses perchoirs (muret, banc du chêne, barriques), le capot tiède du tracteur et du van, la chasse aux moineaux, le chien, la caresse, dans les bras, la nuit, le cadeau du matin ; sa fuite devant les véhicules. Fiche : `.claude/rules/chat.md`. |
+| `src/chat.js` | Le chat du domaine (Mildiou, 30 os) : ses perchoirs (muret, banc du chêne, barriques), le toit du hangar (par les palox de son pignon), le capot tiède du tracteur et du van, la chasse aux moineaux, le chien, la touche E (dans les bras, caressé, reposé), la nuit, le cadeau du matin ; sa fuite devant les véhicules. Fiche : `.claude/rules/chat.md`. |
 | `src/clients.js` | Les clients devant leur boutique, l'œnologue, l'étiqueteur et Marc ; la fermeture le soir. Fiche : `.claude/rules/clients.md`. |
 | `src/relief.js` | Le relief et le sol (`sol(x, z, y)`) : collines, route et plateau du château, zone d'activités, route de la Garenne à deux étages, dalles. Fiche : `.claude/rules/relief.md`. |
 | `src/monde.js` | Le monde construit en code (ciel, routes, vignes, bâtiments, chai, château, zone d'activités, Solumatic dehors, école, décor des portes ouvertes, lumière du jour) et `lieux`. Fiche : `.claude/rules/monde.md`. |

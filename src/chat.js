@@ -21,10 +21,12 @@
 // et en saute en râlant quand on remonte ; il feule le dos rond quand le chien vient trop près, puis bondit sur un perchoir ;
 // il dort contre le chien endormi sur sa couverture, et la nuit (le chien est rentré) sur sa couverture, ses yeux brillent dans
 // la nuit ; il vient se frotter contre nos jambes, en huit, la queue en l'air, il nous suit ; certains matins il laisse une
-// souris devant la porte de la maison, assis à côté, fier. On le caresse (« Caresser le chat » : il ronronne, plisse les
-// yeux, donne des coups de tête dans la main ; couché, il se met parfois sur le dos : le piège du ventre), on le prend dans
-// les bras juste après (« Prendre le chat dans les bras » ; il ronronne, puis se tortille et saute), on le pose. Un véhicule
-// qui roule vers lui : il détale comme le chien (jamais écrasé). Dessiné et animé à moins de 70 m de la caméra.
+// souris devant la porte de la maison, assis à côté, fier. De temps en temps, le jour, il va sur le toit du hangar par les
+// palox empilés contre son pignon : il s'assoit sur le faîtage et regarde la cour, se chauffe au soleil sur le pan sud, puis
+// redescend. On le prend dans les bras (« Prendre le chat dans les bras », la touche E) et on le caresse là : il ronronne,
+// plisse les yeux, penche la tête contre la main ; il y reste tant qu'on ne le pose pas (« Poser le chat »), sauf si on
+// l'emporte hors de chez lui (il se tortille, saute et rentre). Un véhicule qui roule vers lui : il détale comme le chien
+// (jamais écrasé). Dessiné et animé à moins de 70 m de la caméra.
 import * as THREE from 'three';
 import { compacter, MAT, B, C, fusion, UNI } from './modeles.js';
 import { Z } from './atlas.js';
@@ -292,8 +294,7 @@ CONTACTS.push([POITRINE, 0, -0.065, 0.03], [POITRINE, 0, -0.05, 0.07], [DOS, 0, 
 
 /* ---------------------------------------------------------------- la cour et ses perchoirs (monde.js)
    La cour du domaine, comme le chien ; les perchoirs : le dessus du muret du portail (des deux côtés du portail : il s'y
-   promène), le banc circulaire du vieux chêne (on y entre en sautant la bordure de tuffeau ; personne ne vient l'y
-   caresser), le dessus des barriques du chantier contre le chai (rangé pour les portes ouvertes). Pour chacun : où sauter
+   promène), le banc circulaire du vieux chêne (on y entre en sautant la bordure de tuffeau), le dessus des barriques du chantier contre le chai (rangé pour les portes ouvertes). Pour chacun : où sauter
    depuis le sol, où atterrir, son cap. */
 const COUR = { x0: -113, x1: -76.3, z0: -71, z1: -34.5 };
 const MURETS = [{ x0: -114.5, x1: -94, z: -33.5, y: 1.1, nom: 'muret' }, { x0: -86.2, x1: -63, z: -33.5, y: 1.1, nom: 'muret' }];
@@ -301,10 +302,25 @@ const CHENE = { x: -99.5, z: -46.5, r: 1.55, y: 0.485, nom: 'banc' };
 const BARRIQUES = { x: -77, z0: -45.8, z1: -43.1, y: 1.425, sol: -78.15, nom: 'barriques' };
 const COUVERTURE = { x: -77.25, z: -63.4, h: -PI / 2 };
 const CADEAU = { x: -97.3, z: -57.5 };
+// le toit du hangar (monde.js : le hangar ouvert, x de -76,5 à -60, z de -94 à -80 ; bac acier à deux pans, 5 m à l'égout,
+// le faîtage en z = -87 ; le dessus du pan : modeles.js toit, 20 cm d'épaisseur, la pente 1,4 / 7,6), et les palox vides
+// empilés contre son pignon ouest (trois colonnes de 2, 4 et 6), par où il y monte ; l'allée qui y mène depuis la cour
+// (le faîtage : une tuile de 30 cm de large, son dessus 5 cm au-dessus des pans ; il y marche à plat)
+const TOIT = {
+  nom: 'toit', x0: -76.3, x1: -60.4, z0: -93.7, z1: -80.3, y: 5.2,
+  surface: (x, z) => { const v = Math.abs(z + 87); return v < 0.16 ? 6.54 : 5.2 + 0.18421 * (7 - Math.min(7, v)); },
+  pente: z => (Math.abs(z + 87) < 0.16 ? 0 : z > -87 ? -0.18421 : 0.18421),
+};
+const PALOX = [{ nom: 'palox', x: -77.2, z: -91.0, y: 1.53 }, { nom: 'palox', x: -77.2, z: -92.05, y: 3.05 }, { nom: 'palox', x: -77.2, z: -93.1, y: 4.57 }];
+const BORD_TOIT = { x: -76.0, z: -92.95 }, PIED_PALOX = { x: -77.05, z: -89.95 };
+const ALLEE = { x0: -80.6, x1: -76.65, z0: -90.6, z1: -70.5 };
+const ALLEE_PAS = [[-79.4, -69.2], [-79.4, -78.5], [-77.05, -84.7]]; // (de la cour au pied des palox)
 const ZONE_OISEAUX = [[-86, -38.6, -79.3, -37.6], [-81, -42.9, -78.6, -42.1]];
 const V_PAS = 0.55, V_TROT = 1.35, V_GALOP = 5.2;
-const CARESSABLE = new Set(['assis', 'pain', 'debout', 'toilette', 'dort', 'frotte', 'suit', 'salue', 'apres', 'cadeau', 'guette', 'contre']);
+// (ce qu'il fait quand on peut le prendre dans les bras : pas en courant, ni à l'affût, ni quand il feule)
+const PRENABLE = new Set(['assis', 'pain', 'debout', 'toilette', 'dort', 'frotte', 'suit', 'salue', 'apres', 'cadeau', 'guette', 'contre', 'va', 'etire', 'rate']);
 
+const RETOUR = { x: 0, z: 0 };
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), INV = new THREE.Matrix4(), SONDE = new THREE.Vector3();
 const ANG = new Float32Array(20), FK = new Float32Array(NP), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler(0, 0, 0, 'XYZ');
 
@@ -350,8 +366,9 @@ export class Chat {
     // l'oiseau visé (parvis.js : les moineaux s'envolent quand il bondit) ; discret : à l'affût, ils ne le voient qu'au dernier moment
     this.proie = null; this.discret = false; this.versCapotK = -1; this.versChien = false; this.capotSol = null; this.cote = 0; this.angF = NaN; this.sensF = 1; this.tourF = 0; this.arretJ = 0; this.miaule = 0; this.angleChene = 0; this.aPied = false; this.detours = 0;
     this.etq = c.hud.etiquette('', 'bulle'); this.etqJ = c.hud.etiquette('', 'bulle');
-    // la caresse ; porté dans les bras (porteur : un point dans les mains du joueur, gestes.js prendreObjet) ; le cadeau
-    this.caresse = { T: 0, dos: false, piege: false, debout: false, coup: 0 }; this.dureeCaresse = 5.4;
+    // porté dans les bras (porteur : un point dans les mains du joueur, gestes.js prendreObjet ; caresseBras : la main du joueur
+    // qui le caresse, de 0 à 1, main.js) ; le toit du hangar (tToit : dans combien de secondes il pourra y retourner) ; le cadeau
+    this.caresseBras = 0; this.tToit = 120; this.tPose = 0; this.dePlan = false; // (tPose : posé, on ne le reprend pas tout de suite)
     this.porteur = new THREE.Object3D(); this.porteur.userData.demi = 0.085; this.porteur.visible = false; this.porteur.name = 'chat-porteur'; this.tPorte = 0; this.tortille = 0;
     this.souris = null; this.cadeau = false; this.cadeauVu = false; this.jourCadeau = -1;
     this.yeuxNuit = null;
@@ -578,28 +595,23 @@ export class Chat {
     L.position.z = POS[LANGUE][2] - POS[MACH][2] + 0.012 * this.langue;
     L.position.y = POS[LANGUE][1] - POS[MACH][1] - 0.002 * this.langue;
     L.rotation.x = -0.6 * this.langue;
-    // le piège du ventre : sur le dos, il attrape la main des pattes de devant et la boxe de celles de derrière
-    if (et === 'caresse' && this.caresse.piege) {
-      const T = this.caresse.T - this.caresse.coup, w = entre(0, 0.15, T);
-      for (let j = 0; j < 4; j++) {
-        const b = JAMBES[j].os, av = JAMBES[j].av, k = av ? 0.35 * Math.sin(T * 9 + j) : 0.9 * Math.sin(T * 22 + j * 1.7);
-        o[b[0]].rotation.x += w * (av ? -0.5 + k : -0.6 + k); o[b[1]].rotation.x += w * (av ? 0.3 : -0.3 * k);
-      }
-    }
     // le corps à sa place : au sol, sur son perchoir, sur un capot (repère du véhicule, sa pente), porté
     if (this.sur && this.sur.vehicule) {
       const K = this.capot, G = K.groupe;
       g.position.set(this.x, this.y, this.z);
       G.matrixWorld.decompose(vB, qA, vC); eA.set(K.pente, K.h, 0); g.quaternion.copy(qA).multiply(qB.setFromEuler(eA));
     } else {
-      g.position.set(this.x, this.y, this.z); g.rotation.set(0, this.h, 0);
+      g.position.set(this.x, this.y, this.z);
+      // (sur le toit du hangar : le corps suit la pente, le nez levé en montant, penché de côté en long du pan)
+      if (this.sur === TOIT) { const sp = TOIT.pente(this.z); g.rotation.set(-Math.atan(sp * Math.cos(this.h)), this.h, -Math.atan(sp * Math.sin(this.h))); }
+      else g.rotation.set(0, this.h, 0);
       if (et === 'porte') g.rotation.set(0, this.h, 0.04 * Math.sin(t * 1.3) + (this.tortille > 0 ? 0.25 * Math.sin(t * 17) : 0));
     }
     g.updateMatrixWorld(true);
     if (wik > 0.02) {
       for (let j = 0; j < 4; j++) {
         const p = this.pieds[j];
-        vC.set(p.x, g.position.y + p.y, p.z);
+        vC.set(p.x, (this.sur === TOIT ? TOIT.surface(p.x, p.z) : g.position.y) + p.y, p.z); // (sur le toit : chaque patte sur la pente)
         this.ikPatte(j, vC, p.p3, p.p4, this.h, ANG, j * 5);
         const k = PATTES + j * 5;
         for (let i = 0; i < 5; i++) ANG[j * 5 + i] = mix(FK[k + i], ANG[j * 5 + i], wik);
@@ -627,7 +639,7 @@ export class Chat {
     if (pres && !this.m) this.construireMaillage();
     if (this.g.visible !== pres) { this.g.visible = pres; if (pres) this.replacerPieds(); }
     // les véhicules : leur vitesse, depuis quand ils sont arrêtés, la menace la plus pressante (au sol seulement)
-    this.dtM = dt; this.mT = 1e9; this.mk = -1;
+    this.dtM = dt; this.mT = 1e9; this.mk = -1; this.tToit -= dt; this.tPose -= dt;
     this.c.mobiles(this.voirMobile);
     this.menace = this.mk >= 0 && !this.sur && this.etat !== 'saut' && !porte;
     if ((this.sur && this.sur.vehicule) || this.versCapotK >= 0) this.c.capots(this.voirCapot);
@@ -652,7 +664,7 @@ export class Chat {
     this.m24 = m;
     const saut = !(Math.abs(minutes - this.minPrec) < 15);
     this.minPrec = minutes;
-    if (!saut || this.etat === 'porte' || this.etat === 'caresse') return;
+    if (!saut || this.etat === 'porte') return;
     this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false;
     if (m >= 410 && m < 600 && hache(jour, 17) < 0.5 && this.jourCadeau !== jour) {
       // le cadeau : une souris devant la porte, et lui assis à côté, fier
@@ -717,7 +729,7 @@ export class Chat {
   }
   // ceux qu'on ne traverse pas : il s'écarte (de nos jambes, il ne s'écarte qu'à peine quand il s'y frotte)
   horsDeGens(x, z, r, joueur) {
-    if (this.sur || this.etat === 'caresse' || this.etat === 'porte' || this.etat === 'saut') return;
+    if (this.sur || this.etat === 'porte' || this.etat === 'saut') return;
     const R = joueur && (this.etat === 'frotte' || this.etat === 'apres' || this.etat === 'cadeau') ? 0.2 : r + 0.14;
     const dx = this.x - x, dz = this.z - z, d2 = dx * dx + dz * dz;
     if (d2 >= R * R) return;
@@ -775,7 +787,9 @@ export class Chat {
       // sur le muret : il en suit le dessus ; ailleurs, il ne bouge pas de sa place
       if (this.sur.nom === 'muret') { this.x = borne(this.x, this.sur.x0, this.sur.x1); this.z = this.sur.z; }
       else if (this.sur.nom === 'barriques') { this.x = this.sur.x; this.z = borne(this.z, this.sur.z0, this.sur.z1); }
-      this.y = this.sur.y;
+      // (le toit du hangar : il en suit la pente, sans passer le bord)
+      if (this.sur === TOIT) { this.x = borne(this.x, TOIT.x0, TOIT.x1); this.z = borne(this.z, TOIT.z0, TOIT.z1); this.y = TOIT.y = TOIT.surface(this.x, this.z); }
+      else this.y = this.sur.y;
     } else {
       if (!this.sansMurs) {
         const fx = Math.sin(this.h), fz = Math.cos(this.h), col = this.c.col;
@@ -784,7 +798,7 @@ export class Chat {
           SONDE.set(this.x + fx * o, 0, this.z + fz * o);
           if (col.resoudre(SONDE, 0.09)) { this.x = SONDE.x - fx * o; this.z = SONDE.z - fz * o; }
         }
-        this.x = borne(this.x, COUR.x0, COUR.x1); this.z = borne(this.z, COUR.z0, COUR.z1);
+        this.borner();
         this.c.gens(this.pousserGens);
         const ch = this.c.chien;
         if (ch && ch.g.visible && ch.dehors && this.etat !== 'contre' && !this.versChien) this.horsDeGens(ch.x, ch.z, 0.36, false);
@@ -798,12 +812,12 @@ export class Chat {
 
   /* ------------------------------------------------------------ sauter
      Il se ramasse (tourné vers où il saute ; le derrière frétille avant un grand saut), bondit (un arc), atterrit. */
-  sauter(x, y, z, sur, prepa = 0.35) {
+  sauter(x, y, z, sur, prepa = 0.35, haut = 0) {
     const S = this.saut;
     S.ax = this.x; S.ay = this.y; S.az = this.z; S.bx = x; S.by = y; S.bz = z; S.sur = sur; S.phase = 0; S.t = 0; S.prepa = prepa;
     const dh = Math.hypot(x - this.x, z - this.z), dy = y - this.y;
     S.T = 0.22 + 0.12 * Math.sqrt(dh) + 0.12 * Math.sqrt(Math.abs(dy));
-    S.haut = Math.max(0.06, 0.12 * dh) + (dy > 0 ? 0.12 : 0.03);
+    S.haut = haut || Math.max(0.06, 0.12 * dh) + (dy > 0 ? 0.12 : 0.03); // (haut : un arc plus haut, par-dessus le bord du toit)
     this.etat = 'saut'; this.tEtat = 0; this.cible = false; this.v = 0;
     this.hVoulu = dh > 0.05 ? Math.atan2(x - this.x, z - this.z) : this.h;
     this.viser(AFFUT, 8);
@@ -835,15 +849,15 @@ export class Chat {
   }
 
   /* ------------------------------------------------------------ les étapes d'un trajet (plan) */
-  // { t: 'va', x, z, v, murs, h } ; { t: 'saut', x, y, z, sur } ; { t: 'faire', etat, duree, post, h }
+  // { t: 'va', x, z, v, murs, h } ; { t: 'saut', x, y, z, sur, prepa, haut } ; { t: 'faire', etat, duree, post, h }
   suivant() {
     const s = this.plan.shift();
     if (!s) { this.choisir(); return; }
     if (s.t === 'va') {
       this.etat = 'va'; this.tEtat = 0; this.cible = true; this.cx = s.x; this.cz = s.z; this.allure = s.v || V_PAS; this.hFin = s.h ?? null; this.hVoulu = null;
       this.tBloque = 0; this.sansMurs = s.murs === false; this.viser(DEBOUT, 4);
-    } else if (s.t === 'saut') this.sauter(s.x, s.y, s.z, s.sur || null, s.prepa ?? 0.35);
-    else this.faire(s.etat, s.duree, s.h);
+    } else if (s.t === 'saut') this.sauter(s.x, s.y, s.z, s.sur || null, s.prepa ?? 0.35, s.haut || 0);
+    else { this.faire(s.etat, s.duree, s.h); this.dePlan = true; }
   }
   aller(plan) { this.plan.length = 0; this.detours = 0; for (const s of plan) this.plan.push(s); this.suivant(); }
   // bloqué en chemin (une boîte du décor, un véhicule) : un détour d'un mètre et demi sur le côté libre, puis la suite
@@ -859,7 +873,7 @@ export class Chat {
     return false;
   }
   faire(nom, duree, h = null) {
-    this.etat = nom; this.tEtat = 0; this.duree = duree; this.cible = false; this.sansMurs = false;
+    this.etat = nom; this.tEtat = 0; this.duree = duree; this.cible = false; this.sansMurs = false; this.dePlan = false;
     if (h != null) this.hVoulu = h;
     this.versChien = false;
     this.viser(this.postureDe(nom), nom === 'feule' ? 9 : nom === 'etire' ? 2.4 : 2.6);
@@ -956,10 +970,46 @@ export class Chat {
       this.aller([{ t: 'saut', x: x2, y: sol(x2, z2), z: z2, prepa: 0.25 }, { t: 'va', x: x4, z: z4, v: V_PAS, murs: false }, { t: 'saut', x: x5, y: sol(x5, z5), z: z5, prepa: 0.2 }, ...apres]);
     } else if (S.nom === 'barriques') {
       this.aller([{ t: 'saut', x: BARRIQUES.sol, y: sol(BARRIQUES.sol, this.z), z: this.z, prepa: 0.3 }, ...apres]);
+    } else if (S === TOIT) {
+      this.aller([{ t: 'va', x: BORD_TOIT.x, z: BORD_TOIT.z, v: V_PAS, h: -PI / 2 }, ...this.descenteToit(3), ...apres]);
+    } else if (S.nom === 'palox') {
+      this.aller([...this.descenteToit(PALOX.indexOf(S)), ...apres]);
     } else {
       const [x, z] = this.capotSol || [this.x + 0.8, this.z];
       this.aller([{ t: 'saut', x, y: sol(x, z), z, prepa: 0.15 }, ...apres]);
     }
+  }
+  // le toit du hangar : de la cour, l'allée jusqu'au pied des palox du pignon ouest ; trois bonds de palox en palox (1,5 m
+  // chacun), un dernier sur le toit, par-dessus son bord ; il monte au faîtage, s'y assoit et regarde la cour, puis va se
+  // chauffer au soleil sur le pan sud. Il en redescend par le même chemin (descendre)
+  versToit() {
+    this.tToit = 300 + this.rnd() * 300;
+    const plan = [];
+    // (au trot : il sait où il va)
+    for (const [x, z] of ALLEE_PAS) if (z < this.z - 0.5 || plan.length) plan.push({ t: 'va', x, z, v: V_TROT });
+    plan.push({ t: 'va', x: PIED_PALOX.x, z: PIED_PALOX.z, v: V_PAS, h: PI }, { t: 'faire', etat: 'guette', duree: 1 + this.rnd(), h: PI });
+    for (const P of PALOX) plan.push({ t: 'saut', x: P.x, y: P.y, z: P.z, sur: P, prepa: 0.45 });
+    plan.push({ t: 'faire', etat: 'assis', duree: 1.5 + this.rnd() * 2, h: PI / 2 });
+    plan.push({ t: 'saut', x: BORD_TOIT.x, y: TOIT.surface(BORD_TOIT.x, BORD_TOIT.z), z: BORD_TOIT.z, sur: TOIT, prepa: 0.4, haut: 0.45 });
+    const xr = -74 + this.rnd() * 9, hr = Math.atan2(-95 - xr, -52 + 87); // (assis sur le faîtage, tourné vers la cour)
+    plan.push({ t: 'va', x: -74.2, z: -87.1, v: V_PAS }, { t: 'va', x: xr, z: -87.0, v: V_PAS, h: hr }, { t: 'faire', etat: this.rnd() < 0.5 ? 'guette' : 'assis', duree: 12 + this.rnd() * 18, h: hr });
+    plan.push({ t: 'va', x: -74 + this.rnd() * 11, z: -83.4 + this.rnd() * 1.5, v: V_PAS }, { t: 'faire', etat: this.rnd() < 0.55 ? 'dort' : 'pain', duree: 30 + this.rnd() * 60 });
+    this.aller(plan);
+  }
+  // de la colonne de palox depuis (3 : le bord du toit), de palox en palox jusqu'au sol, puis l'allée jusqu'à la cour
+  descenteToit(depuis) {
+    const p = [];
+    for (let i = depuis - 1; i >= 0; i--) p.push({ t: 'saut', x: PALOX[i].x, y: PALOX[i].y, z: PALOX[i].z, sur: PALOX[i], prepa: 0.35, haut: i === 2 ? 0.45 : 0 });
+    p.push({ t: 'saut', x: PIED_PALOX.x, y: sol(PIED_PALOX.x, PIED_PALOX.z), z: PIED_PALOX.z, prepa: 0.3 });
+    for (let i = ALLEE_PAS.length - 1; i >= 0; i--) p.push({ t: 'va', x: ALLEE_PAS[i][0], z: ALLEE_PAS[i][1], v: V_PAS });
+    return p;
+  }
+  // au sol, il reste chez lui : la cour, et l'allée du hangar (le chemin du toit) ; ramené au bord du plus proche s'il en sort
+  borner() {
+    const x = this.x, z = this.z;
+    if ((x >= COUR.x0 && x <= COUR.x1 && z >= COUR.z0 && z <= COUR.z1) || (x >= ALLEE.x0 && x <= ALLEE.x1 && z >= ALLEE.z0 && z <= ALLEE.z1)) return;
+    const ax = borne(x, COUR.x0, COUR.x1), az = borne(z, COUR.z0, COUR.z1), bx = borne(x, ALLEE.x0, ALLEE.x1), bz = borne(z, ALLEE.z0, ALLEE.z1);
+    if ((ax - x) ** 2 + (az - z) ** 2 <= (bx - x) ** 2 + (bz - z) ** 2) { this.x = ax; this.z = az; } else { this.x = bx; this.z = bz; }
   }
   // le capot : depuis le sol à côté de la roue avant (le tracteur : sur le garde-boue d'abord), du côté où il est
   versCapot(V) {
@@ -1004,6 +1054,8 @@ export class Chat {
 
   /* ------------------------------------------------------------ ce qu'il fait ensuite, au hasard (son propre tirage) */
   choisir() {
+    // (une pause d'un trajet finie : la suite du trajet ; le toit a des pauses en chemin)
+    if (this.dePlan && this.plan.length) { this.suivant(); return; }
     const r = this.rnd(), m = this.m24, nuit = m >= 1140 || m < 420, midi = m >= 690 && m < 900, joueur = this.aPied && this.dJ < 8;
     this.versChien = false; this.versCapotK = -1;
     this.capotVu = null; this.c.capots(this.voirCapot);
@@ -1020,6 +1072,7 @@ export class Chat {
       const reste = nuit ? 0.35 : midi ? 0.75 : 0.55;
       if (r < reste) {
         const k = this.rnd();
+        if (S === TOIT && k < 0.35) { const x = -75 + this.rnd() * 14, z = -84.5 + (this.rnd() - 0.5) * 5; this.aller([{ t: 'va', x, z, v: V_PAS }, { t: 'faire', etat: k < 0.15 ? 'guette' : 'pain', duree: 10 + this.rnd() * 25 }]); return; }
         if (S.nom === 'muret' && k < 0.25) { const x = borne(this.x + (this.rnd() - 0.5) * 12, S.x0 + 0.3, S.x1 - 0.3); this.aller([{ t: 'va', x, z: S.z, v: V_PAS }, { t: 'faire', etat: this.rnd() < 0.5 ? 'guette' : 'assis', duree: 8 + this.rnd() * 12, h: 0 }]); }
         else this.faire(k < 0.55 ? 'dort' : k < 0.75 ? 'pain' : k < 0.88 ? 'toilette' : 'guette', k < 0.55 ? 25 + this.rnd() * 50 : 7 + this.rnd() * 10);
         return;
@@ -1034,6 +1087,9 @@ export class Chat {
     // le chien endort sur sa couverture : il va se rouler en boule contre lui
     const ch = this.c.chien;
     if (!nuit && ch && ch.dehors && ch.etat === 'couche' && ch.dort && Math.hypot(ch.x - COUVERTURE.x, ch.z - COUVERTURE.z) < 0.5 && r < 0.25) { this.contreChien(); return; }
+    // de temps en temps, le jour : le toit du hangar (Teddy, 12/12/2026 : « peut aussi se balader sur les toits de temps en
+    // temps »), par les palox de son pignon
+    if (!nuit && this.tToit <= 0 && this.rnd() < 0.2) { this.versToit(); return; }
     // les moineaux, le jour
     if (!nuit && r < 0.35 && this.chasser()) return;
     const k = this.rnd();
@@ -1120,7 +1176,7 @@ export class Chat {
     }
     this.vuJoueur = this.dJ < 8 ? 0 : this.vuJoueur + dt;
     // un véhicule roule vers lui (au sol) : il fuit
-    if (this.menace && this.etat !== 'porte' && this.etat !== 'caresse') {
+    if (this.menace && this.etat !== 'porte') {
       if (this.etat !== 'fuit') this.fuir();
       else { const L = this.ml, c2 = Math.cos(L.h), s2 = Math.sin(L.h), lx = (this.cx - L.x) * c2 - (this.cz - L.z) * s2; if (lx > L.X0 - 1 && lx < L.X1 + 1) this.refuge(); this.cible = true; }
       this.calme = 0;
@@ -1128,7 +1184,7 @@ export class Chat {
     // le chien vient trop près (au sol, pas contre lui) : le dos rond, il feule, puis il file sur un perchoir
     const ch = this.c.chien;
     if (ch && ch.g.visible && ch.dehors && !this.sur && this.tFeule <= 0 && Math.hypot(ch.x - this.x, ch.z - this.z) < 1.5 && ch.etat !== 'couche' && ch.etat !== 'caresse'
-      && this.etat !== 'contre' && !this.versChien && this.etat !== 'saut' && this.etat !== 'porte' && this.etat !== 'caresse' && this.etat !== 'fuit' && this.etat !== 'feule') {
+      && this.etat !== 'contre' && !this.versChien && this.etat !== 'saut' && this.etat !== 'porte' && this.etat !== 'fuit' && this.etat !== 'feule') {
       this.tFeule = 25; this.plan.length = 0; this.faire('feule', 1.6); this.hVoulu = Math.atan2(ch.x - this.x, ch.z - this.z) + 1.1;
       this.son('feule', this.kSon()); this.c.hud.bulle(this.etq, CHAT.bulles.feule, 1.4);
     }
@@ -1237,13 +1293,15 @@ export class Chat {
         if (this.tEtat > this.duree) this.choisir();
         break;
       case 'porte': {
-        // dans les bras : il ronronne, puis s'impatiente, se tortille et saute
+        // dans les bras : il ronronne et se laisse caresser, tant qu'on ne le pose pas ; emporté hors de chez lui (la cour,
+        // l'allée du hangar) de plus d'un mètre et demi, il se tortille et saute, puis rentre
         this.tPorte += dt;
-        if (this.tPorte > this.duree && this.tortille <= 0) { this.tortille = 1.1; this.son('mraou', 0.7); this.c.hud.bulle(this.etq, CHAT.bulles.mraou, 1.2); }
-        if (this.tortille > 0 && (this.tortille -= dt) <= 0) this.sauterDesBras();
+        const x = this.x, z = this.z, M = 1.5;
+        const loin = !(x > COUR.x0 - M && x < COUR.x1 + M && z > COUR.z0 - M && z < COUR.z1 + M) && !(x > ALLEE.x0 - M && x < ALLEE.x1 + M && z > ALLEE.z0 - M && z < ALLEE.z1 + M);
+        if (loin && this.tortille <= 0) { this.tortille = 0.9; this.son('mraou', 0.7); this.c.hud.bulle(this.etq, CHAT.bulles.mraou, 1.2); }
+        if (this.tortille > 0 && (this.tortille -= dt) <= 0) { RETOUR.x = borne(x, COUR.x0 + 1.5, COUR.x1 - 1.5); RETOUR.z = borne(z, COUR.z0 + 1.5, COUR.z1 - 1.5); this.sauterDesBras(loin ? RETOUR : null); }
         break;
       }
-      case 'caresse': break;
       default:
         if (this.tEtat > this.duree) this.choisir();
     }
@@ -1257,7 +1315,7 @@ export class Chat {
     const ch = this.c.chien;
     if (et === 'feule' && ch) { rx = ch.x; rz = ch.z; ry = 0.6; voit = true; }
     else if ((et === 'affut' || et === 'fremit') && this.proie) { rx = this.proie.x; rz = this.proie.z; ry = 0.05; voit = true; }
-    else if (et === 'caresse' || et === 'salue' || et === 'apres' || et === 'suit' || et === 'cadeau' || (this.dJ < 3 && !dort && et !== 'toilette' && et !== 'frotte')) { rx = e.x; rz = e.z; ry = 1.5; voit = true; }
+    else if (et === 'salue' || et === 'apres' || et === 'suit' || et === 'cadeau' || (this.dJ < 3 && !dort && et !== 'toilette' && et !== 'frotte')) { rx = e.x; rz = e.z; ry = 1.5; voit = true; }
     else if (et === 'guette') { rx = this.x + Math.sin(this.h + 0.5 * Math.sin(t * 0.25)) * 8; rz = this.z + Math.cos(this.h + 0.5 * Math.sin(t * 0.25)) * 8; ry = 0.2; voit = true; }
     let ly = 0, lp = 0;
     if (voit) {
@@ -1269,11 +1327,11 @@ export class Chat {
     }
     if (dort) { ly = 0; lp = 0; }
     this.ly += (ly - this.ly) * k; this.lp += (lp - this.lp) * k;
-    // la tête penchée : curieux, ou contre la main qui le caresse
-    const pen = et === 'caresse' && !this.caresse.dos ? 0.3 * Math.sin(this.caresse.T * 1.7) : this.dJ < 2 && (et === 'assis' || et === 'apres') ? 0.22 * Math.sign(Math.sin(t * 0.6)) : 0;
+    // la tête penchée : curieux, ou contre la main qui le caresse (dans les bras)
+    const pen = et === 'porte' && this.caresseBras > 0.5 ? 0.3 * Math.sin(t * 1.7) : this.dJ < 2 && (et === 'assis' || et === 'apres') ? 0.22 * Math.sign(Math.sin(t * 0.6)) : 0;
     this.penche += (pen - this.penche) * kl(dt, 4);
     // l'humeur : content près du joueur (caressé, porté : ravi) ; la peur
-    const content = et === 'caresse' || et === 'porte' ? 1 : et === 'salue' || et === 'frotte' || et === 'apres' || et === 'cadeau' ? 0.9 : et === 'suit' ? 0.7 : 0;
+    const content = et === 'porte' ? 1 : et === 'salue' || et === 'frotte' || et === 'apres' || et === 'cadeau' ? 0.9 : et === 'suit' ? 0.7 : 0;
     this.humeur += (content - this.humeur) * kl(dt, 2);
     this.peur = Math.max(0, this.peur - dt * 0.3);
     // la queue : en l'air quand il est content (le bout recourbé, qui frémit) ; basse à l'affût, le bout qui bat ; elle
@@ -1289,7 +1347,7 @@ export class Chat {
     this.oreilles += (ore - this.oreilles) * kl(dt, 6);
     if (this.rnd() < dt * 0.25 && !dort) this.oreilleT = (this.rnd() - 0.5) * 2; this.oreilleT *= 1 - kl(dt, 0.8);
     // les yeux : fermés quand il dort, mi-clos en pain, plissés (le clignement lent) quand il est content ; ils clignent
-    const ye = dort ? 0.06 : et === 'pain' ? 0.45 : et === 'caresse' || et === 'porte' ? 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 0.9)) ** 3 : et === 'feule' || et === 'affut' || et === 'fremit' ? 1.12 : 1;
+    const ye = dort ? 0.06 : et === 'pain' ? 0.45 : et === 'porte' ? 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 0.9)) ** 3 : et === 'feule' || et === 'affut' || et === 'fremit' ? 1.12 : 1;
     this.yeux += (ye - this.yeux) * kl(dt, 4);
     if ((this.tCligne -= dt) <= 0) { this.tCligne = 2.5 + this.rnd() * 5; this.cligne = 1; }
     this.cligne = Math.max(0, this.cligne - dt * 8);
@@ -1298,8 +1356,8 @@ export class Chat {
     this.gueule = et === 'feule' ? 0.42 : this.miaule > 0 ? 0.3 * Math.sin(PI * this.miaule / 0.5) : 0;
     this.langue = 0;
     // les sons : il ronronne (caressé, porté, contre nos jambes) ; il miaule de temps en temps près de nous
-    this.ronronne = et === 'caresse' || (et === 'porte' && this.tortille <= 0) || et === 'frotte' || et === 'contre' || (et === 'apres' && this.tEtat < 3) || (et === 'cadeau' && this.cadeauVu);
-    if (this.ronronne && (this.tRonron -= dt) <= 0) { this.tRonron = 1.05; this.son('ronron', this.kSon() * (et === 'caresse' || et === 'porte' ? 1 : 0.6)); }
+    this.ronronne = (et === 'porte' && this.tortille <= 0) || et === 'frotte' || et === 'contre' || (et === 'apres' && this.tEtat < 3) || (et === 'cadeau' && this.cadeauVu);
+    if (this.ronronne && (this.tRonron -= dt) <= 0) { this.tRonron = 1.05; this.son('ronron', this.kSon() * (et === 'porte' ? 1 : 0.6)); }
     if ((et === 'suit' || et === 'frotte') && this.tMiaou <= 0) { this.tMiaou = 6 + this.rnd() * 10; this.miauler(this.rnd() < 0.6 ? 'mrrp' : 'miaou'); }
   }
   // les yeux qui brillent la nuit, face à la caméra
@@ -1343,76 +1401,37 @@ export class Chat {
   }
 
   /* ------------------------------------------------------------ ce que le joueur peut faire (main.js : agir, les étiquettes)
-     'caresser', 'prendre' (juste après une caresse, il se laisse prendre), 'poser' (il est dans les bras), ou null */
+     Teddy, 12/12/2026 : « quand on s'approche du chat et qu'on fait la touche E, ça viendra prendre le chat dans ses bras et
+     le caresser et on peut le reposer » : 'prendre' (par terre, sur le muret, sur le banc du chêne ; pas sur les barriques,
+     les palox, le toit ni un capot : hors de portée), 'poser' (il est dans les bras), ou null */
   action(p) {
     if (this.etat === 'porte') return 'poser';
-    if (!this.m || !this.g.visible || this.menace || this.etat === 'saut') return null;
-    const d = Math.hypot(p.x - this.x, p.z - this.z);
-    if (d > 1.9) return null;
-    if (this.etat === 'apres' && !this.caresse.piege && this.tEtat < 7 && (!this.sur || this.sur.nom === 'muret')) return 'prendre';
-    if (!CARESSABLE.has(this.etat) || Math.abs(this.v) > 0.9) return null;
-    if (this.sur && this.sur.nom !== 'muret') return null;
-    return 'caresser';
-  }
-  // Le geste commence (gestes.js : caresser) : il s'arrête ; couché, il se met parfois sur le dos ; perché, on le caresse
-  // debout. La place du joueur (out : x, z, h), le cadre de la caméra
-  debutCaresse(px, pz, out, cadre) {
-    const C = this.caresse, couche = !this.sur && (this.W[PAIN] + this.W[ROND] + this.W[FLANC] > 0.5);
-    C.T = 0; C.coup = 0; C.piege = false; C.dos = couche && this.rnd() < 0.55; C.debout = !!this.sur;
-    this.etat = 'caresse'; this.tEtat = 0; this.cible = false; this.v = 0; this.plan.length = 0;
-    let ax, az;
-    if (this.sur) { ax = 0; az = -1; }
-    else { const d = Math.hypot(px - this.x, pz - this.z) || 1; ax = (px - this.x) / d; az = (pz - this.z) / d; }
-    const base = Math.atan2(ax, az), D = this.sur ? (this.sur.nom === 'muret' ? 0.62 : 0.82) : 0.62;
-    for (const da of this.sur ? [0, 0.4, -0.4] : [0, 0.5, -0.5, 1, -1, 1.6, -1.6, PI]) {
-      const x = this.x + Math.sin(base + da) * D, z = this.z + Math.cos(base + da) * D;
-      SONDE.set(x, 0, z);
-      if (!this.c.col.resoudre(SONDE, 0.3) || da === PI || (this.sur && da === -0.4)) { out.x = x; out.z = z; break; }
-    }
-    out.h = Math.atan2(this.x - out.x, this.z - out.z);
-    if (!this.sur) { this.hVoulu = C.dos ? this.h : Math.atan2(out.x - this.x, out.z - this.z); this.viser(C.dos ? SURDOS : couche ? PAIN : ASSIS, 3); }
-    else this.viser(this.post === ROND || this.post === FLANC ? PAIN : this.post, 3);
-    const mx = (out.x + this.x) / 2, mz = (out.z + this.z) / 2, cam = this.c.camera.position;
-    let h = out.h + PI / 2 - 0.35;
-    if ((cam.x - mx) * Math.sin(h) + (cam.z - mz) * Math.cos(h) > 0) h += PI + 0.7;
-    cadre.x = mx; cadre.z = mz; cadre.h = h;
-  }
-  // pendant le geste (T : secondes depuis qu'on s'est agenouillé) : il ronronne, donne des coups de tête dans la main ; sur
-  // le dos, parfois, le piège : il attrape la main et la boxe, on la retire (il s'en va) ; out : où va la main (monde)
-  pendantCaresse(T, out) {
-    const C = this.caresse, o = this.os;
-    C.T = T;
-    if (C.dos && !C.piege && T > 2.2 && this.rnd() < 0.5) { C.piege = true; C.coup = T; this.son('mraou', 0.8); }
-    if (C.piege && T - C.coup > 0.9) {
-      // la main retirée : il file un peu plus loin et fait sa toilette, très digne
-      C.dos = false; this.viser(DEBOUT, 8); this.c.dire(CHAT.piege[Math.floor(this.rnd() * CHAT.piege.length)]);
-      if (this.pointLibre(1.5, 3)) this.aller([{ t: 'va', x: this.px, z: this.pz, v: V_TROT }, { t: 'faire', etat: 'rate', duree: 5 }]); else this.faire('rate', 5);
-      this.caresse.piege = true;
-    }
-    const va = 0.5 + 0.5 * Math.sin(T * TAU / 1.25);
-    if (!o) { out.set(this.x, this.y + 0.25, this.z); return out; }
-    if (C.dos) out.set(0, -0.06 + 0.01 * va, -0.02 + 0.07 * va).applyMatrix4(o[POITRINE].matrixWorld);
-    else if (this.W[PAIN] > 0.5 || this.W[ASSIS] > 0.5 && va > 0.6) out.set(0, 0.035, -0.06 - 0.12 * va).applyMatrix4(o[DOS].matrixWorld);
-    else out.set(0, 0.04, -0.01 - 0.03 * va).applyMatrix4(o[TETE].matrixWorld);
-    return out;
-  }
-  finCaresse() {
-    if (this.etat !== 'caresse') return;
-    this.faire('apres', 7, this.h); this.calin = 0; this.humeur = 1;
+    if (!this.m || !this.g.visible || this.menace || this.etat === 'saut' || this.tPose > 0) return null;
+    if (Math.hypot(p.x - this.x, p.z - this.z) > 1.9) return null;
+    if (this.sur && this.sur.nom !== 'muret') return null; // (le banc du chêne est dans le rond, où l'on n'entre pas)
+    if (!PRENABLE.has(this.etat) || Math.abs(this.v) > 0.9) return null;
+    return 'prendre';
   }
 
   /* ------------------------------------------------------------ dans les bras (main.js : prendre, poser ; gestes.js) */
-  // il attend qu'on vienne le prendre : la place du joueur (out : x, z, h)
+  // il attend qu'on vienne le prendre : la place du joueur (out : x, z, h), à côté de lui, du côté d'où l'on vient (du
+  // muret : depuis la cour), là où rien n'arrête
   debutPrise(px, pz, out) {
     this.etat = 'apres'; this.tEtat = 0; this.cible = false; this.v = 0; this.plan.length = 0;
     let ax = px - this.x, az = pz - this.z;
     if (this.sur && this.sur.nom === 'muret') { ax = 0; az = -1; }
-    const d = Math.hypot(ax, az) || 1;
-    out.x = this.x + ax / d * 0.5; out.z = this.z + az / d * 0.5; out.h = Math.atan2(-ax, -az);
+    const base = Math.atan2(ax, az), D = this.sur ? 0.55 : 0.5;
+    out.x = this.x + Math.sin(base) * D; out.z = this.z + Math.cos(base) * D;
+    for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, PI]) {
+      const x = this.x + Math.sin(base + da) * D, z = this.z + Math.cos(base + da) * D;
+      SONDE.set(x, 0, z);
+      if (!this.c.col.resoudre(SONDE, 0.3)) { out.x = x; out.z = z; break; }
+    }
+    out.h = Math.atan2(this.x - out.x, this.z - out.z);
   }
   // où il est (le milieu de son corps), pour le prendre ; on le soulève
   centre(v) { return v.set(this.x, this.y + 0.11, this.z); }
-  prise() { this.etat = 'porte'; this.tEtat = 0; this.tPorte = 0; this.tortille = 0; this.duree = 5 + this.rnd() * 5; this.sur = null; this.plan.length = 0; this.viser(PORTE, 6); this.capot.k = -1; }
+  prise() { this.etat = 'porte'; this.tEtat = 0; this.tPorte = 0; this.tortille = 0; this.sur = null; this.plan.length = 0; this.viser(PORTE, 6); this.capot.k = -1; }
   // dans les bras : le milieu de son corps juste au-dessus des mains, en travers de la poitrine, la tête à gauche du joueur
   suivrePorteur(dt) {
     const P = this.porteur, j = P.parent;
@@ -1422,21 +1441,23 @@ export class Chat {
     this.h = versAngle(this.h, j.rotation.y + PI / 2, 5 * dt); this.v = 0; this.om = 0;
   }
   // posé : il s'étire, s'en va ; s'il saute des bras, il atterrit devant
-  pose() { this.etat = 'debout'; this.y = sol(this.x, this.z); this.poser(DEBOUT); this.replacerPieds(); this.faire(this.rnd() < 0.5 ? 'toilette' : 'assis', 4 + this.rnd() * 4); }
-  sauterDesBras() {
-    const j = this.porteur.parent, h = j ? j.rotation.y : this.h, x = this.x + Math.sin(h) * 0.7, z = this.z + Math.cos(h) * 0.7;
+  pose() { this.tPose = 2.5; this.etat = 'debout'; this.y = sol(this.x, this.z); this.poser(DEBOUT); this.replacerPieds(); this.faire(this.rnd() < 0.5 ? 'toilette' : 'assis', 4 + this.rnd() * 4); }
+  // vers : un point où il veut aller (on l'emportait hors de chez lui : il saute de ce côté-là, puis y file)
+  sauterDesBras(vers = null) {
+    const j = this.porteur.parent, h = vers ? Math.atan2(vers.x - this.x, vers.z - this.z) : j ? j.rotation.y : this.h, x = this.x + Math.sin(h) * 0.7, z = this.z + Math.cos(h) * 0.7;
     this.c.lacher();
     this.sur = { nom: 'bras', y: this.y }; this.etat = 'debout'; this.poser(VOL);
     SONDE.set(x, 0, z); const libre = !this.c.col.resoudre(SONDE, 0.1);
     this.plan.length = 0; this.sauter(libre ? x : this.x, sol(x, z), libre ? z : this.z, null, 0.02);
-    this.plan.push({ t: 'faire', etat: 'toilette', duree: 5 + this.rnd() * 3 });
+    if (vers) this.plan.push({ t: 'va', x: vers.x, z: vers.z, v: V_TROT }, { t: 'faire', etat: 'toilette', duree: 4 + this.rnd() * 3 });
+    else this.plan.push({ t: 'faire', etat: 'toilette', duree: 5 + this.rnd() * 3 });
   }
   get porte() { return this.etat === 'porte'; }
   // (main.js : on monte dans un véhicule, on entre quelque part, le geste est interrompu : il saute)
   lacher() { if (this.etat === 'porte') this.sauterDesBras(); }
 
   taches(t, vu) {
-    if (!this.m || !this.g.visible || this.etat === 'porte' || (this.sur && this.sur.vehicule)) return;
+    if (!this.m || !this.g.visible || this.etat === 'porte' || this.sur === TOIT || (this.sur && this.sur.vehicule)) return;
     const y = this.sur ? this.sur.y : sol(this.x, this.z);
     if (vu(this.m, this.x, this.z)) t.poser(this.x, this.z, 0.13, 0.3, this.h, y);
   }

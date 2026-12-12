@@ -1403,3 +1403,14 @@ Trois agents, chacun dans sa copie, fusionnés et vérifiés ici.
 **Le banc `visiteurs`** tombait encore sous `verifie`, même un banc à la fois (4 invités servis au bar au lieu de 5 ; ou un seul client chez Marc) ; seul, deux fois sur deux passé. Ses deux attentes doublées (180 essais au bar, 480 pas chez Marc) : ce qu'il vérifie ne change pas.
 
 **Fragile** : en conduite assistée, le tracteur attelé à la citerne attendait 47 s au carrefour de l'allée quand la départementale est chargée (le banc la dégage, comme celui de l'habillage) ; la sortie du hangar de la CUMA est étroite pour les machines larges (un demi-tour en trois temps qui peut frôler un mât) ; la scène de la coopérative se joue toute seule (pont-bascule et réception trop serrés pour manœuvrer à la main).
+
+## 12/12/2026 · Le chat dans les bras, et sur le toit du hangar
+
+Teddy : « quand on s'approche du chat et qu'on fait la touche E, ça viendra prendre le chat dans ses bras et le caresser et on peut le reposer, sinon le chat se balade sur le parvis chasse les oiseaux et peut aussi se balader sur les toits de temps en temps ».
+
+- La touche E près de lui : « Prendre le chat dans les bras » (par terre ou sur le muret) ; arrêté, la main droite le caresse le long du dos (anim.js `wCaresseB`), il ronronne, plisse les yeux, penche la tête contre la main ; au bout de 4 s, on lui parle. Il reste dans les bras tant qu'on ne le pose pas (avant : 5 à 10 s, puis il se tortillait et sautait) ; E encore, « Poser le chat », devant soi ; posé, on ne le reprend pas avant 2,5 s (sinon E le reprenait aussitôt). Emporté à plus d'1,5 m hors de chez lui (par le portail), il se tortille, saute de ce côté-là et rentre. On monte dans un véhicule : il saute. La caresse à genoux d'avant et le piège du ventre sont retirés.
+- Le banc du chêne est dans le rond d'herbe, où le joueur n'entre pas : le chat y est hors de portée, comme en haut des barriques.
+- Le toit : le bac acier du hangar (5 m à l'égout, 11 degrés), vu de la cour entre la maison et le chai. Trois colonnes de palox vides contre son pignon ouest (2, 4 et 6), derrière la cuve à gazole, hors du chemin des vignes ; le jour, toutes les 5 à 10 minutes au plus, une fois sur cinq qu'il choisit quoi faire : l'allée, les palox de bond en bond, le toit, le faîtage, le soleil sur le pan sud, puis la descente. Les toits d'ardoise du chai et de la maison (6,2 et 7,2 m, 48 degrés) : écartés.
+- Trouvé en route : une pause au milieu d'un trajet (`faire`) finissait sur `choisir`, qui oubliait la suite du plan (aucun trajet n'en avait avant le toit) ; `dePlan` la reprend. Dans anim.js, une variable locale `lisse` masquait la fonction du même nom (« S is not a function » au premier pas).
+- Banc `chat` refait pour tout cela (la main près de l'échine 100 % du temps, sa course 22 cm ; le toit en 63 s depuis la cour, la descente) ; `CL.monterTouche(genre)` monte dans un véhicule comme du doigt (E poserait d'abord le chat).
+

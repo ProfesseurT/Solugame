@@ -4172,8 +4172,8 @@ if (scenario === 'chien') {
 
 if (scenario === 'chat') {
   // le chat du domaine (chat.js ; Teddy, 12/12/2026 : « création d'un chat et de toutes les intéractions cools avec ») : il
-  // vit dans la cour (perchoirs, balades, toilette) sans entrer dans le décor ; on le caresse (à genoux, debout s'il est sur
-  // le muret), on le prend dans les bras, il s'en échappe, on le pose ; le capot tiède du tracteur et du van, il en saute
+  // vit dans la cour (perchoirs, balades, toilette) sans entrer dans le décor ; la touche E le prend dans les bras, on l'y
+  // caresse, il y reste, on le pose (emporté hors de chez lui, il saute et rentre) ; le toit du hangar ; le capot tiède du tracteur et du van, il en saute
   // quand on monte ; il chasse les moineaux (ils s'envolent) ; il feule devant le chien ; il fuit un véhicule lancé sur lui ;
   // ses yeux la nuit ; le cadeau du matin ; les portes ouvertes ; le coût
   await ev(() => {
@@ -4181,7 +4181,7 @@ if (scenario === 'chat') {
     // (le chat posé en (x, z), cap h, dans un état et une posture, sans rien prévu ensuite)
     window.TCH = {
       poser(x, z, h, etat = 'assis', p = 1, duree = 60) {
-        C.sur = null; C.x = x; C.z = z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null;
+        C.sur = null; C.x = x; C.z = z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null; C.tPose = 0;
         C.faire(etat, duree, h); C.poser(p); C.replacerPieds(); C.tFeule = 30; C.tSalut = 60; C.vuJoueur = 0; C.calin = 0; CL.step(20);
       },
       etq: t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t)),
@@ -4219,117 +4219,182 @@ if (scenario === 'chat') {
         etats.add(C.etat); if (C.sur) perchoirs.add(C.sur.nom);
         if (!Number.isFinite(C.x + C.z + C.y + C.g.position.y)) nan++;
         if (!C.sur && C.etat !== 'saut' && !C.sansMurs) { n++; P.set(C.x, 0, C.z); if (CL.col.resoudre(P, 0.05)) dedans++; }
-        if (C.x < -113.2 || C.x > -62 || C.z < -71.2 || C.z > -33) hors++;
+        // (chez lui : la cour ; l'allée du hangar, les palox de son pignon et son toit, le chemin du toit)
+        const chezLui = (C.x > -113.2 && C.x < -62 && C.z > -71.2 && C.z < -33) || (C.x > -80.7 && C.x < -76.55 && C.z > -90.7 && C.z < -70.4) || (C.x > -78 && C.x < -60 && C.z > -94 && C.z < -80);
+        if (!chezLui) hors++;
       }
       log.push([`quatre minutes de vie : ${[...etats].join(', ')} ; perchoirs : ${[...perchoirs].join(', ') || 'aucun'} ; ${sauts} sauts`, etats.size >= 4 && sauts >= 2 && nan === 0]);
-      log.push([`jamais dans une boîte du décor au sol (${dedans} images sur ${n}), jamais hors de la cour (${hors}), jamais NaN (${nan})`, dedans === 0 && hors === 0 && nan === 0]);
+      log.push([`jamais dans une boîte du décor au sol (${dedans} images sur ${n}), jamais hors de chez lui (la cour, le chemin du toit : ${hors}), jamais NaN (${nan})`, dedans === 0 && hors === 0 && nan === 0]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
     return log;
   });
   for (const [msg, c] of r1) ok(c, msg);
-  // la caresse : assis par terre ; l'étiquette, le geste à genoux, la main sur lui, il ronronne, la bulle ; après, « Prendre
-  // le chat dans les bras »
+  // (Teddy, 12/12/2026 : « quand on s'approche du chat et qu'on fait la touche E, ça viendra prendre le chat dans ses bras et
+  // le caresser et on peut le reposer ») : E, il est dans les bras ; arrêté, la main droite le caresse le long du dos, il
+  // ronronne, plisse les yeux, penche la tête ; on lui parle ; il y reste ; E encore, on le pose
   const r2 = await ev(() => {
     const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
     try {
       T.poser(-92, -50, Math.PI / 2, 'assis', 1);
       CL.teleporter(-90.9, -50.2, -Math.PI / 2); CL.step(10);
-      log.push(['« Caresser le chat » à côté de lui', T.etq('Caresser le chat')]);
-      CL.agir();
-      let ron = false;
-      for (let i = 0; i < 400 && !(j.caresse && j.caresse.w > 0.95); i++) CL.step(1);
-      for (let i = 0; i < 60; i++) { CL.step(1); ron = ron || C.ronronne; window.TCH.dit = window.TCH.dit || T.bulle(C.etqJ); }
-      window.TCH.mainCaresse = j.caresse ? { ...j.caresse } : null;
-      log.push([`le geste : à genoux (${!!j.caresse && !j.caresse.debout}), le chat caressé (${C.etat}), il ronronne (${ron})`, !!j.caresse && !j.caresse.debout && C.etat === 'caresse' && ron]);
-    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
-    return log;
-  });
-  for (const [msg, c] of r2) ok(c, msg);
-  await capture('chat-caresse');
-  const r3 = await ev(() => {
-    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
-    try {
-      for (let i = 0; i < 900 && CL.joueur && J && window.TCH && !(C.etat !== 'caresse'); i++) { CL.step(1); window.TCH.dit = window.TCH.dit || T.bulle(C.etqJ); }
-      CL.finirGeste(); CL.step(5);
-      log.push([`la bulle du joueur (« ${window.TCH.dit} »), le chat attend (${C.etat}), « Prendre le chat dans les bras »`, !!window.TCH.dit && C.etat === 'apres' && T.etq('Prendre le chat dans les bras')]);
+      log.push(['à côté de lui : « Prendre le chat dans les bras » (la caresse à genoux n\'est plus)', T.etq('Prendre le chat dans les bras') && !T.etq('Caresser le chat')]);
       CL.agir(); CL.finirGeste(); CL.step(30);
       const dy = C.g.position.y - j.pos.y, d = Math.hypot(C.x - j.pos.x, C.z - j.pos.z);
       log.push([`dans les bras : porté (${C.etat}), les mains sous lui (joueur.porte), à ${d.toFixed(2)} m du joueur, ${dy.toFixed(2)} m au-dessus du sol, « Poser le chat »`,
         C.porte && j.porte === C.porteur && d < 0.45 && dy > 0.85 && dy < 1.2 && T.etq('Poser le chat')]);
-      C.duree = 60; // (qu'il reste dans les bras le temps de marcher)
+      // la main droite (os 9) le long de son dos : sa distance à l'échine (de la tête au bassin), sa course le long d'elle
+      const V3 = j.pos.constructor, mD = new V3(), a = new V3(), b = new V3();
+      let ron = false, pres = 0, n = 0, umin = 9, umax = -9, dit = '', pen = 0;
+      for (let i = 0; i < 360; i++) {
+        CL.step(1); ron = ron || C.ronronne; dit = dit || T.bulle(C.etqJ); pen = Math.max(pen, Math.abs(C.penche));
+        if (i < 60) continue;
+        j.m.os[9].getWorldPosition(mD); C.os[4].getWorldPosition(a); C.os[0].getWorldPosition(b);
+        const ab = b.clone().sub(a), L = ab.length(), u = mD.clone().sub(a).dot(ab) / (L * L), q = a.clone().addScaledVector(ab, Math.max(0, Math.min(1, u)));
+        n++; if (mD.distanceTo(q) < 0.16) pres++;
+        umin = Math.min(umin, u * L); umax = Math.max(umax, u * L);
+      }
+      window.TCH.caresseBras = { w: j.anim.wCaresseB, pres: pres / n, course: umax - umin };
+      log.push([`arrêté, la main droite le caresse (poids ${j.anim.wCaresseB.toFixed(2)}) : près de son échine ${(100 * pres / n).toFixed(0)} % du temps, sa course le long du dos ${(umax - umin).toFixed(2)} m ; il ronronne (${ron}), penche la tête (${pen.toFixed(2)}) ; on lui parle (« ${dit} »)`,
+        j.anim.wCaresseB > 0.9 && pres / n > 0.6 && umax - umin > 0.15 && ron && pen > 0.1 && !!dit]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r2) ok(c, msg);
+  await ev(() => { const j = CL.joueur, h = j.h + 0.9; CL.photo(j.pos.x + Math.sin(h) * 1.9, 1.45, j.pos.z + Math.cos(h) * 1.9, j.pos.x, 1.15, j.pos.z); CL.step(1); });
+  await capture('chat-bras');
+  const r3 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      CL.photo();
       const x0 = j.pos.x, z0 = j.pos.z;
-      CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; CL.step(20);
+      CL.ctrl.ky = -1; CL.step(90);
+      const wm = j.anim.wCaresseB;
+      CL.ctrl.ky = 0; CL.step(20);
       const dd = Math.hypot(C.x - j.pos.x, C.z - j.pos.z);
-      log.push([`on marche (${Math.hypot(j.pos.x - x0, j.pos.z - z0).toFixed(1)} m) : il suit dans les bras (à ${dd.toFixed(2)} m)`, Math.hypot(j.pos.x - x0, j.pos.z - z0) > 1 && C.porte && dd < 0.45]);
+      log.push([`on marche (${Math.hypot(j.pos.x - x0, j.pos.z - z0).toFixed(1)} m) : il suit dans les bras (à ${dd.toFixed(2)} m), tenu des deux mains (la caresse à ${wm.toFixed(2)})`, Math.hypot(j.pos.x - x0, j.pos.z - z0) > 1 && C.porte && dd < 0.45 && wm < 0.3]);
+      // il y reste : 30 s (avant, il se tortillait et sautait au bout de 5 à 10 s)
+      let tort = false;
+      for (let i = 0; i < 1800 && C.porte; i++) { CL.step(1); tort = tort || C.tortille > 0; }
+      log.push([`30 s plus tard, toujours dans les bras (${C.porte}), sans se tortiller (${!tort})`, C.porte && !tort]);
+      // E : on le pose devant soi
+      log.push(['« Poser le chat »', T.etq('Poser le chat')]);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      const repris = T.etq('Prendre le chat dans les bras');
+      log.push([`posé devant soi : à terre (${C.etat}), à ${Math.hypot(C.x - j.pos.x, C.z - j.pos.z).toFixed(2)} m, les mains libres (${!j.porte}, la caresse ${j.caresseBras}) ; pas repris aussitôt (${!repris})`, !repris && !C.porte && !j.porte && !j.caresseBras && Math.hypot(C.x - j.pos.x, C.z - j.pos.z) < 0.9 && Math.abs(C.g.position.y - CL.relief.sol(C.x, C.z)) < 0.1]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
     return log;
   });
   for (const [msg, c] of r3) ok(c, msg);
-  await ev(() => { const j = CL.joueur, h = j.h + 0.9; CL.photo(j.pos.x + Math.sin(h) * 2.1, 1.35, j.pos.z + Math.cos(h) * 2.1, j.pos.x, 1.0, j.pos.z); CL.step(1); });
-  await capture('chat-bras');
   const r4 = await ev(() => {
     const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
     try {
-      CL.photo();
-      // il s'impatiente : il se tortille et saute
-      C.tPorte = C.duree - 0.1;
-      let tort = false;
-      for (let i = 0; i < 240 && C.porte; i++) { CL.step(1); tort = tort || C.tortille > 0; }
-      CL.step(120);
-      log.push([`il se tortille (${tort}) et saute des bras : à terre (${C.etat}, y ${(C.y - CL.relief.sol(C.x, C.z)).toFixed(2)} m), les mains libres`, tort && !C.porte && !j.porte && !C.sur && Math.abs(C.g.position.y - CL.relief.sol(C.x, C.z)) < 0.12]);
-      // le reprendre, le poser
-      T.poser(C.x, C.z, C.h, 'assis', 1);
-      CL.teleporter(C.x + 1, C.z, -Math.PI / 2); CL.step(5);
-      CL.agir(); CL.finirGeste(); CL.step(3);
+      // emporté hors de chez lui (par le portail) : il se tortille, saute et rentre dans la cour
+      T.poser(-90, -38, 0, 'assis', 1);
+      CL.teleporter(-90, -39.2, 0); CL.step(5);
       CL.agir(); CL.finirGeste(); CL.step(10);
-      CL.agir(); CL.finirGeste(); CL.step(10);
-      log.push([`caressé, pris, posé devant soi : à terre (${C.etat}), à ${Math.hypot(C.x - j.pos.x, C.z - j.pos.z).toFixed(2)} m, les mains libres`, !C.porte && !j.porte && Math.hypot(C.x - j.pos.x, C.z - j.pos.z) < 0.9]);
+      const pris = C.porte;
+      CL.ctrl.ky = -1;
+      let tort = false, pas = 0;
+      for (; pas < 600 && C.porte; pas++) { CL.step(1); tort = tort || C.tortille > 0; }
+      const zSaut = j.pos.z;
+      CL.ctrl.ky = 0;
+      CL.step(600);
+      log.push([`pris (${pris}), emporté par le portail : il se tortille (${tort}) et saute (le joueur en z = ${zSaut.toFixed(1)}, le muret en -33,5), puis rentre dans la cour (${C.x.toFixed(1)}, ${C.z.toFixed(1)})`,
+        pris && tort && !C.porte && !j.porte && zSaut > -33.5 && C.z < -34.6 && C.z > -71 && C.x > -113 && C.x < -76.3]);
       // dans les bras, on monte dans un véhicule : il saute
       T.poser(-96, -52, 0, 'assis', 1);
       CL.teleporter(-95, -52, -Math.PI / 2); CL.step(5);
-      CL.agir(); CL.finirGeste(); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10);
-      const pris = C.porte;
-      CL.remonter('van'); CL.step(60);
-      log.push([`dans les bras (${pris}), on monte dans le van : il saute (${C.etat}), personne ne le tient`, pris && !C.porte && J.auVolant]);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      const pris2 = C.porte;
+      // (E poserait d'abord le chat : on touche le van, comme du doigt)
+      CL.monterTouche('van'); CL.step(60);
+      log.push([`dans les bras (${pris2}), on monte dans le van : il saute (${C.etat}), personne ne le tient`, pris2 && !C.porte && J.auVolant]);
       CL.agir(); CL.finirGeste(); CL.step(10);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
     return log;
   });
   for (const [msg, c] of r4) ok(c, msg);
-  // sur le muret : on le caresse debout ; il n'y est pas « pris dans les bras » ailleurs que du muret ; sur le banc du chêne,
-  // personne ne le caresse
-  const r5 = await ev(() => {
+  // sur le muret, on le prend aussi ; sur le banc du chêne (dans le rond) et en haut des barriques, il est hors de portée
+  const r6 = await ev(() => {
     const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
     try {
       C.percher('muret', -101, 'pain'); C.tFeule = 30; C.calin = 0; CL.step(10);
       CL.teleporter(-101.2, -34.45, 0); CL.step(10);
-      log.push([`sur le muret (y ${C.y.toFixed(2)}) : « Caresser le chat »`, C.sur && C.sur.nom === 'muret' && T.etq('Caresser le chat')]);
-      CL.agir();
-      for (let i = 0; i < 400 && !(j.caresse && j.caresse.w > 0.95); i++) CL.step(1);
-      CL.step(40);
-      log.push([`debout (${!!j.caresse && j.caresse.debout}), la main sur le chat (à ${j.caresse ? Math.hypot(C.teteMonde.x - j.pos.x, C.teteMonde.z - j.pos.z).toFixed(2) : '?'} m)`, !!j.caresse && j.caresse.debout && C.etat === 'caresse']);
-    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
-    return log;
-  });
-  for (const [msg, c] of r5) ok(c, msg);
-  await capture('chat-muret');
-  const r6 = await ev(() => {
-    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
-    try {
-      CL.finirGeste(); CL.step(5);
-      log.push([`du muret, on le prend aussi (« Prendre le chat dans les bras »)`, T.etq('Prendre le chat dans les bras')]);
-      C.percher('banc', 0, 'dort'); CL.step(5);
-      CL.teleporter(C.x + 0.9, C.z, -Math.PI / 2); CL.step(5);
-      log.push([`sur le banc du chêne (y ${C.y.toFixed(2)}) : rien à faire`, C.sur && C.sur.nom === 'banc' && !T.etq('Caresser le chat')]);
+      log.push([`sur le muret (y ${C.y.toFixed(2)}) : « Prendre le chat dans les bras »`, C.sur && C.sur.nom === 'muret' && T.etq('Prendre le chat dans les bras')]);
+      CL.agir(); CL.finirGeste(); CL.step(20);
+      log.push([`pris du muret : dans les bras (${C.porte}), le joueur resté dans la cour (z ${j.pos.z.toFixed(2)}, le muret en -33,5)`, C.porte && j.pos.z < -33.8]);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      C.percher('banc', 0, 'dort'); C.tPose = 0; CL.step(5);
+      { const a = C.angleChene; CL.teleporter(-99.5 + Math.cos(a) * 3.6, -46.5 + Math.sin(a) * 3.6, Math.atan2(-Math.cos(a), -Math.sin(a))); CL.step(5); } // (au bord du rond, face au chat)
+      log.push([`sur le banc du chêne (y ${C.y.toFixed(2)}), dans le rond où l'on n'entre pas : hors de portée`, C.sur && C.sur.nom === 'banc' && !T.etq('Prendre le chat dans les bras')]);
       T.loin();
       C.percher('barriques', 0, 'dort'); CL.step(30);
-      log.push([`en haut des barriques du chantier (y ${C.g.position.y.toFixed(2)})`, C.sur && C.sur.nom === 'barriques' && C.g.position.y > 1.3]);
+      CL.teleporter(-78.6, -45.2, Math.PI / 2); CL.step(5);
+      log.push([`en haut des barriques du chantier (y ${C.g.position.y.toFixed(2)}) : hors de portée`, C.sur && C.sur.nom === 'barriques' && C.g.position.y > 1.3 && !T.etq('Prendre le chat dans les bras')]);
+      T.loin();
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
     return log;
   });
   for (const [msg, c] of r6) ok(c, msg);
   await ev(() => { const C = CL.chat; CL.photo(C.x - 1.6, 1.9, C.z + 1.2, C.x, 1.45, C.z); CL.step(2); });
   await capture('chat-barriques');
+  // le toit du hangar (Teddy, 12/12/2026 : « peut aussi se balader sur les toits de temps en temps ») : de la cour, l'allée
+  // jusqu'au pied des palox du pignon, trois bonds de palox en palox, un dernier sur le toit ; il monte au faîtage, s'y
+  // assoit ; puis il redescend par le même chemin jusqu'à la cour ; jamais dans une boîte du décor au sol
+  const rT = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], V = CL.camera.position.constructor, P = new V();
+    try {
+      // (le joueur dans la cour, près de l'aire : à plus de 70 m de la caméra, le chat ne vit plus)
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.teleporter(-88, -60, 2.6); CL.step(2);
+      T.poser(-84, -58, 0, 'debout', 0, 1);
+      C.tToit = 0; C.versToit();
+      const route = [];
+      let dedans = 0, n = 0, ecart = 0, faitage = false, i = 0, yFait = 0, nan = 0;
+      for (; i < 240 * 60 && !faitage; i++) {
+        CL.step(1);
+        if (!Number.isFinite(C.x + C.z + C.y)) nan++;
+        const nom = C.sur ? `${C.sur.nom} ${C.sur.nom === 'toit' ? '' : C.sur.y.toFixed(2)}`.trim() : null;
+        if (nom && route[route.length - 1] !== nom) route.push(nom);
+        if (!C.sur && C.etat !== 'saut') { n++; P.set(C.x, 0, C.z); if (CL.col.resoudre(P, 0.05)) dedans++; }
+        if (C.sur && C.sur.nom === 'toit') { ecart = Math.max(ecart, Math.abs(C.g.position.y - C.sur.surface(C.x, C.z)) > 0.25 ? 1 : 0); if (Math.abs(C.z + 87) < 0.2 && (C.etat === 'guette' || C.etat === 'assis') && C.tEtat > 2) { faitage = true; yFait = C.y; } }
+      }
+      window.TCH.toit = { route, secondes: i / 60 };
+      log.push([`il monte au toit du hangar (de la cour, à 34 m) en ${(i / 60).toFixed(0)} s : ${route.join(' > ')}`, route.join(',') === 'palox 1.53,palox 3.05,palox 4.57,toit' && faitage]);
+      log.push([`assis sur le faîtage (y ${yFait.toFixed(2)}), le corps sur la pente du toit en chemin ; au sol, jamais dans une boîte du décor (${dedans} images sur ${n}) ; jamais NaN (${nan})`, Math.abs(yFait - 6.54) < 0.02 && !ecart && dedans === 0 && nan === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of rT) ok(c, msg);
+  await ev(() => { const C = CL.chat; CL.photo(-86, 1.7, -58, C.x, C.y + 0.3, C.z); CL.step(2); });
+  await capture('chat-toit-cour');
+  await ev(() => { const C = CL.chat; CL.photo(C.x - 2.4, C.y + 0.9, C.z + 2.2, C.x, C.y + 0.15, C.z); CL.step(2); });
+  await capture('chat-toit');
+  await ev(() => { CL.photo(-80.5, 2.4, -86.0, -77.2, 2.2, -92.0); CL.step(2); });
+  await capture('chat-palox');
+  const rT2 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], V = CL.camera.position.constructor, P = new V();
+    try {
+      CL.photo();
+      // au soleil sur le pan sud, puis il redescend
+      C.plan.length = 0; C.aller([{ t: 'va', x: -70, z: -83.2, v: 0.55 }, { t: 'faire', etat: 'pain', duree: 4 }]);
+      for (let i = 0; i < 40 * 60 && !(C.etat === 'pain' && C.tEtat > 1); i++) CL.step(1);
+      const yP = C.g.position.y, sP = C.sur && C.sur.surface ? C.sur.surface(C.x, C.z) : NaN;
+      log.push([`couché au soleil sur le pan sud (y ${yP.toFixed(2)}, le toit ${sP.toFixed(2)} ; incliné de ${(C.g.rotation.x * 57.3).toFixed(1)} et ${(C.g.rotation.z * 57.3).toFixed(1)} degrés)`, C.sur && C.sur.nom === 'toit' && C.etat === 'pain' && Math.abs(yP - sP) < 0.2 && Math.abs(Math.hypot(C.g.rotation.x, C.g.rotation.z) - 0.182) < 0.03]);
+      C.descendre();
+      const route = [];
+      let dedans = 0, n = 0, i = 0;
+      for (; i < 120 * 60 && !(C.z > -69 && !C.sur && C.etat !== 'saut' && C.etat !== 'va'); i++) {
+        CL.step(1);
+        const nom = C.sur ? `${C.sur.nom} ${C.sur.nom === 'toit' ? '' : C.sur.y.toFixed(2)}`.trim() : null;
+        if (nom && route[route.length - 1] !== nom) route.push(nom);
+        if (!C.sur && C.etat !== 'saut') { n++; P.set(C.x, 0, C.z); if (CL.col.resoudre(P, 0.05)) dedans++; }
+      }
+      log.push([`il redescend en ${(i / 60).toFixed(0)} s : ${route.join(' > ')} > la cour (${C.x.toFixed(1)}, ${C.z.toFixed(1)}, ${C.etat}) ; jamais dans une boîte du décor (${dedans} images sur ${n})`,
+        route.join(',') === 'toit,palox 4.57,palox 3.05,palox 1.53' && C.z > -71 && C.z < -34.5 && C.x > -113 && C.x < -76.3 && !C.sur && dedans === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of rT2) ok(c, msg);
   // le capot tiède : le tracteur garé dans la cour depuis peu ; il y saute (par le garde-boue) ; on remonte : il en saute
   // en râlant, à côté, jamais dessous
   const capot = async (genre) => {

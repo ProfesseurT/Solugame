@@ -146,7 +146,7 @@ export class Anim {
     this.conduite = false; this.hp = 0; this.px = 0; this.pz = 0; this.braq = 0; this.lat = 0;
     this.meche = 0; this.mecheV = 0; this.telVu = false; this.vt = 0;
     this.wServ = 0; this.wVerre = 0;
-    this.wPorte = 0; this.wOutil = 0; this.accroupi = 0; this.pile = new THREE.Vector3(0, 0.95, 0.36); this.pileL = 0.2;
+    this.wPorte = 0; this.wCaresseB = 0; this.wOutil = 0; this.accroupi = 0; this.pile = new THREE.Vector3(0, 0.95, 0.36); this.pileL = 0.2;
     this.F = new Float64Array(4);
     this.wFume = 0; this.tFume = 2 + r() * 6; this.uFume = -1; this.fRepos = r() < 0.6 ? 1 : 0; this.fAutre = r() < 0.5 ? 1 : 0;
     this.wParle = 0; this.att = 0; this.tAtt = 4 + r() * 10; this.wAtt = 0; this.tCligne = 0.5 + r() * 4; this.cligne = 0;
@@ -233,8 +233,18 @@ export class Anim {
     /* ------------------------------------------------ la pile de cartons, tenue des deux mains par le carton du bas */
     if (this.wPorte > 0.01) {
       const P = this.pile, l = this.pileL + 0.03;
-      this.brasIK(0, P.x + l, P.y + 0.02, P.z - 0.03, 0.8, -0.5, -0.5, this.wPorte);
-      this.brasIK(3, P.x - l, P.y + 0.02, P.z - 0.03, -0.8, -0.5, -0.5, this.wPorte);
+      // (le chat dans les bras, arrêté : main.js p.caresseBras ; la main gauche sous son poitrail, la droite le caresse le
+      // long du dos, de la tête, à gauche, jusqu'à la croupe, puis revient par-dessus ; Teddy, 12/12/2026)
+      const wc = this.wCaresseB += ((p.caresseBras && immobile ? 1 : 0) - this.wCaresseB) * k5;
+      this.brasIK(0, P.x + l - 0.04 * wc, P.y + 0.02 - 0.02 * wc, P.z - 0.03, 0.8, -0.5, -0.5, this.wPorte);
+      let xd = P.x - l, yd = P.y + 0.02, zd = P.z - 0.03;
+      if (wc > 0.01) {
+        const u = (t % 1.7) / 1.7, aller = u < 0.62, v = aller ? u / 0.62 : (u - 0.62) / 0.38, q = v * v * (3 - 2 * v); // (lisse : masqué ici par un booléen)
+        xd = mix(xd, aller ? mix(P.x + 0.1, P.x - 0.13, q) : mix(P.x - 0.13, P.x + 0.1, q), wc);
+        yd = mix(yd, P.y + 0.12 + (aller ? 0.012 : 0.07) * Math.sin(Math.PI * v), wc);
+        zd = mix(zd, P.z - 0.01, wc);
+      }
+      this.brasIK(3, xd, yd, zd, -0.8, -0.5, -0.5, this.wPorte);
     }
 
     /* ------------------------------------------------ un outil tenu des deux mains (parvis.js : la lance du nettoyeur) :
