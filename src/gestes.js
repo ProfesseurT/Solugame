@@ -134,6 +134,17 @@ const MONTEES = {
     T.push({ d: 0.5, t: 'assis', corps: [m.siege.x, Y, m.siege.z], cap: 0, assis: 1, jambes: 0, mains: [null, null], penche: 0 });
     return construire({ corps: [xc + 0.42, 0, zm], cap: -PI2 }, T, { son: 'marche', baisse: 0.3 });
   },
+  // le chariot élévateur de la coopérative (cooperative.js : machineConduite ; montee : x, le flanc, z, le milieu de
+  // l'ouverture entre les montants, F, le plancher ; 12/12/2026) : face au poste, la main gauche au montant avant, la droite
+  // au dossier, le pied gauche sur le plancher ; on se hisse, assis au bord du siège, puis on se tourne vers l'avant
+  chariot: m => {
+    const { x, z, F } = m.montee, s = m.siege;
+    return construire({ corps: [x + 0.42, 0, z], cap: -PI2 }, [
+      { d: 0.45, t: 'pas', pieds: [[x - 0.22, F, z + 0.1], undefined], corps: [x + 0.12, 0.22, z], cap: -1.3, mains: [[x - 0.08, 1.45, z + 0.5], [x - 0.3, 1.25, s.z - 0.3]], penche: 0.15 },
+      { d: 0.4, t: 'assis', corps: [s.x + 0.24, F, s.z + 0.08], cap: -0.8, assis: 0.8, jambes: 0.6, penche: 0.2, mains: [undefined, null] },
+      { d: 0.35, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [undefined, [s.x - 0.08, F, s.z + 0.4]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
+    ], { son: 'marche', baisse: 0.2 });
+  },
   // un car (autocar.js : modeleCar ; montee : x, le flanc de la porte, z, son milieu) : face à la porte avant, on monte la
   // marche, la main gauche à la barre jaune ; dedans, on se tourne vers le poste, on passe devant le pupitre, on s'assoit
   car: m => {
@@ -567,32 +578,32 @@ export class Gestes {
   tomber(v, sorti) {
     const j = () => this.j, A = new THREE.Vector3(), B = new THREE.Vector3();
     let psi = 0;
-    const W = v.m.dims.emprise[0][1], s = v.m.siege, ouverte = Math.abs(v.m.porte.rotation.y - v.m.porteOuverte) < 0.05, ch = v.m.chute; // (un car : par la porte, à droite)
+    const W = v.m.dims.emprise[0][1], s = v.m.siege, ouverte = !v.m.porte || Math.abs(v.m.porte.rotation.y - v.m.porteOuverte) < 0.05, ch = v.m.chute; // (un car : par la porte, à droite ; sans portière, le chariot élévateur de la coopérative : il en saute)
     return [...(ouverte ? [] : [this.portiere(v, 1)]), {
       action: () => {
         const g = j().m.groupe;
         g.getWorldPosition(A); this.c.scene.attach(g); g.rotation.order = 'YXZ';
         // face à la voiture, les pieds contre elle, couché sur le dos : la tête au loin
         psi = v.p.h - (ch ? ch.cote : 1) * Math.PI / 2;
-        versMonde(v, ch ? [ch.x, 0, ch.z] : [W + 0.45, 0, s.z], B); B.y = 0;
+        versMonde(v, ch ? [ch.x, 0, ch.z] : [W + 0.45, 0, s.z], B); B.y = solA(B.x, B.z, v.p.pos.y); // (le sol sous lui : sur le plateau de la coopérative, à 20 m)
         j().transition = 1; j().baisse = 0;
       },
     }, {
       duree: 0.45,
       maj: (dt, t, u) => {
         const p = j(), g = p.m.groupe;
-        g.position.set(mix(A.x, B.x, u), mix(A.y, 0.12, u) + Math.sin(Math.PI * u) * 0.3, mix(A.z, B.z, u));
+        g.position.set(mix(A.x, B.x, u), mix(A.y, B.y + 0.12, u) + Math.sin(Math.PI * u) * 0.3, mix(A.z, B.z, u));
         g.rotation.set(-1.5 * u, psi, 0);
         p.transition = 1 - 0.6 * u;
         p.sync(dt, t);
-        if (u >= 1) { p.pos.set(B.x, 0, B.z); sorti(); }
+        if (u >= 1) { p.pos.set(B.x, B.y, B.z); sorti(); }
       },
     }, {
       duree: 0.65,
       maj: (dt, t, u, T) => { const p = j(), g = p.m.groupe; g.rotation.x = -1.5 + Math.sin(T * 9) * 0.04 * (1 - u); p.transition = 0.4 * (1 - u); p.sync(dt, t); },
     }, {
       duree: 0.55,
-      maj: (dt, t, u) => { const p = j(), g = p.m.groupe; g.rotation.x = -1.5 * (1 - u); g.position.y = 0.12 * (1 - u); p.sync(dt, t); },
+      maj: (dt, t, u) => { const p = j(), g = p.m.groupe; g.rotation.x = -1.5 * (1 - u); g.position.y = B.y + 0.12 * (1 - u); p.sync(dt, t); },
     }, {
       action: () => {
         const p = j(), g = p.m.groupe;

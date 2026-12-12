@@ -88,6 +88,7 @@ class Meuble {
     this.plage = { morceaux: [], it: this }; this.atlas = { morceaux: [] };
     this.nuits = []; this.fils = []; this.taches = []; this.boites = [];
     // en jeu : debout, tombe (il tombe), couche (par terre), equipe (l'équipe s'en occupe)
+    this.rang = undefined; // (son rang au registre : Mobilier ; 2, ceux de la coopérative, cooperative.js)
     this.etat = 'debout'; this.g = null; this.chute = null; this.du = 0; this.h = 1; this.y0 = 0;
     this.large = 0.15; this.obs = null; // (sa demi-largeur, d'après son maillage ; ce que voient ceux qui roulent : COUCHES)
     this.iNuit = undefined; // (sa flaque dans les lumières de Solumatic : monde.js)
@@ -149,7 +150,7 @@ const CONTENUS = {
   corbeille: { choc: [['papier', 3], ['froisse', 3], ['epluchure', 1], ['canette', 1.5]], sol: [['canette', 2], ['bouteille', 1], ['froisse', 2], ['papier', 1], ['trognon', 1]], n: [4, 10], nSol: [2, 4] },
 };
 const LOURDS = new Set(['canette', 'bouteille', 'noir', 'trognon']); // (ce qui se répand reste par terre jusqu'à l'équipe)
-const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car']); // (pas le vélo)
+const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car', 'etroit', 'vendangeuse', 'enjambeurC', 'elevateur']); // (pas le vélo ; les machines de la coopérative, main.js : MACHINES)
 const V_VELO = 4.2; // m/s : un vélo plus lancé que ça renverse une poubelle, une corbeille, une boîte aux lettres
 const CASE = 8;
 const REM = { Z0: -3.25, Z1: 2.95, W: 2.3 }; // (la remorque de palox attelée : remorque.js, REMORQUE)
@@ -292,8 +293,9 @@ export class Mobilier {
   // c : { scene, camera, col, hud, son, emettre, reseau (reseau.js), passantVit(p, dt, danger, ecraseur), secouer(k) }
   constructor(c) {
     this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
-    // (les boîtes aux lettres et les poubelles après les poteaux et les panneaux : NOUVEAUX)
-    { const L = this.liste, avant = L.filter(it => !NOUVEAUX.has(it.genre)), apres = L.filter(it => NOUVEAUX.has(it.genre)); L.length = 0; L.push(...avant, ...apres); L.forEach((it, k) => { it.k = k; }); }
+    // (les boîtes aux lettres et les poubelles après les poteaux et les panneaux : NOUVEAUX ; puis les balises et les
+    // panneaux de la coopérative, 12/12/2026 : rang 2, cooperative.js)
+    { const L = this.liste, rang = it => it.rang ?? (NOUVEAUX.has(it.genre) ? 1 : 0), R = [0, 1, 2].map(r => L.filter(it => rang(it) === r)); L.length = 0; for (const l of R) L.push(...l); L.forEach((it, k) => { it.k = k; }); }
     // ce qui vole d'une boîte aux lettres, d'une poubelle (particules.js) ; une canette qui tombe et roule, une bouteille
     // de plastique, entendues de près (pas deux à la fois)
     this.debris = new Debris(c.scene, c.camera, c.col);

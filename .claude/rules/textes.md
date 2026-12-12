@@ -22,3 +22,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (12/12/2026) `VELOS` : le dérapage du joueur à vélo, `travers` (arrêté pile en travers, le pied posé, de temps en temps), `derape` (trop en travers, il se couche), `releveDerape` (il se relève).
 
 (12/12/2026) `CHAT` (le chat du domaine : son nom, ses étiquettes, les répliques du joueur à la caresse, dans les bras, au piège du ventre, au capot, au cadeau, ses bulles) ; `CHARGEMENT` (la barre de chargement : le titre, l'attente, le nom de chaque étape de la construction).
+
+(12/12/2026) `CUMA` : les noms des machines de la coopérative (`noms`, pour « Prendre ... », « Emprunter ... », « Voler ... », « Monter dans ... »), ce que dit celui qui prête (`pretee`), à qui on vole (`volee`), et le tractoriste ou le cariste qui attend sa machine (`attente`).
