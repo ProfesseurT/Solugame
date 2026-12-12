@@ -5610,9 +5610,16 @@ if (scenario === 'lendemain') {
       T.degager();
       CL.teleporter(-60, 10, -Math.PI / 2); CL.step(60 * 2);
       log.push(['loin de la place, la palette et le chariot de la mairie sont rentrés (plus dessinés, plus de boîtes)', T.mairie('rien')]);
-      T.descendre(); CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60 * 2);
+      T.descendre(); CL.teleporter(-99, -57, 0); CL.step(3);
+      // (les portes ouvertes finies avant de dormir : sans quoi la mission 5 ne commence pas au réveil, au hasard du temps)
+      for (let i = 0; i < 600 && Q.etape !== 'libre'; i++) CL.step(1);
+      CL.dormir(); CL.step(60 * 2);
       const R = J.remorque, tr = CL.vehicule('tracteur').p.pos;
-      log.push(['la nuit d\'après : la remorque, vide, et le tracteur rangés sous le hangar ; le domaine est à nous', Q.etape === 'libre' && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
+      // (12/12/2026) les portes ouvertes finies, la nuit d'après lance la mission 5 (main.js dormir) : la remorque, vide de
+      // matériel, porte la citerne au bord de l'allée (mission5.js, vracMonde.sortir) ; avant, elle était rangée sous le hangar
+      const V5 = CL.vrac, cit = CL.mRem.citerne.groupe.visible;
+      log.push([`la nuit d'après, la mission 5 commence (${V5.etape}) : la remorque, vide de matériel, et sa citerne (${cit ? 'là' : 'absente'}) au bord de l'allée, le tracteur sous le hangar ; la fête rangée`, Q.etape === 'libre' && V5.etape !== 'avant' && V5.actif && cit && !R.attelee && !CL.mRem.materiel.visible
+        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
       // (le dimanche, les ouvriers du parvis ne travaillent pas : le lundi, ils parlent encore de la fête ; le mardi, plus)
       const jP = Math.floor(J.minutes / 1440), P = CL.parvis, cleLundi = P.c.cle(P.jour);
       J.minutes += 1440; const cleMardi = P.c.cle(P.jour); J.minutes -= 1440;
