@@ -2483,7 +2483,8 @@ function reperes(dt, ego, cible) {
   const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && !jeu.dedans && !jeu.auVolant;
   const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
   if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
-  hud.placer(etqChat, chat.g.position.x, chat.g.position.y + (acChat === 'poser' ? 0.9 : 0.75), chat.g.position.z, !!acChat);
+  // (sur son corps : sa bulle est au-dessus de lui, celle du joueur au-dessus de sa tête, quand il le porte)
+  hud.placer(etqChat, chat.g.position.x, chat.g.position.y + 0.3, chat.g.position.z, !!acChat);
   const bete = caresse || !!acChat;
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   // un chariot du Grand Panier (chariots.js) : « Pousser le chariot », « Relever le chariot », « Prendre un chariot » à
