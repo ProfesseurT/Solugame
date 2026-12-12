@@ -241,7 +241,8 @@ export const VITISOFT = {
     ['Contacts', [['clients', 'Clients / contacts'], ['commerciaux', 'Commerciaux'], ['courtiers', 'Courtiers'], ['transporteurs', 'Transporteurs']]],
     ['Factures', [['factures', 'Liste des factures / Règlements'], ['faire', 'Faire une facture'], ['remises', 'Règlements / Remises banque'], ['avoirs', 'Avoirs']]],
     ['Commandes / Pro forma', [['commandes', 'Liste des commandes / BL'], ['commande', 'Faire une commande / BL'], ['proforma', 'Pro forma']]],
-    ['Produits / Stocks', [['produits', 'Produits'], ['reservations', 'Réservations'], ['achats', 'Achats'], ['depots', 'Dépôts']]],
+    // (Interventions : l'entrée de Teddy, 12/12/2026, où se note l'habillage ; HABILLAGE.interv, ses sources)
+    ['Produits / Stocks', [['produits', 'Produits'], ['interventions', 'Interventions'], ['reservations', 'Réservations'], ['achats', 'Achats'], ['depots', 'Dépôts']]],
     ['Déclarations douanes', [['drm', 'DRM / DMS'], ['capsules', 'Capsules']]],
     ['Analyse', [['statistiques', 'Statistiques'], ['commissions', 'Commissions'], ['comptabilite', 'Comptabilité']]],
   ],
@@ -725,7 +726,8 @@ export const TRAITEMENT = {
    son entrepôt, pour l'habillage ; puis (Teddy, 24/11/2026) de grosses quantités : six palox sur une remorque, que seul
    le tracteur tire ; puis (Teddy, 25/11/2026) l'échantillon pris au chai, la remorque préparée par un salarié pendant
    qu'on est au labo (il aide à l'atteler), l'imprimerie dans une petite zone d'activités hors du village, son message
-   une nuit après (ou six heures), la remorque à aller rechercher et à poser au chai. Le lendemain de la journée de
+   une nuit après (ou six heures), la remorque à aller rechercher et à poser au chai ; puis (Teddy, 12/12/2026) les palox
+   rangés au chai, l'intervention d'habillage dans Vitisoft (interv, ses sources). Le lendemain de la journée de
    traitement : jeudi 10 décembre quand chaque mission a tenu dans sa journée (la date suit les jours du jeu : outils.js,
    dateJeu) ; le message de l'imprimerie, le lendemain matin. Les professionnels ne travaillent pas la nuit (Teddy,
    26/11/2026 ; outils.js, HORAIRES) : le labo, Marc, l'imprimerie fermés, ce qui a besoin d'eux attend le matin. Le BAT (bon à tirer) :
@@ -796,6 +798,10 @@ export const HABILLAGE = {
     reprendre: 'Allez chercher la remorque à l\'imprimerie : arrêtez-vous à l\'entrée de la cour',
     chai: 'Ramenez la remorque au chai, et dételez-la dans la cour',
     marc: 'Marc rentre les palox au chai, avec le transpalette',
+    // (les palox rangés au chai : l'intervention d'habillage dans Vitisoft, au portable du bureau du chai ; interv, plus bas)
+    interv: 'Au bureau du chai, notez l\'habillage dans Vitisoft, sur le portable',
+    intervPC: 'Vitisoft : Produits / Stocks, Interventions, l\'habillage du Clos 2025',
+    finPC: 'L\'habillage est noté dans Vitisoft : levez-vous du portable',
     fin: 'Le Clos 2025 est habillé',
     // la nuit (outils.js : HORAIRES) : ce qui attend un professionnel fermé, quand rien ne reste à faire seul
     nuit: {
@@ -850,11 +856,12 @@ export const HABILLAGE = {
     sms: [{ qui: '', txt: 'L\'imprimerie : c\'est habillé ! Je vais chercher la remorque, en tracteur.' }],
     julienAide: [{ qui: 'Julien', txt: 'Bonjour ! Mettez-vous en travers, là, et reculez sur le timon. Je m\'occupe de la goupille.' }],
     versChai: [{ qui: 'Julien', txt: 'C\'est bon ! Bonne route, et bonne vente.' }, { qui: '', txt: 'Je la ramène au chai.' }],
-    fin: [{ qui: '', txt: 'Le Clos 2025 est habillé, et chaque bouteille dit ce qu\'elle contient.' }],
+    fin: [{ qui: '', txt: 'C\'est noté dans Vitisoft : 3 600 bouteilles du Clos 2025 prêtes à vendre. Et chaque bouteille dit ce qu\'elle contient.' }],
     // Marc, à la fin : il rentre les palox au chai avec le transpalette ; quand on fonce sur lui, il s'écarte en criant
     // (Teddy, 25/11/2026). Marc tutoie, dans tout le jeu : un salarié du domaine, qui travaille avec nous (Teddy, 28/11/2026)
     marcDecharge: [{ qui: 'Marc', txt: 'Laisse, je m\'en occupe : je rentre les palox au chai avec le transpalette.' }],
-    marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }],
+    marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }, { qui: 'Marc', txt: 'Six palox de 600, ça fait 3 600 bouteilles habillées. Pense à le noter dans Vitisoft, au bureau.' },
+      { qui: '', txt: 'Une intervention d\'habillage, sur le portable du bureau du chai : le stock saura ce qui est prêt à vendre.' }],
     marcCri: 'Attention aux accidents du travail ! Ça va te coûter cher !',
   },
   // l'appli : ce que le jeu rappelle (consignes, pas Viticode) et les refus quand la fiche ne correspond pas au bulletin
@@ -884,6 +891,60 @@ export const HABILLAGE = {
     copie: 'Lien copié.',
     mineur: 'Cette fiche est réservée aux personnes majeures.',
   },
+  /* L'intervention d'habillage dans Vitisoft (mission3.js : intervAFaire, brouillon, noterIntervention, stock ; pc.js : les
+     écrans Produits et Interventions). Les libellés « Interventions » (une entrée de Produits / Stocks), « Nouvelle
+     intervention » et le type « Habillage » viennent de Teddy, chef de produit (12/12/2026 : « pour l'habillage, il
+     faudrait faire l'intervention dans Vitisoft : habillage »). Ce que fait Vitisoft, seulement ce que dit vitisoft.fr, page
+     de la gestion des stocks (dépôt du site, src/pages/fonctionnalites/gestion-stocks-vin.astro, lue le 12/12/2026) :
+     « les habillages sont gérés comme des opérations de stock : vous savez ce qui est prêt à vendre et ce qui reste à
+     habiller » ; « Le même vin, nu ou habillé, suivi distinctement » ; « Mise en bouteille, habillage, coffret, dépôt-vente,
+     vente : Vitisoft suit chaque bouteille à chaque étape » ; « La vente décompte le stock » (la caisse des portes
+     ouvertes, mission 4, décompte donc ce qu'elle vend). Vitisoft n'a pas d'appli téléphone : l'intervention se note sur
+     l'ordinateur seulement. Le stock du domaine, les numéros et les dates des interventions : fictifs (les produits sont
+     ceux de la caisse, PORTES.produits). Un palox (la caisse-palette de 1,2 x 1 m, bouteilles couchées, remorque.js) :
+     600 bouteilles ; les six du Clos 2025 : 3 600 ; le carton ouvert du chai (six bouteilles, cinq une fois l'échantillon
+     parti au labo) n'est pas allé à l'imprimerie : il reste nu. */
+  interv: {
+    vin: 'clos2025', palox: 6, parPalox: 600, carton: 6, max: 6000, // (max : le plus que la saisie propose, dix palox)
+    // le stock en bouteilles : [produit, nom, nues, habillées] avant l'habillage (le Clos 2025 : ses palox et le carton,
+    // mission3.js : stock)
+    stock: [['clos2025', 'Le Clos 2025, rouge', 0, 0], ['closRouge', 'Cuvée du Clos, rouge', 0, 1128], ['closBlanc', 'Cuvée du Clos, blanc', 480, 642],
+      ['perrieres', 'Les Perrières 2024, blanc', 1200, 354], ['cremant', 'Crémant du Clos', 0, 516]],
+    contenant: 'Bouteille 75 cl',
+    // les interventions déjà notées : numéro, date, type, produit, bouteilles ; le numéro de celle du jour
+    anciennes: [['INT-0041', '05/11/2026', 'Habillage', 'Cuvée du Clos, blanc', 1200], ['INT-0040', '20/10/2026', 'Habillage', 'Crémant du Clos', 900]],
+    numero: 'INT-0042',
+    types: [['habillage', 'Habillage']], avant: 'Nues (tirées-bouchées)', apres: 'Habillées',
+    // les libellés des écrans de Vitisoft (pc.js)
+    l: {
+      titre: 'Interventions', liste: 'Liste des interventions', nouvelle: 'Nouvelle intervention', enregistrer: 'Enregistrer', annuler: 'Annuler',
+      numero: 'N°', date: 'Date', type: 'Type', produit: 'Produit', bouteilles: 'Bouteilles', de: 'Avant', vers: 'Après', moins: '− 600', plus: '+ 600',
+      stock: 'Stock en bouteilles', contenant: 'Contenant', nues: 'Nues, à habiller', habillees: 'Habillées, prêtes à vendre',
+      nuesC: 'Nues', habilleesC: 'Habillées', // (au téléphone, la ligne en fiche : l'étiquette courte de chaque chiffre)
+      nuesDe: n => `${n} nues`,
+    },
+    note: 'Les habillages sont des opérations de stock, et la vente décompte le stock : vous savez ce qui est prêt à vendre et ce qui reste à habiller.',
+    enregistree: n => `Intervention ${n} enregistrée : le Clos 2025 passe de nu à habillé.`,
+    // le jeu qui parle, en haut de Vitisoft (comme la consigne du bulletin dans Viticode)
+    consigne: {
+      menu: 'Les six palox habillés sont au chai : notez-le dans Produits / Stocks, Interventions.',
+      liste: 'Touchez « Nouvelle intervention ».',
+      saisie: q => `Le type : Habillage. Le produit : le Clos 2025. Les six palox de 600 bouteilles : ${q} bouteilles, de nues à habillées. Puis « Enregistrer ».`,
+      fait: 'C\'est noté : le stock dit ce qui est prêt à vendre et ce qui reste à habiller. Levez-vous du portable.',
+    },
+    // ce qui ne correspond pas : refusé, et le jeu dit pourquoi (comme la fiche Viticode)
+    refus: {
+      pasPret: 'Les palox habillés ne sont pas encore au chai : l\'habillage se note une fois qu\'ils y sont rangés.',
+      fait: 'L\'habillage du Clos 2025 est déjà noté.',
+      type: 'Choisissez le type de l\'intervention : Habillage.',
+      vin: 'Choisissez le produit habillé : le Clos 2025.',
+      autreVin: n => `${n} : pas habillé aujourd'hui. Les six palox de l'imprimerie, c'est le Clos 2025.`,
+      qte0: 'Le nombre de bouteilles : celles des six palox.',
+      trop: (n, nues) => `${n} : il n'y a que ${nues} bouteilles nues.`,
+      qte: (q, total) => `${q} bouteilles : l'imprimerie a habillé les six palox, 600 bouteilles chacun, ${total} en tout. Le carton ouvert du chai reste nu.`,
+    },
+    penseBete: { titre: 'Dans Vitisoft', ligne: 'Noter l\'habillage du Clos 2025' },
+  },
   // la fiche côté consommateur, dans sa langue (la langue du téléphone par défaut)
   langues: {
     fr: { nom: 'Français', couleur: 'Couleur', rouge: 'rouge', alcool: 'Alcool', millesime: 'Millésime', appellation: 'Appellation', ingredients: 'Ingrédients', raisins: 'Raisins', conservateurs: 'Conservateurs et antioxydants', sulfites: 'Sulfites', bio: '(*) Issus de l\'agriculture biologique.', decl: 'Déclaration nutritionnelle (/ 100 ml)', energie: 'Energie', glucides: 'Glucides', sucres: 'dont Sucres', negl: 'Contient des quantités négligeables de : Matières grasses, Acides gras saturés, Protéines, Sel', labels: 'Labels', labelBio: 'Agriculture biologique', conso: 'Consommation responsable', abus: 'L\'abus d\'alcool est dangereux pour la santé. Toujours consommer avec modération.', age: 'Avez-vous plus de 18 ans ?', oui: 'oui', non: 'non' },
@@ -904,12 +965,14 @@ export const HABILLAGE = {
     livre: ['Livré', 'La remorque est à l\'imprimerie'],
     decharge: ['Palox rentrés', 'La ligne d\'habillage tourne'],
     sms: ['Message', 'Imprimerie Saint-Vincent : c\'est habillé'],
+    auChai: ['Au chai', 'Les six palox habillés du Clos 2025'],
     fin: ['Habillé', 'Le Clos 2025, avec son QR code'],
   },
   finCarte: {
     sur: 'Fin de la mission 3',
     titre: 'C\'est ça, Viticode.',
-    texte: 'Une fiche produit et son QR code, gratuitement. On scanne la bouteille : les ingrédients et la déclaration nutritionnelle, dans sa langue. 3 500 comptes Viticode.',
+    // (la dernière phrase : l'intervention d'habillage dans Vitisoft, d'après vitisoft.fr ; interv, plus haut)
+    texte: 'Une fiche produit et son QR code, gratuitement. On scanne la bouteille : les ingrédients et la déclaration nutritionnelle, dans sa langue. 3 500 comptes Viticode. Et l\'habillage noté dans Vitisoft : vous savez ce qui est prêt à vendre et ce qui reste à habiller.',
     h: 'Dans Viticode',
     suite: [
       'Gratuit, nombre de fiches produit illimité',
@@ -1380,7 +1443,7 @@ export const MISSIONS = {
   liste: [
     { id: 'tournee', n: 'Mission 1', titre: 'La tournée de Noël', texte: 'Les commandes au téléphone, les livraisons au bourg, le chèque, la dégustation, puis Vitisoft au bureau du chai.' },
     { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans le Registre phyto.' },
-    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, les bouteilles habillées à l\'entrepôt de l\'imprimerie.' },
+    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, les bouteilles habillées à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
   ],
   // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission

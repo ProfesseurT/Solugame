@@ -24,6 +24,8 @@
 //   ramène au bureau), la feuille de dégustation du bar au-dessus du portable.
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
+// La mission 3, l'habillage (Teddy, 12/12/2026) : l'intervention d'habillage, Produits / Stocks > Interventions, et le
+// stock, Produits (plus bas : interv..., habill... ; mission3.js tient l'état).
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
@@ -87,6 +89,7 @@ export class PC {
       if (nom.startsWith('cs-')) { this.caisse.action(a); this.afficher(); return; }
       if (nom.startsWith('bv-')) { this.brevo.action(a); this.afficher(); return; }
       if (nom.startsWith('po-')) { this.actionPortes(a); this.afficher(); return; }
+      if (nom.startsWith('iv-')) { this.actionInterv(a); this.afficher(); return; } // (mission 3 : l'intervention d'habillage)
       if (nom === 'lancer' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; }
       if (nom === 'lancer') { this.lancer(arg); this.afficher(); return; }
       if (nom === 'tache') { this.fenetre = this.fenetre === arg ? null : arg; this.afficher(); return; }
@@ -94,6 +97,7 @@ export class PC {
       if (nom === 'fermerF') {
         // Vitisoft fermé quand tout est fait au retour de la tournée : on se lève, c'est la fin de la mission
         if (arg === 'vitisoft' && m.toutFait && m.etape === 'pc') { this.lever(); return; }
+        if (arg === 'vitisoft' && this.habill.etape === 'fin') { this.lever(); return; } // (mission 3 : l'habillage noté)
         this.ouvertes = this.ouvertes.filter(f => f !== arg); this.fenetre = this.ouvertes[0] || null;
         this.afficher(); return;
       }
@@ -205,6 +209,7 @@ export class PC {
   }
   // la vue où s'ouvre Vitisoft : celle qu'attend la mission 4, ou le tableau de bord
   vueVoulue() {
+    if (this.aFaireHabill()) return 'interventions'; // (mission 3 : l'habillage à noter)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return 'accueil';
     return f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : f.quoi === 'routage' ? 'courrier' : 'clients';
@@ -294,6 +299,7 @@ export class PC {
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(Math.min(P4.caisse.i, PORTES.clients.length), PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
+    if (H && H.rentree && ['jour', 'fin'].includes(H.etape)) { const N = HX.interv.penseBete; return note(N.titre, [[N.ligne, H.interv]]); } // (l'intervention d'habillage)
     if (H && H.actif && H.bulletin && !H.envoye) return note('Dans Viticode', [['Créer la fiche du Clos 2025', H.publiee], ['La tester', H.testee], ['Télécharger le QR code', H.telecharge], ['L\'envoyer à l\'imprimerie', H.envoye]]);
     if (R && R.actif && R.parcelles.some(p => p.traitee && !p.notee)) return note('Registre phyto', R.jour.map(p => ['Noter ' + p.nom, p.notee]));
     const r = m.retardataire.statut, livrees = m.clients.filter(c => ['livree', 'facturee', 'transmise'].includes(c.statut));
@@ -412,6 +418,7 @@ export class PC {
   }
   // l'entrée du menu à toucher (mise en évidence) quand la mission attend une autre vue de Vitisoft
   menuVoulu() {
+    if (this.aFaireHabill()) return this.menuHabill(); // (mission 3 : Interventions)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return null;
     const v = f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : 'clients';
@@ -419,6 +426,7 @@ export class PC {
   }
   // la consigne du jeu en haut de Vitisoft (comme le Registre phyto : c'est le jeu qui parle, pas l'appli)
   consigneVs() {
+    const h = this.consigneHabill(); if (h) return h; // (mission 3 : l'intervention d'habillage)
     const P4 = this.jeu.portes, f = this.aFaire(), K = O.consigne, S = PORTES.selection;
     if (!P4 || !P4.actif) return '';
     let t = '';
@@ -503,10 +511,78 @@ export class PC {
       <section class="po-boite"><header>${esc(S.campagne)}</header>${camp}<p class="vs-note">${esc(S.note)}</p></section></div>`;
   }
 
+  /* ------------------------------------------------------------ mission 3 : l'intervention d'habillage */
+  // (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage » ; textes.js
+  // HABILLAGE.interv, ses sources ; mission3.js : intervAFaire, brouillon, verifierInterv, noterIntervention, stock) : les six
+  // palox rangés au chai, Produits / Stocks > Interventions, « Nouvelle intervention » : le type, le produit, le nombre de
+  // bouteilles, de nues à habillées ; ce qui ne correspond pas est refusé, avec la raison ; enregistrée, Vitisoft passe à
+  // Produits : le stock, le Clos 2025 habillé, prêt à vendre, et ce qui reste nu. Ces deux vues sont là dans toutes les
+  // missions (le stock suit l'habillage et les ventes de la caisse) ; la saisie, seulement pendant la mission 3.
+  get habill() { return this.jeu.habillage; }
+  // ce que la mission 3 attend sur l'ordinateur (Vitisoft mis en évidence), ou null
+  aFaireHabill() { const H = this.habill; return H && H.intervAFaire ? { app: 'vitisoft', quoi: 'interv' } : null; }
+  // l'entrée du menu à toucher : Interventions
+  menuHabill() { return this.vue === 'interventions' ? null : 'interventions'; }
+  // la consigne du jeu en haut de Vitisoft, ou ''
+  consigneHabill() {
+    const H = this.habill, X = HX.interv, K = X.consigne;
+    let t = '';
+    if (H.intervAFaire) t = this.vue !== 'interventions' ? K.menu : H.brouillon ? K.saisie((X.palox * X.parPalox).toLocaleString('fr-FR')) : K.liste;
+    else if (H.etape === 'fin' && H.interv) t = K.fait;
+    return t ? `<p class="consigne vs-consigne">${esc(t)}</p>` : '';
+  }
+  // les vues de Vitisoft de l'habillage, ou ''
+  vueHabill() { return this.vue === 'produits' ? this.habillStock() : this.vue === 'interventions' ? this.interventions() : ''; }
+  actionInterv(a) {
+    const H = this.habill, [nom, x] = a, X = HX.interv;
+    const refus = t => { son.jouer('erreur'); this.toast(t); };
+    if (nom === 'iv-nouvelle') { const r = H.nouvelleIntervention(); if (r) refus(r); }
+    else if (nom === 'iv-type' || nom === 'iv-vin') H.reglerInterv(nom.slice(3), x);
+    else if (nom === 'iv-qte') H.reglerInterv('qte', Number(x));
+    else if (nom === 'iv-annuler') H.annulerIntervention();
+    else if (nom === 'iv-enregistrer') {
+      const r = H.noterIntervention();
+      if (r) refus(r); else { this.voir('produits'); this.toast(X.enregistree(X.numero)); }
+    }
+  }
+  // Produits : le stock en bouteilles, nues (à habiller) et habillées (prêtes à vendre)
+  habillStock() {
+    const H = this.habill, X = HX.interv, L = X.l, nb = n => n.toLocaleString('fr-FR'), fait = H.intervFaite;
+    const lignes = H.stock().map(([id, nom, nues, hab]) => `<tr><td data-l="${esc(L.produit)}"><b>${esc(nom)}</b></td><td data-l="${esc(L.contenant)}">${esc(X.contenant)}</td>
+      <td data-l="${esc(L.nuesC)}" class="n">${nb(nues)}</td><td data-l="${esc(L.habilleesC)}" class="n">${id === X.vin && fait ? `<span class="vs-ok">${nb(hab)}</span>` : nb(hab)}</td></tr>`).join('');
+    return `<h2>Produits</h2><table class="vs-grille"><caption>${esc(L.stock)}</caption>
+      <thead><tr><th>${esc(L.produit)}</th><th>${esc(L.contenant)}</th><th class="n">${esc(L.nues)}</th><th class="n">${esc(L.habillees)}</th></tr></thead><tbody>${lignes}</tbody></table>
+      <p class="vs-note">${esc(X.note)}</p>`;
+  }
+  // Interventions : la saisie (pendant la mission 3), et la liste
+  interventions() {
+    const H = this.habill, X = HX.interv, L = X.l, B = H.brouillon, nb = n => n.toLocaleString('fr-FR');
+    const lignes = H.interventions().map(([n, d, t, p, q]) => `<tr><td data-l="${esc(L.numero)}"><b>${n}</b></td><td data-l="${esc(L.date)}">${d}</td><td data-l="${esc(L.type)}">${esc(t)}</td>
+      <td data-l="${esc(L.produit)}">${esc(p)}</td><td data-l="${esc(L.bouteilles)}" class="n">${nb(q)}</td><td data-l="${esc(L.de)}">${esc(X.avant)}</td><td data-l="${esc(L.vers)}">${esc(X.apres)}</td></tr>`).join('');
+    const liste = `<table class="vs-grille"><caption>${esc(L.liste)}</caption>
+      <thead><tr><th>${esc(L.numero)}</th><th>${esc(L.date)}</th><th>${esc(L.type)}</th><th>${esc(L.produit)}</th><th class="n">${esc(L.bouteilles)}</th><th>${esc(L.de)}</th><th>${esc(L.vers)}</th></tr></thead><tbody>${lignes}</tbody></table>`;
+    const nouvelle = H.etape === 'jour' && !H.interv && !B ? `<p class="po-bas"><button class="vs-bt vert gros${H.intervAFaire ? ' guide' : ''}" data-a="iv-nouvelle">${esc(L.nouvelle)}</button></p>` : '';
+    return `<h2>${esc(L.titre)}</h2>${B ? this.intervSaisie() : nouvelle}${liste}`;
+  }
+  // « Nouvelle intervention » : le type, le produit (ceux qui ont des bouteilles nues), le nombre de bouteilles, de nues à
+  // habillées ; ce qu'il faut toucher ensuite mis en évidence
+  intervSaisie() {
+    const H = this.habill, X = HX.interv, L = X.l, B = H.brouillon, g = H.guideInterv, nb = n => n.toLocaleString('fr-FR');
+    const opt = (a, t, on, gd) => `<button class="${on ? 'on' : ''}${gd ? ' guide' : ''}" data-a="${a}">${esc(t)}</button>`;
+    const rangee = (t, c, fixe) => `<div class="po-filtre${fixe ? ' fixe' : ''}"><span>${esc(t)}</span><div class="po-opts">${c}</div></div>`;
+    const types = X.types.map(([id, t]) => opt('iv-type:' + id, t, B.type === id, g === 'type')).join('');
+    const vins = H.stock().filter(s => s[2] > 0).map(([id, nom, nues]) => opt('iv-vin:' + id, `${nom} (${L.nuesDe(nb(nues))})`, B.vin === id, g === 'vin' && id === X.vin)).join('');
+    const qte = opt('iv-qte:-1', L.moins, false, g === 'moins') + `<span class="po-compte"><b>${nb(B.qte)}</b> ${esc(L.bouteilles.toLowerCase())}</span>` + opt('iv-qte:1', L.plus, false, g === 'plus');
+    const fixe = t => `<button class="on" disabled>${esc(t)}</button>`;
+    return `<section class="po-boite"><header>${esc(L.nouvelle)}</header><div class="po-filtres">
+      ${rangee(L.type, types)}${rangee(L.produit, vins)}${rangee(L.bouteilles, qte)}${B.type ? rangee(L.de, fixe(X.avant), true) + rangee(L.vers, fixe(X.apres), true) : ''}</div>
+      <footer><button class="vs-bt" data-a="iv-annuler">${esc(L.annuler)}</button><button class="vs-bt vert${g === 'enregistrer' ? ' guide' : ''}" data-a="iv-enregistrer">${esc(L.enregistrer)}</button></footer></section>`;
+  }
+
   vitisoft(m) {
     const vue = this.vue === 'courrier' ? 'clients' : this.vue, gm = this.menuVoulu();
     const menu = V.menu.map(([r, items]) => `<b>${esc(r)}</b>${items.map(([id, t]) => `<button class="${id === vue ? 'on' : ''}${id === gm ? ' guide' : ''}" data-a="vue:${id}">${esc(t)}</button>`).join('')}`).join('');
-    const corps = VUES.includes(this.vue) ? this[this.vue](m) : this.vuePortes() || this.fiche();
+    const corps = VUES.includes(this.vue) ? this[this.vue](m) : this.vueHabill() || this.vuePortes() || this.fiche();
     return `<div class="vs"><header class="vs-barre"><button data-a="vue:accueil">VITISOFT</button><span>${esc(V.domaine)}</span></header>
       <div class="vs-corps"><nav class="vs-menu">${menu}</nav><main class="vs-main">${this.consigneVs()}${corps}</main></div>
       ${this.reglement ? this.fenReglement(m) : ''}</div>`;
@@ -536,7 +612,7 @@ export class PC {
     }
     // mission 4 : l'appli que la mission attend (son icône, ou sa fenêtre dans la barre des tâches, mise en évidence) ;
     // l'icône de Brevo une fois la campagne créée
-    const voulu = (this.aFaire() || {}).app, P4 = this.jeu.portes;
+    const voulu = (this.aFaire() || this.aFaireHabill() || {}).app, P4 = this.jeu.portes;
     const icone = id => `<button class="pc-ico${this.conseil === id || (voulu === id && !this.ouvertes.includes(id)) ? ' conseil' : ''}" data-a="lancer:${id}"><span class="ic ${id}">${ICONES[id]}</span>${NOMS[id]}</button>`;
     const taches = this.ouvertes.map(id => `<button class="pc-t${f === id ? ' on' : ''}${voulu === id && f !== id ? ' guide' : ''}" data-a="tache:${id}" aria-label="${NOMS[id]}"><span class="ic ${id}">${ICONES[id]}</span><b>${NOMS[id]}</b></button>`).join('');
     const boutons = id => `<button data-a="reduire" aria-label="Réduire"><i class="moins"></i></button><button class="x" data-a="fermerF:${id}" aria-label="Fermer">×</button>`;
