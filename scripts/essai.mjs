@@ -12285,6 +12285,9 @@ if (scenario === 'tunnel') {
     const SR = 48000, DUREE = 50, p2 = await navigateur.newPage();
     p2.on('pageerror', e => erreurs.push('pageerror (son hors ligne) : ' + e.message));
     await p2.evaluateOnNewDocument((SR, DUREE) => {
+      // (le tirage au sort fixé dans cette page : les sons tirent leurs bruits par Math.random, et la crête des pétarades
+      // de la Vrille, comparée à celle d'un choc, allait de 0,24 à 0,28 d'un passage à l'autre, autour de sa borne ; 12/12/2026)
+      { let g = 0x2f6b4a1d; Math.random = () => { g = g + 0x6d2b79f5 | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
       const OAC = window.OfflineAudioContext;
       window.AudioContext = class extends OAC { constructor() { super(1, SR * DUREE, SR); window.__HL = this; } createMediaElementSource() { return this.createGain(); } resume() { return Promise.resolve(); } reprendre() { return super.resume(); } };
       window.webkitAudioContext = window.AudioContext;
