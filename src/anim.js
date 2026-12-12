@@ -31,8 +31,9 @@ const POSTE_TRACTEUR = { assise: 1.8, plancher: 1.54, volant: new THREE.Vector3(
 const BRAS = [OS.brasG, OS.coudeG, OS.mainG, OS.brasD, OS.coudeD, OS.mainD];
 // à vélo (velos.js : p.velo, un Float64Array de VL.N nombres) : le dessus de la selle, les poignées gauche et droite, les
 // axes des pédales gauche et droite (x, y, z, repère du vélo penché, en mètres) ; l'angle du pédalier ; danseuse et pied à
-// terre (0 à 1) ; le sol sous le pied gauche ; les doigts et la paume de la main gauche (des directions) ; le roulis du vélo
-export const VL = { selle: 0, mainG: 3, mainD: 6, pedG: 9, pedD: 12, mani: 15, danseuse: 16, pied: 17, sol: 18, doigts: 21, paume: 24, roulis: 27, N: 28 };
+// terre (0 à 1) ; le sol sous le pied posé ; les doigts et la paume de la main gauche (des directions) ; le roulis du vélo ;
+// le pied posé : 0 le gauche, 1 le droit (le dérapage à vélo : le pied du côté où l'on tourne, 12/12/2026)
+export const VL = { selle: 0, mainG: 3, mainD: 6, pedG: 9, pedD: 12, mani: 15, danseuse: 16, pied: 17, sol: 18, doigts: 21, paume: 24, roulis: 27, cote: 28, N: 29 };
 // fumer : la bouche, le filtre, la main (temporaires)
 const vBouche = new THREE.Vector3(), qMain = new THREE.Quaternion();
 // pose debout gardée le temps de la mélanger à la pose au volant (monter, descendre)
@@ -1008,6 +1009,13 @@ export class Anim {
      le genou gauche. Mélangée à la pose debout. */
   poseCaresse(C) {
     const o = this.o, dm = this.m.dim, w = C.w, b = o[OS.bassin];
+    // debout (le chat sur le muret) : la main seule, le buste un peu penché
+    if (C.debout) {
+      o[OS.poitrine].rotation.x = mix(o[OS.poitrine].rotation.x, 0.12, w);
+      this.reperes();
+      this.brasIK(3, C.x, C.y, C.z, -0.7, -0.5, -0.5, w);
+      return;
+    }
     b.position.y = mix(b.position.y, 0.53, w); b.position.z = mix(b.position.z, -0.06, w);
     b.rotation.set(mix(b.rotation.x, 0.1, w), mix(b.rotation.y, 0.12, w), b.rotation.z * (1 - w));
     o[OS.ventre].rotation.x = mix(o[OS.ventre].rotation.x, 0.3, w);
@@ -1091,11 +1099,12 @@ export class Anim {
      tournent (la cheville suit la pédale ; le pied pointe vers le bas en bas du coup de pédale, le talon descend en haut),
      les mains aux poignées, le regard devant. En danseuse : debout sur les pédales, le bassin au-dessus du pédalier, qui
      balance du côté de la pédale qui descend. Pied à terre : glissé devant la selle, le pied gauche au sol, le droit sur la
-     pédale haute, le corps droit quand le vélo penche. Une jambe ne tire jamais : le bassin descend s'il le faut. */
+     pédale haute, le corps droit quand le vélo penche ; ou le pied droit au sol (VL.cote : le dérapage, le pied du côté où
+     l'on tourne). Une jambe ne tire jamais : le bassin descend s'il le faut. */
   poseVelo(p, br) {
     const o = this.o, V = p.velo, k = 1 / this.m.echelle, dm = this.m.dim;
     if (!this.colonne) { this.colonne = o[OS.ventre].position.y + o[OS.poitrine].position.y + o[OS.brasG].position.y; this.epaule = Math.abs(o[OS.brasG].position.x); }
-    const dan = V[VL.danseuse], pied = V[VL.pied], th = V[VL.mani];
+    const dan = V[VL.danseuse], pied = V[VL.pied], th = V[VL.mani], pj = V[VL.cote] > 0.5 ? 1 : 0; // (pj : la jambe du pied posé)
     // le bassin : sur la selle ; en danseuse, au-dessus des pédales ; pied à terre, glissé devant
     const bal = Math.sin(th) * 0.05 * dan;
     let bx = V[VL.selle] * k + bal, by = V[VL.selle + 1] * k + 0.105 + 0.12 * dan - 0.06 * pied, bz = V[VL.selle + 2] * k - 0.035 + 0.1 * dan + 0.2 * pied;
@@ -1103,7 +1112,7 @@ export class Anim {
     for (let j = 0; j < 2; j++) {
       const P = j ? VL.pedD : VL.pedG, phi = j ? th : th + PI, tg = 0.21 + 0.14 * Math.cos(phi), c = Math.cos(tg), s = Math.sin(tg);
       let ax = V[P] * k, ay = V[P + 1] * k + 0.016 * k + CH * c + 0.11 * s, az = V[P + 2] * k + CH * s - 0.11 * c, a = tg;
-      if (j === 0 && pied > 0) { ax += (V[VL.sol] * k - ax) * pied; ay += (V[VL.sol + 1] * k + CH - ay) * pied; az += (V[VL.sol + 2] * k - az) * pied; a = tg * (1 - pied); }
+      if (j === pj && pied > 0) { ax += (V[VL.sol] * k - ax) * pied; ay += (V[VL.sol + 1] * k + CH - ay) * pied; az += (V[VL.sol + 2] * k - az) * pied; a = tg * (1 - pied); }
       PIEDS[6 * j + X] = ax; PIEDS[6 * j + Y] = ay; PIEDS[6 * j + Z] = az; PIEDS[6 * j + TG] = a;
       // la jambe atteint sa cheville : le bassin pas plus haut (raccordé sans cassure sur 3 cm)
       const sg = JAMBES[j][1], dx = ax - bx - sg * dm.xh, dz = az - bz, Lm = (L1 + L2) * 0.985;
@@ -1126,7 +1135,7 @@ export class Anim {
     o[OS.tete].rotation.set(-Math.min(0.95 * al, 0.95) + 0.04 + this.rp * 0.85, this.ry * 0.66, -roul * 0.3); // (le regard devant soi, la nuque relevée)
     this.reperes();
     JB[5] = 0.6;
-    for (let j = 0; j < 2; j++) { PIEDS[6 * j + LACET] = JAMBES[j][1] * (0.05 + 0.12 * pied * (1 - j)); this.jambeA(JAMBES[j][0], JAMBES[j][1], PIEDS, 6 * j); }
+    for (let j = 0; j < 2; j++) { PIEDS[6 * j + LACET] = JAMBES[j][1] * (0.05 + 0.12 * pied * (j === pj ? 1 : 0)); this.jambeA(JAMBES[j][0], JAMBES[j][1], PIEDS, 6 * j); }
     // les mains aux poignées : la paume (velos.js : celle de la main gauche ; la droite en miroir), les doigts autour
     const fx = V[VL.doigts], fy = V[VL.doigts + 1], fz = V[VL.doigts + 2], nx = V[VL.paume], ny = V[VL.paume + 1], nz = V[VL.paume + 2];
     for (let c = 0; c <= 3; c += 3) {

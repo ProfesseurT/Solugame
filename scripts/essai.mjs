@@ -118,6 +118,10 @@
 //             nuit)
 //   velo      le vélo du joueur : prendre un vélo garé, le chèque à vélo, pédaler, tourner, freiner, descendre, le reprendre,
 //             un vélo couché poussé par le van, la conduite assistée pas bloquée, emprunter le vélo d'un cycliste, la nuit
+//   velo-derapage  le dérapage à vélo (frein à main : espace, X, le doigt vers le bas et de côté) : à 4, 6, 8 m/s, le cap,
+//             la glisse, arrêté en travers, le pied posé du côté où il tourne, la trace, le crissement ; relâché, il se
+//             redresse ; rien ne contre-braque ; la conduite assistée ne prend pas la main ; l'herbe, le gravier ; la chute
+//             d'un vélo de course à 11 m/s, aucune à un dérapage normal ; le coût ; captures
 //   portes    la mission 4 de bout en bout : les invitations, la semaine, la veille (la cour rangée, tracteur, la mairie et
 //             son chariot élévateur, on reste au volant, installation meuble par meuble, banderole ; pas de lit tant que la cour n'est pas prête), le jour J (l'annonce
 //             avant le véhicule ; pas de lit pendant la fête), le traiteur, le portable, la caisse avec les visiteurs, Marc,
@@ -2015,7 +2019,7 @@ if (scenario === 'sauvegarde') {
   // récupéré, le prospect ajouté) s'enregistre ; la page rechargée, « Continuer » la reprend telle quelle, au domaine ; la
   // mission 1 gagnée se rejoue depuis le téléphone (app Missions, avec confirmation) ; la mission 2 avancée (une parcelle
   // en partie traitée, le registre) se reprend aussi
-  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 60000 });
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
   const r1 = await ev(() => {
     const m = CL.mission, J = CL.jeu, log = [], mi = id => document.querySelector(`.mi[data-m="${id}"]`);
     // une première partie : seule la mission 1 est ouverte, les deux autres attendent que la précédente soit gagnée
@@ -3203,7 +3207,7 @@ if (scenario === 'fermeture') {
   // jour) ; Vitisoft, le téléphone, la mission 2 et la mission 3 prennent la date du jour. Mission 3 : le labo fermé à
   // 18 h 40, l'échantillon le lendemain ; le BAT n'arrive pas la nuit ; Marc rentré, on n'attelle pas ; l'imprimerie
   // fermée ; le matin, le BAT arrive et Marc attelle.
-  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 60000 });
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
   // les petites briques des scénarios (dans la page) : définies une fois, sur window
   const briques = () => {
     const q = s => document.querySelector(s), J = CL.jeu, L = J.lieux, T = J.tel;
@@ -3524,7 +3528,7 @@ if (scenario === 'horstournee') {
   await capture('hors-tournee');
   // la page rechargée : la commande chargée revient sur la palette, la livrée le reste, la transmise aussi
   await page.reload({ waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
   {
     const s = await ev(() => {
       CL.jouer(); CL.step(120);
@@ -3705,7 +3709,7 @@ if (scenario === 'restaurateurs') {
   // la sauvegarde : la page rechargée, tout est repris (même sans « Continuer »)
   const avant = await ev(() => { CL.sauver(); return CL.restos.liste.map(r => r.id + ':' + r.statut).join(','); });
   await page.reload({ waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 60000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
   {
     const r = await ev(() => {
       CL.jouer(); CL.step(60);
@@ -4084,6 +4088,324 @@ if (scenario === 'chien') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+}
+
+if (scenario === 'chat') {
+  // le chat du domaine (chat.js ; Teddy, 12/12/2026 : « création d'un chat et de toutes les intéractions cools avec ») : il
+  // vit dans la cour (perchoirs, balades, toilette) sans entrer dans le décor ; on le caresse (à genoux, debout s'il est sur
+  // le muret), on le prend dans les bras, il s'en échappe, on le pose ; le capot tiède du tracteur et du van, il en saute
+  // quand on monte ; il chasse les moineaux (ils s'envolent) ; il feule devant le chien ; il fuit un véhicule lancé sur lui ;
+  // ses yeux la nuit ; le cadeau du matin ; les portes ouvertes ; le coût
+  await ev(() => {
+    const J = CL.jeu, C = CL.chat;
+    // (le chat posé en (x, z), cap h, dans un état et une posture, sans rien prévu ensuite)
+    window.TCH = {
+      poser(x, z, h, etat = 'assis', p = 1, duree = 60) {
+        C.sur = null; C.x = x; C.z = z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null;
+        C.faire(etat, duree, h); C.poser(p); C.replacerPieds(); C.tFeule = 30; C.tSalut = 60; C.vuJoueur = 0; C.calin = 0; CL.step(20);
+      },
+      etq: t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t)),
+      bulle: e => !e.el.hidden && e.el.textContent,
+      // l'écart (m) entre le corps du chat et l'emprise du véhicule v ; négatif : dedans
+      ecart(v) {
+        const h = v.p.h, c = Math.cos(h), s = Math.sin(h), fx = Math.sin(C.h), fz = Math.cos(C.h);
+        let m = 1e9;
+        for (const o of [0.12, -0.13]) {
+          const dx = C.x + fx * o - v.p.pos.x, dz = C.z + fz * o - v.p.pos.z, x = dx * c - dz * s, z = dx * s + dz * c;
+          for (const [x0, x1, z0, z1] of v.m.dims.emprise) {
+            const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1);
+            m = Math.min(m, ex || ez ? Math.hypot(ex, ez) : -Math.min(x - x0, x1 - x, z - z0, z1 - z));
+          }
+        }
+        return m;
+      },
+      loin() { CL.teleporter(-99, -22, 0); CL.step(5); },
+    };
+  });
+  const r1 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
+    try {
+      CL.jouer(); CL.step(120);
+      log.push([`le chat est là, dessiné (${C.m && C.m.nTri} triangles, ${C.m && C.m.os.length} os), sur le muret à 17 h 40 (${C.sur && C.sur.nom}, y ${C.y.toFixed(2)})`,
+        !!C.m && C.g.visible && C.m.nTri < 10000 && C.m.os.length === 30 && C.sur && C.sur.nom === 'muret' && Math.abs(C.y - 1.1) < 0.01]);
+      // sa vie, quatre minutes de jeu sans personne autour : ce qu'il fait, ses perchoirs ; jamais dans une boîte du décor au
+      // sol, jamais hors de la cour, jamais NaN
+      T.loin();
+      const etats = new Set(), perchoirs = new Set(), V = CL.camera.position.constructor, P = new V();
+      let dedans = 0, hors = 0, nan = 0, n = 0, sauts = 0, prev = C.etat;
+      for (let i = 0; i < 4 * 3600; i++) {
+        CL.step(1);
+        if (C.etat !== prev) { if (C.etat === 'saut') sauts++; prev = C.etat; }
+        etats.add(C.etat); if (C.sur) perchoirs.add(C.sur.nom);
+        if (!Number.isFinite(C.x + C.z + C.y + C.g.position.y)) nan++;
+        if (!C.sur && C.etat !== 'saut' && !C.sansMurs) { n++; P.set(C.x, 0, C.z); if (CL.col.resoudre(P, 0.05)) dedans++; }
+        if (C.x < -113.2 || C.x > -62 || C.z < -71.2 || C.z > -33) hors++;
+      }
+      log.push([`quatre minutes de vie : ${[...etats].join(', ')} ; perchoirs : ${[...perchoirs].join(', ') || 'aucun'} ; ${sauts} sauts`, etats.size >= 4 && sauts >= 2 && nan === 0]);
+      log.push([`jamais dans une boîte du décor au sol (${dedans} images sur ${n}), jamais hors de la cour (${hors}), jamais NaN (${nan})`, dedans === 0 && hors === 0 && nan === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r1) ok(c, msg);
+  // la caresse : assis par terre ; l'étiquette, le geste à genoux, la main sur lui, il ronronne, la bulle ; après, « Prendre
+  // le chat dans les bras »
+  const r2 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      T.poser(-92, -50, Math.PI / 2, 'assis', 1);
+      CL.teleporter(-90.9, -50.2, -Math.PI / 2); CL.step(10);
+      log.push(['« Caresser le chat » à côté de lui', T.etq('Caresser le chat')]);
+      CL.agir();
+      let ron = false;
+      for (let i = 0; i < 400 && !(j.caresse && j.caresse.w > 0.95); i++) CL.step(1);
+      for (let i = 0; i < 60; i++) { CL.step(1); ron = ron || C.ronronne; window.TCH.dit = window.TCH.dit || T.bulle(C.etqJ); }
+      window.TCH.mainCaresse = j.caresse ? { ...j.caresse } : null;
+      log.push([`le geste : à genoux (${!!j.caresse && !j.caresse.debout}), le chat caressé (${C.etat}), il ronronne (${ron})`, !!j.caresse && !j.caresse.debout && C.etat === 'caresse' && ron]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r2) ok(c, msg);
+  await capture('chat-caresse');
+  const r3 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      for (let i = 0; i < 900 && CL.joueur && J && window.TCH && !(C.etat !== 'caresse'); i++) { CL.step(1); window.TCH.dit = window.TCH.dit || T.bulle(C.etqJ); }
+      CL.finirGeste(); CL.step(5);
+      log.push([`la bulle du joueur (« ${window.TCH.dit} »), le chat attend (${C.etat}), « Prendre le chat dans les bras »`, !!window.TCH.dit && C.etat === 'apres' && T.etq('Prendre le chat dans les bras')]);
+      CL.agir(); CL.finirGeste(); CL.step(30);
+      const dy = C.g.position.y - j.pos.y, d = Math.hypot(C.x - j.pos.x, C.z - j.pos.z);
+      log.push([`dans les bras : porté (${C.etat}), les mains sous lui (joueur.porte), à ${d.toFixed(2)} m du joueur, ${dy.toFixed(2)} m au-dessus du sol, « Poser le chat »`,
+        C.porte && j.porte === C.porteur && d < 0.45 && dy > 0.85 && dy < 1.2 && T.etq('Poser le chat')]);
+      C.duree = 60; // (qu'il reste dans les bras le temps de marcher)
+      const x0 = j.pos.x, z0 = j.pos.z;
+      CL.ctrl.ky = -1; CL.step(90); CL.ctrl.ky = 0; CL.step(20);
+      const dd = Math.hypot(C.x - j.pos.x, C.z - j.pos.z);
+      log.push([`on marche (${Math.hypot(j.pos.x - x0, j.pos.z - z0).toFixed(1)} m) : il suit dans les bras (à ${dd.toFixed(2)} m)`, Math.hypot(j.pos.x - x0, j.pos.z - z0) > 1 && C.porte && dd < 0.45]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r3) ok(c, msg);
+  await ev(() => { const j = CL.joueur, h = j.h + 0.9; CL.photo(j.pos.x + Math.sin(h) * 2.1, 1.35, j.pos.z + Math.cos(h) * 2.1, j.pos.x, 1.0, j.pos.z); CL.step(1); });
+  await capture('chat-bras');
+  const r4 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      CL.photo();
+      // il s'impatiente : il se tortille et saute
+      C.tPorte = C.duree - 0.1;
+      let tort = false;
+      for (let i = 0; i < 240 && C.porte; i++) { CL.step(1); tort = tort || C.tortille > 0; }
+      CL.step(120);
+      log.push([`il se tortille (${tort}) et saute des bras : à terre (${C.etat}, y ${(C.y - CL.relief.sol(C.x, C.z)).toFixed(2)} m), les mains libres`, tort && !C.porte && !j.porte && !C.sur && Math.abs(C.g.position.y - CL.relief.sol(C.x, C.z)) < 0.12]);
+      // le reprendre, le poser
+      T.poser(C.x, C.z, C.h, 'assis', 1);
+      CL.teleporter(C.x + 1, C.z, -Math.PI / 2); CL.step(5);
+      CL.agir(); CL.finirGeste(); CL.step(3);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      log.push([`caressé, pris, posé devant soi : à terre (${C.etat}), à ${Math.hypot(C.x - j.pos.x, C.z - j.pos.z).toFixed(2)} m, les mains libres`, !C.porte && !j.porte && Math.hypot(C.x - j.pos.x, C.z - j.pos.z) < 0.9]);
+      // dans les bras, on monte dans un véhicule : il saute
+      T.poser(-96, -52, 0, 'assis', 1);
+      CL.teleporter(-95, -52, -Math.PI / 2); CL.step(5);
+      CL.agir(); CL.finirGeste(); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10);
+      const pris = C.porte;
+      CL.remonter('van'); CL.step(60);
+      log.push([`dans les bras (${pris}), on monte dans le van : il saute (${C.etat}), personne ne le tient`, pris && !C.porte && J.auVolant]);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r4) ok(c, msg);
+  // sur le muret : on le caresse debout ; il n'y est pas « pris dans les bras » ailleurs que du muret ; sur le banc du chêne,
+  // personne ne le caresse
+  const r5 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      C.percher('muret', -101, 'pain'); C.tFeule = 30; C.calin = 0; CL.step(10);
+      CL.teleporter(-101.2, -34.45, 0); CL.step(10);
+      log.push([`sur le muret (y ${C.y.toFixed(2)}) : « Caresser le chat »`, C.sur && C.sur.nom === 'muret' && T.etq('Caresser le chat')]);
+      CL.agir();
+      for (let i = 0; i < 400 && !(j.caresse && j.caresse.w > 0.95); i++) CL.step(1);
+      CL.step(40);
+      log.push([`debout (${!!j.caresse && j.caresse.debout}), la main sur le chat (à ${j.caresse ? Math.hypot(C.teteMonde.x - j.pos.x, C.teteMonde.z - j.pos.z).toFixed(2) : '?'} m)`, !!j.caresse && j.caresse.debout && C.etat === 'caresse']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r5) ok(c, msg);
+  await capture('chat-muret');
+  const r6 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+    try {
+      CL.finirGeste(); CL.step(5);
+      log.push([`du muret, on le prend aussi (« Prendre le chat dans les bras »)`, T.etq('Prendre le chat dans les bras')]);
+      C.percher('banc', 0, 'dort'); CL.step(5);
+      CL.teleporter(C.x + 0.9, C.z, -Math.PI / 2); CL.step(5);
+      log.push([`sur le banc du chêne (y ${C.y.toFixed(2)}) : rien à faire`, C.sur && C.sur.nom === 'banc' && !T.etq('Caresser le chat')]);
+      T.loin();
+      C.percher('barriques', 0, 'dort'); CL.step(30);
+      log.push([`en haut des barriques du chantier (y ${C.g.position.y.toFixed(2)})`, C.sur && C.sur.nom === 'barriques' && C.g.position.y > 1.3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r6) ok(c, msg);
+  await ev(() => { const C = CL.chat; CL.photo(C.x - 1.6, 1.9, C.z + 1.2, C.x, 1.45, C.z); CL.step(2); });
+  await capture('chat-barriques');
+  // le capot tiède : le tracteur garé dans la cour depuis peu ; il y saute (par le garde-boue) ; on remonte : il en saute
+  // en râlant, à côté, jamais dessous
+  const capot = async (genre) => {
+    const r = await ev(async (genre) => {
+      const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], j = CL.joueur;
+      try {
+        CL.photo();
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); }
+        const v = CL.vehicule(genre), autre = CL.vehicule(genre === 'tracteur' ? 'van' : 'tracteur');
+        autre.p.placer(-105, -66, 0);
+        v.p.placer(-95, -46.5 + (genre === 'van' ? -6 : 0), Math.PI / 2); CL.step(5);
+        T.poser(-92, -42, 0, 'assis', 1); T.loin();
+        let V = null;
+        C.c.capots((k, gr, g) => { if (g === genre) { C.arret[k] = 6; V = { k, gr, genre: g, d: 0 }; } });
+        const parti = C.versCapot(V);
+        let t = 0;
+        for (; t < 30 * 60 && !(C.sur && C.sur.vehicule && C.etat !== 'saut'); t++) CL.step(1);
+        CL.step(90);
+        log.push([`le capot tiède du ${genre} : il y va (${parti}), y saute en ${(t / 60).toFixed(1)} s (${genre === 'tracteur' ? 'par le garde-boue, ' : ''}y ${C.g.position.y.toFixed(2)} m), y dort (${C.etat})`,
+          parti && C.sur && C.sur.vehicule && C.g.position.y > (genre === 'tracteur' ? 2 : 0.95) && t < 30 * 60]);
+        window.TCH.capotV = genre;
+      } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+      return log;
+    }, genre);
+    for (const [msg, c] of r) ok(c, msg);
+    await ev(() => { const C = CL.chat; CL.photo(C.g.position.x + 2.2, C.g.position.y + 0.9, C.g.position.z + 1.8, C.g.position.x, C.g.position.y, C.g.position.z); CL.step(2); });
+    await capture('chat-capot-' + genre);
+    const r2 = await ev((genre) => {
+      const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
+      try {
+        CL.photo();
+        const v = CL.vehicule(genre);
+        C.etq.el.textContent = '';
+        CL.remonter(genre);
+        let raou = false, mini = 1e9;
+        for (let i = 0; i < 240; i++) { CL.step(1); raou = raou || C.etq.el.textContent.startsWith('Mraou'); if (!C.sur) mini = Math.min(mini, T.ecart(v)); }
+        log.push([`on monte dans le ${genre} : il saute (« Mraou ! » : ${raou}), la bulle du joueur, à terre à ${mini.toFixed(2)} m du ${genre}, jamais dessous`, raou && !C.sur && mini > 0.05 && J.auVolant]);
+        CL.agir(); CL.finirGeste(); CL.step(5);
+      } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+      return log;
+    }, genre);
+    for (const [msg, c] of r2) ok(c, msg);
+  };
+  await capot('tracteur');
+  await capot('van');
+  // les moineaux : il s'approche, se tapit, rampe, frétille, bondit ; ils s'envolent tous, aucun n'est pris
+  const r7 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], P = CL.parvis;
+    try {
+      CL.vehicule('tracteur').p.placer(-105, -66, 0); CL.vehicule('van').p.placer(-108, -60, 0);
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.step(5); // (le jour : les moineaux au sol)
+      for (let i = 0; i < 600 && !P.vols.some(b => b.etat === 'sol'); i++) CL.step(1);
+      T.poser(-84, -44, 0, 'assis', 1); T.loin();
+      const va = C.chasser();
+      const vus = new Set();
+      let affut = 0, fremit = false, bond = false, envol = 0, t = 0;
+      for (; t < 60 * 60 && !(bond && C.etat !== 'saut'); t++) {
+        CL.step(1); vus.add(C.etat);
+        if (C.etat === 'affut') affut++;
+        if (C.etat === 'fremit') fremit = true;
+        if (C.etat === 'saut' && fremit) bond = true;
+      }
+      CL.step(60);
+      envol = P.vols.filter(b => b.etat !== 'sol').length;
+      log.push([`la chasse (${va}) : à l'affût (${(affut / 60).toFixed(1)} s), le derrière qui frétille (${fremit}), le bond (${bond}) ; ${envol} moineaux envolés sur ${P.vols.length}, puis ${C.etat}`, va && affut > 30 && fremit && bond && envol >= 1]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r7) ok(c, msg);
+  // le chien trop près : le dos rond, la queue gonflée, il feule, puis il file sur un perchoir
+  const r8 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], D = CL.chien;
+    try {
+      T.poser(-92, -52, 0, 'assis', 1); C.tFeule = 0;
+      D.x = -92; D.z = -51; D.h = Math.PI; D.v = 0; D.cible = false; D.faire && D.faire('debout', 30); D.replacerPieds && D.replacerPieds();
+      let feule = false, gonfle = 0, perche = false, son = false;
+      for (let i = 0; i < 25 * 60 && !perche; i++) { CL.step(1); if (C.etat === 'feule') { feule = true; gonfle = Math.max(gonfle, C.gonfle); } son = son || C.etq.el.textContent.startsWith('Pfff'); perche = !!C.sur && C.etat !== 'saut'; }
+      window.TCH.feule = feule;
+      log.push([`le chien à 1,4 m : il feule (${feule}, « Pfffch ! » : ${son}), la queue gonflée (${gonfle.toFixed(2)}), puis sur un perchoir (${C.sur && C.sur.nom})`, feule && son && gonfle > 0.6 && perche]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r8) ok(c, msg);
+  // un véhicule lancé sur lui (assis, couché, en boule ; en van et en tracteur) : il détale, jamais dans l'emprise
+  const r9 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
+    try {
+      for (const [genre, etat, p] of [['van', 'assis', 1], ['van', 'dort', 3], ['tracteur', 'pain', 2]]) {
+        const v = CL.vehicule(genre);
+        if (J.auVolant) { CL.agir(); CL.finirGeste(); }
+        CL.vehicule(genre === 'van' ? 'tracteur' : 'van').p.placer(-108, -66, 0);
+        T.poser(-90, -46, 0, etat, p);
+        v.p.placer(-84, -40, Math.PI); CL.teleporter(-84 - 2.6, -40, 0); CL.step(3); CL.agir(); CL.finirGeste();
+        if (!J.auVolant) throw new Error('pas monté dans ' + genre);
+        CL.tr.placer(-90, -36, Math.PI); CL.step(2);
+        let mini = 1e9, fui = false;
+        CL.ctrl.ky = -1;
+        for (let i = 0; i < 240; i++) { CL.step(1); mini = Math.min(mini, T.ecart(v)); fui = fui || C.etat === 'fuit'; }
+        for (let i = 0; i < 300 && Math.abs(CL.tr.v) > 0.2; i++) { CL.ctrl.ky = CL.tr.v > 0 ? 1 : -1; CL.step(1); }
+        CL.ctrl.ky = 0; CL.step(10);
+        log.push([`le ${genre} lancé sur lui (${etat}) : il détale (${fui}), au plus près à ${mini.toFixed(2)} m de l'emprise`, fui && mini > 0]);
+      }
+      CL.agir(); CL.finirGeste(); CL.step(5);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r9) ok(c, msg);
+  // la nuit : sur la couverture du chien (rentré) ; ses yeux brillent face à la caméra
+  const r10 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
+    try {
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 22 * 60; CL.step(30);
+      log.push([`22 h : sur la couverture du chien (à ${Math.hypot(C.x + 77.25, C.z + 63.4).toFixed(2)} m), il dort (${C.etat})`, Math.hypot(C.x + 77.25, C.z + 63.4) < 0.6 && C.etat === 'dort']);
+      T.poser(-90, -50, 0, 'assis', 1, 120); CL.photo(-90, 0.6, -47.6, -90, 0.3, -50); CL.step(40);
+      log.push([`les yeux qui brillent, face à la caméra (opacité ${C.yeuxNuit.material.opacity.toFixed(2)})`, C.yeuxNuit.visible && C.yeuxNuit.material.opacity > 0.3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r10) ok(c, msg);
+  await capture('chat-nuit');
+  // le cadeau du matin : une souris devant la porte, lui assis à côté ; on la voit : le joueur le dit
+  const r11 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
+    try {
+      CL.photo();
+      let n = 0;
+      for (; n < 6 && !C.cadeau; n++) { CL.dormir(); CL.step(5); if (C.cadeau) break; }
+      const souris = C.souris && C.souris.visible;
+      CL.teleporter(-97.3, -59.6 + 2.2, Math.PI); CL.step(30);
+      log.push([`un matin sur deux à peu près (${n + 1} nuits) : la souris devant la porte (${souris}), lui assis à côté (${C.etat}), on la voit (« ${T.bulle(C.etqJ)} »)`, C.cadeau !== undefined && souris && C.cadeauVu && !!T.bulle(C.etqJ)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r11) ok(c, msg);
+  await ev(() => { CL.teleporter(-99.5, -55.2, Math.PI); CL.photo(-95.9, 0.75, -56.6, -97.2, 0.08, -57.6); CL.step(2); });
+  await capture('chat-cadeau');
+  // les portes ouvertes : le muret de l'ouest ; le coût : appels de dessin, temps de jeu, avec et sans lui
+  const r12 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, T = window.TCH, log = [], R = CL.renderer;
+    try {
+      CL.photo();
+      C.fete = true; CL.chien.fete = true;
+      T.poser(-90, -50, 0, 'assis', 1, 0.1); T.loin();
+      for (let i = 0; i < 60 * 60 && !(C.sur && C.x < -104 && C.etat !== 'saut'); i++) CL.step(1);
+      log.push([`les portes ouvertes : sur le muret de l'ouest (x ${C.x.toFixed(1)}, ${C.etat}, sur ${C.sur && C.sur.nom})`, C.sur && C.x < -104]);
+      CL.chien.fete = false; C.fete = false;
+      T.poser(-92, -50, Math.PI, 'assis', 1); CL.teleporter(-92, -53.5, 0); CL.step(30);
+      // (un rendu direct, la carte d'ombre comprise : CL.bench remet le maillage visible entre deux images)
+      const R = CL.renderer, appels = () => { R.info.autoReset = false; R.info.reset(); R.shadowMap.needsUpdate = true; R.render(CL.scene, CL.camera); const n = [R.info.render.calls, R.info.render.triangles]; R.info.autoReset = true; return n; };
+      const [a1, t1] = appels(); C.m.maillage.visible = false; const [a0, t0] = appels(); C.m.maillage.visible = true;
+      let q0 = performance.now(); for (let i = 0; i < 300; i++) C.maj(1 / 60, { t: i / 60, minutes: J.minutes, ego: CL.joueur.pos, aPied: true }); const ms = (performance.now() - q0) / 300;
+      log.push([`le coût, le chat dans le champ : ${a1 - a0} appels de dessin de plus et ${t1 - t0} triangles (le chat et son ombre), ${ms.toFixed(3)} ms de jeu par image`, a1 - a0 >= 1 && a1 - a0 <= 3 && ms < 0.3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }
+    return log;
+  });
+  for (const [msg, c] of r12) ok(c, msg);
 }
 
 if (scenario === 'velos') {
@@ -4746,7 +5068,7 @@ if (scenario === 'portes') {
   for (const [msg, c] of r) ok(c, msg);
   // la page rechargée : l'accueil à quatre cartes, « Continuer » le jour J
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1500));
   r = await ev(() => {
     const q = s => document.querySelector(s), log = [], mi = q('.mi[data-m="portes"]');
@@ -4912,7 +5234,7 @@ if (scenario === 'livraisons') {
   for (const [msg, c] of r) ok(c, msg);
   // la page rechargée, « Continuer »
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 800));
   await ev(pre);
   r = await ev(() => {
@@ -5222,7 +5544,7 @@ if (scenario === 'lendemain') {
   for (const [msg, c] of r) ok(c, msg);
   const vieille = await ev(() => window.VIEILLE);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1000));
   await ev(PRE4);
   r = await ev(() => {
@@ -5238,7 +5560,7 @@ if (scenario === 'lendemain') {
   // une vieille partie : au supplément du jour J ('stats')
   await ev(P => { CL.SAUVE.enregistrer(P); CL.SAUVE.fige = true; }, vieille);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1000));
   await ev(PRE4);
   r = await ev(() => {
@@ -5534,6 +5856,286 @@ if (scenario === 'velo') {
     return log;
   });
   await capture('velo-enfant');
+}
+
+if (scenario === 'velo-derapage') {
+  // Le dérapage à vélo (Teddy, 12/12/2026 : « dérapage à vélo » ; velos.js VeloJoueur.deraper, effetsGlisse) : un vélo de
+  // ville garé pris, lancé sur la départementale dégagée ; image par image, par le vrai chemin des entrées (le clavier :
+  // espace ; la manette : X ; le doigt : vers le bas et sur le côté, lancé), le cap, l'angle de glisse de la roue arrière, la
+  // glisse de côté. Le frein à main et le volant à fond, tenus jusqu'à l'arrêt, à 4, 6 et 8 m/s (au sprint) : il tourne
+  // autour de sa roue avant, finit arrêté en travers, le pied posé du côté où il tourne (à basse vitesse, avant l'arrêt), une
+  // trace sur l'enrobé, le crissement ; jamais de chute. Relâché tôt : il se redresse et repart, les roues droites au neutre
+  // (rien ne contre-braque à sa place). Au doigt : le doigt ramené au milieu pendant le dérapage, la conduite assistée ne
+  // prend pas la main (elle la reprend après). Dans l'herbe et sur le gravier du chemin du domaine : pas de trace, de la
+  // poussière, ce qui vole, le frottement sourd. Un vélo de course lancé à 11 m/s : il se couche (un gag), se relève en
+  // râlant ; à 8 m/s, rien. Ce que coûte une image. Des captures : en plein dérapage de côté, de derrière, avec la caméra
+  // du jeu, le pied posé, la trace, la poussière dans l'herbe, la chute.
+  const TX = await import(new URL('../src/textes.js', import.meta.url));
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message, false]]); for (const [msg, c] of r) ok(c, msg); };
+  await ev(() => {
+    CL.jouer(); CL.step(120);
+    // (figé : la boucle du jeu ne bouge plus rien entre deux appels ; les captures sont dessinées par CL.bench(1))
+    Object.defineProperty(document, 'hidden', { get: () => !!window.FIGE_ }); window.FIGE_ = true;
+    const J = CL.jeu, K = CL.ctrl, DEG = 180 / Math.PI, V3 = CL.camera.position.constructor;
+    const ang = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+    const VD = window.VD = { DEG, ang };
+    // les entrées par leur vrai chemin (controles.js, main.js conduire) : le clavier (ky -1 : pédaler, +1 : freiner ; kx -1 :
+    // à gauche ; fm : espace ; maj : le sprint), la manette (le stick, la gâchette ; fm : X), le doigt (jx, jy : le manche)
+    VD.clavier = (ky, kx, fm, maj) => { K.id = null; K.jx = K.jy = 0; K.pad.x = K.pad.y = 0; K.pad.fm = false; K.pad.sport = false; K.clav.x = kx; K.clav.y = ky; K.clav.fm = !!fm; K.clav.courir = !!maj; K.combiner(); };
+    VD.manette = (ky, kx, fm) => { K.id = null; K.jx = K.jy = 0; K.clav.x = K.clav.y = 0; K.clav.fm = false; K.clav.courir = false; K.pad.x = kx; K.pad.y = ky; K.pad.fm = !!fm; K.combiner(); };
+    VD.doigt = (jx, jy) => { K.clav.x = K.clav.y = 0; K.clav.fm = false; K.clav.courir = false; K.pad.x = K.pad.y = 0; K.pad.fm = false; K.combiner(); K.id = 7; K.jx = jx; K.jy = jy; };
+    VD.lacher = () => VD.clavier(0, 0, false, false);
+    // (la route dégagée : les voitures au loin, les cars de la ligne 12 partis, les cyclistes d'à côté écartés)
+    VD.degager = (x, z) => {
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 330 : -330;
+      for (const car of CL.quartier.cars) { car.absent(); car.attente = 1e9; }
+      for (const c of CL.velos.cyclistes) if (c.etat === 'roule' && Math.hypot(c.x - x, c.z - z) < 90) { c.actif = c.present = false; c.x = c.z = 1e5; if (c.m) c.m.groupe.visible = false; }
+    };
+    // ce que soulève la roue arrière (les particules émises, leur couleur) et ce qu'on entend (son.derapageVelo)
+    VD.parts = []; VD.son = [];
+    const em = CL.particules.emettre; CL.particules.emettre = (...a) => { VD.parts.push(a[7]); return em(...a); };
+    const sd = CL.son.derapageVelo; CL.son.derapageVelo = (k, dur, v) => { VD.son.push([k, dur]); return sd(k, dur, v); };
+    // la plante de chaque pied (comme le banc velo : l'os du pied, 8 cm sous la cheville, 11 devant), sa hauteur au-dessus
+    // du sol de la route (plate) ; 12 : le gauche, 15 : le droit
+    VD.pieds = () => { CL.scene.updateMatrixWorld(); const os = J.joueur.m.os, y0 = CL.tr.pos.y; return [12, 15].map(i => os[i].localToWorld(new V3(0, -0.08, 0.11)).y - y0); };
+    VD.bulles = L => { for (const e of document.querySelectorAll('.etiquette.bulle:not([hidden])')) if (!L.includes(e.textContent)) L.push(e.textContent); };
+    // un essai : le vélo posé en (x, z), cap h, lancé à v0 (maj : au sprint), puis cmd(t, tr) pose les entrées à chaque image
+    // jusqu'à T (s) ou fin(t, tr) ; le décor et les chocs coupés le temps de l'essai (un panneau frôlé efface la glisse : on
+    // mesure le dérapage) ; garde : ne rien remettre à la fin (une capture suit)
+    VD.essai = o => {
+      VD.degager(o.x, o.z); VD.lacher(); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 14 * 60;
+      CL.teleporter(o.x, o.z, o.h); CL.step(2);
+      const tr = CL.tr;
+      for (let k = 0; k < 40; k++) { VD.clavier(-1, 0, false, o.maj); CL.step(1); tr.v = o.v0; }
+      const majC = CL.chocs.maj; CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; tr.heurter = () => false; CL.chocs.maj = () => {};
+      VD.remettre = () => { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete tr.heurter; CL.chocs.maj = majC; };
+      const n0 = CL.effets.traces.n; VD.parts.length = 0; VD.son.length = 0;
+      const h0 = tr.h, C = { t: [], cap: [], beta: [], S: [], w: [], gl: [], tombe: [], pied: [], piedD: [], libre: [], braq: [], incl: [], sol: [], pilote: [], bloque: [], dits: [], x0: tr.pos.x, z0: tr.pos.z };
+      let k = 0;
+      try {
+        for (; k <= o.T * 60; k++) {
+          const t = k / 60;
+          o.cmd(t, tr);
+          CL.step(1);
+          C.t.push(t); C.cap.push(ang(tr.h - h0) * DEG); C.beta.push(tr.glAr * DEG); C.S.push(Math.hypot(tr.v, tr.wG)); C.w.push(tr.wG);
+          C.gl.push(tr.gl); C.tombe.push(tr.tombe); C.pied.push(tr.pied); C.piedD.push(tr.piedD); C.libre.push(tr.libre); C.braq.push(tr.braq * DEG);
+          C.incl.push(tr.incl * DEG); C.sol.push(tr.sol); C.pilote.push(J.pilote); C.bloque.push(tr.bloque);
+          const E = CL.son.etatDerapageVelo; if (E && E.on) C.sonOn = true; // (les nœuds du son, branchés : audio.js)
+          VD.bulles(C.dits);
+          if (o.fin && o.fin(t, tr)) break;
+        }
+      } finally { if (!o.garde) { VD.remettre(); VD.lacher(); } }
+      C.traces = CL.effets.traces.n - n0; C.parts = VD.parts.slice(); C.son = VD.son.slice();
+      C.dist = Math.hypot(tr.pos.x - C.x0, tr.pos.z - C.z0);
+      return C;
+    };
+    // les chiffres d'un essai
+    VD.max = (C, L, t0 = 0, t1 = 99) => Math.max(0, ...C[L].filter((_, i) => C.t[i] >= t0 && C.t[i] <= t1).map(Math.abs));
+    VD.capA = (C, t) => { const i = Math.min(C.t.length - 1, Math.round(t * 60)); return C.cap[i]; };
+    VD.arret = C => { const i = C.S.findIndex((s, j) => j > 5 && s < 0.05); return i < 0 ? 99 : C.t[i]; };
+    VD.f0 = x => x.toFixed(0); VD.f1 = x => x.toFixed(1); VD.f2 = x => x.toFixed(2);
+    // (la photo d'un instant : l'image figée, dessinée ; dx à sa gauche, dz devant, dans le repère du vélo, ou de la route : h)
+    VD.photo = (dx, dy, dz, ty = 0.7, h) => { const tr = CL.tr, s = Math.sin(h ?? tr.h), c = Math.cos(h ?? tr.h); CL.photo(tr.pos.x + c * dx + s * dz, tr.pos.y + dy, tr.pos.z - s * dx + c * dz, tr.pos.x, tr.pos.y + ty, tr.pos.z); CL.bench(1); };
+    // la route : la départementale, file de l'est (l'enrobé) ; l'herbe au nord de la route ; le gravier du chemin du domaine
+    VD.ROUTE = { x: -185, z: 11.7, h: Math.PI / 2 }; VD.HERBE = { x: -40, z: -18, h: Math.PI / 2 }; VD.GRAVIER = { x: -90, z: 3, h: Math.PI };
+  });
+
+  // 1. un vélo de ville garé, pris
+  await etape('prise', () => {
+    const log = [], J = CL.jeu, G = CL.gares.find(g => g.genre === 'ville' && g.mur && !g.pris), co = Math.cos(G.h), si = Math.sin(G.h);
+    CL.teleporter(G.x - co * 0.75, G.z + si * 0.75, G.h); CL.step(3);
+    if (CL.veloProche?.gare !== G) { CL.teleporter(G.x + co * 0.75, G.z - si * 0.75, G.h); CL.step(3); }
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    log.push([`un vélo de ville garé pris (en ${G.x.toFixed(0)}, ${G.z.toFixed(0)}), en selle`, J.auVolant && J.veh.genre === 'velo' && J.veh.m.genre === 'ville']);
+    // à l'arrêt, d'abord : le pied posé est le gauche (lequel des os est le gauche : le plus bas)
+    const p = VD.pieds(); VD.GAUCHE = p[0] < p[1] ? 0 : 1;
+    log.push([`à l'arrêt, pied à terre : le gauche (plantes à ${(p[0] * 100).toFixed(1)} et ${(p[1] * 100).toFixed(1)} cm du sol)`, VD.GAUCHE === 0 && CL.tr.piedD === 0 && Math.abs(p[0]) < 0.05]);
+    return log;
+  });
+
+  // 2. le frein à main et le volant à fond, tenus jusqu'à l'arrêt, au clavier : à 4, 6 et 8 m/s (au sprint)
+  await etape('clavier', () => {
+    const log = [], { f0, f1, f2 } = VD;
+    VD.normaux = [];
+    for (const v0 of [4, 6, 8]) {
+      const C = VD.essai({ ...VD.ROUTE, v0, maj: v0 > 6.4, T: 4, cmd: () => VD.clavier(0, -1, true, v0 > 6.4), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 && tr.pied > 0.95 });
+      VD.normaux.push(C);
+      CL.step(40); C.sonFin = !!CL.son.etatDerapageVelo?.on; // (deux tiers de seconde après l'arrêt : le son s'est tu)
+      const ta = VD.arret(C), capF = C.cap[C.cap.length - 1], bm = VD.max(C, 'beta'), wm = VD.max(C, 'w'), chute = VD.max(C, 'tombe') > 0;
+      // le pied posé avant l'arrêt (il glisse encore), du côté où il tourne : à gauche, le gauche
+      const iP = C.pied.findIndex(p => p > 0.5), piedGlisse = iP >= 0 && C.gl[iP] && C.S[iP] > 0.5, cote = C.piedD[C.piedD.length - 1] === 0;
+      const sonDur = C.son.filter(([k, d]) => d && k > 0.3).length, kmax = Math.max(0, ...C.son.map(s => s[0]));
+      const p = VD.pieds(), pied = p[VD.GAUCHE];
+      log.push([`clavier, ${v0} m/s${v0 > 6.4 ? ' (au sprint)' : ''}, frein à main et volant à gauche tenus : le cap ${f0(VD.capA(C, 0.25))} degrés à 0,25 s, ${f0(VD.capA(C, 0.5))} à 0,5 s, arrêté à ${f2(ta)} s en travers à ${f0(capF)} degrés, ${f1(C.dist)} m plus loin ; la roue arrière glisse jusqu'à ${f0(bm)} degrés, ${f1(wm)} m/s de côté au plus ; le pied gauche posé ${iP >= 0 ? 'à ' + f2(C.t[iP]) + ' s (encore à ' + f1(C.S[iP]) + ' m/s)' : 'jamais'}, sa plante à ${(pied * 100).toFixed(1)} cm du sol ; ${C.traces} morceaux de trace ; le crissement (${sonDur} réglages sur l'enrobé, jusqu'à ${f2(kmax)} ; ses nœuds ${C.sonOn ? 'branchés' : 'JAMAIS branchés'}, ${C.sonFin ? 'ENCORE branchés' : 'débranchés'} 0,7 s après l'arrêt) ; ${chute ? 'TOMBÉ' : 'pas de chute'}`,
+        ta < 3 && capF > 45 && capF < 170 && VD.capA(C, 0.25) < 30 && bm > (v0 > 4 ? 20 : 15) && piedGlisse && cote && Math.abs(pied) < 0.05 && pied > -0.02 && C.traces >= 5 && sonDur > 3 && kmax > 0.4 && C.sonOn && !C.sonFin && !chute && Math.max(...C.libre) === 1 && C.sol.every(s => s === 'asphalte')]);
+    }
+    // la caméra du jeu suit à moitié la direction où l'on glisse (main.js : vT, comme une voiture)
+    return log;
+  });
+
+  // 3. la manette (le stick à droite, X) à 6 m/s ; le doigt (vers le bas et à gauche, lancé) à 6 et 4 m/s
+  await etape('manette-doigt', () => {
+    const log = [], { f0, f1, f2 } = VD;
+    {
+      const C = VD.essai({ ...VD.ROUTE, v0: 6, T: 4, cmd: () => VD.manette(0, 1, true), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 && tr.pied > 0.95 });
+      VD.normaux.push(C);
+      const capF = C.cap[C.cap.length - 1], iP = C.pied.findIndex(p => p > 0.5), p = VD.pieds();
+      log.push([`manette, 6 m/s, X et le stick à droite tenus : arrêté à ${f2(VD.arret(C))} s en travers à ${f0(capF)} degrés (vers la droite), la roue arrière à ${f0(VD.max(C, 'beta'))} degrés ; le pied droit posé ${iP >= 0 ? 'à ' + f1(C.S[iP]) + ' m/s' : 'jamais'} (plantes à ${(p[0] * 100).toFixed(1)} et ${(p[1] * 100).toFixed(1)} cm) ; ${C.traces} morceaux de trace ; pas de chute`,
+        capF < -45 && capF > -170 && VD.max(C, 'beta') > 20 && iP >= 0 && C.gl[iP] && C.piedD[C.piedD.length - 1] === 1 && Math.abs(p[1 - VD.GAUCHE]) < 0.05 && p[1 - VD.GAUCHE] > -0.02 && C.traces >= 5 && VD.max(C, 'tombe') === 0]);
+    }
+    for (const v0 of [6, 4]) {
+      const C = VD.essai({ ...VD.ROUTE, v0, T: 4, cmd: () => VD.doigt(-0.9, 0.7), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 });
+      VD.normaux.push(C);
+      const capF = C.cap[C.cap.length - 1], tenu = C.bloque.filter((b, i) => C.gl[i]).every(b => b);
+      log.push([`doigt, ${v0} m/s, glissé vers le bas et à gauche, tenu : le frein à main ${tenu ? 'tenu jusqu\'au bout' : 'LÂCHÉ en route'}, arrêté à ${f2(VD.arret(C))} s en travers à ${f0(capF)} degrés, la roue arrière à ${f0(VD.max(C, 'beta'))} degrés ; ${C.traces} morceaux de trace ; pas de chute`,
+        tenu && capF > 45 && capF < 170 && VD.max(C, 'beta') > (v0 > 4 ? 20 : 15) && C.traces >= 5 && VD.max(C, 'tombe') === 0]);
+    }
+    return log;
+  });
+
+  // 4. relâché tôt : la roue arrière reprend, il se redresse et repart ; au neutre, les roues droites (rien ne contre-braque)
+  await etape('relache', () => {
+    const log = [], { f0, f1, f2 } = VD;
+    for (const [nom, tL] of [['clavier', 0.3], ['clavier', 0.5]]) {
+      // (lâché, il repédale : au téléphone, sans flèche ni doigt, le vélo s'arrête de lui-même, main.js conduire)
+      const C = VD.essai({ ...VD.ROUTE, v0: 6, T: 2.5, cmd: t => VD.clavier(t < tL ? 0 : -1, t < tL ? -1 : 0, t < tL, false) });
+      VD.normaux.push(C);
+      const i0 = Math.round(tL * 60), iF = C.gl.findIndex((g, i) => i > i0 && !g), tF = iF < 0 ? 99 : C.t[iF];
+      // (au neutre, glisse encore en cours : l'angle des roues, par rapport au cadre)
+      const neutre = C.braq.filter((b, i) => C.t[i] > tL + 0.15 && C.gl[i]), bN = Math.max(0, ...neutre.map(Math.abs));
+      const capL = C.cap[i0], capF = C.cap[C.cap.length - 1], vF = C.S[C.S.length - 1], bF = Math.abs(C.beta[C.beta.length - 1]);
+      log.push([`${nom}, 6 m/s, frein à main et volant à gauche ${tL} s, puis lâché, il repédale : tourné de ${f0(capL)} degrés au lâcher, la roue arrière reprend (fin du dérapage ${f2(tF - tL)} s après), ${f0(capF)} degrés au bout ; il repart droit à ${f1(vF)} m/s (glisse ${f1(bF)} degrés) ; au neutre, les roues à ${bN.toFixed(3)} degré du cadre (${neutre.length} images en glisse) ; pas de chute`,
+        tF - tL < 1 && Math.abs(capF) < 90 && vF > 1.5 && bF < 3 && bN < 0.01 && VD.max(C, 'tombe') === 0 && C.libre[C.libre.length - 1] === 0]);
+    }
+    // le frein à main tenu, le volant ramené au neutre : il glisse encore, les roues restent droites dans le cadre
+    {
+      const C = VD.essai({ ...VD.ROUTE, v0: 6, T: 3, cmd: t => VD.clavier(0, t < 0.3 ? -1 : 0, true, false), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 });
+      VD.normaux.push(C);
+      const neutre = C.braq.filter((b, i) => C.t[i] > 0.6 && C.gl[i]), bN = Math.max(0, ...neutre.map(Math.abs));
+      log.push([`clavier, 6 m/s, frein à main tenu, le volant à gauche 0,3 s puis au neutre : il glisse encore ${neutre.length} images, les roues à ${bN.toFixed(4)} degré du cadre (rien ne contre-braque), arrêté à ${f0(C.cap[C.cap.length - 1])} degrés`, neutre.length > 20 && bN < 1e-4 && VD.max(C, 'tombe') === 0]);
+    }
+    return log;
+  });
+
+  // 5. au doigt : ramené au milieu pendant le dérapage, la conduite assistée ne prend pas la main (elle la reprend après)
+  await etape('assistee', () => {
+    const log = [], J = CL.jeu, m = CL.mission, { f0, f1, f2 } = VD;
+    m.etape = 'retour'; m.itin = null; // (un itinéraire : le retour au domaine, vers l'est par la départementale)
+    let avant = 0;
+    const C = VD.essai({ ...VD.ROUTE, v0: 5, T: 3, cmd: (t, tr) => { if (t < 0.2) VD.doigt(0, 0); else if (t < 0.55) VD.doigt(-0.9, 0.7); else VD.doigt(0, 0); if (t < 0.2 && J.pilote) avant++; } });
+    const glisse = C.pilote.filter((p, i) => C.t[i] > 0.2 && C.libre[i] > 0), prise = glisse.filter(p => p).length;
+    const roues = C.braq.filter((b, i) => C.t[i] > 0.75 && C.gl[i]).map(Math.abs), bR = Math.max(0, ...roues);
+    const iR = C.pilote.findIndex((p, i) => C.t[i] > 0.55 && p), tR = iR < 0 ? 99 : C.t[iR], iF = C.gl.findIndex((g, i) => C.t[i] > 0.55 && !g), tF = iF < 0 ? 99 : C.t[iF];
+    log.push([`au doigt, la conduite assistée tient le vélo (${avant} images sur 12), le geste du frein à main, puis le doigt au milieu : pendant le dérapage et 0,3 s après, elle ne prend jamais la main (${prise} images sur ${glisse.length}), les roues droites dans le cadre (${bR.toFixed(3)} degré) ; fin du dérapage à ${f2(tF)} s, elle reprend la main à ${f2(tR)} s`,
+      avant >= 8 && glisse.length > 20 && prise === 0 && bR < 0.01 && tR < 3 && tR > tF]);
+    m.etape = 'journee'; m.itin = null;
+    return log;
+  });
+
+  // 6. dans l'herbe, sur le gravier : pas de trace, de la poussière, ce qui vole, le frottement sourd
+  await etape('sols', () => {
+    const log = [], { f0, f1, f2 } = VD, P = { herbe: [0x9a8f6a, [0x6f7f3a, 0x5d6b31, 0x8a7a4a]], gravier: [0xcfc1a0, [0xb9ab88, 0xe0d4b4, 0x9d927a]] };
+    // (lancé de la route : 4 m/s dans l'herbe, où un vélo de ville ne dépasse pas 3,2 ; 5,5 sur le gravier)
+    for (const [nom, L, v0] of [['herbe', VD.HERBE, 4], ['gravier', VD.GRAVIER, 5.5]]) {
+      const C = VD.essai({ ...L, v0, T: 4, cmd: () => VD.clavier(0, -1, true, false), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 });
+      VD.normaux.push(C);
+      const n = C.sol.filter(s => s === nom).length, pous = C.parts.filter(c => c === P[nom][0]).length, vole = C.parts.filter(c => P[nom][1].includes(c)).length;
+      const sourd = C.son.filter(([k, d]) => !d && k > 0.3).length, dur = C.son.filter(([k, d]) => d && k > 0.01).length;
+      log.push([`${nom}, ${v0} m/s : sur ${nom === 'herbe' ? 'l\'herbe' : 'le gravier'} ${n} images sur ${C.t.length}, tourné de ${f0(C.cap[C.cap.length - 1])} degrés en ${f1(C.dist)} m ; ${C.traces} morceau de trace ; ${C.parts.length} particules (${pous} de poussière, ${vole} ${nom === 'herbe' ? 'brins et mottes' : 'gravillons'}) ; le frottement sourd (${sourd} réglages, ${dur} sur le dur) ; pas de chute`,
+        n > C.t.length * 0.8 && C.traces === 0 && pous >= 3 && vole >= 5 && sourd > 3 && dur === 0 && VD.max(C, 'tombe') === 0 && Math.abs(C.cap[C.cap.length - 1]) > 30]);
+    }
+    const tous = VD.normaux.length, tombes = VD.normaux.filter(C => VD.max(C, 'tombe') > 0).length, wmax = Math.max(...VD.normaux.map(C => VD.max(C, 'w')));
+    log.push([`aucune chute sur les ${tous} dérapages normaux (glisse de côté au plus ${f1(wmax)} m/s ; il se couche au-delà de 4,3)`, tombes === 0 && wmax < 4.0]);
+    return log;
+  });
+
+  // 7. trop en travers, lancé : un vélo de course à 11 m/s se couche (un gag), se relève en râlant ; à 8 m/s, rien
+  await etape('chute', (DER, REL) => {
+    const log = [], J = CL.jeu, { f0, f1, f2 } = VD;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    const G = CL.gares.find(g => !g.pris && g.genre === 'course') || CL.gares.find(g => !g.pris && g.genre === 'vtt'), co = Math.cos(G.h), si = Math.sin(G.h);
+    VD.lacher(); CL.teleporter(G.x + co * 0.7, G.z - si * 0.7, G.h); CL.step(3);
+    if (CL.veloProche?.gare !== G) { CL.teleporter(G.x - co * 0.7, G.z + si * 0.7, G.h); CL.step(3); }
+    // (pris par son étiquette elle-même : sur la place, un prospect à côté passe avant le vélo dans agir, main.js)
+    if (CL.veloProche?.gare === G) CL.prendreVelo(CL.veloProche); CL.finirGeste(); CL.step(5);
+    log.push([`un ${G.genre === 'course' ? 'vélo de course' : 'VTT'} garé pris`, J.auVolant && J.veh.genre === 'velo' && J.veh.m.genre === G.genre]);
+    {
+      const C = VD.essai({ ...VD.ROUTE, v0: 8, T: 4, cmd: () => VD.clavier(0, -1, true, false), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 });
+      log.push([`le ${G.genre === 'course' ? 'vélo de course' : 'VTT'} à 8 m/s, frein à main et volant à fond : en travers à ${f0(C.cap[C.cap.length - 1])} degrés, ${f1(VD.max(C, 'w'))} m/s de côté au plus, pas de chute`, VD.max(C, 'tombe') === 0 && Math.abs(C.cap[C.cap.length - 1]) > 45]);
+    }
+    const C = VD.essai({ ...VD.ROUTE, v0: 11, maj: true, T: 5, cmd: () => VD.clavier(0, -1, true, true), fin: (t, tr) => t > 3 && tr.tombe === 0 && tr.tPied <= 0 });
+    const iT = C.tombe.findIndex(x => x > 0), tT = iT < 0 ? 99 : C.t[iT], couche = VD.max(C, 'incl'), iR = C.tombe.findIndex((x, i) => i > iT && x === 0), tR = iR < 0 ? 99 : C.t[iR];
+    const dits = C.dits, dit1 = dits.some(d => DER.includes(d)), dit2 = dits.some(d => REL.includes(d));
+    log.push([`lancé à 11 m/s au sprint, frein à main et volant à fond : trop en travers (${f1(VD.max(C, 'w', 0, tT))} m/s de côté), il se couche à ${f2(tT)} s (penché à ${f0(couche)} degrés), se relève à ${f2(tR)} s ; il le dit (${dits.join(' / ')}) ; toujours en selle`,
+      iT >= 0 && couche > 60 && tR - tT < 2.6 && dit1 && dit2 && J.auVolant && !CL.tr.gl]);
+    return log;
+  }, TX.VELOS.derape, TX.VELOS.releveDerape);
+  // (la capture de la chute : relancé, figé couché)
+  await ev(() => {
+    const tr = CL.tr;
+    VD.essai({ ...VD.ROUTE, v0: 11, maj: true, T: 3, garde: true, cmd: () => VD.clavier(0, -1, true, true), fin: (t, tr) => tr.tombe > 0.55 });
+    VD.photo(4.2, 1.6, 1.2, 0.4);
+  });
+  await capture('velo-derapage-chute');
+  await ev(() => { VD.remettre(); VD.lacher(); CL.photo(); CL.step(150); });
+
+  // 8. ce que coûte une image : en roulant, en dérapage (le vélo de course ; le bench dessine aussi)
+  await etape('cout', () => {
+    const log = [], tr = CL.tr;
+    const mesurer = (fm, n) => {
+      VD.degager(VD.ROUTE.x, VD.ROUTE.z); CL.teleporter(VD.ROUTE.x, VD.ROUTE.z, VD.ROUTE.h); CL.step(2);
+      for (let k = 0; k < 40; k++) { VD.clavier(-1, 0, false, false); CL.step(1); tr.v = 6; }
+      VD.clavier(fm ? 0 : -1, fm ? -1 : 0, fm, false);
+      let pas = 0; const t0 = performance.now();
+      for (let k = 0; k < n; k++) { const a = performance.now(); CL.step(1); pas += performance.now() - a; }
+      return { pas: pas / n, gl: tr.gl };
+    };
+    // (le pas seul, puis l'image entière, dessin compris : CL.bench)
+    const r = mesurer(false, 60), d = mesurer(true, 60);
+    const b0 = (mesurer(false, 1), CL.bench(60)), b1 = (mesurer(true, 1), CL.bench(60));
+    VD.lacher();
+    log.push([`une image du jeu (son pas, sans le dessin) : en roulant ${r.pas.toFixed(2)} ms, en dérapage ${d.pas.toFixed(2)} ms ; avec le dessin : en roulant ${b0} ; en dérapage ${b1}`, d.pas - r.pas < 1.5]);
+    return log;
+  });
+
+  // 9. les captures, avec le vélo de ville repris : en plein dérapage de côté, de derrière, la caméra du jeu, le pied posé,
+  // la trace, la poussière dans l'herbe
+  await etape('reprise', () => {
+    const log = [], J = CL.jeu;
+    CL.agir(); CL.finirGeste(); CL.step(5);
+    // (le vélo de course laissé hors de la route, loin des captures)
+    { const vc = CL.velosJ.map(x => x.p).find(p => p.m.genre !== 'ville'); if (vc) { vc.reveiller(); vc.placer(-150, 40, 0); vc.sync(0, 0); vc.figer(); } }
+    // (le vélo de ville laissé là où il s'est arrêté : on y va)
+    const v = CL.velosJ.map(x => x.p).find(p => p.m.genre === 'ville');
+    CL.jeu.joueur.placer(v.pos.x + Math.cos(v.h) * 0.8, v.pos.z - Math.sin(v.h) * 0.8, v.h); CL.step(3);
+    if (!J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+    log.push(['le vélo de ville repris pour les captures', J.auVolant && J.veh.m.genre === 'ville']);
+    return log;
+  });
+  // (vus de la route : le côté de la route, derrière lui dans le sens où il allait ; à 0,8 s, tourné d'une soixantaine de degrés)
+  await ev(() => { VD.essai({ ...VD.ROUTE, v0: 7, T: 0.8, garde: true, cmd: () => VD.clavier(0, -1, true, false) }); VD.photo(4.8, 1.5, 0.8, 0.7, VD.ROUTE.h); });
+  await capture('velo-derapage-cote');
+  await ev(() => { VD.photo(0.4, 1.7, -5.2, 0.7, VD.ROUTE.h); });
+  await capture('velo-derapage-derriere');
+  // (la caméra du jeu : rejoué, sans photo, la caméra qui suit)
+  await ev(() => { VD.remettre(); CL.photo(); VD.essai({ ...VD.ROUTE, v0: 6, T: 0.55, garde: true, cmd: () => VD.clavier(0, -1, true, false) }); CL.bench(1); });
+  await capture('velo-derapage-jeu');
+  await ev(() => {
+    const tr = CL.tr;
+    for (let k = 0; k < 300 && !(!tr.gl && tr.v === 0 && tr.pied > 0.95); k++) { VD.clavier(0, -1, true, false); CL.step(1); }
+    CL.step(20); VD.photo(2.3, 1.0, 1.7, 0.4);
+  });
+  await capture('velo-derapage-pied');
+  await ev(() => { VD.photo(1.6, 0.6, -0.4, 0.3); });
+  await capture('velo-derapage-pied-pres');
+  await ev(() => { const tr = CL.tr, s = Math.sin(VD.ROUTE.h), c = Math.cos(VD.ROUTE.h); CL.photo(tr.pos.x - s * 5 + c * 4, tr.pos.y + 5.5, tr.pos.z - c * 5 - s * 4, tr.pos.x - s * 4, tr.pos.y, tr.pos.z - c * 4); CL.bench(1); });
+  await capture('velo-derapage-trace');
+  // (le pied droit : à droite, à la manette)
+  await ev(() => { VD.remettre(); VD.lacher(); CL.photo(); const tr = CL.tr; VD.essai({ ...VD.ROUTE, v0: 6, T: 4, garde: true, cmd: () => VD.manette(0, 1, true), fin: (t, tr) => t > 0.3 && !tr.gl && tr.v === 0 && tr.pied > 0.95 }); CL.step(20); VD.photo(-2.3, 1.0, 1.7, 0.4); });
+  await capture('velo-derapage-pied-droit');
+  await ev(() => { VD.remettre(); VD.lacher(); VD.essai({ ...VD.HERBE, v0: 6, T: 0.6, garde: true, cmd: () => VD.clavier(0, -1, true, false) }); VD.photo(5.2, 1.6, -1.5, 0.5); });
+  await capture('velo-derapage-herbe');
+  await ev(() => { VD.remettre(); VD.lacher(); CL.photo(); window.FIGE_ = false; });
 }
 
 if (scenario === 'poteaux') {
@@ -7973,7 +8575,7 @@ if (scenario === 'soiree') {
     CL.SAUVE.fige = true;
   });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1500));
   let r = await ev(() => {
     const log = [], V = CL.visiteurs, J = CL.jeu, Q = CL.portes, col = CL.col, P4 = J.lieux.portesOuvertes;
@@ -10318,7 +10920,7 @@ if (scenario === 'rejouercaisse') {
   // des commandes ; « Tenir la caisse », les dix vrais clients au comptoir, le bilan (la phrase dit où rejouer), Marc prend
   // la relève ; la mission reste gagnée ; l'app Missions : « Rejouer la caisse » et le meilleur service ; confirmé, la page
   // se recharge, la caisse repart à 10 h avec le tirage suivant.
-  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
+  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
   let r = await ev(() => {
     const q = s => document.querySelector(s), log = [];
     log.push(['avant la mission 4 gagnée : pas de « Rejouer la caisse » sur l\'accueil', !!q('#mi-caisse') && q('#mi-caisse').hidden && q('#mi-rec').hidden]);
@@ -10428,7 +11030,7 @@ if (scenario === 'fin') {
   // mission rejouée depuis le téléphone (la page rechargée garde l'adresse) ; jamais rien d'écrit : la partie de l'appareil,
   // revenue sans ?fin, est celle d'avant.
   const ADR = q => 'file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [q, process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&');
-  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
+  const attendre = async () => { await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 }); await new Promise(res => setTimeout(res, 1200)); };
   const CLES = ['tournee-generale-partie', 'tournee-generale-restos', 'tournee-generale-caisse'];
   const lire = () => ev(K => JSON.stringify(K.map(k => localStorage.getItem(k))), CLES);
   // la partie de l'appareil
@@ -10583,7 +11185,7 @@ if (scenario === 'musique') {
     const manque = (await ev(() => CL.son.musique.MORCEAUX.map(m => [m.titre, m.page]))).filter(([t, u]) => !credits.includes(t) || !credits.includes(u));
     ok(!manque.length, 'CREDITS.md nomme chaque morceau et sa page' + (manque.length ? ' (manque : ' + manque.map(m => m[0]).join(', ') + ')' : ''));
   }
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   let r = await ev(B => {
     const log = [], M = CL.son.musique;
     CL.jouer(); CL.step(60);
@@ -11240,7 +11842,7 @@ if (scenario === 'chariots') {
   await capture('chariots-nuit-jeu');
   // 12. la page rechargée, « Continuer » : chacun à sa place, le renversé toujours couché, les files les mêmes
   await page.reload({ waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').disabled, { timeout: 180000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   r = await ev(E => {
     const J = CL.jeu, C = CL.chariots, log = [];
     try {

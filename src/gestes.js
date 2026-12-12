@@ -920,22 +920,24 @@ export class Gestes {
   // poitrail), on s'agenouille (anim.js : caresse), la main droite sur sa tête et sa nuque (ou sur son ventre), on le
   // caresse ; il remue la queue, lèche la main, gémit de plaisir ; on se relève. dire() : une réplique, une fois à genoux.
   // La caméra regarde la scène de côté. S'il s'en va (un véhicule arrive), on se relève aussitôt.
+  // (le chien, le chat : chat.js a les mêmes ; debout, la durée : bete.caresse.debout, bete.dureeCaresse)
   caresser(chien, dire, fin) {
-    const place = { x: 0, z: 0, h: 0 }, cadre = { x: 0, z: 0, h: 0 }, main = new THREE.Vector3(), l = new THREE.Vector3(), C = { x: 0, y: 0, z: 0, w: 0 };
+    const place = { x: 0, z: 0, h: 0 }, cadre = { x: 0, z: 0, h: 0 }, main = new THREE.Vector3(), l = new THREE.Vector3(), C = { x: 0, y: 0, z: 0, w: 0, debout: false };
+    const D = chien.dureeCaresse || 5.2;
     let dit = false;
     this.lancer([
       { action: () => { chien.debutCaresse(this.j.pos.x, this.j.pos.z, place, cadre); this.cadre = cadre; } },
       ...this.allerA(() => place, () => place.h),
       {
-        debut: () => { const j = this.j; j.caresse = C; C.w = 0; j.regard = chien.teteMonde; j.v = 0; },
+        debut: () => { const j = this.j; j.caresse = C; C.w = 0; C.debout = !!(chien.caresse && chien.caresse.debout); j.regard = chien.teteMonde; j.v = 0; },
         maj: (dt, t, u, T) => {
           const parti = chien.etat !== 'caresse';
           chien.pendantCaresse(T, main); this.local(main, l);
           C.x = l.x; C.y = l.y; C.z = l.z;
-          C.w = parti ? Math.max(0, C.w - dt * 3) : lisse(T / 0.6) * (1 - lisse((T - 4.6) / 0.55));
+          C.w = parti ? Math.max(0, C.w - dt * 3) : lisse(T / 0.6) * (1 - lisse((T - D + 0.6) / 0.55));
           if (!dit && T > 0.9 && !parti) { dit = true; dire(); }
           this.immobile(dt, t);
-          return T > 5.2 || (parti && C.w <= 0);
+          return T > D || (parti && C.w <= 0);
         },
       },
       { action: () => { const j = this.j; j.caresse = null; j.regard = null; chien.finCaresse(); } },

@@ -230,7 +230,7 @@ class Atlas {
   }
 }
 
-export function construireMonde(scene, col, opts) {
+export function* construireMonde(scene, col, opts) {
   // un seul tirage au sort pour tout le monde (même graine : même monde) ; le hameau a le sien (voir hameau()), pour que
   // l'ajouter n'ait rien déplacé ailleurs
   let rnd = hasard(20261122);
@@ -376,6 +376,7 @@ void main() {
     UNI.uCielH.value.copy(CLAIR.cielH).lerp(JOUR.cielH, d); UNI.uCielZ.value.copy(CLAIR.cielZ).lerp(JOUR.cielZ, d);
   }
 
+  yield 'terrain'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ terrain */
   {
     let g = new THREE.PlaneGeometry(1700, 1700, 110, 110);
@@ -530,6 +531,7 @@ void main() {
     }
   }
 
+  yield 'routes'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ routes, place, cour, parcelles */
   const surf = [];
   // une dalle à quatre coins [x, z] (dans l'ordre du tour, convexe), son dessus à y1, ses flancs jusqu'à y0 : un virage de
@@ -691,6 +693,7 @@ void main() {
   surfaces.receiveShadow = true; surfaces.renderOrder = ORDRE.sol; surfaces.name = 'surfaces';
   scene.add(surfaces);
 
+  yield 'vignes'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ rangs de vigne
      Une instance par travée (6 m entre deux piquets). En décembre, la vigne est au repos, défeuillée et pas encore
      taillée : six ceps par travée, leur tronc sombre de 60 cm, et sur le fil porteur les sarments de l'année, nus, dressés
@@ -861,6 +864,7 @@ void main() {
     return n;
   }
 
+  yield 'batiments'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ bâtiments
      De vieilles bâtisses : murs en pierre de taille (tuffeau), en moellons ou enduits à la chaux ; sur les deux derniers,
      chaînes d'angle et encadrements en tuffeau. Corniche sous l'égout, appuis de fenêtre, seuil de pierre, souche de
@@ -2349,6 +2353,7 @@ void main() {
     // (plus de panneau à l'entrée : Teddy, 25/11/2026, « c'est moche »)
   }
 
+  yield 'restaurateurs'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les restaurateurs à découvrir (restaurateurs.js)
      Teddy, 26/11/2026 : « des missions un peu cachées, mais purement commerciales : si on visite un resto, chaque
      tenancier peut demander une dégustation [...] Tu peux en mettre pas mal, même vers le château. » Quatre maisons du
@@ -2485,6 +2490,7 @@ void main() {
       col.boiteC(x - 1.6, 2.2, 2.9, 0.6);
     }
   }
+  yield 'bourg-sud'; // (le chargement)
   // Côté sud ; en x = 128, le laboratoire d'œnologie (mission 3 : on y dépose l'échantillon de la cuvée) : une devanture
   // bleu-gris, sa verrerie en vitrine, l'intérieur carrelé de blanc, l'enseigne et une plaque de laiton près de la porte
   let labo = null;
@@ -2605,6 +2611,7 @@ void main() {
     it.boite(col.boiteC(24, 4.2, 0.2, 0.2));
   }
 
+  yield 'ecole'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ l'école
      Teddy, 26/11/2026 : « il manque une école dans ce village et des enfants ; ils sont à l'école, dans une enceinte
      fermée, avec des jeux d'enfants dans la cour ; l'école sera belle ». L'École des Tilleuls, à l'est de la place, entre
@@ -3086,6 +3093,7 @@ void main() {
     };
   }
 
+  yield 'chateau'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ le château et sa colline (relief.js)
      La route du château part de la départementale (x = -176) et monte en 520 m (11 % au plus) jusqu'au plateau du
      sommet, parapets du côté du vide ; la route du tour, pavée, fait le tour du château ; les maisons du village la
@@ -3565,6 +3573,7 @@ void main() {
   }
   chateau();
 
+  yield 'arbres'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ arbres
      En décembre (arbres.js, planter) : leur ramure nue fusionnée avec le décor de leur quartier (le tronc et les grosses
      branches, avec une ombre ; les branches fines et les rameaux, des détails de près), l'enveloppe de leurs brindilles
@@ -3617,6 +3626,7 @@ void main() {
     }
   }
 
+  yield 'details'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ détails : poteaux et fils, herbes hautes, panneaux, balles de foin */
   // poteaux électriques en bois le long de la départementale, avec trois fils qui pendent (renversables : mobilier.js ; un
   // poteau par terre emporte ses deux travées de fils, chacune ses 60 sommets dans le maillage des fils)
@@ -3692,6 +3702,7 @@ void main() {
   panneau(direction('Domaine du Clos Libre', 30), 2.2, 0.36, -93.8, 2.0, 5.6, 0); // (à l'ouest de l'allée : hors du virage d'un tracteur et de sa remorque qui y entrent en venant du bourg)
   panneau(direction('Château', 34), 1.5, 0.34, -171.2, 2.0, 4.4, 0); // à l'embranchement de la route du château (un peu en retrait du coin : un van qui y tourne sur sa file ne le frôle pas)
 
+  yield 'entrepot'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ l'entrepôt de l'imprimeur-étiqueteur (mission 3)
      Un prestataire d'habillage, au sud-est après la dernière maison du bourg : un hangar moderne en bardage métallique
      nervuré, sa grande porte sectionnelle ouverte sur la cour (pignon est), la porte de service et le bureau vitré dans
@@ -3941,6 +3952,7 @@ void main() {
   }
   const ligne = entrepot();
 
+  yield 'zone'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ la zone d'activités des Coteaux (relief.js : ZA)
      À la sortie du bourg vers l'est, de part et d'autre de la départementale (Teddy, 25/11/2026 : « une petite zone
      industrielle avec 2 ou 3 boîtes, à l'extérieur du village ; il y aura notre bureau aussi, de Solumatic ») : au sud,
@@ -4659,13 +4671,17 @@ void main() {
   }
   const za = zoneActivites();
   lumieresSolu = za.lumieres;
+  yield 'quartier'; // (le chargement)
   // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
   const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS, planter }); // (camions : celui du supermarché y est noté ; planter : ses arbres nus, arbres.js)
+  yield 'tunnel'; // (le chargement)
   // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
   const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
+  yield 'cooperative'; // (le chargement)
   // la cave coopérative et sa CUMA (cooperative.js : son terrain, sa route, ses bâtiments, ses cuves, son matériel, les vignes
   // des adhérents ; son propre tirage au sort ; ses maillages à elle, de près et de loin)
   const cooperative = construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
+  yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
      dessin de plus), une boîte de collision chacun, leur propre tirage au sort (rien ne bouge ailleurs). Un range-vélos (des
@@ -4691,6 +4707,7 @@ void main() {
     l.push(...velosQuartier(bati, col, plusTard, rangeVelos)); // (le quartier des Varennes : la gare, le supermarché, le square)
     return l;
   }
+  yield 'hameau'; // (le chargement)
   definirInterieur(interieurs); // le chai et l'entrepôt : le soleil coupé, les lampes
   const moulin = hameau();
   const grangeSport = grangeDuMoulin(); // (derrière le moulin, la Vrille sous sa bâche)
@@ -4737,6 +4754,7 @@ void main() {
       F.forEach((f, k) => { for (const it of f[3]) it.nuit(flaquesNuit, k * 4, 4); });
     }
   }
+  yield 'fusion'; // (le chargement)
   const velosGares = garerVelos();
   bati.ajouter(scene, true, porteurs);
   ramures.construire(scene); // l'enveloppe des brindilles des arbres nus (arbres.js)
@@ -4747,6 +4765,7 @@ void main() {
 
   // herbes hautes, en touffes, partout où l'herbe est libre ; rangées par cases de 48 m
   // pour n'afficher que celles qui sont proches (au loin, elles ne feraient que scintiller)
+  yield 'herbes'; // (le chargement)
   const herbes = [];
   {
     const libre = (x, z) => {
@@ -4835,6 +4854,7 @@ void main() {
     }
   }
 
+  yield 'carte'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ mini-carte */
   const carte = document.createElement('canvas');
   carte.width = carte.height = (CARTE0 + CARTE1) * ECH;

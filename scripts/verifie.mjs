@@ -89,6 +89,9 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'scintille', '1280x800', 'scintille'], { AA: '0' }).then(r => ({ ...r, nom: 'les scintillements (l\'ombre en roulant, les matières fondues au loin)' })),
   lancer(['scripts/essai.mjs', 'chariots', '390x844', 'chariots']).then(r => ({ ...r, nom: 'les chariots du Grand Panier (poussés à pied et à la poignée, heurtés, rangés, l\'employé, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'cooperative', '390x844', 'cooperative']).then(r => ({ ...r, nom: 'la cave coopérative et sa CUMA (la route, le terrain, la vie, la nuit, le coût vu du bourg)' })),
+  // (12/12/2026 : le chat du domaine, le dérapage à vélo)
+  lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la caresse, dans les bras, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
+  lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
   lancer(['scripts/essai.mjs', 'lissage-coeur', '1280x720', 'lissage-coeur']).then(r => ({ ...r, nom: 'lissage du cœur du monde (rien qu\'on traverse, rien qui flotte)' })),
   lancer(['scripts/essai.mjs', 'lissage-peripherie', '1280x720', 'lissage-peripherie']).then(r => ({ ...r, nom: 'lissage de la périphérie et de la coopérative (rien qu\'on traverse, rien qui flotte, le terrain sous les routes)' })),
   lancer(['scripts/essai.mjs', 'lissage-gens', '1280x800', 'lissage-gens']).then(r => ({ ...r, nom: 'lissage des gens et des véhicules (les conducteurs, les montées, personne dans un mur)' })),

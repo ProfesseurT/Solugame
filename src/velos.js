@@ -420,11 +420,12 @@ function squelette(D) {
   return os;
 }
 // Poser un squelette : braquage, angle des roues, angle du pédalier (0 : manivelle droite en bas ; en avançant, il croît),
-// réglage de la selle (le long du tube), béquille (0 repliée, 1 dépliée)
+// réglage de la selle (le long du tube), béquille (0 repliée, 1 dépliée) ; la roue arrière à part (roueAr : bloquée au
+// frein à main, elle ne tourne plus, VeloJoueur)
 const QI = new THREE.Quaternion();
-function poserOs(os, D, braq, roue, mani, selle, beq = 0) {
+function poserOs(os, D, braq, roue, mani, selle, beq = 0, roueAr = roue) {
   os[1].rotation.y = braq;
-  os[2].rotation.x = roue; os[3].rotation.x = roue;
+  os[2].rotation.x = roue; os[3].rotation.x = roueAr;
   os[4].rotation.x = mani; os[5].rotation.x = -mani; os[6].rotation.x = -mani;
   os[7].position.set(D.ST[0], D.ST[1] + D.dS[1] * selle, D.ST[2] + D.dS[2] * selle);
   if (beq !== os[8].userData.beq) { os[8].userData.beq = beq; os[8].quaternion.slerpQuaternions(QI, D.beqQ, beq); }
@@ -637,8 +638,9 @@ function feux(m, avant) {
 
 // La pose qu'un cycliste demande à son personnage (anim.js : poseVelo ; indices VL), dans le repère du vélo penché : le
 // dessus de la selle à son réglage, les poignées tournées avec la direction autour de l'axe de la douille, les pédales au
-// tour du pédalier, danseuse, pied à terre (le pied gauche au sol, à côté du vélo : le sol vu du vélo penché), le roulis
-function remplirPose(V, D, braq, mani, selleE, dan, pied, incl) {
+// tour du pédalier, danseuse, pied à terre (le pied gauche au sol, à côté du vélo : le sol vu du vélo penché ; droit : le
+// pied droit, de l'autre côté, VeloJoueur au dérapage), le roulis
+function remplirPose(V, D, braq, mani, selleE, dan, pied, incl, droit = 0) {
   V[VL.selle] = D.selle[0] + D.dS[0] * selleE; V[VL.selle + 1] = D.selle[1] + D.dS[1] * selleE; V[VL.selle + 2] = D.selle[2] + D.dS[2] * selleE;
   AXE.set(D.dD[0], D.dD[1], D.dD[2]); qDir.setFromAxisAngle(AXE, braq);
   for (let j = 0; j < 2; j++) {
@@ -651,8 +653,8 @@ function remplirPose(V, D, braq, mani, selleE, dan, pied, incl) {
   const Lc = D.mani, co = Math.cos(mani), si = Math.sin(mani);
   V[VL.pedG] = D.xp; V[VL.pedG + 1] = D.BB[1] + Lc * co; V[VL.pedG + 2] = D.BB[2] + Lc * si;
   V[VL.pedD] = -D.xp; V[VL.pedD + 1] = D.BB[1] - Lc * co; V[VL.pedD + 2] = D.BB[2] - Lc * si;
-  V[VL.mani] = mani; V[VL.danseuse] = dan; V[VL.pied] = pied; V[VL.roulis] = incl;
-  const X = 0.3, Zs = D.BB[2] + 0.12, ci = Math.cos(incl), sn = Math.sin(incl);
+  V[VL.mani] = mani; V[VL.danseuse] = dan; V[VL.pied] = pied; V[VL.roulis] = incl; V[VL.cote] = droit;
+  const X = droit ? -0.3 : 0.3, Zs = D.BB[2] + 0.12, ci = Math.cos(incl), sn = Math.sin(incl);
   V[VL.sol] = X * ci; V[VL.sol + 1] = X * sn; V[VL.sol + 2] = Zs;
 }
 // La selle à la hauteur des jambes de p : à la pédale du bas, le genou encore un peu plié (95 % de la jambe) ; rend le
@@ -704,6 +706,31 @@ const ROULE = { asphalte: 0.07, paves: 0.16, gravier: 0.24, herbe: 0.5, vigne: 0
 // couche (18 km/h : un vélo de ville lancé, de face) ; la chute en trois temps (s) : il bascule, il reste couché un instant,
 // il se relève (TOMBE) ; ce que les pneus retiennent de la glisse de côté (m/s², couché : le cadre frotte, plus)
 const V_PIED = 2.2, V_CHUTE = 5, TOMBE = [0.38, 1.25, 1.95], FROTTE_COTE = 7, FROTTE_COUCHE = 9;
+/* Le dérapage (Teddy, 12/12/2026 : « dérapage à vélo ») : le frein à main (main.js : espace, X ou RB, le doigt vers le bas
+   et sur le côté, lancé) bloque la roue arrière. Un vrai modèle du vélo vu de dessus (deraper : 240 pas par seconde) : la
+   roue avant roule et tient de côté jusqu'à l'adhérence du sol (d'après l'angle de son pneu), la roue arrière bloquée
+   frotte contre le sol, dans le sens où elle glisse ; le poids qui passe à l'avant au freinage ; l'inertie du vélo et de
+   son cycliste qui tournent. L'arrière n'est plus tenu de côté : il chasse, le vélo tourne autour de sa roue avant (rien
+   ne contre-braque à la place du joueur : Teddy, 09/12/2026, pour les voitures, « tu vas laisser le jouer faire »). Le
+   cycliste penche d'après ce que les pneus le poussent de côté ; à basse vitesse, en travers, il pose le pied du côté où
+   il tourne et finit arrêté en travers (« à la BMX »). Relâché, la roue arrière roule de nouveau, ses pneus le remettent
+   dans l'axe s'il n'est pas trop en travers. Trop en travers à bonne vitesse (la glisse de côté au-delà de W_CHUTE), il se
+   couche : un gag, comme après un choc (reagir, chuter).
+   V_GLISSE : la vitesse au-dessous de laquelle le frein à main ne fait que freiner (m/s) ; MU : l'adhérence de chaque sol
+   (la roue qui roule ; bloquée, MU_BLOQUE de celle-là) ; AVANT : la place du centre de gravité, depuis la roue avant, en
+   part de l'empattement (0,6 : 40 % du poids sur la roue avant à l'arrêt ; sa hauteur, 0,95 m, 0,65 sur un vélo d'enfant :
+   deraper) ; GIRATION : le rayon de giration du vélo et de son cycliste en lacet, en part de l'empattement ; PIC : l'angle (rad) où le pneu avant tient le
+   mieux ; AMORTI : ce que le corps du cycliste retient de la rotation (1/s ; plus, le pied posé : AMORTI_PIED) ;
+   V_PIED_GL : au-dessous, en travers (BETA_PIED, rad, à la roue arrière), il pose le pied ; W_CHUTE : la glisse de côté
+   (m/s, au centre de gravité) au-delà de laquelle il se couche, lancé (au-delà de V_CHUTE_GL). Mesuré (banc
+   velo-derapage), le volant à fond et le frein à main tenus jusqu'à l'arrêt : un vélo de ville à 8 m/s (au sprint), 2,6 m/s
+   de côté au plus ; un vélo de course à 8 m/s, 3,1 ; lancé à 11 m/s au sprint, il passe 4,3 et se couche. */
+const V_GLISSE = 1.2, MU = { asphalte: 0.85, paves: 0.72, gravier: 0.55, herbe: 0.5, vigne: 0.5 }, MU_BLOQUE = { asphalte: 0.85, paves: 0.85, gravier: 0.92, herbe: 0.92, vigne: 0.95 };
+const AVANT = 0.6, GIRATION = 0.5, PIC = 0.1, AMORTI = 3, AMORTI_PIED = 6, V_PIED_GL = 3, BETA_PIED = 0.3, W_CHUTE = 4.3, V_CHUTE_GL = 4.5;
+// ce que soulève la roue arrière qui glisse (effetsGlisse) : la largeur de sa trace (m), les couleurs de la poussière et de
+// ce qui vole (gravillons, mottes, brins d'herbe)
+const TRACE_L = { ville: 0.05, course: 0.04, vtt: 0.065, vae: 0.055, enfant: 0.045 };
+const POUSSIERE_G = { gravier: 0xcfc1a0, herbe: 0x9a8f6a, vigne: 0x7a5c3f }, VOLE_G = { gravier: [0xb9ab88, 0xe0d4b4, 0x9d927a], herbe: [0x6f7f3a, 0x5d6b31, 0x8a7a4a], vigne: [0x6b4a30, 0x5a3e28, 0x7a5c3f] };
 
 /* Le vélo du joueur : un véhicule (main.js : creerVehicule ; vehicules.js : Tracteur, dont il garde l'interface et les
    chocs, heurter) avec sa physique : on pédale (la reprise baisse avec la vitesse, le vélo électrique aide), on freine,
@@ -711,7 +738,8 @@ const V_PIED = 2.2, V_CHUTE = 5, TOMBE = [0.38, 1.25, 1.95], FROTTE_COTE = 7, FR
    pente freine ou lance ; le sol (l'herbe, le gravier ; un VTT y est chez lui) ; la direction bornée par ce que tient le
    pneu, le vélo penche dans les virages ; les rangs de vigne arrêtent (on roule entre eux, pas à travers) ; un mur de
    face : le vélo rebondit. La pose du cycliste (anim.js : poseVelo, remplirPose) : on pédale à la cadence de la vitesse,
-   roue libre les pédales à plat, en danseuse dans les côtes (vélo de course, VTT), pied à terre à l'arrêt.
+   roue libre les pédales à plat, en danseuse dans les côtes (vélo de course, VTT), pied à terre à l'arrêt. Le frein à main
+   bloque la roue arrière : le dérapage (deraper, plus haut : V_GLISSE...), ses traces et sa poussière (effetsGlisse).
    Laissé (pas cavalier) : sur sa béquille, ou couché (un vélo de course, un VTT) ; un véhicule le pousse (poussable,
    pousse) : il tombe, glisse, tourne (glisser, main.js à chaque image tant qu'il bouge), puis ses matrices sont figées. */
 export class VeloJoueur extends Tracteur {
@@ -729,6 +757,15 @@ export class VeloJoueur extends Tracteur {
     // lacetPas : la rotation à la fin du dernier pas (ce qu'un choc y a changé) ; sonT : le bruit du vélo qui touche le sol ;
     // tDit : pas deux « Oups ! » de suite
     this.ecV = 0; this.ecW = 0; this.tPied = 0; this.tombe = 0; this.coteT = 1; this.dire = null; this.lacetPas = 0; this.sonT = false; this.tDit = 0;
+    // le dérapage (deraper) : en cours (gl) ; la glisse de côté (m/s, vers sa gauche) et la rotation (rad/s) de son centre de
+    // gravité ; ce qui le ralentit (m/s², le poids qui passe à l'avant) ; la roue arrière bloquée (bloque) et son retard sur
+    // la roue avant (decalAr, rad) ; depuis quand on a lâché le frein à main (tLache) ; l'angle de glisse de la roue arrière
+    // (glAr, rad, positif : elle part vers la gauche) ; ce que les pneus le poussent de côté (aY, m/s², lissé : il penche) ; d'où l'on est parti
+    // (h0G : le cap au frein à main ; tourneG : de combien il a tourné depuis) ; tombé d'un dérapage (chuteG) ; le pied posé
+    // est le droit (piedD) ; la trace en cours (trace) ; ce qu'on entend (crisse 0..1, lissé ; sonG : le son en cours) ;
+    // pas deux fois « en travers » coup sur coup (tTravers)
+    this.gl = 0; this.wG = 0; this.rG = 0; this.dG = 0; this.bloque = false; this.decalAr = 0; this.tLache = 0; this.glAr = 0; this.aY = 0;
+    this.h0G = 0; this.tourneG = 0; this.chuteG = false; this.piedD = 0; this.trace = false; this.crisse = 0; this.sonG = false; this.tTravers = 0;
     m.mesh.castShadow = true;
   }
   // Un choc (chocs.js : sa vitesse d'approche vn, m/s ; ce qu'il a reçu en vitesse, dvx, dvz, en plus de ce que chocs.js a
@@ -762,7 +799,12 @@ export class VeloJoueur extends Tracteur {
   }
   placer(x, z, h, y) { this.svx = this.svz = this.hV = 0; this.bouge = false; this.remettre(); super.placer(x, z, h, y); }
   // plus rien d'un choc (placé, monté, descendu)
-  remettre() { this.ecV = this.ecW = 0; this.tPied = 0; this.dire = null; if (this.tombe > 0) { this.tombe = 0; this.incl = 0.12; this.inclV = 0; } }
+  remettre() {
+    this.ecV = this.ecW = 0; this.tPied = 0; this.dire = null; if (this.tombe > 0) { this.tombe = 0; this.incl = 0.12; this.inclV = 0; }
+    this.gl = 0; this.wG = this.rG = this.dG = 0; this.bloque = false; this.libre = 0; this.glisse = this.derive = 0; this.glAr = this.aY = 0; this.chuteG = false; this.piedD = 0;
+    if (this.sonG && SON) SON.derapageVelo(0, false, 0);
+    this.crisse = 0; this.trace = false; this.sonG = false;
+  }
   reveiller() { this.m.groupe.matrixWorldAutoUpdate = true; }
   figer() { this.m.groupe.updateMatrixWorld(true); this.m.groupe.matrixWorldAutoUpdate = false; }
 
@@ -789,13 +831,22 @@ export class VeloJoueur extends Tracteur {
     const genre = this.m.genre, sol0 = this.sol, av0 = Math.abs(this.v), horsRoute = sol0 === 'herbe' || sol0 === 'vigne' || sol0 === 'gravier';
     /* -- après un choc (heurte, reagir) : couché, ou pied à terre, on ne pédale plus, on ne tourne plus ; on freine */
     if (this.tDit > 0) this.tDit -= dt;
+    if (this.tTravers > 0) this.tTravers -= dt;
+    let freine = false;
     if (this.tombe > 0 || this.tPied > 0) {
       if (this.tombe > 0) this.tombe += dt; else this.tPied -= dt;
-      gaz = 0; braq = 0; fm = 1;
+      gaz = 0; braq = 0; freine = true; fm = 0;
+      if (this.gl) this.finGlisse();
     }
+    /* -- le frein à main (fm) : lancé, la roue arrière bloquée, il dérape (deraper) ; plus lent, il freine */
+    if (fm && !this.gl && this.cavalier && av0 > V_GLISSE) this.entrerGlisse();
+    if (fm && !this.gl) freine = true;
+    if (this.gl) { this.bloque = !!fm; if (fm) { gaz = 0; this.tLache = 0; } else this.tLache += dt; }
+    else { this.bloque = false; if (this.libre > 0) this.libre = Math.max(0, this.libre - dt / 0.3); }
     /* -- les pédales et les freins */
-    const garder = Number.isNaN(gaz);
-    let pousse = 0, frein = fm ? 1 : 0;
+    const garder = Number.isNaN(gaz) && !this.gl;
+    if (Number.isNaN(gaz)) gaz = 0;
+    let pousse = 0, frein = freine ? 1 : 0;
     if (!garder) {
       if (gaz > 0.02) { if (this.v < -0.05) frein = 1; else pousse = gaz; this.tRecul = 0; }
       else if (gaz < -0.02) {
@@ -821,6 +872,8 @@ export class VeloJoueur extends Tracteur {
     }
     res += this.frein * 5.2;
     if (this.tombe > 0.2) res += 4; // (couché, il frotte)
+    // (en dérapage : sa physique à lui, qui reçoit les pédales et ce qui freine)
+    if (this.gl) { this.deraper(dt, acc, res, braq, col, voitures, t); return; }
     const vAvant = this.v;
     this.v += acc * dt;
     const dres = res * dt;
@@ -846,11 +899,17 @@ export class VeloJoueur extends Tracteur {
     this.h = angle(this.h + this.lacet * dt);
     let fx = Math.sin(this.h), fz = Math.cos(this.h);
     this.pos.x += (fx * this.v + fz * this.ecV) * dt; this.pos.z += (fz * this.v - fx * this.ecV) * dt;
+    this.finPas(dt, t, col, voitures, av);
+  }
+  // la fin d'un pas, en roulant ou en dérapage : contre le décor, le sol, la pose (av : la vitesse au début du pas)
+  finPas(dt, t, col, voitures, av) {
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
     /* -- contre le décor (et les rangs de vigne), les cyclistes, les voitures et les autres véhicules (monté, ce sont des
        corps : chocs.js, après la conduite ; heurter les y laisse) */
     const touche = this.heurter(col, voitures, true);
     this.chocVu = 0;
     if (touche) {
+      if (this.gl) this.finGlisse(); // (en dérapage : il reprend sa physique de tous les jours, la glisse de côté gardée)
       const n = Math.hypot(this.nx, this.nz) || 1, nx = this.nx / n, nz = this.nz / n, sv = this.v >= 0 ? 1 : -1, fn = fx * nx + fz * nz, dot = fn * sv;
       // (un mur de face : il rebondit un peu ; assez vite, pied à terre, ou couché : reagir ; la glisse de côté s'arrête net)
       if (this.ecV * (fz * nx - fx * nz) < 0) this.ecV = 0;
@@ -868,12 +927,119 @@ export class VeloJoueur extends Tracteur {
     this.sync(dt, t);
   }
 
+  // Le frein à main, lancé : la roue arrière se bloque, le dérapage commence (deraper) ; sa vitesse devient celle du centre
+  // de gravité, sa rotation celle des roues ; la direction laissée au joueur (libre : pilote.js ne la prend pas)
+  entrerGlisse() {
+    this.gl = 1; this.wG = 0; this.rG = this.lacet - this.ecW; this.dG = 0; this.tLache = 0; this.libre = 1;
+    this.aY = this.v * this.rG; this.h0G = this.h; this.tourneG = 0;
+  }
+  // La fin du dérapage (arrêté, la roue arrière qui tient de nouveau, un mur, une chute) : il reprend sa physique de tous
+  // les jours ; ce qui glisse encore de côté, et la rotation que les roues ne donnent pas, passent à la glisse d'après un
+  // choc (ecV, ecW : ses pneus l'usent, pasVelo)
+  finGlisse() {
+    if (!this.gl) return;
+    const L = this.d.emp, mil = (AVANT - 0.5) * L, rK = this.v / L * Math.tan(this.braq);
+    this.ecV = borne(this.ecV + this.wG + mil * this.rG - rK * L / 2, -7, 7);
+    this.ecW = borne(this.ecW + this.rG - rK, -3, 3);
+    this.gl = 0; this.wG = this.rG = this.dG = 0; this.bloque = false; this.glisse = this.derive = 0; this.glAr = 0;
+  }
+  // Un pas du dérapage (pasVelo ; acc : ce que poussent les pédales, res : ce qui freine en plus, m/s²), en sous-pas de
+  // 1/240 s au plus. Le vélo vu de dessus : v le long du vélo, wG de côté (vers sa gauche), rG sa rotation (vers la
+  // gauche), à son centre de gravité ; les forces des pneus par unité de masse. Voir V_GLISSE (plus haut).
+  deraper(dt, acc, res, braq, col, voitures, t) {
+    const L = this.d.emp, Af = AVANT * L, Br = L - Af, mil = Af - L / 2, k2 = (GIRATION * L) ** 2, hc = this.m.genre === 'enfant' ? 0.65 : 0.95, g = 9.81;
+    const nat = this.sol, genre = this.m.genre, meuble = nat === 'gravier' || nat === 'herbe' || nat === 'vigne';
+    const mu = (MU[nat] ?? 0.5) * (meuble ? (genre === 'vtt' ? 1.15 : genre === 'course' ? 0.9 : 1) : 1), muB = mu * (MU_BLOQUE[nat] ?? 0.9);
+    const av0 = Math.abs(this.v), bloque = this.bloque, n = Math.min(16, Math.ceil(dt * 240)), h = dt / n;
+    // (après un choc, chocs.js : comme en roulant)
+    if (this.ecW) { this.ecW *= Math.exp(-dt * 5); if (Math.abs(this.ecW) < 0.01) this.ecW = 0; }
+    if (this.ecV) { const f = FROTTE_COTE * dt; this.ecV = Math.abs(this.ecV) <= f ? 0 : this.ecV - Math.sign(this.ecV) * f; }
+    let u = this.v, w = this.wG, r = this.rG, ay = 0, ax = 0;
+    for (let i = 0; i < n; i++) {
+      const S = Math.hypot(u, w);
+      // la direction : bornée comme en roulant (ce que tient le pneu avant, d'après la vitesse)
+      const lim = Math.min(0.7, Math.atan(L * 5 / Math.max(0.01, S * S)));
+      this.braq += borne(borne(braq, -1, 1) * lim - this.braq, -2.8 * h, 2.8 * h);
+      // le poids sur chaque roue : le freinage le porte à l'avant
+      const Nf = g * (1 - AVANT) + this.dG * hc / L, Nr = Math.max(0.1 * g, g * AVANT - this.dG * hc / L);
+      // la roue avant roule ; de côté, son pneu tient d'après son angle, jusqu'à l'adhérence du sol
+      const cd = Math.cos(this.braq), sd = Math.sin(this.braq), vyF = w + Af * r, vxw = u * cd + vyF * sd, vyw = vyF * cd - u * sd;
+      const Fyw = -mu * Nf * Math.tanh(Math.atan2(vyw, Math.max(Math.abs(vxw), 0.3)) / PIC), Fxw = -0.1 * Math.tanh(vxw / 0.2);
+      const FxF = Fxw * cd - Fyw * sd, FyF = Fxw * sd + Fyw * cd;
+      // la roue arrière : bloquée, elle frotte dans le sens où elle glisse ; lâchée, elle roule, tient de côté, et les
+      // pédales la poussent dans ce qui reste d'adhérence
+      const vyR = w - Br * r;
+      let FxR, FyR;
+      if (bloque) { const s = Math.max(Math.hypot(u, vyR), 0.15); FxR = -muB * Nr * u / s; FyR = -muB * Nr * vyR / s; }
+      else {
+        FyR = -mu * Nr * Math.tanh(Math.atan2(vyR, Math.max(Math.abs(u), 0.3)) / PIC);
+        const reste = Math.sqrt(Math.max(0, 1 - (FyR / (mu * Nr)) ** 2)) * mu * Nr;
+        FxR = borne(acc, -reste, reste);
+      }
+      ax = FxF + FxR; ay = FyF + FyR;
+      this.dG = Math.max(0, -ax);
+      u += (ax + w * r) * h; w += (ay - u * r) * h;
+      // la rotation : ce que les pneus y mettent, ce que le corps du cycliste en retient (plus, le pied posé)
+      r += ((Af * FyF - Br * FyR) / k2 - (AMORTI + AMORTI_PIED * this.pied) * r) * h;
+      // ce qui freine en plus (le sol, l'air, le frein ; jamais au point de repartir en arrière) ; la pente
+      if (res > 0) { const dv = res * h; u = Math.abs(u) <= dv ? 0 : u - Math.sign(u) * dv; }
+      if (S > 0.3) u -= g * this.pente * h;
+      this.h = angle(this.h + (r + this.ecW) * h); this.tourneG += r * h;
+      const fx = Math.sin(this.h), fz = Math.cos(this.h), vl = w + mil * r + this.ecV;
+      this.pos.x += (fx * u + fz * vl) * h; this.pos.z += (fz * u - fx * vl) * h;
+    }
+    const S = Math.hypot(u, w), vyR = w - Br * r;
+    this.v = u; this.wG = w; this.rG = r; this.volant = this.braq;
+    this.aY += (ay - this.aY) * amortir(dt, 10); this.aLong += (ax - this.aLong) * amortir(dt, 12);
+    this.lacet = r + this.ecW; this.aLat = ay; this.vT = w + mil * r + this.ecV; this.fm = bloque ? 1 : 0;
+    this.glAr = Math.atan2(vyR, Math.max(0.5, Math.abs(u)));
+    // ce qui glisse (les traces, la poussière, le crissement : effetsGlisse) ; en glisse (la caméra, la croisière au doigt)
+    this.glisse = Math.min(1, (bloque ? Math.hypot(u, vyR) : Math.abs(vyR)) / 2.5);
+    this.derive = Math.min(1, Math.abs(this.glAr) / 0.3);
+    this.libre = 1;
+    // trop en travers, lancé : il se couche (un gag, comme après un choc : chuter)
+    if (Math.abs(w) > W_CHUTE && S > V_CHUTE_GL && this.tombe === 0 && this.cavalier) {
+      this.tombe = 1e-6; this.coteT = Math.abs(this.incl) > 0.05 ? Math.sign(this.incl) : r >= 0 ? 1 : -1;
+      this.inclV = 0; this.pedale = 0; this.tPied = 0; this.sonT = false; this.dire = 'derape'; this.chuteG = true;
+      this.finGlisse();
+    } else if (S < 0.3) {
+      // arrêté : en travers, le pied posé, il le dit une fois de temps en temps (textes.js VELOS.travers)
+      this.wG = this.rG = 0; if (bloque) this.v = 0;
+      if (Math.abs(this.tourneG) > 1.05 && this.pied > 0.5 && this.tTravers <= 0 && this.tDit <= 0) { this.tTravers = 25; if (Math.random() < 0.6) { this.dire = 'travers'; this.tDit = 3; } }
+      this.finGlisse();
+    } else if (!bloque && (u < 0.6 || (this.tLache > 0.12 && Math.abs(vyR) < 0.15 && Math.abs(r - u / L * Math.tan(this.braq)) < 0.15))) this.finGlisse(); // (lâché, la roue arrière tient de nouveau)
+    this.finPas(dt, t, col, voitures, av0);
+  }
+  // Ce que laisse et soulève la roue arrière qui glisse (main.js : conduire, une fois par image ; tirés par Math.random : le
+  // tirage du jeu, partagé avec les passants, n'en voit rien) : sur l'enrobé et les pavés, une trace fine (particules.js
+  // Traces, celles des voitures : une roue, la sienne), sans fumée (un pneu de vélo n'en fait pas ; des cubes blancs de
+  // gomme, essayés, faisaient des morceaux de sucre) ; sur le gravier, l'herbe, la terre, pas de trace, un peu de poussière
+  // (sur le gravier surtout) et ce qui vole (gravillons, brins, mottes : petits) ; le crissement, ou le frottement sourd
+  // (audio.js : derapageVelo). emettre : particules.js Particules.emettre
+  effetsGlisse(dt, emettre, traces) {
+    const g = this.gl && this.cavalier ? this.glisse : 0, nat = this.sol, dur = nat === 'asphalte' || nat === 'paves', R = Math.random;
+    this.crisse += ((g > 0.12 ? g : 0) - this.crisse) * amortir(dt, g > this.crisse ? 14 : 8);
+    if (this.crisse < 0.01) this.crisse = 0;
+    if (SON && (this.crisse > 0 || this.sonG)) { SON.derapageVelo(this.crisse, dur, Math.hypot(this.v, this.wG)); this.sonG = this.crisse > 0; }
+    if (g < 0.12) { if (this.trace) { traces.lever(); this.trace = false; } return; }
+    const D = this.m.D, fx = Math.sin(this.h), fz = Math.cos(this.h), x = this.pos.x + fx * D.A[2], z = this.pos.z + fz * D.A[2], y = sol(x, z, this.pos.y);
+    if (dur) { if (!this.trace) { traces.lever(); this.trace = true; } traces.marquer(0, x, z, TRACE_L[this.m.genre] ?? 0.05, y); }
+    else if (this.trace) { traces.lever(); this.trace = false; }
+    // la vitesse de la roue arrière qui glisse (dans le monde) : ce qu'elle projette part de son côté
+    const Br = (1 - AVANT) * this.d.emp, vyR = this.wG - Br * this.rG, vx = fx * this.v + fz * vyR, vz = fz * this.v - fx * vyR;
+    if (!dur) {
+      const P = POUSSIERE_G[nat] ?? POUSSIERE_G.gravier, V = VOLE_G[nat] ?? VOLE_G.gravier, gr = nat === 'gravier';
+      if (R() < dt * (gr ? 26 : 12) * g) emettre(x, y + 0.05, z, vx * 0.2 + (R() - 0.5) * 0.5, 0.2 + R() * 0.35, vz * 0.2 + (R() - 0.5) * 0.5, 0.75, P, 0.32, -0.12, y);
+      if (R() < dt * 45 * g) emettre(x, y + 0.04, z, vx * 0.55 + (R() - 0.5) * 0.9, 0.8 + R() * 1.2, vz * 0.55 + (R() - 0.5) * 0.9, 0.8, V[Math.floor(R() * V.length)], gr ? 0.16 : 0.2, 9, y + 0.02);
+    }
+  }
+
   // Tombé (reagir) : le vélo bascule avec son cycliste (il reste en selle, les pieds aux pédales, raide comme un piquet :
   // le cycliste est dans le repère du vélo penché), touche le sol en rebondissant un peu, reste couché un instant, puis se
   // relève, pied à terre, en râlant (dire : main.js en fait une bulle) ; rend vrai tant que c'est lui qui pose le vélo
   chuter(dt) {
     const t = this.tombe, c = this.coteT, COUCHE = 1.3;
-    if (t >= TOMBE[2]) { this.tombe = 0; this.tPied = 0.35; this.inclV = 0; return false; }
+    if (t >= TOMBE[2]) { this.tombe = 0; this.tPied = 0.35; this.inclV = 0; this.chuteG = false; return false; }
     if (t < TOMBE[1]) {
       // il bascule, de plus en plus vite (un piquet qui tombe), puis rebondit sur le côté et s'y pose
       this.inclV += c * (Math.abs(this.incl) < COUCHE ? 5 + 18 * Math.abs(this.incl) : 0) * dt;
@@ -886,7 +1052,7 @@ export class VeloJoueur extends Tracteur {
       this.pied += borne(0 - this.pied, -4 * dt, 4 * dt);
     } else {
       // il se relève, pied à terre, et râle
-      if (t - dt < TOMBE[1]) this.dire = 'releve';
+      if (t - dt < TOMBE[1]) this.dire = this.chuteG ? 'releveDerape' : 'releve'; // (tombé d'un dérapage : il le dit autrement)
       const u = Math.min(1, (t - TOMBE[1]) / (TOMBE[2] - TOMBE[1])), e = u * u * (3 - 2 * u);
       this.incl = c * COUCHE + (0.12 - c * COUCHE) * e; this.inclV = 0;
       this.pied += borne(1 - this.pied, -3 * dt, 3 * dt);
@@ -895,23 +1061,30 @@ export class VeloJoueur extends Tracteur {
     return true;
   }
 
-  // en selle : les pieds (pédaler, roue libre, pied à terre), la danseuse, les roues, le roulis
+  // en selle : les pieds (pédaler, roue libre, pied à terre), la danseuse, les roues, le roulis ; en dérapage, les pédales
+  // à plat, la roue arrière bloquée, il penche d'après ce que les pneus le poussent de côté, et pose le pied du côté où il
+  // tourne quand il ralentit en travers
   pedaler(dt) {
     if (this.tombe > 0 && this.chuter(dt)) return;
-    const v = this.v, av = Math.abs(v), genre = this.m.genre;
-    this.arretT = av < 0.3 ? this.arretT + dt : 0;
-    const piedC = this.arretT > 0.12 || v < -0.05 ? 1 : av > 0.9 ? 0 : this.pied;
-    this.pied += borne(piedC - this.pied, -2.2 * dt, 3.5 * dt);
-    this.roueLibre = v > 0.4 && this.pedale < 0.05;
+    const v = this.v, av = Math.abs(v), genre = this.m.genre, gl = this.gl;
+    this.arretT = av < 0.3 && !gl ? this.arretT + dt : 0;
+    let piedC = this.arretT > 0.12 || v < -0.05 ? 1 : av > 0.9 ? 0 : this.pied;
+    if (gl) { const S = Math.hypot(v, this.wG); piedC = S < V_PIED_GL && Math.abs(this.glAr) > BETA_PIED ? 1 : S > V_PIED_GL + 0.6 ? 0 : this.pied; }
+    // (le pied posé : du côté où il tourne en dérapage, le gauche sinon ; choisi quand il quitte la pédale)
+    if (this.pied < 0.03) this.piedD = gl && piedC > 0 && this.rG < 0 ? 1 : 0;
+    this.pied += borne(piedC - this.pied, -2.2 * dt, (gl ? 4.5 : 3.5) * dt);
+    this.roueLibre = v > 0.4 && this.pedale < 0.05 && !this.bloque;
     // (en danseuse dans les côtes, sur un vélo de course ou un VTT ; et quand on sprinte, le mode sport, sur tous)
-    const danC = (this.pente > 0.05 && (genre === 'course' || genre === 'vtt')) || this.ms > 0.5 ? (v > 1 && this.pedale > 0.5 ? 1 : 0) : 0;
+    const danC = !gl && ((this.pente > 0.05 && (genre === 'course' || genre === 'vtt')) || this.ms > 0.5) ? (v > 1 && this.pedale > 0.5 ? 1 : 0) : 0;
     this.dan += borne(danC - this.dan, -1.5 * dt, 1.5 * dt);
-    const TH = this.mani;
-    if (this.pied > 0.05) { const vise = -2.2 + Math.round((TH + 2.2) / TAU) * TAU; this.mani += borne(vise - TH, -3 * dt, 3 * dt); }
-    else if (this.roueLibre) { const vise = Math.PI / 2 + Math.round((TH - Math.PI / 2) / Math.PI) * Math.PI; this.mani += borne(vise - TH, -2.5 * dt, 2.5 * dt); }
+    const TH = this.mani, base = this.piedD ? Math.PI - 2.2 : -2.2; // (pied à terre : la pédale de l'autre pied en haut, devant)
+    if (this.pied > 0.05) { const vise = base + Math.round((TH - base) / TAU) * TAU; this.mani += borne(vise - TH, -3 * dt, 3 * dt); }
+    else if (this.roueLibre || gl) { const vise = Math.PI / 2 + Math.round((TH - Math.PI / 2) / Math.PI) * Math.PI; this.mani += borne(vise - TH, -2.5 * dt, 2.5 * dt); }
     else { const rpm = (this.dan > 0.5 ? 58 : 52) + 36 * Math.min(1, av / this.vmax) + 18 * this.ms; this.mani += rpm / 60 * TAU * dt * Math.min(1, 0.3 + av); }
     this.roue += v * dt / this.m.D.R;
-    const inclC = borne(Math.atan(v * this.lacet / 9.81), -0.55, 0.55) * (1 - this.pied) - 0.075 * Math.sin(this.mani) * this.dan + 0.12 * this.pied;
+    if (this.bloque) this.decalAr -= v * dt / this.m.D.R; // (la roue arrière bloquée ne tourne plus)
+    const cote = this.piedD ? -1 : 1, inclC = gl ? borne(Math.atan(this.aY / 9.81), -0.6, 0.6) * (1 - this.pied) + cote * 0.2 * this.pied
+      : borne(Math.atan(v * this.lacet / 9.81), -0.55, 0.55) * (1 - this.pied) - 0.075 * Math.sin(this.mani) * this.dan + cote * 0.12 * this.pied;
     this.incl += (inclC - this.incl) * amortir(dt, 8);
   }
   sync(dt, t) {
@@ -927,8 +1100,8 @@ export class VeloJoueur extends Tracteur {
     m.groupe.position.set(x - Math.cos(this.h) * dec, this.pos.y, z + Math.sin(this.h) * dec);
     m.groupe.rotation.set(ai < 0.4 ? -Math.atan(this.pente) : 0, this.h, 0);
     m.incline.rotation.z = -this.incl;
-    poserOs(m.os, D, this.braq, this.roue, this.mani, this.selleE, this.beq);
-    if (this.cavalier) remplirPose(this.Vp, D, this.braq, this.mani, this.selleE, this.dan, this.pied, this.incl);
+    poserOs(m.os, D, this.braq, this.roue, this.mani, this.selleE, this.beq, this.roue + this.decalAr);
+    if (this.cavalier) remplirPose(this.Vp, D, this.braq, this.mani, this.selleE, this.dan, this.pied, this.incl, this.piedD);
   }
   // un véhicule le pousse (vehicules.js : heurter) : écarté de ce qui le pousse ; lancé, il tombe et glisse
   pousse(qui, nx, nz, prof) {

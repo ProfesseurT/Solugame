@@ -10,3 +10,5 @@ Le parvis du chai, qui vit (le matériel est dans monde.js) : le rinceur au nett
 Ouvriers de 7 h 30 à 18 h 30, qui n'arrivent ni ne partent sous les yeux.
 
 Le chien du domaine n'est plus ici : chien.js (Teddy, 26/11/2026) ; les moineaux s'envolent devant lui.
+
+(12/12/2026) Les moineaux fuient aussi le chat (`this.chat`, posé par main.js) : à 2,2 m, à 0,75 m quand il est à l'affût (`discret`) ; pas quand il est perché ni porté.

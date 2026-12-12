@@ -213,6 +213,23 @@ function creerMoteur() {
   M = { bus, mg, o1, lp1, lfo, lfoG, o2, g2, bp3, g3, rf, rg, gs, gf, gg, fg, oc, cg, brancher: branchement(bus, maitre) };
 }
 
+// Le dérapage à vélo (son.derapageVelo) : le sifflement (un triangle qui ondule à 13 Hz, et le souffle serré de la gomme
+// autour de 3,6 kHz), la gomme qui frotte (un souffle plus large, autour de 2,2 kHz), le frottement sourd (un souffle grave)
+// et les gravillons (les grains, par une bande autour de 1,3 kHz) ; vers les effets (sfx), branché seulement quand il sonne
+let VB = null;
+function grapheVelo() {
+  const bus = gain(1);
+  const oc = ctx.createOscillator(); oc.type = 'triangle'; oc.frequency.value = 2600;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 13; const lg = gain(110); lfo.connect(lg); lg.connect(oc.frequency);
+  const ns = boucle(bruitBuf, 0.7), bc = filtre('bandpass', 3600, 7), cri = gain(0);
+  oc.connect(cri); ns.connect(bc); bc.connect(cri); cri.connect(bus);
+  const bg = filtre('bandpass', 2200, 1.3), gomme = gain(0); ns.connect(bg); bg.connect(gomme); gomme.connect(bus);
+  const lp = filtre('lowpass', 420), sourd = gain(0); ns.connect(lp); lp.connect(sourd); sourd.connect(bus);
+  const gs = boucle(grainsBuf, 0.4), gf = filtre('bandpass', 1300, 0.8), grains = gain(0); gs.connect(gf); gf.connect(grains); grains.connect(bus);
+  oc.start(); lfo.start();
+  return { bus, oc, cri, gomme, sourd, grains, gs, on: false, dur: true, k: 0, t: -1, brancher: branchement(bus, sfx) };
+}
+
 /* Le moteur de la Vrille (main.js : Sportive ; Teddy, 01/12/2026 : « une bagnole de sport ultra bien configurée ») : le
    même graphe, joué autrement. Un gros moteur à essence qui monte haut (de 55 Hz au ralenti à 230 Hz à la zone rouge),
    rond et bourru au ralenti (la modulation à la moitié du régime), rauque à pleine charge (le filtre s'ouvre, l'harmonique
@@ -930,6 +947,30 @@ export const son = {
     const t = ctx.currentTime, n = Math.min(14, Math.round(3 + v * 1.3));
     for (let i = 0; i < n; i++) bruit(t + i * 0.22 / n, 0.008, 4200 + Math.random() * 900, 0.03 * k, 'bandpass');
   },
+  // Le vélo du joueur qui dérape (velos.js : VeloJoueur.effetsGlisse, à chaque image ; Teddy, 12/12/2026) : k de 0 à 1, ce
+  // qui glisse ; dur : sur l'enrobé ou les pavés ; v : la vitesse (m/s). Sur le dur, la gomme fine d'un pneu de vélo
+  // crisse : un sifflement aigu et léger qui ondule (de 2,4 à 3,3 kHz ; celui d'une voiture : de 1 à 1,5 kHz), un
+  // frottement de gomme serré ; ailleurs, un frottement sourd et les gravillons qui crépitent. Ses nœuds sont faits au premier dérapage,
+  // branchés seulement quand il sonne (débranchés un peu après) ; jamais écouté.
+  derapageVelo(k, dur, v) {
+    if (!ctx || !grainsBuf) return;
+    const on = actif && k > 0.01;
+    if (!VB) { if (!on) return; VB = grapheVelo(); }
+    const t = ctx.currentTime;
+    // (pas plus de quinze réglages par seconde, sauf quand il commence ou s'arrête, ou que le sol change)
+    if (on === VB.on && dur === VB.dur && Math.abs(k - VB.k) < 0.04 && t - VB.t < 0.066) return;
+    VB.on = on; VB.dur = dur; VB.k = on ? k : 0; VB.t = t;
+    VB.brancher(on);
+    const kk = on ? k : 0, kv = Math.min(1, (v || 0) / 6);
+    VB.cri.gain.setTargetAtTime(dur ? 0.028 * kk * (0.5 + 0.5 * kv) : 0, t, 0.03);
+    VB.oc.frequency.setTargetAtTime(2350 + 700 * kk + 250 * kv, t, 0.06);
+    VB.gomme.gain.setTargetAtTime(dur ? 0.07 * kk : 0, t, 0.04);
+    VB.sourd.gain.setTargetAtTime(dur ? 0 : 0.2 * kk, t, 0.05);
+    VB.grains.gain.setTargetAtTime(dur ? 0 : 0.16 * kk * (0.4 + 0.6 * kv), t, 0.05);
+    VB.gs.playbackRate.setTargetAtTime(0.5 + 0.12 * (v || 0), t, 0.1);
+  },
+  // (les bancs : où en est le son du dérapage à vélo)
+  get etatDerapageVelo() { return VB ? { on: VB.on, dur: VB.dur, k: VB.k } : null; },
   // La cour de récréation (ecole.js) : n enfants qui jouent, k de 0 à 1 selon la distance. Rejoué toutes les trois
   // dixièmes de seconde : une à trois voix d'enfants à la fois, de-ci de-là (des syllabes qui papotent, un rire, un cri de
   // joie qui monte), à travers le mur et la grille (sans les aigus).
@@ -1112,6 +1153,39 @@ export const son = {
     } else if (nom === 'lape') {
       for (let i = 0; i < 3; i++) { bruit(t + i * 0.15, 0.035, 2000 + Math.random() * 400, 0.07 * k, 'bandpass'); note(700 + Math.random() * 200, t + i * 0.15, 0.03, 'sine', 0.025 * k, sfx, 0, true); }
     }
+  },
+  // le chat (chat.js) : il miaule (une voix qui passe du « i » au « a » puis au « ou »), râle (« mraou »), roucoule
+  // (« mrrp », roulé), ronronne (un souffle grave battu 25 fois par seconde ; un appel : une respiration, environ 1 s), feule
+  // (un souffle aigu, un crachat au début) ; ses sauts et ses atterrissages
+  chat(nom, k) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    const voix = (t0, dur, f0, f1, f2, F0, F1, F2, vol, rugueux = 0) => {
+      const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; fl.type = 'bandpass'; fl.Q.value = 3.5;
+      o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f1, t0 + dur * 0.35); o.frequency.linearRampToValueAtTime(f2, t0 + dur);
+      fl.frequency.setValueAtTime(F0, t0); fl.frequency.linearRampToValueAtTime(F1, t0 + dur * 0.4); fl.frequency.linearRampToValueAtTime(F2, t0 + dur);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.04); g.gain.setValueAtTime(vol, t0 + dur * 0.7); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      o.connect(fl); fl.connect(g); g.connect(sfx); o.start(t0); o.stop(t0 + dur + 0.02);
+      if (rugueux) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 38; lg.gain.value = vol * rugueux; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0 + dur + 0.02); }
+    };
+    if (nom === 'miaou') voix(t, 0.62, 560, 760, 480, 1800, 1400, 750, 0.07 * k);
+    else if (nom === 'mraou') { voix(t, 0.42, 420, 560, 330, 1200, 1300, 600, 0.08 * k, 0.6); bruit(t, 0.08, 2500, 0.03 * k, 'bandpass'); }
+    else if (nom === 'mrrp') voix(t, 0.24, 480, 640, 700, 900, 1300, 1500, 0.06 * k, 0.9);
+    else if (nom === 'ronron') {
+      for (const [d, l, f, v] of [[0, 0.55, 25, 1], [0.6, 0.42, 22, 0.6]]) {
+        const s0 = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+        s0.buffer = bruitBuf; fl.type = 'lowpass'; fl.frequency.value = 260; am.gain.value = 0.5; lfo.type = 'triangle'; lfo.frequency.value = f; lg.gain.value = 0.5;
+        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.5 * v * k, t + d + 0.12); g.gain.setValueAtTime(0.5 * v * k, t + d + l - 0.12); g.gain.linearRampToValueAtTime(0, t + d + l);
+        lfo.connect(lg); lg.connect(am.gain); s0.connect(fl); fl.connect(am); am.connect(g); g.connect(sfx);
+        s0.start(t + d, Math.random() * 1.5); s0.stop(t + d + l + 0.02); lfo.start(t + d); lfo.stop(t + d + l + 0.02);
+      }
+    } else if (nom === 'feule') {
+      bruit(t, 0.05, 1800, 0.12 * k, 'bandpass');
+      bruit(t + 0.03, 0.75, 3200, 0.1 * k, 'highpass');
+      note(140, t + 0.05, 0.6, 'sawtooth', 0.025 * k, sfx, 500);
+    } else if (nom === 'saut') bruit(t, 0.07, 3000, 0.025 * k, 'bandpass');
+    else if (nom === 'atterrit') { bruit(t, 0.06, 380, 0.07 * k); bruit(t + 0.01, 0.04, 2600, 0.015 * k, 'bandpass'); }
   },
   // l'église (eglise.js) : dedans, les pas résonnent ; l'orgue quand l'organiste répète, plein dedans, étouffé dehors (k : de
   // 0 à 1, selon la distance)

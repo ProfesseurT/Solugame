@@ -84,7 +84,7 @@ const PATURON = [0.3, 0.3, 0.12, 0.12];
    poitrail). Sommets partagés (indexés), normales lissées ; coordonnées de texture : u autour (en motifs entiers), v le
    long de l'axe (le poil couché dans le sens de la forme). Couleur : feu(x, y, z) de 0 (noir) à 1 (feu), ou fixe.
    Peau : os(x, y, z, t) -> [os1, poids1, os2]. */
-class Forme {
+export class Forme {
   constructor() { this.p = []; this.n = []; this.c = []; this.uv = []; this.m = []; this.si = []; this.sw = []; this.ix = []; }
   get nv() { return this.p.length / 3; }
   sommet(x, y, z, u, v, col, zone, b1, w1, b2) {
@@ -116,7 +116,7 @@ class Forme {
 const vD = new THREE.Vector3(), vR = new THREE.Vector3(), vU = new THREE.Vector3(), X0 = new THREE.Vector3(1, 0, 0);
 // anneaux : [{ c: [x, y, z], a, b, bb, ab, p, o (décalage le long de U), d (axe imposé) }] ; o : { zone, feu, couleur,
 // os, ref, tu, tv }
-function loft(F, an, n, o) {
+export function loft(F, an, n, o) {
   const s0 = F.nv, i0 = F.ix.length, m = an.length, ref = o.ref || X0, zone = o.zone ?? FOURRURE;
   let per = 0;
   for (const A of an) per = Math.max(per, PI * (A.a + (A.b + (A.bb ?? A.b)) / 2));
@@ -147,7 +147,7 @@ function loft(F, an, n, o) {
   F.normales(s0, i0, n, m);
 }
 // un anneau de plus entre deux (Catmull-Rom sur les centres et les tailles) : une forme plus lisse, sans plus de données
-function affiner(an) {
+export function affiner(an) {
   const r = [], cr = (a, b, c, d) => -0.0625 * a + 0.5625 * b + 0.5625 * c - 0.0625 * d;
   for (let i = 0; i < an.length; i++) {
     r.push(an[i]);
@@ -163,7 +163,7 @@ function affiner(an) {
   return r;
 }
 // ellipsoïde de centre c, de demi-axes (rx, ry, rz), son axe le long de z (ou de o.d) ; nr anneaux
-function boule(F, c, rx, ry, rz, n, nr, o) {
+export function boule(F, c, rx, ry, rz, n, nr, o) {
   const an = [], d = o.d || [0, 0, 1], l = Math.hypot(d[0], d[1], d[2]);
   for (let j = 0; j <= nr; j++) {
     const f = PI * j / nr, k = -Math.cos(f) * rz / l, r = Math.sin(f);
@@ -172,7 +172,7 @@ function boule(F, c, rx, ry, rz, n, nr, o) {
   loft(F, an, n, { tu: 0.05, tv: 0.05, ...o });
 }
 // un cône (griffe, croc) de la base b (rayon r) à la pointe p
-function cone(F, b, p, r, o) {
+export function cone(F, b, p, r, o) {
   const d = [p[0] - b[0], p[1] - b[1], p[2] - b[2]];
   loft(F, [{ c: b, a: 0, b: 0, d }, { c: b, a: r, b: r, p: 2, d }, { c: p, a: 0, b: 0, d }], 4, { tu: 0.05, tv: 0.05, zone: Z.uni, ...o });
 }

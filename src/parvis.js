@@ -79,6 +79,7 @@ export class Parvis {
     this.jet = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.005, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), MAT_JET);
     this.jet.visible = false; this.jet.frustumCulled = false; this.jet.renderOrder = 3; sc.add(this.jet);
     this.chien = null; // le chien du domaine (chien.js : main.js le pose ici, pour les moineaux)
+    this.chat = null; // le chat du domaine (chat.js : main.js le pose ici, pour les moineaux)
     // les moineaux
     const geo = fusion([S(0.045, '#7b5a3c', 0, 0.06, 0, 1, 0.85, 1.6), S(0.03, '#5e4430', 0, 0.092, 0.06), B(0.012, 0.01, 0.026, '#3a3a3a', 0, 0.09, 0.095),
       B(0.035, 0.006, 0.07, '#4f3a28', 0, 0.07, -0.1), B(0.15, 0.006, 0.06, '#8a6a48', 0, 0.076, -0.005)]);
@@ -322,9 +323,11 @@ export class Parvis {
     if (!jour) { im.count = 0; return; }
     im.count = this.vols.length;
     const e = c.ego, po = this.po && this.po.present ? this.po.p.pos : null, ch = this.chien && this.chien.g.visible ? this.chien : null;
+    // le chat (chat.js) : à l'affût, ils ne le voient qu'au dernier moment ; il bondit, ils s'envolent
+    const ca = this.chat && this.chat.g.visible && !this.chat.sur && this.chat.etat !== 'porte' ? this.chat : null, rCa = ca && ca.discret ? 0.75 : 2.2;
     for (let i = 0; i < this.vols.length; i++) {
       const b = this.vols[i], [x0, z0, x1, z1] = NIDS[b.n];
-      const dj = Math.hypot(e.x - b.x, e.z - b.z), peur = dj < (c.aPied ? 3.5 : 9) || (po && Math.hypot(po.x - b.x, po.z - b.z) < 0.7) || (ch && Math.hypot(ch.x - b.x, ch.z - b.z) < 2.2);
+      const dj = Math.hypot(e.x - b.x, e.z - b.z), peur = dj < (c.aPied ? 3.5 : 9) || (po && Math.hypot(po.x - b.x, po.z - b.z) < 0.7) || (ch && Math.hypot(ch.x - b.x, ch.z - b.z) < 2.2) || (ca && Math.hypot(ca.x - b.x, ca.z - b.z) < rCa);
       b.t += dt;
       let sx = 0.55;
       if (b.etat === 'sol') {

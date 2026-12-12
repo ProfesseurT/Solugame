@@ -20,3 +20,5 @@ La caresse : `caressable`, `debutCaresse`, `pendantCaresse`, `finCaresse` (geste
 Dessiné et animé à moins de 70 m, son ombre portée à moins de 32 m.
 
 (09/12/2026, lissage) Endormi sur le flanc (`FLANC`), les pattes du dessous sont à plat le long du sol (écart négatif) : écartées comme celles du dessus, elles entraient dans le sol et soulevaient le corps de 11 cm au-dessus de sa couverture (les `CONTACTS` touchaient, pas le corps). Banc `lissage-gens` : le corps à moins de 4 cm du sol.
+
+(12/12/2026) `Forme`, `loft`, `affiner`, `boule`, `cone` exportés : le chat (chat.js) en reprend les volumes. Le chien ne voit pas le chat ; c'est le chat qui le fuit, feule ou dort contre lui (chat.js `contreChien`).

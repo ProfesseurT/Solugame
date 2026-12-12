@@ -831,6 +831,16 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 #accueil>.acc-tete{margin-top:0}
 #jouer{display:grid;justify-items:center;gap:6px;padding:14px 44px 12px;min-width:min(100%,300px)}
 #jouer small{font:700 12px/1 var(--ui);letter-spacing:.04em;text-transform:none;opacity:.78}
+/* la barre de chargement (chargement.js ; Teddy, 12/12/2026) : le fond du bouton se remplit de sa couleur, de gauche à droite,
+   puis il dit « Jouer ». L'amorce (avant que le script ne tourne) est une animation CSS ; ensuite, des transitions de
+   transform, que le compositeur joue même pendant que le script construit le monde. */
+#jouer{position:relative;overflow:hidden;isolation:isolate}
+#charge-b{position:absolute;inset:0;z-index:-1;background:var(--vitisoft);transform-origin:0 50%;transform:scaleX(0);will-change:transform;
+  animation:amorce 2.6s cubic-bezier(.15,.7,.35,1) .1s forwards}
+@keyframes amorce{to{transform:scaleX(.08)}}
+#jouer.charge,#jouer.charge:disabled{opacity:1;background:rgba(20,18,30,.72);color:var(--blanc);box-shadow:inset 0 0 0 1px rgba(255,250,242,.24);text-shadow:0 1px 2px rgba(20,18,30,.55);cursor:progress}
+#jouer.charge #jouer-t,#jouer.charge #jouer-s,#jouer:not(.charge) #charge-t,#jouer:not(.charge) #charge-s,#jouer:not(.charge) #charge-b{display:none}
+#charge-s{font:700 12px/1 var(--ui);letter-spacing:.04em;text-transform:none;opacity:.85}
 /* les trois missions, trois jours de la semaine : chacune s'ouvre quand la précédente est gagnée (main.js : missionsAccueil) */
 /* (ol.missions : la classe missions est aussi celle de l'icône et de l'en-tête de l'appli Missions du téléphone) */
 ol.missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,560px)}
@@ -997,7 +1007,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
         <button class="perso" data-h="vigneron" aria-pressed="true">Vigneron</button>
         <button class="perso" data-h="vigneronne" aria-pressed="false">Vigneronne</button>
       </div>
-      <button id="jouer" class="cta" disabled><span id="jouer-t">Jouer</span><small id="jouer-s">Mission 1 · La tournée de Noël</small></button>
+      <button id="jouer" class="cta charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s">Mission 1 · La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button>
       <ol class="missions" aria-label="Les trois missions : chacune s'ouvre quand la précédente est gagnée">
         <li><button class="mi" data-m="tournee" style="--app:var(--vitisoft)" disabled>
           <span class="mi-date"><b>8</b>mar.<br>déc.</span><span class="mi-etat"></span>

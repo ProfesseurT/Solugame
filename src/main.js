@@ -30,7 +30,7 @@ import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule, typographie } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
-import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
+import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
@@ -42,6 +42,7 @@ import { Clients } from './clients.js';
 import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
+import { Chat } from './chat.js';
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative } from './cooperative.js';
 import { Village } from './village.js';
@@ -60,8 +61,39 @@ import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
+import { Chargement } from './chargement.js';
+
+/* Tout ce qui suit se fait dans demarrer(), une fonction asynchrone (Teddy, 12/12/2026 : « barre de chargement au début pour
+   éviter d'attendre pour rien ») : la construction du monde s'arrête de temps en temps (await charge.etape(...)) pour que le
+   navigateur affiche où l'on en est (chargement.js). Le code n'est pas indenté d'un cran de plus : c'est le corps du module,
+   comme avant ; seules les étapes rendent la main, avant que la page n'écoute quoi que ce soit (les contrôles, le clavier). */
+async function demarrer() {
 
 const T0 = performance.now(); // mesures du démarrage (banc d'essai)
+const charge = new Chargement(T0); // la barre de chargement de l'accueil
+// Toucher « Jouer » pendant le chargement : la demande est retenue (le toucher arrive à la prochaine étape où l'on rend la
+// main), la partie part dès que tout est prêt (demarrerPartie)
+let pretAJouer = false, demandee = null;
+$('jouer').addEventListener('click', () => demarrerPartie('jouer'));
+// la quatrième carte (mission 4), faite d'après la troisième de la page (index.html) ; quatre cartes : deux par ligne sur
+// un téléphone, quatre sur un grand écran (dès le début : pendant le chargement, l'accueil ne bouge plus quand elle arrive)
+{
+  const ol = document.querySelector('.missions'), C = MISSIONS.carte4, M4 = MISSIONS.liste.find(M => M.id === 'portes');
+  if (ol && M4 && !ol.querySelector('[data-m="portes"]')) {
+    const li = ol.lastElementChild.cloneNode(true), b = li.querySelector('.mi');
+    b.dataset.m = 'portes'; b.style.setProperty('--app', 'var(--vitisoft)');
+    const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C.n;
+    d.replaceChildren(n, C.jour, document.createElement('br'), C.mois);
+    b.querySelector('.mi-t').textContent = M4.titre; b.querySelector('.mi-app').textContent = C.app; b.querySelector('.mi-v').textContent = C.apres;
+    // (la mission gagnée : « Rejouer la caisse », sous la carte, et le meilleur service : missionsAccueil)
+    const k = document.createElement('button'); k.className = 'mi-caisse'; k.id = 'mi-caisse'; k.hidden = true; k.textContent = MISSIONS.caisse.bouton;
+    const rec = document.createElement('small'); rec.className = 'mi-rec'; rec.id = 'mi-rec'; rec.hidden = true;
+    li.classList.add('mi-li4'); li.append(k, rec);
+    ol.appendChild(li);
+    ol.setAttribute('aria-label', C.aria);
+    ol.style.gridTemplateColumns = 'repeat(auto-fit,minmax(122px,1fr))'; ol.style.width = 'min(100%,640px)';
+  }
+}
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
 // script du jeu jusqu'à son arrivée, une à deux secondes sur un réseau mobile lent). Le texte s'affiche aussitôt, la police
 // arrive ensuite (display=swap). Les panneaux du décor sont dessinés avec des polices du système.
@@ -105,7 +137,12 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1300);
 lod.camera = camera; // les niveaux de détail (lod.js) se comptent depuis cette caméra
 const col = new Collisions();
 const t0Monde = performance.now();
-const monde = construireMonde(scene, col, { mobile: tactile });
+await charge.etape('amorce');
+// (monde.js : construireMonde s'arrête avant chaque morceau du monde ; on rend la main au navigateur de temps en temps)
+const etapesMonde = construireMonde(scene, col, { mobile: tactile });
+let etapeMonde;
+while (!(etapeMonde = etapesMonde.next()).done) await charge.etape(etapeMonde.value);
+const monde = etapeMonde.value;
 // le décor ne bouge plus : ses matrices sont calculées une fois pour toutes (le ciel, lui, suit la caméra)
 for (const o of scene.children) if (o !== monde.ciel) o.traverse(x => { if (x.isMesh || x.isLine) { x.updateMatrix(); x.matrixAutoUpdate = false; } });
 const mesures = { debut: Math.round(T0), construction: Math.round(performance.now() - t0Monde) };
@@ -182,6 +219,7 @@ const cooperative = new Cooperative({ scene, camera, emettre, col, lieux: L }); 
 const traces = new Traces(scene);
 const effets = new EffetsVehicule(particules, traces, col, rnd); // fumée, traces, feuilles, gravillons du véhicule conduit
 
+await charge.etape('vehicules');
 /* ------------------------------------------------------------------ personnages, tracteur, voitures */
 let choixHeros = stocke.lire('tournee-generale-heros') || 'vigneron';
 if (!HEROS[choixHeros]) choixHeros = 'vigneron';
@@ -210,7 +248,7 @@ function creerVehicule(genre, modele, lieu, poste, Physique = Tracteur) {
 const posteDe = m => ({ assise: m.dims.assise, plancher: m.dims.plancher, volant: m.volantCentre, rayon: m.volantRayon, inclinaison: m.volantInclinaison, plafond: m.plafond });
 const vTracteur = creerVehicule('tracteur', tracteur(), L.tracteur, null);
 const mVan = van();
-creerVehicule('van', mVan, L.van, posteDe(mVan));
+const vVanD = creerVehicule('van', mVan, L.van, posteDe(mVan));
 // l'enjambeur (enjambeur.js), garé dans la cour, les bras de son pulvérisateur repliés : c'est lui qui pulvérise (mission 2)
 const mEnj = enjambeur(); deplierEnjambeur(mEnj, 0);
 const vEnjambeur = creerVehicule('enjambeur', mEnj, L.enjambeur, posteDe(mEnj));
@@ -370,6 +408,8 @@ function peupler() {
     const f = gens4.liste[0]; f.porte = P4.porteMairie; f.chemin = P4.cheminMairie; f.etat = 'dedans'; p.m.groupe.visible = false;
   }
   voirPortes();
+  // le bourg peuplé : une image encore (eux dessinés), puis la barre finit et le bouton s'allume (chargement.js)
+  requestAnimationFrame(() => charge.finir(pretAJouer0));
 }
 // Un conducteur au volant d'une voiture de la départementale (son propre tirage au sort) ; on le voit par les vitres ;
 // tenue : celle de son métier (le conducteur du car : autocar.js, UNIFORME)
@@ -575,6 +615,7 @@ function finir(racine) {
     compacter(o.geometry);
   });
 }
+await charge.etape('finitions');
 finir(scene);
 mesures.persos = Math.round(performance.now() - T0);
 
@@ -1181,10 +1222,25 @@ const chien = new Chien({
   },
 });
 parvis.chien = chien;
+// Le chat du domaine (chat.js) : il partage avec le chien ce qui roule et ceux qu'il ne traverse pas ; capots : le tracteur
+// et le van (le capot tiède où il va dormir) ; dire : une réplique du joueur ; lacher : il saute des bras
+const VEH_CAPOT = [vTracteur, vVanD];
+let monteDans = null; // (le véhicule où l'on monte : le chat saute du capot)
+const chat = new Chat({
+  scene, camera, hud, son, col, parvis, chien, modele: () => joueur.m.maillage,
+  mobiles: (f) => chien.c.mobiles(f), gens: (f) => chien.c.gens(f),
+  capots(f) {
+    for (const v of VEH_CAPOT) { const i = VEHICULES.indexOf(v); f(i, v.m.groupe, v.genre, jeu.auVolant && veh === v || gestes.actif && monteDans === v); }
+  },
+  dire: (t) => hud.bulle(chat.etqJ, t, 2.6),
+  lacher: () => { const o = chat.porteur; if (joueur.porte === o) joueur.porte = null; o.visible = false; },
+});
+parvis.chat = chat;
 // la veille et le lendemain des portes ouvertes, côté monde (fete.js) : la cour rangée, l'installation, le matériel rendu
 const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0],
   accel: () => (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1) });
 const etqCaresser = hud.action('Caresser le chien'); ETQ_ACTION.push(etqCaresser);
+const etqChat = hud.action(CHAT.etiquettes.caresser); ETQ_ACTION.push(etqChat);
 const etqChariot = hud.action('Pousser le chariot'); ETQ_ACTION.push(etqChariot); // (les chariots du Grand Panier : chariots.js)
 for (const v of voitures) v.cri = hud.etiquette('Tût tût !', 'bulle');
 // le village du château qui vit (village.js) : ses terrasses, ses touristes, ses deux voitures qui montent et
@@ -1343,10 +1399,12 @@ function auVolant(v) {
 }
 // On monte (gestes.js : on va à la portière ou au marchepied, on s'installe), puis le moteur démarre
 function monter(v) {
+  if (chat.porte) chat.lacher(); // (le chat dans les bras : il saute)
   if (gestes.actif) return;
   veh = v; tr = v.p; tm = v.m; v.aPrendre = false;
   ctrl.relacher();
-  gestes.monter(v, () => auVolant(v));
+  monteDans = v;
+  gestes.monter(v, () => { monteDans = null; auVolant(v); });
 }
 // Le véhicule reste à l'arrêt (il repartait seul), moteur et radio coupés
 function couperMoteur() { tr.v = 0; tr.vT = 0; tr.fm = 0; tr.pedale = 0; tr.frein = 0; tr.ms = 0; tr.vHaut = 0; tr.kCroisiere = 1; son.radio(false); son.moteur(false, 0); }
@@ -1744,6 +1802,7 @@ function agir() {
   if (tel.ouvert || pc.ouvert || jeu.finVue || etat !== 'jeu' || joueur.service || gestes.actif) return; // pas pendant un geste
   if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
   if (chariots.tenu) { chariots.lacher(); return; } // (un chariot du Grand Panier dans les mains : on le lâche d'abord)
+  if (chat.porte) { actionChat('poser'); return; } // (le chat dans les bras : on le pose d'abord)
   // mission 4 : prendre le portable du bureau, le poser à la table de la caisse, tenir la caisse ; le portable dans les
   // mains, on ne fait rien d'autre que passer une porte (le poser d'abord)
   if (portesOuvertes.actif) {
@@ -1765,6 +1824,7 @@ function agir() {
   if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste (avant la porte de la maison, toute proche)
   if (presMaison()) { const non = portesOuvertes.refusDormir; if (non) hud.dire(non); else dormir(); return; } // (pas pendant la fête : mission4.js)
   if (chien.caressable(joueur.pos)) { caresser(); return; }
+  { const ac = !jeu.auVolant && !jeu.dedans && chat.action(joueur.pos); if (ac) { actionChat(ac); return; } }
   if (!jeu.dedans && chariots.agir(joueur, jeu.minutes)) { ctrl.relacher(); return; } // (le pousser, le relever, en prendre un à l'abri)
   const v = vehiculeProche();
   if (v) { monter(v); return; }
@@ -1777,6 +1837,25 @@ function agir() {
 }
 // Caresser le chien (chien.js, gestes.js) : on s'agenouille près de lui ; une réplique dans une bulle (son propre tirage)
 function caresser() { ctrl.relacher(); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
+// Le chat (chat.js) : le caresser (agenouillé, ou debout s'il est sur le muret), le prendre dans les bras juste après (il se
+// laisse faire), le poser devant soi
+const TENIR_CHAT = new THREE.Vector3(0, 1.15, 0.25), placeChat = { x: 0, z: 0, h: 0 }, ptChat = new THREE.Vector3();
+const repliqueChat = (L) => L[Math.floor(chat.rnd() * L.length)];
+function actionChat(ac) {
+  ctrl.relacher();
+  const o = chat.porteur;
+  if (ac === 'caresser') { gestes.caresser(chat, () => chat.c.dire(repliqueChat(CHAT.caresse))); return; }
+  if (ac === 'prendre') {
+    if (o.parent !== joueur.m.groupe) { joueur.m.groupe.add(o); o.scale.setScalar(1 / joueur.m.echelle); }
+    chat.debutPrise(joueur.pos.x, joueur.pos.z, placeChat);
+    gestes.lancer([...gestes.allerA(() => placeChat, () => placeChat.h), gestes.prendreObjet(o, w => chat.centre(w), TENIR_CHAT, () => chat.prise(), 0.8),
+      { action: () => chat.c.dire(repliqueChat(CHAT.bras)) }], () => {});
+    return;
+  }
+  // poser : devant soi, au sol (ou sur le muret, si l'on est contre)
+  const h = joueur.h, x = joueur.pos.x + Math.sin(h) * 0.45, z = joueur.pos.z + Math.cos(h) * 0.45;
+  gestes.lancer([gestes.poserObjet(o, w => w.set(x, relief.sol(x, z) + 0.11, z), () => { chat.x = x; chat.z = z; chat.pose(); }, 0.8)], () => {});
+}
 const proj = new THREE.Vector3();
 function toucher(tp) {
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
@@ -1960,7 +2039,7 @@ function conduire(dt, dtm, dernier = true) {
   else if (ctrl.id !== null && libre) {
     const sx = ctrl.jx, sy = ctrl.jy, ax = Math.abs(sx), tourne = ax > 0.2;
     const volant = tourne ? -Math.sign(sx) * Math.pow((ax - 0.2) / 0.8, 1.2) : 0;
-    if (sy > 0.45) { gaz = -Math.min(1, (sy - 0.45) / 0.4); braq = volant; if (ax > 0.5 && sy > 0.55 && tr.v > 6) { fm = true; gaz *= 0.3; } } // frein à main : un geste franc, lancé
+    if (sy > 0.45) { gaz = -Math.min(1, (sy - 0.45) / 0.4); braq = volant; if (ax > 0.5 && sy > 0.55 && (tr.v > (veh.genre === 'velo' ? 2.5 : 6) || tr.gl)) { fm = true; gaz *= 0.3; } } // frein à main : un geste franc, lancé (à vélo, dès 2,5 m/s, et tenu jusqu'au bout du dérapage : velos.js)
     else {
       // (en glisse, pilote.js ne prend pas la main : le doigt au milieu, les roues droites ; 09/12/2026)
       const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
@@ -1998,6 +2077,7 @@ function conduire(dt, dtm, dernier = true) {
     joueur.pos.copy(tr.pos); joueur.sync(dtm, temps);
     if (tr.chocVu > 0.15) { son.jouer('choc'); cam.secousse = tr.chocVu * 0.6; }
     if ((tSon -= dt) <= 0) { tSon = 0.22; if (tr.roueLibre && tr.v > 1.5) son.roueLibre(0.75, tr.v); }
+    tr.effetsGlisse(dtm, particules.emettre, traces); // (le dérapage : la trace, la poussière, le crissement ; velos.js)
     // après un choc (chocs.js, velos.js : reagir) : ce que dit le cycliste, une bulle au-dessus de sa tête (couché, sa tête
     // est à côté du vélo) ; tirée par Math.random (le tirage du jeu, partagé avec les passants, n'en voit rien)
     if (tr.dire) {
@@ -2115,6 +2195,10 @@ function bourg(dtm, ego) {
   PARVIS_C.t = temps; PARVIS_C.minutes = jeu.minutes; PARVIS_C.ego = ego; PARVIS_C.aPied = !jeu.auVolant; PARVIS_C.danger = danger;
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
+  // le chat : les portes ouvertes comme le chien ; dans les bras, il saute si l'on monte, entre, ou prend autre chose
+  chat.fete = chien.fete;
+  if (chat.porte && (jeu.auVolant || jeu.dedans || (joueur.porte !== chat.porteur && !gestes.actif))) chat.lacher();
+  chat.maj(dtm, PARVIS_C);
   tonnellerie.maj(dtm, PARVIS_C);
   cooperative.maj(dtm, PARVIS_C); // (rien de calculé à plus de 140 m)
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
@@ -2372,7 +2456,7 @@ function reperes(dt, ego, cible) {
   if (fa) hud.libeller(etqFete, fa.txt);
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
   const egl = eglise.maj(dt, temps); // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
-  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu; // (un chariot dans les mains : on le lâche d'abord)
+  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || chat.porte; // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif);
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
@@ -2393,29 +2477,35 @@ function reperes(dt, ego, cible) {
   // le chien, tout près, à pied : le caresser (avant de monter dans un véhicule)
   const caresse = !dodo && !dz && !pcPres && !servable && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
+  // le chat, tout près, à pied : le caresser, le prendre dans les bras juste après ; dans les bras : le poser
+  const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && !jeu.dedans && !jeu.auVolant;
+  const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
+  if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
+  hud.placer(etqChat, chat.g.position.x, chat.g.position.y + (acChat === 'poser' ? 0.9 : 0.75), chat.g.position.z, !!acChat);
+  const bete = caresse || !!acChat;
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   // un chariot du Grand Panier (chariots.js) : « Pousser le chariot », « Relever le chariot », « Prendre un chariot » à
   // l'abri ; tenu : « Lâcher le chariot » (avant de monter dans un véhicule, comme dans agir)
-  const ch = !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && (chariots.tenu || (!caresse && !dodo && !dz && !pcPres && !servable && !pr)) ? chariots.action(joueur) : null;
+  const ch = !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && (chariots.tenu || (!bete && !dodo && !dz && !pcPres && !servable && !pr)) ? chariots.action(joueur) : null;
   if (ch) hud.libeller(etqChariot, ch.txt);
   hud.placer(etqChariot, ch ? ch.x : 0, ch ? ch.y : 0, ch ? ch.z : 0, !!ch);
-  const vp = !ch && !caresse && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
+  const vp = !ch && !bete && !dodo && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? vehiculeProche() : null;
   if (vp && vp.aPrendre) hud.libeller(etqMonter, (jeu.wtf ? 'Voler ' : 'Prendre ') + (vp.genre === 'camion' ? 'le camion' : 'la voiture')); // (une voiture garée ou un camion poussés par un choc, chocs.js : convertirFigee)
   else if (vp) hud.libeller(etqMonter, vp.genre === 'van' ? 'Monter dans le van' : vp.genre === 'voiture' ? 'Monter dans la voiture' : vp.genre === 'enjambeur' ? 'Monter dans l\'enjambeur' : vp.genre === 'velo' ? 'Monter sur le vélo' : vp.genre === 'car' ? 'Monter dans le car' : vp.genre === 'camion' ? 'Monter dans le camion' : 'Monter');
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
-  const vl = !vp && !ch && !caresse && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;
+  const vl = !vp && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;
   if (vl) hud.libeller(etqVelo, vl.gare ? 'Prendre le vélo' : jeu.wtf ? 'Voler le vélo' : 'Emprunter le vélo');
   hud.placer(etqVelo, vl ? vl.x : 0, vl ? vl.y + (vl.gare ? 1.45 : 2.3) : 0, vl ? vl.z : 0, !!vl);
   // une voiture des autres, à emprunter (ou à voler, en mode WTF) ; une voiture garée, un camion, à prendre (ou à voler)
   // (pas à côté d'un restaurateur qu'on peut aborder : agir() le présente d'abord ; le chien, le vélo et le car non plus ;
   // Ludovic se tient à 4,7 m d'une voiture garée du Grand Panier)
-  const vc = !vp && !vl && !ch && !caresse && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? voitureProche() : null;
+  const vc = !vp && !vl && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? voitureProche() : null;
   if (vc) hud.libeller(etqPrendre, libellePrendre(vc));
   hud.placer(etqPrendre, vc ? vc.x : 0, (vc && vc.genre === 'camion' ? 3.6 : 2.3) + (vc ? vc.y ?? (vc.m ? vc.m.position.y : 0) : 0), vc ? vc.z : 0, !!vc); // (au château : sur son plateau)
   // un car, à sa porte : celui de la ligne 12 arrêté (à emprunter, ou à voler en mode WTF), celui de la ligne 18 garé (en
   // mode WTF)
-  const vb = !vp && !vl && !vc && !ch && !caresse && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
+  const vb = !vp && !vl && !vc && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
   if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
   hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
@@ -2547,6 +2637,7 @@ function majTaches() {
   for (const m of voituresM) t.poser(m.position.x, m.position.z, 1.1, 2.25, m.rotation.y, m.position.y);
   parvis.taches(t, ombrePerso);
   chien.taches(t, ombrePerso);
+  chat.taches(t, ombrePerso);
   tonnellerie.taches(t, ombrePerso);
   cooperative.taches(t, ombrePerso);
   village.taches(t, ombrePerso);
@@ -2656,8 +2747,8 @@ function boucle(maintenant) {
   hud.update(dt, camera, largeur, hauteurE);
   // téléphone, PC ou carte de fin : monde voilé, dessiné à cadence réduite (voir plus haut), sans mesure
   if (enJeu && (tel.ouvert || voile)) { rendre(); return; }
-  // le bourg se peuple une fois la première image affichée
-  if (!peuplePrevu) { peuplePrevu = true; setTimeout(peupler, 30); }
+  // le bourg se peuple une fois la première image affichée (la barre de chargement : sa dernière étape)
+  if (!peuplePrevu) { peuplePrevu = true; charge.etape('gens'); setTimeout(peupler, 30); }
   // les premières images compilent les shaders ; ensuite la sonde mesure le vrai coût d'une image (qualite.js)
   paliers.rendreImage(rendre, tDebut);
   // le programme d'ombre des vélos qui roulent (velos.js), compilé d'avance : une fois la carte d'ombre faite, et de nouveau
@@ -2722,11 +2813,24 @@ for (const b of document.querySelectorAll('.perso')) {
   b.addEventListener('click', () => jeu.changerHeros(b.dataset.h + (choixHeros.endsWith('2') ? '2' : '')));
 }
 // Jouer : la mission 1 ; ou directement la mission 2 ou la 3 (la tournée prend un bon quart d'heure)
+/* Jouer avant la fin du chargement (chargement.js) : on retient la demande, le son et le plein écran partent tout de suite
+   (il leur faut le geste du joueur), la partie dès que tout est prêt (pretAJouer0, à la fin de peupler). m : une mission,
+   ou 'jouer' (le grand bouton : ce qu'il propose, vu au moment de lancer : missionDuBouton) */
+function demarrerPartie(m) {
+  if (pretAJouer) { lancer(m === 'jouer' ? missionDuBouton() : m); return; }
+  if (demandee) return;
+  demandee = m; son.demarrer(); pleinEcran(); charge.attendre();
+}
+function pretAJouer0() {
+  pretAJouer = true;
+  if (demandee) { const m = demandee; demandee = null; demarrerPartie(m); }
+}
+function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
 function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
-  if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } }
+  if (!document.fullscreenElement) pleinEcran();
   $('accueil').hidden = true; $('hud').hidden = false;
   noir = false; $('fondu').classList.remove('noir', 'lent');
   joueur.placer(L.depart.x, L.depart.z, L.depart.h); joueur.regard = null; // (l'accueil l'avait posé pour son plan)
@@ -2937,25 +3041,6 @@ const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo
 // Les missions de l'accueil (Teddy, 25/11/2026 : « les niveaux ne sont pas accessibles dès le début ») : la 1 toujours ;
 // chacune des suivantes quand la précédente est gagnée (ou elle-même déjà gagnée). Le grand bouton : « Continuer » la
 // partie enregistrée, sinon « Jouer » la première mission ouverte et pas encore gagnée.
-// la quatrième carte (mission 4), faite d'après la troisième de la page (index.html) ; quatre cartes : deux par ligne sur
-// un téléphone, quatre sur un grand écran
-{
-  const ol = document.querySelector('.missions'), C = MISSIONS.carte4, M4 = MISSIONS.liste.find(M => M.id === 'portes');
-  if (ol && M4 && !ol.querySelector('[data-m="portes"]')) {
-    const li = ol.lastElementChild.cloneNode(true), b = li.querySelector('.mi');
-    b.dataset.m = 'portes'; b.style.setProperty('--app', 'var(--vitisoft)');
-    const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C.n;
-    d.replaceChildren(n, C.jour, document.createElement('br'), C.mois);
-    b.querySelector('.mi-t').textContent = M4.titre; b.querySelector('.mi-app').textContent = C.app; b.querySelector('.mi-v').textContent = C.apres;
-    // (la mission gagnée : « Rejouer la caisse », sous la carte, et le meilleur service : missionsAccueil)
-    const k = document.createElement('button'); k.className = 'mi-caisse'; k.id = 'mi-caisse'; k.hidden = true; k.textContent = MISSIONS.caisse.bouton;
-    const rec = document.createElement('small'); rec.className = 'mi-rec'; rec.id = 'mi-rec'; rec.hidden = true;
-    li.classList.add('mi-li4'); li.append(k, rec);
-    ol.appendChild(li);
-    ol.setAttribute('aria-label', C.aria);
-    ol.style.gridTemplateColumns = 'repeat(auto-fit,minmax(122px,1fr))'; ol.style.width = 'min(100%,640px)';
-  }
-}
 const IDS = MISSIONS.liste.map(M => M.id);
 const ouverte = (G, i) => i === 0 || !!G[IDS[i - 1]] || !!G[IDS[i]];
 let aJouer = IDS[0];
@@ -2984,9 +3069,11 @@ function meilleurService() {
   return MISSIONS.caisse.meilleur(K.medailles[m.medaille].toLowerCase(), m.corrections, t);
 }
 jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
-$('jouer').addEventListener('click', () => lancer(SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer)); // (?fin : le jeu fini)
-$('mi-caisse')?.addEventListener('click', () => lancer('caisse'));
-for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) lancer(b.dataset.m); });
+// le grand bouton (son écouteur est posé dès le début : demarrerPartie) : « Continuer » la partie, le jeu fini (?fin), ou la
+// première mission ouverte
+function missionDuBouton() { return SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer; }
+$('mi-caisse')?.addEventListener('click', () => demarrerPartie('caisse'));
+for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) demarrerPartie(b.dataset.m); });
 $('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
 $('continuer').addEventListener('click', () => {
@@ -2998,8 +3085,9 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 requestAnimationFrame(boucle);
 $('jouer').disabled = false;
 missionsAccueil();
-{ const aLancer = SAUVE.aLancer(); if (aLancer) lancer(aLancer); } // une mission rejouée depuis le téléphone : tout de suite
+{ const aLancer = SAUVE.aLancer(); if (aLancer) demarrerPartie(aLancer); } // une mission rejouée depuis le téléphone : dès que c'est prêt
 mesures.script = Math.round(performance.now() - T0);
+charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilation des shaders, en tâche de fond)
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
@@ -3055,7 +3143,7 @@ window.CL = {
   get paliers() { return paliers; },
   get etat() { return etat; },
   get joueur() { return joueur; },
-  jouer() { $('jouer').click(); },
+  jouer() { pretAJouer = true; $('jouer').click(); }, // (essais : sans attendre la fin du chargement)
   teleporter(x, z, h = 0) { if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h); cam.yaw = h; cam.pret = false; },
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
@@ -3134,6 +3222,7 @@ window.CL = {
   },
 };
 window.CL.chien = chien; // le chien du domaine (essais)
+window.CL.chat = chat; // le chat du domaine (essais)
 window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essais : banc sport)
 window.CL.chariots = chariots; // les chariots du Grand Panier (essais : banc chariots)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
@@ -3144,3 +3233,6 @@ window.CL.effets = effets; window.CL.particules = particules; // ce que soulève
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
+}
+// (une erreur du démarrage remonte comme avant, pas comme une promesse rejetée)
+demarrer().catch(e => setTimeout(() => { throw e; }));

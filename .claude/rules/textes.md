@@ -18,3 +18,7 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (09/12/2026) `COOPERATIVE` : ce que disent ceux qui travaillent à la coopérative (cooperative.js : `caviste`, `cavisteHaut`, `mecanicien`, `laveur`, `vendeuse`, `cariste`, `tractoriste`) ; une coopérative inventée : aucun chiffre, aucune promesse.
 
 (09/12/2026, lissage) Les textes restent écrits avec des espaces ordinaires (« Prévente : 4,99 € ») : l'affichage les rend insécables (outils.js `typographie`). `BUREAU.texteMessage` est une fonction du salut (« Bonjour » ou « Bonsoir », mission.js `salut`) : le soir, le message préparé souhaite une bonne soirée.
+
+(12/12/2026) `VELOS` : le dérapage du joueur à vélo, `travers` (arrêté pile en travers, le pied posé, de temps en temps), `derape` (trop en travers, il se couche), `releveDerape` (il se relève).
+
+(12/12/2026) `CHAT` (le chat du domaine : son nom, ses étiquettes, les répliques du joueur à la caresse, dans les bras, au piège du ventre, au capot, au cadeau, ses bulles) ; `CHARGEMENT` (la barre de chargement : le titre, l'attente, le nom de chaque étape de la construction).

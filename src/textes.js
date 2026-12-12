@@ -1101,6 +1101,11 @@ export const VELOS = {
   oups: ['Oups !', 'Ouh là !', 'Hé, doucement !', 'Pardon, pardon !'],
   tombe: ['Waouh !', 'Ouh là là !', 'Oh non...'],
   releve: ['Rien de cassé. On repart !', 'Ça va, ça va... plus de peur que de mal.', 'Je ne l\'avais pas vue, celle-là !', 'Bon. Personne n\'a rien vu.', 'Même pas mal !'],
+  // le dérapage du joueur à vélo (velos.js VeloJoueur.deraper ; Teddy, 12/12/2026) : arrêté pile en travers, le pied posé
+  // (de temps en temps) ; trop en travers, lancé : il se couche, puis se relève (un gag : personne n'a rien)
+  travers: ['Et pile en travers !', 'Comme à quinze ans !', 'Pas mal, celui-là.', 'Dix sur dix.'],
+  derape: ['Ouh là là là !', 'Trop en travers !', 'Oups...'],
+  releveDerape: ['Bon, un peu trop en travers.', 'Le dérapage, ça se travaille.', 'Même pas mal !', 'Personne n\'a rien vu ?'],
 };
 
 // Les agents des services techniques qui remettent d'aplomb poteaux et panneaux renversés (mobilier.js ; Teddy, 01/12/2026 :
@@ -1986,6 +1991,20 @@ export const CHIEN = {
   caresse: ['Brave chien !', 'Qui c\'est le bon chien ?', 'Allez, une caresse.', 'T\'es un bon gardien, toi.', 'Doucement, doucement...', 'Tu veux des grattouilles ?', 'Tu as bien gardé la cour ?'],
 };
 
+// Le chat du domaine (chat.js ; Teddy, 12/12/2026 : « création d'un chat et de toutes les intéractions cools avec ») :
+// Mildiou, roux tigré et blanc. Les étiquettes (main.js), ce que dit le joueur (une bulle au-dessus de lui), ce que dit le
+// chat (une bulle au-dessus de lui).
+export const CHAT = {
+  nom: 'Mildiou',
+  etiquettes: { caresser: 'Caresser le chat', prendre: 'Prendre le chat dans les bras', poser: 'Poser le chat' },
+  caresse: ['Salut Mildiou.', 'Le seul mildiou qu\'on ne traite pas.', 'Tu ronronnes comme un tracteur, toi.', 'Qui c\'est le plus beau matou ?', 'Mildiou, mon grand...', 'Tu as fait ta tournée, toi aussi ?', 'Doucement, doucement...'],
+  bras: ['Oh, le gros pépère.', 'Tu en pèses, un poids.', 'Allez, un petit câlin.', 'Tu sens le foin, toi.'],
+  piege: ['Aïe ! Le piège du ventre...', 'Aïe ! Je me suis fait avoir.', 'Ça m\'apprendra à toucher le ventre.'],
+  capot: ['Allez, descends du capot, Mildiou.', 'Pardon, il faut que j\'y aille.', 'Le capot n\'est pas un radiateur !'],
+  cadeau: ['Une souris... Merci, Mildiou.', 'Oh, un cadeau. Il ne fallait pas.', 'Bon chasseur. Mais non merci.'],
+  bulles: { miaou: 'Miaou', mraou: 'Mraou !', mrrp: 'Mrrp ?', feule: 'Pfffch !', ronron: 'Rrrr...' },
+};
+
 // Le bon véhicule (main.js : vehiculeGuide ; Teddy, 26/11/2026 : « guider sur les véhicules à prendre pour faire certaines
 // missions, sinon ça peut devenir complexe ») : quand l'étape en demande un (la mission le dit : vehiculeVoulu) et qu'on est
 // à pied ou dans un autre, la balise va sur lui, l'objectif dit lequel, où il est et pourquoi, une phrase le rappelle.
@@ -2219,4 +2238,19 @@ export const HORS = {
     repasser: r => `${r.qui}, ${r.du} : libre maintenant. Repassez lui faire goûter vos vins.`,
   },
   reassortNote: r => `Livré il y a deux jours : le rappeler pour le réassort de ${r.produit}.`,
+};
+
+// La barre de chargement de l'accueil (chargement.js ; Teddy, 12/12/2026) : ce qui se construit, étape par étape (monde.js,
+// construireMonde : le nom de chaque étape est celui de ce qui vient ; main.js : la suite)
+export const CHARGEMENT = {
+  titre: 'Chargement',
+  attente: 'Ça démarre dès que c\'est prêt',
+  etapes: {
+    amorce: 'Le ciel et la lumière', terrain: 'Les collines', routes: 'Les routes et la cour', vignes: 'Les vignes',
+    batiments: 'Le domaine et le chai', restaurateurs: 'Les restaurants du bourg', 'bourg-sud': 'Le bourg', ecole: 'L\'école des Tilleuls',
+    chateau: 'Le château', arbres: 'Les arbres', details: 'Les poteaux et les panneaux', entrepot: 'L\'imprimerie',
+    zone: 'La zone d\'activités', quartier: 'Les Varennes', tunnel: 'Le tunnel de la Garenne', cooperative: 'La coopérative',
+    velos: 'Les vélos', hameau: 'Les Grands Champs', fusion: 'Le décor', herbes: 'Les herbes et les cailloux', carte: 'La mini-carte',
+    vehicules: 'Les véhicules', finitions: 'Les finitions', ombres: 'Les ombres et la lumière', gens: 'Les gens du bourg', pret: 'Prêt',
+  },
 };
