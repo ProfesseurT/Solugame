@@ -15,7 +15,14 @@
 // 5. À l'imprimerie : on dételle dans la cour ; Julien, l'étiqueteur, rentre les palox au chariot élévateur ; la ligne
 //    tourne. L'habillage prend l'après-midi : on rentre dormir (ou six heures passent) ; le message de l'imprimerie
 //    arrive (la photo d'une bouteille habillée, le lien de sa fiche) : la remorque est rechargée, tournée vers la sortie.
-// 6. On va la chercher en tracteur : Julien aide à atteler ; on la ramène au chai, on la dételle : c'est fini.
+// 6. On va la chercher en tracteur : Julien aide à atteler ; on la ramène au chai, on la dételle ; Marc rentre les palox.
+// 7. (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage ») Au bureau du
+//    chai, sur le portable (Vitisoft n'a pas d'appli téléphone) : Produits / Stocks > Interventions, une intervention
+//    « Habillage », le Clos 2025, les 3 600 bouteilles des six palox, de nues à habillées ; refusée quand elle ne correspond
+//    pas (le jeu dit pourquoi) ; enregistrée, le stock (Produits) montre le Clos 2025 habillé, prêt à vendre, et ce qui
+//    reste nu : c'est fini. Notée à ce moment-là : les bouteilles sont rentrées au chai, comptées, prêtes à vendre (une
+//    opération de stock se note quand la marchandise est là), et le bureau est au bout du chai, à quelques pas ; avant les
+//    portes ouvertes, où la caisse les vend.
 // Pour finir toujours : l'objectif est recalculé d'après l'état ; arrivé quelque part trop tôt, on entend ce qui manque ;
 // la fiche ne se publie que si elle correspond au bulletin, et le téléphone dit pourquoi.
 // La nuit (Teddy, 26/11/2026 : les professionnels ne travaillent pas la nuit ; outils.js, HORAIRES) : le labo ferme à
@@ -61,6 +68,8 @@ export class Habillage {
     this.sms = false; this.smsLu = false; this.tSms = 0; // le message de l'imprimerie : c'est habillé
     this.rentree = false;   // ramenée au chai, les palox rentrés : c'est fini
     this.marc = false;      // posée au chai : Marc rentre les palox au transpalette (main.js : jeu.marc)
+    this.interv = false; this.minInterv = null; // l'habillage noté dans Vitisoft (pc.js : Interventions), et à quelle heure du jeu
+    this.brouillon = null;  // la nouvelle intervention en cours de saisie dans Vitisoft : { type, vin, qte } (pas gardée)
     this.occupe = false;
     this.message = HX.messages.imprimerie.apercu; this.fil = 'imprimerie';
     this.objAff = null; this.itin = null; this.tItin = 0; this.tObj = 0;
@@ -117,7 +126,7 @@ export class Habillage {
       fiche: { ...F, ingr: [...F.ingr], labels: [...F.labels], perso: { ...F.perso } },
       publiee: this.publiee, testee: this.testee, telecharge: this.telecharge, envoye: this.envoye, bat: this.bat,
       annonce: this.annonce, livre: this.livre, decharge: this.decharge, minD: this.minDecharge, sms: this.sms, smsLu: this.smsLu,
-      rentree: this.rentree || ['fin', 'dodo', 'libre'].includes(this.etape),
+      rentree: this.rentree || ['fin', 'dodo', 'libre'].includes(this.etape), interv: this.interv, minI: this.minInterv,
     };
   }
   reprendre(o) {
@@ -127,6 +136,8 @@ export class Habillage {
     this.bat = o.bat; this.tBat = 3; this.tImprime = 0;
     this.annonce = !!o.annonce; this.attelee = false; this.livre = !!o.livre; this.decharge = !!o.decharge;
     this.minDecharge = o.minD ?? this.j.minutes; this.sms = !!o.sms; this.smsLu = !!o.smsLu; this.rentree = !!o.rentree;
+    // (l'intervention dans Vitisoft ; une partie d'avant elle : les palox rentrés, la mission était gagnée)
+    this.interv = o.interv ?? this.rentree; this.minInterv = o.minI ?? null; this.brouillon = null;
     this.dit = true;
     this.fil = this.sms ? 'imprimerie' : this.bulletin && !this.envoye ? 'labo' : 'imprimerie';
     // (une partie d'avant la mission 4, l'habillage fini : rentrer dormir, les portes ouvertes au réveil)
@@ -147,11 +158,13 @@ export class Habillage {
   }
 
   // La prochaine destination : le chai (l'échantillon, à pied), le labo, la remorque au domaine (l'atteler en tracteur),
-  // la cour de l'imprimerie ; la maison (dormir, l'habillage en cours) ; l'imprimerie (la reprendre) ; le chai (la poser).
-  // Rien tant qu'il reste à faire sur le téléphone avant de partir.
+  // la cour de l'imprimerie ; la maison (dormir, l'habillage en cours) ; l'imprimerie (la reprendre) ; le chai (la poser) ;
+  // le bureau du chai (l'intervention dans Vitisoft ; rien une fois dedans). Rien tant qu'il reste à faire sur le téléphone
+  // avant de partir.
   get prochain() {
     const L = this.j.lieux, R = this.R;
-    if (this.rentree || this.marc) return null;
+    if (this.marc) return null;
+    if (this.rentree) return this.interv || this.j.dedans === 'bureau' || this.j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
     if (this.nuit) return { lieu: L.maison, nom: 'Maison' }; // (la nuit, plus rien à faire seul : rentrer dormir)
     if (this.sms) return this.attelee ? { lieu: L.remorque.chai.arret, nom: 'Le chai' } : { lieu: L.entrepot.arrivee, nom: 'Imprimerie Saint-Vincent' };
     if (this.livre) return this.decharge ? { lieu: L.maison, nom: 'Maison' } : null;
@@ -194,9 +207,11 @@ export class Habillage {
     const e = this.etape, O = HX.objectifs;
     if (e === 'avant') return null;
     if (e === 'debut' || e === 'message') return O.message;
-    if (e === 'fin' || e === 'libre') return O.fin;
+    if (e === 'fin') return this.j.pc.ouvert ? O.finPC : O.fin; // (l'habillage noté : se lever du portable, puis la carte de fin)
+    if (e === 'libre') return O.fin;
     if (e === 'dodo') return PM.dodo3;
     if (this.marc) return O.marc;
+    if (this.rentree) return this.j.pc.ouvert ? O.intervPC : O.interv; // (les palox au chai : l'intervention dans Vitisoft)
     const nuit = this.nuit;
     if (nuit) return O.nuit[nuit];
     if (this.sms) return this.attelee ? O.chai : this.enTracteur ? O.reprendre : O.reprendreTracteur;
@@ -271,8 +286,9 @@ export class Habillage {
         break;
       case 'jour': this.jour(); break;
       case 'fin':
-        // la carte de fin, puis rentrer dormir : les portes ouvertes se préparent au réveil (main.js : dormir)
-        if (this.t > 6) { this.aller('dodo'); j.finMission3(); }
+        // la carte de fin, puis rentrer dormir : les portes ouvertes se préparent au réveil (main.js : dormir) ; l'habillage
+        // noté au portable, la carte attend qu'on s'en soit levé (on regarde le stock d'abord)
+        if (this.t > 6 && !j.pc.ouvert && !j.tel.ouvert && !j.gestes.actif) { this.aller('dodo'); j.finMission3(); }
         break;
     }
     // l'objectif : dix fois par seconde (il fabrique des textes), tout de suite après un changement d'étape
@@ -421,7 +437,7 @@ export class Habillage {
     }, j.lieux.entrepot.virage);
   }
   // Au chai : le tracteur avance tout seul jusqu'à poser la remorque à sa place, on la dételle ; Marc rentre les six
-  // palox au chai avec le transpalette (main.js : jeu.marc ; Teddy, 25/11/2026) : c'est fini
+  // palox au chai avec le transpalette (main.js : jeu.marc ; Teddy, 25/11/2026) ; reste l'intervention dans Vitisoft
   deposer() {
     const j = this.j;
     this.occupe = true;
@@ -429,9 +445,13 @@ export class Habillage {
     this.R.deteler(j.lieux.remorque.chai, () => {
       this.occupe = false; this.attelee = false; this.marc = true; this.itin = null;
       j.hud.dire(HX.dialogues.marcDecharge);
-      j.marc.decharger(() => { this.marc = false; this.rentree = true; j.hud.dire(HX.dialogues.marcFini); this.finir(); });
+      j.marc.decharger(() => {
+        this.marc = false; this.rentree = true; this.itin = null;
+        son.jouer('succes'); j.hud.banniere(...HX.bannieres.auChai, 3); j.hud.dire(HX.dialogues.marcFini);
+      });
     });
   }
+  // l'habillage noté dans Vitisoft (noterIntervention) : la mission 3 est gagnée
   finir() {
     const j = this.j;
     if (this.etape !== 'jour') return;
@@ -514,5 +534,78 @@ export class Habillage {
     this.bat = 'ok'; this.tImprime = 1.5; this.itin = null;
     son.jouer('envoi');
     this.j.hud.banniere(...HX.bannieres.bat, 3); this.j.hud.dire(this.attelee ? HX.dialogues.versEntrepot : HX.dialogues.batOk);
+  }
+
+  /* ------------------------------------------------------------ Vitisoft (le portable du bureau du chai) */
+  // L'intervention d'habillage (Teddy, 12/12/2026 ; textes.js HABILLAGE.interv, ses sources ; pc.js : les écrans Produits et
+  // Interventions) : les six palox rangés au chai, on la note dans Vitisoft ; le stock montre ensuite le Clos 2025 habillé,
+  // prêt à vendre, et ce qui reste nu. Seulement sur l'ordinateur : Vitisoft n'a pas d'appli téléphone.
+  get intervAFaire() { return this.etape === 'jour' && this.rentree && !this.interv; }
+  // l'habillage du Clos 2025 est-il noté ? (une partie des portes ouvertes reprise : la mission 3 est derrière, l'état de
+  // l'habillage n'est pas gardé avec elle)
+  get intervFaite() { return this.interv || !!(this.j.portes && this.j.portes.actif); }
+  // le jour où il a été noté (sinon, celui d'une partie où tout a tenu : la veille des portes ouvertes, journees.js)
+  get jourInterv() { return this.minInterv != null ? jourDe(this.minInterv) : this.j.journees ? this.j.journees.debut('portes') - 1 : 2; }
+  // Le stock en bouteilles du domaine (pc.js : Produits) : [produit, nom, nues, habillées]. Le Clos 2025 : ses six palox et
+  // le carton ouvert du chai (cinq bouteilles une fois l'échantillon parti au labo), nus, puis les palox habillés ; les
+  // ventes de la caisse et la dégustation des portes ouvertes décomptées (« La vente décompte le stock »)
+  stock() {
+    const X = HX.interv, P4 = this.j.portes, vendu = {}, fait = this.intervFaite;
+    if (P4) for (const t of [...P4.caisse.tickets, ...(P4.degust.facture ? [P4.degust.facture] : [])]) for (const [id, q] of t.lignes) vendu[id] = (vendu[id] || 0) + q;
+    const palox = X.palox * X.parPalox, carton = this.echantillon === 'aucun' && !fait ? X.carton : X.carton - 1;
+    return X.stock.map(([id, nom, nues, hab]) => {
+      if (id === X.vin) { nues = carton + (fait ? 0 : palox); hab = fait ? palox : 0; }
+      return [id, nom, nues, Math.max(0, hab - (vendu[id] || 0))];
+    });
+  }
+  // les interventions notées, la plus récente d'abord : [numéro, date, type, produit, bouteilles]
+  interventions() {
+    const X = HX.interv, L = X.anciennes.slice();
+    if (this.intervFaite) L.unshift([X.numero, dateJeu(this.jourInterv, 'chiffres'), X.types[0][1], X.stock.find(s => s[0] === X.vin)[1], X.palox * X.parPalox]);
+    return L;
+  }
+  // « Nouvelle intervention » : la saisie s'ouvre ; refusée (rend la raison) tant que les palox ne sont pas rangés au chai
+  nouvelleIntervention() {
+    const R = HX.interv.refus;
+    if (this.interv) return R.fait;
+    if (this.etape !== 'jour' || !this.rentree) return R.pasPret;
+    if (!this.brouillon) this.brouillon = { type: null, vin: null, qte: 0 };
+    return null;
+  }
+  // la saisie : le type, le produit, le nombre de bouteilles (d : +1 ou -1, un palox de plus ou de moins)
+  reglerInterv(k, v) {
+    const B = this.brouillon, X = HX.interv;
+    if (!B) return;
+    if (k === 'type') B.type = v; else if (k === 'vin') B.vin = v;
+    else if (k === 'qte') B.qte = Math.max(0, Math.min(X.max, B.qte + Math.sign(v) * X.parPalox));
+  }
+  annulerIntervention() { this.brouillon = null; }
+  // ce qu'il faut toucher ensuite (pc.js : mis en évidence) : 'type', 'vin', 'plus', 'moins', 'enregistrer'
+  get guideInterv() {
+    const B = this.brouillon, X = HX.interv, q = X.palox * X.parPalox;
+    if (!B) return null;
+    return !B.type ? 'type' : B.vin !== X.vin ? 'vin' : B.qte < q ? 'plus' : B.qte > q ? 'moins' : 'enregistrer';
+  }
+  // la saisie correspond-elle à ce qui a été habillé ? null si oui, sinon ce qui ne va pas (le jeu le dit)
+  verifierInterv() {
+    const B = this.brouillon, X = HX.interv, R = X.refus, q = X.palox * X.parPalox, nb = n => n.toLocaleString('fr-FR');
+    if (!B) return R.pasPret;
+    if (!B.type) return R.type;
+    if (!B.vin) return R.vin;
+    const S = this.stock().find(s => s[0] === B.vin);
+    if (B.vin !== X.vin) return R.autreVin(S[1]);
+    if (!B.qte) return R.qte0;
+    if (B.qte > S[2]) return R.trop(S[1], nb(S[2]));
+    if (B.qte !== q) return R.qte(nb(B.qte), nb(q));
+    return null;
+  }
+  // « Enregistrer » : l'habillage noté (la mission est gagnée : finir) ; sinon, rend la raison
+  noterIntervention() {
+    if (!this.intervAFaire) return this.interv ? HX.interv.refus.fait : HX.interv.refus.pasPret;
+    const err = this.verifierInterv();
+    if (err) return err;
+    this.interv = true; this.minInterv = this.j.minutes; this.brouillon = null; this.itin = null;
+    this.finir();
+    return null;
   }
 }
