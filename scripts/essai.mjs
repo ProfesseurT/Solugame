@@ -3869,10 +3869,14 @@ if (scenario === 'prospects') {
       degager() { CL.jeu.minutes = 15 * 60; for (const it of [...CL.mobilier.couches]) CL.mobilier.remettre(it); TP.calme(); },
       // (la circulation tenue à l'écart : ce banc regarde les routes et les arrêts, pas le trafic ; les voitures de la
       // départementale renvoyées au loin, le car de la ligne 12 qui approche retiré, hors de la vue, les deux voitures du
-      // château mises de côté, loin, le temps des trajets : elles partagent la route du château et la file du tour avec le van)
+      // château mises de côté, loin, le temps des trajets : elles partagent la route du château et la file du tour avec le van ;
+      // les cyclistes à moins de 30 m retirés (ils reviennent ailleurs, hors de la vue) : un cycliste arrêté près du van en
+      // plein demi-tour, au retour de chez Paulette ou de la Croisée, le retenait sans fin ou le faisait frotter en reculant,
+      // un trajet sur deux selon le tirage des sons ; pilote.js, à reprendre à part, JOURNAL du 12/12/2026)
       calme() {
         const P = CL.tr.pos;
         for (const w of CL.voitures()) if (Math.abs(w.x - P.x) < 70) w.x = w.sens > 0 ? 330 : -330;
+        for (const c of CL.velos.cyclistes) if (c.actif && c.etat === 'roule' && Math.hypot(c.x - P.x, c.z - P.z) < 30) { c.actif = c.present = false; c.x = c.z = c.sx = c.sz = 1e5; if (c.m) c.m.groupe.visible = false; c.vu = false; }
         for (const c of CL.quartier.cars) if (c.etat !== 'absent' && Math.hypot(c.x - P.x, c.z - P.z) < 70) c.absent();
         for (const w of CL.village.voitures) if (!w.horsBanc) { w.horsBanc = w.update; w.update = () => false; w.x = w.z = 1e5; w.mesh.position.set(1e5, 0, 1e5); }
       },
