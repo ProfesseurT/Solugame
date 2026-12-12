@@ -8589,7 +8589,8 @@ if (scenario === 'visiteurs') {
     const log = [], V = CL.visiteurs;
     V.releve();
     let file = 0;
-    for (let i = 0; i < 240 && V.nMarc < 2; i++) { VI.jouer(1); file = Math.max(file, V.file.length); }
+    // (480 pas au plus : 240 suffisaient seul, pas toujours sous la charge de verifie, où le jeu tourne aussi entre deux appels ; 12/12/2026)
+    for (let i = 0; i < 480 && V.nMarc < 2; i++) { VI.jouer(1); file = Math.max(file, V.file.length); }
     log.push([`après la relève, des visiteurs passent chez Marc, attendent et repartent servis (${V.nMarc} servis, file de ${file} au plus)`, V.marc && V.nMarc >= 2 && V.nServis === 0]);
     return log;
   });
@@ -8604,7 +8605,7 @@ if (scenario === 'visiteurs') {
     let essais = 0;
     // (sous la charge des autres bancs, le jeu tourne en temps réel entre deux appels : on laisse le temps aux invités de
     // venir au bar)
-    while (V.nServis < 5 && essais < 90) {
+    while (V.nServis < 5 && essais < 180) { // (180 essais au plus : 90 ne suffisaient pas toujours sous verifie ; 12/12/2026)
       essais++;
       // un invité au bar qu'on peut servir (pas un enfant)
       let cible = null;
