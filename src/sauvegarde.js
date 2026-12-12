@@ -10,13 +10,13 @@
 // portes ouvertes (mission 4) : le nombre de parties (le tirage des commandes) et le meilleur service.
 // Rejouer une mission recharge la page (tout repart de zéro, sans rien oublier de remettre) et la lance aussitôt (aLancer).
 // Le jeu fini, pour l'essayer (Teddy, 03/12/2026 : « accéder au jeu terminé sans avoir à refaire tout le jeu, avec et sans
-// les missions cachées ») : l'adresse ?fin (les quatre missions gagnées, les douze prospects à découvrir) ou ?fin=tout (les
+// les missions cachées ») : l'adresse ?fin (les cinq missions gagnées, les douze prospects à découvrir) ou ?fin=tout (les
 // douze aussi : rencontrés, commandes signées, livrées, facturées ; restaurateurs.js : toutFait). Un bac à sable (essai) :
 // rien n'est lu ni écrit dans le navigateur (la partie de l'appareil, ses missions gagnées, ses prospects, sa caisse restent
 // tels quels) ; les missions se lisent toutes gagnées ; la page rechargée redonne le jeu fini tout neuf (une mission rejouée
 // depuis le téléphone aussi : l'adresse garde ?fin). main.js : lancer('fin').
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
-const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true };
+const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true }; // (vrac : la mission 5, 12/12/2026)
 const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', V = 1;
 
 const lire = () => {
@@ -31,7 +31,7 @@ export const SAUVE = {
   // missions gagnées : { tournee: true, traitement: true }
   get gagnees() { return ESSAI ? { ...TOUTES } : lire().gagnees; },
   gagner(id) { if (ESSAI) return; const o = lire(); if (!o.gagnees[id]) { o.gagnees[id] = true; ecrire(o); } },
-  // la partie en cours : { mission: 'tournee' | 'traitement' | 'habillage' | 'portes', minutes, ventes, etat, bureau, monde,
+  // la partie en cours : { mission: 'tournee' | 'traitement' | 'habillage' | 'portes' | 'vrac', minutes, ventes, etat, bureau, monde,
   // quand } ou null ; minutes : l'heure et le jour du jeu (depuis le jour 0 à minuit : outils.js, dateJeu), une tournée
   // reprise le lendemain matin garde son jour (les dates, les heures d'ouverture suivent) ; monde : ce qui a bougé dans le
   // monde (les voitures prises et laissées, celles qu'un choc a poussées, les vélos pris, les poteaux renversés : main.js,

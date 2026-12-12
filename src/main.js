@@ -23,14 +23,14 @@ import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dan
 import { SPORT } from './textes.js';
 import { VELOS as PAROLES_VELO } from './textes.js'; // (le joueur à vélo, après un choc : conduire)
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC } from './remorque.js';
+import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC, montrerCiterne, niveauCiterne } from './remorque.js';
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule, typographie } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
-import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI } from './textes.js';
+import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Bureau } from './bureau.js';
@@ -55,6 +55,7 @@ import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES, precompi
 import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
+import { Vrac } from './mission5.js';
 import { Visiteurs } from './portes.js';
 import { Chocs, dimsMaillage } from './chocs.js';
 import { Piste } from './piste.js';
@@ -92,6 +93,21 @@ $('jouer').addEventListener('click', () => demarrerPartie('jouer'));
     ol.appendChild(li);
     ol.setAttribute('aria-label', C.aria);
     ol.style.gridTemplateColumns = 'repeat(auto-fit,minmax(122px,1fr))'; ol.style.width = 'min(100%,640px)';
+  }
+  // la cinquième (mission 5, le vin en vrac : mission5.js), faite d'après la troisième ; cinq cartes : sur un grand écran,
+  // une ligne ; sur un téléphone, deux par ligne, la cinquième sur toute la largeur (index.html : .mi-li5)
+  const C5 = MISSIONS.carte5, M5 = MISSIONS.liste.find(M => M.id === 'vrac'), li3 = ol && ol.querySelector('[data-m="habillage"]')?.parentElement;
+  if (ol && C5 && M5 && li3 && !ol.querySelector('[data-m="vrac"]')) {
+    const li = li3.cloneNode(true), b = li.querySelector('.mi');
+    b.dataset.m = 'vrac'; b.style.setProperty('--app', 'var(--vitisoft)');
+    const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C5.n;
+    d.replaceChildren(n, C5.jour, document.createElement('br'), C5.mois);
+    b.querySelector('.mi-t').textContent = M5.titre; b.querySelector('.mi-app').textContent = C5.app; b.querySelector('.mi-v').textContent = C5.apres;
+    li.classList.add('mi-li5');
+    ol.appendChild(li);
+    ol.setAttribute('aria-label', C5.aria);
+    ol.style.width = 'min(100%,720px)';
+    ol.closest('.acc-bas')?.classList.add('cinq'); // (sur un grand écran : la colonne s'élargit pour les cinq, index.html)
   }
 }
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
@@ -318,6 +334,8 @@ const CLIENTS_3D = {
   salarie: { peau: '#e0ac69', cheveux: '#7a5230', coiffure: 'court', tenue: 'salopette', haut: '#5a6b2f', col: '#e9e1cf', bas: '#5a6b2f', chapeau: 'casquette', chapeauC: '#2f4a6b' },
   // mission 4 : Gilles, l'agent municipal (le matériel du comité des fêtes, sur la place), en veste de travail bleu marine
   mairie: { age: 'aine', peau: '#c68a5e', cheveux: '#9a9a9a', coiffure: 'court', barbe: 'moustache', haut: '#2f4a6b', col: '#e0b13a', bas: '#2f3440', chapeau: 'casquette', chapeauC: '#2f4a6b' },
+  // mission 5 : Sylvain, le caviste de la réception de la coopérative (la veste bleue et les bottes de la coopérative)
+  caviste5: { peau: '#b07a52', cheveux: '#2b1d0e', coiffure: 'court', barbe: 'moustache', tenue: 'veste', haut: '#2f4a6b', bas: '#2f3a4a', chaussures: '#2f4a32', bottes: true, chapeau: 'casquette', chapeauC: '#7a2232', lunettes: false },
 };
 // Le bourg dort la nuit (audit de cohérence, 28/11/2026 : « à 2 h 30, deux clients attablés au Bar Le Cep fermé ») : chacun
 // ses heures dehors, décalées d'un passant à l'autre (sorti entre 7 h et 8 h 30, rentré entre 19 h 20 et 21 h 30) ; on
@@ -406,6 +424,13 @@ function peupler() {
     scene.add(p.m.groupe); p.placer(l.x, l.z, l.h);
     gens4.ajouter(p, l, 'mairie');
     const f = gens4.liste[0]; f.porte = P4.porteMairie; f.chemin = P4.cheminMairie; f.etat = 'dedans'; p.m.groupe.visible = false;
+  }
+  // Sylvain, le caviste de la réception (mission 5), après tous les autres : il ne sort de la cuverie que pendant la scène
+  // de la coopérative (mission5.js : coop), le reste du temps caché
+  {
+    const p = new Pieton(perso(CLIENTS_3D.caviste5));
+    scene.add(p.m.groupe); p.placer(169.4, -300.4, 0); p.m.groupe.visible = false;
+    caviste5 = { p, gestes: new Gestes({ jeu, scene, col, acteur: p }) };
   }
   voirPortes();
   // le bourg peuplé : une image encore (eux dessinés), puis la barre finit et le bouton s'allume (chargement.js)
@@ -688,11 +713,12 @@ const jeu = {
   },
   // une mission gagnée (sauvegarde.js : on pourra la rejouer depuis le téléphone) ; la mission du moment
   gagner(id) { SAUVE.gagner(id); sauver(); },
-  get enCoursId() { return portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'; },
+  get enCoursId() { return vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'; },
   finMission2() { montrerFin(TRAITEMENT.finCarte, true); },
   // (la mission 3 finie : rentrer dormir, les portes ouvertes se préparent au réveil)
   finMission3() { montrerFin({ ...HABILLAGE.finCarte, texte: HABILLAGE.finCarte.texte + PM.apres3 }, false); },
   finMission4() { montrerFin(PM.finCarte, false); },
+  finMission5() { montrerFin(VX.finCarte, false); },
 };
 hud.heure = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer)
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
@@ -722,6 +748,10 @@ const habillage = new Habillage(jeu, {});
 const portesOuvertes = new PortesOuvertes(jeu, {});
 jeu.portes = portesOuvertes;
 jeu.habillage = habillage;
+// la mission 5, le vin en vrac (mission5.js) : au réveil après les portes ouvertes ; ce qu'elle fait dans le monde passe
+// par jeu.vracMonde (plus bas)
+const vrac = new Vrac(jeu, null);
+jeu.vrac = vrac;
 // La remorque et le chariot, pour la mission 3 (mission3.js)
 jeu.remorque = {
   get ici() { return att.pos; },          // la remorque (au domaine : où Marc attend)
@@ -863,17 +893,79 @@ L.portes.entrepot = L.entrepot.porte;
 // (Marc : aussi la veille des portes ouvertes, la remorque sortie et pas encore attelée ; mission4.js)
 // (et pendant qu'il range la cour ou installe la fête avec nous : fete.js ; le lendemain, le matériel à rendre)
 const gens3 = new Clients({ jeu, scene, col, mission: { fait: id => habillage.fait(id), arretDe: id => id, deposes: [],
-  horaire: id => habillage.horaire(id), occupe: id => habillage.occupeAvec(id) || (id === 'salarie' && (portesOuvertes.occupe || portesOuvertes.marcSoir || fete.marcOccupe)),
-  veut: id => habillage.veut(id) || (id === 'salarie' && portesOuvertes.actif && (portesOuvertes.etape === 'materiel' || portesOuvertes.etape === 'lendemain') && (portesOuvertes.materiel === 'aucun' || portesOuvertes.materiel === 'demonte') && !portesOuvertes.attelee) } });
+  horaire: id => habillage.horaire(id), occupe: id => habillage.occupeAvec(id) || vrac.occupeAvec(id) || (id === 'salarie' && (portesOuvertes.occupe || portesOuvertes.marcSoir || fete.marcOccupe)),
+  veut: id => habillage.veut(id) || vrac.veut(id) || (id === 'salarie' && portesOuvertes.actif && (portesOuvertes.etape === 'materiel' || portesOuvertes.etape === 'lendemain') && (portesOuvertes.materiel === 'aucun' || portesOuvertes.materiel === 'demonte') && !portesOuvertes.attelee) } });
 // l'agent municipal de la mission 4 (créé dans peupler) : dehors la veille des portes ouvertes, à côté du matériel du
 // comité des fêtes sur la place ; le matériel chargé, il rentre à la mairie (clients.js ; mission4.js : fait, veut)
 const gens4 = new Clients({ jeu, scene, col, mission: { fait: id => portesOuvertes.fait(id), arretDe: id => id, deposes: [],
   horaire: id => portesOuvertes.horaire(id), occupe: () => portesOuvertes.occupeAvec(), veut: id => portesOuvertes.veut(id) } });
 // la mission qui mène la balise, l'itinéraire et l'objectif
-const enCours = () => (portesOuvertes.actif ? portesOuvertes : habillage.actif ? habillage : traitement.actif ? traitement : mission);
+const enCours = () => (vrac.actif ? vrac : portesOuvertes.actif ? portesOuvertes : habillage.actif ? habillage : traitement.actif ? traitement : mission);
 const clients = new Clients({ jeu, scene, col, mission }); // devant leur boutique, puis dedans (clients.js)
 const pc = new PC(jeu);
 const gestes = new Gestes({ jeu, scene, col, porte: monde.porteBureau }); // monter, descendre, porter les cartons, le bureau du chai (gestes.js)
+// La mission 5 dans le monde (mission5.js : w) : la citerne sur la remorque de palox (remorque.js : citerneVrac ; la même
+// remorque, le même attelage), Marc (gens3), Sylvain le caviste de la réception (créé dans peupler), le ticket du
+// pont-bascule et la jauge (index.html : #ticket), les fondus au noir de la scène de la coopérative
+let caviste5 = null;
+jeu.vracMonde = {
+  att, scene,
+  get marc() { return gens3.liste[2]; },
+  get caviste() { return caviste5; },
+  citerneLieu: { x: -92.0, z: -24.0 }, // (la balise à pied : au bord de l'allée, à côté de la vanne)
+  peutAtteler: () => jeu.remorque.peutAtteler(),
+  niveau: k => niveauCiterne(mRem, k),
+  relacher: () => ctrl.relacher(),
+  couper: () => { couperMoteur(); ctrl.relacher(); },
+  // atteler : Marc aide, puis reste au bord de l'allée (la citerne à remplir, ou pour nous voir partir)
+  atteler(fin) { jeu.remorque.atteler(gens3.liste[2], fin, null, f => { f.etat = 'dehors'; f.l = { x: f.p.pos.x, z: f.p.pos.z, h: f.p.h }; }); },
+  // dételer : la citerne vide posée devant le chai (le tracteur avance tout seul jusqu'à sa place)
+  deteler(fin) { jeu.remorque.deteler(L.remorque.chai, fin); },
+  // le tracteur et sa citerne posés d'un coup (derrière un fondu) : la remorque dans l'axe, la caméra sans glisser
+  placer(P) { veh.p.placer(P.x, P.z, P.h); att.aligner(); joueur.sync(0, temps); cam.pret = false; },
+  recadrer() { cam.pret = false; },
+  // une caméra de la scène (c : le point regardé et son cap, gestes.cadre), prise d'un coup derrière un fondu
+  cadrer(c) { gestes.cadre = c; cam.yaw = c.h; cam.pret = false; },
+  // les étapes d'un fondu au noir, l'action au milieu
+  fondu: action => [
+    { action: () => $('fondu').classList.add('noir') },
+    { duree: 0.7, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action },
+    { duree: 0.5, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action: () => $('fondu').classList.remove('noir') },
+  ],
+  // le ticket du pont-bascule (titre null : caché) : ses lignes [libellé, valeur]
+  ticket(titre, lignes = []) { ticket5(titre, lignes, null); },
+  // la jauge de la citerne (k : de 0 à 1 ; null : cachée)
+  jauge(k) { if (k === null) ticket5(null); else ticket5(VX.jauge.titre, [[VX.jauge.volume, VX.jauge.hl(k * VX.vin.hl)]], k); },
+  // la citerne au réveil du jour du vrac (ou d'une reprise) : sortie au bord de l'allée, pleine ou vide ; Marc à côté
+  sortir(plein) {
+    if (att.attelee) att.deteler();
+    att.poser(L.remorque.x, L.remorque.z, L.remorque.h); att.vider();
+    montrerCiterne(mRem, true); niveauCiterne(mRem, plein ? 1 : 0);
+    const f = gens3.liste[2], P = att.versMonde(2.0, 0, -1.6, { x: 0, y: 0, z: 0 });
+    if (f) { f.gestes.g = null; f.p.outil = null; f.l = { x: P.x, z: P.z, h: att.h + Math.PI / 2 }; f.p.placer(P.x, P.z, f.l.h); f.etat = ouvert(jeu.minutes, 'domaine') ? 'dehors' : 'dedans'; f.p.m.groupe.visible = f.etat === 'dehors'; f.ferme = f.etat === 'dedans'; f.chemin = VERS_MAISON; f.porte = PORTE_MAISON; }
+  },
+  // livrée : la citerne vide posée devant le chai
+  poserAuChai() {
+    if (att.attelee) att.deteler();
+    const C = L.remorque.chai; att.poser(C.x, C.z, C.h); att.vider();
+    montrerCiterne(mRem, true); niveauCiterne(mRem, 0);
+  },
+  // la mission finie, la nuit : la remorque rangée vide sous le hangar, sans la citerne
+  ranger() { if (att.attelee) att.deteler(); jeu.remorque.ranger(); montrerCiterne(mRem, false); niveauCiterne(mRem, 0); },
+};
+const ticket5 = (titre, lignes, k) => {
+  const T = $('ticket');
+  if (!T) return;
+  T.hidden = !titre;
+  if (!titre) return;
+  T.querySelector('.tk-t').textContent = titre;
+  T.querySelector('.tk-l').replaceChildren(...lignes.map(([a, b, c]) => { const r = document.createElement('p'); if (c) r.className = c; const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; r.append(x, y); return r; }));
+  const J = T.querySelector('.tk-jauge'); J.hidden = k === null; if (k !== null) J.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`;
+  T.classList.toggle('jauge', k !== null);
+};
+vrac.w = jeu.vracMonde;
 // la palette des commandes du jour dans le chai : les piles prévues par la mission, en carré (mission.js les montre signées)
 {
   const pal = new THREE.Group(); pal.position.set(L.palette.x, 0, L.palette.z); scene.add(pal);
@@ -927,6 +1019,7 @@ jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // parcelle traitée attend sa saisie (mission 2) ; sinon Vitisoft ou Le bureau (mission.js : ouvrirPC)
 jeu.appliPC = () => {
   const v = mission.ouvrirPC(), H = habillage, R = traitement, Q = portesOuvertes;
+  if (vrac.actif && vrac.aFairePC) return 'vitisoft'; // (mission 5 : la facture, le DAE, Pennylane, la DRM)
   // (mission 4 : Vitisoft ou Brevo, d'après l'ordinateur, pc.js : appliPortes ; la caisse s'ouvre à sa table, pas ici)
   if (Q.actif) { const a = pc.appliPortes ? pc.appliPortes() : Q.appli; if (a && a !== 'caisse') return a; }
   if (H.actif && H.bulletin && !H.envoye) return 'viticode';
@@ -1989,7 +2082,7 @@ function guider(dt) {
   jeu.guide = { v: best, lieu: P, nom: GV.balise[best.genre] || 'Véhicule', route: guideIt.pts, ligne };
   hud.guide(ligne);
   // une phrase, une fois par étape et par véhicule voulu : dans un autre véhicule, ou à pied loin de lui
-  const cle = (M === mission ? 'm1' : M === traitement ? 'm2' : M === habillage ? 'm3' : 'm4') + ':' + M.etape + ':' + liste.join('+');
+  const cle = (M === mission ? 'm1' : M === traitement ? 'm2' : M === habillage ? 'm3' : M === vrac ? (vrac.livree ? 'm5r' : 'm5') : 'm4') + ':' + M.etape + ':' + liste.join('+');
   if (cle !== guideDit && !hud.parle && !tel.ouvert && !M.attendAnnonce && (jeu.auVolant || dmin > 15)) { // (après l'annonce du jour : mission4.js)
     guideDit = cle;
     hud.dire((jeu.auVolant ? GV.mauvais : GV.pied)(liste.map(g => GV.noms[g]).join(' ou '), raison));
@@ -2312,7 +2405,7 @@ function phares() {
    lendemain (ou le jour même, en pleine nuit après minuit). La journée de travail continue où elle en était. */
 // Après la tournée de Noël (mission.js : dodo), le réveil se fait le lendemain matin (Teddy, 24/11/2026) : le tracteur, le
 // van et l'enjambeur à leur place ; la mission 2 commence (mission2.js)
-let mission2 = false, mission3 = false, mission4 = false, reveil4 = null, resAff = true;
+let mission2 = false, mission3 = false, mission4 = false, mission5 = false, reveil4 = null, resAff = true;
 function lendemain() {
   mission.aller('libre');
   mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
@@ -2366,6 +2459,12 @@ function jourPortes() {
   fete.raz(); // (la cour : rien en cours ; fete.js)
   mission4 = true;
 }
+// le matin du vin en vrac (mission 5 ; mission5.js) : les véhicules à leur place, vides ; la citerne sortie au bord de
+// l'allée (vide : Marc la remplira avec nous), Marc à côté
+function jourVrac(plein = false) {
+  for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined && !(jeu.auVolant && v === veh)) v.p.placer(l.x, l.z, l.h); viderCartons(v); }
+  jeu.vracMonde.sortir(plein);
+}
 const presMaison = () => !jeu.auVolant && !jeu.dedans && Math.hypot(joueur.pos.x - L.maison.x, joueur.pos.z - L.maison.z) < 2.2;
 function dormir() {
   const P = L.maison;
@@ -2400,10 +2499,18 @@ function dormir() {
           else if (reveil4 === 'lendemain') jeu.portesMonde.lendemain();
           // (le matériel rendu, la remorque encore attelée : rangée pendant la nuit, le tracteur aussi ; la palette et le
           // chariot de la mairie rentrés)
-          if (portesOuvertes.range && portesOuvertes.materiel === 'rendu' && reveil4 !== 'lendemain') { if (att.attelee) att.deteler(); jeu.remorque.ranger(); vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h); }
+          // (pas pendant la mission 5 : la citerne attelée attend le matin, mission5.js)
+          if (portesOuvertes.range && portesOuvertes.materiel === 'rendu' && reveil4 !== 'lendemain' && !vrac.actif) { if (att.attelee) att.deteler(); jeu.remorque.ranger(); vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h); }
           rangerTracteur(true);
           fete.apresMairie = false; voirPortes();
         }
+        // la mission 5 (mission5.js) : au réveil après les portes ouvertes finies (la citerne sortie au bord de l'allée,
+        // Marc à côté) ; gagnée, la nuit d'après : la remorque rangée sous le hangar, sans la citerne
+        if (vrac.etape === 'avant' && portesOuvertes.actif && portesOuvertes.etape === 'libre') { jourVrac(); mission5 = true; }
+        else if (vrac.etape === 'dodo' || vrac.etape === 'fin') { vrac.aller('libre'); jeu.vracMonde.ranger(); for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined) v.p.placer(l.x, l.z, l.h); } }
+        // (la mission 5 en cours, la citerne attelée laissée loin du domaine, la coopérative fermée : au matin, le tracteur et
+        // sa citerne au bord de l'allée, la citerne à sa place)
+        else if (vrac.etape === 'jour' && att.attelee && !vrac.auDomaine(vTracteur.p.pos)) { vTracteur.p.placer(L.remorque.x, L.remorque.z + 7.2, L.remorque.h); att.aligner(); }
         // les professionnels, à 7 h : ceux qui étaient rentrés pour la nuit ressortent (clients.js : reveil)
         clients.reveil(); gens3.reveil(); gens4.reveil();
       },
@@ -2414,6 +2521,7 @@ function dormir() {
         $('fondu').classList.remove('noir'); son.jouer('claque');
         if (mission2) { mission2 = false; traitement.demarrer(); } else if (mission3) { mission3 = false; habillage.demarrer(); }
         else if (mission4) { mission4 = false; portesOuvertes.demarrer(); voirPortes(); }
+        else if (mission5) { mission5 = false; vrac.demarrer(); }
         else if (habillage.attendNuit) habillage.reveil(); // l'habillage fini pendant la nuit : le message de l'imprimerie
         else if (reveil4 === 'veille' || reveil4 === 'jourJ' || reveil4 === 'lendemain') { /* (la bannière du jour : mission4.js) */ }
         else {
@@ -2432,7 +2540,7 @@ let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquo
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
   if (cible) {
-    marque.position.set(cible.x, 0, cible.z);
+    marque.position.set(cible.x, cible.y || 0, cible.z); // (y : sur le plateau de la coopérative, mission 5)
     const u = marque.userData, k = 1 + Math.sin(temps * 4) * 0.06;
     u.anneau.scale.set(k, 1, k); u.fleche.position.y = 3.2 + Math.sin(temps * 3) * 0.35; u.fleche.rotation.y = temps * 1.6;
     if ((tEtq -= dt) <= 0) {
@@ -2440,7 +2548,7 @@ function reperes(dt, ego, cible) {
       etqCible.el.textContent = (jeu.guide ? jeu.guide.nom : (mission.horsActif ? mission : enCours()).nomCible) + ' · ' + Math.round(Math.hypot(cible.x - ego.x, cible.z - ego.z)) + ' m';
     }
   }
-  hud.placer(etqCible, cible ? cible.x : 0, 4.6, cible ? cible.z : 0, !!cible && !tel.ouvert && !jeu.dedans);
+  hud.placer(etqCible, cible ? cible.x : 0, 4.6 + (cible && cible.y || 0), cible ? cible.z : 0, !!cible && !tel.ouvert && !jeu.dedans);
   // mission 4 : « Prendre le portable » (au bureau du chai), « Poser le portable », « Tenir la caisse » ou « Voir les
   // statistiques » (à la table de la caisse) ; elles passent devant les autres
   const libre4 = portesOuvertes.actif && !tel.ouvert && !pc.ouvert && !gestes.actif && !joueur.service;
@@ -2826,7 +2934,7 @@ function pretAJouer0() {
   if (demandee) { const m = demandee; demandee = null; demarrerPartie(m); }
 }
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
-function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
+function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
@@ -2842,6 +2950,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'caisse'
   else if (m === 'traitement') { lendemain(); mission2 = false; jeu.minutes = 1440 + 420; horloge(0); traitement.demarrer(); } // le lendemain d'une tournée faite, 7 h
   else if (m === 'habillage') { surlendemain(); mission3 = false; jeu.minutes = 2 * 1440 + 420; horloge(0); habillage.demarrer(); } // le jour d'après, 7 h
   else if (m === 'portes') { jourPortes(); mission4 = false; jeu.minutes = 3 * 1440 + 420; horloge(0); portesOuvertes.demarrer(); voirPortes(); } // le lendemain de l'habillage, 7 h
+  else if (m === 'vrac') lancerVrac(); // le lundi après les portes ouvertes, 7 h
   else mission.demarrer();
   dernier = performance.now();
 }
@@ -2954,12 +3063,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sauve
 function reprendrePartie(P) {
   jeu.minutes = P.minutes; jeu.ventes = P.ventes || 0; hud.argent(jeu.ventes);
   journees.reprendre(P.bureau); // (le jour où chaque mission a commencé : les dates de Ma journée)
-  if (P.mission === 'portes') {
+  // (la mission 5 suit les portes ouvertes, bouclées : leur état d'abord, gardé dans le sien, puis le sien)
+  const P4e = P.mission === 'vrac' ? P.etat.portes : P.etat;
+  if (P.mission === 'portes' || (P.mission === 'vrac' && P4e)) {
     // la mission 4 : ce qui se voit d'après l'état (le décor, le buffet, le portable, la remorque de la veille, Marc à la
     // caisse) ; les plateaux encore dans le van ; les portes rouvertes, la caisse et Marc, aux heures d'ouverture du jour J
     jourPortes(); mission4 = false; horloge(0);
     const Q = portesOuvertes;
-    Q.reprendre(P.etat);
+    Q.reprendre(P4e);
     jeu.livraisonsMonde.reprise(); // (les livraisons du jour des invitations : la palette, les cartons, le château)
     if (Q.etape === 'materiel' && Q.materiel === 'aucun') jeu.portesMonde.veille();
     if (Q.etape === 'lendemain') jeu.portesMonde.lendemain();
@@ -2978,6 +3089,15 @@ function reprendrePartie(P) {
       }
     }
     voirPortes();
+    // la mission 5 (mission5.js) : la citerne au bord de l'allée (pleine ou vide, dételée), posée devant le chai une fois
+    // livrée, rangée la mission gagnée et la nuit passée
+    if (P.mission === 'vrac') {
+      mission5 = false;
+      vrac.reprendre(P.etat);
+      if (vrac.etape === 'libre') jeu.vracMonde.ranger();
+      else if (vrac.livree) jeu.vracMonde.poserAuChai();
+      else jourVrac(vrac.remplie);
+    }
   } else if (P.mission === 'habillage') {
     surlendemain(); mission3 = false; horloge(0);
     habillage.reprendre(P.etat);
@@ -3031,13 +3151,22 @@ function rejouerCaisse() {
 // lundi d'après les portes ouvertes, 8 h, reprise comme une partie enregistrée ; on est au domaine, à pied. Les douze
 // prospects : à découvrir, ou tous livrés (?fin=tout : restaurateurs.js, toutFait, dès le démarrage). Rien ne s'enregistre.
 function finDuJeu() {
-  const { minutes, etat } = portesOuvertes.partieFin();
-  reprendrePartie({ mission: 'portes', minutes, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } });
+  // les portes ouvertes bouclées (le lundi), puis le vin en vrac livré, le lendemain mardi 8 h (mission5.js : partieFin)
+  const { minutes, etat } = portesOuvertes.partieFin(), e5 = vrac.partieFin();
+  reprendrePartie({ mission: 'vrac', minutes: minutes + 1440, ventes: 0, etat: { ...e5, portes: etat }, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3, vrac: Math.floor(minutes / 1440) } });
   hud.vider(); hud.banniere(...MISSIONS.fin.banniere(SAUVE.essai), 4);
+}
+// La mission 5 lancée de l'accueil ou de l'app Missions : les portes ouvertes bouclées (mission4.js : partieFin, le lundi
+// 21 décembre), reprises comme une partie enregistrée, à 7 h ; le matin du vrac (la citerne sortie), la mission démarre
+function lancerVrac() {
+  const { minutes, etat } = portesOuvertes.partieFin();
+  reprendrePartie({ mission: 'portes', minutes: minutes - 60, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } });
+  hud.vider();
+  jourVrac(); mission5 = false; vrac.demarrer();
 }
 // ce qu'on dit de la partie enregistrée (à l'accueil, à la reprise) : la mission, ou rentrer dormir, ou tout est gagné
 const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo1' : P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
-  : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission);
+  : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission === 'vrac' && P.etat.etape === 'libre' ? 'libre5' : P.mission === 'vrac' && P.etat.etape === 'dodo' ? 'dodo5' : P.mission);
 // Les missions de l'accueil (Teddy, 25/11/2026 : « les niveaux ne sont pas accessibles dès le début ») : la 1 toujours ;
 // chacune des suivantes quand la précédente est gagnée (ou elle-même déjà gagnée). Le grand bouton : « Continuer » la
 // partie enregistrée, sinon « Jouer » la première mission ouverte et pas encore gagnée.
@@ -3125,6 +3254,14 @@ window.CL = {
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
   get veloProche() { return veloProche(); }, prendreVelo, velosJ: VELOS_J, gares: GARES,
   portes: portesOuvertes, visiteurs, PORTES_CLIENTS: PORTES.clients.map(c => c.id), // (la mission 4 : mission4.js, portes.js)
+  // la mission 5 (mission5.js) : les portes ouvertes bouclées d'un coup (mission4.js : partieFin), on rentre dormir le
+  // dimanche soir, le vin en vrac commence au réveil, le lundi 21 décembre
+  versMission5() {
+    const { minutes, etat } = portesOuvertes.partieFin();
+    reprendrePartie({ mission: 'portes', minutes: minutes - 24 * 60 + 13 * 60, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } });
+    hud.vider(); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste();
+  },
+  vrac, get vracMonde() { return jeu.vracMonde; }, get caviste5() { return caviste5; }, lancerVrac, // (CL.attelage : la remorque et sa citerne)
   sauver() { sauver(); return SAUVE.partie; }, SAUVE, lancer,
   // l'accueil : le plan i figé à la fraction u (captures), ou qui reprend son cours (u omis)
   plan(i, u) { allerPlan(i); planFige = u == null ? null : { u }; }, PLANS,

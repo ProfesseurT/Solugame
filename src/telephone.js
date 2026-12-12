@@ -21,7 +21,7 @@ export const ICONES = {
 };
 // les écrans de chaque appli que le portable du bureau du chai montre (pc.js : une fenêtre chacune)
 const FAMILLES = {
-  bureau: a => a === 'bureau' || a === 'commande' || a === 'tournee' || a === 'message' || a === 'restoCmd',
+  bureau: a => a === 'bureau' || a === 'commande' || a === 'tournee' || a === 'message' || a === 'restoCmd' || a === 'vracCmd',
   viticode: a => a === 'viticode' || a.startsWith('vc'),
   phyto: a => a.startsWith('phyto'),
 };
@@ -113,6 +113,7 @@ export class Telephone {
     const m = this.jeu.mission, R = this.jeu.traitement, H = this.H;
     if (!m.peutFermer() && (nom === 'accueil' || nom === 'ouvrir')) return; // pendant un appel, on reste en ligne
     if (nom.startsWith('r-')) { if (this.jeu.restos && this.jeu.restos.action(this, nom, arg)) this.afficher(); return; } // les restaurateurs du coin
+    if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
     switch (nom) {
       case 'accueil': this.app = 'accueil'; this.fil = null; break;
       case 'ouvrir': this.app = arg; this.fil = null; this.confirme = null; if (arg === this.notif) this.notifier(null); break;
@@ -284,7 +285,9 @@ export class Telephone {
   }
   accueil() {
     const R = this.jeu.traitement, H = this.H, m3 = H && H.actif, m2 = !m3 && R && R.actif; // le lendemain : la journée de traitement ; le jour d'après : l'habillage
-    const n = this.notif === 'bureau'
+    const V5 = this.jeu.vrac, m5 = V5 && V5.actif; // (la mission 5 : le message de la coopérative, mission5.js)
+    const n = this.notif === 'messages' && m5 ? `<button class="ph-notif" data-a="fil:coop"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(V5.filMessages.de)}</b><br>${esc(V5.filMessages.apercu)}</span></button>`
+      : this.notif === 'bureau'
       ? `<button class="ph-notif" data-a="ouvrir:bureau"><span class="ic bureau">${ICONES.bureau}</span><span><b>Le bureau</b><br>${esc(this.notifResto && this.jeu.restos ? this.jeu.restos.message : this.jeu.mission.message)}</span></button>`
       : this.notif === 'messages' && m3 ? `<button class="ph-notif" data-a="fil:${H.fil}"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(HX.messages[H.fil].de)}</b><br>${esc(H.message)}</span></button>`
         : this.notif === 'messages' && m2 ? `<button class="ph-notif" data-a="fil:claire"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(TX.message.de)}</b><br>${esc(TX.message.apercu)}</span></button>`
@@ -372,6 +375,9 @@ export class Telephone {
     else if ((m.etape === 'journee' || !D) && prets) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Tournée du jour</p><b>${prets} arrêt${prets > 1 ? 's' : ''} prêt${prets > 1 ? 's' : ''}</b><button class="ap-bt plein" data-a="ouvrir:tournee">Voir la tournée</button></div>`;
     const RR = this.jeu.restos;
     if (!carte && RR) carte = RR.carte();
+    // (la mission 5 : la commande de la coopérative, avant le reste ; mission5.js)
+    const V5 = this.jeu.vrac, c5 = V5 && V5.actif ? V5.carteBureau() : '';
+    if (c5) carte = c5;
     // les compteurs du matin : rappels du jour, livraisons qui restent, règlements reçus aujourd'hui
     const rappels = D ? m.compter('a_traiter') + m.compter('proposee') : 0, aLivrer = (D ? m.clients.filter(c => !m.fait(c)).length : 0) + m.horsALivrer.length, regles = duJour.filter(x => x.tag === 'Réglée').length;
     const consigne = D ? '' : J.consigne;
@@ -482,6 +488,8 @@ export class Telephone {
   }
   // la commande d'un restaurateur du coin (restaurateurs.js), préparée pendant l'appel
   restoCmd() { return this.jeu.restos.ecranCommande(this); }
+  // la commande de la coopérative (mission 5 : mission5.js), préparée pendant l'appel
+  vracCmd() { return this.jeu.vrac.ecranCommande(this); }
   /* ------------------------------------------------------------ Viticode (mission 3), comme viticode.fr
      La fiche produit (les champs, les ingrédients préchargés par catégorie, la déclaration nutritionnelle et sa
      calculatrice, la consommation responsable), publiée : son QR code (télécharger, copier) ; la personnalisation du QR
@@ -723,12 +731,16 @@ export class Telephone {
       const I = HX.messages.imprimerie;
       fils.unshift({ id: 'imprimerie', ...I, apercu: H.sms ? I.termine : H.bat === 'ok' ? I.imprime : H.bat === 'recu' ? I.recu : I.apercu });
     }
+    // mission 5 : la coopérative (son message du matin, sa confirmation ; mission5.js)
+    const V5 = this.jeu.vrac;
+    if (V5 && V5.actif) fils.unshift(V5.filMessages);
     if (this.fil) {
       const t = fils.find(x => x.id === this.fil);
       if (!t) { this.fil = null; return this.messages(); }
       if (t.id === 'imprimerie') return this.filImprimerie();
       if (t.id === 'labo') return this.filLabo();
       if (t.id === 'claire') R.messageLu();
+      if (t.id === 'coop') V5.messageLu();
       return this.entete(t.de, 'messages', 'ouvrir:messages') + `<div class="ap-corps fil">${t.fil.map(x => `<p class="bulle">${esc(x)}</p>`).join('')}</div>`;
     }
     return this.entete('Messages', 'messages') + `<div class="ap-corps">${fils.map(t => `<button class="msg" data-a="fil:${t.id}"><b>${esc(t.de)}</b><span>${esc(t.apercu)}</span></button>`).join('')}</div>`;

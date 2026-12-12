@@ -67,6 +67,21 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
   text-align:center;font:500 17px/1.4 var(--ui);text-shadow:0 1px 2px rgba(0,0,0,.8);opacity:0;transition:opacity .2s}
 #sous-titre.vu{opacity:1}
 #sous-titre b{color:var(--or);font-weight:700}
+/* mission 5 : le ticket du pont-bascule (papier), la jauge de la citerne (main.js : ticket5) */
+#ticket{position:absolute;right:calc(14px + var(--sr));top:calc(42% - 60px);width:min(232px,56vw);box-sizing:border-box;padding:11px 13px 13px;background:#fbf8ef;color:#23201c;
+  border-radius:3px;box-shadow:0 8px 22px rgba(0,0,0,.45);font:600 12.5px/1.35 'Courier New',ui-monospace,monospace;transform:rotate(-1.2deg);pointer-events:none}
+#ticket[hidden]{display:none}
+#ticket .tk-t{margin:0 0 6px;padding-bottom:6px;border-bottom:1px dashed #9a9387;font-weight:800;text-align:center;text-transform:uppercase;letter-spacing:.03em;font-size:11px}
+#ticket .tk-l p{display:flex;justify-content:space-between;gap:10px;margin:3px 0}
+#ticket .tk-l b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#ticket .tk-l p.fort b{font-size:14px}
+#ticket .tk-l p.net{margin-top:6px;padding-top:6px;border-top:1px dashed #9a9387;font-size:14px;font-weight:800}
+#ticket .tk-l p.pied{margin-top:8px;font-size:10.5px;color:#6b665c}
+#ticket .tk-jauge{height:10px;margin-top:8px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.16)}
+#ticket .tk-jauge[hidden]{display:none}
+#ticket .tk-jauge i{display:block;height:100%;background:linear-gradient(90deg,#c9a43a,#efd774);transform-origin:left;transform:scaleX(0)}
+#ticket.jauge{transform:none;background:rgba(20,18,30,.86);color:#f4f1ea;border-radius:12px;font-family:var(--ui)}
+#ticket.jauge .tk-t{border-color:rgba(255,250,242,.25)}
 #banniere{position:absolute;left:0;right:0;top:34%;display:grid;justify-items:center;gap:6px;opacity:0;pointer-events:none;padding-inline:16px;text-align:center}
 #banniere.vu{animation:ban 4.5s ease-out forwards}
 @keyframes ban{0%{opacity:0;transform:scale(1.5)}8%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
@@ -430,6 +445,14 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .vs-bt:disabled{opacity:.5}
 .vs-ok{color:#1f7a49;font-weight:700}.vs-gris{color:#888}
 .vs-fx{display:inline-block;margin-right:6px;font:700 11px/1.2 var(--vsf);padding:3px 6px;background:#e8f4fb;color:#1d6a9c}
+/* mission 5 (pc.js : vrac...) : la ligne de la coopérative, le DAE, la facture, la DRM de décembre */
+.vs-grille tr.vrac small{color:#666}
+.vs-bt.dae{margin-right:6px;background:#fff;color:#14806c;box-shadow:inset 0 0 0 1px #1aa38b}
+.vs-vrac .vs-grille{margin:0 0 8px}.vs-vrac .vs-tot{width:auto;margin-left:auto}.vs-vrac .vs-tot tr:last-child td{font-weight:700}
+.vs-dae th{text-align:left;white-space:nowrap;padding-right:14px;color:#555;font-weight:700}
+.vs-drm5{margin:0 0 16px;padding:10px 12px;border-left:4px solid #1aa38b;background:#f4fbf9}
+.vs-drm5 h3{margin:0 0 6px;font:700 15px/1.2 var(--vsf)}.vs-drm5 h3 small{font-weight:400;color:#777}
+.vs-drm5 .vs-grille{margin:0}
 .vs-envoi{display:inline-flex;gap:6px;align-items:center;color:#1a8a74;font-weight:700}
 .vs-note{margin:10px 0 0;color:#555;font-size:12px}
 .vs-texte{margin:0 0 10px;max-width:62ch}
@@ -874,6 +897,8 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 .mi-caisse:hover{background:rgba(160,108,0,.75)}
 .mi-rec{font:600 10.5px/1.25 var(--ui);color:rgba(255,250,242,.82);text-align:center;text-wrap:balance}
 @keyframes suivante{0%{box-shadow:0 0 0 0 rgba(255,195,90,.55)}60%,100%{box-shadow:0 0 0 12px rgba(255,195,90,0)}}
+/* la carte 5 (main.js) : sur un téléphone, deux cartes par ligne, la cinquième sur toute la largeur */
+@media (max-width:560px){ol.missions li.mi-li5{grid-column:1/-1}ol.missions li.mi-li5 .mi{min-height:0;grid-template-rows:auto auto auto}}
 /* aide : écrite dans la page pour s'afficher sans attendre le script ; doigt ou clavier selon l'appareil */
 .aide .tactile{display:none}
 @media (pointer:coarse){.aide .tactile{display:inline}.aide .clavier{display:none}}
@@ -916,6 +941,8 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
     background:linear-gradient(90deg,rgba(20,18,30,.92) 0%,rgba(20,18,30,.7) 32%,rgba(20,18,30,0) 58%)}
   #accueil .logo{font-size:clamp(96px,10.5vw,164px)}
   .acc-tete,.acc-bas{align-items:flex-start;width:min(560px,46vw)}
+  /* (cinq cartes sur une ligne : la colonne du bas s'élargit jusqu'au bord du dégradé, main.js) */
+  .acc-bas.cinq{width:min(680px,52vw)}.acc-bas.cinq ol.missions{grid-template-columns:repeat(5,minmax(0,1fr))!important;width:100%!important}
   .acc-bas{margin-top:0}
   #jouer{justify-items:start;padding-inline:40px}
   .aide summary{margin:0}
@@ -981,6 +1008,8 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
     <div id="radio" role="button" aria-label="Changer de station, couper ou rallumer la radio"><b>Radio Sarment</b><span>La musette qui décoiffe</span></div>
     <p id="sous-titre" aria-live="polite"></p>
     <div id="banniere" aria-live="polite"><b id="ban-t"></b><span id="ban-s"></span></div>
+    <!-- mission 5 : le ticket du pont-bascule de la coopérative, la jauge de la citerne (main.js : ticket5) -->
+    <div id="ticket" hidden aria-live="polite"><p class="tk-t"></p><div class="tk-l"></div><div class="tk-jauge" hidden><i></i></div></div>
     <button id="poche" aria-label="Sortir le téléphone"><span class="ecr"></span><b id="badge" hidden></b></button>
   </div>
   <div id="stick"><i></i></div>
