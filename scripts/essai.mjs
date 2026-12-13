@@ -2633,7 +2633,7 @@ if (scenario === 'habillage') {
         CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5);
         J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(15);
         log.push(['entré au bureau du chai : plus de balise', J.dedans === 'bureau' && H.cible === null]);
-        J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+        J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(20); // (l'objectif au-dessus du portable : recalculé quelques fois par seconde)
         log.push([`assis au portable : l'icône de Gamma 2 mise en évidence, le pense-bête « ${q('.pc-note')?.textContent} », l'objectif au-dessus (« ${q('#pc-obj')?.textContent} »)`,
           J.pc.ouvert && J.appliPC() === 'gamma' && !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && (q('.pc-note')?.textContent || '').includes('Dans Gamma 2') && (q('#pc-obj')?.textContent || '').includes('Gamma 2')]);
         clic('[data-a="lancer:gamma"]');
@@ -2732,7 +2732,7 @@ if (scenario === 'habillage') {
         if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
         J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(15);
         log.push(['entré au bureau du chai : plus de balise, l\'objectif dit Gamma 2', J.dedans === 'bureau' && H.cible === null && obj().includes('Gamma 2')]);
-        J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+        J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(20); // (l'objectif au-dessus du portable : recalculé quelques fois par seconde)
         log.push([`assis au portable : l'icône de Gamma 2 mise en évidence, le pense-bête « ${q('.pc-note')?.textContent} », l'objectif au-dessus (« ${q('#pc-obj')?.textContent} »)`,
           J.pc.ouvert && !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && (q('.pc-note')?.textContent || '').includes('accuser réception') && (q('.pc-note')?.textContent || '').includes('noter l\'habillage') && (q('#pc-obj')?.textContent || '').includes('DAE reçus')]);
         // l'intervention avant d'avoir accusé réception : refusée
