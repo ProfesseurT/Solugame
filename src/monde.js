@@ -3055,9 +3055,12 @@ void main() {
         c.fillStyle = '#1d1d1d'; for (let i = 0; i < 4; i++) c.fillRect(24 + i * 13, H - 22, 8, 6);
         c.beginPath(); c.arc(W / 2 + 2, 34, 5, 0, 7); c.fill();
         c.lineWidth = 4; c.strokeStyle = '#1d1d1d'; c.beginPath(); c.moveTo(W / 2 + 1, 40); c.lineTo(W / 2 - 2, 56); c.lineTo(W / 2 - 9, 68); c.moveTo(W / 2 - 2, 56); c.lineTo(W / 2 + 7, 68); c.moveTo(W / 2 - 8, 48); c.lineTo(W / 2 + 9, 47); c.stroke();
-      }, 0.55, 0.55, 100.0, 2.35, 6.15, -Math.PI / 2);
+      }, 0.55, 0.55, 100.0, 2.35, 5.45, -Math.PI / 2);
       kp.premier = true;
-      POTEAUX.push(panneauX(kp, 0.55, 0.55, 100.0, 2.35, 6.15, -Math.PI / 2), panneauX(kp, 0.55, 0.55, 103.0, 2.35, 13.85, Math.PI / 2));
+      // (le passage piéton : sur le trottoir, à 70 cm de la bordure, le 13/12/2026 ; au ras de la chaussée, en z = 6,15 et 13,85,
+      // un tracteur attelé reparti de travers après un freinage devant le passage le renversait du nez, et couché dans la
+      // file il l'arrêtait jusqu'à l'équipe des services techniques : banc habillage)
+      POTEAUX.push(panneauX(kp, 0.55, 0.55, 100.0, 2.35, 5.45, -Math.PI / 2), panneauX(kp, 0.55, 0.55, 103.0, 2.35, 14.55, Math.PI / 2));
     }
 
     finirPlaques(L);

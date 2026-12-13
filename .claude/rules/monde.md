@@ -67,3 +67,5 @@ Les fils tendus (09/12/2026) : le palissage des vignes (4 mm) et la ligne élect
 
 (12/12/2026) `construireMonde` est un générateur : il s'arrête avant chaque morceau (`yield 'terrain'`, `'routes'`... : les étapes de chargement.js `PROFIL`) et rend le monde à la fin ; main.js le parcourt en rendant la main au navigateur (la barre de chargement).
 (12/12/2026) Contre le pignon ouest du hangar, derrière la cuve à gazole (pas plus à l'ouest qu'elle : le chemin des vignes passe là), trois colonnes de palox vides (2, 4 et 6 ; x de -77,8 à -76,6, z de -93,6 à -90,5 ; une boîte de collision, une jupe de contact) : le chemin du chat jusqu'au toit (chat.js `PALOX`, `TOIT`).
+
+(13/12/2026) Les deux panneaux du passage piéton du bourg (x = 100 et 103) sur le trottoir, à 70 cm de la bordure (z = 5,45 et 14,55 ; avant, au ras de la chaussée, 6,15 et 13,85 : un tracteur attelé reparti de travers les renversait, banc `habillage`).
