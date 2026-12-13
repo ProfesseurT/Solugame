@@ -9110,7 +9110,7 @@ if (scenario === 'soiree') {
     {
       CL.photo(-99.6, 1.7, -45.5, -99.6, 1.6, -56); CL.step(2);
       const a = { c: [...PI.cPar], n: PI.nTps, rot: PI.rot, ang: PI.angle, b: V.battement, p: PI.pos.slice() }, nr = PI.reflets;
-      for (let i = 0; i < 240 && (i < 40 || PI.nTps === a.n); i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); } // (au moins un temps)
+      for (let i = 0; i < 720 && (i < 40 || PI.nTps === a.n); i++) { CL.step(1); await new Promise(r => setTimeout(r, 17)); } // (au moins un temps ; jusqu'à 12 s : le 13/12/2026, sous verifie, aucun en 4 s, le morceau encore en chargement)
       const dc = PI.cPar.reduce((s, v, i) => s + Math.abs(v - a.c[i]), 0), db = V.battement - a.b;
       let bouge = 0; for (let i = 0; i < PI.pos.length; i++) bouge = Math.max(bouge, Math.abs(PI.pos[i] - a.p[i]));
       log.push([`les lumières, pleinement allumées (${PI.allumee}), suivent la musique : ${db.toFixed(2)} temps joués, ${PI.nTps - a.n} temps comptés, les projecteurs qui changent (${dc.toFixed(2)}), les derbys qui tournent (${(PI.rot - a.rot).toFixed(2)} rad), la boule aussi (${(PI.angle - a.ang).toFixed(2)} rad) ; ${nr} éclats de la boule sur les pavés et la façade, qui bougent`,
