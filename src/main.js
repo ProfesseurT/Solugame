@@ -2023,6 +2023,7 @@ function caresser() { ctrl.relacher(); gestes.caresser(chien, () => hud.bulle(ch
 const TENIR_CHAT = new THREE.Vector3(0, 1.15, 0.25), placeChat = { x: 0, z: 0, h: 0 }, ptChat = new THREE.Vector3();
 const repliqueChat = (L) => L[Math.floor(chat.rnd() * L.length)];
 let chatParle = false; // (dans les bras : ce qu'on lui dit en le caressant, une fois)
+const CHAT_ETQ_S = 3.5; // (dans les bras, « Poser le chat » au-dessus de la tête, ces secondes-là ; la réplique vient à 4 s)
 function actionChat(ac) {
   ctrl.relacher();
   const o = chat.porteur;
@@ -2044,6 +2045,12 @@ function toucher(tp) {
     if (e.el.hidden) continue;
     const r = e.el.getBoundingClientRect();
     if (tp.x > r.left - 12 && tp.x < r.right + 12 && tp.y > r.top - 12 && tp.y < r.bottom + 12) { agir(); return; }
+  }
+  // le chat dans les bras, son étiquette partie : toucher le personnage (ou le chat) le pose
+  if (chat.porte && !jeu.auVolant && !jeu.dedans && !joueur.service) {
+    proj.set(joueur.pos.x, joueur.pos.y + 1.15, joueur.pos.z).project(camera);
+    const sx = (proj.x + 1) / 2 * largeur, sy = (1 - proj.y) / 2 * hauteurE;
+    if (proj.z < 1 && Math.hypot(sx - tp.x, sy - tp.y) < 110) { agir(); return; }
   }
   const v = !jeu.auVolant && !jeu.dedans && !joueur.service && vehiculeProche();
   if (!v) return;
@@ -2681,8 +2688,12 @@ function reperes(dt, ego, cible) {
   const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && !jeu.dedans && !jeu.auVolant;
   const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
   if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
-  // (sur son corps : sa bulle est au-dessus de lui, celle du joueur au-dessus de sa tête, quand il le porte)
-  hud.placer(etqChat, chat.g.position.x, chat.g.position.y + 0.3, chat.g.position.z, !!acChat);
+  // (par terre : sur son corps, sa bulle au-dessus de lui. Dans les bras, Teddy, 13/12/2026 : « virer le bouton poser le chat
+  // qui suit le personnage, on ne voit pas la scène sinon. tu vas mettre le bouton plus haut et il disparaît au bout d'un
+  // moment » : au-dessus de la tête, les premières secondes seulement (CHAT_ETQ_S), avant la réplique de la caresse ; E le
+  // pose toujours, et au doigt on touche le personnage : toucher)
+  if (chat.porte) hud.placer(etqChat, joueur.pos.x, joueur.pos.y + 2.2, joueur.pos.z, !!acChat && chat.tPorte < CHAT_ETQ_S);
+  else hud.placer(etqChat, chat.g.position.x, chat.g.position.y + 0.3, chat.g.position.z, !!acChat);
   const bete = caresse || !!acChat;
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   // un chariot du Grand Panier (chariots.js) : « Pousser le chariot », « Relever le chariot », « Prendre un chariot » à
@@ -3339,6 +3350,8 @@ window.CL = {
   // bourg, un passant tout près fait passer « Servir un verre » devant « Monter »)
   // monter dans un véhicule comme en le touchant du doigt (toucher : sans passer par agir, qui poserait d'abord le chat
   // qu'on tient)
+  // toucher le personnage du doigt (toucher : le chat dans les bras, son étiquette partie, ça le pose)
+  toucherJoueur() { proj.set(joueur.pos.x, joueur.pos.y + 1.15, joueur.pos.z).project(camera); ctrl.touchers.push({ x: (proj.x + 1) / 2 * largeur, y: (1 - proj.y) / 2 * hauteurE }); this.step(1); },
   monterTouche(genre) { const v = VEHICULES.find(x => x.genre === genre); joueur.placer(v.p.pos.x + 2.6, v.p.pos.z, -Math.PI / 2); this.step(2); monter(v); this.finirGeste(2400); this.step(2); return jeu.auVolant && veh === v; },
   remonter(genre) {
     const v = genre ? VEHICULES.find(x => x.genre === genre) : veh;

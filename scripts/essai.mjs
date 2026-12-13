@@ -4174,6 +4174,37 @@ if (scenario === 'chien') {
   for (const [msg, c] of r) ok(c, msg);
 }
 
+if (scenario === 'chat-planche') {
+  // le chat de près, pour juger son dessin (pas dans verifie) : de profil debout, assis de trois quarts, la tête, en pain,
+  // en boule, dans les bras (de face et de côté)
+  const X = -86, Z = -47;
+  const poser = (etat, post, h) => ev(([X, Z, etat, post, h]) => {
+    const C = CL.chat, J = CL.jeu;
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 12 * 60;
+    CL.teleporter(-99, -22, 0); CL.step(5);
+    C.sur = null; C.x = X; C.z = Z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null; C.tPose = 0;
+    C.faire(etat, 600, h); C.poser(post); C.replacerPieds(); C.tFeule = 99; C.tSalut = 99; C.vuJoueur = 0; C.calin = 0; CL.step(90);
+  }, [X, Z, etat, post, h]);
+  await ev(() => { CL.jouer(); CL.step(60); });
+  await poser('pose', 0, Math.PI / 2);
+  await ev(([X, Z]) => { CL.photo(X, 0.24, Z + 0.95, X, 0.2, Z); CL.step(2); }, [X, Z]); await capture('profil');
+  await ev(([X, Z]) => { CL.photo(X + 0.6, 0.42, Z + 0.55, X, 0.18, Z); CL.step(2); }, [X, Z]); await capture('debout-34');
+  await poser('assis', 1, 0);
+  await ev(([X, Z]) => { CL.photo(X + 0.45, 0.32, Z + 0.7, X, 0.2, Z); CL.step(2); }, [X, Z]); await capture('assis-34');
+  await ev(([X, Z]) => { CL.photo(X + 0.05, 0.33, Z + 0.42, X, 0.3, Z + 0.1); CL.step(2); }, [X, Z]); await capture('tete');
+  await poser('pain', 2, Math.PI / 2);
+  await ev(([X, Z]) => { CL.photo(X + 0.55, 0.35, Z + 0.6, X, 0.1, Z); CL.step(2); }, [X, Z]); await capture('pain');
+  await poser('dort', 3, Math.PI / 2);
+  await ev(([X, Z]) => { CL.photo(X + 0.4, 0.55, Z + 0.45, X, 0.05, Z); CL.step(2); }, [X, Z]); await capture('boule');
+  await ev(([X, Z]) => {
+    const C = CL.chat; C.faire('assis', 600, 0); C.poser(1); CL.step(30);
+    CL.teleporter(X + 0.9, Z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(120);
+    const j = CL.joueur, h = j.h; CL.photo(j.pos.x + Math.sin(h) * 1.3, 1.35, j.pos.z + Math.cos(h) * 1.3, j.pos.x, 1.12, j.pos.z); CL.step(2);
+  }, [X, Z]); await capture('bras-face');
+  await ev(() => { const j = CL.joueur, h = j.h + 1.3; CL.photo(j.pos.x + Math.sin(h) * 1.2, 1.3, j.pos.z + Math.cos(h) * 1.2, j.pos.x, 1.12, j.pos.z); CL.step(2); }); await capture('bras-cote');
+  await ev(() => { CL.photo(); const j = CL.joueur; CL.step(2); }); await capture('bras-jeu');
+}
+
 if (scenario === 'chat') {
   // le chat du domaine (chat.js ; Teddy, 12/12/2026 : « création d'un chat et de toutes les intéractions cools avec ») : il
   // vit dans la cour (perchoirs, balades, toilette) sans entrer dans le décor ; la touche E le prend dans les bras, on l'y
@@ -4246,6 +4277,12 @@ if (scenario === 'chat') {
       const dy = C.g.position.y - j.pos.y, d = Math.hypot(C.x - j.pos.x, C.z - j.pos.z);
       log.push([`dans les bras : porté (${C.etat}), les mains sous lui (joueur.porte), à ${d.toFixed(2)} m du joueur, ${dy.toFixed(2)} m au-dessus du sol, « Poser le chat »`,
         C.porte && j.porte === C.porteur && d < 0.45 && dy > 0.85 && dy < 1.2 && T.etq('Poser le chat')]);
+      // (Teddy, 13/12/2026 : « tu vas mettre le bouton plus haut et il disparaît au bout d'un moment ») : au-dessus de la tête
+      {
+        const e = [...document.querySelectorAll('.etiquette.action')].find(x => !x.hidden && x.textContent.startsWith('Poser le chat')), r = e.getBoundingClientRect();
+        const V = j.pos.constructor, t = new V(j.pos.x, j.pos.y + 1.85, j.pos.z).project(CL.camera), yTete = (1 - t.y) / 2 * innerHeight;
+        log.push([`« Poser le chat » au-dessus de la tête (son bas à ${r.bottom.toFixed(0)} px, le haut de la tête à ${yTete.toFixed(0)} px)`, r.bottom < yTete + 4]);
+      }
       // la main droite (os 9) le long de son dos : sa distance à l'échine (de la tête au bassin), sa course le long d'elle
       const V3 = j.pos.constructor, mD = new V3(), a = new V3(), b = new V3();
       let ron = false, pres = 0, n = 0, umin = 9, umax = -9, dit = '', pen = 0;
@@ -4280,9 +4317,9 @@ if (scenario === 'chat') {
       let tort = false;
       for (let i = 0; i < 1800 && C.porte; i++) { CL.step(1); tort = tort || C.tortille > 0; }
       log.push([`30 s plus tard, toujours dans les bras (${C.porte}), sans se tortiller (${!tort})`, C.porte && !tort]);
-      // E : on le pose devant soi
-      log.push(['« Poser le chat »', T.etq('Poser le chat')]);
-      CL.agir(); CL.finirGeste(); CL.step(10);
+      // l'étiquette est partie (au bout de 3,5 s) ; on touche le personnage du doigt : on le pose devant soi
+      log.push(['« Poser le chat » parti au bout de quelques secondes', !T.etq('Poser le chat')]);
+      CL.toucherJoueur(); CL.finirGeste(); CL.step(10);
       const repris = T.etq('Prendre le chat dans les bras');
       log.push([`posé devant soi : à terre (${C.etat}), à ${Math.hypot(C.x - j.pos.x, C.z - j.pos.z).toFixed(2)} m, les mains libres (${!j.porte}, la caresse ${j.caresseBras}) ; pas repris aussitôt (${!repris})`, !repris && !C.porte && !j.porte && !j.caresseBras && Math.hypot(C.x - j.pos.x, C.z - j.pos.z) < 0.9 && Math.abs(C.g.position.y - CL.relief.sol(C.x, C.z)) < 0.1]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + e.stack, false]); }

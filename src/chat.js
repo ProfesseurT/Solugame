@@ -58,6 +58,8 @@ const JAMBES = [
   { s: -1, av: false, os: [26, 27, 28, 29], parent: BASSIN, D: AR },
 ];
 const NOS = 30;
+const K_TETE = 1.25; // (la tête agrandie autour de son os : construire)
+let TETE_AGRANDIE = false;
 const POS = [], PAR = [];
 const os = (i, p, x, y, z) => { POS[i] = [x, y, z]; PAR[i] = p; };
 os(BASSIN, -1, 0, 0.215, -0.12); os(DOS, BASSIN, 0, 0.218, -0.02); os(POITRINE, DOS, 0, 0.22, 0.065); os(COU, POITRINE, 0, 0.235, 0.125);
@@ -124,14 +126,19 @@ function construire() {
     [-0.034, 0.255, 0.146, 0.057, 0.82, 2.2], [-0.002, 0.257, 0.148, 0.06, 0.78, 2.2], [0.03, 0.261, 0.151, 0.062, 0.74, 2.2], [0.062, 0.266, 0.156, 0.061, 0.7, 2.2],
     [0.09, 0.269, 0.163, 0.058, 0.68, 2.2], [0.114, 0.268, 0.173, 0.053, 0.7, 2.2], [0.134, 0.261, 0.186, 0.044, 0.78, 2.1], [0.149, 0.25, 0.2, 0.032, 0.88, 2.05],
     [0.158, 0.236, 0.214, 0.017, 1, 2], [0.162, 0.226, 0.224, 0, 1, 2]];
-  loft(F, affiner(affiner(CORPS.map(([z, h, b, a, ab, p]) => ({ c: [0, (h + b) / 2, z], a, b: (h - b) / 2, ab, p, d: [0, 0, 1] })))), 20, { couleur: robeCorps, os: osCorps, tu: 0.02, tv: 0.035 });
+  // (Teddy, 13/12/2026 : « améliorer le design du chat ». Il était long et fin comme un lévrier, haut sur pattes : le corps
+  // plus large de 15 %, le ventre plus bas de 1,6 cm et le dos plus haut de 4 mm au milieu (rien aux deux bouts), les
+  // pattes en paraissent plus courtes)
+  const plein = z => Math.sin(PI * borne((z + 0.218) / 0.38, 0, 1)) ** 0.7;
+  loft(F, affiner(affiner(CORPS.map(([z, h, b, a, ab, p]) => { h += 0.004 * plein(z); b -= 0.016 * plein(z); return { c: [0, (h + b) / 2, z], a: a * 1.15, b: (h - b) / 2, ab, p, d: [0, 0, 1] }; }))), 20, { couleur: robeCorps, os: osCorps, tu: 0.02, tv: 0.035 });
   // le cou : du poitrail et du garrot jusque sous le crâne
   const COUS = [[0.09, 0.218, 0.052, 0.054], [0.115, 0.236, 0.047, 0.05], [0.138, 0.258, 0.042, 0.045], [0.156, 0.278, 0.037, 0.04], [0.168, 0.293, 0.028, 0.03], [0.174, 0.302, 0, 0]];
-  loft(F, affiner(COUS.map(([z, y, a, b]) => ({ c: [0, y, z], a, b, p: 2.2 }))), 18, {
+  loft(F, affiner(COUS.map(([z, y, a, b]) => ({ c: [0, y - 0.004, z], a: a * 1.25, b: b * 1.25, p: 2.2 }))), 18, {
     couleur: (x, y, z) => { const c = robeCorps(x, y, z); return c.lerp(C_BLANC, 1 - entre(0.232, 0.25, y + 0.25 * (z - 0.09))); }, tu: 0.02, tv: 0.035,
     os: (x, y, z, t) => (t < 0.12 ? [POITRINE, 1, COU] : t < 0.4 ? [POITRINE, 1 - lisse((t - 0.12) / 0.28), COU] : t < 0.72 ? [COU, 1, TETE] : [COU, 1 - lisse((t - 0.72) / 0.28) * 0.75, TETE]),
   });
   // la tête : de l'arrière du crâne au nez, ronde, les joues larges, le museau court. [z, centre, demi-largeur, dessus, dessous]
+  const h0 = F.nv; // (la tête et ce qu'elle porte, jusqu'aux moustaches : agrandis plus bas, K_TETE)
   const TETES = [[0.141, 0.303, 0, 0, 0], [0.146, 0.303, 0.022, 0.02, 0.02], [0.155, 0.304, 0.035, 0.031, 0.03], [0.166, 0.305, 0.043, 0.036, 0.035],
     [0.178, 0.305, 0.047, 0.037, 0.037], [0.19, 0.303, 0.046, 0.035, 0.036], [0.2, 0.301, 0.041, 0.031, 0.033], [0.209, 0.298, 0.033, 0.025, 0.028],
     [0.217, 0.294, 0.025, 0.018, 0.021], [0.223, 0.293, 0.019, 0.013, 0.016], [0.228, 0.293, 0.013, 0.009, 0.011], [0.231, 0.294, 0, 0, 0]];
@@ -172,6 +179,16 @@ function construire() {
     const b = [s * 0.014, 0.2905 + dy, 0.226 + dz];
     cone(F, b, [s * 0.072, 0.287 + dy * 2.4, 0.212 + dz * 3], 0.0007, { os: TETE, couleur: C_MOUST });
   }
+  // la tête plus grosse (elle était petite au bout d'un long cou) : ses sommets autour de l'os de la tête, et les os qu'elle
+  // porte (la mâchoire, la langue, les oreilles, les yeux), une fois
+  {
+    const [tx, ty, tz] = POS[TETE];
+    for (let i = h0 * 3; i < F.p.length; i += 3) { F.p[i] = tx + (F.p[i] - tx) * K_TETE; F.p[i + 1] = ty + (F.p[i + 1] - ty) * K_TETE; F.p[i + 2] = tz + (F.p[i + 2] - tz) * K_TETE; }
+    if (!TETE_AGRANDIE) {
+      TETE_AGRANDIE = true;
+      for (const b of [MACH, LANGUE, OREG, ORED, YEUX]) POS[b] = POS[b].map((v, k) => POS[TETE][k] + (v - POS[TETE][k]) * K_TETE);
+    }
+  }
   // la queue : longue, de la même grosseur, arrondie au bout ; quatre os
   const QUEUES = [[-0.192, 0.022], [-0.205, 0.017], [-0.23, 0.0148], [-0.27, 0.014], [-0.31, 0.0138], [-0.35, 0.0134], [-0.39, 0.013], [-0.42, 0.0124], [-0.445, 0.011], [-0.46, 0.008], [-0.468, 0.0045], [-0.471, 0]];
   const osQueue = (x, y, z) => {
@@ -183,11 +200,11 @@ function construire() {
     }
     return [Q1, lisse((-0.19 - z) / 0.015), BASSIN];
   };
-  loft(F, QUEUES.map(([z, r]) => ({ c: [0, 0.238, z], a: r, b: r, p: 2, d: [0, 0, -1] })), 12, { tu: 0.02, tv: 0.03, os: osQueue, couleur: (x, y, z) => robeQueue(-0.2 - z, y < 0.236 ? 1 : 0) });
+  loft(F, QUEUES.map(([z, r]) => ({ c: [0, 0.238, z], a: r * 1.35, b: r * 1.35, p: 2, d: [0, 0, -1] })), 12, { tu: 0.02, tv: 0.03, os: osQueue, couleur: (x, y, z) => robeQueue(-0.2 - z, y < 0.236 ? 1 : 0) });
   // les pattes, droites (de haut en bas) ; [y relatif à l'os, demi-largeur, devant, derrière]
   for (const J of JAMBES) {
     const { s, av } = J, [b1, b2, b3, b4] = J.os, X = POS[b1][0], par = J.parent;
-    const LD = L_DESSIN[av ? 'av' : 'ar'], L = J.D.L, EP = 1.12;
+    const LD = L_DESSIN[av ? 'av' : 'ar'], L = J.D.L, EP = 1.34; // (1,12 avant le 13/12/2026 : des pattes de lévrier)
     const seg = (b, rings, haut, n = 10) => {
       const [bx, by, bz] = POS[b], i = J.os.indexOf(b), kL = L[i] / LD[i];
       loft(F, rings.map(([y, a, f, r]) => ({ c: [bx, by + (y < 0 ? y * kL : y), bz], a: a * EP, b: f * EP, bb: r * EP, p: 2.2, d: [0, -1, 0] })), n, {
@@ -211,7 +228,7 @@ function construire() {
       seg(b3, [[0.006, 0.0098, 0.0098, 0.0112], [-0.03, 0.009, 0.009, 0.0098], [-0.062, 0.0094, 0.0098, 0.009], [-0.077, 0, 0, 0]], y => 0.085 + y);
     }
     // le pied : rond, blanc, quatre doigts
-    const [px, py, pz] = POS[b4], k = av ? 1 : 0.95;
+    const [px, py, pz] = POS[b4], k = av ? 1.14 : 1.08;
     boule(F, [px, py - 0.004, pz + 0.006 * k], 0.0138 * k, 0.0085, 0.0158 * k, 10, 4, { os: b4, couleur: C_BLANC });
     for (const [dx, dz] of [[0.0055, 0.0185], [-0.0055, 0.0185], [0.0128, 0.0135], [-0.0128, 0.0135]]) boule(F, [px + dx * k, py - 0.006, pz + dz * k], 0.0055 * k, 0.0058, 0.0062, 6, 3, { os: b4, couleur: C_BLANC });
   }
@@ -273,8 +290,9 @@ const POSTURES = [
   posture({ by: 0.255, brx: -0.5, drx: 0.52, prx: 0.42, crx: -0.3, trx: -0.14, q: [1.35, 0.1, 0.05, 0.05], ore: -1, ik: { av: [0.03, 0.06, 0.05, 0, 0], ar: [0.035, -0.1, 0.05, 0, 0] } }),
   // en vol : allongé, les pattes de devant tendues devant, celles de derrière derrière
   posture({ by: 0.2, crx: 0.05, trx: -0.05, q: [0.1, 0.02, 0.02, 0.05], av: [0, -1.15, -0.15, 0.25, 0.2], ar: [0, 0.95, 0.35, -0.25, 0.3] }),
-  // porté dans les bras : les pattes pendent, la queue aussi
-  posture({ by: 0.2, brx: 0.08, crx: -0.06, trx: 0.02, q: [-1.05, 0.2, 0.2, 0.15], av: [0.05, -0.55, 1.0, 0.35, 0.3], ar: [0.06, 0.45, 0.5, -0.55, 0.3] }),
+  // porté dans les bras, lové (Teddy, 13/12/2026 : il pendait les quatre pattes droites) : les pattes de devant posées sur
+  // l'avant-bras, un peu pliées ; celles de derrière repliées sous le ventre, assises dans la main ; la queue qui pend
+  posture({ by: 0.2, brx: 0.06, crx: -0.1, trx: 0.06, q: [-1.0, 0.25, 0.2, 0.15], qy: [0.2, 0.3, 0.2, 0.1], av: [0.04, -0.6, 0.95, 0.15, 0.35], ar: [0.07, 0, 0, 0, 0] }), // (les pattes de derrière : celles du pain, construireMaillage)
 ];
 // les chemins d'une posture à l'autre (on s'assoit avant de se coucher, on se couche en pain avant de se rouler en boule)
 const VIA = { [DEBOUT]: { [ROND]: [ASSIS, PAIN], [FLANC]: [ASSIS, PAIN], [SURDOS]: [PAIN, FLANC] }, [ASSIS]: { [ROND]: [PAIN], [FLANC]: [PAIN], [SURDOS]: [PAIN, FLANC] },
@@ -288,9 +306,9 @@ const GALOP = { off: [0.1, 0.22, 0.55, 0.66], beta: 0.28, lev: 0.05 };
 const SMAX = 0.15;
 const CONTACTS = [];
 for (const J of JAMBES) { CONTACTS.push([J.os[3], 0, PIED_Y, PIED_Z], [J.os[2], 0, 0, 0], [J.os[1], 0, 0.004, J.av ? -0.012 : 0.005]); }
-CONTACTS.push([POITRINE, 0, -0.065, 0.03], [POITRINE, 0, -0.05, 0.07], [DOS, 0, -0.07, 0.02], [BASSIN, 0, -0.06, 0.02], [BASSIN, 0, -0.04, -0.08], [BASSIN, 0, -0.01, -0.09],
-  [DOS, 0.058, -0.02, 0.02], [DOS, -0.058, -0.02, 0.02], [POITRINE, 0.058, -0.02, 0], [POITRINE, -0.058, -0.02, 0], [BASSIN, 0.06, -0.02, -0.03], [BASSIN, -0.06, -0.02, -0.03],
-  [DOS, 0, 0.04, 0], [POITRINE, 0, 0.045, 0], [BASSIN, 0, 0.045, 0], [TETE, 0, -0.03, 0.02], [TETE, 0.04, 0, 0.005], [TETE, -0.04, 0, 0.005], [TETE, 0, 0.035, 0], [Q2, 0, -0.012, 0], [Q3, 0, -0.012, -0.03], [Q4, 0, -0.012, -0.05]);
+CONTACTS.push([POITRINE, 0, -0.08, 0.03], [POITRINE, 0, -0.06, 0.07], [DOS, 0, -0.086, 0.02], [BASSIN, 0, -0.074, 0.02], [BASSIN, 0, -0.046, -0.08], [BASSIN, 0, -0.012, -0.09],
+  [DOS, 0.066, -0.026, 0.02], [DOS, -0.066, -0.026, 0.02], [POITRINE, 0.066, -0.026, 0], [POITRINE, -0.066, -0.026, 0], [BASSIN, 0.068, -0.026, -0.03], [BASSIN, -0.068, -0.026, -0.03],
+  [DOS, 0, 0.044, 0], [POITRINE, 0, 0.049, 0], [BASSIN, 0, 0.049, 0], [TETE, 0, -0.038, 0.025], [TETE, 0.05, 0, 0.006], [TETE, -0.05, 0, 0.006], [TETE, 0, 0.044, 0], [Q2, 0, -0.012, 0], [Q3, 0, -0.012, -0.03], [Q4, 0, -0.012, -0.05]);
 
 /* ---------------------------------------------------------------- la cour et ses perchoirs (monde.js)
    La cour du domaine, comme le chien ; les perchoirs : le dessus du muret du portail (des deux côtés du portail : il s'y
@@ -411,6 +429,10 @@ export class Chat {
         this.ikPatte(j, vA, A[2], A[3], 0, P, PATTES + j * 5);
       }
     }
+    // dans les bras, lové : les pattes de derrière repliées sous le ventre comme couché en pain (assis dans la main), celles
+    // de devant posées sur l'avant-bras, à demi repliées
+    for (const j of [2, 3]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = POSTURES[PAIN][PATTES + j * 5 + k];
+    for (const j of [0, 1]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = mix(POSTURES[PORTE][PATTES + j * 5 + k], POSTURES[PAIN][PATTES + j * 5 + k], 0.8);
     this.poserFK(POSTURES[DEBOUT]);
     this.replacerPieds();
     // les yeux qui brillent la nuit (le tapis clair au fond de l'œil) : deux petits disques sur l'os des yeux, additifs, qui
@@ -419,9 +441,9 @@ export class Chat {
     {
       const G = new THREE.BufferGeometry(), P = [], Cc = [], I = [];
       for (const s of [1, -1]) {
-        const b = P.length / 3, cx = s * 0.0195, cy = 0, cz = 0.009;
+        const b = P.length / 3, cx = s * 0.0195 * K_TETE, cy = 0, cz = 0.009 * K_TETE;
         P.push(cx, cy, cz); Cc.push(0.75, 1, 0.45, 1);
-        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; P.push(cx + Math.cos(a) * 0.012, cy + Math.sin(a) * 0.011, cz); Cc.push(0, 0, 0, 1); }
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; P.push(cx + Math.cos(a) * 0.012 * K_TETE, cy + Math.sin(a) * 0.011 * K_TETE, cz); Cc.push(0, 0, 0, 1); }
         for (let i = 0; i < 8; i++) I.push(b, b + 1 + i, b + 1 + (i + 1) % 8);
       }
       G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4)); G.setIndex(I);
