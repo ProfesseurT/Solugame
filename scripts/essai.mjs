@@ -14190,6 +14190,9 @@ if (scenario === 'car') {
         n = 0; while (n++ < 60 * 30 && loin(c) > 22) CL.step(1);
         CL.traversees = 0; CL.agir(); CL.finirGeste();
         let dmin = 1e9; for (let k = 0; k < 60 * 12; k++) { CL.step(1); dmin = Math.min(dmin, loin(c)); }
+        // (arrêté plus loin, derrière quelqu'un qui traverse au passage piéton, il se rapproche ensuite au pas : on lui laisse
+        // jusqu'à 10 s de plus pour s'arrêter derrière le tracteur ; le 13/12/2026, il roulait encore, à 27,9 m, au bout de 12 s)
+        for (let k = 0; k < 60 * 10 && c.v >= 0.3; k++) { CL.step(1); dmin = Math.min(dmin, loin(c)); }
         const pied = !J.auVolant, attend = c.v < 0.3, tv = CL.traversees;
         CL.remonter('tracteur'); CL.teleporter(83 - 120 * sens, sens < 0 ? 10.6 : 8.3, h); CL.step(30);
         // (ce qui le retient encore, s'il ne repart pas : pour comprendre un banc qui tombe)
