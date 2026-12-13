@@ -241,7 +241,8 @@ export const VITISOFT = {
     ['Contacts', [['clients', 'Clients / contacts'], ['commerciaux', 'Commerciaux'], ['courtiers', 'Courtiers'], ['transporteurs', 'Transporteurs']]],
     ['Factures', [['factures', 'Liste des factures / Règlements'], ['faire', 'Faire une facture'], ['remises', 'Règlements / Remises banque'], ['avoirs', 'Avoirs']]],
     ['Commandes / Pro forma', [['commandes', 'Liste des commandes / BL'], ['commande', 'Faire une commande / BL'], ['proforma', 'Pro forma']]],
-    // (Interventions : l'entrée de Teddy, 12/12/2026, où se note l'habillage ; HABILLAGE.interv, ses sources)
+    // (Interventions : l'entrée de Teddy, 12/12/2026, où se note l'habillage ; le SAV de Vitisoft la range sous « Produits /
+    // Gestion des stocks / Interventions » : HABILLAGE.interv, ses sources)
     ['Produits / Stocks', [['produits', 'Produits'], ['interventions', 'Interventions'], ['reservations', 'Réservations'], ['achats', 'Achats'], ['depots', 'Dépôts']]],
     ['Déclarations douanes', [['drm', 'DRM / DMS'], ['capsules', 'Capsules']]],
     ['Analyse', [['statistiques', 'Statistiques'], ['commissions', 'Commissions'], ['comptabilite', 'Comptabilité']]],
@@ -727,7 +728,8 @@ export const TRAITEMENT = {
    le tracteur tire ; puis (Teddy, 25/11/2026) l'échantillon pris au chai, la remorque préparée par un salarié pendant
    qu'on est au labo (il aide à l'atteler), l'imprimerie dans une petite zone d'activités hors du village, son message
    une nuit après (ou six heures), la remorque à aller rechercher et à poser au chai ; puis (Teddy, 12/12/2026) les palox
-   rangés au chai, l'intervention d'habillage dans Vitisoft (interv, ses sources). Le lendemain de la journée de
+   rangés au chai, l'intervention d'habillage dans Vitisoft (interv, ses sources) ; puis (Teddy, 13/12/2026) le DAE des
+   palox dans Gamma 2, à l'aller et au retour (dae, ses sources). Le lendemain de la journée de
    traitement : jeudi 10 décembre quand chaque mission a tenu dans sa journée (la date suit les jours du jeu : outils.js,
    dateJeu) ; le message de l'imprimerie, le lendemain matin. Les professionnels ne travaillent pas la nuit (Teddy,
    26/11/2026 ; outils.js, HORAIRES) : le labo, Marc, l'imprimerie fermés, ce qui a besoin d'eux attend le matin. Le BAT (bon à tirer) :
@@ -754,14 +756,17 @@ export const HABILLAGE = {
       fil: [
         'Bonjour ! L\'habillage du Clos 2025, c\'est aujourd\'hui : la ligne est libre cet après-midi.',
         'Il me manque le fichier de la contre-étiquette : le QR code des ingrédients et de la déclaration nutritionnelle.',
-        'Envoyez-le-moi, puis amenez-moi la remorque de palox à l\'entrepôt, dans la zone d\'activités, à la sortie du bourg.',
+        // (le DAE : l'imprimerie est entrepositaire agréé, les palox y voyagent en suspension de droits ; dae, plus bas)
+        'Envoyez-le-moi, puis amenez-moi la remorque de palox à l\'entrepôt, dans la zone d\'activités, à la sortie du bourg, avec son DAE : je suis entrepositaire agréé.',
       ],
       recu: 'Bien reçu ! Voici le BAT (bon à tirer) de la contre-étiquette :',
       accord: 'Bon pour accord !',
-      imprime: 'C\'est parti, j\'imprime. Amenez-moi la remorque à l\'entrepôt : la ligne d\'habillage vous attend.',
+      imprime: 'C\'est parti, j\'imprime. Amenez-moi la remorque à l\'entrepôt, avec son DAE : la ligne d\'habillage vous attend.',
       // le message d'après l'habillage : la photo d'une bouteille habillée, et le lien de sa fiche (Julien l'a scannée)
       termine: 'C\'est fini : les six palox du Clos 2025 sont habillés.',
-      termineFil: ['C\'est fini : les six palox du Clos 2025 sont habillés. Capsule, étiquette, et la contre-étiquette avec votre QR code.', 'J\'ai scanné une bouteille, la fiche s\'ouvre bien :', 'Les palox sont rechargés sur la remorque, tournée vers la sortie. Passez la prendre avec le tracteur, je vous aide à l\'atteler. Julien'],
+      // (le DAE du retour : c'est l'imprimerie qui l'émet, la solution « à privilégier » ; on l'apure au chai : dae, plus bas)
+      termineFil: ['C\'est fini : les six palox du Clos 2025 sont habillés. Capsule, étiquette, et la contre-étiquette avec votre QR code.', 'J\'ai scanné une bouteille, la fiche s\'ouvre bien :',
+        'J\'ai émis le DAE du retour dans Gamma 2 : à l\'arrivée, vous l\'apurez.', 'Les palox sont rechargés sur la remorque, tournée vers la sortie. Passez la prendre avec le tracteur, je vous aide à l\'atteler. Julien'],
     },
     labo: {
       de: 'Laboratoire d\'œnologie', apercu: 'Le bulletin d\'analyse du Clos 2025...',
@@ -798,9 +803,16 @@ export const HABILLAGE = {
     reprendre: 'Allez chercher la remorque à l\'imprimerie : arrêtez-vous à l\'entrée de la cour',
     chai: 'Ramenez la remorque au chai, et dételez-la dans la cour',
     marc: 'Marc rentre les palox au chai, avec le transpalette',
-    // (les palox rangés au chai : l'intervention d'habillage dans Vitisoft, au portable du bureau du chai ; interv, plus bas)
+    // (le DAE des palox dans Gamma 2, au portable du bureau du chai : avant de partir, puis au retour ; dae, plus bas)
+    dae: 'Le DAE des palox pour l\'imprimerie : au bureau du chai, dans Gamma 2, sur le portable',
+    daeRetour: 'Rentrez au domaine : Marc prépare la remorque. Le DAE des palox se fait au bureau du chai, dans Gamma 2',
+    daePC: 'Gamma 2 : Créer DAE, Saisir DAE, le DAE des six palox pour l\'imprimerie',
+    daeAttelee: 'Pas de départ sans DAE : au bureau du chai, dans Gamma 2, sur le portable',
+    apurer: 'Au bureau du chai, sur le portable : accusez réception du DAE de l\'imprimerie dans Gamma 2, puis notez l\'habillage dans Vitisoft',
+    apurerPC: 'Gamma 2 : DAE reçus, accusez réception du DAE de l\'imprimerie',
+    // (les palox rangés au chai, le DAE apuré : l'intervention d'habillage dans Vitisoft ; interv, plus bas)
     interv: 'Au bureau du chai, notez l\'habillage dans Vitisoft, sur le portable',
-    intervPC: 'Vitisoft : Produits / Stocks, Interventions, l\'habillage du Clos 2025',
+    intervPC: 'Vitisoft : Produits / Gestion des stocks / Interventions, Ajouter Intervention',
     finPC: 'L\'habillage est noté dans Vitisoft : levez-vous du portable',
     fin: 'Le Clos 2025 est habillé',
     // la nuit (outils.js : HORAIRES) : ce qui attend un professionnel fermé, quand rien ne reste à faire seul
@@ -821,6 +833,9 @@ export const HABILLAGE = {
     apresLabo: [{ qui: '', txt: 'Le bulletin arrivera sur le téléphone. Je rentre au domaine : la remorque doit être prête.' }],
     prete: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Viens avec le tracteur, je t\'aide à l\'atteler.' }],
     preteTracteur: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide.' }],
+    // (le DAE pas encore émis : Marc le rappelle)
+    preteDae: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Fais le DAE pour l\'imprimerie au bureau, puis viens avec le tracteur : je t\'aide à atteler.' }],
+    preteTracteurDae: [{ qui: 'Marc', txt: 'La remorque est prête : sortie du hangar, les six palox du Clos dessus, au bord de l\'allée.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide. Et pense au DAE : sans lui, les palox ne sortent pas du domaine.' }],
     pasTracteur: [{ qui: '', txt: 'Six palox, c\'est trop lourd : il faut le tracteur pour tirer la remorque.' }],
     pasTracteurRetour: [{ qui: 'Julien', txt: 'Bonjour ! Pour la remorque, il faut le tracteur.' }],
     timon: [{ qui: 'Marc', txt: 'Arrête-toi juste devant le timon, dans son axe.' }],
@@ -828,6 +843,12 @@ export const HABILLAGE = {
     attelee: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Le bulletin est arrivé : la fiche Viticode, puis l\'imprimerie.' }],
     atteleeAvant: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'J\'attends le bulletin du labo pour la fiche Viticode.' }],
     versEntrepot: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
+    // le DAE des palox (dae, plus bas) : attelée sans lui, Marc le dit ; partir sans lui, non (jamais d'échappatoire)
+    atteleeSansDae: [{ qui: 'Marc', txt: 'C\'est attelé ! Et le DAE pour l\'imprimerie ? Sans lui, les palox ne sortent pas du domaine.' }, { qui: '', txt: 'Le DAE se fait dans Gamma 2, sur le portable du bureau du chai.' }],
+    sansDae: [{ qui: '', txt: 'Pas de DAE, pas de départ : les palox voyagent en suspension de droits jusqu\'à l\'imprimerie. Gamma 2, sur le portable du bureau du chai.' }],
+    batOkDae: [{ qui: '', txt: 'Avant de partir, le DAE des palox pour l\'imprimerie : Gamma 2, sur le portable du bureau du chai.' }],
+    daeEmis: [{ qui: '', txt: 'Le DAE est émis dans Gamma 2 : les palox peuvent partir pour l\'imprimerie.' }],
+    apure: [{ qui: '', txt: 'Réception accusée : le DAE du retour est apuré. Reste l\'habillage à noter dans Vitisoft.' }],
     labo: [
       { qui: 'Hélène', txt: 'Bonjour ! C\'est l\'échantillon du Clos ?' },
       { qui: 'Vous', txt: 'Oui, pour la déclaration nutritionnelle. Rien d\'ajouté à part le soufre, à la mise.' },
@@ -842,7 +863,8 @@ export const HABILLAGE = {
     batOk: [{ qui: '', txt: 'La remorque maintenant : au domaine, en tracteur.' }],
     pasFichier: [{ qui: 'Julien', txt: 'Salut ! Il me faut d\'abord la contre-étiquette validée : le fichier du QR code, puis le BAT.' }],
     pasRemorque: [{ qui: 'Julien', txt: 'Et les bouteilles ? Les palox sont sur la remorque, au domaine : venez avec le tracteur.' }],
-    entrepot: [{ qui: 'Julien', txt: 'Salut ! Dételez-la là, je prends le chariot.' }],
+    // (à l'arrivée, l'imprimeur apure le DAE d'aller dans Gamma 2 : rien à faire pour nous ; dae, plus bas)
+    entrepot: [{ qui: 'Julien', txt: 'Salut ! Dételez-la là, je prends le chariot.' }, { qui: 'Julien', txt: 'Votre DAE est arrivé dans Gamma 2 : je l\'apure, les six palox sont là.' }],
     // (aujourdhui : la ligne finit avant la fermeture ; sinon, demain matin : mission3.js)
     chariot: aujourdhui => [{ qui: 'Julien', txt: `Je rentre les palox et je lance la ligne. Ça prend six heures : ${aujourdhui ? 'je vous écris quand c\'est fini' : 'elle finira demain matin, je vous écris'}.` }],
     decharge: [{ qui: '', txt: 'Les six palox sont rentrés, la ligne tourne. Il n\'y a plus qu\'à attendre : je rentre au domaine.' }],
@@ -860,8 +882,8 @@ export const HABILLAGE = {
     // Marc, à la fin : il rentre les palox au chai avec le transpalette ; quand on fonce sur lui, il s'écarte en criant
     // (Teddy, 25/11/2026). Marc tutoie, dans tout le jeu : un salarié du domaine, qui travaille avec nous (Teddy, 28/11/2026)
     marcDecharge: [{ qui: 'Marc', txt: 'Laisse, je m\'en occupe : je rentre les palox au chai avec le transpalette.' }],
-    marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }, { qui: 'Marc', txt: 'Six palox de 600, ça fait 3 600 bouteilles habillées. Pense à le noter dans Vitisoft, au bureau.' },
-      { qui: '', txt: 'Une intervention d\'habillage, sur le portable du bureau du chai : le stock saura ce qui est prêt à vendre.' }],
+    marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }, { qui: 'Marc', txt: 'Reste les papiers, au bureau : le DAE de l\'imprimerie à apurer, et les 3 600 bouteilles habillées à noter dans Vitisoft.' },
+      { qui: '', txt: 'Sur le portable du bureau du chai : accuser réception du DAE dans Gamma 2, puis une intervention, du Clos 2025 TB au Clos 2025 habillé.' }],
     marcCri: 'Attention aux accidents du travail ! Ça va te coûter cher !',
   },
   // l'appli : ce que le jeu rappelle (consignes, pas Viticode) et les refus quand la fiche ne correspond pas au bulletin
@@ -892,58 +914,171 @@ export const HABILLAGE = {
     mineur: 'Cette fiche est réservée aux personnes majeures.',
   },
   /* L'intervention d'habillage dans Vitisoft (mission3.js : intervAFaire, brouillon, noterIntervention, stock ; pc.js : les
-     écrans Produits et Interventions). Les libellés « Interventions » (une entrée de Produits / Stocks), « Nouvelle
-     intervention » et le type « Habillage » viennent de Teddy, chef de produit (12/12/2026 : « pour l'habillage, il
-     faudrait faire l'intervention dans Vitisoft : habillage »). Ce que fait Vitisoft, seulement ce que dit vitisoft.fr, page
-     de la gestion des stocks (dépôt du site, src/pages/fonctionnalites/gestion-stocks-vin.astro, lue le 12/12/2026) :
-     « les habillages sont gérés comme des opérations de stock : vous savez ce qui est prêt à vendre et ce qui reste à
-     habiller » ; « Le même vin, nu ou habillé, suivi distinctement » ; « Mise en bouteille, habillage, coffret, dépôt-vente,
-     vente : Vitisoft suit chaque bouteille à chaque étape » ; « La vente décompte le stock » (la caisse des portes
-     ouvertes, mission 4, décompte donc ce qu'elle vend). Vitisoft n'a pas d'appli téléphone : l'intervention se note sur
-     l'ordinateur seulement. Le stock du domaine, les numéros et les dates des interventions : fictifs (les produits sont
-     ceux de la caisse, PORTES.produits). Un palox (la caisse-palette de 1,2 x 1 m, bouteilles couchées, remorque.js) :
-     600 bouteilles ; les six du Clos 2025 : 3 600 ; le carton ouvert du chai (six bouteilles, cinq une fois l'échantillon
-     parti au labo) n'est pas allé à l'imprimerie : il reste nu. */
+     écrans Produits et Interventions). Les écrans et leurs libellés suivent le SAV de Vitisoft, l'article « À propos des
+     interventions » (sav.vitisoft.fr/fr/article/a-propos-des-interventions-1oxj7iz, lu le 13/12/2026) : le chemin
+     « Produits / Gestion des stocks / Interventions », le bouton « Ajouter Intervention », deux choix, « Sur le stock
+     principal » ou « Entre dépôts » ; sur le stock principal, le « produit prélevé », puis le « produit final ajouté »
+     (l'exemple du SAV : « votre bouteille habillée »), la date et le titre, puis valider l'intervention ; le principe :
+     « prendre une quantité d'un produit A et de la mettre dans le produit B » ; les cas cités : mise en bouteille, mise en
+     BIB, étiquetage, « habillage sans matières sèches », dégorgement, déclassement. Il n'y a pas de liste de types
+     d'intervention ; le nom du champ de la quantité n'est pas donné (« Quantité », ici) ; ce que fait « Entre dépôts », le
+     SAV ne le détaille pas (le jeu ne le montre pas). « TB » (tirées-bouchées) : le mot de Teddy (13/12/2026 : « on passe des
+     TB aux bouteilles habillées via une intervention »), pas celui du SAV. L'entrée « Interventions » du menu, sous
+     Produits / Stocks : Teddy, 12/12/2026. Ce que fait Vitisoft, seulement ce que dit vitisoft.fr, page de la gestion des
+     stocks (dépôt du site, src/pages/fonctionnalites/gestion-stocks-vin.astro, lue le 12/12/2026) : « les habillages sont
+     gérés comme des opérations de stock : vous savez ce qui est prêt à vendre et ce qui reste à habiller » ; « Le même vin,
+     nu ou habillé, suivi distinctement » (le Clos 2025 TB et le Clos 2025 habillé : deux produits) ; « Mise en bouteille,
+     habillage, coffret, dépôt-vente, vente : Vitisoft suit chaque bouteille à chaque étape » ; « La vente décompte le
+     stock » (la caisse des portes ouvertes, mission 4, décompte donc ce qu'elle vend). Vitisoft n'a pas d'appli téléphone :
+     l'intervention se note sur l'ordinateur seulement. Le stock du domaine, les numéros, les titres et les dates des
+     interventions : fictifs (les produits sont ceux de la caisse, PORTES.produits). Un palox (la caisse-palette de 1,2 x 1 m,
+     bouteilles couchées, remorque.js) : 600 bouteilles ; les six du Clos 2025 : 3 600 ; le carton ouvert du chai (six
+     bouteilles, cinq une fois l'échantillon parti au labo) n'est pas allé à l'imprimerie : il reste TB. */
   interv: {
     vin: 'clos2025', palox: 6, parPalox: 600, carton: 6, max: 6000, // (max : le plus que la saisie propose, dix palox)
-    // le stock en bouteilles : [produit, nom, nues, habillées] avant l'habillage (le Clos 2025 : ses palox et le carton,
+    // le stock en bouteilles : [produit, nom, TB, habillées] avant l'habillage (le Clos 2025 : ses palox et le carton,
     // mission3.js : stock)
     stock: [['clos2025', 'Le Clos 2025, rouge', 0, 0], ['closRouge', 'Cuvée du Clos, rouge', 0, 1128], ['closBlanc', 'Cuvée du Clos, blanc', 480, 642],
       ['perrieres', 'Les Perrières 2024, blanc', 1200, 354], ['cremant', 'Crémant du Clos', 0, 516]],
+    // le même vin, TB ou habillé : deux produits dans Vitisoft (tb, hab : leurs noms dans la saisie)
+    courts: { clos2025: 'Le Clos 2025', closRouge: 'Cuvée du Clos rouge', closBlanc: 'Cuvée du Clos blanc', perrieres: 'Perrières 2024 blanc', cremant: 'Crémant du Clos' },
+    tb(id) { return `${this.courts[id]} TB`; },
+    hab(id) { return `${this.courts[id]} habillé`; },
     contenant: 'Bouteille 75 cl',
-    // les interventions déjà notées : numéro, date, type, produit, bouteilles ; le numéro de celle du jour
-    anciennes: [['INT-0041', '05/11/2026', 'Habillage', 'Cuvée du Clos, blanc', 1200], ['INT-0040', '20/10/2026', 'Habillage', 'Crémant du Clos', 900]],
-    numero: 'INT-0042',
-    types: [['habillage', 'Habillage']], avant: 'Nues (tirées-bouchées)', apres: 'Habillées',
+    // les interventions déjà notées : numéro, date, titre, le vin (de TB à habillé), bouteilles ; le numéro et le titre de
+    // celle du jour
+    anciennes: [['INT-0041', '05/11/2026', 'Habillage du Clos blanc', 'closBlanc', 1200], ['INT-0040', '20/10/2026', 'Habillage des Perrières', 'perrieres', 900]],
+    numero: 'INT-0042', titre: 'Habillage du Clos 2025',
     // les libellés des écrans de Vitisoft (pc.js)
     l: {
-      titre: 'Interventions', liste: 'Liste des interventions', nouvelle: 'Nouvelle intervention', enregistrer: 'Enregistrer', annuler: 'Annuler',
-      numero: 'N°', date: 'Date', type: 'Type', produit: 'Produit', bouteilles: 'Bouteilles', de: 'Avant', vers: 'Après', moins: '− 600', plus: '+ 600',
-      stock: 'Stock en bouteilles', contenant: 'Contenant', nues: 'Nues, à habiller', habillees: 'Habillées, prêtes à vendre',
-      nuesC: 'Nues', habilleesC: 'Habillées', // (au téléphone, la ligne en fiche : l'étiquette courte de chaque chiffre)
-      nuesDe: n => `${n} nues`,
+      chemin: 'Produits / Gestion des stocks / Interventions', titre: 'Interventions', liste: 'Liste des interventions', ajouter: 'Ajouter Intervention',
+      ou: 'Intervention', principal: 'Sur le stock principal', depots: 'Entre dépôts', depotsNote: 'Entre dépôts : cette saisie n\'est pas dans le jeu.',
+      preleve: 'Produit prélevé', final: 'Produit final ajouté', quantite: 'Quantité', date: 'Date', titreChamp: 'Titre', vide: 'Touchez pour saisir',
+      valider: 'Valider l\'intervention', annuler: 'Annuler', numero: 'N°', bouteilles: 'bouteilles', moins: '− 600', plus: '+ 600',
+      stock: 'Stock en bouteilles', produit: 'Produit', contenant: 'Contenant', nues: 'TB (tirées-bouchées)', habillees: 'Habillées, prêtes à vendre',
+      nuesC: 'TB', habilleesC: 'Habillées', // (au téléphone, la ligne en fiche : l'étiquette courte de chaque chiffre)
     },
     note: 'Les habillages sont des opérations de stock, et la vente décompte le stock : vous savez ce qui est prêt à vendre et ce qui reste à habiller.',
-    enregistree: n => `Intervention ${n} enregistrée : le Clos 2025 passe de nu à habillé.`,
+    enregistree: n => `Intervention ${n} validée : le Clos 2025 TB passe au Clos 2025 habillé.`,
     // le jeu qui parle, en haut de Vitisoft (comme la consigne du bulletin dans Viticode)
     consigne: {
-      menu: 'Les six palox habillés sont au chai : notez-le dans Produits / Stocks, Interventions.',
-      liste: 'Touchez « Nouvelle intervention ».',
-      saisie: q => `Le type : Habillage. Le produit : le Clos 2025. Les six palox de 600 bouteilles : ${q} bouteilles, de nues à habillées. Puis « Enregistrer ».`,
+      gamma: 'D\'abord Gamma 2 : accusez réception du DAE du retour, onglet « DAE reçus ». Puis l\'intervention, ici.',
+      menu: 'Les six palox habillés sont au chai : notez-le dans Produits / Gestion des stocks / Interventions.',
+      liste: 'Touchez « Ajouter Intervention ».',
+      saisie: q => `Sur le stock principal. Produit prélevé : le Clos 2025 TB, ${q} bouteilles ; produit final ajouté : le Clos 2025 habillé. Le titre, puis « Valider l'intervention ».`,
       fait: 'C\'est noté : le stock dit ce qui est prêt à vendre et ce qui reste à habiller. Levez-vous du portable.',
     },
     // ce qui ne correspond pas : refusé, et le jeu dit pourquoi (comme la fiche Viticode)
     refus: {
       pasPret: 'Les palox habillés ne sont pas encore au chai : l\'habillage se note une fois qu\'ils y sont rangés.',
+      gamma: 'D\'abord Gamma 2 : accusez réception du DAE du retour, puis notez l\'habillage.',
       fait: 'L\'habillage du Clos 2025 est déjà noté.',
-      type: 'Choisissez le type de l\'intervention : Habillage.',
-      vin: 'Choisissez le produit habillé : le Clos 2025.',
+      mode: 'Choisissez « Sur le stock principal » : l\'habillage du Clos 2025 se note sur le stock du domaine.',
+      depots: 'L\'habillage du Clos 2025 se note sur le stock principal : touchez « Sur le stock principal ».',
+      preleve: 'Choisissez le produit prélevé : le Clos 2025 TB.',
       autreVin: n => `${n} : pas habillé aujourd'hui. Les six palox de l'imprimerie, c'est le Clos 2025.`,
-      qte0: 'Le nombre de bouteilles : celles des six palox.',
-      trop: (n, nues) => `${n} : il n'y a que ${nues} bouteilles nues.`,
-      qte: (q, total) => `${q} bouteilles : l'imprimerie a habillé les six palox, 600 bouteilles chacun, ${total} en tout. Le carton ouvert du chai reste nu.`,
+      qte0: 'La quantité : les bouteilles des six palox.',
+      trop: (n, s) => `${n} : il n'y en a que ${s} bouteilles.`,
+      qte: (q, total) => `${q} bouteilles : l'imprimerie a habillé les six palox, 600 bouteilles chacun, ${total} en tout. Le carton ouvert du chai reste TB.`,
+      final: 'Choisissez le produit final ajouté : le Clos 2025 habillé.',
+      autreFinal: n => `${n} : ce n'est pas le même vin. Le Clos 2025 TB devient le Clos 2025 habillé.`,
+      titre: 'Donnez un titre à l\'intervention : touchez le champ « Titre ».',
     },
-    penseBete: { titre: 'Dans Vitisoft', ligne: 'Noter l\'habillage du Clos 2025' },
+    penseBete: { titre: 'Au retour de l\'imprimerie', apurer: 'Gamma 2 : accuser réception du DAE', ligne: 'Vitisoft : noter l\'habillage du Clos 2025' },
+  },
+  /* Le DAE des six palox, à l'aller et au retour, dans Gamma 2 (Teddy, 13/12/2026 : « vu que le vin part pour un site
+     différent, il faut faire un DAE je crois ? vérifie. et ensuite quand on revient pareil ? » ; il a tranché : le DAE
+     d'aller se fait dans Gamma 2, sur le portable du bureau du chai, pas dans Vitisoft). mission3.js : daeAller,
+     brouillonDae, verifierDae, emettreDae, retenir, apure, apurerDae ; pc.js : la fenêtre Gamma 2 (gamma...). Sources :
+     - la circulaire des douanes du 19 février 2018, NOR CPAD1804153C, « Contributions indirectes : modalités de mise en
+       œuvre de l'enlèvement à la propriété, de l'enlèvement en suite d'importation et du travail à façon à l'aide de la
+       téléprocédure EMCS-GAMMA », fiche 2 (douane.gouv.fr/sites/default/files/bod/src/dana/da/F_18-006.pdf, lue le
+       13/12/2026) : « Des opérateurs traitent des marchandises pour le compte d'entrepositaires agréés récoltants ou
+       négociants » ; « Le prestataire de service possède la qualité d'entrepositaire agréé » ; parmi les opérations, le
+       « conditionnement à façon : embouteillage, étiquetage, marquage, capsulage ». À l'aller, « l'opérateur expéditeur,
+       doit créer dans la téléprocédure GAMMA un document administratif électronique (DAE) à destination du prestataire de
+       service. Ce DAE reprend donc les marchandises avant le façonnage. » ; « L'opérateur sélectionne « Saisir DAE » dans
+       l'onglet « Créer DAE » » ; « L'opérateur coche « Circulation nationale » et indique en destinataire le numéro
+       d'accise du travailleur à façon » ; étape 2, « Informations sur l'expédition » : la mention « travail à façon »
+       dans les informations complémentaires relatives au transport (case 16f) ; étape 3, « Informations sur les
+       articles » : les articles avant façonnage ; « L'opérateur émet le DAE ». À réception, « l'entrepositaire agréé
+       « prestataire de service » apure le DAE dans GAMMA ». Au retour : « Une fois le travail à façon réalisé, le
+       travailleur à façon alerte l'opérateur donneur d'ordre. Le travailleur à façon, s'il dispose d'un crédit
+       d'expédition associé à son statut d'entrepositaire agréé peut alors créer un nouveau DAE afin d'organiser le retour
+       des marchandises vers son client. Cette solution doit être privilégiée. » ; « Le destinataire du mouvement (le
+       donneur d'ordre ou un opérateur tiers) apure ce même DAE à réception des marchandises dans son entrepôt. Il inscrit
+       alors ces marchandises en entrée dans sa comptabilité matière. »
+     - aujourd'hui, Gamma 2 (la circulaire date de GAMMA) : la page des douanes « Échanger des produits soumis à accise en
+       régime de suspension des droits » (douane.gouv.fr/demarche/echanger-des-produits-soumis-accise-en-regime-de-
+       suspension-des-droits, lue le 13/12/2026) : « L'établissement des DAE s'effectue exclusivement en ligne dans le
+       service GAMMA2 » ; « Si vous recevez des produits soumis à accise de la part d'un autre professionnel, vous n'avez
+       pas de DAE à préparer » ; il faut « accuser réception de la livraison dans un délai de cinq jours ouvrables ». Gamma 2
+       est en service depuis le 25 juin 2025 (le blog Gamma 2 du dépôt vitisoft.fr, en tête du bloc VRAC).
+     Le jeu : un écran original et sobre, « Gamma 2 » écrit en clair (ni logo de l'État, ni Marianne, ni charte imitée) ;
+     le titre de la première étape (« Circulation et destinataire ») et l'onglet « DAE reçus » sont du jeu (la circulaire
+     ne les nomme pas) ; le destinataire choisi par son nom, sans numéro d'accise, et le DAE sans numéro (aucune source n'en
+     donne le format, comme à la mission 5). L'imprimerie Saint-Vincent, entrepositaire agréé, son crédit d'expédition et
+     son DAE du retour : fiction du jeu. Le volume : 3 600 bouteilles de 75 cl, 27 hL. On dit « les douanes ». Jamais
+     d'échappatoire : sans le DAE, les palox ne quittent pas le domaine. */
+  dae: {
+    nom: 'Gamma 2', sous: 'Produits soumis à accise, en suspension de droits', operateur: 'Domaine du Clos Libre, entrepositaire agréé',
+    onglets: [['creer', 'Créer DAE'], ['recus', 'DAE reçus']],
+    accueil: 'Le document administratif électronique qui accompagne les produits en suspension de droits : sa saisie, étape par étape.',
+    saisir: 'Saisir DAE',
+    etapes: ['Circulation et destinataire', 'Informations sur l\'expédition', 'Informations sur les articles'],
+    nationale: 'Circulation nationale',
+    destinataire: 'Destinataire',
+    // les entrepositaires agréés proposés : [id, nom, où] (pas de numéro d'accise)
+    destinataires: [['imprimerie', 'Imprimerie Saint-Vincent', 'Zone d\'activités, à la sortie du bourg'], ['coop', 'Cave coopérative des Coteaux de la Garenne', 'Au nord des Varennes']],
+    noteDest: 'Dans Gamma 2, le destinataire se désigne par son numéro d\'accise ; le jeu le choisit par son nom.',
+    infos: 'Informations complémentaires relatives au transport', vide: 'Touchez pour saisir',
+    mention: 'Travail à façon : habillage (étiquetage, capsulage)',
+    // les articles proposés : les vins TB du chai (interv.stock) ; et le Clos 2025 habillé, pour se tromper
+    articles: ['clos2025', 'closBlanc', 'perrieres'],
+    article: 'Article', quantite: 'Quantité', enStock: n => `${n} en stock`, volume: v => `${v} hL`,
+    precedent: 'Précédent', suivant: 'Suivant', annuler: 'Annuler', emettre: 'Émettre le DAE', attente: 'Gamma 2 enregistre...',
+    // le DAE émis (aller) et celui de l'imprimerie (retour) : le récapitulatif
+    aller: 'DAE émis', retour: 'DAE de l\'Imprimerie Saint-Vincent',
+    lignes: { expediteur: 'Expéditeur', destinataire: 'Destinataire', circulation: 'Circulation', infos: 'Informations complémentaires', articles: 'Articles', etat: 'État' },
+    domaine: 'Domaine du Clos Libre', circulation: 'Nationale, en suspension de droits',
+    mentionRetour: 'Travail à façon : retour des bouteilles habillées',
+    articlesDe: (nom, n, v) => `${nom} : ${n} bouteilles de 75 cl, ${v} hL`,
+    etats: { emis: 'Émis', apureImp: 'Apuré par l\'imprimerie', recu: 'À recevoir', apure: 'Réception accusée ✓' },
+    accuser: 'Accuser réception',
+    aucun: 'Aucun DAE reçu pour l\'instant.', aucunEmis: 'Aucun DAE émis.',
+    noteRecu: 'Le destinataire accuse réception de la livraison dans les cinq jours ouvrables : les marchandises entrent alors dans sa comptabilité matière.',
+    emisToast: 'DAE émis : les palox peuvent partir pour l\'imprimerie.', apureToast: 'Réception accusée : le DAE du retour est apuré.',
+    // le jeu qui parle, en haut de Gamma 2
+    consigne: {
+      saisir: 'Le DAE des six palox pour l\'imprimerie : touchez « Saisir DAE ».',
+      ongletCreer: 'Le DAE des six palox pour l\'imprimerie : onglet « Créer DAE ».',
+      etape1: 'Cochez « Circulation nationale », puis le destinataire : l\'imprimerie Saint-Vincent, qui habille les bouteilles à façon.',
+      etape2: 'Dans les informations complémentaires relatives au transport, la mention « travail à façon ».',
+      etape3: q => `Les articles avant façonnage : le Clos 2025 TB, six palox de 600, ${q} bouteilles. Puis « Émettre le DAE ».`,
+      emis: 'Le DAE est émis : les palox peuvent partir. Levez-vous du portable : la remorque, en tracteur, puis l\'imprimerie.',
+      ongletRecus: 'Le DAE du retour, émis par l\'imprimerie : onglet « DAE reçus ».',
+      apurer: 'Les palox habillés sont au chai : touchez « Accuser réception ».',
+      apure: 'Réception accusée. Reste l\'habillage à noter dans Vitisoft.',
+      vitisoft: 'Le DAE des palox pour l\'imprimerie se fait dans Gamma 2, le service des douanes : son icône, sur le bureau de l\'ordinateur.',
+    },
+    // ce qui ne correspond pas : refusé, et le jeu dit pourquoi
+    refus: {
+      fait: 'Le DAE des six palox est déjà émis.',
+      parti: 'Les palox sont partis : leur DAE est derrière vous.',
+      nationale: 'Cochez « Circulation nationale » : l\'imprimerie est en France, à la sortie du bourg.',
+      destinataire: 'Choisissez le destinataire : l\'imprimerie Saint-Vincent, le travailleur à façon.',
+      coop: 'La coopérative ? Les palox vont à l\'imprimerie Saint-Vincent, qui les habille.',
+      mention: 'Il manque la mention « travail à façon », dans les informations complémentaires relatives au transport.',
+      article: 'Choisissez l\'article : le Clos 2025 TB.',
+      habille: 'Les articles avant façonnage : les bouteilles partent TB, nues. C\'est l\'imprimerie qui les habille.',
+      autre: n => `${n} : il reste au chai. Les six palox, c'est le Clos 2025.`,
+      qte0: 'La quantité : les bouteilles des six palox.',
+      qte: (q, total) => `${q} bouteilles : six palox de 600, ${total} en tout.`,
+      aucun: 'L\'imprimerie n\'a pas encore émis le DAE du retour.',
+      pasArrive: 'Les palox habillés ne sont pas encore rangés au chai : on accuse réception à l\'arrivée.',
+      apure: 'La réception est déjà accusée.',
+    },
+    penseBete: { titre: 'Dans Gamma 2', destinataire: 'Circulation nationale, vers l\'imprimerie', mention: 'La mention « travail à façon »', articles: 'Le Clos 2025 TB, 3 600 bouteilles : émettre' },
   },
   // la fiche côté consommateur, dans sa langue (la langue du téléphone par défaut)
   langues: {
@@ -966,6 +1101,8 @@ export const HABILLAGE = {
     decharge: ['Palox rentrés', 'La ligne d\'habillage tourne'],
     sms: ['Message', 'Imprimerie Saint-Vincent : c\'est habillé'],
     auChai: ['Au chai', 'Les six palox habillés du Clos 2025'],
+    dae: ['DAE émis', 'Les six palox, pour l\'imprimerie'],
+    apure: ['DAE apuré', 'Les palox habillés sont rentrés'],
     fin: ['Habillé', 'Le Clos 2025, avec son QR code'],
   },
   finCarte: {
@@ -1452,7 +1589,7 @@ export const MISSIONS = {
   liste: [
     { id: 'tournee', n: 'Mission 1', titre: 'La tournée de Noël', texte: 'Les commandes au téléphone, les livraisons au bourg, le chèque, la dégustation, puis Vitisoft au bureau du chai.' },
     { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans le Registre phyto.' },
-    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, les bouteilles habillées à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
+    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, le DAE dans Gamma 2, les bouteilles habillées à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
     { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },
   ],

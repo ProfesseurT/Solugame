@@ -24,8 +24,10 @@
 //   ramène au bureau), la feuille de dégustation du bar au-dessus du portable.
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
-// La mission 3, l'habillage (Teddy, 12/12/2026) : l'intervention d'habillage, Produits / Stocks > Interventions, et le
-// stock, Produits (plus bas : interv..., habill... ; mission3.js tient l'état).
+// La mission 3, l'habillage (Teddy, 12/12/2026 et 13/12/2026) : le DAE des palox dans Gamma 2, une fenêtre du navigateur
+// (plus bas : gamma... ; à l'aller, le saisir et l'émettre ; au retour, accuser réception de celui de l'imprimerie) ;
+// l'intervention d'habillage, Produits / Gestion des stocks / Interventions, et le stock, Produits (interv..., habill... ;
+// mission3.js tient l'état).
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
 import { VRAC as VX } from './textes.js'; // (la mission 5 : la commande de la coopérative, sa facture, son DAE, la DRM de décembre)
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
@@ -37,13 +39,15 @@ import { Brevo } from './brevo.js';
 
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
-const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Registre phyto', brevo: 'Brevo', caisse: O.caisse.degust.icone };
+const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Registre phyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
 const ICONES = { vitisoft: '<svg viewBox="0 0 24 24"><path d="M8.6 5.6a7.6 7.6 0 1 0 6.8 0" fill="none" stroke="#fff" stroke-width="3.4"/></svg>', bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
   // la caisse de Vitisoft (le lendemain des portes ouvertes) : le O du logo sur un tiroir-caisse
   caisse: '<svg viewBox="0 0 24 24"><path d="M3 15h18v6H3z" fill="#fff"/><path d="M9.6 4.2a4.4 4.4 0 1 0 4.8 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 18h4" stroke="#5e2b44" stroke-width="1.6"/></svg>',
-  brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>' };
+  brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>',
+  // Gamma 2 (mission 3 : le DAE des palox) : une feuille et une flèche qui part (rien de l'État n'est imité)
+  gamma: '<svg viewBox="0 0 24 24"><path d="M4 2.5h9.5l4 4V12H4z" fill="#fff"/><path d="M6.6 6.5h5M6.6 9.2h8" stroke="#2f5b66" stroke-width="1.4"/><path d="M3 16.5h13v-3l5 4.8-5 4.8v-3H3z" fill="#fff"/></svg>' };
 // mission 4 : les étapes de la préparation (les invitations, sur l'ordinateur du bureau du chai)
 const PREPA = ['message', 'ciblage', 'campagne', 'courrier', 'relances'];
 // les modes de paiement de la fenêtre Règlement, dans l'ordre des captures
@@ -73,6 +77,8 @@ export class PC {
     // portable sur le parvis), la caisse, la fenêtre Brevo, les statistiques déjà vues ; surLever : ce que la mission
     // veut savoir quand on se lève (le portable sur le parvis : mission4.js)
     this.ecran = 'bureau'; this.caisse = new Caisse(this, MODES); this.brevo = new Brevo(this); this.statsVues = false; this.merciVu = false; this.surLever = null;
+    // mission 3 : la fenêtre Gamma 2, son onglet ('creer', 'recus') et l'attente du DAE qu'on émet
+    this.gmOnglet = 'creer'; this.gmAttente = 0;
     // au-dessus du portable, ce qui est au jeu à la caisse (caisse.js : panneau) ; l'écran du portable prend la hauteur qui
     // reste dessous (--pj : sa hauteur ; hauteurJeu, relevée à chaque dessin de la caisse et quand la fenêtre change de taille)
     this.elJeu = $('pc-jeu'); this.hJeu = -1;
@@ -91,6 +97,7 @@ export class PC {
       if (nom.startsWith('bv-')) { this.brevo.action(a); this.afficher(); return; }
       if (nom.startsWith('po-')) { this.actionPortes(a); this.afficher(); return; }
       if (nom.startsWith('iv-')) { this.actionInterv(a); this.afficher(); return; } // (mission 3 : l'intervention d'habillage)
+      if (nom.startsWith('gm-')) { this.actionGamma(a); this.afficher(); return; } // (mission 3 : le DAE des palox, Gamma 2)
       if (nom.startsWith('vx-')) { this.actionVrac(nom); this.afficher(); return; } // (la mission 5)
       if (nom === 'lancer' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; }
       if (nom === 'lancer') { this.lancer(arg); this.afficher(); return; }
@@ -141,6 +148,7 @@ export class PC {
     else if (app === 'caisse') this.ouvrirCaisse();
     // (le lendemain, la facture de dégustation : l'icône de la caisse, mise en évidence quand c'est elle qu'on attend)
     else if (app) { const f = this.aFaire(); this.ecran = 'bureau'; this.conseil = f && f.app === 'caisse' ? 'caisse' : app; this.fenetre = null; }
+    if (!this.gmIcone && this.ouvertes.includes('gamma')) { this.ouvertes = this.ouvertes.filter(x => x !== 'gamma'); if (this.fenetre === 'gamma') this.fenetre = null; } // (la mission 3 finie)
     this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
@@ -169,6 +177,7 @@ export class PC {
     // de bord ; Brevo, sur l'écran qu'elle attend
     if (app === 'vitisoft' && (!this.ouvertes.includes(app) || this.conseil === app)) { this.voir(this.vueVoulue()); this.reglement = false; }
     if (app === 'brevo' && (!this.ouvertes.includes(app) || this.conseil === app)) this.brevo.montrer();
+    if (app === 'gamma' && (!this.ouvertes.includes(app) || this.conseil === app)) this.gammaMontrer();
     if (!this.ouvertes.includes(app)) this.ouvertes.push(app);
     this.fenetre = app; if (this.conseil === app) this.conseil = null;
     // (le Registre phyto ouvert ici : la notification du téléphone est vue)
@@ -214,7 +223,7 @@ export class PC {
   }
   // la vue où s'ouvre Vitisoft : celle qu'attend la mission 4, ou le tableau de bord
   vueVoulue() {
-    if (this.aFaireHabill()) return 'interventions'; // (mission 3 : l'habillage à noter)
+    if (this.aFaireHabill()?.app === 'vitisoft') return 'interventions'; // (mission 3 : l'habillage à noter)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return 'accueil';
     if (f.quoi.startsWith('vrac:')) return f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; // (la mission 5)
@@ -273,6 +282,11 @@ export class PC {
       this.tDrm -= dt;
       if (this.tDrm <= 0) { m.drmCalculee(); this.afficher(); }
     }
+    // (mission 3 : Gamma 2 enregistre le DAE des palox)
+    if (this.gmAttente > 0) {
+      this.gmAttente -= dt;
+      if (this.gmAttente <= 0) { this.gmAttente = 0; const r = this.habill.emettreDae(); if (r) { son.jouer('erreur'); this.toast(r); } else this.toast(HX.dae.emisToast); this.afficher(); }
+    }
     // l'objectif du jeu, au-dessus de l'écran ; l'heure, dans la barre des tâches et sur le tableau de bord
     const o = $('objectif').textContent;
     if (o !== this.obj) { this.obj = o; this.elObj.textContent = o; }
@@ -308,8 +322,11 @@ export class PC {
       if (P4.caisse.ouverte || P4.caisse.tickets.length) return note(N.caisse, [[N.clients(Math.min(P4.caisse.i, PORTES.clients.length), PORTES.clients.length), P4.caisse.i >= PORTES.clients.length]]);
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
-    if (H && H.rentree && ['jour', 'fin'].includes(H.etape)) { const N = HX.interv.penseBete; return note(N.titre, [[N.ligne, H.interv]]); } // (l'intervention d'habillage)
+    // (l'habillage : au retour, le DAE de l'imprimerie à apurer dans Gamma 2, puis l'intervention dans Vitisoft)
+    if (H && H.rentree && ['jour', 'fin'].includes(H.etape)) { const N = HX.interv.penseBete; return note(N.titre, [[N.apurer, H.apure], [N.ligne, H.interv]]); }
     if (H && H.actif && H.bulletin && !H.envoye) return note('Dans Viticode', [['Créer la fiche du Clos 2025', H.publiee], ['La tester', H.testee], ['Télécharger le QR code', H.telecharge], ['L\'envoyer à l\'imprimerie', H.envoye]]);
+    // (avant de partir à l'imprimerie : le DAE des palox, étape par étape)
+    if (H && H.daeAFaire) { const N = HX.dae.penseBete, B = H.brouillonDae, e = B ? B.etape : 0; return note(N.titre, [[N.destinataire, e > 1], [N.mention, e > 2], [N.articles, H.daeAller]]); }
     if (R && R.actif && R.parcelles.some(p => p.traitee && !p.notee)) return note('Registre phyto', R.jour.map(p => ['Noter ' + p.nom, p.notee]));
     const r = m.retardataire.statut, livrees = m.clients.filter(c => ['livree', 'facturee', 'transmise'].includes(c.statut));
     const t = [];
@@ -511,7 +528,7 @@ export class PC {
   }
   // l'entrée du menu à toucher (mise en évidence) quand la mission attend une autre vue de Vitisoft
   menuVoulu() {
-    if (this.aFaireHabill()) return this.menuHabill(); // (mission 3 : Interventions)
+    if (this.aFaireHabill()?.app === 'vitisoft') return this.menuHabill(); // (mission 3 : Interventions)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return null;
     if (f.quoi.startsWith('vrac:')) { const w = f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; return this.vue === w ? null : w; } // (la mission 5)
@@ -607,15 +624,25 @@ export class PC {
   }
 
   /* ------------------------------------------------------------ mission 3 : l'intervention d'habillage */
-  // (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage » ; textes.js
-  // HABILLAGE.interv, ses sources ; mission3.js : intervAFaire, brouillon, verifierInterv, noterIntervention, stock) : les six
-  // palox rangés au chai, Produits / Stocks > Interventions, « Nouvelle intervention » : le type, le produit, le nombre de
-  // bouteilles, de nues à habillées ; ce qui ne correspond pas est refusé, avec la raison ; enregistrée, Vitisoft passe à
-  // Produits : le stock, le Clos 2025 habillé, prêt à vendre, et ce qui reste nu. Ces deux vues sont là dans toutes les
-  // missions (le stock suit l'habillage et les ventes de la caisse) ; la saisie, seulement pendant la mission 3.
+  // (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage » ; 13/12/2026 :
+  // « on passe des TB aux bouteilles habillées via une intervention. regarde sur le SAV » ; textes.js HABILLAGE.interv,
+  // ses sources ; mission3.js : intervAFaire, brouillon, verifierInterv, noterIntervention, stock) : les six palox rangés au
+  // chai et le DAE du retour apuré, Produits / Gestion des stocks / Interventions, « Ajouter Intervention » : sur le stock
+  // principal, le produit prélevé (le Clos 2025 TB) et la quantité, le produit final ajouté (le Clos 2025 habillé), la
+  // date et le titre ; ce qui ne correspond pas est refusé, avec la raison ; validée, Vitisoft passe à Produits : le stock,
+  // le Clos 2025 habillé, prêt à vendre, et ce qui reste TB. Ces deux vues sont là dans toutes les missions (le stock suit
+  // l'habillage et les ventes de la caisse) ; la saisie, seulement pendant la mission 3.
   get habill() { return this.jeu.habillage; }
-  // ce que la mission 3 attend sur l'ordinateur (Vitisoft mis en évidence), ou null
-  aFaireHabill() { const H = this.habill; return H && H.intervAFaire ? { app: 'vitisoft', quoi: 'interv' } : null; }
+  // ce que la mission 3 attend sur l'ordinateur (l'appli mise en évidence), ou null
+  // (Gamma 2 d'abord : le DAE des palox avant de partir, une fois la fiche Viticode envoyée si le bulletin est là ; au
+  // retour, accuser réception de celui de l'imprimerie ; puis Vitisoft)
+  aFaireHabill() {
+    const H = this.habill;
+    if (!H) return null;
+    if (H.daeAFaire && !(H.bulletin && !H.envoye)) return { app: 'gamma', quoi: 'dae' };
+    if (H.apurerAFaire) return { app: 'gamma', quoi: 'apurer' };
+    return H.intervAFaire ? { app: 'vitisoft', quoi: 'interv' } : null;
+  }
   // l'entrée du menu à toucher : Interventions
   menuHabill() { return this.vue === 'interventions' ? null : 'interventions'; }
   // la consigne du jeu en haut de Vitisoft, ou ''
@@ -623,6 +650,8 @@ export class PC {
     const H = this.habill, X = HX.interv, K = X.consigne;
     let t = '';
     if (H.intervAFaire) t = this.vue !== 'interventions' ? K.menu : H.brouillon ? K.saisie((X.palox * X.parPalox).toLocaleString('fr-FR')) : K.liste;
+    else if (H.apurerAFaire) t = K.gamma;
+    else if (H.daeAFaire) t = HX.dae.consigne.vitisoft; // (le DAE se fait dans Gamma 2, pas dans Vitisoft)
     else if (H.etape === 'fin' && H.interv) t = K.fait;
     return t ? `<p class="consigne vs-consigne">${esc(t)}</p>` : '';
   }
@@ -632,7 +661,8 @@ export class PC {
     const H = this.habill, [nom, x] = a, X = HX.interv;
     const refus = t => { son.jouer('erreur'); this.toast(t); };
     if (nom === 'iv-nouvelle') { const r = H.nouvelleIntervention(); if (r) refus(r); }
-    else if (nom === 'iv-type' || nom === 'iv-vin') H.reglerInterv(nom.slice(3), x);
+    else if (nom === 'iv-mode' || nom === 'iv-preleve' || nom === 'iv-final') H.reglerInterv(nom.slice(3), x);
+    else if (nom === 'iv-titre') H.reglerInterv('titre');
     else if (nom === 'iv-qte') H.reglerInterv('qte', Number(x));
     else if (nom === 'iv-annuler') H.annulerIntervention();
     else if (nom === 'iv-enregistrer') {
@@ -640,7 +670,7 @@ export class PC {
       if (r) refus(r); else { this.voir('produits'); this.toast(X.enregistree(X.numero)); }
     }
   }
-  // Produits : le stock en bouteilles, nues (à habiller) et habillées (prêtes à vendre)
+  // Produits : le stock en bouteilles, TB (à habiller) et habillées (prêtes à vendre)
   habillStock() {
     const H = this.habill, X = HX.interv, L = X.l, nb = n => n.toLocaleString('fr-FR'), fait = H.intervFaite;
     const lignes = H.stock().map(([id, nom, nues, hab]) => `<tr><td data-l="${esc(L.produit)}"><b>${esc(nom)}</b></td><td data-l="${esc(L.contenant)}">${esc(X.contenant)}</td>
@@ -649,29 +679,133 @@ export class PC {
       <thead><tr><th>${esc(L.produit)}</th><th>${esc(L.contenant)}</th><th class="n">${esc(L.nues)}</th><th class="n">${esc(L.habillees)}</th></tr></thead><tbody>${lignes}</tbody></table>
       <p class="vs-note">${esc(X.note)}</p>`;
   }
-  // Interventions : la saisie (pendant la mission 3), et la liste
+  // Interventions (le chemin du SAV : Produits / Gestion des stocks / Interventions) : la saisie (pendant la mission 3),
+  // et la liste
   interventions() {
     const H = this.habill, X = HX.interv, L = X.l, B = H.brouillon, nb = n => n.toLocaleString('fr-FR');
-    const lignes = H.interventions().map(([n, d, t, p, q]) => `<tr><td data-l="${esc(L.numero)}"><b>${n}</b></td><td data-l="${esc(L.date)}">${d}</td><td data-l="${esc(L.type)}">${esc(t)}</td>
-      <td data-l="${esc(L.produit)}">${esc(p)}</td><td data-l="${esc(L.bouteilles)}" class="n">${nb(q)}</td><td data-l="${esc(L.de)}">${esc(X.avant)}</td><td data-l="${esc(L.vers)}">${esc(X.apres)}</td></tr>`).join('');
+    const lignes = H.interventions().map(([n, d, t, p, f, q]) => `<tr><td data-l="${esc(L.numero)}"><b>${n}</b></td><td data-l="${esc(L.date)}">${d}</td><td data-l="${esc(L.titreChamp)}">${esc(t)}</td>
+      <td data-l="${esc(L.preleve)}">${esc(p)}</td><td data-l="${esc(L.final)}">${esc(f)}</td><td data-l="${esc(L.quantite)}" class="n">${nb(q)}</td></tr>`).join('');
     const liste = `<table class="vs-grille"><caption>${esc(L.liste)}</caption>
-      <thead><tr><th>${esc(L.numero)}</th><th>${esc(L.date)}</th><th>${esc(L.type)}</th><th>${esc(L.produit)}</th><th class="n">${esc(L.bouteilles)}</th><th>${esc(L.de)}</th><th>${esc(L.vers)}</th></tr></thead><tbody>${lignes}</tbody></table>`;
-    const nouvelle = H.etape === 'jour' && !H.interv && !B ? `<p class="po-bas"><button class="vs-bt vert gros${H.intervAFaire ? ' guide' : ''}" data-a="iv-nouvelle">${esc(L.nouvelle)}</button></p>` : '';
-    return `<h2>${esc(L.titre)}</h2>${B ? this.intervSaisie() : nouvelle}${liste}`;
+      <thead><tr><th>${esc(L.numero)}</th><th>${esc(L.date)}</th><th>${esc(L.titreChamp)}</th><th>${esc(L.preleve)}</th><th>${esc(L.final)}</th><th class="n">${esc(L.quantite)}</th></tr></thead><tbody>${lignes}</tbody></table>`;
+    const ajouter = H.etape === 'jour' && !H.interv && !B ? `<p class="po-bas"><button class="vs-bt vert gros${H.intervAFaire ? ' guide' : ''}" data-a="iv-nouvelle">${esc(L.ajouter)}</button></p>` : '';
+    return `<p class="vs-chemin">${esc(L.chemin)}</p><h2>${esc(L.titre)}</h2>${B ? this.intervSaisie() : ajouter}${liste}`;
   }
-  // « Nouvelle intervention » : le type, le produit (ceux qui ont des bouteilles nues), le nombre de bouteilles, de nues à
-  // habillées ; ce qu'il faut toucher ensuite mis en évidence
+  // « Ajouter Intervention » : sur le stock principal (ou entre dépôts), le produit prélevé (ceux qui ont des TB) et la
+  // quantité, le produit final ajouté (les mêmes vins, habillés), la date, le titre ; ce qu'il faut toucher ensuite mis en
+  // évidence
   intervSaisie() {
     const H = this.habill, X = HX.interv, L = X.l, B = H.brouillon, g = H.guideInterv, nb = n => n.toLocaleString('fr-FR');
     const opt = (a, t, on, gd) => `<button class="${on ? 'on' : ''}${gd ? ' guide' : ''}" data-a="${a}">${esc(t)}</button>`;
     const rangee = (t, c, fixe) => `<div class="po-filtre${fixe ? ' fixe' : ''}"><span>${esc(t)}</span><div class="po-opts">${c}</div></div>`;
-    const types = X.types.map(([id, t]) => opt('iv-type:' + id, t, B.type === id, g === 'type')).join('');
-    const vins = H.stock().filter(s => s[2] > 0).map(([id, nom, nues]) => opt('iv-vin:' + id, `${nom} (${L.nuesDe(nb(nues))})`, B.vin === id, g === 'vin' && id === X.vin)).join('');
-    const qte = opt('iv-qte:-1', L.moins, false, g === 'moins') + `<span class="po-compte"><b>${nb(B.qte)}</b> ${esc(L.bouteilles.toLowerCase())}</span>` + opt('iv-qte:1', L.plus, false, g === 'plus');
-    const fixe = t => `<button class="on" disabled>${esc(t)}</button>`;
-    return `<section class="po-boite"><header>${esc(L.nouvelle)}</header><div class="po-filtres">
-      ${rangee(L.type, types)}${rangee(L.produit, vins)}${rangee(L.bouteilles, qte)}${B.type ? rangee(L.de, fixe(X.avant), true) + rangee(L.vers, fixe(X.apres), true) : ''}</div>
-      <footer><button class="vs-bt" data-a="iv-annuler">${esc(L.annuler)}</button><button class="vs-bt vert${g === 'enregistrer' ? ' guide' : ''}" data-a="iv-enregistrer">${esc(L.enregistrer)}</button></footer></section>`;
+    const S = H.stock(), modes = opt('iv-mode:principal', L.principal, B.mode === 'principal', g === 'principal') + opt('iv-mode:depots', L.depots, B.mode === 'depots', false);
+    const preleves = S.filter(s => s[2] > 0).map(([id, , nues]) => opt('iv-preleve:' + id, `${X.tb(id)} (${nb(nues)})`, B.preleve === id, g === 'preleve' && id === X.vin)).join('');
+    const finals = S.filter(s => s[2] > 0).map(([id]) => opt('iv-final:' + id, X.hab(id), B.final === id, g === 'final' && id === X.vin)).join('');
+    const qte = opt('iv-qte:-1', L.moins, false, g === 'moins') + `<span class="po-compte"><b>${nb(B.qte)}</b> ${esc(L.bouteilles)}</span>` + opt('iv-qte:1', L.plus, false, g === 'plus');
+    const date = `<button class="on" disabled>${dateJeu(this.jour, 'chiffres')}</button>`;
+    const titre = B.titre ? `<button class="on" disabled>${esc(X.titre)}</button>` : opt('iv-titre', L.vide, false, g === 'titre');
+    return `<section class="po-boite"><header>${esc(L.ajouter)}</header><div class="po-filtres">
+      ${rangee(L.ou, modes)}${B.mode === 'depots' ? `<p class="vs-note">${esc(L.depotsNote)}</p>` : ''}${rangee(L.preleve, preleves)}${rangee(L.quantite, qte)}${rangee(L.final, finals)}${rangee(L.date, date, true)}${rangee(L.titreChamp, titre)}</div>
+      <footer><button class="vs-bt" data-a="iv-annuler">${esc(L.annuler)}</button><button class="vs-bt vert${g === 'valider' ? ' guide' : ''}" data-a="iv-enregistrer">${esc(L.valider)}</button></footer></section>`;
+  }
+
+  /* ------------------------------------------------------------ mission 3 : Gamma 2, le DAE des palox */
+  // (Teddy, 13/12/2026 : « vu que le vin part pour un site différent, il faut faire un DAE » ; il a tranché : dans Gamma 2,
+  // sur le portable du bureau du chai ; textes.js HABILLAGE.dae, ses sources ; mission3.js : saisirDae, reglerDae,
+  // suivantDae, verifierDae, emettreDae, apurerDae) : une fenêtre du navigateur, écrite à notre façon (« Gamma 2 » en
+  // clair, ni logo ni charte imités). Deux onglets : « Créer DAE » (Saisir DAE, en trois étapes : Circulation nationale et
+  // le destinataire, choisi par son nom ; les informations sur l'expédition, la mention « travail à façon » ; les articles
+  // avant façonnage ; Émettre) et « DAE reçus » (celui de l'imprimerie au retour : « Accuser réception »). Ni numéro
+  // d'accise ni numéro de DAE (aucune source n'en donne le format).
+  // l'onglet que la mission attend, ou null
+  get gmVoulu() { const f = this.aFaireHabill(); return f && f.app === 'gamma' ? (f.quoi === 'dae' ? 'creer' : 'recus') : null; }
+  gammaMontrer() { const v = this.gmVoulu; if (v) this.gmOnglet = v; }
+  // l'icône de Gamma 2 sur le bureau : pendant la mission 3 (sa fenêtre est refermée quand on se rassoit après : ouvrir)
+  get gmIcone() { const H = this.habill; return !!H && ['jour', 'fin'].includes(H.etape); }
+  actionGamma(a) {
+    const H = this.habill, [nom, x] = a, D = HX.dae;
+    const refus = t => { son.jouer('erreur'); this.toast(t); };
+    if (nom === 'gm-onglet') this.gmOnglet = x;
+    else if (nom === 'gm-saisir') { const r = H.saisirDae(); if (r) refus(r); }
+    else if (nom === 'gm-nationale' || nom === 'gm-mention') H.reglerDae(nom.slice(3));
+    else if (nom === 'gm-dest' || nom === 'gm-article') H.reglerDae(nom.slice(3), x);
+    else if (nom === 'gm-qte') H.reglerDae('qte', Number(x));
+    else if (nom === 'gm-suivant') { const r = H.suivantDae(); if (r) refus(r); }
+    else if (nom === 'gm-precedent') H.precedentDae();
+    else if (nom === 'gm-annuler') H.annulerDae();
+    else if (nom === 'gm-emettre' && !this.gmAttente) { const r = H.verifierDae(3); if (r) refus(r); else { this.gmAttente = 1.2; son.jouer('envoi'); } }
+    else if (nom === 'gm-accuser') { const r = H.apurerDae(); if (r) refus(r); else this.toast(D.apureToast); }
+  }
+  // la consigne du jeu en haut de Gamma 2, ou ''
+  gammaConsigne() {
+    const H = this.habill, K = HX.dae.consigne, B = H.brouillonDae, f = this.aFaireHabill(), X = HX.interv;
+    let t = '';
+    if (f && f.app === 'gamma' && this.gmOnglet !== this.gmVoulu) t = f.quoi === 'dae' ? K.ongletCreer : K.ongletRecus;
+    else if (f && f.quoi === 'dae') t = this.gmAttente ? '' : !B ? K.saisir : B.etape === 1 ? K.etape1 : B.etape === 2 ? K.etape2 : K.etape3((X.palox * X.parPalox).toLocaleString('fr-FR'));
+    else if (f && f.quoi === 'apurer') t = K.apurer;
+    else if (H.etape === 'jour' && H.daeAller && !H.livre && !H.sms && this.gmOnglet === 'creer') t = K.emis;
+    else if (H.etape === 'jour' && H.apure && !H.interv) t = K.apure;
+    return t ? `<p class="consigne gm-consigne">${esc(t)}</p>` : '';
+  }
+  // un DAE en récapitulatif : ses lignes, son état
+  gmFiche(titre, l, etat, ok, pied = '') {
+    return `<article class="gm-fiche"><header><h3>${esc(titre)}</h3><span class="gm-etat${ok ? ' ok' : ''}">${esc(etat)}</span></header>
+      <dl>${l.map(([t, v]) => `<dt>${esc(t)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${pied}</article>`;
+  }
+  gammaHtml() {
+    const H = this.habill, D = HX.dae, voulu = this.gmVoulu;
+    const ong = D.onglets.map(([id, t]) => `<button class="gm-ong${this.gmOnglet === id ? ' on' : ''}${voulu === id && this.gmOnglet !== id ? ' guide' : ''}" data-a="gm-onglet:${id}">${esc(t)}</button>`).join('');
+    const corps = this.gmOnglet === 'recus' ? this.gammaRecus() : this.gammaCreer();
+    return `<div class="gm"><header class="gm-tete"><b class="gm-nom">${esc(D.nom)}</b><span class="gm-sous">${esc(D.sous)}</span><span class="gm-op">${esc(D.operateur)}</span></header>
+      <nav class="gm-onglets">${ong}</nav><main class="gm-main">${this.gammaConsigne()}${corps}</main></div>`;
+  }
+  // le volume en hL d'un nombre de bouteilles de 75 cl
+  gmVolume(n) { return (n * 0.75 / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  // « Créer DAE » : le DAE émis (son récapitulatif), l'attente, la saisie, ou l'accueil et « Saisir DAE »
+  gammaCreer() {
+    const H = this.habill, D = HX.dae, X = HX.interv, L = D.lignes, q = X.palox * X.parPalox, nb = n => n.toLocaleString('fr-FR');
+    if (this.gmAttente) return `<div class="gm-attente"><span class="roue petite"></span>${esc(D.attente)}</div>`;
+    if (H.daeFait && H.etape !== 'avant') {
+      const imp = D.destinataires[0];
+      return this.gmFiche(D.aller, [[L.expediteur, D.domaine], [L.destinataire, `${imp[1]}, ${imp[2]}`], [L.circulation, D.circulation], [L.infos, D.mention], [L.articles, D.articlesDe(X.tb(X.vin), nb(q), this.gmVolume(q))]],
+        H.livre || H.sms || H.rentree || H.apureFait ? D.etats.apureImp : D.etats.emis, true);
+    }
+    if (H.brouillonDae) return this.gammaSaisie();
+    const peut = H.etape === 'jour' && !H.livre && !H.sms;
+    return `<section class="gm-carte"><h3>${esc(D.onglets[0][1])}</h3><p>${esc(D.accueil)}</p>
+      ${peut ? `<button class="gm-bt${H.daeAFaire ? ' guide' : ''}" data-a="gm-saisir">${esc(D.saisir)}</button>` : `<p class="gm-vide">${esc(D.aucunEmis)}</p>`}</section>`;
+  }
+  // la saisie, étape par étape : ce qu'il faut toucher ensuite mis en évidence
+  gammaSaisie() {
+    const H = this.habill, D = HX.dae, X = HX.interv, B = H.brouillonDae, g = H.guideDae, nb = n => n.toLocaleString('fr-FR');
+    const etapes = D.etapes.map((t, i) => `<li class="${i + 1 === B.etape ? 'on' : i + 1 < B.etape ? 'ok' : ''}"><b>${i + 1}</b>${esc(t)}</li>`).join('');
+    const opt = (a, t, on, gd, sous = '') => `<button class="${on ? 'on' : ''}${gd ? ' guide' : ''}" data-a="${a}">${esc(t)}${sous ? `<small>${esc(sous)}</small>` : ''}</button>`;
+    const champ = (t, c) => `<div class="gm-champ"><span>${esc(t)}</span><div class="gm-opts">${c}</div></div>`;
+    let c = '';
+    if (B.etape === 1) {
+      c = `<button class="gm-case${B.nationale ? ' on' : ''}${g === 'nationale' ? ' guide' : ''}" data-a="gm-nationale"><i></i>${esc(D.nationale)}</button>`
+        + champ(D.destinataire, D.destinataires.map(([id, nom, ou]) => opt('gm-dest:' + id, nom, B.dest === id, g === 'dest' && id === 'imprimerie', ou)).join(''))
+        + `<p class="gm-note">${esc(D.noteDest)}</p>`;
+    } else if (B.etape === 2) {
+      c = champ(D.infos, B.mention ? `<button class="on" disabled>${esc(D.mention)}</button>` : opt('gm-mention', D.vide, false, g === 'mention'));
+    } else {
+      const S = H.stock(), arts = D.articles.map(id => opt('gm-article:' + id, X.tb(id), B.article === id, g === 'article' && id === X.vin, D.enStock(nb(S.find(s => s[0] === id)[2])))).join('')
+        + opt('gm-article:habille', X.hab(X.vin), B.article === 'habille', false);
+      const qte = opt('gm-qte:-1', X.l.moins, false, g === 'moins') + `<span class="gm-compte"><b>${nb(B.qte)}</b> ${esc(X.l.bouteilles)} · ${esc(D.volume(this.gmVolume(B.qte)))}</span>` + opt('gm-qte:1', X.l.plus, false, g === 'plus');
+      c = champ(D.article, arts) + champ(D.quantite, qte);
+    }
+    const suite = B.etape < 3 ? `<button class="gm-bt${g === 'suivant' ? ' guide' : ''}" data-a="gm-suivant">${esc(D.suivant)}</button>` : `<button class="gm-bt${g === 'emettre' ? ' guide' : ''}" data-a="gm-emettre">${esc(D.emettre)}</button>`;
+    return `<section class="gm-saisie"><header><h3>${esc(D.saisir)}</h3><ol class="gm-etapes">${etapes}</ol></header><div class="gm-corps"><h4>${esc(D.etapes[B.etape - 1])}</h4>${c}</div>
+      <footer><button class="gm-bt gris" data-a="gm-annuler">${esc(D.annuler)}</button>${B.etape > 1 ? `<button class="gm-bt gris" data-a="gm-precedent">${esc(D.precedent)}</button>` : ''}${suite}</footer></section>`;
+  }
+  // « DAE reçus » : celui de l'imprimerie, émis quand l'habillage est fini (son message) ; « Accuser réception »
+  gammaRecus() {
+    const H = this.habill, D = HX.dae, X = HX.interv, L = D.lignes, q = X.palox * X.parPalox, nb = n => n.toLocaleString('fr-FR');
+    const ok = H.apureFait;
+    if (!H.sms && !ok) return `<p class="gm-vide">${esc(D.aucun)}</p>`;
+    const imp = D.destinataires[0];
+    const pied = ok ? '' : `<footer><button class="gm-bt${H.apurerAFaire ? ' guide' : ''}" data-a="gm-accuser">${esc(D.accuser)}</button></footer>`;
+    return this.gmFiche(D.retour, [[L.expediteur, `${imp[1]}, ${imp[2]}`], [L.destinataire, D.domaine], [L.circulation, D.circulation], [L.infos, D.mentionRetour], [L.articles, D.articlesDe(X.hab(X.vin), nb(q), this.gmVolume(q))]],
+      ok ? D.etats.apure : D.etats.recu, ok, pied) + `<p class="gm-note">${esc(D.noteRecu)}</p>`;
   }
 
   vitisoft(m) {
@@ -687,7 +821,7 @@ export class PC {
     const m = this.jeu.mission, f = this.fenetre;
     // ce qui défile garde sa place quand on redessine le même écran
     const haut = s => this.el.querySelector(s)?.scrollTop || 0, menu = haut('.vs-menu'), main = haut('.vs-main'), bu = haut('.pt-bureau'), tel = this.jeu.tel;
-    const bv = haut('.bv-main'), cs = haut('.cs-sel'), reg = haut('.cs-reg-corps');
+    const bv = haut('.bv-main'), cs = haut('.cs-sel'), reg = haut('.cs-reg-corps'), gm = haut('.gm-main');
     const pied = `<p class="pc-h"><b class="pc-heure">${this.jeu.heureTxt}</b>${dateJeu(this.jour, 'chiffres')}</p>`;
     // mission 4 : la caisse, en plein écran (le portable sur le parvis) ; « Se lever » reste possible ; au-dessus du
     // portable, ce qui est au jeu (le client, la consigne, l'affichette ; caisse.js : rendu)
@@ -714,6 +848,7 @@ export class PC {
     let fen = '';
     if (f === 'vitisoft') fen = `<section class="win"><header class="win-titre"><span>Vitisoft</span>${boutons(f)}</header>${this.vitisoft(m)}</section>`;
     else if (f === 'brevo') fen = `<section class="win nav-fenetre bv-fenetre"><header class="win-titre nav"><span class="nav-o"><i class="nav-ic brevo"></i>Brevo</span>${boutons(f)}</header>${this.brevo.html()}</section>`;
+    else if (f === 'gamma') fen = `<section class="win nav-fenetre gm-fenetre"><header class="win-titre nav"><span class="nav-o"><i class="nav-ic gamma"></i>${NOMS.gamma}</span>${boutons(f)}</header>${this.gammaHtml()}</section>`;
     else if (NAVIGATEUR.includes(f)) {
       const corps = tel.vuePortable(f, this.ecrans[f]);
       this.ecrans[f] = tel.app;
@@ -722,14 +857,16 @@ export class PC {
     }
     const brevo = (P4 && P4.campagne.ouverte) || this.conseil === 'brevo' || this.ouvertes.includes('brevo') ? icone('brevo') : '';
     const caisseIc = P4 && P4.degustAFaire ? icone('caisse') : ''; // (le lendemain des portes ouvertes : la facture de dégustation)
-    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${brevo}${caisseIc}</div>${this.penseBete(m)}${fen}
+    const gamma = this.gmIcone ? icone('gamma') : ''; // (mission 3 : le DAE des palox)
+    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${gamma}${brevo}${caisseIc}</div>${this.penseBete(m)}${fen}
       <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches">${taches}</div>${pied}</footer></div>`;
     const garder = (s, v) => { const e = this.el.querySelector(s); if (e) e.scrollTop = v; };
     garder('.vs-menu', menu);
     if (this.derniereVue === this.vue) garder('.vs-main', main);
     if (NAVIGATEUR.includes(f) && this.dernierEcran === f + tel.app) garder('.pt-bureau', bu);
     if (f === 'brevo' && this.dernierEcran === 'brevo' + this.brevo.onglet) garder('.bv-main', bv);
-    this.derniereVue = this.vue; this.dernierEcran = NAVIGATEUR.includes(f) ? f + tel.app : f === 'brevo' ? 'brevo' + this.brevo.onglet : '';
+    if (f === 'gamma' && this.dernierEcran === 'gamma' + this.gmOnglet) garder('.gm-main', gm);
+    this.derniereVue = this.vue; this.dernierEcran = NAVIGATEUR.includes(f) ? f + tel.app : f === 'brevo' ? 'brevo' + this.brevo.onglet : f === 'gamma' ? 'gamma' + this.gmOnglet : '';
     this.montrerGuide();
   }
   // mission 4 : ce qu'il faut toucher (mis en évidence) défile jusqu'à se voir, quand il vient de changer (pas à chaque

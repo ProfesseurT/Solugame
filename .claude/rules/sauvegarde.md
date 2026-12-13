@@ -17,3 +17,4 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 
 (12/12/2026) La mission 3 garde aussi l'intervention d'habillage dans Vitisoft (`interv`, `minI`) ; reprise les palox au chai, elle reste à faire.
 (12/12/2026) La mission 5 : `TOUTES` compte `vrac` (le jeu fini : cinq missions gagnées) ; une partie `vrac` garde aussi la partie des portes ouvertes bouclée (`etat.portes`).
+(13/12/2026) La mission 3 garde aussi le DAE des palox (`daeA` : émis à l'aller ; `apure` : celui du retour, réception accusée) ; une partie d'avant : les palox partis valent le DAE émis, l'habillage noté vaut le retour apuré.

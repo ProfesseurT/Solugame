@@ -480,7 +480,53 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 @keyframes pcToast{0%{opacity:0;transform:translate(-50%,8px)}10%,84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
 .ic.brevo,.nav-ic.brevo{background:#3d4f66}
 .ic.caisse{background:#14a183} /* (la caisse de Vitisoft, le lendemain des portes ouvertes : la facture de dégustation) */
-#pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
+/* Gamma 2 (mission 3 : le DAE des palox ; pc.js, gamma...) : un écran à nous, sobre ; « Gamma 2 » écrit en clair, ni logo
+   ni charte graphique imités */
+.ic.gamma,.nav-ic.gamma{background:#2f5b66}
+.gm{flex:1;min-height:0;display:flex;flex-direction:column;background:#f2f4f5;color:#1e2a2e;font:400 13px/1.4 var(--ui)}
+.gm-tete{flex:none;display:flex;align-items:baseline;gap:12px;padding:10px 16px;background:#2f5b66;color:#fff}
+.gm-nom{flex:none;font:800 19px/1 var(--ui)}
+.gm-sous{min-width:0;font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-op{flex:none;margin-left:auto;font-size:11.5px;opacity:.85}
+.gm-onglets{flex:none;display:flex;gap:2px;padding:0 12px;background:#fff;border-bottom:1px solid #d6dde0}
+.gm-ong{border:0;border-bottom:3px solid transparent;padding:10px 14px 8px;background:none;color:#4a5a60;font:600 13px/1 var(--ui)}
+.gm-ong.on{border-bottom-color:#2f5b66;color:#1e2a2e}
+.gm-main{flex:1;min-height:0;overflow:auto;padding:14px 16px;touch-action:pan-y}
+.consigne.gm-consigne{max-width:760px}
+.gm-main>.gm-consigne{position:sticky;top:0;z-index:2;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.gm-carte,.gm-saisie,.gm-fiche{max-width:760px;margin:0 0 12px;background:#fff;border:1px solid #d6dde0;border-radius:8px}
+.gm-carte{padding:14px 16px}.gm-carte h3,.gm-saisie h3,.gm-fiche h3{margin:0;font:700 16px/1.2 var(--ui)}
+.gm-carte p{margin:8px 0 12px;color:#4a5a60}.gm-carte .gm-vide{padding:0}
+.gm-bt{border:0;border-radius:6px;padding:10px 20px;background:#2f5b66;color:#fff;font:700 13.5px/1 var(--ui)}
+.gm-bt.gris{background:#e3e8ea;color:#1e2a2e}
+.gm-saisie>header{display:grid;gap:10px;padding:12px 16px;border-bottom:1px solid #e3e8ea}
+.gm-etapes{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12px;color:#7a888d}
+.gm-etapes li{display:flex;align-items:center;gap:6px}
+.gm-etapes b{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#e3e8ea;color:#4a5a60;font:700 11px/1 var(--ui)}
+.gm-etapes li.on{color:#1e2a2e;font-weight:700}.gm-etapes li.on b{background:#2f5b66;color:#fff}.gm-etapes li.ok b{background:#3e8e5e;color:#fff}
+.gm-corps{display:grid;gap:12px;padding:14px 16px}
+.gm-corps h4{margin:0;font:700 14px/1.2 var(--ui);color:#2f5b66}
+.gm-case{justify-self:start;display:flex;align-items:center;gap:9px;border:1px solid #b9c4c8;border-radius:6px;padding:8px 12px;background:#fff;color:#1e2a2e;font:600 13px/1.2 var(--ui)}
+.gm-case i{flex:none;width:16px;height:16px;box-sizing:border-box;border:2px solid #7a888d;border-radius:3px;color:#fff;font:700 11px/12px var(--ui);font-style:normal;text-align:center}
+.gm-case.on i{background:#2f5b66;border-color:#2f5b66}.gm-case.on i::after{content:"✓"}
+.gm-champ{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:start;gap:8px}
+.gm-champ>span{padding-top:7px;font:600 12.5px/1.25 var(--ui);color:#4a5a60}
+.gm-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.gm-opts button{display:grid;gap:2px;text-align:left;border:1px solid #b9c4c8;border-radius:6px;padding:7px 11px;background:#f7f9fa;color:#1e2a2e;font:600 12.5px/1.25 var(--ui)}
+.gm-opts button small{font-weight:400;font-size:11px;color:#6b7a80}
+.gm-opts button.on{background:#2f5b66;border-color:#2f5b66;color:#fff}.gm-opts button.on small{color:#d5e3e6}
+.gm-opts button:disabled{opacity:1}
+.gm-compte{font-size:12.5px;color:#4a5a60}.gm-compte b{font:700 18px/1 var(--ui);color:#1e2a2e}
+.gm-note{max-width:760px;margin:0;font-size:11.5px;color:#6b7a80}
+.gm-saisie>footer,.gm-fiche>footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #e3e8ea;border-radius:0 0 8px 8px;background:#f7f9fa}
+.gm-fiche>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid #e3e8ea}
+.gm-etat{padding:4px 9px;border-radius:999px;background:#fdf0d5;color:#7a5200;font:700 11px/1 var(--ui)}.gm-etat.ok{background:#e1f2e7;color:#1f6b40}
+.gm-fiche dl{display:grid;grid-template-columns:170px minmax(0,1fr);gap:6px 12px;margin:0;padding:12px 16px}
+.gm-fiche dt{color:#6b7a80;font-weight:600}.gm-fiche dd{margin:0}
+.gm-attente{display:flex;align-items:center;gap:10px;padding:24px 4px;color:#4a5a60;font-weight:600}
+.gm-vide{margin:0;padding:16px 4px;color:#6b7a80}
+.vs-chemin{margin:0 0 4px;color:#666;font-size:11.5px}
+#pc .vs .guide,#pc .bv .guide,#pc .gm .guide,#pc .cs-win .guide,#pc .pc-t.guide{animation:pc-guide 1.3s ease-in-out infinite;outline:2px solid #ff7a2f;outline-offset:1px}
 @keyframes pc-guide{0%,100%{box-shadow:0 0 0 0 rgba(255,122,47,.8)}50%{box-shadow:0 0 0 7px rgba(255,122,47,0)}}
 .vs-menu button.guide{background:#6b4a2f;outline-offset:-2px!important}
 .consigne.vs-consigne,.consigne.bv-consigne{max-width:760px}
@@ -754,6 +800,11 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .bv-champs{grid-template-columns:1fr;gap:1px;padding:10px}.bv-champs dt{margin-top:5px}
   .bv-mail h4{font-size:17px}.bv-chiffres b{font-size:16px}
   .bv-flux li{grid-template-columns:1fr;gap:4px}
+  .gm-tete{flex-wrap:wrap;gap:3px 10px;padding:8px 10px}.gm-op{margin-left:0;width:100%}.gm-nom{font-size:17px}
+  .gm-ong{padding:9px 10px 7px;font-size:12px}.gm-main{padding:10px}
+  .gm-champ,.gm-fiche dl{grid-template-columns:1fr;gap:4px}.gm-champ>span{padding-top:0}.gm-fiche dt{margin-top:4px}
+  .gm-corps,.gm-saisie>header,.gm-fiche>header,.gm-fiche dl{padding:10px}.gm-saisie>footer,.gm-fiche>footer{padding:8px 10px}
+  .gm-bt{padding:9px 14px;font-size:12.5px}.gm-opts button{padding:6px 8px;font-size:11.5px}
 }
 @media (max-width:700px),(max-aspect-ratio:1/1){
   /* la caisse sur un téléphone : le même écran, en une colonne qui défile (la recherche, le code barre et les onglets, qui
@@ -989,7 +1040,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
   *,::before,::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
   .ph-ico.conseil .ic{box-shadow:0 0 0 3px #fff,0 4px 12px rgba(0,0,0,.25)}
   .rp-case.guide,.rp-puce.guide,.pas button.guide,.ap-bt.guide{box-shadow:0 0 0 3px rgba(31,169,194,.55)}
-  #pc .vs .guide,#pc .bv .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil,#pc-jeu .guide,#pc .cs-reg .guide{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
+  #pc .vs .guide,#pc .bv .guide,#pc .gm .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil,#pc-jeu .guide,#pc .cs-reg .guide{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
   .mi.suivante{box-shadow:0 0 0 3px rgba(255,195,90,.45)}
 }
 </style>
