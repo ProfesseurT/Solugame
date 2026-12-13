@@ -7121,12 +7121,19 @@ if (scenario === 'boites') {
   await etape('disparus', () => {
     const log = [], M = CL.mobilier, D = M.debris, it = P.van.it;
     for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
-    const V = CL.voitures().slice().sort((a, b) => Math.abs(b.zVoie - it.z) - Math.abs(a.zVoie - it.z)).pop(); V.x = it.x - V.sens * 70; V.v = V.vmax; V.a = 0; V.arret = 0; V.immobile = 0;
-    let vmin = 99, passe = false, pourquoi = '';
-    for (let k = 0; k < 60 * 50; k++) {
+    const V = CL.voitures().slice().sort((a, b) => Math.abs(b.zVoie - it.z) - Math.abs(a.zVoie - it.z)).pop();
+    let vmin = 99, passe = false, pourquoi = '', pieton = false;
+    // (retenue par quelqu'un qui traverse au passage piéton, tout près : ce n'est pas la poubelle, on la relance, trois fois au
+    // plus ; le 13/12/2026, un passant en 102,9, 12,6 l'avait arrêtée à 0,7 m/s)
+    for (let essai = 0; essai < 3 && (essai === 0 || pieton); essai++) {
+    V.x = it.x - V.sens * 70; V.z = V.zVoie; V.v = V.vmax; V.a = 0; V.arret = 0; V.immobile = 0; V.dep = 0; V.passe = null;
+    vmin = 99; passe = false; pourquoi = ''; pieton = false;
+    for (let k = 0; k < 60 * (essai ? 20 : 50); k++) {
       CL.step(1);
+      if (Math.abs(V.x - it.x) < 25 && V.v < 4 && V.obst && !V.obst.couche && !V.obst.veh && V.obst !== it.obs) pieton = true;
       if (Math.abs(V.x - it.x) < 25 && V.v < vmin) { vmin = V.v; const o = V.obst; pourquoi = `en ${(V.x - it.x).toFixed(1)} m, voie ${V.z.toFixed(1)}, ${o ? (o.couche ? 'un couché ' + o.z0.toFixed(1) + ' à ' + o.z1.toFixed(1) : o.veh ? 'un véhicule en ' + o.x.toFixed(1) + ', ' + o.z.toFixed(1) : 'un obstacle en ' + (o.x ?? 0).toFixed(1) + ', ' + (o.z ?? 0).toFixed(1)) : 'rien devant (une voiture ?)'}`; }
       if ((V.x - it.x) * V.sens > 30) passe = true;
+    }
     }
     const c = D.compter();
     log.push([`50 s plus tard : ${c.n} morceaux par terre, tous gardés pour l'équipe (${c.gardes}) ; les autres ont disparu (${D.stats.lances} lancés)`, c.n === c.gardes && c.gardes === P.restes0 && c.air === 0]);
