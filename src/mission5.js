@@ -57,7 +57,7 @@ export const ARRIVEE = { x: 106.5, z: -278.0, y: COOP.y }; // la balise : au por
 const PORTE_CV = { dedans: { x: 169.4, z: -300.4 }, dehors: { x: 167.0, z: -297.3 } }; // Sylvain : de la cuverie à la vanne (le long du mur)
 // le domaine (la cour, le chai, le hangar, l'allée jusqu'avant la départementale) : la citerne attelée n'en sort pas sans
 // DAE (Vrac.retenir)
-const DOMAINE = { x0: -140, x1: -50, z0: -105, z1: 4 };
+export const DOMAINE = { x0: -140, x1: -50, z0: -105, z1: 4 };
 // le tuyau du domaine : du seuil de la grande porte du chai à la vanne de la citerne (au bord de l'allée), par le portail
 const TUYAU_CHAI = [[-75.2, 0.3, -51.8], [-76.6, 0.06, -51.8], [-81.0, 0.06, -51.2], [-86.5, 0.06, -47.5], [-89.2, 0.06, -41.5], [-90.6, 0.06, -36.5], [-91.6, 0.06, -31.0]];
 

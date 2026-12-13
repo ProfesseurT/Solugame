@@ -2100,13 +2100,29 @@ if (scenario === 'sauvegarde') {
     H.couleur('Rouge'); for (let i = 0; i < 4; i++) H.degre(1); H.ingredient('raisins'); H.bio(); H.ingredient('sulfites');
     for (let i = 0; i < 8; i++) H.valeur('glucides', 1); for (let i = 0; i < 2; i++) H.valeur('sucres', 1);
     H.calculer(); H.publier(); H.telecharger(); H.envoyer(); H.bat = 'recu'; H.accord();
-    H.annonce = true; H.livre = true; H.decharge = true; H.minDecharge = CL.jeu.minutes;
-    CL.step(60 * 4);
+    H.annonce = true; CL.step(60);
+    log.push(['le BAT validé, le DAE des palox pas encore émis : la balise sur le bureau du chai', H.daeAFaire && !H.daeAller && H.cible === CL.jeu.lieux.pc]);
+    // (Teddy, 13/12/2026) le DAE des palox, émis dans Gamma 2 (par l'API de mission3.js)
+    H.saisirDae(); H.reglerDae('nationale'); H.reglerDae('dest', 'imprimerie'); H.suivantDae(); H.reglerDae('mention'); H.suivantDae(); H.reglerDae('article', 'clos2025');
+    for (let k = 0; k < 6; k++) H.reglerDae('qte', 1);
+    const eDae = H.emettreDae(); CL.step(60 * 4);
     const P = CL.sauver();
-    log.push(['l\'habillage s\'enregistre (fiche publiée, BAT validé, remorque livrée, palox rentrés)', !!P && P.mission === 'habillage' && P.etat.publiee && P.etat.bat === 'ok' && P.etat.livre && P.etat.decharge && P.etat.annonce && !P.etat.sms]);
+    log.push([`le DAE émis${eDae ? ' (' + eDae + ')' : ''}, la remorque pas encore attelée : cela s'enregistre`, !eDae && !!P && P.mission === 'habillage' && P.etat.daeA === true && P.etat.apure === false && !P.etat.livre && !P.etat.attelee]);
     return log;
   });
   for (const [msg, c] of r5) ok(c, msg);
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  const r5b = await ev(() => {
+    const q = s => document.querySelector(s), H = CL.habillage, J = CL.jeu, log = [];
+    q('#jouer').click(); CL.step(60);
+    log.push([`reprise : le DAE émis, la balise sur la remorque (« ${q('#objectif')?.textContent} »)`, H.etape === 'jour' && H.daeAller && !H.daeAFaire && !H.attelee && H.cible === H.R.approche]);
+    H.livre = true; H.decharge = true; H.minDecharge = CL.jeu.minutes;
+    CL.step(60 * 4);
+    const P = CL.sauver();
+    log.push(['l\'habillage s\'enregistre (fiche publiée, BAT validé, DAE émis, remorque livrée, palox rentrés)', !!P && P.mission === 'habillage' && P.etat.publiee && P.etat.bat === 'ok' && P.etat.daeA && P.etat.livre && P.etat.decharge && P.etat.annonce && !P.etat.sms]);
+    return log;
+  });
+  for (const [msg, c] of r5b) ok(c, msg);
   await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
   const r6 = await ev(() => {
     const q = s => document.querySelector(s), H = CL.habillage, J = CL.jeu, L = J.lieux, log = [];
@@ -2125,20 +2141,34 @@ if (scenario === 'sauvegarde') {
     // (Teddy, 12/12/2026) la remorque ramenée, les palox rangés au chai par Marc : reste l'intervention dans Vitisoft
     H.smsLu = true; H.rentree = true; H.marc = false; H.itin = null; CL.step(60 * 4);
     const P3 = CL.sauver();
-    log.push(['les palox au chai, l\'habillage pas encore noté dans Vitisoft : cela s\'enregistre, la mission pas gagnée', !!P3 && P3.etat.rentree && P3.etat.interv === false && P3.etat.etape === 'jour' && !CL.SAUVE.gagnees.habillage]);
+    log.push(['les palox au chai, le DAE du retour pas encore apuré, l\'habillage pas encore noté dans Vitisoft : cela s\'enregistre, la mission pas gagnée', !!P3 && P3.etat.rentree && P3.etat.apure === false && P3.etat.interv === false && P3.etat.etape === 'jour' && !CL.SAUVE.gagnees.habillage]);
     return log;
   });
   for (const [msg, c] of r6) ok(c, msg);
-  // l'intervention d'habillage (Teddy, 12/12/2026) : reprise avant, puis après
+  // le DAE du retour (Teddy, 13/12/2026) et l'intervention d'habillage (12/12/2026) : reprise avant l'apurement, entre les
+  // deux, puis après
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  const r6a = await ev(() => {
+    const q = s => document.querySelector(s), H = CL.habillage, J = CL.jeu, L = J.lieux, log = [];
+    q('#jouer').click(); CL.step(60);
+    const C = L.remorque.chai, p = J.remorque.ici;
+    log.push([`reprise, les palox au chai : le DAE du retour à apurer dans Gamma 2 (« ${q('#objectif')?.textContent} »), la balise sur le bureau du chai, la remorque posée au chai, aucun véhicule voulu`,
+      H.etape === 'jour' && H.rentree && H.daeAller && !H.apure && H.apurerAFaire && !H.intervAFaire && H.cible === L.pc && H.vehiculeVoulu === null && Math.hypot(p.x - C.x, p.z - C.z) < 0.5 && (q('#objectif')?.textContent || '').includes('Gamma 2')]);
+    const e = H.apurerDae(); CL.step(60 * 4);
+    const P = CL.sauver();
+    log.push([`le DAE du retour apuré${e ? ' (' + e + ')' : ''} : cela s'enregistre, l'habillage encore à noter`, !e && !!P && P.etat.apure === true && P.etat.interv === false && P.etat.etape === 'jour']);
+    return log;
+  });
+  for (const [msg, c] of r6a) ok(c, msg);
   await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
   const r6b = await ev(() => {
     const q = s => document.querySelector(s), H = CL.habillage, J = CL.jeu, L = J.lieux, log = [];
     q('#jouer').click(); CL.step(60);
     const C = L.remorque.chai, p = J.remorque.ici;
-    log.push([`reprise, les palox au chai : l'habillage à noter dans Vitisoft (« ${q('#objectif')?.textContent} »), la balise sur le bureau du chai, la remorque posée au chai, aucun véhicule voulu`,
-      H.etape === 'jour' && H.rentree && !H.interv && H.intervAFaire && H.cible === L.pc && H.vehiculeVoulu === null && Math.hypot(p.x - C.x, p.z - C.z) < 0.5 && (q('#objectif')?.textContent || '').includes('Vitisoft')]);
-    log.push(['le stock : le Clos 2025 encore nu', (([, , n, h]) => n === 3605 && h === 0)(H.stock().find(s => s[0] === 'clos2025'))]);
-    if (!H.nouvelleIntervention()) { H.reglerInterv('type', 'habillage'); H.reglerInterv('vin', 'clos2025'); for (let k = 0; k < 6; k++) H.reglerInterv('qte', 1); }
+    log.push([`reprise, le DAE du retour apuré : l'habillage à noter dans Vitisoft (« ${q('#objectif')?.textContent} »), la balise sur le bureau du chai, la remorque posée au chai, aucun véhicule voulu`,
+      H.etape === 'jour' && H.rentree && H.apure && !H.interv && H.intervAFaire && H.cible === L.pc && H.vehiculeVoulu === null && Math.hypot(p.x - C.x, p.z - C.z) < 0.5 && (q('#objectif')?.textContent || '').includes('Vitisoft')]);
+    log.push(['le stock : le Clos 2025 encore TB', (([, , n, h]) => n === 3605 && h === 0)(H.stock().find(s => s[0] === 'clos2025'))]);
+    if (!H.nouvelleIntervention()) { H.reglerInterv('mode', 'principal'); H.reglerInterv('preleve', 'clos2025'); for (let k = 0; k < 6; k++) H.reglerInterv('qte', 1); H.reglerInterv('final', 'clos2025'); H.reglerInterv('titre'); }
     const err = H.noterIntervention(); CL.step(10);
     const P = CL.sauver();
     log.push([`l'habillage noté${err ? ' (' + err + ')' : ''} : la mission 3 gagnée ; cela s'enregistre (rentrer dormir)`, !err && H.interv && H.etape === 'fin' && CL.SAUVE.gagnees.habillage === true && !!P && P.etat.interv && P.etat.etape === 'dodo' && P.etat.minI === H.minInterv]);
@@ -2151,7 +2181,7 @@ if (scenario === 'sauvegarde') {
     log.push(['à l\'accueil : la mission 3 gagnée (médaille), la 4 ouverte', q('.mi[data-m="habillage"]').classList.contains('gagnee') && !q('.mi[data-m="portes"]').disabled]);
     q('#jouer').click(); CL.step(60);
     const S = H.stock().find(s => s[0] === 'clos2025'), I = H.interventions()[0];
-    log.push([`reprise après l'intervention : rentrer dormir ; le stock, le Clos 2025 habillé (${S[3]}), ${S[2]} nues ; l'intervention ${I[0]} du ${I[1]}`, H.etape === 'dodo' && H.interv && !H.intervAFaire && S[2] === 5 && S[3] === 3600 && I[0] === 'INT-0042' && I[4] === 3600]);
+    log.push([`reprise après l'intervention : rentrer dormir ; le stock, le Clos 2025 habillé (${S[3]}), ${S[2]} TB ; l'intervention ${I[0]} du ${I[1]} (${I[3]} vers ${I[4]})`, H.etape === 'dodo' && H.interv && H.apure && !H.intervAFaire && S[2] === 5 && S[3] === 3600 && I[0] === 'INT-0042' && I[5] === 3600 && I[3] === 'Le Clos 2025 TB' && I[4] === 'Le Clos 2025 habillé']);
     return log;
   });
   for (const [msg, c] of r6c) ok(c, msg);
@@ -2456,6 +2486,10 @@ if (scenario === 'habillage') {
   // la zone d'activités ; on dételle ; Julien rentre les six palox au chariot élévateur ; on rentre dormir ; le message
   // de l'imprimerie (photo, lien de la fiche) ; on va reprendre la remorque, Julien attelle ; on la ramène au chai, on la
   // dételle ; la carte de fin
+  // (Teddy, 13/12/2026 : le DAE des palox dans Gamma 2) : le BAT validé, la balise sur le bureau du chai ; attelée sans le
+  // DAE, le tracteur ne quitte pas le domaine (la phrase dite) ; au portable, Gamma 2 : la saisie en trois étapes, ses refus,
+  // émis ; puis l'imprimerie (Julien l'apure) ; au retour, le message dit le DAE du retour ; Gamma 2, l'accuser ; puis
+  // l'intervention façon SAV de Vitisoft
   // (Marc tutoie, dans tout le jeu : un salarié du domaine, qui travaille avec nous ; ses répliques des missions 3 et 4)
   {
     const T = await import(new URL('../src/textes.js', import.meta.url)), l = [];
@@ -2555,13 +2589,19 @@ if (scenario === 'habillage') {
       tel.action('vc-envoyer'); CL.step(60 * 6);
       log.push(['envoyé ; le BAT de l\'imprimerie arrive', H.envoye && H.bat === 'recu' && tel.app === 'messages']);
       tel.action('vc-accord'); CL.step(120);
-      log.push(['BAT validé ; la balise : la remorque, au domaine', H.bat === 'ok' && H.cible === R.approche && app().includes('j\'imprime')]);
+      log.push([`BAT validé ; la balise : le bureau du chai, le DAE des palox dans Gamma 2 (« ${obj()} »)`, H.bat === 'ok' && H.cible === L.pc && H.daeAFaire && app().includes('j\'imprime') && obj().includes('Gamma 2')]);
       tel.fermer(); CL.step(5);
       // de retour au domaine, en van : Marc dit que la remorque est prête ; le van ne l'attelle pas
       const c = rouler(() => H.annonce || J.gestes.actif);
       // (s'il s'est arrêté en route : ce qui est autour de lui, et la conduite assistée, pour comprendre)
-      const autour = () => { const p = CL.tr.pos; return ` ; arrêté là, cap ${CL.tr.h.toFixed(2)}, demi-tour ${JSON.stringify(CL.pilote.demi)}, ${J.heureTxt} ; autour : ` + CL.autos.filter(o => o && o.x !== undefined && o.x < 1e5 && (o.demiCar || Math.hypot(o.x - p.x, o.z - p.z) < 25)).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)}, ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)}${o.demiCar ? ', ' + o.etat + (o.obst ? ', retenu par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.zVoie !== undefined ? 'une voiture' : 'un piéton') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') + ', coincé ' + o.coince.toFixed(0) + ' s' : ''}${o.zVoie !== undefined ? ', dépasse ' + o.dep + (o.obst ? ', retenue par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.couche ? 'un poteau' : 'quelqu\'un') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') : ''}${o.velo ? ', ' + (o.etat || '') : ''})`).join(' ; ') + ` ; le van à ${CL.tr.v.toFixed(2)} m/s`; };
-      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête${H.annonce ? '' : autour()}`, H.annonce && dit().includes('prête')]);
+      const autour = () => { const p = CL.tr.pos; return ` ; arrêté là (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), cap ${CL.tr.h.toFixed(2)}, cède ${!!CL.pilote.cede}, demi-tour ${JSON.stringify(CL.pilote.demi)}, ${J.heureTxt} ; autour : ` + CL.autos.filter(o => o && o.x !== undefined && o.x < 1e5 && (o.demiCar || Math.hypot(o.x - p.x, o.z - p.z) < 25)).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)}, ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)}${o.demiCar ? ', ' + o.etat + (o.obst ? ', retenu par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.zVoie !== undefined ? 'une voiture' : 'un piéton') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') + ', coincé ' + o.coince.toFixed(0) + ' s' : ''}${o.zVoie !== undefined ? ', dépasse ' + o.dep + (o.obst ? ', retenue par ' + (o.obst.veh ? 'un véhicule' : o.obst.velo ? 'un cycliste' : o.obst.couche ? 'un poteau' : 'quelqu\'un') + ' en ' + o.obst.x.toFixed(1) + ', ' + o.obst.z.toFixed(1) : '') : ''}${o.velo ? ', ' + (o.etat || '') : ''})`).join(' ; ') + ` ; le van à ${CL.tr.v.toFixed(2)} m/s` + (() => {
+        // (ce que suit la conduite assistée : la cible, l'itinéraire, ce qu'elle commande là ; les poteaux couchés près)
+        const pl = CL.pilote, P = pl.P || [], c = CL.habillage.cible, G = J.guide, q = CL.tr.pos;
+        let cmd = null; try { cmd = pl.commande(CL.tr, J.veh.genre, G ? G.lieu : c, CL.autos, CL.col); } catch (e) { cmd = String(e); }
+        const couches = (CL.mobilier.couches || []).filter(it => Math.hypot(it.x - q.x, it.z - q.z) < 30).map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`);
+        return ` ; cible ${c ? c.x.toFixed(1) + ', ' + c.z.toFixed(1) : 'aucune'}${G ? ', guide ' + G.nom : ''} ; itinéraire ${P.length} points, suivi ${pl.i} (${P.slice(pl.i, pl.i + 3).map(u => u.x.toFixed(1) + ', ' + u.z.toFixed(1)).join(' > ')}) ; commande ${JSON.stringify(cmd)}, actif ${pl.actif}, attente ${(pl.attente || 0).toFixed(1)} ; couchés : ${couches.join(' ; ') || 'aucun'}`;
+      })(); };
+      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('prête')]);
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
       CL.agir(); CL.finirGeste(); CL.step(3);
@@ -2573,13 +2613,68 @@ if (scenario === 'habillage') {
       let descendu = false, timon = 9;
       for (let n = 0; n < 4000 && J.gestes.actif; n++) { CL.step(1); if (!J.auVolant) descendu = true; const A = CL.attelage.anneau({ x: 0, z: 0 }); timon = Math.min(timon, Math.hypot(marc.p.pos.x - A.x, marc.p.pos.z - A.z)); }
       CL.step(10);
-      log.push([`attelée par Marc (il est allé au timon : à ${timon.toFixed(1)} m de l'anneau), on est resté au volant ; la balise : l'imprimerie`, R.attelee && H.attelee && !descendu && J.auVolant && J.veh.genre === 'tracteur'
-        && timon < 1.2 && ['range', 'dehors'].includes(marc.etat) && H.cible === L.entrepot.depot]);
+      log.push([`attelée par Marc (il est allé au timon : à ${timon.toFixed(1)} m de l'anneau), on est resté au volant ; sans DAE, la balise reste sur le bureau du chai (« ${obj()} »)`, R.attelee && H.attelee && !descendu && J.auVolant && J.veh.genre === 'tracteur'
+        && timon < 1.2 && ['range', 'dehors'].includes(marc.etat) && H.cible === L.pc && obj().includes('sans DAE')]);
+      // partir sans DAE : retenu au bord du domaine (comme la citerne de la mission 5), la phrase dite
+      { CL.vracMonde.placer({ x: -90, z: -8, h: 0 }); CL.step(5);
+        const ecoute = [], C = CL.ctrl; let zMax = -1e9; C.ky = -1;
+        for (let k = 0; k < 60 * 5; k++) { CL.step(1); zMax = Math.max(zMax, CL.tr.pos.z); const t = dit(); if (t && ecoute[ecoute.length - 1] !== t) ecoute.push(t); }
+        C.ky = 0; for (let k = 0; k < 300 && Math.abs(CL.tr.v) > 0.2; k++) CL.step(1);
+        // (la phrase attend la fin de celles de Marc, qui vient d'atteler)
+        for (let k = 0; k < 60 * 25 && !ecoute.some(t => t.includes('Pas de DAE')); k++) { CL.step(1); const t = dit(); if (t && ecoute[ecoute.length - 1] !== t) ecoute.push(t); }
+        log.push([`partir sans DAE : le tracteur ne passe pas le bord du domaine (z = ${zMax.toFixed(1)}, borne 4) ; « ${ecoute.find(t => t.includes('Pas de DAE')) || ecoute.join(' / ')} »`,
+          zMax <= 4.05 && CL.tr.pos.z <= 4.05 && R.attelee && !H.livre && ecoute.some(t => t.includes('Pas de DAE, pas de départ'))]); }
+      // (le tracteur ramené dans l'allée, là où Marc a attelé : laissé au bord de la départementale, son nez dépassait sur la
+      // chaussée, et le car de la ligne 12 l'attendait pendant qu'il attendait le car)
+      CL.vracMonde.placer({ x: -90, z: -9, h: 0 }); CL.step(5);
+      // au bureau du chai, le portable : Gamma 2 (le navigateur), la saisie du DAE
+      { const BU = L.bureau, q = s => document.querySelector('#pc ' + s), clic = s => { const e = q(s); if (!e) throw new Error('absent du portable : ' + s); e.click(); CL.step(1); };
+        const toastPC = () => q('.pc-toast')?.textContent || '', gm = () => q('.gm')?.textContent || '';
+        CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5);
+        J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(15);
+        log.push(['entré au bureau du chai : plus de balise', J.dedans === 'bureau' && H.cible === null]);
+        J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+        log.push([`assis au portable : l'icône de Gamma 2 mise en évidence, le pense-bête « ${q('.pc-note')?.textContent} », l'objectif au-dessus (« ${q('#pc-obj')?.textContent} »)`,
+          J.pc.ouvert && J.appliPC() === 'gamma' && !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && (q('.pc-note')?.textContent || '').includes('Dans Gamma 2') && (q('#pc-obj')?.textContent || '').includes('Gamma 2')]);
+        clic('[data-a="lancer:gamma"]');
+        log.push(['Gamma 2 s\'ouvre sur « Créer DAE » : « Gamma 2 » en clair, la consigne, « Saisir DAE » mis en évidence', J.pc.fenetre === 'gamma' && J.pc.gmOnglet === 'creer' && gm().includes('Gamma 2') && gm().includes('touchez « Saisir DAE »') && !!q('[data-a="gm-saisir"].guide')]);
+        clic('[data-a="gm-saisir"]');
+        const refus = [], essai = (bt, attendu) => { clic(`[data-a="${bt}"]`); const t = toastPC(); refus.push([attendu, t, !H.daeAller && t.includes(attendu)]); };
+        log.push(['« Saisir DAE » : étape 1, « Circulation nationale » mis en évidence', H.brouillonDae?.etape === 1 && !!q('[data-a="gm-nationale"].guide') && gm().includes('Circulation et destinataire')]);
+        essai('gm-suivant', 'Circulation nationale');
+        clic('[data-a="gm-nationale"]'); essai('gm-suivant', 'le destinataire');
+        clic('[data-a="gm-dest:coop"]'); essai('gm-suivant', 'La coopérative');
+        clic('[data-a="gm-dest:imprimerie"]'); clic('[data-a="gm-suivant"]');
+        const e2 = H.brouillonDae.etape === 2 && gm().includes('Informations sur l\'expédition');
+        essai('gm-suivant', 'travail à façon');
+        clic('[data-a="gm-mention"]'); clic('[data-a="gm-suivant"]');
+        const e3 = H.brouillonDae.etape === 3 && gm().includes('Informations sur les articles');
+        essai('gm-emettre', 'Choisissez l\'article');
+        clic('[data-a="gm-article:habille"]'); essai('gm-emettre', 'avant façonnage');
+        clic('[data-a="gm-article:perrieres"]'); essai('gm-emettre', 'il reste au chai');
+        clic('[data-a="gm-article:clos2025"]'); essai('gm-emettre', 'La quantité');
+        for (let k = 0; k < 5; k++) clic('[data-a="gm-qte:1"]');
+        essai('gm-emettre', (3000).toLocaleString('fr-FR') + ' bouteilles');
+        log.push([`la saisie en trois étapes (${e2 && e3 ? 'l\'expédition, puis les articles' : '[étapes ratées]'}) ; ce qui ne correspond pas est refusé : ${refus.map(([a, t, c]) => (c ? '' : '[raté] ') + t).join(' / ')}`, e2 && e3 && refus.length === 9 && refus.every(r => r[2])]);
+        clic('[data-a="gm-qte:1"]');
+        log.push([`le Clos 2025 TB, ${H.brouillonDae.qte} bouteilles, 27,00 hL : « Émettre le DAE » mis en évidence`, H.brouillonDae.qte === 3600 && gm().includes('27,00 hL') && !!q('[data-a="gm-emettre"].guide')]);
+        clic('[data-a="gm-emettre"]');
+        const attente = gm().includes('Gamma 2 enregistre');
+        CL.step(90);
+        const g = gm();
+        log.push([`émis (${toastPC()}) : le récapitulatif (l'imprimerie, la mention, 3 600 bouteilles), ni numéro de DAE ni numéro d'accise ; la consigne dit de se lever`, attente && H.daeAller && !H.daeAFaire && g.includes('DAE émis')
+          && g.includes('Imprimerie Saint-Vincent') && g.includes('Travail à façon') && g.includes((3600).toLocaleString('fr-FR') + ' bouteilles') && !/\bFR[0-9A-Z]{11}\b|\d{2}FR[0-9A-Z]{8,}/.test(g) && g.includes('Levez-vous')]);
+        clic('[data-a="quitter"]'); CL.finirGeste(); CL.step(5);
+        J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10);
+        log.push([`ressorti du bureau : la balise sur l'imprimerie (« ${obj()} »)`, !J.dedans && H.cible === L.entrepot.depot]); }
+      monterDans('tracteur');
       const d = rouler(() => J.gestes.actif && H.occupe);
+      const apureDit = [J.hud.ligne, ...J.hud.file].some(x => x && x.qui === 'Julien' && x.txt.includes('apure')); // (à l'arrivée : Julien apure le DAE)
       log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison${d.ok ? '' : autour()}`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);
       CL.finirGeste(4000); CL.step(10);
       { const D = L.entrepot.depot, p = R.ici;
-        log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')]); }
+        log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot ; il apure le DAE dans Gamma 2 (le dialogue)`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')
+          && apureDit]); }
       // (Julien monte sur son chariot par le marchepied, la pose debout mêlée à la pose assise ; le moteur du chariot tourne)
       const jul = CL.gens3.liste[1], chariot0 = CL.son.chariot; let monte = 0, sons = 0;
       CL.son.chariot = (...a) => { sons++; return chariot0(...a); };
@@ -2596,7 +2691,8 @@ if (scenario === 'habillage') {
         H.sms && tel.notif === 'messages' && J.minutes >= 3 * 1440 + 420 && Math.hypot(R.ici.x - E.x, R.ici.z - E.z) < 0.5 && Math.abs(CL.attelage.h - E.h) < 0.01
         && Math.hypot(CL.vehicule('tracteur').p.pos.x - L.tracteur.x, CL.vehicule('tracteur').p.pos.z - L.tracteur.z) < 1 && obj().includes('imprimerie')]);
       tel.ouvrir('messages'); tel.action('fil:imprimerie');
-      log.push(['le message : la photo de la bouteille habillée, le lien de sa fiche', app().includes('sont habillés') && !!document.querySelector('#app [data-a="vc-tester:sms"]') && !!document.querySelector('#app .bat.photo')]);
+      log.push(['le message : la photo de la bouteille habillée, le lien de sa fiche ; le DAE du retour, émis par l\'imprimerie dans Gamma 2', app().includes('sont habillés') && !!document.querySelector('#app [data-a="vc-tester:sms"]') && !!document.querySelector('#app .bat.photo')
+        && app().includes('DAE du retour dans Gamma 2') && app().includes('Passez la prendre')]);
       tel.action('vc-tester:sms'); tel.action('vc-age:oui');
       log.push(['le lien du message : la fiche du Clos', app().includes('Ingrédients')]);
       tel.action('vc-fermer-test'); tel.fermer(); CL.step(10);
@@ -2618,54 +2714,70 @@ if (scenario === 'habillage') {
       { let n = 0, haut = 0; const D = () => CL.dechChai;
         for (; n < 60 * 240 && !D().fini; n++) { CL.step(1); haut = Math.max(haut, CL.mTP.tablier.position.y); }
         CL.step(15);
-        log.push([`Marc a rangé les six palox au chai en ${(n / 60).toFixed(0)} s (fourches montées à ${haut.toFixed(2)} m), deux par pile devant les cuves ; la porte était ouverte ; pas encore gagnée : l'habillage à noter dans Vitisoft (« ${obj()} »), la balise sur le bureau du chai, aucun véhicule voulu`,
-          D().fini && D().stock.count === 6 && haut > 1.1 && H.rentree && !H.marc && H.etape === 'jour' && H.intervAFaire && !CL.SAUVE.gagnees.habillage && CL.monde.porteChai.k > 0.5
-          && obj().includes('Vitisoft') && H.cible === L.pc && H.vehiculeVoulu === null]); }
+        log.push([`Marc a rangé les six palox au chai en ${(n / 60).toFixed(0)} s (fourches montées à ${haut.toFixed(2)} m), deux par pile devant les cuves ; la porte était ouverte ; pas encore gagnée : le DAE du retour à apurer dans Gamma 2, puis l'habillage dans Vitisoft (« ${obj()} »), la balise sur le bureau du chai, aucun véhicule voulu`,
+          D().fini && D().stock.count === 6 && haut > 1.1 && H.rentree && !H.marc && H.etape === 'jour' && H.apurerAFaire && !H.intervAFaire && !CL.SAUVE.gagnees.habillage && CL.monde.porteChai.k > 0.5
+          && obj().includes('Gamma 2') && obj().includes('Vitisoft') && H.cible === L.pc && H.vehiculeVoulu === null]); }
       // (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage »)
       // la nuit, elle se fait quand même (seul, au bureau) ; le téléphone ne la propose pas (Vitisoft n'a pas d'appli téléphone)
       { const m0 = J.minutes; J.minutes = Math.floor(m0 / 1440) * 1440 + 22 * 60; CL.step(15);
-        log.push([`la nuit (${J.heureTxt}) : toujours l'habillage à noter, pas « rentrez dormir » (« ${obj()} »)`, obj().includes('Vitisoft') && !H.nuit && H.cible === L.pc]);
+        log.push([`la nuit (${J.heureTxt}) : toujours le DAE et l'habillage à noter, pas « rentrez dormir » (« ${obj()} »)`, obj().includes('Vitisoft') && !H.nuit && H.cible === L.pc]);
         J.minutes = m0; CL.step(5); }
       { const vus = [];
-        for (const a of ['accueil', 'bureau', 'viticode', 'messages', 'missions']) { tel.ouvrir(a); CL.step(2); if (document.querySelector('#app [data-a^="iv-"]') || /Nouvelle intervention|Interventions/.test(app())) vus.push(a); }
+        for (const a of ['accueil', 'bureau', 'viticode', 'messages', 'missions']) { tel.ouvrir(a); CL.step(2); if (document.querySelector('#app [data-a^="iv-"]') || /Ajouter Intervention|Interventions/.test(app())) vus.push(a); }
         tel.fermer(); CL.step(5);
         log.push([`le téléphone ne propose pas l'intervention (Vitisoft n'a pas d'appli téléphone)${vus.length ? ' : ' + vus.join(', ') : ''}`, !vus.length]); }
-      // au bureau du chai, le portable : Vitisoft mis en évidence, le pense-bête
+      // au bureau du chai, le portable : Gamma 2 d'abord (accuser réception du DAE du retour), puis Vitisoft
       { const BU = L.bureau, q = s => document.querySelector('#pc ' + s), clic = s => { const e = q(s); if (!e) throw new Error('absent du portable : ' + s); e.click(); CL.step(1); };
-        const toastPC = () => q('.pc-toast')?.textContent || '', vs = () => q('.vs-main')?.textContent || '';
+        const toastPC = () => q('.pc-toast')?.textContent || '', vs = () => q('.vs-main')?.textContent || '', gm = () => q('.gm')?.textContent || '';
         if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
         J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(15);
-        log.push(['entré au bureau du chai : plus de balise, l\'objectif dit Vitisoft', J.dedans === 'bureau' && H.cible === null && obj().includes('Vitisoft')]);
+        log.push(['entré au bureau du chai : plus de balise, l\'objectif dit Gamma 2', J.dedans === 'bureau' && H.cible === null && obj().includes('Gamma 2')]);
         J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
-        log.push([`assis au portable : l'icône de Vitisoft mise en évidence, le pense-bête « ${q('.pc-note')?.textContent} », l'objectif au-dessus (« ${q('#pc-obj')?.textContent} »)`,
-          J.pc.ouvert && !!q('.pc-ico.conseil[data-a="lancer:vitisoft"]') && (q('.pc-note')?.textContent || '').includes('Noter l\'habillage') && (q('#pc-obj')?.textContent || '').includes('Interventions')]);
-        clic('[data-a="lancer:vitisoft"]');
-        log.push(['Vitisoft s\'ouvre sur Produits / Stocks > Interventions : la consigne, « Nouvelle intervention » mis en évidence', J.pc.vue === 'interventions' && !!q('.vs-menu [data-a="vue:interventions"].on') && vs().includes('Touchez « Nouvelle intervention »') && !!q('[data-a="iv-nouvelle"].guide')]);
-        clic('[data-a="vue:accueil"]');
-        log.push(['revenu au tableau de bord : l\'entrée « Interventions » du menu mise en évidence', !!q('.vs-menu [data-a="vue:interventions"].guide')]);
-        clic('[data-a="vue:interventions"]'); clic('[data-a="iv-nouvelle"]');
-        log.push(['« Nouvelle intervention » : la saisie, le type mis en évidence ; seuls les produits qui ont des bouteilles nues', !!H.brouillon && !!q('[data-a="iv-type:habillage"].guide') && !!q('[data-a="iv-vin:clos2025"]') && !!q('[data-a="iv-vin:perrieres"]') && !q('[data-a="iv-vin:closRouge"]')]);
+        log.push([`assis au portable : l'icône de Gamma 2 mise en évidence, le pense-bête « ${q('.pc-note')?.textContent} », l'objectif au-dessus (« ${q('#pc-obj')?.textContent} »)`,
+          J.pc.ouvert && !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && (q('.pc-note')?.textContent || '').includes('accuser réception') && (q('.pc-note')?.textContent || '').includes('noter l\'habillage') && (q('#pc-obj')?.textContent || '').includes('DAE reçus')]);
+        // l'intervention avant d'avoir accusé réception : refusée
+        clic('[data-a="lancer:vitisoft"]'); clic('[data-a="vue:interventions"]'); clic('[data-a="iv-nouvelle"]');
+        log.push([`dans Vitisoft avant l'apurement : la consigne renvoie à Gamma 2 ; « Ajouter Intervention » refusé (« ${toastPC()} »)`, !H.brouillon && toastPC().includes('D\'abord Gamma 2') && vs().includes('DAE reçus')]);
+        clic('[data-a="lancer:gamma"]');
+        log.push(['Gamma 2 s\'ouvre sur « DAE reçus » : le DAE de l\'imprimerie (le Clos 2025 habillé, travail à façon), « Accuser réception » mis en évidence', J.pc.fenetre === 'gamma' && J.pc.gmOnglet === 'recus'
+          && gm().includes('Imprimerie Saint-Vincent') && gm().includes('Le Clos 2025 habillé') && gm().includes('retour des bouteilles habillées') && gm().includes('À recevoir') && !!q('[data-a="gm-accuser"].guide')]);
+        clic('[data-a="gm-accuser"]'); CL.step(5);
+        log.push([`réception accusée (${toastPC()}) : le DAE du retour apuré ; reste Vitisoft, son icône mise en évidence`, H.apure && !H.apurerAFaire && H.intervAFaire && gm().includes('Réception accusée') && !q('[data-a="gm-accuser"]')
+          && J.appliPC() === 'vitisoft' && !!q('.pc-t.guide[data-a="tache:vitisoft"]') && (q('#pc-obj')?.textContent || '').includes('Interventions')]);
+        clic('[data-a="tache:vitisoft"]'); clic('[data-a="vue:accueil"]');
+        log.push(['Vitisoft, au tableau de bord : l\'entrée « Interventions » du menu mise en évidence', !!q('.vs-menu [data-a="vue:interventions"].guide')]);
+        clic('[data-a="vue:interventions"]');
+        log.push(['Interventions, d\'après le SAV : le chemin « Produits / Gestion des stocks / Interventions », la consigne, « Ajouter Intervention » mis en évidence', J.pc.vue === 'interventions' && !!q('.vs-menu [data-a="vue:interventions"].on')
+          && vs().includes('Produits / Gestion des stocks / Interventions') && vs().includes('Touchez « Ajouter Intervention »') && !!q('[data-a="iv-nouvelle"].guide')]);
+        clic('[data-a="iv-nouvelle"]');
+        log.push(['« Ajouter Intervention » : « Sur le stock principal » mis en évidence (ou « Entre dépôts ») ; le produit prélevé : ceux qui ont des TB ; le produit final ajouté ; la date ; le titre',
+          !!H.brouillon && !!q('[data-a="iv-mode:principal"].guide') && !!q('[data-a="iv-mode:depots"]') && !!q('[data-a="iv-preleve:clos2025"]') && !!q('[data-a="iv-preleve:perrieres"]') && !q('[data-a="iv-preleve:closRouge"]')
+          && !!q('[data-a="iv-final:clos2025"]') && vs().includes('Produit prélevé') && vs().includes('Produit final ajouté') && vs().includes('Le Clos 2025 TB') && vs().includes('Le Clos 2025 habillé') && !!q('[data-a="iv-titre"]')]);
         const refus = [], essai = (attendu) => { clic('[data-a="iv-enregistrer"]'); const t = toastPC(); refus.push([attendu, t, !H.interv && t.includes(attendu)]); };
-        essai('type');
-        clic('[data-a="iv-type:habillage"]'); essai('le Clos 2025');
-        clic('[data-a="iv-vin:perrieres"]'); essai('pas habillé aujourd\'hui');
-        clic('[data-a="iv-vin:clos2025"]'); essai('six palox');
+        essai('Sur le stock principal');
+        clic('[data-a="iv-mode:depots"]'); essai('stock principal');
+        clic('[data-a="iv-mode:principal"]'); essai('le Clos 2025 TB');
+        clic('[data-a="iv-preleve:perrieres"]'); essai('pas habillé aujourd\'hui');
+        clic('[data-a="iv-preleve:clos2025"]'); essai('six palox');
         for (let k = 0; k < 5; k++) clic('[data-a="iv-qte:1"]');
         essai((3000).toLocaleString('fr-FR') + ' bouteilles');
         for (let k = 0; k < 2; k++) clic('[data-a="iv-qte:1"]');
-        essai('il n\'y a que ' + (3605).toLocaleString('fr-FR'));
-        log.push([`ce qui ne correspond pas est refusé, et le jeu dit pourquoi : ${refus.map(([a, t, c]) => (c ? '' : '[raté] ') + t).join(' / ')}`, refus.length === 6 && refus.every(r => r[2])]);
-        clic('[data-a="iv-qte:-1"]');
-        log.push([`${H.brouillon.qte} bouteilles : « Enregistrer » mis en évidence ; avant, nues (tirées-bouchées), après, habillées`, H.brouillon.qte === 3600 && !!q('[data-a="iv-enregistrer"].guide') && vs().includes('Nues (tirées-bouchées)') && vs().includes('Habillées')]);
+        essai('il n\'y en a que ' + (3605).toLocaleString('fr-FR'));
+        clic('[data-a="iv-qte:-1"]'); essai('produit final ajouté');
+        clic('[data-a="iv-final:closBlanc"]'); essai('pas le même vin');
+        clic('[data-a="iv-final:clos2025"]'); essai('titre');
+        log.push([`ce qui ne correspond pas est refusé, et le jeu dit pourquoi : ${refus.map(([a, t, c]) => (c ? '' : '[raté] ') + t).join(' / ')}`, refus.length === 10 && refus.every(r => r[2])]);
+        clic('[data-a="iv-titre"]');
+        log.push([`${H.brouillon.qte} bouteilles, du Clos 2025 TB au Clos 2025 habillé, le titre « Habillage du Clos 2025 » : « Valider l'intervention » mis en évidence`, H.brouillon.qte === 3600 && !!q('[data-a="iv-enregistrer"].guide') && vs().includes('Habillage du Clos 2025') && vs().includes('Valider l\'intervention')]);
         clic('[data-a="iv-enregistrer"]'); CL.step(15);
         const rangs = [...document.querySelectorAll('#pc .vs-main tbody tr')].map(r => [...r.cells].map(c => c.textContent.trim()).join(' | ')), clos = rangs.find(r => r.startsWith('Le Clos 2025')) || '';
-        log.push([`enregistrée (${toastPC()}) : Vitisoft montre le stock, le Clos 2025 « ${clos} » : 3 600 habillées, prêtes à vendre, 5 nues (le carton du chai) ; la mission 3 est gagnée`,
+        log.push([`validée (${toastPC()}) : Vitisoft montre le stock, le Clos 2025 « ${clos} » : 3 600 habillées, prêtes à vendre, 5 TB (le carton du chai) ; la mission 3 est gagnée`,
           H.interv && H.etape === 'fin' && CL.SAUVE.gagnees.habillage === true && J.pc.vue === 'produits' && toastPC().includes('INT-0042')
-          && clos === 'Le Clos 2025, rouge | Bouteille 75 cl | 5 | ' + (3600).toLocaleString('fr-FR') && !!q('.vs-main .vs-ok') && vs().includes('prêt à vendre et ce qui reste à habiller')]);
-        log.push([`au-dessus du portable, l'objectif : « ${q('#pc-obj')?.textContent} » ; le pense-bête coché`, (q('#pc-obj')?.textContent || '').includes('levez-vous') && !!q('.pc-note .ok')]);
+          && clos === 'Le Clos 2025, rouge | Bouteille 75 cl | 5 | ' + (3600).toLocaleString('fr-FR') && !!q('.vs-main .vs-ok') && vs().includes('TB (tirées-bouchées)') && vs().includes('prêt à vendre et ce qui reste à habiller')]);
+        log.push([`au-dessus du portable, l'objectif : « ${q('#pc-obj')?.textContent} » ; le pense-bête coché`, (q('#pc-obj')?.textContent || '').includes('levez-vous') && q('.pc-note')?.querySelectorAll('.ok').length === 2]);
         clic('[data-a="vue:interventions"]');
         const l0 = [...(q('.vs-main tbody tr')?.cells || [])].map(c => c.textContent.trim()).join(' | ');
-        log.push([`Interventions : la nouvelle en tête (« ${l0.trim()} ») ; plus de « Nouvelle intervention »`, l0.includes('INT-0042') && l0.includes((d => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`)(new Date(Date.UTC(2026, 11, 8 + Math.floor(J.minutes / 1440))))) && l0.includes('Habillage') && l0.includes('Le Clos 2025') && !q('[data-a="iv-nouvelle"]')]);
+        log.push([`Interventions : la nouvelle en tête (« ${l0.trim()} ») ; plus d'« Ajouter Intervention »`, l0.includes('INT-0042') && l0.includes((d => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`)(new Date(Date.UTC(2026, 11, 8 + Math.floor(J.minutes / 1440))))) && l0.includes('Habillage du Clos 2025') && l0.includes('Le Clos 2025 TB') && l0.includes('Le Clos 2025 habillé') && !q('[data-a="iv-nouvelle"]')]);
         CL.step(60 * 8);
         log.push(['assis, la carte de fin attend qu\'on se lève', !J.finVue && H.etape === 'fin']);
         clic('[data-a="quitter"]'); CL.finirGeste(); CL.step(60 * 2); }
@@ -8517,27 +8629,64 @@ if (scenario === 'ordinateur') {
     tel.fermer();
     return log;
   });
-  // 3 bis. l'habillage noté dans Vitisoft (Teddy, 12/12/2026) : les palox habillés rangés au chai (l'état posé d'un coup),
-  // Produits / Stocks > Interventions, une intervention « Habillage » ; le stock
-  await etape('mission 3, Vitisoft', () => {
+  // 3 bis. le DAE des palox dans Gamma 2 (Teddy, 13/12/2026) et l'habillage noté dans Vitisoft (12/12/2026) : la remorque
+  // prête, le DAE saisi et émis ; puis les palox habillés rangés au chai (l'état posé d'un coup), le DAE du retour apuré,
+  // Produits / Gestion des stocks / Interventions, « Ajouter Intervention » ; le stock
+  await etape('mission 3, Gamma 2', () => {
     const log = [], J = CL.jeu, H = CL.habillage, q = s => document.querySelector('#pc ' + s), nb = n => n.toLocaleString('fr-FR');
     const clos = () => [...document.querySelectorAll('#pc .vs-main tbody tr')].map(r => [...r.cells].map(c => c.textContent.trim())).find(c => c[0].startsWith('Le Clos 2025')) || [];
-    ASSIS(); CLIC('[data-a="lancer:vitisoft"]'); CLIC('[data-a="vue:produits"]');
-    log.push([`avant l'habillage, Produits : le Clos 2025 nu (${clos().join(' | ')}) ; rien de mis en évidence dans le menu`, clos()[2] === nb(3605) && clos()[3] === '0' && !q('.vs-menu .guide') && !H.intervAFaire]);
+    const gm = () => q('.gm')?.textContent || '';
+    ASSIS();
+    log.push(['la remorque prête, la fiche envoyée : l\'icône de Gamma 2 mise en évidence, le pense-bête « Dans Gamma 2 »', H.daeAFaire && J.appliPC() === 'gamma' && !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && q('.pc-note').textContent.includes('Dans Gamma 2')]);
+    CLIC('[data-a="lancer:vitisoft"]'); CLIC('[data-a="vue:produits"]');
+    log.push([`avant l'habillage, Produits : le Clos 2025 TB (${clos().join(' | ')}) ; rien de mis en évidence dans le menu ; la consigne : le DAE se fait dans Gamma 2`, clos()[2] === nb(3605) && clos()[3] === '0' && !q('.vs-menu .guide') && !H.intervAFaire && q('.vs-main').textContent.includes('se fait dans Gamma 2')]);
     CLIC('[data-a="vue:interventions"]'); CLIC('[data-a="iv-nouvelle"]');
-    log.push([`« Nouvelle intervention » avant que les palox soient au chai : refusée (« ${q('.pc-toast')?.textContent} »)`, !H.brouillon && (q('.pc-toast')?.textContent || '').includes('pas encore au chai')]);
+    log.push([`« Ajouter Intervention » avant que les palox soient au chai : refusée (« ${q('.pc-toast')?.textContent} »)`, !H.brouillon && (q('.pc-toast')?.textContent || '').includes('pas encore au chai')]);
+    CLIC('[data-a="lancer:gamma"]');
+    log.push(['Gamma 2 : « Créer DAE », « Saisir DAE » mis en évidence', J.pc.fenetre === 'gamma' && J.pc.gmOnglet === 'creer' && !!q('[data-a="gm-saisir"].guide')]);
+    CLIC('[data-a="gm-saisir"]'); CLIC('[data-a="gm-nationale"]'); CLIC('[data-a="gm-dest:imprimerie"]');
+    return log;
+  });
+  await capture('ordi-gamma-etape1');
+  await etape('mission 3, Gamma 2, les articles', () => {
+    const log = [], H = CL.habillage, q = s => document.querySelector('#pc ' + s), gm = () => q('.gm')?.textContent || '';
+    CLIC('[data-a="gm-suivant"]'); CLIC('[data-a="gm-mention"]'); CLIC('[data-a="gm-suivant"]'); CLIC('[data-a="gm-article:clos2025"]');
+    for (let k = 0; k < 6; k++) CLIC('[data-a="gm-qte:1"]');
+    log.push(['les articles avant façonnage : le Clos 2025 TB, 3 600 bouteilles, 27,00 hL ; « Émettre le DAE » mis en évidence', H.brouillonDae?.etape === 3 && H.brouillonDae.qte === 3600 && gm().includes('27,00 hL') && !!q('[data-a="gm-emettre"].guide')]);
+    return log;
+  });
+  await capture('ordi-gamma-articles');
+  await etape('mission 3, Gamma 2, le DAE émis', () => {
+    const log = [], H = CL.habillage, q = s => document.querySelector('#pc ' + s), gm = () => q('.gm')?.textContent || '';
+    CLIC('[data-a="gm-emettre"]'); CL.step(90);
+    log.push(['émis : le récapitulatif, sans numéro ; Gamma 2 n\'est plus mis en évidence', H.daeAller && gm().includes('DAE émis') && gm().includes('Imprimerie Saint-Vincent') && !/\bFR[0-9A-Z]{11}\b/.test(gm()) && !q('.pc-ico.conseil[data-a="lancer:gamma"]') && !q('.pc-t.guide')]);
+    return log;
+  });
+  await capture('ordi-gamma-dae');
+  await etape('mission 3, le retour', () => {
+    const log = [], J = CL.jeu, H = CL.habillage, q = s => document.querySelector('#pc ' + s);
     CLIC('[data-a="quitter"]'); CL.finirGeste(); CL.step(10);
     H.bat = 'ok'; H.livre = true; H.decharge = true; H.sms = true; H.smsLu = true; H.rentree = true; H.marc = false; CL.step(5);
     ASSIS();
-    log.push(['les palox au chai, assis : l\'icône de Vitisoft mise en évidence, le pense-bête « Noter l\'habillage du Clos 2025 »', !!q('.pc-ico.conseil[data-a="lancer:vitisoft"]') && q('.pc-note').textContent.includes('Noter l\'habillage')]);
-    CLIC('[data-a="lancer:vitisoft"]');
-    log.push(['Vitisoft s\'ouvre sur Interventions, la consigne, le bouton mis en évidence', J.pc.vue === 'interventions' && !!q('[data-a="iv-nouvelle"].guide') && !!q('.vs-consigne')]);
-    CLIC('[data-a="iv-nouvelle"]'); CLIC('[data-a="iv-type:habillage"]'); CLIC('[data-a="iv-vin:closBlanc"]');
+    log.push(['les palox au chai, assis : l\'icône de Gamma 2 mise en évidence, le pense-bête « Au retour de l\'imprimerie »', !!q('.pc-ico.conseil[data-a="lancer:gamma"]') && q('.pc-note').textContent.includes('accuser réception') && q('.pc-note').textContent.includes('noter l\'habillage')]);
+    CLIC('[data-a="lancer:gamma"]');
+    log.push(['Gamma 2 s\'ouvre sur « DAE reçus » : « Accuser réception » mis en évidence', J.pc.gmOnglet === 'recus' && !!q('[data-a="gm-accuser"].guide')]);
+    return log;
+  });
+  await capture('ordi-gamma-recu');
+  await etape('mission 3, Vitisoft', () => {
+    const log = [], J = CL.jeu, H = CL.habillage, q = s => document.querySelector('#pc ' + s), nb = n => n.toLocaleString('fr-FR');
+    const clos = () => [...document.querySelectorAll('#pc .vs-main tbody tr')].map(r => [...r.cells].map(c => c.textContent.trim())).find(c => c[0].startsWith('Le Clos 2025')) || [];
+    CLIC('[data-a="gm-accuser"]');
+    log.push(['réception accusée : Vitisoft mis en évidence dans la barre des tâches', H.apure && !!q('.pc-t.guide[data-a="tache:vitisoft"]')]);
+    CLIC('[data-a="tache:vitisoft"]'); CLIC('[data-a="vue:interventions"]');
+    log.push(['Vitisoft, Interventions : la consigne, « Ajouter Intervention » mis en évidence', J.pc.vue === 'interventions' && !!q('[data-a="iv-nouvelle"].guide') && !!q('.vs-consigne')]);
+    CLIC('[data-a="iv-nouvelle"]'); CLIC('[data-a="iv-mode:principal"]'); CLIC('[data-a="iv-preleve:closBlanc"]');
     for (let k = 0; k < 6; k++) CLIC('[data-a="iv-qte:1"]');
-    CLIC('[data-a="iv-enregistrer"]');
-    log.push([`un autre vin : refusé (« ${q('.pc-toast')?.textContent} »)`, !H.interv && (q('.pc-toast')?.textContent || '').includes('Cuvée du Clos, blanc')]);
-    CLIC('[data-a="iv-vin:clos2025"]'); CLIC('[data-a="iv-enregistrer"]');
-    log.push(['le Clos 2025, 3 600 bouteilles : enregistrée ; Produits : 3 600 habillées, 5 nues', H.interv && J.pc.vue === 'produits' && clos()[2] === '5' && clos()[3] === nb(3600)]);
+    CLIC('[data-a="iv-final:clos2025"]'); CLIC('[data-a="iv-titre"]'); CLIC('[data-a="iv-enregistrer"]');
+    log.push([`un autre vin : refusé (« ${q('.pc-toast')?.textContent} »)`, !H.interv && (q('.pc-toast')?.textContent || '').includes('Cuvée du Clos blanc TB')]);
+    CLIC('[data-a="iv-preleve:clos2025"]'); CLIC('[data-a="iv-enregistrer"]');
+    log.push(['le Clos 2025, 3 600 bouteilles : validée ; Produits : 3 600 habillées, 5 TB', H.interv && J.pc.vue === 'produits' && clos()[2] === '5' && clos()[3] === nb(3600)]);
     return log;
   });
   await capture('ordi-stock');
@@ -9643,16 +9792,27 @@ if (scenario === 'lissage-jeu') {
   await pas('m3-perso', () => { TC('[data-a="vc-lg:de"]'); TC('[data-a="vc-fermer-test"]'); TC('[data-a="vc-telecharger"]'); });
   await pas('m3-partage', () => { TC('[data-a="vc-dl"]'); });
   await pas('m3-envoye', () => { TC('[data-a="vc-envoyer"]'); CL.step(5); });
-  // (12/12/2026) l'habillage noté dans Vitisoft, au portable du bureau du chai : les palox au chai (l'état posé d'un coup)
-  await pas('m3-pc-interventions', () => {
-    const H = CL.habillage; CL.jeu.tel.fermer(); CL.step(5);
+  // (13/12/2026) le DAE des palox dans Gamma 2, au portable du bureau du chai : la saisie, ses étapes, émis
+  await pas('m3-pc-gamma', () => {
+    CL.jeu.tel.fermer(); CL.step(5);
+    if (!ASSIS()) return 'pas assis au portable';
+    CLIC('[data-a="lancer:gamma"]'); CLIC('[data-a="gm-saisir"]'); CLIC('[data-a="gm-nationale"]'); CLIC('[data-a="gm-dest:imprimerie"]');
+  });
+  await pas('m3-pc-gamma-refus', () => { CLIC('[data-a="gm-suivant"]'); CLIC('[data-a="gm-suivant"]'); });
+  await pas('m3-pc-gamma-articles', () => { CLIC('[data-a="gm-mention"]'); CLIC('[data-a="gm-suivant"]'); CLIC('[data-a="gm-article:clos2025"]'); for (let k = 0; k < 6; k++) CLIC('[data-a="gm-qte:1"]'); });
+  await pas('m3-pc-gamma-dae', () => { CLIC('[data-a="gm-emettre"]'); CL.step(90); if (!CL.habillage.daeAller) return 'pas émis'; });
+  // (12/12/2026) au retour, les palox au chai (l'état posé d'un coup) : Gamma 2, le DAE de l'imprimerie à accuser ; puis
+  // l'habillage noté dans Vitisoft
+  await pas('m3-pc-gamma-recu', () => {
+    const H = CL.habillage; CLIC('[data-a="quitter"]'); CL.finirGeste(); CL.step(5);
     H.bat = 'ok'; H.livre = true; H.decharge = true; H.sms = true; H.smsLu = true; H.rentree = true; H.marc = false; CL.step(5);
     if (!ASSIS()) return 'pas assis au portable';
-    CLIC('[data-a="lancer:vitisoft"]');
+    CLIC('[data-a="lancer:gamma"]');
   });
-  await pas('m3-pc-saisie', () => { CLIC('[data-a="iv-nouvelle"]'); CLIC('[data-a="iv-type:habillage"]'); });
-  await pas('m3-pc-refus', () => { CLIC('[data-a="iv-vin:perrieres"]'); for (let k = 0; k < 6; k++) CLIC('[data-a="iv-qte:1"]'); CLIC('[data-a="iv-enregistrer"]'); });
-  await pas('m3-pc-stock', () => { CLIC('[data-a="iv-vin:clos2025"]'); CLIC('[data-a="iv-enregistrer"]'); if (!CL.habillage.interv) return 'pas enregistrée'; });
+  await pas('m3-pc-interventions', () => { CLIC('[data-a="gm-accuser"]'); CLIC('[data-a="lancer:vitisoft"]'); CLIC('[data-a="vue:interventions"]'); if (!CL.habillage.apure) return 'pas apuré'; });
+  await pas('m3-pc-saisie', () => { CLIC('[data-a="iv-nouvelle"]'); CLIC('[data-a="iv-mode:principal"]'); });
+  await pas('m3-pc-refus', () => { CLIC('[data-a="iv-preleve:perrieres"]'); for (let k = 0; k < 6; k++) CLIC('[data-a="iv-qte:1"]'); CLIC('[data-a="iv-final:clos2025"]'); CLIC('[data-a="iv-titre"]'); CLIC('[data-a="iv-enregistrer"]'); });
+  await pas('m3-pc-stock', () => { CLIC('[data-a="iv-preleve:clos2025"]'); CLIC('[data-a="iv-enregistrer"]'); if (!CL.habillage.interv) return 'pas enregistrée'; });
   await pas('m3-pc-liste', () => { CLIC('[data-a="vue:interventions"]'); });
   await pas('fin-m3', () => { CLIC('[data-a="quitter"]'); CL.finirGeste(); CL.step(60 * 8); if (!CL.jeu.finVue) return 'pas de carte de fin'; });
   if (erreurs.length) console.log('(lissage-jeu : ' + erreurs.length + ' écart(s) relevé(s))');
@@ -11300,7 +11460,7 @@ if (scenario === 'fin') {
     const H = CL.habillage, vendu = [...T, Q.degust.facture].reduce((n, t) => n + t.lignes.reduce((m, [id, x]) => m + (id === 'clos2025' ? x : 0), 0), 0);
     const SC = H.stock().find(s => s[0] === 'clos2025'), I = H.interventions()[0], html = J.pc.habillStock();
     log.push([`l'habillage noté dans Vitisoft : ${I[0]} du ${I[1]}, ${I[4]} bouteilles du Clos 2025 ; le stock, ${SC[3]} habillées (3 600 moins ${vendu} vendues), ${SC[2]} nues ; rien à faire au portable`,
-      H.intervFaite && !H.intervAFaire && I[0] === 'INT-0042' && I[1] === '10/12/2026' && I[4] === 3600 && SC[2] === 5 && vendu > 0 && SC[3] === 3600 - vendu && html.includes('vs-ok') && !J.pc.aFaireHabill()]);
+      H.intervFaite && !H.intervAFaire && I[0] === 'INT-0042' && I[1] === '10/12/2026' && I[5] === 3600 && SC[2] === 5 && vendu > 0 && SC[3] === 3600 - vendu && html.includes('vs-ok') && !J.pc.aFaireHabill()]);
     return log;
   };
   // Brigitte, l'adjointe aux fêtes (la mairie, du lundi au vendredi) : ce que dit l'étiquette à côté d'elle, à 9 h 30

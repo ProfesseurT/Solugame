@@ -1032,8 +1032,9 @@ function viderCartons(v) {
 }
 jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // assis au portable du bureau du chai : l'appli que la mission en cours attend (son icône mise en évidence, pc.js) :
-// Viticode quand le bulletin du labo est là et la fiche pas encore envoyée (mission 3), Vitisoft quand les palox habillés
-// sont rangés au chai (l'intervention d'habillage) ; le Registre phyto quand une parcelle traitée attend sa saisie
+// Viticode quand le bulletin du labo est là et la fiche pas encore envoyée (mission 3), Gamma 2 pour le DAE des palox
+// (avant de partir ; au retour, l'accuser), Vitisoft quand les palox habillés sont rangés au chai et le DAE du retour
+// apuré (l'intervention d'habillage) ; le Registre phyto quand une parcelle traitée attend sa saisie
 // (mission 2) ; sinon Vitisoft ou Le bureau (mission.js : ouvrirPC)
 jeu.appliPC = () => {
   const v = mission.ouvrirPC(), H = habillage, R = traitement, Q = portesOuvertes;
@@ -1041,6 +1042,7 @@ jeu.appliPC = () => {
   // (mission 4 : Vitisoft ou Brevo, d'après l'ordinateur, pc.js : appliPortes ; la caisse s'ouvre à sa table, pas ici)
   if (Q.actif) { const a = pc.appliPortes ? pc.appliPortes() : Q.appli; if (a && a !== 'caisse') return a; }
   if (H.actif && H.bulletin && !H.envoye) return 'viticode';
+  if (H.daeAFaire || H.apurerAFaire) return 'gamma'; // (le DAE des palox dans Gamma 2 : à l'aller, puis au retour)
   if (H.intervAFaire) return 'vitisoft';
   if (R.actif && R.aNoter.length) return 'phyto';
   return v;

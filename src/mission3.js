@@ -10,19 +10,31 @@
 // 3. Dans Viticode (téléphone) : la fiche produit, avec les valeurs du bulletin ; publiée, elle a son QR code ; on la
 //    teste ; on personnalise le QR code (le titre « Ingrédients » et le pied de page de la valeur énergétique restent),
 //    on le télécharge et on l'envoie à l'imprimerie ; on valide son BAT (Messages).
-// 4. En tracteur (lui seul tire la remorque), arrêté devant le timon : il recule tout seul, Marc lève la béquille et met
+// 4. (Teddy, 13/12/2026 : le vin part pour un autre site, un entrepositaire agréé : il lui faut un DAE ; textes.js
+//    HABILLAGE.dae, ses sources) Au bureau du chai, sur le portable : Gamma 2, dans le navigateur ; Créer DAE, Saisir DAE,
+//    Circulation nationale, le destinataire (l'imprimerie, par son nom), la mention « travail à façon », les articles avant
+//    façonnage (le Clos 2025 TB, 3 600 bouteilles), Émettre. Placé là, une fois les palox sur la remorque (Marc l'a
+//    préparée pendant le labo) et avant l'attelage : le papier précède le départ (le DAE se fait à l'expédition, il reprend
+//    les marchandises telles qu'elles partent), et le tracteur attelé part ensuite d'une traite, sans qu'on le laisse au
+//    bord de l'allée pour aller au bureau. Attelée sans lui (on peut), elle ne quitte pas le domaine (retenir : jamais
+//    d'échappatoire aux douanes) ; Marc le dit.
+// 5. En tracteur (lui seul tire la remorque), arrêté devant le timon : il recule tout seul, Marc lève la béquille et met
 //    la goupille ; on reste au volant.
-// 5. À l'imprimerie : on dételle dans la cour ; Julien, l'étiqueteur, rentre les palox au chariot élévateur ; la ligne
-//    tourne. L'habillage prend l'après-midi : on rentre dormir (ou six heures passent) ; le message de l'imprimerie
-//    arrive (la photo d'une bouteille habillée, le lien de sa fiche) : la remorque est rechargée, tournée vers la sortie.
-// 6. On va la chercher en tracteur : Julien aide à atteler ; on la ramène au chai, on la dételle ; Marc rentre les palox.
-// 7. (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire l'intervention dans Vitisoft : habillage ») Au bureau du
-//    chai, sur le portable (Vitisoft n'a pas d'appli téléphone) : Produits / Stocks > Interventions, une intervention
-//    « Habillage », le Clos 2025, les 3 600 bouteilles des six palox, de nues à habillées ; refusée quand elle ne correspond
-//    pas (le jeu dit pourquoi) ; enregistrée, le stock (Produits) montre le Clos 2025 habillé, prêt à vendre, et ce qui
-//    reste nu : c'est fini. Notée à ce moment-là : les bouteilles sont rentrées au chai, comptées, prêtes à vendre (une
-//    opération de stock se note quand la marchandise est là), et le bureau est au bout du chai, à quelques pas ; avant les
-//    portes ouvertes, où la caisse les vend.
+// 6. À l'imprimerie : on dételle dans la cour ; Julien, l'étiqueteur, apure le DAE dans Gamma 2 (il le dit) et rentre les
+//    palox au chariot élévateur ; la ligne tourne. L'habillage prend l'après-midi : on rentre dormir (ou six heures
+//    passent) ; le message de l'imprimerie arrive (la photo d'une bouteille habillée, le lien de sa fiche, le DAE du retour
+//    qu'il a émis) : la remorque est rechargée, tournée vers la sortie.
+// 7. On va la chercher en tracteur : Julien aide à atteler ; on la ramène au chai, on la dételle ; Marc rentre les palox.
+// 8. Au bureau du chai, sur le portable : Gamma 2, DAE reçus, on accuse réception du DAE du retour (on l'apure : les
+//    bouteilles entrent dans la comptabilité matière) ; puis (Teddy, 12/12/2026 : « pour l'habillage, il faudrait faire
+//    l'intervention dans Vitisoft : habillage » ; 13/12/2026, d'après le SAV : « on passe des TB aux bouteilles habillées
+//    via une intervention ») Vitisoft (il n'a pas d'appli téléphone) : Produits / Gestion des stocks / Interventions,
+//    « Ajouter Intervention », sur le stock principal, le produit prélevé (le Clos 2025 TB, 3 600 bouteilles), le produit
+//    final ajouté (le Clos 2025 habillé), la date et le titre, valider ; refusée quand elle ne correspond pas (le jeu dit
+//    pourquoi) ; validée, le stock (Produits) montre le Clos 2025 habillé, prêt à vendre, et ce qui reste TB : c'est fini.
+//    Notée à ce moment-là : les bouteilles sont rentrées au chai, comptées, prêtes à vendre (une opération de stock se note
+//    quand la marchandise est là), et le bureau est au bout du chai, à quelques pas ; avant les portes ouvertes, où la
+//    caisse les vend.
 // Pour finir toujours : l'objectif est recalculé d'après l'état ; arrivé quelque part trop tôt, on entend ce qui manque ;
 // la fiche ne se publie que si elle correspond au bulletin, et le téléphone dit pourquoi.
 // La nuit (Teddy, 26/11/2026 : les professionnels ne travaillent pas la nuit ; outils.js, HORAIRES) : le labo ferme à
@@ -35,7 +47,8 @@
 import { HABILLAGE as HX, PORTES_MISSION as PM, energie } from './textes.js';
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
-import { ouvert, minutesOuvertes, heureDe, dateJeu, jourDe, HORAIRES } from './outils.js';
+import { ouvert, minutesOuvertes, heureDe, dateJeu, jourDe, HORAIRES, borne } from './outils.js';
+import { DOMAINE } from './mission5.js'; // (le bord du domaine : les palox attelés sans DAE n'en sortent pas, comme la citerne)
 
 const RAPPEL = 8;        // secondes au moins entre deux aides dites en route
 const BULLETIN = 25;     // secondes entre l'échantillon donné et le bulletin du labo
@@ -68,8 +81,12 @@ export class Habillage {
     this.sms = false; this.smsLu = false; this.tSms = 0; // le message de l'imprimerie : c'est habillé
     this.rentree = false;   // ramenée au chai, les palox rentrés : c'est fini
     this.marc = false;      // posée au chai : Marc rentre les palox au transpalette (main.js : jeu.marc)
+    this.daeAller = false;  // le DAE des palox émis dans Gamma 2 (pc.js) : ils peuvent quitter le domaine
+    this.brouillonDae = null; // sa saisie en cours : { etape, nationale, dest, mention, article, qte } (pas gardée)
+    this.departDit = 0;     // retenu au bord du domaine sans DAE : dit une fois par tentative (retenir)
+    this.apure = false;     // le DAE du retour (émis par l'imprimerie) apuré dans Gamma 2 : réception accusée
     this.interv = false; this.minInterv = null; // l'habillage noté dans Vitisoft (pc.js : Interventions), et à quelle heure du jeu
-    this.brouillon = null;  // la nouvelle intervention en cours de saisie dans Vitisoft : { type, vin, qte } (pas gardée)
+    this.brouillon = null;  // l'intervention en cours de saisie dans Vitisoft : { mode, preleve, qte, final, titre } (pas gardée)
     this.occupe = false;
     this.message = HX.messages.imprimerie.apercu; this.fil = 'imprimerie';
     this.objAff = null; this.itin = null; this.tItin = 0; this.tObj = 0;
@@ -101,6 +118,7 @@ export class Habillage {
     if (this.echantillon === 'pris') return labo ? null : 'labo';
     // le bulletin arrivé : la fiche, le QR code, l'envoi, le BAT à valider se font seuls (le BAT, lui, attend l'imprimerie)
     if (this.bulletin && this.bat !== 'ok' && (!this.envoye || this.bat === 'recu' || imp)) return null;
+    if (!this.daeAller) return null; // (le DAE dans Gamma 2, au bureau du chai : à toute heure)
     if (!this.attelee) return dom ? null : 'marc';
     if (!this.bulletin) return labo ? null : 'bulletin';
     if (this.bat !== 'ok') return imp ? null : 'bat';
@@ -127,6 +145,7 @@ export class Habillage {
       publiee: this.publiee, testee: this.testee, telecharge: this.telecharge, envoye: this.envoye, bat: this.bat,
       annonce: this.annonce, livre: this.livre, decharge: this.decharge, minD: this.minDecharge, sms: this.sms, smsLu: this.smsLu,
       rentree: this.rentree || ['fin', 'dodo', 'libre'].includes(this.etape), interv: this.interv, minI: this.minInterv,
+      daeA: this.daeAller, apure: this.apure,
     };
   }
   reprendre(o) {
@@ -138,6 +157,8 @@ export class Habillage {
     this.minDecharge = o.minD ?? this.j.minutes; this.sms = !!o.sms; this.smsLu = !!o.smsLu; this.rentree = !!o.rentree;
     // (l'intervention dans Vitisoft ; une partie d'avant elle : les palox rentrés, la mission était gagnée)
     this.interv = o.interv ?? this.rentree; this.minInterv = o.minI ?? null; this.brouillon = null;
+    // (le DAE des palox ; une partie d'avant lui : les palox partis, il était fait ; l'habillage noté, le retour apuré)
+    this.daeAller = o.daeA ?? !!(o.livre || o.sms || o.rentree); this.apure = o.apure ?? this.interv; this.brouillonDae = null; this.departDit = 0;
     this.dit = true;
     this.fil = this.sms ? 'imprimerie' : this.bulletin && !this.envoye ? 'labo' : 'imprimerie';
     // (une partie d'avant la mission 4, l'habillage fini : rentrer dormir, les portes ouvertes au réveil)
@@ -157,10 +178,10 @@ export class Habillage {
     if (this.etape === 'debut' || this.etape === 'message') { this.aller('jour'); this.j.hud.dire(HX.dialogues.luMessage); }
   }
 
-  // La prochaine destination : le chai (l'échantillon, à pied), le labo, la remorque au domaine (l'atteler en tracteur),
-  // la cour de l'imprimerie ; la maison (dormir, l'habillage en cours) ; l'imprimerie (la reprendre) ; le chai (la poser) ;
-  // le bureau du chai (l'intervention dans Vitisoft ; rien une fois dedans). Rien tant qu'il reste à faire sur le téléphone
-  // avant de partir.
+  // La prochaine destination : le chai (l'échantillon, à pied), le labo, le bureau du chai (le DAE dans Gamma 2), la
+  // remorque au domaine (l'atteler en tracteur), la cour de l'imprimerie ; la maison (dormir, l'habillage en cours) ;
+  // l'imprimerie (la reprendre) ; le chai (la poser) ; le bureau du chai (le DAE du retour, l'intervention dans Vitisoft).
+  // Rien une fois dans le bureau du chai, ni tant qu'il reste à faire sur le téléphone avant de partir.
   get prochain() {
     const L = this.j.lieux, R = this.R;
     if (this.marc) return null;
@@ -172,6 +193,8 @@ export class Habillage {
     if (this.echantillon === 'pris') return { lieu: L.arrets.labo, nom: 'Labo d\'œnologie' };
     // (le bulletin arrivé : Viticode, sur le téléphone, d'abord ; pas de balise tant que la fiche et le BAT ne sont pas faits)
     if (this.bulletin && this.bat !== 'ok') return null;
+    // le DAE des palox, au bureau du chai (attelée sans lui aussi : elle ne part pas)
+    if (!this.daeAller) return this.j.dedans === 'bureau' || this.j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
     // l'atteler : la balise devant le timon (la conduite assistée s'y arrête, alignée)
     if (!this.attelee) return { lieu: R.approche, nom: 'Remorque du Clos' };
     if (this.bat !== 'ok') return null;
@@ -211,7 +234,8 @@ export class Habillage {
     if (e === 'libre') return O.fin;
     if (e === 'dodo') return PM.dodo3;
     if (this.marc) return O.marc;
-    if (this.rentree) return this.j.pc.ouvert ? O.intervPC : O.interv; // (les palox au chai : l'intervention dans Vitisoft)
+    // (les palox au chai : le DAE du retour à apurer dans Gamma 2, puis l'intervention dans Vitisoft)
+    if (this.rentree) return this.apure ? (this.j.pc.ouvert ? O.intervPC : O.interv) : this.j.pc.ouvert ? O.apurerPC : O.apurer;
     const nuit = this.nuit;
     if (nuit) return O.nuit[nuit];
     if (this.sms) return this.attelee ? O.chai : this.enTracteur ? O.reprendre : O.reprendreTracteur;
@@ -231,6 +255,8 @@ export class Habillage {
       if (!this.envoye) return O.envoyer;
       return this.bat === 'recu' ? O.bat : O.envoyer;
     }
+    // (le DAE, dans Gamma 2 ; pas encore rentré au domaine : Marc prépare la remorque)
+    if (!this.daeAller) return this.j.pc.ouvert ? O.daePC : this.attelee ? O.daeAttelee : this.annonce ? O.dae : O.daeRetour;
     if (!this.attelee && !this.annonce) return O.retour;
     if (!this.attelee) return this.enTracteur ? O.atteler : O.tracteur;
     if (!this.bulletin) return O.analyse;
@@ -304,13 +330,15 @@ export class Habillage {
   // pose. Arrêté quelque part trop tôt, on entend ce qui manque.
   jour() {
     const j = this.j, L = j.lieux, R = this.R;
+    // les palox attelés sans DAE : ils ne quittent pas le domaine (jamais d'échappatoire aux douanes)
+    if (this.attelee && !this.livre && !this.sms && !this.daeAller && this.enTracteur && !this.occupe && !j.gestes.actif) this.retenir();
     if (this.occupe || j.gestes.actif || j.tel.ouvert || j.pc.ouvert) return;
     const v = j.auVolant ? Math.abs(j.tr.v) : 0, lent = j.auVolant && v < 2.5, arrete = !j.auVolant || v < 0.6;
     // la remorque préparée : Marc le dit quand on revient au domaine (s'il est là : la nuit, il est rentré chez lui)
     if (this.prete && !this.annonce && !this.livre && this.c.salarie.etat === 'dehors' && j.distance(R.ici) < 34) {
       this.annonce = true; this.itin = null;
       this.c.salarie.p.saluer?.();
-      j.hud.dire(this.enTracteur ? HX.dialogues.preteTracteur : HX.dialogues.prete);
+      const D = HX.dialogues; j.hud.dire(this.daeAller ? (this.enTracteur ? D.preteTracteur : D.prete) : this.enTracteur ? D.preteTracteurDae : D.preteDae);
       return;
     }
     // la remorque, à sa place au domaine : en tracteur, devant le timon, on l'attelle (Marc aide) ; avec un autre véhicule,
@@ -353,6 +381,21 @@ export class Habillage {
     }
   }
 
+  // Partir sans DAE : les palox attelés restent au domaine (mission5.js DOMAINE, comme la citerne : le tracteur n'en passe
+  // pas le bord) ; on dit pourquoi, une fois par tentative
+  retenir() {
+    const tr = this.j.tr, Z = DOMAINE, p = tr.pos;
+    const x = borne(p.x, Z.x0, Z.x1), z = borne(p.z, Z.z0, Z.z1);
+    if (x === p.x && z === p.z) { if (p.x > Z.x0 + 6 && p.x < Z.x1 - 6 && p.z > Z.z0 + 6 && p.z < Z.z1 - 6) this.departDit = 0; return; }
+    p.x = x; p.z = z;
+    tr.v = 0; tr.vT = 0; tr.lacet = 0; tr.sync(0, 0);
+    if (!this.departDit) {
+      this.departDit = 1; this.tRappel = 0; this.aideCle = null;
+      son.jouer('erreur');
+      this.aider(HX.dialogues.sansDae, 'depart');
+    }
+  }
+
   // L'échantillon : à pied, au carton ouvert du chai (main.js : l'étiquette « Prendre un échantillon », agir)
   get echantillonProche() {
     const j = this.j, C = j.carton;
@@ -380,7 +423,7 @@ export class Habillage {
       this.occupe = false; this.attelee = true; this.itin = null;
       son.jouer('succes');
       j.hud.banniere(...HX.bannieres.attelee, 3);
-      j.hud.dire(this.bat === 'ok' ? HX.dialogues.versEntrepot : this.bulletin ? HX.dialogues.attelee : HX.dialogues.atteleeAvant);
+      const D = HX.dialogues; j.hud.dire(!this.daeAller ? D.atteleeSansDae : this.bat === 'ok' ? D.versEntrepot : this.bulletin ? D.attelee : D.atteleeAvant);
     });
   }
   // Au labo : arrêté devant, on descend ; on va voir l'œnologue, on parle, on lui tend la bouteille ; elle la rentre au
@@ -533,21 +576,108 @@ export class Habillage {
     if (this.bat !== 'recu') return;
     this.bat = 'ok'; this.tImprime = 1.5; this.itin = null;
     son.jouer('envoi');
-    this.j.hud.banniere(...HX.bannieres.bat, 3); this.j.hud.dire(this.attelee ? HX.dialogues.versEntrepot : HX.dialogues.batOk);
+    const D = HX.dialogues; this.j.hud.banniere(...HX.bannieres.bat, 3); this.j.hud.dire(!this.daeAller ? D.batOkDae : this.attelee ? D.versEntrepot : D.batOk);
+  }
+
+  /* ------------------------------------------------------------ Gamma 2 (le portable du bureau du chai, le navigateur) */
+  // Le DAE des palox (Teddy, 13/12/2026 ; textes.js HABILLAGE.dae, ses sources ; pc.js : la fenêtre Gamma 2) : à l'aller,
+  // on le saisit et on l'émet, avant de partir (sans lui, les palox ne quittent pas le domaine : retenir) ; l'imprimeur
+  // l'apure à l'arrivée ; au retour, c'est lui qui émet le DAE, et on l'apure (on accuse réception) une fois les palox
+  // rangés au chai. Ni numéro d'accise ni numéro de DAE (aucune source n'en donne le format).
+  // le DAE d'aller attendu (pc.js, main.js : Gamma 2 mis en évidence) : les palox sur la remorque, pas encore partis
+  get daeAFaire() { return this.etape === 'jour' && this.prete && !this.daeAller && !this.livre && !this.sms; }
+  // le DAE du retour à apurer : les palox rangés au chai par Marc
+  get apurerAFaire() { return this.etape === 'jour' && this.rentree && !this.apure; }
+  // (une partie des portes ouvertes reprise : la mission 3 est derrière, ses DAE aussi)
+  get apureFait() { return this.apure || !!(this.j.portes && this.j.portes.actif); }
+  get daeFait() { return this.daeAller || this.livre || this.sms || this.rentree || this.apureFait; }
+  // « Saisir DAE » : la saisie s'ouvre (à toute heure, dès le matin) ; refusée (rend la raison) le DAE émis ou les palox partis
+  saisirDae() {
+    const R = HX.dae.refus;
+    if (this.daeAller) return R.fait;
+    if (this.etape !== 'jour' || this.livre || this.sms) return R.parti;
+    if (!this.brouillonDae) this.brouillonDae = { etape: 1, nationale: false, dest: null, mention: false, article: null, qte: 0 };
+    return null;
+  }
+  // la saisie : la case « Circulation nationale », le destinataire, la mention, l'article, la quantité (d : un palox de plus
+  // ou de moins)
+  reglerDae(k, v) {
+    const B = this.brouillonDae, X = HX.interv;
+    if (!B) return;
+    if (k === 'nationale') B.nationale = !B.nationale; else if (k === 'dest') B.dest = v; else if (k === 'mention') B.mention = true;
+    else if (k === 'article') B.article = v;
+    else if (k === 'qte') B.qte = Math.max(0, Math.min(X.max, B.qte + Math.sign(v) * X.parPalox));
+  }
+  annulerDae() { this.brouillonDae = null; }
+  // les étapes 1 à n de la saisie correspondent-elles ? null si oui, sinon ce qui ne va pas (le jeu le dit)
+  verifierDae(n = 3) {
+    const B = this.brouillonDae, R = HX.dae.refus, X = HX.interv, q = X.palox * X.parPalox, nb = x => x.toLocaleString('fr-FR');
+    if (!B) return this.daeAller ? R.fait : R.parti;
+    if (!B.nationale) return R.nationale;
+    if (!B.dest) return R.destinataire;
+    if (B.dest !== 'imprimerie') return R.coop;
+    if (n < 2) return null;
+    if (!B.mention) return R.mention;
+    if (n < 3) return null;
+    if (!B.article) return R.article;
+    if (B.article === 'habille') return R.habille;
+    if (B.article !== X.vin) return R.autre(X.tb(B.article));
+    if (!B.qte) return R.qte0;
+    if (B.qte !== q) return R.qte(nb(B.qte), nb(q));
+    return null;
+  }
+  // « Suivant » : l'étape en cours vérifiée ; « Précédent »
+  suivantDae() { const B = this.brouillonDae; if (!B) return null; const e = this.verifierDae(B.etape); if (!e) B.etape = Math.min(3, B.etape + 1); return e; }
+  precedentDae() { const B = this.brouillonDae; if (B) B.etape = Math.max(1, B.etape - 1); }
+  // ce qu'il faut toucher ensuite (pc.js : mis en évidence) : 'nationale', 'dest', 'mention', 'article', 'plus', 'moins',
+  // 'suivant', 'emettre'
+  get guideDae() {
+    const B = this.brouillonDae, X = HX.interv, q = X.palox * X.parPalox;
+    if (!B) return null;
+    if (B.etape === 1) return !B.nationale ? 'nationale' : B.dest !== 'imprimerie' ? 'dest' : 'suivant';
+    if (B.etape === 2) return !B.mention ? 'mention' : 'suivant';
+    return B.article !== X.vin ? 'article' : B.qte < q ? 'plus' : B.qte > q ? 'moins' : 'emettre';
+  }
+  // « Émettre le DAE » (pc.js, après l'attente de Gamma 2) : les palox peuvent partir ; sinon, rend la raison
+  emettreDae() {
+    if (this.daeAller) return HX.dae.refus.fait;
+    const e = this.verifierDae(3);
+    if (e) return e;
+    this.daeAller = true; this.brouillonDae = null; this.itin = null; this.departDit = 0;
+    son.jouer('succes');
+    this.j.hud.banniere(...HX.bannieres.dae, 3); this.j.hud.dire(HX.dialogues.daeEmis);
+    return null;
+  }
+  // « Accuser réception » du DAE du retour : possible ? null si oui, sinon la raison (les palox pas encore au chai)
+  peutApurer() {
+    const R = HX.dae.refus;
+    if (this.apureFait) return R.apure;
+    if (!this.sms) return R.aucun;
+    if (this.etape !== 'jour' || !this.rentree) return R.pasArrive;
+    return null;
+  }
+  apurerDae() {
+    const e = this.peutApurer();
+    if (e) return e;
+    this.apure = true; this.itin = null;
+    son.jouer('succes');
+    this.j.hud.banniere(...HX.bannieres.apure, 3); this.j.hud.dire(HX.dialogues.apure);
+    return null;
   }
 
   /* ------------------------------------------------------------ Vitisoft (le portable du bureau du chai) */
-  // L'intervention d'habillage (Teddy, 12/12/2026 ; textes.js HABILLAGE.interv, ses sources ; pc.js : les écrans Produits et
-  // Interventions) : les six palox rangés au chai, on la note dans Vitisoft ; le stock montre ensuite le Clos 2025 habillé,
-  // prêt à vendre, et ce qui reste nu. Seulement sur l'ordinateur : Vitisoft n'a pas d'appli téléphone.
-  get intervAFaire() { return this.etape === 'jour' && this.rentree && !this.interv; }
+  // L'intervention d'habillage (Teddy, 12/12/2026 ; ses écrans d'après le SAV de Vitisoft, 13/12/2026 ; textes.js
+  // HABILLAGE.interv, ses sources ; pc.js : les écrans Produits et Interventions) : les six palox rangés au chai, le DAE du
+  // retour apuré, on la note dans Vitisoft : du Clos 2025 TB au Clos 2025 habillé ; le stock montre ensuite le Clos 2025
+  // habillé, prêt à vendre, et ce qui reste TB. Seulement sur l'ordinateur : Vitisoft n'a pas d'appli téléphone.
+  get intervAFaire() { return this.etape === 'jour' && this.rentree && this.apure && !this.interv; }
   // l'habillage du Clos 2025 est-il noté ? (une partie des portes ouvertes reprise : la mission 3 est derrière, l'état de
   // l'habillage n'est pas gardé avec elle)
   get intervFaite() { return this.interv || !!(this.j.portes && this.j.portes.actif); }
   // le jour où il a été noté (sinon, celui d'une partie où tout a tenu : la veille des portes ouvertes, journees.js)
   get jourInterv() { return this.minInterv != null ? jourDe(this.minInterv) : this.j.journees ? this.j.journees.debut('portes') - 1 : 2; }
-  // Le stock en bouteilles du domaine (pc.js : Produits) : [produit, nom, nues, habillées]. Le Clos 2025 : ses six palox et
-  // le carton ouvert du chai (cinq bouteilles une fois l'échantillon parti au labo), nus, puis les palox habillés ; les
+  // Le stock en bouteilles du domaine (pc.js : Produits) : [produit, nom, TB, habillées]. Le Clos 2025 : ses six palox et
+  // le carton ouvert du chai (cinq bouteilles une fois l'échantillon parti au labo), TB, puis les palox habillés ; les
   // ventes de la caisse et la dégustation des portes ouvertes décomptées (« La vente décompte le stock »)
   stock() {
     const X = HX.interv, P4 = this.j.portes, vendu = {}, fait = this.intervFaite;
@@ -558,50 +688,59 @@ export class Habillage {
       return [id, nom, nues, Math.max(0, hab - (vendu[id] || 0))];
     });
   }
-  // les interventions notées, la plus récente d'abord : [numéro, date, type, produit, bouteilles]
+  // les interventions validées, la plus récente d'abord : [numéro, date, titre, produit prélevé, produit final ajouté,
+  // bouteilles]
   interventions() {
-    const X = HX.interv, L = X.anciennes.slice();
-    if (this.intervFaite) L.unshift([X.numero, dateJeu(this.jourInterv, 'chiffres'), X.types[0][1], X.stock.find(s => s[0] === X.vin)[1], X.palox * X.parPalox]);
+    const X = HX.interv, L = X.anciennes.map(([n, d, t, id, q]) => [n, d, t, X.tb(id), X.hab(id), q]);
+    if (this.intervFaite) L.unshift([X.numero, dateJeu(this.jourInterv, 'chiffres'), X.titre, X.tb(X.vin), X.hab(X.vin), X.palox * X.parPalox]);
     return L;
   }
-  // « Nouvelle intervention » : la saisie s'ouvre ; refusée (rend la raison) tant que les palox ne sont pas rangés au chai
+  // « Ajouter Intervention » : la saisie s'ouvre ; refusée (rend la raison) tant que les palox ne sont pas rangés au chai,
+  // ou le DAE du retour pas apuré
   nouvelleIntervention() {
     const R = HX.interv.refus;
     if (this.interv) return R.fait;
     if (this.etape !== 'jour' || !this.rentree) return R.pasPret;
-    if (!this.brouillon) this.brouillon = { type: null, vin: null, qte: 0 };
+    if (!this.apure) return R.gamma;
+    if (!this.brouillon) this.brouillon = { mode: null, preleve: null, qte: 0, final: null, titre: false };
     return null;
   }
-  // la saisie : le type, le produit, le nombre de bouteilles (d : +1 ou -1, un palox de plus ou de moins)
+  // la saisie : sur le stock principal ou entre dépôts, le produit prélevé, la quantité (d : +1 ou -1, un palox de plus ou de
+  // moins), le produit final ajouté, le titre (touché : le personnage le tape)
   reglerInterv(k, v) {
     const B = this.brouillon, X = HX.interv;
     if (!B) return;
-    if (k === 'type') B.type = v; else if (k === 'vin') B.vin = v;
+    if (k === 'mode') B.mode = v; else if (k === 'preleve') B.preleve = v; else if (k === 'final') B.final = v; else if (k === 'titre') B.titre = true;
     else if (k === 'qte') B.qte = Math.max(0, Math.min(X.max, B.qte + Math.sign(v) * X.parPalox));
   }
   annulerIntervention() { this.brouillon = null; }
-  // ce qu'il faut toucher ensuite (pc.js : mis en évidence) : 'type', 'vin', 'plus', 'moins', 'enregistrer'
+  // ce qu'il faut toucher ensuite (pc.js : mis en évidence) : 'principal', 'preleve', 'plus', 'moins', 'final', 'titre',
+  // 'valider'
   get guideInterv() {
     const B = this.brouillon, X = HX.interv, q = X.palox * X.parPalox;
     if (!B) return null;
-    return !B.type ? 'type' : B.vin !== X.vin ? 'vin' : B.qte < q ? 'plus' : B.qte > q ? 'moins' : 'enregistrer';
+    return B.mode !== 'principal' ? 'principal' : B.preleve !== X.vin ? 'preleve' : B.qte < q ? 'plus' : B.qte > q ? 'moins' : B.final !== X.vin ? 'final' : !B.titre ? 'titre' : 'valider';
   }
   // la saisie correspond-elle à ce qui a été habillé ? null si oui, sinon ce qui ne va pas (le jeu le dit)
   verifierInterv() {
     const B = this.brouillon, X = HX.interv, R = X.refus, q = X.palox * X.parPalox, nb = n => n.toLocaleString('fr-FR');
     if (!B) return R.pasPret;
-    if (!B.type) return R.type;
-    if (!B.vin) return R.vin;
-    const S = this.stock().find(s => s[0] === B.vin);
-    if (B.vin !== X.vin) return R.autreVin(S[1]);
+    if (B.mode !== 'principal') return B.mode ? R.depots : R.mode;
+    if (!B.preleve) return R.preleve;
+    const S = this.stock().find(s => s[0] === B.preleve);
+    if (B.preleve !== X.vin) return R.autreVin(X.tb(B.preleve));
     if (!B.qte) return R.qte0;
-    if (B.qte > S[2]) return R.trop(S[1], nb(S[2]));
+    if (B.qte > S[2]) return R.trop(X.tb(B.preleve), nb(S[2]));
     if (B.qte !== q) return R.qte(nb(B.qte), nb(q));
+    if (!B.final) return R.final;
+    if (B.final !== X.vin) return R.autreFinal(X.hab(B.final));
+    if (!B.titre) return R.titre;
     return null;
   }
-  // « Enregistrer » : l'habillage noté (la mission est gagnée : finir) ; sinon, rend la raison
+  // « Valider l'intervention » : l'habillage noté (la mission est gagnée : finir) ; sinon, rend la raison
   noterIntervention() {
-    if (!this.intervAFaire) return this.interv ? HX.interv.refus.fait : HX.interv.refus.pasPret;
+    const R = HX.interv.refus;
+    if (!this.intervAFaire) return this.interv ? R.fait : this.etape === 'jour' && this.rentree ? R.gamma : R.pasPret;
     const err = this.verifierInterv();
     if (err) return err;
     this.interv = true; this.minInterv = this.j.minutes; this.brouillon = null; this.itin = null;

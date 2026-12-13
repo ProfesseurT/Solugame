@@ -758,9 +758,9 @@ export class Telephone {
     if (H.bat === 'ok') { b += `<p class="bulle moi">${esc(I.accord)}</p>`; if (H.tImprime <= 0) b += `<p class="bulle">${esc(I.imprime)}</p>`; }
     // le message d'après l'habillage : la photo d'une bouteille habillée, le lien de sa fiche (comme le client la verra)
     if (H.sms) {
-      const [a, b2, c] = I.termineFil;
+      const [a, b2, ...suite] = I.termineFil; // (puis le DAE du retour, émis par l'imprimerie, et la remorque rechargée)
       b += `<p class="bulle">${esc(a)}</p><div class="bat photo">${this.contreEtiquette()}</div><p class="bulle">${esc(b2)}</p>
-        <button class="lien-fiche" data-a="vc-tester:sms">${ICONES.viticode}<span><b>${esc(HX.vin.nom)}</b><br>viticode.fr/fiche-produit</span></button><p class="bulle">${esc(c)}</p>`;
+        <button class="lien-fiche" data-a="vc-tester:sms">${ICONES.viticode}<span><b>${esc(HX.vin.nom)}</b><br>viticode.fr/fiche-produit</span></button>${suite.map(x => `<p class="bulle">${esc(x)}</p>`).join('')}`;
     }
     return this.entete(I.de, 'messages', 'ouvrir:messages') + `<div class="ap-corps fil">${b}</div>`;
   }
