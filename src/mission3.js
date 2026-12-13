@@ -191,8 +191,9 @@ export class Habillage {
     if (this.livre) return this.decharge ? { lieu: L.maison, nom: 'Maison' } : null;
     if (this.echantillon === 'aucun') return { lieu: this.j.carton, nom: 'Le chai' };
     if (this.echantillon === 'pris') return { lieu: L.arrets.labo, nom: 'Labo d\'œnologie' };
-    // (le bulletin arrivé : Viticode, sur le téléphone, d'abord ; pas de balise tant que la fiche et le BAT ne sont pas faits)
-    if (this.bulletin && this.bat !== 'ok') return null;
+    // (le bulletin arrivé : Viticode, sur le téléphone, d'abord ; pas de balise tant que la fiche et le BAT ne sont pas faits,
+    // sauf le DAE à faire en attendant le BAT : daeEnAttendant)
+    if (this.bulletin && this.bat !== 'ok' && !this.daeEnAttendant) return null;
     // le DAE des palox, au bureau du chai (attelée sans lui aussi : elle ne part pas)
     if (!this.daeAller) return this.j.dedans === 'bureau' || this.j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
     // l'atteler : la balise devant le timon (la conduite assistée s'y arrête, alignée)
@@ -248,7 +249,7 @@ export class Habillage {
     if (this.echantillon === 'aucun') return O.echantillon;
     if (this.echantillon === 'pris') return O.labo;
     // le bulletin arrivé : Viticode d'abord (on est sur le téléphone) ; sinon, la remorque
-    if (this.bulletin && this.bat !== 'ok') {
+    if (this.bulletin && this.bat !== 'ok' && !this.daeEnAttendant) {
       if (!this.publiee) return O.fiche;
       if (!this.testee && !this.telecharge) return O.tester;
       if (!this.telecharge) return O.telecharger;
@@ -256,7 +257,7 @@ export class Habillage {
       return this.bat === 'recu' ? O.bat : O.envoyer;
     }
     // (le DAE, dans Gamma 2 ; pas encore rentré au domaine : Marc prépare la remorque)
-    if (!this.daeAller) return this.j.pc.ouvert ? O.daePC : this.attelee ? O.daeAttelee : this.annonce ? O.dae : O.daeRetour;
+    if (!this.daeAller) return this.j.pc.ouvert ? O.daePC : this.attelee ? O.daeAttelee : this.annonce || !this.ouvertA('salarie') ? O.dae : O.daeRetour; // (le soir, Marc rentré : pas « Marc prépare la remorque »)
     if (!this.attelee && !this.annonce) return O.retour;
     if (!this.attelee) return this.enTracteur ? O.atteler : O.tracteur;
     if (!this.bulletin) return O.analyse;
@@ -585,6 +586,9 @@ export class Habillage {
   // l'apure à l'arrivée ; au retour, c'est lui qui émet le DAE, et on l'apure (on accuse réception) une fois les palox
   // rangés au chai. Ni numéro d'accise ni numéro de DAE (aucune source n'en donne le format).
   // le DAE d'aller attendu (pc.js, main.js : Gamma 2 mis en évidence) : les palox sur la remorque, pas encore partis
+  // le QR code envoyé, le BAT pas encore là (l'imprimerie y travaille, ou elle est fermée) : le DAE des palox se fait en
+  // attendant, à toute heure (13/12/2026 : le soir, l'objectif redisait « Envoyez le QR code », déjà envoyé ; banc fermeture)
+  get daeEnAttendant() { return this.envoye && this.bat !== 'recu' && this.bat !== 'ok' && !this.daeAller; }
   get daeAFaire() { return this.etape === 'jour' && this.prete && !this.daeAller && !this.livre && !this.sms; }
   // le DAE du retour à apurer : les palox rangés au chai par Marc
   get apurerAFaire() { return this.etape === 'jour' && this.rentree && !this.apure; }

@@ -3587,7 +3587,11 @@ if (scenario === 'fermeture') {
       B.heure(3, 19, 40); CL.step(10);
       H.envoyer(); CL.step(60 * 8);
       log.push(['19 h 40 : le QR code envoyé, le BAT n\'arrive pas la nuit ; Marc et Julien rentrés', H.envoye && H.bat === 'aucun' && marc.etat === 'dedans' && !marc.p.m.groupe.visible && julien.etat === 'dedans']);
-      log.push([`l'objectif : « ${obj()} »`, obj().startsWith('Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler') && H.cible === L.maison]);
+      // (le DAE des palox se fait à toute heure, dans Gamma 2 : l'objectif le propose en attendant le BAT ; fait, rentrer dormir.
+      // Ses écrans : banc habillage)
+      log.push([`le DAE à faire en attendant le BAT, la nuit aussi : « ${obj()} », la balise sur le bureau du chai`, obj().startsWith('Le DAE des palox pour l\'imprimerie : au bureau du chai, dans Gamma 2') && H.cible === L.pc]);
+      H.daeAller = true; CL.step(10);
+      log.push([`le DAE émis : « ${obj()} »`, obj().startsWith('Il fait nuit : Marc est rentré chez lui. Rentrez dormir, il vous aidera à atteler') && H.cible === L.maison]);
       CL.agir(); CL.finirGeste(); CL.remonter('tracteur'); CL.teleporter(-90, -9, 0); CL.step(40);
       log.push([`en tracteur devant le timon : « ${dit()} », pas d'attelage`, dit().includes('Marc est rentré chez lui : on attellera demain matin.') && !J.gestes.actif && !R.attelee]);
       B.silence(); { const D = L.entrepot.depot; CL.teleporter(D.x, D.z + 7, Math.PI); CL.step(40); }
