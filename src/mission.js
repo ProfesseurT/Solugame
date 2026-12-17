@@ -87,9 +87,14 @@ export class Mission {
   }
   client(id) {
     for (const c of this.clients) if (c.id === id) return c;
-    for (const c of this.extras) if (c.id === id) return c;
-    return null;
+    // (un prospect du coin peut avoir eu plusieurs commandes, le réassort : le même arrêt, le même id ; celle à livrer
+    // d'abord, sinon la dernière. Teddy, 17/12/2026 : la deuxième ne se chargeait jamais, l'id rendait la première)
+    let d = null;
+    for (const c of this.extras) if (c.id === id) { if (c.statut === 'signee' || c.statut === 'chargee') return c; d = c; }
+    return d;
   }
+  // la commande d'une ligne de Vitisoft (pc.js : cle) : un client du jour par son id, une commande hors tournée par son numéro
+  parCle(k) { return this.clients.find(c => c.id === k) || this.anciens.find(c => c.id === k) || this.extras.find(c => c.numero === k) || this.client(k); }
   /* ------------------------------------------------------------ les commandes hors tournée (restaurateurs.js : commandes)
      Des objets comme les clients du jour (nom, du, produit, pu, cartons, numero, bl, facture, statut : signee, chargee,
      livree, facturee, transmise ; veh), avec hors, ouvert(m) (le prospect est-il là pour signer ?), arrivee(salut), livre. */
@@ -516,17 +521,24 @@ export class Mission {
     this.chezLesClients(ids, lent, arrete);
   }
   // Au chai : arrêté devant, ou engagé vers la grande porte (même lancé) ; on charge ce qui est signé et tient dans le
-  // véhicule (charger). Rend vrai si le chargement commence.
+  // véhicule (charger). Le tracteur attelé (une mission en cours : la remorque des palox, celle de la mairie, la citerne)
+  // n'entre pas : il reste devant la porte, on porte les piles jusqu'à son plateau (chai.js, dehors). Rend vrai si le
+  // chargement commence.
   auChai(lent) {
     const j = this.j, L = j.lieux, d = j.distance(L.chai), devant = j.devantChai;
     if (d > 5.5 && !devant) return false;
     const piles = this.pilesSignees();
     if (j.auVolant && piles.length && (lent || devant)) {
       const V = j.veh;
-      // une voiture empruntée, l'enjambeur, un vélo : pas de plateau ; la remorque attelée ne passe pas la grande porte
+      // une voiture empruntée, l'enjambeur, un vélo : pas de plateau
       if (!V.m.cartons) this.aider(DIALOGUES.sansPlateau(V.genre), 'chai');
-      else if (V.genre === 'tracteur' && j.remorque && j.remorque.attelee) this.aider(HORS.remorque, 'chai');
       else if (!this.colonnesLibres(V)) this.aider(HORS.plein(V.genre), 'chai');
+      else if (V.genre === 'tracteur' && j.remorque && j.remorque.attelee) {
+        // (arrêté seulement : on descend ; la porte bouchée, par le tracteur lui-même ou un autre véhicule, on le dit)
+        if (Math.abs(j.tr.v) > 0.6) return false;
+        if (!j.passageChai()) { this.aider(HORS.bouche, 'chai'); return false; }
+        this.charger(piles, true); return true;
+      }
       else { this.charger(piles); return true; }
     }
     if (j.auVolant && !piles.length && lent && this.menee) {
@@ -609,7 +621,8 @@ export class Mission {
   // Au chai : on descend, on porte les piles signées de la palette dans le véhicule, on remonte (main.js, gestes.js)
   // Ce qui tient : des commandes entières (toutes leurs piles), dans les colonnes encore vides du véhicule, la journée
   // d'abord, puis les commandes hors tournée dans l'ordre où elles ont été signées ; le reste attend sur la palette.
-  charger(toutes) {
+  // (dehors : le tracteur attelé, resté devant la porte : chai.js)
+  charger(toutes, dehors = false) {
     const j = this.j, hud = j.hud, V = j.veh, avant = this.etape, menee = this.menee;
     let libres = this.colonnesLibres(V);
     const piles = [], ids = [...new Set(toutes.map(x => x.client))];
@@ -622,6 +635,7 @@ export class Mission {
     if (menee) this.aller('chargement');
     this.enChargement = true;
     const P = this.placesDe(V), clients = new Set(piles.map(x => x.client));
+    if (dehors) hud.dire(HORS.remorque);
     j.charger(piles, (c, x) => {
       for (let l = 0; l < x.n; l++) P[3 * c + l] = x.client;
       V.p.charge += x.n;
@@ -636,7 +650,7 @@ export class Mission {
       // ou d'autres signatures à venir ; ou tout
       hud.dire(laisse ? HORS.chargePlein(n, V.genre) : this.aCharger.length ? DIALOGUES.chargeReste(n)
         : menee && this.clients.some(c => PAS_COMMANDE.includes(c.statut) || c.statut === 'envoyee') ? DIALOGUES.chargeEnPartie(n) : DIALOGUES.charge);
-    });
+    }, dehors);
   }
 
   /* ------------------------------------------------------------ actions venues du téléphone */
@@ -801,10 +815,10 @@ export class Mission {
   }
   calculerDRM() { if (this.drm === 'a_faire') { this.drm = 'calcul'; son.jouer('envoi'); } }
   drmCalculee() { if (this.drm === 'calcul') { this.drm = 'faite'; son.jouer('envoye'); } }
-  facturer(id) { const c = this.client(id); if (c.statut === 'livree') { c.statut = 'facturee'; c.jourF = jourDe(this.j.minutes); son.jouer('notif'); } } // (jourF : la date de la facture, qui ne bouge plus)
+  facturer(id) { const c = this.parCle(id); if (c && c.statut === 'livree') { c.statut = 'facturee'; c.jourF = jourDe(this.j.minutes); son.jouer('notif'); } } // (jourF : la date de la facture, qui ne bouge plus)
   transmettre(id) {
-    const c = this.client(id), j = this.j;
-    if (c.statut !== 'facturee') return;
+    const c = this.parCle(id), j = this.j;
+    if (!c || c.statut !== 'facturee') return;
     c.statut = 'transmise';
     j.ventes += this.htClient(c); j.hud.argent(j.ventes);
     son.jouer(this.toutTransmis ? 'succes' : 'envoye');

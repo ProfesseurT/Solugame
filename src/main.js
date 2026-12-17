@@ -278,7 +278,7 @@ scene.add(mRem.groupe); LOINS.push(mRem.groupe);
 const att = new Attelage(mRem, col);
 att.poser(L.remorque.range.x, L.remorque.range.z, L.remorque.range.h); att.vider();
 OBSTACLES.push(att.pos); // les voitures de la départementale la voient
-// (pour contourner à pied, gestes.js : la remorque attelée comme un véhicule de plus)
+// (pour contourner à pied, gestes.js : la remorque attelée fait corps avec son tracteur, emprise)
 const remorqueContour = { p: att, m: mRem, genre: 'remorque' };
 // Le chariot élévateur de l'imprimerie : à sa place dans la cour ; il décharge les palox (Dechargement)
 const mChariot = chariot();
@@ -1214,22 +1214,26 @@ jeu.portesMonde = {
     }
     voirPortes();
   },
-  // Chez Clémence : on descend du van, on porte ses deux piles de cartons dans le van, on remonte (gestes.js : charger)
+  // les colonnes vides du van (les plateaux en prennent deux ; les cartons d'un prospect du coin peuvent y être déjà)
+  colonnesVan() { const v = VEHICULES.find(x => x.genre === 'van'); let n = 0; for (let c = 0; c < 6; c++) if (!v.m.cartons[3 * c].visible) n++; return n; },
+  // Chez Clémence : on descend du van, on porte ses deux piles de cartons dans le van, on remonte (gestes.js : charger,
+  // dans les colonnes encore vides : celles d'un prospect du coin restent où elles sont)
   chargerPlateaux(fin) {
     const v = veh;
     couperMoteur(); ctrl.relacher();
     colsVan.length = 0;
     for (const g of PILES4) g.visible = true;
     gestes.charger(v, PILES4.map(g => ({ groupe: g, client: P4.traiteur, n: 3 })), { sorti: aPied, place: (c, p) => colsVan.push({ c, n: p.n }), installe: () => auVolant(v) }, [],
-      [{ action: () => { v.p.charge = colsVan.reduce((n, x) => n + x.n, 0); palClemence.visible = false; fin(); } }]);
+      [{ action: () => { v.p.charge += colsVan.reduce((n, x) => n + x.n, 0); palClemence.visible = false; fin(); } }]);
   },
   // Au buffet : on descend, on porte les cartons au pied du buffet (gestes.js : decharger) ; déballés, les plateaux sont
-  // sur le buffet ; on referme la porte coulissante du van
+  // sur le buffet ; on referme la porte coulissante du van. Seulement les plateaux : les cartons d'un prospect restent.
   dechargerBuffet(fin) {
-    const v = veh, posees = [], cols = colsVan.length ? colsVan.slice() : [{ c: 0, n: 3 }, { c: 3, n: 3 }];
+    const v = veh, posees = [], Pl = mission.places.van || [];
+    const cols = colsVan.length ? colsVan.slice() : [0, 3, 1, 4, 2, 5].filter(c => !Pl[3 * c]).slice(0, 2).map(c => ({ c, n: 3 }));
     jeu.decharger(P4.depot, cols, p => posees.push(p), () => {
       for (const p of posees) scene.remove(p);
-      v.p.charge = 0; colsVan.length = 0;
+      v.p.charge = Math.max(0, v.p.charge - cols.reduce((n, x) => n + x.n, 0)); colsVan.length = 0;
       portesOuvertes.plateaux = 'buffet'; voirPortes();
       gestes.lancer(v.m.coulissante ? [...gestes.auVehicule(v, Object.keys(v.m.chargeur)[0]), ...gestes.fermerCote(v)] : [], fin);
     });
@@ -1548,7 +1552,8 @@ const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite
   // (les commandes hors tournée aussi, à tout moment : mission.js, extras)
   aCharger: () => mission.enChargement || ((enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement')) || mission.extras.some(c => c.statut === 'signee' && c.surPalette),
   ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte });
-jeu.charger = (piles, place, fin) => chai.charger(piles, place, fin);
+jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, fin, dehors);
+jeu.passageChai = () => chai.passageLibre();
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
 // À l'épicerie : arrêté devant, on descend, on va au comptoir, l'épicier parle et donne le chèque, on remonte ; à pied, on
 // va seulement au comptoir (gestes.js : cheque)

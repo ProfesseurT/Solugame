@@ -2111,6 +2111,8 @@ export const PORTES_MISSION = {
     clemenceFin: [{ qui: 'Clémence', txt: 'Bonne fête ! Je passerai goûter votre Clos 2025 en fin d\'après-midi, entre mes deux services.' }],
     clemenceFermee: [{ qui: '', txt: 'La Table de Clémence est fermée à cette heure-ci.' }],
     pasVan: [{ qui: 'Clémence', txt: 'Bonjour ! Pour mes plateaux, il faut le van : ils sont fragiles.' }],
+    // (le van porte déjà des cartons, ceux d'une commande d'un prospect du coin : il faut deux colonnes libres)
+    vanPlein: [{ qui: 'Clémence', txt: 'Oh, votre van est plein ! Mes plateaux prennent deux piles : livrez d\'abord vos cartons, je vous attends.' }],
     buffet: [{ qui: '', txt: 'Les plateaux sont sur le buffet. Maintenant, le portable du bureau, pour la caisse.' }],
     buffetApres: [{ qui: '', txt: 'Les plateaux sont sur le buffet.' }],
     portable: [{ qui: '', txt: 'Le portable du bureau : direction la table de la caisse, contre le chai.' }],
@@ -2412,7 +2414,10 @@ export const HORS = {
   // le bureau : la commande signée, ses cartons au chai
   signee: c => `${c.nom} a signé la commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} à livrer, ils vous attendent au chai.`,
   // au chai : ce qui ne passe pas, ce qui ne tient pas
-  remorque: [{ qui: '', txt: 'Avec la remorque attelée, le tracteur ne passe pas la grande porte du chai. Prenez le van.' }],
+  // (le tracteur attelé reste devant la grande porte : on porte les cartons jusqu'à son plateau ; chai.js, dehors)
+  remorque: [{ qui: '', txt: 'Attelé, le tracteur reste devant la grande porte : je porte les cartons jusqu\'au plateau.' }],
+  // (le tracteur attelé arrêté contre la porte, ou un véhicule devant : on ne passe pas à pied avec les cartons)
+  bouche: [{ qui: '', txt: 'Je ne passe pas par la grande porte avec les cartons : il faut la laisser dégagée, à quelques mètres.' }],
   plein: g => [{ qui: '', txt: `${g === 'tracteur' ? 'Le plateau du tracteur est plein' : 'Le van est plein'} : livrez d'abord ce qu'il porte, puis revenez charger.` }],
   chargePlein: (n, g) => [{ qui: '', txt: `${n > 1 ? `${n} commandes chargées` : 'Une commande chargée'}. ${g === 'tracteur' ? 'Le plateau est plein' : 'Le van est plein'} : le reste attend sur la palette, pour le prochain voyage.` }],
   // chez le prospect : pas là, ou pas à cette heure-ci (quand : « à 9 h », « demain à 9 h », « lundi à 9 h »)

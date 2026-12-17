@@ -102,7 +102,11 @@
 //             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
 //             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
 //             lendemain, une autre mission en cours : l'enjambeur refusé, chargée en van, « Y aller » mène la balise et
-//             l'objectif, la nuit il n'est pas là, livrée le matin ; la remorque attelée ; le réassort ; la page rechargée
+//             l'objectif, la nuit il n'est pas là, livrée le matin ; en tracteur ; le réassort ; la page rechargée
+//   annexes   les commandes des prospects du coin pendant les missions (17/12/2026) : le tracteur attelé (mission 1, la
+//             remorque ; mission 5, la citerne) chargé devant la grande porte, la porte fermée au volant attelé, le passage
+//             bouché dit, livré attelé (jamais par l'arrière) ; mission 4, le jour J : les plateaux du traiteur dans les
+//             colonnes libres du van, les cartons du prospect gardés au buffet, le van plein dit
 //   restaurateurs les restaurateurs du coin : rien avant d'aller les voir, « Présenter nos vins », la dégustation, le bureau,
 //             la relance (jamais pendant un appel de mission), l'appel, une commande signée, une autre pas, la sauvegarde
 //   prospects les prospects cachés qui ne sont pas des restaurants (02/12/2026) : le Grand Panier, la mairie, la tonnellerie,
@@ -3662,8 +3666,8 @@ if (scenario === 'horstournee') {
     // Vitisoft : la facture, l'envoi de la facture électronique
     {
       const P = J.pc, avant = J.ventes; P.ouvrir('vitisoft'); P.lancer('vitisoft'); P.voir('commandes'); P.afficher();
-      const b = q(`[data-a="fac:h-bellavigna"]`); if (b) b.click(); CL.step(2);
-      const e = q(`[data-a="env:h-bellavigna"]`); if (e) e.click(); for (let i = 0; i < 200 && P.envoi; i++) CL.step(1); CL.step(5);
+      const b = q(`[data-a="fac:${kE.numero}"]`); if (b) b.click(); CL.step(2);
+      const e = q(`[data-a="env:${kE.numero}"]`); if (e) e.click(); for (let i = 0; i < 200 && P.envoi; i++) CL.step(1); CL.step(5);
       P.voir('factures'); P.afficher();
       const fac = q('#pc-ecran .vs').textContent; P.ouvertes = []; P.fenetre = null; P.fermer();
       log.push([`Vitisoft : la commande facturée (${kE.facture}) et transmise, les ventes +${Math.round(J.ventes - avant)} € HT`, kE.statut === 'transmise' && fac.includes(kE.facture) && Math.abs(J.ventes - avant - 4 * 6 * kE.pu) < 0.01]);
@@ -3692,14 +3696,11 @@ if (scenario === 'horstournee') {
     J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 10 * 60; CL.step(3);
     livrer('h-mariniers', 2);
     log.push([`le lendemain à 10 h : livrée, la balise et l'objectif rendus à la mission en cours (« ${J.hud.objTxt} »)`, kB.statut === 'livree' && !m.horsActif && !m.tour.length && !/Brasserie/.test(J.hud.objTxt || '')]);
-    // la remorque attelée ne passe pas la grande porte (essai : la remorque déclarée attelée)
+    // en tracteur (le tracteur attelé, resté devant la grande porte : le banc annexes)
     const k3 = signer('paulette', 2).cmd;
     CL.remonter('tracteur');
-    { const RM = J.remorque; J.remorque = { attelee: true }; CL.teleporter(-83.4, -47.4, 2.83); CL.step(40); J.remorque = RM; }
-    log.push([`en tracteur, la remorque attelée : « ${J.hud.ligne && J.hud.ligne.txt} »`, k3.statut === 'signee' && J.hud.ligne && /remorque attelée/.test(J.hud.ligne.txt)]);
-    CL.step(60 * 9);
     CL.teleporter(-90, -40, 0); CL.step(5); auChai();
-    log.push([`sans remorque, le tracteur charge Paulette (${k3.statut})`, k3.statut === 'chargee']);
+    log.push([`le tracteur charge Paulette (${k3.statut})`, k3.statut === 'chargee']);
     // le réassort : Enzo, livré il y a deux jours, à rappeler ; il recommande, signe : une nouvelle livraison
     T.fermer(); T.notifier(null); R.message = '';
     J.minutes = Math.max(J.minutes, enzo.tRea) + 1; CL.step(60 * 6);
@@ -3745,6 +3746,181 @@ if (scenario === 'horstournee') {
     ok(n === 6, `au chai, sur les palettes d'à côté : ${n} piles (Paulette 1, Enzo 2, Odile 2, Karim 1)`);
     await capture('palettes-chai');
   }
+}
+
+if (scenario === 'annexes') {
+  // Les missions annexes (les commandes des prospects du coin) dans toutes les missions (Teddy, 17/12/2026 : « il va
+  // falloir que je puisse remplir mon van, mon tracteur de cartons, même si je suis en plein dans une mission ») : le
+  // tracteur attelé (la remorque, mission 2 ; la citerne, mission 5) ne passe pas la grande porte : il reste devant, on
+  // porte les cartons par la porte jusqu'à son plateau (jamais par l'arrière, la remorque y est) ; la porte reste fermée au
+  // volant attelé ; le passage bouché, on le dit ; livré attelé. Mission 4, le jour J : les plateaux du traiteur dans les
+  // colonnes libres du van (les cartons d'un prospect y restent), le van plein dit, les cartons du prospect gardés au buffet.
+  const commun = () => {
+    const J = CL.jeu, R = CL.restos, L = J.lieux, q = s => document.querySelector(s);
+    window.AX = {
+      signer: (id, n) => { const r = R.get(id); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = n; r.signera = true; r.tSign = 0.05; CL.step(45); return r.cmd; },
+      // le tracteur en (x, z, cap h), la remorque (ou la citerne) attelée, droite derrière lui
+      atteler: (x, z, h) => { const t = CL.tr; t.placer(x, z, h); CL.attelage.poser(x - Math.sin(h) * 7.2, z - Math.cos(h) * 7.2, h); CL.mRem.groupe.visible = true; CL.attelage.atteler(t); CL.attelage.aligner(); },
+      // les côtés choisis pour charger et décharger (gestes.js : cote)
+      cotes: [],
+      espionner() { const G = J.gestes, c0 = G.cote.bind(G); G.cote = (v, x, z) => { const k = c0(v, x, z); this.cotes.push(v.genre + ':' + k); return k; }; },
+      // le chargement qui se joue : où va le personnage (dans la halle, jamais à travers le mur, ni un véhicule, ni la
+      // remorque) ; la caméra : dans la cour quand il y est, celle du fond de la halle quand il y est
+      suivre() {
+        const s = { xmax: -1e9, mur: 0, traverse: 0, remorque: 0, camCour: 0, camHalle: 0, n: 0 }, A = CL.attelage, E = CL.mRem.dims.emprise;
+        for (; s.n < 9000 && J.gestes.actif; s.n++) {
+          CL.step(1);
+          if (J.auVolant) continue;
+          const P = J.joueur.pos, C = CL.camera.position;
+          s.xmax = Math.max(s.xmax, P.x);
+          if (P.x > -76.6 && P.x < -75 && Math.abs(P.z + 52) > 1.7) s.mur++;
+          if (CL.dansVehicule()) s.traverse++;
+          if (A.attelee) { const c = Math.cos(A.h), si = Math.sin(A.h), dx = P.x - A.pos.x, dz = P.z - A.pos.z, x = dx * c - dz * si, z = dx * si + dz * c; if (E.some(([x0, x1, z0, z1]) => x > x0 - 0.1 && x < x1 + 0.1 && z > z0 - 0.1 && z < z1 + 0.1)) s.remorque++; }
+          if (P.x < -81 && C.x > -76) s.camCour++; // (bien sorti, la caméra restée dans la halle : une faute ; chai.js, le seuil)
+          if (P.x > -74 && C.x > -72 && C.z > -44) s.camHalle++; // (dedans : la caméra du fond de la halle)
+        }
+        CL.step(10);
+        return s;
+      },
+      // livrer à l'arrêt id (le véhicule déjà là) : le geste, le bon signé
+      livrer() { CL.step(30); CL.finirGeste(4000); CL.step(10); J.tel.encre = 200; const b = q('#bt-livrer'); if (b) { b.disabled = false; b.click(); } CL.step(10); CL.finirGeste(2000); CL.step(5); },
+      ligne: re => [J.hud.ligne, ...J.hud.file].some(l => l && re.test(l.txt)),
+    };
+  };
+  await ev(commun);
+  let r = await ev(async () => {
+    const J = CL.jeu, m = CL.mission, L = J.lieux, log = [];
+    try {
+      CL.jouer(); CL.step(260);
+      // le lendemain : la mission 2 (la journée de traitement) en cours
+      CL.versMission2(); CL.step(60);
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(3);
+      const X = AX; X.espionner();
+      const kP = X.signer('paulette', 2), kM = X.signer('mariniers', 3);
+      log.push([`mission 2 en cours (${J.enCoursId}) : Paulette (2 cartons) et Bernard (3) signent, leurs piles au chai`, J.enCoursId === 'traitement' && kP.statut === 'signee' && kM.statut === 'signee' && kP.surPalette && kM.surPalette]);
+      // au volant du tracteur attelé, loin de la porte : elle reste fermée (il n'entre pas dans la halle)
+      CL.remonter('tracteur');
+      X.atteler(-97, -52.4, Math.PI / 2); CL.step(90);
+      const kPorte = CL.monde.porteChai.k;
+      log.push([`le tracteur attelé à 15 m de la grande porte, des cartons à charger : la porte reste fermée (${kPorte.toFixed(2)})`, J.remorque.attelee && kPorte < 0.05 && !J.gestes.actif]);
+      // arrêté le nez contre la porte : on ne passe pas avec les cartons, on le dit
+      X.atteler(-79.3, -52, Math.PI / 2); CL.step(40);
+      log.push([`arrêté le nez contre la porte : pas de chargement, on le dit (« ${J.hud.ligne && J.hud.ligne.txt} »)`, !J.gestes.actif && kP.statut === 'signee' && X.ligne(/Je ne passe pas par la grande porte/)]);
+      // arrêté à quelques mètres : on descend, on porte les piles par la porte jusqu'au plateau
+      J.hud.vider(); X.cotes.length = 0;
+      X.atteler(-87, -52.4, Math.PI / 2); CL.step(2);
+      const V = CL.vehicule('tracteur'), x0 = V.p.pos.x, z0 = V.p.pos.z, dit = X.ligne(/Attelé, le tracteur reste devant la grande porte/);
+      log.push([`arrêté à quelques mètres, attelé : le chargement commence, on le dit (« ${J.hud.ligne && J.hud.ligne.txt} »)`, J.gestes.actif && dit]);
+      const s = X.suivre();
+      const H = (m.places.tracteur || []).filter(id => id === 'h-paulette' || id === 'h-mariniers').length;
+      log.push([`chargés (${kP.statut}, ${kM.statut}) : ${H} cartons sur le plateau, charge ${V.p.charge} ; le tracteur n'a pas bougé (${Math.hypot(V.p.pos.x - x0, V.p.pos.z - z0).toFixed(2)} m), toujours attelé ; on est remonté au volant`,
+        kP.statut === 'chargee' && kM.statut === 'chargee' && H === 5 && V.p.charge === 5 && Math.hypot(V.p.pos.x - x0, V.p.pos.z - z0) < 0.05 && J.remorque.attelee && J.auVolant && J.veh === V]);
+      log.push([`on est entré dans la halle par la porte (x jusqu'à ${s.xmax.toFixed(1)}) : jamais à travers le mur (${s.mur}), ni un véhicule (${s.traverse}), ni la remorque (${s.remorque})`, s.xmax > -75 && s.mur === 0 && s.traverse === 0 && s.remorque === 0]);
+      log.push([`chargé par le côté, jamais par l'arrière (la remorque y est) : ${X.cotes.join(', ')}`, X.cotes.length > 0 && X.cotes.every(k => k !== 'tracteur:arriere')]);
+      // (même quand la pile est juste derrière le tracteur, sur le timon : un côté, pas l'arrière)
+      { const h = V.p.h, k = J.gestes.cote(V, V.p.pos.x - Math.sin(h) * 3.5, V.p.pos.z - Math.cos(h) * 3.5); log.push([`une pile juste derrière le tracteur attelé : on la pose par un côté (${k})`, k === 'droite' || k === 'gauche']); }
+      log.push([`la caméra : dans la cour quand on y est (${s.camCour} image dans la halle), celle du fond de la halle quand on y est (${s.camHalle} images)`, s.camCour === 0 && s.camHalle > 20]);
+      log.push([`la mission 2 continue (${J.enCoursId}, ${CL.traitement.etape})`, J.enCoursId === 'traitement']);
+      // livré attelé : chez Paulette, le personnage décharge par le côté
+      X.cotes.length = 0;
+      { const a = L.arrets['h-paulette']; CL.tr.placer(a.x + 3, a.z, -Math.PI / 2); CL.attelage.aligner(); }
+      X.livrer();
+      log.push([`livrée attelé chez Paulette (${kP.statut}), déchargé par le côté (${X.cotes.join(', ')}) ; il reste Bernard (charge ${V.p.charge})`, kP.statut === 'livree' && X.cotes.length > 0 && X.cotes.every(k => k !== 'tracteur:arriere') && V.p.charge === 3 && J.remorque.attelee]);
+      { const a = L.arrets['h-mariniers']; CL.tr.placer(a.x + 3, a.z, -Math.PI / 2); CL.attelage.aligner(); }
+      X.livrer();
+      log.push([`livrée attelé chez Bernard (${kM.statut}) ; le plateau vide`, kM.statut === 'livree' && V.p.charge === 0 && V.m.cartons.every(c => !c.visible)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('annexes-attele');
+  // la mission 5 : la citerne pleine attelée
+  r = await ev(async () => {
+    const J = CL.jeu, V5 = CL.vrac, log = [], X = AX;
+    try {
+      CL.lancerVrac(); CL.step(120);
+      Object.assign(V5, { lu: true, etape: 'jour', remplie: true, k: 1 });
+      const kT = X.signer('tourelles', 5);
+      CL.remonter('tracteur');
+      X.cotes.length = 0; J.hud.vider();
+      X.atteler(-87, -52.4, Math.PI / 2); CL.step(2);
+      const V = CL.vehicule('tracteur'), x0 = V.p.pos.x, z0 = V.p.pos.z;
+      log.push([`mission 5 (${J.enCoursId}), la citerne attelée devant le chai : le chargement commence`, J.enCoursId === 'vrac' && V5.attelee && J.gestes.actif]);
+      const s = X.suivre();
+      log.push([`chargée (${kT.statut}, charge ${V.p.charge}) ; le tracteur n'a pas bougé, la citerne toujours attelée ; la mission 5 continue (${V5.etape}, ${V5.scene || 'pas de scène'}) ; jamais à travers le mur (${s.mur}), un véhicule (${s.traverse}), la citerne (${s.remorque}) ; par le côté (${X.cotes.join(', ')})`,
+        kT.statut === 'chargee' && V.p.charge === 5 && Math.hypot(V.p.pos.x - x0, V.p.pos.z - z0) < 0.05 && V5.attelee && V5.etape === 'jour' && !V5.scene && s.mur === 0 && s.traverse === 0 && s.remorque === 0 && X.cotes.every(k => k !== 'tracteur:arriere')]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  // la mission 4, le jour J, 7 h : une partie enregistrée (les plateaux encore chez Clémence), reprise
+  const P4 = await ev(() => { const { etat } = CL.portes.partieCaisse(); Object.assign(etat, { etape: 'traiteur', plateaux: 'aucun', portable: 'bureau' }); etat.caisse.ouverte = false;
+    return { v: 1, gagnees: {}, partie: { mission: 'portes', minutes: etat.jourJ * 1440 + 7 * 60 + 1, ventes: 0, etat, bureau: { tournee: 0, traitement: 1, habillage: 2, portes: 3 } } }; });
+  await page.evaluateOnNewDocument(o => { try { localStorage.setItem('tournee-generale-partie', o); } catch (_) { /* rien */ } }, JSON.stringify(P4));
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
+  await ev(commun);
+  r = await ev(async () => {
+    const J = CL.jeu, Q = CL.portes, L = J.lieux, P4 = L.portesOuvertes, m = CL.mission, log = [], X = AX;
+    const C = CL.ctrl;
+    // la conduite assistée jusqu'à la balise de la mission (comme on tient le doigt sur l'écran)
+    const rouler = (fini, max = 60 * 160) => { C.id = 1; C.jx = 0; C.jy = 0; let arret = 0; for (let k = 0; k < max && !fini(); k++) { CL.step(1); if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0; if (arret > 25) break; } C.id = null; CL.step(5); };
+    const colonnes = () => { const V = CL.vehicule('van'), P = m.places.van || []; const h = new Set(), vis = []; for (let c = 0; c < 6; c++) { if (P[3 * c] && P[3 * c].startsWith('h-')) h.add(c); if (V.m.cartons[3 * c].visible) vis.push(c); } return { h: [...h], vis, charge: V.p.charge, n: V.m.cartons.filter(x => x.visible).length }; };
+    try {
+      CL.jouer(); CL.step(120);
+      log.push([`la partie reprise : le jour J des portes ouvertes, 7 h, les plateaux chez Clémence (${Q.etape}, ${Q.plateaux})`, Q.actif && Q.etape === 'traiteur' && Q.plateaux === 'aucun']);
+      // (Odile, 5 cartons, chargée dans le tracteur avant la reprise : revenue sur la palette)
+      const kO = CL.restos.get('tourelles').cmd, kE = X.signer('bellavigna', 4), kB = X.signer('mariniers', 3);
+      log.push([`Odile, chargée avant la reprise, revenue sur la palette (${kO && kO.statut})`, kO && kO.statut === 'signee' && kO.surPalette]);
+      CL.remonter('van');
+      CL.teleporter(-83.4, -47.4, 2.83); CL.step(30); CL.finirGeste(12000); CL.step(10); // (cinq piles : le geste est long)
+      const c0 = colonnes();
+      log.push([`le jour J, en van au chai : Odile (5), Enzo (4) et Bernard (3) chargés, une colonne libre (colonnes ${c0.vis.join(',')}, ${c0.charge} cartons)`, kO.statut === 'chargee' && kE.statut === 'chargee' && kB.statut === 'chargee' && c0.vis.length === 5 && c0.charge === 12]);
+      // chez Clémence, le van plein : elle le dit, on ne charge rien
+      J.hud.vider();
+      rouler(() => X.ligne(/votre van est plein/) || J.gestes.actif);
+      log.push([`chez Clémence, une seule colonne libre : rien ne se charge, elle le dit (« ${J.hud.ligne && J.hud.ligne.txt} »)`, Q.plateaux === 'aucun' && !J.gestes.actif && X.ligne(/votre van est plein/)]);
+      // Bernard livré (la brasserie ouvre à 9 h) : deux colonnes libres
+      { const j0 = Math.floor(J.minutes / 1440) * 1440; J.minutes = Math.max(J.minutes, j0 + 9 * 60 + 5); const a = L.arrets['h-mariniers']; CL.teleporter(a.x + 3, a.z, -Math.PI / 2); }
+      X.livrer();
+      const c1 = colonnes();
+      log.push([`Bernard livré (${kB.statut}) : il reste Odile et Enzo (colonnes ${c1.h.join(',')}, ${c1.charge} cartons)`, kB.statut === 'livree' && c1.charge === 9 && c1.vis.length === 4]);
+      // chez Clémence : ses plateaux dans les colonnes libres ; ceux d'Enzo restent où ils sont
+      rouler(() => J.gestes.actif && Q.occupe);
+      CL.finirGeste(4000); CL.step(10);
+      const c2 = colonnes(), cv = CL.colsVan.map(x => x.c);
+      log.push([`les plateaux dans le van (colonnes ${cv.join(',')}), à côté des cartons d'Odile et d'Enzo (colonnes ${c2.h.join(',')}) : ${c2.n} cartons, charge ${c2.charge}`,
+        Q.plateaux === 'van' && cv.length === 2 && cv.every(c => !c2.h.includes(c)) && c2.h.length === 4 && c2.n === 15 && c2.charge === 15]);
+      // au buffet : seulement les plateaux ; les cartons d'Enzo restent dans le van
+      rouler(() => J.gestes.actif && Q.occupe);
+      CL.finirGeste(4000); CL.step(10);
+      const c3 = colonnes();
+      log.push([`au buffet, les plateaux déchargés (${Q.plateaux}) ; les cartons d'Odile et d'Enzo toujours dans le van (colonnes ${c3.vis.join(',')}, charge ${c3.charge})`, Q.plateaux === 'buffet' && c3.n === 9 && c3.charge === 9 && c3.vis.every(c => c3.h.includes(c)) && kE.statut === 'chargee' && kO.statut === 'chargee']);
+      // (au buffet, on est descendu du van : on y remonte)
+      CL.remonter('van');
+      { const a = L.arrets['h-bellavigna'], f = L.figurants['h-bellavigna']; CL.teleporter(a.x, a.z, Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2); }
+      X.livrer();
+      { const a = L.arrets['h-tourelles']; CL.teleporter(a.x + 3, a.z, -Math.PI / 2); }
+      X.livrer();
+      const c4 = colonnes();
+      log.push([`Enzo et Odile livrés (${kE.statut}, ${kO.statut}) : le van vide ; la mission 4 continue (${Q.etape})`, kE.statut === 'livree' && kO.statut === 'livree' && c4.n === 0 && c4.charge === 0 && Q.actif]);
+      // Vitisoft : les deux commandes de Bernard (la première, livrée avant la reprise ; la seconde) se facturent chacune
+      {
+        const q = s => document.querySelector(s), B = CL.restos.commandes.filter(c => c.r.id === 'mariniers'), k1 = B.find(c => c !== kB);
+        const P = J.pc; P.ouvrir('vitisoft'); P.lancer('vitisoft'); P.voir('commandes'); P.afficher();
+        const b = q(`[data-a="fac:${kB.numero}"]`); if (b) b.click(); CL.step(2);
+        const s1 = kB.statut, s0 = k1 && k1.statut;
+        const e = q(`[data-a="env:${kB.numero}"]`); if (e) e.click(); for (let i = 0; i < 200 && P.envoi; i++) CL.step(1); CL.step(5);
+        const b1 = k1 && q(`[data-a="fac:${k1.numero}"]`); if (b1) b1.click(); CL.step(2);
+        P.ouvertes = []; P.fenetre = null; P.fermer();
+        log.push([`Vitisoft : deux commandes de Bernard (${B.map(c => c.numero).join(', ')}) ; la seconde facturée (${s1}) sans toucher la première (${s0}), puis envoyée (${kB.statut}) ; la première facturée à son tour (${k1 && k1.statut})`,
+          B.length === 2 && s1 === 'facturee' && s0 === 'livree' && kB.statut === 'transmise' && k1.statut === 'facturee']);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('annexes-buffet');
 }
 
 if (scenario === 'restaurateurs') {

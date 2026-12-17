@@ -204,10 +204,27 @@ const SANS_MURS = { nx: 0, nz: 0, resoudre: () => false, rangs: () => false }; /
 // point du monde dans le repère du véhicule, et l'inverse
 function versLocal(v, p) { const h = v.p.h, c = Math.cos(h), s = Math.sin(h), dx = p.x - v.p.pos.x, dz = p.z - v.p.pos.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; }
 function depuisLocal(v, l) { const h = v.p.h, c = Math.cos(h), s = Math.sin(h); return { x: v.p.pos.x + l.x * c + l.z * s, z: v.p.pos.z - l.x * s + l.z * c }; }
+// L'emprise que le personnage contourne (repère de v) : celle de v ; un tracteur attelé, avec sa remorque vue dans son
+// repère, quel que soit l'angle de l'attelage : on fait le tour par l'avant (ou de tout l'attelage), jamais par-dessus
+// le timon (Teddy, 17/12/2026 : charger le tracteur attelé, resté devant la grande porte du chai)
+function emprise(v) {
+  const E = v.m.dims.emprise, R = v.p.remorque;
+  if (!E || !R || !R.attelee || !R.r || !R.r.dims) return E;
+  const out = E.slice(), c = Math.cos(R.h), s = Math.sin(R.h);
+  for (const [x0, x1, z0, z1] of R.r.dims.emprise) {
+    let a = 1e9, b = -1e9, d = 1e9, e = -1e9;
+    for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) {
+      const l = versLocal(v, { x: R.pos.x + x * c + z * s, z: R.pos.z - x * s + z * c });
+      a = Math.min(a, l.x); b = Math.max(b, l.x); d = Math.min(d, l.z); e = Math.max(e, l.z);
+    }
+    out.push([a, b, d, e]);
+  }
+  return out;
+}
 // Le chemin a-b sans traverser le véhicule v : tel quel s'il ne coupe pas son emprise, sinon par un ou deux de ses coins
 // (élargis), le plus court. Rend les points intermédiaires (repère du monde).
 function contourner(v, a, b) {
-  const E = v.m.dims.emprise;
+  const E = emprise(v);
   if (!E) return [];
   const R = E.map(([x0, x1, z0, z1]) => [x0 - MARGE, x1 + MARGE, z0 - MARGE, z1 + MARGE]);
   const dans = (p, r) => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3];
@@ -284,15 +301,20 @@ export class Gestes {
 
   /* ------------------------------------------------------------ briques */
   // marcher jusqu'au point p() (monde, {x, z}), puis se tourner vers le cap cap() ; en contournant les véhicules du
-  // domaine (jamais à travers) : par les coins de leur emprise, sans s'arrêter aux points de passage
-  allerA(p, cap) {
+  // domaine (jamais à travers) : par les coins de leur emprise, sans s'arrêter aux points de passage. via : des points
+  // par où passer d'abord, dans l'ordre (la grande porte du chai : charger un tracteur attelé resté dehors)
+  allerA(p, cap, via = null) {
     let limite = 4, pts = [], k = 0;
     return [{
       debut: () => {
         const j = this.j, q = p();
         pts = [];
         let a = { x: j.pos.x, z: j.pos.z };
-        for (const v of this.c.jeu.aContourner || this.c.jeu.vehicules) { const d = contourner(v, a, q); if (d.length) { pts.push(...d); a = d[d.length - 1]; } }
+        for (const b of [...(via || []), q]) {
+          // (la remorque attelée fait corps avec son tracteur : emprise)
+          for (const v of this.c.jeu.aContourner || this.c.jeu.vehicules) { if (v.genre === 'remorque' && v.p.attelee) continue; const d = contourner(v, a, b); if (d.length) { pts.push(...d); a = d[d.length - 1]; } }
+          if (b !== q) { pts.push(b); a = b; }
+        }
         k = 0;
         let l = 0, b = j.pos;
         for (const c of [...pts, q]) { l += Math.hypot(c.x - b.x, c.z - b.z); b = c; }
@@ -648,10 +670,12 @@ export class Gestes {
   // le côté du véhicule où l'on se tient pour charger ou décharger : le plus proche du point (x, z) parmi ceux où l'on
   // peut se tenir (pas contre un mur, une table, une voiture garée) ; s'il n'y en a aucun, le plus proche
   cote(v, x, z) {
-    const ch = v.m.chargeur, sonde = { x: 0, z: 0 };
+    const ch = v.m.chargeur, sonde = { x: 0, z: 0 }, R = this.c.jeu.remorque;
+    const attele = v.genre === 'tracteur' && !!R && R.attelee; // (le tracteur attelé : la remorque est derrière lui)
     let best = null, dmin = 1e9;
     for (const pass of [true, false]) {
       for (const k in ch) {
+        if (attele && k === 'arriere') continue;
         versMonde(v, [ch[k][0], 0, ch[k][1]], this.cible);
         sonde.x = this.cible.x; sonde.z = this.cible.z;
         if (pass && this.c.col.resoudre(sonde, 0.34)) continue;
@@ -662,10 +686,10 @@ export class Gestes {
     }
     return best;
   }
-  // se tenir au côté k du véhicule, tourné vers lui
-  auVehicule(v, k) {
-    const [x, z] = v.m.chargeur[k];
-    return this.allerVers(v, [x, 0, z], Math.abs(x) < 0.01 ? 0 : x < 0 ? Math.PI / 2 : -Math.PI / 2);
+  // se tenir au côté k du véhicule, tourné vers lui (via : des points par où passer d'abord)
+  auVehicule(v, k, via = null) {
+    const [x, z] = v.m.chargeur[k], capRel = Math.abs(x) < 0.01 ? 0 : x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    return this.allerA(() => versMonde(v, [x, 0, z], this.cible), () => v.p.h + capRel, via);
   }
   // centre du carton du bas de la colonne c du véhicule, dans le monde
   colonneMonde(v, c, out) { v.m.groupe.updateMatrixWorld(true); return v.m.caisse.localToWorld(out.copy(v.m.cartons[3 * c].position)); }
@@ -674,16 +698,17 @@ export class Gestes {
 
   // Au chai : on descend, on porte les piles de la palette jusqu'au véhicule (la plus proche d'abord), on remonte.
   // piles : [{ groupe, client, n }] posées sur la palette ; place(c, pile) : la pile est rangée dans la colonne c ;
-  // fin() : tout est chargé et l'on est remonté au volant.
-  charger(v, piles, { sorti, place, installe }, avant = [], apres = []) {
+  // fin() : tout est chargé et l'on est remonté au volant. via : les points de passage du véhicule vers la palette (le
+  // tracteur attelé, resté devant la grande porte : main.js), pris à l'envers au retour ; cadre : la caméra imposée.
+  charger(v, piles, { sorti, place, installe, via = null, cadre = null }, avant = [], apres = []) {
     const ptPal = { x: 0, z: 0 };
     const k = this.cote(v, piles[0].groupe.position.x, piles[0].groupe.position.z);
     const [lx, lz] = v.m.chargeur[k];
     const spot = versMonde(v, [lx, 0, lz], { x: 0, z: 0 });
     const ordre = [...piles].sort((a, b) => Math.hypot(a.groupe.position.x - spot.x, a.groupe.position.z - spot.z) - Math.hypot(b.groupe.position.x - spot.x, b.groupe.position.z - spot.z));
     const cols = ORDRE[v.genre][k].filter(c => !v.m.cartons[3 * c].visible); // les colonnes encore vides (déjà chargé une fois)
-    const pal = piles[0].groupe.parent;
-    this.cadre = cadreEntre(spot, pal.position, v);
+    const pal = piles[0].groupe.parent, retour = via ? [...via].reverse() : null;
+    this.cadre = cadre || cadreEntre(spot, pal.position, v);
     const etapes = [...avant, ...this.etapesDescendre(v, sorti), ...this.ouvrirCote(v)];
     ordre.forEach((p, i) => {
       const c = cols[i], g = p.groupe;
@@ -693,9 +718,9 @@ export class Gestes {
         const dx = spot.x - vA.x, dz = spot.z - vA.z, l = Math.hypot(dx, dz) || 1;
         ptPal.x = vA.x + dx / l * 0.62; ptPal.z = vA.z + dz / l * 0.62; return ptPal;
       };
-      etapes.push(...this.allerA(devant, () => { g.getWorldPosition(vA); return Math.atan2(vA.x - ptPal.x, vA.z - ptPal.z); }));
+      etapes.push(...this.allerA(devant, () => { g.getWorldPosition(vA); return Math.atan2(vA.x - ptPal.x, vA.z - ptPal.z); }, via));
       etapes.push(this.prendre(w => g.getWorldPosition(w), p.n, () => { g.visible = false; }));
-      etapes.push(...this.auVehicule(v, k));
+      etapes.push(...this.auVehicule(v, k, retour));
       etapes.push(this.poser(w => this.colonneMonde(v, c, w), () => {
         for (let l = 0; l < p.n; l++) v.m.cartons[3 * c + l].visible = true;
         place(c, p);

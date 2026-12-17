@@ -928,6 +928,8 @@ export class PortesOuvertes {
       if ((lent && (dC < 7 || dP < 8)) || (!j.auVolant && dP < 3)) {
         if (!this.ouvertA('traiteur') || !C || !C.present) { if (arrete) this.aider(PM.dialogues.clemenceFermee, 'traiteur'); }
         else if (!this.enVan) { if (arrete) this.aider(PM.dialogues.pasVan, 'traiteur'); }
+        // (le van porte déjà les cartons d'un prospect du coin : les deux piles de plateaux dans les colonnes libres)
+        else if (this.M.colonnesVan() < 2) { if (arrete) this.aider(PM.dialogues.vanPlein, 'traiteur'); }
         else if (arrete) { this.chargerPlateaux(); return; }
       }
     }

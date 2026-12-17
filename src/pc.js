@@ -36,6 +36,9 @@ import { son } from './audio.js';
 import { $, esc, eur, dateJeu, jourDe } from './outils.js';
 import { Caisse } from './caisse.js';
 import { Brevo } from './brevo.js';
+// la clé d'une ligne de commande dans Vitisoft : l'id d'un client du jour ; le numéro d'une commande hors tournée (un
+// prospect du coin peut en avoir plusieurs, le réassort, sous le même id : mission.js, parCle)
+const cle = c => c.hors ? c.numero : c.id;
 
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
@@ -400,11 +403,11 @@ export class PC {
     if (!arrivees.length && !v5) return `<h2>Liste des commandes / BL</h2><p class="vs-texte">${esc(V.aucuneCommande)}</p>`;
     const total = arrivees.reduce((s, c) => s + m.htClient(c), 0) + (v5 ? v5.ht : 0), transmises = arrivees.filter(c => c.statut === 'transmise').length + (v5 && this.jeu.vrac.transmise ? 1 : 0);
     const lignes = arrivees.map(c => {
-      const ht = m.htClient(c);
+      const ht = m.htClient(c), k = cle(c);
       let act;
-      if (this.envoi === c.id) act = `<span class="vs-envoi"><i class="roue petite"></i>${esc(V.envoiEnCours)}</span>`;
-      else if (c.statut === 'livree') act = `<button class="vs-bt" data-a="fac:${c.id}">Facturer</button>`;
-      else if (c.statut === 'facturee') act = `<button class="vs-bt vert" data-a="env:${c.id}"${this.envoi ? ' disabled' : ''}>${esc(V.envoyer)}</button>`;
+      if (this.envoi === k) act = `<span class="vs-envoi"><i class="roue petite"></i>${esc(V.envoiEnCours)}</span>`;
+      else if (c.statut === 'livree') act = `<button class="vs-bt" data-a="fac:${k}">Facturer</button>`;
+      else if (c.statut === 'facturee') act = `<button class="vs-bt vert" data-a="env:${k}"${this.envoi ? ' disabled' : ''}>${esc(V.envoyer)}</button>`;
       else if (c.statut === 'transmise') act = '<span class="vs-ok">Transmise ✓</span>';
       else act = '<span class="vs-gris">Pas encore livrée</span>';
       const fac = ['facturee', 'transmise'].includes(c.statut) ? `<span class="vs-fx">${c.facture} · Factur-X</span>` : '';
