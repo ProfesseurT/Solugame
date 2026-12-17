@@ -436,7 +436,11 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .vs-grille td{padding:6px 7px;border-bottom:1px solid #dfe5ea;border-right:1px solid #eef1f3;vertical-align:middle}
 .vs-grille tr.retard td{background:#e74c3c;color:#fff;border-color:#f08a7f}
 .vs-grille .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.vs-grille .c{text-align:center}
-.vs-grille td.a,.vs-grille td.c{white-space:nowrap}
+.vs-grille td.c{white-space:nowrap}
+/* la case Facture : ses morceaux (le numéro, le DAE, le bouton, « Transmise ») passent à la ligne entre eux, jamais au milieu ;
+   le bouton « Envoi de la facture électronique » sortait du tableau à côté du numéro et du DAE (17/12/2026) */
+.vs-grille td.a{white-space:normal}.vs-grille td.a .vs-fx,.vs-grille td.a .vs-ok,.vs-grille td.a .vs-envoi{white-space:nowrap}
+.vs-grille td.a .vs-bt,.vs-grille td.a .vs-fx{margin-top:2px;margin-bottom:2px}
 .vs-grille tfoot td{font-weight:700;background:#f2f2f2}
 .vs-grille.drm{max-width:420px;margin-top:10px}
 .vs-bt{border:0;border-radius:3px;padding:7px 11px;background:#2a80b9;color:#fff;font:700 12.5px/1.2 var(--vsf)}

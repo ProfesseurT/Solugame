@@ -3,7 +3,8 @@
 //  - dist/jeu.html : fragment minifié, publié en Artifact claude.ai pour les essais.
 // Le moteur 3D (three.js) est inclus dans le fichier : aucune dépendance au chargement. Il est allégé de ce que
 // le jeu n'utilise jamais (shaders, code mort), sans rien changer à l'image : voir scripts/allege-three.mjs.
-// Refuse tout tiret cadratin ou demi-cadratin (charte du client).
+// Refuse tout tiret cadratin ou demi-cadratin (charte du client), et le nom Pennylane (Teddy, 17/12/2026 : on dit « l'envoi
+// de la facture électronique », on ne nomme pas la plateforme).
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -19,6 +20,10 @@ for (const f of await readdir(srcDir)) {
   if (/[–—]/.test(txt)) {
     // on attend que le message soit écrit : vers un tube (npm run verifie), l'écriture est différée sur macOS
     await new Promise(ok => process.stderr.write(`Tiret cadratin ou demi-cadratin trouvé dans src/${f} : interdit par la charte.\n`, ok));
+    process.exit(1);
+  }
+  if (/pennylane/i.test(txt)) {
+    await new Promise(ok => process.stderr.write(`Le nom Pennylane trouvé dans src/${f} : dire « l'envoi de la facture électronique ».\n`, ok));
     process.exit(1);
   }
 }

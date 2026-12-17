@@ -249,7 +249,7 @@ export const VITISOFT = {
   ],
   // ce qu'on peut dire des écrans qui ne sont pas dans la démo (fiche de faits du 21/11/2026)
   fiches: {
-    faire: 'Vitisoft fait vos factures au format Factur-X. Pennylane, plateforme agréée, les transmet.',
+    faire: 'Vitisoft fait vos factures au format Factur-X. L\'envoi de la facture électronique passe par une plateforme agréée.',
     comptabilite: 'Votre journal des ventes, TVA comprise, part dans le logiciel de votre comptable.',
   },
   // tableau de bord du domaine fictif : factures de l'exercice avant ce soir, panier moyen ; chiffre d'affaires par mois
@@ -263,7 +263,9 @@ export const VITISOFT = {
   parCheque: 'L\'Épicerie du Bourg a réglé par chèque.',
   arrivees: 'Commandes signées, arrivées du bureau sans ressaisie',
   factureCreee: 'Facture créée au format Factur-X : un PDF lisible, avec ses données que les logiciels savent lire.',
-  transmise: 'Transmise par Pennylane, plateforme agréée.',
+  transmise: 'Envoi de la facture électronique : elle part vers une plateforme agréée.',
+  // le bouton de la Liste des commandes / BL et l'envoi en cours (pc.js ; mission 1 et mission 5)
+  envoyer: 'Envoi de la facture électronique', envoiEnCours: 'Envoi de la facture électronique...',
   journal: 'Votre journal des ventes, TVA comprise, part dans le logiciel de votre comptable.',
   reglementSaisi: 'Règlement saisi : la facture est soldée. Vos encaissements partent avec vos factures dans le logiciel de votre comptable.',
   drmTitre: 'DRM du mois dernier',
@@ -2404,7 +2406,7 @@ export const EGLISE = {
    spontanément valident leur devis, impossible de les livrer, et de gérer les tournées ».) Une commande signée par un
    prospect du coin se livre comme celles de la tournée : ses cartons sur la palette d'à côté au chai, chargés dans ce qui
    reste de place, son arrêt dans l'écran Tournée du bureau, le bon de livraison signé au doigt, la facture dans Vitisoft
-   (Factur-X, transmise par Pennylane : ce que disent déjà les textes de la tournée). Ce qu'on dit du produit : rien de plus
+   (Factur-X, puis l'envoi de la facture électronique : ce que disent déjà les textes de la tournée). Ce qu'on dit du produit : rien de plus
    que la tournée. Ce que disent les prospects en livraison : leur fiche (RESTAURATEURS, livraison), sinon ces mots-ci. */
 export const HORS = {
   // le bureau : la commande signée, ses cartons au chai
@@ -2482,7 +2484,8 @@ export const CHARGEMENT = {
      à la douane) ; son édition « détaille en plus les ventes en CRD, en vrac, sous DSA et sous DAE ».
    - src/pages/fonctionnalites/le-bureau-application-commerciale.astro : la commande préparée pendant l'appel, signée par
      le client sur son téléphone, par un lien personnel, sans compte ; elle arrive dans Vitisoft sans ressaisie.
-   Les factures : Vitisoft les fait (Factur-X), Pennylane les transporte (règles du client, CLAUDE.md).
+   Les factures : Vitisoft les fait (Factur-X) et les envoie vers une plateforme agréée ; on dit « l'envoi de la facture
+   électronique », sans nommer de plateforme (règles du client, CLAUDE.md).
    Fiction du jeu, sans prétention réglementaire : la coopérative qui rachète du vrac pour un assemblage, Bertrand, Sylvain
    et Martine, les 30 hL de chenin 2025, le prix (180 € HT l'hectolitre), les numéros (commande, facture), les poids des
    pesées, la cuve où il part. Le DAE n'a ni numéro ni code dans le jeu (aucune source n'en dit le format). On dit « les
@@ -2550,8 +2553,8 @@ export const VRAC = {
     retour: [{ qui: '', txt: 'Livré. Retour au domaine : la citerne se pose devant le chai.' }],
     coopFermee: tot => [{ qui: '', txt: tot ? 'La coopérative ouvre à 8 h : la bascule et la réception aussi.' : 'La coopérative est fermée (de 8 h à 17 h 30, en semaine) : on livrera à l\'ouverture.' }],
     pasCiterne: [{ qui: 'Martine', txt: 'Vous venez pour le vrac ? Il me faut la citerne, attelée au tracteur.' }],
-    confirme: [{ qui: '', txt: 'Bertrand confirme : les 30 hL sont en cuve. Reste Vitisoft : la facture avec Pennylane, et la DRM.' }],
-    posee: [{ qui: '', txt: 'La citerne est posée. Au bureau du chai : la facture part avec Pennylane, et la DRM de décembre compte la sortie.' }],
+    confirme: [{ qui: '', txt: 'Bertrand confirme : les 30 hL sont en cuve. Reste Vitisoft : l\'envoi de la facture électronique, et la DRM.' }],
+    posee: [{ qui: '', txt: 'La citerne est posée. Au bureau du chai : l\'envoi de la facture électronique, et la DRM de décembre qui compte la sortie.' }],
     fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, déclarés. Rentrez dormir quand vous voulez.' }],
     pasPorte: [{ qui: '', txt: 'La citerne d\'abord : posez-la devant le chai, dans la cour.' }],
   },
@@ -2573,8 +2576,8 @@ export const VRAC = {
     scene: { pont: 'Le pont-bascule : la pesée en charge', cuve: 'À la réception : Sylvain vide la citerne en cuve', vide: 'Le pont-bascule : la pesée à vide' },
     reprendre: 'Remontez dans le tracteur : la citerne attend, attelée',
     poser: 'Rentrez au domaine : posez la citerne devant le chai, dans la cour',
-    vitisoft: 'Au bureau du chai, dans Vitisoft : envoyez la facture avec Pennylane, puis la DRM de décembre',
-    pennylane: 'Dans Vitisoft : envoyez la facture de la coopérative avec Pennylane',
+    vitisoft: 'Au bureau du chai, dans Vitisoft : l\'envoi de la facture électronique, puis la DRM de décembre',
+    envoi: 'Dans Vitisoft : l\'envoi de la facture électronique de la coopérative',
     drm: 'Dans Vitisoft, Déclarations douanes : la DRM de décembre et sa sortie en vrac',
     fin: 'Trente hectolitres livrés, facturés, déclarés',
     libre: 'Les cinq missions sont finies : le domaine est à vous',
@@ -2595,7 +2598,7 @@ export const VRAC = {
     dae: ['DAE généré', 'Sur Gamma 2, à partir de la facture'],
     livree: ['Chenin livré', '30 hL en cuve à la coopérative'],
     posee: ['Citerne posée', 'Devant le chai'],
-    transmise: ['Facture envoyée', 'Pennylane la transmet'],
+    transmise: ['Facture envoyée', 'En facture électronique, vers une plateforme agréée'],
     drm: ['DRM de décembre', 'La sortie en vrac sous DAE est comptée'],
     fin: ['Le vin en vrac', 'Mission 5 réussie !'],
   },
@@ -2616,15 +2619,15 @@ export const VRAC = {
       facturer: 'Liste des commandes / BL : la commande de la coopérative est arrivée, signée. Facturez-la.',
       dae: 'La facture est faite : générez le DAE de la commande, sur Gamma 2.',
       apres: 'Le DAE est prêt. La citerne part à la coopérative : le pont-bascule, la réception.',
-      pennylane: 'Le chenin est livré : envoyez la facture avec Pennylane.',
+      envoi: 'Le chenin est livré : lancez l\'envoi de la facture électronique.',
       drm: 'Déclarations douanes > DRM / DMS : regardez la DRM de décembre, et sa sortie en vrac sous DAE.',
       fini: 'Tout est fait : vous pouvez fermer Vitisoft.',
     },
     pasSignee: 'Bertrand n\'a pas encore signé la commande : elle arrivera ici dès qu\'il l\'aura signée.',
-    pasLivree: 'La facture partira avec Pennylane une fois le chenin livré.',
+    pasLivree: 'L\'envoi de la facture électronique se fera une fois le chenin livré.',
     facture: {
       titre: 'Facture · vente en vrac', ligne: 'Chenin 2025, vin blanc en vrac', unite: 'hL',
-      note: 'Créée à partir de la commande signée, sans ressaisie. Elle part en Factur-X ; Pennylane la transmettra.',
+      note: 'Créée à partir de la commande signée, sans ressaisie. Elle est en Factur-X, prête pour l\'envoi de la facture électronique.',
       creer: 'Créer la facture',
     },
     dae: {
@@ -2650,7 +2653,7 @@ export const VRAC = {
       voir: 'Voir le détail des sorties', vu: 'Détail vérifié ✓',
       avant: 'Le chenin n\'est pas encore livré : sa sortie comptera dans la DRM le jour où il part.',
     },
-    tache: { facture: 'La commande de la coopérative facturée', dae: 'Le DAE généré sur Gamma 2', pennylane: 'La facture envoyée avec Pennylane', drm: 'La DRM de décembre regardée' },
+    tache: { facture: 'La commande de la coopérative facturée', dae: 'Le DAE généré sur Gamma 2', envoi: 'L\'envoi de la facture électronique fait', drm: 'La DRM de décembre regardée' },
   },
   // la carte de fin (sources : en tête du bloc)
   finCarte: {
@@ -2663,7 +2666,7 @@ export const VRAC = {
       'Vos documents de circulation faits à partir de vos factures et de vos mouvements de stock',
       'La DRM calculée chaque mois : vous la vérifiez, vous la validez dans CIEL',
       'Son édition détaille les ventes en CRD, en vrac, sous DSA et sous DAE',
-      'Les factures en Factur-X, transmises par Pennylane',
+      'Les factures en Factur-X et l\'envoi de la facture électronique',
     ],
     cta: 'Découvrir la DRM et les DAE sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/drm-declarations-douanieres/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
     bouton: 'Continuer',

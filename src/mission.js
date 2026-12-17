@@ -11,7 +11,7 @@
 //    notée dans le bureau, qui dira quand le rappeler.
 // 4. Tout est fait dehors : retour au bureau du chai, on dépose le chèque sur le bureau (on peut le faire plus tôt), puis
 //    sur le portable, dans Vitisoft (pas d'appli téléphone), on saisit le règlement, on facture les 3 commandes
-//    (Factur-X, transmises par Pennylane) et on calcule la DRM.
+//    (Factur-X, puis l'envoi de la facture électronique) et on calcule la DRM.
 // Pour que le joueur finisse toujours : l'objectif affiché est recalculé à chaque image d'après l'état de la journée ; le
 // bureau relance (la pastille du téléphone) quand il reste quelque chose à y faire ; arrêté devant un client qui n'est
 // pas prêt, on entend ce qui manque et où le faire.

@@ -3659,7 +3659,7 @@ if (scenario === 'horstournee') {
     log.push([`le bon signé : livrée (${kE.statut}), la tournée finie, la mission 1 reprend sa journée`, kE.statut === 'livree' && !m.tour.length && m.etape === 'journee' && V.p.charge === 0]);
     for (let i = 0; i < 60 * 40 && enzo.range; i++) CL.step(1);
     log.push(['Enzo rentre ses cartons par sa porte, une pile par voyage, et revient à sa place', !enzo.range && m.deposes.filter(x => x.userData.client === 'h-bellavigna').every(x => !x.visible) && Math.hypot(enzo.p.pos.x - enzo.L.x, enzo.p.pos.z - enzo.L.z) < 0.6]);
-    // Vitisoft : la facture, Pennylane
+    // Vitisoft : la facture, l'envoi de la facture électronique
     {
       const P = J.pc, avant = J.ventes; P.ouvrir('vitisoft'); P.lancer('vitisoft'); P.voir('commandes'); P.afficher();
       const b = q(`[data-a="fac:h-bellavigna"]`); if (b) b.click(); CL.step(2);
@@ -11596,7 +11596,7 @@ if (scenario === 'vrac') {
   // Vitisoft au bureau du chai : la facture ; partir sans DAE : refusé (le tracteur ne quitte pas le domaine, Marc le dit) ;
   // le DAE généré sur Gamma 2 ; en conduite assistée jusqu'à la coopérative ; le pont-bascule en charge (le feu, le ticket),
   // la réception (Sylvain vérifie le DAE, le tuyau, la cuve), le pont-bascule à vide (le ticket net), la sortie ; la
-  // confirmation de la coopérative ; en conduite assistée jusqu'au chai, la citerne posée ; Vitisoft : Pennylane, la DRM de
+  // confirmation de la coopérative ; en conduite assistée jusqu'au chai, la citerne posée ; Vitisoft : l'envoi de la facture électronique, la DRM de
   // décembre ; la carte de fin ; la partie enregistrée au milieu, la page rechargée : l'accueil à cinq cartes, « Continuer » ;
   // la nuit (Marc rentré, puis le matin ; la coopérative fermée pour l'appel). Captures vrac-*.
   // (VRAC_TROP=1 : les captures de plus, de près, pour la mise au point)
@@ -11815,7 +11815,7 @@ if (scenario === 'vrac') {
       log.push(['le DAE : le domaine, la coopérative, le chenin, 30 hL, en suspension de droits, la facture ; « Généré sur Gamma 2 en DTI+, à l\'expédition »',
         d.includes('Domaine du Clos Libre') && d.includes('Cave coopérative des Coteaux de la Garenne') && d.includes('30 hL') && d.includes('suspension de droits') && d.includes(V.facture) && d.includes('Gamma 2 en DTI+')]);
       T.clic('#pc [data-a="vx-fermer"]');
-      log.push(['la ligne de la commande : « DAE ✓ » ; Pennylane, plus tard (pas encore livrée)', T.q('#pc tr.vrac')?.textContent.includes('DAE ✓') && !T.q('#pc [data-a="vx-env"]')]);
+      log.push(['la ligne de la commande : « DAE ✓ » ; l\'envoi de la facture électronique, plus tard (pas encore livrée)', T.q('#pc tr.vrac')?.textContent.includes('DAE ✓') && !T.q('#pc [data-a="vx-env"]')]);
       T.lever(); T.sortirBureau(); CL.step(12);
       log.push([`levé : la balise sur la coopérative ; le tracteur (objectif : ${T.obj()})`, V.cible && V.cible.x > 100 && T.obj().includes('Remontez dans le tracteur') && V.vehiculeVoulu && V.vehiculeVoulu.v === 'tracteur']);
       // (la partie enregistrée ici, rechargée plus bas)
@@ -11891,16 +11891,19 @@ if (scenario === 'vrac') {
       CL.finirGeste(4000); CL.step(20);
       const R = J.remorque, C = J.lieux.remorque.chai;
       log.push([`la citerne posée devant le chai, dételée (à ${Math.hypot(R.ici.x - C.x, R.ici.z - C.z).toFixed(1)} m de sa place) ; la balise sur le bureau du chai (objectif : ${T.obj()})`,
-        V.posee && !R.attelee && Math.hypot(R.ici.x - C.x, R.ici.z - C.z) < 2.5 && V.cible === J.lieux.pc && T.obj().includes('Pennylane')]);
+        V.posee && !R.attelee && Math.hypot(R.ici.x - C.x, R.ici.z - C.z) < 2.5 && V.cible === J.lieux.pc && T.obj().includes('facture électronique')]);
       J.tel.ouvrir('messages'); J.tel.action('fil:coop');
       log.push(['le message de Bertrand : bien reçu, en cuve 12', T.app().includes('dans la cuve 12') && V.confirmeLu]);
       J.tel.fermer(); CL.step(3);
-      // Vitisoft : la facture avec Pennylane, la DRM de décembre
+      // Vitisoft : l'envoi de la facture électronique, la DRM de décembre
       T.descendre();
-      log.push(['au portable : Vitisoft, la commande ; « Envoyer avec Pennylane » mis en évidence', T.vitisoft() && J.pc.vue === 'commandes' && !!T.q('#pc tr.vrac [data-a="vx-env"].guide')]);
+      log.push(['au portable : Vitisoft, la commande ; « Envoi de la facture électronique » mis en évidence', T.vitisoft() && J.pc.vue === 'commandes' && !!T.q('#pc tr.vrac [data-a="vx-env"].guide')]);
+      // (17/12/2026 : le bouton, plus long que l'ancien, faisait déborder le tableau à droite de l'écran de Vitisoft)
+      { const tab = T.q('#pc table.vs-grille').getBoundingClientRect().right, ecr = T.q('#pc-ecran').getBoundingClientRect().right;
+        log.push([`la Liste des commandes tient dans l'écran de Vitisoft, le bouton compris (le tableau finit à ${Math.round(tab)} px, l'écran à ${Math.round(ecr)})`, tab <= ecr + 0.5]); }
       T.clic('#pc [data-a="vx-env"]'); T.jusqua(() => V.transmise, 60 * 4); CL.step(3);
       const fac = (() => { J.pc.voir('factures'); J.pc.afficher(); const t = T.ecran(); J.pc.voir('commandes'); J.pc.afficher(); return t; })();
-      log.push([`la facture transmise par Pennylane ; la Liste des factures la montre (${V.facture}) ; le menu « DRM / DMS » mis en évidence`, V.transmise && fac.includes(V.facture) && !!T.q('#pc button.guide[data-a="vue:drm"]')]);
+      log.push([`l'envoi de la facture électronique fait ; la Liste des factures la montre (${V.facture}) ; le menu « DRM / DMS » mis en évidence`, V.transmise && fac.includes(V.facture) && !!T.q('#pc button.guide[data-a="vue:drm"]')]);
       T.clic('#pc button.guide[data-a="vue:drm"]');
       const drm0 = T.ecran();
       T.clic('#pc [data-a="vx-drm"]'); CL.step(5);

@@ -1038,7 +1038,7 @@ jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // (mission 2) ; sinon Vitisoft ou Le bureau (mission.js : ouvrirPC)
 jeu.appliPC = () => {
   const v = mission.ouvrirPC(), H = habillage, R = traitement, Q = portesOuvertes;
-  if (vrac.actif && vrac.aFairePC) return 'vitisoft'; // (mission 5 : la facture, le DAE, Pennylane, la DRM)
+  if (vrac.actif && vrac.aFairePC) return 'vitisoft'; // (mission 5 : la facture, le DAE, l'envoi de la facture électronique, la DRM)
   // (mission 4 : Vitisoft ou Brevo, d'après l'ordinateur, pc.js : appliPortes ; la caisse s'ouvre à sa table, pas ici)
   if (Q.actif) { const a = pc.appliPortes ? pc.appliPortes() : Q.appli; if (a && a !== 'caisse') return a; }
   if (H.actif && H.bulletin && !H.envoye) return 'viticode';

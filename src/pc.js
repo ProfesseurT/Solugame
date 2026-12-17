@@ -7,8 +7,8 @@
 // Assis, l'icône de l'appli que la mission attend est mise en évidence (main.js : jeu.appliPC). L'interface de Vitisoft suit les captures du site (textes.js, VITISOFT) : barre noire, menu à
 // gauche par rubriques, tableau de bord en tuiles, listes en grilles, fenêtre Règlement aux modes de paiement en tuiles.
 // Trois choses à faire dans Vitisoft au retour de la tournée : saisir le règlement du chèque de l'épicerie (Liste des
-// factures / Règlements), facturer les commandes signées dans le bureau (Liste des commandes / BL ; Factur-X, transmises
-// par Pennylane, plateforme agréée), calculer la DRM du mois dernier (DRM / DMS ; à valider ensuite dans CIEL). Le
+// factures / Règlements), facturer les commandes signées dans le bureau (Liste des commandes / BL ; Factur-X, puis l'envoi
+// de la facture électronique, vers une plateforme agréée), calculer la DRM du mois dernier (DRM / DMS ; à valider ensuite dans CIEL). Le
 // journal des ventes et les encaissements partent chez le comptable. Un pense-bête collé sur le bureau de l'ordinateur
 // les rappelle ; l'objectif du jeu est repris au-dessus de l'écran (le portable cache celui du jeu).
 // La mission 4, les portes ouvertes (Teddy, 28/11/2026 ; mission4.js tient l'état, textes.js PORTES et PORTES_ORDI) :
@@ -302,7 +302,7 @@ export class PC {
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // (la mission 5 : la commande de la coopérative, de la facture à la DRM)
     const V5 = this.vracActif;
-    if (V5 && V5.cmd === 'signee') { const T = VX.pc.tache; return note('Dans Vitisoft', [[T.facture, !!V5.facture], [T.dae, V5.dae === 'fait'], [T.pennylane, V5.transmise], [T.drm, V5.drm]]); }
+    if (V5 && V5.cmd === 'signee') { const T = VX.pc.tache; return note('Dans Vitisoft', [[T.facture, !!V5.facture], [T.dae, V5.dae === 'fait'], [T.envoi, V5.transmise], [T.drm, V5.drm]]); }
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
     // les statistiques et le merci
     // (le jour des invitations, la campagne partie : les trois livraisons ; journees.js, mission.js)
@@ -402,9 +402,9 @@ export class PC {
     const lignes = arrivees.map(c => {
       const ht = m.htClient(c);
       let act;
-      if (this.envoi === c.id) act = '<span class="vs-envoi"><i class="roue petite"></i>Pennylane transmet...</span>';
+      if (this.envoi === c.id) act = `<span class="vs-envoi"><i class="roue petite"></i>${esc(V.envoiEnCours)}</span>`;
       else if (c.statut === 'livree') act = `<button class="vs-bt" data-a="fac:${c.id}">Facturer</button>`;
-      else if (c.statut === 'facturee') act = `<button class="vs-bt vert" data-a="env:${c.id}"${this.envoi ? ' disabled' : ''}>Envoyer avec Pennylane</button>`;
+      else if (c.statut === 'facturee') act = `<button class="vs-bt vert" data-a="env:${c.id}"${this.envoi ? ' disabled' : ''}>${esc(V.envoyer)}</button>`;
       else if (c.statut === 'transmise') act = '<span class="vs-ok">Transmise ✓</span>';
       else act = '<span class="vs-gris">Pas encore livrée</span>';
       const fac = ['facturee', 'transmise'].includes(c.statut) ? `<span class="vs-fx">${c.facture} · Factur-X</span>` : '';
@@ -431,7 +431,7 @@ export class PC {
   /* ------------------------------------------------------------ mission 5 : le vin en vrac (mission5.js) */
   // la mission 5 en cours (sa journée), ou null
   get vracActif() { const V5 = this.jeu.vrac; return V5 && V5.actif && V5.etape === 'jour' ? V5 : null; }
-  // les actions : facturer (la fenêtre de la facture, puis la créer), générer le DAE, le voir, envoyer avec Pennylane,
+  // les actions : facturer (la fenêtre de la facture, puis la créer), générer le DAE, le voir, l'envoi de la facture électronique,
   // le détail des sorties de la DRM de décembre
   actionVrac(nom) {
     const V5 = this.jeu.vrac;
@@ -441,7 +441,7 @@ export class PC {
     else if (nom === 'vx-dae') { if (V5.genererDae()) this.vracFen = null; }
     else if (nom === 'vx-voir') this.vracFen = 'dae';
     else if (nom === 'vx-fermer') this.vracFen = null;
-    else if (nom === 'vx-env') V5.envoyerPennylane();
+    else if (nom === 'vx-env') V5.envoyerFacture();
     else if (nom === 'vx-drm') V5.voirDrm();
   }
   // la consigne du jeu en haut de Vitisoft
@@ -449,7 +449,7 @@ export class PC {
     const V5 = this.vracActif, K = VX.pc.consigne;
     if (!V5) return this.jeu.vrac.etape === 'fin' ? `<p class="consigne vs-consigne">${esc(K.fini)}</p>` : '';
     const q = V5.aFairePC;
-    const t = V5.cmd !== 'signee' ? VX.pc.pasSignee : q === 'facture' ? K.facturer : q === 'dae' ? K.dae : q === 'pennylane' ? K.pennylane : q === 'drm' ? K.drm
+    const t = V5.cmd !== 'signee' ? VX.pc.pasSignee : q === 'facture' ? K.facturer : q === 'dae' ? K.dae : q === 'envoi' ? K.envoi : q === 'drm' ? K.drm
       : !V5.livree ? (V5.dae === 'attente' ? '' : K.apres) : V5.transmise && V5.drm ? K.fini : '';
     return t ? `<p class="consigne vs-consigne">${esc(t)}</p>` : '';
   }
@@ -466,9 +466,9 @@ export class PC {
     else if (V5.dae === 'attente') act = `<span class="vs-envoi"><i class="roue petite"></i>${esc(D.attente)}</span>`;
     else {
       const dae = `<button class="vs-bt blanc dae" data-a="vx-voir">${esc(D.fait)}</button>`;
-      act = dae + (V5.tEnvoi ? '<span class="vs-envoi"><i class="roue petite"></i>Pennylane transmet...</span>'
+      act = dae + (V5.tEnvoi ? `<span class="vs-envoi"><i class="roue petite"></i>${esc(V.envoiEnCours)}</span>`
         : V5.transmise ? '<span class="vs-ok">Transmise ✓</span>'
-          : V5.livree ? `<button class="vs-bt vert${g('pennylane')}" data-a="vx-env">Envoyer avec Pennylane</button>` : '<span class="vs-gris">Pas encore livrée</span>');
+          : V5.livree ? `<button class="vs-bt vert${g('envoi')}" data-a="vx-env">${esc(V.envoyer)}</button>` : '<span class="vs-gris">Pas encore livrée</span>');
     }
     const html = `<tr class="vrac"><td data-l="Commande"><b>${VX.commande}</b></td><td data-l="Client">${esc(VX.coop)}<br><small>${esc(VX.vin.produit)} · ${VX.vin.hl} hL</small></td>
       <td data-l="Signée en ligne" class="c">✓</td><td data-l="BL signé" class="c">${V5.livree ? '✓ livrée' : '·'}</td>

@@ -15,8 +15,8 @@
 //    (le pont-bascule et la réception sont trop serrés pour manœuvrer à la main) : la pesée en charge (le feu, le ticket ;
 //    Martine parle depuis la cabine), Sylvain, le caviste, vérifie le DAE et pompe dans une cuve de la cuverie (le tuyau
 //    longe son mur jusqu'à la porte sud), la pesée à vide (le ticket net), puis on sort par le portail.
-// 6. La coopérative confirme par message. Au domaine, la citerne posée devant le chai ; dans Vitisoft, la facture envoyée
-//    avec Pennylane et la DRM de décembre, qui compte la sortie en vrac sous DAE : la mission est gagnée (carte de fin).
+// 6. La coopérative confirme par message. Au domaine, la citerne posée devant le chai ; dans Vitisoft, l'envoi de la facture
+//    électronique et la DRM de décembre, qui compte la sortie en vrac sous DAE : la mission est gagnée (carte de fin).
 // Les choses se font dans l'ordre qu'on veut quand c'est possible (remplir avant ou après l'appel, atteler avant ou après la
 // facture) ; l'objectif dit toujours ce qui reste. La nuit (outils.js : la coopérative de 8 h à 17 h 30 en semaine, Marc de
 // 7 h à 19 h 30) : ce qui attend la coopérative ou Marc attend le matin ; on dit pourquoi, la balise va sur la maison.
@@ -236,7 +236,7 @@ export class Vrac {
     }
     if (!this.posee) return this.attelee && !this.enTracteur ? O.reprendre : O.poser;
     if (!this.transmise && !this.drm) return O.vitisoft;
-    if (!this.transmise) return O.pennylane;
+    if (!this.transmise) return O.envoi;
     if (!this.drm) return O.drm;
     return O.fin;
   }
@@ -253,7 +253,7 @@ export class Vrac {
     }
     // la signature de Bertrand (aux heures d'ouverture : la nuit, il signera le matin)
     if (this.cmd === 'envoyee' && (this.tSign -= dt) <= 0 && this.coopOuverte) this.signer();
-    // Vitisoft alimente Gamma 2 : le DAE est généré ; Pennylane transmet la facture
+    // Vitisoft alimente Gamma 2 : le DAE est généré ; puis l'envoi de la facture électronique
     if (this.dae === 'attente' && (this.tDae -= dt) <= 0) {
       this.dae = 'fait'; this.itin = null; son.jouer('succes');
       hud.banniere(...VX.bannieres.dae, 3); hud.dire(this.attelee && this.remplie ? VX.dialogues.dae : VX.dialogues.daePasAttelee);
@@ -610,7 +610,7 @@ export class Vrac {
     this.dae = 'attente'; this.tDae = 1.6; son.jouer('envoi');
     return true;
   }
-  envoyerPennylane() {
+  envoyerFacture() {
     if (!this.facture || !this.livree || this.transmise || this.tEnvoi) return false;
     this.tEnvoi = 1.1; son.jouer('envoi');
     return true;
@@ -628,7 +628,7 @@ export class Vrac {
     if (!this.facture) return 'facture';
     if (this.dae === 'aucun') return 'dae';
     if (!this.livree) return null;
-    if (!this.transmise && !this.tEnvoi) return 'pennylane';
+    if (!this.transmise && !this.tEnvoi) return 'envoi';
     if (!this.drm) return 'drm';
     return null;
   }
