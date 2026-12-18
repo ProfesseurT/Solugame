@@ -24,3 +24,5 @@ Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026)
 (09/12/2026, lissage de la périphérie) Le toboggan de l'aire de jeux : deux pieds sous le bout de sa glissière, qui flottait à 16 cm du sol souple.
 
 (18/12/2026) Une boîte de `boites` peut porter sa hauteur en cinquième nombre (`b.h`, saut.md : on la franchit à pied jusqu'à 1,1 m) : la clôture de l'aire de jeux, 1,0. La haie de 0,75 m n'en a pas : elle arrête.
+
+(18/12/2026, les scintillements) L'encadrement de l'entrée de la résidence 15 mm devant la façade ; les intérieurs peints du tabac-presse (`V.plan`) posés 5 mm plus loin, à 35 mm de la façade (ils se confondaient avec le plan voisin et scintillaient : 2,8 % de l'image devant le tabac).

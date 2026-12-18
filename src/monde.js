@@ -220,7 +220,7 @@ class Atlas {
     // (un rectangle qu'on montre ou cache, la banderole des portes ouvertes : userData.plage, ses sommets dans le maillage)
     const plages = [];
     for (let i = 0, n = 0; i < this.geos.length; i++) { const g = this.geos[i], c = g.attributes.position.count; if (g.userData.plage) plages.push([g.userData.plage, n, c]); n += c; }
-    const m = new THREE.Mesh(fusion(this.geos), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: RENDU.aa })); // (RENDU.aa : les bords des lettres adoucis par l'anticrénelage, modeles.js)
+    const m = new THREE.Mesh(fusion(this.geos), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: RENDU.aa, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); // (RENDU.aa : les bords des lettres adoucis par l'anticrénelage, modeles.js ; polygonOffset : une enseigne posée à fleur de son panneau ou de son mur passe toujours devant, de près comme de loin, sans scintiller)
     m.renderOrder = ORDRE.bati; m.name = 'enseignes';
     for (const [P, i0, n] of plages) P.morceaux.push({ m, i0, n });
     if (this.geosL.length) {
@@ -564,7 +564,7 @@ void main() {
   rect(-200, 6.5, 200, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88');
   // trottoirs du bourg, bordés de pierre
   surf.push(B(130, 0.09, 4, TROTT, 90, 0, 4.5), B(130, 0.09, 4, TROTT, 90, 0, 15.5));
-  surf.push(B(67, 0.14, 0.22, BORDURE, 58.5, 0, 6.39), B(57, 0.14, 0.22, BORDURE, 126.5, 0, 6.39), B(130, 0.14, 0.22, BORDURE, 90, 0, 13.61));
+  surf.push(B(67.004, 0.14, 0.224, BORDURE, 58.5, 0, 6.392), B(57.004, 0.14, 0.224, BORDURE, 126.5, 0, 6.392), B(130.004, 0.14, 0.224, BORDURE, 90, 0, 13.608)); // (4 mm devant le bord du trottoir, 2 mm au-delà de ses bouts : pas à fleur)
   rect(25, 2.5, 155, 6.5, TROTT); rect(25, 13.5, 155, 17.5, TROTT);
   // la rue du Chevet (CHEVET ; ses maisons : rueChevet) : une vieille chaussée entre deux caniveaux pavés, arrondie sur la
   // départementale, la ligne de cédez-le-passage à sa sortie ; la placette pavée au pied du chœur de l'église
@@ -647,7 +647,7 @@ void main() {
     // et par quinzième de virage), le trottoir de pavés gris autour du bâtiment (un quadrilatère par côté, un éventail
     // depuis l'angle du mur dans chaque coin), le parking au sud, entre la route et la clôture (ses places : zoneActivites),
     // le bout de la rue jusqu'à lui ; la cour de la tonnellerie (gravier et terre battue)
-    surf.push(B(6, 0.06, 51.2, ENR, 208.5, 0, -19.0)); rect(205.5, -44.6, 211.5, 6.6, '#5d6068');
+    surf.push(B(6, 0.06, 51.1, ENR, 208.5, 0, -19.05)); rect(205.5, -44.6, 211.5, 6.6, '#5d6068'); // (jusqu'au bord de la départementale, pas dessus : deux enrobés l'un dans l'autre scintillent)
     {
       const { X0, X1, Z0, Z1, L, R, o, e, n, s, park } = SITE, P0 = tourSolu(-L / 2), P1 = tourSolu(L / 2), TR = '#b4b0a7', ri = R - L / 2, yT = 0.07;
       for (let i = 1; i < P0.length; i++) surf.push(dalle4([P0[i - 1], P0[i], P1[i], P1[i - 1]], 0.03, ENR));
@@ -685,7 +685,7 @@ void main() {
     surf.push(B(x1 - x0, 0.045, z1 - z0, '#7a5c3f', (x0 + x1) / 2, 0, (z0 + z1) / 2));
     // enherbement un rang sur deux, et tournières enherbées au bout des rangs
     for (let k = 0; k < q.n - 1; k += 2) surf.push(B(1.15, 0.07, q.zr1 - q.zr0 + 1.2, k % 4 ? '#8a9a4c' : '#7f9046', q.xr + (k + 0.5) * q.ecart, 0, (q.zr0 + q.zr1) / 2));
-    surf.push(B(x1 - x0, 0.07, 1.6, '#7f9046', (x0 + x1) / 2, 0, z0 + 0.8), B(x1 - x0, 0.07, 1.6, '#7f9046', (x0 + x1) / 2, 0, z1 - 0.8));
+    surf.push(B(x1 - x0 + 0.006, 0.07, 1.606, '#7f9046', (x0 + x1) / 2, 0, z0 + 0.797), B(x1 - x0 + 0.006, 0.07, 1.606, '#7f9046', (x0 + x1) / 2, 0, z1 - 0.797)); // (3 mm au-delà de la terre : leurs bords ne se confondent pas)
     rect(x0, z0, x1, z1, '#7a5c3f');
     plan.push({ t: 'rangs', q, c: cep === 'chenin' ? '#b39a74' : '#9c6c58' });
     return q;
@@ -1306,7 +1306,7 @@ void main() {
       percer(-d / 2, -d / 2 + EP, [...Array(nf).keys()].map(fen2), HC, H2);
       for (const s of [-1, 1]) L.push(B(EP, H2 - HC, d - 2 * EP, mur, s * (w / 2 - EP / 2), (HC + H2) / 2, 0));
       const so = o.socle || '#b9a98b', ex = 0.07;
-      for (const s of [-1, 1]) { const a = s < 0 ? -w / 2 - ex : xp + 0.575, b = s < 0 ? xp - 0.575 : w / 2 + ex; L.push(B(b - a, 0.6, EP + ex, so, (a + b) / 2, 0.3, d / 2 - (EP - ex) / 2)); }
+      for (const s of [-1, 1]) { const a = s < 0 ? -w / 2 - ex : xp + 0.578, b = s < 0 ? xp - 0.578 : w / 2 + ex; L.push(B(b - a, 0.6, EP + ex, so, (a + b) / 2, 0.3, d / 2 - (EP - ex) / 2)); }
     }
     // lucarnes de tuffeau sur le pan de la façade, à l'aplomb des fenêtres
     if (!surZ && h >= 6 && o.lucarnes !== false && hm(3) < 0.6) {
@@ -1715,7 +1715,8 @@ void main() {
     I.push(B(0.06, 1.34, 0.08, '#efe7d6', xF + 0.02, 1.75, -63.29), B(0.06, 1.34, 0.08, '#efe7d6', xF + 0.02, 1.75, -62.37), B(0.06, 1.1, 0.04, '#efe7d6', xF + 0.02, 1.75, -62.83));
     I.push(B(0.2, 0.05, 1.1, '#efe7d6', xF + 0.09, 1.05, -62.83));
     // encadrement de la porte
-    I.push(B(0.06, PH + 0.08, 0.08, BOIS, xF + 0.03, (PH + 0.08) / 2, -61.14), B(0.06, PH + 0.08, 0.08, BOIS, xF + 0.03, (PH + 0.08) / 2, -60.06), B(0.06, 0.08, 1.16, BOIS, xF + 0.03, PH + 0.04, -60.6));
+    I.push(B(0.06, PH + 0.08, 0.084, BOIS, xF + 0.03, (PH + 0.08) / 2, -61.138), B(0.06, PH + 0.08, 0.084, BOIS, xF + 0.03, (PH + 0.08) / 2, -60.062), // (2 mm dans le passage : pas à fleur du bout des murs)
+      B(0.06, 0.08, 1.16, BOIS, xF + 0.03, PH + 0.04, -60.6));
     // le bureau en bois, contre le mur est : plateau, pieds, caisson ; le portable ouvert, une lampe, une tasse, des papiers
     const DX = -71.63, DZ = -62.6;
     I.push(B(0.76, 0.05, 1.6, BOIS, DX, 0.755, DZ));
@@ -2191,7 +2192,7 @@ void main() {
   });
   // (le vieux pressoir à cage, qui était ici, est près de l'arbre de la cour : le chemin du hangar passe là)
   // un demi-fût planté d'un laurier, à côté de la porte du bureau
-  bati.push(C(0.4, 0.36, 0.46, 12, FUT, -77.0, 0.23, -58.75), C(0.405, 0.405, 0.04, 12, CERCLE, -77.0, 0.36, -58.75), C(0.37, 0.37, 0.02, 12, '#6f5238', -77.0, 0.45, -58.75));
+  bati.push(C(0.4, 0.36, 0.46, 12, FUT, -77.0, 0.23, -58.75), C(0.405, 0.405, 0.04, 12, CERCLE, -77.0, 0.36, -58.75), C(0.37, 0.37, 0.02, 12, '#6f5238', -77.0, 0.452, -58.75));
   bati.push(S(0.42, '#4d6b3c', -77.0, 0.92, -58.75, 1, 1.15, 1, 1), S(0.3, '#557544', -76.9, 1.3, -58.65, 1, 1, 1, 1));
   col.boiteC(-77.0, -58.75, 0.8, 0.8);
   // un bâton (manche d'outil) de a à b
@@ -2314,7 +2315,7 @@ void main() {
   {
     const x0 = -76.5, x1 = -60, z0 = -94, z1 = -80, H = 5.0, BLOC = '#b5b0a6', BARD = '#6e5a44', ACIER = '#5d6b78', xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
     const L = [];
-    L.push(B(x1 - x0, 0.1, z1 - z0, '#a3a29c', xm, 0.0, zm));
+    L.push(B(x1 - x0 - 0.006, 0.1, z1 - z0 - 0.006, '#a3a29c', xm, 0.0, zm)); // (3 mm en retrait : ses bords dans les murs, pas à fleur)
     const mur = (w, d, x, z) => L.push(B(w, 1.2, d, BLOC, x, 0.6, z), B(w, H - 1.2, d, BARD, x, 1.2 + (H - 1.2) / 2, z));
     mur(x1 - x0, 0.25, xm, z0 + 0.125); mur(0.25, z1 - z0, x0 + 0.125, zm); mur(0.25, z1 - z0, x1 - 0.125, zm);
     // les couvre-joints du bardage, dedans et dehors
@@ -2323,7 +2324,7 @@ void main() {
     // les poteaux d'acier, la sablière de façade ; le toit à deux pans (les pignons en bardage) ; trois néons
     for (const x of [x0 + 0.13, -71, -65.5, x1 - 0.13]) L.push(B(0.22, H, 0.22, ACIER, x, H / 2, z1 - 0.13));
     for (const x of [-71, -65.5]) L.push(B(0.2, H, 0.2, ACIER, x, H / 2, z0 + 0.35));
-    L.push(B(x1 - x0, 0.32, 0.22, ACIER, xm, H - 0.16, z1 - 0.13), B(x1 - x0, 0.32, 0.2, ACIER, xm, H - 0.16, z0 + 0.35));
+    L.push(B(x1 - x0 - 0.006, 0.32, 0.22, ACIER, xm, H - 0.16, z1 - 0.13), B(x1 - x0 - 0.006, 0.32, 0.2, ACIER, xm, H - 0.16, z0 + 0.35));
     L.push(...toit(x1 - x0, z1 - z0, 1.4, '#8d9196', xm, H, zm, false, { mur: BARD, dessous: '#9aa0a6', faitiere: '#7d8288', egout: 0.6 }));
     for (const x of [-73.75, -68.25, -62.75]) L.push(B(0.12, 0.06, 1.5, '#eef0f2', x, H + 0.35, zm), B(0.03, 0.4, 0.03, '#2b2b30', x, H + 0.55, zm));
     // l'établi au fond de la troisième travée, son étau ; le panneau d'outils ; les étagères de bidons ; des pneus ; le broyeur
@@ -2420,7 +2421,7 @@ void main() {
     const muret = (x, z0, z1, h) => {
       const z = (z0 + z1) / 2, l = z1 - z0;
       bati.push(B(0.24, h, l, MUR, x, h / 2, z), B(0.3, 0.03, l + 0.04, '#cdc8bd', x, h + 0.015, z));
-      for (const zb of [z0 + 0.1, z1 - 0.1]) for (let k = 0; k < 2; k++) bati.push(B(0.25, h / 2, 0.2, k ? NOIR2 : JAUNE, x, h / 4 + k * h / 2 + 0.002, zb));
+      for (const zb of [z0 + 0.1, z1 - 0.1]) for (let k = 0; k < 2; k++) bati.push(B(0.25, h / 2, 0.204, k ? NOIR2 : JAUNE, x, h / 4 + k * h / 2 + 0.002, zb));
       col.boite(x - 0.12, z0, x + 0.12, z1).h = h + 0.03; // (on l'enjambe : saut.js)
     };
     muret(-82.88, -71.25, -62.75, 0.3); muret(-89.12, -71.25, -68.4, 0.3); muret(-89.12, -66.6, -62.75, 0.3);
@@ -4519,7 +4520,7 @@ void main() {
           if (lg > 0.01) L.push(B(larg, h, lg + larg * 0.6, c, (ax + bx) / 2, y, (az + bz) / 2, Math.atan2(bx - ax, bz - az)));
         }
       };
-      longer(-LR / 2 - 0.075, 0.15, 0.18, BORDURE, 0, false); longer(LR / 2 + 0.075, 0.15, 0.1, BORDURE, 0, true);
+      longer(-LR / 2 - 0.072, 0.15, 0.18, BORDURE, 0, false); longer(LR / 2 + 0.072, 0.15, 0.1, BORDURE, 0, true); // (3 mm sur la chaussée : la face des bordures n'est pas à fleur du bord du trottoir et des allées)
       longer(-LR / 2 + 0.3, 0.12, 0.012, LIGNE, 0.03, false); longer(LR / 2 - 0.3, 0.12, 0.012, LIGNE, 0.03, true);
       // le passage piéton, devant l'entrée ; les avaloirs (au pied des bordures) et les regards
       for (let k = 0; k < 6; k++) L.push(B(0.5, 0.012, 2.5, LIGNE, e - LR / 2 + 0.5 + k, 0.03, ENTREE.z));
@@ -4962,7 +4963,7 @@ void main() {
         if (style.genre === 'haie') { // (taillée au carré, le dessus moutonne un peu)
           // (son coeur de branches, caché sous les feuilles, juste à la taille de sa boîte : le feuillage, une poubelle qui
           // tombe le traverse (mobilier.js : ou) ; ses branches l'arrêtent, appuyée contre la haie)
-          bati.push(feuillage(B(e + 0.06, style.h - 0.12, l, LAURIER, x, (style.h - 0.12) / 2, zc), LAURIER), B(e, style.h - 0.4, l - 0.06, '#3d3a2a', x, (style.h - 0.4) / 2, zc));
+          bati.push(feuillage(B(e + 0.06, style.h - 0.12, l - 0.004, LAURIER, x, (style.h - 0.12) / 2, zc), LAURIER), B(e, style.h - 0.4, l - 0.06, '#3d3a2a', x, (style.h - 0.4) / 2, zc)); // (2 mm en deçà de ses bouts : à fleur du mur de moellons qui la borde, elle scintillait)
           const n = Math.max(2, Math.round(l / 0.62));
           const rz = (l / n) * 0.72;
           for (let k = 0; k < n; k++) { const c = k % 3 ? LAURIER2 : LAURIER, z = Math.min(Math.max(u + (k + 0.5) * l / n, u + rz), v - rz); bati.push(feuillage(S(e * 0.6, c, x + (k % 2 ? 0.04 : -0.04), style.h - 0.14, z, 1, 0.42, rz / (e * 0.6), 1), c)); }
@@ -4971,7 +4972,7 @@ void main() {
           bati.push(B(e, style.h, l, style.c, x, style.h / 2, zc), B(e + 0.12, 0.08, l + 0.02, APPUI, x, style.h + 0.04, zc));
           if (style.grille) { // (la grille sur le mur bahut : deux lisses, des barreaux à pointe de lance)
             const y0 = style.h + 0.08, y1 = style.grille;
-            for (const y of [y0 + 0.1, y1 - 0.08]) bati.push(B(0.03, 0.04, l, FER, x, y, zc));
+            for (const y of [y0 + 0.1, y1 - 0.08]) bati.push(B(0.03, 0.04, l - 0.01, FER, x, y, zc)); // (leurs bouts 5 mm dans les piliers : à fleur, ils scintillaient)
             for (let z = u + 0.08; z < v - 0.04; z += 0.13) { const q = B(0.022, y1 - y0, 0.022, FER, x, (y0 + y1) / 2, z), p = C(0, 0.026, 0.09, 4, FER, x, y1 + 0.04, z, 'y', Math.PI / 4); q.userData.detail = p.userData.detail = 0.025; bati.push(q, p); }
             // (des piliers de tuffeau de place en place, aux deux bouts)
             const n = Math.max(1, Math.round(l / 3.2));

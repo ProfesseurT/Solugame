@@ -114,6 +114,7 @@ export function construireTunnel(K) {
     for (let i = I.pl - 1; i < I.dep; i++) {
       const a = aDroite(i, -demi), b = aDroite(i, demi), c = aDroite(i + 1, demi), d = aDroite(i + 1, -demi);
       if (i === I.pl - 1) { a[0] = b[0] = 60.78; } // (le bord est de la placette)
+      if (i === I.dep - 1) { c[1] = Math.min(c[1], 6.5); d[1] = Math.min(d[1], 6.5); } // (jusqu'au bord de la départementale, pas dessus : deux enrobés l'un dans l'autre scintillent)
       atDe(i).quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], ENR, T.enrobe, [0, 1, 0]); dalle([a, b, c, d], y);
     }
     // les lignes : de rive (à 20 cm des bords ; ouverte à l'accès arrière) ; au milieu, des tirets en rase campagne, une

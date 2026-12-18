@@ -556,7 +556,7 @@ function immeuble(b, X) {
   // le nom de la résidence, les boîtes aux lettres, l'interphone, une applique
   {
     const P = F.s, x = b.porte;
-    P(2.3, 0.18, 1.1, TUF, 0.09, 0.55, x); P(2.0, 2.95, 0.04, TAILLE, H0 + 1.47, 0.01, x);
+    P(2.3, 0.18, 1.1, TUF, 0.09, 0.55, x); P(2.0, 2.95, 0.04, TAILLE, H0 + 1.47, 0.015, x);
     P(1.5, 2.55, 0.06, '#2f3d4a', H0 + 1.27, 0.03, x); P(0.06, 2.45, 0.1, '#2f3d4a', H0 + 1.25, 0.05, x); P(1.4, 0.06, 0.1, '#2f3d4a', H0 + 2.1, 0.05, x);
     { const [px, pz] = P.pt(0.075, x); vitres.push(B(1.36, 2.38, 0.01, VERRE, px, H0 + 1.25, pz)); }
     P(1.3, 2.25, 0.04, '#3a3026', H0 + 1.15, 0.035, x, D); // (le hall, dans la pénombre, derrière la vitre)
@@ -591,9 +591,9 @@ function tabacPresse(b, F, X) {
   for (const x of [x0 + 0.15, xp - 0.75, xp + 0.75, x1 - 0.12]) P(0.24, 2.7, 0.2, NUIT, H0 + 1.35, 0.1, x);
   P(lw, 0.35, 0.2, NUIT, H0 + 2.55, 0.1, xm);
   { const [px, pz] = P.pt(0.19, (gv0 + gv1) / 2); vitres.push(B(gv1 - gv0, 1.95, 0.01, VERRE, px, H0 + 1.53, pz)); }
-  { const [px, pz] = P.pt(0.03, (gv0 + gv1) / 2); V.plan('tabac', 'tabac', gv1 - gv0, 2.0, px, H0 + 1.5, pz, 0); }
+  { const [px, pz] = P.pt(0.035, (gv0 + gv1) / 2); V.plan('tabac', 'tabac', gv1 - gv0, 2.0, px, H0 + 1.5, pz, 0); }
   P(1.3, 0.8, 0.06, NUIT, H0 + 0.4, 0.16, xp); P(0.06, 1.6, 0.08, '#c9a55a', H0 + 1.3, 0.2, xp + 0.45, D);
-  { const [px, pz] = P.pt(0.17, xp); vitres.push(B(1.26, 1.55, 0.01, VERRE, px, H0 + 1.6, pz)); const [qx, qz] = P.pt(0.03, xp); V.plan('tabac', 'tabac', 1.26, 2.2, qx, H0 + 1.4, qz, 0); }
+  { const [px, pz] = P.pt(0.17, xp); vitres.push(B(1.26, 1.55, 0.01, VERRE, px, H0 + 1.6, pz)); const [qx, qz] = P.pt(0.035, xp); V.plan('tabac', 'tabac', 1.26, 2.2, qx, H0 + 1.4, qz, 0); }
   // le bandeau allumé, au-dessus
   P(lw + 0.1, 0.66, 0.16, NUIT, H0 + 2.72, 0.12, xm);
   { const [px, pz] = P.pt(0.205, xm); V.plan('bandeau', 'tabac', lw - 0.5, 0.5, px, H0 + 2.72, pz, 0); }
@@ -623,7 +623,7 @@ function tabacPresse(b, F, X) {
     const Po = F.o, z = b.z1 - 1.6;
     Po(2.0, 2.4, 0.18, NUIT, H0 + 1.4, 0.06, z);
     const [px, pz] = Po.pt(0.16, z); vitres.push(B(0.01, 1.9, 1.7, VERRE, px, H0 + 1.5, pz));
-    const [qx, qz] = Po.pt(0.03, z); V.plan('tabac', 'tabac', 1.7, 2.0, qx, H0 + 1.5, qz, -Math.PI / 2);
+    const [qx, qz] = Po.pt(0.035, z); V.plan('tabac', 'tabac', 1.7, 2.0, qx, H0 + 1.5, qz, -Math.PI / 2);
   }
   // dehors : le présentoir des journaux (les unes, de toutes les couleurs) et le chevalet de la presse
   {

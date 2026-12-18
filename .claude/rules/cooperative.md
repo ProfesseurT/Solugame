@@ -60,3 +60,5 @@ Teddy (12/12/2026) : « les bornes et les panneaux qui vont jusqu'à la CUMA sau
 - La règle du retour : chaque matin à 6 h (le jour change, en dormant aussi), toute machine prise qu'on ne conduit pas est rendue à sa place par la CUMA (main.js `rendreMachines`), ses conducteurs remis au volant.
 
 (18/12/2026) `boite(x0, z0, x1, z1, haut, h)` : `h`, la hauteur qu'on franchit à pied (saut.md) ; le muret de la cuvette, 0,35. La clôture (2 m) et le reste n'en ont pas.
+
+(18/12/2026, les scintillements) Les dalles des bâtiments 3 mm en retrait des murs, l'enseigne des bureaux 1 cm devant la façade, les étagères des rayonnages, le coffre des bureaux, le rouleau du broyeur : écartés de leurs voisins (deux faces dans le même plan scintillaient).

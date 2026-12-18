@@ -214,7 +214,7 @@ export function interieurMaison() {
         const bas = o.faience || o.lambris || 0;
         if (bas && y0 < bas) {
           if (o.faience) peau(u0, u1, y0, Math.min(y1, bas), FAIENCE, T.carrelage);
-          else { plaque(u0, u1, y0, Math.min(y1, bas), [0, 0.018], o.lambrisC || '#d6ccb8', T.murBureau); if (y1 >= bas) plaque(u0, u1, bas - 0.05, bas, [0, 0.035], o.lambrisC || '#d6ccb8', T.murBureau); }
+          else { plaque(u0, u1, y0, Math.min(y1, bas), [0, 0.018], o.lambrisC || '#d6ccb8', T.murBureau); if (y1 >= bas) plaque(u0, u1, bas - 0.05, bas, [0, 0.033], o.lambrisC || '#d6ccb8', T.murBureau); } // (la cimaise 2 mm moins épaisse que le chambranle qui la coiffe à la porte)
           if (y1 > bas) peau(u0, u1, bas, y1, o.mur, typeMur);
         } else peau(u0, u1, y0, y1, o.mur, typeMur);
         if (y0 < 0.01 && !o.faience) plaque(u0, u1, 0.03, 0.15, [ep, ep + 0.022], o.plinthe || CHENE);
@@ -245,16 +245,17 @@ export function interieurMaison() {
   // assoit, au séjour) ; les ébrasements des portes d'entrée et d'escalier ; à l'étage, de même
   for (const [c, m, l, , ax] of PORTES_MURS) { const e = c === -64.3 ? 0.16 : 0.07; if (ax === 'z') box(c - e, 0, m - l / 2, c + e, 0.035, m + l / 2, CHENE); else box(m - l / 2, 0, c - e, m + l / 2, 0.035, c + e, CHENE); }
   for (const [c, m, l] of PORTES_MURS_H) box(c - 0.07, ET - 0.03, m - l / 2, c + 0.07, ET + 0.005, m + l / 2, CHENE);
-  box(-100.575, 0, Z1, -99.425, 0.04, -59.02, TUFFEAU);
-  for (const x of FEN.s) box(x - FW / 2, FY0 - 0.04, Z1 - 0.03, x + FW / 2, FY0, -59.0, CHENE);
-  for (const x of FEN.n) box(x - FW / 2, FY0 - 0.04, -69.0, x + FW / 2, FY0, Z0 + 0.03, CHENE);
-  for (const x of FEN_H.s) box(x - FW / 2, ET + FY0_H - 0.04, Z1 - 0.03, x + FW / 2, ET + FY0_H, -59.0, CHENE);
-  for (const x of FEN_H.n) box(x - FW / 2, ET + FY0_H - 0.04, -69.0, x + FW / 2, ET + FY0_H, Z0 + 0.03, CHENE);
-  // les chambranles des portes (bois peint), côté de chaque pièce
+  box(-100.578, 0, Z1, -99.422, 0.04, -59.02, TUFFEAU);
+  for (const x of FEN.s) box(x - FW / 2, FY0 - 0.04, Z1 - 0.03, x + FW / 2, FY0 + 0.003, -59.0, CHENE);
+  for (const x of FEN.n) box(x - FW / 2, FY0 - 0.04, -69.0, x + FW / 2, FY0 + 0.003, Z0 + 0.03, CHENE);
+  for (const x of FEN_H.s) box(x - FW / 2, ET + FY0_H - 0.04, Z1 - 0.03, x + FW / 2, ET + FY0_H + 0.003, -59.0, CHENE);
+  for (const x of FEN_H.n) box(x - FW / 2, ET + FY0_H - 0.04, -69.0, x + FW / 2, ET + FY0_H + 0.003, Z0 + 0.03, CHENE);
+  // les chambranles des portes (bois peint), côté de chaque pièce (leurs montants 4 mm dans le passage : à fleur du bout de
+  // la cloison, ou de l'habillage du mur voisin à la porte de l'escalier, ils scintillaient ; le linteau 2 mm plus bas)
   for (const [L, yb] of [[PORTES_MURS, 0], [PORTES_MURS_H, ET]]) for (const [c, m, l, h, ax] of L) for (const s of [-1, 1]) {
     const e = (c === -64.3 && !yb ? 0.16 : 0.075) * s, f = 0.05, a = Math.min(c + e, c + e + s * 0.02), b = Math.max(c + e, c + e + s * 0.02);
-    if (ax === 'z') { box(a, yb, m - l / 2 - f, b, yb + h + f, m - l / 2, '#e4ddd0'); box(a, yb, m + l / 2, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); box(a, yb + h, m - l / 2 - f, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); }
-    else { box(m - l / 2 - f, yb, a, m - l / 2, yb + h + f, b, '#e4ddd0'); box(m + l / 2, yb, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); box(m - l / 2 - f, yb + h, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); }
+    if (ax === 'z') { box(a, yb, m - l / 2 - f, b, yb + h + f, m - l / 2 + 0.004, '#e4ddd0'); box(a, yb, m + l / 2 - 0.004, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); box(a, yb + h - 0.002, m - l / 2 - f, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); }
+    else { box(m - l / 2 - f, yb, a, m - l / 2 + 0.004, yb + h + f, b, '#e4ddd0'); box(m + l / 2 - 0.004, yb, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); box(m - l / 2 - f, yb + h - 0.002, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); }
   }
   // les portes intérieures ouvertes contre le mur (des portes à panneaux, peintes)
   const porteOuverte = (x, z, h, l, yb = 0, hh = H_PORTE) => { const r = R(x, z, h); bx(r, h, l, hh, 0.04, '#e4ddd0', 0, yb + hh / 2, 0); for (const y of [0.55, 1.5]) bx(r, h, l - 0.2, 0.7, 0.05, '#d9d1c2', 0, yb + y, 0); sp(r, 0.03, LAITON, l / 2 - 0.08, yb + 1.0, 0.05); };
@@ -283,7 +284,7 @@ export function interieurMaison() {
       G.push(C(0.006, 0.006, E.x1 - E.x0 - 0.22, 5, LAITON, xm, y - r + 0.03, za + 0.03, 'x'));
     }
     // (sous les marches, le limon : la cage ne laisse rien voir dessous)
-    box(E.x0, 0, E.zHaut, E.x1, 0.03, E.zBas, '#4a3a2c');
+    box(E.x0, 0, E.zHaut, E.x1, 0.03, E.zBas - 0.003, '#4a3a2c'); // (3 mm derrière la première contremarche)
     const a = Math.atan2(ET, E.zBas - E.zHaut), L = Math.hypot(ET, E.zBas - E.zHaut);
     G.push(C(0.024, 0.024, L, 8, CHENE, 0, 0, 0).rotateX(a - Math.PI / 2).translate(E.x1 - 0.05, ET / 2 + 0.9, (E.zBas + E.zHaut) / 2));
     // la cage : ses murs peints (le refend à l'est, du sol au plafond ; à l'ouest, la cloison jusqu'au plancher de l'étage)
@@ -351,7 +352,7 @@ export function interieurMaison() {
     bx(r, h, 2.0, 0.42, 0.85, VELOURS, 0, 0.21, 0); bx(r, h, 2.0, 0.42, 0.2, VELOURS, 0, 0.62, -0.33); for (const s of [-1, 1]) bx(r, h, 0.18, 0.62, 0.85, VELOURS, s * 0.91, 0.31, 0);
     for (const s of [-1, 1]) bx(r, h, 0.8, 0.12, 0.6, '#9aa58e', s * 0.4, 0.47, 0.06);
     for (const [lx, c] of [[-0.62, ROUILLE], [0.65, '#e0c9a0']]) bx(r, h, 0.4, 0.36, 0.12, c, lx, 0.66, -0.18);
-    bx(r, h, 0.5, 0.05, 0.62, '#a5583a', 0.3, 0.54, 0.05);
+    bx(r, h, 0.5, 0.05, 0.62, '#a5583a', 0.3, 0.54, 0.053);
     emprise(r, h, 2.0, 0.85);
     // les deux fauteuils (un Voltaire de velours rouille, un fauteuil club de cuir), la table basse, le tapis
     const fauteuil = (x, z, h, tissu, club) => {
@@ -460,7 +461,7 @@ export function interieurMaison() {
       emprise(f, h, 1.26, 0.55);
     }
     // le gramophone sur son guéridon (le pavillon de laiton) ; le fauteuil pour l'écouter
-    G.push(C(0.26, 0.26, 0.03, 16, NOYER, -96.45, 0.7, -67.85), C(0.03, 0.03, 0.7, 6, NOYER, -96.45, 0.35, -67.85), C(0.16, 0.18, 0.03, 12, NOYER, -96.45, 0.015, -67.85));
+    G.push(C(0.26, 0.26, 0.03, 16, NOYER, -96.45, 0.7, -67.85), C(0.03, 0.03, 0.7, 6, NOYER, -96.45, 0.35, -67.85), C(0.16, 0.18, 0.03, 12, NOYER, -96.45, 0.018, -67.85));
     box(-96.6, 0.715, -68.0, -96.3, 0.84, -67.7, '#5a3f2b'); G.push(C(0.12, 0.12, 0.008, 16, '#1e1c1a', -96.45, 0.845, -67.85));
     G.push(C(0.015, 0.17, 0.34, 14, LAITON, 0, 0, 0).rotateZ(2.36).translate(-96.35, 1.0, -67.85)); // (le pavillon : sa bouche vers le haut et la pièce)
     col(-96.72, -68.12, -96.18, -67.58);
@@ -472,7 +473,7 @@ export function interieurMaison() {
     }
     // l'étui du violoncelle, debout dans le coin ; le pupitre
     G.push(S(0.2, '#4a2a1c', -97.95, 0.66, -68.2, 1, 3.3, 0.7)); col(-98.2, -68.45, -97.7, -67.95);
-    G.push(C(0.012, 0.012, 1.1, 5, FONTE, -94.6, 0.55, -67.7), C(0.12, 0.02, 0.02, 3, FONTE, -94.6, 0.02, -67.7)); box(-94.85, 1.05, -67.72, -94.35, 1.35, -67.69, FONTE); box(-94.83, 1.08, -67.69, -94.37, 1.34, -67.685, '#f4f1ea');
+    G.push(C(0.012, 0.012, 1.1, 5, FONTE, -94.6, 0.55, -67.7), C(0.12, 0.02, 0.02, 3, FONTE, -94.6, 0.022, -67.7)); box(-94.85, 1.05, -67.72, -94.35, 1.35, -67.69, FONTE); box(-94.83, 1.08, -67.69, -94.37, 1.34, -67.685, '#f4f1ea');
     // le grand tapis, les rideaux, le tableau, la suspension
     box(-96.4, 0.03, -67.7, -94.0, 0.042, -65.2, '#8e3b2e'); box(-96.3, 0.042, -67.6, -94.1, 0.046, -65.3, '#c9a46a'); box(-95.9, 0.046, -67.2, -94.5, 0.048, -65.7, '#7a4a2a');
     for (const x of [-96.8, -93.6]) for (const s of [-1, 1]) box(x + s * 0.62 - 0.14, 0.15, Z0 + 0.05, x + s * 0.62 + 0.14, 2.45, Z0 + 0.12, '#b9c4c8');
@@ -485,7 +486,7 @@ export function interieurMaison() {
     // la cuisinière émaillée contre le pignon ouest, sa hotte, la marmite (la vapeur : Maison), les casseroles de cuivre
     box(-107.55, 0, -62.5, -106.9, 0.88, -61.5, EMAIL); box(-107.55, 0.88, -62.55, -106.88, 0.92, -61.45, FONTE);
     for (const z of [-62.25, -61.75]) G.push(C(0.1, 0.1, 0.01, 12, '#3a3a3e', -107.2, 0.925, z));
-    box(-106.91, 0.2, -62.35, -106.9, 0.6, -61.65, '#3a3a3e'); box(-106.92, 0.66, -62.4, -106.89, 0.68, -61.6, '#c9c9c9');
+    box(-106.91, 0.2, -62.35, -106.897, 0.6, -61.65, '#3a3a3e'); box(-106.92, 0.66, -62.4, -106.89, 0.68, -61.6, '#c9c9c9');
     box(-107.55, 1.8, -62.6, -106.95, 2.2, -61.4, EMAIL); box(-107.55, 2.2, -62.3, -107.2, HP, -61.7, EMAIL);
     G.push(C(0.13, 0.12, 0.2, 12, '#3a3a3e', -107.2, 1.03, -61.75), C(0.13, 0.13, 0.02, 12, '#2b2b2e', -107.2, 1.14, -61.75));
     box(-107.53, 1.45, -63.3, -107.5, 1.47, -60.7, FONTE);
@@ -494,7 +495,7 @@ export function interieurMaison() {
     // le plan de travail le long de la façade, l'évier de grès sous la fenêtre, le robinet, la radio, le pain, l'égouttoir
     box(-107.55, 0, -60.05, -104.9, 0.86, -59.45, '#b9a98b'); box(-107.55, 0.86, -60.1, -104.9, 0.9, -59.45, CHENE_C);
     for (let x = -107.4; x < -105.0; x += 0.55) box(x, 0.1, -60.06, x + 0.48, 0.8, -60.05, '#d8cbb0');
-    box(-106.85, 0.74, -60.05, -105.95, 0.92, -59.5, '#e3dac6'); box(-106.75, 0.78, -59.98, -106.05, 0.92, -59.57, '#b4ad9f');
+    box(-106.85, 0.74, -60.053, -105.95, 0.92, -59.5, '#e3dac6'); box(-106.75, 0.78, -59.98, -106.05, 0.922, -59.57, '#b4ad9f');
     G.push(C(0.015, 0.015, 0.3, 6, '#c9c9c9', -106.4, 1.05, -59.55)); box(-106.42, 1.18, -59.75, -106.38, 1.2, -59.55, '#c9c9c9');
     box(-105.55, 0.9, -59.85, -105.2, 1.12, -59.65, '#5a3f2b'); G.push(C(0.05, 0.05, 0.02, 10, '#c9a55a', -105.38, 1.0, -59.85, 'z'));
     G.push(S(0.12, '#c9a46a', -107.25, 0.97, -59.85, 1.6, 0.6, 1));
@@ -528,7 +529,7 @@ export function interieurMaison() {
     box(-102.3, 0, -63.94, -101.66, 1.75, -63.3, '#e9e7e1'); box(-102.31, 1.0, -63.3, -102.28, 1.5, -63.28, '#9aa3ad'); col(-102.3, -63.94, -101.66, -63.3);
     box(-102.85, 0.03, -63.6, -102.35, 0.035, -63.3, '#4f6a7a');
     G.push(C(0.075, 0.06, 0.05, 12, '#c42d3a', -102.73, 0.06, -63.45), C(0.075, 0.06, 0.05, 12, '#2f4a6a', -102.47, 0.06, -63.45));
-    G.push(C(0.06, 0.06, 0.01, 10, '#7a5a3a', -102.73, 0.08, -63.45), C(0.06, 0.06, 0.01, 10, '#4f93b8', -102.47, 0.08, -63.45));
+    G.push(C(0.06, 0.06, 0.01, 10, '#7a5a3a', -102.73, 0.082, -63.45), C(0.06, 0.06, 0.01, 10, '#4f93b8', -102.47, 0.082, -63.45));
     G.push(C(0.16, 0.16, 0.03, 20, '#f1ead8', -101.68, 2.15, -62.4, 'x'), C(0.18, 0.18, 0.025, 20, '#6b4a30', -101.69, 2.15, -62.4, 'x'));
     box(-101.68, 1.25, -63.3, -101.66, 1.7, -62.9, '#f4f1ea'); box(-101.69, 1.6, -63.28, -101.68, 1.68, -62.92, '#c42d3a');
     // la suspension au-dessus de la table, les rideaux bonne femme
@@ -552,7 +553,7 @@ export function interieurMaison() {
 
   /* -- la salle de bain : la baignoire à pattes, le lavabo sur son meuble, le miroir, la serviette, le panier */
   {
-    box(-104.5, 0.16, -68.4, -103.79, 0.62, -66.7, '#f4f1ea'); box(-104.42, 0.4, -68.32, -103.87, 0.62, -66.78, '#d9e2e6');
+    box(-104.5, 0.16, -68.4, -103.79, 0.62, -66.7, '#f4f1ea'); box(-104.42, 0.4, -68.32, -103.87, 0.622, -66.78, '#d9e2e6');
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) G.push(S(0.05, LAITON, -104.15 + sx * 0.25, 0.1, -67.55 + sz * 0.72));
     G.push(C(0.015, 0.015, 0.25, 6, LAITON, -104.15, 0.75, -68.45));
     col(-104.54, -68.45, -103.75, -66.65);
@@ -579,7 +580,7 @@ export function interieurMaison() {
     col(-101.54, -60.68, -101.17, -59.5);
     for (const [z, c] of [[-60.45, '#2f3a2a'], [-60.3, '#2f3a2a'], [-59.95, '#7a2a24'], [-59.8, '#7a2a24']]) box(-101.45, 0.03, z - 0.06, -101.2, 0.34, z + 0.06, c);
     box(-101.54, 1.65, -60.7, -101.5, 1.75, -59.5, CHENE);
-    for (const [z, c] of [[-60.45, '#3f5a3a'], [-60.05, '#6b4a30'], [-59.72, '#2f4a6a']]) { box(-101.5, 0.9, z - 0.14, -101.32, 1.68, z + 0.14, c); box(-101.48, 1.55, z - 0.17, -101.3, 1.7, z + 0.17, c); }
+    for (const [i, [z, c]] of [[-60.45, '#3f5a3a'], [-60.05, '#6b4a30'], [-59.72, '#2f4a6a']].entries()) { const dx = i * 0.004; box(-101.5 + dx, 0.9, z - 0.14, -101.32 + dx, 1.68, z + 0.14, c); box(-101.48 + dx, 1.55, z - 0.17, -101.3 + dx, 1.7, z + 0.17, c); }
     G.push(C(0.12, 0.1, 0.5, 10, '#2b4f5a', -98.75, 0.25, -59.78)); G.push(C(0.015, 0.015, 0.9, 5, '#2b2b2e', -98.72, 0.6, -59.75), C(0.015, 0.015, 0.85, 5, '#7a2a24', -98.8, 0.55, -59.8));
     col(-98.9, -59.95, -98.6, -59.6);
     box(-99.66, 0.78, -64.4, -99.36, 0.82, -63.4, NOYER); for (const z of [-64.35, -63.45]) box(-99.62, 0, z - 0.03, -99.58, 0.78, z + 0.03, NOYER);
@@ -587,7 +588,7 @@ export function interieurMaison() {
     G.push(C(0.1, 0.08, 0.04, 10, '#8a6d4a', -99.5, 0.84, -63.65)); box(-99.58, 0.82, -64.2, -99.42, 0.83, -63.95, '#f4f1ea');
     col(-99.66, -64.42, -99.36, -63.38);
     box(-100.9, 0.03, -66.5, -100.0, 0.04, -59.7, '#8e3b2e'); box(-100.82, 0.04, -66.4, -100.08, 0.043, -59.8, '#b8694a');
-    G.push(C(0.12, 0.12, 0.03, 16, '#6b4a30', -98.47, 1.55, -60.05, 'x'), C(0.1, 0.1, 0.01, 16, '#f1ead8', -98.48, 1.55, -60.05, 'x'));
+    G.push(C(0.12, 0.12, 0.03, 16, '#6b4a30', -98.47, 1.55, -60.05, 'x'), C(0.1, 0.1, 0.01, 16, '#f1ead8', -98.482, 1.55, -60.05, 'x'));
     G.push(C(0.05, 0.05, 0.4, 8, LAITON, -100.0, HP - 0.2, -61.0), C(0.14, 0.2, 0.16, 12, '#e8d5a8', -100.0, HP - 0.48, -61.0));
     G.push(C(0.05, 0.05, 0.4, 8, LAITON, -100.45, HP - 0.2, -64.8), C(0.14, 0.2, 0.16, 12, '#e8d5a8', -100.45, HP - 0.48, -64.8));
   }
@@ -642,12 +643,12 @@ export function interieurMaison() {
     }
     hb(-92.88, 0.61, zl - 1.24, -92.72, 0.65, zl - 1.08, '#2f4a6a'); G.push(C(0.03, 0.025, 0.1, 8, '#c9d3d6', -92.82, ET + 0.66, zl + 1.0));
     // l'armoire de chêne, ses portes moulurées, sa corniche
-    hb(-98.3, 0, -64.24, -96.7, 2.12, -63.66, CHENE); hb(-98.36, 2.12, -64.24, -96.64, 2.22, -63.6, '#4a3324'); hb(-98.3, 0, -63.68, -96.7, 0.12, -63.62, '#4a3324');
+    hb(-98.3, 0, -64.24, -96.7, 2.12, -63.66, CHENE); hb(-98.36, 2.12, -64.24, -96.64, 2.22, -63.6, '#4a3324'); hb(-98.302, 0, -63.68, -96.698, 0.12, -63.62, '#4a3324');
     for (const s of [-1, 1]) { hb(-97.5 + s * 0.38 - 0.33, 0.25, -63.66, -97.5 + s * 0.38 + 0.33, 1.95, -63.64, '#6b4a30'); G.push(S(0.025, LAITON, -97.5 + s * 0.06, ET + 1.15, -63.62)); }
     ch(-98.36, -64.24, -96.64, -63.6); mursH.push([-98.36, -64.24, -96.64, -63.6]);
     // la chaise et ses vêtements, entre l'armoire et la cheminée
     { const c = R(-96.3, -63.95, 0), h = 0; bx(c, h, 0.42, 0.05, 0.42, CHENE_C, 0, ET + 0.45, 0); bx(c, h, 0.42, 0.45, 0.04, CHENE_C, 0, ET + 0.7, -0.2); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(c, h, 0.04, 0.45, 0.04, CHENE_C, sx * 0.18, ET + 0.22, sz * 0.18);
-      bx(c, h, 0.44, 0.06, 0.38, '#4f6a7a', 0, ET + 0.5, 0.02); bx(c, h, 0.36, 0.3, 0.05, '#b9b4aa', 0, ET + 0.62, -0.18); ch(-96.53, -64.2, -96.07, -63.72); }
+      bx(c, h, 0.44, 0.06, 0.38, '#4f6a7a', 0, ET + 0.5, 0.022); bx(c, h, 0.36, 0.3, 0.05, '#b9b4aa', 0, ET + 0.62, -0.18); ch(-96.53, -64.2, -96.07, -63.72); }
     // la cheminée de marbre (le conduit de celle du séjour monte derrière), son trumeau doré, la pendule et les bougeoirs
     { const M = '#ddd6cb', M2 = '#c9c1b5';
       hb(-95.86, 0, -64.24, -95.66, 0.86, -63.97, M); hb(-94.74, 0, -64.24, -94.54, 0.86, -63.97, M); hb(-95.86, 0.86, -64.24, -94.54, 0.96, -63.97, M2);
@@ -668,7 +669,7 @@ export function interieurMaison() {
       bx(f, h, 0.64, 0.4, 0.6, V, 0, ET + 0.22, 0); bx(f, h, 0.64, 0.5, 0.14, V, 0, ET + 0.65, -0.24); for (const s of [-1, 1]) bx(f, h, 0.1, 0.2, 0.55, V, s * 0.3, ET + 0.5, 0);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(f, h, 0.04, 0.05, 0.04, NOYER, sx * 0.27, ET + 0.025, sz * 0.25);
       emprise(f, h, 0.66, 0.62, 0, 0, 'haut'); }
-    G.push(C(0.12, 0.14, 0.03, 12, LAITON, -98.15, ET + 0.015, -59.7), C(0.012, 0.012, 1.45, 6, LAITON, -98.15, ET + 0.73, -59.7), C(0.13, 0.2, 0.22, 12, '#efe3c8', -98.15, ET + 1.5, -59.7));
+    G.push(C(0.12, 0.14, 0.03, 12, LAITON, -98.15, ET + 0.018, -59.7), C(0.012, 0.012, 1.45, 6, LAITON, -98.15, ET + 0.73, -59.7), C(0.13, 0.2, 0.22, 12, '#efe3c8', -98.15, ET + 1.5, -59.7));
     // le tapis sous le lit, les pantoufles, les rideaux, le tableau, la suspension
     hb(-95.4, 0, -63.1, -92.7, 0.01, -60.9, '#7a4a3a'); hb(-95.3, 0.01, -63.0, -92.8, 0.014, -61.0, '#c9a46a'); hb(-95.0, 0.014, -62.7, -93.1, 0.016, -61.3, '#8e3b2e');
     hb(-94.25, 0.016, -63.12, -94.0, 0.06, -63.0, '#8e3b2e'); hb(-94.25, 0.016, -62.94, -94.0, 0.06, -62.82, '#8e3b2e');
@@ -708,9 +709,9 @@ export function interieurMaison() {
       bx(f, h, 0.78, 0.42, 0.76, Cu, 0, ET + 0.21, 0); bx(f, h, 0.78, 0.45, 0.18, Cu, 0, ET + 0.62, -0.3); for (const s of [-1, 1]) bx(f, h, 0.16, 0.3, 0.76, Cu, s * 0.31, ET + 0.5, 0);
       ch(-94.62, -67.87, -93.78, -67.03); }
     hb(-98.34, 0, -66.6, -98.04, 1.0, -65.4, NOYER);
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) G.push(C(0.035, 0.035, 0.28, 8, ['#2a3a24', '#3a1f24', '#2a3a24'][(i + k) % 3], -98.18, ET + 0.14 + i * 0.24, -66.48 + k * 0.2, 'x'));
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) G.push(C(0.035, 0.035, 0.28, 8, ['#2a3a24', '#3a1f24', '#2a3a24'][(i + k) % 3], -98.177, ET + 0.14 + i * 0.24, -66.48 + k * 0.2, 'x'));
     ch(-98.34, -66.6, -98.0, -65.4);
-    G.push(C(0.12, 0.14, 0.03, 12, NOYER, -93.6, ET + 0.015, -65.15), C(0.02, 0.02, 0.8, 6, NOYER, -93.6, ET + 0.4, -65.15), S(0.17, '#4f7f9a', -93.6, ET + 0.95, -65.15), C(0.18, 0.18, 0.012, 20, LAITON, -93.6, ET + 0.95, -65.15, 'x'));
+    G.push(C(0.12, 0.14, 0.03, 12, NOYER, -93.6, ET + 0.018, -65.15), C(0.02, 0.02, 0.8, 6, NOYER, -93.6, ET + 0.4, -65.15), S(0.17, '#4f7f9a', -93.6, ET + 0.95, -65.15), C(0.18, 0.18, 0.012, 20, LAITON, -93.6, ET + 0.95, -65.15, 'x'));
     ch(-93.78, -65.33, -93.42, -64.97);
     hb(-97.7, 0, -66.6, -94.9, 0.01, -64.9, '#6b4a3a'); hb(-97.6, 0.01, -66.5, -95.0, 0.014, -65.0, '#b8694a');
     lustre(-95.4, -66.5);
@@ -741,7 +742,7 @@ export function interieurMaison() {
     hb(-105.5, 0, -63.94, -103.9, 1.8, -63.9, '#e4ddd0');
     for (let j = 0; j < 4; j++) { const y = 0.4 + j * 0.42; hb(-105.5, y - 0.025, -63.94, -103.9, y, -63.6, '#e4ddd0'); for (let k = 0; k < 4; k++) { const c = [LIN, '#9fb3bf', '#e8c9c0', '#f4f1ea'][(j + k) % 4]; hb(-105.42 + k * 0.39, y, -63.88, -105.1 + k * 0.39, y + 0.18 + 0.03 * ((j + k) % 3), -63.64, c); } }
     ch(-105.52, -63.94, -103.88, -63.58);
-    G.push(C(0.12, 0.14, 0.03, 10, NOYER, -102.3, ET + 0.015, -63.25), C(0.015, 0.015, 0.95, 6, NOYER, -102.3, ET + 0.48, -63.25), S(0.2, '#efe3c8', -102.3, ET + 1.22, -63.25, 1, 1.35, 0.75), S(0.17, '#efe3c8', -102.3, ET + 1.0, -63.25, 1, 0.8, 0.7));
+    G.push(C(0.12, 0.14, 0.03, 10, NOYER, -102.3, ET + 0.018, -63.25), C(0.015, 0.015, 0.95, 6, NOYER, -102.3, ET + 0.48, -63.25), S(0.2, '#efe3c8', -102.3, ET + 1.22, -63.25, 1, 1.35, 0.75), S(0.17, '#efe3c8', -102.3, ET + 1.0, -63.25, 1, 0.8, 0.7));
     tissu(-102.46, 0.82, -63.4, -102.14, 1.3, -63.09, '#7a2a24'); ch(-102.5, -63.45, -102.1, -63.05);
     lustre(-104.6, -61.7);
   }

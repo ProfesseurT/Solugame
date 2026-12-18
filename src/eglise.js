@@ -1065,7 +1065,7 @@ function dedans(K) {
     const Fa = face([TX1, 0, 0], [0, 0, 1], [1, 0, 0]), arc = { c: ZC, a: 3.35, ys: Y0, yk: 12.6, R: 1.45 };
     paroi(at, Fa, abscisses(ZC - VNI, ZC + VNI, [arc], fines(ZC - VNI, ZC + VNI, 0.3), 0.12), bas(Y0 - 0.02), u => VN0 + (VN1 - VN0) * profil(Math.abs(u - ZC) / VNI), [arc], 0, 1, EN);
     paroi(at, Fa, abscisses(ZC - 3.35, ZC + 3.35, [arc], [], 0.12), bas(Y0 - 0.02), bas(21.4), [arc], -TEP, -1, EN);
-    embrasure(at, Fa, arc, 0, 0, -TEP, 0, TU, false);
+    embrasure(at, Fa, arc, 0, -0.002, -TEP, -0.002, TU, false); // (2 mm en retrait : ses jambages ne se confondent pas avec les murs de la tour, qui scintillaient)
     ruban(at, Fa, contour(arc, 0).slice(1, -1), 0, 0.22, 0, 0.1, TU2, undefined, [ZC, 12.6]);
   }
   const ARC = { R: 1.95, a: 1.88 };

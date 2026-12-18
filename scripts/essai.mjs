@@ -95,6 +95,9 @@
 //   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
 //             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
 //             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
+//   scintillement les surfaces qui scintillent (18/12/2026) : à des points fixes (dehors, le bureau du chai, la maison,
+//             Solumatic, la CUMA, l'église), les pixels qui changent quand seul le plan proche de la caméra change (deux
+//             faces confondues que la profondeur départage à l'arrondi près) ; une carte par vue ; le seuil à 1280 x 800
 //   crenelage l'anticrénelage et le rapport de pixels sur un écran haute densité (09/12/2026) : `DPR=2 AA=0|1 node
 //             scripts/essai.mjs crenelage 1280x800` ; derrière le van, pour chaque rapport (RATIOS=2,1.75,1.5,1.25,1 ;
 //             PALIER=haut), ce qui scintille vu à l'échelle du pixel CSS (l'image ramenée à 1280 x 800, ce que l'œil voit
@@ -10885,6 +10888,101 @@ if (scenario === 'scintille') {
     if (nom === 'domaine' && r.w === 1280 && !AA) ok(r.moy < 2, `domaine, au palier haut sans anticrénelage : scintillement ${r.moy.toFixed(2)} (2,15 avant le 09/12/2026, 1,88 après ; moins de 2)`);
   }
   await capture('scintille');
+}
+
+if (scenario === 'scintillement') {
+  // Les surfaces qui scintillent (Teddy, 18/12/2026 : « tu vas supprimer les sintillement que je vois des fois dans les
+  // bureaux, à la cuma et partout sur certaines surfaces »). Deux faces au même endroit (un chambranle à fleur du bout d'un
+  // mur, un couvercle à fleur du haut de sa poubelle, une enseigne à fleur de son panneau, deux enrobés l'un sur l'autre) :
+  // la carte de profondeur départage chaque pixel à l'arrondi près, et cet arrondi change dès que la caméra bouge d'un
+  // rien ; des taches de l'une et de l'autre clignotent. La mesure : à des points fixes (dehors, le bureau du chai, la
+  // maison et son étage, Solumatic, la CUMA, l'église), l'image, puis la même rendue six fois avec le plan proche de la caméra changé
+  // de 0,5 à 3 % (rien ne bouge à l'écran : x et y ne dépendent pas du plan proche ; seule la profondeur rangée change,
+  // donc seul l'arrondi qui départage deux faces confondues) ; un pixel qui change de plus de 6 niveaux est un pixel qui
+  // scintille. (L'ombre ne scintille pas : son cadre se cale sur ses texels, mesuré le 18/12/2026 : 0 pixel changé quand
+  // il se déplace d'un ou plusieurs texels, ou le long du soleil.) Une carte par vue (rouge : ce qui scintille) ; le
+  // seuil (1280 x 800) : moins de 0,03 % de l'image à chaque vue, moins de 0,01 % en moyenne (avant le 18/12/2026 : 0,79 % en
+  // moyenne ; 3,7 % dans l'église, 2,8 % devant le tabac des Varennes, 1,7 % dans la cuisine de la maison, 1,1 % dans le
+  // couloir des sanitaires de Solumatic ; après : 0,004 % en moyenne, 0,02 % au pire, le séjour de la maison : les vignes au
+  // loin par la fenêtre, le plan proche à 10 cm).
+  const { writeFile } = await import('node:fs/promises');
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); CL.jeu.minutes = 1440 + 630; CL.step(5); });
+  await ev(() => {
+    window.__scint = () => {
+      const R = CL.renderer, gl = R.getContext(), cam = CL.camera, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H, n0 = cam.near;
+      // (les personnages et les bêtes cachés le temps de la mesure : ce sont les surfaces qu'on mesure ; mesuré le 18/12/2026,
+      // juste après une téléportation, un personnage animé change parfois en entier d'un rendu à l'autre, ce qui n'est pas
+      // l'arrondi de la profondeur : il disparaît dès le rendu suivant)
+      const caches = []; CL.scene.traverse(o => { if (o.isSkinnedMesh && o.visible) caches.push(o); });
+      for (const o of caches) o.visible = false;
+      const lire = () => { R.render(CL.scene, cam); const b = new Uint8Array(n * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const A = lire(), A2 = lire(), marque = new Uint8Array(n);
+      let bruit = 0; for (let i = 0; i < n * 4; i++) if (A[i] !== A2[i]) bruit++;
+      for (const k of [0.97, 0.985, 0.995, 1.005, 1.015, 1.03]) {
+        cam.near = n0 * k; cam.updateProjectionMatrix();
+        const B = lire();
+        for (let p = 0, j = 0; p < n; p++, j += 4) if (Math.max(Math.abs(B[j] - A[j]), Math.abs(B[j + 1] - A[j + 1]), Math.abs(B[j + 2] - A[j + 2])) > 6) marque[p] = 1;
+      }
+      cam.near = n0; cam.updateProjectionMatrix();
+      for (const o of caches) o.visible = true;
+      let k = 0; for (let p = 0; p < n; p++) k += marque[p];
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c2 = cv.getContext('2d'), im = c2.createImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const s = (H - 1 - y) * W + x, d = (y * W + x) * 4, g = (0.2126 * A[s * 4] + 0.7152 * A[s * 4 + 1] + 0.0722 * A[s * 4 + 2]) * 0.45;
+        im.data[d] = marque[s] ? 255 : g; im.data[d + 1] = marque[s] ? 0 : g; im.data[d + 2] = marque[s] ? 0 : g; im.data[d + 3] = 255;
+      }
+      c2.putImageData(im, 0, 0);
+      return { W, H, near: n0, bruit, px: k, part: k / n * 100, carte: cv.toDataURL('image/png') };
+    };
+  });
+  // les lieux : la préparation (entrer, une fois), puis les vues ; une vue : [nom, caméra (œil, cible)] ou, dehors, [nom, x,
+  // z, cap] (la caméra 3 m derrière, à 2,2 m du sol, vers l'avant, comme au balayage du 18/12/2026) ; dans une pièce,
+  // [nom, pièce, i] : i de 0 à 3, un coin de la pièce vers le coin opposé ; de 4 à 7, son milieu vers le nord, l'est...
+  const dansPiece = ([x0, x1, z0, z1, y0], i) => {
+    const m = 0.45, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    if (i < 4) { const [ax, az] = [[x0 + m, z0 + m], [x1 - m, z0 + m], [x1 - m, z1 - m], [x0 + m, z1 - m]][i]; return [ax, y0 + 1.65, az, 2 * cx - ax, y0 + 0.9, 2 * cz - az]; }
+    const a = (i - 4) * Math.PI / 2; return [cx, y0 + 1.65, cz, cx + Math.sin(a) * 5, y0 + 1.1, cz + Math.cos(a) * 5];
+  };
+  const LIEUX = [
+    ['dehors', null, [['les Varennes, le tabac', -32.9, -125, 3.14], ['les Varennes, Le Cabernet', 2.1, -125, 3.14], ['la Garenne, le carrefour', 316, 4.5, 0.74],
+      ['la rue de la zone', 208.5, -54.2, 3.14], ['Solumatic, le tour', 232.3, -68.1, 4.71], ['la coopérative, l\'accueil', 158.5, -293.5, 6.28], ['le bourg, les bordures', -80, 10, -0.53]]],
+    ['le bureau du chai', () => { const BU = CL.jeu.lieux.bureau; CL.photo(); CL.teleporter(-81.4, -59.4, Math.PI); CL.step(5); CL.jeu.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(20); const z = BU.zone; return { bureau: [z.x0, z.x1, z.z0, z.z1, 0] }; },
+      [['la porte', 'bureau', 1], ['vers la fenêtre', 'bureau', 0]]],
+    ['la maison', () => { const BU = CL.jeu.lieux.bureau; CL.photo(); CL.jeu.joueur.placer(BU.dedans.x, BU.dedans.z, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10); CL.teleporter(-100, -57.4, Math.PI); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(30); const o = {}; for (const [P, y0, suf] of [[CL.PIECES_MAISON, 0, ''], [CL.PIECES_HAUT_MAISON, CL.ETAGE_MAISON.y, '-haut']]) for (const k in P) { const r = P[k], a = Array.isArray(r[0]) ? r[0] : r; o[k + suf] = [a[0], a[2], a[1], a[3], y0]; } return o; },
+      [['la cuisine', 'cuisine', 7], ['la salle de bain', 'sdb', 1], ['les toilettes', 'wc', 2], ['l\'entrée', 'entree', 0], ['l\'entrée, vers l\'escalier', 'entree', 5], ['le séjour', 'sejour', 0], ['le salon de musique', 'musique', 1],
+        ['la chambre, à l\'étage', 'chambre-haut', 1], ['le bureau, à l\'étage', 'bureau-haut', 1], ['la lingerie, à l\'étage', 'lingerie-haut', 5]]],
+    ['Solumatic', () => { CL.photo(); CL.teleporter(-100, -56.5, 0); CL.step(10); const LS = CL.monde.lieux.solumatic; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(40); const o = {}, P = CL.solu.P; for (const k in P) o[k] = [P[k].x0, P[k].x1, P[k].z0, P[k].z1, 0]; return o; },
+      [['l\'entrée', 'hall', 7], ['la maintenance', 'atelier', 6], ['Soleil', 'soleil', 5], ['Jupiter', 'jupiter', 0], ['la cuisine', 'mars', 4], ['le couloir des sanitaires', 'sanit2', 5], ['le couloir, côté Uranus', 'uranus', 7], ['le couloir, côté moyens', 'moyens', 7]]],
+    ['la CUMA', () => { const LS = CL.monde.lieux.solumatic; CL.photo(); CL.teleporter(LS.dedans.x - 0.3, LS.dedans.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(10); CL.teleporter(124.5, -318, Math.PI); CL.step(60); return { hangar: [105, 121, -333, -309, 20], atelier: [105, 121, -345, -333, 20] }; },
+      [['le hangar', 'hangar', 4], ['le hangar, du fond', 'hangar', 0], ['l\'atelier', 'atelier', 0]]],
+    ['l\'église', () => { const L = CL.jeu.lieux.eglise; CL.photo(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 650; CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(60); return { nef: [L.dedans.x, L.xAutel, L.zc - 7, L.zc + 7, L.y0 || 0] }; },
+      [['la nef, vers la tour', 'nef', 0], ['la nef, de l\'autre côté', 'nef', 3]]],
+  ];
+  const parts = [];
+  for (const [lieu, prep, vues] of LIEUX) {
+    const pieces = prep ? await ev(prep) : null;
+    for (const v of vues) {
+      const r = await ev((v, pieces, dp) => {
+        const dansPiece = new Function('return ' + dp)();
+        if (pieces) CL.photo(...dansPiece(pieces[v[1]], v[2]));
+        else { const [, x, z, a] = v; CL.photo(); CL.teleporter(x, z, a); CL.step(30); const y = (CL.jeu.joueur.pos.y || 0) + 2.2; CL.photo(x - Math.sin(a) * 3, y, z - Math.cos(a) * 3, x + Math.sin(a) * 20, y - 1.2, z + Math.cos(a) * 20); }
+        CL.step(3);
+        return window.__scint();
+      }, v, pieces, dansPiece.toString());
+      const nom = (lieu + ' ' + v[0]).normalize('NFD').replace(/[^\w ,-]/g, '').replace(/[ ,']+/g, '-').toLowerCase();
+      await writeFile(join(sortie, 'scintillement-' + nom + '.png'), Buffer.from(r.carte.split(',')[1], 'base64'));
+      console.log(`  ${(lieu + ', ' + v[0]).padEnd(46)} ${String(r.px).padStart(6)} pixels qui scintillent (${r.part.toFixed(4)} %), plan proche ${r.near} m${r.bruit ? ', bruit ' + r.bruit : ''} ; carte : essais/${dossier}/scintillement-${nom}.png`);
+      parts.push({ nom: lieu + ', ' + v[0], part: r.part, w: r.W });
+    }
+  }
+  const moy = parts.reduce((s, p) => s + p.part, 0) / parts.length, pire = parts.reduce((a, b) => (b.part > a.part ? b : a));
+  console.log(`  moyenne ${moy.toFixed(4)} % ; la pire vue : ${pire.nom}, ${pire.part.toFixed(4)} %`);
+  if (parts[0].w === 1280) {
+    for (const p of parts) ok(p.part < 0.03, `${p.nom} : ${p.part.toFixed(4)} % de l'image scintille (moins de 0,03 %)`);
+    ok(moy < 0.01, `en moyenne sur ${parts.length} vues : ${moy.toFixed(4)} % (moins de 0,01 %)`);
+  } else console.log('  (seuils vérifiés à 1280 x 800 seulement)');
+  await capture('scintillement');
 }
 
 if (scenario === 'crenelage' && process.env.TEMPS) {

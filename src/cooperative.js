@@ -346,7 +346,7 @@ export function construireCooperative(K) {
     sole(COOP.x0, COOP.z0, COOP.x1, COOP.z1, ENR, 0.04);
     L = LOTS.accueil;
     // (les bétons : un peu plus haut que l'enrobé)
-    for (const [x0, z0, x1, z1] of [[HG.x0, HG.z0, HG.x1 + 1, HG.z1], [CV.x0, CV.z0, CV.x1, CV.z1], [RC.x0, RC.z0, RC.x1, RC.z1], [EMB.x0, EMB.z0 - 3, EMB.x1, EMB.z1], [140.4, -344.4, 187, -324.6], [GNR.x0, GNR.z0, GNR.x1, GNR.z1]]) sole(x0, z0, x1, z1, DALLE_B, 0.05);
+    for (const [x0, z0, x1, z1] of [[HG.x0, HG.z0, HG.x1 + 1, HG.z1], [CV.x0, CV.z0, CV.x1, CV.z1], [RC.x0, RC.z0, RC.x1, RC.z1], [EMB.x0, EMB.z0 - 3, EMB.x1, EMB.z1], [140.4, -344.4, 187, -324.6], [GNR.x0, GNR.z0, GNR.x1, GNR.z1]]) sole(x0 + 0.003, z0 + 0.003, x1 - 0.003, z1 - 0.003, DALLE_B, 0.05); // (3 mm en retrait : leurs bords dans les murs, pas à fleur)
     // les marquages : la voie des camions, les places des visiteurs et du personnel, le passage piéton devant le caveau
     const at = atDe(SURF), peint = (x0, z0, x1, z1) => at.quad([x0, Y + 0.056, z0], [x1, Y + 0.056, z0], [x1, Y + 0.056, z1], [x0, Y + 0.056, z1], LIGNE, T.peinture, [0, 1, 0]);
     for (let x = 130; x <= 154.1; x += 2.6) peint(x - 0.06, -290, x + 0.06, -285.2);
@@ -468,12 +468,12 @@ export function construireCooperative(K) {
     for (const [y, xs] of [[1.6, [146, 149, 152, 155]], [5.4, [141.5, 144.5, 147.5, 150.5, 153.5]]]) for (const x of xs) {
       b(1.5, 1.3, 0.06, VITRE, x, y, u.z0 - 0.02); b(1.62, 0.07, 0.14, '#d8cfbd', x, y - 0.68, u.z0 - 0.05);
       b(1.56, 0.06, 0.04, ANTH, x, y + 0.65, u.z0 - 0.04, 0, DET); b(0.04, 1.3, 0.04, ANTH, x, y, u.z0 - 0.04, 0, DET);
-      b(1.56, 0.22, 0.1, '#e4e1da', x, y + 0.78, u.z0 - 0.06, 0, DET); // (le coffre du volet roulant)
+      b(1.58, 0.22, 0.1, '#e4e1da', x, y + 0.78, u.z0 - 0.06, 0, DET); // (le coffre du volet roulant)
     }
     for (const x of [u.x0 + 0.4, u.x1 - 0.4]) for (const z of [u.z0 + 0.4, u.z1 - 0.4]) b(0.1, u.h, 0.1, '#5d626a', x, u.h / 2, z, 0, DET); // (les descentes)
     b(1.8, 2.4, 0.06, '#3a5068', 142.0, 1.25, u.z0 - 0.02); b(2.1, 0.12, 0.1, ANTH, 142.0, 2.5, u.z0 - 0.04, 0, DET);
     b(3.0, 0.12, 1.6, ANTH, 142.0, 3.0, u.z0 - 0.8);
-    atlas.poser(1024, 48, ENSEIGNE, 14.6, 0.68, xu + 0.6, Y + 4.25, u.z0 - 0.05, Math.PI);
+    atlas.poser(1024, 48, ENSEIGNE, 14.6, 0.68, xu + 0.6, Y + 4.25, u.z0 - 0.06, Math.PI);
     b(15.0, 0.85, 0.06, '#f4f1ea', xu + 0.6, 4.25, u.z0 - 0.02);
     boite(u.x0, u.z0, u.x1, u.z1);
     ombreSol(c.x0, c.z0, u.x1, u.z1, 1.1, 0.45);
@@ -874,7 +874,7 @@ export function construireCooperative(K) {
     // les rayonnages de pièces contre la cloison, leurs caisses de couleur
     for (const x of [107.2, 109.4]) {
       for (const s of [-1, 1]) for (const dx of [-1, 1]) b(0.06, 2.4, 0.06, '#2f5f9a', x + dx * 1.0, 1.25, zR + s * 0.3);
-      for (let y = 0.25; y < 2.4; y += 0.6) { b(2.1, 0.04, 0.66, '#c9ccd1', x, y, zR); for (let k = 0; k < 3; k++) b(0.5, 0.28, 0.4, ['#e0b12a', '#2f5f9a', '#c9302c'][(k + Math.round(y * 5)) % 3], x - 0.65 + k * 0.65, y + 0.16, zR, 0, DET); }
+      for (let y = 0.25; y < 2.4; y += 0.6) { b(2.1, 0.04, 0.656, '#c9ccd1', x, y, zR); for (let k = 0; k < 3; k++) b(0.5, 0.28, 0.4, ['#e0b12a', '#2f5f9a', '#c9302c'][(k + Math.round(y * 5)) % 3], x - 0.65 + k * 0.65, y + 0.16, zR, 0, DET); }
       boite(x - 1.05, zR - 0.35, x + 1.05, zR + 0.35, false);
     }
     // les pneus en pile, un pneu debout ; le compresseur ; les fûts d'huile sur leur bac ; la potence ; le poste à souder ;
@@ -1343,7 +1343,7 @@ export function machineConduite(genre, o = {}) {
 }
 // le broyeur d'inter-rang : le carter, le rouleau arrière, l'attelage trois points
 export function broyeur() {
-  return [peint(B(1.3, 0.55, 0.9, '#d9772b', 0, 0.5, 0), '#d9772b'), C(0.18, 0.18, 1.3, 10, '#5d626a', 0, 0.2, -0.5, 'x'), B(0.12, 0.6, 0.12, '#3b3d44', 0, 0.95, 0.4), B(0.9, 0.08, 0.08, '#3b3d44', 0, 0.7, 0.55), B(1.34, 0.04, 0.94, '#3b3d44', 0, 0.8, 0)];
+  return [peint(B(1.3, 0.55, 0.9, '#d9772b', 0, 0.5, 0), '#d9772b'), C(0.18, 0.18, 1.296, 10, '#5d626a', 0, 0.2, -0.5, 'x'), B(0.12, 0.6, 0.12, '#3b3d44', 0, 0.95, 0.4), B(0.9, 0.08, 0.08, '#3b3d44', 0, 0.7, 0.55), B(1.34, 0.04, 0.94, '#3b3d44', 0, 0.8, 0)];
 }
 // la rogneuse, posée sur sa béquille : le cadre en U renversé, les lamiers (les barres de coupe), le vérin, les pieds
 export function rogneuse() {

@@ -559,13 +559,13 @@ export function interieurSolumatic() {
   const detecteur = (x, z) => G.push(C(0.055, 0.06, 0.035, 10, '#f4f4f2', x, HP - 0.018, z), C(0.012, 0.012, 0.006, 6, '#c0392b', x + 0.03, HP - 0.037, z));
   const clim = (x, z) => {
     const X_ = (Math.floor(x / 0.6) + 0.5) * 0.6, Z_ = (Math.floor(z / 0.6) + 0.5) * 0.6;
-    G.push(B(0.6, 0.03, 0.6, '#f0f0ee', X_, HP - 0.015, Z_), B(0.3, 0.006, 0.3, '#c9ccd0', X_, HP - 0.032, Z_));
+    G.push(B(0.604, 0.03, 0.604, '#f0f0ee', X_, HP - 0.015, Z_), B(0.3, 0.006, 0.3, '#c9ccd0', X_, HP - 0.032, Z_));
     for (let i = 0; i < 4; i++) { const a = i * D; G.push(B(0.36, 0.008, 0.06, '#e2e3e1', X_ + Math.sin(a) * 0.22, HP - 0.034, Z_ + Math.cos(a) * 0.22, a)); }
   };
-  const grille = (x, z) => { G.push(B(0.3, 0.012, 0.3, '#eeeeec', x, HP - 0.006, z)); for (let i = 0; i < 5; i++) G.push(B(0.24, 0.004, 0.02, '#9aa0a6', x, HP - 0.013, z - 0.1 + i * 0.05)); };
+  const grille = (x, z) => { G.push(B(0.3, 0.012, 0.3, '#eeeeec', x, HP - 0.006, z)); for (let i = 0; i < 5; i++) G.push(B(0.24, 0.004, 0.02, '#9aa0a6', x, HP - 0.0135, z - 0.1 + i * 0.05)); };
   // au mur (x, z au pied du mur, h vers la pièce)
-  const interrupteur = (x, z, h, y = 1.1) => { const r = R(x, z, h); bx(r, h, 0.085, 0.085, 0.012, '#f6f6f4', 0, y, 0.006); bx(r, h, 0.035, 0.05, 0.008, '#e8e8e6', 0, y, 0.014); };
-  const prise = (x, z, h, y = 0.3) => { const r = R(x, z, h); bx(r, h, 0.08, 0.08, 0.012, '#f6f6f4', 0, y, 0.006); for (const s of [-1, 1]) bx(r, h, 0.009, 0.009, 0.004, '#5a5d63', s * 0.012, y, 0.013); };
+  const interrupteur = (x, z, h, y = 1.1) => { const r = R(x, z, h); bx(r, h, 0.085, 0.085, 0.015, '#f6f6f4', 0, y, 0.0075); bx(r, h, 0.035, 0.05, 0.008, '#e8e8e6', 0, y, 0.014); };
+  const prise = (x, z, h, y = 0.3) => { const r = R(x, z, h); bx(r, h, 0.08, 0.08, 0.015, '#f6f6f4', 0, y, 0.0075); for (const s of [-1, 1]) bx(r, h, 0.009, 0.009, 0.004, '#5a5d63', s * 0.012, y, 0.0155); }; // (15 mm : plus épaisses que la crédence, 12 mm, où certaines sont posées)
   // une goulotte le long du mur (PVC blanc, à 0,9 m), ses prises et ses prises réseau ; de a à b le long du mur
   const goulotte = (q, cote, a, b, y = 0.9) => {
     const ns = cote === 's' || cote === 'n', c = { s: q.z1, n: q.z0, e: q.x1, o: q.x0 }[cote], n = cote === 's' || cote === 'e' ? -1 : 1, h = { s: NORD, n: SUD, e: OUEST, o: EST }[cote];
@@ -626,10 +626,10 @@ export function interieurSolumatic() {
       const s0 = o.p - o.l / 2, s1 = o.p + o.l / 2, hy = o.y1 - o.y0;
       pan(s0, s1, o.y1, HP, -0.01, 0.02, MUR);
       for (const [ra, rb] of cotesCirc(s0, s1, dedans)) pan(ra, rb, o.y1 + 0.01, HP, -0.022, 0.004, PAPIER);
-      if (o.y0 > 0) { pan(s0, s1, 0, o.y0, -0.01, 0.02, MUR); pan(s0 - 0.02, s1 + 0.02, 0, 0.08, -0.026, 0.012, PLINTHE); }
+      if (o.y0 > 0) { pan(s0, s1, 0, o.y0 - 0.003, -0.01, 0.02, MUR); pan(s0 - 0.02, s1 + 0.02, 0, 0.08, -0.026, 0.012, PLINTHE); }
       // l'embrasure : les deux tableaux, le linteau
       const pr = o.porte === 'entree' ? 0.3 : PROF;
-      for (const s of [s0 - 0.01, s1 + 0.01]) pan(s - 0.01, s + 0.01, o.y0, o.y1, pr / 2 - 0.01, pr, MUR2);
+      for (const [sa_, sb_] of [[s0 - 0.02, s0 + 0.002], [s1 - 0.002, s1 + 0.02]]) pan(sa_, sb_, o.y0, o.y1, pr / 2 - 0.01, pr, MUR2);
       pan(s0, s1, o.y1 - 0.01, o.y1 + 0.01, pr / 2 - 0.01, pr, MUR2);
       if (o.porte === 'entree') { // la porte vitrée est le battant du dehors (monde.js) ; son seuil
         pan(s0, s1, 0, 0.02, 0.14, 0.32, '#9aa0a6'); continue;
@@ -708,7 +708,7 @@ export function interieurSolumatic() {
       // (photos : sur la circulation, le battant et l'huisserie aubergine ; la double porte du plateau à Soleil, crème)
       const aub = circulation(...pt(sm, 0.4)) || circulation(...pt(sm, -0.4)), HUIS = aub ? AUBERGINE_H : pl === 'p:soleil' ? CREME : HUIS_C, PORTE_B = aub ? AUBERGINE : PORTE_C;
       // l'huisserie : les montants, la traverse ; les chambranles des deux côtés
-      for (const d of [-1, 1]) { const sj = sm + d * (l / 2 + 0.025); le(sj - 0.025, sj + 0.025, e + 0.03, 0, 0, HPO + 0.05, HUIS); for (const n of [-1, 1]) le(sj - 0.03 + d * 0.025, sj + 0.03 + d * 0.025, 0.012, n * (e / 2 + 0.021), 0, HPO + 0.08, HUIS); }
+      for (const d of [-1, 1]) { const sj = sm + d * (l / 2 + 0.024); le(sj - 0.026, sj + 0.026, e + 0.03, 0, 0, HPO + 0.05, HUIS); for (const n of [-1, 1]) le(sj - 0.03 + d * 0.025, sj + 0.03 + d * 0.025, 0.012, n * (e / 2 + 0.021), 0, HPO + 0.08, HUIS); }
       le(sm - l / 2 - 0.05, sm + l / 2 + 0.05, e + 0.03, 0, HPO, HPO + 0.05, HUIS);
       for (const n of [-1, 1]) le(sm - l / 2 - 0.11, sm + l / 2 + 0.11, 0.012, n * (e / 2 + 0.021), HPO + 0.02, HPO + 0.08, HUIS);
       const loquet = sm + (ch || 1) * (l / 2 + 0.2); // (le côté de la poignée, hors du battant)
@@ -810,7 +810,7 @@ export function interieurSolumatic() {
     if (n > 1) G.push(B(0.12, 0.6, 0.03, ['#c0392b', '#e0b13a', '#2e86de'][Math.floor(rp() * 3)], x + 0.05, 1.3, z - 0.1, 0.4));
     col(x - 0.28, z - 0.28, x + 0.28, z + 0.28);
   };
-  const poubelle = (x, z, c = '#3b3f46') => G.push(C(0.13, 0.11, 0.32, 10, c, x, 0.16, z), C(0.125, 0.125, 0.01, 10, '#2b2d31', x, 0.315, z));
+  const poubelle = (x, z, c = '#3b3f46') => G.push(C(0.13, 0.11, 0.32, 10, c, x, 0.16, z), C(0.125, 0.125, 0.01, 10, '#2b2d31', x, 0.318, z));
   const sac = (x, z, h, c) => { const r = R(x, z, h); bx(r, h, 0.3, 0.36, 0.15, c, 0, 0.18, 0); bx(r, h, 0.2, 0.14, 0.04, c, 0, 0.2, 0.09); bx(r, h, 0.03, 0.22, 0.02, NOIR, -0.08, 0.38, -0.02); bx(r, h, 0.03, 0.22, 0.02, NOIR, 0.08, 0.38, -0.02); };
   // contre un mur : (x, z) au pied du mur, h vers la pièce ; le repère du meuble, profond de p, au milieu de sa profondeur
   const auPied = (x, z, h, p) => { const [cx, cz] = R(x, z, h)(0, p / 2 + 0.01); return R(cx, cz, h); };
@@ -818,7 +818,7 @@ export function interieurSolumatic() {
   const armoire = (x, z, h, w = 1.0, haut = 1.95, c = '#e9e7e1') => {
     const r = auPied(x, z, h, 0.45); bx(r, h, w, haut, 0.45, c, 0, haut / 2, 0); bx(r, h, 0.004, haut - 0.06, 0.005, '#c9c6bf', 0, haut / 2, 0.226);
     for (const s of [-1, 1]) bx(r, h, 0.015, 0.16, 0.025, '#9aa0a6', s * 0.04, haut * 0.52, 0.235);
-    bx(r, h, w, 0.06, 0.4, '#3a3d43', 0, 0.03, 0.01); emprise(r, h, w, 0.45);
+    bx(r, h, w - 0.004, 0.06, 0.4, '#3a3d43', 0, 0.03, 0.01); emprise(r, h, w, 0.45);
   };
   const etagere = (x, z, h, w = 1.0, haut = 1.8, n = 4, c = '#e9e7e1', livres = false) => {
     const r = auPied(x, z, h, 0.38), rp = hasard(Math.floor(x * 11 + z * 17) >>> 0);
@@ -928,7 +928,7 @@ export function interieurSolumatic() {
     });
     G.push(B(0.5, 0.2, 0.34, '#e8e6df', xp + 1.0, 1.15, zf + 0.3), B(0.52, 0.035, 0.36, '#7cc242', xp + 1.0, 1.27, zf + 0.3));
     // les chaises pliantes orange, appuyées contre les palettes
-    for (let k = 0; k < 4; k++) { const cx_ = xp + 1.95 + k * 0.03, cz_ = zf + 0.62 + k * 0.05; G.push(B(0.42, 0.86, 0.03, '#e8741c').rotateX(-0.12).translate(cx_, 0.45, cz_), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ - 0.2, 0.45, cz_ + 0.02), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ + 0.2, 0.45, cz_ + 0.02)); }
+    for (let k = 0; k < 4; k++) { const cx_ = xp + 1.95 + k * 0.03, cz_ = zf + 0.62 + k * 0.05; G.push(B(0.42, 0.86, 0.03, '#e8741c').rotateX(-0.12).translate(cx_, 0.45, cz_), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ - 0.202, 0.45, cz_ + 0.02), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ + 0.202, 0.45, cz_ + 0.02)); }
     // la trottinette électrique, debout sur sa béquille
     { const tx = xp + 2.15, tz = zf + 1.0; G.push(B(1.0, 0.05, 0.15, '#1d1d1f', tx, 0.11, tz), C(0.1, 0.1, 0.05, 12, '#151515', tx - 0.5, 0.1, tz, 'z'), C(0.1, 0.1, 0.05, 12, '#151515', tx + 0.5, 0.1, tz, 'z'), C(0.02, 0.02, 1.05, 6, '#1d1d1f').rotateZ(0.12).translate(tx - 0.53, 0.62, tz), C(0.015, 0.015, 0.48, 6, '#2b2d31', tx - 0.6, 1.13, tz, 'z'), C(0.05, 0.05, 0.08, 8, '#c0392b', tx + 0.52, 0.18, tz, 'z')); }
     // la silhouette de carton (noire, sans visage), calée dans l'angle
