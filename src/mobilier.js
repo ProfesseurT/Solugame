@@ -88,7 +88,7 @@ class Meuble {
     this.plage = { morceaux: [], it: this }; this.atlas = { morceaux: [] };
     this.nuits = []; this.fils = []; this.taches = []; this.boites = [];
     // en jeu : debout, tombe (il tombe), couche (par terre), equipe (l'équipe s'en occupe)
-    this.rang = undefined; // (son rang au registre : Mobilier ; 2, ceux de la coopérative, cooperative.js)
+    this.rang = undefined; // (son rang au registre : Mobilier ; 2, ceux de la coopérative, cooperative.js ; 3, ceux de la rue du Chevet, monde.js)
     this.etat = 'debout'; this.g = null; this.chute = null; this.du = 0; this.h = 1; this.y0 = 0;
     this.large = 0.15; this.obs = null; // (sa demi-largeur, d'après son maillage ; ce que voient ceux qui roulent : COUCHES)
     this.iNuit = undefined; // (sa flaque dans les lumières de Solumatic : monde.js)
@@ -294,8 +294,9 @@ export class Mobilier {
   constructor(c) {
     this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
     // (les boîtes aux lettres et les poubelles après les poteaux et les panneaux : NOUVEAUX ; puis les balises et les
-    // panneaux de la coopérative, 12/12/2026 : rang 2, cooperative.js)
-    { const L = this.liste, rang = it => it.rang ?? (NOUVEAUX.has(it.genre) ? 1 : 0), R = [0, 1, 2].map(r => L.filter(it => rang(it) === r)); L.length = 0; for (const l of R) L.push(...l); L.forEach((it, k) => { it.k = k; }); }
+    // panneaux de la coopérative, 12/12/2026 : rang 2, cooperative.js ; puis ceux de la rue du Chevet, 18/12/2026 : rang 3,
+    // monde.js, rueChevet. Les numéros d'une partie enregistrée avant ne bougent pas)
+    { const L = this.liste, rang = it => it.rang ?? (NOUVEAUX.has(it.genre) ? 1 : 0), R = [0, 1, 2, 3].map(r => L.filter(it => rang(it) === r)); L.length = 0; for (const l of R) L.push(...l); L.forEach((it, k) => { it.k = k; }); }
     // ce qui vole d'une boîte aux lettres, d'une poubelle (particules.js) ; une canette qui tombe et roule, une bouteille
     // de plastique, entendues de près (pas deux à la fois)
     this.debris = new Debris(c.scene, c.camera, c.col);

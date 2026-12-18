@@ -88,6 +88,7 @@ const parcours = await Promise.all([
   // (09/12/2026 : le joueur qui court, les boîtes aux lettres et poubelles, les scintillements, les chariots, la coopérative, les lisseurs)
   lancer(['scripts/essai.mjs', 'course', '390x844', 'course']).then(r => ({ ...r, nom: 'le joueur qui court sans trembler (le bassin, repoussé avant le dessin, le recul contre un mur)' })),
   lancer(['scripts/essai.mjs', 'saut', '390x844', 'saut']).then(r => ({ ...r, nom: 'sauter et enjamber : espace, les barrières, clôtures et murets bas franchis, les murs non, jamais dans l\'obstacle ni sous le sol ; au doigt ; au volant, le frein à main' })),
+  lancer(['scripts/essai.mjs', 'maisons-eglise', '390x844', 'maisons-eglise']).then(r => ({ ...r, nom: 'les maisons derrière l\'église (la rue du Chevet : six maisons, leurs boîtes aux lettres et poubelles, les poteaux, les murs ; rien sur une route ; les numéros d\'avant)' })),
   lancer(['scripts/essai.mjs', 'boites', '390x844', 'boites']).then(r => ({ ...r, nom: 'les boîtes aux lettres et poubelles renversées (les lettres, les détritus, l\'équipe qui ramasse, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'scintille', '1280x800', 'scintille'], { AA: '0' }).then(r => ({ ...r, nom: 'les scintillements (l\'ombre en roulant, les matières fondues au loin)' })),
   lancer(['scripts/essai.mjs', 'chariots', '390x844', 'chariots']).then(r => ({ ...r, nom: 'les chariots du Grand Panier (poussés à pied et à la poignée, heurtés, rangés, l\'employé, la sauvegarde)' })),

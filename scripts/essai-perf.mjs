@@ -123,6 +123,8 @@ const ENDROITS = [
   ['route', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(-30, 10, Math.PI / 2); CL.step(90); }],
   ['bourg', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.step(120); }],
   ['place', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(95, -30, Math.PI); CL.step(120); }],
+  // la rue du Chevet (18/12/2026) : à son entrée sur la départementale, vers le chevet de l'église
+  ['chevet', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(165, 4, Math.PI); CL.step(120); }],
   // la récréation de 10 h, devant la grille de l'école (les enfants créés en approchant, un par image)
   ['ecole', () => { CL.jeu.minutes = 10 * 60 + 2; CL.teleporter(108, -20, Math.PI / 2); CL.step(400); }],
   // le village du château, 13 h : terrasses, serveurs, touristes

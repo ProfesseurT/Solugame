@@ -21,6 +21,8 @@ export function natureSol(x, z, col, y) {
   if (x > 70 && x < 120 && z > 6.5 && z < 13.5) return 'paves';           // cœur du bourg pavé
   if (z > 6.5 && z < 13.5) return 'asphalte';                              // départementale
   if (x > 92 && x < 98 && z > -80 && z < 6.5) return 'paves';             // rue de la place, en petits pavés
+  if (x > 162.15 && x < 167.85 && z > -29.5 && z < 6.5) return 'asphalte'; // la rue du Chevet (monde.js : CHEVET)
+  if (x > 163.5 && x < 169.4 && z > -41.4 && z < -29.5) return 'paves';   // sa placette et le trottoir au pied du chœur de l'église
   if (x > -92 && x < -88 && z > -34 && z < 6.5) return 'gravier';         // chemin du domaine
   if (x > -115 && x < -62 && z > -72 && z < -34) return 'gravier';        // cour du domaine
   return solQuartier(x, z) || chaussee(x, z, y) || 'herbe';               // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)

@@ -454,6 +454,13 @@ void main() {
     [145, -110, 178, -10, 'cabernet'], [-160, 25, -112, 100, 'chenin'], [-106, 25, -60, 100, 'cabernet'],
     [-50, 30, -8, 108, 'cabernet'], [-2, 30, 36, 108, 'chenin'], [60, 34, 172, 110, 'cabernet'],
   ];
+  // La rue du Chevet (Teddy, 18/12/2026 : « des maisons d'habitations derrière l'église ») : une impasse qui monte de la
+  // départementale au chevet de l'église, entre le mur de l'école et la zone d'activités ; trois maisons de chaque côté
+  // (rueChevet). x : son axe ; demi : la demi-chaussée ; cani : le caniveau pavé de chaque côté ; z0 : le bout de la
+  // chaussée ; place : la placette pavée où l'on fait demi-tour ; parvis : le trottoir au pied du chœur, entre elle et
+  // l'église (son banc, son réverbère) ; ouest, est : l'axe des murets des jardins de devant ; bouche :
+  // les arrondis sur la départementale (la ligne de rive y est ouverte) ; dz : où elle rejoint la départementale (lieux.reseau)
+  const CHEVET = { x: 165, demi: 2.4, cani: 0.45, z0: -29.5, place: { x0: 163.5, z0: -39.4, x1: 169.4, z1: -29.5 }, parvis: { x0: 163.5, z0: -41.4, x1: 169.4, z1: -39.4 }, ouest: 160.4, est: 169.6, bouche: [160.05, 169.95], dz: 9.9 };
   // L'entrepôt de l'imprimeur-étiqueteur (mission 3, l'habillage), dans la zone d'activités, à l'est du bourg (relief.js :
   // ZA ; Teddy, 25/11/2026) : le hangar (dessiné en x de 151,5 à 171,5, z de 20,5 à 32,5 ; murs de h mètres ; grande porte
   // sectionnelle au pignon est, z de p0 à p1, ph de haut), sa cour en enrobé à l'est (deux rectangles) et l'accès depuis
@@ -548,7 +555,10 @@ void main() {
   // la départementale ; dans le bourg (x de 22 à 158) une vieille chaussée plus claire, sans bandes blanches, entre deux
   // caniveaux pavés ; au cœur du bourg (x de 70 à 120, carrefour de la rue de la place), elle est pavée
   surf.push(B(442, 0.06, 7, ROUTE, -199, 0, 10), B(136, 0.06, 7, VIEILLE, 90, 0, 10), B(262, 0.06, 7, ROUTE, 289, 0, 10));
-  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...(x1 > GARENNE.carrefour.x1 ? [[x0, GARENNE.carrefour.x0], [GARENNE.carrefour.x1, x1]] : [[x0, x1]]).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)), B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 13.15)); // (au nord, ouverte au carrefour de la route de la Garenne : tunnel.js)
+  // (la ligne de rive du nord, ouverte devant la rue du Chevet et au carrefour de la route de la Garenne : tunnel.js)
+  const OUVERTS = [CHEVET.bouche, [GARENNE.carrefour.x0, GARENNE.carrefour.x1]];
+  const ouvrir = (x0, x1) => OUVERTS.reduce((l, [a, b]) => l.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([p, q]) => q > p))), [[x0, x1]]);
+  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...ouvrir(x0, x1).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)), B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
   rect(-200, 6.5, 200, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88');
@@ -556,6 +566,18 @@ void main() {
   surf.push(B(130, 0.09, 4, TROTT, 90, 0, 4.5), B(130, 0.09, 4, TROTT, 90, 0, 15.5));
   surf.push(B(67, 0.14, 0.22, BORDURE, 58.5, 0, 6.39), B(57, 0.14, 0.22, BORDURE, 126.5, 0, 6.39), B(130, 0.14, 0.22, BORDURE, 90, 0, 13.61));
   rect(25, 2.5, 155, 6.5, TROTT); rect(25, 13.5, 155, 17.5, TROTT);
+  // la rue du Chevet (CHEVET ; ses maisons : rueChevet) : une vieille chaussée entre deux caniveaux pavés, arrondie sur la
+  // départementale, la ligne de cédez-le-passage à sa sortie ; la placette pavée au pied du chœur de l'église
+  {
+    const { x, demi, cani, z0, place: P, parvis: V, bouche: [b0, b1] } = CHEVET, xa = x - demi - cani, xb = x + demi + cani, zm = (6.5 + z0) / 2;
+    surf.push(B(2 * demi, 0.062, 6.5 - z0, VIEILLE, x, 0, zm));
+    for (const s of [-1, 1]) surf.push(B(cani, 0.064, 6.5 - z0, PAVES, x + s * (demi + cani / 2), 0, zm));
+    surf.push(dalle4([[b0, 6.5], [xa, 6.5], [xa, 4.3], [b0 + 0.7, 5.3]], 0.031, VIEILLE), dalle4([[xb, 6.5], [xb, 4.3], [b1 - 0.7, 5.3], [b1, 6.5]], 0.031, VIEILLE));
+    surf.push(B(P.x1 - P.x0, 0.064, P.z1 - P.z0, PAVES, (P.x0 + P.x1) / 2, 0, (P.z0 + P.z1) / 2));
+    surf.push(B(V.x1 - V.x0, 0.09, V.z1 - V.z0 - 0.22, TROTT, (V.x0 + V.x1) / 2, 0, (V.z0 + V.z1 - 0.22) / 2), B(V.x1 - V.x0, 0.14, 0.22, BORDURE, (V.x0 + V.x1) / 2, 0, V.z1 - 0.11));
+    for (let k = -2; k <= 2; k++) surf.push(B(0.5, 0.066, 0.2, LIGNE, x + k * 0.95, 0, 6.2));
+    rect(xa, z0, xb, 6.5, '#5d6068'); rect(P.x0, P.z0, P.x1, P.z1, '#a89c88'); rect(V.x0, V.z0, V.x1, V.z1, TROTT);
+  }
   // rue du bourg vers la place et la mairie : petits pavés (le parvis de l'église : eglise.js)
   surf.push(B(6, 0.062, 90, PAVES, 95, 0, -35));
   rect(92, -80, 98, 6.5, '#a89c88');
@@ -4869,11 +4891,296 @@ void main() {
     l.push(...velosQuartier(bati, col, plusTard, rangeVelos)); // (le quartier des Varennes : la gare, le supermarché, le square)
     return l;
   }
+  /* ------------------------------------------------------------ la rue du Chevet
+     Teddy, 18/12/2026 : « tu vas rajouter des maisons d'habitations derrière l'eglise de façon jolie et pertinente afin de
+     remplir un peu le village ; toujours les mêmes contraintes avec les poteaux et poubelles et boites aux lettres. »
+     L'impasse (CHEVET ; sa chaussée, ses caniveaux, sa placette : avec les routes, plus haut) monte de la départementale au
+     chœur de l'église, entre le mur de l'école et la zone d'activités. De chaque côté, trois maisons tournées vers elle,
+     chacune la sienne : à l'ouest une longère de moellons et sa treille, une maison de maître en tuffeau (mur bahut, grille,
+     portail entre deux piliers), une maison enduite derrière sa haie de lauriers ; à l'est une maison enduite à l'angle,
+     une longère de tuffeau derrière sa palissade, une haute maison de moellons au bout, face au chevet. Devant chacune, un
+     jardin clos et son portillon fermé (on n'entre pas chez les gens) ; derrière, un jardin entre de hauts murs de moellons
+     (fruitiers, un érable, un tilleul, un puits, un potager, du bois rangé). Au bord de la rue, à côté de chaque portillon,
+     la boîte aux lettres et la poubelle de la maison ; les trois poteaux de bois de la ligne électrique (raccordée à celle
+     de la départementale, une lanterne à chacun) et le branchement de chaque maison ; un réverbère sur la placette ; à
+     l'entrée, la plaque de la rue et le panneau de voie sans issue. Tout ce qu'on renverse (mobilier.js) est au rang 3 du
+     registre : après tous les autres, aucun numéro d'une partie enregistrée ne bouge. Son propre tirage au sort (celui du
+     monde ne bouge pas) ; ses collisions posées une fois les herbes semées, les herbes de ses maisons, de ses murs et de
+     ses allées réduites à rien. Rend ses lieux (le banc maisons-eglise) et sa ligne du réseau (lieux.reseau). */
+  function rueChevet() {
+    const rndMonde = rnd;
+    rnd = hasard(1812);
+    const { x: X, demi, cani, ouest: XO, est: XE, place: PL, parvis: PV } = CHEVET, xa = X - demi - cani, xb = X + demi + cani, PI2 = Math.PI / 2;
+    const FER = '#25262a', LAURIER = '#46663a', LAURIER2 = '#4f7040', BUIS = '#4d6a34', PALIS = '#8a7a62', BOIS_P = '#6b4a30';
+    // les collisions, posées une fois les herbes semées : [x0, z0, x1, z1, haut] (un meuble qu'on renverse : differee/lier)
+    const boites = [];
+    const sansHerbe = (x0, z0, x1, z1, m = 0.3) => SANS_HERBE.push([Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m]);
+    const boite = (x0, z0, x1, z1, haut = false, it = null) => { const q = [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut]; if (it) it.differee(q); boites.push(q); sansHerbe(q[0], q[1], q[2], q[3], 0.15); return q; };
+    const neuf = it => { it.rang = 3; return it; }; // (au bout du registre : mobilier.js, Mobilier)
+    const feuillage = (g, c) => teinter(g, c, T.feuillage);
+    const L = { maisons: [], poteaux: [], arbres: [], murs: [] };
+
+    // un mur droit (son emprise x0..x1, z0..z1), de hauteur h, son chaperon de pierre (les murs des jardins arrêtent qui
+    // marche ; la caméra, plus haute, passe au-dessus : seules les maisons la tiennent dehors)
+    const mur = (x0, z0, x1, z1, h, c, chap = APPUI) => {
+      const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      bati.push(B(w, h, d, c, cx, h / 2, cz));
+      if (chap) bati.push(B(w + (w > d ? 0.04 : 0.12), 0.1, d + (d > w ? 0.04 : 0.12), chap, cx, h + 0.05, cz));
+      contact.jupe(x0, z0, x1, z1, h > 1.5 ? 0.9 : 0.6, h > 1.5 ? 0.42 : 0.32);
+      plan.push({ t: 'b', x0, z0, x1, z1 });
+      sansHerbe(x0, z0, x1, z1);
+      boite(x0, z0, x1, z1);
+      L.murs.push([x0, z0, x1, z1, h]);
+    };
+    // un pilier de portail, carré (pierre de taille ou enduit), son chapeau ; une boule de pierre sur les plus hauts
+    const pilier = (x, z, h, c = TUF, boule = false) => {
+      bati.push(B(0.46, h, 0.46, c, x, h / 2, z), B(0.58, 0.09, 0.58, APPUI, x, h + 0.045, z));
+      if (boule) bati.push(B(0.24, 0.07, 0.24, APPUI, x, h + 0.125, z), S(0.15, APPUI, x, h + 0.3, z, 1, 1, 1, 1));
+      else bati.push(C(0, 0.36, 0.18, 4, APPUI, x, h + 0.18, z, 'y', Math.PI / 4));
+    };
+    // un vantail de portillon (le long de z, en x) : planches (bois) ou barreaux (fer), de z0 à z1, jusqu'à h
+    const vantail = (x, z0, z1, h, genre, c) => {
+      const l = z1 - z0, zc = (z0 + z1) / 2;
+      if (genre === 'bois') {
+        bati.push(B(0.05, h - 0.1, l, c, x, 0.05 + (h - 0.1) / 2, zc));
+        for (const y of [0.3, h - 0.3]) bati.push(B(0.08, 0.1, l - 0.06, assombrir(c, 0.82), x, y, zc));
+        for (let z = z0 + 0.14; z < z1 - 0.08; z += 0.14) bati.push(B(0.06, h - 0.12, 0.012, assombrir(c, 0.88), x, 0.05 + (h - 0.12) / 2, z));
+      } else {
+        for (const y of [0.12, h - 0.06]) bati.push(B(0.04, 0.05, l, c, x, y, zc));
+        for (let z = z0 + 0.06; z < z1; z += 0.12) {
+          const g = B(0.022, h - 0.12, 0.022, c, x, 0.1 + (h - 0.12) / 2, z), p = C(0, 0.026, 0.09, 4, c, x, h + 0.02, z, 'y', Math.PI / 4);
+          g.userData.detail = p.userData.detail = 0.025; bati.push(g, p);
+        }
+      }
+    };
+    // la clôture de devant d'un terrain, le long de la rue (x : son axe ; de z0 à z1), son portillon ou son portail
+    // (g : { z, l, genre }) ; une seule boîte sur toute sa longueur (le portillon est fermé)
+    const devant = (x, z0, z1, style, g) => {
+      const a = g.z - g.l / 2 - 0.23, b = g.z + g.l / 2 + 0.23, morceaux = [[z0, a], [b, z1]].filter(([u, v]) => v - u > 0.05), e = style.ep || 0.4;
+      for (const [u, v] of morceaux) {
+        const zc = (u + v) / 2, l = v - u;
+        if (style.genre === 'haie') { // (taillée au carré, le dessus moutonne un peu)
+          // (son coeur de branches, caché sous les feuilles, juste à la taille de sa boîte : le feuillage, une poubelle qui
+          // tombe le traverse (mobilier.js : ou) ; ses branches l'arrêtent, appuyée contre la haie)
+          bati.push(feuillage(B(e + 0.06, style.h - 0.12, l, LAURIER, x, (style.h - 0.12) / 2, zc), LAURIER), B(e, style.h - 0.4, l - 0.06, '#3d3a2a', x, (style.h - 0.4) / 2, zc));
+          const n = Math.max(2, Math.round(l / 0.62));
+          const rz = (l / n) * 0.72;
+          for (let k = 0; k < n; k++) { const c = k % 3 ? LAURIER2 : LAURIER, z = Math.min(Math.max(u + (k + 0.5) * l / n, u + rz), v - rz); bati.push(feuillage(S(e * 0.6, c, x + (k % 2 ? 0.04 : -0.04), style.h - 0.14, z, 1, 0.42, rz / (e * 0.6), 1), c)); }
+        }
+        else {
+          bati.push(B(e, style.h, l, style.c, x, style.h / 2, zc), B(e + 0.12, 0.08, l + 0.02, APPUI, x, style.h + 0.04, zc));
+          if (style.grille) { // (la grille sur le mur bahut : deux lisses, des barreaux à pointe de lance)
+            const y0 = style.h + 0.08, y1 = style.grille;
+            for (const y of [y0 + 0.1, y1 - 0.08]) bati.push(B(0.03, 0.04, l, FER, x, y, zc));
+            for (let z = u + 0.08; z < v - 0.04; z += 0.13) { const q = B(0.022, y1 - y0, 0.022, FER, x, (y0 + y1) / 2, z), p = C(0, 0.026, 0.09, 4, FER, x, y1 + 0.04, z, 'y', Math.PI / 4); q.userData.detail = p.userData.detail = 0.025; bati.push(q, p); }
+            // (des piliers de tuffeau de place en place, aux deux bouts)
+            const n = Math.max(1, Math.round(l / 3.2));
+            for (let k = 0; k <= n; k++) { const z = u + k * l / n; if ((k === 0 && u !== z0) || (k === n && v !== z1)) continue; pilier(x, Math.min(Math.max(z, z0 + 0.23), z1 - 0.23), y1 + 0.2, TUF); }
+          }
+          if (style.palis) { // (la palissade de lattes sur le muret)
+            const y0 = style.h + 0.08, y1 = style.palis;
+            bati.push(B(0.04, 0.07, l, assombrir(PALIS, 0.85), x + 0.03, y1 - 0.18, zc));
+            for (let z = u + 0.07; z < v - 0.04; z += 0.13) bati.push(B(0.025, y1 - y0, 0.09, PALIS, x - 0.02, (y0 + y1) / 2, z));
+          }
+        }
+      }
+      // le portillon (ou le portail) : ses deux piliers (ou deux poteaux dans la haie), son vantail fermé
+      const hp = style.pilier || 1.3;
+      if (style.genre === 'haie') { for (const z of [a + 0.17, b - 0.17]) bati.push(B(0.12, 1.25, 0.12, '#efe7d6', x, 0.625, z)); vantail(x, a + 0.24, b - 0.24, 1.1, 'bois', '#efe7d6'); }
+      else {
+        for (const z of [a, b]) pilier(x, z, hp, style.cp || TUF, hp > 1.8);
+        if (g.l > 2) { const m = g.z; vantail(x, a + 0.24, m - 0.02, 1.6, g.genre, g.c); vantail(x, m + 0.02, b - 0.24, 1.6, g.genre, g.c); }
+        else vantail(x, a + 0.24, b - 0.24, g.genre === 'fer' ? 1.15 : 1.05, g.genre, g.c);
+      }
+      contact.jupe(x - e / 2, z0, x + e / 2, z1, 0.6, 0.32);
+      plan.push({ t: 'b', x0: x - e / 2, z0, x1: x + e / 2, z1 });
+      sansHerbe(x - e / 2, z0, x + e / 2, z1);
+      boite(x - Math.max(e, 0.46) / 2, z0, x + Math.max(e, 0.46) / 2, z1);
+      L.murs.push([x - e / 2, z0, x + e / 2, z1, style.h]);
+    };
+    // une allée (pierre ou gravier) de x0 à x1, large de l, en z ; un sol où l'on pose le pied (dallesDe)
+    const allee = (x0, x1, z, l, c) => { const g = B(Math.abs(x1 - x0), 0.04, l, c, (x0 + x1) / 2, 0.02, z); dallesDe([g]); bati.push(g); sansHerbe(x0, z - l / 2, x1, z + l / 2, 0.1); };
+    // un arbre du jardin (nu en décembre : arbres.js), son tronc qui arrête ; sur la mini-carte
+    const arbre = (espece, x, z, h, r) => {
+      planter(espece, x, 0, z, h, { R: r });
+      boite(x - 0.3, z - 0.3, x + 0.3, z + 0.3);
+      plan.push({ t: 'a', x, z, r: r * 0.8 }); L.arbres.push([x, z, r]);
+    };
+    // du bois de chauffage rangé contre un mur, sous une planche d'ardoise : le long de z (surZ) ou de x ; f, le côté où
+    // l'on voit les bouts des bûches (+1 ou -1, à l'opposé du mur)
+    const bucher = (x, z, l, surZ, f) => {
+      const w = surZ ? 0.6 : l, d = surZ ? l : 0.6;
+      bati.push(B(w, 1.0, d, '#7a5a3c', x, 0.5, z), B(w + 0.2, 0.05, d + 0.2, ARD2, x, 1.08, z));
+      for (let k = 0; k < Math.floor(l / 0.32); k++) for (const y of [0.2, 0.5, 0.8]) { const u = -l / 2 + 0.18 + k * 0.32 + (y === 0.5 ? 0.12 : 0); if (u < l / 2 - 0.12) bati.push(C(0.075, 0.075, 0.03, 6, '#b08a5e', surZ ? x + f * 0.3 : x + u, y, surZ ? z + u : z + f * 0.3, surZ ? 'x' : 'z')); }
+      boite(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
+    };
+
+    // les six maisons : centre (x, z), w le long de la rue, d, h, rot (π/2 à l'ouest, façade vers l'est ; -π/2 à l'est),
+    // nf travées, porte (sa travée), le terrain (de z0 à z1, le long de la rue), la clôture de devant, la boîte aux lettres
+    const MAISONS = [
+      { id: 'longere-ouest', x: 152.9, z: -4.4, w: 12, d: 7, h: 4.9, rot: PI2, nf: 4, porte: 1, volets: '#7a8f6a', porteC: '#5b3a2a', t: [-11, 1.8],
+        clos: { genre: 'muret', h: 0.95, c: MOELLONS[0] }, portillon: { l: 1.1, genre: 'bois', c: '#7a8f6a' } },
+      { id: 'maitre', x: 152.0, z: -16.4, w: 9.4, d: 8, h: 7.0, rot: PI2, nf: 3, porte: 1, volets: '#9aa3ad', porteC: '#2f4a6b', mur: TUF, t: [-22.4, -11],
+        clos: { genre: 'muret', h: 0.6, c: TUF, grille: 1.55, pilier: 2.05 }, portillon: { l: 2.8, genre: 'fer', c: FER } },
+      { id: 'enduite-ouest', x: 152.8, z: -28.2, w: 8.4, d: 7.2, h: 6.2, rot: PI2, nf: 2, porte: 0, volets: '#6b7f99', porteC: '#7a2a24', t: [-32.8, -22.4],
+        clos: { genre: 'haie', h: 1.3, ep: 0.7 }, portillon: { l: 1.0, genre: 'bois', c: '#efe7d6' } },
+      { id: 'angle', x: 177.4, z: -2.6, w: 8.4, d: 7.6, h: 6.4, rot: -PI2, nf: 2, porte: 0, volets: '#5f8a87', porteC: '#4a3324', t: [-9.5, 1.8],
+        clos: { genre: 'muret', h: 1.05, c: ENDUITS[3], cp: ENDUITS[3] }, portillon: { l: 1.1, genre: 'fer', c: '#2f5d50' } },
+      { id: 'longere-est', x: 176.3, z: -16.8, w: 13, d: 7, h: 4.7, rot: -PI2, nf: 4, porte: 2, volets: '#8e6f5a', porteC: '#5b3a2a', t: [-24.5, -9.5],
+        clos: { genre: 'muret', h: 0.5, c: TUF, palis: 1.25 }, portillon: { l: 1.1, genre: 'bois', c: PALIS } },
+      { id: 'haute', x: 177.9, z: -30.6, w: 8.2, d: 7.8, h: 7.4, rot: -PI2, nf: 2, porte: 1, volets: '#5d7d8f', porteC: '#2f5d50', t: [-38.2, -24.5],
+        clos: { genre: 'muret', h: 1.0, c: MOELLONS[2] }, portillon: { l: 1.1, genre: 'fer', c: FER } },
+    ];
+    const COUL_BOITES = ['#2f5d50', '#8e2a3b', '#2f4a6b', '#3b3f46', '#6b4a30', '#c9c2b0'];
+    for (const m of MAISONS) {
+      const ouest = m.rot > 0, s = ouest ? 1 : -1, xf = m.x + s * m.d / 2, colX = i => -m.w / 2 + (i + 0.5) * m.w / m.nf;
+      const zd = m.z - s * colX(m.porte), xm = ouest ? XO : XE; // (la porte : la travée « porte », le long de la façade)
+      maison({ x: m.x, z: m.z, w: m.w, d: m.d, h: m.h, rot: m.rot, nf: m.nf, porte: m.porte, volets: m.volets, porteC: m.porteC, ...(m.mur ? { mur: m.mur } : {}), tard: true });
+      const x0 = m.x - m.d / 2, x1 = m.x + m.d / 2, z0 = m.z - m.w / 2, z1 = m.z + m.w / 2;
+      sansHerbe(x0, z0, x1, z1, 0.4);
+      // la clôture de devant, son portillon en face de la porte ; l'allée jusqu'au seuil ; sur l'accotement, un pas de pierre
+      devant(xm, m.t[0], m.t[1], m.clos, { z: zd, ...m.portillon });
+      const ep = (m.clos.ep || 0.4) / 2, lA = m.portillon.l > 2 ? 2.4 : 1.1;
+      allee(xm - s * ep, xf + s * 0.42, zd, lA, m.portillon.l > 2 ? '#cfc1a0' : ouest ? '#cbbf9f' : '#c9bb9b');
+      allee(xm + s * ep, ouest ? xa : xb, zd, m.portillon.l > 2 ? 2.8 : 1.1, m.portillon.l > 2 ? '#cfc1a0' : '#bdb19b');
+      // la boîte aux lettres sur son poteau de bois, sa porte vers la rue ; la poubelle à côté (renversables : mobilier.js)
+      const xB = ouest ? 161.25 : 168.75, xP = ouest ? 161.35 : 168.65, dB = m.portillon.l > 2 ? 2.1 : 1.3;
+      const cb = COUL_BOITES[Math.floor(rnd() * COUL_BOITES.length)];
+      const ib = boiteAuxLettres(xB, zd + dB, m.rot, cb), ip = poubelleRue(xP, zd + dB + 1.1, m.rot, rnd() < 0.5);
+      L.maisons.push({ id: m.id, x: m.x, z: m.z, w: m.w, d: m.d, h: m.h, rot: m.rot, x0, z0, x1, z1, facade: xf, porte: { x: xf + s * 0.6, z: zd }, terrain: m.t, boite: ib, poubelle: ip });
+      m.zd = zd; m.xf = xf;
+    }
+    // la boîte aux lettres (comme celles de la route du château) : v, de la maison vers la rue
+    function boiteAuxLettres(bx, bz, rot, cb) {
+      const vx = Math.sin(rot), vz = Math.cos(rot), it = neuf(renversable('boite', bx, bz));
+      bati.push(...it.geos(B(0.08, 1.05, 0.08, '#4a3324', bx, 0.52, bz), B(0.42, 0.3, 0.27, cb, bx - vx * 0.015, 1.15, bz - vz * 0.015, rot)),
+        ...it.abattant(bx + vx * 0.15, 1.0, bz + vz * 0.15, vz, -vx, 1.75, B(0.42, 0.3, 0.03, cb, bx + vx * 0.135, 1.15, bz + vz * 0.135, rot), B(0.3, 0.025, 0.015, '#d9cdb2', bx + vx * 0.155, 1.2, bz + vz * 0.155, rot)));
+      boite(bx - 0.2, bz - 0.2, bx + 0.2, bz + 0.2, false, it);
+      return it;
+    }
+    // la poubelle à roulettes (comme celles du bourg), tournée vers la rue : ses roues et la charnière du couvercle côté
+    // maison ; jaune : le bac de tri, au couvercle jaune
+    function poubelleRue(x, z, rot, jaune) {
+      const vx = Math.sin(rot), vz = Math.cos(rot), P = (lx, lz) => [x + lx * vz + lz * vx, z + lz * vz - lx * vx], it = neuf(renversable('poubelle', x, z));
+      const cuve = '#3d5a4a', cou = jaune ? '#d6a92a' : '#2f4a3c', [hx, hz] = P(0, -0.36), [ax, az] = P(-0.28, -0.27), [bx, bz] = P(0.28, -0.27), [cx, cz] = P(0, -0.37);
+      bati.push(...it.geos(B(0.58, 0.95, 0.68, cuve, x, 0.48, z, rot), B(0.48, 0.04, 0.04, cou, hx, 0.9, hz, rot), C(0.09, 0.09, 0.05, 8, '#1d1d1d', ax, 0.09, az, 'x', rot), C(0.09, 0.09, 0.05, 8, '#1d1d1d', bx, 0.09, bz, 'x', rot)),
+        ...it.abattant(cx, 0.95, cz, -vz, vx, 1.9, B(0.62, 0.06, 0.74, cou, x, 0.98, z, rot)));
+      const ex = Math.abs(vx) > 0.5 ? 0.7 : 0.6, ez = Math.abs(vx) > 0.5 ? 0.6 : 0.7;
+      boite(x - ex / 2, z - ez / 2, x + ex / 2, z + ez / 2, false, it);
+      const a0 = contact.a.length; contact.tache(x, z, ex, ez * 0.93, 0.3, 0.1); it.tache(a0, contact.a.length);
+      return it;
+    }
+
+    // les murs des jardins : entre deux terrains (bas devant les maisons, hauts derrière), au bout, au fond (à l'ouest, le
+    // long du mur de l'école, qu'il prolonge jusqu'à la départementale ; à l'est, au bord de la zone d'activités)
+    const MOEL = MOELLONS[Math.floor(hache(X, 3) * 3)], HM = 1.9, HB = 1.0;
+    const [w1, w2, w3, e1, e2, e3] = MAISONS;
+    mur(142.5, 1.4, w1.x - w1.d / 2, 1.8, HM, MOEL); mur(w1.xf, 1.4, XO - 0.2, 1.8, HB, MOEL);
+    mur(143.3, -8.65, 143.7, 1.4, 2.0, MOEL);
+    for (const [z, xs] of [[-11, (w1.xf + w2.xf) / 2], [-22.4, (w2.xf + w3.xf) / 2], [-32.6, w3.xf]]) { mur(143.7, z - 0.2, xs, z + 0.2, HM, MOEL); mur(xs, z - 0.2, XO - 0.2, z + 0.2, HB, MOEL); }
+    mur(XE + 0.2, 1.4, e1.xf, 1.8, HB, MOEL); mur(e1.x + e1.d / 2, 1.4, 185.4, 1.8, HM, MOEL);
+    mur(185.0, -38.4, 185.4, 1.4, HM, MOEL);
+    for (const [z, xs] of [[-9.5, (e1.xf + e2.xf) / 2], [-24.5, (e2.xf + e3.xf) / 2], [-38.2, e3.xf]]) { mur(XE + 0.2, z - 0.2, xs, z + 0.2, HB, MOEL); mur(xs, z - 0.2, 185.0, z + 0.2, HM, MOEL); }
+
+    // les jardins : le puits de la longère, les buis taillés de la maison de maître, le potager de la maison enduite, le
+    // banc de pierre de la maison d'angle, le tilleul de la maison du bout ; derrière, les fruitiers, l'érable, le bois
+    {
+      const x = 158.4, z = -8.0; // le puits (le jardin de devant de la longère)
+      bati.push(C(0.85, 0.85, 0.85, 12, TUF, x, 0.425, z), C(0.92, 0.92, 0.08, 12, APPUI, x, 0.86, z), C(0.68, 0.68, 0.04, 12, '#2f3c4f', x, 0.89, z));
+      for (const dz of [-0.72, 0.72]) bati.push(B(0.1, 1.55, 0.1, BOIS_P, x, 0.9 + 0.775, z + dz));
+      bati.push(B(0.1, 0.1, 1.7, BOIS_P, x, 2.5, z), C(0.07, 0.07, 1.2, 6, '#8a7a62', x, 2.2, z, 'z'), ...toit(1.4, 2.0, 0.45, ARD, x, 2.55, z, true, { mur: BOIS_P }));
+      boite(x - 0.9, z - 0.9, x + 0.9, z + 0.9);
+    }
+    for (const dz of [-1.9, 1.9]) { const x = w2.xf + 0.75, z = w2.zd + dz; bati.push(feuillage(S(0.42, BUIS, x, 0.42, z, 1, 0.95, 1, 1), BUIS), B(0.5, 0.06, 0.5, '#8d7c66', x, 0.03, z)); boite(x - 0.4, z - 0.4, x + 0.4, z + 0.4); }
+    for (const x of [145.6, 147.6]) { // le potager : deux carrés de planches, des choux et des poireaux
+      const z = -25.2;
+      bati.push(B(1.2, 0.3, 2.8, BOIS_P, x, 0.15, z), B(1.08, 0.03, 2.68, '#4e3b2a', x, 0.3, z));
+      for (let k = 0; k < 7; k++) bati.push(x < 146 ? S(0.17, '#5d7a3a', x + (k % 2 ? 0.25 : -0.25), 0.42, z - 1.15 + k * 0.38, 1, 0.8, 1) : B(0.05, 0.36, 0.05, '#7f9a3e', x + (k % 2 ? 0.25 : -0.25), 0.5, z - 1.15 + k * 0.38));
+      boite(x - 0.6, z - 1.4, x + 0.6, z + 1.4);
+    }
+    { const x = 171.5, z = 0.95; bati.push(B(1.7, 0.42, 0.44, PIERRE, x, 0.21, z), B(1.8, 0.06, 0.5, APPUI, x, 0.45, z)); boite(x - 0.9, z - 0.25, x + 0.9, z + 0.25); }
+    bucher(146.0, 0.85, 2.6, false, -1); bucher(184.45, -17.0, 3.0, true, -1); bucher(144.4, -19.0, 2.4, true, 1);
+    arbre('fruitier', 146.5, -5.0, 6.2, 2.4); arbre('fruitier', 145.8, -16.0, 5.8, 2.0); arbre('fruitier', 146.2, -30.2, 5.6, 1.9);
+    arbre('erable', 184.0, -5.6, 8.0, 2.4); arbre('fruitier', 182.6, -13.2, 5.8, 2.0); arbre('fruitier', 182.4, -20.6, 6.2, 2.2);
+    arbre('tilleul', 171.7, -36.3, 8.5, 2.3); arbre('fruitier', 183.4, -31.5, 5.0, 1.5);
+
+    // la ligne électrique : trois poteaux de bois sur l'accotement est, raccordés au poteau de la départementale qui leur
+    // fait face ; à chacun sa lanterne au-dessus de la rue ; le branchement de chaque maison (un câble, du poteau le plus
+    // proche à sa façade, sous la corniche). Un poteau renversé emporte ses travées et ses branchements (it.fils).
+    const F = [], fil = (a, b, fl, n) => { const i0 = F.length / 3; for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, y = t => a[1] + (b[1] - a[1]) * t - fl * 4 * t * (1 - t); F.push(a[0] + (b[0] - a[0]) * t0, y(t0), a[2] + (b[2] - a[2]) * t0, a[0] + (b[0] - a[0]) * t1, y(t1), a[2] + (b[2] - a[2]) * t1); } return { i0, n: 2 * n }; };
+    const travee = (A, Bp, ax, az, bx, bz, fl) => { const i0 = F.length / 3; for (const dx of [-0.6, 0, 0.6]) fil([ax + dx, 8.2, az], [bx + dx, 8.2, bz], fl, 10); const t = { i0, n: 60, bas: 0 }; if (A) A.fils.push(t); if (Bp) Bp.fils.push(t); return t; };
+    const XP = 168.95, ZP = [3.2, -10.0, -23.6];
+    const poteaux = ZP.map(z => {
+      const x = XP, it = neuf(renversable('poteau', x, z));
+      bati.push(...it.geos(C(0.1, 0.14, 8.6, 6, '#6e5a44', x, 4.3, z), B(1.5, 0.1, 0.1, '#5e4a36', x, 8.0, z)));
+      for (const dx of [-0.6, 0, 0.6]) bati.push(...it.geos(C(0.035, 0.05, 0.16, 6, '#e8e4dc', x + dx, 8.13, z)));
+      bati.push(...it.geos(B(1.3, 0.06, 0.06, '#3b3f46', x - 0.65, 6.36, z), B(0.06, 0.4, 0.06, '#3b3f46', x - 0.12, 6.18, z), B(0.42, 0.08, 0.42, '#2d2d33', x - 1.25, 6.34, z), B(0.32, 0.2, 0.32, '#ffe1a0', x - 1.25, 6.2, z)));
+      boite(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false, it);
+      return it;
+    });
+    const dep = MOBILIER.liste.find(it => it.genre === 'poteau' && it.z === 18 && Math.abs(it.x - 174) < 2.5); // (celui de la départementale, en face)
+    if (dep) travee(dep, poteaux[0], dep.x, 18, XP, ZP[0], 0.7);
+    for (let i = 1; i < poteaux.length; i++) travee(poteaux[i - 1], poteaux[i], XP, ZP[i - 1], XP, ZP[i], 0.55);
+    for (const m of MAISONS) {
+      const ouest = m.rot > 0, s = ouest ? 1 : -1, k = ZP.reduce((b, z, i) => (Math.abs(z - m.z) < Math.abs(ZP[b] - m.z) ? i : b), 0);
+      const yA = m.h - 0.55, za = m.zd + (m.zd > m.z ? -1 : 1) * Math.min(m.w / 2 - 0.6, 1.6), xA = m.xf + s * 0.18; // (sous la corniche, entre la porte et le pignon)
+      bati.push(B(0.3, 0.05, 0.05, '#3b3f46', m.xf + s * 0.09, yA, za), C(0.03, 0.04, 0.1, 6, '#e8e4dc', xA, yA + 0.06, za));
+      const t = fil([XP - 0.12, 7.5, ZP[k]], [xA, yA + 0.08, za], 0.35, 8);
+      poteaux[k].fils.push({ m: null, i0: t.i0, n: t.n, bas: 0 });
+    }
+    if (F.length) {
+      const gf = new THREE.BufferGeometry();
+      gf.setAttribute('position', new THREE.Float32BufferAttribute(F, 3));
+      const lf = lignesFil(gf, '#2b2622', 0.012); lf.name = 'fils de la rue du Chevet';
+      scene.add(lf);
+      for (const it of [...poteaux, dep]) if (it) for (const t of it.fils) if (t.m === null || t.m === undefined) t.m = lf;
+    }
+    L.poteaux = poteaux;
+
+    // sur le trottoir au pied du chœur (CHEVET.parvis), le réverbère, son bras vers la placette ; le banc de pierre
+    {
+      const x = 164.1, z = -40.75, it = neuf(renversable('reverbere', x, z));
+      bati.push(...it.geos(C(0.07, 0.1, 4.6, 6, '#2d2d33', x, 2.3, z), B(1.1, 0.08, 0.12, '#2d2d33', x + 0.5, 4.6, z), B(0.34, 0.22, 0.34, '#ffe1a0', x + 1.0, 4.45, z)));
+      boite(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false, it);
+      L.reverbere = it;
+      const xb2 = 167.0, zb = -40.9;
+      bati.push(B(1.7, 0.42, 0.44, PIERRE, xb2, 0.21, zb), B(1.8, 0.06, 0.5, APPUI, xb2, 0.45, zb));
+      boite(xb2 - 0.9, zb - 0.25, xb2 + 0.9, zb + 0.25);
+    }
+    // à l'entrée, le nom de la rue (la plaque bleue des rues) et, dessous, le panneau de voie sans issue, tournés vers la
+    // départementale (un seul poteau, renversable : panneau)
+    {
+      const BLEU = '#1f4e8c', x = 161.2, z = 3.5;
+      const plaque = (c, W, H) => {
+        c.fillStyle = BLEU; c.fillRect(0, 0, W, H); c.strokeStyle = '#f4f1ea'; c.lineWidth = 5; c.strokeRect(7, 7, W - 14, H - 14);
+        c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = 'bold 19px Arial, sans-serif'; c.fillText('IMPASSE', W / 2, H * 0.33); c.font = 'bold 30px Arial, sans-serif'; c.fillText('DU CHEVET', W / 2, H * 0.66);
+      };
+      const impasse = (c, W, H) => {
+        c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = BLEU; c.fillRect(8, 8, W - 16, H - 16);
+        c.fillStyle = '#f4f1ea'; c.fillRect(W * 0.41, H * 0.36, W * 0.18, H * 0.52);
+        c.fillRect(W * 0.2, H * 0.16, W * 0.6, H * 0.22); c.fillStyle = '#c8202a'; c.fillRect(W * 0.23, H * 0.19, W * 0.54, H * 0.16);
+      };
+      const it = panneau(plaque, 0.9, 0.32, x, 2.55, z, 0);
+      panneau(impasse, 0.55, 0.55, x, 1.95, z, 0, false);
+      neuf(it); L.panneau = it;
+    }
+
+    plusTard.push(() => { for (const q of boites) lier(q, col.boite(q[0], q[1], q[2], q[3])).haut = q[4]; });
+    // la rue et sa placette : pas d'herbe
+    sansHerbe(xa, CHEVET.z0, xb, 6.5); sansHerbe(CHEVET.bouche[0], 4.3, CHEVET.bouche[1], 6.5); sansHerbe(PL.x0, PL.z0, PL.x1, PL.z1); sansHerbe(PV.x0, PV.z0, PV.x1, PV.z1);
+    L.rue = { x: X, x0: xa, x1: xb, z0: CHEVET.z0, z1: 6.5, place: { ...PL }, parvis: { ...PV }, bordO: XO + 0.35, bordE: XE - 0.35 }; // (bordO, bordE : le dehors des clôtures de devant)
+    rnd = rndMonde;
+    // (sa ligne du réseau : de la départementale jusque sur la placette, une impasse ; elle s'arrête à z -32, à plus de 3 m
+    // du contrefort de l'église (x 162 à 163,3, z -36,5) : banc eglise, « le réseau passe loin de l'église »)
+    return { lieux: L, reseau: [[[X, CHEVET.dz], [X, -32]]] };
+  }
   yield 'hameau'; // (le chargement)
   definirInterieur(interieurs); // le chai et l'entrepôt : le soleil coupé, les lampes
   const moulin = hameau();
   const grangeSport = grangeDuMoulin(); // (derrière le moulin, la Vrille sous sa bâche)
   relaisCroisee(); // (le relais routier de la départementale : un restaurateur à découvrir)
+  const chevet = rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5111,7 +5418,7 @@ void main() {
       // derrière le portail, vers l'ouest : la place du van, le long du buffet des portes ouvertes (mission 4)
       [[-90, -38], [-104, -38]],
       [[-90, 10], [-80, 10], [-55, 10], [95, 10], [110.5, 9.4]],           // la départementale (l'épicerie, La Treille)
-      [[110.5, 9.4], [176, 10], [205, 10], [212, 10], [176 + DX_EN, 10]], // vers l'est : le laboratoire, la zone d'activités
+      [[110.5, 9.4], [CHEVET.x, CHEVET.dz], [176, 10], [205, 10], [212, 10], [176 + DX_EN, 10]], // vers l'est : la rue du Chevet, le laboratoire, la zone d'activités
       // la rue de la zone d'activités, jusqu'à la route qui fait le tour de Solumatic : on y entre en biais, d'un côté ou de
       // l'autre
       [[205, 10], [208.5, 4.5], [208.5, -42], [SITE.rue, SITE.s]], [[212, 10], [208.5, 4.5]],
@@ -5446,6 +5753,7 @@ void main() {
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
   lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
+  lieux.chevet = chevet.lieux; lieux.reseau.push(...chevet.reseau); // la rue du Chevet, ses maisons (rueChevet ; banc maisons-eglise)
   lieux.cooperative = cooperative.lieux; lieux.reseau.push(...cooperative.reseau); // la coopérative (cooperative.js : sa route, une impasse depuis la route du château)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)

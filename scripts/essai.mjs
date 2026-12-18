@@ -230,6 +230,10 @@
 //             étouffé dehors, la mélodie de l'air de Rossat note pour note, ses hauteurs, les heurts de l'harmonie) et en temps
 //             réel (la nef, la porte, le tracteur) ; captures de près (un vitrail à 4 m et à 2 m, de biais, la rose, le pied
 //             des bancs et des piliers, l'autel, un fidèle qui contourne le joueur)
+//   maisons-eglise  la rue du Chevet, derrière l'église (18/12/2026) : six maisons différentes, fermées, la caméra dehors ;
+//             à chacune sa boîte aux lettres et sa poubelle au bord de la rue (renversables, rang 3) ; les poteaux, leurs fils,
+//             les branchements ; les numéros d'avant et le tirage du monde inchangés ; rien sur une route ni sur un trajet ;
+//             les murs ; le van y monte, renverse une poubelle, la sauvegarde la garde ; captures de jour et de nuit
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -7400,12 +7404,15 @@ if (scenario === 'boites') {
   // 1. le registre
   await etape('registre', () => {
     const log = [], M = CL.mobilier, L = M.liste, l = CL.monde.lieux, n = {};
-    const N = L.filter(it => ['boite', 'poubelle', 'corbeille'].includes(it.genre));
+    // (celles de la rue du Chevet, rang 3, ont leur banc : maisons-eglise)
+    const N = L.filter(it => ['boite', 'poubelle', 'corbeille'].includes(it.genre) && it.rang !== 3);
     for (const it of N) n[it.genre] = (n[it.genre] || 0) + 1;
     const sans = N.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => CL.col.boites.includes(b)));
     const portes = N.filter(it => it.ab && it.ab.plage.morceaux.length);
-    // (après elles, seulement les balises et panneaux de la coopérative, rang 2 : 12/12/2026)
-    const k0 = L.findIndex(it => N.includes(it)), ordre = L.slice(k0, k0 + N.length).every(it => N.includes(it)) && L.slice(k0 + N.length).every(it => it.rang === 2) && L.every((it, k) => it.k === k);
+    // (après elles, seulement les balises et panneaux de la coopérative, rang 2 : 12/12/2026 ; puis la rue du Chevet, rang 3 :
+    // 18/12/2026)
+    const apres = L.slice(L.findIndex(it => N.includes(it)) + N.length), r3 = apres.findIndex(it => it.rang === 3);
+    const k0 = L.findIndex(it => N.includes(it)), ordre = L.slice(k0, k0 + N.length).every(it => N.includes(it)) && apres.every((it, i) => it.rang === (r3 >= 0 && i >= r3 ? 3 : 2)) && L.every((it, k) => it.k === k);
     log.push([`le registre : ${n.boite} boîtes aux lettres, ${n.poubelle} poubelles, ${n.corbeille} corbeilles (${N.length}) ; toutes avec leur décor et leur boîte posée ; ${portes.length} avec leur porte ou leur couvercle à part ; rangées après les ${k0} poteaux et panneaux (leurs numéros de sauvegarde n'ont pas bougé), avant les ${L.length - k0 - N.length} de la coopérative`,
       n.boite === 10 && n.poubelle === 8 && n.corbeille === 7 && !sans.length && portes.length === 18 && ordre && k0 >= 150]);
     // rien près de là où l'on s'arrête pour livrer (la tournée, les douze prospects, le château) ni d'une porte de client
@@ -7486,7 +7493,8 @@ if (scenario === 'boites') {
     const log = [], M = CL.mobilier, D = M.debris, R = CL.relief.ROUTE;
     CL.agir(); CL.finirGeste(); CL.step(5);
     const auT = CL.remonter('tracteur');
-    const it = M.liste.filter(x => x.genre === 'boite').sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[0];
+    // (une de la route du château : pas celles de la rue du Chevet, rang 3, au bourg, plus bas qu'elles)
+    const it = M.liste.filter(x => x.genre === 'boite' && x.rang !== 3).sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[0];
     let i0 = 0, d0 = 1e9; for (let i = 2; i < R.n - 2; i++) { const d = Math.hypot(R.x[i] - it.x, R.z[i] - it.z); if (d < d0) { d0 = d; i0 = i; } }
     const tx = R.x[i0 + 2] - R.x[i0 - 2], tz = R.z[i0 + 2] - R.z[i0 - 2], l = Math.hypot(tx, tz), ux = tx / l, uz = tz / l, nx = it.x - R.x[i0], nz = it.z - R.z[i0], lat = nx * -uz + nz * ux;
     // (sur la chaussée, décalé vers la boîte : le bord du tracteur la touche)
@@ -7638,7 +7646,7 @@ if (scenario === 'boites') {
   // 9. la boîte aux lettres : renversée là où on la regarde ; l'équipe ramasse les lettres, la relève à deux sur son pied
   await etape('equipe-boite', () => {
     const log = [], M = CL.mobilier, J = CL.jeu, D = M.debris;
-    const it = M.liste.filter(x => x.genre === 'boite').sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[1];
+    const it = M.liste.filter(x => x.genre === 'boite' && x.rang !== 3).sort((a, b) => CL.relief.sol(a.x, a.z) - CL.relief.sol(b.x, b.z))[1]; // (pas la rue du Chevet)
     J.joueur.placer(it.x + 3, it.z + 3, 0); CL.step(3);
     const R = CL.relief.ROUTE; let i0 = 0, d0 = 1e9; for (let i = 0; i < R.n; i++) { const d = Math.hypot(R.x[i] - it.x, R.z[i] - it.z); if (d < d0) { d0 = d; i0 = i; } }
     const nx = it.x - R.x[i0], nz = it.z - R.z[i0], l = Math.hypot(nx, nz) || 1;
@@ -14078,7 +14086,8 @@ if (scenario === 'cuma') {
     const RC = CL.relief.ROUTE_C, P = CL.relief.COOP;
     const surRoute = it => { for (let i = 0; i < RC.n; i += 2) if (Math.hypot(RC.x[i] - it.x, RC.z[i] - it.z) < 9) return true; return false; };
     const route = C.filter(it => it.genre === 'balise' && surRoute(it)).length, plateau = C.filter(it => it.genre === 'panneau' && it.x > P.x0 && it.x < P.x1 && it.z > P.z0 && it.z < P.z1).length;
-    const apres = C.every(it => it.k >= L.length - C.length), complet = C.every(it => it.plage.morceaux.length && it.boites.length);
+    // (après eux, seulement ceux de la rue du Chevet, rang 3 : 18/12/2026, banc maisons-eglise)
+    const n3 = L.filter(it => it.rang === 3).length, apres = C.every(it => it.k >= L.length - n3 - C.length && it.k < L.length - n3), complet = C.every(it => it.plage.morceaux.length && it.boites.length);
     log.push([`le registre : ${L.length} en tout, dont ${C.length} à la coopérative (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')} ; ${route} balises le long de sa route, ${plateau} panneaux sur le plateau), rangés après tous les autres (numéros ${C.length ? C[0].k : '?'} à ${C.length ? C[C.length - 1].k : '?'}), chacun ses triangles et sa boîte`,
       C.length >= 20 && route >= 15 && plateau >= 2 && (n.panneau || 0) >= 4 && apres && complet]);
     return log;
@@ -15144,6 +15153,207 @@ if (scenario === 'saut') {
   });
   ok(volant && volant.cfm && volant.fm > 0.9 && volant.fm2 < 0.1 && !volant.saut && volant.assis,
     `au volant du van (${volant ? volant.v0.toFixed(1) : '?'} m/s) : espace serre le frein à main (${volant ? volant.fm.toFixed(2) : '?'}), le relâche (${volant ? volant.fm2.toFixed(2) : '?'}) ; le personnage ne saute pas`);
+}
+
+if (scenario === 'maisons-eglise') {
+  // Les maisons derrière l'église (Teddy, 18/12/2026 : « tu vas rajouter des maisons d'habitations derrière l'eglise de
+  // façon jolie et pertinente afin de remplir un peu le village ; toujours les mêmes contraintes avec les poteaux et
+  // poubelles et boites aux lettres ») : la rue du Chevet (monde.js, rueChevet), lue telle qu'elle est construite. Six
+  // maisons, toutes différentes, qui arrêtent qui marche et tiennent la caméra dehors ; à chacune sa boîte aux lettres et sa
+  // poubelle au bord de la rue, à côté de son portillon, renversables, au rang 3 du registre ; les poteaux de la rue (sur
+  // l'accotement, une lanterne chacun, la travée raccordée à la départementale, le branchement de chaque maison) ; les
+  // numéros d'avant n'ont pas bougé (les 200 premiers objets du registre : leur empreinte prise avant le lot) ; le tirage
+  // au sort du monde non plus (les touffes d'herbe aux mêmes places) ; rien sur la chaussée, la placette, la départementale,
+  // ni sur le trajet d'une voiture jusqu'à la placette (le van y monte) ; aucun lieu d'avant ne mène à la rue ; chaque mur
+  // a sa boîte, on ne passe ni un muret, ni un portillon, ni le mur du fond ; personne dans un mur ; le van renverse une
+  // poubelle de la rue, la partie enregistrée la garde ; captures de jour et de nuit, de la place de l'église et de la rue.
+  const VIEUX = 200, EMPREINTE = 1550506343, HERBES = [4948, -31001.29, 44585.25]; // (pris sur la construction d'avant le lot)
+  await ev(() => {
+    const col = CL.col;
+    window.ME = {
+      // un point couvert par une boîte de collision (r : le rayon du cercle essayé)
+      touche: (x, z, r = 0.02) => col.resoudre({ x, z }, r),
+      // le personnage poussé hors d'une maison
+      dehors(x, z) { const p = { x, z }; return col.resoudre(p, 0.3) && Math.hypot(p.x - x, p.z - z) > 0.5; },
+      empreinte(L) { let a = 5381; const s = L.map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; return a; },
+      // à pied, droit devant (h, le cap) pendant n images : où il s'arrête
+      marcher(x, z, h, n = 180) {
+        CL.teleporter(x, z, h); CL.step(5);
+        const ct = CL.ctrl; ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(5);
+        const p = CL.jeu.joueur.pos; return { x: p.x, z: p.z };
+      },
+      // les personnages visibles (leurs pieds) à plus de 0,7 m dans une boîte de collision de la rue (comme lissage-gens)
+      murs(out) {
+        const v = new (CL.camera.position.constructor)(), vus = new Set();
+        CL.scene.traverse(o => {
+          if (!o.isSkinnedMesh) return;
+          for (let a = o; a; a = a.parent) if (!a.visible) return;
+          const g = o.parent; if (!g || vus.has(g)) return; vus.add(g);
+          g.updateWorldMatrix(true, false); v.setFromMatrixPosition(g.matrixWorld);
+          if (v.x < 140 || v.x > 190 || v.z < -45 || v.z > 8) return;
+          for (const b of col.cases.get(col.cle(Math.floor(v.x / 8), Math.floor(v.z / 8))) || []) {
+            if (b.fantome || v.y >= b.sous || v.y < b.sur) continue;
+            const d = Math.min(v.x - b.x0, b.x1 - v.x, v.z - b.z0, b.z1 - v.z);
+            if (d > 0.7) { out.push(`(${v.x.toFixed(1)}, ${v.z.toFixed(1)}) à ${d.toFixed(2)} m dans [${b.x0.toFixed(1)}, ${b.z0.toFixed(1)} ; ${b.x1.toFixed(1)}, ${b.z1.toFixed(1)}]`); break; }
+          }
+        });
+      },
+    };
+  });
+  const r = await ev((VIEUX, EMPREINTE, HERBES) => {
+    const log = [], J = CL.jeu, C = J.lieux.chevet, M = CL.mobilier, L = M.liste, col = CL.col, R = C && C.rue, PL = R && R.place, res = J.reseau;
+    try {
+      CL.jouer(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(5);
+      // 1. les maisons
+      const Ms = C.maisons, gab = new Set(Ms.map(m => [m.w, m.d, m.h].join(',')));
+      const fermees = Ms.filter(m => ME.dehors(m.x, m.z) && col.dedans(m.x, m.z) && col.dedans(m.facade - Math.sign(m.facade - m.x) * 0.3, m.z));
+      const derriere = Ms.every(m => m.x0 > 143.7 && m.x1 < 185 && m.z0 > -40 && m.z1 < 1.8);
+      log.push([`six maisons derrière l'église, entre le mur de l'école et la zone d'activités, toutes différentes (${gab.size} gabarits : ${Ms.map(m => `${m.w} x ${m.d} m, ${m.h} m`).join(' ; ')}) ; chacune arrête qui marche et tient la caméra dehors (${fermees.length} sur ${Ms.length})`,
+        Ms.length === 6 && gab.size === 6 && fermees.length === 6 && derriere]);
+      // 2. le registre : les numéros d'avant, les nouveaux après eux
+      const vieux = L.slice(0, VIEUX), neufs = L.filter(it => it.rang === 3), n = {};
+      for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      const e = ME.empreinte(vieux), suite = L.slice(VIEUX, VIEUX + neufs.length).every(it => it.rang === 3);
+      log.push([`le registre : les ${VIEUX} objets d'avant le lot à leurs numéros (empreinte ${e}, attendue ${EMPREINTE}) ; les ${neufs.length} de la rue après eux, numéros ${neufs.length ? neufs[0].k + ' à ' + neufs[neufs.length - 1].k : '?'} (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')})`,
+        L.every((it, k) => it.k === k) && e === EMPREINTE && !vieux.some(it => it.rang === 3) && suite && neufs.length === 17 && n.boite === 6 && n.poubelle === 6 && n.poteau === 3 && n.reverbere === 1 && n.panneau === 1]);
+      // 3. le tirage au sort du monde : les touffes d'herbe aux mêmes places qu'avant ; aucune debout sur la rue ni dans une maison
+      let nh = 0, sx = 0, sz = 0; const deboutDans = [];
+      CL.scene.traverse(o => {
+        if (!o.isInstancedMesh || o.name !== 'herbe') return;
+        const a = o.instanceMatrix.array;
+        for (let i = 0; i < a.length / 16; i++) {
+          const x = a[i * 16 + 12], z = a[i * 16 + 14]; nh++; sx += x; sz += z; // (toutes, même celles qu'un petit palier ne dessine pas)
+          if (Math.abs(a[i * 16 + 5]) < 1e-6) continue;
+          if ((x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1) || (x > PL.x0 && x < PL.x1 && z > PL.z0 && z < PL.z1) || Ms.some(m => x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1)) deboutDans.push(x.toFixed(1) + ', ' + z.toFixed(1));
+        }
+      });
+      log.push([`le tirage au sort du monde n'a pas bougé : ${nh} touffes d'herbe aux mêmes places qu'avant le lot (sommes ${sx.toFixed(2)} et ${sz.toFixed(2)}) ; aucune debout sur la rue, la placette ou dans une maison${deboutDans.length ? ' (' + deboutDans.slice(0, 4).join(' ; ') + ')' : ''}`,
+        nh === HERBES[0] && Math.abs(sx - HERBES[1]) < 0.05 && Math.abs(sz - HERBES[2]) < 0.05 && !deboutDans.length]);
+      // 4. chaque maison : sa boîte aux lettres et sa poubelle, renversables, au bord de la rue, à côté de son portillon
+      const mal = [];
+      for (const m of Ms) {
+        const ouest = m.rot > 0, b = m.boite, p = m.poubelle;
+        const bord = it => (ouest ? it.x > R.bordO && it.x < R.x0 : it.x < R.bordE && it.x > R.x1) && it.z > m.terrain[0] && it.z < m.terrain[1] && Math.abs(it.z - m.porte.z) < 3.5;
+        const pret = (it, g) => it && it.genre === g && it.rang === 3 && it.plage.morceaux.length > 0 && it.boites.length > 0 && it.boites.every(q => col.boites.includes(q)) && !!it.ab && it.ab.plage.morceaux.length > 0;
+        if (!pret(b, 'boite') || !bord(b)) mal.push(m.id + ' : boîte aux lettres' + (b ? ` en ${b.x.toFixed(2)}, ${b.z.toFixed(2)}` : ' absente'));
+        if (!pret(p, 'poubelle') || !bord(p)) mal.push(m.id + ' : poubelle' + (p ? ` en ${p.x.toFixed(2)}, ${p.z.toFixed(2)}` : ' absente'));
+      }
+      log.push([`chaque maison a sa boîte aux lettres et sa poubelle (renversables, au rang 3, leur porte ou leur couvercle à part, leur boîte posée), sur l'accotement entre son muret et la rue, à moins de 3,5 m de son portillon${mal.length ? ' : ' + mal.join(' ; ') : ''}`, !mal.length]);
+      // 5. les poteaux de la rue : sur l'accotement, une lanterne chacun, les travées (la première raccordée à un poteau de la
+      // départementale), le branchement de chaque maison, sous sa corniche
+      const P3 = neufs.filter(it => it.genre === 'poteau').sort((a, b) => b.z - a.z), fl = CL.scene.getObjectByName('fils de la rue du Chevet');
+      const posF = fl && fl.geometry.attributes.position, sur = it => it.x > R.x1 && it.x < R.bordE;
+      const ecarts = P3.slice(1).map((it, i) => Math.abs(P3[i].z - it.z));
+      const dep = L.find(it => it.genre === 'poteau' && it.rang !== 3 && it.fils.some(t => t.m === fl));
+      const branches = Ms.filter(m => P3.some(it => it.fils.some(t => {
+        if (t.m !== fl || t.n !== 16) return false;
+        const i = t.i0 + t.n - 1, x = posF.getX(i), y = posF.getY(i), z = posF.getZ(i);
+        return Math.abs(x - m.facade) < 0.4 && z > m.z0 && z < m.z1 && y > m.h - 1.2 && y < m.h;
+      })));
+      log.push([`les poteaux de la rue : ${P3.length}, sur l'accotement (${P3.map(it => it.x.toFixed(2) + ', ' + it.z.toFixed(1)).join(' ; ')}), espacés de ${ecarts.map(d => d.toFixed(1)).join(' et ')} m, une lanterne chacun (${P3.map(it => it.nuits.length).join(', ')}) ; la travée raccordée au poteau de la départementale ${dep ? 'en ' + dep.x.toFixed(1) + ', ' + dep.z : 'ABSENTE'} ; ${branches.length} maisons branchées sur 6`,
+        P3.length === 3 && P3.every(sur) && ecarts.every(d => d > 8 && d < 16) && P3[0].z < 6.5 && P3[0].z > -2 && P3.every(it => it.nuits.length >= 1 && it.fils.length >= 2) && !!dep && branches.length === 6]);
+      const rv = neufs.find(it => it.genre === 'reverbere'), pn = neufs.find(it => it.genre === 'panneau');
+      const PV = R.parvis;
+      log.push([`le réverbère du trottoir au pied du chœur allumé la nuit (${rv ? rv.nuits.length : 0} lampe) ; à l'entrée, la plaque de la rue et le panneau de voie sans issue sur un poteau renversable (${pn ? pn.x.toFixed(1) + ', ' + pn.z.toFixed(1) : 'absent'})`,
+        !!rv && rv.nuits.length >= 1 && rv.x > PV.x0 && rv.x < PV.x1 && rv.z > PV.z0 && rv.z < PV.z1 && !!pn && pn.x < R.x0 && pn.z > 1.8 && pn.z < 4.4]);
+      // 6. rien sur la chaussée, les caniveaux, les arrondis, la placette, ni sur la départementale devant la rue
+      const sur_ = [];
+      const balayer = (x0, z0, x1, z1, nom, pas = 0.25) => { for (let x = x0; x <= x1; x += pas) for (let z = z0; z <= z1; z += pas) if (ME.touche(x, z)) { sur_.push(`${nom} ${x.toFixed(2)}, ${z.toFixed(2)}`); return; } };
+      balayer(R.x0 + 0.05, R.z0 + 0.05, R.x1 - 0.05, R.z1, 'la rue');
+      balayer(PL.x0 + 0.05, PL.z0 + 0.05, PL.x1 - 0.05, PL.z1, 'la placette');
+      balayer(CL.monde.lieux.chevet.rue.x0 - 2, 4.6, R.x1 + 2, 6.5, 'les arrondis');
+      balayer(140, 6.5, 190, 13.5, 'la départementale', 0.5);
+      const surRoute = [...Ms.map(m => [m.id, m.x0, m.z0, m.x1, m.z1]), ...neufs.map(it => [it.genre, it.x, it.z, it.x, it.z])].filter(([, a, b, c, d]) => (c > R.x0 && a < R.x1 && d > R.z0 && b < R.z1) || (c > PL.x0 && a < PL.x1 && d > PL.z0 && b < PL.z1) || d > 6.5).map(q => q[0]);
+      log.push([`rien sur la chaussée de la rue, ses caniveaux, ses arrondis, la placette, ni sur la départementale de 140 à 190 m ; ni maison ni objet de la rue dessus${sur_.length || surRoute.length ? ' : ' + [...sur_, ...surRoute].join(' ; ') : ''}`, !sur_.length && !surRoute.length]);
+      // 7. le réseau : la rue en impasse, raccordée à la départementale ; une voiture y passe (1,1 m de part et d'autre de sa
+      // ligne, rien) ; les trajets d'avant ne bougent pas : de cinq départs (le domaine, le bourg, la place, la zone
+      // d'activités, le château) à chaque destination du jeu (les arrêts de livraison, ceux du château, les portes des
+      // clients, les arrêts des restaurateurs), la même longueur qu'avec le réseau d'avant (sans la rue ni son raccord)
+      const seg = res.seg.findIndex(s => { const A = res.n[s.a], B = res.n[s.b]; return Math.abs(A.x - R.x) < 0.01 && Math.abs(B.x - R.x) < 0.01; });
+      const it = res.itineraire({ x: 140, z: 10 }, { x: R.x, z: -32 }), gene = [];
+      for (let i = 1; i < it.length; i++) { const [ax, az] = it[i - 1], [bx, bz] = it[i], l = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= l; t += 0.5) { const x = ax + (bx - ax) * t / l, z = az + (bz - az) * t / l; if (ME.touche(x, z, 1.1)) { gene.push(x.toFixed(1) + ', ' + z.toFixed(1)); break; } } }
+      const sansRue = p => !(Math.abs(p[0] - R.x) < 0.01 && Math.abs(p[1] - 9.9) < 0.01);
+      const lignes0 = J.lieux.reseau.filter(l => !(Array.isArray(l) && l.every(p => Math.abs(p[0] - R.x) < 0.01))).map(l => (Array.isArray(l) ? l.filter(sansRue) : { ...l, points: l.points.filter(sansRue) }));
+      const R0 = new res.constructor(lignes0), lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
+      const lx = J.lieux, dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret)].filter(p => p && typeof p.x === 'number');
+      const departs = [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -250, z: 60 }], bouge = [];
+      for (const a of departs) for (const b of dest) { const l1 = lg(res.itineraire(a, b)), l0 = lg(R0.itineraire(a, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${a.x}, ${a.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
+      log.push([`la rue dans le réseau, en impasse : de la départementale à la placette, l'itinéraire la prend (${it.length} points) et rien à moins de 1,1 m de sa ligne${gene.length ? ' (' + gene.join(' ; ') + ')' : ''} ; aucun des ${departs.length * dest.length} trajets d'avant (${dest.length} destinations) ne change de longueur${bouge.length ? ' : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
+        seg >= 0 && it.some(([x, z]) => Math.abs(x - R.x) < 0.1 && z < -30) && !gene.length && dest.length > 20 && !bouge.length]);
+      // (pour mémoire : les lieux qui ne sont pas des destinations, dont la route la plus proche est désormais la rue ; le
+      // guide d'un joueur qui s'y tiendrait partirait de la rue)
+      const pts = [], voir = (o, d, ch) => { if (!o || typeof o !== 'object' || d > 3) return; if (typeof o.x === 'number' && typeof o.z === 'number') pts.push([ch, o]); for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object' && !v.isObject3D && !v.isBufferGeometry) voir(v, d + 1, ch); };
+      for (const [k, v] of Object.entries(lx)) if (k !== 'chevet' && k !== 'reseau' && k !== 'mobilier') voir(v, 0, k);
+      const versRue = pts.filter(([, p]) => res.projeter(p).s === seg), cles = [...new Set(versRue.map(q => q[0]))];
+      log.push([`pour mémoire : ${versRue.length} des ${pts.length} lieux du jeu (aucune destination) ont désormais la rue pour route la plus proche${cles.length ? ' (' + cles.join(', ') + ')' : ''}`, true]);
+      // 8. les murs : chacun sa boîte sur toute sa longueur ; à pied, on ne passe ni un muret, ni un portillon, ni un portail,
+      // ni le mur du fond (du côté du bourg, de la zone d'activités)
+      const nus = C.murs.filter(([x0, z0, x1, z1]) => { const surX = x1 - x0 > z1 - z0, l = surX ? x1 - x0 : z1 - z0; for (let t = 0.1; t < l - 0.1; t += 0.4) { const x = surX ? x0 + t : (x0 + x1) / 2, z = surX ? (z0 + z1) / 2 : z0 + t; if (!ME.touche(x, z)) return true; } return false; });
+      const w1 = Ms.find(m => m.id === 'longere-ouest'), w2 = Ms.find(m => m.id === 'maitre'), e2 = Ms.find(m => m.id === 'longere-est');
+      const pas = [
+        ['le muret de la longère', ME.marcher(R.x0 + 0.4, w1.porte.z - 3, -Math.PI / 2), p => p.x > R.bordO + 0.1],
+        ['le portail de la maison de maître', ME.marcher(R.x0 + 0.4, w2.porte.z, -Math.PI / 2), p => p.x > R.bordO + 0.1],
+        ['le portillon de la longère de tuffeau', ME.marcher(R.x1 - 0.4, e2.porte.z, Math.PI / 2), p => p.x < R.bordE - 0.1],
+        ['le mur du fond, depuis le trottoir du bourg', ME.marcher(142.9, 3.2, Math.PI), p => p.z > 1.9],
+        ['le mur du fond, depuis la zone d\'activités', ME.marcher(186.6, -20, -Math.PI / 2), p => p.x > 185.5],
+      ].map(([nom, p, bon]) => [nom, p, bon(p)]);
+      log.push([`chaque mur dessiné a sa boîte sur toute sa longueur (${C.murs.length} murs, murets, haies${nus.length ? ' ; sans : ' + nus.map(q => q.slice(0, 4).map(v => v.toFixed(1)).join(', ')).join(' ; ') : ''}) ; à pied, droit dessus pendant 3 s : ${pas.map(([nom, p, b]) => `${nom} ${b ? 'arrête' : 'TRAVERSÉ'} (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`).join(' ; ')}`,
+        C.murs.length >= 20 && !nus.length && pas.every(q => q[2])]);
+      // 9. la caméra : le joueur dans la rue, dos à une façade, la caméra reste dehors
+      const cams = [[R.x0 + 0.6, w2.porte.z, Math.PI / 2], [R.x1 - 0.6, e2.porte.z, -Math.PI / 2], [R.x0 + 0.6, w1.porte.z, Math.PI / 2]].map(([x, z, h]) => { CL.teleporter(x, z, h); CL.step(90); const c = CL.camera.position; return { x: c.x, z: c.z, ok: !col.dedans(c.x, c.z) }; });
+      log.push([`dans la rue, dos aux façades, la caméra reste dehors (${cams.map(c => c.x.toFixed(1) + ', ' + c.z.toFixed(1)).join(' ; ')})`, cams.every(c => c.ok)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, VIEUX, EMPREINTE, HERBES);
+  for (const [m, c] of r) ok(c, m);
+  // 10. captures, de jour et de nuit (le joueur hors du cadre, avant que le van n'y monte) : au-dessus de la place de l'église
+  // (l'école et l'église cachent la rue à hauteur d'homme), du trottoir au pied du chœur vers la départementale, de l'entrée
+  // de la rue vers l'église, d'en haut ; puis ce que ça coûte, dans la rue
+  const VUES = [
+    ['place', [106, 16, -34], [165, 2, -16], [101, -38]],
+    ['placette', [166.2, 1.7, -38.6], [165, 2.4, -5], [166.6, -39.4]],
+    ['rue', [165.6, 1.7, 5.5], [165, 3, -30], [165.6, 7]],
+    ['dessus', [128, 34, 22], [166, 0, -16], [140, 14]],
+  ];
+  for (const [heure, h] of [['jour', 11], ['nuit', 22]]) {
+    for (const [nom, cam, vise, j] of VUES) {
+      await ev((h, cam, vise, j) => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + h * 60; CL.teleporter(j[0], j[1], 0); CL.step(20); CL.photo(...cam, ...vise); CL.step(2); }, h, cam, vise, j);
+      await capture(`maisons-eglise-${nom}-${heure}`);
+    }
+  }
+  const cout = await ev(() => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + 10 * 60; CL.teleporter(165, 4, Math.PI); CL.step(60); CL.photo(); CL.step(2); return CL.bench(60); });
+  ok(true, `ce que ça coûte, dans la rue, vers l'église, à 10 h : ${cout}`);
+  // 11. le van monte la rue jusqu'à la placette sans rien toucher
+  const montee = await ev(() => {
+    const auVan = CL.remonter('van'), tr = CL.tr, ct = CL.ctrl, R = CL.jeu.lieux.chevet.rue;
+    CL.teleporter(R.x, 8.5, Math.PI); CL.step(3);
+    let ecart = 0, vMax = 0, chute = 0, k = 0;
+    for (; k < 60 * 14 && tr.pos.z > -31; k++) { ct.ky = tr.v < 6 ? -1 : 0; CL.step(1); ecart = Math.max(ecart, Math.abs(tr.pos.x - R.x)); vMax = Math.max(vMax, tr.v); if (vMax > 4 && tr.v < vMax - 2.5) chute++; }
+    ct.ky = 0; for (let i = 0; i < 300 && Math.abs(tr.v) > 0.1; i++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+    return { auVan, z: tr.pos.z, ecart, vMax, chute, t: k / 60 };
+  });
+  ok(montee.auVan && montee.z < -28 && montee.ecart < 0.6 && montee.chute === 0, `le van monte la rue jusqu'à la placette (z ${montee.z.toFixed(1)}, en ${montee.t.toFixed(1)} s, ${montee.vMax.toFixed(1)} m/s) sans rien toucher (écart à l'axe ${montee.ecart.toFixed(2)} m, ${montee.chute} freinages brusques)`);
+  // 12. le van renverse la poubelle de la maison d'angle (venu de la rue, droit dessus) ; la partie enregistrée la garde (son
+  // numéro, après les anciens)
+  const choc = await ev(VIEUX => {
+    const M = CL.mobilier, C = CL.jeu.lieux.chevet, tr = CL.tr, ct = CL.ctrl, it = C.maisons.find(m => m.id === 'angle').poubelle, debout0 = M.liste.filter(x => x.etat === 'debout' && x !== it);
+    CL.teleporter(it.x - 5.4, it.z + 0.3, Math.PI / 2); CL.step(3); // (de la rue, droit sur elle : la boîte aux lettres, plus au nord, n'est pas sur son chemin)
+    let k = 0; for (; k < 60 * 8 && it.etat === 'debout'; k++) { ct.ky = tr.v < 7 ? -1 : 0; CL.step(1); }
+    ct.ky = 0; for (let i = 0; i < 300 && Math.abs(tr.v) > 0.1; i++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(60);
+    const tombes = debout0.filter(x => x.etat !== 'debout'), I = M.instantane();
+    return { etat: it.etat, k: it.k, garde: I.some(e => e[0] === it.k), autres: tombes.map(x => x.genre + ' ' + x.k), vieux: tombes.filter(x => x.rang !== 3).map(x => x.genre + ' ' + x.k), n: I.length, VIEUX };
+  }, VIEUX);
+  ok(choc.etat !== 'debout' && choc.garde && choc.k >= VIEUX && !choc.vieux.length, `le van renverse la poubelle de la maison d'angle (${choc.etat}) ; la partie enregistrée la garde sous son numéro ${choc.k} (après les ${VIEUX} d'avant) ; ${choc.autres.length ? 'emportés avec elle : ' + choc.autres.join(', ') : 'rien d\'autre de renversé'}${choc.vieux.length ? ' ; DES OBJETS D\'AVANT : ' + choc.vieux.join(', ') : ''}`);
+  await ev(() => { CL.photo(); CL.agir(); CL.finirGeste(); CL.step(30); });
+  // 13. personne dans un mur de la rue, à trois heures du jour
+  const gens = await ev(() => {
+    const out = [];
+    for (const h of [8.5, 12.2, 17.5]) { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + h * 60; CL.teleporter(165, 12, Math.PI); CL.step(30); for (let k = 0; k < 8; k++) { CL.step(30); ME.murs(out); } }
+    return [...new Set(out)];
+  });
+  ok(!gens.length, `personne à plus de 70 cm dans un mur ou une maison de la rue (trois heures, 24 relevés)${gens.length ? ' : ' + gens.slice(0, 4).join(' ; ') : ''}`);
+  await ev(() => CL.photo());
+  await ev(() => CL.photo());
 }
 
 // (TEMPORAIRE, à retirer : JS=... évalué dans la page)

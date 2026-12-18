@@ -16,3 +16,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (17/12/2026) `annexes` en plus (les commandes des prospects pendant les missions : le tracteur attelé chargé devant la porte, les plateaux du traiteur et les cartons dans le van).
 
 - (18/12/2026) `saut` en plus (sauter et enjamber, 390 x 844).
+- (18/12/2026) `maisons-eglise` (la rue du Chevet, derrière l'église) en plus : soixante et un bancs (avec `saut`).

@@ -36,3 +36,5 @@ Le joueur des bancs (contre, derive, chateau, sport) : il voit la glisse un dixi
 Le van en fourgon de 3,10 m d'empattement (09/12/2026, engins.js `van`) : `TEMPERAMENTS.van` braqMax 0,63, hauteur 0,226, giration 0,52 (rapportés à l'empattement : le même rayon de braquage, la même hauteur du centre de gravité et la même inertie qu'avec les 2,6 m d'avant) ; ses trois cercles (`dims.off`).
 
 (12/12/2026) `TEMPERAMENTS` des machines de la coopérative (main.js `Machine`) : `etroit` (le tracteur vigneron, plus léger et plus court que le gros tracteur), `vendangeuse` (lourde, haute, lente, braque court), `elevateur` (le chariot élévateur : roues arrière directrices, 49 degrés en butée, lent, ses bandages perdus dans les vignes). L'enjambeur de la coopérative reprend celui d'enjambeur.js.
+
+(18/12/2026) `natureSol` : la rue du Chevet (x de 162,15 à 167,85, z de -29,5 à 6,5) en asphalte, sa placette et le trottoir au pied du chœur en pavés (monde.js `CHEVET`).
