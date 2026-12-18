@@ -1505,3 +1505,6 @@ Mesures (palier haut, 1280 x 960, 11 h, des mêmes points de vue avant et après
 Ce qui ne colle pas tout à fait : la pierre à gauche du porche fait 2,1 m alors que sur la photo le porche est presque à l'angle (la baie d'Atlas garde sa place pour ne pas toucher au plan) ; les trois fenêtres du plateau, au sud, ne sont sur aucune photo ; le couloir du jeu est plus large que le vrai (plan gardé) ; la porte ouverte au bout du couloir de la photo est, dans le jeu, la baie d'Atlas.
 
 Captures 390 x 844 et 1440 x 900, de jour et de nuit : dehors des points de vue des photos, dedans les trois pièces. Commité sur la branche `solumatic-photos`, sans pousser.
+
+Après la fusion (18/12/2026) : le banc `nuit` marchait dans l'entrée de Solumatic jusqu'au banc d'accueil, retiré (absent de la photo). Il marche maintenant jusqu'à la trottinette rangée au fond, qui arrête à 1,44 m du mur nord ; prouvé en retirant sa boîte (on va jusqu'à 0,33 m du mur : le contrôle échoue).
+

@@ -2828,7 +2828,9 @@ if (scenario === 'nuit') {
         const H = S.P.hall; CL.teleporter((H.x0 + H.x1) / 2, H.z0 + 2.2, Math.PI); CL.step(3);
         touche('keydown', 'ArrowUp'); CL.step(60 * 4); touche('keyup', 'ArrowUp'); CL.step(10);
         const zN = CL.joueur.pos.z;
-        log.push(['dedans, on marche dans l\'entrée jusqu\'au banc, qui arrête (z = ' + zN.toFixed(2) + ')', zN > H.z0 + 0.5 && zN < H.z0 + 1.15]);
+        // (l'entrée d'après la photo du 18/12/2026 : plus de banc ; dans le renfoncement au nord, la trottinette et les
+        // chaises pliantes arrêtent, devant les palettes, à 1,1 m du mur)
+        log.push(['dedans, on marche dans l\'entrée jusqu\'à la trottinette rangée au fond, qui arrête (à ' + (zN - H.z0).toFixed(2) + ' m du mur nord)', zN > H.z0 + 1.25 && zN < H.z0 + 1.8]);
         const m = la.find(g => g.etat === 'poste' && g.mode === 'assis' && !g.tache), x0 = m && m.home.x, z0 = m && m.home.z;
         if (m) S.envoyer(m.id, 'cafe');
         CL.teleporter(S.V.cibles.atlas[0], S.V.cibles.atlas[1], Math.PI); CL.step(60 * 26);
