@@ -34,8 +34,10 @@ import { sol } from './relief.js';
 import { hasard, hache, angle, versAngle, borne, lisse, entre, mix, amortir } from './outils.js';
 import { Forme, loft, affiner, boule, cone } from './chien.js';
 import { CHAT } from './textes.js';
+import { MAISON, CHATIERE as CHATIERE_M, COINS_CHAT, PORTES as PORTES_M, pieceDe, dansMaison } from './maison.js'; // la maison du domaine, où il entre
 
 const PI = Math.PI, TAU = 2 * PI;
+const SOL_MAISON = 0.03; // (le plancher et les tomettes de la maison du domaine)
 const kl = (dt, r) => amortir(dt, r);
 const FOURRURE = Z.barbe;
 
@@ -364,6 +366,7 @@ export class Chat {
     // ce qu'il fait (etat), depuis quand, jusqu'à quand ; où il va ; la suite (plan : les étapes d'un trajet, sauts compris)
     this.etat = 'dort'; this.tEtat = 0; this.duree = 30; this.cible = false; this.cx = 0; this.cz = 0; this.allure = 0; this.hFin = null; this.hVoulu = PI / 2;
     this.plan = []; this.tBloque = 0; this.sansMurs = false; this.fete = false;
+    this.dedans = false; // (dans la maison du domaine : il y est entré par sa chatière ; maison.js)
     // un saut : d'où, vers où, sa phase (0 : il se ramasse, 1 : en l'air, 2 : il atterrit), ce sur quoi il atterrit
     this.saut = { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, T: 0, haut: 0, phase: 0, t: 0, sur: null, prepa: 0.4 };
     // l'heure ; le joueur (distance, sa vitesse lissée) ; l'humeur
@@ -687,7 +690,7 @@ export class Chat {
     const saut = !(Math.abs(minutes - this.minPrec) < 15);
     this.minPrec = minutes;
     if (!saut || this.etat === 'porte') return;
-    this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false;
+    this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false; this.dedans = false;
     if (m >= 410 && m < 600 && hache(jour, 17) < 0.5 && this.jourCadeau !== jour) {
       // le cadeau : une souris devant la porte, et lui assis à côté, fier
       this.jourCadeau = jour; this.cadeau = true; this.cadeauVu = false;
@@ -826,7 +829,7 @@ export class Chat {
         if (ch && ch.g.visible && ch.dehors && this.etat !== 'contre' && !this.versChien) this.horsDeGens(ch.x, ch.z, 0.36, false);
       }
       this.c.mobiles(this.pousserMobile);
-      this.y = sol(this.x, this.z);
+      this.y = this.solIci(this.x, this.z);
     }
     const avance = Math.hypot(this.x - x0, this.z - z0);
     this.tBloque = this.cible && vc > 0.25 && avance < vc * dt * 0.25 ? this.tBloque + dt : 0;
@@ -879,7 +882,13 @@ export class Chat {
       this.etat = 'va'; this.tEtat = 0; this.cible = true; this.cx = s.x; this.cz = s.z; this.allure = s.v || V_PAS; this.hFin = s.h ?? null; this.hVoulu = null;
       this.tBloque = 0; this.sansMurs = s.murs === false; this.viser(DEBOUT, 4);
     } else if (s.t === 'saut') this.sauter(s.x, s.y, s.z, s.sur || null, s.prepa ?? 0.35, s.haut || 0);
-    else { this.faire(s.etat, s.duree, s.h); this.dePlan = true; }
+    else if (s.t === 'chatiere') {
+      // la chatière : il passe la porte (dedans, ou dehors), le volet bat (maison.js)
+      const [x, z] = s.entrer ? CHATIERE_M.dedans : CHATIERE_M.dehors;
+      this.dedans = s.entrer;
+      this.etat = 'va'; this.tEtat = 0; this.cible = true; this.cx = x; this.cz = z; this.allure = V_PAS; this.hFin = null; this.hVoulu = null;
+      this.tBloque = 0; this.sansMurs = true; this.viser(DEBOUT, 4);
+    } else { this.faire(s.etat, s.duree, s.h); this.dePlan = true; }
   }
   aller(plan) { this.plan.length = 0; this.detours = 0; for (const s of plan) this.plan.push(s); this.suivant(); }
   // bloqué en chemin (une boîte du décor, un véhicule) : un détour d'un mètre et demi sur le côté libre, puis la suite
@@ -914,6 +923,7 @@ export class Chat {
   }
   // dans la cour, rien du décor (les véhicules ne comptent pas : il va à côté de leur roue)
   libreDecor(x, z, r) {
+    if (this.dedans ? !pieceDe(x, z, r) : dansMaison(x, z, r)) return false;
     if (x < COUR.x0 || x > COUR.x1 || z < COUR.z0 || z > COUR.z1) return false;
     SONDE.set(x, 0, z);
     return !this.c.col.resoudre(SONDE, r);
@@ -927,6 +937,7 @@ export class Chat {
     return false;
   }
   libre(x, z, r) {
+    if (this.dedans ? !pieceDe(x, z, r) : dansMaison(x, z, r)) return false; // (dehors, jamais dans la maison ; dedans, dans une pièce)
     if (x < COUR.x0 || x > COUR.x1 || z < COUR.z0 || z > COUR.z1) return false;
     SONDE.set(x, 0, z);
     if (this.c.col.resoudre(SONDE, r)) return false;
@@ -996,6 +1007,9 @@ export class Chat {
       this.aller([{ t: 'va', x: BORD_TOIT.x, z: BORD_TOIT.z, v: V_PAS, h: -PI / 2 }, ...this.descenteToit(3), ...apres]);
     } else if (S.nom === 'palox') {
       this.aller([...this.descenteToit(PALOX.indexOf(S)), ...apres]);
+    } else if (S.sol) {
+      // (dans la maison : le lit, le fauteuil, le canapé, l'appui de la fenêtre)
+      this.aller([{ t: 'saut', x: S.sol[0], y: SOL_MAISON, z: S.sol[1], prepa: 0.2 }, ...apres]);
     } else {
       const [x, z] = this.capotSol || [this.x + 0.8, this.z];
       this.aller([{ t: 'saut', x, y: sol(x, z), z, prepa: 0.15 }, ...apres]);
@@ -1029,6 +1043,7 @@ export class Chat {
   // au sol, il reste chez lui : la cour, et l'allée du hangar (le chemin du toit) ; ramené au bord du plus proche s'il en sort
   borner() {
     const x = this.x, z = this.z;
+    if (this.dedans) { const M = MAISON; this.x = borne(x, M.x0 + 0.12, M.x1 - 0.12); this.z = borne(z, M.z0 + 0.12, M.z1 - 0.12); return; }
     if ((x >= COUR.x0 && x <= COUR.x1 && z >= COUR.z0 && z <= COUR.z1) || (x >= ALLEE.x0 && x <= ALLEE.x1 && z >= ALLEE.z0 && z <= ALLEE.z1)) return;
     const ax = borne(x, COUR.x0, COUR.x1), az = borne(z, COUR.z0, COUR.z1), bx = borne(x, ALLEE.x0, ALLEE.x1), bz = borne(z, ALLEE.z0, ALLEE.z1);
     if ((ax - x) ** 2 + (az - z) ** 2 <= (bx - x) ** 2 + (bz - z) ** 2) { this.x = ax; this.z = az; } else { this.x = bx; this.z = bz; }
@@ -1079,6 +1094,7 @@ export class Chat {
     // (une pause d'un trajet finie : la suite du trajet ; le toit a des pauses en chemin)
     if (this.dePlan && this.plan.length) { this.suivant(); return; }
     const r = this.rnd(), m = this.m24, nuit = m >= 1140 || m < 420, midi = m >= 690 && m < 900, joueur = this.aPied && this.dJ < 8;
+    if (this.dedans) { this.choisirDedans(r, nuit, joueur); return; }
     this.versChien = false; this.versCapotK = -1;
     this.capotVu = null; this.c.capots(this.voirCapot);
     const S = this.sur;
@@ -1128,12 +1144,92 @@ export class Chat {
       if (this.pointLibre(3, 14)) { const q = this.rnd(); this.aller([{ t: 'va', x: this.px, z: this.pz, v: this.rnd() < 0.2 ? V_TROT : V_PAS }, { t: 'faire', etat: q < 0.4 ? 'assis' : q < 0.75 ? 'toilette' : 'etire', duree: q < 0.75 ? 6 + this.rnd() * 8 : 2.6 }]); return; }
     }
     if (k < 0.75) { this.faire('toilette', 7 + this.rnd() * 7); return; }
+    // la maison : il y rentre (la nuit, une fois sur deux ; le jour, de temps en temps), par sa chatière
+    if (this.rnd() < (nuit ? 0.5 : 0.08) && this.entrerMaison()) return;
     if (k < 0.88 || nuit) {
       // la nuit, la couverture du chien (rentré) ; le jour, le pas de la porte de la maison
       const [x, z, h] = nuit ? [COUVERTURE.x, COUVERTURE.z, COUVERTURE.h] : [CADEAU.x - 0.4, CADEAU.z - 0.6, 0];
       this.aller([{ t: 'va', x, z, v: V_PAS, h }, { t: 'faire', etat: nuit ? 'dort' : 'pain', duree: 25 + this.rnd() * 40 }]); return;
     }
     this.faire('etire', 2.6);
+  }
+  /* ------------------------------------------------------------ la maison du domaine (maison.js)
+     Il y entre et en sort par la chatière de la porte, va de pièce en pièce par les portes, dort sur le lit, le fauteuil,
+     le canapé ou son coussin au coin du feu, mange à ses gamelles, regarde la cour sur l'appui de la fenêtre du séjour,
+     vient se frotter, suit le joueur ; le jour, il ressort au bout d'un moment. Dedans, il n'en sort que par la chatière. */
+  solIci(x, z) { return this.dedans ? SOL_MAISON : sol(x, z); }
+  // le chemin d'ici à (x, z) dans la maison : de porte en porte (les pièces en largeur d'abord), puis le point
+  cheminDedans(x, z, v = V_PAS) {
+    const de = pieceDe(this.x, this.z) || pieceDe(this.x, this.z, -0.35), a = pieceDe(x, z) || pieceDe(x, z, -0.35), etapes = [];
+    if (de && a && de !== a) {
+      const prec = { [de]: null }, file = [de];
+      while (file.length && !(a in prec)) { const p = file.shift(); for (const P of PORTES_M) for (const [u, w] of [[P.a, P.b], [P.b, P.a]]) if (u === p && !(w in prec)) { prec[w] = [p, P]; file.push(w); } }
+      const suite = [];
+      for (let p = a; prec[p]; p = prec[p][0]) { const [u, P] = prec[p], [d0, d1] = P.a === u ? [P.pa, P.pb] : [P.pb, P.pa]; suite.unshift(d0, d1); }
+      for (const [px, pz] of suite) etapes.push({ t: 'va', x: px, z: pz, v });
+    }
+    etapes.push({ t: 'va', x, z, v });
+    return etapes;
+  }
+  // entrer : jusqu'à la chatière (dehors), la passer ; ensuite, un coin de la maison
+  entrerMaison() {
+    const [x, z] = CHATIERE_M.dehors;
+    if (Math.hypot(this.x - x, this.z - z) > 40 || this.sur) return false;
+    this.aller([{ t: 'va', x, z, v: V_PAS, h: PI }, { t: 'chatiere', entrer: true }, { t: 'faire', etat: 'assis', duree: 1.5 + this.rnd() * 2 }]);
+    return true;
+  }
+  // sortir : jusqu'à la chatière (dedans), la passer ; dehors, il s'assoit sur le pas de la porte
+  sortirMaison(apres = []) {
+    const [x, z] = CHATIERE_M.dedans;
+    this.aller([...this.cheminDedans(x, z), { t: 'va', x, z: z + 0.05, v: V_PAS, h: 0 }, { t: 'chatiere', entrer: false }, ...(apres.length ? apres : [{ t: 'faire', etat: 'toilette', duree: 4 + this.rnd() * 4 }])]);
+  }
+  // un coin de la maison (COINS_CHAT) : y aller, y sauter si c'est un perchoir, y faire (etat) un moment
+  versCoin(nom, etat, duree) {
+    const K = COINS_CHAT.find(k => k.nom === nom);
+    if (!K) return false;
+    if (K.perche) this.aller([...this.cheminDedans(K.pied[0], K.pied[1]), { t: 'saut', x: K.x, y: K.y, z: K.z, sur: K, prepa: 0.3 }, { t: 'faire', etat, duree, h: K.h }]);
+    else this.aller([...this.cheminDedans(K.x, K.z), { t: 'faire', etat, duree, h: K.h }]);
+    return true;
+  }
+  choisirDedans(r, nuit, joueur) {
+    const S = this.sur;
+    if (S && !S.vehicule) {
+      if (r < (nuit ? 0.75 : 0.5)) { const k = this.rnd(); this.faire(k < 0.6 ? 'dort' : k < 0.8 ? 'pain' : 'toilette', k < 0.6 ? 40 + this.rnd() * 80 : 8 + this.rnd() * 10); return; }
+      this.descendre(); return;
+    }
+    if (joueur && this.calin > 0.5 && r < 0.45) { this.calin = 0; if (this.rnd() < 0.6) this.frotter(); else this.suivre(); return; }
+    const k = this.rnd();
+    if (nuit) {
+      if (k < 0.45) { this.versCoin(this.rnd() < 0.5 ? 'lit' : 'coussin', 'dort', 90 + this.rnd() * 120); return; }
+      if (k < 0.65) { this.versCoin('fauteuil', 'dort', 60 + this.rnd() * 90); return; }
+      if (k < 0.75) { this.versCoin('gamelles', 'assis', 6 + this.rnd() * 5); return; }
+      if (k < 0.85) { this.sortirMaison(); return; }
+      this.faire('toilette', 6 + this.rnd() * 6); return;
+    }
+    if (k < 0.22) { this.sortirMaison(); return; }
+    if (k < 0.4) { this.versCoin('fenetre', this.rnd() < 0.5 ? 'guette' : 'pain', 15 + this.rnd() * 25); return; }
+    if (k < 0.52) { this.versCoin('gamelles', 'assis', 6 + this.rnd() * 5); return; }
+    if (k < 0.75) { const c = ['fauteuil', 'canape', 'coussin', 'lit', 'tapis'][Math.floor(this.rnd() * 5)]; this.versCoin(c, 'dort', 30 + this.rnd() * 60); return; }
+    if (k < 0.87) { const c = COINS_CHAT[Math.floor(this.rnd() * COINS_CHAT.length)]; const x = c.pied ? c.pied[0] : c.x, z = c.pied ? c.pied[1] : c.z; this.aller([...this.cheminDedans(x, z), { t: 'faire', etat: this.rnd() < 0.5 ? 'assis' : 'etire', duree: 3 + this.rnd() * 4 }]); return; }
+    this.faire('toilette', 6 + this.rnd() * 6);
+  }
+  // on passe la porte de la maison (main.js, maison.js : passer) : dans les bras, il passe avec nous ; tout près, il suit
+  // par sa chatière
+  suivreMaison(entrer, p) {
+    if (this.etat === 'porte') { this.dedans = entrer; return; }
+    if (this.dedans === entrer || this.sur || this.etat === 'saut' || Math.hypot(this.x - p.x, this.z - p.z) > 4.5) return;
+    if (entrer) { if (this.etat === 'suit' || this.rnd() < 0.6) this.entrerMaison(); }
+    else if (this.etat === 'suit' || this.rnd() < 0.4) this.sortirMaison();
+  }
+  // la nuit au lit (main.js : dormir) : il a dormi au pied du lit, sauf le matin où il attend devant la porte avec sa souris
+  nuitMaison(minutes) {
+    const m = ((minutes % 1440) + 1440) % 1440, jour = Math.floor(minutes / 1440);
+    if (this.etat === 'porte' || (m >= 410 && m < 600 && hache(jour, 17) < 0.5 && this.jourCadeau !== jour)) return; // (heures : le cadeau)
+    const K = COINS_CHAT.find(k => k.nom === 'lit');
+    this.minPrec = minutes; this.m24 = m; this.dedans = true;
+    this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false;
+    this.sur = K; this.x = K.x; this.z = K.z; this.y = K.y; this.h = K.h;
+    this.etat = 'dort'; this.tEtat = 0; this.duree = 30 + this.rnd() * 40; this.poser(ROND); this.replacerPieds();
   }
   frotter() { this.etat = 'frotte'; this.tEtat = 0; this.duree = 7 + this.rnd() * 6; this.cible = false; this.angF = NaN; this.sensF = this.rnd() < 0.5 ? 1 : -1; this.tourF = 0; this.cote = 0; this.viser(DEBOUT, 4); }
   suivre() { this.etat = 'suit'; this.tEtat = 0; this.duree = 15 + this.rnd() * 20; this.cible = false; this.arretJ = 0; this.viser(DEBOUT, 4); }
@@ -1463,14 +1559,14 @@ export class Chat {
     this.h = versAngle(this.h, j.rotation.y + PI / 2, 5 * dt); this.v = 0; this.om = 0;
   }
   // posé : il s'étire, s'en va ; s'il saute des bras, il atterrit devant
-  pose() { this.tPose = 2.5; this.etat = 'debout'; this.y = sol(this.x, this.z); this.poser(DEBOUT); this.replacerPieds(); this.faire(this.rnd() < 0.5 ? 'toilette' : 'assis', 4 + this.rnd() * 4); }
+  pose() { this.tPose = 2.5; this.etat = 'debout'; this.y = this.solIci(this.x, this.z); this.poser(DEBOUT); this.replacerPieds(); this.faire(this.rnd() < 0.5 ? 'toilette' : 'assis', 4 + this.rnd() * 4); }
   // vers : un point où il veut aller (on l'emportait hors de chez lui : il saute de ce côté-là, puis y file)
   sauterDesBras(vers = null) {
     const j = this.porteur.parent, h = vers ? Math.atan2(vers.x - this.x, vers.z - this.z) : j ? j.rotation.y : this.h, x = this.x + Math.sin(h) * 0.7, z = this.z + Math.cos(h) * 0.7;
     this.c.lacher();
     this.sur = { nom: 'bras', y: this.y }; this.etat = 'debout'; this.poser(VOL);
     SONDE.set(x, 0, z); const libre = !this.c.col.resoudre(SONDE, 0.1);
-    this.plan.length = 0; this.sauter(libre ? x : this.x, sol(x, z), libre ? z : this.z, null, 0.02);
+    this.plan.length = 0; this.sauter(libre ? x : this.x, this.solIci(x, z), libre ? z : this.z, null, 0.02);
     if (vers) this.plan.push({ t: 'va', x: vers.x, z: vers.z, v: V_TROT }, { t: 'faire', etat: 'toilette', duree: 4 + this.rnd() * 3 });
     else this.plan.push({ t: 'faire', etat: 'toilette', duree: 5 + this.rnd() * 3 });
   }

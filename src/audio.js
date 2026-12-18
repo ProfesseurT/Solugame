@@ -1123,6 +1123,13 @@ export const son = {
     for (let i = 0; i < n; i++) bruit(t + Math.random() * d * 0.8, 0.012 + Math.random() * 0.02, 2400 + Math.random() * 3600, 0.09 * k, 'bandpass');
     if (nom === 'tombe') { bruit(t, 0.12, 900, 0.3 * k, 'bandpass'); bruit(t + 0.1, 0.45, 1300, 0.07 * k, 'bandpass'); }
   },
+  // le tic-tac de l'horloge comtoise de la maison (maison.js), k de 0 à 1 selon la distance ; tic, puis tac (plus grave)
+  tic(k, tac = false) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    bruit(t, 0.018, tac ? 2300 : 3100, 0.05 * k, 'bandpass');
+    note(tac ? 1150 : 1480, t, 0.03, 'sine', 0.012 * k, sfx);
+  },
   feu(k) {
     if (!ctx || !actif || k < 0.02) return;
     const t = ctx.currentTime;

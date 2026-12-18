@@ -2137,7 +2137,7 @@ if (scenario === 'sauvegarde') {
     log.push(['reprise de la mission 3 : la fiche publiée (12,5 % vol, 299,6 kJ), le BAT validé, la remorque dételée dans la cour de l\'imprimerie, les palox rentrés, l\'œnologue rentrée, Marc rentré à la maison ; rentrer dormir',
       H.etape === 'jour' && H.publiee && H.fiche.degre === 12.5 && H.fiche.energie.kj === 299.6 && H.fiche.ingr.has('sulfites') && H.bat === 'ok' && H.livre && H.decharge
       && !J.remorque.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 0.5 && CL.dech && CL.dech.fini && CL.gens3.liste[0].etat === 'dedans' && CL.gens3.liste[2].etat === 'dedans' && H.cible === L.maison && CL.jeu.minutes > 2 * 1440]);
-    CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(60 * 6);
+    CL.auLit(); CL.agir(); CL.finirGeste(); CL.step(60 * 6); // (au lit de la maison : maison.js)
     const E = L.entrepot.retour;
     log.push(['rentré dormir : au réveil, le message de l\'imprimerie ; la remorque rechargée, tournée vers la sortie', H.sms && Math.hypot(J.remorque.ici.x - E.x, J.remorque.ici.z - E.z) < 0.5 && CL.dech.stock.count === 0]);
     const P2 = CL.sauver();
@@ -2689,7 +2689,7 @@ if (scenario === 'habillage') {
       log.push([`les six palox rentrés au chariot (${Math.round(n / 60)} s) ; la ligne tourne ; l'habillage prend l'après-midi : rentrer dormir (objectif : ${obj()})`, H.decharge && J.chariot.fini && obj().includes('dormir') && H.cible === L.maison]);
       // rentrer dormir : au réveil, le message de l'imprimerie ; la remorque rechargée, tournée vers la sortie
       CL.agir(); CL.finirGeste(); CL.step(3);
-      CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(60 * 6);
+      CL.auLit(); CL.agir(); CL.finirGeste(); CL.step(60 * 6); // (au lit de la maison : maison.js)
       const E = L.entrepot.retour;
       log.push(['au réveil, le vendredi : le message de l\'imprimerie ; la remorque rechargée de palox habillés, tournée vers la sortie ; le tracteur rentré au domaine',
         H.sms && tel.notif === 'messages' && J.minutes >= 3 * 1440 + 420 && Math.hypot(R.ici.x - E.x, R.ici.z - E.z) < 0.5 && Math.abs(CL.attelage.h - E.h) < 0.01
@@ -2854,9 +2854,9 @@ if (scenario === 'nuit') {
       CL.agir(); CL.finirGeste(); CL.step(3);
       log.push(['descendu, ils s\'éteignent', !J.auVolant && !tr.m.phares.groupe.visible]);
       CL.teleporter(-100, -56.8, Math.PI); CL.step(20);
-      log.push(['devant la maison : « Rentrer dormir »', [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith('Rentrer dormir'))]);
-      CL.agir(); CL.finirGeste(); CL.step(5);
-      log.push(['on ressort au matin, 7 h, le lendemain', J.heureTxt === '07:00' && J.minutes >= 1440 + 420 && !J.gestes.actif]);
+      log.push(['devant la maison : « Entrer à la maison »', [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith('Entrer à la maison'))]);
+      CL.auLit(); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push(['au lit : on se réveille au matin, 7 h, le lendemain, dans la maison', J.heureTxt === '07:00' && J.minutes >= 1440 + 420 && !J.gestes.actif && J.dedans === 'maison']);
       J.minutes += 40; CL.step(5);
       log.push(['7 h 40 : le jour est revenu, phares éteints', nuit() === 0 && CL.voitures().every(v => !v.mesh.userData.phares.groupe.visible)]);
       // le domaine : le tracteur et l'enjambeur rangés dans le hangar, derrière le chai ; le transpalette dans la troisième
@@ -3745,6 +3745,112 @@ if (scenario === 'horstournee') {
     });
     ok(n === 6, `au chai, sur les palettes d'à côté : ${n} piles (Paulette 1, Enzo 2, Odile 2, Karim 1)`);
     await capture('palettes-chai');
+  }
+}
+
+if (scenario === 'maison') {
+  // La maison du domaine, visitable (maison.js ; Teddy, 18/12/2026 : « la maison du personnage, tu vas la rendre visitable,
+  // avec toutes les pièces d'une maison. ça sera la chambre et le lit qui permettra de faire passer la nuit [...] Le chat
+  // peut rentrer aussi ») : on entre par la porte de la façade, on va de pièce en pièce en marchant (les murs et les meubles
+  // arrêtent, les portes laissent passer), on voit la cour par les fenêtres ; au bord du lit, « Dormir » : la nuit passe, on
+  // se réveille dans la chambre ; on ressort ; le chat passe par sa chatière, va de pièce en pièce, dort sur le lit, ressort ;
+  // ce qui vit dedans (le feu, la comtoise, le sapin) ; ce que cela coûte.
+  await ev(() => {
+    const J = CL.jeu;
+    window.MZ = {
+      etq: t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t)),
+      // marcher (gestes.js : allerA, les murs et les meubles arrêtent) par des points de passage jusqu'à (x, z)
+      marcher(via, x, z) { const G = J.gestes; G.lancer(G.allerA(() => ({ x, z }), () => J.joueur.h, via.map(([a, b]) => ({ x: a, z: b })))); for (let n = 0; n < 60 * 40 && G.actif; n++) CL.step(1); CL.step(2); return Math.hypot(J.joueur.pos.x - x, J.joueur.pos.z - z); },
+    };
+  });
+  const r = await ev(() => {
+    const J = CL.jeu, C = CL.chat, M = CL.maison, Z = window.MZ, col = CL.col, log = [];
+    try {
+      CL.jouer(); CL.step(120);
+      J.minutes = 1 * 1440 + 11 * 60; CL.step(5);
+      CL.teleporter(-100, -57.4, Math.PI); CL.step(20);
+      log.push(['devant la porte de la maison : « Entrer à la maison » (plus de « Rentrer dormir »)', Z.etq('Entrer à la maison') && !Z.etq('Rentrer dormir') && !Z.etq('Dormir')]);
+      CL.agir(); CL.finirGeste(); CL.step(30);
+      let p = J.joueur.pos;
+      log.push([`entré par la porte : dedans (« ${J.dedans} »), dans l'entrée (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), la porte refermée (${M.porte.rotation.y.toFixed(2)}), « Sortir » à portée`, J.dedans === 'maison' && p.z < -59.6 && p.z > -61.5 && Math.abs(M.porte.rotation.y) < 0.05 && Z.etq('Sortir')]);
+      // les murs arrêtent : vers l'ouest, la cloison de la cuisine (sans porte à cet endroit ; derrière, rien qui arrête)
+      CL.teleporter(-100.4, -62.95, -Math.PI / 2); CL.step(3);
+      const dMur = Z.marcher([], -103.5, -62.95); p = J.joueur.pos;
+      log.push([`la cloison arrête (le couloir, vers l'ouest : arrêté en x ${p.x.toFixed(2)}, la cloison à -101,54)`, p.x > -101.6 && dMur > 1.5]);
+      // de l'entrée à la chambre, par le séjour : les portes laissent passer, les meubles n'arrêtent pas en chemin
+      CL.teleporter(-100, -60.45, Math.PI); CL.step(3);
+      const dLit = Z.marcher([[-99.2, -61.2], [-97.9, -61.2], [-97.62, -63.2], [-97.62, -64.9]], -93.75, -65.15); p = J.joueur.pos;
+      log.push([`marché de l'entrée au bord du lit, par le séjour et la porte de la chambre (à ${dLit.toFixed(2)} m du lit)`, dLit < 0.3 && J.dedans === 'maison']);
+      // les pièces : chacune a son passage (de chaque côté de chaque porte, la place d'un personnage)
+      const P = CL.PIECES_MAISON, libre = (x, z, r) => !col.resoudre(new J.joueur.pos.constructor(x, 0, z), r);
+      const portes = CL.PORTES_MAISON.filter(d => libre(d.pa[0], d.pa[1], 0.25) && libre(d.pb[0], d.pb[1], 0.25));
+      log.push([`les sept pièces (${Object.keys(P).join(', ')}) ; les ${CL.PORTES_MAISON.length} portes intérieures passables des deux côtés (${portes.length})`, Object.keys(P).length === 7 && portes.length === CL.PORTES_MAISON.length]);
+      J.minutes = 1 * 1440 + 22 * 60; CL.step(5);
+      CL.auLit(); CL.step(10);
+      log.push(['au bord du lit, le soir : « Dormir »', Z.etq('Dormir')]);
+      const jour0 = Math.floor(J.minutes / 1440);
+      CL.agir(); CL.finirGeste(); CL.step(10);
+      p = J.joueur.pos;
+      log.push([`la nuit passe : réveillé à 7 h le lendemain (${J.heureTxt}), dans la chambre (« ${J.dedans} », ${CL.pieceMaison(p.x, p.z)}), debout au bord du lit`, J.heureTxt === '07:00' && Math.floor(J.minutes / 1440) === jour0 + 1 && J.dedans === 'maison' && CL.pieceMaison(p.x, p.z) === 'chambre' && !J.joueur.assis && !J.gestes.actif]);
+      const cadeau = C.etat === 'cadeau';
+      log.push([`le chat : au pied du lit, endormi (${C.dedans ? 'dedans' : 'dehors'}, ${C.sur && C.sur.nom}, ${C.etat}), ou, ce matin-là, devant la porte avec sa souris (${cadeau})`, cadeau ? !C.dedans : C.dedans && C.sur && C.sur.nom === 'lit' && C.etat === 'dort']);
+      // ressortir : de la chambre à la porte, « Sortir »
+      const dPorte = Z.marcher([[-97.62, -64.9], [-97.62, -63.2], [-97.9, -61.2], [-99.2, -61.2]], -100, -60.45);
+      CL.step(5); const sortir = Z.etq('Sortir');
+      CL.agir(); CL.finirGeste(); CL.step(20); p = J.joueur.pos;
+      log.push([`ressorti (à ${dPorte.toFixed(2)} m de la porte, « Sortir » ${sortir}) : dehors, devant la porte (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`, dPorte < 0.3 && sortir && !J.dedans && p.z > -59 && Math.hypot(p.x + 100, p.z + 58.3) < 0.5]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  // le chat et sa chatière
+  const r2 = await ev(() => {
+    const J = CL.jeu, C = CL.chat, M = CL.maison, log = [];
+    try {
+      J.minutes = 2 * 1440 + 10 * 60; CL.step(5);
+      CL.teleporter(-96, -55, 0); CL.step(5);
+      C.sur = null; C.dedans = false; C.x = -98.5; C.z = -56.5; C.h = Math.PI; C.v = 0; C.cible = false; C.plan.length = 0; C.tPose = 0; C.calin = 0; C.tFeule = 30;
+      C.entrerMaison();
+      let volet = 0, dansMur = 0, n = 0;
+      const dedansMur = () => { if (C.sansMurs || C.sur || C.etat === 'saut') return false; const q = new J.joueur.pos.constructor(C.x, 0, C.z); return CL.col.resoudre(q, 0.04); };
+      for (; n < 60 * 25 && !(C.dedans && C.plan.length === 0 && C.etat !== 'va'); n++) { CL.step(1); volet = Math.max(volet, Math.abs(M.volet.rotation.x)); if (dedansMur()) dansMur++; }
+      log.push([`le chat entre par sa chatière (${(n / 60).toFixed(1)} s ; le volet bat : ${volet.toFixed(2)} rad) : dedans, dans l'entrée (${CL.pieceMaison(C.x, C.z)}), sur le carrelage (y ${C.y.toFixed(2)})`, C.dedans && volet > 0.5 && CL.pieceMaison(C.x, C.z) === 'entree' && Math.abs(C.y - 0.03) < 0.01]);
+      C.versCoin('lit', 'dort', 60);
+      for (n = 0; n < 60 * 40 && !(C.sur && C.sur.nom === 'lit'); n++) { CL.step(1); if (dedansMur()) dansMur++; }
+      CL.step(60);
+      log.push([`de pièce en pièce jusqu'à la chambre (${(n / 60).toFixed(1)} s) : sur le lit (${C.sur && C.sur.nom}, y ${C.y.toFixed(2)}), il y dort`, C.sur && C.sur.nom === 'lit' && CL.pieceMaison(C.x, C.z) === 'chambre' && C.y > 0.6 && C.etat === 'dort']);
+      C.descendre(); for (n = 0; n < 60 * 3 && (C.sur || C.etat === 'saut'); n++) CL.step(1);
+      C.sortirMaison([{ t: 'faire', etat: 'assis', duree: 30 }]);
+      for (n = 0; n < 60 * 40 && !(!C.dedans && C.etat === 'assis'); n++) { CL.step(1); volet = Math.max(volet, Math.abs(M.volet.rotation.x)); if (dedansMur()) dansMur++; }
+      log.push([`il ressort par la chatière (${(n / 60).toFixed(1)} s) : dehors, devant la porte (${C.x.toFixed(2)}, ${C.z.toFixed(2)})`, !C.dedans && C.z > -59 && Math.hypot(C.x + 99.78, C.z + 58.5) < 0.6]);
+      log.push([`jamais dans un mur ni dans un meuble en chemin (${dansMur} images)`, dansMur === 0]);
+      // dehors, il ne choisit jamais un point dans la maison (ses murs creux : la pièce est une boîte fantôme)
+      let pris = 0; for (let k = 0; k < 400; k++) { if (C.pointLibre(1, 14) && CL.dansMaison(C.px, C.pz, 0.2)) pris++; }
+      log.push([`dehors, ses balades ne visent jamais l'intérieur de la maison (${pris} sur 400)`, pris === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r2) ok(c, msg);
+  // ce qui vit dedans, et ce que cela coûte ; les captures (le jour, la nuit)
+  const r3 = await ev(() => {
+    const J = CL.jeu, M = CL.maison, log = [];
+    try {
+      J.minutes = 2 * 1440 + 19 * 60; CL.teleporter(-97.6, -60.3, 2.4); CL.step(60);
+      let b0 = 9, b1 = -9; const vus = new Set(); for (let n = 0; n < 150; n++) { CL.step(1); b0 = Math.min(b0, M.balancier.rotation.z); b1 = Math.max(b1, M.balancier.rotation.z); vus.add(M.guirlandes.map(g => +g.visible).join('')); }
+      log.push([`le soir : le feu brûle (${M.flammes.filter(f => f.visible).length} flammes), le balancier de la comtoise bat (de ${b0.toFixed(2)} à ${b1.toFixed(2)} rad), les guirlandes du sapin clignotent (${vus.size} états)`, M.flammes.every(f => f.visible) && b1 - b0 > 0.18 && vus.size >= 3]);
+      const appels = () => { const inf = CL.renderer.info; inf.autoReset = false; inf.reset(); CL.renderer.render(CL.scene, CL.camera); inf.autoReset = true; return [inf.render.calls, inf.render.triangles]; };
+      appels(); const [a1, t1] = appels(); M.int.visible = false; M.vitres.visible = false; const [a0, t0] = appels(); M.int.visible = true; M.vitres.visible = true;
+      log.push([`ce que coûte l'intérieur, dedans : ${a1 - a0} appels de dessin, ${t1 - t0} triangles`, a1 - a0 <= 20 && t1 - t0 < 60000]);
+      CL.teleporter(-100, -10, Math.PI); CL.step(30);
+      log.push(['loin (à 54 m), l\'intérieur n\'est plus dessiné, les vitres sombres', !M.int.visible && M.vitres.material.opacity > 0.85]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r3) ok(c, msg);
+  for (const [nom, mn, x, z, h] of [['facade', 11 * 60, -100, -57.4, Math.PI], ['entree', 11 * 60, -100.2, -61.2, Math.PI], ['sejour', 11 * 60, -93.2, -63.6, -0.6], ['chambre', 11 * 60, -96.6, -65.2, 2.2], ['cuisine', 11 * 60, -102.3, -60.2, -2.2],
+    ['sdb', 11 * 60, -100.6, -65.6, -1.57], ['facade-nuit', 21 * 60, -104, -50, Math.PI], ['sejour-nuit', 21 * 60, -93.2, -63.6, -0.6], ['chambre-nuit', 22 * 60, -96.6, -65.2, 2.2]]) {
+    await ev((mn, x, z, h) => { const J = CL.jeu, nuit = J.minutes % 1440 < 12 * 60 && mn > 12 * 60; J.minutes = 3 * 1440 + mn; CL.teleporter(x, z, h); CL.step(nuit ? 400 : 90); }, mn, x, z, h); // (la nuit : le temps que la lumière tombe)
+    await capture('maison-' + nom);
   }
 }
 
@@ -5122,10 +5228,10 @@ async function veille4(ev, capture, ok) {
         && T.obj().includes('Rangez la cour') && !J.guide]);
       // (la veille, de jour, la cour pas prête : pas de lit ; une phrase dit pourquoi)
       const Hd = J.hud, d0 = Hd.dire, dits = []; Hd.dire = function (l, f) { for (const x of l) dits.push(x.txt); return d0.call(this, l, f); };
-      const m0 = J.minutes, ancre = J.joueur.pos.clone(), h0 = J.joueur.h; CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(10);
-      const etq = T.vu('Rentrer dormir'); CL.agir(); CL.step(30);
+      const m0 = J.minutes, ancre = J.joueur.pos.clone(), h0 = J.joueur.h; CL.auLit(); CL.step(10);
+      const etq = T.vu('Dormir'); CL.agir(); CL.step(30);
       Hd.dire = d0;
-      log.push([`la veille, de jour, la cour pas prête : pas de « Rentrer dormir » à la porte de la maison (« ${dits.find(x => x.startsWith('Pas encore')) || dits.join(' / ')} »)`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && Q.etape === 'materiel' && dits.some(x => x.startsWith('Pas encore : demain, ce sont les portes ouvertes'))]);
+      log.push([`la veille, de jour, la cour pas prête : pas de « Dormir » au bord du lit de la maison (« ${dits.find(x => x.startsWith('Pas encore')) || dits.join(' / ')} »)`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && Q.etape === 'materiel' && dits.some(x => x.startsWith('Pas encore : demain, ce sont les portes ouvertes'))]);
       CL.teleporter(ancre.x, ancre.z, h0); CL.step(5);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -5401,10 +5507,10 @@ if (scenario === 'portes') {
       for (let n = 0; n < 60 * 20 && !DITS.some(x => x.startsWith('Il me faut le van')); n++) CL.step(1);
       const iA = DITS.findIndex(x => x.includes('C\'est le jour des portes ouvertes')), iV = DITS.findIndex(x => x.startsWith('Il me faut le van'));
       log.push([`le jour J : l'annonce du jour d'abord, puis « Il me faut le van » (${iA}, ${iV})`, iA >= 0 && iV > iA]);
-      // dormir : pas pendant la fête (une phrase dit pourquoi ; pas d'étiquette « Rentrer dormir »)
-      const m0 = J.minutes; CL.teleporter(L.maison.x, L.maison.z + 1, Math.PI); CL.step(5);
-      const etq = T.vu('Rentrer dormir'); CL.agir(); CL.step(30);
-      log.push([`le jour J, devant la porte de la maison : pas de « Rentrer dormir », on ne dort pas (« ${DITS.filter(x => x.includes('dormir')).pop()} »)`, !etq && !J.gestes.actif && Math.floor(J.minutes / 1440) === 11 && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir : les portes ouvertes durent jusqu\'à 21 h'))]);
+      // dormir : pas pendant la fête (une phrase dit pourquoi ; pas d'étiquette « Dormir » au bord du lit)
+      const m0 = J.minutes; CL.auLit(); CL.step(5);
+      const etq = T.vu('Dormir'); CL.agir(); CL.step(30);
+      log.push([`le jour J, au bord du lit de la maison : pas de « Dormir », on ne dort pas (« ${DITS.filter(x => x.includes('dormir')).pop()} »)`, !etq && !J.gestes.actif && Math.floor(J.minutes / 1440) === 11 && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir : les portes ouvertes durent jusqu\'à 21 h'))]);
       CL.teleporter(-99, -55, 0); CL.step(5);
       T.monterDans('van');
       const a = T.rouler(() => J.gestes.actif && Q.occupe);
@@ -9346,16 +9452,16 @@ if (scenario === 'soiree') {
     const log = [], J = CL.jeu, j = CL.joueur;
     CL.photo(); CL.ctrl.ky = -1; CL.step(30); CL.ctrl.ky = 0; CL.step(10);
     log.push(['il marche : il ne danse plus', !j.danse]);
-    // (au bord de la piste, côté maison, tout près de la porte : « Danser » passe avant « Rentrer dormir »)
+    // (au bord de la piste, côté maison, tout près de la porte : « Danser » passe avant « Entrer à la maison »)
     CL.teleporter(-100, -56.4, Math.PI); CL.step(20);
-    const danse = SO.etq('Danser'), dodo = SO.etq('Rentrer dormir');
+    const danse = SO.etq('Danser'), dodo = SO.etq('Entrer à la maison');
     CL.agir(); CL.step(30);
-    log.push([`au bord de la piste, côté maison : « Danser » (${danse}), pas « Rentrer dormir » (${dodo}) ; on danse`, danse && !dodo && !!j.danse && !J.gestes.actif]);
+    log.push([`au bord de la piste, côté maison : « Danser » (${danse}), pas « Entrer à la maison » (${dodo}) ; on danse`, danse && !dodo && !!j.danse && !J.gestes.actif]);
     CL.ctrl.ky = -1; CL.step(20); CL.ctrl.ky = 0; CL.step(5);
-    // (à la porte de la maison, avant 21 h : pas de lit, une phrase dit pourquoi)
-    const m0 = J.minutes; CL.teleporter(J.lieux.maison.x, J.lieux.maison.z + 1, Math.PI); CL.step(10);
-    const etq = SO.etq('Rentrer dormir'); CL.agir(); CL.step(30);
-    log.push([`la soirée, à la porte de la maison (${J.heureTxt}) : pas de « Rentrer dormir », on ne dort pas avant 21 h`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir'))]);
+    // (au bord du lit de la maison, avant 21 h : on ne dort pas, une phrase dit pourquoi)
+    const m0 = J.minutes; CL.auLit(); CL.step(10);
+    const etq = SO.etq('Dormir'); CL.agir(); CL.step(30);
+    log.push([`la soirée, au bord du lit de la maison (${J.heureTxt}) : pas de « Dormir », on ne dort pas avant 21 h`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir'))]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);

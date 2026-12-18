@@ -14,7 +14,8 @@ import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
-import { construireEglise } from './eglise.js'; // l'église Saint-Vincent, à l'est de la place
+import { construireEglise } from './eglise.js';
+import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
@@ -898,10 +899,18 @@ void main() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     return teinter(g, c);
   };
-  const fenetre = (L, x, y, z, f, volets, pierre) => {
-    if (pierre) plaque(x, y, z + f * 0.006, 'z', f, 1.2, 1.58);
-    L.push(B(0.98, 1.34, 0.08, '#efe7d6', x, y, z + f * 0.02));
-    L.push(B(0.74, 1.1, 0.1, rnd() < 0.2 ? '#4a3a2a' : '#2f3c4f', x, y, z + f * 0.035), petitsBois(x, y, z + f * 0.087, f)); // certaines fenêtres sont déjà allumées
+  // (vit : un rez-de-chaussée creusé, la maison du domaine : le mur est percé derrière, le cadre n'est plus qu'un chambranle,
+  // l'encadrement de pierre en quatre bandes, la vitre dans vit (transparente) ; le tirage au sort ne bouge pas)
+  const fenetre = (L, x, y, z, f, volets, pierre, vit = null) => {
+    if (pierre && !vit) plaque(x, y, z + f * 0.006, 'z', f, 1.2, 1.58);
+    if (pierre && vit) for (const s of [-1, 1]) { plaque(x + s * 0.545, y, z + f * 0.006, 'z', f, 0.11, 1.58); plaque(x, y + s * 0.73, z + f * 0.006, 'z', f, 0.98, 0.12); }
+    if (vit) {
+      for (const s of [-1, 1]) L.push(B(0.12, 1.34, 0.08, '#efe7d6', x + s * 0.43, y, z + f * 0.02), B(0.74, 0.12, 0.08, '#efe7d6', x, y + s * 0.61, z + f * 0.02));
+      rnd(); vit.push(B(0.74, 1.1, 0.012, '#2f3c4f', x, y, z + f * 0.035)); L.push(petitsBois(x, y, z + f * 0.087, f));
+    } else {
+      L.push(B(0.98, 1.34, 0.08, '#efe7d6', x, y, z + f * 0.02));
+      L.push(B(0.74, 1.1, 0.1, rnd() < 0.2 ? '#4a3a2a' : '#2f3c4f', x, y, z + f * 0.035), petitsBois(x, y, z + f * 0.087, f)); // certaines fenêtres sont déjà allumées
+    }
     if (f > 0) L.push(B(1.12, 0.08, 0.2, APPUI, x, y - 0.71, z + f * 0.07)); // appui, côté rue
     if (volets) L.push(B(0.46, 1.32, 0.06, volets, x - 0.75, y, z + f * 0.05), B(0.46, 1.32, 0.06, volets, x + 0.75, y, z + f * 0.05));
   };
@@ -1191,8 +1200,15 @@ void main() {
     const genre = o.mur ? 'taille' : hm(1) < 0.42 ? 'taille' : hm(1) < 0.72 ? 'enduit' : 'moellon';
     const mur = o.mur || (genre === 'taille' ? TUF : genre === 'enduit' ? ENDUITS[Math.floor(hm(2) * 4)] : MOELLONS[Math.floor(hm(2) * 3)]);
     const pierre = genre !== 'taille', ardoise = o.toit || [ARD, ARD2, '#62666f'][Math.floor(hm(8) * 3)];
-    L.push(B(w, h, d, mur, 0, h / 2, 0));
-    L.push(B(w + 0.14, 0.6, d + 0.14, o.socle || '#b9a98b', 0, 0.3, 0));
+    // (creux : le rez-de-chaussée creusé, la maison du domaine qu'on visite ; maison.js. Le bloc commence à l'étage, les murs
+    // du bas sont faits plus loin, percés aux fenêtres et à la porte ; le soubassement, une bande le long de chaque mur)
+    const HC = 2.95, EP = 0.45, VC = o.creux ? [] : null;
+    if (o.creux) {
+      L.push(B(w, h - HC, d, mur, 0, HC + (h - HC) / 2, 0));
+      const so = o.socle || '#b9a98b', ex = 0.07;
+      L.push(B(w + 2 * ex, 0.6, EP + ex, so, 0, 0.3, -d / 2 + (EP - ex) / 2), B(EP + ex, 0.6, d - 2 * EP, so, -w / 2 + (EP - ex) / 2, 0.3, 0), B(EP + ex, 0.6, d - 2 * EP, so, w / 2 - (EP - ex) / 2, 0.3, 0));
+    } else L.push(B(w, h, d, mur, 0, h / 2, 0));
+    if (!o.creux) L.push(B(w + 0.14, 0.6, d + 0.14, o.socle || '#b9a98b', 0, 0.3, 0));
     L.push(...toit(w, d, ht, ardoise, 0, h, 0, surZ, { mur }));
     // corniche sous l'égout, le long des deux pans
     if (surZ) for (const s of [1, -1]) L.push(B(0.18, 0.26, d + 0.12, APPUI, s * (w / 2 + 0.07), h - 0.2, 0));
@@ -1213,11 +1229,18 @@ void main() {
     const etages = o.etages ?? Math.max(1, Math.floor((h - 0.3) / 2.8)), nf = o.nf ?? Math.max(1, Math.floor(w / 3.1));
     const porte = o.porte ?? Math.floor(nf / 2), colX = i => -w / 2 + (i + 0.5) * w / nf;
     for (let e = 0; e < etages; e++) for (let i = 0; i < nf; i++) {
-      const x = colX(i), y = 1.75 + e * 2.8;
-      fenetre(L, x, y, -d / 2, -1, o.volets, pierre);
+      const x = colX(i), y = 1.75 + e * 2.8, vit = o.creux && e === 0 ? VC : null;
+      fenetre(L, x, y, -d / 2, -1, o.volets, pierre, vit);
       // (tirage : une maison qui reçoit une devanture après coup, le laboratoire : on tire quand même au sort les fenêtres
       // qu'elle remplace, la suite du tirage du monde ne bouge pas)
       if (e === 0 && o.vitrine) { if (o.tirage && i !== porte) rnd(); continue; }
+      if (e === 0 && i === porte && o.creux) {
+        // (creux : la porte est un battant à part, qui s'ouvre ; maison.js : porteMaison) ; l'encadrement de pierre en trois
+        // bandes, la marche
+        if (pierre) { for (const s of [-1, 1]) plaque(x + s * 0.65, 1.24, d / 2 + 0.006, 'z', 1, 0.15, 2.48); plaque(x, 2.39, d / 2 + 0.006, 'z', 1, 1.15, 0.18); }
+        L.push(B(1.5, 0.14, 0.42, '#cbbf9f', x, 0.07, d / 2 + 0.21));
+        continue;
+      }
       if (e === 0 && i === porte) {
         if (pierre) plaque(x, 1.24, d / 2 + 0.006, 'z', 1, 1.45, 2.48);
         const pc = o.porteC || '#5b3a2a', pf = d / 2 + 0.11;
@@ -1228,12 +1251,33 @@ void main() {
         L.push(S(0.035, '#c9a55a', x + 0.42, 1.08, pf + 0.03), B(0.24, 0.045, 0.015, '#c9a55a', x, 1.26, pf));
         continue;
       }
-      fenetre(L, x, y, d / 2, 1, o.volets, pierre);
+      fenetre(L, x, y, d / 2, 1, o.volets, pierre, vit);
       if (e >= 1 && o.fleurs !== false && rnd() < 0.45) {
         L.push(B(0.96, 0.17, 0.24, '#6b4a30', x, y - 0.74, d / 2 + 0.15), B(0.9, 0.07, 0.2, '#4f7a32', x, y - 0.63, d / 2 + 0.15));
         const fl = pick(['#d23a4a', '#e86a8a', '#c42d3a', '#f4f1ea', '#e0457a']);
         for (let k = 0; k < 5; k++) L.push(B(0.12, 0.11, 0.12, k % 2 ? fl : '#5d8a36', x - 0.36 + k * 0.18, y - 0.55 + (k % 2) * 0.03, d / 2 + 0.16));
       }
+    }
+    // (creux) les murs du rez-de-chaussée, 45 cm, percés : les fenêtres (0,98 x 1,34 m, de 1,08 à 2,42 m), la porte (1,15 x
+    // 2,25 m) ; le soubassement de la façade, ouvert à la porte
+    if (o.creux) {
+      const fy0 = 1.75 - 0.67, fy1 = 1.75 + 0.67, xp = colX(porte);
+      const percer = (z0, z1, trous) => {
+        let p = -w / 2;
+        for (const [m, l, y0, y1] of trous) {
+          if (m - l / 2 > p) L.push(B(m - l / 2 - p, HC, z1 - z0, mur, (p + m - l / 2) / 2, HC / 2, (z0 + z1) / 2));
+          if (y0 > 0) L.push(B(l, y0, z1 - z0, mur, m, y0 / 2, (z0 + z1) / 2));
+          L.push(B(l, HC - y1, z1 - z0, mur, m, (y1 + HC) / 2, (z0 + z1) / 2));
+          p = m + l / 2;
+        }
+        if (w / 2 > p) L.push(B(w / 2 - p, HC, z1 - z0, mur, (p + w / 2) / 2, HC / 2, (z0 + z1) / 2));
+      };
+      const fen = i => [colX(i), 0.98, fy0, fy1];
+      percer(d / 2 - EP, d / 2, [...Array(nf).keys()].map(i => (i === porte ? [xp, 1.15, 0, 2.25] : fen(i))));
+      percer(-d / 2, -d / 2 + EP, [...Array(nf).keys()].map(fen));
+      for (const s of [-1, 1]) L.push(B(EP, HC, d - 2 * EP, mur, s * (w / 2 - EP / 2), HC / 2, 0));
+      const so = o.socle || '#b9a98b', ex = 0.07;
+      for (const s of [-1, 1]) { const a = s < 0 ? -w / 2 - ex : xp + 0.575, b = s < 0 ? xp - 0.575 : w / 2 + ex; L.push(B(b - a, 0.6, EP + ex, so, (a + b) / 2, 0.3, d / 2 - (EP - ex) / 2)); }
     }
     // lucarnes de tuffeau sur le pan de la façade, à l'aplomb des fenêtres
     if (!surZ && h >= 6 && o.lucarnes !== false && hm(3) < 0.6) {
@@ -1350,6 +1394,7 @@ void main() {
       plan.push({ t: 'p', pts: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, z]) => [o.x + x * co + z * si, o.z + z * co - x * si]) });
       return o;
     }
+    if (o.creux) { maisonCreuse(o, VC, colX(porte), EP); return o; }
     // collision : la maison, et sa devanture (36 cm devant la façade) ; une devanture ajoutée après coup (le laboratoire) a
     // sa boîte à part, posée une fois les herbes semées (leur tirage au sort ne bouge pas)
     const tourne = Math.abs(Math.sin(o.rot || 0)) > 0.5, av = o.vitrine && !o.tirage ? 0.36 : 0, r0 = o.rot || 0;
@@ -1365,6 +1410,36 @@ void main() {
     plan.push({ t: 'b', x0: bx.x0, z0: bx.z0, x1: bx.x1, z1: bx.z1 });
     contact.jupe(bx.x0 - 0.07, bx.z0 - 0.07, bx.x1 + 0.07, bx.z1 + 0.07, 1.7, 0.5);
     return o;
+  }
+  /* La maison du domaine creusée (maison.js) : ses murs du bas arrêtent (la porte, une boîte de plus, passable quand on la
+     passe), son intérieur est une boîte fantôme (le soleil y est coupé, la caméra du dehors n'y entre pas, rien n'y pousse) ;
+     l'intérieur et ses meubles (leurs boîtes), les vitres du rez-de-chaussée, la porte qui pivote et sa chatière. Une maison
+     droite seulement (o.rot = 0). Tout est rangé dans MONDE_MAISON (main.js : la maison côté jeu). */
+  function maisonCreuse(o, VC, xp, EP) {
+    const { w, d } = o, X0 = o.x - w / 2, X1 = o.x + w / 2, Z0 = o.z - d / 2, Z1 = o.z + d / 2, xw = o.x + xp;
+    for (const b of [[X0, Z0, X1, Z0 + EP], [X0, Z0, X0 + EP, Z1], [X1 - EP, Z0, X1, Z1], [X0, Z1 - EP, xw - 0.575, Z1], [xw + 0.575, Z1 - EP, X1, Z1]]) col.boite(...b).haut = true;
+    const colPorte = col.boite(xw - 0.575, Z1 - EP, xw + 0.575, Z1); colPorte.haut = true;
+    const salle = col.boite(X0 + EP, Z0 + EP, X1 - EP, Z1 - EP); salle.haut = true; salle.fantome = true;
+    plan.push({ t: 'b', x0: X0, z0: Z0, x1: X1, z1: Z1 });
+    contact.jupe(X0 - 0.07, Z0 - 0.07, X1 + 0.07, Z1 + 0.07, 1.7, 0.5);
+    // l'intérieur : un maillage, ses meubles et ses cloisons (des boîtes basses : la caméra du dehors ne s'en soucie pas)
+    const I = interieurMaison();
+    const mI = new THREE.Mesh(indexer(fusion(I.G), true), MAT);
+    mI.castShadow = false; mI.receiveShadow = true; mI.matrixAutoUpdate = false; mI.name = 'intérieur de la maison';
+    scene.add(mI);
+    for (const b of I.boites) col.boite(...b);
+    interieurs.push(I.lumiere);
+    // les vitres du rez-de-chaussée (maison.js : leur teinte, de près, de loin, la nuit)
+    const V = []; poser(VC, o.x, o.z, 0, V);
+    const mV = new THREE.Mesh(fusion(V), new THREE.MeshBasicMaterial({ color: '#2f3c4f', transparent: true, opacity: 0.9, depthWrite: false }));
+    mV.renderOrder = 3; mV.matrixAutoUpdate = false; mV.name = 'vitres de la maison'; scene.add(mV);
+    // la porte : le battant (sa charnière à l'ouest, dans l'épaisseur du mur), la chatière et son volet (charnière en haut)
+    const P = porteMaison(o.porteC);
+    const mP = new THREE.Mesh(indexer(fusion(P.geos)), MAT); mP.castShadow = true; mP.receiveShadow = true;
+    P.pivot.add(mP); P.pivot.position.set(xw - 0.575, 0, Z1 - 0.09); scene.add(P.pivot);
+    const volet = new THREE.Group(), mVo = new THREE.Mesh(B(0.2, 0.22, 0.012, '#e9e7e1', 0, -0.115, 0), MAT);
+    volet.add(mVo); volet.position.set(CHATIERE_MAISON.x - (xw - 0.575), 0.32, 0); P.pivot.add(volet);
+    Object.assign(MONDE_MAISON, { interieur: mI, vitres: mV, porte: P.pivot, volet, colPorte, murs: I.murs, anim: I.anim });
   }
   /* Le chai (façade vers l'ouest) et, au bout sud, le bureau du chai : une vraie pièce où l'on entre par une porte de la
      façade. Même extérieur qu'une maison (mêmes fenêtres, mêmes tirages au sort), mais le volume est fait de plusieurs
@@ -1949,7 +2024,7 @@ void main() {
 
   // Domaine du Clos Libre
   const VOLETS = ['#5d7d8f', '#7a8f6a', '#9aa3ad', '#6b7f99', '#8e6f5a', '#5f8a87'];
-  maison({ x: -100, z: -64, w: 16, d: 10, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63' });
+  maison({ x: -100, z: -64, w: 16, d: 10, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63', creux: true });
   const FUT = '#7a4a2a', CERCLE = '#3a3a3e', INOX = '#a3aab2';
   // une barrique de 225 L, tournée (axe y, centre à l'origine) : les douelles (une sur deux un peu plus sombre), le bouge
   // au milieu (70 cm), les fonds (58 cm) et leur jable, quatre cercles de fer peints à même le bois (sans facette de plus) ;

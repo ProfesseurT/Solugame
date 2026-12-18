@@ -23,6 +23,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/verres.js` | Servir un verre : qui peut-on servir, le geste, celui qui trinque et boit. |
 | `src/parvis.js` | Le parvis du chai qui vit : rinceur, porteuse de caisses, moineaux, fumée. Fiche : `.claude/rules/parvis.md`. |
 | `src/chien.js` | Le chien du domaine (beauceron, 28 os) : postures, allures, sa vie, sa fuite devant les véhicules, la caresse. Fiche : `.claude/rules/chien.md`. |
+| `src/maison.js` | La maison du domaine visitable (`jeu.dedans = 'maison'`) : le plan (sept pièces, portes, lit, chatière, coins du chat), l'intérieur construit une fois (monde.js `maisonCreuse`), la porte qui pivote ; la classe `Maison` : entrer, sortir, dormir au lit, la caméra, ce qui vit dedans (feu, comtoise, sapin). Fiche : `.claude/rules/maison.md`. |
 | `src/chat.js` | Le chat du domaine (Mildiou, 30 os) : ses perchoirs (muret, banc du chêne, barriques), le toit du hangar (par les palox de son pignon), le capot tiède du tracteur et du van, la chasse aux moineaux, le chien, la touche E (dans les bras, caressé, reposé), la nuit, le cadeau du matin ; sa fuite devant les véhicules. Fiche : `.claude/rules/chat.md`. |
 | `src/clients.js` | Les clients devant leur boutique, l'œnologue, l'étiqueteur et Marc ; la fermeture le soir. Fiche : `.claude/rules/clients.md`. |
 | `src/relief.js` | Le relief et le sol (`sol(x, z, y)`) : collines, route et plateau du château, zone d'activités, route de la Garenne à deux étages, dalles. Fiche : `.claude/rules/relief.md`. |
@@ -81,7 +82,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, cinquante-huit bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, cinquante-neuf bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

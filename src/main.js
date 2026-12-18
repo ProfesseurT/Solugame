@@ -43,6 +43,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
+import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PORTES as PORTES_M, pieceDe } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
@@ -174,10 +175,10 @@ const paliers = new Paliers({
 // Jusqu'où la caméra dessine : loin dehors (la brume du palier) ; dans le bureau du chai, la pièce seulement (le monde
 // extérieur, derrière les murs, n'est pas dessiné, ni le ciel) ; chez Solumatic, tout le bâtiment (loin), et de plus près
 // (la caméra frôle les cloisons : son plan proche à 8 cm)
-let vueDedans = false, vueLoin = 16;
+let vueDedans = false, vueLoin = 16, vueMaison = false; // (vueMaison : dans la maison du domaine, le monde reste dessiné, la caméra plus près des murs)
 function regarder(dedans = vueDedans, loin = 16) {
   vueDedans = dedans; if (dedans) vueLoin = loin;
-  camera.far = dedans ? vueLoin : paliers.q.brume[1] * 1.6 + 60; camera.near = dedans && vueLoin > 20 ? 0.08 : 0.3; camera.updateProjectionMatrix();
+  camera.far = dedans ? vueLoin : paliers.q.brume[1] * 1.6 + 60; camera.near = dedans && vueLoin > 20 ? 0.08 : vueMaison ? 0.1 : 0.3; camera.updateProjectionMatrix();
   monde.ciel.visible = !dedans;
   // (dans l'église, plus longue que la brume n'est loin : la brume repoussée au-delà du chevet ; eglise.js)
   if (scene.fog) { const q = paliers.q, b = dedans && vueLoin > q.brume[0]; scene.fog.near = b ? vueLoin * 1.5 : q.brume[0]; scene.fog.far = b ? vueLoin * 3 : q.brume[1]; }
@@ -1050,7 +1051,7 @@ jeu.appliPC = () => {
 
 // étiquettes posées dans le monde
 const etqVelo = hud.action('Prendre le vélo'); // (un vélo garé, ou celui d'un cycliste : veloProche)
-const etqMonter = hud.action('Monter'), etqServir = hud.action('Servir un verre'), etqDescendre = hud.action('Descendre'), etqPrendre = hud.action('Emprunter la voiture'), etqDormir = hud.action('Rentrer dormir'), etqCar = hud.action('Emprunter le car');
+const etqMonter = hud.action('Monter'), etqServir = hud.action('Servir un verre'), etqDescendre = hud.action('Descendre'), etqPrendre = hud.action('Emprunter la voiture'), etqCar = hud.action('Emprunter le car');
 const etqEchantillon = hud.action('Prendre un échantillon'); // mission 3 : le carton ouvert du chai
 const etqPresenter = hud.action(''); // les restaurateurs du coin : « Présenter nos vins » (restaurateurs.js)
 const etqCible = hud.etiquette('', 'cible');
@@ -1062,7 +1063,7 @@ const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son
 // l'église Saint-Vincent (eglise.js) : sa porte, son dedans (l'extérieur retiré de la scène, comme chez Solumatic), ceux qui y
 // viennent, l'orgue
 const eglise = new Eglise({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, renderer, regarder, isoler, garder: o => GARDES.add(o) });
-const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqDormir, etqVelo, etqCar]; // celles qui se touchent (toucher)
+const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqVelo, etqCar]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
    Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
@@ -1334,7 +1335,7 @@ const chien = new Chien({
     f(15, mTP.groupe.position.x, mTP.groupe.position.z, mTP.groupe.rotation.y, EMPRISE_TP);
   },
   gens(f) {
-    if (!jeu.auVolant && !jeu.dedans && joueur.m.groupe.visible && !joueur.caresse) f(joueur.pos.x, joueur.pos.z, 0.32);
+    if (!jeu.auVolant && avecChat() && joueur.m.groupe.visible && !joueur.caresse) f(joueur.pos.x, joueur.pos.z, 0.32);
     for (let i = 0; i < parvis.ouvriers.length; i++) { const o = parvis.ouvriers[i]; if (o.present) f(o.p.pos.x, o.p.pos.z, 0.32); }
     const marc = gens3.liste[2]; if (marc && marc.p.m.groupe.visible) f(marc.p.pos.x, marc.p.pos.z, 0.34);
   },
@@ -1354,6 +1355,11 @@ const chat = new Chat({
   lacher: () => { const o = chat.porteur; if (joueur.porte === o) joueur.porte = null; o.visible = false; },
 });
 parvis.chat = chat;
+// la maison du domaine, visitable (maison.js) : sa porte, ses pièces, son lit (on y dort), la caméra dedans, ce qui y vit
+const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chat, monde: MONDE_MAISON,
+  regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin) });
+ETQ_ACTION.push(...maison.etiquettes);
+const avecChat = () => !jeu.dedans || jeu.dedans === 'maison'; // (le chat : dehors, ou dans la maison, où il entre aussi)
 // la veille et le lendemain des portes ouvertes, côté monde (fete.js) : la cour rangée, l'installation, le matériel rendu
 const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0],
   accel: () => (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1) });
@@ -1498,6 +1504,7 @@ $('radio').addEventListener('click', e => { e.stopPropagation(); if (jeu.auVolan
 // le véhicule à portée de main (le plus proche, à moins de 5 m), ou null
 const PCAR = { x: 0, z: 0 };
 function vehiculeProche() {
+  if (jeu.dedans === 'maison') return null; // (dans la maison : pas à travers ses murs)
   let best = null, dmin = 5;
   // (un vélo : à moins de 1,6 m)
   // (un car : à moins de 2,8 m de sa porte avant)
@@ -2010,9 +2017,9 @@ function agir() {
   if (verres.servable) { verres.servir(verres.servable); return; }
   if (restos.presentable) { restos.presenter(restos.presentable); return; } // un restaurateur du coin
   if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste (avant la porte de la maison, toute proche)
-  if (presMaison()) { const non = portesOuvertes.refusDormir; if (non) hud.dire(non); else dormir(); return; } // (pas pendant la fête : mission4.js)
+  if (maison.agir()) return; // la porte de la maison du domaine, son lit : on y dort (maison.js ; pas pendant la fête : mission4.js)
   if (chien.caressable(joueur.pos)) { caresser(); return; }
-  { const ac = !jeu.auVolant && !jeu.dedans && chat.action(joueur.pos); if (ac) { actionChat(ac); return; } }
+  { const ac = !jeu.auVolant && avecChat() && chat.action(joueur.pos); if (ac) { actionChat(ac); return; } }
   if (!jeu.dedans && chariots.agir(joueur, jeu.minutes)) { ctrl.relacher(); return; } // (le pousser, le relever, en prendre un à l'abri)
   const v = vehiculeProche();
   if (v) { monter(v); return; }
@@ -2054,7 +2061,7 @@ function toucher(tp) {
     if (tp.x > r.left - 12 && tp.x < r.right + 12 && tp.y > r.top - 12 && tp.y < r.bottom + 12) { agir(); return; }
   }
   // le chat dans les bras, son étiquette partie : toucher le personnage (ou le chat) le pose
-  if (chat.porte && !jeu.auVolant && !jeu.dedans && !joueur.service) {
+  if (chat.porte && !jeu.auVolant && avecChat() && !joueur.service) {
     proj.set(joueur.pos.x, joueur.pos.y + 1.15, joueur.pos.z).project(camera);
     const sx = (proj.x + 1) / 2 * largeur, sy = (1 - proj.y) / 2 * hauteurE;
     if (proj.z < 1 && Math.hypot(sx - tp.x, sy - tp.y) < 110) { agir(); return; }
@@ -2319,7 +2326,7 @@ function marcher(dtm) {
   else joueur.update(dtm, wx, wz, force, ctrl.courir, col, temps, chariots.allure(force, ctrl.courir, ctrl.fleches) ?? (ctrl.fleches && !ctrl.courir ? MARCHE : undefined)); // (un chariot tenu : plus lent)
   // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle)
   const pp = Math.floor(joueur.anim.ph * 2);
-  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y), joueur.v); }
+  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y), joueur.v); }
 }
 
 // La vie du bourg : les passants (ils s'écartent du véhicule qui arrive), les clients (ils se tournent vers vous et font
@@ -2392,7 +2399,7 @@ function bourg(dtm, ego) {
   chien.maj(dtm, PARVIS_C);
   // le chat : les portes ouvertes comme le chien ; dans les bras, il saute si l'on monte, entre, ou prend autre chose
   chat.fete = chien.fete;
-  if (chat.porte && (jeu.auVolant || jeu.dedans || (joueur.porte !== chat.porteur && !gestes.actif))) chat.lacher();
+  if (chat.porte && (jeu.auVolant || !avecChat() || (joueur.porte !== chat.porteur && !gestes.actif))) chat.lacher();
   chat.maj(dtm, PARVIS_C);
   // dans les bras, on le caresse (arrêté : anim.js) ; au bout de quelques secondes, on lui parle
   const caresseChat = chat.porte && joueur.porte === chat.porteur && !gestes.actif;
@@ -2571,13 +2578,16 @@ function jourVrac(plein = false) {
   for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined && !(jeu.auVolant && v === veh)) v.p.placer(l.x, l.z, l.h); viderCartons(v); }
   jeu.vracMonde.sortir(plein);
 }
-const presMaison = () => !jeu.auVolant && !jeu.dedans && Math.hypot(joueur.pos.x - L.maison.x, joueur.pos.z - L.maison.z) < 2.2;
-function dormir() {
-  const P = L.maison;
+const presMaison = () => maison.porteDehors;
+// au lit (fin : la suite, maison.js : coucher, on se relève) : assis au bord du lit, le noir, la nuit passe, on se réveille
+// dans la chambre. Sans fin : le raccourci des essais (window.CL.dormir, versMission2...) : devant la porte, on entre et l'on
+// ressort au matin dans la cour, comme avant que la maison se visite.
+function dormir(fin = null) {
+  const P = L.maison, lit = !!fin;
   ctrl.relacher();
   gestes.lancer([
-    ...gestes.allerA(() => P, () => Math.PI),
-    { action: () => { $('fondu').classList.add('noir'); son.jouer('portiere'); } },
+    ...(lit ? [] : gestes.allerA(() => P, () => Math.PI)),
+    { action: () => { $('fondu').classList.add('noir'); if (!lit) son.jouer('portiere'); } },
     { duree: 1.1, maj: (dt, t) => gestes.immobile(dt, t) },
     {
       action: () => {
@@ -2585,7 +2595,8 @@ function dormir() {
         jeu.minutes = (h >= 420 ? jour + 1 : jour) * 1440 + 420;
         horloge(0);
         if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
-        joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; // sorti dans la cour (dos au mur, la caméra y entrerait)
+        if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
+        else chat.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
         if (mission.etape === 'dodo') lendemain();
         else if (traitement.etape === 'dodo') surlendemain();
         else if (habillage.etape === 'dodo') jourPortes();
@@ -2624,7 +2635,7 @@ function dormir() {
     { duree: 0.5, maj: (dt, t) => gestes.immobile(dt, t) },
     {
       action: () => {
-        $('fondu').classList.remove('noir'); son.jouer('claque');
+        $('fondu').classList.remove('noir'); if (!lit) son.jouer('claque');
         if (mission2) { mission2 = false; traitement.demarrer(); } else if (mission3) { mission3 = false; habillage.demarrer(); }
         else if (mission4) { mission4 = false; portesOuvertes.demarrer(); voirPortes(); }
         else if (mission5) { mission5 = false; vrac.demarrer(); }
@@ -2636,13 +2647,12 @@ function dormir() {
         }
       },
     },
-  ]);
+  ], fin || undefined);
 }
 
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
 const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6, etroit: 3.0, vendangeuse: 5.8, enjambeurC: 4.9, elevateur: 2.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
-let nonDit = false; // (devant la porte de la maison, pendant la fête : pourquoi on ne va pas dormir, dit une fois)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
   if (cible) {
@@ -2678,21 +2688,18 @@ function reperes(dt, ego, cible) {
   const pr = restos.presentable;
   if (pr) hud.libeller(etqPresenter, restos.libelle(pr));
   hud.placer(etqPresenter, pr ? pr.p.pos.x : 0, pr ? pr.p.pos.y + 2.5 : 0, pr ? pr.p.pos.z : 0, !!pr);
-  // la soirée des portes ouvertes : sur la piste, « Danser » (au-dessus de soi) ; avant « Rentrer dormir », la porte est
-  // tout près de la piste
+  // la soirée des portes ouvertes : sur la piste, « Danser » (au-dessus de soi) ; avant « Entrer à la maison », la porte
+  // est tout près de la piste
   const dz = !pcPres && !servable && !pr && !tel.ouvert && dansable();
   hud.placer(etqDanser, joueur.pos.x, joueur.pos.y + 2.3, joueur.pos.z, dz);
-  // devant la porte de la maison du domaine : rentrer dormir (pas pendant la fête : mission4.js, refusDormir ; devant la
-  // porte, une phrase dit pourquoi, une fois en arrivant)
-  const pm = !dz && !pcPres && !servable && !pr && !tel.ouvert && !joueur.service && !gestes.actif && presMaison(), non = pm && portesOuvertes.refusDormir;
-  const dodo = pm && !non;
-  if (non && !nonDit) { nonDit = true; hud.dire(non); } else if (!pm) nonDit = false;
-  hud.placer(etqDormir, L.maison.x, 2.6, L.maison.z - 0.4, dodo);
+  // la maison du domaine : « Entrer à la maison » devant sa porte, « Sortir » dedans, « Dormir » au bord du lit (pas
+  // pendant la fête : mission4.js, refusDormir ; au bord du lit, une phrase dit pourquoi, une fois en arrivant ; maison.js)
+  const dodo = maison.maj(dt, temps, dz || (pcPres && !chat.porte) || !!servable || !!pr); // (le chat dans les bras : on entre avec lui)
   // le chien, tout près, à pied : le caresser (avant de monter dans un véhicule)
   const caresse = !dodo && !dz && !pcPres && !servable && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && chien.caressable(joueur.pos);
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   // le chat, tout près, à pied : le prendre dans les bras (on l'y caresse) ; dans les bras : le poser
-  const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && !jeu.dedans && !jeu.auVolant;
+  const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && avecChat() && !jeu.auVolant;
   const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
   if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
   // (par terre : sur son corps, sa bulle au-dessus de lui. Dans les bras, Teddy, 13/12/2026 : « virer le bouton poser le chat
@@ -2798,6 +2805,7 @@ function miseAJour(dt) {
   if (camLibre) { /* posée à la main (captures) */ }
   else if (jeu.dedans === 'solumatic') solu.camera(dt);
   else if (jeu.dedans === 'eglise') eglise.camera(dt);
+  else if (jeu.dedans === 'maison') maison.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
   else if (chai.camera(dt, ego)) { /* posée au fond de la halle */ }
   else if (gestes.cadre) cam.cadrer(dt, gestes.cadre, col);
@@ -2898,7 +2906,7 @@ function avantRendu(ego) {
   // retard). Elle est refaite dès que ce qu'on suit a bougé d'un demi-texel depuis la dernière (3,5 cm au palier moyen) :
   // à chaque image en roulant ou en courant, une image sur deux en marchant ou à l'arrêt.
   const dx = ego.x - xOmbre, dz = ego.z - zOmbre, demi = 0.5 * q.boite / Math.max(q.ombreTaille, 1), bouge = dx * dx + dz * dz > demi * demi;
-  if (q.ombres && !jeu.dedans && (++nOmbre >= q.ombrePas || bouge)) {
+  if (q.ombres && (!jeu.dedans || jeu.dedans === 'maison') && (++nOmbre >= q.ombrePas || bouge)) {
     nOmbre = 0; renderer.shadowMap.needsUpdate = true; xOmbre = ego.x; zOmbre = ego.z;
     const c = monde.soleil.shadow.camera;
     monde.ombres(monde.soleil.target.position, c.right, c.top);
@@ -3414,7 +3422,15 @@ window.CL = {
   get etat() { return etat; },
   get joueur() { return joueur; },
   jouer() { pretAJouer = true; $('jouer').click(); }, // (essais : sans attendre la fin du chargement)
-  teleporter(x, z, h = 0) { if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h); cam.yaw = h; cam.pret = false; },
+  teleporter(x, z, h = 0) {
+    // (dans la maison et téléporté dehors, ou l'inverse : on y est, ou plus)
+    if (!jeu.auVolant && (jeu.dedans === 'maison') !== dansMaison(x, z, -0.2) && (!jeu.dedans || jeu.dedans === 'maison')) maison.placer(dansMaison(x, z, -0.2));
+    if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h); cam.yaw = h; cam.pret = false;
+  },
+  // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
+  auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, Math.PI); this.step(3); },
+  get maison() { return maison; },
+  PIECES_MAISON: PIECES_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z) => pieceDe(x, z), dansMaison,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {
