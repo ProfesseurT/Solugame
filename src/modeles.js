@@ -57,6 +57,12 @@ const TYPES = new Map(Object.entries({
    à vélos (laiteux, le jour passe au travers). Le trottoir autour du bâtiment : des pavés gris. */
 T.crepi = 28; T.translucide = 29;
 for (const [c, t] of [['#e9ecef', T.crepi], ['#cdd0d3', T.crepi], ['#aaa69e', T.crepi], ['#3c3f45', T.translucide], ['#efe6cc', T.translucide], ['#b4b0a7', T.paves]]) TYPES.set(c, t);
+/* -- Solumatic d'après les photos de Teddy (18/12/2026). Dehors : l'enduit crème et son socle (crepi), la terre du massif
+   et les feuilles mortes (terre). Dedans : le stratifié gris clair façon bois du plateau téléphonique (parquet), le grès gris
+   foncé de Soleil (gres, 60 cm), le carrelage gris clair du couloir et de l'entrée (carrelage, 30 cm), le papier peint blanc
+   gaufré à chevrons du couloir et de l'entrée (type 47, papierPeint : cl_bureaux). */
+T.papierPeint = 47;
+for (const [c, t] of [['#ecebe5', T.crepi], ['#e0ded7', T.crepi], ['#d5d3cc', T.pierre], ['#5b4636', T.terre], ['#7a3f2e', T.terre], ['#b0b2b2', T.parquet], ['#55575a', T.gres], ['#d8d9d5', T.carrelage], ['#eeede8', T.papierPeint]]) TYPES.set(c, t);
 // (le quartier des Varennes, quartier.js : l'enduit clair des immeubles, le bardage de bois du supermarché)
 T.enduitNeuf = 30;
 for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
@@ -532,6 +538,14 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
   } else if (m == 26) {
     // tissu (cloisonnettes, panneaux acoustiques, assises) : un feutre, grain serré
     k = 0.88 + 0.13 * texture(tBruit, uv * 8.3).b * (0.7 + 0.3 * f) + 0.04 * g;
+  } else if (m == 47) {
+    // papier peint blanc gaufré à chevrons (le couloir, l'entrée ; photo) : des colonnes de 5 cm, leurs lames en biais, d'un
+    // sens puis de l'autre ; le relief en ombre et en lumière douces, le joint de chaque colonne ; le pied du mur un rien
+    // plus sombre
+    vec2 p = uv / 0.05; float c = floor(p.x), s = mod(c, 2.0) * 2.0 - 1.0, q = (p.y + s * (p.x - c)) * 0.5, fq = fract(q);
+    float d = min(fq, 1.0 - fq) * 0.1, e = min(p.x - c, c + 1.0 - p.x) * 0.05;
+    k = 0.965 + 0.012 * f + 0.01 * g + 0.022 * smoothstep(0.5, 0.15, fq) * smoothstep(0.0, 0.012, d) - 0.04 * cl_joint(d, 0.0025) - 0.025 * cl_joint(e, 0.0015);
+    k *= mix(0.93, 1.0, smoothstep(0.0, 0.5, vPosM.y));
   }
   return col * k;
 }
@@ -597,7 +611,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   float lat = 9.0, hbC = 0.0;
   if (vMat > ${CHEMIN.min.toFixed(1)}) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
-  if (m >= 21 && m <= 27) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
+  if ((m >= 21 && m <= 27) || m == 47) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
   if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
   float sillon = 0.0;
   if (m == 13) col = cl_champ(vPosM.xz, sillon);

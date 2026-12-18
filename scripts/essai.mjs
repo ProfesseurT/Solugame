@@ -71,7 +71,9 @@
 //             noms, les casques des deux plateaux, l'écran de qui n'est pas là
 //             éteint, quelqu'un qui part au café et revient se rasseoir (de près : se lever et s'asseoir en 0,6 s, sans saut),
 //             le baby-foot, chaque pièce atteignable à pied, la nuit le bureau vide éteint (lampes, écrans, télés), la caméra
-//             devant une plante d'angle, ressortir ; captures de chaque pièce (de jour, le soir), de Romane qui fume
+//             devant une plante d'angle, ressortir ; le bâtiment d'après les photos (l'enduit crème et ses lés, la pierre,
+//             l'enseigne ; les portes aubergine, le papier peint, les sols, la baie de brassage qu'on ne traverse pas) ;
+//             captures de chaque pièce (de jour, le soir), de Romane qui fume
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
 //   lissage-coeur  le cœur du monde (le domaine, le bourg, les Grands Champs, les vignes ; 09/12/2026) : le décor coupé à
 //             0,5 et 1,2 m du sol, comparé aux boîtes de collisions (aucun mur, pile, if ou grille où l'on entre, les vélos
@@ -118,8 +120,8 @@
 //   abords    les abords de Solumatic : le tour du bâtiment par la route (voiture empruntée, van, tracteur : sur sa file,
 //             sans choc, revenu au départ), à pied ; la clôture arrête ; la grille ouverte ; la route dans le réseau ; la porte
 //             d'entrée proposée ; la place où Romane fume ; aucune voiture garée sur la route ; la devanture dans l'ordre
-//             voulu (baie, fenêtres, bâche, fenêtres) ; les lumières la nuit ; captures (devanture, trois quarts, route, dessus,
-//             nuit)
+//             voulu (baie dans la pierre, fenêtres, enseigne, fenêtres) ; les lumières la nuit ; captures (devanture, trois
+//             quarts, route, dessus, nuit)
 //   velo      le vélo du joueur : prendre un vélo garé, le chèque à vélo, pédaler, tourner, freiner, descendre, le reprendre,
 //             un vélo couché poussé par le van, la conduite assistée pas bloquée, emprunter le vélo d'un cycliste, la nuit
 //   velo-derapage  le dérapage à vélo (frein à main : espace, X, le doigt vers le bas et de côté) : à 4, 6, 8 m/s, le cap,
@@ -3345,12 +3347,12 @@ if (scenario === 'abords') {
         const sur = G.filter(g => { const co = Math.cos(g.h), si = Math.sin(g.h); return [-0.9, 0, 0.9].some(lx => [-2.1, -1, 0, 1, 2.1].some(lz => { const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si; return ecart(axe, x, z) < SI.L / 2 + 0.1 || CL.col.dedans(x, z); })); });
         log.push([G.length + ' voitures garées chez Solumatic, aucune sur la route', G.length >= 3 && !sur.length]);
       }
-      // la devanture, d'ouest en est : la baie, juste après elle des fenêtres, puis des fenêtres sous la bâche, puis des
-      // fenêtres à sa droite ; plus de vitrine
+      // la devanture, d'ouest en est (les photos de Teddy, 18/12/2026) : la baie dans le parement de pierre, juste après la
+      // pierre des fenêtres, puis des fenêtres sous l'enseigne, puis des fenêtres à sa droite ; plus de vitrine
       {
-        const D = LS.devanture, F = D.fenetres, apres = F.filter(f => f[0] > D.baie[1] && f[1] < D.bache[0]), sous = F.filter(f => (f[0] + f[1]) / 2 > D.bache[0] && (f[0] + f[1]) / 2 < D.bache[1]), droite = F.filter(f => f[0] > D.bache[1]);
-        log.push(['la devanture : la baie, ' + apres.length + ' fenêtres juste après (la première à ' + (F[0][0] - D.baie[1]).toFixed(2) + ' m), ' + sous.length + ' sous la bâche, ' + droite.length + ' à sa droite, ' + D.vitrines + ' vitrine',
-          D.vitrines === 0 && F[0][0] > D.baie[1] && F[0][0] - D.baie[1] < 1.0 && apres.length >= 1 && sous.length >= 2 && droite.length >= 2 && F.every((f, k) => !k || f[0] > F[k - 1][1])]);
+        const D = LS.devanture, F = D.fenetres, Pi = D.pierre || [0, 0], apres = F.filter(f => f[0] > Pi[1] && f[1] < D.bache[0]), sous = F.filter(f => (f[0] + f[1]) / 2 > D.bache[0] && (f[0] + f[1]) / 2 < D.bache[1]), droite = F.filter(f => f[0] > D.bache[1]);
+        log.push(['la devanture : la baie dans la pierre (' + Pi.map(v => v.toFixed(1)).join(' à ') + '), ' + apres.length + ' fenêtre(s) juste après (la première à ' + (F[0][0] - Pi[1]).toFixed(2) + ' m de la pierre), ' + sous.length + ' sous l\'enseigne, ' + droite.length + ' à sa droite, ' + D.vitrines + ' vitrine',
+          D.vitrines === 0 && Pi[0] < D.baie[0] && Pi[1] > D.baie[1] && F[0][0] > Pi[1] && F[0][0] - Pi[1] < 1.0 && apres.length >= 1 && sous.length >= 2 && droite.length >= 2 && F.every((f, k) => !k || f[0] > F[k - 1][1])]);
       }
       // la nuit : les lumières (lampadaires, appliques) s'allument ; le jour, elles sont éteintes
       {
@@ -9824,6 +9826,56 @@ if (scenario === 'solumatic') {
     return { dedans: J.dedans, isoles: !!CL.isoles, n: CL.scene.children.length, toit: CL.monde.toitSolu.visible };
   });
   ok(!r.dedans && !r.isoles && r.toit, `on ressort même fermé : dehors, les objets du dehors revenus (${r.n} objets)`);
+  // 11. le bâtiment d'après les photos de Teddy (18/12/2026), relevé dans ce qui est dessiné (les sommets, leur couleur,
+  // leur matière) : dehors, l'enduit crème (crepi) de la façade nord et ses lés en relief (une bande entre deux fenêtres,
+  // et aux deux bouts) ; au sud, le parement de pierre (tuffeau) de l'angle à la cloison de Soleil, l'enseigne ; dedans,
+  // les portes aubergine sur le couloir (pas la double porte du plateau à Soleil : crème), le papier peint de l'entrée et
+  // des couloirs (et nulle part au plateau ni à Soleil), le carrelage gris clair du couloir, le stratifié gris clair du
+  // plateau du support, le grès gris foncé de Soleil ; la baie de brassage de Soleil, dessinée, qu'on ne traverse pas
+  r = await ev(() => {
+    const lin = h => { const c = parseInt(h.slice(1), 16), f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return [f(c >> 16), f((c >> 8) & 255), f(c & 255)]; };
+    const de = (c, h) => { const l = lin(h); return Math.abs(c[0] - l[0]) + Math.abs(c[1] - l[1]) + Math.abs(c[2] - l[2]) < 0.006; };
+    const sommets = (noms, test) => {
+      const L = [];
+      CL.scene.traverse(o => {
+        if (!o.isMesh || !noms.includes(o.name)) return;
+        const g = o.geometry, P = g.attributes.position, C = g.attributes.color, M = g.attributes.aMat;
+        if (!P || !C) return;
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (test(x, y, z)) L.push({ x, y, z, c: [C.getX(i), C.getY(i), C.getZ(i)], t: M ? Math.round(M.getX(i)) : -1 }); }
+      });
+      return L;
+    };
+    const S = CL.solu, P = S.P, at = P.atelier, so = P.soleil, ha = P.hall, x0 = 198.245, x1 = 226, z0 = -93.28, z1 = -60;
+    // dehors, la façade nord (sa photo : quatre fenêtres) : le nu des lés à 6 cm devant le mur (un pavé : ses sommets à ses
+    // coins, en bas et en haut) ; leurs bords entre les deux angles (un de chaque côté de chaque travée de fenêtre)
+    const nord = sommets(['décor'], (x, y, z) => x > x0 - 0.28 && x < x1 + 0.28 && y > 0.2 && y < 4.5 && Math.abs(z - (z0 - 0.3 - 0.06)) < 0.004);
+    const lés = nord.filter(v => de(v.c, '#ecebe5') && v.t === 28), bords = [...new Set(lés.map(v => v.x.toFixed(2)))].length;
+    // au sud, le parement de pierre (8 cm devant le mur) ; l'enseigne
+    const pierre = sommets(['décor'], (x, y, z) => x > x0 - 0.5 && x < x1 && y > -0.05 && y < 4.5 && Math.abs(z - (z1 + 0.3 + 0.08)) < 0.004).filter(v => de(v.c, '#d5d3cc') && v.t === 1);
+    const pxs = pierre.map(v => v.x), enseigne = !!CL.scene.getObjectByName('enseigne Solumatic');
+    // dedans
+    const I = ['intérieur Solumatic'], dans = (q, x, z, m = 0) => x > q.x0 + m && x < q.x1 - m && z > q.z0 + m && z < q.z1 - m;
+    const pAt = [226 - 1.3 * 5.95, -60 - 1.3 * 6.2], pSo = [226 - 1.3 * 6.5, -60 - 1.3 * 3.62];
+    const aubAt = sommets(I, (x, y, z) => Math.abs(x - pAt[0]) < 0.7 && Math.abs(z - pAt[1]) < 0.12 && y > 0.2 && y < 2.2).filter(v => de(v.c, '#5b2d55') || de(v.c, '#4f2a4b')).length;
+    const autourSo = sommets(I, (x, y, z) => Math.abs(x - pSo[0]) < 0.12 && Math.abs(z - pSo[1]) < 1.0 && y > 0.2 && y < 2.2);
+    const aubSo = autourSo.filter(v => de(v.c, '#5b2d55') || de(v.c, '#4f2a4b')).length, cremeSo = autourSo.filter(v => de(v.c, '#e8e0cc')).length;
+    const papier = sommets(I, () => true).filter(v => v.t === 47);
+    const papierHall = papier.filter(v => dans(ha, v.x, v.z, -0.2)).length, papierPieces = papier.filter(v => dans(at, v.x, v.z, 0.05) || dans(so, v.x, v.z, 0.05)).length;
+    // (un sol : une dalle sous toute la pièce ; ses quatre coins, au ras du sol)
+    const coins = (q, y) => sommets(I, (x, yy, z) => Math.abs(yy - y) < 0.0015 && Math.min(Math.abs(x - q.x0), Math.abs(x - q.x1)) < 0.005 && Math.min(Math.abs(z - q.z0), Math.abs(z - q.z1)) < 0.005);
+    const sol = (L, t, h) => L.length >= 4 && L.every(v => v.t === t && de(v.c, h));
+    const fAt = sol(coins(at, 0.022), 25, '#b0b2b2'), fSo = sol(coins(so, 0.022), 27, '#55575a'), fCo = sol(coins({ x0, x1, z0, z1 }, 0.016), 23, '#d8d9d5');
+    const b = S.V.serveurs, boite = !!b && S.V.boites.some(B => B[0] <= b[0] + 0.01 && B[1] <= b[1] + 0.01 && B[2] >= b[2] - 0.01 && B[3] >= b[3] - 0.01);
+    const baie = b ? sommets(I, (x, y, z) => x > b[0] - 0.01 && x < b[2] + 0.01 && z > b[1] - 0.01 && z < b[3] + 0.01 && y > 1.5 && y < 2.1).filter(v => de(v.c, '#d4d5cf')).length : 0;
+    return { lés: bords / 2 + 1, nordFen: 4, pierre: pierre.length, pMin: pxs.length ? Math.min(...pxs) : 0, pMax: pxs.length ? Math.max(...pxs) : 0, enseigne, aubAt, aubSo, cremeSo, papierHall, papierPieces, fAt, fSo, fCo,
+      baie: b ? [+(b[2] - b[0]).toFixed(2), +(b[3] - b[1]).toFixed(2)] : null, boite, baieDessinee: baie, dansSoleil: !!b && dans(so, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2) };
+  });
+  ok(r.lés === r.nordFen + 1, `dehors, d'après les photos : l'enduit crème (crepi) et ses lés en relief, façade nord : ${r.lés} lés pour ${r.nordFen} fenêtres`);
+  ok(r.pierre > 0 && r.pMin < 198.3 && r.pMax > 207.5 && r.enseigne, `au sud, le parement de pierre de l'angle (x de ${r.pMin.toFixed(1)}) à la cloison de Soleil (${r.pMax.toFixed(1)}), ${r.pierre} sommets ; l'enseigne (${r.enseigne})`);
+  ok(r.aubAt > 0 && r.aubSo === 0 && r.cremeSo > 0, `dedans : la porte du plateau sur le couloir aubergine (${r.aubAt} sommets) ; la double porte du plateau à Soleil crème (${r.cremeSo}), sans aubergine (${r.aubSo})`);
+  ok(r.papierHall > 0 && r.papierPieces === 0, `le papier peint à chevrons dans l'entrée (${r.papierHall} sommets), aucun au plateau ni à Soleil (${r.papierPieces})`);
+  ok(r.fAt && r.fSo && r.fCo, `les sols : le stratifié gris clair au plateau du support (${r.fAt}), le grès gris foncé à Soleil (${r.fSo}), le carrelage gris clair de l'entrée (${r.fCo})`);
+  ok(!!r.baie && r.baie[0] >= 0.7 && r.baie[1] >= 0.8 && r.boite && r.baieDessinee > 0 && r.dansSoleil, `la baie de brassage de Soleil : ${r.baie ? r.baie.join(' x ') : 'absente'} m, dessinée (${r.baieDessinee} sommets), qu'on ne traverse pas (${r.boite})`);
 }
 
 if (scenario === 'design') {
