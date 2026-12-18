@@ -1514,3 +1514,11 @@ Banc `chat` (18/12/2026, même lot) : après ses quatre minutes de vie, le soir,
 
 Mise en ligne (18/12/2026) : poussé sur demande de Teddy (« tu vas stopper ça. c'est trop long ces vérifications. push. »), la dernière vérification complète arrêtée en cours. Les vérifications complètes précédentes s'étaient arrêtées sur `nuit`, `chien`, la musique (lenteur de la machine : seul, il passe) et `chat` ; chacun corrigé puis vert seul, avec `maison`, `sauvegarde`, `habillage`, `portes`, `soiree` et les bancs de l'agent Solumatic (`solumatic`, `abords`, les trois `lissage`). Les autres bancs n'ont pas été rejoués au complet après la fusion.
 
+## 18/12/2026 · L'heure de l'écran défile de nouveau ; la règle de mise en ligne
+
+**Teddy** : « tu vas résoudre le probleme de l'heure qui tourne pu » ; « attention encore une fois l'heure ne déroule plus, c'est bizzare ».
+
+- Cause : le 09/12/2026 (le « Bonsoir » des répliques écrites d'avance), main.js a posé `hud.heure = () => jeu.minutes` pour `hud.saluer` ; or `hud.heure(txt)` est la fonction qui écrit l'heure à l'écran et au téléphone. Le temps du jeu avançait (la nuit tombait), l'affichage restait à 17:40. Mesuré en temps réel dans Chrome : `jeu.minutes` 1060 puis 1067 en 15 s, l'écran « 17:40 ».
+- Corrigé : la fonction du « Bonsoir » s'appelle `hud.minutesJeu`. Banc `nuit` : l'heure de l'écran et celle du téléphone suivent l'heure du jeu, le « Bonsoir » à 19 h et le « Bonjour » à 10 h ; prouvé en remettant l'ancien défaut (l'écran reste à 17:40 : le contrôle échoue).
+- Règle (Teddy : « oui tu changes ») : avant de pousser, le build et les bancs liés au changement ; la vérification complète n'est plus exigée (CLAUDE.md).
+

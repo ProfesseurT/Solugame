@@ -738,7 +738,7 @@ const jeu = {
   finMission4() { montrerFin(PM.finCarte, false); },
   finMission5() { montrerFin(VX.finCarte, false); },
 };
-hud.heure = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer)
+hud.minutesJeu = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer ; pas « heure » : c'est l'affichage de l'heure, qu'elle remplaçait, l'heure de l'écran figée à 17:40 du 09/12 au 18/12/2026)
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
 function montrerFin(F, phyto) {
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
@@ -3355,7 +3355,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
-  habillage, gens3, tel, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
+  habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },

@@ -5,7 +5,7 @@ paths:
 
 # `scripts/verifie.mjs`
 
-`npm run verifie`, avant chaque push : build, mission entière en tracteur et en van, journée à la carte, cas limites, voitures et mode WTF (390 x 844), route du château et glisse, mission 2, mission 3, sauvegarde, les abords et l'intérieur de Solumatic, le vélo du joueur, Viticode et le registre sur l'ordinateur, la mission 4 (de bout en bout, l'ordinateur, les visiteurs, les livraisons du jour des invitations, la veille et le lendemain, la soirée), en parallèle, puis contrôle git (`index.html` doit être commité avec `src/`).
+`npm run verifie` (plus exigé avant chaque push depuis le 18/12/2026, Teddy : « c'est trop long ces vérifications » ; avant de pousser : le build et les bancs liés au changement ; à lancer pour un gros changement transversal) : build, mission entière en tracteur et en van, journée à la carte, cas limites, voitures et mode WTF (390 x 844), route du château et glisse, mission 2, mission 3, sauvegarde, les abords et l'intérieur de Solumatic, le vélo du joueur, Viticode et le registre sur l'ordinateur, la mission 4 (de bout en bout, l'ordinateur, les visiteurs, les livraisons du jour des invitations, la veille et le lendemain, la soirée), en parallèle, puis contrôle git (`index.html` doit être commité avec `src/`).
 
 Code 1 si quelque chose ne va pas.
 

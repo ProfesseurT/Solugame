@@ -172,10 +172,10 @@ export class Hud {
   // une bulle qui parle (passant, automobiliste, celui qui trinque), montrée duree secondes
   bulle(o, texte, duree) { o.el.textContent = this.saluer(texte); o.t = duree; o.vu = true; }
   // « Bonjour » le soir : les répliques écrites d'avance (mission 3, l'accroche des restaurateurs...) disent « Bonsoir » à
-  // partir de 18 h et la nuit, comme le salut de mission.js (SOIR) ; heure : les minutes du jeu (main.js) ; 09/12/2026
+  // partir de 18 h et la nuit, comme le salut de mission.js (SOIR) ; minutesJeu : les minutes du jeu (main.js) ; 09/12/2026
   saluer(t) {
-    if (!this.heure || typeof t !== 'string' || !t.startsWith('Bonjour')) return t;
-    const h = heureDe(this.heure());
+    if (!this.minutesJeu || typeof t !== 'string' || !t.startsWith('Bonjour')) return t;
+    const h = heureDe(this.minutesJeu());
     return h >= 18 * 60 || h < 5 * 60 ? 'Bonsoir' + t.slice(7) : t;
   }
 

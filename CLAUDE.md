@@ -87,9 +87,9 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |
 
-Première fois : `npm install`. Après toute modification de `src/` : `npm run verifie` (build, puis la mission entière en tracteur et en van ; finit sur « Prêt à pousser » ou dit quoi commiter). Essai local dans un navigateur : `npm run serve` puis http://127.0.0.1:8642/. Forcer un palier : `?qualite=faible|moyen|haut`. Le jeu fini, sans rien enregistrer : `?fin` (les prospects à découvrir) ou `?fin=tout` (les prospects livrés aussi).
+Première fois : `npm install`. Après toute modification de `src/` : `npm run build` sans erreur, puis les bancs liés au changement (ceux du module touché et de ce qui s'en sert : `node scripts/essai.mjs <scenario>`), un défaut remis pour prouver un contrôle neuf. `npm run verifie` (la vérification complète, une vingtaine de minutes) n'est plus exigé avant de pousser (Teddy, 18/12/2026 : « c'est trop long ces vérifications » ; « oui tu changes »). Essai local dans un navigateur : `npm run serve` puis http://127.0.0.1:8642/. Forcer un palier : `?qualite=faible|moyen|haut`. Le jeu fini, sans rien enregistrer : `?fin` (les prospects à découvrir) ou `?fin=tout` (les prospects livrés aussi).
 
-Adresse publique : https://professeurt.github.io/Solugame/ (GitHub Pages, branche `main`, racine, `.nojekyll`). Chaque push sur `main` met le jeu en ligne en une minute environ : ne pousser qu'après un `npm run verifie` qui finit sur « Prêt à pousser » (build, parcours tracteur et van, `index.html` dans le même commit que `src/`).
+Adresse publique : https://professeurt.github.io/Solugame/ (GitHub Pages, branche `main`, racine, `.nojekyll`). Chaque push sur `main` met le jeu en ligne en une minute environ : Claude pousse lui-même, après le build et les bancs liés au changement (`index.html` dans le même commit que `src/`).
 
 Artifact privé de test : https://claude.ai/artifact/4ajbpvSSK4StrtXKRcdWJ6 (republier depuis `dist/jeu.html`).
 

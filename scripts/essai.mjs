@@ -2812,6 +2812,15 @@ if (scenario === 'nuit') {
       touche('keyup', 'ShiftLeft', 'Shift'); touche('keyup', 'ArrowUp'); CL.step(30);
       log.push(['au clavier : la flèche fait marcher (' + marche.toFixed(1) + ' m/s), Maj courir (' + course.toFixed(1) + ' m/s)', Math.abs(marche - 1.6) < 0.15 && course > 5]);
       log.push(['17 h 40 : la lumière dorée', nuit() === 0]);
+      // l'heure de l'écran et celle du téléphone suivent l'heure du jeu (figées à 17:40 du 09/12 au 18/12/2026 : hud.heure
+      // remplacé par la fonction du « Bonsoir ») ; le « Bonsoir » des répliques écrites d'avance, le soir
+      {
+        const h0 = J.heureTxt; CL.step(60 * 9);
+        const aff = document.getElementById('heure').textContent, tel = document.getElementById('tel-h').textContent;
+        log.push([`l'heure affichée suit le jeu : ${h0} puis ${J.heureTxt} ; à l'écran ${aff}, au téléphone ${tel}`, J.heureTxt !== h0 && aff === J.heureTxt && tel === J.heureTxt]);
+        const mn = J.minutes; J.minutes = Math.floor(mn / 1440) * 1440 + 19 * 60; const soir = CL.hud.saluer('Bonjour, ici'); J.minutes = Math.floor(mn / 1440) * 1440 + 10 * 60; const matin = CL.hud.saluer('Bonjour, ici'); J.minutes = mn; CL.step(2);
+        log.push([`« Bonsoir » à 19 h (${soir}), « Bonjour » à 10 h (${matin})`, soir.startsWith('Bonsoir') && matin.startsWith('Bonjour')]);
+      }
       // la zone d'activités : la tonnellerie vit (le feu, le cercleur, la rouleuse) ; on entre chez Solumatic par la façade
       // est (l'extérieur est retiré de la scène, la caméra à hauteur d'homme, ceux qui y travaillent), les cloisons et les
       // meubles arrêtent, quelqu'un de l'équipe va chercher un café, le baby-foot joue ; on ressort, tout revient
