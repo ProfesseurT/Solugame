@@ -2974,12 +2974,14 @@ if (scenario === 'eglise') {
     }
     const bouges = CL.passants().filter((p, i) => Math.hypot(p.pos.x - P0[i][0], p.pos.z - P0[i][1]) > 1).length;
     log.push([`deux minutes à 11 h : aucun passant, cycliste ni enfant de l'école dans l'église (${dedansP}, ${dedansC}, ${dedansE}) ; ${bouges} passants sur ${P0.length} ont bougé`, dedansP + dedansC + dedansE === 0 && bouges >= P0.length / 2]);
-    // fermée la nuit : devant la porte, à 21 h, on ne rentre pas, on le dit
+    // ouverte à toute heure (Teddy, 18/12/2026 : « on peut rentrer n'importe quand ») : à 21 h, on entre, on ressort
     heure(21 * 60);
     CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10);
     const etqF = E.etq.entrer.el.textContent;
-    CL.agir(); CL.finirGeste(); CL.step(20);
-    log.push([`à 21 h, l'église est fermée : « ${etqF} », on ne rentre pas, la phrase le dit`, !J.dedans && etqF.includes('fermée') && document.querySelector('#sous-titre').textContent.includes('fermée')]);
+    CL.agir(); CL.finirGeste(2000); CL.step(20);
+    const nuitDedans = J.dedans === 'eglise';
+    CL.teleporter(L.dedans.x + 0.3, L.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(20);
+    log.push([`à 21 h, l'église est ouverte : « ${etqF} », on entre, on ressort`, nuitDedans && !J.dedans && !etqF.includes('fermée')]);
     // le jour, on entre : la porte, le fondu, l'extérieur retiré de la scène, la caméra sous les voûtes
     heure(10 * 60 + 30);
     const nScene = CL.scene.children.length;
@@ -3232,7 +3234,8 @@ if (scenario === 'eglise') {
     const dedans = J.dedans === 'eglise';
     for (let k = 0; k < 60 * 12 && J.dedans; k++) CL.step(1);
     CL.finirGeste(2000); CL.step(10);
-    log.push([`à 18 h 27 on entre ; à 18 h 30, l'église ferme : la sacristine nous raccompagne dehors (${J.heureTxt})`, dedans && !J.dedans && !CL.isoles]);
+    log.push([`à 18 h 27 on entre ; passé 18 h 30, personne ne nous fait sortir (${J.heureTxt}, ${J.dedans})`, dedans && J.dedans === 'eglise']);
+    CL.teleporter(L.dedans.x + 0.3, L.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(20);
     return log;
   }).catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r2) ok(c, msg);
@@ -9657,11 +9660,15 @@ if (scenario === 'solumatic') {
     const S = CL.solu, LS = CL.monde.lieux.solumatic, J = CL.jeu;
     J.minutes = 23 * 60; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(40);
     const etq = [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | ');
-    CL.agir(); CL.step(2);
-    const H = J.hud, st = [H.ligne, ...H.file].filter(Boolean).map(l => l.txt).find(t => /Solumatic/.test(t)) || '';
-    return { etq, st, ouverte: S.ouverte, dedans: J.dedans, la: S.gens.filter(g => g.etat !== 'absent').length };
+    // (Teddy, 18/12/2026 : « on peut rentrer n'importe quand » : on a la clé ; seul, la nuit, on allume ; en ressortant,
+    // on éteint)
+    CL.agir(); CL.finirGeste(); CL.step(60);
+    const dedans = J.dedans, lum = S.lum, quelquun = S.quelquun, la = S.gens.filter(g => g.etat !== 'absent').length;
+    CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(90);
+    return { etq, dedans, lum, quelquun, la, apres: J.dedans, lumApres: S.lum };
   });
-  ok(!r.ouverte && !r.dedans && r.la === 0 && /Fermé · l'équipe arrive demain à 7 h \d\d/.test(r.etq) && /fermé à cette heure-ci/.test(r.st), `la nuit, personne ; la porte reste fermée (« ${r.etq} » ; « ${r.st} »)`);
+  ok(r.la === 0 && !r.quelquun && /Entrer chez Solumatic/.test(r.etq) && r.dedans === 'solumatic' && r.lum === 1, `la nuit, personne ; on entre quand même (« ${r.etq} »), les lampes s'allument (${r.lum})`);
+  ok(!r.apres && r.lumApres < 0.05, `ressorti (${r.apres || 'dehors'}), les lampes s'éteignent derrière soi (${r.lumApres.toFixed(2)})`);
   await capture('solu-nuit-porte');
   // 2. le lendemain, mercredi, 7 h 54 : Romane seule, dehors, qui fume devant l'entrée ; elle a la clé, la porte est
   // ouverte ; le « fermé » entendu la veille (1.) n'est plus à l'écran, l'étiquette propose d'entrer
@@ -9820,14 +9827,16 @@ if (scenario === 'solumatic') {
     let vus = new Set();
     for (let i = 0; i < 60 * 70; i++) { CL.step(1); for (const g of S.gens) if (g.tache && g.tache.type === 'sortir' && g.mode === 'marche' && g.p.m.groupe.visible) vus.add(g.id); }
     J.minutes = 2 * 1440 + 18 * 60 + 50; CL.step(60 * 30);
-    // le bureau vide, la nuit : écrans et lampes éteints (des veilleuses), les dalles et les télés éteintes
+    const quelquun = S.quelquun;
+    // le bureau vide, la nuit, une fois ressorti : écrans et lampes éteints (des veilleuses), les dalles et les télés éteintes
+    if (J.dedans === 'solumatic') { CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); }
     J.minutes = 2 * 1440 + 22 * 60; CL.step(60);
-    return { avant, vus: [...vus], apres: S.gens.filter(g => g.etat !== 'absent').length, ouverte: S.ouverte,
+    return { avant, vus: [...vus], apres: S.gens.filter(g => g.etat !== 'absent').length, ouverte: quelquun,
       lum: S.lum, dalles: S.voileD.visible, eteints: Object.values(S.allumes).filter(v => !v).length, ecrans: Object.keys(S.ecransDe).length };
   });
   ok(r.avant.length >= 1 && r.vus.length >= 1, `18 h 25 : encore là ${r.avant.join(', ')} ; on voit partir vers la porte : ${r.vus.join(', ')}`);
-  ok(r.apres === 0 && !r.ouverte, '18 h 50 : plus personne, le bureau ferme');
-  ok(r.lum === 0 && r.dalles && r.eteints === r.ecrans, `22 h, le bureau vide : les lampes éteintes (${r.lum}), les dalles et les télés aussi, ${r.eteints} écrans éteints sur ${r.ecrans}`);
+  ok(r.apres === 0 && !r.ouverte, '18 h 50 : plus personne, le bureau se vide');
+  ok(r.lum < 0.05 && r.dalles && r.eteints === r.ecrans, `22 h, le bureau vide, ressorti : les lampes éteintes (${r.lum}), les dalles et les télés aussi, ${r.eteints} écrans éteints sur ${r.ecrans}`);
   await capture('solu-soir-vide');
   // la caméra dans un angle à plante (Teddy, 28/11/2026 : les plantes bloquaient la vue) : elle s'arrête devant le feuillage
   r = await ev(() => {

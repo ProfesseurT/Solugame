@@ -1591,8 +1591,10 @@ export class Solumatic {
   get dedans() { return this.c.jeu.dedans === 'solumatic'; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.4); }
   get porteDedans() { return this.dedans && this.pres(this.L.dedans, 1.6); }
-  // la porte s'ouvre s'il y a quelqu'un (ou si Romane est déjà là, dehors, à fumer)
-  get ouverte() { const m = this.c.jeu.minutes; return EQUIPE.some(e => etatVoulu(e, m) !== 'absent'); }
+  // la porte s'ouvre à toute heure (Teddy, 18/12/2026 : « on peut rentrer n'importe quand dans la maison, eglise et
+  // Solumatic » : on est de la maison, on a la clé) ; avant : s'il y avait quelqu'un. `quelquun` : l'équipe est là
+  get ouverte() { return true; }
+  get quelquun() { const m = this.c.jeu.minutes; return EQUIPE.some(e => etatVoulu(e, m) !== 'absent'); }
   get quand() { const m = this.c.jeu.minutes, a = prochaineArrivee(m), ja = jourDe(a), j = jourDe(m); return (ja === j ? 'à ' : ja === j + 1 ? 'demain à ' : dateJeu(ja, 'semaine') + ' à ') + heureTxt(heureDe(a)); }
   agir() {
     if (this.porteDedans) { this.passer(false); return true; }
@@ -1893,7 +1895,7 @@ export class Solumatic {
     if (vu !== this.vu) { this.vu = vu; this.voir(); }
     if ((this.tH -= dt) <= 0) { this.tH = 0.5; this.horaires(); }
     // les lampes : allumées tant que quelqu'un est dans le bâtiment (le dernier les éteint en partant), en une demi-seconde
-    let la = 0; for (const g of this.gens) if (g.mode !== 'cache' && !g.dehors) { la = 1; break; }
+    let la = this.dedans ? 1 : 0; for (const g of this.gens) if (g.mode !== 'cache' && !g.dehors) { la = 1; break; } // (entré seul, la nuit : on allume)
     if (this.lum !== la) { this.lum = Math.abs(la - this.lum) < 0.02 ? la : this.lum + (la - this.lum) * Math.min(1, dt * 5); UNI.uLampes.value = this.lum; if (this.voileD) this.voileD.visible = this.lum < 0.5; }
     if (this.dedans && this.img % 60 === 0) this.voir(); // (la nuit qui tombe, derrière les vitres)
     // la porte s'est ouverte (Romane est arrivée, elle a la clé) : le « fermé » qu'on venait d'entendre n'a plus cours

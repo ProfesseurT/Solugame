@@ -1522,3 +1522,12 @@ Mise en ligne (18/12/2026) : poussé sur demande de Teddy (« tu vas stopper ça
 - Corrigé : la fonction du « Bonsoir » s'appelle `hud.minutesJeu`. Banc `nuit` : l'heure de l'écran et celle du téléphone suivent l'heure du jeu, le « Bonsoir » à 19 h et le « Bonjour » à 10 h ; prouvé en remettant l'ancien défaut (l'écran reste à 17:40 : le contrôle échoue).
 - Règle (Teddy : « oui tu changes ») : avant de pousser, le build et les bancs liés au changement ; la vérification complète n'est plus exigée (CLAUDE.md).
 
+## 18/12/2026 · L'église et Solumatic ouverts à toute heure
+
+**Teddy** : « on peut rentrer n'importe quand dans la maison, eglise et Solumatic ».
+
+- L'église : ouverte jour et nuit (avant : de 8 h 30 à 18 h 30, la sacristine nous raccompagnait). Ceux qui y viennent gardent leurs horaires : la nuit, elle est vide.
+- Solumatic : on a la clé, on entre même quand l'équipe n'est pas là (avant : « Fermé · l'équipe arrive demain à 7 h 45 ») ; seul, la nuit, les lampes s'allument, et s'éteignent quand on ressort.
+- La maison : on y entre déjà à toute heure (« Entrer à la maison », lot du jour).
+- Bancs `eglise` et `solumatic` réécrits pour la règle nouvelle ; prouvés en remettant les anciennes heures (les trois contrôles neufs échouent).
+

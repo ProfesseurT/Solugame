@@ -2445,7 +2445,7 @@ export class Eglise {
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.3); }
   get porteDedans() { return this.dedans && !this.assis && this.pres(this.L.dedans, 1.7); }
-  get ouverte() { return ouvert(this.c.jeu.minutes, 'eglise'); }
+  get ouverte() { return true; } // (Teddy, 18/12/2026 : « on peut rentrer n'importe quand » ; avant : HORAIRES.eglise, la sacristine raccompagnait à la fermeture)
   get quand() { const m = this.c.jeu.minutes, h = heureDe(m), o = HORAIRES.eglise[0]; return (h < o ? 'à ' : 'demain à ') + `${Math.floor(o / 60)} h ${String(o % 60).padStart(2, '0')}`; }
   // un banc tout près (le bout d'un rang, côté allée), le présentoir des lumignons
   get banc() { if (!this.dedans || this.assis || this.c.jeu.auVolant) return null; const j = this.c.jeu.joueur.pos; let m = null, d = 1.05; for (const b of this.L.bancs) { if ((!b.bout && !b.stalle) || (!b.stalle && this.gens.some(o => o.banc && o.banc.rang === b.rang && o.banc.s === b.s))) continue; const e = Math.hypot(j.x - b.x - 0.4, j.z - (b.z - Math.sign(b.z - ZC) * 0.35)); if (e < d) { d = e; m = b; } } return m; }
