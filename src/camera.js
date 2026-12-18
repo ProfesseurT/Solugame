@@ -172,7 +172,7 @@ export class Camera {
   // le dessine plus).
   // (plantes : [x, z, rayon] du feuillage des grandes plantes, à la hauteur de la caméra : dans un angle, elle s'arrête
   // devant au lieu d'entrer dans le feuillage et de ne plus montrer qu'un mur de feuilles ; Solumatic, 28/11/2026)
-  interieur(dt, x, z, h, v, murs, plafond, portes = [], plantes = []) {
+  interieur(dt, x, z, h, v, murs, plafond, portes = [], plantes = [], sol0 = 0) {
     const ct = this.ctrl;
     if (ct) {
       const r = ct.cam;
@@ -215,12 +215,13 @@ export class Camera {
     if (!pret) this.dCol = libre;
     else this.dCol += (libre - this.dCol) * lisser(dt, libre < this.dCol ? 16 : 2.2);
     const d = Math.min(D, this.dCol), el = 0.3 + this.tangage * 0.45;
-    let hy = Math.min(plafond - 0.3, 1.55 + d * Math.sin(el) + (D - d) * 0.18);
+    // (sol0 : le plancher où l'on est ; l'étage de la maison, la marche de son escalier : maison.js)
+    let hy = Math.min(plafond - 0.3, sol0 + 1.55 + d * Math.sin(el) + (D - d) * 0.18);
     // la ligne de la nuque à la caméra passe sous le linteau (2,1 m) de l'embrasure qu'elle traverse ; la hauteur lissée
-    if (sP && sP < d) hy = Math.min(hy, 1.55 + 0.42 * d / sP);
+    if (sP && sP < d) hy = Math.min(hy, sol0 + 1.55 + 0.42 * d / sP);
     this.hInt = pret && this.hInt != null ? this.hInt + (hy - this.hInt) * lisser(dt, 5) : hy; hy = this.hInt;
     this.pos.set(px - yx * d * Math.cos(el), hy, pz - yz * d * Math.cos(el));
-    this.regard.set(px + yx * 1.6, 1.15 - Math.max(0, -this.tangage) * 1.5 + Math.max(0, this.tangage) * 0.5, pz + yz * 1.6);
+    this.regard.set(px + yx * 1.6, sol0 + 1.15 - Math.max(0, -this.tangage) * 1.5 + Math.max(0, this.tangage) * 0.5, pz + yz * 1.6);
     this.c.position.copy(this.pos); this.c.lookAt(this.regard);
     const fov = this.fovBase + 6;
     if (Math.abs(this.c.fov - this.fovPose) > 1e-3) this.fovBase = this.c.fov;

@@ -43,7 +43,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
-import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PORTES as PORTES_M, pieceDe, PANIER_CHIEN } from './maison.js'; // la maison du domaine, visitable
+import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
@@ -3422,15 +3422,15 @@ window.CL = {
   get etat() { return etat; },
   get joueur() { return joueur; },
   jouer() { pretAJouer = true; $('jouer').click(); }, // (essais : sans attendre la fin du chargement)
-  teleporter(x, z, h = 0) {
+  teleporter(x, z, h = 0, y = 0) {
     // (dans la maison et téléporté dehors, ou l'inverse : on y est, ou plus)
     if (!jeu.auVolant && (jeu.dedans === 'maison') !== dansMaison(x, z, -0.2) && (!jeu.dedans || jeu.dedans === 'maison')) maison.placer(dansMaison(x, z, -0.2));
-    if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h); cam.yaw = h; cam.pret = false;
+    if (jeu.auVolant) tr.placer(x, z, h); else joueur.placer(x, z, h, y); cam.yaw = h; cam.pret = false; // (y : l'étage de la maison)
   },
   // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
-  auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, Math.PI); this.step(3); },
+  auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, 0, LIT.y); this.step(3); }, // (à l'étage, tourné vers le lit)
   get maison() { return maison; },
-  PIECES_MAISON: PIECES_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z) => pieceDe(x, z), dansMaison, panierChien: PANIER_CHIEN,
+  LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {

@@ -63,6 +63,11 @@ for (const [c, t] of [['#e9ecef', T.crepi], ['#cdd0d3', T.crepi], ['#aaa69e', T.
    gaufré à chevrons du couloir et de l'entrée (type 47, papierPeint : cl_bureaux). */
 T.papierPeint = 47;
 for (const [c, t] of [['#ecebe5', T.crepi], ['#e0ded7', T.crepi], ['#d5d3cc', T.pierre], ['#5b4636', T.terre], ['#7a3f2e', T.terre], ['#b0b2b2', T.parquet], ['#55575a', T.gres], ['#d8d9d5', T.carrelage], ['#eeede8', T.papierPeint]]) TYPES.set(c, t);
+/* -- La maison du domaine (maison.js ; types 45 et 46, posés par teinter, pas de couleur réservée) : papierAncien, le papier
+   peint d'une vieille maison (des rayures de 9 cm, l'une un peu plus claire, et dans la claire un semis de petits bouquets
+   en quinconce, un peu passés) ; tomette, les tomettes hexagonales de terre cuite (16 cm), chacune sa teinte, le joint de
+   chaux, l'usure plus claire au milieu des carreaux. */
+T.papierAncien = 45; T.tomette = 46;
 // (le quartier des Varennes, quartier.js : l'enduit clair des immeubles, le bardage de bois du supermarché)
 T.enduitNeuf = 30;
 for (const [c, t] of [['#efe7d6', T.enduitNeuf], ['#ece2cc', T.enduitNeuf], ['#f1ebdf', T.enduitNeuf], ['#a97b4f', T.bois], ['#9c6f45', T.bois]]) TYPES.set(c, t);
@@ -546,6 +551,24 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
     float d = min(fq, 1.0 - fq) * 0.1, e = min(p.x - c, c + 1.0 - p.x) * 0.05;
     k = 0.965 + 0.012 * f + 0.01 * g + 0.022 * smoothstep(0.5, 0.15, fq) * smoothstep(0.0, 0.012, d) - 0.04 * cl_joint(d, 0.0025) - 0.025 * cl_joint(e, 0.0015);
     k *= mix(0.93, 1.0, smoothstep(0.0, 0.5, vPosM.y));
+  } else if (m == 45) {
+    // papier peint ancien : rayures de 9 cm ; dans la claire, des bouquets de 4 cm en quinconce (16 cm), d'une teinte plus
+    // chaude ; le papier un rien passé (taches douces), le lé de 50 cm et son raccord à peine visible
+    float sx = uv.x / 0.09, ry = mod(floor(sx), 2.0), ex = min(fract(sx), 1.0 - fract(sx)) * 0.09;
+    vec2 p = vec2(uv.x / 0.18 - 0.75, uv.y / 0.16); p.y += 0.5 * mod(floor(p.x + 0.5), 2.0);
+    vec2 q = (fract(p + 0.5) - 0.5) * vec2(0.18, 0.16);
+    float bq = (1.0 - smoothstep(0.012, 0.02, length(q))) * ry, tige = (1.0 - smoothstep(0.002, 0.004, abs(q.x))) * step(-0.034, q.y) * step(q.y, -0.012) * ry;
+    col = mix(col, col * vec3(0.88, 0.76, 0.74), bq * 0.6) * mix(1.0, 0.93, tige);
+    k = (0.955 + 0.03 * ry + 0.02 * f + 0.012 * g) * (1.0 - 0.035 * cl_joint(ex, 0.0015)) * (1.0 - 0.03 * cl_joint(abs(fract(uv.x / 0.5 + 0.13) - 0.5) * 0.5 - 0.249, 0.0008));
+  } else if (m == 46) {
+    // tomettes : hexagones de 16 cm (sur plat), chacune sa teinte de terre cuite, un peu plus pâle au milieu (l'usure), le
+    // joint de chaux clair
+    vec2 r = vec2(1.0, 1.7320508), p = uv / 0.092, a = mod(p, r) - r * 0.5, b = mod(p - r * 0.5, r) - r * 0.5;
+    vec2 gv = dot(a, a) < dot(b, b) ? a : b, id = floor((p - gv) * 2.0 + 0.5);
+    vec2 ab = abs(gv); float hx = max(dot(ab, vec2(0.5, 0.8660254)), ab.x), e = (0.5 - hx) * 0.092;
+    col *= mix(vec3(1.0), vec3(1.1, 0.93, 0.84), h21(id)) * (0.9 + 0.14 * h21(id + 5.0));
+    k = (0.94 + 0.05 * f + 0.03 * g) * mix(1.06, 0.97, smoothstep(0.0, 0.42, hx));
+    col = mix(col, col * vec3(0.95, 1.02, 1.08) + vec3(0.1, 0.09, 0.08), cl_joint(e, 0.0018));
   }
   return col * k;
 }
@@ -611,7 +634,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   float lat = 9.0, hbC = 0.0;
   if (vMat > ${CHEMIN.min.toFixed(1)}) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
-  if ((m >= 21 && m <= 27) || m == 47) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic)
+  if ((m >= 21 && m <= 27) || (m >= 45 && m <= 47)) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic ; la maison du domaine, 45 et 46)
   if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
   float sillon = 0.0;
   if (m == 13) col = cl_champ(vPosM.xz, sillon);

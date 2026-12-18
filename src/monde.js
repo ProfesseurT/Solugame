@@ -15,7 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
 import { construireEglise } from './eglise.js';
-import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
+import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
@@ -1202,9 +1202,10 @@ void main() {
     const pierre = genre !== 'taille', ardoise = o.toit || [ARD, ARD2, '#62666f'][Math.floor(hm(8) * 3)];
     // (creux : le rez-de-chaussée creusé, la maison du domaine qu'on visite ; maison.js. Le bloc commence à l'étage, les murs
     // du bas sont faits plus loin, percés aux fenêtres et à la porte ; le soubassement, une bande le long de chaque mur)
-    const HC = 2.95, EP = 0.45, VC = o.creux ? [] : null;
+    // (creux, l'étage aussi : ses murs percés jusqu'à H2, le plafond de l'étage ; au-dessus, les combles restent pleins)
+    const HC = 2.95, EP = 0.45, VC = o.creux ? [] : null, H2 = 5.65;
     if (o.creux) {
-      L.push(B(w, h - HC, d, mur, 0, HC + (h - HC) / 2, 0));
+      L.push(B(w, h - H2, d, mur, 0, H2 + (h - H2) / 2, 0));
       const so = o.socle || '#b9a98b', ex = 0.07;
       L.push(B(w + 2 * ex, 0.6, EP + ex, so, 0, 0.3, -d / 2 + (EP - ex) / 2), B(EP + ex, 0.6, d - 2 * EP, so, -w / 2 + (EP - ex) / 2, 0.3, 0), B(EP + ex, 0.6, d - 2 * EP, so, w / 2 - (EP - ex) / 2, 0.3, 0));
     } else L.push(B(w, h, d, mur, 0, h / 2, 0));
@@ -1229,7 +1230,7 @@ void main() {
     const etages = o.etages ?? Math.max(1, Math.floor((h - 0.3) / 2.8)), nf = o.nf ?? Math.max(1, Math.floor(w / 3.1));
     const porte = o.porte ?? Math.floor(nf / 2), colX = i => -w / 2 + (i + 0.5) * w / nf;
     for (let e = 0; e < etages; e++) for (let i = 0; i < nf; i++) {
-      const x = colX(i), y = 1.75 + e * 2.8, vit = o.creux && e === 0 ? VC : null;
+      const x = colX(i), y = 1.75 + e * 2.8, vit = o.creux ? VC : null; // (creux : de vraies vitres aux deux niveaux)
       fenetre(L, x, y, -d / 2, -1, o.volets, pierre, vit);
       // (tirage : une maison qui reçoit une devanture après coup, le laboratoire : on tire quand même au sort les fenêtres
       // qu'elle remplace, la suite du tirage du monde ne bouge pas)
@@ -1262,20 +1263,26 @@ void main() {
     // 2,25 m) ; le soubassement de la façade, ouvert à la porte
     if (o.creux) {
       const fy0 = 1.75 - 0.67, fy1 = 1.75 + 0.67, xp = colX(porte);
-      const percer = (z0, z1, trous) => {
+      // (percer : un mur de yb à yh ; ses trous [centre, largeur, bas, haut])
+      const percer = (z0, z1, trous, yb = 0, yh = HC) => {
         let p = -w / 2;
+        const H = yh - yb, M = (yb + yh) / 2;
         for (const [m, l, y0, y1] of trous) {
-          if (m - l / 2 > p) L.push(B(m - l / 2 - p, HC, z1 - z0, mur, (p + m - l / 2) / 2, HC / 2, (z0 + z1) / 2));
-          if (y0 > 0) L.push(B(l, y0, z1 - z0, mur, m, y0 / 2, (z0 + z1) / 2));
-          L.push(B(l, HC - y1, z1 - z0, mur, m, (y1 + HC) / 2, (z0 + z1) / 2));
+          if (m - l / 2 > p) L.push(B(m - l / 2 - p, H, z1 - z0, mur, (p + m - l / 2) / 2, M, (z0 + z1) / 2));
+          if (y0 > yb) L.push(B(l, y0 - yb, z1 - z0, mur, m, (yb + y0) / 2, (z0 + z1) / 2));
+          L.push(B(l, yh - y1, z1 - z0, mur, m, (y1 + yh) / 2, (z0 + z1) / 2));
           p = m + l / 2;
         }
-        if (w / 2 > p) L.push(B(w / 2 - p, HC, z1 - z0, mur, (p + w / 2) / 2, HC / 2, (z0 + z1) / 2));
+        if (w / 2 > p) L.push(B(w / 2 - p, H, z1 - z0, mur, (p + w / 2) / 2, M, (z0 + z1) / 2));
       };
-      const fen = i => [colX(i), 0.98, fy0, fy1];
+      const fen = i => [colX(i), 0.98, fy0, fy1], fen2 = i => [colX(i), 0.98, fy0 + 2.8, fy1 + 2.8];
       percer(d / 2 - EP, d / 2, [...Array(nf).keys()].map(i => (i === porte ? [xp, 1.15, 0, 2.25] : fen(i))));
       percer(-d / 2, -d / 2 + EP, [...Array(nf).keys()].map(fen));
       for (const s of [-1, 1]) L.push(B(EP, HC, d - 2 * EP, mur, s * (w / 2 - EP / 2), HC / 2, 0));
+      // l'étage : ses fenêtres (de 3,88 à 5,22 m), ses pignons
+      percer(d / 2 - EP, d / 2, [...Array(nf).keys()].map(fen2), HC, H2);
+      percer(-d / 2, -d / 2 + EP, [...Array(nf).keys()].map(fen2), HC, H2);
+      for (const s of [-1, 1]) L.push(B(EP, H2 - HC, d - 2 * EP, mur, s * (w / 2 - EP / 2), (HC + H2) / 2, 0));
       const so = o.socle || '#b9a98b', ex = 0.07;
       for (const s of [-1, 1]) { const a = s < 0 ? -w / 2 - ex : xp + 0.575, b = s < 0 ? xp - 0.575 : w / 2 + ex; L.push(B(b - a, 0.6, EP + ex, so, (a + b) / 2, 0.3, d / 2 - (EP - ex) / 2)); }
     }
@@ -1427,8 +1434,9 @@ void main() {
     const mI = new THREE.Mesh(indexer(fusion(I.G), true), MAT);
     mI.castShadow = false; mI.receiveShadow = true; mI.matrixAutoUpdate = false; mI.name = 'intérieur de la maison';
     scene.add(mI);
-    for (const b of I.boites) col.boite(...b);
-    interieurs.push(I.lumiere);
+    // (chaque boîte à son niveau : celles du bas n'arrêtent pas à l'étage, ni celles de l'étage en bas ; maison.js : ETAGE)
+    for (const b of I.boites) { const k = col.boite(b[0], b[1], b[2], b[3]); if (b[4] === 'bas') k.sous = ETAGE_MAISON.bascule; else if (b[4] === 'haut') k.sur = ETAGE_MAISON.bascule; }
+    for (const l of I.lumiere) interieurs.push(l);
     // les vitres du rez-de-chaussée (maison.js : leur teinte, de près, de loin, la nuit)
     const V = []; poser(VC, o.x, o.z, 0, V);
     const mV = new THREE.Mesh(fusion(V), new THREE.MeshBasicMaterial({ color: '#2f3c4f', transparent: true, opacity: 0.9, depthWrite: false }));
@@ -1439,7 +1447,7 @@ void main() {
     P.pivot.add(mP); P.pivot.position.set(xw - 0.575, 0, Z1 - 0.09); scene.add(P.pivot);
     const volet = new THREE.Group(), mVo = new THREE.Mesh(B(0.2, 0.22, 0.012, '#e9e7e1', 0, -0.115, 0), MAT);
     volet.add(mVo); volet.position.set(CHATIERE_MAISON.x - (xw - 0.575), 0.32, 0); P.pivot.add(volet);
-    Object.assign(MONDE_MAISON, { interieur: mI, vitres: mV, porte: P.pivot, volet, colPorte, murs: I.murs, anim: I.anim });
+    Object.assign(MONDE_MAISON, { interieur: mI, vitres: mV, porte: P.pivot, volet, colPorte, murs: I.murs, mursH: I.mursH, mursE: I.mursE, anim: I.anim });
   }
   /* Le chai (façade vers l'ouest) et, au bout sud, le bureau du chai : une vraie pièce où l'on entre par une porte de la
      façade. Même extérieur qu'une maison (mêmes fenêtres, mêmes tirages au sort), mais le volume est fait de plusieurs

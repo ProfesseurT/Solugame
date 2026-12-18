@@ -4,14 +4,19 @@
 // l'interieur. Le chat peut rentrer aussi »).
 //
 // La maison de 16 x 10 m (monde.js : maison, `creux`) a son rez-de-chaussée creusé sur place : on y entre par la porte de
-// la façade, on voit la cour par les fenêtres (de vraies vitres), le chat passe par sa chatière. L'étage reste plein
-// (l'escalier, derrière sa porte, y monte). Murs de tuffeau de 45 cm, plafond à 2,75 m sous des poutres de chêne.
+// la façade, on voit la cour par les fenêtres (de vraies vitres), le chat passe par sa chatière. Murs de tuffeau de 45 cm,
+// plafond à 2,75 m sous des poutres de chêne. L'étage (Teddy, 18/12/2026 : « améliore la texture dans la maison et ajoute
+// l'étage et la fameuse chambre qui permet d'arriver au matin ») : l'escalier de chêne part de l'entrée, seize marches et
+// leur tapis rouge ; en haut, le palier et sa rampe au-dessus de la cage, la chambre (le grand lit : on y dort, on s'y
+// réveille au matin ; sa cheminée de marbre et son trumeau), le bureau (la carte des parcelles), la lingerie (la machine à
+// coudre, la table à repasser) et la salle d'eau. Plancher à 3 m, plafond à 2,60 m au-dessus. Le chat reste en bas.
 // Les pièces : l'entrée et son couloir (le banc, les manteaux, les bottes, la console et ses clés), la cuisine (la table
 // de ferme, la cuisinière émaillée et sa marmite, l'évier de grès sous la fenêtre, le vaisselier, le frigo, les gamelles du
 // chat), le cellier (les bocaux, le casier à bouteilles, le lave-linge), la salle de bain (la baignoire à pattes, le lavabo
 // sur son meuble), les toilettes (la chasse d'eau haute), le séjour (la cheminée de tuffeau et son feu, le canapé, les deux
-// fauteuils, la bibliothèque, le secrétaire, l'horloge comtoise, le sapin de Noël : on est en décembre), la chambre (le lit
-// et son édredon, les chevets, l'armoire, la commode). Coordonnées du monde (la maison n'est pas tournée).
+// fauteuils, la bibliothèque, le secrétaire, l'horloge comtoise, le sapin de Noël : on est en décembre), le salon de
+// musique (le piano droit, la bibliothèque, le gramophone ; c'était la chambre avant l'étage). Coordonnées du monde (la
+// maison n'est pas tournée).
 //
 // Ce module : le plan (`MAISON`, `PIECES`, ses portes), l'intérieur construit une fois (`interieurMaison`, appelé par
 // monde.js) et la maison côté jeu (`Maison` : la porte, le lit, la caméra, ce qui vit dedans).
@@ -19,6 +24,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B, C, S, UNI, T, teinter, fusion } from './modeles.js';
 import { $, lisse, mix, heureDe } from './outils.js';
+import { etage } from './relief.js';
 
 // l'intérieur du rez-de-chaussée (faces des murs de 45 cm), la hauteur sous plafond
 export const MAISON = { x0: -107.55, x1: -92.45, z0: -68.55, z1: -59.45, HP: 2.75, cx: -100, cz: -64 };
@@ -30,11 +36,36 @@ export const PIECES = {
   entree: [[-101.54, -62.54, -98.46, -59.45, { n: [-101.54, -99.36] }], [-101.54, -66.84, -99.36, -62.54, { s: [-101.54, -99.36] }]], // (le vestibule ouvert sur le couloir)
   wc: [[-101.54, -68.55, -99.36, -66.96]],
   sejour: [[-98.34, -64.15, -92.45, -59.45]],
-  chambre: [[-98.34, -68.55, -92.45, -64.45]],
+  musique: [[-98.34, -68.55, -92.45, -64.45]],
 };
-// une pièce, d'après un point (null : dehors, ou dans un mur)
-export function pieceDe(x, z, m = 0) {
-  for (const k in PIECES) for (const [x0, z0, x1, z1] of PIECES[k]) if (x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m) return k;
+// l'étage : son plancher (y), sa hauteur sous plafond ; au-dessus de 1,5 m (bascule), on est à l'étage (relief.js : sol ;
+// les boîtes de chaque niveau, monde.js : maisonCreuse)
+export const ETAGE = { y: 3.0, HP: 2.6, bascule: 1.5 };
+// l'escalier : une volée droite de seize marches (18,75 cm, giron de 29 cm), de la porte de l'entrée (en bas, au sud) au
+// palier (en haut, au nord), entre la cloison du couloir et le mur de refend
+export const ESCALIER = { x0: -99.24, x1: -98.46, zBas: -62.7, zHaut: -67.1, n: 16 };
+export const surEscalier = (x, z) => x > ESCALIER.x0 - 0.05 && x < ESCALIER.x1 + 0.05 && z < ESCALIER.zBas && z > ESCALIER.zHaut;
+// le sol de la maison (relief.js : sol) : sur l'escalier, une pente douce de la première marche au palier (les marches sont
+// dessinées) ; à l'étage, son plancher ; au rez-de-chaussée, null (le sol d'ici)
+export function solMaison(x, z, y) {
+  if (surEscalier(x, z)) return ETAGE.y * Math.min(1, Math.max(0, (ESCALIER.zBas - z) / (ESCALIER.zBas - ESCALIER.zHaut)));
+  return y > ETAGE.bascule ? ETAGE.y : null;
+}
+etage({ x0: -108, z0: -69, x1: -92, z1: -59, sol: solMaison });
+// les pièces de l'étage ; le palier a trois morceaux autour de la cage de l'escalier (le haut des marches, la galerie le
+// long de la rampe, le bout côté cour)
+export const PIECES_HAUT = {
+  palier: [[-101.54, -68.55, -98.46, -67.1, { s: [-101.54, -98.46] }], [-101.54, -67.1, -99.36, -62.6, { n: [-101.54, -99.36], s: [-101.54, -99.36], e: [-67.1, -62.6] }],
+    [-101.54, -62.6, -98.46, -59.45, { n: [-101.54, -98.46] }]],
+  chambre: [[-98.34, -64.24, -92.45, -59.45]],
+  bureau: [[-98.34, -68.55, -92.45, -64.36]],
+  lingerie: [[-107.55, -63.94, -101.66, -59.45]],
+  toilette: [[-107.55, -68.55, -101.66, -64.06]],
+};
+// une pièce, d'après un point (null : dehors, ou dans un mur) ; y : à l'étage au-dessus de 1,5 m
+export function pieceDe(x, z, m = 0, y = 0) {
+  const P = y > ETAGE.bascule ? PIECES_HAUT : PIECES;
+  for (const k in P) for (const [x0, z0, x1, z1] of P[k]) if (x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m) return k;
   return null;
 }
 // dans l'emprise de la maison (murs compris) ?
@@ -48,20 +79,20 @@ export const PORTES = [
   { a: 'cuisine', b: 'cellier', pa: [-106.0, -63.6], pb: [-106.0, -64.4] },
   { a: 'entree', b: 'sdb', pa: [-101.2, -65.6], pb: [-102.0, -65.6] },
   { a: 'entree', b: 'wc', pa: [-100.47, -66.5], pb: [-100.47, -67.3] },
-  { a: 'sejour', b: 'chambre', pa: [-97.62, -63.8], pb: [-97.62, -64.8] },
+  { a: 'sejour', b: 'musique', pa: [-97.62, -63.8], pb: [-97.62, -64.8] },
 ];
 // la porte d'entrée : dehors, le seuil, dedans (gestes.js : passer ; cap : vers l'intérieur, le nord) ; la chatière
 export const ENTREE = { dehors: { x: -100, z: -58.3 }, seuil: { x: -100, z: -59.25 }, dedans: { x: -100, z: -60.45 }, cap: Math.PI };
 export const CHATIERE = { x: -99.78, dehors: [-99.78, -58.5], dedans: [-99.78, -60.0], z: -59.09 };
-// le lit : on s'assoit sur son bord (gestes.js : asseoir ; devant, la chaise), on s'y couche
-export const LIT = { devant: { x: -93.75, z: -65.15 }, chaise: { x: -93.75, z: -65.78, h: 0 }, etq: { x: -93.75, y: 1.3, z: -66.2 } };
+// le lit, à l'étage : on s'assoit sur son bord (gestes.js : asseoir ; devant, la chaise ; y : le plancher), on s'y couche
+export const LIT = { devant: { x: -93.75, z: -63.3 }, chaise: { x: -93.75, z: -62.67, h: Math.PI }, etq: { x: -93.75, y: ETAGE.y + 1.3, z: -62.3 }, y: ETAGE.y };
 // les coins du chat dedans (chat.js) : un perchoir (y : sa hauteur ; sol : où il saute pour en descendre ; pied : où il
 // prend son élan) ou un coin par terre
 export const COINS_CHAT = [
   { nom: 'fauteuil', x: -96.9, z: -62.38, y: 0.5, h: Math.PI / 2, pied: [-96.25, -62.4], sol: [-96.25, -62.4], perche: true },
   { nom: 'canape', x: -94.65, z: -61.12, y: 0.55, h: Math.PI, pied: [-94.3, -61.8], sol: [-94.3, -61.8], perche: true },
   { nom: 'fenetre', x: -96.8, z: -59.24, y: 1.1, h: 0, pied: [-96.8, -60.2], sol: [-96.8, -60.2], perche: true },
-  { nom: 'lit', x: -93.5, z: -66.85, y: 0.66, h: Math.PI / 2, pied: [-95.15, -67.0], sol: [-95.15, -67.0], perche: true },
+  { nom: 'piano', x: -92.78, z: -66.35, y: 1.3, h: -Math.PI / 2, pied: [-93.75, -65.75], sol: [-93.75, -65.75], perche: true }, // (sur le piano droit)
   { nom: 'coussin', x: -93.85, z: -63.55, h: -0.4, perche: false },
   { nom: 'tapis', x: -94.25, z: -62.95, h: Math.PI, perche: false }, // (à côté du panier du chien)
   { nom: 'gamelles', x: -102.6, z: -63.15, h: Math.PI, perche: false, mange: true },
@@ -77,118 +108,199 @@ const ROUILLE = '#a5583a', ROUGE = '#9e3b32', VERT_SAPIN = '#2f5a35';
    Rend { G : les géométries (MAT), boites : les collisions [x0, z0, x1, z1] (murs, cloisons et meubles), murs : celles des
    murs seuls (la caméra), lumiere : definirInterieur, anim : ce qui bouge (repères), porte : la porte d'entrée }. */
 export function interieurMaison() {
-  const G = [], boites = [], murs = [], { x0: X0, x1: X1, z0: Z0, z1: Z1, HP } = MAISON;
+  const G = [], boites = [], murs = [], mursH = [], mursE = [], { x0: X0, x1: X1, z0: Z0, z1: Z1, HP } = MAISON, ET = ETAGE.y, YH = ET + ETAGE.HP;
   const box = (x0, y0, z0, x1, y1, z1, c) => G.push(B(x1 - x0, y1 - y0, z1 - z0, c, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
-  const col = (x0, z0, x1, z1) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
-  const mur = (x0, z0, x1, z1) => { col(x0, z0, x1, z1); murs.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); };
+  // (les boîtes : [x0, z0, x1, z1, niveau] ; 'bas' n'arrête qu'au rez-de-chaussée, 'haut' qu'à l'étage ; murs, mursH : celles
+  // des murs pour la caméra, en bas et à l'étage ; mursE : sur l'escalier)
+  const col = (x0, z0, x1, z1, n = 'bas') => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), n]);
+  const mur = (x0, z0, x1, z1, n = 'bas') => { col(x0, z0, x1, z1, n); (n === 'haut' ? mursH : murs).push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); };
   // un repère tourné : (lx, lz) autour de (x, z), lz vers l'avant (cap h)
   const R = (x, z, h) => (lx, lz) => [x + lx * Math.cos(h) + lz * Math.sin(h), z - lx * Math.sin(h) + lz * Math.cos(h)];
   const bx = (r, h, w, hh, d, c, lx, y, lz) => { const [X, Z] = r(lx, lz); G.push(B(w, hh, d, c, X, y, Z, h)); };
   const cy = (r, ra, rb, hh, c, lx, y, lz, seg = 8) => { const [X, Z] = r(lx, lz); G.push(C(ra, rb, hh, seg, c, X, y, Z)); };
   const sp = (r, ra, c, lx, y, lz, sx = 1, sy = 1, sz = 1) => { const [X, Z] = r(lx, lz); G.push(S(ra, c, X, y, Z, sx, sy, sz)); };
   // l'emprise d'un meuble (cap multiple d'un quart de tour) : w de large, d de profond, autour de (lx, lz)
-  const emprise = (r, h, w, d, lx = 0, lz = 0) => { const [X, Z] = r(lx, lz), q = Math.abs(Math.sin(h)) > 0.5; col(X - (q ? d : w) / 2, Z - (q ? w : d) / 2, X + (q ? d : w) / 2, Z + (q ? w : d) / 2); };
+  const emprise = (r, h, w, d, lx = 0, lz = 0, n = 'bas') => { const [X, Z] = r(lx, lz), q = Math.abs(Math.sin(h)) > 0.5; col(X - (q ? d : w) / 2, Z - (q ? w : d) / 2, X + (q ? d : w) / 2, Z + (q ? w : d) / 2, n); };
 
   /* -- les murs : les cloisons (12 cm), le refend du séjour (30 cm, la cheminée y est adossée), leurs portes ; les murs de
-     tuffeau de la maison (monde.js) arrêtent déjà : ici, leurs boîtes pour la caméra */
+     tuffeau de la maison (monde.js) arrêtent déjà : ici, leurs boîtes pour la caméra. Chaque niveau a les siens (n : 'bas',
+     de 0 à 2,75 m ; 'haut', du plafond du bas à celui de l'étage) ; les boîtes de l'un n'arrêtent pas qui est à l'autre */
   const CL = 0.06, H_PORTE = 2.05, CLOISON = '#e4ddd0';
-  murs.push([-108, -69, -92, Z0], [-108, Z1, -92, -59], [-108, -69, X0, -59], [X1, -69, -92, -59]);
+  for (const m of [[-108, -69, -92, Z0], [-108, Z1, -92, -59], [-108, -69, X0, -59], [X1, -69, -92, -59]]) { murs.push(m); mursH.push(m); mursE.push(m); }
   // une cloison (axe 'z' : le long de z, en x = c ; 'x' : le long de x, en z = c), de a à b, percée de portes [centre,
-  // largeur, hauteur] (le linteau au-dessus) ; fermee : la porte est dessinée fermée, la cloison arrête quand même
-  const cloison = (axe, c, a, b, trous = [], ep = CL, fermee = false) => {
-    const pave = (u0, u1, y0, y1) => (axe === 'z' ? box(c - ep, y0, u0, c + ep, y1, u1, CLOISON) : box(u0, y0, c - ep, u1, y1, c + ep, CLOISON));
-    const bloc = (u0, u1) => (axe === 'z' ? mur(c - ep, u0, c + ep, u1) : mur(u0, c - ep, u1, c + ep));
+  // largeur, hauteur] (le linteau au-dessus) ; fermee : la porte est dessinée fermée, la cloison arrête quand même ; n : le
+  // niveau (à l'étage, la cloison monte du plafond du bas, sous le plancher, jusqu'au plafond de l'étage)
+  const cloison = (axe, c, a, b, trous = [], ep = CL, fermee = false, n = 'bas') => {
+    const y0 = n === 'haut' ? HP : 0, y1 = n === 'haut' ? YH : HP, ys = n === 'haut' ? ET : 0;
+    const pave = (u0, u1, v0, v1) => (axe === 'z' ? box(c - ep, v0, u0, c + ep, v1, u1, CLOISON) : box(u0, v0, c - ep, u1, v1, c + ep, CLOISON));
+    const bloc = (u0, u1) => (axe === 'z' ? mur(c - ep, u0, c + ep, u1, n) : mur(u0, c - ep, u1, c + ep, n));
     let p = a;
     for (const [m, l, hp] of [...trous].sort((s, t) => s[0] - t[0])) {
       const q = m - l / 2;
-      if (q > p + 0.01) { pave(p, q, 0, HP); bloc(p, q); }
-      pave(q, m + l / 2, hp, HP); if (fermee) bloc(q, m + l / 2);
+      if (q > p + 0.01) { pave(p, q, y0, y1); bloc(p, q); }
+      pave(q, m + l / 2, ys + hp, y1); if (fermee) bloc(q, m + l / 2);
+      if (n === 'haut') pave(q, m + l / 2, y0, ys); // (sous le seuil, l'épaisseur du plancher)
       p = m + l / 2;
     }
-    if (b > p + 0.01) { pave(p, b, 0, HP); bloc(p, b); }
+    if (b > p + 0.01) { pave(p, b, y0, y1); bloc(p, b); }
   };
   cloison('z', -101.6, Z0, Z1, [[-65.6, 0.8, H_PORTE], [-61.2, 0.85, H_PORTE]]);   // A : cuisine, salle de bain | entrée
-  cloison('z', -98.4, Z0, Z1, [[-61.2, 1.3, 2.15]]);                              // B : entrée | séjour, chambre
+  cloison('z', -98.4, Z0, Z1, [[-61.2, 1.3, 2.15]]);                              // B : entrée | séjour, salon de musique
   cloison('z', -99.3, Z0, -62.6);                                                  // C : l'escalier | le couloir, les toilettes
   cloison('x', -64.0, X0, -101.66, [[-106.0, 0.86, H_PORTE]]);                     // D : cuisine | cellier, salle de bain
   cloison('z', -104.6, Z0, -64.06);                                                // E : cellier | salle de bain
   cloison('x', -66.9, -101.54, -99.36, [[-100.47, 0.75, H_PORTE]]);                // W : les toilettes
-  cloison('x', -62.6, -99.24, -98.46, [[-98.85, 0.7, H_PORTE]], CL, true);         // S : la porte de l'escalier (fermée)
-  cloison('x', -64.3, -98.34, X1, [[-97.62, 0.85, H_PORTE]], 0.15);                // le refend : séjour | chambre
-  // les fenêtres des murs de la maison : x, et le côté
+  cloison('x', -62.6, -99.24, -98.46, [[-98.85, 0.76, H_PORTE]]);                  // S : la porte de l'escalier (ouverte)
+  cloison('x', -64.3, -98.34, X1, [[-97.62, 0.85, H_PORTE]], 0.15);                // le refend : séjour | salon de musique
+  // l'étage : le palier au milieu (au-dessus de l'entrée et de la cage), la lingerie et la salle d'eau à l'ouest, la chambre
+  // et le bureau à l'est
+  cloison('z', -101.6, Z0, Z1, [[-65.6, 0.8, H_PORTE], [-61.2, 0.85, H_PORTE]], CL, false, 'haut'); // palier | salle d'eau, lingerie
+  cloison('x', -64.0, X0, -101.66, [], CL, false, 'haut');                                          // lingerie | salle d'eau
+  cloison('z', -98.4, Z0, Z1, [[-67.85, 0.8, H_PORTE], [-61.0, 0.85, H_PORTE]], CL, false, 'haut');  // palier, cage | bureau, chambre
+  cloison('x', -64.3, -98.34, X1, [], CL, false, 'haut');                                           // chambre | bureau
+  // la rampe autour de la cage (le long de la galerie, au bout côté cour) : elle arrête à l'étage
+  col(-99.34, -67.13, -99.26, -62.53, 'haut'); col(-99.34, -62.61, -98.46, -62.53, 'haut');
+  // (la caméra sur l'escalier : entre ses deux murs, sans repasser la porte du bas)
+  mursE.push([-99.36, -67.1, -99.24, -62.5], [-98.46, -69, -98.34, -59], [-99.36, -62.62, -98.34, -62.5]);
+  // les fenêtres des murs de la maison : x, et le côté (à l'étage, cinq de chaque côté : au-dessus de la porte aussi)
   const FEN = { s: [-106.4, -103.2, -96.8, -93.6], n: [-106.4, -103.2, -100, -96.8, -93.6] }, FY0 = 1.08, FY1 = 2.42, FW = 0.98;
-  // les trous de chaque côté de chaque pièce, pour habiller ses murs : [côté, centre, largeur, bas, haut]
-  const trousDe = (q, cote) => {
-    const T = [], [x0, z0, x1, z1] = q, le = (c, m, l, b, h) => T.push([m, l, b, h]);
+  const FEN_H = { s: [-106.4, -103.2, -100, -96.8, -93.6], n: [-106.4, -103.2, -100, -96.8, -93.6] }, FY0_H = 0.88, FY1_H = 2.22; // (monde.js : à 4,55 m, au plancher près)
+  // les portes dans les cloisons : [coordonnée du mur, centre, largeur, hauteur, axe du mur]
+  const PORTES_MURS = [[-101.6, -61.2, 0.85, H_PORTE, 'z'], [-101.6, -65.6, 0.8, H_PORTE, 'z'], [-98.4, -61.2, 1.3, 2.15, 'z'], [-64.0, -106.0, 0.86, H_PORTE, 'x'],
+    [-66.9, -100.47, 0.75, H_PORTE, 'x'], [-64.3, -97.62, 0.85, H_PORTE, 'x'], [-62.6, -98.85, 0.76, H_PORTE, 'x']];
+  const PORTES_MURS_H = [[-101.6, -61.2, 0.85, H_PORTE, 'z'], [-101.6, -65.6, 0.8, H_PORTE, 'z'], [-98.4, -67.85, 0.8, H_PORTE, 'z'], [-98.4, -61.0, 0.85, H_PORTE, 'z']];
+  // les trous de chaque côté de chaque pièce, pour habiller ses murs : [côté, centre, largeur, bas, haut] (hauteurs depuis le
+  // plancher du niveau)
+  const trousDe = (q, cote, n) => {
+    const T = [], [x0, z0, x1, z1] = q, le = (c, m, l, b, h) => T.push([m, l, b, h]), haut = n === 'haut', F = haut ? FEN_H : FEN, f0 = haut ? FY0_H : FY0, f1 = haut ? FY1_H : FY1;
     const surX = cote === 's' || cote === 'n', c = { s: z1, n: z0, e: x1, o: x0 }[cote], a = surX ? x0 : z0, b = surX ? x1 : z1;
     const dans = m => m > a - 0.01 && m < b + 0.01;
     if (q[4] && q[4][cote]) { const [u0, u1] = q[4][cote]; le(c, (u0 + u1) / 2, u1 - u0, 0, HP + 1); } // (ouvert sur l'autre morceau de la pièce)
-    if (cote === 's' && Math.abs(c - Z1) < 0.01) { for (const x of FEN.s) if (dans(x)) le(c, x, FW, FY0, FY1); if (dans(-100)) le(c, -100, 1.15, 0, 2.25); }
-    if (cote === 'n' && Math.abs(c - Z0) < 0.01) for (const x of FEN.n) if (dans(x)) le(c, x, FW, FY0, FY1);
-    for (const [cc, m, l, h, ax] of PORTES_MURS) if (ax === (surX ? 'x' : 'z') && Math.abs(cc - c) < 0.2 && dans(m)) le(c, m, l, 0, h);
+    if (cote === 's' && Math.abs(c - Z1) < 0.01) { for (const x of F.s) if (dans(x)) le(c, x, FW, f0, f1); if (!haut && dans(-100)) le(c, -100, 1.15, 0, 2.25); }
+    if (cote === 'n' && Math.abs(c - Z0) < 0.01) for (const x of F.n) if (dans(x)) le(c, x, FW, f0, f1);
+    for (const [cc, m, l, h, ax] of haut ? PORTES_MURS_H : PORTES_MURS) if (ax === (surX ? 'x' : 'z') && Math.abs(cc - c) < 0.2 && dans(m)) le(c, m, l, 0, h);
     return T;
   };
-  // les portes dans les cloisons : [coordonnée du mur, centre, largeur, hauteur, axe du mur]
-  const PORTES_MURS = [[-101.6, -61.2, 0.85, H_PORTE, 'z'], [-101.6, -65.6, 0.8, H_PORTE, 'z'], [-98.4, -61.2, 1.3, 2.15, 'z'], [-64.0, -106.0, 0.86, H_PORTE, 'x'],
-    [-66.9, -100.47, 0.75, H_PORTE, 'x'], [-64.3, -97.62, 0.85, H_PORTE, 'x'], [-62.6, -98.85, 0.7, H_PORTE, 'x']];
 
-  /* -- habiller une pièce : le sol, le plafond et ses poutres, la peau des murs (peinture, enduit, faïence), les plinthes */
-  const habiller = (q, o) => {
-    const [x0, z0, x1, z1] = q, w = x1 - x0, d = z1 - z0;
-    G.push(teinter(B(w, 0.03, d, o.sol, (x0 + x1) / 2, 0.015, (z0 + z1) / 2), o.sol, o.sol === TOMETTE || o.sol === DAMIER ? T.carrelage : T.parquet));
-    box(x0, HP, z0, x1, HP + 0.04, z1, PLAFOND);
-    // les poutres, dans le petit sens de la pièce, tous les 85 cm
-    const long = w > d, n = Math.max(1, Math.round((long ? w : d) / 0.85) - 1);
-    if (o.poutres !== false) for (let i = 1; i <= n; i++) {
-      const t = i / (n + 1);
+  /* -- habiller une pièce : le sol (parquet, tomettes, carrelage), le plafond (ses poutres en bas), la peau des murs (la
+     peinture à la chaux, le papier peint ancien, la faïence ; le lambris de chêne peint et sa cimaise), les plinthes. n : le
+     niveau (à l'étage, tout part du plancher ; dessous, l'épaisseur du plancher) */
+  const habiller = (q, o, n = 'bas') => {
+    const [x0, z0, x1, z1] = q, w = x1 - x0, d = z1 - z0, yb = n === 'haut' ? ET : 0, hp = n === 'haut' ? ETAGE.HP : HP;
+    const typeSol = o.sol === TOMETTE ? T.tomette : o.sol === DAMIER ? T.carrelage : T.parquet;
+    G.push(teinter(B(w, 0.03, d, o.sol, (x0 + x1) / 2, yb + 0.015, (z0 + z1) / 2), o.sol, typeSol));
+    if (n === 'haut') box(x0, HP + 0.04, z0, x1, ET, z1, '#5a4a3a');
+    G.push(teinter(B(w, 0.04, d, PLAFOND, (x0 + x1) / 2, yb + hp + 0.02, (z0 + z1) / 2), PLAFOND, T.murBureau));
+    // les poutres, dans le petit sens de la pièce, tous les 85 cm (en bas) ; à l'étage, une corniche moulurée
+    const long = w > d, nP = Math.max(1, Math.round((long ? w : d) / 0.85) - 1);
+    if (o.poutres !== false && n === 'bas') for (let i = 1; i <= nP; i++) {
+      const t = i / (nP + 1);
       if (long) box(x0 + w * t - 0.08, HP - 0.2, z0, x0 + w * t + 0.08, HP, z1, CHENE); else box(x0, HP - 0.2, z0 + d * t - 0.08, x1, HP, z0 + d * t + 0.08, CHENE);
     }
+    const typeMur = o.papier ? T.papierAncien : T.murBureau;
     for (const cote of ['s', 'n', 'e', 'o']) {
       const surX = cote === 's' || cote === 'n', c = { s: z1, n: z0, e: x1, o: x0 }[cote], f = { s: -1, n: 1, e: -1, o: 1 }[cote], a = surX ? x0 : z0, b = surX ? x1 : z1;
-      const T = trousDe(q, cote).sort((s, t) => s[0] - t[0]), ep = 0.012, cc = c + f * ep / 2;
-      const peau = (u0, u1, y0, y1, coul) => { if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return; if (surX) box(u0, y0, Math.min(cc - ep / 2, cc + ep / 2), u1, y1, Math.max(cc - ep / 2, cc + ep / 2), coul); else box(Math.min(cc - ep / 2, cc + ep / 2), y0, u0, Math.max(cc - ep / 2, cc + ep / 2), y1, u1, coul); };
+      const Tr = trousDe(q, cote, n).sort((s, t) => s[0] - t[0]), ep = 0.012, cc = c + f * ep / 2;
+      const plaque = (u0, u1, y0, y1, e, coul, type) => {
+        if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
+        const c0 = c + f * e[0], c1 = c + f * e[1], lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+        const g = surX ? B(u1 - u0, y1 - y0, hi - lo, coul, (u0 + u1) / 2, yb + (y0 + y1) / 2, (lo + hi) / 2) : B(hi - lo, y1 - y0, u1 - u0, coul, (lo + hi) / 2, yb + (y0 + y1) / 2, (u0 + u1) / 2);
+        G.push(type == null ? g : teinter(g, coul, type));
+      };
+      const peau = (u0, u1, y0, y1, coul, type) => plaque(u0, u1, y0, y1, [0, ep], coul, type);
       const bandes = (u0, u1, y0, y1) => {
-        // la faïence en bas (salle de bain, toilettes), le reste peint ; la plinthe au pied
-        if (o.faience && y0 < o.faience) { peau(u0, u1, y0, Math.min(y1, o.faience), FAIENCE); if (y1 > o.faience) peau(u0, u1, o.faience, y1, o.mur); }
-        else peau(u0, u1, y0, y1, o.mur);
-        if (y0 < 0.01 && !o.faience) { const e2 = 0.02, c2 = c + f * (ep + e2 / 2); if (surX) box(u0, 0.03, c2 - e2 / 2, u1, 0.13, c2 + e2 / 2, o.plinthe || CHENE); else box(c2 - e2 / 2, 0.03, u0, c2 + e2 / 2, 0.13, u1, o.plinthe || CHENE); }
+        // la faïence en bas (salle de bain, toilettes, salle d'eau), ou le lambris (et sa cimaise) ; le reste peint ou tapissé ;
+        // la plinthe au pied
+        const bas = o.faience || o.lambris || 0;
+        if (bas && y0 < bas) {
+          if (o.faience) peau(u0, u1, y0, Math.min(y1, bas), FAIENCE, T.carrelage);
+          else { plaque(u0, u1, y0, Math.min(y1, bas), [0, 0.018], o.lambrisC || '#d6ccb8', T.murBureau); if (y1 >= bas) plaque(u0, u1, bas - 0.05, bas, [0, 0.035], o.lambrisC || '#d6ccb8', T.murBureau); }
+          if (y1 > bas) peau(u0, u1, bas, y1, o.mur, typeMur);
+        } else peau(u0, u1, y0, y1, o.mur, typeMur);
+        if (y0 < 0.01 && !o.faience) plaque(u0, u1, 0.03, 0.15, [ep, ep + 0.022], o.plinthe || CHENE);
       };
       let p = a;
-      for (const [m, l, y0, y1] of T) {
+      for (const [m, l, y0, y1] of Tr) {
         const u0 = Math.max(a, m - l / 2), u1 = Math.min(b, m + l / 2);
-        bandes(p, u0, 0, HP); if (y0 > 0.01) bandes(u0, u1, 0, y0); bandes(u0, u1, y1, HP);
+        bandes(p, u0, 0, hp); if (y0 > 0.01) bandes(u0, u1, 0, y0); if (y1 < hp) bandes(u0, u1, y1, hp);
         p = Math.max(p, u1);
       }
-      bandes(p, b, 0, HP);
+      bandes(p, b, 0, hp);
+      // (à l'étage, la corniche sous le plafond, sur tout le côté : les portes et les fenêtres s'arrêtent plus bas)
+      if (n === 'haut' && !(q[4] && q[4][cote])) plaque(a, b, hp - 0.1, hp, [ep, ep + 0.05], PLAFOND, T.murBureau);
     }
   };
   const SOLS = {
-    cuisine: { sol: TOMETTE, mur: '#ead9bb' }, cellier: { sol: TOMETTE, mur: '#ead9bb', poutres: false }, sdb: { sol: DAMIER, mur: PEINT, faience: 1.45 },
-    entree: { sol: TOMETTE, mur: PEINT }, wc: { sol: DAMIER, mur: PEINT, faience: 1.3, poutres: false }, sejour: { sol: PARQUET, mur: PEINT }, chambre: { sol: PARQUET2, mur: '#dfe3dc' },
+    cuisine: { sol: TOMETTE, mur: '#ece0c6' }, cellier: { sol: TOMETTE, mur: '#e6dcc4', poutres: false }, sdb: { sol: DAMIER, mur: PEINT, faience: 1.45 },
+    entree: { sol: TOMETTE, mur: '#ede6d4' }, wc: { sol: DAMIER, mur: PEINT, faience: 1.3, poutres: false },
+    sejour: { sol: PARQUET, mur: '#e9dcc2', papier: true, lambris: 0.95, lambrisC: '#d9cfba' }, musique: { sol: PARQUET2, mur: '#dfe3d6', papier: true, lambris: 0.95, lambrisC: '#d3d5c6' },
+  };
+  const SOLS_H = {
+    palier: { sol: PARQUET, mur: '#ebe3d0' }, chambre: { sol: PARQUET2, mur: '#eedccf', papier: true, lambris: 0.9, lambrisC: '#e2d6c6' },
+    bureau: { sol: PARQUET, mur: '#dfe0d2', papier: true, lambris: 0.95, lambrisC: '#cfc7b0' }, lingerie: { sol: TOMETTE, mur: '#e9e4d6' }, toilette: { sol: DAMIER, mur: '#e8ebe8', faience: 1.45 },
   };
   for (const k in PIECES) for (const q of PIECES[k]) habiller(q, SOLS[k]);
+  for (const k in PIECES_HAUT) for (const q of PIECES_HAUT[k]) habiller(q, SOLS_H[k], 'haut');
   // les seuils des portes (le sol sous la cloison) et les embrasures des fenêtres : une tablette de chêne (le chat s'y
-  // assoit, au séjour) ; les ébrasements des portes d'entrée et d'escalier
+  // assoit, au séjour) ; les ébrasements des portes d'entrée et d'escalier ; à l'étage, de même
   for (const [c, m, l, , ax] of PORTES_MURS) { const e = c === -64.3 ? 0.16 : 0.07; if (ax === 'z') box(c - e, 0, m - l / 2, c + e, 0.035, m + l / 2, CHENE); else box(m - l / 2, 0, c - e, m + l / 2, 0.035, c + e, CHENE); }
+  for (const [c, m, l] of PORTES_MURS_H) box(c - 0.07, ET - 0.03, m - l / 2, c + 0.07, ET + 0.005, m + l / 2, CHENE);
   box(-100.575, 0, Z1, -99.425, 0.04, -59.02, TUFFEAU);
   for (const x of FEN.s) box(x - FW / 2, FY0 - 0.04, Z1 - 0.03, x + FW / 2, FY0, -59.0, CHENE);
   for (const x of FEN.n) box(x - FW / 2, FY0 - 0.04, -69.0, x + FW / 2, FY0, Z0 + 0.03, CHENE);
+  for (const x of FEN_H.s) box(x - FW / 2, ET + FY0_H - 0.04, Z1 - 0.03, x + FW / 2, ET + FY0_H, -59.0, CHENE);
+  for (const x of FEN_H.n) box(x - FW / 2, ET + FY0_H - 0.04, -69.0, x + FW / 2, ET + FY0_H, Z0 + 0.03, CHENE);
   // les chambranles des portes (bois peint), côté de chaque pièce
-  for (const [c, m, l, h, ax] of PORTES_MURS) for (const s of [-1, 1]) {
-    const e = (c === -64.3 ? 0.16 : 0.075) * s, f = 0.05;
-    if (ax === 'z') { box(Math.min(c + e, c + e + s * 0.02), 0, m - l / 2 - f, Math.max(c + e, c + e + s * 0.02), h + f, m - l / 2, '#e4ddd0'); box(Math.min(c + e, c + e + s * 0.02), 0, m + l / 2, Math.max(c + e, c + e + s * 0.02), h + f, m + l / 2 + f, '#e4ddd0'); box(Math.min(c + e, c + e + s * 0.02), h, m - l / 2 - f, Math.max(c + e, c + e + s * 0.02), h + f, m + l / 2 + f, '#e4ddd0'); }
-    else { box(m - l / 2 - f, 0, Math.min(c + e, c + e + s * 0.02), m - l / 2, h + f, Math.max(c + e, c + e + s * 0.02), '#e4ddd0'); box(m + l / 2, 0, Math.min(c + e, c + e + s * 0.02), m + l / 2 + f, h + f, Math.max(c + e, c + e + s * 0.02), '#e4ddd0'); box(m - l / 2 - f, h, Math.min(c + e, c + e + s * 0.02), m + l / 2 + f, h + f, Math.max(c + e, c + e + s * 0.02), '#e4ddd0'); }
+  for (const [L, yb] of [[PORTES_MURS, 0], [PORTES_MURS_H, ET]]) for (const [c, m, l, h, ax] of L) for (const s of [-1, 1]) {
+    const e = (c === -64.3 && !yb ? 0.16 : 0.075) * s, f = 0.05, a = Math.min(c + e, c + e + s * 0.02), b = Math.max(c + e, c + e + s * 0.02);
+    if (ax === 'z') { box(a, yb, m - l / 2 - f, b, yb + h + f, m - l / 2, '#e4ddd0'); box(a, yb, m + l / 2, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); box(a, yb + h, m - l / 2 - f, b, yb + h + f, m + l / 2 + f, '#e4ddd0'); }
+    else { box(m - l / 2 - f, yb, a, m - l / 2, yb + h + f, b, '#e4ddd0'); box(m + l / 2, yb, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); box(m - l / 2 - f, yb + h, a, m + l / 2 + f, yb + h + f, b, '#e4ddd0'); }
   }
-  // les portes intérieures ouvertes contre le mur (des portes à panneaux, peintes) ; la porte de l'escalier, fermée
-  const porteOuverte = (x, z, h, l, hh = H_PORTE) => { const r = R(x, z, h); bx(r, h, l, hh, 0.04, '#e4ddd0', 0, hh / 2, 0); for (const y of [0.55, 1.5]) bx(r, h, l - 0.2, 0.7, 0.05, '#d9d1c2', 0, y, 0); sp(r, 0.03, LAITON, l / 2 - 0.08, 1.0, 0.05); };
+  // les portes intérieures ouvertes contre le mur (des portes à panneaux, peintes)
+  const porteOuverte = (x, z, h, l, yb = 0, hh = H_PORTE) => { const r = R(x, z, h); bx(r, h, l, hh, 0.04, '#e4ddd0', 0, yb + hh / 2, 0); for (const y of [0.55, 1.5]) bx(r, h, l - 0.2, 0.7, 0.05, '#d9d1c2', 0, yb + y, 0); sp(r, 0.03, LAITON, l / 2 - 0.08, yb + 1.0, 0.05); };
   porteOuverte(-102.08, -61.66, 0, 0.82);                   // la cuisine
   porteOuverte(-102.07, -65.22, 0, 0.78);                   // la salle de bain
   porteOuverte(-100.82, -67.34, Math.PI / 2, 0.72);         // les toilettes
-  porteOuverte(-98.0, -64.87, Math.PI / 2, 0.82);           // la chambre
+  porteOuverte(-98.0, -64.87, Math.PI / 2, 0.82);           // le salon de musique
   porteOuverte(-106.41, -64.48, Math.PI / 2, 0.84);         // le cellier
-  { const r = R(-98.85, -62.58, 0); bx(r, 0, 0.68, H_PORTE, 0.05, '#cfc6b4', 0, H_PORTE / 2, 0); for (const y of [0.55, 1.5]) bx(r, 0, 0.5, 0.7, 0.06, '#c4baa6', 0, y, 0); sp(r, 0.03, LAITON, 0.25, 1.0, 0.05); }
+  porteOuverte(-102.08, -61.66, 0, 0.82, ET);               // la lingerie
+  porteOuverte(-102.07, -65.22, 0, 0.78, ET);               // la salle d'eau
+  porteOuverte(-97.92, -61.44, 0, 0.82, ET);                // la chambre
+  porteOuverte(-97.93, -67.42, 0, 0.78, ET);                // le bureau
   // la double porte vitrée du séjour : ses deux vantaux ouverts contre la cloison, côté séjour
   for (const [z, s] of [[-61.85, 1], [-60.55, -1]]) { const r = R(-98.02, z + s * 0.03, 0); bx(r, 0, 0.62, 2.12, 0.04, '#e4ddd0', 0, 1.06, 0); bx(r, 0, 0.46, 1.3, 0.045, '#9fb3bf', 0, 1.3, 0); }
+
+  /* -- l'escalier : seize marches de chêne (15 girons, le palier fait la dernière), leur nez arrondi, le tapis rouge et ses
+     tringles de laiton ; la main courante le long du refend ; la cage peinte du sol au plafond de l'étage ; en haut, la
+     rampe à balustres tournés autour de la trémie, ses poteaux */
+  {
+    const E = ESCALIER, g = (E.zBas - E.zHaut) / (E.n - 1), r = ET / E.n, xm = (E.x0 + E.x1) / 2;
+    for (let i = 0; i < E.n - 1; i++) {
+      const za = E.zBas - i * g, zb = za - g, y = (i + 1) * r;
+      box(E.x0, Math.max(0, y - 0.6), zb, E.x1, y - 0.035, za, '#6a523d');
+      box(E.x0, y - 0.035, zb, E.x1, y, za + 0.025, CHENE_C);
+      box(E.x0 + 0.13, y, zb, E.x1 - 0.13, y + 0.006, za + 0.02, '#8e3b2e'); box(E.x0 + 0.13, y - r + 0.005, za + 0.02, E.x1 - 0.13, y - 0.035, za + 0.028, '#8e3b2e');
+      G.push(C(0.006, 0.006, E.x1 - E.x0 - 0.22, 5, LAITON, xm, y - r + 0.03, za + 0.03, 'x'));
+    }
+    // (sous les marches, le limon : la cage ne laisse rien voir dessous)
+    box(E.x0, 0, E.zHaut, E.x1, 0.03, E.zBas, '#4a3a2c');
+    const a = Math.atan2(ET, E.zBas - E.zHaut), L = Math.hypot(ET, E.zBas - E.zHaut);
+    G.push(C(0.024, 0.024, L, 8, CHENE, 0, 0, 0).rotateX(a - Math.PI / 2).translate(E.x1 - 0.05, ET / 2 + 0.9, (E.zBas + E.zHaut) / 2));
+    // la cage : ses murs peints (le refend à l'est, du sol au plafond ; à l'ouest, la cloison jusqu'au plancher de l'étage)
+    G.push(teinter(B(0.012, YH, -62.6 - E.zHaut, '#ebe3d0', E.x1 - 0.006, YH / 2, (E.zHaut - 62.6) / 2), '#ebe3d0', T.murBureau));
+    G.push(teinter(B(0.012, ET, E.zBas - E.zHaut + 0.1, '#ebe3d0', E.x0 + 0.006, ET / 2, (E.zBas + E.zHaut) / 2), '#ebe3d0', T.murBureau));
+    box(E.x0, HP + 0.04, E.zHaut, E.x1, ET, E.zHaut + 0.04, '#5a4a3a'); // (le chant du palier)
+    // le chant du plancher le long de la rampe, la rampe (main courante, lisse basse, balustres, poteaux)
+    box(-99.36, HP + 0.04, E.zHaut, -99.24, ET, -62.6, '#5e4a36');
+    const balustres = (x0, z0, x1, z1) => {
+      const l = Math.hypot(x1 - x0, z1 - z0), k = Math.max(2, Math.round(l / 0.17)); // (tous les 17 cm : plus serrés, de biais, ils moiraient)
+      for (let i = 1; i < k; i++) { const t = i / k; G.push(C(0.017, 0.024, 0.84, 6, CHENE_C, x0 + (x1 - x0) * t, ET + 0.48, z0 + (z1 - z0) * t)); }
+      const lo = (u, v) => Math.min(u, v) - 0.035, hi = (u, v) => Math.max(u, v) + 0.035;
+      box(lo(x0, x1), ET + 0.9, lo(z0, z1), hi(x0, x1), ET + 0.96, hi(z0, z1), CHENE); box(lo(x0, x1), ET, lo(z0, z1), hi(x0, x1), ET + 0.06, hi(z0, z1), CHENE);
+    };
+    balustres(-99.3, E.zHaut, -99.3, -62.57); balustres(-99.3, -62.57, -98.46, -62.57);
+    for (const [x, z] of [[-99.3, E.zHaut], [-99.3, -62.57]]) { box(x - 0.055, ET, z - 0.055, x + 0.055, ET + 1.05, z + 0.055, CHENE); G.push(S(0.06, CHENE, x, ET + 1.1, z)); }
+  }
 
   /* -- la cheminée du séjour : le manteau de tuffeau adossé au refend, son foyer, la tablette, les chenets, les bûches,
      les braises (lampe), le pare-feu ; dessus, la pendule, deux bougeoirs, des photos ; au-dessus, un tableau */
@@ -310,32 +422,35 @@ export function interieurMaison() {
     G.push(C(0.05, 0.05, 0.6, 8, LAITON, -95.2, HP - 0.3, -61.9), C(0.24, 0.32, 0.22, 14, '#e8d5a8', -95.2, HP - 0.65, -61.9));
   }
 
-  /* -- la chambre */
+  /* -- le salon de musique (la chambre d'avant, quand on dormait en bas) : le piano droit contre le pignon, son tabouret, la
+     partition ouverte, les bougeoirs, le métronome ; la bibliothèque contre la cloison ; la commode et son miroir ; le
+     gramophone sur son guéridon, le fauteuil pour l'écouter ; l'étui de violoncelle dans le coin ; le grand tapis */
   {
-    // le lit de chêne, son édredon, les oreillers, la couverture pliée au pied ; les chevets et leurs lampes ; un livre
-    const xl = -93.52, zl = -66.5;
-    box(-92.6, 0, zl - 0.85, -92.45, 1.1, zl + 0.85, CHENE); box(-94.6, 0, zl - 0.85, -94.48, 0.62, zl + 0.85, CHENE); // tête et pied
-    for (const s of [-1, 1]) box(-94.6, 0.15, zl + s * 0.8 - 0.05, -92.6, 0.38, zl + s * 0.8 + 0.05, CHENE);
-    box(-94.48, 0.3, zl - 0.78, -92.6, 0.56, zl + 0.78, LIN);
-    box(-94.4, 0.56, zl - 0.8, -93.15, 0.66, zl + 0.8, EDREDON); box(-93.15, 0.56, zl - 0.78, -92.62, 0.6, zl + 0.78, LIN);
-    for (const s of [-1, 1]) G.push(S(0.2, '#f4f1ea', -92.85, 0.68, zl + s * 0.38, 0.9, 0.35, 1.6));
-    box(-94.45, 0.66, zl - 0.6, -94.1, 0.7, zl + 0.6, '#a5583a');
-    col(-94.62, zl - 0.86, -92.45, zl + 0.86);
-    for (const s of [-1, 1]) {
-      const zc = zl + s * 1.12;
-      box(-92.9, 0, zc - 0.23, -92.47, 0.58, zc + 0.23, NOYER); box(-92.92, 0.58, zc - 0.25, -92.46, 0.61, zc + 0.25, NOYER);
-      G.push(C(0.05, 0.07, 0.04, 10, LAITON, -92.68, 0.63, zc), C(0.012, 0.012, 0.22, 6, LAITON, -92.68, 0.76, zc), C(0.09, 0.14, 0.15, 12, '#e8d5a8', -92.68, 0.9, zc));
-      col(-92.92, zc - 0.25, -92.45, zc + 0.25);
+    const hh = k => { const v = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+    // le piano droit
+    box(-93.07, 0.06, -67.6, -92.45, 1.25, -66.1, NOYER); box(-93.1, 1.25, -67.64, -92.45, 1.29, -66.06, '#3a2818');
+    box(-93.36, 0.7, -67.52, -93.07, 0.76, -66.18, NOYER); box(-93.35, 0.76, -67.46, -93.1, 0.782, -66.24, '#f4f1ea');
+    for (let i = 0, z = -67.43; z < -66.27; i++, z += 0.0235) if ([1, 1, 0, 1, 1, 1, 0][i % 7]) box(-93.22, 0.782, z - 0.006, -93.1, 0.8, z + 0.006, '#1e1c1a');
+    box(-93.11, 0.8, -67.46, -93.07, 1.12, -66.24, '#3a2818'); box(-93.13, 0.88, -67.05, -93.11, 1.14, -66.65, '#f4f1ea'); box(-93.135, 0.9, -67.03, -93.13, 1.12, -66.67, '#d9d3c4');
+    for (const z of [-67.5, -66.2]) { box(-93.36, 0, z - 0.05, -93.24, 0.7, z + 0.05, NOYER); G.push(C(0.03, 0.04, 0.05, 8, LAITON, -93.16, 1.0, z), C(0.012, 0.012, 0.12, 6, '#f4f1ea', -93.16, 1.08, z)); }
+    G.push(C(0.02, 0.06, 0.2, 4, NOYER, -92.75, 1.39, -67.35)); box(-92.9, 1.29, -66.95, -92.86, 1.47, -66.75, '#8c6a32'); box(-92.91, 1.31, -66.93, -92.9, 1.45, -66.77, '#a9a08e');
+    col(-93.4, -67.64, -92.45, -66.06);
+    box(-93.95, 0.44, -67.15, -93.55, 0.5, -66.55, '#3f2a20'); for (const [x, z] of [[-93.92, -67.12], [-93.58, -67.12], [-93.92, -66.58], [-93.58, -66.58]]) box(x - 0.025, 0, z - 0.025, x + 0.025, 0.44, z + 0.025, NOYER);
+    col(-93.96, -67.16, -93.54, -66.54);
+    // la bibliothèque contre la cloison (ses rayonnages pleins de livres)
+    box(-98.33, 0, -67.9, -98.28, 2.15, -66.3, NOYER);
+    for (const z of [-67.9, -66.34]) box(-98.33, 0, z, -97.78, 2.15, z + 0.04, NOYER);
+    box(-98.33, 2.1, -67.94, -97.74, 2.18, -66.26, '#4a3324');
+    for (let j = 0; j < 5; j++) {
+      const y = 0.08 + j * 0.42; box(-98.28, y - 0.025, -67.86, -97.78, y, -66.34, NOYER);
+      for (let z = -67.84, k = 0; z < -66.4; k++) {
+        const w = 0.025 + 0.035 * hh(j * 31 + k), hb = 0.2 + 0.13 * hh(j * 17 + k * 3), c = ['#7a2a24', '#2f4a6a', '#3f5a3a', '#8c6a32', '#5a3f2b', '#e0c9a0', '#6b2f3a'][Math.floor(hh(k * 7 + j) * 7)];
+        if (z + w > -66.38) break;
+        box(-98.26, y, z, -98.04, y + hb, z + w, c); z += w + 0.004;
+      }
     }
-    box(-92.86, 0.61, zl - 1.2, -92.7, 0.64, zl - 1.04, '#2f4a6a');
-    // l'armoire de chêne contre la cloison, ses portes moulurées ; la commode, son miroir, ses objets ; la chaise et ses
-    // vêtements ; les pantoufles ; le tapis
-    {
-      const f = R(-98.03, -67.1, Math.PI / 2), h = Math.PI / 2;
-      bx(f, h, 1.6, 2.15, 0.6, CHENE, 0, 1.075, 0); bx(f, h, 1.72, 0.14, 0.68, '#4a3324', 0, 2.2, 0);
-      for (const s of [-1, 1]) { bx(f, h, 0.66, 1.5, 0.02, '#6b4a30', s * 0.38, 1.15, 0.31); sp(f, 0.025, LAITON, s * 0.07, 1.15, 0.33); }
-      emprise(f, h, 1.6, 0.62);
-    }
+    col(-98.34, -67.94, -97.74, -66.26); murs.push([-98.34, -67.94, -97.74, -66.26]);
+    // la commode de noyer contre le refend, son miroir ; dessus, la boîte à musique et un vase
     {
       const f = R(-95.6, -64.72, 0), h = 0;
       bx(f, h, 1.2, 0.85, 0.5, NOYER, 0, 0.425, 0); bx(f, h, 1.26, 0.04, 0.54, '#5a3f2b', 0, 0.87, 0);
@@ -344,14 +459,22 @@ export function interieurMaison() {
       bx(f, h, 0.18, 0.12, 0.12, '#e0c9a0', -0.4, 0.95, 0.05); sp(f, 0.05, '#5f8a87', 0.4, 0.95, 0.02, 0.8, 1.2, 0.8);
       emprise(f, h, 1.26, 0.55);
     }
+    // le gramophone sur son guéridon (le pavillon de laiton) ; le fauteuil pour l'écouter
+    G.push(C(0.26, 0.26, 0.03, 16, NOYER, -96.45, 0.7, -67.85), C(0.03, 0.03, 0.7, 6, NOYER, -96.45, 0.35, -67.85), C(0.16, 0.18, 0.03, 12, NOYER, -96.45, 0.015, -67.85));
+    box(-96.6, 0.715, -68.0, -96.3, 0.84, -67.7, '#5a3f2b'); G.push(C(0.12, 0.12, 0.008, 16, '#1e1c1a', -96.45, 0.845, -67.85));
+    G.push(C(0.015, 0.17, 0.34, 14, LAITON, 0, 0, 0).rotateZ(2.36).translate(-96.35, 1.0, -67.85)); // (le pavillon : sa bouche vers le haut et la pièce)
+    col(-96.72, -68.12, -96.18, -67.58);
     {
-      const c = R(-96.25, -67.95, 0.4), h = 0.4;
-      bx(c, h, 0.42, 0.05, 0.42, CHENE_C, 0, 0.45, 0); bx(c, h, 0.42, 0.45, 0.04, CHENE_C, 0, 0.7, -0.2); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(c, h, 0.04, 0.45, 0.04, CHENE_C, sx * 0.18, 0.22, sz * 0.18);
-      bx(c, h, 0.44, 0.06, 0.38, '#4f6a7a', 0, 0.5, 0.02); bx(c, h, 0.36, 0.3, 0.05, '#b9b4aa', 0, 0.62, -0.18);
-      emprise(c, h, 0.5, 0.5);
+      const f = R(-96.85, -66.5, Math.PI / 2), h = Math.PI / 2;
+      bx(f, h, 0.7, 0.42, 0.66, VELOURS, 0, 0.21, 0); bx(f, h, 0.7, 0.55, 0.14, VELOURS, 0, 0.7, -0.27); for (const s of [-1, 1]) bx(f, h, 0.12, 0.25, 0.66, VELOURS, s * 0.33, 0.5, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(f, h, 0.05, 0.08, 0.05, NOYER, sx * 0.3, 0.04, sz * 0.28);
+      emprise(f, h, 0.72, 0.68);
     }
-    box(-95.35, 0.03, -66.0, -95.1, 0.07, -65.88, '#8e3b2e'); box(-95.35, 0.03, -65.82, -95.1, 0.07, -65.7, '#8e3b2e');
-    box(-95.5, 0.03, -67.25, -94.6, 0.042, -65.75, '#c9a46a'); box(-95.42, 0.042, -67.15, -94.68, 0.046, -65.85, '#8e3b2e');
+    // l'étui du violoncelle, debout dans le coin ; le pupitre
+    G.push(S(0.2, '#4a2a1c', -97.95, 0.66, -68.2, 1, 3.3, 0.7)); col(-98.2, -68.45, -97.7, -67.95);
+    G.push(C(0.012, 0.012, 1.1, 5, FONTE, -94.6, 0.55, -67.7), C(0.12, 0.02, 0.02, 3, FONTE, -94.6, 0.02, -67.7)); box(-94.85, 1.05, -67.72, -94.35, 1.35, -67.69, FONTE); box(-94.83, 1.08, -67.69, -94.37, 1.34, -67.685, '#f4f1ea');
+    // le grand tapis, les rideaux, le tableau, la suspension
+    box(-96.4, 0.03, -67.7, -94.0, 0.042, -65.2, '#8e3b2e'); box(-96.3, 0.042, -67.6, -94.1, 0.046, -65.3, '#c9a46a'); box(-95.9, 0.046, -67.2, -94.5, 0.048, -65.7, '#7a4a2a');
     for (const x of [-96.8, -93.6]) for (const s of [-1, 1]) box(x + s * 0.62 - 0.14, 0.15, Z0 + 0.05, x + s * 0.62 + 0.14, 2.45, Z0 + 0.12, '#b9c4c8');
     box(-93.3, 1.25, -64.47, -92.7, 1.75, -64.45, '#7a5a2a'); box(-93.26, 1.29, -64.49, -92.74, 1.71, -64.47, '#5f8a87');
     G.push(C(0.04, 0.04, 0.5, 8, LAITON, -95.4, HP - 0.25, -66.4), C(0.2, 0.28, 0.2, 14, '#e8d5a8', -95.4, HP - 0.58, -66.4));
@@ -469,15 +592,202 @@ export function interieurMaison() {
     G.push(C(0.05, 0.05, 0.4, 8, LAITON, -100.45, HP - 0.2, -64.8), C(0.14, 0.2, 0.16, 12, '#e8d5a8', -100.45, HP - 0.48, -64.8));
   }
 
+  /* ============================================================ l'étage (ses meubles arrêtent à l'étage seulement) */
+  const hb = (x0, y0, z0, x1, y1, z1, c) => box(x0, ET + y0, z0, x1, ET + y1, z1, c);
+  const ch = (x0, z0, x1, z1) => col(x0, z0, x1, z1, 'haut');
+  const lustre = (x, z) => G.push(C(0.04, 0.04, 0.4, 8, LAITON, x, YH - 0.2, z), C(0.17, 0.25, 0.2, 14, '#e8d5a8', x, YH - 0.5, z));
+  const tissu = (x0, y0, z0, x1, y1, z1, c) => G.push(teinter(B(x1 - x0, y1 - y0, z1 - z0, c, (x0 + x1) / 2, ET + (y0 + y1) / 2, (z0 + z1) / 2), c, T.tissu));
+
+  /* -- le palier : le tapis de couloir, le coffre sous la fenêtre du fond, la console et son miroir, les cadres de famille
+     sur le mur de la cage (on les voit par-dessus la rampe), le baromètre, la fougère côté cour, deux suspensions */
+  {
+    hb(-100.85, 0, -68.1, -100.05, 0.012, -60.1, '#8e3b2e'); hb(-100.78, 0.012, -68.03, -100.12, 0.016, -60.17, '#b8694a');
+    hb(-100.45, 0, -68.53, -99.55, 0.44, -68.1, '#6b4a30'); hb(-100.47, 0.44, -68.55, -99.53, 0.5, -68.08, '#5a3f2b');
+    for (const x of [-100.3, -99.7]) hb(x - 0.03, 0.05, -68.09, x + 0.03, 0.47, -68.08, FONTE);
+    G.push(C(0.07, 0.05, 0.22, 8, '#2b4f5a', -100.2, ET + 0.61, -68.32), S(0.09, '#e8d5a8', -100.2, ET + 0.78, -68.32, 1, 0.6, 1));
+    ch(-100.48, -68.55, -99.52, -68.06);
+    hb(-101.54, 0.78, -64.4, -101.22, 0.82, -63.4, NOYER); for (const z of [-64.35, -63.45]) hb(-101.5, 0, z - 0.03, -101.44, 0.78, z + 0.03, NOYER);
+    hb(-101.535, 1.1, -64.25, -101.52, 1.85, -63.55, LAITON); hb(-101.52, 1.14, -64.21, -101.515, 1.81, -63.59, '#c9d3d6');
+    G.push(C(0.08, 0.06, 0.18, 8, '#e0c9a0', -101.38, ET + 0.91, -63.65), S(0.1, '#c42d3a', -101.38, ET + 1.06, -63.65, 1, 0.8, 1), S(0.08, '#4f7a32', -101.33, ET + 1.02, -63.6));
+    ch(-101.54, -64.42, -101.2, -63.38);
+    for (const [z, w, h, c] of [[-66.2, 0.36, 0.46, '#5a4a3a'], [-65.3, 0.3, 0.38, '#7a5a2a'], [-64.45, 0.42, 0.32, '#3e3a36'], [-63.6, 0.3, 0.4, '#8c6a32']]) {
+      hb(-98.49, 1.45 - h / 2 + 0.2, z - w / 2, -98.47, 1.45 + h / 2 + 0.2, z + w / 2, c); hb(-98.495, 1.45 - h / 2 + 0.24, z - w / 2 + 0.04, -98.49, 1.45 + h / 2 + 0.16, z + w / 2 - 0.04, '#d9d0bd');
+    }
+    G.push(C(0.12, 0.12, 0.03, 16, '#6b4a30', -101.53, ET + 1.55, -67.8, 'x'), C(0.1, 0.1, 0.01, 16, '#f1ead8', -101.515, ET + 1.55, -67.8, 'x'));
+    G.push(C(0.15, 0.12, 0.3, 10, '#a5583a', -98.8, ET + 0.15, -59.85), S(0.3, '#4f7a32', -98.8, ET + 0.5, -59.85, 1, 0.75, 1)); ch(-99.0, -60.05, -98.6, -59.45);
+    lustre(-100.45, -64.9); lustre(-100.0, -61.0);
+  }
+
+  /* -- la chambre : le grand lit de chêne, sa tête haute contre le pignon (on y dort, on s'y réveille au matin), le
+     couvre-lit piqué, les oreillers, le plaid ; les chevets et leurs lampes ; l'armoire ; la cheminée de marbre et son
+     trumeau ; la commode entre les fenêtres ; le fauteuil crapaud et le lampadaire ; la chaise et ses vêtements ; le tapis,
+     les rideaux, les pantoufles, le tableau au-dessus du lit */
+  {
+    const zl = -62.0;
+    hb(-92.6, 0, zl - 0.86, -92.45, 1.32, zl + 0.86, CHENE); hb(-92.6, 1.32, zl - 0.6, -92.46, 1.5, zl + 0.6, CHENE); hb(-92.64, 0.75, zl - 0.7, -92.6, 1.22, zl + 0.7, '#6b4a30');
+    for (const s of [-1, 1]) hb(-92.62, 0, zl + s * 0.84 - 0.05, -92.5, 1.42, zl + s * 0.84 + 0.05, CHENE), G.push(S(0.05, CHENE, -92.56, ET + 1.46, zl + s * 0.84));
+    hb(-94.56, 0, zl - 0.86, -94.44, 0.72, zl + 0.86, CHENE); for (const s of [-1, 1]) G.push(S(0.045, CHENE, -94.5, ET + 0.76, zl + s * 0.82));
+    for (const s of [-1, 1]) hb(-94.44, 0.15, zl + s * 0.8 - 0.05, -92.6, 0.38, zl + s * 0.8 + 0.05, CHENE);
+    tissu(-94.44, 0.3, zl - 0.78, -92.62, 0.56, zl + 0.78, LIN);
+    tissu(-94.42, 0.56, zl - 0.82, -93.05, 0.67, zl + 0.82, '#b5796c'); tissu(-94.43, 0.4, zl - 0.83, -93.05, 0.66, zl - 0.79, '#b5796c'); tissu(-94.43, 0.4, zl + 0.79, -93.05, 0.66, zl + 0.83, '#b5796c');
+    tissu(-93.05, 0.56, zl - 0.78, -92.64, 0.61, zl + 0.78, LIN);
+    for (const s of [-1, 1]) G.push(S(0.21, '#f4f1ea', -92.86, ET + 0.7, zl + s * 0.38, 0.85, 0.36, 1.6));
+    tissu(-94.38, 0.67, zl - 0.6, -94.02, 0.71, zl + 0.6, '#3f5a3a');
+    ch(-94.58, zl - 0.88, -92.45, zl + 0.88);
+    for (const s of [-1, 1]) {
+      const zc = zl + s * 1.12;
+      hb(-92.9, 0, zc - 0.23, -92.47, 0.58, zc + 0.23, NOYER); hb(-92.92, 0.58, zc - 0.25, -92.46, 0.61, zc + 0.25, NOYER); hb(-92.91, 0.3, zc - 0.2, -92.9, 0.5, zc + 0.2, '#5a3f2b');
+      G.push(C(0.05, 0.07, 0.04, 10, LAITON, -92.68, ET + 0.63, zc), C(0.012, 0.012, 0.22, 6, LAITON, -92.68, ET + 0.76, zc), C(0.09, 0.14, 0.15, 12, '#e8d5a8', -92.68, ET + 0.9, zc));
+      ch(-92.92, zc - 0.25, -92.45, zc + 0.25);
+    }
+    hb(-92.88, 0.61, zl - 1.24, -92.72, 0.65, zl - 1.08, '#2f4a6a'); G.push(C(0.03, 0.025, 0.1, 8, '#c9d3d6', -92.82, ET + 0.66, zl + 1.0));
+    // l'armoire de chêne, ses portes moulurées, sa corniche
+    hb(-98.3, 0, -64.24, -96.7, 2.12, -63.66, CHENE); hb(-98.36, 2.12, -64.24, -96.64, 2.22, -63.6, '#4a3324'); hb(-98.3, 0, -63.68, -96.7, 0.12, -63.62, '#4a3324');
+    for (const s of [-1, 1]) { hb(-97.5 + s * 0.38 - 0.33, 0.25, -63.66, -97.5 + s * 0.38 + 0.33, 1.95, -63.64, '#6b4a30'); G.push(S(0.025, LAITON, -97.5 + s * 0.06, ET + 1.15, -63.62)); }
+    ch(-98.36, -64.24, -96.64, -63.6); mursH.push([-98.36, -64.24, -96.64, -63.6]);
+    // la chaise et ses vêtements, entre l'armoire et la cheminée
+    { const c = R(-96.3, -63.95, 0), h = 0; bx(c, h, 0.42, 0.05, 0.42, CHENE_C, 0, ET + 0.45, 0); bx(c, h, 0.42, 0.45, 0.04, CHENE_C, 0, ET + 0.7, -0.2); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(c, h, 0.04, 0.45, 0.04, CHENE_C, sx * 0.18, ET + 0.22, sz * 0.18);
+      bx(c, h, 0.44, 0.06, 0.38, '#4f6a7a', 0, ET + 0.5, 0.02); bx(c, h, 0.36, 0.3, 0.05, '#b9b4aa', 0, ET + 0.62, -0.18); ch(-96.53, -64.2, -96.07, -63.72); }
+    // la cheminée de marbre (le conduit de celle du séjour monte derrière), son trumeau doré, la pendule et les bougeoirs
+    { const M = '#ddd6cb', M2 = '#c9c1b5';
+      hb(-95.86, 0, -64.24, -95.66, 0.86, -63.97, M); hb(-94.74, 0, -64.24, -94.54, 0.86, -63.97, M); hb(-95.86, 0.86, -64.24, -94.54, 0.96, -63.97, M2);
+      hb(-95.93, 0.96, -64.24, -94.47, 1.01, -63.92, M); hb(-95.66, 0, -64.24, -94.74, 0.86, -64.2, '#1e1c1a'); hb(-96.0, 0, -63.97, -94.4, 0.02, -63.62, M2);
+      hb(-95.5, 0.02, -64.18, -94.9, 0.06, -64.0, FONTE);
+      hb(-95.78, 1.1, -64.24, -94.62, 2.3, -64.21, '#b8954a'); hb(-95.7, 1.18, -64.21, -94.7, 2.22, -64.2, '#c9d3d6');
+      hb(-95.3, 1.01, -64.18, -95.1, 1.28, -64.06, '#8c6a32'); G.push(C(0.07, 0.07, 0.01, 14, '#f1ead8', -95.2, ET + 1.17, -64.055, 'z'));
+      for (const x of [-95.75, -94.65]) G.push(C(0.03, 0.04, 0.2, 8, LAITON, x, ET + 1.11, -64.08), C(0.01, 0.01, 0.12, 6, '#f4f1ea', x, ET + 1.27, -64.08));
+      ch(-95.93, -64.24, -94.47, -63.92); }
+    // la commode entre les fenêtres ; dessus, un bouquet, un coffret, un cadre
+    hb(-95.85, 0, -59.95, -94.55, 0.85, -59.45, NOYER); hb(-95.9, 0.85, -59.99, -94.5, 0.89, -59.45, '#5a3f2b');
+    for (let i = 0; i < 3; i++) { hb(-95.8, 0.1 + i * 0.25, -59.97, -94.6, 0.3 + i * 0.25, -59.95, '#5a3f2b'); for (const x of [-95.5, -94.9]) G.push(S(0.018, LAITON, x, ET + 0.2 + i * 0.25, -59.97)); }
+    G.push(C(0.06, 0.05, 0.2, 8, '#e9e4d6', -95.6, ET + 0.99, -59.7), S(0.11, '#e86a8a', -95.6, ET + 1.15, -59.7, 1, 0.8, 1), S(0.06, '#5d8a36', -95.53, ET + 1.1, -59.66));
+    hb(-95.1, 0.89, -59.8, -94.85, 0.97, -59.62, '#6b2f3a'); hb(-94.75, 0.89, -59.6, -94.6, 1.1, -59.57, '#8c6a32');
+    ch(-95.9, -59.99, -94.5, -59.45);
+    // le fauteuil crapaud près de la fenêtre, le lampadaire
+    { const f = R(-97.7, -60.05, Math.PI), h = Math.PI, V = '#b88a7a';
+      bx(f, h, 0.64, 0.4, 0.6, V, 0, ET + 0.22, 0); bx(f, h, 0.64, 0.5, 0.14, V, 0, ET + 0.65, -0.24); for (const s of [-1, 1]) bx(f, h, 0.1, 0.2, 0.55, V, s * 0.3, ET + 0.5, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(f, h, 0.04, 0.05, 0.04, NOYER, sx * 0.27, ET + 0.025, sz * 0.25);
+      emprise(f, h, 0.66, 0.62, 0, 0, 'haut'); }
+    G.push(C(0.12, 0.14, 0.03, 12, LAITON, -98.15, ET + 0.015, -59.7), C(0.012, 0.012, 1.45, 6, LAITON, -98.15, ET + 0.73, -59.7), C(0.13, 0.2, 0.22, 12, '#efe3c8', -98.15, ET + 1.5, -59.7));
+    // le tapis sous le lit, les pantoufles, les rideaux, le tableau, la suspension
+    hb(-95.4, 0, -63.1, -92.7, 0.01, -60.9, '#7a4a3a'); hb(-95.3, 0.01, -63.0, -92.8, 0.014, -61.0, '#c9a46a'); hb(-95.0, 0.014, -62.7, -93.1, 0.016, -61.3, '#8e3b2e');
+    hb(-94.25, 0.016, -63.12, -94.0, 0.06, -63.0, '#8e3b2e'); hb(-94.25, 0.016, -62.94, -94.0, 0.06, -62.82, '#8e3b2e');
+    for (const x of [-96.8, -93.6]) for (const s of [-1, 1]) tissu(x + s * 0.62 - 0.14, 0.1, Z1 - 0.12, x + s * 0.62 + 0.14, 2.4, Z1 - 0.05, '#c9b3a6');
+    hb(-92.47, 1.62, zl - 0.45, -92.45, 2.12, zl + 0.45, '#8c6a32'); hb(-92.48, 1.66, zl - 0.41, -92.47, 2.08, zl + 0.41, '#6e8a7a');
+    lustre(-95.4, -61.9);
+  }
+
+  /* -- le bureau : la table de travail et son cuir vert, la lampe de banquier, le registre de cave, une bouteille du domaine
+     et son verre ; la bibliothèque contre le pignon ; la carte des parcelles au mur ; le coffre-fort ; le fauteuil club près
+     de la fenêtre ; le casier à bouteilles ; le globe ; le tapis */
+  {
+    const hh = k => { const v = Math.sin(k * 78.233 + 1.7) * 43758.5453; return v - Math.floor(v); };
+    hb(-97.35, 0.72, -67.6, -95.95, 0.77, -66.85, NOYER); hb(-97.2, 0.77, -67.5, -96.1, 0.772, -66.95, '#3f5a3a');
+    for (const x of [-97.2, -96.1]) hb(x - 0.13, 0, -67.55, x + 0.13, 0.72, -66.9, '#5a3f2b');
+    for (let i = 0; i < 3; i++) for (const x of [-97.2, -96.1]) G.push(S(0.015, LAITON, x, ET + 0.15 + i * 0.22, -66.88));
+    G.push(C(0.06, 0.07, 0.03, 10, LAITON, -95.25 - 0.9, ET + 0.785, -67.35), C(0.01, 0.01, 0.3, 6, LAITON, -96.15, ET + 0.93, -67.35)); hb(-96.3, 1.06, -67.42, -96.0, 1.13, -67.28, '#2f6a3a');
+    hb(-96.95, 0.772, -67.3, -96.6, 0.8, -67.05, '#f4f1ea'); hb(-96.6, 0.772, -67.35, -96.35, 0.776, -67.0, '#efe9da'); hb(-97.25, 0.772, -67.45, -96.95, 0.84, -67.2, '#6b2f3a');
+    G.push(C(0.035, 0.035, 0.24, 10, '#3a1f24', -96.4, ET + 0.89, -67.4), C(0.012, 0.012, 0.08, 6, '#3a1f24', -96.4, ET + 1.05, -67.4), C(0.03, 0.012, 0.06, 8, '#c9d3d6', -96.3, ET + 0.82, -67.12));
+    ch(-97.36, -67.62, -95.94, -66.84);
+    { const c = R(-96.65, -68.05, 0), h = 0; bx(c, h, 0.5, 0.06, 0.48, '#6b3a24', 0, ET + 0.46, 0); bx(c, h, 0.5, 0.5, 0.08, '#6b3a24', 0, ET + 0.75, -0.21); G.push(C(0.03, 0.03, 0.43, 6, FONTE, -96.65, ET + 0.215, -68.05)); ch(-96.92, -68.32, -96.38, -67.8); }
+    // la bibliothèque du pignon
+    hb(-92.8, 0, -67.4, -92.45, 2.2, -67.36, NOYER); hb(-92.8, 0, -64.94, -92.45, 2.2, -64.9, NOYER); hb(-92.84, 2.18, -67.44, -92.45, 2.25, -64.86, '#4a3324');
+    for (let j = 0; j < 5; j++) {
+      const y = 0.08 + j * 0.43; hb(-92.8, y - 0.025, -67.36, -92.45, y, -64.94, NOYER);
+      for (let z = -67.34, k = 0; ; k++) { const w = 0.025 + 0.035 * hh(j * 13 + k), h = 0.2 + 0.14 * hh(j * 7 + k * 5), c = ['#7a2a24', '#2f4a6a', '#3f5a3a', '#8c6a32', '#e0c9a0', '#5a3f2b'][Math.floor(hh(k + j * 3) * 6)]; if (z + w > -64.96) break; hb(-92.74, y, z, -92.5, y + h, z + w, c); z += w + 0.004; }
+    }
+    ch(-92.84, -67.44, -92.45, -64.86); mursH.push([-92.84, -67.44, -92.45, -64.86]);
+    // la carte des parcelles du domaine (le mur côté chambre) : les vignes en lanières, le ruisseau, le domaine
+    hb(-95.35, 1.12, -64.38, -93.65, 2.02, -64.36, '#6b4a30'); hb(-95.29, 1.18, -64.385, -93.71, 1.96, -64.38, '#e9dfc4');
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const x0 = -95.24 + i * 0.255, y0 = 1.22 + j * 0.245; hb(x0, y0, -64.388, x0 + 0.23 - 0.05 * hh(i * 3 + j), y0 + 0.21, -64.385, ['#7f9046', '#8a9a4c', '#6b7a3a', '#a89a6a', '#9aa35a'][Math.floor(hh(i + j * 7) * 5)]); }
+    hb(-95.29, 1.45, -64.389, -93.71, 1.47, -64.386, '#4f93b8'); G.push(S(0.025, '#c42d3a', -94.4, ET + 1.6, -64.39));
+    // le coffre-fort entre les fenêtres, le fauteuil club, le casier à bouteilles, le globe, le tapis, la suspension
+    hb(-95.6, 0, -68.55, -95.0, 0.82, -68.05, FONTE); hb(-95.55, 0.08, -68.06, -95.05, 0.76, -68.04, '#3a3a3e'); G.push(C(0.05, 0.05, 0.03, 12, LAITON, -95.3, ET + 0.5, -68.03, 'z'));
+    ch(-95.6, -68.55, -95.0, -68.05);
+    { const f = R(-94.2, -67.45, -Math.PI / 2 - 0.4), h = -Math.PI / 2 - 0.4, Cu = '#6b3a24';
+      bx(f, h, 0.78, 0.42, 0.76, Cu, 0, ET + 0.21, 0); bx(f, h, 0.78, 0.45, 0.18, Cu, 0, ET + 0.62, -0.3); for (const s of [-1, 1]) bx(f, h, 0.16, 0.3, 0.76, Cu, s * 0.31, ET + 0.5, 0);
+      ch(-94.62, -67.87, -93.78, -67.03); }
+    hb(-98.34, 0, -66.6, -98.04, 1.0, -65.4, NOYER);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) G.push(C(0.035, 0.035, 0.28, 8, ['#2a3a24', '#3a1f24', '#2a3a24'][(i + k) % 3], -98.18, ET + 0.14 + i * 0.24, -66.48 + k * 0.2, 'x'));
+    ch(-98.34, -66.6, -98.0, -65.4);
+    G.push(C(0.12, 0.14, 0.03, 12, NOYER, -93.6, ET + 0.015, -65.15), C(0.02, 0.02, 0.8, 6, NOYER, -93.6, ET + 0.4, -65.15), S(0.17, '#4f7f9a', -93.6, ET + 0.95, -65.15), C(0.18, 0.18, 0.012, 20, LAITON, -93.6, ET + 0.95, -65.15, 'x'));
+    ch(-93.78, -65.33, -93.42, -64.97);
+    hb(-97.7, 0, -66.6, -94.9, 0.01, -64.9, '#6b4a3a'); hb(-97.6, 0.01, -66.5, -95.0, 0.014, -65.0, '#b8694a');
+    lustre(-95.4, -66.5);
+  }
+
+  /* -- la lingerie : l'armoire à linge contre le pignon, la machine à coudre sous la fenêtre (et sa chaise), la table à
+     repasser, son fer et le linge plié, le panier d'osier, le séchoir et ses draps, les étagères de linge, le mannequin de
+     couturière */
+  {
+    hb(-107.55, 0, -62.9, -106.95, 2.15, -61.2, '#9a7b55'); hb(-107.55, 2.15, -62.95, -106.9, 2.24, -61.15, '#6e5a44');
+    for (const z of [-62.48, -61.62]) { hb(-106.96, 0.2, z - 0.38, -106.94, 2.0, z + 0.38, '#8a6d4a'); G.push(S(0.022, LAITON, -106.93, ET + 1.1, z + (z < -62 ? 0.32 : -0.32))); }
+    ch(-107.55, -62.95, -106.9, -61.15); mursH.push([-107.55, -62.95, -106.9, -61.15]);
+    hb(-106.85, 0.7, -59.98, -105.95, 0.75, -59.47, '#6b4a30'); for (const x of [-106.8, -106.0]) hb(x - 0.03, 0, -59.94, x + 0.03, 0.7, -59.5, FONTE);
+    hb(-106.6, 0.75, -59.8, -106.2, 0.85, -59.6, FONTE); hb(-106.6, 0.85, -59.8, -106.52, 1.02, -59.6, FONTE); hb(-106.6, 0.98, -59.8, -106.2, 1.04, -59.6, FONTE); hb(-106.56, 0.9, -59.81, -106.25, 0.915, -59.8, LAITON);
+    G.push(C(0.02, 0.02, 0.04, 8, '#c42d3a', -106.3, ET + 1.06, -59.7)); hb(-106.1, 0.75, -59.85, -105.98, 0.79, -59.6, '#7d8a99');
+    ch(-106.86, -59.99, -105.94, -59.45);
+    { const c = R(-106.4, -60.4, Math.PI), h = Math.PI; bx(c, h, 0.4, 0.05, 0.4, CHENE_C, 0, ET + 0.45, 0); bx(c, h, 0.4, 0.42, 0.04, CHENE_C, 0, ET + 0.68, -0.18); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(c, h, 0.035, 0.45, 0.035, CHENE_C, sx * 0.17, ET + 0.22, sz * 0.17); ch(-106.62, -60.62, -106.18, -60.18); }
+    hb(-105.0, 0.84, -61.95, -103.8, 0.87, -61.6, '#e8e6df'); hb(-105.0, 0.82, -61.95, -103.8, 0.84, -61.6, '#9fb3bf');
+    for (const s of [-1, 1]) G.push(B(0.03, 1.0, 0.03, FONTE, 0, 0, 0).rotateZ(s * 0.5).translate(-104.4, ET + 0.42, -61.78)); // (les pieds en X)
+    hb(-104.0, 0.87, -61.86, -103.84, 0.93, -61.7, '#b9b4aa'); G.push(C(0.012, 0.012, 0.08, 6, FONTE, -103.92, ET + 0.97, -61.78));
+    hb(-104.95, 0.87, -61.9, -104.6, 0.97, -61.65, '#f4f1ea'); hb(-104.93, 0.97, -61.88, -104.62, 1.02, -61.67, '#9fb3bf');
+    ch(-105.02, -61.97, -103.78, -61.58);
+    G.push(C(0.26, 0.21, 0.3, 14, '#b8955e', -105.6, ET + 0.15, -62.9), S(0.22, '#f4f1ea', -105.6, ET + 0.3, -62.9, 1, 0.4, 1)); ch(-105.86, -63.16, -105.34, -62.64);
+    for (const x of [-103.85, -102.55]) hb(x - 0.02, 0, -60.42, x + 0.02, 1.25, -60.38, CHENE_C), hb(x - 0.02, 0, -60.02, x + 0.02, 1.25, -59.98, CHENE_C);
+    for (const [y, z] of [[1.22, -60.4], [1.22, -60.0], [0.8, -60.2]]) hb(-103.87, y, z - 0.012, -102.53, y + 0.025, z + 0.012, CHENE_C);
+    tissu(-103.75, 0.55, -60.41, -103.1, 1.22, -60.39, '#f4f1ea'); tissu(-103.0, 0.7, -60.01, -102.62, 1.22, -59.99, '#9fb3bf'); tissu(-103.2, 0.45, -60.21, -102.7, 0.8, -60.19, '#e8c9c0');
+    ch(-103.9, -60.45, -102.5, -59.95);
+    hb(-105.5, 0, -63.94, -103.9, 1.8, -63.9, '#e4ddd0');
+    for (let j = 0; j < 4; j++) { const y = 0.4 + j * 0.42; hb(-105.5, y - 0.025, -63.94, -103.9, y, -63.6, '#e4ddd0'); for (let k = 0; k < 4; k++) { const c = [LIN, '#9fb3bf', '#e8c9c0', '#f4f1ea'][(j + k) % 4]; hb(-105.42 + k * 0.39, y, -63.88, -105.1 + k * 0.39, y + 0.18 + 0.03 * ((j + k) % 3), -63.64, c); } }
+    ch(-105.52, -63.94, -103.88, -63.58);
+    G.push(C(0.12, 0.14, 0.03, 10, NOYER, -102.3, ET + 0.015, -63.25), C(0.015, 0.015, 0.95, 6, NOYER, -102.3, ET + 0.48, -63.25), S(0.2, '#efe3c8', -102.3, ET + 1.22, -63.25, 1, 1.35, 0.75), S(0.17, '#efe3c8', -102.3, ET + 1.0, -63.25, 1, 0.8, 0.7));
+    tissu(-102.46, 0.82, -63.4, -102.14, 1.3, -63.09, '#7a2a24'); ch(-102.5, -63.45, -102.1, -63.05);
+    lustre(-104.6, -61.7);
+  }
+
+  /* -- la salle d'eau : la table de toilette à dessus de marbre et ses deux vasques, le grand miroir, les appliques ; la
+     douche dans le coin, son rideau ; les toilettes ; le porte-serviettes ; le radiateur de fonte ; le panier à linge ; une
+     fougère sur l'appui ; le tapis de bain */
+  {
+    hb(-105.2, 0, -64.6, -103.8, 0.8, -64.06, NOYER); hb(-105.25, 0.8, -64.65, -103.75, 0.84, -64.06, '#e8e4dc');
+    for (const x of [-104.85, -104.15]) { G.push(C(0.16, 0.11, 0.1, 14, '#f4f1ea', x, ET + 0.86, -64.35), C(0.012, 0.012, 0.14, 6, LAITON, x, ET + 0.95, -64.12)); hb(x - 0.01, 1.0, -64.25, x + 0.01, 1.02, -64.12, LAITON); }
+    hb(-105.1, 1.08, -64.075, -103.9, 1.92, -64.06, '#8c6a32'); hb(-105.04, 1.13, -64.08, -103.96, 1.87, -64.075, '#c9d3d6');
+    for (const x of [-105.3, -103.7]) G.push(C(0.05, 0.07, 0.12, 10, '#efe3c8', x, ET + 1.7, -64.13));
+    ch(-105.25, -64.65, -103.75, -64.06);
+    hb(-107.55, 0, -68.55, -106.6, 0.08, -67.6, '#f4f1ea'); hb(-106.62, 1.98, -67.62, -106.58, 2.01, -68.55, '#c9c9c9'); hb(-107.55, 1.98, -67.62, -106.6, 2.01, -67.58, '#c9c9c9');
+    tissu(-106.62, 0.25, -68.3, -106.6, 1.98, -67.7, '#dfe6ea'); tissu(-107.4, 0.25, -67.61, -106.9, 1.98, -67.59, '#dfe6ea');
+    G.push(C(0.07, 0.07, 0.02, 12, '#c9c9c9', -107.2, ET + 1.95, -68.3), C(0.012, 0.012, 0.5, 6, '#c9c9c9', -107.48, ET + 1.75, -68.3));
+    ch(-107.55, -68.55, -106.58, -67.58);
+    hb(-107.55, 0, -66.95, -107.1, 0.42, -66.55, '#f4f1ea'); hb(-107.55, 0.42, -66.95, -107.08, 0.45, -66.52, '#f4f1ea'); hb(-107.55, 0.45, -66.92, -107.4, 0.8, -66.58, '#f4f1ea');
+    ch(-107.55, -66.97, -107.06, -66.5);
+    hb(-101.7, 0.95, -67.55, -101.68, 1.0, -66.85, LAITON); hb(-101.7, 1.25, -67.55, -101.68, 1.3, -66.85, LAITON);
+    tissu(-101.74, 0.65, -67.45, -101.7, 1.3, -67.15, '#9fb3bf'); tissu(-101.74, 0.85, -67.1, -101.7, 1.3, -66.9, '#f4f1ea');
+    for (let i = 0; i < 6; i++) hb(-103.55 + i * 0.13, 0.12, -68.55, -103.47 + i * 0.13, 0.72, -68.42, '#d9d9d6');
+    hb(-103.58, 0.12, -68.53, -102.8, 0.16, -68.44, '#d9d9d6'); hb(-103.58, 0.68, -68.53, -102.8, 0.72, -68.44, '#d9d9d6');
+    G.push(C(0.17, 0.15, 0.45, 10, '#b8955e', -102.3, ET + 0.23, -64.55)); ch(-102.5, -64.75, -102.1, -64.35);
+    G.push(C(0.07, 0.06, 0.12, 8, '#8e3b2e', -106.4, ET + 0.94, -68.75), S(0.11, '#4f7a32', -106.4, ET + 1.08, -68.75, 1, 0.8, 1));
+    hb(-106.5, 0, -67.5, -105.9, 0.012, -67.1, '#9fb3bf');
+    lustre(-104.6, -66.3);
+  }
+
   /* -- la lumière (modeles.js : definirInterieur) : le soleil coupé dedans, une pénombre chaude, les lampes pièce par pièce
      (la lumière ne traverse pas les cloisons) */
-  const P = (k, lampes) => PIECES[k].map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1, lampes }));
+  const P = (k, lampes) => PIECES[k].map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1, lampes })), PH = (k, lampes) => PIECES_HAUT[k].map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1, lampes }));
   const lumiere = {
     min: [X0 - 0.05, -0.5, Z0 - 0.05], max: [X1 + 0.05, HP + 0.06, Z1 + 0.05],
     couleur: [1.0, 0.8, 0.58], fond: [0.42, 0.39, 0.35], force: 1.25, portee: 0.42, relief: true,
     pieces: [...P('cuisine', [[-104.0, 2.0, -61.9], [-106.6, 2.0, -60.6]]), ...P('cellier', [[-106.1, 2.2, -66.3]]), ...P('sdb', [[-103.1, 2.2, -66.3]]), ...P('wc', [[-100.45, 2.2, -67.7]]),
-      ...P('entree', [[-100.0, 2.0, -61.0], [-100.45, 2.0, -64.8]]), ...P('sejour', [[-95.2, 2.0, -61.9], [-95.2, 0.5, -63.3], [-92.7, 1.2, -61.1]]), ...P('chambre', [[-95.4, 2.1, -66.4], [-92.7, 0.95, -67.6], [-92.7, 0.95, -65.4]])],
+      ...P('entree', [[-100.0, 2.0, -61.0], [-100.45, 2.0, -64.8]]), ...P('sejour', [[-95.2, 2.0, -61.9], [-95.2, 0.5, -63.3], [-92.7, 1.2, -61.1]]), ...P('musique', [[-95.4, 2.1, -66.4], [-93.16, 1.1, -66.85], [-96.45, 1.2, -67.85]])],
     lampes: [[-100.0, 2.0, -62.0]],
+  };
+  // (l'étage : une boîte au-dessus de celle du bas, ses pièces ; la cage de l'escalier, éclairée d'en haut)
+  const lumiereHaut = {
+    min: [X0 - 0.05, HP + 0.06, Z0 - 0.05], max: [X1 + 0.05, YH + 0.06, Z1 + 0.05],
+    couleur: [1.0, 0.8, 0.58], fond: [0.42, 0.39, 0.35], force: 1.25, portee: 0.42, relief: true,
+    pieces: [...PH('palier', [[-100.45, ET + 2.0, -64.9], [-100.0, ET + 2.0, -61.0], [-100.2, ET + 1.0, -68.3]]), ...PH('chambre', [[-95.4, ET + 2.0, -61.9], [-92.68, ET + 0.9, -63.12], [-92.68, ET + 0.9, -60.88], [-98.15, ET + 1.5, -59.7]]),
+      ...PH('bureau', [[-95.4, ET + 2.0, -66.5], [-96.15, ET + 1.05, -67.35]]), ...PH('lingerie', [[-104.6, ET + 2.0, -61.7]]), ...PH('toilette', [[-104.6, ET + 2.0, -66.3], [-104.5, ET + 1.7, -64.3]])],
+    lampes: [[-98.85, ET + 1.6, -64.9], [-98.85, ET - 0.6, -63.5]],
   };
   // ce qui bouge (Maison) : le balancier et les aiguilles de la comtoise, les aiguilles de l'horloge de la cuisine, le feu,
   // les guirlandes du sapin, la vapeur de la marmite
@@ -488,7 +798,7 @@ export function interieurMaison() {
   // (la caméra : les grands meubles l'arrêtent aussi, et les deux vantaux ouverts du séjour)
   murs.push([-98.22, -59.89, -97.62, -59.45], [-98.33, -67.9, -97.71, -66.3], [-104.4, -63.94, -102.9, -63.44], [-92.81, -64.08, -92.45, -62.92], [-102.3, -63.94, -101.66, -63.3],
     [-98.34, -61.87, -97.69, -61.79], [-98.34, -60.61, -97.69, -60.53]);
-  return { G, boites, murs, lumiere, anim };
+  return { G, boites, murs, mursH, mursE, lumiere: [lumiere, lumiereHaut], anim };
 }
 
 /* ------------------------------------------------------------ la porte d'entrée (son vantail, monde.js la pose)
@@ -517,7 +827,7 @@ export class Maison {
   constructor(c) {
     this.c = c; const M = c.monde;
     this.porte = M.porte; this.volet = M.volet; this.int = M.interieur; this.vitres = M.vitres; this.colPorte = M.colPorte;
-    this.murs = M.murs; this.A = M.anim;
+    this.murs = M.murs; this.mursH = M.mursH; this.mursE = M.mursE; this.A = M.anim;
     const h = c.hud;
     this.etq = { entrer: h.action('Entrer à la maison'), sortir: h.action('Sortir'), lit: h.action('Dormir') };
     this.etiquettes = Object.values(this.etq);
@@ -528,8 +838,11 @@ export class Maison {
   get ici() { return this.c.jeu.dedans === 'maison'; }
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(ENTREE.dehors, 2.2); }
-  get porteDedans() { return this.ici && this.pres(ENTREE.dedans, 1.3); }
-  get litProche() { return this.ici && !this.couche && this.pres(LIT.devant, 1.25); }
+  // à l'étage (le joueur au-dessus de 1,5 m : le haut de l'escalier, le palier, les pièces) ; la porte d'entrée est en bas,
+  // le lit en haut (au-dessus de la porte, c'est le palier ; sous le lit, le séjour)
+  get enHaut() { return this.ici && this.c.jeu.joueur.pos.y > ETAGE.bascule; }
+  get porteDedans() { return this.ici && !this.enHaut && this.pres(ENTREE.dedans, 1.3); }
+  get litProche() { return this.ici && !this.couche && this.enHaut && this.pres(LIT.devant, 1.25); }
 
   /* -- ce qui vit dedans : le feu (des flammes qui dansent), le balancier et les aiguilles de la comtoise, l'horloge de la
      cuisine, les guirlandes du sapin, la vapeur de la marmite. Des maillages à part, petits, dessinés avec l'intérieur. */
@@ -603,10 +916,11 @@ export class Maison {
     c.ctrl.relacher();
     if (c.chat && c.chat.porte) c.chat.lacher(); // (le chat dans les bras : il saute sur le lit ; dormir le couche au pied)
     this.couche = true;
-    c.gestes.asseoir({ devant: LIT.devant, chaise: LIT.chaise }, () => {
+    const B = { devant: LIT.devant, chaise: LIT.chaise, y: LIT.y };
+    c.gestes.asseoir(B, () => {
       c.jeu.joueur.clavier = false;
       c.dormir(() => {
-        c.gestes.lever({ devant: LIT.devant, chaise: LIT.chaise }, () => { this.couche = false; });
+        c.gestes.lever(B, () => { this.couche = false; });
       });
     });
   }
@@ -650,7 +964,15 @@ export class Maison {
       f.scale.set(0.9 + 0.15 * Math.sin(t * 7 + p), k, 1); f.rotation.y = 0.3 * Math.sin(t * 2 + p);
     }
     const cam = c.camera.position, dF = Math.hypot(cam.x - this.A.feu.x, cam.z - this.A.feu.z);
-    if (feu && this.ici && (this.tFeu -= dt) <= 0) { this.tFeu = 0.3; c.son.feu(Math.max(0, 1 - dF / 7) ** 2 * 0.8); }
+    const etouffe = this.enHaut ? 0.3 : 1; // (à l'étage, à travers le plancher)
+    // le chat ne monte pas à l'étage (chat.js : la maison est pour lui de plain-pied) : dans les bras, il saute au pied de
+    // l'escalier et file vers l'entrée ; s'il nous suivait, il s'assoit en bas et attend
+    const ch = c.chat, jp = c.jeu.joueur.pos;
+    if (ch && this.ici && (this.enHaut || (surEscalier(jp.x, jp.z) && jp.z < ESCALIER.zBas - 0.25))) {
+      if (ch.porte) ch.sauterDesBras({ x: -99.6, z: -61.4 });
+      else if (ch.dedans && (ch.etat === 'suit' || ch.etat === 'frotte')) ch.faire('assis', 8 + 6 * ch.rnd());
+    }
+    if (feu && this.ici && (this.tFeu -= dt) <= 0) { this.tFeu = 0.3; c.son.feu(Math.max(0, 1 - dF / 7) ** 2 * 0.8 * etouffe); }
     if (!vu) return;
     // la comtoise : un balancier qui bat la seconde (2 s l'aller-retour), le tic-tac de près ; les aiguilles à l'heure du jeu
     const a = Math.sin(t * Math.PI) * 0.11; this.balancier.rotation.z = a;
@@ -659,7 +981,7 @@ export class Maison {
     this.aigH[0].rotation.x = -ah; this.aigH[1].rotation.x = -am;
     if (this.ici) {
       const d = Math.hypot(cam.x - this.A.comtoise.x, cam.z - this.A.comtoise.z), s = Math.sign(a);
-      if (s !== this.tic && d < 6) { this.tic = s; c.son.tic(Math.max(0, 1 - d / 6), s > 0); }
+      if (s !== this.tic && d < 6) { this.tic = s; c.son.tic(Math.max(0, 1 - d / 6) * etouffe, s > 0); }
     }
     // les guirlandes : tour à tour, et toutes ensemble de temps en temps
     const ph = Math.floor(t * 1.3) % 6;
@@ -673,17 +995,21 @@ export class Maison {
     // le volet de la chatière : il bat quand le chat passe, puis retombe
     if (this.volet) { const ch = c.chat, z = ch ? ch.z : 0, pres = ch && Math.abs(ch.x - CHATIERE.x) < 0.3 && Math.abs(z - CHATIERE.z) < 0.35 && ch.y < 0.2; const but = pres ? (z > CHATIERE.z ? -1.1 : 1.1) : 0; this.voletA += (but - this.voletA) * Math.min(1, dt * (pres ? 12 : 3)); this.volet.rotation.x = this.voletA * (1 - Math.min(1, Math.abs(this.porte.rotation.y) * 3)); }
   }
-  // la caméra dedans : derrière soi, à hauteur d'homme, sous les poutres (camera.js : interieur)
+  // la caméra dedans : derrière soi, à hauteur d'homme, sous les poutres (camera.js : interieur) ; à l'étage, au-dessus de
+  // son plancher ; sur l'escalier, entre ses deux murs, à la hauteur de la marche où l'on est, sous le plafond de l'étage
   camera(dt) {
-    const c = this.c, j = c.jeu.joueur, d = c.cam.interieur(dt, j.pos.x, j.pos.z, j.h, j.v, this.murs, MAISON.HP - 0.15, PORTES_CAM);
+    const c = this.c, j = c.jeu.joueur, y = j.pos.y, esc = surEscalier(j.pos.x, j.pos.z), haut = !esc && y > ETAGE.bascule;
+    const s0 = esc ? y : haut ? ETAGE.y : 0, plafond = esc ? Math.min(y + MAISON.HP, ETAGE.y + ETAGE.HP) - 0.15 : s0 + (haut ? ETAGE.HP : MAISON.HP) - 0.15;
+    const d = c.cam.interieur(dt, j.pos.x, j.pos.z, j.h, j.v, esc ? this.mursE : haut ? this.mursH : this.murs, plafond, esc ? [] : haut ? PORTES_CAM_H : PORTES_CAM, [], s0);
     const voir = d > 0.45 || c.gestes.actif;
     if (j.m.groupe.visible !== voir) j.m.groupe.visible = voir;
   }
   // le bruit des pas : le parquet, les tomettes, le carrelage
-  sol(x, z) { const p = pieceDe(x, z); return p === 'sejour' || p === 'chambre' ? 'bois' : 'paves'; }
+  sol(x, z) { const y = this.c.jeu.joueur.pos.y, p = pieceDe(x, z, 0, y); return surEscalier(x, z) || p === 'sejour' || p === 'musique' || (y > ETAGE.bascule && p !== 'lingerie' && p !== 'toilette') ? 'bois' : 'paves'; }
 }
 // les embrasures des portes (la caméra y passe sous le linteau)
 const PORTES_CAM = [[-101.7, -61.65, -101.5, -60.75], [-101.7, -66.0, -101.5, -65.2], [-98.5, -61.85, -98.3, -60.55], [-106.45, -64.1, -105.55, -63.9], [-100.85, -66.95, -100.1, -66.85], [-98.05, -64.45, -97.2, -64.15], [-100.6, -59.5, -99.4, -59.0]];
+const PORTES_CAM_H = [[-101.7, -61.65, -101.5, -60.75], [-101.7, -66.0, -101.5, -65.2], [-98.5, -68.25, -98.3, -67.45], [-98.5, -61.45, -98.3, -60.55]];
 
 // ce que monde.js a construit pour la maison (maisonCreuse) : l'intérieur, les vitres, la porte, sa chatière, sa boîte
 export const MONDE_MAISON = {};

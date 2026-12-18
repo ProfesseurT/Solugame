@@ -619,7 +619,12 @@ function dessus(x, z) {
 // Le sol où l'on marche et roule : le terrain, ou le dessus d'une dalle (une fois le monde construit). y : la hauteur de
 // celui qui demande (ses pieds, ses roues, à l'image d'avant), pour l'étage où il est au-dessus du tunnel de la Garenne
 // (terrain) ; sans y, l'étage de la route
+// Les étages des maisons qu'on visite (maison.js : la maison du domaine, son escalier, son étage) : dans leur emprise, le
+// sol de l'escalier, ou celui de l'étage où l'on est (y : la hauteur d'avant) ; null : le sol d'ici, comme dehors
+const ETAGES = [];
+export function etage(e) { ETAGES.push(e); }
 export function sol(x, z, y) {
+  for (let i = 0; i < ETAGES.length; i++) { const e = ETAGES[i]; if (x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1) { const h = e.sol(x, z, y); if (h !== null) return h; } }
   const t = terrain(x, z, y);
   if (!dallesActives) return t;
   const d = dessus(x, z);

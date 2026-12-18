@@ -1531,3 +1531,11 @@ Mise en ligne (18/12/2026) : poussé sur demande de Teddy (« tu vas stopper ça
 - La maison : on y entre déjà à toute heure (« Entrer à la maison », lot du jour).
 - Bancs `eglise` et `solumatic` réécrits pour la règle nouvelle ; prouvés en remettant les anciennes heures (les trois contrôles neufs échouent).
 
+## 18/12/2026 : l'étage de la maison
+Demande de Teddy : « améliore la texture dans la maison et ajoute l'étage et la fameuse chambre qui permet d'arriver au matin ».
+- L'escalier de chêne part de l'entrée (seize marches, tapis rouge, tringles de laiton, main courante). En haut : le palier et sa rampe à balustres au-dessus de la cage, la chambre (le grand lit où l'on dort et se réveille à 7 h, la cheminée de marbre et son trumeau, l'armoire, la commode, le fauteuil crapaud), le bureau (la carte des parcelles, la lampe de banquier, la bibliothèque, le coffre-fort, le casier à bouteilles), la lingerie (machine à coudre, table à repasser, séchoir, mannequin), la salle d'eau (table de toilette à deux vasques, douche, radiateur de fonte).
+- L'ancienne chambre du bas devient le salon de musique (piano droit, bibliothèque, gramophone) ; le chat dort sur le piano.
+- Textures : papier peint ancien à rayures et bouquets, tomettes hexagonales, murs et plafonds peints au grain fin, lambris et cimaise, corniche à l'étage.
+- Les fenêtres de l'étage sont de vraies vitres : de la cour, on voit les pièces et leurs lampes.
+- Le chat ne monte pas à l'étage ; après une nuit, il dort dans le fauteuil du séjour.
+- Banc `maison` étendu ; chaque contrôle neuf prouvé en remettant son défaut.

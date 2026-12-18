@@ -1154,7 +1154,7 @@ export class Chat {
     this.faire('etire', 2.6);
   }
   /* ------------------------------------------------------------ la maison du domaine (maison.js)
-     Il y entre et en sort par la chatière de la porte, va de pièce en pièce par les portes, dort sur le lit, le fauteuil,
+     Il y entre et en sort par la chatière de la porte, va de pièce en pièce par les portes, dort sur le piano, le fauteuil,
      le canapé ou son coussin au coin du feu, mange à ses gamelles, regarde la cour sur l'appui de la fenêtre du séjour,
      vient se frotter, suit le joueur ; le jour, il ressort au bout d'un moment. Dedans, il n'en sort que par la chatière. */
   solIci(x, z) { return this.dedans ? SOL_MAISON : sol(x, z); }
@@ -1200,7 +1200,7 @@ export class Chat {
     if (joueur && this.calin > 0.5 && r < 0.45) { this.calin = 0; if (this.rnd() < 0.6) this.frotter(); else this.suivre(); return; }
     const k = this.rnd();
     if (nuit) {
-      if (k < 0.45) { this.versCoin(this.rnd() < 0.5 ? 'lit' : 'coussin', 'dort', 90 + this.rnd() * 120); return; }
+      if (k < 0.45) { this.versCoin(this.rnd() < 0.5 ? 'piano' : 'coussin', 'dort', 90 + this.rnd() * 120); return; }
       if (k < 0.65) { this.versCoin('fauteuil', 'dort', 60 + this.rnd() * 90); return; }
       if (k < 0.75) { this.versCoin('gamelles', 'assis', 6 + this.rnd() * 5); return; }
       if (k < 0.85) { this.sortirMaison(); return; }
@@ -1209,7 +1209,7 @@ export class Chat {
     if (k < 0.22) { this.sortirMaison(); return; }
     if (k < 0.4) { this.versCoin('fenetre', this.rnd() < 0.5 ? 'guette' : 'pain', 15 + this.rnd() * 25); return; }
     if (k < 0.52) { this.versCoin('gamelles', 'assis', 6 + this.rnd() * 5); return; }
-    if (k < 0.75) { const c = ['fauteuil', 'canape', 'coussin', 'lit', 'tapis'][Math.floor(this.rnd() * 5)]; this.versCoin(c, 'dort', 30 + this.rnd() * 60); return; }
+    if (k < 0.75) { const c = ['fauteuil', 'canape', 'coussin', 'piano', 'tapis'][Math.floor(this.rnd() * 5)]; this.versCoin(c, 'dort', 30 + this.rnd() * 60); return; }
     if (k < 0.87) { const c = COINS_CHAT[Math.floor(this.rnd() * COINS_CHAT.length)]; const x = c.pied ? c.pied[0] : c.x, z = c.pied ? c.pied[1] : c.z; this.aller([...this.cheminDedans(x, z), { t: 'faire', etat: this.rnd() < 0.5 ? 'assis' : 'etire', duree: 3 + this.rnd() * 4 }]); return; }
     this.faire('toilette', 6 + this.rnd() * 6);
   }
@@ -1221,11 +1221,11 @@ export class Chat {
     if (entrer) { if (this.etat === 'suit' || this.rnd() < 0.6) this.entrerMaison(); }
     else if (this.etat === 'suit' || this.rnd() < 0.4) this.sortirMaison();
   }
-  // la nuit au lit (main.js : dormir) : il a dormi au pied du lit, sauf le matin où il attend devant la porte avec sa souris
+  // la nuit au lit (main.js : dormir) : il a dormi dans le fauteuil, sauf le matin où il attend devant la porte avec sa souris
   nuitMaison(minutes) {
     const m = ((minutes % 1440) + 1440) % 1440, jour = Math.floor(minutes / 1440);
     if (this.etat === 'porte' || (m >= 410 && m < 600 && hache(jour, 17) < 0.5 && this.jourCadeau !== jour)) return; // (heures : le cadeau)
-    const K = COINS_CHAT.find(k => k.nom === 'lit');
+    const K = COINS_CHAT.find(k => k.nom === 'fauteuil'); // (le lit est à l'étage, où il ne monte pas : il a dormi dans le fauteuil du séjour)
     this.minPrec = minutes; this.m24 = m; this.dedans = true;
     this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false;
     this.sur = K; this.x = K.x; this.z = K.z; this.y = K.y; this.h = K.h;

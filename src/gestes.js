@@ -916,7 +916,7 @@ export class Gestes {
         debut: () => { const j = this.j; A.x = j.pos.x; A.z = j.pos.z; A.h = j.h; j.assis = true; j.transition = 0; j.baisse = 0.1; j.v = 0; },
         maj: (dt, t, u) => {
           const j = this.j, g = j.m.groupe, k = lisse(u * 1.3);
-          g.position.set(mix(A.x, C.x, k), 0, mix(A.z, C.z, k)); g.rotation.set(0, A.h + angleVers(A.h, C.h) * k, 0);
+          g.position.set(mix(A.x, C.x, k), B.y ?? 0, mix(A.z, C.z, k)); g.rotation.set(0, A.h + angleVers(A.h, C.h) * k, 0); // (B.y : le plancher ; le lit de l'étage)
           j.transition = lisse((u - 0.2) / 0.8);
           j.sync(dt, t); j.pos.x = g.position.x; j.pos.z = g.position.z; j.h = g.rotation.y;
         },
@@ -932,14 +932,14 @@ export class Gestes {
       debut: () => { const j = this.j; j.clavier = false; j.transition = 1; j.baisse = 0.1; },
       maj: (dt, t, u) => {
         const j = this.j, g = j.m.groupe;
-        g.position.set(mix(C.x, B.devant.x, lisse((u - 0.3) / 0.7)), 0, mix(C.z, B.devant.z, lisse((u - 0.3) / 0.7)));
+        g.position.set(mix(C.x, B.devant.x, lisse((u - 0.3) / 0.7)), B.y ?? 0, mix(C.z, B.devant.z, lisse((u - 0.3) / 0.7)));
         j.transition = 1 - lisse(u / 0.8);
         j.sync(dt, t); j.pos.x = g.position.x; j.pos.z = g.position.z;
       },
     }, {
       action: () => {
         const j = this.j;
-        j.pos.set(B.devant.x, 0, B.devant.z); j.h = j.hv = C.h; j.v = 0;
+        j.pos.set(B.devant.x, B.y ?? 0, B.devant.z); j.h = j.hv = C.h; j.v = 0;
         j.assis = false; j.transition = null; j.baisse = undefined; j.sync(0.016, 0);
       },
     }], fin);

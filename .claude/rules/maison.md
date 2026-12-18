@@ -17,3 +17,14 @@ La maison du domaine, visitable (Teddy, 18/12/2026 : « la maison du personnage,
 - Banc : `node scripts/essai.mjs maison 390x844` (verifie.mjs).
 
 - Le panier du chien (18/12/2026) : devant le pare-feu, `PANIER_CHIEN` (sa boîte de collision ; le coin « tapis » du chat juste à côté, à l'est) ; chien.js l'y couche la nuit.
+
+## L'étage (18/12/2026 : « améliore la texture dans la maison et ajoute l'étage et la fameuse chambre qui permet d'arriver au matin »)
+- Niveaux : `ETAGE` (plancher à 3 m, 2,60 m sous plafond, `bascule` 1,5 m). Le sol : `solMaison` (relief.js `etage` : sur l'escalier une pente de 0 à 3 m, à l'étage 3 m, en bas `null`, le sol d'ici). Les boîtes de `interieurMaison` portent leur niveau (`'bas'` : `sous` 1,5 ; `'haut'` : `sur` 1,5 ; monde.js `maisonCreuse`) ; les murs de la maison arrêtent aux deux.
+- L'escalier (`ESCALIER`) : de la porte de l'entrée (ouverte, 0,76 m) vers le nord, seize marches, 0,78 m entre la cloison C et le refend B. En bas sa cage est fermée par C et B ; à l'étage, la rampe à balustres (boîtes `'haut'`) longe la trémie (x -99,3, et z -62,57 au bout).
+- L'étage (`PIECES_HAUT`) : le palier (trois morceaux autour de la cage), la chambre (sud-est, au-dessus du séjour : le lit, `LIT` avec `y`), le bureau (nord-est), la lingerie (sud-ouest), la salle d'eau (nord-ouest). `pieceDe(x, z, m, y)` : l'étage au-dessus de 1,5 m.
+- L'ancienne chambre du bas est le salon de musique (`musique` : le piano droit, perchoir `piano` du chat).
+- `Maison` : `enHaut` ; « Sortir » en bas seulement, « Dormir » en haut seulement (sous le lit c'est le séjour, au-dessus de la porte le palier). La caméra (`camera.js interieur`, `sol0`) : les murs du niveau (`murs`, `mursH`) ; sur l'escalier `mursE` (la cage, sans repasser la porte du bas), à la hauteur de la marche.
+- Le chat ne monte pas : dans les bras, il saute au pied de l'escalier ; s'il suivait, il attend en bas ; après une nuit, il dort dans le fauteuil du séjour (`nuitMaison`).
+- monde.js `maison` (creux) : les murs de l'étage percés jusqu'à 5,65 m (`H2`), de vraies vitres aux deux niveaux (le même tirage `rnd()` par fenêtre) ; les combles restent pleins.
+- Textures (modeles.js, `cl_bureaux`) : `T.papierAncien` 45 (rayures de 9 cm, bouquets en quinconce), `T.tomette` 46 (hexagones de 16 cm). Murs peints : `T.murBureau` ; lambris peint et cimaise (`lambris` dans `SOLS`) ; plafonds peints ; corniche à l'étage.
+- Banc `maison` : l'escalier (mi-volée vers 1,5 m, palier à 3 m), la caméra à l'étage, le chemin palier-lit, les niveaux (la cloison du bas n'arrête pas à l'étage), les étiquettes par niveau, la nuit (réveil dans la chambre de l'étage), la descente. Prouvé en remettant chaque défaut (escalier plat, boîtes sans niveau, caméra sans `sol0`, étiquettes sans niveau).
