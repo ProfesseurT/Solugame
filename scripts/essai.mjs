@@ -4626,6 +4626,7 @@ if (scenario === 'chat') {
     window.TCH = {
       poser(x, z, h, etat = 'assis', p = 1, duree = 60) {
         C.sur = null; C.x = x; C.z = z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null; C.tPose = 0;
+        C.dedans = CL.dansMaison(x, z, 0); // (le soir, il a pu rentrer par sa chatière : posé dans la cour, il est dehors)
         C.faire(etat, duree, h); C.poser(p); C.replacerPieds(); C.tFeule = 30; C.tSalut = 60; C.vuJoueur = 0; C.calin = 0; CL.step(20);
       },
       etq: t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t)),
