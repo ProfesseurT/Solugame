@@ -1,15 +1,17 @@
 // Le personnage à pied et les passants : déplacement (accélération et freinage doux, virages, demi-tour,
-// recul contre un mur, saut de côté) ; la pose est calculée par anim.js.
+// recul contre un mur, saut de côté) ; le joueur saute et enjambe (saut.js) ; la pose est calculée par anim.js.
 import * as THREE from 'three';
 import { Anim } from './anim.js';
 import { OS } from './perso.js';
 import { sol } from './relief.js';
 // le sol (relief.js) ; les bancs d'essai le remplacent par une pente (TERRAIN.sol)
 export const TERRAIN = { sol };
-import { angle, versAngle, borne, mix } from './outils.js';
+import { angle, versAngle, borne, mix, lisse } from './outils.js';
+import { devant, planifier, enjamber, sauterPar, G, SAUT_H, REPLI, H_PAS, CONTRE } from './saut.js';
 
 const SAUT = 0.55; // durée d'un saut de côté (s)
 const ECRASE = 2.6, RELEVE = 0.45; // mode WTF : aplati (s), dont le temps de se regonfler
+const RECEP = 0.3; // la réception d'un saut (s) : on plie les genoux, on se relève
 
 /* ---------------------------------------------------------------- personnage à pied */
 export class Pieton {
@@ -57,24 +59,145 @@ export class Pieton {
     this.etq = null; this.servable = false; this.surServi = null; // (main.js, restaurateurs.js, verres.js)
     this.pente = 0; this.penteV = 0; this.tPente = Math.random() * 0.25; // la pente devant soi (sync ; anim.js)
     this.pousser = null;     // ce qui repousse le personnage après ses collisions, avant qu'on le dessine (main.js : le joueur, hors des véhicules et des voitures)
+    // sauter et enjamber (saut.js : le joueur seul, main.js règle sauteur ; les passants n'y touchent jamais)
+    this.sauteur = false;    // il saute (bondir) et enjambe ce qui est bas (en avançant contre)
+    this.air = 0;            // les pieds au-dessus du sol (m) : le corps monte d'autant (sync) ; pos.y reste le sol
+    this.vy = 0; this.yAbs = 0; this.enVol = false; this.tVol = 0; this.vxA = 0; this.vzA = 0; // en l'air : vitesses, hauteur des pieds
+    this.bondT = 0; this.bondD = 0; // l'impulsion (on se ramasse) : ce qui en reste, sa durée
+    this.recep = 0; this.recepK = 0; // la réception : ce qui en reste (s), sa force (0 à 1)
+    this.franch = null; this.franchA = null; this.contre = 0; // un franchissement (saut.js : planifier) ; ses appuis ; contre un obstacle bas depuis (s)
+    this.evtPas = 0; this.evtV = 0; // un pied qui se pose au saut ou à l'enjambée (main.js : le bruit), sa force
+    this.ramasse = 0; this.envol = 0; this.wBond = 0; this.bondBras = 0; this.repli = 0; this.ecart = 0; // (anim.js : poseBond)
+    this.gene = null;        // (x, z) : quelqu'un là où l'on passerait (main.js : le chat sur le muret, le chien)
     this.anim = new Anim(modele);
   }
   // (y : la hauteur d'où l'on vient, pour l'étage au-dessus du tunnel de la Garenne ; sans elle, la route)
-  placer(x, z, h, y = 0) { this.pos.set(x, y, z); this.h = h; this.hv = h; this.v = 0; this.vr = 0; this.sautT = 0; this.saut = 0; this.choc = 0; this.sync(0); }
+  placer(x, z, h, y = 0) { this.pos.set(x, y, z); this.h = h; this.hv = h; this.v = 0; this.vr = 0; this.sautT = 0; this.saut = 0; this.choc = 0; this.poser(); this.sync(0); }
+  // de retour au sol, sans saut ni franchissement en cours (placé, monté dans un véhicule, un geste qui commence)
+  poser() {
+    this.air = 0; this.vy = 0; this.enVol = false; this.tVol = 0; this.bondT = 0; this.recep = 0; this.contre = 0;
+    if (this.franch) this.appuis = null;
+    this.franch = null; this.ramasse = 0; this.envol = 0; this.wBond = 0; this.bondBras = 0;
+  }
+  // Sauter (le joueur : main.js, qui vérifie qu'on a les mains libres) ; rend vrai s'il saute. Jamais en l'air (pas de
+  // double saut), ni pendant un franchissement, un saut de côté, le début d'une réception. Un obstacle bas tout proche
+  // devant soi (en courant, jusqu'à 2 m) : on passe par-dessus (saut.js) ; sinon, un saut sur place, ou dans l'élan.
+  bondir(col) {
+    if (!this.sauteur || this.assis || this.enVol || this.franch || this.bondT > 0 || this.sautT > 0 || this.recep > RECEP * 0.6) return false;
+    if (!this.franchA) this.franchA = new Float64Array(21);
+    const v = Math.max(0, this.v), ux = Math.sin(this.h), uz = Math.cos(this.h);
+    const b = devant(col, this.pos.x, this.pos.z, this.pos.y, ux, uz, 0.3 + 0.3 * v, this.r);
+    const pl = b && !this.porte && planifier(this, col, TERRAIN.sol, b, 'saute', ux, uz, v);
+    if (pl) { this.franch = pl; this.contre = 0; return true; }
+    this.bondD = this.bondT = v > 3 ? 0.06 : 0.12;
+    this.vxA = ux * v; this.vzA = uz * v;
+    return true;
+  }
+  // en l'air : l'élan gardé (un peu de conduite au manche), la pesanteur ; rend vrai à la réception
+  voler(dt, dx, dz, force, courir) {
+    if (this.bondT > 0) {
+      // l'impulsion : on se ramasse, les bras en arrière ; en courant, on ne s'arrête pas
+      this.bondT -= dt;
+      const u = 1 - Math.max(0, this.bondT) / this.bondD;
+      this.ramasse = 0.55 * lisse(u); this.wBond = Math.max(this.wBond, lisse(u * 2)); this.bondBras = -lisse(u); this.envol = 0; this.repli = REPLI; this.ecart = 0;
+      this.pos.x += this.vxA * dt; this.pos.z += this.vzA * dt;
+      if (this.bondT > 0) return false;
+      // on décolle : plus haut en courant
+      const vh = Math.hypot(this.vxA, this.vzA);
+      this.vy = Math.sqrt(2 * G * (SAUT_H + 0.08 * Math.min(1, vh / 5.6)));
+      this.enVol = true; this.tVol = 0; this.yAbs = this.pos.y; this.ecart = Math.min(1, vh / 4);
+      return false;
+    }
+    this.tVol += dt;
+    // un peu de conduite en l'air (3 m/s² au plus), vers où pousse le manche ; on se tourne lentement
+    if (force > 0.08) {
+      const cible = Math.max(Math.hypot(this.vxA, this.vzA), courir || force > 0.82 ? 2.5 : 1.3 * force);
+      const ex = dx * cible - this.vxA, ez = dz * cible - this.vzA, l = Math.hypot(ex, ez), a = Math.min(l, 3 * dt);
+      if (l > 1e-6) { this.vxA += ex / l * a; this.vzA += ez / l * a; }
+      this.h = versAngle(this.h, Math.atan2(dx, dz), 3 * dt);
+    }
+    this.pos.x += this.vxA * dt; this.pos.z += this.vzA * dt;
+    this.vy -= G * dt; this.yAbs += this.vy * dt;
+    const sol = TERRAIN.sol(this.pos.x, this.pos.z, this.pos.y);
+    this.air = Math.max(0, this.yAbs - sol);
+    // les jambes : repliées en montant, tendues en redescendant vers le sol ; les bras en avant
+    this.ramasse = 0.55 * (1 - lisse(this.tVol / 0.1)); this.wBond = 1;
+    this.envol = Math.min(lisse(this.tVol / 0.14), this.vy > 0 ? 1 : lisse(this.air / 0.32));
+    this.bondBras = 1 - 0.6 * lisse(-this.vy / 3);
+    if (this.air > 0 || this.vy > 0) { if (this.tVol < 3) return false; } // (au-delà de 3 s : posé, quoi qu'il arrive)
+    this.atterrir(Math.hypot(this.vxA, this.vzA));
+    return true;
+  }
+  // la réception : les genoux plient d'autant plus qu'on tombe vite ; un bruit de pas ; on repart dans l'élan
+  atterrir(vh) {
+    this.recepK = borne(-this.vy / 6.5, 0.3, 1) * (vh > 3 ? 0.7 : 1);
+    this.recep = vh > 3 ? RECEP * 0.7 : RECEP;
+    this.enVol = false; this.air = 0; this.vy = 0; this.envol = 0;
+    this.evtPas++; this.evtV = 2.5 + 3 * this.recepK;
+    if (vh > 0.3) { const a = Math.atan2(this.vxA, this.vzA); if (Math.abs(angle(a - this.h)) < 1.2) this.h = a; }
+    this.v = vh * 0.85;
+  }
+  // un franchissement en cours (saut.js), image par image
+  franchir(dt, col, t) {
+    const pl = this.franch, px = this.pos.x, pz = this.pos.z, h0 = this.h, enj = pl.mode === 'enjambe';
+    const fini = enj ? enjamber(this, pl, dt, TERRAIN.sol) : sauterPar(this, pl, dt, TERRAIN.sol);
+    // bousculé (un véhicule : main.js, pousser) : on s'arrête net, les collisions ordinaires nous sortent de l'obstacle
+    if (this.pousser) {
+      const ax = this.pos.x, az = this.pos.z;
+      this.pousser(this, dt);
+      if (Math.abs(this.pos.x - ax) + Math.abs(this.pos.z - az) > 0.01) { this.poser(); col.resoudre(this.pos, this.r, false, this.pos.y); }
+    }
+    if (this.franch && fini) {
+      this.franch = null;
+      this.appuis = null;
+      if (enj) { this.air = 0; this.v = 0; this.anim.tLisse = 0.25; } // (la pose debout reprend, les pieds sous le corps : anim.js)
+      else { this.vxA = pl.nx * pl.D / pl.T; this.vzA = pl.nz * pl.D / pl.T; this.atterrir(pl.D / pl.T); }
+    }
+    if (dt > 0) {
+      const vr = enj ? 0 : ((this.pos.x - px) * Math.sin(this.h) + (this.pos.z - pz) * Math.cos(this.h)) / dt;
+      this.acc = 0; this.vr = vr; this.om = angle(this.h - h0) / dt;
+    }
+    this.hv = this.h; this.maj = true;
+    this.sync(dt, t);
+  }
+  // avancer contre un obstacle bas (le manche vers lui, de face) : on l'enjambe (saut.js) ; dx, dz : où l'on va
+  enjamberContre(dt, dx, dz, force, col) {
+    if (force < 0.35 || this.choc > 0 || this.recep > 0) { this.contre = 0; return; }
+    const b = devant(col, this.pos.x, this.pos.z, this.pos.y, dx, dz, 0.06, this.r);
+    if (!b) { this.contre = 0; return; }
+    this.contre += dt;
+    const lance = this.vr > 3 || this.v > 3;
+    if (this.contre < (lance ? 0.06 : CONTRE)) return;
+    if (!this.franchA) this.franchA = new Float64Array(21);
+    // (jusqu'à H_PAS, l'enjambée ; plus haut, le saut appuyé, les mains sur le dessus : saut.js)
+    const pl = b.h <= H_PAS ? planifier(this, col, TERRAIN.sol, b, 'enjambe', dx, dz) : planifier(this, col, TERRAIN.sol, b, 'saute', dx, dz, 0, true);
+    this.contre = 0;
+    if (pl) this.franch = pl;
+  }
   // un signe de la main (pas plus d'un toutes les 6 s)
   saluer() { const a = this.anim; if (a.tSalut <= 0) { a.salut = 1.9; a.tSalut = 6; } }
   // saut de côté dans la direction (dx, dz)
   sauter(dx, dz) {
-    if (this.sautT > 0 || this.assis) return;
+    if (this.sautT > 0 || this.assis || this.franch || this.enVol || this.bondT > 0) return;
     const l = Math.hypot(dx, dz) || 1;
     this.sautT = SAUT; this.sx = dx / l; this.sz = dz / l;
   }
   // dx, dz : direction voulue dans le monde (normée), force 0..1 ; vitesse : vitesse voulue imposée (passants)
   update(dt, dx, dz, force, courir, col, t, vitesse) {
+    if (this.franch) { this.franchir(dt, col, t); return; }
     const px = this.pos.x, pz = this.pos.z, h0 = this.h;
     if (this.choc > 0) this.choc = Math.max(0, this.choc - dt / 0.5);
     if (this.atterri > 0) this.atterri = Math.max(0, this.atterri - dt);
-    if (this.sautT > 0) {
+    const enAir = this.bondT > 0 || this.enVol;
+    if (this.recep > 0) {
+      // la réception : on se relève ; la pose du saut s'efface sur la seconde moitié
+      this.recep = Math.max(0, this.recep - dt);
+      const r = 1 - this.recep / RECEP;
+      this.ramasse = this.recepK * 0.75 * (r < 0.25 ? lisse(r / 0.25) : 1 - lisse((r - 0.25) / 0.75));
+      this.wBond = this.recep > 0 ? Math.min(1, 2 * this.recep / RECEP) : 0; this.bondBras = 0.25; this.envol = 0;
+    } else if (!enAir) this.wBond = 0;
+    if (enAir) this.voler(dt, dx, dz, force, courir);
+    else if (this.sautT > 0) {
       // en l'air : élan de côté, petite parabole, le corps se tourne vers le saut
       this.sautT -= dt;
       const u = 1 - Math.max(0, this.sautT) / SAUT;
@@ -95,6 +218,7 @@ export class Pieton {
         // on ralentit pour un virage serré, on freine pour un demi-tour
         if (ecart > 0.6) cible *= Math.max(0.08, Math.cos(Math.min(1.5, (ecart - 0.6) * 1.1)));
       }
+      if (this.recep > 0) cible *= 1 - 0.5 * this.recepK * this.recep / RECEP; // (à la réception, on repart moins vite)
       // accélération et freinage doux (m/s²)
       const dv = cible - this.v, a = dv > 0 ? (this.v < 1.5 ? 9 : 6.5) : 11;
       this.v += borne(dv * Math.min(1, dt * 8), -a * dt, a * dt);
@@ -107,9 +231,19 @@ export class Pieton {
     // (lancé : la vitesse à laquelle on allait vraiment, à l'image d'avant. Avec la vitesse voulue, qui remonte même
     // bloqué, on reculait contre le mur toutes les 0,6 s tant qu'on poussait le manche : le personnage tressautait sur
     // place ; Teddy, 09/12/2026 : « le personnage qui tremble quand on court »)
-    if (touche && this.choc === 0 && this.sautT <= 0 && this.v > 2.4 && this.vr > 2.4) {
+    // (en l'air : la vitesse qui entrait dans le mur est perdue ; contre un obstacle bas, on passe par-dessus s'il reste
+    // assez d'élan, saut.js)
+    if (touche && this.enVol) {
+      const n = Math.hypot(nx, nz) || 1, ax = this.vxA, az = this.vzA, vh = Math.hypot(ax, az), vn = (ax * nx + az * nz) / n;
+      if (vn < 0) { this.vxA -= vn * nx / n; this.vzA -= vn * nz / n; }
+      const ux = vh > 0.3 ? ax / vh : Math.sin(this.h), uz = vh > 0.3 ? az / vh : Math.cos(this.h);
+      const b = this.porte || this.vy < -1.5 ? null : devant(col, this.pos.x, this.pos.z, this.pos.y, ux, uz, 0.08, this.r);
+      const pl = b && planifier(this, col, TERRAIN.sol, b, 'saute', ux, uz, Math.max(1.5, vh));
+      if (pl) { this.franch = pl; this.enVol = false; }
+    } else if (this.sauteur && !enAir && this.sautT <= 0) this.enjamberContre(dt, dx, dz, force, col);
+    if (touche && this.choc === 0 && this.sautT <= 0 && !enAir && !this.franch && this.v > 2.4 && this.vr > 2.4) {
       const n = Math.hypot(nx, nz) || 1;
-      if ((Math.sin(this.h) * nx + Math.cos(this.h) * nz) / n < -0.55) { this.choc = 1; this.v = -1.1; }
+      if ((Math.sin(this.h) * nx + Math.cos(this.h) * nz) / n < -0.55 && !(this.sauteur && devant(col, this.pos.x, this.pos.z, this.pos.y, Math.sin(this.h), Math.cos(this.h), 0.06, this.r))) { this.choc = 1; this.v = -1.1; }
     }
     // Ce qui bouge et repousse (le joueur : les véhicules, la remorque, les voitures, les vélos, les cars ; main.js),
     // avant la vitesse réelle et le dessin. Repoussé après coup, le personnage était dessiné là où il voulait aller, dans
@@ -150,6 +284,7 @@ export class Pieton {
       }
       this.pente += (this.penteV - this.pente) * (dt === 0 ? 1 : Math.min(1, dt * 6));
       g.position.copy(this.pos); g.rotation.y = this.hv;
+      if (this.air > 0) g.position.y += this.air; // (en l'air : sauter, enjamber ; saut.js)
     }
     this.maj = false;
     this.conduite = this.assis && !this.passager && !!g.parent && !g.parent.isScene;

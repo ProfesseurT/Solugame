@@ -14,11 +14,15 @@ export class Controles {
     this.kx = 0; this.ky = 0;   // clavier et manette (stick gauche, gâchettes)
     this.courir = false;
     this.fm = false;            // frein à main : espace, ou X / RB à la manette (au volant)
+    // sauter, à pied (saut.js) : espace, RB à la manette (l'action 'sauter' ; au volant, main.js n'en fait rien) ; au doigt,
+    // un second doigt qui tape l'écran pendant que le premier tient le manche (tape : il ne devient le geste de la caméra
+    // que s'il glisse ; aPied : main.js le règle à chaque image, au volant deux doigts restent la caméra tout de suite)
+    this.aPied = false; this.tape = null;
     // le mode sport, au volant (vehicules.js : SPORT) : Maj, le bouton qui fait courir au clavier ; à la manette, le clic
     // du stick gauche (L3), qui l'allume et l'éteint (lireManette) ; au doigt, le manche poussé franchement vers le haut
     // (main.js : conduire)
     this.sport = false;
-    this.actions = [];          // 'agir', 'tel', 'son', 'radio', 'echap'
+    this.actions = [];          // 'agir', 'tel', 'son', 'radio', 'echap', 'sauter'
     this.touchers = [];         // touchers courts {x, y}
     this.actif = true;
     this.id = null; this.R = 58; this.echelle = 1;
@@ -48,14 +52,19 @@ export class Controles {
       }
       this.doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.geste || this.doigts.size > 2) { this.ignores.add(e.pointerId); return; }
+      if (this.tape) { this.ignores.add(e.pointerId); return; } // (un troisième doigt pendant une tape : ignoré)
       if (this.doigts.size === 2) {
-        // deuxième doigt : le manche s'efface, les deux doigts tournent la caméra
         let a = null;
         for (const k of this.doigts.keys()) if (k !== e.pointerId) a = k;
-        const A = this.doigts.get(a), B = this.doigts.get(e.pointerId);
-        this.ignores.delete(a);
-        this.geste = { a, b: e.pointerId, mx: (A.x + B.x) / 2, my: (A.y + B.y) / 2, d: Math.hypot(A.x - B.x, A.y - B.y) };
-        this.id = null; this.jx = this.jy = 0; this.montrer(false);
+        // à pied, le manche tenu : peut-être une tape (sauter) ; elle devient le geste de la caméra si elle glisse
+        if (this.aPied && a === this.id) {
+          this.tape = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() };
+          try { zone.setPointerCapture(e.pointerId); } catch (_) { /* ignoré */ }
+          e.preventDefault();
+          return;
+        }
+        // deuxième doigt : le manche s'efface, les deux doigts tournent la caméra
+        this.commencerGeste(a, e.pointerId);
         try { zone.setPointerCapture(e.pointerId); } catch (_) { /* ignoré */ }
         e.preventDefault();
         return;
@@ -76,6 +85,12 @@ export class Controles {
       }
       const p = this.doigts.get(e.pointerId);
       if (p) { p.x = e.clientX; p.y = e.clientY; }
+      const T = this.tape;
+      if (T && e.pointerId === T.id) {
+        // la tape glisse : c'est le geste de la caméra (le manche s'efface, comme avant)
+        if (Math.hypot(e.clientX - T.x, e.clientY - T.y) > 14) { this.tape = null; this.commencerGeste(this.id, T.id); }
+        return;
+      }
       const g = this.geste;
       if (g && (e.pointerId === g.a || e.pointerId === g.b)) {
         const A = this.doigts.get(g.a), B = this.doigts.get(g.b);
@@ -100,6 +115,14 @@ export class Controles {
       if (this.souris && e.pointerId === this.souris.id) { this.souris = null; return; }
       this.doigts.delete(e.pointerId);
       if (this.ignores.delete(e.pointerId)) return;
+      const T = this.tape;
+      if (T && e.pointerId === T.id) {
+        // une tape courte, sans glisser : sauter (le manche reste)
+        this.tape = null;
+        if (e.type === 'pointerup' && performance.now() - T.t0 < 300) this.actions.push('sauter');
+        return;
+      }
+      if (T && e.pointerId === this.id) { this.ignores.add(T.id); this.tape = null; } // (le manche levé avant la tape : elle ne compte pas)
       const g = this.geste;
       if (g && (e.pointerId === g.a || e.pointerId === g.b)) {
         // fin du geste : le doigt qui reste ne devient pas un manche (pas de départ imprévu)
@@ -127,7 +150,7 @@ export class Controles {
       const k = e.key.toLowerCase();
       if (DIR[e.code]) { this.touches.add(DIR[e.code]); e.preventDefault(); }
       else if (e.key === 'Shift') this.clav.courir = true;
-      else if (e.code === 'Space') { this.clav.fm = true; e.preventDefault(); }
+      else if (e.code === 'Space') { this.clav.fm = true; if (!e.repeat) this.actions.push('sauter'); e.preventDefault(); } // (à pied : sauter ; au volant : frein à main)
       else if (!e.repeat && (k === 'e' || e.key === 'Enter')) {
         // la carte de fin (index.html, #fin) : E ou Entrée valent « Continuer », comme partout ailleurs « agir » (sauf
         // Entrée sur un autre bouton ou un lien qui a le focus : le navigateur s'en charge)
@@ -185,7 +208,8 @@ export class Controles {
     this.tPad = requestAnimationFrame(f);
   }
   // disposition standard : stick gauche avancer et tourner, gâchettes accélérer (RT) et freiner (LT),
-  // A agir, Y téléphone, B retour, X courir (au volant : frein à main, comme RB), LB radio, stick droit caméra (clic : derrière).
+  // A agir, Y téléphone, B retour, X courir (au volant : frein à main, comme RB), LB radio, stick droit caméra (clic : derrière),
+  // RB à pied : sauter (saut.js).
   // Le mode sport (au volant) : le clic du stick gauche (L3, le sprint de beaucoup de jeux ; X, le bouton qui fait courir,
   // est au volant le frein à main) ; un clic l'allume, un autre l'éteint (le tenir enfoncé en dirigeant au même stick serait
   // pénible) ; il s'éteint aussi en descendant du véhicule (main.js : descendre)
@@ -211,6 +235,7 @@ export class Controles {
     if (appui(1)) this.actions.push('echap');
     if (appui(11)) this.cam.recentrer = true;
     if (appui(4)) this.actions.push('radio'); // LB : la radio
+    if (appui(5)) this.actions.push('sauter'); // RB : à pied, sauter (au volant, le frein à main : p.fm)
     if (appui(10)) p.sport = !p.sport; // L3 : le mode sport, allumé ou éteint
     this.combiner();
     return true;
@@ -218,7 +243,14 @@ export class Controles {
 
   relacher() {
     this.id = null; this.jx = this.jy = 0; this.montrer(false);
-    this.doigts.clear(); this.ignores.clear(); this.geste = null; this.souris = null;
+    this.doigts.clear(); this.ignores.clear(); this.geste = null; this.souris = null; this.tape = null;
+  }
+  // deux doigts (a, b) : ils tournent la caméra, le manche s'efface
+  commencerGeste(a, b) {
+    const A = this.doigts.get(a), B = this.doigts.get(b);
+    this.ignores.delete(a);
+    this.geste = { a, b, mx: (A.x + B.x) / 2, my: (A.y + B.y) / 2, d: Math.hypot(A.x - B.x, A.y - B.y) };
+    this.id = null; this.jx = this.jy = 0; this.montrer(false);
   }
   montrer(on) {
     this.rond.style.opacity = on ? '1' : '0';

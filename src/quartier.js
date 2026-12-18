@@ -1057,7 +1057,7 @@ function finirQuartier(X) {
     scene.add(m); vit.interieur = m; vit.formes.super.push(m);
   }
   plusTard.push(() => {
-    for (const q of boites) { const [a, b, c, d] = q; lier(q, col.boite(a, b, c, d)).haut = d - b > 4 || c - a > 4; }
+    for (const q of boites) { const [a, b, c, d, h] = q, bo = lier(q, col.boite(a, b, c, d)); bo.haut = d - b > 4 || c - a > 4; if (h) bo.h = h; } // (h : on l'enjambe, saut.js)
     for (const [x, z, w, d, rot, P] of boitesO) { const b = col.boiteO(x, z, w, d, rot); b.haut = false; if (P) P.boite = b; }
   });
   return {
@@ -1114,7 +1114,7 @@ function aireDeJeux(X, J) {
     lisse2(ax, az, bx, bz);
     const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.6));
     for (let k = 0; k <= n; k++) L.push(B(0.1, 1.0, 0.1, POT, ax + (bx - ax) * k / n, 0.5, az + (bz - az) * k / n));
-    boite(Math.min(ax, bx) - 0.06, Math.min(az, bz) - 0.06, Math.max(ax, bx) + 0.06, Math.max(az, bz) + 0.06);
+    boite(Math.min(ax, bx) - 0.06, Math.min(az, bz) - 0.06, Math.max(ax, bx) + 0.06, Math.max(az, bz) + 0.06)[4] = 1.0; // (sa hauteur : on l'enjambe, saut.js)
   }
   // le toboggan : la tour (quatre poteaux, le plancher, les garde-corps), le toit, l'échelle, la glissière
   {

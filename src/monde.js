@@ -2230,7 +2230,7 @@ void main() {
   contact.jupe(-79.0, -58.0, -77.8, -57.0, 0.5, 0.3);
   // muret et portail
   bati.push(B(21.6, 1.1, 0.5, '#d9cdb2', -104.2, 0.55, -33.5), B(24.6, 1.1, 0.5, '#d9cdb2', -74.4, 0.55, -33.5));
-  col.boite(-115, -33.75, -93.4, -33.25); col.boite(-86.6, -33.75, -62, -33.25);
+  col.boite(-115, -33.75, -93.4, -33.25).h = 1.1; col.boite(-86.6, -33.75, -62, -33.25).h = 1.1; // (h : on l'enjambe, saut.js)
   contact.jupe(-115, -33.75, -93.4, -33.25, 0.8, 0.3); contact.jupe(-86.6, -33.75, -62, -33.25, 0.8, 0.3);
   for (const x of [-93, -87]) { bati.push(B(0.8, 2.6, 0.8, TUF, x, 1.3, -33.5), B(1, 0.2, 1, '#cbbf9f', x, 2.7, -33.5)); col.boiteC(x, -33.5, 0.8, 0.8); }
   // le portail : ses deux piliers de tuffeau, et au-dessus (Teddy, 25/11/2026 : « un truc en fer forgé, plus haut ; quand on
@@ -2399,7 +2399,7 @@ void main() {
       const z = (z0 + z1) / 2, l = z1 - z0;
       bati.push(B(0.24, h, l, MUR, x, h / 2, z), B(0.3, 0.03, l + 0.04, '#cdc8bd', x, h + 0.015, z));
       for (const zb of [z0 + 0.1, z1 - 0.1]) for (let k = 0; k < 2; k++) bati.push(B(0.25, h / 2, 0.2, k ? NOIR2 : JAUNE, x, h / 4 + k * h / 2 + 0.002, zb));
-      col.boite(x - 0.12, z0, x + 0.12, z1);
+      col.boite(x - 0.12, z0, x + 0.12, z1).h = h + 0.03; // (on l'enjambe : saut.js)
     };
     muret(-82.88, -71.25, -62.75, 0.3); muret(-89.12, -71.25, -68.4, 0.3); muret(-89.12, -66.6, -62.75, 0.3);
     // joints de dilatation, les deux rebords en pente à l'entrée et à la sortie
@@ -3156,7 +3156,7 @@ void main() {
     plusTard.push(() => {
       col.boite(ECOLE.x0, ECOLE.z0, ECOLE.x1, -8.15).haut = false;
       col.boite(XP - 0.1, ZN, XB, ZS).haut = true;
-      for (const z of BARRIERES) col.boite(112.25, z - 0.08, 114.3, z + 0.08);
+      for (const z of BARRIERES) col.boite(112.25, z - 0.08, 114.3, z + 0.08).h = 1.02; // (on les enjambe : saut.js)
       col.boiteC(113.9, -29.35, 0.2, 1.2);
       for (const [x, z, it] of POTEAUX) it.boite(col.boiteC(x, z, 0.15, 0.15));
     });
@@ -3579,7 +3579,7 @@ void main() {
       const a = (k + 0.5) / 64 * Math.PI * 2, x = Math.cos(a) * 28.4, z = Math.sin(a) * 28.4;
       if (Math.abs(x) < 4.4 && z < 0) continue; // l'allée
       L.push(B(2.85, 0.95, 0.45, '#cdbf9f', x, 0.47, z, Math.PI / 2 - a), B(2.9, 0.1, 0.55, APPUI, x, 1.0, z, Math.PI / 2 - a));
-      col.boiteO(CH.x + x, CH.z + z, 2.85, 0.45, Math.PI / 2 - a);
+      col.boiteO(CH.x + x, CH.z + z, 2.85, 0.45, Math.PI / 2 - a).h = 1.05; // (on l'enjambe : saut.js)
     }
     for (const q of [[-12.4, 17.1, -1.6, 25.4], [1.6, 17.1, 12.4, 25.4], [19.1, -8.4, 25.9, 8.4], [-25.9, -8.4, -19.1, 8.4]]) cols.push(q); // les parterres
     for (const s of [1, -1]) { L.push(B(0.8, 2.2, 0.8, TUF, s * 4.4, 1.1, -28.2), S(0.32, TAILLE, s * 4.4, 2.45, -28.2)); cols.push([s * 4.4 - 0.4, -28.6, s * 4.4 + 0.4, -27.8]); } // piliers du portail (leur boîte : 09/12/2026)
@@ -3646,7 +3646,7 @@ void main() {
     for (let k = -6; k <= 6; k++) {
       const b = Math.PI / 4 + k * 0.045, x = CH.x + Math.cos(b) * (CH.tour + 6.6), z = CH.z + Math.sin(b) * (CH.tour + 6.6);
       bati.push(B(0.3, 0.9, 0.3, APPUI, x, Y + 0.45, z), B(1.75, 0.14, 0.34, APPUI, x, Y + 0.95, z, Math.PI / 2 - b));
-      col.boiteO(x, z, 1.75, 0.34, Math.PI / 2 - b); // (la balustrade arrête : on la traversait, 09/12/2026)
+      col.boiteO(x, z, 1.75, 0.34, Math.PI / 2 - b).h = 1.02; // (la balustrade arrête : on la traversait, 09/12/2026 ; on l'enjambe là où l'on se reçoit sans tomber, saut.js)
       if (k % 4 === 0) {
         const xb = CH.x + Math.cos(b) * (CH.tour + 5.1), zb = CH.z + Math.sin(b) * (CH.tour + 5.1), rb = Math.PI / 2 - b;
         bati.push(B(1.9, 0.1, 0.5, '#6b4a30', xb, Y + 0.48, zb, rb), B(0.1, 0.45, 0.5, '#2d2d33', xb + Math.cos(b + Math.PI / 2) * 0.8, Y + 0.22, zb + Math.sin(b + Math.PI / 2) * 0.8, rb), B(0.1, 0.45, 0.5, '#2d2d33', xb - Math.cos(b + Math.PI / 2) * 0.8, Y + 0.22, zb - Math.sin(b + Math.PI / 2) * 0.8, rb));
@@ -4801,7 +4801,7 @@ void main() {
       boites.push([225.0, -42.0, 227.0, -40.0], [226.2, -24.5, 227.0, -23.4]);
       // le muret le long de la route, la palissade le long de la rue (l'entrée de la cour, au nord : z de -42 à -29)
       L.push(B(36.5, 0.8, 0.4, MO, 231.25, 0.4, 2.6), B(36.6, 0.08, 0.5, TU, 231.25, 0.84, 2.6));
-      boites.push([213.0, 2.4, 249.5, 2.8]);
+      boites.push([213.0, 2.4, 249.5, 2.8, 0.88]); // (sa hauteur : on l'enjambe, saut.js)
       for (let z = 2.2; z > -29; z -= 2.4) L.push(B(0.12, 1.2, 0.12, '#6b4a30', 212.6, 0.6, z));
       for (const y of [0.45, 0.95]) L.push(B(0.06, 0.12, 31.2, '#8a6a48', 212.6, y, -13.4));
       boites.push([212.45, -29, 212.75, 2.4]);
@@ -4828,7 +4828,7 @@ void main() {
       boites.push(it.differee([x - 0.15, z - 0.15, x + 0.15, z + 0.15]));
     }
     bati.push(...L); proches.push(...D);
-    plusTard.push(() => { for (const q of boites) { const [a, b, c, d] = q; lier(q, col.boite(a, b, c, d)).haut = d - b > 4 || c - a > 4; } });
+    plusTard.push(() => { for (const q of boites) { const [a, b, c, d, h] = q, bo = lier(q, col.boite(a, b, c, d)); bo.haut = d - b > 4 || c - a > 4; if (h) bo.h = h; } });
     return { porteSolu, toitSolu, interieurSolu, vitresSolu, lumieres, devanture, gens: I.gens, murs: I.murs, portes: I.portes, babyfoot: I.babyfoot };
   }
   const za = zoneActivites();

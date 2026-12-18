@@ -153,7 +153,7 @@ export function construireCooperative(K) {
   // un renversable de la coopérative (12/12/2026 : « les bornes et les panneaux qui vont jusqu'à la CUMA sautent pas ») :
   // rangé au registre après tous ceux d'avant (mobilier.js : rang), les numéros des parties enregistrées ne bougent pas
   const coop = it => { it.rang = 2; return it; };
-  const boite = (x0, z0, x1, z1, haut = true) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut]);
+  const boite = (x0, z0, x1, z1, haut = true, h = 0) => boites.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut, h]); // (h : on l'enjambe, saut.js)
   // une plaque de l'atlas (face vers rot), à y au-dessus du plateau
   const panneau = (W, H, dessin, w, h, x, y, z, rot, lumineux = false) => atlas.poser(W, H, dessin, w, h, x, Y + y, z, rot, lumineux);
   // un panneau sur son poteau (galvanisé, du sol au bas de la plaque ; le poteau en xp), renversable (mobilier.js), sa boîte
@@ -702,7 +702,7 @@ export function construireCooperative(K) {
     });
     // la cuvette de rétention : son radier (béton, plus haut), son muret (deux ouvertures : l'allée, la tour)
     const m0 = 140.4, m1 = 187.0, n0 = -344.4, n1 = -324.6;
-    const muret = (x0, z0, x1, z1) => { b(x1 - x0 || 0.2, 0.35, z1 - z0 || 0.2, BETON, (x0 + x1) / 2, 0.175, (z0 + z1) / 2); boite(Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, false); };
+    const muret = (x0, z0, x1, z1) => { b(x1 - x0 || 0.2, 0.35, z1 - z0 || 0.2, BETON, (x0 + x1) / 2, 0.175, (z0 + z1) / 2); boite(Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, false, 0.35); };
     muret(m0, n0, m1, n0); muret(m0, n1, 159.6, n1); muret(162.0, n1, m1, n1); muret(m1, n0, m1, n1); muret(m0, n0, m0, -332.2); muret(m0, -329.0, m0, n1);
     // la passerelle : le caillebotis, ses garde-corps (les deux côtés), ses consoles sur les chapeaux ; les avancées
     const w = W1, wy = w.y;
@@ -1136,7 +1136,7 @@ export function construireCooperative(K) {
   /* -- les collisions (posées une fois les herbes semées) ; les murs et les bâtiments comptent pour la caméra du dehors */
   const portailB = { b: null };
   plusTard.push(() => {
-    for (const [x0, z0, x1, z1, haut] of boites) col.boite(x0, z0, x1, z1).haut = haut;
+    for (const [x0, z0, x1, z1, haut, h] of boites) { const bo = col.boite(x0, z0, x1, z1); bo.haut = haut; if (h) bo.h = h; }
     for (const q of boitesO) { const [x, z, w, d, rot, P] = q, bo = col.boiteO(x, z, w, d, rot); bo.haut = false; if (P) P.boite = bo; lier(q, bo); } // (lier : la boîte d'une balise, d'un panneau, mobilier.js)
     for (const [x, z, h] of arbres) col.boiteC(x, z, 0.5, 0.5);
     // le portail fermé (la nuit) : une boîte qu'on retire le jour

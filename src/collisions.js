@@ -8,6 +8,12 @@ import { permis, ramener, SORTIE, surTunnel, GARENNE } from './relief.js';
 
 const CASE = 8;
 export const LIMITE = 186;
+// Ce qu'on franchit à pied (saut.js : sauter et enjamber ; Teddy, 18/12/2026) : une boîte qui dit sa hauteur (b.h, en
+// mètres, du sol au dessus de l'obstacle : les murets bas, les barrières, les clôtures, les rambardes) jusqu'à H_MAX.
+// Sans hauteur notée (0), une boîte arrête toujours : les murs, les haies, les grilles et les portails hauts, les troncs,
+// le mobilier, les véhicules garés.
+export const H_MAX = 1.1;
+export const franchissable = b => b.h > 0 && b.h <= H_MAX + 0.01;
 
 export class Collisions {
   constructor() {
@@ -21,7 +27,7 @@ export class Collisions {
   cle(ix, iz) { return (ix + 512) * 1024 + (iz + 512); }
 
   boite(x0, z0, x1, z1) {
-    const b = { x0, z0, x1, z1, vu: 0, sous: Infinity, sur: -Infinity }; // (elle compte pour qui est entre sur et sous)
+    const b = { x0, z0, x1, z1, vu: 0, sous: Infinity, sur: -Infinity, h: 0 }; // (elle compte pour qui est entre sur et sous ; h : franchissable)
     this.boites.push(b);
     for (let ix = Math.floor(x0 / CASE); ix <= Math.floor(x1 / CASE); ix++)
       for (let iz = Math.floor(z0 / CASE); iz <= Math.floor(z1 / CASE); iz++) {
@@ -132,6 +138,29 @@ export class Collisions {
       touche = true;
     }
     return touche;
+  }
+
+  // Le cercle (x, z, r) touche-t-il une boîte qu'on ne franchit pas (ou le bord du monde) ? Sans rien pousser (saut.js :
+  // le chemin d'un franchissement ne passe que par-dessus des obstacles bas ; les véhicules garés comptent)
+  bloque(x, z, r, y = 0) {
+    const ix0 = Math.floor((x - r) / CASE), ix1 = Math.floor((x + r) / CASE), iz0 = Math.floor((z - r) / CASE), iz1 = Math.floor((z + r) / CASE);
+    for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+      const l = this.cases.get(this.cle(ix, iz));
+      if (!l) continue;
+      for (let i = 0; i < l.length; i++) {
+        const b = l[i];
+        if (b.fantome || y >= b.sous || y < b.sur || franchissable(b)) continue;
+        if (b.o) {
+          const o = b.o, dx = x - o.cx, dz = z - o.cz, lx = dx * o.co - dz * o.si, lz = dx * o.si + dz * o.co;
+          const ex = lx - (lx < -o.hw ? -o.hw : lx > o.hw ? o.hw : lx), ez = lz - (lz < -o.hd ? -o.hd : lz > o.hd ? o.hd : lz);
+          if (ex * ex + ez * ez < r * r) return true;
+        } else {
+          const cx = x < b.x0 ? b.x0 : x > b.x1 ? b.x1 : x, cz = z < b.z0 ? b.z0 : z > b.z1 ? b.z1 : z;
+          if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return true;
+        }
+      }
+    }
+    return (x < -LIMITE || x > LIMITE || z < -LIMITE || z > LIMITE) && !permis(x, z, r);
   }
 
   // Un point est-il dans un bâtiment ? (sert à garder la caméra dehors ; y : la hauteur de ce qu'elle suit)

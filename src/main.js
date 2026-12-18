@@ -243,6 +243,7 @@ let choixHeros = stocke.lire('tournee-generale-heros') || 'vigneron';
 if (!HEROS[choixHeros]) choixHeros = 'vigneron';
 let joueur = new Pieton(perso(HEROS[choixHeros]));
 joueur.pousser = pousserJoueur; // (hors des véhicules et des voitures, dans son update : plus bas)
+joueur.gene = geneSaut; // (sauter, enjamber : saut.js ; pas à travers le chat ni le chien)
 scene.add(joueur.m.groupe);
 joueur.placer(L.depart.x, L.depart.z, L.depart.h);
 
@@ -708,7 +709,7 @@ const jeu = {
     if (h === choixHeros || !HEROS[h] || gestes.actif) return;
     choixHeros = h; stocke.ecrire('tournee-generale-heros', h);
     const ancien = joueur;
-    joueur = new Pieton(perso(HEROS[h])); joueur.pousser = pousserJoueur;
+    joueur = new Pieton(perso(HEROS[h])); joueur.pousser = pousserJoueur; joueur.gene = geneSaut;
     joueur.pos.copy(ancien.pos); joueur.h = ancien.h; joueur.assis = ancien.assis;
     ancien.m.groupe.removeFromParent();
     ancien.m.groupe.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
@@ -2100,6 +2101,21 @@ function horsDesVehicules(p, r) {
     }
   }
 }
+// Sauter (Teddy, 18/12/2026 : « on peut enjamber maintenant les barrière, clotures à pied et sauter. (espace) » ; saut.js) :
+// à pied seulement (au volant, espace et RB restent le frein à main), dehors (pas dans un bâtiment : plafonds, escaliers),
+// les mains libres (rien dans les bras : cartons, chèque, chat, portable ; pas de chariot tenu), hors d'un geste, d'un
+// écran, d'une danse, d'un service, d'un banc. Enjamber en avançant contre : joueur.sauteur (réglé à chaque image), et
+// avec quelque chose dans les bras, seulement ce qui se passe d'un grand pas (saut.js : H_PAS).
+function sauterJ() {
+  if (etat !== 'jeu' || jeu.auVolant || jeu.dedans || gestes.actif || tel.ouvert || pc.ouvert || jeu.finVue || !$('fin').hidden) return;
+  if (joueur.service || joueur.danse || joueur.assis || joueur.porte || chariots.tenu || eglise.assis) return;
+  joueur.bondir(col);
+}
+function geneSaut(x, z, xb, zb) {
+  if (!chat.porte && (Math.hypot(chat.x - x, chat.z - z) < 0.8 || Math.hypot(chat.x - xb, chat.z - zb) < 0.7)) return true;
+  return Math.hypot(chien.x - x, chien.z - z) < 0.9 || Math.hypot(chien.x - xb, chien.z - zb) < 0.9;
+}
+
 // Le joueur à pied, repoussé hors de ce qui bouge : appelé par son update (pieton.js : pousser), après ses collisions et
 // avant sa vitesse réelle et son dessin (Teddy, 09/12/2026 : « le personnage qui tremble quand on court » ; repoussé
 // après l'update, il était dessiné dans la voiture et courait sur place)
@@ -2145,6 +2161,7 @@ function lireEntrees() {
     else if (a === 'radio' && !(jeu.auVolant && veh.genre === 'velo')) jeu.basculerRadio(); // (pas de radio à vélo)
     else if (a === 'echap' && tel.ouvert && mission.peutFermer()) tel.fermer();
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
+    else if (a === 'sauter') sauterJ();
   }
   ctrl.actions.length = 0;
   for (const tp of ctrl.touchers) toucher(tp);
@@ -2324,10 +2341,14 @@ function marcher(dtm) {
   // au clavier, les flèches font marcher et Maj courir ; au doigt et à la manette, on marche ou l'on court selon l'appui
   if (joueur.service) joueur.update(dtm, 0, 0, 0, false, col, temps);
   else joueur.update(dtm, wx, wz, force, ctrl.courir, col, temps, chariots.allure(force, ctrl.courir, ctrl.fleches) ?? (ctrl.fleches && !ctrl.courir ? MARCHE : undefined)); // (un chariot tenu : plus lent)
-  // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle)
+  // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle ; pas en l'air ni en enjambant) ; au
+  // saut et à l'enjambée, quand un pied se pose (saut.js : evtPas, plus fort à la réception d'un saut)
   const pp = Math.floor(joueur.anim.ph * 2);
-  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5) son.pas(jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y), joueur.v); }
+  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5 && joueur.wBond < 0.5 && !joueur.franch) son.pas(solJoueur(), joueur.v); }
+  if (joueur.evtPas !== evtPasJ) { evtPasJ = joueur.evtPas; son.pas(solJoueur(), joueur.evtV); }
 }
+let evtPasJ = 0;
+const solJoueur = () => jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y);
 
 // La vie du bourg : les passants (ils s'écartent du véhicule qui arrive), les clients (ils se tournent vers vous et font
 // signe ; leur affaire faite, ils rangent leurs cartons et rentrent : clients.js), les figurants assis, les verres qu'on
@@ -2742,6 +2763,9 @@ function miseAJour(dt) {
   // derrière le téléphone ou le portable, le monde ralentit ; pas à la caisse des portes ouvertes (mission 4) : les clients
   // avancent dans la file pendant qu'on encaisse
   const dtm = tel.ouvert || (pc.ouvert && pc.ecran !== 'caisse') ? dt * 0.3 : dt;
+  // (sauter, enjamber : à pied, dehors, sans chariot ; un geste qui commence nous repose au sol ; saut.js)
+  ctrl.aPied = !jeu.auVolant && !gestes.actif; joueur.sauteur = !jeu.auVolant && !jeu.dedans && !chariots.tenu;
+  if (gestes.actif && (joueur.air > 0 || joueur.franch || joueur.enVol || joueur.bondT > 0)) joueur.poser();
   lireEntrees();
   joueur.telephone = tel.ouvert; // le personnage lève son téléphone quand on l'ouvre
   bureau.avant(); // assis au portable : les mains sur le clavier ; après un appel passé depuis le portable, on y revient

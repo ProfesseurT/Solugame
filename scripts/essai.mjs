@@ -7,6 +7,11 @@
 //   souple    la journée à la carte : le chèque seul, une tournée avec ce qui est déjà signé, un arrêt seul, chargement
 //             en deux fois (VEHICULE=van : en van)
 //   nuit      au clavier, marcher et courir (Maj) ; la nuit qui tombe, les phares ; rentrer dormir, le matin revient
+//   saut      sauter et enjamber (18/12/2026) : espace (un saut, sa hauteur, sa durée, la réception ; pas de double saut ;
+//             plus loin en courant), franchir en avançant contre et en sautant (le muret du domaine, l'aire de remplissage,
+//             une barrière de l'école, l'aire de jeux, le mur du parc du château), ne pas franchir (un mur de jardin, la
+//             clôture de Solumatic, la palissade de la tonnellerie, le rond du chêne, le belvédère au bord du vide), jamais
+//             sous le sol ni dans une boîte, les jambes jamais dans l'obstacle ; dans les bras ; au doigt ; au volant
 //   course    le personnage qui court, image par image (09/12/2026) : le bassin et la tête au trot et en courant, à 60, 120
 //             images/s et aux images irrégulières (ce que saute sa vitesse verticale, à l'écran) ; contre un mur, un seul
 //             recul ; contre le tracteur, dessiné là où il est, sans courir sur place ; une foulée de côté (HTML= : avant)
@@ -14833,6 +14838,312 @@ if (scenario === 'carfluide') {
   ok(portes && portes.loin === 'tout' && portes.pres < portes.n && portes.loin2 === 'tout', `de loin (75 m), la porte du car fermée (le corps dessiné avec ses vantaux fermés : ${portes ? portes.loin : '?'} indices) ; de près (30 m), sans eux (${portes ? portes.pres : '?'} sur ${portes ? portes.n : '?'}) : les vrais vantaux`);
   await capture('carfluide-porte-loin');
   await ev(() => CL.photo());
+}
+
+if (scenario === 'saut') {
+  // Sauter et enjamber (Teddy, 18/12/2026 : « on peut enjamber maintenant les barrière, clotures à pied et sauter. (espace) » ;
+  // saut.js). Par le vrai chemin des entrées (le clavier : des KeyboardEvent ; le doigt : des PointerEvent sur le canevas),
+  // de jour, la départementale dégagée :
+  // - le saut sur place (espace) : un seul envol, sa hauteur, sa durée, retombé au sol, la pose du saut effacée, un bruit de
+  //   pas à la réception ; pas de double saut (espace en l'air, la touche tenue) ; en marchant, en courant : plus loin ;
+  // - franchir, en avançant contre et en sautant contre : le muret du portail du domaine (1,1 m, 50 cm d'épaisseur), un muret
+  //   de l'aire de remplissage (33 cm : l'enjambée), une barrière de l'école (1,02 m), la clôture de l'aire de jeux du quartier
+  //   (1 m), le mur du parc du château (1,05 m, une boîte tournée) ; en courant, le muret du domaine ;
+  // - ne pas franchir : un mur de jardin du bourg (2,1 m), la clôture de Solumatic (2 m), la palissade de la tonnellerie
+  //   (1,2 m), le rond du chêne (on n'y entre pas), la balustrade du belvédère là où l'on tomberait ;
+  // - à chaque image : jamais sous le sol, jamais dans une boîte qu'on ne franchit pas, les genoux, les chevilles, les
+  //   orteils, le bassin et les mains jamais dans l'obstacle (au-dessus de son dessus quand ils sont au-dessus de lui) ; à la
+  //   fin, posé (ni en l'air ni en train de franchir), hors de toute boîte ;
+  // - quelque chose dans les bras : pas de saut, seulement l'enjambée d'un muret bas ;
+  // - au doigt (390 x 844 ou non : les PointerEvent du jeu) : un second doigt qui tape l'écran fait sauter, le manche reste ;
+  //   un second doigt qui glisse tourne la caméra, sans saut ;
+  // - au volant (le van) : espace est toujours le frein à main, et le personnage ne saute pas.
+  // Des captures : en l'air, au-dessus du muret, au milieu de l'enjambée.
+  await ev(() => {
+    CL.jouer(); CL.step(30); window.requestAnimationFrame = () => 0;
+    const J = CL.jeu; J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60;
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+    for (const car of CL.quartier.cars) { car.absent(); car.attente = 1e9; }
+    const ct = CL.ctrl, col = CL.col, sol = (x, z, y) => CL.relief.sol(x, z, y);
+    const touche = (type, code, key = code, repeat = false) => dispatchEvent(new KeyboardEvent(type, { code, key, repeat }));
+    const OS_V = [[11, 'genou', 0.02], [14, 'genou', 0.02], [12, 'cheville', 0.05], [15, 'cheville', 0.05], [18, 'orteils', -0.01], [19, 'orteils', -0.01], [0, 'bassin', 0.1], [6, 'main', -0.02], [9, 'main', -0.02]];
+    const dans = (b, x, z, m) => {
+      if (b.o) { const o = b.o, dx = x - o.cx, dz = z - o.cz; return Math.abs(dx * o.co - dz * o.si) < o.hw + m && Math.abs(dx * o.si + dz * o.co) < o.hd + m; }
+      return x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+    };
+    window.SB = {
+      touche,
+      // une vue d'essai (le jeu est arrêté : on dessine soi-même)
+      voir(px, py, pz, tx, ty, tz) { CL.photo(px, py, pz, tx, ty, tz); CL.step(0); CL.renderer.render(CL.scene, CL.camera); },
+      // la boîte franchissable (b.h) qui contient (x, z), ou la première boîte qui le contient
+      boite(x, z, franch = true) {
+        const l = col.cases.get(col.cle(Math.floor(x / 8), Math.floor(z / 8))) || [];
+        return l.find(b => (!franch || b.h > 0) && dans(b, x, z, 0)) || null;
+      },
+      placer(x, z, h) {
+        for (const c of ['KeyW', 'Space']) touche('keyup', c); touche('keyup', 'ShiftLeft', 'Shift');
+        ct.touches.clear(); ct.clav.courir = false; ct.clav.fm = false; ct.id = null; ct.jx = ct.jy = 0; ct.majClavier(); ct.actions.length = 0;
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+        CL.teleporter(x, z, h); CL.step(20);
+        const j = CL.joueur; return { x: j.pos.x, z: j.pos.z, libre: !col.resoudre({ x: j.pos.x, z: j.pos.z }, j.r - 0.02, false, j.pos.y) };
+      },
+      // n images ; a(i) : ce qu'on fait avant l'image i ; B : l'obstacle dont on vérifie les os ; rend ce qu'on a vu
+      suivre(n, a, B, interdite) {
+        const j = CL.joueur, g = j.m.groupe, V3 = g.position.constructor, v = new V3();
+        const R = { airMax: 0, imAir: 0, envols: 0, remonte: 0, sous: 0, dansBoite: 0, os: 0, osPire: '', modes: [], pas: 0, x0: j.pos.x, z0: j.pos.z, xs: [], dInterdite: 0, enVolT: [], posEnvol: null, posPose: null };
+        let avant = j.air > 0.001, ev0 = j.evtPas, a0 = j.air, da0 = 0;
+        for (let i = 0; i < n; i++) {
+          if (a) a(i, R);
+          CL.step(1);
+          const s0 = sol(j.pos.x, j.pos.z, j.pos.y), enAir = j.air > 0.001;
+          if (enAir && !avant) { R.envols++; R.posEnvol = [j.pos.x, j.pos.z]; }
+          if (!enAir && avant) R.posPose = [j.pos.x, j.pos.z];
+          avant = enAir;
+          if (enAir) R.imAir++;
+          // (une remontée : le corps redescendait et remonte, sans s'être posé ; un second saut en l'air)
+          const da = j.air - a0; if (enAir && da > 0.002 && da0 < -0.002) R.remonte++; if (Math.abs(da) > 0.002) da0 = da; a0 = j.air;
+          R.airMax = Math.max(R.airMax, j.air);
+          if (g.position.y < s0 - 1e-4 || j.air < 0) R.sous++;
+          if (col.bloque(j.pos.x, j.pos.z, 0.2, j.pos.y)) R.dansBoite++;
+          if (j.franch && !R.modes.includes(j.franch.mode + (j.franch.appui ? ' appuyé' : ''))) { R.modes.push(j.franch.mode + (j.franch.appui ? ' appuyé' : '')); R.hx = j.franch.Hx; R.T = j.franch.T + j.franch.Ti; }
+          if (interdite && dans(interdite, j.pos.x, j.pos.z, -0.1)) R.dInterdite++;
+          if (B) {
+            g.updateMatrixWorld(true);
+            for (const [k, nom, m] of OS_V) {
+              j.m.os[k].getWorldPosition(v);
+              if (!dans(B, v.x, v.z, 0.02)) continue;
+              const ex = v.y - (sol(v.x, v.z, j.pos.y) + B.h + m);
+              if (ex < 0) { R.os++; if (!R.osPire || ex < R.osPireV) { R.osPireV = ex; R.osPire = `${nom} ${(-ex * 100).toFixed(0)} cm dedans (image ${i}, ${j.franch ? j.franch.mode : 'au sol'})`; } }
+            }
+          }
+          R.xs.push([+j.pos.x.toFixed(2), +j.pos.z.toFixed(2), +j.air.toFixed(2)]);
+        }
+        R.pas = j.evtPas - ev0;
+        R.fin = { x: j.pos.x, z: j.pos.z, air: j.air, franch: !!j.franch, enVol: j.enVol, bondT: j.bondT, wBond: j.wBond, appuis: !!j.appuis, v: j.v,
+          libre: !col.resoudre({ x: j.pos.x, z: j.pos.z }, j.r - 0.03, false, j.pos.y) && !col.rangs({ x: j.pos.x, z: j.pos.z }, j.r - 0.03, false),
+          y: j.pos.y, sol: sol(j.pos.x, j.pos.z, j.pos.y), gy: g.position.y };
+        delete R.xs;
+        return R;
+      },
+      // le côté de l'obstacle où l'on est : la distance signée au plan de son milieu, le long de (nx, nz)
+      cote(b, x, z) {
+        if (b.o) { const o = b.o, dx = x - o.cx, dz = z - o.cz, lx = dx * o.co - dz * o.si, lz = dx * o.si + dz * o.co; return o.hw <= o.hd ? lx : lz; }
+        const w = b.x1 - b.x0, d = b.z1 - b.z0;
+        return w <= d ? x - (b.x0 + b.x1) / 2 : z - (b.z0 + b.z1) / 2;
+      },
+    };
+  });
+
+  // 1. le saut sur place, sur la départementale
+  const surPlace = await ev(() => {
+    SB.placer(-60, 9.6, Math.PI / 2);
+    const R = SB.suivre(100, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); });
+    R.dep = Math.hypot(R.fin.x - R.x0, R.fin.z - R.z0);
+    return R;
+  });
+  ok(surPlace.envols === 1 && surPlace.airMax > 0.36 && surPlace.airMax < 0.47, `espace : un saut sur place (${surPlace.envols} envol), ${(surPlace.airMax * 100).toFixed(0)} cm de haut (de 36 à 47)`);
+  ok(surPlace.imAir / 60 > 0.45 && surPlace.imAir / 60 < 0.65, `en l'air ${(surPlace.imAir / 60).toFixed(2)} s (de 0,45 à 0,65 s)`);
+  ok(surPlace.fin.air === 0 && !surPlace.fin.enVol && !surPlace.fin.franch && surPlace.fin.wBond === 0 && Math.abs(surPlace.fin.gy - surPlace.fin.sol) < 1e-4 && surPlace.sous === 0,
+    `retombé au sol : les pieds au sol (${(surPlace.fin.gy - surPlace.fin.sol).toFixed(4)} m), la pose du saut effacée (${surPlace.fin.wBond}), jamais sous le sol (${surPlace.sous} images)`);
+  ok(surPlace.pas === 1 && surPlace.dep < 0.15, `un bruit de pas à la réception (${surPlace.pas}) ; sur place (${surPlace.dep.toFixed(2)} m)`);
+  // pas de double saut : espace en l'air, deux fois ; la touche tenue (répétée)
+  const double = await ev(() => {
+    SB.placer(-60, 9.6, Math.PI / 2);
+    const a = SB.suivre(110, i => { if (i === 0 || i === 22 || i === 30) SB.touche('keydown', 'Space', ' '); if (i === 1 || i === 23 || i === 31) SB.touche('keyup', 'Space', ' '); });
+    SB.placer(-60, 9.6, Math.PI / 2);
+    const b = SB.suivre(110, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); else if (i % 5 === 0 && i < 100) SB.touche('keydown', 'Space', ' ', true); if (i === 100) SB.touche('keyup', 'Space', ' '); });
+    return { a: { envols: a.envols, airMax: a.airMax, remonte: a.remonte, imAir: a.imAir }, b: { envols: b.envols, airMax: b.airMax, remonte: b.remonte } };
+  });
+  ok(double.a.envols === 1 && double.a.airMax < 0.47 && double.a.remonte === 0 && Math.abs(double.a.imAir - surPlace.imAir) <= 2 && double.b.envols === 1 && double.b.remonte === 0,
+    `pas de double saut : espace en l'air (${double.a.envols} envol, ${(double.a.airMax * 100).toFixed(0)} cm, ${double.a.remonte} remontée, ${double.a.imAir} images en l'air contre ${surPlace.imAir}), la touche tenue (${double.b.envols} envol, ${double.b.remonte} remontée)`);
+  // en marchant, en courant : plus loin
+  const elan = await ev(() => {
+    const essai = courir => {
+      SB.placer(-60, 9.6, Math.PI / 2);
+      SB.touche('keydown', 'KeyW', 'z'); if (courir) SB.touche('keydown', 'ShiftLeft', 'Shift');
+      CL.step(90);
+      const v0 = CL.joueur.v;
+      const R = SB.suivre(80, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); });
+      const vApres = CL.joueur.v;
+      SB.touche('keyup', 'KeyW', 'z'); SB.touche('keyup', 'ShiftLeft', 'Shift');
+      return { v0, vApres, airMax: R.airMax, imAir: R.imAir, envols: R.envols, d: R.posEnvol && R.posPose ? Math.hypot(R.posPose[0] - R.posEnvol[0], R.posPose[1] - R.posEnvol[1]) : 0, sous: R.sous };
+    };
+    return { marche: essai(false), course: essai(true) };
+  });
+  ok(elan.marche.envols === 1 && elan.course.envols === 1 && elan.course.d > 2.4 && elan.course.d > elan.marche.d + 1.2 && elan.marche.d > 0.5,
+    `dans l'élan : en marchant (${elan.marche.v0.toFixed(1)} m/s) ${elan.marche.d.toFixed(2)} m, en courant (${elan.course.v0.toFixed(1)} m/s) ${elan.course.d.toFixed(2)} m (plus de 2,4 m)`);
+  ok(elan.course.airMax > elan.marche.airMax && elan.course.airMax < 0.56 && elan.course.vApres > 3 && elan.course.sous + elan.marche.sous === 0,
+    `en courant un peu plus haut (${(elan.course.airMax * 100).toFixed(0)} cm contre ${(elan.marche.airMax * 100).toFixed(0)}), et l'on court encore après (${elan.course.vApres.toFixed(1)} m/s)`);
+  await ev(() => {
+    SB.placer(-60, 9.6, Math.PI / 2); SB.touche('keydown', 'Space', ' '); CL.step(1); SB.touche('keyup', 'Space', ' '); CL.step(22);
+    const j = CL.joueur; SB.voir(j.pos.x + 1.2, j.pos.y + 1.4, j.pos.z + 3.6, j.pos.x, j.pos.y + 1.1, j.pos.z);
+  });
+  await capture('saut-en-lair');
+  await ev(() => { CL.photo(); CL.step(60); });
+
+  // 2. franchir : en avançant contre (le manche tenu 4 s), en sautant contre ; de l'autre côté, sans rien traverser
+  const franchir = async (nom, x, z, h, comment, n = 240) => ev((x, z, h, comment, n) => {
+    const p = SB.placer(x, z, h), j = CL.joueur, ux = Math.sin(h), uz = Math.cos(h);
+    // l'obstacle : le premier franchissable devant soi
+    let B = null;
+    for (let d = 0.2; d < 6 && !B; d += 0.05) B = SB.boite(j.pos.x + ux * d, j.pos.z + uz * d);
+    if (!B) return { nom: 'pas d\'obstacle', p };
+    const c0 = SB.cote(B, j.pos.x, j.pos.z), e = B.o ? Math.min(B.o.hw, B.o.hd) : Math.min(B.x1 - B.x0, B.z1 - B.z0) / 2;
+    let R;
+    if (comment === 'marche') R = SB.suivre(n, i => { if (i === 0) SB.touche('keydown', 'KeyW', 'z'); if (i === n - 40) SB.touche('keyup', 'KeyW', 'z'); }, B);
+    else if (comment === 'saut') R = SB.suivre(n, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); }, B);
+    else R = SB.suivre(n, (i, R) => {
+      // en courant : élancé de 4 m, espace à 1,3 m de l'obstacle
+      if (i === 0) { SB.touche('keydown', 'KeyW', 'z'); SB.touche('keydown', 'ShiftLeft', 'Shift'); }
+      if (!R.lance && Math.abs(SB.cote(B, j.pos.x, j.pos.z)) - e - j.r < 1.3) { R.lance = j.v; SB.touche('keydown', 'Space', ' '); }
+      if (R.lance && !R.leve) { R.leve = 1; SB.touche('keyup', 'Space', ' '); }
+      if (i === n - 50) { SB.touche('keyup', 'KeyW', 'z'); SB.touche('keyup', 'ShiftLeft', 'Shift'); }
+    }, B);
+    const c1 = SB.cote(B, R.fin.x, R.fin.z);
+    return { ...R, h: B.h, e, c0, c1, passe: Math.sign(c0) !== Math.sign(c1) && Math.abs(c1) > e + j.r - 0.05, p };
+  }, x, z, h, comment, n);
+  const verdict = (nom, R, modes) => {
+    ok(R.passe, `${nom} : franchi (de ${R.c0 ? R.c0.toFixed(2) : '?'} à ${R.c1 ? R.c1.toFixed(2) : '?'} m de son milieu ; ${R.h} m de haut ; ${R.modes ? R.modes.join(', ') || 'aucun franchissement' : R.nom})`);
+    if (!R.fin) return;
+    ok(R.os === 0, `${nom} : aucune jambe, aucun pied, ni le bassin ni les mains dans l'obstacle (${R.os} fois${R.osPire ? ', au pire : ' + R.osPire : ''})`);
+    ok(R.sous === 0 && R.dansBoite === 0 && R.fin.libre && R.fin.air === 0 && !R.fin.franch && !R.fin.enVol && !R.fin.appuis,
+      `${nom} : jamais sous le sol (${R.sous}), jamais dans une boîte qu'on ne franchit pas (${R.dansBoite}) ; posé à la fin, hors de toute boîte (${R.fin.libre}), ni en l'air ni à franchir`);
+    if (modes) ok(modes.some(m => R.modes.includes(m)), `${nom} : ${modes.join(' ou ')} (${R.modes.join(', ')} ; le corps monte de ${((R.hx || 0) * 100).toFixed(0)} cm, ${(R.T || 0).toFixed(2)} s)`);
+  };
+  const DOM = [-70, -32.85, Math.PI];
+  // (le chat dort parfois sur le muret : on regarde où il est)
+  console.log('le chat : ' + await ev(() => `${CL.chat.x.toFixed(1)}, ${CL.chat.z.toFixed(1)} (${CL.chat.sur ? CL.chat.sur.nom : 'par terre'})`));
+  verdict('le muret du portail du domaine, en avançant contre', await franchir('muret', ...DOM, 'marche'), ['saute appuyé']);
+  verdict('le muret du portail du domaine, en sautant contre', await franchir('muret', -74, -32.85, Math.PI, 'saut'), ['saute']);
+  verdict('le muret du portail du domaine, en courant', await franchir('muret', -78, -28.6, Math.PI, 'course', 200), ['saute']);
+  verdict('un muret de l\'aire de remplissage (33 cm), en avançant contre', await franchir('aire', -82.35, -67, -Math.PI / 2, 'marche'), ['enjambe']);
+  verdict('un muret de l\'aire de remplissage, en sautant contre', await franchir('aire', -82.35, -65, -Math.PI / 2, 'saut'), ['saute']);
+  verdict('une barrière de l\'école (1,02 m), en avançant contre', await franchir('ecole', 113.3, -30.05, Math.PI, 'marche'), ['saute appuyé']);
+  verdict('une barrière de l\'école, en sautant contre', await franchir('ecole', 113.0, -30.05, Math.PI, 'saut'), ['saute']);
+  verdict('la clôture de l\'aire de jeux (1 m), en avançant contre', await franchir('jeux', 33, -148.45, 0, 'marche'), ['saute appuyé']);
+  const CH = await ev(() => ({ x: CL.relief.CHATEAU.x, z: CL.relief.CHATEAU.z }));
+  {
+    const a = (16 + 0.5) / 64 * Math.PI * 2, R0 = 28.4 + 0.225 + 0.34 + 0.06;
+    verdict('le mur du parc du château (1,05 m, tourné), en avançant contre', await franchir('chateau', CH.x + Math.cos(a) * R0, CH.z + Math.sin(a) * R0, Math.atan2(-Math.cos(a), -Math.sin(a)), 'marche'), ['saute appuyé']);
+  }
+  // les captures : au-dessus du muret du domaine (saut appuyé), au milieu de l'enjambée du muret de l'aire
+  await ev(() => {
+    SB.placer(-70, -32.85, Math.PI); SB.touche('keydown', 'KeyW', 'z');
+    const j = CL.joueur;
+    // (le corps au-dessus du muret)
+    for (let i = 0; i < 200 && !(j.franch && Math.hypot(j.pos.x - j.franch.x0, j.pos.z - j.franch.z0) > j.franch.s0 - 0.12); i++) CL.step(1);
+    SB.touche('keyup', 'KeyW', 'z');
+    SB.voir(j.pos.x + 3.4, j.pos.y + 1.2 + j.air * 0.5, j.pos.z + 0.7, j.pos.x, j.pos.y + j.air + 0.5, j.pos.z);
+  });
+  await capture('saut-muret-domaine');
+  await ev(() => { CL.photo(); CL.step(90); });
+  await ev(() => {
+    SB.placer(-82.35, -67, -Math.PI / 2); SB.touche('keydown', 'KeyW', 'z');
+    const j = CL.joueur;
+    // (le second pied au-dessus du muret)
+    for (let i = 0; i < 200 && !(j.franch && j.franch.t > 0.66 * j.franch.T); i++) CL.step(1);
+    SB.touche('keyup', 'KeyW', 'z');
+    SB.voir(j.pos.x - 0.3, j.pos.y + 1.3, j.pos.z - 3.2, j.pos.x, j.pos.y + 0.7, j.pos.z);
+  });
+  await capture('saut-enjambee');
+  await ev(() => { CL.photo(); CL.step(90); });
+
+  // 3. ne pas franchir : ni en avançant contre, ni en sautant, ni en courant ; jamais dedans
+  const arreter = async (nom, x, z, h) => {
+    const R = await ev((x, z, h) => {
+      const p = SB.placer(x, z, h), j = CL.joueur, ux = Math.sin(h), uz = Math.cos(h);
+      let B = null;
+      for (let d = 0.2; d < 1.2 && !B; d += 0.05) B = SB.boite(j.pos.x + ux * d, j.pos.z + uz * d, false);
+      if (!B) return { p, rien: true };
+      const c0 = SB.cote(B, j.pos.x, j.pos.z), out = [];
+      out.push(SB.suivre(240, i => { if (i === 0) SB.touche('keydown', 'KeyW', 'z'); if (i === 200) SB.touche('keyup', 'KeyW', 'z'); }, null, B));
+      SB.placer(x, z, h);
+      out.push(SB.suivre(120, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); }, null, B));
+      SB.placer(x - ux * 4, z - uz * 4, h);
+      out.push(SB.suivre(150, i => { if (i === 0) { SB.touche('keydown', 'KeyW', 'z'); SB.touche('keydown', 'ShiftLeft', 'Shift'); } if (i === 30) SB.touche('keydown', 'Space', ' '); if (i === 32) SB.touche('keyup', 'Space', ' '); if (i === 120) { SB.touche('keyup', 'KeyW', 'z'); SB.touche('keyup', 'ShiftLeft', 'Shift'); } }, null, B));
+      const passe = out.some(R => Math.sign(SB.cote(B, R.fin.x, R.fin.z)) !== Math.sign(c0));
+      return { p, h: B.h, haut: B.haut, passe, dedans: out.reduce((s, R) => s + R.dInterdite + R.dansBoite, 0), sous: out.reduce((s, R) => s + R.sous, 0), modes: [...new Set(out.flatMap(R => R.modes))], fin: out.map(R => R.fin.libre && R.fin.air === 0 && !R.fin.franch) };
+    }, x, z, h);
+    ok(!R.rien && !R.passe && R.dedans === 0 && R.sous === 0 && R.modes.length === 0 && R.fin.every(Boolean),
+      `${nom} : ni en avançant contre, ni en sautant, ni en courant (${R.rien ? 'pas d\'obstacle devant' : R.passe ? 'FRANCHI' : 'arrêté'} ; dedans ${R.dedans} images ; ${R.modes && R.modes.length ? 'franchissement : ' + R.modes.join(', ') : 'aucun franchissement'})`);
+  };
+  await arreter('un mur de jardin du bourg (2,1 m)', 40.2, 1.9, Math.PI);
+  await arreter('la clôture de Solumatic (2 m)', 220, -44.1, Math.PI);
+  await arreter('la palissade de la tonnellerie (1,2 m)', 213.15, -10, -Math.PI / 2);
+  await arreter('le rond du chêne (on n\'y entre pas)', -99.5, -43.05, Math.PI);
+  await arreter('le mur de la maison du domaine (qui a un étage)', -108.4, -64, Math.PI / 2);
+  // au bord d'un talus : une barrière d'essai (1 m) posée là où le sol tombe de plus de ECART_SOL de l'autre côté (le talus
+  // à l'est, vers x 365, z 61) : on ne la passe pas, ni en avançant contre, ni en sautant ; la même sur la départementale,
+  // à plat : on la passe (la règle, pas la barrière)
+  const talus = await ev(() => {
+    const col = CL.col;
+    const essai = (x, z, h) => {
+      const ux = Math.round(Math.sin(h)), uz = Math.round(Math.cos(h)), cx = x + ux * 0.53, cz = z + uz * 0.53;
+      const b = ux ? col.boite(cx - 0.08, cz - 2, cx + 0.08, cz + 2) : col.boite(cx - 2, cz - 0.08, cx + 2, cz + 0.08); b.h = 1.0;
+      const y0 = CL.relief.sol(x, z, 200), chute = y0 - CL.relief.sol(x + ux * 1.1, z + uz * 1.1, 200);
+      SB.placer(x, z, h);
+      const R1 = SB.suivre(200, i => { if (i === 0) SB.touche('keydown', 'KeyW', 'z'); if (i === 170) SB.touche('keyup', 'KeyW', 'z'); });
+      SB.placer(x, z, h);
+      const R2 = SB.suivre(120, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); });
+      col.retirer(b);
+      const passe = R => (R.fin.x - cx) * ux + (R.fin.z - cz) * uz > 0;
+      return { chute, passe: [passe(R1), passe(R2)], modes: [...R1.modes, ...R2.modes], sous: R1.sous + R2.sous };
+    };
+    return { bord: essai(365, 62.1, Math.PI), plat: essai(-60, 9.6, Math.PI / 2) };
+  });
+  ok(talus.bord.chute > 0.5 && !talus.bord.passe.some(Boolean) && talus.bord.modes.length === 0 && talus.plat.passe.every(Boolean) && talus.bord.sous + talus.plat.sous === 0,
+    `une barrière d'essai (1 m) au bord d'un talus (${talus.bord.chute.toFixed(2)} m plus bas de l'autre côté) : on ne la passe pas (${talus.bord.passe}) ; à plat, si (${talus.plat.passe})`);
+
+  // 4. quelque chose dans les bras : pas de saut ; seulement l'enjambée d'un muret bas
+  const bras = await ev(() => {
+    const j = CL.joueur, objet = CL.scene.children.find(o => o.isGroup) || CL.scene.children[0];
+    SB.placer(-60, 9.6, Math.PI / 2); j.porte = objet;
+    const a = SB.suivre(60, i => { if (i === 0) SB.touche('keydown', 'Space', ' '); if (i === 2) SB.touche('keyup', 'Space', ' '); });
+    SB.placer(-70, -32.85, Math.PI); j.porte = objet;
+    const b = SB.suivre(200, i => { if (i === 0) SB.touche('keydown', 'KeyW', 'z'); if (i === 180) SB.touche('keyup', 'KeyW', 'z'); });
+    SB.placer(-82.35, -67, -Math.PI / 2); j.porte = objet;
+    const c = SB.suivre(200, i => { if (i === 0) SB.touche('keydown', 'KeyW', 'z'); if (i === 180) SB.touche('keyup', 'KeyW', 'z'); });
+    j.porte = null; CL.step(30);
+    return { saut: a.envols, muret: b.fin.z < -33.75, aire: c.fin.x < -83.0 - 0.3, modesB: b.modes, modesC: c.modes };
+  });
+  ok(bras.saut === 0 && !bras.muret && bras.aire && bras.modesC.includes('enjambe'), `quelque chose dans les bras : pas de saut (${bras.saut}), pas le muret du domaine (${bras.muret ? 'FRANCHI' : 'non'}), l'enjambée du muret de l'aire (${bras.aire ? 'oui' : 'NON'})`);
+
+  // 5. au doigt : un second doigt qui tape l'écran pendant que le premier tient le manche fait sauter ; s'il glisse, c'est la caméra
+  const doigt = await ev(async () => {
+    const ct = CL.ctrl, cv = CL.renderer.domElement, j = CL.joueur;
+    const pt = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', isPrimary: id === 1, bubbles: true, cancelable: true }));
+    const W = innerWidth, H = innerHeight;
+    SB.placer(-60, 9.6, Math.PI / 2);
+    pt('pointerdown', 1, W * 0.5, H * 0.75); CL.step(2); pt('pointermove', 1, W * 0.5, H * 0.75 - 30); CL.step(30);
+    const vAvant = j.v;
+    const a = SB.suivre(70, i => { if (i === 0) pt('pointerdown', 2, W * 0.7, H * 0.3); if (i === 4) pt('pointerup', 2, W * 0.7, H * 0.3); });
+    const manche = ct.id === 1 && j.v > 0.5;
+    // le second doigt qui glisse : la caméra tourne, pas de saut
+    const yaw0 = CL.cam.yaw;
+    const b = SB.suivre(40, i => { if (i === 0) pt('pointerdown', 3, W * 0.7, H * 0.3); if (i > 1 && i < 12) pt('pointermove', 3, W * 0.7 - 8 * (i - 1), H * 0.3); if (i === 14) pt('pointerup', 3, W * 0.7 - 88, H * 0.3); });
+    const tourne = Math.abs(CL.cam.yaw - yaw0) > 0.05;
+    pt('pointerup', 1, W * 0.5, H * 0.75 - 30); CL.step(10);
+    return { envols: a.envols, vAvant, manche, envols2: b.envols, tourne };
+  });
+  ok(doigt.envols === 1 && doigt.manche, `au doigt : en marchant (${doigt.vAvant.toFixed(1)} m/s), un second doigt qui tape l'écran fait sauter (${doigt.envols}) ; le manche reste (${doigt.manche})`);
+  ok(doigt.envols2 === 0 && doigt.tourne, `au doigt : un second doigt qui glisse tourne la caméra (${doigt.tourne}), sans saut (${doigt.envols2})`);
+
+  // 6. au volant : espace est toujours le frein à main
+  const volant = await ev(() => {
+    if (!CL.monterTouche('van')) return null;
+    const tr = CL.tr, j = CL.joueur;
+    tr.placer(-60, 9.6, Math.PI / 2); CL.step(5);
+    SB.touche('keydown', 'KeyW', 'z'); CL.step(90);
+    const v0 = tr.v;
+    SB.touche('keydown', 'Space', ' '); CL.step(30);
+    const fm = tr.fm, cfm = CL.ctrl.fm, saut = j.air > 0 || !!j.franch || j.enVol || j.bondT > 0, assis = j.assis;
+    SB.touche('keyup', 'Space', ' '); CL.step(30);
+    const fm2 = tr.fm;
+    SB.touche('keyup', 'KeyW', 'z');
+    return { v0, fm, cfm, fm2, saut, assis };
+  });
+  ok(volant && volant.cfm && volant.fm > 0.9 && volant.fm2 < 0.1 && !volant.saut && volant.assis,
+    `au volant du van (${volant ? volant.v0.toFixed(1) : '?'} m/s) : espace serre le frein à main (${volant ? volant.fm.toFixed(2) : '?'}), le relâche (${volant ? volant.fm2.toFixed(2) : '?'}) ; le personnage ne saute pas`);
 }
 
 // (TEMPORAIRE, à retirer : JS=... évalué dans la page)

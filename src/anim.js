@@ -168,7 +168,7 @@ export class Anim {
     /* ------------------------------------------------ états lissés et petites envies */
     this.va += ((p.assis ? 0 : p.vr) - this.va) * k10;
     const va = Math.abs(this.va), sens = this.va < -0.05 ? -1 : 1;
-    const immobile = va < 0.2 && !conduite && p.saut === 0;
+    const immobile = va < 0.2 && !conduite && p.saut === 0 && p.wBond === 0 && p.franch === null; // (en sautant, en enjambant : saut.js)
     this.repos = immobile ? this.repos + dt : 0;
     this.resp += dt;
     // transfert de poids d'une jambe sur l'autre
@@ -226,6 +226,7 @@ export class Anim {
     this.vivre(p, conduite, immobile, pile);
     // fumer (p.fume), debout ou assis
     if (p.fume || (this.wFume > 0.01)) this.poseFume(p, conduite);
+    if (p.wBond > 0.001 && !p.assis && !p.jeu && !p.velo) this.poseBond(p); // (sauter : saut.js, pieton.js)
     if (p.appuis) this.poseAppuis(p.appuis);
     if (p.caresse && p.caresse.w > 0.01 && !p.assis) this.poseCaresse(p.caresse);
     if (lisse) this.lisserJeu(dt);
@@ -946,6 +947,32 @@ export class Anim {
     if (wj > 0.001) for (let j = 0; j < 2; j++) { const k = 3 + 5 * j; this.jambeW(JAMBES[j][0], JAMBES[j][1], A[k], A[k + 1] + CH, A[k + 2], A[k + 3], A[k + 4], wj); }
     if (A[16] > 0.01) this.brasIK(0, A[13], A[14], A[15], 0.8, -0.45, -0.5, A[16]);
     if (A[20] > 0.01) this.brasIK(3, A[17], A[18], A[19], -0.8, -0.45, -0.5, A[20]);
+  }
+  /* ---------------------------------------------------------------- sauter (saut.js, pieton.js ; Teddy, 18/12/2026)
+     Sur la pose debout, mélangé de p.wBond : se ramasser (p.ramasse, de 0 à 1 : l'impulsion, la réception ; le bassin
+     descend, les genoux plient, le buste se penche, la tête se relève), les jambes repliées en l'air (p.envol, de 0 à 1 ;
+     p.repli : de combien les pieds remontent, en mètres ; p.ecart : en courant, la jambe droite devant, la gauche
+     derrière, comme une foulée), les bras (p.bondBras : -1 en arrière à l'impulsion, 1 en avant et en haut en l'air). */
+  poseBond(p) {
+    const o = this.o, dm = this.m.dim, w = p.wBond, L = this.long[0] + this.long[1], b = o[OS.bassin];
+    const c = p.ramasse, e = p.envol, ec = p.ecart, rp = p.repli / this.m.echelle * e;
+    b.position.y = mix(b.position.y, this.long[4] - 0.014 - 0.2 * L * c - 0.02 * e, w);
+    b.position.z = mix(b.position.z, -0.03 * c, w);
+    b.rotation.x = mix(b.rotation.x, 0.06 + 0.32 * c + 0.1 * e, w);
+    o[OS.ventre].rotation.x += w * (0.14 * c + 0.06 * e); o[OS.poitrine].rotation.x += w * (0.1 * c - 0.04 * e);
+    o[OS.tete].rotation.x -= w * (0.4 * c + 0.12 * e);
+    this.reperes();
+    for (let j = 0; j < 2; j++) {
+      // (le pied droit devant en courant, le gauche derrière, la pointe tendue)
+      const sg = JAMBES[j][1], av = sg < 0 ? 1 : -1;
+      const z = 0.03 + e * (0.08 + av * 0.18 * ec), y = CH + rp * (av > 0 ? 1 : 1 - 0.25 * ec), tg = e * (0.3 + (av < 0 ? 0.45 * ec : 0));
+      this.jambeW(JAMBES[j][0], sg, sg * (dm.xh + 0.025 + 0.02 * c), y, z, tg, sg * 0.1, w);
+    }
+    const ba = p.bondBras, yb = b.position.y;
+    for (let c0 = 0; c0 <= 3; c0 += 3) {
+      const sg = c0 ? -1 : 1;
+      this.brasIK(c0, sg * (0.22 + 0.05 * Math.max(0, ba)), yb + 0.1 + 0.32 * Math.max(0, ba), 0.05 + 0.27 * ba, sg * 0.8, -0.5, -0.4, w);
+    }
   }
   // une jambe (jambe) mélangée à la pose déjà posée, de w
   jambeW(i, sg, x, y, z, tangage, lacet, w) {

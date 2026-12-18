@@ -1539,3 +1539,12 @@ Demande de Teddy : « améliore la texture dans la maison et ajoute l'étage et 
 - Les fenêtres de l'étage sont de vraies vitres : de la cour, on voit les pièces et leurs lampes.
 - Le chat ne monte pas à l'étage ; après une nuit, il dort dans le fauteuil du séjour.
 - Banc `maison` étendu ; chaque contrôle neuf prouvé en remettant son défaut.
+
+## 18/12/2026 · Sauter et enjamber
+
+**Teddy** : « on peut enjamber maintenant les barrière, clotures à pied et sauter. (espace) »
+
+- Sauter, à pied : espace au clavier, RB à la manette, et au téléphone un second doigt qui tape l'écran pendant que le premier tient le manche (s'il glisse, la caméra tourne, comme avant). Au volant, espace et RB restent le frein à main. On se ramasse, on saute (42 cm sur place, environ 3 m de long en courant), on se reçoit en amortissant, un bruit de pas à la réception ; pas de double saut. L'aide du jeu le dit.
+- Franchir, à pied, les obstacles bas qui disent leur hauteur (jusqu'à 1,1 m) : en avançant contre (un grand pas par-dessus un muret bas jusqu'à 55 cm ; plus haut, les mains sur le dessus et les jambes repliées par-dessus), ou en sautant contre (par-dessus, les jambes repliées). Franchissables : le muret du portail du domaine, les murets de l'aire de remplissage, les barrières de l'école, le mur du parc du château, la balustrade du belvédère, le muret de la tonnellerie le long de la route, la clôture de l'aire de jeux, le muret de la cuvette de la coopérative. Infranchissables, comme avant : les murs des bâtiments et de la maison, les murs de jardin du bourg, les clôtures de Solumatic et de la coopérative, la palissade de la tonnellerie, la grille de l'église, toutes les haies, le rond du chêne, le tunnel, les véhicules.
+- Les garde-fous : on ne franchit que si l'on se reçoit de l'autre côté sur une place libre, au plus 50 cm plus haut ou plus bas, sans rien d'autre sur le chemin ; jamais depuis l'intérieur, de biais ou au bout d'un obstacle, ni à travers le chat ou le chien ; les jambes passent toujours au-dessus de l'obstacle (le saut est assez haut pour cela, calculé avant de partir) ; jamais sous le sol, jamais coincé en l'air. Rien dedans (maison, église, Solumatic...), au volant, pendant un geste, au téléphone. Quelque chose dans les bras (cartons, chèque, le chat) : pas de saut, seulement le grand pas d'un muret bas.
+- Nouveau banc `saut` (dans `npm run verifie`) ; chaque contrôle neuf prouvé en remettant un défaut.

@@ -14,3 +14,5 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (03/12/2026) `fin` en plus (le jeu fini, `?fin` et `?fin=tout`) : quarante-trois bancs.
 - (12/12/2026) `chat` (le chat du domaine) et `velo-derapage` en plus : cinquante-cinq bancs (les lots du 09/12/2026 en avaient ajouté dix, sans le noter ici).
 - (17/12/2026) `annexes` en plus (les commandes des prospects pendant les missions : le tracteur attelé chargé devant la porte, les plateaux du traiteur et les cartons dans le van).
+
+- (18/12/2026) `saut` en plus (sauter et enjamber, 390 x 844).
