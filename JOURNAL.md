@@ -1512,3 +1512,5 @@ Le chien dans la maison (18/12/2026, même lot) : le soir, il rentrait par la po
 
 Banc `chat` (18/12/2026, même lot) : après ses quatre minutes de vie, le soir, le chat pouvait être rentré par sa chatière ; l'outil d'essai le posait dans la cour sans le dire dehors, et il restait borné dans la maison (à 9,5 m du joueur). `TCH.poser` le dit dehors quand on le pose hors de la maison. Dans le jeu, ce qui déplace le chat d'un coup (un saut dans le temps, le matin de la souris, la porte franchie dans les bras) règle déjà ce côté.
 
+Mise en ligne (18/12/2026) : poussé sur demande de Teddy (« tu vas stopper ça. c'est trop long ces vérifications. push. »), la dernière vérification complète arrêtée en cours. Les vérifications complètes précédentes s'étaient arrêtées sur `nuit`, `chien`, la musique (lenteur de la machine : seul, il passe) et `chat` ; chacun corrigé puis vert seul, avec `maison`, `sauvegarde`, `habillage`, `portes`, `soiree` et les bancs de l'agent Solumatic (`solumatic`, `abords`, les trois `lissage`). Les autres bancs n'ont pas été rejoués au complet après la fusion.
+
