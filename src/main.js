@@ -43,7 +43,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
-import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PORTES as PORTES_M, pieceDe } from './maison.js'; // la maison du domaine, visitable
+import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PORTES as PORTES_M, pieceDe, PANIER_CHIEN } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
@@ -3430,7 +3430,7 @@ window.CL = {
   // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
   auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, Math.PI); this.step(3); },
   get maison() { return maison; },
-  PIECES_MAISON: PIECES_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z) => pieceDe(x, z), dansMaison,
+  PIECES_MAISON: PIECES_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z) => pieceDe(x, z), dansMaison, panierChien: PANIER_CHIEN,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {

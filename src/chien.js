@@ -31,6 +31,7 @@ import * as THREE from 'three';
 import { compacter } from './modeles.js';
 import { Z } from './atlas.js';
 import { sol } from './relief.js';
+import { PANIER_CHIEN } from './maison.js';
 import { hasard, hache, angle, versAngle, borne, lisse, entre, mix, amortir } from './outils.js';
 
 const PI = Math.PI, TAU = 2 * PI;
@@ -631,7 +632,7 @@ export class Chien {
     L.position.y = POS[LANGUE][1] - POS[MACH][1] + 0.004 * this.langue;
     L.rotation.x = 0.38 * this.langue - 0.55 * this.leche;
     // le corps à sa place, les pattes
-    g.position.set(this.x, sol(this.x, this.z), this.z); g.rotation.y = this.h;
+    g.position.set(this.x, this.dehors ? sol(this.x, this.z) : PANIER_CHIEN.y, this.z); g.rotation.y = this.h;
     g.updateMatrixWorld(true);
     if (wik > 0.02) {
       for (let j = 0; j < 4; j++) {
@@ -660,12 +661,20 @@ export class Chien {
   maj(dt, c) {
     const cam = this.c.camera.position;
     this.heures(c.minutes);
-    const dCam = Math.hypot(cam.x - this.x, cam.z - this.z), pres = this.dehors && dCam < 70;
+    // dedans (la nuit) : on le voit dans son panier, devant le feu du séjour, quand l'intérieur de la maison est dessiné
+    // (maison.js : voir, la caméra à moins de 40 m)
+    const dCam = Math.hypot(cam.x - this.x, cam.z - this.z),
+      pres = this.dehors ? dCam < 70 : Math.hypot(cam.x - PANIER_CHIEN.x, cam.z - PANIER_CHIEN.z) < 40;
     if (pres && !this.m) this.construireMaillage();
     // le matin, il sort de la maison
     if (!this.dehors && this.voulu) this.sortir();
     if (this.g.visible !== pres) { this.g.visible = pres; if (pres) this.replacerPieds(); }
-    if (!this.dehors) { this.c.hud.placer(this.etq, 0, 0, 0, false); return; }
+    if (!this.dehors) {
+      this.c.hud.placer(this.etq, 0, 0, 0, false);
+      if (pres && this.m) { if (!this.auPanier) this.coucherPanier(); this.animer(dt, c.t); }
+      return;
+    }
+    this.auPanier = false;
     // les véhicules : leur vitesse, la menace la plus pressante
     this.dtM = dt; this.mT = 1e9; this.mk = -1;
     this.c.mobiles(this.voirMobile);
@@ -1017,8 +1026,16 @@ export class Chien {
         break;
     }
   }
+  // la nuit, dans la maison : couché dans son panier, les pattes repliées (sur le flanc, elles dépassaient), la tête
+  // basse, il dort (il respire)
+  coucherPanier() {
+    const P = PANIER_CHIEN;
+    this.auPanier = true; this.x = P.x; this.z = P.z; this.h = P.h; this.v = 0; this.cible = false; this.dort = true;
+    this.W.fill(0); this.W[SPHINX] = 1; this.post = SPHINX; this.file.length = 0; this.ly = 0; this.lp = -0.1; this.replacerPieds();
+  }
   // le matin : il sort de la maison par la porte, s'étire
   sortir() {
+    this.auPanier = false; this.dort = false;
     this.dehors = true; this.etat = 'porte'; this.tEtat = 0; this.sansMurs = true;
     this.x = PORTE.x; this.z = PORTE.z; this.h = 0; this.v = 0; this.cible = true; this.cx = PORTE.x; this.cz = PORTE.dehors + 0.6; this.allure = 0.9; this.hFin = 0;
     this.W.fill(0); this.W[DEBOUT] = 1; this.post = DEBOUT; this.file.length = 0; this.replacerPieds();

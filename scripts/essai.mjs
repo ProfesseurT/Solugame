@@ -4543,18 +4543,25 @@ if (scenario === 'chien') {
       {
         C.faire('debout', 5); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1194; CL.teleporter(-96, -52, 0); CL.step(5);
         let rentre = false; for (let i = 0; i < 60 * 90 && !rentre; i++) { CL.step(1); rentre = C.etat === 'dedans'; }
-        log.push([`le soir (${J.heureTxt}), il rentre à la maison par la porte : invisible`, rentre && !C.g.visible && !C.dehors && Math.abs(C.x + 100) < 0.6]);
+        log.push([`le soir (${J.heureTxt}), il rentre à la maison par la porte : plus dans la cour`, rentre && !C.dehors && Math.abs(C.x + 100) < 0.6]);
+        // dedans (la maison se visite) : dans son panier devant le feu du séjour, endormi sur le flanc ; vu de la cour par
+        // les fenêtres, ou en entrant
+        const auPanier = () => { const P = CL.panierChien; return !C.dehors && C.auPanier && C.g.visible && Math.hypot(C.x - P.x, C.z - P.z) < 0.05 && C.dort && C.W[2] > 0.95; };
+        CL.step(3);
+        log.push(['aussitôt, il dort dans son panier devant le feu, les pattes repliées (vu de la cour, à 12 m)', auPanier()]);
         J.minutes += 120; CL.step(30);
-        log.push(['la nuit (' + J.heureTxt + '), il est dedans', !C.dehors && !C.g.visible && !etq('Caresser le chien')]);
-        J.minutes = (Math.floor(J.minutes / 1440) + 1) * 1440 + 400; CL.step(10);
-        log.push(['6 h 40 : encore dedans', !C.dehors && !C.g.visible]);
+        log.push(['la nuit (' + J.heureTxt + '), il est dedans, dans son panier ; pas de « Caresser » de la cour', auPanier() && !etq('Caresser le chien')]);
+        CL.teleporter(-30, -52, 0); CL.step(5);
+        log.push(['loin de la maison (70 m), il n\'est plus dessiné', !C.dehors && !C.g.visible]);
+        J.minutes = (Math.floor(J.minutes / 1440) + 1) * 1440 + 400; CL.teleporter(-96, -52, 0); CL.step(10);
+        log.push(['6 h 40 : encore dedans, dans son panier', auPanier()]);
         let sorti = false; for (let i = 0; i < 60 * 100 && !sorti; i++) { CL.step(1); sorti = C.dehors && C.g.visible; }
         CL.step(60 * 4);
         log.push([`le matin (${J.heureTxt}), il ressort de la maison`, sorti && C.dehors && C.z > -59.5]);
         // on dort (le soir, lui dehors) : au réveil (7 h), il est dedans ; il sort peu après
         J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1080; CL.step(10);
-        CL.teleporter(-100, -56.8, Math.PI); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(5);
-        log.push(['rentré dormir à 18 h : au réveil (' + J.heureTxt + '), il est encore dedans', J.heureTxt === '07:00' && !C.dehors && !C.g.visible]);
+        CL.auLit(); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(5);
+        log.push(['couché à 18 h : au réveil (' + J.heureTxt + '), il dort encore dans son panier, au séjour', J.heureTxt === '07:00' && auPanier()]);
       }
       // il ne gêne pas le tracteur : couché sur le chemin du hangar, le tracteur y passe (mené par un geste) sans choc
       {

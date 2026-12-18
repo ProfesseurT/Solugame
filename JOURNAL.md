@@ -1508,3 +1508,5 @@ Captures 390 x 844 et 1440 x 900, de jour et de nuit : dehors des points de vue 
 
 Après la fusion (18/12/2026) : le banc `nuit` marchait dans l'entrée de Solumatic jusqu'au banc d'accueil, retiré (absent de la photo). Il marche maintenant jusqu'à la trottinette rangée au fond, qui arrête à 1,44 m du mur nord ; prouvé en retirant sa boîte (on va jusqu'à 0,33 m du mur : le contrôle échoue).
 
+Le chien dans la maison (18/12/2026, même lot) : le soir, il rentrait par la porte et devenait invisible ; maintenant qu'on entre, on l'aurait cherché. Il dort dans un panier d'osier devant le feu du séjour, couché, les pattes posées sur le bord bas (sur le flanc, ses pattes dépassaient du panier : vu sur la capture) ; vu de la cour par les fenêtres, ou en entrant ; au matin il ressort par la porte. Le coin « tapis » du chat passe juste à côté du panier. Le banc `chien` dormait encore par la porte : il dort au lit, et vérifie le chien dans son panier (aussitôt rentré, la nuit, à 6 h 40, au réveil) ; prouvé en remettant le chien invisible dedans (les quatre contrôles échouent).
+

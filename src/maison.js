@@ -40,6 +40,8 @@ export function pieceDe(x, z, m = 0) {
 // dans l'emprise de la maison (murs compris) ?
 export const dansMaison = (x, z, m = 0) => x > -108 - m && x < -92 + m && z > -69 - m && z < -59 - m;
 // les portes entre deux pièces : le point de chaque côté (le chat y passe, on y passe à pied)
+// le panier du chien, devant le feu (chien.js : la nuit, il y dort couché, les pattes repliées ; y : le dessus du coussin)
+export const PANIER_CHIEN = { x: -95.42, z: -62.98, h: Math.PI / 2, y: 0.1, px: -95.3 }; // (x : le chien, reculé ; px : le panier)
 export const PORTES = [
   { a: 'entree', b: 'cuisine', pa: [-101.2, -61.2], pb: [-102.0, -61.2] },
   { a: 'entree', b: 'sejour', pa: [-98.8, -61.2], pb: [-98.0, -61.2] },
@@ -61,7 +63,7 @@ export const COINS_CHAT = [
   { nom: 'fenetre', x: -96.8, z: -59.24, y: 1.1, h: 0, pied: [-96.8, -60.2], sol: [-96.8, -60.2], perche: true },
   { nom: 'lit', x: -93.5, z: -66.85, y: 0.66, h: Math.PI / 2, pied: [-95.15, -67.0], sol: [-95.15, -67.0], perche: true },
   { nom: 'coussin', x: -93.85, z: -63.55, h: -0.4, perche: false },
-  { nom: 'tapis', x: -95.2, z: -62.95, h: Math.PI, perche: false },
+  { nom: 'tapis', x: -94.25, z: -62.95, h: Math.PI, perche: false }, // (à côté du panier du chien)
   { nom: 'gamelles', x: -102.6, z: -63.15, h: Math.PI, perche: false, mange: true },
   { nom: 'cuisine', x: -103.0, z: -60.4, h: 0.3, perche: false },
 ];
@@ -214,6 +216,16 @@ export function interieurMaison() {
     box(x - 0.42, 1.18, zf + 0.25, x - 0.3, 1.3, zf + 0.3, '#5f8a87');
     // le coussin du chat, au coin du feu
     G.push(C(0.3, 0.28, 0.1, 12, '#8e3b2e', -93.85, 0.08, -63.55), C(0.22, 0.22, 0.02, 12, '#b8694a', -93.85, 0.135, -63.55));
+    // le panier du chien, devant le pare-feu : l'osier, le coussin, un vieux plaid replié
+    {
+      const { px, z: pz } = PANIER_CHIEN, lx = 0.6, lz = 0.4, OSIER = '#9a7b55';
+      box(px - lx, 0, pz - lz, px + lx, 0.05, pz + lz, OSIER);
+      box(px - lx, 0.05, pz - lz, px + lx, 0.2, pz - lz + 0.05, OSIER); box(px - lx, 0.05, pz + lz - 0.05, px + lx, 0.14, pz + lz, OSIER);
+      box(px - lx, 0.05, pz - lz, px - lx + 0.05, 0.2, pz + lz, OSIER); box(px + lx - 0.05, 0.05, pz - lz, px + lx, 0.09, pz + lz, OSIER); // (le bord de devant, bas : il y pose les pattes)
+      box(px - lx + 0.05, 0.05, pz - lz + 0.05, px + lx - 0.05, 0.1, pz + lz - 0.05, '#56603f');
+      box(px + lx - 0.3, 0.1, pz - lz + 0.06, px + lx - 0.07, 0.13, pz + lz - 0.06, '#8e5a3c');
+      col(px - lx, pz - lz, px + lx, pz + lz);
+    }
     // le tableau au-dessus : un paysage de vignes et de Loire (peint en bandes)
     const yt = 1.55, zt = zf + 0.425;
     box(x - 0.55, yt, zt, x + 0.55, yt + 0.72, zt + 0.03, '#7a5a2a');
