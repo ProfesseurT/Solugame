@@ -871,7 +871,7 @@ export class Gestes {
   // porte : { x, z, rot } devant le seuil, la façade tournée de rot. On va devant la porte, on la passe (sans buter sur le
   // mur : on traverse la vitre peinte, qui le cache peu à peu) et l'on disparaît dedans, avec ce qu'on porte
   // (loin : jusqu'où l'on va après le seuil avant de disparaître ; plus loin quand la porte est grande ouverte)
-  entrer(porte, loin = 1.1) {
+  entrer(porte, loin = porte.loin ?? 1.1) { // (porte.loin : une porte fermée qu'on ne voit pas s'ouvrir, on s'efface devant elle)
     const dedans = { x: porte.x - Math.sin(porte.rot) * loin, z: porte.z - Math.cos(porte.rot) * loin };
     return [...this.allerA(() => porte, () => porte.rot + Math.PI), {
       maj: (dt, t, u, T) => {

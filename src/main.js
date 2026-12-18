@@ -831,7 +831,7 @@ jeu.remorque = {
 // avec le transpalette ») : quand on reprend la remorque à l'imprimerie (on est loin), il sort le transpalette du hangar et
 // attend devant le chai ; la remorque posée, il rentre les six palox au chai (remorque.js : Dechargement, L.chai : on les
 // pose devant les cuves, deux par pile), debout sur la plateforme, les mains au timon ; puis il en descend.
-const PORTE_MAISON = { x: L.maison.x, z: L.maison.z - 0.2, rot: 0 }; // (la porte de la maison du domaine, façade au sud)
+const PORTE_MAISON = { x: L.maison.x, z: L.maison.z - 0.2, rot: 0, loin: 0.35 }; // (la porte de la maison du domaine, façade au sud ; Marc s'efface sur le seuil, sans traverser la porte fermée : la maison se visite, maison.js)
 const VERS_MAISON = [{ x: -90.6, z: -30.5 }, { x: -90.6, z: -38.5 }, { x: -94.2, z: -52.5 }]; // de l'allée à la porte : le portail, la cour
 const DU_CHAI = [{ x: -94.2, z: -52.5 }]; // de devant le chai à la porte : la cour, au sud de l'arbre
 const CHAI3 = {
