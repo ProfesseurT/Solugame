@@ -7,7 +7,7 @@ import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, def
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
-import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
+import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
@@ -4036,29 +4036,32 @@ void main() {
     boites.push([195.1, -14.12, 196.9, -13.88]); // (le panneau, 1,8 m de large à hauteur de tête sur son seul poteau ; 09/12/2026)
 
     /* -- Solumatic, au fond, et son site clos (SITE). Le bâtiment : un rez-de-chaussée à toit plat de 27,75 x 33,3 m dedans
-       (le plan des bureaux agrandi de 30 % : solumatic.js), l'enduit blanc (Teddy, 27/11/2026 : « améliorer grandement la
-       texture des murs (ça reste blancs) » ; modeles.js, T.crepi : son grain, ses éclaboussures en pied de mur, ses coulures
-       sous la couvertine) sur un socle de béton, l'acrotère et sa couvertine d'aluminium, des joints de dilatation, les
-       descentes d'eaux pluviales et leurs boîtes à eau. La devanture, au sud (Teddy : « à gauche il y a effectivement la baie
-       vitrée avec un porche en fibre de verre au dessus, tu fais en sorte que les fenêtres tombent juste après. à droite du
-       panneau, c'est aussi des fenêtres pas des portes fenêtres ») : à l'ouest, la baie d'Atlas (une sortie de secours) sous
-       son porche de polyester ondulé ; juste après, une suite régulière de fenêtres ; la bâche au logo au-dessus de celles
-       de Soleil ; à sa droite, celles du plateau téléphonique (l'ancien atelier) et deux projecteurs. La façade est : la
-       double porte de service, l'entrée (parement de pierre, porte vitrée et son imposte, marquise et son spot, plaque au
-       logo, visiophone, lecteur de badge, paillasson ; sur le trottoir, le cendrier, la corbeille, deux jardinières), les
-       fenêtres. Au nord, le mur aveugle de Saturne, sa clim, les conteneurs. Partout : les fenêtres dans leur encadrement
-       d'enduit, leur volet roulant plus ou moins baissé, leur appui et ses coulures ; appliques, caméras, boîtier d'alarme,
-       grilles de ventilation. Le toit (à part : il disparaît quand on est dedans) : le bac acier au-dessus du rang de la
-       devanture, la membrane et ses lés, six lanterneaux, la clim, les ventilations, la trappe, le relevé contre l'acrotère.
-       Dedans, l'extérieur n'est plus dessiné : l'intérieur (un maillage à part, son plafond, ses écrans) se suffit à
-       lui-même. La nuit, les lampadaires, les appliques, les projecteurs, le spot de la marquise, le porche et les bornes
-       allument leurs flaques au sol et leurs halos sur les murs (lumieres : plus bas). */
+       (le plan des bureaux agrandi de 30 % : solumatic.js), d'après les photos de Teddy (18/12/2026 : « rendre le batiment
+       Solumatic beaucoup plus réaliste et fidèle au vrai ») : l'enduit crème (modeles.js, T.crepi : son grain, ses
+       éclaboussures en pied de mur, ses coulures sous la couvertine) sur un socle, la façade en panneaux (de larges lés en
+       léger relief entre les travées des fenêtres, la travée de chaque fenêtre en retrait), la couvertine blanche de
+       l'acrotère ; les fenêtres de PVC blanc, leur volet roulant blanc baissé comme dedans (VOLETS), leur appui de béton et
+       ses coulures, une grille de ventilation au-dessus. La devanture, au sud : à l'ouest, le parement de pierre de l'angle
+       (de longues dalles claires tachées de gris, qui tournent sur la façade ouest), la baie d'Atlas en retrait sous son
+       grand volet roulant baissé, deux marches, la marquise cintrée (arceaux blancs, verre laiteux) ; puis les fenêtres de
+       Soleil sous l'enseigne (un panneau rigide gris clair, le logo), celles du plateau téléphonique et deux projecteurs. À
+       l'ouest, la baie coulissante d'Atlas et le coffre plat de son store, six fenêtres, trois cyprès. À l'est, la double
+       porte de service (tôle grise passée, tachée), l'entrée (une porte pleine blanche, le visiophone, le lecteur de badge ;
+       le cendrier et la corbeille sur l'allée d'enrobé), une applique, les fenêtres. Au nord, la clim, les conteneurs, l'abri
+       de jardin. Autour : un massif au sud, la pelouse à l'ouest et à l'est, des feuilles mortes au nord. Le toit (à part :
+       il disparaît quand on est dedans) : le bac acier au-dessus du rang de la devanture, la membrane et ses lés, six
+       lanterneaux, la clim, les ventilations, la trappe, le relevé contre l'acrotère. Dedans, l'extérieur n'est plus
+       dessiné : l'intérieur (un maillage à part, son plafond, ses écrans) se suffit à lui-même. La nuit, les lampadaires,
+       l'applique, les projecteurs, le spot du porche et les bornes allument leurs flaques au sol et leurs halos sur les murs
+       (lumieres : plus bas). */
     const I = interieurSolumatic();
     const toitS = [], trans = [], sols = [], nuitSol = [], nuitMur = []; // le toit (à part) ; des dalles ; la nuit : [x, z, rayon], [mur, le long, y, largeur, hauteur, vers le haut]
-    const ANTH = GRIS_F, CREPI = '#e9ecef', JOINT_D = '#cdd0d3', SOCLE = '#aaa69e', BETON = '#a9a399', APPUI = '#4a4e55', VOLET = '#dde0e3', LAME = '#a3a8ad';
-    const GRILLAGE = '#3c3f45', POLY = '#efe6cc', LAMPE = '#ffe1a0', GALVA = '#9aa0a6', PIERRE = '#cbbf9f', BLANC = '#e9ebe8', NOIR = '#2b2b30';
+    const ANTH = GRIS_F, CREPI = '#ecebe5', SOCLE = '#e0ded7', BETON = '#a9a399', APPUI = '#bdb7a9', VOLET = '#eeeeea', LAME = '#d6d6d1', PVC = '#f1f1ee', COUV = '#e9eae6';
+    const GRILLAGE = '#3c3f45', POLY = '#efe6cc', LAMPE = '#ffe1a0', GALVA = '#9aa0a6', PIERRE = '#d5d3cc', BLANC = '#e9ebe8', NOIR = '#2b2b30';
+    const TERRE_M = '#5b4636', FEUILLES_M = '#7a3f2e', PELOUSE = '#7f9046', ENROBE_V = '#55575f', MARCHE = '#c9c4b8';
     let porteSolu, bache;
-    // la devanture, d'ouest en est (essais) : la baie d'Atlas, les fenêtres, la bâche, les vitrines (plus aucune)
+    // la devanture, d'ouest en est (essais) : la baie d'Atlas, le parement de pierre, les fenêtres, l'enseigne, les vitrines
+    // (plus aucune)
     const devanture = { baie: [PORTE_ATLAS.x - PORTE_ATLAS.l / 2, PORTE_ATLAS.x + PORTE_ATLAS.l / 2], fenetres: FENETRES.filter(f => f[0] === 's').map(([, p, l]) => [p - l / 2, p + l / 2]).sort((a, b) => a[0] - b[0]), vitrines: VITRINES.length };
     const { x0: sx0, x1: sx1, z1: sz1 } = SOLU, uX = u => sx1 - K_SOLU * u, vZ = v => sz1 - K_SOLU * v; // (le plan en mètres, comme solumatic.js)
     // une façade vue de dehors ('s', 'e', 'n', 'o') : P(w, h, d, c, y, av, le) pose un pavé de largeur w le long du mur, haut
@@ -4070,89 +4073,109 @@ void main() {
       return P;
     };
     const F = { s: face('s'), e: face('e'), n: face('n'), o: face('o') };
+    // (les morceaux de [a, b] hors des trous [début, fin])
+    const hors = (a, b, trous) => { const r = []; let p = a; for (const [t0, t1] of [...trous].sort((s, t) => s[0] - t[0])) { if (t0 > p) r.push([p, Math.min(t0, b)]); p = Math.max(p, t1); } if (b > p) r.push([p, b]); return r; };
     {
       const { x0, x1, z0, z1, ep, H } = SOLU, { X0, X1, Z0, Z1 } = SITE, HT = H + 0.35, zm = (Z0 + Z1) / 2;
       const PT = PORTE_ATELIER, PA = PORTE_ATLAS, e0 = ENTREE.z - ENTREE.l / 2, e1 = ENTREE.z + ENTREE.l / 2, Su = F.s, E = F.e, N = F.n, O = F.o;
-      // les murs (creux : on entre), percés à la porte d'entrée ; le socle de béton, en saillie ; la couvertine de l'acrotère,
-      // pliée sur ses deux faces ; les joints de dilatation
+      // (le parement de pierre de l'angle sud-ouest, d'après les photos : au sud, de l'angle à la cloison d'Atlas et de
+      // Soleil, la baie d'Atlas en retrait au milieu ; à l'ouest, sur 2,6 m depuis l'angle)
+      const PS0 = X0 - 0.08, PS1 = uX(13.72) - 0.05, PW = Z1 - 2.6;
+      devanture.pierre = [PS0, PS1];
+      // les murs (creux : on entre), percés à la porte d'entrée ; le socle, en saillie ; la couvertine de l'acrotère, blanche,
+      // pliée sur ses deux faces
       const paroi = (w, d, x, z, y0 = 0) => L.push(B(w, HT - y0, d, CREPI, x, (y0 + HT) / 2, z));
       paroi(ep, Z1 - Z0, x0 - ep / 2, zm); paroi(x1 - x0, ep, (x0 + x1) / 2, z0 - ep / 2); paroi(x1 - x0, ep, (x0 + x1) / 2, z1 + ep / 2);
       paroi(ep, e0 - Z0, x1 + ep / 2, (Z0 + e0) / 2); paroi(ep, Z1 - e1, x1 + ep / 2, (e1 + Z1) / 2); paroi(ep, ENTREE.l, x1 + ep / 2, ENTREE.z, ENTREE.h);
-      const socle = (P, a, b) => P(b - a, 0.35, 0.05, SOCLE, 0.175, 0, (a + b) / 2);
-      socle(N, X0 - 0.025, X1 + 0.025); socle(O, Z0, Z1);
-      for (const [a, b] of [[X0 - 0.025, PA.x - PA.l / 2 - 0.1], [PA.x + PA.l / 2 + 0.1, X1 + 0.025]]) socle(Su, a, b);
+      const socle = (P, a, b) => P(b - a, 0.35, 0.16, SOCLE, 0.175, 0.0, (a + b) / 2);
+      socle(N, X0 - 0.025, X1 + 0.025); socle(O, Z0, PW); socle(Su, PS1, X1 + 0.025);
       for (const [a, b] of [[Z0, e0 - 0.1], [e1 + 0.1, PT.z - PT.l / 2 - 0.1], [PT.z + PT.l / 2 + 0.1, Z1]]) socle(E, a, b);
       for (const [P, a, b] of [[Su, X0 - 0.06, X1 + 0.06], [N, X0 - 0.06, X1 + 0.06], [E, Z0 - 0.06, Z1 + 0.06], [O, Z0 - 0.06, Z1 + 0.06]]) {
-        P(b - a, 0.05, ep + 0.12, ALU, HT + 0.025, -ep / 2, (a + b) / 2, toitS); P(b - a, 0.11, 0.012, ALU, HT - 0.035, 0.06, (a + b) / 2, toitS);
+        P(b - a, 0.05, ep + 0.12, COUV, HT + 0.025, -ep / 2, (a + b) / 2, toitS); P(b - a, 0.11, 0.012, COUV, HT - 0.035, 0.06, (a + b) / 2, toitS);
       }
-      for (const [P, le] of [[Su, uX(6.5) - 0.1], [N, uX(9.4)], [E, vZ(15.65)], [O, vZ(14.5)]]) P(0.022, HT - 0.52, 0.01, JOINT_D, 0.35 + (HT - 0.52) / 2, 0.005, le);
-      // les fenêtres (solumatic.js : FENETRES, FEN) : l'encadrement d'enduit en saillie (le tableau), le coffre du volet, le
-      // dormant et le meneau d'aluminium anthracite, la vitre (jamais allumée : à la nuit, le bureau est vide), le volet roulant plus
-      // ou moins baissé d'une fenêtre à l'autre (coulisses, tablier, lames, lame finale), l'appui et sa goutte d'eau ; sous
-      // l'appui, des coulures : des traînées dégradées de longueur inégale (sommets colorés : rien dans le shader)
-      const KV = [0.45, 0.3, 0.55, 0.4, 0.62, 0.35, 0.5, 0, 0.45, 0.85, 0.3, 0.52, 0.4];
-      const tra = { p: [], c: [] }, cT = new THREE.Color('#d3d1ca'), cB = new THREE.Color(CREPI);
+      // les lés d'enduit (photos : la façade en panneaux ; entre les travées des fenêtres, de larges bandes en léger relief,
+      // du socle à la couvertine ; la travée de chaque fenêtre en retrait de 4 cm sur toute sa hauteur)
+      {
+        const yb0 = 0.35, yb1 = HT - 0.09, tr = { s: [[PS0, PS1]], n: [], e: [[e0 - 0.09, e1 + 0.09], [PT.z - PT.l / 2 - 0.1, PT.z + PT.l / 2 + 0.1]], o: [[PW, Z1 + 0.1]] };
+        for (const [m, p, l, g] of FENETRES) {
+          const d = l / 2 + 0.05; tr[m].push([p - d, p + d]);
+          // (l'ombre fine au creux de la travée, de chaque côté : ce qui la dessine sur les photos)
+          if (g !== 'baie') for (const s of [-1, 1]) F[m](0.025, yb1 - yb0, 0.004, '#c9c4b7', (yb0 + yb1) / 2, 0.002, p + s * (d - 0.0125), D);
+        }
+        for (const [m, a, b] of [['s', X0 - 0.06, X1 + 0.06], ['n', X0 - 0.06, X1 + 0.06], ['e', Z0 - 0.06, Z1 + 0.06], ['o', Z0 - 0.06, Z1 + 0.06]]) {
+          for (const [s0, s1] of hors(a, b, tr[m])) if (s1 - s0 > 0.05) F[m](s1 - s0, yb1 - yb0, 0.06, CREPI, (yb0 + yb1) / 2, 0.03, (s0 + s1) / 2);
+        }
+      }
+      // les fenêtres (solumatic.js : FENETRES, FEN, VOLETS ; photos) : PVC blanc, le coffre du volet roulant dans la travée, la
+      // vitre (jamais allumée : à la nuit, le bureau est vide), le volet roulant blanc baissé comme dedans (lames, lame finale),
+      // l'appui de béton gris et sa goutte d'eau ; sous l'appui, des coulures : des traînées dégradées de longueur inégale
+      // (sommets colorés : rien dans le shader) ; au-dessus, à mi-hauteur, la grille de ventilation de la travée
+      const tra = { p: [], c: [] }, cT = new THREE.Color('#d0cbbd'), cB = new THREE.Color(CREPI);
       const trainee = (P, le, w, yh, long) => {
         const [ax, az] = P.pt(0.006, le - w / 2), [bx, bz] = P.pt(0.006, le + w / 2), yb = yh - long, nx = P.ns ? 0 : P.o, nz = P.ns ? P.o : 0;
         const A = [ax, yh, az, 1], Bh = [bx, yh, bz, 1], Bb = [bx, yb, bz, 0], Ab = [ax, yb, az, 0];
         const droit = nx * (bz - az) - nz * (bx - ax) > 0; // (la face tournée vers le dehors)
         for (const q of droit ? [A, Bh, Bb, A, Bb, Ab] : [A, Bb, Bh, A, Ab, Bb]) { tra.p.push(q[0], q[1], q[2]); tra.c.push(q[3]); }
       };
-      FENETRES.forEach(([m, p, l], i) => {
-        const P = F[m], y0 = FEN.y0, y1 = FEN.y1, hy = y1 - y0, ym = (y0 + y1) / 2, eS = 0.12, sa = 0.1, yc = y1 + 0.22, yt = yc + eS, lt = l + 2 * eS;
-        const kv = KV[i % KV.length], yv = y1 - kv * (hy - 0.05);
-        P(lt, eS, sa, CREPI, yt - eS / 2, sa / 2, p);
-        for (const s of [-1, 1]) P(eS, yt - y0, sa, CREPI, (y0 + yt) / 2, sa / 2, p + s * (l / 2 + eS / 2));
-        P(l, yc - y1, 0.07, ANTH, (y1 + yc) / 2, 0.035, p);
-        P(l, 0.06, 0.05, ANTH, y0 + 0.03, 0.025, p); P(0.06, hy - 0.1, 0.04, ANTH, ym, 0.022, p);
-        P(l - 0.06, hy - 0.06, 0.02, VERRE, ym, 0.012, p);
-        for (const s of [-1, 1]) P(0.045, hy, 0.05, ANTH, ym, 0.027, p + s * (l / 2 - 0.0225));
-        if (kv > 0.02) { P(l - 0.08, y1 - yv, 0.025, VOLET, (y1 + yv) / 2, 0.04, p); for (let y = yv + 0.075; y < y1 - 0.03; y += 0.075) P(l - 0.08, 0.012, 0.03, LAME, y, 0.044, p, D); }
-        P(l - 0.07, 0.045, 0.045, ANTH, yv + 0.022, 0.042, p);
-        P(lt + 0.05, 0.045, sa + 0.07, APPUI, y0 - 0.0225, (sa + 0.07) / 2, p); P(lt + 0.05, 0.04, 0.012, APPUI, y0 - 0.06, sa + 0.064, p);
-        for (let k = 0, u = -lt / 2 + 0.04; k < 7 && u < lt / 2 - 0.08; k++) { const h = ((i * 7 + k * 5) % 9) / 9, w = 0.06 + 0.16 * (((i + k * 3) % 5) / 4); trainee(P, p + u + w / 2, w, y0 - 0.08, 0.12 + 0.55 * h * h); u += w + 0.04 + 0.14 * (((i * 3 + k) % 4) / 3); }
-      });
-      // la baie d'Atlas (une sortie de secours) : double porte vitrée, son imposte, la vignette verte, le seuil
-      Su(PA.l + 0.16, PA.h + 0.08, 0.1, ANTH, (PA.h + 0.08) / 2, 0.02, PA.x); Su(PA.l - 0.1, PA.h - 0.1, 0.03, VERRE, PA.h / 2, 0.07, PA.x); Su(0.07, PA.h - 0.05, 0.05, ANTH, PA.h / 2, 0.08, PA.x);
-      Su(PA.l + 0.16, 0.5, 0.1, ANTH, PA.h + 0.33, 0.02, PA.x); Su(PA.l - 0.1, 0.38, 0.03, VERRE, PA.h + 0.33, 0.07, PA.x); Su(0.34, 0.15, 0.01, '#2e9e4f', PA.h + 0.33, 0.09, PA.x);
-      for (const s of [-1, 1]) Su(1.0, 0.04, 0.05, '#b9bcbf', 1.0, 0.1, PA.x + s * 0.65);
-      L.push(B(PA.l + 0.3, 0.02, 0.5, BETON, PA.x, 0.08, Z1 + 0.25));
-      // le porche de la baie (Teddy : « un porche en fibre de verre au dessus ») : des plaques ondulées de polyester armé de
-      // fibre de verre, translucides et laiteuses (les translucides : modeles.js, T.translucide), sur une ossature légère
-      // d'acier laqué (la lisse contre le mur, quatre chevrons, la poutre et son chéneau, deux poteaux fins) ; 1,5 m de
-      // débord, la pente vers le parvis, la descente le long d'un poteau ; un spot dessous
-      {
-        const xa = PA.x - PA.l / 2 - 0.45, xb = PA.x + PA.l / 2 + 0.45, xc = (xa + xb) / 2, zF = Z1 + 1.5, yM = 3.05, yF = 2.82;
-        L.push(B(xb - xa, 0.12, 0.08, ANTH, xc, yM - 0.08, Z1 + 0.04), B(xb - xa + 0.06, 0.14, 0.1, ANTH, xc, yF - 0.07, zF - 0.06));
-        L.push(C(0.06, 0.06, xb - xa + 0.1, 8, GALVA, xc, yF - 0.03, zF + 0.03, 'x'), C(0.035, 0.035, yF - 0.12, 8, GALVA, xa + 0.06, (yF - 0.12) / 2 + 0.07, zF + 0.06));
-        for (const x of [xa + 0.06, xb - 0.06]) { L.push(B(0.08, yF - 0.21, 0.08, ANTH, x, (yF - 0.21) / 2 + 0.07, zF - 0.06), B(0.2, 0.012, 0.2, ANTH, x, 0.077, zF - 0.06)); boites.push([x - 0.08, zF - 0.14, x + 0.08, zF + 0.02]); }
-        const pente = Math.atan2(yM - yF, zF - Z1);
-        for (let k = 0; k < 4; k++) { const x = xa + 0.06 + k * (xb - xa - 0.12) / 3, g = B(0.05, 0.08, zF - Z1, ANTH).rotateX(pente); L.push(deplacer(g, x, (yM + yF) / 2 - 0.08, (Z1 + zF) / 2)); }
-        const at = new Atelier(), pas = 0.177 / 4, A = 0.022, n = Math.round((xb - xa + 0.12) / pas);
-        for (let k = 0; k < n; k++) {
-          const u0 = xa - 0.06 + k * pas, h0 = A * Math.sin(k * Math.PI / 2), h1 = A * Math.sin((k + 1) * Math.PI / 2);
-          at.quad([u0, yM + 0.01 + h0, Z1 + 0.02], [u0 + pas, yM + 0.01 + h1, Z1 + 0.02], [u0 + pas, yF + 0.03 + h1, zF + 0.1], [u0, yF + 0.03 + h0, zF + 0.1], POLY, undefined, [0, 1, 0]);
+      FENETRES.forEach(([m, p, l, g], i) => {
+        const P = F[m];
+        if (g === 'baie') {
+          // la baie coulissante d'Atlas (photo de l'ouest) : deux vantaux de PVC blanc, le verre ; au-dessus, le coffre plat du
+          // store, plus large qu'elle ; le seuil
+          const h = BAIE.h;
+          for (const s of [-1, 1]) P(0.07, h, 0.07, PVC, h / 2, 0.035, p + s * (l / 2 - 0.035));
+          P(l, 0.07, 0.07, PVC, h - 0.035, 0.035, p); P(l, 0.06, 0.07, PVC, 0.03, 0.035, p); P(0.09, h - 0.1, 0.08, PVC, h / 2, 0.04, p);
+          P(l - 0.1, h - 0.1, 0.02, VERRE, h / 2, 0.012, p);
+          P(l + 0.45, 0.13, 0.36, PVC, h + 0.32, 0.18, p); P(l + 0.45, 0.02, 0.02, '#d9dad6', h + 0.25, 0.355, p);
+          P(l + 0.1, 0.03, 0.14, APPUI, 0.015, 0.07, p);
+          return;
         }
-        trans.push(...at.geos());
-        L.push(B(0.18, 0.02, 0.18, LAMPE, PA.x, yM - 0.16, Z1 + 0.6)); nuitSol.push([PA.x, Z1 + 1.0, 2.4]);
-      }
-      // l'entrée (façade est) : le parement de pierre autour d'elle, l'encadrement d'aluminium et l'imposte, la marquise (ses
-      // tirants, son spot), la plaque au logo, le visiophone et le lecteur de badge, le paillasson encastré ; sur le trottoir,
-      // le cendrier et la corbeille ; deux jardinières ; une caméra au-dessus
+        const y0 = FEN.y0, y1 = FEN.y1, hy = y1 - y0, ym = (y0 + y1) / 2, kv = VOLETS_SOLU[i], yv = y1 - kv * (hy - 0.05);
+        P(l + 0.1, 0.17, 0.06, PVC, y1 + 0.085, 0.03, p);
+        for (const s of [-1, 1]) P(0.05, hy, 0.06, PVC, ym, 0.03, p + s * (l / 2 + 0.025));
+        P(l, 0.05, 0.05, PVC, y0 + 0.025, 0.025, p);
+        P(l - 0.04, hy - 0.05, 0.02, VERRE, ym, 0.01, p); P(0.06, hy - 0.08, 0.03, PVC, ym, 0.017, p);
+        if (kv > 0.02) { P(l - 0.04, y1 - yv, 0.02, VOLET, (y1 + yv) / 2, 0.034, p); for (let y = yv + 0.05; y < y1 - 0.02; y += 0.05) P(l - 0.04, 0.006, 0.024, LAME, y, 0.036, p, D); }
+        P(l - 0.03, 0.035, 0.035, '#dcdcd7', yv + 0.0175, 0.036, p);
+        P(l + 0.22, 0.05, 0.1, APPUI, y0 - 0.025, 0.05, p); P(l + 0.22, 0.03, 0.012, APPUI, y0 - 0.055, 0.095, p);
+        const lt = l + 0.22;
+        for (let k = 0, u = -lt / 2 + 0.04; k < 7 && u < lt / 2 - 0.08; k++) { const h = ((i * 7 + k * 5) % 9) / 9, w = 0.06 + 0.16 * (((i + k * 3) % 5) / 4); trainee(P, p + u + w / 2, w, y0 - 0.07, 0.08 + 0.3 * h * h); u += w + 0.04 + 0.14 * (((i * 3 + k) % 4) / 3); }
+        if (m !== 's') { P(0.26, 0.08, 0.012, '#d9d4c7', 3.55, 0.006, p, D); for (let k = 0; k < 3; k++) P(0.22, 0.012, 0.016, '#6d6a63', 3.525 + k * 0.025, 0.01, p, D); }
+      });
+      // le parement de pierre (photos : de longues dalles de pierre claire posées en assises, tachées de gris par la pluie ;
+      // le tuffeau du shader, T.pierre), jusque sous la couvertine
       {
-        const P0 = ENTREE.z - 3.0, P1 = PT.z - PT.l / 2 - 0.23, hp = HT - 0.12;
-        const pierre = (a, b, ya) => E(b - a, hp - ya, 0.06, PIERRE, (ya + hp) / 2, 0.03, (a + b) / 2);
-        pierre(P0, e0 - 0.07, 0.35); pierre(e1 + 0.07, P1, 0.35); pierre(e0 - 0.07, e1 + 0.07, ENTREE.h + 0.62);
-        for (const z of [e0 - 0.035, e1 + 0.035]) E(0.07, ENTREE.h + 0.62, 0.12, ANTH, (ENTREE.h + 0.62) / 2, 0.06, z);
-        E(ENTREE.l + 0.14, 0.06, 0.12, ANTH, ENTREE.h + 0.03, 0.06, ENTREE.z); E(ENTREE.l + 0.14, 0.06, 0.12, ANTH, ENTREE.h + 0.59, 0.06, ENTREE.z);
-        E(ENTREE.l, 0.5, 0.02, VERRE, ENTREE.h + 0.31, 0.06, ENTREE.z);
-        E(2.6, 0.1, 1.35, ANTH, 3.08, 0.675, ENTREE.z); E(2.5, 0.02, 1.25, '#55595f', 3.02, 0.68, ENTREE.z); E(0.2, 0.02, 0.2, LAMPE, 3.01, 0.8, ENTREE.z);
-        for (const s of [-1, 1]) L.push(manche([X1 + 0.05, 3.95, ENTREE.z + s * 1.15], [X1 + 1.28, 3.12, ENTREE.z + s * 1.15], 0.014, ANTH));
-        nuitSol.push([X1 + 1.0, ENTREE.z, 2.6]);
-        atlas.poser(512, 121, PLAQUE_LOGO, 0.62, 0.146, X1 + 0.066, 1.62, e0 - 0.8, Math.PI / 2);
-        E(0.66, 0.19, 0.012, '#c9ccd1', 1.62, 0.06, e0 - 0.8);
+        const yp = HT - 0.09, xa = PA.x - PA.l / 2 - 0.25, xb = PA.x + PA.l / 2 + 0.25;
+        const pierre = (P, a, b, y0, y1) => P(b - a, y1 - y0, 0.08, PIERRE, (y0 + y1) / 2, 0.04, (a + b) / 2);
+        pierre(Su, PS0, xa - 0.3, 0, yp); pierre(Su, xb + 0.3, PS1, 0, yp); pierre(Su, xa - 0.3, xb + 0.3, 2.85, yp); pierre(O, PW, Z1 + 0.08, 0, yp);
+        // le porche d'Atlas (photos) : la baie en retrait entre deux joues de pierre, fermée par un grand volet roulant blanc
+        // baissé (son coffre, ses coulisses, ses lames) ; deux marches de béton ; au-dessus, la marquise cintrée, sans poteau :
+        // des arceaux blancs qui partent du mur et retombent, le verre laiteux dessus (les translucides) ; un spot dessous
+        const pr = 0.75, yc = 2.5, zv = pr - 0.2, xm = (xa + xb) / 2;
+        for (const x of [xa - 0.15, xb + 0.15]) Su(0.3, yc + 0.35, pr, PIERRE, (yc + 0.35) / 2, pr / 2, x);
+        Su(xb - xa, 0.35, 0.3, PVC, yc + 0.175, pr - 0.15, xm); Su(xb - xa, 0.02, 0.02, '#d9dad6', yc - 0.01, pr - 0.02, xm);
+        for (const x of [xa + 0.03, xb - 0.03]) Su(0.06, yc, 0.07, PVC, yc / 2, zv, x);
+        Su(xb - xa - 0.12, yc - 0.09, 0.025, VOLET, (yc + 0.09) / 2, zv, xm); Su(xb - xa - 0.1, 0.05, 0.04, '#dcdcd7', 0.115, zv, xm);
+        for (let y = 0.2; y < yc - 0.03; y += 0.06) Su(xb - xa - 0.12, 0.006, 0.03, LAME, y, zv + 0.002, xm, D);
+        boites.push([xa - 0.3, Z1, xb + 0.3, Z1 + pr]);
+        sols.push(B(xb - xa + 0.9, 0.14, 0.55, MARCHE, xm, 0.15, Z1 + zv + 0.29), B(xb - xa + 1.5, 0.08, 0.5, MARCHE, xm, 0.11, Z1 + zv + 0.81));
+        const cx0 = X0 - 0.02, cx1 = xb + 0.55, zF = Z1 + 1.9, yH = 3.45, yB = 2.95;
+        const prof = [0, 0.25, 0.5, 0.75, 1].map(t => [Z1 + 0.1 + (zF - Z1 - 0.1) * t, yH - (yH - yB) * t * t]);
+        const na = Math.round((cx1 - cx0) / 0.62);
+        for (let k = 0; k <= na; k++) { const x = cx0 + 0.03 + k * (cx1 - cx0 - 0.06) / na; for (let j = 1; j < prof.length; j++) L.push(manche([x, prof[j - 1][1], prof[j - 1][0]], [x, prof[j][1], prof[j][0]], 0.022, PVC)); }
+        L.push(C(0.035, 0.035, cx1 - cx0, 8, PVC, (cx0 + cx1) / 2, yH, Z1 + 0.1, 'x'), C(0.028, 0.028, cx1 - cx0, 8, PVC, (cx0 + cx1) / 2, yB, zF, 'x'));
+        const at = new Atelier();
+        for (let j = 1; j < prof.length; j++) at.quad([cx0, prof[j - 1][1] + 0.025, prof[j - 1][0]], [cx1, prof[j - 1][1] + 0.025, prof[j - 1][0]], [cx1, prof[j][1] + 0.025, prof[j][0]], [cx0, prof[j][1] + 0.025, prof[j][0]], POLY, undefined, [0, 1, 0]);
+        trans.push(...at.geos());
+        L.push(B(0.16, 0.012, 0.16, LAMPE, xm, yc - 0.006, Z1 + pr - 0.12)); nuitSol.push([xm, Z1 + 1.4, 2.4]);
+      }
+      // l'entrée (façade est ; photos) : une porte pleine blanche dans son dormant de PVC, le visiophone et le lecteur de
+      // badge, le paillasson encastré ; sur l'allée d'enrobé, le cendrier et la corbeille ; une caméra au-dessus
+      {
+        for (const z of [e0 - 0.035, e1 + 0.035]) E(0.07, ENTREE.h + 0.07, 0.1, PVC, (ENTREE.h + 0.07) / 2, 0.05, z);
+        E(ENTREE.l + 0.14, 0.07, 0.1, PVC, ENTREE.h + 0.035, 0.05, ENTREE.z);
         E(0.15, 0.26, 0.04, NOIR, 1.4, 0.08, e1 + 0.34, D); E(0.09, 0.07, 0.01, '#3d5f8e', 1.46, 0.105, e1 + 0.34, D); E(0.03, 0.03, 0.01, '#c9ccd1', 1.33, 0.105, e1 + 0.34, D); E(0.07, 0.11, 0.03, NOIR, 1.12, 0.075, e1 + 0.34, D);
-        D.push(B(0.95, 0.012, 1.4, '#3a3a3a', X1 + 0.55, 0.076, ENTREE.z));
+        D.push(B(0.95, 0.012, 1.4, '#3a3a3a', X1 + 0.55, 0.09, ENTREE.z));
         // (Teddy, 27/11/2026 : « y'a toujours Romane qui arrive avant et qui fume devant le bureau » : le cendrier sur pied en
         // (x1 + 1,3, ENTREE.z - 2,4), convenu avec solumatic.js ; autour de (x1 + 1,9, ENTREE.z - 2,0), sa place, rien à
         // moins de 0,6 m)
@@ -4163,56 +4186,101 @@ void main() {
         const ic = renversable('corbeille', xc, ENTREE.z - 1.75);
         L.push(...ic.geos(C(0.21, 0.19, 0.8, 10, ANTH, xc, 0.47, ENTREE.z - 1.75), C(0.22, 0.22, 0.05, 10, '#5b5f66', xc, 0.895, ENTREE.z - 1.75)));
         boites.push([xr - 0.08, zr - 0.08, xr + 0.08, zr + 0.08], ic.differee([xc - 0.24, ENTREE.z - 2.0, xc + 0.24, ENTREE.z - 1.5]));
-        for (const z of [P0 - 0.6, vZ(2.85)]) { L.push(B(0.7, 0.55, 0.7, BETON, xc + 0.05, 0.345, z), B(0.62, 0.04, 0.62, '#5a4a38', xc + 0.05, 0.6, z), feuille(S(0.42, '#4d6a36', xc + 0.05, 0.86, z, 1, 0.85, 1, 1), '#4d6a36', 0.4)); boites.push([xc - 0.32, z - 0.37, xc + 0.42, z + 0.37]); }
         E(0.07, 0.07, 0.24, BLANC, 3.5, 0.13, e0 - 0.35); E(0.05, 0.12, 0.05, BLANC, 3.6, 0.03, e0 - 0.35);
       }
-      // la double porte de service (le plateau téléphonique, l'ancien atelier) : tôle laquée, ses poignées, sa marquise, le
-      // seuil, la plaque « Livraisons »
-      E(PT.l + 0.16, PT.h + 0.08, 0.1, ANTH, (PT.h + 0.08) / 2, 0.02, PT.z); E(PT.l - 0.06, PT.h - 0.05, 0.03, '#d6d8da', PT.h / 2, 0.07, PT.z); E(0.04, PT.h - 0.05, 0.04, '#b9bcbf', PT.h / 2, 0.08, PT.z);
+      // la double porte de service (le plateau téléphonique, une sortie de secours ; photos) : deux vantaux de tôle grise, la
+      // peinture passée, tachée par plaques ; le dormant blanc, les poignées, le seuil
+      E(PT.l + 0.16, PT.h + 0.08, 0.08, PVC, (PT.h + 0.08) / 2, 0.02, PT.z); E(PT.l - 0.06, PT.h - 0.05, 0.03, '#a9b0b3', PT.h / 2, 0.075, PT.z); E(0.03, PT.h - 0.05, 0.04, '#a9adac', PT.h / 2, 0.08, PT.z);
+      for (const [dz, y, w, h, c] of [[-0.55, 1.5, 0.3, 0.5, 0], [-0.25, 0.7, 0.22, 0.45, 1], [0.35, 1.2, 0.4, 0.6, 0], [0.62, 0.45, 0.25, 0.3, 1], [0.2, 1.9, 0.2, 0.25, 0], [-0.72, 0.4, 0.18, 0.4, 0], [0.7, 1.75, 0.16, 0.5, 1], [-0.4, 1.95, 0.35, 0.2, 1], [0.45, 0.3, 0.3, 0.25, 0]]) E(w, h, 0.004, c ? '#8c9599' : '#d3d6d4', y, 0.0915, PT.z + dz, D);
       for (const d of [-1, 1]) E(0.18, 0.03, 0.06, '#7d8288', 1.05, 0.1, PT.z + d * 0.12);
-      E(PT.l + 0.5, 0.08, 0.9, ANTH, PT.h + 0.4, 0.45, PT.z);
       L.push(B(0.6, 0.02, PT.l + 0.3, BETON, X1 + 0.3, 0.08, PT.z));
-      atlas.poser(256, 64, (c, W, H) => { c.fillStyle = '#2c3e66'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6f1e8'; c.font = 'bold 34px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Livraisons', W / 2, H / 2 + 2); }, 0.48, 0.12, X1 + 0.014, 1.75, PT.z + PT.l / 2 + 0.42, Math.PI / 2);
-      // la bâche au logo, au-dessus des fenêtres de Soleil : sa propre texture, sur un cadre d'aluminium (dans le toit)
+      // l'enseigne, au-dessus des fenêtres de Soleil (photo de la devanture) : un panneau rigide gris clair, le logo ; sa propre
+      // texture, son chant d'aluminium (dans le toit) ; posée devant les lés d'enduit (6 cm), jamais dans leur plan
       {
-        // (7,4 m : au-dessus des quatre fenêtres de Soleil ; le logo au milieu, des marges blanches, les œillets)
-        const bx = uX(10.05), by = 3.62, bw = 7.4, bh = 1.3;
-        Su(bw + 0.08, bh + 0.08, 0.03, '#d8d9d6', by, 0.02, bx, toitS);
+        const bx = uX(10.05), by = 3.55, bw = 4.9, bh = 1.2, FOND = '#d9dde2';
+        Su(bw + 0.05, bh + 0.05, 0.03, '#b9bdc2', by, 0.075, bx, toitS);
         // (sans copie gardée, une fois envoyée à la carte graphique : modeles.js, texturePeinte)
         const tex = texturePeinte(1024, Math.round(1024 * bh / bw), (c, W, H2) => {
-          const w = Math.min(W * 0.86, H2 * 0.78 * 1602 / 378);
-          c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H2);
-          logoSolumatic(c, (W - w) / 2, (H2 - w * 378 / 1602) / 2, w);
-          c.fillStyle = '#c8cac6'; for (let k = 0; k <= 6; k++) for (const y of [8, H2 - 8]) { c.beginPath(); c.arc(8 + k * (W - 16) / 6, y, 3.5, 0, 7); c.fill(); }
+          const w = Math.min(W * 0.8, H2 * 0.72 * 1602 / 378);
+          c.fillStyle = FOND; c.fillRect(0, 0, W, H2);
+          logoSolumatic(c, (W - w) / 2, (H2 - w * 378 / 1602) / 2, w, FOND);
         }, 'tot');
-        bache = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh).translate(bx, by, Z1 + 0.04), new THREE.MeshLambertMaterial({ map: tex }));
-        bache.name = 'bâche Solumatic'; bache.matrixAutoUpdate = false; bache.renderOrder = ORDRE.bati;
+        bache = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh).translate(bx, by, Z1 + 0.092), new THREE.MeshLambertMaterial({ map: tex }));
+        bache.name = 'enseigne Solumatic'; bache.matrixAutoUpdate = false; bache.renderOrder = ORDRE.bati;
         devanture.bache = [bx - bw / 2, bx + bw / 2];
       }
       // les deux projecteurs, au-dessus des fenêtres du plateau ; leur halo sur le mur, la nuit
       for (const x of [uX(4.15), uX(2.45)]) { Su(0.3, 0.2, 0.16, ANTH, 4.06, 0.13, x); Su(0.06, 0.06, 0.12, ANTH, 4.06, 0.03, x); Su(0.26, 0.02, 0.1, LAMPE, 3.95, 0.15, x); nuitMur.push([Su, x, 3.95, 3.2, 3.5, false]); }
-      // les descentes d'eaux pluviales : la boîte à eau sous la couvertine, le tuyau et ses colliers, le dauphin, le regard
-      for (const [P, le] of [[Su, uX(21.0)], [Su, uX(0.2)], [N, uX(21.0)], [N, uX(0.2)], [O, vZ(15.2)], [E, vZ(25.3)]]) {
-        P(0.25, 0.32, 0.2, GALVA, HT - 0.34, 0.1, le); P(0.12, 0.12, 0.12, GALVA, HT - 0.56, 0.09, le);
-        const [x, z] = P.pt(0.09, le), [rx, rz] = P.pt(0.32, le);
-        toitS.push(C(0.05, 0.05, HT - 0.95, 8, GALVA, x, (HT - 0.95) / 2 + 0.33, z));
-        for (const y of [0.95, 2.05, 3.15]) P(0.13, 0.035, 0.12, GALVA, y, 0.07, le, D);
-        P(0.11, 0.3, 0.11, '#7d8288', 0.22, 0.09, le); L.push(B(0.36, 0.02, 0.36, '#7d8288', rx, 0.08, rz));
-      }
-      // les appliques (haut et bas) ; leur halo sur le mur et leur flaque au sol, la nuit
+      // l'applique (photos : une seule, au-dessus de la double porte) ; son halo sur le mur et sa flaque au sol, la nuit
       const applique = (P, le) => {
         P(0.12, 0.26, 0.12, ANTH, 3.1, 0.07, le, D); P(0.08, 0.015, 0.08, LAMPE, 2.965, 0.07, le, D); P(0.08, 0.015, 0.08, LAMPE, 3.235, 0.07, le, D);
         nuitMur.push([P, le, 2.96, 2.0, 2.6, false], [P, le, 3.24, 1.2, 1.0, true]);
         const [x, z] = P.pt(0.9, le); nuitSol.push([x, z, 1.9]);
       };
-      for (const le of [uX(20.6), uX(13.62), uX(6.5) + 0.55, uX(0.6)]) applique(Su, le);
-      for (const le of [vZ(1.6), vZ(12.7), vZ(18.36), vZ(21.2), vZ(25.0)]) applique(E, le);
-      for (const le of [uX(17.0), uX(12.38), uX(6.46), uX(2.0)]) applique(N, le);
-      for (const le of [vZ(1.8), vZ(8.9), vZ(17.75), vZ(23.2)]) applique(O, le);
-      // les caméras (deux dômes aux angles, sous la couvertine), le boîtier d'alarme et son flash, les grilles de ventilation
+      applique(E, e1 + 0.3);
+      // les caméras (deux dômes aux angles, sous la couvertine), le boîtier d'alarme et son flash
       for (const [P, le] of [[Su, X1 - 0.45], [N, X0 + 0.45]]) { P(0.06, 0.06, 0.22, BLANC, HT - 0.5, 0.11, le, D); P(0.16, 0.05, 0.16, BLANC, HT - 0.55, 0.22, le, D); const [x, z] = P.pt(0.22, le); D.push(S(0.075, NOIR, x, HT - 0.6, z, 1, 0.8, 1, 1)); }
-      E(0.3, 0.38, 0.1, BLANC, 3.6, 0.05, vZ(0.9), D); E(0.12, 0.06, 0.04, '#e07a1f', 3.84, 0.1, vZ(0.9), D);
-      for (const [P, le, y] of [[N, uX(20.2), 3.4], [N, uX(17.6), 3.4], [E, vZ(9.85), 3.3]]) { P(0.34, 0.24, 0.03, '#c9ccd1', y, 0.015, le, D); for (let k = 0; k < 4; k++) P(0.3, 0.012, 0.035, GALVA, y - 0.075 + k * 0.05, 0.022, le, D); }
+      E(0.3, 0.38, 0.1, BLANC, 3.6, 0.07, vZ(0.9), D); E(0.12, 0.06, 0.04, '#e07a1f', 3.84, 0.12, vZ(0.9), D);
+      // les abords du bâtiment (photos) : au sud, un massif le long du mur (terre, feuilles mortes, petits conifères, fougères,
+      // un houx) et sa bordure de béton ; à l'ouest, la pelouse jusqu'au mur, trois cyprès d'Italie contre lui et un jeune
+      // arbre nu ; au nord, une plate-bande couverte de feuilles mortes rousses ; à l'est, la pelouse, l'allée d'enrobé devant
+      // les deux portes, un grand laurier, une plaque d'égout, l'abri de jardin en tôle blanche à l'angle nord-est et un groupe
+      // de clim. Posés sur le trottoir (ses dalles : un peu plus haut que lui)
+      {
+        const yS = 0.075, xa = PA.x + PA.l / 2 + 0.55;
+        sols.push(B(X1 - 0.3 - xa, 0.02, 1.3, TERRE_M, (xa + X1 - 0.3) / 2, yS, Z1 + 0.65), B(2.5, 0.02, PW - Z0, PELOUSE, X0 - 1.25, yS, (Z0 + PW) / 2), B(2.5, 0.02, 2.6, PELOUSE, X0 - 1.25, yS, PW + 1.3));
+        sols.push(B(X1 - X0, 0.02, 1.2, FEUILLES_M, (X0 + X1) / 2, yS, Z0 - 0.6));
+        const zA0 = ENTREE.z - 2.9, zA1 = PT.z + PT.l / 2 + 0.8;
+        sols.push(B(3.0, 0.02, zA0 - Z0, PELOUSE, X1 + 1.5, yS, (Z0 + zA0) / 2), B(3.0, 0.02, Z1 - zA1, PELOUSE, X1 + 1.5, yS, (zA1 + Z1) / 2), B(3.0, 0.02, zA1 - zA0, ENROBE_V, X1 + 1.5, yS, (zA0 + zA1) / 2));
+        L.push(B(X1 - 0.3 - xa, 0.12, 0.1, '#bdb8ac', (xa + X1 - 0.3) / 2, 0.1, Z1 + 1.35), B(X1 - X0, 0.12, 0.1, '#bdb8ac', (X0 + X1) / 2, 0.1, Z0 - 1.25));
+        // (des feuilles mortes par plaques, des taches de mousse sur l'enrobé de l'allée)
+        for (let k = 0; k < 9; k++) D.push(B(0.5 + (k % 3) * 0.3, 0.004, 0.35 + (k % 2) * 0.3, k % 2 ? '#8a4a32' : '#6e3a28', xa + 0.8 + k * 2.1, yS + 0.012, Z1 + 0.4 + (k % 3) * 0.3, k * 0.7));
+        for (let k = 0; k < 4; k++) D.push(B(0.7, 0.004, 0.06, '#5f6b3e', X1 + 0.6 + k * 0.6, yS + 0.012, zA0 + 1.1 + k * 1.4, 0.4 + k));
+        // (un buisson qui bouge au vent : quelques boules de feuillage)
+        const buisson = (x, z, r, h, c, n = 3) => { for (let k = 0; k < n; k++) { const a = k * 2.4 + x, d = r * 0.35; L.push(feuille(S(r * (0.75 + 0.1 * (k % 2)), c, x + Math.cos(a) * d * (k ? 1 : 0), h * (0.45 + 0.12 * k), z + Math.sin(a) * d * (k ? 1 : 0), 1, h / (2 * r), 1, 1), c, 0.3)); } };
+        // au sud : un petit conifère et des fougères devant la pierre, un houx au bout de Soleil, des touffes plus loin
+        const zb = Z1 + 0.55;
+        L.push(feuille(C(0, 0.38, 1.25, 7, '#34502f', xa + 1.3, yS + 0.75, zb), '#34502f', 0.4), feuille(C(0, 0.28, 0.8, 7, '#3d5a33', xa + 1.3, yS + 1.3, zb), '#3d5a33', 0.5));
+        tronc(xa + 1.3, zb, 0.05, 0.2);
+        for (const [x, r] of [[xa + 0.55, 0.42], [xa + 2.2, 0.48], [xa + 3.4, 0.36], [uX(8.4), 0.3], [uX(4.2), 0.34], [uX(2.4), 0.3]]) L.push(feuille(S(r, '#4f6b38', x, yS + r * 0.45, zb, 1.25, 0.55, 1.1, 1), '#4f6b38', 0.5));
+        buisson(uX(6.9), zb + 0.05, 0.62, 1.25, '#2f4a2a');
+        boites.push([xa + 1.0, zb - 0.32, xa + 1.6, zb + 0.32], [uX(6.9) - 0.5, zb - 0.45, uX(6.9) + 0.5, zb + 0.5]);
+        // à l'ouest : les trois cyprès (entre les fenêtres, comme sur la photo), le jeune arbre
+        for (const v of [23.2, 17.75, 12.0]) {
+          const x = X0 - 0.75, z = vZ(v);
+          tronc(x, z, 0.1, 0.8);
+          // (un fuseau, et des touffes qui en sortent un peu : la silhouette n'est pas lisse)
+          L.push(feuille(S(0.6, '#3b5a35', x, 4.35, z, 1, 6.6, 1, 1), '#3b5a35', 0.35));
+          for (const [y, r, dx, dz] of [[2.0, 0.42, 0.16, 0.05], [3.4, 0.4, -0.15, 0.12], [4.9, 0.36, 0.1, -0.14], [6.3, 0.28, -0.08, 0.08], [7.5, 0.18, 0.05, -0.05]]) L.push(feuille(S(r, '#46683d', x + dx, y, z + dz, 1, 2.8, 1, 1), '#46683d', 0.35));
+          boites.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); plan.push({ t: 'a', x, z, r: 0.6 });
+        }
+        // (un jeune arbre nu, planté il y a peu : un tronc mince, quelques branches qui montent)
+        const jeune = (x, z, h) => {
+          const top = [x + 0.06, h * 0.6, z + 0.03];
+          L.push(manche([x, 0, z], top, 0.035, '#6a5a4c'));
+          for (let k = 0; k < 6; k++) { const a = k * 2.4 + x, y = h * (0.32 + 0.07 * k), o = [x + 0.06 * y / (h * 0.6), y, z + 0.03 * y / (h * 0.6)], l = h * (0.42 - 0.03 * k); L.push(manche(o, [o[0] + Math.cos(a) * l * 0.5, y + l * 0.85, o[2] + Math.sin(a) * l * 0.5], 0.014, '#6a5a4c')); }
+          boites.push([x - 0.1, z - 0.1, x + 0.12, z + 0.1]);
+        };
+        jeune(X0 - 1.7, vZ(14.9), 3.2);
+        // à l'est : le grand laurier au nord de l'allée, la plaque d'égout dans la pelouse
+        buisson(X1 + 1.55, ENTREE.z - 4.4, 1.0, 2.2, '#2e4a2b', 4);
+        boites.push([X1 + 0.85, ENTREE.z - 5.1, X1 + 2.25, ENTREE.z - 3.7]);
+        L.push(B(0.8, 0.03, 0.8, '#9c968a', X1 + 1.6, yS + 0.02, vZ(18.4)), B(0.7, 0.005, 0.7, '#8d877b', X1 + 1.6, yS + 0.037, vZ(18.4)));
+        jeune(X1 + 1.5, vZ(15.6), 3.0);
+        // l'abri de jardin (tôle blanche nervurée, deux portes coulissantes, le toit à peine en pente) contre le mur nord, à
+        // l'angle est ; à côté, le groupe de clim sur ses plots
+        {
+          const ax = X1 - 1.6, az = Z0 - 0.82, w = 2.3, d = 1.3, h = 1.85;
+          L.push(B(w, h, d, '#e4e5e1', ax, h / 2 + 0.08, az), B(w + 0.12, 0.05, d + 0.14, '#d9dad6', ax, h + 0.12, az), B(w + 0.06, 0.08, d + 0.06, '#c2c3bf', ax, 0.08, az));
+          for (let k = 0; k <= 14; k++) { const x = ax - w / 2 + 0.08 + k * (w - 0.16) / 14; D.push(B(0.025, h - 0.06, 0.02, '#d2d3cf', x, h / 2 + 0.1, az - d / 2 - 0.005)); }
+          for (let k = 0; k <= 8; k++) { const z = az - d / 2 + 0.08 + k * (d - 0.16) / 8; D.push(B(0.02, h - 0.06, 0.025, '#d2d3cf', ax + w / 2 + 0.005, h / 2 + 0.1, z)); }
+          D.push(B(0.02, h - 0.2, 0.012, '#9fa19d', ax, h / 2 + 0.05, az - d / 2 - 0.02), B(0.12, 0.03, 0.02, '#6e706c', ax - 0.12, 1.0, az - d / 2 - 0.03));
+          boites.push([ax - w / 2 - 0.05, az - d / 2 - 0.05, ax + w / 2 + 0.05, az + d / 2]);
+          const cx = ax - w / 2 - 0.75, cz = Z0 - 0.3;
+          L.push(B(0.86, 0.62, 0.32, '#e3e5e6', cx, 0.45, cz), C(0.22, 0.22, 0.02, 14, '#55585e', cx - 0.12, 0.46, cz - 0.165, 'z'), B(0.9, 0.1, 0.35, '#8f8a80', cx, 0.1, cz));
+          boites.push([cx - 0.45, cz - 0.2, cx + 0.45, cz + 0.17]);
+        }
+      }
       // au nord, contre le mur aveugle de Saturne : les deux groupes de clim sur leur dalle, leurs liaisons et la goulotte
       // qui monte au toit ; les conteneurs (ordures, tri)
       {
@@ -4257,11 +4325,11 @@ void main() {
         for (const [cx, cz, w, d, r] of I.tournees) if (dans(cx, cz)) col.boiteO(cx, cz, w, d, r);
         const f = col.boite(x0, z0, x1, z1); f.haut = true; f.fantome = true;
       });
-      // la porte vitrée : un vantail sur ses gonds (côté sud), qui s'ouvre vers l'intérieur (gestes.js : passer) ; il tourne
-      // dans un repère posé le long du mur est
+      // la porte d'entrée (photos : une porte pleine blanche, deux panneaux moulurés) : un vantail sur ses gonds (côté sud),
+      // qui s'ouvre vers l'intérieur (gestes.js : passer) ; il tourne dans un repère posé le long du mur est
       {
-        const cadre = new THREE.Group(), g = new THREE.Group(), l = ENTREE.l - 0.02, h = ENTREE.h - 0.02;
-        const m = new THREE.Mesh(fusion([B(l, h, 0.05, GRIS_F, l / 2, h / 2, 0), B(l - 0.14, h - 0.16, 0.06, '#3d5f8e', l / 2, h / 2 + 0.02, 0), B(0.03, 0.9, 0.06, '#c9ccd1', l - 0.12, 1.05, 0.06), B(0.03, 0.9, 0.06, '#c9ccd1', l - 0.12, 1.05, -0.06)]), MAT);
+        const cadre = new THREE.Group(), g = new THREE.Group(), l = ENTREE.l - 0.02, h = ENTREE.h - 0.02, pw = (l - 0.3) / 2;
+        const m = new THREE.Mesh(fusion([B(l, h, 0.05, '#f2f2ef', l / 2, h / 2, 0), ...[-1, 1].flatMap(s => [0.12 + pw / 2, l - 0.12 - pw / 2].map(x => B(pw, h - 0.5, 0.01, '#e6e6e2', x, h / 2 + 0.05, s * 0.028))), B(0.03, 0.03, 0.14, '#c9ccd1', l - 0.1, 1.05, 0), B(0.12, 0.025, 0.025, '#c9ccd1', l - 0.15, 1.05, 0.07), B(0.12, 0.025, 0.025, '#c9ccd1', l - 0.15, 1.05, -0.07)]), MAT);
         m.castShadow = true; m.receiveShadow = true; g.add(m);
         cadre.position.set(x1 + ep / 2, 0, e1 - 0.01); cadre.rotation.y = Math.PI / 2; cadre.add(g); scene.add(cadre);
         porteSolu = g;

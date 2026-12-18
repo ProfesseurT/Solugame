@@ -51,16 +51,23 @@ export const FEN = { y0: 0.9, y1: 2.55 };
 // plus de vitrines dans la devanture (Teddy, 27/11/2026 : « à droite du panneau, c'est aussi des fenêtres pas des portes
 // fenêtres ») : l'atelier, devenu un plateau téléphonique, a ses fenêtres comme les autres (VITRINE reste pour mémoire)
 export const VITRINES = [], VITRINE = { l: 1.8, y0: 0.45, y1: 2.4 };
-// les fenêtres des murs extérieurs : [mur, position le long, largeur] (sud et nord : x ; est et ouest : z). Au sud, la
-// devanture : juste après la baie d'Atlas, une suite régulière (2,2 m d'axe en axe, sauf aux cloisons), celles de Soleil
-// sous la bâche, puis celles du plateau téléphonique. Toutes à 25 cm au moins des cloisons qui touchent le mur.
+// les fenêtres des murs extérieurs : [mur, position le long, largeur, genre] (sud et nord : x ; est et ouest : z). D'après
+// les photos de Teddy (18/12/2026) : au sud, la devanture, la baie d'Atlas sous son porche, le parement de pierre d'Atlas
+// (plus de fenêtres entre les deux), celles de Soleil sous l'enseigne, puis celles du plateau téléphonique ; à l'ouest, au
+// bout du parement de pierre qui tourne l'angle, la baie coulissante d'Atlas (genre 'baie' : du sol à BAIE.h), puis six
+// fenêtres. Leur largeur aussi d'après les photos (1,4 m au sud et à l'ouest, 1,6 m à l'est, 1,8 m au nord). Toutes à
+// 25 cm au moins des cloisons qui touchent le mur.
 export const FENETRES = [
-  ...[16.35, 14.65, 12.6, 10.9, 9.2, 7.5, 5.0, 3.3, 1.6].map(u => ['s', X(u), 1.6]),
-  ['e', Z(11.2), 2.0], ['e', Z(14.22), 2.0], ['e', Z(17.05), 2.0], ['e', Z(19.67), 2.0], ['e', Z(22.75), 2.0],
-  ['n', X(4.98), 2.0], ['n', X(7.92), 2.0], ['n', X(10.9), 2.0], ['n', X(13.85), 2.0],
-  ['o', Z(4.8), 2.0], ['o', Z(7.08), 2.0], ['o', Z(10.6), 2.0], ['o', Z(13.4), 2.0], ['o', Z(16.45), 2.0], ['o', Z(19.08), 2.0],
-  ['o', Z(21.88), 2.0], ['o', Z(24.5), 2.0],
+  ...[12.6, 10.9, 9.2, 7.5, 5.0, 3.3, 1.6].map(u => ['s', X(u), 1.4]),
+  ...[11.2, 14.22, 17.05, 19.67, 22.75].map(v => ['e', Z(v), 1.6]),
+  ...[4.98, 7.92, 10.9, 13.85].map(u => ['n', X(u), 1.8]),
+  ['o', Z(3.0), 2.4, 'baie'], ...[10.6, 13.4, 16.45, 19.08, 21.88, 24.5].map(v => ['o', Z(v), 1.4]),
 ];
+export const BAIE = { h: 2.25 };
+// le volet roulant blanc de chaque fenêtre, la part baissée (la même dehors, monde.js, et dedans) : d'après les photos, à
+// moitié au plateau téléphonique, presque tout à fait à Soleil ; à l'ouest, les six tout à fait ; au nord, trois baissés et
+// le dernier à moitié ; à l'est, de la moitié à tout à fait ; la baie, levé
+export const VOLETS = FENETRES.map(([m, p, , g], i) => (g === 'baie' ? 0 : m === 's' ? (p > X(6.5) ? 0.5 : 0.85) : m === 'o' ? 1 : m === 'n' ? (p < X(13) ? 0.55 : 1) : [0.6, 1, 0.75, 0.5, 0.9, 0.65, 1, 0.55][i % 8]));
 
 /* Les cloisons du plan, en mètres (axes) : ['u', u, v0, v1, portes] (le long de v) ou ['v', v, u0, u1, portes] (le long
    de u). Une porte : [centre (en mètres du plan), largeur (en vrais mètres : le plan grandit, pas les portes), charnière
@@ -110,6 +117,12 @@ const MUR = '#f1efea', MUR2 = '#e9e7e1', PLAFOND = '#f2f1ec', PLINTHE = '#d6d4cd
 const NOIR = '#24262b', GRIS = '#8d9196', ECRAN = '#151a22', ORANGE = '#ef6c26', VITRE = '#3a5068', ALU = '#d3d6d9', PIED = '#3a3d43';
 const PLAN = '#e7e2d8', CHENE = '#cdb48c', BLANC = '#f4f3ef', POT = '#e6e1d6', FEUILLES = ['#4f7a3a', '#5f8f44', '#3f6a32', '#6a9a4c'];
 const GRES = '#cfd1cf', CARRO = '#d8d9d4', CARRO2 = '#e3e5e3', PARQUET = '#a98a62', NOYER = '#8a6d5a', STORE = '#e8e6df';
+// d'après les photos de Teddy (18/12/2026) : l'entrée et les couloirs (le papier peint blanc gaufré à chevrons, le carrelage
+// gris clair, les portes et leurs huisseries aubergine), le plateau téléphonique (le stratifié gris clair façon bois, les
+// bureaux gris clair), Soleil (le grès gris foncé et ses plinthes sombres, les bureaux noirs), l'huisserie crème de leur
+// double porte ; les fauteuils de bureau noirs en résille
+const PAPIER = '#eeede8', CARREAU = '#d8d9d5', STRATIFIE = '#b0b2b2', GRES_F = '#55575a', AUBERGINE = '#5b2d55', AUBERGINE_H = '#4f2a4b', CREME = '#e8e0cc';
+const GRIS_CL = '#cfd2d4', PIED_CL = '#b4b8bc', NOIR_B = '#1e1f22', MAILLE = '#26282c';
 const TISSU = ['#4f6a7a', '#8f9a82', '#c96f3b', '#3d4652', '#b9b4aa', '#7d8a99'];
 const MANTEAUX = ['#2b2f38', '#4a3a2e', '#6b2e2e', '#2f4a3c', '#7a6a58', '#1f2d44', '#8a8f96', '#3a2a3e'];
 // les caps : vers la devanture (le sud), vers le nord, l'est, l'ouest
@@ -132,7 +145,7 @@ const TAILLES = {
   partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E, factures: L_E,
   'tb:support': L_TB, 'tb:jupiter': L_TB, 'tb:saturne': L_TB, 'tb:mercure': L_TB, 'tb:formation': L_TB, 'tb:venus': L_TB,
   vitisoft: L_AF, viticode: L_AF, lebureau: L_AF, vignes: L_AF, chateau: L_AF, equipe: L_AF, calendrier: L_AF,
-  liege: [160, 112], horloge: [96, 96], defib: [64, 80], extinct: [48, 48], baes: [64, 28], enFormation: [128, 36], led: [16, 16],
+  liege: [160, 112], horloge: [96, 96], spot: [24, 24], chat: L_AF, defib: [64, 80], extinct: [48, 48], baes: [64, 28], enFormation: [128, 36], led: [16, 16],
 };
 for (const e of EQUIPE) TAILLES['nom:' + e.id] = [192, 40];
 for (const k in PLAQUES) TAILLES['p:' + k] = [176, 44];
@@ -192,6 +205,8 @@ function peindre(c) {
     },
     logo(x, y, w, h) { R(x, y, w, h, '#ffffff'); logoSolumatic(c, x + 16, y + 6, w - 32); },
     led(x, y, w, h) { R(x, y, w, h, '#f4f6f8'); R(x + 2, y + 2, w - 4, h - 4, '#ffffff'); },
+    // le spot rond encastré des couloirs (photo) : le disque lumineux dans sa collerette blanche
+    spot(x, y, w, h) { R(x, y, w, h, '#d6d6d3'); rond(x + w / 2, y + h / 2, w / 2 - 1, '#e9e9e6'); rond(x + w / 2, y + h / 2, w / 2 - 3, '#ffffff'); },
     // le bloc de secours au-dessus des portes : la porte, le bonhomme qui court, la flèche
     baes(x, y, w, h) {
       R(x, y, w, h, '#1f9d55'); R(x + 4, y + 4, 14, h - 8, '#ffffff'); R(x + 6, y + 6, 10, h - 12, '#1f9d55');
@@ -379,6 +394,17 @@ function peindre(c) {
       else if (nom === 'vignes') { degrade(x, y, w, h * 0.5, '#9cc3e6', '#f3e4c4'); c.fillStyle = '#6f8f4a'; c.beginPath(); c.moveTo(x, y + h * 0.48); c.quadraticCurveTo(x + w * 0.5, y + h * 0.36, x + w, y + h * 0.5); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); for (let i = 0; i < 8; i++) trait([[x + w / 2, y + h * 0.46], [x - 30 + i * 22, y + h]], '#3f5a2a', 3); cadre(x, y, w, h, '#ffffff', 5); }
       else if (nom === 'chateau') { degrade(x, y, w, h * 0.62, '#f29e5c', '#f9d9a0'); R(x, y + h * 0.62, w, h * 0.38, '#5a7fa3'); c.fillStyle = '#3a3340'; R(x + 22, y + 52, 52, 30, '#3a3340'); for (const [tx, tw] of [[16, 14], [66, 14], [40, 12]]) { R(x + tx, y + 44, tw, 38, '#3a3340'); c.beginPath(); c.moveTo(x + tx - 3, y + 44); c.lineTo(x + tx + tw / 2, y + 22); c.lineTo(x + tx + tw + 3, y + 44); c.fill(); } cadre(x, y, w, h, '#ffffff', 5); }
       else if (nom === 'equipe') { R(x, y, w, h, '#3b3f46'); R(x + 5, y + 5, w - 10, h - 10, '#c9d6df'); R(x + 5, y + h * 0.62, w - 10, h * 0.38 - 5, '#8aa070'); for (let i = 0; i < 7; i++) { const px = x + 14 + i * 11.5, py = y + 62 + (i % 2) * 8; R(px - 5, py, 10, 22, ['#ef6c26', '#2e86de', '#3f7d4a', '#8e44ad', '#2b2d31', '#e0b13a', '#c0392b'][i]); rond(px, py - 5, 5, ['#e0ac69', '#8d5524', '#f1c27d', '#c68642', '#ffdbac', '#a0673c', '#e8b98a'][i]); } }
+      else if (nom === 'chat') {
+        // la photo d'un chaton roux assis, de face, sur un fond clair (au plateau du support ; photo de Teddy)
+        R(x, y, w, h, '#f4f2ee'); degrade(x + 8, y + 8, w - 16, h - 16, '#ece6dc', '#cfc3b2');
+        const cx = x + w / 2, cy = y + h * 0.64;
+        c.fillStyle = '#d4955a'; c.beginPath(); c.ellipse(cx, cy + 12, 19, 28, 0, 0, 7); c.fill();
+        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * 13, cy - 26); c.lineTo(cx + s * 10, cy - 44); c.lineTo(cx + s * 2, cy - 33); c.fill(); }
+        rond(cx, cy - 20, 15, '#dca06a'); rond(cx, cy - 14, 6, '#f1d9bd');
+        for (const s of [-1, 1]) { rond(cx + s * 6, cy - 23, 3, '#6b7f3a'); rond(cx + s * 6, cy - 23, 1.4, '#1d1d1d'); R(cx + s * 9 - 4, cy - 36, 8, 2, '#b9783f'); }
+        R(cx - 1.5, cy - 17, 3, 2, '#b35d5d'); for (let i = 0; i < 3; i++) R(cx - 12, cy + 2 + i * 9, 24, 2.5, '#bf7f45');
+        rond(cx - 8, cy + 38, 6, '#dca06a'); rond(cx + 8, cy + 38, 6, '#dca06a');
+      }
       else if (nom === 'calendrier') {
         R(x, y, w, h, '#ffffff'); R(x, y, w, 26, '#c0392b'); T('Décembre 2026', x + w / 2, y + 13, 11, '#ffffff');
         ['L', 'M', 'M', 'J', 'V', 'S', 'D'].forEach((d, i) => T(d, x + 9 + i * 13, y + 36, 8, '#5a5d63'));
@@ -498,8 +524,8 @@ export function interieurSolumatic() {
   /* -- les sols : le grès du couloir et de l'entrée, la moquette en dalles des bureaux, le parquet des salles de réunion
      et des bureaux de la direction, le carrelage de la cuisine et des sanitaires ; le faux plafond */
   const sol = (q, c, y = 0.022) => G.push(B(q.x1 - q.x0, 0.02, q.z1 - q.z0, c, (q.x0 + q.x1) / 2, y - 0.01, (q.z0 + q.z1) / 2));
-  sol(SOLU, GRES, 0.016);
-  for (const [k, c] of [['atelier', '#56606b'], ['soleil', '#6a7f8f'], ['terre', '#5b6573'], ['venus', '#5b6573'], ['saturne', '#6b6f78'], ['jupiter', '#4c5563']]) sol(P[k], c);
+  sol(SOLU, CARREAU, 0.016); // (l'entrée et les couloirs : le carrelage gris clair de la photo)
+  for (const [k, c] of [['atelier', STRATIFIE], ['soleil', GRES_F], ['terre', '#5b6573'], ['venus', '#5b6573'], ['saturne', '#6b6f78'], ['jupiter', '#4c5563']]) sol(P[k], c);
   sol(piece([16.95, 18.9, 17.05, 20.1]), '#4c5563'); // (le pas de la porte de Jupiter, au fond)
   for (const [k, c] of [['atlas', PARQUET], ['mercure', PARQUET], ['neptune', '#b08d63'], ['uranus', NOYER]]) sol(P[k], c);
   for (const k of ['mars', 'sanit1', 'sanit2', 'sanit3', 'wc']) sol(P[k], k === 'mars' ? CARRO : CARRO2);
@@ -513,16 +539,20 @@ export function interieurSolumatic() {
     G.push(B(0.6, 0.014, 0.6, ALU, X_, HP - 0.007, Z_)); affiche('led', X_, HP - 0.015, Z_, 0, 0.55, 0.55, true, true);
     return [X_, LAMPE_Y, Z_];
   };
-  const eclairer = (q, nx, nz) => {
+  // un spot rond encastré (l'entrée, les couloirs ; photo) : la collerette blanche, le disque lumineux
+  const spot = (x, z) => { G.push(C(0.15, 0.15, 0.012, 20, '#f2f2ef', x, HP - 0.006, z)); affiche('spot', x, HP - 0.013, z, 0, 0.21, 0.21, true, true); return [x, LAMPE_Y, z]; };
+  // une réglette fluorescente en saillie sous le faux plafond (le plateau téléphonique ; photo) : le boîtier, le diffuseur
+  const reglette = (x, z) => { G.push(B(1.28, 0.07, 0.15, '#eeeeeb', x, HP - 0.035, z)); affiche('led', x, HP - 0.0705, z, 0, 1.2, 0.1, true, true); return [x, LAMPE_Y, z]; };
+  const eclairer = (q, nx, nz, f = dalleLED) => {
     const L = [];
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) L.push(dalleLED(q.x0 + (i + 0.5) * (q.x1 - q.x0) / nx, q.z0 + (k + 0.5) * (q.z1 - q.z0) / nz));
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) L.push(f(q.x0 + (i + 0.5) * (q.x1 - q.x0) / nx, q.z0 + (k + 0.5) * (q.z1 - q.z0) / nz));
     pieces.push({ x0: q.x0 - 0.04, x1: q.x1 + 0.04, z0: q.z0 - 0.04, z1: q.z1 + 0.04, lampes: L });
   };
-  for (const [k, nx, nz] of [['atelier', 3, 3], ['soleil', 3, 3], ['atlas', 3, 3], ['hall', 2, 1], ['mars', 2, 3], ['terre', 2, 1], ['venus', 2, 1], ['mercure', 4, 2],
-    ['neptune', 1, 2], ['uranus', 2, 2], ['saturne', 2, 3], ['jupiter', 2, 5], ['sanit1', 1, 1], ['sanit2', 1, 1], ['sanit3', 1, 1], ['moyens', 2, 1]]) eclairer(P[k], nx, nz);
+  for (const [k, nx, nz, f] of [['atelier', 3, 3, reglette], ['soleil', 3, 3], ['atlas', 3, 3], ['hall', 2, 1, spot], ['mars', 2, 3], ['terre', 2, 1], ['venus', 2, 1], ['mercure', 4, 2],
+    ['neptune', 1, 2], ['uranus', 2, 2], ['saturne', 2, 3], ['jupiter', 2, 5], ['sanit1', 1, 1], ['sanit2', 1, 1], ['sanit3', 1, 1], ['moyens', 2, 1]]) eclairer(P[k], nx, nz, f);
   // les couloirs : le long de leur milieu
   const cE = (X(4.77) + X(6.7)) / 2, cO = (X(13.72) + X(15.62)) / 2, cH = (Z(6.2) + Z(8.15)) / 2, cB = (Z(19.7) + Z(21.5)) / 2;
-  for (const [x, z] of [[X(8.5), cH], [X(11.6), cH], [cE, cH], [cE, Z(11)], [cE, Z(14.2)], [cE, Z(17.4)], [cE, cB], [X(9.5), cB], [X(12.5), cB], [cO, cB], [cO, Z(17.4)], [cO, Z(14)], [cO, Z(10.6)], [(X(15.62) + X(16.95)) / 2, Z(20.2)]]) lampes.push(dalleLED(x, z));
+  for (const [x, z] of [[X(8.5), cH], [X(11.6), cH], [cE, cH], [cE, Z(11)], [cE, Z(14.2)], [cE, Z(17.4)], [cE, cB], [X(9.5), cB], [X(12.5), cB], [cO, cB], [cO, Z(17.4)], [cO, Z(14)], [cO, Z(10.6)], [(X(15.62) + X(16.95)) / 2, Z(20.2)]]) lampes.push(spot(x, z));
 
   /* -- les détails du plafond et des murs : détecteurs de fumée, cassettes de clim, grilles de ventilation, interrupteurs,
      prises, thermostats, blocs de secours, extincteurs, horloges */
@@ -566,6 +596,15 @@ export function interieurSolumatic() {
   /* -- les murs extérieurs, côté intérieur : la peinture, percée des fenêtres et des portes ; les embrasures, les
      fenêtres (vitre, châssis, ouvrants, poignées ; derrière, le volet roulant à moitié baissé), l'appui, le store
      enrouleur, le radiateur et son robinet ; les portes */
+  // la circulation : l'entrée et les couloirs, ce qui n'est dans aucune pièce (le papier peint, les portes aubergine) ; les
+  // morceaux de [a, b] le long d'un mur dont le côté (pt(s) : un point à 30 cm du mur) en est
+  const circulation = (x, z) => x > x0 && x < x1 && z > z0 && z < z1 && Object.entries(P).every(([k, q]) => k === 'hall' || !(x > q.x0 - 0.02 && x < q.x1 + 0.02 && z > q.z0 - 0.02 && z < q.z1 + 0.02));
+  const cotesCirc = (a, b, pt) => {
+    const r = []; let d = null;
+    for (let s = a; s < b - 1e-6; s += 0.1) { const f = Math.min(b, s + 0.1), ok = circulation(...pt((s + f) / 2)); if (ok && d == null) d = s; if (!ok && d != null) { r.push([d, s]); d = null; } }
+    if (d != null) r.push([d, b]);
+    return r;
+  };
   const PROF = 0.22; // (la profondeur de l'embrasure : la vitre est au milieu du mur)
   const rs = hasard(17);
   const facade = (m) => {
@@ -574,15 +613,19 @@ export function interieurSolumatic() {
     // le long du mur, de s0 à s1, de y0 à y1, à p du nu du mur (p > 0 : dans l'épaisseur du mur), épais de ep
     const pan = (s0, s1, y0, y1, p, ep, coul, liste = G) => liste.push(ns ? B(s1 - s0, y1 - y0, ep, coul, (s0 + s1) / 2, (y0 + y1) / 2, c - n * p) : B(ep, y1 - y0, s1 - s0, coul, c - n * p, (y0 + y1) / 2, (s0 + s1) / 2));
     const ouv = [];
-    for (const [mm, p, l] of FENETRES) if (mm === m) ouv.push({ p, l, y0: FEN.y0, y1: FEN.y1, f: true, rad: true });
+    FENETRES.forEach(([mm, p, l, g], i) => { if (mm === m) ouv.push(g === 'baie' ? { p, l, y0: 0, y1: BAIE.h, baie: true, kv: VOLETS[i] } : { p, l, y0: FEN.y0, y1: FEN.y1, f: true, rad: true, kv: VOLETS[i] }); });
     if (m === 's') { for (const x of VITRINES) ouv.push({ p: x, l: VITRINE.l, y0: VITRINE.y0, y1: VITRINE.y1, f: true }); ouv.push({ p: PORTE_ATLAS.x, l: PORTE_ATLAS.l, y0: 0, y1: PORTE_ATLAS.h, porte: 'atlas' }); }
     if (m === 'e') ouv.push({ p: ENTREE.z, l: ENTREE.l, y0: 0, y1: ENTREE.h, porte: 'entree' });
     // la peinture, autour des trous ; la plinthe
     const morceaux = ouvert(a, b, ouv.map(o => [o.p, o.l]));
     for (const [s0, s1] of morceaux) { pan(s0, s1, 0, HP, -0.01, 0.02, MUR); pan(s0, s1, 0, 0.08, -0.026, 0.012, PLINTHE); }
+    // (le papier peint de l'entrée, côté circulation)
+    const dedans = s => (ns ? [s, c + n * 0.3] : [c + n * 0.3, s]);
+    for (const [s0, s1] of morceaux) for (const [ra, rb] of cotesCirc(s0, s1, dedans)) pan(ra, rb, 0.08, HP, -0.022, 0.004, PAPIER);
     for (const o of ouv) {
       const s0 = o.p - o.l / 2, s1 = o.p + o.l / 2, hy = o.y1 - o.y0;
       pan(s0, s1, o.y1, HP, -0.01, 0.02, MUR);
+      for (const [ra, rb] of cotesCirc(s0, s1, dedans)) pan(ra, rb, o.y1 + 0.01, HP, -0.022, 0.004, PAPIER);
       if (o.y0 > 0) { pan(s0, s1, 0, o.y0, -0.01, 0.02, MUR); pan(s0 - 0.02, s1 + 0.02, 0, 0.08, -0.026, 0.012, PLINTHE); }
       // l'embrasure : les deux tableaux, le linteau
       const pr = o.porte === 'entree' ? 0.3 : PROF;
@@ -600,9 +643,17 @@ export function interieurSolumatic() {
         for (const d of [-1, 1]) { pan(o.p + d * o.l / 4 - o.l / 4 + 0.12, o.p + d * o.l / 4 + o.l / 4 - 0.12, 0.98, 1.04, PROF - 0.1, 0.05, '#c0392b'); }
         continue;
       }
-      // la fenêtre : la vitre au fond de l'embrasure, le volet roulant du dehors à moitié baissé derrière
+      // la fenêtre : la vitre au fond de l'embrasure, le volet roulant blanc du dehors derrière, baissé comme dehors (VOLETS)
       pan(s0, s1, o.y0, o.y1, PROF + 0.01, 0.02, VITRE, V);
-      const hv = hy * 0.48; pan(s0, s1, o.y1 - hv, o.y1, PROF + 0.04, 0.02, '#dfe1de'); for (let y = o.y1 - hv + 0.08; y < o.y1; y += 0.085) pan(s0, s1, y, y + 0.01, PROF + 0.025, 0.012, '#c7cac6');
+      const hv = hy * o.kv; if (hv > 0.02) { pan(s0, s1, o.y1 - hv, o.y1, PROF + 0.04, 0.02, '#e6e7e3'); for (let y = o.y1 - hv + 0.06; y < o.y1; y += 0.06) pan(s0, s1, y, y + 0.008, PROF + 0.025, 0.012, '#cfd1cd'); }
+      if (o.baie) {
+        // la baie coulissante d'Atlas : deux vantaux de PVC blanc, l'un devant l'autre, leurs poignées ; le seuil
+        const CH = '#ecebe7';
+        pan(s0, s1, 0, 0.06, PROF - 0.02, 0.08, CH); pan(s0, s1, o.y1 - 0.07, o.y1, PROF - 0.02, 0.08, CH);
+        for (const s of [s0, s1 - 0.07, o.p - 0.035]) pan(s, s + 0.07, 0, o.y1, PROF - 0.02, 0.08, CH);
+        pan(o.p - 0.12, o.p - 0.1, 0.95, 1.15, PROF - 0.08, 0.03, '#d6d7d4');
+        continue;
+      }
       // le châssis (PVC blanc) : le dormant, les ouvrants, leurs poignées
       const CH = '#ecebe7', nO = o.l > 1.3 ? 2 : 1;
       pan(s0, s1, o.y0, o.y0 + 0.06, PROF - 0.02, 0.06, CH); pan(s0, s1, o.y1 - 0.06, o.y1, PROF - 0.02, 0.06, CH);
@@ -630,13 +681,14 @@ export function interieurSolumatic() {
   // la double porte de l'atelier (fermée, une sortie de secours) : les vantaux de tôle, le cadre, les barres antipanique
   {
     const PT = PORTE_ATELIER, pz = PT.z;
-    G.push(B(0.04, PT.h, PT.l, '#d6d8da', x1 - 0.03, PT.h / 2, pz), B(0.05, PT.h, 0.04, GRIS, x1 - 0.05, PT.h / 2, pz), B(0.06, 0.08, PT.l + 0.12, GRIS, x1 - 0.04, PT.h + 0.04, pz));
-    for (const d of [-1, 1]) G.push(B(0.06, PT.h + 0.08, 0.06, GRIS, x1 - 0.04, PT.h / 2, pz + d * (PT.l / 2 + 0.03)), B(0.08, 0.05, PT.l / 2 - 0.2, '#c0392b', x1 - 0.1, 1.0, pz + d * PT.l / 4));
+    G.push(B(0.04, PT.h, PT.l, '#efefeb', x1 - 0.03, PT.h / 2, pz), B(0.05, PT.h, 0.04, '#e2e2de', x1 - 0.05, PT.h / 2, pz), B(0.06, 0.08, PT.l + 0.12, '#e2e2de', x1 - 0.04, PT.h + 0.04, pz));
+    for (const d of [-1, 1]) G.push(B(0.06, PT.h + 0.08, 0.06, '#e2e2de', x1 - 0.04, PT.h / 2, pz + d * (PT.l / 2 + 0.03)), B(0.08, 0.05, PT.l / 2 - 0.2, '#a7abaf', x1 - 0.1, 1.0, pz + d * PT.l / 4));
   }
 
   /* -- les cloisons et leurs portes : la peinture, les plinthes, l'huisserie et ses chambranles, l'imposte jusqu'au plafond,
      le battant (bois clair, poignées, plaque de propreté) ouvert ou fermé ; la plaque de la pièce côté couloir ;
      l'interrupteur et le bloc de secours côté pièce */
+  const HUIS_C = HUIS, PORTE_C = PORTE_B;
   for (const [o, cc, a, b, ps] of CLOISONS) {
     // (bornées aux murs extérieurs : le plan les fait parfois dépasser de quelques centimètres)
     const U = o === 'u', fixe = U ? X(cc) : Z(cc), S_ = U ? Z : X, s0 = Math.max(Math.min(S_(a), S_(b)), U ? z0 : x0), s1 = Math.min(Math.max(S_(a), S_(b)), U ? z1 : x1);
@@ -649,9 +701,12 @@ export function interieurSolumatic() {
       if (sb - sa < 0.02) continue;
       le(sa, sb, e, 0, 0, HP, MUR); col(...rect(sa, sb)); murs.push(rect(sa, sb));
       for (const n of [-1, 1]) le(sa, sb, 0.012, n * (e / 2 + 0.006), 0, 0.08, PLINTHE);
+      for (const n of [-1, 1]) for (const [ra, rb] of cotesCirc(sa, sb, s_ => pt(s_, n * 0.3))) le(ra, rb, 0.004, n * (e / 2 + 0.003), 0.08, HP, PAPIER);
     }
     for (const [m, l, ch, s, ang, pl] of ps) {
       const sm = S_(m), nS = -s; // nS : le côté (dans le monde) où s'ouvre le battant
+      // (photos : sur la circulation, le battant et l'huisserie aubergine ; la double porte du plateau à Soleil, crème)
+      const aub = circulation(...pt(sm, 0.4)) || circulation(...pt(sm, -0.4)), HUIS = aub ? AUBERGINE_H : pl === 'p:soleil' ? CREME : HUIS_C, PORTE_B = aub ? AUBERGINE : PORTE_C;
       // l'huisserie : les montants, la traverse ; les chambranles des deux côtés
       for (const d of [-1, 1]) { const sj = sm + d * (l / 2 + 0.025); le(sj - 0.025, sj + 0.025, e + 0.03, 0, 0, HPO + 0.05, HUIS); for (const n of [-1, 1]) le(sj - 0.03 + d * 0.025, sj + 0.03 + d * 0.025, 0.012, n * (e / 2 + 0.021), 0, HPO + 0.08, HUIS); }
       le(sm - l / 2 - 0.05, sm + l / 2 + 0.05, e + 0.03, 0, HPO, HPO + 0.05, HUIS);
@@ -666,6 +721,7 @@ export function interieurSolumatic() {
         continue;
       }
       le(sm - l / 2, sm + l / 2, e, 0, HPO + 0.05, HP, MUR); portes.push(rect(sm - l / 2, sm + l / 2)); // l'imposte ; l'embrasure (camera.js : interieur)
+      for (const n of [-1, 1]) if (circulation(...pt(sm, n * 0.3))) le(sm - l / 2, sm + l / 2, 0.004, n * (e / 2 + 0.003), HPO + 0.08, HP, PAPIER);
       if (pl && pl !== 'p:sanitaires') {
         const [ix, iz] = pt(sm + (ch || 1) * (l / 2 + 0.16), nS * (e / 2 + 0.001)); interrupteur(ix, iz, face(nS));
         const [bx_, bz_] = pt(sm, nS * (e / 2 + 0.001)); baes(bx_, bz_, face(nS));
@@ -694,6 +750,7 @@ export function interieurSolumatic() {
     G.push(C(0.024, 0.024, 0.34, 6, '#9aa0a6', x, 0.27, z), C(0.045, 0.045, 0.08, 8, NOIR, x, 0.12, z));
     bx(r, h, 0.5, 0.07, 0.48, c, 0, 0.47, 0.03); bx(r, h, 0.46, 0.06, 0.44, NOIR, 0, 0.42, 0.03);
     bx(r, h, 0.46, 0.52, 0.06, c, 0, 0.86, -0.25); bx(r, h, 0.06, 0.3, 0.05, NOIR, 0, 0.6, -0.26);
+    if (o.tete) { bx(r, h, 0.3, 0.13, 0.05, c, 0, 1.24, -0.27); bx(r, h, 0.04, 0.14, 0.03, NOIR, 0, 1.1, -0.28); } // (l'appuie-tête)
     if (o.accoudoirs !== false) for (const s of [-1, 1]) { bx(r, h, 0.035, 0.2, 0.035, NOIR, s * 0.265, 0.6, 0.0); bx(r, h, 0.06, 0.025, 0.24, '#30333a', s * 0.265, 0.71, 0.02); }
     if (o.col !== false) col(x - 0.23, z - 0.23, x + 0.23, z + 0.23);
   };
@@ -794,14 +851,13 @@ export function interieurSolumatic() {
   const lampadaire = (x, z) => { G.push(C(0.16, 0.18, 0.03, 12, NOIR, x, 0.015, z), C(0.012, 0.012, 1.5, 6, NOIR, x, 0.76, z), C(0.17, 0.22, 0.24, 12, '#efe6d0', x, 1.55, z)); col(x - 0.18, z - 0.18, x + 0.18, z + 0.18); };
   // l'oriflamme au logo derrière une formatrice (le fond que voit la caméra) : le pied, le mât, la toile
   const kakemono = (x, z, h) => { const r = R(x, z, h); bx(r, h, 0.85, 0.08, 0.22, '#c9ccd0', 0, 0.04, 0); bx(r, h, 0.84, 2.0, 0.01, '#f4f4f2', 0, 1.09, 0); quad(r, h, 'kakemono', 0, 1.09, 0.006, 0.8, 2.0); bx(r, h, 0.86, 0.025, 0.025, '#9aa0a6', 0, 2.1, 0); emprise(r, h, 0.85, 0.22); };
-  // des panneaux acoustiques au mur (tissu tendu) : une mosaïque de carrés de trois couleurs
-  const acoustique = (x, z, h, nx, ny, y0 = 1.35, cote = 0.55) => { const r = R(x, z, h); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i * 7 + j * 3) % 5 !== 4) bx(r, h, cote - 0.02, cote - 0.02, 0.045, TISSU[[0, 3, 5, 0, 2, 3][(i + j * 2) % 6]], (i - (nx - 1) / 2) * cote, y0 + j * cote, 0.023); };
   // un poste de travail (cap h : la personne assise regarde vers h) : le plateau, son piètement, la goulotte, le voile ;
   // les écrans (des cases de la texture), le clavier, la souris ; ce qu'il y a dessus (chevalet au nom, mug, lampe,
   // casque, téléphone, papiers, plante, photo, portable) ; dessous (l'unité centrale, la corbeille, le sac) ; la chaise.
   // qui : quelqu'un de l'équipe y est assis (textes.js : EQUIPE)
+  const PIED_N = PIED;
   const poste = (x, z, h, o = {}) => {
-    const r = R(x, z, h), w = o.w || 1.4, d = 0.75, av = 0.55, H = 0.74, rp = hasard(Math.floor(x * 97 + z * 41) >>> 0);
+    const r = R(x, z, h), w = o.w || 1.4, d = 0.75, av = 0.55, H = 0.74, rp = hasard(Math.floor(x * 97 + z * 41) >>> 0), PIED = o.pied || PIED_N;
     bx(r, h, w, 0.03, d, o.plan || PLAN, 0, H - 0.015, av); bx(r, h, w - 0.01, 0.006, d - 0.01, '#bdb6a8', 0, H - 0.033, av);
     for (const s of [-1, 1]) { bx(r, h, 0.06, H - 0.04, 0.06, PIED, s * (w / 2 - 0.09), (H - 0.04) / 2, av); bx(r, h, 0.07, 0.035, d - 0.1, PIED, s * (w / 2 - 0.09), 0.0175, av); bx(r, h, 0.05, 0.04, d - 0.12, PIED, s * (w / 2 - 0.09), H - 0.055, av); }
     bx(r, h, w - 0.22, 0.05, 0.05, PIED, 0, H - 0.06, av + d / 2 - 0.15); bx(r, h, w - 0.34, 0.07, 0.11, '#2f3237', 0, H - 0.1, av + d / 2 - 0.12); // la poutre, la goulotte
@@ -832,7 +888,7 @@ export function interieurSolumatic() {
     if (o.sac) sac(...r(w / 2 + 0.22, -0.05), h + 0.3, o.sac);
     bx(r, h, 0.014, H - 0.1, 0.014, NOIR, w / 2 - 0.36, (H - 0.1) / 2, av + d / 2 - 0.1); // (un câble jusqu'au plancher)
     emprise(r, h, w, d, 0, av);
-    if (o.chaise !== false) chaise(x, z, h, o.chaiseC || TISSU[3]);
+    if (o.chaise !== false) chaise(x, z, h, o.chaiseC || TISSU[3], { tete: o.tete });
     if (o.qui) {
       gens.push({ id: o.qui, x, z, h, assis: true, clavier: o.clavier !== false });
       // où se lever (derrière la chaise, ou à côté), où venir le voir (à côté du bureau, du côté le plus libre)
@@ -842,22 +898,42 @@ export function interieurSolumatic() {
   // une place assise sur une chaise de réunion ou de cuisine (où l'on se lève : derrière elle)
   const place = (liste, x, z, h, c, regard) => { chaiseS(x, z, h, c); const r = R(x, z, h); liste.push({ x, z, h, regard, lever: [r(0, -0.7), r(0.6, -0.2), r(-0.6, -0.2)] }); };
 
-  // ---- l'entrée : le logo au mur, la console et ses dépliants, le banc, le portemanteau, le porte-parapluies, la plante,
-  // l'écran d'accueil, le plan d'évacuation (« Vous êtes ici »), le paillasson, l'extincteur
+  // le long des murs d'une pièce, collé à leur peinture (mur extérieur ou cloison) : une moulure de hh de haut, épaisse
+  // de ep, à la hauteur y ; trous : les portes à sauter ([côté, centre, largeur])
+  const ceinture = (q, y, hh, ep, c_, trous = []) => {
+    const pres = (v, w_) => Math.abs(v - w_) < 0.03, off = { s: pres(q.z1, z1) ? 0.02 : -0.015, n: pres(q.z0, z0) ? 0.02 : -0.015, e: pres(q.x1, x1) ? 0.02 : -0.015, o: pres(q.x0, x0) ? 0.02 : -0.015 };
+    for (const k of ['s', 'n', 'e', 'o']) {
+      const ns = k === 's' || k === 'n', a = ns ? q.x0 : q.z0, b = ns ? q.x1 : q.z1, f = { s: q.z1 - off.s - ep / 2, n: q.z0 + off.n + ep / 2, e: q.x1 - off.e - ep / 2, o: q.x0 + off.o + ep / 2 }[k];
+      for (const [sa, sb] of ouvert(a, b, trous.filter(t => t[0] === k).map(t => [t[1], t[2]]))) if (sb - sa > 0.02) G.push(ns ? B(sb - sa, hh, ep, c_, (sa + sb) / 2, y, f) : B(ep, hh, sb - sa, c_, f, y, (sa + sb) / 2));
+    }
+  };
+  // un petit tableau électrique au mur (photos) : le coffret blanc, sa porte, le rang des disjoncteurs
+  const coffret = (x, z, h, w = 0.42, hh = 0.3, y = 1.85) => { const r = R(x, z, h); bx(r, h, w, hh, 0.1, '#f2f2ef', 0, y, 0.05); bx(r, h, w - 0.06, 0.05, 0.004, '#9aa0a6', 0, y + 0.03, 0.102); bx(r, h, 0.06, 0.03, 0.004, '#3b3f46', w / 2 - 0.08, y - hh / 2 + 0.05, 0.102); };
+
+  // ---- l'entrée (photo de Teddy, 18/12/2026) : le paillasson, le plan d'évacuation dans son cadre aubergine ; dans le
+  // renfoncement au nord, ce qu'on y range : la haute armoire de bois à deux portes (ses ouïes), des palettes debout, une
+  // caisse au couvercle vert, des chaises pliantes orange, une trottinette électrique, une silhouette de carton noire ;
+  // l'extincteur, l'interrupteur, le bloc de secours, le thermostat
   {
-    const q = P.hall, cz = (q.z0 + q.z1) / 2;
-    auMur(q, 's', (q.x0 + q.x1) / 2 + 0.4, 2.1, (x, z, h) => {
-      const r = R(x, z, h); bx(r, h, 2.1, 0.55, 0.03, '#ffffff', 0, 1.78, 0.015); quad(r, h, 'logo', 0, 1.78, 0.031, 2.0, 0.47); bx(r, h, 2.1, 0.03, 0.04, ORANGE, 0, 1.49, 0.02);
-      bx(r, h, 1.4, 0.035, 0.4, CHENE, 0, 0.82, 0.22); for (const s of [-1, 1]) bx(r, h, 0.04, 0.8, 0.36, '#2b2d31', s * 0.62, 0.4, 0.22); emprise(r, h, 1.4, 0.4, 0, 0.22);
-      for (let i = 0; i < 4; i++) bx(r, h, 0.1, 0.008, 0.2, ['#ef6c26', '#ffffff', '#2b2d31', '#8e2c48'][i], -0.45 + i * 0.13, 0.842 + i * 0.004, 0.2);
-      const [cx, cz] = r(0.45, 0.22); G.push(C(0.12, 0.08, 0.07, 12, '#d8d2c6', cx, 0.87, cz));
+    const q = P.hall, cz = (q.z0 + q.z1) / 2, zf = q.z0;
+    auMur(q, 's', q.x1 - 2.2, 0.62, (x, z, h) => cadre(x, z, h, 0.42, 0.57, 'plan', 1.5, AUBERGINE));
+    // l'armoire, ses deux portes, leurs ouïes, les serrures
+    auMur(q, 'n', q.x1 - 0.85, 1.0, (x, z, h) => { armoire(x, z, h, 1.0, 1.9, '#7a4a2c'); const r = auPied(x, z, h, 0.45); for (const s_ of [-1, 1]) { for (let k = 0; k < 4; k++) bx(r, h, 0.26, 0.012, 0.004, '#4a2c18', s_ * 0.25, 1.7 + k * 0.035, 0.227); bx(r, h, 0.03, 0.03, 0.01, '#c9a55a', s_ * 0.08, 1.22, 0.23); } });
+    // les palettes debout contre le mur (leurs planches, leurs dés), la caisse dessus
+    const xp = q.x0 + 0.55;
+    [[0, '#8a3a2e'], [0.16, '#3e5f7a'], [0.32, '#b08a5a']].forEach(([dz, c_], i) => {
+      const px = xp + 0.6 + i * 0.35, pz = zf + 0.09 + dz;
+      for (let k = 0; k < 5; k++) G.push(B(0.1, 1.0, 0.025, c_, px - 0.5 + k * 0.25, 0.52, pz + 0.05));
+      for (const y of [0.1, 0.52, 0.94]) G.push(B(1.2, 0.09, 0.1, i === 1 ? '#a37b4f' : c_, px, y, pz));
     });
-    auMur(q, 'n', (q.x0 + q.x1) / 2, 2.0, (x, z, h) => { const r = R(x, z, h); bx(r, h, 1.8, 0.07, 0.42, CHENE, 0, 0.45, 0.25); bx(r, h, 1.8, 0.4, 0.06, TISSU[0], 0, 0.75, 0.05); for (const s of [-1, 1]) bx(r, h, 0.05, 0.42, 0.4, NOIR, s * 0.82, 0.21, 0.25); emprise(r, h, 1.8, 0.46, 0, 0.24); });
-    auMur(q, 'n', q.x1 - 1.35, 0.62, (x, z, h) => cadre(x, z, h, 0.42, 0.57, 'plan', 1.5, '#f4f4f2'));
-    portemanteau(q.x0 + 1.0, q.z0 + 0.4, 3);
-    G.push(C(0.12, 0.12, 0.5, 10, '#3b3f46', q.x1 - 0.3, 0.25, ENTREE.z - ENTREE.l / 2 - 0.35), C(0.01, 0.01, 0.75, 4, '#2b2d31', q.x1 - 0.28, 0.45, ENTREE.z - ENTREE.l / 2 - 0.33)); col(q.x1 - 0.45, ENTREE.z - ENTREE.l / 2 - 0.5, q.x1, ENTREE.z - ENTREE.l / 2 - 0.2);
-    plante(q.x1 - 0.4, q.z0 + 0.4, 'kentia', 1.25);
-    { const r = R(X(4.77) + e / 2, Z(8.45), EST); bx(r, EST, 1.0, 0.6, 0.04, '#101215', 0, 1.6, 0.02); quad(r, EST, 'bienvenue', 0, 1.6, 0.041, 0.95, 0.535, true); }
+    G.push(B(0.5, 0.2, 0.34, '#e8e6df', xp + 1.0, 1.15, zf + 0.3), B(0.52, 0.035, 0.36, '#7cc242', xp + 1.0, 1.27, zf + 0.3));
+    // les chaises pliantes orange, appuyées contre les palettes
+    for (let k = 0; k < 4; k++) { const cx_ = xp + 1.95 + k * 0.03, cz_ = zf + 0.62 + k * 0.05; G.push(B(0.42, 0.86, 0.03, '#e8741c').rotateX(-0.12).translate(cx_, 0.45, cz_), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ - 0.2, 0.45, cz_ + 0.02), B(0.02, 0.9, 0.02, '#9aa0a6').rotateX(-0.12).translate(cx_ + 0.2, 0.45, cz_ + 0.02)); }
+    // la trottinette électrique, debout sur sa béquille
+    { const tx = xp + 2.15, tz = zf + 1.0; G.push(B(1.0, 0.05, 0.15, '#1d1d1f', tx, 0.11, tz), C(0.1, 0.1, 0.05, 12, '#151515', tx - 0.5, 0.1, tz, 'z'), C(0.1, 0.1, 0.05, 12, '#151515', tx + 0.5, 0.1, tz, 'z'), C(0.02, 0.02, 1.05, 6, '#1d1d1f').rotateZ(0.12).translate(tx - 0.53, 0.62, tz), C(0.015, 0.015, 0.48, 6, '#2b2d31', tx - 0.6, 1.13, tz, 'z'), C(0.05, 0.05, 0.08, 8, '#c0392b', tx + 0.52, 0.18, tz, 'z')); }
+    // la silhouette de carton (noire, sans visage), calée dans l'angle
+    G.push(B(0.42, 1.75, 0.012, '#1d1d1f').rotateX(0.08).translate(q.x0 + 0.3, 0.88, zf + 0.12), B(0.05, 1.2, 0.3, '#a47e50').translate(q.x0 + 0.3, 0.6, zf + 0.25));
+    col(q.x0 + 0.05, zf, q.x0 + 0.52, zf + 0.42); col(xp, zf, xp + 2.25, zf + 0.75); col(xp + 1.6, zf + 0.75, xp + 2.7, zf + 1.1);
     G.push(B(1.3, 0.012, 1.0, '#3a3a3a', q.x1 - 0.75, 0.03, ENTREE.z), B(1.26, 0.004, 0.96, '#4a4a48', q.x1 - 0.75, 0.038, ENTREE.z));
     extincteur(q.x1, ENTREE.z + ENTREE.l / 2 + 0.3, OUEST);
     interrupteur(q.x1, ENTREE.z - ENTREE.l / 2 - 0.16, OUEST); baes(q.x1, ENTREE.z, OUEST, ENTREE.h + 0.22); thermostat(X(4.77) + e / 2, Z(9.0), EST);
@@ -865,59 +941,91 @@ export function interieurSolumatic() {
     VIE.entree = { x: q.x1 - 1.0, z: ENTREE.z, h: OUEST };
   }
 
-  // ---- la maintenance, un plateau téléphonique : un îlot de six postes (deux écrans : la prise en main à distance, les
-  // tickets ; casque-micro ; cloisonnettes acoustiques), le grand écran de la file d'appels, le tableau blanc, les casiers,
-  // le portemanteau, une table haute pour les points rapides, des plantes ; au-dessus de la double porte de Soleil, le
-  // voyant « En formation »
+  // ---- la maintenance, un plateau téléphonique (photo de Teddy, 18/12/2026) : un îlot de six postes gris clair (deux
+  // écrans : la prise en main à distance, les tickets ; casque-micro ; les fauteuils noirs en résille et leur appuie-tête),
+  // l'étagère à écrans au milieu et ce qui traîne dessus, le bureau noir contre le mur ouest, le grand écran de la file
+  // d'appels, le tableau blanc, les casiers, le portemanteau, le fauteuil gris aux pieds de bois, deux affiches encadrées
+  // (un chat, les vignes), le tableau électrique, des plantes ; les réglettes fluorescentes et la goulotte au ras du
+  // plafond ; au-dessus de la double porte de Soleil, le voyant « En formation » ; au-dessus de la sortie, son bloc
   {
     const q = P.atelier, ci = q.x0 + (q.x1 - q.x0) * 0.53, zi = q.z1 - 3.55;
     const qui = ['clement', 'cindy', 'ophelie', 'hugo', 'lorette', 'raphael'], mugs = ['#ef6c26', null, '#f4f4f2', '#2e86de', null, '#3f7d4a'];
     qui.forEach((id, i) => {
       const lx = ((i % 3) - 1) * 1.4, rg = i < 3 ? 1 : -1;
-      poste(ci + lx, zi + rg * 0.945, rg > 0 ? NORD : SUD, { qui: id, nom: id, zones: ['priseEnMain', 'tickets'], ilot: false, voile: true, mug: mugs[i], postit: i % 2 === 0, plante: i === 4, lampe: null, sac: i % 3 === 1 ? MANTEAUX[i] : null, chaiseC: TISSU[3] });
+      poste(ci + lx, zi + rg * 0.945, rg > 0 ? NORD : SUD, { qui: id, nom: id, zones: ['priseEnMain', 'tickets'], ilot: false, voile: true, mug: mugs[i], postit: i % 2 === 0, plante: i === 4, lampe: null, sac: i % 3 === 1 ? MANTEAUX[i] : null, plan: GRIS_CL, pied: PIED_CL, chaiseC: MAILLE, tete: true });
     });
-    // la cloison acoustique du milieu, les cloisonnettes entre les postes
-    G.push(B(4.24, 0.56, 0.05, TISSU[5], ci, 0.74 + 0.28, zi), B(4.24, 0.02, 0.06, ALU, ci, 1.31, zi));
-    for (const lx of [-2.1, -0.7, 0.7, 2.1]) for (const rg of [-1, 1]) G.push(B(0.03, 0.42, 0.72, TISSU[lx === -0.7 || lx === 0.7 ? 0 : 5], ci + lx, 0.95, zi + rg * 0.4));
+    // l'étagère à écrans au milieu de l'îlot, sur ses pieds chromés ; des boîtes, des mugs, une figurine
+    G.push(B(4.2, 0.022, 0.2, GRIS_CL, ci, 0.9, zi));
+    for (const lx of [-2.0, -0.7, 0.7, 2.0]) G.push(C(0.016, 0.016, 0.15, 6, '#c9ccd0', ci + lx, 0.815, zi));
+    for (const [lx, w, hh, c_] of [[-1.65, 0.12, 0.1, '#e0b13a'], [-1.5, 0.08, 0.15, '#c0392b'], [-0.35, 0.1, 0.06, '#2e86de'], [0.4, 0.14, 0.09, '#f4f4f2'], [1.2, 0.07, 0.12, '#3f7d4a'], [1.75, 0.1, 0.08, '#e67e22']]) G.push(B(w, hh, 0.1, c_, ci + lx, 0.911 + hh / 2, zi));
+    mug(ci - 0.95, zi, 0.911, '#f4f4f2'); mug(ci + 0.9, zi + 0.03, 0.911, '#c0392b'); G.push(S(0.05, '#8fd3e8', ci + 1.5, 0.97, zi, 1, 1.3, 1, 1));
+    // le bureau noir contre le mur ouest : un écran, le clavier, le casque, la chaise
+    { const zb = q.z1 - 2.85, xb = q.x0 + 0.37; table(xb, zb, 0.7, 1.4, NOIR_B, '#8d9196');
+      G.push(B(0.025, 0.34, 0.6, ECRAN, q.x0 + 0.15, 1.08, zb), B(0.03, 0.2, 0.05, '#2b2d31', q.x0 + 0.17, 0.85, zb), B(0.16, 0.012, 0.22, '#2b2d31', q.x0 + 0.17, 0.746, zb), B(0.15, 0.02, 0.44, '#2b2d31', xb + 0.12, 0.75, zb));
+      G.push(C(0.06, 0.06, 0.03, 10, '#1d1d1d', xb + 0.1, 0.76, zb + 0.5), C(0.045, 0.045, 0.02, 10, '#2e86de', xb + 0.1, 0.78, zb + 0.5));
+      chaise(xb + 0.75, zb, OUEST, MAILLE, { tete: true }); }
     auMur(q, 'n', ci + 0.5, 2.0, (x, z, h) => { tele(x, z, h, 1.78, 1.0, 'appels', 1.78); });
     auMur(q, 'e', q.z1 - 2.7, 1.8, (x, z, h) => tableau(x, z, h, 1.6, 0.98, 'tb:support'));
     auMur(q, 'n', q.x0 + 2.1, 1.25, (x, z, h) => casiers(x, z, h, 4, 3));
     portemanteau(q.x0 + 0.5, q.z1 - 0.55, 4);
-    tableRonde(q.x0 + 1.45, q.z1 - 1.95, 0.36, CHENE, 1.05); tabouret(q.x0 + 0.95, q.z1 - 1.75); tabouret(q.x0 + 1.95, q.z1 - 2.25);
+    fauteuil(q.x0 + 0.55, q.z1 - 1.5, EST, '#cfd0cd');
+    auMur(q, 'o', q.z1 - 0.9, 0.5, (x, z, h) => coffret(x, z, h));
+    auMur(q, 's', q.x1 - 0.45, 0.42, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'chat', 1.6, '#1f2125'));
+    auMur(q, 's', q.x1 - 1.0, 0.42, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'vignes', 1.6, '#1f2125'));
     plante(q.x1 - 0.5, q.z1 - 0.5, 'ficus', 1.25); plante(q.x0 + 2.95, q.z0 + 0.35, 'sansevieria');
     auMur(q, 'n', q.x1 - 0.9, 0.45, (x, z, h) => horlogeMur(x, z, h, 2.3, 0.34));
     auMur(q, 'e', q.z0 + 1.6, 0.4, (x, z, h) => cadre(x, z, h, 0.3, 0.42, 'calendrier', 1.6, '#f4f4f2'));
     extincteur(q.x0, q.z0 + 0.65, EST); thermostat(q.x0, q.z1 - 1.4, EST);
     goulotte(q, 'n', q.x0 + 3.0, q.x1 - 0.3); goulotte(q, 's', q.x0 + 0.9, q.x1 - 0.9, 0.95);
+    ceinture(q, HP - 0.17, 0.06, 0.05, '#f4f4f2');
+    baes(x1, PORTE_ATELIER.z, OUEST, PORTE_ATELIER.h + 0.22);
     clim(ci - 1.2, zi - 0.3); clim(ci + 1.8, q.z1 - 1.4); detecteur(ci, q.z0 + 1.2); detecteur(q.x0 + 1.5, q.z1 - 1.5);
     // le voyant « En formation » au-dessus de la double porte, côté plateau du support
     { const pz = Z(3.62), xp = X(6.5) + e / 2; G.push(B(0.06, 0.12, 0.38, '#2b2d31', xp + 0.03, 2.32, pz)); affiche('enFormation', xp + 0.061, 2.32, pz, EST, 0.34, 0.096, true); }
     VIE.cibles.atelier = [ci, q.z0 + 1.1];
   }
 
-  // ---- Soleil, le plateau de la formation à distance : deux postes de formatrice (trois écrans : Vitisoft, la visio avec
-  // un vigneron, la messagerie ; la webcam, un anneau lumineux sur pied, le casque-micro), derrière chacune l'oriflamme au
-  // logo pour la caméra, des panneaux acoustiques au mur, une petite table, une bibliothèque, le tableau du parcours
+  // ---- Soleil, le plateau de la formation à distance (photo de Teddy, 18/12/2026 : le grès gris foncé et ses plinthes
+  // sombres, les murs blancs nus) : deux postes de formatrice (trois écrans : Vitisoft, la visio avec un vigneron, la
+  // messagerie ; la webcam, un anneau lumineux sur pied, le casque-micro), derrière chacune l'oriflamme au logo pour la
+  // caméra ; l'îlot de quatre bureaux noirs au milieu, la baie de brassage dans l'angle, le petit tableau électrique, une
+  // bibliothèque, le tableau du parcours ; la goulotte au ras du plafond
   {
     const q = P.soleil;
     const anneau = (x, z, h) => { const r = R(x, z, h); G.push(C(0.12, 0.14, 0.02, 10, NOIR, x, 0.01, z), C(0.012, 0.012, 1.4, 5, NOIR, x, 0.71, z)); const [ax, az] = r(0, 0); G.push(C(0.17, 0.17, 0.025, 20, '#f6f6f4', ax, 1.45, az, 'z', h), C(0.12, 0.12, 0.03, 16, '#2b2d31', ax, 1.45, az, 'z', h), C(0.02, 0.02, 0.05, 6, NOIR, ax, 1.45, az, 'z', h)); };
     // Emma, contre le mur du couloir, regarde au nord ; Emilie, contre le mur d'Atlas, regarde à l'ouest
     const A_ = [q.x0 + 6.0, q.z0 + 0.975], B_ = [q.x0 + 0.975, q.z1 - 3.3];
-    poste(A_[0], A_[1], NORD, { qui: 'emma', nom: 'emma', w: 1.8, zones: ['logiciel', 'visio', 'mail'], webcam: true, mug: '#f4f4f2', papiers: true, plante: true });
+    poste(A_[0], A_[1], NORD, { qui: 'emma', nom: 'emma', w: 1.8, zones: ['logiciel', 'visio', 'mail'], webcam: true, mug: '#f4f4f2', papiers: true, plante: true, plan: NOIR_B, pied: '#8d9196', chaiseC: MAILLE, tete: true });
     anneau(...R(A_[0], A_[1], NORD)(1.05, 0.62), NORD + Math.PI - 0.5);
     kakemono(A_[0], A_[1] + 1.35, NORD);
-    acoustique(A_[0], q.z0, SUD, 5, 2, 1.62, 0.56);
-    poste(B_[0], B_[1], OUEST, { qui: 'emilie', nom: 'emilie', w: 1.8, zones: ['logiciel', 'visio', 'mail'], webcam: true, mug: ORANGE, postit: true });
+    poste(B_[0], B_[1], OUEST, { qui: 'emilie', nom: 'emilie', w: 1.8, zones: ['logiciel', 'visio', 'mail'], webcam: true, mug: ORANGE, postit: true, plan: GRIS_CL, pied: PIED_CL, chaiseC: MAILLE, tete: true });
     anneau(...R(B_[0], B_[1], OUEST)(-1.05, 0.62), OUEST + Math.PI + 0.5);
     kakemono(B_[0] + 1.35, B_[1], OUEST);
-    acoustique(q.x0, B_[1], EST, 5, 2, 1.62, 0.56);
-    tableRonde(q.x0 + 3.7, q.z1 - 2.0, 0.45, '#f4f3ef'); chaiseS(q.x0 + 3.1, q.z1 - 2.0, EST, TISSU[2]); chaiseS(q.x0 + 4.3, q.z1 - 2.0, OUEST, TISSU[2]);
+    // l'îlot de quatre bureaux noirs au milieu (photo) : leurs écrans éteints, des papiers, un mug, une boîte de barres de
+    // céréales ; les fauteuils noirs en résille
+    { const xi = q.x0 + 4.35, zi = q.z1 - 3.05;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const tx = xi + sx * 0.7, tz = zi + sz * 0.4; table(tx, tz, 1.4, 0.8, NOIR_B, '#5a5d63', 0.74, { col: false });
+        G.push(B(0.56, 0.33, 0.025, ECRAN, tx + sx * 0.1, 1.08, zi + sz * 0.13), B(0.05, 0.2, 0.03, '#2b2d31', tx + sx * 0.1, 0.86, zi + sz * 0.15), B(0.2, 0.012, 0.15, '#2b2d31', tx + sx * 0.1, 0.746, zi + sz * 0.17));
+        chaise(tx - sx * 0.1, zi + sz * 1.05, sz < 0 ? SUD : NORD, MAILLE, { tete: true });
+      }
+      G.push(B(0.21, 0.004, 0.297, '#f6f4ee', xi + 0.45, 0.742, zi + 0.45, 0.3), B(0.21, 0.004, 0.297, '#f6f4ee', xi - 0.9, 0.742, zi - 0.5, -0.2), B(0.26, 0.06, 0.18, '#e0b13a', xi - 0.35, 0.77, zi + 0.5, 0.4), B(0.2, 0.05, 0.14, '#7cb342', xi - 0.3, 0.825, zi + 0.48, 0.2));
+      mug(xi - 0.7, zi + 0.55, 0.74, '#f4f4f2');
+      col(xi - 1.4, zi - 0.8, xi + 1.4, zi + 0.8); }
+    // la baie de brassage (photo) : une armoire grise haute de deux mètres sur ses pieds, sa porte de verre fumé, sa serrure ;
+    // des cartons dessus ; dans l'angle nord-est, contre le mur du couloir
+    { const w = 0.8, d = 0.9, hh = 2.0, bxr = q.x1 - 0.15 - w / 2, bzr = q.z0 + 0.03 + d / 2;
+      G.push(B(w, hh, d, '#d4d5cf', bxr, hh / 2 + 0.05, bzr), B(w - 0.14, hh - 0.2, 0.012, '#2a3036', bxr, hh / 2 + 0.05, bzr + d / 2 + 0.004), B(0.03, 0.15, 0.02, '#9aa0a6', bxr + w / 2 - 0.12, 1.1, bzr + d / 2 + 0.012), B(w - 0.1, 0.015, 0.005, '#4a90d9', bxr, hh - 0.08, bzr + d / 2 + 0.01));
+      for (const s_ of [-1, 1]) for (const t of [-1, 1]) G.push(C(0.025, 0.025, 0.05, 6, '#3b3f46', bxr + s_ * (w / 2 - 0.06), 0.025, bzr + t * (d / 2 - 0.06)));
+      G.push(B(0.78, 0.42, 0.6, '#b08a5a', bxr - 0.04, hh + 0.05 + 0.21, bzr + 0.05), B(0.36, 0.18, 0.3, '#a47e50', bxr + 0.2, hh + 0.05 + 0.51, bzr - 0.12));
+      col(bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2); VIE.serveurs = [bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2]; }
+    auMur(q, 'n', q.x1 - 1.6, 0.4, (x, z, h) => coffret(x, z, h, 0.3, 0.42, 1.7));
+    ceinture(q, 0.045, 0.09, 0.022, '#34363a', [['e', Z(3.62), 1.9]]); ceinture(q, HP - 0.17, 0.06, 0.05, '#f4f4f2');
     auMur(q, 'e', q.z1 - 1.5, 1.2, (x, z, h) => etagere(x, z, h, 1.1, 1.7, 4, '#e9e7e1', true));
     auMur(q, 'o', q.z0 + 1.7, 1.6, (x, z, h) => tableau(x, z, h, 1.4, 0.88, 'tb:formation'));
-    plante(q.x0 + 0.55, q.z1 - 0.55, 'strelitzia', 1.15); plante(q.x1 - 0.5, q.z0 + 0.5, 'kentia', 1.2); plante(q.x0 + 2.4, q.z0 + 0.4, 'sansevieria');
+    plante(q.x0 + 0.55, q.z1 - 0.55, 'strelitzia', 1.15); plante(q.x0 + 0.5, q.z0 + 0.5, 'kentia', 1.2); plante(q.x0 + 2.4, q.z0 + 0.4, 'sansevieria');
     portemanteau(q.x1 - 0.45, q.z1 - 0.45, 2);
     auMur(q, 'n', q.x0 + 2.3, 0.45, (x, z, h) => horlogeMur(x, z, h, 2.35, 0.32));
-    auMur(q, 'n', q.x1 - 1.2, 0.5, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'chateau'));
     thermostat(q.x1, q.z1 - 2.6, OUEST); clim((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); detecteur(q.x0 + 2.5, q.z0 + 2.5); detecteur(q.x1 - 2.5, q.z1 - 2.5);
     VIE.cibles.soleil = [q.x0 + 4.4, q.z0 + 2.6];
   }
@@ -951,7 +1059,7 @@ export function interieurSolumatic() {
     // le coin canapé, sous les fenêtres ouest
     canape(q.x0 + 0.6, q.z0 + 2.4, EST, 2.0, TISSU[3]); tableBasse(q.x0 + 1.75, q.z0 + 2.4, 0.9, 0.6);
     G.push(C(0.12, 0.1, 0.06, 10, '#d8d2c6', q.x0 + 1.75, 0.45, q.z0 + 2.3));
-    auMur(q, 'o', q.z1 - 2.6, 1.6, (x, z, h) => tableau(x, z, h, 1.45, 0.9, null));
+    auMur(q, 'o', q.z1 - 6.0, 1.6, (x, z, h) => tableau(x, z, h, 1.45, 0.9, null)); // (au mur ouest, entre la baie coulissante et le canapé)
     plante(q.x1 - 0.5, q.z1 - 0.5, 'ficus', 1.3); plante(q.x0 + 0.5, q.z0 + 0.5, 'strelitzia', 1.2); plante(q.x0 + 0.5, q.z1 - 0.5, 'kentia', 1.25);
     auMur(q, 'n', bxf, 0.5, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'vitisoft', 1.7));
     auMur(q, 'n', q.x0 + 1.3, 0.5, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'viticode', 1.7));
@@ -1420,7 +1528,7 @@ export class Solumatic {
       const ax = P[o + 6] - P[o], ay = P[o + 7] - P[o + 1], az = P[o + 8] - P[o + 2], bx = P[o + 3] - P[o], by = P[o + 4] - P[o + 1], bz = P[o + 5] - P[o + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       const zone = zoneDe(i);
-      if (zone === 'led') { D.push([o, nx, ny, nz]); continue; } // une dalle lumineuse du faux plafond : avec les lampes
+      if (zone === 'led' || zone === 'spot') { D.push([o, nx, ny, nz]); continue; } // une dalle lumineuse, un spot, une réglette : avec les lampes
       if (COMMUNS.has(zone)) { D.push([o, nx, ny, nz]); continue; } // les télés, la file d'appels, l'accueil : éteints avec les lampes
       if (zone === 'baes' || zone === 'horloge' || cy < 0.7 || cy > 1.45 || Math.abs(ny) > 0.3) continue; // (les blocs de secours restent allumés)
       let best = null, bd = 0.95;
