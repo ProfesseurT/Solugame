@@ -9,7 +9,7 @@ import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe } from './outils.js';
-import { JOURNEES as JX, HORS } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
+import { JOURNEES as JX, HORS, PARTAGE } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
 
 export const ICONES = {
   bureau: '<svg viewBox="0 0 24 24"><path d="M9 7V5.5h6V7" fill="none" stroke="#fff" stroke-width="2"/><rect x="3" y="7" width="18" height="12" rx="2.5" fill="#fff"/><rect x="3" y="11.5" width="18" height="1.6" fill="#8e2a3b" opacity=".35"/></svg>',
@@ -17,6 +17,7 @@ export const ICONES = {
   phyto: '<svg viewBox="0 0 24 24"><path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z" fill="#fff"/><path d="M5 19L15 9" stroke="#2fc6e0" stroke-width="1.8"/></svg>',
   messages: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="#fff"/></svg>',
   missions: '<svg viewBox="0 0 24 24"><path d="M6.5 21V3.5" stroke="#fff" stroke-width="2.2"/><path d="M7.5 4h11l-2.6 4 2.6 4h-11z" fill="#fff"/></svg>',
+  photo: '<svg viewBox="0 0 24 24"><path d="M4 8.2h3.2l1.5-2.4h6.6l1.5 2.4H20a1.2 1.2 0 0 1 1.2 1.2v8.4A1.2 1.2 0 0 1 20 19H4a1.2 1.2 0 0 1-1.2-1.2V9.4A1.2 1.2 0 0 1 4 8.2z" fill="#fff"/><circle cx="12" cy="13.4" r="3.5" fill="none" stroke="#3b3550" stroke-width="2"/></svg>',
   reglages: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-dasharray="3.4 2.2"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>',
 };
 // les écrans de chaque appli que le portable du bureau du chai montre (pc.js : une fenêtre chacune)
@@ -26,7 +27,7 @@ const FAMILLES = {
   phyto: a => a.startsWith('phyto'),
 };
 export const famille = a => (FAMILLES.bureau(a) ? 'bureau' : FAMILLES.viticode(a) ? 'viticode' : FAMILLES.phyto(a) ? 'phyto' : null);
-const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['reglages', 'Réglages']];
+const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['photo', PARTAGE.app], ['reglages', 'Réglages']];
 // Un QR code dessiné pour l'œil (trois repères aux coins, des modules tirés d'une graine) : n x n modules, en SVG
 function qrSvg(c = '#1d1a26', fond = '#fff', n = 25, graine = 7) {
   let h = (graine * 2654435761) >>> 0, d = '';
@@ -116,7 +117,9 @@ export class Telephone {
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
     switch (nom) {
       case 'accueil': this.app = 'accueil'; this.fil = null; break;
-      case 'ouvrir': this.app = arg; this.fil = null; this.confirme = null; if (arg === this.notif) this.notifier(null); break;
+      // l'appareil photo (photo.js) : le téléphone se range, on cadre le monde ; refusé pendant un geste (un mot le dit)
+      case 'ouvrir': if (arg === 'photo') { this.fermer(); if (!this.jeu.photo()) { this.ouvrir('accueil'); this.toast(PARTAGE.refus); } return; }
+        this.app = arg; this.fil = null; this.confirme = null; if (arg === this.notif) this.notifier(null); break;
       case 'rappel': m.rappel(arg); return;
       case 'cmd': this.client = arg; this.app = 'commande'; break;
       case 'qte': m.quantite(this.client, Number(arg)); break;
@@ -805,12 +808,17 @@ export class Telephone {
   reglages() {
     // le personnage : vigneron ou vigneronne, et son apparence (perso.js : HEROS, vigneron2, vigneronne2)
     const h = this.jeu.choixHeros, f = h.startsWith('vigneronne'), a2 = h.endsWith('2'), id = (fe, a) => (fe ? 'vigneronne' : 'vigneron') + (a ? '2' : '');
+    // sur iPhone et iPad, pas de plein écran dans Safari : le seul est d'ajouter le jeu à l'écran d'accueil (le manifeste et
+    // les balises Apple : scripts/build.mjs) ; `?ios` : pour voir la ligne ailleurs (les bancs)
+    const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]ios\b/.test(location.search);
+    const installe = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     return this.entete('Réglages', 'reglages') + `<div class="ap-corps">
       <button class="reg" data-a="son"><span>Son</span><b>${son.actif ? 'Activé' : 'Coupé'}</b></button>
       <button class="reg" data-a="radio"><span>Radio des véhicules</span><b>${son.radioInfo ? esc(son.radioInfo.nom) : 'Coupée'}</b></button>
       <p class="ap-note">Touchez pour passer à la station suivante, puis pour la couper.</p>
       <button class="reg" data-a="credits"><span>Crédits musique</span><b>›</b></button>
       ${this.jeu.plein.possible ? `<button class="reg" data-a="plein"><span>Plein écran</span><b>${this.jeu.plein.actif ? 'Activé' : 'Coupé'}</b></button>` : ''}
+      ${iOS ? `<p class="ap-h">${esc(PARTAGE.ios.titre)}</p><p class="ap-note">${esc(installe ? PARTAGE.ios.fait : PARTAGE.ios.texte)}</p>` : ''}
       <button class="reg" data-a="wtf"><span>Mode WTF</span><b>${this.jeu.wtf ? 'Activé' : 'Coupé'}</b></button>
       <p class="ap-note">${this.jeu.wtf ? 'On vole les voitures, même garées, et l\'on aplatit les passants (ils se relèvent en râlant).' : 'On emprunte les voitures à leur conducteur : plantez-vous devant, elle s\'arrête. Le mode WTF permet de les voler et d\'aplatir les passants.'}</p>
       <p class="ap-h">Personnage</p>

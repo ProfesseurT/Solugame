@@ -21,3 +21,5 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 
 (12/12/2026) Mission 5 : `vracCmd` (l'écran de la commande de la coopérative, mission5.js `ecranCommande`, famille du bureau), les actions `v5-*` passées à `jeu.vrac.action` ; Ma journée : la carte de la coopérative avant tout (`carteBureau`) ; Messages : le fil `coop` en tête pendant la mission (`filMessages`, lu : `messageLu`) ; l'accueil le notifie.
 (13/12/2026) Le message de l'imprimerie après l'habillage : les lignes de `termineFil` après le lien de la fiche, autant qu'il y en a (le DAE du retour, émis par l'imprimerie dans Gamma 2, puis la remorque rechargée).
+
+(24/12/2026) L'appli « Appareil photo » (`APPS`, `ICONES.photo`, `.ic.photo`) : `ouvrir:photo` range le téléphone et sort l'appareil (`jeu.photo()`, photo.js) ; refusé, le téléphone revient avec un mot (`PARTAGE.refus`). Réglages : sur iPhone et iPad (ou `?ios`), « Plein écran sur iPhone » explique « Sur l'écran d'accueil » (textes.js `PARTAGE.ios` ; le jeu déjà installé : il le dit).

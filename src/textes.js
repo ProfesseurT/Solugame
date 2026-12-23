@@ -15,6 +15,10 @@ export const PREVENTE_FIN = Date.UTC(2026, 11, 31, 23, 0, 0); // 1er janvier 202
 export const EN_PREVENTE = Date.now() < PREVENTE_FIN;
 export const LP_URL = 'https://doc.solumatic.fr/registre-phyto-numerique-a-vous-de-jouer-qjxR-F.html?source=jeu-tournee-generale';
 
+// L'adresse publique du jeu (GitHub Pages) : le lien des partages (partage.js) ; la même dans scripts/build.mjs (les
+// balises de l'aperçu du lien), le banc `partage` vérifie qu'elles disent pareil
+export const URL_JEU = 'https://professeurt.github.io/Solugame/';
+
 const s = n => (n > 1 ? 's' : ''); // pluriel
 const liste = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0] || ''); // « a, b et c »
 
@@ -1585,6 +1589,40 @@ export const PORTES = {
   // le merci, par mail (Brevo), aux clients passés en caisse dont on a l'adresse e-mail ; {passe} : « passé », « passée »
   // ou « passés », d'après le contact (brevo.js : perso)
   merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
+};
+
+// Le partage (partage.js, photo.js) : l'appareil photo et sa carte postale, la carte d'une mission gagnée. Le texte part
+// avec l'image, le lien du jeu au bout (ajouté par partage.js). Entre collègues, on se tutoie. Règle de vérité : rien sur
+// nos logiciels ici, seulement le jeu et ce qu'il mesure (la mission, le jour du jeu, le compte des missions gagnées).
+export const PARTAGE = {
+  app: 'Appareil photo',
+  aideDoigt: 'Un doigt : tourner autour. Deux doigts : s\'approcher, monter. Le monde attend.',
+  aideSouris: 'Glisser : tourner autour. Molette : s\'approcher. Maj et glisser : monter. Espace : la photo. Échap : ranger.',
+  aideFixe: 'À l\'intérieur, on photographie d\'où l\'on est. Dehors, on tourne autour.',
+  refus: 'Pas maintenant : finissez d\'abord ce que vous faites.',
+  photo: {
+    titre: 'Carte postale', fichier: 'tournee-generale-carte-postale.jpg',
+    texte: d => `Une carte postale de chez nous, ${d}. Ici, on livre en tracteur et la paperasse tient dans la poche. Viens voir :`,
+  },
+  // une par mission : ce qu'on a fait, puis le défi
+  mission: {
+    titre: 'Mission gagnée', fichier: id => `tournee-generale-${id}.jpg`, bouton: 'Défier un collègue',
+    textes: {
+      tournee: 'Tournée de Noël bouclée en tracteur, et personne n\'a renversé le sapin. Enfin, presque. À toi de faire mieux :',
+      traitement: 'Trois parcelles traitées en enjambeur, et tout est noté avant le café. Tu tiens le rang droit, toi ?',
+      habillage: 'Six palox de bouteilles emmenés à l\'habillage sans en casser une. Je te laisse essayer en marche arrière :',
+      portes: 'Portes ouvertes du domaine : dix clients à la caisse, la sono de la mairie, et j\'ai tenu jusqu\'au bout. À ton tour :',
+      vrac: 'Trente hectolitres de chenin livrés à la coopérative, citerne pleine, facture et DAE dans la sacoche. Tu passes le pont-bascule quand, toi ?',
+    },
+  },
+  carte: {
+    sur: n => `Mission ${n} gagnée`, compte: n => (n >= 5 ? 'Les cinq missions gagnées' : `${n} mission${s(n)} gagnée${s(n)} sur 5`),
+    quand: (j, h) => `${j}, ${h}`, pied: a => `À ton tour : ${a}`,
+  },
+  envoye: 'C\'est parti.', fichier: nom => `Image téléchargée : ${nom}`, copie: nom => `Image téléchargée (${nom}), texte copié : collez-le avec.`,
+  rate: 'L\'image n\'a pas pu être fabriquée.',
+  // les Réglages du téléphone, sur iPhone : le seul plein écran possible
+  ios: { titre: 'Plein écran sur iPhone', texte: 'Dans Safari, touchez Partager, puis « Sur l\'écran d\'accueil ». Le jeu s\'ouvre alors en plein écran, comme une appli.', fait: 'Le jeu est sur votre écran d\'accueil : il s\'ouvre en plein écran.' },
 };
 
 // « Ma partie » (partie.js ; la fenêtre : index.html, #ma-partie)

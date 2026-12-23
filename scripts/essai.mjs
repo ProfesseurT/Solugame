@@ -84,6 +84,12 @@
 //             devant une plante d'angle, ressortir ; le bâtiment d'après les photos (l'enduit crème et ses lés, la pierre,
 //             l'enseigne ; les portes aubergine, le papier peint, les sols, la baie de brassage qu'on ne traverse pas) ;
 //             captures de chaque pièce (de jour, le soir), de Romane qui fume
+//   partage   le partage et la diffusion (24/12/2026 ; src/partage.js, src/photo.js, scripts/build.mjs) : les balises de
+//             l'aperçu du lien, le manifeste, les icônes et partage.jpg ; l'appareil photo (l'appli du téléphone, la touche
+//             P : l'interface cachée puis revenue, le monde figé, tourner au doigt et au clavier, la carte postale à la
+//             bonne taille, ni noire ni unie, à pied, au volant, la nuit, dans une pièce) ; partager (la feuille de partage
+//             avec le fichier, sinon le téléchargement et le texte copié), les événements du carnet de succès ; la carte de
+//             chacune des cinq missions gagnées ; la ligne iPhone des Réglages ; à 390x844 et à 1280x800
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
 //   lissage-coeur  le cœur du monde (le domaine, le bourg, les Grands Champs, les vignes ; 09/12/2026) : le décor coupé à
 //             0,5 et 1,2 m du sol, comparé aux boîtes de collisions (aucun mur, pile, if ou grille où l'on entre, les vélos
@@ -2335,6 +2341,151 @@ if (scenario === 'contre') {
   await vue([3.5, 3.5, 5.5, 1.36, 0, 0.2]);
   await capture('neutre-dessus');
   await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
+}
+
+if (scenario === 'partage') {
+  // Le partage et la diffusion (24/12/2026) : l'aperçu du lien (balises, image), l'installation (manifeste, icônes),
+  // l'appareil photo (appli du téléphone, touche P : l'interface cachée puis revenue, le monde figé, cadrer, la carte
+  // postale à la bonne taille et pas noire, à pied, au volant, la nuit, dans une pièce), le partage (la feuille de partage
+  // avec le fichier, sinon le téléchargement et le texte copié), la carte d'une mission gagnée, la ligne iPhone des Réglages
+  const { readFileSync, writeFileSync, statSync } = await import('node:fs');
+  const html = readFileSync(process.env.HTML || join(root, 'index.html'), 'utf8'), tete = html.slice(0, html.indexOf('<style>'));
+  const meta = n => (new RegExp(`<meta (?:name|property)="${n}" content="([^"]*)"`).exec(tete) || [])[1];
+  const URL_JEU = 'https://professeurt.github.io/Solugame/';
+  ok(meta('og:title') && meta('og:description') && meta('og:url') === URL_JEU && meta('og:image') === URL_JEU + 'partage.jpg' && meta('og:image:width') === '1200' && meta('og:image:height') === '630' && meta('og:type') === 'website',
+    `Open Graph : « ${meta('og:title')} », l'image en adresse absolue (${meta('og:image')})`);
+  ok(meta('twitter:card') === 'summary_large_image' && meta('twitter:image') === URL_JEU + 'partage.jpg' && !!meta('twitter:title') && !!meta('theme-color'), 'Twitter : la grande image, le titre ; la couleur du thème');
+  const promesses = /en règle|conforme|gratuit|4,99|9,99|registre|Vitisoft|Viticode|Soluphyto|IA\b/i;
+  ok(!promesses.test([meta('og:title'), meta('og:description'), meta('twitter:description'), meta('og:image:alt')].join(' ')), 'aucune promesse produit dans les textes de l\'aperçu');
+  ok(/<link rel="manifest" href="manifest\.webmanifest">/.test(tete) && /location\.protocol!="file:"/.test(tete) && /<link rel="apple-touch-icon"[^>]* href="apple-touch-icon\.png">/.test(tete) && /<link rel="icon"[^>]* href="icone-192\.png">/.test(tete)
+    && meta('apple-mobile-web-app-capable') === 'yes' && meta('mobile-web-app-capable') === 'yes' && !!meta('apple-mobile-web-app-title'), 'le manifeste, les icônes et les balises Apple sont dans la page');
+  ok(!/serviceWorker/.test(html), 'pas de service worker');
+  // les fichiers à la racine : le manifeste, ses icônes (PNG : leur taille dans l'en-tête), l'image de partage
+  const png = f => { try { const b = readFileSync(join(root, f)); return b.toString('latin1', 1, 4) === 'PNG' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : 'pas un PNG'; } catch (_) { return 'absent'; } };
+  let man = null; try { man = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8')); } catch (_) { /* absent ou illisible */ }
+  ok(!!man && man.display === 'fullscreen' && man.start_url === './' && man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable') && man.icons.every(i => png(i.src) === i.sizes),
+    `le manifeste : plein écran, ${man ? man.icons.map(i => `${i.src} ${png(i.src)}`).join(', ') : 'illisible'}`);
+  ok(png('apple-touch-icon.png') === '180x180', `apple-touch-icon.png : ${png('apple-touch-icon.png')}`);
+  let poids = 0; try { poids = statSync(join(root, 'partage.jpg')).size; } catch (_) { /* absent */ }
+  const dimP = await ev(u => new Promise(r => { const i = new Image(); i.onload = () => r(`${i.naturalWidth}x${i.naturalHeight}`); i.onerror = () => r('illisible'); i.src = u; }), 'file://' + join(root, 'partage.jpg'));
+  ok(dimP === '1200x630' && poids > 30000 && poids < 300000, `partage.jpg : ${dimP}, ${Math.round(poids / 1024)} Ko (moins de 300)`);
+
+  // en jeu
+  const sauver = async (expr, nom) => { const u = await ev(expr); writeFileSync(join(sortie, nom + '.jpg'), Buffer.from(u.split(',')[1], 'base64')); console.log('image', join('essais', dossier, nom + '.jpg')); };
+  // une image : sa taille, sa clarté moyenne et son contraste (l'écart type), sur 4 000 points du cadre de la photo
+  const lire = (cv, x0, y0, w, h) => { const c = cv.getContext('2d'); let s = 0, s2 = 0, n = 0; for (let i = 0; i < 4000; i++) { const d = c.getImageData(x0 + Math.floor((i * 7919) % w), y0 + Math.floor((i * 104729) % h), 1, 1).data, l = 0.3 * d[0] + 0.59 * d[1] + 0.11 * d[2]; s += l; s2 += l * l; n++; } const m = s / n; return { w: cv.width, h: cv.height, m: +m.toFixed(1), e: +Math.sqrt(Math.max(0, s2 / n - m * m)).toFixed(1) }; };
+  await page.evaluateOnNewDocument(`window.__lire = ${lire.toString()}`); await ev(`window.__lire = ${lire.toString()}`);
+  const etat = () => ev(() => { const j = document.getElementById('jeu'), vis = id => getComputedStyle(document.getElementById(id)).visibility; const p = CL.jeu.joueur.pos, c = CL.camera.position;
+    return { actif: CL.appareil.actif, classe: j.classList.contains('photo'), viseur: !document.getElementById('photo').hidden, hud: vis('hud'), etq: vis('etiquettes'), tel: CL.jeu.tel.ouvert, min: CL.jeu.minutes, j: [p.x, p.z].map(v => +v.toFixed(3)), c: [c.x, c.y, c.z].map(v => +v.toFixed(2)), dlg: document.getElementById('partage').open }; });
+  const attendre = ms => new Promise(r => setTimeout(r, ms));
+  await ev(() => { window.__succes = []; addEventListener('tg-succes', e => window.__succes.push(e.detail)); CL.jouer(); CL.step(120); CL.jeu.minutes = 14 * 60; CL.teleporter(-93, -50, 2.4); CL.step(60); });
+  let e0 = await etat();
+  // l'appli du téléphone
+  await ev(() => CL.jeu.tel.ouvrir('accueil')); await capture('telephone-accueil');
+  const icone = await ev(() => { CL.jeu.tel.ouvrir('accueil'); const b = document.querySelector('#app [data-a="ouvrir:photo"]'); const n = b && b.querySelector('.nom').textContent; if (b) b.click(); return n; });
+  await attendre(400); let e = await etat();
+  ok(icone === 'Appareil photo' && e.actif && e.viseur && !e.tel, `l'appli « ${icone} » du téléphone sort l'appareil, le téléphone se range`);
+  ok(e.classe && e.hud === 'hidden' && e.etq === 'hidden' && e0.hud === 'visible', 'l\'interface du jeu disparaît (HUD, étiquettes)');
+  const cadre = await ev(() => { const r = document.getElementById('vis-cadre').getBoundingClientRect(); return [r.width, r.height, r.left, r.top].map(Math.round); });
+  ok(Math.abs(cadre[0] / cadre[1] - (W >= H ? 1520 / 1000 : 1008 / 1560)) < 0.01 && (cadre[0] >= W - 1 || cadre[1] >= H - 1), `la fenêtre de la carte : ${cadre[0]} x ${cadre[1]} px, au rapport de la photo`);
+  await capture('viseur');
+  // le monde figé, la caméra qui tourne
+  const m0 = await ev(() => { CL.jeu.joueur.vx = 0; return [CL.jeu.minutes, CL.temps ?? 0]; });
+  await ev(() => { const a = CL.appareil; a.yaw += 1.2; a.tang = 0.5; a.dist = 9; }); await attendre(900); const e1 = await etat();
+  ok(Math.hypot(e1.c[0] - e.c[0], e1.c[2] - e.c[2]) > 2 && String(e1.j) === String(e.j) && e1.min === m0[0], `on tourne autour : la caméra a bougé de ${Math.hypot(e1.c[0] - e.c[0], e1.c[2] - e.c[2]).toFixed(1)} m, le personnage et l'heure pas du tout`);
+  // au doigt ou à la souris : glisser tourne
+  const y0 = await ev(() => CL.appareil.yaw);
+  if (W < 600) { const t = page.touchscreen; await t.touchStart(W / 2, H / 2); await t.touchMove(W / 2 + 60, H / 2); await t.touchMove(W / 2 + 120, H / 2 + 10); await t.touchEnd(); }
+  else { await page.mouse.move(W / 2, H / 2); await page.mouse.down(); await page.mouse.move(W / 2 + 60, H / 2); await page.mouse.move(W / 2 + 120, H / 2 + 10); await page.mouse.up(); }
+  const y1 = await ev(() => CL.appareil.yaw), jg = await etat();
+  ok(Math.abs(y1 - y0) > 0.3 && String(jg.j) === String(e.j), `glisser sur l'écran tourne l'appareil (${(y1 - y0).toFixed(2)} rad), sans faire marcher le personnage`);
+  await ev(() => { const a = CL.appareil; a.yaw = 2.4 + Math.PI * 0.82; a.tang = 0.16; a.dist = 5.2; a.haut = 1.2; }); await attendre(700);
+  // la photo
+  const lu = () => ev(() => { const cv = CL.appareil.derniere, F = cv.width >= cv.height ? [40, 40, 1520, 1000] : [36, 36, 1008, 1560]; return { ...__lire(cv, ...F), bord: [...cv.getContext('2d').getImageData(8, 8, 1, 1).data].slice(0, 3), bande: __lire(cv, F[0], F[1] + F[3] + 10, F[2], cv.height - F[1] - F[3] - 20) }; });
+  await ev(() => CL.appareil.declencher()); let p = await lu(); e = await etat();
+  const attendu = W >= H ? [1600, 1200] : [1080, 1800];
+  ok(p.w === attendu[0] && p.h === attendu[1], `la carte postale : ${p.w} x ${p.h}`);
+  ok(p.m > 40 && p.e > 18, `la photo n'est ni noire ni unie (clarté ${p.m}, contraste ${p.e})`);
+  ok(p.bord[0] > 225 && p.bord[2] > 200 && p.bande.e > 12, `le cadre de papier (${p.bord}) et sa bande écrite (contraste ${p.bande.e})`);
+  const pg = () => ev(() => ({ h: document.getElementById('pg-h').textContent, t: document.getElementById('pg-texte').textContent, dit: document.getElementById('pg-dit').textContent, img: document.getElementById('pg-img').naturalWidth, bt: !document.getElementById('pg-partager').disabled, blob: CL.partage.cours && CL.partage.cours.blob ? CL.partage.cours.blob.size : 0, type: CL.partage.cours && CL.partage.cours.blob && CL.partage.cours.blob.type }));
+  await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 5000 }); let v = await pg();
+  ok(e.dlg && v.h === 'Carte postale' && v.bt && v.blob > 60000 && v.type === 'image/jpeg' && v.img === p.w, `la carte est montrée, son fichier prêt (${Math.round(v.blob / 1024)} Ko, JPEG)`);
+  ok(v.t.endsWith(URL_JEU) && /Clos Libre/.test(v.t) && !promesses.test(v.t), `son texte : « ${v.t} »`);
+  const dateP = await ev(() => CL.appareil.c.contexte().date);
+  ok(/^[a-zé]+ \d+ décembre, \d+ h \d\d$/.test(dateP), `la date du jeu sur la carte : « ${dateP} »`);
+  ok(String(await ev(() => window.__succes)) === 'photo', 'le carnet de succès est prévenu à la première photo');
+  await capture('carte-postale-fenetre'); await sauver(() => CL.appareil.derniere.toDataURL('image/jpeg', 0.9), 'carte-postale');
+  // partager : la feuille de partage avec le fichier, quand le navigateur sait
+  const part = await ev(async () => { let r = null; navigator.canShare = d => !!(d && d.files && d.files.length); navigator.share = async d => { r = { n: d.files.length, nom: d.files[0].name, type: d.files[0].type, taille: d.files[0].size, text: d.text }; };
+    document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); return r; });
+  v = await pg();
+  ok(!!part && part.n === 1 && part.nom === 'tournee-generale-carte-postale.jpg' && part.type === 'image/jpeg' && part.taille > 60000 && part.text.endsWith(URL_JEU) && !!v.dit, `« Partager » : la feuille de partage reçoit ${part && part.nom} et le texte avec le lien`);
+  ok(String(await ev(() => window.__succes)) === 'photo,partage', 'le carnet de succès est prévenu au premier partage');
+  // sans feuille de partage : l'image téléchargée, le texte copié
+  const tel = await ev(async () => { let nom = null, copie = null; delete navigator.share; navigator.share = undefined; navigator.canShare = undefined; const c0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { nom = this.download; };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copie = t; } } });
+    document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); const a = [nom, copie]; nom = null; document.getElementById('pg-enregistrer').click(); HTMLAnchorElement.prototype.click = c0; return [...a, nom]; });
+  ok(tel[0] === 'tournee-generale-carte-postale.jpg' && tel[1] && tel[1].endsWith(URL_JEU) && tel[2] === tel[0], 'sans feuille de partage : l\'image téléchargée et le texte copié ; « Enregistrer » télécharge');
+  // fermer : l'interface revient, le jeu reprend
+  await ev(() => { document.getElementById('pg-fermer').click(); document.getElementById('vis-fermer').click(); }); await attendre(2600); e = await etat();
+  ok(!e.actif && !e.classe && !e.viseur && e.hud === 'visible' && e.etq === 'visible' && !e.dlg, 'l\'appareil rangé : l\'interface revient');
+  ok(e.min > m0[0], `le jeu reprend (l'heure avance : ${m0[0]} puis ${e.min})`);
+  // la touche P, espace, Échap
+  await page.keyboard.press('p'); await attendre(300); const k1 = await etat();
+  await page.keyboard.down('ArrowLeft'); await attendre(500); await page.keyboard.up('ArrowLeft'); const k2 = await etat();
+  await page.keyboard.press('Space'); await page.waitForFunction(() => document.getElementById('partage').open, { timeout: 5000 }); const k3 = await etat();
+  await ev(() => document.getElementById('pg-fermer').click()); await page.keyboard.press('Escape'); await attendre(300); const k4 = await etat();
+  ok(k1.actif && k1.hud === 'hidden' && String(k2.j) === String(k1.j) && Math.hypot(k2.c[0] - k1.c[0], k2.c[2] - k1.c[2]) > 0.5 && k3.dlg && !k4.actif && k4.hud === 'visible', 'au clavier : P sort l\'appareil, la flèche tourne la caméra (pas le personnage), espace déclenche, Échap range');
+  // au volant, de jour ; puis la nuit
+  await ev(() => { const q = CL.vehicule('tracteur').p.pos; CL.teleporter(q.x + 2.6, q.z, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(30); CL.teleporter(-20, 4, Math.PI / 2); CL.step(90); });
+  const auV = await ev(() => CL.jeu.auVolant && CL.appareil.ouvrir());
+  await ev(() => { const a = CL.appareil; a.yaw = Math.PI / 2 + 2.5; a.tang = 0.2; a.dist = 9; }); await attendre(700);
+  await ev(() => CL.appareil.declencher()); const pv = await lu(); await sauver(() => CL.appareil.derniere.toDataURL('image/jpeg', 0.9), 'carte-postale-volant');
+  await ev(() => { CL.partage.fermer(); CL.appareil.fermer(); CL.jeu.minutes = 22 * 60 + 30; CL.step(120); CL.appareil.ouvrir(); const a = CL.appareil; a.yaw = Math.PI / 2 + 2.5; a.tang = 0.2; a.dist = 9; }); await attendre(700);
+  await ev(() => CL.appareil.declencher()); const pn = await lu(); await sauver(() => CL.appareil.derniere.toDataURL('image/jpeg', 0.9), 'carte-postale-nuit');
+  ok(auV && pv.m > 40 && pv.e > 18, `au volant du tracteur, de jour : clarté ${pv.m}, contraste ${pv.e}`);
+  ok(pn.m > 6 && pn.e > 5 && pn.m < pv.m * 0.7, `la nuit : plus sombre mais pas noire (clarté ${pn.m}, contraste ${pn.e})`);
+  // dans une pièce : la caméra reste où le jeu l'a posée
+  await ev(() => { CL.partage.fermer(); CL.appareil.fermer(); CL.jeu.minutes = 34 * 60; CL.step(30); if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); } CL.step(20); CL.auLit(); CL.step(40); });
+  const f0 = await etat(); const fx = await ev(() => { const o = CL.appareil.ouvrir(); CL.appareil.yaw += 2; return [o, CL.appareil.fixe, !!CL.jeu.dedans]; }); await attendre(600); const f1 = await etat();
+  ok(fx[0] && fx[1] && fx[2] && String(f1.c) === String(f0.c), 'dans la maison : l\'appareil sort, la caméra reste où elle est');
+  await ev(() => CL.appareil.declencher()); const pi = await lu();
+  ok(pi.e > 8, `la photo d'intérieur n'est pas unie (clarté ${pi.m}, contraste ${pi.e})`);
+  await ev(() => { CL.partage.fermer(); CL.appareil.fermer(); });
+
+  // la carte d'une mission gagnée : « Partager » sur la carte de fin, pour chacune des cinq
+  await ev(() => { CL.teleporter(-93, -50, 2.4); CL.step(40); CL.jeu.minutes = 24 * 60 + 15 * 60 + 20; CL.step(20); });
+  const fins = { tournee: 'finDemo', traitement: 'finMission2', habillage: 'finMission3', portes: 'finMission4', vrac: 'finMission5' }, faites = [];
+  for (const [id, f] of Object.entries(fins)) {
+    await ev(f => { CL.jeu[f](); }, f);
+    const bt = await ev(() => { const b = document.getElementById('fin-partage'); return !document.getElementById('fin').hidden && !b.hidden && b.offsetParent ? b.textContent : null; });
+    if (id === 'tournee') await capture('fin-carte');
+    const refus = await ev(() => CL.appareil.ouvrir()); // (pas d'appareil photo sur la carte de fin)
+    await ev(() => document.getElementById('fin-partage').click());
+    await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 8000 });
+    const c = await ev(() => { const cv = CL.partage.cours.image; return { ...__lire(cv, 0, 340, 1080, 260), bas: __lire(cv, 40, 800, 1000, 500), nom: CL.partage.cours.nom, t: document.getElementById('pg-texte').textContent, titre: document.getElementById('pg-h').textContent }; });
+    if (bt === 'Défier un collègue' && !refus && c.w === 1080 && c.h === 1350 && c.m > 25 && c.e > 14 && c.bas.e > 20 && c.nom === `tournee-generale-${id}.jpg` && c.t.endsWith(URL_JEU) && c.t.length > 60 && !promesses.test(c.t) && c.titre === 'Mission gagnée') faites.push(id);
+    else console.log('   ', id, JSON.stringify({ bt, refus, c }));
+    if (id === 'tournee' || id === 'vrac') { await capture('fin-' + id); await sauver(() => CL.partage.cours.image.toDataURL('image/jpeg', 0.9), 'carte-mission-' + id); }
+    await ev(() => { document.getElementById('pg-fermer').click(); });
+    const reste = await ev(() => !document.getElementById('fin').hidden); if (!reste) console.log('    la carte de fin a disparu');
+    await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; });
+  }
+  ok(faites.length === 5, `la carte d'une mission gagnée (1080 x 1350, ni noire ni unie, son texte et le lien) : ${faites.join(', ')}`);
+  // finie dans une pièce (le bureau du chai) : le domaine vu des vignes, et la caméra du jeu revient à sa place
+  await ev(() => { CL.auLit(); CL.step(40); });
+  const ca = await etat(); await ev(() => { CL.jeu.finMission3(); document.getElementById('fin-partage').click(); });
+  await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 8000 }); const cb = await etat();
+  const ci = await ev(() => __lire(CL.partage.cours.image, 0, 300, 1080, 500)); await sauver(() => CL.partage.cours.image.toDataURL('image/jpeg', 0.9), 'carte-mission-dedans');
+  ok(ci.m > 30 && ci.e > 14 && String(ca.c) === String(cb.c), `une mission finie dans une pièce : le domaine vu des Perrières (clarté ${ci.m}, contraste ${ci.e}), la caméra du jeu n'a pas bougé`);
+  await ev(() => { document.getElementById('pg-fermer').click(); document.getElementById('fin').hidden = true; CL.jeu.finVue = false; });
+  // la taille du canevas du jeu est revenue (la photo est rendue plus fin, le temps d'une image)
+  const taille = await ev(() => [CL.renderer.domElement.width, CL.renderer.domElement.height, CL.renderer.getPixelRatio(), CL.paliers.ratio]);
+  ok(Math.abs(taille[2] - taille[3]) < 1e-6 && Math.abs(taille[0] - Math.floor(W * taille[3])) <= 1, `le canevas du jeu a retrouvé sa taille (${taille[0]} x ${taille[1]}, rapport ${taille[2].toFixed(2)})`);
+  // les Réglages : la ligne de l'iPhone, là seulement
+  const reg = await ev(() => { const lit = () => { CL.jeu.tel.ouvrir('reglages'); return /Sur l'écran d'accueil/.test(document.getElementById('app').textContent); }; const a = lit(); history.replaceState(null, '', location.pathname + '?ios'); const b = lit(); CL.jeu.tel.fermer(); return [a, b]; });
+  ok(!reg[0] && reg[1], 'les Réglages du téléphone : « Sur l\'écran d\'accueil » expliqué sur iPhone (?ios), pas ailleurs');
+  await ev(() => CL.jeu.tel.ouvrir('reglages')); await capture('reglages-iphone');
 }
 
 if (scenario === 'partie') {
