@@ -28,6 +28,11 @@
 //             et repart, au tracteur une voiture garée poussée (sa boîte la suit, on la prend là) et une figée du quartier (sa
 //             jumelle), le car (on rebondit, il bouge à peine), la route du château (elle rejoint son chemin) ; le coût ;
 //             captures avant, au choc, après
+//   vitres    les vitres des voitures (23/12/2026) : les voitures figées des Varennes et de la coopérative (la plage de vitres
+//             de chacune tombe sur elle ; prise ou poussée au tracteur : aucune vitre restée à sa place, celles des voisines
+//             intactes, sa jumelle a les siennes), une voiture garée poussée ; l'éclatement (sous 6 m/s rien ; au-delà la
+//             vitre du côté du choc, des éclats, le son, rien de plus à dessiner) ; l'état qui suit la voiture (empruntée,
+//             laissée, enregistrée, remise), la voiture de la départementale qui revient entière ; captures
 //   chateau   la route du château : monter en tracteur et en van, le tour, retenu au bord, à pied sur la pente ; la glisse
 //   derive    la tenue de route : en voiture sur la départementale, au clavier, au stick et au doigt, le cap et l'angle de
 //             glisse image par image (frein à main à 8, 15, 20 m/s, l'ESP coupé ; tout droit ; frein seul ; frein dans un virage,
@@ -1400,6 +1405,287 @@ if (scenario === 'chocs') {
   const r = await ev(() => CH.log);
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
+}
+
+if (scenario === 'vitres') {
+  // Les vitres des voitures (Teddy, 23/12/2026 : « attention y'a des bug au niveaux des pare brise qui reste sur place suite
+  // à des chocs ou des passageS. ils peuvent éclater évenutellement. »). Les voitures figées dans le décor (quartier des
+  // Varennes, coopérative) ont leurs vitres dans un maillage à part, chacune sa plage de sommets : prise ou poussée, ses
+  // vitres s'effacent avec elle (plus aucune en l'air à sa place, celles des voisines intactes), sa jumelle a les siennes ;
+  // chaque sorte de voiture (garée à son maillage, poussée ; de la départementale, heurtée, empruntée ; prise, laissée) :
+  // ses vitres là où est sa caisse. L'éclatement (engins.js casserVitres, main.js eclater) : au-delà du seuil la vitre du
+  // côté du choc, pas en dessous ; rien de plus à dessiner ; l'état suit la voiture (prise, laissée, enregistrée, remise) ;
+  // une voiture de la départementale qui revient au bout de sa route est entière.
+  await ev(() => {
+    const J = CL.jeu;
+    window.VT = {
+      log: [],
+      ok(m, c) { this.log.push([m, !!c]); },
+      MATV: CL.GAREES[0].m.userData.verre.material,
+      // l'aire (m²) des vitres transparentes dessinées à moins de r de (x, z) (leur milieu), dans tout le monde ou dans le
+      // seul maillage m ; et leur milieu
+      verre(x, z, r = 2.6, m = null) {
+        const V3 = CL.camera.position.constructor, A = new V3(), B = new V3(), C = new V3();
+        let aire = 0, sx = 0, sz = 0;
+        const voir = o => {
+          if (!o.isMesh || o.material !== this.MATV) return;
+          for (let q = o; q; q = q.parent) if (!q.visible) return;
+          o.updateWorldMatrix(true, false);
+          const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count;
+          for (let t = 0; t < n; t += 3) {
+            const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, c = I ? I.getX(t + 2) : t + 2;
+            if (a === b || b === c) continue;
+            A.fromBufferAttribute(P, a).applyMatrix4(o.matrixWorld); B.fromBufferAttribute(P, b).applyMatrix4(o.matrixWorld); C.fromBufferAttribute(P, c).applyMatrix4(o.matrixWorld);
+            const cx = (A.x + B.x + C.x) / 3, cz = (A.z + B.z + C.z) / 3;
+            if (Math.hypot(cx - x, cz - z) > r) continue;
+            const s = B.sub(A).cross(C.sub(A)).length() / 2;
+            aire += s; sx += cx * s; sz += cz * s;
+          }
+        };
+        if (m) voir(m); else CL.scene.traverse(voir);
+        return { aire, x: aire ? sx / aire : 0, z: aire ? sz / aire : 0 };
+      },
+      // l'aire (m²) des vitres d'une voiture figée encore dessinées : les triangles du maillage des vitres figées dont
+      // les sommets sont dans sa plage (mo : { m, i0, n })
+      aireP(mo) {
+        const V3 = CL.camera.position.constructor, A = new V3(), B = new V3(), C = new V3(), g = mo.m.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count;
+        let aire = 0;
+        for (let t = 0; t < n; t += 3) {
+          const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, c = I ? I.getX(t + 2) : t + 2;
+          if (a < mo.i0 || a >= mo.i0 + mo.n) continue;
+          A.fromBufferAttribute(P, a); B.fromBufferAttribute(P, b); C.fromBufferAttribute(P, c);
+          aire += B.sub(A).cross(C.sub(A)).length() / 2;
+        }
+        return aire;
+      },
+      // les vitres d'une voiture à son maillage : leur aire, l'écart de leur milieu à (x, z)
+      sur(m, x, z) { const v = this.verre(x, z, 3, m.userData.verre); return { aire: v.aire, ecart: v.aire ? Math.hypot(v.x - x, v.z - z) : 99 }; },
+      // les voitures figées : la plage notée de chacune tombe-t-elle sur elle (ses sommets à moins de 2,6 m), ses vitres
+      figees() { return [['quartier', CL.monde.lieux.quartier.garees], ['coop', CL.monde.lieux.cooperative.garees]].flatMap(([nom, G]) => G.map((g, k) => {
+        const mo = g.P.vitres.morceaux[0], a = mo.m.geometry.attributes.position;
+        let dmax = 0, lus = 0;
+        for (let i = mo.i0; i < mo.i0 + mo.n && i < a.count; i++) { dmax = Math.max(dmax, Math.hypot(a.getX(i) - g.x, a.getZ(i) - g.z)); lus++; }
+        return { nom, k, g, pris: g.pris, dmax, lus, n: mo.n, aire: this.aireP(mo) };
+      })); },
+      V: () => CL.voitures(),
+      poser(v, x, sens) {
+        if (v.corps && v.corps.mode !== 'mene') CL.chocs.oublier(v.corps);
+        v.vmax0 = v.vmax0 ?? v.vmax; v.rattacher(sens, 0); v.vmax = 0.001; v.x = x; v.z = v.zVoie; v.hc = v.base;
+        v.secX = v.secZ = v.secXv = v.secZv = 0; v.mesh.rotation.set(0, v.base, 0, 'YXZ');
+      },
+      ecarter(garder) { CL.voitures().forEach((v, i) => { if (!garder.includes(v)) this.poser(v, 300 + i * 12, 1); }); },
+      lancer(x, z, h, v, max = 300) {
+        CL.teleporter(x, z, h); CL.step(1);
+        const T = CL.chocs.trace = [];
+        for (let i = 0; i < max && !T.length; i++) { const t = CL.tr; t.v = v; t.vT = 0; t.lacet = 0; CL.step(1); }
+        return T;
+      },
+      freiner() { CL.ctrl.ky = 1; for (let i = 0; i < 240 && Math.abs(CL.tr.v) > 0.2; i++) CL.step(1); CL.ctrl.ky = 0; CL.step(2); },
+      // (à pied à côté d'elle, puis prise)
+      prendre(g) { g.src = CL.sourcesGarees.find(S => S.liste().includes(g)); CL.teleporter(g.x + Math.cos(g.h) * 2.1, g.z - Math.sin(g.h) * 2.1, g.h); CL.step(2); CL.prendreVoiture(g); CL.finirGeste(2400); CL.step(3); return J.veh; },
+      // l'aire des vitres dessinées au milieu d'une place (à moins de 1,1 m : pas celles de la voiture d'à côté)
+      place(x, z) { return this.verre(x, z, 1.1).aire; },
+      descendre() { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } },
+      // (le son du verre : compté ; les éclats de vitre en vol : les particules d'eclater, main.js, 1,5 s de vie au moins,
+      // petites, qui retombent)
+      sons: 0,
+      eclats() { const P = CL.particules; let n = 0; for (let i = 0; i < P.n; i++) { const p = P.pool[i]; if (p.vie > 0 && p.v0 >= 1.5 && p.s <= 0.33 && p.g === 9) n++; } return n; },
+    };
+    CL.jouer(); CL.step(60);
+    J.minutes = 1 * 1440 + 10 * 60; CL.step(2); // (mercredi, 10 h : en plein jour)
+    const s0 = CL.son.verre; CL.son.verre = function (k) { VT.sons++; return s0.call(this, k); };
+  });
+  const pas = async (f, ...a) => { try { return await ev(f, ...a); } catch (e) { ok(false, 'étape interrompue : ' + String(e.message).split('\n').slice(0, 4).join(' | ')); return null; } };
+  const photo = async (nom, p, t) => { await ev((p, t) => { CL.photo(p[0], p[1], p[2], t[0], t[1], t[2]); CL.step(1, 1e-6); }, p, t); await capture(nom); };
+
+  // 1. les voitures figées (12 aux Varennes, 5 à la coopérative) : la plage de vitres notée de chacune tombe sur elle
+  await pas(() => {
+    const F = VT.figees(), faux = F.filter(f => f.lus !== f.n || f.dmax > 2.6 || f.aire < 1);
+    VT.ok(`les ${F.length} voitures figées (Varennes, coopérative) : la plage de vitres notée de chacune tombe sur elle (au plus loin ${Math.max(...F.map(f => f.dmax)).toFixed(1)} m de sa place, ${Math.min(...F.map(f => f.aire)).toFixed(1)} m² de vitres au moins)${faux.length ? ' ; fausses : ' + faux.map(f => `${f.nom} ${f.k} (${f.lus}/${f.n} sommets, ${f.dmax.toFixed(0)} m)`).join(', ') : ''}`, F.length >= 15 && !faux.length);
+  });
+
+  // 2. un « passage » : on prend une voiture figée des Varennes (la dernière de la liste, puis la deuxième), une de la
+  // coopérative : ses vitres effacées du décor, celles des autres intactes, sa jumelle a les siennes ; partie, plus rien
+  // à sa place
+  for (const [nom, k] of [['quartier', -1], ['quartier', 1], ['coop', -1]]) {
+    const g0 = await pas((nom, k) => {
+      const G = CL.monde.lieux[nom === 'coop' ? 'cooperative' : 'quartier'].garees, g = G[k < 0 ? G.length - 1 : k];
+      VT.descendre();
+      CL.teleporter(g.x + Math.cos(g.h) * 2.1, g.z - Math.sin(g.h) * 2.1, g.h); CL.step(3); CL.bench(2); // (à côté d'elle, une image dessinée : la coopérative ne se montre que de près)
+      window.G2 = { g, x: g.x, z: g.z, h: g.h, y: g.y, avant: VT.place(g.x, g.z) };
+      return { x: g.x, z: g.z, h: g.h, y: g.y };
+    }, nom, k);
+    if (!g0) continue;
+    const cadre = [[g0.x + Math.cos(g0.h) * 6 - Math.sin(g0.h) * 4, g0.y + 2.6, g0.z - Math.sin(g0.h) * 6 - Math.cos(g0.h) * 4], [g0.x, g0.y + 0.9, g0.z]];
+    await photo(`prise-${nom}${k}-avant`, ...cadre);
+    await pas((nom, k) => {
+      const { g, x, z } = G2, mo = g.P.vitres.morceaux[0];
+      const v = VT.prendre(g), ici = VT.aireP(mo), S = VT.sur(v.m.corps, v.p.pos.x, v.p.pos.z);
+      const F = VT.figees(), abimees = F.filter(f => !f.pris && f.aire < 1);
+      VT.ok(`${nom} ${k < 0 ? 'la dernière' : k} prise (au volant : ${CL.jeu.auVolant}) : ses vitres effacées du décor (${ici.toFixed(2)} m² restés dans sa plage du maillage des vitres figées), celles des ${F.filter(f => !f.pris).length} autres intactes${abimees.length ? ' (abîmées : ' + abimees.map(f => f.nom + ' ' + f.k).join(', ') + ')' : ''} ; sa jumelle a les siennes (${S.aire.toFixed(1)} m², à ${S.ecart.toFixed(2)} m de sa caisse)`, g.pris && CL.jeu.auVolant && ici < 0.01 && !abimees.length && S.aire > 1 && S.ecart < 1.2);
+    }, nom, k);
+    await photo(`prise-${nom}${k}-apres`, ...cadre);
+    await pas((nom, k) => {
+      // on s'en va (30 m plus loin, d'un coup) : plus aucune vitre à l'ancienne place
+      const { x, z, avant } = G2, v = CL.jeu.veh;
+      CL.photo(); CL.teleporter(nom === 'coop' ? x - 30 : x, nom === 'coop' ? z : z + 30, 0, v.p.pos.y); CL.step(3);
+      const reste = VT.place(x, z), S = VT.sur(v.m.corps, v.p.pos.x, v.p.pos.z), parti = Math.hypot(v.p.pos.x - x, v.p.pos.z - z);
+      VT.ok(`${nom} ${k < 0 ? 'la dernière' : k} partie (à ${parti.toFixed(0)} m) : plus aucune vitre à son ancienne place (${reste.toFixed(2)} m² au milieu de la place, ${avant.toFixed(2)} avant) ; les siennes la suivent (${S.aire.toFixed(1)} m², à ${S.ecart.toFixed(2)} m)`, parti > 20 && avant > 0.5 && reste < 0.01 && S.aire > 1 && S.ecart < 1.2);
+    }, nom, k);
+    await photo(`prise-${nom}${k}-partie`, ...cadre);
+    await ev(() => CL.photo());
+  }
+
+  // 3. un choc : au tracteur, doucement, une voiture figée des Varennes poussée : effacée du décor avec ses vitres, sa
+  // jumelle garée a les siennes, qui la suivent ; poussée (moins de 6 m/s), rien ne casse
+  const g3 = await pas(() => {
+    VT.descendre(); CL.remonter('tracteur');
+    const G = CL.monde.lieux.quartier.garees, libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.1); };
+    const g = G.find(q => { if (q.pris) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 11; d += 1) if (!libre(q.x - s * d, q.z - c * d)) return false; return true; });
+    if (!g) { VT.ok('une voiture figée du quartier avec de la place derrière', false); return null; }
+    window.G3 = { g, x: g.x, z: g.z, n0: CL.GAREES.length };
+    CL.teleporter(g.x - Math.sin(g.h) * 8, g.z - Math.cos(g.h) * 8, g.h); CL.step(3);
+    return { x: g.x, z: g.z, h: g.h };
+  });
+  if (g3) {
+    const cadre = [[g3.x + Math.cos(g3.h) * 8, 3.5, g3.z - Math.sin(g3.h) * 8], [g3.x, 0.8, g3.z]];
+    await photo('choc-figee-avant', ...cadre);
+    await pas(() => {
+      const { g, x, z, n0 } = G3, mo = g.P.vitres.morceaux[0];
+      CL.chocs.trace = [];
+      CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
+      const vn = CL.chocs.trace.length ? -CL.chocs.trace[0].vn : 0;
+      CL.step(15); CL.ctrl.ky = 0; VT.freiner(); CL.step(60);
+      const n = CL.GAREES.find(q => Math.hypot(q.x - x, q.z - z) < 6 && CL.GAREES.indexOf(q) >= n0);
+      if (!n) { VT.ok('une voiture figée poussée au tracteur : sa jumelle garée', false); return; }
+      for (let i = 0; i < 600 && n.corps && n.corps.mode !== 'pose'; i++) CL.step(1);
+      const ici = VT.aireP(mo), S = VT.sur(n.m, n.x, n.z), F = VT.figees(), abimees = F.filter(f => !f.pris && f.aire < 1);
+      VT.ok(`une voiture figée des Varennes poussée au tracteur (${vn.toFixed(1)} m/s, de ${Math.hypot(n.x - x, n.z - z).toFixed(2)} m) : ses vitres effacées du décor (${ici.toFixed(2)} m² restés), celles des autres intactes, les siennes sur sa caisse (${S.aire.toFixed(1)} m², à ${S.ecart.toFixed(2)} m)`, g.pris && Math.hypot(n.x - x, n.z - z) > 0.2 && ici < 0.01 && !abimees.length && S.aire > 1 && S.ecart < 1.2);
+      VT.ok(`poussée à ${vn.toFixed(1)} m/s (sous le seuil, ${(CL.mondeBouge.SEUIL_VITRE * 12).toFixed(0)} m/s) : aucune vitre cassée`, vn < CL.mondeBouge.SEUIL_VITRE * 12 && n.m.userData.casse === 0 && !n.m.userData.verre.geometry.userData.aSoi);
+    });
+    await photo('choc-figee-apres', ...cadre);
+    await ev(() => CL.photo());
+  }
+  // 3 bis. une voiture garée à son maillage (le parking du domaine), poussée au tracteur : ses vitres la suivent
+  await pas(() => {
+    const libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.0); };
+    const g = CL.GAREES.find(q => { if (q.m.position.y > 5 || !q.id) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 12; d += 1) { if (!libre(q.x - s * d, q.z - c * d)) return false; } for (let d = 3.5; d < 7; d += 1) if (!libre(q.x + s * d, q.z + c * d)) return false; return true; });
+    if (!g) { VT.ok('une voiture garée avec de la place devant et derrière', false); return; }
+    const x = g.x, z = g.z;
+    CL.teleporter(g.x - Math.sin(g.h) * 8.5, g.z - Math.cos(g.h) * 8.5, g.h); CL.step(3);
+    CL.chocs.trace = [];
+    CL.ctrl.ky = -1; for (let i = 0; i < 240 && !CL.chocs.trace.length; i++) CL.step(1);
+    CL.step(20); CL.ctrl.ky = 0; VT.freiner(); CL.step(60);
+    for (let i = 0; i < 600 && g.corps.mode !== 'pose'; i++) CL.step(1);
+    const S = VT.sur(g.m, g.x, g.z);
+    VT.ok(`une voiture garée à son maillage poussée au tracteur de ${Math.hypot(g.x - x, g.z - z).toFixed(2)} m : ses vitres sur sa caisse (${S.aire.toFixed(1)} m², à ${S.ecart.toFixed(2)} m)`, Math.hypot(g.x - x, g.z - z) > 0.3 && S.aire > 1 && S.ecart < 1.2);
+  });
+
+  // 4. l'éclatement. En voiture (prise au parking du domaine), dans une voiture de la départementale arrêtée : par
+  // l'arrière à 4 m/s (sous le seuil : rien), puis à 10 m/s (sa lunette et notre pare-brise éclatent : des éclats, le son,
+  // rien de plus à dessiner) ; de côté à 8 m/s (sa vitre de ce côté)
+  await pas(() => {
+    VT.descendre();
+    const g = CL.GAREES.find(q => q.id && !q.orig && q.m.position.y < 5);
+    VT.prendre(g);
+    VT.ok('au volant d\'une voiture prise', CL.jeu.auVolant && CL.jeu.veh.genre === 'voiture' && !!CL.jeu.veh.m.corps.userData.verre);
+    const v = VT.V()[0]; VT.ecarter([v]); VT.poser(v, 0, 1); CL.teleporter(-14, 11.7, Math.PI / 2); CL.step(2);
+  });
+  await pas(() => {
+    const v = VT.V()[0], moi = CL.jeu.veh.m.corps, T = VT.lancer(-14, 11.7, Math.PI / 2, 4), r = T[0];
+    CL.step(30); VT.freiner();
+    VT.ok(`par l'arrière à 4 m/s (approche ${r ? (-r.vn).toFixed(1) : '?'} m/s, sous le seuil) : aucune vitre cassée, ni son, ni copie de géométrie`, r && v.mesh.userData.casse === 0 && moi.userData.casse === 0 && VT.sons === 0 && !v.mesh.userData.verre.geometry.userData.aSoi);
+    VT.poser(v, 0, 1); CL.teleporter(-14, 11.7, Math.PI / 2); CL.step(2);
+    window.V4 = { a0: VT.sur(v.mesh, v.x, v.z).aire, m0: VT.sur(moi, CL.tr.pos.x, CL.tr.pos.z).aire, enfants: v.mesh.children.length };
+  });
+  await photo('eclat-avant', [-6, 3.2, 5], [-2, 0.9, 11.7]);
+  await pas(() => {
+    const v = VT.V()[0], moi = CL.jeu.veh.m.corps, n0 = VT.eclats();
+    const T = VT.lancer(-14, 11.7, Math.PI / 2, 10), r = T[0], np = VT.eclats() - n0;
+    const a1 = VT.sur(v.mesh, v.x, v.z), m1 = VT.sur(moi, CL.tr.pos.x, CL.tr.pos.z);
+    VT.ok(`par l'arrière à 10 m/s (approche ${r ? (-r.vn).toFixed(1) : '?'} m/s) : sa lunette éclate (masque ${v.mesh.userData.casse}, vitres ${V4.a0.toFixed(2)} -> ${a1.aire.toFixed(2)} m²), notre pare-brise aussi (masque ${moi.userData.casse}, ${V4.m0.toFixed(2)} -> ${m1.aire.toFixed(2)} m²)`, r && v.mesh.userData.casse === 2 && moi.userData.casse === 1 && a1.aire < V4.a0 - 0.2 && a1.aire > 0.5 && m1.aire < V4.m0 - 0.3 && m1.aire > 0.5);
+    VT.ok(`des éclats de verre (${np} en vol, ${n0} avant), le son du verre brisé (${VT.sons} fois), rien de plus à dessiner (${v.mesh.children.length} maillages sous la voiture, ${V4.enfants} avant ; sa géométrie de vitres à elle seule)`, np === 36 && n0 === 0 && VT.sons === 2 && v.mesh.children.length === V4.enfants && v.mesh.userData.verre.geometry.userData.aSoi && v.mesh.userData.verre.geometry !== v.mesh.userData.vitres);
+  });
+  await capture('eclat-choc');
+  await pas(() => { CL.step(40); });
+  await capture('eclat-apres');
+  await pas(() => {
+    // un deuxième choc au même endroit : rien de neuf à casser (ni éclats de vitre, ni son)
+    const v = VT.V()[0], s0 = VT.sons;
+    VT.freiner(); CL.step(60);
+    const x = v.x; CL.chocs.oublier(v.corps); VT.poser(v, x, 1); CL.step(2);
+    const T = VT.lancer(x - 14, 11.7, Math.PI / 2, 10);
+    CL.step(30); VT.freiner();
+    VT.ok(`un deuxième choc par l'arrière à 10 m/s : rien de neuf à casser (masques ${v.mesh.userData.casse} et ${CL.jeu.veh.m.corps.userData.casse}, pas de son de plus)`, T.length && v.mesh.userData.casse === 2 && CL.jeu.veh.m.corps.userData.casse === 1 && VT.sons === s0);
+  });
+  await photo('eclat-lunette', [8, 2.4, 16], [0, 1, 11.7]);
+  await ev(() => CL.photo());
+  await pas(() => {
+    // de côté à 8 m/s, en plein milieu d'une autre voiture (file d'en face, cap vers -x : son côté droit est au nord, d'où l'on vient... on arrive du sud)
+    const v = VT.V()[1]; VT.ecarter([v]); VT.poser(v, -40, -1); CL.step(2);
+    const a0 = VT.sur(v.mesh, v.x, v.z).aire, T = VT.lancer(-40, 22, Math.PI, 8), r = T[0];
+    CL.step(30);
+    const c = v.mesh.userData.casse, a1 = VT.sur(v.mesh, v.x, v.z);
+    VT.ok(`de côté à 8 m/s (approche ${r ? (-r.vn).toFixed(1) : '?'} m/s) : sa vitre de ce côté éclate, elle seule (masque ${c} : 4 gauche, 8 droite ; vitres ${a0.toFixed(2)} -> ${a1.aire.toFixed(2)} m², à ${a1.ecart.toFixed(2)} m de sa caisse)`, r && (c === 4 || c === 8) && a1.aire < a0 - 0.15 && a1.aire > 0.5);
+    VT.freiner();
+  });
+  await photo('eclat-cote', [-46, 2.6, 14], [-40, 1, 9]);
+  await ev(() => CL.photo());
+
+  // 6. une voiture de la départementale qui revient au bout de sa route : entière (ses vitres de modèle, partagées)
+  await pas(() => {
+    const v = VT.V().find(q => q.mesh.userData.casse & 12); // (celle qu'on a prise de côté)
+    if (!v) { VT.ok('une voiture de la départementale à la vitre cassée', false); return; }
+    v.revenir(); CL.step(2);
+    const S = VT.sur(v.mesh, v.x, v.z);
+    VT.ok(`une voiture de la départementale revenue au bout de sa route : entière (masque ${v.mesh.userData.casse}, ${S.aire.toFixed(2)} m² de vitres, la géométrie du modèle)`, v.mesh.userData.casse === 0 && v.mesh.userData.verre.geometry === v.mesh.userData.vitres && S.aire > 1.5);
+  });
+  // 5. l'état suit la voiture : la voiture de la départementale à la lunette cassée, empruntée (sa jumelle : lunette
+  // cassée) ; notre voiture au pare-brise cassé, enregistrée (pr), laissée (garée : pare-brise cassé), enregistrée (ga),
+  // remise (reprendreMonde : cassées de même) ; reprise (sa jumelle)
+  await pas(() => {
+    const J = CL.jeu, v = VT.V()[0], anc = J.veh;
+    VT.descendre();
+    // (la voiture de la départementale, arrêtée : on se plante à sa portière et on l'emprunte)
+    const M0 = CL.mondeBouge.instantane(), e = M0 && M0.pr.find(q => q[0] === 'voiture' && Math.hypot(q[1] - anc.p.pos.x, q[2] - anc.p.pos.z) < 0.5);
+    VT.ok(`notre voiture au pare-brise cassé, enregistrée (pr : ${e ? JSON.stringify(e) : 'absente'})`, e && e[10] === 1);
+    CL.teleporter(v.x + Math.cos(v.hc) * 2.3, v.z - Math.sin(v.hc) * 2.3, v.hc); CL.step(3);
+    CL.prendreVoiture(v); CL.finirGeste(2400); CL.step(5);
+    const m = J.veh.m.corps, S = VT.sur(m, J.veh.p.pos.x, J.veh.p.pos.z);
+    VT.ok(`la voiture de la départementale à la lunette cassée, empruntée : sa jumelle a la lunette cassée (au volant : ${J.auVolant && J.veh !== anc} ; masque ${m ? m.userData.casse : '?'}, ${S.aire.toFixed(2)} m² de vitres, à ${S.ecart.toFixed(2)} m)`, J.auVolant && J.veh !== anc && m && m.userData.casse === 2 && S.aire > 0.5 && S.ecart < 1.2);
+    // l'ancienne, laissée : menée dans un pré (hors des routes), puis on s'en va loin
+    VT.descendre(); CL.remonter(); // (au volant de l'empruntée)
+    anc.p.placer(-140, 60, 0); CL.step(2);
+    CL.teleporter(150, 11.7, Math.PI / 2); CL.step(3);
+    const n0 = CL.GAREES.length;
+    for (let i = 0; i < 6 && CL.jeu.vehicules.includes(anc); i++) { CL.laisserVoitures(1); CL.step(2); }
+    const g = CL.GAREES.find(q => CL.GAREES.indexOf(q) >= n0 && Math.hypot(q.x + 140, q.z - 60) < 3);
+    const Sg = g ? VT.sur(g.m, g.x, g.z) : { aire: 0, ecart: 99 };
+    VT.ok(`notre ancienne voiture laissée loin, redevenue garée : son pare-brise toujours cassé (masque ${g ? g.m.userData.casse : '?'}, ${Sg.aire.toFixed(2)} m², à ${Sg.ecart.toFixed(2)} m)`, g && !CL.jeu.vehicules.includes(anc) && g.m.userData.casse === 1 && Sg.aire > 0.5 && Sg.ecart < 1.2);
+    const M = CL.mondeBouge.instantane(), eg = M && g && M.ga.find(q => Math.hypot(q[0] - g.x, q[1] - g.z) < 0.1), ep = M && M.pr.find(q => q[0] === 'voiture' && q[10] === 2);
+    VT.ok(`enregistrées : la garée (ga : ${eg ? JSON.stringify(eg) : 'absente'}), l'empruntée (pr : ${ep ? JSON.stringify(ep) : 'absente'})`, eg && eg[7] === 1 && !!ep);
+    // remises (« Continuer » : reprendreMonde) : ailleurs, pour les compter à part
+    if (eg && ep) {
+      const n1 = CL.GAREES.length, nv = CL.jeu.vehicules.length;
+      CL.mondeBouge.reprendre({ ga: [[-150, 70, 0, eg[3], eg[4], 0, 0, eg[7]]], pr: [['voiture', -150, 80, 0, ep[4], ep[5], 0, 0, 0, 0, ep[10]]] });
+      CL.step(2);
+      const g2 = CL.GAREES[n1], v2 = CL.jeu.vehicules[nv];
+      VT.ok(`remises (« Continuer ») : la garée au pare-brise cassé (masque ${g2 ? g2.m.userData.casse : '?'}), la prise à la lunette cassée (masque ${v2 && v2.m.corps ? v2.m.corps.userData.casse : '?'}) ; une entrée d'avant, sans ce champ : entière`, g2 && g2.m.userData.casse === 1 && v2 && v2.m.corps.userData.casse === 2 && VT.sur(g2.m, -150, 70).aire > 0.5);
+    }
+    // la garée reprise : sa jumelle a le pare-brise cassé
+    if (g) {
+      VT.descendre();
+      const v3 = VT.prendre(g);
+      VT.ok(`la garée au pare-brise cassé, reprise : sa jumelle aussi (masque ${v3.m.corps.userData.casse})`, v3.m.corps.userData.casse === 1);
+    }
+  });
+  // 7. partout dans le monde, chaque vitre de voiture figée encore là est sur sa voiture, et aucune erreur
+  await pas(() => {
+    const F = VT.figees(), faux = F.filter(f => !f.pris && (f.aire < 1 || f.dmax > 2.6)), fant = F.filter(f => f.pris && f.aire > 0.01);
+    VT.ok(`à la fin : les ${F.filter(f => !f.pris).length} voitures figées restantes ont leurs vitres, les ${F.filter(f => f.pris).length} parties n'en ont laissé aucune`, !faux.length && !fant.length);
+  });
+  const r = await ev(() => VT.log);
+  for (const [m, c] of r || []) ok(c, m);
 }
 
 if (scenario === 'chateau') {

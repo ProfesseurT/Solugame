@@ -71,3 +71,5 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 (18/12/2026) `maisons-eglise` : la rue du Chevet (monde.js `rueChevet`) : six maisons différentes et fermées, la caméra dehors ; boîte aux lettres et poubelle de chaque maison sur l'accotement, rang 3 ; poteaux, travée, branchements ; registre (empreinte des 200 premiers) et herbes (tirage du monde) comme avant le lot ; rien sur la rue ni la départementale ; 220 trajets de même longueur qu'avec le réseau d'avant ; murs à pied ; le van y monte, renverse une poubelle, la sauvegarde la garde ; captures. `boites` (tracteur, équipe) et `cuma` (registre) prennent leurs objets hors du rang 3.
 
 (18/12/2026) `scintillement` : deux faces confondues, aux points fixes (le détail en tête du scénario).
+
+(23/12/2026) `vitres` : détail en tête du scénario.
