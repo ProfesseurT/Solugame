@@ -15597,7 +15597,7 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(q.url.split('?')[0] === '/' ? html : ''); });
   await new Promise(f => srv.listen(0, '127.0.0.1', f));
   const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-  let muet = false; const vus = [];
+  let muet = false, metier = 'Vigneron, vigneronne'; const vus = [];
   await page.setRequestInterception(true);
   page.on('request', r => {
     if (!r.url().startsWith('https://tally.so/')) { r.continue(); return; }
@@ -15608,7 +15608,7 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
       ${muet ? '' : "dire('Tally.FormLoaded');"}
       addEventListener('message', e => { if (e.data === 'envoyer') dire('Tally.FormSubmitted', { fields: [
         { title: 'Prénom', type: 'INPUT_TEXT', answer: { value: 'Camille' } }, { title: 'Nom', type: 'INPUT_TEXT', answer: { value: 'Essai' } },
-        { title: 'Adresse email', type: 'INPUT_EMAIL', answer: { value: 'camille@example.com' } }, { title: 'Vous êtes', type: 'MULTIPLE_CHOICE', answer: { value: ['Vigneronne'] } }] }); });
+        { title: 'Adresse email', type: 'INPUT_EMAIL', answer: { value: 'camille@example.com' } }, { title: 'Votre métier', type: 'DROPDOWN', answer: { value: ['${metier}'] } }] }); });
     </script>` });
   });
   const aller = async q => { await page.goto(URL0 + q, { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 }); };
@@ -15639,8 +15639,8 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   await envoyer(); e = await etat();
   ok(e.titre.includes('Camille') && !e.cadre && e.jeu === 'accueil', `envoyé : « ${e.titre} », le formulaire s'en va`);
   await capture('inscription-bienvenue');
-  await clic('#ins-suite'); await ev(() => CL.step(5)); e = await etat();
-  ok(!e.ins && e.jeu === 'jeu' && e.heros === 'vigneronne', `la partie part, le personnage suit (${e.heros})`);
+  await clic('.perso[data-h="vigneronne"]'); await clic('#ins-suite'); await ev(() => CL.step(5)); e = await etat();
+  ok(!e.ins && e.jeu === 'jeu' && e.heros === 'vigneronne', `la partie part ; le métier « ${metier} » ne change pas le personnage choisi dans le jeu (${e.heros})`);
 
   // les questions : après chaque mission, une seule fois ; la carte de fin attend dessous
   for (const [fin, id] of [['finDemo', 'tournee'], ['finMission2', 'traitement'], ['finMission3', 'habillage'], ['finMission4', 'portes'], ['finMission5', 'vrac']]) {
@@ -15658,6 +15658,11 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   if (scenario === 'inscription-sans') {
   await aller('?inscription'); await clic('#jouer'); await charge(); await clic('#ins-tard'); e = await etat();
   ok(!e.ins && e.jeu === 'jeu', '« Jouer sans m\'inscrire » : la partie part');
+  // un métier sans domaine : inscrit, mais pas de question entre les missions
+  await ev(() => sessionStorage.clear()); metier = 'Rien à voir avec le vin';
+  await aller('?inscription'); await clic('#jouer'); await charge(); await envoyer(); await clic('#ins-suite'); await ev(() => CL.step(5));
+  const nq = vus.length; await ev(() => CL.jeu.finMission2()); await clic('#continuer'); e = await etat();
+  ok(e.jeu === 'jeu' && !e.ins && !e.fin && vus.length === nq, `« ${metier} » : pas de question sur le registre après la mission 2`);
   await ev(() => sessionStorage.clear()); muet = true;
   await aller('?inscription'); await clic('#jouer'); await page.waitForFunction(() => !document.querySelector('#ins-suite').hidden, { timeout: 20000 }); e = await etat();
   ok(e.titre.includes('ne répond pas') && !e.cadre, 'Tally muet : on le dit au bout de 12 s');

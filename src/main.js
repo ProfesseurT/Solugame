@@ -3085,8 +3085,7 @@ function pretAJouer0() {
   if (demandee) { const m = demandee; demandee = null; demarrerPartie(m); }
 }
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
-function lancer(m) { // (le personnage choisi à l'inscription d'abord) 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
-  if (inscription.profil) { jeu.changerHeros(inscription.profil + (choixHeros.endsWith('2') ? '2' : '')); inscription.profil = null; }
+function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();

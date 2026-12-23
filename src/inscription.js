@@ -1,6 +1,6 @@
 // L'inscription au démarrage et la question entre deux missions (Teddy, 23/12/2026 : « un menu d'inscription avec Tally, ultra
 // simple »). Deux formulaires Tally, affichés dans une carte du jeu (index.html : #inscription) :
-// - avant la première partie : prénom, nom, email, vigneron ou vigneronne ; on peut jouer sans s'inscrire (redemandé à la
+// - avant la première partie : prénom, nom, email, métier (le personnage se choisit dans le jeu) ; on peut jouer sans s'inscrire (redemandé à la
 //   prochaine visite) ;
 // - quand on ferme la carte de fin d'une mission : une question sur ses outils, une seule fois par mission, qu'on peut passer.
 // Tally prévient la page par des messages (Tally.FormLoaded, Tally.FormSubmitted). Rien de Tally n'est chargé avant que le
@@ -25,14 +25,17 @@ const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(D)); } cat
 let tard = false; // (passée pour cette visite)
 try { tard = !!sessionStorage.getItem(TARD); } catch (_) { /* interdit */ }
 
+// Les questions entre deux missions parlent du domaine (registre, étiquettes, DRM) : pas à ceux dont le métier, choisi dans la
+// liste du formulaire, n'en a pas (métier inconnu, sans inscription : on demande, c'est passable)
+const SANS_DOMAINE = /^(œnologue|caviste|fournisseur|formation|rien à voir)/i;
+
 // la réponse à un champ de Tally, en texte (une valeur, ou une liste)
 const texte = f => [].concat(f?.answer?.value ?? '').map(String).join(' ').trim();
 
 export const inscription = {
   ouverte: false,
-  profil: null, // 'vigneron' ou 'vigneronne', d'après le formulaire (main.js : le personnage)
   aDemander() { return actif && !this.ouverte && !tard && (force || !D.inscrit); },
-  questionPour(mission) { return actif && !this.ouverte && !!T.questions[mission] && !D.questions[mission]; },
+  questionPour(mission) { return actif && !SANS_DOMAINE.test(D.metier || '') && !this.ouverte && !!T.questions[mission] && !D.questions[mission]; },
 
   // l'inscription ; fin() est toujours appelé par un geste du joueur (le son et le plein écran en ont besoin)
   demander(fin) {
@@ -41,8 +44,7 @@ export const inscription = {
       passer,
       recu: champs => {
         const de = t => texte(champs.find(f => f.type === t)), prenom = texte(champs.find(f => /^pr.nom$/i.test(f.title)));
-        D.inscrit = true; D.prenom = prenom.slice(0, 40); D.email = de('INPUT_EMAIL'); garder();
-        this.profil = /vigneronne/i.test(de('MULTIPLE_CHOICE')) ? 'vigneronne' : /vigneron/i.test(de('MULTIPLE_CHOICE')) ? 'vigneron' : null;
+        D.inscrit = true; D.prenom = prenom.slice(0, 40); D.email = de('INPUT_EMAIL'); D.metier = texte(champs.find(f => /m.tier/i.test(f.title))).slice(0, 80); garder();
         this.message(T.debut.merci(D.prenom), T.debut.suite, T.debut.bouton, () => { tard = true; fin(); });
       },
     });

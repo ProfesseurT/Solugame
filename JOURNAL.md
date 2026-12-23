@@ -1598,3 +1598,10 @@ Demande de Teddy : « tu vas supprimer les sintillement que je vois des fois dan
 - Une fenêtre « Ma partie », à l'accueil et dans les Réglages du téléphone. L'export est un fichier texte, ou le même texte à coller ; l'import accepte les deux et se confirme ; recommencer se confirme aussi.
 - Choix : l'export ne contient ni le prénom ni l'email ; recommencer garde les réglages et l'inscription.
 - Banc `partie`, prouvé avec deux défauts remis. Pas essayé : la feuille de partage sur un vrai téléphone.
+
+## 23/12/2026 · L'inscription : le métier, pas le genre
+
+**Demande de Teddy** : « c'est pour savoir s'ils sont du metier ou pas, tu peux mettre plusieurs autres metiers du milieu viti vini spi ou justement pas du tout ? mais pas le genre. on choisi dans le jeu ».
+
+- Le formulaire (toujours en brouillon) demande « Votre métier » : dix métiers de la filière, ou « Rien à voir avec le vin ». Le personnage ne dépend plus de l'inscription.
+- Choix : ceux dont le métier n'a pas de domaine (œnologue, caviste, fournisseur, formation, hors du vin) n'ont pas les questions entre les missions.
