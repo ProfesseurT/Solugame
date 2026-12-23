@@ -32,7 +32,7 @@ import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, MA
 import { Atelier, bloc, barre, figer, pneuAgricole, voiture, roues, eclairage, fixe } from './engins.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { chariot, asseoir } from './remorque.js';
-import { COOP, ROUTE_C, VIGNES_C, NORD, GRILLE_N, JC, ROUTE, DEMI, dalle, sol, terrain, procheRoute, reserve } from './relief.js';
+import { COOP, ROUTE_C, VIGNES_C, NORD, GRILLE_N, JC, ROUTE, DEMI, dalle, sol, terrain, procheRoute, reserve, COTEAU, aHameau } from './relief.js';
 import { hache, hasard, borne, angle, versAngle, ouvertLe } from './outils.js';
 import { perso } from './perso.js';
 import { Pieton } from './pieton.js';
@@ -325,6 +325,7 @@ export function construireCooperative(K) {
     for (let i = i0 + 30; i < iFin - 20; i += 23) {
       const s = R.z[i] > -262 ? -1 : 1, [x, z] = aDroite(i, s * 10.5);
       if (VIGNES_C.some(([a, c, d, e]) => x > a - 4 && x < d + 4 && z > c - 4 && z < e + 4) || remblai(i, s)) continue;
+      if (x > COTEAU.x0 - 2 && x < COTEAU.x1 + 2 && s < 0) { rr(); rr(); continue; } // (le hameau du coteau, hameaux.js : pas d'arbre du talus dans ses cours ; tiré quand même, la suite du tirage ne bouge pas)
       arbres.push([x, z, ['chene', 'erable', 'charme', 'chene'][Math.floor(rr() * 4)], 8 + rr() * 4]);
     }
     // à l'embranchement, sur la route du château : le panneau de direction, dans les deux sens (sur son bas-côté est)
@@ -1403,7 +1404,7 @@ function terrainNord(scene, ORDRE) {
       const V = VIGNES_C.find(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
       let ty = T.herbe;
       if (V) { c.copy(terre); ty = T.terre; } // (l'enherbement un rang sur deux : des rubans, construireCooperative)
-      else if (reserve(x, z, 8)) c.copy(herbe);
+      else if (reserve(x, z, 8) || aHameau(x, z, 8)) c.copy(herbe); // (aHameau : le hameau du coteau, hameaux.js)
       else { c.copy(champs[Math.floor(hache(Math.floor(x / 55) + 7, Math.floor(z / 48) - 3) * champs.length)]); ty = T.champ; }
       for (let q = k0; q < k; q++) { cols[q * 3] = c.r; cols[q * 3 + 1] = c.g; cols[q * 3 + 2] = c.b; types[q] = ty; }
     }

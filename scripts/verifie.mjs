@@ -95,6 +95,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'scintille', '1280x800', 'scintille'], { AA: '0' }).then(r => ({ ...r, nom: 'les scintillements (l\'ombre en roulant, les matières fondues au loin)' })),
   lancer(['scripts/essai.mjs', 'chariots', '390x844', 'chariots']).then(r => ({ ...r, nom: 'les chariots du Grand Panier (poussés à pied et à la poignée, heurtés, rangés, l\'employé, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'cooperative', '390x844', 'cooperative']).then(r => ({ ...r, nom: 'la cave coopérative et sa CUMA (la route, le terrain, la vie, la nuit, le coût vu du bourg)' })),
+  lancer(['scripts/essai.mjs', 'hameaux', '1280x720', 'hameaux']).then(r => ({ ...r, nom: 'les hameaux du nord (les Caves-Blanches au pied du coteau, le Clos des Varennes : maisons posées au sol, registre, chaussées, réseau, murets enjambés, mobilier renversé et remis, voitures, nuit)' })),
   // (12/12/2026 : le chat du domaine, le dérapage à vélo)
   lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la touche E : dans les bras et caressé, le toit du hangar, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
   lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
