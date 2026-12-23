@@ -1,7 +1,7 @@
 // Le portable du bureau du chai : le bureau d'un ordinateur (fond d'écran, icônes, barre des tâches à l'heure du jeu).
 // Quatre icônes (et Brevo, une fois la campagne de la mission 4 créée) : Vitisoft, le logiciel installé (une icône sur le
 // bureau, pas un onglet : Teddy, 24/11/2026), et, dans le
-// navigateur, Le bureau, l'extension web de Vitisoft (les appels partent du téléphone), Viticode et le Registre phyto
+// navigateur, Le bureau, l'extension web de Vitisoft (les appels partent du téléphone), Viticode et Soluphyto
 // (Teddy, 28/11/2026 : « accessibles et utilisables depuis l'ordinateur aussi, dans toutes les missions ») : les mêmes
 // écrans que sur le téléphone, le même compte (telephone.js : vuePortable), chaque fenêtre là où on l'a laissée (ecrans).
 // Assis, l'icône de l'appli que la mission attend est mise en évidence (main.js : jeu.appliPC). L'interface de Vitisoft suit les captures du site (textes.js, VITISOFT) : barre noire, menu à
@@ -42,7 +42,7 @@ const cle = c => c.hors ? c.numero : c.id;
 
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
-const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Registre phyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
+const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
 const ICONES = { vitisoft: '<svg viewBox="0 0 24 24"><path d="M8.6 5.6a7.6 7.6 0 1 0 6.8 0" fill="none" stroke="#fff" stroke-width="3.4"/></svg>', bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
@@ -183,7 +183,7 @@ export class PC {
     if (app === 'gamma' && (!this.ouvertes.includes(app) || this.conseil === app)) this.gammaMontrer();
     if (!this.ouvertes.includes(app)) this.ouvertes.push(app);
     this.fenetre = app; if (this.conseil === app) this.conseil = null;
-    // (le Registre phyto ouvert ici : la notification du téléphone est vue)
+    // (Soluphyto ouvert ici : la notification du téléphone est vue)
     const tel = this.jeu.tel; if (tel.notif === app && app !== 'bureau') tel.notifier(null);
   }
   // un message de l'ordinateur, quelques secondes (un refus, un envoi fait)
@@ -330,7 +330,7 @@ export class PC {
     if (H && H.actif && H.bulletin && !H.envoye) return note('Dans Viticode', [['Créer la fiche du Clos 2025', H.publiee], ['La tester', H.testee], ['Télécharger le QR code', H.telecharge], ['L\'envoyer à l\'imprimerie', H.envoye]]);
     // (avant de partir à l'imprimerie : le DAE des palox, étape par étape)
     if (H && H.daeAFaire) { const N = HX.dae.penseBete, B = H.brouillonDae, e = B ? B.etape : 0; return note(N.titre, [[N.destinataire, e > 1], [N.mention, e > 2], [N.articles, H.daeAller]]); }
-    if (R && R.actif && R.parcelles.some(p => p.traitee && !p.notee)) return note('Registre phyto', R.jour.map(p => ['Noter ' + p.nom, p.notee]));
+    if (R && R.actif && R.parcelles.some(p => p.traitee && !p.notee)) return note('Soluphyto', R.jour.map(p => ['Noter ' + p.nom, p.notee]));
     const r = m.retardataire.statut, livrees = m.clients.filter(c => ['livree', 'facturee', 'transmise'].includes(c.statut));
     const t = [];
     if (r === 'depose' || r === 'saisi') t.push([V.tacheReglement, r === 'saisi']);
@@ -538,7 +538,7 @@ export class PC {
     const v = f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : 'clients';
     return this.vue === v || (v === 'clients' && this.vue === 'courrier') ? null : v;
   }
-  // la consigne du jeu en haut de Vitisoft (comme le Registre phyto : c'est le jeu qui parle, pas l'appli)
+  // la consigne du jeu en haut de Vitisoft (comme Soluphyto : c'est le jeu qui parle, pas l'appli)
   consigneVs() {
     const h = this.consigneHabill(); if (h) return h; // (mission 3 : l'intervention d'habillage)
     if (this.jeu.vrac && this.jeu.vrac.actif) return this.vracConsigne(); // (la mission 5 ; finie : rien des portes ouvertes)

@@ -9,9 +9,9 @@
 //    deux voisins, les feuilles prennent un voile bleuté. Une fois engagé dans un rang, il fait toute la parcelle tout
 //    seul, passage après passage, demi-tours compris : on ne gère que l'avance (main.js) ; la scène va trois fois plus
 //    vite.
-// 3. Dans le Registre phyto (téléphone), on note chaque parcelle dès qu'elle est traitée, avant la suivante (une saisie
+// 3. Dans Soluphyto (téléphone), on note chaque parcelle dès qu'elle est traitée, avant la suivante (une saisie
 //    par parcelle ; Teddy, 26/11/2026) : la parcelle, les produits et leurs doses, le stade (repris du dernier
-//    traitement), la cible. L'enjambeur s'arrête au bout de la parcelle, le téléphone vibre (Registre phyto), on dit quelle
+//    traitement), la cible. L'enjambeur s'arrête au bout de la parcelle, le téléphone vibre (Soluphyto), on dit quelle
 //    appli ouvrir, et l'appli guide chaque écran (consignes, ce qu'il faut toucher) ; la suivante n'est pas traitée tant
 //    que celle-ci n'est pas notée. En bas des Grands Champs, pas de réseau : noté, envoyé tout seul quand ça capte.
 // Pour finir toujours : l'objectif est recalculé à chaque image d'après l'état ; l'appli refuse une saisie qui ne
@@ -94,7 +94,7 @@ export class Traitement {
     this.j.hud.banniere(...TX.bannieres.titre(this.date), 4.5);
   }
   aller(e) { this.etape = e; this.t = 0; this.itin = null; }
-  // la date du jour (« mercredi 9 décembre ») ; courte, sans l'année, pour le Registre phyto (« 9 décembre »)
+  // la date du jour (« mercredi 9 décembre ») ; courte, sans l'année, pour Soluphyto (« 9 décembre »)
   get date() { return dateJeu(jourDe(this.j.minutes)); }
   get dateCourte() { return dateJeu(jourDe(this.j.minutes), 'courte'); }
   // La sauvegarde (sauvegarde.js, main.js) : où en est la journée (message lu, bouillie prête, chaque parcelle et ses
@@ -299,7 +299,7 @@ export class Traitement {
   traiter(dt) {
     const j = this.j, hud = j.hud;
     for (const p of this.jour) if (!p.traitee && p.faites >= p.total * FAITE) {
-      // finie : l'enjambeur s'arrête, le téléphone vibre (Registre phyto) ; on la note avant la suivante
+      // finie : l'enjambeur s'arrête, le téléphone vibre (Soluphyto) ; on la note avant la suivante
       p.traitee = true; this.itin = null; this.tArret = ARRET;
       son.jouer('succes');
       hud.banniere(...TX.bannieres.traitee(p.nom), 3);
@@ -379,7 +379,7 @@ export class Traitement {
     if ((this.tSon -= dt) <= 0) { this.tSon = 0.6; son.jouer('pulve'); }
   }
 
-  /* ------------------------------------------------------------ le Registre phyto (telephone.js) */
+  /* ------------------------------------------------------------ Soluphyto (telephone.js) */
   // une nouvelle saisie : rien de coché, doses à zéro, le stade repris du dernier traitement, pas de cible
   nouvelleSaisie() {
     this.saisie = { parcelles: new Set(), doses: Object.fromEntries(TX.produits.map(p => [p.id, 0])), cibles: new Set(), etape: 'parcelles' };

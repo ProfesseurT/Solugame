@@ -1571,3 +1571,12 @@ Demande de Teddy : « tu vas supprimer les sintillement que je vois des fois dan
 - Banc `scintillement` (32 vues) : avant, 0,72 % de l'image en moyenne, 3,7 % dans l'église, 2,8 % devant le tabac, 1,7 % dans la cuisine de la maison ; après, 0,004 % en moyenne, 0,02 % au pire. Prouvé en remettant les huisseries de Solumatic : sept vues échouent, puis tout repasse.
 - Aucun coût : millisecondes par image et appels de dessin au bruit près, au palier haut et au palier faible (mesures.md).
 - Reste : dans la maison, le plan proche à 10 cm (la caméra frôle les murs) laisse scintiller un peu les vignes et les toits lointains vus par les fenêtres ; de la rue du Chevet, un fil au pignon de l'église (à 45 m) et le bord de quelques centimètres de la départementale.
+
+## 23/12/2026 · Soluphyto, l'inscription et les questions entre les missions
+
+**Demande de Teddy** : « on va créer un menu d'inscription avec Tally, ultra simple [...] Nom, prénom, adresse email et vigneron / vigneronne / et voir entre les niveaux de leur demander des choses » ; « le registre s'appelle soluphyto ».
+
+- L'appli « Registre phyto » s'appelle « Soluphyto » partout dans le jeu (téléphone, portable, objectifs, répliques, cartes). « registre phyto » en minuscules reste l'obligation. Aussi dans « À vous de jouer ».
+- L'inscription et une question après chaque mission (gestion, registre, QR code, invitations, DRM et une démonstration), dans une carte du jeu ; les deux formulaires Tally sont en brouillon. Le code est là mais éteint (`OUVERTE`, inscription.js) jusqu'à leur publication.
+- Choix proposés : on peut jouer sans s'inscrire, passer une question ; la case pour être recontacté n'est pas cochée d'avance.
+- Bancs `inscription` et `inscription-sans`, sur une fausse page Tally ; prouvés en ôtant le contrôle de l'origine des messages, puis la mémoire des questions. Pas encore vu : les vrais formulaires dans la carte (il faut les publier).

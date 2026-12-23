@@ -103,6 +103,9 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'lissage-gens', '1280x800', 'lissage-gens']).then(r => ({ ...r, nom: 'lissage des gens et des véhicules (les conducteurs, les montées, personne dans un mur)' })),
   lancer(['scripts/essai.mjs', 'lissage-jeu', '390x844', 'lissage-jeu']).then(r => ({ ...r, nom: 'lissage du jeu et de ses écrans (la typographie, rien qui déborde, les étiquettes)' })),
   lancer(['scripts/essai.mjs', 'lissage-rendu', '1280x800', 'lissage-rendu'], { MINUTES: '8' }).then(r => ({ ...r, nom: 'lissage du rendu (aucun programme compilé tard, aucun gel, la mémoire stable sur 8 minutes de jeu)' })),
+  // (23/12/2026 : l'inscription et les questions entre les missions, sans rien envoyer à Tally)
+  lancer(['scripts/essai.mjs', 'inscription', '390x844', 'inscription']).then(r => ({ ...r, nom: 'l\'inscription et les questions entre les missions (Tally remplacé par une page d\'essai)' })),
+  lancer(['scripts/essai.mjs', 'inscription-sans', '390x844', 'inscription-sans']).then(r => ({ ...r, nom: 'jouer sans s\'inscrire, et quand Tally ne répond pas' })),
   // (18/12/2026 : les surfaces qui scintillent, deux faces au même endroit)
   lancer(['scripts/essai.mjs', 'scintillement', '1280x800', 'scintillement']).then(r => ({ ...r, nom: 'les surfaces qui scintillent (dehors, le bureau du chai, la maison, Solumatic, la CUMA, l\'église : deux faces au même endroit)' })),
 ]);

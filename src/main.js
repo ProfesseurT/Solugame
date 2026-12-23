@@ -62,6 +62,7 @@ import { Visiteurs } from './portes.js';
 import { Chocs, dimsMaillage } from './chocs.js';
 import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
+import { inscription } from './inscription.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
@@ -728,20 +729,22 @@ const jeu = {
   finDemo() {
     const h = heureDe(this.minutes), matin = h >= 5 * 60 && h < 13 * 60 && jourDe(this.minutes) >= 1;
     mission.matin = matin;
-    montrerFin(h >= 18 * 60 || h < 5 * 60 ? FIN : { ...FIN, texte: matin ? FIN.texteMatin : FIN.texteJour }, false);
+    montrerFin(h >= 18 * 60 || h < 5 * 60 ? FIN : { ...FIN, texte: matin ? FIN.texteMatin : FIN.texteJour }, false, 'tournee');
   },
   // une mission gagnée (sauvegarde.js : on pourra la rejouer depuis le téléphone) ; la mission du moment
   gagner(id) { SAUVE.gagner(id); sauver(); },
   get enCoursId() { return vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'; },
-  finMission2() { montrerFin(TRAITEMENT.finCarte, true); },
+  finMission2() { montrerFin(TRAITEMENT.finCarte, true, 'traitement'); },
   // (la mission 3 finie : rentrer dormir, les portes ouvertes se préparent au réveil)
-  finMission3() { montrerFin({ ...HABILLAGE.finCarte, texte: HABILLAGE.finCarte.texte + PM.apres3 }, false); },
-  finMission4() { montrerFin(PM.finCarte, false); },
-  finMission5() { montrerFin(VX.finCarte, false); },
+  finMission3() { montrerFin({ ...HABILLAGE.finCarte, texte: HABILLAGE.finCarte.texte + PM.apres3 }, false, 'habillage'); },
+  finMission4() { montrerFin(PM.finCarte, false, 'portes'); },
+  finMission5() { montrerFin(VX.finCarte, false, 'vrac'); },
 };
 hud.minutesJeu = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer ; pas « heure » : c'est l'affichage de l'heure, qu'elle remplaçait, l'heure de l'écran figée à 17:40 du 09/12 au 18/12/2026)
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
-function montrerFin(F, phyto) {
+let finDe = null; // la mission de la carte de fin (la question d'après : inscription.js)
+function montrerFin(F, phyto, id) {
+  finDe = id;
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
   $('fin-suite').replaceChildren(...F.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; }));
   const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'cta cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'cta viticode' } : null;
@@ -1036,7 +1039,7 @@ jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // assis au portable du bureau du chai : l'appli que la mission en cours attend (son icône mise en évidence, pc.js) :
 // Viticode quand le bulletin du labo est là et la fiche pas encore envoyée (mission 3), Gamma 2 pour le DAE des palox
 // (avant de partir ; au retour, l'accuser), Vitisoft quand les palox habillés sont rangés au chai et le DAE du retour
-// apuré (l'intervention d'habillage) ; le Registre phyto quand une parcelle traitée attend sa saisie
+// apuré (l'intervention d'habillage) ; Soluphyto quand une parcelle traitée attend sa saisie
 // (mission 2) ; sinon Vitisoft ou Le bureau (mission.js : ouvrirPC)
 jeu.appliPC = () => {
   const v = mission.ouvrirPC(), H = habillage, R = traitement, Q = portesOuvertes;
@@ -3067,7 +3070,9 @@ for (const b of document.querySelectorAll('.perso')) {
 /* Jouer avant la fin du chargement (chargement.js) : on retient la demande, le son et le plein écran partent tout de suite
    (il leur faut le geste du joueur), la partie dès que tout est prêt (pretAJouer0, à la fin de peupler). m : une mission,
    ou 'jouer' (le grand bouton : ce qu'il propose, vu au moment de lancer : missionDuBouton) */
-function demarrerPartie(m) {
+function demarrerPartie(m, rejouee) {
+  // la première fois : l'inscription (inscription.js), même pendant le chargement ; puis la partie, sur le geste du joueur
+  if (!rejouee && inscription.aDemander()) { inscription.demander(() => demarrerPartie(m)); return; }
   if (pretAJouer) { lancer(m === 'jouer' ? missionDuBouton() : m); return; }
   if (demandee) return;
   demandee = m; son.demarrer(); pleinEcran(); charge.attendre();
@@ -3077,7 +3082,8 @@ function pretAJouer0() {
   if (demandee) { const m = demandee; demandee = null; demarrerPartie(m); }
 }
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
-function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
+function lancer(m) { // (le personnage choisi à l'inscription d'abord) 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
+  if (inscription.profil) { jeu.changerHeros(inscription.profil + (choixHeros.endsWith('2') ? '2' : '')); inscription.profil = null; }
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
@@ -3363,16 +3369,21 @@ $('mi-caisse')?.addEventListener('click', () => demarrerPartie('caisse'));
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) demarrerPartie(b.dataset.m); });
 $('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
+// « Continuer » : une question sur ses outils (inscription.js, une fois par mission), la carte de fin dessous, puis la suite
 $('continuer').addEventListener('click', () => {
-  $('fin').hidden = true; jeu.finVue = false; ctrl.actions.length = 0;
-  if (mission.etape === 'dodo' && mission.matin) traitementCeMatin();
+  if (inscription.ouverte) return;
+  const suite = () => {
+    $('fin').hidden = true; jeu.finVue = false; ctrl.actions.length = 0;
+    if (mission.etape === 'dodo' && mission.matin) traitementCeMatin();
+  };
+  if (inscription.questionPour(finDe)) inscription.questionner(finDe, suite); else suite();
 });
 
 document.addEventListener('gesturestart', e => e.preventDefault());
 requestAnimationFrame(boucle);
 $('jouer').disabled = false;
 missionsAccueil();
-{ const aLancer = SAUVE.aLancer(); if (aLancer) demarrerPartie(aLancer); } // une mission rejouée depuis le téléphone : dès que c'est prêt
+{ const aLancer = SAUVE.aLancer(); if (aLancer) demarrerPartie(aLancer, true); } // une mission rejouée depuis le téléphone : dès que c'est prêt
 mesures.script = Math.round(performance.now() - T0);
 charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilation des shaders, en tâche de fond)
 

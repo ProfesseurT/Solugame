@@ -88,7 +88,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const deux = n => String(n).padStart(2, '0');
 // La date du jour de jeu j (0 : le mardi 8 décembre 2026), selon la forme : 'longue' (« mercredi 9 décembre »), 'courte'
 // (« 9 décembre »), 'semaine' (« mercredi »), 'chiffres' (« 09/12/2026 », les factures de Vitisoft), 'tuile' ({ jour,
-// n, mois } : la tuile de la date du tableau de bord de Vitisoft). Le Registre phyto n'affiche jamais l'année (CLAUDE.md) :
+// n, mois } : la tuile de la date du tableau de bord de Vitisoft). Soluphyto n'affiche jamais l'année (CLAUDE.md) :
 // il prend la forme courte.
 export function dateJeu(j, forme = 'longue') {
   const d = new Date(JOUR0 + j * 864e5), s = SEMAINE[d.getUTCDay()], n = d.getUTCDate(), m = MOIS[d.getUTCMonth()];

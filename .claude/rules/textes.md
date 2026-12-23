@@ -5,7 +5,7 @@ paths:
 
 # `src/textes.js`
 
-Dialogues, objectifs, notifications du bureau (`NOTIFS`), la mission 2 (`TRAITEMENT` : parcelles, produits, registre d'avant, message de Claire, objectifs, écrans de l'appli, carte de fin ; ce que fait le Registre phyto, d'après la page de prévente : voir sa source en tête du bloc), bannières, consignes de jeu, messages, carte de fin, textes produit et prévente (`EN_PREVENTE`).
+Dialogues, objectifs, notifications du bureau (`NOTIFS`), la mission 2 (`TRAITEMENT` : parcelles, produits, registre d'avant, message de Claire, objectifs, écrans de l'appli, carte de fin ; ce que fait Soluphyto, d'après la page de prévente : voir sa source en tête du bloc), bannières, consignes de jeu, messages, carte de fin, textes produit et prévente (`EN_PREVENTE`).
 
 Règle de vérité : rien sans source.
 

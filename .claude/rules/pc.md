@@ -5,9 +5,9 @@ paths:
 
 # `src/pc.js`
 
-Le portable du bureau du chai : le bureau d'un ordinateur (fond d'écran, pense-bête de ce qu'il reste à faire, barre des tâches à l'heure du jeu, « Se lever » ; l'objectif du jeu repris au-dessus de l'écran) et quatre icônes : Vitisoft, et dans le navigateur Le bureau, Viticode et le Registre phyto (Teddy, 28/11/2026 : « accessibles et utilisables depuis l'ordinateur aussi, dans toutes les missions » ; les mêmes écrans que le téléphone, telephone.js `vuePortable(fam, ecran)` ; chaque fenêtre garde son écran, `ecrans` ; le QR code envoyé à l'imprimerie depuis l'ordinateur : on reste dans Viticode, sa réponse arrive au téléphone ; `rafraichir` : le bulletin arrivé, le réseau revenu).
+Le portable du bureau du chai : le bureau d'un ordinateur (fond d'écran, pense-bête de ce qu'il reste à faire, barre des tâches à l'heure du jeu, « Se lever » ; l'objectif du jeu repris au-dessus de l'écran) et quatre icônes : Vitisoft, et dans le navigateur Le bureau, Viticode et Soluphyto (Teddy, 28/11/2026 : « accessibles et utilisables depuis l'ordinateur aussi, dans toutes les missions » ; les mêmes écrans que le téléphone, telephone.js `vuePortable(fam, ecran)` ; chaque fenêtre garde son écran, `ecrans` ; le QR code envoyé à l'imprimerie depuis l'ordinateur : on reste dans Viticode, sa réponse arrive au téléphone ; `rafraichir` : le bulletin arrivé, le réseau revenu).
 
-Assis, l'icône de l'appli que la mission attend est mise en évidence (main.js `jeu.appliPC` : Viticode quand le bulletin est là et la fiche pas envoyée, le Registre phyto quand une parcelle attend sa saisie) ; le pense-bête suit la mission (les parcelles à noter, les étapes Viticode, sinon Vitisoft).
+Assis, l'icône de l'appli que la mission attend est mise en évidence (main.js `jeu.appliPC` : Viticode quand le bulletin est là et la fiche pas envoyée, Soluphyto quand une parcelle attend sa saisie) ; le pense-bête suit la mission (les parcelles à noter, les étapes Viticode, sinon Vitisoft).
 
 Sur un petit écran, les icônes passent sur deux colonnes, trois fenêtres ouvertes : leurs icônes seules dans la barre.
 

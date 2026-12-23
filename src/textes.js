@@ -290,11 +290,11 @@ export const VITICODE = {
 
 export const PHYTO = EN_PREVENTE ? {
   titre: 'Le registre phyto passe au numérique le 1er janvier 2027.',
-  texte: 'L\'appli ouvre le 1er janvier 2027. Prévente : 4,99 € HT/mois jusqu\'au 31/12/2026, ensuite 9,99 € HT/mois.',
+  texte: 'Soluphyto ouvre le 1er janvier 2027. Prévente : 4,99 € HT/mois jusqu\'au 31/12/2026, ensuite 9,99 € HT/mois.',
   cta: 'Je me préinscris',
 } : {
   titre: 'Le registre phyto est numérique depuis le 1er janvier 2027.',
-  texte: 'Registre phyto : 9,99 € HT/mois.',
+  texte: 'Soluphyto : 9,99 € HT/mois.',
   cta: 'Découvrir le registre',
 };
 
@@ -539,7 +539,7 @@ export const FIN = {
   texteJour: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. La journée de traitement, c\'est demain : rentrez dormir, elle vous attend au réveil.',
   h: 'La suite',
   suite: [
-    'Mission 2 : la journée de traitement, avec le Registre phyto',
+    'Mission 2 : la journée de traitement, avec Soluphyto',
     'Mission 3 : l\'habillage, avec Viticode et ses QR codes nutritionnels',
     'Mission 4 : les portes ouvertes, avec Vitisoft, Brevo et la caisse',
     // (règle de vérité : pas de « jeu complet » promis ; ce que fait Vitisoft, CLAUDE.md : il génère DAE et DAES sur
@@ -550,7 +550,7 @@ export const FIN = {
 };
 
 /* ---------------------------------------------------------------- mission 2 : la journée de traitement
-   Ce que fait le Registre phyto, d'après la page de prévente (LP de Teddy du 19/11/2026, reprise sur vitisoft.fr :
+   Ce que fait Soluphyto, d'après la page de prévente (LP de Teddy du 19/11/2026, reprise sur vitisoft.fr :
    src/data/registre-phyto-demo.ts et registre-phyto.ts, lus le 23/11/2026) : un traitement se note sur place, dans la
    vigne ; on coche les parcelles traitées, le produit et la dose ; le stade est repris du dernier traitement ; la cible ;
    pas de réseau : noté, puis envoyé quand ça capte ; chaque ligne dit qui a saisi, et quand ; l'ETA ou la CUMA saisit
@@ -598,7 +598,7 @@ export const TRAITEMENT = {
     fil: sec => [
       `Bonjour ! Les feuilles tombent et il fait sec jusqu'à ${sec} : c'est le bon jour pour votre passage d'hiver.`,
       'Bouillie bordelaise seule, à 1,5 kg/ha, pour réduire le mildiou qui passe l\'hiver. Pas de soufre cette fois.',
-      'L\'ETA a fait vos trois autres parcelles le 2 : il reste Les Perrières, Le Clos et Les Grands Champs. Notez chaque parcelle dans le Registre phyto dès qu\'elle est traitée.',
+      'L\'ETA a fait vos trois autres parcelles le 2 : il reste Les Perrières, Le Clos et Les Grands Champs. Notez chaque parcelle dans Soluphyto dès qu\'elle est traitée.',
     ],
   },
   // (le téléphone : touché en bas à droite de l'écran, ou la touche T au clavier)
@@ -608,8 +608,8 @@ export const TRAITEMENT = {
     aire: 'En enjambeur, à l\'aire de remplissage : préparez la bouillie',
     // une parcelle à la fois : n sur 3 ; pc, son avancement
     traiter: (nom, n, pc) => pc ? `Traitez ${nom} : ${pc} %` : `En enjambeur, traitez ${nom} (parcelle ${n} sur 3)`,
-    noter: (noms, t) => `Notez ${noms} dans le Registre phyto (téléphone, ${t ? 'en bas à droite' : 'touche T'} ; ou l'ordinateur du bureau du chai)`,
-    noterIci: (noms, t) => `Sans réseau, notez quand même ${noms} : Registre phyto (téléphone, ${t ? 'en bas à droite' : 'touche T'})`,
+    noter: (noms, t) => `Notez ${noms} dans Soluphyto (téléphone, ${t ? 'en bas à droite' : 'touche T'} ; ou l'ordinateur du bureau du chai)`,
+    noterIci: (noms, t) => `Sans réseau, notez quand même ${noms} : Soluphyto (téléphone, ${t ? 'en bas à droite' : 'touche T'})`,
     envoyer: 'Remontez vers la route : la saisie partira toute seule quand ça capte',
     fin: 'Journée de traitement finie',
     dodo: 'Rentrez dormir : demain, l\'habillage du Clos 2025',
@@ -624,15 +624,15 @@ export const TRAITEMENT = {
     // une parcelle finie : on la note tout de suite, avant la suivante (une saisie par parcelle ; Teddy, 26/11/2026)
     parcelleFinie: (nom, t) => [
       { qui: '', txt: `${nom} : traitée. Avant la suivante, je la note dans le registre.` },
-      { qui: '', txt: `Le téléphone (${t ? 'en bas à droite' : 'touche T'}), l'appli Registre phyto : une saisie pour cette parcelle.` },
+      { qui: '', txt: `Le téléphone (${t ? 'en bas à droite' : 'touche T'}), l'appli Soluphyto : une saisie pour cette parcelle.` },
     ],
     sansReseau: (nom, t) => [
       { qui: '', txt: `${nom} : traitée. Ici, pas de réseau.` },
-      { qui: '', txt: `Je la note quand même, tout de suite : Registre phyto (${t ? 'le téléphone, en bas à droite' : 'touche T'}). La saisie partira quand ça captera.` },
+      { qui: '', txt: `Je la note quand même, tout de suite : Soluphyto (${t ? 'le téléphone, en bas à droite' : 'touche T'}). La saisie partira quand ça captera.` },
     ],
     note: suivante => [{ qui: '', txt: `Noté et envoyé. Direction ${suivante}, en enjambeur.` }],
     noteAttente: [{ qui: '', txt: 'Noté sur le téléphone, sans réseau : la saisie partira toute seule quand ça captera.' }, { qui: '', txt: 'Je remonte vers la route.' }],
-    dAbord: noms => [{ qui: '', txt: `D'abord, je note ${noms} dans le Registre phyto : une saisie par parcelle.` }],
+    dAbord: noms => [{ qui: '', txt: `D'abord, je note ${noms} dans Soluphyto : une saisie par parcelle.` }],
     envoye: [{ qui: '', txt: 'Ça capte : la saisie des Grands Champs est partie toute seule.' }],
     fin: [{ qui: '', txt: 'Trois parcelles traitées en bio, et tout est noté dans le registre.' }],
     pasPrete: [{ qui: '', txt: 'La bouillie n\'est pas prête : d\'abord l\'aire de remplissage.' }],
@@ -685,7 +685,7 @@ export const TRAITEMENT = {
   },
   finCarte: {
     sur: 'Fin de la mission 2',
-    titre: 'C\'est ça, le Registre phyto.',
+    titre: 'C\'est ça, Soluphyto.',
     texte: 'Un traitement se note sur place, dans la vigne, sur le téléphone. Sans réseau, il est noté et part quand ça capte. Rentrez dormir : demain, l\'habillage du Clos 2025.',
     h: 'Dans l\'application',
     suite: [
@@ -1587,10 +1587,28 @@ export const PORTES = {
   merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
 };
 
+// L'inscription et la question entre deux missions (inscription.js ; les questions elles-mêmes sont dans Tally)
+export const INSCRIPTION = {
+  debut: {
+    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous.', tard: 'Jouer sans m\'inscrire',
+    merci: p => (p ? `Bienvenue, ${p} !` : 'Bienvenue !'), suite: 'Le tracteur est au domaine, le téléphone dans votre poche.', bouton: 'C\'est parti',
+  },
+  question: { sur: 'Entre deux missions', titre: 'Et chez vous ?', tard: 'Passer', merci: 'C\'est noté, merci !', bouton: 'Continuer' },
+  // une par mission ; le texte au-dessus du formulaire
+  questions: {
+    tournee: 'La tournée est faite. Et vos ventes à vous ?',
+    traitement: 'Le traitement est noté. Et les vôtres ?',
+    habillage: 'Le Clos est habillé. Et vos étiquettes ?',
+    portes: 'La fête est finie. Et vos invitations ?',
+    vrac: 'Le vin est livré. Et votre DRM ?',
+  },
+  panne: { titre: 'Le formulaire ne répond pas.', texte: 'Tant pis, le jeu n\'en a pas besoin.', bouton: 'Continuer' },
+};
+
 export const MISSIONS = {
   liste: [
     { id: 'tournee', n: 'Mission 1', titre: 'La tournée de Noël', texte: 'Les commandes au téléphone, les livraisons au bourg, le chèque, la dégustation, puis Vitisoft au bureau du chai.' },
-    { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans le Registre phyto.' },
+    { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans Soluphyto.' },
     { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, le DAE dans Gamma 2, les bouteilles habillées à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
     { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },

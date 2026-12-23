@@ -990,6 +990,19 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 .carte-fin li{padding-left:22px;position:relative} .carte-fin li::before{content:"";position:absolute;left:4px;top:.45em;width:9px;height:9px;border-radius:2px;background:var(--vitisoft)}
 .carte-fin #fin-phyto{font-size:13px;opacity:.85} a.cta{text-decoration:none} .cta.cyan{background:var(--phyto);color:#0b2930;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(47,198,224,.35)}
 .cta.viticode{background:var(--viticode);color:#fff;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(232,78,27,.35)}
+/* l'inscription et la question entre deux missions (inscription.js) : le formulaire Tally dans une carte du jeu */
+#inscription{background:rgba(14,12,22,.8)} #inscription>:last-child{margin-bottom:auto}
+.carte-ins{display:grid;gap:10px;justify-items:center;width:100%;max-width:460px;box-sizing:border-box;padding:22px 16px 12px;border-radius:24px;background:var(--nuit-2);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.5);animation:carte-vient .5s cubic-bezier(.2,.9,.3,1.1) both}
+.carte-ins h2{margin:0;font:900 clamp(34px,9vw,50px)/1.05 var(--titre);text-transform:uppercase;color:var(--or);text-wrap:balance}
+.carte-ins p{margin:0;font:400 15px/1.5 var(--ui)} .carte-ins .sur{font:700 12px/1.2 var(--ui)}
+#ins-cadre{position:relative;width:100%;height:min(560px,62dvh)} #ins-cadre.court{height:min(400px,58dvh)}
+#ins-cadre iframe{display:block;width:100%;height:100%;border:0;color-scheme:auto;transition:opacity .3s}
+#ins-cadre.attend iframe{opacity:0}
+#ins-cadre.attend::before{content:"";position:absolute;inset:0;margin:auto;width:36px;height:36px;border-radius:50%;border:5px solid rgba(255,255,255,.15);border-top-color:var(--or);animation:tourne .8s linear infinite}
+#ins-tard{border:0;background:none;padding:12px 16px;font:500 14px/1 var(--ui);text-decoration:underline;text-underline-offset:3px;opacity:.85}
+#ins-suite{margin:8px 0 12px}
+#inscription [hidden]{display:none}
 #erreur{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:24px;text-align:center;font:500 16px/1.5 var(--ui);background:var(--nuit)}
 @media (min-width:600px) and (min-aspect-ratio:23/20){
   #accueil{align-items:flex-start;justify-content:center;gap:22px;text-align:left;padding-left:max(6vw,var(--sl));
@@ -1098,7 +1111,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
           <span class="mi-t">La tournée de Noël</span><span class="mi-app">Le bureau · Vitisoft</span></button></li>
         <li><button class="mi verrou" data-m="traitement" style="--app:var(--phyto)" disabled>
           <span class="mi-date"><b>9</b>mer.<br>déc.</span><span class="mi-etat"></span>
-          <span class="mi-t">La journée de traitement</span><span class="mi-app">Registre phyto</span><span class="mi-v">Après la mission&nbsp;1</span></button></li>
+          <span class="mi-t">La journée de traitement</span><span class="mi-app">Soluphyto</span><span class="mi-v">Après la mission&nbsp;1</span></button></li>
         <li><button class="mi verrou" data-m="habillage" style="--app:var(--viticode)" disabled>
           <span class="mi-date"><b>10</b>jeu.<br>déc.</span><span class="mi-etat"></span>
           <span class="mi-t">L'habillage</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
@@ -1120,6 +1133,16 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <p class="ap-h" id="fin-h"></p>
       <ul id="fin-suite"></ul>
       <div class="fin-pied"><button id="continuer" class="cta">Continuer</button></div>
+    </div>
+  </section>
+  <section id="inscription" class="ecran-plein" role="dialog" aria-modal="true" aria-labelledby="ins-titre" hidden>
+    <div class="carte-ins">
+      <p class="sur" id="ins-sur"></p>
+      <h2 id="ins-titre"></h2>
+      <p id="ins-texte" aria-live="polite"></p>
+      <div id="ins-cadre"></div>
+      <button id="ins-suite" class="cta" hidden></button>
+      <button id="ins-tard"></button>
     </div>
   </section>
   <p id="erreur" hidden>Votre navigateur ne sait pas afficher la 3D (WebGL). Essayez avec un navigateur récent, sur ordinateur ou téléphone.</p>

@@ -47,7 +47,7 @@
 //             qui ramasse et relève ; captures en plein envol, de près et depuis la caméra du jeu
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
-//   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, le Registre phyto
+//   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, Soluphyto
 //             (refus, enregistrement, sans réseau puis envoyé), la carte de fin
 //   habillage la mission 3 : rentrer dormir après le traitement, l'échantillon dans un palox, atteler la remorque (pas en
 //             van), le labo en conduite assistée, la fiche Viticode (refus, énergie, test, langue), le QR code
@@ -156,7 +156,7 @@
 //             joueur qui danse, « Danser » avant la porte de la maison, pas de lit avant 21 h), les lumières de la piste
 //             (éteintes l'après-midi, allumées le soir, qui suivent la musique, ce qu'elles coûtent ; éteintes à 21 h), la
 //             fermeture, les voitures qui repartent
-//   ordinateur Viticode et le Registre phyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
+//   ordinateur Viticode et Soluphyto sur le portable du bureau du chai : quatre icônes, la mission 1 (annonces),
 //             une parcelle notée depuis l'ordinateur (mission 2), la fiche Viticode jusqu'à l'imprimerie (mission 3)
 //   lissage-jeu les écrans du jeu passés en revue (lissage du 09/12/2026 ; à lancer au téléphone, 360x640 et 390x844, et à
 //             l'ordinateur, 1280x720) : l'accueil, l'aide, le HUD, chaque appli du téléphone, l'appel et la commande, le
@@ -237,6 +237,10 @@
 //             à chacune sa boîte aux lettres et sa poubelle au bord de la rue (renversables, rang 3) ; les poteaux, leurs fils,
 //             les branchements ; les numéros d'avant et le tirage du monde inchangés ; rien sur une route ni sur un trajet ;
 //             les murs ; le van y monte, renverse une poubelle, la sauvegarde la garde ; captures de jour et de nuit
+//   inscription  l'inscription et les questions entre les missions (23/12/2026), Tally remplacé par une page d'essai (aucun envoi) :
+//             demandée au premier « Jouer », le personnage, la suite, une fois ; passer ; la panne ; la question après chaque
+//             mission, une seule fois ; un message d'ailleurs ignoré ; jamais dans un navigateur piloté ni avec ?fin
+//             (inscription-sans : passer, la panne, le navigateur piloté, ?fin)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -2377,7 +2381,7 @@ if (scenario === 'sauvegarde') {
 
 if (scenario === 'traitement') {
   // la mission 2 : après la tournée, on rentre dormir ; au réveil, le lendemain, le message de Claire ; en tracteur, la bouillie
-  // à l'aire de remplissage ; les Perrières et le Clos traités au guidage (flèche du haut) ; le Registre phyto refuse ce
+  // à l'aire de remplissage ; les Perrières et le Clos traités au guidage (flèche du haut) ; Soluphyto refuse ce
   // qui ne correspond pas à ce qui a été fait, puis enregistre ; les Grands Champs, notés sans réseau, partent quand ça
   // capte ; la carte de fin
   const r = await ev(async () => {
@@ -2413,7 +2417,7 @@ if (scenario === 'traitement') {
     };
     try {
       CL.jouer(); CL.step(30);
-      log.push(['avant la mission 2, le Registre phyto annonce la mission', (tel.ouvrir('phyto'), document.querySelector('#app').textContent.includes('Mission 2')) && !T.actif]);
+      log.push(['avant la mission 2, Soluphyto annonce la mission', (tel.ouvrir('phyto'), document.querySelector('#app').textContent.includes('Mission 2')) && !T.actif]);
       tel.fermer();
       CL.versMission2(); CL.step(300);
       log.push(['au réveil, le lendemain : la mission 2, le message de Claire', T.actif && J.minutes >= 1440 + 420 && J.minutes < 1440 + 480 && tel.notif === 'messages' && obj().includes('Claire')]);
@@ -2432,10 +2436,10 @@ if (scenario === 'traitement') {
       log.push([`Les Perrières traitées (${t1.toFixed(0)} s) : engagé dans un rang, l'enjambeur fait toute la parcelle, à plus de 97 %, puis s'arrête au bout`, p1.traitee && g1 && t1 < 160 && Math.abs(CL.tr.v) < 0.5]);
       log.push([`engagé, le volant ne fait rien : la flèche de droite tenue ${(k1 / 60).toFixed(1)} s, il reste sur le rang (écart ${e1.toFixed(2)} m)`, k1 >= 60 && e1 < 0.6]);
       // une saisie par parcelle (Teddy, 26/11/2026) : on dit laquelle noter et quelle appli ouvrir ; le téléphone vibre,
-      // l'icône du Registre phyto est mise en évidence ; la parcelle suivante attend
-      log.push(['ensuite : noter Les Perrières, tout de suite (l\'objectif dit le téléphone et l\'appli ; le Registre phyto vibre)', obj().startsWith('Notez Les Perrières dans le Registre phyto') && tel.notif === 'phyto' && !T.cible]);
+      // l'icône de Soluphyto est mise en évidence ; la parcelle suivante attend
+      log.push(['ensuite : noter Les Perrières, tout de suite (l\'objectif dit le téléphone et l\'appli ; Soluphyto vibre)', obj().startsWith('Notez Les Perrières dans Soluphyto') && tel.notif === 'phyto' && !T.cible]);
       tel.ouvrir('accueil');
-      log.push(['l\'écran d\'accueil : la notification du Registre phyto, son icône mise en évidence', !!document.querySelector('#app .ph-notif[data-a="ouvrir:phyto"]') && !!document.querySelector('#app .ph-ico.conseil [class~="phyto"]')]);
+      log.push(['l\'écran d\'accueil : la notification de Soluphyto, son icône mise en évidence', !!document.querySelector('#app .ph-notif[data-a="ouvrir:phyto"]') && !!document.querySelector('#app .ph-ico.conseil [class~="phyto"]')]);
       tel.fermer();
       { // dans Le Clos sans avoir noté Les Perrières : les rampes restent repliées, on dit de noter d'abord
         const c = T.parcelles.find(q => q.id === 'clos');
@@ -2444,7 +2448,7 @@ if (scenario === 'traitement') {
       }
       tel.ouvrir();
       const cons = () => document.querySelector('#app .consigne')?.textContent || '';
-      log.push(['le téléphone s\'ouvre sur le Registre phyto : la consigne, « Noter un traitement » mis en évidence', tel.app === 'phyto' && cons().includes('Noter un traitement') && !!document.querySelector('#app [data-a="rp-nouveau"].guide')]);
+      log.push(['le téléphone s\'ouvre sur Soluphyto : la consigne, « Noter un traitement » mis en évidence', tel.app === 'phyto' && cons().includes('Noter un traitement') && !!document.querySelector('#app [data-a="rp-nouveau"].guide')]);
       tel.action('rp-nouveau');
       log.push(['étape 1 : la consigne dit de cocher Les Perrières, mise en évidence', cons().includes('Cochez Les Perrières') && !!document.querySelector('#app .rp-case.guide[data-a="rp-cocher:perrieres"]')]);
       tel.action('rp-cocher:clos'); tel.action('rp-suite');
@@ -2486,7 +2490,7 @@ if (scenario === 'traitement') {
       CL.teleporter(-55, 12, Math.PI); CL.step(200);
       log.push(['le réseau revient : envoyé, la journée de traitement est finie', T.registre[0].statut === 'envoye' && T.etape === 'fin']);
       CL.step(60 * 7);
-      log.push(['la carte de fin, avec la prévente du registre ; la mission 2 est enregistrée comme gagnée', J.finVue && document.querySelector('#fin-titre').textContent.includes('Registre phyto') && !document.querySelector('#fin-cta').hidden && CL.SAUVE.gagnees.traitement === true]);
+      log.push(['la carte de fin, avec la prévente du registre ; la mission 2 est enregistrée comme gagnée', J.finVue && document.querySelector('#fin-titre').textContent.includes('Soluphyto') && !document.querySelector('#fin-cta').hidden && CL.SAUVE.gagnees.traitement === true]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
     return log;
   });
@@ -3576,7 +3580,7 @@ if (scenario === 'fermeture') {
       T.action('fil:claire');
       log.push(['Claire : il fait sec jusqu\'à vendredi', q('#app').textContent.includes('il fait sec jusqu\'à vendredi')]);
       T.fermer(); CL.step(30);
-      // le Registre phyto : une saisie datée du jour, sans l'année
+      // Soluphyto : une saisie datée du jour, sans l'année
       R.parcelles.find(p => p.id === 'perrieres').traitee = true; R.aller('traiter'); R.prete = true;
       T.ouvrir('phyto'); T.action('rp-nouveau'); T.action('rp-cocher:perrieres'); T.action('rp-suite');
       for (let i = 0; i < 3; i++) T.action('rp-dose:cuivre:1');
@@ -8893,7 +8897,7 @@ if (scenario === 'portesordi') {
 }
 
 if (scenario === 'ordinateur') {
-  // Viticode et le Registre phyto sur le portable du bureau du chai aussi (pc.js ; Teddy, 28/11/2026 : « accessibles et
+  // Viticode et Soluphyto sur le portable du bureau du chai aussi (pc.js ; Teddy, 28/11/2026 : « accessibles et
   // utilisables depuis l'ordinateur, dans toutes les missions ») : quatre icônes ; mission 1, leurs écrans d'annonce ;
   // mission 2, une parcelle notée dans le registre depuis l'ordinateur (l'icône mise en évidence, les refus, l'export, le
   // téléphone voit la même saisie) ; mission 3, la fiche Viticode créée, testée, téléchargée et envoyée depuis
@@ -8917,11 +8921,11 @@ if (scenario === 'ordinateur') {
   await etape('mission 1', () => {
     const log = [], J = CL.jeu, q = s => document.querySelector('#pc ' + s);
     log.push(['assis au portable du bureau du chai', ASSIS()]);
-    log.push(['quatre icônes : Vitisoft, Le bureau, Viticode, Registre phyto', ['vitisoft', 'bureau', 'viticode', 'phyto'].every(a => !!q(`.pc-ico[data-a="lancer:${a}"]`))]);
+    log.push(['quatre icônes : Vitisoft, Le bureau, Viticode, Soluphyto', ['vitisoft', 'bureau', 'viticode', 'phyto'].every(a => !!q(`.pc-ico[data-a="lancer:${a}"]`))]);
     CLIC('[data-a="lancer:viticode"]');
     log.push(['Viticode dans le navigateur, son écran d\'annonce (mission 3)', !!q('.nav-fenetre .pt-bureau .ap-tete.viticode') && PC().includes('mission 3')]);
     CLIC('[data-a="lancer:phyto"]');
-    log.push(['le Registre phyto aussi, son annonce et le lien de la prévente', !!q('.pt-bureau .ap-tete.phyto') && PC().includes('Mission 2') && !!q('.pt-bureau a[href*="source=jeu-tournee-generale"]')]);
+    log.push(['Soluphyto aussi, son annonce et le lien de la prévente', !!q('.pt-bureau .ap-tete.phyto') && PC().includes('Mission 2') && !!q('.pt-bureau a[href*="source=jeu-tournee-generale"]')]);
     CLIC('[data-a="tache:bureau"]'.replace('tache:bureau', 'lancer:bureau'));
     log.push(['Le bureau et Vitisoft sont toujours là, chacun sa fenêtre dans la barre', !!q('.pt-bureau .onglets') && q('.pc-taches').children.length === 3]);
     CLIC('[data-a="tache:viticode"]');
@@ -8939,7 +8943,7 @@ if (scenario === 'ordinateur') {
     T.prete = true; T.etape = 'traiter'; p.traitee = true; T.notifier('phyto'); CL.step(15); // (l'objectif : dix fois par seconde)
     log.push([`l'objectif dit le téléphone ou l'ordinateur du bureau du chai (« ${document.querySelector('#objectif').textContent} »)`, document.querySelector('#objectif').textContent.includes('ordinateur du bureau du chai')]);
     ASSIS();
-    log.push(['assis au portable : l\'icône du Registre phyto mise en évidence, le pense-bête dit la parcelle à noter', !!q('.pc-ico.conseil[data-a="lancer:phyto"]') && q('.pc-note').textContent.includes('Noter Les Perrières')]);
+    log.push(['assis au portable : l\'icône de Soluphyto mise en évidence, le pense-bête dit la parcelle à noter', !!q('.pc-ico.conseil[data-a="lancer:phyto"]') && q('.pc-note').textContent.includes('Noter Les Perrières')]);
     CLIC('[data-a="lancer:phyto"]');
     log.push(['le registre dans le navigateur : la consigne, « Noter un traitement » mis en évidence ; la notification du téléphone vue', PC().includes('Les Perrières : touchez') && !!q('.pt-bureau [data-a="rp-nouveau"].guide') && tel.notif !== 'phyto']);
     CLIC('[data-a="rp-nouveau"]'); CLIC('[data-a="rp-suite"]');
@@ -15452,6 +15456,84 @@ if (scenario === 'maisons-eglise') {
   ok(!gens.length, `personne à plus de 70 cm dans un mur ou une maison de la rue (trois heures, 24 relevés)${gens.length ? ' : ' + gens.slice(0, 4).join(' ; ') : ''}`);
   await ev(() => CL.photo());
   await ev(() => CL.photo());
+}
+
+if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux moitiés, pour les jouer ensemble)
+  // La page servie en http (l'inscription ne se montre que sur le site), tally.so remplacé : la fausse page dit qu'elle est
+  // chargée, note son adresse, et « envoie » quand on le lui demande. Rien ne part chez Tally.
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(join(root, 'index.html'));
+  const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(q.url.split('?')[0] === '/' ? html : ''); });
+  await new Promise(f => srv.listen(0, '127.0.0.1', f));
+  const URL0 = `http://127.0.0.1:${srv.address().port}/`;
+  let muet = false; const vus = [];
+  await page.setRequestInterception(true);
+  page.on('request', r => {
+    if (!r.url().startsWith('https://tally.so/')) { r.continue(); return; }
+    vus.push(new URL(r.url()));
+    const id = new URL(r.url()).pathname.split('/').pop();
+    r.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: `<body style="color:#fff">Tally (essai)<script>
+      const dire = (event, p) => parent.postMessage(JSON.stringify({ event, payload: { formId: '${id}', ...p } }), '*');
+      ${muet ? '' : "dire('Tally.FormLoaded');"}
+      addEventListener('message', e => { if (e.data === 'envoyer') dire('Tally.FormSubmitted', { fields: [
+        { title: 'Prénom', type: 'INPUT_TEXT', answer: { value: 'Camille' } }, { title: 'Nom', type: 'INPUT_TEXT', answer: { value: 'Essai' } },
+        { title: 'Adresse email', type: 'INPUT_EMAIL', answer: { value: 'camille@example.com' } }, { title: 'Vous êtes', type: 'MULTIPLE_CHOICE', answer: { value: ['Vigneronne'] } }] }); });
+    </script>` });
+  });
+  const aller = async q => { await page.goto(URL0 + q, { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 }); };
+  const etat = () => ev(() => ({ ins: !document.querySelector('#inscription').hidden, jeu: CL.etat, fin: !document.querySelector('#fin').hidden, vue: CL.jeu.finVue, heros: CL.jeu.choixHeros,
+    titre: document.querySelector('#ins-titre').textContent, suite: !document.querySelector('#ins-suite').hidden, cadre: !!document.querySelector('#ins-cadre iframe'), attend: document.querySelector('#ins-cadre').classList.contains('attend') }));
+  const clic = s => ev(x => document.querySelector(x).click(), s), pause = ms => new Promise(f => setTimeout(f, ms));
+  const charge = () => page.waitForFunction(() => document.querySelector('#ins-cadre iframe') && !document.querySelector('#ins-cadre').classList.contains('attend'), { timeout: 10000 });
+  const envoyer = async () => { await ev(() => document.querySelector('#ins-cadre iframe').contentWindow.postMessage('envoyer', '*')); await page.waitForFunction(() => !document.querySelector('#ins-suite').hidden, { timeout: 10000 }); };
+
+  let e;
+  if (scenario === 'inscription-sans') {
+  await aller('');
+  await clic('#jouer'); e = await etat();
+  ok(!e.ins && e.jeu === 'jeu' && !vus.length, 'un navigateur piloté (les bancs) : pas d\'inscription, rien demandé à Tally');
+  await aller('?inscription&fin'); await clic('#jouer'); e = await etat();
+  ok(!e.ins && e.jeu === 'jeu', 'le jeu fini (?fin) : pas d\'inscription');
+  } else {
+
+  await aller('?inscription');
+  ok(!vus.length, 'rien de Tally n\'est chargé avant de toucher « Jouer »');
+  await clic('#jouer'); await charge(); e = await etat();
+  const u = vus[0];
+  ok(e.ins && e.jeu === 'accueil', 'le premier « Jouer » : l\'inscription, la partie attend');
+  ok(u.pathname === '/embed/WJ0pGk' && u.searchParams.get('joueur') && u.searchParams.get('source') === 'jeu-tournee-generale' && !u.searchParams.has('email'), 'le bon formulaire, le joueur et la source ; pas d\'email dans l\'adresse');
+  await capture('inscription');
+  await ev(() => { postMessage(JSON.stringify({ event: 'Tally.FormSubmitted', payload: { formId: 'WJ0pGk', fields: [] } }), '*'); }); await pause(150);
+  ok(!(await etat()).suite, 'un message qui ne vient pas de Tally est ignoré');
+  await envoyer(); e = await etat();
+  ok(e.titre.includes('Camille') && !e.cadre && e.jeu === 'accueil', `envoyé : « ${e.titre} », le formulaire s'en va`);
+  await capture('inscription-bienvenue');
+  await clic('#ins-suite'); await ev(() => CL.step(5)); e = await etat();
+  ok(!e.ins && e.jeu === 'jeu' && e.heros === 'vigneronne', `la partie part, le personnage suit (${e.heros})`);
+
+  // les questions : après chaque mission, une seule fois ; la carte de fin attend dessous
+  for (const [fin, id] of [['finDemo', 'tournee'], ['finMission2', 'traitement'], ['finMission3', 'habillage'], ['finMission4', 'portes'], ['finMission5', 'vrac']]) {
+    await ev(f => CL.jeu[f](), fin); await clic('#continuer'); await charge(); e = await etat();
+    const q = vus[vus.length - 1];
+    ok(e.ins && e.fin && e.vue && q.pathname === '/embed/aOGrbX' && q.searchParams.get('mission') === id && q.searchParams.get('email') === 'camille@example.com' && q.searchParams.get('joueur') === u.searchParams.get('joueur'), `après « ${id} » : sa question, avec le joueur`);
+    if (id === 'traitement') { await capture('inscription-question'); await clic('#ins-tard'); } else { await envoyer(); await clic('#ins-suite'); }
+    e = await etat(); ok(!e.ins && !e.fin && !e.vue, `${id === 'traitement' ? 'passée' : 'répondue'} : on revient au jeu`);
+    const n = vus.length; await ev(f => CL.jeu[f](), fin); await clic('#continuer'); e = await etat();
+    ok(!e.ins && !e.fin && vus.length === n, 'la même carte de fin une autre fois : pas de question');
+  }
+
+  }
+  // sans s'inscrire, puis la panne (Tally muet) : on joue toujours
+  if (scenario === 'inscription-sans') {
+  await aller('?inscription'); await clic('#jouer'); await charge(); await clic('#ins-tard'); e = await etat();
+  ok(!e.ins && e.jeu === 'jeu', '« Jouer sans m\'inscrire » : la partie part');
+  await ev(() => sessionStorage.clear()); muet = true;
+  await aller('?inscription'); await clic('#jouer'); await page.waitForFunction(() => !document.querySelector('#ins-suite').hidden, { timeout: 20000 }); e = await etat();
+  ok(e.titre.includes('ne répond pas') && !e.cadre, 'Tally muet : on le dit au bout de 12 s');
+  await clic('#ins-suite'); e = await etat(); ok(!e.ins && e.jeu === 'jeu', 'et la partie part quand même');
+  }
+  srv.close();
 }
 
 // (TEMPORAIRE, à retirer : JS=... évalué dans la page)

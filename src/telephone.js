@@ -1,6 +1,6 @@
 // Le téléphone du personnage : la mise en abyme. Le bureau (vendre, faire signer, livrer),
-// Viticode, Registre phyto, Messages, Réglages. Vitisoft n'est pas sur téléphone : il est sur le portable du bureau du
-// chai, qui montre aussi Le bureau, Viticode et le Registre phyto (Teddy, 28/11/2026 : « accessible et utilisable depuis
+// Viticode, Soluphyto, Messages, Réglages. Vitisoft n'est pas sur téléphone : il est sur le portable du bureau du
+// chai, qui montre aussi Le bureau, Viticode et Soluphyto (Teddy, 28/11/2026 : « accessible et utilisable depuis
 // l'ordinateur aussi, dans toutes les missions » ; vuePortable : mêmes écrans, mêmes actions, le même compte).
 // Tout texte vient de textes.js.
 import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
@@ -26,7 +26,7 @@ const FAMILLES = {
   phyto: a => a.startsWith('phyto'),
 };
 export const famille = a => (FAMILLES.bureau(a) ? 'bureau' : FAMILLES.viticode(a) ? 'viticode' : FAMILLES.phyto(a) ? 'phyto' : null);
-const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Registre phyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['reglages', 'Réglages']];
+const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['reglages', 'Réglages']];
 // Un QR code dessiné pour l'œil (trois repères aux coins, des modules tirés d'une graine) : n x n modules, en SVG
 function qrSvg(c = '#1d1a26', fond = '#fff', n = 25, graine = 7) {
   let h = (graine * 2654435761) >>> 0, d = '';
@@ -142,7 +142,7 @@ export class Telephone {
       case 'rejouer': this.confirme = arg; break;
       case 'rejouerNon': this.confirme = null; break;
       case 'rejouerOk': SAUVE.rejouer(arg); return;
-      // le Registre phyto (mission 2) : une saisie en cinq écrans, que l'appli vérifie à chaque étape
+      // Soluphyto (mission 2) : une saisie en cinq écrans, que l'appli vérifie à chaque étape
       case 'rp-nouveau': R.nouvelleSaisie(); this.app = 'phytoP'; break;
       case 'rp-cocher': R.cocher(arg); break;
       case 'rp-dose': R.dose(arg, Number(arg2)); break;
@@ -291,7 +291,7 @@ export class Telephone {
       ? `<button class="ph-notif" data-a="ouvrir:bureau"><span class="ic bureau">${ICONES.bureau}</span><span><b>Le bureau</b><br>${esc(this.notifResto && this.jeu.restos ? this.jeu.restos.message : this.jeu.mission.message)}</span></button>`
       : this.notif === 'messages' && m3 ? `<button class="ph-notif" data-a="fil:${H.fil}"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(HX.messages[H.fil].de)}</b><br>${esc(H.message)}</span></button>`
         : this.notif === 'messages' && m2 ? `<button class="ph-notif" data-a="fil:claire"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(TX.message.de)}</b><br>${esc(TX.message.apercu)}</span></button>`
-          : this.notif === 'phyto' && m2 && R.aNoter.length ? `<button class="ph-notif" data-a="ouvrir:phyto"><span class="ic phyto">${ICONES.phyto}</span><span><b>Registre phyto</b><br>${esc(TX.app.notif(R.noms(R.aNoter)))}</span></button>` : '';
+          : this.notif === 'phyto' && m2 && R.aNoter.length ? `<button class="ph-notif" data-a="ouvrir:phyto"><span class="ic phyto">${ICONES.phyto}</span><span><b>Soluphyto</b><br>${esc(TX.app.notif(R.noms(R.aNoter)))}</span></button>` : '';
     // l'appli que la mission 2 veut qu'on ouvre (le message de Claire, puis chaque parcelle traitée à noter) : son icône
     // mise en évidence
     const voulue = m2 ? (R.aNoter.length ? 'phyto' : !R.lu ? 'messages' : null) : null;
@@ -653,8 +653,8 @@ export class Telephone {
   }
   phyto() {
     const R = this.jeu.traitement;
-    if (!R || !R.actif) return this.entete('Registre phyto', 'phyto') + `<div class="ap-corps">
-      <p class="ap-sur">Registre phyto</p><h3>${esc(PHYTO.titre)}</h3><p class="ap-txt">${esc(PHYTO.texte)}</p>
+    if (!R || !R.actif) return this.entete('Soluphyto', 'phyto') + `<div class="ap-corps">
+      <p class="ap-sur">Soluphyto</p><h3>${esc(PHYTO.titre)}</h3><p class="ap-txt">${esc(PHYTO.texte)}</p>
       <a class="ap-bt plein cyan large" href="${esc(LP_URL)}" target="_blank" rel="noopener">${esc(PHYTO.cta)}</a>
       <p class="ap-note">${(this.jeu.habillage && this.jeu.habillage.actif) || (this.jeu.portes && this.jeu.portes.actif) ? 'La journée de traitement est faite (mission 2) : rejouez-la depuis l\'app Missions pour revoir la saisie dans le registre.' : 'Mission 2, après la tournée et une nuit de sommeil : un traitement à noter, au fond des vignes, sans réseau.'}</p></div>`;
     const A = TX.app, G = A.guide, aN = R.aNoter, n = R.enAttente.length, suite = R.premiereATraiter;
@@ -666,7 +666,7 @@ export class Telephone {
       <p>${esc(l.parcelles.join(', '))}</p><p class="rp-p">${esc(l.produits.join(' ; '))} · ${esc(l.cibles.join(', '))} · ${esc(l.stade)}</p><p class="ap-note">Saisi par ${esc(l.par)}</p></div>`).join('');
     const a = (consigne ? `<p class="consigne rp">${esc(consigne)}</p>` : '') + (aN.length ? `<div class="carte-a-faire rp"><p class="ap-sur">Traité aujourd'hui, à noter</p><b>${esc(R.noms(aN))}</b></div>` : '');
     const sync = n ? `<p class="rp-sync${R.reseau ? '' : ' non'}">${esc(A.attenteNote(n))}</p>` : '';
-    return this.entete('Registre phyto', 'phyto') + `<div class="ap-corps">${a}
+    return this.entete('Soluphyto', 'phyto') + `<div class="ap-corps">${a}
       <button class="ap-bt plein cyan large${aN.length ? ' guide' : ''}" data-a="rp-nouveau"${aN.length ? '' : ' disabled'}>${esc(A.nouveau)}</button>${sync}
       <p class="ap-h">${esc(A.registre)}</p><p class="ap-note">${esc(A.registreNote)}</p>${lignes}
       <button class="ap-bt large" data-a="rp-export">${esc(A.exporter)}</button>${this.apercuPhyto()}</div>`;
@@ -680,7 +680,7 @@ export class Telephone {
   // (consigne : ce que le jeu dit de faire ici ; le bouton de suite est mis en évidence quand l'étape est juste)
   etapePhyto(n, titre, corps, suite = 'Suivant', consigne = '') {
     const R = this.jeu.traitement, juste = R.saisie && !(suite === 'Suivant' ? R.verifier() : R.toutVerifier());
-    return this.entete('Registre phyto', 'phyto', 'rp-retour') + `<div class="ap-corps">${consigne ? `<p class="consigne rp">${esc(consigne)}</p>` : ''}<p class="ap-sur">Noter un traitement · ${n} sur 5</p><h3>${esc(titre)}</h3>
+    return this.entete('Soluphyto', 'phyto', 'rp-retour') + `<div class="ap-corps">${consigne ? `<p class="consigne rp">${esc(consigne)}</p>` : ''}<p class="ap-sur">Noter un traitement · ${n} sur 5</p><h3>${esc(titre)}</h3>
       ${corps}<button class="ap-bt plein cyan large${juste ? ' guide' : ''}" data-a="${suite === 'Suivant' ? 'rp-suite' : 'rp-enregistrer'}">${esc(suite)}</button>${this.apercuPhyto()}</div>`;
   }
   phytoP() {
@@ -717,7 +717,7 @@ export class Telephone {
       <p class="rp-p">${esc([...S.cibles].join(', '))} · ${esc(TX.stade)}</p></div>${R.reseau ? '' : `<p class="ap-note rp-hors">${esc(TX.app.horsReseau)}</p>`}`, TX.app.enregistrer, R.reseau ? TX.app.guide.recap : TX.app.guide.recapSans);
   }
   phytoX() {
-    return this.entete('Registre phyto', 'phyto', 'ouvrir:phyto') + `<div class="ap-corps"><p class="ap-sur">${esc(TX.app.exporter)}</p><h3>${esc(TX.app.registre)}</h3>
+    return this.entete('Soluphyto', 'phyto', 'ouvrir:phyto') + `<div class="ap-corps"><p class="ap-sur">${esc(TX.app.exporter)}</p><h3>${esc(TX.app.registre)}</h3>
       <p class="ap-txt">${esc(TX.app.exportNote)}</p>
       <div class="rp-puces"><span class="rp-puce on">PDF</span><span class="rp-puce on">Format officiel</span><span class="rp-puce on">Fiche Stat'Phyto</span></div>
       <button class="ap-bt plein cyan large" data-a="rp-exporter">Exporter</button>${this.apercuPhyto()}</div>`;

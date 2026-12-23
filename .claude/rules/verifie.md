@@ -17,3 +17,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (18/12/2026) `saut` en plus (sauter et enjamber, 390 x 844).
 - (18/12/2026) `maisons-eglise` (la rue du Chevet, derrière l'église) en plus : soixante et un bancs (avec `saut`).
 - (18/12/2026) `scintillement` en plus (les surfaces qui scintillent : deux faces dans le même plan).
+- (23/12/2026) `inscription` et `inscription-sans` en plus : soixante-trois bancs.
