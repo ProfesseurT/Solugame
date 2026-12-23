@@ -9,8 +9,8 @@ import { INSCRIPTION as T } from './textes.js';
 import { SAUVE } from './sauvegarde.js';
 
 const TALLY = 'https://tally.so', FORMULAIRES = { inscription: 'WJ0pGk', question: 'aOGrbX' };
-// Tant que les deux formulaires ne sont pas publiés dans Tally : false, et seule l'adresse ?inscription les montre
-const OUVERTE = false;
+// (les deux formulaires publiés le 23/12/2026) false : plus d'inscription ni de questions, sauf à l'adresse ?inscription
+const OUVERTE = true;
 const SITES = ['professeurt.github.io', 'localhost', '127.0.0.1']; // (ailleurs, l'Artifact d'essai par exemple : rien)
 const CLE = 'tournee-generale-inscription', TARD = 'tournee-generale-inscription-tard', ATTENTE = 12000;
 const $ = id => document.getElementById(id);

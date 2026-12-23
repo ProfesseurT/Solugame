@@ -1605,3 +1605,10 @@ Demande de Teddy : « tu vas supprimer les sintillement que je vois des fois dan
 
 - Le formulaire (toujours en brouillon) demande « Votre métier » : dix métiers de la filière, ou « Rien à voir avec le vin ». Le personnage ne dépend plus de l'inscription.
 - Choix : ceux dont le métier n'a pas de domaine (œnologue, caviste, fournisseur, formation, hors du vin) n'ont pas les questions entre les missions.
+
+## 23/12/2026 · L'inscription est allumée
+
+**Accord de Teddy** : « c'est bon je valide tout, tu publies et tu installes tout et tu pousses ».
+
+- Les deux formulaires Tally publiés, l'inscription et les questions allumées pour tous (`OUVERTE`).
+- Vérifié avec les vrais formulaires dans le jeu, aux formats téléphone (390 x 844, 360 x 640) et ordinateur : une inscription et une réponse envoyées (« Essai Solumatic »), le métier relu, la bonne question après chaque mission. Le cadre agrandi : le bouton d'envoi se voit sans défiler sur un grand écran. Pas essayé : un vrai téléphone.
