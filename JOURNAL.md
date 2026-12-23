@@ -1580,3 +1580,13 @@ Demande de Teddy : « tu vas supprimer les sintillement que je vois des fois dan
 - L'inscription et une question après chaque mission (gestion, registre, QR code, invitations, DRM et une démonstration), dans une carte du jeu ; les deux formulaires Tally sont en brouillon. Le code est là mais éteint (`OUVERTE`, inscription.js) jusqu'à leur publication.
 - Choix proposés : on peut jouer sans s'inscrire, passer une question ; la case pour être recontacté n'est pas cochée d'avance.
 - Bancs `inscription` et `inscription-sans`, sur une fausse page Tally ; prouvés en ôtant le contrôle de l'origine des messages, puis la mémoire des questions. Pas encore vu : les vrais formulaires dans la carte (il faut les publier).
+
+## 23/12/2026 · La maison où l'on circule, son ordinateur, l'icône de Vitisoft, les fenêtres de Solumatic
+
+**Demande de Teddy** : l'icône de Vitisoft remplacée sur le PC ; « tu rajoutes un PC utilisable dans la maison dans son bureau. et surtout tu rationnalise les pièces histoire qu'on puisse circuler avec les portes et tout. et tu respectes le nombres de fenetres dans le bureau de Solumatic ».
+
+- La maison : toutes les portes de 1 à 1,6 m, les battants à plat contre les murs, l'escalier ouvert et large de 1,18 m, les meubles sortis des passages (le secrétaire et deux consoles retirés).
+- L'ordinateur du bureau de l'étage : les mêmes applis que celui du chai. Le chèque se dépose toujours d'abord au bureau du chai.
+- L'icône de Vitisoft : l'image de Teddy, en WebP de 5 Ko.
+- Solumatic, façade sud : quatre fenêtres au lieu de sept, l'enseigne recentrée et agrandie au-dessus des deux du milieu, d'après la photo. Le journal du 18/12 disait « quatre à droite » de l'enseigne : une seule. Les trois autres façades étaient justes.
+- Bancs : `circuler` (nouveau) et `abords` (le compte exact), prouvés en remettant des défauts ; `maison`, `chat`, `ordinateur`, `solumatic`, `scintillement`, `sauvegarde`.

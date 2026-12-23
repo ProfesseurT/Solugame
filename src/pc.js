@@ -32,6 +32,7 @@ import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSIO
 import { VRAC as VX } from './textes.js'; // (la mission 5 : la commande de la coopérative, sa facture, son DAE, la DRM de décembre)
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
+import { ICONE_VITISOFT } from './icone-vitisoft.js';
 import { son } from './audio.js';
 import { $, esc, eur, dateJeu, jourDe } from './outils.js';
 import { Caisse } from './caisse.js';
@@ -45,7 +46,7 @@ const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'o
 const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
-const ICONES = { vitisoft: '<svg viewBox="0 0 24 24"><path d="M8.6 5.6a7.6 7.6 0 1 0 6.8 0" fill="none" stroke="#fff" stroke-width="3.4"/></svg>', bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
+const ICONES = { vitisoft: `<img src="${ICONE_VITISOFT}" alt="">`, bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
   // la caisse de Vitisoft (le lendemain des portes ouvertes) : le O du logo sur un tiroir-caisse
   caisse: '<svg viewBox="0 0 24 24"><path d="M3 15h18v6H3z" fill="#fff"/><path d="M9.6 4.2a4.4 4.4 0 1 0 4.8 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 18h4" stroke="#5e2b44" stroke-width="1.6"/></svg>',
   brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>',

@@ -43,7 +43,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
-import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
+import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
@@ -1326,7 +1326,7 @@ const etqFete = hud.action(''); ETQ_ACTION.push(etqFete);
 // le portable parti sur le parvis (le jour J) : plus de « S'asseoir au portable » au bureau du chai
 { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(bureau), 'chaise'); Object.defineProperty(bureau, 'chaise', { get() { return !portesOuvertes.portableAilleurs && d.get.call(this); } }); }
 // se lever de la caisse (pc.js : lever ; échap) : la mission le sait (mission4.js : quitterCaisse) ; sinon, le bureau du chai
-{ const leverBureau = jeu.leverPortable; jeu.leverPortable = () => { if (portesOuvertes.aLaCaisse) portesOuvertes.quitterCaisse(); else leverBureau(); }; }
+{ const leverBureau = jeu.leverPortable; jeu.leverPortable = () => { if (portesOuvertes.aLaCaisse) portesOuvertes.quitterCaisse(); else if (maison.auPoste) maison.lever(); else leverBureau(); }; } // (ou l'ordinateur de la maison)
 // Le chien du domaine (chien.js) : il vit dans la cour, s'écarte de tout véhicule qui roule vers lui, se laisse caresser,
 // dort à la maison. mobiles : ce qui peut rouler (les véhicules du joueur, la remorque, le transpalette de Marc) ; gens :
 // ce qu'il ne traverse pas (le joueur à pied, les ouvriers du parvis, Marc)
@@ -1361,7 +1361,9 @@ const chat = new Chat({
 parvis.chat = chat;
 // la maison du domaine, visitable (maison.js) : sa porte, ses pièces, son lit (on y dort), la caméra dedans, ce qui y vit
 const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chat, monde: MONDE_MAISON,
-  regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin) });
+  regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin), pc,
+  // (l'ordinateur de la maison : le chèque se dépose d'abord au bureau du chai ; le jour J, l'ordinateur est sur le parvis)
+  refusPoste: () => (mission.chequeADeposer ? [{ txt: 'D\'abord le chèque : je le dépose au bureau du chai.' }] : portesOuvertes.portableAilleurs ? [{ txt: 'Pas maintenant : on m\'attend pour les portes ouvertes.' }] : null) });
 ETQ_ACTION.push(...maison.etiquettes);
 const avecChat = () => !jeu.dedans || jeu.dedans === 'maison'; // (le chat : dehors, ou dans la maison, où il entre aussi)
 // la veille et le lendemain des portes ouvertes, côté monde (fete.js) : la cour rangée, l'installation, le matériel rendu
@@ -2771,7 +2773,7 @@ function miseAJour(dt) {
   if (gestes.actif && (joueur.air > 0 || joueur.franch || joueur.enVol || joueur.bondT > 0)) joueur.poser();
   lireEntrees();
   joueur.telephone = tel.ouvert; // le personnage lève son téléphone quand on l'ouvre
-  bureau.avant(); // assis au portable : les mains sur le clavier ; après un appel passé depuis le portable, on y revient
+  if (maison.auPoste) maison.avant(); else bureau.avant(); // assis au portable : les mains sur le clavier ; après un appel passé depuis le portable, on y revient
   if (gestes.actif) {
     // un geste se joue (monter, descendre, porter les cartons) : il mène le personnage ; le véhicule reste à l'arrêt.
     // Doigt posé ou touche de direction enfoncée : une scène de cartons se joue trois fois plus vite.
@@ -3465,7 +3467,7 @@ window.CL = {
   // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
   auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, 0, LIT.y); this.step(3); }, // (à l'étage, tourné vers le lit)
   get maison() { return maison; },
-  LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
+  LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, PORTES_HAUT_MAISON: PORTES_HAUT_M, POSTE_MAISON: POSTE_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {

@@ -53,12 +53,13 @@ export const FEN = { y0: 0.9, y1: 2.55 };
 export const VITRINES = [], VITRINE = { l: 1.8, y0: 0.45, y1: 2.4 };
 // les fenêtres des murs extérieurs : [mur, position le long, largeur, genre] (sud et nord : x ; est et ouest : z). D'après
 // les photos de Teddy (18/12/2026) : au sud, la devanture, la baie d'Atlas sous son porche, le parement de pierre d'Atlas
-// (plus de fenêtres entre les deux), celles de Soleil sous l'enseigne, puis celles du plateau téléphonique ; à l'ouest, au
+// (plus de fenêtres entre les deux), puis quatre fenêtres, pas une de plus (Teddy, 23/12/2026 : « tu respectes le nombre
+// de fenêtres » ; le plan aussi : deux à Soleil, deux au plateau) : une après la pierre, deux sous l'enseigne, une à droite ; à l'ouest, au
 // bout du parement de pierre qui tourne l'angle, la baie coulissante d'Atlas (genre 'baie' : du sol à BAIE.h), puis six
-// fenêtres. Leur largeur aussi d'après les photos (1,4 m au sud et à l'ouest, 1,6 m à l'est, 1,8 m au nord). Toutes à
+// fenêtres. Leur largeur aussi d'après les photos (2 m au sud, 1,4 m à l'ouest, 1,6 m à l'est, 1,8 m au nord). Toutes à
 // 25 cm au moins des cloisons qui touchent le mur.
 export const FENETRES = [
-  ...[12.6, 10.9, 9.2, 7.5, 5.0, 3.3, 1.6].map(u => ['s', X(u), 1.4]),
+  ...[12.55, 9.1, 5.45, 2.1].map(u => ['s', X(u), 2.0]),
   ...[11.2, 14.22, 17.05, 19.67, 22.75].map(v => ['e', Z(v), 1.6]),
   ...[4.98, 7.92, 10.9, 13.85].map(u => ['n', X(u), 1.8]),
   ['o', Z(3.0), 2.4, 'baie'], ...[10.6, 13.4, 16.45, 19.08, 21.88, 24.5].map(v => ['o', Z(v), 1.4]),
@@ -67,7 +68,7 @@ export const BAIE = { h: 2.25 };
 // le volet roulant blanc de chaque fenêtre, la part baissée (la même dehors, monde.js, et dedans) : d'après les photos, à
 // moitié au plateau téléphonique, presque tout à fait à Soleil ; à l'ouest, les six tout à fait ; au nord, trois baissés et
 // le dernier à moitié ; à l'est, de la moitié à tout à fait ; la baie, levé
-export const VOLETS = FENETRES.map(([m, p, , g], i) => (g === 'baie' ? 0 : m === 's' ? (p > X(6.5) ? 0.5 : 0.85) : m === 'o' ? 1 : m === 'n' ? (p < X(13) ? 0.55 : 1) : [0.6, 1, 0.75, 0.5, 0.9, 0.65, 1, 0.55][i % 8]));
+export const VOLETS = FENETRES.map(([m, p, , g], i) => (g === 'baie' ? 0 : m === 's' ? (p > X(6.5) ? 0.5 : 0.85) : m === 'o' ? 1 : m === 'n' ? (p < X(13) ? 0.55 : 1) : [0.6, 1, 0.75, 0.5, 0.9, 0.65, 1, 0.55][(i + 3) % 8]));
 
 /* Les cloisons du plan, en mètres (axes) : ['u', u, v0, v1, portes] (le long de v) ou ['v', v, u0, u1, portes] (le long
    de u). Une porte : [centre (en mètres du plan), largeur (en vrais mètres : le plan grandit, pas les portes), charnière

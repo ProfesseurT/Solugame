@@ -4300,10 +4300,10 @@ void main() {
       for (const [dz, y, w, h, c] of [[-0.55, 1.5, 0.3, 0.5, 0], [-0.25, 0.7, 0.22, 0.45, 1], [0.35, 1.2, 0.4, 0.6, 0], [0.62, 0.45, 0.25, 0.3, 1], [0.2, 1.9, 0.2, 0.25, 0], [-0.72, 0.4, 0.18, 0.4, 0], [0.7, 1.75, 0.16, 0.5, 1], [-0.4, 1.95, 0.35, 0.2, 1], [0.45, 0.3, 0.3, 0.25, 0]]) E(w, h, 0.004, c ? '#8c9599' : '#d3d6d4', y, 0.0915, PT.z + dz, D);
       for (const d of [-1, 1]) E(0.18, 0.03, 0.06, '#7d8288', 1.05, 0.1, PT.z + d * 0.12);
       L.push(B(0.6, 0.02, PT.l + 0.3, BETON, X1 + 0.3, 0.08, PT.z));
-      // l'enseigne, au-dessus des fenêtres de Soleil (photo de la devanture) : un panneau rigide gris clair, le logo ; sa propre
+      // l'enseigne, au-dessus des deux fenêtres du milieu (photo de la devanture) : un panneau rigide gris clair, le logo ; sa propre
       // texture, son chant d'aluminium (dans le toit) ; posée devant les lés d'enduit (6 cm), jamais dans leur plan
       {
-        const bx = uX(10.05), by = 3.55, bw = 4.9, bh = 1.2, FOND = '#d9dde2';
+        const bx = uX(7.275), by = 3.49, bw = 5.6, bh = 1.45, FOND = '#d9dde2';
         Su(bw + 0.05, bh + 0.05, 0.03, '#b9bdc2', by, 0.075, bx, toitS);
         // (sans copie gardée, une fois envoyée à la carte graphique : modeles.js, texturePeinte)
         const tex = texturePeinte(1024, Math.round(1024 * bh / bw), (c, W, H2) => {

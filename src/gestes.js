@@ -913,7 +913,7 @@ export class Gestes {
       ...this.allerA(() => B.devant, () => Math.atan2(C.x - B.devant.x, C.z - B.devant.z)),
       {
         duree: 0.9,
-        debut: () => { const j = this.j; A.x = j.pos.x; A.z = j.pos.z; A.h = j.h; j.assis = true; j.transition = 0; j.baisse = 0.1; j.v = 0; },
+        debut: () => { const j = this.j; A.x = j.pos.x; A.z = j.pos.z; A.h = j.h; j.assis = true; j.transition = 0; j.baisse = 0.1; j.v = 0; j.y0 = B.y ?? 0; }, // (y0 : les pieds sur le plancher de l'étage)
         maj: (dt, t, u) => {
           const j = this.j, g = j.m.groupe, k = lisse(u * 1.3);
           g.position.set(mix(A.x, C.x, k), B.y ?? 0, mix(A.z, C.z, k)); g.rotation.set(0, A.h + angleVers(A.h, C.h) * k, 0); // (B.y : le plancher ; le lit de l'étage)
@@ -939,7 +939,7 @@ export class Gestes {
     }, {
       action: () => {
         const j = this.j;
-        j.pos.set(B.devant.x, B.y ?? 0, B.devant.z); j.h = j.hv = C.h; j.v = 0;
+        j.pos.set(B.devant.x, B.y ?? 0, B.devant.z); j.h = j.hv = C.h; j.v = 0; j.y0 = 0;
         j.assis = false; j.transition = null; j.baisse = undefined; j.sync(0.016, 0);
       },
     }], fin);
