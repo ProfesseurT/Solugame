@@ -998,6 +998,8 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 .aide summary{cursor:pointer;width:max-content;margin:0 auto;padding:4px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;list-style:none}
 .aide summary::-webkit-details-marker{display:none}
 .aide p{margin:6px 0 0}
+#bt-domaine{max-width:100%;border:0;background:none;padding:6px 10px;font:700 13px/1.3 var(--ui);opacity:.92;overflow-wrap:anywhere}
+#bt-domaine u{text-underline-offset:3px} #bt-domaine.neuf{margin:4px 0;padding:8px 14px;border:1px solid rgba(255,250,242,.45);border-radius:999px;background:rgba(14,12,22,.45);opacity:1}
 #bt-partie{border:0;background:none;padding:6px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;opacity:.92}
 /* « Ma partie » (partie.js) */
 :is(#ma-partie,#partage){width:min(100% - 24px,440px);max-height:calc(100% - 24px - var(--st) - var(--sb));box-sizing:border-box;padding:20px 18px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -1010,6 +1012,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 :is(#ma-partie,#partage) button:disabled{opacity:.4;cursor:default}
 :is(#ma-partie,#partage) button.rouge{background:#b3262b;border-color:#b3262b} :is(#ma-partie,#partage) button.plein{background:var(--vitisoft);border-color:var(--vitisoft);color:var(--encre)}
 #mp-fermer{width:100%;margin-top:18px}
+#mp-domaine{width:100%;height:46px;box-sizing:border-box;margin-top:10px;padding:8px 12px;border:1px solid rgba(255,250,242,.3);border-radius:12px;background:var(--nuit);color:inherit;font:700 17px/1.3 var(--ui);user-select:text;-webkit-user-select:text}
 #mp-texte{width:100%;height:64px;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid rgba(255,250,242,.3);border-radius:12px;resize:none;background:var(--nuit);color:inherit;font:400 16px/1.3 var(--ui);user-select:text;-webkit-user-select:text;touch-action:auto}
 #mp-dit{color:#c8f2a8;font-weight:700} #mp-dit.non{color:#ffb0a8} #mp-dit:empty{display:none}
 /* L'appareil photo (photo.js) : l'interface du jeu disparaît (#jeu.photo), la fenêtre claire est ce qui sera sur la carte
@@ -1204,6 +1207,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
           <span class="mi-t">L'habillage</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
       </ol>
       <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite ; son appareil photo fige le monde pour une carte postale.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. P : appareil photo. M : son. F : plein écran. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
+      <button id="bt-domaine"></button>
       <button id="bt-partie">Ma partie : exporter, importer, recommencer</button>
       <p class="version" id="acc-carnet"></p>
       <p class="version">Démo 1.0 · un jeu original de l'équipe Solumatic</p>
@@ -1239,6 +1243,10 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
     <p id="mp-etat"></p>
     <p id="mp-dit" role="status"></p>
     <div id="mp-choix">
+      <h3><label for="mp-domaine">Le nom de votre domaine</label></h3>
+      <p>Le jeu le porte partout : l'arche, le van, les factures, les invitations.</p>
+      <input id="mp-domaine" type="text" maxlength="40" enterkeyhint="done" autocomplete="organization" spellcheck="false">
+      <div class="mp-l"><button id="mp-domaine-ok" class="plein">Enregistrer le nom</button></div>
       <h3>Exporter</h3>
       <p>Pour la garder ailleurs, ou la continuer sur un autre appareil.</p>
       <div class="mp-l"><button id="mp-exporter">Enregistrer un fichier</button><button id="mp-copier">Copier en texte</button></div>

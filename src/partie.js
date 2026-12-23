@@ -7,6 +7,7 @@
 // recommencer rechargent la page : tout repart de ce qui est gardé.
 import { MA_PARTIE as T } from './textes.js';
 import { SAUVE } from './sauvegarde.js';
+import { nomDomaine, nommerDomaine, DOMAINE_DEFAUT, quandDomaine } from './outils.js';
 
 const $ = id => document.getElementById(id);
 const MAX = 2e6; // (caractères : une partie en fait quelques milliers)
@@ -32,6 +33,20 @@ function choix() {
   const rien = !SAUVE.aGarder;
   for (const id of ['mp-exporter', 'mp-copier', 'mp-zero']) $(id).disabled = !!SAUVE.essai || rien;
   for (const id of ['mp-choisir', 'mp-coller', 'mp-texte']) $(id).disabled = !!SAUVE.essai;
+  $('mp-domaine').value = nomDomaine(); $('mp-domaine').placeholder = DOMAINE_DEFAUT;
+}
+// Le nom du domaine (outils.js) : le lien de l'accueil le propose une fois en évidence (neuf : la fenêtre jamais ouverte
+// dessus, aucun nom donné), puis le rappelle ; la fenêtre le change, à chaud (un essai du jeu fini : sans rien garder)
+const VU = 'tournee-generale-domaine-vu';
+const vu = () => { try { return nomDomaine() !== DOMAINE_DEFAUT || !!localStorage.getItem(VU); } catch (_) { return true; } };
+function lien() {
+  const b = $('bt-domaine'), neuf = !vu();
+  b.classList.toggle('neuf', neuf); b.replaceChildren();
+  if (neuf) b.textContent = T.domaine.neuf; else { const u = document.createElement('u'); u.textContent = T.domaine.lien(nomDomaine()); b.append(u); }
+}
+function nommer() {
+  const avant = nomDomaine(), n = nommerDomaine($('mp-domaine').value, !SAUVE.essai && !SAUVE.clos);
+  $('mp-domaine').value = n; dire(n === avant ? T.domaine.meme : n === DOMAINE_DEFAUT ? T.domaine.defaut(n) : T.domaine.change(n));
 }
 async function exporter() {
   const d = new Date(), z = n => String(n).padStart(2, '0'), nom = `tournee-generale-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.txt`;
@@ -69,6 +84,10 @@ export const maPartie = {
     // rien de ce qu'on fait ici n'atteint le jeu derrière (controles.js écoute la page entière)
     for (const e of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) D.addEventListener(e, x => x.stopPropagation());
     $('bt-partie').addEventListener('click', () => this.ouvrir());
+    $('bt-domaine').addEventListener('click', () => this.ouvrir('domaine'));
+    $('mp-domaine-ok').addEventListener('click', nommer);
+    $('mp-domaine').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nommer(); } });
+    lien(); quandDomaine(lien);
     $('mp-fermer').addEventListener('click', () => D.close());
     $('mp-exporter').addEventListener('click', exporter);
     $('mp-copier').addEventListener('click', copier);
@@ -89,5 +108,9 @@ export const maPartie = {
     if (!D.open) D.showModal();
     confirmer(titre, texte, oui, () => { seule = false; D.close(); f(); });
   },
-  ouvrir() { C.sauver(); choix(); dire(''); const D = $('ma-partie'); if (!D.open) D.showModal(); D.scrollTop = 0; },
+  // quoi : 'domaine', le nom du domaine sous le doigt (le lien de l'accueil, les Réglages du téléphone)
+  ouvrir(quoi) {
+    C.sauver(); choix(); dire(''); const D = $('ma-partie'); if (!D.open) D.showModal(); D.scrollTop = 0;
+    if (quoi === 'domaine') { try { localStorage.setItem(VU, '1'); } catch (_) { /* navigation privée */ } lien(); $('mp-domaine').focus(); $('mp-domaine').select(); } else $('mp-fermer').focus();
+  },
 };

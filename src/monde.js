@@ -4,7 +4,7 @@
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU } from './modeles.js';
-import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
+import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
 import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
@@ -219,6 +219,7 @@ class Atlas {
     const tex = texturePeinte(1024, H, c => {
       for (const { px, py, w, h, dessin } of this.cases) { c.save(); c.translate(px, py); c.beginPath(); c.rect(0, 0, w, h); c.clip(); dessin(c, w, h); c.restore(); }
     }, 'tot');
+    this.tex = tex; this.H = H;
     // (un rectangle qu'on montre ou cache, la banderole des portes ouvertes : userData.plage, ses sommets dans le maillage)
     const plages = [];
     for (let i = 0, n = 0; i < this.geos.length; i++) { const g = this.geos[i], c = g.attributes.position.count; if (g.userData.plage) plages.push([g.userData.plage, n, c]); n += c; }
@@ -230,6 +231,24 @@ class Atlas {
       this.lumineux.renderOrder = ORDRE.bati; this.lumineux.name = 'intérieurs';
     }
     return m;
+  }
+  // Le nom du domaine a changé (outils.js : nommerDomaine) : seules les cases qui le portent (dessin.domaine : l'arche, le
+  // panneau de direction) sont repeintes, chacune sur un petit canevas, et renvoyées à leur place dans la texture de la carte
+  // graphique (le canevas de l'atlas, lui, a été rendu : le repeindre en entier coûterait ses 10 Mo). Pas encore envoyée :
+  // l'atlas sera peint avec le nouveau nom. Rend le nombre de cases renvoyées.
+  repeindre(renderer) {
+    const tex = this.tex; let n = 0;
+    if (!tex) return 0;
+    if (!tex.userData.envoyee) { tex.userData.repeindre(); return 0; }
+    for (const k of this.cases) {
+      if (!k.dessin.domaine) continue;
+      const cv = document.createElement('canvas'); cv.width = k.w; cv.height = k.h;
+      k.dessin(cv.getContext('2d'), k.w, k.h);
+      const src = new THREE.Texture(cv);
+      renderer.copyTextureToTexture(src, tex, null, new THREE.Vector2(k.px, this.H - k.py - k.h));
+      src.dispose(); cv.width = cv.height = 0; n++;
+    }
+    return n;
   }
 }
 
@@ -2055,7 +2074,7 @@ void main() {
     atlas.poser(W, H, ENSEIGNES.get(cle), w, h, p.x, y, p.z, p.rot);
   }
 
-  // Domaine du Clos Libre
+  // Le domaine (son nom : celui du joueur, outils.js nomDomaine)
   const VOLETS = ['#5d7d8f', '#7a8f6a', '#9aa3ad', '#6b7f99', '#8e6f5a', '#5f8a87'];
   maison({ x: -100, z: -64, w: 16, d: 10, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63', creux: true });
   const FUT = '#7a4a2a', CERCLE = '#3a3a3e', INOX = '#a3aab2';
@@ -2289,8 +2308,14 @@ void main() {
     // le nom du domaine, découpé dans le fer : deux plaques de l'atlas, l'une vers la route, l'autre vers la cour
     const lettres = (c, W, H) => {
       c.clearRect(0, 0, W, H); c.fillStyle = FER; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `bold ${Math.round(H * 0.8)}px Georgia, 'Times New Roman', serif`; c.fillText('DOMAINE DU CLOS LIBRE', W / 2, H * 0.54);
+      // (le nom du joueur, outils.js : un nom long se resserre pour tenir entre les montants)
+      const t = domaine('maj'); let px = Math.round(H * 0.8);
+      c.font = `bold ${px}px Georgia, 'Times New Roman', serif`;
+      const l = c.measureText(t).width;
+      if (l > W * 0.97) { px = Math.floor(px * W * 0.97 / l); c.font = `bold ${px}px Georgia, 'Times New Roman', serif`; }
+      c.fillText(t, W / 2, H * 0.54);
     };
+    lettres.domaine = true; // (repeinte quand le nom change : Atlas.repeindre)
     atlas.poser(768, 70, lettres, 4.6, 0.42, -90, 5.56, Z + 0.02, 0);
     atlas.poser(768, 70, lettres, 4.6, 0.42, -90, 5.56, Z - 0.02, Math.PI);
     // La banderole des portes ouvertes (mission 4 ; Teddy, 28/11/2026), sous l'arche, entre ses montants, lisible des deux
@@ -3811,15 +3836,30 @@ void main() {
     return it;
   }
   // panneau de direction : une flèche blanche cerclée de noir, le nom du lieu (taille de la police en pixels)
+  // (texte : une fonction, le nom du domaine, qui peut changer ; trop long pour la plaque : resserré, puis sur deux lignes)
   const direction = (texte, px) => (c, W, H) => {
+    const txt = typeof texte === 'function' ? texte() : texte, large = W - H / 2 - 22, police = p => `bold ${p}px Arial, sans-serif`;
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(H / 2, 0); c.lineTo(W, 0); c.lineTo(W, H); c.lineTo(H / 2, H); c.closePath(); c.fill();
     c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke();
-    c.fillStyle = '#1d1d1d'; c.font = `bold ${px}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texte, W / 2 + 18, H / 2 + 2);
+    c.fillStyle = '#1d1d1d'; c.font = police(px); c.textAlign = 'center'; c.textBaseline = 'middle';
+    const l = c.measureText(txt).width, mots = txt.split(' ');
+    if (l <= large) { c.fillText(txt, W / 2 + 18, H / 2 + 2); return; }
+    if (l <= large / 0.72 || mots.length < 2) { c.font = police(Math.max(8, Math.floor(px * large / l))); c.fillText(txt, W / 2 + 18, H / 2 + 2); return; }
+    // deux lignes, coupées à l'espace le plus près du milieu
+    let i = 1, mieux = Infinity;
+    for (let k = 1; k < mots.length; k++) { const e = Math.abs(mots.slice(0, k).join(' ').length - txt.length / 2); if (e < mieux) { mieux = e; i = k; } }
+    const L2 = [mots.slice(0, i).join(' '), mots.slice(i).join(' ')], p2 = Math.min(Math.floor(H * 0.4), px);
+    c.font = police(p2);
+    const l2 = Math.max(...L2.map(t => c.measureText(t).width));
+    const p3 = l2 > large ? Math.max(8, Math.floor(p2 * large / l2)) : p2;
+    c.font = police(p3);
+    L2.forEach((t, k) => c.fillText(t, W / 2 + 18, H / 2 + 2 + (k - 0.5) * (p3 + 2)));
   };
   const octo = (c, W, H, fond) => { c.beginPath(); for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; c.lineTo(W / 2 + Math.cos(a) * W / 2 * 0.98, H / 2 + Math.sin(a) * H / 2 * 0.98); } c.closePath(); c.fillStyle = fond; c.fill(); };
   panneau((c, W, H) => { octo(c, W, H, '#fff'); c.save(); c.translate(W * 0.04, H * 0.04); c.scale(0.92, 0.92); octo(c, W, H, '#c8202a'); c.restore(); c.fillStyle = '#fff'; c.font = 'bold 78px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', W / 2, H / 2 + 4); }, 0.8, 0.8, 90.4, 2.2, 4.5, Math.PI); // (en retrait du coin : une remorque qui tourne vers l'ouest au stop, après avoir cédé le passage, ne s'y prend plus)
   panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('50', W / 2, H / 2 + 6); }, 0.7, 0.7, 24, 2.2, 16.6, -Math.PI / 2);
-  panneau(direction('Domaine du Clos Libre', 30), 2.2, 0.36, -93.8, 2.0, 5.6, 0); // (à l'ouest de l'allée : hors du virage d'un tracteur et de sa remorque qui y entrent en venant du bourg)
+  const versDomaine = direction(nomDomaine, 30); versDomaine.domaine = true; // (repeint quand le nom change : Atlas.repeindre)
+  panneau(versDomaine, 2.2, 0.36, -93.8, 2.0, 5.6, 0); // (à l'ouest de l'allée : hors du virage d'un tracteur et de sa remorque qui y entrent en venant du bourg)
   panneau(direction('Château', 34), 1.5, 0.34, -171.2, 2.0, 4.4, 0); // à l'embranchement de la route du château (un peu en retrait du coin : un van qui y tourne sur sa file ne le frôle pas)
 
   yield 'entrepot'; // (le chargement : main.js rend la main au navigateur, la barre avance)
@@ -5904,5 +5944,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }

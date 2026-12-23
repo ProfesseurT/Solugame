@@ -9,8 +9,8 @@ import { son } from './audio.js';
 import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
-import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe } from './outils.js';
-import { JOURNEES as JX, HORS, PARTAGE } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
+import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe, nomDomaine } from './outils.js';
+import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
 import { succes } from './succes.js'; // (le carnet)
 
 export const ICONES = {
@@ -142,7 +142,7 @@ export class Telephone {
       case 'credits': this.app = 'credits'; break;
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'plein': this.jeu.plein.basculer(); setTimeout(() => { if (this.ouvert && this.app === 'reglages') this.afficher(); }, 350); return; // (le navigateur répond un peu après)
-      case 'partie': this.jeu.maPartie(); return; // (exporter, importer, recommencer : partie.js)
+      case 'partie': this.jeu.maPartie(arg); return; // (exporter, importer, recommencer : partie.js)
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Pas dans le jeu.'); return; // (pas de « jeu complet » promis : règle de vérité)
       // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js) ; la caisse des portes
@@ -842,6 +842,7 @@ export class Telephone {
       <div class="reg-choix"><button class="ap-bt${!f ? ' plein' : ''}" data-a="heros:${id(false, a2)}">Vigneron</button><button class="ap-bt${f ? ' plein' : ''}" data-a="heros:${id(true, a2)}">Vigneronne</button></div>
       <div class="reg-choix">${[false, true].map(a => `<button class="ap-bt${a === a2 ? ' plein' : ''}" data-a="heros:${id(f, a)}"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;background:${HEROS[id(f, a)].peau}"></i>Apparence ${a ? 2 : 1}</button>`).join('')}</div>
       <p class="ap-h">Ma partie</p>
+      <button class="reg" data-a="partie:domaine"><span>${esc(MP.domaine.reglage)}</span><b>${esc(nomDomaine())} ›</b></button>
       <button class="reg" data-a="partie"><span>Exporter, importer, recommencer</span><b>›</b></button>
       <p class="ap-note">Tournée générale · ${esc(VERSION)} · un jeu original de l'équipe Solumatic</p></div>`;
   }

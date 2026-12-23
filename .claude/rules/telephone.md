@@ -24,3 +24,4 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 
 (24/12/2026) L'appli « Appareil photo » (`APPS`, `ICONES.photo`, `.ic.photo`) : `ouvrir:photo` range le téléphone et sort l'appareil (`jeu.photo()`, photo.js) ; refusé, le téléphone revient avec un mot (`PARTAGE.refus`). Réglages : sur iPhone et iPad (ou `?ios`), « Plein écran sur iPhone » explique « Sur l'écran d'accueil » (textes.js `PARTAGE.ios` ; le jeu déjà installé : il le dit).
 (24/12/2026) L'appli « Carnet » (`carnet`, `carnetVue` : succès ou statistiques ; succes.js) : l'avancement, les sept familles, les cachés (« ??? » et un indice), les paliers et leur suite, les statistiques. Septième icône de l'écran d'accueil.
+(24/12/2026) Réglages, « Ma partie » : la ligne « Le nom de votre domaine » (`partie:domaine`, `jeu.maPartie('domaine')`) ; le téléphone ouvert est redessiné quand le nom change (main.js `quandDomaine`).

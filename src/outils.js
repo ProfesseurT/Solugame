@@ -38,9 +38,6 @@ export const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, ma
 // la page : un élément par son id ; un texte sûr dans du HTML
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// PROVISOIRE (lot « partage », 24/12/2026) : le nom du domaine. Un autre lot le rend personnalisable et écrit la vraie
-// fonction nomDomaine : à la fusion, garder la sienne et retirer celle-ci.
-export function nomDomaine() { return 'Domaine du Clos Libre'; }
 // la première lettre en capitale (« mercredi 9 décembre » en tête de phrase)
 export const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -185,5 +182,89 @@ export function minutesOuvertes(de, a, genre) {
   const [o, f] = HORAIRES[genre] || HORAIRES.commerce;
   let n = 0;
   for (let j = jourDe(de); j <= jourDe(a); j++) n += Math.max(0, Math.min(a, j * 1440 + f) - Math.max(de, j * 1440 + o));
+  return n;
+}
+
+/* Le domaine au nom du joueur (24/12/2026). Le vigneron qui joue donne le nom de son domaine (l'accueil, « Ma partie ») : tout
+   le jeu le porte (les dialogues, les documents de Vitisoft et de Gamma 2, Brevo, Viticode, la caisse, l'arche, le panneau,
+   le van). Par défaut, le domaine de la fiction. Gardé dans le navigateur (une préférence : exportée et importée avec la
+   partie, sauvegarde.js), relu et nettoyé à chaque fois.
+   - nomDomaine() : le nom, tel quel (« Domaine du Clos Libre », « Château Les Trois Ormes ») ;
+   - domaine(forme) : le nom dans une phrase. 'du' (« du Domaine ... », « de la Maison ... », « des Vignobles ... », « de
+     Dupont & Fils »), 'au' (« au Domaine ... », « chez Dupont & Fils »), 'Le' (en tête de phrase : « Le Domaine ... »,
+     « Dupont & Fils »), 'maj' (en capitales), 'tete' et 'court' (« Domaine du » et « Clos Libre » : les deux lignes du van),
+     'sms' (dans l'alphabet GSM : un seul caractère hors de cet alphabet, « ê », « ç », et chaque SMS ne compte plus que
+     70 caractères ; le compte affiché par Brevo reste celui du message, brevo.js nSms), 'exp' (l'expéditeur du SMS :
+     en capitales, 11 caractères au plus) ;
+   - nommerDomaine(t) : le nom donné par le joueur, nettoyé (ni balise, ni signe hors d'un nom, 40 caractères au plus) ;
+     vide : le nom par défaut. Ceux qui l'affichent sont prévenus (quandDomaine) : les textes (lierDomaine), l'atlas des
+     enseignes, le van, l'affiche ;
+   - D : dans textes.js, la place du nom dans un texte écrit une fois (un caractère de la zone privée par forme) ;
+     lierDomaine(racines) y met le nom, et l'y remet quand il change. Jamais dans une fonction : elle appelle domaine(). */
+export const DOMAINE_DEFAUT = 'Domaine du Clos Libre';
+export const DOMAINE_MAX = 40;
+const CLE_DOMAINE = 'tournee-generale-domaine';
+const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'; // (l'alphabet des SMS, comme brevo.js)
+// le nom saisi, nettoyé : les balises ôtées, puis rien que des lettres, des chiffres, l'espace et « ' & . , - » ; '' si rien n'en reste
+export function nettoyerDomaine(t) {
+  let s = String(t ?? '').slice(0, 2000).normalize('NFC').replace(/<[^>]*>?/g, ' ').replace(/[’‘`´]/g, '\'');
+  s = s.replace(/[^\p{L}\p{N} '&.,-]/gu, ' ').replace(/\s+/g, ' ').replace(/^[ '&.,-]+/, '').trim();
+  if (s.length > DOMAINE_MAX) { s = s.slice(0, DOMAINE_MAX + 1); s = (s.lastIndexOf(' ') > DOMAINE_MAX * 0.6 ? s.slice(0, s.lastIndexOf(' ')) : s.slice(0, DOMAINE_MAX)); }
+  s = s.replace(/[ '&,-]+$/, '').replace(/ (du|des|de la|de l|de|d|la|le|les|l|et|aux?|en)$/i, '').replace(/[ '&,-]+$/, '');
+  return /\p{L}/u.test(s) ? s : '';
+}
+const lireDomaine = () => { try { return nettoyerDomaine(localStorage.getItem(CLE_DOMAINE)); } catch (_) { return ''; } };
+let NOM = lireDomaine() || DOMAINE_DEFAUT, FORMES = null;
+// l'article d'après le premier mot : « Le », « La », « Les », « L' » déjà là ; un nom commun connu ; sinon un nom propre
+const MASC = /^(domaine|ch[âa]teau|clos|mas|vignoble|cellier|manoir|prieur[ée]|moulin|chai|caveau|logis|castel|cru|champagne|groupement)$/i;
+const FEM = /^(maison|cave|bastide|ferme|closerie|commanderie|tour|villa|vigne|m[ée]tairie|coop[ée]rative|famille)$/i;
+const VOY = /^(abbaye|ermitage|hermitage|enclos|[ée]curie|h[ée]ritage|exploitation)$/i;
+const PLUR = /^(domaines|ch[âa]teaux|vignobles|vignes|caves|celliers|closeries|terres|coteaux|h[ée]ritiers|fr[èe]res|s[œo]eurs)$/i;
+function formes(n) {
+  const m = /^(les|le|la|l')\s*(.+)$/i.exec(n), mot = (m ? m[2] : n).split(/[ ']/)[0];
+  const art = m ? m[1].toLowerCase() : PLUR.test(mot) ? 'les' : VOY.test(mot) ? 'l\'' : MASC.test(mot) ? 'le' : FEM.test(mot) ? 'la' : '';
+  const r = m ? m[2] : n, voy = /^[aeiouyàâäéèêëîïôöùûüœ]/i.test(n);
+  const F = art === 'le' ? { du: 'du ' + r, au: 'au ' + r, Le: 'Le ' + r } : art === 'la' ? { du: 'de la ' + r, au: 'à la ' + r, Le: 'La ' + r }
+    : art === 'les' ? { du: 'des ' + r, au: 'aux ' + r, Le: 'Les ' + r } : art === 'l\'' ? { du: 'de l\'' + r, au: 'à l\'' + r, Le: 'L\'' + r }
+      : { du: (voy ? 'd\'' : 'de ') + n, au: 'chez ' + n, Le: n };
+  // les deux lignes du van : « Domaine du » au-dessus de « Clos Libre » ; un nom sans nom commun en tête : une seule ligne
+  const t = /^((?:les?|la|l')?\s*\S+?(?:\s+(?:du|des|de la|de l'|de|d'))?)(?:\s+|(?<=')\s*)(\S.*)$/i.exec(n), coupe = t && (MASC.test(mot) || FEM.test(mot) || VOY.test(mot) || PLUR.test(mot));
+  F.nom = n; F.maj = n.toLocaleUpperCase('fr-FR'); F.tete = coupe ? t[1] : ''; F.court = coupe ? t[2] : n;
+  // l'alphabet GSM : un accent qu'il n'a pas tombe (« ê » : « e »), le reste est ôté
+  const gsm = s => [...s.replace(/œ/g, 'oe').replace(/Œ/g, 'OE')].map(c => (GSM.includes(c) ? c : c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))).filter(c => c && [...c].every(x => GSM.includes(x))).join('');
+  F.sms = gsm(n);
+  F.exp = F.court.replace(/œ/gi, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 11).trim() || 'DOMAINE';
+  return F;
+}
+export const nomDomaine = () => NOM;
+export const domaine = forme => (FORMES || (FORMES = formes(NOM)))[forme] ?? NOM;
+export const D = { nom: '\ue000', du: '\ue001', au: '\ue002', Le: '\ue003', maj: '\ue004', sms: '\ue005', exp: '\ue006' };
+const ORDRE_D = ['nom', 'du', 'au', 'Le', 'maj', 'sms', 'exp'], LIES = [], ABONNES = [];
+const resoudre = g => g.replace(/[\ue000-\ue006]/g, c => domaine(ORDRE_D[c.charCodeAt(0) - 0xe000]));
+// les textes écrits une fois (textes.js) : chaque texte qui porte une place du nom est retenu (son objet, sa clé, son gabarit)
+export function lierDomaine(racines) {
+  const vus = new Set();
+  const voir = o => {
+    if (!o || typeof o !== 'object' || vus.has(o)) return;
+    vus.add(o);
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'string') { if (/[\ue000-\ue006]/.test(v)) { LIES.push([o, k, v]); o[k] = resoudre(v); } } else voir(v);
+    }
+  };
+  voir(racines);
+}
+// f(nom) : appelée quand le nom change (repeindre une enseigne, une affiche)
+export const quandDomaine = f => { ABONNES.push(f); };
+// le nom donné par le joueur ; rend le nom gardé. garder : faux, rien n'est écrit dans le navigateur (le jeu fini à l'essai)
+export function nommerDomaine(t, garder = true) {
+  const n = nettoyerDomaine(t) || DOMAINE_DEFAUT, change = n !== NOM;
+  if (garder) try { if (n === DOMAINE_DEFAUT) localStorage.removeItem(CLE_DOMAINE); else localStorage.setItem(CLE_DOMAINE, n); } catch (_) { /* navigation privée */ }
+  if (!change) return n;
+  NOM = n; FORMES = null;
+  for (const [o, k, g] of LIES) o[k] = resoudre(g);
+  for (const f of ABONNES) try { f(n); } catch (_) { /* une enseigne pas encore construite */ }
+  // (le carnet de succès : un nom à soi)
+  if (n !== DOMAINE_DEFAUT) try { window.dispatchEvent(new CustomEvent('tg-succes', { detail: 'domaine-nomme' })); } catch (_) { /* hors d'une page */ }
   return n;
 }

@@ -27,7 +27,7 @@ import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habi
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
-import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule, typographie } from './outils.js';
+import { hasard, lisse, $, ouvert, dateJeu, jourDe, heureDe, majuscule, typographie, quandDomaine, nomDomaine, nommerDomaine, domaine } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
@@ -69,7 +69,6 @@ import { maPartie } from './partie.js';
 import { Photo } from './photo.js';
 import { partage, carteMission, CARTE, polices as policesPartage, titre as titrePartage } from './partage.js';
 import { PARTAGE } from './textes.js';
-import { nomDomaine } from './outils.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
@@ -3493,7 +3492,16 @@ const IDS = MISSIONS.liste.map(M => M.id);
 const ouverte = (G, i) => i === 0 || !!G[IDS[i - 1]] || !!G[IDS[i]];
 let aJouer = IDS[0];
 maPartie.brancher({ sauver, libelle: P => MISSIONS.enCours[libelle(P)] }); // (« Ma partie » : l'accueil et les Réglages du téléphone)
-jeu.maPartie = () => maPartie.ouvrir();
+jeu.maPartie = quoi => maPartie.ouvrir(quoi); // (quoi : 'domaine', le nom du domaine sous le doigt)
+// Le nom du domaine change (outils.js : nommerDomaine ; les textes suivent tout seuls, lierDomaine) : ce qui le porte dans le
+// monde est repeint à chaud. L'arche et le panneau de direction : leurs deux cases de l'atlas des enseignes, renvoyées à la
+// carte graphique (monde.js : Atlas.repeindre) ; le van (engins.js) et l'affiche du château : leur texture repeinte au
+// prochain envoi ; le téléphone ouvert (les Réglages) : redessiné.
+quandDomaine(() => {
+  monde.repeindreDomaine(renderer);
+  if (affiche) affiche.material.map.userData.repeindre();
+  if (tel.ouvert) tel.afficher();
+});
 function missionsAccueil() {
   const G = SAUVE.gagnees, P = SAUVE.partie, reprise = !!(P && P.etat);
   const k = IDS.findIndex((id, i) => ouverte(G, i) && !G[id]);
@@ -3555,6 +3563,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
