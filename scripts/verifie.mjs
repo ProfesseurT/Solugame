@@ -51,6 +51,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'traitement', '390x844', 'traitement']).then(r => ({ ...r, nom: 'mission 2, journée de traitement' })),
   lancer(['scripts/essai.mjs', 'habillage', '390x844', 'habillage']).then(r => ({ ...r, nom: 'mission 3, l\'habillage' })),
   lancer(['scripts/essai.mjs', 'sauvegarde', '390x844', 'sauvegarde']).then(r => ({ ...r, nom: 'sauvegarde, reprise et missions rejouées' })),
+  lancer(['scripts/essai.mjs', 'partie', '390x844', 'partie']).then(r => ({ ...r, nom: 'Ma partie : exporter, importer, recommencer' })),
   lancer(['scripts/essai.mjs', 'fermeture', '390x844', 'fermeture']).then(r => ({ ...r, nom: 'la nuit, les professionnels fermés' })),
   lancer(['scripts/essai.mjs', 'restaurateurs', '390x844', 'restaurateurs']).then(r => ({ ...r, nom: 'les restaurateurs du coin' })),
   lancer(['scripts/essai.mjs', 'horstournee', '390x844', 'horstournee']).then(r => ({ ...r, nom: 'les commandes hors tournée : chargées, livrées, facturées, le réassort' })),

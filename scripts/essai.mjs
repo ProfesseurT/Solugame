@@ -2036,6 +2036,73 @@ if (scenario === 'contre') {
   await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
 }
 
+if (scenario === 'partie') {
+  // « Ma partie » (Teddy, 23/12/2026) : exporter (fichier, texte), recommencer de zéro, importer, à l'accueil et depuis le
+  // téléphone ; un texte abîmé, étranger ou piégé ne change rien ; rien du jeu qui tourne ne réécrit par-dessus ;
+  // l'inscription (prénom, email) ne part jamais dans l'export
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
+  const clic = id => ev(i => document.getElementById(i).click(), id);
+  const recharge = id => Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), clic(id)]).then(attendre);
+  const cles = () => ev(() => JSON.stringify(['partie', 'restos', 'caisse', 'inscription'].map(k => localStorage.getItem('tournee-generale-' + k))));
+  const vue = () => ev(() => ({ ouvert: document.getElementById('ma-partie').open, conf: !document.getElementById('mp-conf').hidden, dit: document.getElementById('mp-dit').textContent, t: document.getElementById('mp-conf-t').textContent,
+    etat: document.getElementById('mp-etat').textContent, zero: document.getElementById('mp-zero').disabled, bouton: document.getElementById('jouer-t').textContent, G: CL.SAUVE.gagnees, P: CL.SAUVE.partie }));
+  await ev(() => localStorage.clear());
+  await clic('bt-partie'); let v = await vue();
+  ok(v.ouvert && v.zero && /Rien d/.test(v.etat), 'à l\'accueil, rien de joué : la fenêtre s\'ouvre, rien à exporter ni à effacer');
+  await clic('mp-fermer');
+  // une partie : la mission 1 gagnée, la 2 avancée, un prospect rencontré, un record, une inscription
+  await ev(() => {
+    localStorage.setItem('tournee-generale-inscription', JSON.stringify({ v: 1, joueur: 'x', prenom: 'Camille', email: 'camille@example.com', inscrit: true, questions: {} }));
+    CL.jouer(); CL.step(120); CL.SAUVE.gagner('tournee'); CL.versMission2(); CL.step(400); CL.traitement.messageLu(); CL.traitement.prete = true;
+    const r = CL.restos.get('paulette'); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-1197'; r.cartons = r.demande = 2;
+    CL.SAUVE.enregistrerCaisse({ parties: 3, meilleur: { medaille: 'or', corrections: 0, temps: 200, ca: 900 } });
+    CL.jeu.minutes = 1440 + 10 * 60; CL.step(5); CL.sauver(); CL.restos.sauver(); CL.jeu.tel.ouvrir('reglages');
+  });
+  await ev(() => document.querySelector('#app [data-a="partie"]').click()); v = await vue();
+  ok(v.ouvert && /1 mission gagnée sur 5/.test(v.etat) && /en cours/.test(v.etat), `depuis les Réglages du téléphone : « ${v.etat} »`);
+  await capture('partie-choix');
+  const cap0 = await ev(() => { const p = CL.jeu.joueur.pos; return [p.x, p.z, CL.jeu.tel.ouvert]; });
+  await page.focus('#mp-texte'); await page.keyboard.type('zt e'); await ev(() => CL.step(30));
+  const cap1 = await ev(() => { const p = CL.jeu.joueur.pos; return [p.x, p.z, CL.jeu.tel.ouvert]; });
+  ok(String(cap0) === String(cap1), 'écrire dans la fenêtre ne pilote pas le jeu derrière');
+  const code = await ev(() => { CL.sauver(); return CL.SAUVE.exporter(); }), avant = await cles();
+  const clair = Buffer.from(code.split('.')[2], 'base64').toString('utf8');
+  ok(/^TG1\.[a-z0-9]+\.[A-Za-z0-9+/=]+$/.test(code) && clair.includes('paulette') && !/camille|email/i.test(clair), `l'export (${code.length} caractères) : la partie et les prospects, jamais le prénom ni l'email`);
+  const fic = await ev(async () => { let r = null; const c0 = HTMLAnchorElement.prototype.click; const m0 = window.matchMedia; window.matchMedia = () => ({ matches: false }); const o0 = URL.createObjectURL; let b; URL.createObjectURL = f => { b = f; return o0.call(URL, f); };
+    HTMLAnchorElement.prototype.click = function () { r = this.download; }; document.getElementById('mp-exporter').click(); await new Promise(f => setTimeout(f, 50)); HTMLAnchorElement.prototype.click = c0; window.matchMedia = m0; URL.createObjectURL = o0; return [r, b && await b.text()]; });
+  ok(/^tournee-generale-\d{4}-\d\d-\d\d\.txt$/.test(fic[0]) && !!await ev(t => CL.SAUVE.lireExport(t), fic[1]), `le fichier : ${fic[0]}, relu`);
+  // ce qui ne doit pas passer
+  const refaire = f => { const o = JSON.parse(clair); f(o); return o; };
+  const signer = o => ev(o => { let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c); b = btoa(b); let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b.charCodeAt(i), 16777619); return 'TG1.' + (h >>> 0).toString(36) + '.' + b; }, o);
+  const mauvais = { vide: '', etranger: 'bonjour', coupe: code.slice(0, -40), change: code.slice(0, 60) + (code[60] === 'A' ? 'B' : 'A') + code.slice(61), piege: await signer(refaire(o => { o.restos.x = '<img src=x onerror=alert(1)>'; })), mission: await signer(refaire(o => { o.jeu.partie.mission = 'constructor'; })), version: await signer(refaire(o => { o.v = 2; })) };
+  const refus = [];
+  for (const [k, t] of Object.entries(mauvais)) { await ev(t => { document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, t); v = await vue(); if (!v.conf && /Rien n/.test(v.dit)) refus.push(k); }
+  ok(refus.length === 7 && await cles() === avant, `refusés sans rien changer : ${refus.join(', ')}`);
+  // recommencer : annuler, puis pour de bon, en pleine partie
+  await clic('mp-zero'); v = await vue(); await capture('partie-zero'); const conf = v.conf; await clic('mp-non'); v = await vue();
+  ok(conf && !v.conf && await cles() === avant, 'recommencer demande confirmation ; annuler ne change rien');
+  await clic('mp-zero'); await recharge('mp-oui'); v = await vue();
+  const k0 = JSON.parse(await cles());
+  ok(!v.P && !Object.keys(v.G).length && v.bouton === 'Jouer' && !k0[0] && !k0[1] && !k0[2] && /Camille/.test(k0[3]), 'recommencé : missions, partie, prospects et record effacés, « Jouer » ; l\'inscription reste');
+  // importer à l'accueil, le texte coupé en lignes comme par un mail
+  await clic('bt-partie'); await ev(t => { document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, ' ' + code.replace(/(.{76})/g, '$1\r\n') + '\n'); v = await vue(); await capture('partie-importer');
+  ok(v.conf && /1 mission gagnée/.test(v.t) && !v.P, `l'import se confirme : « ${v.t} »`);
+  await recharge('mp-oui'); v = await vue();
+  ok(v.bouton === 'Continuer' && await cles() === avant, 'importé : tout est revenu à l\'identique, « Continuer »');
+  const rep = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); return [CL.jeu.enCoursId, CL.traitement.prete, CL.restos.get('paulette').numero, CL.SAUVE.caisse.meilleur.medaille]; });
+  ok(String(rep) === 'traitement,true,C-1197,or', `la partie importée se joue (${rep.join(', ')})`);
+  // chaque mission, sa partie : exportée, elle se relit (rien de ce que le jeu enregistre n'est refusé)
+  const relues = await ev(() => ['versMission3', 'versMission4', 'versMission5'].map(f => { CL[f](); CL.step(300); CL.sauver(); const L = CL.SAUVE.lireExport(CL.SAUVE.exporter()); return L && JSON.stringify(L.partie) === JSON.stringify(CL.SAUVE.partie) ? L.partie.mission : 'refusée'; }));
+  ok(String(relues) === 'habillage,portes,vrac', `les parties des missions 3, 4 et 5 se relisent : ${relues.join(', ')}`);
+  // importer un fichier par-dessus une partie en train de se jouer
+  const { writeFileSync } = await import('node:fs'); const chemin = join(sortie, 'partie.txt'); writeFileSync(chemin, code);
+  await ev(() => { CL.SAUVE.gagner('traitement'); CL.jeu.tel.ouvrir('reglages'); document.querySelector('#app [data-a="partie"]').click(); });
+  await (await page.$('#mp-fichier')).uploadFile(chemin); await page.waitForFunction(() => !document.getElementById('mp-conf').hidden, { timeout: 5000 });
+  v = await vue(); const rempl = /remplace celle/.test(v.t);
+  await recharge('mp-oui');
+  ok(rempl && await cles() === avant, 'un fichier importé en pleine partie : il la remplace, le jeu qui se ferme n\'écrit rien par-dessus');
+}
+
 if (scenario === 'sauvegarde') {
   // la sauvegarde : une tournée avancée (commande chargée dans le tracteur, une signée sur la palette, une livrée, le chèque
   // récupéré, le prospect ajouté) s'enregistre ; la page rechargée, « Continuer » la reprend telle quelle, au domaine ; la

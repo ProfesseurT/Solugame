@@ -1587,6 +1587,19 @@ export const PORTES = {
   merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
 };
 
+// « Ma partie » (partie.js ; la fenêtre : index.html, #ma-partie)
+export const MA_PARTIE = {
+  vide: 'Rien d\'enregistré pour l\'instant.', sansCours: 'Pas de mission en cours',
+  gagnees: n => `${n} mission${n > 1 ? 's' : ''} gagnée${n > 1 ? 's' : ''} sur 5`, quand: (j, h) => `enregistrée le ${j} à ${h}`,
+  essai: 'Vous essayez le jeu fini : rien ne s\'enregistre ici.',
+  fichier: nom => `Fichier téléchargé : ${nom}`, partage: 'Partie envoyée.',
+  copie: 'Partie copiée : collez-la dans un mail ou une note.', copieMain: 'Copiez le texte sélectionné ci-dessous.',
+  illisible: 'Ce n\'est pas une partie de Tournée générale, ou il en manque un bout. Rien n\'a changé.',
+  plein: 'Votre navigateur refuse d\'enregistrer (navigation privée ?). Rien n\'a changé.',
+  importer: { titre: 'Reprendre cette partie ?', remplace: 'Elle remplace celle de cet appareil.', neuf: 'Vous la continuez sur cet appareil.', oui: 'Reprendre' },
+  zero: { titre: 'Tout recommencer ?', texte: 'Missions gagnées, partie en cours, clients trouvés, record à la caisse : tout est effacé de cet appareil, sans retour possible. Pour pouvoir y revenir, exportez d\'abord votre partie.', oui: 'Tout effacer' },
+};
+
 // L'inscription et la question entre deux missions (inscription.js ; les questions elles-mêmes sont dans Tally)
 export const INSCRIPTION = {
   debut: {

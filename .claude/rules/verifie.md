@@ -19,3 +19,5 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (18/12/2026) `scintillement` en plus (les surfaces qui scintillent : deux faces dans le même plan).
 - (23/12/2026) `inscription` et `inscription-sans` en plus : soixante-trois bancs.
 - (23/12/2026) `circuler` (la maison où l'on circule, son ordinateur) en plus : soixante-quatre bancs. Un banc fini sort au plus tard 1,5 s après sa dernière ligne (essai.mjs, tout à la fin).
+
+- (23/12/2026) `partie` (« Ma partie ») en plus : soixante-cinq bancs.

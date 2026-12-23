@@ -63,6 +63,7 @@ import { Chocs, dimsMaillage } from './chocs.js';
 import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { inscription } from './inscription.js';
+import { maPartie } from './partie.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
@@ -3339,6 +3340,8 @@ const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo
 const IDS = MISSIONS.liste.map(M => M.id);
 const ouverte = (G, i) => i === 0 || !!G[IDS[i - 1]] || !!G[IDS[i]];
 let aJouer = IDS[0];
+maPartie.brancher({ sauver, libelle: P => MISSIONS.enCours[libelle(P)] }); // (« Ma partie » : l'accueil et les Réglages du téléphone)
+jeu.maPartie = () => maPartie.ouvrir();
 function missionsAccueil() {
   const G = SAUVE.gagnees, P = SAUVE.partie, reprise = !!(P && P.etat);
   const k = IDS.findIndex((id, i) => ouverte(G, i) && !G[id]);

@@ -961,6 +961,20 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 .aide summary{cursor:pointer;width:max-content;margin:0 auto;padding:4px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;list-style:none}
 .aide summary::-webkit-details-marker{display:none}
 .aide p{margin:6px 0 0}
+#bt-partie{border:0;background:none;padding:6px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;opacity:.92}
+/* « Ma partie » (partie.js) */
+#ma-partie{width:min(100% - 24px,440px);max-height:calc(100% - 24px - var(--st) - var(--sb));box-sizing:border-box;padding:20px 18px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  border:1px solid rgba(255,255,255,.12);border-radius:24px;background:var(--nuit-2);color:var(--blanc);font:400 14px/1.45 var(--ui)}
+#ma-partie::backdrop{background:rgba(14,12,22,.72)}
+#ma-partie h2{margin:0;font:900 36px/1 var(--titre);text-transform:uppercase;color:var(--or)}
+#ma-partie h3{margin:18px 0 0;font:700 15px/1.3 var(--ui)} #ma-partie p{margin:4px 0 0}
+#ma-partie .mp-l{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#ma-partie button{flex:1 1 150px;min-height:44px;padding:10px 14px;border:1px solid rgba(255,250,242,.3);border-radius:12px;background:rgba(255,250,242,.08);font:700 14px/1.2 var(--ui)}
+#ma-partie button:disabled{opacity:.4;cursor:default}
+#ma-partie button.rouge{background:#b3262b;border-color:#b3262b} #ma-partie button.plein{background:var(--vitisoft);border-color:var(--vitisoft);color:var(--encre)}
+#mp-fermer{width:100%;margin-top:18px}
+#mp-texte{width:100%;height:64px;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid rgba(255,250,242,.3);border-radius:12px;resize:none;background:var(--nuit);color:inherit;font:400 16px/1.3 var(--ui);user-select:text;-webkit-user-select:text;touch-action:auto}
+#mp-dit{color:#c8f2a8;font-weight:700} #mp-dit.non{color:#ffb0a8} #mp-dit:empty{display:none}
 .version{margin:0;font:400 11px/1.3 var(--ui);opacity:.65}
 /* le nom du plan qu'on voit (grands écrans) */
 .plan-nom{display:none}
@@ -1117,6 +1131,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
           <span class="mi-t">L'habillage</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
       </ol>
       <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, ouvrir le PC. T : téléphone. M : son. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
+      <button id="bt-partie">Ma partie : exporter, importer, recommencer</button>
       <p class="version">Démo 1.0 · un jeu original de l'équipe Solumatic</p>
     </div>
     <p class="plan-nom" id="plan-nom" aria-hidden="true"></p>
@@ -1145,5 +1160,28 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <button id="ins-tard"></button>
     </div>
   </section>
+  <dialog id="ma-partie" aria-labelledby="mp-h">
+    <h2 id="mp-h">Ma partie</h2>
+    <p id="mp-etat"></p>
+    <p id="mp-dit" role="status"></p>
+    <div id="mp-choix">
+      <h3>Exporter</h3>
+      <p>Pour la garder ailleurs, ou la continuer sur un autre appareil.</p>
+      <div class="mp-l"><button id="mp-exporter">Enregistrer un fichier</button><button id="mp-copier">Copier en texte</button></div>
+      <h3>Importer</h3>
+      <p>Choisissez le fichier, ou collez le texte.</p>
+      <textarea id="mp-texte" aria-label="Le texte d'une partie exportée" placeholder="TG1…" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <div class="mp-l"><button id="mp-choisir">Choisir un fichier</button><button id="mp-coller">Reprendre ce texte</button></div>
+      <input type="file" id="mp-fichier" accept=".txt,text/plain" hidden>
+      <h3>Recommencer de zéro</h3>
+      <div class="mp-l"><button id="mp-zero" class="rouge">Tout recommencer</button></div>
+    </div>
+    <div id="mp-conf" hidden>
+      <h3 id="mp-conf-h"></h3>
+      <p id="mp-conf-t"></p>
+      <div class="mp-l"><button id="mp-non">Annuler</button><button id="mp-oui" class="plein"></button></div>
+    </div>
+    <button id="mp-fermer">Fermer</button>
+  </dialog>
   <p id="erreur" hidden>Votre navigateur ne sait pas afficher la 3D (WebGL). Essayez avec un navigateur récent, sur ordinateur ou téléphone.</p>
 </div>

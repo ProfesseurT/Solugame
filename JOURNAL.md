@@ -1590,3 +1590,11 @@ Demande de Teddy : « tu vas supprimer les sintillement que je vois des fois dan
 - L'icône de Vitisoft : l'image de Teddy, en WebP de 5 Ko.
 - Solumatic, façade sud : quatre fenêtres au lieu de sept, l'enseigne recentrée et agrandie au-dessus des deux du milieu, d'après la photo. Le journal du 18/12 disait « quatre à droite » de l'enseigne : une seule. Les trois autres façades étaient justes.
 - Bancs : `circuler` (nouveau) et `abords` (le compte exact), prouvés en remettant des défauts ; `maison`, `chat`, `ordinateur`, `solumatic`, `scintillement`, `sauvegarde`.
+
+## 23/12/2026 · Ma partie : exporter, importer, recommencer
+
+**Demande de Teddy** : « via un menu : recommencer le jeu de zero et exporter importer mon jeu qqpar ».
+
+- Une fenêtre « Ma partie », à l'accueil et dans les Réglages du téléphone. L'export est un fichier texte, ou le même texte à coller ; l'import accepte les deux et se confirme ; recommencer se confirme aussi.
+- Choix : l'export ne contient ni le prénom ni l'email ; recommencer garde les réglages et l'inscription.
+- Banc `partie`, prouvé avec deux défauts remis. Pas essayé : la feuille de partage sur un vrai téléphone.
