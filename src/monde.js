@@ -14,13 +14,14 @@ import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
+import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
 import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
@@ -3725,6 +3726,7 @@ void main() {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
+      if (colline && aHameau(x, z)) continue; // (de même ceux du hameau du coteau : hameaux.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3792,7 +3794,7 @@ void main() {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -4867,6 +4869,8 @@ void main() {
   // la cave coopérative et sa CUMA (cooperative.js : son terrain, sa route, ses bâtiments, ses cuves, son matériel, les vignes
   // des adhérents ; son propre tirage au sort ; ses maillages à elle, de près et de loin)
   const cooperative = construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
+  // les hameaux du nord (hameaux.js : les Caves-Blanches au pied du coteau, le Clos des Varennes ; leur propre tirage au sort)
+  const hameaux = construireHameaux({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5211,6 +5215,7 @@ void main() {
       F.push([x, z, Math.min(5.5, 1.05 * h), it ? [it] : []]);
     }
     for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
+    for (const [x, z, r, its] of hameaux.lieux.flaques) F.push([x, z, r, its]); // (les lanternes et les lampadaires des hameaux : hameaux.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5759,6 +5764,7 @@ void main() {
   lieux.chevet = chevet.lieux; lieux.reseau.push(...chevet.reseau); // la rue du Chevet, ses maisons (rueChevet ; banc maisons-eglise)
   lieux.vieuxBourg = vieuxBourg.lieux; lieux.reseau.push(...vieuxBourg.reseau); // le Vieux Bourg (vieuxbourg.js ; banc quartier-eglise)
   lieux.cooperative = cooperative.lieux; lieux.reseau.push(...cooperative.reseau); // la coopérative (cooperative.js : sa route, une impasse depuis la route du château)
+  lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le

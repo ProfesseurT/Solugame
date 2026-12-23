@@ -295,7 +295,7 @@ export class Mobilier {
     this.c = c; this.liste = MOBILIER.liste; this.r = hasard(20261201);
     // (les boîtes aux lettres et les poubelles après les poteaux et les panneaux : NOUVEAUX ; puis les balises et les
     // panneaux de la coopérative, 12/12/2026 : rang 2, cooperative.js ; puis ceux de la rue du Chevet, 18/12/2026 : rang 3,
-    // monde.js, rueChevet ; puis ceux du Vieux Bourg, 23/12/2026 : rang 4, vieuxbourg.js. Les numéros d'une partie enregistrée
+    // monde.js, rueChevet ; puis ceux du Vieux Bourg, 23/12/2026 : rang 4, vieuxbourg.js ; ceux des hameaux du nord : rang 5, hameaux.js. Les numéros d'une partie enregistrée
     // avant ne bougent pas)
     { const L = this.liste, rang = it => it.rang ?? (NOUVEAUX.has(it.genre) ? 1 : 0), R = [...new Set([0, 1, 2, 3, ...L.map(rang)])].sort((p, q) => p - q).map(r => L.filter(it => rang(it) === r)); L.length = 0; for (const l of R) L.push(...l); L.forEach((it, k) => { it.k = k; }); }
     // ce qui vole d'une boîte aux lettres, d'une poubelle (particules.js) ; une canette qui tombe et roule, une bouteille

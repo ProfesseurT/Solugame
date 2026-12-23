@@ -200,6 +200,38 @@ export function procheCoop(x, z, portee) {
 // ce que touche la coopérative (son plateau et ses talus, sa route et ses talus), pour ne rien calculer ailleurs
 const BOITE_C = { x0: Math.min(...ROUTE_C.x) - PORTEE, x1: COOP.x1 + 30, z0: COOP.z0 - 30, z1: Math.max(...ROUTE_C.z) + PORTEE };
 const NJ = (() => { const a = JC - 2, b = JC + 2, l = Math.hypot(ROUTE.x[b] - ROUTE.x[a], ROUTE.z[b] - ROUTE.z[a]); return [-(ROUTE.z[b] - ROUTE.z[a]) / l, (ROUTE.x[b] - ROUTE.x[a]) / l]; })();
+/* ---------------------------------------------------------------- les hameaux (hameaux.js)
+   (Teddy, 23/12/2026 : « ajoute des quartiers en haut avant la CUMA, fais en sorte que ça soit jolie et intégré »)
+   COTEAU : le hameau des Caves-Blanches, au pied du coteau, le long de la route de la coopérative, côté colline. Une terrasse
+   taillée dans la pente, à la hauteur de la chaussée (elle monte avec elle), de l'axe de la route jusqu'à zc ; à ses deux
+   bouts (fuite), un pan coupé jusqu'au bas-côté. Derrière, le terrain garde sa hauteur : le front de taille, une
+   falaise de tuffeau de 7 à 8 m (hameaux.js la dessine, d'après les mailles de la grille du nord qui sont à plat).
+   CLOS : le Clos des Varennes, un lotissement sur le plat, au nord de la route de la Garenne, à la sortie de la placette
+   (aucune retouche du relief) : sa rue (l'axe x, de la route à sa raquette, un octogone de rayon r), pour la nature du sol. */
+export const COTEAU = { x0: -80, x1: 24, zc: -279.5, fuite: 3 };
+export const CLOS = { x: 70, z0: -128.25, z1: -158, demi: 2.6, raquette: { x: 70, z: -162, r: 6.6 } };
+// un point de la terrasse du coteau (q : le point de la route de la coopérative au plus près, procheCoop)
+export function dansCoteau(x, z, q) {
+  const C = COTEAU;
+  if (x <= C.x0 || x >= C.x1 || z > -254 || z < C.zc) return false;
+  if (!q) q = procheCoop(x, z, PORTEE);
+  if (q.i < 0) return false;
+  const zr = ROUTE_C.z[q.i];
+  return z < zr && z > mix(zr - VERGE, C.zc, lisse(Math.min(x - C.x0, C.x1 - x) / C.fuite));
+}
+// ce que le hameau du coteau réserve (sa terrasse, sa falaise, le haut du coteau : de l'herbe, ni arbre des collines ni
+// balle de foin). À part de reserve : monde.js tire au sort ses arbres des collines puis ne plante pas ceux-là (le tirage du
+// monde ne bouge pas)
+export const aHameau = (x, z, marge = 0) => x > COTEAU.x0 - 6 - marge && x < COTEAU.x1 + 6 + marge && z > COTEAU.zc - 10 - marge && z < -254;
+// la nature du sol des hameaux (chaussee) : l'enrobé de la rue du Clos et de sa raquette ; le gravier des cours du coteau
+// (COURS : hameaux.js les y range, x0, z0, x1, z1)
+export const COURS = [];
+function chausseeH(x, z) {
+  const L = CLOS, R = L.raquette;
+  if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
+  for (const c of COURS) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return 'gravier';
+  return null;
+}
 // Le relief retouché par la coopérative, sur la hauteur h déjà retouchée par la route du château (dR : la distance à son
 // axe) : le plateau et ses talus, puis la route et les siens. La chaussée de la route du château et ses bas-côtés gardent
 // leur hauteur ; de l'autre côté de la route du château (à l'ouest), rien ne change.
@@ -211,7 +243,7 @@ export function formeC(h, x, z, dR = Infinity) {
   if (dp < 30) h = mix(C.y, h, lisse(dp / Math.min(26, 5 + 1.3 * Math.abs(h - C.y))));
   if (dR > VERGE) {
     const q = procheCoop(x, z, PORTEE);
-    if (q.d < PORTEE && !(q.i < 10 && (x - ROUTE.x[JC]) * NJ[0] + (z - ROUTE.z[JC]) * NJ[1] < 0)) h = talus(h, q.d, q.y);
+    if (q.d < PORTEE && !(q.i < 10 && (x - ROUTE.x[JC]) * NJ[0] + (z - ROUTE.z[JC]) * NJ[1] < 0)) h = dansCoteau(x, z, q) ? q.y : talus(h, q.d, q.y); // (la terrasse du coteau : à la hauteur de la chaussée, hameaux.js)
   }
   return h;
 }
@@ -686,6 +718,7 @@ export function chaussee(x, z, y) {
   }
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
+  { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }

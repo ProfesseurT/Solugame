@@ -38,6 +38,8 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/tonnellerie.js` | La tonnellerie qui vit (Teddy, 25/11/2026 : « beaucoup plus vivante et réaliste ») : le feu des trois barriques en chauffe (flammes en instances, braises, fumée, étincelles, `son.feu`), le cercleur (masse et chasse, `son.marteau`), le chauffeur au goupillon (la vapeur), la rouleuse qui roule les barriques finies jusqu'au stock, la cheminée ; de 7 h 30 à 18 h 30, hors de la vue ; rien de calculé quand la caméra est loin. |
 | `src/chariots.js` | Les chariots du Grand Panier : le modèle en instances (la grille dans le shader, `MAT_GRILLE`), les files des abris, les chariots libres poussés à pied (en marchant dedans ou à la poignée) ou heurtés en véhicule, ceux des clients, Kévin qui les range, la sauvegarde. Fiche : `.claude/rules/chariots.md`. |
 | `src/cooperative.js` | La cave coopérative des Coteaux de la Garenne et sa CUMA, au nord des Varennes : le plateau et sa route, la cuverie, les cuves et leurs passerelles, la réception, le caveau, l'embouteillage, le hangar du matériel, l'atelier, l'aire de lavage, les vignes des adhérents ; ceux qui y travaillent, le chariot, le tracteur qui part prétailler. Fiche : `.claude/rules/cooperative.md`. |
+| `src/vieuxbourg.js` | Le Vieux Bourg, autour de l'église (23/12/2026) : douze grandes maisons d'époque, la rue du Presbytère, la venelle des Chantres, la cour et la placette du Cloître, la venelle du Chevet ; son mobilier (rang 4 du registre). Fiche : `.claude/rules/vieuxbourg.md`. |
+| `src/hameaux.js` | Les hameaux du nord (23/12/2026) : les Caves-Blanches, hameau de vignerons au pied du coteau sur la route de la coopérative, et le Clos des Varennes, lotissement de cinq pavillons et son impasse ; leur mobilier (rang 5), leurs voitures garées. Fiche : `.claude/rules/hameaux.md`. |
 | `src/village.js` | Le village du château qui vit : terrasses, serveurs, touristes, voitures du tour. Fiche : `.claude/rules/village.md`. |
 | `src/quartier.js` | Le quartier des Varennes : gare routière, supermarché, résidence, tabac, habitants, ligne 12. Fiche : `.claude/rules/quartier.md`. |
 | `src/autocar.js` | Les cars des Cars Tuffeau : modèle, chemin lissé, horaire, conduite, doubler, conducteur et passagers. Fiche : `.claude/rules/autocar.md`. |
@@ -85,7 +87,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-six bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-huit bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

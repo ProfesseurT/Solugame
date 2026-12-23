@@ -97,6 +97,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'scintille', '1280x800', 'scintille'], { AA: '0' }).then(r => ({ ...r, nom: 'les scintillements (l\'ombre en roulant, les matières fondues au loin)' })),
   lancer(['scripts/essai.mjs', 'chariots', '390x844', 'chariots']).then(r => ({ ...r, nom: 'les chariots du Grand Panier (poussés à pied et à la poignée, heurtés, rangés, l\'employé, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'cooperative', '390x844', 'cooperative']).then(r => ({ ...r, nom: 'la cave coopérative et sa CUMA (la route, le terrain, la vie, la nuit, le coût vu du bourg)' })),
+  lancer(['scripts/essai.mjs', 'hameaux', '1280x720', 'hameaux']).then(r => ({ ...r, nom: 'les hameaux du nord (les Caves-Blanches au pied du coteau, le Clos des Varennes : maisons posées au sol, registre, chaussées, réseau, murets enjambés, mobilier renversé et remis, voitures, nuit)' })),
   // (12/12/2026 : le chat du domaine, le dérapage à vélo)
   lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la touche E : dans les bras et caressé, le toit du hangar, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
   lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
@@ -113,9 +114,14 @@ const parcours = await Promise.all([
   // (18/12/2026 : les surfaces qui scintillent, deux faces au même endroit)
   lancer(['scripts/essai.mjs', 'scintillement', '1280x800', 'scintillement']).then(r => ({ ...r, nom: 'les surfaces qui scintillent (dehors, le bureau du chai, la maison, Solumatic, la CUMA, l\'église : deux faces au même endroit)' })),
 ]);
-for (const r of parcours) {
-  if (r.code !== 0 || !r.sortie.includes('Aucune erreur.')) echec(r.nom, r.sortie);
-  console.log(`OK   ${r.nom} : ${(r.sortie.match(/^OK /gm) || []).length} étapes, aucune erreur`);
+// (23/12/2026 : tous les résultats, pas seulement jusqu'au premier échec : ceux d'après restaient inconnus, et le compte
+// rendu d'une vérification disait « tout passe sauf un » sans le savoir ; le détail des échecs vient après la liste)
+const rates = parcours.filter(r => r.code !== 0 || !r.sortie.includes('Aucune erreur.'));
+for (const r of parcours) console.log(rates.includes(r) ? `ÉCHEC ${r.nom}` : `OK   ${r.nom} : ${(r.sortie.match(/^OK /gm) || []).length} étapes, aucune erreur`);
+if (rates.length) {
+  console.log(`\n${rates.length} banc${rates.length > 1 ? 's' : ''} en échec sur ${parcours.length} :`);
+  for (const r of rates) console.log(`\n===== ${r.nom}\n\n${r.sortie.trim().split('\n').filter(l => !/^OK |^capture /.test(l)).join('\n')}\n`);
+  process.exit(1);
 }
 
 // Ce que git voit après le build : fichiers du jeu modifiés depuis le dernier commit.

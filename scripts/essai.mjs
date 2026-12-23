@@ -245,6 +245,9 @@
 //   quartier-eglise  le Vieux Bourg, autour de l'église (23/12/2026, vieuxbourg.js) : douze grandes maisons d'époque, fermées,
 //             la caméra dehors ; la mini-carte ; le registre (rang 4) et le tirage du monde ; rien sur les chaussées ; le sol ; le
 //             réseau ; les murs ; le tour de l'église à pied ; le van dans les rues, une poubelle renversée ; la nuit ; captures
+//   hameaux   les hameaux du nord (23/12/2026, hameaux.js) : les Caves-Blanches au pied du coteau, le Clos des Varennes ; dix
+//             maisons posées au sol, le registre, rien sur les chaussées, le réseau, ce qui arrête et ce qu'on enjambe, les
+//             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
 //   inscription  l'inscription et les questions entre les missions (23/12/2026), Tally remplacé par une page d'essai (aucun envoi) :
 //             demandée au premier « Jouer », le personnage, la suite, une fois ; passer ; la panne ; la question après chaque
 //             mission, une seule fois ; un message d'ailleurs ignoré ; jamais dans un navigateur piloté ni avec ?fin
@@ -14516,6 +14519,189 @@ if (scenario === 'cooperative') {
   console.log(mesures.join('\n'));
 }
 
+if (scenario === 'hameaux') {
+  // Les hameaux du nord (hameaux.js ; relief.js : COTEAU, CLOS ; Teddy, 23/12/2026 : « ajoute des quartiers en haut avant
+  // la CUMA, fais en sorte que ça soit jolie et intégré » ; « les comportements de base sont toujours obligatoires, je
+  // pense aux poteaux BAL et autre potelés qui sautent, le personnage qui peut monter les rembardes ») : les Caves-Blanches
+  // au pied du coteau, le long de la route de la coopérative, et le Clos des Varennes, au nord de la route de la Garenne.
+  // Les maisons existent, toutes différentes, posées au sol (l'écart au relief), fermées (le joueur, la caméra) ; ce
+  // qu'on renverse est au registre après tous les autres (rang 5), posé au sol ; rien sur les chaussées ; la rue du Clos
+  // dans le réseau, une impasse, aucun trajet d'avant ne change (celui de la mission 5 compris) ; à pied : un mur, une
+  // haie, une clôture haute arrêtent, un muret bas s'enjambe, la falaise arrête d'en bas et d'en haut ; le van parcourt la
+  // rue du Clos et passe devant le hameau du coteau jusqu'au portail de la coopérative, en conduite assistée, sans choc ;
+  // il renverse une boîte aux lettres (les lettres volent) et un poteau, la sauvegarde les garde, ils sont remis ; une
+  // voiture garée se prend ; la nuit (lanternes, lampadaires, fenêtres) ; de loin, la silhouette seule ; le coût ; captures.
+  const r = await ev(() => {
+    const log = [], J = CL.jeu, col = CL.col, M = CL.mobilier, L = M.liste, res = J.reseau, RL = CL.relief, sol = (x, z) => RL.sol(x, z);
+    const touche = (x, z, r = 0.02, y) => col.resoudre({ x, z }, r, true, y === undefined ? sol(x, z) : y);
+    const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(8); const ct = CL.ctrl; ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(40); const p = J.joueur.pos; return { x: p.x, z: p.z, y: p.y }; };
+    window.TH = { touche, marcher };
+    try {
+      CL.jouer(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(5);
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      const Hm = J.lieux.hameaux, Ms = Hm.maisons, CO = RL.COTEAU, CS = RL.CLOS;
+      // 1. les maisons : dix, toutes différentes, fermées
+      const gab = new Set(Ms.map(m => [m.w, m.d, m.h].join(','))), ids = Ms.map(m => m.id).join(' ');
+      const fermees = Ms.filter(m => col.dedans(m.x, m.z, m.y) && touche(m.x, m.z, 0.3, m.y));
+      log.push([`dix maisons (${ids}), toutes différentes (${gab.size} gabarits), chacune arrête qui marche (${fermees.length})`, Ms.length === 10 && gab.size === 10 && fermees.length === 10 && ids === 'vigneron longere enduite ferme grange e1 e2 e3 o2 o3']);
+      // 2. posées au sol : le rez-de-chaussée entre le coin le plus haut du terrain et 80 cm au-dessus du plus bas (le
+      // soubassement) ; au Clos, à plat
+      const ecarts = Ms.map(m => { const zn = m.id.length > 2 ? Math.max(m.z0, Hm.coteau.front + 0.8) : m.z0, hs = [[m.x0, zn], [m.x1, zn], [m.x0, m.z1], [m.x1, m.z1]].map(([x, z]) => RL.terrain(x, z)); return { id: m.id, haut: m.y - Math.max(...hs), bas: m.y - Math.min(...hs) }; });
+      const flotte = ecarts.filter(e => e.haut < -0.02 || e.haut > 0.2 || e.bas > 0.8);
+      log.push([`posées au sol : le seuil de ${ecarts.map(e => (e.haut * 100).toFixed(0)).join(', ')} cm au-dessus du coin le plus haut du terrain, de ${ecarts.map(e => (e.bas * 100).toFixed(0)).join(', ')} cm au-dessus du plus bas${flotte.length ? ' ; MAL POSÉES : ' + flotte.map(e => e.id).join(', ') : ''}`, !flotte.length]);
+      // 3. le registre : les anciens à leurs numéros, ceux des hameaux au bout (rang 5), posés au sol, leur boîte
+      const neufs = L.filter(it => it.rang === 5), n = {}, i5 = L.findIndex(it => it.rang === 5);
+      for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
+      const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
+      const malPoses = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ceux des hameaux au bout (${neufs.length}, numéros ${i5} à ${L.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun ses triangles, sa boîte, posé au sol${malPoses.length ? ' ; MAL : ' + malPoses.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
+        a === 1550506343 && L.every((it, k) => it.k === k) && i5 === L.length - neufs.length && neufs.length === 33 && n.boite === 9 && n.poubelle === 13 && n.poteau === 4 && n.lampadaire === 3 && n.panneau === 4 && !malPoses.length]);
+      // 4. rien sur les chaussées : la route de la coopérative, la route de la Garenne, la rue du Clos et sa raquette
+      const RC = RL.ROUTE_C, sur = [];
+      for (let i = 8; i < RC.n - 6; i++) { const a0 = Math.max(0, i - 1), b0 = Math.min(RC.n - 1, i + 1), tx = RC.x[b0] - RC.x[a0], tz = RC.z[b0] - RC.z[a0], l = Math.hypot(tx, tz); for (const w of [-2.9, -1.5, 0, 1.5, 2.9]) { const x = RC.x[i] - tz / l * w, z = RC.z[i] + tx / l * w; if (touche(x, z)) { sur.push(`la route de la coopérative ${x.toFixed(1)}, ${z.toFixed(1)}`); break; } } }
+      for (let x = 62; x < 120; x += 0.5) for (const z of [-127.9, -126.5, -125, -123.5, -122]) if (touche(x, z)) sur.push(`la route de la Garenne ${x}, ${z}`);
+      for (let z = CS.z0; z > CS.raquette.z; z -= 0.4) for (const dx of [-2.4, -1.2, 0, 1.2, 2.4]) if (touche(CS.x + dx, z)) sur.push(`la rue du Clos ${CS.x + dx}, ${z.toFixed(1)}`);
+      for (let k = 0; k < 40; k++) { const t = k / 40 * 6.283, x = CS.raquette.x + Math.cos(t) * 5.6, z = CS.raquette.z + Math.sin(t) * 5.6; if (touche(x, z)) sur.push(`la raquette ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+      const surRoute = Ms.filter(m => m.id.length > 2 && RL.procheCoop((m.x0 + m.x1) / 2, m.z1, 20).d < 7.5).map(m => m.id);
+      log.push([`rien sur la chaussée de la route de la coopérative, de la route de la Garenne, de la rue du Clos ni de sa raquette ; les maisons du coteau à plus de 7,5 m de l'axe de la route${sur.length || surRoute.length ? ' : ' + [...sur.slice(0, 5), ...surRoute].join(' ; ') : ''}`, !sur.length && !surRoute.length]);
+      // 5. le réseau : la rue du Clos, une impasse ; aucun trajet d'avant ne change (ni celui de la mission 5, du domaine au
+      // pont-bascule de la coopérative)
+      const seg = res.seg.findIndex(s => { const A = res.n[s.a], B = res.n[s.b]; return Math.abs(A.x - CS.x) < 0.01 && Math.abs(B.x - CS.x) < 0.01 && A.z < -126; });
+      const it = res.itineraire({ x: -90, z: -1 }, { x: CS.x, z: CS.raquette.z }), lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
+      const lignes0 = J.lieux.reseau.filter(l => !(Array.isArray(l) && l.every(p => Math.abs(p[0] - CS.x) < 0.01)));
+      const R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
+      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
+      const departs = [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -250, z: 60 }, { x: 124, z: -293 }], bouge = [];
+      for (const d of departs) for (const b of dest) { const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${d.x}, ${d.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
+      const m5 = res.itineraire(lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, K.entree), m50 = R0.itineraire(lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, K.entree);
+      log.push([`la rue du Clos dans le réseau, une impasse (l'itinéraire du domaine à sa raquette : ${it.length} points, ${lg(it).toFixed(0)} m) ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; le trajet de la mission 5, du chai à la coopérative : ${m5.length} points, ${lg(m5).toFixed(1)} m, les mêmes${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
+        seg >= 0 && it.some(([x, z]) => Math.abs(x - CS.x) < 0.1 && z < -150) && !bouge.length && JSON.stringify(m5) === JSON.stringify(m50) && dest.length > 20]);
+      // 6. à pied : ce qui arrête (une maison, une haie, une clôture à lames, un portillon, la falaise d'en bas, le bord
+      // du vide d'en haut), ce qu'on enjambe (un muret bas du coteau, le muret d'un pavillon)
+      const e1 = Ms.find(m => m.id === 'e1'), o2 = Ms.find(m => m.id === 'o2'), e2 = Ms.find(m => m.id === 'e2'), vg = Ms.find(m => m.id === 'vigneron'), en = Ms.find(m => m.id === 'enduite'), ZF = Hm.coteau.front;
+      const xe = Hm.clos.lots.xe, xo = Hm.clos.lots.xo;
+      const essais = [
+        ['la façade de la maison de vigneron (par son perron)', marcher(vg.x + 3.2, vg.z1 + 2.2, Math.PI), p => p.z > vg.z1 + 0.2, false],
+        ['la clôture à lames du pavillon e1 (1,45 m)', marcher(xe - 1.0, e1.z0 + 1.2, Math.PI / 2), p => p.x < xe + 0.1, false],
+        ['la haie de thuyas du pavillon e2', marcher(xe - 1.0, e2.z1 - 1.0, Math.PI / 2), p => p.x < xe + 0.1, false],
+        ['le portillon du pavillon o2', marcher(xo + 1.0, o2.z + 0.6, -Math.PI / 2), p => p.x > xo - 0.1, false],
+        ['la falaise, d\'en bas (la cour des caves)', marcher(-52.4, ZF + 4, Math.PI), p => p.z > ZF - 0.3 && p.y < 22, false],
+        ['le bord du vide, d\'en haut (la colline)', marcher(-45, ZF - 9, 0), p => p.z < ZF - 2 && p.y > 23, false],
+        ['le muret de la maison enduite (0,95 m)', marcher(en.x - 4.6, en.z1 + 5.6, Math.PI), p => p.z < en.z1 + 2.9, true],
+        ['le muret du pavillon e3 (0,9 m)', marcher(77.0, -167.9, Math.PI / 2), p => p.x > 78.4, true],
+      ].map(([nom, p, bon, franchi]) => [nom, p, bon(p), franchi]);
+      const basses = col.boites.filter(b => b.h > 0 && ((b.x0 > CO.x0 - 2 && b.x1 < CO.x1 + 2 && b.z0 > CO.zc - 2 && b.z1 < -262) || (b.x0 > 44 && b.x1 < 98 && b.z0 > -172 && b.z1 < -129)));
+      log.push([`à pied, droit dessus pendant 4 s : ${essais.map(([nom, p, b, f]) => `${nom} ${f ? (b ? 'enjambé' : 'PAS FRANCHI') : (b ? 'arrête' : 'TRAVERSÉ')} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).join(' ; ')} ; ${basses.length} murets et clôtures basses qu'on enjambe (de ${Math.min(...basses.map(b => b.h)).toFixed(2)} à ${Math.max(...basses.map(b => b.h)).toFixed(2)} m)`,
+        essais.every(q => q[2]) && basses.length >= 12 && basses.every(b => b.h <= 1.1)]);
+      // 7. la caméra reste dehors : dos à une façade du coteau, dans la rue du Clos, au pied de la falaise
+      const lg2 = Ms.find(m => m.id === 'longere'), cams = [[lg2.x + 2, lg2.z1 + 3.2, 0], [CS.x, -140, Math.PI / 2], [-52.4, ZF + 2.2, 0], [CS.x - 1.5, -150, -Math.PI / 2]].map(([x, z, h]) => { CL.teleporter(x, z, h); CL.step(90); const c = CL.camera.position; return { x: c.x, z: c.z, y: c.y, ok: !col.dedans(c.x, c.z, c.y) && c.y > sol(c.x, c.z) }; });
+      log.push([`la caméra reste dehors et au-dessus du sol (${cams.map(c => c.x.toFixed(1) + ', ' + c.z.toFixed(1) + ' à ' + c.y.toFixed(1) + ' m').join(' ; ')})`, cams.every(c => c.ok)]);
+      // 8. les voitures garées : cinq au Clos, deux au coteau ; dans rien ; on en prend une
+      const G = CL.GAREES.filter(g => Hm.garees.some(([x, z]) => Math.abs(g.x - x) < 0.01 && Math.abs(g.z - z) < 0.01));
+      const dansMur = G.filter(g => col.boites.some(b => b !== g.boite && !b.vehicule && g.x > b.x0 - 0.6 && g.x < b.x1 + 0.6 && g.z > b.z0 - 0.6 && g.z < b.z1 + 0.6));
+      const enLair = G.filter(g => Math.abs(g.y - sol(g.x, g.z)) > 0.06);
+      const g0 = G.find(g => g.x > 60 && g.x < 68 && g.z > -142);
+      CL.teleporter(g0.x + 2.2, g0.z + 1.6, -Math.PI / 2); CL.step(20);
+      const vue = !!CL.voitureProche; CL.agir(); CL.finirGeste(); CL.step(10);
+      const prise = J.auVolant && CL.tr.pos.x > 55 && CL.tr.pos.x < 70;
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(10); }
+      log.push([`les voitures garées des hameaux : ${G.length} (${G.map(g => g.id).join(', ')}), aucune dans un mur ni en l'air${dansMur.length || enLair.length ? ' (' + [...dansMur, ...enLair].map(g => g.x.toFixed(1) + ', ' + g.z.toFixed(1)).join(' ; ') + ')' : ''} ; celle de la poche du Clos se prend (proposée : ${vue}, au volant : ${prise})`, G.length === 7 && !dansMur.length && !enLair.length && vue && prise]);
+      // 9. la nuit : les lanternes du coteau et les lampadaires du Clos ont leur flaque ; des fenêtres allumées
+      const lampes = neufs.filter(it => it.genre === 'poteau' || it.genre === 'lampadaire');
+      const allumees = Hm.groupes.map(g => { const t = g.gros.geometry.attributes.aMat; let k = 0; for (let i = 0; i < t.count; i++) if (t.getX(i) === 15) k++; return k; });
+      log.push([`la nuit : ${lampes.filter(it => it.nuits.length >= 1).length} lanternes et lampadaires sur ${lampes.length} ont leur flaque de lumière ; des fenêtres allumées dans chaque hameau (${allumees.join(' et ')} sommets)`, lampes.length === 7 && lampes.every(it => it.nuits.length >= 1) && allumees.every(k => k >= 24)]);
+      // 10. de loin : de la départementale, à l'ouest du domaine, la silhouette seule (ni le décor de près, ni les détails) ; sur place, le décor
+      CL.teleporter(-150, 10, 0); CL.step(30); CL.bench(3);
+      const loin = Hm.groupes.map(g => !g.proche.visible && g.loin.visible && !g.det.visible);
+      CL.teleporter(CS.x, -135, Math.PI); CL.step(30); CL.bench(3);
+      const pres = Hm.groupes[1].proche.visible && !Hm.groupes[1].loin.visible;
+      log.push([`de loin (la départementale, à l'ouest du domaine), chaque hameau n'est que sa silhouette (${loin.join(', ')}) ; dans la rue du Clos, son décor de près (${pres})`, loin.every(Boolean) && pres]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [m, c] of r) ok(c, m);
+  // 11. des captures, de jour et de nuit
+  const VUES = [
+    ['coteau-route', [-95, 21, -258], [-40, 20, -272], [-110, -256]],
+    ['coteau-face', [-45, 26, -240], [-45, 20, -275], [-45, -250]],
+    ['coteau-ferme', [35, 24, -256], [-10, 21, -272], [40, -258]],
+    ['coteau-dessus', [-28, 70, -240], [-28, 18, -272], [-28, -250]],
+    ['coteau-caves', [-52, 20.5, -264], [-52.5, 20, -278], [-52, -262]],
+    ['clos-entree', [70, 9, -118], [70, 2, -150], [70, -120]],
+    ['clos-dessus', [70, 55, -125], [70, 0, -152], [70, -122]],
+    ['clos-rue', [70, 2.2, -134], [70, 1.6, -160], [70, -131]],
+    ['coop', [100, 26, -276], [-20, 19, -268], [100, -277]],
+    ['varennes', [10, 14, -150], [-20, 14, -262], [10, -152]],
+  ];
+  for (const [heure, h] of [['jour', 11], ['nuit', 22]]) {
+    for (const [nom, cam, vise, j] of VUES) {
+      if (heure === 'nuit' && !/face|entree|rue|route/.test(nom)) continue;
+      await ev((h, cam, vise, j) => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + h * 60; CL.teleporter(j[0], j[1], 0); CL.step(20); CL.photo(...cam, ...vise); CL.step(2); }, h, cam, vise, j);
+      await capture(`hameaux-${nom}-${heure}`);
+    }
+  }
+  await ev(() => { CL.photo(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + 10 * 60; CL.teleporter(-40, -262, Math.PI / 2); CL.step(30); });
+  await capture('hameaux-minicarte');
+  // 12. ce que ça coûte : sur la route de la coopérative devant le hameau, dans la rue du Clos, aux Varennes, du bourg
+  const cout = await ev(() => { const o = []; for (const [x, z, h, nom] of [[-90, -258, Math.PI / 2, 'la route de la coopérative, vers le hameau'], [70, -131, Math.PI, 'la rue du Clos'], [-10, -125, Math.PI / 2, 'la rue des Varennes'], [95, -40, 0, 'la place du bourg']]) { CL.teleporter(x, z, h); CL.step(120); o.push(nom + ' : ' + CL.bench(90)); } return o; });
+  for (const c of cout) ok(true, 'ce que ça coûte, ' + c);
+  // 13. le van : la rue du Clos, de la route de la Garenne à la raquette, sans rien toucher ; puis devant le hameau du
+  // coteau jusqu'au portail de la coopérative, en conduite assistée, sans choc
+  const van = await ev(() => {
+    const auVan = CL.remonter('van'), tr = CL.tr, ct = CL.ctrl, CS = CL.relief.CLOS, J = CL.jeu;
+    CL.teleporter(CS.x, -126.5, Math.PI); CL.step(3);
+    let ecart = 0, vMax = 0, chocs = 0, k = 0;
+    for (; k < 60 * 14 && tr.pos.z > CS.raquette.z + 1; k++) { ct.ky = tr.v < 6 ? -1 : 0; CL.step(1); ecart = Math.max(ecart, Math.abs(tr.pos.x - CS.x)); vMax = Math.max(vMax, tr.v); if (tr.chocVu > 0.15 || tr.frotte > 0.5) chocs++; }
+    ct.ky = 0; for (let i = 0; i < 300 && Math.abs(tr.v) > 0.1; i++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+    const rue = { auVan, z: tr.pos.z, ecart, vMax, chocs, y: tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z) };
+    // la conduite assistée, de l'ouest du hameau à l'entrée de la coopérative (comme le banc cooperative)
+    const M = CL.mission, R = J.reseau, c = J.lieux.cooperative.entree;
+    CL.teleporter(-110, -254.8, Math.PI / 2); CL.step(5);
+    let pts = R.itineraire(tr.pos, c);
+    Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+    let t = 0, ch = 0, ou = '', arret = 0, yMin = 9, tombes = 0;
+    const debout = CL.mobilier.liste.filter(it => it.etat === 'debout');
+    ct.id = 1; ct.jx = 0; ct.jy = 0;
+    for (let i = 0; i < 60 * 90; i++) { CL.step(1); t++; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
+    ct.id = null; CL.step(20); delete M.route; delete M.cible;
+    tombes = debout.filter(it => it.etat !== 'debout').length;
+    return { rue, t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, tombes };
+  });
+  ok(van.rue.auVan && van.rue.z < -158 && van.rue.ecart < 0.6 && !van.rue.chocs && Math.abs(van.rue.y) < 0.08, `le van parcourt la rue du Clos jusqu'à sa raquette (z ${van.rue.z.toFixed(1)}, ${van.rue.vMax.toFixed(1)} m/s) sans rien toucher (écart à l'axe ${van.rue.ecart.toFixed(2)} m, ${van.rue.chocs} chocs), ses roues sur l'enrobé (${(van.rue.y * 100).toFixed(0)} cm)`);
+  ok(van.d < 8 && van.ch === '0' && van.yMin > -0.08 && van.tombes === 0, `en conduite assistée, le van passe devant le hameau du coteau jusqu'à l'entrée de la coopérative en ${van.t.toFixed(0)} s (à ${van.d.toFixed(1)} m), ${van.ch} chocs, rien de renversé (${van.tombes}), jamais sous le sol (${(van.yMin * 100).toFixed(0)} cm)`);
+  // 14. ce qu'on renverse : le van sur une boîte aux lettres du coteau (sa porte s'ouvre, les lettres volent), puis sur un
+  // lampadaire du Clos ; la partie enregistrée les garde ; ils sont remis (l'équipe, ou sans elle quand on ne regarde pas)
+  const choc = await ev(() => {
+    const M = CL.mobilier, tr = CL.tr, ct = CL.ctrl, L5 = M.liste.filter(it => it.rang === 5), o = {};
+    const lancer = (it, dx, dz, recul, v) => {
+      CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2);
+      let t0 = -1; for (let k = 0; k < 60 * 10; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; }
+      ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+      for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1);
+    };
+    const bal = L5.filter(it => it.genre === 'boite' && it.z < -200).sort((a, b) => a.x - b.x)[1]; // (celle de la longère : une cour ouverte devant)
+    const d0 = M.debris.n;
+    lancer(bal, 1, 0, 9, 8);
+    o.bal = { etat: bal.etat, k: bal.k, x: bal.x, z: bal.z, lettres: M.debris.n - d0 };
+    const lamp = L5.find(it => it.genre === 'lampadaire' && it.z > -140);
+    lancer(lamp, 0, -1, 7, 8);
+    o.lamp = { etat: lamp.etat, k: lamp.k, eteint: lamp.nuits.length };
+    const I = M.instantane();
+    o.garde = [bal, lamp].every(it => I.some(e => e[0] === it.k));
+    // remis : le van rangé au domaine, le joueur loin ; l'heure venue
+    const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van;
+    CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 600; J.joueur.placer(95, -40, 0); CL.photo(); CL.step(10);
+    for (const it of [bal, lamp]) { M.forcer(it); for (let k = 0; k < 900 && it.etat !== 'debout'; k++) CL.step(1); }
+    const remis = it => it.etat === 'debout' && !it.g && it.boites.every(b => CL.col.boites.includes(b));
+    o.remis = [remis(bal), remis(lamp)];
+    return o;
+  });
+  ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.lamp.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres de la longère du coteau (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}) et un lampadaire du Clos (${choc.lamp.etat}, numéro ${choc.lamp.k}) ; la partie enregistrée les garde (${choc.garde})`);
+  ok(choc.remis.every(Boolean), `les services techniques les remettent (la boîte aux lettres : ${choc.remis[0]}, le lampadaire : ${choc.remis[1]}) : debout, leur boîte de collision revenue`);
+}
+
 if (scenario === 'cuma') {
   // Les bornes, les panneaux et les machines de la coopérative (Teddy, 12/12/2026 : « les bornes et les panneaux qui vont
   // jusqu'à la CUMA sautent pas. Et il faut pouvoir utiliser les machines la bas, les voler quoi ») : le registre (les
@@ -15997,10 +16183,10 @@ if (scenario === 'quartier-eglise') {
       // 4. le registre : les numéros d'avant, les siens après eux (rang 4)
       const vieux = L.slice(0, VIEUX), neufs = L.filter(it => it.rang === 4), n = {};
       for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
-      const e = QE.empreinte(vieux), suite = L.slice(VIEUX).every(it => it.rang === 4);
+      const e = QE.empreinte(vieux), suite = L.slice(VIEUX, VIEUX + neufs.length).every(it => it.rang === 4) && L.slice(VIEUX + neufs.length).every(it => it.rang > 4); // (après eux : les hameaux du nord, rang 5)
       const pret = it => it.plage.morceaux.length > 0 && it.boites.length > 0 && it.boites.every(q => col.boites.includes(q));
       log.push([`le registre : les ${VIEUX} objets d'avant le lot à leurs numéros (empreinte ${e}, attendue ${EMPREINTE}) ; les ${neufs.length} du quartier après eux, numéros ${neufs.length ? neufs[0].k + ' à ' + neufs[neufs.length - 1].k : '?'} (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun dans le décor et sa boîte posée (${neufs.filter(pret).length})`,
-        L.every((it, k) => it.k === k) && e === EMPREINTE && !vieux.some(it => it.rang === 4) && suite && L.length === VIEUX + neufs.length && neufs.length === 27 && n.poubelle === 7 && n.boite === 4 && n.reverbere === 3 && n.poteau === 6 && n.potelet === 7 && neufs.every(pret)
+        L.every((it, k) => it.k === k) && e === EMPREINTE && !vieux.some(it => it.rang === 4) && suite && neufs.length === 27 && n.poubelle === 7 && n.boite === 4 && n.reverbere === 3 && n.poteau === 6 && n.potelet === 7 && neufs.every(pret)
           && V.poubelles.every(it => it.ab && it.ab.plage.morceaux.length > 0) && V.boites.every(it => it.ab && it.ab.plage.morceaux.length > 0)]);
       // 5. le tirage au sort du monde : les touffes d'herbe aux mêmes places ; aucune debout sur une rue ni dans une maison
       let nh = 0, sx = 0, sz = 0; const deboutDans = [], ZONES = ['rue', 'trottoir', 'mail', 'placette', 'clos', 'chevet', 'passage', 'chantres', 'cour'].map(k => R[k]);

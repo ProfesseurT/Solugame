@@ -506,6 +506,8 @@ function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
   return g;
 }
 for (const [x, z, r, c, y = 0] of [...L.garees, ...L.chateau.garees]) voitureGaree(x, z, r, c, y);
+// (celles des hameaux du nord, hameaux.js : après toutes les autres, leurs numéros ne bougent pas ; dessinées de près seulement)
+for (const [x, z, r, c, y = 0] of L.hameaux.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 190 });
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
