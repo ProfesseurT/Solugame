@@ -652,7 +652,7 @@ function creerVoiture(x, sens, vmax, c) {
 // géométries finies : indexées (véhicules, voitures, cartons : chaque sommet calculé une fois), attributs compactés (deux
 // fois moins de mémoire et de lectures pour la carte graphique). Le terrain (morceaux d'un même tampon) reste tel quel.
 // Aussi pour ce qui arrive en cours de partie (une voiture qu'on prend).
-const FINIES = new Set();
+const FINIES = new WeakSet(); // (faible : une géométrie jetée, les phares d'une voiture rendue, n'y reste pas)
 function finir(racine) {
   racine.traverse(o => {
     if (!o.geometry || FINIES.has(o.geometry)) return;
@@ -2160,11 +2160,13 @@ jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'aube
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
 function lireEntrees() {
+  if ($('ma-partie').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie »)
   for (const a of ctrl.actions) {
-    if (a === 'agir') agir();
+    if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
+    else if (a === 'agir') agir();
     else if (a === 'tel' && $('fin').hidden && !pc.ouvert) tel.basculer();
     else if (a === 'son') son.basculer();
-    else if (a === 'radio' && !(jeu.auVolant && veh.genre === 'velo')) jeu.basculerRadio(); // (pas de radio à vélo)
+    else if (a === 'radio' && jeu.auVolant && veh.genre !== 'velo' && !tel.ouvert && !pc.ouvert) jeu.basculerRadio(); // (au volant seulement, comme le bandeau : à pied, R la coupait sans rien montrer ; pas de radio à vélo)
     else if (a === 'echap' && tel.ouvert && mission.peutFermer()) tel.fermer();
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
     else if (a === 'sauter') sauterJ();
@@ -2206,7 +2208,7 @@ function guider(dt) {
   const P = best.p.pos;
   if ((tGuide -= dt) <= 0 || !guideIt || guideIt.v !== best) {
     tGuide = 0.5;
-    if (!guideIt || guideIt.v !== best || Math.hypot(guideIt.x - P.x, guideIt.z - P.z) > 3 || ecart(guideIt.pts, o) > 25) guideIt = { v: best, x: P.x, z: P.z, pts: reseau.itineraire(o, P) };
+    if (!guideIt || guideIt.v !== best || Math.hypot(guideIt.x - P.x, guideIt.z - P.z) > 3 || ecart(guideIt.pts, o) > guideIt.e + 25) { guideIt = { v: best, x: P.x, z: P.z, pts: reseau.itineraire(o, P), e: 0 }; guideIt.e = guideIt.pts.length > 1 ? ecart(guideIt.pts, o) : 1e9; } // (e : l'écart au départ ; loin de toute route, il restait au-delà de 25 m et l'itinéraire se refaisait deux fois par seconde)
   }
   // la ligne sous l'objectif : où il est (« L'enjambeur : sous le hangar, derrière le chai ») ; une liste : chacun et où
   const raison = GV.raisons[w.raison] || PM.raisons[w.raison] || '', liste = Array.isArray(w.v) ? w.v : [best.genre];
@@ -2631,7 +2633,7 @@ function dormir(fin = null) {
         // resté à l'imprimerie)
         else if (habillage.attendNuit) for (const v of VEHICULES) { const l = L[v.genre]; if (l) v.p.placer(l.x, l.z, l.h); }
         // la mission 3 finie : la remorque, vide, et le transpalette rangés sous le hangar pendant la nuit
-        else if (habillage.etape === 'libre' && !att.attelee) jeu.remorque.ranger();
+        else if (habillage.etape === 'libre' && !att.attelee && !portesOuvertes.actif && !vrac.actif) jeu.remorque.ranger(); // (pas pendant les missions 4 et 5, enchaînées sans recharger : le matériel de la mairie ou la citerne disparaissaient de l'allée)
         // la mission 4 : une semaine passe (on se réveille la veille des portes ouvertes), le jour J, les portes ouvertes
         // pas finies qui reprennent, le lendemain (le décor rangé) ; mission4.js : nuitPassee
         reveil4 = null;
@@ -2979,15 +2981,16 @@ function avantRendu(ego) {
 }
 const rendre = () => renderer.render(scene, camera);
 
-// Cadence : 60 images/s au plus (un écran à 90 ou 120 Hz en demanderait jusqu'à deux fois plus, pour rien : chauffe
-// et batterie), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
+// Cadence : 60 images/s sur un écran à 60 ou 120 Hz (une image sur deux à 120 : le double chaufferait pour rien), 90 sur un
+// écran à 90 Hz (le seuil était à 12,5 ms : une image sur deux y passait, 45 images/s seulement), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
 // ralenti). Seuils en ms un peu sous l'intervalle visé : on reste calé sur la synchro de l'écran.
 let dernier = performance.now();
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
-  if (document.hidden || !paliers.pret) { dernier = maintenant; return; }
+  // (pas d'image : onglet caché, ou les shaders d'un nouveau palier qui compilent ; ce qui a été tapé pendant ce temps n'est pas rejoué d'un coup)
+  if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return; }
   const enJeu = etat === 'jeu', voile = enJeu && (pc.ouvert || jeu.finVue);
-  const pas = voile ? 60 : !enJeu || tel.ouvert ? 29 : 12.5;
+  const pas = voile ? 60 : !enJeu || tel.ouvert ? 29 : 10.5;
   if (maintenant - dernier < pas) return;
   const tDebut = performance.now();
   const ms = maintenant - dernier;
@@ -3017,13 +3020,29 @@ let ombreVelo = -1;
 
 function redimensionner() {
   const el = $('jeu');
+  if (!el.clientWidth || !el.clientHeight) return; // (page pas encore mise en page, ou réduite à rien : le rapport de la caméra serait faux)
   largeur = el.clientWidth; hauteurE = el.clientHeight;
+  paliers?.ecran();
   renderer.setSize(largeur, hauteurE, false);
   camera.aspect = largeur / hauteurE;
   camera.fov = camera.aspect < 0.8 ? 72 : 60;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', redimensionner);
+// (la fenêtre, la rotation du téléphone, le zoom : une image aussitôt, changer la taille du canevas l'efface ; l'observateur
+// voit aussi la taille de #jeu qui n'arrive qu'après « resize » à la rotation, sur iOS)
+const retaille = () => {
+  const el = $('jeu');
+  if (el.clientWidth === largeur && el.clientHeight === hauteurE && (window.devicePixelRatio || 1) === paliers.dpr) return; // (rien n'a changé : retailler effacerait l'image pour rien)
+  redimensionner();
+  if (paliers.pret && !document.hidden) rendre();
+};
+addEventListener('resize', retaille);
+if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
+// La carte graphique reprise par le système (onglet longtemps en arrière-plan sur téléphone, mémoire pleine) : les textures
+// peintes ont libéré leur copie (atlas.js, modeles.js), on ne peut pas les renvoyer. La partie est enregistrée, et la page
+// rechargée au retour du contexte : « Continuer » la reprend.
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 redimensionner();
 paliers.appliquer(paliers.q);
 // toujours compiler au démarrage (appliquer ne le fait que si le type d'ombre change : sinon l'image restait noire)
@@ -3075,6 +3094,7 @@ for (const b of document.querySelectorAll('.perso')) {
    ou 'jouer' (le grand bouton : ce qu'il propose, vu au moment de lancer : missionDuBouton) */
 function demarrerPartie(m, rejouee) {
   // la première fois : l'inscription (inscription.js), même pendant le chargement ; puis la partie, sur le geste du joueur
+  if (inscription.ouverte) return; // (Entrée sur « Jouer » resté sous la carte d'inscription : la partie partait dessous)
   if (!rejouee && inscription.aDemander()) { inscription.demander(() => demarrerPartie(m)); return; }
   if (pretAJouer) { lancer(m === 'jouer' ? missionDuBouton() : m); return; }
   if (demandee) return;
@@ -3371,7 +3391,8 @@ jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
 function missionDuBouton() { return SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer; }
 $('mi-caisse')?.addEventListener('click', () => demarrerPartie('caisse'));
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) demarrerPartie(b.dataset.m); });
-$('poche').addEventListener('click', () => { if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
+$('poche').addEventListener('click', e => { e.currentTarget.blur(); // (sinon Entrée, plus tard, le rouvrait au lieu d'agir)
+  if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
 // « Continuer » : une question sur ses outils (inscription.js, une fois par mission), la carte de fin dessous, puis la suite
 $('continuer').addEventListener('click', () => {

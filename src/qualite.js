@@ -35,7 +35,7 @@ export class Paliers {
     this.pret = false; this.nCompil = 0;
     // sonde : coût réel d'une image, mesuré pendant l'accueil ; dyn : résolution adaptative ensuite
     this.sonde = { n: 0, v: [], tours: 0, finie: !!this.forcee };
-    this.dyn = { n: 0, bon: 0, essai: 0, bloque: 0, lent: 0 };
+    this.dyn = { n: 0, bon: 0, essai: 0, bloque: 0, lent: 0, alerte: 0, calme: 0 };
     this.px = new Uint8Array(4);
   }
 
@@ -85,7 +85,15 @@ export class Paliers {
   changerRatio(r) {
     r = Math.round(r * 100) / 100;
     if (r === this.ratio) return;
-    this.ratio = r; this.c.renderer.setPixelRatio(r); this.c.redimensionner();
+    this.ratio = r; this.c.renderer.setPixelRatio(r); this.c.redimensionner(); this.efface = true;
+  }
+  // l'écran a changé (zoom du navigateur, fenêtre passée sur un autre écran) : le rapport de pixels relu
+  ecran() {
+    const dpr = window.devicePixelRatio || 1;
+    if (dpr === this.dpr) return;
+    this.dpr = dpr; this.ratioMaxEff = Math.min(dpr, this.q.ratioMax);
+    const r = Math.round(Math.min(this.ratio, this.ratioMaxEff) * 100) / 100;
+    if (r !== this.ratio) { this.ratio = r; this.c.renderer.setPixelRatio(r); }
   }
   // attend que la carte graphique ait tout dessiné (lecture d'un pixel)
   attendreGPU() { const gl = this.c.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px); }
@@ -121,6 +129,10 @@ export class Paliers {
     if (this.forcee || !this.sonde.finie) return;
     this.c.mesures.dernier = Math.round(cout * 10) / 10;
     d.bloque = Math.max(0, d.bloque - 1);
+    // (une seule mesure lente ne suffit pas : l'enregistrement de la partie ou le ramasse-miettes tombent parfois dessus,
+    // et la netteté baissait pour rien ; la suivante vient 2 s après)
+    if (cout > 20 && !d.alerte) { d.alerte = 1; d.calme = 0; d.bon = 0; return; }
+    const r0 = this.ratio, q0 = this.q;
     if (cout > 20) {
       d.bon = 0;
       if (d.essai > 0) { d.bloque = 15; d.essai = 0; } // la dernière hausse était de trop : on n'y revient pas tout de suite
@@ -131,14 +143,20 @@ export class Paliers {
       d.essai = Math.max(0, d.essai - 1);
       if (cout < 12) { if (++d.bon >= 2 && d.bloque <= 0 && this.ratio < this.ratioMaxEff - 0.01) { this.changerRatio(Math.min(this.ratioMaxEff, this.ratio * 1.1)); d.bon = 0; d.essai = 2; } }
       else d.bon = 0;
+      d.alerte = 0;
     }
+    // (rien n'a changé trois fois de suite : la mesure, qui fait attendre la carte graphique, s'espace à 6 s)
+    d.calme = this.ratio === r0 && this.q === q0 && cout <= 20 ? d.calme + 1 : 0;
   }
   // dessine une image du jeu : les premières compilent les shaders, puis la sonde mesure, ensuite la résolution s'adapte
   // (une image mesurée toutes les 120). tDebut : début du calcul de l'image (pour compter le calcul avec le rendu)
   rendreImage(rendre, tDebut) {
+    this.efface = false;
     if (!this.sonde.finie && ++this.sonde.n > 24) this.sonder(rendre);
-    else if (this.sonde.finie && !this.forcee && ++this.dyn.n >= 120) { this.dyn.n = 0; const calc = performance.now() - tDebut; this.adapter(calc + this.mesurer(rendre)); }
+    else if (this.sonde.finie && !this.forcee && ++this.dyn.n >= (this.dyn.calme >= 3 ? 360 : 120)) { this.dyn.n = 0; const calc = performance.now() - tDebut; this.adapter(calc + this.mesurer(rendre)); }
     else rendre();
+    // (la résolution vient de changer : le canevas retaillé est effacé, on le redessine avant qu'il ne s'affiche vide)
+    if (this.efface) { this.efface = false; if (this.pret) rendre(); }
   }
   // impose un palier (essais) : coupe la sonde et la résolution adaptative
   forcer(nom) {

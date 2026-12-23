@@ -61,7 +61,7 @@ export const inscription = {
 
   montrer(X, formulaire, champs, { passer, recu }) {
     if (!D.joueur) { D.joueur = Math.random().toString(36).slice(2, 10); garder(); } // (relie l'inscription et les réponses)
-    this.ouverte = true;
+    this.ouverte = true; $('accueil').inert = true; // (rien derrière la carte ne prend le clavier)
     const boite = $('inscription'), cadre = $('ins-cadre'), f = document.createElement('iframe');
     $('ins-sur').textContent = X.sur; $('ins-titre').textContent = X.titre; $('ins-texte').textContent = X.texte; $('ins-texte').hidden = !X.texte;
     $('ins-suite').hidden = true; $('ins-tard').hidden = false; $('ins-tard').textContent = X.tard;
@@ -90,5 +90,5 @@ export const inscription = {
     $('ins-cadre').hidden = true; $('ins-tard').hidden = true;
     const b = $('ins-suite'); b.textContent = bouton; b.hidden = false; b.onclick = () => this.fermer(suite); b.focus({ preventScroll: true });
   },
-  fermer(suite) { this.nettoyer(); $('inscription').hidden = true; this.ouverte = false; suite(); },
+  fermer(suite) { this.nettoyer(); $('inscription').hidden = true; this.ouverte = false; $('accueil').inert = false; suite(); },
 };

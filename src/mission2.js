@@ -178,12 +178,18 @@ export class Traitement {
       const r = Math.round((b.t[k * 8] - q.xr) / q.ecart);
       if (r >= 0 && r < n) { tot[r]++; if (b.traite[k]) faits[r]++; }
     }
-    const rangFait = r => r < 0 || r >= n || tot[r] === 0 || faits[r] / tot[r] >= RANG_FAIT;
+    // (seuil : un rang compte fait à 92 % ; si plus aucun passage ne reste alors que la parcelle n'est pas traitée, à 97 %,
+    // des rangs faits à la main entre les deux : on repasse sur ceux qui ne sont pas finis, sinon plus de guidage)
+    let seuil = RANG_FAIT;
+    const rangFait = r => r < 0 || r >= n || tot[r] === 0 || faits[r] / tot[r] >= seuil;
     let ps = [];
-    for (let i = 1; ; i += PAR_PASSAGE) {
-      const k = Math.min(i, n - 2);
-      if (![k - 1, k, k + 1].every(rangFait)) ps.push(q.xr + k * q.ecart);
-      if (k + 1 >= n - 1) break;
+    for (let essai = 0; essai < 2 && !ps.length; essai++, seuil = 1) {
+      if (essai && p.traitee) break;
+      for (let i = 1; ; i += PAR_PASSAGE) {
+        const k = Math.min(i, n - 2);
+        if (![k - 1, k, k + 1].every(rangFait)) ps.push(q.xr + k * q.ecart);
+        if (k + 1 >= n - 1) break;
+      }
     }
     if (!ps.length) return [[o.x, o.z], [o.x, o.z + 0.1]];
     if (Math.abs(o.x - ps[ps.length - 1]) < Math.abs(o.x - ps[0])) ps.reverse();

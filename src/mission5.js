@@ -144,6 +144,7 @@ export class Vrac {
     this.posee = !!o.posee; this.transmise = !!o.transmise; this.drm = !!o.drm;
     this.aller(o.etape === 'debut' ? 'jour' : o.etape || 'jour');
     this.marcDit = true;
+    if (!this.lu) this.notifier('messages', VX.message.apercu, 'coop'); // (reprise avant d'avoir lu le message : la pastille revient)
   }
   aider(lignes, cle) {
     if (!lignes || this.tRappel > 0 || (cle === this.aideCle && this.horloge - this.aideT < 25)) return;
@@ -166,7 +167,8 @@ export class Vrac {
     if (this.etape !== 'jour' || !this.lu || this.occupe || this.scene || this.livree) return null;
     const coop = this.coopOuverte || this.tot, prete = this.remplie && this.attelee;
     if (!prete && this.marcLa) return null;
-    if (this.cmd === 'commande' || this.cmd === 'envoyee') return null;
+    if (this.cmd === 'commande') return null;
+    if (this.cmd === 'envoyee') return coop ? null : 'signature'; // (Bertrand signe aux heures d'ouverture : on ne l'attend pas toute la nuit sans le savoir)
     if (this.cmd === 'signee' && (!this.facture || this.dae !== 'fait')) return null; // (Vitisoft : seul, à toute heure)
     if (this.cmd === 'aucune') return coop ? null : 'appel';
     if (!prete) return 'marc';
@@ -276,7 +278,7 @@ export class Vrac {
         if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(VX.dialogues.reveil(this.date)); this.notifier('messages', VX.message.apercu, 'coop'); }
         if (this.t > 25 && this.dit) this.messageLu(); // (sans l'avoir ouvert, on sait quand même quoi faire)
         break;
-      case 'jour': this.jour(dt); break;
+      case 'jour': this.jour(dt); this.verifierFin(); break; // (vérifié à chaque image : une partie reprise, tout fait sauf la carte de fin, ne finissait jamais)
       case 'fin': // (la carte de fin attend qu'on se lève du portable)
         if (this.t > 6 && !j.pc.ouvert && !j.tel.ouvert) { this.aller('dodo'); j.finMission5(); }
         break;

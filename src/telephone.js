@@ -216,7 +216,8 @@ export class Telephone {
     if (!this.ouvert || this.app !== 'appel') return;
     this.tAppel += dt;
     const el = $('ph-duree');
-    if (el) el.textContent = '00:' + String(Math.floor(this.tAppel)).padStart(2, '0');
+    const duree = '00:' + String(Math.floor(this.tAppel)).padStart(2, '0');
+    if (el && el.textContent !== duree) el.textContent = duree; // (écrit seulement quand la seconde change)
     // la conversation s'affiche dans l'écran d'appel (le téléphone couvre les sous-titres)
     const l = this.jeu.hud.ligne, ligne = $('ph-ligne');
     if (ligne && l && ligne.dataset.t !== l.txt) {

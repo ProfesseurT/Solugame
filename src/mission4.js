@@ -1070,7 +1070,7 @@ export class PortesOuvertes {
     const e = this.etape === 'message' ? 'ciblage' : this.etape === 'fin' ? 'soiree' : this.etape;
     return { ...this.instantaneCommun(), etape: e, jourJ: this.jourJ, materiel: this.materiel, plateaux: this.plateaux, portable: this.portable,
       ouvert: this.ouvert, ferme: this.ferme, releve: this.releve, servis: this.servis, range: this.range, annonce: this.annonce, rangee: this.rangee,
-      livre: this.livre, jl: this.jourLivre, mr: this.minuteReleve, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
+      sv: this.statsVues, livre: this.livre, jl: this.jourLivre, mr: this.minuteReleve, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
   }
   reprendre(o) {
     this.reprendreCommun(o);
@@ -1080,7 +1080,7 @@ export class PortesOuvertes {
     this.rangee = o.rangee ?? (o.etape === 'materiel' ? o.materiel !== 'aucun' : !JOUR_A.includes(o.etape) && o.etape !== 'semaine' && o.etape !== 'lendemain' && !o.range);
     this.plateaux = o.plateaux || 'aucun'; this.portable = o.portable === 'porte' ? 'bureau' : o.portable || 'bureau';
     this.ouvert = false; this.ferme = !!o.ferme; this.releve = !!o.releve; this.servis0 = o.servis || 0; this.servis = this.servis0;
-    this.range = !!o.range; this.annonce = !!o.annonce; this.attelee = false; this.aLaCaisse = false; this.occupe = false; this.caisseLancee = false;
+    this.range = !!o.range; this.annonce = !!o.annonce; this.statsVues = !!o.sv; this.attelee = false; this.aLaCaisse = false; this.occupe = false; this.caisseLancee = false;
     this.caisse.ouverte = this.caisse.ouverte || ['caisse', 'degustation', 'soiree', 'stats', 'libre'].includes(o.etape);
     this.dit = true;
     this.livre = !!o.livre || (!!o.campagne?.relances && !JOUR_A.includes(o.etape)); this.livOuverte = false; // (une partie d'avant les livraisons, déjà plus loin : faites)

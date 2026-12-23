@@ -17,3 +17,5 @@ L'accueil (Teddy, 25/11/2026) : le titre en haut ; en bas, le personnage, le gra
 (13/12/2026) La fenêtre Gamma 2 du portable (mission 3 : `.gm`, `.gm-tete`, `.gm-onglets`, `.gm-main`, `.gm-saisie`, `.gm-etapes`, `.gm-champ`, `.gm-opts`, `.gm-case`, `.gm-fiche`, `.gm-etat`, `.ic.gamma`, `.nav-ic.gamma` ; un gris-bleu à nous, rien de l'État) ; `#pc .gm .guide` avec les autres repères ; sur un petit écran, les champs l'un sous l'autre. `.vs-chemin` : le chemin du SAV au-dessus d'Interventions.
 
 (18/12/2026) L'aide : « espace : sauter » au clavier, « RB : sauter, au volant frein à main » à la manette, « en marchant, touchez l'écran d'un autre doigt pour sauter » au doigt ; et « Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. »
+
+(23/12/2026) `prefers-reduced-motion` : la bannière et les messages (`.ph-toast`, `.pc-toast`) gardent leur durée, ils ne sont visibles que pendant leur animation. L'accueil en disposition large est centré par des marges automatiques (`.acc-tete`, `.acc-bas`), pas par `justify-content:center` : sinon le haut est coupé, sans défilement, sur un écran peu haut.

@@ -531,7 +531,7 @@ if (scenario === 'aides') {
     silence(); arret('cave');
     log.push(['arrêté devant la Cave du Pressoir sans commande : ce qui manque', dit().includes('pas encore commandé')]);
     silence(); { const a = L.arrets.epicerie; CL.teleporter(a.x - 3, a.z, Math.PI / 2); CL.step(30); }
-    log.push(['devant l\'épicerie sans avoir ajouté le passage : ce qui manque', dit().includes('ajoutez d\'abord le passage') && m.retardataire.statut === 'a_planifier']);
+    log.push([`devant l'épicerie sans avoir ajouté le passage : ce qui manque (« ${dit()} », ${m.retardataire.statut}, v ${CL.jeu.tr.v.toFixed(2)}, au volant ${J.auVolant}, ${J.tr.pos.x.toFixed(1)} ${J.tr.pos.z.toFixed(1)})`, dit().includes('ajoutez d\'abord le passage') && m.retardataire.statut === 'a_planifier']);
     T.ouvrir('bureau'); clic('[data-a="cheque"]'); T.fermer(); CL.step(30);
     log.push(['passage ajouté sur place : on descend chercher le chèque', J.gestes.actif && m.attenteCheque]);
     geste();
@@ -2043,7 +2043,8 @@ if (scenario === 'partie') {
   const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
   const clic = id => ev(i => document.getElementById(i).click(), id);
   const recharge = id => Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), clic(id)]).then(attendre);
-  const cles = () => ev(() => JSON.stringify(['partie', 'restos', 'caisse', 'inscription'].map(k => localStorage.getItem('tournee-generale-' + k))));
+  // (l'heure du jeu et celle de l'enregistrement ôtées : la partie s'enregistre toute seule toutes les 4 s derrière la fenêtre ; sous la charge de verifie, le banc tombait dessus)
+  const cles = () => ev(() => JSON.stringify(['partie', 'restos', 'caisse', 'inscription'].map(k => localStorage.getItem('tournee-generale-' + k))).replace(/(minutes|quand)\\?":[\d.]+/g, '$1'));
   const vue = () => ev(() => ({ ouvert: document.getElementById('ma-partie').open, conf: !document.getElementById('mp-conf').hidden, dit: document.getElementById('mp-dit').textContent, t: document.getElementById('mp-conf-t').textContent,
     etat: document.getElementById('mp-etat').textContent, zero: document.getElementById('mp-zero').disabled, bouton: document.getElementById('jouer-t').textContent, G: CL.SAUVE.gagnees, P: CL.SAUVE.partie }));
   await ev(() => localStorage.clear());
@@ -12619,6 +12620,13 @@ if (scenario === 'vrac') {
       J.tel.action('v5-appel'); CL.step(30);
       log.push([`relancée, le soir : la coopérative fermée, l'appel attend (« ${bt} » ; objectif : ${T.obj()})`, V.nuit === 'appel' && V.cmd === 'aucune' && bt === 'Demain, 8 h' && !J.mission.appelEnCours && T.obj().includes('appellerez Bertrand') && V.cible === L.maison]);
       J.tel.fermer();
+      // (23/12/2026) la commande envoyée le soir : Bertrand signera à l'ouverture, on le dit et la balise va sur la maison
+      V.cmd = 'envoyee'; CL.step(30);
+      log.push([`la commande envoyée le soir : on n'attend pas la signature toute la nuit sans le savoir (objectif : ${T.obj()})`, V.nuit === 'signature' && T.obj().includes('signera') && V.cible === L.maison]);
+      // (23/12/2026) une partie reprise, tout fait (la facture envoyée et la DRM vue, citerne encore attelée, puis la page quittée) : elle se gagne
+      V.reprendre({ etape: 'jour', lu: true, cmd: 'signee', qte: 30, remplie: true, facture: 'F-2026-0169', dae: 'fait', livree: true, confirmee: true, confirmeLu: true, posee: true, transmise: true, drm: true });
+      CL.step(30);
+      log.push([`une partie reprise où tout est fait se gagne (étape : ${V.etape})`, V.etape === 'fin' || V.etape === 'dodo']);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });

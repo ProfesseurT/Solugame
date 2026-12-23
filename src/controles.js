@@ -132,7 +132,7 @@ export class Controles {
         return;
       }
       if (e.pointerId !== this.id) return;
-      if (this.loin < 12 && performance.now() - this.t0 < 300) this.touchers.push({ x: e.clientX, y: e.clientY });
+      if (e.type === 'pointerup' && this.loin < 12 && performance.now() - this.t0 < 300) this.touchers.push({ x: e.clientX, y: e.clientY });
       this.id = null; this.jx = this.jy = 0; this.montrer(false);
     };
     zone.addEventListener('pointerup', fin);
@@ -147,6 +147,7 @@ export class Controles {
     };
     addEventListener('keydown', e => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.ctrlKey || e.metaKey) return; // (un raccourci du navigateur : Cmd+R ne coupe pas la radio, Cmd+S ne fait pas marcher sans fin, faute de keyup)
       const k = e.key.toLowerCase();
       if (DIR[e.code]) { this.touches.add(DIR[e.code]); e.preventDefault(); }
       else if (e.key === 'Shift') this.clav.courir = true;

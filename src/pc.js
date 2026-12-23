@@ -46,7 +46,7 @@ const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'o
 const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
-const ICONES = { vitisoft: `<img src="${ICONE_VITISOFT}" alt="">`, bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
+const ICONES = { vitisoft: `<img src="${ICONE_VITISOFT}" alt="" draggable="false">`, bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
   // la caisse de Vitisoft (le lendemain des portes ouvertes) : le O du logo sur un tiroir-caisse
   caisse: '<svg viewBox="0 0 24 24"><path d="M3 15h18v6H3z" fill="#fff"/><path d="M9.6 4.2a4.4 4.4 0 1 0 4.8 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 18h4" stroke="#5e2b44" stroke-width="1.6"/></svg>',
   brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>',
@@ -88,7 +88,7 @@ export class PC {
     this.elJeu = $('pc-jeu'); this.hJeu = -1;
     if (this.elJeu && window.ResizeObserver) new ResizeObserver(() => { if (this.hauteurJeu() && this.ouvert && this.ecran === 'caisse') { this.dernierGuide = ''; this.montrerGuide(); } }).observe(this.elJeu);
     // un message de l'ordinateur (un refus, un envoi fait), par-dessus l'écran redessiné
-    this.elToast = document.createElement('p'); this.elToast.className = 'pc-toast'; this.el.querySelector('.moniteur').appendChild(this.elToast);
+    this.elToast = document.createElement('p'); this.elToast.className = 'pc-toast'; this.elToast.setAttribute('role', 'status'); this.el.querySelector('.moniteur').appendChild(this.elToast);
     this.el.addEventListener('click', e => {
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;

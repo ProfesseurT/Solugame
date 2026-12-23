@@ -20,7 +20,7 @@ const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true,
 const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', V = 1;
 
 const lire = () => {
-  try { const o = JSON.parse(localStorage.getItem(CLE)); if (o && o.v === V) return o; } catch (_) { /* illisible, ou interdit */ }
+  try { const o = JSON.parse(localStorage.getItem(CLE)); if (o && o.v === V && o.gagnees && typeof o.gagnees === 'object') return o; } catch (_) { /* illisible, ou interdit */ }
   return { v: V, gagnees: {}, partie: null };
 };
 // L'export (« Ma partie », partie.js) : les trois clés du jeu et les préférences, en un texte d'une ligne : « TG1. », une somme de

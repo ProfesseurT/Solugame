@@ -295,7 +295,7 @@ export const PHYTO = EN_PREVENTE ? {
 } : {
   titre: 'Le registre phyto est numérique depuis le 1er janvier 2027.',
   texte: 'Soluphyto : 9,99 € HT/mois.',
-  cta: 'Découvrir le registre',
+  cta: 'Découvrir Soluphyto',
 };
 
 export const MESSAGES = [
@@ -542,9 +542,8 @@ export const FIN = {
     'Mission 2 : la journée de traitement, avec Soluphyto',
     'Mission 3 : l\'habillage, avec Viticode et ses QR codes nutritionnels',
     'Mission 4 : les portes ouvertes, avec Vitisoft, Brevo et la caisse',
-    // (règle de vérité : pas de « jeu complet » promis ; ce que fait Vitisoft, CLAUDE.md : il génère DAE et DAES sur
-    // GAMMA 2 ; 09/12/2026)
-    'Hors du jeu : Vitisoft génère aussi les DAE et les DAES sur GAMMA 2',
+    // (règle de vérité : ce que fait Vitisoft, CLAUDE.md : il génère DAE et DAES sur Gamma 2 ; la mission 5 le montre)
+    'Mission 5 : le vin en vrac, avec la facture et le DAE générés dans Vitisoft, sur Gamma 2',
   ],
   bouton: 'Continuer',
 };
@@ -1455,7 +1454,7 @@ export const PORTES = {
   // denrées alimentaires : 5,5 %) : les ventes du jour, HT, se calculent produit par produit (mission4.js : ht)
   familles: [
     { id: 'rouges', nom: 'ROUGES', c: '#8e2a3b', encre: '#fff' }, { id: 'blancs', nom: 'BLANCS', c: '#f2e27a' }, { id: 'bulles', nom: 'CRÉMANT', c: '#b9a6f0' },
-    { id: 'coffrets', nom: 'COFFRETS DE NOËL', c: '#7a7a2a', encre: '#fff' }, { id: 'epicerie', nom: 'EPICERIE FINE', c: '#c4c4c4' }, { id: 'divers', nom: 'DIVERS', c: '#fbbf72' },
+    { id: 'coffrets', nom: 'COFFRETS DE NOËL', c: '#7a7a2a', encre: '#fff' }, { id: 'epicerie', nom: 'ÉPICERIE FINE', c: '#c4c4c4' }, { id: 'divers', nom: 'DIVERS', c: '#fbbf72' },
   ],
   produits: [
     { id: 'closRouge', famille: 'rouges', nom: 'Cuvée du Clos, rouge', ttc: 12, tva: 20 },
@@ -1959,7 +1958,6 @@ export const RESTAURATEURS = {
   parti: 'Vous partez déjà ?',
   presenter: 'Présenter nos vins', // l'étiquette posée sur le tenancier
   // Le bureau : la rubrique des restaurateurs rencontrés (Ma journée), leurs commandes (onglet Commandes)
-  rubrique: 'Restaurateurs rencontrés',
   aRappeler: 'À rappeler',
   propose: r => `Proposer : ${r.proposer}.`,
   ferme: 'Fermé : à rappeler en journée',
@@ -1997,7 +1995,7 @@ export const RESTAURATEURS = {
     signee: r => ['Commande signée', `${r.nom} · ${r.cartons} carton${s(r.cartons)} · dans Vitisoft`],
   },
   // l'app Missions : la ligne des restaurants, seulement une fois le premier rencontré
-  missions: { n: 'Hors mission', titre: 'Les restaurants du coin', texte: (k, total, sg) => `${k} restaurateur${s(k)} rencontré${s(k)} sur ${total}${sg ? `, ${sg} commande${s(sg)} signée${s(sg)}` : ''}. Allez les voir à pied, faites goûter vos vins : le bureau dit quand les rappeler.` },
+  missions: { n: 'Hors mission' },
 };
 
 // Mission 4 : objectifs, dialogues, bannières, carte de fin (mission4.js ; main.js : le matériel, le traiteur, le portable,
@@ -2517,7 +2515,7 @@ export const CHARGEMENT = {
    - src/pages/fonctionnalites/drm-declarations-douanieres.astro : « Les DAE et les DAES sont générés sur GAMMA 2 en DTI+,
      à l'expédition » ; la DRM, Vitisoft la calcule à partir des ventes et des mouvements de stock ; à la fin du mois, on
      la vérifie, on dépose le fichier chez l'interprofession, on la valide dans CIEL (Vitisoft ne transmet rien directement
-     à la douane) ; son édition « détaille en plus les ventes en CRD, en vrac, sous DSA et sous DAE ».
+     aux douanes) ; son édition « détaille en plus les ventes en CRD, en vrac, sous DSA et sous DAE ».
    - src/pages/fonctionnalites/le-bureau-application-commerciale.astro : la commande préparée pendant l'appel, signée par
      le client sur son téléphone, par un lien personnel, sans compte ; elle arrive dans Vitisoft sans ressaisie.
    Les factures : Vitisoft les fait (Factur-X) et les envoie vers une plateforme agréée ; on dit « l'envoi de la facture
@@ -2558,8 +2556,8 @@ export const VRAC = {
   appelFerme: (tot) => [{ qui: '', txt: tot ? 'La coopérative ouvre à 8 h : Bertrand décroche à ce moment-là.' : 'La coopérative est fermée (de 8 h à 17 h 30, en semaine) : on rappellera Bertrand à l\'ouverture.' }],
   // les dialogues de la journée
   dialogues: {
-    reveil: d => [{ qui: '', txt: `${d}. Un message de la coopérative, sur le téléphone.` }],
-    lu: [{ qui: '', txt: 'Trente hectos de chenin pour la coopérative. Marc a déjà sorti la citerne : je l\'appelle à 8 h, et on la remplit.' }],
+    reveil: d => [{ qui: '', txt: `${majuscule(d)}. Un message de la coopérative, sur le téléphone.` }],
+    lu: [{ qui: '', txt: 'Trente hectos de chenin pour la coopérative. Marc a déjà sorti la citerne : j\'appelle Bertrand à 8 h, et on la remplit.' }],
     signee: [{ qui: '', txt: 'Bertrand a signé : la commande est dans Vitisoft, sans ressaisie. Reste à la facturer, et le DAE.' }],
     marcBonjour: [{ qui: 'Marc', txt: 'Salut ! La citerne est propre, je l\'ai mise au bord de l\'allée. On la remplit ? Je branche le tuyau sur la pompe du chai.' }],
     remplir: [{ qui: 'Marc', txt: 'Deux longueurs de tuyau jusqu\'au chai, la pompe en route : surveille la jauge.' }],
@@ -2591,7 +2589,7 @@ export const VRAC = {
     pasCiterne: [{ qui: 'Martine', txt: 'Vous venez pour le vrac ? Il me faut la citerne, attelée au tracteur.' }],
     confirme: [{ qui: '', txt: 'Bertrand confirme : les 30 hL sont en cuve. Reste Vitisoft : l\'envoi de la facture électronique, et la DRM.' }],
     posee: [{ qui: '', txt: 'La citerne est posée. Au bureau du chai : l\'envoi de la facture électronique, et la DRM de décembre qui compte la sortie.' }],
-    fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, déclarés. Rentrez dormir quand vous voulez.' }],
+    fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, comptés dans la DRM. Rentrez dormir quand vous voulez.' }],
     pasPorte: [{ qui: '', txt: 'La citerne d\'abord : posez-la devant le chai, dans la cour.' }],
   },
   objectifs: {
@@ -2615,18 +2613,19 @@ export const VRAC = {
     vitisoft: 'Au bureau du chai, dans Vitisoft : l\'envoi de la facture électronique, puis la DRM de décembre',
     envoi: 'Dans Vitisoft : l\'envoi de la facture électronique de la coopérative',
     drm: 'Dans Vitisoft, Déclarations douanes : la DRM de décembre et sa sortie en vrac',
-    fin: 'Trente hectolitres livrés, facturés, déclarés',
+    fin: 'Trente hectolitres livrés, facturés, comptés dans la DRM',
     libre: 'Les cinq missions sont finies : le domaine est à vous',
     dodo: 'Le vin en vrac est livré : rentrez dormir quand vous voulez',
     // la nuit : ce qui attend la coopérative ou Marc, fermés
     nuit: {
       appel: 'La coopérative est fermée : vous appellerez Bertrand à l\'ouverture. Rentrez dormir',
       coop: 'La coopérative est fermée : vous livrerez à l\'ouverture. Rentrez dormir',
+      signature: 'La coopérative est fermée : Bertrand signera la commande à l\'ouverture. Rentrez dormir',
       marc: 'Marc est rentré chez lui : la citerne attend demain matin. Rentrez dormir',
     },
   },
   bannieres: {
-    titre: d => ['Mission 5 : le vin en vrac', `${d}, 7 h`],
+    titre: d => [`${majuscule(d)}, 7 h`, 'Mission 5 : le vin en vrac'],
     signee: ['Commande signée', 'Elle arrive dans Vitisoft, sans ressaisie'],
     remplie: ['Citerne remplie', '30 hL de chenin 2025'],
     attelee: ['Citerne attelée', 'Le tracteur la tire'],
@@ -2636,7 +2635,7 @@ export const VRAC = {
     posee: ['Citerne posée', 'Devant le chai'],
     transmise: ['Facture envoyée', 'En facture électronique, vers une plateforme agréée'],
     drm: ['DRM de décembre', 'La sortie en vrac sous DAE est comptée'],
-    fin: ['Le vin en vrac', 'Mission 5 réussie !'],
+    fin: ['Mission 5 gagnée', 'Le vin en vrac'],
   },
   // le ticket du pont-bascule (main.js, index.html : #ticket)
   ticket: {

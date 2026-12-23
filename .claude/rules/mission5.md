@@ -19,3 +19,5 @@ Sauvegarde : `stable` (hors scènes, gestes, DAE en attente, envoi), `instantane
 
 Banc : `vrac` (scripts/essai.mjs) ; `CL.versMission5()`, `CL.vrac`, `CL.vracMonde`, `CL.caviste5`, `CL.lancerVrac`.
 (13/12/2026) `DOMAINE` est exporté : la mission 3 s'en sert pour retenir les palox attelés sans DAE.
+
+(23/12/2026) `verifierFin` est appelé à chaque image de l'étape `jour` (une partie reprise où tout était fait ne se gagnait jamais). `nuit` rend `'signature'` quand la commande est envoyée et la coopérative fermée. `reprendre` remet la pastille du message s'il n'était pas lu.
