@@ -6,7 +6,7 @@
 // est une tâche du jour, que le vigneron ajoute lui-même à sa tournée (et non un client qui appelle) : Teddy, 22/11/2026 ; « Vitisoft exporte
 // factures et encaissements vers le logiciel du comptable » et « calcule la DRM, validée dans CIEL » : fiche de faits.
 
-import { eur, majuscule } from './outils.js';
+import { eur, majuscule, D, domaine, lierDomaine } from './outils.js';
 
 export const VERSION = 'Démo 1.0';
 
@@ -161,7 +161,7 @@ export const DIALOGUES = {
     treille: [{ qui: 'La Treille', txt: 'Merci ! Posez-les en cuisine, je signe le bon.' }],
     // (salut : « Bonjour » ou « Bonsoir », selon l'heure : mission.js)
     auberge: salut => [
-      { qui: 'Auberge du Moulin', txt: `${salut} ! Vous êtes du Clos Libre ? On m'a parlé de votre rouge.` },
+      { qui: 'Auberge du Moulin', txt: `${salut} ! Vous êtes ${domaine('du')} ? On m'a parlé de votre rouge.` },
       { qui: 'Vous', txt: 'Je vous le fais goûter ?' },
     ],
     epicerie: salut => [
@@ -233,7 +233,7 @@ export const BUREAU = {
 // vitisoft-tableau-de-bord-2026, vitisoft-caisse-reglement) : barre « VITISOFT » et nom du domaine, menu à gauche par
 // rubriques (libellés recopiés), tableau de bord en tuiles, fenêtre Règlement aux modes de paiement en tuiles.
 export const VITISOFT = {
-  domaine: 'Domaine du Clos Libre',
+  domaine: D.nom,
   // (la date du tableau de bord, des factures et de leur échéance, à 30 jours : celle du jour du jeu, outils.js dateJeu ;
   // le jour 0, le soir de la tournée, est le mardi 8 décembre 2026)
   mois: 'Novembre 2026', echeanceJ: 30,
@@ -367,7 +367,7 @@ export const PORTES_ORDI = {
   // le courrier (Créer le courrier, depuis la sélection) : le publipostage, les étiquettes, le routage
   courrier: 'Créer le courrier',
   publipostage: n => `Publipostage : une lettre à chacun des ${n} contacts sans adresse e-mail, et son étiquette d'expédition.`,
-  signature: 'Le Domaine du Clos Libre',
+  signature: D.Le,
   planche: n => `${n} étiquettes`,
   // Brevo (brevo.js)
   brevo: {
@@ -379,8 +379,8 @@ export const PORTES_ORDI = {
     destEmail: n => `${n} contacts avec une adresse e-mail`,
     // (k : le nombre de SMS par contact, au-delà de 160 caractères : brevo.js, nSms)
     destSms: (n, k = 1) => `${n} contacts avec un numéro de mobile${k > 1 ? ` (${n * k} SMS)` : ''}`,
-    expSms: 'CLOS LIBRE',
-    pied: 'Vous recevez cet e-mail en tant que client du Domaine du Clos Libre.',
+    expSms: D.exp,
+    pied: 'Vous recevez cet e-mail en tant que client ' + D.du + '.',
     emailParti: n => `Envoyée à ${n} contacts.`,
     smsParti: (n, k = 1) => `Envoyé à ${n} contacts${k > 1 ? ` (${n * k} SMS)` : ''}.`,
     relances: 'Relances des portes ouvertes',
@@ -738,7 +738,7 @@ export const TRAITEMENT = {
 export const HABILLAGE = {
   // la cuvée à habiller et son analyse (le bulletin du labo) : degré en % vol, le reste pour 100 ml ; so2 en mg/L
   vin: { nom: 'Le Clos 2025', cuvee: 'Le Clos', millesime: '2025', couleur: 'rouge', appellation: 'Anjou', lot: 'L25CL1', degre: 12.5, glucides: 0.8, sucres: 0.2, so2: 64 },
-  domaine: 'Domaine du Clos Libre',
+  domaine: D.nom,
   // Viticode : les couleurs de la fiche, les catégories d'ingrédients et leurs ingrédients (un extrait), les langues
   couleurs: ['Rouge', 'Blanc', 'Rosé', 'Orange', 'Jaune', 'Aucune'],
   categories: [
@@ -1022,7 +1022,7 @@ export const HABILLAGE = {
      son DAE du retour : fiction du jeu. Le volume : 3 600 bouteilles de 75 cl, 27 hL. On dit « les douanes ». Jamais
      d'échappatoire : sans le DAE, les palox ne quittent pas le domaine. */
   dae: {
-    nom: 'Gamma 2', sous: 'Produits soumis à accise, en suspension de droits', operateur: 'Domaine du Clos Libre, entrepositaire agréé',
+    nom: 'Gamma 2', sous: 'Produits soumis à accise, en suspension de droits', operateur: D.nom + ', entrepositaire agréé',
     onglets: [['creer', 'Créer DAE'], ['recus', 'DAE reçus']],
     accueil: 'Le document administratif électronique qui accompagne les produits en suspension de droits : sa saisie, étape par étape.',
     saisir: 'Saisir DAE',
@@ -1041,7 +1041,7 @@ export const HABILLAGE = {
     // le DAE émis (aller) et celui de l'imprimerie (retour) : le récapitulatif
     aller: 'DAE émis', retour: 'DAE de l\'Imprimerie Saint-Vincent',
     lignes: { expediteur: 'Expéditeur', destinataire: 'Destinataire', circulation: 'Circulation', infos: 'Informations complémentaires', articles: 'Articles', etat: 'État' },
-    domaine: 'Domaine du Clos Libre', circulation: 'Nationale, en suspension de droits',
+    domaine: D.nom, circulation: 'Nationale, en suspension de droits',
     mentionRetour: 'Travail à façon : retour des bouteilles habillées',
     articlesDe: (nom, n, v) => `${nom} : ${n} bouteilles de 75 cl, ${v} hL`,
     etats: { emis: 'Émis', apureImp: 'Apuré par l\'imprimerie', recu: 'À recevoir', apure: 'Réception accusée ✓' },
@@ -1417,7 +1417,7 @@ export const PARVIS = {
    mail » ; « Une caisse tactile pensée pour le rush du week-end » ; « Conforme à la loi de finances 2018 », « aucune vente
    enregistrée ne peut être modifiée ni supprimée a posteriori ». */
 export const PORTES = {
-  domaine: 'Domaine du Clos Libre',
+  domaine: D.nom,
   // de la préparation (le réveil de la mission 4) à la veille des portes ouvertes : une semaine passe ; le jour J est
   // le lendemain de la veille, un samedi si la mission 3 a tenu dans sa journée ; ouvert de 10 h à 21 h, la soirée (le bal)
   // à la tombée de la nuit (main.js : nuitA, le soir tombe dès 18 h 40)
@@ -1435,7 +1435,7 @@ export const PORTES = {
   selection: { total: 538, email: 312, sms: 246, courrier: 226 },
   // l'invitation (Brevo, à partir d'un modèle) : {prenom}, {date} (dateJeu, forme longue sans l'année)
   email: {
-    objet: 'Portes ouvertes de Noël au Domaine du Clos Libre, {date}',
+    objet: 'Portes ouvertes de Noël ' + D.au + ', {date}',
     titre: 'Portes ouvertes de Noël',
     corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 21 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, et le buffet de Clémence, de La Table de Clémence. À la tombée de la nuit, on danse sous les guirlandes.', 'Entrée libre : venez en famille, entre amis.'],
     bouton: 'Je viens', mention: 'L\'abus d\'alcool est dangereux pour la santé. À consommer avec modération.', desinscription: 'Se désinscrire',
@@ -1443,8 +1443,8 @@ export const PORTES = {
   // le SMS : la mention sanitaire entière, comme dans l'email et la lettre (L3323-4 ; en une phrase, « À » majuscule n'est pas
   // dans l'alphabet GSM) ; en alphabet GSM (sans « ë » : un seul
   // caractère hors de cet alphabet et chaque SMS ne compte plus que 70 caractères) : 2 SMS par contact (brevo.js : nSms)
-  sms: 'Domaine du Clos Libre : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé, à consommer avec modération. Répondez STOP pour ne plus recevoir de SMS.',
-  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
+  sms: D.sms + ' : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé, à consommer avec modération. Répondez STOP pour ne plus recevoir de SMS.',
+  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', D.Le + ' vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
   // les relances automatiques, par mail (Brevo)
   relances: [
     { id: 'j7', quand: 'Une semaine avant', qui: 'Ceux qui n\'ont pas ouvert l\'invitation', objet: 'Plus qu\'une semaine : les portes ouvertes de Noël' },
@@ -1584,7 +1584,7 @@ export const PORTES = {
   bilan: { ouvertures: 0.61, clics: 0.19 },
   // le merci, par mail (Brevo), aux clients passés en caisse dont on a l'adresse e-mail ; {passe} : « passé », « passée »
   // ou « passés », d'après le contact (brevo.js : perso)
-  merci: { objet: 'Merci de votre visite au Domaine du Clos Libre', corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
+  merci: { objet: 'Merci de votre visite ' + D.au, corps: ['Bonjour {prenom},', 'Merci d\'être {passe} aux portes ouvertes de Noël : on a été très heureux de vous faire découvrir le Clos 2025.', 'À très bientôt au domaine.'] },
 };
 
 // « Ma partie » (partie.js ; la fenêtre : index.html, #ma-partie)
@@ -1599,6 +1599,8 @@ export const MA_PARTIE = {
   importer: { titre: 'Reprendre cette partie ?', remplace: 'Elle remplace celle de cet appareil.', neuf: 'Vous la continuez sur cet appareil.', oui: 'Reprendre' },
   // une carte de mission touchée à l'accueil alors qu'une partie est en cours (main.js)
   remplacer: { titre: 'Remplacer la partie en cours ?', texte: p => `Votre partie (${p}) sera remplacée par cette mission, sans retour possible. Pour la reprendre, touchez plutôt « Continuer ».`, oui: 'Lancer la mission' },
+  // le nom du domaine (outils.js : nommerDomaine) : le lien de l'accueil (neuf : jamais ouvert), ce que dit la fenêtre
+  domaine: { lien: n => `Votre domaine : ${n}`, neuf: 'Jouez au nom de votre domaine', change: n => `C'est noté : ${n}.`, defaut: n => `Nom remis : ${n}.`, meme: 'C\'est déjà ce nom.', reglage: 'Le nom de votre domaine' },
   zero: { titre: 'Tout recommencer ?', texte: 'Missions gagnées, partie en cours, clients trouvés, record à la caisse : tout est effacé de cet appareil, sans retour possible. Pour pouvoir y revenir, exportez d\'abord votre partie.', oui: 'Tout effacer' },
 };
 
@@ -1689,7 +1691,7 @@ export const RESTAURATEURS = {
       perso: { femme: true, peau: '#f0c8a0', cheveux: '#a8a8a8', coiffure: 'chignon', tenue: 'chemise', haut: '#f4f1ea', col: '#f4f1ea', bas: '#2f2f35', tablier: '#7a2233', lunettes: true, corpulence: 1.12, taille: 0.92 },
       accroche: ['Bonjour ! Une table au chaud ?', 'Vous avez des bottes de vigneron, vous !'],
       presentation: [...dit('Odile', 'Bonjour ! Odile, du Relais des Tourelles. Vous avez des bottes de vigneron, vous.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre, en bas, au bourg. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + ', en bas, au bourg. Je vous présente nos vins ?'),
         ...dit('Odile', 'Les touristes me demandent tous un rouge d\'ici. Le mien vient de loin, et ça se voit sur leur tête.', 'Faites-moi goûter votre rouge.')],
       occupe: dit('Odile', 'Pas maintenant, c\'est le coup de feu ! Repassez après le service, vers deux heures.'),
       aime: dit('Odile', 'Il a du fruit et il sent sa terre. Avec mes rillettes, ça va partir tout seul.', 'Rappelez-moi, on parlera quantités.'),
@@ -1711,7 +1713,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#b07a4f', cheveux: '#151515', coiffure: 'court', barbe: true, tenue: 'chemise', haut: '#2f4a6b', col: '#f4f1ea', bas: '#2c2c30', tablier: '#1d1d1d', chapeau: 'casquette', chapeauC: '#2f4a6b', taille: 1.02 },
       accroche: ['Un café ? La machine est chaude !', 'Belle vue, hein ? Et le café est bon.'],
       presentation: [...dit('Karim', 'Salut ! Karim, du Café de la Poivrière. Vous, vous venez me vendre quelque chose : ça se voit au sourire.'),
-        ...dit('Vous', 'Démasqué. Je viens du Domaine du Clos Libre, au bourg.'),
+        ...dit('Vous', 'Démasqué. Je viens ' + D.du + ', au bourg.'),
         ...dit('Karim', 'Le soir, ceux du belvédère me demandent un verre de blanc. Moi, j\'ai du sirop et de la limonade.', 'Allez, servez-moi votre blanc, pour voir.')],
       occupe: dit('Karim', 'Là, c\'est le goûter des touristes, je ne sais plus où donner de la tête ! Repassez après cinq heures.'),
       aime: dit('Karim', 'Frais, net : ça se boit en regardant le soleil se coucher. Mes clients vont rester une heure de plus.', 'Rappelez-moi, on voit combien.'),
@@ -1733,7 +1735,7 @@ export const RESTAURATEURS = {
       perso: { femme: true, peau: '#f3cfb0', cheveux: '#b5532e', coiffure: 'carre', tenue: 'pull', haut: '#1f3b5d', col: '#f4f1ea', bas: '#34343a', tablier: '#2f5d50', taille: 0.95 },
       accroche: ['Une galette ? Le billig est chaud !', 'Ça sent bon la crêpe, hein ?'],
       presentation: [...dit('Maëlle', 'Bonjour ! Maëlle, de la Crêperie du Châtelet. Bretonne, mais installée ici depuis douze ans.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + '. Je vous présente nos vins ?'),
         ...dit('Maëlle', 'Pour les crêpes du dessert, je sers le cidre de chez moi. Des bulles d\'ici, ça plairait aux touristes.', 'Allez, faites-moi goûter vos bulles.')],
       occupe: dit('Maëlle', 'Oh là, j\'ai six galettes sur le feu ! Repassez après le service de midi.'),
       aime: dit('Maëlle', 'Fines, fraîches... Avec une crêpe au beurre salé, c\'est une merveille. Mon grand-père en tomberait de sa chaise.', 'Rappelez-moi, je vous en prends.'),
@@ -1755,7 +1757,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#e8b896', cheveux: '#7a6a58', coiffure: 'court', barbe: true, tenue: 'chemise', haut: '#f4f1ea', col: '#f4f1ea', bas: '#1d1d1d', tablier: '#f4f1ea', corpulence: 1.3, taille: 1.0 },
       accroche: ['Hé ! On a de l\'andouillette, aujourd\'hui !', 'Le plat du jour est sur l\'ardoise !'],
       presentation: [...dit('Bernard', 'Bernard, de la Brasserie des Mariniers ! Mon grand-père menait les gabares sur la Loire. Moi, je mène des assiettes.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + '. Je vous présente nos vins ?'),
         ...dit('Bernard', 'Il me faut un rouge en pichet pour le plat du jour. Un vrai : mes clients ont du goût.', 'Servez-m\'en un verre, on va voir ça.')],
       occupe: dit('Bernard', 'Pas maintenant, j\'ai trente couverts ! Repassez après deux heures, je vous offre le café.'),
       aime: dit('Bernard', 'Ah ! Ça, c\'est un rouge de pichet comme je les aime : il a de la mâche.', 'Rappelez-moi, je vous en prends pour la semaine.'),
@@ -1777,7 +1779,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#d4a373', cheveux: '#2b1d0e', coiffure: 'court', barbe: true, tenue: 'chemise', haut: '#f4f1ea', col: '#b8322a', bas: '#3b4150', tablier: '#2f6b3a', corpulence: 0.95, taille: 1.04 },
       accroche: ['Ciao ! Ça sent bon le feu de bois, non ?', 'Une pizza ? Le four est chaud !'],
       presentation: [...dit('Enzo', 'Ciao ! Enzo, de la Pizzeria Bella Vigna. Né à Tours, papa de Naples : je parle avec les mains, pardon.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre, au bout du bourg. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + ', au bout du bourg. Je vous présente nos vins ?'),
         ...dit('Enzo', 'Il me faut un rouge léger pour les pizzas. Pas trop de bois : le bois, c\'est pour le four.', 'Papa dit qu\'un vin d\'ici avec une pizza, c\'est un sacrilège. Servez-moi un verre : on va lui prouver qu\'il a tort.')],
       occupe: dit('Enzo', 'Mamma mia, j\'ai douze pizzas au four ! Repassez après le service, après deux heures.'),
       aime: dit('Enzo', 'Fruité, léger, frais... Avec une margherita, c\'est parfait. Papa va devoir s\'excuser.', 'Rappelez-moi !'),
@@ -1798,7 +1800,7 @@ export const RESTAURATEURS = {
       vin: 'blanc', ...VINS.blanc, demande: 4, penchant: 0.85, heures: [[720, 810]],
       perso: { femme: true, peau: '#ffdbac', cheveux: '#e8e4dc', coiffure: 'chignon', tenue: 'gilet', haut: '#8e2a3b', manches: '#f4f1ea', bas: '#3b3b42', lunettes: true, corpulence: 1.05, taille: 0.9 },
       accroche: ['Bonjour ! Un petit café ?', 'Vous, je vous connais, non ?'],
-      presentation: [...dit('Paulette', 'Bonjour ! Paulette, du bistrot. Vous êtes du Clos Libre, vous ? J\'ai bien connu les anciens du domaine.'),
+      presentation: [...dit('Paulette', 'Bonjour ! Paulette, du bistrot. Vous êtes ' + D.du + ', vous ? J\'ai bien connu les anciens du domaine.'),
         ...dit('Vous', 'C\'est bien ça. Je vous présente nos vins ?'),
         ...dit('Paulette', 'Mon ballon de blanc de l\'apéro, les habitués font la grimace en le buvant. Et ils me le disent, en plus.', 'Faites-moi goûter le vôtre, allez.')],
       occupe: dit('Paulette', 'Pas maintenant, j\'ai tout le village à déjeuner ! Repassez cet après-midi.'),
@@ -1821,7 +1823,7 @@ export const RESTAURATEURS = {
       perso: { femme: true, peau: '#8d5524', cheveux: '#151515', coiffure: 'court', tenue: 'chemise', haut: '#fbfaf6', col: '#fbfaf6', bas: '#1d1d1d', tablier: '#fbfaf6', taille: 0.97, corpulence: 0.9 },
       accroche: ['Bonjour. Vous avez de la terre sur vos bottes : vous faites du vin ?', 'Bonjour. Le menu change chaque semaine.'],
       presentation: [...dit('Clémence', 'Bonjour. Clémence, de La Table de Clémence. Je cuisine les poissons de Loire, et je n\'ai que vingt couverts.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + '. Je vous présente nos vins ?'),
         ...dit('Clémence', 'Je cherche des bulles pour l\'amuse-bouche. Et un domaine qui sait d\'où vient son raisin, parcelle par parcelle.', 'Servez-moi vos bulles. Je serai honnête.')],
       occupe: dit('Clémence', 'Pas avant le service, je suis en pleine mise en place. Repassez cet après-midi, après trois heures.'),
       aime: dit('Clémence', 'Une bulle fine, une belle tension. Avec mon tartare de sandre, ça peut être très juste.', 'Rappelez-moi. Je veux en parler.'),
@@ -1843,7 +1845,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#c68642', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, tenue: 'chemise', haut: '#3c5a8a', col: '#3c5a8a', bas: '#2f2f35', tablier: '#f4f1ea', chapeau: 'casquette', chapeauC: '#7a2233', corpulence: 1.35, taille: 1.04 },
       accroche: ['Salut ! Le menu ouvrier, c\'est tous les midis !', 'Garez-vous, il y a de la place !', SPORT.indice], // (l'indice de la Vrille : SPORT, plus haut)
       presentation: [...dit('Gégé', 'Salut ! Gégé, du Relais de la Croisée. Trente ans que je nourris les chauffeurs du coin.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre, plus loin sur la départementale. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + ', plus loin sur la départementale. Je vous présente nos vins ?'),
         ...dit('Gégé', 'Les chauffeurs, c\'est eau et café : ils reprennent la route. Le quart de rouge du menu, c\'est pour ceux qui rentrent à pied.', 'Il me faut un rouge sérieux. Servez-m\'en un verre.')],
       occupe: dit('Gégé', 'Là, c\'est le coup de feu de midi, j\'ai tous les camions de la région ! Repassez vers deux heures.'),
       aime: dit('Gégé', 'Ça, c\'est du rouge honnête. Avec ma blanquette du jeudi, ça va être quelque chose.', 'Rappelez-moi, on fait affaire.'),
@@ -1871,7 +1873,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#e8b896', cheveux: '#3b2a1e', coiffure: 'court', barbe: 'bouc', tenue: 'gilet', haut: '#1f4a33', manches: '#f4f1ea', bas: '#2f2f35', badge: '#1f4a33', chaussures: '#20232a', taille: 1.06, corpulence: 0.95 },
       accroche: ['Bonjour ! Les promos de Noël, c\'est à l\'intérieur !', 'Vous cherchez un rayon ? Je les connais tous par cœur. Surtout le mien.'],
       presentation: [...dit('Ludovic', 'Ludovic, chef du rayon des vins du Grand Panier. Enfin, chef : je suis tout seul dans le rayon. Mais j\'ai un badge.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre, au bourg. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + ', au bourg. Je vous présente nos vins ?'),
         ...dit('Ludovic', 'Ça tombe bien : pour les fêtes, la direction veut des vins de la région en tête de gondole. Moi, j\'ai trois cartons qui viennent du bout du monde, avec un kangourou sur l\'étiquette.', 'Faites-moi goûter votre rouge. Je vous dirai s\'il mérite la tête de gondole.')],
       occupe: dit('Ludovic', 'Pas maintenant, j\'ai deux palettes de la livraison du matin à mettre en rayon ! Repassez vers dix heures et demie.'),
       aime: dit('Ludovic', 'Ah, ça, c\'est un rouge de tête de gondole ! Je le vois déjà sous la guirlande, entre le foie gras et les chocolats.', 'Rappelez-moi : il m\'en faut pour tout le rayon.'),
@@ -1893,7 +1895,7 @@ export const RESTAURATEURS = {
       perso: { femme: true, peau: '#f1c9a5', cheveux: '#6b4a32', coiffure: 'carre', tenue: 'manteau', haut: '#3e4f63', bas: '#2f2f35', echarpe: '#b8322a', lunettes: true, chaussures: '#2a2420', corpulence: 1.0, taille: 0.94 },
       accroche: ['Bonjour ! Vous n\'auriez pas vu passer une guirlande ? Il m\'en manque une.', 'Bonjour ! Belle journée pour accrocher des lampions, vous ne trouvez pas ?'],
       presentation: [...dit('Brigitte', 'Bonjour ! Brigitte, adjointe aux fêtes. Les guirlandes, les lampions, le vin d\'honneur : tout ce qui brille, c\'est moi.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre, au bout du bourg. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + ', au bout du bourg. Je vous présente nos vins ?'),
         ...dit('Brigitte', 'Ça tombe bien : je prépare le vin d\'honneur des vœux du maire, en janvier. L\'an dernier, les bulles étaient tièdes et le discours trop long. Pour le discours, je ne peux rien.', 'Faites-moi goûter vos bulles.')],
       occupe: dit('Brigitte', 'Pas maintenant, je file au point du matin avec monsieur le maire ! Repassez après midi.'),
       aime: dit('Brigitte', 'Fines, fraîches, joyeuses ! Avec ça, même le discours paraîtra court.', 'Rappelez-moi : je vous en commande pour les vœux.'),
@@ -1915,7 +1917,7 @@ export const RESTAURATEURS = {
       perso: { peau: '#d9a882', cheveux: '#8f8a84', coiffure: 'court', barbe: 'moustache', tenue: 'chemise', haut: '#8a3a32', col: '#8a3a32', bas: '#3a3f47', tablier: '#6b4a30', chapeau: 'casquette', chapeauC: '#3a3f47', bottes: true, chaussures: '#3a3a3a', corpulence: 1.22, taille: 1.03 },
       accroche: ['Bonjour ! Attention aux copeaux, ça glisse.', 'Vous venez voir chauffer les barriques ? Ça sent bon, hein ?'],
       presentation: [...dit('Hervé', 'Hervé, le patron de la tonnellerie. Trente ans que je fais des barriques. Le vin qu\'on met dedans, je ne le vois jamais.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + '. Je vous présente nos vins ?'),
         ...dit('Hervé', 'Pour le repas de fin d\'année de l\'atelier, il me faut du rouge. Et pas celui de l\'an dernier : on a fini à l\'eau gazeuse.', 'Servez-m\'en un verre, je vais goûter comme un tonnelier : en fermant les yeux et en tapant sur la table.')],
       occupe: dit('Hervé', 'Pas maintenant, on monte une barrique en rose, je ne lâche pas le feu ! Repassez après trois heures.'),
       aime: dit('Hervé', 'Ça, c\'est un rouge bien élevé. Je m\'y connais, en élevage : c\'est moi qui fais les berceaux.', 'Rappelez-moi : je vous en prends pour le repas de l\'atelier.'),
@@ -1937,7 +1939,7 @@ export const RESTAURATEURS = {
       perso: { femme: true, age: 'aine', peau: '#f3d2b5', cheveux: '#e8e4dc', coiffure: 'chignon', tenue: 'gilet', haut: '#3d5a8a', manches: '#e9e1cf', bas: '#4a4a52', echarpe: '#c8553d', lunettes: true, chaussures: '#4a3424', corpulence: 1.08, taille: 0.9 },
       accroche: ['Bonjour ! Vous cherchez une chambre ? J\'en ai cinq, toutes avec vue sur les vignes.', 'Bonjour ! Vous êtes perdu ? Ici, tout le monde se perd : c\'est le charme.'],
       presentation: [...dit('Solange', 'Bonjour ! Solange, des Volets Bleus : les chambres d\'hôtes, là, derrière moi. Les volets, c\'est moi qui les ai repeints. Deux fois.'),
-        ...dit('Vous', 'Je viens du Domaine du Clos Libre. Je vous présente nos vins ?'),
+        ...dit('Vous', 'Je viens ' + D.du + '. Je vous présente nos vins ?'),
         ...dit('Solange', 'Je cherche des bouteilles pour mes paniers d\'accueil et pour ma table d\'hôtes. Mes clients me demandent toujours le vin d\'ici. Je leur sers celui de mon cousin, et je change de sujet.', 'Faites-moi goûter votre blanc, tiens.')],
       occupe: dit('Solange', 'Oh, pas maintenant, j\'ai cinq lits à refaire avant les arrivées ! Repassez après midi.'),
       aime: dit('Solange', 'Qu\'il est frais ! Avec mon fromage de chèvre, mes clients vont vouloir rester une nuit de plus.', 'Rappelez-moi : j\'en mets dans tous les paniers.'),
@@ -2396,7 +2398,7 @@ export const JOURNEES = {
   tourneeVide: 'Pas de tournée aujourd\'hui : rien à livrer.',
   rienAujourdhui: 'Rien d\'autre pour l\'instant.',
   // l'affiche des portes ouvertes (main.js la peint, avec la date du jour J)
-  affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: 'DOMAINE DU CLOS LIBRE', heures: 'de 10 h à 21 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Bal à la tombée de la nuit', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
+  affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: D.maj, heures: 'de 10 h à 21 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Bal à la tombée de la nuit', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
 };
 
 /* L'église Saint-Vincent du bourg (eglise.js ; Teddy, 01/12/2026 : « je veux me retrouver dans une eglise de Loire
@@ -2644,7 +2646,7 @@ export const VRAC = {
   ticket: {
     titre: 'Pont-bascule · Coteaux de la Garenne',
     charge: 'Pesée en charge', vide: 'Pesée à vide', net: 'Poids net',
-    vehicule: 'Tracteur et citerne du Domaine du Clos Libre',
+    vehicule: 'Tracteur et citerne ' + D.du,
     kg: n => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kg`,
   },
   // la jauge de la citerne, pendant qu'on la remplit ou que la coopérative la vide (main.js, index.html : #ticket)
@@ -2672,7 +2674,7 @@ export const VRAC = {
       bouton: 'Générer le DAE', attente: 'Vitisoft alimente Gamma 2...', voir: 'Voir le DAE', fait: 'DAE ✓',
       titre: 'DAE · Document d\'accompagnement électronique',
       lignes: f => [
-        ['Expéditeur', 'Domaine du Clos Libre'],
+        ['Expéditeur', domaine('nom')],
         ['Destinataire', 'Cave coopérative des Coteaux de la Garenne'],
         ['Produit', 'Chenin 2025, vin blanc en vrac'],
         ['Volume', '30 hL'],
@@ -2712,3 +2714,7 @@ export const VRAC = {
   // Ma journée (journees.js), le jour du vrac
   consigne: 'La coopérative rachète 30 hL de chenin en vrac : la commande se prépare pendant l\'appel.',
 };
+
+// Le domaine au nom du joueur (outils.js : D, lierDomaine) : chaque texte écrit plus haut avec une place du nom (D.nom,
+// D.du, D.au...) reçoit le nom, et le reçoit de nouveau quand il change. Un bloc de plus qui nomme le domaine : l'ajouter ici.
+lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC]);

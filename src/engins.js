@@ -1,7 +1,7 @@
 // Modèles du tracteur, du van de livraison et des voitures (géométrie low poly, roues séparées pour tourner).
 import * as THREE from 'three';
 import { B, C, S, T, MAT, MAT_VITRE, fusion, teinter, deplacer, compacter, texturePeinte, RENDU } from './modeles.js';
-import { assombrir, hasard } from './outils.js';
+import { assombrir, hasard, domaine, quandDomaine } from './outils.js';
 
 const TAU = Math.PI * 2;
 export const VITRE = '#2d3846'; // reconnue comme vitre (table TYPES de modeles.js) : reflète le ciel
@@ -888,12 +888,22 @@ function matLettres() {
       if (w > l * 0.96) c.font = `${style} ${Math.floor(px * l * 0.96 / w)}px Georgia, 'Times New Roman', serif`;
       c.fillText(t, l / 2, y);
     };
-    ecrire('Domaine du', Math.round(h * 0.2), h * 0.25, 'italic');
-    ecrire('CLOS LIBRE', Math.round(h * 0.42), h * 0.66, 'bold');
+    // (le nom du joueur, outils.js : le nom commun au-dessus, en italique, le nom en capitales ; sans nom commun en tête : une ligne)
+    ecrire(domaine('tete'), Math.round(h * 0.2), h * 0.25, 'italic');
+    const nom = domaine('court').toLocaleUpperCase('fr-FR'), mots = nom.split(' ');
+    c.font = `bold ${Math.round(h * 0.42)}px Georgia, 'Times New Roman', serif`;
+    if (c.measureText(nom).width <= l * 0.96 / 0.62 || mots.length < 2) ecrire(nom, Math.round(h * 0.42), h * 0.66, 'bold');
+    else {
+      // un nom long : sur deux lignes, coupé à l'espace le plus près du milieu
+      let i = 1, mieux = Infinity;
+      for (let k = 1; k < mots.length; k++) { const e = Math.abs(mots.slice(0, k).join(' ').length - nom.length / 2); if (e < mieux) { mieux = e; i = k; } }
+      ecrire(mots.slice(0, i).join(' '), Math.round(h * 0.22), h * 0.47, 'bold'); ecrire(mots.slice(i).join(' '), Math.round(h * 0.22), h * 0.69, 'bold');
+    }
     c.fillRect(l * 0.18, h * 0.735, l * 0.64, h * 0.014);
     ecrire('V I N S   D E   L O I R E', Math.round(h * 0.13), h * 0.92, '');
   });
   MAT_LETTRES_VAN = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: RENDU.aa, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); // (RENDU.aa : modeles.js)
+  quandDomaine(() => tex.userData.repeindre()); // (le nom change : repeinte au prochain envoi)
   return MAT_LETTRES_VAN;
 }
 

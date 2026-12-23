@@ -26,7 +26,7 @@ const lire = () => {
 // L'export (« Ma partie », partie.js) : les trois clés du jeu et les préférences, en un texte d'une ligne : « TG1. », une somme de
 // contrôle, puis le contenu en base64 (rien qu'un mail ou une messagerie abîme). Jamais l'inscription (prénom, email) : un
 // fichier se donne à d'autres.
-const ENTETE = 'TG1', PREFS = ['heros', 'radio', 'wtf', 'station'].map(k => 'tournee-generale-' + k);
+const ENTETE = 'TG1', PREFS = ['heros', 'radio', 'wtf', 'station', 'domaine'].map(k => 'tournee-generale-' + k);
 const somme = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const brut = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const objet = o => !!o && typeof o === 'object' && !Array.isArray(o);

@@ -209,6 +209,8 @@ export function texturePeinte(l, h, peindre, quand) {
   const canevas = () => { if (!cv) { cv = document.createElement('canvas'); cv.width = l; cv.height = h; peindre(cv.getContext('2d'), l, h); } return cv; };
   Object.defineProperty(t.source, 'data', { get: canevas, set() {}, configurable: true });
   t.onUpdate = () => { if (cv) { cv.width = cv.height = 0; cv = null; } t.userData.envoyee = true; };
+  // ce qu'elle montre a changé (le nom du domaine : outils.js) : peinte de nouveau au prochain envoi à la carte graphique
+  t.userData.repeindre = () => { if (cv) { cv.width = cv.height = 0; cv = null; } t.needsUpdate = true; };
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   t.userData.octets = Math.round(l * h * 4 * 4 / 3);
   t.needsUpdate = true;

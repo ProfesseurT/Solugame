@@ -2426,6 +2426,216 @@ if (scenario === 'partie') {
   ok(pl.vu === pl.possible, `le bouton du plein écran (possible ici : ${pl.possible}, affiché : ${pl.vu})`);
 }
 
+if (scenario === 'domaine-nom') {
+  // Le domaine au nom du joueur (24/12/2026 ; outils.js : nomDomaine, domaine, nommerDomaine, lierDomaine) : le nom se
+  // propose à l'accueil, se change dans « Ma partie » ; nettoyé (balises, 200 caractères) ; il se retrouve dans les textes,
+  // les documents du portable (Vitisoft, Gamma 2, Brevo, le courrier, la caisse, le DAE du vrac), le SMS (dans l'alphabet
+  // GSM, son compte juste), Viticode ; l'arche, le panneau et le van repeints à chaud (seules les deux cases de l'atlas
+  // partent à la carte graphique) ; il survit à « Continuer », à l'export et à l'import ; plus aucun nom écrit en dur
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const NOM = 'Château l\'Épinay-Sainte-Cécile & Fils', DEFAUT = 'Domaine du Clos Libre', CLE = 'tournee-generale-domaine';
+  // 0. la source : le nom par défaut n'est écrit qu'une fois, dans outils.js ; les textes : plus aucune place du nom sans nom
+  const durs = [];
+  for (const f of readdirSync(join(root, 'src'))) {
+    // (outils.js : ses commentaires donnent le nom en exemple ; dans son code, une seule fois)
+    const t = readFileSync(join(root, 'src', f), 'utf8'), code = f === 'outils.js' ? t.replace(/\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, '')).replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, '') : t;
+    code.split('\n').forEach((l, i) => { if (/clos[ -]?libre/i.test(l) && !(f === 'outils.js' && l === 'export const DOMAINE_DEFAUT = \'' + DEFAUT + '\';')) durs.push(`${f}:${i + 1}`); });
+  }
+  ok(!durs.length && readFileSync(join(root, 'src', 'outils.js'), 'utf8').includes('DOMAINE_DEFAUT = \'' + DEFAUT + '\''), `src/ : le nom par défaut écrit une seule fois, dans outils.js${durs.length ? ' (en dur : ' + durs.join(', ') + ')' : ''}`);
+  {
+    if (!globalThis.location) globalThis.location = { search: '' };
+    const T = await import('file://' + join(root, 'src', 'textes.js')), O = await import('file://' + join(root, 'src', 'outils.js')), vus = new Set(), mal = []; let avec = 0;
+    const voir = (o, ch) => {
+      if (typeof o === 'string') { if (/[\ue000-\uf8ff]/.test(o)) mal.push(ch); if (o.includes(DEFAUT)) avec++; return; }
+      if (typeof o === 'function') { if (/\bD\.(nom|du|au|Le|maj|sms|exp)\b/.test(String(o))) mal.push(ch + '()'); return; }
+      if (!o || typeof o !== 'object' || vus.has(o)) return;
+      vus.add(o); for (const k of Object.keys(o)) voir(o[k], ch + '.' + k);
+    };
+    for (const k of Object.keys(T)) voir(T[k], k);
+    ok(!mal.length && avec >= 20, `textes.js : ${avec} textes portent le nom, aucune place du nom restée vide ni dans une fonction${mal.length ? ' (' + mal.join(', ') + ')' : ''}`);
+    // les formes du nom dans une phrase, le nettoyage
+    const f = n => { O.nommerDomaine(n, false); return ['du', 'au', 'Le', 'tete', 'court', 'exp'].map(k => O.domaine(k)).join(' | '); };
+    const F = [f(DEFAUT), f('Les Vignes de l\'Évêque'), f('La Closerie des Lilas'), f('Dupont & Fils'), f('Abbaye de Sainte-Radegonde')];
+    ok(F[0] === 'du Domaine du Clos Libre | au Domaine du Clos Libre | Le Domaine du Clos Libre | Domaine du | Clos Libre | CLOS LIBRE' && F[1].startsWith('des Vignes de l\'Évêque | aux Vignes') && F[2].startsWith('de la Closerie des Lilas | à la Closerie')
+      && F[3].startsWith('de Dupont & Fils | chez Dupont & Fils | Dupont & Fils |  | Dupont & Fils | DUPONT FILS') && F[4].startsWith('de l\'Abbaye de Sainte-Radegonde | à l\'Abbaye'), `le nom dans une phrase : ${F.join(' ; ')}`);
+    const N = ['<img src=x onerror=alert(1)>Mon <b>domaine</b> "à moi"', 'x'.repeat(200), '<<>>', '  ', 'Domaine \u2014 des \u2013 Tirets', '12 & 3', 'Clos d\u2019Été\n\tdu Haut'].map(O.nettoyerDomaine);
+    ok(N[0] === 'Mon domaine à moi' && N[1] === 'x'.repeat(40) && N[2] === '' && N[3] === '' && N[4] === 'Domaine des Tirets' && N[5] === '' && N[6] === 'Clos d\'Été du Haut' && N.every(n => n.length <= 40 && !/[<>"\u2013\u2014]/.test(n)), `le nettoyage : ${N.map(n => '« ' + n + ' »').join(', ')}`);
+    // le nom changé : tous les textes le portent, plus un seul l'ancien (le ticket du pont-bascule, l'affiche, le DAE...)
+    O.nommerDomaine(NOM, false); vus.clear(); let neufs = 0, vieux = 0;
+    const compter = o => { if (typeof o === 'string') { if (o.includes('Épinay') || o.includes('ÉPINAY') || o.includes('EPINAY')) neufs++; if (/clos libre/i.test(o)) vieux++; return; } if (!o || typeof o !== 'object' || vus.has(o)) return; vus.add(o); for (const k of Object.keys(o)) compter(o[k]); };
+    for (const k of Object.keys(T)) compter(T[k]);
+    ok(neufs >= avec && !vieux && T.VRAC.ticket.vehicule === 'Tracteur et citerne du ' + NOM && T.JOURNEES.affiche.domaine === NOM.toUpperCase() && T.PORTES_ORDI.brevo.expSms === 'LEPINAYSAIN', `le nom changé : ${neufs} textes le portent, ${vieux} l'ancien ; le ticket du pont-bascule (« ${T.VRAC.ticket.vehicule} »), l'affiche, l'expéditeur du SMS (« ${T.PORTES_ORDI.brevo.expSms} », 11 caractères au plus)`);
+    O.nommerDomaine(DEFAUT, false);
+  }
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
+  const clic = id => ev(i => document.getElementById(i).click(), id);
+  const recharger = async () => { await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre(); await ev(() => { window.SUCCES = []; addEventListener('tg-succes', e => SUCCES.push(e.detail)); }); };
+  const recharge = id => Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), clic(id)]).then(attendre);
+  const vue = () => ev(() => ({ lien: document.getElementById('bt-domaine').textContent, neuf: document.getElementById('bt-domaine').classList.contains('neuf'), ouvert: document.getElementById('ma-partie').open, actif: document.activeElement?.id,
+    champ: document.getElementById('mp-domaine').value, dit: document.getElementById('mp-dit').textContent, nom: CL.domaine.nom(), cle: localStorage.getItem('tournee-generale-domaine'), succes: (window.SUCCES || []).join(), bouton: document.getElementById('jouer-t').textContent }));
+  await ev(() => localStorage.clear()); await recharger();
+  // 1. l'accueil : proposé une fois, sans bloquer
+  let v = await vue();
+  ok(v.neuf && v.lien === 'Jouez au nom de votre domaine' && v.nom === DEFAUT && v.cle === null && v.bouton === 'Jouer', `l'accueil, la première fois : « ${v.lien} », en évidence ; le domaine par défaut ; « Jouer » reste là`);
+  await capture('domaine-accueil');
+  await clic('bt-domaine'); v = await vue();
+  ok(v.ouvert && v.actif === 'mp-domaine' && v.champ === DEFAUT, 'touché : « Ma partie » s\'ouvre, le champ du nom sous le doigt, le nom par défaut dedans');
+  // un nom piégé : des balises, 200 caractères
+  await ev(() => { document.getElementById('mp-domaine').removeAttribute('maxlength'); document.getElementById('mp-domaine').value = '<img src=x onerror=alert(1)><script>x</script>' + 'Très Grand Domaine '.repeat(12); document.getElementById('mp-domaine-ok').click(); }); v = await vue();
+  ok(v.nom.length <= 40 && !/[<>"]/.test(v.nom) && v.nom.startsWith('x Très Grand Domaine') && v.cle === v.nom && v.champ === v.nom, `un nom piégé (balises, 270 caractères) : nettoyé, « ${v.nom} » (${v.nom.length} caractères)`);
+  // le nom, au clavier : rien ne pilote le jeu derrière ; Entrée l'enregistre
+  await page.focus('#mp-domaine'); await ev(() => document.getElementById('mp-domaine').select()); await page.keyboard.type(NOM); await page.keyboard.press('Enter'); v = await vue();
+  ok(v.nom === NOM && v.cle === NOM && v.dit.includes(NOM) && v.succes.split(',').every(s => s === 'domaine-nomme') && v.succes.length > 0 && v.ouvert, `« ${NOM} » au clavier, Entrée : noté (« ${v.dit} »), gardé dans le navigateur, le succès « domaine-nomme » prévenu`);
+  await capture('domaine-fenetre');
+  await clic('mp-fermer'); v = await vue();
+  ok(!v.neuf && v.lien === 'Votre domaine : ' + NOM, `l'accueil : « ${v.lien} »`);
+  // 2. en jeu : les textes, les documents, le SMS
+  let r = await ev((NOM, DEFAUT) => {
+    const log = [], J = CL.jeu, pc = J.pc, txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+    const vide = t => /[\ue000-\uf8ff]/.test(t) || t.includes('Clos Libre') || t.includes('CLOS LIBRE');
+    const voir = (quoi, f, ...mots) => { let t = ''; try { t = txt(f()); } catch (e) { t = 'erreur : ' + e.message; } const manque = mots.filter(m => !t.includes(m)); log.push([`${quoi} : ${mots.map(m => '« ' + m + ' »').join(', ')}${manque.length ? ' (absent : ' + manque.join(', ') + ' ; lu : ' + t.slice(0, 160) + ')' : ''}`, !manque.length && !vide(t)]); return t; };
+    try {
+      CL.jouer(); CL.step(120);
+      const P = CL.restos.get('paulette').F, G = CL.restos.get('gaston')?.F;
+      log.push(['les dialogues des prospects : « Vous êtes du Château ... », « Je viens du Château ... »', JSON.stringify(P).includes('Vous êtes du ' + NOM + ', vous ?') && JSON.stringify(CL.restos.liste.map(x => x.F)).split('Je viens du ' + NOM).length > 10 && !vide(JSON.stringify(CL.restos.liste.map(x => x.F)))]);
+      voir('Vitisoft, la barre du haut', () => pc.vitisoft(J.mission), NOM);
+      voir('Gamma 2, l\'opérateur', () => pc.gammaHtml(), NOM + ', entrepositaire agréé');
+      voir('Viticode, la contre-étiquette', () => CL.tel.contreEtiquette(), NOM);
+      CL.versMission3(); CL.step(60);
+      voir('Viticode, mes fiches produit', () => CL.tel.viticode(), NOM);
+      // la mission 4 : Brevo, le courrier, les statistiques, la caisse
+      CL.versMission4(); CL.step(60);
+      const P4 = CL.portes; P4.campagne.ouverte = true;
+      voir('Brevo, l\'invitation par e-mail', () => pc.brevo.email(), 'Portes ouvertes de Noël au ' + NOM, 'en tant que client du ' + NOM);
+      const sms = voir('Brevo, le SMS', () => pc.brevo.sms(), 'Chateau l\'Épinay-Sainte-Cécile & Fils : portes ouvertes', 'LEPINAYSAIN');
+      // le compte du SMS : tout dans l'alphabet GSM, 2 SMS par contact, le total des SMS
+      const corps = (() => { const d = document.createElement('div'); d.innerHTML = pc.brevo.sms(); return d.querySelector('.bv-bulle').textContent; })();
+      const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
+      const hors = [...corps].filter(c => !GSM.includes(c)), k = corps.length <= 160 ? 1 : Math.ceil(corps.length / 153);
+      log.push([`le SMS : ${corps.length} caractères, tous de l'alphabet GSM${hors.length ? ' (hors : ' + hors.join('') + ')' : ''}, ${k} SMS par contact ; affiché « ${(sms.match(/\d+ caractères · \d+ SMS/) || [''])[0]} », ${(sms.match(/\(\d+ SMS\)/) || [''])[0]}`,
+        !hors.length && k === 2 && sms.includes(`${corps.length} caractères · 2 SMS`) && sms.includes('(492 SMS)') && corps.includes('STOP')]);
+      // (le nom le plus long, 40 caractères : toujours 2 SMS)
+      CL.domaine.nommer('Château de la Très Grande Côte du Layon', false);
+      const c40 = (() => { const d = document.createElement('div'); d.innerHTML = pc.brevo.sms(); return [d.querySelector('.bv-bulle').textContent, d.textContent]; })();
+      log.push([`un nom de 39 caractères avec accents : ${c40[0].length} caractères, encore 2 SMS`, c40[0].length <= 306 && c40[1].includes(`${c40[0].length} caractères · 2 SMS`) && [...c40[0]].every(c => GSM.includes(c))]);
+      CL.domaine.nommer(NOM, false);
+      voir('Brevo, le merci', () => { P4.stats = P4.stats || null; return pc.brevo.merci(); }, 'Merci de votre visite au ' + NOM);
+      voir('le courrier (publipostage)', () => pc.courrier(), NOM, 'Le ' + NOM + ' vous invite');
+      voir('la caisse, la facture A4', () => { pc.caisse.ticket = { n: 1, ticket: 'a4', lignes: [['closRouge', 2]], total: 19, sousTotal: 19, heure: '10:05', nom: 'Dupuis', remise: 0, mode: 'cb' }; const h = pc.caisse.vueTicket(); pc.caisse.ticket = null; return h; }, NOM);
+      voir('la caisse, la facturette', () => { pc.caisse.ticket = { n: 1, ticket: 'facturette', lignes: [['closRouge', 2]], total: 19, sousTotal: 19, heure: '10:05', nom: 'Dupuis', remise: 0, mode: 'cb' }; const h = pc.caisse.vueTicket(); pc.caisse.ticket = null; return h; }, NOM);
+      // la mission 5 : le DAE
+      CL.versMission5(); CL.step(60);
+      voir('la mission 5, le DAE dans Vitisoft', () => { pc.vracFen = 'dae'; const h = pc.vracFenetre(); pc.vracFen = null; return h; }, NOM);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, NOM, DEFAUT);
+  for (const [msg, c] of r) ok(c, msg);
+  // 3. le monde, repeint à chaud : l'arche, le panneau de direction, le van. L'image de la carte graphique, relue : elle change
+  // avec le nom et revient au pixel près avec le nom d'avant ; seules les deux cases de l'atlas sont renvoyées
+  r = await ev((NOM, DEFAUT) => {
+    const log = [], R = CL.renderer, gl = R.getContext(), J = CL.jeu;
+    const image = () => { R.render(CL.scene, CL.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const ecart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; return n; };
+    try {
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.teleporter(-99, -45, 0); CL.step(30);
+      let envois = 0; const c0 = R.copyTextureToTexture; R.copyTextureToTexture = function (...a) { envois++; return c0.apply(this, a); };
+      for (const [quoi, cam] of [['l\'arche du portail', [-90, 5.2, -26, -90, 5.56, -33.5]], ['le panneau de direction', [-93.8, 2.0, 8.6, -93.8, 2.0, 5.6]], ['le van', [-108, 1.7, -33.2, -108, 1.4, -38.5]]]) {
+        CL.domaine.nommer(DEFAUT, false); CL.photo(...cam); CL.step(2); image();
+        const a = image(); envois = 0;
+        CL.domaine.nommer(NOM, false); const b = image(), n1 = envois;
+        CL.domaine.nommer(DEFAUT, false); const c = image();
+        log.push([`${quoi} : repeint avec le nom (${ecart(a, b)} pixels changés), remis au pixel près avec le nom d'avant (${ecart(a, c)}) ; ${n1} cases de l'atlas renvoyées`, ecart(a, b) > 300 && ecart(a, c) === 0 && n1 === 2]);
+      }
+      R.copyTextureToTexture = c0; CL.domaine.nommer(NOM, false); CL.step(2);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, NOM, DEFAUT);
+  for (const [msg, c] of r) ok(c, msg);
+  for (const [nom, cam] of [['arche', [-90, 4.6, -24.5, -90, 5.4, -33.5]], ['panneau', [-93.8, 2.0, 9.2, -93.8, 2.0, 5.6]], ['van', [-108, 1.8, -32.6, -108, 1.4, -38.5]]]) {
+    await ev(cam => { CL.step(400); CL.photo(...cam); CL.step(2); }, cam); await capture('domaine-' + nom);
+  }
+  await ev(() => CL.photo());
+  // 4. le portable et le téléphone, à l'écran : rien ne déborde avec un nom long (captures : Gamma 2, l'e-mail, le SMS, le
+  // courrier, la facture de la caisse, le DAE, la contre-étiquette)
+  r = await ev(NOM => {
+    const log = [], J = CL.jeu, pc = J.pc, BU = J.lieux.bureau, P4 = CL.portes;
+    window.DEBORDE = racine => { // ce qui porte le nom et sort de son cadre, ou de l'écran
+      const R = document.querySelector(racine), cadre = R.getBoundingClientRect(), mal = [];
+      for (const e of R.querySelectorAll('*')) {
+        if (![...e.childNodes].some(n => n.nodeType === 3 && /pinay|PINAY/.test(n.data))) continue;
+        const b = e.getBoundingClientRect();
+        const coupe = getComputedStyle(e).textOverflow === 'ellipsis'; // (coupé proprement, par des points de suspension : la barre de Vitisoft au téléphone)
+        if (!b.width || b.left < cadre.left - 1 || b.right > cadre.right + 1 || (e.scrollWidth > e.clientWidth + 1 && !coupe)) mal.push(e.className || e.tagName);
+      }
+      return mal;
+    };
+    try {
+      CL.finirGeste(); CL.photo();
+      J.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      J.joueur.placer(BU.chaise.x + 0.5, BU.chaise.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push(['assis au portable du bureau du chai', pc.ouvert]);
+      P4.campagne.ouverte = true;
+      window.MONTRER = (app, f) => { pc.lancer(app); if (f) f(); pc.afficher(); CL.step(1); return DEBORDE('#pc'); };
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, NOM);
+  for (const [msg, c] of r) ok(c, msg);
+  const ECRANS = [
+    ['gamma', 'Gamma 2', () => MONTRER('gamma')],
+    ['email', 'Brevo, l\'e-mail', () => MONTRER('brevo', () => { CL.jeu.pc.brevo.onglet = 'email'; })],
+    ['sms', 'Brevo, le SMS', () => MONTRER('brevo', () => { CL.jeu.pc.brevo.onglet = 'sms'; })],
+    ['courrier', 'Vitisoft, le courrier', () => MONTRER('vitisoft', () => { CL.portes.selection = CL.portes.selection || { total: 538, email: 312, sms: 246, courrier: 226 }; CL.jeu.pc.vue = 'courrier'; })],
+    ['dae', 'Vitisoft, le DAE du vrac', () => { MONTRER('vitisoft', () => { CL.jeu.pc.vue = 'factures'; }); const pc = CL.jeu.pc; pc.vracFen = 'dae'; document.querySelector('#pc .vs-main').insertAdjacentHTML('beforeend', pc.vracFenetre()); pc.vracFen = null; return DEBORDE('#pc'); }],
+  ];
+  for (const [nom, quoi, f] of ECRANS) {
+    const mal = await ev(f), vu = await ev(() => /pinay|PINAY/.test(document.querySelector('#pc').textContent));
+    ok(vu && !mal.length, `${quoi} : le nom à l'écran, dans son cadre${mal.length ? ' (déborde : ' + mal.join(', ') + ')' : ''}`);
+    await capture('domaine-' + nom);
+  }
+  // le téléphone : les Réglages disent le nom ; la contre-étiquette de Viticode (posée dans l'écran, pour la capture)
+  r = await ev(NOM => {
+    const J = CL.jeu, log = [];
+    try {
+      J.pc.quitter?.(); CL.finirGeste(); CL.step(10); if (J.pc.ouvert) { document.querySelector('#pc [data-a="quitter"]').click(); CL.finirGeste(); CL.step(10); }
+      CL.tel.ouvrir('reglages');
+      const l = document.querySelector('#app [data-a="partie:domaine"]');
+      log.push([`les Réglages du téléphone : « ${l?.textContent} »`, !!l && l.textContent.includes('Le nom de votre domaine') && l.textContent.includes(NOM) && l.scrollWidth <= l.clientWidth + 1]);
+      document.querySelector('#app .ap-corps').insertAdjacentHTML('afterbegin', `<div class="bat">${CL.tel.contreEtiquette()}</div>`);
+      log.push(['la contre-étiquette : le nom dans son cadre', !DEBORDE('#app').length]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, NOM);
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('domaine-telephone');
+  // 5. la page rechargée, « Continuer », l'export, l'import
+  await recharger(); v = await vue();
+  ok(v.nom === NOM && v.lien === 'Votre domaine : ' + NOM && !v.neuf, 'la page rechargée : le nom est resté');
+  const code = await ev(() => { CL.jouer(); CL.step(120); CL.SAUVE.gagner('tournee'); CL.versMission2(); CL.step(400); CL.sauver(); return CL.SAUVE.exporter(); });
+  const clair = Buffer.from(code.split('.')[2], 'base64').toString('utf8');
+  ok(clair.includes(NOM.replace(/'/g, '\'')) && JSON.parse(clair).prefs[CLE] === NOM, 'l\'export porte le nom du domaine');
+  await recharger(); v = await vue();
+  const suite = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); const d = document.createElement('div'); d.innerHTML = CL.jeu.pc.vitisoft(CL.jeu.mission); return [CL.jeu.enCoursId, d.querySelector('.vs-barre span').textContent, CL.restos.get('paulette').F.presentation[0].txt]; });
+  ok(v.bouton === 'Continuer' && suite[0] === JSON.parse(clair).jeu.partie.mission && suite[1] === NOM && suite[2].includes('Vous êtes du ' + NOM), `« Continuer » : la partie reprise porte le nom (${v.bouton}, ${suite[0]} ; Vitisoft : « ${suite[1]} » ; Paulette : « ${suite[2].slice(0, 80)} »)`);
+  // tout effacé du navigateur : le nom par défaut ; la partie importée ramène le nom
+  await ev(() => { CL.SAUVE.fige = CL.SAUVE.clos = true; localStorage.clear(); }); await recharger(); v = await vue();
+  ok(v.nom === DEFAUT && v.neuf && v.bouton === 'Jouer', 'le navigateur vidé : le domaine par défaut, proposé de nouveau');
+  await clic('bt-partie'); await ev(t => { document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, code);
+  await recharge('mp-oui'); await ev(() => { window.SUCCES = []; }); v = await vue();
+  ok(v.nom === NOM && v.cle === NOM && v.bouton === 'Continuer' && v.lien.includes(NOM), 'la partie importée : le nom du domaine est revenu, « Continuer »');
+  // un export piégé : une balise dans le nom, refusé ; un nom de 200 caractères gardé à la main dans le navigateur, nettoyé à la lecture
+  const signer = o => ev(o => { let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c); b = btoa(b); let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b.charCodeAt(i), 16777619); return 'TG1.' + (h >>> 0).toString(36) + '.' + b; }, o);
+  const piege = JSON.parse(clair); piege.prefs[CLE] = '<img src=x onerror=alert(1)>';
+  const refuse = await ev(t => CL.SAUVE.lireExport(t), await signer(piege));
+  await ev(k => localStorage.setItem(k, '<b>Domaine</b> ' + 'de la Très Longue Côte '.repeat(10)), CLE); await recharger(); v = await vue();
+  ok(refuse === null && v.nom.length <= 40 && v.nom.startsWith('Domaine de la Très Longue Côte') && !/[<>]/.test(v.nom + v.lien), `un export au nom piégé : refusé ; un nom de 240 caractères et ses balises dans le navigateur : lu « ${v.nom} »`);
+  // depuis les Réglages du téléphone, en jeu : le champ vidé remet le nom par défaut, à chaud (le téléphone redessiné)
+  r = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); CL.tel.ouvrir('reglages'); document.querySelector('#app [data-a="partie:domaine"]').click();
+    const o = { ouvert: document.getElementById('ma-partie').open, actif: document.activeElement?.id };
+    document.getElementById('mp-domaine').value = '   '; document.getElementById('mp-domaine-ok').click();
+    o.dit = document.getElementById('mp-dit').textContent; o.nom = CL.domaine.nom(); o.cle = localStorage.getItem('tournee-generale-domaine'); o.tel = document.querySelector('#app [data-a="partie:domaine"]').textContent;
+    document.getElementById('mp-fermer').click(); return o; });
+  ok(r.ouvert && r.actif === 'mp-domaine' && r.nom === DEFAUT && r.cle === null && r.dit.includes('Nom remis') && r.tel.includes(DEFAUT), `depuis les Réglages du téléphone : le champ vidé, « ${r.dit} » ; le téléphone le dit aussitôt`);
+}
 if (scenario === 'sauvegarde') {
   // la sauvegarde : une tournée avancée (commande chargée dans le tracteur, une signée sur la palette, une livrée, le chèque
   // récupéré, le prospect ajouté) s'enregistre ; la page rechargée, « Continuer » la reprend telle quelle, au domaine ; la

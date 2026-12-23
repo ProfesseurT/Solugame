@@ -20,3 +20,5 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 (13/12/2026) La mission 3 garde aussi le DAE des palox (`daeA` : émis à l'aller ; `apure` : celui du retour, réception accusée) ; une partie d'avant : les palox partis valent le DAE émis, l'habillage noté vaut le retour apuré.
 
 (23/12/2026) `aGarder`, `exporter`, `lireExport`, `importer`, `toutEffacer`, `clos` : « Ma partie », voir `.claude/rules/partie.md`.
+
+(24/12/2026) `PREFS` compte `domaine` (la clé `tournee-generale-domaine`, outils.js) : le nom du domaine part dans l'export et revient à l'import ; relu, il est nettoyé de nouveau (`nettoyerDomaine`) ; une balise dans un export le fait refuser (`sain`).
