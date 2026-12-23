@@ -38,6 +38,9 @@ export const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, ma
 // la page : un élément par son id ; un texte sûr dans du HTML
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// PROVISOIRE (lot « partage », 24/12/2026) : le nom du domaine. Un autre lot le rend personnalisable et écrit la vraie
+// fonction nomDomaine : à la fusion, garder la sienne et retirer celle-ci.
+export function nomDomaine() { return 'Domaine du Clos Libre'; }
 // la première lettre en capitale (« mercredi 9 décembre » en tête de phrase)
 export const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
 

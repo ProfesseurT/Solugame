@@ -65,6 +65,10 @@ import { Piste } from './piste.js';
 import { SAUVE } from './sauvegarde.js';
 import { inscription } from './inscription.js';
 import { maPartie } from './partie.js';
+import { Photo } from './photo.js';
+import { partage, carteMission, CARTE, polices as policesPartage, titre as titrePartage } from './partage.js';
+import { PARTAGE } from './textes.js';
+import { nomDomaine } from './outils.js';
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
@@ -751,6 +755,7 @@ const jeu = {
 };
 hud.minutesJeu = () => jeu.minutes; // (« Bonsoir » le soir dans les répliques écrites d'avance : hud.saluer ; pas « heure » : c'est l'affichage de l'heure, qu'elle remplaçait, l'heure de l'écran figée à 17:40 du 09/12 au 18/12/2026)
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
+let finQuand = 0; // (l'heure du jeu où la carte de fin s'est montrée : la carte à partager, partagerFin)
 let finDe = null; // la mission de la carte de fin (la question d'après : inscription.js)
 function montrerFin(F, phyto, id) {
   finDe = id;
@@ -762,6 +767,8 @@ function montrerFin(F, phyto, id) {
   if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + PHYTO.texte;
   $('fin-phyto').hidden = !phyto;
   $('continuer').textContent = F.bouton;
+  $('fin-partage').textContent = PARTAGE.mission.bouton; $('fin-partage').hidden = !PARTAGE.mission.textes[id];
+  finQuand = jeu.minutes;
   $('fin').hidden = false; jeu.finVue = true; ctrl.relacher();
 }
 const tel = new Telephone(jeu);
@@ -3030,6 +3037,8 @@ function boucle(maintenant) {
   const ms = maintenant - dernier;
   const dt = Math.min(voile ? 0.1 : 0.05, ms / 1000);
   dernier = maintenant;
+  // l'appareil photo sorti (photo.js) : le monde est figé, seule la caméra tourne autour de ce qu'on photographie
+  if (enJeu && photo.actif) { photo.maj(dt); avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; }
   temps += dt;
   if (etat === 'accueil') vitrine(dt);
   else { miseAJour(dt); if ((tSauve += dt) > 4) { tSauve = 0; sauver(); } }
@@ -3156,6 +3165,64 @@ addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'f' || etat !== 'jeu' || pc.ouvert || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
   plein.basculer();
 });
+/* ------------------------------------------------------------------ l'appareil photo et le partage (photo.js, partage.js)
+   cliche(w, h, vue) : l'image du moment, lue juste après le rendu (le canevas n'est lisible qu'à ce moment-là), le milieu
+   de l'écran au rapport w / h, sur un canevas de w x h. Si l'écran a moins de pixels que la carte, cette image-là est
+   rendue plus fin (le rapport de pixels monté le temps d'un rendu, 6 millions de pixels au plus), puis tout revient.
+   vue : { de, vise }, une caméra posée pour cette image seulement (la carte d'une mission finie dans une pièce). */
+function cliche(w, h, vue = null) {
+  const r = w / h, r0 = renderer.getPixelRatio(), ego = jeu.auVolant ? tr.pos : joueur.pos;
+  const r1 = Math.min(w / Math.min(largeur, hauteurE * r), 3, Math.sqrt(6e6 / (largeur * hauteurE))), net = r1 > r0 * 1.05;
+  const P0 = camera.position.clone(), Q0 = camera.quaternion.clone(), libre0 = camLibre;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  try {
+    if (vue) { camLibre = true; camera.position.set(...vue.de); camera.lookAt(...vue.vise); }
+    if (net) renderer.setPixelRatio(r1);
+    avantRendu(ego); rendre();
+    const cv = renderer.domElement, cw = Math.min(cv.width, cv.height * r), ch = cw / r;
+    out.getContext('2d').drawImage(cv, (cv.width - cw) / 2, (cv.height - ch) / 2, cw, ch, 0, 0, w, h);
+  } finally {
+    if (net) renderer.setPixelRatio(r0);
+    if (vue) { camLibre = libre0; camera.position.copy(P0); camera.quaternion.copy(Q0); }
+    if (net || vue) { avantRendu(ego); rendre(); }
+  }
+  return out;
+}
+const dateHeure = m => { const h = Math.floor(heureDe(m)); return PARTAGE.carte.quand(dateJeu(jourDe(m)), `${Math.floor(h / 60)} h ${String(h % 60).padStart(2, '0')}`); }; // (les minutes du jeu ne sont pas entières)
+const SUJET = { x: 0, y: 0, z: 0, vehicule: false, fixe: false };
+const photo = new Photo({
+  camera, sol: relief.sol, col, cliche,
+  sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans || chai.dansChai; return SUJET; },
+  contexte: () => ({ domaine: nomDomaine(), date: dateHeure(jeu.minutes) }),
+  // (ni à l'accueil, ni derrière l'ordinateur, la carte de fin, « Ma partie » ou l'inscription, ni pendant un fondu)
+  peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),
+  entrer() { if (tel.ouvert) tel.fermer(); ctrl.relacher(); son.jouer('tap'); },
+  sortir() { ctrl.relacher(); ctrl.actions.length = 0; ctrl.touchers.length = 0; dernier = performance.now(); },
+});
+jeu.photo = () => photo.ouvrir();
+// la touche P : sortir l'appareil (le ranger : photo.js, qui prend le clavier tant qu'il est sorti)
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'KeyP' || photo.actif || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
+  if (tel.ouvert && !mission.peutFermer()) return; // (en ligne avec un client : on reste en ligne)
+  photo.ouvrir();
+});
+/* La carte d'une mission gagnée, à partager depuis la carte de fin (« Partager ») : l'image du moment, ou, la mission finie
+   dans une pièce (le bureau du chai, la maison), le domaine vu des Perrières, à l'heure qu'il est ; le nom de la mission,
+   le jour et l'heure du jeu où elle s'est finie, le compte des missions gagnées (ce que le jeu mesure : ni temps ni note). */
+const VUE_DOMAINE = { de: [-143, 8, -95], vise: [-95, 2.5, -53] };
+async function partagerFin() {
+  const id = finDe, M = MISSIONS.liste.find(m => m.id === id);
+  if (!M || partage.ouvert) return null;
+  const dedans = !!jeu.dedans || chai.dansChai, dehors = jeu.dedans !== 'solumatic' && jeu.dedans !== 'eglise';
+  const image = cliche(CARTE.w, CARTE.h, dedans && dehors ? VUE_DOMAINE : null);
+  await policesPartage();
+  const gagnees = Math.max(1, MISSIONS.liste.filter(m => SAUVE.gagnees[m.id] || m.id === id).length);
+  const carte = carteMission(image, { n: MISSIONS.liste.indexOf(M) + 1, mission: M.titre, domaine: nomDomaine(), quand: dateHeure(finQuand), gagnees });
+  await partage.montrer({ titre: PARTAGE.mission.titre, image: carte, nom: PARTAGE.mission.fichier(id), texte: PARTAGE.mission.textes[id] });
+  return carte;
+}
+$('fin-partage').addEventListener('click', e => { e.currentTarget.blur(); partagerFin(); });
+
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
 function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
@@ -3570,6 +3637,7 @@ window.CL = {
     }
     return null;
   },
+  get appareil() { return photo; }, partage, partagerFin, cliche, titrePartage, policesPartage, // (l'appareil photo et le partage : banc partage, scripts/partage.mjs)
   // caméra posée à la main pour les captures de vérification
   photo(px, py, pz, tx, ty, tz) { camLibre = px !== undefined; if (camLibre) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); } },
   step(n = 60, dt = 1 / 60) {

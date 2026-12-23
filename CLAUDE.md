@@ -84,6 +84,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/textes.js` | Tous les textes (dialogues, objectifs, missions, équipe, restaurateurs) et leurs sources. Fiche : `.claude/rules/textes.md`. |
 | `src/outils.js` | Petits outils partagés, le temps du jeu (`dateJeu`), `HORAIRES` et `ouvert`, les jours (`JOURS`, `ouvertLe`), le calendrier. Fiche : `.claude/rules/outils.md`. |
 | `scripts/build.mjs` | Assemble et minifie (esbuild, three.js inclus), refuse tout tiret cadratin ou demi-cadratin. |
+| `scripts/partage.mjs` | Refabrique l'image de partage du lien (`partage.jpg`) et les icônes de l'écran d'accueil. |
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |

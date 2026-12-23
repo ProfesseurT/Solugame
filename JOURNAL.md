@@ -1662,3 +1662,14 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - À la fusion : les bancs `vitres` et `sauvegarde` cherchaient une voiture garée avec de la place autour ; le Vieux Bourg a pris cette place près du parking de l'église : ils essaient maintenant les voitures une à une. Le contrôle du registre de `quartier-eglise` admet les hameaux après lui.
 - Bancs `quartier-eglise` et `hameaux` (nouveaux : soixante-huit bancs), prouvés par leurs auteurs en remettant des défauts ; puis `npm run verifie`.
 - Reste : pas d'habitants ni de passants dans ces quartiers ; la caméra, dos à une façade du Vieux Bourg à moins de 1,6 m, entre un peu dans le mur ; un objet renversé peut traverser un muret des hameaux ; la fiche essai.md dépasse 40 000 caractères.
+
+## 24/12/2026 · Le mode maximal (1) : le partage et la diffusion
+
+**Demande de Teddy** : « tu vas gérer ce jeu en mode maximal [...] version maximum (texture, jouabilité et style) avec ses moyens. ajouter ce qu'on devrait ajouter pour qu'il perce dans le monde viticole [...] travaille de manière autonome. » Six agents, chacun dans sa copie : le partage, le ciel et la météo, le rendu, le domaine au nom du joueur, la taille de la vigne, le carnet. Fusionnés et poussés un par un.
+
+- Le lien du jeu collé dans WhatsApp, Facebook ou LinkedIn montre enfin quelque chose : balises Open Graph et Twitter (scripts/build.mjs), image `partage.jpg` (1200 x 630, 126 Ko, une vraie capture et le titre, refabriquée par `scripts/partage.mjs`), icône de page.
+- Le jeu s'ajoute à l'écran d'accueil (`manifest.webmanifest`, icônes 192, 512 et 180 dessinées en code, balises Apple ; pas de service worker) ; sur iPhone, les Réglages du téléphone expliquent « Sur l'écran d'accueil », seul plein écran possible. Le manifeste est posé par un script hors de `file://` (Chrome l'écrivait en erreur dans la console des bancs).
+- Une appli « Appareil photo » dans le téléphone du personnage et la touche P (photo.js) : l'interface disparaît, le monde se fige, on tourne autour de soi ou de son véhicule, la photo sort en carte postale (titre, nom du domaine, date du jeu), à enregistrer ou à partager (partage.js : la feuille de partage avec le fichier, sinon téléchargement et texte copié).
+- Sur la carte de fin de chaque mission, « Défier un collègue » : une carte 1080 x 1350 (l'image du moment, la mission, le domaine, le jour et l'heure du jeu, le compte des missions gagnées ; ni temps ni note, le jeu n'en mesure pas) et un texte par mission, avec le lien.
+- Banc `partage` (390x844 et 1280x800), prouvé en ôtant le rendu de `cliche`, la règle qui cache l'interface et l'adresse absolue de l'image ; relancé après la fusion.
+- Reste : essai sur de vrais téléphones (feuille de partage, installation) ; les aperçus des réseaux ne se voient qu'une fois poussé ; la manette ne déclenche pas l'appareil photo ; le moteur ronronne pendant qu'on cadre.

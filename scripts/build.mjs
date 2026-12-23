@@ -48,10 +48,54 @@ const js = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
 // Filet : départ au plus tard après 300 ms (cadre caché, où requestAnimationFrame ne tourne pas).
 const depart = `(()=>{let p=0;const f=()=>{if(p)return;p=1;${js}};requestAnimationFrame(()=>setTimeout(f));setTimeout(f,300)})();`;
 
+/* L'aperçu du lien et l'installation sur l'écran d'accueil (la page seulement, pas le fragment) :
+   - Open Graph et Twitter : ce que montrent WhatsApp, Facebook, LinkedIn quand on y colle le lien (le titre, la
+     description, l'image en adresse absolue : partage.jpg, 1200 x 630, refabriquée par scripts/partage.mjs) ;
+   - le manifeste (manifest.webmanifest) et les icônes (icone-192.png, icone-512.png, apple-touch-icon.png : scripts/partage.mjs),
+     les balises Apple : ajouté à l'écran d'accueil, le jeu s'ouvre en plein écran (le seul plein écran sur iPhone).
+   Pas de service worker : une version périmée resterait dans les téléphones.
+   Règle de vérité : ces textes ne parlent que du jeu, aucune promesse sur nos logiciels. L'adresse est celle de
+   textes.js (URL_JEU) : le banc `partage` vérifie qu'elles disent pareil. */
+const URL_JEU = 'https://professeurt.github.io/Solugame/';
+const OG = {
+  titre: 'Tournée générale : le monde ouvert du vigneron et de la vigneronne',
+  texte: 'Un village de Loire, des vignes, un tracteur, cinq missions. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
+  alt: 'Tournée générale : un tracteur dans la cour d\'un domaine viticole de Loire, le bourg, les vignes en hiver',
+};
+const att = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+const partageTete = [
+  `<link rel="canonical" href="${URL_JEU}">`,
+  '<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">',
+  '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
+  // (le manifeste, posé par un script : ouvert en fichier, file://, le navigateur le refuse et l'écrit en erreur dans la
+  // console, ce que les bancs d'essai comptent ; les robots des aperçus n'en ont pas besoin)
+  '<script>if(location.protocol!="file:")document.head.insertAdjacentHTML("beforeend",\'<link rel="manifest" href="manifest.webmanifest">\')</script>',
+  '<meta name="mobile-web-app-capable" content="yes">',
+  '<meta name="apple-mobile-web-app-capable" content="yes">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  '<meta name="apple-mobile-web-app-title" content="Tournée générale">',
+  '<meta property="og:type" content="website">',
+  '<meta property="og:site_name" content="Tournée générale">',
+  '<meta property="og:locale" content="fr_FR">',
+  `<meta property="og:url" content="${URL_JEU}">`,
+  `<meta property="og:title" content="${att(OG.titre)}">`,
+  `<meta property="og:description" content="${att(OG.texte)}">`,
+  `<meta property="og:image" content="${URL_JEU}partage.jpg">`,
+  '<meta property="og:image:type" content="image/jpeg">',
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  `<meta property="og:image:alt" content="${att(OG.alt)}">`,
+  '<meta name="twitter:card" content="summary_large_image">',
+  `<meta name="twitter:title" content="${att(OG.titre)}">`,
+  `<meta name="twitter:description" content="${att(OG.texte)}">`,
+  `<meta name="twitter:image" content="${URL_JEU}partage.jpg">`,
+  `<meta name="twitter:image:alt" content="${att(OG.alt)}">`,
+].join('');
+
 const fragment = `${head}<style>${css}</style>${body}<script>${depart}</script>\n`;
 const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-  + '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27><path fill=%27%236fcf5a%27 d=%27M4 0h2v1H4z%27/><path fill=%27%23ef7a2c%27 d=%27M2 1h4v1H2zM1 2h6v2H1zM2 4h4v2H2zM3 6h2v1H3z%27/></svg>">'
+  + partageTete
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;
 
 await mkdir(join(root, 'dist'), { recursive: true });

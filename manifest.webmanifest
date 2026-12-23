@@ -1,0 +1,19 @@
+{
+  "name": "Tournée générale",
+  "short_name": "Tournée générale",
+  "description": "Le monde ouvert du vigneron et de la vigneronne : un village de Loire, des vignes, un tracteur, cinq missions.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#14121e",
+  "theme_color": "#14121e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
