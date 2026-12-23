@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
 import { sol as solEn, chaussee, autreEtage } from './relief.js';
 import { solQuartier } from './quartier.js';
+import { solVieuxBourg } from './vieuxbourg.js'; // (les pavés du Vieux Bourg, autour de l'église)
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : les voitures de la départementale s'arrêtent devant)
 
 /* ---------------------------------------------------------------- nature du sol
@@ -25,7 +26,7 @@ export function natureSol(x, z, col, y) {
   if (x > 163.5 && x < 169.4 && z > -41.4 && z < -29.5) return 'paves';   // sa placette et le trottoir au pied du chœur de l'église
   if (x > -92 && x < -88 && z > -34 && z < 6.5) return 'gravier';         // chemin du domaine
   if (x > -115 && x < -62 && z > -72 && z < -34) return 'gravier';        // cour du domaine
-  return solQuartier(x, z) || chaussee(x, z, y) || 'herbe';               // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)
+  return solVieuxBourg(x, z) || solQuartier(x, z) || chaussee(x, z, y) || 'herbe';               // le quartier des Varennes (quartier.js), la route du château, le tour (relief.js)
 }
 
 // Caractère de chaque sol : bosses (m), fréquence des bosses (par m), résistance au roulement (m/s²), adhérence

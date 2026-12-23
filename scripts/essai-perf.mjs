@@ -125,6 +125,11 @@ const ENDROITS = [
   ['place', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(95, -30, Math.PI); CL.step(120); }],
   // la rue du Chevet (18/12/2026) : à son entrée sur la départementale, vers le chevet de l'église
   ['chevet', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(165, 4, Math.PI); CL.step(120); }],
+  // le Vieux Bourg (23/12/2026, vieuxbourg.js) : du parvis de l'église vers le portail ; dans la rue du Presbytère, vers
+  // la placette du Cloître ; de la départementale, à l'entrée de la zone d'activités, vers le chevet
+  ['parvis', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(108, -52, Math.PI / 2); CL.step(120); }],
+  ['presbytere', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(106, -80.6, Math.PI / 2); CL.step(120); }],
+  ['est', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(200, 10, -Math.PI / 2); CL.step(120); }],
   // la récréation de 10 h, devant la grille de l'école (les enfants créés en approchant, un par image)
   ['ecole', () => { CL.jeu.minutes = 10 * 60 + 2; CL.teleporter(108, -20, Math.PI / 2); CL.step(400); }],
   // le village du château, 13 h : terrasses, serveurs, touristes

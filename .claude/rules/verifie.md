@@ -21,3 +21,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (23/12/2026) `circuler` (la maison où l'on circule, son ordinateur) en plus : soixante-quatre bancs. Un banc fini sort au plus tard 1,5 s après sa dernière ligne (essai.mjs, tout à la fin).
 
 - (23/12/2026) `partie` (« Ma partie ») en plus : soixante-cinq bancs.
+- (23/12/2026) `quartier-eglise` (le Vieux Bourg, autour de l'église : vieuxbourg.js) en plus, après `maisons-eglise` : soixante-six bancs.
