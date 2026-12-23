@@ -58,6 +58,7 @@ import { Velos, VeloJoueur, modeleVelo, gareProche, prendreGare, GARES, precompi
 import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
+import { succes } from './succes.js'; // le carnet : les succès et les statistiques
 import { Vrac } from './mission5.js';
 import { Visiteurs } from './portes.js';
 import { Chocs, dimsMaillage } from './chocs.js';
@@ -706,6 +707,7 @@ const jeu = {
   wtf: stocke.lire('tournee-generale-wtf') === 'on',
   basculerWtf() {
     this.wtf = !this.wtf; stocke.ecrire('tournee-generale-wtf', this.wtf ? 'on' : 'off');
+    if (this.wtf) succes.gagner('wtf');
     hud.dire(DIALOGUES.wtf(this.wtf));
     return this.wtf;
   },
@@ -745,7 +747,7 @@ const jeu = {
     montrerFin(h >= 18 * 60 || h < 5 * 60 ? FIN : { ...FIN, texte: matin ? FIN.texteMatin : FIN.texteJour }, false, 'tournee');
   },
   // une mission gagnée (sauvegarde.js : on pourra la rejouer depuis le téléphone) ; la mission du moment
-  gagner(id) { SAUVE.gagner(id); sauver(); },
+  gagner(id) { SAUVE.gagner(id); if (!SAUVE.clos) succes.mission(id, SAUVE.gagnees); sauver(); },
   get enCoursId() { return vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'; },
   finMission2() { montrerFin(TRAITEMENT.finCarte, true, 'traitement'); },
   // (la mission 3 finie : rentrer dormir, les portes ouvertes se préparent au réveil)
@@ -769,9 +771,14 @@ function montrerFin(F, phyto, id) {
   $('continuer').textContent = F.bouton;
   $('fin-partage').textContent = PARTAGE.mission.bouton; $('fin-partage').hidden = !PARTAGE.mission.textes[id];
   finQuand = jeu.minutes;
+  $('fin-carnet').textContent = succes.ligne; // (le carnet : succes.js)
   $('fin').hidden = false; jeu.finVue = true; ctrl.relacher();
 }
 const tel = new Telephone(jeu);
+// Le carnet (succes.js) : son bandeau ne tombe jamais sur un geste, un appel, un écran de mission ni une réplique
+const SUCCES_V = { genre: '', sport: false, ms: 0, derive: 0, v: 0 }, SUCCES_S = { x: 0, z: 0, volant: null, dedans: false, tunnel: false, minutes: 0 };
+succes.brancher({ hud, son, gagnees: SAUVE.essai ? null : SAUVE.gagnees, calme: () => etat === 'jeu' && !gestes.actif && !tel.ouvert && !pc.ouvert && !jeu.finVue && !joueur.service && !hud.parle && hud.tBan <= 0 });
+jeu.succes = succes;
 const mission = new Mission(jeu);
 const journees = new Journees(jeu); // (Le bureau, les jours d'après la tournée : journees.js)
 jeu.journees = journees;
@@ -1330,7 +1337,7 @@ const dansable = () => !jeu.dedans && !jeu.auVolant && !joueur.danse && !joueur.
 function danser() {
   ctrl.relacher();
   joueur.danse = DANSE_J; DANSE_J.a = 0; DANSE_J.s = 0; mesJ = -1;
-  portesOuvertes.aDanse = true;
+  portesOuvertes.aDanse = true; succes.gagner('danse');
   if (!danseDite) { danseDite = true; hud.dire(PM.dialogues.danse); }
 }
 const presPortable = () => jeu.dedans === 'bureau' && portesOuvertes.portablePrenable && !bureau.porteDedans && Math.hypot(joueur.pos.x - L.bureau.devant.x, joueur.pos.z - L.bureau.devant.z) < 1.4;
@@ -2079,7 +2086,7 @@ function agir() {
   if (vb) prendreCar(vb);
 }
 // Caresser le chien (chien.js, gestes.js) : on s'agenouille près de lui ; une réplique dans une bulle (son propre tirage)
-function caresser() { ctrl.relacher(); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
+function caresser() { ctrl.relacher(); succes.compter('caresses'); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
 // Le chat (chat.js) : le caresser (agenouillé, ou debout s'il est sur le muret), le prendre dans les bras juste après (il se
 // laisse faire), le poser devant soi
 const TENIR_CHAT = new THREE.Vector3(0, 1.15, 0.25), placeChat = { x: 0, z: 0, h: 0 }, ptChat = new THREE.Vector3();
@@ -2092,7 +2099,7 @@ function actionChat(ac) {
   if (ac === 'prendre') {
     if (o.parent !== joueur.m.groupe) { joueur.m.groupe.add(o); o.scale.setScalar(1 / joueur.m.echelle); }
     chat.debutPrise(joueur.pos.x, joueur.pos.z, placeChat);
-    gestes.lancer([...gestes.allerA(() => placeChat, () => placeChat.h), gestes.prendreObjet(o, w => chat.centre(w), TENIR_CHAT, () => chat.prise(), 0.8),
+    gestes.lancer([...gestes.allerA(() => placeChat, () => placeChat.h), gestes.prendreObjet(o, w => chat.centre(w), TENIR_CHAT, () => { chat.prise(); succes.gagner('chat'); }, 0.8),
       { action: () => chat.c.dire(repliqueChat(CHAT.bras)) }], () => {});
     return;
   }
@@ -2432,7 +2439,7 @@ function passantVit(p, dtm, danger, ecraseur) {
   if (r === 'releve') hud.bulle(p.cri, pick(REPLIQUES.releve), 2.2);
   else if (r) hud.bulle(p.cri, 'Hé !', 1.6);
   if (ecraseur && p.ecrase <= 0 && sousVehicule(tr, p.p.pos) && p.ecraser()) {
-    son.jouer('pouet'); son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.3);
+    son.jouer('pouet'); son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.3); succes.compter('crepes');
     hud.bulle(p.cri, pick(REPLIQUES.ecrase), 1.4);
   }
   if (p.ecrase <= 0) { horsDesVehicules(p.p.pos, 0.34); if (att.attelee) att.pousser(p.p.pos, 0.34); }
@@ -2474,7 +2481,7 @@ function bourg(dtm, ego) {
   // dans les bras, on le caresse (arrêté : anim.js) ; au bout de quelques secondes, on lui parle
   const caresseChat = chat.porte && joueur.porte === chat.porteur && !gestes.actif;
   joueur.caresseBras = caresseChat; chat.caresseBras = caresseChat && Math.abs(joueur.vr) < 0.2 ? 1 : 0;
-  if (!chat.porte) chatParle = false; else if (caresseChat && chat.tPorte > 4 && !chatParle) { chatParle = true; chat.c.dire(repliqueChat(CHAT.caresse)); }
+  if (!chat.porte) chatParle = false; else if (caresseChat && chat.tPorte > 4 && !chatParle) { chatParle = true; succes.gagner('calin'); chat.c.dire(repliqueChat(CHAT.caresse)); }
   tonnellerie.maj(dtm, PARVIS_C);
   cooperative.maj(dtm, PARVIS_C); // (rien de calculé à plus de 140 m)
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
@@ -2663,7 +2670,7 @@ function dormir(fin = null) {
       action: () => {
         const jour = Math.floor(jeu.minutes / 1440), h = jeu.minutes - jour * 1440;
         jeu.minutes = (h >= 420 ? jour + 1 : jour) * 1440 + 420;
-        horloge(0);
+        horloge(0); succes.compter('nuits');
         if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
         else chat.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
@@ -2867,6 +2874,10 @@ function miseAJour(dt) {
   { const res = !traitement.actif || traitement.reseau; if (res !== resAff) { resAff = res; $('tel-res').textContent = res ? '4G' : 'Pas de service'; } }
   tel.update(dt);
   pc.update(dt);
+  // le carnet (succes.js) : le bandeau qui attend un moment calme ; quatre fois par seconde, où l'on est et ce qu'on conduit
+  SUCCES_S.x = ego.x; SUCCES_S.z = ego.z; SUCCES_S.dedans = jeu.dedans; SUCCES_S.tunnel = tunnel.dedans; SUCCES_S.minutes = jeu.minutes;
+  if (jeu.auVolant && !gestes.actif) { const V = SUCCES_V; V.genre = veh.genre; V.sport = !!tr.sport; V.ms = tr.ms || 0; V.derive = tr.derive || 0; V.v = tr.v; SUCCES_S.volant = V; } else SUCCES_S.volant = null;
+  succes.maj(dt, SUCCES_S);
   horloge(dtm);
   const MB = mission.horsActif ? mission : enCours(); // (la balise d'une tournée hors tournée : mission.js, horsActif)
   const cible = jeu.guide ? jeu.guide.lieu : MB.cible;
@@ -3251,6 +3262,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
    (mission.js, mission2.js : stable, instantane). À l'accueil, « Continuer » la reprend, au domaine. */
 let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
 function sauver() {
+  succes.sauver(); // (le carnet, à part : ses compteurs)
   if (etat === 'jeu' && restos.rencontres.length) restos.sauver(); // (les restaurateurs du coin, à part : toujours dans un état sûr)
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
   const M = enCours();
@@ -3496,6 +3508,7 @@ function missionsAccueil() {
   const kc = $('mi-caisse'), rc = $('mi-rec'), best = meilleurService();
   if (kc) { kc.hidden = !G.portes; rc.hidden = !G.portes || !best; rc.textContent = best || ''; }
   const M = MISSIONS.liste[IDS.indexOf(aJouer)];
+  $('acc-carnet').textContent = succes.gagnes ? succes.ligne : ''; // (le carnet : succes.js)
   $('jouer-t').textContent = reprise ? 'Continuer' : 'Jouer';
   $('jouer-s').textContent = SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} · ${M.titre}`;
 }
@@ -3695,6 +3708,7 @@ window.CL = {
     return ms.toFixed(2) + ' ms par image, ' + inf.render.calls + ' appels de dessin, ' + inf.render.triangles + ' triangles (ombres comprises), qualité ' + paliers.q.nom + ', ratio ' + paliers.ratio;
   },
 };
+window.CL.succes = succes; // le carnet (essais : banc carnet)
 window.CL.chien = chien; // le chien du domaine (essais)
 window.CL.chat = chat; // le chat du domaine (essais)
 window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essais : banc sport)

@@ -66,6 +66,15 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #radio{position:absolute;left:50%;top:calc(14px + var(--st));transform:translate(-50%,-140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);
   display:grid;justify-items:center;text-shadow:var(--ombre)}
 #radio.vu{transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
+/* le bandeau du carnet (hud.js : carnet) : un succès gagné, en bas, au-dessus des sous-titres */
+#carnet{position:absolute;left:50%;bottom:calc(150px + var(--sb));display:grid;grid-template-columns:34px auto;align-items:center;gap:1px 10px;box-sizing:border-box;width:max-content;max-width:min(92vw,420px);padding:9px 16px 9px 10px;border-radius:999px;
+  background:rgba(20,18,30,.86);border:1.5px solid rgba(255,195,90,.75);color:#fff;opacity:0;transform:translate(-50%,14px);transition:opacity .3s,transform .45s cubic-bezier(.2,.9,.3,1.2);pointer-events:none}
+#carnet.vu{opacity:1;transform:translate(-50%,0)}
+#carnet>i{grid-row:span 2;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a8,var(--or) 55%,#b9832b);position:relative}
+#carnet>i::after{content:"";position:absolute;inset:9px;background:#5b3a10;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+#carnet b{font:800 14.5px/1.15 var(--ui);color:var(--or);text-wrap:balance} #carnet b small{margin-left:6px;font:400 12px/1 var(--ui);letter-spacing:1px;white-space:nowrap}
+#carnet>span{font:500 12px/1.25 var(--ui);color:rgba(255,255,255,.88)}
+#jeu:has(#fin:not([hidden])) #carnet{visibility:hidden}
 #radio b{font:900 30px/1 var(--titre);letter-spacing:.06em;text-transform:uppercase;color:var(--or)}
 #radio span{font:500 13px/1.3 var(--ui);white-space:pre-line;text-align:center} /* (le morceau, puis ce que fait le bouton) */
 #sous-titre{position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);margin:0;width:max-content;max-width:min(86vw,620px);box-sizing:border-box;
@@ -160,7 +169,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .ic{position:relative;display:grid;place-items:center;width:60px;height:60px;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .ic svg{width:58%;height:58%}
 .ic.bureau{background:var(--vin)} .ic.vitisoft{background:none;box-shadow:none} .ic.vitisoft img{pointer-events:none;display:block;width:100%;height:100%;object-fit:contain} .ic.viticode{background:var(--viticode)}
-.ic.phyto{background:var(--phyto)} .ic.messages{background:#3aa35b} .ic.reglages{background:#7b7686} .ic.missions{background:#c9952b}
+.ic.phyto{background:var(--phyto)} .ic.messages{background:#3aa35b} .ic.reglages{background:#7b7686} .ic.missions{background:#c9952b} .ic.carnet{background:linear-gradient(160deg,#7a4a8c,#4b2a5c)}
 .ph-ico.conseil .ic{animation:ph-conseil 1.3s ease-in-out infinite} @keyframes ph-conseil{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.75)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
 .pastille{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--alerte);font:700 12px/20px var(--ui);border:2px solid #fff;text-shadow:none}
 
@@ -168,7 +177,29 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .ap-tete{position:sticky;top:-34px;z-index:1;display:flex;align-items:center;gap:8px;margin-top:-34px;padding:42px 14px 12px;color:#fff;font:700 17px/1 var(--ui)}
 .ap-tete.bureau{background:var(--vin)} .ap-tete.vitisoft{background:var(--vitisoft);color:var(--encre)} .ap-tete.viticode{background:var(--viticode-f)}
 .ap-tete.phyto{background:var(--phyto-f)} .ap-tete.messages{background:var(--messages-f)} .ap-tete.reglages{background:#5e596a}
-.ap-tete.missions{background:var(--missions-f)}
+.ap-tete.missions{background:var(--missions-f)} .ap-tete.carnet{background:#4b2a5c}
+/* le carnet (succes.js, telephone.js : carnet) */
+.onglets.cn-onglets{background:#4b2a5c;top:58px} .onglets.cn-onglets button.on{color:#4b2a5c}
+.cn-tete{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 10px;padding:14px;border-radius:16px;background:linear-gradient(150deg,#4b2a5c,#2c1a3a);color:#fff}
+.cn-n{margin:0;font:600 14px/1 var(--ui)} .cn-n b{font:900 40px/.85 var(--titre);color:var(--or);margin-right:2px}
+.cn-or{margin:0;font:600 11.5px/1.2 var(--ui);color:rgba(255,255,255,.75);text-align:right}
+.cn-barre{grid-column:1/-1;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden} .cn-barre i{display:block;height:100%;border-radius:4px;background:var(--or)}
+.cn-f{display:grid;gap:6px} .cn-f h4{margin:8px 2px 0;display:flex;justify-content:space-between;align-items:baseline;font:700 12px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--gris)}
+.cn-f h4 span{letter-spacing:0;font-weight:700}
+.cn-s{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#fff;border:1.5px solid var(--trait)}
+.cn-s>div{display:grid;gap:2px;min-width:0} .cn-s b{font:700 14px/1.2 var(--ui);color:#6f6a7a} .cn-s span{font:400 12px/1.3 var(--ui);color:var(--gris)}
+.cn-m{width:30px;height:30px;border-radius:50%;background:#ece8df;position:relative}
+.cn-m::after{content:"";position:absolute;inset:8px;background:#c9c2b4;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.cn-s.ok{border-color:#e6c98a;background:#fffaf0} .cn-s.ok b{color:var(--encre)}
+.cn-s.ok .cn-m{background:radial-gradient(circle at 35% 30%,#ffe7a8,var(--or) 55%,#b9832b);box-shadow:0 1px 4px rgba(185,131,43,.5)} .cn-s.ok .cn-m::after{background:#5b3a10}
+.cn-s.cache{border-style:dashed;background:#f6f3ec} .cn-s.cache b{letter-spacing:.12em} .cn-s.cache span{font-style:italic}
+.cn-s.cache .cn-m::after{clip-path:none;inset:0;background:none;content:"?";display:grid;place-items:center;font:800 15px/1 var(--ui);color:#a39c8e}
+.cn-et{margin-left:6px;font:400 12px/1 var(--ui);letter-spacing:1px;color:#c9952b;white-space:nowrap} .cn-et s{text-decoration:none;color:#d8d1c3}
+.cn-s .cn-suite{display:flex;align-items:center;gap:8px;margin-top:2px;font-weight:700;font-size:11.5px;color:#8a7a52}
+.cn-suite i{flex:1;max-width:120px;height:5px;border-radius:3px;background:#ece8df;overflow:hidden} .cn-suite u{display:block;height:100%;background:#c9952b}
+.cn-stats{display:grid;border-radius:16px;background:#fff;border:1.5px solid var(--trait);padding:2px 14px}
+.cn-stats p{margin:0;display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--trait);font:400 13.5px/1.3 var(--ui)} .cn-stats p:last-child{border:0}
+.cn-stats b{font:800 15px/1 var(--ui);white-space:nowrap}
 .ms{display:grid;gap:4px;justify-items:start;padding:14px;border-radius:16px;background:#fff;border:1.5px solid var(--trait)}
 .ms-n{margin:0;display:flex;gap:8px;align-items:center;font:700 12px/1.2 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gris)}
 .ms-e{font:700 11px/1 var(--ui);letter-spacing:0;text-transform:none;padding:4px 8px;border-radius:999px;background:#ece8df;color:#6f6a7a}
@@ -1022,6 +1053,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
    l'en détache ; fondu en haut, sur 8 px, pour l'ombre du bouton du dessus. L'écran de fin garde 28 px en bas, en plus de la
    zone du geste, que le collé compte : à -18 px, le pied s'arrête à 10 px du bas (plus la zone du geste) et son ombre
    décalée couvre ces 10 px ; il laissait voir 38 px de texte qui défilait dessous) */
+#fin-carnet{margin:6px 0 0;font:600 12px/1.3 var(--ui);opacity:.7} #fin-carnet:empty{display:none}
 .fin-pied{position:sticky;bottom:-18px;z-index:1;justify-self:stretch;margin:-8px -20px 0;padding-top:8px;display:grid;justify-items:center;
   background:linear-gradient(transparent,var(--nuit-2) 8px);box-shadow:0 10px 0 var(--nuit-2)}
 #continuer{box-shadow:0 8px 24px rgba(255,122,47,.35)}
@@ -1121,6 +1153,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
     </div>
     <div id="radio" role="button" aria-label="Changer de station, couper ou rallumer la radio"><b>Radio Sarment</b><span>La musette qui décoiffe</span></div>
     <p id="sous-titre" aria-live="polite"></p>
+    <div id="carnet" role="status"><i aria-hidden="true"></i><b><span id="carnet-t"></span><small id="carnet-p"></small></b><span id="carnet-s"></span></div>
     <div id="banniere" aria-live="polite"><b id="ban-t"></b><span id="ban-s"></span></div>
     <!-- mission 5 : le ticket du pont-bascule de la coopérative, la jauge de la citerne (main.js : ticket5) -->
     <div id="ticket" hidden aria-live="polite"><p class="tk-t"></p><div class="tk-l"></div><div class="tk-jauge" hidden><i></i></div></div>
@@ -1172,6 +1205,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       </ol>
       <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite ; son appareil photo fige le monde pour une carte postale.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. P : appareil photo. M : son. F : plein écran. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
       <button id="bt-partie">Ma partie : exporter, importer, recommencer</button>
+      <p class="version" id="acc-carnet"></p>
       <p class="version">Démo 1.0 · un jeu original de l'équipe Solumatic</p>
     </div>
     <p class="plan-nom" id="plan-nom" aria-hidden="true"></p>
@@ -1187,7 +1221,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <a id="fin-cta" class="cta cyan" target="_blank" rel="noopener" hidden></a>
       <p class="ap-h" id="fin-h"></p>
       <ul id="fin-suite"></ul>
-      <div class="fin-pied"><button id="continuer" class="cta">Continuer</button><button id="fin-partage">Défier un collègue</button></div>
+      <div class="fin-pied"><button id="continuer" class="cta">Continuer</button><button id="fin-partage">Défier un collègue</button><p id="fin-carnet"></p></div>
     </div>
   </section>
   <section id="inscription" class="ecran-plein" role="dialog" aria-modal="true" aria-labelledby="ins-titre" hidden>

@@ -68,6 +68,7 @@ import { voiture } from './engins.js';
 import { lod } from './lod.js';
 import { TRAVAUX } from './textes.js';
 import { Debris, DEBRIS } from './particules.js'; // (ce qui vole d'une boîte aux lettres, d'une poubelle)
+import { succes } from './succes.js'; // (le carnet)
 
 /* ---------------------------------------------------------------- le registre (construction du monde) */
 export const MOBILIER = { liste: [], ao: null }; // (ao : le maillage des taches de contact, monde.js)
@@ -484,7 +485,7 @@ export class Mobilier {
     if (it.ab) { ch.ouv = 0; ch.ouvV = (5 + 8 * k) * (0.8 + 0.4 * r()); ch.ouvM = this.ouvertureMax(it, dx, dz, rest, ch.lev); ch.ouvF = 0; ch.tOuv = 0; }
     if (G.rouler && O.couche) { ch.rv = (r() < 0.5 ? -1 : 1) * (0.35 + 1.2 * k) * (0.6 + 0.4 * r()); ch.ro = 0; ch.rr = Math.min(0.3, it.large); }
     if (vol && O.couche) this.envol(it, s);
-    it.etat = 'tombe'; this.tombent.push(it); this.stats.renverses++;
+    it.etat = 'tombe'; this.tombent.push(it); this.stats.renverses++; succes.compter('poteaux');
     it.du = this.echeance(this.minutes);
     // le véhicule : secoué, un peu ralenti (jamais arrêté net ; un vélo, plus : « Oups ! »)
     const perte = G.perte * (0.45 + 0.55 * k);
@@ -1233,7 +1234,7 @@ export class Mobilier {
         this.coucher(E, it.chute.rest * (1 - lisse(u)));
         if (u >= 1) {
           for (const a of [A, Bg]) a.w.p.outil = null;
-          this.remettre(it); this.stats.parEquipe++;
+          this.remettre(it); this.stats.parEquipe++; succes.compter('equipes');
           this.aller(Bg, P.cone.x, P.cone.z);
           this.phase(E, 10);
         }
@@ -1338,7 +1339,7 @@ export class Mobilier {
     }
     if (E.sa === 9 && E.sb === 3) {
       for (const a of [A, Bg]) { a.w.p.outil = null; a.w.p.porte = null; }
-      this.remettre(it); this.stats.parEquipe++;
+      this.remettre(it); this.stats.parEquipe++; succes.compter('equipes');
       this.aller(Bg, P.cone.x, P.cone.z); this.phase(E, 10);
     }
   }

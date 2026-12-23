@@ -42,6 +42,7 @@ import { Gestes } from './gestes.js';
 import { hasard, esc, eur, ouvert, ouvertLe, dateJeu } from './outils.js';
 
 // Les heures où les restaurateurs sont devant leur restaurant et répondent au téléphone : de 9 h à 19 h 30. (Un autre
+import { succes } from './succes.js'; // (le carnet)
 // travail fait fermer les professionnels la nuit et exporte ses heures d'ouverture : à la fusion, ne garder que la sienne.)
 export const heuresOuverture = minutes => ouvert(minutes, 'tenancier'); // (outils.js, HORAIRES : la seule source des heures)
 
@@ -279,7 +280,7 @@ export class Restaurateurs {
   noter(r) {
     if (r.visite !== 'goute') return;
     const j = this.j;
-    r.visite = null; r.statut = 'rencontre'; r.motif = 'degustation';
+    r.visite = null; r.statut = 'rencontre'; r.motif = 'degustation'; succes.compter('prospects');
     r.demande = r.gout === 'aime' ? r.F.demande : Math.max(1, r.F.demande - 2);
     r.tRel = j.minutes + 60 + hasard(4100 + r.i)() * 90;
     son.jouer('succes');
@@ -317,7 +318,7 @@ export class Restaurateurs {
           // (elle devient une commande à livrer : ses cartons au chai, son arrêt dans la tournée ; mission.js, main.js)
           if (!r.cmd || r.cmd.numero !== r.numero) { r.cmd = this.nouvelleCmd(r, 'signee', this.nLiv++); this.cmds.push(r.cmd); }
           this.file.push({ r, msg: HORS.signee(r.cmd), cmd: r.cmd });
-          son.jouer('succes'); j.hud.banniere(...TX.bannieres.signee({ ...r.F, cartons: r.cartons }), 3.4);
+          succes.gagner('signe'); son.jouer('succes'); j.hud.banniere(...TX.bannieres.signee({ ...r.F, cartons: r.cartons }), 3.4);
         } else { r.statut = 'nonSignee'; r.tRel = m + 40 + hasard(5200 + r.i * 7 + r.appels)() * 50; }
         this.changer();
       } else if (r.statut === 'a_rappeler' && !r.vu && r.notifie > 0 && r.notifie < 2 && (r.tVu += dt) > REVOIR && !this.file.some(x => x.r === r)) {

@@ -3,6 +3,7 @@
 // chai, qui montre aussi Le bureau, Viticode et Soluphyto (Teddy, 28/11/2026 : « accessible et utilisable depuis
 // l'ordinateur aussi, dans toutes les missions » ; vuePortable : mêmes écrans, mêmes actions, le même compte).
 // Tout texte vient de textes.js.
+import { CARNET as CX } from './textes.js'; // (le carnet : succes.js)
 import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
 import { son } from './audio.js';
 import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
@@ -10,6 +11,7 @@ import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe } from './outils.js';
 import { JOURNEES as JX, HORS, PARTAGE } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
+import { succes } from './succes.js'; // (le carnet)
 
 export const ICONES = {
   bureau: '<svg viewBox="0 0 24 24"><path d="M9 7V5.5h6V7" fill="none" stroke="#fff" stroke-width="2"/><rect x="3" y="7" width="18" height="12" rx="2.5" fill="#fff"/><rect x="3" y="11.5" width="18" height="1.6" fill="#8e2a3b" opacity=".35"/></svg>',
@@ -18,6 +20,7 @@ export const ICONES = {
   messages: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="#fff"/></svg>',
   missions: '<svg viewBox="0 0 24 24"><path d="M6.5 21V3.5" stroke="#fff" stroke-width="2.2"/><path d="M7.5 4h11l-2.6 4 2.6 4h-11z" fill="#fff"/></svg>',
   photo: '<svg viewBox="0 0 24 24"><path d="M4 8.2h3.2l1.5-2.4h6.6l1.5 2.4H20a1.2 1.2 0 0 1 1.2 1.2v8.4A1.2 1.2 0 0 1 20 19H4a1.2 1.2 0 0 1-1.2-1.2V9.4A1.2 1.2 0 0 1 4 8.2z" fill="#fff"/><circle cx="12" cy="13.4" r="3.5" fill="none" stroke="#3b3550" stroke-width="2"/></svg>',
+  carnet: '<svg viewBox="0 0 24 24"><path d="M7.5 3.5h9v5a4.5 4.5 0 0 1-9 0z" fill="#fff"/><path d="M7.5 5H4.2c0 3 1.3 4.6 3.6 4.9M16.5 5h3.3c0 3-1.3 4.6-3.6 4.9" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 13v3.6" stroke="#fff" stroke-width="2.2"/><rect x="7.6" y="16.6" width="8.8" height="3.4" rx="1.2" fill="#fff"/></svg>',
   reglages: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-dasharray="3.4 2.2"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>',
 };
 // les écrans de chaque appli que le portable du bureau du chai montre (pc.js : une fenêtre chacune)
@@ -27,7 +30,7 @@ const FAMILLES = {
   phyto: a => a.startsWith('phyto'),
 };
 export const famille = a => (FAMILLES.bureau(a) ? 'bureau' : FAMILLES.viticode(a) ? 'viticode' : FAMILLES.phyto(a) ? 'phyto' : null);
-const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['photo', PARTAGE.app], ['reglages', 'Réglages']];
+const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['photo', PARTAGE.app], ['carnet', 'Carnet'], ['reglages', 'Réglages']];
 // Un QR code dessiné pour l'œil (trois repères aux coins, des modules tirés d'une graine) : n x n modules, en SVG
 function qrSvg(c = '#1d1a26', fond = '#fff', n = 25, graine = 7) {
   let h = (graine * 2654435761) >>> 0, d = '';
@@ -194,7 +197,8 @@ export class Telephone {
       case 'vc-tester': this.app = 'vcTest'; this.majeur = false; this.depuisSms = arg === 'sms'; this.langue = 'fr'; this.menuLangues = false; break;
       case 'vc-age': if (arg === 'oui') { this.majeur = true; H.vue(); } else { this.toast(HX.app.mineur); return; } break;
       case 'vc-langues': this.menuLangues = !this.menuLangues; break;
-      case 'vc-lg': this.langue = arg; this.menuLangues = false; break;
+      case 'carnet-vue': this.carnetVue = arg; break;
+      case 'vc-lg': if (arg !== 'fr') succes.gagner('polyglotte'); this.langue = arg; this.menuLangues = false; break;
       case 'vc-fermer-test': if (this.depuisSms) { this.app = 'messages'; this.fil = 'imprimerie'; } else this.app = H.publiee ? 'vcQr' : 'viticode'; break;
       case 'vc-telecharger': this.app = 'vcPerso'; break;
       case 'vc-regler': H.regler(arg, arg2 === '1' ? true : arg2 === '0' ? false : arg2); break;
@@ -794,6 +798,19 @@ export class Telephone {
     }).join('');
     const resto = this.jeu.restos ? this.jeu.restos.ligneMissions() : ''; // (hors mission : les restaurateurs du coin, dès le premier rencontré)
     return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
+  }
+  // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
+  // ses étoiles et où l'on en est du suivant), les statistiques
+  carnet() {
+    const S = succes, n = S.gagnes, tot = S.total, stats = this.carnetVue === 'stats';
+    const tete = `<div class="cn-tete"><p class="cn-n"><b>${n}</b> ${esc(CX.sur(tot))}</p><p class="cn-or">${esc(CX.or(S.auBout))}</p><div class="cn-barre" role="progressbar" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${n}"><i style="width:${(100 * n / tot).toFixed(1)}%"></i></div></div>`;
+    const nav = `<nav class="onglets cn-onglets">${CX.onglets.map((t, i) => `<button class="${(i === 1) === stats ? 'on' : ''}" data-a="carnet-vue:${i ? 'stats' : 'succes'}">${esc(t)}</button>`).join('')}</nav>`;
+    const etoiles = x => (x.paliers > 1 && !x.cache ? `<i class="cn-et" aria-label="${x.niveau} sur ${x.paliers}">${'★'.repeat(x.niveau)}<s>${'★'.repeat(x.paliers - x.niveau)}</s></i>` : '');
+    const corps = stats
+      ? `<div class="cn-stats">${S.stats().map(x => `<p data-s="${x.cle}"><span>${esc(x.nom)}</span><b>${esc(x.valeur)}</b></p>`).join('')}</div><p class="ap-note">${esc(CX.noteStats)}</p>`
+      : S.familles().map(F => `<section class="cn-f" data-f="${F.id}"><h4>${esc(F.nom)}<span>${F.n}/${F.liste.length}</span></h4>${F.liste.map(x =>
+        `<div class="cn-s${x.niveau ? ' ok' : ''}${x.cache ? ' cache' : ''}${x.niveau && x.niveau === x.paliers ? ' bout' : ''}" data-c="${x.cle}"><i class="cn-m" aria-hidden="true"></i><div><b>${esc(x.titre)}${etoiles(x)}</b><span>${esc(x.texte)}</span>${x.suite ? `<span class="cn-suite"><i><u style="width:${(100 * x.part).toFixed(0)}%"></u></i>${esc(x.suite)}</span>` : ''}</div></div>`).join('')}</section>`).join('');
+    return this.entete(CX.nom, 'carnet') + nav + `<div class="ap-corps cn">${tete}${corps}<p class="ap-note">${esc(SAUVE.essai ? CX.essai : CX.note)}</p></div>`;
   }
   // Les crédits de la musique (musique.js ; musique/CREDITS.md) : chaque morceau, son auteur, sa licence et sa page, par
   // station ; les airs composés pour le jeu

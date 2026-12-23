@@ -21,6 +21,9 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/bureau.js` | Le bureau du chai côté jeu (`jeu.dedans = 'bureau'`) : porte (entrer, sortir), chèque déposé, s'asseoir au portable, se lever ; ses étiquettes et sa caméra. |
 | `src/chai.js` | Le chai côté jeu : la grande porte (ouverte quand on vient charger ou qu'on s'en approche), la halle dessinée de près, la caméra au fond de la halle quand on y est (`dansChai`), le chargement (`charger` : entrer tout seul, charger, ressortir en marche arrière ; le tracteur attelé reste devant la porte, on porte les piles jusqu'à son plateau par la porte, `dehors`, et la porte reste fermée tant qu'on le conduit). La porte s'ouvre pour la mission en cours (`aCharger`, main.js) : les commandes signées de la tournée, les cartons du Clos de l'habillage ; et quand Marc rentre les palox (`ouverte`). La grande porte fait 5 m de haut (l'enjambeur passe). |
 | `src/inscription.js` | L'inscription au démarrage et la question entre deux missions (deux formulaires Tally dans une carte du jeu). Fiche : `.claude/rules/inscription.md`. |
+| `src/partage.js` | La fenêtre de partage (la feuille de partage avec le fichier, sinon téléchargement et texte copié), la carte de fin de mission « Défier un collègue ». Fiche : `.claude/rules/partage.md`. |
+| `src/photo.js` | L'appareil photo du téléphone du personnage et la touche P : le monde figé, le cadrage, la carte postale. Fiche : `.claude/rules/photo.md`. |
+| `src/succes.js` | Le carnet : 48 succès en sept familles et les statistiques (`gagner`, `compter`, les événements `tg-succes`), le bandeau au moment calme, gardé à part de la partie. Fiche : `.claude/rules/succes.md`. |
 | `src/partie.js` | « Ma partie » (l'accueil, les Réglages du téléphone) : exporter en fichier ou en texte, importer, recommencer de zéro. Fiche : `.claude/rules/partie.md`. |
 | `src/verres.js` | Servir un verre : qui peut-on servir, le geste, celui qui trinque et boit. |
 | `src/parvis.js` | Le parvis du chai qui vit : rinceur, porteuse de caisses, moineaux, fumée. Fiche : `.claude/rules/parvis.md`. |
@@ -88,7 +91,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-huit bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-dix bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

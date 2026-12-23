@@ -5,6 +5,7 @@ import { versAngle } from './outils.js';
 import { son } from './audio.js';
 import { DIALOGUES, REPLIQUES_VERRE } from './textes.js';
 
+import { succes } from './succes.js'; // (le carnet)
 const SERVICE = 3.2; // durée du geste (s)
 
 export class Verres {
@@ -35,7 +36,7 @@ export class Verres {
     j.service = { t: 0, duree: SERVICE, cible: p, donne: false };
     p.aServir = true; p.servi = this.temps;
     j.h = Math.atan2(p.pos.x - j.pos.x, p.pos.z - j.pos.z); j.v = 0;
-    son.jouer('bouchon');
+    son.jouer('bouchon'); succes.compter('verres');
     if (this.n === 0 && !p.servable) this.c.hud.dire(DIALOGUES.verre);
   }
   // le geste avance ; au bon moment le verre change de main ; celui qui boit le garde quelques secondes

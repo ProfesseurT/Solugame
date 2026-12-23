@@ -35,6 +35,7 @@ import { hasard, hache, angle, versAngle, borne, lisse, entre, mix, amortir } fr
 import { Forme, loft, affiner, boule, cone } from './chien.js';
 import { CHAT } from './textes.js';
 import { MAISON, CHATIERE as CHATIERE_M, COINS_CHAT, PORTES as PORTES_M, pieceDe, dansMaison } from './maison.js'; // la maison du domaine, où il entre
+import { succes } from './succes.js'; // (le carnet)
 
 const PI = Math.PI, TAU = 2 * PI;
 const SOL_MAISON = 0.03; // (le plancher et les tomettes de la maison du domaine)
@@ -1403,7 +1404,7 @@ export class Chat {
         if (this.cadeauVu && this.tEtat > 6) { this.cadeau = false; this.choisir(); }
         if (this.m24 > 600 && !this.cadeauVu) { this.cadeau = false; this.choisir(); }
         if (!this.cadeauVu && c.aPied && this.dJ < 2.6) {
-          this.cadeauVu = true; this.tEtat = 0; this.miauler('mrrp');
+          this.cadeauVu = true; succes.gagner('cadeau'); this.tEtat = 0; this.miauler('mrrp');
           this.c.dire(CHAT.cadeau[Math.floor(this.rnd() * CHAT.cadeau.length)]);
         }
         break;

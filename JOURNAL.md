@@ -1673,3 +1673,13 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - Sur la carte de fin de chaque mission, « Défier un collègue » : une carte 1080 x 1350 (l'image du moment, la mission, le domaine, le jour et l'heure du jeu, le compte des missions gagnées ; ni temps ni note, le jeu n'en mesure pas) et un texte par mission, avec le lien.
 - Banc `partage` (390x844 et 1280x800), prouvé en ôtant le rendu de `cliche`, la règle qui cache l'interface et l'adresse absolue de l'image ; relancé après la fusion.
 - Reste : essai sur de vrais téléphones (feuille de partage, installation) ; les aperçus des réseaux ne se voient qu'une fois poussé ; la manette ne déclenche pas l'appareil photo ; le moteur ronronne pendant qu'on cadre.
+
+## 24/12/2026 · Le mode maximal (2) : le carnet (succès et statistiques)
+
+- Une appli « Carnet » dans le téléphone : 48 succès en sept familles (missions, commerce, domaine, village, au volant, bêtes, curiosités), dont 8 cachés (« ??? » et un indice) et 9 à paliers (trois étoiles), une barre d'avancement, des statistiques (kilomètres en tracteur, cartons, verres, caresses, mobilier renversé, nuits...).
+- `src/succes.js` : la liste d'un bloc, `gagner`, `compter`, un relevé toutes les 0,25 s pour ce que personne n'annonce (0,03 µs par image), les événements `tg-succes` pour les autres modules (neige, photo, partage, domaine nommé, taille).
+- Un bandeau sobre et un son court, mis en file et montrés au moment calme (jamais pendant un geste, derrière le téléphone, le portable, une carte de fin, une réplique ou une bannière).
+- Gardé à part de la partie (clé `tournee-generale-carnet`) : une mission rejouée n'en perd rien ; dans l'export et l'import de « Ma partie », effacé par « recommencer de zéro » ; les missions gagnées avant le carnet y sont notées sans bandeau. « Carnet : n sur 48 » à l'accueil et sur la carte de fin.
+- Règles : pas de crime (les succès du mode WTF restent du dessin animé, cachés), le personnage ne boit jamais, aucun chiffre ni promesse produit.
+- Banc `carnet` (35 contrôles), prouvé en ôtant le geste de `calme` puis la clé de `toutEffacer`. À la fusion avec le partage (huit applis au téléphone, la carte de fin porte le bouton et la ligne du carnet) : `carnet`, `partage`, `partie` au vert.
+- Reste : les succès qui n'ont que leur ligne d'appel (verres, cartons, prospects, chariot, cadeau du chat, médaille d'or, glisse, tunnel, nuit blanche) ne sont pas joués par un banc ; un export d'avant le carnet, importé, vide le carnet de l'appareil.

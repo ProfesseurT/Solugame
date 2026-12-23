@@ -124,6 +124,15 @@ export class Hud {
     const el = $('banniere'); el.classList.remove('vu'); void el.offsetWidth; el.classList.add('vu');
     this.tBan = duree;
   }
+  // le bandeau du carnet (succes.js) : un succès gagné, son titre et sa ligne ; palier sur paliers : ses étoiles (0 : un
+  // succès simple) ; null : il se retire
+  carnet(titre, texte, palier = 0, paliers = 0) {
+    const el = $('carnet');
+    if (titre === null) { el.classList.remove('vu'); return; }
+    $('carnet-t').textContent = titre; $('carnet-s').textContent = texte;
+    $('carnet-p').textContent = paliers ? '★'.repeat(palier) + '☆'.repeat(paliers - palier) : '';
+    el.classList.remove('vu'); void el.offsetWidth; el.classList.add('vu');
+  }
   // bandeau de la radio, à la montée dans un véhicule, quand on change de station ou la coupe, et quand un morceau
   // commence (son titre et son auteur : audio.js, radioInfo) ; il se touche (la station suivante, puis couper)
   radio(allumee, tactile) {

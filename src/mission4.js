@@ -64,6 +64,7 @@ import { ecart } from './reseau.js';
 import { ouvert, heureDe, dateJeu, jourDe, HORAIRES, hasard, jourSemaine } from './outils.js';
 import { SAUVE } from './sauvegarde.js';
 
+import { succes } from './succes.js'; // (le carnet)
 const PRODUITS = new Map(P.produits.map(p => [p.id, p]));
 const arrondi = x => Math.round(x * 100) / 100;
 const centimes = id => Math.round(PRODUITS.get(id).ttc * 100); // (les montants en centimes entiers : pas d'écart d'arrondi)
@@ -300,6 +301,7 @@ export class PortesOuvertes {
     const K = this.caisse, s = this.statsDe(K.tickets.filter(x => x.par !== 'marc')), n = K.nAides, t = Math.round(K.temps), S = PO.caisse.bilan.seuils;
     const medaille = n <= S.or[0] && t <= S.or[1] ? 'or' : n <= S.argent[0] && t <= S.argent[1] ? 'argent' : 'bronze';
     const moi = { medaille, corrections: n, temps: t, ca: s.ca }, X = SAUVE.caisse, m = X.meilleur;
+    if (medaille === 'or') succes.gagner('caisseOr');
     const record = !m || RANG[medaille] < RANG[m.medaille] || (medaille === m.medaille && (n < m.corrections || (n === m.corrections && t < m.temps)));
     if (record) { X.meilleur = moi; SAUVE.enregistrerCaisse(X); }
     // (premier : aucun service avant sur cet appareil ; avant : le meilleur d'avant, battu ou pas)
