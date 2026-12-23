@@ -23,3 +23,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (23/12/2026) `partie` (« Ma partie ») en plus : soixante-cinq bancs.
 
 - (23/12/2026) `vitres` (les vitres des voitures figées prises ou poussées, l'éclatement) en plus, juste après `chocs` : soixante-six bancs.
+- (23/12/2026) `quartier-eglise` (le Vieux Bourg, autour de l'église : vieuxbourg.js) en plus, après `maisons-eglise` : soixante-sept bancs.
