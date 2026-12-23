@@ -204,13 +204,26 @@ function creerMoteur() {
   gs.connect(gf); gf.connect(gg); gg.connect(bus);
   const ff = filtre('bandpass', 1400, 3.5), fg = gain(0);
   rs.connect(ff); ff.connect(fg); fg.connect(bus);
-  // crissement des pneus en dérapage : un sifflement aigu qui ondule, mêlé d'un souffle serré
-  const oc = ctx.createOscillator(); oc.type = 'triangle'; oc.frequency.value = 1150;
-  const lc = ctx.createOscillator(); lc.frequency.value = 9; const lcg = gain(60); lc.connect(lcg); lcg.connect(oc.frequency);
-  const bc = filtre('bandpass', 1900, 9), cg = gain(0);
-  oc.connect(cg); rs.connect(bc); bc.connect(cg); cg.connect(bus);
-  o1.start(); lfo.start(); o2.start(); oc.start(); lc.start();
-  M = { bus, mg, o1, lp1, lfo, lfoG, o2, g2, bp3, g3, rf, rg, gs, gf, gg, fg, oc, cg, brancher: branchement(bus, maitre) };
+  // Crissement des pneus en dérapage, refait (Teddy, 23/12/2026 : « un sifflement aujourd'hui, un peu bizarre ») : c'était
+  // un triangle pur à 1,1 kHz qui ondulait à 9 Hz, une note sifflée. Un pneu qui crisse, c'est la gomme qui accroche et
+  // lâche des centaines de fois par seconde : un son râpeux, riche et instable, pris dans un souffle. Deux dents de scie
+  // sans rapport simple entre elles (560 et 790 Hz au repos), dont la hauteur tremble au hasard (le bruit, filtré sous
+  // 22 Hz : plus de vibrato régulier), passées dans une bosse autour de 1,4 kHz ; le souffle de la gomme en deux bandes
+  // larges (1,7 et 3,1 kHz) ; le tout dont le niveau frémit du même hasard. Jamais écouté par son auteur : jugé à l'oreille
+  // par Teddy.
+  const oc = ctx.createOscillator(); oc.type = 'sawtooth'; oc.frequency.value = 560;
+  const oc2 = ctx.createOscillator(); oc2.type = 'sawtooth'; oc2.frequency.value = 790;
+  const jl = filtre('lowpass', 22), jg = gain(2200), jg2 = gain(-3300), jl2 = filtre('lowpass', 9), ja = gain(9);
+  rs.connect(jl); jl.connect(jg); jg.connect(oc.frequency); jl.connect(jg2); jg2.connect(oc2.frequency);
+  const og1 = gain(0.26), og2 = gain(0.17), form = filtre('bandpass', 1400, 0.9);
+  oc.connect(og1); og1.connect(form); oc2.connect(og2); og2.connect(form);
+  const bc = filtre('bandpass', 1700, 2.2), bcg = gain(1.5), bc2 = filtre('bandpass', 3100, 3), bcg2 = gain(0.7);
+  const fr = gain(1), cg = gain(0); // (fr : le frémissement ; cg : le niveau, d'après la glisse)
+  rs.connect(jl2); jl2.connect(ja); ja.connect(fr.gain);
+  form.connect(fr); rs.connect(bc); bc.connect(bcg); bcg.connect(fr); rs.connect(bc2); bc2.connect(bcg2); bcg2.connect(fr);
+  fr.connect(cg); cg.connect(bus);
+  o1.start(); lfo.start(); o2.start(); oc.start(); oc2.start();
+  M = { bus, mg, o1, lp1, lfo, lfoG, o2, g2, bp3, g3, rf, rg, gs, gf, gg, fg, oc, oc2, form, cg, brancher: branchement(bus, maitre) };
 }
 
 // Le dérapage à vélo (son.derapageVelo) : le sifflement (un triangle qui ondule à 13 Hz, et le souffle serré de la gomme
@@ -697,8 +710,11 @@ export const son = {
     M.fg.gain.setTargetAtTime(etat && etat.frotte ? etat.frotte * 0.14 : 0, t, 0.05);
     // dérapage : les pneus crissent sur le dur, les graviers crépitent ailleurs
     const gl = etat && etat.glisse > 0.18 ? etat.glisse : 0, dur = etat && (etat.sol === 'asphalte' || etat.sol === 'paves');
-    M.cg.gain.setTargetAtTime(dur ? gl * 0.07 : 0, t, 0.05);
-    M.oc.frequency.setTargetAtTime(1050 + gl * 450, t, 0.08);
+    // (plus on glisse et plus on va vite, plus il monte et s'éclaircit ; les deux scies gardent leur écart)
+    const fc = 520 + gl * 230 + Math.min(a, 30) * 5;
+    M.cg.gain.setTargetAtTime(dur ? gl * 0.1 : 0, t, 0.05);
+    M.oc.frequency.setTargetAtTime(fc, t, 0.08); M.oc2.frequency.setTargetAtTime(fc * 1.41, t, 0.08);
+    M.form.frequency.setTargetAtTime(1250 + gl * 500, t, 0.1);
     if (gl && !dur) M.gg.gain.setTargetAtTime(P.gg * 1.6 + gl * 0.12, t, 0.05);
   },
   // Sous la voûte du tunnel de la Garenne (tunnel.js ; k de 0, dehors, à 1, dedans) : le moteur, le roulement et les

@@ -11,3 +11,5 @@ paths:
 - Importer et recommencer rechargent la page. `SAUVE.clos` : plus rien ne s'écrit d'ici là (pagehide sauve la partie et les prospects). Une nouvelle clé du navigateur : l'ajouter à ces quatre fonctions, et son écriture respecte `clos`.
 - Au doigt, l'export passe par la feuille de partage si elle existe ; sinon un téléchargement. Le jeu fini (`?fin`) : tout est grisé.
 - Banc `partie` : aller et retour complet, sept textes refusés, le jeu derrière qui ne bouge pas, les cinq missions. Prouvé en ôtant `clos` des prospects, puis la vérification des balises.
+
+(23/12/2026) `maPartie.confirmer(titre, texte, oui, f)` : la fenêtre ouverte pour une seule question (`seule` : « Annuler » la ferme). main.js `parCarte` s'en sert : une carte de mission touchée à l'accueil alors qu'une partie est en cours demande avant de la remplacer (`MA_PARTIE.remplacer`).

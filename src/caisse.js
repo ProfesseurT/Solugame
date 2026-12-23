@@ -12,7 +12,7 @@
 //   couleur par famille (textes.js : PORTES.familles) et sa barre de défilement, les onglets « Carton | CRD | N° Lot | NB P |
 //   TVA » et « Vente au carton » ; à droite « Code barre », la « Quantité » et le pavé (1 à 9, Supp, -, 0, 12, 24, .), le
 //   tarif unitaire, la ligne « - % € », le tarif remisé, VALIDER et Produit Suivant, Offert et Dégustation ;
-// - la fenêtre « Règlement » : « Facture N° », Net à Payer, Montant Perçu, Restant du, PAIEMENT MULTIPLE, « Voir / annuler
+// - la fenêtre « Règlement » : « Facture N° », Net à Payer, Montant Perçu, Restant dû (la capture l'écrit sans accent : corrigé, Teddy, 23/12/2026), PAIEMENT MULTIPLE, « Voir / annuler
 //   règlements », « N° Ticket CB », les points du client, les sept modes (pc.js : MODES), « Modèle standard », « Banque »,
 //   A4, Facturette, Par mail, « Générer un avoir équivalent », Sortir.
 // Une seule chose en plus, voulue par Teddy (29/11/2026 : « les remises globales se font avant de valider la facture / 5 10
@@ -356,7 +356,7 @@ export class Caisse {
     return `<div class="vs-modal cs-modal"><section class="cs-reg">${titre('Règlement', 'reg')}<div class="cs-reg-corps">
       <label class="cs-fact">${esc(O.caisse.factureN)}<b>${esc(P4.numero(P4.caisse.tickets.length + 1))}</b></label>
       <div class="cs-montants"><label><span>Net à Payer :</span><b>${eur(net)}</b></label><label class="rouge"><span>Montant Perçu :</span><b class="grand">${eur(percu)}</b></label>
-        <label><span>Restant du :</span><b>${eur(reste)}</b></label></div>
+        <label><span>Restant dû :</span><b>${eur(reste)}</b></label></div>
       <button class="cs-multiple" data-a="cs-multiple">PAIEMENT MULTIPLE</button><button class="cs-voir" data-a="cs-voir">Voir / annuler<br>règlements</button>
       <label class="cs-cbt">N° Ticket CB :<i></i></label>
       <button class="cs-sortir" data-a="cs-sortir">${IC.croix}<span>Sortir</span></button>

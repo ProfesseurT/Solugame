@@ -63,7 +63,7 @@ const MODES = [
   ['cheque', 'CHEQUE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="8" width="21" height="12" rx="1" fill="#fff"/><path d="M12 13h8M12 16h8M4 16h5" stroke="#1da078" stroke-width="1.3"/><path d="M3.2 12.6l8.4-8.4 2.3 2.3-8.4 8.4-3 .7z" fill="#fff" stroke="#1da078" stroke-width=".9"/></svg>'],
   ['carte', 'CARTE', '<svg viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14.5" rx="1.2" fill="#fff"/><rect x="1.5" y="9" width="21" height="3.2" fill="#1da078"/></svg>'],
   ['sans', 'CARTE sans contact', '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="6" cy="11" r="2.4" fill="#fff" stroke="none"/><path d="M11 6.2a7 7 0 0 1 0 9.6M15.4 3a11.5 11.5 0 0 1 0 16"/></svg>'],
-  ['bons', 'Bons d\'Achats', '<svg viewBox="0 0 24 24"><path d="M3 12.5L12.8 2.7h7.6v7.6L10.6 20.1z" fill="#fff"/><circle cx="16.4" cy="6.7" r="1.7" fill="#1da078"/><path d="M8.5 13.6l5.2-5.2M10.6 15.7l5.2-5.2" stroke="#1da078" stroke-width="1.4"/></svg>'],
+  ['bons', 'Bons d\'achats', '<svg viewBox="0 0 24 24"><path d="M3 12.5L12.8 2.7h7.6v7.6L10.6 20.1z" fill="#fff"/><circle cx="16.4" cy="6.7" r="1.7" fill="#1da078"/><path d="M8.5 13.6l5.2-5.2M10.6 15.7l5.2-5.2" stroke="#1da078" stroke-width="1.4"/></svg>'],
   ['virement', 'VIREMENT', '<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 5.5c-7.2-1.4-12.6 2.6-12.8 9.7H4.6l5.6 6.4 5.6-6.4h-3.6c.3-4.4 3.6-7.2 8.8-6.9z"/></svg>'],
   ['divers', 'DIVERS', '<svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.6 4.6 2 7.4-6.4-4.4-6.4 4.4 2-7.4L2 9h7z" fill="#fff"/></svg>'],
 ];
@@ -363,7 +363,7 @@ export class PC {
     const ligne = (s, c) => `<polyline points="${s.map((v, i) => `${x(i)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5"/>${s.map((v, i) => `<circle cx="${x(i)}" cy="${y(v).toFixed(1)}" r="3.2" fill="${c}"/>`).join('')}`;
     const mois = 'JFMAMJJASOND'.split('').map((l, i) => `<text x="${x(i)}" y="146">${l}</text>`).join('');
     const axes = [0, 10000, 20000].map(v => `<text x="24" y="${y(v) + 3}" text-anchor="end">${v / 1000}k</text><line x1="28" x2="590" y1="${y(v)}" y2="${y(v)}"/>`).join('');
-    return `<figure class="vs-graphe"><figcaption>Evolution du chiffre d'affaires</figcaption>
+    return `<figure class="vs-graphe"><figcaption>Évolution du chiffre d'affaires</figcaption>
       <svg viewBox="0 0 600 152">${axes}${ligne(V.ca[1], '#f2b731')}${ligne(V.ca[0], '#3bbf9d')}${mois}</svg>
       <p class="vs-leg"><i style="background:#3bbf9d"></i>Exercice en cours<i style="background:#f2b731"></i>Exercice N-1</p></figure>`;
   }

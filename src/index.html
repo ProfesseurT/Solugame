@@ -53,6 +53,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #etoiles.flash{animation:flash .8s steps(2) 3}
 @keyframes flash{50%{filter:brightness(2.2)}}
 #heure{font:700 13px/1 var(--ui);opacity:.9;font-variant-numeric:tabular-nums}
+/* le plein écran (Teddy, 23/12/2026 : « un bouton pour mettre en plein écran dans le jeu direct ») : sous l'heure, discret ; caché là où le navigateur ne le permet pas (iPhone) */
+#plein{position:relative;margin-top:5px;width:34px;height:34px;padding:7px;box-sizing:border-box;border:0;border-radius:9px;background:rgba(20,18,30,.55);color:#fff;pointer-events:auto;cursor:pointer;opacity:.8}
+#plein::after{content:"";position:absolute;inset:-6px}
+#plein svg{display:block;width:100%;height:100%}
+#plein[aria-pressed="true"] svg{transform:rotate(180deg) scale(.82)}
+@media (hover:hover){#plein:hover{opacity:1;background:rgba(20,18,30,.8)}}
 /* le témoin du mode sport (hud.js : sport), sous l'heure : discret, lisible sur la route claire comme la nuit */
 #statut #sport{margin-top:3px;padding:3px 9px 3px 8px;border-radius:7px;background:rgba(20,18,30,.72);border:2px solid #ff7a2f;color:#ffb27a;
   font:900 12px/1 var(--titre);letter-spacing:.16em;font-style:italic;text-shadow:none;box-shadow:0 0 10px rgba(255,122,47,.45);animation:sport-vient .25s ease-out}
@@ -1090,6 +1096,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <p id="etoiles" aria-label="Étoiles de retard"><i></i><i></i><i></i><i></i><i></i></p>
       <p id="heure">17:40</p>
       <p id="sport" hidden aria-live="polite">SPORT</p>
+      <button id="plein" hidden aria-label="Plein écran" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div id="radio" role="button" aria-label="Changer de station, couper ou rallumer la radio"><b>Radio Sarment</b><span>La musette qui décoiffe</span></div>
     <p id="sous-titre" aria-live="polite"></p>
@@ -1134,7 +1141,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
           <span class="mi-date"><b>10</b>jeu.<br>déc.</span><span class="mi-etat"></span>
           <span class="mi-t">L'habillage</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
       </ol>
-      <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. M : son. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
+      <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. M : son. F : plein écran. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
       <button id="bt-partie">Ma partie : exporter, importer, recommencer</button>
       <p class="version">Démo 1.0 · un jeu original de l'équipe Solumatic</p>
     </div>

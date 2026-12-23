@@ -64,7 +64,7 @@ export const inscription = {
     this.ouverte = true; $('accueil').inert = true; // (rien derrière la carte ne prend le clavier)
     const boite = $('inscription'), cadre = $('ins-cadre'), f = document.createElement('iframe');
     $('ins-sur').textContent = X.sur; $('ins-titre').textContent = X.titre; $('ins-texte').textContent = X.texte; $('ins-texte').hidden = !X.texte;
-    $('ins-suite').hidden = true; $('ins-tard').hidden = false; $('ins-tard').textContent = X.tard;
+    $('ins-suite').hidden = true; $('ins-tard').hidden = !X.tard; $('ins-tard').textContent = X.tard || ''; // (l'inscription n'a pas de « plus tard » : on ne joue pas sans ; une question se passe)
     cadre.hidden = false; cadre.className = 'attend'; cadre.classList.toggle('court', formulaire === FORMULAIRES.question);
     f.title = X.titre;
     f.src = `${TALLY}/embed/${formulaire}?` + new URLSearchParams({ hideTitle: 1, alignLeft: 1, transparentBackground: 1, formEventsForwarding: 1, joueur: D.joueur, source: 'jeu-tournee-generale', ...champs });

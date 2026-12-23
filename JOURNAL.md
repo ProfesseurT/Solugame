@@ -1627,3 +1627,17 @@ Méthode : `npm run verifie` (64 bancs sur 65 ; le seul échec, `partie`, venait
 Bancs : `vrac` (deux contrôles neufs, prouvés en remettant les défauts), l'accueil et la bannière mesurés avant et après (hors banc), puis `npm run verifie`.
 
 Reste, à décider par Teddy : une carte de mission touchée à l'accueil remplace la partie en cours sans confirmation ; graphies des captures (« Energie », « Restant du », « Bons d'Achats », « Panier Moyen ») ; homonymes (Julien Morel client et Julien l'étiqueteur ; Gilles Petit) ; le SMS d'invitation sans « À consommer avec modération » ; « Produits / Stocks » au menu contre « Produits / Gestion des stocks » dans les consignes. Pas faits : la conduite assistée comptée en secondes plutôt qu'en images (essayée : le banc `aides` devenait instable sous charge, retirée), l'enregistrement hors de l'image, les zones tactiles sous 40 px du portable, le focus gardé au clavier dans le téléphone, la caisse sur un téléphone couché.
+
+## 23/12/2026 · Les décisions de Teddy après le polissage
+
+**Demande de Teddy** : « ajoute une confirmation, tu ne permets pas un jeu sans inscription, (le petit lien jouer sans m'inscrire non alors) ajoute dans le sms alors, les prénom tu peux varier. les accents, tu corriges. [...] J'ai besoin que tu améliores le son du dérappage qui est un sifflement auourd'hui, un peu bizzare. Propose un bouton pour mettre en plein écran dans le jeu direct. attention y'a un bug quand on change d'apparence et qu'on est dans une voiture ou un véhicule. »
+
+- Une carte de mission touchée à l'accueil, une partie en cours : « Remplacer la partie en cours ? », Annuler ou Lancer la mission.
+- L'inscription ne se passe plus (le lien retiré). Choix gardé : si Tally ne répond pas pendant 12 s, on joue quand même, sinon une panne de Tally fermerait le jeu. Les questions entre deux missions se passent toujours.
+- Le SMS d'invitation porte la mention entière, « L'abus d'alcool est dangereux pour la santé, à consommer avec modération » (en une phrase : « À » majuscule n'est pas dans l'alphabet GSM) ; toujours 2 SMS par contact.
+- Prénoms : le client de la caisse Julien Morel devient Antoine Morel (Julien est l'étiqueteur), le contact Gilles Petit devient Gérard Petit (Gilles est l'agent municipal), Bernard Chauvin devient Daniel Chauvin (Bernard tient la brasserie).
+- Accents : « Énergie », « Calculer mon énergie », « Restant dû », « Évolution du chiffre d'affaires » ; « Bons d'achats » partout.
+- Le crissement du dérapage refait : râpeux et instable au lieu d'une note sifflée (audio.js). Pas écouté par son auteur : à juger à l'oreille.
+- Le plein écran : un bouton sous l'heure, la touche F, une ligne dans les Réglages ; absent sur iPhone, où Safari ne le permet pas.
+- Le bug d'apparence : changée au volant du van ou d'une voiture, le personnage perdait son poste de conduite et se retrouvait assis sur le toit (reproduit, capture avant et après) ; aussi ce qu'il portait.
+- Bancs : `partie` (quatre contrôles neufs), `inscription-sans`, `inscription`, `portesordi`, `derive`, `habillage`, `visiteurs`, `ordinateur`, `lissage-jeu`.

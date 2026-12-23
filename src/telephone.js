@@ -135,6 +135,7 @@ export class Telephone {
       case 'radio': this.jeu.basculerRadio(); break;
       case 'credits': this.app = 'credits'; break;
       case 'wtf': this.jeu.basculerWtf(); break;
+      case 'plein': this.jeu.plein.basculer(); setTimeout(() => { if (this.ouvert && this.app === 'reglages') this.afficher(); }, 350); return; // (le navigateur répond un peu après)
       case 'partie': this.jeu.maPartie(); return; // (exporter, importer, recommencer : partie.js)
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Pas dans le jeu.'); return; // (pas de « jeu complet » promis : règle de vérité)
@@ -543,9 +544,9 @@ export class Telephone {
         ${zero('Graisse')}${zero('dont acides gras saturés')}${zero('Sel')}${zero('Protéines')}
         <div class="vc-ligne"><span class="vc-lab">Glucides *</span>${pas('vc-val:glucides', F.glucides, 0)}<span>g</span></div>
         <div class="vc-ligne"><span class="vc-lab">dont sucres *</span>${pas('vc-val:sucres', F.sucres, 0)}<span>g</span></div>
-        <span class="vc-lab">Energie *</span>
+        <span class="vc-lab">Énergie *</span>
         <span class="vc-energie"><b>${e && !perime ? fr(e.kj) : ''}</b> kj - <b>${e && !perime ? fr(e.kcal) : ''}</b> kcal</span>
-        <button class="vc-bt" style="justify-self:start" data-a="vc-calculer"${d}>Calculer mon energie</button>
+        <button class="vc-bt" style="justify-self:start" data-a="vc-calculer"${d}>Calculer mon énergie</button>
         <button class="vc-inter${F.negligeable ? ' on' : ''}" data-a="vc-negl"${d}><i></i>Afficher les valeurs à zéro comme quantité négligeable.</button></section>
       <section class="vc-sec"><h4>${VC.labels} Labels</h4><div class="vc-puces">${labels}</div></section>
       <section class="vc-sec"><h4>${VC.conso} Consommation responsable</h4>
@@ -809,6 +810,7 @@ export class Telephone {
       <button class="reg" data-a="radio"><span>Radio des véhicules</span><b>${son.radioInfo ? esc(son.radioInfo.nom) : 'Coupée'}</b></button>
       <p class="ap-note">Touchez pour passer à la station suivante, puis pour la couper.</p>
       <button class="reg" data-a="credits"><span>Crédits musique</span><b>›</b></button>
+      ${this.jeu.plein.possible ? `<button class="reg" data-a="plein"><span>Plein écran</span><b>${this.jeu.plein.actif ? 'Activé' : 'Coupé'}</b></button>` : ''}
       <button class="reg" data-a="wtf"><span>Mode WTF</span><b>${this.jeu.wtf ? 'Activé' : 'Coupé'}</b></button>
       <p class="ap-note">${this.jeu.wtf ? 'On vole les voitures, même garées, et l\'on aplatit les passants (ils se relèvent en râlant).' : 'On emprunte les voitures à leur conducteur : plantez-vous devant, elle s\'arrête. Le mode WTF permet de les voler et d\'aplatir les passants.'}</p>
       <p class="ap-h">Personnage</p>

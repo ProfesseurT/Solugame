@@ -46,6 +46,7 @@ import { Chat } from './chat.js';
 import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
+import { MA_PARTIE as MP } from './textes.js'; // (la confirmation d'une carte de mission : parCarte)
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
 import { Village } from './village.js';
 import { Quartier } from './quartier.js';
@@ -713,10 +714,15 @@ const jeu = {
     const ancien = joueur;
     joueur = new Pieton(perso(HEROS[h])); joueur.pousser = pousserJoueur; joueur.gene = geneSaut;
     joueur.pos.copy(ancien.pos); joueur.h = ancien.h; joueur.assis = ancien.assis;
+    // (ce qu'il faisait : au volant, son poste de conduite, sans quoi il se retrouvait dans la pose du tracteur, à travers
+    // le siège d'une voiture ou du van ; au téléphone ; assis ; ce qu'il porte, les cartons ou le chat, change de bras)
+    for (const k of ['poste', 'telephone', 'clavier', 'clavierZ', 'siege', 'y0', 'baisse', 'volant', 'passager', 'table', 'danse', 'caresseBras', 'outil', 'v']) joueur[k] = ancien[k];
+    if (chariots.j === ancien) chariots.j = joueur; // (le chariot du Grand Panier tenu à la poignée)
+    if (ancien.porte) { joueur.porte = ancien.porte; ancien.porte = null; if (joueur.porte.parent === ancien.m.groupe) joueur.m.groupe.add(joueur.porte); }
     ancien.m.groupe.removeFromParent();
     ancien.m.groupe.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
     if (this.auVolant && veh.genre === 'velo') { tm.incline.add(joueur.m.groupe); joueur.velo = tr.Vp; } // (en selle : velos.js)
-    else if (this.auVolant) { tm.caisse.add(joueur.m.groupe); joueur.m.groupe.position.copy(tm.siege); }
+    else if (this.auVolant) { tm.caisse.add(joueur.m.groupe); joueur.m.groupe.position.copy(tm.siege); joueur.m.groupe.rotation.set(0, 0, 0); joueur.caler(); } // (caler : la tête sous le toit, d'après sa taille à lui)
     else scene.add(joueur.m.groupe);
     joueur.sync(0, temps);
     for (const b of document.querySelectorAll('.perso')) b.setAttribute('aria-pressed', String(b.dataset.h === h.replace('2', ''))); // (l'autre apparence compte)
@@ -3104,6 +3110,24 @@ function pretAJouer0() {
   pretAJouer = true;
   if (demandee) { const m = demandee; demandee = null; demarrerPartie(m); }
 }
+// Le plein écran à la demande (Teddy, 23/12/2026) : le bouton du HUD sous l'heure, la touche F, les Réglages du téléphone ;
+// rien là où le navigateur ne le permet pas (Safari sur iPhone)
+const plein = {
+  possible: !!(document.fullscreenEnabled && document.documentElement.requestFullscreen),
+  get actif() { return !!document.fullscreenElement; },
+  basculer() {
+    if (!this.possible) return;
+    try { (this.actif ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}); } catch (_) { /* refusé */ }
+  },
+};
+jeu.plein = plein;
+$('plein').hidden = !plein.possible;
+$('plein').addEventListener('click', e => { e.currentTarget.blur(); son.jouer('tap'); plein.basculer(); });
+document.addEventListener('fullscreenchange', () => { $('plein').setAttribute('aria-pressed', String(plein.actif)); $('plein').setAttribute('aria-label', plein.actif ? 'Quitter le plein écran' : 'Plein écran'); });
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'f' || etat !== 'jeu' || pc.ouvert || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
+  plein.basculer();
+});
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
 function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
   peupler();
@@ -3389,8 +3413,14 @@ jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
 // le grand bouton (son écouteur est posé dès le début : demarrerPartie) : « Continuer » la partie, le jeu fini (?fin), ou la
 // première mission ouverte
 function missionDuBouton() { return SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer; }
-$('mi-caisse')?.addEventListener('click', () => demarrerPartie('caisse'));
-for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) demarrerPartie(b.dataset.m); });
+// Une carte de mission : elle remplace la partie en cours, enregistrée 4 s plus tard ; on le demande d'abord (Teddy, 23/12/2026)
+const parCarte = m => {
+  const P = SAUVE.partie;
+  if (P?.etat && !SAUVE.essai && !inscription.ouverte) maPartie.confirmer(MP.remplacer.titre, MP.remplacer.texte(MISSIONS.enCours[libelle(P)]), MP.remplacer.oui, () => demarrerPartie(m));
+  else demarrerPartie(m);
+};
+$('mi-caisse')?.addEventListener('click', () => parCarte('caisse'));
+for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) parCarte(b.dataset.m); });
 $('poche').addEventListener('click', e => { e.currentTarget.blur(); // (sinon Entrée, plus tard, le rouvrait au lieu d'agir)
   if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)

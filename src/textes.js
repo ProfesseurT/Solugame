@@ -319,9 +319,9 @@ export const PORTES_ORDI = {
     { prenom: 'Claire', nom: 'Lefebvre', civ: 'Madame', rue: '3 place du Marché', cp: '49300', ville: 'Cholet', email: false, mobile: false },
     { prenom: 'Pierre', nom: 'Bernard', civ: 'Monsieur', rue: '14 rue des Tilleuls', cp: '44000', ville: 'Nantes', email: true, mobile: true },
     { prenom: 'Josiane', nom: 'Leroy', civ: 'Madame', rue: '2 impasse des Vignes', cp: '49400', ville: 'Saumur', email: false, mobile: false },
-    { prenom: 'Gilles', nom: 'Petit', civ: 'Monsieur', rue: '37 avenue de la Loire', cp: '72000', ville: 'Le Mans', email: true, mobile: true },
+    { prenom: 'Gérard', nom: 'Petit', civ: 'Monsieur', rue: '37 avenue de la Loire', cp: '72000', ville: 'Le Mans', email: true, mobile: true },
     { prenom: 'Marie', nom: 'Garnier', civ: 'Madame', rue: '5 rue de l\'Église', cp: '53000', ville: 'Laval', email: true, mobile: false },
-    { prenom: 'Bernard', nom: 'Chauvin', civ: 'Monsieur', rue: '11 route de Doué', cp: '49700', ville: 'Doué-en-Anjou', email: false, mobile: true },
+    { prenom: 'Daniel', nom: 'Chauvin', civ: 'Monsieur', rue: '11 route de Doué', cp: '49700', ville: 'Doué-en-Anjou', email: false, mobile: true },
     { prenom: 'Odette', nom: 'Moreau', civ: 'Madame', rue: '9 rue Basse', cp: '85000', ville: 'La Roche-sur-Yon', email: false, mobile: false },
     { prenom: 'Henri', nom: 'Gautier', civ: 'Monsieur', rue: '18 quai de la Loire', cp: '44600', ville: 'Saint-Nazaire', email: false, mobile: true },
   ],
@@ -1083,7 +1083,7 @@ export const HABILLAGE = {
   },
   // la fiche côté consommateur, dans sa langue (la langue du téléphone par défaut)
   langues: {
-    fr: { nom: 'Français', couleur: 'Couleur', rouge: 'rouge', alcool: 'Alcool', millesime: 'Millésime', appellation: 'Appellation', ingredients: 'Ingrédients', raisins: 'Raisins', conservateurs: 'Conservateurs et antioxydants', sulfites: 'Sulfites', bio: '(*) Issus de l\'agriculture biologique.', decl: 'Déclaration nutritionnelle (/ 100 ml)', energie: 'Energie', glucides: 'Glucides', sucres: 'dont Sucres', negl: 'Contient des quantités négligeables de : Matières grasses, Acides gras saturés, Protéines, Sel', labels: 'Labels', labelBio: 'Agriculture biologique', conso: 'Consommation responsable', abus: 'L\'abus d\'alcool est dangereux pour la santé. Toujours consommer avec modération.', age: 'Avez-vous plus de 18 ans ?', oui: 'oui', non: 'non' },
+    fr: { nom: 'Français', couleur: 'Couleur', rouge: 'rouge', alcool: 'Alcool', millesime: 'Millésime', appellation: 'Appellation', ingredients: 'Ingrédients', raisins: 'Raisins', conservateurs: 'Conservateurs et antioxydants', sulfites: 'Sulfites', bio: '(*) Issus de l\'agriculture biologique.', decl: 'Déclaration nutritionnelle (/ 100 ml)', energie: 'Énergie', glucides: 'Glucides', sucres: 'dont Sucres', negl: 'Contient des quantités négligeables de : Matières grasses, Acides gras saturés, Protéines, Sel', labels: 'Labels', labelBio: 'Agriculture biologique', conso: 'Consommation responsable', abus: 'L\'abus d\'alcool est dangereux pour la santé. Toujours consommer avec modération.', age: 'Avez-vous plus de 18 ans ?', oui: 'oui', non: 'non' },
     en: { nom: 'English', couleur: 'Colour', rouge: 'red', alcool: 'Alcohol', millesime: 'Vintage', appellation: 'Appellation', ingredients: 'Ingredients', raisins: 'Grapes', conservateurs: 'Preservatives and antioxidants', sulfites: 'Sulphites', bio: '(*) From organic farming.', decl: 'Nutrition declaration (/ 100 ml)', energie: 'Energy', glucides: 'Carbohydrate', sucres: 'of which sugars', negl: 'Contains negligible amounts of: fat, saturates, protein, salt', labels: 'Labels', labelBio: 'Organic farming', conso: 'Responsible drinking', abus: 'Alcohol abuse is dangerous for your health. Always drink in moderation.', age: 'Are you over 18?', oui: 'yes', non: 'no' },
     de: { nom: 'Deutsch', couleur: 'Farbe', rouge: 'rot', alcool: 'Alkohol', millesime: 'Jahrgang', appellation: 'Ursprungsbezeichnung', ingredients: 'Zutaten', raisins: 'Trauben', conservateurs: 'Konservierungsstoffe und Antioxidationsmittel', sulfites: 'Sulfite', bio: '(*) Aus ökologischer Landwirtschaft.', decl: 'Nährwertdeklaration (/ 100 ml)', energie: 'Energie', glucides: 'Kohlenhydrate', sucres: 'davon Zucker', negl: 'Enthält geringfügige Mengen von: Fett, gesättigten Fettsäuren, Eiweiß, Salz', labels: 'Siegel', labelBio: 'Ökologischer Landbau', conso: 'Verantwortungsvoller Genuss', abus: 'Alkoholmissbrauch ist gesundheitsschädlich. Immer in Maßen genießen.', age: 'Sind Sie über 18 Jahre alt?', oui: 'ja', non: 'nein' },
     it: { nom: 'Italiano', couleur: 'Colore', rouge: 'rosso', alcool: 'Alcol', millesime: 'Annata', appellation: 'Denominazione', ingredients: 'Ingredienti', raisins: 'Uve', conservateurs: 'Conservanti e antiossidanti', sulfites: 'Solfiti', bio: '(*) Da agricoltura biologica.', decl: 'Dichiarazione nutrizionale (/ 100 ml)', energie: 'Energia', glucides: 'Carboidrati', sucres: 'di cui zuccheri', negl: 'Contiene quantità trascurabili di: grassi, acidi grassi saturi, proteine, sale', labels: 'Marchi', labelBio: 'Agricoltura biologica', conso: 'Consumo responsabile', abus: 'L\'abuso di alcol è pericoloso per la salute. Consumare sempre con moderazione.', age: 'Hai più di 18 anni?', oui: 'sì', non: 'no' },
@@ -1440,9 +1440,10 @@ export const PORTES = {
     corps: ['Bonjour {prenom},', 'Le domaine vous ouvre ses portes {date}, de 10 h à 21 h.', 'Au programme : dégustation du Clos 2025, tout juste habillé, et le buffet de Clémence, de La Table de Clémence. À la tombée de la nuit, on danse sous les guirlandes.', 'Entrée libre : venez en famille, entre amis.'],
     bouton: 'Je viens', mention: 'L\'abus d\'alcool est dangereux pour la santé. À consommer avec modération.', desinscription: 'Se désinscrire',
   },
-  // le SMS : la mention sanitaire comme dans l'email et la lettre (L3323-4) ; en alphabet GSM (sans « ë » : un seul
+  // le SMS : la mention sanitaire entière, comme dans l'email et la lettre (L3323-4 ; en une phrase, « À » majuscule n'est pas
+  // dans l'alphabet GSM) ; en alphabet GSM (sans « ë » : un seul
   // caractère hors de cet alphabet et chaque SMS ne compte plus que 70 caractères) : 2 SMS par contact (brevo.js : nSms)
-  sms: 'Domaine du Clos Libre : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé. Répondez STOP pour ne plus recevoir de SMS.',
+  sms: 'Domaine du Clos Libre : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé, à consommer avec modération. Répondez STOP pour ne plus recevoir de SMS.',
   courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', 'Le Domaine du Clos Libre vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
   // les relances automatiques, par mail (Brevo)
   relances: [
@@ -1502,7 +1503,7 @@ export const PORTES = {
       { dit: 'Deux crémants et un verre gravé, c\'est pour nous deux. En espèces : voilà quarante euros. Et un ticket papier.', achats: [['cremant', 2], ['verre', 1]], paiement: 'especes', percu: 40, ticket: 'facturette' },
       { dit: 'Un coffret de Noël et un confit de vin rouge. En espèces : voilà cinquante euros. Avec un ticket papier.', achats: [['coffret', 1], ['confit', 1]], paiement: 'especes', percu: 50, ticket: 'facturette' },
     ] },
-    { id: 'morel', nom: 'Julien Morel', ini: 'JM', coul: '#2c3e66', nouveau: true, commandes: [
+    { id: 'morel', nom: 'Antoine Morel', ini: 'AM', coul: '#2c3e66', nouveau: true, commandes: [
       { dit: 'Un carton de six Clos 2025 ! Sans contact. C\'est ma première fois ici : le ticket par mail, vous pouvez prendre mon adresse ?', achats: [['clos2025', 6]], paiement: 'sans', ticket: 'mail' },
       { dit: 'Un carton de six Cuvée du Clos rouge. Je paie sans contact. Je ne suis jamais venu : le ticket par mail, s\'il vous plaît.', achats: [['closRouge', 6]], paiement: 'sans', ticket: 'mail' },
       { dit: 'Trois Clos 2025 et trois Perrières, ça me fait un carton. Sans contact. Je suis nouveau : le ticket par mail, prenez mon adresse.', achats: [['clos2025', 3], ['perrieres', 3]], paiement: 'sans', ticket: 'mail' },
@@ -1596,13 +1597,15 @@ export const MA_PARTIE = {
   illisible: 'Ce n\'est pas une partie de Tournée générale, ou il en manque un bout. Rien n\'a changé.',
   plein: 'Votre navigateur refuse d\'enregistrer (navigation privée ?). Rien n\'a changé.',
   importer: { titre: 'Reprendre cette partie ?', remplace: 'Elle remplace celle de cet appareil.', neuf: 'Vous la continuez sur cet appareil.', oui: 'Reprendre' },
+  // une carte de mission touchée à l'accueil alors qu'une partie est en cours (main.js)
+  remplacer: { titre: 'Remplacer la partie en cours ?', texte: p => `Votre partie (${p}) sera remplacée par cette mission, sans retour possible. Pour la reprendre, touchez plutôt « Continuer ».`, oui: 'Lancer la mission' },
   zero: { titre: 'Tout recommencer ?', texte: 'Missions gagnées, partie en cours, clients trouvés, record à la caisse : tout est effacé de cet appareil, sans retour possible. Pour pouvoir y revenir, exportez d\'abord votre partie.', oui: 'Tout effacer' },
 };
 
 // L'inscription et la question entre deux missions (inscription.js ; les questions elles-mêmes sont dans Tally)
 export const INSCRIPTION = {
   debut: {
-    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous.', tard: 'Jouer sans m\'inscrire',
+    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous.', // (pas de « tard » : on ne joue pas sans s'inscrire ; Teddy, 23/12/2026)
     merci: p => (p ? `Bienvenue, ${p} !` : 'Bienvenue !'), suite: 'Le tracteur est au domaine, le téléphone dans votre poche.', bouton: 'C\'est parti',
   },
   question: { sur: 'Entre deux missions', titre: 'Et chez vous ?', tard: 'Passer', merci: 'C\'est noté, merci !', bouton: 'Continuer' },

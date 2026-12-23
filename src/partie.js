@@ -61,6 +61,7 @@ function proposer(t) {
   });
 }
 
+let seule = false; // la fenêtre ouverte pour une seule question (confirmer)
 export const maPartie = {
   brancher(c) {
     C = c;
@@ -79,7 +80,14 @@ export const maPartie = {
     });
     $('mp-coller').addEventListener('click', () => proposer($('mp-texte').value));
     $('mp-zero').addEventListener('click', () => confirmer(T.zero.titre, T.zero.texte, T.zero.oui, () => { SAUVE.toutEffacer(); location.reload(); }));
-    $('mp-non').addEventListener('click', () => { choix(); dire(''); });
+    $('mp-non').addEventListener('click', () => { if (seule) { seule = false; D.close(); } else { choix(); dire(''); } });
+    D.addEventListener('close', () => { seule = false; $('mp-fermer').hidden = false; $('mp-h').hidden = false; });
+  },
+  // une seule question dans la fenêtre (main.js : une carte de mission touchée à l'accueil, une partie en cours) ; oui : f
+  confirmer(titre, texte, oui, f) {
+    const D = $('ma-partie'); choix(); seule = true; $('mp-fermer').hidden = true; $('mp-h').hidden = true;
+    if (!D.open) D.showModal();
+    confirmer(titre, texte, oui, () => { seule = false; D.close(); f(); });
   },
   ouvrir() { C.sauver(); choix(); dire(''); const D = $('ma-partie'); if (!D.open) D.showModal(); D.scrollTop = 0; },
 };

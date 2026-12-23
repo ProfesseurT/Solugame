@@ -2102,6 +2102,27 @@ if (scenario === 'partie') {
   v = await vue(); const rempl = /remplace celle/.test(v.t);
   await recharge('mp-oui');
   ok(rempl && await cles() === avant, 'un fichier importé en pleine partie : il la remplace, le jeu qui se ferme n\'écrit rien par-dessus');
+  // (23/12/2026) à l'accueil, une carte de mission alors qu'une partie est en cours : on demande avant de la remplacer
+  await ev(() => document.querySelector('.mi[data-m="tournee"]').click()); v = await vue();
+  const dem = v.ouvert && v.conf && /sera remplacée/.test(v.t) && await ev(() => CL.etat) === 'accueil';
+  await capture('partie-remplacer');
+  await clic('mp-non'); v = await vue();
+  ok(dem && !v.ouvert && await ev(() => CL.etat) === 'accueil' && await cles() === avant, `une carte de mission, une partie en cours : la question (« ${v.t.slice(0, 60)}... ») ; annuler ne change rien`);
+  await ev(() => document.querySelector('.mi[data-m="tournee"]').click()); await clic('mp-oui');
+  await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 20000 }); v = await vue();
+  ok(!v.ouvert && await ev(() => CL.jeu.enCoursId) === 'tournee', 'confirmée : la mission se lance');
+  // (23/12/2026) changer d'apparence au volant du van : on garde son poste de conduite (on se retrouvait assis sur le toit)
+  const hv = await ev(() => {
+    const J = CL.jeu, q = CL.vehicule('van').p.pos; CL.step(30); CL.teleporter(q.x + 2.4, q.z, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(20);
+    const y0 = J.joueur.m.groupe.position.y, p0 = J.joueur.poste;
+    J.changerHeros(J.choixHeros.startsWith('vigneronne') ? 'vigneron2' : 'vigneronne'); CL.step(20);
+    const j = J.joueur;
+    return { volant: J.auVolant, poste: !!p0 && j.poste === p0, y: Math.abs(j.m.groupe.position.y - y0) < 0.01, conduite: j.conduite, parent: j.m.groupe.parent === J.tm.caisse };
+  });
+  ok(hv.volant && hv.poste && hv.y && hv.conduite && hv.parent, `l'apparence changée au volant du van : le même poste de conduite (${JSON.stringify(hv)})`);
+  // (23/12/2026) le bouton du plein écran, sous l'heure (le navigateur du banc le permet)
+  const pl = await ev(() => { const b = document.getElementById('plein'), r = b.getBoundingClientRect(); return { vu: !b.hidden && r.width >= 30 && r.right <= innerWidth && r.top >= 0, possible: CL.jeu.plein.possible }; });
+  ok(pl.vu === pl.possible, `le bouton du plein écran (possible ici : ${pl.possible}, affiché : ${pl.vu})`);
 }
 
 if (scenario === 'sauvegarde') {
@@ -8766,7 +8787,7 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="cs-valider"]');
     const t = Q('.cs-reg').textContent;
     log.push(['VALIDER : la facture validée, la fenêtre « Règlement » de la capture (Facture N°, Net à Payer, Montant Perçu, Restant du, PAIEMENT MULTIPLE, Voir / annuler règlements, N° Ticket CB, les points, les sept modes, Modèle standard, Banque, A4, Facturette, Par mail, Générer un avoir équivalent, Sortir) ; plus de remise à y choisir',
-      cs.reglement && Q('.cs-reg .win-titre').textContent.includes('Règlement') && ['Facture N°', 'F-2026-0134', 'Net à Payer :', 'Montant Perçu :', 'Restant du :', 'PAIEMENT MULTIPLE', 'Voir / annuler', 'N° Ticket CB :', 'Ce client dispose maintenant de : 1837', 'Points', 'Modèle standard', 'Banque', 'A4', 'Facturette', 'Par mail', 'Générer', 'Sortir'].every(x => t.includes(x))
+      cs.reglement && Q('.cs-reg .win-titre').textContent.includes('Règlement') && ['Facture N°', 'F-2026-0134', 'Net à Payer :', 'Montant Perçu :', 'Restant dû :', 'PAIEMENT MULTIPLE', 'Voir / annuler', 'N° Ticket CB :', 'Ce client dispose maintenant de : 1837', 'Points', 'Modèle standard', 'Banque', 'A4', 'Facturette', 'Par mail', 'Générer', 'Sortir'].every(x => t.includes(x))
       && document.querySelectorAll('#pc .cs-mode').length === 7 && !t.includes('Sans remise') && !document.querySelector('#pc .cs-reg .cs-rm') && GUIDE().join() === 'cs-mode:carte']);
     CLIC('[data-a="cs-sortir"]');
     log.push([`Sortir : la facture validée ne se modifie plus (« ${document.querySelector('.pc-toast').textContent} »)`, cs.reglement && document.querySelector('.pc-toast').textContent.includes('ne se modifie plus')]);
@@ -8799,7 +8820,7 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="cs-mode:especes"]');
     log.push([`ESPECES sans prendre ses billets : refusé, le client le redit (« ${REDIT()} »), l'aide s'allume (les billets mis en évidence)`, !cs.mode && REDIT().includes('50') && GUIDE().join() === 'cs-billets' && P4.caisse.aides.especes === 1]);
     CLIC('[data-a="cs-billets"]');
-    log.push(['ses billets pris : le montant perçu (50,00 €), restant du 0,00 € ; le rendu (11,00 €), au-dessus du portable ; ESPECES mis en évidence', Q('.cs-montants').textContent.includes('50,00') && Q('.cs-montants').textContent.includes('Restant du :0,00') && JEU().includes('Rendu : 11,00') && GUIDE().join() === 'cs-mode:especes']);
+    log.push(['ses billets pris : le montant perçu (50,00 €), restant du 0,00 € ; le rendu (11,00 €), au-dessus du portable ; ESPECES mis en évidence', Q('.cs-montants').textContent.includes('50,00') && Q('.cs-montants').textContent.includes('Restant dû :0,00') && JEU().includes('Rendu : 11,00') && GUIDE().join() === 'cs-mode:especes']);
     return log;
   });
   await capture('po-caisse-especes');
@@ -15664,8 +15685,11 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   }
   // sans s'inscrire, puis la panne (Tally muet) : on joue toujours
   if (scenario === 'inscription-sans') {
-  await aller('?inscription'); await clic('#jouer'); await charge(); await clic('#ins-tard'); e = await etat();
-  ok(!e.ins && e.jeu === 'jeu', '« Jouer sans m\'inscrire » : la partie part');
+  // (23/12/2026, Teddy : « tu ne permets pas un jeu sans inscription ») plus de lien pour passer l'inscription ; Entrée sur « Jouer », resté dessous, ne lance rien
+  await aller('?inscription'); await clic('#jouer'); await charge();
+  const tard = await ev(() => { const b = document.querySelector('#ins-tard'); return b.hidden || !b.offsetParent; });
+  await ev(() => document.querySelector('#jouer').click()); e = await etat();
+  ok(tard && e.ins && e.jeu === 'accueil' && await ev(() => document.querySelector('#accueil').inert), 'l\'inscription ne se passe pas : aucun lien, et « Jouer » dessous ne lance rien');
   // un métier sans domaine : inscrit, mais pas de question entre les missions
   await ev(() => sessionStorage.clear()); metier = 'Rien à voir avec le vin';
   await aller('?inscription'); await clic('#jouer'); await charge(); await envoyer(); await clic('#ins-suite'); await ev(() => CL.step(5));
