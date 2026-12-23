@@ -39,6 +39,7 @@ import { son } from './audio.js';
 import { ecart } from './reseau.js';
 import { ouvert, appelPossible, heureDe, jourDe } from './outils.js';
 
+import { succes } from './succes.js'; // (le carnet)
 export const COULEUR = '#ff7a2f'; // la balise et l'itinéraire de la mission (main.js, hud.js)
 const RETARD_ETOILE = 40; // secondes avant chaque nouvelle étoile de retard
 const ORDRE = ['epicerie', 'cave', 'bar', 'treille', 'auberge']; // ordre des arrêts de la tournée
@@ -453,7 +454,7 @@ export class Mission {
     if (this.jour) return;
     if (['journee', 'livraisons', 'chargement'].includes(this.etape) && this.clients.some(c => (c.statut === 'signee' || c.statut === 'chargee') && this.ouvertA(c.id)) && !j.tel.ouvert && !j.gestes.actif) {
       this.retard += dt;
-      if (this.retard > RETARD_ETOILE && this.etoiles < 5) { this.retard = 0; this.etoiles++; hud.etoiles(this.etoiles); son.jouer('etoile'); }
+      if (this.retard > RETARD_ETOILE && this.etoiles < 5) { this.retard = 0; this.etoiles++; hud.etoiles(this.etoiles); son.jouer('etoile'); if (this.etoiles === 5) succes.gagner('retard'); }
     }
     const o = this.objectif;
     if (o && o !== this.objAff) { this.objAff = o; hud.objectif(o); }
@@ -780,7 +781,7 @@ export class Mission {
     const P = this.placesDe(c.veh);
     for (let i = 0; i < P.length; i++) if (P[i] === id) { c.veh.m.cartons[i].visible = false; P[i] = null; }
     c.veh.p.charge = Math.max(0, c.veh.p.charge - c.cartons);
-    son.jouer('carton');
+    son.jouer('carton'); succes.compter('cartons', c.cartons); if (c.hors) succes.compter('livres');
     j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
     // (une commande hors tournée : livrée aujourd'hui ; son prospect rentre ses cartons, restaurateurs.js)
     if (c.hors) { c.jourL = jourDe(j.minutes); c.livree(this.deposes.filter(x => x.userData.client === id && x.visible)); }

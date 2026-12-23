@@ -17,7 +17,7 @@
 // depuis le téléphone aussi : l'adresse garde ?fin). main.js : lancer('fin').
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
 const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true }; // (vrac : la mission 5, 12/12/2026)
-const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', V = 1;
+const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', V = 1;
 
 const lire = () => {
   try { const o = JSON.parse(localStorage.getItem(CLE)); if (o && o.v === V && o.gagnees && typeof o.gagnees === 'object') return o; } catch (_) { /* illisible, ou interdit */ }
@@ -32,6 +32,9 @@ const brut = k => { try { return localStorage.getItem(k); } catch (_) { return n
 const objet = o => !!o && typeof o === 'object' && !Array.isArray(o);
 // (un fichier peut venir d'un autre : aucun texte ne porte de balise, le téléphone et l'ordinateur écrivent du HTML)
 const sain = (o, n = 0) => n < 40 && (typeof o === 'string' ? !/[<>"]/.test(o) : typeof o !== 'object' || o === null || Object.entries(o).every(([k, v]) => !/[<>"]/.test(k) && sain(v, n + 1)));
+// le carnet (succes.js) relu : { v, g: { clé: palier atteint }, n: { clé: compteur } }, rien que des nombres sous des clés courtes
+const nombres = (o, max) => objet(o) && Object.entries(o).every(([k, x]) => /^[\w-]{1,24}$/.test(k) && Number.isFinite(x) && x >= 0 && x <= max);
+const carnetSain = o => objet(o) && o.v === V && nombres(o.g, 9) && nombres(o.n, 1e9);
 const ecrire = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } };
 
 export const SAUVE = {
@@ -69,16 +72,20 @@ export const SAUVE = {
   // (un essai : en mémoire, le temps de la page)
   get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = JSON.parse(localStorage.getItem(CAISSE)); if (o && o.v === V) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
   enregistrerCaisse(o) { if (this.clos) return; if (ESSAI) { this.caisseEssai = { ...o, v: V }; return; } try { localStorage.setItem(CAISSE, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
+  // Le carnet (succes.js), à part : les succès gagnés (g : le palier atteint) et les compteurs (n). Ni une mission rejouée ni
+  // une partie remplacée ne l'effacent ; « recommencer de zéro » oui. (un essai : en mémoire, le temps de la page)
+  get carnet() { if (ESSAI) return this.carnetEssai || null; try { const o = JSON.parse(localStorage.getItem(CARNET)); if (carnetSain(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  enregistrerCarnet(o) { if (this.clos) return; if (ESSAI) { this.carnetEssai = { ...o, v: V }; return; } try { localStorage.setItem(CARNET, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
-  get aGarder() { return !ESSAI && (!!this.partie || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE)); },
+  get aGarder() { return !ESSAI && (!!this.partie || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET)); },
   exporter() {
-    const o = { v: V, jeu: lire(), restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, prefs: {} };
+    const o = { v: V, jeu: lire(), restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, prefs: {} };
     for (const k of PREFS) { const x = brut(k); if (x !== null) o.prefs[k] = x; }
     let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c);
     b = btoa(b);
     return `${ENTETE}.${somme(b)}.${b}`;
   },
-  // un export relu et vérifié : { gagnees, partie, restos, caisse, prefs }, ou null (abîmé, incomplet, pas à nous). Ne touche à rien
+  // un export relu et vérifié : { gagnees, partie, restos, caisse, carnet, prefs }, ou null (abîmé, incomplet, pas à nous). Ne touche à rien
   lireExport(t) {
     try {
       const [e, s, b, trop] = String(t).replace(/\s+/g, '').split('.');
@@ -89,23 +96,24 @@ export const SAUVE = {
       for (const id of Object.keys(TOUTES)) if (o.jeu.gagnees[id] === true) gagnees[id] = true;
       if (P && !(objet(P) && TOUTES[P.mission] === true && objet(P.etat) && Number.isFinite(P.minutes) && Number.isFinite(P.ventes))) return null;
       for (const x of [o.restos, o.caisse]) if (x != null && !(objet(x) && x.v === V)) return null;
+      if (o.carnet != null && !carnetSain(o.carnet)) return null; // (un export d'avant le carnet : sans, il reste vide)
       const prefs = {}; for (const k of PREFS) if (objet(o.prefs) && typeof o.prefs[k] === 'string') prefs[k] = o.prefs[k];
-      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, prefs };
+      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: o.carnet ?? null, prefs };
     } catch (_) { return null; }
   },
   // remplace tout par un export relu ; faux si le navigateur refuse d'écrire (ce qu'il y avait est remis)
   importer(o) {
     if (ESSAI) return false;
-    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
+    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], [CARNET, o.carnet && JSON.stringify(o.carnet)], ...Object.entries(o.prefs)];
     const avant = L.map(([k]) => [k, brut(k)]), poser = l => { for (const [k, x] of l) if (x == null) localStorage.removeItem(k); else localStorage.setItem(k, x); };
     try { poser(L); } catch (_) { try { poser(avant); } catch (_) { /* tant pis */ } return false; }
     this.fige = this.clos = true;
     return true;
   },
-  // le jeu recommencé de zéro : missions, partie, prospects, caisse ; l'inscription et les réglages restent
+  // le jeu recommencé de zéro : missions, partie, prospects, caisse, carnet ; l'inscription et les réglages restent
   toutEffacer() {
     if (ESSAI) return;
-    for (const k of [CLE, RESTOS, CAISSE]) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
+    for (const k of [CLE, RESTOS, CAISSE, CARNET]) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
     this.fige = this.clos = true;
   },
 };

@@ -39,6 +39,7 @@ import { angle, borne, hache, hasard } from './outils.js';
 import { Passant } from './pieton.js';
 import { CHARIOTS as TX } from './textes.js';
 
+import { succes } from './succes.js'; // (le carnet)
 /* ------------------------------------------------------------------ le modèle
    Repère du chariot : l'avant vers +z, la poignée vers -z, le sol en y = 0. */
 const ZR = -0.40, ZF = 0.46, ZF2 = 0.50;   // le panier : l'arrière (le rabat), l'avant en bas et en haut (il penche en avant)
@@ -500,7 +501,7 @@ export class Chariots {
     if (p === X.joueur && Math.abs(p.v) > 0.15) {
       for (const r of this.rangs) {
         if (r.l.length >= CAPACITE || Math.abs(ch.x - r.x) > 0.38 || ch.z - r.zb < 0.15 || ch.z - r.zb > 1.3 || Math.abs(angle(ch.h - Math.PI)) > 0.5) continue;
-        this.lacher(false); this.ranger(ch, r); return;
+        this.lacher(false); this.ranger(ch, r); succes.compter('chariots'); return;
       }
     }
   }

@@ -1652,6 +1652,89 @@ export const MISSIONS = {
     banniere: e => [e === 'tout' ? 'Le jeu fini, prospects compris' : 'Le jeu fini', 'Essai : rien ne s\'enregistre sur cet appareil'] },
 };
 
+// Le carnet (succes.js ; l'appli « Carnet » du téléphone) : les succès par clé (titre, une ligne ; indice : ce que montre
+// un succès caché tant qu'il n'est pas gagné), les familles dans l'ordre, les statistiques, le bandeau. Règles : jamais de
+// crime (le mode WTF reste du dessin animé), le personnage ne boit jamais, aucun chiffre ni promesse produit.
+export const CARNET = {
+  nom: 'Carnet',
+  familles: [['missions', 'Les missions'], ['commerce', 'Le commerce'], ['domaine', 'Le domaine'], ['village', 'Le village'], ['volant', 'Au volant'], ['betes', 'Les bêtes'], ['curiosites', 'Les curiosités']],
+  succes: {
+    // les missions
+    tournee: { titre: 'Tournée générale', texte: 'Boucler la tournée de Noël.' },
+    traitement: { titre: 'Trois parcelles, rien d\'oublié', texte: 'Finir la journée de traitement, chaque parcelle notée.' },
+    horsreseau: { titre: 'Sans réseau, sans stylo', texte: 'Noter un traitement là où le téléphone ne capte pas.' },
+    habillage: { titre: 'Tiré à quatre épingles', texte: 'Finir l\'habillage : la fiche, le QR code, les étiquettes, les palox.' },
+    polyglotte: { titre: 'Polyglotte', texte: 'Lire la fiche du vin dans une autre langue.' },
+    portes: { titre: 'Portes grandes ouvertes', texte: 'Boucler les portes ouvertes de Noël.' },
+    caisseOr: { titre: 'La main sûre', texte: 'Décrocher la médaille d\'or à la caisse des portes ouvertes.' },
+    vrac: { titre: 'Trente hectos à bon port', texte: 'Livrer le chenin à la coopérative, les papiers faits.' },
+    cinq: { titre: 'Le grand chelem', texte: 'Gagner les cinq missions.' },
+    // le commerce
+    prospects: { titre: 'Carnet d\'adresses', texte: 'Rencontrer les prospects du coin.' },
+    signe: { titre: 'Affaire conclue', texte: 'Voir un prospect signer sa première commande.' },
+    livres: { titre: 'Le coin est servi', texte: 'Livrer les commandes des prospects.' },
+    cartons: { titre: 'Des bras, des cartons', texte: 'Livrer des cartons, pile après pile.' },
+    verres: { titre: 'C\'est ma tournée', texte: 'Servir un verre aux gens du pays (vous, vous conduisez).' },
+    // le domaine
+    nuits: { titre: 'Demain, il fera jour', texte: 'Dormir à la maison du domaine.' },
+    maison: { titre: 'Les patins, s\'il vous plaît', texte: 'Entrer dans la maison du domaine.' },
+    enjambeur: { titre: 'Haut perché', texte: 'Monter dans l\'enjambeur.' },
+    'domaine-nomme': { titre: 'Un nom sur le portail', texte: 'Donner un nom à son domaine.' },
+    'taille-cep': { titre: 'Premier coup de sécateur', texte: 'Tailler son premier cep.' },
+    'taille-rang': { titre: 'Rang après rang', texte: 'Finir des rangs de taille.' },
+    // le village
+    eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
+    lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
+    solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
+    chateau: { titre: 'La vie de château', texte: 'Monter jusqu\'au château.' },
+    tunnel: { titre: 'Au bout du tunnel', texte: 'Traverser le tunnel de la Garenne.' },
+    chariot: { titre: 'Chaque chariot à sa place', texte: 'Ranger un chariot à l\'abri du Grand Panier.' },
+    velo: { titre: 'La petite reine', texte: 'Enfourcher un vélo.' },
+    // au volant
+    kmTracteur: { titre: 'Au pas du tracteur', texte: 'Rouler en tracteur.' },
+    sport: { titre: 'Ça décoiffe', texte: 'Passer en mode sport.' },
+    glisse: { titre: 'Tout en travers', texte: 'Tenir une glisse trois secondes.' },
+    vrille: { titre: 'La belle endormie', texte: 'Prendre le volant de la Vrille.', indice: 'Une bâche, au fond d\'une grange, du côté du moulin.' },
+    voiture: { titre: 'Je vous la ramène', texte: 'Emprunter une voiture.' },
+    cuma: { titre: 'Matériel en commun', texte: 'Prendre une machine de la coopérative ou de la CUMA.' },
+    car: { titre: 'Terminus, tout le monde descend', texte: 'Prendre le volant d\'un car.' },
+    poteaux: { titre: 'Ça dépasse un peu', texte: 'Renverser du mobilier de rue.' },
+    equipe: { titre: 'Ni vu ni connu', texte: 'Laisser les services techniques tout remettre d\'aplomb.' },
+    // les bêtes
+    caresses: { titre: 'Bon chien', texte: 'Caresser le chien du domaine.' },
+    chat: { titre: 'Mildiou dans les bras', texte: 'Prendre le chat dans les bras.' },
+    calin: { titre: 'Le seul mildiou qu\'on aime', texte: 'Garder le chat dans les bras le temps d\'un câlin.' },
+    cadeau: { titre: 'C\'est pour vous', texte: 'Trouver le cadeau du chat devant la porte.', indice: 'Le chat a ses habitudes, le matin, devant la maison.' },
+    // les curiosités
+    photo: { titre: 'Souriez', texte: 'Prendre une photo avec le téléphone.' },
+    partage: { titre: 'À faire tourner', texte: 'Partager quelque chose du jeu.' },
+    danse: { titre: 'Sur la piste', texte: 'Danser à la soirée des portes ouvertes.' },
+    neige: { titre: 'Il neige sur les vignes', texte: 'Voir tomber la neige.', indice: 'Ça tombe du ciel, et c\'est de saison.' },
+    nuitblanche: { titre: 'Nuit blanche', texte: 'Être encore dehors à trois heures du matin.', indice: 'Le village n\'est pas le même quand tout le monde dort.' },
+    retard: { titre: 'Cinq étoiles de retard', texte: 'Faire attendre les clients jusqu\'à la cinquième étoile.', indice: 'Les étoiles ne récompensent pas toujours.' },
+    wtf: { titre: 'Qu\'est-ce que...', texte: 'Allumer le mode WTF.', indice: 'Un réglage du téléphone, coupé par défaut.' },
+    crepes: { titre: 'Crêpe party', texte: 'Aplatir des passants (ils se relèvent en râlant).', indice: 'Du dessin animé, et seulement en mode WTF.' },
+  },
+  // les statistiques, dans l'ordre : le compteur (succes.js), son nom, comment il s'écrit ; vide : cachée tant qu'elle est à zéro
+  stats: [
+    ['kmTracteur', 'En tracteur', 'km'], ['kmPied', 'À pied', 'km'], ['kmVelo', 'À vélo', 'km'], ['kmAutre', 'Au volant du reste', 'km'],
+    ['cartons', 'Cartons livrés', ''], ['prospects', 'Prospects rencontrés', ''], ['verres', 'Verres servis', ''],
+    ['caresses', 'Caresses au chien', ''], ['nuits', 'Nuits dormies', ''], ['poteaux', 'Mobilier de rue renversé', ''],
+    ['equipes', 'Remis d\'aplomb par les services techniques', ''], ['chariots', 'Chariots rangés', ''],
+    ['taille-rang', 'Rangs taillés', '', true], ['crepes', 'Passants aplatis (et relevés)', '', true],
+  ],
+  km: m => (m < 100 ? '0 km' : `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: m < 100000 ? 1 : 0 })} km`),
+  onglets: ['Succès', 'Statistiques'],
+  sur: total => `sur ${total}`,
+  ligne: (n, total) => `Carnet : ${n} sur ${total}`, // (l'accueil, la carte de fin)
+  or: n => (n ? `dont ${n} au plus haut palier` : ''),
+  cache: '???', suite: (n, but) => `${n} sur ${but}`, // (un succès à paliers : où l'on en est du palier suivant)
+  bandeau: 'Carnet', palier: ['', 'bronze', 'argent', 'or'],
+  note: 'Le carnet reste sur cet appareil, même quand on rejoue une mission. « Ma partie », dans les Réglages, l\'exporte avec le reste.',
+  noteStats: 'Compté depuis que le carnet existe, toutes parties confondues.',
+  essai: 'Vous essayez le jeu fini : ce carnet-ci ne s\'enregistre pas.',
+};
+
 // La Vrille, la voiture de sport cachée dans la grange du moulin (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de
 // sport ultra bien configurée quelque part. héhé. » ; main.js, monde.js : grangeDuMoulin) : une voiture inventée, d'aucune
 // marque. La bannière, quand on la prend la première fois (ses chiffres : ceux du banc sport, scripts/essai.mjs) ; l'indice,

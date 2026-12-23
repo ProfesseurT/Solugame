@@ -1282,6 +1282,7 @@ export const son = {
         note(f(88), t, 0.14, 'sine', 0.1, sfx, 0, true); note(f(95), t + 0.1, 0.35, 'sine', 0.1, sfx, 0, true);
         note(f(100), t + 0.1, 0.3, 'triangle', 0.03, sfx, 0, true); break;
       case 'etoile': note(660, t, 0.1, 'square', 0.05, sfx, 2000); note(520, t + 0.1, 0.16, 'square', 0.05, sfx, 2000); break;
+      case 'carnet': note(f(79), t, 0.09, 'triangle', 0.1, sfx); note(f(86), t + 0.08, 0.22, 'triangle', 0.1, sfx); break; // (un succès du carnet : deux notes, comme un verre qu'on effleure)
       case 'succes': [72, 76, 79, 84].forEach((n, i) => note(f(n), t + i * 0.09, 0.2, 'triangle', 0.13, sfx));
         voix([f(60), f(64), f(67), f(72)], 'square', null, t + 0.38, 0.7, 0.03, sfx, 1800); break;
       case 'oiseau': oiseau(0.02); break;

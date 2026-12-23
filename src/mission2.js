@@ -21,6 +21,7 @@ import { son } from './audio.js';
 import { ecart } from './reseau.js';
 import { dateJeu, jourDe } from './outils.js';
 
+import { succes } from './succes.js'; // (le carnet)
 const FAITE = 0.97;         // une parcelle est traitée quand 97 % de ses travées l'ont été
 const RANG_FAIT = 0.92;     // un rang l'est à 92 % (le guidage ne repasse plus dessus)
 const PAR_PASSAGE = 3;      // l'enjambeur traite trois rangs par passage : celui qu'il enjambe et ses deux voisins
@@ -443,7 +444,7 @@ export class Traitement {
     });
     for (const p of parcs) p.notee = true;
     this.saisie = null;
-    son.jouer(en ? 'envoye' : 'notif');
+    son.jouer(en ? 'envoye' : 'notif'); if (!en) succes.gagner('horsreseau');
     j.hud.banniere(...(en ? TX.bannieres.note(parcs.length) : TX.bannieres.attente), 3);
     // la suite, dite une fois le téléphone fermé : la parcelle suivante, ou remonter là où ça capte
     const suite = this.premiereATraiter;

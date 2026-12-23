@@ -50,6 +50,9 @@
 //             qui plane, ce qui disparaît), une voiture qui passe, le tracteur sur une boîte aux lettres (sa porte, les
 //             lettres, les publicités), une corbeille qui roule, le vélo au pas et lancé, la sauvegarde, le coût, l'équipe
 //             qui ramasse et relève ; captures en plein envol, de près et depuis la caméra du jeu
+//   carnet    le carnet (succes.js, 24/12/2026) : des succès gagnés par le jeu, le bandeau qui attend la fin d'un geste, l'appli
+//             (familles, cachés, paliers, statistiques), les événements tg-succes, la garde (page rechargée, mission rejouée,
+//             export, import, remise à zéro), l'accueil et la carte de fin ; captures
 //   sauvegarde la partie enregistrée puis reprise (« Continuer »), une mission gagnée rejouée depuis le téléphone,
 //             la mission 2 reprise
 //   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, Soluphyto
@@ -2335,6 +2338,196 @@ if (scenario === 'contre') {
   await vue([3.5, 3.5, 5.5, 1.36, 0, 0.2]);
   await capture('neutre-dessus');
   await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
+}
+
+if (scenario === 'carnet') {
+  // Le carnet (succes.js, 24/12/2026) : des succès gagnés par le vrai jeu (le chien, l'enjambeur, le tracteur, la nuit, le
+  // château, l'église et son lumignon, un vélo, un poteau, le mode WTF, une mission), le bandeau qui attend la fin d'un geste,
+  // l'appli (familles, cachés, paliers, avancement, statistiques), les événements tg-succes, la garde après rechargement,
+  // après une mission rejouée, dans l'export et l'import, la remise à zéro ; l'accueil et la carte de fin
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
+  const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message, false]]); for (const [msg, c] of r) ok(c, msg); };
+  await ev(() => localStorage.clear());
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  await etape('départ', () => {
+    const S = CL.succes, T = S.LISTE, fam = new Set(T.map(s => s.famille)), log = [];
+    log.push([`la liste : ${T.length} succès, ${fam.size} familles, ${T.filter(s => s.cache).length} cachés, ${T.filter(s => s.paliers.length > 1).length} à paliers`, T.length >= 40 && T.length <= 55 && fam.size === 7 && new Set(T.map(s => s.cle)).size === T.length]);
+    const F = S.familles(), tous = F.flatMap(f => f.liste);
+    log.push(['chaque succès a son titre et sa ligne, chaque caché son indice ; chaque statistique son nom', tous.length === T.length && tous.every(x => x.titre && x.texte && x.texte !== 'undefined') && S.stats().every(x => x.nom && x.valeur)]);
+    log.push(['rien de gagné : pas de ligne à l\'accueil', S.gagnes === 0 && document.getElementById('acc-carnet').textContent === '']);
+    CL.jouer(); CL.step(120);
+    return log;
+  });
+  // 1. le chien caressé : compté tout de suite, le bandeau attend la fin du geste
+  await etape('chien', () => {
+    const J = CL.jeu, C = CL.chien, S = CL.succes, log = [], B = document.getElementById('carnet');
+    C.x = J.joueur.pos.x + 1.2; C.z = J.joueur.pos.z; C.v = 0; C.cible = false; C.menace = false; CL.step(2);
+    if (!C.caressable(J.joueur.pos)) { CL.teleporter(C.x - 0.9, C.z, Math.PI / 2); CL.step(2); }
+    const pres = C.caressable(J.joueur.pos);
+    for (let i = 0; i < 1500 && J.hud.parle; i++) CL.step(1); CL.step(90); // (les répliques du début dites : rien d'autre ne retient le bandeau que le geste)
+    const calme = !J.hud.parle && J.hud.tBan <= 0;
+    CL.agir(); CL.step(2);
+    const compte = J.gestes.actif && S.compteur('caresses') === 1 && S.niveau('caresses') === 1 && S.attente === 1;
+    let n = 0, vu = false; while (J.gestes.actif && n++ < 3000) { CL.step(1); if (B.classList.contains('vu')) vu = true; }
+    log.push([`le chien caressé : compté dès le début du geste, le succès en file ; pas de bandeau pendant le geste (${(n / 60).toFixed(1)} s, sans réplique ni bannière)`, pres && calme && compte && n > 90 && !vu && S.attente === 1]);
+    CL.step(20);
+    log.push(['le geste fini depuis un tiers de seconde : pas encore', !B.classList.contains('vu')]);
+    CL.step(60);
+    log.push([`une seconde de calme : le bandeau « ${document.getElementById('carnet-t').textContent} » ${document.getElementById('carnet-p').textContent}, « ${document.getElementById('carnet-s').textContent} »`, B.classList.contains('vu') && document.getElementById('carnet-t').textContent === 'Bon chien' && document.getElementById('carnet-p').textContent === '★☆☆' && S.attente === 0]);
+    return log;
+  });
+  await capture('carnet-bandeau');
+  await etape('bandeau', () => {
+    const B = document.getElementById('carnet'), r = B.getBoundingClientRect(), log = [];
+    const sur = ['carte', 'obj-bloc', 'statut', 'poche'].filter(id => { const q = document.getElementById(id).getBoundingClientRect(); return q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; });
+    log.push([`le bandeau dans l'écran (${Math.round(r.left)} à ${Math.round(r.right)} sur ${innerWidth}), sur rien du HUD (${sur.join(', ') || 'rien'})`, r.left >= 4 && r.right <= innerWidth - 4 && r.bottom < innerHeight && !sur.length]);
+    CL.step(240);
+    log.push(['quatre secondes plus tard, il s\'est retiré', !B.classList.contains('vu')]);
+    // derrière le téléphone : il attend aussi
+    CL.jeu.tel.ouvrir('reglages'); document.querySelector('#app [data-a="wtf"]').click(); CL.step(120);
+    const attend = CL.succes.niveau('wtf') === 1 && CL.succes.attente === 1 && !B.classList.contains('vu');
+    CL.jeu.tel.fermer(); for (let i = 0; i < 1200 && !B.classList.contains('vu'); i++) CL.step(1);
+    log.push([`le mode WTF allumé dans les Réglages : un succès caché gagné, son bandeau après le téléphone fermé (« ${document.getElementById('carnet-t').textContent} »)`, attend && B.classList.contains('vu') && document.getElementById('carnet-p').textContent === '']);
+    CL.jeu.basculerWtf(); CL.step(300);
+    return log;
+  });
+  // 2. ce que le relevé voit tout seul : l'enjambeur, les kilomètres, le château, le tunnel ; la nuit dormie
+  await etape('relevé', () => {
+    const J = CL.jeu, S = CL.succes, log = [];
+    const v = CL.vehicule('enjambeur'), p = v.p.pos;
+    CL.teleporter(p.x + 2.6, p.z, -Math.PI / 2); CL.step(5);
+    for (let k = 0; k < 8 && !J.auVolant; k++) { CL.agir(); CL.finirGeste(); CL.step(20); if (!J.auVolant) { CL.teleporter(p.x + Math.cos(k) * 2.8, p.z + Math.sin(k) * 2.8, 0); CL.step(5); } }
+    log.push(['monté dans l\'enjambeur : « Haut perché »', J.auVolant && J.veh.genre === 'enjambeur' && S.niveau('enjambeur') === 1]);
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    const t = CL.vehicule('tracteur');
+    CL.remonter('tracteur'); CL.step(10);
+    const d0 = S.compteur('kmTracteur'), x0 = t.p.pos.x, z0 = t.p.pos.z;
+    CL.ctrl.clav.haut = true; CL.ctrl.ky = -1; for (let i = 0; i < 300; i++) { CL.ctrl.ky = -1; CL.step(1); }
+    CL.ctrl.clav.haut = false; CL.ctrl.ky = 0; CL.step(60);
+    const reel = Math.hypot(t.p.pos.x - x0, t.p.pos.z - z0), compte = S.compteur('kmTracteur') - d0;
+    log.push([`cinq secondes de tracteur : ${reel.toFixed(1)} m parcourus, ${compte.toFixed(1)} m comptés`, J.auVolant && J.veh === t && reel > 3 && compte > reel * 0.8 && compte < reel * 1.3 + 2]);
+    const n0 = S.compteur('kmTracteur');
+    CL.teleporter(CL.relief.CHATEAU.x + 6, CL.relief.CHATEAU.z + 20, 0); CL.step(40);
+    log.push([`au château (téléporté : rien de compté en route) : « La vie de château »`, S.niveau('chateau') === 1 && S.compteur('kmTracteur') - n0 < 3]);
+    return log;
+  });
+  await etape('nuit', () => {
+    const S = CL.succes, log = [];
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    const n = S.compteur('nuits'); CL.dormir(); CL.finirGeste(); CL.step(30);
+    log.push([`une nuit dormie : comptée (${S.compteur('nuits')}), « Demain, il fera jour » au premier palier`, S.compteur('nuits') === n + 1 && S.niveau('nuits') === 1]);
+    return log;
+  });
+  // 3. l'église (une porte passée), son lumignon (un succès caché) ; un vélo ; un poteau renversé par le van
+  await etape('église', () => {
+    const J = CL.jeu, S = CL.succes, E = CL.eglise, L = J.lieux.eglise, log = [];
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.step(5);
+    CL.teleporter(L.dehors.x - 0.3, L.dehors.z, Math.PI / 2); CL.step(10);
+    CL.agir(); CL.finirGeste(2000); CL.step(40);
+    log.push(['la porte de l\'église passée : « Saint-Vincent, patron des vignerons »', J.dedans === 'eglise' && S.niveau('eglise') === 1]);
+    const avant = S.familles().find(f => f.id === 'village').liste.find(x => x.cle === 'lumignon');
+    const P = L.cierge; CL.teleporter(P.x - 0.4, P.z, Math.PI / 2); CL.step(10);
+    CL.agir(); CL.finirGeste(2000); CL.step(20);
+    const apres = S.familles().find(f => f.id === 'village').liste.find(x => x.cle === 'lumignon');
+    log.push([`un lumignon allumé : le succès caché (« ${avant.titre} », « ${avant.texte} ») devient « ${apres.titre} »`, avant.cache && avant.titre === '???' && /tronc/.test(avant.texte) && S.niveau('lumignon') === 1 && !apres.cache && /flamme/.test(apres.titre)]);
+    CL.teleporter(L.dedans.x + 0.3, L.dedans.z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(2000); CL.step(30);
+    return log;
+  });
+  await etape('vélo, poteau', () => {
+    const J = CL.jeu, S = CL.succes, M = CL.mobilier, log = [];
+    const G = CL.gares.find(g => g.genre === 'ville' && g.mur && !g.pris), co = Math.cos(G.h), si = Math.sin(G.h);
+    CL.teleporter(G.x - co * 0.75, G.z + si * 0.75, G.h); CL.step(3);
+    CL.agir(); CL.finirGeste(); CL.step(30);
+    log.push(['un vélo garé enfourché : « La petite reine »', J.auVolant && J.veh.genre === 'velo' && S.niveau('velo') === 1]);
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    // le van lancé sur un panneau debout
+    const it = M.liste.find(i => i.genre === 'panneau' && i.etat === 'debout' && Math.hypot(i.x - 24.04, i.z - 16.6) < 0.3) || M.liste.find(i => i.genre === 'panneau' && i.etat === 'debout');
+    CL.remonter('van'); const v = CL.vehicule('van');
+    v.p.placer(it.x - 7, it.z, Math.PI / 2); CL.step(3);
+    for (let i = 0; i < 400 && it.etat === 'debout'; i++) { CL.ctrl.ky = -1; CL.ctrl.clav.haut = true; CL.step(1); }
+    CL.ctrl.clav.haut = false; CL.ctrl.ky = 0; CL.step(30);
+    log.push([`le van sur un panneau (${it.etat}) : compté (${S.compteur('poteaux')}), « Ça dépasse un peu »`, it.etat !== 'debout' && S.compteur('poteaux') >= 1 && S.niveau('poteaux') === 1]);
+    return log;
+  });
+  // 4. les événements des autres modules : un succès simple, un caché, un compté (1, 5, 20), un inconnu
+  await etape('événements', () => {
+    const S = CL.succes, log = [], dire = d => dispatchEvent(new CustomEvent('tg-succes', { detail: d }));
+    const n0 = S.gagnes;
+    for (const d of ['neige', 'photo', 'partage', 'domaine-nomme', 'taille-cep', 'photo', 'nimporte', null, { x: 1 }]) dire(d);
+    log.push([`tg-succes : neige, photo, partage, domaine-nomme, taille-cep gagnés une fois (${S.gagnes - n0} de plus) ; un inconnu ignoré`, S.gagnes - n0 === 5 && ['neige', 'photo', 'partage', 'domaine-nomme', 'taille-cep'].every(k => S.niveau(k) === 1)]);
+    dire('taille-rang'); const p1 = S.niveau('taille-rang');
+    for (let i = 0; i < 4; i++) dire('taille-rang'); const p2 = S.niveau('taille-rang');
+    dire({ cle: 'taille-rang', n: 15 }); const p3 = S.niveau('taille-rang');
+    log.push([`taille-rang compté : 1 rang, palier ${p1} ; 5 rangs, palier ${p2} ; 20 rangs, palier ${p3}`, p1 === 1 && p2 === 2 && p3 === 3 && S.compteur('taille-rang') === 20 && S.auBout === 1]);
+    return log;
+  });
+  // 5. une mission gagnée par le jeu : la journée de traitement, ses parcelles notées ; la carte de fin dit le carnet
+  await etape('mission', () => {
+    const S = CL.succes, R = CL.traitement, log = [];
+    for (let i = 0; i < 3000 && (S.attente || S.montre); i++) CL.step(1);
+    CL.versMission2(); CL.step(60); R.aller('traiter');
+    for (const p of R.jour) { p.traitee = true; p.notee = true; }
+    CL.step(2);
+    log.push(['la mission gagnée, sa bannière à l\'écran : le bandeau du carnet attend', S.niveau('traitement') === 1 && S.attente === 1 && CL.jeu.hud.tBan > 0 && !document.getElementById('carnet').classList.contains('vu')]);
+    for (let i = 0; i < 1800 && document.getElementById('fin').hidden; i++) CL.step(1);
+    const l = document.getElementById('fin-carnet').textContent;
+    log.push([`la mission 2 finie par le jeu : « Trois parcelles, rien d'oublié » ; la carte de fin : « ${l} »`, S.niveau('traitement') === 1 && CL.SAUVE.gagnees.traitement && !document.getElementById('fin').hidden && l === `Carnet : ${S.gagnes} sur ${S.total}`]);
+    log.push(['sur la carte de fin, pas de bandeau', getComputedStyle(document.getElementById('carnet')).visibility === 'hidden' || !document.getElementById('carnet').classList.contains('vu')]);
+    return log;
+  });
+  await capture('carnet-fin');
+  // 6. l'appli du téléphone
+  const vueApp = () => ev(() => {
+    const q = s => [...document.querySelectorAll('#app ' + s)], S = CL.succes;
+    return { n: S.gagnes, total: S.total, tete: q('.cn-n')[0]?.textContent, barre: q('.cn-barre i')[0]?.style.width, fam: q('.cn-f').map(f => [f.dataset.f, f.querySelector('h4 span').textContent, f.querySelectorAll('.cn-s').length]),
+      ok: q('.cn-s.ok').map(e => e.dataset.c), cache: q('.cn-s.cache').map(e => [e.dataset.c, e.querySelector('b').textContent, e.querySelector('span').textContent]),
+      chien: q('.cn-s[data-c="caresses"]')[0]?.textContent, rang: q('.cn-s[data-c="taille-rang"]')[0]?.className, large: q('.cn-s').every(e => e.getBoundingClientRect().right <= document.getElementById('app').getBoundingClientRect().right + 1) };
+  });
+  await ev(() => { document.getElementById('continuer').click(); CL.step(30); const J = CL.jeu; J.tel.ouvrir('accueil'); });
+  const ico = await ev(() => { const b = document.querySelector('#app [data-a="ouvrir:carnet"]'); const r = b && b.getBoundingClientRect(); b && b.click(); return !!b && r.width > 40 && /Carnet/.test(b.textContent); });
+  let a = await vueApp();
+  ok(ico && a.tete === `${a.n} sur ${a.total}` && Math.abs(parseFloat(a.barre) - 100 * a.n / a.total) < 0.1, `l'icône « Carnet » sur l'écran d'accueil du téléphone ; l'avancement : « ${a.tete} », la barre à ${a.barre}`);
+  ok(a.fam.length === 7 && a.fam.reduce((s, f) => s + f[2], 0) === a.total && a.fam.reduce((s, f) => s + Number(f[1].split('/')[0]), 0) === a.n && a.ok.length === a.n, `sept familles (${a.fam.map(f => f[0] + ' ' + f[1]).join(', ')})`);
+  const voulus = ['caresses', 'wtf', 'enjambeur', 'chateau', 'nuits', 'eglise', 'lumignon', 'velo', 'poteaux', 'traitement', 'neige', 'photo', 'partage', 'domaine-nomme', 'taille-cep', 'taille-rang'];
+  ok(voulus.every(k => a.ok.includes(k)) && !a.ok.includes('tournee'), `gagnés (${a.ok.length}) : ${a.ok.join(', ')}`);
+  ok(a.cache.length >= 4 && a.cache.every(c => c[1] === '???' && c[2].length > 10) && !a.cache.some(c => ['wtf', 'lumignon', 'neige'].includes(c[0])), `les cachés pas encore trouvés (${a.cache.map(c => c[0]).join(', ')}) : « ??? » et un indice (« ${a.cache[0][2]} »)`);
+  ok(/Bon chien★☆☆|Bon chien★/.test(a.chien) && /1 sur 10/.test(a.chien) && /bout/.test(a.rang) && a.large, `un succès à paliers : ses étoiles et la suite (« ${a.chien} ») ; au bout : marqué`);
+  await capture('carnet-appli');
+  await ev(() => { document.getElementById('app').scrollTop = 900; }); await capture('carnet-appli-2');
+  const st = await ev(() => { document.querySelector('#app [data-a="carnet-vue:stats"]').click(); return Object.fromEntries([...document.querySelectorAll('#app .cn-stats p')].map(p => [p.dataset.s, p.querySelector('b').textContent])); });
+  ok(st.caresses === '1' && st.nuits >= '1' && st.poteaux >= '1' && st['taille-rang'] === '20' && /km$/.test(st.kmTracteur) && /km$/.test(st.kmPied) && !('crepes' in st), `les statistiques : ${JSON.stringify(st)}`);
+  await capture('carnet-stats');
+  // 7. la garde : la page rechargée, une mission rejouée, l'export et l'import, la remise à zéro
+  const etat = () => ev(() => { CL.succes.sauver(); return localStorage.getItem('tournee-generale-carnet'); });
+  const gagnes = () => ev(() => [CL.succes.gagnes, CL.succes.compteur('caresses'), CL.succes.niveau('taille-rang'), document.getElementById('acc-carnet').textContent]);
+  const e0 = await etat(), g0 = await gagnes();
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  let g = await gagnes();
+  ok(g[0] === g0[0] && g[1] === 1 && g[2] === 3 && g[3] === `Carnet : ${g0[0]} sur ${a.total}`, `la page rechargée : ${g[0]} succès gardés ; à l'accueil : « ${g[3]} »`);
+  await capture('carnet-accueil');
+  await ev(() => { CL.SAUVE.gagner('tournee'); CL.jouer(); CL.step(60); CL.jeu.tel.ouvrir('missions'); document.querySelector('#app [data-a="rejouer:tournee"]').click(); });
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), ev(() => document.querySelector('#app [data-a="rejouerOk:tournee"]').click())]);
+  await page.waitForFunction(() => window.CL && CL.etat === 'jeu', { timeout: 120000 });
+  g = await gagnes();
+  ok(g[0] === g0[0] + 1 && g[1] === 1 && await ev(() => CL.succes.niveau('tournee') === 1 && CL.succes.attente === 0 && !CL.SAUVE.partie), `une mission rejouée depuis le téléphone (la partie remplacée) : le carnet garde tout (${g[0]} : la tournée gagnée avant le carnet y est notée, sans bandeau)`);
+  const code = await ev(() => CL.SAUVE.exporter()), clair = JSON.parse(Buffer.from(code.split('.')[2], 'base64').toString('utf8'));
+  ok(clair.carnet && clair.carnet.g.caresses === 1 && clair.carnet.n['taille-rang'] === 20, 'l\'export porte le carnet');
+  const signer = o => ev(o => { let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c); b = btoa(b); let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b.charCodeAt(i), 16777619); return 'TG1.' + (h >>> 0).toString(36) + '.' + b; }, o);
+  const sans = { ...clair }; delete sans.carnet;
+  const lus = await ev(L => L.map(t => { const o = CL.SAUVE.lireExport(t); return o ? (o.carnet ? 'carnet' : 'sans') : 'refusé'; }), [code, await signer(sans), await signer({ ...clair, carnet: { v: 1, g: { caresses: 'trois' }, n: {} } }), await signer({ ...clair, carnet: { v: 1, g: { ['x'.repeat(40)]: 1 }, n: {} } }), await signer({ ...clair, carnet: { v: 1, g: {}, n: { a: -1 } } })]);
+  ok(String(lus) === 'carnet,sans,refusé,refusé,refusé', `relu : l'export (${lus[0]}), un export d'avant le carnet (${lus[1]}), trois carnets abîmés (${lus.slice(2).join(', ')})`);
+  await ev(() => { CL.jeu.tel.ouvrir('reglages'); document.querySelector('#app [data-a="partie"]').click(); document.getElementById('mp-zero').click(); });
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), ev(() => document.getElementById('mp-oui').click())]); await attendre();
+  g = await gagnes();
+  ok(g[0] === 0 && g[3] === '' && await ev(() => localStorage.getItem('tournee-generale-carnet')) === null, 'recommencer de zéro : le carnet effacé, plus de ligne à l\'accueil');
+  await ev(t => { document.getElementById('bt-partie').click(); document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, code);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), ev(() => document.getElementById('mp-oui').click())]); await attendre();
+  g = await gagnes();
+  ok(g[0] === g0[0] + 1 && g[1] === 1 && g[2] === 3, `l'export réimporté : le carnet revenu (${g[0]} succès)`);
+  // 8. le coût : le relevé, par image
+  const cout = await ev(() => { CL.jouer(); CL.step(60); const S = CL.succes, X = { x: 0, z: 0, volant: null, dedans: false, tunnel: false, minutes: 600 }; const t0 = performance.now(); for (let i = 0; i < 100000; i++) { X.x = i * 0.01; S.maj(1 / 60, X); } return (performance.now() - t0) / 100000; });
+  ok(cout < 0.005, `le relevé du carnet : ${(cout * 1000).toFixed(2)} µs par image`);
+  void e0;
 }
 
 if (scenario === 'partie') {

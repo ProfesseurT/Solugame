@@ -24,6 +24,7 @@ import { Pieton } from './pieton.js';
 import { EGLISE as TXT } from './textes.js';
 import { $, hasard, ouvert, jourDe, heureDe, dateJeu, angle, lisse, borne, jourSemaine, HORAIRES } from './outils.js';
 
+import { succes } from './succes.js'; // (le carnet)
 /* ------------------------------------------------------------------ le plan
    L'axe de l'église le long de x (la façade à l'ouest, sur la place ; le chevet à l'est), en z = ZC. v : l'écart à l'axe
    (z - ZC, positif au sud). Le sol de l'église (Y0) est trois marches au-dessus du parvis. Les hauteurs sont celles du
@@ -2496,7 +2497,7 @@ export class Eglise {
     c.gestes.lancer([...c.gestes.allerA(() => P, () => P.h), {
       duree: 2.6,
       debut: () => { j.outil = { d: [-0.08, 1.02, 0.55], g: [0.14, 1.0, 0.3] }; },
-      maj: (dt, t, u, T) => { c.gestes.immobile(dt, t); if (T > 1.6 && !this.aOn.array[k]) { this.aOn.array[k] = 1; this.aOn.needsUpdate = true; c.son.jouer('pas'); } },
+      maj: (dt, t, u, T) => { c.gestes.immobile(dt, t); if (T > 1.6 && !this.aOn.array[k]) { this.aOn.array[k] = 1; this.aOn.needsUpdate = true; c.son.jouer('pas'); succes.gagner('lumignon'); } },
     }, { action: () => { j.outil = null; c.hud.dire([{ qui: '', txt: TXT.cierge[Math.floor(this.rnd() * TXT.cierge.length)] }]); } }]);
   }
 
