@@ -22,6 +22,7 @@ import { ROUTE, CHATEAU, DEMI, sol } from './relief.js';
 import { VILLAGE } from './textes.js';
 import { hasard, angle, versAngle, borne } from './outils.js';
 import { lisse } from './outils.js';
+import { reparerVitres } from './engins.js'; // (une voiture qui revient en bas de la route : ses vitres cassées remises)
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : elles s'arrêtent devant, les contournent s'il y a la place)
 
 const LIBRE = { resoudre: () => false, rangs: () => false }; // le serveur suit l'allée de sa terrasse
@@ -90,7 +91,7 @@ class VoitureTour {
   // de retour sur son chemin après un choc (chocs.js) : au point s (elle l'a rejoint, dans son sens), à la vitesse v
   rattacher(s, v) { this.s = s; this.v = Math.max(0, v); this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.arret = 0; this.klaxon = false; this.dec = this.decV = this.decBut = 0; this.poser(); }
   // trop loin de sa route, retournée ou coincée, hors de la vue (chocs.js) : elle repart d'en bas, comme quand elle remonte
-  revenir() { this.s = 0; this.v = 0; this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.dec = this.decV = this.decBut = 0; this.poser(); }
+  revenir() { reparerVitres(this.mesh); this.s = 0; this.v = 0; this.a = 0; this.range = 0; this.attente = 0; this.detresse = 0; this.dec = this.decV = this.decBut = 0; this.poser(); }
   // un véhicule (ou le personnage) la touche : elle s'arrête, feux de détresse
   cogner(qui, nx, nz, force) { this.v *= 0.3; this.a = 0; this.detresse = Math.max(this.detresse, (force ?? 0.5) > 0.6 ? 4 : 1); }
   poser() {

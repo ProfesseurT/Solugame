@@ -1916,11 +1916,12 @@ export function voiture(couleur, modele, roule = false, ouvrante = false) {
   }
   const m = new THREE.Mesh(geo.corps, MAT); m.castShadow = true;
   const vitre = new THREE.Mesh(geo.vitres, MAT_VITRE); vitre.renderOrder = 3; m.add(vitre);
+  m.userData.verre = vitre; m.userData.verrePorte = null; m.userData.casse = 0; // (les vitres qui éclatent : casserVitres)
   if (geo.porte) {
     // la portière du conducteur, sur sa charnière (à l'avant de la porte) ; elle s'ouvre vers l'extérieur (rotation < 0)
     const ch = new THREE.Group(); ch.position.set(geo.charniere[0], 0, geo.charniere[1]); m.add(ch);
     const pt = new THREE.Mesh(geo.porte, MAT); pt.castShadow = true; ch.add(pt);
-    if (geo.porteVitre) { const pv = new THREE.Mesh(geo.porteVitre, MAT_VITRE); pv.renderOrder = 3; ch.add(pv); }
+    if (geo.porteVitre) { const pv = new THREE.Mesh(geo.porteVitre, MAT_VITRE); pv.renderOrder = 3; ch.add(pv); m.userData.verrePorte = pv; }
     m.userData.porte = ch;
   }
   m.userData.vitres = geo.vitres; m.userData.corps = geo.corps;
@@ -1948,6 +1949,68 @@ export function voiture(couleur, modele, roule = false, ouvrante = false) {
   m.userData.feux = f;
   return m;
 }
+
+/* Les vitres d'une voiture qui éclatent (Teddy, 23/12/2026 : « ils peuvent éclater éventuellement » ; main.js : eclater,
+   sur un gros choc entre deux véhicules). Quatre vitres : le pare-brise, la lunette, le côté gauche (+x, celui du
+   conducteur) et le côté droit ; ce qui est cassé est noté sur le maillage de la voiture (userData.casse, un masque) et la
+   suit (prise, laissée, enregistrée : main.js). Une vitre cassée n'est plus dessinée : ses triangles vides (leurs trois
+   indices sur un même sommet), dans une copie de la géométrie des vitres à cette voiture seule, faite au premier éclat
+   (celle du modèle est partagée par toutes ses pareilles ; une cinquantaine de sommets). Rien de plus à dessiner, la même
+   matière ; les quatre cassées, le maillage des vitres est caché. Une vitre de côté : celle dont la facette regarde de
+   côté (la vitre de portière du conducteur, à part sur sa charnière, est cachée avec le côté gauche) ; sinon, devant ou
+   derrière le milieu des vitres. */
+export const VITRES = { av: 1, ar: 2, g: 4, d: 8 };
+// corps : le maillage d'une voiture (voiture()) ; masque : les vitres à casser ; centre : un THREE.Vector3 qui reçoit le
+// milieu de ce qui vient de casser (repère de la voiture). Rend le masque de ce qui vient de casser (0 : rien de neuf).
+export function casserVitres(corps, masque, centre) {
+  const u = corps.userData, verre = u.verre;
+  if (!verre) return 0;
+  const neuf = masque & ~u.casse & 15;
+  if (!neuf) return 0;
+  let g = verre.geometry;
+  if (!g.userData.aSoi) {
+    g = g.clone(); g.userData = { aSoi: true }; // (clone : le userData de la géométrie partagée, three.js ; le sien)
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); // (pas encore indexée : main.js, finir)
+    verre.geometry = g;
+  }
+  const P = g.attributes.position.array, I = g.index.array;
+  let z0 = Infinity, z1 = -Infinity;
+  for (let i = 2; i < P.length; i += 3) { if (P[i] < z0) z0 = P[i]; if (P[i] > z1) z1 = P[i]; }
+  const zm = (z0 + z1) / 2;
+  let sx = 0, sy = 0, sz = 0, n = 0;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    if (a === b) continue; // (déjà cassée)
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const cx = (P[a] + P[b] + P[c]) / 3, cy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, cz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+    const v = Math.abs(nx) > 0.6 * Math.hypot(nx, ny, nz) ? (cx > 0 ? VITRES.g : VITRES.d) : cz > zm ? VITRES.av : VITRES.ar;
+    if (!(v & neuf)) continue;
+    I[t + 1] = I[t + 2] = I[t];
+    sx += cx; sy += cy; sz += cz; n++;
+  }
+  g.index.needsUpdate = true;
+  if ((neuf & VITRES.g) && u.verrePorte) {
+    // (la vitre de la portière du conducteur : son milieu compte aussi, dans le repère de la voiture)
+    u.verrePorte.visible = false;
+    const B = u.verrePorte.geometry.boundingSphere || (u.verrePorte.geometry.computeBoundingSphere(), u.verrePorte.geometry.boundingSphere);
+    sx += B.center.x + u.porte.position.x; sy += B.center.y; sz += B.center.z + u.porte.position.z; n++;
+  }
+  u.casse |= neuf;
+  if (u.casse === 15) verre.visible = false;
+  if (centre) { if (n) centre.set(sx / n, sy / n, sz / n); else centre.set(0, 1.2, 0); }
+  return neuf;
+}
+// les vitres remises (une voiture de la départementale ou du château qui revient au bout de sa route : une autre voiture)
+export function reparerVitres(corps) {
+  const u = corps.userData;
+  if (!u.casse) return;
+  u.casse = 0;
+  jeterVitres(corps); u.verre.geometry = u.vitres; u.verre.visible = true;
+  if (u.verrePorte) u.verrePorte.visible = true;
+}
+// la copie des vitres d'une voiture qui quitte le monde (prise, laissée : sa jumelle a la sienne), rendue à la carte graphique
+export function jeterVitres(corps) { const v = corps && corps.userData.verre; if (v && v.geometry.userData.aSoi) v.geometry.dispose(); }
 
 /* La bâche de la Vrille, cachée dans sa grange (monde.js : grangeDuMoulin ; Teddy, 01/12/2026 : « tu vas aussi cacher une
    bagnole de sport ultra bien configurée quelque part ») : une vieille bâche de toile kaki jetée sur elle, de la poupe

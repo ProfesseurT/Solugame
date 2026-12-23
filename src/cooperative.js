@@ -1113,7 +1113,8 @@ export function construireCooperative(K) {
   if (VIT.length) {
     // (les vitres de chaque voiture : leur plage dans le maillage, qu'on efface quand on la prend, comme leurs triangles)
     let n0 = 0;
-    const gs = VIT.map(([g, P]) => { const h = g.index ? g.toNonIndexed() : g, k = h.attributes.position.count; P.vitres.morceaux.push({ m: null, i0: n0, n: k }); n0 += k; return h; });
+    // (chacune indexée à part avant la fusion : sa plage en sommets du maillage fini, quartier.js, 23/12/2026)
+    const gs = VIT.map(([g, P]) => { const h = indexer(g.index ? g.toNonIndexed() : g, true), k = h.attributes.position.count; P.vitres.morceaux.push({ m: null, i0: n0, n: k }); n0 += k; return h; });
     const mv = new THREE.Mesh(fusion(gs), MAT_VITRE);
     mv.renderOrder = 3; mv.matrixAutoUpdate = false; mv.name = 'la coopérative : vitres des voitures garées';
     for (const [, P] of VIT) P.vitres.morceaux[0].m = mv;

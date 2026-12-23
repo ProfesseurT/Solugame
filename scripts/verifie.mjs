@@ -86,6 +86,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'garees', '390x844', 'garees']).then(r => ({ ...r, nom: 'toutes les voitures se prennent (garées, figées dans le décor, des visiteurs, les camions)' })),
   lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
   lancer(['scripts/essai.mjs', 'chocs', '900x600', 'chocs']).then(r => ({ ...r, nom: 'les chocs entre véhicules (par l\'arrière, de côté, loin du centre, à la file, une voiture garée et une figée poussées, le car, les murs ; la voiture heurtée qui reprend sa route)' })),
+  lancer(['scripts/essai.mjs', 'vitres', '900x600', 'vitres']).then(r => ({ ...r, nom: 'les vitres des voitures (figées prises ou poussées : aucune vitre restée à leur place, celles des voisines intactes ; l\'éclatement au-delà de 6 m/s, la vitre du côté du choc ; l\'état qui suit la voiture, enregistré et remis)' })),
   lancer(['scripts/essai.mjs', 'modesport', '900x600', 'modesport']).then(r => ({ ...r, nom: 'le mode sport (chaque véhicule sans et avec, Maj, le stick, le doigt, le témoin, les flammes, un mur à fond)' })),
   // (09/12/2026 : le joueur qui court, les boîtes aux lettres et poubelles, les scintillements, les chariots, la coopérative, les lisseurs)
   lancer(['scripts/essai.mjs', 'course', '390x844', 'course']).then(r => ({ ...r, nom: 'le joueur qui court sans trembler (le bassin, repoussé avant le dessin, le recul contre un mur)' })),

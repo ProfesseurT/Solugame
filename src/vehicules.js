@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
 import { sol as solEn, chaussee, autreEtage } from './relief.js';
 import { solQuartier } from './quartier.js';
+import { reparerVitres } from './engins.js'; // (une voiture qui revient au bout de sa route : ses vitres cassées remises)
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : les voitures de la départementale s'arrêtent devant)
 
 /* ---------------------------------------------------------------- nature du sol
@@ -776,7 +777,7 @@ export class Voiture {
   }
   // trop loin de sa route, retournée ou coincée après un choc, hors de la vue (chocs.js) : elle revient par le bout de la
   // départementale, dans sa file (comme quand elle fait le tour du monde)
-  revenir() { this.x = -BOUT_D * this.sens; this.z = this.zVoie; this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
+  revenir() { reparerVitres(this.mesh); this.x = -BOUT_D * this.sens; this.z = this.zVoie; this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
   // devant moi, dans la voie z : écart libre (m) jusqu'au plus proche obstacle ou voiture
   // (un véhicule du joueur de travers sur la chaussée, qui manœuvre, un demi-tour : on le voit de plus loin sur le côté, et
   // l'on s'arrête plus loin, enManoeuvre ; sinon, quand il sortait un instant de notre voie, on avançait, et il n'avait plus
@@ -936,7 +937,7 @@ export class Voiture {
     // les roues tournent (un maillage par essieu, engins.js)
     const ess = this.mesh.userData.essieux;
     if (ess) { const a = this.v * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += a; }
-    if (this.x * this.sens > BOUT_D) { this.x = -BOUT_D * this.sens; this.dep = 0; this.z = this.zVoie; this.passe = null; }
+    if (this.x * this.sens > BOUT_D) { reparerVitres(this.mesh); this.x = -BOUT_D * this.sens; this.dep = 0; this.z = this.zVoie; this.passe = null; }
     this.mesh.position.set(this.x, solEn(this.x, this.z), this.z);
     // la voiture s'oriente un peu quand elle change de voie ; la caisse se secoue après un choc
     this.mesh.rotation.set(this.secX, this.base - Math.atan2(dz / dt, Math.max(2, this.v)) * this.sens, this.secZ, 'YXZ');

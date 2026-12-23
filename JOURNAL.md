@@ -1641,3 +1641,11 @@ Reste, à décider par Teddy : une carte de mission touchée à l'accueil rempla
 - Le plein écran : un bouton sous l'heure, la touche F, une ligne dans les Réglages ; absent sur iPhone, où Safari ne le permet pas.
 - Le bug d'apparence : changée au volant du van ou d'une voiture, le personnage perdait son poste de conduite et se retrouvait assis sur le toit (reproduit, capture avant et après) ; aussi ce qu'il portait.
 - Bancs : `partie` (quatre contrôles neufs), `inscription-sans`, `inscription`, `portesordi`, `derive`, `habillage`, `visiteurs`, `ordinateur`, `lissage-jeu`.
+
+## 23/12/2026 · Les pare-brise restés en l'air, les vitres qui éclatent
+
+**Demande de Teddy** : « y'a des bug au niveaux des pare brise qui reste sur place suite à des chocs ou des passages. ils peuvent éclater éventuellement. »
+
+- La cause : les vitres des voitures figées des Varennes et de la coopérative sont dans un maillage à part, chaque voiture notant sa plage de sommets ; la plage était comptée avant l'indexation, qui fusionne les doublons (744 sommets notés, 400 réels). Prise ou poussée, la voiture effaçait des vitres qui n'étaient pas les siennes : les dernières de la liste laissaient toutes leurs vitres en l'air. Corrigé à la source (chaque voiture indexée avant la fusion).
+- Les vitres éclatent : entre deux véhicules, à 6 m/s d'approche ou plus, la vitre du côté du choc part en éclats (la réserve de particules), avec un son de verre (`son.verre`) ; elle n'est plus dessinée, l'état suit la voiture et la sauvegarde. Les voitures seulement (pas le van, le tracteur, les camions, les cars).
+- Banc `vitres` (nouveau, dans `npm run verifie` : soixante-six bancs), prouvé en remettant le défaut (9 contrôles échouent) ; `chocs`, `garees`, `sauvegarde`, `derive`, `partie` après la fusion.

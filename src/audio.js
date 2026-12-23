@@ -957,6 +957,18 @@ export const son = {
       bruit(ti, 0.035, 4800 + Math.random() * 3000, 0.06 * k, 'highpass'); note(2600 + Math.random() * 2600, ti, 0.16, 'sine', 0.012 * k, sfx, 0, true);
     }
   },
+  // Une vitre de voiture qui éclate (main.js : eclater ; Teddy, 23/12/2026), k de 0 à 1 (le choc et la distance) : le
+  // claquement sec de la vitre qui cède, une gerbe d'éclats aigus, puis les morceaux qui tombent et tintent sur la
+  // chaussée, de plus en plus espacés et faibles
+  verre(k) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    bruit(t, 0.05, 2400, 0.4 * k, 'highpass'); bruit(t, 0.16, 5200, 0.22 * k, 'bandpass');
+    for (let i = 0; i < 12; i++) {
+      const u = i / 12, ti = t + 0.02 + u * u * 0.75 + Math.random() * 0.05, a = 1 - 0.75 * u;
+      bruit(ti, 0.03, 5600 + Math.random() * 2600, 0.085 * k * a, 'highpass'); note(2900 + Math.random() * 3400, ti, 0.14 + 0.1 * Math.random(), 'sine', 0.02 * k * a, sfx, 0, true);
+    }
+  },
   // la roue libre qui cliquette (rejoué tous les quarts de seconde) : des cliquets d'autant plus serrés que la roue tourne vite
   roueLibre(k, v) {
     if (!ctx || !actif || k < 0.05) return;

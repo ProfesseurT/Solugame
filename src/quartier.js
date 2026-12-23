@@ -16,7 +16,7 @@
 // appelé par monde.js : fusionné par quartiers comme le reste, ses collisions posées après les herbes, son propre tirage
 // au sort), le car (autocar) et ce qui vit (Quartier : main.js).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, deplacer, indexer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvertLe, heureDe, assombrir } from './outils.js';
 import { Atelier, figer, voiture, camion } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
@@ -980,7 +980,10 @@ function finirQuartier(X) {
      sa place (sa couleur, son modèle : nom). Leurs vitres (JOURNAL, lot 44, « Reste » : opaques tant qu'elle est garée,
      transparentes une fois prise) : celles de sa jumelle, transparentes (MAT_VITRE, rien de plus à compiler), on voit
      l'habitacle ; toutes en un maillage à part (un appel de dessin, sans ombre), chacune note les siennes (P.vitres :
-     effacerDuDecor les cache aussi) */
+     effacerDuDecor les cache aussi). Chacune est indexée à part avant la fusion (23/12/2026 : sa plage se compte en
+     sommets du maillage fini ; avant, elle était notée en sommets dépliés, puis main.js, finir, indexait le maillage
+     entier : les plages ne tombaient plus sur leurs vitres, une voiture prise ou poussée laissait les siennes en l'air
+     à sa place, ou effaçait celles de ses voisines) */
   const GAREES = [], VITRES_G = [];
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6', '#2f4a6b', '#a3aab2'];
@@ -997,7 +1000,7 @@ function finirQuartier(X) {
     for (const x of [-27.25, -10.75, 0.25, 16.75, 33.25]) garer(x, (Q.res.park[0] + Q.res.park[1]) / 2 - 0.0, Math.PI / 2 * (rq() < 0.5 ? 1 : -1), COUL[Math.floor(rq() * COUL.length)]);
     if (VITRES_G.length) {
       let n = 0;
-      for (const [g, P] of VITRES_G) { const k = g.attributes.position.count; P.vitres.morceaux.push({ m: null, i0: n, n: k }); n += k; }
+      for (const V of VITRES_G) { const g = V[0] = indexer(V[0].index ? V[0].toNonIndexed() : V[0], true), k = g.attributes.position.count; V[1].vitres.morceaux.push({ m: null, i0: n, n: k }); n += k; }
       const mv = new THREE.Mesh(fusion(VITRES_G.map(([g]) => g)), MAT_VITRE);
       mv.renderOrder = 3; mv.matrixAutoUpdate = false; mv.name = 'vitres des voitures garées des Varennes';
       for (const [, P] of VITRES_G) P.vitres.morceaux[0].m = mv;

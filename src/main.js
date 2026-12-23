@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
 import { UNI, compacter, indexer, MAT, B, RENDU } from './modeles.js';
 import { Collisions } from './collisions.js';
-import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert } from './engins.js';
+import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
 import { Pieton, Passant } from './pieton.js';
 import { Tracteur, Voiture, natureSol, BOUT_D, TEMPERAMENTS } from './vehicules.js';
@@ -514,7 +514,7 @@ const SRC_GAREES = sourceGarees({
   liste: () => GAREES,
   prise(g) {
     GAREES.splice(GAREES.indexOf(g), 1); col.retirer(g.boite);
-    scene.remove(g.m); voituresM.splice(voituresM.indexOf(g.m), 1);
+    scene.remove(g.m); voituresM.splice(voituresM.indexOf(g.m), 1); jeterVitres(g.m);
     const k = village.garees.indexOf(g.m); if (k >= 0) village.garees.splice(k, 1); // (le village du château les cachait de loin)
   },
 });
@@ -1487,8 +1487,30 @@ function convertirFigee(g, S) {
 // leurs couleurs (au-delà d'une touchette), du verre (un gros choc) ; au volant, la caméra secouée et le téléphone qui
 // vibre ; le conducteur d'une voiture heurtée râle
 const LOIN_CHOC = 70;
+/* Les vitres qui éclatent (Teddy, 23/12/2026 : « ils peuvent éclater éventuellement » ; engins.js : casserVitres). Un gros
+   choc entre deux véhicules (SEUIL_VITRE : 6 m/s d'approche, 22 km/h ; un frôlement, une touchette, une voiture qu'on
+   pousse ne cassent rien) : chaque voiture touchée perd la vitre du côté du choc (le pare-brise, la lunette, un côté :
+   d'après le point de contact, dans le repère de sa caisse) ; des éclats de verre en jaillissent et retombent (la réserve
+   des particules), le verre se brise (audio.js : verre). Un gag, personne n'est blessé. Les voitures seulement (garées,
+   de la départementale, du château, prises ; pas le van, le tracteur, les camions, les cars). Ce qui est cassé suit la
+   voiture : prise (sa jumelle), laissée (redevenue garée), enregistrée (instantaneMonde : ga, pr) ; une voiture de la
+   départementale qui repart au bout de sa route revient entière (une autre voiture). */
+const SEUIL_VITRE = 0.5, ECLAT = new THREE.Vector3(), VERRES = [0xd6eef5, 0xffffff, 0xa9d3e6, 0xc4e2ee];
+const voitureDe = c => { const m = c.type === 'garee' ? c.src.m : c.type === 'dep' || c.type === 'tour' ? c.src.mesh : c.type === 'joueur' ? c.src.m.corps : null; return m && m.userData.verre ? m : null; };
+function eclater(c, x, z, k, d) {
+  const m = voitureDe(c);
+  if (!m) return;
+  const dx = x - c.x, dz = z - c.z, s = Math.sin(c.h), co = Math.cos(c.h), lz = dx * s + dz * co, lx = dx * co - dz * s;
+  const v = Math.abs(lz) * c.hw >= Math.abs(lx) * c.hl ? (lz > 0 ? VITRES.av : VITRES.ar) : lx > 0 ? VITRES.g : VITRES.d;
+  if (!casserVitres(m, v, ECLAT) || d > LOIN_CHOC) return;
+  m.updateWorldMatrix(true, false); m.localToWorld(ECLAT);
+  son.verre((0.5 + 0.5 * k) * (1 - d / LOIN_CHOC));
+  const R = Math.random, ex = ECLAT.x - c.x, ez = ECLAT.z - c.z, l = Math.hypot(ex, ez) || 1, ys = relief.sol(ECLAT.x, ECLAT.z, ECLAT.y) + 0.04;
+  for (let i = 0; i < 18; i++) emettre(ECLAT.x + (R() - 0.5) * 0.9, ECLAT.y + (R() - 0.5) * 0.4, ECLAT.z + (R() - 0.5) * 0.9, ex / l * (0.8 + 2.4 * R()) + (R() - 0.5) * 2.5, 1.2 + R() * 2.6, ez / l * (0.8 + 2.4 * R()) + (R() - 0.5) * 2.5, 1.5 + R() * 0.8, VERRES[i & 3], 0.16 + R() * 0.16, 9, ys);
+}
 function chocVu(a, b, k, x, z) {
   const cp = camera.position, d = Math.hypot(x - cp.x, z - cp.z);
+  if (b && k >= SEUIL_VITRE && a.genre !== 'velo' && b.genre !== 'velo') { eclater(a, x, z, k, d); eclater(b, x, z, k, d); }
   if (d > LOIN_CHOC) return;
   // (le vélo du joueur contre une voiture : un coup sourd, la tôle à peine, quelques étincelles, ni éclats ni verre)
   const velo = a.genre === 'velo' || (b && b.genre === 'velo');
@@ -1776,6 +1798,7 @@ function prendreVoiture(c) {
   const iv = village.voitures.includes(c), mesh = c.mesh, h = mesh.rotation.y, { nom, couleur } = mesh.userData;
   const m = voitureConduite(couleur, nom);
   finir(m.groupe);
+  casserVitres(m.corps, mesh.userData.casse); jeterVitres(mesh); // (ses vitres cassées : sa jumelle aussi)
   const v = creerVehicule('voiture', m, { x: c.x, z: c.z, h }, posteDe(m));
   v.prise = { couleur, nom }; // (une voiture prise : laissée loin, elle redevient une voiture garée ; laisserVoitures)
   let libre = false, debout = false, tLibre = 0; // la place du conducteur ; lui, sur ses pieds (depuis tLibre)
@@ -1814,6 +1837,7 @@ function prendreGaree(g) {
   const camion = g.genre === 'camion', { nom, couleur } = g.m ? g.m.userData : g;
   const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
   finir(m.groupe);
+  if (g.m && m.corps) casserVitres(m.corps, g.m.userData.casse); // (ses vitres cassées : sa jumelle aussi)
   g.src.prise(g);
   const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h, y: g.y }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique ; y : à son étage)
   v.prise = { couleur, nom, src: g.id }; // (src : d'où elle vient, pour la sauvegarde ; un camion y reprend son chargement)
@@ -1918,7 +1942,9 @@ function laisserVoitures(dt) {
 }
 function laisser(v) {
   const p = v.p;
-  finir(voitureGaree(p.pos.x, p.pos.z, p.h, v.prise.couleur, relief.sol(p.pos.x, p.pos.z, p.pos.y), v.prise.nom, true).m); // (indexée, compactée : comme celles du démarrage ; à son étage, au-dessus du tunnel de la Garenne)
+  const g = voitureGaree(p.pos.x, p.pos.z, p.h, v.prise.couleur, relief.sol(p.pos.x, p.pos.z, p.pos.y), v.prise.nom, true);
+  finir(g.m); // (indexée, compactée : comme celles du démarrage ; à son étage, au-dessus du tunnel de la Garenne)
+  if (v.m.corps) casserVitres(g.m, v.m.corps.userData.casse); // (ses vitres cassées le restent)
   retirerVehicule(v);
 }
 // un véhicule du joueur retiré du monde (une voiture laissée : laisser) : de toutes les listes qui le portent
@@ -1927,7 +1953,7 @@ function retirerVehicule(v) {
   if (i < 0) return;
   VEHICULES.splice(i, 1);
   for (const [l, o] of [[OBSTACLES, v.p.pos], [VEH_CARTE, v.p], [LOINS, v.m.groupe]]) { const k = l.indexOf(o); if (k >= 0) l.splice(k, 1); }
-  scene.remove(v.m.groupe);
+  scene.remove(v.m.groupe); jeterVitres(v.m.corps);
   for (const a of VEHICULES) a.p.autres = VEHICULES.filter(b => b !== a).map(b => b.p);
   const ph = v.m.phares; if (ph) { for (const o of ph.groupe.children) o.geometry.dispose(); ph.flaque.geometry.dispose(); } // (ses phares : à lui seul ; le reste est partagé)
 }
@@ -3186,10 +3212,10 @@ function instantaneMonde() {
   const ot = [], ga = [], pr = [], ve = [];
   for (const g of GAREES0) if (g.orig || !GAREES.includes(g)) ot.push(g.id);
   for (const l of [L.quartier.garees, L.camions, SPORT_L, L.cooperative.garees]) for (const g of l) if (g.pris) ot.push(g.id);
-  for (const g of GAREES) if (!g.id || g.orig) { const u = g.m.userData; ga.push([r2(g.x), r2(g.z), r3(g.h), u.couleur, u.nom, g.orig ? 1 : 0, r2(g.y || 0)]); }
+  for (const g of GAREES) if (!g.id || g.orig) { const u = g.m.userData; const e = [r2(g.x), r2(g.z), r3(g.h), u.couleur, u.nom, g.orig ? 1 : 0, r2(g.y || 0)]; if (u.casse) e.push(u.casse); ga.push(e); } // (casse : ses vitres cassées, engins.js casserVitres ; absent : entières)
   for (const v of VEHICULES) {
     const p = v.p, x = r2(p.pos.x), z = r2(p.pos.z), h = r3(p.h), y = r2(p.pos.y);
-    if (v.prise) pr.push([v.genre, x, z, h, v.prise.couleur, v.prise.nom, v.prise.src || 0, v.aPrendre ? 1 : 0, 0, y]);
+    if (v.prise) { const e = [v.genre, x, z, h, v.prise.couleur, v.prise.nom, v.prise.src || 0, v.aPrendre ? 1 : 0, 0, y], ca = v.m.corps ? v.m.corps.userData.casse : 0; if (ca) e.push(ca); pr.push(e); } // (ca : ses vitres cassées)
     else if (v.genre === 'car') pr.push(['car', x, z, h, 0, 0, 0, 0, v.ligne || 12, y]);
     else if (v.genre === 'velo') {
       const m = v.m, o = m.o || {}, bq = !!(m.G && m.G.bequille), monte = p.cavalier || p.tenu;
@@ -3227,12 +3253,13 @@ function reprendreMonde(M) {
     else if (q === 'k') { const g = L.cooperative.garees[k]; if (g && !g.pris) SRC_COOP.prise(g); }
     else if (id === 's' && !L.sport.pris) SRC_SPORT.prise(L.sport, true);
   });
-  chacun(M.ga, ([x, z, h, couleur, nom, poussee, y]) => {
+  chacun(M.ga, ([x, z, h, couleur, nom, poussee, y, casse]) => {
     const g = voitureGaree(x, z, h, couleur, relief.sol(x, z, y), nom, true); // (y : son étage, au-dessus du tunnel de la Garenne ; absent : la route)
     finir(g.m);
+    if (casse > 0) casserVitres(g.m, casse);
     if (poussee) g.orig = { x, z, h, boite: null }; // (elle a quitté sa place : chocs.js, obstacle)
   });
-  chacun(M.pr, ([genre, x, z, h, couleur, nom, src, aPrendre, ligne, y]) => {
+  chacun(M.pr, ([genre, x, z, h, couleur, nom, src, aPrendre, ligne, y, casse]) => {
     if (y !== undefined) y = relief.sol(x, z, y); // (à son étage : sur la colline ou sur la route, dessous)
     if (MACHINE_G.has(genre)) { reprendreMachine(genre, x, z, h, y, nom, src); return; } // (une machine de la coopérative)
     if (genre === 'car') {
@@ -3249,6 +3276,7 @@ function reprendreMonde(M) {
     const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x, z, h, y }, posteDe(m), nom === 'sport' ? Sportive : undefined);
     v.prise = { couleur, nom, src: src || undefined };
     if (aPrendre) v.aPrendre = true;
+    if (casse > 0 && m.corps) casserVitres(m.corps, casse);
   });
   chacun(M.ve, ([src, genre, couleur, panier, selle2, lumiere, x, z, h, incl, beq, couche, braq, mani, roue, selleE, y]) => {
     if (y !== undefined) y = relief.sol(x, z, y);
@@ -3603,6 +3631,7 @@ window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essa
 window.CL.chariots = chariots; // les chariots du Grand Panier (essais : banc chariots)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
 window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
+window.CL.mondeBouge = { instantane: instantaneMonde, reprendre: reprendreMonde, SEUIL_VITRE }; // ce qui a bougé dans le monde, gardé et remis (essais : banc vitres)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
 window.CL.effets = effets; window.CL.particules = particules; // ce que soulève le véhicule conduit, les flammes du mode sport (essais : modesport)
