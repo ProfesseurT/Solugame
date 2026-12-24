@@ -252,6 +252,11 @@
 //             demandée au premier « Jouer », le personnage, la suite, une fois ; passer ; la panne ; la question après chaque
 //             mission, une seule fois ; un message d'ailleurs ignoré ; jamais dans un navigateur piloté ni avec ?fin
 //             (inscription-sans : passer, la panne, le navigateur piloté, ?fin)
+//   taille    la taille de la vigne (24/12/2026, taille.js) : « Tailler » dans un rang du domaine et pas ailleurs ; le geste au
+//             doigt (la vieille baguette, le courson à deux yeux) et au clavier ; les verdicts ; ranger le sécateur (le manche,
+//             Échap) ; le cep suivant tout seul ; le cep taillé change à l'image, de près et de loin ; « Finir le rang » ;
+//             les succès ; ni l'argent ni les étoiles ; une travée taillée se traite encore (mission 2) ; la brouette ôtée
+//             au volant ; la sauvegarde et « Continuer » ; captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -14519,6 +14524,206 @@ if (scenario === 'cooperative') {
   console.log(mesures.join('\n'));
 }
 
+if (scenario === 'taille') {
+  // La taille de la vigne (taille.js ; Teddy, 24/12/2026), une activité libre : à pied dans un rang d'une parcelle du
+  // domaine, « Tailler » sur le cep devant soi, et pas ailleurs (la cour, la vigne du voisin) ; le geste au doigt (toucher
+  // la vieille baguette, couper un bois à deux yeux : « Bien taillé »), les mauvaises tailles (courson trop court, trop
+  // long, pas de courson, plus de baguette), au clavier (les flèches, E), le sécateur rangé (le manche, Échap) ; le cep
+  // suivant vient tout seul ; un cep taillé change à l'image (de près et de loin : la même vue rendue taillée et pas
+  // taillée) ; cinq ceps réussis ouvrent « Finir le rang » ; le rang fini (la bannière, les succès « taille-cep » et
+  // « taille-rang ») ; ni l'argent ni les étoiles ne bougent, l'heure avance comme d'habitude ; une travée taillée reçoit
+  // encore le traitement (mission 2 : sa couleur garde la taille) ; la brouette à sarments, ôtée dès qu'on prend un
+  // véhicule ; la partie enregistrée, la page rechargée, « Continuer » : le rang est toujours taillé.
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 60000 });
+  await ev(() => {
+    const J = CL.jeu, T = CL.taille, ct = CL.ctrl, V3 = CL.camera.position.constructor;
+    const X = window.TT = { succes: [], pas: 0 };
+    addEventListener('tg-succes', e => X.succes.push(e.detail));
+    X.step = n => { X.pas += n; CL.step(n); };
+    X.phase = (ph, n = 900) => { for (let i = 0; i < n && T.phase !== ph; i++) X.step(1); return T.phase === ph; };
+    X.ecran = v => { v.project(CL.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+    X.toucher = p => { ct.touchers.push(p); X.step(1); };
+    X.toucherV = () => X.toucher(X.ecran(T.pres.coupeV(new V3())));
+    X.toucherB = (b, k) => X.toucher(X.ecran(T.pres.coupe(b, k, new V3())));
+    X.toucherEtq = e => { const r = e.el.getBoundingClientRect(); X.toucher({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }); };
+    X.etat = c => (c.t.b.taille[c.t.k] >> (2 * c.i)) & 3;
+    X.verdict = () => T.etqVerdict.el.textContent;
+    // un cep taillé d'un trait de doigt : la vieille baguette, puis le bois b coupé à k yeux ; rend le verdict
+    X.cep = (b, k) => { if (!X.phase('taille')) return 'pas de cep'; X.toucherV(); X.step(12); X.toucherB(b, k); return T.phase === 'verdict' ? X.verdict() : 'pas fini'; };
+    // la même vue rendue deux fois, la travée telle qu'elle est puis sans sa taille : les pixels qui changent
+    // (rendue deux fois avant d'être lue : mesuré, un tampon retouché ne se voit de près qu'au second rendu ; seuil : l'écart compté)
+    X.ecart = (v, L, seuil = 24) => {
+      const R = CL.renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, m = L.map(t => t.b.taille[t.k]);
+      const lire = () => { R.render(CL.scene, CL.camera); R.render(CL.scene, CL.camera); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const a = lire(); for (const t of L) CL.monde.tailler(v, t.b, t.k, 0); const b = lire(); L.forEach((t, i) => CL.monde.tailler(v, t.b, t.k, m[i])); const c = lire();
+      let n = 0, n0 = 0; for (let i = 0; i < a.length; i += 4) { if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > seuil) n++; if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > seuil) n0++; }
+      return { n, n0 };
+    };
+  });
+  const r1 = await ev(() => {
+    const log = [], J = CL.jeu, T = CL.taille, ct = CL.ctrl, X = window.TT, q = J.lieux.parcelles[0], j = J.joueur;
+    try {
+      CL.jouer(); X.step(60); J.minutes = 10 * 60; X.step(5);
+      // 1. l'étiquette : dans un rang du domaine, et pas ailleurs
+      CL.teleporter(-92, -45, 0); X.step(20); const cour = !!T.cep || !T.etq.el.hidden;
+      const qv = J.lieux.parcelles[3]; CL.teleporter(qv.xr + 2 * qv.ecart + 1.1, qv.zr0 + 12.4, -Math.PI / 2); X.step(20); const voisin = !!T.cep || !T.etq.el.hidden;
+      const rx = q.xr + 3 * q.ecart; CL.teleporter(rx + 1.1, q.zr0 + 20.3, -Math.PI / 2); X.step(20);
+      const c0 = T.cep && { ...T.cep }, txt = T.etq.el.textContent;
+      log.push([`« Tailler » : pas dans la cour (${cour}), pas dans la vigne du voisin (${voisin}), dans un rang des Perrières sur le cep devant soi (${c0 ? c0.x.toFixed(1) + ' ; ' + c0.z.toFixed(1) : 'RIEN'}, « ${txt} »)`,
+        !cour && !voisin && !!c0 && !T.etq.el.hidden && txt.startsWith('Tailler') && Math.abs(c0.x - rx) < 0.05 && Math.abs(c0.z - j.pos.z) < 0.7 && X.etat(c0) === 0]);
+      window.TT.c0 = c0; window.TT.rx = rx;
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r1) ok(c, msg);
+  await capture('1-etiquette');
+  const r2 = await ev(() => {
+    const log = [], J = CL.jeu, T = CL.taille, X = window.TT, c0 = X.c0, j = J.joueur;
+    try {
+      // 2. au doigt : on touche l'étiquette ; le sécateur, la caméra devant le cep, le cep de près, la leçon
+      X.toucherEtq(T.etq); const parti = T.actif && T.phase === 'approche';
+      const pret = X.phase('taille'); for (let i = 0; i < 400 && !document.querySelector('#sous-titre').textContent.includes('Guyot'); i++) X.step(1);
+      const cam = CL.camera.position, dCam = Math.hypot(cam.x - c0.x, cam.z - c0.z), st = document.querySelector('#sous-titre').textContent;
+      log.push([`toucher l'étiquette : on se place (${parti}), le cep paraît de près (${pret && T.pres.g.visible}), ses sarments ôtés du rang (état ${X.etat(c0)}), le sécateur en main (${T.secateur.visible}), la caméra à ${dCam.toFixed(2)} m du cep, la leçon (« ${st.slice(0, 40)}... »)`,
+        parti && pret && T.pres.g.visible && X.etat(c0) === 1 && T.secateur.visible && !!j.outil && dCam > 1 && dCam < 2 && st.includes('Guyot') && T.etqCompte.el.textContent.includes('0 cep')]);
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r2) ok(c, msg);
+  await capture('2-cep-avant');
+  const r3 = await ev(() => {
+    const log = [], T = CL.taille, X = window.TT, c0 = X.c0;
+    try {
+      X.toucherV(); const v = T.pres.vCoupee; X.step(25);
+      log.push([`toucher la vieille baguette : elle tombe d'un bloc (${v}), le cep n'est pas fini (${T.phase})`, v && T.phase === 'taille']);
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r3) ok(c, msg);
+  await capture('3-cep-pendant');
+  const r4 = await ev(() => {
+    const log = [], T = CL.taille, X = window.TT, c0 = X.c0;
+    try {
+      X.toucherB(0, 2); const vd = X.verdict(), k = T.pres.bois[0].k; X.step(20);
+      log.push([`toucher un bois au-dessus de son deuxième œil : coupé à ${k} yeux, « ${vd} », le succès « taille-cep » (${X.succes.join(', ')})`, k === 2 && vd === 'Bien taillé' && T.phase === 'verdict' && X.succes.join() === 'taille-cep' && T.bons === 1]);
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r4) ok(c, msg);
+  await capture('4-cep-apres');
+  const r5 = await ev(() => {
+    const log = [], J = CL.jeu, T = CL.taille, ct = CL.ctrl, X = window.TT, c0 = X.c0, j = J.joueur, rx = X.rx, q = J.lieux.parcelles[0], P = T.parc[0];
+    try {
+      // 3. le cep suivant vient tout seul ; le premier a pris son allure de cep taillé
+      const suite = X.phase('taille'), c1 = { ...T.cible };
+      log.push([`le cep suivant vient tout seul (à ${Math.abs(c1.z - c0.z).toFixed(2)} m), le premier est taillé dans le rang (état ${X.etat(c0)}), compté (${T.ceps})`, suite && Math.abs(Math.abs(c1.z - c0.z) - 1) < 0.2 && X.etat(c0) === 3 && T.ceps === 1 && X.etat(c1) === 1]);
+      // 4. les mauvaises tailles, jugées sans fâcherie ; aucune ne compte comme réussie
+      X.toucherV(); X.step(10); X.toucherB(0, 1); const court = X.verdict();
+      const sans = X.cep(1, 0), long = X.cep(0, 3);
+      X.phase('taille'); X.toucherB(0, 2); const pasFini = T.phase; X.toucherB(1, 2); const rien = X.verdict();
+      log.push([`les mauvaises tailles : un œil « ${court} », à ras « ${sans} », trois yeux « ${long} », les deux bois coupés (le premier ne finit pas le cep : ${pasFini}) « ${rien} » ; ${T.ceps} ceps, ${T.bons} réussi`,
+        court === 'Courson trop court' && sans === 'Il manque le courson' && long === 'Courson trop long' && pasFini === 'taille' && rien === 'Plus de baguette' && T.ceps === 5 && T.bons === 1]);
+      // 5. au clavier : E montre le repère, E coupe la vieille baguette ; les flèches choisissent le bois et la hauteur
+      X.phase('taille');
+      CL.agir(); X.step(2); const repere = T.reperes[2].visible && T.sel.b === 0;
+      CL.agir(); X.step(2); const vieille = T.pres.vCoupee && T.sel.b === 1;
+      ct.ky = -1; X.step(2); ct.ky = 0; X.step(2); const haut = T.sel.k; ct.ky = 1; X.step(2); ct.ky = 0; X.step(2); const bas = T.sel.k;
+      ct.kx = 1; X.step(2); ct.kx = 0; X.step(2); const bois = T.sel.b;
+      CL.agir(); const vk = X.verdict(), kb = T.pres.bois[1].k;
+      log.push([`au clavier : E montre où couper (${repere}), E enlève la vieille baguette (${vieille}), haut puis bas (${haut} puis ${bas} yeux), droite (le bois ${bois}), E coupe : « ${vk} » (${kb} yeux)`,
+        repere && vieille && haut === 3 && bas === 2 && bois === 2 && vk === 'Bien taillé' && kb === 2 && T.bons === 2]);
+      // 6. ranger le sécateur : le manche poussé (un cep pas entamé retrouve ses sarments), Échap (un cep entamé est fini)
+      X.phase('taille'); const c2 = { ...T.cible }, n0 = T.ceps;
+      ct.jx = 1; X.step(3); ct.jx = 0; X.step(40);
+      const range = !T.actif && !T.pres.g.visible && !T.secateur.visible && !j.outil && X.etat(c2) === 0 && T.ceps === n0, etq = !T.etq.el.hidden;
+      CL.agir(); X.phase('taille'); const c3 = { ...T.cible }; X.toucherV(); X.step(5); ct.actions.push('echap'); X.step(5);
+      const echap = !T.actif && X.etat(c3) === 3 && T.ceps === n0 + 1;
+      log.push([`le sécateur rangé : le manche poussé (${range} ; l'étiquette revient : ${etq}), Échap sur un cep entamé (${echap})`, range && etq && echap]);
+      // 7. trois ceps réussis de plus : « Finir le rang » paraît ; on la touche, le rang se finit tout seul
+      X.step(30); CL.agir();
+      const v3 = [X.cep(0, 2), X.cep(1, 2), X.cep(0, 2)].join(', ');
+      X.phase('taille'); X.step(50);
+      const finir = !T.etqFinir.el.hidden, m0 = J.minutes, p0 = X.pas, et0 = CL.mission.etoiles, ve0 = J.ventes;
+      log.push([`cinq ceps réussis (${v3} ; ${T.bons}) : « Finir le rang » paraît (${finir})`, T.bons === 5 && finir]);
+      X.fin = { m0, p0, et0, ve0 };
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r5) ok(c, msg);
+  await capture('5-finir-le-rang');
+  const r6 = await ev(() => {
+    const log = [], J = CL.jeu, T = CL.taille, X = window.TT;
+    try { X.toucherEtq(T.etqFinir); X.step(200); log.push([`toucher « Finir le rang » : on remonte le rang (${T.phase}, ${J.joueur.v.toFixed(1)} m/s)`, T.phase === 'trait' && J.joueur.v > 2]); } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
+    return log;
+  });
+  for (const [msg, c] of r6) ok(c, msg);
+  await capture('6-d-un-trait');
+  const r7 = await ev(() => {
+    const log = [], J = CL.jeu, T = CL.taille, X = window.TT, P = T.parc[0], rang = P.rangs[3], M = CL.monde, rx = X.rx, q = J.lieux.parcelles[0], { m0, p0, et0, ve0 } = X.fin;
+    try {
+      let n = 0; for (; n < 9000 && T.actif; n++) X.step(1);
+      const plein = rang.every(t => t.b.taille[t.k] === 0xfff), nc = rang.length * 6, dm = J.minutes - m0, attendu = (X.pas - p0) / 120;
+      log.push([`le rang fini en ${(n / 60).toFixed(0)} s : ses ${nc} ceps taillés (${plein}), ${T.ceps} comptés, ${T.rangs} rang, la bannière « ${document.querySelector('#ban-t').textContent} / ${document.querySelector('#ban-s').textContent} », les succès (${X.succes.join(', ')})`,
+        !T.actif && plein && T.ceps === nc && T.rangs === 1 && P.faits === 1 && document.querySelector('#ban-t').textContent === 'Rang taillé' && document.querySelector('#ban-s').textContent.includes('1 rang sur ' + q.n) && X.succes.join() === 'taille-cep,taille-rang' && n < 3600]);
+      log.push([`une activité libre : l'heure a avancé comme d'habitude (${dm.toFixed(1)} min pour ${attendu.toFixed(1)} attendues), ni étoile (${CL.mission.etoiles}) ni argent (${J.ventes}) en plus, la mission attend toujours (${CL.mission.etape})`,
+        Math.abs(dm - attendu) < 1.5 && CL.mission.etoiles === et0 && J.ventes === ve0]);
+      // 8. la brouette à sarments : dans l'inter-rang où l'on a taillé, sans boîte
+      const B = T.brouette, la = !!B && B.g.visible, bx = la ? B.g.position.x : 0, bz = la ? B.g.position.z : 0, libreB = !CL.col.resoudre({ x: bx, z: bz }, 0.1, true, 0);
+      // (la brouette ôtée dès qu'on prend un véhicule (elle ne gêne aucun passage) ; on redescend)
+      const laEncore = B.g.visible, monte = CL.remonter('tracteur'); X.step(5);
+      log.push([`la brouette à sarments : là (${la}, ${bx.toFixed(1)} ; ${bz.toFixed(1)}, à ${Math.abs(bx - rx).toFixed(2)} m du rang), n'arrête personne (${libreB}) ; au volant du tracteur (${monte}) elle est ôtée (${!B.g.visible})`,
+        la && laEncore && Math.abs(Math.abs(bx - rx) - 1.1) < 0.05 && libreB && monte && !B.g.visible]);
+      CL.agir(); CL.finirGeste(); X.step(10);
+      // 9. à l'image : la même vue, taillée puis sans la taille ; une travée de près (les sarments fins), le rang de loin (la
+      // parcelle d'un seul appel de dessin, vue de l'est à plus de 120 m)
+      const t = rang[6], zc = t.z0 + t.len / 2, v = P.v;
+      CL.photo(rx + 4.2, 1.6, zc, rx, 1.0, zc); X.step(3);
+      const pres = X.ecart(v, [t]), fine = t.b.im.geometry === M.vignes.fine && t.b.im.visible;
+      CL.photo(q.x1 + 135, 16, zc, rx, 0.5, zc); X.step(3);
+      const loin = X.ecart(v, rang, 6), lointaine = v.loin.visible && !t.b.im.visible;
+      CL.photo(); X.step(2);
+      log.push([`le cep taillé change à l'image : une travée de près ${pres.n} pixels (rendue deux fois pareille : ${pres.n0} ; la géométrie fine : ${fine}), le rang de loin ${loin.n} pixels (${loin.n0} ; la parcelle d'un appel : ${lointaine})`,
+        pres.n > 1500 && pres.n0 < pres.n / 20 && fine && loin.n > 15 && loin.n0 < loin.n / 3 && lointaine]);
+      const r = t.b.im.instanceColor.array[t.k * 3];
+      // 10. la mission 2 : une travée taillée reçoit encore la bouillie (sa couleur change, la taille reste) ; les collisions des rangs n'ont pas bougé
+      const g0 = t.b.im.instanceColor.array[t.k * 3 + 2], nt = M.traiter(v, rx, zc, 1.2), r1 = t.b.im.instanceColor.array[t.k * 3], g1 = t.b.im.instanceColor.array[t.k * 3 + 2];
+      log.push([`une travée taillée se traite encore : ${nt} travée(s) traitée(s), son bleu ${g0.toFixed(3)} → ${g1.toFixed(3)}, la taille toujours dans sa couleur (${Math.floor(r)} puis ${Math.floor(r1)})`,
+        nt >= 1 && t.b.traite[t.k] === 1 && g1 > g0 + 0.05 && Math.floor(r) === 0xfff && Math.floor(r1) === 0xfff && r1 - 0xfff < 0.999]);
+      // 11. la sauvegarde
+      const S = CL.sauver(), ta = S && S.monde && S.monde.ta;
+      log.push([`la partie s'enregistre : ${ta ? ta.c : '?'} ceps, ${ta ? ta.b : '?'} réussis, le rang 3 des Perrières (« ${ta && ta.p[0] ? ta.p[0][3] : '?'} »)`, !!ta && ta.c === nc && ta.b === 5 && Object.keys(ta.p).join() === '0' && Object.keys(ta.p[0]).join() === '3' && ta.p[0][3] === 'o'.repeat(rang.length)]);
+      X.nc = nc;
+      return log.concat([['', nc]]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  const ncT = r7.length && r7[r7.length - 1][0] === '' ? r7.pop()[1] : 0;
+  for (const [msg, c] of r7) ok(c, msg);
+  await ev(() => { const q = CL.jeu.lieux.parcelles[0], x = q.xr + 3 * q.ecart; CL.teleporter(x + 30, q.zr0 + 40, 0); CL.step(5); CL.photo(x + 1.5, 1.5, q.zr0 + 38, x - 0.5, 0.95, q.zr0 + 42); CL.step(3); });
+  await capture('7-rang-taille-de-pres');
+  await ev(() => { const q = CL.jeu.lieux.parcelles[0], x = q.xr + 3 * q.ecart; CL.photo(x + 9, 5, q.zr0 + 30, x - 2, 0.5, q.zr0 + 42); CL.step(3); });
+  await capture('8-rang-taille-de-loin');
+  await ev(() => { CL.photo(); CL.step(2); CL.sauver(); });
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
+  const r8 = await ev(nc => {
+    const log = [], J = CL.jeu, T = CL.taille, q = J.lieux.parcelles[0], rx = q.xr + 3 * q.ecart;
+    try {
+      const cont = document.querySelector('#jouer-t').textContent;
+      document.querySelector('#jouer').click(); CL.step(30);
+      const P = T.parc[0], rang = P && P.rangs[3], plein = !!rang && rang.every(t => t.b.taille[t.k] === 0xfff && Math.floor(t.b.im.instanceColor.array[t.k * 3]) === 0xfff);
+      const autres = !!P && P.rangs.every((r, i) => i === 3 || r.every(t => t.b.taille[t.k] === 0));
+      CL.teleporter(rx + 1.1, q.zr0 + 20.3, -Math.PI / 2); CL.step(20);
+      const c = T.cep && { x: T.cep.x, r: T.cep.r };
+      log.push([`la page rechargée, « ${cont} » : le rang 3 des Perrières toujours taillé (${plein}), les autres intacts (${autres}), ${T.ceps} ceps, ${T.bons} réussis, ${T.rangs} rang ; devant lui, « Tailler » est sur le rang d'à côté (${c ? c.r : 'rien'})`,
+        cont === 'Continuer' && plein && autres && T.ceps === nc && T.bons === 5 && T.rangs === 1 && !!c && c.r === 4]);
+      // (cinq réussis : « Finir le rang » est offert dès le premier cep)
+      CL.agir(); for (let i = 0; i < 900 && T.phase !== 'taille'; i++) CL.step(1); CL.step(50);
+      log.push([`et l'on reprend où l'on en était : le cep de près, « Finir le rang » offert (${!T.etqFinir.el.hidden})`, T.phase === 'taille' && !T.etqFinir.el.hidden]);
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  }, ncT);
+  for (const [msg, c] of r8) ok(c, msg);
+  await capture('9-apres-continuer');
+}
 if (scenario === 'hameaux') {
   // Les hameaux du nord (hameaux.js ; relief.js : COTEAU, CLOS ; Teddy, 23/12/2026 : « ajoute des quartiers en haut avant
   // la CUMA, fais en sorte que ça soit jolie et intégré » ; « les comportements de base sont toujours obligatoires, je

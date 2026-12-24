@@ -2712,3 +2712,43 @@ export const VRAC = {
   // Ma journée (journees.js), le jour du vrac
   consigne: 'La coopérative rachète 30 hL de chenin en vrac : la commande se prépare pendant l\'appel.',
 };
+
+/* La taille de la vigne (taille.js), une activité libre (24/12/2026). Ce qui est dit du métier reste très classique et
+   attend la relecture d'un vigneron (aucune source écrite n'a été consultée) : on taille l'hiver, quand la vigne est au
+   repos ; taille Guyot simple : une baguette (un long bois de l'année gardé près de la tête du cep) et un courson (un
+   bois court, coupé à deux yeux) ; la vieille baguette, qui a porté la récolte, est enlevée ; le courson donne les bois
+   de l'année suivante, la baguette porte la récolte ; la baguette est pliée et attachée au fil plus tard ; on coupe net ;
+   les sarments sont brûlés dans une brouette. Ni chiffre réglementaire, ni date conseillée. */
+export const TAILLE = {
+  etiquettes: { tailler: 'Tailler', finir: 'Finir le rang' },
+  // les deux premiers ceps apprennent le geste
+  lecon: [
+    [{ txt: 'Taille Guyot simple : on garde une baguette, un long bois près de la tête du cep, et un courson, un bois court coupé à deux yeux.' },
+      { txt: 'Touche la vieille baguette, couchée sur le fil, pour l\'enlever. Des deux bois du haut, laisse l\'un entier et coupe l\'autre juste au-dessus de son deuxième œil.' }],
+    [{ txt: 'Encore un : la vieille baguette part d\'un coup, un bois reste entier, l\'autre est coupé à deux yeux.' }],
+  ],
+  aide: { doigt: 'Pour ranger le sécateur, fais glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.' },
+  verdicts: { bien: 'Bien taillé', court: 'Courson trop court', long: 'Courson trop long', sans: 'Il manque le courson', rien: 'Plus de baguette' },
+  conseils: {
+    court: 'Le courson se coupe juste au-dessus de son deuxième œil.',
+    long: 'Deux yeux suffisent sur le courson.',
+    sans: 'Garde un courson à deux yeux : c\'est lui qui donnera les bois de l\'an prochain.',
+    rien: 'Il fallait garder un des deux bois entier : la baguette, c\'est elle qui portera la récolte.',
+  },
+  debloque: { qui: 'Marc', txt: 'Tu as le geste. Touche « Finir le rang » : tu remontes le rang sans t\'arrêter.' },
+  // de temps en temps, après un cep bien taillé
+  marc: [
+    { qui: 'Marc', txt: 'Une baguette, un courson. Le reste, au sol.' },
+    { qui: 'Marc', txt: 'On taille l\'hiver, quand la vigne dort.' },
+    { qui: 'Marc', txt: 'Le courson, c\'est lui qui donnera les bois de l\'an prochain.' },
+    { qui: 'Marc', txt: 'Belle coupe. Nette, sans écraser le bois.' },
+    { qui: 'Marc', txt: 'Les baguettes, on les pliera sur le fil plus tard.' },
+    { qui: 'Marc', txt: 'Les sarments, je les brûle dans la brouette. Ça réchauffe les doigts.' },
+    { qui: 'Le voisin', txt: 'Ça avance, chez vous ! Moi, j\'en ai encore pour des semaines.' },
+  ],
+  bannieres: { rang: 'Rang taillé', parcelle: 'Parcelle taillée' },
+  finParcelle: { qui: 'Marc', txt: 'Toute la parcelle ! Il n\'y a plus qu\'à tirer les bois.' },
+  compte: (ceps, n, tot) => `${ceps} cep${ceps > 1 ? 's' : ''} taillé${ceps > 1 ? 's' : ''} · ce rang : ${n} sur ${tot}`,
+  rangFini: (nom, n, tot) => `${nom} : ${n} rang${n > 1 ? 's' : ''} sur ${tot}`,
+  parcelleFinie: nom => `${nom} : tous les rangs sont taillés.`,
+};

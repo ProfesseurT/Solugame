@@ -27,3 +27,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (23/12/2026) `hameaux` (les hameaux du nord, hameaux.js) en plus, juste après `cooperative` : soixante-six bancs.
 
 - (23/12/2026) La liste dit le résultat de chaque banc, puis le détail des seuls échecs (avant : l'affichage s'arrêtait au premier échec, les bancs d'après restaient inconnus). Sous `PARALLELE=4`, `habillage` est tombé une fois (seul : vert) : `PARALLELE=3`.
+- (24/12/2026) `taille` (la taille de la vigne) en plus, après `vitres`.

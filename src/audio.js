@@ -1265,6 +1265,9 @@ export const son = {
         { const o = note(70, t, 0.2, 'sine', 0.3, sfx); o.frequency.exponentialRampToValueAtTime(35, t + 0.2); }
         note(523, t, 0.45, 'sine', 0.05, sfx, 0, true); note(787, t, 0.3, 'sine', 0.04, sfx, 0, true); break; // résonance de tôle
       case 'carton': bruit(t, 0.12, 500, 0.35); break;
+      case 'secateur': // le sécateur (taille.js) : les lames qui se ferment, le bois qui cède, le ressort
+        bruit(t, 0.018, 3400, 0.2, 'bandpass'); bruit(t + 0.03, 0.045, 1300, 0.26, 'bandpass'); bruit(t + 0.035, 0.06, 520, 0.14);
+        note(1750, t + 0.1, 0.03, 'triangle', 0.03, sfx, 0, true); break;
       case 'pulve': bruit(t, 0.75, 5200, 0.05, 'highpass'); break; // la bouillie pulvérisée : un souffle fin (joué en boucle, mission 2)
       case 'remplir': for (let i = 0; i < 14; i++) bruit(t + 0.16 * i + Math.random() * 0.05, 0.12, 380 + Math.random() * 200, 0.05, 'bandpass'); break; // l'eau dans la cuve
       case 'portiere': bruit(t, 0.05, 2600, 0.22, 'bandpass'); bruit(t + 0.05, 0.09, 900, 0.12, 'bandpass'); break; // le loquet, la portière s'écarte

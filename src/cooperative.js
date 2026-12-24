@@ -1055,7 +1055,7 @@ export function construireCooperative(K) {
           im.setMatrixAt(i, m); im.setColorAt(i, cc.setRGB(travees[o + 5], travees[o + 6], travees[o + 7]));
           loin.setMatrixAt(it, m); loin.setColorAt(it++, cc);
         }
-        im.castShadow = true; im.receiveShadow = true; im.renderOrder = ORDRE.vegetal; im.name = 'vigne des adhérents'; im.computeBoundingSphere();
+        im.castShadow = true; im.receiveShadow = true; im.renderOrder = ORDRE.vegetal; im.name = 'vigne des adhérents'; im.computeBoundingSphere(); im.customDepthMaterial = vignes.prof; // (la passe d'ombre des rangs : monde.js)
         scene.add(im); blocsP.push({ im, x: sx / n2, z: sz / n2, t: Float32Array.from(travees), i0, n: n2, traite: new Uint8Array(n2), b: bb.clone() });
         porteurs.push(porteur(im, bb));
       }

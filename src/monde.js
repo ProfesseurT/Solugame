@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -737,9 +737,12 @@ void main() {
     // parcelle entière d'un appel, sans ombre portée : 8, 18 avant) : une touffe de sarments par cep, partie plus bas (de si
     // loin, le tronc ne se voit plus), les feuilles tombées
     const geoTravee = niveau => {
-      const pos = [], cols = [], mats = [], idx = [];
-      const sommet = (x, y, z, c, m) => { pos.push(x, y, z); cols.push(c.r, c.g, c.b); mats.push(m); return mats.length - 1; };
-      const r = hasard(6151 + niveau), K = 1 / 6; // (son propre tirage : celui du monde ne bouge pas ; K : un mètre le long du rang, en travée de 6 m)
+      const pos = [], cols = [], mats = [], idx = [], ceps = [];
+      // (cep : à quel cep de la travée tient ce sommet, et ce qu'il est : 1 + 3 i, un sarment de l'année du cep i, qui
+      // disparaît quand il est taillé ; 2 + 3 i, son bois de taille, la baguette, le courson, les sarments tombés, qui ne
+      // paraît qu'alors ; 3 + 3 i, son tronc, caché le temps qu'on le taille de près ; 0 : le reste. modeles.js GLSL_TAILLE)
+      const sommet = (x, y, z, c, m, cep = 0) => { pos.push(x, y, z); cols.push(c.r, c.g, c.b); mats.push(m); ceps.push(cep); return mats.length - 1; };
+      const r = hasard(6151 + niveau), rt = hasard(7411 + niveau), K = 1 / 6; // (son propre tirage : celui du monde ne bouge pas ; K : un mètre le long du rang, en travée de 6 m)
       const blanc = new THREE.Color('#ffffff'), tronc = new THREE.Color(0.56, 0.53, 0.5), tombees = new THREE.Color(0.95, 0.82, 0.62);
       const jaune = new THREE.Color('#d9a93c'), piquet = new THREE.Color('#8d7c66');
       // un quadrilatère (a, b, c, d dans l'ordre du tour)
@@ -754,8 +757,28 @@ void main() {
         if (niveau < 2) {
           const a = (i % 2 ? 0.8 : -0.8) + (r() - 0.5) * 0.4, b = a + (r() - 0.5) * 0.6;
           const ca = Math.cos(a), sa = Math.sin(a) * K, cb = Math.cos(b), sb = Math.sin(b) * K;
-          quad(sommet(-0.04 * ca, 0, zc - 0.04 * sa, tronc, T.feuillage), sommet(0.04 * ca, 0, zc + 0.04 * sa, tronc, T.feuillage),
-            sommet(xt + 0.035 * cb, 0.6, zt + 0.035 * sb, tronc, T.feuillage), sommet(xt - 0.035 * cb, 0.6, zt - 0.035 * sb, tronc, T.feuillage));
+          quad(sommet(-0.04 * ca, 0, zc - 0.04 * sa, tronc, T.feuillage, 3 + 3 * i), sommet(0.04 * ca, 0, zc + 0.04 * sa, tronc, T.feuillage, 3 + 3 * i),
+            sommet(xt + 0.035 * cb, 0.6, zt + 0.035 * sb, tronc, T.feuillage, 3 + 3 * i), sommet(xt - 0.035 * cb, 0.6, zt - 0.035 * sb, tronc, T.feuillage, 3 + 3 * i));
+        }
+        // le cep taillé (taille.js ; Guyot simple) : sa baguette, un long bois gardé près de la tête, pas encore plié sur
+        // le fil ; son courson, un bois court ; ses sarments coupés, tombés dans le rang. Cachés tant qu'il n'est pas taillé
+        // (leur propre tirage : celui des sarments ne bouge pas)
+        if (niveau < 2) {
+          const ct = 2 + 3 * i, a = rt() * Math.PI, l = niveau ? 0.07 : 0.022, ca = Math.cos(a) * l / 2, sa = Math.sin(a) * l / 2 * K;
+          // (sa tête d'un seul côté du rang : l'ondulation du shader écarte les sommets de part et d'autre de l'axe)
+          const xh = (rt() < 0.5 ? -1 : 1) * (0.03 + rt() * 0.07), yh = 1.38 + rt() * 0.22, zh = zt + sens * (0.05 + rt() * 0.16) * K;
+          if (niveau) idx.push(sommet(xt - ca, 0.59, zt - sa, blanc, T.feuillage, ct), sommet(xt + ca, 0.59, zt + sa, blanc, T.feuillage, ct), sommet(xh, yh, zh, blanc, T.feuillage, ct));
+          else {
+            quad(sommet(xt - ca, 0.59, zt - sa, blanc, T.feuillage, ct), sommet(xt + ca, 0.59, zt + sa, blanc, T.feuillage, ct),
+              sommet(xh + ca * 0.5, yh, zh + sa * 0.5, blanc, T.feuillage, ct), sommet(xh - ca * 0.5, yh, zh - sa * 0.5, blanc, T.feuillage, ct));
+            const zk = zt - sens * 0.035 * K;
+            idx.push(sommet(xt - ca * 1.2, 0.59, zk - sa * 1.2, blanc, T.feuillage, ct), sommet(xt + ca * 1.2, 0.59, zk + sa * 1.2, blanc, T.feuillage, ct), sommet(xt + (rt() - 0.5) * 0.04, 0.73, zk - sens * 0.02 * K, blanc, T.feuillage, ct));
+            for (let j = 0; j < 2; j++) {
+              const cote = rt() < 0.5 ? -1 : 1, xs = cote * (0.42 + rt() * 0.4), zs = zc + (rt() - 0.5) * 0.5 * K, b = (rt() - 0.5) * 1.1, ls = 0.85 + rt() * 0.5;
+              const dx = Math.sin(b) * ls / 2, dz = Math.cos(b) * ls / 2 * K, ex = Math.cos(b) * 0.02, ez = -Math.sin(b) * 0.02 * K;
+              idx.push(sommet(xs - dx - ex, 0.082, zs - dz - ez, blanc, T.feuillage, ct), sommet(xs - dx + ex, 0.082, zs - dz + ez, blanc, T.feuillage, ct), sommet(xs + dx, 0.1, zs + dz, blanc, T.feuillage, ct));
+            }
+          }
         }
         // les sarments : partis du bras couché sur le fil porteur (Guyot : d'un côté du tronc), dressés, un peu ouverts en
         // éventail ; leur pied au fil (pas d'ondulation sous 62 cm, modeles.js), leur tête de part et d'autre du rang
@@ -764,14 +787,15 @@ void main() {
           const a = r() * Math.PI, ca = Math.cos(a) * lS / 2, sa = Math.sin(a) * lS / 2 * K;
           // (un sur quatre, un entre-cœur plus court)
           const xh = (r() < 0.5 ? -1 : 1) * (0.03 + r() * 0.17), yh = r() < 0.25 ? 1.0 + r() * 0.35 : 1.5 + r() * 0.24, zh = zb + (r() - 0.5) * 0.3 * K;
-          idx.push(sommet(xt - ca, y0, zb - sa, blanc, T.feuillage), sommet(xt + ca, y0, zb + sa, blanc, T.feuillage), sommet(xh, yh, zh, blanc, T.feuillage));
+          idx.push(sommet(xt - ca, y0, zb - sa, blanc, T.feuillage, 1 + 3 * i), sommet(xt + ca, y0, zb + sa, blanc, T.feuillage, 1 + 3 * i), sommet(xh, yh, zh, blanc, T.feuillage, 1 + 3 * i));
         }
       }
       if (niveau === 0) {
         // les dernières feuilles, jaunes, accrochées aux sarments (sans couleur d'instance ni ondulation : type lisse)
         for (let k = 0; k < 3; k++) {
           const x = (r() - 0.5) * 0.3, y = 0.8 + r() * 0.7, z = -0.4 + r() * 0.8, a = r() * Math.PI, ca = Math.cos(a) * 0.05, sa = Math.sin(a) * 0.05 * K;
-          idx.push(sommet(x - ca, y, z - sa, jaune, T.lisse), sommet(x + ca, y + 0.02, z + sa, jaune, T.lisse), sommet(x + 0.01, y - 0.09, z, jaune, T.lisse));
+          const cf = 1 + 3 * Math.min(5, Math.floor((z + 0.5) * 6)); // (accrochée aux sarments du cep le plus proche : elle part avec eux)
+          idx.push(sommet(x - ca, y, z - sa, jaune, T.lisse, cf), sommet(x + ca, y + 0.02, z + sa, jaune, T.lisse, cf), sommet(x + 0.01, y - 0.09, z, jaune, T.lisse, cf));
         }
       }
       // piquet au début de la travée (épaisseur en z ramenée à une travée de 6 m) : quatre faces et le dessus
@@ -785,6 +809,7 @@ void main() {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
       g.setAttribute('aMat', new THREE.Float32BufferAttribute(mats, 1));
+      g.setAttribute('aCep', new THREE.BufferAttribute(Uint8Array.from(ceps), 1));
       g.setIndex(idx); g.computeVertexNormals();
       return g;
     };
@@ -792,7 +817,11 @@ void main() {
     // (vue des deux côtés : un sarment n'est qu'un triangle. La passe d'ombre, comme pour le reste du décor, n'en dessine
     // que l'envers : la moitié des sarments et des troncs, ceux qui tournent le dos au soleil, portent leur ombre (de près,
     // la même impression) ; ni les feuilles tombées, qui regardent le ciel, ni l'acné d'une face sur sa propre ombre)
-    const matV = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), undefined, { vent: [0.05, 0.9, 1.7, 1.7], teinteFeuillage: true, ondule: true });
+    const matV = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), undefined, { vent: [0.05, 0.9, 1.7, 1.7], teinteFeuillage: true, ondule: true, taille: true });
+    // (la passe d'ombre des rangs : la même, qui cache aussi les sarments coupés et montre le bois de taille)
+    const profV = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    profV.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCep;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GLSL_TAILLE); };
+    profV.customProgramCacheKey = () => 'cl-prof-taille';
     const fils = [];
     const m = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), ech = new THREE.Vector3(), c = new THREE.Color();
     const PALC = { chenin: PAL.chenin.map(h => new THREE.Color(h)), cabernet: PAL.cabernet.map(h => new THREE.Color(h)) };
@@ -837,10 +866,10 @@ void main() {
           im.setMatrixAt(i, m); im.setColorAt(i, c.setRGB(travees[o + 5], travees[o + 6], travees[o + 7]));
           loin.setMatrixAt(it, m); loin.setColorAt(it++, c);
         }
-        im.castShadow = true; im.receiveShadow = true; im.renderOrder = ORDRE.vegetal; im.name = 'vigne'; im.computeBoundingSphere();
+        im.castShadow = true; im.receiveShadow = true; im.renderOrder = ORDRE.vegetal; im.name = 'vigne'; im.computeBoundingSphere(); im.customDepthMaterial = profV;
         // (t : x du rang, z du milieu, longueur et couleur du bois de chaque travée ; i0 : sa place dans « loin » ; traite :
-        // la travée a reçu le traitement, mission2.js)
-        scene.add(im); blocsP.push({ im, x: sx / n, z: sz / n, t: Float32Array.from(travees), i0, n, traite: new Uint8Array(n), b: bb.clone() });
+        // la travée a reçu le traitement, mission2.js ; taille : l'état de ses six ceps, deux bits chacun, taille.js)
+        scene.add(im); blocsP.push({ im, x: sx / n, z: sz / n, t: Float32Array.from(travees), i0, n, traite: new Uint8Array(n), taille: new Uint16Array(n), b: bb.clone() });
         porteurs.push(porteur(im, bb));
       }
       loin.receiveShadow = true; loin.renderOrder = ORDRE.vegetal; loin.name = 'vigne-loin'; loin.visible = false; loin.computeBoundingSphere();
@@ -851,7 +880,7 @@ void main() {
     gf.setAttribute('position', new THREE.Float32BufferAttribute(fils, 3));
     const lf = lignesFil(gf, '#3d3833', 0.004); // (le fil de fer du palissage, fondu au loin : modeles.js lignesFil)
     lf.renderOrder = ORDRE.vegetal; lf.name = 'palissage'; scene.add(lf);
-    vignes.fine = gFine; vignes.simple = gSimple; vignes.loinG = gLoin; vignes.mat = matV; // (et les vignes des adhérents de la coopérative)
+    vignes.fine = gFine; vignes.simple = gSimple; vignes.loinG = gLoin; vignes.mat = matV; vignes.prof = profV; // (et les vignes des adhérents de la coopérative)
   }
   // Une travée traitée (mission2.js) : le voile bleu-vert de la bouillie bordelaise sur son bois et ses feuilles tombées
   const VOILE = new THREE.Color('#6db3bd'), cT = new THREE.Color();
@@ -859,7 +888,17 @@ void main() {
     const T = b.t, o = k * 8;
     cT.setRGB(T[o + 5], T[o + 6], T[o + 7]);
     if (b.traite[k]) cT.lerp(VOILE, 0.45);
+    // (l'état de la taille de ses six ceps voyage dans la partie entière du rouge : modeles.js GLSL_TAILLE)
+    cT.r = Math.min(cT.r, 0.996) + b.taille[k];
     b.im.setColorAt(k, cT); v.loin.setColorAt(b.i0 + k, cT);
+  }
+  // La taille (taille.js) : l'état des six ceps de la travée k du bloc b (deux bits par cep : 1, ses sarments cachés, on le
+  // taille de près ; 3, taillé, il porte sa baguette et son courson). Seule sa couleur part vers la carte graphique.
+  function tailler(v, b, k, etat) {
+    if (b.taille[k] === etat) return;
+    b.taille[k] = etat; teinteTravee(v, b, k);
+    const ci = b.im.instanceColor, cl = v.loin.instanceColor;
+    ci.addUpdateRange(k * 3, 3); ci.needsUpdate = true; cl.addUpdateRange((b.i0 + k) * 3, 3); cl.needsUpdate = true;
   }
   // Le pulvérisateur passe en (x, z) dans la parcelle v : les travées des rangs à moins de demi mètres de part et d'autre,
   // à hauteur de z, reçoivent le traitement. Rend le nombre de travées traitées à l'instant.
@@ -5904,5 +5943,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }
