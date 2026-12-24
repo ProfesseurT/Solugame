@@ -331,6 +331,12 @@
 //             seulement les jours de neige ; le palier faible ; le coût ; captures
 //   saut      le saut des véhicules (25/12/2026) : rien sur le plat ni sur un trottoir, on décolle dans les collines, on retombe,
 //             ni moteur ni direction en l'air, jamais avec une remorque, le succès
+//   za        la zone d'activités et le jardin du Presbytère (27/12/2026) : Solumatic aux Coteaux, à l'entrée est (à sa place,
+//             à plat, rien sur les chaussées), le mobilier (l'empreinte du registre, le rang 12), l'église dégagée, le jardin
+//             (l'enceinte, les trois entrées à pied, du pied du chœur au bassin, le kiosque, les bancs, ceux qui y vivent), le
+//             réseau (les trajets des missions pas plus longs), la mini-carte, le sol, le van et le tracteur en conduite
+//             assistée jusqu'à Solumatic et retour, entrer, l'équipe, sortir, la nuit, le coût, captures (SANSVUES=1 : sans
+//             captures ; DEFAUT=borne|mur : un défaut remis ; TRAJETS=1 : les longueurs mesurées)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -4598,7 +4604,9 @@ if (scenario === 'nuit') {
         CL.teleporter(LS.dedans.x - 0.3, LS.dedans.z, Math.PI / 2); CL.step(10);
         const sortir = etq('Sortir');
         CL.agir(); CL.finirGeste(); CL.step(5);
-        log.push(['on ressort : dehors, l\'extérieur revenu (' + CL.scene.children.length + ' objets), le toit, l\'intérieur plus dessiné', sortir && !J.dedans && !CL.isoles && CL.scene.children.length === n0 && M.toitSolu.visible && !M.interieurSolu.visible && CL.joueur.pos.x > LS.seuil.x - 0.2 && CL.joueur.m.groupe.visible]);
+        // (27/12/2026, aux Coteaux : à 105 m de la station et du centre de secours, dont les habitants sont créés en approchant, un
+        // par image, habitants.js : il en arrive encore après qu'on a compté les objets de la scène, jamais moins)
+        log.push(['on ressort : dehors, l\'extérieur revenu (' + CL.scene.children.length + ' objets, ' + n0 + ' en entrant), le toit, l\'intérieur plus dessiné', sortir && !J.dedans && !CL.isoles && CL.scene.children.length >= n0 && CL.scene.children.length <= n0 + 30 && M.toitSolu.visible && !M.interieurSolu.visible && CL.joueur.pos.x > LS.seuil.x - 0.2 && CL.joueur.m.groupe.visible]);
         CL.teleporter(-93, -58, 0); CL.step(5);
       }
       J.minutes = 19 * 60 + 15; CL.step(5);
@@ -4991,7 +4999,7 @@ if (scenario === 'eglise') {
 if (scenario === 'perf') {
   await ev(() => { CL.jouer(); CL.step(30); });
   await new Promise(r => setTimeout(r, 1500)); // chauffe (compilation des shaders)
-  for (const [nom, x, z, h] of [['domaine', -99, -55, 0], ['route', -30, 10, Math.PI / 2], ['bourg', 60, 10, Math.PI / 2], ['place', 95, -30, Math.PI], ['vignes', -130, 60, 0], ['solumatic', 208.5, -38, Math.PI]]) {
+  for (const [nom, x, z, h] of [['domaine', -99, -55, 0], ['route', -30, 10, Math.PI / 2], ['bourg', 60, 10, Math.PI / 2], ['place', 95, -30, Math.PI], ['vignes', -130, 60, 0], ['solumatic', 317.5, 17, -0.6]]) {
     const r = await ev((x, z, h) => { CL.teleporter(x, z, h); CL.step(60); CL.bench(30); return CL.bench(120); }, x, z, h);
     console.log(`${nom.padEnd(8)} ${r}`);
   }
@@ -5014,8 +5022,10 @@ if (scenario === 'abords') {
     // des points tous les mètres le long d'une ligne
     const echantillons = P => { const o = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az))); for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } return o; };
     const axe = LS.tour(0, 12), file = LS.tour(1.5, 12);
-    // le chemin : la rue, la grille, puis la file de droite tout autour, jusqu'au raccord
-    const chemin = echantillons([[SI.rue + 1.5, -36], [SI.rue + 1.5, SI.s + 3], ...file.slice(1)]);
+        // (27/12/2026, aux Coteaux : de l'allée des Coteaux, sur la file de droite, son virage, la grille à l'est, puis le tour dans
+    // le sens de la file, du débouché de l'allée jusqu'à lui)
+    const arcV = Array.from({ length: 7 }, (_, k) => { const a = k / 6 * Math.PI / 2, r = SI.rv + 1.5; return [SI.ax - SI.rv + r * Math.cos(a), SI.zv + r * Math.sin(a)]; });
+    const chemin = echantillons([[SI.ax - 1.5, 17], [SI.ax - 1.5, SI.zv], ...arcV.slice(1), [SI.cl.e, SI.porte.z + 1.5], [SI.e + 5, SI.porte.z + 1.5], [SI.e + 1.5, SI.porte.z - 3], ...file.slice(15), ...file.slice(1, 14), [SI.e + 1.5, SI.porte.z + 5]]);
     // suivre des points de près (comme le banc chateau) : 7 m devant, à vmax au plus ; m : mesures (chocs : images de
     // frottement ; hors : la plus grande distance à l'axe de la route, une fois sur elle)
     const suivre = (P, vmax, maxT, m) => {
@@ -5032,7 +5042,8 @@ if (scenario === 'abords') {
         CL.ctrl.kx = -Math.max(-1, Math.min(1, err * 2.5)); CL.ctrl.ky = CL.tr.v < vm ? -1 : CL.tr.v > vm + 1 ? 1 : 0;
         CL.step(1); T += 1 / 60;
         if (CL.tr.frotte > 0.5) { m.chocs++; if (!m.ou) m.ou = p.x.toFixed(1) + ', ' + p.z.toFixed(1); }
-        if (p.z < SI.s) { const h = ecart(axe, p.x, p.z); if (h > m.hors) { m.hors = h; m.loin = p.x.toFixed(1) + ', ' + p.z.toFixed(1); } }
+        // (une fois sur la route du tour, le débouché de l'allée passé)
+        if (p.x < SI.e + 2.9 && (Math.abs(p.z - SI.porte.z) > 4.5 || p.x < SI.e + 1.6)) { const h = ecart(axe, p.x, p.z); if (h > m.hors) { m.hors = h; m.loin = p.x.toFixed(1) + ', ' + p.z.toFixed(1); } }
       }
       CL.ctrl.kx = 0; CL.ctrl.ky = 0;
       return false;
@@ -5046,9 +5057,9 @@ if (scenario === 'abords') {
     const descendre = () => { arreter(); CL.agir(); CL.finirGeste(); CL.step(5); return !J.auVolant; };
     // (fini, le véhicule est reposé hors du site, en retour : la suite et les captures ont la route libre)
     const tour = (nom, vmax, retour) => {
-      CL.teleporter(SI.rue + 1.5, -36, Math.PI); CL.step(20);
-      const m = { chocs: 0, hors: 0 }, fini = suivre(chemin, vmax, 90, m), p = CL.tr.pos, d = Math.hypot(p.x - file[file.length - 1][0], p.z - file[file.length - 1][1]);
-      log.push([nom + ' : de la rue, par la grille, le tour du bâtiment par la route, sur sa file (' + m.hors.toFixed(1) + ' m de l\'axe au plus' + (m.hors > 2.6 ? ', en ' + m.loin : '') + '), sans choc (' + m.chocs + (m.ou ? ', en ' + m.ou : '') + '), revenu au départ (à ' + d.toFixed(1) + ' m)', fini && m.chocs === 0 && m.hors < 2.6 && d < 6]);
+      CL.teleporter(SI.ax - 1.5, 17, 0); CL.step(20);
+      const m = { chocs: 0, hors: 0 }, fini = suivre(chemin, vmax, 90, m), p = CL.tr.pos, d = Math.hypot(p.x - (SI.e + 1.5), p.z - (SI.porte.z + 5));
+      log.push([nom + ' : de l\'allée des Coteaux, par la grille, le tour du bâtiment par la route, sur sa file (' + m.hors.toFixed(1) + ' m de l\'axe au plus' + (m.hors > 2.6 ? ', en ' + m.loin : '') + '), sans choc (' + m.chocs + (m.ou ? ', en ' + m.ou : '') + '), revenu au départ (à ' + d.toFixed(1) + ' m)', fini && m.chocs === 0 && m.hors < 2.6 && d < 6]);
       arreter(); CL.teleporter(...retour); CL.step(10);
     };
     try {
@@ -5059,7 +5070,7 @@ if (scenario === 'abords') {
         CL.teleporter(v.x + 30, v.zVoie, -Math.PI / 2);
         for (let i = 0; i < 900 && Math.abs(v.v) > 0.3; i++) CL.step(1);
         CL.step(30); J.joueur.placer(v.x + 0.5, v.z - 2.3, Math.PI); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
-        if (J.auVolant && J.veh.genre === 'voiture') tour('en voiture', 9, [196, -24, 0]); else log.push(['en voiture : empruntée', false]);
+        if (J.auVolant && J.veh.genre === 'voiture') tour('en voiture', 9, [SI.ax + 9, 24, 0]); else log.push(['en voiture : empruntée', false]);
         descendre();
       }
       // à pied : le tour par la route (à 1 m du trottoir), en courant ; la direction voulue, d'après la caméra (main.js : marcher)
@@ -5082,17 +5093,17 @@ if (scenario === 'abords') {
       // la clôture arrête : de dedans vers dehors (à l'ouest), de dehors vers dedans (au nord)
       {
         const marche = (x, z, wx, wz, s) => { J.joueur.placer(x, z, Math.atan2(wx, wz)); CL.step(5); for (let k = 0; k < s * 60; k++) { const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = -fz * wx + fx * wz; CL.ctrl.ky = -fx * wx - fz * wz; CL.step(1); } CL.ctrl.kx = 0; CL.ctrl.ky = 0; CL.step(5); return J.joueur.pos; };
-        const a = marche(SI.cl.o + 1.2, -74, -1, 0, 3).x, b = marche(212, SI.cl.n - 1.2, 0, 1, 3).z;
+        const a = marche(SI.cl.o + 1.2, (SI.n + SI.s) / 2, -1, 0, 3).x, b = marche(SI.rue, SI.cl.n - 1.2, 0, 1, 3).z;
         log.push(['la clôture arrête, de dedans (x = ' + a.toFixed(2) + ') comme de dehors (z = ' + b.toFixed(2) + ')', a > SI.cl.o + 0.2 && b < SI.cl.n - 0.2]);
-        const c = marche(SI.rue, -40, 0, -1, 8).z;
-        log.push(['la grille est ouverte : de la rue, on entre à pied (z = ' + c.toFixed(1) + ')', c < SI.park[1] - 1]);
+        const c = marche(SI.porte.x + 4, SI.porte.z, -1, 0, 8).x, c2 = marche(SI.porte.x + 3, (SI.porte.zp + SI.porte.z0) / 2, -1, 0, 6).x;
+        log.push(['la grille est ouverte : de l\'allée des Coteaux, on entre à pied (x = ' + c.toFixed(1) + '), et par le portillon du trottoir (x = ' + c2.toFixed(1) + ')', c < SI.porte.x - 3 && c2 < SI.porte.x - 2]);
       }
       // (le van et le tracteur, après : chacun finit son tour au raccord de la rue)
       for (const [g, v] of [['van', 8], ['tracteur', 6.5]]) { if (monter(g)) { const l = J.lieux[g]; tour('en ' + g, v, [l.x, l.z, l.h]); descendre(); } else log.push(['en ' + g + ' : monté', false]); }
       // la route est dans le réseau : de la rue à l'arrière du bâtiment, l'itinéraire passe par elle
       {
-        const it = J.reseau.itineraire({ x: SI.rue, z: -20 }, { x: (SI.o + SI.e) / 2, z: SI.n }), l = it.reduce((s, p, k) => s + (k ? Math.hypot(p[0] - it[k - 1][0], p[1] - it[k - 1][1]) : 0), 0);
-        log.push(['dans le réseau : de la rue à l\'arrière du bâtiment, ' + l.toFixed(0) + ' m par la route du tour', it.length > 4 && l < 125 && it.every(([x, z]) => z > -20.5 || ecart(axe, x, z) < 0.5 || Math.abs(x - SI.rue) < 0.5)]);
+        const it = J.reseau.itineraire({ x: SI.ax, z: 17.5 }, { x: SI.o, z: (SI.n + SI.s) / 2 }), l = it.reduce((s, p, k) => s + (k ? Math.hypot(p[0] - it[k - 1][0], p[1] - it[k - 1][1]) : 0), 0);
+        log.push(['dans le réseau : de l\'allée des Coteaux au côté ouest du bâtiment, ' + l.toFixed(0) + ' m par la grille et la route du tour', it.length > 4 && l < 150 && it.every(([x, z]) => ecart(axe, x, z) < 0.5 || ecart(SI.voie, x, z) < 0.6 || z < 18)]);
       }
       // devant l'entrée : « Entrer chez Solumatic » ; la place où Romane fume, libre (0,6 m), le cendrier à côté
       {
@@ -5103,7 +5114,7 @@ if (scenario === 'abords') {
       }
       // aucune voiture garée sur la route (quinze points de son emprise, à plus d'un demi-chaussée de l'axe), ni dans le bâtiment
       {
-        const G = CL.GAREES.filter(g => g.x > SI.o - 10 && g.x < SI.e + 10 && g.z > SI.n - 10 && g.z < -40);
+        const G = CL.GAREES.filter(g => g.x > SI.o - 10 && g.x < SI.e + 10 && g.z > SI.n - 10 && g.z < SI.cl.s);
         const sur = G.filter(g => { const co = Math.cos(g.h), si = Math.sin(g.h); return [-0.9, 0, 0.9].some(lx => [-2.1, -1, 0, 1, 2.1].some(lz => { const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si; return ecart(axe, x, z) < SI.L / 2 + 0.1 || CL.col.dedans(x, z); })); });
         log.push([G.length + ' voitures garées chez Solumatic, aucune sur la route', G.length >= 3 && !sur.length]);
       }
@@ -5128,9 +5139,9 @@ if (scenario === 'abords') {
   });
   for (const [msg, c] of r) ok(c, msg);
   // les captures : la devanture de face et de trois quarts, la route, de dessus, la nuit
-  for (const [nom, v, h] of [['devanture', [212, 3.2, -45.5, 212, 2.0, -62], 11], ['trois-quarts', [234, 4.5, -47, 214, 1.5, -66], 11], ['route', [189, 2.5, -56, 194, 1.2, -80], 11],
-    ['dessus', [212, 120, -75, 212, 0, -75.1], 11], ['nuit', [234, 4.5, -47, 214, 1.5, -66], 21.5]]) {
-    await ev((v, h) => { CL.jeu.minutes = h * 60; CL.teleporter(208.5, -40, Math.PI); CL.step(20); CL.photo(...v); CL.step(3); }, v, h);
+  for (const [nom, v, h] of [['devanture', [273, 3.2, 76.3, 273, 2.0, 59.8], 11], ['trois-quarts', [295, 4.5, 74.8, 275, 1.5, 55.8], 11], ['route', [250, 2.5, 65.8, 255, 1.2, 41.8], 11],
+    ['dessus', [273, 120, 46.8, 273, 0, 46.7], 11], ['nuit', [295, 4.5, 74.8, 275, 1.5, 55.8], 21.5]]) {
+    await ev((v, h) => { CL.jeu.minutes = h * 60; CL.teleporter(316, 20, 0); CL.step(20); CL.photo(...v); CL.step(3); }, v, h);
     await capture(nom);
   }
   await ev(() => CL.photo());
@@ -12039,7 +12050,7 @@ if (scenario === 'solumatic') {
       });
       return L;
     };
-    const S = CL.solu, P = S.P, at = P.atelier, so = P.soleil, ha = P.hall, x0 = 198.245, x1 = 226, z0 = -93.28, z1 = -60;
+    const S = CL.solu, P = S.P, at = P.atelier, so = P.soleil, ha = P.hall, SI = S.L.site, x0 = SI.X0 + 0.3, x1 = SI.X1 - 0.3, z0 = SI.Z0 + 0.3, z1 = SI.Z1 - 0.3; // (le bâtiment, où qu'il soit : aux Coteaux depuis le 27/12/2026)
     // dehors, la façade nord (sa photo : quatre fenêtres) : le nu des lés à 6 cm devant le mur (un pavé : ses sommets à ses
     // coins, en bas et en haut) ; leurs bords entre les deux angles (un de chaque côté de chaque travée de fenêtre)
     const nord = sommets(['décor'], (x, y, z) => x > x0 - 0.28 && x < x1 + 0.28 && y > 0.2 && y < 4.5 && Math.abs(z - (z0 - 0.3 - 0.06)) < 0.004);
@@ -12049,7 +12060,7 @@ if (scenario === 'solumatic') {
     const pxs = pierre.map(v => v.x), enseigne = !!CL.scene.getObjectByName('enseigne Solumatic');
     // dedans
     const I = ['intérieur Solumatic'], dans = (q, x, z, m = 0) => x > q.x0 + m && x < q.x1 - m && z > q.z0 + m && z < q.z1 - m;
-    const pAt = [226 - 1.3 * 5.95, -60 - 1.3 * 6.2], pSo = [226 - 1.3 * 6.5, -60 - 1.3 * 3.62];
+    const pAt = [x1 - 1.3 * 5.95, z1 - 1.3 * 6.2], pSo = [x1 - 1.3 * 6.5, z1 - 1.3 * 3.62];
     const aubAt = sommets(I, (x, y, z) => Math.abs(x - pAt[0]) < 0.7 && Math.abs(z - pAt[1]) < 0.12 && y > 0.2 && y < 2.2).filter(v => de(v.c, '#5b2d55') || de(v.c, '#4f2a4b')).length;
     const autourSo = sommets(I, (x, y, z) => Math.abs(x - pSo[0]) < 0.12 && Math.abs(z - pSo[1]) < 1.0 && y > 0.2 && y < 2.2);
     const aubSo = autourSo.filter(v => de(v.c, '#5b2d55') || de(v.c, '#4f2a4b')).length, cremeSo = autourSo.filter(v => de(v.c, '#e8e0cc')).length;
@@ -12061,15 +12072,228 @@ if (scenario === 'solumatic') {
     const fAt = sol(coins(at, 0.022), 25, '#b0b2b2'), fSo = sol(coins(so, 0.022), 27, '#55575a'), fCo = sol(coins({ x0, x1, z0, z1 }, 0.016), 23, '#d8d9d5');
     const b = S.V.serveurs, boite = !!b && S.V.boites.some(B => B[0] <= b[0] + 0.01 && B[1] <= b[1] + 0.01 && B[2] >= b[2] - 0.01 && B[3] >= b[3] - 0.01);
     const baie = b ? sommets(I, (x, y, z) => x > b[0] - 0.01 && x < b[2] + 0.01 && z > b[1] - 0.01 && z < b[3] + 0.01 && y > 1.5 && y < 2.1).filter(v => de(v.c, '#d4d5cf')).length : 0;
-    return { lés: bords / 2 + 1, nordFen: 4, pierre: pierre.length, pMin: pxs.length ? Math.min(...pxs) : 0, pMax: pxs.length ? Math.max(...pxs) : 0, enseigne, aubAt, aubSo, cremeSo, papierHall, papierPieces, fAt, fSo, fCo,
+    return { lés: bords / 2 + 1, nordFen: 4, pierre: pierre.length, pMin: pxs.length ? Math.min(...pxs) - x1 : 0, pMax: pxs.length ? Math.max(...pxs) - x1 : 0, enseigne, aubAt, aubSo, cremeSo, papierHall, papierPieces, fAt, fSo, fCo,
       baie: b ? [+(b[2] - b[0]).toFixed(2), +(b[3] - b[1]).toFixed(2)] : null, boite, baieDessinee: baie, dansSoleil: !!b && dans(so, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2) };
   });
   ok(r.lés === r.nordFen + 1, `dehors, d'après les photos : l'enduit crème (crepi) et ses lés en relief, façade nord : ${r.lés} lés pour ${r.nordFen} fenêtres`);
-  ok(r.pierre > 0 && r.pMin < 198.3 && r.pMax > 207.5 && r.enseigne, `au sud, le parement de pierre de l'angle (x de ${r.pMin.toFixed(1)}) à la cloison de Soleil (${r.pMax.toFixed(1)}), ${r.pierre} sommets ; l'enseigne (${r.enseigne})`);
+  ok(r.pierre > 0 && r.pMin < -27.7 && r.pMax > -18.5 && r.enseigne, `au sud, le parement de pierre de l'angle (à ${r.pMin.toFixed(1)} m de l'angle sud-est) à la cloison de Soleil (${r.pMax.toFixed(1)}), ${r.pierre} sommets ; l'enseigne (${r.enseigne})`);
   ok(r.aubAt > 0 && r.aubSo === 0 && r.cremeSo > 0, `dedans : la porte du plateau sur le couloir aubergine (${r.aubAt} sommets) ; la double porte du plateau à Soleil crème (${r.cremeSo}), sans aubergine (${r.aubSo})`);
   ok(r.papierHall > 0 && r.papierPieces === 0, `le papier peint à chevrons dans l'entrée (${r.papierHall} sommets), aucun au plateau ni à Soleil (${r.papierPieces})`);
   ok(r.fAt && r.fSo && r.fCo, `les sols : le stratifié gris clair au plateau du support (${r.fAt}), le grès gris foncé à Soleil (${r.fSo}), le carrelage gris clair de l'entrée (${r.fCo})`);
   ok(!!r.baie && r.baie[0] >= 0.7 && r.baie[1] >= 0.8 && r.boite && r.baieDessinee > 0 && r.dansSoleil, `la baie de brassage de Soleil : ${r.baie ? r.baie.join(' x ') : 'absente'} m, dessinée (${r.baieDessinee} sommets), qu'on ne traverse pas (${r.boite})`);
+}
+
+if (scenario === 'za') {
+  // La zone d'activités et le jardin du Presbytère (27/12/2026, Teddy : « tu peux mettre Solumatic ailleurs aussi si elle est
+  // un peu trop collée à l'église, ça permettra de rendre plus réaliste les choses » ; « tout doit être relié sur des routes
+  // qui sont cohérentes »). Solumatic aux Coteaux, à l'entrée est de la commune, au sud de la départementale, en face de la
+  // route de la Garenne : le site à sa place, loin de l'église, à plat ; rien sur les chaussées (le tour, l'allée des Coteaux,
+  // le carrefour) ; le mobilier (celui de l'ancien site resté à sa place dans le jardin : l'empreinte du registre ; le neuf
+  // au rang 12) ; l'église dégagée, le jardin (l'enceinte, les trois entrées à pied, le bassin, le kiosque où l'on monte, les
+  // bancs, le chemin du pied du chœur au bassin, ceux qui y vivent, leurs chemins hors des murs) ; le réseau (les trajets des
+  // missions comme avant, Solumatic par l'allée, pas de ligne dans le jardin) ; la mini-carte ; le van et le tracteur en
+  // conduite assistée jusqu'à Solumatic et retour ; entrer, l'équipe, sortir ; la nuit ; le coût ; captures.
+  // DEFAUT=borne (un obstacle sur l'allée), DEFAUT=mur (la grille du sud du jardin murée) : un défaut remis, le banc le voit.
+  const DEFAUT = process.env.DEFAUT || '';
+  // (les trajets des missions d'avant le déménagement, relevés sur la construction du 27/12/2026 d'avant le lot, en mètres)
+  const TRAJETS = {'depart>entrepot': 405.6, 'depart>labo': 271.7, 'coop>depart': 658.2, 'depart>placette': 498.6, 'chai>entrepot': 409.3, 'chai>entrepotArr': 391.4, 'chai>coop': 662, 'bar>cave': 146.9, 'epicerie>treille': 27.5, 'auberge>depart': 216, 'gare>placette': 217.5, 'chateau>depart': 644, 'coop>placette': 609.5, 'depart>gare': 383.1, 'entrepot>labo': 133.8};
+  let r = await ev(async (DEFAUT, TRAJETS) => {
+    const J = CL.jeu, Lx = J.lieux, LS = Lx.solumatic, SI = LS.site, JA = Lx.jardin, P = JA && JA.plan, R = CL.relief, col = CL.col, log = [];
+    const lg = it => it.reduce((s, p, k) => s + (k ? Math.hypot(p[0] - it[k - 1][0], p[1] - it[k - 1][1]) : 0), 0);
+    const ech = (Q, pas = 1) => { const o = [Q[0]]; for (let i = 1; i < Q.length; i++) { const [ax, az] = Q[i - 1], [bx, bz] = Q[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / pas)); for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } return o; };
+    const marcher = (Q, s = 20) => { let T = 0; for (let i = 1; i < Q.length; i++) { let t = 0; while (t < s) { const p = J.joueur.pos, wx = Q[i][0] - p.x, wz = Q[i][1] - p.z, l = Math.hypot(wx, wz); if (l < 0.4) break; const fx = Math.sin(CL.cam.yaw), fz = Math.cos(CL.cam.yaw); CL.ctrl.kx = (-fz * wx + fx * wz) / l; CL.ctrl.ky = (-fx * wx - fz * wz) / l; CL.step(1); t += 1 / 60; } T += t; if (t >= s) { CL.ctrl.kx = CL.ctrl.ky = 0; return { ok: false, T, ou: Q[i].join(', ') }; } } CL.ctrl.kx = CL.ctrl.ky = 0; CL.step(5); return { ok: true, T }; };
+    window.ZA = { lg, ech, marcher };
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 1440 + 10 * 60 + 30; CL.step(5); // (le mercredi 9, 10 h 30)
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+      if (DEFAUT === 'borne') col.boite(SI.ax - 0.5, 21.6, SI.ax + 0.5, 22.6);
+      if (DEFAUT === 'mur') col.boite(P.sud.x - 3, P.z1 - 0.2, P.sud.x + 3, P.z1 + 0.2);
+      // 1. le site à sa place : au sud de la départementale, entre l'imprimerie et le carrefour de la route de la Garenne, loin
+      // du chevet de l'église (emprise de l'église : jusqu'à x = 179,6)
+      const C = R.COTEAUX, G = R.GARENNE, cl = SI.cl;
+      log.push([`Solumatic aux Coteaux : le site clos de x = ${cl.o.toFixed(1)} à ${cl.e.toFixed(1)}, de z = ${cl.n.toFixed(1)} à ${cl.s.toFixed(1)}, au sud de la départementale, à ${(cl.o - 179.6).toFixed(0)} m du chevet de l'église (avant : 6 m) ; sa grille à l'est (z = ${SI.porte.z.toFixed(1)}), l'allée des Coteaux dans l'axe de la route de la Garenne (x = ${SI.ax})`,
+        cl.o > 240 && cl.e < 312 && cl.n > 13.5 && cl.s < C.z1 && cl.o - 179.6 > 60 && SI.ax === G.carrefour.x && SI.porte.x === cl.e && Math.abs(LS.dehors.x - (SI.X1 + 1.45)) < 0.01]);
+      // 2. à plat : le terrain du site, de l'allée et du trottoir ; le talus du coteau commence au-delà de la clôture
+      let haut = 0, ou = '';
+      for (let x = cl.o - 2; x <= SI.ax + 4.5; x += 1.3) for (let z = 13.6; z <= cl.s; z += 1.3) { const h = Math.abs(R.terrain(x, z)); if (h > haut) { haut = h; ou = x.toFixed(0) + ', ' + z.toFixed(0); } }
+      const talus = [15, 31, 46].map(d => R.terrain((cl.o + cl.e) / 2, C.z1 + d).toFixed(1));
+      log.push([`à plat (${haut.toFixed(3)} m au plus${ou && haut > 0.004 ? ', en ' + ou : ''}) ; derrière, le coteau remonte en talus (${talus.join(', ')} m à 15, 31 et 46 m)`, haut < 0.005 && +talus[0] > 2 && +talus[0] < 12 && +talus[2] > 20]);
+      // 3. rien sur les chaussées : le tour (son axe et ses deux files), l'allée des Coteaux, le carrefour, le parking (ses
+      // allées de circulation) ; ni boîte de collision, ni voiture garée
+      const libres = (Q, r) => Q.filter(([x, z]) => col.resoudre({ x, z }, r));
+      const pleins = [...libres(ech(LS.tour(0, 12)), 1.4), ...libres(ech(LS.tour(1.5, 12)), 1.1), ...libres(ech(LS.tour(-1.5, 12)), 1.1), ...libres(ech(SI.voie), 1.4), ...libres(ech([[300, 8.3], [332, 8.3]]), 1.4), ...libres(ech([[300, 11.7], [332, 11.7]]), 1.4), ...libres(ech([[G.S.x, -10], [G.S.x, 6]]), 1.4)];
+      log.push([`rien sur les chaussées : le tour de Solumatic, l'allée des Coteaux, le carrefour${pleins.length ? ' ; OBSTACLE en ' + pleins.slice(0, 3).map(p => p[0].toFixed(1) + ', ' + p[1].toFixed(1)).join(' ; ') : ''}`, !pleins.length]);
+      // 4. le mobilier : les 200 premiers du registre à leurs numéros (l'ancien site : son mobilier resté à sa place, dans le
+      // jardin) ; celui du nouveau site au rang 12, à la suite, chez lui
+      {
+        const L = Lx.mobilier.liste; let a = 5381; const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0;
+        const neufs = L.filter(it => it.rang === 12), i12 = L.indexOf(neufs[0]), dansJ = L.filter(it => (it.rang ?? 0) < 2 && it.x > P.x0 && it.x < P.x1 && it.z > P.z0 && it.z < P.z1), n = {}; for (const it of dansJ) n[it.genre] = (n[it.genre] || 0) + 1;
+        log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}) ; dans le jardin, le mobilier de l'ancien site à sa place (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}) ; ${neufs.length} meubles neufs au rang 12 (${i12} à ${L.length - 1}), tous aux Coteaux`,
+          a === 1550506343 && L.every((it, k) => it.k === k) && n.lampadaire === 10 && n.borne === 5 && n.potelet === 2 && n.panneau === 2 && n.corbeille === 1 && n.poubelle === 2 && neufs.length >= 28 && i12 + neufs.length === L.length && neufs.every(it => it.x > 240 && it.z > 13.5)]);
+      }
+      // 5. l'église dégagée : plus de bâtiment entre le chevet et la route de la Garenne (le toit de Solumatic est aux Coteaux ;
+      // dans l'ancien site, aucune boîte qui arrête la caméra de plus de 5 m : la cabane du jardinier fait 4 m)
+      {
+        const toit = CL.scene.getObjectByName('toit Solumatic'); toit.geometry.computeBoundingBox(); const b = toit.geometry.boundingBox;
+        const gros = col.boites.filter(q => q.x0 > P.x0 + 0.5 && q.x1 < P.x1 - 0.5 && q.z0 > P.z0 + 0.5 && q.z1 < P.z1 - 0.5 && (q.x1 - q.x0 > 5 || q.z1 - q.z0 > 5) && q.haut);
+        log.push([`l'église dégagée : le bâtiment de Solumatic est aux Coteaux (son toit de x = ${b.min.x.toFixed(1)} à ${b.max.x.toFixed(1)}), plus rien de haut sur l'ancien terrain (${gros.length} boîte(s) de plus de 5 m)`, b.min.x > 250 && b.min.z > 20 && !gros.length]);
+      }
+      // 6. le jardin : son enceinte, le bassin, le kiosque (on y monte), les bancs
+      {
+        const k = P.kiosque, B = P.bassin, hk = R.sol(k.x, k.z), hb = col.resoudre({ x: B.x, z: B.z }, 0.3), nb = JA.bancs.length;
+        const bancsLibres = JA.bancs.every(([x, z, cap]) => !col.resoudre({ x: x + Math.sin(cap) * 0.85, z: z + Math.cos(cap) * 0.85 }, 0.3));
+        log.push([`le jardin du Presbytère : clos de x = ${P.x0.toFixed(1)} à ${P.x1}, de z = ${P.z0.toFixed(1)} à ${P.z1} (l'ancien site de Solumatic), le bassin au milieu (on n'y entre pas : ${!!hb}), le kiosque (son plancher à ${hk.toFixed(2)} m), ${nb} bancs, la place libre devant chacun (${bancsLibres})`,
+          !!JA && P.x1 - P.x0 > 55 && P.z1 - P.z0 > 55 && hb && hk > 0.5 && hk < 0.7 && nb === 8 && bancsLibres]);
+      }
+      // 7. à pied : par les trois entrées jusqu'à la promenade ; du pied du chœur de l'église (le trottoir de la rue du Chevet)
+      // par le passage, la courette et le portillon du chevet jusqu'au bassin ; sur le kiosque par ses marches ; les murs arrêtent
+      {
+        const B = P.bassin, k = P.kiosque;
+        J.joueur.placer(P.sud.x, P.z1 + 6, Math.PI); CL.step(10); const a = marcher([[0, 0], [P.sud.x, P.z1 - 4], [P.sud.x, P.s]]);
+        J.joueur.placer(P.nord.x, P.z0 - 5, 0); CL.step(10); const b = marcher([[0, 0], [P.nord.x, P.z0 + 4], [P.nord.x, P.n]]);
+        J.joueur.placer(166, -40.4, Math.PI / 2); CL.step(10); const c = marcher([[0, 0], [176, -40.6], ...JA.sentier, [P.o, B.z], [B.x - B.tour + 0.5, B.z]]);
+        const pc = { x: J.joueur.pos.x, z: J.joueur.pos.z };
+        const am = Math.PI * 0.75, ux = Math.cos(am), uz = Math.sin(am); J.joueur.placer(k.x + ux * (k.r + 3), k.z + uz * (k.r + 3), 0); CL.step(10); const d = marcher([[0, 0], [k.x + ux * 0.5, k.z + uz * 0.5]], 8), yk = J.joueur.pos.y;
+        J.joueur.placer(P.x1 + 3, -75, -Math.PI / 2); CL.step(10); marcher([[0, 0], [P.x1 - 4, -75]], 3); const mur = J.joueur.pos.x;
+        log.push([`à pied : par la grille du sud (${a.ok}, ${a.T.toFixed(0)} s), par la grille du nord (${b.ok}), du pied du chœur au bassin par la courette et le portillon du chevet (${c.ok}${c.ok ? '' : ', arrêté vers ' + c.ou}, ${c.T.toFixed(0)} s, arrivé en ${pc.x.toFixed(1)}, ${pc.z.toFixed(1)}) ; on monte sur le kiosque (${d.ok}, y = ${yk.toFixed(2)}) ; le mur de l'est arrête (x = ${mur.toFixed(2)})`,
+          a.ok && b.ok && c.ok && d.ok && yk > 0.5 && mur > P.x1 + 0.2]);
+      }
+      // 8. ceux qui y vivent (habitants.js) : le jardinier, la dame du banc, les promeneurs, les moineaux ; leurs chemins hors
+      // des murs et des bancs ; la nuit, personne
+      {
+        const H = CL.habitants, Q = H.Q.find(q => q.nom === 'jardin');
+        CL.teleporter(P.bassin.x + 9, P.bassin.z + 12, Math.PI); CL.step(60 * 25);
+        const de = H.liste.filter(g => g.q.nom === 'jardin'), la = de.filter(g => g.present), dedans = la.filter(g => g.p.pos.x > P.x0 - 1 && g.p.pos.x < P.x1 + 1 && g.p.pos.z > P.z0 - 4 && g.p.pos.z < P.z1 + 6);
+        const isi = H.par.isidore, leo = H.par.leontine;
+        const pris = Q ? Q.A.filter(([u, v]) => ech([Q.N[u], Q.N[v]], 0.4).some(([x, z]) => col.resoudre({ x, z }, 0.28))) : [['?', '?']];
+        J.minutes = 1440 + 23 * 60; CL.step(60 * 6);
+        const nuit = H.liste.filter(g => g.q.nom === 'jardin' && g.present && g.p.m.groupe.visible).length;
+        J.minutes = 1440 + 10 * 60 + 40; CL.step(30);
+        log.push([`le jardin vit : ${de.length} habitants (${la.length} dehors à 10 h 30 un mercredi, ${dedans.length} dans le jardin ou à sa porte) ; Isidore, le jardinier (${isi && isi.act ? isi.act.pose : 'absent'}) ; Léontine sur son banc (${leo && leo.act ? leo.act.pose : 'absente'}) ; les moineaux (${!!(Q && Q.betes)}) ; ${Q ? Q.A.length : 0} chemins, aucun dans un mur ni un banc${pris.length ? ' : PRIS ' + pris.map(a => a.join('-')).join(', ') : ''} ; la nuit, personne (${nuit})`,
+          !!Q && de.length === 6 && la.length >= 4 && dedans.length === la.length && isi && isi.act && leo && leo.act && leo.act.pose === 'assis' && Q.betes && !pris.length && nuit === 0]);
+      }
+      // 9. le réseau : les trajets des missions comme avant le déménagement (au mètre près), Solumatic par l'allée des Coteaux,
+      // aucune ligne dans le jardin
+      {
+        const Rz = J.reseau, pts = { depart: Lx.depart, chai: Lx.chai, entrepot: Lx.entrepot.arret, entrepotArr: Lx.entrepot.arrivee, labo: Lx.arrets.labo, epicerie: Lx.arrets.epicerie, cave: Lx.arrets.cave, bar: Lx.arrets.bar, treille: Lx.arrets.treille, auberge: Lx.arrets.auberge, coop: Lx.cooperative.portail, placette: Lx.tunnel.placette, chateau: Lx.arrets.chateau, gare: Lx.quartier.gare };
+        const ecarts = [], mes = {};
+        for (const k in TRAJETS) { const [a, b] = k.split('>'), l = lg(Rz.itineraire(pts[a], pts[b])); mes[k] = +l.toFixed(1); if (TRAJETS[k] !== null && l > TRAJETS[k] + 1) ecarts.push(k + ' ' + TRAJETS[k] + ' -> ' + l.toFixed(1)); }
+        const s = Rz.itineraire(Lx.depart, LS.dehors), parAllee = s.some(([x, z]) => Math.abs(x - SI.ax) < 0.1 && z > 15 && z < SI.zv + 0.1), bout = s[s.length - 1];
+        const dansJardin = Object.values(mes).length && [Rz.itineraire(Lx.depart, { x: P.bassin.x, z: P.bassin.z }), Rz.itineraire(Lx.tunnel.placette, { x: P.bassin.x, z: P.bassin.z })].some(it => it.some(([x, z]) => x > P.x0 + 1 && x < P.x1 - 1 && z > P.z0 + 1 && z < P.z1 - 1));
+        log.push([`le réseau : ${Object.keys(TRAJETS).length} trajets des missions (l'imprimerie, le labo, la coopérative, la tournée, le tunnel) pas plus longs qu'avant${ecarts.length ? ' ; ALLONGÉS : ' + ecarts.join(' ; ') : ''} ; du domaine à Solumatic, ${lg(s).toFixed(0)} m, par l'allée des Coteaux (${parAllee}), jusqu'à ${Math.hypot(bout[0] - LS.dehors.x, bout[1] - LS.dehors.z).toFixed(1)} m de la porte ; aucune ligne dans le jardin (${!dansJardin})`,
+          !ecarts.length && parAllee && Math.hypot(bout[0] - LS.dehors.x, bout[1] - LS.dehors.z) < 6 && !dansJardin, mes]);
+      }
+      // 10. la mini-carte : aux Coteaux, hors de la zone de jeu, le fond reste clair (la chaussée du tour, le bâtiment) ; le
+      // jardin : ses allées claires là où était le bâtiment
+      {
+        const cv = CL.monde.carte, c = cv.getContext('2d'), ECH = cv.width / 720, pix = (x, z) => [...c.getImageData(Math.round((x + 380) * ECH), Math.round((z + 380) * ECH), 1, 1).data].slice(0, 3);
+        const lum = p => (p[0] + p[1] + p[2]) / 3, bat = pix((SI.X0 + SI.X1) / 2, (SI.Z0 + SI.Z1) / 2), route = pix(SI.o, (SI.n + SI.s) / 2), pre = pix(SI.cl.e - 2.7, SI.porte.z + 9), loin = pix(300, 150), allee = pix(P.o, P.bassin.z), pelouse = pix(P.bassin.x + 10, P.bassin.z - 10);
+        log.push([`la mini-carte : aux Coteaux, le bâtiment clair (${bat}), la route du tour grise (${route}), la pelouse claire (${pre}) et, au-delà, le fond assombri (${loin}) ; au jardin, la promenade (${allee}) sur la pelouse (${pelouse})`,
+          lum(bat) > 200 && lum(route) < 140 && pre[1] > 140 && lum(loin) < lum(pre) - 30 && lum(allee) > lum(pelouse) + 30]);
+      }
+      // 11. le sol : l'enrobé du tour et de l'allée, les pavés du trottoir, le gravier de la promenade du jardin
+      {
+        const N = (x, z) => CL.natureSol(x, z);
+        const s = [N(SI.e, (SI.n + SI.s) / 2), N(SI.ax, 22), N(SI.X1 + 1.5, (SI.Z0 + SI.Z1) / 2), N(P.o, P.bassin.z), N(P.bassin.x - 12, P.bassin.z - 5)];
+        log.push([`le sol : le tour (${s[0]}), l'allée des Coteaux (${s[1]}), le trottoir du bâtiment (${s[2]}), la promenade du jardin (${s[3]}), sa pelouse (${s[4]})`, s[0] === 'asphalte' && s[1] === 'asphalte' && s[2] === 'paves' && s[3] === 'gravier' && s[4] === 'herbe']);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    CL.ctrl.kx = 0; CL.ctrl.ky = 0;
+    return log;
+  }, DEFAUT, TRAJETS);
+  for (const [msg, c, mes] of r) { ok(c, msg); if (mes && process.env.TRAJETS) console.log('     trajets : ' + JSON.stringify(mes)); }
+  // 12. en van, puis en tracteur, en conduite assistée : du bourg (la départementale, devant le laboratoire) jusqu'à Solumatic,
+  // par le carrefour, l'allée des Coteaux, la grille et la route du tour ; et retour
+  r = await ev(() => {
+    const J = CL.jeu, LS = J.lieux.solumatic, SI = LS.site, log = [];
+    // la conduite assistée vers c (comme les bancs tunnel et quartier)
+    const aller = (c, max = 60 * 120) => {
+      const M = CL.mission, C = CL.ctrl, Rz = J.reseau;
+      let pts = Rz.itineraire(CL.tr.pos, c);
+      const avant = { route: Object.getOwnPropertyDescriptor(M, 'route'), cible: Object.getOwnPropertyDescriptor(M, 'cible') };
+      Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      let t = 0, chocs = 0, ou = '', arret = 0, grille = false, tour = 0;
+      C.id = 1; C.jx = 0; C.jy = 0;
+      for (let k = 0; k < max; k++) {
+        CL.step(1); t++;
+        const p = CL.tr.pos;
+        if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`; }
+        if (Math.abs(p.x - SI.porte.x) < 1.5 && Math.abs(p.z - SI.porte.z) < 2.4) grille = true;
+        if (p.x < SI.e + 2.9 && p.x > SI.o - 2.9 && p.z > SI.n - 2.9 && p.z < SI.s + 2.9) tour++;
+        const d = Math.hypot(p.x - c.x, p.z - c.z);
+        if (Math.abs(CL.tr.v) < 0.2) arret++; else arret = 0;
+        if (d < 7 && arret > 40) break;
+        if (k % 30 === 0 && Math.hypot(p.x - pts[pts.length - 1][0], p.z - pts[pts.length - 1][1]) > 3 && arret > 600) pts = Rz.itineraire(CL.tr.pos, c);
+      }
+      C.id = null; CL.step(20); delete M.route; delete M.cible;
+      if (avant.route) Object.defineProperty(M, 'route', avant.route); if (avant.cible) Object.defineProperty(M, 'cible', avant.cible);
+      const d = Math.hypot(CL.tr.pos.x - c.x, CL.tr.pos.z - c.z);
+      return { t: (t / 60).toFixed(0), chocs: chocs + ou, d: d.toFixed(1), x: CL.tr.pos.x.toFixed(1), z: CL.tr.pos.z.toFixed(1), ok: d < 8 && !chocs, grille, tour };
+    };
+    try {
+      for (const genre of ['van', 'tracteur']) {
+        const v = CL.vehicule(genre);
+        if (J.auVolant) { const w = J.veh, l = J.lieux[w.genre]; CL.agir(); CL.finirGeste(); CL.step(5); if (l) w.p.placer(l.x, l.z, l.h); CL.step(2); }
+        for (let k = 0; k < 40 && !(J.auVolant && J.veh === v); k++) { const a = k * 0.5; J.joueur.placer(v.p.pos.x + Math.cos(a) * 2.6, v.p.pos.z + Math.sin(a) * 2.6, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
+        if (!(J.auVolant && J.veh === v)) { log.push([`au volant du ${genre}`, false]); continue; }
+        CL.teleporter(140, 11.7, Math.PI / 2); CL.step(30);
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+        // (comme le GPS, gps.js : on s'arrête au bout de l'itinéraire, sur la route du tour, devant la porte)
+        const it = J.reseau.itineraire(CL.tr.pos, LS.dehors), bout = { x: it[it.length - 1][0], z: it[it.length - 1][1] };
+        const a = aller(bout); a.d = Math.hypot(CL.tr.pos.x - LS.dehors.x, CL.tr.pos.z - LS.dehors.z).toFixed(1);
+        for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
+        const b = aller({ x: 140, z: 8.3 });
+        log.push([`en ${genre}, du bourg à Solumatic en conduite assistée (${a.t} s, arrêté à ${a.d} m de la porte, en ${a.x}, ${a.z}), par la grille (${a.grille}) et la route du tour (${a.tour} images), aucun choc (${a.chocs}) ; et retour au bourg (${b.t} s, à ${b.d} m, aucun choc : ${b.chocs})`,
+          a.ok && +a.d < 8 && a.grille && a.tour > 30 && b.ok && b.grille && b.tour > 30]);
+      }
+      if (J.auVolant) { const w = J.veh, l = J.lieux[w.genre]; CL.agir(); CL.finirGeste(); CL.step(5); if (l) w.p.placer(l.x, l.z, l.h); CL.step(2); }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // 13. entrer (un jeudi à 10 h : l'équipe est là), sortir ; la nuit : les lumières du site et du jardin, personne
+  r = await ev(() => {
+    const J = CL.jeu, S = CL.solu, M = CL.monde, LS = J.lieux.solumatic, P = J.lieux.jardin.plan, log = [], etq = t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t));
+    try {
+      // (les habitants de la station et du centre de secours, créés en approchant, un par image : on les laisse arriver)
+      J.minutes = 2 * 1440 + 10 * 60; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(240);
+      const propose = etq('Entrer chez Solumatic'), n0 = CL.scene.children.length;
+      CL.agir(); CL.finirGeste(); CL.step(20);
+      const n1 = CL.scene.children.length, la = S.gens.filter(g => g.etat !== 'absent'), SI = LS.site, dans = la.filter(g => g.dehors || (g.p.pos.x > SI.X0 && g.p.pos.x < SI.X1 && g.p.pos.z > SI.Z0 && g.p.pos.z < SI.Z1));
+      const c = CL.camera.position;
+      log.push([`chez Solumatic, un jeudi à 10 h : « Entrer » (${propose}), dedans (${J.dedans}), l'extérieur retiré de la scène (${n0} -> ${n1} objets), ${S.gens.length} de l'équipe, ${la.length} là, tous dans le bâtiment (${dans.length}) ; la caméra à hauteur d'homme (y = ${c.y.toFixed(2)})`,
+        propose && J.dedans === 'solumatic' && CL.isoles && n1 < 60 && M.interieurSolu.visible && S.gens.length === 22 && la.length >= 18 && dans.length === la.length && c.y > 1.5 && c.y < 2.75]);
+      CL.teleporter(LS.dedans.x - 0.3, LS.dedans.z, Math.PI / 2); CL.step(10);
+      const sortir = etq('Sortir'); CL.agir(); CL.finirGeste(); CL.step(5);
+      log.push([`on ressort : dehors (${!J.dedans}), l'extérieur revenu (${CL.scene.children.length} objets), le toit, devant la porte (x = ${CL.joueur.pos.x.toFixed(1)})`, sortir && !J.dedans && !CL.isoles && CL.scene.children.length === n0 && M.toitSolu.visible && !M.interieurSolu.visible && CL.joueur.pos.x > LS.seuil.x - 0.2]);
+      // Romane fume devant l'entrée, à sa place, à 7 h 54
+      J.minutes = 1440 + 7 * 60 + 54; S.horaires(true); CL.teleporter(LS.dehors.x + 6, LS.dehors.z + 4, -2); CL.step(60);
+      const ro = S.gens.find(g => g.id === 'romane'), dr = ro ? Math.hypot(ro.p.pos.x - LS.fumeur.x, ro.p.pos.z - LS.fumeur.z) : 99;
+      log.push([`Romane fume devant l'entrée à 7 h 54 (${ro ? ro.etat : 'pas créée'}, à ${dr.toFixed(2)} m de sa place)`, ro && ro.etat === 'fume' && dr < 0.6]);
+      // la nuit
+      const Lm = CL.scene.getObjectByName('lumières Solumatic'), jour = Lm && !Lm.visible;
+      J.minutes = 1440 + 21 * 60 + 30; S.horaires(true); CL.step(10);
+      const nuit = Lm && Lm.visible && Lm.material.opacity > 0.5, la2 = S.gens.filter(g => g.etat !== 'absent').length;
+      log.push([`la nuit : les lumières de Solumatic éteintes le jour (${jour}), allumées à 21 h 30 (${nuit}) ; plus personne (${la2})`, jour && nuit && la2 === 0]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // 14. le coût, vu de la grille de Solumatic et du milieu du jardin (palier haut)
+  for (const [nom, x, z, h] of [['Solumatic, de l\'allée', 317.5, 20, -0.6], ['le jardin, de la grille du sud', 208.5, -40, Math.PI]]) {
+    const b = await ev((x, z, h) => { CL.jeu.minutes = 1440 + 11 * 60; CL.photo(); CL.teleporter(x, z, h); CL.step(90); return CL.bench(40); }, x, z, h);
+    console.log('     ' + nom + ' : ' + JSON.stringify(b));
+  }
+  // les captures : de jour et de nuit, à pied et de haut
+  if (!process.env.SANSVUES) {
+    for (const [nom, v, h, tp] of [['solumatic-dessus', [283, 110, 45, 283, 0, 44.9], 11], ['solumatic-carrefour', [330, 14, -6, 292, 2, 40], 11], ['solumatic-departementale', [262, 2.2, 9, 290, 3, 40], 11, [262, 11]], ['solumatic-grille', [317, 2.0, 22, 300, 2, 44], 11, [317, 22]],
+      ['solumatic-devanture', [268, 3, 84, 274, 2, 60], 11], ['solumatic-nuit', [322, 5, 12, 292, 2, 42], 21.5], ['za-dessus', [262, 230, -20, 262, 0, -20.1], 11], ['jardin-dessus', [216, 95, -75, 216, 0, -75.1], 11], ['jardin-grille', [208.5, 2.2, -36, 210, 1.6, -70], 11, [208.5, -38]],
+      ['jardin-bassin', [221, 2.2, -60.5, 210, 1.0, -78], 11, [222, -62]], ['jardin-kiosque', [213, 1.9, -80, 222, 1.8, -89], 15.5, [213, -79]], ['jardin-eglise', [240, 9, -90, 196, 4, -66], 11], ['jardin-chevet', [187.6, 1.8, -52, 187.2, 1.5, -40], 11, [187.6, -53]], ['jardin-nord', [214, 3, -118, 210, 1, -90], 11], ['jardin-nuit', [221, 2.2, -60.5, 210, 1.0, -78], 21.5, [222, -62]]]) {
+      await ev((v, h, tp) => { CL.jeu.minutes = 1440 + h * 60; const t = tp || [v[3], v[5]]; CL.teleporter(t[0], t[1], 0); CL.step(40); CL.photo(...v); CL.step(3); }, v, h, tp);
+      await capture(nom);
+    }
+    await ev(() => CL.photo());
+  }
 }
 
 if (scenario === 'design') {
@@ -13066,7 +13290,7 @@ if (scenario === 'scintillement') {
   };
   const LIEUX = [
     ['dehors', null, [['les Varennes, le tabac', -32.9, -125, 3.14], ['les Varennes, Le Cabernet', 2.1, -125, 3.14], ['la Garenne, le carrefour', 316, 4.5, 0.74],
-      ['la rue de la zone', 208.5, -54.2, 3.14], ['Solumatic, le tour', 232.3, -68.1, 4.71], ['la coopérative, l\'accueil', 158.5, -293.5, 6.28], ['le bourg, les bordures', -80, 10, -0.53]]],
+      ['la rue de la zone', 208.5, -40, 3.14], ['Solumatic, le tour', 293.3, 53.7, 4.71], ['la coopérative, l\'accueil', 158.5, -293.5, 6.28], ['le bourg, les bordures', -80, 10, -0.53]]],
     ['le bureau du chai', () => { const BU = CL.jeu.lieux.bureau; CL.photo(); CL.teleporter(-81.4, -59.4, Math.PI); CL.step(5); CL.jeu.joueur.placer(BU.dehors.x - 0.6, BU.dehors.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(20); const z = BU.zone; return { bureau: [z.x0, z.x1, z.z0, z.z1, 0] }; },
       [['la porte', 'bureau', 1], ['vers la fenêtre', 'bureau', 0]]],
     ['la maison', () => { const BU = CL.jeu.lieux.bureau; CL.photo(); CL.jeu.joueur.placer(BU.dedans.x, BU.dedans.z, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10); CL.teleporter(-100, -57.4, Math.PI); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(30); const o = {}; for (const [P, y0, suf] of [[CL.PIECES_MAISON, 0, ''], [CL.PIECES_HAUT_MAISON, CL.ETAGE_MAISON.y, '-haut']]) for (const k in P) { const r = P[k], a = Array.isArray(r[0]) ? r[0] : r; o[k + suf] = [a[0], a[2], a[1], a[3], y0]; } return o; },
@@ -13343,7 +13567,7 @@ if (scenario === 'lissage-rendu') {
   await E('vignes', () => { CL.teleporter(-130, 60, 0); });
   await E('Grands Champs', () => { CL.teleporter(-55, 150, 0); });
   await E('château', () => { const C = CL.relief.CHATEAU; CL.teleporter(C.x - 3, C.z - 23, 0.3); });
-  await E('Solumatic, dehors', () => { CL.teleporter(208.5, -38, Math.PI); });
+  await E('Solumatic, dehors', () => { CL.teleporter(317.5, 17, -0.6); });
   await E('tonnellerie', () => { CL.teleporter(222.5, -30.5, 0.9); });
   await E('Grand Panier', () => { const g = CL.jeu.lieux.restaurateurs.grandpanier.arret; CL.teleporter(g.x, g.z, Math.PI); });
   await E('chai, dedans', () => { CL.teleporter(-70, -52, Math.PI / 2); }, 60);
@@ -15364,10 +15588,11 @@ if (scenario === 'tunnel') {
       const R = J.reseau, Q = J.lieux.quartier;
       const a = R.itineraire(L.placette, { x: L.carrefour.x - 8, z: 8.3 }), b = R.itineraire({ x: -90, z: -1 }, J.lieux.arrets.chateau);
       log.push([`la route de la Garenne dans le réseau : de la placette des Varennes à la départementale (${a.length} points), par le tunnel (${TT.parTunnel(a)}) ; vers le château, l'itinéraire ne la prend pas (${!b.some(([x, z]) => x > 50 && z < -100)})`, a.length > 10 && TT.parTunnel(a) && !b.some(([x, z]) => x > 50 && z < -100)]);
-      const c = R.itineraire(Q.supermarche, { x: 95, z: -30 }), parSolu = c.some(([x, z]) => Math.abs(x - G.acces) < 0.5 && z > -106 && z < -99);
-      log.push([`le site de Solumatic n'est pas un raccourci : du supermarché à la place du bourg, l'itinéraire ne passe pas par son accès arrière (${!parSolu})`, !parSolu]);
-      const d = R.itineraire({ x: 280, z: 10 }, L.acces), e = R.itineraire({ x: 212, z: -80 }, L.acces);
-      log.push([`l'accès arrière : de la départementale, par le tunnel (${TT.parTunnel(d)}) ; du tour de Solumatic, par sa grille (${!TT.parTunnel(e) && e.length < 8})`, TT.parTunnel(d) && !TT.parTunnel(e)]);
+      // (27/12/2026 : Solumatic a déménagé aux Coteaux ; son accès arrière est devenu l'embranchement du jardin du Presbytère)
+      const c = R.itineraire(Q.supermarche, { x: 95, z: -30 }), parJardin = c.some(([x, z]) => x > 186 && x < 247 && z > -106 && z < -44.7);
+      log.push([`le jardin du Presbytère n'est pas un raccourci : du supermarché à la place du bourg, l'itinéraire n'y passe pas (${!parJardin})`, !parJardin]);
+      const d = R.itineraire({ x: 280, z: 10 }, L.acces), e = R.itineraire(J.lieux.solumatic.dehors, { x: 280, z: 10 }), le = e.reduce((s, p, k) => s + (k ? Math.hypot(p[0] - e[k - 1][0], p[1] - e[k - 1][1]) : 0), 0);
+      log.push([`la grille du nord du jardin : de la départementale, par le tunnel (${TT.parTunnel(d)}) ; de Solumatic à la départementale, par l'allée des Coteaux, sans le tunnel (${!TT.parTunnel(e)}, ${le.toFixed(0)} m)`, TT.parTunnel(d) && !TT.parTunnel(e) && le < 260]); // (le tour de Solumatic est à sens unique : on en fait le tour pour ressortir)
       // le terrain : rien au-dessus de la chaussée à l'air libre ; au-dessus du tunnel, la colline couvre la voûte
       const T = CL.relief.TRACE_G;
       let haut = 0, ou = '';
@@ -15401,7 +15626,7 @@ if (scenario === 'tunnel') {
         const hors = J.veh.m.phares.groupe.visible;
         log.push([`ressorti de jour, les phares s'éteignent (${!hors})`, !hors || CL.relief.sousVoute(CL.tr.pos.x, CL.tr.pos.z)]);
         a = TT.aller(L.acces);
-        log.push([`en ${genre}, de la départementale à l'accès arrière de Solumatic, par le tunnel (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok && a.dedans > 60 * 5]);
+        log.push([`en ${genre}, de la départementale à la grille du nord du jardin du Presbytère, par le tunnel (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs})`, a.ok && a.dedans > 60 * 5]);
       }
       CL.agir(); CL.finirGeste(); CL.step(5);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
@@ -15693,7 +15918,7 @@ if (scenario === 'tunnel') {
   // les captures ; dedans, le point de vue d'après l'axe du tunnel ([s, v, y] : relief.js, pointAxe)
   for (const [nom, v, h] of [['tete-ouest', [244, 5, -110, 268, 4, -116], 11], ['tete-ouest-pres', [258, 2.2, -112, 268, 4.5, -116.5], 11], ['tete-sud', [320, 5, 8, 316, 4, -24], 15],
     ['dedans', [316.5, 2.2, -55, 314, 2.5, -80], 11], ['niche', [[45, 2, 1.8], [37, -4.6, 1.3]], 11], ['issue', [[66, -2, 1.8], [61, 4.6, 1.4]], 11], ['entree', [271, 2.5, -114.5, 290, 2, -110], 11],
-    ['acces-solumatic', [208, 6, -125, 208.5, 1, -100], 11], ['panneaux', [205, 2.2, -113.5, 240, 1.8, -111.5], 11], ['carrefour', [300, 6, 20, 316, 1, 0], 11], ['vue-placette', [50, 8, -118, 90, 1, -122], 11], ['nuit', [244, 5, -110, 268, 4, -116], 21.5], ['nuit-dedans', [[8, 1.6, 2.2], [30, 0, 2.5]], 21.5]]) {
+    ['grille-jardin', [208, 6, -125, 208.5, 1, -100], 11], ['panneaux', [205, 2.2, -113.5, 240, 1.8, -111.5], 11], ['carrefour', [300, 6, 20, 316, 1, 0], 11], ['vue-placette', [50, 8, -118, 90, 1, -122], 11], ['nuit', [244, 5, -110, 268, 4, -116], 21.5], ['nuit-dedans', [[8, 1.6, 2.2], [30, 0, 2.5]], 21.5]]) {
     await ev((v, h) => {
       CL.jeu.minutes = h * 60; CL.teleporter(250, -116, Math.PI / 2); CL.step(20);
       if (v.length === 2) { const m = ([s, w, y]) => { const A = CL.relief.pointAxe(s); return [A.x - A.dz * w, y, A.z + A.dx * w]; }; v = [...m(v[0]), ...m(v[1])]; }
@@ -15957,7 +16182,7 @@ if (scenario === 'cooperative') {
       // parcelles, au labo, à l'entrepôt, à Solumatic, au quartier
       const CO = R.COOP, surCoop = (x, z) => (x > CO.x0 - 2 && x < CO.x1 && z > CO.z0 && z < CO.z1) || (R.procheCoop(x, z, 3).d < 3 && R.PROCHE_C.i > 14);
       const dans = it => { for (let i = 1; i < it.length; i++) for (let k = 0; k <= 8; k++) { const x = it[i - 1][0] + (it[i][0] - it[i - 1][0]) * k / 8, z = it[i - 1][1] + (it[i][1] - it[i - 1][1]) * k / 8; if (surCoop(x, z)) return true; } return false; };
-      const buts = [...Object.entries(L.arrets), ['entrepot', L.entrepot && L.entrepot.depot], ['supermarche', L.quartier.supermarche], ['placette', L.tunnel.placette], ['acces Solumatic', L.tunnel.acces], ['chai', L.chai], ['maison', L.maison]].filter(([, b]) => b);
+      const buts = [...Object.entries(L.arrets), ['entrepot', L.entrepot && L.entrepot.depot], ['supermarche', L.quartier.supermarche], ['placette', L.tunnel.placette], ['grille du jardin', L.tunnel.acces], ['chai', L.chai], ['maison', L.maison]].filter(([, b]) => b);
       const pris = [];
       for (const [nom, b] of buts) for (const de of [{ x: -99, z: -55 }, { x: -82, z: -52 }, { x: 100, z: 0 }]) { const it = RS.itineraire(de, b); if (dans(it)) pris.push(nom); }
       log.push([`aucun autre itinéraire ne passe par la coopérative (${buts.length} destinations, depuis le domaine, le chai, le bourg${pris.length ? ' ; la prennent : ' + pris.join(', ') : ''})`, !pris.length]);
@@ -17903,7 +18128,7 @@ if (scenario === 'habitants') {
   // de calculé loin des quartiers ; le coût ; captures.
   const r = await ev(() => {
     const log = [], J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
-    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134], marche: [66, 56], stade: [56, 139], station: [184, 40], secours: [184.3, 88], sante: [61, -125], hauts: [85, -100], garenne: [118, -170], 'midi-moulin': [-10, 138], 'midi-avenue': [44, 138] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
+    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134], marche: [66, 56], stade: [56, 139], station: [184, 40], secours: [184.3, 88], sante: [61, -125], hauts: [85, -100], garenne: [118, -170], 'midi-moulin': [-10, 138], 'midi-avenue': [44, 138], jardin: [214, -62] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
     const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
     const voir = (q, n = 40) => { CL.teleporter(...VUES[q], 0); CL.step(n); };
     const tous = (n = 40) => { for (const q in VUES) voir(q, n); };
@@ -19269,7 +19494,8 @@ if (scenario === 'saut') {
       `${nom} : ni en avançant contre, ni en sautant, ni en courant (${R.rien ? 'pas d\'obstacle devant' : R.passe ? 'FRANCHI' : 'arrêté'} ; dedans ${R.dedans} images ; ${R.modes && R.modes.length ? 'franchissement : ' + R.modes.join(', ') : 'aucun franchissement'})`);
   };
   await arreter('un mur de jardin du bourg (2,1 m)', 40.2, 1.9, Math.PI);
-  await arreter('la clôture de Solumatic (2 m)', 220, -44.1, Math.PI);
+  await arreter('la clôture de Solumatic (2 m)', 270, 14.9, 0);
+  await arreter('le mur du jardin du Presbytère (1,7 m)', 220, -43.8, Math.PI);
   await arreter('la palissade de la tonnellerie (1,2 m)', 213.15, -10, -Math.PI / 2);
   await arreter('le rond du chêne (on n\'y entre pas)', -99.5, -43.05, Math.PI);
   await arreter('le mur de la maison du domaine (qui a un étage)', -108.4, -64, Math.PI / 2);

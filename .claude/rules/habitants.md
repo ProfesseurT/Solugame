@@ -55,3 +55,4 @@ Déplacer un meuble, un mur ou une voiture garée de ces quartiers : relancer le
 
 (27/12/2026) Deux quartiers de plus, « midi-moulin » et « midi-avenue » (midi.js : `lieux.midi.quartiers`), au bout de `quartiers(L)`, et leurs deux groupes de fenêtres, tirés après les autres. Le banc va les voir (`VUES`).
 (27/12/2026) `gens(f)` : chaque habitant dehors et visible, pour les rencontres (rencontres.js : `f(g.p, g.w, 'habitant', rang, g)`) ; son prénom et ses mots (`HABITANTS[g.id]`, `g.act.dire`) y sont repris tels quels. Un quartier ajouté ici en profite tout seul. On l'arrête par `p.aServir`, comme pour un verre.
+(27/12/2026) Un quartier de plus, `jardin` (jardin.js `quartier`, `lieux.jardin.quartier`) : Isidore le jardinier, Léontine sur son banc, quatre promeneurs, six moineaux ; pas de fenêtres.

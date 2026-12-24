@@ -108,12 +108,28 @@ function chausseeN(x, z) {
   return null;
 }
 
+/* (27/12/2026) Les Coteaux, à l'entrée est de la commune, au sud de la départementale, en face de la route de la Garenne
+   (monde.js : Solumatic y a déménagé, loin du chevet de l'église ; son site clos, sa voie d'accès, le carrefour) : le pied du
+   coteau du sud-est mis à plat (les bâtiments sont à y = 0), sur les sommets du grand terrain (tous les 15,45 m : les
+   mailles bâties ont leurs quatre sommets à zéro). Le coteau est haut (30 m) : il se raccorde sur 46 m, trois mailles, en
+   un talus de la pente du versant d'origine (30 degrés). aCoteaux : ni arbre des collines ni balle de foin, de l'herbe
+   (à part de reserve : le tirage du monde ne bouge pas). SOLS_Z : la nature du sol des chaussées du site, de sa voie
+   d'accès et des allées du jardin du Presbytère (monde.js les y range : x0, z0, x1, z1, nature ; chausseeZ). */
+export const COTEAUX = { x0: 231, x1: 324.7, z0: 10, z1: 77.4 };
+export const aCoteaux = (x, z, m = 0) => horsRect(COTEAUX, x, z) < m + 3;
+export const SOLS_Z = [];
+function chausseeZ(x, z) {
+  for (let i = SOLS_Z.length - 1; i >= 0; i--) { const c = SOLS_Z[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; }
+  return null;
+}
+
 // Le relief avant la route : collines adoucies, plateau du château aplani (talus d'autant plus large que l'écart est grand),
 // la zone d'activités à plat
 export function avantRoute(x, z) {
   let h = naturelle(x, z) * adoucir(x, z);
   if (x > ZA.x0 - 40) h *= 1 - plat(x, z);
   if (x > 90 && z > 30) h *= 1 - platR(x, z); // (la rocade est : services.js)
+  if (x > 180 && z > 6) h *= lisse(horsRect(COTEAUX, x, z) / 46); // (les Coteaux : Solumatic, monde.js)
   if (x > 82 && z > 26 && z < 139) h *= lisse(horsRect(CLOS_B, x, z) / 30); // (clos.js)
   if (x < -40 && z > -5) h *= 1 - platF(x, z); // (la Croix-Verte et sa rue : faubourgs.js)
   if (x > 20 && x < 195 && z < -90 && z > -225) h *= lisse(horsNord(x, z) / 36); // (la Garenne : nord.js)
@@ -830,6 +846,7 @@ export function chaussee(x, z, y) {
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)
+  if (x > 184 && x < 326 && z > -112 && z < 80) { const c = chausseeZ(x, z); if (c) return c; } // (Solumatic aux Coteaux, le jardin du Presbytère : monde.js)
   if (x > 0 && x < 212 && z < 172 && (z > 12.9 || (x > 56 && x < 77 && z < -98 && z > -122))) { const c = chausseeS(x, z); if (c) return c; } // (les services de la commune : services.js)
   if (x > 56 && x < 156 && z < -74 && z > -188) { const c = chausseeN(x, z); if (c) return c; } // (les Hauts du Bourg, la Garenne : nord.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;

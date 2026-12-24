@@ -7,7 +7,7 @@
 // pignons, la cour du Cloître et ses trois maisons (le presbytère, la maison des chanoines, une maison enduite), leurs
 // jardins clos de murs ; à l'est, la placette du Cloître, la ruelle du Clos qui longe le mur de la vigne du voisin et le
 // flanc nord de l'église, puis la venelle du Chevet qui tourne derrière le chœur, bordée de cinq hautes maisons étroites
-// adossées à la clôture de Solumatic (deux à pans de bois, une à porche cocher, une à pignon sur rue), jusqu'au trottoir
+// adossées au mur du jardin du Presbytère (jardin.js ; jusqu'au 27/12/2026, la clôture de Solumatic ; deux à pans de bois, une à porche cocher, une à pignon sur rue), jusqu'au trottoir
 // du pied du chœur (la placette de la rue du Chevet : on fait le tour de l'église).
 // De grosses maisons d'époque du Val de Loire : deux étages et des combles, des toits d'ardoise hauts et pentus, des
 // lucarnes à fronton, de grandes souches de cheminée en brique et tuffeau, corniches, bandeaux, chaînes d'angle harpées,
@@ -377,7 +377,9 @@ export function construireVieuxBourg(K) {
   mur(104.2, F.cour - 0.3, 105.4, F.cour + 0.1, HM); mur(117.4, F.cour - 0.3, 121.0, F.cour + 0.1, HM); mur(131.6, F.cour - 0.3, 134.6, F.cour + 0.1, HM); // entre les maisons de la cour
   porteMur(119.0, F.cour + 0.1, 1, true, 1.0, '#7a8f6a'); porteMur(133.1, F.cour + 0.1, 1, true, 1.0, '#8e2a3b');
   mur(144.8, -79.75, 179.0, -79.35, 2.1); mur(144.4, -79.75, 144.8, -79.35, HM); porteMur(161.0, -79.35, 1, true, 1.3, '#6b4a30', 1.85);     // le mur du clos, sa porte de vigne
-  mur(F.chevet, -43.0, F.chevet + 0.4, -38.404, 2.3); porteMur(F.chevet, -40.7, -1, false, 1.0, '#4a6b5a'); mur(184.6, -43.0, 185.0, -38.404, 2.3); // la courette au bout de la venelle
+  // la courette au bout de la venelle (27/12/2026 : ses deux murs ouverts d'un passage de 1,3 m, la porte de jardin ôtée ; on la
+  // traverse pour gagner le portillon du jardin du Presbytère, jardin.js, là où était Solumatic)
+  mur(F.chevet, -43.0, F.chevet + 0.4, -41.35, 2.3); mur(F.chevet, -40.05, F.chevet + 0.4, -38.404, 2.3); mur(184.6, -43.0, 185.0, -41.35, 2.3); mur(184.6, -40.05, 185.0, -38.404, 2.3);
 
   /* -- le mail : quatre tilleuls, deux bancs, des bornes de pierre du côté du parking ; la croix de mission au coin du
      jardin du chevet, ses buis ; les arbres des jardins */
@@ -411,7 +413,7 @@ export function construireVieuxBourg(K) {
   arbre('fruitier', 107.6, -76.0, 4.8, 1.5);
   arbre('fruitier', 107.8, -96.7, 5.4, 1.8); arbre('fruitier', 113.0, -96.5, 5.0, 1.6); arbre('fruitier', 126.6, -96.5, 5.2, 1.7); arbre('erable', 141.2, -96.3, 7.6, 2.0);
   arbre('colonne', 119.2, -108.6, 11.5, 1.3); arbre('colonne', 133.1, -108.6, 10.8, 1.3);
-  arbre('tilleul', 141.8, -69.3, 8.8, 2.3); arbre('fruitier', 166.4, -70.4, 5.2, 1.7); arbre('tilleul', 171.3, -68.2, 9.0, 2.4); arbre('fruitier', 182.3, -40.7, 4.8, 1.5);
+  arbre('tilleul', 141.8, -69.3, 8.8, 2.3); arbre('fruitier', 166.4, -70.4, 5.2, 1.7); arbre('tilleul', 171.3, -68.2, 9.0, 2.4); arbre('fruitier', 182.3, -39.1, 4.8, 1.5); // (27/12/2026 : le fruitier de la courette, écarté de son passage vers le jardin du Presbytère)
 
   /* -- ce qu'on renverse (mobilier.js) : les poubelles à roulettes au pied des façades et des murs, les boîtes aux lettres
      sur leur poteau aux portes des jardins, les réverbères, les poteaux de la ligne */
