@@ -15,23 +15,55 @@
 // rien n'est lu ni écrit dans le navigateur (la partie de l'appareil, ses missions gagnées, ses prospects, sa caisse restent
 // tels quels) ; les missions se lisent toutes gagnées ; la page rechargée redonne le jeu fini tout neuf (une mission rejouée
 // depuis le téléphone aussi : l'adresse garde ?fin). main.js : lancer('fin').
+import { nettoyerDomaine } from './outils.js';
+
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
 const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true }; // (vrac : la mission 5, 12/12/2026)
 const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', V = 1;
 
+// Ce qui est relu du navigateur est une donnée comme une autre (audit de sécurité, 24/12/2026) : quelqu'un a pu l'écrire à la
+// main, une vieille version, un import, une extension. Rien d'abîmé n'empêche le jeu de démarrer : la partie n'est rendue
+// que si elle a la forme d'une partie (partieSaine), les missions gagnées que si elles valent true sous un nom de mission ;
+// le reste est ignoré (la clé est laissée telle quelle : la prochaine écriture la remet d'aplomb).
+const objet = o => !!o && typeof o === 'object' && !Array.isArray(o);
+const partieSaine = P => objet(P) && typeof P.mission === 'string' && Object.hasOwn(TOUTES, P.mission) && objet(P.etat) && Number.isFinite(P.minutes) && P.minutes >= 0 && P.minutes < 1e7 && Number.isFinite(P.ventes)
+  && (P.monde == null || objet(P.monde)) && (P.bureau == null || objet(P.bureau));
 const lire = () => {
-  try { const o = JSON.parse(localStorage.getItem(CLE)); if (o && o.v === V && o.gagnees && typeof o.gagnees === 'object') return o; } catch (_) { /* illisible, ou interdit */ }
+  try {
+    const o = JSON.parse(localStorage.getItem(CLE));
+    if (objet(o) && o.v === V && objet(o.gagnees)) {
+      const gagnees = {}; for (const id of Object.keys(TOUTES)) if (o.gagnees[id] === true) gagnees[id] = true;
+      return { v: V, gagnees, partie: partieSaine(o.partie) ? o.partie : null };
+    }
+  } catch (_) { /* illisible, ou interdit */ }
   return { v: V, gagnees: {}, partie: null };
 };
+// La caisse relue : { v, parties, meilleur: { medaille, corrections, temps, ca } } (l'accueil écrit le meilleur service : une
+// médaille inconnue l'arrêtait net, main.js meilleurService). Les prospects : { v, n, nl, r: { id: { s, ls: [{ s }] } } }, chaque
+// statut un mot (jamais un nom du prototype des objets : restaurateurs.js le cherche dans ses tables), ls une liste de commandes
+const MEDAILLES = ['or', 'argent', 'bronze'], mot = x => typeof x === 'string' && x.length <= 24 && !(x in {});
+const compte = x => Number.isFinite(x) && x >= 0 && x < 1e9;
+const caisseSaine = o => objet(o) && o.v === V && (o.parties == null || (Number.isInteger(o.parties) && o.parties >= 0 && o.parties < 1e6))
+  && (o.meilleur == null || (objet(o.meilleur) && MEDAILLES.includes(o.meilleur.medaille) && compte(o.meilleur.corrections) && compte(o.meilleur.temps) && compte(o.meilleur.ca)));
+const restosSains = o => objet(o) && o.v === V && (o.n == null || compte(o.n)) && (o.nl == null || compte(o.nl)) && (o.r == null || (objet(o.r)
+  && Object.values(o.r).every(x => objet(x) && (x.s == null || mot(x.s)) && (x.ls == null || (Array.isArray(x.ls) && x.ls.length <= 200 && x.ls.every(l => objet(l) && (l.s == null || mot(l.s))))))));
 // L'export (« Ma partie », partie.js) : les trois clés du jeu et les préférences, en un texte d'une ligne : « TG1. », une somme de
 // contrôle, puis le contenu en base64 (rien qu'un mail ou une messagerie abîme). Jamais l'inscription (prénom, email) : un
 // fichier se donne à d'autres.
 const ENTETE = 'TG1', PREFS = ['heros', 'radio', 'wtf', 'station', 'domaine'].map(k => 'tournee-generale-' + k);
 const somme = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const brut = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-const objet = o => !!o && typeof o === 'object' && !Array.isArray(o);
-// (un fichier peut venir d'un autre : aucun texte ne porte de balise, le téléphone et l'ordinateur écrivent du HTML)
-const sain = (o, n = 0) => n < 40 && (typeof o === 'string' ? !/[<>"]/.test(o) : typeof o !== 'object' || o === null || Object.entries(o).every(([k, v]) => !/[<>"]/.test(k) && sain(v, n + 1)));
+// Un fichier peut venir d'un autre (sain) : aucun texte ne porte de balise ni de guillemet (le téléphone et l'ordinateur
+// écrivent du HTML), aucune clé ne vise le prototype des objets (__proto__, constructor, prototype), aucun nombre n'est
+// infini (« 1e999 » se lit Infinity), rien n'est plus profond que 40 niveaux, et le tout ne compte pas plus de NOEUDS_MAX
+// valeurs (une partie en compte quelques milliers : un tableau d'un million de cases ne fige pas la reprise)
+const NOEUDS_MAX = 200000, TEXTE_MAX = 4000, INTERDITES = /^(__proto__|constructor|prototype)$/;
+const sain = (o, n = 0, C = { n: 0 }) => ++C.n <= NOEUDS_MAX && n < 40 && (typeof o === 'string' ? o.length <= TEXTE_MAX && !/[<>"]/.test(o)
+  : typeof o === 'number' ? Number.isFinite(o)
+    : typeof o !== 'object' || o === null || Object.entries(o).every(([k, v]) => k.length <= 80 && !/[<>"]/.test(k) && !INTERDITES.test(k) && sain(v, n + 1, C)));
+// les préférences d'un export : chacune une valeur connue (le personnage, la radio, le mode WTF, la station), le nom du
+// domaine nettoyé comme à la saisie ; une valeur inconnue n'est pas écrite
+const PREF = { heros: /^[a-z][a-z0-9]{0,23}$/, radio: /^(on|off)$/, wtf: /^(on|off)$/, station: /^[\w-]{1,24}$/ };
 // le carnet (succes.js) relu : { v, g: { clé: palier atteint }, n: { clé: compteur } }, rien que des nombres sous des clés courtes
 const nombres = (o, max) => objet(o) && Object.entries(o).every(([k, x]) => /^[\w-]{1,24}$/.test(k) && Number.isFinite(x) && x >= 0 && x <= max);
 const carnetSain = o => objet(o) && o.v === V && nombres(o.g, 9) && nombres(o.n, 1e9);
@@ -64,13 +96,13 @@ export const SAUVE = {
   },
   // Les restaurateurs du coin (restaurateurs.js), à part : qui l'on a rencontré, où en est chacun (relance, commande,
   // signature). Ce n'est pas une mission : rejouer une mission ne l'efface pas.
-  get restos() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(RESTOS)); if (o && o.v === V) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  get restos() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(RESTOS)); if (restosSains(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
   enregistrerRestos(o) { if (ESSAI || this.clos) return; try { localStorage.setItem(RESTOS, JSON.stringify({ v: V, ...o })); } catch (_) { /* navigation privée, ou plein */ } },
   // La caisse des portes ouvertes (mission4.js, caisse.js), à part : parties, le nombre de missions 4 commencées (chacune
   // tire ses commandes d'après son rang : tirer) ; meilleur, le meilleur service ({ medaille, corrections, temps, ca }).
   // Rejouer une mission ne l'efface pas : c'est ce qui fait changer les commandes d'une partie à l'autre.
   // (un essai : en mémoire, le temps de la page)
-  get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = JSON.parse(localStorage.getItem(CAISSE)); if (o && o.v === V) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
+  get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = JSON.parse(localStorage.getItem(CAISSE)); if (caisseSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
   enregistrerCaisse(o) { if (this.clos) return; if (ESSAI) { this.caisseEssai = { ...o, v: V }; return; } try { localStorage.setItem(CAISSE, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
   // Le carnet (succes.js), à part : les succès gagnés (g : le palier atteint) et les compteurs (n). Ni une mission rejouée ni
   // une partie remplacée ne l'effacent ; « recommencer de zéro » oui. (un essai : en mémoire, le temps de la page)
@@ -85,7 +117,8 @@ export const SAUVE = {
     b = btoa(b);
     return `${ENTETE}.${somme(b)}.${b}`;
   },
-  // un export relu et vérifié : { gagnees, partie, restos, caisse, carnet, prefs }, ou null (abîmé, incomplet, pas à nous). Ne touche à rien
+  // un export relu et vérifié : { gagnees, partie, restos, caisse, carnet, prefs }, ou null (abîmé, incomplet, pas à nous, piégé :
+  // sain). Ne touche à rien. Ce qu'il rend ne s'écrit que sous les clés du jeu (importer)
   lireExport(t) {
     try {
       const [e, s, b, trop] = String(t).replace(/\s+/g, '').split('.');
@@ -94,17 +127,25 @@ export const SAUVE = {
       if (!objet(o) || o.v !== V || !objet(o.jeu) || o.jeu.v !== V || !objet(o.jeu.gagnees) || !sain(o)) return null;
       const P = o.jeu.partie ?? null, gagnees = {};
       for (const id of Object.keys(TOUTES)) if (o.jeu.gagnees[id] === true) gagnees[id] = true;
-      if (P && !(objet(P) && TOUTES[P.mission] === true && objet(P.etat) && Number.isFinite(P.minutes) && Number.isFinite(P.ventes))) return null;
-      for (const x of [o.restos, o.caisse]) if (x != null && !(objet(x) && x.v === V)) return null;
-      if (o.carnet != null && !carnetSain(o.carnet)) return null; // (un export d'avant le carnet : sans, il reste vide)
-      const prefs = {}; for (const k of PREFS) if (objet(o.prefs) && typeof o.prefs[k] === 'string') prefs[k] = o.prefs[k];
-      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: o.carnet ?? null, prefs };
+      if (P !== null && !partieSaine(P)) return null;
+      if (o.restos != null && !restosSains(o.restos)) return null;
+      if (o.caisse != null && !caisseSaine(o.caisse)) return null;
+      if (o.carnet != null && !carnetSain(o.carnet)) return null;
+      const prefs = {};
+      for (const k of PREFS) {
+        const x = objet(o.prefs) && Object.hasOwn(o.prefs, k) ? o.prefs[k] : null, c = k.slice('tournee-generale-'.length);
+        if (typeof x !== 'string') continue;
+        if (c === 'domaine') { const n = nettoyerDomaine(x); if (n) prefs[k] = n; } else if (PREF[c].test(x) && !(x in {})) prefs[k] = x; // (ni « constructor » ni « toString » : le jeu cherche ces valeurs dans ses tables)
+      }
+      // (un export d'avant le carnet n'en dit rien : undefined, le carnet de l'appareil reste tel quel ; null : un carnet vide)
+      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, prefs };
     } catch (_) { return null; }
   },
   // remplace tout par un export relu ; faux si le navigateur refuse d'écrire (ce qu'il y avait est remis)
   importer(o) {
     if (ESSAI) return false;
-    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], [CARNET, o.carnet && JSON.stringify(o.carnet)], ...Object.entries(o.prefs)];
+    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
+    if (o.carnet !== undefined) L.push([CARNET, o.carnet && JSON.stringify(o.carnet)]);
     const avant = L.map(([k]) => [k, brut(k)]), poser = l => { for (const [k, x] of l) if (x == null) localStorage.removeItem(k); else localStorage.setItem(k, x); };
     try { poser(L); } catch (_) { try { poser(avant); } catch (_) { /* tant pis */ } return false; }
     this.fige = this.clos = true;

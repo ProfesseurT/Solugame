@@ -29,7 +29,7 @@ export class Paliers {
   constructor(c) {
     this.c = c;
     this.dpr = window.devicePixelRatio || 1;
-    this.forcee = QUALITES[new URLSearchParams(location.search).get('qualite')] || null;
+    { const nq = new URLSearchParams(location.search).get('qualite'); this.forcee = nq !== null && Object.hasOwn(QUALITES, nq) ? QUALITES[nq] : null; } // (?qualite=constructor ne doit pas bloquer le démarrage)
     this.q = this.forcee || (c.tactile ? (appareilModeste() ? QUALITES.faible : QUALITES.moyen) : QUALITES.haut);
     // Sur un écran d'ordinateur haute densité, l'anticrénelage (main.js) part d'un rapport de 1,5 : à coût égal, moins de
     // pixels anticrénelés scintillent bien moins que plus de pixels sans (banc crenelage, M1, palier haut : 1,5 et MSAA
@@ -170,6 +170,7 @@ export class Paliers {
   }
   // impose un palier (essais) : coupe la sonde et la résolution adaptative
   forcer(nom) {
+    if (!Object.hasOwn(QUALITES, nom)) return;
     this.forcee = QUALITES[nom]; this.sonde.finie = true;
     this.appliquer(this.forcee); this.changerRatio(Math.min(this.dpr, this.forcee.ratioMax, this.depart));
   }

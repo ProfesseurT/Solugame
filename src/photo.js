@@ -162,6 +162,7 @@ export class Photo {
       const image = this.c.cliche(F.pw, F.ph);
       f.classList.remove('clic'); void f.offsetWidth; f.classList.add('clic');
       await polices();
+      if (!this.actif) return; // (l'appareil rangé pendant l'attente des polices : pas de fenêtre de partage sur le jeu qui tourne)
       const C = this.c.contexte(), carte = cartePostale(image, C);
       this.prises++; this.derniere = carte;
       if (!this.prevenu) { this.prevenu = true; dispatchEvent(new CustomEvent('tg-succes', { detail: 'photo' })); }

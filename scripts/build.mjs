@@ -9,6 +9,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { build, transform } from 'esbuild';
 import allegeThree from './allege-three.mjs';
 
@@ -62,6 +63,7 @@ const OG = {
   texte: 'Un village de Loire, des vignes, un tracteur, cinq missions. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
   alt: 'Tournée générale : un tracteur dans la cour d\'un domaine viticole de Loire, le bourg, les vignes en hiver',
 };
+const MANIFESTE = 'if(location.protocol!="file:")document.head.insertAdjacentHTML("beforeend",\'<link rel="manifest" href="manifest.webmanifest">\')';
 const att = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const partageTete = [
   `<link rel="canonical" href="${URL_JEU}">`,
@@ -69,7 +71,7 @@ const partageTete = [
   '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
   // (le manifeste, posé par un script : ouvert en fichier, file://, le navigateur le refuse et l'écrit en erreur dans la
   // console, ce que les bancs d'essai comptent ; les robots des aperçus n'en ont pas besoin)
-  '<script>if(location.protocol!="file:")document.head.insertAdjacentHTML("beforeend",\'<link rel="manifest" href="manifest.webmanifest">\')</script>',
+  `<script>${MANIFESTE}</script>`,
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
@@ -92,8 +94,37 @@ const partageTete = [
   `<meta name="twitter:image:alt" content="${att(OG.alt)}">`,
 ].join('');
 
+/* La politique de sécurité du contenu (audit du 24/12/2026 ; la page seulement : l'Artifact a la sienne). La page est un
+   fichier statique sans serveur : la balise meta est le seul endroit où la poser. Elle n'autorise que ce dont le jeu se sert :
+   - les scripts : les deux de la page, chacun par son empreinte (sha256). Aucun autre script ne s'exécute, ni une balise
+     ajoutée, ni un attribut onclick ou onerror : un texte qui passerait un jour sans échappement dans un écran écrit en HTML
+     (le téléphone, le portable) resterait du texte, il ne ferait rien tourner. Ni eval ni new Function ;
+   - les styles : la feuille de la page et les attributs style que les écrans écrivent (unsafe-inline), Google Fonts ;
+   - les polices : Google Fonts ; les images : la page, data: (les icônes du CSS, l'icône de Vitisoft), blob: (la carte à
+     partager) ; la musique : la page, le site public (le jeu ouvert ailleurs), un serveur local (les bancs) ;
+   - un seul cadre : Tally (l'inscription) ; aucun envoi de formulaire, aucune balise base, aucun greffon ;
+   - aucune requête du script (le jeu n'en fait pas : connect-src 'none' ; un script injecté n'aurait nulle part où envoyer).
+   frame-ancestors ne se pose pas dans une balise meta (il faudrait un en-tête, que GitHub Pages ne permet pas) : la page peut
+   être mise dans le cadre d'un autre site ; elle n'a ni compte ni action qui coûte, le risque est nul.
+   Changer ce que la page charge (une autre origine, un script de plus) : l'ajouter ici ; le banc `securite` compte les
+   refus de la politique pendant une partie. */
+const sha = t => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
+const CSP = [
+  'default-src \'none\'',
+  `script-src ${sha(MANIFESTE)} ${sha(depart)}`,
+  'style-src \'unsafe-inline\' https://fonts.googleapis.com',
+  'font-src https://fonts.gstatic.com',
+  'img-src \'self\' data: blob:',
+  'media-src \'self\' blob: https://professeurt.github.io http://127.0.0.1:* http://localhost:*',
+  'frame-src https://tally.so',
+  'connect-src \'none\'',
+  'manifest-src \'self\'',
+  'base-uri \'none\'', 'form-action \'none\'', 'object-src \'none\'',
+].join('; ');
+
 const fragment = `${head}<style>${css}</style>${body}<script>${depart}</script>\n`;
 const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+  + `<meta http-equiv="Content-Security-Policy" content="${CSP}">`
   + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
   + partageTete
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;

@@ -2606,7 +2606,7 @@ function doreA(minutes) {
 }
 // où l'on est à l'abri (meteo.js : dedans, pas de flocons ; dans la halle du chai, la caméra au fond, comme dans la maison : la
 // neige reste dehors, vue par la porte)
-function abriMeteo() { return jeu.dedans || (meteo.halle && meteo.halle.dansChai ? 'maison' : null); }
+function abriMeteo() { return jeu.dedans || ((meteo.halle && meteo.halle.dansChai) || tunnel.dedans ? 'maison' : null); } // (ni dans la halle ni sous le tunnel : pas de flocons)
 function majNuit() {
   const n = nuitA(jeu.minutes), d = doreA(jeu.minutes), temps = meteo.heure(jeu.minutes, abriMeteo()); // (le temps qu'il fait : meteo.js)
   if (n !== UNI.uNuit.value || d !== UNI.uDore.value || temps) { monde.nuit(n, d); if (temps) regarder(vueDedans, vueLoin); } // (les phares : phares)
@@ -3268,10 +3268,16 @@ addEventListener('keydown', e => {
 const VUE_DOMAINE = { de: [-143, 8, -95], vise: [-95, 2.5, -53] };
 async function partagerFin() {
   const id = finDe, M = MISSIONS.liste.find(m => m.id === id);
-  if (!M || partage.ouvert) return null;
+  if (!M || partage.ouvert || partageOccupe) return null;
+  partageOccupe = true;
+  try { return await partagerFin2(id, M); } finally { partageOccupe = false; }
+}
+let partageOccupe = false; // (deux touchers pendant l'attente des polices faisaient deux cartes)
+async function partagerFin2(id, M) {
   const dedans = !!jeu.dedans || chai.dansChai, dehors = jeu.dedans !== 'solumatic' && jeu.dedans !== 'eglise';
   const image = cliche(CARTE.w, CARTE.h, dedans && dehors ? VUE_DOMAINE : null);
   await policesPartage();
+  if ($('fin').hidden) return null; // (« Continuer » touché pendant l'attente : pas de partage sur le jeu qui tourne)
   const gagnees = Math.max(1, MISSIONS.liste.filter(m => SAUVE.gagnees[m.id] || m.id === id).length);
   const carte = carteMission(image, { n: MISSIONS.liste.indexOf(M) + 1, mission: M.titre, domaine: nomDomaine(), quand: dateHeure(finQuand), gagnees });
   await partage.montrer({ titre: PARTAGE.mission.titre, image: carte, nom: PARTAGE.mission.fichier(id), texte: PARTAGE.mission.textes[id] });

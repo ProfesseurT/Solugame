@@ -143,13 +143,14 @@ function telecharger() {
 }
 async function partager() {
   if (!cours || !cours.blob) return;
-  const texte = `${cours.texte} ${URL_JEU}`, f = fichier();
+  // (c : cette image-là ; la fenêtre fermée ou rouverte sur une autre pendant la feuille de partage ou la copie, on ne dit plus rien)
+  const c = cours, texte = `${c.texte} ${URL_JEU}`, f = fichier(), la = t => { if (cours === c) dire(t); };
   if (navigator.share && navigator.canShare && navigator.canShare({ files: [f] })) {
-    try { await navigator.share({ files: [f], text: texte }); succes(); dire(T.envoye); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [f], text: texte }); succes(); la(T.envoye); return; } catch (e) { if (e && e.name === 'AbortError') return; if (cours !== c) return; }
   }
   // (pas de feuille de partage avec fichier : ordinateur, vieux navigateur) : l'image téléchargée, le texte copié
   telecharger(); succes();
-  try { await navigator.clipboard.writeText(texte); dire(T.copie(cours.nom)); } catch (_) { dire(T.fichier(cours.nom)); }
+  try { await navigator.clipboard.writeText(texte); la(T.copie(c.nom)); } catch (_) { la(T.fichier(c.nom)); }
 }
 function ranger() { const c = cours; cours = null; const i = $('pg-img'); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); if (c && c.fin) c.fin(); }
 function brancher() {

@@ -42,7 +42,8 @@ const MACHINES = new Set(['etroit', 'vendangeuse', 'enjambeurC', 'elevateur']); 
 const PAS = 0.25, ATTENTE = 0.8, DUREE = 3.6, GLISSE = 3;
 
 const lu = SAUVE.carnet;
-const E = { g: { ...(lu && lu.g) }, n: { ...(lu && lu.n) } }; // g : le palier atteint par clé ; n : les compteurs
+const E = { g: Object.assign(Object.create(null), lu && lu.g), n: Object.assign(Object.create(null), lu && lu.n) }; // (sans prototype : une clé « constructor » n'y trouve rien)
+// g : le palier atteint par clé ; n : les compteurs
 let C = null, sale = false;
 const file = []; let tCalme = 0, tVu = 0; // les bandeaux qui attendent ; depuis quand c'est calme ; ce qu'il reste au bandeau montré
 let tPas = 0, px = 1e9, pz = 0, tGlisse = 0, lieu = null, sousTunnel = false, tx = 0, tz = 0, mTunnel = 0; // (mTunnel : les mètres faits sous la voûte)

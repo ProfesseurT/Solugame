@@ -623,6 +623,10 @@ export class Taille {
   // un rang fini : la bannière, le succès ; la parcelle finie
   finDeRang(P, r) {
     if (!this.rangFait(P.rangs[r])) return false;
+    // (un rang ne se compte qu'une fois : le dernier cep posé par `suivant`, puis le sécateur rangé, l'annonçaient deux fois)
+    if (!P.annonces) P.annonces = new Set();
+    if (P.annonces.has(r)) return true;
+    P.annonces.add(r);
     const h = this.c.hud;
     P.faits++; this.rangs++;
     this.signaler('taille-rang');
@@ -864,7 +868,7 @@ export class Taille {
   }
   reprendre(d) {
     if (!d || typeof d !== 'object') return;
-    this.ceps = d.c | 0; this.bons = d.b | 0; this.succes = this.bons > 0; this.rangs = 0; this.parcelles = 0;
+    this.ceps = Math.max(0, d.c | 0); this.bons = Math.max(0, d.b | 0); this.succes = this.bons > 0; this.rangs = 0; this.parcelles = 0;
     // (la brouette : seulement dans une parcelle du domaine, là où le jeu l'aurait posée ; allumée à la prochaine image)
     const f = d.f, L = this.c.monde.lieux.parcelles;
     if (Array.isArray(f) && f.length === 4 && f.every(Number.isFinite) && DOMAINE.some(pi => f[0] > L[pi].x0 && f[0] < L[pi].x1 && f[1] > L[pi].zr0 && f[1] < L[pi].zr1)) this.aRemettre = [f[0], f[1], f[2] ? 1 : 0, f[3]];

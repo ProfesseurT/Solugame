@@ -24,3 +24,5 @@ Le partage et la diffusion (24/12/2026 ; Teddy : « ajouter ce qu'on devrait ajo
 **`scripts/partage.mjs`** (après `npm run build` ; `essai` en argument : tout va dans `essais/partage-image/`) refabrique `partage.jpg` (1200 x 630, moins de 300 Ko : une vraie capture, le tracteur au bord des Perrières un matin, le titre dessiné par `titre`) et les trois icônes (les initiales « TG » penchées sur la nuit du jeu). Il s'arrête si les polices ne sont pas chargées. Fichiers versionnés, à la racine.
 
 Banc `partage` (390x844 et 1280x800) : les balises, le manifeste, les fichiers ; l'appareil photo ; le partage ; les cinq cartes de mission ; la ligne iPhone. Prouvé en ôtant le rendu de `cliche` (photos unies), la règle qui cache l'interface, l'adresse absolue de l'image.
+
+(24/12/2026, audit) `partager` garde l'image qu'il partage (`c`) : la fenêtre fermée ou rouverte pendant la feuille de partage ou la copie, il ne lit plus `cours` (une erreur sinon) et ne dit plus rien. La politique de sécurité de la page (scripts/build.mjs `CSP`) : l'image montrée est un `blob:` (`img-src`), aucune requête.
