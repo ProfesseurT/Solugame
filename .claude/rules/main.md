@@ -84,3 +84,5 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 ## Noël au village, l'hiver (24/12/2026)
 
 `majNoel()` (dans `avantRendu`, en jeu comme à l'accueil) : `monde.noel.maj(NOEL_C)` (l'étape du décor d'après le jour, les lumières d'après l'heure, rien dedans ni chez Solumatic), `monde.hiver.maj(dt, NOEL_C)` (le temps écoulé depuis la dernière image, une seconde au plus), `son.neige` (l'ambiance étouffée). `solPas()` : le sol du pas du joueur, `'neige'` quand `monde.hiver.pas` y laisse une empreinte. Après `effets.maj`, `monde.hiver.roues(tr, largeur)` quand la neige est posée. `Paliers.regler` : `monde.noel.regler(q)`, `monde.hiver.regler(q)`. `CL.noel`, `CL.hiver`, `CL.natureSol(x, z)`. Fiches : noel.md, hiver.md.
+
+(26/12/2026) Les dix voitures garées des faubourgs du sud-ouest (`L.faubourgs.garees`, faubourgs.js) : créées à la suite de celles des hameaux (`voitureGaree`, g25 à g34), dessinées à moins de 120 m (pas depuis la cour du domaine).

@@ -66,11 +66,26 @@ const plat = (x, z) => { const dx = Math.max(ZA.x0 - x, 0, x - ZA.x1), dz = Math
 // un point (à m mètres près) de ce qui est bâti dans la zone : ni arbre des collines, ni balle de foin, ni herbe haute
 export const dansZA = (x, z, m = 0) => x > ZA.bati.x0 - m && x < ZA.bati.x1 + m && z > ZA.bati.z0 - m && z < ZA.bati.z1 + m;
 
+/* ---------------------------------------------------------------- les faubourgs (faubourgs.js)
+   (Teddy, 26/12/2026 : « tu vas ajouter un ou deux autres quartiers de maison à des endroits où y'a rien ») La Croix-Verte,
+   au sud-ouest, derrière les vignes de l'ouest : le pied des collines y est mis à plat (comme la zone d'activités : ses
+   maisons sont à y = 0), raccordé aux collines sur 30 m ; de même la bande de sa rue, à l'ouest des vignes (acces). Les
+   deux rectangles débordent d'un rien les sommets du grand terrain (15,5 m) : les mailles bâties ont leurs quatre sommets
+   à zéro. aFaubourg : ni arbre des collines ni balle de foin (à part de reserve, comme aHameau : le tirage du monde ne
+   bouge pas). SOLS_F : la nature du sol de leurs chaussées, cours et places (faubourgs.js les y range : x0, z0, x1, z1,
+   nature). */
+export const FAUBOURG = { x0: -171, x1: -76, z0: 107, z1: 186.5, acces: { x0: -187, x1: -153, z0: 30, z1: 108 } };
+const horsRect = (R, x, z) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.z0 - z, 0, z - R.z1));
+const platF = (x, z) => 1 - lisse(Math.min(horsRect(FAUBOURG, x, z), horsRect(FAUBOURG.acces, x, z)) / 30);
+export const aFaubourg = (x, z, m = 0) => horsRect(FAUBOURG, x, z) < m + 4 || horsRect(FAUBOURG.acces, x, z) < m + 4;
+export const SOLS_F = [];
+
 // Le relief avant la route : collines adoucies, plateau du château aplani (talus d'autant plus large que l'écart est grand),
 // la zone d'activités à plat
 export function avantRoute(x, z) {
   let h = naturelle(x, z) * adoucir(x, z);
   if (x > ZA.x0 - 40) h *= 1 - plat(x, z);
+  if (x < -40 && z > -5) h *= 1 - platF(x, z); // (la Croix-Verte et sa rue : faubourgs.js)
   const C = CHATEAU, d = Math.hypot(x - C.x, z - C.z);
   if (d < C.plateau + 40) { const W = Math.min(30, 10 + 1.2 * Math.abs(h - C.y)); h = mix(C.y, h, lisse((d - C.plateau) / W)); }
   return h;
@@ -230,6 +245,7 @@ function chausseeH(x, z) {
   const L = CLOS, R = L.raquette;
   if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
   for (const c of COURS) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return 'gravier';
+  if (x < -65 && x > -190 && z > 12) for (const c of SOLS_F) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; // (les faubourgs : faubourgs.js)
   return null;
 }
 // Le relief retouché par la coopérative, sur la hauteur h déjà retouchée par la route du château (dR : la distance à son

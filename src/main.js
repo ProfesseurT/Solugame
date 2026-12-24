@@ -526,6 +526,8 @@ function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
 for (const [x, z, r, c, y = 0] of [...L.garees, ...L.chateau.garees]) voitureGaree(x, z, r, c, y);
 // (celles des hameaux du nord, hameaux.js : après toutes les autres, leurs numéros ne bougent pas ; dessinées de près seulement)
 for (const [x, z, r, c, y = 0] of L.hameaux.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 190 });
+// (26/12/2026 : celles des faubourgs du sud-ouest, faubourgs.js, à la suite)
+for (const [x, z, r, c, y = 0] of L.faubourgs.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 }); // (120 m : pas dessinées depuis la cour du domaine)
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
