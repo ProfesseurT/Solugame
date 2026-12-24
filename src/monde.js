@@ -15,6 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
 import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubourgs du sud-ouest : le Faubourg des Carriers, la Croix-Verte
+import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville : la rue des Hauts, les Hauts du Bourg, la Garenne
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
@@ -28,7 +29,7 @@ import { materielPiste } from './piste.js';
 import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aFaubourg, aRocade } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aNord, aFaubourg, aRocade } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
@@ -373,7 +374,7 @@ export function* construireMonde(scene, col, opts) {
     for (let i = 0; i < q.count; i += 3) {
       const o = i * 3, x = (qa[o] + qa[o + 3] + qa[o + 6]) / 3, z = (qa[o + 2] + qa[o + 5] + qa[o + 8]) / 3;
       // de l'herbe dans la zone de jeu et dans la zone d'activités (ses pelouses, ses bas-côtés), des champs ailleurs
-      const pre = Math.hypot(x, z) < 200 || dansZA(x, z, 6) || aFaubourg(x, z, 12) || aRocade(x, z, 14); // (aFaubourg : les faubourgs du sud-ouest, faubourgs.js)
+      const pre = Math.hypot(x, z) < 200 || dansZA(x, z, 6) || aFaubourg(x, z, 12) || aRocade(x, z, 14) || aNord(x, z, 9); // (aFaubourg : les faubourgs du sud-ouest, faubourgs.js)
       if (pre) c.copy(herbes[Math.floor(hache(Math.floor(x / 13), Math.floor(z / 13)) * herbes.length)]);
       else c.copy(champs[Math.floor(hache(Math.floor(x / 55) + 7, Math.floor(z / 48) - 3) * champs.length)]);
       for (let k = 0; k < 3; k++) { cols[(i + k) * 3] = c.r; cols[(i + k) * 3 + 1] = c.g; cols[(i + k) * 3 + 2] = c.b; types[i + k] = pre ? T.herbe : T.champ; }
@@ -3744,7 +3745,7 @@ export function* construireMonde(scene, col, opts) {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
-      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
+      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3812,7 +3813,7 @@ export function* construireMonde(scene, col, opts) {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -4910,6 +4911,8 @@ export function* construireMonde(scene, col, opts) {
   const closBourg = construireClos({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // les services de la commune (services.js : la place du Marché, la station, le stade, la rocade ; son propre tirage au sort ; son camion : CAMIONS)
   const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
+  // (27/12/2026) le nord de la ville (nord.js : la rue des Hauts et les Hauts du Bourg, la Garenne ; leur propre tirage au sort)
+  const nordV = construireNord({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -4934,6 +4937,7 @@ export function* construireMonde(scene, col, opts) {
     R(113.7, -37.2, -Math.PI / 2, { type: 'ratelier', genres: ['enfant'], n: 6, garnis: 4, graine: 53 });
     S(240.5, -15.62, Math.PI / 2, 'ville', '#6b6f73', { contre: 1, selle2: '#1d1e21' });
     l.push(...velosQuartier(bati, col, plusTard, rangeVelos)); // (le quartier des Varennes : la gare, le supermarché, le square)
+    { const differe = { boiteO: (...a) => { plusTard.push(() => col.boiteO(...a)); return null; } }; for (const [x, z, rot, o] of nordV.lieux.velos) l.push({ x, z, genre: 'range', n: rangeVelos(bati, differe, x, z, rot, o) }); } // (nord.js : la placette de la Pompe, la résidence des Merisiers)
     return l;
   }
   /* ------------------------------------------------------------ la rue du Chevet
@@ -5231,7 +5235,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5263,6 +5267,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r, its] of faubourgs.lieux.flaques) F.push([x, z, r, its]); // (ceux des faubourgs : faubourgs.js)
     for (const [x, z, r, its] of closBourg.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le Clos du Bourg : clos.js)
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its, 0.15]); // (les services : services.js ; 0,15 : au-dessus de ses trottoirs, hauts de 12 cm, sinon la flaque y était coupée)
+    for (const [x, z, r, its] of nordV.lieux.flaques) F.push([x, z, r, its]); // (les Hauts du Bourg, la Garenne : nord.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5815,6 +5820,7 @@ export function* construireMonde(scene, col, opts) {
   lieux.services = services.lieux; lieux.services.groupes = services.groupes; lieux.reseau.push(...services.reseau); // les services de la commune (services.js : la rue des Vendangeurs, l'avenue du Stade, la rocade est, le passage de la station)
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.faubourgs = faubourgs.lieux; lieux.faubourgs.groupes = faubourgs.groupes; lieux.reseau.push(...faubourgs.reseau); // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : la rue des Carriers, la rue de la Croix-Verte, l'impasse)
+  lieux.nord = nordV.lieux; lieux.nord.groupes = nordV.groupes; lieux.reseau.push(...nordV.reseau); // (27/12/2026) les Hauts du Bourg, la Garenne (nord.js : la rue des Hauts, la rue des Merisiers)
   lieux.closBourg = closBourg.lieux; lieux.closBourg.groupes = closBourg.groupes; lieux.reseau.push(...closBourg.reseau); // (27/12/2026) le Clos du Bourg (clos.js : la rue du Pressoir, la rue des Treilles)
   for (const [P, A] of closBourg.lieux.raccords) raccorder(lieux.reseau, P, A); // (ses carrefours avec les autres rues, une fois toutes rangées : à garder après elles)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)

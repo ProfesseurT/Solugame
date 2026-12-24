@@ -57,6 +57,7 @@ const geoBarrique = () => fusion([C(0.3, 0.34, 0.32, 12, '#8a6a48', 0, 0, -0.32,
 const PORTES = {
   fagot: { geo: geoFagot, pos: [0, 0.98, 0.3], demi: 0.24 }, sac: { geo: () => geoSac('#2b2d31'), pos: [0.24, 0.62, 0.06], demi: 0 }, sacJaune: { geo: () => geoSac('#d6c02a'), pos: [0.24, 0.62, 0.06], demi: 0 },
   carton: { geo: geoCarton, pos: [0, 1.0, 0.34], demi: 0.22 }, paille: { geo: geoPaille, pos: [0, 1.0, 0.34], demi: 0.25 },
+  ballon: { geo: () => S(0.11, '#e9ecef', 0, 0, 0, 1, 1, 1, 1), pos: [0.27, 0.86, 0.1], demi: 0 }, // (27/12/2026 : Malo, à la Garenne)
   boule: { geo: () => fusion([S(0.042, '#9aa0a6', 0, 0, 0), S(0.042, '#8d9196', 0.02, -0.075, 0.03)]), pos: [0.25, 0.8, 0.06], demi: 0 }, // (26/12/2026 : les boulistes de la Croix-Verte)
 };
 // le chat de gouttière, assis (gris tigré, le ventre clair) : le corps et la queue ; la tête à part (elle suit qui passe)
@@ -182,7 +183,7 @@ function quartiers(L) {
   const [E1, E2, E3, O2, O3] = CL.vie, XE = 72.75, XO = 67.25, RQ = CL.rue.raquette;
   const Ns = {
     pE1: [XE + 0.1, E1.portillon[1]], pE2: [XE + 0.1, E2.portillon[1]], pE3: E3.portillon, pO2: [XO - 0.1, O2.portillon[1]], pO3: O3.portillon,
-    eN: [XE, -157], oN: [XO, -157], rqE: [RQ.x + 5.4, RQ.z - 0.6], rqO: [RQ.x - 5.4, RQ.z - 0.6], bn: [RQ.x - 2.2, -168.7],
+    eN: [XE, -157], oN: [XO, -157], rqE: [RQ.x + 5.4, RQ.z - 0.6], rqO: [RQ.x - 5.4, RQ.z - 0.6], bn: [CL.banc, -168.7],
     bac: O3.bac, oP: [XO, -144.2], pk: [67.6, -139.6], kc: [64.2, -139.6], po: [66.7, -143.0], arm: [63.5, -143.42],
     s1: [66.3, -158.7], s2: [67.5, -158.7], lave: [65.8, O2.place[1]],
   };
@@ -197,7 +198,7 @@ function quartiers(L) {
       { id: 'karim', chez: 'pE2', look: [{ tenue: 'veste', matelasse: true, haut: '#34495e', bas: '#2c3038', chapeau: null, barbe: 'courte' }, { age: 'adulte' }],
         prog: [{ de: H(9), a: H(10, 20), j: SAMEDI, ou: 'pE2', pose: 'navette', vers: 'kc', porte: 'carton', aller: true, voiture: [64.7, -141.3], dire: 'voiture' }] },
       { id: 'colette', chez: 'pE3', look: [{ femme: true, tenue: 'veste', haut: '#8e6f5a', bas: '#3a3f47', chapeau: 'bonnet', chapeauC: '#5f8a87' }, { age: 'aine' }],
-        prog: [{ de: H(10, 50), a: H(11, 20), j: OUVRES, ou: 'arm', pose: 'courrier', cap: Math.PI, dire: 'courrier' }, { de: H(14, 45), a: H(16, 30), ou: 'bn', pose: 'assis', banc: [RQ.x - 2.2, -169.57, 0], dire: 'banc' }] },
+        prog: [{ de: H(10, 50), a: H(11, 20), j: OUVRES, ou: 'arm', pose: 'courrier', cap: Math.PI, dire: 'courrier' }, { de: H(14, 45), a: H(16, 30), ou: 'bn', pose: 'assis', banc: [CL.banc, -169.57, 0], dire: 'banc' }] },
       { id: 'patrick', chez: 'pO2', look: [{ tenue: 'pull', haut: '#8a3a32', bas: '#34495e', chapeau: null, lunettes: true }, { age: 'adulte' }],
         prog: [{ de: H(10, 15), a: H(11, 45), j: js => js === 6 || js === 0, ou: 'lave', pose: 'frotte', cap: -Math.PI / 2, voiture: [63.1, -146.2], dire: 'voiture' },
           { de: H(9, 30), a: H(11, 30), j: OUVRES, ou: 'pO2', pose: 'balai', cap: 1.9, dire: 'balai' }, { de: H(17, 45), a: H(18, 30), j: SEMAINE, ou: 's2', pose: 'cause', avec: 'sylvie', dire: 'cause' }] },
@@ -207,7 +208,7 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
+  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.nord ? L.nord.quartiers : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
 }
 /* (26/12/2026) Les faubourgs du sud-ouest (faubourgs.js) : le Faubourg des Carriers (Fernand sur le banc de la placette,
    Nadia qui balaie son seuil, Bruno qui charge sa voiture le samedi et l'astique le dimanche, la causette du soir sur le
@@ -579,13 +580,13 @@ export class Habitants {
     if (lit) { p.telephone = true; if (g.t > 1.2) { g.t = 0; this.aller(g, g.ou === a.ou ? a.vers : a.ou); } return; }
     const auBoutOu = g.ou === a.ou, charge = a.aller ? auBoutOu : !auBoutOu; // (là où l'on prend)
     const nom = a.porte === 'sac' && jourSemaine(jourDe(this.minutes)) === 2 ? 'sacJaune' : a.porte, obj = g.objets[nom];
-    if (a.voiture && !this.garee(a.voiture)) { p.porte = null; obj.visible = false; if (g.tDit <= 0) { g.tDit = 30; this.dire(g, 'sansVoiture'); } g.tDit -= dt; return; }
+    if (a.voiture && !this.garee(a.voiture)) { p.porte = null; if (obj) obj.visible = false; if (g.tDit <= 0) { g.tDit = 30; this.dire(g, 'sansVoiture'); } g.tDit -= dt; return; }
     const pause = charge ? 1.6 : 2.4;
     if (a.cap !== undefined && !charge) p.h = versAngle(p.h, a.cap, dt * 4);
     if (a.entre && !charge && g.t > 0.5) p.m.groupe.visible = g.t > pause - 0.4; // (rentré poser le bois)
     if (g.t < pause) return;
     g.t = 0; p.m.groupe.visible = true;
-    if (charge) { p.porte = obj; obj.visible = true; } else { p.porte = null; obj.visible = false; }
+    if (charge && obj) { p.porte = obj; obj.visible = true; } else { p.porte = null; if (obj) obj.visible = false; } // (sans rien à porter : les enfants aux jeux de la Garenne, nord.js)
     this.aller(g, auBoutOu ? a.vers : a.ou);
   }
 
@@ -747,7 +748,7 @@ class Fenetres {
     this.groupes = [];
     const geo = new THREE.PlaneGeometry(1, 1);
     for (const [nom, liste, x, z] of [['bourg', vb, 140, -80], ['coteau', ha.filter(f => f[6] === 0), -24, -270], ['clos', ha.filter(f => f[6] === 1), 70, -150],
-      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
+      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : []), ...(L.nord ? [['hauts', L.nord.fenetres.filter(f => f[6] === 0), 80, -97], ['garenne', L.nord.fenetres.filter(f => f[6] === 1), 115, -160]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
       if (!liste.length) continue;
       const im = new THREE.InstancedMesh(geo, MAT_FENETRE, liste.length), col = new THREE.Color();
       im.name = 'fenêtres allumées, ' + nom; im.frustumCulled = false; im.visible = false; im.matrixAutoUpdate = false; im.renderOrder = 2;

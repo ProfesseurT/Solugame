@@ -44,3 +44,5 @@ relief.js (`COTEAU`, `CLOS`, `dansCoteau`, `aHameau`, `COURS`, `chausseeH` ; une
 
 (26/12/2026) `logis` et `plaque4` sont exportés : faubourgs.js (les faubourgs du sud-ouest) s'en sert.
 (27/12/2026) `logis` accepte `murT` (la matière du mur) et `toitG` (un autre toit : les croupes de vieuxbourg.js) : clos.js s'en sert.
+
+(27/12/2026) Le Clos n'est plus une impasse : la raquette s'ouvre au nord sur la rue des Merisiers (nord.js), qui revient sur la route de la Garenne. La bordure et la haie du nord coupées, le banc décalé (`lieux.clos.banc`, lu par habitants.js), le lampadaire de la raquette au nord-est, la plaque « Rue des Pampres », le panneau de voie sans issue retiré ; le registre ne bouge pas (33 objets).

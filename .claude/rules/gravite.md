@@ -93,3 +93,5 @@ Ajouter une bosse : une ligne `bosse({ nom, profil, x, z, cap, L, l, H, ... })` 
 - Le vélo du joueur (velos.js) et les voitures lâchées par un choc (chocs.js) ne décollent pas : ils suivent `sol`, bosses comprises.
 - Les voitures du château (village.js) lisent leur hauteur au démarrage : aucune bosse sur leur route.
 - Les ralentisseurs ne sont pas sur la mini-carte.
+
+(27/12/2026) Une neuvième bosse : `hauts` (84,5 ; -104,6, cap -0,29, dos-d'âne de 3,6 x 5,6 x 0,11 m, 4 m/s), dans la rue des Hauts, avant la place. Le tremplin n'a pas bougé : la Garenne (nord.js) laisse son couloir libre ; le terrain est plus plat à sa retombée.
