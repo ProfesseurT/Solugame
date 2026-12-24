@@ -1599,6 +1599,8 @@ export const PARTAGE = {
   aideDoigt: 'Un doigt : tourner autour. Deux doigts : s\'approcher, monter. Le monde attend.',
   aideSouris: 'Glisser : tourner autour. Molette : s\'approcher. Maj et glisser : monter. Espace : la photo. Échap : ranger.',
   aideFixe: 'À l\'intérieur, on photographie d\'où l\'on est. Dehors, on tourne autour.',
+  aideManette: 'Sticks : tourner autour, monter. Gâchettes : s\'approcher, reculer. A : la photo. B : ranger.',
+  aideFixeManette: 'À l\'intérieur, on photographie d\'où l\'on est. A : la photo. B : ranger.',
   refus: 'Pas maintenant : finissez d\'abord ce que vous faites.',
   photo: {
     titre: 'Carte postale', fichier: 'tournee-generale-carte-postale.jpg',
@@ -1722,6 +1724,7 @@ export const CARNET = {
     'domaine-nomme': { titre: 'Un nom sur le portail', texte: 'Donner un nom à son domaine.' },
     'taille-cep': { titre: 'Premier coup de sécateur', texte: 'Tailler son premier cep.' },
     'taille-rang': { titre: 'Rang après rang', texte: 'Finir des rangs de taille.' },
+    'taille-parcelle': { titre: 'La parcelle au carré', texte: 'Tailler une parcelle entière, jusqu\'au dernier rang.' },
     // le village
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
@@ -2850,7 +2853,8 @@ export const TAILLE = {
       { txt: 'Touche la vieille baguette, couchée sur le fil, pour l\'enlever. Des deux bois du haut, laisse l\'un entier et coupe l\'autre juste au-dessus de son deuxième œil.' }],
     [{ txt: 'Encore un : la vieille baguette part d\'un coup, un bois reste entier, l\'autre est coupé à deux yeux.' }],
   ],
-  aide: { doigt: 'Pour ranger le sécateur, fais glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.' },
+  aide: { doigt: 'Pour ranger le sécateur, fais glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.',
+    manette: 'À la manette : le stick ou la croix choisissent le bois et la hauteur, A coupe, B range le sécateur.' },
   verdicts: { bien: 'Bien taillé', court: 'Courson trop court', long: 'Courson trop long', sans: 'Il manque le courson', rien: 'Plus de baguette' },
   conseils: {
     court: 'Le courson se coupe juste au-dessus de son deuxième œil.',

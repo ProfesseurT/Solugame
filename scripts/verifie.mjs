@@ -54,6 +54,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'partie', '390x844', 'partie']).then(r => ({ ...r, nom: 'Ma partie : exporter, importer, recommencer' })),
   lancer(['scripts/essai.mjs', 'partage', '390x844', 'partage']).then(r => ({ ...r, nom: 'le partage : aperçu du lien, appareil photo, carte postale, carte de mission' })),
   lancer(['scripts/essai.mjs', 'carnet', '390x844', 'carnet']).then(r => ({ ...r, nom: 'le carnet : succès, bandeau, appli, garde' })),
+  lancer(['scripts/essai.mjs', 'carnet2', '390x844', 'carnet2']).then(r => ({ ...r, nom: 'le carnet, la suite : les succès joués par le vrai chemin (commerce, village, volant, bêtes, caisse)' })),
   lancer(['scripts/essai.mjs', 'domaine-nom', '1280x800', 'domaine-nom']).then(r => ({ ...r, nom: 'le domaine au nom du joueur (l\'accueil, Ma partie, les textes, le portable, le SMS, l\'arche et le van repeints, l\'export)' })),
   lancer(['scripts/essai.mjs', 'fermeture', '390x844', 'fermeture']).then(r => ({ ...r, nom: 'la nuit, les professionnels fermés' })),
   lancer(['scripts/essai.mjs', 'restaurateurs', '390x844', 'restaurateurs']).then(r => ({ ...r, nom: 'les restaurateurs du coin' })),
@@ -90,6 +91,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'carfluide', '390x844', 'carfluide']).then(r => ({ ...r, nom: 'le car sans à-coup (le cap, le tangage, les arrêts, doubler le van)' })),
   lancer(['scripts/essai.mjs', 'chocs', '900x600', 'chocs']).then(r => ({ ...r, nom: 'les chocs entre véhicules (par l\'arrière, de côté, loin du centre, à la file, une voiture garée et une figée poussées, le car, les murs ; la voiture heurtée qui reprend sa route)' })),
   lancer(['scripts/essai.mjs', 'vitres', '900x600', 'vitres']).then(r => ({ ...r, nom: 'les vitres des voitures (figées prises ou poussées : aucune vitre restée à leur place, celles des voisines intactes ; l\'éclatement au-delà de 6 m/s, la vitre du côté du choc ; l\'état qui suit la voiture, enregistré et remis)' })),
+  lancer(['scripts/essai.mjs', 'taille2', '390x844', 'taille2']).then(r => ({ ...r, nom: 'la taille jouée de travers (le téléphone, Échap et une photo en pleine taille, « Finir le rang » deux fois, la nuit, la neige, la mission 2, dormir puis « Continuer »)' })),
   lancer(['scripts/essai.mjs', 'taille', '390x844', 'taille']).then(r => ({ ...r, nom: 'la taille de la vigne (l\'étiquette dans un rang du domaine, le geste au doigt et au clavier, les verdicts, le cep qui change à l\'image, « Finir le rang », la mission 2, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'modesport', '900x600', 'modesport']).then(r => ({ ...r, nom: 'le mode sport (chaque véhicule sans et avec, Maj, le stick, le doigt, le témoin, les flammes, un mur à fond)' })),
   // (09/12/2026 : le joueur qui court, les boîtes aux lettres et poubelles, les scintillements, les chariots, la coopérative, les lisseurs)

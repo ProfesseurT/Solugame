@@ -146,7 +146,7 @@ export class Anim {
     this.conduite = false; this.hp = 0; this.px = 0; this.pz = 0; this.braq = 0; this.lat = 0;
     this.meche = 0; this.mecheV = 0; this.telVu = false; this.vt = 0;
     this.wServ = 0; this.wVerre = 0;
-    this.wPorte = 0; this.wCaresseB = 0; this.wOutil = 0; this.accroupi = 0; this.pile = new THREE.Vector3(0, 0.95, 0.36); this.pileL = 0.2;
+    this.wPorte = 0; this.wCaresseB = 0; this.wOutil = 0; this.wPenche = 0; this.accroupi = 0; this.pile = new THREE.Vector3(0, 0.95, 0.36); this.pileL = 0.2;
     this.F = new Float64Array(4);
     this.wFume = 0; this.tFume = 2 + r() * 6; this.uFume = -1; this.fRepos = r() < 0.6 ? 1 : 0; this.fAutre = r() < 0.5 ? 1 : 0;
     this.wParle = 0; this.att = 0; this.tAtt = 4 + r() * 10; this.wAtt = 0; this.tCligne = 0.5 + r() * 4; this.cligne = 0;
@@ -229,6 +229,8 @@ export class Anim {
     if (p.wBond > 0.001 && !p.assis && !p.jeu && !p.velo) this.poseBond(p); // (sauter : saut.js, pieton.js)
     if (p.appuis) this.poseAppuis(p.appuis);
     if (p.caresse && p.caresse.w > 0.01 && !p.assis) this.poseCaresse(p.caresse);
+    // tailler la vigne (taille.js) : p.outil.penche, de 0 à 1, la pose du tailleur penché sur le cep
+    { const pe = p.outil ? p.outil.penche || 0 : 0; if (pe || this.wPenche) { this.wPenche += (pe - this.wPenche) * k6; if (!pe && this.wPenche < 0.003) this.wPenche = 0; if (this.wPenche > 0.01 && !p.assis) this.poseTaille(this.wPenche); } }
     if (lisse) this.lisserJeu(dt);
 
     /* ------------------------------------------------ la pile de cartons, tenue des deux mains par le carton du bas */
@@ -1044,6 +1046,21 @@ export class Anim {
      C = { x, y, z, w } : où va la main droite (repère du personnage), w de 0 (debout) à 1. Le genou droit à terre, le pied
      sur la pointe ; le pied gauche à plat devant, le genou levé ; le buste penché vers le chien ; la main gauche posée sur
      le genou gauche. Mélangée à la pose debout. */
+  // Tailler la vigne (taille.js : p.outil.penche ; les mains suivent p.outil, après) : le tailleur penché sur un cep dont
+  // la tête est à 60 cm du sol. Un pied avancé vers le rang, les genoux fléchis, le bassin descendu et porté en avant, le
+  // dos penché d'une cinquantaine de degrés, la tête un peu relevée vers ce que font les mains. w : de 0 (debout) à 1.
+  poseTaille(w) {
+    const o = this.o, dm = this.m.dim, b = o[OS.bassin], resp = Math.sin(this.resp * 1.7) * 0.012;
+    b.position.y -= 0.2 * w; b.position.z += 0.1 * w;
+    b.rotation.x = mix(b.rotation.x, 0.3, w);
+    o[OS.ventre].rotation.x = mix(o[OS.ventre].rotation.x, 0.34 + resp, w);
+    o[OS.poitrine].rotation.x = mix(o[OS.poitrine].rotation.x, 0.3, w);
+    { const r = o[OS.tete].rotation; r.x = mix(r.x, -0.38, w); r.y *= 1 - 0.7 * w; }
+    this.reperes();
+    this.jambeW(OS.cuisseG, 1, dm.xh + 0.04, CH, 0.27, 0, 0.1, w);
+    this.jambeW(OS.cuisseD, -1, -dm.xh - 0.05, CH, -0.17, 0.18, -0.22, w);
+  }
+
   poseCaresse(C) {
     const o = this.o, dm = this.m.dim, w = C.w, b = o[OS.bassin];
     // debout (le chat sur le muret) : la main seule, le buste un peu penché

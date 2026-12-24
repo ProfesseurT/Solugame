@@ -10,17 +10,21 @@
 // - Dans une pièce (le bureau, la maison, Solumatic, l'église), la caméra reste où le jeu l'a posée : on ne cadre pas à
 //   travers les murs.
 // - Dehors, la caméra ne passe ni sous le sol ni dans un bâtiment (collisions.js, comme la caméra qui suit).
+// - À la manette (controles.js : pad) : le stick droit tourne et monte, le gauche tourne et règle la hauteur de ce qu'on
+//   vise (la croix aussi), les gâchettes le zoom (la droite approche), A déclenche, B range (la carte montrée : B la ferme).
+// - Le son du monde s'étouffe avec lui (audio.js : figer) et revient quand on range l'appareil.
 // - Le carnet de succès est prévenu à la première photo (l'événement 'tg-succes', détail 'photo').
 import { PARTAGE as T } from './textes.js';
 import { FORMATS, cartePostale, polices, partage } from './partage.js';
 import { angle, borne, amortir } from './outils.js';
+import { son } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const D_MIN = 1.3, D_MAX = 32, P_MIN = -0.2, P_MAX = 1.35, H_MIN = 0.3, H_MAX = 7;
 
 export class Photo {
   // c : { camera, sol(x, z, y), col, cliche(w, h), sujet() : { x, y, z, vehicule, fixe }, contexte() : { domaine, date },
-  //       peut() : peut-on sortir l'appareil ?, entrer(), sortir() }
+  //       peut() : peut-on sortir l'appareil ?, entrer(), sortir(), ctrl (controles.js : la manette) }
   constructor(c) {
     this.c = c; this.actif = false; this.fixe = false; this.prises = 0; this.prevenu = false;
     this.yaw = 0; this.tang = 0.3; this.dist = 6; this.haut = 1.4; // ce qu'on vise ; lissés : y, t, d, h
@@ -30,6 +34,7 @@ export class Photo {
     el.addEventListener('pointerdown', e => {
       e.stopPropagation();
       if (e.target.closest('button')) return;
+      this.aider(false);
       el.setPointerCapture?.(e.pointerId); this.doigts.set(e.pointerId, { x: e.clientX, y: e.clientY, maj: e.shiftKey || e.button === 2 }); this.deux();
     });
     el.addEventListener('pointermove', e => {
@@ -82,20 +87,51 @@ export class Photo {
     const dx = cam.x - S.x, dy = cam.y - (S.y + this.haut), dz = cam.z - S.z, d = Math.hypot(dx, dy, dz) || 1;
     this.yaw = this.y = Math.atan2(dx, dz); this.dist = this.d = borne(d, D_MIN, D_MAX); this.tang = this.t = borne(Math.asin(borne(dy / d, -1, 1)), P_MIN, P_MAX); this.h = this.haut;
     this.el.hidden = false; this.el.parentElement.classList.add('photo'); this.cadre();
-    $('vis-aide').textContent = this.fixe ? T.aideFixe : matchMedia('(pointer:coarse)').matches ? T.aideDoigt : T.aideSouris;
+    this.aManette = null; this.aider(false);
     polices(); // (prêtes quand on déclenchera)
     this.c.entrer();
+    son.figer(true);
     return true;
   }
   fermer() {
     if (!this.actif) return;
     this.actif = false; this.el.hidden = true; this.el.parentElement.classList.remove('photo'); this.doigts.clear(); this.touches.clear();
     partage.fermer();
+    son.figer(false);
     this.c.sortir();
+  }
+  // l'aide du viseur : celle de ce qu'on a en main (la manette dès qu'on s'en sert)
+  aider(manette) {
+    if (manette === this.aManette) return;
+    this.aManette = manette;
+    $('vis-aide').textContent = manette ? (this.fixe ? T.aideFixeManette : T.aideManette) : this.fixe ? T.aideFixe : matchMedia('(pointer:coarse)').matches ? T.aideDoigt : T.aideSouris;
+  }
+  // la manette (controles.js la lit à chaque image : pad, et ses boutons en actions) : A déclenche, B range (ou ferme la
+  // carte montrée) ; les sticks et les gâchettes cadrent
+  manette(dt) {
+    const ct = this.c.ctrl;
+    if (!ct) return;
+    for (let i = 0; i < ct.actions.length; i++) {
+      const a = ct.actions[i];
+      if (a !== 'agir' && a !== 'echap') continue;
+      this.aider(true);
+      if (partage.ouvert) { if (a === 'echap') partage.fermer(); }
+      else if (a === 'agir') this.declencher(); else { this.fermer(); return; }
+    }
+    const p = ct.pad;
+    if (!ct.manette || this.fixe || partage.ouvert) return;
+    const tx = borne(p.x + p.cx, -1, 1), zoom = p.rt - p.lt;
+    if (!tx && !p.cy && !p.sy && !zoom) return;
+    this.aider(true);
+    const v = dt * 1.9;
+    this.yaw = angle(this.yaw - tx * v); this.tang = borne(this.tang + p.cy * v * 0.6, P_MIN, P_MAX);
+    this.haut = borne(this.haut - p.sy * v * 1.3, H_MIN, H_MAX);
+    this.dist = borne(this.dist * (1 - zoom * v * 0.7), D_MIN, D_MAX);
   }
   // chaque image, à la place du jeu (main.js : boucle) : la caméra autour de ce qu'on photographie
   maj(dt) {
-    if (this.fixe) return;
+    this.manette(dt);
+    if (this.fixe || !this.actif) return;
     const K = this.touches, v = dt * 1.5;
     if (K.has('ArrowLeft')) this.yaw = angle(this.yaw + v); if (K.has('ArrowRight')) this.yaw = angle(this.yaw - v);
     if (K.has('ArrowUp')) this.tang = borne(this.tang + v * 0.6, P_MIN, P_MAX); if (K.has('ArrowDown')) this.tang = borne(this.tang - v * 0.6, P_MIN, P_MAX);
