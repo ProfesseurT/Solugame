@@ -37,3 +37,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (24/12/2026) `noel` (Noël au village et l'hiver : noel.js, hiver.js) en plus, juste avant `post`.
 
 - (26/12/2026) `faubourgs` (les faubourgs du sud-ouest, faubourgs.js) en plus, juste après `hameaux`.
+(26/12/2026) `services` : le quartier du Stade (services.js), après `habitants`.
