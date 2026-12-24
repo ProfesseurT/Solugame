@@ -34,6 +34,8 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/clients.js` | Les clients devant leur boutique, l'œnologue, l'étiqueteur et Marc ; la fermeture le soir. Fiche : `.claude/rules/clients.md`. |
 | `src/relief.js` | Le relief et le sol (`sol(x, z, y)`) : collines, route et plateau du château, zone d'activités, route de la Garenne à deux étages, dalles. Fiche : `.claude/rules/relief.md`. |
 | `src/monde.js` | Le monde construit en code (ciel, routes, vignes, bâtiments, chai, château, zone d'activités, Solumatic dehors, école, décor des portes ouvertes, lumière du jour) et `lieux`. Fiche : `.claude/rules/monde.md`. |
+| `src/ciel.js` | Le ciel au shader (un dôme) : dégradé de l'heure, soleil bas et halo, lune, étoiles, voile et cumulus ; la brume raccordée. Fiche : `.claude/rules/ciel.md`. |
+| `src/meteo.js` | Le temps qu'il fait, tiré du jour du jeu (`tempsA`) : beau, voilé, brume et givre du matin, neige (flocons, couche qui se pose et fond : `uNeige`, `uGivre`), buée ; jamais de mauvais temps autour du traitement ni des portes ouvertes ; `?meteo=`. Fiche : `.claude/rules/meteo.md`. |
 | `src/arbres.js` | Les arbres en décembre : feuillus nus et leurs ramures, feuilles sèches, gui, cèdre, feuilles mortes. Fiche : `.claude/rules/arbres.md`. |
 | `src/solumatic.js` | Les bureaux de Solumatic dedans : le plan, les pièces, l'équipe de 22, les horaires, la marche (A*). Fiche : `.claude/rules/solumatic.md`. |
 | `src/eglise.js` | L'église Saint-Vincent : dehors, dedans, vitraux, orgue, fidèles, horaires. Fiche : `.claude/rules/eglise.md`. |
@@ -92,7 +94,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-douze bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-treize bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

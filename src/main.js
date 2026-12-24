@@ -33,6 +33,7 @@ import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
+import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
 import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
@@ -174,11 +175,15 @@ for (const o of scene.children) if (o !== monde.ciel) o.traverse(x => { if (x.is
 const mesures = { debut: Math.round(T0), construction: Math.round(performance.now() - t0Monde) };
 const L = monde.lieux;
 
+/* La météo d'hiver (meteo.js) : le temps du jour, d'après le jour du jeu ; créée avant les paliers (ses flocons sont
+   compilés avec le reste, leur nombre suit le palier). Ce qui la retient (rien ne tombe autour du traitement ni des portes
+   ouvertes) et la buée sont branchés plus bas, les missions créées. */
+const meteo = new Meteo({ scene, emettre: null, sec: () => false, calme: () => false });
 /* ------------------------------------------------------------------ paliers de qualité (qualite.js) */
 const paliers = new Paliers({
   renderer, scene, camera, monde, tactile, mesures, redimensionner,
   // réglages propres au jeu : au-delà de 1,6 fois la fin de la brume tout est couleur de brume, inutile de le dessiner
-  regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
+  regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
 });
 // Jusqu'où la caméra dessine : loin dehors (la brume du palier) ; dans le bureau du chai, la pièce seulement (le monde
 // extérieur, derrière les murs, n'est pas dessiné, ni le ciel) ; chez Solumatic, tout le bâtiment (loin), et de plus près
@@ -189,7 +194,8 @@ function regarder(dedans = vueDedans, loin = 16) {
   camera.far = dedans ? vueLoin : paliers.q.brume[1] * 1.6 + 60; camera.near = dedans && vueLoin > 20 ? 0.08 : vueMaison ? 0.1 : 0.3; camera.updateProjectionMatrix();
   monde.ciel.visible = !dedans;
   // (dans l'église, plus longue que la brume n'est loin : la brume repoussée au-delà du chevet ; eglise.js)
-  if (scene.fog) { const q = paliers.q, b = dedans && vueLoin > q.brume[0]; scene.fog.near = b ? vueLoin * 1.5 : q.brume[0]; scene.fog.far = b ? vueLoin * 3 : q.brume[1]; }
+  // (la brume du matin, la neige qui tombe : le brouillard se rapproche ; meteo.js)
+  if (scene.fog) { const q = paliers.q, b = dedans && vueLoin > q.brume[0], k = dedans ? 0 : TEMPS.brume; scene.fog.near = b ? vueLoin * 1.5 : q.brume[0] * (1 - 0.72 * k); scene.fog.far = b ? vueLoin * 3 : q.brume[1] * (1 - 0.6 * k); }
 }
 // Chez Solumatic, l'extérieur n'est ni dessiné ni calculé : on retire de la scène tout ce qui n'est pas l'intérieur (la
 // lumière, le personnage, la porte d'entrée, ceux qui y travaillent, les taches de contact restent) et on le remet en
@@ -791,6 +797,17 @@ jeu.traitement = traitement;
 const habillage = new Habillage(jeu, {});
 // la mission 4, les portes ouvertes (mission4.js) et ses visiteurs (portes.js : créés plus bas, avec le reste du monde)
 const portesOuvertes = new PortesOuvertes(jeu, {});
+/* La météo et les missions (meteo.js) : on ne traite pas par mauvais temps, et Claire a dit « il fait sec jusqu'à » (le
+   surlendemain) : de la veille du traitement à son surlendemain, et tant qu'il n'est pas fini, rien ne tombe et rien ne
+   reste au sol ; la veille et le jour des portes ouvertes non plus. Le jour du traitement et le jour J : ni brume ni givre. */
+{
+  const enTraitement = () => traitement.actif && traitement.etape !== 'dodo' && traitement.etape !== 'libre';
+  meteo.c.sec = j => (traitement.actif && j >= traitement.jour0 - 1 && (j <= traitement.jour0 + 2 || enTraitement()))
+    || (portesOuvertes.jourJ !== null && portesOuvertes.jourJ !== undefined && (j === portesOuvertes.jourJ || j === portesOuvertes.jourJ - 1));
+  meteo.c.calme = j => (enTraitement() && j >= traitement.jour0) || j === portesOuvertes.jourJ;
+  meteo.c.emettre = emettre;
+}
+const souffles = []; // ceux dont on voit la buée, le matin : le joueur à pied, les passants (meteo.maj)
 jeu.portes = portesOuvertes;
 jeu.habillage = habillage;
 // la mission 5, le vin en vrac (mission5.js) : au réveil après les portes ouvertes ; ce qu'elle fait dans le monde passe
@@ -1610,6 +1627,7 @@ const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite
   // (les commandes hors tournée aussi, à tout moment : mission.js, extras)
   aCharger: () => mission.enChargement || ((enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement')) || mission.extras.some(c => c.statut === 'signee' && c.surPalette),
   ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte });
+meteo.halle = chai; // (dans la halle, pas de flocons : abriMeteo)
 jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, fin, dehors);
 jeu.passageChai = () => chai.passageLibre();
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
@@ -2581,9 +2599,12 @@ function doreA(minutes) {
   if (m < 630) return 1 - lisse((m - 570) / 60);
   return m < 870 ? 0 : lisse((m - 870) / 140);
 }
+// où l'on est à l'abri (meteo.js : dedans, pas de flocons ; dans la halle du chai, la caméra au fond, comme dans la maison : la
+// neige reste dehors, vue par la porte)
+function abriMeteo() { return jeu.dedans || (meteo.halle && meteo.halle.dansChai ? 'maison' : null); }
 function majNuit() {
-  const n = nuitA(jeu.minutes), d = doreA(jeu.minutes);
-  if (n !== UNI.uNuit.value || d !== UNI.uDore.value) monde.nuit(n, d); // (les phares : phares)
+  const n = nuitA(jeu.minutes), d = doreA(jeu.minutes), temps = meteo.heure(jeu.minutes, abriMeteo()); // (le temps qu'il fait : meteo.js)
+  if (n !== UNI.uNuit.value || d !== UNI.uDore.value || temps) { monde.nuit(n, d); if (temps) regarder(vueDedans, vueLoin); } // (les phares : phares)
 }
 // Les phares, la nuit : ceux des voitures de la départementale, et du véhicule qu'on conduit (moteur en marche)
 // (et sous la voûte du tunnel de la Garenne, de jour : allumés en y entrant, éteints en sortant ; tunnel.js)
@@ -2830,6 +2851,13 @@ function miseAJour(dt) {
   // derrière le téléphone ou le portable, le monde ralentit ; pas à la caisse des portes ouvertes (mission 4) : les clients
   // avancent dans la file pendant qu'on encaisse
   const dtm = tel.ouvert || (pc.ouvert && pc.ecran !== 'caisse') ? dt * 0.3 : dt;
+  // la météo : dès qu'on entre ou qu'on sort, ce qui se voit dedans ; en jeu, dehors, la buée et la première neige
+  if (abriMeteo() !== meteo.dedans) majNuit();
+  if (!jeu.dedans) {
+    if (souffles.length !== passants.length + 1) { souffles.length = 0; souffles.push(null); for (const x of passants) souffles.push(x.p); }
+    souffles[0] = jeu.auVolant ? null : joueur;
+    meteo.maj(dt, souffles, camera, temps);
+  }
   // (sauter, enjamber : à pied, dehors, sans chariot ; un geste qui commence nous repose au sol ; saut.js)
   ctrl.aPied = !jeu.auVolant && !gestes.actif; joueur.sauteur = !jeu.auVolant && !jeu.dedans && !chariots.tenu;
   if (gestes.actif && (joueur.air > 0 || joueur.franch || joueur.enVol || joueur.bondT > 0)) joueur.poser();
@@ -3067,7 +3095,6 @@ function boucle(maintenant) {
   if (etat === 'accueil') vitrine(dt);
   else { miseAJour(dt); if ((tSauve += dt) > 4) { tSauve = 0; sauver(); } }
   particules.maj(dt);
-  if (monde.nuages) monde.nuages.rotation.y += dt * 0.004; // les nuages dérivent
   monde.moulin.rotation.x -= dt * 0.35; // les ailes du moulin des Grands Champs
   const ego = etat === 'accueil' ? VISE : etat === 'jeu' && jeu.auVolant ? tr.pos : joueur.pos;
   avantRendu(ego);
@@ -3745,6 +3772,8 @@ window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soir
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
 window.CL.effets = effets; window.CL.particules = particules; // ce que soulève le véhicule conduit, les flammes du mode sport (essais : modesport)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
+// la météo (essais : banc meteo) : l'état, le temps d'une minute (tempsA), forcer(type) ou forcer() pour revenir au calendrier
+window.CL.meteo = { etat: TEMPS, tempsA, objet: meteo, uni: UNI, forcer(t) { meteo.forcer(t); majNuit(); } };
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
 }

@@ -120,8 +120,11 @@ for (const [c, t] of [['#8f9094', T.granit], ['#9b9a97', T.granit], ['#7f8185', 
 // uFin : le palier (0 faible, 1 moyen, 2 haut ; qualite.js) : au palier faible, le relief simulé le plus coûteux (les pentes
 // calculées d'un pixel à l'autre, cl_gradH) est laissé de côté ; un uniforme, pas une variante : rien à recompiler quand la
 // sonde change de palier
+// uNeige, uGivre : la météo d'hiver (meteo.js), de 0 à 1 : la couche de neige posée (cl_hiver : elle gagne par plaques
+// l'herbe, les toits, la terre des rangs, le dessus des murets ; la chaussée reste dégagée) et le givre du matin (un voile
+// blanc sur ce qui regarde le ciel) ; des uniformes : rien à recompiler quand le temps change
 export const UNI = { uTemps: { value: 0 }, uLoin: { value: 140 }, uNuit: { value: 0 }, uLampes: { value: 1 }, uDore: { value: 1 }, uHerbe: { value: 58 }, uFin: { value: 2 },
-  uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) } };
+  uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) }, uNeige: { value: 0 }, uGivre: { value: 0 } };
 // L'anticrénelage du contexte (main.js le note à la création du rendu, avant de construire le monde). Les matières
 // découpées (alphaTest : les lettres des enseignes, du van) passent alors leur bord par la couverture des échantillons
 // (alpha-to-coverage) : le MSAA n'adoucit que les arêtes des triangles, le bord d'une lettre découpée restait en marches
@@ -1108,6 +1111,47 @@ const GLSL_GRILLE = `
     diffuseColor.a = aG;
   }
 }`;
+/* L'hiver (meteo.js : uNeige, uGivre). La neige se pose sur ce qui regarde le ciel, d'après la matière : toute l'herbe, les
+   champs, les ardoises, la terre des rangs, les feuillages, le dessus des murs et du bois, un peu le gravier et les pavés,
+   presque pas la chaussée (elle reste noire : la conduite ne change pas). Elle gagne par plaques (le bruit) : à 0,3 des
+   taches, à 1 tout est blanc ; elle fond de même. Le givre : un voile blanc bleuté, plus marqué sur l'herbe et les
+   feuillages. Rien sous un toit (ABRIS : les boîtes des intérieurs, definirInterieur). Sans neige ni givre : un test. */
+let ABRIS = '';
+const glslHiver = () => `
+uniform float uNeige;
+uniform float uGivre;
+vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
+  if (uNeige + uGivre <= 0.0) return col;
+  int m = int(vMat + 0.5);
+  if (vMat > ${CHEMIN.min.toFixed(1)}) m = 5;
+  float kn = 0.0, kg = 0.0;
+  if (m == 4 || m == 13) { kn = 1.0; kg = 1.0; }
+  else if (m == 2) { kn = 1.0; kg = 0.85; }
+  else if (m == 6) { kn = 0.95; kg = 0.7; }
+  else if (m == 8) { kn = 0.9; kg = 0.9; }
+  else if (m == 1 || m == 17 || m == 18 || m == 28 || m == 30) { kn = 0.85; kg = 0.2; }
+  else if (m == 5) { kn = 0.62; kg = 0.45; }
+  else if (m == 7 || m == 40) { kn = 0.75; kg = 0.55; }
+  else if (m == 10 || m == 19) { kn = 0.42; kg = 0.2; }
+  else if (m == 3 || m == 20) { kn = 0.1; kg = 0.1; }
+  if (kn == 0.0) return col;
+  vec3 nW = normaleMonde();
+  if (nW.y < -0.15) return col;
+  ${ABRIS}
+  float g = texture(tBruit, vPosM.xz * 0.047 + 0.19).g, f = texture(tBruit, vPosM.xz * 1.1).r;
+  if (uGivre > 0.0) {
+    float v = uGivre * kg * smoothstep(-0.15, 0.55, nW.y) * (0.16 + 0.26 * g + 0.26 * f);
+    col = mix(col, vec3(0.74, 0.81, 0.88), min(v, 0.7));
+    cl_brille = max(cl_brille, 0.25 * v);
+  }
+  if (uNeige > 0.0) {
+    float a = uNeige * kn, haut = smoothstep(0.28, 0.62, nW.y);
+    float couche = haut * smoothstep(0.0, 0.3, a * 1.3 - (1.0 - (g * 0.8 + f * 0.2)));
+    col = mix(col, vec3(0.8, 0.84, 0.9) * (0.95 + 0.07 * f), couche);
+    cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche);
+  }
+  return col;
+}`;
 // Vent : balancement doux et rafales qui traversent le paysage (position dans le monde, temps ; aussi l'enveloppe des
 // brindilles des arbres nus, arbres.js : elle bouge avec leurs branches)
 export const GLSL_VENT = `
@@ -1143,6 +1187,7 @@ export function detailler(m, typeFixe, o = {}) {
     sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.uNuit = UNI.uNuit;
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
     sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
+    sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;
     if (vent) sh.uniforms.uVent = { value: new THREE.Vector4(...vent) };
     const poids = vent ? 'float pv = clamp((position.y - uVent.y) / (uVent.z - uVent.y), 0.0, 1.0); pv *= pv * uVent.x; float tv = uTemps * uVent.w;' + (attr ? ' pv *= step(7.5, aMat) * step(aMat, 8.5);' : '')
       : vs0 ? 'float pv = aVent * 0.16; float tv = uTemps * 1.6;' : '';
@@ -1201,7 +1246,7 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
@@ -1211,7 +1256,7 @@ ${poids ? `{
   if ( ( vMat > 7.5 && vMat < 8.5 ) || ( vMat > 39.5 && vMat < 40.5 ) ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, ${o.adoucir.toFixed(2)} ) ); }
   else normal = nPlat;
 }` : '') + GLSL_BOSSE)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''))
@@ -1490,6 +1535,8 @@ export function definirInterieur(boites) {
     cl_l += ( ${v(b.fond || [0.5, 0.49, 0.47])}${u ? ` * mix( 0.45, 1.0, ${u} )` : ''} + ${v(b.couleur || [1.0, 0.86, 0.68])} * cl_b )${b.relief ? ' * cl_r' : ''};
   }`;
   });
+  // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
+  ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
   const relief = boites.some(b => b.relief) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin

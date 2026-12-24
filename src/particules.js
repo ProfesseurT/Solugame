@@ -22,11 +22,12 @@ export class Particules {
     this.flammes = new Flammes(scene); // (les flammes d'échappement du mode sport : EffetsVehicule)
   }
   // une particule en (x, y, z), vitesse (vx, vy, vz), durée de vie, couleur, taille, gravité (négative : elle monte),
-  // hauteur du sol où elle se pose
-  emettre(x, y, z, vx, vy, vz, vie, couleur, taille, grav, sol = 0.05) {
+  // hauteur du sol où elle se pose ; r : son angle de départ (sinon tiré au sort ; la buée de meteo.js le donne, pour ne
+  // rien changer aux tirages du jeu)
+  emettre(x, y, z, vx, vy, vz, vie, couleur, taille, grav, sol = 0.05, r) {
     if (this.n >= this.max) return;
     const p = this.pool[this.n++];
-    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.vie = vie; p.v0 = vie; p.c.setHex(couleur); p.s = taille; p.g = grav; p.r = this.rnd() * 6; p.sol = sol;
+    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.vie = vie; p.v0 = vie; p.c.setHex(couleur); p.s = taille; p.g = grav; p.r = r ?? this.rnd() * 6; p.sol = sol;
   }
   maj(dt) {
     const pool = this.pool, im = this.im, cam = this.camera.position;

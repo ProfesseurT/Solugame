@@ -1702,3 +1702,16 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - Mesures (palier haut, machine chargée) : aucun appel de dessin en plus hors du geste, 412 → 423 k triangles au domaine et 183 → 206 k dans les vignes (le bois de taille caché), carte graphique dans le bruit.
 - Bancs : `taille` (18 contrôles, deux défauts remis par son auteur) ; après la fusion, `taille`, `traitement`, `sauvegarde`, `domaine-nom` au vert.
 - Reste : la relecture du métier ; le choix du bois à la manette ; le personnage ne se penche pas vers le cep ; la brouette se traverse à pied ; `essai-allege.mjs` à relancer au calme (nouvelle matière des rangs).
+
+## 24/12/2026 · Le mode maximal (5) : le ciel et la météo d'hiver
+
+- Le ciel était un aplat mauve avec des nuages en polygones durs ; c'est un dôme au shader (ciel.js) : dégradé de l'heure (aube rosée, jour d'hiver bleu pâle, heure dorée, crépuscule, nuit bleu profond), soleil bas et son halo dans la direction des ombres, lune en croissant, étoiles qui scintillent, voile haut et cumulus tirés du bruit des matières, gris par temps couvert. Les douze nuages en polygones sont retirés (un appel de dessin de moins).
+- Un temps par jour, tiré du jour du jeu (meteo.js `tempsA` : le même après « Continuer », rien à enregistrer) : beau, voilé, brume du matin, givre du matin (fondu vers 10 h), neige (flocons en un appel de dessin, couche qui gagne et fond sur l'herbe, les toits, les rangs, le dessus des murs ; la chaussée reste dégagée, la conduite ne change pas). Buée de la respiration le matin.
+- Le calendrier (fiche meteo.md) : mardi 8 beau, mercredi 9 beau et sec (traitement), jeudi 10 givre, vendredi 11 brume, première neige le samedi 12 au soir, vendredi 18 givre, samedi 19 beau (jour J), neige le dimanche 20 au soir, au sol le matin du vin en vrac, le jeu fini (mardi 22) sous la neige, Noël blanc.
+- Règle de vérité : de la veille du traitement à son surlendemain (Claire écrit « il fait sec jusqu'à ») et la veille et le jour des portes ouvertes, rien ne tombe ; le jour du traitement, ni brume ni givre.
+- `?meteo=beau|voile|brume|givre|neige`, `CL.meteo`. Succès « neige » à la première neige vue.
+- À la fusion : le crépuscule adouci (vers 19 h 30 le ciel virait au rouge vif : `CREPUSCULE`, ciel.js ; capture avant et après, `essais/god-apres`).
+- `scripts/essai-allege.mjs` réparé : depuis le lot du partage, le premier `<script>` de la page est celui du manifeste, et le banc y collait le jeu (il n'a jamais démarré : attente dépassée) ; il prend maintenant le dernier. Relancé sur tout ce qui est fusionné (taille, domaine, ciel, météo) : « Équivalent » aux trois paliers.
+- Mesures (machine partagée, bruitées) : aucun écart mesurable par beau temps, un appel de dessin de plus sous la neige, aucun programme recompilé en changeant de temps. À remesurer au calme.
+- Bancs : `meteo` (26 contrôles, deux défauts remis par son auteur) ; après la fusion, `meteo`, `nuit`, `taille`, `partage` au vert.
+- Reste : un liseré clair des collines dans la brume du matin ; les cheminées du bourg ne fument pas ; pas vérifié à l'image : le temps derrière l'accueil, la neige sous le hangar ouvert ; la nuit, le décor éclairé reste d'un bleu très saturé (le calcul de la lumière).

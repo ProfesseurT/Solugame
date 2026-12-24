@@ -19,6 +19,7 @@ import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
 import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
+import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
 import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau } from './relief.js';
@@ -276,86 +277,11 @@ export function* construireMonde(scene, col, opts) {
   let dernierPanneau = null; // (le dernier panneau sur un poteau : panneau, plus bas)
 
   /* ------------------------------------------------------------ ciel
-     Dôme dessiné après le décor (seuls les pixels restés vides sont calculés). Son horizon a
-     exactement la couleur de la brume, éclairée du côté du soleil : le paysage s'y fond sans couture. */
-  const ciel = new THREE.Group();
-  const brumeC = new THREE.Color(BRUME);
-  {
-    // le dégradé se calcule aux sommets ; seuls les pixels proches du soleil font le halo serré et le disque
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
-      uniforms: { uBrume: { value: brumeC }, uMilieu: { value: new THREE.Color('#e38a78') }, uZenith: { value: new THREE.Color('#2b4888') }, uNuit: { value: 0 }, uDore: UNI.uDore },
-      vertexShader: `varying vec3 vDir;
-varying vec3 vCiel;
-uniform vec3 uBrume, uMilieu, uZenith;
-uniform float uNuit;
-${GLSL_BRUME}
-void main() {
-  vDir = position;
-  vec3 d = normalize(position);
-  float y = max(d.y, 0.0), k = dot(d, SOLEIL_DIR), s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
-  vec3 c = mix(cl_brumeLarge(uBrume, k), uMilieu, smoothstep(0.0, 0.22, y));
-  vCiel = mix(c, uZenith, smoothstep(0.12, 0.75, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-      fragmentShader: `varying vec3 vDir;
-varying vec3 vCiel;
-uniform float uNuit, uDore;
-uniform vec3 uBrume;
-${GLSL_BRUME}
-void main() {
-  vec3 c = vCiel;
-  vec3 d = normalize(vDir);
-  float k = dot(d, SOLEIL_DIR), jour = 1.0 - uNuit;
-  if (k > 0.72 && jour > 0.0) {
-    // le soleil couché : halo et disque s'éteignent
-    float y = max(d.y, 0.0);
-    vec3 lu = cl_lueur(uBrume);
-    c += lu * cl_halo(k) * (1.0 - smoothstep(0.0, 0.22, y)) * (1.0 - smoothstep(0.12, 0.75, y)) * jour;
-    c += lu * pow(k, 120.0) * 0.9 * smoothstep(-0.04, 0.08, d.y) * jour;
-    c = mix(c, mix(vec3(5.0, 4.75, 4.3), vec3(5.0, 4.0, 2.8), uDore), smoothstep(0.99885, 0.9992, k) * jour); // le disque, blanc à midi
-  }
-  if (uNuit > 0.0 && d.y > 0.02) {
-    // les étoiles, quand la nuit tombe : une sur quelques centaines de cases du ciel, d'éclat inégal
-    vec3 q = floor(d * 260.0);
-    float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    c += vec3(0.86, 0.9, 1.0) * step(0.9968, h) * (0.5 + 0.5 * fract(h * 131.0)) * smoothstep(0.02, 0.3, d.y) * uNuit * uNuit;
-  }
-  gl_FragColor = vec4(c, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-      side: THREE.BackSide, depthWrite: false, fog: false,
-    }));
-    dome.renderOrder = ORDRE.ciel; dome.frustumCulled = false; dome.name = 'ciel'; ciel.add(dome); ciel.userData.dome = dome;
-    // nuages roses, éclairés par en dessous (dégradé du dessous doré vers le dessus mauve)
-    const nu = [];
-    for (let i = 0; i < 12; i++) {
-      const a = rnd() * Math.PI * 2, r = 520 + rnd() * 140, y = 95 + rnd() * 120;
-      const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
-      const n = 3 + Math.floor(rnd() * 4);
-      for (let k = 0; k < n; k++) nu.push(S(18 + rnd() * 16, '#ffffff', cx + (rnd() - 0.5) * 70, y + rnd() * 8, cz + (rnd() - 0.5) * 70, 1.7, 0.42, 1.2));
-    }
-    const g = fusion(nu), p = g.attributes.position, cc = g.attributes.color, c = new THREE.Color(), v = new THREE.Vector3();
-    const bas = new THREE.Color('#ffd2a6'), haut = new THREE.Color('#e7a1a8'), lueur = new THREE.Color('#fff0d0');
-    for (let i = 0; i < p.count; i++) {
-      v.set(p.getX(i), p.getY(i), p.getZ(i));
-      const y = v.y, lum = Math.max(0, v.normalize().dot(SOLEIL));
-      c.copy(bas).lerp(haut, lisse((y - 90) / 70)).lerp(lueur, Math.pow(lum, 6) * 0.7);
-      cc.setXYZ(i, c.r, c.g, c.b);
-    }
-    const matN = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false });
-    // les couleurs des sommets sont celles de l'heure dorée (le dessous doré, le dessus mauve) ; par un jour clair (uDore à
-    // 0), des nuages blancs, le dessous gris ; la nuit, gris bleu (plus de nuages mauves)
-    matN.onBeforeCompile = sh => {
-      sh.uniforms.uDore = UNI.uDore; sh.uniforms.uNuit = UNI.uNuit;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHautN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHautN = smoothstep( 95.0, 150.0, position.y );');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHautN;\nuniform float uDore, uNuit;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuse * mix( vec3( 0.7, 0.73, 0.79 ), vec3( 1.02 ), vHautN ), diffuseColor.rgb, uDore * ( 1.0 - uNuit ) );');
-    };
-    matN.customProgramCacheKey = () => 'nuages';
-    const nuages = new THREE.Mesh(g, matN);
-    nuages.renderOrder = ORDRE.nuages; nuages.frustumCulled = false; nuages.name = 'nuages'; ciel.add(nuages); ciel.userData.nuages = nuages;
-  }
+     Le dôme, ses nuages, le soleil, la lune, les étoiles : ciel.js. Son horizon a exactement la couleur de la brume,
+     éclairée du côté du soleil : le paysage s'y fond sans couture. */
+  const leCiel = creerCiel(), ciel = leCiel.groupe;
+  // (les nuages en polygones d'avant le 24/12/2026 tiraient leur place ici : les mêmes tirages, pour que le monde ne bouge pas)
+  for (let i = 0; i < 12; i++) { rnd(); rnd(); rnd(); for (let k = 3 + Math.floor(rnd() * 4); k > 0; k--) { rnd(); rnd(); rnd(); rnd(); } }
   scene.add(ciel);
 
   /* ------------------------------------------------------------ lumière */
@@ -381,20 +307,23 @@ void main() {
   const JOUR = { brume: new THREE.Color(BRUME), milieu: new THREE.Color('#e38a78'), zenith: new THREE.Color('#2b4888'), ciel: new THREE.Color('#d3cfe6'), sol: new THREE.Color('#9a6a45'), soleil: new THREE.Color('#ffb46e'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(1.0, 0.7, 0.48), cielZ: new THREE.Color(0.3, 0.4, 0.7) };
   const CLAIR = { brume: new THREE.Color('#c2ccd6'), milieu: new THREE.Color('#a9c0d8'), zenith: new THREE.Color('#4776b4'), ciel: new THREE.Color('#c3d1e6'), sol: new THREE.Color('#8a7a62'), soleil: new THREE.Color('#ffe6c9'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(0.74, 0.8, 0.86), cielZ: new THREE.Color(0.3, 0.45, 0.76) };
   const NUIT = { brume: new THREE.Color('#2b3452'), milieu: new THREE.Color('#2a3354'), zenith: new THREE.Color('#0a1130'), ciel: new THREE.Color('#a3aed6'), sol: new THREE.Color('#45404c'), soleil: new THREE.Color('#9fb3ea'), nuages: new THREE.Color('#3a4262') };
+  const brumeH = new THREE.Color(BRUME); // la brume de l'heure
   let lumieresSolu = null, flaquesNuit = null; // (les lumières de la nuit chez Solumatic : zoneActivites ; sous les réverbères : plus bas)
   function nuit(n, d = UNI.uDore.value) {
     UNI.uNuit.value = n; UNI.uDore.value = d;
     if (lumieresSolu) { lumieresSolu.visible = n > 0.02; lumieresSolu.material.opacity = 0.75 * lisse(n); }
     if (flaquesNuit) { flaquesNuit.visible = n > 0.02; flaquesNuit.material.opacity = 0.62 * lisse(n); }
     // (le haut du ciel reste bleu plus longtemps que l'horizon : il se dore en dernier, sans passer par le mauve)
-    const D = ciel.userData.dome.material.uniforms, m = (k, c, dk = d) => c.copy(CLAIR[k]).lerp(JOUR[k], dk).lerp(NUIT[k], n);
-    D.uNuit.value = n; m('brume', D.uBrume.value); m('milieu', D.uMilieu.value, d * d); m('zenith', D.uZenith.value, d * d);
-    if (scene.fog) scene.fog.color.copy(D.uBrume.value);
-    m('nuages', ciel.userData.nuages.material.color);
+    // (le ciel et ce que le temps du jour laisse du soleil : ciel.js, meteo.js ; la brume y est grisée par temps couvert)
+    const m = (k, c, dk = d) => c.copy(CLAIR[k]).lerp(JOUR[k], dk).lerp(NUIT[k], n);
+    m('brume', brumeH); const temps = leCiel.regler(n, d, brumeH);
+    if (scene.fog) scene.fog.color.copy(brumeH);
     // par un jour clair, le soleil compte plus que le ciel (des ombres plus franches, moins bleues) ; la nuit, le ciel
     m('ciel', hemi.color); m('sol', hemi.groundColor); hemi.intensity = 1.75 - 0.35 * (1 - d) * (1 - n) - 0.6 * n;
     // le soleil (plus blanc à midi, de la même force perçue), puis la lune
     m('soleil', soleilL.color); soleilL.intensity = (3.15 - 0.2 * (1 - d)) * (1 - lisse(n)) + 0.7 * lisse(n);
+    // (un ciel couvert : le soleil s'efface, sa lumière et celle du ciel virent au gris, les ombres s'estompent)
+    soleilL.intensity *= temps.soleil; hemi.intensity *= temps.hemi; soleilL.color.lerp(temps.gris, temps.couvert * 0.85); hemi.color.lerp(temps.gris, temps.couvert * 0.7);
     UNI.uCielH.value.copy(CLAIR.cielH).lerp(JOUR.cielH, d); UNI.uCielZ.value.copy(CLAIR.cielZ).lerp(JOUR.cielZ, d);
   }
 
@@ -5983,5 +5912,5 @@ void main() {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], nuages: ciel.children[1], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }

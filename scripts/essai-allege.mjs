@@ -24,7 +24,7 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 /* ------------------------------------------------------------------ les deux pages */
 
 const page0 = await readFile(join(root, 'index.html'), 'utf8');
-const a = page0.indexOf('<script>') + 8, z = page0.lastIndexOf('</script>');
+const a = page0.lastIndexOf('<script>') + 8, z = page0.lastIndexOf('</script>');
 const paquet = async plugins => (await build({
   entryPoints: [join(root, 'src', 'main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020',
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning', plugins,
@@ -72,7 +72,7 @@ async function relever(fichier, palier) {
     };
   });
   await page.goto('file://' + fichier + '?qualite=' + palier, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL, { timeout: 20000 });
+  await page.waitForFunction(() => window.CL, { timeout: 120000, polling: 100 });
   const r = await page.evaluate(async VUES => {
     const images = {};
     // pixels : empreinte exacte et sommes par blocs (16 x 32) pour mesurer un écart

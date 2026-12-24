@@ -14,3 +14,5 @@ Les débris d'une boîte aux lettres ou d'une poubelle renversée (`Debris`, `DE
 Lissage du 09/12/2026 : une fumée (une particule qui monte) enfle puis rapetisse jusqu'à rien sur le dernier tiers de sa vie (elle disparaissait d'un coup à sa taille la plus grande) ; la fumée d'une cheminée (le tracteur, l'enjambeur) est claire, presque de la vapeur, menue (8 à 20 cm) et reste en arrière (30 % de la vitesse du véhicule au lieu de 80 % : de gros cubes gris volaient au-dessus du tracteur).
 
 (12/12/2026) Le vélo du joueur marque aussi dans `Traces` (sa roue arrière, la roue 0, une trace de 4 à 6,5 cm) et émet par `Particules.emettre` (velos.js `effetsGlisse`) ; `EffetsVehicule` ne le voit pas.
+
+(24/12/2026) `emettre(..., sol, r)` : l'angle de départ peut être donné (la buée de meteo.js : aucun tirage du jeu).

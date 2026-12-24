@@ -14,3 +14,5 @@ Les chênes et les charmes gardent une part de feuilles sèches brun roux (le vi
 Planté par monde.js `planter` (les tirages au sort de chaque arbre d'avant refaits dans le même ordre : le monde n'a pas bougé) et quartier.js.
 
 Les persistants restent verts (pins, ifs, buis, haies).
+
+(24/12/2026) Les enveloppes de brindilles blanchissent avec le givre et la neige (`uGivre`, `uNeige`, meteo.js), un peu plus fournies.
