@@ -7573,7 +7573,7 @@ async function veille4(ev, capture, ok) {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2];
     try {
       CL.teleporter(-86.5, -50.5, Math.PI); CL.step(60 * 18);
-      log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle) ; le reste du parvis (le chantier, la remorque plateau, les palox...) attend qu'on ne le regarde plus`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && F.reste]);
+      log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle, ${marc.etat}) ; le reste du parvis (le chantier, la remorque plateau, les palox...) attend qu'on ne le regarde plus (${F.reste})`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && F.reste]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -17999,7 +17999,9 @@ if (scenario === 'faubourgs') {
       ct.id = 1; ct.jx = 0; ct.jy = 0;
       for (let i = 0; i < 60 * tMax; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) { arret++; const k = tr.pos.x.toFixed(0) + ',' + tr.pos.z.toFixed(0); lent[k] = (lent[k] || 0) + 1; } else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
       ct.id = null; CL.step(20); delete M.route; delete M.cible;
-      return { lent: Object.entries(lent).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0] + ' : ' + (q[1] / 60).toFixed(0) + ' s').join(' ; '), t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, x: tr.pos.x, z: tr.pos.z };
+      // (ce qui le retient, s'il n'est pas arrivé : ce qui roule ou marche à moins de 30 m)
+      const pres = Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 9 ? '' : ' ; près : ' + (CL.autos.filter(a => Math.hypot(a.x - tr.pos.x, a.z - tr.pos.z) < 30).map(a => `${a.velo ? 'vélo' : a.pieton ? 'piéton' : a.demiCar ? 'car' : 'voiture'} ${a.x.toFixed(1)}, ${a.z.toFixed(1)} à ${(a.v || 0).toFixed(1)} m/s`).join(' ; ') || 'rien qui roule') + ` ; heure ${J.heureTxt}`;
+      return { lent: Object.entries(lent).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0] + ' : ' + (q[1] / 60).toFixed(0) + ' s').join(' ; ') + pres, t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, x: tr.pos.x, z: tr.pos.z };
     };
     CL.teleporter(-100, 11.6, -Math.PI / 2); CL.step(5);
     o.aller = aller({ x: I.x, z: I.raquette.z - 0.5 }, 150);
@@ -20695,7 +20697,7 @@ if (scenario === 'services') {
       let t = 0, ch = 0, ou = '', arret = 0, yMin = 9;
       const debout = CL.mobilier.liste.filter(it => it.etat === 'debout');
       ct.id = 1; ct.jx = 0; ct.jy = 0;
-      for (let i = 0; i < 60 * max; i++) { CL.step(1); t++; if (i % 120 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
+      for (let i = 0; i < 60 * max; i++) { CL.step(1); t++; if (i % 120 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)}, à ${tr.v.toFixed(1)} m/s, choc ${tr.chocVu.toFixed(2)}, frotte ${(tr.frotte || 0).toFixed(2)} ; près : ${CL.autos.filter(a => Math.hypot(a.x - tr.pos.x, a.z - tr.pos.z) < 9).map(a => `${a.velo ? 'vélo' : a.pieton ? 'piéton' : a.demiCar ? 'car' : 'voiture'} ${a.x.toFixed(1)}, ${a.z.toFixed(1)}`).join(' ; ') || 'rien qui roule'})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
       ct.id = null; CL.step(20); delete M.route; delete M.cible;
       const tombes = debout.filter(it => it.etat !== 'debout').map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1));
       o.push({ nom, t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, tombes, x: tr.pos.x, z: tr.pos.z });

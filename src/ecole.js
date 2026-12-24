@@ -102,7 +102,7 @@ export class Ecole {
     this.centre = { x: (this.E.zone.x0 + this.E.zone.x1) / 2, z: (this.E.zone.z0 + this.E.zone.z1) / 2 };
     // les obstacles que voient les voitures et la conduite assistée : un par personne dans la rue (main.js les ajoute
     // aux listes OBSTACLES et AUTOS) ; loin de tout quand ils ne servent pas
-    this.obstacles = Array.from({ length: 32 }, () => ({ x: 1e6, z: 1e6, v: 0, sens: 1, ax: 0, az: 0, cogner() {} }));
+    this.obstacles = Array.from({ length: 32 }, () => ({ x: 1e6, z: 1e6, v: 0, sens: 1, ax: 0, az: 0, pieton: true, vx: 0, vz: 0, cogner() {} })); // (pieton, vx, vz : sa marche, pour la conduite assistée qui le voit venir traverser, pilote.js)
     // les chemins : longueurs cumulées (de la porte de la maison au portail)
     this.chemins = this.E.chemins.map(pts => { const l = [0]; for (let i = 1; i < pts.length; i++) l.push(l[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, l, L: l[l.length - 1], tr: [] }; });
     // les traversées de rue de chaque chemin (dans le sens de l'aller) : [début, fin] en mètres
@@ -579,7 +579,7 @@ export class Ecole {
     for (const e of this.gens) {
       if (k >= this.obstacles.length) break;
       if (!e.m.groupe.visible || e.phase === 'cour' || e.phase === 'dedans' || e.phase === 'maison' || e.phase === 'versPorte' || e.phase === 'sortirPorte') continue;
-      const o = this.obstacles[k++]; o.x = e.p.pos.x; o.z = e.p.pos.z;
+      const o = this.obstacles[k++]; o.x = e.p.pos.x; o.z = e.p.pos.z; o.vx = Math.sin(e.p.h) * e.p.v; o.vz = Math.cos(e.p.h) * e.p.v;
     }
     for (; k < this.obstacles.length; k++) { const o = this.obstacles[k]; if (o.x === 1e6) break; o.x = 1e6; o.z = 1e6; }
   }
