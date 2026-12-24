@@ -55,6 +55,7 @@ import { CUMA } from './textes.js'; // (les machines de la coopérative : machin
 import { Village } from './village.js';
 import { Habitants } from './habitants.js';
 import { Services } from './services-vie.js';
+import { VieClos } from './clos.js';
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Tunnel } from './tunnel.js';
@@ -532,6 +533,8 @@ for (const [x, z, r, c, y = 0] of L.hameaux.garees) lod.ajouter(voitureGaree(x, 
 for (const [x, z, r, c, y = 0] of L.faubourgs.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 }); // (120 m : pas dessinées depuis la cour du domaine)
 // (celles des services de la commune, services.js : après celles des hameaux)
 for (const [x, z, r, c, y = 0] of L.services.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 });
+// (27/12/2026 : celles du Clos du Bourg, clos.js, à la suite)
+for (const [x, z, r, c, y = 0] of L.closBourg.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 85 });
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
@@ -1494,6 +1497,7 @@ const PIETONS = []; // (ceux que les cyclistes évitent : les passants du bourg,
 const habitants = new Habitants({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), garees: () => GAREES, son });
 // ce qui vit autour des services (services-vie.js : vitrines, croix de la pharmacie, projecteurs et ballon du stade, feu du château d'eau)
 const servicesVie = new Services({ scene, camera, lieux: L.services, habitants, son });
+const vieClos = new VieClos({ scene, camera, lieux: L.closBourg, habitants }); // (le Clos du Bourg : vitrines, jeux du square, guirlandes ; clos.js)
 const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, cars: quartier.cars, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
 // l'école des Tilleuls (ecole.js) : ses enfants, ses adultes, les parents ; créés quand on approche. Dans la rue, chacun
 // est un obstacle pour les voitures de la départementale (OBSTACLES) et pour le véhicule qu'on conduit et sa conduite
@@ -2572,6 +2576,7 @@ function bourg(dtm, ego) {
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   habitants.maj(dtm, VILLAGE_C); // (le Vieux Bourg et les hameaux du nord : rien de calculé loin d'eux)
+  vieClos.maj(dtm, VILLAGE_C); // (le Clos du Bourg : clos.js ; après les habitants, qu'il pose sur les jeux)
   servicesVie.maj(dtm, VILLAGE_C); // (les services : vitrines, croix de la pharmacie, projecteurs, ballon ; services-vie.js)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
   ecole.maj(dtm, ECOLE_C);
@@ -3697,7 +3702,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)

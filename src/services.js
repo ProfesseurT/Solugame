@@ -1125,7 +1125,7 @@ export function construireServices(K) {
         // l'infirmier : il charge sa voiture avant sa tournée ; une patiente attend son tour dehors
         { id: 'yannick', chez: 'ms', look: [{ tenue: 'veste', matelasse: true, haut: '#2f6f8f', bas: '#2c3038', chapeau: null, barbe: false }, { age: 'jeune', hiver: false }],
           prog: [{ de: Hh(8, 35), a: Hh(9, 20), j: SEMAINE, ou: 'ms', pose: 'navette', vers: 'au', porte: 'carton', aller: true, voiture: auVol(garees.length - 1), dire: 'tournee' }, { de: Hh(17, 30), a: Hh(18), j: SEMAINE, ou: 'au', pose: 'frotte', cap: 0.6, voiture: auVol(garees.length - 1), dire: 'voiture' }] },
-        { id: 'solene', chez: 't2', look: [{ femme: true, tenue: 'veste', haut: '#5f8a87', bas: '#34495e', chapeau: 'bonnet', chapeauC: '#d8a02a' }, { age: 'adulte' }],
+        { id: 'aurelie', chez: 't2', look: [{ femme: true, tenue: 'veste', haut: '#5f8a87', bas: '#34495e', chapeau: 'bonnet', chapeauC: '#d8a02a' }, { age: 'adulte' }],
           prog: [{ de: Hh(9, 40), a: Hh(10, 15), j: OUVRES, ou: 'bn', pose: 'assis', banc: SA.banc, dire: 'attente' }, { de: Hh(10, 15), a: Hh(10, 45), j: OUVRES, ou: 'ms', pose: 'dedans', dire: 'attente' }, { de: Hh(15), a: Hh(15, 40), j: OUVRES, ou: 'bn', pose: 'assis', banc: SA.banc, dire: 'attente' }] },
       ],
       flaneurs: [],

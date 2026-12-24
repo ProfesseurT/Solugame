@@ -87,7 +87,7 @@ const biais = (x0, y0, x1, y1, z, c, ep = 0.13) => {
 };
 /* Un toit à croupes (quatre pans) sur des murs w x d dont le haut est en y : le faîtage le long de x, haut de ht ; pans
    épais, débord tout autour, dessous en voliges, faîtière, deux épis de zinc. Rend une liste de morceaux. */
-function croupes(w, d, ht, c, y) {
+export function croupes(w, d, ht, c, y) {
   const e = 0.45, ep = 0.18, A = w / 2 + e, E = d / 2 + e, r = Math.max(0.4, A - E * 0.92), y0 = y - 0.1, y1 = y + ht;
   const P = [], D = [];
   const quad = (L, p0, p1, p2, p3, n) => {

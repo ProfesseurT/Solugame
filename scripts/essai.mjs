@@ -16620,6 +16620,141 @@ if (scenario === 'hameaux') {
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.lamp.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres de la longère du coteau (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}) et un lampadaire du Clos (${choc.lamp.etat}, numéro ${choc.lamp.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (la boîte aux lettres : ${choc.remis[0]}, le lampadaire : ${choc.remis[1]}) : debout, leur boîte de collision revenue`);
 }
+/* BANC CLOS */
+if (scenario === 'clos') {
+  // Le Clos du Bourg (clos.js ; Teddy, 27/12/2026 : « DES nouveaux quartiers raccordés à ce qui existe déjà [...] des maisons
+  // et des habitations de toutes sortes [...] et surtout tout doit être relié sur des routes qui sont cohérentes ») : les
+  // bâtiments, tous différents, fermés ; la vigne coupée à son clos, le tirage du monde inchangé (l'empreinte du registre) ;
+  // ce qu'on renverse (rang 11) ; rien sur les chaussées ; la nature du sol ; le réseau et ses carrefours en biais ; à pied
+  // (le porche, la venelle, les murs, les murets) ; la caméra ; les voitures garées ; les vitrines à leurs heures ; la nuit ;
+  // de loin ; les gens (une journée accélérée, personne dans un mur), les enfants sur les jeux, la voisine à son balcon ; le
+  // van et le tracteur en conduite assistée ; un lampadaire et un potelet renversés, gardés, remis ; le coût.
+  // VUES : une liste JSON [nom, [caméra], [visée], [joueur], heure, jour, temps] pour des captures seules ; COUT=1 : le coût seul
+  // (HTML= : une autre page) ; DEFAUT=caisse : une boîte au milieu de la rue du Pressoir ; DEFAUT=porche : le porche muré.
+  const voir = async vues => {
+    for (const [nom, cam, vise, j, h = 11, jour = 1, temps = null] of vues) {
+      await ev((cam, vise, j, h, jour, temps) => { CL.meteo.forcer(temps); CL.jeu.minutes = jour * 1440 + h * 60; CL.teleporter(j[0], j[1], j[2] || 0); CL.photo(...cam, ...vise); CL.step(150); CL.photo(...cam, ...vise); CL.step(2); }, cam, vise, j, h, jour, temps);
+      await capture('clos-' + nom);
+    }
+    await ev(() => { CL.photo(); });
+  };
+  const cout = async () => {
+    const o = await ev(() => { const o = [], J = CL.jeu; J.minutes = 2 * 1440 + 600; for (const [x, z, h, nom] of [[62, 64.3, Math.PI / 2, 'la rue du Pressoir, de l\'ouest'], [168, 64.3, -Math.PI / 2, 'la rue du Pressoir, de l\'est'], [105.5, 95, -Math.PI / 2, 'le square'], [73.2, 78, 0, 'la cour'], [47.35, 100, Math.PI, 'la rue des Vendangeurs'], [80, 14, 0, 'la départementale, au bourg'], [95, -40, 0, 'la place du bourg']]) { CL.teleporter(x, z, h); CL.step(120); o.push(nom + ' : ' + CL.bench(90)); } return o; });
+    for (const c of o) ok(true, 'ce que ça coûte, ' + c);
+  };
+  await ev(() => { CL.jouer(); CL.step(60); });
+  if (process.env.VUES || process.env.COUT) { if (process.env.VUES) await voir(JSON.parse(process.env.VUES)); if (process.env.COUT) await cout(); console.log(erreurs.join('\n')); await navigateur.close(); process.exit(0); }
+  const r = await ev(defaut => {
+    const log = [], J = CL.jeu, col = CL.col, L = CL.mobilier.liste, res = J.reseau, RL = CL.relief, sol = (x, z) => RL.sol(x, z), CB = J.lieux.closBourg, Ms = CB.maisons, P = CB.plan, m = id => Ms.find(q => q.id === id);
+    const touche = (x, z, r = 0.02, y) => col.resoudre({ x, z }, r, true, y === undefined ? sol(x, z) : y);
+    const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(8); const ct = CL.ctrl; ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(40); const p = J.joueur.pos; return { x: p.x, z: p.z, y: p.y }; };
+    if (defaut === 'caisse') col.boite(80, 59, 81, 61); if (defaut === 'porche') col.boite(71.5, 69, 75, 70);
+    try {
+      J.minutes = 2 * 1440 + 600; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      // 1. les bâtiments
+      const gab = new Set(Ms.map(q => [q.w, q.d, q.h.toFixed(2)].join(','))), fermes = Ms.filter(q => q.id === 'porche' || touche(q.x, q.z, 0.3));
+      let hMax = 0, ouH = ''; for (let x = 51; x <= 173; x += 2) for (let z = 34; z <= 134; z += 3) if (z < 109 || (x > 104 && x < 120)) { const h = Math.abs(RL.terrain(x, z)); if (h > hMax) { hMax = h; ouH = ` en ${x}, ${z}`; } }
+      const mord = []; for (let i = 0; i < Ms.length; i++) for (let k = i + 1; k < Ms.length; k++) { const a = Ms[i], b = Ms[k]; if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.05 && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 0.05) mord.push(a.id + '/' + b.id); }
+      log.push([`${Ms.length} bâtiments (${Ms.map(q => q.id).join(' ')}), tous différents (${gab.size} gabarits), chacun arrête (${fermes.length}), aucun dans un autre (${mord.join(', ') || 'aucun'}) ; le sol à plat (${(hMax * 100).toFixed(1)} cm${ouH})`, Ms.length >= 20 && gab.size === Ms.length && fermes.length === Ms.length && !mord.length && hMax < 0.03]);
+      // 2. la vigne : le clos seul, ses rangs ; plus rien là où l'on a bâti ; les autres parcelles entières
+      const q8 = J.lieux.parcelles[8], v8 = CL.monde.vignes[8], hors = v8.blocs.flatMap(b => { const o = []; for (let k = 0; k < b.n; k++) { const x = b.t[k * 8], z = b.t[k * 8 + 1]; if (x < 118 || x > 172 || z < 70 || z > 106) o.push([x, z]); } return o; }), nT = v8.blocs.reduce((a, b) => a + b.n, 0);
+      log.push([`la vigne : ${q8.n} rangs de x = ${q8.xr.toFixed(1)} à ${(q8.xr + (q8.n - 1) * q8.ecart).toFixed(1)}, z de ${q8.zr0} à ${q8.zr1}, ${nT} travées, ${hors.length} hors du clos ; plus de rang sous la rue ni les maisons (${[[64.3, 90], [100, 45], [97, 100]].map(([x, z]) => col.rangs({ x, z }, 0.3, false)).join(', ')})`, q8.n === 24 && nT === q8.n * Math.round((q8.zr1 - q8.zr0) / 6) && !hors.length && !col.rangs({ x: 64.3, z: 90 }, 0.3, false)]);
+      // 3. le registre
+      const neufs = L.filter(it => it.rang === 11), i11 = L.findIndex(it => it.rang === 11), n = {}; for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
+      const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
+      const mal = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), les ${neufs.length} du Clos du Bourg à la suite des rangs plus petits (${i11} à ${i11 + neufs.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), posés au sol${mal.length ? ' ; MAL : ' + mal.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`, a === 1550506343 && L.slice(0, i11).every(it => (it.rang ?? 0) < 11) && L.slice(i11, i11 + neufs.length).every(it => it.rang === 11) && neufs.length >= 45 && n.lampadaire >= 13 && !mal.length]);
+      // 4. rien sur les chaussées, les arrondis compris ; les entrées des cours ; la nature du sol
+      const sur = [], Pr = P.pressoir, Tr = P.treilles; const sonde = (nom, x, z) => { if (touche(x, z)) sur.push(`${nom} ${x.toFixed(1)}, ${z.toFixed(1)}`); };
+      for (let x = Pr.x0 - 2; x < Pr.x1; x += 0.25) for (let d = -2.9; d <= 2.95; d += 0.25) sonde('la rue du Pressoir', x, Pr.z + d);
+      for (let z = 62; z < Tr.z1; z += 0.25) for (let d = -2.7; d <= 2.75; d += 0.25) sonde('la rue des Treilles', Tr.x + d, z);
+      for (const [cx, cz, sx, sz] of [[50.15, 63, 1, 1], [109.2, 63, -1, 1], [114.8, 63, 1, 1], [176.9, 57, -1, -1], [176.9, 63, -1, 1]]) for (let u = 0; u < 1.1; u += 0.2) for (let v = 0; v < 1.1; v += 0.2) sonde('un arrondi', cx + sx * u, cz + sz * v);
+      for (const [x0, x1] of [[127.9, 130], [156.2, 158.5], [162, 164.3]]) for (let x = x0; x < x1; x += 0.3) for (let z = 52.9; z < 57; z += 0.3) sonde('une entrée', x, z);
+      const NS = [['la rue du Pressoir', 80, 60, 'asphalte'], ['la rue des Treilles', 112, 100, 'asphalte'], ['un trottoir', 80, 64.2, 'paves'], ['la cour', 74, 90, 'paves'], ['le square', 98, 95, 'gravier'], ['un jardin', 65, 87, 'herbe'], ['le clos', 145, 90, 'vigne']].map(([nom, x, z, v]) => [nom, CL.natureSol(x, z), v]);
+      log.push([`rien sur la rue du Pressoir, la rue des Treilles, leurs arrondis ni les entrées des cours${sur.length ? ' : ' + sur.slice(0, 8).join(' ; ') : ''} ; la nature du sol : ${NS.map(q => q[0] + ' ' + q[1]).join(', ')}`, !sur.length && NS.every(q => q[1] === q[2])]);
+      // 5. le réseau
+      const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; }, lx = J.lieux;
+      const pts = l => (Array.isArray(l) ? l : l.points), neuve = l => pts(l).some(p => p[0] > 52 && p[0] < 181 && p[1] > 56 && p[1] < 134), R0 = new res.constructor(lx.reseau.filter(l => !neuve(l)));
+      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), lx.cooperative.entree, lx.quartier.placette].filter(p => p && typeof p.x === 'number'), bouge = [];
+      let tot = 0; for (const d of [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -140, z: 10 }]) for (const b of dest) { tot++; const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${d.x}, ${d.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
+      const it = res.itineraire({ x: 47.35, z: 40 }, { x: 112, z: 120 }), angles = pts0 => { let mx = 0; for (let i = 1; i < pts0.length - 1; i++) { const a1 = Math.atan2(pts0[i][0] - pts0[i - 1][0], pts0[i][1] - pts0[i - 1][1]), a2 = Math.atan2(pts0[i + 1][0] - pts0[i][0], pts0[i + 1][1] - pts0[i][1]); let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d; mx = Math.max(mx, d); } return mx * 180 / Math.PI; };
+      const it2 = res.itineraire({ x: 47.35, z: 90 }, { x: 160, z: 60 }), it3 = res.itineraire({ x: 160, z: 60 }, { x: 112, z: 100 });
+      log.push([`le réseau : de la rue des Vendangeurs à la rue des Treilles, ${lg(it).toFixed(0)} m, chaque virage pris en biais (${[it, it2, it3].map(p => angles(p).toFixed(0)).join(', ')} degrés au plus) ; ${bouge.length} des ${tot} trajets d'avant changent de longueur${bouge.length ? ' : ' + bouge.slice(0, 4).join(' ; ') : ''}`, lg(it) < 150 && [it, it2, it3].every(p => angles(p) < 60) && !bouge.length]);
+      // 6. à pied
+      const im = m('imm-fleurs'), tr = m('treilles'), essais = [
+        ['la vitrine du coiffeur', marcher(66, 63.8, 0), p => p.z < im.z0 + 0.1], ['le porche : de la rue à la cour', marcher(73.2, 63.8, 0, 420), p => p.z > 78], ['la venelle : de la cour au square', marcher(79.5, 95, Math.PI / 2, 420), p => p.x > 88],
+        ['l\'entrée du square, de la rue des Treilles', marcher(108.4, 95.1, -Math.PI / 2), p => p.x < 105], ['le muret du clos (0,9 m), enjambé', marcher(130, 66.3, 0), p => p.z > 69], ['la grille du clos', marcher(145.1, 66, 0), p => p.z < 67.8], ['la clôture du square, enjambée', marcher(108.4, 89.5, -Math.PI / 2), p => p.x < 106],
+        ['la grille de la maison bourgeoise', marcher(147.4, 54, Math.PI), p => p.z > 52.3], ['le mur de la cour (1,9 m)', marcher(70, 82, -Math.PI / 2), p => p.x > 68.5], ['la façade de la rue des Treilles', marcher(108.6, tr.z + 2.9, -Math.PI / 2), p => p.x > tr.x1 - 0.1],
+      ].map(([nom, p, bon]) => [nom, p, bon(p)]);
+      log.push([`à pied : ${essais.map(([nom, p, b]) => `${nom} ${b ? 'oui' : 'NON'} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).join(' ; ')}`, essais.every(q => q[2])]);
+      // 7. la caméra reste dehors
+      const cams = [[64, 64.2, 0], [73.2, 70, 0], [73.2, 77, Math.PI], [54.6, 90, -Math.PI / 2], [98, 53.9, Math.PI], [101, 66.9, Math.PI], [79, 95, Math.PI / 2], [108, 80, Math.PI / 2]].map(([x, z, h]) => { CL.teleporter(x, z, h); CL.step(90); const c = CL.camera.position; return { x: c.x, z: c.z, y: c.y, ok: !col.dedans(c.x, c.z, c.y) && c.y > sol(c.x, c.z) }; });
+      log.push([`la caméra reste dehors (${cams.map(c => c.x.toFixed(1) + ', ' + c.z.toFixed(1) + ' à ' + c.y.toFixed(1) + (c.ok ? '' : ' DEDANS')).join(' ; ')})`, cams.every(c => c.ok)]);
+      // 8. les voitures garées
+      const GA = CL.GAREES.filter(g => CB.garees.some(([x, z]) => Math.abs(g.x - x) < 0.01 && Math.abs(g.z - z) < 0.01)), dansMur = GA.filter(g => col.boites.some(b => b !== g.boite && !b.vehicule && g.boite.x0 < b.x1 && g.boite.x1 > b.x0 && g.boite.z0 < b.z1 && g.boite.z1 > b.z0)), enLair = GA.filter(g => Math.abs(g.y - sol(g.x, g.z)) > 0.06), g0 = GA[3];
+      CL.teleporter(g0.x, g0.z + 1.9, Math.PI); CL.step(20); const vue = !!CL.voitureProche; CL.agir(); CL.finirGeste(); CL.step(10); const prise = J.auVolant && Math.abs(CL.tr.pos.x - g0.x) < 3; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(10); }
+      log.push([`les voitures garées : ${GA.length} (${GA.map(g => g.id).join(', ')}), aucune dans un mur ni en l'air${[...dansMur, ...enLair].map(g => ' ; MAL ' + g.x.toFixed(1) + ', ' + g.z.toFixed(1)).join('')} ; l'une se prend (${vue}, ${prise})`, GA.length === CB.garees.length && !dansMur.length && !enLair.length && vue && prise]);
+      // 9. les vitrines à leurs heures ; la nuit
+      const vit = (jour, h) => { J.minutes = jour * 1440 + h * 60; CL.teleporter(100, 64.2, 0); CL.step(20); return Object.entries(CB.vitrines).filter(([, v]) => v.lum.visible && !v.rideau.visible).map(e => e[0]); };
+      const o11 = vit(2, 11), o22 = vit(2, 22), oDim = vit(5, 11), oDim15 = vit(5, 15), lampes = neufs.filter(it => it.genre === 'lampadaire' || it.genre === 'reverbere'), G = CL.habitants.fenetres.groupes.find(g => g.nom === 'closbourg'), fen = h => { J.minutes = 2 * 1440 + h * 60; CL.step(45); return G.n; }, f15 = fen(15), f20 = fen(20.75), gu = CL.vieClos.guirlandes.visible, f3 = fen(27); const gJ = (fen(11), CL.vieClos.guirlandes.visible);
+      log.push([`les vitrines : un jeudi à 11 h ${o11.length} ouvertes, à 22 h ${o22.length} ; un dimanche à 11 h ${oDim.join(', ')}, à 15 h ${oDim15.length} ; ${lampes.length} lampes, chacune sa flaque ; ${G.F.length} fenêtres : ${f15} à 15 h, ${f20} à 20 h 45, ${f3} à 3 h ; les guirlandes le soir (${gu}), pas à 11 h (${gJ})`, o11.length === 5 && !o22.length && oDim.length === 3 && !oDim15.length && lampes.every(it => it.nuits.length >= 1) && f15 === 0 && f20 > 60 && f3 < 12 && gu && !gJ]);
+      // 10. de loin, les repères
+      CL.teleporter(-90, -40, 0); CL.step(30); CL.bench(3); const loin = CB.groupes.map(g => !g.proche.visible && !g.det.visible); CL.teleporter(80, 64.2, 0); CL.step(30); CL.bench(3); const pres = CB.groupes[1].proche.visible;
+      const RP = CB.reperes; log.push([`de loin (le domaine), la silhouette seule (${loin.join(', ')}), sur place le décor (${pres}) ; ${RP.length} repères : ${RP.map(q => q.nom).join(', ')}`, loin.every(Boolean) && pres && RP.length >= 12 && new Set(RP.map(q => q.id)).size === RP.length && RP.every(q => !touche(q.x, q.z, 0.1) || q.genre === 'quartier')]);
+      // 11. le réseau à pied, les gens au fil d'une journée
+      const Q = CL.habitants.Q.find(q => q.nom === 'closbourg'), dur = b => !b.vehicule && !b.fantome && !(b.sur > 1), bute = [];
+      for (const ar of CL.habitants.aretes().filter(e => e.q === 'closbourg')) { const d = Math.hypot(ar.A[0] - ar.B[0], ar.A[1] - ar.B[1]); for (let t = 0; t <= d; t += 0.15) { const x = ar.A[0] + (ar.B[0] - ar.A[0]) * t / d, z = ar.A[1] + (ar.B[1] - ar.A[1]) * t / d; if (col.resoudre({ x, z }, 0.34, false, sol(x, z))) { bute.push(`${ar.a}-${ar.b} (${x.toFixed(1)}, ${z.toFixed(1)})`); break; } } }
+      const isole = Object.keys(Q.N).filter(k => !Q.A.some(e => e.includes(k)));
+      log.push([`le réseau à pied : ${Object.keys(Q.N).length} points, ${Q.A.length} arêtes, aucune dans un mur${bute.length ? ' : BUTE ' + bute.join(' ; ') : ''}${isole.length ? ' ; ISOLÉS ' + isole.join(' ') : ''}`, !bute.length && !isole.length]);
+      CL.teleporter(92, 95, 0); const heures = {}, dedans = new Set(), vus = new Set(); let coince = new Map();
+      for (let mn = 7 * 60; mn < 21 * 60; mn += 10) {
+        J.minutes = 1440 + mn; CL.step(60);
+        const ici = Q.vivants.filter(g => g.present); heures[Math.floor(mn / 60)] = Math.max(heures[Math.floor(mn / 60)] || 0, ici.length); for (const g of ici) { vus.add(g.id); const p = g.p.pos; if (!g.assis && col.boites.some(b => dur(b) && p.x > b.x0 + 0.1 && p.x < b.x1 - 0.1 && p.z > b.z0 + 0.1 && p.z < b.z1 - 0.1)) dedans.add(g.id + ' ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1)); }
+      }
+      const tard = Q.vivants.filter(g => g.present).map(g => g.id + ' ' + g.p.pos.x.toFixed(0) + ', ' + g.p.pos.z.toFixed(0) + (g.enRoute ? ' en route' : '')); J.minutes = 1440 + 23 * 60; CL.teleporter(140, 64, 0); CL.step(400); const nuit = Q.vivants.filter(g => g.present).map(g => g.id);
+      log.push([`un mercredi, ${Q.gens.length} habitants nommés (${Q.gens.map(g => g.id).join(', ')}) et ${Q.flaneurs.length} flâneurs : au plus par heure ${Object.entries(heures).map(([h, k]) => h + ' h ' + k).join(', ')} ; ${vus.size} vus ; à 21 h, encore dehors : ${tard.join(' ; ') || 'personne'} ; à 23 h : ${nuit.join(', ') || 'personne'} ; dans un mur : ${[...dedans].slice(0, 5).join(' ; ') || 'personne'}`, Q.gens.length >= 12 && vus.size >= Q.gens.length && heures[11] >= 12 && heures[15] >= 14 && !dedans.size && !nuit.length]);
+      // les jeux : les enfants suivent leur nacelle, le tourniquet tourne ; Rosalie à son balcon
+      J.minutes = 1440 + 15 * 60; CL.teleporter(97, 98, 0); CL.step(400); const V = CL.vieClos, li = CL.habitants.par.lila, z0 = [], tq0 = V.tq.rotation.y; for (let k = 0; k < 90; k++) { CL.step(2); z0.push(li.p.m.groupe.position.z); }
+      const amp = Math.max(...z0) - Math.min(...z0), ro = CL.habitants.par.rosalie; CL.teleporter(140, 60, Math.PI); CL.step(30); const yR = ro.p.m.groupe.position.y; const gEcart = (() => { CL.teleporter(97, 98, 0); CL.step(5); const n0 = V.nac[0], G2 = li.p.m.groupe; return Math.abs((G2.position.z - n0.position.z) / 2.53 - Math.sin(n0.rotation.x) * -1) < 0.02; })();
+      log.push([`mercredi à 15 h : Lila se balance (${amp.toFixed(2)} m d'avant en arrière, avec sa nacelle : ${gEcart}), le tourniquet tourne (${(V.tq.rotation.y - tq0).toFixed(1)} rad en trois secondes), Rosalie est à son balcon (${yR.toFixed(2)} m)`, li.assis && amp > 1.2 && gEcart && V.tq.rotation.y - tq0 > 2 && yR > 3]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, process.env.DEFAUT || '');
+  for (const [m, c] of r) ok(c, m);
+  // 12. en conduite assistée : le van, puis le tracteur, de la départementale à la rue des Treilles, puis au bout est, et retour
+  for (const nom of ['van', 'tracteur']) {
+    const v = await ev(nom => {
+      if (nom === 'tracteur') { CL.agir(); CL.finirGeste(); CL.step(5); const v = CL.vehicule('van'), l = CL.jeu.lieux.van; v.p.placer(l.x, l.z, l.h); } // (le van rendu au domaine : il barrait la rue)
+      const la = CL.remonter(nom), tr = CL.tr, ct = CL.ctrl, M = CL.mission, R = CL.jeu.reseau, o = { la, t: [] }, debout = CL.mobilier.liste.filter(it => it.etat === 'debout');
+      const aller = (c, tMax) => {
+        const pts = R.itineraire(tr.pos, c); Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, ch = 0, ou = '', arret = 0; ct.id = 1; ct.jx = 0; ct.jy = 0;
+        for (let i = 0; i < 60 * tMax; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
+        ct.id = null; CL.step(20); delete M.route; delete M.cible; return { t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), ou: tr.pos.x.toFixed(1) + ', ' + tr.pos.z.toFixed(1) };
+      };
+      CL.teleporter(20, 11.6, Math.PI / 2); CL.step(5);
+      o.t.push(aller({ x: 112, z: 118 }, 150), aller({ x: 166, z: 60 }, 120), aller({ x: 47.35, z: 100 }, 150));
+      o.tombes = debout.filter(it => it.etat !== 'debout').length; return o;
+    }, nom);
+    ok(v.la && v.t.every(a => a.d < 8 && a.ch === '0') && !v.tombes, `en conduite assistée, le ${nom} : de la départementale à la rue des Treilles, au bout est de la rue du Pressoir, à la rue des Vendangeurs : ${v.t.map(a => `${a.t.toFixed(0)} s, à ${a.d.toFixed(1)} m du but (${a.ou}), ${a.ch} chocs`).join(' ; ')} ; renversés : ${v.tombes}`);
+  }
+  // 13. ce qu'on renverse : un lampadaire de la rue des Treilles, un potelet ; gardés, remis
+  const choc = await ev(() => {
+    const M = CL.mobilier, ct = CL.ctrl, L11 = M.liste.filter(it => it.rang === 11), o = {}; CL.remonter('van'); const tr = CL.tr;
+    const lancer = (it, dx, dz, recul, v) => { CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2); let t0 = -1; for (let k = 0; k < 600; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; } ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5); for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1); };
+    const la = L11.find(it => it.genre === 'lampadaire' && it.x > 114 && it.z > 118 && it.z < 125), bo = L11.find(it => it.genre === 'potelet' && Math.abs(it.x - 111.4) < 0.1);
+    lancer(la, 0.45, 0.893, 9, 8); lancer(bo, 0, -1, 12, 8);
+    o.la = la.etat; o.bo = bo.etat; const I = M.instantane(); o.garde = [la, bo].every(it => I.some(e => e[0] === it.k));
+    const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van; CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h); J.minutes = 3 * 1440 + 600; J.joueur.placer(-90, -40, 0); CL.photo(); CL.step(10);
+    for (const it of [la, bo]) { M.forcer(it); for (let k = 0; k < 900 && it.etat !== 'debout'; k++) CL.step(1); } o.remis = [la, bo].every(it => it.etat === 'debout'); return o;
+  });
+  ok(choc.la !== 'debout' && choc.bo !== 'debout' && choc.garde && choc.remis, `le van renverse un lampadaire (${choc.la}) et un potelet (${choc.bo}) ; la sauvegarde les garde (${choc.garde}), ils sont remis (${choc.remis})`);
+  await cout();
+  await voir([['dessus', [112, 95, 150], [112, 0, 72], [100, 64], 11], ['pressoir', [58, 3, 61], [110, 3, 59], [60, 64], 11], ['pressoir-nuit', [88, 3.4, 61.5], [112, 3, 58], [90, 62], 19.6], ['cafe', [109.5, 2.6, 59], [100, 2.4, 67], [112, 66], 11], ['cour', [73.2, 2.2, 77.2], [76, 1.6, 96], [73.2, 79], 15.3], ['square', [108.5, 3.4, 97], [94, 1.2, 98], [104, 95], 15], ['mail', [50, 2.4, 78], [57, 3, 98], [52, 80], 15], ['bourgeoises', [152, 3, 60.5], [160, 3.5, 44], [152, 64], 11], ['clos', [140, 2.2, 60.5], [149, 1.2, 80], [141, 62], 15], ['neige', [94, 3, 61], [112, 3, 57], [96, 62], 11, 1, 'neige']]);
+}
+
+/* FIN CLOS */
 if (scenario === 'faubourgs') {
   // Les faubourgs du sud-ouest (faubourgs.js ; relief.js : FAUBOURG ; Teddy, 26/12/2026 : « tu vas ajouter un ou deux autres
   // quartiers de maison à des endroits où y'a rien. il faut que ça soit réaliste et pertinent et il faut garder toutes les

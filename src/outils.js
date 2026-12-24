@@ -154,6 +154,8 @@ export const HORAIRES = {
   poste: [9 * 60, 17 * 60],
   station: [7 * 60, 20 * 60],
   boucherie: [8 * 60, 19 * 60], // (fermée le lundi et le dimanche après-midi : JOURS)
+  // le Clos du Bourg (clos.js : ses vitrines)
+  fleuriste: [9 * 60, 19 * 60], coiffeur: [9 * 60, 18 * 60 + 30], librairie: [9 * 60 + 30, 19 * 60], cafe: [7 * 60 + 30, 20 * 60], fromager: [8 * 60 + 30, 19 * 60 + 15],
 };
 // Les jours, en plus des heures (ouvertLe) : semaine, du lundi au vendredi ; dimanche, les heures du dimanche matin ;
 // fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
@@ -165,6 +167,7 @@ export const JOURS = {
   supermarche: { dimanche: [9 * 60, 12 * 60 + 30] },
   tabac: { dimanche: [8 * 60, 12 * 60 + 30] },
   pharmacie: { dimanche: [0, 0] }, sante: { semaine: true }, poste: { semaine: true }, boucherie: { dimanche: [8 * 60 + 30, 12 * 60 + 30], ferme: 1 }, // (services.js)
+  fleuriste: { dimanche: [9 * 60, 12 * 60 + 30] }, coiffeur: { dimanche: [0, 0] }, librairie: { dimanche: [0, 0] }, cafe: { dimanche: [8 * 60, 13 * 60] }, fromager: { dimanche: [9 * 60, 12 * 60 + 30] }, // (le Clos du Bourg : clos.js)
 };
 // les appels du bureau aux clients (téléphone : Ma journée, les rappels), de 8 h à 20 h
 export const APPELS = [8 * 60, 20 * 60];

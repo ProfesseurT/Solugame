@@ -79,6 +79,8 @@ const horsRect = (R, x, z) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.m
 const platF = (x, z) => 1 - lisse(Math.min(horsRect(FAUBOURG, x, z), horsRect(FAUBOURG.acces, x, z)) / 30);
 export const aFaubourg = (x, z, m = 0) => horsRect(FAUBOURG, x, z) < m + 4 || horsRect(FAUBOURG.acces, x, z) < m + 4;
 export const SOLS_F = [];
+// (27/12/2026) le clos du Clos du Bourg (clos.js) : le pied de la colline de l'est y montait de 60 cm, à son coin ; de même à plat
+const CLOS_B = { x0: 112, x1: 187, z0: 56, z1: 109 };
 
 /* (27/12/2026) La rocade est (services.js) : le pied de la colline du sud-est, sous la courbe de la rocade et le centre de
    secours, mis à plat, raccordé sur 30 m. Trois rectangles sur les sommets du grand terrain (tous les 15,45 m) : les mailles
@@ -94,6 +96,7 @@ export function avantRoute(x, z) {
   let h = naturelle(x, z) * adoucir(x, z);
   if (x > ZA.x0 - 40) h *= 1 - plat(x, z);
   if (x > 90 && z > 30) h *= 1 - platR(x, z); // (la rocade est : services.js)
+  if (x > 82 && z > 26 && z < 139) h *= lisse(horsRect(CLOS_B, x, z) / 30); // (clos.js)
   if (x < -40 && z > -5) h *= 1 - platF(x, z); // (la Croix-Verte et sa rue : faubourgs.js)
   const C = CHATEAU, d = Math.hypot(x - C.x, z - C.z);
   if (d < C.plateau + 40) { const W = Math.min(30, 10 + 1.2 * Math.abs(h - C.y)); h = mix(C.y, h, lisse((d - C.plateau) / W)); }
@@ -262,6 +265,9 @@ function chausseeS(x, z) {
   for (let i = SOLS_S.length - 1; i >= 0; i--) { const c = SOLS_S[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; }
   return null;
 }
+// (27/12/2026) le Clos du Bourg (clos.js) : de même
+export const SOLS_B = [];
+function chausseeB(x, z) { for (let i = SOLS_B.length - 1; i >= 0; i--) { const c = SOLS_B[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } return null; }
 function chausseeH(x, z) {
   const L = CLOS, R = L.raquette;
   if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
@@ -803,6 +809,7 @@ export function chaussee(x, z, y) {
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
+  if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)
   if (x > 0 && x < 212 && z < 172 && (z > 12.9 || (x > 56 && x < 77 && z < -98 && z > -122))) { const c = chausseeS(x, z); if (c) return c; } // (les services de la commune : services.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
