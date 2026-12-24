@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { B, C, fusion, T, MAT, MAT_VITRE, texturePeinte, teinter, indexer, deplacer } from './modeles.js';
 import { Atelier, bloc, barre, roue, roues, eclairage, VITRE } from './engins.js';
 import { angle, borne, lisse, hasard, heureDe, jourSemaine, ferie } from './outils.js';
-import { GARENNE, axeTunnel, autreEtage } from './relief.js';
+import { GARENNE, axeTunnel, autreEtage, bosseEn, vitesseBosse } from './relief.js';
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : il s'arrête devant, les double s'il a la place)
 
 /* ---------------------------------------------------------------- le modèle
@@ -567,8 +567,8 @@ export class LigneCar {
   // (les ressorts de la caisse ; 0 : posé d'un coup)
   poser(dt = 0) {
     const C = this.C, P = PT, s = this.s;
-    C.point(s + CAR.zAv, P); const fx = P.x, fz = P.z, fy = P.y, tav = Math.atan2(P.tx, P.tz);
-    C.point(s + CAR.zAr, P); const rx = P.x, rz = P.z, ry = P.y;
+    C.point(s + CAR.zAv, P); const fx = P.x, fz = P.z, fy = P.y + bosseEn(P.x, P.z), tav = Math.atan2(P.tx, P.tz); // (bosseEn : un ralentisseur sous l'essieu, relief.js)
+    C.point(s + CAR.zAr, P); const rx = P.x, rz = P.z, ry = P.y + bosseEn(P.x, P.z);
     C.point(s, P);
     let ax = fx - rx, az = fz - rz; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
     // (en changeant de voie, il s'oriente vers où il va : sa vitesse de côté, vers la gauche, sur sa vitesse)
@@ -805,6 +805,7 @@ export class LigneCar {
     if (this.detresse > 0) { this.detresse -= dt; vC = 0; }
     if (this.dep === 1) vC = Math.min(vC, Math.max(v, 3));
     if (this.dep === 2 && this.dec < this.decBut - 0.4) vC = Math.min(vC, 2.5); // (tant qu'il n'a pas quitté sa voie, au pas)
+    vC = Math.min(vC, vitesseBosse(this.x, this.z, this.ax, this.az, 0.9, 9)); // (un ralentisseur : au pas, ses 12 m passés ; relief.js)
     // (le chemin : on suit sa vitesse ; en arrivant sur un virage, on freine déjà de ce qu'elle descend)
     const pente = v > vC - 0.6 ? Math.min(0, (C.VB[i + 1] * C.VB[i + 1] - C.VB[i] * C.VB[i]) / 2) : 0;
     let aD = borne(1.2 * (vC - v) + pente, -1.2, 0.8), besoin = 0;

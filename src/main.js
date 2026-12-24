@@ -561,7 +561,7 @@ const SRC_COOP = sourceGarees({ liste: () => L.cooperative.garees, prise(g) { g.
 // portières (l'atlas des enseignes : sa matière). Son tempérament (genre 'camion') : un porteur de 7,5 t chargé, lourd et
 // lent à partir comme le car, mais plus court (4 m d'empattement) : il braque plus court, roule un peu plus vite ; d'après
 // celui du car (vehicules.js n'en sait rien d'autre)
-TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6 }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
+TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6, susp: { f: 1.5, fAr: 1.9, z: 0.3, deb: 0.08, barre: 0.3 } }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
 for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
 L.camions.forEach((g, i) => { g.id = 'c' + i; });
 const SRC_CAMIONS = sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
@@ -588,7 +588,8 @@ const SRC_CAMIONS = sourceGarees({ liste: () => L.camions, prise(g) { g.pris = t
      autres) ; une suspension ferme (ressorts 0,38 : la caisse bouge peu) ; perdue dans les vignes. */
 TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr: 6, vmaxArVigne: 1.4, acc: 9.6, accAr: 3.4, frein: 10.5, alat: 10.5, braqMax: 0.56, volant: 7,
   rapports: [0, 9, 16, 24, 33, 44, 57], resVigne: 2.6, ressorts: 0.38,
-  mu: 1.35, muGlisse: 0.7, avant: 0.48, hauteur: 0.17, giration: 0.63, pneu: 13, arriere: 1.08, esp: 0.7, freinAr: 0.85, frMain: 1.5 };
+  mu: 1.35, muGlisse: 0.7, avant: 0.48, hauteur: 0.17, giration: 0.63, pneu: 13, arriere: 1.08, esp: 0.7, freinAr: 0.85, frMain: 1.5,
+  susp: { f: 2.1, fAr: 2.3, z: 0.5, deb: 0.06, barre: 1.4 } }; // (la suspension, vehicules.js SUSP : ferme, bien amortie, peu de course)
 // Sa physique : celle des véhicules du joueur, son tempérament, sa croisière au doigt (16 m/s, plus vite vers le haut :
 // pilote.js, conduire). Lancée vite, un pas d'image peut dépasser l'épaisseur d'un mur (à 56 m/s et 20 images/s, 2,8 m) :
 // elle avance alors en plusieurs pas, jamais plus de 0,7 m chacun (le choc le plus fort de l'image est gardé : vehicules.js,
@@ -601,6 +602,7 @@ TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr
    avant : arriere, tourné à l'envers). */
 const MACHINE_FAMILLE = { etroit: 'tracteur', vendangeuse: 'enjambeur', enjambeurC: 'enjambeur', elevateur: 'tracteur' };
 const MACHINE_G = new Set(Object.keys(MACHINE_FAMILLE));
+let tTalon = 0; // (le dernier talonnage entendu)
 class Machine extends Tracteur {
   constructor(modele, genre) { super(modele, MACHINE_FAMILLE[genre]); this.T = TEMPERAMENTS[genre] || this.T; }
   sync(dt, t) {
@@ -2359,7 +2361,9 @@ function conduire(dt, dtm, dernier = true) {
         // (on ralentit pour tourner, pas en glisse : le doigt de côté y règle l'angle, l'accélérateur la tient ; Teddy,
         // 01/12/2026, le contre-braquage)
         // (le mode sport, le doigt franchement vers le haut : la croisière du véhicule en sport, kCroisiere ; vehicules.js)
-        const vc = (tr.croisiere || croisiere(veh.genre)) * (tr.kCroisiere || 1) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
+        let vc = (tr.croisiere || croisiere(veh.genre)) * (tr.kCroisiere || 1) * (sy < -0.4 ? 1.35 : 1) * (1 - 0.45 * Math.abs(braq) * (1 - (tr.derive || 0))) * (tr.vignes ? 0.45 : 1);
+        // (un ralentisseur devant, relief.js BOSSES : la croisière le passe au pas ; le doigt poussé vers le haut, non : on saute)
+        if (sy >= -0.4 && veh.genre !== 'velo') vc = Math.min(vc, relief.vitesseBosse(tr.pos.x, tr.pos.z, Math.sin(tr.h), Math.cos(tr.h), 2.2, (tr.d.emp || 2.6) + 1.5));
         gaz = Math.max(-1, Math.min(1, (vc - tr.v) * 0.9));
         // (en glisse, le doigt poussé vers le haut tient l'accélérateur, même lancé à la vitesse de croisière : c'est lui qui
         // tient la glisse ; avant, une voiture assez puissante pour y arriver en glissant, la Vrille, levait le pied et la
@@ -2381,11 +2385,13 @@ function conduire(dt, dtm, dernier = true) {
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
+  // (la suspension talonne, sans saut : un dos-d'âne pris trop vite, un trottoir ; un coup sourd, une petite secousse)
+  if (tr.talon > 0) { const k = Math.min(1, tr.talon / 5); if (!(tr.atterri > 0) && tr.talon > 1.2 && temps - tTalon > 0.35) { tTalon = temps; son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.1 + 0.3 * k); } tr.talon = 0; }
   if (tr.atterri > 0) { // il retombe d'un saut : le bruit, la secousse, la poussière sous les roues
-    const k = Math.min(1, tr.atterri / 8); tr.atterri = 0;
-    son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.25 + 0.6 * k);
+    const k = Math.min(1, tr.atterri / 6); tr.atterri = 0;
+    son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.2 + 0.6 * k);
     try { navigator.vibrate?.(30); } catch (_) { /* rien */ }
-    const teinte = tr.sol === 'asphalte' || tr.sol === 'paves' ? 0x8d8a86 : 0x9a8468;
+    const teinte = tr.sol === 'asphalte' || tr.sol === 'paves' ? 0x8d8a86 : UNI.uNeige.value >= 0.5 ? 0xeef1f4 : 0x9a8468; // (la poussière, ou la neige posée qu'il soulève)
     for (let i = 0, n = 4 + Math.round(10 * k); i < n; i++) emettre(tr.pos.x + (Math.random() - 0.5) * 2, tr.pos.y + 0.15, tr.pos.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 4, 0.6 + Math.random() * 1.6 * k, (Math.random() - 0.5) * 4, 0.9, teinte, 0.5, 6);
     window.dispatchEvent(new CustomEvent('tg-succes', { detail: 'saut' }));
   }
@@ -2960,7 +2966,8 @@ function miseAJour(dt) {
     // en dérive, la caméra suit à moitié la direction où l'on glisse (on voit le véhicule de trois quarts, en travers)
     let capCam = cap;
     if (jeu.auVolant && tr.v > 3 && Math.abs(tr.vT) > 0.8) capCam = cap + Math.atan2(tr.vT, tr.v) * 0.55 * Math.min(1, (Math.abs(tr.vT) - 0.8) / 2.5);
-    cam.suivre(dt, ego.x, ego.z, capCam, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant, col, jeu.auVolant ? tr : null, ego.y);
+    // (en l'air, vehicules.js : la caméra ne monte qu'à moitié avec le véhicule ; il s'élève dans l'image, l'horizon tient)
+    cam.suivre(dt, ego.x, ego.z, capCam, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant, col, jeu.auVolant ? tr : null, ego.y - (jeu.auVolant && tr.haut > 0 ? 0.55 * tr.haut : 0));
   }
   if (!camLibre) taille.raccord(dt); // (le sécateur rangé : la caméra qui suit reprend sans à-coup)
   hud.carte(ego.x, ego.z, cam.yaw, cap, cible, jeu.auVolant ? 1.45 : 2.2, COULEUR, jeu.guide ? jeu.guide.route : MB.route, jeu.auVolant ? null : VEH_CARTE);

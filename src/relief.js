@@ -660,7 +660,54 @@ export function sol(x, z, y) {
   const t = terrain(x, z, y);
   if (!dallesActives) return t;
   const d = dessus(x, z);
-  return d > t ? d : t;
+  return (d > t ? d : t) + bosseEn(x, z);
+}
+// le sol sans les bosses, dalles comprises même pendant la construction (bosses.js : le pied de chaque bosse)
+export function solNu(x, z) { const t = terrain(x, z), d = dessus(x, z); return d > t ? d : t; }
+
+/* ---------------------------------------------------------------- les bosses (Teddy, 25/12/2026 : « permettre aux
+   véhicules de sauter quand on passe sur une bosse »)
+   Le relief du jeu est trop doux pour décoller (un saut de 7 cm en huit trajets à fond). De vraies occasions, petites et
+   localisées, posées PAR-DESSUS le sol (terrain ou dalle) : sol rend le sol plus la bosse ; bosses.js en fait le maillage
+   (les mêmes hauteurs), le marquage et les panneaux. Une bosse : son milieu (x, z), son cap (le sens où on la prend : avant
+   = (sin cap, cos cap)), sa longueur L le long du cap, sa largeur l, sa hauteur H, son profil :
+   - dos : un dos-d'âne (une arche de cosinus) ;
+   - plateau : un plateau surélevé (deux rampes de `rampe` mètres, le dessus à plat) ;
+   - crete : deux pans droits et une arête arrondie (on décolle au sommet, dans les deux sens) ;
+   - tremplin : un pan qui monte dans le sens du cap jusqu'à la lèvre, puis retombe court (un talus).
+   bord : la largeur sur laquelle elle s'efface de chaque côté (un ralentisseur va d'un caniveau à l'autre : court ; une
+   butte de terre : large). ralentir : la vitesse (m/s) à laquelle la conduite assistée et les voitures la passent
+   (pilote.js, vehicules.js : Voiture) ; sans elle, personne ne ralentit (c'est un tremplin). matiere : la couleur du
+   maillage (bosses.js). Ajouter une bosse : une ligne ici, rien d'autre (le banc `gravite` les passe toutes). */
+export const BOSSES = [];
+let rBosses = 0; // (le plus grand rayon : rejet rapide)
+export function bosse(o) {
+  const b = { profil: 'dos', l: 6, bord: 0.4, rampe: 1.4, ralentir: 0, matiere: 'enrobe', marque: false, panneaux: false, ...o };
+  b.sx = Math.sin(b.cap); b.sz = Math.cos(b.cap); b.r = Math.hypot(b.L, b.l) / 2;
+  if (b.r > rBosses) rBosses = b.r;
+  BOSSES.push(b);
+  return b;
+}
+// la hauteur d'une bosse à u mètres de son milieu le long de son cap, w de côté
+export function profilBosse(b, u, w) {
+  const dl = b.L / 2, dw = b.l / 2, aw = Math.abs(w);
+  if (u <= -dl || u >= dl || aw >= dw) return 0;
+  let h;
+  if (b.profil === 'plateau') { const d = dl - Math.abs(u); h = d >= b.rampe ? 1 : lisse(d / b.rampe); }
+  else if (b.profil === 'crete') { const d = 1 - Math.abs(u) / dl, a = 0.14; h = d > 1 - a ? 1 - a - (1 - d) * (1 - d) / (2 * a) : d < a ? d * d / (2 * a) : d - a / 2; h /= 1 - a; }
+  else if (b.profil === 'tremplin') { const fin = dl - b.rampe; h = u < fin ? (() => { const d = (u + dl) / (fin + dl), a = 0.3; return d < a ? d * d / (2 * a) / (1 - a / 2) : (d - a / 2) / (1 - a / 2); })() : lisse((dl - u) / b.rampe); }
+  else h = 0.5 + 0.5 * Math.cos(Math.PI * u / dl);
+  return b.H * h * (dw - aw >= b.bord ? 1 : lisse((dw - aw) / b.bord));
+}
+export function bosseEn(x, z) {
+  let h = 0;
+  for (let i = 0; i < BOSSES.length; i++) {
+    const b = BOSSES[i], dx = x - b.x, dz = z - b.z;
+    if (dx > b.r || dx < -b.r || dz > b.r || dz < -b.r) continue;
+    const v = profilBosse(b, dx * b.sx + dz * b.sz, dx * b.sz - dz * b.sx);
+    if (v > h) h = v;
+  }
+  return h;
 }
 // Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné ; sous la voûte du tunnel de
 // la Garenne (et sous ses têtes), la chaussée ; qui y est plus haut que GARENNE.etage (y) marche sur la colline au-dessus,
@@ -721,4 +768,39 @@ export function chaussee(x, z, y) {
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
+}
+// La vitesse à laquelle passer la bosse qu'on a devant soi (m/s ; Infinity : aucune), pour qui roule en (x, z) dans la
+// direction (fx, fz) : on freine à `a` m/s² pour l'aborder à sa vitesse (ralentir), et on la garde jusqu'au bout (m : ce
+// qui dépasse derrière, l'empattement). La conduite assistée (pilote.js) et les voitures de la départementale
+// (vehicules.js) passent ainsi les ralentisseurs au pas.
+export function vitesseBosse(x, z, fx, fz, a = 2.2, m = 3) {
+  let v = Infinity;
+  for (let i = 0; i < BOSSES.length; i++) {
+    const b = BOSSES[i];
+    if (!b.ralentir) continue;
+    const dx = b.x - x, dz = b.z - z;
+    if (dx > 60 || dx < -60 || dz > 60 || dz < -60) continue;
+    const lo = dx * fx + dz * fz, la = dx * fz - dz * fx, ax = Math.abs(fx * b.sx + fz * b.sz);
+    if (ax < 0.5 || Math.abs(la) > b.l / 2 + 1 || lo < -b.L / 2 - m) continue; // (en travers, à côté, ou passée)
+    const d = lo - b.L / 2 - 1, vb = d <= 0 ? b.ralentir : Math.sqrt(b.ralentir * b.ralentir + 2 * a * d);
+    if (vb < v) v = vb;
+  }
+  return v;
+}
+/* Les bosses du monde. Les ralentisseurs (marqués, annoncés par un panneau, passés au pas par la conduite assistée, les
+   voitures et le car) : un plateau surélevé à chaque entrée du bourg sur la départementale, un devant la place (la rue de
+   la place, le chemin de l'école), un dos-d'âne dans la rue du Clos des Varennes, un dos sur la route de la coopérative
+   après les Caves-Blanches. Les autres, pour sauter : le dos du chemin des Grands Champs (en terre : la conduite assistée
+   le passe doucement, le van est chargé), le tremplin du pré des Varennes (un talus qu'on prend vers l'est, au nord-est du
+   Clos), la butte du pied de la colline du sud (une arête qu'on prend d'est en ouest ou d'ouest en est). */
+{
+  const i = 185, cap = Math.atan2(ROUTE_C.x[i + 4] - ROUTE_C.x[i - 4], ROUTE_C.z[i + 4] - ROUTE_C.z[i - 4]);
+  bosse({ nom: 'bourg-ouest', profil: 'plateau', x: 30, z: 10, cap: Math.PI / 2, L: 9, l: 7.02, H: 0.12, rampe: 1.25, bord: 0.05, ralentir: 5, matiere: 'paves', marque: true, panneaux: 2 });
+  bosse({ nom: 'bourg-est', profil: 'plateau', x: 143, z: 10, cap: Math.PI / 2, L: 9, l: 7.02, H: 0.12, rampe: 1.25, bord: 0.05, ralentir: 5, matiere: 'paves', marque: true, panneaux: 2 });
+  bosse({ nom: 'place', profil: 'plateau', x: 95.25, z: -10, cap: 0, L: 7, l: 5.6, H: 0.11, rampe: 1.2, bord: 0.3, ralentir: 4.5, matiere: 'clair', marque: true, panneaux: 2 });
+  bosse({ nom: 'clos', profil: 'dos', x: CLOS.x, z: -140.5, cap: Math.PI, L: 3.6, l: 2 * CLOS.demi, H: 0.11, bord: 0.3, ralentir: 4, matiere: 'enrobe', marque: true, panneaux: 1 });
+  bosse({ nom: 'cooperative', profil: 'dos', x: ROUTE_C.x[i], z: ROUTE_C.z[i], cap, L: 12, l: 2 * DEMI - 0.1, H: 0.42, bord: 0.35, ralentir: 6.5, matiere: 'enrobe', marque: true, panneaux: 2 });
+  bosse({ nom: 'chemin', profil: 'dos', x: -55, z: 67, cap: 0, L: 9, l: 6.4, H: 0.36, bord: 0.9, ralentir: 4.5, matiere: 'terre', trace: [[-55, 13.5], [-55, 124.5]] });
+  bosse({ nom: 'tremplin', profil: 'tremplin', x: 114, z: -136.5, cap: 1.9, L: 11.5, l: 7.5, H: 1.6, rampe: 4, bord: 2.2, matiere: 'herbe' });
+  bosse({ nom: 'butte', profil: 'crete', x: -30, z: 193, cap: Math.PI / 2, L: 22, l: 11, H: 1.8, bord: 3.5, matiere: 'herbe' });
 }
