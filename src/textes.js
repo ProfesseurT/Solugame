@@ -3006,7 +3006,7 @@ export const GPS = {
   distance: m => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(Math.round(m / 100) / 10).toLocaleString('fr-FR')} km`),
   parRoute: d => `${d} par la route`,
   modes: { pied: 'à pied', tracteur: 'en tracteur', van: 'en van', voiture: 'en voiture', enjambeur: 'en enjambeur', velo: 'à vélo', car: 'en car', camion: 'en camion', volant: 'au volant' },
-  arriveeVers: (h, mode) => `arrivée vers ${h}, ${mode}`,
+  arriveeVers: (h, mode) => `${h} ${mode}`,
   parti: nom => `C'est parti : ${nom}.`, arrete: 'Guidage arrêté.',
   rappel: nom => `GPS : ${nom}`,
   arrive: 'Vous y êtes', finRoute: 'Fin de la route', aPied: (nom, d) => `${nom} : encore ${d} à pied`,

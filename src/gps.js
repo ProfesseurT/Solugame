@@ -17,7 +17,7 @@ import { CARTE0, CARTE1 } from './monde.js';
 import { longueur, ecart } from './reseau.js';
 import { croisiere } from './pilote.js';
 import { terrain, CHATEAU, ZA, ROUTE, ROUTE_C, TRACE_G } from './relief.js';
-import { esc, borne, heureDe } from './outils.js';
+import { esc, borne } from './outils.js';
 import { son } from './audio.js';
 
 export const COULEUR_GPS = '#0e8f83'; // le guidage du GPS (la carte, la mini-carte, la balise) ; la mission garde l'orange
@@ -203,11 +203,11 @@ export class Gps {
     const pts = this.jeu.reseau.itineraire(o, p), a = pts[0], b = pts[pts.length - 1];
     return { pts, d: longueur(pts) + Math.hypot(a[0] - o.x, a[1] - o.z) + Math.hypot(b[0] - p.x, b[1] - p.z) };
   }
-  // l'heure du jeu à l'arrivée (une minute du jeu toutes les 2 s : main.js) : à pied au pas pressé, au volant à 80 % de la
-  // vitesse de croisière du véhicule (pilote.js)
+  // la durée du trajet, en vrai temps de jeu (26/12/2026 : l'heure du jeu à l'arrivée, une minute toutes les 2 s, annonçait
+  // une heure pour 360 m à pied) : à pied au pas pressé, au volant à 80 % de la vitesse de croisière du véhicule (pilote.js)
   arrivee(d) {
-    const v = this.genre ? croisiere(this.genre) * 0.8 : A_PIED, m = heureDe(Math.round(this.jeu.minutes + d / v / 2));
-    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const v = this.genre ? croisiere(this.genre) * 0.8 : A_PIED, t = d / v;
+    return t < 50 ? 'moins d\'une minute' : Math.round(t / 60) + ' min';
   }
   // « Y aller » : p { x, z, nom } (un lieu de la liste, ou un point posé sur la carte)
   aller(p) {
