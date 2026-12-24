@@ -22,3 +22,5 @@ Doubler hors de la départementale (02/12/2026) : `cheminLigne` rend `DB`, les e
 Un poteau couché (mobilier.js `COUCHES`, `ecartCouches`) : il s'arrête devant, le double s'il a la place.
 
 La porte vue de loin : chaque car a sa géométrie (sommets et indices partagés), les vantaux fermés au bout, `setDrawRange` les inclut au-delà de 60 m (la porte paraît fermée), rien par image.
+
+(27/12/2026, banc `carfluide`) Trois défauts que les cyclistes des rues neuves ont fait paraître. Au cédez-le-passage de la route de la Garenne (`cedeOk`) : un cycliste qui vient de passer vers l'est, où le car va tourner, compte jusqu'à 24 m au-delà du carrefour (4 m avant : le car le rattrapait dans son virage, le cycliste s'écartait devant lui, le car pilait, -229 m/s²). Pour doubler (`enFace`) : un cycliste qui vient en face compte jusqu'à 110 m (45 avant : croisé en pleine manœuvre à hauteur du van doublé, le car rentrait dans sa caisse et s'arrêtait net). `dansSaVoie` : ce qu'il doublait reparti ou passé, ce qui reste arrêté dans sa voie devient ce qu'il double (il ne se rabat pas dessus).
