@@ -44,3 +44,4 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 
 
 (27/12/2026) `HABITANTS` : quatorze habitants du Midi (midi.js) et `gamin` (les enfants du square, sans prénom).
+(27/12/2026) `RENCONTRES` (rencontres.js), après `DIALOGUES` : `bonjour` (par familiarité et par moment), `sujets` ([conditions, poids, répliques] : rencontres.js `vrai`), `questions` ([conditions, question, [réponse, réplique], [réponse, réplique]]), `aurevoir`, `coupe`, `moi` (ce que dit le joueur), `passe` (en passant), `entreEux` (les causettes), `telephone`, `reactions`, `presente`, `prenoms`. `{vigneron}`, `{e}`, `{E}`, `{n}`, `{nom}` ; le domaine par `D` (lié juste après le bloc). Des paroles inventées : ni outil, ni promesse, ni chiffre.

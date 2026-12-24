@@ -36,3 +36,4 @@ Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde pag
 (24/12/2026) `son.jouer('secateur')` : les lames, le bois qui cède, le ressort (taille.js).
 
 (24/12/2026) La neige : l'ambiance (`amb`) passe par un filtre passe-bas (`ambF`, 18 kHz : inaudible) que `son.neige(k)` referme jusqu'à 3,4 kHz sous la couche posée (et 0,9 -> 0,76 de volume), en 0,8 s ; `son.pas('neige', v)` : le pas qui crisse (hiver.js : seulement là où l'empreinte se pose).
+(27/12/2026) La voix de qui parle, `babil(ton, n, k, question, vif)` (rencontres.js) : une dent de scie dans deux formants tirés par syllabe (`VOYELLES`), la hauteur qui se promène et retombe à la fin (une question remonte), un seul oscillateur et un seul gain par phrase ; `ton` : 100 à 135 Hz un homme, 185 à 230 une femme, 300 un enfant ; `babilVu` compte les phrases (bancs). Jamais écoutée par son auteur.

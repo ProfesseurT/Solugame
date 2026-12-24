@@ -154,7 +154,7 @@ export const SAUVE = {
   // le jeu recommencé de zéro : missions, partie, prospects, caisse, carnet ; l'inscription et les réglages restent
   toutEffacer() {
     if (ESSAI) return;
-    for (const k of [CLE, RESTOS, CAISSE, CARNET]) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
+    for (const k of [CLE, RESTOS, CAISSE, CARNET, 'tournee-generale-rencontres']) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
     this.fige = this.clos = true;
   },
 };

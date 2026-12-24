@@ -96,3 +96,4 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 (27/12/2026) Les voitures garées de nord.js, à la suite de celles du quartier du Stade (portée 110 m) ; un sixième élément donne le modèle (`utilitaire` : la camionnette du menuisier).
 
 (27/12/2026) Les voitures garées du Midi (midi.js), à la suite de toutes, dessinées à moins de 115 m.
+(27/12/2026) Les rencontres (rencontres.js) : `rencontres`, créé après `verres` (`gens(f)` : passants, assis, habitants, château, Varennes, clients, coopérative) ; `rencontres.maj(dtm, temps, ego)` dans `bourg`, juste après `verres.maj` ; `rencontres.chercher(libre)` avec les étiquettes, après « Servir un verre » ; `agir` : en tête (E répond à une question) et à la fin (à la manette, parler) ; `toucher` : en tête ; l'action `parler` (F) dans `lireEntrees` ; `verres.chercher` : pas pendant une question (`rencontres.enChoix`) ; `CL.rencontres`.

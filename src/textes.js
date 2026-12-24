@@ -193,6 +193,163 @@ export const DIALOGUES = {
   appelNuit: tot => (tot ? 'Trop tôt pour appeler un client : le bureau appelle dès 8 h.' : 'Trop tard pour appeler un client : rappel demain, dès 8 h.'),
 };
 
+// Les rencontres (rencontres.js ; Teddy, 27/12/2026 : « les interactions avec les gens dans la rue doivent être encore plus
+// stylées et réalistes »). On touche « Parler » : la personne s'arrête, se tourne, dit bonjour (elle vous reconnaît la
+// deuxième fois), puis une chose juste pour elle, ici, maintenant. Une ligne de `sujets` : [conditions, poids, répliques] ;
+// les conditions, séparées par un +, toutes vraies (rencontres.js `vrai` : l'heure, le jour, le temps qu'il fait, Noël,
+// les missions gagnées, le véhicule dont on descend, ce qu'on porte, qui parle, où) ; un ! devant : fausse. Le poids : 3 ce
+// que vous venez de faire ou portez, 2 à 2,6 le moment (le plus rare d'abord : la neige, la messe, la sortie de l'école),
+// 1 la personne et le lieu, 0 le reste ; à poids proches, le hasard choisit. Dans une réplique : {vigneron}
+// (vigneron ou vigneronne), {e} (l'accord), {n} (les jours d'ici Noël). Rien sur nos outils, aucune promesse, aucun
+// chiffre : le vin, le temps, les voisins, le pays. Des paroles inventées.
+export const RENCONTRES = {
+  etiquettes: { parler: 'Parler', suite: 'Continuer' },
+  bonjour: {
+    inconnu: ['Bonjour ! On ne se connaît pas, je crois ?', 'Bonjour. Vous êtes du coin ?', 'Tiens, bonjour ! Vous cherchez quelque chose ?', 'Bonjour ! Belle journée pour traîner dehors.', 'Bonjour, bonjour. Je peux vous aider ?', 'Oui ? Ah, bonjour !'],
+    domaine: ['Bonjour ! Vous êtes ' + D.du + ', non ?', 'Ah, bonjour ! ' + D.Le + ', c\'est vous ?', 'Bonjour ! Je vous ai vu{e} passer, vous êtes ' + D.du + '.'],
+    connu: ['Tiens, vous revoilà !', 'Rebonjour ! On finit par se connaître.', 'Ah, notre {vigneron} ! Ça va depuis tout à l\'heure ?', 'Encore vous ! Je plaisante, ça fait plaisir.', 'Ah, c\'est vous. Bonjour, bonjour !'],
+    ami: ['Mais c\'est notre {vigneron} ! Comment va ?', 'Vous, je vous reconnaîtrais de dos.', 'Ah, ma visite préférée ! Ne le répétez pas aux autres.', 'Tiens, tiens ! On ne se quitte plus, vous et moi.', 'Ah ! Justement, je parlais de vous. En bien.'],
+    enfant: ['Bonjour ! T\'es qui, toi ?', 'Bonjour ! C\'est toi qui as le gros tracteur ?', 'Coucou ! Maman dit de pas parler aux inconnus. Mais toi, ça va.'],
+    touriste: ['Bonjour ! Vous êtes d\'ici, vous ? Quelle chance.', 'Oh, bonjour ! On visite. C\'est magnifique.', 'Bonjour ! Dites, vous sauriez où l\'on mange bien ?'],
+    soir: ['Bonsoir ! Pas encore couché{e} ?', 'Bonsoir. Il fait frisquet, hein ?', 'Bonsoir ! On prend le frais ? Il est servi.'],
+    nuit: ['Oh ! Vous m\'avez fait peur. Bonsoir.', 'Bonsoir. Drôle d\'heure pour se promener.'],
+    wtf: ['Vous, je vous ai à l\'œil.', 'Ah non, pas vous. Bon. Bonjour quand même.', 'Gardez vos distances, et vos roues aussi.'],
+  },
+  sujets: [
+    // ce que vous venez de faire, ce que vous portez
+    ['tracteur', 3, ['Je vous ai entendu{e} arriver. Ce tracteur, on l\'entend depuis la Loire.', 'Belle bête, votre tracteur. Il passe sous le porche de l\'église ? Non, ne répondez pas.', 'Vous le garez comme une voiture, ce tracteur. Chapeau.', 'Mon grand-père avait le même. En plus petit. Et avec un cheval devant.']],
+    ['enjambeur', 3, ['C\'est quoi, cet engin sur échasses ? On dirait qu\'il a peur de se mouiller les pieds.', 'L\'enjambeur dans le bourg ! Vous cherchez un rang de vigne sur la place ?', 'Il enjambe aussi les ralentisseurs, votre machin ?']],
+    ['van', 3, ['Le van du domaine ! Il y a des cartons dedans, ou c\'est pour la frime ?', 'Il sent bon le carton neuf, votre van. Ça sent la tournée.', 'Vous livrez qui, aujourd\'hui ? Non, ne dites rien, tout se sait ici.']],
+    ['voiture', 3, ['Ce n\'est pas la voiture du voisin, ça ? Il vous l\'a prêtée, bien sûr.', 'Tiens, vous avez changé de voiture. Depuis ce matin.', 'Jolie auto. Elle est à vous depuis longtemps ? Depuis cinq minutes, je vois.']],
+    ['velo', 3, ['À vélo en décembre ! Vous avez du courage, ou plus d\'essence.', 'Le vélo, c\'est bien. Ça réchauffe, et ça ne réveille personne.', 'Vous avez pensé aux pinces à vélo ? Non ? De mon temps, on y pensait.']],
+    ['car', 3, ['Vous conduisez le car, maintenant ? La ligne 12 a de la chance.', 'C\'est vous, le car garé de travers ? Je ne dirai rien.']],
+    ['camion', 3, ['Vous faites les livraisons en camion, maintenant ? Ça marche fort, le vin.', 'Un camion ! Vous déménagez la cave ?']],
+    ['chat', 3, ['Oh, le beau matou ! Il s\'appelle comment ? Mildiou ? Pour un chat de vigneron, c\'est osé.', 'Il se laisse porter, celui-là ? Le mien me regarde comme si je lui devais de l\'argent.', 'Bonjour, toi ! Oh, il ronronne. Vous lui donnez quoi, du chenin ?', 'Un chat dans les bras, ça réchauffe mieux qu\'une écharpe.']],
+    ['cartons', 3, ['Vous voulez un coup de main ? Non, je dis ça, j\'ai le dos fragile.', 'Ça pèse, le vin. Surtout quand c\'est pour les autres.', 'Il y en a un pour moi, dans le tas ? Je demande, on ne sait jamais.']],
+    ['court', 3, ['Hé, doucement ! Il y a le feu au chai ?', 'Vous courez après quoi ? Le temps ? Il court plus vite que vous.', 'On ne court pas dans le bourg. Enfin si, mais on se fait remarquer.']],
+    // le temps qu'il fait
+    ['neige', 2.6, ['Il neige ! Regardez-moi ça. Les gamins vont être intenables.', 'De la neige en Anjou. On en parlera encore dans dix ans.', 'La vigne dort sous la neige. Elle a bien raison.', 'Ça tient ! Ma belle-sœur m\'avait dit que ça ne tiendrait pas. Elle a toujours tort.', 'Vous n\'avez pas de bonnet ? Vous allez prendre froid aux idées.']],
+    ['neige+aine', 2.6, ['En 1985, on a eu de la neige jusqu\'aux genoux. Enfin, jusqu\'aux miens.', 'Je sors quand même. Ce n\'est pas trois flocons qui vont commander.']],
+    ['neige+enfant', 2.6, ['Il neige ! On va faire un bonhomme ! Tu viens ?', 'T\'as vu ? C\'est Noël en avance !']],
+    ['blanc+!neige', 2.5, ['Tout blanc ce matin. Le bourg a mis sa nappe du dimanche.', 'Attention où vous mettez les pieds, ça glisse devant la boulangerie.', 'C\'est beau, la neige sur les ardoises. Ça ne dure jamais, c\'est pour ça.']],
+    ['givre', 2.6, ['Ça pince, ce matin ! Les vignes sont toutes blanches.', 'Du givre sur les fils de palissage. On dirait des guirlandes, sans la facture.', 'Mon pare-brise m\'a pris dix minutes. Et vous, vos sécateurs, ils sont gelés ?', 'Un froid pareil, ça fait du bien à la vigne. À moi, moins.']],
+    ['brume', 2.6, ['On n\'y voit pas à trois rangs. C\'est la Loire qui monte nous dire bonjour.', 'Cette brume ! J\'ai dit bonjour à un poteau, tout à l\'heure.', 'Avec ce brouillard, roulez doucement. Enfin, plus doucement que d\'habitude.', 'La brume du matin, le soleil à midi. C\'est mon père qui le disait. Il se trompait une fois sur deux.']],
+    ['beau+matin', 2, ['Un ciel pareil en décembre, il faut en profiter. Demain, on le paiera.', 'Quel soleil ! On se croirait presque en mars. Presque.']],
+    ['beau+aprem', 2, ['Belle lumière sur le tuffeau, non ? C\'est l\'heure où le bourg est le plus beau.', 'Il fait doux. Les vignes vont se croire au printemps, les pauvres.']],
+    ['voile', 2, ['Temps gris, vin clair. Ça ne veut rien dire, mais ça sonne bien.', 'Un ciel de traîne. Ça finira en crachin ou en rien du tout.']],
+    // l'heure et le jour
+    ['aube', 2.3, ['Déjà debout ? Remarquez, moi aussi. C\'est l\'âge, ou le pain.', 'Vous êtes matinal{e}. La vigne ne se sauve pas, vous savez.', 'À cette heure-ci, il n\'y a que les boulangers, les vignerons et moi.']],
+    ['matin+!dimanche', 2, ['Je vais chercher mon pain. Si je traîne, il ne reste que les baguettes trop cuites.', 'Bonne matinée pour tailler, non ? Je dis ça, je n\'y connais rien.', 'Le café est chaud au Cep. Je dis ça pour rendre service.']],
+    ['midi', 2, ['Ça sent les rillauds jusqu\'ici. Vous ne mangez pas, vous ?', 'Midi ! Le bourg se vide, les assiettes se remplissent.', 'À table ! Enfin, moi. Vous, je ne sais pas ce que vous faites.']],
+    ['aprem+!dimanche', 2, ['L\'après-midi, c\'est calme. On entend les sécateurs depuis les Perrières.', 'Je fais mon petit tour. Le médecin a dit de marcher, il n\'a pas dit vite.']],
+    ['ecole', 2.5, ['C\'est la sortie de l\'école. Dans deux minutes, on ne s\'entend plus.', 'Je vais chercher la petite aux Tilleuls. Elle sort toujours la dernière, elle range tout.', 'Roulez doucement devant l\'école, à cette heure-ci. Enfin, vous le savez.']],
+    ['apero', 2.3, ['C\'est l\'heure de l\'apéritif. Vous n\'auriez pas une fillette de blanc sur vous, par hasard ?', 'Un petit verre au Cep ? C\'est moi qui régale. Enfin, la prochaine fois.', 'À cette heure-ci, on ne dit plus bonjour, on dit santé.']],
+    ['soir', 2, ['Les fenêtres s\'allument une à une. J\'aime bien cette heure-là.', 'Je rentre, la soupe est sur le feu. Et vous, la journée est finie ?', 'Il fait nuit à cinq heures, on se croit déjà couché.']],
+    ['nuit', 2.3, ['Tout le monde dort. Sauf vous, moi, et la chouette.', 'Rentrez donc, vous allez attraper la mort. Et la vigne a besoin de vous.']],
+    ['mercredi+!enfant', 2, ['Mercredi, les gamins sont lâchés. Regardez bien avant de reculer.', 'Le mercredi, j\'ai les petits-enfants. Je suis sorti{E} respirer cinq minutes.']],
+    ['samedi', 2, ['Samedi ! Tout le monde est de sortie. Même ceux qu\'on ne voit jamais.', 'Le samedi, je fais mes courses au bourg. Au Grand Panier, on me perd.']],
+    ['dimanche+!messe', 2, ['Le dimanche, le bourg dort. Sauf le boulanger, heureusement.', 'Dimanche. Poulet rôti, sieste, et on recommence lundi.', 'Vous travaillez le dimanche ? La vigne ne connaît pas les jours, c\'est vrai.']],
+    ['messe', 2.5, ['Je file à Saint-Vincent. Le père Anselme n\'attend personne, pas même le bon Dieu.', 'C\'est l\'heure de la messe. Vous venez ? Saint Vincent, c\'est votre patron, après tout.', 'On chante mieux le ventre vide, il paraît. Moi, j\'ai pris un croissant.']],
+    // Noël
+    ['noel', 2, ['Noël dans {n} jours ! Je n\'ai rien acheté. Comme tous les ans.', 'Plus que {n} jours. Vous avez du pétillant pour le réveillon ? Je demande pour un ami.', 'Vous avez vu le sapin de la place ? Tous les ans, on dit qu\'il penche. Tous les ans, il penche.', 'Dans {n} jours, la dinde. Dans {n} jours et un, les restes.', 'Les guirlandes sont posées. Le bourg est prêt, moi pas.']],
+    ['noel+enfant', 2, ['J\'ai commandé un tracteur au père Noël. Un vrai. Comme le tien.', 'Plus que {n} dodos ! J\'ai compté.']],
+    ['noel+aine', 2, ['À Noël, j\'ai toute la famille. Il me faut du rouge qui pardonne tout.', 'De mon temps, une orange et on était contents. Aujourd\'hui, il leur faut des écrans.']],
+    ['veille', 2.5, ['C\'est le grand soir, ou presque. Vous avez tout livré, j\'espère ?', 'Demain, Noël. Je n\'ai plus qu\'à emballer. Et à acheter.']],
+    // ce qu'on a entendu dire
+    ['tournee', 2.2, ['Il paraît que vous avez fait toute la tournée d\'une traite. Le caviste n\'en revient pas.', 'On vous a vu{e} livrer partout. Vous ne vous êtes pas perdu{e}, c\'est déjà ça.', 'L\'épicier a fini par payer, à ce qu\'on dit ? Tout arrive.']],
+    ['traitement', 2.2, ['Je vous ai vu{e} dans les rangs, l\'autre matin, perché{e} là-haut. Ça ne donne pas le vertige ?', 'Du bleu sur les ceps, c\'est la bouillie ? Ma grand-mère en mettait sur ses rosiers.', 'Vous notez tout ce que vous faites dans la vigne, il paraît. Moi, je note mes rendez-vous chez le dentiste, et encore.']],
+    ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
+    ['avantPortes', 2.4, ['C\'est bien samedi, vos portes ouvertes ? J\'ai reçu l\'invitation. Je viens avec ma sœur, elle boit pour deux.', 'Samedi, on vient chez vous. Prévoyez large, les gens d\'ici ont soif en décembre.', 'J\'ai vu les tables de la mairie partir chez vous. Ça va être une belle fête.']],
+    ['portes', 2.2, ['Belle fête, vos portes ouvertes ! J\'y étais. J\'y serais encore s\'il restait du monde.', 'Ma sœur a dansé jusqu\'à la fermeture. Je ne l\'avais pas vue comme ça depuis son mariage.', 'On en parle encore, de votre soirée. Surtout ceux qui n\'y étaient pas.']],
+    ['vrac', 2.2, ['La citerne, sur la route de la coopérative, c\'était vous ? Ça fait du vin, tout ça.', 'Il paraît que la coopérative a pris votre chenin. Ils ont du goût, là-haut.']],
+    ['solumatic', 1, ['Vous connaissez les gens de Solumatic, dans la zone ? Ils ont un baby-foot. Ça travaille dur.', 'Les informaticiens de la zone, ils viennent déjeuner au bourg. Ils parlent de vignes toute la journée, c\'est curieux.']],
+    // qui parle, où
+    ['aine', 1, ['J\'ai connu ce bourg sans goudron. On se salissait plus, on se pressait moins.', 'À mon âge, on ne court plus. On arrive quand même, notez.', 'Mon père disait : le chenin, c\'est comme les gens d\'ici, il faut lui laisser le temps.', 'Mes genoux annoncent la pluie. Aujourd\'hui, ils ne disent rien, c\'est bon signe.', 'J\'ai vendangé chez votre grand-père. On mangeait bien, on était mal payés. Les deux se valaient.']],
+    ['jeune', 1, ['Y a rien à faire ici le soir. À part le Cep. Et le Cep ferme tôt.', 'Je cherche un boulot pour les vendanges prochaines. Vous prenez du monde ?', 'J\'ai pris ma place pour le car de 17 heures. Si je le rate, c\'est mort jusqu\'à demain.', 'Mon grand-père dit que le vin, c\'est un métier. Moi je dis que c\'est une passion. On a raison tous les deux.']],
+    ['enfant', 1, ['Moi, plus tard, je serai vigneron. Ou dinosaure.', 'Tu me fais monter dans le tracteur ? Non ? Même pas un peu ?', 'Le chien du domaine, il mord ? Parce que moi, je l\'ai caressé.', 'Ma maîtresse dit que le raisin, ça pousse sur des arbres. Elle a tort, hein ?']],
+    ['touriste', 1, ['On est venus pour le château. On reste pour le vin, je le sens.', 'Vous faites du vin ? Du vrai ? Chérie, viens voir, c\'est quelqu\'un qui fait du vin !', 'Ce tuffeau, cette lumière. Chez nous, tout est gris. Enfin, ici aussi, mais c\'est un beau gris.', 'On cherche une bonne adresse pour ce soir. On nous a parlé d\'une auberge près d\'un moulin.', 'Vous n\'auriez pas une bouteille à vendre, là, tout de suite ? Non ? Dommage.']],
+    ['varennes', 1, ['J\'attends le 12. Il est à l\'heure une fois sur deux, et jamais la bonne.', 'Aux Varennes, on a tout sous la main. Sauf le calme du bourg.', 'Je sors du Grand Panier. J\'y allais pour du sel, j\'ai rempli le chariot.', 'Vous ne vendez pas votre vin au supermarché ? Vous avez raison, il faut le mériter.']],
+    ['coop', 1, ['Ici, à la coopérative, on ne chôme pas. Même en décembre, il y a toujours une cuve à surveiller.', 'Vous êtes du bourg ? Vous faites votre vin tout seul, alors. Respect, comme disent les jeunes.', 'Si vous cherchez du matériel, voyez la CUMA. On prête, on ne donne pas.']],
+    ['habitant', 1, ['Ici, tout le monde se connaît. C\'est pratique, et c\'est fatigant.', 'Vous passez dans le quartier ? Ça nous change des pigeons.', 'On est bien, ici. Ne le dites pas trop fort, ça ferait venir du monde.']],
+    ['assis', 1, ['Asseyez-vous donc cinq minutes. La vigne ne poussera pas plus vite si vous restez debout.', 'D\'ici, je regarde passer les gens. C\'est mon feuilleton.', 'Je garde le banc. Il ne s\'en va pas, mais on ne sait jamais.']],
+    ['bourg', 1, ['Le bourg change, vous ne trouvez pas ? Il y a des maisons neuves derrière l\'église. On s\'y perd.', 'Vous avez goûté le pain de la boulangerie, ce matin ? Il était comme il faut.', 'Il y a du passage, aujourd\'hui. Tant mieux pour les commerces.', 'La fontaine de la place, elle coule même en hiver. C\'est notre fierté, ne riez pas.']],
+    // le reste
+    ['', 0, ['Et la vigne, ça va ? Elle dort ? Elle a de la chance.', 'Votre chenin de l\'an dernier, je n\'en ai plus. C\'est un reproche et un compliment.', 'On dit que l\'hiver sera long. On le dit tous les ans, remarquez.', 'Vous taillez quand, cette année ? Mon voisin dit que c\'est trop tôt. Mon autre voisin, que c\'est trop tard.', 'Le vin, c\'est comme les gens : il y en a des bons partout, mais ici un peu plus.', 'Vous saluerez Marc de ma part. Il me doit une revanche à la belote.', 'Bon, je ne vous retiens pas. Enfin si, un peu.', 'Il paraît que le caviste a un nouveau rouge. Il le garde pour les habitués. J\'en suis.', 'Ne travaillez pas trop. Enfin si, travaillez, on a soif.']],
+    ['connu', 0, ['Dites, la dernière fois, je ne vous ai pas demandé : il est comment, le millésime ?', 'Je repensais à ce que vous disiez. Enfin, à ce que je disais, plutôt.', 'On se croise souvent. Vous devriez prendre une carte de fidélité.']],
+    ['wtf', 1, ['Il y a un fou du volant dans le pays, il paraît. Vous n\'auriez rien vu ?', 'On m\'a aplati un cousin, l\'autre jour. Il s\'en est remis, mais il est vexé.']],
+  ],
+  // une question, deux réponses à toucher : [conditions, la question, [votre réponse, sa réplique], [votre réponse, sa réplique]]
+  questions: [
+    ['', 'Dites-moi franchement : pour le réveillon, plutôt blanc ou plutôt rouge ?', ['Blanc, un chenin.', 'Je le savais ! J\'ai gagné mon pari avec ma voisine. Merci !'], ['Rouge, un cabernet.', 'Ah ! Ma voisine avait raison. Je ne lui dirai pas.']],
+    ['', 'Vous qui êtes du métier : il va geler cette nuit ?', ['Sûrement.', 'Je rentre mes géraniums, alors. Enfin, ce qu\'il en reste.'], ['Je ne crois pas.', 'Bon. Je laisse les géraniums dehors. Si ça gèle, je sais où vous habitez.']],
+    ['', 'La vigne, en hiver, ça vous laisse un peu tranquille, au moins ?', ['Jamais.', 'C\'est bien ce que je pensais. Vous avez meilleure mine que moi, pourtant.'], ['Un peu.', 'Profitez. Au printemps, on ne vous verra plus qu\'entre deux rangs.']],
+    ['', 'Je cherche un cadeau pour mon beau-frère. Il n\'aime rien. Une idée ?', ['Du vin.', 'Évidemment. Vous prêchez pour votre cave. Mais ce n\'est pas bête.'], ['Des chaussettes.', 'Ha ! Il en a déjà de moi. Trois ans de suite. Va pour une quatrième.']],
+    ['aine', 'Vous taillez encore à la main, vous, ou avec leurs machines électriques ?', ['À la main.', 'À la bonne heure. Le poignet le soir, c\'est la preuve qu\'on a travaillé.'], ['À l\'électrique.', 'Vous avez raison. Si je recommençais, j\'en prendrais un aussi. Ne le dites à personne.']],
+    ['touriste', 'On hésite : on monte au château, ou on descend voir la Loire ?', ['Le château.', 'Merci ! Chérie, il faut monter. Oui, encore.'], ['La Loire.', 'Merci ! On dit qu\'elle est belle en hiver. On vous dira.']],
+    ['enfant', 'C\'est vrai que le vin, c\'est juste du jus de raisin qui a vieilli ?', ['À peu près.', 'Alors mon jus de pomme, si je le laisse longtemps, ça fait du cidre ? Trop bien.'], ['C\'est plus compliqué.', 'Les grands disent toujours ça.']],
+    ['noel', 'Vous le faites où, vous, le réveillon ? Au domaine ?', ['Au domaine.', 'Entre les cuves ! Ça doit sentir bon. Joyeux Noël d\'avance.'], ['Je ne sais pas encore.', 'À {n} jours de Noël ! Vous êtes pire que moi. Ça me rassure.']],
+    ['neige', 'Dites, ça craint quelque chose, la vigne, sous la neige ?', ['Non, elle dort.', 'Tant mieux. Je m\'inquiétais pour elle. On s\'attache.'], ['Un peu.', 'Mince. Je vais y penser toute la nuit, maintenant.']],
+    ['connu', 'Je peux vous poser une question indiscrète ? Il est bon, cette année ?', ['Très bon.', 'Vous dites ça tous les ans. Et tous les ans, c\'est vrai, c\'est agaçant.'], ['On verra.', 'La prudence du vigneron. On ne vous changera pas.']],
+    ['apero', 'Un doute me prend : à l\'apéritif, on sert le blanc frais ou pas trop ?', ['Frais.', 'C\'est ce que je fais. Mon beau-père dit que je le tue. Je lui dirai que c\'est vous.'], ['Pas trop.', 'Ah. J\'ai des années de glaçons à me faire pardonner.']],
+    ['tournee', 'Entre nous : il est sympathique, le patron de l\'auberge du Moulin ?', ['Très.', 'Tant mieux. Il a une tête à ne pas rigoler, mais il cuisine comme un ange.'], ['Il aime surtout le vin.', 'Alors vous allez bien vous entendre.']],
+  ],
+  // ce que vous dites en partant, ce qu'il répond
+  aurevoir: ['Allez, bonne journée !', 'Bon courage pour la suite !', 'Allez, je ne vous retiens pas.', 'À la revoyure !', 'Topette, comme on dit ici !', 'Portez-vous bien !', 'Allez, à bientôt. Et saluez la vigne !', 'Bonne continuation !'],
+  aurevoirSoir: ['Bonne soirée !', 'Allez, bonne soirée. Couvrez-vous.', 'Bonsoir, et à demain peut-être !', 'Rentrez bien !'],
+  aurevoirNoel: ['Et joyeux Noël, si on ne se revoit pas !', 'Bonnes fêtes, surtout !', 'Allez, joyeuses fêtes au domaine !'],
+  coupe: ['Ah, vous êtes pressé{e}. Bon, bon.', 'Eh bien, bonne journée quand même !', 'On reparle de ça plus tard, alors.', 'Allez, filez. Je parlais tout seul, de toute façon.'],
+  moi: ['Bonjour !', 'Bonjour, ça va ?', 'Bonjour ! Vous allez bien ?'], moiSoir: ['Bonsoir !', 'Bonsoir, ça va ?'], moiConnu: ['Rebonjour !', 'C\'est encore moi !', 'Bonjour ! Toujours là ?'],
+  // en passant, sans s'arrêter : un mot, un signe de tête
+  passe: ['Bonjour !', 'Messieurs dames.', 'Bonjour, bonjour.', 'Salut !', 'Belle journée, hein ?', 'Ça va ?', 'Bonjour ! Ça caille.'],
+  passeConnu: ['Rebonjour !', 'Ah, re !', 'Encore vous !', 'Ça avance, la journée ?', 'Courage !'],
+  passeSoir: ['Bonsoir !', 'Bonsoir, bonsoir.', 'Bonne soirée !'],
+  // deux qui se croisent et s'arrêtent : des bribes qu'on capte en passant (chacun la sienne, tour à tour)
+  entreEux: [
+    ['Alors, ce genou ?', 'Il annonce la pluie. Comme d\'habitude.', 'Il se trompe souvent.', 'Moins que la météo.'],
+    ['Tu as vu le prix du beurre ?', 'M\'en parle pas.', 'Je t\'en parle quand même.'],
+    ['Et ta fille, elle rentre pour Noël ?', 'Le 24 au soir. Elle repart le 26.', 'C\'est déjà ça.', 'C\'est ce que je me dis.'],
+    ['Tu viens samedi ?', 'Si ma femme me lâche.', 'Amène-la.', 'C\'est bien ce qui m\'inquiète.'],
+    ['Il a encore gelé chez toi ?', 'Les tuyaux, non. Le chien, oui.'],
+    ['Paraît qu\'ils refont la route.', 'Laquelle ?', 'Celle qui est déjà refaite.'],
+    ['Tu as goûté le rouge du caviste ?', 'Deux fois. Pour être sûr.', 'Et alors ?', 'Je vais y retourner, pour être certain.'],
+    ['Le docteur m\'a dit de marcher.', 'Et alors ?', 'Et alors je marche. Jusqu\'au Cep.'],
+    ['Ta belle-mère est repartie ?', 'Pas encore.', 'Courage.', 'Merci.'],
+    ['Dis donc, tu as vu le sapin ?', 'Il penche.', 'Il penche tous les ans.', 'C\'est la tradition.'],
+    ['Tu prends quoi, pour le réveillon ?', 'Du chenin du domaine.', 'Comme l\'an dernier.', 'On ne change pas un vin qui gagne.'],
+    ['Alors, la retraite ?', 'Je n\'ai jamais eu aussi peu de temps.', 'À quoi ?', 'Je ne sais pas, c\'est ça le pire.'],
+    ['Il est passé, le facteur ?', 'Passé, oui. Arrêté, non.'],
+    ['Tu as fini ta taille ?', 'J\'ai deux rosiers. Oui, j\'ai fini.'],
+  ],
+  // au téléphone, en marchant : ce qu'on capte
+  telephone: ['Non, maman, je ne peux pas te parler, je suis... oui, je t\'écoute.', 'Allô ? Oui. Non. Oui. Mais non !', 'Je te dis que je suis devant la boulangerie. La boulangerie !', 'Tu prends le pain, je prends le vin. Chacun son métier.', 'Attends, ça coupe. Je suis dans le bourg, ça coupe toujours.', 'Mais puisque je te dis qu\'il penche, ce sapin !', 'Je te rappelle, il y a quelqu\'un du domaine qui me regarde.'],
+  // les réactions à ce que fait le joueur
+  reactions: {
+    frein: ['Oh !', 'Hé là !', 'Les freins, ça se dose !', 'Doucement, voyons !', 'On n\'est pas au Mans !', 'Ça sent le pneu jusqu\'ici !'],
+    trottoir: ['Le trottoir, c\'est pour les pieds !', 'Hé ! La route, c\'est à côté !', 'On marche, ici, on ne roule pas !', 'Vous avez eu le permis dans une pochette-surprise ?', 'Et les piétons, alors ?'],
+    poubelle: ['Bravo ! Les services techniques vous remercient.', 'Ah bah, c\'est malin !', 'Elle ne vous avait rien fait, cette poubelle !', 'C\'est Gilles qui va être content.', 'Et qui c\'est qui ramasse ?'],
+    saut: ['Bravo !', 'Oh, la belle bleue !', 'Encore ! Encore !', 'Il a volé ! Tu as vu ? Il a volé !', 'Dix sur dix pour la réception !'],
+    tracteur: ['Belle bête !', 'Tiens, le tracteur du domaine.', 'Ça, c\'est du matériel.'],
+    chat: ['Oh, le minou !', 'Viens là, mon grand.', 'Il est beau, ce chat.'],
+    chien: ['Oh, le bon chien !', 'Viens voir ici, toi.', 'Il est brave, ce chien.'],
+    bouscule: ['Hé, doucement !', 'Pardon ? Non, c\'est vous qui dites pardon.', 'Attention, quand même !'],
+    parapluie: ['Je n\'ai pas pris le parapluie pour rien !'],
+  },
+  sansReponse: ['Vous réfléchissez ? Prenez votre temps, j\'ai le mien.', 'Pas d\'avis ? C\'est un avis aussi.', 'Bon. On en reparlera.'],
+  // la première fois, à la fin, on se présente (le prénom s'affiche ensuite sur ses bulles) ; {nom} : le sien, {E} : son accord
+  presente: ['Moi, c\'est {nom}, au fait.', 'On m\'appelle {nom}. Tout le monde, même le facteur.', 'Au fait : {nom}. Enchanté{E}.', '{nom}. Vous me trouverez toujours par ici.'],
+  prenoms: {
+    femme: ['Huguette', 'Monique', 'Josiane', 'Paulette', 'Yvonne', 'Denise', 'Raymonde', 'Lucette', 'Simone', 'Andrée', 'Nicole', 'Arlette'],
+    homme: ['René', 'Roger', 'André', 'Hubert', 'Léon', 'Firmin', 'Octave', 'Gilbert', 'Armand', 'Yves', 'Bernard', 'Albert'],
+    femmeA: ['Nathalie', 'Sandrine', 'Valérie', 'Céline', 'Laurence', 'Aïcha', 'Isabelle', 'Corinne', 'Fatou', 'Stéphanie', 'Delphine', 'Mei'],
+    hommeA: ['Thierry', 'Pascal', 'Laurent', 'Mehdi', 'Olivier', 'Christophe', 'Franck', 'Didier', 'Mamadou', 'Vincent', 'Éric', 'Tuan'],
+    femmeJ: ['Léa', 'Manon', 'Inès', 'Clara', 'Jade', 'Lina', 'Zoé', 'Anaïs', 'Maëlle', 'Yasmine', 'Romane', 'Chloé'],
+    hommeJ: ['Hugo', 'Nathan', 'Enzo', 'Yanis', 'Tom', 'Maël', 'Kylian', 'Baptiste', 'Noah', 'Jules', 'Rayan', 'Axel'],
+    fille: ['Lou', 'Mila', 'Emma', 'Nina', 'Capucine', 'Alya'], garcon: ['Léo', 'Gabin', 'Sacha', 'Malo', 'Tiago', 'Adam'],
+  },
+  sousTitre: 'Vous',
+};
+lierDomaine([RENCONTRES]);
+
 // Ce que disent les passants à qui l'on sert un verre, et les automobilistes qu'on accroche (jamais méchant)
 export const REPLIQUES_VERRE = ['Santé !', 'À la vôtre !', 'Fameux, ce rouge !', 'Il a du fruit !', 'Je passerai au domaine !', 'Un vrai velours.', 'Merci, c\'est gentil !'];
 export const CHOCS_VOITURE = ['Eh ! Mon pare-chocs !', 'Regardez devant vous !', 'Ma voiture toute neuve !', 'Oh là là !', 'Doucement, le paysan !'];

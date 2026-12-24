@@ -12,6 +12,11 @@ import { OS, DIM, accessoires, cigarette, CIG } from './perso.js';
 import { angle, borne, entre, mix, lisse, amortir } from './outils.js';
 
 const PI = Math.PI, TAU = 2 * Math.PI;
+// Les rencontres (rencontres.js, 27/12/2026) : un geste joué une fois (p.geste, p.gesteT : poseGens le joue et l'efface),
+// sa durée (s) ; ce qu'on tient d'une main en marchant (p.tient)
+export const GESTE = { hoche: 1, hausse: 2, rire: 3, applaudit: 4, sursaut: 5, rale: 6, penche: 7, montre: 8, ouvre: 9, non: 10 };
+export const GESTE_D = [0, 0.8, 1.3, 1.5, 2.4, 0.75, 1.7, 2.6, 1.3, 1.25, 1.0];
+export const TIENT = { baguette: 1, parapluie: 2, oreille: 3, sac: 4, laisse: 5 };
 // lissage exponentiel indépendant de la cadence ; dt = 0 : on se place d'un coup
 const kl = (dt, r) => (dt === 0 ? 1 : amortir(dt, r));
 
@@ -152,6 +157,7 @@ export class Anim {
     this.wParle = 0; this.att = 0; this.tAtt = 4 + r() * 10; this.wAtt = 0; this.tCligne = 0.5 + r() * 4; this.cligne = 0;
     // (déclarés ici aussi : une seule forme d'objet pour tous, voir pieton.js) l'enfant qui change de jeu, à vélo, au bureau
     this.jeuPrec = undefined; this.tLisse = 0; this.colonne = 0; this.epaule = 0; this.bur = null;
+    this.wTient = 0; this.tientQ = 0; // (ce qu'on tient d'une main : poseGens)
   }
 
   // dt = 0 : tout se place d'un coup (placement, changement de personnage)
@@ -181,8 +187,9 @@ export class Anim {
       if (r() < 0.35) { this.cy = 0; this.cp = 0; } else { this.cy = (r() * 2 - 1) * 0.95 * a; this.cp = (r() - 0.6) * 0.25 * a; }
     }
     // de temps en temps, un regard au téléphone quand on attend
-    if (immobile && !m.enfant && this.repos > 4 && this.envie <= 0 && (this.tEnvie -= dt) <= 0) { this.envie = 2.5 + r() * 3.5; this.tEnvie = 14 + r() * 24; }
-    if (!immobile) this.envie = 0;
+    // (pas quand on lui parle, qu'on lui sert un verre, ni au milieu d'un geste : p.aServir, p.geste ; les rencontres)
+    if (immobile && !m.enfant && this.repos > 4 && this.envie <= 0 && !p.aServir && (this.tEnvie -= dt) <= 0) { this.envie = 2.5 + r() * 3.5; this.tEnvie = 14 + r() * 24; }
+    if (!immobile || p.aServir || p.geste !== 0) this.envie = 0;
     this.envie = Math.max(0, this.envie - dt);
     // porter une pile de cartons (gestes.js) : p.porte est la pile, un groupe enfant du personnage (repère du personnage) ;
     // on s'accroupit d'autant plus qu'elle est basse (la prendre sur la palette, la poser au sol)
@@ -199,13 +206,14 @@ export class Anim {
 
     /* ------------------------------------------------ regard : lacet et tangage de la tête par rapport au corps */
     let cy = this.cy, cp = this.cp;
-    if (p.regard) {
+    const rg = p.regard || p.oeil; // (oeil : les rencontres, quand rien d'autre ne dit où regarder)
+    if (rg) {
       let X, Y, Z, cap;
       if (conduite) { X = p.pos.x; Z = p.pos.z; Y = 2.2; cap = (g.parent.rotation.y + (g.parent.parent ? g.parent.parent.rotation.y : 0)); }
       else if (p.assis) { X = g.position.x; Z = g.position.z; Y = g.position.y + 1.45 * m.echelle; cap = g.rotation.y; }
       else { X = p.pos.x; Z = p.pos.z; Y = p.pos.y + 1.68 * m.echelle; cap = p.hv; }
-      const dx = p.regard.x - X, dz = p.regard.z - Z, ly = angle(Math.atan2(dx, dz) - cap);
-      if (Math.abs(ly) < 2.6) { cy = borne(ly, -1.35, 1.35); cp = borne(Math.atan2(Y - p.regard.y, Math.hypot(dx, dz)), -0.5, 0.6); }
+      const dx = rg.x - X, dz = rg.z - Z, ly = angle(Math.atan2(dx, dz) - cap);
+      if (Math.abs(ly) < 2.6) { cy = borne(ly, -1.35, 1.35); cp = borne(Math.atan2(Y - rg.y, Math.hypot(dx, dz)), -0.5, 0.6); }
     } else if (conduite) { cy = cy * 0.3; cp = 0.05; }
     if (this.wTel > 0.01) { cy = mix(cy, -0.2, this.wTel); cp = mix(cp, 0.52, this.wTel); }
     if (this.wSalut > 0.01) { cy *= 1 - this.wSalut * 0.5; cp = mix(cp, -0.05, this.wSalut); }
@@ -224,6 +232,7 @@ export class Anim {
     if (p.danse && !p.assis && !p.jeu && !p.velo) this.poseDanse(p, br); else if (p.table && p.assis && !conduite && !p.jeu) this.poseTable(p); // (portes.js : danser ; à table)
     this.conduite = conduite;
     this.vivre(p, conduite, immobile, pile);
+    if (p.geste !== 0 || p.tient !== 0 || this.wTient > 0.01) this.poseGens(p, conduite, pile); // (les rencontres)
     // fumer (p.fume), debout ou assis
     if (p.fume || (this.wFume > 0.01)) this.poseFume(p, conduite);
     if (p.wBond > 0.001 && !p.assis && !p.jeu && !p.velo) this.poseBond(p); // (sauter : saut.js, pieton.js)
@@ -279,7 +288,7 @@ export class Anim {
       this.mainVers(3, qTel, this.wTel);
       this.brasIK(0, vTel.x + 0.08, vTel.y - 0.065, vTel.z - 0.005, 0.7, -0.7, -0.2, this.wTel * 0.85);
     }
-    const telVu = this.wTel > 0.45;
+    const telVu = this.wTel > 0.45 || (this.tientQ === 3 && this.wTient > 0.5); // (ou à l'oreille : poseGens)
     if (telVu !== this.telVu) { this.telVu = telVu; o[OS.tel].scale.setScalar(telVu ? 1 : 0.001); }
 
     /* ------------------------------------------------ servir un verre (bouteille à droite, verre à gauche) ; boire (verre à droite) */
@@ -345,6 +354,64 @@ export class Anim {
       else if (this.att === 3) { this.brasIK(0, -0.11, yb + 0.37, 0.17, 1, -0.4, 0.2, w); this.brasIK(3, 0.11, yb + 0.35, 0.2, -1, -0.4, 0.2, w); }
       else this.brasIK(0, dm.xh + 0.12, yb + 0.08, 0.01, 1, -0.1, -0.4, w);
     }
+  }
+
+  // Les rencontres (rencontres.js) : ce qu'on tient d'une main (p.tient : la baguette sous le bras gauche, le parapluie
+  // dans la main droite, le téléphone à l'oreille, la laisse), et un geste joué une fois (p.geste : hocher la tête, hausser
+  // les épaules, rire, applaudir, sursauter, râler le bras levé, se pencher sur une bête, montrer, ouvrir les mains, dire
+  // non). Par-dessus la pose, fondu à l'entrée et à la sortie ; les mains prises (une pile, un outil, un verre, le volant),
+  // seuls la tête et le buste jouent. Une méthode à part, appelée seulement pour qui en a besoin.
+  poseGens(p, conduite, pile) {
+    const o = this.o, dt = this.F[0], yb = o[OS.bassin].position.y, tr = this.m.traits;
+    const pris = conduite || !!pile || !!p.outil || !!p.service || p.verre > 0 || !!p.jeu || !!p.velo || !!p.appuis || this.wTel > 0.3 || this.wSalut > 0.3;
+    const ti = pris ? 0 : p.tient;
+    if (ti) this.tientQ = ti;
+    this.wTient += ((ti ? 1 : 0) - this.wTient) * (dt === 0 ? 1 : 1 - Math.exp(-dt * 6));
+    if (this.wTient > 0.01) {
+      const w = this.wTient, q = this.tientQ;
+      if (q === 1) this.brasIK(0, 0.2, yb + 0.2, 0.12, 0.9, -0.3, -0.5, w);
+      else if (q === 2) this.brasIK(3, -0.17, yb + 0.3, 0.2, -0.8, -0.6, -0.2, w);
+      else if (q === 3) { this.brasIK(3, -0.115, yb + 0.63, 0.05, -1, -0.5, -0.1, w); const r = o[OS.tete].rotation; r.set(r.x, r.y, r.z - 0.1 * w); }
+      else if (q === 5) this.brasIK(3, -0.21, yb - 0.03, 0.15, -0.8, -0.3, -0.5, w * 0.85);
+    } else if (!ti) this.tientQ = 0;
+    const g = p.geste;
+    if (g === 0) return;
+    const D = GESTE_D[g], u = (p.gesteT += dt);
+    if (u >= D) { p.geste = 0; p.gesteT = 0; return; }
+    const w = lisse(u / 0.16) * (1 - lisse((u - (D - 0.3)) / 0.3));
+    const bd = !pris && this.tientQ !== 2 && this.tientQ !== 3, bg = !pris && this.tientQ !== 1 && !(tr && tr.canne); // (bras droit, bras gauche libres)
+    const T = o[OS.tete].rotation, P = o[OS.poitrine].rotation;
+    if (g === 1) T.set(T.x + 0.2 * w * Math.max(0, Math.sin(u * 9.5)), T.y, T.z);
+    else if (g === 2) {
+      T.set(T.x - 0.04 * w, T.y, T.z + 0.13 * w);
+      if (bg) { this.brasIK(0, 0.25, yb + 0.17, 0.21, 0.9, -0.6, -0.2, w); const r = o[OS.mainG].rotation; r.set(r.x - 0.5 * w, r.y + 1.1 * w, r.z); }
+      if (bd) { this.brasIK(3, -0.25, yb + 0.17, 0.21, -0.9, -0.6, -0.2, w); const r = o[OS.mainD].rotation; r.set(r.x - 0.5 * w, r.y - 1.1 * w, r.z); }
+    } else if (g === 3) {
+      const s = Math.sin(u * 24);
+      T.set(T.x - 0.2 * w + 0.03 * w * s, T.y, T.z); P.set(P.x - 0.06 * w + 0.035 * w * s, P.y, P.z);
+      if (bg) this.brasIK(0, 0.06, yb + 0.15, 0.18, 0.8, -0.3, 0.2, w * 0.8);
+    } else if (g === 4) {
+      const c = Math.abs(Math.sin(u * 13));
+      T.set(T.x - 0.05 * w, T.y, T.z);
+      if (bg && bd) { this.brasIK(0, 0.025 + 0.075 * c, yb + 0.33, 0.27, 0.9, -0.5, -0.2, w); this.brasIK(3, -0.025 - 0.075 * c, yb + 0.34, 0.27, -0.9, -0.5, -0.2, w); }
+    } else if (g === 5) {
+      T.set(T.x - 0.12 * w, T.y, T.z); P.set(P.x - 0.13 * w, P.y, P.z);
+      if (bg) this.brasIK(0, 0.25, yb + 0.4, 0.15, 0.9, -0.5, -0.3, w);
+      if (bd) this.brasIK(3, -0.25, yb + 0.41, 0.15, -0.9, -0.5, -0.3, w);
+    } else if (g === 6) {
+      T.set(T.x, T.y + 0.1 * w * Math.sin(u * 9), T.z);
+      if (bd) this.brasIK(3, -0.21, yb + 0.56 + 0.05 * Math.sin(u * 15), 0.24, -0.9, -0.4, -0.2, w);
+    } else if (g === 7) {
+      const V = o[OS.ventre].rotation;
+      V.set(V.x + 0.3 * w, V.y, V.z); P.set(P.x + 0.36 * w, P.y, P.z); T.set(T.x - 0.12 * w, T.y, T.z);
+      if (bd) this.brasIK(3, -0.1, yb - 0.2 + 0.03 * Math.sin(u * 7), 0.5, -0.7, -0.6, -0.3, w);
+    } else if (g === 8) { if (bd) this.brasIK(3, -0.3, yb + 0.42, 0.52, -0.8, -0.5, -0.2, w); }
+    else if (g === 9) {
+      const b = 0.03 * Math.sin(u * 7);
+      T.set(T.x + 0.05 * w * Math.sin(u * 6), T.y, T.z);
+      if (bg) { this.brasIK(0, 0.22 + b, yb + 0.21, 0.3, 0.9, -0.6, -0.2, w); const r = o[OS.mainG].rotation; r.set(r.x - 0.4 * w, r.y + 0.9 * w, r.z); }
+      if (bd) { this.brasIK(3, -0.22 - b, yb + 0.22, 0.3, -0.9, -0.6, -0.2, w); const r = o[OS.mainD].rotation; r.set(r.x - 0.4 * w, r.y - 0.9 * w, r.z); }
+    } else if (g === 10) T.set(T.x, T.y + 0.22 * w * Math.sin(u * 11), T.z);
   }
 
   // Le clignement (perso.js : les paupières fermées, sur l'os de la mèche de qui n'a pas de queue de cheval ; l'œil ouvert,

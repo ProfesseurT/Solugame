@@ -69,6 +69,9 @@ export class Pieton {
     this.evtPas = 0; this.evtV = 0; // un pied qui se pose au saut ou à l'enjambée (main.js : le bruit), sa force
     this.ramasse = 0; this.envol = 0; this.wBond = 0; this.bondBras = 0; this.repli = 0; this.ecart = 0; // (anim.js : poseBond)
     this.gene = null;        // (x, z) : quelqu'un là où l'on passerait (main.js : le chat sur le muret, le chien)
+    // les rencontres (rencontres.js, 27/12/2026) : où regarder quand rien d'autre ne le dit (regard l'emporte), un geste
+    // joué une fois (anim.js : GESTE ; gesteT, depuis quand), ce qu'on tient d'une main (anim.js : TIENT), sa fiche
+    this.oeil = null; this.geste = 0; this.gesteT = 0; this.tient = 0; this.rc = null;
     this.anim = new Anim(modele);
   }
   // (y : la hauteur d'où l'on vient, pour l'étage au-dessus du tunnel de la Garenne ; sans elle, la route)
@@ -329,6 +332,8 @@ export class Passant {
     if (modele.aine) this.allure = Math.min(this.allure * 0.62, 0.95); // les aînés, à petits pas (perso.js)
     this.vu = new THREE.Vector3(); this.tVu = 0; this.ux = 0; this.uz = 1; this.dx = NaN; this.dz = 0; this.fx = 0; this.fz = 0;
     this.ecrase = 0; // mode WTF : aplati par un véhicule, secondes qui restent avant d'être tout à fait relevé
+    // les rencontres (rencontres.js) : on s'écarte de qui vient en face sur le trottoir (ex, ez : de côté), on ralentit (lent)
+    this.ex = 0; this.ez = 0; this.lent = 1;
     this.cri = null; // son étiquette « Hé ! » (main.js)
     // ses heures dehors (main.js : le bourg dort la nuit ; minutes du jour), présent ou rentré ; fin : un conducteur qui nous
     // a laissé sa voiture s'en va pour de bon, passé cette heure (secondes du jeu), une fois hors de la vue
@@ -416,7 +421,11 @@ export class Passant {
         // une pause, parfois longue (on regarde autour, on consulte son téléphone)
         this.attente = this.rnd() < 0.25 ? 6 + this.rnd() * 9 : 0.8 + this.rnd() * 4;
         this.nouvelleCible(); dx = dz = 0;
-      } else { dx /= d; dz /= d; f = 1; vit = Math.min(this.allure, 0.35 + d * 0.9); }
+      } else {
+        dx /= d; dz /= d; f = 1; vit = Math.min(this.allure, 0.35 + d * 0.9) * this.lent;
+        // (quelqu'un en face : un pas de côté en marchant, rencontres.js)
+        if (this.ex !== 0 || this.ez !== 0) { dx += this.ex; dz += this.ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+      }
     }
     this.tVu -= dt;
     p.regard = this.tVu > 0 ? this.vu : null;

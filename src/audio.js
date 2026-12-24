@@ -78,6 +78,7 @@ function frappe(p, t, dur, vol) {
   p.exponentialRampToValueAtTime(0.0001, t + dur);
 }
 // une note : un oscillateur, une enveloppe (filtre facultatif) ; renvoie l'oscillateur
+const VOYELLES = [[730, 1090], [530, 1840], [570, 840], [300, 2250], [320, 870], [440, 1500]]; // (les deux premiers formants : a, é, o, i, ou, eu ; babil)
 function note(freq, t, dur, type, vol, dest, filtre, perc) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.value = freq;
@@ -595,6 +596,7 @@ async function egliseHorsLigne(o = {}) {
 /* ---------------------------------------------------------------- l'objet son */
 let fige = false; const ETOUFFE = 0.06; // (l'appareil photo sorti : la sortie étouffée, 23 dB plus bas)
 export const son = {
+  babilVu: 0, // (les phrases babillées : babil)
   // la rumeur de la place suit le monde qui s'y trouve (main.js : les passants présents ; 0 quand le bourg dort)
   rumeur(k) { rumeurK = k; },
   get actif() { return actif; },
@@ -1238,6 +1240,31 @@ export const son = {
       note(140, t + 0.05, 0.6, 'sawtooth', 0.025 * k, sfx, 500);
     } else if (nom === 'saut') bruit(t, 0.07, 3000, 0.025 * k, 'bandpass');
     else if (nom === 'atterrit') { bruit(t, 0.06, 380, 0.07 * k); bruit(t + 0.01, 0.04, 2600, 0.015 * k, 'bandpass'); }
+  },
+  // La voix de quelqu'un qui parle (rencontres.js, 27/12/2026) : un babil doux, pas de parole. Une syllabe par note : une
+  // dent de scie adoucie, sa hauteur (ton : 105 Hz pour une voix grave, 190 à 230 pour une femme, 300 pour un enfant) qui
+  // se promène d'une syllabe à l'autre et retombe à la fin (une question remonte), dans deux formants tirés au sort par
+  // syllabe (des voyelles : a, é, o, i, ou) ; n syllabes (12 au plus), k : la distance. Un seul filtre et un seul gain pour
+  // toute la phrase. Jamais écouté par son auteur ; babilVu compte les phrases (les bancs).
+  babil(ton, n, k = 1, question = false, vif = 1) {
+    this.babilVu = (this.babilVu || 0) + 1;
+    if (!ctx || !actif || k < 0.03 || ctx.state !== 'running') return;
+    const t0 = ctx.currentTime + 0.02, N = Math.max(1, Math.min(12, n | 0)), pas = 0.135 / vif;
+    const o = ctx.createOscillator(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g = ctx.createGain(), g2 = ctx.createGain(), lp = ctx.createBiquadFilter();
+    o.type = 'sawtooth'; f1.type = 'bandpass'; f1.Q.value = 4; f2.type = 'bandpass'; f2.Q.value = 6; g2.gain.value = 0.5; lp.type = 'lowpass'; lp.frequency.value = 2600;
+    g.gain.setValueAtTime(0, t0);
+    let h = ton * (0.96 + Math.random() * 0.1), t = t0;
+    for (let i = 0; i < N; i++) {
+      const V = VOYELLES[Math.floor(Math.random() * VOYELLES.length)], d = pas * (0.75 + Math.random() * 0.6), fin = i === N - 1;
+      h = Math.max(ton * 0.78, Math.min(ton * 1.32, h * (0.9 + Math.random() * 0.22)));
+      const h1 = fin ? (question ? h * 1.28 : h * 0.8) : h * (0.97 + Math.random() * 0.08), v = 0.05 * k * (0.7 + Math.random() * 0.45);
+      o.frequency.setValueAtTime(h, t); o.frequency.linearRampToValueAtTime(h1, t + d * 0.85);
+      f1.frequency.setValueAtTime(V[0], t); f2.frequency.setValueAtTime(V[1], t);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.022); g.gain.setValueAtTime(v, t + d * 0.55); g.gain.linearRampToValueAtTime(0, t + d * 0.88);
+      t += d * (Math.random() < 0.16 ? 1.7 : 1); // (une petite respiration de temps en temps)
+    }
+    o.connect(f1); o.connect(f2); f1.connect(lp); f2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(sfx);
+    o.start(t0); o.stop(t + 0.05);
   },
   // l'église (eglise.js) : dedans, les pas résonnent ; l'orgue quand l'organiste répète, plein dedans, étouffé dehors (k : de
   // 0 à 1, selon la distance)

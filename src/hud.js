@@ -9,6 +9,8 @@ import { COULEUR_GPS } from './gps.js';
 const v3 = new THREE.Vector3();
 const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0, hors: false, a: 0 };
 const CADRES = ['carte', 'obj-bloc', 'statut']; // le HUD du haut, que les étiquettes évitent
+const QUEUE = 9; // la queue d'une bulle (px), sous son cadre
+const NOM_BULLE = /^([A-ZÀ-Ý][A-Za-zÀ-ÿ' -]{1,20}) : ([^]+)$/; // (« Odette : Bonjour, mon petit. » : habitants.js, clos.js)
 
 export class Hud {
   // fondCarte : le fond de la mini-carte (monde.js) ; tactile : les étiquettes d'action ne disent pas la touche E
@@ -20,6 +22,7 @@ export class Hud {
     this.argentV = 0; this.argentAff = 0;
     this.nEtoiles = 0; this.sportVu = false;
     this.etiquettes = []; this.cadres = []; this.tCadres = 0; this.places = []; // (places : les étiquettes bornées posées à l'image en cours)
+    this.bl = []; this.al = []; this.placesB = []; this.nBulles = 0; this.sansEcart = false; // (les bulles vues à l'image en cours, posées après les autres ; leurs cadres ; combien)
     this.mc = { px: 1e9, pz: 0, yaw: 0, h: 0, cx: 0, cz: 0, zoom: 0, couleur: '', route: null, vk: 0, n: 0, nav: null, nx: 0 };
   }
 
@@ -193,7 +196,7 @@ export class Hud {
     $('etiquettes').appendChild(el);
     // borne : une étiquette qu'on touche (action) ou qui guide (cible) reste dans l'écran, même quand son objet en sort
     // par le bord (une bulle, non : elle suit qui parle) ; w, hh : sa taille, mesurée quand son texte change
-    const o = { el, vu: false, x: 0, y: 0, z: 0, t: 0, sx: -1e9, sy: -1e9, borne: classe === 'action' || classe === 'cible', w: 0, hh: 0, lg: -1, txt: null };
+    const o = { el, vu: false, x: 0, y: 0, z: 0, t: 0, sx: -1e9, sy: -1e9, borne: classe === 'action' || classe === 'cible', w: 0, hh: 0, lg: -1, txt: null, bu: classe === 'bulle', px: 0, py: 0, q: 0, doux: false }; // (doux : une bulle qui parle, jamais en capitales : rencontres.js)
     this.etiquettes.push(o);
     return o;
   }
@@ -205,8 +208,36 @@ export class Hud {
     o.txt = texte; o.el.textContent = texte;
     if (!this.tactile) { const k = document.createElement('kbd'); k.textContent = 'E'; o.el.appendChild(k); }
   }
-  // une bulle qui parle (passant, automobiliste, celui qui trinque), montrée duree secondes
-  bulle(o, texte, duree) { o.el.textContent = this.saluer(texte); o.t = duree; o.vu = true; }
+  // une bulle qui parle (passant, automobiliste, celui qui trinque), montrée duree secondes ; nom : le prénom de qui parle,
+  // quand on le connaît (au-dessus du texte) ; moi : ce que dit le joueur (sombre). Sa forme (27/12/2026, les rencontres) :
+  // une vraie bulle claire, lisible au soleil comme la nuit, une queue vers qui parle, une apparition souple ; un cri court
+  // (« Hé ! », « Tût tût ! ») reste en capitales. Mesurée à l'image suivante (update : lg), jamais deux l'une sur l'autre
+  bulle(o, texte, duree, nom = '', moi = false) {
+    const t = this.saluer(texte), el = o.el;
+    if (nom) this.nommer(el, nom, t); else el.textContent = t;
+    if (el.classList.contains('moi') !== moi) el.classList.toggle('moi', moi);
+    o.t = duree; o.vu = true; o.lg = -1; o.doux = false; // (doux : rencontres.js le remet, pour une phrase dite sans crier)
+  }
+  // le prénom au-dessus du texte ; le texte de la bulle se lit toujours « Odette : Bonjour. » (le « : » est là, caché)
+  nommer(el, nom, t) {
+    el.textContent = '';
+    const b = document.createElement('b'), s = document.createElement('span');
+    b.textContent = nom; s.textContent = ' : '; s.hidden = true;
+    el.appendChild(b); el.appendChild(s); el.appendChild(document.createTextNode(t));
+  }
+  // une bulle qui vient de changer : sa taille, sa forme (un cri court en capitales ; « Odette : ... » écrit par un autre
+  // module, le prénom mis au-dessus), son apparition rejouée ; une seule mise en page par bulle neuve
+  mesurer(o) {
+    const el = o.el;
+    if (!el.firstElementChild) {
+      const t = el.textContent, m = NOM_BULLE.exec(t);
+      if (m) this.nommer(el, m[1], m[2]);
+      el.classList.toggle('cri', !m && !o.doux && t.length <= 16);
+    } else el.classList.remove('cri');
+    el.classList.remove('pop');
+    o.lg = el.textContent.length; o.w = el.offsetWidth; o.hh = el.offsetHeight;
+    el.classList.add('pop');
+  }
   // « Bonjour » le soir : les répliques écrites d'avance (mission 3, l'accroche des restaurateurs...) disent « Bonsoir » à
   // partir de 18 h et la nuit, comme le salut de mission.js (SOIR) ; minutesJeu : les minutes du jeu (main.js) ; 09/12/2026
   saluer(t) {
@@ -232,7 +263,10 @@ export class Hud {
       if (Math.abs(this.argentV - this.argentAff) < 1) this.argentAff = this.argentV;
       $('argent-v').textContent = Math.round(this.argentAff).toLocaleString('fr-FR') + ' €';
     }
-    const P = this.places; let n = 0;
+    // Les étiquettes : d'abord qui se voit et où (une seule projection chacune), puis les bulles (au plus près de qui parle,
+    // jamais l'une sur l'autre), puis les étiquettes d'action et les balises, qui évitent le HUD du haut, les autres
+    // étiquettes et les bulles (27/12/2026 : une bulle se posait au-dessus de « Servir un verre », loin de celui qui parle)
+    const P = this.places, BL = this.bl, AL = this.al; let n = 0, nb = 0, na = 0;
     for (const o of this.etiquettes) {
       if (o.t > 0) { o.t -= dt; if (o.t <= 0) o.vu = false; }
       let vis = o.vu;
@@ -242,24 +276,76 @@ export class Hud {
       }
       if (o.el.hidden === vis) o.el.hidden = !vis;
       if (!vis) continue;
-      let sx = (v3.x + 1) / 2 * w, sy = (1 - v3.y) / 2 * h;
+      o.px = (v3.x + 1) / 2 * w; o.py = (1 - v3.y) / 2 * h;
+      if (o.bu) BL[nb++] = o; else AL[na++] = o;
+    }
+    // les bulles : gardées dans l'écran (la queue reste sur qui parle : --q) ; celle qui tomberait sur une autre monte
+    // au-dessus
+    const B = this.placesB; let m = 0;
+    for (let i = 0; i < nb; i++) {
+      const o = BL[i];
+      if (o.lg < 0 || !o.w) this.mesurer(o);
+      const dw = o.w / 2, mg = dw + 8;
+      let sx = mg * 2 < w ? Math.min(Math.max(o.px, mg), w - mg) : w / 2, sy = Math.min(Math.max(o.py - QUEUE, o.hh + 8), h - 8);
+      const sy0 = sy;
+      for (let k = 0, bouge = !this.sansEcart; bouge && k < 6; k++) { // (sansEcart : les bancs, pour prouver le contrôle)
+        bouge = false;
+        for (let j = 0; j < m; j += 4) if (sx + dw > B[j] - 6 && sx - dw < B[j + 2] + 6 && sy - o.hh < B[j + 3] + QUEUE && sy > B[j + 1] - QUEUE) { sy = B[j + 1] - QUEUE - 5; bouge = true; }
+      }
+      if (sy < o.hh + 4) {
+        // plus de place au-dessus (une pile de bulles jusqu'en haut de l'écran) : à côté de celle qu'elle croisait, à droite
+        // puis à gauche, à sa hauteur à elle ; à défaut, en haut
+        sy = o.hh + 4;
+        for (let j = 0, fait = false; j < m && !fait; j += 4) {
+          if (!(sx + dw > B[j] - 6 && sx - dw < B[j + 2] + 6 && sy0 - o.hh < B[j + 3] + QUEUE && sy0 > B[j + 1] - QUEUE)) continue;
+          for (let c = 0; c < 2 && !fait; c++) {
+            const x = c ? B[j] - 8 - dw : B[j + 2] + 8 + dw;
+            if (x - dw < 8 || x + dw > w - 8) continue;
+            let libre = true;
+            for (let i2 = 0; i2 < m && libre; i2 += 4) if (x + dw > B[i2] - 6 && x - dw < B[i2 + 2] + 6 && sy0 - o.hh < B[i2 + 3] + QUEUE && sy0 > B[i2 + 1] - QUEUE) libre = false;
+            if (libre) { sx = x; sy = sy0; fait = true; }
+          }
+        }
+      }
+      B[m++] = sx - dw; B[m++] = sy - o.hh; B[m++] = sx + dw; B[m++] = sy;
+      const q = Math.round(Math.min(Math.max(o.px - sx, 14 - dw), dw - 14));
+      if (q !== o.q) { o.q = q; o.el.style.setProperty('--q', q + 'px'); }
+      sx = Math.round(sx * 2) / 2; sy = Math.round(sy * 2) / 2;
+      if (sx !== o.sx || sy !== o.sy) { o.sx = sx; o.sy = sy; o.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`; }
+    }
+    this.nBulles = nb;
+    for (let i = 0; i < na; i++) {
+      const o = AL[i];
+      let sx = o.px, sy = o.py;
       if (o.borne) {
         // gardée dans l'écran, à 10 px du bord (elle était coupée quand l'objet sortait par le côté) ; sa taille relue
         // seulement quand son texte change (une seule mise en page)
         const lg = o.el.textContent.length;
         if (lg !== o.lg || !o.w) { o.lg = lg; o.w = o.el.offsetWidth; o.hh = o.el.offsetHeight; }
-        const m = o.w / 2 + 10;
-        sx = m * 2 < w ? Math.min(Math.max(sx, m), w - m) : w / 2;
+        const mg = o.w / 2 + 10;
+        sx = mg * 2 < w ? Math.min(Math.max(sx, mg), w - mg) : w / 2;
         sy = Math.min(Math.max(sy, o.hh + 10), h - 10);
         // ni sur la mini-carte, ni sur l'objectif, ni sur l'argent, ni sur une étiquette bornée déjà posée à cette image : une
         // étiquette qui y tomberait passe dessous, jusqu'à trouver sa place (passée sous l'argent, elle peut tomber sur
         // l'objectif). Un véhicule haut vu de près, l'enjambeur sous le hangar : « Monter dans l'enjambeur », ramenée en haut
         // de l'écran, couvrait l'objectif ; tout près du tracteur, « Monter » et sa balise, « Tracteur · 4 m », ramenées au
-        // même endroit, se couvraient (lissage du 09/12/2026)
-        for (let k = 0, bouge = true; bouge && k < 6; k++) {
+        // même endroit, se couvraient (lissage du 09/12/2026). Sur une bulle : elle passe au-dessus (la bulle reste sur qui
+        // parle), et dès lors monte aussi au-dessus des autres étiquettes
+        let haut = false, coince = false;
+        for (let k = 0, bouge = true; bouge && k < 6 && !coince; k++) {
           bouge = false;
-          for (const R of this.cadres) if (R && sx + o.w / 2 > R.left && sx - o.w / 2 < R.right && sy - o.hh < R.bottom + 6 && sy > R.top) { sy = R.bottom + 6 + o.hh; bouge = true; }
-          for (let i = 0; i < n; i += 4) if (sx + o.w / 2 > P[i] && sx - o.w / 2 < P[i + 2] && sy - o.hh < P[i + 3] + 4 && sy > P[i + 1]) { sy = P[i + 3] + 4 + o.hh; bouge = true; }
+          if (!this.sansEcart) for (let j = 0; j < m; j += 4) if (sx + o.w / 2 > B[j] && sx - o.w / 2 < B[j + 2] && sy - o.hh < B[j + 3] + QUEUE && sy > B[j + 1]) { sy = B[j + 1] - 5; haut = true; bouge = true; }
+          for (const R of this.cadres) if (R && sx + o.w / 2 > R.left && sx - o.w / 2 < R.right && sy - o.hh < R.bottom + 6 && sy > R.top) { if (haut) coince = true; else { sy = R.bottom + 6 + o.hh; bouge = true; } }
+          for (let j = 0; j < n; j += 4) if (sx + o.w / 2 > P[j] && sx - o.w / 2 < P[j + 2] && sy - o.hh < P[j + 3] + 4 && sy > P[j + 1]) { sy = haut ? P[j + 1] - 4 : P[j + 3] + 4 + o.hh; bouge = true; }
+          if (haut && (sy < o.hh + 10 || (k === 5 && bouge))) coince = true;
+        }
+        if (coince) {
+          // (plus de place au-dessus des bulles, ou le HUD du haut : sous la queue de la plus basse de celles qu'elle croise,
+          // puis vers le bas)
+          let bas = 0;
+          for (let j = 0; j < m; j += 4) if (sx + o.w / 2 > B[j] && sx - o.w / 2 < B[j + 2] && B[j + 3] > bas) bas = B[j + 3];
+          sy = bas + QUEUE + 4 + o.hh;
+          for (let k = 0, bouge = true; bouge && k < 4; k++) { bouge = false; for (let j = 0; j < n; j += 4) if (sx + o.w / 2 > P[j] && sx - o.w / 2 < P[j + 2] && sy - o.hh < P[j + 3] + 4 && sy > P[j + 1]) { sy = P[j + 3] + 4 + o.hh; bouge = true; } }
         }
         sy = Math.min(sy, h - 10);
         P[n++] = sx - o.w / 2; P[n++] = sy - o.hh; P[n++] = sx + o.w / 2; P[n++] = sy;

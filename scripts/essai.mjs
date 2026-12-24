@@ -68,6 +68,11 @@
 //   habillage la mission 3 : rentrer dormir après le traitement, l'échantillon dans un palox, atteler la remorque (pas en
 //             van), le labo en conduite assistée, la fiche Viticode (refus, énergie, test, langue), le QR code
 //             personnalisé et envoyé, le BAT, l'imprimerie, dételer, les palox au chariot, le SMS, la carte de fin
+//   rencontres les gens dans la rue (27/12/2026, rencontres.js) : le regard qui suit, le salut en passant, l'écart sur le
+//             trottoir, une rencontre complète (« Parler » : il s'arrête, se tourne, parle, se présente, repart), le
+//             contexte (l'heure, la neige, une mission, le véhicule, la deuxième rencontre), une question et ses réponses,
+//             un habitant et ses mots, deux passants qui causent, les réactions (frein, trottoir, poubelle, saut), aucune
+//             bulle superposée, la nuit, le mode WTF, un verre, le budget, le coût ; captures (DEFAUT=budget|bulles)
 //   fermeture la nuit, les professionnels fermés : les clients rentrent à 19 h 30, ce qui se fait seul se fait encore,
 //             rentrer dormir, la tournée reprend le matin et se finit, les dates suivent (missions 2 et 3), pas d'appel
 //             la nuit, le labo, Marc et l'imprimerie fermés (mission 3), la partie reprise le lendemain
@@ -5145,6 +5150,326 @@ if (scenario === 'poids') {
   const r = await ev(() => { CL.profil(20); return CL.profil(120); });
   console.log(`conduite total ${Object.values(r).reduce((a, b) => a + b, 0).toFixed(2)} ms  ` + Object.entries(r).map(([k, v]) => k + ' ' + v.toFixed(2)).join('  '));
   console.log('mémoire jeu', JSON.stringify(await ev(() => CL.memoire())), 'qualité', await ev(() => CL.qualite.nom + ' ratio ' + CL.ratio));
+}
+
+if (scenario === 'rencontres') {
+  // Les rencontres (rencontres.js ; Teddy, 27/12/2026 : « les interactions avec les gens dans la rue doivent être encore
+  // plus stylées et réalistes ») : le regard qui suit le joueur, le salut en passant, l'écart sur le trottoir ; une
+  // rencontre complète (« Parler » touché du doigt : il s'arrête, se tourne, parle avec des gestes, se présente, reprend
+  // sa route) ; le contexte (le soir, la neige, une mission gagnée, le véhicule dont on descend, la deuxième rencontre : il
+  // nous reconnaît, son prénom sur la bulle) ; une question et ses deux réponses (au doigt, au clavier) ; s'éloigner coupe
+  // court ; un habitant garde son prénom et ses mots ; deux passants qui causent ; les réactions (un coup de frein, le
+  // trottoir, une poubelle, un saut) ; jamais deux bulles ni une bulle et une étiquette l'une sur l'autre ; la nuit ; le
+  // mode WTF ; un verre servi ; le budget (jamais plus de six regards, rien loin) ; le coût ; captures.
+  // DEFAUT=budget (le budget levé) ou DEFAUT=bulles (les bulles laissées se couvrir) : un défaut remis, le banc le voit.
+  const DEFAUT = process.env.DEFAUT || '';
+  const r = await ev(async DEFAUT => {
+    const log = [], J = CL.jeu, R = CL.rencontres, T = R.T, j = () => CL.joueur;
+    const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
+    const ang = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+    const vis = sel => [...document.querySelectorAll(sel)].filter(e => !e.hidden);
+    const rect = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    const croise = (A, B, m = 0) => A[0] < B[2] - m && A[2] > B[0] + m && A[1] < B[3] - m && A[3] > B[1] + m;
+    const bulleDe = p => (p.etq && !p.etq.el.hidden && p.etq.el.lastChild ? p.etq.el.lastChild.textContent : ''); // (sans le prénom)
+    const dans = (t, L) => L.some(x => R.ecrire(x, null) === t || t.endsWith(R.ecrire(x, null)) || t.startsWith(R.ecrire(x, null)));
+    // un passant du bourg posé là, immobile ou en marche, face au sud ; le joueur devant lui à d mètres
+    const G = () => CL.gens.filter(g => g.present && g.ecrase <= 0);
+    const poser = (g, x, z, h = 0, marche = false) => { g.p.placer(x, z, h); g.attente = marche ? 0 : 60; g.fuite = 0; g.cible.x = x + Math.sin(h) * 14; g.cible.z = z + Math.cos(h) * 14; g.p.aServir = false; g.p.verre = 0; };
+    const devant = (g, d = 2, n = 30) => { const p = g.p; CL.teleporter(p.pos.x + Math.sin(p.h) * d, p.pos.z + Math.cos(p.h) * d, p.h + Math.PI); CL.step(n); return p.rc; };
+    const calme = () => { if (R.R) R.finir(false); while (R.causes.length) R.finirCause(R.causes[0]); R.tBulle = 0; for (const g of CL.gens) { g.p.geste = 0; if (g.p.etq) { g.p.etq.vu = false; g.p.etq.t = 0; } } CL.hud.vider(); };
+    const toucher = e => { const r = e.getBoundingClientRect(); CL.ctrl.touchers.push({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }); CL.step(1); };
+    // la rencontre jouée jusqu'au bout : ce qu'il a dit, ses gestes, s'il a parlé (anim), la plus longue attente
+    const jouer = (max = 2400, rep = -1) => {
+      const dit = [], gestes = new Set(); let parle = 0, n = 0, nom = '';
+      CL.step(1);
+      for (; n < max && R.R; n++) {
+        const f = R.R.f, t = bulleDe(f.p);
+        if (t && dit[dit.length - 1] !== t) dit.push(t);
+        if (f.p.geste) gestes.add(f.p.geste);
+        if (f.p.anim.wParle > 0.3) parle++;
+        const b = f.p.etq && f.p.etq.el.querySelector('b'); if (b && !f.p.etq.el.hidden) nom = b.textContent;
+        if (R.R.etape === 'choix' && rep >= 0) R.repondre(rep);
+        CL.step(1);
+      }
+      return { dit, gestes: [...gestes], parle, n, nom };
+    };
+    window.TR = { G, poser, devant, calme, jouer, a };
+    try {
+      CL.jouer(); CL.step(60);
+      if (DEFAUT === 'budget') R.N = 99;
+      if (DEFAUT === 'bulles') CL.hud.sansEcart = true;
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      a(1, 10, 30); CL.meteo.forcer('beau'); CL.teleporter(95, -46, 0); CL.step(90); CL.hud.vider();
+      const g0 = G()[1], g1 = G()[2], g2 = G()[3];
+
+      // 1. le regard qui suit : un passant curieux, immobile ; le joueur passe devant lui de gauche à droite
+      poser(g0, 104, -52, 0); for (const g of G()) if (g !== g0) poser(g, 60 + G().indexOf(g) * 3, -90, 0);
+      CL.teleporter(101.5, -49, Math.PI / 2); CL.step(30);
+      const f0 = g0.p.rc; f0.cur = 1; f0.tRepos = 0; f0.tOeil = 0; f0.tSalue = 99; R.rnd = () => 0.01;
+      CL.step(40);
+      const ry0 = g0.p.anim.ry, oeil0 = !!g0.p.oeil;
+      CL.teleporter(106.5, -49, Math.PI / 2); f0.tOeil = 3; CL.step(50);
+      const ry1 = g0.p.anim.ry;
+      log.push([`le regard qui suit : la tête tournée vers le joueur à sa droite (${ry0.toFixed(2)} rad), puis à sa gauche (${ry1.toFixed(2)}), le corps sans bouger (cap ${g0.p.h.toFixed(2)})`, oeil0 && ry0 * ry1 < 0 && Math.abs(ry0) > 0.3 && Math.abs(ry1) > 0.3 && Math.abs(g0.p.h) < 0.01]);
+      f0.tOeil = 0; f0.tRepos = 99; CL.step(60);
+      log.push([`puis il regarde ailleurs (plus de regard imposé : ${g0.p.oeil === null})`, g0.p.oeil === null]);
+      // pas tous, pas toujours : un passant sans curiosité ne suit pas
+      f0.cur = 0; f0.tRepos = 0; R.rnd = () => 0.5; CL.step(120);
+      log.push([`pas tous : un passant sans curiosité ne tourne pas la tête (${g0.p.oeil === null})`, g0.p.oeil === null]);
+
+      // 2. le salut en passant : un signe (de tête ou de la main) et un mot, une seule fois
+      calme(); f0.cur = 1; f0.tSalue = 0; f0.tParle = 0; R.rnd = () => 0.3; const s0 = R.stats.saluts, bv0 = CL.son.babilVu;
+      CL.teleporter(104, -49.6, Math.PI); CL.step(20);
+      const mot = bulleDe(g0.p), signe = g0.p.geste === 1 || g0.p.anim.salut > 0;
+      CL.step(120);
+      log.push([`le salut en passant : un signe (${signe}), un mot (« ${mot} »), une petite voix (${CL.son.babilVu - bv0}), une seule fois (${R.stats.saluts - s0})`, signe && dans(mot, T.passe) && CL.son.babilVu > bv0 && R.stats.saluts - s0 === 1]);
+
+      // 3. sur le trottoir : celui qui vient en face s'écarte d'un pas et ralentit
+      calme(); poser(g1, 60, 5, Math.PI / 2, true); CL.teleporter(64.5, 5, -Math.PI / 2); CL.step(5);
+      const f1 = g1.p.rc; f1.tSalue = 99; let ecart = 0, lent = 1, zMax = 0;
+      for (let i = 0; i < 420; i++) { CL.step(1); ecart = Math.max(ecart, Math.hypot(g1.ex, g1.ez)); lent = Math.min(lent, g1.lent); zMax = Math.max(zMax, Math.abs(g1.p.pos.z - 5)); }
+      log.push([`sur le trottoir, celui qui vient en face s'écarte (${ecart.toFixed(2)}, ${zMax.toFixed(2)} m de côté) et ralentit (${lent}) ; passé, il reprend son pas (${g1.lent}, ${Math.hypot(g1.ex, g1.ez)})`, ecart > 0.3 && zMax > 0.25 && lent < 1 && g1.lent === 1 && g1.ex === 0 && g1.ez === 0]);
+
+      // 4. une rencontre complète, « Parler » touché du doigt
+      calme(); R.dits.clear(); R.rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+      poser(g0, 104, -52, 0, true); const fA = devant(g0, 2.1, 6); fA.tParle = 0; fA.vu = 0; delete R.vu[fA.cle]; fA.sujets.length = 0; CL.step(8);
+      const etq = vis('.etiquette.action').find(e => e.textContent.startsWith('Parler'));
+      const marchait = Math.abs(g0.p.vr) > 0.3;
+      if (etq) toucher(etq);
+      const lance = !!R.R, moi = vis('.etiquette.bulle.moi').map(e => e.textContent)[0] || '';
+      CL.step(50);
+      const arrete = Math.abs(g0.p.vr) < 0.05, tourne = Math.abs(ang(Math.atan2(j().pos.x - g0.p.pos.x, j().pos.z - g0.p.pos.z) - g0.p.h)) < 0.2, regarde = g0.p.oeil !== null, parlerCache = !vis('.etiquette.action').some(e => e.textContent.startsWith('Parler'));
+      const file = R.R ? [...R.R.file] : [];
+      const C = jouer(2400, 0);
+      const pos0 = { x: g0.p.pos.x, z: g0.p.pos.z }; g0.attente = 0; CL.step(120);
+      const repart = Math.hypot(g0.p.pos.x - pos0.x, g0.p.pos.z - pos0.z) > 0.5;
+      log.push([`« Parler » : l'étiquette (${!!etq}), touchée du doigt la rencontre commence (${lance}), nous disons « ${moi} » ; il marchait (${marchait}), il s'arrête (${arrete}), se tourne vers nous (${tourne}), nous regarde (${regarde}) ; plus d'étiquette pendant qu'on se parle (${parlerCache})`, !!etq && lance && dans(moi, T.moi) && marchait && arrete && tourne && regarde && parlerCache]);
+      log.push([`il dit ${C.dit.length} choses (${C.dit.map(t => '« ' + t + ' »').join(' ')}), en parlant (${C.parle} images la tête et la main qui accompagnent), avec des gestes (${C.gestes.join(', ')}) ; en ${(C.n / 60).toFixed(1)} s`, C.dit.length >= 3 && C.parle > 60 && C.gestes.length >= 1 && C.n < 1800]);
+      const fin = C.dit[C.dit.length - 1] || '';
+      log.push([`à la fin il se présente (« ${fin} » : ${fA.nom}), nous salue de la main, reprend sa route (${repart}) ; on s'en souvient (${fA.vu} rencontre, gardée : ${localStorage.getItem('tournee-generale-rencontres')})`, fin.includes(fA.nom) && repart && fA.vu === 1 && !g0.p.aServir && JSON.parse(localStorage.getItem('tournee-generale-rencontres')).g[fA.cle] === 1]);
+
+      // 5. la deuxième rencontre : il nous reconnaît, son prénom sur sa bulle ; rien n'est redit
+      calme(); poser(g0, 104, -52, 0); devant(g0, 2.1, 10); fA.tParle = 0; CL.step(3);
+      R.aborder(fA, { sans: true }); const C2 = jouer();
+      const redit = C2.dit.filter(t => C.dit.includes(t));
+      log.push([`la deuxième fois, il nous reconnaît (« ${C2.dit[0]} »), son prénom sur sa bulle (${C2.nom}) ; rien de redit (${redit.length})`, dans(C2.dit[0], T.bonjour.connu) && C2.nom === fA.nom && redit.length === 0 && fA.vu === 2]);
+      // (dix rencontres de suite avec trois personnes : aucune réplique dite deux fois, hors bonjour et au revoir)
+      { const vus = new Map(); let n = 0;
+        for (let k = 0; k < 10; k++) { const g = [g0, g1, g2][k % 3]; calme(); poser(g, 104, -52, 0); for (const o of [g0, g1, g2]) if (o !== g) poser(o, 70, -90 - 3 * [g0, g1, g2].indexOf(o), 0); const f = devant(g, 2.1, 8); f.tParle = 0; R.aborder(f, { sans: k % 2 === 0 }); const X = jouer(2400, k % 2); for (const t of X.dit.slice(1, -1)) { vus.set(t, (vus.get(t) || 0) + 1); n++; } }
+        const doubles = [...vus].filter(([, c]) => c > 1).map(([t]) => t);
+        log.push([`dix rencontres de suite avec trois personnes : ${n} répliques, ${vus.size} différentes, aucune dite deux fois (${doubles.length ? doubles.join(' | ') : 'aucune'})`, n >= 14 && doubles.length === 0]); }
+
+      // 6. le contexte : ce qu'il dit est juste pour maintenant
+      // (les sujets qui sortent pour lui, sur quarante tirages : le plus fort l'emporte, à poids égal le hasard choisit)
+      const sujetsDe = (f, prep) => { calme(); R.dits.clear(); prep(); R.contexte(); const vus = new Map(); R.rnd = Math.random; for (let k = 0; k < 60; k++) { f.sujets.length = 0; const s = T.sujets[R.sujet(f, -1)][0]; vus.set(s, (vus.get(s) || 0) + 1); } R.rnd = () => 0.5; return [...vus].sort((x, y) => y[1] - x[1]).map(x => x[0]); };
+      const sujetDe = (f, prep) => sujetsDe(f, prep)[0]; // (celui qui sort le plus souvent)
+      poser(g0, 104, -52, 0); devant(g0, 2.1, 10);
+      R.rnd = () => 0.5;
+      const sNeige = sujetDe(fA, () => { CL.meteo.forcer('neige'); CL.step(30); });
+      const para = (() => { for (const g of G()) { const f = g.p.rc; if (f) { f.actif = false; } } CL.step(20); return G().filter(g => g.p.tient === 2).length; })();
+      CL.meteo.forcer('givre'); a(1, 8, 45); CL.step(30); const sGivre = sujetDe(fA, () => {});
+      CL.meteo.forcer('beau'); CL.step(10);
+      const sSoir = sujetDe(fA, () => a(1, 18, 10)), sMesse = sujetDe(fA, () => a(5, 10, 20)), sEcole = sujetDe(fA, () => a(2, 16, 30));
+      R.G = { tournee: true }; const sTournee = sujetsDe(fA, () => a(1, 10, 30)); R.G = {};
+      const sAvant = sujetsDe(fA, () => {});
+      log.push([`le contexte : sous la neige il parle de la neige (${sNeige}), ${para} parapluie(s) dehors ; au givre du matin (${sGivre}) ; à 18 h 10 de l'apéritif (${sSoir}) ; le dimanche à 10 h 20 de la messe (${sMesse}) ; un jeudi à 16 h 30 de la sortie de l'école (${sEcole}) ; la tournée gagnée, il en a entendu parler (${sTournee.join(', ')}), pas avant (${sAvant.join(', ')})`,
+        /^neige/.test(sNeige) && para >= 1 && sGivre === 'givre' && sSoir === 'apero' && sMesse === 'messe' && sEcole === 'ecole' && sTournee.includes('tournee') && !sAvant.includes('tournee')]);
+      // le véhicule dont on descend : le van, puis à pied devant lui
+      { a(1, 10, 30); calme(); poser(g0, 104, -52, 0); for (const o of G()) if (o !== g0) poser(o, 60 + G().indexOf(o) * 3, -90, 0);
+        CL.teleporter(99, -47, 0); CL.step(5); const okVan = CL.monterTouche('van'); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(10);
+        devant(g0, 2.1, 10); const sVan = sujetDe(fA, () => {});
+        CL.vehicule('van').p.placer(-92, -46, 0); // (le van rendu à la cour)
+        log.push([`on descend du van devant lui (monté : ${okVan}) : il parle du van (${sVan})`, okVan && sVan === 'van']); }
+      // le soir : bonsoir
+      { calme(); a(1, 18, 30); R.dits.clear(); poser(g1, 104, -52, 0); const f = devant(g1, 2.1, 10); f.vu = 0; f.tParle = 0; R.aborder(f, { sans: true }); CL.step(2); const m = vis('.etiquette.bulle.moi').map(e => e.textContent)[0] || ''; const X = jouer();
+        log.push([`à 18 h 30 on se dit bonsoir (nous : « ${m} » ; lui : « ${X.dit[0]} » ... « ${X.dit[X.dit.length - 1]} »)`, m.startsWith('Bonsoir') && X.dit[0].startsWith('Bonsoir') && /soir|Rentrez/.test(X.dit[X.dit.length - 1])]); a(1, 10, 30); }
+
+      // 7. une question, deux réponses : au doigt la seconde, au clavier (E) la première ; sans réponse, il passe à la suite
+      { calme(); R.dits.clear(); poser(g2, 104, -52, 0); const f = devant(g2, 2.1, 10); f.tParle = 0;
+        R.aborder(f, { question: 0 }); for (let i = 0; i < 1500 && R.R && R.R.etape !== 'choix'; i++) CL.step(1);
+        CL.step(3);
+        const Q = T.questions[0], haut = e => e.getBoundingClientRect().top, lesR = (vis('.etiquette.action.reponses')[0] ? [...vis('.etiquette.action.reponses')[0].querySelectorAll('.rep')] : []).sort((x, y) => haut(x) - haut(y)), reps = lesR.map(e => e.firstChild.textContent), question = bulleDe(f.p); // (de haut en bas)
+        const rr = lesR.map(rect), tous = [...vis('.etiquette.bulle').map(rect), ...rr];
+        let couvre = 0; for (let x = 0; x < tous.length; x++) for (let y = x + 1; y < tous.length; y++) if (croise(tous[x], tous[y], 1)) couvre++;
+        window.TR.choix = () => {};
+        toucher(lesR[1]);
+        const m = vis('.etiquette.bulle.moi').map(e => e.textContent)[0] || '';
+        for (let i = 0; i < 200 && R.R && R.R.etape !== 'lui'; i++) CL.step(1);
+        CL.step(5); const replique = bulleDe(f.p);
+        log.push([`une question (« ${question} ») et deux réponses à toucher (${reps.join(' | ')}), sans rien qui se couvre (${couvre}) ; la seconde touchée : nous disons « ${m} », il répond « ${replique} »`, question.endsWith(Q[1]) && reps[0] === Q[2][0] && reps[1] === Q[3][0] && couvre === 0 && m === Q[3][0] && replique.endsWith(Q[3][1])]);
+        jouer();
+        calme(); f.tParle = 0; devant(g2, 2.1, 6); R.aborder(f, { question: 1 }); for (let i = 0; i < 1500 && R.R && R.R.etape !== 'choix'; i++) CL.step(1);
+        CL.step(2); CL.ctrl.actions.push('agir'); CL.step(2);
+        const mE = vis('.etiquette.bulle.moi').map(e => e.textContent)[0] || '';
+        jouer(); calme(); f.tParle = 0; devant(g2, 2.1, 6); R.aborder(f, { question: 2 }); for (let i = 0; i < 1500 && R.R && R.R.etape !== 'choix'; i++) CL.step(1);
+        CL.ctrl.actions.push('parler'); CL.step(2);
+        const mF = vis('.etiquette.bulle.moi').map(e => e.textContent)[0] || '';
+        jouer(); calme(); f.tParle = 0; devant(g2, 2.1, 6); R.aborder(f, { question: 3 }); const X = jouer(3000);
+        log.push([`au clavier : E la première réponse (« ${mE} »), F la seconde (« ${mF} ») ; sans réponse au bout de dix secondes, il passe à la suite (« ${X.dit[X.dit.length - 2]} ») et dit au revoir`, mE === T.questions[1][2][0] && mF === T.questions[2][3][0] && dans(X.dit[X.dit.length - 2] || '', T.sansReponse) && !R.R]); }
+
+      // 8. passer à la suite (toucher sa bulle), s'éloigner (il le dit, la rencontre est coupée), monter en voiture
+      { calme(); R.dits.clear(); poser(g2, 104, -52, 0); const f = devant(g2, 2.1, 10); f.tParle = 0; R.aborder(f, { sans: true });
+        for (let i = 0; i < 300 && R.R.etape !== 'lui'; i++) CL.step(1);
+        CL.step(40); const k0 = R.R.k, t0 = R.R.tL - R.R.t; toucher(f.p.etq.el); CL.step(25); const k1 = R.R ? R.R.k : 9;
+        CL.teleporter(104, -43, Math.PI); CL.step(3); const coupe = bulleDe(f.p), fini = !R.R, libre = !f.p.aServir;
+        log.push([`toucher sa bulle passe à la suite (il restait ${t0.toFixed(1)} s : réplique ${k0} puis ${k1}) ; s'éloigner coupe court (« ${coupe} », la rencontre finie : ${fini}, il est libre : ${libre})`, t0 > 0.6 && k1 === k0 + 1 && dans(coupe, T.coupe) && fini && libre]); }
+
+      // 9. un habitant (habitants.js) : son prénom tout de suite, ses mots à lui d'abord
+      { calme(); R.dits.clear(); a(1, 10, 40); CL.teleporter(115, -70, 0); CL.step(200);
+        const H = CL.habitants, o = H.par.odette, pres = o && o.present;
+        let X = { dit: [], nom: '' }, f = null;
+        if (pres) { CL.teleporter(o.p.pos.x + 1.6, o.p.pos.z + 0.4, -Math.PI / 2); CL.step(30); f = o.p.rc; f.vu = 0; f.tParle = 0; calme(); R.aborder(f, { sans: true }); X = jouer(); }
+        const TH = T && CL.rencontres.T, siens = pres ? [...(f.hab.dit || []), ...(f.hab.banc || [])] : [];
+        log.push([`Odette, sur son banc du mail (${pres}) : son prénom sur sa bulle dès le bonjour (${X.nom}), ses mots à elle d'abord (« ${X.dit[0]} »${siens.includes((X.dit[1] || '')) ? ', « ' + X.dit[1] + ' »' : ''}), elle ne se présente pas (« ${X.dit[X.dit.length - 1]} »)`, pres && X.nom === 'Odette' && f.hab.dit.some(t => X.dit[0].endsWith(t)) && !X.dit[X.dit.length - 1].includes('Odette') && X.dit.length >= 3 && !!TH]);
+        CL.teleporter(95, -46, 0); CL.step(30); }
+
+      // 9 bis. un figurant assis (le banc de la place) et un client devant sa boutique : on leur parle, ils ne bougent pas
+      { calme(); R.dits.clear(); a(1, 10, 40); CL.step(30); const res = [];
+        const cibles = [['le banc de la place', () => CL.rencontres.V.slice(0, R.nV).find(f => f.sorte === 'assis'), [CL.jeu.lieux.banc.x + 1.4, CL.jeu.lieux.banc.z + 1.4]], ['le caviste devant sa cave', () => R.V.slice(0, R.nV).find(f => f.sorte === 'client'), (() => { const c = CL.clients.liste.find(x => x.id === 'cave'); return [c.p.pos.x + Math.sin(c.p.h) * 1.9, c.p.pos.z + Math.cos(c.p.h) * 1.9]; })()]];
+        for (const [nom, qui, [x, z]] of cibles) {
+          CL.teleporter(x, z, 0); CL.step(30); const f = qui();
+          if (!f) { res.push([nom, false, 'personne']); continue; }
+          const p = f.p, h0 = p.h, x0 = p.pos.x, z0 = p.pos.z; f.tParle = 0; f.vu = 0; CL.teleporter(p.pos.x + Math.sin(p.assis ? p.m.groupe.rotation.y : p.h) * 1.8, p.pos.z + Math.cos(p.assis ? p.m.groupe.rotation.y : p.h) * 1.8, 0); CL.step(20);
+          const ab = R.abordable === f; calme(); R.aborder(f, { sans: true }); const X = jouer();
+          res.push([nom, ab && X.dit.length >= 3 && Math.hypot(p.pos.x - x0, p.pos.z - z0) < 0.05, `abordable ${ab}, ${X.dit.length} répliques (« ${X.dit[1]} »), il n'a pas bougé (${Math.hypot(p.pos.x - x0, p.pos.z - z0).toFixed(2)} m)`]);
+        }
+        log.push([`on parle aussi à ceux qui ne marchent pas : ${res.map(r => r[0] + ' : ' + r[2]).join(' ; ')}`, res.every(r => r[1])]); }
+
+      // 10. deux passants qui se croisent : ils s'arrêtent causer, tournés l'un vers l'autre ; on capte des bribes ; ils repartent
+      { calme(); R.dits.clear(); a(1, 10, 30); for (const o of G()) poser(o, 60 + G().indexOf(o) * 3, -90, 0);
+        poser(g1, 104, -52, Math.PI / 2, true); poser(g2, 105.4, -52, -Math.PI / 2, true); CL.teleporter(104.7, -48.5, Math.PI); CL.step(3);
+        const fa = g1.p.rc, fb = g2.p.rc; for (const f of [fa, fb]) { f.tCause = 0; f.tel = 0; f.tTel = 999; f.tSalue = 99; f.tParle = 99; } R.rnd = () => 0.2;
+        CL.step(20); const K = R.causes[0];
+        let bribes = new Set(), face = false, arretes = false, qui = new Set(), n = 0, max2 = 0, parlent = 0;
+        R.rnd = Math.random;
+        for (; n < 2400 && R.causes.length; n++) {
+          CL.step(1);
+          for (const g of [g1, g2]) { const t = bulleDe(g.p); if (t) { bribes.add(t); qui.add(g === g1 ? 1 : 2); } if (g.p.anim.wParle > 0.3) parlent++; }
+          if (n === 90) { face = Math.abs(ang(g1.p.h - Math.PI / 2)) < 0.25 && Math.abs(ang(g2.p.h + Math.PI / 2)) < 0.25; arretes = Math.abs(g1.p.vr) < 0.05 && Math.abs(g2.p.vr) < 0.05; }
+          max2 = Math.max(max2, vis('.etiquette.bulle').length);
+        }
+        const p0 = [g1.p.pos.x, g2.p.pos.x]; g1.attente = g2.attente = 0; CL.step(150);
+        const repartis = Math.abs(g1.p.pos.x - p0[0]) > 0.4 && Math.abs(g2.p.pos.x - p0[1]) > 0.4;
+        log.push([`deux passants qui se croisent s'arrêtent causer (${!!K}) : arrêtés (${arretes}), tournés l'un vers l'autre (${face}), chacun parle à son tour (${qui.size} voix, ${parlent} images), ${bribes.size} bribes captées (${[...bribes].slice(0, 3).map(t => '« ' + t + ' »').join(' ')}...) ; en ${(n / 60).toFixed(0)} s ils repartent (${repartis}), libres (${!g1.p.aServir && !g2.p.aServir})`, !!K && arretes && face && qui.size === 2 && bribes.size >= 2 && parlent > 60 && n < 2400 && repartis && !g1.p.aServir && !g2.p.aServir]);
+        // (le plus souvent, un simple salut : un signe de tête, chacun regarde l'autre)
+        calme(); poser(g1, 104, -52, Math.PI / 2, true); poser(g2, 105.4, -52, -Math.PI / 2, true); for (const f of [fa, fb]) f.tCause = 0; R.rnd = () => 0.9; const s1 = R.stats.saluts; CL.step(20);
+        log.push([`ou bien un simple salut : un signe de tête chacun (${g1.p.geste}, ${g2.p.geste}), sans s'arrêter (${R.causes.length} causette)`, R.stats.saluts === s1 + 1 && g1.p.geste === 1 && g2.p.geste === 1 && R.causes.length === 0]); R.rnd = Math.random; }
+
+      // 11. jamais deux bulles l'une sur l'autre, ni une bulle sur une étiquette : trois passants côte à côte qui parlent
+      { calme(); for (const o of G()) poser(o, 60 + G().indexOf(o) * 3, -90, 0);
+        const trio = [g0, g1, g2]; trio.forEach((g, i) => poser(g, 103.3 + i * 0.7, -52 - (i % 2) * 0.5, 0));
+        CL.teleporter(104, -50.3, Math.PI); CL.step(20);
+        for (const g of trio) { const f = g.p.rc; f.tParle = 0; g.p.servi = -1e9; R.dire(f, 'Vous avez vu le sapin de la place ? Tous les ans, on dit qu\'il penche. Tous les ans, il penche.', 6); }
+        R.moi('Bonjour, ça va ?', 6); CL.step(12);
+        const bl = vis('.etiquette.bulle').map(rect), ac = vis('.etiquette.action').map(rect); let nb = 0, na = 0;
+        for (let x = 0; x < bl.length; x++) { for (let y = x + 1; y < bl.length; y++) if (croise(bl[x], bl[y], 1)) nb++; for (const A of ac) if (croise(bl[x], A, 1)) na++; }
+        const dansEcran = bl.every(b => b[0] >= 0 && b[2] <= innerWidth + 0.5 && b[1] >= 0);
+        window.TR.trio = () => { calme(); trio.forEach((g, i) => poser(g, 103.3 + i * 0.7, -52 - (i % 2) * 0.5, 0)); CL.teleporter(104, -50.3, Math.PI); CL.step(20); for (const g of trio) R.dire(g.p.rc, ['Vous avez vu le sapin de la place ? Tous les ans, on dit qu\'il penche.', 'Ça pince, ce matin ! Les vignes sont toutes blanches.', 'Bonjour !'][trio.indexOf(g)], 8); CL.step(12); };
+        log.push([`trois passants côte à côte qui parlent, nous aussi, « Servir un verre » et « Parler » proposés : ${bl.length} bulles, ${ac.length} étiquettes, aucune bulle sur une autre (${nb}), aucune sur une étiquette (${na}), toutes dans l'écran (${dansEcran})`, bl.length === 4 && ac.length >= 1 && nb === 0 && na === 0 && dansEcran]);
+        // la forme : une queue, le prénom au-dessus, un cri court en capitales, « Odette : ... » d'un autre module mis en forme
+        const e0 = g0.p.etq; R.dire(g0.p.rc, 'Bonjour !', 3, 'Huguette'); CL.step(2);
+        const cs = getComputedStyle(e0.el), queue = getComputedStyle(e0.el, '::after').content !== 'none', nomB = e0.el.querySelector('b')?.textContent, fond = cs.backgroundColor, pop = e0.el.classList.contains('pop');
+        CL.hud.bulle(g1.p.etq, 'Hé !', 3); g1.p.etq.doux = false; CL.step(2); const cri = g1.p.etq.el.classList.contains('cri');
+        CL.hud.bulle(g2.p.etq, 'x', 3); g2.p.etq.el.textContent = 'Marcel : Bonjour, jeunesse.'; g2.p.etq.lg = -1; CL.step(2); const autre = g2.p.etq.el.querySelector('b')?.textContent;
+        log.push([`la forme : une bulle claire (${fond}), une queue (${queue}), le prénom au-dessus (${nomB}), une apparition (${pop}), un cri court en capitales (${cri}), « Marcel : ... » écrit par un autre module mis en forme (${autre})`, /25[0-5], 25[0-5], 2[34]\d/.test(fond) && queue && nomB === 'Huguette' && pop && cri && autre === 'Marcel']); }
+
+      // 12. les réactions : un coup de frein, le trottoir, une poubelle, un saut
+      { calme(); a(1, 10, 30); R.rnd = () => 0.2;
+        const pres = () => { [g0, g1, g2].forEach((g, i) => { poser(g, 62 + i * 2.2, 4.6, 0); const f = g.p.rc; if (f) { f.tEvt = 0; f.tOeil = 0; } }); for (const o of G()) if (![g0, g1, g2].includes(o)) poser(o, 60 + G().indexOf(o) * 3, -90, 0); };
+        pres(); CL.teleporter(64, 9.5, Math.PI / 2); CL.step(10);
+        const okVan = CL.monterTouche('van'), tr = CL.tr; R.tFrein = R.tTrottoir = R.tPoubelle = -99;
+        // le trottoir : le van roule dessus
+        CL.photo(64, 5, 17, 64, 1.2, 4.6); // (la caméra posée en face d'eux : au téléphone, derrière le van, ils sortent du cadre)
+        pres(); tr.placer(55, 4.6, Math.PI / 2); tr.v = 4; const x0 = R.stats.reactions; CL.step(14); const gT = [g0, g1, g2].map(g => g.p.geste); CL.step(14);
+        const dT = [g0, g1, g2].map(g => bulleDe(g.p)).find(t => t) || '';
+        // un coup de frein : de 12 m/s à l'arrêt
+        calme(); pres(); tr.placer(58, 11.6, Math.PI / 2); tr.v = 12; CL.step(14); R.tFrein = -99; tr.v = 0.5; CL.step(2); const gF = [g0, g1, g2].map(g => g.p.geste); CL.step(12);
+        const dF = [g0, g1, g2].map(g => bulleDe(g.p)).find(t => t) || '';
+        // une poubelle renversée (le compte du mobilier)
+        calme(); pres(); tr.placer(64, 11.6, Math.PI / 2); tr.v = 0; CL.step(14); R.rnd = () => 0.45; CL.mobilier.stats.renverses++; CL.step(2); R.rnd = () => 0.2; const gP = [g0, g1, g2].map(g => g.p.geste); CL.step(12);
+        const dP = [g0, g1, g2].map(g => bulleDe(g.p)).find(t => t) || '';
+        // un saut (l'événement du jeu)
+        calme(); pres(); CL.step(14); dispatchEvent(new CustomEvent('tg-succes', { detail: 'saut' })); CL.step(2); const gS = [g0, g1, g2].map(g => g.p.geste); CL.step(12);
+        const dS = [g0, g1, g2].map(g => bulleDe(g.p)).find(t => t) || '';
+        CL.photo();
+        window.TR.saut = () => { calme(); pres(); CL.teleporter(66, 9.6, Math.PI / 2); CL.step(5); CL.monterTouche('van'); CL.tr.placer(60.5, 8.2, Math.PI / 2); CL.step(20); CL.photo(65.4, 1.75, 8.6, 64, 1.25, 4.6); R.rnd = () => 0.2; dispatchEvent(new CustomEvent('tg-succes', { detail: 'saut' })); CL.step(50); R.rnd = Math.random; };
+        log.push([`au volant du van (${okVan}) : sur le trottoir on râle (« ${dT} », gestes ${gT}) ; un coup de frein fait sursauter (« ${dF} », ${gF}) ; une poubelle renversée (« ${dP} », ${gP}) ; un beau saut, on applaudit (« ${dS} », ${gS}) ; ${R.stats.reactions - x0} réactions`,
+          okVan && dans(dT, T.reactions.trottoir) && gT.includes(6) && dans(dF, T.reactions.frein) && gF.every(x => x === 5) && dans(dP, T.reactions.poubelle) && gP.some(x => x === 6 || x === 10) && dans(dS, T.reactions.saut) && gS.every(x => x === 4)]);
+        window.TR.pres = pres; }
+
+      // 13. le mode WTF : on aplatit toujours, la crêpe ne salue pas, on ne lui parle pas ; relevée, tout revient
+      { calme(); const tr = CL.tr; J.wtf = true; TR.pres(); g0.p.telephone = true; g0.p.anim.wTel = 1; tr.placer(57, 4.6, Math.PI / 2); tr.v = 9;
+        let aplati = false; for (let i = 0; i < 120 && !aplati; i++) { CL.step(1); tr.v = Math.max(tr.v, 8); g0.p.telephone = true; aplati = g0.ecrase > 0; }
+        g0.p.telephone = false;
+        const f = g0.p.rc, sal = g0.p.anim.salut > 0; CL.step(14); const horsV = !R.V.slice(0, R.nV).includes(f) && g0.p.oeil === null;
+        tr.v = 0; tr.placer(75, 9.6, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5);
+                for (let i = 0; i < 400 && g0.ecrase > 0; i++) CL.step(1);
+        g0.fuite = 0; g0.attente = 60; f.tParle = 0; CL.teleporter(g0.p.pos.x, g0.p.pos.z + 1.6, Math.PI); CL.step(20);
+        const apres = R.abordable === f; calme(); R.rnd = () => 0.1; R.dits.clear(); R.aborder(f, { sans: true }); const X = jouer(); R.rnd = Math.random;
+        J.wtf = false;
+        log.push([`le mode WTF : le van aplatit toujours un passant (${aplati}) ; la crêpe ne salue pas (${!sal}), elle n'est plus des voisins tant qu'elle est à plat (${horsV}) ; relevée, on lui parle (${apres}) : « ${X.dit[0]} »`, aplati && !sal && horsV && apres && dans(X.dit[0], T.bonjour.wtf)]); }
+
+      // 14. un verre servi : l'étiquette est toujours là, le geste se joue ; un verre en pleine rencontre : elle s'arrête
+      { calme(); for (const o of G()) poser(o, 60 + G().indexOf(o) * 3, -90, 0); poser(g1, 104, -52, 0); const f = devant(g1, 1.8, 10); f.tParle = 0; g1.p.servi = -1e9; CL.step(3);
+        const servir = vis('.etiquette.action').some(e => e.textContent.startsWith('Servir un verre')), parler = vis('.etiquette.action').some(e => e.textContent.startsWith('Parler'));
+        R.aborder(f, { sans: true }); CL.step(120); const enCours = !!R.R; CL.agir(); CL.step(3); const sert = !!j().service, coupe = !R.R;
+        for (let i = 0; i < 800 && (j().service || g1.p.verre > 0); i++) CL.step(1);
+        log.push([`devant un passant : « Servir un verre » (${servir}) et « Parler » (${parler}) ; en pleine rencontre (${enCours}), E sert un verre (${sert}), la rencontre s'arrête (${coupe}) ; le verre bu, il est libre (${!g1.p.aServir})`, servir && parler && enCours && sert && coupe && !g1.p.aServir && g1.p.verre === 0]); }
+
+      // 15. la nuit : plus personne dehors au bourg, rien à regarder ; le budget : jamais plus de six, rien loin
+      { calme(); a(1, 10, 30); CL.teleporter(104, -50, 0); G().forEach((g, i) => poser(g, 100 + (i % 5) * 1.6, -54 + Math.floor(i / 5) * 1.6, 0)); R.stats.regardsMax = 0; R.rnd = Math.random;
+        let maxOeil = 0, maxBulles = 0;
+        for (let i = 0; i < 600; i++) { CL.step(1); if (i === 200) CL.teleporter(105, -51, 1); if (i === 400) CL.teleporter(102, -53, 2); maxOeil = Math.max(maxOeil, CL.gens.filter(g => g.p.oeil).length); maxBulles = Math.max(maxBulles, vis('.etiquette.bulle').length); }
+        const nG = G().length, vois = R.nV, reg = R.stats.regardsMax;
+        log.push([`le budget : ${nG} passants serrés autour du joueur, ${vois} voisins au plus (12), ${reg} regards par image au plus (6), ${maxOeil} têtes tournées à la fois, ${maxBulles} bulles à la fois`, nG >= 12 && vois <= 12 && reg <= 6 && maxOeil <= 6 + 4]);
+        calme(); CL.teleporter(-99, -55, 0); CL.step(60);
+        const loinV = R.nV, loinO = CL.gens.filter(g => g.p.oeil || g.ex || g.ez || g.lent !== 1 || g.p.tient).length, actifs = CL.gens.filter(g => g.p.rc && g.p.rc.actif).length;
+        log.push([`loin (la cour du domaine, à 190 m) : ${loinV} voisin, aucun passant du bourg ne garde un regard, un écart ni un objet (${loinO}), aucune fiche éveillée (${actifs})`, loinV === 0 && loinO === 0 && actifs === 0]);
+        a(1, 23, 30); CL.teleporter(95, -46, 0); CL.step(240);
+        const nuit = G().length, vn = R.nV;
+        log.push([`la nuit (23 h 30), sur la place : ${nuit} passant dehors, ${vn} voisin, rien à calculer`, vn === 0]);
+        a(1, 10, 30); CL.step(240); }
+
+      // 16. le coût : le tour d'horizon et les six regards, sur la place pleine
+      { calme(); CL.teleporter(104, -50, 0); G().forEach((g, i) => poser(g, 100 + (i % 5) * 1.6, -54 + Math.floor(i / 5) * 1.6, 0)); CL.step(60);
+        const ego = j().pos, N = 4000; let t0 = performance.now();
+        for (let i = 0; i < N; i++) R.maj(1 / 60, 1000 + i / 60, ego);
+        const ms = (performance.now() - t0) / N;
+        const P = (coupe) => { R.coupe = coupe; CL.profil(20); let s = 0; for (let k = 0; k < 3; k++) s += CL.profil(120).jeu; return s / 3; };
+        const sans = P(true), avec = P(false);
+        log.push([`le coût : ${(ms * 1000).toFixed(1)} µs par image pour les rencontres (la place pleine, ${R.nV} voisins) ; le jeu, sans : ${sans.toFixed(2)} ms, avec : ${avec.toFixed(2)} ms par image`, ms < 0.08]); }
+      calme(); a(1, 10, 30);
+    } catch (e) { log.push(['le banc a planté : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
+    return { log };
+  }, DEFAUT);
+  for (const [m, c] of r.log) ok(c, m);
+  if (!process.env.SANSVUES) {
+    // captures : un salut, une rencontre (ses répliques, la question et ses réponses), une causette, trois bulles, un saut
+    // applaudi, sous la neige, le soir
+    const vue = async (nom, f, ...a) => { await ev(f, ...a); await ev(() => CL.step(1)); await capture('rencontres-' + nom); };
+    await vue('salut', () => { const { G, poser, calme, a } = TR, R = CL.rencontres; a(1, 10, 30); CL.meteo.forcer('beau'); calme(); for (const o of G()) poser(o, 60 + G().indexOf(o) * 3, -90, 0); const g = G()[1]; poser(g, 104, -52, 0); CL.teleporter(104.4, -49.2, Math.PI); CL.step(10); const f = g.p.rc; f.tSalue = 0; f.vu = Math.max(1, f.vu); R.rnd = () => 0.3; R.tBulle = 0; CL.step(26); R.rnd = Math.random; });
+    await vue('parler', () => { const { G, calme } = TR, R = CL.rencontres; calme(); const f = G()[1].p.rc; f.tParle = 0; f.tSalue = 99; CL.step(30); });
+    await vue('replique', () => { const { G } = TR, R = CL.rencontres; R.dits.clear(); const f = G()[1].p.rc; R.aborder(f, { question: 3 }); for (let i = 0; i < 400 && R.R.etape !== 'lui'; i++) CL.step(1); CL.step(50); });
+    await vue('replique2', () => { const R = CL.rencontres; const k = R.R.k; for (let i = 0; i < 600 && R.R && R.R.k === k; i++) CL.step(1); CL.step(55); });
+    await vue('question', () => { const R = CL.rencontres; for (let i = 0; i < 1500 && R.R && R.R.etape !== 'choix'; i++) CL.step(1); CL.step(20); });
+    await vue('reponse', () => { const R = CL.rencontres; R.repondre(1); CL.step(30); });
+    await vue('adieu', () => { const R = CL.rencontres; for (let i = 0; i < 1500 && R.R && R.R.etape !== 'adieu'; i++) CL.step(1); CL.step(40); });
+    await vue('causette', () => { const { G, poser, calme } = TR, R = CL.rencontres; if (R.R) R.finir(true); calme(); const [g1, g2] = [G()[2], G()[3]]; poser(G()[1], 70, -92, 0); poser(g1, 104, -52, Math.PI / 2, true); poser(g2, 105.4, -52, -Math.PI / 2, true); CL.teleporter(106.6, -48.8, Math.PI + 0.45); CL.step(3); for (const g of [g1, g2]) { g.p.rc.tCause = 0; g.p.rc.tel = 0; g.p.rc.tTel = 999; g.p.rc.tSalue = 99; g.p.rc.tParle = 99; } R.rnd = () => 0.2; CL.step(20); R.rnd = Math.random; for (let i = 0; i < 600 && R.causes.length && R.causes[0].i < 2; i++) CL.step(1); CL.step(40); });
+    await vue('trois-bulles', () => TR.trio());
+    await vue('saut', () => TR.saut());
+    // les gestes, de près (chacun figé au milieu du sien), puis ce qu'on tient
+    await vue('gestes-0', () => { const { G, poser, calme } = TR; CL.photo(); CL.tr.v = 0; CL.step(5); CL.agir(); CL.finirGeste(); calme(); CL.teleporter(104, -40, Math.PI); CL.step(5);
+      const L = G().slice(1, 11); L.forEach((g, i) => { poser(g, 99 + i * 1.15, -52, 0); g.p.tient = 0; if (g.p.rc) { g.p.rc.tel = 0; g.p.rc.tTel = 999; g.p.rc.tientVoulu = 0; g.p.rc.tSalue = 999; g.p.rc.tCause = 999; if (g.p.rc.objet) g.p.rc.objet.visible = false; } }); CL.rencontres.coupe = true; CL.step(40);
+      // (les gestes tenus le temps de la capture : leur durée allongée, remise ensuite)
+      const GD = CL.rencontres.GD; TR.GD0 = TR.GD0 || [...GD]; for (let i = 1; i < GD.length; i++) GD[i] = 60;
+      TR.gestes = k => { L.forEach((g, i) => { g.p.geste = i + 1; g.p.gesteT = [0.33, 0.6, 0.7, 1.2, 0.3, 0.8, 1.3, 0.6, 0.6, 0.43][i]; g.p.anim.envie = 0; g.p.anim.tEnvie = 99; g.p.anim.att = 0; }); const x = 99 + 1.15 * (1.5 + 3 * k); CL.photo(x, 1.55, -49.3, x, 1.2, -52); CL.step(1); };
+      TR.gestes(0); });
+    await vue('gestes-1', () => TR.gestes(1));
+    await vue('gestes-2', () => TR.gestes(2));
+    await vue('objets', () => { const { G, poser, calme } = TR, R = CL.rencontres; R.coupe = false; for (let i = 1; i < R.GD.length; i++) R.GD[i] = TR.GD0[i]; for (const g of G()) { g.p.geste = 0; g.p.gesteT = 0; } CL.photo(); calme(); CL.teleporter(104, -47.5, Math.PI); const L = G().slice(1, 6); L.forEach((g, i) => { poser(g, 101.6 + i * 1.2, -52, 0.3 * (i - 2)); const f = g.p.rc; f.h1 = [0.9, 0.7, 0.1, 0.5, 0.75][i]; f.h3 = i === 3 ? 0.1 : 0.9; f.tel = 0; f.tTel = i === 3 ? 0 : 999; f.actif = false; f.tSalue = 999; f.tCause = 999; }); CL.jeu.minutes = 1440 + 9 * 60 + 40; CL.meteo.forcer('beau'); CL.step(30); CL.photo(104, 1.6, -48.2, 104, 1.1, -52); CL.step(1); });
+    await vue('neige', () => { const { G, poser, calme, devant } = TR, R = CL.rencontres; CL.photo(); calme(); CL.meteo.forcer('neige'); for (const g of G()) if (g.p.rc) g.p.rc.actif = false; [1, 2, 3, 4, 5, 6].forEach((k, i) => poser(G()[k], 101 + i * 1.5, -53 - (i % 2) * 1.4, 0.3 * (i - 2), i % 2 === 0)); CL.teleporter(104.5, -48.2, Math.PI); CL.step(120); const g = G().find(x => x.p.tient === 2) || G()[1]; poser(g, 104, -51.4, 0); CL.step(10); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.rnd = () => 0.5; R.aborder(f, { sans: true }); for (let i = 0; i < 900 && R.R && R.R.k < 1; i++) CL.step(1); CL.step(60); R.rnd = Math.random; });
+    await vue('soir', () => { const { G, poser, calme, a } = TR, R = CL.rencontres; if (R.R) R.finir(true); calme(); CL.meteo.forcer('beau'); a(1, 18, 50); CL.step(60); const g = G()[1]; poser(g, 104, -52, 0); CL.teleporter(104.3, -49.4, Math.PI); CL.step(20); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.aborder(f, { sans: true }); for (let i = 0; i < 400 && R.R.etape !== 'lui'; i++) CL.step(1); CL.step(40); });
+  }
 }
 
 if (scenario === 'fermeture') {
@@ -11441,6 +11766,9 @@ if (scenario === 'ecole') {
       const partis = E.enfants.filter(e => e.phase === 'retour' || e.phase === 'maison').length;
       log.push([`16 h 30 : ${parents} parents attendent devant le portail, il s'ouvre (${ouv.toFixed(2)}), ${partis} enfants l'ont passé, ${main} tenant la main de leur parent`, parents >= 3 && ouv > 0.9 && partis >= 8 && main >= 1]);
       // pas d'étiquette : à pied, au milieu des enfants qui sortent
+      // (les passants de la place écartés : l'un d'eux tout près ferait proposer « Servir un verre » et « Parler » ; leurs
+      // allées et venues ne sont plus les mêmes depuis les rencontres, 27/12/2026)
+      for (const g of CL.gens) { g.p.placer(60 + CL.gens.indexOf(g) * 2, -92, 0); g.attente = 600; }
       CL.photo(); CL.teleporter(111.6, -33.8, Math.PI / 2); CL.step(60);
       const etq = [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent);
       log.push(['à pied au milieu des enfants qui sortent : aucune étiquette' + (etq.length ? ' (' + etq.join(', ') + ')' : ''), etq.length === 0]);
@@ -17348,7 +17676,9 @@ if (scenario === 'habitants') {
       // l'enfant à vélo (velos.js, le chemin « clos ») : le mercredi dans l'impasse, pas le jeudi matin
       const cy = CL.velos.cyclistes[CL.velos.cyclistes.length - 1];
       a(1, 11, 0); voir('clos', 200); const veloMer = { chemin: cy.def.chemin, la: cy.present || cy.actif, x: cy.x, z: cy.z };
-      a(2, 11, 0); voir('clos', 200); const veloJeu = cy.present || cy.actif;
+      // (il rentre hors de la vue et à plus de 30 m : on regarde ailleurs d'abord ; là où il en est de son tour dépend de qui
+      // il a croisé dans l'impasse, et les voisins s'y arrêtent causer depuis les rencontres, 27/12/2026)
+      a(2, 11, 0); voir('bourg', 60); voir('clos', 200); const veloJeu = cy.present || cy.actif;
       log.push([`l'enfant à vélo du Clos (le douzième cycliste, chemin « ${veloMer.chemin} ») : le mercredi à 11 h dans l'impasse (${veloMer.la}, en ${veloMer.x.toFixed(0)}, ${veloMer.z.toFixed(0)}), pas le jeudi d'école (${veloJeu})`, veloMer.chemin === 'clos' && veloMer.la && Math.abs(veloMer.x - 70) < 8 && veloMer.z < -128 && veloMer.z > -170 && !veloJeu]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
