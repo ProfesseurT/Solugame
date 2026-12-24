@@ -4279,7 +4279,7 @@ if (scenario === 'habillage') {
         // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
         // chacun attendait l'autre)
         if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
-        if (CL.tr.chocVu > 0.15) chocs++;
+        if (CL.tr.chocVu > 0.15) { chocs++; if (!this.ouChoc) this.ouChoc = ` ; premier choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)} à ${CL.tr.v.toFixed(1)} m/s, près de ${[...CL.velos.cyclistes.filter(c => Math.hypot(c.x - CL.tr.pos.x, c.z - CL.tr.pos.z) < 8).map(c => 'un cycliste'), ...CL.voitures().filter(w => Math.hypot(w.x - CL.tr.pos.x, w.z - CL.tr.pos.z) < 9).map(w => 'une voiture')].join(', ') || 'rien qui roule'}`; }
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) { arret += 1 / 60; if (CL.pilote.cede) cede += 1 / 60; } else { arret = 0; cede = 0; }
         if (arret - Math.min(cede, 30) > 12) break;
@@ -4470,7 +4470,7 @@ if (scenario === 'habillage') {
       log.push([`attelée par Julien, on est resté au volant, le tracteur tourné vers la sortie (cap ${CL.tr.h.toFixed(2)}) ; Marc attend devant le chai, sur le transpalette`, R.attelee && H.attelee && !descendu && Math.cos(CL.tr.h) < -0.95 && julien.etat === 'dehors' && H.cible === L.remorque.chai.arret
         && marc.etat === 'pilote' && Math.hypot(CL.mTP.groupe.position.x + 84.6, CL.mTP.groupe.position.z + 50.6) < 0.5]);
       const g = rouler(() => J.gestes.actif && H.occupe);
-      log.push([`jusqu'au chai (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees}) ; on la pose${g.ok ? '' : autour()}`, g.ok && g.chocs === 0 && g.butees === 0]);
+      log.push([`jusqu'au chai (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees}${this.ouChoc || ''}) ; on la pose${g.ok ? '' : autour()}`, g.ok && g.chocs === 0 && g.butees === 0]);
       CL.finirGeste(5000); CL.step(10);
       { const C = L.remorque.chai, p = R.ici;
         log.push([`posée au chai, à ${Math.hypot(p.x - C.x, p.z - C.z).toFixed(1)} m de sa place ; Marc rentre les palox au transpalette, la grande porte s'ouvre`, H.marc && !H.rentree && !R.attelee && Math.hypot(p.x - C.x, p.z - C.z) < 2.5 && H.etape === 'jour' && !!CL.dechChai && obj().includes('Marc')]); }
