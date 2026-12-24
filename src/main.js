@@ -18,7 +18,7 @@ import { Mission, COULEUR } from './mission.js';
 // le bureau, les jours d'après la tournée ; les livraisons du jour des invitations (mission 4) et le château
 import { Journees } from './journees.js';
 import { JOURNEES as JX } from './textes.js';
-import { fusion, C as Cyl, texturePeinte } from './modeles.js';
+import { fusion, C as Cyl, texturePeinte, libererIndexeur } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
@@ -3697,6 +3697,7 @@ $('jouer').disabled = false;
 missionsAccueil();
 { const aLancer = SAUVE.aLancer(); if (aLancer) demarrerPartie(aLancer, true); } // une mission rejouée depuis le téléphone : dès que c'est prêt
 mesures.script = Math.round(performance.now() - T0);
+libererIndexeur(); // (le monde est construit : la table de l'indexeur, 4 Mo, rendue ; modeles.js)
 charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilation des shaders, en tâche de fond)
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)

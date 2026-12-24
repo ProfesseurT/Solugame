@@ -5922,6 +5922,7 @@ export function* construireMonde(scene, col, opts) {
     site: SITE, tour: tourSolu, devanture: za.devanture, fumeur: { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0 }, cendrier: { x: SOLU.x1 + 1.3, z: ENTREE.z - 2.4 } };
   // les collisions qui attendaient que les herbes soient semées : la devanture du laboratoire, l'entrepôt et sa cour
   for (const f of plusTard) f();
+  plusTard.length = 0; // (faites : leurs fermetures retenaient les listes de géométries de chaque constructeur)
 
   /* ------------------------------------------------------------ réglages selon la qualité, mise à jour par image */
   let herbeLoin = 70, vigneLoin = 60, parcelleLoin = 90, dernierX = 1e9, dernierZ = 1e9;
