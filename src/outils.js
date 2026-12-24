@@ -147,12 +147,13 @@ export const HORAIRES = {
   // la cave coopérative des Coteaux de la Garenne (cooperative.js : ses cavistes, son mécanicien, la CUMA, son caveau de
   // vente) ; du lundi au vendredi, fermée les jours fériés : JOURS
   cooperative: [8 * 60, 17 * 60 + 30],
-  // le quartier du Stade (services.js, services-vie.js : les vitrines, la croix) : la pharmacie (fermée le dimanche), la
+  // les services de la commune (services.js, services-vie.js : les vitrines, la croix) : la pharmacie (fermée le dimanche), la
   // maison de santé et l'agence postale (du lundi au vendredi), la boutique de la station (tous les jours)
   pharmacie: [9 * 60, 19 * 60 + 30],
   sante: [8 * 60 + 30, 18 * 60 + 30],
   poste: [9 * 60, 17 * 60],
   station: [7 * 60, 20 * 60],
+  boucherie: [8 * 60, 19 * 60], // (fermée le lundi et le dimanche après-midi : JOURS)
 };
 // Les jours, en plus des heures (ouvertLe) : semaine, du lundi au vendredi ; dimanche, les heures du dimanche matin ;
 // fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
@@ -163,7 +164,7 @@ export const JOURS = {
   // le quartier des Varennes (quartier.js : ouvertQ) : le dimanche matin seulement
   supermarche: { dimanche: [9 * 60, 12 * 60 + 30] },
   tabac: { dimanche: [8 * 60, 12 * 60 + 30] },
-  pharmacie: { dimanche: [0, 0] }, sante: { semaine: true }, poste: { semaine: true }, // (le quartier du Stade : services.js)
+  pharmacie: { dimanche: [0, 0] }, sante: { semaine: true }, poste: { semaine: true }, boucherie: { dimanche: [8 * 60 + 30, 12 * 60 + 30], ferme: 1 }, // (services.js)
 };
 // les appels du bureau aux clients (téléphone : Ma journée, les rappels), de 8 h à 20 h
 export const APPELS = [8 * 60, 20 * 60];
@@ -177,7 +178,7 @@ export const ouvertLe = (minutes, genre = 'commerce') => {
   const J = JOURS[genre];
   if (!J) return ouvert(minutes, genre);
   const j = jourDe(minutes), s = jourSemaine(j);
-  if (ferie(j) || (J.semaine && (s === 0 || s === 6))) return false;
+  if (ferie(j) || s === J.ferme || (J.semaine && (s === 0 || s === 6))) return false; // (ferme : un jour de repos)
   if (J.dimanche && s === 0) { const h = heureDe(minutes); return h >= J.dimanche[0] && h < J.dimanche[1]; }
   return ouvert(minutes, genre);
 };
