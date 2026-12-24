@@ -24,3 +24,10 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 
 (24/12/2026) `PREFS` compte `domaine` (la clé `tournee-generale-domaine`, outils.js) : le nom du domaine part dans l'export et revient à l'import ; relu, il est nettoyé de nouveau (`nettoyerDomaine`) ; une balise dans un export le fait refuser (`sain`).
 (24/12/2026) `monde.ta` : les ceps taillés (taille.js `instantane`, `reprendre`).
+
+(24/12/2026, audit de sécurité) Ce qui est relu du navigateur ou d'un fichier est une donnée comme une autre :
+- `lire` ne rend la partie que si elle en a la forme (`partieSaine` : une mission connue, `etat` un objet, `minutes` et `ventes` finis, `monde` et `bureau` des objets ou rien) et les missions gagnées que si elles valent `true` sous un nom de mission ; `caisseSaine` (une médaille connue, des comptes finis : l'accueil écrit le meilleur service, une médaille inconnue l'arrêtait net) ; `restosSains` (`r` un objet de fiches, chaque statut un mot qui n'est pas un nom du prototype des objets, `ls` une liste) ; `carnetSain`. Une valeur abîmée est ignorée, jamais une raison de ne pas démarrer.
+- `sain` (l'import) refuse en plus : les clés `__proto__`, `constructor`, `prototype` ; un nombre infini (« 1e999 ») ; plus de `NOEUDS_MAX` valeurs (200 000 ; une partie : un millier) ; un texte de plus de `TEXTE_MAX` caractères ; une clé de plus de 80.
+- Les préférences d'un export : rien que les clés de `PREFS`, rien que des valeurs connues (`PREF` ; jamais un nom du prototype) ; le nom du domaine nettoyé (`nettoyerDomaine`). `importer` n'écrit que les clés du jeu.
+- Un export d'avant le carnet (pas de champ `carnet`) laisse le carnet de l'appareil tel quel (`lireExport` rend `carnet: undefined`) ; `carnet: null` le vide.
+- L'état d'une mission (`etat`) n'est pas relu champ par champ : une reprise sur un état incohérent peut s'interrompre (main.js `reprendrePartie`), la partie se joue quand même. Banc `securite`.

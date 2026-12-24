@@ -195,7 +195,8 @@ export function minutesOuvertes(de, a, genre) {
      « Dupont & Fils »), 'maj' (en capitales), 'tete' et 'court' (« Domaine du » et « Clos Libre » : les deux lignes du van),
      'sms' (dans l'alphabet GSM : un seul caractère hors de cet alphabet, « ê », « ç », et chaque SMS ne compte plus que
      70 caractères ; le compte affiché par Brevo reste celui du message, brevo.js nSms), 'exp' (l'expéditeur du SMS :
-     en capitales, 11 caractères au plus) ;
+     en capitales, 11 caractères au plus), 'nt' et 'ses' (l'accord quand le nom est le sujet : « vous invite à ses portes
+     ouvertes », « Les Vignes ... vous invitent à leurs portes ouvertes ») ;
    - nommerDomaine(t) : le nom donné par le joueur, nettoyé (ni balise, ni signe hors d'un nom, 40 caractères au plus) ;
      vide : le nom par défaut. Ceux qui l'affichent sont prévenus (quandDomaine) : les textes (lierDomaine), l'atlas des
      enseignes, le van, l'affiche ;
@@ -209,7 +210,8 @@ const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&
 export function nettoyerDomaine(t) {
   let s = String(t ?? '').slice(0, 2000).normalize('NFC').replace(/<[^>]*>?/g, ' ').replace(/[’‘`´]/g, '\'');
   s = s.replace(/[^\p{L}\p{N} '&.,-]/gu, ' ').replace(/\s+/g, ' ').replace(/^[ '&.,-]+/, '').trim();
-  if (s.length > DOMAINE_MAX) { s = s.slice(0, DOMAINE_MAX + 1); s = (s.lastIndexOf(' ') > DOMAINE_MAX * 0.6 ? s.slice(0, s.lastIndexOf(' ')) : s.slice(0, DOMAINE_MAX)); }
+  // (coupé entre deux caractères entiers : une lettre hors du plan de base tient en deux unités, la moitié d'une ne se garde pas)
+  if (s.length > DOMAINE_MAX) { s = s.slice(0, DOMAINE_MAX + 1); s = (s.lastIndexOf(' ') > DOMAINE_MAX * 0.6 ? s.slice(0, s.lastIndexOf(' ')) : s.slice(0, DOMAINE_MAX)).replace(/[\ud800-\udbff]$/, ''); }
   s = s.replace(/[ '&,-]+$/, '').replace(/ (du|des|de la|de l|de|d|la|le|les|l|et|aux?|en)$/i, '').replace(/[ '&,-]+$/, '');
   return /\p{L}/u.test(s) ? s : '';
 }
@@ -229,6 +231,8 @@ function formes(n) {
       : { du: (voy ? 'd\'' : 'de ') + n, au: 'chez ' + n, Le: n };
   // les deux lignes du van : « Domaine du » au-dessus de « Clos Libre » ; un nom sans nom commun en tête : une seule ligne
   const t = /^((?:les?|la|l')?\s*\S+?(?:\s+(?:du|des|de la|de l'|de|d'))?)(?:\s+|(?<=')\s*)(\S.*)$/i.exec(n), coupe = t && (MASC.test(mot) || FEM.test(mot) || VOY.test(mot) || PLUR.test(mot));
+  // l'accord quand le nom est le sujet (« Les Vignes de l'Évêque vous invitent à leurs portes ouvertes »)
+  F.nt = art === 'les' ? 'nt' : ''; F.ses = art === 'les' ? 'leurs' : 'ses';
   F.nom = n; F.maj = n.toLocaleUpperCase('fr-FR'); F.tete = coupe ? t[1] : ''; F.court = coupe ? t[2] : n;
   // l'alphabet GSM : un accent qu'il n'a pas tombe (« ê » : « e »), le reste est ôté
   const gsm = s => [...s.replace(/œ/g, 'oe').replace(/Œ/g, 'OE')].map(c => (GSM.includes(c) ? c : c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))).filter(c => c && [...c].every(x => GSM.includes(x))).join('');
@@ -238,9 +242,9 @@ function formes(n) {
 }
 export const nomDomaine = () => NOM;
 export const domaine = forme => (FORMES || (FORMES = formes(NOM)))[forme] ?? NOM;
-export const D = { nom: '\ue000', du: '\ue001', au: '\ue002', Le: '\ue003', maj: '\ue004', sms: '\ue005', exp: '\ue006' };
-const ORDRE_D = ['nom', 'du', 'au', 'Le', 'maj', 'sms', 'exp'], LIES = [], ABONNES = [];
-const resoudre = g => g.replace(/[\ue000-\ue006]/g, c => domaine(ORDRE_D[c.charCodeAt(0) - 0xe000]));
+export const D = { nom: '\ue000', du: '\ue001', au: '\ue002', Le: '\ue003', maj: '\ue004', sms: '\ue005', exp: '\ue006', nt: '\ue007', ses: '\ue008' };
+const ORDRE_D = ['nom', 'du', 'au', 'Le', 'maj', 'sms', 'exp', 'nt', 'ses'], LIES = [], ABONNES = [];
+const resoudre = g => g.replace(/[\ue000-\ue008]/g, c => domaine(ORDRE_D[c.charCodeAt(0) - 0xe000]));
 // les textes écrits une fois (textes.js) : chaque texte qui porte une place du nom est retenu (son objet, sa clé, son gabarit)
 export function lierDomaine(racines) {
   const vus = new Set();
@@ -249,7 +253,7 @@ export function lierDomaine(racines) {
     vus.add(o);
     for (const k of Object.keys(o)) {
       const v = o[k];
-      if (typeof v === 'string') { if (/[\ue000-\ue006]/.test(v)) { LIES.push([o, k, v]); o[k] = resoudre(v); } } else voir(v);
+      if (typeof v === 'string') { if (/[\ue000-\ue008]/.test(v)) { LIES.push([o, k, v]); o[k] = resoudre(v); } } else voir(v);
     }
   };
   voir(racines);

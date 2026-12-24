@@ -1448,7 +1448,7 @@ export const PORTES = {
   // dans l'alphabet GSM) ; en alphabet GSM (sans « ë » : un seul
   // caractère hors de cet alphabet et chaque SMS ne compte plus que 70 caractères) : 2 SMS par contact (brevo.js : nSms)
   sms: D.sms + ' : portes ouvertes {date}, de 10 h à 21 h. Dégustation, buffet, bal le soir. L\'abus d\'alcool est dangereux pour la santé, à consommer avec modération. Répondez STOP pour ne plus recevoir de SMS.',
-  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', D.Le + ' vous invite à ses portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
+  courrier: { titre: 'Invitation', corps: ['Madame, Monsieur,', D.Le + ' vous invite' + D.nt + ' à ' + D.ses + ' portes ouvertes de Noël, {date}, de 10 h à 21 h : dégustation, buffet du traiteur et bal à la tombée de la nuit.', 'Au plaisir de vous accueillir.'], etiquettes: 'Étiquettes d\'expédition', routage: 'Routage postal' },
   // les relances automatiques, par mail (Brevo)
   relances: [
     { id: 'j7', quand: 'Une semaine avant', qui: 'Ceux qui n\'ont pas ouvert l\'invitation', objet: 'Plus qu\'une semaine : les portes ouvertes de Noël' },

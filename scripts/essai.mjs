@@ -274,6 +274,10 @@
 //             imposé (?meteo=, CL.meteo.forcer), la neige et le givre dans les matières, les flocons (un appel de dessin, aucun
 //             programme compilé en changeant de temps), la brume qui se rapproche, le ciel (bleu à midi, gris sous la neige,
 //             bleu profond la nuit, pas magenta), le succès « neige », rien dans le bureau ; captures
+//   securite  l'audit de sécurité (24/12/2026) : la politique de sécurité du contenu de la page, les liens sortants, le cadre
+//             de Tally, aucun secret ; le nom du domaine piégé (à la saisie, dans le navigateur, dans chaque écran écrit en
+//             HTML) ; les fichiers d'import piégés (prototype, nombres infinis, tableaux géants, types, autres clés) ; le
+//             navigateur abîmé clé par clé ; l'adresse piégée ; la lettre d'invitation accordée ; l'export d'avant le carnet
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -2805,7 +2809,7 @@ if (scenario === 'domaine-nom') {
     const T = await import('file://' + join(root, 'src', 'textes.js')), O = await import('file://' + join(root, 'src', 'outils.js')), vus = new Set(), mal = []; let avec = 0;
     const voir = (o, ch) => {
       if (typeof o === 'string') { if (/[\ue000-\uf8ff]/.test(o)) mal.push(ch); if (o.includes(DEFAUT)) avec++; return; }
-      if (typeof o === 'function') { if (/\bD\.(nom|du|au|Le|maj|sms|exp)\b/.test(String(o))) mal.push(ch + '()'); return; }
+      if (typeof o === 'function') { if (/\bD\.(nom|du|au|Le|maj|sms|exp|nt|ses)\b/.test(String(o))) mal.push(ch + '()'); return; }
       if (!o || typeof o !== 'object' || vus.has(o)) return;
       vus.add(o); for (const k of Object.keys(o)) voir(o[k], ch + '.' + k);
     };
@@ -2975,7 +2979,7 @@ if (scenario === 'domaine-nom') {
   const suite = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); const d = document.createElement('div'); d.innerHTML = CL.jeu.pc.vitisoft(CL.jeu.mission); return [CL.jeu.enCoursId, d.querySelector('.vs-barre span').textContent, CL.restos.get('paulette').F.presentation[0].txt]; });
   ok(v.bouton === 'Continuer' && suite[0] === JSON.parse(clair).jeu.partie.mission && suite[1] === NOM && suite[2].includes('Vous êtes du ' + NOM), `« Continuer » : la partie reprise porte le nom (${v.bouton}, ${suite[0]} ; Vitisoft : « ${suite[1]} » ; Paulette : « ${suite[2].slice(0, 80)} »)`);
   // tout effacé du navigateur : le nom par défaut ; la partie importée ramène le nom
-  await ev(() => { CL.SAUVE.fige = CL.SAUVE.clos = true; localStorage.clear(); }); await recharger(); v = await vue();
+  await ev(() => { try { CL.SAUVE.fige = CL.SAUVE.clos = true; } catch (_) { /* la page n'a pas démarré */ } localStorage.clear(); }); await recharger(); v = await vue();
   ok(v.nom === DEFAUT && v.neuf && v.bouton === 'Jouer', 'le navigateur vidé : le domaine par défaut, proposé de nouveau');
   await clic('bt-partie'); await ev(t => { document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, code);
   await recharge('mp-oui'); await ev(() => { window.SUCCES = []; }); v = await vue();
@@ -2993,6 +2997,231 @@ if (scenario === 'domaine-nom') {
     o.dit = document.getElementById('mp-dit').textContent; o.nom = CL.domaine.nom(); o.cle = localStorage.getItem('tournee-generale-domaine'); o.tel = document.querySelector('#app [data-a="partie:domaine"]').textContent;
     document.getElementById('mp-fermer').click(); return o; });
   ok(r.ouvert && r.actif === 'mp-domaine' && r.nom === DEFAUT && r.cle === null && r.dit.includes('Nom remis') && r.tel.includes(DEFAUT), `depuis les Réglages du téléphone : le champ vidé, « ${r.dit} » ; le téléphone le dit aussitôt`);
+}
+if (scenario === 'securite') {
+  // L'audit de sécurité (24/12/2026). Le jeu est une page statique, sans serveur ni compte : ce qui vient d'ailleurs, c'est
+  // le nom du domaine (un texte libre), un fichier de partie importé (il se donne à d'autres), ce que garde le navigateur
+  // (écrit à la main, abîmé, d'une autre version), l'adresse de la page, les messages de Tally. On joue les attaques :
+  // 0. la page construite : la politique de sécurité du contenu (chaque script par son empreinte), les liens sortants, les
+  //    endroits où du HTML s'écrit (comptés), le cadre de Tally, aucun secret ni adresse e-mail ;
+  // 1. le nom du domaine nettoyé (balises, guillemets, « & », « ${ », émojis, sens d'écriture, 40 caractères) ;
+  // 2. le même posé directement dans le navigateur ; puis un nom fait pour se voir s'il passe sans échappement
+  //    (« &amp », « &lt », une apostrophe), dans chaque écran écrit en HTML et dans toute la page ;
+  // 3. les fichiers d'import piégés (prototype, nombres infinis, tableaux géants, profondeur, types, autres clés), un texte
+  //    énorme, un export d'avant le carnet ;
+  // 4. le navigateur abîmé, clé par clé : le jeu démarre et se joue ;
+  // 5. l'adresse piégée : rien ne s'écrit dans la page ;
+  // 6. une partie entière sous la politique de sécurité : aucun refus.
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const html = readFileSync(join(root, 'index.html'), 'utf8'), SRC = readdirSync(join(root, 'src')).map(f => [f, readFileSync(join(root, 'src', f), 'utf8')]);
+  // (les refus de la politique de sécurité : comptés pendant tout le banc)
+  const REFUS = [];
+  const guetter = () => page.evaluateOnNewDocument(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || '').slice(0, 80))); });
+  await guetter();
+  const releverCsp = async () => { try { REFUS.push(...await ev(() => (window.__csp || []).splice(0))); } catch (_) { /* la page change */ } };
+  // 0. la page construite
+  {
+    const csp = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html) || [])[1] || '', D = Object.fromEntries(csp.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+    const scripts = [...html.matchAll(/<script>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    ok(html.indexOf('Content-Security-Policy') < html.indexOf('<script') && String(D['default-src']) === '\'none\'' && scripts.length === 2 && scripts.every(h => (D['script-src'] || []).includes(h)) && (D['script-src'] || []).length === 2
+      && !/unsafe-eval/.test(csp) && String(D['frame-src']) === 'https://tally.so' && String(D['connect-src']) === '\'none\'' && String(D['base-uri']) === '\'none\'' && String(D['object-src']) === '\'none\'' && String(D['form-action']) === '\'none\'',
+    `la politique de sécurité du contenu, avant tout script : rien par défaut, les ${scripts.length} scripts de la page par leur empreinte et rien d'autre (ni unsafe-inline, ni eval), un seul cadre (Tally), aucune requête, ni base, ni greffon, ni formulaire`);
+    const liens = SRC.flatMap(([f, t]) => [...t.matchAll(/<a\b[^>]*target="?_blank[^>]*>/g)].map(m => [f, m[0]]));
+    ok(liens.length >= 4 && liens.every(([, a]) => /rel="noopener/.test(a)) && !SRC.some(([, t]) => /window\.open\(/.test(t)), `les ${liens.length} liens sortants (target=_blank) ont tous rel=noopener ; aucun window.open`);
+    // les endroits où du HTML s'écrit : comptés (un de plus : le relire, l'échapper, puis corriger ce compte)
+    const HTML_ECRIT = { 'telephone.js': 1, 'pc.js': 3 }, ecrits = {};
+    for (const [f, t] of SRC) { const n = (t.match(/\binnerHTML\b|insertAdjacentHTML|outerHTML|document\.write|createContextualFragment|srcdoc|\beval\(|new Function\(/g) || []).length; if (n) ecrits[f] = n; }
+    ok(JSON.stringify(ecrits) === JSON.stringify(Object.fromEntries(Object.entries(HTML_ECRIT).sort())), `du HTML ne s'écrit qu'en ${Object.entries(ecrits).map(([f, n]) => `${f} (${n})`).join(', ')} ; ni eval ni new Function`);
+    const ins = SRC.find(([f]) => f === 'inscription.js')[1], bac = (/setAttribute\('sandbox', '([^']*)'\)/.exec(ins) || [])[1] || '';
+    ok(/allow-scripts/.test(bac) && /allow-same-origin/.test(bac) && /allow-forms/.test(bac) && !/top-navigation|allow-modals|allow-downloads/.test(bac) && /e\.origin !== TALLY \|\| e\.source !== f\.contentWindow/.test(ins),
+      `le cadre de Tally : sandbox « ${bac} » (il ne peut pas changer l'adresse du jeu) ; ses messages reconnus à leur origine et à leur fenêtre`);
+    const mails = [...new Set(html.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[a-z]{2,}/g) || [])];
+    const secrets = html.match(/sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[bap]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]+|eyJhbGciOi[\w-]+|AIza[\w-]{35}|sk_live_[A-Za-z0-9]+/g) || [];
+    ok(!mails.length && !secrets.length, `la page construite : aucune adresse e-mail (${mails.length}), aucune clé ni jeton (${secrets.length})`);
+  }
+  // 1. le nettoyage du nom (dans Node)
+  {
+    if (!globalThis.location) globalThis.location = { search: '' };
+    const O = await import('file://' + join(root, 'src', 'outils.js'));
+    const PIEGES = ['<img src=x onerror=alert(1)>Clos', '"><script>alert(1)</script>', 'Clos" onmouseover="alert(1)', '\'-alert(1)-\'', '${alert(1)}', '{{7*7}} Clos', 'javascript:alert(1)//Clos', 'Clos \u202Egnp.exe\u202C du \u2066Haut\u2069', 'Clos 🍷🍇 des 👨‍👩‍👧 Amis', 'Clos\u0000\u0007\u001b[31m Rouge', 'Z\u0351\u0351\u0351a\u0301\u0301\u0301\u0301lgo Clos', '𝐂𝐥𝐨𝐬 '.repeat(20), 'x'.repeat(100000), '&lt;script&gt; Clos', '\ue000\ue003 Clos', '</title></style></textarea>Clos', 'Clos\r\nSet-Cookie: a=b', '../../etc/passwd', 'Clos %3Cb%3E &#60;b&#62;', 'x' + '𝐂'.repeat(30)];
+    const t0 = Date.now(), N = PIEGES.map(O.nettoyerDomaine), mal = N.filter(n => n.length > 40 || /[^\p{L}\p{N} '&.,-]/u.test(n) || /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(n) || /^[ '&.,-]|[ '&,-]$/.test(n));
+    ok(!mal.length && Date.now() - t0 < 500 && N[0] === 'Clos' && N[7] === 'Clos gnp.exe du Haut' && N[8] === 'Clos des Amis' && N.every(n => O.nettoyerDomaine(n) === n),
+      `${PIEGES.length} noms piégés (balises, guillemets, « \${ », sens d'écriture, émojis, caractères de commande, 100 000 lettres) : rien que des lettres, des chiffres et « ' & . , - », 40 caractères au plus, aucune moitié de caractère ; nettoyés deux fois, les mêmes${mal.length ? ' (' + JSON.stringify(mal) + ')' : ''}`);
+    // l'accord (défaut connu du 24/12/2026) : un nom au pluriel
+    const T = await import('file://' + join(root, 'src', 'textes.js'));
+    const lettre = n => { O.nommerDomaine(n, false); return T.PORTES.courrier.corps[1]; };
+    const L = [lettre('Les Vignes de l\'Évêque'), lettre('Vignobles Martin'), lettre('Domaine du Clos Libre'), lettre('La Closerie des Lilas'), lettre('Dupont & Fils')];
+    ok(L[0].startsWith('Les Vignes de l\'Évêque vous invitent à leurs portes ouvertes') && L[1].startsWith('Les Vignobles Martin vous invitent à leurs portes') && L[2].startsWith('Le Domaine du Clos Libre vous invite à ses portes') && L[3].startsWith('La Closerie des Lilas vous invite à ses portes') && L[4].startsWith('Dupont & Fils vous invite à ses portes'),
+      `la lettre d'invitation s'accorde : « ${L[0].slice(0, 58)} », « ${L[1].slice(0, 44)} », « ${L[2].slice(0, 40)} »`);
+    O.nommerDomaine(O.DOMAINE_DEFAUT, false);
+  }
+  const pret = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 75000 });
+  const FICHIER = 'file://' + (process.env.HTML || join(root, 'index.html'));
+  const aller = async (q = '') => { await releverCsp(); await page.goto(FICHIER + q, { waitUntil: 'load', timeout: 120000 }); await pret(); };
+  const signer = t => ev(t => { let b = ''; for (const c of new TextEncoder().encode(t)) b += String.fromCharCode(c); b = btoa(b); let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b.charCodeAt(i), 16777619); return 'TG1.' + (h >>> 0).toString(36) + '.' + b; }, t);
+  const CLES = () => ev(() => Object.keys(localStorage).sort());
+  // 2. le nom piégé posé directement dans le navigateur (sans passer par le champ de saisie)
+  await ev(() => { localStorage.clear(); localStorage.setItem('tournee-generale-domaine', '"><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>Clos &amp d\'Or &lt B \u202E' + 'x'.repeat(5000)); });
+  await aller();
+  const NOM = 'Clos &amp d\'Or &lt B';
+  let v = await ev(() => ({ nom: CL.domaine.nom(), lien: document.getElementById('bt-domaine').textContent, xss: window.__xss, img: document.querySelectorAll('img[src="x"]').length }));
+  ok(v.nom.startsWith('img src x onerror') === false && v.nom.length <= 40 && !/[<>"]/.test(v.nom) && v.xss === undefined && !v.img, `un nom piégé de 5 000 caractères écrit dans le navigateur : relu « ${v.nom} », rien d'exécuté, aucune balise`);
+  // le nom fait pour se voir : « &amp » et « &lt » passent le nettoyage (une esperluette, des lettres) ; écrits sans
+  // échappement dans du HTML, ils deviendraient « & » et « < ». On le cherche dans chaque écran, et dans la page entière
+  let r = await ev(NOM => {
+    const log = [], J = CL.jeu, pc = J.pc, tel = CL.tel;
+    const brut = /&amp d|&lt b/i, decode = /clos & d.or|or < b/i; let n = 0, avec = 0; const mal = [];
+    const voir = (quoi, f) => { let h; try { h = f(); } catch (e) { return; } if (typeof h !== 'string') return; n++; if (/&amp;amp d/i.test(h)) avec++; if (brut.test(h.replace(/&amp;amp d|&amp;lt b/gi, ''))) mal.push(quoi); };
+    const page = quoi => { const t = document.body.textContent; if (decode.test(t)) mal.push(quoi + ' (à l\'écran)'); for (const e of document.querySelectorAll('*')) for (const a of e.attributes) if (/^on/i.test(a.name)) mal.push(quoi + ' : attribut ' + a.name); };
+    const telephone = quoi => { for (const m of Object.getOwnPropertyNames(Object.getPrototypeOf(tel))) { if (!/^(accueil|bureau|bureauJours|commande|message|tournee|bl|appel|viticode|consigneVc|vcFiche|vcQr|vcPerso|vcPartage|vcTest|contreEtiquette|phyto|apercuPhyto|phytoP|phytoD|phytoS|phytoC|phytoR|phytoX|messages|filImprimerie|filLabo|missions|carnet|credits|reglages)$/.test(m)) continue; voir(`${quoi}, téléphone ${m}`, () => tel[m]()); } };
+    const portable = quoi => {
+      voir(quoi + ', Vitisoft', () => pc.vitisoft(J.enCours ? J.enCours() : J.mission)); voir(quoi + ', Vitisoft', () => pc.vitisoft(J.mission)); voir(quoi + ', Gamma 2', () => pc.gammaHtml());
+      for (const vue of ['accueil', 'clients', 'courrier', 'factures', 'commandes', 'statistiques', 'produits', 'interventions', 'drm', 'reglements']) voir(`${quoi}, Vitisoft ${vue}`, () => { const v0 = pc.vue; pc.vue = vue; try { return pc.vitisoft(J.mission); } finally { pc.vue = v0; } });
+    };
+    try {
+      CL.domaine.nommer(NOM, false);
+      log.push([`le nom d'essai « ${NOM} » passe le nettoyage tel quel`, CL.domaine.nom() === NOM]);
+      CL.jouer(); CL.step(120); telephone('mission 1'); portable('mission 1'); tel.ouvrir('reglages'); page('mission 1, les Réglages'); tel.ouvrir('viticode'); page('mission 1, Viticode'); tel.fermer();
+      CL.versMission2(); CL.step(200); telephone('mission 2'); portable('mission 2'); tel.ouvrir('messages'); page('mission 2, Messages'); tel.fermer();
+      CL.versMission3(); CL.step(200); telephone('mission 3'); portable('mission 3'); voir('la contre-étiquette', () => tel.contreEtiquette()); tel.ouvrir('viticode'); page('mission 3, Viticode'); tel.fermer();
+      CL.versMission4(); CL.step(200); const P4 = CL.portes; P4.campagne.ouverte = true; P4.selection = P4.selection || { total: 538, email: 312, sms: 246, courrier: 226 };
+      telephone('mission 4'); portable('mission 4');
+      voir('Brevo, l\'e-mail', () => pc.brevo.email()); voir('Brevo, le SMS', () => pc.brevo.sms()); voir('Brevo, le merci', () => pc.brevo.merci()); voir('le courrier', () => pc.courrier());
+      for (const ticket of ['a4', 'facturette']) voir('la caisse, ' + ticket, () => { pc.caisse.ticket = { n: 1, ticket, lignes: [['closRouge', 2]], total: 19, sousTotal: 19, heure: '10:05', nom: 'Dupuis', remise: 0, mode: 'cb' }; try { return pc.caisse.vueTicket(); } finally { pc.caisse.ticket = null; } });
+      CL.versMission5(); CL.step(200); telephone('mission 5'); portable('mission 5');
+      for (const f of ['dae', 'facture']) voir('la mission 5, ' + f, () => { pc.vracFen = f; try { return pc.vracFenetre(); } finally { pc.vracFen = null; } });
+      tel.ouvrir('bureau'); page('mission 5, Le bureau'); tel.fermer(); CL.step(30); page('mission 5, le jeu');
+      // la carte de fin et la fenêtre du partage (leurs textes portent le nom)
+      J.finMission5?.(); CL.step(5); page('la carte de fin');
+      log.push([`${n} écrans écrits en HTML relus avec ce nom (${avec} le portent, échappé : « &amp;amp ») : aucun ne l'écrit sans échappement ; la page non plus (les Réglages, Viticode, Messages, Le bureau, le jeu, la carte de fin)${mal.length ? ' ; SANS ÉCHAPPEMENT : ' + [...new Set(mal)].join(' ; ') : ''}`, n > 150 && avec >= 12 && !mal.length]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, NOM);
+  for (const [msg, c] of r) ok(c, msg);
+  // 3. les fichiers d'import piégés. Un export sain d'abord (une partie en cours, des prospects, un carnet)
+  await ev(() => { localStorage.clear(); }); await aller();
+  const clair = await ev(() => {
+    CL.jouer(); CL.step(120); CL.SAUVE.gagner('tournee'); CL.versMission2(); CL.step(400);
+    const r = CL.restos.get('paulette'); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-1197'; r.cartons = r.demande = 2;
+    CL.SAUVE.enregistrerCaisse({ parties: 3, meilleur: { medaille: 'or', corrections: 0, temps: 200, ca: 900 } });
+    CL.SAUVE.enregistrerCarnet({ g: { caresses: 1 }, n: { caresses: 7 } });
+    CL.sauver(); CL.restos.sauver(); CL.SAUVE.fige = true; // (le jeu derrière n'écrit plus : on compare les clés)
+    const t = CL.SAUVE.exporter(); return new TextDecoder().decode(Uint8Array.from(atob(t.split('.')[2]), c => c.charCodeAt(0)));
+  });
+  const noeuds = (o => { let n = 0; const f = x => { n++; if (x && typeof x === 'object') Object.values(x).forEach(f); }; f(o); return n; })(JSON.parse(clair));
+  const mettre = (chemin, json) => { // le texte de l'export, un morceau de JSON écrit à la main à l'endroit voulu (JSON.stringify ne sait pas écrire « __proto__ » ni « 1e999 »)
+    const o = JSON.parse(clair), cl = chemin.split('.'), der = cl.pop(); let x = o; for (const k of cl) x = x[k]; x[der] = '@@ICI@@';
+    return JSON.stringify(o).replace('"@@ICI@@"', json);
+  };
+  const PIEGES = {
+    'une balise dans un texte': mettre('restos.x', '"<img src=x onerror=alert(1)>"'),
+    'un guillemet dans une clé': mettre('restos.x', '{"a\\" onclick=\\"x":1}'),
+    '__proto__': mettre('restos.x', '{"__proto__":{"pollue":1}}'),
+    '__proto__ dans la partie': mettre('jeu.partie.etat.x', '{"__proto__":{"pollue":1}}'),
+    'constructor': mettre('jeu.partie.etat.x', '{"constructor":{"prototype":{"pollue":1}}}'),
+    'prototype': mettre('caisse.meilleur', '{"prototype":{"pollue":1}}'),
+    'un nombre infini': mettre('jeu.partie.etat.x', '1e999'),
+    'un nombre infini (les ventes)': mettre('jeu.partie.ventes', '-1e999'),
+    'un tableau d\'un million de cases': mettre('jeu.partie.etat.x', '[' + '0,'.repeat(999999) + '0]'),
+    'trois cent mille clés': mettre('restos.x', '{' + Array.from({ length: 300000 }, (_, i) => `"k${i}":1`).join(',') + '}'),
+    'soixante niveaux': mettre('restos.x', '['.repeat(60) + ']'.repeat(60)),
+    'dix mille niveaux': mettre('restos.x', '['.repeat(10000) + ']'.repeat(10000)),
+    'un texte de 100 000 caractères': mettre('restos.x', '"' + 'a'.repeat(100000) + '"'),
+    'les missions gagnées en tableau': mettre('jeu.gagnees', '[true]'),
+    'la partie en texte': mettre('jeu.partie', '"tournee"'),
+    'la partie en tableau': mettre('jeu.partie', '[1,2]'),
+    'une mission « constructor »': mettre('jeu.partie.mission', '"constructor"'),
+    'une mission « __proto__ »': mettre('jeu.partie.mission', '"__proto__"'),
+    'l\'état en tableau': mettre('jeu.partie.etat', '[]'),
+    'l\'heure en texte': mettre('jeu.partie.minutes', '"600"'),
+    'une heure négative': mettre('jeu.partie.minutes', '-5'),
+    'le monde en texte': mettre('jeu.partie.monde', '"x"'),
+    'les prospects en tableau': mettre('restos', '[1]'),
+    'un prospect au statut « constructor »': mettre('restos.r.paulette.s', '"constructor"'),
+    'les commandes d\'un prospect en nombre': mettre('restos.r.paulette.ls', '7'),
+    'une médaille inconnue': mettre('caisse.meilleur.medaille', '"platine"'),
+    'la caisse en nombre': mettre('caisse', '7'),
+    'les parties de la caisse en texte': mettre('caisse.parties', '"trois"'),
+    'le record en nombre': mettre('caisse.meilleur', '7'),
+    'le carnet en tableau': mettre('carnet', '[]'),
+    'un succès au palier 99': mettre('carnet.g', '{"caresses":99}'),
+    'la version en texte': mettre('v', '"1"'),
+    'rien que null': 'null', 'un tableau': '[]', 'un nombre': '1',
+  };
+  const signes = {}; for (const [k, t] of Object.entries(PIEGES)) signes[k] = await signer(t);
+  r = await ev(S => { const t0 = performance.now(), passe = []; let lent = 0; for (const [k, t] of Object.entries(S)) { const t1 = performance.now(); let o; try { o = CL.SAUVE.lireExport(t); } catch (e) { o = 'erreur'; } lent = Math.max(lent, performance.now() - t1); if (o !== null) passe.push(k); } return { passe, ms: Math.round(performance.now() - t0), lent: Math.round(lent), pollue: ({}).pollue, sain: !!CL.SAUVE.lireExport(S.__sain) }; }, { ...signes, __sain: await signer(clair) });
+  ok(r.passe.length === 1 && r.passe[0] === '__sain' && r.sain && r.pollue === undefined && r.lent < 1500, `${Object.keys(PIEGES).length} fichiers piégés, signés comme des vrais : tous refusés (${Object.keys(PIEGES).slice(0, 12).join(', ')}...), le pire en ${r.lent} ms, aucun prototype touché ; le vrai (${noeuds} valeurs) est accepté${r.passe.length > 1 ? ' ; ACCEPTÉS : ' + r.passe.filter(k => k !== '__sain').join(', ') : ''}`);
+  // un texte énorme collé dans la fenêtre : refusé sans figer la page
+  await ev(() => document.getElementById('bt-partie') && (CL.jeu.tel.ouvrir('reglages'), document.querySelector('#app [data-a="partie"]').click()));
+  r = await ev(() => { const t0 = performance.now(); document.getElementById('mp-texte').value = 'TG1.x.' + 'A'.repeat(6e6); document.getElementById('mp-coller').click(); return { ms: Math.round(performance.now() - t0), dit: document.getElementById('mp-dit').textContent, conf: !document.getElementById('mp-conf').hidden }; });
+  ok(!r.conf && /Rien n/.test(r.dit) && r.ms < 1500, `six millions de caractères collés dans « Ma partie » : refusés en ${r.ms} ms (« ${r.dit.slice(0, 50)} »)`);
+  await ev(() => { document.getElementById('mp-texte').value = ''; document.getElementById('mp-fermer').click(); });
+  // les préférences d'un export : rien que les clés du jeu, rien que des valeurs connues ; le nom du domaine nettoyé
+  const prefsPiege = (() => { const o = JSON.parse(clair); o.prefs = { 'tournee-generale-heros': 'constructor', 'tournee-generale-station': '__proto__', 'tournee-generale-radio': 'peut-etre', 'tournee-generale-wtf': 'on', 'tournee-generale-domaine': 'Clos de la ${alert} Roche &copy', 'autre-cle': 'x', 'tournee-generale-inscription': 'x', 'tournee-generale-lancer': 'vrac', toString: 'x' }; o.autre = { cle: 1 }; return JSON.stringify(o); })();
+  const avantCles = await CLES();
+  r = await ev(t => { const o = CL.SAUVE.lireExport(t); const fige = CL.SAUVE.fige; const fait = o && CL.SAUVE.importer(o); CL.SAUVE.clos = false; CL.SAUVE.fige = fige; return { fait, prefs: o && o.prefs, cles: Object.keys(localStorage).sort(), val: Object.fromEntries(['heros', 'station', 'radio', 'wtf', 'domaine'].map(k => [k, localStorage.getItem('tournee-generale-' + k)])), pollue: ({}).pollue }; }, await signer(prefsPiege));
+  ok(r.fait && r.cles.every(k => k.startsWith('tournee-generale-')) && !r.cles.includes('autre-cle') && !r.cles.includes('tournee-generale-inscription') && !r.cles.includes('tournee-generale-lancer') && r.val.heros === null && r.val.station === null && r.val.radio === null && r.val.wtf === 'on' && r.val.domaine === 'Clos de la alert Roche &copy' && r.cles.length <= avantCles.length + 2,
+    `un export aux préférences piégées, importé : seules des clés du jeu sont écrites (${r.cles.map(k => k.replace('tournee-generale-', '')).join(', ')}), ni « autre-cle », ni l'inscription ; « constructor », « __proto__ », « peut-etre » ne sont pas gardés ; le nom du domaine nettoyé (« ${r.val.domaine} »)`);
+  // le défaut connu : un export d'avant le carnet ne vide pas le carnet de l'appareil ; un export au carnet vide, si
+  r = await ev(([sans, vide]) => {
+    const K = 'tournee-generale-carnet', fige = CL.SAUVE.fige, mien = JSON.stringify({ v: 1, g: { caresses: 2 }, n: { caresses: 12 } }), o = {};
+    localStorage.setItem(K, mien); const a = CL.SAUVE.lireExport(sans); o.lu = a && a.carnet === undefined; CL.SAUVE.importer(a); o.garde = localStorage.getItem(K) === mien;
+    const b = CL.SAUVE.lireExport(vide); CL.SAUVE.importer(b); o.vide = localStorage.getItem(K) === null;
+    CL.SAUVE.clos = false; CL.SAUVE.fige = fige; return o;
+  }, [await signer((() => { const o = JSON.parse(clair); delete o.carnet; return JSON.stringify(o); })()), await signer((() => { const o = JSON.parse(clair); o.carnet = null; return JSON.stringify(o); })())]);
+  ok(r.lu && r.garde && r.vide, `un export d'avant le carnet, importé : le carnet de l'appareil reste tel quel (${r.garde}) ; un export d'aujourd'hui au carnet vide le remplace (${r.vide})`);
+  // 4. le navigateur abîmé : chaque clé du jeu, des valeurs illisibles, d'un autre type, piégées. Le jeu démarre et se joue
+  const ABIMES = {
+    'du JSON coupé partout': { partie: '{"v":1,"gagn', restos: '{', caisse: '}{', carnet: 'undefined', inscription: '[1', heros: 'constructor', radio: '<b>', wtf: '1', station: '__proto__', domaine: '<<<>>>', 'domaine-vu': '{}' },
+    'les bons noms, les mauvais types': { partie: '{"v":1,"gagnees":{"tournee":"oui","traitement":true,"__proto__":{"pollue":1}},"partie":"x"}', restos: '{"v":1,"paulette":5,"liste":"x","__proto__":{"pollue":1}}', caisse: '{"v":1,"parties":"x","meilleur":7}', carnet: '{"v":1,"g":[],"n":"x"}', inscription: '{"v":1,"questions":null,"prenom":{"a":1},"email":["x"],"inscrit":"oui","metier":5}', heros: 'toString', station: 'hasOwnProperty', domaine: '12345' },
+    'null partout': { partie: 'null', restos: 'null', caisse: 'null', carnet: 'null', inscription: 'null', heros: 'null', radio: 'null', station: 'null', domaine: 'null' },
+    'des tableaux': { partie: '[]', restos: '[1,2]', caisse: '[null]', carnet: '[[]]', inscription: '[]' },
+    'une partie sans rien dedans': { partie: '{"v":1,"gagnees":{"tournee":true},"partie":{"mission":"traitement","minutes":2040,"ventes":0,"etat":{},"monde":{"ot":5,"ga":"x","pr":[null,7,"x"],"ve":{"a":1},"mo":7,"ta":"x","ch":[[]]},"bureau":{"tournee":"x"}}}', tolere: 1, restos: '{"v":1,"n":"x","r":{"paulette":{"s":"constructor","ls":7},"gaston":5}}', caisse: '{"v":1,"parties":3,"meilleur":{"medaille":{"a":1},"temps":"x"}}', carnet: '{"v":1,"g":{"caresses":3},"n":{"caresses":1e9}}' },
+    'une partie aux champs fous': { partie: '{"v":1,"gagnees":{},"partie":{"mission":"tournee","minutes":600,"ventes":1e300,"etat":{"commandes":7,"etape":{"a":1},"charge":"x","cartons":null,"tournee":"x","statuts":[1,2],"etoiles":"cinq","deposes":{"x":1}},"quand":"hier"}}', tolere: 1 },
+  };
+  const abimes = [];
+  for (const [quoi, K] of Object.entries(ABIMES)) {
+    const n0 = erreurs.length;
+    await ev(K => { try { CL.SAUVE.fige = CL.SAUVE.clos = true; } catch (_) { /* la page n'a pas démarré */ } localStorage.clear(); for (const [k, x] of Object.entries(K)) if (k !== 'tolere') localStorage.setItem('tournee-generale-' + k, x); }, K);
+    let etat = 'ne démarre pas';
+    try {
+      await aller();
+      etat = await ev(() => { const b = document.getElementById('jouer-t').textContent; document.getElementById('jouer').click(); CL.step(240); const J = CL.jeu, p = J.joueur.pos; if (CL.etat !== 'jeu' || !Number.isFinite(p.x + p.z) || !Number.isFinite(J.minutes)) return `« ${b} » ne lance rien (${CL.etat})`; J.tel.ouvrir('bureau'); J.tel.ouvrir('missions'); J.tel.ouvrir('carnet'); J.tel.ouvrir('reglages'); J.tel.fermer(); CL.step(60); return ({}).pollue === undefined ? 'joue' : 'prototype touché'; });
+    } catch (e) { etat = 'erreur : ' + e.message.split('\n')[0]; }
+    // (tolere : l'état d'une mission n'est pas relu champ par champ ; sa reprise peut s'interrompre, main.js reprendrePartie, la partie se joue quand même)
+    if (etat === 'joue' && K.tolere) erreurs.length = n0;
+    if (etat !== 'joue' || erreurs.length > n0) abimes.push(`${quoi} : ${etat}${erreurs.length > n0 ? ' ; ' + erreurs.slice(n0).join(' | ').slice(0, 300) : ''}`);
+  }
+  ok(!abimes.length, `le navigateur abîmé (${Object.keys(ABIMES).join(' ; ')}) : à chaque fois la page démarre, le grand bouton lance une partie, le téléphone s'ouvre, aucune erreur${abimes.length ? ' ; ÉCHECS : ' + abimes.join(' // ') : ''}`);
+  // 5. l'adresse piégée : chaque paramètre lu par le jeu, avec une balise, un guillemet, un nom du prototype
+  const X = encodeURIComponent('"><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'), adr = [];
+  for (const q of [`?qualite=${X}&meteo=${X}&post=${X}&aa=${X}&source=${X}&ios=${X}&inscription=${X}&${X}=${X}#${X}`, `?fin=${X}`, '?qualite=constructor&meteo=__proto__&post=toString&aa=valueOf', '?qualite=__proto__&meteo=constructor', '?qualite=toString&fin=tout']) {
+    const n0 = erreurs.length; let etat = 'ne démarre pas';
+    await ev(() => { try { CL.SAUVE.fige = CL.SAUVE.clos = true; } catch (_) { /* la page n'a pas démarré */ } localStorage.clear(); });
+    try { await aller(q); etat = await ev(() => { document.getElementById('jouer').click(); CL.step(120); CL.bench(2); const h = document.documentElement.innerHTML; return CL.etat !== 'jeu' ? 'ne lance rien' : window.__xss !== undefined || document.querySelector('img[src="x"]') || /onerror=/.test(h.slice(0, h.indexOf('<script'))) ? 'écrit dans la page' : !CL.Paliers && !Number.isFinite(CL.renderer.getPixelRatio()) ? 'rendu cassé' : 'joue'; }); } catch (e) { etat = 'erreur : ' + e.message.split('\n')[0]; }
+    if (etat !== 'joue' || erreurs.length > n0) adr.push(`${decodeURIComponent(q).slice(0, 60)} : ${etat}${erreurs.length > n0 ? ' ; ' + erreurs.slice(n0).join(' | ').slice(0, 300) : ''}`);
+  }
+  ok(!adr.length, `l'adresse piégée (une balise et un guillemet dans ?qualite, ?meteo, ?post, ?aa, ?source, ?ios, ?inscription, ?fin et après le # ; « constructor », « __proto__ », « toString ») : la page démarre et se joue, rien ne s'y écrit${adr.length ? ' ; ÉCHECS : ' + adr.join(' // ') : ''}`);
+  // 6. la politique de sécurité : pendant tout ce banc (les écrans du téléphone et du portable, cinq missions, la photo, le
+  // partage), aucun refus ; et elle agit : une balise de script et un attribut onerror ajoutés à la main ne font rien
+  await ev(() => { try { CL.SAUVE.fige = CL.SAUVE.clos = true; } catch (_) { /* la page n'a pas démarré */ } localStorage.clear(); }); await aller();
+  r = await ev(async () => {
+    CL.jouer(); CL.step(60);
+    const o = {}; try { CL.jeu.finDemo(); CL.step(5); await CL.partagerFin(); await new Promise(f => setTimeout(f, 400)); o.partage = document.getElementById('partage').open && /^blob:/.test(document.getElementById('pg-img').src) && document.getElementById('pg-img').naturalWidth > 0; document.getElementById('pg-fermer').click(); } catch (e) { o.partage = 'erreur ' + e.message; }
+    o.avant = window.__csp.length;
+    const d = document.createElement('div'); d.innerHTML = '<img src="data:image/gif;base64,AAAA" onerror="window.__xss=3"><a href="javascript:window.__xss=4" id="lien-piege">x</a>'; document.body.append(d);
+    const s = document.createElement('script'); s.textContent = 'window.__xss=5'; document.body.append(s); d.querySelector('a').click();
+    try { o.eval = (0, eval)('1+1'); } catch (_) { o.eval = 'refusé'; }
+    await new Promise(f => setTimeout(f, 400)); d.remove(); s.remove();
+    o.xss = window.__xss; o.apres = window.__csp.splice(o.avant).map(x => x.split(' ')[0]); return o;
+  });
+  await releverCsp();
+  // (ces refus-là sont voulus : la console les écrit en erreurs)
+  for (let i = erreurs.length - 1; i >= 0; i--) if (/violates the following Content Security Policy directive/.test(erreurs[i])) erreurs.splice(i, 1);
+  if (r.xss !== undefined || r.eval !== 'refusé') console.log('la politique :', JSON.stringify(r));
+  ok(r.xss === undefined && r.eval === 'refusé' && r.apres.length >= 3, `la politique agit : un attribut onerror, un lien javascript:, une balise script ajoutés à la main et eval ne font rien tourner (${r.apres.length} refus : ${[...new Set(r.apres)].join(', ')})`);
+  ok(r.partage === true && !REFUS.length, `et ne gêne pas le jeu : aucun refus pendant tout le banc (les polices, les écrans, la carte à partager en blob:)${REFUS.length ? ' ; REFUS : ' + [...new Set(REFUS)].join(' | ') : ''} ; le partage : ${r.partage}`);
 }
 if (scenario === 'sauvegarde') {
   // la sauvegarde : une tournée avancée (commande chargée dans le tracteur, une signée sur la palette, une livrée, le chèque
