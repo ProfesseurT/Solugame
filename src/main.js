@@ -12,6 +12,7 @@ import { Camera } from './camera.js';
 import { Controles } from './controles.js';
 import { Hud } from './hud.js';
 import { Telephone } from './telephone.js';
+import { Gps, COULEUR_GPS } from './gps.js';
 import { PC } from './pc.js';
 import { Mission, COULEUR } from './mission.js';
 // le bureau, les jours d'après la tournée ; les livraisons du jour des invitations (mission 4) et le château
@@ -788,6 +789,22 @@ function montrerFin(F, phyto, id) {
   $('fin').hidden = false; jeu.finVue = true; ctrl.relacher();
 }
 const tel = new Telephone(jeu);
+// Le GPS du téléphone (gps.js, 26/12/2026) : la carte, les lieux, « Y aller ». Sa destination (gps.nav) prend la balise,
+// l'itinéraire et la conduite assistée tant qu'elle est active (NAV, relu à chaque image) ; la mission n'en est jamais
+// cassée : son objectif reste affiché, le bon véhicule aussi (guider), sa balise reste sur les cartes, elle avance comme
+// d'habitude quand on arrive où elle veut. Le guidage s'efface à l'arrivée, à « Arrêter le guidage », quand on dort et
+// quand une autre mission commence ; il se tait dans les rangs de la mission 2 (le guidage de l'enjambeur). Pas gardé
+// dans la sauvegarde.
+const gps = new Gps({ jeu, plan: monde.plan, vehs: VEH_CARTE, sol: relief.sol, couleurMission: COULEUR });
+jeu.gps = gps;
+let NAV = null, navVu = null, missionGps = null;
+// toucher la mini-carte, la touche G, le bouton Vue de la manette : on sort son téléphone sur le GPS (le même geste que la
+// poche : joueur.telephone) ; déjà dessus, on le range
+function sortirGps() {
+  if (etat !== 'jeu' || !$('fin').hidden || pc.ouvert || photo.actif || !mission.peutFermer()) return;
+  son.jouer('tap');
+  if (tel.ouvert && tel.app === 'gps') tel.fermer(); else tel.ouvrir('gps');
+}
 // Le carnet (succes.js) : son bandeau ne tombe jamais sur un geste, un appel, un écran de mission ni une réplique
 const SUCCES_V = { genre: '', sport: false, ms: 0, derive: 0, v: 0 }, SUCCES_S = { x: 0, z: 0, volant: null, dedans: false, tunnel: false, minutes: 0 };
 succes.brancher({ hud, son, gagnees: SAUVE.essai ? null : SAUVE.gagnees, calme: () => etat === 'jeu' && !gestes.actif && !tel.ouvert && !pc.ouvert && !jeu.finVue && !joueur.service && !hud.parle && hud.tBan <= 0 });
@@ -2247,6 +2264,7 @@ function lireEntrees() {
     if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
     else if (a === 'agir') agir();
     else if (a === 'tel' && $('fin').hidden && !pc.ouvert) tel.basculer();
+    else if (a === 'gps') sortirGps();
     else if (a === 'son') son.basculer();
     else if (a === 'radio' && jeu.auVolant && veh.genre !== 'velo' && !tel.ouvert && !pc.ouvert) jeu.basculerRadio(); // (au volant seulement, comme le bandeau : à pied, R la coupait sans rien montrer ; pas de radio à vélo)
     else if (a === 'echap' && tel.ouvert && mission.peutFermer()) tel.fermer();
@@ -2328,7 +2346,8 @@ function auClavier(x, dt) {
 function conduire(dt, dtm, dernier = true) {
   let gaz = 0, braq = 0, fm = false;
   const libre = !tel.ouvert && !pc.ouvert && !jeu.finVue;
-  const M = enCours(), G = jeu.guide;
+  const M = enCours(), G = NAV || jeu.guide; // (le GPS d'abord : gps.js)
+  if (gps.halte && ctrl.id === null) gps.halte = false;
   pilote.prendre(G ? G.route : (mission.horsActif ? mission : M).route); // (dans le mauvais véhicule : vers le bon ; une tournée hors tournée : mission.js)
   jeu.pilote = false;
   // mission 2 : l'enjambeur engagé dans un rang fait toute la parcelle tout seul (passages, demi-tours) ; on ne gère que
@@ -2350,9 +2369,13 @@ function conduire(dt, dtm, dernier = true) {
     const sx = ctrl.jx, sy = ctrl.jy, ax = Math.abs(sx), tourne = ax > 0.2;
     const volant = tourne ? -Math.sign(sx) * Math.pow((ax - 0.2) / 0.8, 1.2) : 0;
     if (sy > 0.45) { gaz = -Math.min(1, (sy - 0.45) / 0.4); braq = volant; if (ax > 0.5 && sy > 0.55 && (tr.v > (veh.genre === 'velo' ? 2.5 : 6) || tr.gl)) { fm = true; gaz *= 0.3; } } // frein à main : un geste franc, lancé (à vélo, dès 2,5 m/s, et tenu jusqu'au bout du dérapage : velos.js)
+    // arrivé où menait le GPS, le doigt encore posé : on reste arrêté (sans guidage, le doigt posé ferait repartir tout
+    // droit) ; lever le doigt ou tourner rend la main (gps.js : halte)
+    else if (gps.halte && !tourne) { gaz = tr.v > 0.3 ? -0.8 : 0; braq = 0; }
     else {
+      gps.halte = false;
       // (en glisse, pilote.js ne prend pas la main : le doigt au milieu, les roues droites ; 09/12/2026)
-      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
+      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
       if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; }
       else {
         braq = volant;
@@ -2726,6 +2749,7 @@ function dormir(fin = null) {
         if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
         else chat.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
+        gps.arreter(true); // (une nuit passe : le guidage du GPS s'efface)
         if (mission.etape === 'dodo') lendemain();
         else if (traitement.etape === 'dodo') surlendemain();
         else if (habillage.etape === 'dodo') jourPortes();
@@ -2790,7 +2814,7 @@ function reperes(dt, ego, cible) {
     u.anneau.scale.set(k, 1, k); u.fleche.position.y = 3.2 + Math.sin(temps * 3) * 0.35; u.fleche.rotation.y = temps * 1.6;
     if ((tEtq -= dt) <= 0) {
       tEtq = 0.25;
-      etqCible.el.textContent = (jeu.guide ? jeu.guide.nom : (mission.horsActif ? mission : enCours()).nomCible) + ' · ' + Math.round(Math.hypot(cible.x - ego.x, cible.z - ego.z)) + ' m';
+      etqCible.el.textContent = (NAV ? NAV.nom : jeu.guide ? jeu.guide.nom : (mission.horsActif ? mission : enCours()).nomCible) + ' · ' + Math.round(Math.hypot(cible.x - ego.x, cible.z - ego.z)) + ' m';
     }
   }
   hud.placer(etqCible, cible ? cible.x : 0, 4.6 + (cible && cible.y || 0), cible ? cible.z : 0, !!cible && !tel.ouvert && !jeu.dedans);
@@ -2942,7 +2966,15 @@ function miseAJour(dt) {
   succes.maj(dt, SUCCES_S);
   horloge(dtm);
   const MB = mission.horsActif ? mission : enCours(); // (la balise d'une tournée hors tournée : mission.js, horsActif)
-  const cible = jeu.guide ? jeu.guide.lieu : MB.cible;
+  const cibleM = jeu.guide ? jeu.guide.lieu : MB.cible, routeM = jeu.guide ? jeu.guide.route : MB.route;
+  // le GPS (gps.js) : une autre mission commence, son guidage s'efface ; pas dans les rangs de la mission 2 ; la balise
+  // du monde prend sa couleur
+  if (missionGps !== enCours()) { missionGps = enCours(); gps.arreter(true); }
+  gps.maj(dt, ego, cap, jeu.auVolant ? veh.genre : null, cibleM, routeM, cibleM ? (jeu.guide ? jeu.guide.nom : MB.nomCible) : '');
+  NAV = gps.nav && !(enCours() === traitement && (traitement.engage || traitement.guidage || traitement.pulverise)) ? gps.nav : null;
+  if (NAV !== navVu && !!NAV !== !!navVu) { const u = marque.userData, c = NAV ? COULEUR_GPS : COULEUR; u.anneau.material.color.set(c); u.fleche.material.color.set(c); }
+  navVu = NAV;
+  const cible = NAV ? NAV.lieu : cibleM;
   reperes(dt, ego, cible);
   chai.maj(dt, ego, cap, camera.position); // la grande porte, la halle dessinée de près, dedans ou dehors (chai.js)
 
@@ -2963,7 +2995,7 @@ function miseAJour(dt) {
     cam.suivre(dt, ego.x, ego.z, capCam, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant, col, jeu.auVolant ? tr : null, ego.y);
   }
   if (!camLibre) taille.raccord(dt); // (le sécateur rangé : la caméra qui suit reprend sans à-coup)
-  hud.carte(ego.x, ego.z, cam.yaw, cap, cible, jeu.auVolant ? 1.45 : 2.2, COULEUR, jeu.guide ? jeu.guide.route : MB.route, jeu.auVolant ? null : VEH_CARTE);
+  hud.carte(ego.x, ego.z, cam.yaw, cap, cibleM, jeu.auVolant ? 1.45 : 2.2, COULEUR, routeM, jeu.auVolant ? null : VEH_CARTE, NAV);
 }
 
 // Le cadre d'ombre suit le joueur, décalé vers l'avant de la caméra (rien de perdu derrière elle),
@@ -3627,6 +3659,7 @@ $('mi-caisse')?.addEventListener('click', () => parCarte('caisse'));
 for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) parCarte(b.dataset.m); });
 $('poche').addEventListener('click', e => { e.currentTarget.blur(); // (sinon Entrée, plus tard, le rouvrait au lieu d'agir)
   if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
+$('carte').addEventListener('click', sortirGps); // la mini-carte se touche : le GPS du téléphone (gps.js)
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
 // « Continuer » : une question sur ses outils (inscription.js, une fois par mission), la carte de fin dessous, puis la suite
 $('continuer').addEventListener('click', () => {
@@ -3648,6 +3681,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
+  gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,

@@ -12,6 +12,7 @@ import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe, nomDomaine } from './outils.js';
 import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
 import { succes } from './succes.js'; // (le carnet)
+import { ICONE_GPS } from './gps.js'; // (le GPS : gps.js)
 
 export const ICONES = {
   bureau: '<svg viewBox="0 0 24 24"><path d="M9 7V5.5h6V7" fill="none" stroke="#fff" stroke-width="2"/><rect x="3" y="7" width="18" height="12" rx="2.5" fill="#fff"/><rect x="3" y="11.5" width="18" height="1.6" fill="#8e2a3b" opacity=".35"/></svg>',
@@ -21,6 +22,7 @@ export const ICONES = {
   missions: '<svg viewBox="0 0 24 24"><path d="M6.5 21V3.5" stroke="#fff" stroke-width="2.2"/><path d="M7.5 4h11l-2.6 4 2.6 4h-11z" fill="#fff"/></svg>',
   photo: '<svg viewBox="0 0 24 24"><path d="M4 8.2h3.2l1.5-2.4h6.6l1.5 2.4H20a1.2 1.2 0 0 1 1.2 1.2v8.4A1.2 1.2 0 0 1 20 19H4a1.2 1.2 0 0 1-1.2-1.2V9.4A1.2 1.2 0 0 1 4 8.2z" fill="#fff"/><circle cx="12" cy="13.4" r="3.5" fill="none" stroke="#3b3550" stroke-width="2"/></svg>',
   carnet: '<svg viewBox="0 0 24 24"><path d="M7.5 3.5h9v5a4.5 4.5 0 0 1-9 0z" fill="#fff"/><path d="M7.5 5H4.2c0 3 1.3 4.6 3.6 4.9M16.5 5h3.3c0 3-1.3 4.6-3.6 4.9" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 13v3.6" stroke="#fff" stroke-width="2.2"/><rect x="7.6" y="16.6" width="8.8" height="3.4" rx="1.2" fill="#fff"/></svg>',
+  gps: ICONE_GPS,
   reglages: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-dasharray="3.4 2.2"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>',
 };
 // les écrans de chaque appli que le portable du bureau du chai montre (pc.js : une fenêtre chacune)
@@ -30,7 +32,7 @@ const FAMILLES = {
   phyto: a => a.startsWith('phyto'),
 };
 export const famille = a => (FAMILLES.bureau(a) ? 'bureau' : FAMILLES.viticode(a) ? 'viticode' : FAMILLES.phyto(a) ? 'phyto' : null);
-const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['photo', PARTAGE.app], ['carnet', 'Carnet'], ['reglages', 'Réglages']];
+const APPS = [['bureau', 'Le bureau'], ['viticode', 'Viticode'], ['phyto', 'Soluphyto'], ['messages', 'Messages'], ['missions', 'Missions'], ['gps', 'GPS'], ['photo', PARTAGE.app], ['carnet', 'Carnet'], ['reglages', 'Réglages']];
 // Un QR code dessiné pour l'œil (trois repères aux coins, des modules tirés d'une graine) : n x n modules, en SVG
 function qrSvg(c = '#1d1a26', fond = '#fff', n = 25, graine = 7) {
   let h = (graine * 2654435761) >>> 0, d = '';
@@ -100,6 +102,7 @@ export class Telephone {
   }
   fermer() {
     if (this.app === 'appel' || this.app === 'message') this.app = 'bureau';
+    if (this.app === 'gps') this.jeu.gps.quitter(); // (gps.js : la prochaine ouverture repart de soi)
     this.ouvert = false;
     this.el.classList.remove('ouvert'); this.el.setAttribute('aria-hidden', 'true');
     $('voile').classList.remove('vu');
@@ -117,6 +120,8 @@ export class Telephone {
     const m = this.jeu.mission, R = this.jeu.traitement, H = this.H;
     if (!m.peutFermer() && (nom === 'accueil' || nom === 'ouvrir')) return; // pendant un appel, on reste en ligne
     if (nom.startsWith('r-')) { if (this.jeu.restos && this.jeu.restos.action(this, nom, arg)) this.afficher(); return; } // les restaurateurs du coin
+    if (nom.startsWith('gps-')) { this.jeu.gps.action(nom, arg); return; } // le GPS (gps.js) : il redessine lui-même sa carte
+    if (this.app === 'gps' && (nom === 'accueil' || nom === 'ouvrir')) this.jeu.gps.quitter();
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
     switch (nom) {
       case 'accueil': this.app = 'accueil'; this.fil = null; break;
@@ -241,7 +246,10 @@ export class Telephone {
     ecran.innerHTML = this[this.app]() + '<p class="ph-toast" role="status"></p>';
     if (avant !== this.app) { ecran.scrollTop = 0; this.dernier = this.app; }
     if (this.app === 'bl') this.brancherPad();
+    if (this.app === 'gps') this.jeu.gps.brancher(ecran); // (gps.js : la carte, gardée d'une ouverture à l'autre)
   }
+  // le GPS (gps.js) : l'écran n'est qu'un trou où la carte vient se brancher
+  gps() { return this.jeu.gps.html(); }
 
   // pavé de signature : le client signe du doigt (ou à la souris)
   brancherPad() {
