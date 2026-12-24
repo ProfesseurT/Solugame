@@ -66,6 +66,13 @@ export class Pilote {
     const A = this.P[i], B = this.P[i + 1], dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz || 1;
     return ((p.x - A.x) * dx + (p.z - A.z) * dz) / l2;
   }
+  // le coin coupé : p est engagé sur le segment i + 1 et plus près de lui que du segment i (d'un demi-mètre au moins)
+  coupe(i, p) {
+    const t1 = this.param(i + 1, p);
+    if (t1 <= 0) return false;
+    const P = this.P, A = P[i], B = P[i + 1], C = P[i + 2], t0 = borne(this.param(i, p), 0, 1), u = Math.min(1, t1);
+    return Math.hypot(B.x + (C.x - B.x) * u - p.x, B.z + (C.z - B.z) * u - p.z) + 0.5 < Math.hypot(A.x + (B.x - A.x) * t0 - p.x, A.z + (B.z - A.z) * t0 - p.z);
+  }
   // commande { gaz, braq } pour le véhicule tr (Tracteur de vehicules.js) vers la cible de la mission, ou null.
   // serre : suivre au plus près un itinéraire tracé pour lui (l'enjambeur engagé dans une parcelle : ses passages et ses
   // demi-tours dans les tournières, plus larges que son braquage) : point visé plus proche, jamais de demi-tour en trois
@@ -90,7 +97,11 @@ export class Pilote {
         if (d < dmin) { dmin = d; this.i = i; }
       }
     }
-    while (this.i < P.length - 2 && this.param(this.i, pos) > 1) this.i++;
+    // (27/12/2026 : ou quand on a coupé le coin. En tournant à droite d'une rue sans file vers une route à deux files, la file
+    // de droite s'arrête avant l'axe : le véhicule s'y range sans jamais passer le bout du segment d'avant ; il y restait
+    // accroché, le point visé derrière lui dès qu'il s'éloignait du coin, et faisait demi-tour au milieu de la route de la
+    // Garenne en venant de la rue du Clos. Plus près du segment suivant, et engagé dessus : on y passe.)
+    while (this.i < P.length - 2 && (this.param(this.i, pos) > 1 || this.coupe(this.i, pos))) this.i++;
     // loin de l'itinéraire (on est parti ailleurs) : pas d'assistance, on reprendra en revenant dessus
     {
       const A = P[this.i], B = P[this.i + 1], t0 = borne(this.param(this.i, pos), 0, 1);

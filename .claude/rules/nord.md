@@ -44,3 +44,5 @@ relief.js (`GARENNE_N`, `aNord`, `SOLS_N`, la bosse « hauts »), monde.js (l'ap
 ## Banc
 
 `node scripts/essai.mjs nord 1280x720` (juste après `hameaux`) : treize maisons, le sol à plat, le registre, rien sur les chaussées ni dans le couloir du tremplin, le réseau (les trajets des missions point pour point), à pied, la caméra, les voitures, la nuit, de loin, les repères, la nature du sol, le coût ; le van, le tracteur, le tracteur et sa remorque en conduite assistée, six trajets chacun, sans choc ni rien de renversé ; une boîte aux lettres, un réverbère et un lampadaire renversés, gardés, remis ; captures `nord-*`. Les chemins des habitants : banc `habitants`.
+
+(27/12/2026) Banc `nord` : le van est rangé au domaine avant les trajets du tracteur (il restait à la placette, où finissent deux d'entre eux) ; « de loin » se juge de la départementale à l'ouest du domaine (-150, 10), comme le banc hameaux : la portée est celle de tous les quartiers (lod.js `QUARTIER`, 174 m en 720 lignes au palier haut), la cour du domaine n'est qu'à 160 m des Hauts.

@@ -3133,6 +3133,17 @@ function voirLoin() {
     const vu = prof < (p.y + 4.6 < 5 ? fin - 6 : fin * 1.6);
     if (g.visible !== vu) g.visible = vu;
   }
+  // (27/12/2026) les voitures de la départementale et le car de la ligne 12 aussi (hauts de moins de 5 m : couverts à 6 m de
+  // la fin de la brume) : de l'entrée est, les quatre voitures à l'autre bout de la carte faisaient seize appels de dessin
+  for (let i = 0; i < voitures.length; i++) {
+    const g = voitures[i].mesh, p = g.position, vu = (p.x - c.x) * AXE.x + (p.y - c.y) * AXE.y + (p.z - c.z) * AXE.z - 3 < fin - 6;
+    if (g.visible !== vu) g.visible = vu;
+  }
+  for (const car of quartier.cars) {
+    if (car.etat === 'absent') continue;
+    const g = car.mesh, vu = (car.x - c.x) * AXE.x - c.y * AXE.y + (car.z - c.z) * AXE.z - 8 < fin - 6;
+    if (g.visible !== vu) g.visible = vu;
+  }
 }
 // Tout ce qui précède le dessin d'une image : décor animé, ombre, herbe proche
 // Noël au village et l'hiver (noel.js, hiver.js) : l'étape du décor d'après le jour, les lumières d'après l'heure, les

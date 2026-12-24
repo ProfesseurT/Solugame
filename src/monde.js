@@ -5922,6 +5922,10 @@ export function* construireMonde(scene, col, opts) {
     }
   }
   lieux.quartier = quartier.lieux; lieux.reseau.push(...quartier.reseau); // le quartier des Varennes (quartier.js : ses lieux, sa rue dans le réseau)
+  // (27/12/2026) Le camion du centre de secours (services.js), noté avant celui du Relais de la Croisée, lui avait pris son
+  // numéro (c2) : une partie enregistrée où l'on avait pris le camion du Relais effaçait celui des pompiers à sa place, et le
+  // banc garees prenait l'un pour l'autre. Il passe au bout de la liste : les trois premiers gardent leurs numéros.
+  { const k = CAMIONS.indexOf(services.lieux.camion); if (k >= 0 && k < CAMIONS.length - 1) CAMIONS.push(CAMIONS.splice(k, 1)[0]); }
   lieux.camions = CAMIONS; // les camions de livraison garés, qu'on prend (plus haut : camionGare ; celui du supermarché : quartier.js)
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
   lieux.chevet = chevet.lieux; lieux.reseau.push(...chevet.reseau); // la rue du Chevet, ses maisons (rueChevet ; banc maisons-eglise)

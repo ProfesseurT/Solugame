@@ -26,3 +26,5 @@ Loin (`loin` : la caméra à plus de 150 m du parking) : seuls l'employé, les c
 La sauvegarde (main.js `instantaneMonde` : `ch` ; `reprendreMonde`) : `instantane` (seulement si quelque chose a bougé, `change` : les files, les chariots hors des files au centimètre, leur cap, couché et de quel côté, les places), `reprendre` (vérifie que chacun des 45 apparaît une fois, sinon ne touche à rien).
 
 Banc : `chariots` (essai.mjs). Mesures (09/12/2026, devant le supermarché, un mardi à 10 h 30) : voir le rapport du lot (ou `.claude/rules/mesures.md`).
+
+(27/12/2026) Derrière la brume (comptée dans l'axe de la caméra, `scene.fog.far` moins 6 m), les cinq maillages ne sont plus dessinés (`maj`) : des Coteaux ou de l'entrée est, tournés vers les Varennes, ils coûtaient 47 000 triangles et cinq appels de dessin.

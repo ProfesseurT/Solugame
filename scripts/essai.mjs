@@ -3574,7 +3574,10 @@ if (scenario === 'securite') {
     const liens = SRC.flatMap(([f, t]) => [...t.matchAll(/<a\b[^>]*target="?_blank[^>]*>/g)].map(m => [f, m[0]]));
     ok(liens.length >= 4 && liens.every(([, a]) => /rel="noopener/.test(a)) && !SRC.some(([, t]) => /window\.open\(/.test(t)), `les ${liens.length} liens sortants (target=_blank) ont tous rel=noopener ; aucun window.open`);
     // les endroits où du HTML s'écrit : comptés (un de plus : le relire, l'échapper, puis corriger ce compte)
-    const HTML_ECRIT = { 'telephone.js': 1, 'pc.js': 3 }, ecrits = {};
+    // (27/12/2026 : gps.js, quatre écritures relues : le gabarit de l'appli, la fiche ou le guidage, les puces des catégories,
+    // la liste des lieux ; tout texte y passe par esc (outils.js), le reste vient de constantes : une couleur de GENRES, une
+    // clé de ORDRE, le numéro d'un lieu)
+    const HTML_ECRIT = { 'telephone.js': 1, 'pc.js': 3, 'gps.js': 4 }, ecrits = {};
     for (const [f, t] of SRC) { const n = (t.match(/\binnerHTML\b|insertAdjacentHTML|outerHTML|document\.write|createContextualFragment|srcdoc|\beval\(|new Function\(/g) || []).length; if (n) ecrits[f] = n; }
     ok(JSON.stringify(ecrits) === JSON.stringify(Object.fromEntries(Object.entries(HTML_ECRIT).sort())), `du HTML ne s'écrit qu'en ${Object.entries(ecrits).map(([f, n]) => `${f} (${n})`).join(', ')} ; ni eval ni new Function`);
     const ins = SRC.find(([f]) => f === 'inscription.js')[1], bac = (/setAttribute\('sandbox', '([^']*)'\)/.exec(ins) || [])[1] || '';
@@ -5499,7 +5502,10 @@ if (scenario === 'budget') {
   // l'autre (les passants, les voitures) : les plafonds ont 12 % de marge au moins. Les temps dépendent de la machine et de
   // sa charge : leur plafond est large (un doublement se voit, pas 20 %). BUDGET_MESURE=1 : n'échoue pas, donne la table.
   const VUES = [['domaine', -99, -55, 0], ['departementale', -30, 10, Math.PI / 2], ['bourg', 60, 10, Math.PI / 2], ['place', 95, -30, Math.PI], ['pressoir', 60, 60, Math.PI / 2], ['marche', 70, 58, Math.PI],
-    ['stade', 54, 146, Math.PI / 2], ['croix-verte', -150, 134, Math.PI / 2], ['varennes', -10, -125, Math.PI / 2], ['chateau', null, null, 0], ['cooperative', 112, -300, Math.PI / 2], ['entree-est', 200, 10, -Math.PI / 2]];
+    ['stade', 54, 146, Math.PI / 2], ['croix-verte', -150, 134, Math.PI / 2], ['varennes', -10, -125, Math.PI / 2], ['chateau', null, null, 0], ['cooperative', 112, -300, Math.PI / 2], ['entree-est', 200, 10, -Math.PI / 2],
+    // (27/12/2026 : les quartiers arrivés depuis : le boulevard du Midi, la rue des Hauts, la rue des Merisiers, Solumatic aux
+    // Coteaux depuis son portail, le jardin du Presbytère)
+    ['midi', -9, 138, -Math.PI / 2], ['hauts', 80.4, -88, Math.PI], ['merisiers', 97, -174, Math.PI / 2], ['coteaux', 306, 35.8, -Math.PI / 2], ['jardin', 208.5, -50, Math.PI]];
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
@@ -5508,8 +5514,17 @@ if (scenario === 'budget') {
     // 62 programmes, 179 Ko par image ; faible 65/196, 106/380, 91/392, 78/339, 88/301, 103/495, 45/108, 81/279, 91/444,
     // 93/307, 49/201, 160/659 ; textures 73,6 Mo, tas 63, 53 programmes, 139 Ko par image ; construction 1,5 s sur un M1 au
     // repos, 2,5 à 3,7 s machine chargée)
-    moyen: { vues: [[172, 440], [225, 722], [227, 973], [210, 1125], [216, 828], [349, 1532], [134, 441], [224, 664], [219, 942], [285, 848], [103, 479], [388, 1622]], geoMo: 90, texMo: 85, tasMo: 84, tamponsMo: 112, tamponsAccueilMo: 74, sommetsK: 2069, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[79, 225], [125, 431], [108, 445], [94, 385], [105, 343], [122, 560], [57, 126], [97, 318], [108, 503], [111, 349], [61, 231], [186, 744]], geoMo: 90, texMo: 81, tasMo: 83, tamponsMo: 112, tamponsAccueilMo: 74, sommetsK: 2069, programmes: 59, koImage: 260, construction: 12000 },
+    // (27/12/2026, la page fusionnée : le Midi, le nord, Solumatic aux Coteaux, le jardin du Presbytère, les travaux, les
+    // rencontres. Mesuré : moyen 165/426, 188/693, 193/902, 199/1073, 188/813, 312/1402, 138/488, 200/652, 197/936,
+    // 248/794, 87/433, 345/1516, puis les cinq vues neuves 149/516, 161/798, 111/564, 238/1002, 95/527 ; géométries 96,7 Mo
+    // (les dix-sept vues visitées), tampons 110 ; faible 67/210, 95/404, 93/424, 87/385, 88/330, 106/523, 59/174, 99/326,
+    // 81/494, 90/311, 49/211, 167/712, puis 67/206, 76/300, 50/199, 141/580, 47/199. Remontés, à la marge du banc (12 % et
+    // 6 appels, 12 % et 5 k) : ce que les quartiers neufs ont dépassé ou dont ils ont mangé la marge : le stade (le Midi au
+    // bord de l'avenue), la Croix-Verte (le boulevard du Midi), les Varennes (les Hauts et la Garenne), les triangles de la
+    // rue du Pressoir et, au palier faible, de la place ; les géométries, les tampons, les sommets (2 069 k mesurés pour
+    // 2 069). Les autres plafonds sont ceux du lot du moteur.)
+    moyen: { vues: [[172, 440], [225, 722], [227, 973], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596]], geoMo: 106, texMo: 85, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[79, 225], [125, 431], [108, 445], [94, 437], [105, 343], [122, 560], [73, 200], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228]], geoMo: 106, texMo: 81, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -9760,12 +9775,14 @@ if (scenario === 'boites') {
     if (!(J.auVolant && J.veh.genre === 'velo')) return [['sur un vélo', false]];
     for (const v of CL.voitures()) { v.x = v.sens > 0 ? -330 : 330; v.dep = 0; v.z = v.zVoie; v.passe = null; }
     // (en biais, de l'autre trottoir : la poubelle de la rangée sud, en 134)
-    const it = P.pres('poubelle', 134, 17.8, 0.3), dx = 0.8, dz = 0.6;
+    // (27/12/2026 : d'un peu plus au sud de l'ouest, et de 16 m. Sur l'ancienne ligne, à 6 m de la poubelle, le panneau du
+    // plateau surélevé de l'entrée est (bosses.js, rang 8, en 129,5 ; 14,4) : le vélo butait dessus et n'arrivait jamais)
+    const it = P.pres('poubelle', 134, 17.8, 0.3), dx = 0.5, dz = 0.87;
     CL.teleporter(it.x - dx * 6, it.z - dz * 6, Math.atan2(dx, dz)); CL.step(2);
     let vmax = 0; for (let k = 0; k < 60 * 6; k++) { CL.ctrl.ky = CL.tr.v < 2.2 ? -1 : 0; CL.step(1); vmax = Math.max(vmax, CL.tr.v); } CL.ctrl.ky = 0;
     log.push([`au pas (${vmax.toFixed(1)} m/s), le vélo bute contre la poubelle : elle reste debout (${it.etat})`, it.etat === 'debout']);
     P.freiner(); CL.step(240);
-    const r2 = P.lancer(it, dx, dz, 20, 5.6);
+    const r2 = P.lancer(it, dx, dz, 16, 5.6);
     log.push([`lancé (${r2.vAvant.toFixed(1)} m/s), il la renverse (${it.etat}) ; « Oups ! » (${P.tDit > 2.5})`, r2.touche && r2.vAvant > 4.2 && it.etat !== 'debout' && P.tDit > 2.5]);
     P.freiner();
     for (let k = 0; k < 60 * 3; k++) CL.step(1);
@@ -9924,7 +9941,8 @@ if (scenario === 'sport') {
       sansDecor(f) { CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; try { return f(); } finally { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; } },
       // sur la départementale, file vers l'est (z = 11,7), à v m/s ; au bout, on revient 340 m en arrière sans rien changer
       lancer(x, v) { this.degager(); this.lacher(); CL.teleporter(x, 11.7, Math.PI / 2); CL.step(2); const tr = CL.tr; tr.v = v; tr.sol = 'asphalte'; return tr; },
-      boucle(tr) { if (tr.pos.x > 170) { tr.pos.x -= 340; this.degager(); } }, // (les voitures de la départementale, qui font le tour, renvoyées au loin)
+      // (27/12/2026 : xMax, pour rester à l'ouest du plateau surélevé de l'entrée du bourg, x = 8 : relief.js BOSSES)
+      boucle(tr, xMax = 170) { if (tr.pos.x > xMax) { tr.pos.x -= xMax + 170; this.degager(); } }, // (les voitures de la départementale, qui font le tour, renvoyées au loin)
       beta: tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))),
     };
   });
@@ -10187,12 +10205,14 @@ if (scenario === 'sport') {
   // 5. un mur à pleine vitesse, à 20 images par seconde : il n'est pas traversé (la Vrille avance en plusieurs pas)
   await etape('le mur', () => {
     const log = [], tr = SP.lancer(-150, 0), g = SP.g, M = g.grange.murs;
-    // vers le mur nord de la grange (0,5 m d'épaisseur), lancée à 55 m/s, par pas de 1/20 s
-    CL.teleporter(g.x + 2.5, M.z0 - 40, 0); tr.v = 55; tr.pedale = 1;
-    let z = tr.pos.z, dedans = false, choc = 0;
-    for (let k = 0; k < 40; k++) { SP.clavier(-1, 0, false); CL.step(1, 1 / 20); choc = Math.max(choc, tr.chocVu); if (tr.pos.z > M.z0 + M.e) dedans = true; z = tr.pos.z; if (Math.abs(tr.v) < 1) break; }
+    // vers le mur est de la grange (0,5 m d'épaisseur), lancée à 55 m/s, par pas de 1/20 s
+    // (27/12/2026 : le mur est, depuis l'est, en z = 167 ; le Midi a posé le square des Cabrioles et sa clôture contre le mur
+    // nord, la résidence du Moulin 40 m devant : la Vrille s'arrêtait dans un immeuble, à 1,7 m de son départ)
+    CL.teleporter(M.x1 + 12, 167, -Math.PI / 2); tr.v = 55; tr.pedale = 1;
+    let z = tr.pos.x, dedans = false, choc = 0;
+    for (let k = 0; k < 40; k++) { SP.clavier(-1, 0, false); CL.step(1, 1 / 20); choc = Math.max(choc, tr.chocVu); if (tr.pos.x < M.x1 - M.e) dedans = true; z = tr.pos.x; if (Math.abs(tr.v) < 1) break; }
     SP.lacher(); tr.v = 0; CL.step(5);
-    log.push([`lancée à 55 m/s contre le mur nord de la grange, 20 images par seconde : arrêtée devant (z ${z.toFixed(1)}, le mur en ${M.z0}), un choc (${choc.toFixed(2)})`, !dedans && choc > 0.15]);
+    log.push([`lancée à 55 m/s contre le mur est de la grange, 20 images par seconde : arrêtée devant (x ${z.toFixed(1)}, le mur en ${M.x1}), un choc (${choc.toFixed(2)})`, !dedans && choc > 0.15]);
     return log;
   });
   // 6. des captures : de près de six côtés (en plein jour, sur l'herbe devant la grange), en roulant, la nuit
@@ -10277,7 +10297,8 @@ if (scenario === 'modesport') {
       sansDecor(f) { CL.col.resoudre = () => false; CL.col.rangs = () => false; CL.mobilier.heurter = () => 0; try { return f(); } finally { delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; } },
       // sur la départementale, file vers l'est (z = 11,7), à v m/s ; au bout, 340 m en arrière sans rien changer d'autre
       lancer(x, v) { this.degager(); this.lacher(); CL.teleporter(x, 11.7, Math.PI / 2); CL.step(2); const tr = CL.tr; tr.v = v; tr.sol = 'asphalte'; return tr; },
-      boucle(tr) { if (tr.pos.x > 170) { tr.pos.x -= 340; this.degager(); } },
+      // (27/12/2026 : xMax, pour rester à l'ouest du plateau surélevé de l'entrée du bourg, x = 8 : relief.js BOSSES)
+      boucle(tr, xMax = 170) { if (tr.pos.x > xMax) { tr.pos.x -= xMax + 170; this.degager(); } },
       beta: tr => Math.atan2(tr.vT, Math.max(1, Math.abs(tr.v))),
       // la place où l'on a pris le véhicule (on l'y rend avant d'en descendre : hors de la route des essais)
       noter() { const tr = CL.tr; this.place = { x: tr.pos.x, z: tr.pos.z, h: tr.h }; },
@@ -10317,17 +10338,19 @@ if (scenario === 'modesport') {
           a.propre && b.msMin > 0.95 && g > gain[0] && g < gain[1] && (a.t50 === null || (b.t50 !== null && b.t50 < a.t50))];
       },
       // un mur pris à fond, en mode sport, à 20 images par seconde : le mur nord de la grange du moulin (0,5 m d'épaisseur)
-      mur(v0, d = 25) {
+      // (27/12/2026 : le mur est, depuis l'est, en z = 167, à 12 m ; contre le mur nord, le Midi a posé la clôture du square
+      // des Cabrioles : c'est elle qui arrêtait la voiture, pas le mur)
+      mur(v0, d = 12) {
         const g = CL.monde.lieux.sport, M = g.grange.murs, tr = CL.tr, sols = new Set();
-        this.lacher(); CL.teleporter(g.x + 2.5, M.z0 - d, 0); CL.step(2); tr.ms = 1; tr.v = v0; tr.pedale = 1;
-        let z = tr.pos.z, dedans = false, choc = 0, vAv = 0;
+        this.lacher(); CL.teleporter(M.x1 + d, 167, -Math.PI / 2); CL.step(2); tr.ms = 1; tr.v = v0; tr.pedale = 1;
+        let z = tr.pos.x, dedans = false, choc = 0, vAv = 0;
         for (let k = 0; k < 80; k++) {
           this.clavier(-1, 0, false, true); vAv = tr.v; sols.add(tr.sol); CL.step(1, 1 / 20); choc = Math.max(choc, tr.chocVu);
-          if (tr.pos.z > M.z0 + M.e) dedans = true;
-          z = tr.pos.z; if (tr.chocVu > 0.1 || (k > 3 && Math.abs(tr.v) < 1)) break;
+          if (tr.pos.x < M.x1 - M.e) dedans = true;
+          z = tr.pos.x; if (tr.chocVu > 0.1 || (k > 3 && Math.abs(tr.v) < 1)) break;
         }
         this.lacher(); tr.v = 0; CL.step(5);
-        return { z, dedans, choc, z0: M.z0, v: vAv, sols: [...sols].join(', ') };
+        return { z, dedans: dedans || z > M.x1 + 6, choc, z0: M.x1, v: vAv, sols: [...sols].join(', ') };
       },
       // une voiture de la départementale arrêtée dans sa file (banc chocs : CH.poser)
       poser(v, x, sens) {
@@ -10421,11 +10444,13 @@ if (scenario === 'modesport') {
       const o = {};
       // lâché à pleine vitesse (le pied gardé, puis levé) : la roue libre, sans le frein des vignes
       let tr = MS.lancer(-170, 0);
-      for (let k = 0; k < 60 * 25; k++) { MS.clavier(-1, 0, false, true); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); }
+      // (27/12/2026 : entre x = -170 et -10, sur le plat. Le tour entier passait deux plateaux surélevés, relief.js BOSSES ;
+      // à 98 km/h la voiture y décolle et l'atterrissage lui prend de la vitesse : 2,98 m/s² lus pour une roue libre)
+      for (let k = 0; k < 60 * 25; k++) { MS.clavier(-1, 0, false, true); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr, -10); }
       const vS = tr.v; let dMax = 0, vA = tr.v;
-      for (let k = 0; k < 60 * 3; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); dMax = Math.max(dMax, (vA - tr.v) * 60); vA = tr.v; }
+      for (let k = 0; k < 60 * 3; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr, -10); dMax = Math.max(dMax, (vA - tr.v) * 60); vA = tr.v; }
       o.lache = { vS, v3: tr.v, dMax, ms: tr.ms };
-      for (let k = 0; k < 60 * 20; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr); }
+      for (let k = 0; k < 60 * 20; k++) { MS.clavier(-1, 0, false, false); tr.sol = 'asphalte'; CL.step(1); MS.boucle(tr, -10); }
       o.lache.v20 = tr.v; o.lache.vH = tr.vHaut;
       // le frein à main, volant à fond, sans gaz, à 15 et 20 m/s : sans, puis avec le mode sport
       for (const v0 of [15, 20]) for (const sp of [false, true]) {
@@ -10468,7 +10493,7 @@ if (scenario === 'modesport') {
       log.push([`la glisse au pied (12 m/s, à fond, sans frein à main), sans -> avec : l'arrière à ${a.bm.toFixed(0)}° -> ${b.bm.toFixed(0)}° au plus, tenue ${a.tenue.toFixed(1)} -> ${b.tenue.toFixed(1)} s au-delà de 9°, les roues arrière qui patinent ${a.patin.toFixed(2)} -> ${b.patin.toFixed(2)} ; pas de tête-à-queue`, b.bm < 75 && !b.recule && b.bm >= a.bm]); }
     // un mur à fond, en mode sport, à 20 images par seconde
     { const w = MS.mur(MS.chiffres['une voiture'].avec.vmax);
-      log.push([`la voiture lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur nord de la grange, 20 images par seconde (sur ${w.sols}) : arrêtée devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]); }
+      log.push([`la voiture lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur est de la grange, 20 images par seconde (sur ${w.sols}) : arrêtée devant (x ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]); }
     // un choc en mode sport, par l'arrière dans une voiture arrêtée (chocs.js) : la quantité de mouvement conservée
     {
       const V = CL.voitures(), v = V[0];
@@ -10550,7 +10575,7 @@ if (scenario === 'modesport') {
     MS.place = { x: g.x, z: g.z + 9, h: 0 };
     log.push(MS.comparer('la Vrille', [0.1, 0.3]));
     const w = MS.mur(MS.chiffres['la Vrille'].avec.vmax);
-    log.push([`la Vrille lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur nord de la grange, 20 images par seconde (jusqu'à huit pas par image ; sur ${w.sols}) : arrêtée devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]);
+    log.push([`la Vrille lancée à ${(w.v * 3.6).toFixed(0)} km/h en mode sport contre le mur est de la grange, 20 images par seconde (jusqu'à huit pas par image ; sur ${w.sols}) : arrêtée devant (x ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.15]);
     // le coût d'un pas d'image de sa conduite, à 40 m/s, sans et avec le mode sport
     const tr = CL.tr, N = 1500, us = [];
     for (const sp of [0, 1]) {
@@ -10598,7 +10623,7 @@ if (scenario === 'modesport') {
     for (let k = 0; k < 120; k++) { MS.clavier(-1, 0, false, true); tr.sol = 'asphalte'; CL.step(1); dan = Math.max(dan, tr.dan); }
     log.push([`au sprint, sur le plat : en danseuse (${dan.toFixed(2)})`, dan > 0.9]);
     const w = MS.mur(MS.chiffres['un vélo (' + G.genre + ')'].avec.vmax, 8);
-    log.push([`le vélo lancé à ${(w.v * 3.6).toFixed(0)} km/h au sprint contre le mur de la grange, 20 images par seconde (sur ${w.sols}) : arrêté devant (z ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.1]);
+    log.push([`le vélo lancé à ${(w.v * 3.6).toFixed(0)} km/h au sprint contre le mur de la grange, 20 images par seconde (sur ${w.sols}) : arrêté devant (x ${w.z.toFixed(1)}, le mur en ${w.z0}), un choc (${w.choc.toFixed(2)})`, !w.dedans && w.choc > 0.1]);
     return log;
   });
   // (la caméra posée un peu devant : le temps de la capture, le jeu continue, le vélo avance d'environ 2,5 m)
@@ -16304,7 +16329,10 @@ if (scenario === 'cooperative') {
         if (!TCO.monter(genre)) { log.push([`au volant du ${genre}`, false]); continue; }
         for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
         const a = TCO.aller(LC.cuverie);
-        log.push([`en ${genre}, du domaine à la cuverie de la coopérative (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs}) ; les roues jamais sous le sol (${(a.yMin * 100).toFixed(1)} cm)`, a.ok && a.yMin > -0.05]);
+        log.push([`en ${genre}, du domaine à la cuverie de la coopérative (${a.t} s, arrêté à ${a.d} m, en ${a.x}, ${a.z}) ; aucun choc (${a.chocs}) ; les roues jamais sous le sol (${(a.yMin * 100).toFixed(1)} cm)`, a.ok && a.yMin > -0.08]);
+        // (27/12/2026 : -8 cm, comme le banc hameaux sur la même route. La mesure est celle du milieu de la caisse : sur le dos
+        // de la route de la coopérative (relief.js BOSSES, 42 cm sur 12 m), les deux essieux du van posés de part et d'autre
+        // de la crête, le milieu de leur corde passe 6,5 cm sous elle sans qu'aucune roue ne s'enfonce)
         // le retour, jusqu'au portail (le demi-tour dans la cour)
         const b = TCO.aller({ x: 96, z: -276.6 });
         log.push([`en ${genre}, de la cuverie au portail, ressorti (${b.t} s, arrêté à ${b.d} m) ; aucun choc (${b.chocs})`, b.ok]);
@@ -17732,9 +17760,11 @@ if (scenario === 'nord') {
       CL.teleporter(88, -124, 0); const f15 = compte(15), f20 = compte(20.75), vis = FE.map(g => g.im.visible), f3 = compte(27); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 600; CL.step(10);
       log.push([`la nuit : ${lampes.filter(it => it.nuits.length).length} lampes sur ${lampes.length} ont leur flaque ; les fenêtres (${FE.map(g => g.F.length).join(' et ')}) : à 15 h ${f15.join(' et ')} allumées, à 20 h 45 ${f20.join(' et ')}, à 3 h ${f3.join(' et ')}`, lampes.length === 13 && lampes.every(it => it.nuits.length) && FE.length === 2 && f15.every(k => !k) && f20.every(k => k >= 8) && vis.every(Boolean) && f3.every(k => k <= 4)]);
       // 9. de loin, la silhouette ; sur place, le décor
-      CL.teleporter(-90, -20, 0); CL.step(30); CL.bench(3); const loin = N.groupes.map(g => !g.proche.visible && !g.det.visible);
+      // (27/12/2026 : de la départementale à l'ouest du domaine, comme le banc hameaux, et non plus de la cour : la portée est
+      // celle de tous les quartiers, lod.js QUARTIER, 174 m en 720 lignes au palier haut ; la cour est à 160 m des Hauts)
+      CL.teleporter(-150, 10, 0); CL.step(30); CL.bench(3); const loin = N.groupes.map(g => !g.proche.visible && g.loin.visible && !g.det.visible);
       CL.teleporter(82, -110, 0); CL.step(30); CL.bench(3); const pres = N.groupes[0].proche.visible;
-      log.push([`du domaine, seulement leur silhouette (${loin.join(', ')}) ; sur place, le décor de près (${pres})`, loin.every(Boolean) && pres]);
+      log.push([`de loin (la départementale, à l'ouest du domaine), seulement leur silhouette (${loin.join(', ')}) ; sur place, le décor de près (${pres})`, loin.every(Boolean) && pres]);
       // 10. les repères, la nature du sol
       const RP = N.reperes, NS = [['la rue des Hauts', 81.4, -92, 'asphalte'], ['la rue des Merisiers', 110, -170.3, 'asphalte'], ['un trottoir', 76.8, -92, 'paves'], ['la Cour des Hauts', 71, -87, 'gravier'], ['la placette', 75, -110, 'gravier'], ['le verger', 63, -72, 'herbe'], ['la sente', 96.2, -140, 'gravier'], ['le pré', 104, -136, 'herbe']].map(([nom, x, z, v]) => [nom, CL.natureSol(x, z), v]);
       log.push([`les repères : ${RP.length} (${RP.map(q => q.nom).join(', ')}) ; la nature du sol : ${NS.map(q => q[0] + ' ' + q[1]).join(', ')}`, RP.length >= 10 && new Set(RP.map(q => q.id)).size === RP.length && RP.filter(q => q.genre === 'quartier').length === 2 && RP.filter(q => q.genre === 'rue').length === 3 && NS.every(q => q[1] === q[2])]);
@@ -17762,6 +17792,10 @@ if (scenario === 'nord') {
   for (const genre of ['van', 'tracteur', 'remorque']) {
     const t = await ev(genre => {
       const auVolant = CL.remonter(genre === 'van' ? 'van' : 'tracteur'), tr = CL.tr, ct = CL.ctrl, J = CL.jeu, M = CL.mission, R = J.reseau, o = { auVolant, trajets: [] };
+      // (27/12/2026 : le van rangé au domaine avant les trajets du tracteur. Il restait là où finit son dernier trajet, à la
+      // placette, où finissent aussi deux trajets du tracteur : tant que le van y faisait un demi-tour de trop et s'arrêtait
+      // de travers, plus loin (pilote.js, le coin coupé), le tracteur passait ; arrêté dans sa file, il le retient)
+      if (genre !== 'van') { const l = J.lieux.van; CL.vehicule('van').p.placer(l.x, l.z, l.h); CL.step(2); }
       const poser = (x, z, h) => { if (genre === 'remorque') { if (CL.attelage.attelee) CL.attelage.deteler?.(); tr.placer(x, z, h); CL.attelage.poser(x - Math.sin(h) * 7.2, z - Math.cos(h) * 7.2, h); CL.mRem.groupe.visible = true; CL.attelage.atteler(tr); CL.attelage.aligner(); CL.step(3); } else { CL.teleporter(x, z, h); CL.step(3); } };
       const debout = CL.mobilier.liste.filter(it => it.etat === 'debout');
       const aller = (nom, d, c, tMax, passe) => {
@@ -20854,7 +20888,9 @@ if (scenario === 'noel') {
     M.forcer('beau'); NO.heure(4, 8); CL.teleporter(95, -45, 0);
     for (let i = 0; i < 300; i++) CL.step(1);
     r.fumee = { n: H.nFumee, actives: H.actives.length, vu: H.fumee.visible, loin: Math.max(...H.actives.map(c => Math.abs(c.x - 95) + Math.abs(c.z + 45))) };
-    CL.teleporter(150, 150, 0); for (let i = 0; i < 600; i++) CL.step(1);
+    // (27/12/2026 : dans les collines du sud-est, à 211 m de la première cheminée ; en 150, 150, le quartier du Stade et le
+    // Clos du Bourg ont posé les leurs à moins de 95 m)
+    CL.teleporter(200, 225, 0); for (let i = 0; i < 600; i++) CL.step(1);
     r.fumeeLoin = { n: H.nFumee, vu: H.fumee.visible };
     // par beau temps : ni traces, ni bonhomme, ni tas
     NO.heure(4, 10); marcher(-93, -58, 0);
@@ -20886,7 +20922,7 @@ if (scenario === 'noel') {
   console.log('l\'hiver :', JSON.stringify(hi));
   ok(hi.feux === '1 0.34 1 0.2' && hi.cheminees > 60, `${hi.cheminees} cheminées ; elles fument toutes le matin et le soir, une sur trois dans la journée, une sur cinq la nuit (${hi.feux})`);
   ok(hi.fumee.n > 20 && hi.fumee.n <= 96 && hi.fumee.actives > 0 && hi.fumee.actives <= 7 && hi.fumee.vu && hi.fumee.loin < 95, `à 8 h sur la place : ${hi.fumee.actives} cheminées fument (les plus proches, à ${Math.round(hi.fumee.loin)} m au plus), ${hi.fumee.n} bouffées`);
-  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, 'loin de toute maison (dans les champs du sud-est) : plus une bouffée, plus d\'appel de dessin');
+  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, 'loin de toute maison (dans les collines du sud-est) : plus une bouffée, plus d\'appel de dessin');
   ok(hi.beau.traces === 0 && !hi.beau.vu && !hi.beau.bonhomme && !hi.beau.tas && !hi.beau.glacons, 'par beau temps : aucune trace de pas dans la cour, ni bonhomme, ni tas de neige, ni glaçons');
   ok(hi.neige.uni === 1 && hi.neige.traces >= 6 && hi.neige.vu, `sous la neige posée, dans la cour (gravier) : ${hi.neige.traces} empreintes en 4 s de marche`);
   ok(hi.route === 0 && hi.hangar === 0, `aucune sur la chaussée de la départementale (${hi.route}), que la neige laisse dégagée, ni sous le hangar (${hi.hangar})`);
