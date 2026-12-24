@@ -17,6 +17,7 @@ import { construireCooperative } from './cooperative.js'; // la cave coopérativ
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
+import { construireBosses } from './bosses.js'; // (les bosses où l'on saute : relief.js BOSSES)
 import { construireNoel } from './noel.js'; // Noël au village : le sapin de la place, les guirlandes, les couronnes, leurs lumières
 import { construireHiver } from './hiver.js'; // les cheminées qui fument, les traces dans la neige, le bonhomme de neige
 import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
@@ -5206,6 +5207,7 @@ export function* construireMonde(scene, col, opts) {
   relaisCroisee(); // (le relais routier de la départementale : un restaurateur à découvrir)
   const chevet = rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
   const vieuxBourg = construireVieuxBourg({ bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe: SANS_HERBE, planter, panneau }); // (le Vieux Bourg, autour de l'église : vieuxbourg.js)
+  construireBosses({ bati, panneau, sansHerbe: SANS_HERBE }); // (les ralentisseurs, le tremplin, la butte : bosses.js, relief.js BOSSES)
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });

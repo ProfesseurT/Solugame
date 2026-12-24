@@ -59,7 +59,9 @@ export class Camera {
     // le mode sport (vehicules.js : SPORT ; engin.ms 0..1) : un peu plus bas et plus près, le champ qui s'ouvre de 3 degrés,
     // et encore de 6 lancé (de 6 à 24 m/s : kms) ; plus bas, l'image qui vibre un peu à haute vitesse
     const ms = vehicule && engin ? engin.ms || 0 : 0, kms = ms * Math.min(1, Math.max(0, (av - 6) / 18));
-    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) * (1 - 0.12 * sport) * (1 - 0.06 * ms) : 6.2 + 0.5 * kv) * this.zoom;
+    // (en l'air, vehicules.js : elle recule un peu, d'autant que le saut est haut)
+    const vol = vehicule && engin && engin.haut > 0 ? Math.min(3, engin.haut * 0.9) : 0;
+    const dist = (vehicule ? (9.4 + 2.8 * kv + 1.8 * grand + 5.2 * car) * (1 - 0.36 * velo) * (1 - 0.12 * sport) * (1 - 0.06 * ms) + vol : 6.2 + 0.5 * kv) * this.zoom;
     const haut = (vehicule ? (4.6 + 0.8 * kv + 2.2 * grand + 1.9 * car) * (1 - 0.4 * velo) * (1 - 0.24 * sport) * (1 - 0.08 * ms) : 3.0) * (0.75 + 0.25 * this.zoom);
     const kd = pret ? lisser(dt, 2.2) : 1;
     this.dist += (dist - this.dist) * kd; this.haut += (haut - this.haut) * kd;

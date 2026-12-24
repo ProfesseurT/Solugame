@@ -2,7 +2,7 @@
 // (sur la file de droite), règle sa vitesse dans les virages, ralentit derrière une voiture et s'arrête à la destination.
 // Le joueur reprend la main dès qu'il glisse le doigt sur le côté (main.js).
 import { borne } from './outils.js';
-import { procheRoute, procheGarenne } from './relief.js';
+import { procheRoute, procheGarenne, vitesseBosse } from './relief.js';
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : on les contourne, ou l'on s'arrête devant)
 
 const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la départementale (on roule à droite)
@@ -265,6 +265,7 @@ export class Pilote {
     let vc = (tr.croisiere || CROISIERE[genre] || 8) * (tr.kCroisiere || 1) * (1 - 0.75 * Math.min(1, Math.abs(delta) / T.braqMax));
     if (lon <= 0.5) vc = 2.2;
     if (tr.vignes) vc = Math.min(vc, T.vmaxVigne * 0.85);
+    vc = Math.min(vc, vitesseBosse(pos.x, pos.z, sx, cz, 2.2, (tr.d.emp || 2.6) + 1.5)); // (un ralentisseur devant : au pas, relief.js BOSSES)
     if (cible) {
       const d = Math.hypot(cible.x - pos.x, cible.z - pos.z);
       vc = Math.min(vc, d < 4.2 ? 0 : Math.sqrt(2 * 2.4 * (d - 4.2)));

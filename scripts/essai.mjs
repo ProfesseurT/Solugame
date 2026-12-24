@@ -2991,7 +2991,9 @@ if (scenario === 'carnet2') {
     const J = CL.jeu, S = CL.succes, C = CL.chariots, log = [];
     T2.aPied(); T2.eloigner();
     const R0 = C.rangs[0], n0 = R0.l.length;
-    J.joueur.placer(R0.x, R0.zb + 0.8, Math.PI); CL.step(5);
+    // (teleporter : la caméra derrière soi, tournée vers la file ; elle gardait le cap d'où l'on venait, et « vers le nord »
+    // en dépendait : le van arrivé autrement devant l'épicerie, depuis les ralentisseurs, on poussait le chariot de travers)
+    CL.teleporter(R0.x, R0.zb + 0.8, Math.PI); CL.step(5);
     const t = C.action(J.joueur) && C.action(J.joueur).txt; CL.agir(); CL.step(60);
     const sorti = !!C.tenu && R0.l.length === n0 - 1, avant = S.compteur('chariots');
     CL.ctrl.fleches = true;
@@ -15120,10 +15122,10 @@ if (scenario === 'tunnel') {
       let bas = 99, ecart = 0, chocs = 0, t = 0, arrive = false;
       for (; t < max * 60; t++) {
         const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
-        if (d < 2) { arrive = true; break; }
+        if (d < 2 || (p.air && d < 7)) { arrive = true; break; } // (en plein saut par-dessus le but : arrivé ; le moteur de gravité des véhicules)
         let e = Math.atan2(dx, dz) - p.h; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
         CL.ctrl.kx = Math.max(-1, Math.min(1, -e * 3)); CL.ctrl.ky = -gaz; CL.step(1);
-        bas = Math.min(bas, p.pos.y); ecart = Math.max(ecart, Math.abs(p.pos.y - R.sol(p.pos.x, p.pos.z, 20)));
+        bas = Math.min(bas, p.pos.y); ecart = Math.max(ecart, Math.abs(p.pos.y - R.sol(p.pos.x, p.pos.z, 20)) - (p.haut || 0)); // (haut : en plein saut sur la crête, le moteur de gravité des véhicules ; pas une chute dans le tunnel)
         if (p.chocVu > 0.15 || p.frotte > 0.5) chocs++;
       }
       CL.ctrl.kx = 0; CL.ctrl.ky = 1; for (let k = 0; k < 120 && Math.abs(p.v) > 0.3; k++) CL.step(1); CL.ctrl.ky = 0; CL.step(5);
@@ -19043,8 +19045,8 @@ if (scenario === 'saut') {
   const r = await ev(() => {
     CL.jouer(); CL.step(30); CL.remonter('van'); const tr = CL.tr, o = {};
     let succes = 0; addEventListener('tg-succes', e => { if (e.detail === 'saut') succes++; });
-    const essai = (x, z, h, n, colle) => {
-      CL.teleporter(x, z, h); CL.step(5); CL.ctrl.ky = -1; tr.sansSaut = !!colle;
+    const essai = (x, z, h, n, colle, vDep = 0) => {
+      CL.teleporter(x, z, h); CL.step(5); CL.ctrl.ky = -1; tr.sansSaut = !!colle; if (vDep) tr.v = vDep;
       const R = { sauts: 0, haut: 0, vol: 0, sous: 0, gain: 0, cap: 0, vmax: 0 }; let air = false, v0 = 0, h0 = 0;
       for (let i = 0; i < n; i++) {
         CL.step(1);
@@ -19056,19 +19058,229 @@ if (scenario === 'saut') {
       R.fin = [tr.air, tr.haut, tr.atterri]; return R;
     };
     o.plat = essai(0, 4, Math.PI / 2, 600); o.trottoir = essai(80, 14, Math.PI, 300);
-    o.colline = essai(100, 330, Math.PI, 900); o.ouest = essai(-240, 240, Math.PI * 0.75, 900);
+    o.colline = essai(100, 330, Math.PI, 900);
+    // (le tremplin du pré des Varennes, relief.js BOSSES, abordé à 19 m/s ; avant le moteur de gravité : les collines de l'ouest)
+    { const b = CL.relief.BOSSES.find(q => q.nom === 'tremplin'), d = b.L / 2 + 22; o.ouest = essai(b.x - b.sx * d, b.z - b.sz * d, b.cap, 420, false, 19); }
     o.succes = succes;
-    o.colle = essai(100, 330, Math.PI, 900, true);
+    { const b = CL.relief.BOSSES.find(q => q.nom === 'tremplin'), d = b.L / 2 + 22; o.colle = essai(b.x - b.sx * d, b.z - b.sz * d, b.cap, 420, true, 19); }
     return o;
   });
   const f2 = v => v.toFixed(2);
   ok(r.plat.sauts === 0 && r.plat.haut === 0 && r.trottoir.sauts === 0, `sur le plat de la départementale (${r.plat.vmax.toFixed(1)} m/s) et en travers d'un trottoir : les roues ne quittent pas le sol (${r.plat.sauts} et ${r.trottoir.sauts} sauts)`);
-  ok(r.colline.sauts >= 1 && r.colline.haut > 0.1 && r.ouest.sauts >= 1 && r.ouest.haut > 0.1, `dans les collines, lancé (${r.colline.vmax.toFixed(1)} et ${r.ouest.vmax.toFixed(1)} m/s) : on décolle (${r.colline.sauts} et ${r.ouest.sauts} sauts, ${f2(r.colline.haut)} et ${f2(r.ouest.haut)} m de haut, ${f2(r.colline.vol)} et ${f2(r.ouest.vol)} s en l'air)`);
-  ok(r.colline.haut < 3 && r.ouest.haut < 3 && r.colline.sous > -0.5 && r.ouest.sous > -0.5, `un saut reste un saut (moins de 3 m), jamais sous le sol (${f2(r.colline.sous)} m au plus bas, au milieu de l'empattement sur une crête)`);
+  ok(r.colline.sauts >= 1 && r.colline.haut > 0.1 && r.ouest.sauts >= 1 && r.ouest.haut > 1.5, `dans les collines et sur le tremplin, lancé (${r.colline.vmax.toFixed(1)} et ${r.ouest.vmax.toFixed(1)} m/s) : on décolle (${r.colline.sauts} et ${r.ouest.sauts} sauts, ${f2(r.colline.haut)} et ${f2(r.ouest.haut)} m de haut, ${f2(r.colline.vol)} et ${f2(r.ouest.vol)} s en l'air)`);
+  ok(r.colline.haut < 3 && r.ouest.haut < 5 && r.colline.sous > -0.5 && r.ouest.sous > -0.5, `un saut reste un saut (moins de 3 m dans les collines, de 5 sur le tremplin), jamais sous le sol (${f2(r.colline.sous)} m au plus bas, au milieu de l'empattement sur une crête)`);
   ok(r.colline.gain < 0.05 && r.colline.cap < 0.02 && r.ouest.gain < 0.05, `en l'air, ni moteur ni direction : la vitesse ne monte pas (${f2(r.colline.gain)} m/s), le cap ne tourne pas (${r.colline.cap.toFixed(3)} rad)`);
   ok(!r.colline.fin[0] && r.colline.fin[1] === 0 && r.colline.fin[2] === 0, `arrêté : retombé sur ses roues (en l'air : ${r.colline.fin[0]}), l'atterrissage lu par le jeu puis effacé (${r.colline.fin[2]})`);
   ok(r.succes >= 1, `le succès du carnet est prévenu (« saut », ${r.succes} fois)`);
-  ok(r.colle.sauts === 0 && r.colle.haut === 0, `une remorque attelée (colle) : jamais de saut (${r.colle.sauts})`);
+  ok(r.colle.sauts === 0 && r.colle.haut === 0, `une remorque attelée (colle), sur le tremplin à 19 m/s : jamais de saut (${r.colle.sauts})`);
+}
+
+if (scenario === 'gravite' && process.env.GRAVITE !== 'captures') {
+  // Le moteur de gravité des véhicules (vehicules.js SUSP, SAUT ; relief.js BOSSES ; Teddy, 25/12/2026 : « tu améliores [...]
+  // le moteur de gravité »). La physique seule, hors de la boucle du jeu (tr.update, la vitesse tenue : gaz NaN), pour chaque
+  // véhicule et chaque bosse à plusieurs vitesses : la hauteur, le temps en l'air, la longueur du saut, comparés à un
+  // projectile sous g parti avec la vitesse verticale du décollage ; à 30, 60 et 120 images/s ; jamais sous le sol, jamais
+  // retourné ; rien sur le plat ; la plongée au freinage, le cabrage, le roulis, le tassement du van chargé ; `colle` (une
+  // remorque) : rien ne décolle ; puis dans le jeu : la conduite assistée et les voitures de la départementale passent les
+  // ralentisseurs au pas ; le coût d'un pas. GRAVITE=captures : la rafale d'un saut et les ralentisseurs, jour et nuit.
+  const r = await ev(() => {
+    CL.jouer(); CL.step(30);
+    const J = CL.jeu, col = CL.col, R = CL.relief, B = Object.fromEntries(R.BOSSES.map(b => [b.nom, b])), o = { bosses: R.BOSSES.map(b => b.nom) };
+    const prendre = g => { g.src = CL.sourcesGarees.find(S => S.liste().includes(g)); CL.teleporter(g.x + Math.cos(g.h) * 2.1, g.z - Math.sin(g.h) * 2.1, g.h); CL.step(2); CL.prendreVoiture(g); CL.finirGeste(2400); CL.step(3); const v = J.veh; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } return v; };
+    const V = {}; for (const v of J.vehicules) V[v.genre] = v.p;
+    try { V.voiture = prendre(CL.GAREES.find(g => !g.pris && g.m.userData.nom !== 'sport')).p; } catch (e) { o.errV = String(e); }
+    try { V.vrille = prendre(J.lieux.sport).p; } catch (e) { o.errS = String(e); }
+    o.genres = Object.keys(V).map(k => k + (V[k] ? '' : ' (absent)'));
+    let t = 100;
+    // le dessous des quatre roues DESSINÉES (le maillage : les pivots avant, l'essieu arrière dans le repère du châssis)
+    // par rapport au sol d'en dessous : jamais dedans (m ; le grain du sol et l'arrondi des angles : 3 cm)
+    const P3 = new J.joueur.pos.constructor();
+    const sousRoues = tr => {
+      const m = tr.m, D = tr.d; m.groupe.updateMatrixWorld(true); let s = 9;
+      for (const pv of m.pivots) { pv.getWorldPosition(P3); s = Math.min(s, P3.y - (D.yAv ?? D.rAv) - R.sol(P3.x, P3.z, tr.pos.y)); }
+      for (const k of [1, -1]) { P3.set(k * (D.xAr ?? 0.98), 0, D.zAr ?? -0.9).applyMatrix4(m.groupe.matrixWorld); s = Math.min(s, P3.y - R.sol(P3.x, P3.z, tr.pos.y)); }
+      return Math.min(s, tr.pp + 0.25); // (et la caisse : jamais 25 cm sous sa place)
+    };
+    // une passe : le véhicule posé à 14 m du pied de la bosse, lancé à v (tenue), jusqu'à 45 m après ; sens : -1, à rebours
+    const passe = (tr, b, v, fps = 60, sens = 1, opt = {}) => {
+      const dt = 1 / fps, cap = b.cap + (sens < 0 ? Math.PI : 0), fx = Math.sin(cap), fz = Math.cos(cap), d0 = b.L / 2 + 14 + (opt.elan || 0);
+      tr.colle = false; tr.charge = opt.charge || 0; tr.placer(b.x - fx * d0 + (opt.w || 0) * fz, b.z - fz * d0 - (opt.w || 0) * fx, cap + (opt.biais || 0));
+      for (let i = 0; i < fps * 0.6; i++) tr.update(dt, 0, 0, col, [], t += dt);
+      const M = { sauts: 0, haut: 0, vol: 0, long: 0, sous: 0, tg: 0, rl: 0, pp: 0, att: 0, talon: 0, vy0: 0, pic: 0, picB: 0, gm: 0, gN: 0, nan: 0, vFin: 0, cap: 0 };
+      let air = false, y0 = 0, yMax = 0, vyP = 0, tA = 0, h0 = 0;
+      for (let i = 0; i < fps * 6; i++) {
+        if (!opt.lache) tr.v = Math.max(tr.v, v * 0.94); if (i === 0) tr.v = v; tr.colle = !!opt.colle;
+        tr.update(dt, NaN, 0, col, [], t += dt);
+        if (!Number.isFinite(tr.pos.y + tr.yc + tr.ct + tr.cr + tr.v)) M.nan++;
+        if (tr.air && !air) { M.sauts++; y0 = tr.yc; yMax = y0; vyP = tr.vy; M.vy0 = Math.max(M.vy0, tr.vy); tA = 0; h0 = tr.h; }
+        if (tr.air) {
+          M.haut = Math.max(M.haut, tr.haut); M.vol = Math.max(M.vol, tr.tSaut); M.long = Math.max(M.long, tr.dSaut); M.cap = Math.max(M.cap, Math.abs(tr.h - h0));
+          if (tr.yc > yMax) yMax = tr.yc;
+          if (air && tr.vol) { M.gm += (vyP - tr.vy) / dt; M.gN++; } // (la pesanteur mesurée en vol)
+          if (tr.vy <= 0 && vyP > 0) { M.pic = yMax - y0; M.picB = M.vy0 * M.vy0 / (2 * 9.81); }
+          vyP = tr.vy;
+        }
+        air = tr.air;
+        M.sous = Math.min(M.sous, sousRoues(tr));
+        M.tg = Math.max(M.tg, Math.abs(tr.solTg + tr.tg)); M.rl = Math.max(M.rl, Math.abs(tr.solRl + tr.rl)); M.pp = Math.min(M.pp, tr.pp);
+        M.att = Math.max(M.att, tr.atterri); M.talon = Math.max(M.talon, tr.talon); tr.atterri = 0; tr.talon = 0;
+        const lo = (tr.pos.x - b.x) * fx + (tr.pos.z - b.z) * fz;
+        if (lo > b.L / 2 + (opt.apres || 22) && !tr.air) break;
+      }
+      M.gm = M.gN ? M.gm / M.gN : 0; M.vFin = tr.v;
+      for (let i = 0; i < fps * 6 && (i < fps * 1.5 || tr.air || tr.v > 0.5); i++) { tr.update(dt, tr.v > 0.5 ? -0.6 : 0, 0, col, [], t += dt); M.sous = Math.min(M.sous, sousRoues(tr)); } // (on freine, on se pose)
+      M.fin = [tr.air, +tr.haut.toFixed(3), +Math.abs(tr.tg).toFixed(3), +Math.abs(tr.rl).toFixed(3)];
+      return M;
+    };
+    // 1. chaque véhicule sur chaque bosse, à trois vitesses (au pas, vite, à fond)
+    o.table = [];
+    for (const [g, tr] of Object.entries(V)) {
+      if (!tr) continue;
+      const vm = Math.min(tr.T.vmax, 30);
+      for (const b of R.BOSSES) for (const v of [b.ralentir || 5, vm * 0.6, vm]) o.table.push({ g, b: b.nom, v, ...passe(tr, b, v) });
+      for (const b of [B.butte, B.cooperative]) o.table.push({ g, b: b.nom + ' (à rebours)', v: vm, ...passe(tr, b, vm, 60, -1) });
+      o.table.push({ g, b: 'tremplin (à rebours)', v: vm, ...passe(tr, B.tremplin, vm, 60, -1, { lache: true }) }); // (son talus raide, pris à l'envers, la vitesse lâchée)
+      o.table.push({ g, b: 'butte (de biais)', v: vm, ...passe(tr, B.butte, vm, 60, 1, { biais: 0.3, w: 2 }) });
+      o.table.push({ g, b: 'tremplin (une roue)', v: vm, ...passe(tr, B.tremplin, vm, 60, 1, { w: 3.2 }) });
+    }
+    // 2. les mêmes sauts à 30, 60 et 120 images/s
+    o.fps = [];
+    for (const [g, b, v] of [['van', 'tremplin', 15], ['voiture', 'butte', 20], ['voiture', 'bourg-ouest', 20], ['tracteur', 'chemin', 12], ['van', 'cooperative', 17]]) if (V[g]) o.fps.push({ g, b, v, m: [30, 60, 120].map(f => passe(V[g], B[b], v, f)) });
+    // 3. la Vrille, très vite (40 m/s) sur le tremplin et le plateau
+    if (V.vrille) o.vrille = [passe(V.vrille, B.tremplin, 40, 60, 1, { apres: 70 }), passe(V.vrille, B['bourg-ouest'], 45, 60, 1, { apres: 40 }), passe(V.vrille, B.butte, 40, 60, 1, { apres: 70 })];
+    // 4. collé au sol (une remorque attelée, le traitement) : rien ne décolle
+    o.colle = [passe(V.van, B.tremplin, 17, 60, 1, { colle: true }), passe(V.tracteur, B.butte, 14, 60, 1, { colle: true }), passe(V.tracteur, B.cooperative, 14, 60, 1, { colle: true })];
+    // 5. sur le plat : la départementale à fond, dix secondes ; la plongée au freinage, le cabrage, le roulis en virage
+    o.plat = {};
+    for (const [g, tr] of Object.entries(V)) {
+      if (!tr) continue;
+      const dt = 1 / 60, m = { air: 0, haut: 0, v: 0, plonge: 0, cabre: 0, roulis: 0, porte: [9, 0] };
+      tr.colle = false; tr.charge = 0; tr.placer(-330, 8.4, Math.PI / 2);
+      for (let i = 0; i < 600; i++) { tr.update(dt, 1, 0, col, [], t += dt); if (tr.air) m.air++; m.haut = Math.max(m.haut, tr.haut); if (i > 20) m.cabre = Math.min(m.cabre, tr.tg); m.porte[0] = Math.min(m.porte[0], tr.porteAv, tr.porteAr); m.porte[1] = Math.max(m.porte[1], tr.porteAv, tr.porteAr); if (tr.pos.x > -150) break; }
+      m.v = tr.v;
+      for (let i = 0; i < 240 && tr.v > 0.5; i++) { tr.update(dt, -1, 0, col, [], t += dt); m.plonge = Math.max(m.plonge, tr.tg); if (tr.air) m.air++; }
+      // (un virage à gauche tenu, sur le parking du supermarché : assez de place)
+      tr.placer(-150, 8.4, Math.PI / 2);
+      for (let i = 0; i < 500; i++) { tr.update(dt, tr.v < Math.min(11, tr.T.vmax * 0.8) ? 1 : 0.3, i > 200 ? 0.6 : 0, col, [], t += dt); if (i > 260) m.roulis = Math.max(m.roulis, tr.rl); if (tr.air) m.air++; }
+      m.es = tr.es; o.plat[g] = m;
+    }
+    // 6. le van chargé (18 cartons) : l'arrière se tasse ; il saute moins haut
+    {
+      const tr = V.van, dt = 1 / 60, pose = c => { tr.charge = c; tr.placer(-150, 8.4, Math.PI / 2); for (let i = 0; i < 180; i++) tr.update(dt, 0, 0, col, [], t += dt); return { ar: tr.pp + Math.tan(tr.tg) * -(tr.d.zAr ?? -0.9), av: tr.pp - Math.tan(tr.tg) * (tr.d.zAv ?? 1.35), tg: tr.tg }; };
+      o.charge = { vide: pose(0), plein: pose(18), sautVide: passe(tr, B.cooperative, 17), sautPlein: passe(tr, B.cooperative, 17, 60, 1, { charge: 18 }) }; tr.charge = 0;
+    }
+    // 7. le coût d'un pas d'image (la conduite entière, suspension comprise), sur le plat et sur une bosse
+    {
+      const tr = V.voiture || V.van, dt = 1 / 60; tr.placer(-150, 8.4, Math.PI / 2); tr.v = 12;
+      const N = 20000, t0 = performance.now(); for (let i = 0; i < N; i++) { tr.update(dt, NaN, 0, col, [], t += dt); if (tr.pos.x > 150) { tr.pos.x = -150; tr.sx = -150; } }
+      o.cout = (performance.now() - t0) / N * 1000;
+      const t1 = performance.now(); for (let i = 0; i < N; i++) tr.sync(dt, t += dt);
+      o.coutSync = (performance.now() - t1) / N * 1000;
+    }
+    for (const tr of Object.values(V)) if (tr) { tr.colle = false; tr.charge = 0; }
+    // 8. dans le jeu : la conduite assistée (le doigt posé, la tournée : du domaine à l'épicerie par le plateau de l'entrée
+    // du bourg) et les voitures de la départementale passent les ralentisseurs au pas
+    {
+      const K = CL.ctrl, b = B['bourg-ouest'];
+      CL.remonter('van'); const tr = CL.tr; CL.teleporter(-20, 11.6, Math.PI / 2); CL.step(5);
+      const m = { vAvant: 0, vSur: 0, air: 0, arrive: false, pilote: 0, autos: [], n: 0 };
+      for (let i = 0; i < 60 * 40 && tr.pos.x < b.x + 14; i++) {
+        K.id = 7; K.jx = 0; K.jy = -0.3; CL.step(1); if (Math.abs(tr.pos.z - 11.6) > 0.5) K.jx = tr.pos.z > 11.6 ? -0.3 : 0.3;
+        if (J.pilote) m.pilote++;
+        if (tr.pos.x < b.x - 16) m.vAvant = Math.max(m.vAvant, tr.v);
+        if (Math.abs(tr.pos.x - b.x) < b.L / 2) m.vSur = Math.max(m.vSur, tr.v);
+        if (tr.air) m.air++;
+      }
+      m.arrive = tr.pos.x >= b.x + 14; K.id = null; K.jy = 0; CL.step(30);
+      // (les voitures : deux minutes de circulation, la vitesse de celles qui sont sur un plateau)
+      const autos = CL.voitures(); let sur = 0, vmax = 0, loin = 0;
+      for (let i = 0; i < 60 * 120; i++) {
+        CL.step(1);
+        for (const a of autos) for (const q of [B['bourg-ouest'], B['bourg-est']]) { if (Math.abs(a.x - q.x) < q.L / 2 && Math.abs(a.z - 10) < 3.4) { sur++; vmax = Math.max(vmax, a.v); } else if (Math.abs(a.x - q.x) > 60) loin = Math.max(loin, a.v); }
+      }
+      m.autos = [sur, vmax, loin]; o.jeu = m;
+    }
+    return o;
+  });
+  const f2 = v => (+v).toFixed(2), f1 = v => (+v).toFixed(1), T = r.table;
+  console.log(`les bosses : ${r.bosses.join(', ')} ; les véhicules : ${r.genres.join(', ')}${r.errV ? ' ; ' + r.errV : ''}${r.errS ? ' ; ' + r.errS : ''}`);
+  console.log('véhicule   bosse                    m/s  sauts haut(m) vol(s) long(m) vy0   pic/balistique  g mesuré  atterri talon  tangage roulis');
+  for (const l of T) console.log(`${l.g.padEnd(10)} ${l.b.padEnd(24)} ${f1(l.v).padStart(4)}  ${l.sauts}     ${f2(l.haut)}    ${f2(l.vol)}   ${f1(l.long).padStart(5)}   ${f2(l.vy0)}  ${f2(l.pic)}/${f2(l.picB)}       ${f2(l.gm)}      ${f1(l.att)}     ${f1(l.talon)}   ${f1(l.tg * 57.3)}°   ${f1(l.rl * 57.3)}°`);
+  const tous = [...T, ...(r.vrille || []), ...r.colle, ...r.fps.flatMap(x => x.m)];
+  for (const l of tous) if (l.sous < -0.1 || l.tg > 1.05 || l.rl > 0.9 || l.fin[0] || l.fin[2] >= 0.12 || l.fin[3] >= 0.12) console.log(`  à voir : ${l.g || '?'} ${l.b || '?'} ${l.v || ''} : sous ${f2(l.sous)} m (caisse ${f2(l.pp)}), tangage ${f1(l.tg * 57.3)}°, roulis ${f1(l.rl * 57.3)}°, fin ${l.fin}`);
+  ok(r.genres.length >= 5 && !r.genres.some(g => g.includes('absent')), `cinq véhicules essayés au moins : ${r.genres.join(', ')}`);
+  ok(tous.every(l => l.nan === 0), 'aucun nombre perdu (NaN) dans aucune passe');
+  const sous = Math.min(...tous.map(l => l.sous));
+  const sousT = Math.min(...T.filter(l => !l.b.startsWith('tremplin')).map(l => l.sous));
+  ok(sous > -0.1 && sousT > -0.05, `jamais sous le sol : le dessous des roues dessinées à ${f2(sousT)} m du sol au plus bas (${f2(sous)} à la lèvre et au pied du tremplin, une cassure de 31 degrés : le châssis dessiné est rigide), la caisse jamais à plus de 25 cm sous sa place (${tous.length} passes)`);
+  const tgM = Math.max(...tous.map(l => l.tg)), rlM = Math.max(...tous.map(l => l.rl));
+  ok(tgM < 1.05 && rlM < 0.9, `jamais retourné : ${f1(tgM * 57.3)} degrés de tangage et ${f1(rlM * 57.3)} de roulis au plus (par rapport à l'horizon, sur le talus du tremplin : 31 degrés de pente)`);
+  ok(tous.every(l => !l.fin[0] && l.fin[2] < 0.12 && l.fin[3] < 0.12), 'toujours retombé sur ses roues, la caisse d\'aplomb, une fois arrêté après la passe');
+  // au pas, les ralentisseurs ne font décoller personne ; vite, on décolle
+  const RAL = ['bourg-ouest', 'bourg-est', 'place', 'clos', 'cooperative', 'chemin'], auPas = T.filter(l => RAL.includes(l.b) && l.v <= 6.6);
+  ok(auPas.every(l => l.sauts === 0 && l.talon < 1.2), `les ralentisseurs au pas (${auPas.length} passes de 4 à 6,5 m/s) : aucun saut, aucun talonnage (${f1(Math.max(...auPas.map(l => l.talon)))} m/s au plus)`);
+  const vite = T.filter(l => (l.g === 'voiture' || l.g === 'van') && ['cooperative', 'chemin', 'tremplin', 'butte'].includes(l.b) && l.v > 16);
+  ok(vite.every(l => l.sauts >= 1), `à fond en voiture et en van, on décolle sur le dos de la coopérative, le chemin, le tremplin et la butte : ${vite.map(l => `${l.g} ${l.b} ${f2(l.haut)} m ${f2(l.vol)} s ${f1(l.long)} m`).join(' ; ')}`);
+  const grand = T.filter(l => l.b === 'tremplin' && (l.g === 'voiture' || l.g === 'van') && l.v > 16);
+  ok(grand.every(l => l.haut > 1.5 && l.vol > 0.9 && l.long > 15 && l.haut < 6), `le tremplin vaut le coup : ${grand.map(l => `${l.g} à ${f1(l.v)} m/s : ${f2(l.haut)} m de haut, ${f2(l.vol)} s, ${f1(l.long)} m`).join(' ; ')}`);
+  // la balistique : en vol, la pesanteur seule ; le sommet où le met la vitesse verticale du décollage
+  const vols = tous.filter(l => l.gN > 8), gMin = Math.min(...vols.map(l => l.gm)), gMax = Math.max(...vols.map(l => l.gm));
+  ok(vols.length > 10 && gMin > 9.6 && gMax < 10.0, `en vol, la pesanteur seule : de ${f2(gMin)} à ${f2(gMax)} m/s² mesurés sur ${vols.length} sauts (9,81)`);
+  const pics = tous.filter(l => l.sauts === 1 && l.picB > 0.15), ecart = Math.max(...pics.map(l => Math.abs(l.pic - l.picB) / l.picB));
+  ok(pics.length > 5 && ecart < 0.08, `le sommet d'un saut est celui d'un projectile parti à la même vitesse verticale : ${f1(ecart * 100)} % d'écart au plus sur ${pics.length} sauts`);
+  // les mêmes résultats à 30, 60 et 120 images/s
+  for (const x of r.fps) {
+    const h = x.m.map(m => m.haut), v = x.m.map(m => m.vol), eh = Math.max(...h) - Math.min(...h), evol = Math.max(...v) - Math.min(...v);
+    ok(eh < Math.max(0.04, 0.1 * Math.max(...h)) && evol < 0.09, `${x.g} sur ${x.b} à ${x.v} m/s, à 30, 60 et 120 images/s : ${h.map(f2).join(', ')} m de haut ; ${v.map(f2).join(', ')} s en l'air ; ${x.m.map(m => f1(m.long)).join(', ')} m`);
+  }
+  if (r.vrille) ok(r.vrille.every(l => l.nan === 0 && l.sous > -0.1 && l.haut < 9 && !l.fin[0]), `la Vrille à 40 et 45 m/s : le tremplin ${f2(r.vrille[0].haut)} m, ${f2(r.vrille[0].vol)} s, ${f1(r.vrille[0].long)} m ; le plateau ${f2(r.vrille[1].haut)} m, ${f1(r.vrille[1].long)} m ; la butte ${f2(r.vrille[2].haut)} m, ${f1(r.vrille[2].long)} m ; retombée sur ses roues`);
+  ok(r.colle.every(l => l.sauts === 0 && l.haut === 0), `collé au sol (une remorque attelée, le traitement) : rien ne décolle sur le tremplin, la butte et le dos (${r.colle.map(l => l.sauts).join(', ')} sauts) ; la suspension vit (la caisse à ${f2(Math.min(...r.colle.map(l => l.pp)))} m)`);
+  // sur le plat
+  const P = r.plat, G = Object.keys(P);
+  ok(G.every(g => P[g].air === 0 && P[g].haut === 0), `sur le plat, à fond puis frein à fond puis en virage : jamais en l'air (${G.map(g => `${g} ${f1(P[g].v)} m/s`).join(', ')})`);
+  ok(G.every(g => P[g].porte[0] === 1 && P[g].porte[1] === 1), `sur le plat en ligne droite, le sol rend à chaque essieu son poids (1, sans retouche de la tenue de route) : ${G.map(g => P[g].porte.join(' à ')).join(' ; ')}`);
+  ok(G.every(g => P[g].plonge > 0.004 && P[g].cabre < -0.001 && P[g].roulis > 0.004), `la caisse plonge au freinage, se cabre à l'accélération, penche vers l'extérieur du virage : ${G.map(g => `${g} ${f1(P[g].plonge * 57.3)}°, ${f1(P[g].cabre * 57.3)}°, ${f1(P[g].roulis * 57.3)}°`).join(' ; ')}`);
+  if (P.voiture && P.tracteur && P.enjambeur) ok(P.enjambeur.roulis > P.voiture.roulis && P.van.plonge > P.tracteur.plonge * 0.8, `chacun son caractère : l'enjambeur penche plus qu'une voiture (${f1(P.enjambeur.roulis * 57.3)}° contre ${f1(P.voiture.roulis * 57.3)}°), le van plonge (${f1(P.van.plonge * 57.3)}°), le tracteur est raide (${f1(P.tracteur.plonge * 57.3)}°)`);
+  const C = r.charge;
+  ok(C.plein.ar < C.vide.ar - 0.03 && C.plein.ar > C.vide.ar - 0.12 && Math.abs(C.vide.ar) < 0.01, `le van chargé de 18 cartons : l'arrière se tasse de ${f1((C.vide.ar - C.plein.ar) * 100)} cm (l'avant de ${f1((C.vide.av - C.plein.av) * 100)}) ; à vide, à sa place (${f1(C.vide.ar * 100)} cm)`);
+  console.log(`le van sur le dos de la coopérative à 17 m/s : à vide ${f2(C.sautVide.haut)} m, ${f2(C.sautVide.vol)} s, talonnage ${f1(C.sautVide.talon)} ; plein ${f2(C.sautPlein.haut)} m, ${f2(C.sautPlein.vol)} s, talonnage ${f1(C.sautPlein.talon)}`);
+  ok(r.cout < 40, `un pas d'image de la conduite, suspension comprise : ${f1(r.cout)} µs (la suspension et le dessin seuls : ${f1(r.coutSync)} µs)`);
+  const Jm = r.jeu;
+  ok(Jm.arrive && Jm.vAvant > 9 && Jm.vSur < 6.2 && Jm.air === 0, `la conduite assistée (le doigt posé, en van) : ${f1(Jm.vAvant)} m/s avant, ${f1(Jm.vSur)} m/s au plus sur le plateau de l'entrée du bourg, jamais en l'air`);
+  ok(Jm.autos[0] > 30 && Jm.autos[1] < 6.2 && Jm.autos[2] > 8, `les voitures de la départementale : ${f1(Jm.autos[1])} m/s au plus sur les plateaux (${Jm.autos[0]} images dessus), ${f1(Jm.autos[2])} m/s ailleurs`);
+}
+
+if (scenario === 'gravite' && process.env.GRAVITE === 'captures') {
+  // les ralentisseurs, de jour et de nuit ; le tremplin, la butte ; la rafale d'un saut (la caméra posée de côté, puis celle du jeu)
+  const VUES = { 'bourg-ouest': [[20, 11.6, Math.PI / 2], [17, 2.6, 15.5, 31, 0.2, 10]], 'bourg-est': [[158, 8.4, -Math.PI / 2], [158, 3, 5, 143, 0.2, 10]], place: [[95.25, -1, Math.PI], [96.5, 2.4, 0.5, 95.25, 0.1, -10]],
+    clos: [[70, -131, Math.PI], [71.5, 2.2, -130.5, 70, 0.1, -140.5]], cooperative: [[36, -261, Math.PI / 2], [38, 22.6, -262.5, 52, 20.4, -261.4]], chemin: [[-55, 52, 0], [-52.5, 2.2, 54, -55, 0.3, 67]],
+    tremplin: [[98, -128, 1.9], [102, 3.2, -124, 114, 0.8, -136.5]], butte: [[-52, 190, Math.PI / 2], [-50, 3, 184, -30, 0.8, 193]], 'tremplin-dessus': [[98, -128, 1.9], [114, 26, -120, 114, 0, -136.5]] };
+  await page.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const photo = async (nom, vue, h) => {
+    await ev((v, h) => { CL.meteo.forcer('beau'); CL.jeu.minutes = 4 * 1440 + h * 60; if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); } CL.teleporter(...v[0]); for (let i = 0; i < 90; i++) CL.step(2); CL.photo(...v[1]); CL.step(0); CL.renderer.render(CL.scene, CL.camera); }, VUES[vue], h);
+    await capture(nom); await ev(() => CL.photo());
+  };
+  for (const v of Object.keys(VUES)) await photo(v + '-jour', v, 11);
+  for (const v of ['bourg-ouest', 'place', 'clos', 'cooperative']) await photo(v + '-nuit', v, 22);
+  // la rafale : une voiture lancée à 22 m/s sur le tremplin
+  for (const mode of ['cote', 'jeu']) {
+    await ev(mode => {
+      const J = CL.jeu, b = CL.relief.BOSSES.find(q => q.nom === 'tremplin'); CL.jeu.minutes = 4 * 1440 + 11 * 60;
+      if (!J.auVolant || J.veh.genre !== 'voiture') { const g = CL.GAREES.find(q => !q.pris && q.m.userData.nom !== 'sport'); g.src = CL.sourcesGarees.find(S => S.liste().includes(g)); CL.teleporter(g.x + Math.cos(g.h) * 2.1, g.z - Math.sin(g.h) * 2.1, g.h); CL.step(2); CL.prendreVoiture(g); CL.finirGeste(2400); CL.step(3); }
+      const d = b.L / 2 + 26; CL.teleporter(b.x - b.sx * d, b.z - b.sz * d, b.cap); CL.step(20);
+      window.__cote = mode === 'cote' ? [b.x + b.sx * 14 + b.sz * 17, 3.2, b.z + b.sz * 14 - b.sx * 17, b.x + b.sx * 12, 2.2, b.z + b.sz * 12] : null;
+    }, mode);
+    // (l'image lue au canevas dans le même appel que le rendu : entre deux appels, la page continue de jouer)
+    const { writeFile } = await import('node:fs/promises');
+    let k = 0;
+    for (const n of [78, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 12]) {
+      const e = await ev(n => { const tr = CL.tr; for (let i = 0; i < n; i++) { if (!tr.air && !window.__vole) tr.v = 22; if (tr.air) window.__vole = true; CL.ctrl.ky = window.__vole ? 0 : -1; CL.step(1); } if (window.__cote) CL.photo(...window.__cote); CL.step(0); CL.renderer.render(CL.scene, CL.camera); return [tr.air, +tr.haut.toFixed(2), +tr.v.toFixed(1), +(tr.solTg + tr.tg).toFixed(2), CL.renderer.domElement.toDataURL('image/jpeg', 0.85)]; }, n);
+      console.log(`rafale ${mode} ${k} : en l'air ${e[0]}, ${e[1]} m, ${e[2]} m/s, tangage ${e[3]} rad`);
+      await writeFile(join(sortie, `saut-${mode}-${k++}.jpg`), Buffer.from(e[4].split(',')[1], 'base64'));
+    }
+    await ev(() => { CL.photo(); window.__vole = false; CL.ctrl.ky = 0; CL.step(60); });
+  }
 }
 
 if (scenario === 'post') {
