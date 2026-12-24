@@ -9,6 +9,7 @@ import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
 import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
+import { construireJardin } from './jardin.js';
 import { rangeVelos, veloSeul } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
@@ -28,7 +29,7 @@ import { materielPiste } from './piste.js';
 import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aFaubourg, aRocade } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aFaubourg, aRocade, COTEAUX, aCoteaux, SOLS_Z } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
@@ -36,17 +37,28 @@ export const ECH = 1.5; // pixels par mètre sur le fond de la mini-carte
 export const CARTE0 = 380, CARTE1 = 340; // le fond de la mini-carte va de -380 à 340 m (x et z) : la zone de jeu, la route du château, la zone d'activités, le tunnel de la Garenne
 const TUF = '#ebe0c6', ARD = '#5d626e', ARD2 = '#686d78';
 
-/* Le site de Solumatic, au fond de la zone d'activités (Teddy, 27/11/2026 : « y'a une route qui fait le tour du bureau avec
-   des arbres de l'autre côté de la route et une clôture ») : autour du bâtiment (X0..X1, Z0..Z1 : SOLU, murs compris), le
-   trottoir (2,5 m ; 3 m à l'est, devant l'entrée), une route de L mètres qui en fait le tour (o, e, n, s : les axes de ses
-   côtés ; R : le rayon de ses virages, à l'axe), de l'autre côté les arbres, puis la clôture (cl) ; au sud, entre la route et
-   la clôture, le parking (z de park[0] à park[1]) ; la grille au bout de la rue de la zone (son axe : rue). */
+/* Le site de Solumatic (Teddy, 27/11/2026 : « y'a une route qui fait le tour du bureau avec des arbres de l'autre côté de la
+   route et une clôture ») : autour du bâtiment (X0..X1, Z0..Z1 : SOLU, murs compris), le trottoir (2,5 m ; 3 m à l'est,
+   devant l'entrée), une route de L mètres qui en fait le tour (o, e, n, s : les axes de ses côtés ; R : le rayon de ses
+   virages, à l'axe), de l'autre côté les arbres, puis la clôture (cl) ; au sud, entre la route et la clôture, le parking (z
+   de park[0] à park[1]).
+   (27/12/2026, Teddy : « tu peux mettre Solumatic ailleurs aussi si elle est un peu trop collée à l'église ») Le site a
+   déménagé d'un bloc aux Coteaux, à l'entrée est de la commune, au sud de la départementale (solumatic.js : XE, ZS ; relief.js :
+   COTEAUX), le même à 61 m à l'est et 121,8 m au sud. On n'y entre plus par le sud (la rue de la zone) ni par le nord
+   (l'accès arrière) mais par l'est, face à la porte d'entrée : la grille (porte : dans la clôture de l'est, z de z0 à z1)
+   au bout de l'allée des Coteaux (voie : son axe, du carrefour de la route de la Garenne, sur la départementale, à la route
+   du tour ; ax : l'axe de son premier tronçon, zv : la fin de sa ligne droite, rv : le rayon de son virage). rue : là où
+   commence le tour (tourSolu), au sud. */
 const SITE = (() => {
   const { x0, x1, z0, z1, ep } = SOLU, X0 = x0 - ep, X1 = x1 + ep, Z0 = z0 - ep, Z1 = z1 + ep, L = 6, R = 6;
   const o = X0 - 2.5 - L / 2, e = X1 + 3 + L / 2, n = Z0 - 2.5 - L / 2, s = Z1 + 2.5 + L / 2;
-  return { X0, X1, Z0, Z1, L, R, o, e, n, s, rue: 208.5, grille: { x0: 205.25, x1: 211.75, z: -44.6 }, park: [s + L / 2, s + L / 2 + 5], cl: { o: o - L / 2 - 4, n: n - L / 2 - 4, e: 247, s: -44.6 } };
+  const cl = { o: o - L / 2 - 4, n: n - L / 2 - 4, e: X1 + 20.7, s: s + L / 2 + 6.6 }, zg = n + 13.08, ax = GARENNE.carrefour.x, rv = 7, zv = zg - rv;
+  const voie = [[ax, 13.5], [ax, zv]];
+  for (let k = 1; k <= 6; k++) { const a = k / 6 * Math.PI / 2; voie.push([ax - rv + rv * Math.cos(a), zv + rv * Math.sin(a)]); }
+  voie.push([cl.e, zg], [e, zg]);
+  return { X0, X1, Z0, Z1, L, R, o, e, n, s, rue: x1 - 17.5, porte: { x: cl.e, z: zg, z0: zg - 3.15, z1: zg + 3.15, zp: zg - 4.65 }, voie, ax, zv, rv, park: [s + L / 2, s + L / 2 + 5], xp: [x1 - 27.2, x1 + 3.6], cl };
 })();
-// Le tour de la route, décalé de d vers l'extérieur (0 : son axe) : du raccord avec la rue, au sud, vers l'est, les quatre
+// Le tour de la route, décalé de d vers l'extérieur (0 : son axe) : du milieu du côté sud (rue), vers l'est, les quatre
 // virages (q segments par quart de tour), jusqu'au raccord ; des points [x, z]
 function tourSolu(d = 0, q = 6) {
   const { o, e, n, s, R } = SITE, P = [[SITE.rue, s + d]];
@@ -373,7 +385,7 @@ export function* construireMonde(scene, col, opts) {
     for (let i = 0; i < q.count; i += 3) {
       const o = i * 3, x = (qa[o] + qa[o + 3] + qa[o + 6]) / 3, z = (qa[o + 2] + qa[o + 5] + qa[o + 8]) / 3;
       // de l'herbe dans la zone de jeu et dans la zone d'activités (ses pelouses, ses bas-côtés), des champs ailleurs
-      const pre = Math.hypot(x, z) < 200 || dansZA(x, z, 6) || aFaubourg(x, z, 12) || aRocade(x, z, 14); // (aFaubourg : les faubourgs du sud-ouest, faubourgs.js)
+      const pre = Math.hypot(x, z) < 200 || dansZA(x, z, 6) || aFaubourg(x, z, 12) || aRocade(x, z, 14) || aCoteaux(x, z, 14); // (aFaubourg : les faubourgs du sud-ouest, faubourgs.js)
       if (pre) c.copy(herbes[Math.floor(hache(Math.floor(x / 13), Math.floor(z / 13)) * herbes.length)]);
       else c.copy(champs[Math.floor(hache(Math.floor(x / 55) + 7, Math.floor(z / 48) - 3) * champs.length)]);
       for (let k = 0; k < 3; k++) { cols[(i + k) * 3] = c.r; cols[(i + k) * 3 + 1] = c.g; cols[(i + k) * 3 + 2] = c.b; types[i + k] = pre ? T.herbe : T.champ; }
@@ -514,7 +526,9 @@ export function* construireMonde(scene, col, opts) {
   // (la ligne de rive du nord, ouverte devant la rue du Chevet et au carrefour de la route de la Garenne : tunnel.js)
   const OUVERTS = [CHEVET.bouche, [GARENNE.carrefour.x0, GARENNE.carrefour.x1]];
   const ouvrir = (x0, x1) => OUVERTS.reduce((l, [a, b]) => l.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([p, q]) => q > p))), [[x0, x1]]);
-  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...ouvrir(x0, x1).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)), B(x1 - x0, 0.065, 0.14, LIGNE, (x0 + x1) / 2, 0, 13.15));
+  for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...ouvrir(x0, x1).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)));
+  // (celle du sud, ouverte à la bouche de l'allée des Coteaux, en face de la route de la Garenne : 27/12/2026)
+  surf.push(B(442, 0.065, 0.14, LIGNE, -199, 0, 13.15), B(SITE.ax - 6 - 158, 0.065, 0.14, LIGNE, (158 + SITE.ax - 6) / 2, 0, 13.15), B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
   rect(-200, 6.5, 200, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88');
@@ -598,14 +612,17 @@ export function* construireMonde(scene, col, opts) {
     for (const x of [173.95, 176.25]) surf.push(B(0.1, 0.066, 4.6, '#ece6d4', x, 0, 44.0)); // la place du personnel (lieux.garees)
     for (const [x0, z0, x1, z1] of [[171.5, 19.4, 175.2, 19.6], [183.2, 19.4, 186, 19.6], [173.4, 32.5, 173.6, 47], [173.5, 46.9, 186, 47.1]]) surf.push(B(x1 - x0, 0.14, z1 - z0, BORDURE, (x0 + x1) / 2, 0, (z0 + z1) / 2));
     for (let i = S0; i < surf.length; i++) deplacer(surf[i], DX_EN, 0, 0); // (dessiné à sa première place)
-    // la zone d'activités, au nord de la route (zoneActivites) : la rue de la zone, de la départementale à la grille de
-    // Solumatic ; le site de Solumatic (SITE) : la route qui fait le tour du bâtiment, en enrobé (un quadrilatère par côté
-    // et par quinzième de virage), le trottoir de pavés gris autour du bâtiment (un quadrilatère par côté, un éventail
-    // depuis l'angle du mur dans chaque coin), le parking au sud, entre la route et la clôture (ses places : zoneActivites),
-    // le bout de la rue jusqu'à lui ; la cour de la tonnellerie (gravier et terre battue)
+    // la zone d'activités, au nord de la route (zoneActivites) : la rue de la zone, de la départementale à la grille du
+    // jardin du Presbytère (jardin.js : l'ancien site de Solumatic) ; la cour de la tonnellerie (gravier et terre battue)
     surf.push(B(6, 0.06, 51.1, ENR, 208.5, 0, -19.05)); rect(205.5, -44.6, 211.5, 6.6, '#5d6068'); // (jusqu'au bord de la départementale, pas dessus : deux enrobés l'un dans l'autre scintillent)
+    // le site de Solumatic, aux Coteaux (SITE) : la route qui fait le tour du bâtiment, en enrobé (un quadrilatère par côté
+    // et par quinzième de virage), le trottoir de pavés gris autour du bâtiment (un quadrilatère par côté, un éventail
+    // depuis l'angle du mur dans chaque coin), le parking au sud, entre la route et la clôture (ses places : zoneActivites) ;
+    // l'allée des Coteaux : du carrefour de la route de la Garenne à la grille, son virage, sa bouche arrondie sur la
+    // départementale, son trottoir du côté du site (qui longe aussi la départementale, de l'imprimerie au carrefour) ; dans
+    // l'enceinte, de la grille à la route du tour
     {
-      const { X0, X1, Z0, Z1, L, R, o, e, n, s, park } = SITE, P0 = tourSolu(-L / 2), P1 = tourSolu(L / 2), TR = '#b4b0a7', ri = R - L / 2, yT = 0.07;
+      const { X0, X1, Z0, Z1, L, R, o, e, n, s, park, xp: [xp0, xp1], porte, ax, zv, rv, cl } = SITE, P0 = tourSolu(-L / 2), P1 = tourSolu(L / 2), TR = '#b4b0a7', ri = R - L / 2, yT = 0.07;
       for (let i = 1; i < P0.length; i++) surf.push(dalle4([P0[i - 1], P0[i], P1[i], P1[i - 1]], 0.03, ENR));
       surf.push(dalle4([[X0, Z1], [X1, Z1], [e - R, s - L / 2], [o + R, s - L / 2]], yT, TR), dalle4([[X0, Z0], [o + R, n + L / 2], [e - R, n + L / 2], [X1, Z0]], yT, TR));
       surf.push(dalle4([[X0, Z1], [o + L / 2, s - R], [o + L / 2, n + R], [X0, Z0]], yT, TR), dalle4([[X1, Z1], [X1, Z0], [e - L / 2, n + R], [e - L / 2, s - R]], yT, TR));
@@ -613,12 +630,32 @@ export function* construireMonde(scene, col, opts) {
         const p = j => { const a = (a0 + k * 30 + j * 15) * Math.PI / 180; return [cx + ri * Math.cos(a), cz + ri * Math.sin(a)]; };
         surf.push(dalle4([[ax, az], p(0), p(1), p(2)], yT + 0.0005, TR));
       }
-      // le parking (de x = 198,8 à 229,6 ; le coin qui touche le virage, au sud-est), le bout de la rue entre la grille et lui
-      const xp1 = 229.6, zv = (e - R) - xp1, zc = s - R + Math.sqrt((R + L / 2) ** 2 - zv * zv);
-      surf.push(B(xp1 - 198.8, 0.06, park[1] - park[0], ENR, (198.8 + xp1) / 2, 0, (park[0] + park[1]) / 2), B(6, 0.06, SITE.grille.z - park[1], ENR, SITE.rue, 0, (park[1] + SITE.grille.z) / 2));
+      // le parking (le coin qui touche le virage, au sud-est)
+      const zvp = (e - R) - xp1, zc = s - R + Math.sqrt((R + L / 2) ** 2 - zvp * zvp);
+      surf.push(B(xp1 - xp0, 0.06, park[1] - park[0], ENR, (xp0 + xp1) / 2, 0, (park[0] + park[1]) / 2));
       surf.push(dalle4([[e - R, park[0]], [xp1, park[0]], [xp1, zc], [(e - R + xp1) / 2, (park[0] + zc) / 2]], 0.03, ENR));
-      rect(o + L / 2, n + L / 2, e - L / 2, s - L / 2, '#c9c3b6'); rect(198.8, park[0], xp1, park[1], '#5d6068'); rect(205.5, park[1], 211.5, SITE.grille.z, '#5d6068');
+      rect(o + L / 2, n + L / 2, e - L / 2, s - L / 2, '#c9c3b6'); rect(xp0, park[0], xp1, park[1], '#5d6068');
       plan.push({ t: 'l', pts: tourSolu(0, 4), c: '#5d6068', w: L });
+      // l'allée des Coteaux : la ligne droite depuis la départementale, le virage (douze morceaux), puis tout droit par la
+      // grille jusqu'à la route du tour ; un pan coupé de chaque côté à son débouché sur le tour ; la bouche sur la
+      // départementale (deux arrondis de 3 m, en éventail depuis le coin)
+      const zg = porte.z, cx = ax - rv, arc = (r, k) => { const a = k / 12 * Math.PI / 2; return [cx + r * Math.cos(a), zv + r * Math.sin(a)]; };
+      surf.push(B(L, 0.06, zv - 13.5, ENR, ax, 0, (13.5 + zv) / 2));
+      for (let k = 0; k < 12; k++) surf.push(dalle4([arc(rv - 3, k), arc(rv + 3, k), arc(rv + 3, k + 1), arc(rv - 3, k + 1)], 0.03, ENR));
+      surf.push(B(cx - (e + L / 2), 0.06, L, ENR, (cx + e + L / 2) / 2, 0, zg));
+      for (const c of [-1, 1]) { const Q = [[e + L / 2, zg + c * 3], [e + L / 2 + 1.6, zg + c * 3], [e + L / 2, zg + c * 4.6], [e + L / 2, zg + c * 3.8]]; surf.push(dalle4(c > 0 ? Q : [Q[0], Q[3], Q[2], Q[1]], 0.03, ENR)); } // (toujours dans le même sens du tour)
+      for (const c of [-1, 1]) for (let k = 0; k < 3; k++) {
+        const p = j => { const a = (k * 30 + j * 15) * Math.PI / 180; return [ax + c * (6 - 3 * Math.sin(a)), 16.5 - 3 * Math.cos(a)]; };
+        surf.push(dalle4(c > 0 ? [[ax + c * 3, 13.5], p(0), p(1), p(2)] : [[ax + c * 3, 13.5], p(2), p(1), p(0)], 0.03, ENR));
+      }
+      // le trottoir : le long de la départementale (du coin de la clôture, à l'ouest, à la bouche), puis le long de l'allée,
+      // du côté du site, autour du virage et jusqu'à la grille (le portillon : zoneActivites)
+      surf.push(B(ax - 6.2 - (cl.o - 1), 0.09, 1.6, TR, (ax - 6.2 + cl.o - 1) / 2, 0, 14.42), B(1.6, 0.09, zv - 16.7, TR, ax - 3.92, 0, (16.7 + zv) / 2));
+      for (let k = 0; k < 12; k++) surf.push(dalle4([arc(rv - 4.72, k), arc(rv - 3.12, k), arc(rv - 3.12, k + 1), arc(rv - 4.72, k + 1)], 0.09, TR));
+      surf.push(B(cx - cl.e + 0.6, 0.09, 1.6, TR, (cx + cl.e - 0.6) / 2, 0, zg - 3.92));
+      plan.push({ t: 'l', pts: SITE.voie, c: '#5d6068', w: L });
+      // (la nature du sol, vehicules.js : natureSol ; relief.js : SOLS_Z)
+      SOLS_Z.push([o - L / 2, n - L / 2, e + L / 2, s + L / 2, 'asphalte'], [X0 - 2.5, Z0 - 2.5, X1 + 3, Z1 + 2.5, 'paves'], [xp0, park[0], xp1, park[1], 'asphalte'], [ax - 3, 13.5, ax + 3, zv, 'asphalte'], [cx - 3, zv, ax + 3, zg + 3, 'asphalte'], [e, zg - 3, cx, zg + 3, 'asphalte']);
     }
     surf.push(B(37.5, 0.05, 44.4, '#b5aa94', 230.75, 0, -19.8)); rect(212, -42, 249.5, 2.4, '#c9bea6');
     surf.push(B(7.2, 0.062, 9.0, '#8f8778', 229.8, 0, -36.1)); // (la terre noircie autour de la chauffe)
@@ -3744,7 +3781,7 @@ export function* construireMonde(scene, col, opts) {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
-      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
+      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aCoteaux(x, z, 4))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3812,7 +3849,7 @@ export function* construireMonde(scene, col, opts) {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aCoteaux(x, z, 6) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -4201,6 +4238,12 @@ export function* construireMonde(scene, col, opts) {
     const ANTH = GRIS_F, CREPI = '#ecebe5', SOCLE = '#e0ded7', BETON = '#a9a399', APPUI = '#bdb7a9', VOLET = '#eeeeea', LAME = '#d6d6d1', PVC = '#f1f1ee', COUV = '#e9eae6';
     const GRILLAGE = '#3c3f45', POLY = '#efe6cc', LAMPE = '#ffe1a0', GALVA = '#9aa0a6', PIERRE = '#d5d3cc', BLANC = '#e9ebe8', NOIR = '#2b2b30';
     const TERRE_M = '#5b4636', FEUILLES_M = '#7a3f2e', PELOUSE = '#7f9046', ENROBE_V = '#55575f', MARCHE = '#c9c4b8';
+    // (27/12/2026) le jardin du Presbytère, là où était le site jusqu'au déménagement (jardin.js) : avant le bâtiment, pour que
+    // son mobilier, celui de l'ancien site, garde ses numéros au registre ; tout ce qui se renverse chez Solumatic, posé
+    // après lui, va au rang 12 (mobilier.js : au bout du registre)
+    const murets = [], jardin = construireJardin({ L, D, boites, bas: murets, plan, rect, contact, planter, panneau, pique, dalle4, dallesDe, feuille });
+    plusTard.push(() => { for (const [a, b, c, d, h] of murets) { const bo = col.boite(a, b, c, d); bo.haut = false; if (h) bo.h = h; } });
+    const nMob = MOBILIER.liste.length;
     let porteSolu, bache;
     // la devanture, d'ouest en est (essais) : la baie d'Atlas, le parement de pierre, les fenêtres, l'enseigne, les vitrines
     // (plus aucune)
@@ -4350,6 +4393,13 @@ export function* construireMonde(scene, col, opts) {
         bache = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh).translate(bx, by, Z1 + 0.092), new THREE.MeshLambertMaterial({ map: tex }));
         bache.name = 'enseigne Solumatic'; bache.matrixAutoUpdate = false; bache.renderOrder = ORDRE.bati;
         devanture.bache = [bx - bw / 2, bx + bw / 2];
+        // (27/12/2026, aux Coteaux) la même enseigne sur la façade du nord, tournée vers la départementale, et sur celle de
+        // l'est, au nord de l'entrée, tournée vers l'allée des Coteaux et la grille : la même texture, deux panneaux de plus
+        const xn = (X0 + X1) / 2, ze = ENTREE.z - 5.4, we = 4.6, he = we * bh / bw;
+        N(bw + 0.05, bh + 0.05, 0.03, '#b9bdc2', by, 0.075, xn, toitS); E(we + 0.05, he + 0.05, 0.03, '#b9bdc2', by, 0.075, ze, toitS);
+        const bn = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh).rotateY(Math.PI).translate(xn, by, Z0 - 0.092), bache.material), be = new THREE.Mesh(new THREE.PlaneGeometry(we, he).rotateY(Math.PI / 2).translate(X1 + 0.092, by, ze), bache.material);
+        for (const m of [bn, be]) { m.name = 'enseigne Solumatic'; m.matrixAutoUpdate = false; m.renderOrder = ORDRE.bati; bache.add(m); }
+        devanture.enseignes = { nord: [xn - bw / 2, xn + bw / 2], est: [ze - we / 2, ze + we / 2] };
       }
       // les deux projecteurs, au-dessus des fenêtres du plateau ; leur halo sur le mur, la nuit
       for (const x of [uX(4.15), uX(2.45)]) { Su(0.3, 0.2, 0.16, ANTH, 4.06, 0.13, x); Su(0.06, 0.06, 0.12, ANTH, 4.06, 0.03, x); Su(0.26, 0.02, 0.1, LAMPE, 3.95, 0.15, x); nuitMur.push([Su, x, 3.95, 3.2, 3.5, false]); }
@@ -4510,7 +4560,8 @@ export function* construireMonde(scene, col, opts) {
        lampadaires, les bornes lumineuses, les potelets ; les panneaux (zone 20, parking visiteurs, accueil) ; sur la pelouse
        à l'est, les tables de pique-nique et leur allée, l'abri à vélos (les vélos : garerVelos). Rien n'est tiré au sort. */
     {
-      const { X0, X1, Z1, L: LR, o, e, n, s, park, cl, grille } = SITE, clotures = [], zp = (park[0] + park[1]) / 2;
+      const { X0, X1, Z1, L: LR, o, e, n, s, park, cl, porte, xp: [xp0, xp1] } = SITE, clotures = [], zp = (park[0] + park[1]) / 2;
+      const DXS = SOLU.x1 - 226, DZS = SOLU.z1 + 60; // (ce qui était posé à la main contre le chevet de l'église : déplacé d'autant, 27/12/2026)
       // la clôture : des panneaux rigides de grillage soudé à plis, gris anthracite, sur un soubassement de béton, leurs
       // poteaux tous les 2,5 m ; le grillage lui-même est dans les translucides (modeles.js, T.translucide : un seul quadrilatère par
       // côté, les fils dessinés dans le shader), ses plis sont de longues barres. D'un bout [x, z] à l'autre, droit.
@@ -4528,30 +4579,38 @@ export function* construireMonde(scene, col, opts) {
         clotures.push(le ? [Math.min(xa, xb), cz - 0.1, Math.max(xa, xb), cz + 0.1] : [cx - 0.1, Math.min(za, zb), cx + 0.1, Math.max(za, zb)]);
         plan.push({ t: 'l', pts: [[xa, za], [xb, zb]], c: '#3b3f46', w: 0.4 });
       };
-      cloture(cl.o, cl.s, grille.x0, cl.s); cloture(grille.x1, cl.s, cl.e, cl.s); cloture(cl.o, cl.s, cl.o, cl.n); cloture(cl.o, cl.n, GARENNE.acces - 3.4, cl.n); cloture(GARENNE.acces + 3.4, cl.n, cl.e, cl.n); cloture(cl.e, cl.n, cl.e, cl.s); // (au nord, l'accès arrière : tunnel.js)
+      // (à l'est, la grille et, juste au nord, le portillon des piétons, de zp à z0)
+      cloture(cl.o, cl.s, cl.e, cl.s); cloture(cl.o, cl.s, cl.o, cl.n); cloture(cl.o, cl.n, cl.e, cl.n); cloture(cl.e, cl.n, cl.e, porte.zp); cloture(cl.e, porte.z1, cl.e, cl.s);
       plusTard.push(() => { for (const [a, b, c, d] of clotures) col.boite(a, b, c, d).haut = false; });
-      // la grille coulissante, ouverte (rangée le long de la clôture, dedans), son rail, ses piliers, son moteur et son feu ;
-      // au pilier est, côté rue, la boîte aux lettres, le visiophone, la plaque au logo
+      // la grille coulissante, ouverte (rangée le long de la clôture, dedans, au sud), son rail, ses piliers, son moteur et son
+      // feu ; le portillon des piétons, ouvert, au nord ; au sud de la grille, côté allée, le muret d'entrée en enduit crème
+      // (la plaque au logo, la boîte aux lettres, le visiophone)
       {
-        const gz = grille.z, gx0 = grille.x0 - 6.1, gx1 = grille.x0 - 0.1, gzv = gz - 0.65, gm = (gx0 + gx1) / 2;
-        for (const x of [grille.x0, grille.x1]) { L.push(B(0.24, 2.0, 0.24, ANTH, x, 1.0, gz), B(0.28, 0.05, 0.28, ANTH, x, 2.025, gz)); boites.push([x - 0.13, gz - 0.13, x + 0.13, gz + 0.13]); }
-        L.push(B(gx1 - gx0, 0.07, 0.07, ANTH, gm, 1.68, gzv), B(gx1 - gx0, 0.1, 0.08, ANTH, gm, 0.17, gzv), B(grille.x1 - grille.x0 + 0.4, 0.02, 0.1, '#7d8288', SITE.rue, 0.04, gz));
-        for (let x = gx0 + 0.06; x <= gx1; x += 0.12) L.push(B(0.025, 1.52, 0.025, ANTH, x, 0.93, gzv));
-        for (const x of [gx0 + 0.15, gm, gx1 - 0.15]) L.push(C(0.07, 0.07, 0.04, 8, NOIR, x, 0.07, gzv, 'x'));
-        L.push(B(0.3, 0.4, 0.24, '#5b5f66', grille.x0 - 0.5, 0.27, gz - 1.05), B(0.34, 0.05, 0.28, '#4a4e55', grille.x0 - 0.5, 0.49, gz - 1.05), C(0.06, 0.07, 0.12, 8, '#e07a1f', grille.x0, 2.11, gz));
-        L.push(B(0.36, 0.42, 0.22, BLANC, grille.x1 + 0.3, 1.15, gz + 0.25), B(0.3, 0.03, 0.02, NOIR, grille.x1 + 0.3, 1.28, gz + 0.37), B(0.12, 0.2, 0.04, NOIR, grille.x1 - 0.15, 1.35, gz + 0.15));
-        boites.push([gx0 - 0.05, gzv - 0.1, gx1 + 0.05, gzv + 0.1], [grille.x0 - 0.68, gz - 1.2, grille.x0 - 0.32, gz - 0.9], [grille.x1 + 0.1, gz + 0.12, grille.x1 + 0.5, gz + 0.38]);
-        atlas.poser(512, 121, PLAQUE_LOGO, 0.62, 0.146, grille.x1, 1.55, gz + 0.125, 0);
+        const gx = porte.x, gz0 = porte.z1 + 0.1, gz1 = porte.z1 + 6.4, gxv = gx - 0.65, gm = (gz0 + gz1) / 2;
+        for (const z of [porte.zp, porte.z0, porte.z1]) { L.push(B(0.24, 2.0, 0.24, ANTH, gx, 1.0, z), B(0.28, 0.05, 0.28, ANTH, gx, 2.025, z)); boites.push([gx - 0.13, z - 0.13, gx + 0.13, z + 0.13]); }
+        L.push(B(0.07, 0.07, gz1 - gz0, ANTH, gxv, 1.68, gm), B(0.08, 0.1, gz1 - gz0, ANTH, gxv, 0.17, gm), B(0.1, 0.02, porte.z1 - porte.z0 + 0.4, '#7d8288', gx, 0.04, porte.z));
+        for (let z = gz0 + 0.06; z <= gz1; z += 0.12) L.push(B(0.025, 1.52, 0.025, ANTH, gxv, 0.93, z));
+        for (const z of [gz0 + 0.15, gm, gz1 - 0.15]) L.push(C(0.07, 0.07, 0.04, 8, NOIR, gxv, 0.07, z, 'z'));
+        L.push(B(0.24, 0.4, 0.3, '#5b5f66', gx - 1.05, 0.27, porte.z1 + 0.5), B(0.28, 0.05, 0.34, '#4a4e55', gx - 1.05, 0.49, porte.z1 + 0.5), C(0.06, 0.07, 0.12, 8, '#e07a1f', gx, 2.11, porte.z1));
+        boites.push([gxv - 0.1, gz0 - 0.05, gxv + 0.1, gz1 + 0.05], [gx - 1.2, porte.z1 + 0.32, gx - 0.9, porte.z1 + 0.68]);
+        // (le vantail du portillon, ouvert vers l'intérieur, le long de la clôture du nord de lui)
+        L.push(B(0.04, 1.7, 1.3, ANTH, gx - 0.12, 1.0, porte.zp - 0.75)); for (const y of [0.3, 1.0, 1.7]) L.push(B(0.05, 0.05, 1.3, ANTH, gx - 0.12, y, porte.zp - 0.75));
+        // le muret d'entrée : 3,4 m de long, 1,9 m de haut, son couronnement ; la plaque au logo, tournée vers l'allée
+        const mz = porte.z1 + 2.3, mx = gx + 0.55;
+        L.push(B(0.3, 1.8, 3.4, CREPI, mx, 0.9, mz), B(0.38, 0.07, 3.5, COUV, mx, 1.835, mz), B(0.34, 0.25, 3.44, SOCLE, mx, 0.125, mz));
+        boites.push([mx - 0.2, mz - 1.75, mx + 0.2, mz + 1.75]);
+        atlas.poser(512, 121, PLAQUE_LOGO, 2.2, 0.52, mx + 0.16, 1.28, mz + 0.35, Math.PI / 2);
+        L.push(B(0.22, 0.42, 0.36, BLANC, mx + 0.24, 1.05, mz - 1.3), B(0.02, 0.03, 0.3, NOIR, mx + 0.36, 1.18, mz - 1.3), B(0.05, 0.2, 0.12, NOIR, mx + 0.17, 1.4, mz - 0.85));
       }
       // la route : ses bordures (hautes du côté du trottoir, basses du côté de l'herbe ; rien le long du parking, de plain-pied
       // avec elle), ses lignes de rive (à 30 cm des bords), le long du tour (tourSolu : chaque morceau, un pavé tourné)
-      // (dehors : ni le long du parking, ni à l'accès arrière, au nord, tunnel.js)
+      // (dehors : ni le long du parking, ni au débouché de l'allée des Coteaux, à l'est)
       const longer = (d, larg, h, c, y, sansParking) => {
         const P = tourSolu(d, 6);
         for (let i = 1; i < P.length; i++) {
           let [ax, az] = P[i - 1], [bx, bz] = P[i];
-          if (sansParking && (az + bz) / 2 > park[0] - 0.9 && (ax + bx) / 2 > 197.5 && (ax + bx) / 2 < 230.5) continue;
-          if (sansParking && Math.abs(az - bz) < 0.01 && az < n && ax > GARENNE.acces && bx < GARENNE.acces) { const lg = ax - GARENNE.acces - 4.2; L.push(B(lg + larg * 0.6, h, larg, c, ax - lg / 2, y, az)); ax = GARENNE.acces - 4.2; }
+          if (sansParking && (az + bz) / 2 > park[0] - 0.9 && (ax + bx) / 2 > xp0 - 1.3 && (ax + bx) / 2 < xp1 + 0.9) continue;
+          if (sansParking && Math.abs(ax - bx) < 0.01 && ax > e && az > porte.z && bz < porte.z) { const lg = az - porte.z - 4.7; L.push(B(larg, h, lg + larg * 0.6, c, ax, y, az - lg / 2)); az = porte.z - 4.7; } // (le débouché de l'allée, à l'est)
           const lg = Math.hypot(bx - ax, bz - az);
           if (lg > 0.01) L.push(B(larg, h, lg + larg * 0.6, c, (ax + bx) / 2, y, (az + bz) / 2, Math.atan2(bx - ax, bz - az)));
         }
@@ -4560,18 +4619,18 @@ export function* construireMonde(scene, col, opts) {
       longer(-LR / 2 + 0.3, 0.12, 0.012, LIGNE, 0.03, false); longer(LR / 2 - 0.3, 0.12, 0.012, LIGNE, 0.03, true);
       // le passage piéton, devant l'entrée ; les avaloirs (au pied des bordures) et les regards
       for (let k = 0; k < 6; k++) L.push(B(0.5, 0.012, 2.5, LIGNE, e - LR / 2 + 0.5 + k, 0.03, ENTREE.z));
-      for (const [x, z, r] of [[213.0, s - LR / 2 + 0.25, 0], [e - LR / 2 + 0.25, -80.0, Math.PI / 2], [212.0, n + LR / 2 - 0.25, 0], [o + LR / 2 - 0.25, -78.0, Math.PI / 2]]) {
+      for (const [x, z, r] of [[213.0 + DXS, s - LR / 2 + 0.25, 0], [e - LR / 2 + 0.25, -80.0 + DZS, Math.PI / 2], [212.0 + DXS, n + LR / 2 - 0.25, 0], [o + LR / 2 - 0.25, -78.0 + DZS, Math.PI / 2]]) {
         D.push(B(0.6, 0.012, 0.32, NOIR, x, 0.031, z, r));
         for (let k = -2; k <= 2; k++) D.push(B(0.035, 0.014, 0.26, '#55595f', x + (r ? 0 : k * 0.11), 0.032, z + (r ? k * 0.11 : 0), r));
       }
-      for (const [x, z] of [[220.0, s + 0.6], [e - 0.4, -84.0], [205.0, n], [o + 0.5, -72.0]]) D.push(C(0.33, 0.33, 0.012, 12, '#5d6066', x, 0.034, z), C(0.25, 0.25, 0.013, 12, '#6b6f75', x, 0.035, z));
-      // le parking : les places (deux à l'ouest de l'accès, cinq à l'est, et celle des personnes handicapées, la plus proche
-      // de l'entrée), leurs lignes, les butées, la bordure du fond ; la borne de recharge
+      for (const [x, z] of [[220.0 + DXS, s + 0.6], [e - 0.4, -76.0 + DZS], [205.0 + DXS, n], [o + 0.5, -72.0 + DZS]]) D.push(C(0.33, 0.33, 0.012, 12, '#5d6066', x, 0.034, z), C(0.25, 0.25, 0.013, 12, '#6b6f75', x, 0.035, z));
+      // le parking : dix places et celle des personnes handicapées, la plus proche de l'entrée (là où arrivait la rue, trois
+      // places de plus), leurs lignes, les butées, la bordure du fond ; la borne de recharge
       {
-        const lignes = [199.3, 201.8, 204.3, 213.5, 216.0, 218.5, 221.0, 223.5, 226.0, 229.3];
+        const lignes = [199.3, 201.8, 204.3, 207.37, 210.43, 213.5, 216.0, 218.5, 221.0, 223.5, 226.0, 229.3].map(x => x + DXS);
         for (const x of lignes) L.push(B(0.1, 0.012, park[1] - park[0] - 0.1, LIGNE, x, 0.03, zp));
-        for (let k = 0; k < lignes.length - 1; k++) if (lignes[k] !== 204.3) D.push(B(1.5, 0.1, 0.14, BETON, (lignes[k] + lignes[k + 1]) / 2, 0.08, park[1] - 0.55));
-        const xh = (226.0 + 229.3) / 2;
+        for (let k = 0; k < lignes.length - 1; k++) D.push(B(1.5, 0.1, 0.14, BETON, (lignes[k] + lignes[k + 1]) / 2, 0.08, park[1] - 0.55));
+        const xh = (226.0 + 229.3) / 2 + DXS;
         L.push(B(3.15, 0.008, park[1] - park[0] - 0.1, '#2e5fa8', xh, 0.031, zp));
         const k = atlas.poser(128, 128, (c, W, H) => {
           c.clearRect(0, 0, W, H); c.strokeStyle = c.fillStyle = '#f4f4f2'; c.lineWidth = 9; c.lineCap = 'round';
@@ -4581,17 +4640,20 @@ export function* construireMonde(scene, col, opts) {
           c.lineWidth = 7; c.beginPath(); c.arc(W * 0.45, H * 0.66, H * 0.2, -0.9, 3.6); c.stroke();
         }, 1.3, 1.3, 0, 0, 0, 0);
         k.g.rotateX(-Math.PI / 2); k.g.rotateY(Math.PI); k.g.translate(xh, 0.038, zp);
-        for (const [a, b] of [[198.8, 205.5], [211.5, 229.6]]) L.push(B(b - a, 0.12, 0.15, BORDURE, (a + b) / 2, 0, park[1] + 0.075));
-        // sur l'accès, en venant de la grille : la flèche (à gauche ou à droite : la route fait le tour) et la ligne du cédez-le-passage
+        L.push(B(xp1 - xp0, 0.12, 0.15, BORDURE, (xp0 + xp1) / 2, 0, park[1] + 0.075));
+        // sur l'allée, la grille passée : la flèche (à gauche ou à droite : la route fait le tour), la ligne du cédez-le-passage,
+        // et le passage piéton de l'allée des tables (zoneActivites, plus bas)
         const fl = atlas.poser(96, 176, (c, W, H) => {
           c.clearRect(0, 0, W, H); c.fillStyle = '#f2efe6';
           c.fillRect(W * 0.42, H * 0.36, W * 0.16, H * 0.64);
           c.beginPath(); c.moveTo(W * 0.42, H * 0.36); c.lineTo(W * 0.14, H * 0.22); c.lineTo(W * 0.14, H * 0.3); c.lineTo(W * 0.0, H * 0.14); c.lineTo(W * 0.22, H * 0.04); c.lineTo(W * 0.2, H * 0.12); c.lineTo(W * 0.5, H * 0.27); c.lineTo(W * 0.8, H * 0.12); c.lineTo(W * 0.78, H * 0.04); c.lineTo(W, H * 0.14); c.lineTo(W * 0.86, H * 0.3); c.lineTo(W * 0.86, H * 0.22); c.lineTo(W * 0.58, H * 0.36); c.closePath(); c.fill();
         }, 1.1, 2.0, 0, 0, 0, 0);
-        fl.g.rotateX(-Math.PI / 2); fl.g.translate(SITE.rue + 1.5, 0.038, park[1] - 2.2);
-        for (let k = 0; k < 5; k++) L.push(B(0.5, 0.012, 0.15, LIGNE, SITE.rue + 0.3 + k * 0.6, 0.03, park[0] + 0.2));
-        L.push(B(0.34, 1.45, 0.24, BLANC, 223.5, 0.725, park[1] + 0.35), B(0.3, 0.3, 0.012, '#3d5f8e', 223.5, 1.15, park[1] + 0.225), B(0.26, 0.05, 0.012, '#2e9e4f', 223.5, 0.92, park[1] + 0.225), C(0.02, 0.02, 0.9, 5, NOIR, 223.75, 0.55, park[1] + 0.32));
-        boites.push([223.3, park[1] + 0.2, 223.7, park[1] + 0.5]);
+        fl.g.rotateX(-Math.PI / 2); fl.g.rotateY(Math.PI / 2); fl.g.translate(e + LR / 2 + 3.4, 0.038, porte.z - 1.5);
+        for (let k = 0; k < 5; k++) L.push(B(0.15, 0.012, 0.5, LIGNE, e + LR / 2 + 0.2, 0.03, porte.z - 0.3 - k * 0.6));
+        for (let k = 0; k < 6; k++) L.push(B(2.2, 0.012, 0.5, LIGNE, e + LR / 2 + 4.95, 0.03, porte.z - 2.5 + k));
+        const xb = 223.5 + DXS;
+        L.push(B(0.34, 1.45, 0.24, BLANC, xb, 0.725, park[1] + 0.35), B(0.3, 0.3, 0.012, '#3d5f8e', xb, 1.15, park[1] + 0.225), B(0.26, 0.05, 0.012, '#2e9e4f', xb, 0.92, park[1] + 0.225), C(0.02, 0.02, 0.9, 5, NOIR, xb + 0.25, 0.55, park[1] + 0.32));
+        boites.push([xb - 0.2, park[1] + 0.2, xb + 0.2, park[1] + 0.5]);
       }
       // les lampadaires (mât anthracite, tête plate à diodes, le bras vers la route) ; leur flaque de lumière, la nuit
       // (renversables : mobilier.js ; nuitSol[it.iNuit] : leur flaque, la nuit)
@@ -4602,10 +4664,10 @@ export function* construireMonde(scene, col, opts) {
         boites.push(it.differee([x - 0.16, z - 0.16, x + 0.16, z + 0.16]));
         it.iNuit = nuitSol.length; nuitSol.push([x + dx * 1.0, z + dz * 1.0, 6.5]);
       };
-      for (const z of [-67.75, -82.75, -97.75]) lampadaire(o - LR / 2 - 0.7, z, 1, 0);
-      for (const x of [201.75, 216.75, 231.75]) lampadaire(x, n - LR / 2 - 0.7, 0, 1);
-      for (const z of [ENTREE.z - 1.6, -88.25]) lampadaire(e + LR / 2 + 0.7, z, -1, 0);
-      for (const x of [198.4, 230.2]) lampadaire(x, park[1] + 0.35, 0, -1);
+      for (const z of [-67.75, -82.75, -97.75]) lampadaire(o - LR / 2 - 0.7, z + DZS, 1, 0);
+      for (const x of [201.75, 216.75, 231.75]) lampadaire(x + DXS, n - LR / 2 - 0.7, 0, 1);
+      for (const z of [ENTREE.z - 1.6, porte.z + 5.6]) lampadaire(e + LR / 2 + 0.7, z, -1, 0); // (le second : au débouché de l'allée)
+      for (const x of [198.4, 230.2]) lampadaire(x + DXS, park[1] + 0.35, 0, -1);
       // les bornes lumineuses, au bord du trottoir de l'est ; les potelets, de part et d'autre du passage piéton
       for (const z of [vZ(1.2), vZ(10.0), vZ(14.9), vZ(19.4), vZ(24.2)]) {
         const x = X1 + 2.72, it = renversable('borne', x, z);
@@ -4614,12 +4676,12 @@ export function* construireMonde(scene, col, opts) {
       }
       for (const d of [-1.65, 1.65]) { const x = X1 + 2.75, z = ENTREE.z + d, it = renversable('potelet', x, z); L.push(...it.geos(C(0.055, 0.055, 0.9, 8, ANTH, x, 0.52, z), C(0.057, 0.057, 0.06, 8, '#e9e3cf', x, 0.82, z))); boites.push(it.differee([x - 0.09, z - 0.09, x + 0.09, z + 0.09])); }
       // les panneaux : à l'entrée, dans l'enceinte, la zone 20 et le parking des visiteurs ; au bout de l'accès, l'accueil
-      panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('20', W / 2, H / 2 + 6); }, 0.55, 0.55, grille.x1 + 0.85, 2.3, grille.z - 0.85, 0);
+      panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('20', W / 2, H / 2 + 6); }, 0.55, 0.55, porte.x - 1.1, 2.3, porte.z1 + 0.9, Math.PI / 2);
       panneau((c, W, H) => {
         c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#1f5bb0'; c.fillRect(6, 6, W - 12, H - 12);
         c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 120px Arial, sans-serif'; c.fillText('P', W / 2, H * 0.4);
         c.font = 'bold 30px Arial, sans-serif'; c.fillText('Visiteurs', W / 2, H * 0.82);
-      }, 0.5, 0.56, grille.x1 + 0.85, 1.68, grille.z - 0.85, 0, false);
+      }, 0.5, 0.56, porte.x - 1.1, 1.68, porte.z1 + 0.9, Math.PI / 2, false);
       panneau((c, W, H) => {
         c.fillStyle = '#fff'; c.beginPath(); c.moveTo(W, H / 2); c.lineTo(W - H / 2, 0); c.lineTo(0, 0); c.lineTo(0, H); c.lineTo(W - H / 2, H); c.closePath(); c.fill();
         c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke();
@@ -4632,7 +4694,7 @@ export function* construireMonde(scene, col, opts) {
       // quartier du bourg voisin
       const PIN = ['#3d5636', '#47603c', '#8a5a3a'];
       const arbre = (x, z, genre, h0, i) => {
-        if (Math.abs(x - GARENNE.acces) < 4 && z < n) return; // (l'érable de l'accès arrière, au nord : tunnel.js)
+        if ((x > e && Math.abs(z - porte.z) < 5.5) || (z < n && x > cl.e - 6)) return; // (pas devant la grille, à l'est ; pas à l'angle nord-est, où se dresse le totem)
         const h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10);
         let rc;
         if (genre === 'pin') {
@@ -4655,18 +4717,18 @@ export function* construireMonde(scene, col, opts) {
       };
       let ia = 0;
       const xO = o - LR / 2 - 2, zN = n - LR / 2 - 2, xE = e + LR / 2 + 2, zS = park[1] + 0.8;
-      [-56.5, -64.0, -71.5, -79.0, -86.5, -94.0, -101.5].forEach((z, k) => arbre(xO, z, k % 2 ? 'bouleau' : 'tilleul', k % 2 ? 9.5 : 9, ia++));
-      [190.5, 198.0, 205.5, 213.0, 220.5, 228.0, 235.5, 243.0].forEach((x, k) => arbre(x, zN, ['pin', 'chene', 'erable', 'pin'][k % 4], [11, 9, 8.5, 12][k % 4], ia++));
-      [-55.5, -62.5, -77.0, -84.5, -92.0, -99.5].forEach((z, k) => arbre(xE, z, ['erable', 'tilleul', 'chene'][k % 3], [8.5, 9, 9.5][k % 3], ia++));
-      for (const x of [190.0, 195.0, 216.0, 221.0, 226.0, 231.5, 245.0]) arbre(x, zS, 'charme', 8, ia++);
-      sapin(244.2, -103.0, 12.5); cypres(244.5, -58.0, 9); cypres(245.2, -95.5, 10);
+      [-56.5, -64.0, -71.5, -79.0, -86.5, -94.0, -101.5].forEach((z, k) => arbre(xO, z + DZS, k % 2 ? 'bouleau' : 'tilleul', k % 2 ? 9.5 : 9, ia++));
+      [190.5, 198.0, 205.5, 213.0, 220.5, 228.0, 235.5, 243.0].forEach((x, k) => arbre(x + DXS, zN, ['pin', 'chene', 'erable', 'pin'][k % 4], [11, 9, 8.5, 12][k % 4], ia++));
+      [-55.5, -62.5, -77.0, -84.5, -92.0, -99.5].forEach((z, k) => arbre(xE, z + DZS, ['erable', 'tilleul', 'chene'][k % 3], [8.5, 9, 9.5][k % 3], ia++));
+      for (const x of [190.0, 195.0, 201.0, 207.0, 216.0, 221.0, 226.0, 231.5, 245.0]) arbre(x + DXS, zS, 'charme', 8, ia++);
+      cypres(244.5 + DXS, -58.0 + DZS, 9); cypres(245.2 + DXS, -95.5 + DZS, 10);
       // sur la pelouse à l'est : les tables de pique-nique et l'allée qui les relie au passage piéton
-      pique(241.8, -66.0, Math.PI / 2); pique(242.3, -74.5, Math.PI / 2 + 0.12); pique(241.8, -83.0, Math.PI / 2);
-      sols.push(B(4.2, 0.08, 1.5, '#b4b0a7', e + LR / 2 + 2.1, 0, ENTREE.z), B(1.5, 0.08, 18.5, '#b4b0a7', e + LR / 2 + 4.95, 0, -74.0));
+      pique(241.8 + DXS, -64.5 + DZS, Math.PI / 2); pique(242.3 + DXS, -71.5 + DZS, Math.PI / 2 + 0.12); pique(241.8 + DXS, -78.5 + DZS, Math.PI / 2);
+      sols.push(B(4.2, 0.08, 1.5, '#b4b0a7', e + LR / 2 + 2.1, 0, ENTREE.z), B(1.5, 0.08, porte.z + 3.1 - ENTREE.z + 0.75, '#b4b0a7', e + LR / 2 + 4.95, 0, (porte.z + 3.1 + ENTREE.z + 0.75) / 2)); // (l'allée des tables, jusqu'au bord de l'allée des Coteaux)
       // l'abri à vélos, sur la pelouse au sud-est : ossature d'acier, toit de polycarbonate et fond grillagé (les translucides :
       // T.translucide), sa dalle ; ses arceaux et les vélos du personnel (garerVelos)
       {
-        const ax0 = 238.6, ax1 = 242.6, az0 = -48.9, az1 = -46.1, am = (ax0 + ax1) / 2, azm = (az0 + az1) / 2;
+        const ax0 = 238.6 + DXS, ax1 = 242.6 + DXS, az0 = -48.9 + DZS, az1 = -46.1 + DZS, am = (ax0 + ax1) / 2, azm = (az0 + az1) / 2;
         sols.push(B(ax1 - ax0 + 0.4, 0.04, az1 - az0 + 0.5, BETON, am, 0, azm));
         for (const x of [ax0 + 0.05, ax1 - 0.05]) {
           L.push(B(0.07, 2.32, 0.07, ANTH, x, 1.16, az1 - 0.05), B(0.07, 2.12, 0.07, ANTH, x, 1.06, az0 + 0.05), manche([x, 2.32, az1 - 0.05], [x, 2.12, az0 + 0.05], 0.035, ANTH));
@@ -4678,8 +4740,42 @@ export function* construireMonde(scene, col, opts) {
         trans.push(...at.geos(), deplacer(teinter(new THREE.PlaneGeometry(ax1 - ax0, 1.9), GRILLAGE), am, 1.15, az1 - 0.03));
         contact.tache(am, azm, 2.4, 1.6, 0.22);
       }
+      /* -- (27/12/2026) dehors : le totem à l'angle nord-est du site, au carrefour (une lame blanche de 4,8 m, le logo sur ses
+         deux faces, tournées vers ceux qui arrivent par la départementale ; un projecteur au pied, la nuit) ; l'allée des
+         Coteaux : ses bordures, deux lampadaires, deux arbres, sa plaque, le cédez-le-passage et sa ligne ; sur la
+         départementale, de chaque côté du carrefour, la direction de Solumatic */
+      {
+        const { ax, zv, rv } = SITE, tx = cl.e - 2.4, tz = cl.n + 2.7, cxv = ax - rv;
+        L.push(B(0.3, 4.8, 1.6, PVC, tx, 2.4, tz), B(0.5, 0.3, 1.8, ANTH, tx, 0.15, tz), B(0.32, 0.9, 1.62, '#2c3e66', tx, 0.75, tz), B(0.34, 0.05, 1.64, ANTH, tx, 4.825, tz));
+        boites.push([tx - 0.25, tz - 0.9, tx + 0.25, tz + 0.9]); contact.tache(tx, tz, 0.9, 1.3, 0.3);
+        const TOTEM = (c, W, H) => {
+          c.fillStyle = '#f1f1ee'; c.fillRect(0, 0, W, H); logoSolumatic(c, 14, H * 0.12, W - 28, '#f1f1ee');
+          c.fillStyle = '#2c3e66'; c.fillRect(W * 0.08, H * 0.62, W * 0.84, 3); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 24px Arial, sans-serif'; c.fillText('Entrée : allée des Coteaux', W / 2, H * 0.82);
+        };
+        for (const c of [-1, 1]) atlas.poser(384, 192, TOTEM, 1.5, 0.75, tx + c * 0.155, 3.95, tz, c * Math.PI / 2);
+        nuitSol.push([tx + 1.2, tz, 2.6], [tx - 1.2, tz, 2.6]);
+        // l'allée : les bordures (du côté du trottoir, à l'ouest ; du côté de l'herbe, à l'est), autour du virage
+        const arc = (r, k) => { const a = k / 8 * Math.PI / 2; return [cxv + r * Math.cos(a), zv + r * Math.sin(a)]; };
+        L.push(B(0.15, 0.18, zv - 16.5, BORDURE, ax - 3.072, 0, (16.5 + zv) / 2), B(0.15, 0.1, zv - 16.5, BORDURE, ax + 3.072, 0, (16.5 + zv) / 2));
+        for (const [r, hb] of [[rv - 3.072, 0.18], [rv + 3.072, 0.1]]) for (let k = 0; k < 8; k++) { const [px, pz] = arc(r, k), [qx, qz] = arc(r, k + 1), lg = Math.hypot(qx - px, qz - pz); L.push(B(0.15, hb, lg + 0.06, BORDURE, (px + qx) / 2, 0, (pz + qz) / 2, Math.atan2(qx - px, qz - pz))); }
+        L.push(B(cxv - cl.e, 0.18, 0.15, BORDURE, (cxv + cl.e) / 2, 0, porte.z - 3.072), B(cxv - cl.e, 0.1, 0.15, BORDURE, (cxv + cl.e) / 2, 0, porte.z + 3.072));
+        for (const z of [porte.z - 3.072, porte.z + 3.072]) L.push(B(cl.e - 0.2 - (e + LR / 2 + 1.7), 0.1, 0.15, BORDURE, (cl.e - 0.2 + e + LR / 2 + 1.7) / 2, 0, z));
+        // (la ligne du cédez-le-passage, sur la file de droite de qui débouche sur la départementale)
+        for (let k = 0; k < 5; k++) L.push(B(0.5, 0.012, 0.15, LIGNE, ax + 0.3 + k * 0.6, 0.035, 14.1));
+        lampadaire(ax + 3.9, 21.0, -1, 0); lampadaire(cxv + 10.9 * Math.cos(1.1), zv + 10.9 * Math.sin(1.1), -Math.cos(1.1), -Math.sin(1.1));
+        feuillu(ax + 6.2, 18.6, 6.5); feuillu(ax + 6.2, 27.0, 7); feuillu(cxv + 13.5 * Math.cos(0.75), zv + 13.5 * Math.sin(0.75), 6.5);
+        panneau((c, W, H) => { c.clearRect(0, 0, W, H); c.beginPath(); c.moveTo(4, 6); c.lineTo(W - 4, 6); c.lineTo(W / 2, H - 6); c.closePath(); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.moveTo(30, 22); c.lineTo(W - 30, 22); c.lineTo(W / 2, H - 40); c.closePath(); c.fillStyle = '#fff'; c.fill(); }, 0.8, 0.7, ax + 4.3, 2.0, 16.8, 0);
+        panneau((c, W, H) => { c.fillStyle = '#1f3f7a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#f4f1ea'; c.lineWidth = 4; c.strokeRect(5, 5, W - 10, H - 10); c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 15px Arial, sans-serif'; c.fillText('ALLÉE', W / 2, H * 0.3); c.font = 'bold 24px Arial, sans-serif'; c.fillText('DES COTEAUX', W / 2, H * 0.66); }, 0.9, 0.3, ax - 5.1, 2.5, 17.3, Math.PI / 2);
+        // les directions : pour qui vient du bourg (la flèche à droite), pour qui vient de l'est (à gauche)
+        const versDroite = (c, W, H) => {
+          c.fillStyle = '#fff'; c.beginPath(); c.moveTo(W, H / 2); c.lineTo(W - H / 2, 0); c.lineTo(0, 0); c.lineTo(0, H); c.lineTo(W - H / 2, H); c.closePath(); c.fill();
+          c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#1d1d1d'; c.font = 'bold 34px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Solumatic', W / 2 - 18, H / 2 + 2);
+        };
+        panneau(versDroite, 1.5, 0.34, ax - 9.6, 2.1, 15.42, -Math.PI / 2); panneau(direction('Solumatic', 34), 1.5, 0.34, ax + 8.6, 2.1, 15.4, Math.PI / 2);
+      }
       dallesDe(sols); L.push(...sols);
     }
+    for (let i = nMob; i < MOBILIER.liste.length; i++) MOBILIER.liste[i].rang = 12;
     // les lumières de la nuit (nuit : leur éclat) : une flaque au sol sous chaque lampadaire, applique et borne, sous la
     // marquise et le porche ; un halo sur le mur sous chaque applique et chaque projecteur. Un seul maillage additif (la
     // matière et son programme sont ceux des flaques des phares : rien de plus à compiler), caché le jour.
@@ -4888,7 +4984,7 @@ export function* construireMonde(scene, col, opts) {
     }
     bati.push(...L); proches.push(...D);
     plusTard.push(() => { for (const q of boites) { const [a, b, c, d, h] = q, bo = lier(q, col.boite(a, b, c, d)); bo.haut = d - b > 4 || c - a > 4; if (h) bo.h = h; } });
-    return { porteSolu, toitSolu, interieurSolu, vitresSolu, lumieres, devanture, gens: I.gens, murs: I.murs, portes: I.portes, babyfoot: I.babyfoot };
+    return { jardin, porteSolu, toitSolu, interieurSolu, vitresSolu, lumieres, devanture, gens: I.gens, murs: I.murs, portes: I.portes, babyfoot: I.babyfoot };
   }
   const za = zoneActivites();
   lumieresSolu = za.lumieres;
@@ -4928,7 +5024,7 @@ export function* construireMonde(scene, col, opts) {
     S(130, 17.77, -Math.PI / 2, 'ville', '#33343a', { contre: 1, selle2: '#1d1e21' });
     R(89.4, -62.3, 0, { n: 2, garnis: 3, graine: 23 });
     { const a = 0.45, r = 36.7; R(CHATEAU.x + Math.cos(a) * r, CHATEAU.z + Math.sin(a) * r, Math.PI / 2 - a, { n: 3, garnis: 4, graine: 37, genres: ['vae', 'vae', 'course', 'ville'] }); }
-    R(240.6, -47.5, 0, { n: 3, garnis: 3, graine: 41, genres: ['vae', 'course', 'vtt'] }); // (chez Solumatic : sous l'abri, sur la pelouse au sud-est)
+    R(SOLU.x1 + 14.6, SOLU.z1 + 12.5, 0, { n: 3, garnis: 3, graine: 41, genres: ['vae', 'course', 'vtt'] }); // (chez Solumatic : sous l'abri, sur la pelouse au sud-est)
     // devant l'école des Tilleuls, contre la grille, au nord des barrières (la place gardée par ecole) : un râtelier, des
     // vélos d'enfant, la roue avant dans la fente, tournés vers la place
     R(113.7, -37.2, -Math.PI / 2, { type: 'ratelier', genres: ['enfant'], n: 6, garnis: 4, graine: 53 });
@@ -5419,7 +5515,7 @@ export function* construireMonde(scene, col, opts) {
       c.beginPath(); P.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.closePath(); c.fill(); c.stroke();
     }
     // la zone d'activités, hors de la zone de jeu, reste claire
-    c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.clip(); fond();
+    c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.rect(X(COTEAUX.x0), Z(COTEAUX.z0), (COTEAUX.x1 - COTEAUX.x0) * ECH, (COTEAUX.z1 - COTEAUX.z0) * ECH); c.clip(); fond(); // (et les Coteaux : Solumatic, 27/12/2026)
     // (la route qui fait le tour de Solumatic, sa clôture)
     for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
     c.restore();
@@ -5474,10 +5570,17 @@ export function* construireMonde(scene, col, opts) {
       [[-90, -38], [-104, -38]],
       [[-90, 10], [-80, 10], [-55, 10], [44.35, 10], [50.35, 10], [95, 10], [110.5, 9.4]], // (x = 44,35 et 50,35 : la rue des Vendangeurs y part en biais, d'un côté ou de l'autre, services.js)           // la départementale (l'épicerie, La Treille)
       [[110.5, 9.4], [CHEVET.x, CHEVET.dz], [176, 10], [177, 10], [180, 10], [183, 10], [189, 10], [198, 10], [205, 10], [212, 10], [176 + DX_EN, 10]], // vers l'est : la rue du Chevet, le laboratoire, la rocade est (P5, x = 180, en biais), l'entrée de la station (services.js), la zone d'activités
-      // la rue de la zone d'activités, jusqu'à la route qui fait le tour de Solumatic : on y entre en biais, d'un côté ou de
-      // l'autre
-      [[205, 10], [208.5, 4.5], [208.5, -42], [SITE.rue, SITE.s]], [[212, 10], [208.5, 4.5]],
-      tourSolu(0, 3).flatMap((p, i, P) => i && Math.abs(p[1] - P[i - 1][1]) < 0.01 && p[1] < SITE.n + 0.01 && P[i - 1][0] > GARENNE.acces && p[0] < GARENNE.acces ? [[GARENNE.acces, p[1]], p] : [p]), // la route qui fait le tour de Solumatic (au nord, l'accès arrière : tunnel.js)
+      // la rue de la zone d'activités, jusqu'à la grille du jardin du Presbytère : on y entre en biais, d'un côté ou de l'autre
+      [[205, 10], [208.5, 4.5], [208.5, -42]], [[212, 10], [208.5, 4.5]],
+      // l'allée des Coteaux (27/12/2026) : du carrefour de la route de la Garenne (tunnel.js : ses nœuds, de chaque côté sur la
+      // départementale et au bout de la route), en biais, puis son virage, la grille, jusqu'à la route qui fait le tour de
+      // Solumatic ; le tour (son nœud au débouché de l'allée, à l'est)
+      [[GARENNE.carrefour.x - 6, 10], [SITE.ax, 17.5]], [[GARENNE.carrefour.x + 6, 10], [SITE.ax, 17.5]], [[GARENNE.S.x, 4.5], [SITE.ax, 17.5]],
+      [[SITE.ax, 17.5], ...SITE.voie.slice(1)],
+      // (à sens unique, dans le sens des aiguilles d'une montre : la grille passée, on tourne à gauche, on passe devant
+      // l'entrée, puis le parking, et l'on ressort en finissant le tour ; à double sens, la conduite assistée repartait par
+      // un demi-tour en trois temps devant l'entrée, entre le lampadaire et les bornes)
+      { sens: true, points: tourSolu(0, 3).flatMap((p, i, P) => i && Math.abs(p[0] - P[i - 1][0]) < 0.01 && p[0] > SITE.e - 0.01 && P[i - 1][1] > SITE.porte.z && p[1] < SITE.porte.z ? [[SITE.e, SITE.porte.z], p] : [p]).reverse() },
       // l'accès de l'entrepôt (lieux.entrepot.arret) : en biais depuis la départementale, sans angle droit (la conduite
       // assistée ne passe au tronçon suivant qu'une fois le bout du précédent dépassé : dans un angle droit coupé court,
       // elle croirait le point visé derrière elle et ferait demi-tour), puis tout droit vers le sud, au milieu de la cour :
@@ -5861,7 +5964,7 @@ export function* construireMonde(scene, col, opts) {
   lieux.garees = [[-112.4, -49.4, -Math.PI / 2, '#e9e6de'], [-112.4, -54.6, -Math.PI / 2, '#5c6f8a'], [119.0, -69.4, Math.PI, '#5c6f8a'], [125.0, -69.4, Math.PI, '#8a3a32'], [100.5, -77.5, Math.PI / 2, '#d8cfa6'], [-61.4, 131.6, Math.PI - 0.06, '#6c8f4e'], [175.1 + DX_EN, 44.0, 0, '#2f4a6b'],
     // le parking de Solumatic (au sud de la route qui fait le tour) : trois places prises, garées en marche arrière, le nez
     // vers le bâtiment, sur l'enrobé
-    [217.25, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#c9cdd2', 0.03], [219.75, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#1f2a3a', 0.03], [224.75, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#f2efe6', 0.03],
+    [SOLU.x1 - 8.75, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#c9cdd2', 0.03], [SOLU.x1 - 6.25, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#1f2a3a', 0.03], [SOLU.x1 - 1.25, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, '#f2efe6', 0.03],
     // le parking du Relais de la Croisée, sur la départementale : deux voitures, le nez vers le restaurant
     [-171.4, 21.2, 0, '#8a3a32'], [-168.2, 21.2, 0, '#e9e6de']];
   /* Mission 3, l'habillage. Le laboratoire d'œnologie (rangée sud du bourg, x = 128) : l'œnologue attend sur le trottoir,
@@ -5919,7 +6022,9 @@ export function* construireMonde(scene, col, opts) {
   // la caméra, et pour savoir qui l'on voit) ; le baby-foot d'Atlas
   // (essais : le site et sa route, tourSolu ; la devanture d'ouest en est ; la place où Romane fume, devant l'entrée)
   lieux.solumatic = { dehors: { x: SOLU.x1 + 1.75, z: ENTREE.z }, seuil: { x: SOLU.x1 + 0.15, z: ENTREE.z }, dedans: { x: SOLU.x1 - 1.3, z: ENTREE.z }, cap: -Math.PI / 2, battant: { obj: za.porteSolu, a: 1.45 }, gens: za.gens, murs: za.murs, portes: za.portes, babyfoot: za.babyfoot,
-    site: SITE, tour: tourSolu, devanture: za.devanture, fumeur: { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0 }, cendrier: { x: SOLU.x1 + 1.3, z: ENTREE.z - 2.4 } };
+    site: SITE, tour: tourSolu, devanture: za.devanture, fumeur: { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0 }, cendrier: { x: SOLU.x1 + 1.3, z: ENTREE.z - 2.4 },
+    reperes: [{ id: 'rue-coteaux', nom: 'Allée des Coteaux', genre: 'rue', x: SITE.ax, z: 23, a: -Math.PI / 2 }] }; // (le GPS, gps.js : l'allée, 27/12/2026)
+  lieux.jardin = za.jardin; // (le jardin du Presbytère : jardin.js)
   // les collisions qui attendaient que les herbes soient semées : la devanture du laboratoire, l'entrepôt et sa cour
   for (const f of plusTard) f();
 

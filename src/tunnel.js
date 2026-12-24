@@ -17,8 +17,7 @@ import { B, C, S, teinter, fusion, deplacer, indexer, T, MAT, MAT_SOL, UNI } fro
 import { lisse, hache, borne } from './outils.js';
 import { renversable, lier } from './mobilier.js'; // (les panneaux, les lampadaires et les balises qu'on renverse en véhicule)
 import { Atelier } from './engins.js';
-import { GARENNE as G, EST, TRACE_G, pointAxe, axeTunnel, repereTete, sommetMur, dalle, dansZA, procheGarenne } from './relief.js';
-import { logoSolumatic } from './logo.js';
+import { GARENNE as G, EST, TRACE_G, pointAxe, axeTunnel, repereTete, sommetMur, dalle, dansZA, aCoteaux, procheGarenne } from './relief.js';
 
 /* ---------------------------------------------------------------- les couleurs
    Celles qui ont leur matière dans modeles.js (TYPES) : le tuffeau (T.pierre), les moellons (T.moellon), l'enrobé (T.enrobe),
@@ -150,14 +149,14 @@ export function construireTunnel(K) {
     plan.push({ t: 'l', pts: pts(I.tO, I.tS), c: '#7d7f86', w: 5.5, tirets: [5, 4] });
   }
 
-  /* -- l'accès arrière de Solumatic (au droit de la rue de la zone, la grille de la clôture du nord) : sa chaussée, de la
-     route au tour du bâtiment (6 m, des arrondis de 4 m sur la route, de 1,2 m sur le tour), la ligne du cédez-le-passage */
+  /* -- l'embranchement du jardin du Presbytère (au droit de la rue de la zone ; jusqu'au 27/12/2026, l'accès arrière de
+     Solumatic, qui a déménagé aux Coteaux : monde.js) : sa chaussée, de la route à la grille du nord du jardin (6 m, des
+     arrondis de 4 m sur la route), la ligne du cédez-le-passage */
   {
-    const xa = G.acces, z0 = G.zN + demi, z1 = -102.08, y = 0.03, A2 = new Atelier();
+    const xa = G.acces, z0 = G.zN + demi, z1 = -106.3, y = 0.03, A2 = new Atelier();
     A2.quad([xa - 3, y, z0], [xa + 3, y, z0], [xa + 3, y, z1], [xa - 3, y, z1], ENR, T.enrobe, [0, 1, 0]); dalle([[xa - 3, z0], [xa + 3, z0], [xa + 3, z1], [xa - 3, z1]], y);
     for (const c of [-1, 1]) {
       arrondi(A2, [xa + c * 3, z0], [xa + c * 7, z0 + 4], 4, c > 0 ? Math.PI : 0, c > 0 ? 1.5 * Math.PI : -Math.PI / 2, y);
-      arrondi(A2, [xa + c * 3, z1], [xa + c * 4.2, z1 - 1.2], 1.2, c > 0 ? Math.PI : 0, Math.PI / 2, y);
     }
     for (let k = 0; k < 5; k++) A2.quad(...[[0, 0], [0.5, 0], [0.5, 0.3], [0, 0.3]].map(([a, b]) => [xa + 0.25 + k * 0.55 + a, 0.034, z0 + 0.4 + b]), LIGNE, T.peinture, [0, 1, 0]);
     SURF.push(...A2.geos());
@@ -241,7 +240,7 @@ export function construireTunnel(K) {
     reseau.push([[52, -125], ...fin.filter(p => p[0] > 53), [G.S.x, zB]]);
     reseau.push([[G.S.x, zB], [G.S.x - 6, G.carrefour.z]], [[G.S.x, zB], [G.S.x + 6, G.carrefour.z]]);
     reseau.push([[229.5, 10], [G.S.x - 6, 10], [G.S.x + 6, 10]]);
-    reseau.push([[G.acces, G.zN], [G.acces, -106.08]], { cout: 40, points: [[G.acces, -106.08], [G.acces, -99.08]] });
+    reseau.push([[G.acces, G.zN], [G.acces, -108.2]]); // (jusque devant la grille du nord du jardin ; on n'y entre pas en voiture)
   }
   function indexDe(p) { let b = 0, d = 1e9; for (let i = 0; i < n; i++) { const e = Math.hypot(R.x[i] - p[0], R.z[i] - p[1]); if (e < d) { d = e; b = i; } } return b; }
 
@@ -614,13 +613,6 @@ const DIRECTION = (texte, s, px) => {
   return DIRS.get(cle);
 };
 const CEDEZ = (c, W, H) => { const k = W / 256; c.clearRect(0, 0, W, H); c.beginPath(); c.moveTo(4 * k, 6 * k); c.lineTo(W - 4 * k, 6 * k); c.lineTo(W / 2, H - 6 * k); c.closePath(); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.moveTo(30 * k, 22 * k); c.lineTo(W - 30 * k, 22 * k); c.lineTo(W / 2, H - 40 * k); c.closePath(); c.fillStyle = '#fff'; c.fill(); };
-const ACCES_SOLU = (c, W, H) => {
-  const k = W / 256;
-  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); logoSolumatic(c, 22 * k, 10 * k, W - 44 * k);
-  c.fillStyle = '#3b3f46'; c.fillRect(0, H * 0.52, W, 3 * k);
-  c.fillStyle = '#1d1d1d'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${30 * k}px Arial, sans-serif`; c.fillText('Accès arrière', W / 2, H * 0.66);
-  c.font = `${24 * k}px Arial, sans-serif`; c.fillText('personnel et livraisons', W / 2, H * 0.84);
-};
 function mobilier(L, D, atlas, boites, R, I, aDroite) {
   // un panneau (sa face dans l'atlas, son dos gris, son poteau) ; rot : vers où il regarde. Renversable (mobilier.js) : un
   // panneau sans poteau est fixé sur celui du précédent
@@ -664,8 +656,8 @@ function mobilier(L, D, atlas, boites, R, I, aDroite) {
   // les directions : à la placette (vers le tunnel), à l'embranchement de Solumatic (dans les deux sens), au carrefour de
   // la départementale (dans les deux sens), à la sortie sur la départementale ; le cédez-le-passage
   { const [x, z] = aDroite(I.pl + 3, 4.4); panneau(DIRECTION('Tunnel de la Garenne', 1, 22), 160, 25, 1.9, 0.3, x, 2.3, z, face(I.pl + 3, 1)); panneau(DIRECTION('ZA des Coteaux', 1, 24), 160, 25, 1.9, 0.3, x, 1.95, z, face(I.pl + 3, 1), false); }
-  { const [x, z] = aDroite(I.acces - 16, 4.7); panneau(DIRECTION('Solumatic (accès arrière)', 1, 21), 160, 25, 1.9, 0.3, x, 2.1, z, face(I.acces - 16, 1)); }
-  { const [x, z] = aDroite(I.acces + 16, -4.7); panneau(DIRECTION('Solumatic (accès arrière)', -1, 21), 160, 25, 1.9, 0.3, x, 2.1, z, face(I.acces + 16, -1)); }
+  { const [x, z] = aDroite(I.acces - 16, 4.7); panneau(DIRECTION('Jardin du Presbytère', 1, 22), 160, 25, 1.9, 0.3, x, 2.1, z, face(I.acces - 16, 1)); }
+  { const [x, z] = aDroite(I.acces + 16, -4.7); panneau(DIRECTION('Jardin du Presbytère', -1, 22), 160, 25, 1.9, 0.3, x, 2.1, z, face(I.acces + 16, -1)); }
   panneau(DIRECTION('Les Varennes', -1, 26), 160, 25, 1.9, 0.3, G.carrefour.x0 - 4, 2.3, 4.3, -Math.PI / 2); panneau(DIRECTION('Tunnel de la Garenne', -1, 22), 160, 25, 1.9, 0.3, G.carrefour.x0 - 4, 1.95, 4.3, -Math.PI / 2, false);
   panneau(DIRECTION('Les Varennes', 1, 26), 160, 25, 1.9, 0.3, G.carrefour.x1 + 4, 2.3, 4.3, Math.PI / 2); panneau(DIRECTION('Tunnel de la Garenne', 1, 22), 160, 25, 1.9, 0.3, G.carrefour.x1 + 4, 1.95, 4.3, Math.PI / 2, false);
   panneau(CEDEZ, 96, 84, 0.8, 0.7, G.S.x - 4.8, 2.0, 4.6, Math.PI); panneau(DIRECTION('ZA des Coteaux · le bourg', 1, 19), 160, 25, 1.9, 0.3, G.S.x - 4.8, 2.75, 4.6, Math.PI, false);
@@ -684,20 +676,9 @@ function mobilier(L, D, atlas, boites, R, I, aDroite) {
   // les lampadaires : aux abords des têtes, à l'embranchement de Solumatic, au carrefour
   for (const [P, u] of [[G.O, G.O.Lw + 3], [G.S, G.S.Lw + 3]]) for (const c of [-1, 1]) { const p = mt(P, u, c * 5.2, 0), d = dirW(P); lampadaire(p[0], p[2], -c * d[0], -c * d[2]); }
   lampadaire(G.acces + 6.6, G.zN + 5.2, 0, -1); lampadaire(G.acces - 13, G.zN - 5.2, 0, 1);
-  // l'accès arrière de Solumatic : les piliers, la grille coulissante ouverte (rangée le long de la clôture, dedans, à
-  // l'est), son rail, son moteur et son feu orange ; le portier (à droite en arrivant), la plaque ; le lampadaire ; les
-  // bordures de l'accès
+  // l'embranchement du jardin du Presbytère : son lampadaire, ses bordures (les piliers et la grille : jardin.js)
   {
-    const xa = G.acces, gz = -106.08, x0 = xa - 3, x1 = xa + 3, gzv = gz + 0.65, gx0 = x1 + 0.1, gx1 = x1 + 6.4, gm = (gx0 + gx1) / 2;
-    for (const x of [x0 - 0.12, x1 + 0.12]) { L.push(B(0.24, 2.0, 0.24, ANTH, x, 1.0, gz), B(0.28, 0.05, 0.28, ANTH, x, 2.025, gz)); boites.push([x - 0.13, gz - 0.13, x + 0.13, gz + 0.13, false]); }
-    L.push(B(gx1 - gx0, 0.07, 0.07, ANTH, gm, 1.68, gzv), B(gx1 - gx0, 0.1, 0.08, ANTH, gm, 0.17, gzv), B(x1 - x0 + 0.4, 0.02, 0.1, '#7d8288', xa, 0.04, gz));
-    for (let x = gx0 + 0.06; x <= gx1; x += 0.12) L.push(B(0.025, 1.52, 0.025, ANTH, x, 0.93, gzv));
-    L.push(B(0.3, 0.4, 0.24, '#5b5f66', x1 + 0.5, 0.27, gz + 1.05), C(0.06, 0.07, 0.12, 8, ORANGE, x1 + 0.12, 2.11, gz));
-    boites.push([gx0 - 0.05, gzv - 0.1, gx1 + 0.05, gzv + 0.1, false], [x1 + 0.32, gz + 0.9, x1 + 0.68, gz + 1.2, false]);
-    // le portier : un poteau et sa boîte, à gauche de l'accès en arrivant de la route (côté conducteur)
-    L.push(C(0.05, 0.05, 1.25, 8, ANTH, x1 + 0.9, 0.62, gz - 2.2), B(0.26, 0.34, 0.16, '#3d4148', x1 + 0.9, 1.3, gz - 2.2), B(0.16, 0.12, 0.02, NOIR, x1 + 0.9, 1.36, gz - 2.29));
-    boites.push([x1 + 0.75, gz - 2.35, x1 + 1.05, gz - 2.05, false]);
-    atlas.poser(160, 100, ACCES_SOLU, 0.84, 0.52, x0 - 0.75, 1.3, gz - 0.07, Math.PI);
+    const gz = -106.08, x0 = G.acces - 3;
     lampadaire(x0 - 1.4, gz - 1.0, 0.7, -0.7);
     for (const c of [-1, 1]) L.push(B(0.15, 0.12, -G.zN - G.voie - 106.08 - 3.9, BORD, G.acces + c * 3.08, 0, (G.zN + G.voie + 4 + gz) / 2));
   }
@@ -723,7 +704,7 @@ function terrainEst(scene) {
   }
   const herbe = new THREE.Color('#87994c'), champs = ['#c9b46a', '#93a84e', '#d8a83c', '#b86b32', '#7d9146', '#8a6a48', '#56713d', '#a9a24f'].map(h => new THREE.Color(h)), c = new THREE.Color();
   // (un pré : à moins de 200 m du centre, dans la zone d'activités, près de la route ou des têtes)
-  const pre = (x, z) => Math.hypot(x, z) < 200 || dansZA(x, z, 6) || dansAbords(x, z);
+  const pre = (x, z) => Math.hypot(x, z) < 200 || dansZA(x, z, 6) || dansAbords(x, z) || aCoteaux(x, z, 3); // (les Coteaux : le bord de Solumatic, monde.js)
   const BA = Math.ceil(E.nx / 2), BB = Math.ceil(E.nz / 2);
   for (let b0 = 0; b0 < E.nz; b0 += BB) for (let a0 = 0; a0 < E.nx; a0 += BA) {
     const a1 = Math.min(E.nx, a0 + BA), b1 = Math.min(E.nz, b0 + BB), pos = [], nor = [], cols = [], types = [];

@@ -10,3 +10,4 @@ La route de la Garenne et son tunnel (Teddy, 29/11/2026 : « tu vas rejoindre ce
 Le plan est dans relief.js (`GARENNE`).
 
 (18/12/2026) La route de la Garenne s'arrête au bord de la départementale : son dernier ruban la recouvrait, les deux enrobés scintillaient l'un sur l'autre au carrefour.
+(27/12/2026) Solumatic a déménagé aux Coteaux : l'accès arrière est devenu l'embranchement du jardin du Presbytère (jardin.js) : la chaussée s'arrête à la grille du nord du jardin, plus de grille coulissante ni de plaque (les piliers et les vantaux : jardin.js), les panneaux disent « Jardin du Presbytère », le lampadaire et les bordures restent à leur place (le registre) ; le réseau : une antenne jusque devant la grille, plus de `cout`. Au carrefour de la départementale, la route de la Garenne a maintenant en face d'elle l'allée des Coteaux (monde.js).

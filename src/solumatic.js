@@ -26,7 +26,9 @@ import { $, hasard, jourDe, heureDe, ouvert, dateJeu, HORAIRES, angle, lisse, fe
 // déplacer plus facilement ») : un mètre du plan fait K mètres dans le monde (X, Z) ; les portes et le mobilier gardent
 // leur vraie taille. Murs extérieurs de 30 cm, 4 m sous l'acrotère ; dedans, un faux plafond à 3 m.
 export const K = 1.3;
-const XE = 226, ZS = -60, LU = 21.35, LV = 25.6;
+// (27/12/2026) aux Coteaux, à l'entrée est de la commune, au sud de la départementale (avant : XE = 226, ZS = -60, contre le
+// chevet de l'église ; tout le reste se déduit de ces deux nombres)
+const XE = 287, ZS = 61.8, LU = 21.35, LV = 25.6;
 const X = u => XE - K * u, Z = v => ZS - K * v;
 export const SOLU = { x0: X(LU), x1: XE, z0: Z(LV), z1: ZS, ep: 0.3, H: 4.0, HC: 3.05, HP: 3.0 };
 // une pièce du plan [u0, v0, u1, v1] : son rectangle dans le monde

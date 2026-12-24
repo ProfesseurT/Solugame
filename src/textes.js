@@ -1359,6 +1359,12 @@ export const HABITANTS = {
   zoe: { nom: 'Zoé', dit: ['Bonjour.'], jeux: ['Ça tourne ! Tout tourne !', 'Vous aussi, vous tournez.'], gouter: ['Encore un tour, et après on rentre. C\'est maman qui l\'a dit.'] },
   gamin: { nom: '', dit: ['Chat ! C\'est toi le chat !', 'On joue à la vendange. Moi je suis le tracteur.', 'Le toboggan, il est glacé. C\'est mieux, ça va plus vite !'] },
   claire: { nom: 'Claire', dit: ['Bonjour.'], jeux: ['Je suis assise, c\'est exceptionnel. Ne le dites à personne.', 'Dix minutes, j\'ai dit. Il y a une heure.'], gouter: ['Le square après l\'école, c\'est sacré. Même quand il gèle.'] },
+  // le jardin du Presbytère (jardin.js, 27/12/2026) : le jardinier de la commune, la dame du banc
+  isidore: { nom: 'Isidore', dit: ['Bonjour ! Marchez où vous voulez, la pelouse dort jusqu\'en mars.'],
+    rateau: ['Les feuilles du tilleul, je les ramasse. Celles du cèdre, il les garde.', 'Avant, il y avait des bureaux ici. Ils sont partis aux Coteaux. Les merles sont revenus.', 'Un jardin, c\'est comme une vigne : on taille l\'hiver, on récolte les compliments l\'été.'],
+    fagots: ['Les rosiers sont taillés. Je porte le bois à la cabane, ça fera du petit feu.', 'Vous taillez en Guyot, au domaine ? Moi je taille au sécateur et à l\'instinct.'] },
+  leontine: { nom: 'Léontine', dit: ['Bonjour. Asseyez-vous, le banc est à tout le monde.'],
+    banc: ['Petite, je venais ici chercher les œufs du presbytère. Il y avait des poules, là, sous le cèdre.', 'D\'ici on voit le chevet de Saint-Vincent. On ne le voyait plus. On le revoit.', 'Le bassin gèle une fois par hiver. Isidore dit que c\'est pour faire joli.'] },
   armand: { nom: 'Armand', dit: ['Bonjour, jeunesse.'],
     banc: ['Je surveille les petits. Ils ne le savent pas, mais je surveille.', 'La fontaine vient du vieux pressoir. Le reste, je l\'ai vu pousser.', 'Le tourniquet, j\'ai essayé. Une fois.'] },
   etienne: { nom: 'Étienne', dit: ['Bonjour ! Vous cherchez la cour ? Vous y êtes.'],

@@ -207,7 +207,7 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
+  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.jardin ? [L.jardin.quartier] : [])]; // (27/12/2026 : le jardin du Presbytère, jardin.js) // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
 }
 /* (26/12/2026) Les faubourgs du sud-ouest (faubourgs.js) : le Faubourg des Carriers (Fernand sur le banc de la placette,
    Nadia qui balaie son seuil, Bruno qui charge sa voiture le samedi et l'astique le dimanche, la causette du soir sur le
