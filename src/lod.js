@@ -38,7 +38,7 @@ const MARGE = 2;          // m : la marge autour du champ de la caméra (un pers
 const OMBRE2 = 32 * 32;   // au-delà de 32 m, un personnage ne porte plus d'ombre (main.js : ombrePerso)
 const HYST = 1.12;        // un détail caché réapparaît 12 % plus près qu'il n'a disparu
 const SEUIL = 1.5;        // pixels
-const DETAIL = { faible: 0.5, moyen: 0.75, haut: 1 }; // le détail fin s'arrête plus près sur un petit appareil
+const DETAIL = { faible: 0.5, moyen: 0.75, haut: 1, ultra: 1.3 }; // le détail fin s'arrête plus près sur un petit appareil
 
 const frustum = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere();
 

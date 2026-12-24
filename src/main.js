@@ -32,6 +32,7 @@ import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
+import { Rendu } from './rendu.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
 import { Bureau } from './bureau.js';
@@ -131,7 +132,7 @@ const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { r
 
 /* ------------------------------------------------------------------ rendu */
 const canvas = $('vue');
-let renderer;
+let renderer, rendu;
 try {
   // Anticrénelage (MSAA 4x). Sur ordinateur, toujours, aussi sur un écran haute densité (09/12/2026 ; Teddy : « je vois par
   // exemple des sintillements quand on conduit ») : ce qui scintillait encore en roulant, ce sont les arêtes (branches,
@@ -148,6 +149,9 @@ try {
   const aa = new URLSearchParams(location.search).get('aa');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : true, stencil: false, powerPreference: 'high-performance' });
   RENDU.aa = renderer.getContext().getContextAttributes().antialias; // (les lettres découpées, modeles.js)
+  // le post-traitement (rendu.js, 24/12/2026) : il reprend l'image du canevas, qui garde son anticrénelage ; ?post=0 le
+  // coupe (essais)
+  rendu = new Rendu(renderer, { aa: RENDU.aa, coupe: new URLSearchParams(location.search).get('post') === '0' || !window.WebGL2RenderingContext });
 } catch (e) {
   $('erreur').hidden = false;
   throw e;
@@ -159,6 +163,7 @@ renderer.toneMapping = THREE.CustomToneMapping; // tons neutres + étalonnage he
 renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
+rendu.scene = scene;
 scene.fog = new THREE.Fog(BRUME, 60, 290);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1300);
 lod.camera = camera; // les niveaux de détail (lod.js) se comptent depuis cette caméra
@@ -181,7 +186,7 @@ const L = monde.lieux;
 const meteo = new Meteo({ scene, emettre: null, sec: () => false, calme: () => false });
 /* ------------------------------------------------------------------ paliers de qualité (qualite.js) */
 const paliers = new Paliers({
-  renderer, scene, camera, monde, tactile, mesures, redimensionner,
+  renderer, rendu, scene, camera, monde, tactile, mesures, redimensionner,
   // réglages propres au jeu : au-delà de 1,6 fois la fin de la brume tout est couleur de brume, inutile de le dessiner
   regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
 });
@@ -3670,6 +3675,7 @@ window.CL = {
   palier(nom) { paliers.forcer(nom); }, // impose un palier (essais)
   changerRatio(r) { paliers.changerRatio(r); }, // impose le rapport de pixels (essais : banc crenelage ; après palier, que rien ne le change)
   get paliers() { return paliers; },
+  get rendu() { return rendu; }, // (le post-traitement : rendu.js ; CL.rendu.voir coupe chaque effet)
   get etat() { return etat; },
   get joueur() { return joueur; },
   jouer() { pretAJouer = true; $('jouer').click(); }, // (essais : sans attendre la fin du chargement)

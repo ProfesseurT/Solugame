@@ -254,6 +254,9 @@
 //   quartier-eglise  le Vieux Bourg, autour de l'église (23/12/2026, vieuxbourg.js) : douze grandes maisons d'époque, fermées,
 //             la caméra dehors ; la mini-carte ; le registre (rang 4) et le tirage du monde ; rien sur les chaussées ; le sol ; le
 //             réseau ; les murs ; le tour de l'église à pied ; le van dans les rues, une poubelle renversée ; la nuit ; captures
+//   post      le post-traitement et le palier ultra (24/12/2026, rendu.js, qualite.js) : actif aux paliers moyen, haut et
+//             ultra, rien au palier faible ; ni noir ni brûlé, de jour et de nuit ; le halo, l'occlusion ; la cible suit la
+//             résolution adaptative ; rien de recompilé ; la sonde ; le téléphone : `node scripts/essai.mjs post 1280x720`
 //   hameaux   les hameaux du nord (23/12/2026, hameaux.js) : les Caves-Blanches au pied du coteau, le Clos des Varennes ; dix
 //             maisons posées au sol, le registre, rien sur les chaussées, le réseau, ce qui arrête et ce qu'on enjambe, les
 //             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
@@ -17343,6 +17346,114 @@ if (scenario === 'meteo') {
   await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
   const url = await ev(() => { CL.jouer(); CL.step(10); return { ...CL.meteo.etat, uni: CL.meteo.uni.uGivre.value }; });
   ok(url.type === 'givre' && url.givre === 1 && url.uni === 1, '?meteo=givre : le givre dès le début de la partie');
+}
+
+if (scenario === 'post') {
+  // Le post-traitement (rendu.js, 24/12/2026 ; Teddy : « une version maximum (texture, jouabilité et style) ») et le palier
+  // ultra (qualite.js). Sur ordinateur : au palier faible, rien (la scène droit au canevas, aucun plein écran) ; aux
+  // paliers moyen et haut, l'image du canevas recopiée, le halo, l'étalonnage, la vignette (et la netteté) ; au palier
+  // ultra, la scène dans une cible qui donne sa profondeur, l'occlusion en plus : l'image change quand on coupe les effets,
+  // et sans eux elle est celle de la scène dessinée droit au canevas ; l'image n'est ni noire ni brûlée, de jour et de
+  // nuit ; le halo éclaire la nuit, reste discret le jour ; l'occlusion assombrit un peu, au palier ultra seulement ;
+  // l'image de travail suit la résolution adaptative ; changer de palier entre haut et ultra, couper un effet : aucun
+  // programme recompilé ; la sonde monte au palier ultra quand il reste de la marge (jamais sur téléphone) et en
+  // redescend ; aucune erreur WebGL. Sur téléphone (une seconde page) : aux paliers faible et moyen, rien, la scène va
+  // droit au canevas ; au palier haut, les effets.
+  await page.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  const r = await ev(() => {
+    const log = [], R = CL.renderer, gl = R.getContext(), P = CL.rendu, V = P.voir;
+    CL.jouer(); CL.step(30);
+    const W = () => gl.drawingBufferWidth, H = () => gl.drawingBufferHeight;
+    // une image, lue au canevas juste après le rendu : la luminance moyenne (0 à 255), la part des pixels brûlés et noirs
+    const lire = (brut = false) => {
+      CL.step(0); (brut ? P.brut : R.render)(CL.scene, CL.camera);
+      const px = new Uint8Array(W() * H() * 4); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let s = 0, b = 0, n = 0; const N = px.length / 4;
+      for (let i = 0; i < px.length; i += 4) { const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; s += l; if (l > 250) b++; if (l < 3) n++; }
+      return { px, moy: s / N, brule: b / N, noir: n / N };
+    };
+    // l'écart moyen entre deux images (niveaux), et la part des pixels qui diffèrent de plus de 6 niveaux
+    const ecart = (a, b) => { let s = 0, n = 0; for (let i = 0; i < a.px.length; i += 4) { const d = Math.abs(a.px[i] - b.px[i]) + Math.abs(a.px[i + 1] - b.px[i + 1]) + Math.abs(a.px[i + 2] - b.px[i + 2]); s += d; if (d > 18) n++; } const N = a.px.length / 4; return { moy: s / N / 3, part: n / N }; };
+    const tout = k => { for (const c in V) V[c] = k; };
+    const vue = (min) => { CL.jeu.minutes = min; CL.teleporter(95, -30, Math.PI); CL.step(90); CL.photo(96, 4, -14, 95, 1, -40); CL.step(0); };
+    const f = x => x.toFixed(2);
+    gl.getError();
+    // 1. au palier haut, de jour
+    CL.palier('haut'); CL.step(5); vue(600);
+    const jour = lire();
+    const prog0 = R.info.programs.length, compil0 = CL.paliers.nCompil;
+    log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.passes} pleins écrans par image), l'image du canevas recopiée à sa taille (${P.l} x ${P.h}, canevas ${W()} x ${H()}), le canevas garde son anticrénelage (${gl.getContextAttributes().antialias})`, P.actif() && P.niveau === 2 && P.passes === 8 && P.l === W() && P.h === H() && !!P.copie && !P.cible && gl.getContextAttributes().antialias]);
+    tout(0); const jourSans = lire(), jourBrut = lire(true); tout(1);
+    log.push([`de jour, l'image n'est ni noire ni brûlée : luminance moyenne ${f(jour.moy)} (de 70 à 190 ; ${f(jourSans.moy)} sans les effets), ${f(jour.brule * 100)} % de pixels brûlés (moins de 4), ${f(jour.noir * 100)} % de noirs (${f(jourSans.noir * 100)} sans les effets : pas plus de 2 points de plus, la devanture bleu nuit)`, jour.moy > 70 && jour.moy < 190 && jour.brule < 0.04 && jour.noir < jourSans.noir + 0.02 && jour.noir < 0.1]);
+    const eA = ecart(jour, jourSans), eB = ecart(jourSans, jourBrut);
+    log.push([`les effets changent l'image (écart moyen ${f(eA.moy)} niveaux avec et sans, plus de 1,5 ; moins de 12 : ni délavée ni criarde)`, eA.moy > 1.5 && eA.moy < 12]);
+    log.push([`tous les effets coupés (des uniformes), l'image est celle de la scène dessinée droit au canevas, au grain d'un demi-niveau près (${f(eB.part * 100)} % de pixels à plus de 6 niveaux, moins de 0,2 ; écart moyen ${f(eB.moy)}, moins de 0,6)`, eB.part < 0.002 && eB.moy < 0.6]);
+    V.halo = 0; const jourSansHalo = lire(); V.halo = 1;
+    const hJ = jour.moy - jourSansHalo.moy;
+    // 2. la nuit
+    vue(1320);
+    const nuit = lire(); V.halo = 0; const nuitSansHalo = lire(); V.halo = 1;
+    const eN = ecart(nuit, nuitSansHalo), eJ = ecart(jour, jourSansHalo);
+    log.push([`la nuit, ni noire ni brûlée : luminance moyenne ${f(nuit.moy)} (de 12 à 90), ${f(nuit.brule * 100)} % de pixels brûlés (moins de 3)`, nuit.moy > 12 && nuit.moy < 90 && nuit.brule < 0.03]);
+    log.push([`le halo des lumières : la nuit il éclaire (${f(nuit.moy - nuitSansHalo.moy)} niveaux de plus en moyenne, ${f(eN.part * 100)} % de pixels changés de plus de 6 niveaux), sans noyer l'image (moins de 2,5 niveaux) ; le jour il reste discret (${f(hJ)} niveaux, moins de 1,5 ; ${f(eJ.part * 100)} % de pixels)`, nuit.moy - nuitSansHalo.moy > 0.15 && nuit.moy - nuitSansHalo.moy < 2.5 && eN.part > 0.002 && hJ >= 0 && hJ < 1.5]);
+    // 3. le palier ultra : l'occlusion, sans rien recompiler
+    CL.palier('ultra'); CL.step(5); vue(600);
+    const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;
+    const dO = ultraSans.moy - ultra.moy, q = CL.qualite;
+    log.push([`palier ultra : niveau ${P.niveau}, ${pU} pleins écrans, la scène dans une cible${P.cible && P.cible.samples ? ' anticrénelée' : ''} qui donne sa profondeur (${P.cible && P.cible.depthTexture ? 'oui' : 'non'}), l'occlusion assombrit un peu (${f(dO)} niveaux en moyenne, de 0,1 à 6) ; la carte d'ombre ${q.ombreTaille}, les personnages à ${q.persos} m, l'herbe à ${q.herbe} m`, P.niveau === 3 && pU === 10 && !!(P.cible && P.cible.depthTexture) && dO > 0.1 && dO < 6 && q.ombreTaille === 4096]);
+    CL.palier('haut'); CL.step(5); lire();
+    log.push([`de haut à ultra et retour, les effets coupés et remis : aucun programme recompilé (${prog0} programmes avant, ${R.info.programs.length} après : les deux de l'occlusion en plus ; ${CL.paliers.nCompil - compil0} compilation relancée), l'occlusion n'est plus calculée (${P.passes} pleins écrans, la cible libérée : ${P.cible ? 'non' : 'oui'})`, R.info.programs.length <= prog0 + 2 && CL.paliers.nCompil === compil0 && P.passes === 8 && !P.cible && !!P.copie]);
+    // 4. la cible suit la résolution adaptative ; la netteté ne vient que quand elle a baissé
+    const l0 = P.l, net0 = P.net;
+    CL.changerRatio(0.6); lire(); const l1 = P.l, c1 = W(), net1 = P.net;
+    CL.changerRatio(1); const fin = lire();
+    log.push([`la résolution adaptative : au rapport 0,6 l'image de travail fait ${l1} pixels de large (le canevas ${c1}), ${l0} au rapport 1 (${P.l}) ; la netteté ${f(net0)} au rapport de l'écran, ${f(net1)} à 0,6, ${f(P.net)} revenue ; l'image toujours là (luminance ${f(fin.moy)})`, l1 === c1 && l1 < l0 && P.l === l0 && net0 === 0 && net1 > 0.2 && P.net === 0 && fin.moy > 70]);
+    // 5. le palier moyen (le halo à trois niveaux), le palier faible (rien : la cible recopiée)
+    CL.palier('moyen'); CL.step(5); vue(600); const moyen = lire(); const nM = P.niveau, pM = P.passes;
+    CL.palier('faible'); CL.step(5); vue(600); P.passes = 0; const faible = lire(), faibleBrut = lire(true);
+    const eF = ecart(faible, faibleBrut);
+    log.push([`palier moyen : niveau ${nM}, ${pM} pleins écrans (le halo à trois niveaux) ; palier faible : rien (niveau ${P.niveau}, actif : ${P.actif()}, ${P.passes} plein écran, la scène droit au canevas : la même image, écart moyen ${f(eF.moy)}), luminance ${f(faible.moy)}`, nM === 1 && pM === 6 && P.niveau === 0 && !P.actif() && P.passes === 0 && eF.moy < 0.05 && faible.moy > 70 && moyen.moy > 70]);
+    // 6. la sonde : du palier haut, des images rapides la font monter au palier ultra (pas sur téléphone) ; lentes, elle redescend
+    const PA = CL.paliers, sonder = (ms, de, tactile) => {
+      PA.forcer(de); PA.forcee = null; PA.c.tactile = tactile; PA.sonde = { n: 0, v: [], tours: 0, finie: false };
+      for (let i = 0; i < 16; i++) PA.sonder(() => { const t = performance.now(); while (performance.now() - t < ms); });
+      PA.c.tactile = false; const n = PA.q.nom; PA.sonde.finie = true; return n;
+    };
+    const s1 = sonder(1, 'haut', false), s2 = sonder(1, 'haut', true), s3 = sonder(16, 'ultra', false), s4 = sonder(9, 'ultra', false);
+    log.push([`la sonde : au palier haut, des images de 1 ms la font monter à « ${s1} » (ultra) ; sur téléphone elle reste à « ${s2} » (haut) ; au palier ultra, des images de 16 ms la font redescendre à « ${s3} » (haut), de 9 ms elle reste à « ${s4} »`, s1 === 'ultra' && s2 === 'haut' && s3 === 'haut' && s4 === 'ultra']);
+    CL.palier('haut'); CL.changerRatio(1); CL.step(5); lire();
+    const err = gl.getError();
+    log.push([`aucune erreur WebGL (${err})`, err === 0]);
+    CL.photo();
+    return log;
+  });
+  for (const [m, c] of r) ok(c, m);
+  // captures : la place de jour et de nuit, au palier haut puis ultra
+  for (const [nom, pal, min] of [['jour-haut', 'haut', 600], ['nuit-haut', 'haut', 1320], ['jour-ultra', 'ultra', 600], ['nuit-ultra', 'ultra', 1320]]) {
+    await ev((pal, min) => { CL.palier(pal); CL.jeu.minutes = min; CL.teleporter(95, -30, Math.PI); CL.step(90); CL.photo(96, 4, -14, 95, 1, -40); CL.step(0); CL.renderer.render(CL.scene, CL.camera); }, pal, min);
+    await capture('post-' + nom);
+  }
+  await ev(() => CL.photo());
+  // le téléphone : une page à part (un écran tactile)
+  for (const pal of ['faible', 'moyen', 'haut']) {
+    const p2 = await navigateur.newPage();
+    p2.on('pageerror', e => erreurs.push('pageerror: ' + e.message));
+    await p2.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await p2.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?qualite=' + pal, { waitUntil: 'load', timeout: 120000 });
+    await p2.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+    const t = await p2.evaluate(() => {
+      CL.jouer(); CL.step(30); CL.jeu.minutes = 1320; CL.teleporter(95, -30, Math.PI); CL.step(60);
+      const R = CL.renderer, gl = R.getContext(), P = CL.rendu; gl.getError();
+      CL.step(0); R.render(CL.scene, CL.camera);
+      const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let s = 0; for (let i = 0; i < px.length; i += 4) s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+      return { actif: P.actif(), niveau: P.niveau, cible: !!(P.cible || P.copie), passes: P.passes, aa: gl.getContextAttributes().antialias, moy: s / (px.length / 4), err: gl.getError() };
+    });
+    const veut = pal === 'haut';
+    ok(t.actif === veut && t.cible === veut && t.niveau === (veut ? 2 : 0) && t.passes === (veut ? 8 : 0) && t.aa && t.moy > 12 && t.moy < 90 && t.err === 0,
+      `sur téléphone, palier ${pal} : ${veut ? `l'image recopiée et ses effets (niveau ${t.niveau}, ${t.passes} pleins écrans)` : `rien, la scène droit au canevas comme avant (actif : ${t.actif}, image de travail : ${t.cible}, ${t.passes} plein écran)`}, le canevas garde son anticrénelage (${t.aa}), la nuit la luminance ${t.moy.toFixed(2)} (de 12 à 90), aucune erreur WebGL (${t.err})`);
+    await p2.close();
+  }
 }
 
 // (TEMPORAIRE, à retirer : JS=... évalué dans la page)

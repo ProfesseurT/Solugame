@@ -1715,3 +1715,14 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - Mesures (machine partagée, bruitées) : aucun écart mesurable par beau temps, un appel de dessin de plus sous la neige, aucun programme recompilé en changeant de temps. À remesurer au calme.
 - Bancs : `meteo` (26 contrôles, deux défauts remis par son auteur) ; après la fusion, `meteo`, `nuit`, `taille`, `partage` au vert.
 - Reste : un liseré clair des collines dans la brume du matin ; les cheminées du bourg ne fument pas ; pas vérifié à l'image : le temps derrière l'accueil, la neige sous le hangar ouvert ; la nuit, le décor éclairé reste d'un bleu très saturé (le calcul de la lumière).
+
+## 24/12/2026 · Le mode maximal (6) : le rendu maximal, le palier ultra
+
+- Un post-traitement (rendu.js) : l'image du canevas recopiée (il garde son anticrénelage), puis de petites passes et un plein écran : le halo des lumières (fenêtres, réverbères, phares, guirlandes ; seuil sur la luminance, plus bas la nuit), l'étalonnage (courbe en S douce, saturation, teinte chaude aux heures dorées, froide la nuit), une vignette, la netteté quand la résolution adaptative a beaucoup baissé. Tout en uniformes : rien n'est recompilé. `?post=0` coupe tout.
+- Rien au palier faible ; sur téléphone, seulement au palier haut (mesuré sur un téléphone simulé, pas sur un vrai).
+- Un palier « ultra » pour les ordinateurs qui ont de la marge (la sonde y monte sous 6,5 ms par image, en redescend au-delà de 13 ; `?qualite=ultra` ; jamais sur téléphone) : carte d'ombre 4096 sur 120 m, personnages à 260 m, herbe et vignes à 125 m, anisotropie 8, une occlusion ambiante d'après la profondeur.
+- Écarté : la cible anticrénelée à tous les paliers (même coût que la copie sur le M1 ; rien de mesuré sur une carte à tuiles) ; la netteté dès le rapport 1,5 (scintillement 0,59 → 0,73).
+- Coût au palier haut : environ 1 ms de carte graphique à 1280 x 800, 2,2 ms à 1920 x 1200 au rapport 1,5 (11,4 → 13,65 : 3 ms de marge sous les 60 images/s au lieu de 5). Détail : mesures.md.
+- Pas fait : la retouche du calcul de la lumière des matières (modeles.js).
+- Banc `post` (un scénario `rendu` existait déjà), prouvé par trois défauts remis. Après la fusion des six chantiers : `post`, `meteo`, `partage`, `nuit`, `taille`, `domaine-nom` au vert, `essai-allege` « Équivalent », captures `essais/god-avant` et `essais/god-final` regardées (le domaine de jour, le bourg la nuit).
+- Reste : mesurer sur de vrais téléphones avant d'activer le post-traitement au palier moyen ; l'occlusion un peu marquée dans la halle du chai ; la teinte froide de la nuit touche aussi les intérieurs éclairés.
