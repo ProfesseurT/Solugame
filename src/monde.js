@@ -530,7 +530,7 @@ export function* construireMonde(scene, col, opts) {
   const ouvrir = (x0, x1) => OUVERTS.reduce((l, [a, b]) => l.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([p, q]) => q > p))), [[x0, x1]]);
   for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...ouvrir(x0, x1).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)));
   // (celle du sud, ouverte à la bouche de l'allée des Coteaux, en face de la route de la Garenne : 27/12/2026)
-  surf.push(B(442, 0.065, 0.14, LIGNE, -199, 0, 13.15), B(SITE.ax - 6 - 158, 0.065, 0.14, LIGNE, (158 + SITE.ax - 6) / 2, 0, 13.15), B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
+  surf.push(B(442, 0.065, 0.14, LIGNE, -199, 0, 13.15), B(188.1 - 158, 0.065, 0.14, LIGNE, (158 + 188.1) / 2, 0, 13.15), B(SITE.ax - 6 - 195.2, 0.065, 0.14, LIGNE, (195.2 + SITE.ax - 6) / 2, 0, 13.15), /* (27/12/2026 : ouverte aussi devant l'entrée de la station, x de 188,1 à 195,2 : services.js) */ B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
   rect(-200, 6.5, CARTE1, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88'); // (27/12/2026 : jusqu'au bord est de la carte ; elle s'arrêtait à x = 200, avant Solumatic et le carrefour de la route de la Garenne)

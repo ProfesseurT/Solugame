@@ -18306,7 +18306,7 @@ if (scenario === 'habitants') {
       const v1 = servir(od, 121.4, -78.3, 0), v2 = servir(ma, ma.p.pos.x - 1.2, ma.p.pos.z - 0.9, 0.9);
       log.push([`un verre servi à Odette, assise sur son banc (proposé : « ${v1.prop} », le verre en main : ${v1.verre}), puis à Marcel, debout sous les tilleuls (« ${v2.prop} », ${v2.verre})`, /Servir un verre/.test(v1.prop) && v1.verre && /Servir un verre/.test(v2.prop) && v2.verre]);
       // ils parlent à qui passe à pied : un prénom, une phrase
-      const je = G('jeanne'); je.tParle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(30);
+      const je = G('jeanne'); je.tParle = 0; if (je.p.rc) je.p.rc.tSalue = 0; CL.rencontres.tBulle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(60); // (27/12/2026 : c'est rencontres.js qui la fait saluer, avec ses mots à elle ; son dernier salut oublié)
       const bulle = je.etq.el.textContent;
       log.push([`à pied près de Jeanne, elle dit un mot (« ${bulle} »)`, /^Jeanne : .{8,}/.test(bulle)]);
       // 7. les fenêtres : rien d'allumé à midi ; le soir, pièce par pièce ; tard, elles s'éteignent ; à 3 h, plus rien

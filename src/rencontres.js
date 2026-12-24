@@ -387,15 +387,16 @@ export class Rencontres {
     if (!enJeu || v) { if (w && (w.ex || w.ez || w.lent !== 1)) { w.ex = w.ez = 0; w.lent = 1; } return; }
     const ux = Math.sin(p.h), uz = Math.cos(p.h), devant = d > 0.01 ? (ex * ux + ez * uz) / d : 1;
     // le salut en passant : un signe de tête ou de la main, parfois un mot (une fois de temps en temps, chacun)
-    if (d < 2.8 && f.tSalue <= 0 && devant > 0.15 && !p.aServir && !(p.verre > 0) && f.tel <= 0 && f.tParle <= 0) {
+    // (un habitant nommé, de tout près : même le dos tourné, à son ouvrage, il nous a entendu venir)
+    if (d < 2.8 && f.tSalue <= 0 && (devant > 0.15 || (f.hab && d < 2.0)) && !p.aServir && !(p.verre > 0) && f.tel <= 0 && f.tParle <= 0) {
       f.tSalue = 22 + this.rnd() * 20;
-      if (this.rnd() < (f.vu > 0 || f.hab ? 0.95 : 0.25 + 0.6 * f.cur)) { // (un habitant nommé salue toujours : habitants.js lui laisse la parole)
+      if (f.hab || this.rnd() < (f.vu > 0 ? 0.95 : 0.25 + 0.6 * f.cur)) { // (un habitant nommé salue toujours : habitants.js lui laisse la parole)
         f.tOeil = Math.max(f.tOeil, 1.8); f.cibleOeil = 0; f.tRepos = 3;
         const main = !p.assis && !p.porte && (f.vu > 0 || f.enfant ? this.rnd() < 0.75 : this.rnd() < 0.22);
         if (main && !(p.tient === TIENT.parapluie)) p.saluer(); else { p.geste = GESTE.hoche; p.gesteT = 0; }
         this.stats.saluts++;
         // (un mot, s'il n'est pas déjà en train de dire le sien : habitants.js, village.js, quartier.js parlent quand on approche)
-        if (this.tBulle <= 0 && !this.R && !(p.etq && p.etq.vu) && this.rnd() < (f.hab ? 0.9 : f.vu > 0 ? 0.8 : 0.5)) {
+        if (this.tBulle <= 0 && !this.R && !(p.etq && p.etq.vu) && (f.hab || this.rnd() < (f.vu > 0 ? 0.8 : 0.5))) {
           const h = this.X.hm, soir = h >= 18 * 60 || h < 5 * 60;
           this.tBulle = 3.5;
           // (un habitant nommé : le plus souvent ses mots à lui, ceux de ce qu'il fait ; avant le 27/12/2026, habitants.js
