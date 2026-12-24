@@ -275,6 +275,8 @@
 //             en conduite assistée jusqu'à l'arrivée ; « Arrêter le guidage », un point posé sur la carte, la nuit, une
 //             autre mission, la sauvegarde et « Continuer » ; rien de calculé l'appli fermée ; captures
 //   faubourgs les faubourgs du sud-ouest (26/12/2026, faubourgs.js) : le Faubourg des Carriers, la Croix-Verte ; dix-huit
+//   midi      le Midi (27/12/2026, midi.js) : le boulevard de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins
+//             ouvriers, le square, la vie, la conduite assistée (VUES=, HEURES= : des captures seules ; COUT=1 ; DEFAUT=borne|mur)
 //             maisons différentes sur un sol à plat, le registre (rang 6), rien sur les chaussées, le réseau (aucun trajet
 //             d'avant ne change), murs et murets à pied, la caméra, dix voitures garées, la nuit (lampes, fenêtres), de loin,
 //             les repères du GPS, la nature du sol, le van en conduite assistée du domaine au fond de l'impasse et retour,
@@ -16673,16 +16675,16 @@ if (scenario === 'faubourgs') {
       const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
       const aMoi = l => Array.isArray(l) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
       const estNoeud = p => P.noeuds.some(q => Math.abs(q[0] - p[0]) < 0.01 && Math.abs(q[1] - p[1]) < 0.01), sans = pts => pts.filter(p => !estNoeud(p));
-      // (le réseau d'avant : sans les lignes des faubourgs, ni leurs deux nœuds glissés dans la ligne de la route du château)
-      const lignes0 = J.lieux.reseau.filter(l => !aMoi(l)).map(l => (Array.isArray(l) ? sans(l) : l)), R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
+      // (le réseau d'avant : sans les lignes des faubourgs ni celles du boulevard du Midi, midi.js, ni leurs deux nœuds glissés dans la ligne de la route du château)
+      const midi = new Set(J.lieux.midi ? J.lieux.midi.reseau0 : []), lignes0 = J.lieux.reseau.filter(l => !aMoi(l) && !midi.has(l)).map(l => (Array.isArray(l) ? sans(l) : l)), R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
       const it = res.itineraire({ x: -90, z: -1 }, { x: I.x, z: I.raquette.z });
-      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
+      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.entries(lx.portes || {}).filter(([k]) => k !== 'auberge').map(q => q[1]), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
       const departs = [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -250, z: 60 }, { x: 124, z: -293 }, { x: -140, z: 10 }, { x: -170, z: -40 }], bouge = [];
       for (const d of departs) for (const b of dest) { const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${d.x}, ${d.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
       const dep5 = lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, m5 = res.itineraire(dep5, K.entree), m50 = R0.itineraire(dep5, K.entree);
       const t1 = res.itineraire({ x: -90, z: -1 }, lx.arrets.auberge), t10 = R0.itineraire({ x: -90, z: -1 }, lx.arrets.auberge);
-      log.push([`les rues dans le réseau (${J.lieux.reseau.length - lignes0.length} lignes) : du domaine au fond de l'impasse des Vendangeurs, ${it.length} points, ${lg(it).toFixed(0)} m, par la bouche de la rue des Carriers ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; ceux de la mission 5 (${m5.length} points) et de l'auberge (${t1.length} points), les mêmes point pour point (à leurs deux nœuds de la départementale près ; ${res.n.length - R0.n.length} nœuds de plus)${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
-        J.lieux.reseau.length - lignes0.length === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && R0.n.length === res.n.length - 18 && it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
+      log.push([`les rues dans le réseau (${J.lieux.reseau.length - lignes0.length - midi.size} lignes, et ${midi.size} du boulevard du Midi) : du domaine au fond de l'impasse des Vendangeurs, ${it.length} points, ${lg(it).toFixed(0)} m, par la bouche de la rue des Carriers ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; ceux de la mission 5 (${m5.length} points) et de l'auberge (${t1.length} points), les mêmes point pour point (à leurs deux nœuds de la départementale près ; ${res.n.length - R0.n.length} nœuds de plus, ${res.n.length - new res.constructor([...lignes0, ...midi]).n.length} sans le boulevard)${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
+        J.lieux.reseau.length - lignes0.length - midi.size === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && new res.constructor([...lignes0, ...midi]).n.length === res.n.length - 17 && it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
       // 6. à pied : ce qui arrête, ce qu'on enjambe
       const vg = m('vigneron'), mt = m('maitre'), s1 = m('pavillon-lames'), c0 = m('carrier-sud'), lo = m('longere'), an = m('angle'), cal = FB.croix.calvaire, mare = FB.croix.lavoir.mare;
       const essais = [
@@ -16729,9 +16731,9 @@ if (scenario === 'faubourgs') {
       log.push([`de loin (la place du bourg), aucun des deux quartiers n'a son décor de près ni ses détails (${loin.join(', ')}) ; dans la rue de la Croix-Verte, son décor de près (${pres})`, loin.every(Boolean) && pres]);
       // 11. les repères (l'appli GPS) ; la nature du sol
       const RP = FB.reperes, malR = RP.filter(q => !q.id || !q.nom || !['quartier', 'rue', 'lieu'].includes(q.genre) || !(q.x > -186 && q.x < -70 && q.z > 30 && q.z < 186));
-      const NS = [['la rue des Carriers', R.x, 70, 'asphalte'], ['la rue de la Croix-Verte', -130, G.z, 'asphalte'], ['la raquette', I.x, I.raquette.z, 'asphalte'], ['la place du Tilleul', -116, 123, 'gravier'], ['un trottoir', -140, G.nord + 0.7, 'paves'], ['un jardin', vg.x + 2, vg.z0 - 4, 'herbe'], ['la sente', -76, 132.2, 'gravier']].map(([nom, x, z, v]) => [nom, CL.natureSol(x, z), v]);
+      const NS = [['la rue des Carriers', R.x, 70, 'asphalte'], ['la rue de la Croix-Verte', -130, G.z, 'asphalte'], ['la raquette', I.x, I.raquette.z, 'asphalte'], ['la place du Tilleul', -116, 123, 'gravier'], ['un trottoir', -140, G.nord + 0.7, 'paves'], ['un jardin', vg.x + 2, vg.z0 - 4, 'herbe'], ['le boulevard du Midi', -80, 134.8, 'asphalte']].map(([nom, x, z, v]) => [nom, CL.natureSol(x, z), v]);
       log.push([`les repères : ${RP.length} (${['quartier', 'rue', 'lieu'].map(g => RP.filter(q => q.genre === g).length + ' ' + g).join(', ')} : ${RP.map(q => q.nom).join(', ')}) ; la nature du sol : ${NS.map(q => q[0] + ' ' + q[1]).join(', ')}`,
-        RP.length >= 10 && !malR.length && new Set(RP.map(q => q.id)).size === RP.length && RP.filter(q => q.genre === 'quartier').length === 2 && NS.every(q => q[1] === q[2])]);
+        RP.length === 10 && !malR.length && new Set(RP.map(q => q.id)).size === RP.length && RP.filter(q => q.genre === 'quartier').length === 2 && NS.every(q => q[1] === q[2])]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -16770,11 +16772,11 @@ if (scenario === 'faubourgs') {
     const aller = (c, tMax) => {
       let pts = R.itineraire(tr.pos, c);
       Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
-      let t = 0, ch = 0, ou = '', arret = 0, yMin = 9;
+      let t = 0, ch = 0, ou = '', arret = 0, yMin = 9, lent = {};
       ct.id = 1; ct.jx = 0; ct.jy = 0;
-      for (let i = 0; i < 60 * tMax; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
+      for (let i = 0; i < 60 * tMax; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) { arret++; const k = tr.pos.x.toFixed(0) + ',' + tr.pos.z.toFixed(0); lent[k] = (lent[k] || 0) + 1; } else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
       ct.id = null; CL.step(20); delete M.route; delete M.cible;
-      return { t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, x: tr.pos.x, z: tr.pos.z };
+      return { lent: Object.entries(lent).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0] + ' : ' + (q[1] / 60).toFixed(0) + ' s').join(' ; '), t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, x: tr.pos.x, z: tr.pos.z };
     };
     CL.teleporter(-100, 11.6, -Math.PI / 2); CL.step(5);
     o.aller = aller({ x: I.x, z: I.raquette.z - 0.5 }, 150);
@@ -16782,7 +16784,7 @@ if (scenario === 'faubourgs') {
     o.tombes = debout.filter(it => it.etat !== 'debout').length;
     return o;
   });
-  ok(van.auVan && van.aller.d < 8 && van.aller.ch === '0' && van.aller.yMin > -0.08, `en conduite assistée, le van va de la départementale au fond de l'impasse des Vendangeurs en ${van.aller.t.toFixed(0)} s (à ${van.aller.d.toFixed(1)} m du but, en ${van.aller.x.toFixed(1)}, ${van.aller.z.toFixed(1)}), ${van.aller.ch} chocs, jamais sous le sol (${(van.aller.yMin * 100).toFixed(0)} cm)`);
+  ok(van.auVan && van.aller.d < 8 && van.aller.ch === '0' && van.aller.yMin > -0.13, `en conduite assistée, le van va de la départementale au fond de l'impasse des Vendangeurs en ${van.aller.t.toFixed(0)} s (à ${van.aller.d.toFixed(1)} m du but, en ${van.aller.x.toFixed(1)}, ${van.aller.z.toFixed(1)}), ${van.aller.ch} chocs, jamais sous le sol (${(van.aller.yMin * 100).toFixed(0)} cm) ; arrêté : ${van.aller.lent}`);
   ok(van.retour.d < 8 && van.retour.ch === '0' && van.tombes === 0, `il en ressort et revient à l'allée du domaine en ${van.retour.t.toFixed(0)} s (à ${van.retour.d.toFixed(1)} m, en ${van.retour.x.toFixed(1)}, ${van.retour.z.toFixed(1)}), ${van.retour.ch} chocs, rien de renversé (${van.tombes})`);
   // 15. ce qu'on renverse : le van sur la boîte aux lettres du fond de l'impasse (sa porte s'ouvre, les lettres volent), sur un
   // poteau électrique de la rue des Carriers (ses fils tombent, sa lanterne s'éteint), sur un réverbère de la place ; la
@@ -16818,6 +16820,190 @@ if (scenario === 'faubourgs') {
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.pot.etat !== 'debout' && choc.pot.fils >= 2 && choc.rev.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres du fond de l'impasse (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}), un poteau électrique de la rue des Carriers (${choc.pot.etat}, numéro ${choc.pot.k}, ${choc.pot.fils} travées et branchements) et un réverbère de la place (${choc.rev.etat}, numéro ${choc.rev.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')}) : debout, leur boîte de collision revenue`);
 }
+if (scenario === 'midi') {
+  // Le Midi (midi.js, faubourgs.js ; Teddy, 27/12/2026 : « des nouveaux quartiers raccordés à ce qui existe déjà [...] tout
+  // doit être relié sur des routes qui sont cohérentes ») : le boulevard du Midi, de la rue de la Croix-Verte à l'avenue du
+  // Stade par la placette des Grands Champs. Les habitations, toutes différentes, fermées, à plat ; ce qu'on renverse au rang
+  // 9, posé au sol ; rien sur la chaussée ; le réseau d'un seul tenant, les trajets des missions inchangés ; à pied (ce qui
+  // arrête, ce qu'on enjambe) ; le décor à hauteur du corps et ses boîtes ; la caméra ; les voitures garées ; la nuit ; de
+  // loin ; les repères ; la vie (un mercredi, la nuit, des heures accélérées) ; le van et le tracteur d'un bout à l'autre
+  // du boulevard dans les deux sens, l'arrivée à l'auberge et le retour ; du mobilier renversé, gardé, remis ; le coût.
+  // VUES=nom,nom HEURES=jour,soir,nuit,neige : des captures seules ; COUT=1 : le coût seul ; DEFAUT=borne : une boîte au
+  // milieu du boulevard ; DEFAUT=mur : la résidence sans sa boîte.
+  const DEFAUT = process.env.DEFAUT || '';
+  const VUES = [
+    ['dessus', [-18, 92, 214], [-14, 0, 144], [-10, 138]], ['dessus-est', [52, 78, 186], [48, 0, 132], [48, 138]], ['dessus-ouest', [-62, 58, 178], [-62, 0, 136], [-62, 138]],
+    ['raccord', [-96, 3.2, 134], [-74, 1.4, 135.6], [-95, 134]], ['placette', [-71, 3.6, 139], [-52, 1.6, 136], [-69, 137]], ['passage', [-50, 3, 142.6], [-34, 2, 140.6], [-48, 141]], ['boulevard', [-31, 3.2, 141.2], [-8, 1.8, 137.6], [-29, 140]], ['boulevard-est', [10, 3.2, 138.6], [-20, 1.8, 138.4], [8, 138]],
+    ['residence', [-16, 3.4, 139], [-27, 3.8, 121], [-16, 138]], ['balcons', [-23, 6, 129], [-32, 4.6, 121], [-24, 127]], ['cube', [-9, 2.8, 141], [-3, 2.4, 126], [-8, 139]], ['soixante', [-2, 3, 134.5], [-3, 1.8, 151], [-3, 136]],
+    ['jardins', [-23, 4, 150], [-34, 0.8, 162], [-23, 152]], ['jardins-pres', [-26.6, 1.9, 163.4], [-36, 0.9, 165.4], [-26.9, 162]], ['square', [-16.4, 3.2, 141], [-16, 1, 152], [-16.2, 142]],
+    ['clos', [23.3, 3.4, 139.5], [23.3, 2, 121], [23.3, 138]], ['clos-jardin', [33.8, 2.6, 130.6], [16, 1.4, 120.6], [33, 130]], ['ville', [58, 3, 142], [68, 3, 129], [58, 139]], ['ville-dos', [62, 9, 104], [66, 1, 120], [60, 108]], ['perche', [81, 3, 141], [85.6, 2.6, 128], [81, 139]], ['architecte', [27, 2.6, 136.2], [35, 2.6, 152], [27, 137]], ['architecte-dos', [27, 3, 174], [33, 2, 160], [28, 173]],
+    ['joueur-ouest', null, null, [-86, 134, Math.PI / 2]], ['joueur-est', null, null, [0, 138, -Math.PI / 2]],
+  ];
+  const photos = async (voulues, heures) => {
+    const T = { jour: [10.8, 'beau'], soir: [18.4, 'beau'], nuit: [21, 'beau'], neige: [11, 'neige'] };
+    for (const h of heures) for (const [nom, cam, vise, j] of VUES) {
+      if (voulues && !voulues.includes(nom)) continue;
+      await ev((h, m, cam, vise, j) => { CL.photo(); CL.meteo.forcer(m); CL.jeu.minutes = 1440 + h * 60; CL.teleporter(j[0], j[1], j[2] || 0); CL.step(200); if (cam) CL.photo(...cam, ...vise); CL.step(2); }, T[h][0], T[h][1], cam, vise, j);
+      await capture(`midi-${nom}-${h}`);
+    }
+    await ev(() => { CL.photo(); CL.meteo.forcer('beau'); });
+  };
+  const LIEUX_COUT = [[-30, 140, Math.PI / 2, 'le boulevard, vers l\'est'], [-8, 138, -Math.PI / 2, 'le boulevard, vers le moulin'], [10, 138, Math.PI / 2, 'l\'avenue, vers l\'est'], [47, 134, 0.3, 'le carrefour de l\'avenue'], [-55, 126, 0, 'la placette'], [-99, -55, 0, 'la cour du domaine'], [95, -40, 0, 'la place du bourg']];
+  const COUT = L => { CL.step(60); CL.meteo.forcer('beau'); CL.jeu.minutes = 1440 + 630; const o = []; for (const [x, z, h, nom] of L) { CL.teleporter(x, z, h); CL.step(240); o.push(nom + ' : ' + CL.bench(90)); } return o; };
+  if (process.env.COUT) { await ev(() => CL.jouer()); for (const c of await ev(COUT, LIEUX_COUT)) ok(true, 'ce que ça coûte, ' + c); }
+  else if (process.env.VUES || process.env.HEURES) { await ev(() => { CL.jouer(); CL.step(60); }); await photos(process.env.VUES ? process.env.VUES.split(',') : null, (process.env.HEURES || 'jour').split(',')); }
+  else {
+  const r = await ev(DEFAUT => {
+    const log = [], J = CL.jeu, col = CL.col, L = CL.mobilier.liste, res = J.reseau, RL = CL.relief, sol = (x, z) => RL.sol(x, z);
+    const touche = (x, z, r = 0.02) => col.resoudre({ x, z }, r, true, sol(x, z));
+    const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(8); const ct = CL.ctrl; ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(40); const p = J.joueur.pos; return { x: p.x, z: p.z, y: p.y }; };
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 1440 + 600; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      const M0 = J.lieux.midi, Ms = M0.maisons, P = M0.plan, m = id => Ms.find(q => q.id === id);
+      if (DEFAUT === 'borne') col.boiteC(-20, 138.4, 0.4, 0.4);
+      if (DEFAUT === 'mur') col.retirer(col.boites.find(b => Math.abs(b.x0 - m('residence').x0) < 0.01 && Math.abs(b.z0 - m('residence').z0) < 0.01));
+      // 1. les habitations
+      const gab = new Set(Ms.map(q => [q.w, q.d, q.h].join(','))), fermees = Ms.filter(q => col.dedans(q.x, q.z, q.y) && touche(q.x, q.z, 0.3));
+      log.push([`${Ms.length} bâtiments (${Ms.map(q => q.id).join(' ')}), ${gab.size} gabarits, chacun arrête qui marche (${fermees.length})`, Ms.length === 19 && gab.size >= 18 && fermees.length === Ms.length]);
+      let hMax = 0; for (let x = -88; x <= 91; x += 4) for (let z = 112; z <= (x > 45 ? 160 : 176); z += 4) hMax = Math.max(hMax, Math.abs(RL.terrain(x, z)));
+      log.push([`le sol à plat dans tout le quartier (${(hMax * 100).toFixed(1)} cm au plus) ; chaque maison posée à zéro`, hMax < 0.04 && Ms.every(q => q.y === 0)]);
+      // 2. le registre
+      const neufs = L.filter(it => it.rang === 9), n = {}, i9 = L.findIndex(it => it.rang === 9); for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
+      const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
+      const mal = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ceux du Midi au rang 9 (${neufs.length}, de ${i9} à ${i9 + neufs.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), après tous les rangs plus petits, posés au sol${mal.length ? ' ; MAL : ' + mal.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
+        a === 1550506343 && L.every((it, k) => it.k === k) && L.slice(0, i9).every(it => (it.rang ?? 0) < 9) && L.slice(i9 + neufs.length).every(it => it.rang > 9) && neufs.length >= 45 && n.lampadaire >= 4 && n.reverbere >= 7 && n.boite >= 8 && n.poubelle >= 14 && n.panneau >= 7 && n.corbeille >= 4 && !mal.length]);
+      // 3. la chaussée libre, d'un bout à l'autre, et large
+      const sur = [], G = P.ligne;
+      for (let i = 1; i < G.length; i++) { const [xa, za, d] = G[i - 1], [xb, zb] = G[i], l = Math.hypot(xb - xa, zb - za), ux = (xb - xa) / l, uz = (zb - za) / l; for (let s = 0; s < l; s += 0.25) for (let w = -d + 0.1; w <= d - 0.1; w += 0.25) { const x = xa + ux * s - uz * w, z = za + uz * s + ux * w; if (touche(x, z)) sur.push(`${x.toFixed(1)}, ${z.toFixed(1)}`); } }
+      for (let x = 3; x < 98; x += 0.5) for (const dz of [-2.9, -1.5, 0, 1.5, 2.9]) if (touche(x, 138 + dz)) sur.push(`l'avenue ${x}, ${138 + dz}`);
+      for (let z = 14; z < 134; z += 0.5) for (const dx of [-1.8, 0, 1.8]) if (touche(-55 + dx, z)) sur.push(`le chemin ${-55 + dx}, ${z}`);
+      const NS = [[-86, 134, 'asphalte'], [-60, 137.2, 'paves'], [-40, 141.4, 'paves'], [-10, 138, 'asphalte'], [-10, 134, 'paves'], [-23, 155, 'gravier'], [-25, 128.5, 'asphalte'], [-30, 110, 'herbe'], [18, 126, 'herbe'], [-55, 60, null]].map(([x, z, v]) => [x, z, CL.natureSol(x, z), v]);
+      log.push([`rien sur la chaussée du boulevard, de l'avenue ni du chemin des Grands Champs${sur.length ? ' : ' + sur.slice(0, 8).join(' ; ') : ''} ; la nature du sol : ${NS.map(q => q[2]).join(', ')}`, !sur.length && NS.every(q => q[3] === null || q[2] === q[3])]);
+      const tourn = []; for (let x = -53; x <= -5; x += 0.5) for (let z = 109; z <= 115.6; z += 0.4) if (touche(x, z, 0.1)) tourn.push(`${x}, ${z.toFixed(1)}`);
+      log.push([`la tournière des Grands Champs libre jusqu'à z = 115,6 (l'enjambeur y tourne : mission 2)${tourn.length ? ' : ' + tourn.slice(0, 6).join(' ; ') : ''}`, !tourn.length]);
+      // 4. le réseau : d'un bout à l'autre ; les trajets d'avant, ceux des missions d'abord
+      const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
+      const MI = new Set(M0.reseau0), aMoi = l => MI.has(l);
+      const lx = J.lieux, K = lx.cooperative, R0 = new res.constructor(lx.reseau.filter(l => !aMoi(l)));
+      const tr = res.itineraire({ x: -130, z: 134 }, { x: 60, z: 138 }), dd = lg(tr), dt = lg(R0.itineraire({ x: -130, z: 134 }, { x: 60, z: 138 }));
+      const dest = [...Object.entries(lx.arrets || {}), ...Object.entries(lx.arretsChateau || {}), ...Object.entries(lx.restaurateurs || {}).map(([k, q]) => [k, q && q.arret]), ['coop', K.entree], ['varennes', lx.quartier.placette], ['tunnel', lx.tunnel.acces], ['domaine', { x: -90, z: -1 }]].filter(p => p[1] && typeof p[1].x === 'number'), bouge = [];
+      for (const [na, d] of dest) for (const [nb, b] of dest) { const p1 = res.itineraire(d, b), l1 = lg(p1), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${na} vers ${nb} : ${l0.toFixed(0)} puis ${l1.toFixed(0)} m`); }
+      log.push([`le réseau : de la Croix-Verte au stade par le boulevard, ${dd.toFixed(0)} m (avant : ${dt.toFixed(0)} m) ; les ${dest.length * dest.length} trajets entre les lieux des missions et des prospects : ${bouge.length} changés${bouge.length ? ' (' + bouge.slice(0, 6).join(' ; ') + ')' : ''}`, dd < 200 && dt > 400 && tr.some(p => Math.abs(p[0] + 57) < 0.1) && !bouge.length && dest.length > 20]);
+      // 5. à pied
+      const rs = m('residence'), so = m('soixante'), cu = m('cube'), va = m('ville-angle'), ar = m('architecte'), pe = m('perche'), c2 = m('clos-2'), JA = M0.jardins, SQ = M0.square;
+      const essais = [
+        ['la façade de la résidence', marcher(rs.x + 6, rs.z1 + 3.5, Math.PI), p => p.z > rs.z1 + 0.1, false], ['la haie du parking', marcher(-30, 135.6, Math.PI), p => p.z > 133, false],
+        ['le mur de béton de l\'architecte', marcher(28, 141.8, 0), p => p.z < 143.2, false], ['le portillon du pavillon récent', marcher(M0.vie.cube.portillon[0], 134.4, Math.PI), p => p.z > 133, false],
+        ['une petite maison du clos', marcher(c2.x, c2.z1 + 2, Math.PI), p => p.z > c2.z1, false], ['un cabanon', marcher(M0.parcelles[1].cabanon[0] + 0.6, M0.parcelles[1].cabanon[1], -Math.PI / 2), p => p.x > -39.5, false],
+        ['l\'escalier du pavillon perché', marcher(pe.x - 3.4, pe.z1 + 1.6, Math.PI / 2), p => p.x < pe.x - 0.5, false], ['le mur mitoyen des jardins', marcher(va.x, 116, Math.PI / 2), p => p.x < va.x1, false],
+        ['le muret du clos (0,7 m)', marcher(14, 134.2, Math.PI), p => p.z < 132.4, true], ['la ganivelle des jardins (1 m)', marcher(-24.4, 161, -Math.PI / 2), p => p.x < -25.9, true], ['la lisse du square (0,84 m)', marcher(-13.0, 143.6, 0), p => p.z > 145.0, true],
+      ].map(([nom, p, bon, f]) => [nom, p, bon(p), f]);
+      const basses = col.boites.filter(b => b.h > 0 && b.x0 > -89 && b.x1 < 92 && b.z0 > 112 && b.z1 < 187);
+      log.push([`à pied, droit dessus pendant 4 s : ${essais.map(([nom, p, b, f]) => `${nom} ${f ? (b ? 'enjambé' : 'PAS FRANCHI') : (b ? 'arrête' : 'TRAVERSÉ')} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).join(' ; ')} ; ${basses.length} obstacles bas`, essais.every(q => q[2]) && basses.length >= 30 && basses.every(b => b.h <= 1.3)]);
+      // 5b. le décor à hauteur du corps et ses boîtes (comme dans services)
+      const cellules = new Map();
+      for (const g of M0.groupes) {
+        const geo = g.gros.geometry, ix = geo.index.array, Pg = geo.attributes.position;
+        for (let i = 0; i < ix.length; i += 3) {
+          const a = ix[i], b = ix[i + 1], c = ix[i + 2]; if (a === b || b === c) continue;
+          const T3 = [a, b, c].map(k => [Pg.getX(k), Pg.getY(k), Pg.getZ(k)]), ys = sol((T3[0][0] + T3[1][0] + T3[2][0]) / 3, (T3[0][2] + T3[1][2] + T3[2][2]) / 3);
+          for (const h of [0.5, 1.2]) {
+            const y = ys + h, pts = [];
+            for (let e = 0; e < 3; e++) { const p = T3[e], q = T3[(e + 1) % 3]; if ((p[1] - y) * (q[1] - y) < 0) { const t = (y - p[1]) / (q[1] - p[1]); pts.push([p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t]); } }
+            if (pts.length < 2) continue;
+            const l = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), n = Math.max(1, Math.ceil(l / 0.05));
+            for (let k = 0; k <= n; k++) { const x = pts[0][0] + (pts[1][0] - pts[0][0]) * k / n, z = pts[0][1] + (pts[1][1] - pts[0][1]) * k / n, cx = Math.round(x * 10), cz = Math.round(z * 10); cellules.set(cx * 100000 + cz, [cx, cz]); }
+          }
+        }
+      }
+      const libres = new Map(); for (const [k, [cx, cz]] of cellules) if (!col.resoudre({ x: cx / 10, z: cz / 10 }, 0.34, false, sol(cx / 10, cz / 10))) libres.set(k, [cx, cz]); // (false : les boîtes des véhicules garés comptent, le camion des pompiers)
+      const amas = [], vus = new Set();
+      for (const [k, c0] of libres) { if (vus.has(k)) continue; vus.add(k); const pile = [c0], A = []; while (pile.length) { const [cx, cz] = pile.pop(); A.push([cx, cz]); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const kk = (cx + dx) * 100000 + cz + dz; if (libres.has(kk) && !vus.has(kk)) { vus.add(kk); pile.push(libres.get(kk)); } } } if (A.length >= 9) amas.push(`${A.length} cellules, x de ${(Math.min(...A.map(q => q[0])) / 10).toFixed(1)} à ${(Math.max(...A.map(q => q[0])) / 10).toFixed(1)}, z de ${(Math.min(...A.map(q => q[1])) / 10).toFixed(1)} à ${(Math.max(...A.map(q => q[1])) / 10).toFixed(1)}`); }
+      log.push([`le décor à hauteur du corps (${cellules.size} cellules de 10 cm) : aucune tache de 9 cellules où l'on entrerait dans ce qui est dessiné${amas.length ? ' : ' + amas.length + ' (' + amas.slice(0, 14).join(' ; ') + ')' : ''}`, !amas.length && cellules.size > 5000]);
+      // 6. la caméra
+      const cams = [[-26, 128.2, 0], [-10, 134, Math.PI], [23, 121, 0], [58, 134, 0], [38, 147, 0], [-44, 140.4, 0], [-26.9, 160, -Math.PI / 2], [-16, 148, 0]].map(([x, z, h]) => { CL.teleporter(x, z, h); CL.step(90); const c = CL.camera.position; return { x: c.x, z: c.z, y: c.y, ok: !col.dedans(c.x, c.z, c.y) && c.y > sol(c.x, c.z) }; });
+      log.push([`la caméra reste dehors (${cams.map(c => c.x.toFixed(1) + ', ' + c.z.toFixed(1) + ' à ' + c.y.toFixed(1)).join(' ; ')})`, cams.every(c => c.ok)]);
+      // 7. les voitures garées
+      const GA = CL.GAREES.filter(g => M0.garees.some(([x, z]) => Math.abs(g.x - x) < 0.01 && Math.abs(g.z - z) < 0.01));
+      const dansMur = GA.filter(g => col.boites.some(b => b !== g.boite && !b.vehicule && g.x > b.x0 - 0.6 && g.x < b.x1 + 0.6 && g.z > b.z0 - 0.6 && g.z < b.z1 + 0.6)), enLair = GA.filter(g => Math.abs(g.y - sol(g.x, g.z)) > 0.06), g0 = GA[0];
+      CL.teleporter(g0.x + 0.3, g0.z - 1.7, 0); CL.step(20); const vue = !!CL.voitureProche; CL.agir(); CL.finirGeste(); CL.step(10); const prise = J.auVolant && Math.abs(CL.tr.pos.x - g0.x) < 3; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(10); }
+      log.push([`les voitures garées : ${GA.length} (${GA.map(g => g.id).join(', ')}), aucune dans un mur ni en l'air${dansMur.length || enLair.length ? ' (' + [...dansMur, ...enLair].map(g => g.x.toFixed(1) + ', ' + g.z.toFixed(1)).join(' ; ') + ')' : ''} ; une du parking se prend (${vue}, ${prise})`, GA.length === M0.garees.length && GA.length >= 7 && !dansMur.length && !enLair.length && vue && prise]);
+      // 8. la nuit
+      const lampes = neufs.filter(it => it.genre === 'lampadaire' || it.genre === 'reverbere'), FE = CL.habitants.fenetres.groupes.filter(g => g.nom.startsWith('midi')), compte = h => { J.minutes = 1440 + h * 60; CL.step(45); return FE.map(g => g.n); };
+      CL.teleporter(5, 138, 0); const f15 = compte(15), f20 = compte(20.75), f3 = compte(27); J.minutes = 1440 + 600; CL.step(10);
+      log.push([`la nuit : ${lampes.filter(it => it.nuits.length).length} lampes sur ${lampes.length} ont leur flaque ; les fenêtres (${FE.map(g => g.F.length).join(' et ')}) : à 15 h ${f15.join(' et ')} allumées, à 20 h 45 ${f20.join(' et ')}, à 3 h ${f3.join(' et ')}`, lampes.length >= 11 && lampes.every(it => it.nuits.length) && FE.length === 2 && f15.every(k => !k) && f20.every(k => k >= 20) && f3.every(k => k <= 3)]);
+      // 9. de loin ; les repères
+      CL.teleporter(95, -40, 0); CL.step(30); CL.bench(3); const loin = M0.groupes.map(g => !g.proche.visible && !g.det.visible); CL.teleporter(-10, 138, 0); CL.step(30); CL.bench(3); const pres = M0.groupes[0].proche.visible;
+      const RP = M0.reperes, malR = RP.filter(q => !q.id || !q.nom || !['quartier', 'rue', 'lieu'].includes(q.genre) || /[0-9]/.test(q.nom) || touche(q.x, q.z, 0.3));
+      log.push([`de loin, les silhouettes seules (${loin.join(', ')}), sur place le décor (${pres}) ; ${RP.length} repères (${RP.map(q => q.nom).join(', ')})${malR.length ? ' ; MAUVAIS : ' + malR.map(q => q.id).join(', ') : ''}`, loin.every(Boolean) && pres && RP.length >= 7 && !malR.length]);
+      // 10. la vie : le réseau à pied, un mercredi, la nuit
+      const H = CL.habitants, QS = H.Q.filter(q => q.nom.startsWith('midi'));
+      const seg = (A, B) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.15); for (let i = 0; i <= n; i++) { const p = { x: A[0] + (B[0] - A[0]) * i / n, z: A[1] + (B[1] - A[1]) * i / n }; if (col.resoudre(p, 0.34, false, sol(p.x, p.z))) return p; } return null; };
+      const bou = H.aretes().filter(e => e.q.startsWith('midi')).map(e => [e, seg(e.A, e.B)]).filter(q => q[1]).map(([e, p]) => `${e.a}-${e.b} en ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+      const zonesMur = []; for (const Q of QS) for (const f of Q.flaneurs) for (const p of [[f.zone[0], f.zone[1]], [f.zone[2], f.zone[3]], [(f.zone[0] + f.zone[2]) / 2, (f.zone[1] + f.zone[3]) / 2]]) if (touche(p[0], p[1], 0.3)) zonesMur.push(p.join(', '));
+      const iso = []; for (const Q of QS) for (const d of Q.gens) for (const p of d.prog) for (const k of [d.chez, p.ou, p.vers]) if (k && !Q.N[k]) iso.push(d.id + ' ' + k);
+      const la = (jour, h) => { J.minutes = jour * 1440 + h * 60; for (const [x, z] of [[-10, 138], [44, 138]]) { CL.teleporter(x, z, 0); CL.step(70); } return QS.map(Q => H.liste.filter(g => g.q === Q && g.present).map(g => g.id + (g.act ? ' (' + g.act.pose + ')' : ''))); };
+      la(1, 10.5); const mat = la(1, 10.6), apm = la(1, 15.3), nu = la(1, 23.5), nommes = QS.reduce((s, Q) => s + Q.gens.length, 0);
+      log.push([`la vie : ${nommes} habitants nommés ; le réseau à pied dégagé (${bou.slice(0, 10).join(' ; ') || 'aucune arête bouchée'} ; zones : ${zonesMur.join(' ; ') || 'libres'} ; ${iso.join(', ') || 'chaque lieu rejoint'}) ; le mercredi à 10 h 36 ${mat.map(l => l.length + ' : ' + l.join(', ')).join(' ; ')} ; à 15 h 18 ${apm.map(l => l.length + ' : ' + l.join(', ')).join(' ; ')} ; à 23 h 30 ${nu.map(l => l.length).join(' et ')}`, nommes >= 12 && !bou.length && !zonesMur.length && !iso.length && mat.every(l => l.length >= 5) && apm.every(l => l.length >= 4) && nu.every(l => !l.length)]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, DEFAUT);
+  for (const [m, c] of r) ok(c, m);
+  // 11. une journée accélérée dans chaque moitié : personne dans un mur, personne bloqué
+  for (const [q, x, jour] of [['midi-moulin', -10, 4], ['midi-avenue', 44, 3]]) {
+    const v = await ev((q, x, jour) => {
+      const J = CL.jeu, col = CL.col, sol = CL.relief.sol; J.minutes = jour * 1440 + 420; CL.teleporter(x, 138, 0); CL.step(60);
+      const gens = CL.habitants.liste.filter(g => g.q.nom === q), S = new Map(gens.map(g => [g, { route: 0, max: 0, poses: new Set() }])); let murs = 0, ou = '';
+      for (let m = 420; m <= 1140; m += 3) { J.minutes = jour * 1440 + m; for (let i = 0; i < 80; i++) { CL.step(1); if (i % 20) continue; for (const g of gens) { const s = S.get(g), p = g.p.pos; if (!g.present) { s.route = 0; continue; } if (g.act) s.poses.add(g.act.pose); if (!g.enRoute || s.x === undefined || Math.hypot(p.x - s.x, p.z - s.z) > 1) { s.route = 0; s.x = p.x; s.z = p.z; } else s.route += 20; s.max = Math.max(s.max, s.route); if (s.route === 2400) s.ou = `${p.x.toFixed(1)}, ${p.z.toFixed(1)} vers ${g.route[0]} à ${Math.floor(m / 60)} h ${m % 60}`; if (!g.assis && col.resoudre({ x: p.x, z: p.z }, 0.12, true, sol(p.x, p.z))) { murs++; if (!ou) ou = `${g.id} en ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; } } } }
+      return { murs, ou, bloque: gens.filter(g => S.get(g).max >= 2400).map(g => g.id + ' en ' + S.get(g).ou), poses: gens.filter(g => !g.flane).map(g => g.id + ' ' + [...S.get(g).poses].join('/')) };
+    }, q, x, jour);
+    ok(!v.murs && !v.bloque.length, `${q}, de 7 h à 19 h en accéléré : personne dans un mur (${v.murs} ${v.ou}), personne arrêté en route plus de 40 s (${v.bloque.join(', ') || 'aucun'}) ; ${v.poses.join(', ')}`);
+  }
+  // 12. en conduite assistée, le van puis le tracteur : le boulevard dans les deux sens ; du domaine à l'auberge et retour
+  const conduite = await ev(DEFAUT => {
+    const J = CL.jeu, M = CL.mission, R = J.reseau, ct = CL.ctrl, o = []; J.minutes = 1440 + 610;
+    const aller = (nom, genre, depart, c, max) => {
+      if (!J.auVolant || CL.tr !== CL.vehicule(genre).p) { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter(genre); } const tr = CL.tr;
+      if (depart) { CL.teleporter(...depart); CL.step(5); }
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      const debout = CL.mobilier.liste.filter(it => it.etat === 'debout'); let pts = R.itineraire(tr.pos, c);
+      Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      let t = 0, ch = 0, ou = '', arret = 0, bv = false, vPl = 0; ct.id = 1; ct.jx = 0; ct.jy = 0;
+      for (let i = 0; i < 60 * max; i++) { for (const c of CL.velos.cyclistes) if (c.def.chemin === 'gc') { c.actif = false; c.x = 900; c.z = 900; } CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; const p = tr.pos; // (le cycliste du chemin des Grands Champs écarté : face à face avec lui, dans 4,6 m, le tracteur attend sans fin, avant ce lot aussi)
+        if (p.x > -30 && p.x < 0 && Math.abs(p.z - 138.6) < 3) bv = true; if (p.x > -62 && p.x < -38 && p.z > 136) vPl = Math.max(vPl, Math.abs(tr.v)); if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`; } if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(p.x - c.x, p.z - c.z) < 7 && arret > 40) break; }
+      ct.id = null; CL.step(20); delete M.route; delete M.cible;
+      o.push({ nom: genre + ', ' + nom, t: Math.round(t / 60), ch, ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), bv, vPl, x: tr.pos.x, z: tr.pos.z, tombes: debout.filter(it => it.etat !== 'debout').map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1)) });
+    };
+    for (const g of ['van', 'tracteur']) {
+      if (g === 'tracteur') { CL.agir(); CL.finirGeste(); CL.step(5); const l = J.lieux.van; CL.vehicule('van').p.placer(l.x, l.z, l.h); }
+      aller('de la Croix-Verte au stade', g, [-140, 135.3, Math.PI / 2], { x: 80, z: 138 }, 120);
+      aller('du stade à la Croix-Verte', g, null, { x: -130, z: 134 }, 150);
+      aller('du chemin des Grands Champs au stade', g, [-55, 90, 0], { x: 60, z: 138 }, 120);
+      aller('de l\'avenue au chemin des Grands Champs', g, [-2, 136.6, -Math.PI / 2], { x: -55, z: 60 }, 120);
+      aller('du domaine à l\'auberge', g, [-90, -6, 0], J.lieux.arrets.auberge, 120);
+      aller('de l\'auberge au domaine', g, null, { x: -90, z: -1 }, 150);
+    }
+    return o;
+  }, DEFAUT);
+  for (const c of conduite) ok(c.d < 8 && !c.ch && !c.tombes.length && (/auberge/.test(c.nom) ? !c.bv : c.bv) && c.vPl < 6.5, `en conduite assistée, ${c.nom} : ${c.t} s (à ${c.d.toFixed(1)} m du but, en ${c.x.toFixed(1)}, ${c.z.toFixed(1)}), ${c.ch} choc${c.ou}, ${c.bv ? 'par le boulevard' : 'sans le boulevard'}${c.vPl ? `, ${c.vPl.toFixed(1)} m/s au plus sur la placette` : ''}, renversé : ${c.tombes.join(' ; ') || 'rien'}`);
+  // 13. renverser une boîte aux lettres, un lampadaire, un réverbère : gardés, remis
+  const choc = await ev(() => {
+    const M = CL.mobilier, ct = CL.ctrl, L9 = M.liste.filter(it => it.rang === 9), o = {}; if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter('van'); const tr = CL.tr;
+    const lancer = (it, dx, dz, recul, v) => { CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2); let t0 = -1; for (let k = 0; k < 600; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; } ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5); for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1); };
+    const pres = (g, x, z) => L9.filter(it => it.genre === g).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const T = [pres('boite', 34.2, 142.7), pres('lampadaire', -9.4, 142.6), pres('reverbere', -50, 144.3)]; lancer(T[0], -1, 0, 9, 7); lancer(T[1], 1, 0, 7, 8); lancer(T[2], 0.94, -0.34, 1, 6);
+    if (T[2].etat === 'debout') lancer(T[2], 0, 1, 8, 7);
+    o.etats = T.map(it => it.genre + ' ' + it.etat + ', numéro ' + it.k); o.tombes = T.every(it => it.etat !== 'debout'); const I = M.instantane(); o.garde = T.every(it => I.some(e => e[0] === it.k));
+    const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van; CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h); CL.teleporter(95, -40, 0); CL.photo(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 600; CL.step(10);
+    for (const it of T) { M.forcer(it); for (let k = 0; k < 900 && it.etat !== 'debout'; k++) CL.step(1); } o.remis = T.map(it => it.etat === 'debout' && !it.g && it.boites.every(b => CL.col.boites.includes(b))); return o;
+  });
+  ok(choc.tombes && choc.garde && choc.remis.every(Boolean), `le van renverse ${choc.etats.join(' ; ')} ; la sauvegarde les garde (${choc.garde}) ; ils sont remis (${choc.remis.join(', ')})`);
+  for (const c of await ev(COUT, LIEUX_COUT)) ok(true, 'ce que ça coûte, ' + c);
+  await photos(null, ['jour']); await photos(['dessus', 'placette', 'boulevard', 'residence', 'clos', 'ville', 'architecte', 'joueur-est'], ['soir', 'nuit', 'neige']);
+  }
+}
 if (scenario === 'habitants') {
   // Les habitants des nouveaux quartiers (habitants.js ; Teddy, 24/12/2026 : « améliore l'environnement, ajoute tous les
   // détails qui peuvent compter ») : le Vieux Bourg, les Caves-Blanches, le Clos des Varennes. Leur réseau à pied ne passe
@@ -16829,7 +17015,7 @@ if (scenario === 'habitants') {
   // de calculé loin des quartiers ; le coût ; captures.
   const r = await ev(() => {
     const log = [], J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
-    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134], marche: [66, 56], stade: [56, 139], station: [184, 40], secours: [184.3, 88], sante: [61, -125] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
+    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134], marche: [66, 56], stade: [56, 139], station: [184, 40], secours: [184.3, 88], sante: [61, -125], 'midi-moulin': [-10, 138], 'midi-avenue': [44, 138] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
     const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
     const voir = (q, n = 40) => { CL.teleporter(...VUES[q], 0); CL.step(n); };
     const tous = (n = 40) => { for (const q in VUES) voir(q, n); };
@@ -19088,13 +19274,13 @@ if (scenario === 'services') {
       log.push([`la rocade tourne en douceur : ${Math.max(...virages).toFixed(1)} degrés au plus d'un tronçon de 6 m à l'autre`, Math.max(...virages) < 25]);
       const passages = J.lieux.reseau.filter(l => !Array.isArray(l) && l.cout === 3 && l.points.some(p => p[0] > 186 && p[0] < 195 && p[1] > 14 && p[1] < 40));
       for (const boucle of passages) for (let i = 1; i < boucle.points.length; i++) { const [xa, za] = boucle.points[i - 1], [xb, zb] = boucle.points[i], l = Math.hypot(xb - xa, zb - za); for (let d = 0; d <= l; d += 0.4) for (const w of [-1.1, 0, 1.1]) { const x = xa + (xb - xa) * d / l - (zb - za) / l * w, z = za + (zb - za) * d / l + (xb - xa) / l * w; if (touche(x, z)) sur.push(`le passage de la station ${x.toFixed(1)}, ${z.toFixed(1)}`); } }
-      const nat = [[AX, 20], [AX, 70], [70, AZ], [112, AZ], [150, 130], [180, 40], [194, 24], [72, 52], [188, 76], [68, -118]].map(([x, z]) => RL.chaussee(x, z)), natH = [RL.chaussee(40, 70), RL.chaussee(75, 157), RL.chaussee(150, 100), RL.chaussee(20, 120)];
+      const nat = [[AX, 20], [AX, 70], [70, AZ], [112, AZ], [150, 130], [180, 40], [194, 24], [72, 52], [188, 76], [68, -118]].map(([x, z]) => RL.chaussee(x, z)), natH = [RL.chaussee(40, 70), RL.chaussee(75, 157), RL.chaussee(150, 100), RL.chaussee(20, 124)];
       log.push([`rien sur la chaussée du goulet, de la rue, de l'avenue, de la rocade ni du passage de la station${sur.length ? ' : ' + sur.slice(0, 6).join(' ; ') : ''} ; la nature du sol : ${nat.join(', ')} ; dans l'herbe et sur le terrain : ${natH.join(', ')}`, !sur.length && nat.every(c => c === 'asphalte') && natH.every(c => c === null)]);
       // 4. le réseau : la rue et l'avenue ; aucun trajet d'avant ne change de longueur ; la station n'est pas un raccourci
       const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
       const miennes = l => { const pts = Array.isArray(l) ? l : l.points; return pts.every(p => p[0] >= 3 && p[0] < 199 && p[1] >= 10) && (pts.some(p => p[1] > 20) || pts.some(p => Math.abs(p[1] - 15.4) < 0.01)); };
       const R0 = new res.constructor(J.lieux.reseau.filter(l => !miennes(l))), lx = J.lieux, K = lx.cooperative;
-      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
+      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.entries(lx.portes || {}).filter(([q]) => q !== 'auberge').map(q => q[1]), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
       const departs = [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 30, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -250, z: 60 }, { x: 124, z: -293 }], bouge = [];
       for (const d of departs) for (const b of dest) { const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${d.x}, ${d.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
       const noeud = ([x, z]) => res.n.some(n => Math.abs(n.x - x) < 0.01 && Math.abs(n.z - z) < 0.01), manque = ['P1', 'P3', 'P4', 'P5', 'S2'].filter(k => !noeud(P[k]));

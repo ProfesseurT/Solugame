@@ -86,3 +86,6 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 
 (26/12/2026) `faubourgs` (juste avant `habitants`, `node scripts/essai.mjs faubourgs 1280x720`) : les faubourgs du sud-ouest (faubourgs.js ; sa fiche dit ce qu'il vérifie). `habitants` va aussi voir ces deux quartiers (`VUES` : `carriers`, `croix`) ; `hameaux` ne veut plus ses 33 objets au bout du registre, mais avant tout rang plus grand.
 (27/12/2026) `services` : les services répartis dans la ville (sa fiche dit ce qu'il vérifie) ; `SANSVUES=1` : ni captures ni conduite.
+
+
+(27/12/2026) `midi` (juste après `faubourgs`) : le boulevard du Midi et ses habitations (midi.md dit ce qu'il vérifie). `faubourgs` : plus de sente, le réseau comparé sans le boulevard ; `habitants` va voir les deux quartiers du Midi.

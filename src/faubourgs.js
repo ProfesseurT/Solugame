@@ -14,12 +14,12 @@
 //   des pavillons récents), chacune sa cour ou son garage, son muret, son portillon, sa boîte aux lettres, ses bacs ; la
 //   place du Tilleul (le grand tilleul et son banc rond, le puits, le terrain de boules, trois places de stationnement,
 //   deux réverbères) ; l'impasse des Vendangeurs et sa raquette ; le pré du lavoir (le lavoir, la mare, des fruitiers) ;
-//   la sente des Grands Champs, à pied, jusqu'à la placette du hameau voisin.
+//   au bout de la rue, le boulevard du Midi (midi.js), par la placette du hameau voisin, jusqu'à l'avenue du Stade.
 //
 // construireFaubourgs(K) (monde.js, juste après les hameaux) : son propre tirage au sort (celui du monde ne bouge pas),
 // ses maillages (par quartier : le décor qui porte son ombre, les détails et les sols de près, une silhouette de loin :
 // lod.js), ses collisions posées une fois les herbes semées, ce qu'on renverse (mobilier.js, rang 6 du registre), la
-// mini-carte, ses rues dans le réseau (une impasse depuis la départementale), ses voitures garées (main.js), ses flaques
+// mini-carte, ses rues dans le réseau (de la départementale au boulevard du Midi), ses voitures garées (main.js), ses flaques
 // de lumière (monde.js : flaquesNuit), ses fenêtres (habitants.js), ses repères (lieux.reperes : l'appli GPS).
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
@@ -36,7 +36,9 @@ const ARD = ['#5d626e', '#686d78', '#62666f'], VITRE = '#2f3c4f', LAMPE = '#ffe1
 const ENR = '#4f5158', LIGNE = '#ece6d4', GRAV = '#cfc1a0', GRAV2 = '#c9b993', PAVE = '#cdb998', TROTT = '#b4b0a7', BORD = '#d9cdb2', TERRE = '#7a5c3f';
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', BOIS_CLAIR = '#a97b4f', FER = '#25262a', ANTH = '#3b3f46', PVC = '#f4f2ec', NOIR = '#2d2d33';
 const HAIE = '#4a6340', HAIE2 = '#566f3f', LAURIER = '#4c6a3c', BUIS = '#4d6a34', VERT_CROIX = '#2f6b4a';
-export const NOMS = { carriers: 'Le Faubourg des Carriers', croix: 'La Croix-Verte', rueC: 'Rue des Carriers', rueV: 'Rue de la Croix-Verte', impasse: 'Impasse des Vendangeurs', place: 'Place du Tilleul', lavoir: 'Le lavoir de la Croix-Verte', sente: 'Sente des Grands Champs' };
+// (les couleurs, partagées avec midi.js)
+export const MURS = { TUF, PIERRE, APPUI, MOELLONS, ENDUITS, NEUFS, ARD, VITRE, LAMPE, ENR, LIGNE, GRAV, GRAV2, PAVE, TROTT, BORD, TERRE, BOIS, BOIS2, BOIS3, BOIS_CLAIR, FER, ANTH, PVC, HAIE, HAIE2, LAURIER, BUIS };
+export const NOMS = { carriers: 'Le Faubourg des Carriers', croix: 'La Croix-Verte', rueC: 'Rue des Carriers', rueV: 'Rue de la Croix-Verte', impasse: 'Impasse des Vendangeurs', place: 'Place du Tilleul', lavoir: 'Le lavoir de la Croix-Verte' };
 // le plan des rues (lu aussi par le banc et par habitants.js : lieux.faubourgs.plan)
 const RUE = { x: -165, demi: 2.3, zB: 13.0, xB: -161.8, demiB: 2.05, z1: 126, trott: -167.3, facade: -168.8 };       // la rue des Carriers (zB, xB : sa bouche)
 const GV = { z: 134, demi: 2.6, x0: -157, x1: -89, nord: 129.9, sud: 138.1 };                                         // la rue de la Croix-Verte (nord, sud : le nu des clôtures)
@@ -48,7 +50,7 @@ const LIEU_DIT = nom => (c, W, H) => {
   c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); c.strokeStyle = '#1d1d1d'; c.lineWidth = H * 0.07; c.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
   c.fillStyle = '#1d1d1d'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${H * (nom.length > 18 ? 0.27 : 0.36)}px Arial, sans-serif`; c.fillText(nom, W / 2, H * 0.53);
 };
-const PLAQUE = (l1, l2) => (c, W, H) => {
+export const PLAQUE = (l1, l2) => (c, W, H) => {
   c.fillStyle = '#1f4e8c'; c.fillRect(0, 0, W, H); c.strokeStyle = '#f4f1ea'; c.lineWidth = 5; c.strokeRect(7, 7, W - 14, H - 14);
   c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = 'bold 19px Arial, sans-serif'; c.fillText(l1, W / 2, H * 0.33); c.font = 'bold 25px Arial, sans-serif'; c.fillText(l2, W / 2, H * 0.66);
@@ -297,13 +299,13 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     geo.computeBoundingBox(); geo.computeBoundingSphere();
     return m;
   };
-  const mailler = zones => {
+  const mailler = (zones, taille = 0.42, solsLoin = 0) => { // (taille : la silhouette au-delà ; solsLoin : les sols à part, vus de plus loin qu'elle ; lod.js)
   const groupes = [];
   for (const h of zones) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
-    const sols = maillage(h.S, h.nom + ' : sols', false); sols.renderOrder = ORDRE.sol; proche.add(sols);
+    const sols = maillage(h.S, h.nom + ' : sols', false); sols.renderOrder = ORDRE.sol; if (solsLoin) { scene.add(sols); lod.ajouter(sols, { taille: solsLoin, boite: sols.geometry.boundingBox }); } else proche.add(sols);
     let fils = null;
     if (h.F.length) {
       const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(h.F, 3));
@@ -313,7 +315,7 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     const loin = maillage(h.LO, h.nom + ', de loin', false); loin.visible = false;
     scene.add(proche, loin);
     const bx = gros.geometry.boundingBox.clone();
-    lod.ajouter(proche, { niveaux: [proche, loin], tailles: [0.42], boite: bx });
+    lod.ajouter(proche, { niveaux: [proche, loin], tailles: [taille], boite: bx });
     lod.ajouter(det, { taille: 0.1, boite: det.geometry.boundingBox });
     groupes.push({ nom: h.nom, proche, loin, gros, det, sols, fils, boite: bx });
     for (const l of [h.G, h.D, h.S, h.LO, h.F]) l.length = 0;
@@ -482,11 +484,10 @@ export function construireFaubourgs(K) {
     const G = GV, I = IMP, RQ = I.raquette, P = PLACE;
     repere('croix-verte', NOMS.croix, 'quartier', -122, 142); repere('rue-croix-verte', NOMS.rueV, 'rue', -138, G.z); repere('impasse-vendangeurs', NOMS.impasse, 'rue', I.x, 152);
     repere('place-tilleul', NOMS.place, 'lieu', -111.5, 121.5); repere('lavoir', NOMS.lavoir, 'lieu', -149, 166); repere('boules', 'Le terrain de boules', 'lieu', -114, 115.6);
-    /* -- la rue de la Croix-Verte : la chaussée, sa palette de retournement au bout (un simple élargissement), les
+    /* -- la rue de la Croix-Verte : la chaussée (au bout, S1 : le boulevard du Midi la prolonge, midi.js), les
        trottoirs et leurs bordures (ouverts devant l'impasse et devant les places de la place) */
     sole(G.x0, G.z - G.demi, G.x1, G.z + G.demi, ENR, 0.04, T.enrobe, 'asphalte');
-    sole(G.x1, G.z - G.demi - 1.6, G.x1 + 5.2, G.z + G.demi + 1.6, ENR, 0.04, T.enrobe, 'asphalte');
-    plan.push({ t: 'l', pts: [[G.x0, G.z], [G.x1 + 4, G.z]], c: '#5d6068', w: 5.2 });
+    plan.push({ t: 'l', pts: [[G.x0, G.z], [G.x1, G.z]], c: '#5d6068', w: 5.2 });
     reseau.push([[G.x0, G.z], [-134, G.z], [I.x, G.z], [G.x1, G.z]]);
     const zTn = G.z - G.demi, zTs = G.z + G.demi;
     for (const [x0, x1] of [[G.x0 + 1.0, -108.2], [P.x1, G.x1]]) { sole(x0, G.nord, x1, zTn, TROTT, 0.12, undefined, 'paves'); bordure(x0, zTn, x1, zTn); }
@@ -660,16 +661,6 @@ export function construireFaubourgs(K) {
       const x2 = G.x0 - 1.6, z2 = G.nord + 0.4;
       atlas.poser(256, 96, PLAQUE('RUE', 'DE LA CROIX-VERTE'), 0.9, 0.32, x2, 2.55, z2 + 0.03, 0); const f3 = atlas.dernier;
       panneau(x2, z2, [f3], B(0.06, 2.75, 0.06, '#8d9196', x2, 1.37, z2), B(0.92, 0.34, 0.03, '#8d9196', x2, 2.55, z2));
-    }
-
-    /* -- la sente des Grands Champs : du bout de la rue à la placette du hameau voisin, à pied (du gravier, une chicane
-       de bois qu'on enjambe, un banc) */
-    {
-      const zs = G.z - 0.3, xa = G.x1 + 5.2, xb = -69.6;
-      ruban([[xa, zs, 0.95], [-81, zs - 1.3, 0.95], [-76, zs - 1.6, 0.95], [xb, zs - 0.6, 0.95]], GRAV2, T.gravier, 0.045, 'gravier');
-      plan.push({ t: 'l', pts: [[xa, zs], [-81, zs - 1.3], [xb, zs - 0.6]], c: '#c9b993', w: 1.8 });
-      for (const [bx, dz] of [[xa + 1.6, -0.55], [xa + 3.0, 0.55]]) { H.G.push(bois(B(0.1, 1.0, 0.1, BOIS, bx, 0.5, zs + dz - 0.62), BOIS), bois(B(0.1, 1.0, 0.1, BOIS, bx, 0.5, zs + dz + 0.62), BOIS), bois(B(0.07, 0.1, 1.34, BOIS3, bx, 0.9, zs + dz), BOIS3), bois(B(0.07, 0.1, 1.34, BOIS3, bx, 0.5, zs + dz), BOIS3)); boite(bx - 0.1, zs + dz - 0.7, bx + 0.1, zs + dz + 0.7, false, 0.98); }
-      lieux.croix.sente = { x0: xa, x1: xb, z: zs }; repere('sente', NOMS.sente, 'rue', -78, zs - 1.5);
     }
 
     /* -- le pré du lavoir, au sud-ouest : le chemin de gravier qui y descend de la rue, le lavoir (un toit d'ardoise sur

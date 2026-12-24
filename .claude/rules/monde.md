@@ -94,3 +94,6 @@ La maison du domaine (18/12/2026) : `maison({ ..., creux: true })` creuse le rez
 
 (26/12/2026) Le quartier du Stade (services.js, sa fiche) : `construireServices` appelé juste après les hameaux (`camions: CAMIONS` : le camion des pompiers y est noté) ; le mur de clôture entre les deux premières maisons du sud du bourg (x de 45 à 49,5, z = 18,75) n'est plus construit : la rue des Vendangeurs y passe ; la ligne de la départementale dans `lieux.reseau` a deux nœuds de plus (x = 44,35 et 50,35 : la rue y part en biais) ; `flaquesNuit` lit `services.lieux.flaques` ; `lieux.services`.
 (27/12/2026) Le mur de clôture de x = 74 à 79 (sud du bourg) est retiré : l'arche du passage du Marché (services.js) ; la départementale a des nœuds en x = 177, 180, 183 (la rocade est), 189 et 198 (la station) ; `COUPE_N` : une parcelle coupée au nord (la vigne du voisin, z = 64), ses travées tirées jusqu'au bout.
+
+
+(27/12/2026) midi.js (le Midi) : appelé juste après les faubourgs. `hameau()` : l'ardoise, le banc, le puits et deux fruitiers rangés hors du boulevard (`deplacee` : l'ancienne boîte reste pendant le semis des herbes).

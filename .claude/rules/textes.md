@@ -38,3 +38,6 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 
 (26/12/2026) `HABITANTS` : quinze personnes du quartier du Stade (helene, docteur, huguette, nadine, thierry, bellanger, enzo, pompiste, cliente, adjudant, sapeur, suzanne, firmin, coach, josiane) et `joueur` (services.js : leurs heures) ; ni prix, ni chiffre, ni marque.
 (27/12/2026) `HABITANTS` : le boucher Jérôme, l'infirmier Yannick, Solène, Monique du comité des fêtes ; Huguette va chez le boucher, plus chez le docteur.
+
+
+(27/12/2026) `HABITANTS` : quatorze habitants du Midi (midi.js) et `gamin` (les enfants du square, sans prénom).

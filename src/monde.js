@@ -15,6 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
 import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubourgs du sud-ouest : le Faubourg des Carriers, la Croix-Verte
+import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
@@ -1810,8 +1811,11 @@ export function* construireMonde(scene, col, opts) {
       col.boiteC(-50.6, z, 1.0, 2.1);
     }
     // l'ardoise de l'auberge, devant la porte
-    bati.push(B(0.06, 0.9, 0.6, '#2b2b30', -49.2, 0.75, 137.6), B(0.07, 0.04, 0.66, '#6b4a30', -49.2, 1.2, 137.6), B(0.4, 0.5, 0.04, '#6b4a30', -49.05, 0.25, 137.6, 0));
-    col.boiteC(-49.2, 137.6, 0.5, 0.8);
+    bati.push(B(0.06, 0.9, 0.6, '#2b2b30', -49.2, 0.75, 124.5), B(0.07, 0.04, 0.66, '#6b4a30', -49.2, 1.2, 124.5), B(0.4, 0.5, 0.04, '#6b4a30', -49.05, 0.25, 124.5, 0));
+    // (27/12/2026 : le boulevard du Midi traverse la placette, midi.js ; l'ardoise, un fruitier, le banc et le puits sont
+    // rangés hors de sa voie ; leur boîte ne les rejoint qu'une fois les herbes semées : leur tirage ne bouge pas)
+    const deplacee = (x, z, w, d, x2, z2) => { const b = col.boiteC(x, z, w, d); plusTard.push(() => { col.retirer(b); col.boiteC(x2, z2, w, d); }); };
+    deplacee(-49.2, 137.6, 0.5, 0.8, -49.2, 124.5);
     // le moulin : tour de tuffeau, toit d'ardoise, ailes (à part : elles tournent)
     const MX = -36, MZ = 147;
     bati.push(C(2.3, 2.7, 9, 14, TUF, MX, 4.5, MZ), C(0.3, 2.6, 2.6, 14, ARD, MX, 10.3, MZ), B(1.0, 1.9, 0.12, '#5b3a2a', MX - 2.55, 0.95, MZ, Math.PI / 2));
@@ -1849,15 +1853,15 @@ export function* construireMonde(scene, col, opts) {
     maison({ x: -57, z: 149, w: 12, d: 8, h: 6.6, rot: Math.PI, volets: '#9aa3ad' });
     maison({ x: -74, z: 146, w: 8, d: 7, h: 5.6, rot: Math.PI / 2, volets: '#8e6f5a' });
     // quelques arbres (des fruitiers, nus en décembre, du gui dans certains : arbres.js), un banc, un puits
-    for (const [x, z, r] of [[-62.5, 119.5, 2.1], [-47.5, 120.5, 1.8], [-30, 136, 2.4], [-79, 136, 2.2], [-45, 152, 2.0]]) {
+    for (const [x0, z0, r, x = x0, z = z0] of [[-62.5, 119.5, 2.1], [-47.5, 120.5, 1.8], [-30, 136, 2.4, -43.6, 156.8], [-79, 136, 2.2, -86.2, 143.4], [-45, 152, 2.0]]) {
       pick([0, 1, 2]); // (le tirage de la couleur de leur feuillage d'avant : le tirage du hameau ne bouge pas)
       planter('fruitier', x, sol(x, z), z, 2.4 * r + 1.6, { R: r * 1.25 });
-      col.boiteC(x, z, 0.6, 0.6);
+      deplacee(x0, z0, 0.6, 0.6, x, z);
     }
-    bati.push(B(1.6, 0.08, 0.4, '#6b4a30', -63.5, 0.45, 137, Math.PI / 2), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 136.4), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 137.6));
-    col.boiteC(-63.5, 137, 0.5, 1.7);
-    bati.push(C(0.9, 0.9, 0.8, 12, '#cfc3a8', -60, 0.4, 140.5), C(0.7, 0.7, 0.04, 12, '#2f3c4f', -60, 0.79, 140.5), B(0.1, 1.6, 0.1, '#5b3a2a', -60.8, 1.6, 140.5), B(0.1, 1.6, 0.1, '#5b3a2a', -59.2, 1.6, 140.5), B(1.8, 0.1, 0.12, '#5b3a2a', -60, 2.4, 140.5));
-    col.boiteC(-60, 140.5, 1.8, 1.8);
+    bati.push(B(1.6, 0.08, 0.4, '#6b4a30', -63.5, 0.45, 143.2, Math.PI / 2), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 142.6), B(0.1, 0.45, 0.4, '#3a3a3e', -63.5, 0.22, 143.8));
+    deplacee(-63.5, 137, 0.5, 1.7, -63.5, 143.2);
+    bati.push(C(0.9, 0.9, 0.8, 12, '#cfc3a8', -60, 0.4, 142.4), C(0.7, 0.7, 0.04, 12, '#2f3c4f', -60, 0.79, 142.4), B(0.1, 1.6, 0.1, '#5b3a2a', -60.8, 1.6, 142.4), B(0.1, 1.6, 0.1, '#5b3a2a', -59.2, 1.6, 142.4), B(1.8, 0.1, 0.12, '#5b3a2a', -60, 2.4, 142.4));
+    deplacee(-60, 140.5, 1.8, 1.8, -60, 142.4);
     // panneau à l'entrée du chemin
     panneau(direction('Les Grands Champs', 34), 2.0, 0.34, -51.8, 2.0, 15.2, Math.PI / 2);
     rnd = rndMonde;
@@ -4896,6 +4900,8 @@ export function* construireMonde(scene, col, opts) {
   const hameaux = construireHameaux({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : le Faubourg des Carriers, la Croix-Verte ; leur propre tirage au sort)
   const faubourgs = construireFaubourgs({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  // (27/12/2026) le Midi (midi.js : le boulevard qui relie les faubourgs à l'avenue du Stade ; son propre tirage au sort)
+  const midi = construireMidi({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // les services de la commune (services.js : la place du Marché, la station, le stade, la rocade ; son propre tirage au sort ; son camion : CAMIONS)
   const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
@@ -5219,7 +5225,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5248,7 +5254,8 @@ export function* construireMonde(scene, col, opts) {
     }
     for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
     for (const [x, z, r, its] of hameaux.lieux.flaques) F.push([x, z, r, its]); // (les lanternes et les lampadaires des hameaux : hameaux.js)
-    for (const [x, z, r, its] of faubourgs.lieux.flaques) F.push([x, z, r, its]); // (ceux des faubourgs : faubourgs.js)
+    for (const [x, z, r, its] of faubourgs.lieux.flaques) F.push([x, z, r, its, 0.15]); // (ceux des faubourgs : faubourgs.js)
+    for (const [x, z, r, its] of midi.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le Midi : midi.js)
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its, 0.15]); // (les services : services.js ; 0,15 : au-dessus de ses trottoirs, hauts de 12 cm, sinon la flaque y était coupée)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -5802,6 +5809,7 @@ export function* construireMonde(scene, col, opts) {
   lieux.services = services.lieux; lieux.services.groupes = services.groupes; lieux.reseau.push(...services.reseau); // les services de la commune (services.js : la rue des Vendangeurs, l'avenue du Stade, la rocade est, le passage de la station)
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.faubourgs = faubourgs.lieux; lieux.faubourgs.groupes = faubourgs.groupes; lieux.reseau.push(...faubourgs.reseau); // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : la rue des Carriers, la rue de la Croix-Verte, l'impasse)
+  lieux.midi = midi.lieux; lieux.midi.groupes = midi.groupes; lieux.reseau.push(...midi.reseau); // (27/12/2026) le Midi (midi.js : le boulevard, de la rue de la Croix-Verte à l'avenue du Stade, par la placette des Grands Champs)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le

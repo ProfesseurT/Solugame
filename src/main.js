@@ -532,6 +532,8 @@ for (const [x, z, r, c, y = 0] of L.hameaux.garees) lod.ajouter(voitureGaree(x, 
 for (const [x, z, r, c, y = 0] of L.faubourgs.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 }); // (120 m : pas dessinées depuis la cour du domaine)
 // (celles des services de la commune, services.js : après celles des hameaux)
 for (const [x, z, r, c, y = 0] of L.services.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 });
+// (27/12/2026 : celles du Midi, midi.js, à la suite)
+for (const [x, z, r, c, y = 0] of L.midi.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 115 });
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();

@@ -79,6 +79,8 @@ const horsRect = (R, x, z) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.m
 const platF = (x, z) => 1 - lisse(Math.min(horsRect(FAUBOURG, x, z), horsRect(FAUBOURG.acces, x, z)) / 30);
 export const aFaubourg = (x, z, m = 0) => horsRect(FAUBOURG, x, z) < m + 4 || horsRect(FAUBOURG.acces, x, z) < m + 4;
 export const SOLS_F = [];
+// (27/12/2026) le Midi (midi.js) : ses chaussées, ses trottoirs, ses cours ; le dernier rangé l'emporte
+export const SOLS_M = [];
 
 /* (27/12/2026) La rocade est (services.js) : le pied de la colline du sud-est, sous la courbe de la rocade et le centre de
    secours, mis à plat, raccordé sur 30 m. Trois rectangles sur les sommets du grand terrain (tous les 15,45 m) : les mailles
@@ -266,6 +268,7 @@ function chausseeH(x, z) {
   const L = CLOS, R = L.raquette;
   if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
   for (const c of COURS) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return 'gravier';
+  if (x > -90 && x < 95 && z > 111 && z < 187) for (let i = SOLS_M.length - 1; i >= 0; i--) { const c = SOLS_M[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (le Midi : midi.js)
   if (x < -65 && x > -190 && z > 12) for (const c of SOLS_F) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; // (les faubourgs : faubourgs.js)
   return null;
 }
@@ -807,12 +810,16 @@ export function chaussee(x, z, y) {
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }
+// la place partagée du boulevard du Midi (midi.js) : la conduite assistée et la croisière y roulent à v (m/s)
+const PARTAGEE = { x0: -69.5, x1: -31, z0: 135.6, z1: 144.4, v: 4 };
 // La vitesse à laquelle passer la bosse qu'on a devant soi (m/s ; Infinity : aucune), pour qui roule en (x, z) dans la
 // direction (fx, fz) : on freine à `a` m/s² pour l'aborder à sa vitesse (ralentir), et on la garde jusqu'au bout (m : ce
 // qui dépasse derrière, l'empattement). La conduite assistée (pilote.js) et les voitures de la départementale
 // (vehicules.js) passent ainsi les ralentisseurs au pas.
 export function vitesseBosse(x, z, fx, fz, a = 2.2, m = 3) {
   let v = Infinity;
+  // (la placette des Grands Champs, une place partagée : on ralentit avant d'y entrer, on y roule au pas ; midi.js)
+  { const P = PARTAGEE, dx = x < P.x0 ? (fx > 0.5 ? P.x0 - x : 99) : x > P.x1 ? (fx < -0.5 ? x - P.x1 : 99) : 0, dz = z < P.z0 ? (fz > 0.5 && x > P.x0 && x < P.x1 ? P.z0 - z : 99) : z > P.z1 ? 99 : 0, d = dx + dz; if (d < 40) v = Math.sqrt(P.v * P.v + 2 * a * d); }
   for (let i = 0; i < BOSSES.length; i++) {
     const b = BOSSES[i];
     if (!b.ralentir) continue;
@@ -840,5 +847,6 @@ export function vitesseBosse(x, z, fx, fz, a = 2.2, m = 3) {
   bosse({ nom: 'cooperative', profil: 'dos', x: ROUTE_C.x[i], z: ROUTE_C.z[i], cap, L: 12, l: 2 * DEMI - 0.1, H: 0.42, bord: 0.35, ralentir: 6.5, matiere: 'enrobe', marque: true, panneaux: 2 });
   bosse({ nom: 'chemin', profil: 'dos', x: -55, z: 67, cap: 0, L: 9, l: 6.4, H: 0.36, bord: 0.9, ralentir: 4.5, matiere: 'terre', trace: [[-55, 13.5], [-55, 124.5]] });
   bosse({ nom: 'tremplin', profil: 'tremplin', x: 114, z: -136.5, cap: 1.9, L: 11.5, l: 7.5, H: 1.6, rampe: 4, bord: 2.2, matiere: 'herbe' });
+  bosse({ nom: 'croix-verte', profil: 'dos', x: -128.5, z: 134, cap: Math.PI / 2, L: 3.6, l: 5.2, H: 0.11, bord: 0.3, ralentir: 4, matiere: 'enrobe', marque: true, panneaux: 2 }); // (27/12/2026 : la rue de la Croix-Verte n'est plus une impasse)
   bosse({ nom: 'butte', profil: 'crete', x: -30, z: 193, cap: Math.PI / 2, L: 22, l: 11, H: 1.8, bord: 3.5, matiere: 'herbe' });
 }
