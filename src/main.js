@@ -530,8 +530,8 @@ for (const [x, z, r, c, y = 0] of [...L.garees, ...L.chateau.garees]) voitureGar
 for (const [x, z, r, c, y = 0] of L.hameaux.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 190 });
 // (26/12/2026 : celles des faubourgs du sud-ouest, faubourgs.js, à la suite)
 for (const [x, z, r, c, y = 0] of L.faubourgs.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 }); // (120 m : pas dessinées depuis la cour du domaine)
-// (celles du quartier du Stade, services.js : après celles des hameaux)
-for (const [x, z, r, c, y = 0] of L.services.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 190 });
+// (celles des services de la commune, services.js : après celles des hameaux)
+for (const [x, z, r, c, y = 0] of L.services.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 120 });
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
@@ -1492,7 +1492,7 @@ const PIETONS = []; // (ceux que les cyclistes évitent : les passants du bourg,
 // les habitants du Vieux Bourg, des Caves-Blanches et du Clos des Varennes (habitants.js) : créés en approchant, leur
 // propre tirage au sort ; ils s'écartent des véhicules comme les passants du bourg
 const habitants = new Habitants({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), garees: () => GAREES, son });
-// ce qui vit au quartier du Stade (services-vie.js : vitrines, croix de la pharmacie, projecteurs et ballon du stade, feu du château d'eau)
+// ce qui vit autour des services (services-vie.js : vitrines, croix de la pharmacie, projecteurs et ballon du stade, feu du château d'eau)
 const servicesVie = new Services({ scene, camera, lieux: L.services, habitants, son });
 const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, cars: quartier.cars, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
 // l'école des Tilleuls (ecole.js) : ses enfants, ses adultes, les parents ; créés quand on approche. Dans la rue, chacun
@@ -2572,7 +2572,7 @@ function bourg(dtm, ego) {
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   habitants.maj(dtm, VILLAGE_C); // (le Vieux Bourg et les hameaux du nord : rien de calculé loin d'eux)
-  servicesVie.maj(dtm, VILLAGE_C); // (le quartier du Stade : vitrines, croix de la pharmacie, projecteurs, ballon ; services-vie.js)
+  servicesVie.maj(dtm, VILLAGE_C); // (les services : vitrines, croix de la pharmacie, projecteurs, ballon ; services-vie.js)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
   ecole.maj(dtm, ECOLE_C);
   VISITEURS_C.t = temps; VISITEURS_C.minutes = jeu.minutes; VISITEURS_C.ego = ego; VISITEURS_C.joueur = jeu.auVolant ? null : joueur; VISITEURS_C.aPied = !jeu.auVolant; VISITEURS_C.danger = danger;

@@ -1,16 +1,17 @@
-// Ce qui vit dans le quartier du Stade (services.js), en plus de ses habitants (habitants.js : le quartier « services ») :
+// Ce qui vit autour des services de la commune (services.js), en plus de leurs habitants (habitants.js) :
 // - les vitrines : éclairées quand c'est ouvert (l'intérieur peint, plus vif à la nuit tombée), le rideau baissé sinon ;
-//   les heures et les jours viennent d'outils.js (HORAIRES, JOURS : pharmacie, sante, poste, station) ;
+//   les heures et les jours viennent d'outils.js (HORAIRES, JOURS : pharmacie, boucherie, sante, poste, station) ;
 // - la croix verte de la pharmacie : allumée aux heures d'ouverture, elle clignote, s'éteint, court en chenille ;
 // - les projecteurs du stade : allumés les soirs d'entraînement (les herses éclairées, la nappe de lumière sur l'herbe) ;
 // - le ballon : les joueurs lui courent après (le plus proche y va, tire vers un autre) ; à pied, on tire dedans aussi ;
 // - le feu rouge du château d'eau, la nuit : on le voit de partout.
-// Légèreté : à plus de 260 m du quartier, rien n'est calculé ni dessiné, sauf le feu du château d'eau (un test d'heure).
+// Légèreté : chaque lieu a sa portée (les vitrines et la croix 170 m, le stade 230 m) ; au-delà, rien n'est calculé ni
+// dessiné, sauf le feu du château d'eau (un test d'heure).
 import * as THREE from 'three';
 import { S, fusion, MAT } from './modeles.js';
 import { hasard, heureDe, jourDe, jourSemaine, ouvertLe, borne } from './outils.js';
 
-const LOIN = 260, CENTRE = { x: 58, z: 138 };
+const LOIN_V = 170, LOIN_S = 230; // m : la portée d'une vitrine, celle du stade
 // la part de nuit (0 le jour, 1 la nuit) : le soir tombe de 18 h 40 à 19 h 50, le jour se lève de 6 h 20 à 7 h 30 (main.js)
 const sombre = h => (h < 380 ? 1 : h < 450 ? (450 - h) / 70 : h < 1120 ? 0 : h < 1190 ? (h - 1120) / 70 : 1);
 // la croix : cinq carrés (le cœur, quatre branches) ; douze temps d'une demi-seconde : ce qui est allumé à chacun
@@ -69,27 +70,29 @@ export class Services {
     const cam = this.c.camera.position, h = heureDe(c.minutes), nuit = sombre(h);
     // le feu du château d'eau : la nuit, une seconde sur deux
     { const vu = nuit > 0.3 && (c.t % 2.4) < 1.3; if (this.feu.visible !== vu) this.feu.visible = vu; }
-    const pres = Math.hypot(cam.x - CENTRE.x, cam.z - CENTRE.z) < LOIN;
-    if (pres !== this.pres) {
-      this.pres = pres; this.minutes = -1;
-      if (!pres) { for (const id in this.L.vitrines) { const V = this.L.vitrines[id]; V.lum.visible = false; V.rideau.visible = false; } this.croix.g.visible = false; this.stade.glaces.visible = false; this.stade.nappe.visible = false; this.ballon.m.visible = false; }
+    // les vitrines, chacune à sa portée ; ouvertes ou fermées, quand la minute change
+    const L = this.L, min = Math.floor(c.minutes), change = min !== this.minutes;
+    this.minutes = min; this.t += dt;
+    for (const id in L.vitrines) {
+      const V = L.vitrines[id], pres = Math.hypot(cam.x - V.x, cam.z - V.z) < LOIN_V;
+      if (!change && pres === V.pres) continue;
+      V.pres = pres; V.ouvert = ouvertLe(c.minutes, id); V.lum.visible = pres && V.ouvert; V.rideau.visible = pres && !V.ouvert;
+    }
+    if (change) L.matVitrines.color.setScalar(0.6 + 0.4 * nuit);
+    // la croix : ses temps
+    {
+      const V = L.vitrines.pharmacie, vu = V.pres && V.ouvert, K = this.croix;
+      if (K.g.visible !== vu) K.g.visible = vu;
+      if (vu) { const k = CROIX[Math.floor(this.t * 2) % CROIX.length]; K.coeur.visible = !!(k & 1); K.bras.visible = !!(k & 2); }
+    }
+    // le stade : les projecteurs, le ballon
+    const St = this.stade, Sv = L.vie.stade, pres = Math.hypot(cam.x - Sv.xm, cam.z - Sv.zm) < LOIN_S;
+    if (change || pres !== this.pres) {
+      const al = pres && this.projecteurs(c.minutes);
+      St.allume = al; St.glaces.visible = al; St.nappe.visible = al && nuit > 0.02; St.nappe.material.opacity = 0.34 * nuit;
+      this.pres = pres; if (!pres) this.ballon.m.visible = false;
     }
     if (!pres) return;
-    this.t += dt;
-    // les vitrines, les projecteurs : quand l'heure change
-    if (Math.floor(c.minutes) !== this.minutes) {
-      this.minutes = Math.floor(c.minutes);
-      for (const id in this.L.vitrines) { const V = this.L.vitrines[id], o = ouvertLe(c.minutes, id); V.ouvert = o; V.lum.visible = o; V.rideau.visible = !o; }
-      this.L.matVitrines.color.setScalar(0.6 + 0.4 * nuit);
-      const al = this.projecteurs(c.minutes), St = this.stade;
-      St.allume = al; St.glaces.visible = al; St.nappe.visible = al && nuit > 0.02; St.nappe.material.opacity = 0.34 * nuit;
-    }
-    // la croix : douze temps
-    {
-      const ouv = this.L.vitrines.pharmacie.ouvert, K = this.croix;
-      if (K.g.visible !== ouv) K.g.visible = ouv;
-      if (ouv) { const k = CROIX[Math.floor(this.t * 2) % CROIX.length]; K.coeur.visible = !!(k & 1); K.bras.visible = !!(k & 2); }
-    }
     this.majBallon(dt, c);
   }
 
