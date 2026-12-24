@@ -38,7 +38,7 @@ const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', BOIS_CLAIR = '#a97
 const HAIE = '#4a6340', HAIE2 = '#566f3f', LAURIER = '#4c6a3c', BUIS = '#4d6a34', VERT_CROIX = '#2f6b4a';
 // (les couleurs, partagées avec midi.js)
 export const MURS = { TUF, PIERRE, APPUI, MOELLONS, ENDUITS, NEUFS, ARD, VITRE, LAMPE, ENR, LIGNE, GRAV, GRAV2, PAVE, TROTT, BORD, TERRE, BOIS, BOIS2, BOIS3, BOIS_CLAIR, FER, ANTH, PVC, HAIE, HAIE2, LAURIER, BUIS };
-export const NOMS = { carriers: 'Le Faubourg des Carriers', croix: 'La Croix-Verte', rueC: 'Rue des Carriers', rueV: 'Rue de la Croix-Verte', impasse: 'Impasse des Vendangeurs', place: 'Place du Tilleul', lavoir: 'Le lavoir de la Croix-Verte' };
+export const NOMS = { carriers: 'Le Faubourg des Carriers', croix: 'La Croix-Verte', rueC: 'Rue des Carriers', rueV: 'Rue de la Croix-Verte', impasse: 'Impasse du Lavoir', place: 'Place du Tilleul', lavoir: 'Le lavoir de la Croix-Verte' };
 // le plan des rues (lu aussi par le banc et par habitants.js : lieux.faubourgs.plan)
 const RUE = { x: -165, demi: 2.3, zB: 13.0, xB: -161.8, demiB: 2.05, z1: 126, trott: -167.3, facade: -168.8 };       // la rue des Carriers (zB, xB : sa bouche)
 const GV = { z: 134, demi: 2.6, x0: -157, x1: -89, nord: 129.9, sud: 138.1 };                                         // la rue de la Croix-Verte (nord, sud : le nu des clôtures)
@@ -659,7 +659,7 @@ export function construireFaubourgs(K) {
     lampadaire(I.est - 0.6, 150.5, -1, 0, 0.12); lampadaire(RQ.x - 2.4, RQ.z + RQ.r + 0.55, 0, -1);
     {
       const x = I.est + 0.5, z = G.sud + 0.35;
-      atlas.poser(256, 96, PLAQUE('IMPASSE', 'DES VENDANGEURS'), 0.9, 0.32, x, 2.55, z - 0.03, Math.PI); const f1 = atlas.dernier;
+      atlas.poser(256, 96, PLAQUE('IMPASSE', 'DU LAVOIR'), 0.9, 0.32, x, 2.55, z - 0.03, Math.PI); const f1 = atlas.dernier;
       atlas.poser(96, 96, IMPASSE, 0.55, 0.55, x, 1.95, z - 0.03, Math.PI); const f2 = atlas.dernier;
       panneau(x, z, [f1, f2], B(0.06, 2.75, 0.06, '#8d9196', x, 1.37, z), B(0.92, 0.34, 0.03, '#8d9196', x, 2.55, z), B(0.57, 0.57, 0.03, '#8d9196', x, 1.95, z));
       const x2 = G.x0 - 1.6, z2 = G.nord + 0.4;

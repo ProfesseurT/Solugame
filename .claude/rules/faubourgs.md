@@ -52,3 +52,5 @@ relief.js (`FAUBOURG`, `platF` dans `avantRoute`, `aFaubourg`, `SOLS_F` dans `ch
 
 (27/12/2026) La rue de la Croix-Verte n'est plus une impasse : sa palette de retournement, la sente et sa chicane sont retirées ; en (-89 ; 134), le boulevard du Midi (midi.js) la prolonge jusqu'à l'avenue du Stade. Dix repères. Un dos-d'âne en x = -128,5. Les outils (`sole`, `ruban`, `lot`, `terrain`, `poserLogis`, les meubles, les maillages) sont sortis dans `outilsQuartier(K, { rang, graine, sols, lieux, vie })`, partagés avec midi.js : même tirage, même décor.
 (27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque quartier, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).
+
+(27/12/2026, la passe d'ensemble) L'impasse des Vendangeurs s'appelle l'impasse du Lavoir (`NOMS.impasse`, sa plaque) : il y a une rue des Vendangeurs au bourg (services.js).

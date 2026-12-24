@@ -534,7 +534,7 @@ class Lavage extends Travail {
    ou trois cartons. Créés en approchant ; ils s'en vont par le portail, hors de la vue. */
 const CA = { x: -92.6, z: -51.4, joueur: { x: -91.72, z: -51.4 }, places: [[-93.5, -50.82, 1.72], [-93.42, -52.0, 1.42]], vins: ['blanc', 'rouge', 'cremant'], sortie: [[-91.2, -44], [-90.6, -35.2], [-90.6, -16]] };
 class Caveau extends Travail {
-  constructor(T) { super(T, 'caveau'); this.recul = 1.0; this.lieu = { x: CA.joueur.x, z: CA.joueur.z, y: 2.1 }; this.portee = 2.6; this.gens = null; this.k = 0; this.score = 0; this.ordre = [0, 1, 2]; this.tAppel = 6; this.partis = false; this.present = false; this.boite = null; this.cartons = 0; this.dit = false; this.pas = [0, 0]; this.fautesVin = 0; this.avis = false; this.regard = { x: 0, y: 0, z: 0 }; }
+  constructor(T) { super(T, 'caveau'); this.recul = 1.0; this.lieu = { x: CA.joueur.x, z: CA.joueur.z, y: 2.1 }; this.portee = 2.6; this.gens = null; this.k = 0; this.score = 0; this.ordre = [0, 1, 2]; this.tAppel = 6; this.partis = false; this.present = false; this.boite = null; this.cartons = 0; this.dit = false; this.pas = [0, 0]; this.fautesVin = 0; this.avis = false; this.regard = { x: 0, y: 0, z: 0 }; this.attendus = false; this.arrivent = false; this.pasA = [0, 0]; }
   heures() { return HEURES_CAVEAU; }
   construire(g) {
     const CH = '#8a5a34', FER = '#3a3a3e', L = [C(0.29, 0.34, 0.32, 12, CH, CA.x, 0.79, CA.z), C(0.34, 0.34, 0.3, 12, '#946a40', CA.x, 0.48, CA.z), C(0.34, 0.29, 0.32, 12, CH, CA.x, 0.17, CA.z), C(0.3, 0.3, 0.02, 12, '#a27a4e', CA.x, 0.955, CA.z)];
@@ -549,7 +549,7 @@ class Caveau extends Travail {
     const r = hasard(2712);
     this.gens = [true, false].map((femme, i) => {
       const p = new Pieton(perso(tirerApparence(r, { femme, age: 'adulte', hiver: true, canne: false })));
-      p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); p.etq = this.T.c.hud.etiquette('', 'bulle'); this.T.c.scene.add(p.m.groupe);
+      p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); p.etq = this.T.c.hud.etiquette('', 'bulle'); p.m.groupe.visible = false; this.T.c.scene.add(p.m.groupe);
       p.servable = true; p.surServi = () => {}; // (verres.js : ni la réplique du premier verre, ni la dégustation de la tournée)
       return p;
     });
@@ -558,19 +558,28 @@ class Caveau extends Travail {
   monde(cam, m) {
     const T = this.T, pres = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 < 95 * 95, voulu = pres && T.aFaire(this, m) && !T.c.cour() && (T.E.t || T.E.v.caveau || jourDe(m) > 0); // (le premier soir, la cour reste comme elle est : ils viennent une fois le tableau lu, ou à partir du lendemain)
     const vus = !!this.gens && this.gens[0].m.groupe.visible;
-    if (voulu && !this.present && !this.partis && (!this.g || T.horsChamp(CA.x, CA.z, 2.5))) {
-      this.groupe().visible = true; this.present = true;
-      this.gens.forEach((p, i) => { p.m.groupe.visible = true; p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); });
+    // (27/12/2026 : le couple paraissait d'un coup près de la barrique ; il arrive à pied par le portail, le chemin de sa
+    // sortie pris à l'envers ; la barrique, elle, se pose hors du champ ou de loin)
+    if (voulu && !this.present && !this.partis && (T.horsChamp(CA.x, CA.z, 2.5) || (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 > 45 * 45)) {
+      this.groupe().visible = true; this.present = true; this.attendus = true; this.arrivent = false;
       if (!this.boite) this.boite = T.c.col.boiteC(CA.x, CA.z, 0.7, 0.7);
     } else if (!voulu && this.present && !T.actif && !(this.partis && vus) && (!pres || T.horsChamp(CA.x, CA.z, 2.5))) this.ranger();
     if (this.partis && !this.present && T.jourFait(this) !== T.jour) this.partis = false;
+    // ils entrent par le portail : au bout du chemin, hors du champ ou à plus de 30 m ; très loin, déjà à la barrique
+    if (this.present && this.attendus && !this.partis) {
+      const n = CA.sortie.length, A = CA.sortie[n - 1], d2 = (cam.x - A[0]) ** 2 + (cam.z - A[1]) ** 2, loin = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 > 75 * 75;
+      if (loin || d2 > 30 * 30 || T.horsChamp(A[0], A[1], 2)) {
+        this.attendus = false; this.arrivent = !loin;
+        this.gens.forEach((p, i) => { p.m.groupe.visible = true; if (loin) p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); else p.placer(A[0] + i * 0.7, A[1] + i * 0.9, Math.PI); this.pasA[i] = n - 2; });
+      }
+    }
   }
   ranger() {
-    this.present = false; if (this.g) this.g.visible = false;
+    this.present = false; this.attendus = false; this.arrivent = false; if (this.g) this.g.visible = false;
     if (this.gens) for (const p of this.gens) { p.m.groupe.visible = false; this.T.c.hud.placer(p.etq, 0, 0, 0, false); }
     if (this.boite) { this.T.c.col.retirer(this.boite); this.boite = null; }
   }
-  offre(p, m) { return this.present && !this.partis ? super.offre(p, m) : null; }
+  offre(p, m) { return this.present && !this.partis && !this.attendus && !this.arrivent ? super.offre(p, m) : null; }
   // ils vivent (maj des travaux, chaque image tant qu'ils sont là et près) : ils attendent, appellent ; partis, ils marchent
   vivre(dt, t, cam) {
     const T = this.T, G = this.gens;
@@ -585,6 +594,18 @@ class Caveau extends Travail {
         T.c.hud.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
       });
       if ((this.pas[0] >= CA.sortie.length || d2 > 70 * 70) && T.horsChamp(G[0].pos.x, G[0].pos.z, 2) && T.horsChamp(G[1].pos.x, G[1].pos.z, 2)) { for (const p of G) { p.m.groupe.visible = false; T.c.hud.placer(p.etq, 0, 0, 0, false); } return false; }
+      return true;
+    }
+    if (this.arrivent) {
+      // par le portail puis la cour, l'un derrière l'autre, jusqu'à leur place près de la barrique
+      let finis = 0;
+      G.forEach((p, i) => {
+        const k = this.pasA[i], q = k >= 0 ? CA.sortie[k] : CA.places[i], dx = q[0] + (k >= 0 ? i * 0.7 : 0) - p.pos.x, dz = q[1] - p.pos.z, d = Math.hypot(dx, dz);
+        if (k >= 0 && d < 0.6) this.pasA[i]--;
+        if (k < 0 && d < 0.12) { finis++; p.h = versAngle(p.h, CA.places[i][2], dt * 4); p.update(dt, 0, 0, 0, false, T.c.col, t); } else p.update(dt, dx, dz, 1, false, T.c.col, t, 1.35);
+        T.c.hud.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
+      });
+      if (finis === 2 || d2 > 80 * 80) { this.arrivent = false; G.forEach((p, i) => p.placer(finis === 2 ? p.pos.x : CA.places[i][0], finis === 2 ? p.pos.z : CA.places[i][1], finis === 2 ? p.h : CA.places[i][2])); }
       return true;
     }
     if (d2 > 60 * 60) return false;
@@ -792,13 +813,13 @@ class Colis extends Travail {
   charger() {
     const T = this.T, G = T.c.gestes, v = this.van, k = G.cote(v, CO.porte[1].x, CO.porte[1].z), dehors = v.p.pos.x < -76.2;
     const via = dehors ? CO.porte : null, devant = { x: CO.pile.x + 0.62, z: CO.pile.z };
-    T.c.ctrl.relacher?.();
+    T.c.ctrl.relacher?.(); T.suivi = true;
     G.lancer([...G.allerA(() => devant, () => -Math.PI / 2),
       G.prendre(w => w.set(CO.pile.x, 0.14, CO.pile.z), 3, () => this.montrerPile(0)),
       ...G.auVehicule(v, k, via), ...G.ouvrirCote(v),
       G.poser(w => G.colonneMonde(v, 5, w), () => {}, v.m.ridelle || 0),
       ...G.fermerCote(v),
-      { action: () => { T.etape(this, 2); T.c.hud.dire(TX.colis.charges); } }], () => { if (this.etape === 1) this.montrerPile(3); });
+      { action: () => { T.etape(this, 2); T.c.hud.dire(TX.colis.charges); } }], () => { if (this.etape === 1) this.montrerPile(3); if (T.suivi) { T.suivi = false; T.camP.copy(T.c.camera.position); T.camQ.copy(T.c.camera.quaternion); T.tRaccord = 1; T.c.cam.pret = false; } });
   }
   // étape 2 : du van au tabac-presse ; la vente comptée
   deposer() {
@@ -838,7 +859,7 @@ export class Travaux {
     this.etqs = []; this.nChoix = 0; this.fns = []; this.partout = null; this.sel = -1; this.kx = 0; this.tGeste = 0;
     this.O = { d: [REPOS[0], REPOS[1], REPOS[2]], g: [REPOS[3], REPOS[4], REPOS[5]], penche: 0 };
     this.cd = [0, 0, 0]; this.cg = [0, 0, 0];
-    this.camP = new THREE.Vector3(); this.camQ = new THREE.Quaternion(); this.tRaccord = 0; this.vueProche = false;
+    this.camP = new THREE.Vector3(); this.camQ = new THREE.Quaternion(); this.tRaccord = 0; this.vueProche = false; this.suivi = false;
     this.tMonde = 0; this.tBalise = 0; this.vivant = false; this.tableau = null; this.jg = null; this.aide = false; this.nSuite = 0;
     this.champ = new THREE.Frustum(); this.mc = new THREE.Matrix4(); this.boule = new THREE.Sphere();
     this.geste = (dt, t) => this.avancer(dt, t);
@@ -885,6 +906,8 @@ export class Travaux {
     return O;
   }
   // E, ou l'étiquette touchée (main.js) : pendant le geste, valider le choix ; sinon, l'action proposée
+  // main.js : une autre étiquette est plus près du joueur (« Tailler », près du premier piquet du palissage)
+  ceder() { this.offre = null; this.c.hud.placer(this.etq, 0, 0, 0, false); }
   agir() {
     if (this.actif) { this.valider(); return true; }
     const O = this.offre;
@@ -904,7 +927,7 @@ export class Travaux {
     h.dire(this.liste.some(W => this.jourFait(W) !== jourDe(m)) ? TX.tableau.marc : TX.tableau.rien);
   }
   construireTableau() {
-    // un panneau de liège dans son cadre, des feuilles épinglées, sur la façade du chai au sud de la porte du bureau
+    // un panneau de liège dans son cadre, des feuilles épinglées, sur la façade du chai, entre la porte du bureau et la grande porte
     const L = [B(0.05, 0.74, 0.96, '#6b4a30', 0, 0, 0), B(0.03, 0.64, 0.86, '#b89466', -0.025, 0, 0)];
     const r = hasard(271);
     IDS.forEach((id, i) => {
@@ -1072,11 +1095,22 @@ export class Travaux {
   /* ---------------------------------------------------------- la caméra */
   // posée par le travail (vue), que l'écran soit en hauteur ou en largeur ; rend faux quand elle ne mène pas
   camera(dt) {
-    const W = this.actif;
-    if (!W || !W.vue) return false;
+    const W = this.actif, suit = !W && this.suivi && this.c.gestes.actif;
+    if (!suit && (!W || !W.vue)) return false;
     const C = this.c.cam, cam = C.c, large = cam.aspect < 0.8;
-    W.vue(PC, PR, large);
-    if (large) PC.sub(PR).multiplyScalar(W.recul || 1.3).add(PR);
+    if (suit) {
+      // (27/12/2026) les colis portés de la halle au van : la caméra du fond de la halle les montrait de trop loin ; elle
+      // suit le joueur à quelques mètres, du côté du fond de la halle ; dehors, elle regarde par la grande porte ouverte
+      const j = this.c.jeu.joueur.pos, S = this.c.monde.lieux.chaiSalle.camera, d = large ? 4.9 : 4.2, dedans = j.x > -76;
+      const ax = dedans ? S.x : -74.6, az = dedans ? S.z : -52, l = Math.hypot(ax - j.x, az - j.z) || 1;
+      PC.set(j.x + (ax - j.x) / l * Math.min(d, l), large ? 2.9 : 2.5, j.z + (az - j.z) / l * Math.min(d, l));
+      if (dedans) { PC.x = Math.min(-64.9, Math.max(-75.2, PC.x)); PC.z = Math.min(-39.9, Math.max(-58.8, PC.z)); }
+      else if (PC.x > -77.2) { PC.x = -75.2; PC.z = Math.min(-50.8, Math.max(-53.2, PC.z)); }
+      PR.set(j.x, j.y + 1.2, j.z);
+    } else {
+      W.vue(PC, PR, large);
+      if (large) PC.sub(PR).multiplyScalar(W.recul || 1.3).add(PR);
+    }
     if (!this.vueProche) { this.vueProche = true; C.pos.copy(cam.position); cam.getWorldDirection(va); C.regard.copy(cam.position).addScaledVector(va, 3); }
     const k = C.pret ? 1 - Math.exp(-dt * 3.2) : 1;
     C.pos.lerp(PC, k); C.regard.lerp(PR, k);
@@ -1087,7 +1121,7 @@ export class Travaux {
   }
   // le geste fini, la caméra d'après reprend sans à-coup (main.js, après la caméra)
   raccord(dt) {
-    if (this.tRaccord <= 0) { if (!this.actif) this.vueProche = false; return; }
+    if (this.tRaccord <= 0) { if (!this.actif && !this.suivi) this.vueProche = false; return; }
     const cam = this.c.camera;
     this.tRaccord = Math.max(0, this.tRaccord - dt * 2.2);
     const u = this.tRaccord * this.tRaccord * (3 - 2 * this.tRaccord);
@@ -1156,4 +1190,5 @@ export class Travaux {
   }
 }
 // le tableau : sur la façade ouest du chai, au sud de la porte du bureau (x : où l'on se tient ; mx : le panneau)
-const TABLEAU = { x: -76.95, z: -64.05, mx: -76.1, y: 1.7 };
+// (27/12/2026 : il était au-dessus de la couverture du chien, on lisait debout dessus ; il est entre le buis et la grande porte)
+const TABLEAU = { x: -76.95, z: -55.6, mx: -76.1, y: 1.7 };

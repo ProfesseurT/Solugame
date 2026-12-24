@@ -31,7 +31,7 @@ const ARD = ['#5d626e', '#686d78', '#62666f'], VITRE = '#2f3c4f', LAMPE = '#ffe1
 const ENR = '#4f5158', LIGNE = '#ece6d4', GRAV = '#cfc1a0', GRAV2 = '#c9b993', PAVE = '#cdb998', TROTT = '#b4b0a7', BORD = '#d9cdb2', TERRE = '#7a5c3f';
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', BOIS_CLAIR = '#a97b4f', FER = '#25262a', ANTH = '#3b3f46', PVC = '#f4f2ec', NOIR = '#2d2d33';
 const HAIE = '#4a6340', HAIE2 = '#566f3f', LAURIER = '#4c6a3c', BUIS = '#4d6a34';
-export const NOMS = { hauts: 'Les Hauts du Bourg', garenne: 'La Garenne', rueH: 'Rue des Hauts', rueM: 'Rue des Merisiers', cour: 'La Cour des Hauts', pompe: 'Placette de la Pompe', verger: 'Le verger des Hauts', residence: 'Résidence des Merisiers', pre: 'Le pré de la Garenne', potager: 'Le potager partagé', sente: 'Sente du Pré' };
+export const NOMS = { hauts: 'Les Hauts du Bourg', garenne: 'Les Merisiers', rueH: 'Rue des Hauts', rueM: 'Rue des Merisiers', cour: 'La Cour des Hauts', pompe: 'Placette de la Pompe', verger: 'Le verger des Hauts', residence: 'Résidence des Merisiers', pre: 'Le pré de la Garenne', potager: 'Le potager partagé', sente: 'Sente du Pré' };
 // les axes des deux rues ([x, z]), arrondis (coins : chaque coin coupé au quart, deux fois) ; lus aussi par le banc
 // (lieux.nord.plan)
 const coins = (P, n = 2) => { for (; n--;) { const o = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]]; if (i) o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (i < P.length - 2) o.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(P[P.length - 1]); P = o; } return P; };

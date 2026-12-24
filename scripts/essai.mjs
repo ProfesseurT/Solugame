@@ -12146,7 +12146,8 @@ if (scenario === 'solumatic') {
     const fAt = sol(coins(at, 0.022), 25, '#b0b2b2'), fSo = sol(coins(so, 0.022), 27, '#55575a'), fCo = sol(coins({ x0, x1, z0, z1 }, 0.016), 23, '#d8d9d5');
     const b = S.V.serveurs, boite = !!b && S.V.boites.some(B => B[0] <= b[0] + 0.01 && B[1] <= b[1] + 0.01 && B[2] >= b[2] - 0.01 && B[3] >= b[3] - 0.01);
     const baie = b ? sommets(I, (x, y, z) => x > b[0] - 0.01 && x < b[2] + 0.01 && z > b[1] - 0.01 && z < b[3] + 0.01 && y > 1.5 && y < 2.1).filter(v => de(v.c, '#d4d5cf')).length : 0;
-    return { lés: bords / 2 + 1, nordFen: 4, pierre: pierre.length, pMin: pxs.length ? Math.min(...pxs) - x1 : 0, pMax: pxs.length ? Math.max(...pxs) - x1 : 0, enseigne, aubAt, aubSo, cremeSo, papierHall, papierPieces, fAt, fSo, fCo,
+    // (27/12/2026 : le premier lés commence au parement de pierre du nord, un bord de plus dans la mesure)
+    return { lés: Math.floor(bords / 2) + 1, nordFen: 4, pierre: pierre.length, pMin: pxs.length ? Math.min(...pxs) - x1 : 0, pMax: pxs.length ? Math.max(...pxs) - x1 : 0, enseigne, aubAt, aubSo, cremeSo, papierHall, papierPieces, fAt, fSo, fCo,
       baie: b ? [+(b[2] - b[0]).toFixed(2), +(b[3] - b[1]).toFixed(2)] : null, boite, baieDessinee: baie, dansSoleil: !!b && dans(so, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2) };
   });
   ok(r.lés === r.nordFen + 1, `dehors, d'après les photos : l'enduit crème (crepi) et ses lés en relief, façade nord : ${r.lés} lés pour ${r.nordFen} fenêtres`);
@@ -12203,7 +12204,7 @@ if (scenario === 'za') {
         const L = Lx.mobilier.liste; let a = 5381; const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0;
         const neufs = L.filter(it => it.rang === 12), i12 = L.indexOf(neufs[0]), dansJ = L.filter(it => (it.rang ?? 0) < 2 && it.x > P.x0 && it.x < P.x1 && it.z > P.z0 && it.z < P.z1), n = {}; for (const it of dansJ) n[it.genre] = (n[it.genre] || 0) + 1;
         log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}) ; dans le jardin, le mobilier de l'ancien site à sa place (${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}) ; ${neufs.length} meubles neufs au rang 12 (${i12} à ${L.length - 1}), tous aux Coteaux`,
-          a === 1550506343 && L.every((it, k) => it.k === k) && n.lampadaire === 10 && n.borne === 5 && n.potelet === 2 && n.panneau === 2 && n.corbeille === 1 && n.poubelle === 2 && neufs.length >= 28 && i12 + neufs.length === L.length && neufs.every(it => it.x > 240 && it.z > 13.5)]);
+          a === 1550506343 && L.every((it, k) => it.k === k) && n.lampadaire === 10 && n.borne === 5 && n.potelet === 2 && n.panneau === 2 && n.corbeille === 1 && n.poubelle === 2 && neufs.length >= 28 && i12 + neufs.length === L.length && neufs.every(it => (it.x > 240 && it.z > 13.5) || (it.genre === 'panneau' && it.x > 200 && Math.abs(it.z - 4.6) < 0.3))]); // (27/12/2026 : et trois panneaux sur la départementale, la bouche de la rue de la zone, l'entrée de ville)
       }
       // 5. l'église dégagée : plus de bâtiment entre le chevet et la route de la Garenne (le toit de Solumatic est aux Coteaux ;
       // dans l'ancien site, aucune boîte qui arrête la caméra de plus de 5 m : la cabane du jardinier fait 4 m)
@@ -16966,7 +16967,7 @@ if (scenario === 'travaux') {
       // le tableau : la balise de loin, « Lire le tableau » de près
       X.heure(10.5); X.aller(-83, -58.5, 2.3); X.step(40);
       const bal = T.etqBalise.vu ? T.etqBalise.el.textContent : '';
-      const o = X.aller(-77.6, -63.6, 2.3); X.commencer(); X.step(10);
+      const o = X.aller(-77.6, -55.2, 2.3); X.commencer(); X.step(10);
       const t1 = X.missions(), lu = T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), ban = X.ban();
       log.push([`la balise à huit mètres (« ${bal} »), « ${o} » touché : la bannière (« ${ban} »), tout est connu (${lu}), l'appli liste les six (« À faire » ${t1.split('À faire').length - 1} fois, plus de « ??? » : ${!t1.includes('???')})`, /tableau des travaux · \d+ m/.test(bal) && o === 'Lire le tableau' && ban.startsWith('Travaux du domaine') && lu && t1.split('À faire').length - 1 === 6 && !t1.includes('???')]);
       // « Y aller » : le GPS y mène, le téléphone se range
@@ -17018,11 +17019,12 @@ if (scenario === 'travaux') {
     const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, j = J.joueur, E = T.E;
     try {
       // les visiteurs : le couple dans la cour, trois vins, trois questions, trois cartons
-      let W = T.caveau; X.aller(-88.5, -47.5, -2.2); X.step(80);
-      const la = W.present && W.gens.every(p => p.m.groupe.visible), v0 = J.ventes, verres0 = CL.succes.stats().find(s => s.cle === 'verres');
+      // (27/12/2026 : la barrique se pose hors du champ, le couple arrive à pied par le portail)
+      let W = T.caveau; X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.att(() => W.present && !W.attendus && !W.arrivent, 5000); X.step(20);
+      const la = W.present && W.gens.every(p => p.m.groupe.visible) && Math.hypot(W.gens[0].pos.x + 93.5, W.gens[0].pos.z + 50.82) < 0.3, v0 = J.ventes, verres0 = CL.succes.stats().find(s => s.cle === 'verres');
       let o = X.aller(-91.2, -50.6, -2.2); X.commencer(); let f = X.caveau();
       const dehors = W.gens.every(p => !CL.col.resoudre({ x: p.pos.x, z: p.pos.z }, 0.2, true, 0));
-      log.push([`les visiteurs au caveau : le couple est là (${la}), « ${o} », ${f}, six bonnes réponses (${W.score}), trois cartons : ${(J.ventes - v0).toFixed(2)} € de ventes, « ${X.ban()} », le personnage n'a pas bu (${!(j.verre > 0)}), ils repartent (${W.partis})`,
+      log.push([`les visiteurs au caveau : le couple est à la barrique (${la}), « ${o} », ${f}, six bonnes réponses (${W.score}), trois cartons : ${(J.ventes - v0).toFixed(2)} € de ventes, « ${X.ban()} », le personnage n'a pas bu (${!(j.verre > 0)}), ils repartent (${W.partis})`,
         la && o === 'Accueillir les visiteurs' && f === 'fini' && W.score === 6 && Math.abs(J.ventes - v0 - 185) < 0.01 && X.ban().includes('★★★') && X.ban().includes('185,00 €') && !(j.verre > 0) && W.partis && E.f.caveau === 1 && X.niveau('tv-caveau') === 1]);
       X.calme(); const o2 = X.aller(-91.2, -50.6, -2.2);
       X.att(() => !W.gens[0].m.groupe.visible, 6000);
@@ -17085,8 +17087,8 @@ if (scenario === 'travaux') {
       X.heure(6); const matin = X.aller(-87.7, -69.3, 0); X.heure(10.5);
       log.push([`à 19 h 30, rien n'est proposé au nettoyeur, à la table, dans la cour (${nuit.join(', ')}) ; l'appli dit les heures (${tn.includes('De 7 h 30 à 18 h 30')}) ; à 6 h non plus (${matin})`, nuit.every(x => x === null) && tn.includes('De 7 h 30 à 18 h 30') && matin === null]);
       // les portes ouvertes dans la cour : pas de visiteurs (le couple n'arrive pas sous les yeux : on regarde ailleurs, puis on revient)
-      const c0 = T.c.cour; X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(40); const avant = T.caveau.present; T.c.cour = () => true; CL.teleporter(95, -14, 0); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(80); const pendant = T.caveau.present; T.c.cour = c0;
-      log.push([`le lendemain le couple revient (${avant}) ; la cour prise par les portes ouvertes (simulé) : pas de barrique ni de visiteurs (${!pendant})`, avant && !pendant]);
+      const c0 = T.c.cour; X.aller(-112, -84, 3.14); X.step(80); const zArr = T.caveau.arrivent ? T.caveau.gens[0].pos.z : -99; X.aller(-88.5, -47.5, -2.2); X.step(40); const avant = T.caveau.present; T.c.cour = () => true; CL.teleporter(95, -14, 0); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(80); const pendant = T.caveau.present; T.c.cour = c0;
+      log.push([`le lendemain le couple revient (${avant}), à pied par le portail (une seconde après, z = ${zArr.toFixed(1)}) ; la cour prise par les portes ouvertes (simulé) : pas de barrique ni de visiteurs (${!pendant})`, avant && zArr > -40 && !pendant]);
       // les colis préparés (une faute), puis on dort : l'étape tient ; la partie enregistrée
       X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); f = X.colis(true);
       log.push([`les colis refaits avec une bouteille de trop touchée : ${f}, refusée (${T.par.colis.fautes} faute), l'étape ${E.e.colis}`, f === 'fini' && T.par.colis.fautes === 1 && E.e.colis === 1]);
@@ -17117,14 +17119,14 @@ if (scenario === 'travaux') {
   if (!process.env.SANSVUES) {
     const vue = async (nom, f) => { const r = await ev(f); if (r) console.log('  (' + nom + ' : ' + r + ')'); await capture('travaux-' + nom); };
     await ev(() => { const T = CL.travaux, X = window.TV; CL.dormir(); X.step(30); X.heure(10.5); X.arret = () => { CL.ctrl.actions.push('echap'); CL.step(40); CL.hud.vider(); CL.hud.tBan = 0.01; CL.step(40); }; });
-    await vue('tableau', () => { const X = window.TV; X.aller(-77.9, -63.3, 2.3); CL.step(30); });
+    await vue('tableau', () => { const X = window.TV; X.aller(-77.9, -54.9, 2.3); CL.step(30); });
     await vue('ouillage', () => { const T = CL.travaux, X = window.TV, W = T.par.ouillage; X.aller(-71.2, -42.0, 0); X.commencer(); X.att(() => W.e === 'bonde' && T.nChoix === 1); X.tap(); X.att(() => W.e === 'pret'); X.tap(); X.att(() => W.niv > 0.8); });
     await vue('soutirage', () => { const T = CL.travaux, X = window.TV, W = T.par.soutirage; X.arret(); X.aller(-69.2, -46.3, 1.5); X.E(); for (const e of ['pret', 'pret2', 'pret3']) { X.att(() => W.e === e && T.nChoix === 1); X.E(); } X.att(() => W.tP > W.tT + 0.6); });
     await vue('palissage', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage, s = W.site(); X.arret(); X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); X.att(() => W.e === 'masse'); X.att(() => W.s > 0.88); X.E(); X.step(30); X.att(() => W.s > 0.7 && W.coup <= 0); });
     await vue('palissage-fil', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage; X.palissageJusquAuFil = 1; for (let p = 0; p < 3; p++) { for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } } X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E(); X.att(() => W.e === 'masse' || W.e === 'tend'); } X.att(() => W.e === 'tend' && T.nChoix === 2); X.tap(0); X.tap(0); X.step(30); });
     await vue('lavage', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; X.arret(); X.garer('tracteur', -86, -66.6, Math.PI); X.aller(-87.7, -69.3, -1.5); X.commencer(); X.att(() => W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
     await vue('lavage-arriere', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; for (let n = 0; n < 2; n++) { X.att(() => W.cible < 0 && T.nChoix > 0); X.tap(0); } X.att(() => W.k === 1 && W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
-    await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); X.aller(-88.5, -47.5, -2.2); X.step(80); X.aller(-91.2, -50.6, -2.2); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.step(50); });
+    await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.att(() => W.present && !W.attendus && !W.arrivent, 5000); X.aller(-91.2, -50.6, -2.2); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.step(50); });
     await vue('caveau-verre', () => { const T = CL.travaux, X = window.TV; X.tap(0); X.step(170); });
     await vue('caveau-question', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.att(() => W.e === 'question' && T.nChoix === 3); X.step(40); });
     await vue('colis', () => { const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
@@ -18246,7 +18248,7 @@ if (scenario === 'habitants') {
       a(4, 9, 10); voir('clos', 30); const ka = G('karim'); let carton = false, auCoffre = 1e9; for (let i = 0; i < 6000; i++) { CL.step(1); if (ka.objets.carton.visible) carton = true; auCoffre = Math.min(auCoffre, Math.hypot(ka.p.pos.x - 64.2, ka.p.pos.z + 139.6)); if (carton && auCoffre < 0.8) break; }
       log.push([`les poubelles du Clos : Sylvie sort le sac ${bacs.mardi} le mardi, le ${bacs.vendredi} le vendredi, le jeudi ${bacs.jeudi} ; le samedi, Karim porte un carton (${carton}) jusqu'à la voiture du parking (à ${auCoffre.toFixed(1)} m)`, bacs.mardi === 'jaune' && bacs.vendredi === 'gris' && bacs.jeudi === 'pas sortie' && carton && auCoffre < 0.8]);
       // l'enfant à vélo (velos.js, le chemin « clos ») : le mercredi dans l'impasse, pas le jeudi matin
-      const cy = CL.velos.cyclistes[CL.velos.cyclistes.length - 1];
+      const cy = CL.velos.cyclistes.find(c => c.def.chemin === 'clos'); // (27/12/2026 : plus le dernier de la liste, trois cyclistes le suivent dans les rues neuves)
       a(1, 11, 0); voir('clos', 200); const veloMer = { chemin: cy.def.chemin, la: cy.present || cy.actif, x: cy.x, z: cy.z };
       // (il rentre hors de la vue et à plus de 30 m : on regarde ailleurs d'abord ; là où il en est de son tour dépend de qui
       // il a croisé dans l'impasse, et les voisins s'y arrêtent causer depuis les rencontres, 27/12/2026)
@@ -18304,7 +18306,7 @@ if (scenario === 'habitants') {
       const v1 = servir(od, 121.4, -78.3, 0), v2 = servir(ma, ma.p.pos.x - 1.2, ma.p.pos.z - 0.9, 0.9);
       log.push([`un verre servi à Odette, assise sur son banc (proposé : « ${v1.prop} », le verre en main : ${v1.verre}), puis à Marcel, debout sous les tilleuls (« ${v2.prop} », ${v2.verre})`, /Servir un verre/.test(v1.prop) && v1.verre && /Servir un verre/.test(v2.prop) && v2.verre]);
       // ils parlent à qui passe à pied : un prénom, une phrase
-      const je = G('jeanne'); je.tParle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(30);
+      const je = G('jeanne'); je.tParle = 0; if (je.p.rc) je.p.rc.tSalue = 0; CL.rencontres.tBulle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(60); // (27/12/2026 : c'est rencontres.js qui la fait saluer, avec ses mots à elle ; son dernier salut oublié)
       const bulle = je.etq.el.textContent;
       log.push([`à pied près de Jeanne, elle dit un mot (« ${bulle} »)`, /^Jeanne : .{8,}/.test(bulle)]);
       // 7. les fenêtres : rien d'allumé à midi ; le soir, pièce par pièce ; tard, elles s'éteignent ; à 3 h, plus rien
