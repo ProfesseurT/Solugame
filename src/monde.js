@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -306,7 +306,7 @@ export function* construireMonde(scene, col, opts) {
      (JOUR : la lumière du départ, 17 h 40). */
   const JOUR = { brume: new THREE.Color(BRUME), milieu: new THREE.Color('#e38a78'), zenith: new THREE.Color('#2b4888'), ciel: new THREE.Color('#d3cfe6'), sol: new THREE.Color('#9a6a45'), soleil: new THREE.Color('#ffb46e'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(1.0, 0.7, 0.48), cielZ: new THREE.Color(0.3, 0.4, 0.7) };
   const CLAIR = { brume: new THREE.Color('#c2ccd6'), milieu: new THREE.Color('#a9c0d8'), zenith: new THREE.Color('#4776b4'), ciel: new THREE.Color('#c3d1e6'), sol: new THREE.Color('#8a7a62'), soleil: new THREE.Color('#ffe6c9'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(0.74, 0.8, 0.86), cielZ: new THREE.Color(0.3, 0.45, 0.76) };
-  const NUIT = { brume: new THREE.Color('#2b3452'), milieu: new THREE.Color('#2a3354'), zenith: new THREE.Color('#0a1130'), ciel: new THREE.Color('#a3aed6'), sol: new THREE.Color('#45404c'), soleil: new THREE.Color('#9fb3ea'), nuages: new THREE.Color('#3a4262') };
+  const NUIT = { brume: new THREE.Color('#252d49'), milieu: new THREE.Color('#2a3354'), zenith: new THREE.Color('#0a1130'), ciel: new THREE.Color('#93a5dc'), sol: new THREE.Color('#3c3c50'), soleil: new THREE.Color('#90a8ee'), nuages: new THREE.Color('#3a4262') };
   const brumeH = new THREE.Color(BRUME); // la brume de l'heure
   let lumieresSolu = null, flaquesNuit = null; // (les lumières de la nuit chez Solumatic : zoneActivites ; sous les réverbères : plus bas)
   function nuit(n, d = UNI.uDore.value) {
@@ -319,7 +319,7 @@ export function* construireMonde(scene, col, opts) {
     m('brume', brumeH); const temps = leCiel.regler(n, d, brumeH);
     if (scene.fog) scene.fog.color.copy(brumeH);
     // par un jour clair, le soleil compte plus que le ciel (des ombres plus franches, moins bleues) ; la nuit, le ciel
-    m('ciel', hemi.color); m('sol', hemi.groundColor); hemi.intensity = 1.75 - 0.35 * (1 - d) * (1 - n) - 0.6 * n;
+    m('ciel', hemi.color); m('sol', hemi.groundColor); hemi.intensity = 1.75 - 0.35 * (1 - d) * (1 - n) - 0.45 * n;
     // le soleil (plus blanc à midi, de la même force perçue), puis la lune
     m('soleil', soleilL.color); soleilL.intensity = (3.15 - 0.2 * (1 - d)) * (1 - lisse(n)) + 0.7 * lisse(n);
     // (un ciel couvert : le soleil s'efface, sa lumière et celle du ciel virent au gris, les ombres s'estompent)
@@ -1757,6 +1757,9 @@ export function* construireMonde(scene, col, opts) {
     // tapis, suspension
     I.push(B(2.0, 0.012, 1.45, '#c9a86a', -73.5, 0.046, -62.35), B(1.86, 0.014, 1.31, '#7d2333', -73.5, 0.048, -62.35));
     I.push(C(0.008, 0.008, 0.3, 4, '#2b2b30', cx, H - 0.15, cz), C(0.12, 0.24, 0.16, 10, '#2b2b30', cx, H - 0.38, cz), C(0.1, 0.1, 0.02, 8, '#ffe1a0', cx, H - 0.46, cz));
+    // la nuit, la suspension éclaire la pièce (le jour, le soleil et le ciel, par la porte et la fenêtre : la boîte n'existe
+    // qu'avec la nuit, modeles.js definirInterieur, nuit) ; avant, le bureau restait dans le noir bleu du dehors
+    interieurs.push({ min: [xF - 0.105, -1, zS - 0.105], max: [xE + 0.105, H + 0.1, zN + 0.105], lampes: [[cx, H - 0.7, cz]], nuit: true, force: 1.9, portee: 0.1, fond: [0.3, 0.29, 0.27] });
     // meubles : on ne les traverse pas
     for (const [x0, z0, x1, z1] of [[-72.0, -63.42, -71.2, -61.78], [EX0 - 0.03, zS, EX1 + 0.03, zS + 0.38], [-75.7, -64.2, -75.12, -63.64], [-71.82, -60.25, -71.4, -59.6], [-72.75, -60.15, -72.35, -59.6], [-74.25, zS, -73.65, zS + 0.9]]) col.boite(x0, z0, x1, z1);
     dallesDe(I); // (le parquet du bureau)
@@ -5782,6 +5785,14 @@ export function* construireMonde(scene, col, opts) {
   // les zones couvertes où l'on entre en véhicule : la caméra y reste sous la charpente (camera.js : toits ; le hangar,
   // sablière à 4,84 m)
   lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit, ...cooperative.lieux.toits]; // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin ; le hangar de la CUMA, la cuverie, l'auvent de la réception)
+  // sous un toit, il ne neige pas et rien ne blanchit (modeles.js : abriter ; meteo.js : les flocons) : les abris ouverts
+  // (le hangar, la grange du moulin, le préau de l'école, les hangars de la coopérative), 30 cm en retrait de leur bord (la
+  // neige que le vent pousse dessous) ; les flocons ne tombent pas non plus dans les intérieurs (le chai, porte ouverte)
+  {
+    const ouverts = [lieux.toits[0], grangeSport.grange.toit, { x0: 122.0, z0: -12.95, x1: 133.0, z1: -8.65, y: 3.2 }, ...cooperative.lieux.toits].map(t => ({ x0: t.x0 + 0.3, z0: t.z0 + 0.3, x1: t.x1 - 0.3, z1: t.z1 - 0.3, y: t.y }));
+    abriter(ouverts);
+    lieux.abris = [...ouverts, ...interieurs.filter(b => !b.forme).map(b => ({ x0: b.min[0], z0: b.min[2], x1: b.max[0], z1: b.max[2], y: b.max[1] }))];
+  }
   lieux.sport = grangeSport; // la Vrille, cachée dans la grange du moulin (grangeDuMoulin ; main.js la fait prendre)
   lieux.portes = portes; // la porte de chaque client (clients.js) : { x, z, rot } devant le seuil, la façade tournée de rot
   lieux.portesOuvertes = PORTES4; // l'implantation des portes ouvertes (mission 4, plus haut)

@@ -15,13 +15,17 @@ const C = h => new THREE.Color(h);
 const CLAIR = { milieu: C('#b4cbe2'), zenith: C('#5a8ccb'), nuL: C('#ffffff'), nuO: C('#aab7ca') };
 const DORE_MATIN = { milieu: C('#f2d6bd'), zenith: C('#7296c8'), nuL: C('#fff1dc'), nuO: C('#c6a9b4') };
 const DORE_SOIR = { milieu: C('#f1cda4'), zenith: C('#5f85bd'), nuL: C('#ffe3b6'), nuO: C('#c7909a') };
-const AUBE = { milieu: C('#e9a7a2'), zenith: C('#3f548f'), nuL: C('#ffb9a6'), nuO: C('#6c5c84') };
-const CREPUSCULE = { milieu: C('#b88a78'), zenith: C('#26366f'), nuL: C('#d9a08a'), nuO: C('#3f3d62') }; // (adouci : le premier jet virait au rouge vif vers 19 h 30)
+/* L'aube et le crépuscule (24/12/2026, le ciel prune sur toute sa hauteur) : le milieu du ciel était du même rose que
+   l'horizon (la brume de l'heure, entre l'orangé du jour et le bleu de la nuit) et le voile haut rose partout : rien ne
+   dégradait, et l'étalonnage bleuissait le tout. Le soleil sous l'horizon, seul le bas du ciel reste chaud : le milieu est
+   bleu, le haut bleu sombre, les nuages ne rosissent que du côté du soleil (le shader : cl_crep). */
+const AUBE = { milieu: C('#8ea2c8'), zenith: C('#3a5290'), nuL: C('#f6c4ac'), nuO: C('#6b7190') };
+const CREPUSCULE = { milieu: C('#5a6c98'), zenith: C('#1d2a52'), nuL: C('#d2957c'), nuO: C('#343c60') };
 const NUIT = { milieu: C('#131c3b'), zenith: C('#050a1e'), nuL: C('#34406a'), nuO: C('#131933') };
 const GRIS = { milieu: C('#aeb6c0'), zenith: C('#8e98a6'), nuL: C('#d9dde1'), nuO: C('#a2a9b3') };
 
 export function creerCiel() {
-  const groupe = new THREE.Group(), brumeC = new THREE.Color();
+  const groupe = new THREE.Group(), brumeC = new THREE.Color(), brumeE = new THREE.Color(); // (brumeE : la brume en tons d'écran, celle du brouillard)
   // le soleil couchant descend un peu (la lumière, elle, garde sa direction : les ombres s'éteignent avec lui) ; la lune
   // se lève là où est la lumière de la nuit
   const astre = SOLEIL.clone();
@@ -29,7 +33,7 @@ export function creerCiel() {
   const lu = new THREE.Vector3(0, 1, 0).cross(SOLEIL).normalize(), lv = SOLEIL.clone().cross(lu).normalize();
   const V3 = v => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
   const U = {
-    uBrume: { value: brumeC }, uMilieu: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() },
+    uBrume: { value: brumeC }, uBrumeE: { value: brumeE }, uMilieu: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() },
     uNuL: { value: new THREE.Color() }, uNuO: { value: new THREE.Color() }, uAstre: { value: astre },
     // x : la couverture des cumulus, y : ce qui reste du disque du soleil, z : le voile haut, w : l'opacité des nuages
     uMeteo: { value: new THREE.Vector4(0.25, 1, 0.3, 1) },
@@ -47,14 +51,13 @@ void main() {
   vDir = position;
   vec3 d = normalize(position);
   float y = max(d.y, 0.0), k = dot(d, uAstre), s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
-  vec3 c = mix(cl_brumeLarge(uBrume, dot(d, SOLEIL_DIR)), uMilieu, smoothstep(uBande * 0.4, 0.24 + uBande, y)); // (uBande : dans la brume, l'horizon blanc monte plus haut)
-  vCiel = mix(c, uZenith, smoothstep(0.1, 0.8, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
+  vCiel = mix(uMilieu, uZenith, smoothstep(0.1, 0.8, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: `varying vec3 vDir;
 varying vec3 vCiel;
 uniform float uNuit, uDore, uTemps, uFin, uBande;
-uniform vec3 uBrume, uNuL, uNuO, uAstre;
+uniform vec3 uBrume, uBrumeE, uNuL, uNuO, uAstre;
 uniform vec4 uMeteo;
 uniform sampler2D tBruit;
 ${GLSL_BRUME}
@@ -95,14 +98,16 @@ void main() {
     c = mix(c, mix(lueur * 1.6, disque, vu), smoothstep(0.99885, 0.9992, k) * haut * jour * (0.25 + 0.75 * vu) * (1.0 - smoothstep(0.35, 0.62, uNuit)));
   }
   if (d.y > 0.01 && uMeteo.w > 0.0) {
-    float fond = smoothstep(0.01 + uBande * 0.3, 0.2 + uBande, d.y); // les nuages se fondent dans la brume de l'horizon
+    float fond = smoothstep(0.02 + uBande * 0.3, 0.13 + uBande, d.y); // les nuages se fondent dans la brume de l'horizon
     vec2 p = d.xz / (d.y + 0.2);
     float ks = max(dot(d, SOLEIL_DIR), 0.0), ks2 = ks * ks;
+    // (à l'aube et au crépuscule, seuls les nuages du côté du soleil prennent sa couleur ; les autres restent dans l'ombre)
+    float cl_crep = 4.0 * uNuit * (1.0 - uNuit) * (1.0 - ks2);
     // le voile haut : des traînées étirées, qui dérivent lentement
     vec2 pv = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
     float voile = texture(tBruit, pv * vec2(0.045, 0.17) + uTemps * vec2(0.0011, 0.0004)).a * 0.7 + texture(tBruit, pv * vec2(0.15, 0.6) + 0.3).r * 0.3;
     float av = smoothstep(0.62 - 0.5 * uMeteo.z, 0.95 - 0.4 * uMeteo.z, voile) * (0.16 + 0.6 * uMeteo.z);
-    c = mix(c, mix(uNuO, uNuL, 0.88) + lueur * (ks2 * ks2 * 0.25 * jour), av * fond * uMeteo.w);
+    c = mix(c, mix(uNuO, uNuL, 0.88 - 0.6 * cl_crep) + lueur * (ks2 * ks2 * 0.25 * jour), av * fond * uMeteo.w);
     // les cumulus : plus clairs du côté du soleil (la masse comparée à ce qu'elle est un peu plus loin vers lui), leur
     // bord qui s'allume quand le soleil est derrière
     vec2 v = uTemps * vec2(0.0042, 0.0016);
@@ -110,7 +115,7 @@ void main() {
     float seuil = mix(0.74, 0.2, uMeteo.x), al = smoothstep(seuil, seuil + 0.2, dn);
     if (al > 0.0) {
       float lum = uFin > 0.5 ? clamp(0.55 + (dn - 0.06 - cl_masse(p + SOLEIL_DIR.xz * 0.6, v)) * 3.2, 0.0, 1.0) : clamp(1.25 - (dn - seuil) * 2.2, 0.0, 1.0);
-      vec3 cn = mix(uNuO, uNuL, lum * (1.0 - 0.45 * smoothstep(0.25, 0.6, dn - seuil)));
+      vec3 cn = mix(uNuO, uNuL, lum * (1.0 - 0.45 * smoothstep(0.25, 0.6, dn - seuil)) * (1.0 - 0.6 * cl_crep));
       cn += lueur * (ks2 * ks2 * ks2 * (1.0 - al) * 1.4 + ks2 * ks2 * 0.18) * jour * uMeteo.y;
       c = mix(c, cn, al * fond * uMeteo.w);
     }
@@ -118,6 +123,14 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // L'horizon : la brume, calculée comme le brouillard du paysage (modeles.js : fog_fragment la pose en tons d'écran, après
+  // la courbe des tons ; passée par la courbe, celle du ciel était plus sombre le jour, plus saturée la nuit, et sans la
+  // même lueur du soleil : des collines noyées se découpaient en clair sur le ciel, un liseré à leur crête)
+  // (sa part : toute à l'horizon, plus rien à 9 degrés ; uBande : dans la brume et sous la neige, elle monte plus haut. La
+  // caméra du jeu regarde un peu vers le bas : on ne voit guère du ciel que ses quinze premiers degrés, où il n'y avait que
+  // cette bande unie, sans un nuage)
+  float bas = 1.0 - smoothstep(uBande * 0.4, 0.15 + uBande, d.y);
+  if (bas > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, cl_brume(uBrumeE, d), bas);
 }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
   }));
@@ -144,9 +157,9 @@ void main() {
     const lum = brumeC.r * 0.3 + brumeC.g * 0.55 + brumeC.b * 0.15, k = Math.max(couv * 0.8, ETAT.brume * 0.85);
     gris.setRGB(lum * 0.97, lum, lum * 1.05).lerp(b.setRGB(0.6, 0.63, 0.67).multiplyScalar(0.25 + 0.75 * jour), 0.6 * Math.max(ETAT.brume, ETAT.flocons) * jour);
     // (un gris clair, pas un blanc : plus clair, le ciel et le brouillard ne se raccordent plus à l'horizon)
-    brumeC.lerp(gris, k); brume.copy(brumeC);
+    brumeC.lerp(gris, k); brume.copy(brumeC); brumeE.copy(brumeC).convertLinearToSRGB();
     U.uNuit.value = n; U.uBande.value = 0.55 * ETAT.brume + 0.2 * ETAT.flocons;
-    astre.copy(SOLEIL); astre.y -= 0.3 * lisse(n * 1.6); astre.normalize();
+    astre.copy(SOLEIL); astre.y -= 0.4 * lisse(n * 1.6); astre.normalize();
     U.uMeteo.value.set(Math.min(1, ETAT.voile), 1 - lisse((couv - 0.15) / 0.75), Math.max(0, Math.min(1, ETAT.voile * 1.1 - 0.05)), 1);
     reglage.soleil = 1 - 0.8 * couv; reglage.hemi = 1 + 0.3 * couv * jour; reglage.couvert = couv;
     reglage.gris.setRGB(0.8, 0.83, 0.88).lerp(NUIT.nuL, 1 - jour);
