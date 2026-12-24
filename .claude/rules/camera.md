@@ -14,3 +14,5 @@ Sous un toit (`toits` : main.js `L.toits`, le hangar du domaine ; Teddy, 26/11/2
 À vélo : plus près et plus bas qu'en voiture ; en car, plus loin et plus haut.
 
 Un toit peut être donné par des fonctions (`dedans`, `haut` : le tunnel de la Garenne, au niveau du sol seulement, la caméra sous la voûte, 4,6 m au plus).
+
+(24/12/2026) Dos à un mur, à moins de 2 m : la caméra n'est plus tenue à 1,6 m derrière le point suivi (elle entrait dans la façade ; noté au Vieux Bourg le 23/12/2026, vrai partout) ; on cherche où le mur commence, à 10 cm près, elle reste 35 cm devant lui (30 cm au moins du point suivi) et monte d'autant. Plus loin d'un mur, rien n'a changé. Banc `habitants` (cinq façades, à 0,7 et 1,2 m).

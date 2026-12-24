@@ -71,6 +71,7 @@ const CAVE = (c, W, H) => {
    solaire. rr : le tirage au sort. Rend { G (ce qui porte son ombre), D (les détails fins), LO (la silhouette) }. */
 function logis(o, rr) {
   const { w, d, h, st = 'a' } = o, fond = o.fond ?? 0.4, G = [], D = [], LO = [];
+  const F = []; // (les fenêtres éteintes : [face, u, y, z devant le nu du mur, l, h] ; habitants.js les allume le soir, pièce par pièce)
   const neuf = st === 'n', surZ = !!o.surZ, ard = o.toit || ARD[0], ht = o.ht ?? Math.min(w, d) * (neuf ? 0.42 : 0.55);
   const pierre = !neuf && o.mur !== TUF, cadre = neuf ? (o.menuis || PVC) : '#efe7d6';
   const vitre = () => (rr() < (o.allume ?? (neuf ? 0.3 : 0.24)) ? ALLUMEE : VITRE);
@@ -105,14 +106,14 @@ function logis(o, rr) {
       const clos = vol && rr() < (o.clos ?? 0.12);
       if (clos) g.push(B(0.47, 1.32, 0.06, vol, u - 0.24, y, 0.09), B(0.47, 1.32, 0.06, vol, u + 0.24, y, 0.09));
       else {
-        g.push(B(0.74, 1.1, 0.1, vitre(), u, y, 0.035));
+        const cv = vitre(); g.push(B(0.74, 1.1, 0.1, cv, u, y, 0.035)); if (cv === VITRE) F.push([q.f, u, y, 0.087, 0.74, 1.1]);
         dd.push(B(0.05, 1.1, 0.02, cadre, u, y, 0.09), B(0.74, 0.026, 0.02, cadre, u, y - 1.1 / 6, 0.09), B(0.74, 0.026, 0.02, cadre, u, y + 1.1 / 6, 0.09));
         if (vol) g.push(B(0.46, 1.32, 0.06, vol, u - 0.75, y, 0.05), B(0.46, 1.32, 0.06, vol, u + 0.75, y, 0.05));
       }
       g.push(B(1.12, 0.08, 0.2, APPUI, u, y - 0.71, 0.07));
     } else if (q.t === 'f') {
       const y = q.y ?? 1.55, l = q.l ?? 1.1, hf = q.h ?? 1.25;
-      g.push(B(l, hf, 0.07, cadre, u, y, 0.015), B(l - 0.14, hf - 0.14, 0.09, vitre(), u, y, 0.02));
+      const cv = vitre(); g.push(B(l, hf, 0.07, cadre, u, y, 0.015), B(l - 0.14, hf - 0.14, 0.09, cv, u, y, 0.02)); if (cv === VITRE) F.push([q.f, u, y, 0.067, l - 0.14, hf - 0.14]);
       if (l > 0.9) dd.push(B(0.05, hf - 0.14, 0.02, cadre, u, y, 0.072));
       g.push(B(l + 0.08, 0.17, 0.1, cadre, u, y + hf / 2 + 0.085, 0.03), B(l + 0.14, 0.06, 0.16, '#cfc3a8', u, y - hf / 2 - 0.03, 0.06));
       // (le volet roulant à demi baissé, une fois sur trois ; ou des volets battants de couleur)
@@ -166,7 +167,7 @@ function logis(o, rr) {
     for (const [s, u0, u1, v0, v1] of o.solaire || []) { pan(s, u0, u1, v0, v1, 0.05, '#20242e', T.vitre); const n = Math.round((u1 - u0) / 1.0); for (let k = 1; k < n; k++) pan(s, u0 + k * (u1 - u0) / n - 0.012, u0 + k * (u1 - u0) / n + 0.012, v0, v1, 0.058, '#9aa0a6', T.lisse); }
     G.push(...at.geos());
   }
-  return { G, D, LO, faite };
+  return { G, D, LO, faite, F };
 }
 // une plaque inclinée (un appentis, un auvent, un abri) : ses quatre coins du dessus [x, y, z], dans l'ordre du tour, son
 // épaisseur
@@ -181,7 +182,8 @@ function plaque4(P, ep, c, ty) {
 export function construireHameaux(K) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE } = K;
   const rr = hasard(231226); // (son propre tirage au sort : rien ne bouge ailleurs)
-  const boites = [], garees = [], flaques = [], lieux = { coteau: {}, clos: {}, maisons: [], garees, flaques, noms: NOMS, mobilier: [] }, reseau = [];
+  const boites = [], garees = [], flaques = [], lieux = { coteau: {}, clos: {}, maisons: [], garees, flaques, noms: NOMS, mobilier: [], fenetres: [] }, reseau = [];
+  const ANG_F = { S: 0, N: Math.PI, E: Math.PI / 2, O: -Math.PI / 2 };
   // un hameau : G le décor qui porte son ombre, D les détails fins, S les sols (sans ombre portée), LO la silhouette de
   // loin, F les fils (des segments), box : son emprise (lod)
   const hameau = nom => ({ nom, G: [], D: [], S: [], LO: [], F: [] });
@@ -203,6 +205,11 @@ export function construireHameaux(K) {
     plan.push({ t: 'b', x0: x - ex, z0: z - ez, x1: x + ex, z1: z + ez });
     const q = { id, x, z, y, rot, w: o.w, d: o.d, h: o.h, x0: x - ex, z0: z - ez, x1: x + ex, z1: z + ez, faite: y + m.faite };
     if (id) lieux.maisons.push(q);
+    // (ses fenêtres éteintes, dans le monde : [x, y, z, cap, l, h, hameau (0 le coteau, 1 le Clos), maison])
+    for (const [f, u, yy, e, l, hf] of m.F) {
+      const a = ANG_F[f], lx = u * Math.cos(a) + e * Math.sin(a) + (f === 'E' ? o.w / 2 : f === 'O' ? -o.w / 2 : 0), lz = e * Math.cos(a) - u * Math.sin(a) + (f === 'S' ? o.d / 2 : f === 'N' ? -o.d / 2 : 0);
+      lieux.fenetres.push([x + lx * Math.cos(rot) + lz * Math.sin(rot), y + yy, z + lz * Math.cos(rot) - lx * Math.sin(rot), a + rot, l, hf, H === lieux.coteau.h ? 0 : 1, lieux.maisons.length]);
+    }
     return q;
   };
   // la boîte aux lettres sur son poteau (comme celles de la route du château), sa porte vers rot ; la poubelle à roulettes
@@ -286,7 +293,7 @@ export function construireHameaux(K) {
   }
   delete lieux.coteau.h; delete lieux.clos.h;
   // les collisions, posées une fois les herbes semées
-  plusTard.push(() => { for (const q of boites) { const bo = lier(q, col.boite(q[0], q[1], q[2], q[3])); bo.haut = q[4]; if (q[5]) bo.h = q[5]; } boites.length = 0; });
+  plusTard.push(() => { for (const q of boites) { const bo = lier(q, col.boite(q[0], q[1], q[2], q[3])); bo.haut = q[4]; if (q[5]) bo.h = q[5]; if (q.relief) bo.relief = true; } boites.length = 0; });
   return { lieux, reseau, groupes };
 
   /* ================================================================ Les Caves-Blanches
@@ -360,7 +367,7 @@ export function construireHameaux(K) {
     for (const g of atR.geos()) { H.G.push(g); H.LO.push(g.clone()); }
     for (const g of atC.geos()) { H.G.push(g); H.LO.push(g.clone()); }
     // (ses boîtes : les mailles du chapeau, un peu élargies, par rangées ; elles comptent pour la caméra)
-    for (const [b, as] of capes) { as.sort((p, q) => p - q); for (let i = 0; i < as.length;) { let j = i; while (j + 1 < as.length && as[j + 1] === as[j] + 1) j++; boite(X(as[i]) - 0.45, ZZ(b) - 0.45, X(as[j] + 1) + 0.45, ZZ(b + 1) + 0.45, true); i = j + 1; } }
+    for (const [b, as] of capes) { as.sort((p, q) => p - q); for (let i = 0; i < as.length;) { let j = i; while (j + 1 < as.length && as[j + 1] === as[j] + 1) j++; boite(X(as[i]) - 0.45, ZZ(b) - 0.45, X(as[j] + 1) + 0.45, ZZ(b + 1) + 0.45, true).relief = true; i = j + 1; } } // (relief : du terrain, pas un mur dessiné ; mobilier.js)
     const ZF = zFront + 0.3; // (le nu de la paroi, dans sa partie droite ; la roche avance de 20 à 75 cm)
     lieux.coteau.front = ZF; lieux.coteau.x0 = COTEAU.x0; lieux.coteau.x1 = COTEAU.x1;
     // en haut, au bord du vide : des buissons nus et des touffes, quelques arbres sur le coteau
@@ -417,6 +424,7 @@ export function construireHameaux(K) {
     const dos = m => boite(m.x0, ZF - 0.5, m.x1, m.z0 + 0.1, true);
     const rangee = (f, w, n, y, porte = -1, t = 'f') => Array.from({ length: n }, (_, i) => ({ f, u: -w / 2 + (i + 0.5) * w / n, y, t: i === porte ? 'p' : t }));
     const FACADE = -270.6; // (le nu des façades, face à la route)
+    lieux.coteau.facade = FACADE; lieux.coteau.zr = zr; // (habitants.js : ceux qui y vivent)
     const maisons = lieux.coteau.maisons = [];
     const COUL_BOITES = ['#2f5d50', '#8e2a3b', '#2f4a6b', '#3b3f46', '#6b4a30', '#c9c2b0'];
     // devant une maison, au bord du bas-côté : sa boîte aux lettres, sa poubelle (tournées vers la route)
@@ -528,6 +536,19 @@ export function construireHameaux(K) {
       boite(cx - 0.7, cz - 0.7, cx + 0.7, cz + 0.7); contact.jupe(cx - 0.65, cz - 0.65, cx + 0.65, cz + 0.65, 0.5, 0.35, y + 0.07);
       arbre('fruitier', 18.4, FACADE + 0.6, 5.2, 1.8);
     }
+    // (24/12/2026, les coins vides) dans la cour des caves, contre le pignon de la maison de vigneron : une brouette ; au
+    // pied de la cave seule : des fagots de sarments, liés ; contre la grange : deux pots de lait
+    {
+      const bx = -57.7, bz = FACADE - 0.4, y = ys(bx, bz);
+      H.G.push(B(0.6, 0.24, 0.95, '#4a6b5a', bx, y + 0.5, bz), C(0.18, 0.18, 0.08, 10, '#1d1d1d', bx, y + 0.18, bz - 0.62, 'x'), bois(B(0.04, 0.04, 0.6, BOIS, bx - 0.24, y + 0.52, bz + 0.75), BOIS), bois(B(0.04, 0.04, 0.6, BOIS, bx + 0.24, y + 0.52, bz + 0.75), BOIS));
+      H.D.push(B(0.04, 0.4, 0.04, FER, bx - 0.22, y + 0.2, bz + 0.4), B(0.04, 0.4, 0.04, FER, bx + 0.22, y + 0.2, bz + 0.4));
+      boite(bx - 0.32, bz - 0.7, bx + 0.32, bz + 0.6, false, 0.64); contact.tache(bx, bz, 0.6, 1.2, 0.28, y + 0.07);
+      const fx = -29.62, fz = ZF + 1.15, fy = ys(fx, fz);
+      for (const [dx, dy, dz, r0] of [[0, 0.16, 0, 0.16], [0, 0.16, 0.34, 0.15], [0, 0.44, 0.17, 0.15]]) { H.G.push(bois(C(r0, r0, 1.1, 7, '#7a6248', fx + dx, fy + dy, fz + dz, 'x'), '#7a6248')); H.D.push(C(r0 + 0.012, r0 + 0.012, 0.04, 7, '#c9a55a', fx + dx - 0.3, fy + dy, fz + dz, 'x', 0, 0), C(r0 + 0.012, r0 + 0.012, 0.04, 7, '#c9a55a', fx + dx + 0.3, fy + dy, fz + dz, 'x', 0, 0)); }
+      boite(fx - 0.58, fz - 0.2, fx + 0.58, fz + 0.54, false, 0.62); contact.tache(fx, fz + 0.17, 1.2, 0.8, 0.28, fy + 0.07);
+      for (const [px, pz] of [[15.0, FACADE + 0.62], [15.32, FACADE + 0.95]]) { const py = ys(px, pz); H.G.push(C(0.1, 0.15, 0.42, 8, '#9aa1a8', px, py + 0.21, pz), C(0.07, 0.1, 0.12, 8, '#9aa1a8', px, py + 0.48, pz)); }
+      boite(14.8, FACADE + 0.42, 15.5, FACADE + 1.15, false, 0.56);
+    }
     // les panneaux du lieu-dit, aux deux bouts, tournés vers qui arrive (un poteau chacun, renversable)
     for (const [x, rot] of [[-77.5, -Math.PI / 2], [21.8, Math.PI / 2]]) {
       const z = zr(x) - 4.7, y = ys(x, z), it = neuf5(renversable('panneau', x, z));
@@ -616,7 +637,8 @@ export function construireHameaux(K) {
       // (bas : on l'enjambe, saut.js ; pas sous des lames)
       const muret = (u0, u1, v0, v1, h, c, bas = h <= 1.0, chap = '#cfc3a8') => { bloc(u0, u1, v0, v1, 0, h, c); const [xa, za, xb, zb] = R4(u0, u1, v0, v1); H.G.push(B(xb - xa + 0.06, 0.06, zb - za + 0.06, chap, (xa + xb) / 2, h + 0.03, (za + zb) / 2)); bte(u0, u1, v0, v1, false, bas ? h + 0.06 : 0); sansHerbe(xa, za, xb, zb, 0.1); contact.jupe(xa, za, xb, zb, 0.5, 0.3); };
       const lames = (u0, u1, v0, v1, h, c, y0 = 0) => { const clair = c === '#dfe1e0'; bloc(u0, u1, v0, v1, y0 + 0.04, y0 + h, c, H.G, c === ANTH || clair ? T.lisse : T.bois); const n = Math.max(1, Math.round(Math.max(Math.abs(u1 - u0), Math.abs(v1 - v0)) / 1.9)); for (let k = 0; k <= n; k++) { const t = k / n, [x, z] = W(u0 + (u1 - u0) * t, (v0 + v1) / 2); H.G.push(B(0.09, y0 + h + 0.08, 0.09, clair ? '#c9ccd1' : ANTH, x, (y0 + h + 0.08) / 2, z)); } };
-      return { s, rot, W, R4, bte, bloc, sol2, haie, muret, lames, larg, z0, z1, xf, P };
+      const vie = {}; lieux.clos.vie.push(vie); // (habitants.js : devant le garage, la boîte aux lettres, les bacs)
+      return { s, rot, W, R4, bte, bloc, sol2, haie, muret, lames, larg, z0, z1, xf, P, vie };
     };
     // le devant d'un lot : la clôture le long de la rue (st), ouverte devant le garage (de ug0 à ug1 : la place de
     // stationnement, jusqu'à la façade, à F), son portillon fermé (en up) ; les retours qui séparent la place du jardin
@@ -634,6 +656,7 @@ export function construireHameaux(K) {
       { const [x, z] = W(up, e / 2); H.G.push(B(0.05, 1.15, 0.96, st.cg || ANTH, x, 0.66, z)); for (const yy of [0.35, 0.95]) H.D.push(B(0.07, 0.05, 0.96, '#c9ccd1', x, yy, z)); bte(up - 0.75, up + 0.75, 0, Math.max(e, 0.3)); }
       // la place de stationnement, du trottoir à la porte du garage ; l'allée du portillon à la porte
       sol2(ug0, ug1, -0.02, F - 0.05, st.sol || PAVE, 0.05, st.solT);
+      Lt.vie.portillon = W(up, -1.25); Lt.vie.garage = W((ug0 + ug1) / 2, F - 0.75); Lt.vie.place = W((ug0 + ug1) / 2, (F - 0.05) / 2); Lt.vie.rue = W((ug0 + ug1) / 2, -1.0); Lt.vie.cote = Lt.s; // (habitants.js)
       sol2(up - 0.55, up + 0.55, e, F - 0.05, st.allee || '#bdb19b', 0.05);
       const retour = (u0, u1) => { if (st.genre === 'haie') haie(u0 - 0.25, u1 + 0.25, e, F - 0.1, st.h || 1.5, st.c || HAIE); else muret(u0, u1, e, F - 0.1, st.h, st.c); };
       if (up > ug1 || deux) retour(ug1, ug1 + 0.2);
@@ -643,6 +666,7 @@ export function construireHameaux(K) {
     const service = (Lt, u, jaune = true, y = 0.12) => {
       const [bx, bz] = Lt.W(u, -0.32); boiteAuxLettres(bx, bz, Lt.rot, ['#3b3f46', '#e9ecef', '#2f5d50', '#6b4a30'][Math.floor(rr() * 4)], y);
       const [px, pz] = Lt.W(u + 1.0, -0.45); poubelle(px, pz, Lt.rot, false, y, true);
+      Lt.vie.boite = Lt.W(u, -0.95); Lt.vie.bac = Lt.W(u + 1.0, -1.2);
       if (jaune) { const [qx, qz] = Lt.W(u + 1.75, -0.45); poubelle(qx, qz, Lt.rot, true, y, true); }
     };
     // la terrasse derrière la maison (ses dalles), sa table et ses chaises ; un abri de jardin ; un trampoline ; un potager
@@ -663,6 +687,7 @@ export function construireHameaux(K) {
     };
     const trampoline = (Lt, u, v) => {
       const [x, z] = Lt.W(u, v);
+      Lt.vie.trampoline = [x, z];
       H.G.push(C(1.5, 1.5, 0.08, 14, '#2f6b8f', x, 0.72, z), C(1.3, 1.3, 0.09, 14, '#1d1d1d', x, 0.725, z));
       for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, px = x + Math.cos(a) * 1.45, pz = z + Math.sin(a) * 1.45; H.D.push(B(0.05, 0.72, 0.05, '#8d9196', px, 0.36, pz), B(0.04, 1.6, 0.04, '#2f6b8f', px, 1.55, pz)); }
       boite(x - 1.5, z - 1.5, x + 1.5, z + 1.5); contact.tache(x, z, 1.7, 1.7, 0.28); sansHerbe(x - 1.4, z - 1.4, x + 1.4, z + 1.4, 0);
@@ -678,6 +703,7 @@ export function construireHameaux(K) {
     // un portique de balançoires
     const balancoire = (Lt, u, v) => { const [x, z] = Lt.W(u, v); for (const s of [-1, 1]) for (const t of [-1, 1]) H.D.push(bois(B(0.08, 2.2, 0.08, BOIS_CLAIR, x + s * 1.2, 1.08, z + t * 0.5), BOIS_CLAIR)); H.G.push(bois(B(2.6, 0.1, 0.1, BOIS_CLAIR, x, 2.15, z), BOIS_CLAIR)); for (const dx of [-0.5, 0.5]) { H.D.push(B(0.42, 0.04, 0.16, '#c8202a', x + dx, 0.55, z)); for (const e of [-0.19, 0.19]) H.D.push(B(0.015, 1.6, 0.015, '#3a3a3e', x + dx + e, 1.35, z)); } boite(x - 1.3, z - 0.6, x + 1.3, z + 0.6); };
 
+    lieux.clos.vie = [];
     const PROF = 20.6, COUL_M = { e1: NEUFS[0], e2: NEUFS[2], e3: '#e9ecef', o2: NEUFS[1], o3: NEUFS[0] };
     const maisons = lieux.clos.maisons = [];
     // un pavillon posé dans son lot : le milieu de sa façade à (u, F) ; rend sa fiche. Dans la maison, le long de la
@@ -712,6 +738,8 @@ export function construireHameaux(K) {
       tour(Lt, null, null);
       terrasse(Lt, 1.2, 6.6, F + d + 0.05, F + d + 3.4);
       trampoline(Lt, 8.6, 16.2);
+      // (24/12/2026) sur la pelouse : un ballon, un tracteur à pédales
+      { const [x, z] = Lt.W(5.6, 16.6); H.G.push(S(0.11, '#f2efe6', x, 0.11, z, 1, 1, 1, 1)); const [tx, tz] = Lt.W(4.2, 14.9); H.G.push(B(0.3, 0.2, 0.62, '#3f7a3a', tx, 0.3, tz), B(0.26, 0.12, 0.2, '#2b2d31', tx, 0.46, tz - 0.12)); for (const [dx, dz, r0] of [[-0.17, -0.2, 0.14], [0.17, -0.2, 0.14], [-0.15, 0.22, 0.09], [0.15, 0.22, 0.09]]) H.D.push(C(r0, r0, 0.05, 8, '#1d1d1d', tx + dx, r0, tz + dz, 'x')); }
       service(Lt, 2.6);
     }
     /* -- E3, au fond, sur la raquette : un plain-pied en L (une aile bardée de bois vers le jardin), menuiseries grises */
@@ -754,7 +782,7 @@ export function construireHameaux(K) {
       devant(Lt, F, [4.6, 7.8], uc - 2.1, { h: 0.6, c: COUL_M.o3, lames: 0.9, cl: '#dfe1e0', cg: '#dfe1e0', sol: ENR, solT: T.enrobe }, true);
       Lt.haie(0, 0.5, 0, 16.6, 1.6, HAIE); Lt.haie(0.5, 14.8, 15.9, 16.6, 1.8, HAIE2);
       terrasse(Lt, 1.2, 4.2, F + 1.0, F + 5.0);
-      service(Lt, uc + 2.2, true, 0);
+      service(Lt, uc + 1.2, true, 0); // (24/12/2026 : à uc + 2,2, le bac jaune était planté dans la haie du nord)
     }
     // la haie du nord, derrière la raquette et les deux lots du fond ; un banc et un jeune arbre au bout de la rue
     { const z = -170.6; H.G.push(feuillage(B(RQ.r * 2 + 2.6, 1.5, 0.8, HAIE2, RQ.x, 0.75, z), HAIE2)); boite(RQ.x - RQ.r - 1.3, z - 0.4, RQ.x + RQ.r + 1.3, z + 0.4); sansHerbe(RQ.x - RQ.r - 1.3, z - 0.4, RQ.x + RQ.r + 1.3, z + 0.4, 0.1); H.G.push(B(1.7, 0.42, 0.44, '#8f8a80', RQ.x - 2.2, 0.21, z + 1.0), bois(B(1.7, 0.05, 0.5, BOIS_CLAIR, RQ.x - 2.2, 0.45, z + 1.0), BOIS_CLAIR)); boite(RQ.x - 3.05, z + 0.75, RQ.x - 1.35, z + 1.25); }

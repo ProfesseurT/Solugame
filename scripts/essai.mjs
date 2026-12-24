@@ -260,6 +260,10 @@
 //   hameaux   les hameaux du nord (23/12/2026, hameaux.js) : les Caves-Blanches au pied du coteau, le Clos des Varennes ; dix
 //             maisons posées au sol, le registre, rien sur les chaussées, le réseau, ce qui arrête et ce qu'on enjambe, les
 //             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
+//   habitants les habitants des nouveaux quartiers (24/12/2026, habitants.js) : le Vieux Bourg, les Caves-Blanches, le Clos des
+//             Varennes ; le réseau à pied, la journée, la nuit, le dimanche, le mercredi, les bacs, douze heures accélérées
+//             (personne dans un mur), un verre servi, les fenêtres, les bêtes, la caméra dos à une façade, ce qu'on renverse
+//             aux hameaux ne traverse plus un muret, le van, le coût ; captures : `node scripts/essai.mjs habitants 1280x720`
 //   inscription  l'inscription et les questions entre les missions (23/12/2026), Tally remplacé par une page d'essai (aucun envoi) :
 //             demandée au premier « Jouer », le personnage, la suite, une fois ; passer ; la panne ; la question après chaque
 //             mission, une seule fois ; un message d'ailleurs ignoré ; jamais dans un navigateur piloté ni avec ?fin
@@ -8171,7 +8175,7 @@ if (scenario === 'poteaux') {
         n++;
         if (O.coince) { coinces++; continue; }
         const r = P.traverse(it, it.x + O.dx * O.gl, it.z + O.dz * O.gl, O.dx, O.dz, O.rest, it.h, T);
-        if (r) { apres++; if (ex.length < 4) ex.push(`${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)} vers ${(a * 180 / Math.PI).toFixed(0)} : ${r}`); }
+        if (r) { apres++; if (ex.length < 8) ex.push(`${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)} vers ${(a * 180 / Math.PI).toFixed(0)} : ${r}`); }
         else if (!O.couche && O.rest > 0.4 && O.rest < 1.1 && !window.P.penche && it.h > 3) window.P.penche = { it, dx, dz }; // (pour la capture : appuyé, franchement)
         if (!O.couche) appuis++; else if (Math.abs(Math.atan2(dx * O.dz - dz * O.dx, dx * O.dx + dz * O.dz)) > 0.1) cotes++;
       }
@@ -15468,6 +15472,252 @@ if (scenario === 'hameaux') {
   });
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.lamp.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres de la longère du coteau (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}) et un lampadaire du Clos (${choc.lamp.etat}, numéro ${choc.lamp.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (la boîte aux lettres : ${choc.remis[0]}, le lampadaire : ${choc.remis[1]}) : debout, leur boîte de collision revenue`);
+}
+if (scenario === 'habitants') {
+  // Les habitants des nouveaux quartiers (habitants.js ; Teddy, 24/12/2026 : « améliore l'environnement, ajoute tous les
+  // détails qui peuvent compter ») : le Vieux Bourg, les Caves-Blanches, le Clos des Varennes. Leur réseau à pied ne passe
+  // dans aucun mur ; de jour il y a du monde dans les trois quartiers, la nuit tout le monde est rentré ; le dimanche est
+  // différent (la messe, pas de barrique), le mercredi aussi (le trampoline, l'enfant à vélo), les bacs le mardi et le
+  // vendredi ; douze heures de jeu accélérées dans chaque quartier : personne dans un mur, personne bloqué ; un verre servi ;
+  // les fenêtres s'allument pièce par pièce et s'éteignent ; les bêtes ; la caméra dos à une façade reste dehors ; un objet
+  // renversé ne traverse plus un muret des hameaux ; le van dans la ruelle du Clos et la rue du Clos : on s'écarte ; rien
+  // de calculé loin des quartiers ; le coût ; captures.
+  const r = await ev(() => {
+    const log = [], J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
+    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130] };
+    const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
+    const voir = (q, n = 40) => { CL.teleporter(...VUES[q], 0); CL.step(n); };
+    const tous = (n = 40) => { for (const q in VUES) voir(q, n); };
+    const de = q => H.liste.filter(g => g.q.nom === q);
+    const la = q => de(q).filter(g => g.present).map(g => g.id + (g.act ? ' (' + g.act.pose + ')' : ''));
+    const G = id => H.par[id];
+    window.TH = { a, voir, tous, de, la, G, VUES };
+    try {
+      CL.jouer(); CL.step(60);
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      // 1. rien de créé ni de calculé loin des quartiers (le domaine), puis tout le monde en approchant
+      CL.teleporter(-99, -55, 0); CL.step(120);
+      const loin = { n: H.liste.length, pres: H.Q.map(Q => Q.pres).join(','), vus: H.liste.filter(g => g.p.m.groupe.visible).length };
+      a(1, 10, 30); tous(60);
+      const attendus = H.Q.reduce((s, Q) => s + Q.gens.length + (Q.flaneurs || []).length, 0);
+      log.push([`loin des quartiers (le domaine) : aucun quartier éveillé (${loin.pres}), personne de dessiné (${loin.vus} ; ${loin.n} créés pendant l'accueil, dont un plan montre le bourg) ; en approchant : ${H.liste.length} habitants sur ${attendus}, les bêtes de chaque quartier (${H.Q.filter(Q => Q.betes).length})`,
+        loin.n <= 4 && !/true/.test(loin.pres) && loin.vus === 0 && H.liste.length === attendus && H.Q.every(Q => Q.betes)]);
+      // 2. leur réseau à pied : aucune arête dans un mur, une voiture garée, un meuble (rayon d'un piéton)
+      const seg = (A, B) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.15); for (let i = 0; i <= n; i++) { const p = { x: A[0] + (B[0] - A[0]) * i / n, z: A[1] + (B[1] - A[1]) * i / n }; if (col.resoudre(p, 0.34, false, sol(p.x, p.z))) return true; } return false; };
+      const AR = H.aretes(), bouchees = AR.filter(e => seg(e.A, e.B)).map(e => e.q + ' ' + e.a + '-' + e.b);
+      // (chaque lieu d'un programme se rejoint depuis le seuil)
+      const isoles = []; for (const Q of H.Q) for (const d of Q.gens) for (const p of d.prog) for (const n of [d.chez, p.ou, p.vers, ...(p.arrets || [])]) if (n && !Q.N[n]) isoles.push(d.id + ' ' + n);
+      log.push([`le réseau à pied : ${AR.length} arêtes dans les trois quartiers, aucune dans un mur, une voiture garée ou un meuble (${bouchees.join(', ') || 'aucune'}) ; chaque lieu d'un programme est un point du réseau (${isoles.join(', ') || 'tous'})`, AR.length > 60 && !bouchees.length && !isoles.length]);
+      // 3. la journée (un mercredi, jour 1) : du monde le matin et l'après-midi dans les trois quartiers ; la nuit, personne
+      const jour = {}; for (const [h, m] of [[8, 30], [10, 30], [15, 15], [17, 15], [23, 0], [3, 0]]) { a(1, h, m); tous(); jour[h] = { bourg: la('bourg'), coteau: la('coteau'), clos: la('clos'), vus: H.liste.filter(g => g.p.m.groupe.visible).length }; }
+      const compte = h => ['bourg', 'coteau', 'clos'].map(q => jour[h][q].length);
+      log.push([`un mercredi : à 8 h 30 ${compte(8).join(', ')} dehors (bourg, coteau, Clos) ; à 10 h 30 ${compte(10).join(', ')} (${jour[10].bourg.join(', ')} ; ${jour[10].coteau.join(', ')} ; ${jour[10].clos.join(', ')}) ; à 15 h 15 ${compte(15).join(', ')} ; à 17 h 15 ${compte(17).join(', ')}`,
+        compte(10).every(n => n >= 3) && compte(15).every(n => n >= 3) && compte(8).reduce((s, n) => s + n, 0) >= 3 && compte(17).reduce((s, n) => s + n, 0) >= 4]);
+      log.push([`la nuit, tout le monde est rentré : à 23 h ${compte(23).join(', ')} dehors (${jour[23].vus} dessinés), à 3 h ${compte(3).join(', ')} (${jour[3].vus})`, compte(23).every(n => n === 0) && compte(3).every(n => n === 0) && jour[23].vus === 0 && jour[3].vus === 0]);
+      // 4. le dimanche (jour 5) : la messe à 10 h 30 (Odette, Jeanne et Marcel n'y sont pas, le curé à la sacristie), Gaston
+      // ne roule pas de barrique, il cause ; le jeudi (jour 2) à la même heure : Odette sur son banc, Gaston à sa barrique
+      a(5, 10, 30); tous(); const dim = { od: G('odette').present, je: G('jeanne').present, ma: G('marcel').present, an: G('anselme').present, ga: G('gaston').act && G('gaston').act.pose, fa: G('facteur').present };
+      a(2, 10, 30); tous(); const jeu = { od: G('odette').act && G('odette').act.pose, ga: G('gaston').act && G('gaston').act.pose, fa: G('facteur').present, th: G('theo').present };
+      a(1, 10, 30); tous(); const mer = { th: G('theo').present };
+      a(12, 10, 30); tous(); const vac = { th: G('theo').present }; // (un dimanche des vacances : jour 12)
+      log.push([`le dimanche à 10 h 30 : Odette, Jeanne et Marcel à la messe (dehors : ${dim.od}, ${dim.je}, ${dim.ma}), Gaston ${dim.ga}, pas de facteur (${dim.fa}) ; le jeudi : Odette ${jeu.od}, Gaston ${jeu.ga}, le facteur en tournée (${jeu.fa}) ; Théo au trampoline le mercredi (${mer.th}) et pendant les vacances (${vac.th}), pas le jeudi d'école (${jeu.th})`,
+        !dim.od && !dim.je && !dim.ma && !dim.an && dim.ga === 'cause' && !dim.fa && jeu.od === 'assis' && jeu.ga === 'barrique' && jeu.fa && mer.th && vac.th && !jeu.th]);
+      // les bacs : le mardi (jour 7) le sac jaune, le vendredi (jour 3) le gris, le jeudi rien ; la voiture chargée le samedi (jour 4)
+      const sy = G('sylvie'), bacs = {};
+      for (const [nom, j] of [['mardi', 7], ['vendredi', 3], ['jeudi', 2]]) { a(j, 7, 20); voir('clos', 30); let vu = ''; for (let i = 0; i < 1500 && !vu; i++) { CL.step(1); if (sy.objets.sacJaune.visible) vu = 'jaune'; else if (sy.objets.sac.visible) vu = 'gris'; } bacs[nom] = vu || (sy.present ? 'rien en main' : 'pas sortie'); }
+      a(4, 9, 10); voir('clos', 30); const ka = G('karim'); let carton = false, auCoffre = 1e9; for (let i = 0; i < 6000; i++) { CL.step(1); if (ka.objets.carton.visible) carton = true; auCoffre = Math.min(auCoffre, Math.hypot(ka.p.pos.x - 64.2, ka.p.pos.z + 139.6)); if (carton && auCoffre < 0.8) break; }
+      log.push([`les poubelles du Clos : Sylvie sort le sac ${bacs.mardi} le mardi, le ${bacs.vendredi} le vendredi, le jeudi ${bacs.jeudi} ; le samedi, Karim porte un carton (${carton}) jusqu'à la voiture du parking (à ${auCoffre.toFixed(1)} m)`, bacs.mardi === 'jaune' && bacs.vendredi === 'gris' && bacs.jeudi === 'pas sortie' && carton && auCoffre < 0.8]);
+      // l'enfant à vélo (velos.js, le chemin « clos ») : le mercredi dans l'impasse, pas le jeudi matin
+      const cy = CL.velos.cyclistes[CL.velos.cyclistes.length - 1];
+      a(1, 11, 0); voir('clos', 200); const veloMer = { chemin: cy.def.chemin, la: cy.present || cy.actif, x: cy.x, z: cy.z };
+      a(2, 11, 0); voir('clos', 200); const veloJeu = cy.present || cy.actif;
+      log.push([`l'enfant à vélo du Clos (le douzième cycliste, chemin « ${veloMer.chemin} ») : le mercredi à 11 h dans l'impasse (${veloMer.la}, en ${veloMer.x.toFixed(0)}, ${veloMer.z.toFixed(0)}), pas le jeudi d'école (${veloJeu})`, veloMer.chemin === 'clos' && veloMer.la && Math.abs(veloMer.x - 70) < 8 && veloMer.z < -128 && veloMer.z > -170 && !veloJeu]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [m, c] of r) ok(c, m);
+  // 5. douze heures de jeu accélérées dans chaque quartier (de 7 h à 19 h, un mercredi puis un dimanche au bourg) : à chaque
+  // pas de deux minutes, personne dans un mur, personne sous le sol ; personne en route plus de quatre minutes d'horloge ;
+  // chacun a marché, chacun a tenu ses poses
+  for (const [q, jour] of [['bourg', 1], ['coteau', 1], ['clos', 1], ['bourg', 5], ['clos', 4]]) {
+    const v = await ev((q, jour) => {
+      const { a, voir, de } = TH, J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
+      a(jour, 7, 0); voir(q, 60);
+      const gens = de(q), S = new Map(gens.map(g => [g, { x: g.p.pos.x, z: g.p.pos.z, d: 0, poses: new Set(), route: 0, routeMax: 0 }]));
+      let murs = 0, ou = '', sousSol = 0, maxDehors = 0;
+      for (let m = 7 * 60; m <= 19 * 60; m += 2) {
+        J.minutes = jour * 1440 + m;
+        for (let i = 0; i < 80; i++) {
+          CL.step(1);
+          if (i % 20) continue;
+          let dehors = 0;
+          for (const g of gens) {
+            const s = S.get(g), p = g.p.pos;
+            if (!g.present) { s.route = 0; s.x = p.x; s.z = p.z; continue; }
+            dehors++;
+            if (g.act) s.poses.add(g.act.pose);
+            const e = Math.hypot(p.x - s.x, p.z - s.z); if (e < 3) s.d += e; s.x = p.x; s.z = p.z;
+            s.route = g.enRoute ? s.route + 20 : 0; s.routeMax = Math.max(s.routeMax, s.route);
+            if (!g.assis && !(g.act && g.act.pose === 'trampoline')) {
+              const t = { x: p.x, z: p.z };
+              if (col.resoudre(t, 0.12, true, sol(p.x, p.z))) { murs++; if (!ou) ou = `${g.id} en ${p.x.toFixed(1)}, ${p.z.toFixed(1)} à ${Math.floor(m / 60)} h ${m % 60}`; }
+              if (Math.abs(p.y - sol(p.x, p.z)) > 0.25) sousSol++;
+            }
+          }
+          maxDehors = Math.max(maxDehors, dehors);
+        }
+      }
+      const L = [...S].map(([g, s]) => ({ id: g.id, d: Math.round(s.d), poses: [...s.poses].join('/'), route: s.routeMax }));
+      return { murs, ou, sousSol, maxDehors, L, bloque: L.filter(l => l.route > 14400).map(l => l.id) };
+    }, q, jour);
+    const nommes = v.L.filter(l => l.id !== 'voisin'), immobiles = nommes.filter(l => l.d < 2 && !/trampoline/.test(l.poses) && l.poses).map(l => l.id);
+    ok(v.murs === 0 && v.sousSol === 0 && !v.bloque.length && v.maxDehors >= 3 && (jour !== 1 || nommes.every(l => l.poses || l.id === 'karim')),
+      `${q}, ${['mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][jour]}, de 7 h à 19 h en accéléré : personne dans un mur (${v.murs}${v.ou ? ' : ' + v.ou : ''}), ni hors du sol (${v.sousSol}), personne bloqué en route (${v.bloque.join(', ') || 'aucun'}) ; jusqu'à ${v.maxDehors} dehors ensemble ; ${nommes.map(l => `${l.id} ${l.d} m (${l.poses || 'chez soi'})`).join(', ')}${immobiles.length ? ' ; sans un pas : ' + immobiles.join(', ') : ''}`);
+  }
+  const s = await ev(() => {
+    const log = [], { a, voir, tous, G } = TH, J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
+    try {
+      // 6. un verre servi : Odette sur son banc, puis Marcel debout sous les tilleuls
+      a(1, 15, 20); voir('bourg', 80);
+      const od = G('odette'), ma = G('marcel');
+      const servir = (g, x, z, h) => { CL.teleporter(x, z, h); CL.step(20); const prop = [...document.querySelectorAll('.etiquette.action:not([hidden])')].map(e => e.textContent).join('|'); CL.agir(); CL.step(260); return { prop, verre: g.p.verre > 0 }; };
+      const v1 = servir(od, 121.4, -78.3, 0), v2 = servir(ma, ma.p.pos.x - 1.2, ma.p.pos.z - 0.9, 0.9);
+      log.push([`un verre servi à Odette, assise sur son banc (proposé : « ${v1.prop} », le verre en main : ${v1.verre}), puis à Marcel, debout sous les tilleuls (« ${v2.prop} », ${v2.verre})`, /Servir un verre/.test(v1.prop) && v1.verre && /Servir un verre/.test(v2.prop) && v2.verre]);
+      // ils parlent à qui passe à pied : un prénom, une phrase
+      const je = G('jeanne'); je.tParle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(30);
+      const bulle = je.etq.el.textContent;
+      log.push([`à pied près de Jeanne, elle dit un mot (« ${bulle} »)`, /^Jeanne : .{8,}/.test(bulle)]);
+      // 7. les fenêtres : rien d'allumé à midi ; le soir, pièce par pièce ; tard, elles s'éteignent ; à 3 h, plus rien
+      const F = H.fenetres.groupes, lues = {};
+      for (const [h, m] of [[12, 0], [17, 30], [18, 30], [19, 45], [21, 0], [23, 30], [3, 0], [6, 45]]) { a(1, h, m); voir('bourg', 40); lues[h] = F.map(g => g.n + (g.im.visible ? '' : ' cachées')); }
+      const nb = h => lues[h].map(s => parseInt(s, 10)), tot = F.map(g => g.F.length);
+      log.push([`les fenêtres qui s'allument (${tot.join(', ')} pièces éteintes au bourg, au coteau, au Clos) : à midi ${lues[12].join(', ')} ; à 17 h 30 ${nb(17).join(', ')} ; à 18 h 30 ${nb(18).join(', ')} ; à 19 h 45 ${nb(19).join(', ')} ; à 21 h ${nb(21).join(', ')} ; à 23 h 30 ${nb(23).join(', ')} ; à 3 h ${lues[3].join(', ')} ; à 6 h 45 ${nb(6).join(', ')}`,
+        nb(12).every(n => n === 0) && lues[12].every(s => /cachées/.test(s)) && nb(17).every((n, i) => n < nb(19)[i]) && nb(18).reduce((s, n) => s + n, 0) > 0 && nb(18).every((n, i) => n <= nb(19)[i]) && nb(21).every((n, i) => n > 0 && n < tot[i]) && nb(23).every((n, i) => n < nb(21)[i]) && nb(3).every(n => n === 0) && nb(6).some(n => n > 0)]);
+      // 8. les bêtes : les moineaux le jour, le chat sur le mur du clos (il suit des yeux, il file si l'on vient trop près le
+      // soir), le chien de la ferme (il lève la tête), la barrique de Gaston
+      a(1, 11, 0); tous(60);
+      const Bb = H.Q[0].betes, Bc = H.Q[1].betes;
+      voir('bourg', 30); const moineaux = Bb.im.visible && Bb.im.count; const chat = { vu: Bb.chat.g.visible, y: Bb.chat.g.position.y };
+      a(1, 18, 0); CL.teleporter(156.4, -75.4, 0); CL.step(30); const chatSoir = { vu: Bb.chat.g.visible, y: Bb.chat.g.position.y };
+      const ct = CL.ctrl; ct.ky = -1; CL.step(150); ct.ky = 0; CL.step(10); const chatFile = !Bb.chat.g.visible && Bb.chat.cache > 0;
+      a(1, 11, 0); voir('coteau', 60); const ch = Bc.chien; const tete0 = ch.leve;
+      CL.teleporter(H.Q[1].chien.x - 1.5, H.Q[1].chien.z + 2.2, Math.PI); CL.step(90);
+      const chien = { vu: ch.g.visible, leve: ch.leve, bulle: ch.etq.el.textContent, bar: Bc.bar.visible, barX: Bc.bar.position.x };
+      CL.step(60 * 25); const barX2 = Bc.bar.position.x;
+      a(1, 23, 0); voir('coteau', 40); const nuit = { chien: ch.g.visible, moineaux: Bc.im.visible, bar: Bc.bar.visible };
+      log.push([`les bêtes : ${moineaux} moineaux sur le mail ; le chat sur le mur du clos à 11 h (${chat.vu}, à ${chat.y.toFixed(1)} m), sur le muret du jardin le soir (${chatSoir.vu}, ${chatSoir.y.toFixed(1)} m), il file quand on vient tout près (${chatFile}) ; le chien de la ferme couché (${chien.vu}), il lève la tête quand on approche (${tete0.toFixed(2)} puis ${chien.leve.toFixed(2)}, « ${chien.bulle} ») ; la barrique de Gaston roule (${chien.barX.toFixed(1)} puis ${barX2.toFixed(1)}) ; la nuit, ni chien, ni moineaux, ni barrique (${nuit.chien}, ${nuit.moineaux}, ${nuit.bar})`,
+        moineaux >= 5 && chat.vu && chat.y > 2 && chatSoir.vu && chatSoir.y < 1 && chatFile && chien.vu && chien.leve > 0.8 && tete0 < 0.3 && chien.bulle.length > 2 && chien.bar && Math.abs(barX2 - chien.barX) > 1 && !nuit.chien && !nuit.moineaux && !nuit.bar]);
+      // 9. la caméra, dos à une façade, à 0,7 puis 1,2 m du mur (avant : à 1,6 m derrière soi, donc dans la maison) : dehors,
+      // à 30 cm du nu du mur au moins ; au Vieux Bourg (la rue, la cour, la venelle du Chevet), au coteau, au Clos
+      a(1, 11, 0);
+      const cams = [];
+      for (const [nom, x, z, h, axe, mur] of [['rue du Presbytère', 122.0, -84.6, 0, 'z', -1], ['cour du Cloître', 124.0, -103.6, 0, 'z', -1], ['venelle du Chevet', 179.0, -57.5, -Math.PI / 2, 'x', 1], ['la longère du coteau', -39.5, J.lieux.hameaux.coteau.facade, 0, 'z', -1], ['un pavillon du Clos', 79.7, -139.6, -Math.PI / 2, 'x', 1]]) {
+        for (const d of [0.7, 1.2]) {
+          const px = axe === 'x' ? x - mur * d : x, pz = axe === 'z' ? z - mur * d : z;
+          CL.teleporter(px, pz, h); CL.step(150);
+          const c = CL.camera.position, e = axe === 'x' ? (x - c.x) * mur : (z - c.z) * mur; // (ce qui reste entre la caméra et le mur)
+          cams.push({ nom, d, e, dedans: col.dedans(c.x, c.z, 0), j: Math.hypot(J.joueur.pos.x - px, J.joueur.pos.z - pz) });
+        }
+      }
+      log.push([`la caméra, dos à une façade : ${cams.map(c => `${c.nom} à ${c.d} m, la caméra à ${c.e.toFixed(2)} m du mur${c.dedans ? ' DEDANS' : ''}`).join(' ; ')}`, cams.every(c => !c.dedans && c.e > 0.25 && c.j < 0.3)]);
+      // 10. ce qu'on renverse aux hameaux ne traverse plus un muret, une clôture, un pilier : chaque meuble couché dans
+      // seize directions, aucun point de son fût dans une boîte plus bas que le dessus de ce qu'elle couvre
+      {
+        const M = CL.mobilier, Hm = J.lieux.hameaux, siennes = new Set(); for (const it of M.liste) for (const b of it.boites) siennes.add(b);
+        const gros = Hm.groupes.map(g => g.gros), tops = new Map();
+        const top = b => { if (tops.has(b)) return tops.get(b); let t = 0; for (const m of gros) { const P = m.geometry.attributes.position, ix = m.geometry.index.array; for (let i = 0; i < ix.length; i += 3) { if (ix[i] === ix[i + 1] && ix[i + 1] === ix[i + 2]) continue; for (let k = 0; k < 3; k++) { const v = ix[i + k], x = P.getX(v), z = P.getZ(v); if (x > b.x0 - 0.05 && x < b.x1 + 0.05 && z > b.z0 - 0.05 && z < b.z1 + 0.05) t = Math.max(t, P.getY(v) - sol(x, z)); } } } tops.set(b, t); return t; };
+        voir('clos', 30); voir('coteau', 30);
+        let essais = 0, n = 0; const mal = [];
+        for (const it of Hm.mobilier) for (let k = 0; k < 16; k++) {
+          const an = k / 16 * Math.PI * 2;
+          for (const b of it.boites) col.retirer(b);
+          M.construire(it); M.voir(it, false);
+          const R = M.ou(it, Math.sin(an), Math.cos(an), 1, 0, 0);
+          M.voir(it, true); for (const b of it.boites) col.remettre(b);
+          if (!R || !(it.h > 0)) continue;
+          essais++;
+          const fx = it.x + R.dx * (R.gl || 0), fz = it.z + R.dz * (R.gl || 0), y0 = sol(fx, fz);
+          let pire = 0, ou = null;
+          for (let u = 0.5 / Math.max(0.2, Math.sin(R.rest)); u <= it.h; u += 0.15) {
+            const x = fx + R.dx * Math.sin(R.rest) * u, z = fz + R.dz * Math.sin(R.rest) * u, y = y0 + Math.cos(R.rest) * u - sol(x, z);
+            const l = col.cases.get(col.cle(Math.floor(x / 8), Math.floor(z / 8))); if (!l) continue;
+            for (const b of l) { if (b.fantome || siennes.has(b) || b.o || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue; const t = b.haut ? 9 : top(b); if (t - y > pire) { pire = t - y; ou = `${x.toFixed(1)}, ${z.toFixed(1)} à ${y.toFixed(2)} m sous un dessus à ${t.toFixed(2)} m`; } }
+          }
+          if (pire > 0.15) { n++; if (mal.length < 3) mal.push(`${it.genre} (${it.x.toFixed(1)}, ${it.z.toFixed(1)}) ${R.couche ? 'couché' : 'appuyé'} : ${ou}`); }
+        }
+        // (le bac jaune du pavillon o3 n'est plus planté dans la haie du nord)
+        const dansHaie = Hm.mobilier.filter(it => it.genre === 'poubelle' && it.z < -170.25 && it.x > 62 && it.x < 78).length;
+        log.push([`aux hameaux, ${Hm.mobilier.length} meubles couchés dans seize directions (${essais} chutes) : ${n} traversent un muret, une clôture ou un pilier${mal.length ? ' (' + mal.join(' ; ') + ')' : ''} ; le décor des hameaux compte pour la chute (${M.decor.length} maillages) ; aucun bac dans la haie du nord (${dansHaie})`, essais > 400 && n === 0 && dansHaie === 0]);
+      }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [m, c] of s) ok(c, m);
+  // 11. des captures : chaque quartier le matin, à midi, l'après-midi, le soir, la nuit, un dimanche
+  const PLANS = [
+    ['bourg-mail', 'bourg', [119.5, 3.0, -71.0], [127.5, 1.4, -79.5]], ['bourg-rue', 'bourg', [140.5, 2.6, -80.2], [122, 2.2, -83.5]], ['bourg-cour', 'bourg', [140, 3.2, -99.0], [118, 1.6, -102.5]], ['bourg-clos', 'bourg', [147.5, 2.6, -75.2], [168, 1.6, -76.8]],
+    ['coteau-caves', 'coteau', [-52, 21.4, -267.6], [-52.5, 19.3, -275]], ['coteau-longere', 'coteau', [-36.5, 20.9, -265.2], [-44, 19.9, -270.2]], ['coteau-ferme', 'coteau', [3, 22.6, -263.5], [9, 21.3, -269.5]], ['coteau-route', 'coteau', [-64, 21.5, -262], [-20, 20.5, -268]],
+    ['clos-rue', 'clos', [70.5, 2.6, -131.5], [69.5, 1.4, -158]], ['clos-raquette', 'clos', [73.5, 2.8, -156.5], [65.5, 1.0, -168]], ['clos-parking', 'clos', [72, 3, -134], [66, 1, -141]], ['clos-jardin', 'clos', [86, 6.5, -158.5], [90.3, 1.4, -152.2]],
+  ];
+  for (const [quand, jour, h, m, filtre] of [['matin', 1, 8, 50, /mail|rue|ferme|longere|clos-rue/], ['midi', 1, 11, 20, /./], ['apres-midi', 1, 15, 25, /./], ['soir', 1, 17, 25, /mail|cour|longere|route|raquette|clos-rue/], ['nuit', 1, 20, 15, /bourg-rue|bourg-mail|coteau-route|clos-rue/], ['dimanche', 5, 11, 5, /mail|longere|caves|parking/], ['samedi', 4, 9, 40, /parking|raquette|clos-rue/]]) {
+    for (const [nom, q, cam, vise] of PLANS) {
+      if (!filtre.test(nom)) continue;
+      await ev((jour, h, m, q, cam, vise) => { CL.photo(); TH.a(jour, h, m); TH.voir(q, 30); TH.a(jour, h, m); CL.step(700); TH.a(jour, h, m + 4); CL.step(2); CL.photo(...cam, ...vise); CL.step(2); }, jour, h, m, q, cam, vise);
+      await capture(`habitants-${nom}-${quand}`);
+    }
+  }
+  await ev(() => CL.photo());
+  // 12. le van : dans la ruelle du Clos (un voisin planté dans l'axe, quatorze mètres devant), puis dans la rue du Clos
+  // (les deux voisins, l'un dans l'axe) : ils s'écartent, personne sous le van
+  const van = await ev(() => {
+    const { a, voir, de } = TH, H = CL.habitants, o = [];
+    a(1, 15, 0); voir('bourg', 60); voir('clos', 60);
+    const auVan = CL.remonter('van'), tr = CL.tr, ct = CL.ctrl;
+    const passe = (q, x0, z0, h, bx, bz, ax, az, loin) => {
+      a(1, 15, 0); CL.teleporter(x0, z0, h); CL.step(40);
+      const fl = de(q).filter(g => g.flane && g.present), g0 = fl[0];
+      if (g0) { g0.p.placer(ax, az, 0); g0.w.cible.x = ax; g0.w.cible.z = az; g0.w.attente = 30; }
+      const fx = Math.sin(h), fz = Math.cos(h);
+      let dessous = 0, fuites = 0, vMax = 0, k = 0, dMin = 1e9;
+      for (; k < 60 * 14 && (tr.pos.x - x0) * fx + (tr.pos.z - z0) * fz < loin; k++) {
+        ct.ky = tr.v < 5.5 ? -1 : 0; CL.step(1); vMax = Math.max(vMax, tr.v);
+        for (const g of de(q)) {
+          if (!g.present || g.assis) continue;
+          const ex = g.p.pos.x - tr.pos.x, ez = g.p.pos.z - tr.pos.z, lo = ex * fx + ez * fz, la = ex * fz - ez * fx;
+          if (Math.abs(lo) < 2.5 && Math.abs(la) < 0.95) dessous++;
+          if (g === g0) { dMin = Math.min(dMin, Math.hypot(ex, ez)); if (g.w.fuite > 0 || g.p.sautT > 0) fuites++; }
+        }
+      }
+      ct.ky = 0; for (let i = 0; i < 300 && Math.abs(tr.v) > 0.1; i++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+      return { q, n: fl.length, dessous, fuites, vMax, dMin, fait: (tr.pos.x - x0) * fx + (tr.pos.z - z0) * fz, cote: g0 ? Math.abs((g0.p.pos.x - x0) * fz - (g0.p.pos.z - z0) * fx) : -1 };
+    };
+    o.push(passe('bourg', 147, -76, Math.PI / 2, 0, 0, 161, -76, 26));
+    o.push(passe('clos', 70, -131, Math.PI, 0, 0, 70, -146, 26));
+    return { auVan, o };
+  });
+  for (const p of van.o) ok(van.auVan && p.n >= 1 && p.dessous === 0 && p.fuites > 0 && p.fait >= 25 && p.cote > 1.0,
+    `le van (${p.vMax.toFixed(1)} m/s) ${p.q === 'bourg' ? 'dans la ruelle du Clos' : 'dans la rue du Clos des Varennes'}, un voisin planté dans l'axe : il s'écarte (${p.fuites} images de fuite, jamais à moins de ${p.dMin.toFixed(1)} m du milieu du van, à ${p.cote.toFixed(1)} m de l'axe à la fin), personne sous le van (${p.dessous})`);
+  // 13. le coût : dans chaque quartier à 15 h 15 (du monde dehors), avec les habitants, puis sans eux (cachés, rien de mis à jour)
+  const cout = await ev(() => {
+    const { a, voir } = TH, H = CL.habitants, o = [];
+    CL.agir(); CL.finirGeste(); CL.step(30);
+    for (const [q, x, z, h, nom] of [['bourg', 128, -79, Math.PI / 2, 'la rue du Presbytère'], ['coteau', -62, -264, Math.PI / 2, 'devant les Caves-Blanches'], ['clos', 70, -131, Math.PI, 'la rue du Clos']]) {
+      a(1, 15, 15); CL.teleporter(x, z, h); CL.step(200);
+      const avec = CL.bench(90), n = H.liste.filter(g => g.q.nom === q && g.present).length;
+      const maj = H.maj, taches = H.taches, vus = [];
+      H.maj = () => {}; H.taches = () => {};
+      for (const g of H.liste) { vus.push([g.p.m.groupe, g.p.m.groupe.visible]); g.p.m.groupe.visible = false; }
+      for (const Q of H.Q) if (Q.betes) for (const m of [Q.betes.im, Q.betes.chat && Q.betes.chat.g, Q.betes.chien && Q.betes.chien.g, Q.betes.bar]) if (m) { vus.push([m, m.visible]); m.visible = false; }
+      CL.step(5); const sans = CL.bench(90);
+      for (const [m, v] of vus) m.visible = v; H.maj = maj; H.taches = taches; CL.step(5);
+      o.push(`${nom} (${n} dehors) : ${avec} ; sans eux : ${sans}`);
+    }
+    // (loin de tout : la cour du domaine, rien d'éveillé)
+    a(1, 15, 15); CL.teleporter(-99, -55, 0); CL.step(120);
+    o.push(`la cour du domaine : ${CL.bench(90)} ; quartiers éveillés : ${H.Q.filter(Q => Q.pres).length}, habitants dessinés : ${H.liste.filter(g => g.p.m.groupe.visible).length}`);
+    return o;
+  });
+  for (const c of cout) ok(!/éveillés : [1-9]|dessinés : [1-9]/.test(c), 'ce que ça coûte, ' + c);
 }
 
 if (scenario === 'cuma') {

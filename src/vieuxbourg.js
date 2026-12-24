@@ -150,12 +150,19 @@ function batir(o, K, rnd) {
     const zf = f * z;
     if (!o.pans || e === 0) Q.face(cadre, x, y + 0.03, zf + f * 0.008, f, lw + 0.36, lh + 0.42);
     Q.face(BLANC, x, y, zf + f * 0.03, f, lw, lh);
-    Q.face(rnd() < 0.26 ? ALLUMEE : VITRE, x, y, zf + f * 0.052, f, lw - 0.2, lh - 0.2);
+    const al = rnd() < 0.26; Q.face(al ? ALLUMEE : VITRE, x, y, zf + f * 0.052, f, lw - 0.2, lh - 0.2);
+    if (!al) (o.fen || (o.fen = [])).push([x, y, zf + f * 0.066, f, lw - 0.2, lh - 0.2]); // (éteinte : habitants.js l'allume le soir)
     Q.face(BLANC, x, y, zf + f * 0.076, f, 0.05, lh - 0.2);
     const nt = lh > 1.5 ? 3 : lh > 1.05 ? 2 : 1;
     for (let k = 1; k <= nt; k++) Q.face(BLANC, x, y - lh / 2 + 0.1 + k * (lh - 0.2) / (nt + 1), zf + f * 0.076, f, lw - 0.2, 0.03);
     if (f < 0) return;
     L.push(B(lw + 0.26, 0.09, 0.24, APPUI, x, y - lh / 2 - 0.045, zf + 0.1));
+    // une jardinière de bruyère d'hiver sur l'appui du rez-de-chaussée (o.jard : sa couleur ; 24/12/2026)
+    if (o.jard && e === 0 && lw < 1.6) {
+      const yj = y - lh / 2, zj = zf + 0.13;
+      L.push(B(lw - 0.06, 0.15, 0.17, '#6b4a30', x, yj + 0.075, zj));
+      for (let k = 0; k < 4; k++) { const g = teinter(S(0.085, '#ffffff', x - lw / 2 + 0.16 + k * (lw - 0.32) / 3, yj + 0.19, zj, 1.25, 0.9, 1, 0), k % 2 ? o.jard : '#4d6a34', T.feuillage); g.userData.detail = 0.2; L.push(g); }
+    }
     if (o.volets && lw < 1.3) for (const s of [-1, 1]) L.push(B(lw / 2, lh, 0.05, o.volets, x + s * (lw * 0.75 + 0.03), y, zf + 0.05));
     if (e === 1 && !o.pans && o.noble !== false && nE >= 3) L.push(B(lw + 0.5, 0.1, 0.18, APPUI, x, y + lh / 2 + 0.3, zf + 0.07)); // la corniche des fenêtres de l'étage noble
     if (o.balcon && e === 1 && o.balcon.includes(i)) { // le balconnet : deux lisses, des barreaux (de près)
@@ -266,7 +273,7 @@ function batir(o, K, rnd) {
 export function construireVieuxBourg(K) {
   const { bati, contact, plan, col, plusTard, scene, dallesDe } = K;
   const rnd = hasard(2312), PI2 = Math.PI / 2;
-  const L = { maisons: [], murs: [], arbres: [], poteaux: [], reverberes: [], poubelles: [], boites: [], potelets: [], bancs: [], rues: VB };
+  const L = { maisons: [], murs: [], arbres: [], poteaux: [], reverberes: [], poubelles: [], boites: [], potelets: [], bancs: [], fenetres: [], rues: VB };
   const boites = []; // les collisions, posées une fois les herbes semées : [x0, z0, x1, z1, haut, h]
   const sansHerbe = (x0, z0, x1, z1, m = 0.3) => K.sansHerbe.push([Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m]);
   const boite = (x0, z0, x1, z1, haut = false, it = null, h = 0) => { const q = [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), haut, h]; if (it) it.differee(q); boites.push(q); sansHerbe(q[0], q[1], q[2], q[3], 0.15); return q; };
@@ -329,20 +336,20 @@ export function construireVieuxBourg(K) {
   const MAISONS = [
     // la rue du Presbytère : l'hôtel particulier, la maison de maître, la maison à pans de bois, la maison du porche
     { id: 'hotel', x: 110.4, z: -89.3, w: 12.4, d: 9.4, h: 10.4, etages: 3, h0: 3.5, nf: 5, porte: 2, toit: 'croupes', ht: 5.2, mur: TUF, volets: '#9aa3ad', porteC: '#2f4a6b', luc: [0, 2, 4], balcon: [2], lanterne: 1.4 },
-    { id: 'maitre', x: 125.8, z: -89.1, w: 10.4, d: 9.0, h: 9.4, etages: 3, h0: 3.3, nf: 3, porte: 1, toit: 'pans', ht: 5.4, mur: MOELLONS[1], chaines: true, volets: '#6b7f99', porteC: '#5b3a2a', luc: [0, 2], mit: { d: true }, lanterne: -1.6, ardoise: ARD2 },
+    { id: 'maitre', jard: '#a04a78', x: 125.8, z: -89.1, w: 10.4, d: 9.0, h: 9.4, etages: 3, h0: 3.3, nf: 3, porte: 1, toit: 'pans', ht: 5.4, mur: MOELLONS[1], chaines: true, volets: '#6b7f99', porteC: '#5b3a2a', luc: [0, 2], mit: { d: true }, lanterne: -1.6, ardoise: ARD2 },
     { id: 'pans-rue', x: 134.4, z: -88.9, w: 6.8, d: 8.6, h: 8.4, etages: 3, h0: 3.0, nf: 2, porte: 0, echoppe: 1, toit: 'pignon', ht: 4.6, mur: TUF, pans: true, porteC: '#6e1f2e', mit: { g: true, d: true }, seuil: 0.5, ardoise: ARD3 },
     { id: 'porche-rue', x: 141.0, z: -88.8, w: 6.4, d: 8.4, h: 9.0, etages: 3, h0: 3.6, cols: [-1.55, 1.85], porche: 0, toit: 'pans', ht: 4.8, mur: ENDUITS[2], chaines: true, volets: '#8e6f5a', luc: [1], mit: { g: true }, lanterne: 0.3 },
     // la cour du Cloître : le presbytère, la maison des chanoines, la maison enduite
-    { id: 'presbytere', x: 111.4, z: -107.7, w: 12.0, d: 8.2, h: 7.2, etages: 2, h0: 3.4, nf: 5, porte: 2, toit: 'pans', ht: 5.0, mur: MOELLONS[0], chaines: true, volets: '#7a8f6a', porteC: '#4a3324', luc: [1, 3], lanterne: 1.3, seuil: 0.4 },
+    { id: 'presbytere', jard: '#8e3a6b', x: 111.4, z: -107.7, w: 12.0, d: 8.2, h: 7.2, etages: 2, h0: 3.4, nf: 5, porte: 2, toit: 'pans', ht: 5.0, mur: MOELLONS[0], chaines: true, volets: '#7a8f6a', porteC: '#4a3324', luc: [1, 3], lanterne: 1.3, seuil: 0.4 },
     { id: 'chanoines', x: 126.3, z: -107.7, w: 10.6, d: 8.2, h: 9.8, etages: 3, h0: 3.4, nf: 3, porte: 1, toit: 'croupes', ht: 4.8, mur: TUF, volets: '#5d7d8f', porteC: '#2f5d50', luc: [1], balcon: [1], lanterne: 1.7, seuil: 0.4, ardoise: ARD3 },
-    { id: 'enduite-cour', x: 139.4, z: -107.7, w: 9.6, d: 8.2, h: 8.4, etages: 3, h0: 3.4, nf: 3, porte: 0, toit: 'pans', ht: 4.6, mur: ENDUITS[0], chaines: true, volets: '#8e2a3b', porteC: '#6e1f2e', luc: [1], seuil: 0.4, ardoise: ARD2 },
+    { id: 'enduite-cour', jard: '#c0607f', x: 139.4, z: -107.7, w: 9.6, d: 8.2, h: 8.4, etages: 3, h0: 3.4, nf: 3, porte: 0, toit: 'pans', ht: 4.6, mur: ENDUITS[0], chaines: true, volets: '#8e2a3b', porteC: '#6e1f2e', luc: [1], seuil: 0.4, ardoise: ARD2 },
     // la venelle du Chevet (façades vers l'ouest, vers le chœur) : la haute maison de tuffeau, la maison à pans de bois, la
     // maison du porche, la maison étroite à pignon sur rue, la maison de moellons
-    { id: 'haute-chevet', x: 182.0, z: -75.5, w: 7.8, d: 6.0, h: 10.2, rot: -PI2, etages: 3, h0: 3.4, nf: 2, porte: 0, toit: 'pans', ht: 4.2, mur: TUF, volets: '#9aa3ad', porteC: '#3e4f63', luc: [1], mit: { d: true }, seuil: 0.3, lanterne: 0, souches: [[-3.5, 0, 0.7, 1.2]] },
+    { id: 'haute-chevet', jard: '#a04a78', x: 182.0, z: -75.5, w: 7.8, d: 6.0, h: 10.2, rot: -PI2, etages: 3, h0: 3.4, nf: 2, porte: 0, toit: 'pans', ht: 4.2, mur: TUF, volets: '#9aa3ad', porteC: '#3e4f63', luc: [1], mit: { d: true }, seuil: 0.3, lanterne: 0, souches: [[-3.5, 0, 0.7, 1.2]] },
     { id: 'pans-chevet', x: 182.0, z: -68.3, w: 6.6, d: 6.0, h: 8.2, rot: -PI2, etages: 3, h0: 2.9, nf: 2, porte: 1, echoppe: 0, toit: 'pans', ht: 4.0, mur: MOELLONS[2], chaines: true, pans: true, bois: '#5a3f2b', porteC: '#2f5d50', mit: { g: true, d: true }, seuil: 0.3, souches: [[2.9, 0, 0.7, 1.2]], ardoise: ARD2 },
     { id: 'porche-chevet', x: 182.0, z: -61.0, w: 8.0, d: 6.0, h: 9.4, rot: -PI2, etages: 3, h0: 3.6, cols: [-2.35, 0.45, 2.75], porche: 0, toit: 'pans', ht: 4.2, mur: ENDUITS[3], chaines: true, volets: '#5f8a87', luc: [0, 2], mit: { g: true, d: true }, lanterne: -0.8, souches: [[3.6, 0, 0.7, 1.2]] },
     { id: 'etroite', x: 182.0, z: -53.8, w: 6.4, d: 6.0, h: 10.8, rot: -PI2, etages: 4, h0: 3.2, nf: 2, porte: 0, toit: 'pignon', ht: 4.4, mur: TUF, volets: '#6b7f99', porteC: '#7a2a24', mit: { g: true, d: true }, seuil: 0.3, ardoise: ARD3 },
-    { id: 'moellons-chevet', x: 182.0, z: -46.8, w: 7.6, d: 6.0, h: 7.8, rot: -PI2, etages: 3, h0: 3.2, nf: 3, porte: 1, toit: 'pans', ht: 4.4, mur: MOELLONS[2], chaines: true, volets: '#7a8f6a', porteC: '#5b3a2a', luc: [0], mit: { g: true }, seuil: 0.3, lanterne: 1.3, souches: [[3.4, 0, 0.7, 1.2]] },
+    { id: 'moellons-chevet', jard: '#b5527a', x: 182.0, z: -46.8, w: 7.6, d: 6.0, h: 7.8, rot: -PI2, etages: 3, h0: 3.2, nf: 3, porte: 1, toit: 'pans', ht: 4.4, mur: MOELLONS[2], chaines: true, volets: '#7a8f6a', porteC: '#5b3a2a', luc: [0], mit: { g: true }, seuil: 0.3, lanterne: 1.3, souches: [[3.4, 0, 0.7, 1.2]] },
   ];
   for (const m of MAISONS) {
     const [x0, z0, x1, z1] = batir(m, K, rnd);
@@ -352,6 +359,7 @@ export function construireVieuxBourg(K) {
     sansHerbe(x0, z0, x1, z1, 0.4); boite(x0, z0, x1, z1, true);
     const r = m.rot || 0, col0 = (m.cols || Array.from({ length: m.nf }, (_, i) => -m.w / 2 + (i + 0.5) * m.w / m.nf))[m.porte ?? m.porche];
     // (la porte, devant la façade : le repère de la maison, x le long d'elle, tourné de rot)
+    for (const [lx, y, lz, f, lw, lh] of m.fen || []) L.fenetres.push([m.x + lx * Math.cos(r) + lz * Math.sin(r), y, m.z + lz * Math.cos(r) - lx * Math.sin(r), r + (f < 0 ? Math.PI : 0), lw, lh, 0, L.maisons.length]);
     L.maisons.push({ id: m.id, x: m.x, z: m.z, w: m.w, d: m.d, h: m.h, faite: m.h + m.ht * E / (E + 0.42), rot: r, x0, z0, x1, z1,
       porte: { x: m.x + col0 * Math.cos(r) + (m.d / 2 + 0.7) * Math.sin(r), z: m.z + (m.d / 2 + 0.7) * Math.cos(r) - col0 * Math.sin(r) } });
   }
@@ -390,6 +398,14 @@ export function construireVieuxBourg(K) {
       B(0.26, 2.5, 0.26, TUF, x, 2.65, z), B(1.2, 0.24, 0.24, TUF, x, 3.35, z), S(0.09, APPUI, x, 3.96, z, 1, 1, 1, 0));
     boite(x - 0.75, z - 0.75, x + 0.75, z + 0.75); contact.tache(x, z, 1.5, 1.5, 0.35); L.croix = { x, z };
     for (const dx of [-1.7, 1.7]) { bati.push(teinter(S(0.46, '#ffffff', x + dx, 0.44, z + 0.3, 1, 0.95, 1, 1), '#4d6a34', T.feuillage)); boite(x + dx - 0.4, z - 0.1, x + dx + 0.4, z + 0.7); }
+  }
+  // (24/12/2026, les coins vides) des buis en pot de part et d'autre de trois portes, au ras des façades (sans boîte : on
+  // passe ; un objet de rue qui arrêterait devrait se renverser, mobilier.js : le banc quartier-eglise y veille)
+  {
+    for (const [px, pz, dx, dz] of [[110.4, F.rue + 0.2, 1.25, 0], [111.4, F.cour + 0.2, 1.3, 0], [126.3, F.cour + 0.2, 1.25, 0]]) for (const sg of [-1, 1]) {
+      const x = px + sg * dx, z = pz + sg * dz;
+      bati.push(C(0.19, 0.14, 0.32, 8, '#9a5a3e', x, 0.16, z), teinter(S(0.24, '#ffffff', x, 0.52, z, 1, 0.95, 1, 1), '#4d6a34', T.feuillage));
+    }
   }
   arbre('fruitier', 107.6, -76.0, 4.8, 1.5);
   arbre('fruitier', 107.8, -96.7, 5.4, 1.8); arbre('fruitier', 113.0, -96.5, 5.0, 1.6); arbre('fruitier', 126.6, -96.5, 5.2, 1.7); arbre('erable', 141.2, -96.3, 7.6, 2.0);

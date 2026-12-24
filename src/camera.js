@@ -103,7 +103,14 @@ export class Camera {
     const n = Math.ceil(libre / 0.45);
     for (let s = 1; s <= n; s++) {
       const dd = libre * s / n;
-      if (col.dedans(px - yx * dd, pz - yz * dd, ey)) { libre = Math.max(1.6, libre * (s - 1) / n - 0.5); break; }
+      if (col.dedans(px - yx * dd, pz - yz * dd, ey)) {
+        const loin = libre * (s - 1) / n - 0.5;
+        if (loin >= 1.6) { libre = loin; break; }
+        // dos à un mur, à moins de 2 m (24/12/2026 : à 1,6 m derrière soi, la caméra entrait dans la façade) : on cherche où
+        // il commence, à 10 cm près ; elle reste 35 cm devant lui, et monte d'autant (plus bas : hh)
+        let e = 0; while (e < dd && !col.dedans(px - yx * (e + 0.1), pz - yz * (e + 0.1), ey)) e += 0.1;
+        libre = Math.max(0.3, Math.min(1.6, e - 0.35)); break;
+      }
     }
     if (!pret) this.dCol = libre;
     else this.dCol += (libre - this.dCol) * lisser(dt, libre < this.dCol ? 14 : 1.8);

@@ -25,7 +25,7 @@ import { Atelier, matieresPhares } from './engins.js';
 import { Pieton } from './pieton.js';
 import { perso, OS, DIM } from './perso.js';
 import { VL } from './anim.js';
-import { ROUTE, CHATEAU, sol } from './relief.js';
+import { ROUTE, CHATEAU, CLOS, sol } from './relief.js';
 import { hasard, angle, borne, amortir, versAngle, sorteEcole } from './outils.js';
 import { Tracteur, natureSol } from './vehicules.js';
 import { VELOS as REPLIQUES } from './textes.js';
@@ -1383,6 +1383,14 @@ function chemins() {
       ferme: true, r: 2, evts: [[-54.1, 72, 'pause', 6]],
     });
   }
+  // l'impasse du Clos des Varennes (hameaux.js ; 24/12/2026) : on monte à droite, le tour de la raquette, on redescend, le
+  // demi-tour avant la route de la Garenne (un enfant, le mercredi, le week-end, les vacances)
+  {
+    const g = 1.3, d = 0.8, X = CLOS.x, R = CLOS.raquette;
+    C.clos = new Chemin('clos', [[X + 1.2, -134, g, d], [X + 1.2, -155.5, g, d], ...arcDe(R.x, R.z, 4.4, 0.6, -Math.PI - 0.6, g, d), [X - 1.2, -155.5, g, d], [X - 1.2, -134, g, d], ...arcDe(X, -134, 1.2, Math.PI - 0.4, 0.4, g, d)], {
+      ferme: true, r: 2, evts: [[R.x, R.z - 4.4, 'pause', 5]],
+    });
+  }
   return C;
 }
 
@@ -1415,6 +1423,9 @@ const DEFS = [
     p: { femme: true, peau: '#f1c27d', cheveux: '#2b1d0e', coiffure: 'chignon', tenue: 'veste', matelasse: true, haut: '#2a3e5c', bas: '#3b3b42', taille: 0.95 } },
   { chemin: 'gc', s0: 20, genre: 'vtt', couleur: '#3a4a2a', vc: 5.2, h: [480, 1080], casque: '#e84e1b',
     p: { peau: '#d4a373', cheveux: '#3f2a1c', coiffure: 'court', barbe: true, tenue: 'gilet', haut: '#3a4a2a', manches: '#d35400', bas: '#202428', chaussures: '#3b3b42', taille: 1.03 } },
+  // (le douzième, après les autres : l'enfant du Clos des Varennes, dans son impasse)
+  { chemin: 'clos', s0: 8, genre: 'enfant', couleur: '#16a085', vc: 2.4, h: [600, 1050], ecole: true, casque: '#e84e1b',
+    p: { peau: '#c68642', cheveux: '#151515', coiffure: 'court', tenue: 'veste', matelasse: true, haut: '#c0392b', bas: '#2c3e50', chaussures: '#f2efe6', taille: 0.64, corpulence: 0.9 } },
 ];
 
 // Le casque, posé sur l'os de la tête d'un personnage (repère de la tête : perso.js, le crâne centré en (0, 0,2, 0,017)) :
