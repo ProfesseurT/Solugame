@@ -36,7 +36,9 @@ export class Controles {
     this.ignores = new Set();   // doigts à ignorer jusqu'à ce qu'ils se lèvent
     this.souris = null;         // glisser de caméra à la souris (clic droit ou Alt)
     this.clav = { x: 0, y: 0, cx: 0, cy: 0, courir: false, fm: false };
-    this.pad = { x: 0, y: 0, cx: 0, cy: 0, courir: false, fm: false, sport: false, b: [] };
+    // (sy : le stick gauche de haut en bas, même gâchettes enfoncées ; lt, rt : les gâchettes ; photo.js cadre avec)
+    this.pad = { x: 0, y: 0, cx: 0, cy: 0, sy: 0, lt: 0, rt: 0, courir: false, fm: false, sport: false, b: [] };
+    this.manette = false;       // une manette est branchée et lue
     this.tPad = 0;
 
     this.rayon();
@@ -210,7 +212,9 @@ export class Controles {
   }
   // disposition standard : stick gauche avancer et tourner, gâchettes accélérer (RT) et freiner (LT),
   // A agir, Y téléphone, B retour, X courir (au volant : frein à main, comme RB), LB radio, stick droit caméra (clic : derrière),
-  // RB à pied : sauter (saut.js).
+  // RB à pied : sauter (saut.js) ; la croix : comme le stick gauche.
+  // Devant un cep (taille.js) : le stick ou la croix choisissent le bois et la hauteur, A coupe, B range le sécateur.
+  // L'appareil photo sorti (photo.js) : les sticks tournent et règlent la hauteur, les gâchettes le zoom, A déclenche, B range.
   // Le mode sport (au volant) : le clic du stick gauche (L3, le sprint de beaucoup de jeux ; X, le bouton qui fait courir,
   // est au volant le frein à main) ; un clic l'allume, un autre l'éteint (le tenir enfoncé en dirigeant au même stick serait
   // pénible) ; il s'éteint aussi en descendant du véhicule (main.js : descendre)
@@ -221,12 +225,15 @@ export class Controles {
       if (l) for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) { gp = l[i]; break; }
     } catch (_) { gp = null; }
     const p = this.pad;
-    if (!gp) { p.x = p.y = p.cx = p.cy = 0; p.courir = p.fm = p.sport = false; this.combiner(); return false; }
+    if (!gp) { p.x = p.y = p.cx = p.cy = p.sy = p.lt = p.rt = 0; p.courir = p.fm = p.sport = false; this.manette = false; this.combiner(); return false; }
+    this.manette = true;
     const ax = i => gp.axes[i] || 0, bt = i => (gp.buttons[i] && gp.buttons[i].value) || 0;
     const k = morte(ax(0), ax(1), 0.16), kc = morte(ax(2), ax(3), 0.18);
     const rt = bt(7), lt = bt(6);
-    p.x = ax(0) * k;
-    p.y = rt > 0.05 || lt > 0.05 ? lt - rt : ax(1) * k;
+    // la croix vaut le stick gauche poussé à fond (marcher, conduire ; devant le cep, choisir le bois : taille.js)
+    const dx = (bt(15) > 0.5 ? 1 : 0) - (bt(14) > 0.5 ? 1 : 0), dy = (bt(13) > 0.5 ? 1 : 0) - (bt(12) > 0.5 ? 1 : 0);
+    p.x = dx || ax(0) * k; p.sy = dy || ax(1) * k; p.lt = lt; p.rt = rt;
+    p.y = rt > 0.05 || lt > 0.05 ? lt - rt : p.sy;
     p.cx = ax(2) * kc; p.cy = ax(3) * kc;
     p.courir = bt(2) > 0.5;
     p.fm = bt(2) > 0.5 || bt(5) > 0.5; // au volant, X ou RB : frein à main

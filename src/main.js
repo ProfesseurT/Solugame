@@ -2232,7 +2232,7 @@ const verres = new Verres({ jeu, hud, mission, hasard: rnd,
   candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); } });
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
 // la taille de la vigne (taille.js) : à pied dans un rang du domaine, « Tailler » sur le cep devant soi ; une activité libre
-const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
+const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, sol: relief.sol, ego: () => (jeu.auVolant ? tr.pos : joueur.pos), libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
 ETQ_ACTION.push(taille.etq);
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
@@ -3247,12 +3247,12 @@ function cliche(w, h, vue = null) {
 const dateHeure = m => { const h = Math.floor(heureDe(m)); return PARTAGE.carte.quand(dateJeu(jourDe(m)), `${Math.floor(h / 60)} h ${String(h % 60).padStart(2, '0')}`); }; // (les minutes du jeu ne sont pas entières)
 const SUJET = { x: 0, y: 0, z: 0, vehicule: false, fixe: false };
 const photo = new Photo({
-  camera, sol: relief.sol, col, cliche,
+  camera, sol: relief.sol, col, cliche, ctrl,
   sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans || chai.dansChai; return SUJET; },
   contexte: () => ({ domaine: nomDomaine(), date: dateHeure(jeu.minutes) }),
   // (ni à l'accueil, ni derrière l'ordinateur, la carte de fin, « Ma partie » ou l'inscription, ni pendant un fondu)
   peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),
-  entrer() { if (tel.ouvert) tel.fermer(); ctrl.relacher(); son.jouer('tap'); },
+  entrer() { if (tel.ouvert) tel.fermer(); ctrl.relacher(); son.jouer('tap'); taille.sansReperes(); },
   sortir() { ctrl.relacher(); ctrl.actions.length = 0; ctrl.touchers.length = 0; dernier = performance.now(); },
 });
 jeu.photo = () => photo.ouvrir();

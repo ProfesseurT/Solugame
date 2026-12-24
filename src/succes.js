@@ -24,7 +24,7 @@ const LISTE = [
   ['prospects', 'commerce', { paliers: [1, 6, 12] }], ['signe', 'commerce'], ['livres', 'commerce', { paliers: [1, 6, 12] }],
   ['cartons', 'commerce', { paliers: [10, 50, 150] }], ['verres', 'commerce', { paliers: [1, 10, 40] }],
   ['nuits', 'domaine', { paliers: [1, 5, 12] }], ['maison', 'domaine'], ['enjambeur', 'domaine'], ['domaine-nomme', 'domaine'],
-  ['taille-cep', 'domaine'], ['taille-rang', 'domaine', { paliers: [1, 5, 20] }],
+  ['taille-cep', 'domaine'], ['taille-rang', 'domaine', { paliers: [1, 5, 20] }], ['taille-parcelle', 'domaine'],
   ['eglise', 'village'], ['lumignon', 'village', { cache: true }], ['solumatic', 'village'], ['chateau', 'village'], ['tunnel', 'village'],
   ['chariot', 'village', { compte: 'chariots' }], ['velo', 'village'],
   ['kmTracteur', 'volant', { paliers: KM, km: true }], ['sport', 'volant'], ['glisse', 'volant'], ['vrille', 'volant', { cache: true }],
@@ -45,7 +45,7 @@ const lu = SAUVE.carnet;
 const E = { g: { ...(lu && lu.g) }, n: { ...(lu && lu.n) } }; // g : le palier atteint par clé ; n : les compteurs
 let C = null, sale = false;
 const file = []; let tCalme = 0, tVu = 0; // les bandeaux qui attendent ; depuis quand c'est calme ; ce qu'il reste au bandeau montré
-let tPas = 0, px = 1e9, pz = 0, tGlisse = 0, lieu = null, sousTunnel = false, tx = 0, tz = 0;
+let tPas = 0, px = 1e9, pz = 0, tGlisse = 0, lieu = null, sousTunnel = false, tx = 0, tz = 0, mTunnel = 0; // (mTunnel : les mètres faits sous la voûte)
 
 const palierDe = (s, n) => { let p = 0; while (p < s.paliers.length && n >= s.paliers[p]) p++; return p; };
 function atteindre(s, p) {
@@ -102,7 +102,7 @@ export const succes = {
     // ce qu'on conduit
     if (V) {
       if (g === 'velo') this.gagner('velo'); else if (g === 'car') this.gagner('car'); else if (g === 'enjambeur') this.gagner('enjambeur');
-      else if (MACHINES.has(g)) this.gagner('cuma'); else if (V.sport) this.gagner('vrille'); else if (g === 'voiture' || g === 'camion') this.gagner('voiture');
+      else if (MACHINES.has(g)) this.gagner('cuma'); else if (g === 'voiture' || g === 'camion') { this.gagner('voiture'); if (V.sport) this.gagner('vrille'); } // (la Vrille : une voiture prise, elle aussi)
       if (V.ms > 0.5 && g !== 'velo') this.gagner('sport');
       tGlisse = V.derive > 0.5 && Math.abs(V.v) > 5 ? tGlisse + d : 0;
       if (tGlisse >= GLISSE) this.gagner('glisse');
@@ -110,7 +110,10 @@ export const succes = {
     // où l'on est : une porte passée, le plateau du château, le tunnel d'un bout à l'autre, dehors en pleine nuit
     if (S.dedans !== lieu) { lieu = S.dedans; if (lieu === 'eglise' || lieu === 'solumatic' || lieu === 'maison') this.gagner(lieu); }
     if (!E.g.chateau && Math.hypot(S.x - CHATEAU.x, S.z - CHATEAU.z) < CHATEAU.plateau - 8) this.gagner('chateau');
-    if (S.tunnel !== sousTunnel) { sousTunnel = S.tunnel; if (sousTunnel) { tx = S.x; tz = S.z; } else if (Math.hypot(S.x - tx, S.z - tz) > 60) this.gagner('tunnel'); }
+    // (traversé : ressorti loin d'où l'on est entré, les mètres faits dessous ; un saut sous la voûte ou hors d'elle, un fondu,
+    // une partie reprise, n'est pas une traversée)
+    if (sousTunnel && S.tunnel && m < 30) mTunnel += m;
+    if (S.tunnel !== sousTunnel) { sousTunnel = S.tunnel; if (sousTunnel) { tx = S.x; tz = S.z; mTunnel = 0; } else if (m < 30 && mTunnel > 60 && Math.hypot(S.x - tx, S.z - tz) > 60) this.gagner('tunnel'); }
     if (!E.g.nuitblanche && !S.dedans) { const h = heureDe(S.minutes); if (h >= 180 && h < 240) this.gagner('nuitblanche'); }
   },
   // écrit dans le navigateur ce qui a changé (un succès gagné : tout de suite ; les compteurs : avec la partie, main.js sauver)

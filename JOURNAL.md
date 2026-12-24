@@ -1731,3 +1731,17 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 
 - `npm run verifie` : 69 bancs verts sur 75, 6 en échec. `soiree`, `quartier`, `taille` : verts relancés seuls (la charge de la machine, des contrôles au temps réel). `inscription` et `inscription-sans` : le faux serveur du banc ne servait pas le manifeste de l'écran d'accueil (Chrome écrivait « Manifest: Syntax error ») ; il le sert. `chocs` (« au tracteur, une voiture garée poussée ») : déjà rouge sur la version d'avant les six chantiers (rejoué sur `ce2c663`) ; le banc choisissait la voiture garée devant l'auberge des Grands Champs, où le tracteur n'a pas la place de s'élancer ; il exige maintenant 1,4 m de marge. Les trois relancés : verts.
 - Pas relancé en entier après ces retouches de bancs (rien n'a changé dans `src/`).
+
+## 25/12/2026 · L'audit (1) : la jouabilité de la taille, de l'appareil photo, du carnet
+
+**Demande de Teddy** : « audite toi et corrige tes défauts. améliore l'environnement et sécurise. ajoute tous les détails qui peuvent compter dans le jeu et rends-le légendaire. sois autonome ». Cinq agents, chacun dans sa copie : la jouabilité des nouveautés, l'audit et la sécurité, la lumière et le ciel, Noël et l'hiver, les habitants des nouveaux quartiers.
+
+- La taille : à la manette, le stick ou la croix choisissent le bois et la hauteur, A coupe, B range (la croix vaut le stick partout). Le tailleur se penche sur le cep (anim.js `poseTaille` : un pied avancé, genoux fléchis, la tête à 1,11 m), la main gauche tient le bois, la droite y porte le sécateur, qui se ferme 0,12 s après le toucher. La caméra du cep, plus près et de trois quarts.
+- La brouette à sarments arrête le piéton (rangée contre le rang d'en face, on passe à côté) et reste où elle brûle : plus loin, une autre est allumée hors de vue et la première s'éteint (deux au plus). Au volant, sa boîte est retirée aussitôt. Gardée dans la partie (`monde.ta.f`), remise à « Continuer ».
+- Le cep de près : écorce en lanières, chicots des tailles passées, nœuds, vrilles sèches aux fils, yeux plus gros, coupe fraîche claire ; rien dans les rangs.
+- L'appareil photo : à la manette (sticks, gâchettes, A, B) ; le son du monde étouffé tant qu'il est sorti (`son.figer`) ; plus de repère doré sur une photo prise devant un cep.
+- Le carnet : 49 succès (« La parcelle au carré ») ; la Vrille compte aussi comme une voiture ; le tunnel ne se gagne plus par un saut (60 m sous la voûte). Banc `carnet2` : dix-sept succès joués par le vrai chemin. Le contrôle instable de `carnet` venait du banc (une file de bandeaux vidée sur un nombre d'images borné), pas du jeu.
+- Banc `taille2` (la taille jouée de travers : téléphone, Échap, photo, « Finir le rang » deux fois, la nuit, la neige, la mission 2, dormir puis « Continuer »).
+- Mesures (palier haut) : domaine 171 appels et 422 k triangles, vignes 81 et 205 k, avant comme après.
+- Bancs après la fusion : `taille`, `taille2`, `carnet`, `carnet2`, `partage` au vert (390x844).
+- Reste : la relecture du métier par un vigneron ; la leçon dit « Touche » même à la manette ; huit succès sans banc (`retard`, `crepes`, `chat`, `calin`, `danse`, `solumatic`, `horsreseau`, `polyglotte`) ; au volant, une brouette regardée de près s'efface d'un coup à moins de 8 m ; sous la neige, les lanières d'écorce blanchissent ; `monde.ta.f` n'est pas filtré à l'import (validé à la reprise).

@@ -589,6 +589,7 @@ async function egliseHorsLigne(o = {}) {
 }
 
 /* ---------------------------------------------------------------- l'objet son */
+let fige = false; const ETOUFFE = 0.06; // (l'appareil photo sorti : la sortie étouffée, 23 dB plus bas)
 export const son = {
   // la rumeur de la place suit le monde qui s'y trouve (main.js : les passants présents ; 0 quand le bourg dort)
   rumeur(k) { rumeurK = k; },
@@ -643,10 +644,15 @@ export const son = {
     };
     addEventListener('pointerdown', relancer, true); addEventListener('keydown', relancer, true);
   },
+  // L'appareil photo sorti (photo.js) : le monde est figé, son bruit s'étouffe avec lui (le moteur ne ronronne plus sous
+  // une image arrêtée) et revient quand on range l'appareil
+  figer(on) { fige = !!on; if (ctx && actif) maitre.gain.setTargetAtTime(fige ? ETOUFFE : 0.85, ctx.currentTime, fige ? 0.05 : 0.12); },
+  get fige() { return fige; },
+  get niveau() { return ctx && maitre ? maitre.gain.value : 0; }, // (ce que laisse passer la sortie : bancs)
   basculer() {
     actif = !actif;
     if (ctx) {
-      maitre.gain.setTargetAtTime(actif ? 0.85 : 0, ctx.currentTime, 0.05);
+      maitre.gain.setTargetAtTime(actif ? (fige ? ETOUFFE : 0.85) : 0, ctx.currentTime, 0.05);
       if (actif) ctx.resume();
       else setTimeout(() => { if (!actif && ctx) ctx.suspend(); }, 300); // son coupé : plus aucun calcul
       if (actif) majRadio(false, true); else { LR.arreter(); LS.arreter(); } // (ni rien de chargé ; la sono reprend à son prochain appel)
