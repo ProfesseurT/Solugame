@@ -1544,7 +1544,7 @@ if (scenario === 'carrosseries') {
           const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
           const ex = fx * cc + lx * a, ez = fz * cc + lz * a, n = Math.hypot(ex, ez) || 1;
           const vx = nomV === 'pres' ? x + fx * L * 0.25 : x, vz = nomV === 'pres' ? z + fz * L * 0.25 : z;
-          CL.photo(x + ex / n * d, 0.8 + b * d * 0.9, z + ez / n * d, vx, 0.62, vz); CL.step(2); CL.camera.fov = 26; CL.camera.updateProjectionMatrix(); // (un téléobjectif : la voiture sans déformation)
+          CL.photo(x + ex / n * d, 0.8 + b * d * 0.9, z + ez / n * d, vx, 0.62, vz); CL.step(2); CL.photo(x + ex / n * d, 0.8 + b * d * 0.9, z + ez / n * d, vx, 0.62, vz); CL.camera.fov = 26; CL.camera.updateProjectionMatrix(); // (un téléobjectif : la voiture sans déformation)
         }, a, b, cc, M.L, nomV);
         await capture(M.nom + '-' + nomV);
       }

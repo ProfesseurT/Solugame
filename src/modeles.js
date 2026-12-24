@@ -918,7 +918,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   } else if (m == 16) {
     // peinture lisse, sans grain ; la saleté de la route sur le bas de caisse (d'après la hauteur : elle suit la voiture)
     k = 0.98 + 0.04 * g;
-    col = mix(col, col * vec3(0.7, 0.64, 0.56) + vec3(0.035, 0.03, 0.02), (1.0 - smoothstep(0.16, 0.56, vPosM.y)) * 0.6);
+    col = mix(col, col * vec3(0.62, 0.56, 0.48) + vec3(0.04, 0.034, 0.024), (1.0 - smoothstep(0.14, 0.62, vPosM.y)) * 0.72);
     cl_brille = 0.72; // (le vernis : l'éclat du soleil ; son ciel, GLSL_EMISSIF)
   } else if (m == 17 || m == 18) {
     // moellons : rangs, pierres de longueur inégale, joints de mortier clair ; chaque pierre bombée (un relief, plus rien
@@ -1058,10 +1058,11 @@ float cl_lampeJ = 0.0;
     #endif
     vec3 vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, nW);
-    vec3 ciel = r.y > 0.0 ? cl_reflet(r, 0.0) * vec3(1.06, 1.07, 1.06)
+    vec3 ciel = r.y > 0.0 ? cl_reflet(r, 1.5) * vec3(1.06, 1.07, 1.06)
                           : mix(vec3(0.5, 0.42, 0.33), vec3(0.15, 0.14, 0.12), clamp(-r.y * 5.0, 0.0, 1.0));
     float c = 1.0 - max(dot(nW, vd), 0.0), c2 = c * c;
-    totalEmissiveRadiance += ciel * (0.04 + 0.42 * c2 * c2 * c) * mix(1.0, 0.15, uNuit);
+    // (les faces tournées vers le ciel, le capot, le pavillon, en reflètent plus : le vernis se lit sur les volumes)
+    totalEmissiveRadiance += ciel * (0.045 + 0.085 * max(nW.y, 0.0) + 0.46 * c2 * c2 * c) * mix(1.0, 0.15, uNuit);
   } else if (me == 29) {
     // (Solumatic) le polyester ondulé : le jour passe au travers, il luit
     if (abs(normaleMonde().y) > 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.5 * (1.0 - 0.9 * uNuit);
@@ -1120,6 +1121,8 @@ const GLSL_ALPHA = a0 => `
   vec3 nT = normaleMonde(), vT = normalize(cameraPosition - vPosM);
   float cT = 1.0 - abs(dot(nT, vT));
   diffuseColor.a = ${a0.toFixed(2)} + ${(0.95 - a0).toFixed(2)} * cT * cT;
+  // (une vitre teintée, celles des voitures, engins.js GLACE_V : sa couleur très sombre ; plus opaque, l'habitacle deviné)
+  if (vColor.r + vColor.g + vColor.b < 0.07) diffuseColor.a = max(diffuseColor.a, 0.66);
   if (int(vMat + 0.5) == 29) diffuseColor.a = cl_translucide(nT, vT); // (Solumatic : grillage, polyester)
 }`;
 /* Le grillage des chariots du supermarché (MAT_GRILLE ; chariots.js ; Teddy, 09/12/2026 : « les chariots du supermarché qui
