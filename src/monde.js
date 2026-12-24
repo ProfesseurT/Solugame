@@ -14,6 +14,7 @@ import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
+import { construireServices } from './services.js'; // le quartier du Stade, au sud du bourg : station, pharmacie, poste, secours, stade, cimetière, château d'eau
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
@@ -2645,7 +2646,8 @@ export function* construireMonde(scene, col, opts) {
     contact.jupe(x0, z - 0.3, x1, z + 0.3, 0.9, 0.42);
   }
   for (const [x0, x1, p] of [[39, 41.5], [50.5, 52.5], [63.5, 75.5, 1], [84.5, 91.6, 1], [98.4, 104.5, 1], [115.5, 119], [129, 131.5]]) cloture(x0, x1, 1.25, p);
-  for (const [x0, x1, p] of [[45, 49.5], [58.5, 62], [74, 79, 1], [89, 95, 1], [105, 108.5], [119.5, 123], [133, 136]]) cloture(x0, x1, 18.75, p);
+  // (26/12/2026 : le mur de x = 45 à 49,5, entre les deux premières maisons, est retiré : la rue des Vendangeurs y passe, services.js)
+  for (const [x0, x1, p] of [[58.5, 62], [74, 79, 1], [89, 95, 1], [105, 108.5], [119.5, 123], [133, 136]]) cloture(x0, x1, 18.75, p);
   // rue de la place
   for (const z of [-14, -24]) {
     const RB = RESTOS_BOURG['r86' + z]; // (un restaurateur à découvrir)
@@ -4887,6 +4889,8 @@ export function* construireMonde(scene, col, opts) {
   const cooperative = construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
   // les hameaux du nord (hameaux.js : les Caves-Blanches au pied du coteau, le Clos des Varennes ; leur propre tirage au sort)
   const hameaux = construireHameaux({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  // le quartier du Stade (services.js : les lieux qui manquaient à la commune ; son propre tirage au sort ; son camion : CAMIONS)
+  const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5236,6 +5240,7 @@ export function* construireMonde(scene, col, opts) {
     }
     for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
     for (const [x, z, r, its] of hameaux.lieux.flaques) F.push([x, z, r, its]); // (les lanternes et les lampadaires des hameaux : hameaux.js)
+    for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its]); // (le quartier du Stade : services.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5445,7 +5450,7 @@ export function* construireMonde(scene, col, opts) {
       [[-90, -38], [-87, -45], [-86.5, -50.6], [-82.5, -52]],              // la cour, jusqu'à la grande porte du chai
       // derrière le portail, vers l'ouest : la place du van, le long du buffet des portes ouvertes (mission 4)
       [[-90, -38], [-104, -38]],
-      [[-90, 10], [-80, 10], [-55, 10], [95, 10], [110.5, 9.4]],           // la départementale (l'épicerie, La Treille)
+      [[-90, 10], [-80, 10], [-55, 10], [44.35, 10], [50.35, 10], [95, 10], [110.5, 9.4]], // (x = 44,35 et 50,35 : la rue des Vendangeurs y part en biais, d'un côté ou de l'autre, services.js)           // la départementale (l'épicerie, La Treille)
       [[110.5, 9.4], [CHEVET.x, CHEVET.dz], [176, 10], [205, 10], [212, 10], [176 + DX_EN, 10]], // vers l'est : la rue du Chevet, le laboratoire, la zone d'activités
       // la rue de la zone d'activités, jusqu'à la route qui fait le tour de Solumatic : on y entre en biais, d'un côté ou de
       // l'autre
@@ -5785,6 +5790,7 @@ export function* construireMonde(scene, col, opts) {
   lieux.chevet = chevet.lieux; lieux.reseau.push(...chevet.reseau); // la rue du Chevet, ses maisons (rueChevet ; banc maisons-eglise)
   lieux.vieuxBourg = vieuxBourg.lieux; lieux.reseau.push(...vieuxBourg.reseau); // le Vieux Bourg (vieuxbourg.js ; banc quartier-eglise)
   lieux.cooperative = cooperative.lieux; lieux.reseau.push(...cooperative.reseau); // la coopérative (cooperative.js : sa route, une impasse depuis la route du château)
+  lieux.services = services.lieux; lieux.services.groupes = services.groupes; lieux.reseau.push(...services.reseau); // le quartier du Stade (services.js : la rue des Vendangeurs, l'avenue du Stade, le passage de la station)
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)

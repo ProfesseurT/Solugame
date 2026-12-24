@@ -147,6 +147,12 @@ export const HORAIRES = {
   // la cave coopérative des Coteaux de la Garenne (cooperative.js : ses cavistes, son mécanicien, la CUMA, son caveau de
   // vente) ; du lundi au vendredi, fermée les jours fériés : JOURS
   cooperative: [8 * 60, 17 * 60 + 30],
+  // le quartier du Stade (services.js, services-vie.js : les vitrines, la croix) : la pharmacie (fermée le dimanche), la
+  // maison de santé et l'agence postale (du lundi au vendredi), la boutique de la station (tous les jours)
+  pharmacie: [9 * 60, 19 * 60 + 30],
+  sante: [8 * 60 + 30, 18 * 60 + 30],
+  poste: [9 * 60, 17 * 60],
+  station: [7 * 60, 20 * 60],
 };
 // Les jours, en plus des heures (ouvertLe) : semaine, du lundi au vendredi ; dimanche, les heures du dimanche matin ;
 // fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
@@ -157,6 +163,7 @@ export const JOURS = {
   // le quartier des Varennes (quartier.js : ouvertQ) : le dimanche matin seulement
   supermarche: { dimanche: [9 * 60, 12 * 60 + 30] },
   tabac: { dimanche: [8 * 60, 12 * 60 + 30] },
+  pharmacie: { dimanche: [0, 0] }, sante: { semaine: true }, poste: { semaine: true }, // (le quartier du Stade : services.js)
 };
 // les appels du bureau aux clients (téléphone : Ma journée, les rappels), de 8 h à 20 h
 export const APPELS = [8 * 60, 20 * 60];

@@ -226,6 +226,10 @@ export const aHameau = (x, z, marge = 0) => x > COTEAU.x0 - 6 - marge && x < COT
 // la nature du sol des hameaux (chaussee) : l'enrobé de la rue du Clos et de sa raquette ; le gravier des cours du coteau
 // (COURS : hameaux.js les y range, x0, z0, x1, z1)
 export const COURS = [];
+// (26/12/2026) le quartier du Stade (services.js) : ses chaussées, ses trottoirs, ses cours (x0, z0, x1, z1, la nature du sol) ;
+// services.js les y range
+export const SOLS_S = [];
+function chausseeS(x, z) { for (let i = SOLS_S.length - 1; i >= 0; i--) { const c = SOLS_S[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } return null; }
 function chausseeH(x, z) {
   const L = CLOS, R = L.raquette;
   if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
@@ -719,6 +723,7 @@ export function chaussee(x, z, y) {
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
+  if (x > 0 && x < 136 && z > 13 && z < 172) { const c = chausseeS(x, z); if (c) return c; } // (le quartier du Stade : services.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }

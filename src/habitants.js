@@ -206,7 +206,7 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos];
+  return [bourg, coteau, clos, ...(L.services && L.services.quartier ? [L.services.quartier] : [])]; // (le quartier du Stade : services.js en donne les points, les gens, les heures)
 }
 
 // le plus court chemin d'un nœud à l'autre (Dijkstra, une quarantaine de nœuds) : la liste des nœuds, sans le premier
@@ -264,9 +264,10 @@ export class Habitants {
   }
   // un voisin qui flâne dans sa rue (un passant du bourg, dans sa zone), à ses heures
   flaneur(d) {
-    const c = this.c, r = this.rnd, [x0, z0, x1, z1] = d.flane.zone, w = new Passant(c.unPassant({}, r, d.flane.oa || {}), { x0, z0, x1, z1 }, r), p = w.p;
+    const c = this.c, r = this.rnd, [x0, z0, x1, z1] = d.flane.zone, w = new Passant(c.unPassant({ ...(d.flane.look || {}) }, r, d.flane.oa || {}), { x0, z0, x1, z1 }, r), p = w.p;
+    if (d.flane.allure) w.allure = d.flane.allure; // (les joueurs du stade courent : services.js)
     w.cri = c.hud.etiquette('', 'bulle'); p.etq = w.cri;
-    const g = { id: 'voisin', d, q: d.q, w, p, etq: w.cri, flane: d.flane, act: null, enRoute: false, present: false, assis: false, tParle: 0, i: Math.floor(r() * 5), dtA: 0, saute: 0, y: 0 };
+    const g = { id: d.flane.id || 'voisin', d, q: d.q, w, p, etq: w.cri, flane: d.flane, act: null, enRoute: false, present: false, assis: false, tParle: 0, i: Math.floor(r() * 5), dtA: 0, saute: 0, y: 0 };
     p.m.groupe.visible = false; c.scene.add(p.m.groupe);
     d.q.vivants.push(g); this.liste.push(g);
     this.poserSelon(g, true);
@@ -292,9 +293,11 @@ export class Habitants {
     for (const a of g.d.prog) if (m >= a.de && m < a.a && (!a.j || a.j(js, j)) && !(a.pose === 'tournee' && g.fini === j)) return a;
     return null;
   }
+  // un flâneur est-il dehors à cette heure ? (j : ses jours, s'il en a ; les joueurs du stade, services.js)
+  flane(f) { const m = heureDe(this.minutes); if (m < f.de || m >= f.a) return false; if (!f.j) return true; const j = jourDe(this.minutes); return f.j(jourSemaine(j), j); }
   // d'un coup, là où l'heure le veut (créé, de retour dans le quartier, au réveil, ou trop loin pour qu'on le voie marcher)
   poserSelon(g, force = false) {
-    if (g.flane) { const m = heureDe(this.minutes), veut = m >= g.flane.de && m < g.flane.a; if (force || veut !== g.present) { g.present = veut; g.p.m.groupe.visible = veut && g.q.pres; } return; }
+    if (g.flane) { const veut = this.flane(g.flane); if (force || veut !== g.present) { g.present = veut; g.p.m.groupe.visible = veut && g.q.pres; } return; }
     const a = this.voulu(g);
     if (!force && a === g.act && !g.enRoute) return;
     this.lever(g); this.quitter(g);
@@ -390,7 +393,7 @@ export class Habitants {
     const p = g.p, w = g.w, e = c.ego, N = g.q.N;
     if (g.flane) {
       // (il arrive et repart hors de la vue)
-      const m = heureDe(this.minutes), veut = m >= g.flane.de && m < g.flane.a;
+      const veut = this.flane(g.flane);
       if (veut !== g.present && !this.vu(p.pos.x, p.pos.z)) { g.present = veut; p.m.groupe.visible = veut; }
       if (!g.present) return;
       this.c.passantVit(w, dt, c.danger, c.ecraseur);

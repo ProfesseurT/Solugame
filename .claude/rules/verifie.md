@@ -35,3 +35,5 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (24/12/2026) `post` (le post-traitement et le palier ultra, rendu.js, qualite.js) en plus, juste après `cooperative`.
 - (24/12/2026) `securite` (l'audit de sécurité) en plus, juste avant `fermeture`.
 - (24/12/2026) `noel` (Noël au village et l'hiver : noel.js, hiver.js) en plus, juste avant `post`.
+
+(26/12/2026) `services` : le quartier du Stade (services.js), après `habitants`.
