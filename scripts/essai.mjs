@@ -6887,7 +6887,7 @@ if (scenario === 'velos') {
       suivre(c, 10); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : c.x - 60; loinCars();
       v.x = c.x - 40; v.z = v.zVoie; v.v = v.vmax; v.dep = 0; v.passe = null; v.suivi = 0;
       let gapMin = 1e9, ralenti = false, double = false, latMin = 1e9;
-      for (let k = 0; k < 60 * 25 && !double; k++) {
+      for (let k = 0; k < 60 * 45 /* (26/12/2026 : 25 s avant les ralentisseurs) */ && !double; k++) {
         suivre(c, 1, -4, 3);
         const dx = c.x - v.x;
         if (Math.abs(v.z - c.z) < 1.6 && dx > 0) gapMin = Math.min(gapMin, dx - 2.1 - 0.95);
@@ -6895,7 +6895,7 @@ if (scenario === 'velos') {
         if (Math.abs(dx) < 3) latMin = Math.min(latMin, Math.abs(v.z - c.z));
         if (v.x > c.x + 6) double = true;
       }
-      log.push([`une voiture ralentit derrière le cycliste (au plus près ${gapMin.toFixed(1)} m), puis le double à ${latMin.toFixed(1)} m de côté`, ralenti && double && gapMin > 0.8 && latMin > 2.4]);
+      log.push([`une voiture ralentit derrière le cycliste (au plus près ${gapMin.toFixed(1)} m), puis le double à ${latMin.toFixed(1)} m de côté (ralentie : ${ralenti}, doublé : ${double}, le cycliste en x = ${c.x.toFixed(0)})`, ralenti && double && gapMin > 0.8 && latMin > 2.4]);
     }
     // 4. bloqué par le joueur à pied : il freine, sonne, s'arrête pied à terre, puis le contourne
     {
