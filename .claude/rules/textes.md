@@ -39,3 +39,4 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (26/12/2026) `HABITANTS` : quinze personnes du quartier du Stade (helene, docteur, huguette, nadine, thierry, bellanger, enzo, pompiste, cliente, adjudant, sapeur, suzanne, firmin, coach, josiane) et `joueur` (services.js : leurs heures) ; ni prix, ni chiffre, ni marque.
 (27/12/2026) `HABITANTS` : le boucher Jérôme, l'infirmier Yannick, Solène, Monique du comité des fêtes ; Huguette va chez le boucher, plus chez le docteur.
 (27/12/2026) `HABITANTS` : dix-sept prénoms du Clos du Bourg et `gamin` (clos.js).
+(27/12/2026) `TRAVAUX_DOMAINE` (travaux.js : les six travaux, le tableau, l'appli Missions, les répliques ; ce qui est dit du métier en tête du bloc) ; `CARNET.succes` : les neuf succès des travaux, la statistique `tvFaits`. (`TRAVAUX` reste le bloc des services techniques.)

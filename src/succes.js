@@ -25,6 +25,9 @@ const LISTE = [
   ['cartons', 'commerce', { paliers: [10, 50, 150] }], ['verres', 'commerce', { paliers: [1, 10, 40] }],
   ['nuits', 'domaine', { paliers: [1, 5, 12] }], ['maison', 'domaine'], ['enjambeur', 'domaine'], ['domaine-nomme', 'domaine'],
   ['taille-cep', 'domaine'], ['taille-rang', 'domaine', { paliers: [1, 5, 20] }], ['taille-parcelle', 'domaine'],
+  // les travaux du domaine (travaux.js) : chacun la première fois, tous les six, les bilans sans faute, le nombre
+  ['tv-ouillage', 'domaine'], ['tv-soutirage', 'domaine'], ['tv-palissage', 'domaine'], ['tv-lavage', 'domaine'], ['tv-caveau', 'domaine'], ['tv-colis', 'domaine'],
+  ['tvTous', 'domaine'], ['tvOr', 'domaine', { paliers: [1, 3, 6] }], ['tvFaits', 'domaine', { paliers: [3, 12, 30] }],
   ['eglise', 'village'], ['lumignon', 'village', { cache: true }], ['solumatic', 'village'], ['chateau', 'village'], ['tunnel', 'village'],
   ['chariot', 'village', { compte: 'chariots' }], ['velo', 'village'],
   ['kmTracteur', 'volant', { paliers: KM, km: true }], ['sport', 'volant'], ['glisse', 'volant'], ['saut', 'volant'], ['vrille', 'volant', { cache: true }],

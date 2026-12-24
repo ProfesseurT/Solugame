@@ -81,6 +81,18 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #carnet b{font:800 14.5px/1.15 var(--ui);color:var(--or);text-wrap:balance} #carnet b small{margin-left:6px;font:400 12px/1 var(--ui);letter-spacing:1px;white-space:nowrap}
 #carnet>span{font:500 12px/1.25 var(--ui);color:rgba(255,255,255,.88)}
 #jeu:has(#fin:not([hidden])) #carnet{visibility:hidden}
+/* la jauge d'un travail du domaine (travaux.js) : le niveau dans la barrique, la masse, le fil, le regard du tuyau */
+#tv-jauge{position:absolute;left:50%;bottom:calc(214px + var(--sb));transform:translateX(-50%);display:grid;gap:6px;justify-items:center;box-sizing:border-box;width:min(78vw,340px);padding:10px 14px 12px;border-radius:18px;
+  background:rgba(20,18,30,.88);border:2px solid rgba(255,255,255,.14);box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;z-index:3}
+#tv-jauge[hidden]{display:none}
+#tv-jauge b{font:700 13px/1.2 var(--ui);color:#fff;letter-spacing:.02em}
+#tv-jauge>div{position:relative;width:100%;height:16px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+#tv-jauge .tv-z{position:absolute;top:0;bottom:0;background:rgba(109,214,140,.5);border-inline:2px solid #6dd68c}
+#tv-jauge .tv-f{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--or)} #tv-jauge .tv-f.bon{background:#6dd68c}
+#tv-jauge .tv-m{display:inline-flex;align-items:center;gap:8px;font:800 15px/1 var(--ui);color:#fff;text-transform:uppercase;letter-spacing:.05em}
+#tv-jauge .tv-m::before{content:"";width:26px;height:26px;border-radius:50%;background:var(--tv,#e6cc6a);border:3px solid #dfe6ea;box-shadow:inset 0 0 6px rgba(0,0,0,.35)}
+#tv-jauge .tv-m[hidden]{display:none}
+#jeu:has(#fin:not([hidden])) #tv-jauge{visibility:hidden}
 #radio b{font:900 30px/1 var(--titre);letter-spacing:.06em;text-transform:uppercase;color:var(--or)}
 #radio span{font:500 13px/1.3 var(--ui);white-space:pre-line;text-align:center} /* (le morceau, puis ce que fait le bouton) */
 #sous-titre{position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);margin:0;width:max-content;max-width:min(86vw,620px);box-sizing:border-box;
@@ -215,6 +227,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px} /* (Rejouer ; la mission 4 : Rejouer la caisse) */
 .ms-rec{margin:2px 0 0;padding:5px 10px;border-radius:10px;background:#fff6dc;color:#7a5200;font:700 12.5px/1.3 var(--ui)}
 .ms-conf p{margin:0}
+/* les travaux du domaine (travaux.js) : leur carte dans l'appli Missions */
+.ms.tv{justify-items:stretch} .tv-l{display:grid;gap:3px;justify-items:start;padding:10px 0 0;border-top:1.5px solid var(--trait)}
+.tv-l p{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:700 15.5px/1.2 var(--ui)} .tv-l .ms-e{font-style:normal}
+.tv-l span{font:500 13px/1.35 var(--ui);color:var(--gris)} .tv-l .tv-ou{font-weight:700} .tv-l s{text-decoration:none;color:#b9832b;letter-spacing:1px}
+.tv-l.neuf b{color:var(--gris)} .tv-l .ap-bt{margin-top:4px}
 .cr{margin:0;font:400 13px/1.4 var(--ui);color:#4a4655} .cr b{color:var(--encre)} .cr a{color:inherit} /* (Réglages, Crédits musique) */
 .ap-tete span{flex:1}
 .ap-ret.vide{display:block}
@@ -1210,6 +1227,7 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
     </div>
     <div id="radio" role="button" aria-label="Changer de station, couper ou rallumer la radio"><b>Radio Sarment</b><span>La musette qui décoiffe</span></div>
     <p id="sous-titre" aria-live="polite"></p>
+    <div id="tv-jauge" role="status" hidden><b></b><div><i class="tv-z" hidden></i><i class="tv-f"></i></div><span class="tv-m" hidden></span></div>
     <div id="carnet" role="status"><i aria-hidden="true"></i><b><span id="carnet-t"></span><small id="carnet-p"></small></b><span id="carnet-s"></span></div>
     <div id="banniere" aria-live="polite"><b id="ban-t"></b><span id="ban-s"></span></div>
     <!-- mission 5 : le ticket du pont-bascule de la coopérative, la jauge de la citerne (main.js : ticket5) -->

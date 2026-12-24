@@ -51,6 +51,9 @@
 //             lettres, les publicités), une corbeille qui roule, le vélo au pas et lancé, la sauvegarde, le coût, l'équipe
 //             qui ramasse et relève ; captures en plein envol, de près et depuis la caméra du jeu
 //   taille2   la taille jouée de travers (24/12/2026) : le téléphone, Échap et une photo en pleine taille, « Finir le rang »
+//   travaux   les travaux du domaine (27/12/2026, travaux.js) : les six missions annexes par le vrai chemin (la découverte au
+//             tableau, dans l'appli Missions, au GPS ; le geste, le bilan, la vente, les succès ; le lendemain ; les fautes ;
+//             le téléphone, Échap, le manche, la nuit, la mission en cours ; la sauvegarde à part ; la légèreté) ; captures
 //             touché deux fois, arrêté, repris, la nuit, la neige, pendant la mission 2, dormir puis « Continuer » ; captures
 //   carnet    le carnet (succes.js, 24/12/2026) : des succès gagnés par le jeu, le bandeau qui attend la fin d'un geste, l'appli
 //             (familles, cachés, paliers, statistiques), les événements tg-succes, la garde (page rechargée, mission rejouée,
@@ -2706,7 +2709,7 @@ if (scenario === 'carnet') {
   await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
   await etape('départ', () => {
     const S = CL.succes, T = S.LISTE, fam = new Set(T.map(s => s.famille)), log = [];
-    log.push([`la liste : ${T.length} succès, ${fam.size} familles, ${T.filter(s => s.cache).length} cachés, ${T.filter(s => s.paliers.length > 1).length} à paliers`, T.length >= 40 && T.length <= 55 && fam.size === 7 && new Set(T.map(s => s.cle)).size === T.length]);
+    log.push([`la liste : ${T.length} succès, ${fam.size} familles, ${T.filter(s => s.cache).length} cachés, ${T.filter(s => s.paliers.length > 1).length} à paliers`, T.length >= 40 && T.length <= 65 && fam.size === 7 && new Set(T.map(s => s.cle)).size === T.length]);
     const F = S.familles(), tous = F.flatMap(f => f.liste);
     log.push(['chaque succès a son titre et sa ligne, chaque caché son indice ; chaque statistique son nom', tous.length === T.length && tous.every(x => x.titre && x.texte && x.texte !== 'undefined') && S.stats().every(x => x.nom && x.valeur)]);
     log.push(['rien de gagné : pas de ligne à l\'accueil', S.gagnes === 0 && document.getElementById('acc-carnet').textContent === '']);
@@ -16225,6 +16228,276 @@ if (scenario === 'taille2') {
   });
   for (const [msg, c] of r5) ok(c, msg);
   await capture('sous-la-neige');
+}
+if (scenario === 'travaux') {
+  // Les travaux du domaine (27/12/2026, travaux.js) : six missions annexes jouées par le vrai chemin (l'étiquette touchée
+  // ou la touche E, les choix touchés un à un), leur découverte (le tableau, l'appli Missions, le GPS, la balise), leur fin
+  // (le bilan, la vente, les succès), le lendemain (ils reviennent), les fautes, les interruptions (le téléphone, Échap,
+  // le manche, la nuit, la mission en cours), la sauvegarde à part (« Continuer », l'export, une valeur abîmée), la
+  // légèreté (rien de construit avant d'approcher, le coût loin du domaine). SANSVUES=1 : sans les captures.
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  const prep = () => ev(() => {
+    const T = CL.travaux, ct = CL.ctrl, J = CL.jeu, X = window.TV = {};
+    X.step = n => CL.step(n);
+    X.att = (f, n = 4000) => { for (let i = 0; i < n && !f(); i++) CL.step(1); return !!f(); };
+    X.etqs = () => [...document.querySelectorAll('.etiquette.action:not([hidden])')].map(e => e.textContent.replace(/E$/, ''));
+    // (on ne touche que ce qu'on voit : l'étiquette posée à l'écran)
+    X.toucher = el => { for (let i = 0; i < 180 && (el.hidden || !el.getBoundingClientRect().width); i++) CL.step(1); const r = el.getBoundingClientRect(); ct.touchers.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); CL.step(2); };
+    X.tap = (i = 0) => X.toucher(T.etqs[i].el);          // un choix touché
+    X.commencer = () => X.toucher(T.etq.el);             // l'étiquette du travail touchée
+    X.E = () => { ct.actions.push('agir'); CL.step(2); }; // la touche E
+    X.ban = () => document.querySelector('#ban-t').textContent + ' | ' + document.querySelector('#ban-s').textContent;
+    X.niveau = cle => { for (const F of CL.succes.familles()) for (const x of F.liste) if (x.cle === cle) return x.niveau; return -1; };
+    X.aller = (x, z, h = 0) => { CL.teleporter(x, z, h); CL.step(45); return T.offre ? T.offre.txt : null; };
+    X.heure = h => { J.minutes = Math.floor(J.minutes / 1440) * 1440 + h * 60; CL.step(35); };
+    X.calme = () => { CL.hud.vider(); CL.step(30); };
+    X.missions = () => { CL.tel.app = 'missions'; if (!CL.tel.ouvert) CL.tel.basculer(); CL.tel.app = 'missions'; CL.tel.afficher(); CL.step(4); const e = document.querySelector('.ms.tv'), t = e ? e.innerText : ''; return t; };
+    X.fermer = () => { if (CL.tel.ouvert) CL.tel.fermer(); CL.step(10); };
+    X.vus = () => T.liste.filter(W => W.g).map(W => W.id).join(',');
+    // les travaux joués sans faute (les mêmes gestes que le joueur)
+    X.ouillage = (deborde = -1) => {
+      const W = T.par.ouillage;
+      for (let k = 0; k < 5; k++) {
+        if (!X.att(() => W.e === 'bonde' && T.nChoix === 1)) return 'pas de bonde ' + k;
+        X.tap(); X.att(() => W.e === 'pret' && T.nChoix === 1); X.tap();
+        if (k === deborde) X.att(() => W.e === 'bouche'); else { X.att(() => W.niv >= 0.955); if (k % 2) ct.touchers.push({ x: 6, y: innerHeight - 6 }); else X.tap(); CL.step(2); }
+      }
+      return X.att(() => !T.actif) ? 'fini' : 'pas fini';
+    };
+    X.soutirage = (quand = 0.4) => {
+      const W = T.par.soutirage;
+      for (const e of ['pret', 'pret2', 'pret3']) { if (!X.att(() => W.e === e && T.nChoix === 1)) return 'pas ' + e; X.E(); }
+      X.att(() => W.e === 'pompe' && W.tP >= W.tT + quand); const vu = W.tuyau.visible && W.regard.visible; X.E();
+      X.att(() => W.e === 'pret' && T.nChoix === 1); X.E();
+      return (X.att(() => !T.actif) ? 'fini' : 'pas fini') + (vu ? '' : ' (tuyau pas vu)');
+    };
+    X.palissage = (rate = false) => {
+      const W = T.par.palissage;
+      for (let p = 0; p < 3; p++) {
+        if (!X.att(() => W.e === 'masse')) return 'pas de masse ' + p;
+        if (rate && p === 0) { X.att(() => W.s < 0.2 && W.coup <= 0); X.E(); X.step(30); }
+        for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } }
+        X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E();
+      }
+      if (!X.att(() => W.e === 'tend' && T.nChoix === 2)) return 'pas de tendeur';
+      for (let n = 0; n < 12 && W.fil < 0.74; n++) X.tap(0);
+      // (au clavier : la flèche choisit le premier, puis passe au second, E valide)
+      ct.kx = 1; CL.step(2); ct.kx = 0; CL.step(2); ct.kx = 1; CL.step(2); ct.kx = 0; CL.step(2); const sel = T.sel; X.E();
+      return (X.att(() => !T.actif) ? 'fini' : 'pas fini') + ' sel ' + sel;
+    };
+    X.lavage = () => {
+      const W = T.par.lavage;
+      for (let n = 0; n < 8; n++) { if (!X.att(() => W.e === 'poste' && T.nChoix > 0 && W.cible < 0)) return 'pas de boue ' + n; X.tap(0); X.att(() => W.cible < 0); }
+      return X.att(() => !T.actif) ? 'fini' : 'pas fini';
+    };
+    X.bonne = W => [0, 1, 2].findIndex(n => W.ordre[(n + W.k) % 3] === 0);
+    X.caveau = (faux = false) => {
+      const W = T.par.caveau;
+      for (let k = 0; k < 3; k++) {
+        if (!X.att(() => W.e === 'choix' && T.nChoix === 3)) return 'pas de demande ' + k;
+        if (faux && k === 0) { X.tap(2); X.step(10); }
+        X.tap(k);
+        if (!X.att(() => W.e === 'question' && T.nChoix === 3)) return 'pas de question ' + k;
+        X.tap(faux ? (X.bonne(W) + 1) % 3 : X.bonne(W));
+      }
+      return X.att(() => !T.actif, 6000) ? 'fini' : 'pas fini';
+    };
+    X.colis = (faux = false) => {
+      const W = T.par.colis, V = ['rouge', 'blanc', 'cremant'];
+      for (let k = 0; k < 3; k++) {
+        if (!X.att(() => W.e === 'choix' && W.k === k && T.nChoix === 3)) return 'pas de colis ' + k;
+        if (faux && k === 0) { X.tap(2); X.step(8); }
+        for (const v of [...W.reste]) { X.tap(V.indexOf(v)); X.step(22); }
+      }
+      return X.att(() => !T.actif) ? 'fini' : 'pas fini';
+    };
+    // le tracteur ou le van amené quelque part par le vrai chemin (monter, rouler, descendre)
+    X.garer = (genre, x, z, h) => { const ok = CL.remonter(genre); CL.teleporter(x, z, h); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(10); return ok && !J.auVolant; };
+  });
+  await prep();
+  // 1. la découverte, la légèreté
+  const r1 = await ev(() => {
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, S = CL.scene;
+    try {
+      const n0 = S.children.length;
+      CL.jouer(); X.step(90);
+      const debut = X.vus(), t0 = X.missions(); X.fermer();
+      log.push([`au départ (17 h 40, le premier soir) : rien de connu (« ${t0.split('\n').filter(l => l === '???').length} » fois « ??? » dans l'appli Missions), seul le nettoyeur est posé (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, t0.split('\n').filter(l => l === '???').length === 6 && debut === 'lavage' && !!T.tableau && !T.caveau.present && t0.includes('0 sur 6')]);
+      // loin du domaine : rien de construit, presque rien de calculé
+      CL.teleporter(95, -14, 0); X.step(60);
+      const n1 = S.children.length; let t = performance.now();
+      for (let i = 0; i < 20000; i++) { T.chercher(true); T.maj(1 / 60, i / 60); }
+      const us = (performance.now() - t) / 20000 * 1000;
+      log.push([`au bourg : aucun objet de plus dans la scène (${S.children.length - n1}), chercher et maj ${us.toFixed(2)} µs par image, aucune offre (${T.offre === null})`, S.children.length === n1 && us < 4 && T.offre === null]);
+      const gps = CL.gps.lieux.filter(r => String(r.id).startsWith('tv-')).map(r => r.nom);
+      log.push([`le GPS connaît le tableau et les six travaux (${gps.length} : ${gps.slice(0, 3).join(', ')}...)`, gps.length === 7]);
+      // le tableau : la balise de loin, « Lire le tableau » de près
+      X.heure(10.5); X.aller(-83, -58.5, 2.3); X.step(40);
+      const bal = T.etqBalise.vu ? T.etqBalise.el.textContent : '';
+      const o = X.aller(-77.6, -63.6, 2.3); X.commencer(); X.step(10);
+      const t1 = X.missions(), lu = T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), ban = X.ban();
+      log.push([`la balise à huit mètres (« ${bal} »), « ${o} » touché : la bannière (« ${ban} »), tout est connu (${lu}), l'appli liste les six (« À faire » ${t1.split('À faire').length - 1} fois, plus de « ??? » : ${!t1.includes('???')})`, /tableau des travaux · \d+ m/.test(bal) && o === 'Lire le tableau' && ban.startsWith('Travaux du domaine') && lu && t1.split('À faire').length - 1 === 6 && !t1.includes('???')]);
+      // « Y aller » : le GPS y mène, le téléphone se range
+      const bt = document.querySelector('.ms.tv [data-a="tv-aller:palissage"]'); bt.click(); X.step(10);
+      const nav = CL.gps.nav;
+      log.push([`« Y aller » sur le palissage : le GPS guide (« ${nav && nav.nom} »), le téléphone rangé (${!CL.tel.ouvert})`, !!nav && nav.id === 'tv-palissage' && !CL.tel.ouvert]);
+      CL.gps.arreter(true); X.calme();
+      log.n0 = n0;
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r1) ok(c, msg);
+  // 2. les six travaux, sans faute, par le vrai chemin
+  const r2 = await ev(() => {
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, j = J.joueur, E = T.E, ct = CL.ctrl;
+    try {
+      // l'ouillage : l'étiquette et les choix touchés, « Arrêter » ou un toucher ailleurs
+      let o = X.aller(-71.2, -42.0, 0); X.commencer(); const actif = T.actif === T.par.ouillage, geste = T.c.gestes.actif;
+      let f = X.ouillage(); X.step(5);
+      let W = T.par.ouillage;
+      log.push([`l'ouillage : « ${o} », le geste (${actif}, ${geste}), cinq barriques au ras (${W.bons}), ${f} : « ${X.ban()} », compté (${E.f.ouillage}), trois étoiles (${E.m.ouillage}), l'ouillette rangée (${!!W.g && !W.g.visible}), les mains libres (${j.outil === null}), le succès (${X.niveau('tv-ouillage')})`,
+        o === 'Ouiller les barriques' && actif && geste && W.bons === 5 && f === 'fini' && X.ban().includes('★★★') && X.ban().includes('5 barriques sur 5') && E.f.ouillage === 1 && E.m.ouillage === 3 && !!W.g && !W.g.visible && j.outil === null && X.niveau('tv-ouillage') === 1]);
+      X.calme(); const o2 = X.aller(-71.2, -42.0, 0), tm = X.missions(); X.fermer();
+      log.push([`fait aujourd'hui : plus d'étiquette devant les barriques (${o2}), l'appli le dit (${tm.includes('Fait aujourd\'hui')}), « Fait une fois » (${tm.includes('Fait une fois')})`, o2 === null && tm.includes('Fait aujourd\'hui') && tm.includes('Fait une fois')]);
+      // le soutirage : à la touche E
+      o = X.aller(-69.2, -46.3, 1.5); X.E(); f = X.soutirage(); W = T.par.soutirage;
+      log.push([`le soutirage, à la touche E : « ${o} », ${f}, la pompe coupée quand le vin se trouble (« ${W.res} »), « ${X.ban()} », le tuyau rangé (${!W.g.visible})`, o === 'Soutirer la cuve' && f === 'fini' && W.res === 'bien' && X.ban().includes('★★★') && E.f.soutirage === 1 && !W.g.visible && X.niveau('tv-soutirage') === 1]);
+      X.calme();
+      // le palissage : dans les vignes, la masse au bon moment, les agrafes, le tendeur (deux choix : la flèche, E)
+      W = T.par.palissage; const s = W.site();
+      o = X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); f = X.palissage();
+      log.push([`le palissage : « ${o} », ${f}, trois piquets droits (${W.bons}), six agrafes (${W.agrafes.filter(a => a.visible).length}), le fil tendu (${W.fil.toFixed(2)}), « ${X.ban()} », les piquets restent (${W.piquets.every(p => p.visible)}), la masse rangée (${!W.masse.visible})`,
+        o === 'Réparer le palissage' && f === 'fini sel 1' && W.bons === 3 && W.agrafes.filter(a => a.visible).length === 6 && W.fil >= 0.72 && W.fil <= 0.9 && X.ban().includes('★★★') && W.piquets.every(p => p.visible) && !W.masse.visible && E.f.palissage === 1]);
+      X.calme();
+      // le tracteur à laver : pas sur l'aire, on le dit ; amené sur l'aire, le tour en trois postes
+      W = T.par.lavage;
+      o = X.aller(-87.7, -69.3, -1.5); const non = !!T.offre && !!T.offre.non; X.commencer(); X.step(10); const refus = !T.actif && CL.hud.parle;
+      const gare = X.garer('tracteur', -86, -66.6, Math.PI), sur = W.surAire();
+      X.calme(); X.aller(-87.7, -69.3, -1.5); const monter = X.etqs().join('|'); X.commencer(); const boue = W.boue ? W.boue.filter(m => m.visible).length : 0;
+      f = X.lavage();
+      log.push([`le tracteur à laver : au hangar, « ${o} » dit où le laver (${non}, ${refus}) ; amené sur l'aire (${gare}, ${sur}), une seule étiquette au nettoyeur (« ${monter} »), huit plaques de boue (${boue}), ${f}, « ${X.ban()} », plus de boue (${W.boue.every(m => !m.visible)}), la lance rangée (${!W.lance.visible && W.lanceRangee.visible})`,
+        o === 'Laver le tracteur' && non && refus && gare && sur && monter === 'Laver le tracteur' && boue === 8 && f === 'fini' && X.ban().includes('★★★') && W.boue.every(m => !m.visible) && !W.lance.visible && W.lanceRangee.visible && E.f.lavage === 1]);
+      X.calme();
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
+  });
+  for (const [msg, c] of r2) ok(c, msg);
+  const r3 = await ev(() => {
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, j = J.joueur, E = T.E;
+    try {
+      // les visiteurs : le couple dans la cour, trois vins, trois questions, trois cartons
+      let W = T.caveau; X.aller(-88.5, -47.5, -2.2); X.step(80);
+      const la = W.present && W.gens.every(p => p.m.groupe.visible), v0 = J.ventes, verres0 = CL.succes.stats().find(s => s.cle === 'verres');
+      let o = X.aller(-91.2, -50.6, -2.2); X.commencer(); let f = X.caveau();
+      const dehors = W.gens.every(p => !CL.col.resoudre({ x: p.pos.x, z: p.pos.z }, 0.2, true, 0));
+      log.push([`les visiteurs au caveau : le couple est là (${la}), « ${o} », ${f}, six bonnes réponses (${W.score}), trois cartons : ${(J.ventes - v0).toFixed(2)} € de ventes, « ${X.ban()} », le personnage n'a pas bu (${!(j.verre > 0)}), ils repartent (${W.partis})`,
+        la && o === 'Accueillir les visiteurs' && f === 'fini' && W.score === 6 && Math.abs(J.ventes - v0 - 185) < 0.01 && X.ban().includes('★★★') && X.ban().includes('185,00 €') && !(j.verre > 0) && W.partis && E.f.caveau === 1 && X.niveau('tv-caveau') === 1]);
+      X.calme(); const o2 = X.aller(-91.2, -50.6, -2.2);
+      X.att(() => !W.gens[0].m.groupe.visible, 6000);
+      log.push([`partis par le portail (${!W.gens[0].m.groupe.visible}), plus rien à leur proposer (${o2})`, !W.gens[0].m.groupe.visible && o2 === null]);
+      // les colis : préparés à la table, chargés dans le van, déposés au tabac-presse
+      W = T.par.colis; X.aller(-72.4, -53.4, 3.1); X.step(60);
+      o = X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix'); const bon = T.etqInfo.el.textContent; f = X.colis();
+      log.push([`les colis : la table dans la halle (${!!W.g && W.table.visible}), « ${o} », le bon (« ${bon} »), ${f}, trois colis empilés (${W.pile.count}), l'étape gardée (${E.e.colis}), pas encore compté (${E.f.colis || 0})`, !!W.g && o === 'Préparer les colis' && bon === 'Mme Roux, à Nantes : 2 rouges, 1 blanc' && f === 'fini' && W.pile.count === 3 && E.e.colis === 1 && !E.f.colis]);
+      X.calme(); o = X.aller(-72.7, -56.3, -1.5); const loin = !!T.offre && !!T.offre.non;
+      const gare = X.garer('van', -81.5, -55.5, 0);
+      X.aller(-72.7, -56.3, -1.5); X.commencer(); CL.finirGeste(3000); X.step(10);
+      log.push([`« ${o} » : le van au parking, on dit de l'approcher (${loin}) ; garé devant le chai (${gare}), les colis portés par la grande porte : l'étape ${E.e.colis}, la pile partie (${W.pile.count}), les colonnes du van libres (${W.van.m.cartons.every(c => !c.visible)})`, o === 'Charger les colis dans le van' && loin && gare && E.e.colis === 2 && W.pile.count === 0 && W.van.m.cartons.every(c => !c.visible)]);
+      const tb = W.tabac, v0c = J.ventes; X.calme();
+      const gare2 = X.garer('van', tb.x - 3, tb.z + 7.5, Math.PI / 2);
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 20 * 60; o = X.aller(tb.x, tb.z + 0.5, Math.PI); const ferme = !!T.offre && T.offre.non === CL.travaux.c.tabacOuvert && false || (!!T.offre && !!T.offre.non);
+      X.heure(11.5); X.aller(tb.x, tb.z + 0.5, Math.PI); const ouvert = !!T.offre && !T.offre.non; X.commencer(); CL.finirGeste(3000); X.step(20);
+      log.push([`au tabac-presse des Varennes (le van garé devant : ${gare2}) : « ${o} », fermé à 20 h (${ferme}), ouvert à 11 h 30 (${ouvert}) ; déposés : ${(J.ventes - v0c).toFixed(2)} € de ventes, « ${X.ban()} », l'étape finie (${E.e.colis === undefined}), comptés (${E.f.colis})`,
+        gare2 && o === 'Déposer les colis' && ferme && ouvert && Math.abs(J.ventes - v0c - 92.5) < 0.01 && X.ban().includes('92,50 €') && X.ban().includes('★★★') && E.e.colis === undefined && E.f.colis === 1]);
+      const st = CL.succes.stats().find(s => s.cle === 'tvFaits');
+      log.push([`les six faits : ${T.faits} sur ${T.total}, les succès (tous : ${X.niveau('tvTous')}, sans faute : ${X.niveau('tvOr')} étoiles, faits : ${X.niveau('tvFaits')}), la statistique (« ${st && st.nom} » : ${st && st.valeur})`, T.faits === 6 && X.niveau('tvTous') === 1 && X.niveau('tvOr') === 3 && X.niveau('tvFaits') === 1 && !!st && st.valeur === '6']);
+      X.calme();
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
+  });
+  for (const [msg, c] of r3) ok(c, msg);
+  // 3. le lendemain : ils reviennent ; les fautes ; les interruptions
+  const r4 = await ev(() => {
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, j = J.joueur, E = T.E, ct = CL.ctrl, tel = CL.tel;
+    try {
+      CL.remonter('van'); CL.teleporter(-108, -38.5, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); // (le van rentré au domaine)
+      CL.dormir(); X.step(30); X.heure(10.5);
+      const jour = Math.floor(J.minutes / 1440), tm = X.missions(); X.fermer();
+      let W = T.par.ouillage, o = X.aller(-71.2, -42.0, 0);
+      log.push([`le lendemain (jour ${jour}) : les travaux sont de nouveau à faire (« À faire » ${tm.split('À faire').length - 1} fois), « ${o} » revient`, jour === 1 && tm.split('À faire').length - 1 === 6 && o === 'Ouiller les barriques']);
+      // le téléphone ouvert en plein geste : tout est rangé, rien n'est compté
+      X.commencer(); X.att(() => W.e === 'bonde' && T.nChoix === 1); X.tap(); X.att(() => W.e === 'pret'); X.tap(); X.step(20);
+      const verse = W.e === 'verse' && W.filet.visible; ct.actions.push('tel'); X.step(30);
+      const t1 = tel.ouvert && !T.actif && !T.c.gestes.actif && !W.g.visible && j.outil === null && E.f.ouillage === 1 && document.querySelector('#tv-jauge').hidden && X.etqs().length === 0;
+      ct.actions.push('tel'); X.step(40); const o1 = T.offre && T.offre.txt;
+      log.push([`le téléphone ouvert pendant qu'on verse (${verse}) : il s'ouvre, le geste est fini, l'ouillette et la jauge rangées, rien de compté (${t1}) ; refermé, « ${o1} » revient`, verse && t1 && o1 === 'Ouiller les barriques']);
+      // Échap, puis le manche poussé
+      X.commencer(); X.att(() => W.e === 'bonde'); ct.actions.push('echap'); X.step(20); const e1 = !T.actif && !W.g.visible;
+      X.commencer(); X.att(() => W.e === 'bonde'); X.step(40); ct.jx = 0.9; X.step(6); ct.jx = 0; X.step(20); const e2 = !T.actif && !W.g.visible && E.f.ouillage === 1;
+      log.push([`Échap arrête le geste (${e1}), le manche poussé aussi (${e2})`, e1 && e2]);
+      // une barrique qui déborde : le verdict, deux étoiles, le meilleur bilan gardé
+      X.calme(); X.aller(-71.2, -42.0, 0); X.commencer(); let f = X.ouillage(1);
+      log.push([`refait, une barrique qui déborde : ${f}, quatre au ras (${W.bons}), « ${X.ban()} », deux fois fait (${E.f.ouillage}), le meilleur bilan gardé (${E.m.ouillage})`, f === 'fini' && W.bons === 4 && X.ban().includes('★★☆') && E.f.ouillage === 2 && E.m.ouillage === 3]);
+      // la pompe coupée trop tôt
+      X.calme(); X.aller(-69.2, -46.3, 1.5); X.E(); f = X.soutirage(-3); W = T.par.soutirage;
+      log.push([`le soutirage coupé trois secondes trop tôt : « ${W.res} », « ${X.ban()} »`, f === 'fini' && W.res === 'tot' && X.ban().includes('★★☆') && X.ban().includes('il en reste sur les lies')]);
+      // un coup de masse de travers
+      X.calme(); W = T.par.palissage; const s = W.site(); X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); f = X.palissage(true);
+      log.push([`le palissage, un coup donné la masse en bas : ${f}, deux piquets droits sur trois (${W.bons}), « ${X.ban()} »`, f.startsWith('fini') && W.bons === 2 && X.ban().includes('★★☆')]);
+      // la mission en cours occupée (un appel) : pas de travail ; libérée : il revient
+      X.calme(); const M = CL.mission, av = M.appelEnCours;
+      X.aller(-87.7, -69.3, -1.5); const libre = T.offre && T.offre.txt; M.appelEnCours = true; X.step(5); const pris = T.offre; M.appelEnCours = av; X.step(5);
+      log.push([`la mission occupée (un appel en cours) : plus de travail proposé (${pris === null}) ; libérée, « ${libre} » revient (${!!T.offre})`, libre === 'Laver le tracteur' && pris === null && !!T.offre]);
+      // la nuit : rien n'est proposé, l'appli dit les heures
+      X.heure(19.5); const nuit = [[-87.7, -69.3], [-72.1, -55.0], [-91.2, -50.6]].map(([x, z]) => X.aller(x, z, 0)); const tn = X.missions(); X.fermer();
+      X.heure(6); const matin = X.aller(-87.7, -69.3, 0); X.heure(10.5);
+      log.push([`à 19 h 30, rien n'est proposé au nettoyeur, à la table, dans la cour (${nuit.join(', ')}) ; l'appli dit les heures (${tn.includes('De 7 h 30 à 18 h 30')}) ; à 6 h non plus (${matin})`, nuit.every(x => x === null) && tn.includes('De 7 h 30 à 18 h 30') && matin === null]);
+      // les portes ouvertes dans la cour : pas de visiteurs (le couple n'arrive pas sous les yeux : on regarde ailleurs, puis on revient)
+      const c0 = T.c.cour; X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(40); const avant = T.caveau.present; T.c.cour = () => true; CL.teleporter(95, -14, 0); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(80); const pendant = T.caveau.present; T.c.cour = c0;
+      log.push([`le lendemain le couple revient (${avant}) ; la cour prise par les portes ouvertes (simulé) : pas de barrique ni de visiteurs (${!pendant})`, avant && !pendant]);
+      // les colis préparés (une faute), puis on dort : l'étape tient ; la partie enregistrée
+      X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); f = X.colis(true);
+      log.push([`les colis refaits avec une bouteille de trop touchée : ${f}, refusée (${T.par.colis.fautes} faute), l'étape ${E.e.colis}`, f === 'fini' && T.par.colis.fautes === 1 && E.e.colis === 1]);
+      CL.dormir(); X.step(30); X.heure(10.5); CL.sauver();
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
+  });
+  for (const [msg, c] of r4) ok(c, msg);
+  // 4. la sauvegarde, à part de la partie : la page rechargée, « Continuer »
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre(); await prep();
+  const r5 = await ev(() => {
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, E = T.E, S = CL.SAUVE;
+    try {
+      const cont = document.querySelector('#jouer-t').textContent; document.querySelector('#jouer').click(); X.step(40); X.heure(10.5);
+      const W = T.par.colis; X.aller(-72.4, -53.4, 3.1); X.step(60); const o = X.aller(-72.7, -56.3, -1.5);
+      log.push([`« ${cont} » : les travaux gardés (ouillage ${E.f.ouillage} fois, ${T.faits} sur 6, le tableau lu : ${E.t}), les colis toujours prêts (étape ${E.e.colis}, ${W.pile ? W.pile.count : 0} sur la pile, « ${o} »)`, cont === 'Continuer' && E.f.ouillage === 2 && T.faits === 6 && E.t === 1 && E.e.colis === 1 && !!W.pile && W.pile.count === 3 && o === 'Charger les colis dans le van']);
+      const brut = localStorage.getItem('tournee-generale-travaux'), lu = S.lireExport(S.exporter());
+      log.push([`gardés sous leur propre clé (${!!brut && JSON.parse(brut).f.ouillage === 2}), dans l'export de « Ma partie » (${!!lu && !!lu.travaux && lu.travaux.f.ouillage === 2})`, !!brut && JSON.parse(brut).f.ouillage === 2 && !!lu && !!lu.travaux && lu.travaux.f.ouillage === 2]);
+      localStorage.setItem('tournee-generale-travaux', '{"v":1,"f":{"ouillage":"<img src=x>"}}'); const abime = S.travaux;
+      localStorage.setItem('tournee-generale-travaux', '{"v":1,"f":{"__proto__x":1e999}}'); const abime2 = S.travaux;
+      localStorage.setItem('tournee-generale-travaux', brut);
+      log.push([`une valeur abîmée dans le navigateur est ignorée (${abime === null}, ${abime2 === null}), la bonne relue (${!!S.travaux})`, abime === null && abime2 === null && !!S.travaux]);
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
+  });
+  for (const [msg, c] of r5) ok(c, msg);
+  // 5. les captures : chaque travail au milieu du geste (rien n'est contrôlé ici)
+  if (!process.env.SANSVUES) {
+    const vue = async (nom, f) => { const r = await ev(f); if (r) console.log('  (' + nom + ' : ' + r + ')'); await capture('travaux-' + nom); };
+    await ev(() => { const T = CL.travaux, X = window.TV; CL.dormir(); X.step(30); X.heure(10.5); X.arret = () => { CL.ctrl.actions.push('echap'); CL.step(40); CL.hud.vider(); CL.hud.tBan = 0.01; CL.step(40); }; });
+    await vue('tableau', () => { const X = window.TV; X.aller(-77.9, -63.3, 2.3); CL.step(30); });
+    await vue('ouillage', () => { const T = CL.travaux, X = window.TV, W = T.par.ouillage; X.aller(-71.2, -42.0, 0); X.commencer(); X.att(() => W.e === 'bonde' && T.nChoix === 1); X.tap(); X.att(() => W.e === 'pret'); X.tap(); X.att(() => W.niv > 0.8); });
+    await vue('soutirage', () => { const T = CL.travaux, X = window.TV, W = T.par.soutirage; X.arret(); X.aller(-69.2, -46.3, 1.5); X.E(); for (const e of ['pret', 'pret2', 'pret3']) { X.att(() => W.e === e && T.nChoix === 1); X.E(); } X.att(() => W.tP > W.tT + 0.6); });
+    await vue('palissage', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage, s = W.site(); X.arret(); X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); X.att(() => W.e === 'masse'); X.att(() => W.s > 0.88); X.E(); X.step(30); X.att(() => W.s > 0.7 && W.coup <= 0); });
+    await vue('palissage-fil', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage; X.palissageJusquAuFil = 1; for (let p = 0; p < 3; p++) { for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } } X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E(); X.att(() => W.e === 'masse' || W.e === 'tend'); } X.att(() => W.e === 'tend' && T.nChoix === 2); X.tap(0); X.tap(0); X.step(30); });
+    await vue('lavage', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; X.arret(); X.garer('tracteur', -86, -66.6, Math.PI); X.aller(-87.7, -69.3, -1.5); X.commencer(); X.att(() => W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
+    await vue('lavage-arriere', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; for (let n = 0; n < 2; n++) { X.att(() => W.cible < 0 && T.nChoix > 0); X.tap(0); } X.att(() => W.k === 1 && W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
+    await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); X.aller(-88.5, -47.5, -2.2); X.step(80); X.aller(-91.2, -50.6, -2.2); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.step(50); });
+    await vue('caveau-verre', () => { const T = CL.travaux, X = window.TV; X.tap(0); X.step(170); });
+    await vue('caveau-question', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.att(() => W.e === 'question' && T.nChoix === 3); X.step(40); });
+    await vue('colis', () => { const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
+    await vue('missions', () => { const X = window.TV; X.arret(); X.missions(); const e = document.querySelector('.ms.tv'); if (e) e.scrollIntoView(); });
+  }
 }
 if (scenario === 'gps') {
   // Le GPS du téléphone (gps.js ; Teddy, 26/12/2026 : « quand on clique dessus il faut simuler le fait qu'on prenne son

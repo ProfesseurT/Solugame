@@ -120,6 +120,7 @@ export class Telephone {
     const m = this.jeu.mission, R = this.jeu.traitement, H = this.H;
     if (!m.peutFermer() && (nom === 'accueil' || nom === 'ouvrir')) return; // pendant un appel, on reste en ligne
     if (nom.startsWith('r-')) { if (this.jeu.restos && this.jeu.restos.action(this, nom, arg)) this.afficher(); return; } // les restaurateurs du coin
+    if (nom.startsWith('tv-')) { this.jeu.travaux.action(nom, arg); return; } // les travaux du domaine (travaux.js) : « Y aller »
     if (nom.startsWith('gps-')) { this.jeu.gps.action(nom, arg); return; } // le GPS (gps.js) : il redessine lui-même sa carte
     if (this.app === 'gps' && (nom === 'accueil' || nom === 'ouvrir')) this.jeu.gps.quitter();
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
@@ -805,7 +806,8 @@ export class Telephone {
       return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${rec}${bts}</div>`;
     }).join('');
     const resto = this.jeu.restos ? this.jeu.restos.ligneMissions() : ''; // (hors mission : les restaurateurs du coin, dès le premier rencontré)
-    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
+    const tv = this.jeu.travaux ? this.jeu.travaux.ligneMissions() : ''; // (les travaux du domaine : travaux.js)
+    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${tv}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
   }
   // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
   // ses étoiles et où l'on en est du suivant), les statistiques
