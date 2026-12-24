@@ -18699,9 +18699,10 @@ if (scenario === 'cuma') {
     M.forcer(b2); b2.du = J.minutes + 600; // (l'équipe ne vient pas tout de suite)
     CL.teleporter(150, -293.5, -Math.PI / 2); CL.step(10);
     for (const w of CL.voitures()) w.x = w.sens > 0 ? 400 : -400;
-    const n0 = M.stats.renverses, cible = J.lieux.van;
+    const n0 = M.stats.renverses, cible = J.lieux.van, debout = M.liste.filter(it => it.etat === 'debout');
     const r = TCU.aller(cible, 60 * 240);
-    log.push([`en van, de la cour de la coopérative au domaine en conduite assistée : ${r.t} s, arrêté à ${r.d} m (en ${r.x}, ${r.z}), le plus long arrêt ${r.arret} s ; aucun choc (${r.chocs}) ; rien de renversé en route (${M.stats.renverses - n0})`, r.ok && M.stats.renverses === n0]);
+    const tombes = debout.filter(it => it.etat !== 'debout').map(it => ` : ${it.genre} ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`).join('');
+    log.push([`en van, de la cour de la coopérative au domaine en conduite assistée : ${r.t} s, arrêté à ${r.d} m (en ${r.x}, ${r.z}), le plus long arrêt ${r.arret} s ; aucun choc (${r.chocs}) ; rien de renversé en route (${M.stats.renverses - n0}${tombes})`, r.ok && M.stats.renverses === n0]);
     window.TCU.b2 = b2;
     CL.agir(); CL.finirGeste(); CL.step(5);
     return log;
