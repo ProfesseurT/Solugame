@@ -5523,7 +5523,7 @@ if (scenario === 'budget') {
     // bord de l'avenue), la Croix-Verte (le boulevard du Midi), les Varennes (les Hauts et la Garenne), les triangles de la
     // rue du Pressoir et, au palier faible, de la place ; les géométries, les tampons, les sommets (2 069 k mesurés pour
     // 2 069). Les autres plafonds sont ceux du lot du moteur.)
-    moyen: { vues: [[172, 440], [225, 722], [227, 973], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596]], geoMo: 106, texMo: 85, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 68, koImage: 300, construction: 12000 },
+    moyen: { vues: [[172, 440], [225, 780] /* (722 au lot du moteur ; 723 à 729 k mesurés après la passe d'ensemble : la façade nord de Solumatic, trois cyclistes, trois panneaux) */, [227, 973], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596]], geoMo: 106, texMo: 85, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 68, koImage: 300, construction: 12000 },
     faible: { vues: [[79, 225], [125, 431], [108, 445], [94, 437], [105, 343], [122, 560], [73, 200], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228]], geoMo: 106, texMo: 81, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
