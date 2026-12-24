@@ -1082,6 +1082,17 @@ class OsPerso extends THREE.Bone {
     r._onChange(() => q.setFromEuler(r, false));
     q._onChange(() => { r.perime = true; });
     Object.defineProperty(this, 'rotation', { configurable: true, enumerable: true, value: r });
+    // (27/12/2026, le lot du moteur) Un os n'a rien à dessiner : « caché », three.js ne descend plus dans le squelette en
+    // cherchant quoi dessiner (ni pour l'image, ni pour la carte d'ombre). Au bourg, sur 2 078 objets visités à chaque image,
+    // 1 498 étaient des os. Ses matrices n'en dépendent pas (main.js descend lui-même, sans regarder `visible`).
+    this.visible = false;
+  }
+  // un objet accroché à un os (la cigarette, le casque du cycliste, le verre d'un visiteur) : sa lignée d'os redevient
+  // visible, lui seul sera trouvé
+  add(o) {
+    super.add(o);
+    if (!o.isBone) for (let b = this; b && b.isBone; b = b.parent) b.visible = true;
+    return this;
   }
 }
 // Le groupe d'un personnage : caché (lui, ou son maillage : trop loin, derrière une cloison), il ne fait plus recalculer
