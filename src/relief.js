@@ -79,6 +79,22 @@ const horsRect = (R, x, z) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.m
 const platF = (x, z) => 1 - lisse(Math.min(horsRect(FAUBOURG, x, z), horsRect(FAUBOURG.acces, x, z)) / 30);
 export const aFaubourg = (x, z, m = 0) => horsRect(FAUBOURG, x, z) < m + 4 || horsRect(FAUBOURG.acces, x, z) < m + 4;
 export const SOLS_F = [];
+// (27/12/2026) la Garenne (nord.js) : au nord-est du Clos des Varennes, le pied des collines mis à plat, de même (deux
+// rectangles, leurs bords sur les sommets du grand terrain), raccordé aux collines sur 36 m ; aNord : ni arbre des collines ni
+// balle de foin, de l'herbe ; SOLS_N : la nature du sol des Hauts du Bourg et de la Garenne ([x, z, x, z...] un polygone
+// convexe, nature)
+export const GARENNE_N = [{ x0: 60, x1: 139.3, z0: -185.7, z1: -128 }, { x0: 122, x1: 154.8, z0: -170.2, z1: -138.9 }];
+const horsNord = (x, z) => Math.min(horsRect(GARENNE_N[0], x, z), horsRect(GARENNE_N[1], x, z));
+export const aNord = (x, z, m = 0) => horsNord(x, z) < m + 3;
+export const SOLS_N = [];
+function chausseeN(x, z) {
+  for (let i = SOLS_N.length - 1; i >= 0; i--) {
+    const P = SOLS_N[i][0]; let s = 0, k = 0;
+    for (; k < P.length; k += 2) { const j = (k + 2) % P.length, c = (P[j] - P[k]) * (z - P[k + 1]) - (P[j + 1] - P[k + 1]) * (x - P[k]); if (c !== 0) { if (s === 0) s = Math.sign(c); else if (s * c < 0) break; } }
+    if (k >= P.length) return SOLS_N[i][1];
+  }
+  return null;
+}
 
 // Le relief avant la route : collines adoucies, plateau du château aplani (talus d'autant plus large que l'écart est grand),
 // la zone d'activités à plat
@@ -86,6 +102,7 @@ export function avantRoute(x, z) {
   let h = naturelle(x, z) * adoucir(x, z);
   if (x > ZA.x0 - 40) h *= 1 - plat(x, z);
   if (x < -40 && z > -5) h *= 1 - platF(x, z); // (la Croix-Verte et sa rue : faubourgs.js)
+  if (x > 20 && x < 195 && z < -90 && z > -225) h *= lisse(horsNord(x, z) / 36); // (la Garenne : nord.js)
   const C = CHATEAU, d = Math.hypot(x - C.x, z - C.z);
   if (d < C.plateau + 40) { const W = Math.min(30, 10 + 1.2 * Math.abs(h - C.y)); h = mix(C.y, h, lisse((d - C.plateau) / W)); }
   return h;
@@ -787,6 +804,7 @@ export function chaussee(x, z, y) {
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (x > 0 && x < 136 && z > 13 && z < 172) { const c = chausseeS(x, z); if (c) return c; } // (le quartier du Stade : services.js)
+  if (x > 56 && x < 156 && z < -74 && z > -188) { const c = chausseeN(x, z); if (c) return c; } // (les Hauts du Bourg, la Garenne : nord.js)
   if (x > ZONE.x1 + 30 || z > -60 && (x > -170 || x < -182)) return null;
   return procheRoute(x, z, DEMI + 0.4).d < DEMI + 0.2 ? 'asphalte' : null;
 }
@@ -824,4 +842,6 @@ export function vitesseBosse(x, z, fx, fz, a = 2.2, m = 3) {
   bosse({ nom: 'chemin', profil: 'dos', x: -55, z: 67, cap: 0, L: 9, l: 6.4, H: 0.36, bord: 0.9, ralentir: 4.5, matiere: 'terre', trace: [[-55, 13.5], [-55, 124.5]] });
   bosse({ nom: 'tremplin', profil: 'tremplin', x: 114, z: -136.5, cap: 1.9, L: 11.5, l: 7.5, H: 1.6, rampe: 4, bord: 2.2, matiere: 'herbe' });
   bosse({ nom: 'butte', profil: 'crete', x: -30, z: 193, cap: Math.PI / 2, L: 22, l: 11, H: 1.8, bord: 3.5, matiere: 'herbe' });
+  // (27/12/2026) la rue des Hauts, avant d'arriver sur la place par le parvis de la mairie (nord.js)
+  bosse({ nom: 'hauts', profil: 'dos', x: 84.5, z: -104.6, cap: -0.29, L: 3.6, l: 5.6, H: 0.11, bord: 0.3, ralentir: 4, matiere: 'enrobe', marque: true, panneaux: 1, cote: 1.0, avant: 7.4 });
 }

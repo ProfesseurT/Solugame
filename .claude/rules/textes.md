@@ -37,3 +37,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (26/12/2026) `HABITANTS` : huit habitants de plus pour les faubourgs du sud-ouest (fernand, nadia, bruno, ginette, raymond, jacky, mireille, bastien : habitants.js, faubourgs.js) ; des prénoms et des répliques inventés, aucun chiffre, aucune promesse produit.
 
 (26/12/2026) `HABITANTS` : quinze personnes du quartier du Stade (helene, docteur, huguette, nadine, thierry, bellanger, enzo, pompiste, cliente, adjudant, sapeur, suzanne, firmin, coach, josiane) et `joueur` (services.js : leurs heures) ; ni prix, ni chiffre, ni marque.
+
+(27/12/2026) `HABITANTS` : treize noms de plus, ceux des Hauts du Bourg et de la Garenne (nord.js).

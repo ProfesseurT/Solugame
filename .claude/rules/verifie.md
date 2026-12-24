@@ -38,3 +38,5 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 
 - (26/12/2026) `faubourgs` (les faubourgs du sud-ouest, faubourgs.js) en plus, juste après `hameaux`.
 (26/12/2026) `services` : le quartier du Stade (services.js), après `habitants`.
+
+(27/12/2026) Le banc `nord`, avant `faubourgs`.

@@ -17,8 +17,8 @@
 // maillages à lui (par hameau : le décor qui porte son ombre, les détails et les sols de près seulement, une silhouette
 // de loin : lod.js), ses collisions posées une fois les herbes semées (les maisons arrêtent le joueur et la caméra, les
 // clôtures qui marche : on n'entre pas chez les gens), ce qu'on renverse (mobilier.js : boîtes aux lettres, poubelles,
-// poteaux, lampadaires, panneaux ; rang 5, au bout du registre), la mini-carte, la rue du Clos dans le réseau (une
-// impasse), les voitures garées qu'on prend (lieux.garees : main.js, après toutes les autres), les flaques de lumière
+// poteaux, lampadaires, panneaux ; rang 5, au bout du registre), la mini-carte, la rue du Clos dans le réseau
+// (elle continue par la rue des Merisiers : nord.js), les voitures garées qu'on prend (lieux.garees : main.js, après toutes les autres), les flaques de lumière
 // de la nuit (lieux.flaques : monde.js).
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
@@ -34,7 +34,7 @@ const ARD = ['#5d626e', '#686d78', '#62666f'], VITRE = '#2f3c4f', ALLUMEE = '#4a
 const ENR = '#4f5158', LIGNE = '#ece6d4', GRAV = '#cfc1a0', GRAV2 = '#c9b993', PAVE = '#cdb998', TROTT = '#b4b0a7', BORD = '#d9cdb2', TERRE = '#7a5c3f';
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', BOIS_CLAIR = '#a97b4f', FER = '#25262a', ANTH = '#3b3f46', PVC = '#f4f2ec', ZINC = '#4a4d55';
 const HAIE = '#4a6340', HAIE2 = '#566f3f', LAURIER = '#4c6a3c', BUIS = '#4d6a34';
-export const NOMS = { coteau: 'Les Caves-Blanches', clos: 'Le Clos des Varennes', rue: 'Impasse des Pampres' };
+export const NOMS = { coteau: 'Les Caves-Blanches', clos: 'Le Clos des Varennes', rue: 'Rue des Pampres' };
 
 /* ---------------------------------------------------------------- les panneaux (l'atlas des enseignes, monde.js) */
 // le lieu-dit : blanc à listel noir, comme un panneau de hameau
@@ -45,12 +45,7 @@ const LIEU_DIT = (c, W, H) => {
 const PLAQUE_RUE = (c, W, H) => {
   c.fillStyle = '#1f4e8c'; c.fillRect(0, 0, W, H); c.strokeStyle = '#f4f1ea'; c.lineWidth = 5; c.strokeRect(7, 7, W - 14, H - 14);
   c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = 'bold 19px Arial, sans-serif'; c.fillText('IMPASSE', W / 2, H * 0.33); c.font = 'bold 28px Arial, sans-serif'; c.fillText('DES PAMPRES', W / 2, H * 0.66);
-};
-const IMPASSE = (c, W, H) => {
-  c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#1f4e8c'; c.fillRect(8, 8, W - 16, H - 16);
-  c.fillStyle = '#f4f1ea'; c.fillRect(W * 0.41, H * 0.36, W * 0.18, H * 0.52);
-  c.fillRect(W * 0.2, H * 0.16, W * 0.6, H * 0.22); c.fillStyle = '#c8202a'; c.fillRect(W * 0.23, H * 0.19, W * 0.54, H * 0.16);
+  c.font = 'bold 19px Arial, sans-serif'; c.fillText('RUE', W / 2, H * 0.33); c.font = 'bold 28px Arial, sans-serif'; c.fillText('DES PAMPRES', W / 2, H * 0.66);
 };
 const ENSEIGNE_CLOS = (c, W, H) => {
   c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#5a6b3a'; c.fillRect(0, H * 0.82, W, H * 0.18);
@@ -613,7 +608,7 @@ export function construireHameaux(K) {
       H.S.push(...at.geos());
       // sa bordure (ouverte à la rue, au sud, et aux deux entrées des lots du fond, à l'est et à l'ouest)
       for (let k = 0; k < 8; k++) {
-        if (k === 1 || k === 7 || k === 3) continue; // (k = 1 : le sud, la rue ; 7 et 3 : l'est et l'ouest... les entrées charretières)
+        if (k === 1 || k === 7 || k === 3 || k === 5) continue; // (k = 5 : le nord, la rue des Merisiers ; k = 1 : le sud, la rue ; 7 et 3 : l'est et l'ouest... les entrées charretières)
         const A = P8[k], Bq = P8[(k + 1) % 8], l = Math.hypot(Bq[0] - A[0], Bq[2] - A[2]);
         H.S.push(B(l, 0.15, 0.16, BORD, (A[0] + Bq[0]) / 2, 0.055, (A[2] + Bq[2]) / 2, -Math.atan2(Bq[2] - A[2], Bq[0] - A[0])));
       }
@@ -784,8 +779,9 @@ export function construireHameaux(K) {
       terrasse(Lt, 1.2, 4.2, F + 1.0, F + 5.0);
       service(Lt, uc + 1.2, true, 0); // (24/12/2026 : à uc + 2,2, le bac jaune était planté dans la haie du nord)
     }
-    // la haie du nord, derrière la raquette et les deux lots du fond ; un banc et un jeune arbre au bout de la rue
-    { const z = -170.6; H.G.push(feuillage(B(RQ.r * 2 + 2.6, 1.5, 0.8, HAIE2, RQ.x, 0.75, z), HAIE2)); boite(RQ.x - RQ.r - 1.3, z - 0.4, RQ.x + RQ.r + 1.3, z + 0.4); sansHerbe(RQ.x - RQ.r - 1.3, z - 0.4, RQ.x + RQ.r + 1.3, z + 0.4, 0.1); H.G.push(B(1.7, 0.42, 0.44, '#8f8a80', RQ.x - 2.2, 0.21, z + 1.0), bois(B(1.7, 0.05, 0.5, BOIS_CLAIR, RQ.x - 2.2, 0.45, z + 1.0), BOIS_CLAIR)); boite(RQ.x - 3.05, z + 0.75, RQ.x - 1.35, z + 1.25); }
+    // la haie du nord, derrière la raquette et les deux lots du fond, ouverte à la rue des Merisiers (nord.js ; 27/12/2026) ; un
+    // banc au bord de la raquette
+    { const z = -170.6; for (const [xa, xb] of [[RQ.x - RQ.r - 1.3, RQ.x - 3.6], [RQ.x + 6.4, RQ.x + RQ.r + 1.3]]) { H.G.push(feuillage(B(xb - xa, 1.5, 0.8, HAIE2, (xa + xb) / 2, 0.75, z), HAIE2)); boite(xa, z - 0.4, xb, z + 0.4); sansHerbe(xa, z - 0.4, xb, z + 0.4, 0.1); } const bx = lieux.clos.banc = RQ.x - 4.6; H.G.push(B(1.7, 0.42, 0.44, '#8f8a80', bx, 0.21, z + 1.0), bois(B(1.7, 0.05, 0.5, BOIS_CLAIR, bx, 0.45, z + 1.0), BOIS_CLAIR)); boite(bx - 0.85, z + 0.75, bx + 0.85, z + 1.25); }
 
     /* -- les trottoirs (pavés gris, leur bordure), des deux côtés ; à l'ouest, à l'entrée : la poche de stationnement
        (trois places, leurs lignes), l'armoire des boîtes aux lettres, le massif, le panneau du lotissement */
@@ -817,16 +813,16 @@ export function construireHameaux(K) {
       H.G.push(...it.geos(B(2.5, 0.7, 0.07, '#f4f1ea', x, 1.35, z), bois(B(0.1, 1.75, 0.1, BOIS_CLAIR, x - 1.1, 0.87, z - 0.06), BOIS_CLAIR), bois(B(0.1, 1.75, 0.1, BOIS_CLAIR, x + 1.1, 0.87, z - 0.06), BOIS_CLAIR)));
       boite(x - 1.25, z - 0.15, x + 1.25, z + 0.1, false, 0, it); sansHerbe(x - 1.25, z - 0.2, x + 1.25, z + 0.15, 0.1);
     }
-    // à l'entrée : le nom de la rue et, dessous, le panneau de voie sans issue, tournés vers la route (un poteau, renversable)
+    // à l'entrée : le nom de la rue, tourné vers la route (un poteau, renversable ; 27/12/2026 : le panneau de voie sans issue est
+    // parti, la rue continue par la rue des Merisiers, nord.js)
     {
       const x = X - L.demi - 3.4, z = L.z0 - 1.6, it = neuf5(renversable('panneau', x, z));
       atlas.poser(256, 96, PLAQUE_RUE, 0.9, 0.32, x, 2.55, z + 0.03, 0); it.face(atlas.dernier);
-      atlas.poser(96, 96, IMPASSE, 0.55, 0.55, x, 1.95, z + 0.03, 0); it.face(atlas.dernier);
-      H.G.push(...it.geos(B(0.06, 2.75, 0.06, '#8d9196', x, 1.37, z), B(0.92, 0.34, 0.03, '#8d9196', x, 2.55, z), B(0.57, 0.57, 0.03, '#8d9196', x, 1.95, z)));
+      H.G.push(...it.geos(B(0.06, 2.75, 0.06, '#8d9196', x, 1.37, z), B(0.92, 0.34, 0.03, '#8d9196', x, 2.55, z)));
       boite(x - 0.12, z - 0.12, x + 0.12, z + 0.12, false, 0, it); sansHerbe(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 0.05);
     }
     // les lampadaires (mât anthracite, tête plate, le bras vers la rue) : à l'entrée, au milieu, sur la raquette
-    for (const [x, z, dx, dz] of [[X + L.demi + 0.85, -134.6, -1, 0], [X - L.demi - 0.85, -149.6, 1, 0], [RQ.x + 2.2, RQ.z - RQ.r - 0.55, 0, 1]]) {
+    for (const [x, z, dx, dz] of [[X + L.demi + 0.85, -134.6, -1, 0], [X - L.demi - 0.85, -149.6, 1, 0], [RQ.x + 5.6, RQ.z - RQ.r - 0.55, -1, 0]]) {
       const it = neuf5(renversable('lampadaire', x, z)), h = 5.6, ex = x + dx * 1.1, ez = z + dz * 1.1;
       H.G.push(...it.geos(C(0.065, 0.1, h, 8, ANTH, x, h / 2, z), C(0.15, 0.17, 0.5, 8, ANTH, x, 0.25, z), B(Math.abs(dx) * 1.1 + 0.07, 0.07, Math.abs(dz) * 1.1 + 0.07, ANTH, (x + ex) / 2, h - 0.05, (z + ez) / 2), B(dx ? 0.62 : 0.3, 0.13, dz ? 0.62 : 0.3, ANTH, ex, h - 0.08, ez), teinter(B(dx ? 0.5 : 0.22, 0.04, dz ? 0.5 : 0.22, LAMPE, ex, h - 0.16, ez), LAMPE, T.lampe)));
       boite(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false, 0, it);
