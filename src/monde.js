@@ -17,6 +17,8 @@ import { construireCooperative } from './cooperative.js'; // la cave coopérativ
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
+import { construireNoel } from './noel.js'; // Noël au village : le sapin de la place, les guirlandes, les couronnes, leurs lumières
+import { construireHiver } from './hiver.js'; // les cheminées qui fument, les traces dans la neige, le bonhomme de neige
 import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
@@ -1205,6 +1207,7 @@ export function* construireMonde(scene, col, opts) {
     c.fillStyle = g; c.fillRect(0, 0, W, H);
   }
   // o : x, z, w (façade), d (profondeur), h, rot (0 : façade vers +z), options (mur : couleur imposée)
+  const MAISONS_NOEL = [];
   function maison(o) {
     const L = [], { w, d, h } = o, ht = o.ht ?? Math.min(w, d) * 0.55, surZ = d > w;
     const hm = k => hache(o.x * 0.37 + k * 1.7, o.z * 0.71 - k * 2.3);
@@ -1400,6 +1403,8 @@ export function* construireMonde(scene, col, opts) {
       }
     }
     finirPlaques(L);
+    // (sa fiche pour le décor de Noël et les fumées de l'hiver, noel.js, hiver.js : où sont sa porte, son égout, sa cheminée)
+    MAISONS_NOEL.push({ x: o.x, z: o.z, y: o.y || 0, rot: o.rot || 0, w, d, h, xp: colX(porte), vitrine: !!o.vitrine, creux: !!o.creux, surZ, chem: o.cheminee !== false ? [surZ ? 0 : w * 0.3, faite + 1.35, surZ ? d * 0.22 : 0] : null });
     poser(L, o.x, o.z, o.rot || 0, bati, o.y);
     if (V.length) poser(V, o.x, o.z, o.rot || 0, vitresB, o.y);
     if (Pm.length) poser(Pm, o.x, o.z, o.rot || 0, proches, o.y);
@@ -5196,6 +5201,10 @@ export function* construireMonde(scene, col, opts) {
   relaisCroisee(); // (le relais routier de la départementale : un restaurateur à découvrir)
   const chevet = rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
   const vieuxBourg = construireVieuxBourg({ bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe: SANS_HERBE, planter, panneau }); // (le Vieux Bourg, autour de l'église : vieuxbourg.js)
+  // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
+  // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
+  const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: hameaux.lieux.maisons, toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5478,6 +5487,7 @@ export function* construireMonde(scene, col, opts) {
     versChai: [[-92, -38], [-87, -45], [-86.5, -50.6], [-82.5, -52]],
   };
   lieux.maisonsRoute = MAISONS_ROUTE; // les maisons de la route du château (essais)
+  lieux.noel = noel.lieux; lieux.hiver = hiver.lieux; // Noël au village, l'hiver (noel.js, hiver.js ; banc noel)
   lieux.velos = velosGares; // les vélos garés (velos.js ; essais)
   lieux.mobilier = MOBILIER; // les poteaux et les panneaux qu'on renverse en véhicule (mobilier.js)
   // Mission 4, les portes ouvertes (mission4.js, portes.js) : l'implantation dans la cour du domaine, le jour J. La caisse
@@ -5912,5 +5922,5 @@ export function* construireMonde(scene, col, opts) {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, lieux, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { ciel, soleil: soleilL, hemi, carte, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }

@@ -10,7 +10,7 @@
 // le haut-parleur qui s'éloigne) ; quand les fichiers ne viennent pas, ces airs reprennent.
 import { borne } from './outils.js';
 import { Lecteur, STATIONS, base as baseMusique, forcerBase, MORCEAUX } from './musique.js';
-let ctx = null, maitre, musique, sfx, amb, bruitBuf, grainsBuf;
+let ctx = null, maitre, musique, sfx, amb, ambF = null, kNeige = 0, bruitBuf, grainsBuf;
 let actif = true, radio = false, prochaine = 0, pas = 0, segment = 0;
 // la radio joue quand on est dans un véhicule, sauf si le joueur l'a coupée (choix gardé d'une partie à l'autre) ; sa
 // station aussi (musique.js : STATIONS ; 'sarment' : les airs composés)
@@ -373,6 +373,10 @@ function unPas(sol, v) {
       bruit(t, 0.09, 480 * var_, 0.16 * k, 'lowpass');
       note(75, t, 0.06, 'sine', 0.08 * k, sfx, 0, true);
       break;
+    case 'neige': // la neige posée crisse sous la semelle : un grain serré qui s'écrase, puis un petit tassement sourd
+      bruit(t, 0.16, 1500 * var_, 0.2 * k, 'bandpass', sfx, grainsBuf, Math.random() * 1.8, hasard(0.55, 0.75));
+      bruit(t + 0.05, 0.1, 620 * var_, 0.1 * k, 'lowpass');
+      break;
     default: // asphalte, pavés : talon net
       bruit(t, 0.045, 1900 * var_, 0.12 * k, 'bandpass');
       note(95 * var_, t, 0.05, 'sine', 0.09 * k, sfx, 0, true);
@@ -605,7 +609,8 @@ export const son = {
     musique = gain(0);
     musique.connect(hp); hp.connect(lp); lp.connect(maitre);
     sfx = gain(0.75); sfx.connect(maitre);
-    amb = gain(0.9); amb.connect(maitre);
+    // (l'ambiance passe par un filtre : la neige posée l'étouffe, moins d'aigus dehors ; neige, plus bas)
+    amb = gain(0.9); ambF = filtre('lowpass', 18000); amb.connect(ambF); ambF.connect(maitre);
     // la vraie musique de la radio (musique.js), par le même filtre que ses airs ; puis la sono (son lecteur), et les deux
     // déverrouillés pendant ce geste (iOS)
     LR = new Lecteur(ctx, musique, VOL.radio);
@@ -794,7 +799,13 @@ export const son = {
       return new Promise(ok => { let s = 0, n = 0; const iv = setInterval(() => { a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; n++; } }, 40); setTimeout(() => { clearInterval(iv); src.disconnect(a); ok(10 * Math.log10(s / n + 1e-12)); }, ms); });
     },
   },
-  // un pas sur le sol donné ('asphalte', 'paves', 'gravier', 'herbe', 'vigne'), à la vitesse v (m/s)
+  // la neige posée étouffe l'ambiance (k de 0 à 1 : la couche, meteo.js) : moins d'aigus dehors, un peu moins fort
+  neige(k) {
+    if (!ctx || !ambF || Math.abs(k - kNeige) < 0.03) return;
+    kNeige = k;
+    ambF.frequency.setTargetAtTime(18000 - 14600 * k, ctx.currentTime, 0.8); amb.gain.setTargetAtTime(0.9 - 0.14 * k, ctx.currentTime, 0.8);
+  },
+  // un pas sur le sol donné ('asphalte', 'paves', 'gravier', 'herbe', 'vigne', 'neige'), à la vitesse v (m/s)
   pas(sol, v) { if (ctx && actif) unPas(sol, v || 1.5); },
   // l'ambiance autour de (x, z) à l'heure du jeu (minutes depuis minuit) ; à appeler à chaque image
   ambiance(dt, x, z, minutes, aPied = true, dedans = false) {

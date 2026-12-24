@@ -1,0 +1,18 @@
+---
+paths:
+  - "src/hiver.js"
+---
+
+# `src/hiver.js`
+
+L'hiver qui se voit (24/12/2026). meteo.js pose le givre et la neige dans les matières ; ici, ce qui en dépend dans le monde. `construireHiver(K)` (monde.js, après noel.js) rend `{ lieux, fumee, traces, congeres (et bonhomme : le même maillage), maj(dt, c), regler(q), pas, roues, neigeSous, feuxA }` ; `monde.hiver`, `lieux.hiver`, `CL.hiver`. Aucune collision, aucun tirage du jeu (`hache`).
+
+- **Les cheminées qui fument** (`lieux.cheminees` : 83) : celles des maisons de monde.js (leur souche : `MAISONS_NOEL`, `chem`), du Vieux Bourg et des hameaux (leurs fiches donnent le faîte, pas la souche : la fumée part du faîtage, au tiers du toit) ; pas la maison du domaine (parvis.js le fait déjà). `feuxA(minutes)` : toutes de 6 h 30 à 10 h et de 17 h à 23 h, une sur trois dans la journée, une sur cinq la nuit. Les sept plus proches de la caméra (trois au palier faible), à moins de 95 m, choisies toutes les 1,5 s ; une bouffée toutes les 85 ms, tour à tour. Sa propre réserve de 96 bouffées (celle des particules du jeu, 220, reste aux effets), en instances, avec la même matière que les particules (le même programme) : un appel de dessin tant qu'il y en a, aucun sinon ; sans ombre.
+- **Les traces dans la neige** : là où la neige tient (`neigeSous` : `UNI.uNeige` à 0,5 au moins, sur l'herbe, la terre des vignes, le gravier ; pas la chaussée ni les pavés, que `cl_hiver` laisse à moitié dégagés ; pas sous un toit : le hangar, la halle du chai, ceux de la coopérative). `pas(x, z, cap, y)` : une empreinte, à gauche puis à droite (main.js `solPas` : à chaque pas du joueur ; il rend vrai dans la neige, et le pas crisse : audio.js `'neige'`). `roues(tr, largeur)` : les deux roues arrière du véhicule conduit (main.js, après `effets.maj`), une bande depuis leur dernier point. 420 bandes en instances, réserve tournante, un appel de dessin ; mélange par multiplication (elles assombrissent et bleuissent la neige, sans brouillard) ; leur teinte suit la couche, effacées quand elle a fondu.
+- **La neige posée** (un seul maillage, `congeres`, posé sur le sol plat, y = 0 : sa hauteur suit la couche, `scale.y`, de 0,2 à 1 ; montré seulement avec de la neige au sol, `ETAT.neige` au-dessus de 0,05 ; à tous les paliers) : le bonhomme de neige de la cour de l'école (`lieux.bonhomme`, près de la grille, à côté du sapin : trois boules, la carotte, le charbon, l'écharpe rouge, le seau, les bras de bois), et les tas au pied des façades du bourg (pas devant une porte ni une boutique), du sapin, des chalets, des réverbères de la place, du muret du domaine. Les jours du calendrier : meteo.md (le dimanche 13 au matin, le mercredi 16, le lundi 21, du mardi 22 au samedi 26).
+- **Les glaçons** au bord des toits du bourg (matière `T.vitre`) : dans noel.js, en tête du maillage des détails du bourg (`userData.tete`), dans la plage de dessin quand la couche dépasse 0,45 (`noel.glace`) : aucun appel de dessin de plus ; pas au palier faible (les détails).
+- **Le son** (audio.js) : `son.neige(k)` (un filtre passe-bas sur l'ambiance : 18 kHz sans neige, 3,4 kHz sous la couche, un peu moins fort), `son.pas('neige')` (un grain serré qui s'écrase, un tassement sourd).
+
+`maj(dt, c)` à chaque image (main.js `majNoel`) : la neige relue deux fois par seconde ; dedans, rien.
+
+Banc `noel` (les cheminées du matin sur la place, aucune bouffée loin de tout ; les traces seulement sous la neige posée, pas sur la chaussée ni sous le hangar, les roues du tracteur dans l'herbe, un appel de dessin ; le bonhomme, les tas et les glaçons seulement sous la neige, au calendrier le dimanche 13 à 8 h et plus à 15 h ; le palier faible).

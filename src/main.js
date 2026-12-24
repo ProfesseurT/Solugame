@@ -188,7 +188,7 @@ const meteo = new Meteo({ scene, emettre: null, sec: () => false, calme: () => f
 const paliers = new Paliers({
   renderer, rendu, scene, camera, monde, tactile, mesures, redimensionner,
   // réglages propres au jeu : au-delà de 1,6 fois la fin de la brume tout est couleur de brume, inutile de le dessiner
-  regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
+  regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); monde.noel.regler(q); monde.hiver.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
 });
 // Jusqu'où la caméra dessine : loin dehors (la brume du palier) ; dans le bureau du chai, la pièce seulement (le monde
 // extérieur, derrière les murs, n'est pas dessiné, ni le ciel) ; chez Solumatic, tout le bâtiment (loin), et de plus près
@@ -2397,6 +2397,7 @@ function conduire(dt, dtm, dernier = true) {
   joueur.pos.copy(tr.pos); joueur.sync(dtm, temps);
   if (tr.chocVu > 0.15) { son.jouer('choc'); cam.secousse = tr.chocVu; try { navigator.vibrate?.(40); } catch (_) { /* rien */ } }
   effets.maj(dtm, veh); // fumée, traces de dérapage, feuilles dans les vignes, gravillons
+  if (UNI.uNeige.value >= 0.5) monde.hiver.roues(tr, veh.genre === 'tracteur' ? 0.5 : veh.genre === 'enjambeur' ? 0.28 : 0.24); // (les roues dans la neige posée : hiver.js)
   tSon -= dt;
   // (aussitôt, une pétarade du mode sport : avec ses flammes, vehicules.js et particules.js)
   if (tSon <= 0 || tr.pet !== petSon) { tSon = 0.1; petSon = tr.pet; son.moteur(true, tr.v, tr); }
@@ -2430,10 +2431,12 @@ function marcher(dtm) {
   // un pas chaque fois qu'un pied se pose (la foulée, anim.js, fait deux pas par cycle ; pas en l'air ni en enjambant) ; au
   // saut et à l'enjambée, quand un pied se pose (saut.js : evtPas, plus fort à la réception d'un saut)
   const pp = Math.floor(joueur.anim.ph * 2);
-  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5 && joueur.wBond < 0.5 && !joueur.franch) son.pas(solJoueur(), joueur.v); }
-  if (joueur.evtPas !== evtPasJ) { evtPasJ = joueur.evtPas; son.pas(solJoueur(), joueur.evtV); }
+  if (pp !== pasPrec) { pasPrec = pp; if (joueur.v > 0.5 && joueur.wBond < 0.5 && !joueur.franch) son.pas(solPas(), joueur.v); }
+  if (joueur.evtPas !== evtPasJ) { evtPasJ = joueur.evtPas; son.pas(solPas(), joueur.evtV); }
 }
 let evtPasJ = 0;
+// (dans la neige posée, le pas crisse et laisse son empreinte : hiver.js)
+const solPas = () => { const s = solJoueur(); return !jeu.dedans && monde.hiver.pas(joueur.pos.x, joueur.pos.z, joueur.h, joueur.pos.y) ? 'neige' : s; };
 const solJoueur = () => jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y);
 
 // La vie du bourg : les passants (ils s'écartent du véhicule qui arrive), les clients (ils se tournent vers vous et font
@@ -3020,8 +3023,22 @@ function voirLoin() {
   }
 }
 // Tout ce qui précède le dessin d'une image : décor animé, ombre, herbe proche
+// Noël au village et l'hiver (noel.js, hiver.js) : l'étape du décor d'après le jour, les lumières d'après l'heure, les
+// fumées des cheminées, la neige qui étouffe l'ambiance (audio.js)
+const NOEL_C = { minutes: 0, camera, hauteur: 800, dedans: false, sansVue: false, loin: 400, brume: [75, 350] };
+let tHiver = 0;
+function majNoel() {
+  const C = NOEL_C;
+  C.minutes = jeu.minutes; C.dedans = !!jeu.dedans || !!isoles; C.sansVue = C.dedans && jeu.dedans !== 'maison'; // (de la maison, on voit dehors par les fenêtres)
+  C.hauteur = renderer.domElement.height; C.loin = camera.far;
+  if (scene.fog) { C.brume[0] = scene.fog.near; C.brume[1] = scene.fog.far; }
+  monde.noel.maj(C);
+  monde.hiver.maj(Math.min(1, Math.max(0, temps - tHiver)), C); tHiver = temps;
+  son.neige(C.dedans ? 0 : TEMPS.neige);
+}
 function avantRendu(ego) {
   UNI.uTemps.value = temps;
+  majNoel();
   if (camLibre) ego = camera.position; // caméra posée à la main (captures) : l'ombre suit ce qu'on regarde
   placerLumiere(ego.x, ego.z, camLibre ? 0 : ego.y);
   voirLoin();
@@ -3785,6 +3802,7 @@ window.CL.son = son; // le son, la radio et la musique (essais : musique)
 window.CL.effets = effets; window.CL.particules = particules; // ce que soulève le véhicule conduit, les flammes du mode sport (essais : modesport)
 // le bureau des jours d'après la tournée, les livraisons du jour des invitations, le château (essais : banc livraisons)
 // la météo (essais : banc meteo) : l'état, le temps d'une minute (tempsA), forcer(type) ou forcer() pour revenir au calendrier
+window.CL.noel = monde.noel; window.CL.hiver = monde.hiver; window.CL.natureSol = (x, z) => natureSol(x, z, col); // (Noël au village, l'hiver : banc noel)
 window.CL.meteo = { etat: TEMPS, tempsA, objet: meteo, uni: UNI, forcer(t) { meteo.forcer(t); majNuit(); } };
 window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
