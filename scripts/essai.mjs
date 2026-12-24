@@ -1287,7 +1287,8 @@ if (scenario === 'chocs') {
     CL.agir(); CL.finirGeste(); CL.step(5);
     CH.ok('le tracteur repris', CL.remonter('tracteur'));
     // une voiture garée avec 6 m de libre devant elle et 8 m derrière
-    const libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.0); };
+    // (24/12/2026 : la place d'un tracteur, pas d'un piéton : devant l'auberge des Grands Champs, il ne pouvait pas s'élancer)
+    const libre = (x, z) => { const P = { x, z }; return !CL.col.resoudre(P, 1.4); };
     const g = CL.GAREES.find(q => { if (q.m.position.y > 5) return false; const s = Math.sin(q.h), c = Math.cos(q.h); for (let d = 3.5; d < 12; d += 1) { if (!libre(q.x - s * d, q.z - c * d)) return false; } for (let d = 3.5; d < 7; d += 1) if (!libre(q.x + s * d, q.z + c * d)) return false; return true; });
     if (!g) { CH.ok('une voiture garée avec de la place devant et derrière', false); return null; }
     window.G5 = { g, x: g.x, z: g.z, h: g.h };
@@ -17133,7 +17134,12 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   const { createServer } = await import('node:http');
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(join(root, 'index.html'));
-  const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(q.url.split('?')[0] === '/' ? html : ''); });
+  // (le manifeste de l'écran d'accueil, demandé depuis le lot du partage : servi tel quel, sinon Chrome écrit une erreur)
+  const srv = createServer((q, r) => {
+    const u = q.url.split('?')[0];
+    if (u === '/manifest.webmanifest') { r.writeHead(200, { 'Content-Type': 'application/manifest+json' }); r.end(readFileSync(join(root, 'manifest.webmanifest'))); return; }
+    r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(u === '/' ? html : '');
+  });
   await new Promise(f => srv.listen(0, '127.0.0.1', f));
   const URL0 = `http://127.0.0.1:${srv.address().port}/`;
   let muet = false, metier = 'Vigneron, vigneronne'; const vus = [];

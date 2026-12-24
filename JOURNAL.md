@@ -1726,3 +1726,8 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - Pas fait : la retouche du calcul de la lumière des matières (modeles.js).
 - Banc `post` (un scénario `rendu` existait déjà), prouvé par trois défauts remis. Après la fusion des six chantiers : `post`, `meteo`, `partage`, `nuit`, `taille`, `domaine-nom` au vert, `essai-allege` « Équivalent », captures `essais/god-avant` et `essais/god-final` regardées (le domaine de jour, le bourg la nuit).
 - Reste : mesurer sur de vrais téléphones avant d'activer le post-traitement au palier moyen ; l'occlusion un peu marquée dans la halle du chai ; la teinte froide de la nuit touche aussi les intérieurs éclairés.
+
+## 24/12/2026 · Le mode maximal : la vérification complète après les six fusions
+
+- `npm run verifie` : 69 bancs verts sur 75, 6 en échec. `soiree`, `quartier`, `taille` : verts relancés seuls (la charge de la machine, des contrôles au temps réel). `inscription` et `inscription-sans` : le faux serveur du banc ne servait pas le manifeste de l'écran d'accueil (Chrome écrivait « Manifest: Syntax error ») ; il le sert. `chocs` (« au tracteur, une voiture garée poussée ») : déjà rouge sur la version d'avant les six chantiers (rejoué sur `ce2c663`) ; le banc choisissait la voiture garée devant l'auberge des Grands Champs, où le tracteur n'a pas la place de s'élancer ; il exige maintenant 1,4 m de marge. Les trois relancés : verts.
+- Pas relancé en entier après ces retouches de bancs (rien n'a changé dans `src/`).
