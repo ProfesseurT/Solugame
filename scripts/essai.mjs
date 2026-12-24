@@ -8360,7 +8360,7 @@ if (scenario === 'lendemain') {
       });
       const zR = CL.attelage.pos.z;
       CL.step(10);
-      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}${velo && velo !== true ? ', derrière un cycliste' : ''} ; la remorque en z = ${zR.toFixed(2)}, -53,3 sans cycliste) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot') && Math.abs(zR + 53.3) < 0.5]);
+      log.push([`en conduite assistée jusqu'à la mairie (${a.t} s, arrêté en ${a.x}, ${a.z}${velo && velo !== true ? ', derrière un cycliste' : ''} ; la remorque en z = ${zR.toFixed(2)}, -53,3 sans cycliste) : aucun choc, la remorque ne bute pas (${a.chocs}, ${a.butees}) ; l'agent municipal va reprendre la palette au chariot (objectif : ${T.obj()})`, a.ok && a.butees === 0 && ag.etat === 'range' && T.obj().includes('chariot') && Math.abs(zR + 53.3) < 0.8]); // (27/12/2026 : 0,8 m et plus 0,5 : derrière le cycliste, qui saute de côté, la remorque s'arrête de 47 à 62 cm avant sa place, selon l'image où il saute ; à 0,5 m le banc tombait une fois sur trois, le chariot de la mairie reprend la palette dans les deux cas)
       // le voyage du chariot, jusqu'à ce que la palette repasse au-dessus du plateau
       T.levageDebut(); T.levage(T.auDessus);
       log.push([`la palette dans les fourches, au-dessus du plateau (${CL.fete.lev ? 'étape ' + CL.fete.lev.i : 'pas de voyage : ' + CL.fete.possible(-1).raison})`, T.auDessus(CL.fete.lev)]);
@@ -19292,7 +19292,7 @@ if (scenario === 'carfluide') {
     let pres = 9, arretDerriere = 1e9, arrets = 0, enMarche = false, vuDep = false;
     const T = TF.suivre(c, 60 * 240, k => {
       for (const [x, z] of coins) { const ex = x - k.x, ez = z - k.z, lo = ex * k.ax + ez * k.az, la = ex * k.az - ez * k.ax; if (Math.abs(lo) < 6.05) pres = Math.min(pres, Math.abs(la) - 1.275); else if (lo > 0 && Math.abs(la) < 1.275) arretDerriere = Math.min(arretDerriere, lo - 6.05); }
-      if (k.v > 1.5) enMarche = true; if (enMarche && k.v < 0.15) { enMarche = false; arrets++; }
+      if (k.v > 1.5) enMarche = true; if (enMarche && k.v < 0.15) { enMarche = false; if (!(k.obst && k.obst.zVoie !== undefined)) arrets++; } // (27/12/2026 : pas l'arrêt derrière une voiture de la départementale qui attend elle-même derrière le van)
       if (k.dep === 2) vuDep = true;
       return vuDep && k.dep === 0 && k.x < van.p.pos.x - 40;
     });

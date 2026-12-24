@@ -661,7 +661,7 @@ export class LigneCar {
     if (sens) {
       for (const v of c.voitures) { const dx = (v.x - this.x) * sens; if (v.sens !== sens && dx > -12 && dx < portee) return false; }
       const zA = this.C.Z[Math.floor(this.s)] + (sens > 0 ? -3.4 : 3.4);
-      for (const o of c.obstacles) { if (!o || o === this || o.x === undefined) continue; const dx = (o.x - this.x) * sens; if (Math.abs(o.z - zA) < 2.4 && dx > -8 && dx < 45) return false; }
+      for (const o of c.obstacles) { if (!o || o === this || o.x === undefined) continue; const dx = (o.x - this.x) * sens; if (Math.abs(o.z - zA) < 2.4 && dx > -8 && dx < (o.velo && o.ax !== undefined && o.ax * sens < -0.3 ? Math.min(portee, 110) : 45)) return false; } // (27/12/2026 : un cycliste qui vient en face compte jusqu'à 110 m, plus 45 : le car met dix secondes à doubler, il le croisait en pleine manœuvre, à hauteur du véhicule doublé, et pilait)
       for (const o of COUCHES) {
         // (le morceau du poteau dans la voie d'en face : à moins de la demi-largeur du car, plus la sienne, de son axe)
         const lim = CAR.W / 2 + o.r + 0.2, za = o.z0 - zA, zb = o.z1 - zA;
@@ -697,7 +697,8 @@ export class LigneCar {
     // (un cycliste qui vient vers le carrefour, à moins de 30 m, ou qui y est ; le joueur, un véhicule, tout près)
     for (const o of c.obstacles) {
       if (!o || o === this || o.x === undefined || o.x > 1e5 || o.z < 4 || o.z > 16) continue;
-      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > -4 && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
+      // (27/12/2026 : celui qui vient de passer vers l'est, où le car va tourner, compte jusqu'à 24 m au-delà : parti sous son nez, le car le rattrapait dans son virage, le cycliste s'écartait devant lui et le car pilait net)
+      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > (o.ax > 0.3 ? -24 : -4) && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
     }
     // (l'autre car qui arrive par la départementale : on l'attend, sauf s'il est déjà engagé dans son virage, devant nous)
     const mm = this.C.morceaux.routeMontee, m0 = mm ? mm[0] : -1e9;
@@ -902,6 +903,17 @@ export class LigneCar {
     if (P.couche) return Math.min((this.x - P.x0) * this.ax + (this.z - P.z0) * this.az, (this.x - P.x1) * this.ax + (this.z - P.z1) * this.az) - P.r + 3.5;
     return (this.x - P.x) * this.ax + (this.z - P.z) * this.az;
   }
+  // ce qui est arrêté dans sa propre voie, à sa hauteur ou juste devant (de 9 m derrière son milieu à 18 m devant, à moins
+  // de 2,1 m de l'axe de son chemin) : il ne se rabat pas dessus (27/12/2026)
+  dansSaVoie(c, sauf) {
+    const C = this.C, i0 = Math.max(0, Math.floor(this.s) - 9), i1 = Math.min(C.n - 1, Math.floor(this.s) + 18);
+    for (const Lst of [c.obstacles, c.voitures, c.autres]) for (const o of Lst) {
+      if (!o || o === this || o === sauf || o.velo || o.x === undefined || o.x > 1e5 || (o.x - this.x) ** 2 + (o.z - this.z) ** 2 > 900) continue;
+      if (Math.abs(o.v || (o.veh && o.veh.v) || 0) > 0.5) continue;
+      for (let j = i0; j <= i1; j++) if ((o.x - C.X[j]) ** 2 + (o.z - C.Z[j]) ** 2 < 4.41) return o;
+    }
+    return null;
+  }
   doubler(dt, c, libre) {
     const sens = this.sens, o = this.obst, C = this.C, i = Math.min(C.n - 1, Math.floor(this.s)), db = sens || C.DB[i];
     if (!db) { if (this.dep && this.dep < 3) { this.dep = 3; } } // (ni sur la départementale, ni là où il peut doubler : on revient dans sa voie)
@@ -922,7 +934,11 @@ export class LigneCar {
     if (this.dep) this.tDep += dt;
     if (this.dep === 1 && this.tDep > 1.2) this.dep = 2;
     if (this.dep === 2) {
-      const P = this.passe, av = this.depasse(P);
+      let P = this.passe, av = this.depasse(P);
+      // (27/12/2026 : ce qu'il doublait est reparti, une voiture arrêtée derrière un véhicule laissé là, ou il l'a passé :
+      // ce qui reste arrêté dans sa voie devient ce qu'il double ; avant, il se rabattait sur le van resté derrière elle,
+      // jusque dans sa caisse, et pilait net)
+      if (P && !P.couche && (av > 13 || Math.abs(P.v || (P.veh && P.veh.v) || 0) > 1.5)) { const q = this.dansSaVoie(c, P); if (q) { P = this.passe = q; av = this.depasse(P); } else if (av <= 13) av = 99; }
       // quelqu'un arrive en face : encore derrière (son avant pas encore à sa hauteur), on se rabat derrière ; engagé, on
       // finit (celui d'en face s'arrête pour lui : vehicules.js ; s'en retourner, c'était rentrer dans ce qu'on double)
       if (!this.enFace(c, 150) && av < -10) { this.dep = 3; this.tDep = 0; this.suivi = -5; } // (150 m : le temps de se rabattre avant qu'elle n'arrive)

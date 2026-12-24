@@ -1489,7 +1489,7 @@ class Cycliste {
     this.x = 1e5; this.y = 0; this.z = 1e5; this.h = 0; this.ax = 0; this.az = 1; this.velo = true; this.r = 0.45; this.demi = 0.95; this.dc = 0.48; this.rc = 0.36;
     this.actif = false; this.present = false; this.etat = 'roule'; this.fin = false;
     this.incl = 0; this.inclV = 0; this.braq = 0; this.roue = 0; this.mani = Math.random() * TAU; this.dan = 0; this.pied = 0; this.arretT = 0; this.cadence = 0;
-    this.om = 0; this.hPrec = null; this.selleE = 0.1; this.contour = null; this.cede = 0; this.tSonne = 0; this.tDit = 0; this.danger = false; this.decDanger = 0; this.bloqueT = 0;
+    this.om = 0; this.hPrec = null; this.selleE = 0.1; this.contour = null; this.cede = 0; this.cedeT = 0; this.cedeNon = 0; this.derr = false; this.face = false; this.tSonne = 0; this.tDit = 0; this.danger = false; this.decDanger = 0; this.bloqueT = 0;
     this.evt = null; this.evtFait = null; this.attente = 0; this.regarde = 0; this.tours = 0; this.sautePause = false; this.roueLibre = false;
     this.m = null; this.p = null; this.casque = null; this.dtA = 0; this.vu = false; this.attendu = false; this.attenduP = false;
     this.sx = 0; this.sz = 0; this.svx = 0; this.svz = 0; this.tE = 0; this.chute = 0; this.cote = 1; this.source = null; this.outil = null; // (à pied : le vélo couché)
@@ -1726,7 +1726,11 @@ export class Velos {
       const r = this.vehicule(c, E, tx, tz, nx, nz, dt);
       if (r === 'saute') return;
       // (il ne s'arrête qu'une fois rangé : arrêté sur sa ligne, il ne pouvait plus s'écarter)
-      if (c.cede > 0) { decPlan = Math.min(decPlan, -PT.d); vc = Math.min(vc, c.cede > 1 && c.dec < -PT.d + 0.35 ? 0 : 2.2); }
+      // (27/12/2026 : rangé et arrêté trois secondes devant un véhicule qui ne le double pas, un attelage sur la place : il
+      // n'attend pas sans fin, il repart et ne lui cède plus pendant douze secondes ; chacun attendait l'autre)
+      if (c.cede > 1 && c.derr && c.v < 0.4) { c.cedeT += dt; if (c.cedeT > 3) { c.cedeNon = 12; c.cedeT = 0; c.cede = 0; } } else if (c.cede <= 0) c.cedeT = 0;
+      c.cedeNon -= dt;
+      if (c.cede > 0) { decPlan = Math.min(decPlan, -PT.d); vc = Math.min(vc, c.cede > 1 && (!c.face || c.dec < -PT.d + 0.35) ? 0 : 2.2); } // (suivi par-derrière, il s'arrête aussitôt, comme avant : continuer à 2,2 m/s le faisait s'arrêter plus loin, là où le tracteur attelé devait se garer devant la mairie)
       if (c.danger) { decPlan = c.decDanger; latMax = 2.6; frein = 5; vc = Math.min(vc, 1.6); }
       c.decPlan = decPlan;
     } else { c.contour = null; c.cede = 0; c.danger = false; c.decPlan = 0; }
@@ -1785,8 +1789,9 @@ export class Velos {
     // il vient derrière, dans le même sens (ou attend derrière) ; il arrive en face sur un chemin étroit : on se range
     const bx = p.pos.x - c.x, bz = p.pos.z - c.z, lo = bx * tx + bz * tz, la = bx * nx + bz * nz;
     const meme = Math.sin(p.h) * tx + Math.cos(p.h) * tz;
-    if (lo < -1 && lo > -16 && Math.abs(la) < hw + 1.6 && meme * sg > 0.6 && Math.abs(vv) > 0.3) c.cede = Math.max(c.cede, lo > -9 && Math.abs(vv) < 1.5 ? 2 : 1);
-    if (lo > 2 && lo < 24 && Math.abs(la) < hw + 1.4 && meme * sg < -0.6 && Math.abs(vv) > 0.3 && PT.g < 3) c.cede = Math.max(c.cede, lo < 11 ? 2 : 1); // (PT : là où il est, rouler)
+    c.derr = lo < -1 && lo > -16 && Math.abs(la) < hw + 1.6 && meme * sg > 0.6;
+    if (c.derr && Math.abs(vv) > 0.3 && c.cedeNon <= 0) { c.cede = Math.max(c.cede, lo > -9 && Math.abs(vv) < 1.5 ? 2 : 1); c.face = false; }
+    if (lo > 2 && lo < 24 && Math.abs(la) < hw + 1.4 && meme * sg < -0.6 && Math.abs(vv) > 0.3 && PT.g < 3) { c.cede = Math.max(c.cede, lo < 11 ? 2 : 1); c.face = true; } // (PT : là où il est, rouler)
     return null;
   }
 
