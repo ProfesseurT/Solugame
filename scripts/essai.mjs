@@ -274,6 +274,12 @@
 //             imposé (?meteo=, CL.meteo.forcer), la neige et le givre dans les matières, les flocons (un appel de dessin, aucun
 //             programme compilé en changeant de temps), la brume qui se rapproche, le ciel (bleu à midi, gris sous la neige,
 //             bleu profond la nuit, pas magenta), le succès « neige », rien dans le bureau ; captures
+//   noel      Noël au village et l'hiver (24/12/2026, noel.js, hiver.js) : le décor posé (le sapin de la place, les guirlandes,
+//             la banderole, les chalets, l'école, le domaine, la coopérative, le château), qui monte au fil des jours ; hors
+//             des passages (le réseau des routes, les chemins des écoliers et de l'agent, les trottoirs, au-dessus de 5 m en
+//             travers des rues) ; les lumières éteintes le jour, allumées la nuit, sans programme compilé ; les cheminées
+//             qui fument ; les traces de pas et de roues seulement dans la neige posée ; le bonhomme et les tas de neige
+//             seulement les jours de neige ; le palier faible ; le coût ; captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -17352,6 +17358,241 @@ if (scenario === 'meteo') {
   await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
   const url = await ev(() => { CL.jouer(); CL.step(10); return { ...CL.meteo.etat, uni: CL.meteo.uni.uGivre.value }; });
   ok(url.type === 'givre' && url.givre === 1 && url.uni === 1, '?meteo=givre : le givre dès le début de la partie');
+}
+
+if (scenario === 'noel') {
+  // Noël au village et l'hiver qui se voit (noel.js, hiver.js ; 24/12/2026). La caméra posée à la main, le temps imposé
+  // (CL.meteo.forcer), le jour du jeu changé à la main (l'étape du décor en dépend).
+  await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  await new Promise(r => setTimeout(r, 1500));
+  await ev(() => {
+    window.NO = {
+      // l'heure (jour j, h heures) : le décor et les lumières suivent (une image)
+      heure(j, h, m = 0) { CL.jeu.minutes = j * 1440 + h * 60 + m; CL.step(2); },
+      // la lumière moyenne d'une image, la caméra posée (une grille de 24 x 16 pixels)
+      lumiere(cam) {
+        CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera);
+        const gl = CL.renderer.getContext(), b = new Uint8Array(4); let s = 0, n = 0;
+        for (let i = 0; i < 24; i++) for (let k = 0; k < 16; k++) { gl.readPixels(Math.floor(gl.drawingBufferWidth * (i + 0.5) / 24), Math.floor(gl.drawingBufferHeight * (k + 0.5) / 16), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); s += 0.3 * b[0] + 0.55 * b[1] + 0.15 * b[2]; n++; }
+        CL.photo(); return s / n;
+      },
+      // la distance d'un rectangle (x0, z0, x1, z1) à un segment : échantillonné tous les 10 cm
+      dist(r, a, b) {
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 0.1)); let d = Infinity;
+        for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; d = Math.min(d, Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))); }
+        return d;
+      },
+      // les pixels vifs de l'image (une composante au-dessus de 215), la caméra posée
+      vifs(cam) {
+        CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera);
+        const gl = CL.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); let n = 0;
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+        for (let i = 0; i < b.length; i += 4) if (b[i] > 215 || b[i + 1] > 215 || b[i + 2] > 215) n++;
+        CL.photo(); return n;
+      },
+      // une image, sans rien faire avancer : appels de dessin et triangles (ombres comprises)
+      compte() {
+        const R = CL.renderer, inf = R.info; inf.autoReset = false; inf.reset(); R.shadowMap.needsUpdate = !!CL.qualite.ombres; R.render(CL.scene, CL.camera); inf.autoReset = true;
+        return { a: inf.render.calls, t: inf.render.triangles };
+      },
+      appels: () => +CL.bench(3).match(/(\d+) appels/)[1],
+      touche: (type, code, key = code) => dispatchEvent(new KeyboardEvent(type, { code, key })),
+    };
+  });
+  // 1. le décor : ce qui est posé, et quand
+  const d = await ev(() => {
+    const N = CL.noel, L = N.lieux, Z = L.zones, r = {};
+    r.etapes = [0, 1, 2, 3, 4, 11, 14].map(j => N.etapeA(j * 1440 + 600)).join('');
+    r.zones = Object.keys(Z).sort().join(' ');
+    r.travees = L.travees.length; r.bas = Math.min(...L.travees.map(t => t[2]));
+    r.sapin = { ...L.sapin, boite: undefined }; r.chalets = L.chalets.length;
+    r.ampoules = Object.fromEntries(Object.values(Z).map(z => [z.nom, z.ampoules]));
+    const col = CL.col, a = b => col.boites.includes(b);
+    const plage = m => (m ? m.geometry.drawRange.count : 0);
+    r.j = [];
+    for (const j of [0, 2, 4]) {
+      NO.heure(j, 10);
+      r.j.push({ j, etape: N.etape, sapin: a(L.sapin.boite.b), chalets: L.chalets.map(c => a(c.boite.b)).join(), bourg: [plage(Z.bourg.ess), plage(Z.bourg.det), plage(Z.bourg.lum)], domaine: [plage(Z.domaine.det), plage(Z.domaine.lum)], chateau: plage(Z.chateau.lum), coop: plage(Z.coop.lum) });
+    }
+    r.noms = CL.scene.children.filter(o => /^Noël/.test(o.name)).length;
+    r.banderole = L.banderole;
+    return r;
+  });
+  console.log('le décor :', JSON.stringify(d.ampoules), 'ampoules ;', d.travees, 'guirlandes en travers des rues, la plus basse à', d.bas.toFixed(2), 'm');
+  ok(d.etapes === '1122333', 'le décor monte au fil des jours : étape 1 les mardi 8 et mercredi 9, 2 le jeudi 10, 3 à partir du samedi 12 (' + d.etapes + ')');
+  ok(d.zones === 'bourg champs chateau coop domaine' && d.noms >= 9, `cinq zones (${d.zones}), ${d.noms} maillages`);
+  ok(d.travees === 14 && d.bas >= 5 && d.chalets === 2 && d.sapin.h > 8, `le sapin de la place (${d.sapin.h} m), ${d.travees} guirlandes en travers (9 sur la départementale, 4 rue de la place, la banderole), deux chalets ; rien sous 5 m en travers d'une rue : l'enjambeur (4,4 m) passe`);
+  ok(d.ampoules.bourg > 1200 && d.ampoules.bourg < 3200 && d.ampoules.chateau > 150 && d.ampoules.domaine > 100, `les ampoules : ${d.ampoules.bourg} au bourg, ${d.ampoules.domaine} au domaine, ${d.ampoules.chateau} au château, ${d.ampoules.coop} à la coopérative, ${d.ampoules.champs} aux Grands Champs`);
+  const [j0, j2, j4] = d.j;
+  ok(j0.etape === 1 && j0.sapin && j0.chalets === 'false,false' && j0.bourg.every(n => n > 0) && j0.domaine.join() === '0,0' && j0.chateau === 0 && j0.coop === 0, 'le mardi 8 : le sapin, les rues et les portes ; ni chalets (leurs boîtes retirées), ni domaine, ni château');
+  ok(j2.etape === 2 && j2.chalets === 'true,true' && j2.bourg.every((n, i) => n > j0.bourg[i]) && j2.chateau === 0, `le jeudi 10 : le marché, la mairie, l'église, l'école (${j0.bourg.join(' ')} indices puis ${j2.bourg.join(' ')}), les boîtes des chalets posées`);
+  ok(j4.etape === 3 && j4.domaine.every(n => n > 0) && j4.chateau > 0 && j4.coop > 0 && j4.bourg.join() === j2.bourg.join(), 'le samedi 12 : le domaine, la coopérative, le château');
+  // 2. hors des passages : le réseau des routes, les chemins des écoliers, de l'agent municipal, les trottoirs
+  const p = await ev(() => {
+    const L = CL.monde.lieux, N = L.noel, r = { reseau: Infinity, ecole: Infinity, agent: Infinity, rues: 0, pire: '' };
+    const pts = l => (Array.isArray(l) ? l : l.points);
+    for (const f of N.boites) {
+      for (const l of L.reseau) { const P = pts(l); for (let i = 1; i < P.length; i++) { const q = NO.dist(f, P[i - 1], P[i]); if (q < r.reseau) { r.reseau = q; r.pire = f.quoi + ' ' + P[i - 1] + ' ' + P[i]; } } }
+      for (const c of L.ecole.chemins) for (let i = 1; i < c.length; i++) r.ecole = Math.min(r.ecole, NO.dist(f, [c[i - 1].x, c[i - 1].z], [c[i].x, c[i].z]));
+      const A = L.portesOuvertes, ch = [[A.porteMairie.x, A.porteMairie.z], ...A.cheminMairie.map(q => [q.x, q.z]).sort((u, v) => u[1] - v[1]), [A.agent.x, A.agent.z], [A.materiel.x, A.materiel.z]];
+      for (let i = 1; i < ch.length; i++) r.agent = Math.min(r.agent, NO.dist(f, ch[i - 1], ch[i]));
+      // (les trottoirs où vont les gens de la rue, main.js RUES ; la rue de la place)
+      for (const [x0, z0, x1, z1] of [[28, 3.9, 152, 5.9], [28, 14.2, 152, 16.6], [93.2, -27, 96.8, 1]]) if (f.x1 > x0 && f.x0 < x1 && f.z1 > z0 && f.z0 < z1) r.rues++;
+    }
+    r.n = N.boites.length; r.haut = N.boites.every(f => f.b && f.b.haut);
+    // rien de ce décor sur une chaussée ou un trottoir : aucune boîte ailleurs que la place (pavés), l'herbe du marché
+    r.sols = N.boites.map(f => f.quoi + ':' + CL.natureSol((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2)).join(' ');
+    return r;
+  });
+  console.log(`hors des passages : ${p.n} boîtes (${p.sols}) ; au plus près du réseau ${p.reseau.toFixed(2)} m (${p.pire}), d'un chemin d'écolier ${p.ecole.toFixed(2)} m, de l'agent municipal ${p.agent.toFixed(2)} m`);
+  ok(p.n === 3 && p.haut, 'trois boîtes de collision en tout (le sapin, les deux chalets), hautes (la caméra)');
+  ok(p.reseau >= 1.9, `aucune à moins de 1,9 m de l'axe d'une route du réseau (${p.reseau.toFixed(2)} m : ${p.pire})`);
+  ok(p.ecole >= 1.2 && p.agent >= 1.2 && p.rues === 0, `ni sur un chemin d'écolier (${p.ecole.toFixed(2)} m), ni sur celui de l'agent municipal et du matériel de la mairie (${p.agent.toFixed(2)} m), ni sur un trottoir`);
+  // (le joueur bute sur le sapin, et les passants de la place n'y entrent pas)
+  const bute = await ev(() => {
+    const S = CL.noel.lieux.sapin; NO.heure(0, 10);
+    CL.teleporter(S.x, S.z + 6, Math.PI); CL.step(5);
+    NO.touche('keydown', 'ArrowUp'); CL.step(60 * 5); NO.touche('keyup', 'ArrowUp'); CL.step(10);
+    const z = CL.joueur.pos.z; let dedans = 0;
+    for (let i = 0; i < 60 * 40; i++) { CL.step(1); for (const q of CL.passants()) if (Math.abs(q.pos.x - S.x) < 1.2 && Math.abs(q.pos.z - S.z) < 1.2) dedans++; }
+    return { z, dedans, bord: S.z + 1.5 };
+  });
+  ok(bute.z > bute.bord && bute.z < bute.bord + 0.6 && bute.dedans === 0, `à pied, on bute sur la barrière du sapin (z = ${bute.z.toFixed(2)}, son bord à ${bute.bord.toFixed(2)}) ; en 40 s, aucun passant de la place dedans (${bute.dedans})`);
+  // 3. les lumières : éteintes le jour, allumées la nuit ; aucun programme compilé
+  const PLACE = [99, 3, -22, 92, 4, -40];
+  const lu = await ev(PLACE => {
+    const N = CL.noel, R = CL.renderer, Z = N.lieux.zones, r = {};
+    CL.meteo.forcer('beau'); CL.teleporter(95, -30, Math.PI);
+    NO.heure(4, 12); CL.step(30); CL.bench(3);
+    r.prog0 = R.info.programs.length;
+    r.midi = { k: N.uni.uAllume.value, vu: Z.bourg.lum.visible, appels: NO.appels() };
+    NO.heure(4, 16, 30); r.seize = N.uni.uAllume.value;
+    NO.heure(4, 17, 30); r.soir = { k: N.uni.uAllume.value, vu: Z.bourg.lum.visible };
+    NO.heure(4, 22); CL.step(30);
+    r.nuit = { k: N.uni.uAllume.value, vu: Z.bourg.lum.visible, appels: NO.appels() };
+    r.avec = NO.vifs(PLACE); N.allumer(0); CL.step(2); r.sans = NO.vifs(PLACE); r.vuSans = Z.bourg.lum.visible; N.allumer(); CL.step(2);
+    NO.heure(4, 4); r.quatre = N.uni.uAllume.value; NO.heure(4, 9); r.neuf = N.uni.uAllume.value;
+    // dedans (le bureau du chai) : rien de dessiné
+    NO.heure(4, 22); const B = CL.monde.lieux.bureau; CL.teleporter(B.dehors.x, B.dehors.z, 0); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(10);
+    r.dedans = [CL.jeu.dedans, Z.domaine.lum.visible, Z.domaine.det.visible];
+    CL.agir(); CL.finirGeste(); CL.step(10); r.dehors = [CL.jeu.dedans, Z.domaine.lum.visible];
+    r.prog1 = R.info.programs.length;
+    return r;
+  }, PLACE);
+  ok(lu.midi.k === 0 && !lu.midi.vu && lu.seize === 0, 'à midi et à 16 h 30 : les lumières éteintes, leur maillage caché');
+  ok(lu.soir.k > 0.5 && lu.soir.vu && lu.nuit.k > 0.95 && lu.nuit.vu && lu.quatre > 0.95 && lu.neuf === 0, `allumées à 17 h 30 (${lu.soir.k.toFixed(2)}), pleines à 22 h (${lu.nuit.k.toFixed(2)}), encore à 4 h, éteintes à 9 h`);
+  ok(lu.avec > lu.sans + 400 && !lu.vuSans, `la place, la nuit : ${lu.avec} pixels vifs avec les lumières, ${lu.sans} sans (les fenêtres, les réverbères)`);
+  ok(lu.dedans[0] === 'bureau' && !lu.dedans[1] && !lu.dedans[2] && !lu.dehors[0] && lu.dehors[1], 'dans le bureau du chai, le décor du domaine n\'est pas dessiné ; ressorti, il revient');
+  ok(lu.prog1 === lu.prog0, `aucun programme compilé en passant du jour à la nuit, d'une étape à l'autre, en entrant et en sortant (${lu.prog0} puis ${lu.prog1})`);
+  // 4. l'hiver : les cheminées, les traces, le bonhomme, les tas de neige, les glaçons
+  const hi = await ev(async () => {
+    const H = CL.hiver, M = CL.meteo, r = {}, J = CL.joueur;
+    const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(5); NO.touche('keydown', 'ArrowUp'); for (let i = 0; i < n; i++) CL.step(1); NO.touche('keyup', 'ArrowUp'); CL.step(10); };
+    r.feux = [8, 13, 19, 2].map(h => H.feuxA(h * 60)).join(' ');
+    r.cheminees = H.lieux.cheminees.length;
+    // le matin, sur la place : les cheminées proches fument (les images une à une : la fumée vit avant chaque rendu)
+    M.forcer('beau'); NO.heure(4, 8); CL.teleporter(95, -45, 0);
+    for (let i = 0; i < 300; i++) CL.step(1);
+    r.fumee = { n: H.nFumee, actives: H.actives.length, vu: H.fumee.visible, loin: Math.max(...H.actives.map(c => Math.abs(c.x - 95) + Math.abs(c.z + 45))) };
+    CL.teleporter(150, 150, 0); for (let i = 0; i < 600; i++) CL.step(1);
+    r.fumeeLoin = { n: H.nFumee, vu: H.fumee.visible };
+    // par beau temps : ni traces, ni bonhomme, ni tas
+    NO.heure(4, 10); marcher(-93, -58, 0);
+    r.beau = { traces: H.nTraces, vu: H.traces.visible, bonhomme: H.bonhomme.visible, tas: H.congeres.visible, glacons: CL.noel.glace, sol: CL.natureSol(J.pos.x, J.pos.z) };
+    // sous la neige posée : les pas dans la cour (le gravier), pas sur la chaussée ni sous le hangar
+    M.forcer('neige'); CL.step(60);
+    CL.teleporter(100, -40, 0); for (let i = 0; i < 60; i++) CL.step(1);
+    r.neige = { bonhomme: H.bonhomme.visible, tas: H.congeres.visible, tasH: H.congeres.scale.y, glacons: CL.noel.glace, uni: M.uni.uNeige.value };
+    marcher(-93, -58, 0);
+    r.neige.traces = H.nTraces; r.neige.vu = H.traces.visible;
+    const n1 = H.nTraces; marcher(-30, 10, Math.PI / 2); r.route = H.nTraces - n1;
+    const n2 = H.nTraces; marcher(-70, -88, Math.PI / 2, 120); r.hangar = H.nTraces - n2;
+    // en tracteur dans l'herbe : les deux roues
+    const n3 = H.nTraces; CL.teleporter(-99, -55, 0); CL.step(5);
+    const T = CL.vehicule('tracteur'); T.p.placer(-106, -28, 0); CL.teleporter(-108.5, -28, 0); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(10);
+    r.auVolant = CL.jeu.auVolant;
+    NO.touche('keydown', 'ArrowUp'); for (let i = 0; i < 300; i++) CL.step(1); NO.touche('keyup', 'ArrowUp'); CL.step(60);
+    r.roues = H.nTraces - n3; r.appelsT = NO.compte().a;
+    { const n = H.traces.count; H.traces.count = 0; r.appelsSansT = NO.compte().a; H.traces.count = n; }
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    // la neige fond : les traces s'effacent, le bonhomme et les tas s'en vont
+    M.forcer('beau'); CL.teleporter(100, -40, 0); for (let i = 0; i < 90; i++) CL.step(1);
+    r.fondu = { traces: H.nTraces, vu: H.traces.visible, bonhomme: H.bonhomme.visible, tas: H.congeres.visible, glacons: CL.noel.glace };
+    // le calendrier : le dimanche 13 au matin (la première neige), le bonhomme ; à 15 h, plus rien
+    M.forcer(); CL.teleporter(100, -40, 0); NO.heure(5, 8); for (let i = 0; i < 60; i++) CL.step(1); r.dim8 = H.bonhomme.visible; NO.heure(5, 15); for (let i = 0; i < 60; i++) CL.step(1); r.dim15 = H.bonhomme.visible;
+    NO.heure(0, 10); for (let i = 0; i < 60; i++) CL.step(1); r.mardi = H.bonhomme.visible;
+    return r;
+  });
+  console.log('l\'hiver :', JSON.stringify(hi));
+  ok(hi.feux === '1 0.34 1 0.2' && hi.cheminees > 60, `${hi.cheminees} cheminées ; elles fument toutes le matin et le soir, une sur trois dans la journée, une sur cinq la nuit (${hi.feux})`);
+  ok(hi.fumee.n > 20 && hi.fumee.n <= 96 && hi.fumee.actives > 0 && hi.fumee.actives <= 7 && hi.fumee.vu && hi.fumee.loin < 95, `à 8 h sur la place : ${hi.fumee.actives} cheminées fument (les plus proches, à ${Math.round(hi.fumee.loin)} m au plus), ${hi.fumee.n} bouffées`);
+  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, 'loin de toute maison (dans les champs du sud-est) : plus une bouffée, plus d\'appel de dessin');
+  ok(hi.beau.traces === 0 && !hi.beau.vu && !hi.beau.bonhomme && !hi.beau.tas && !hi.beau.glacons, 'par beau temps : aucune trace de pas dans la cour, ni bonhomme, ni tas de neige, ni glaçons');
+  ok(hi.neige.uni === 1 && hi.neige.traces >= 6 && hi.neige.vu, `sous la neige posée, dans la cour (gravier) : ${hi.neige.traces} empreintes en 4 s de marche`);
+  ok(hi.route === 0 && hi.hangar === 0, `aucune sur la chaussée de la départementale (${hi.route}), que la neige laisse dégagée, ni sous le hangar (${hi.hangar})`);
+  ok(hi.auVolant && hi.roues >= 8 && hi.appelsT === hi.appelsSansT + 1, `en tracteur dans l'herbe : ${hi.roues} bandes sous les roues arrière ; un seul appel de dessin pour toutes les traces`);
+  const FAIBLE = (await ev(() => CL.qualite.nom)) === 'faible';
+  ok(hi.neige.bonhomme && hi.neige.tas && hi.neige.tasH === 1 && hi.neige.glacons, 'la neige au sol : le bonhomme de la cour de l\'école et les tas au pied des murs (un seul maillage, à sa pleine hauteur), les glaçons au bord des toits (dans le maillage des détails)');
+  ok(hi.fondu.traces === 0 && !hi.fondu.vu && !hi.fondu.bonhomme && !hi.fondu.tas && !hi.fondu.glacons, 'la neige fondue : les traces effacées, le bonhomme, les tas et les glaçons partis');
+  ok(hi.dim8 && !hi.dim15 && !hi.mardi, 'au calendrier : le bonhomme le dimanche 13 à 8 h (la première neige), plus à 15 h, pas le mardi 8');
+  // 5. le son : le pas dans la neige, l'ambiance étouffée (les fonctions existent et ne lèvent rien sans son)
+  const son = await ev(() => { try { CL.son.pas('neige', 2); CL.son.neige(1); CL.son.neige(0); return true; } catch (e) { return String(e); } });
+  ok(son === true, 'le pas dans la neige et l\'ambiance étouffée : rien ne casse (' + son + ')');
+  // 6. le coût : sur la place et au bourg, de jour et de nuit, avec et sans le décor (ses maillages cachés)
+  const cout = await ev(() => {
+    const N = CL.noel, H = CL.hiver, r = {};
+    const miens = () => CL.scene.children.filter(o => /^Noël/.test(o.name) || [H.fumee, H.traces, H.congeres].includes(o));
+    const mesure = () => ({ ms: parseFloat(CL.bench(40)), ...NO.compte() });
+    CL.meteo.forcer('beau');
+    const med = l => l.sort((a, b) => a - b)[l.length >> 1];
+    for (const [nom, x, z, h, heure, temps] of [['place, le jour', 95, -30, Math.PI, 10, 'beau'], ['place, la nuit', 95, -30, Math.PI, 22, 'beau'], ['place, la nuit, sous la neige', 95, -30, Math.PI, 22, 'neige'], ['bourg, le jour', 60, 10, Math.PI / 2, 10, 'beau'], ['bourg, la nuit', 60, 10, Math.PI / 2, 22, 'beau']]) {
+      CL.meteo.forcer(temps); CL.teleporter(x, z, h); NO.heure(4, heure); CL.step(60);
+      for (let i = 0; i < 200; i++) CL.step(1); // (les fumées)
+      // (la même image, avec puis sans le décor caché : rien n'avance entre les deux ; puis le temps d'une image, la mise à
+      // jour du décor suspendue pour la mesure sans)
+      const M = miens().filter(o => o.visible), cache = N.maj, cacheH = H.maj;
+      const avec = NO.compte(); for (const o of M) o.visible = false; const sans = NO.compte(); for (const o of M) o.visible = true;
+      // (six mesures de 20 images de chaque, tour à tour : la médiane ; la machine des bancs est partagée)
+      const ta = [], ts = [];
+      for (let k = 0; k < 6; k++) {
+        ta.push(parseFloat(CL.bench(20)));
+        N.maj = () => {}; H.maj = () => {}; for (const o of M) o.visible = false;
+        ts.push(parseFloat(CL.bench(20)));
+        for (const o of M) o.visible = true; N.maj = cache; H.maj = cacheH;
+      }
+      avec.ms = med(ta); sans.ms = med(ts);
+      r[nom] = { avec, sans, n: M.length };
+    }
+    r.palier = CL.qualite.nom; CL.meteo.forcer('beau');
+    return r;
+  });
+  for (const [nom, c] of Object.entries(cout)) if (c.avec) console.log(`le coût, ${nom} (palier ${cout.palier}) : ${c.sans.a} appels de dessin sans, ${c.avec.a} avec ; ${c.sans.t} triangles sans, ${c.avec.t} avec ; ${c.sans.ms} ms sans, ${c.avec.ms} ms avec`);
+  const pire = Object.values(cout).filter(c => c.avec).reduce((m, c) => ({ a: Math.max(m.a, c.avec.a - c.sans.a), t: Math.max(m.t, c.avec.t - c.sans.t) }), { a: 0, t: 0 });
+  ok(pire.a <= 7 && pire.t <= 40000, `au plus ${pire.a} appels de dessin et ${pire.t} triangles de plus (ombres comprises)`);
+  // 7. le palier faible : l'essentiel et les lumières, pas les détails, ni tas ni glaçons, trois cheminées
+  const fa = await ev(() => {
+    const N = CL.noel, H = CL.hiver, Z = N.lieux.zones, r = {}, avant = CL.qualite.nom;
+    CL.palier('faible'); CL.meteo.forcer('neige'); CL.teleporter(95, -45, 0); NO.heure(4, 19); for (let i = 0; i < 200; i++) CL.step(1);
+    r.faible = { ess: Z.bourg.ess.visible, det: Z.bourg.det.visible, lum: Z.bourg.lum.visible, actives: H.actives.length, bonhomme: H.bonhomme.visible };
+    CL.palier(avant); for (let i = 0; i < 80; i++) CL.step(1);
+    r.retour = { det: Z.bourg.det.visible };
+    CL.meteo.forcer();
+    return r;
+  });
+  ok(fa.faible.ess && !fa.faible.det && fa.faible.lum && fa.faible.actives <= 3 && fa.faible.bonhomme, `au palier faible : le sapin, les guirlandes et leurs lumières, le bonhomme et les tas de neige ; pas les détails (couronnes, branches, ampoules éteintes, glaçons) ; ${fa.faible.actives} cheminées au plus`);
+  ok(fa.retour.det === !FAIBLE, 'revenu au palier d\'avant : les détails reviennent' + (FAIBLE ? ' (pas au palier faible)' : ''));
+  // 8. captures : la place de jour, à la tombée du soir, la nuit, sous la neige ; la rue principale la nuit ; le marché ;
+  // le domaine ; l'école sous la neige ; le château
+  const VUE = { place: [[95, -30, Math.PI], [99, 3, -22, 92, 4, -40]], entree: [[95, 8, Math.PI], [95, 2.2, 16, 95, 5, -10]], rue: [[60, 10, Math.PI / 2], [52, 3.5, 14, 75, 3, 6]], marche: [[95, -50, Math.PI], [95, 3, -52, 95, 2, -66]],
+    domaine: [[-90, -20, Math.PI], [-90, 3, -18, -90, 3.5, -38]], ecole: [[108, -36, Math.PI / 2], [109, 2.4, -34, 117, 1.4, -37.3]], chateau: [[-280, -309, 0], [-274, 36, -325, -280, 37, -285]] };
+  const photo = async (nom, vue, j, h, temps) => {
+    await ev((v, j, h, t) => { CL.meteo.forcer(t); CL.jeu.minutes = j * 1440 + h * 60; CL.teleporter(...v[0]); for (let i = 0; i < 150; i++) CL.step(2); CL.photo(...v[1]); CL.step(0); CL.renderer.render(CL.scene, CL.camera); }, VUE[vue], j, h, temps);
+    await capture(nom); await ev(() => CL.photo());
+  };
+  await photo('place-jour', 'place', 4, 10, 'beau'); await photo('place-soir', 'place', 4, 18.75, 'beau'); await photo('place-nuit', 'place', 4, 22, 'beau'); await photo('place-neige', 'place', 5, 10, 'neige'); await photo('place-neige-nuit', 'place', 5, 21, 'neige');
+  await photo('entree', 'entree', 0, 17.5, 'beau'); await photo('rue-nuit', 'rue', 4, 22, 'beau'); await photo('rue-matin', 'rue', 5, 8, 'givre'); await photo('marche', 'marche', 4, 10, 'beau'); await photo('marche-nuit', 'marche', 4, 22, 'beau');
+  await photo('domaine-nuit', 'domaine', 4, 22, 'beau'); await photo('ecole-neige', 'ecole', 5, 10, 'neige'); await photo('chateau-nuit', 'chateau', 4, 22, 'beau');
 }
 
 if (scenario === 'post') {

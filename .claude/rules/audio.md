@@ -34,3 +34,5 @@ Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde pag
 (23/12/2026, Teddy : « le son du dérapage qui est un sifflement aujourd'hui, un peu bizarre ») Le crissement des pneus refait (`grapheMoteur` : `oc`, `oc2`, `form`, `cg`) : deux dents de scie sans rapport simple (520 à 900 Hz selon la glisse et la vitesse, la seconde à 1,41 fois), leur hauteur qui tremble au hasard (le bruit filtré sous 22 Hz, plus de vibrato régulier), une bosse vers 1,4 kHz, deux bandes de souffle (1,7 et 3,1 kHz), le niveau qui frémit. Jamais écouté par son auteur.
 (23/12/2026) Une vitre de voiture qui éclate, `verre(k)` : le claquement sec, une gerbe d'éclats aigus, les morceaux qui tintent en tombant, de plus en plus espacés (main.js `eclater`).
 (24/12/2026) `son.jouer('secateur')` : les lames, le bois qui cède, le ressort (taille.js).
+
+(24/12/2026) La neige : l'ambiance (`amb`) passe par un filtre passe-bas (`ambF`, 18 kHz : inaudible) que `son.neige(k)` referme jusqu'à 3,4 kHz sous la couche posée (et 0,9 -> 0,76 de volume), en 0,8 s ; `son.pas('neige', v)` : le pas qui crisse (hiver.js : seulement là où l'empreinte se pose).

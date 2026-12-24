@@ -33,3 +33,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (24/12/2026) `taille` (la taille de la vigne) en plus, après `vitres`.
 - (24/12/2026) `meteo` (le ciel et la météo d'hiver, ciel.js, meteo.js) en plus, à la fin de la liste : un banc de plus.
 - (24/12/2026) `post` (le post-traitement et le palier ultra, rendu.js, qualite.js) en plus, juste après `cooperative`.
+- (24/12/2026) `noel` (Noël au village et l'hiver : noel.js, hiver.js) en plus, juste avant `post`.

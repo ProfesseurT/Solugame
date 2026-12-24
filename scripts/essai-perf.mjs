@@ -135,6 +135,9 @@ const ENDROITS = [
   // le village du château, 13 h : terrasses, serveurs, touristes
   ['chateau', () => { const C = CL.relief.CHATEAU; CL.jeu.minutes = 13 * 60; CL.teleporter(C.x, C.z - 24, 0); CL.step(240); }],
   ['vignes', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(-130, 60, 0); CL.step(90); }],
+  // la nuit au bourg et sur la place, le samedi 12 à 22 h (24/12/2026, noel.js : tout le décor de Noël, ses lumières)
+  ['bourg-nuit', () => { CL.jeu.minutes = 4 * 1440 + 22 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.step(120); }],
+  ['place-nuit', () => { CL.jeu.minutes = 4 * 1440 + 22 * 60; CL.teleporter(95, -30, Math.PI); CL.step(120); }],
   // la mission 4 (M4=1) : la cour pleine l'après-midi (la partie reprise à 15 h : la dégustation, Marc à la caisse), puis la
   // soirée (19 h 45 : les guirlandes, le bal, plus de monde à table), regardée depuis le parvis
   ['portes', () => { CL.teleporter(-89.5, -46, -Math.PI / 2); CL.step(60 * 30); CL.teleporter(-89.5, -46, -Math.PI / 2); CL.step(30); }],
