@@ -165,6 +165,7 @@ export class Controles {
       else if (!e.repeat && k === 'm') this.actions.push('son');
       else if (!e.repeat && e.code === 'KeyG') this.actions.push('gps'); // le GPS du téléphone (gps.js ; M coupe déjà le son)
       else if (!e.repeat && e.code === 'KeyR') this.actions.push('radio');
+      else if (!e.repeat && e.code === 'KeyF') this.actions.push('parler'); // parler à quelqu'un, la suite, la seconde réponse (rencontres.js)
       else if (!e.repeat && e.code === 'KeyC') this.cam.recentrer = true;
       else if (e.key === 'Escape') this.actions.push('echap');
       this.majClavier();

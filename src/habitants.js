@@ -715,6 +715,8 @@ export class Habitants {
 
   // ceux qu'on peut servir (verres.js) : debout, assis sur leur banc
   candidats(f) { for (const g of this.liste) if (g.present && g.q.pres && g.p.m.groupe.visible && !(g.act && g.act.pose === 'trampoline') && !g.p.porte) f(g.p, g.assis ? 2.5 : 2.1); }
+  // ceux qu'on croise (rencontres.js : f(personne, passant, sorte, rang, l'habitant) ; son prénom et ses mots : HABITANTS[g.id])
+  gens(f) { for (let i = 0; i < this.liste.length; i++) { const g = this.liste[i]; if (g.present && g.q.pres && g.p.m.groupe.visible) f(g.p, g.w, 'habitant', i, g); } }
   // ceux que les cyclistes contournent (velos.js : passants)
   pietons(L) { for (const g of this.liste) if (g.present && g.q.pres && !g.assis) L.push(g.p); }
   // les taches de contact ; vu(m, x, z) : main.js, ombrePerso (dessiné ou non selon la distance)

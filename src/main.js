@@ -41,6 +41,7 @@ import { Solumatic } from './solumatic.js';
 import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
 import { Chai } from './chai.js';
 import { Verres } from './verres.js';
+import { Rencontres } from './rencontres.js';
 import { Taille } from './taille.js';
 import { Clients } from './clients.js';
 import { Parvis } from './parvis.js';
@@ -2109,6 +2110,7 @@ function prendreVelo(s) {
 function agir() {
   if (taille.actif) { taille.agir(); return; } // (devant le cep : E coupe le bois choisi)
   if (tel.ouvert || pc.ouvert || jeu.finVue || etat !== 'jeu' || joueur.service || gestes.actif) return; // pas pendant un geste
+  if (rencontres.agir()) return; // (on nous pose une question : E, la première réponse ; rencontres.js)
   if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
   if (chariots.tenu) { chariots.lacher(); return; } // (un chariot du Grand Panier dans les mains : on le lâche d'abord)
   if (chat.porte) { actionChat('poser'); return; } // (le chat dans les bras : on le pose d'abord)
@@ -2143,7 +2145,8 @@ function agir() {
   if (vc) { prendreVoiture(vc); return; }
   const vb = !jeu.dedans && carProche();
   if (vb) { prendreCar(vb); return; }
-  if (taille.cep) taille.commencer(); // dans un rang du domaine : tailler le cep devant soi (taille.js)
+  if (taille.cep) { taille.commencer(); return; } // dans un rang du domaine : tailler le cep devant soi (taille.js)
+  rencontres.agir(true); // (à la manette, rien d'autre à faire ici : parler à qui est là)
 }
 // Caresser le chien (chien.js, gestes.js) : on s'agenouille près de lui ; une réplique dans une bulle (son propre tirage)
 function caresser() { ctrl.relacher(); succes.compter('caresses'); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
@@ -2171,6 +2174,7 @@ const proj = new THREE.Vector3();
 function toucher(tp) {
   if (taille.actif) { taille.toucher(tp, largeur, hauteurE); return; } // (devant le cep : on touche le bois à couper)
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
+  if (rencontres.toucher(tp)) return; // (« Parler », une réponse, la bulle de qui parle : rencontres.js)
   for (const e of ETQ_ACTION) {
     if (e.el.hidden) continue;
     const r = e.el.getBoundingClientRect();
@@ -2266,6 +2270,23 @@ function horsDesVoitures() {
 const verres = new Verres({ jeu, hud, mission, hasard: rnd,
   candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); habitants.candidats(f); } });
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
+/* les rencontres (rencontres.js, 27/12/2026) : les gens vous voient, on leur parle, ils se parlent. gens(f) : tous ceux qui
+   sont dehors et se voient, f(personne, passant ou null, sorte, rang, objet de son module) */
+const rencontres = new Rencontres({ jeu, hud, son, camera, joueur,
+  gens(f) {
+    for (let i = 0; i < passants.length; i++) { const p = passants[i]; if (p.present && p.ecrase <= 0) f(p.p, p, 'bourg', i, null); }
+    for (let i = 0; i < assis.length; i++) if (assis[i].m.groupe.visible) f(assis[i], null, 'assis', i, null);
+    habitants.gens(f);
+    for (let i = 0; i < village.gens.length; i++) { const g = village.gens[i]; if (g.present && g.p.m.groupe.visible && g.genre !== 'serveur') f(g.p, g.t && g.t.p ? g.t : null, 'chateau', i, g); }
+    for (let i = 0; i < quartier.gens.length; i++) { const g = quartier.gens[i]; if (g.present && g.p.m.groupe.visible && (g.genre !== 'voyageur' || g.etat === 'attend')) f(g.p, g.t && g.t.p ? g.t : null, 'varennes', i, g); }
+    for (let i = 0; i < clients.liste.length; i++) { const x = clients.liste[i]; if (x.etat === 'dehors' && x.p.m.groupe.visible && !x.p.servable) f(x.p, null, 'client', i, x); }
+    for (let i = 0; i < cooperative.gens.length; i++) { const o = cooperative.gens[i]; if (o.p.m.groupe.visible && !o.p.assis && !o.p.conduite) f(o.p, null, 'coop', i, o); }
+  },
+  enJeu: () => etat === 'jeu' && !isoles && !jeu.dedans && !photo.actif,
+  vehicule: () => (jeu.auVolant ? tr : null), genre: () => veh.genre,
+  gagnees: () => SAUVE.gagnees, mission: () => (vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'),
+  chat: () => chat.porte, bete: i => (i === 0 && chien.g.visible ? chien : null), renverses: () => mobilier.stats.renverses,
+  heros: () => choixHeros, garder: () => !SAUVE.fige, manette: () => ctrl.manette });
 // la taille de la vigne (taille.js) : à pied dans un rang du domaine, « Tailler » sur le cep devant soi ; une activité libre
 const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, sol: relief.sol, ego: () => (jeu.auVolant ? tr.pos : joueur.pos), libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
 ETQ_ACTION.push(taille.etq);
@@ -2284,6 +2305,7 @@ function lireEntrees() {
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
     else if ((a === 'echap' || a === 'sauter') && taille.actif) taille.quitter(); // (devant le cep : on range le sécateur)
     else if (a === 'sauter') sauterJ();
+    else if (a === 'parler' && etat === 'jeu' && !tel.ouvert && !pc.ouvert && !gestes.actif && !joueur.service) rencontres.parler(); // (F : rencontres.js)
   }
   ctrl.actions.length = 0;
   for (const tp of ctrl.touchers) toucher(tp);
@@ -2601,6 +2623,7 @@ function bourg(dtm, ego) {
   for (const v of cooperative.autos) if (v.x < 1e5) AUTOS.push(v); // (le tracteur de la CUMA, le chariot de la coopérative)
   for (const p of assis) { if (!p.m.groupe.visible) continue; p.sync(dtm, temps); if (p.etq && p.etq.vu) hud.placer(p.etq, p.m.groupe.position.x, 1.9, p.m.groupe.position.z, true); }
   verres.maj(dtm, temps);
+  rencontres.maj(dtm, temps, ego); // (les regards, les saluts, la rencontre en cours, les causettes : rencontres.js ; après tous ceux qu'elle anime)
   OBSTACLES[0] = ego;
   // les gestes des autres (un conducteur qui descend de sa voiture)
   for (let i = GESTES_PNJ.length - 1; i >= 0; i--) { GESTES_PNJ[i].update(dtm, temps); if (!GESTES_PNJ[i].actif) GESTES_PNJ.splice(i, 1); }
@@ -2853,7 +2876,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
   const egl = eglise.maj(dt, temps); // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
   const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || chat.porte; // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
-  verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif);
+  verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !rencontres.enChoix); // (pas pendant qu'on nous pose une question : rencontres.js)
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
   restos.chercher(!jeu.auVolant && !jeu.dedans && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !servable && !pcPres);
@@ -2910,6 +2933,7 @@ function reperes(dt, ego, cible) {
   taille.chercher(!vp && !vl && !vc && !vb && !ch && !bete && !dodo && !dz && !pcPres && !pr && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && !gestes.actif && joueur.sautT <= 0);
   { const tc = taille.cep; hud.placer(taille.etq, tc ? tc.x : 0, 1.62, tc ? tc.z : 0, !!tc); }
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
+  rencontres.chercher(!jeu.auVolant && !jeu.dedans && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !pcPres && !pr && !taille.actif); // (« Parler », les réponses : rencontres.js)
   hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (MACHINE_G.has(veh.genre) ? HAUT_MONTER[veh.genre] + 0.1 : veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
 }
 
@@ -3758,6 +3782,7 @@ window.CL = {
   vehicule(genre) { return VEHICULES.find(v => v.genre === genre); },
   machine(id) { return VEHICULES.find(v => v.machine === id); }, // (une machine de la coopérative prise : cooperative.js, machines)
   get etqMonter() { return etqMonter; }, // (« Monter dans ... » : son texte, txt, et s'il est proposé, vu)
+  rencontres, // (les rencontres : rencontres.js ; banc rencontres)
   passants() { return passants.map(p => p.p); },
   get gens() { return passants; }, // les passants eux-mêmes (Passant : attente, ecrase...)
   get pilote() { return pilote; },
