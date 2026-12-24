@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
 import { UNI, compacter, indexer, MAT, B, RENDU } from './modeles.js';
 import { Collisions } from './collisions.js';
-import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES } from './engins.js';
+import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
 import { Pieton, Passant } from './pieton.js';
 import { Tracteur, Voiture, natureSol, BOUT_D, TEMPERAMENTS } from './vehicules.js';
@@ -3683,6 +3683,7 @@ window.CL = {
   gens4, get colsVan() { return colsVan; }, PILES4, fete, // (la mission 4 : l'agent municipal, les plateaux ; la cour, le chariot de la mairie : fete.js)
   get voitureProche() { return voitureProche(); },
   // les voitures garées qu'on prend (essais : banc garees) : leurs sources, l'étiquette, les laisser redevenir garées
+  modelesVoitures, voitureModele: (c, nom, roule = false) => { const m = affinerVoiture(voiture(c, nom, roule)); scene.add(m); finir(m); return m; }, voitureConduite, // (banc carrosseries)
   sourcesGarees: SOURCES_GAREES, sourceGarees, prendreVoiture, libellePrendre, laisserVoitures(dt = 1) { tLaisser = 0; laisserVoitures(dt); }, PRISES_MAX,
   get carProche() { return carProche(); }, prendreCar, // (les cars : banc car)
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
