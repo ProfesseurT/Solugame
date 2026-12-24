@@ -80,7 +80,8 @@ export function construireBosses({ bati, panneau, sansHerbe }) {
     // les panneaux : à droite de la route, une dizaine de mètres avant, tournés vers qui arrive (un seul : dans le sens du cap)
     if (b.panneaux && panneau) for (const s of b.panneaux > 1 ? [1, -1] : [1]) {
       const [x, z] = pt(-s * (dl + (b.avant ?? 9)), -s * (dw + (b.cote ?? 0.9)));
-      panneau(dessinDos, 0.8, 0.72, x, solNu(x, z) + 2.05, z, b.cap + (s > 0 ? Math.PI : 0));
+      const it = panneau(dessinDos, 0.8, 0.72, x, solNu(x, z) + 2.05, z, b.cap + (s > 0 ? Math.PI : 0));
+      if (it) it.rang = 8; // (au bout du registre du mobilier, après les rangs 6 et 7 des nouveaux quartiers : les numéros d'une partie enregistrée ne bougent pas)
     }
   }
 }

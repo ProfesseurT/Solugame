@@ -816,10 +816,10 @@ export function vitesseBosse(x, z, fx, fz, a = 2.2, m = 3) {
    Clos), la butte du pied de la colline du sud (une arête qu'on prend d'est en ouest ou d'ouest en est). */
 {
   const i = 185, cap = Math.atan2(ROUTE_C.x[i + 4] - ROUTE_C.x[i - 4], ROUTE_C.z[i + 4] - ROUTE_C.z[i - 4]);
-  bosse({ nom: 'bourg-ouest', profil: 'plateau', x: 30, z: 10, cap: Math.PI / 2, L: 9, l: 7.02, H: 0.12, rampe: 1.25, bord: 0.05, ralentir: 5, matiere: 'paves', marque: true, panneaux: 2 });
+  bosse({ nom: 'bourg-ouest', profil: 'plateau', x: 8, z: 10, cap: Math.PI / 2, L: 9, l: 7.02, H: 0.12, rampe: 1.25, bord: 0.05, ralentir: 5, matiere: 'paves', marque: true, panneaux: 2 });
   bosse({ nom: 'bourg-est', profil: 'plateau', x: 143, z: 10, cap: Math.PI / 2, L: 9, l: 7.02, H: 0.12, rampe: 1.25, bord: 0.05, ralentir: 5, matiere: 'paves', marque: true, panneaux: 2 });
   bosse({ nom: 'place', profil: 'plateau', x: 95.25, z: -10, cap: 0, L: 7, l: 5.6, H: 0.11, rampe: 1.2, bord: 0.3, ralentir: 4.5, matiere: 'clair', marque: true, panneaux: 2 });
-  bosse({ nom: 'clos', profil: 'dos', x: CLOS.x, z: -140.5, cap: Math.PI, L: 3.6, l: 2 * CLOS.demi, H: 0.11, bord: 0.3, ralentir: 4, matiere: 'enrobe', marque: true, panneaux: 1 });
+  bosse({ nom: 'clos', profil: 'dos', x: CLOS.x, z: -140.5, cap: Math.PI, L: 3.6, l: 2 * CLOS.demi, H: 0.11, bord: 0.3, ralentir: 4, matiere: 'enrobe', marque: true }); // (pas de panneau : il tombait à 5 m du lampadaire de l'entrée, dans l'axe du trottoir)
   bosse({ nom: 'cooperative', profil: 'dos', x: ROUTE_C.x[i], z: ROUTE_C.z[i], cap, L: 12, l: 2 * DEMI - 0.1, H: 0.42, bord: 0.35, ralentir: 6.5, matiere: 'enrobe', marque: true, panneaux: 2 });
   bosse({ nom: 'chemin', profil: 'dos', x: -55, z: 67, cap: 0, L: 9, l: 6.4, H: 0.36, bord: 0.9, ralentir: 4.5, matiere: 'terre', trace: [[-55, 13.5], [-55, 124.5]] });
   bosse({ nom: 'tremplin', profil: 'tremplin', x: 114, z: -136.5, cap: 1.9, L: 11.5, l: 7.5, H: 1.6, rampe: 4, bord: 2.2, matiere: 'herbe' });

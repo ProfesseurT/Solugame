@@ -8988,7 +8988,7 @@ if (scenario === 'poteaux') {
   await capture('poteaux-voiture-contourne');
   await etape('voiture-poteau-2', () => {
     const log = [], it = P.entree, o = it.obs, S = P.V, V = S.V;
-    for (let k = 0; k < 60 * 70 && V.x > it.x - 25; k++) {
+    for (let k = 0; k < 60 * 120 /* (26/12/2026 : 70 s avant les ralentisseurs du bourg, que la voiture passe au pas) */ && V.x > it.x - 25; k++) {
       CL.step(1);
       if (P.touche(o, V.x, V.z, -1, 0, 2.1, 0.86)) S.touche++;
       if (V.dep === 2) S.double = true;
@@ -16828,7 +16828,7 @@ if (scenario === 'habitants') {
   // de calculé loin des quartiers ; le coût ; captures.
   const r = await ev(() => {
     const log = [], J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
-    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
+    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134], services: [55, 132] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
     const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
     const voir = (q, n = 40) => { CL.teleporter(...VUES[q], 0); CL.step(n); };
     const tous = (n = 40) => { for (const q in VUES) voir(q, n); };
