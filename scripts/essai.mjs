@@ -5487,6 +5487,7 @@ if (scenario === 'rencontres') {
     await vue('neige', () => { const { G, poser, calme, devant } = TR, R = CL.rencontres; CL.photo(); calme(); CL.meteo.forcer('neige'); for (const g of G()) if (g.p.rc) g.p.rc.actif = false; [1, 2, 3, 4, 5, 6].forEach((k, i) => poser(G()[k], 101 + i * 1.5, -53 - (i % 2) * 1.4, 0.3 * (i - 2), i % 2 === 0)); CL.teleporter(104.5, -48.2, Math.PI); CL.step(120); const g = G().find(x => x.p.tient === 2) || G()[1]; poser(g, 104, -51.4, 0); CL.step(10); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.rnd = () => 0.5; R.aborder(f, { sans: true }); for (let i = 0; i < 900 && R.R && R.R.k < 1; i++) CL.step(1); CL.step(60); R.rnd = Math.random; });
     await vue('soir', () => { const { G, poser, calme, a } = TR, R = CL.rencontres; if (R.R) R.finir(true); calme(); CL.meteo.forcer('beau'); a(1, 18, 50); CL.step(60); const g = G()[1]; poser(g, 104, -52, 0); CL.teleporter(104.3, -49.4, Math.PI); CL.step(20); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.aborder(f, { sans: true }); for (let i = 0; i < 400 && R.R.etape !== 'lui'; i++) CL.step(1); CL.step(40); });
   }
+}
 if (scenario === 'budget') {
   // Le budget du moteur (27/12/2026, le lot du moteur ; Teddy : « je veux que le moteur soit très très optimisé afin de
   // pouvoir tourner un peu partout »). Un garde-fou, pas une mesure fine : à palier imposé et à points de vue fixes (un jeudi
