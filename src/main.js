@@ -2949,7 +2949,12 @@ function reperes(dt, ego, cible) {
   if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
   hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
   // dans un rang d'une parcelle du domaine, à pied, rien d'autre à faire là : « Tailler », sur le cep devant soi (taille.js)
-  taille.chercher(!tv && !vp && !vl && !vc && !vb && !ch && !bete && !dodo && !dz && !pcPres && !pr && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && !gestes.actif && joueur.sautT <= 0);
+  // (27/12/2026) près du premier piquet du palissage, « Réparer le palissage » ne passe plus devant « Tailler » : les deux
+  // se cherchent, l'étiquette va au plus proche du joueur, le piquet ou le cep ; à moins de 90 cm de là où l'on se tient
+  // pour réparer (la balise, « Y aller »), toujours le palissage
+  const tvPal = !!(tv && tv.W && tv.W.id === 'palissage');
+  taille.chercher((!tv || tvPal) && !vp && !vl && !vc && !vb && !ch && !bete && !dodo && !dz && !pcPres && !pr && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && !gestes.actif && joueur.sautT <= 0);
+  if (tvPal && taille.cep) { const j = joueur.pos, W = tv.W, tc = taille.cep; if ((W.lieu.x - j.x) ** 2 + (W.lieu.z - j.z) ** 2 > 0.81 && (tc.x - j.x) ** 2 + (tc.z - j.z) ** 2 < (W.rx - j.x) ** 2 + (W.zs[0] - j.z) ** 2) travaux.ceder(); else taille.cep = null; }
   { const tc = taille.cep; hud.placer(taille.etq, tc ? tc.x : 0, 1.62, tc ? tc.z : 0, !!tc); }
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
   rencontres.chercher(!jeu.auVolant && !jeu.dedans && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !pcPres && !pr && !taille.actif); // (« Parler », les réponses : rencontres.js)

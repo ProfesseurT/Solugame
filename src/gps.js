@@ -28,6 +28,11 @@ export const ICONE_GPS = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.
 const CLASSES = {
   '#4a4c55': 'route1', '#5d6068': 'route2', '#55575f': 'route2', '#a89c88': 'pave', '#bdb19b': 'trottoir', '#cdb998': 'place', '#d9cba8': 'place',
   '#c9b993': 'chemin', '#cfc1a0': 'cour', '#7a5c3f': 'vigne', '#4f6b3a': 'parc', '#9aa0a6': 'beton', '#a3aab2': 'metal', '#7d8f8f': 'beton', '#a9a399': 'beton', '#a8a49a': 'beton',
+  // (27/12/2026 : les sols des quartiers neufs, qui sortaient tous en dalle claire) trottoirs et pavés de clos.js, services.js,
+  // midi.js, nord.js, faubourgs.js ; les allées du jardin du Presbytère ; pelouses, haies, jardins, terrain du stade ; cours
+  '#b4b0a7': 'trottoir', '#c9c3b6': 'trottoir', '#b9ad97': 'place', '#d8cba8': 'chemin', '#d6c08e': 'chemin', '#c9bea6': 'cour', '#d8c7a0': 'cour', '#b0705a': 'cour',
+  '#8f8a80': 'beton', '#7f7d78': 'beton', '#bdb9b0': 'beton', '#6a6c74': 'beton',
+  '#5f7a45': 'parc', '#8fae5e': 'parc', '#9db36a': 'parc', '#9aa67a': 'parc', '#6f9a4a': 'parc', '#7f9a56': 'parc', '#8a9a5a': 'parc',
 };
 const SURFACES = ['dalle', 'beton', 'parc', 'cour', 'chemin', 'trottoir', 'place', 'metal'];
 const P = {

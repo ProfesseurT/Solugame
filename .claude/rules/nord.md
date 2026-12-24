@@ -44,3 +44,5 @@ relief.js (`GARENNE_N`, `aNord`, `SOLS_N`, la bosse « hauts »), monde.js (l'ap
 ## Banc
 
 `node scripts/essai.mjs nord 1280x720` (juste après `hameaux`) : treize maisons, le sol à plat, le registre, rien sur les chaussées ni dans le couloir du tremplin, le réseau (les trajets des missions point pour point), à pied, la caméra, les voitures, la nuit, de loin, les repères, la nature du sol, le coût ; le van, le tracteur, le tracteur et sa remorque en conduite assistée, six trajets chacun, sans choc ni rien de renversé ; une boîte aux lettres, un réverbère et un lampadaire renversés, gardés, remis ; captures `nord-*`. Les chemins des habitants : banc `habitants`.
+
+(27/12/2026, la passe d'ensemble) Le quartier s'affiche « Les Merisiers » (`NOMS.garenne` : son panneau, le GPS) : « La Garenne » est déjà une parcelle du domaine ; le code et cette fiche gardent `garenne`.

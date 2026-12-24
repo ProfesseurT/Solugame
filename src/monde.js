@@ -533,7 +533,7 @@ export function* construireMonde(scene, col, opts) {
   surf.push(B(442, 0.065, 0.14, LIGNE, -199, 0, 13.15), B(SITE.ax - 6 - 158, 0.065, 0.14, LIGNE, (158 + SITE.ax - 6) / 2, 0, 13.15), B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
-  rect(-200, 6.5, 200, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88');
+  rect(-200, 6.5, CARTE1, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88'); // (27/12/2026 : jusqu'au bord est de la carte ; elle s'arrêtait à x = 200, avant Solumatic et le carrefour de la route de la Garenne)
   // trottoirs du bourg, bordés de pierre
   surf.push(B(130, 0.09, 4, TROTT, 90, 0, 4.5), B(130, 0.09, 4, TROTT, 90, 0, 15.5));
   surf.push(B(67.004, 0.14, 0.224, BORDURE, 58.5, 0, 6.392), B(57.004, 0.14, 0.224, BORDURE, 126.5, 0, 6.392), B(130.004, 0.14, 0.224, BORDURE, 90, 0, 13.608)); // (4 mm devant le bord du trottoir, 2 mm au-delà de ses bouts : pas à fleur)
@@ -4272,13 +4272,19 @@ export function* construireMonde(scene, col, opts) {
       // Soleil, la baie d'Atlas en retrait au milieu ; à l'ouest, sur 2,6 m depuis l'angle)
       const PS0 = X0 - 0.08, PS1 = uX(13.72) - 0.05, PW = Z1 - 2.6;
       devanture.pierre = [PS0, PS1];
+      // (27/12/2026, la façade du nord, celle qu'on voit de la départementale : le site a été déplacé sans être tourné, elle
+      // n'était qu'un mur d'enduit et une petite enseigne au-dessus des fenêtres. Le même parement de pierre qu'à la
+      // devanture sur sa partie aveugle, de l'angle nord-ouest à la première fenêtre (PN1), la grande enseigne dessus,
+      // deux projecteurs, une jardinière de buis au pied ; les deux arbres plantés devant ne le sont plus)
+      const PN1 = Math.min(...FENETRES.filter(f => f[0] === 'n').map(([, p, l]) => p - l / 2)) - 0.3;
+      devanture.pierreNord = [PS0, PN1];
       // les murs (creux : on entre), percés à la porte d'entrée ; le socle, en saillie ; la couvertine de l'acrotère, blanche,
       // pliée sur ses deux faces
       const paroi = (w, d, x, z, y0 = 0) => L.push(B(w, HT - y0, d, CREPI, x, (y0 + HT) / 2, z));
       paroi(ep, Z1 - Z0, x0 - ep / 2, zm); paroi(x1 - x0, ep, (x0 + x1) / 2, z0 - ep / 2); paroi(x1 - x0, ep, (x0 + x1) / 2, z1 + ep / 2);
       paroi(ep, e0 - Z0, x1 + ep / 2, (Z0 + e0) / 2); paroi(ep, Z1 - e1, x1 + ep / 2, (e1 + Z1) / 2); paroi(ep, ENTREE.l, x1 + ep / 2, ENTREE.z, ENTREE.h);
       const socle = (P, a, b) => P(b - a, 0.35, 0.16, SOCLE, 0.175, 0.0, (a + b) / 2);
-      socle(N, X0 - 0.025, X1 + 0.025); socle(O, Z0, PW); socle(Su, PS1, X1 + 0.025);
+      socle(N, PN1, X1 + 0.025); socle(O, Z0, PW); socle(Su, PS1, X1 + 0.025);
       for (const [a, b] of [[Z0, e0 - 0.1], [e1 + 0.1, PT.z - PT.l / 2 - 0.1], [PT.z + PT.l / 2 + 0.1, Z1]]) socle(E, a, b);
       for (const [P, a, b] of [[Su, X0 - 0.06, X1 + 0.06], [N, X0 - 0.06, X1 + 0.06], [E, Z0 - 0.06, Z1 + 0.06], [O, Z0 - 0.06, Z1 + 0.06]]) {
         P(b - a, 0.05, ep + 0.12, COUV, HT + 0.025, -ep / 2, (a + b) / 2, toitS); P(b - a, 0.11, 0.012, COUV, HT - 0.035, 0.06, (a + b) / 2, toitS);
@@ -4286,7 +4292,7 @@ export function* construireMonde(scene, col, opts) {
       // les lés d'enduit (photos : la façade en panneaux ; entre les travées des fenêtres, de larges bandes en léger relief,
       // du socle à la couvertine ; la travée de chaque fenêtre en retrait de 4 cm sur toute sa hauteur)
       {
-        const yb0 = 0.35, yb1 = HT - 0.09, tr = { s: [[PS0, PS1]], n: [], e: [[e0 - 0.09, e1 + 0.09], [PT.z - PT.l / 2 - 0.1, PT.z + PT.l / 2 + 0.1]], o: [[PW, Z1 + 0.1]] };
+        const yb0 = 0.35, yb1 = HT - 0.09, tr = { s: [[PS0, PS1]], n: [[PS0 - 0.1, PN1]], e: [[e0 - 0.09, e1 + 0.09], [PT.z - PT.l / 2 - 0.1, PT.z + PT.l / 2 + 0.1]], o: [[PW, Z1 + 0.1]] };
         for (const [m, p, l, g] of FENETRES) {
           const d = l / 2 + 0.05; tr[m].push([p - d, p + d]);
           // (l'ombre fine au creux de la travée, de chaque côté : ce qui la dessine sur les photos)
@@ -4337,6 +4343,15 @@ export function* construireMonde(scene, col, opts) {
       {
         const yp = HT - 0.09, xa = PA.x - PA.l / 2 - 0.25, xb = PA.x + PA.l / 2 + 0.25;
         const pierre = (P, a, b, y0, y1) => P(b - a, y1 - y0, 0.08, PIERRE, (y0 + y1) / 2, 0.04, (a + b) / 2);
+        pierre(N, PS0, PN1, 0, yp); // (la façade du nord)
+        {
+          const xs = (PS0 + PN1) / 2, lj = PN1 - PS0 - 1.6;
+          for (const x of [xs - 1.9, xs + 1.9]) { N(0.3, 0.2, 0.16, ANTH, 4.06, 0.21, x); N(0.06, 0.06, 0.2, ANTH, 4.06, 0.07, x); N(0.26, 0.02, 0.1, LAMPE, 3.95, 0.23, x); nuitMur.push([N, x, 3.95, 4.2, 3.7, false, 0.1]); }
+          // la jardinière : un bac de béton clair, la terre, sept boules de buis
+          N(lj, 0.42, 0.6, '#cfcabd', 0.21, 0.38, xs); N(lj - 0.12, 0.03, 0.48, '#5a4636', 0.425, 0.38, xs, D);
+          for (let k = 0; k < 7; k++) { const [bx, bz] = N.pt(0.38, xs + (k - 3) * (lj - 0.9) / 6); L.push(feuille(S(0.3, '#3f5a34', bx, 0.66, bz, 1, 0.9, 1), '#3f5a34', 0.25)); }
+          { const [ax, az] = N.pt(0.08, xs - lj / 2), [bx, bz] = N.pt(0.68, xs + lj / 2); boites.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]); }
+        }
         pierre(Su, PS0, xa - 0.3, 0, yp); pierre(Su, xb + 0.3, PS1, 0, yp); pierre(Su, xa - 0.3, xb + 0.3, 2.85, yp); pierre(O, PW, Z1 + 0.08, 0, yp);
         // le porche d'Atlas (photos) : la baie en retrait entre deux joues de pierre, fermée par un grand volet roulant blanc
         // baissé (son coffre, ses coulisses, ses lames) ; deux marches de béton ; au-dessus, la marquise cintrée, sans poteau :
@@ -4400,11 +4415,12 @@ export function* construireMonde(scene, col, opts) {
         devanture.bache = [bx - bw / 2, bx + bw / 2];
         // (27/12/2026, aux Coteaux) la même enseigne sur la façade du nord, tournée vers la départementale, et sur celle de
         // l'est, au nord de l'entrée, tournée vers l'allée des Coteaux et la grille : la même texture, deux panneaux de plus
-        const xn = (X0 + X1) / 2, ze = ENTREE.z - 5.4, we = 4.6, he = we * bh / bw;
-        N(bw + 0.05, bh + 0.05, 0.03, '#b9bdc2', by, 0.075, xn, toitS); E(we + 0.05, he + 0.05, 0.03, '#b9bdc2', by, 0.075, ze, toitS);
-        const bn = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh).rotateY(Math.PI).translate(xn, by, Z0 - 0.092), bache.material), be = new THREE.Mesh(new THREE.PlaneGeometry(we, he).rotateY(Math.PI / 2).translate(X1 + 0.092, by, ze), bache.material);
+        // (la grande, 6,4 m, sur le parement de pierre du nord : pierreNord)
+        const wn = 6.4, hn = wn * bh / bw, yn = 2.32, xn = (devanture.pierreNord[0] + devanture.pierreNord[1]) / 2, ze = ENTREE.z - 5.4, we = 4.6, he = we * bh / bw;
+        N(wn + 0.07, hn + 0.07, 0.03, '#b9bdc2', yn, 0.155, xn, toitS); E(we + 0.05, he + 0.05, 0.03, '#b9bdc2', by, 0.075, ze, toitS);
+        const bn = new THREE.Mesh(new THREE.PlaneGeometry(wn, hn).rotateY(Math.PI).translate(xn, yn, Z0 - 0.172), bache.material), be = new THREE.Mesh(new THREE.PlaneGeometry(we, he).rotateY(Math.PI / 2).translate(X1 + 0.092, by, ze), bache.material);
         for (const m of [bn, be]) { m.name = 'enseigne Solumatic'; m.matrixAutoUpdate = false; m.renderOrder = ORDRE.bati; bache.add(m); }
-        devanture.enseignes = { nord: [xn - bw / 2, xn + bw / 2], est: [ze - we / 2, ze + we / 2] };
+        devanture.enseignes = { nord: [xn - wn / 2, xn + wn / 2], est: [ze - we / 2, ze + we / 2] };
       }
       // les deux projecteurs, au-dessus des fenêtres du plateau ; leur halo sur le mur, la nuit
       for (const x of [uX(4.15), uX(2.45)]) { Su(0.3, 0.2, 0.16, ANTH, 4.06, 0.13, x); Su(0.06, 0.06, 0.12, ANTH, 4.06, 0.03, x); Su(0.26, 0.02, 0.1, LAMPE, 3.95, 0.15, x); nuitMur.push([Su, x, 3.95, 3.2, 3.5, false]); }
@@ -4480,17 +4496,19 @@ export function* construireMonde(scene, col, opts) {
       }
       // au nord, contre le mur aveugle de Saturne : les deux groupes de clim sur leur dalle, leurs liaisons et la goulotte
       // qui monte au toit ; les conteneurs (ordures, tri)
+      // (27/12/2026 : ce mur est devenu la façade qu'on voit de la départementale, le parement de pierre et la grande
+      // enseigne ; les groupes de clim sont passés à l'ouest, sur la pelouse, entre deux fenêtres, chacun sa goulotte ; les
+      // conteneurs au bout est du mur, près de l'abri de jardin)
       {
-        const xa = uX(19.5), xb = uX(17.9), zc = Z0 - 0.45;
-        L.push(B(xb - xa + 0.5, 0.08, 0.8, BETON, (xa + xb) / 2, 0.11, zc));
-        for (const x of [xa + 0.05, xb - 0.05]) {
-          L.push(B(1.0, 0.72, 0.36, '#e3e5e6', x, 0.51, zc + 0.05), C(0.27, 0.27, 0.02, 12, '#55585e', x - 0.13, 0.52, zc - 0.135, 'z'), C(0.05, 0.05, 0.03, 8, '#9aa0a6', x - 0.13, 0.52, zc - 0.15, 'z'));
-          L.push(C(0.022, 0.022, 0.5, 6, '#c9ccd1', x + 0.36, 0.62, Z0 - 0.16), B(0.3, 0.05, 0.05, '#c9ccd1', x + 0.36, 0.87, Z0 - 0.12));
+        for (const z of [vZ(23.2), vZ(20.48)]) {
+          L.push(B(0.8, 0.08, 1.4, BETON, X0 - 0.45, 0.11, z));
+          L.push(B(0.36, 0.72, 1.0, '#e3e5e6', X0 - 0.4, 0.51, z), C(0.27, 0.27, 0.02, 12, '#55585e', X0 - 0.585, 0.52, z - 0.13, 'x'), C(0.05, 0.05, 0.03, 8, '#9aa0a6', X0 - 0.6, 0.52, z - 0.13, 'x'));
+          L.push(C(0.022, 0.022, 0.5, 6, '#c9ccd1', X0 - 0.16, 0.62, z + 0.36), B(0.05, 0.05, 0.3, '#c9ccd1', X0 - 0.12, 0.87, z + 0.36));
+          O(0.12, HT - 1.0, 0.08, BLANC, (HT - 1.0) / 2 + 0.85, 0.04, z + 0.62);
+          boites.push([X0 - 0.9, z - 0.72, X0, z + 0.72]);
         }
-        N(0.12, HT - 1.0, 0.08, BLANC, (HT - 1.0) / 2 + 0.85, 0.04, (xa + xb) / 2 + 0.6);
-        boites.push([xa - 0.55, Z0 - 0.9, xb + 0.55, Z0]);
         // (les deux poubelles à roulettes : renversables, mobilier.js ; la charnière du couvercle du côté de la poignée)
-        for (const [x, c] of [[uX(16.45), '#e0b13a'], [uX(15.8), '#5b5f66']]) {
+        for (const [x, c] of [[X1 - 5.12, '#e0b13a'], [X1 - 4.45, '#5b5f66']]) {
           const it = renversable('poubelle', x, Z0 - 0.43);
           L.push(...it.geos(B(0.58, 0.92, 0.7, '#5b5f66', x, 0.53, Z0 - 0.43), B(0.5, 0.04, 0.04, NOIR, x, 0.95, Z0 - 0.82)), ...it.abattant(x, 0.99, Z0 - 0.81, -1, 0, 1.9, B(0.62, 0.05, 0.76, c, x, 1.015, Z0 - 0.43)));
           for (const s of [-1, 1]) L.push(...it.geos(C(0.1, 0.1, 0.05, 8, NOIR, x + s * 0.25, 0.17, Z0 - 0.74, 'x')));
@@ -4646,14 +4664,16 @@ export function* construireMonde(scene, col, opts) {
         }, 1.3, 1.3, 0, 0, 0, 0);
         k.g.rotateX(-Math.PI / 2); k.g.rotateY(Math.PI); k.g.translate(xh, 0.038, zp);
         L.push(B(xp1 - xp0, 0.12, 0.15, BORDURE, (xp0 + xp1) / 2, 0, park[1] + 0.075));
-        // sur l'allée, la grille passée : la flèche (à gauche ou à droite : la route fait le tour), la ligne du cédez-le-passage,
+        // sur l'allée, la grille passée : la flèche (27/12/2026 : à gauche seulement, le tour est à sens unique ; avant, une
+        // flèche à deux pointes, à gauche ou à droite), la ligne du cédez-le-passage,
         // et le passage piéton de l'allée des tables (zoneActivites, plus bas)
         const fl = atlas.poser(96, 176, (c, W, H) => {
           c.clearRect(0, 0, W, H); c.fillStyle = '#f2efe6';
-          c.fillRect(W * 0.42, H * 0.36, W * 0.16, H * 0.64);
-          c.beginPath(); c.moveTo(W * 0.42, H * 0.36); c.lineTo(W * 0.14, H * 0.22); c.lineTo(W * 0.14, H * 0.3); c.lineTo(W * 0.0, H * 0.14); c.lineTo(W * 0.22, H * 0.04); c.lineTo(W * 0.2, H * 0.12); c.lineTo(W * 0.5, H * 0.27); c.lineTo(W * 0.8, H * 0.12); c.lineTo(W * 0.78, H * 0.04); c.lineTo(W, H * 0.14); c.lineTo(W * 0.86, H * 0.3); c.lineTo(W * 0.86, H * 0.22); c.lineTo(W * 0.58, H * 0.36); c.closePath(); c.fill();
+          c.strokeStyle = '#f2efe6'; c.lineWidth = W * 0.17; c.lineCap = 'butt'; c.lineJoin = 'round';
+          c.beginPath(); c.moveTo(W * 0.66, H); c.lineTo(W * 0.66, H * 0.44); c.quadraticCurveTo(W * 0.66, H * 0.26, W * 0.44, H * 0.26); c.lineTo(W * 0.36, H * 0.26); c.stroke();
+          c.beginPath(); c.moveTo(W * 0.38, H * 0.1); c.lineTo(W * 0.38, H * 0.42); c.lineTo(W * 0.02, H * 0.26); c.closePath(); c.fill();
         }, 1.1, 2.0, 0, 0, 0, 0);
-        fl.g.rotateX(-Math.PI / 2); fl.g.rotateY(Math.PI / 2); fl.g.translate(e + LR / 2 + 3.4, 0.038, porte.z - 1.5);
+        fl.g.rotateX(-Math.PI / 2); fl.g.rotateY(Math.PI / 2); fl.g.translate(e + LR / 2 + 1.9, 0.038, porte.z - 1.5); // (avant le passage piéton, pas dessus)
         for (let k = 0; k < 5; k++) L.push(B(0.15, 0.012, 0.5, LIGNE, e + LR / 2 + 0.2, 0.03, porte.z - 0.3 - k * 0.6));
         for (let k = 0; k < 6; k++) L.push(B(2.2, 0.012, 0.5, LIGNE, e + LR / 2 + 4.95, 0.03, porte.z - 2.5 + k));
         const xb = 223.5 + DXS;
@@ -4699,6 +4719,7 @@ export function* construireMonde(scene, col, opts) {
       // quartier du bourg voisin
       const PIN = ['#3d5636', '#47603c', '#8a5a3a'];
       const arbre = (x, z, genre, h0, i) => {
+        if (z < n && x > X0 - 2 && x < devanture.pierreNord[1] + 0.6) return; // (27/12/2026 : pas devant le parement et l'enseigne du nord, qu'on voit de la départementale)
         if ((x > e && Math.abs(z - porte.z) < 5.5) || (z < n && x > cl.e - 6)) return; // (pas devant la grille, à l'est ; pas à l'angle nord-est, où se dresse le totem)
         const h = h0 * (0.9 + 0.2 * ((i * 37) % 11) / 10);
         let rc;
@@ -4777,6 +4798,17 @@ export function* construireMonde(scene, col, opts) {
           c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#1d1d1d'; c.font = 'bold 34px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Solumatic', W / 2 - 18, H / 2 + 2);
         };
         panneau(versDroite, 1.5, 0.34, ax - 9.6, 2.1, 15.42, -Math.PI / 2); panneau(direction('Solumatic', 34), 1.5, 0.34, ax + 8.6, 2.1, 15.4, Math.PI / 2);
+        // (27/12/2026) à la bouche de la rue de la zone, sur la départementale : le jardin du Presbytère et la tonnellerie,
+        // pour qui vient du bourg (à gauche) et pour qui vient de l'est (à droite) ; rien ne les annonçait
+        const aDroite = (txt, px) => (c, W, H) => {
+          c.fillStyle = '#fff'; c.beginPath(); c.moveTo(W, H / 2); c.lineTo(W - H / 2, 0); c.lineTo(0, 0); c.lineTo(0, H); c.lineTo(W - H / 2, H); c.closePath(); c.fill();
+          c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#1d1d1d'; c.font = `bold ${px}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2 - 18, H / 2 + 2);
+        };
+        panneau(direction('Jardin du Presbytère', 26), 1.9, 0.34, 203.3, 2.42, 4.6, -Math.PI / 2); panneau(direction('Tonnellerie', 32), 1.5, 0.3, 203.3, 2.04, 4.6, -Math.PI / 2, false);
+        // l'entrée de ville de l'est (la station, la zone, la rocade : la ville commence ici pour qui arrive par la route de la
+        // Garenne ou par la départementale) : la limite de vitesse, comme à l'entrée ouest du bourg
+        panneau((c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 2, 0, 7); c.fillStyle = '#c8202a'; c.fill(); c.beginPath(); c.arc(W / 2, H / 2, W / 2 - 30, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#111'; c.font = 'bold 110px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('50', W / 2, H / 2 + 6); }, 0.7, 0.7, 238.5, 2.2, 4.6, Math.PI / 2);
+        panneau(aDroite('Jardin du Presbytère', 26), 1.9, 0.34, 216.9, 2.42, 4.6, Math.PI / 2); panneau(aDroite('Tonnellerie', 32), 1.5, 0.3, 216.9, 2.04, 4.6, Math.PI / 2, false);
       }
       dallesDe(sols); L.push(...sols);
     }
@@ -4793,11 +4825,11 @@ export function* construireMonde(scene, col, opts) {
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       const G = [];
       for (const [x, z, r] of nuitSol) G.push(new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, 0.1, z));
-      for (const [P, le, y, w, h, haut] of nuitMur) {
+      for (const [P, le, y, w, h, haut, off] of nuitMur) {
         const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setY(i, haut ? 0.5 + uv.getY(i) * 0.5 : uv.getY(i) * 0.5);
         if (P.m === 'n') g.rotateY(Math.PI); else if (P.m === 'e') g.rotateY(Math.PI / 2); else if (P.m === 'o') g.rotateY(-Math.PI / 2);
-        const [px, pz] = P.pt(0.03, le); g.translate(px, haut ? y + h / 2 : y - h / 2, pz); G.push(g);
+        const [px, pz] = P.pt(off || 0.03, le); g.translate(px, haut ? y + h / 2 : y - h / 2, pz); G.push(g);
       }
       lumieres = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       lumieres.renderOrder = 4; lumieres.visible = false; lumieres.matrixAutoUpdate = false; lumieres.name = 'lumières Solumatic';
@@ -5527,7 +5559,10 @@ export function* construireMonde(scene, col, opts) {
       c.beginPath(); P.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.closePath(); c.fill(); c.stroke();
     }
     // la zone d'activités, hors de la zone de jeu, reste claire
-    c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.rect(X(COTEAUX.x0), Z(COTEAUX.z0), (COTEAUX.x1 - COTEAUX.x0) * ECH, (COTEAUX.z1 - COTEAUX.z0) * ECH); c.clip(); fond(); // (et les Coteaux : Solumatic, 27/12/2026)
+    c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.rect(X(COTEAUX.x0), Z(COTEAUX.z0), (COTEAUX.x1 - COTEAUX.x0) * ECH, (COTEAUX.z1 - COTEAUX.z0) * ECH);
+    // (27/12/2026 : la départementale jusqu'au bord est de la carte, le centre de secours et le bout de la rocade, hors du carré de jeu eux aussi)
+    for (const [x0, z0, x1, z1] of [[L, 4.5, CARTE1, 15.5], [L, 56, 212, 96]]) c.rect(X(x0), Z(z0), (x1 - x0) * ECH, (z1 - z0) * ECH);
+    c.clip(); fond(); // (et les Coteaux : Solumatic, 27/12/2026)
     // (la route qui fait le tour de Solumatic, sa clôture)
     for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
     c.restore();

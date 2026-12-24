@@ -29,6 +29,8 @@ import { ROUTE, CHATEAU, CLOS, sol } from './relief.js';
 import { hasard, angle, borne, amortir, versAngle, sorteEcole } from './outils.js';
 import { Tracteur, natureSol } from './vehicules.js';
 import { VELOS as REPLIQUES } from './textes.js';
+import { PLAN_S, COURBE_S } from './services.js'; // (les rues neuves : lus dans chemins(), pas au chargement)
+import { PLAN_M } from './midi.js';
 
 const TAU = Math.PI * 2;
 
@@ -1377,7 +1379,9 @@ function chemins() {
   }
   // le chemin des Grands Champs : au bord droit, demi-tour au bout (un large arc, sur l'herbe), une pause en remontant
   {
-    const g = 1.6, d = 0.9;
+    // (27/12/2026 : d, 0,9 m, ne laissait pas passer le tracteur du domaine : face à face sur 4,2 m de chemin, la conduite
+    // assistée et le cycliste s'attendaient sans fin, quatre trajets de la tournée sur huit ; il se range sur l'herbe)
+    const g = 1.6, d = 2.5;
     C.gc = new Chemin('gc', [[-55.9, 60, g, d], [-55.9, 112, g, d], [-56.8, 117.4, g, d], ...arcDe(-55, 120.4, 2.3, Math.PI, 0, g, d), [-53.2, 117.4, g, d], [-54.1, 112, g, d],
       [-54.1, 27, g, d], [-53.2, 22.6, g, d], ...arcDe(-55, 19.8, 2.3, 0, -Math.PI, g, d), [-56.8, 22.6, g, d], [-55.9, 27, g, d], [-55.9, 59.5, g, d]], {
       ferme: true, r: 2, evts: [[-54.1, 72, 'pause', 6]],
@@ -1390,6 +1394,20 @@ function chemins() {
     C.clos = new Chemin('clos', [[X + 1.2, -134, g, d], [X + 1.2, -155.5, g, d], ...arcDe(R.x, R.z, 4.4, 0.6, -Math.PI - 0.6, g, d), [X - 1.2, -155.5, g, d], [X - 1.2, -134, g, d], ...arcDe(X, -134, 1.2, Math.PI - 0.4, 0.4, g, d)], {
       ferme: true, r: 2, evts: [[R.x, R.z - 4.4, 'pause', 5]],
     });
+  }
+  // (27/12/2026) les rues neuves, qui restaient mortes : le tour du Clos du Bourg (de la départementale, à droite dans la
+  // rue des Vendangeurs par le goulet, à gauche dans la rue du Pressoir, à gauche sur la rocade est, le cédez-le-passage,
+  // à droite sur la départementale) ; le grand tour du sud (la rue des Carriers, la rue de la Croix-Verte, le boulevard du
+  // Midi et sa placette, l'avenue du Stade, la courbe de la rocade, puis de même)
+  {
+    const S = PLAN_S, xr = S.rocade.x + 1.75, xv = S.ax - 1.5, zp = S.P1[1] + 1.7;
+    const fin = [[xr, 22, 3.2, 0.45], [xr, 15.6, 3.2, 0.45], [xr + 4.5, E, 4.3, 0.45, 2.5], [335, E, 4.3, 0.45]], cede = [xr, 15.4, 'cede'];
+    C.ville = new Chemin('ville', [[-60, E, 4.3, 0.45], [xv - 3.2, E, 4.3, 0.45, 2.5], [xv + 0.6, 16.5, 1.4, 0.3, 2.5], [xv + 0.6, 31, 1.4, 0.3], /* (le goulet, 3,9 m : à 90 cm de son axe) */ [xv - 0.4, 40, 2.6, 0.45], [xv - 0.4, zp - 4.5, 2.6, 0.45, 3], [xv + 5, zp, 2.8, 0.45, 3],
+      [S.P3[0] - 5, zp, 2.8, 0.45, 3], [xr, zp - 6, 3.2, 0.45, 3], ...fin], { evts: [cede] });
+    const M = PLAN_M.ligne.filter((p, i) => i % 2 === 0 || i === PLAN_M.ligne.length - 1).map(p => [p[0], p[1]]), bd = decaler(M, 1.35, 2.4, 0.4).filter(p => p[0] > -86 && p[0] < 1);
+    const courbe = decaler(COURBE_S.filter((p, i) => i % 3 === 0), 1.75, 3.2, 0.45).slice(1);
+    C.midi = new Chemin('midi', [[-335, E, 4.3, 0.45], [-164.4, E, 4.3, 0.45, 2.2], [-163.4, 19, 2.0, 0.35, 2.2], [-166.1, 31, 2.0, 0.35, 3], [-166.1, 124.5, 2.0, 0.35], ...arcDe(-157, 126, 9.1, Math.PI, Math.PI / 2, 2.0, 0.35).slice(1),
+      [-150, 135.2, 2.4, 0.4], [-91, 135.2, 2.4, 0.4], ...bd, [6, 139.7, 3.2, 0.45], [116, 139.7, 3.2, 0.45], ...courbe, [xr, 100, 3.2, 0.45], ...fin], { evts: [cede] });
   }
   return C;
 }
@@ -1426,6 +1444,13 @@ const DEFS = [
   // (le douzième, après les autres : l'enfant du Clos des Varennes, dans son impasse)
   { chemin: 'clos', s0: 8, genre: 'enfant', couleur: '#16a085', vc: 2.4, h: [600, 1050], ecole: true, casque: '#e84e1b',
     p: { peau: '#c68642', cheveux: '#151515', coiffure: 'court', tenue: 'veste', matelasse: true, haut: '#c0392b', bas: '#2c3e50', chaussures: '#f2efe6', taille: 0.64, corpulence: 0.9 } },
+  // (27/12/2026, après les autres : les rues neuves ; le tour du Clos du Bourg, le grand tour du sud)
+  { chemin: 'ville', s0: 150, genre: 'ville', couleur: '#3d6a8a', vc: 4.2, h: [470, 1200], lumiere: true, panier: 'baguette',
+    p: { femme: true, peau: '#e8b896', cheveux: '#8a5a2b', coiffure: 'chignon', tenue: 'veste', matelasse: true, haut: '#5d6b3a', bas: '#3a3f47', chapeau: 'bonnet', chapeauC: '#c9a23a', taille: 0.96 } },
+  { chemin: 'ville', s0: 520, genre: 'vae', couleur: '#2b2b30', vc: 5.6, h: [500, 1140], lumiere: true, casque: '#e9e6de', sacoche: '#5a3f2b',
+    p: { peau: '#d4a373', cheveux: '#151515', coiffure: 'court', barbe: true, tenue: 'veste', matelasse: true, haut: '#8e2a3b', bas: '#2c3038', lunettes: true, taille: 1.0, corpulence: 1.02 } },
+  { chemin: 'midi', s0: 380, genre: 'course', couleur: '#f39c12', vc: 7.4, h: [510, 1080], casque: '#f2f0ea', bidon: '#2e86de',
+    p: { femme: true, peau: '#ffdbac', cheveux: '#3f2a1c', coiffure: 'queue', tenue: 'gilet', haut: '#2e86de', manches: '#f2efe6', bas: '#1b1c1f', chaussures: '#1b1c1f', lunettes: true, taille: 0.98, corpulence: 0.9 } },
 ];
 
 // Le casque, posé sur l'os de la tête d'un personnage (repère de la tête : perso.js, le crâne centré en (0, 0,2, 0,017)) :
@@ -1700,7 +1725,8 @@ export class Velos {
       // on s'écarte vite, et en dernier recours, on saute
       const r = this.vehicule(c, E, tx, tz, nx, nz, dt);
       if (r === 'saute') return;
-      if (c.cede > 0) { decPlan = Math.min(decPlan, -PT.d); vc = Math.min(vc, c.cede > 1 ? 0 : 2.2); }
+      // (il ne s'arrête qu'une fois rangé : arrêté sur sa ligne, il ne pouvait plus s'écarter)
+      if (c.cede > 0) { decPlan = Math.min(decPlan, -PT.d); vc = Math.min(vc, c.cede > 1 && c.dec < -PT.d + 0.35 ? 0 : 2.2); }
       if (c.danger) { decPlan = c.decDanger; latMax = 2.6; frein = 5; vc = Math.min(vc, 1.6); }
       c.decPlan = decPlan;
     } else { c.contour = null; c.cede = 0; c.danger = false; c.decPlan = 0; }

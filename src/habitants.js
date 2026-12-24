@@ -418,6 +418,9 @@ export class Habitants {
   // qui passe tout près, à pied, est salué de temps en temps : un signe de la main, un mot (celui de ce qu'on fait)
   parler(g, c, de, dt) {
     g.tParle -= dt;
+    // (27/12/2026 : un seul système parle à la fois ; celui que rencontres.js suit, sa fiche p.rc en service, est salué par
+    // elle, avec ses mots à lui : rencontres.js, le salut en passant)
+    if (g.p.rc && g.p.rc.actif) return;
     if (!c.aPied || de > 2.9 || g.tParle > 0 || g.w.bulle > 0 || g.p.verre > 0 || g.p.aServir) return;
     g.tParle = 40;
     if (!g.assis && !g.p.porte && !g.p.outil) g.p.saluer();
