@@ -22,7 +22,7 @@ export class Controles {
     // du stick gauche (L3), qui l'allume et l'éteint (lireManette) ; au doigt, le manche poussé franchement vers le haut
     // (main.js : conduire)
     this.sport = false;
-    this.actions = [];          // 'agir', 'tel', 'son', 'radio', 'echap', 'sauter'
+    this.actions = [];          // 'agir', 'tel', 'gps', 'son', 'radio', 'echap', 'sauter'
     this.touchers = [];         // touchers courts {x, y}
     this.actif = true;
     this.id = null; this.R = 58; this.echelle = 1;
@@ -163,6 +163,7 @@ export class Controles {
       }
       else if (!e.repeat && k === 't') this.actions.push('tel');
       else if (!e.repeat && k === 'm') this.actions.push('son');
+      else if (!e.repeat && e.code === 'KeyG') this.actions.push('gps'); // le GPS du téléphone (gps.js ; M coupe déjà le son)
       else if (!e.repeat && e.code === 'KeyR') this.actions.push('radio');
       else if (!e.repeat && e.code === 'KeyC') this.cam.recentrer = true;
       else if (e.key === 'Escape') this.actions.push('echap');
@@ -243,6 +244,7 @@ export class Controles {
     if (appui(1)) this.actions.push('echap');
     if (appui(11)) this.cam.recentrer = true;
     if (appui(4)) this.actions.push('radio'); // LB : la radio
+    if (appui(8)) this.actions.push('gps'); // Vue (Select) : le GPS du téléphone (gps.js)
     if (appui(5)) this.actions.push('sauter'); // RB : à pied, sauter (au volant, le frein à main : p.fm)
     if (appui(10)) p.sport = !p.sport; // L3 : le mode sport, allumé ou éteint
     this.combiner();

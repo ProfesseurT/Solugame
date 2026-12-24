@@ -265,6 +265,12 @@
 //   post      le post-traitement et le palier ultra (24/12/2026, rendu.js, qualite.js) : actif aux paliers moyen, haut et
 //             ultra, rien au palier faible ; ni noir ni brûlé, de jour et de nuit ; le halo, l'occlusion ; la cible suit la
 //             résolution adaptative ; rien de recompilé ; la sonde ; le téléphone : `node scripts/essai.mjs post 1280x720`
+//   gps       le GPS du téléphone (26/12/2026, gps.js) : toucher la mini-carte à pied et au volant, la touche G, l'icône de
+//             l'accueil du téléphone ; la carte vectorielle (nette de près, glisser, molette, pincer, double toucher, se
+//             recentrer, l'échelle) ; les lieux (catégories, recherche sans accents, les « reperes » des autres modules) ;
+//             la fiche, « Y aller », l'itinéraire sur la mini-carte, la balise, le rappel, la mission pas cassée ; le van
+//             en conduite assistée jusqu'à l'arrivée ; « Arrêter le guidage », un point posé sur la carte, la nuit, une
+//             autre mission, la sauvegarde et « Continuer » ; rien de calculé l'appli fermée ; captures
 //   hameaux   les hameaux du nord (23/12/2026, hameaux.js) : les Caves-Blanches au pied du coteau, le Clos des Varennes ; dix
 //             maisons posées au sol, le registre, rien sur les chaussées, le réseau, ce qui arrête et ce qu'on enjambe, les
 //             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
@@ -16081,6 +16087,218 @@ if (scenario === 'taille2') {
   for (const [msg, c] of r5) ok(c, msg);
   await capture('sous-la-neige');
 }
+if (scenario === 'gps') {
+  // Le GPS du téléphone (gps.js ; Teddy, 26/12/2026 : « quand on clique dessus il faut simuler le fait qu'on prenne son
+  // téléphone pour ouvrir l'application GPS et voir ou naviguer sur la carte d'ici. pareil direct dans le téléphone quand
+  // on le prend. ») : le vrai chemin, au doigt (390x844) ou à la souris (1280x720).
+  const tactileB = W < 600, pause = ms => new Promise(r => setTimeout(r, ms));
+  const toucherEl = sel => (tactileB ? page.tap(sel) : page.click(sel));
+  // (le téléphone monte en 0,38 s : on attend qu'il soit en place avant de viser dedans)
+  const sortir = async () => { await toucherEl('#carte'); await ev(() => CL.step(4)); await pause(520); await ev(() => CL.step(2)); };
+  const centre = async sel => { const b = await (await page.$(sel)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const G = () => ev(() => { const g = CL.gps, T = CL.jeu.tel, p = CL.jeu.auVolant ? CL.tr.pos : CL.jeu.joueur.pos; return { ouvert: T.ouvert, app: T.app, cx: g.cx, cz: g.cz, s: g.s, suivre: g.suivre, x: p.x, z: p.z, W: g.W, H: g.H, cw: g.cv ? g.cv.width : 0, dpr: g.dpr, fiche: g.fiche ? g.fiche.r.nom : null, d: g.fiche ? g.fiche.d : 0, nav: g.nav ? g.nav.nom : null, panneau: g.panneau, tel: CL.jeu.joueur.telephone }; });
+  // 1. à pied : toucher la mini-carte sort le téléphone sur le GPS, la carte centrée sur soi
+  await ev(() => { CL.jouer(); CL.step(200); });
+  await capture('gps-0-minicarte');
+  await sortir();
+  let g = await G();
+  ok(g.ouvert && g.app === 'gps' && g.tel && Math.abs(g.cx - g.x) < 0.5 && Math.abs(g.cz - g.z) < 0.5 && g.suivre, `toucher la mini-carte à pied : le téléphone sorti (le personnage le lève : ${g.tel}), sur le GPS, la carte centrée sur soi`);
+  ok(g.W > 250 && g.H > 400 && g.cw === Math.round(g.W * g.dpr), `la carte remplit l'écran du téléphone (${g.W} x ${g.H}, canevas ${g.cw} px : ${g.dpr} pixels par point)`);
+  // la carte est dessinée (pas un aplat) et nette de près : au zoom 6, le bord d'un bâtiment tient en deux pixels
+  const net = await ev(() => { const g = CL.gps; g.centrer(-70, -52, 6); CL.step(2); const c = g.cv.getContext('2d'), d = c.getImageData(0, Math.round(g.cv.height / 2), g.cv.width, 1).data; let max = 0, coul = new Set(); for (let i = 4; i < d.length; i += 4) { const a = 0.3 * d[i - 4] + 0.59 * d[i - 3] + 0.11 * d[i - 2], b = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; max = Math.max(max, Math.abs(a - b)); coul.add((d[i] >> 3) + '-' + (d[i + 1] >> 3) + '-' + (d[i + 2] >> 3)); } return { max: Math.round(max), n: coul.size }; });
+  ok(net.max > 35 && net.n >= 3, `au zoom 6 sur le chai, la carte est nette : un bord franc d'un pixel au suivant (écart ${net.max} sur 255), ${net.n} teintes sur la ligne`);
+  await capture('gps-1-pres');
+  // 2. glisser, la molette, le double toucher, se recentrer ; pincer (au doigt)
+  await ev(() => { CL.gps.action('gps-moi'); CL.gps.s = 1.55; CL.gps.cadrer(); CL.step(2); });
+  const [mx, my] = await centre('.gps-cv');
+  g = await G();
+  if (tactileB) {
+    const cdp = await page.target().createCDPSession(), pt = (x, y, id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(mx, my, 1)] });
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(mx - i * 12, my + i * 8, 1)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await ev(() => CL.step(2));
+    const g1 = await G();
+    ok(!g1.suivre && g1.cx > g.cx + 30 && g1.cz < g.cz - 20 && !g1.fiche, `glisser au doigt : la carte suit (de ${g.cx.toFixed(0)}, ${g.cz.toFixed(0)} à ${g1.cx.toFixed(0)}, ${g1.cz.toFixed(0)}), on ne se suit plus, aucune fiche ouverte`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(mx - 30, my, 1), pt(mx + 30, my, 2)] });
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(mx - 30 - i * 10, my, 1), pt(mx + 30 + i * 10, my, 2)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await ev(() => CL.step(2));
+    const g2 = await G();
+    ok(g2.s > g1.s * 2 && !g2.fiche, `pincer : écarter deux doigts zoome (${g1.s.toFixed(2)} → ${g2.s.toFixed(2)} pixels par mètre), sans rien toucher`);
+  } else {
+    await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx - 72, my + 48, { steps: 6 }); await page.mouse.up();
+    await ev(() => CL.step(2));
+    const g1 = await G();
+    ok(!g1.suivre && g1.cx > g.cx + 30 && g1.cz < g.cz - 20 && !g1.fiche, `glisser à la souris : la carte suit (de ${g.cx.toFixed(0)}, ${g.cz.toFixed(0)} à ${g1.cx.toFixed(0)}, ${g1.cz.toFixed(0)}), on ne se suit plus, aucune fiche ouverte`);
+  }
+  g = await G();
+  await page.mouse.move(mx, my); await page.mouse.wheel({ deltaY: -240 }); await ev(() => CL.step(2));
+  let g3 = await G();
+  ok(g3.s > g.s * 1.3 || g.s > 6.9, `la molette zoome (${g.s.toFixed(2)} → ${g3.s.toFixed(2)})`);
+  await page.mouse.wheel({ deltaY: 240 }); await page.mouse.wheel({ deltaY: 240 }); await page.mouse.wheel({ deltaY: 240 }); await ev(() => CL.step(2));
+  g = await G();
+  // (deux touchers courts au même endroit : le premier pose un point, le second le défait et zoome)
+  if (tactileB) { await page.touchscreen.tap(mx + 40, my - 60); await page.touchscreen.tap(mx + 40, my - 60); } else { await page.mouse.click(mx + 40, my - 60); await page.mouse.click(mx + 40, my - 60); }
+  await ev(() => CL.step(2));
+  g3 = await G();
+  ok(Math.abs(g3.s / g.s - 2) < 0.05 && !g3.fiche, `le double toucher zoome deux fois (${g.s.toFixed(2)} → ${g3.s.toFixed(2)}) et ne laisse pas de fiche`);
+  const bornes = await ev(() => { const g = CL.gps; for (let i = 0; i < 30; i++) g.zoomer(0.5); const s0 = g.s; for (let i = 0; i < 30; i++) g.zoomer(2); const s1 = g.s; g.centrer(9999, -9999, 1); return { s0, s1, cx: g.cx, cz: g.cz, min: g.zoomMin }; });
+  ok(Math.abs(bornes.s0 - bornes.min) < 1e-6 && bornes.s1 === 7 && bornes.cx <= 340 && bornes.cz >= -380, `le zoom est borné (de ${bornes.s0.toFixed(2)}, tout le pays, à ${bornes.s1}) et la carte ne sort pas du pays`);
+  await toucherEl('[data-a="gps-tout"]'); await ev(() => CL.step(2)); await capture('gps-2-pays');
+  await toucherEl('[data-a="gps-moi"]'); await ev(() => CL.step(2));
+  g = await G();
+  ok(g.suivre && Math.abs(g.cx - g.x) < 0.5 && Math.abs(g.cz - g.z) < 0.5 && g.s >= 1.2, 'le bouton de recentrage ramène la carte sur soi');
+  const ech = await ev(() => { const e = document.querySelector('.gps-echelle'), g = CL.gps; return { t: e.querySelector('span').textContent, w: e.querySelector('i').offsetWidth, s: g.s, nord: !!document.querySelector('.gps-nord b') && document.querySelector('.gps-nord b').textContent }; });
+  ok(/^\d+ m$/.test(ech.t) && Math.abs(ech.w - parseInt(ech.t, 10) * ech.s) <= 1 && ech.nord === 'N', `l'échelle : ${ech.t} sur ${ech.w} px au zoom ${ech.s.toFixed(2)} (juste) ; le nord est marqué`);
+  await capture('gps-3-domaine');
+  // 3. la touche G range et ressort le GPS ; depuis l'accueil du téléphone, l'icône
+  await page.keyboard.press('g'); await ev(() => CL.step(3)); g = await G();
+  const range = !g.ouvert;
+  await page.keyboard.press('g'); await ev(() => CL.step(3)); g = await G();
+  ok(range && g.ouvert && g.app === 'gps', 'la touche G range le téléphone, puis le ressort sur le GPS');
+  await ev(() => { CL.jeu.tel.fermer(); CL.step(3); document.querySelector('#poche').click(); CL.jeu.tel.action('accueil'); CL.step(2); });
+  await pause(520);
+  const icones = await ev(() => ({ n: document.querySelectorAll('#app .ph-ico').length, nom: (document.querySelector('#app [data-a="ouvrir:gps"] .nom') || {}).textContent, svg: !!document.querySelector('#app [data-a="ouvrir:gps"] .ic.gps svg') }));
+  await capture('gps-4-accueil');
+  await toucherEl('#app [data-a="ouvrir:gps"]'); await ev(() => CL.step(3)); g = await G();
+  ok(icones.n === 9 && icones.nom === 'GPS' && icones.svg && g.app === 'gps' && g.suivre, `l'accueil du téléphone : ${icones.n} applis, l'icône « ${icones.nom} » ouvre le GPS, centré sur soi`);
+  // 4. les lieux : la liste, les catégories, les « reperes » des autres modules (le contrat), la recherche
+  await ev(() => { CL.jeu.lieux.essai = { reperes: [{ id: 'essai-pharmacie', nom: 'Pharmacie d\'essai', genre: 'sante', x: 60, z: 22 }, { id: 'essai-stade', nom: 'Stade d\'essai', genre: 'sport', x: 20, z: -20 }, { id: 'essai-drole', nom: 'Genre inconnu', genre: 'bizarre', x: 0, z: 0 }, { id: 'essai-casse', nom: 'Sans place' }] }; CL.gps.liste = null; });
+  await toucherEl('[data-a="gps-lieux"]'); await ev(() => CL.step(2));
+  const liste = await ev(() => { const L = CL.gps.lieux, noms = [...document.querySelectorAll('.gps-l b')].map(b => b.textContent); return { n: L.length, lignes: noms.length, chips: [...document.querySelectorAll('.gps-chips button')].map(b => b.textContent), titres: [...document.querySelectorAll('.gps-lieux h3')].map(h => h.textContent), noms, genres: Object.fromEntries(['essai-pharmacie', 'essai-stade', 'essai-drole', 'essai-casse'].map(id => [id, (CL.gps.lieu(id) || {}).genre || null])), horsCarte: L.filter(r => !(r.x >= -380 && r.x <= 340 && r.z >= -380 && r.z <= 340)).map(r => r.nom), doubles: L.length - new Set(L.map(r => r.id)).size }; });
+  const attendus = ['La maison', 'Le chai', 'Cave du Pressoir', 'Bar Le Cep', 'Restaurant La Treille', 'Épicerie du Bourg', 'Auberge du Moulin', 'Mairie du bourg', 'Le Grand Panier', 'École des Tilleuls', 'Église Saint-Vincent', 'Gare routière des Varennes', 'Solumatic', 'Château des Tourelles', 'Cave coopérative des Coteaux de la Garenne', 'Imprimerie Saint-Vincent', 'Les Caves-Blanches', 'Le Clos des Varennes', 'Les Perrières', 'Rue du Presbytère', 'Pharmacie d\'essai', 'Stade d\'essai'];
+  const manquent = attendus.filter(n => !liste.noms.includes(n));
+  ok(liste.n >= 60 && !manquent.length && !liste.horsCarte.length && !liste.doubles, `la liste : ${liste.n} lieux (${liste.lignes} lignes), tous dans la carte, sans doublon${manquent.length ? ' ; MANQUENT : ' + manquent.join(', ') : ''}${liste.horsCarte.length ? ' ; hors carte : ' + liste.horsCarte.join(', ') : ''}`);
+  ok(liste.chips[0] === 'Tout' && ['Le domaine', 'Clients', 'Commerces', 'Services', 'Santé', 'Sport et loisirs', 'Lieux', 'Quartiers', 'Vignes', 'Rues'].every(c => liste.chips.includes(c)) && liste.titres.length === liste.chips.length - 1, `les catégories : ${liste.chips.join(', ')}`);
+  ok(liste.genres['essai-pharmacie'] === 'sante' && liste.genres['essai-stade'] === 'sport' && liste.genres['essai-drole'] === 'lieu' && liste.genres['essai-casse'] === null, 'le contrat des autres modules : tout « reperes » d\'une valeur de lieux est ramassé (santé, sport ; un genre inconnu devient un lieu ; un repère sans place est laissé)');
+  await capture('gps-5-liste');
+  await toucherEl('[data-a="gps-cat:service"]'); await ev(() => CL.step(1));
+  const cat = await ev(() => [...document.querySelectorAll('.gps-l b')].map(b => b.textContent));
+  ok(cat.includes('Mairie du bourg') && cat.includes('École des Tilleuls') && !cat.includes('Cave du Pressoir') && !cat.includes('La maison'), `la catégorie Services : ${cat.join(', ')}`);
+  await toucherEl('[data-a="gps-cat:tout"]');
+  const sonAvant = await ev(() => CL.son.coupe ?? CL.son.muet ?? null);
+  await page.click('.gps-q'); await page.type('.gps-q', 'epicerie'); await ev(() => CL.step(2));
+  const rech = await ev(() => ({ noms: [...document.querySelectorAll('.gps-l b')].map(b => b.textContent), tel: CL.jeu.tel.ouvert && CL.jeu.tel.app === 'gps', geste: CL.jeu.gestes.actif, son: CL.son.coupe ?? CL.son.muet ?? null }));
+  ok(rech.noms.length === 1 && rech.noms[0] === 'Épicerie du Bourg' && rech.tel && !rech.geste && rech.son === sonAvant, `chercher « epicerie » (sans accent) : ${rech.noms.join(', ')} ; taper ne déclenche rien dans le jeu (ni E, ni T, ni M)`);
+  await capture('gps-6-recherche');
+  await ev(() => { const q = document.querySelector('.gps-q'); q.value = 'zzz'; q.dispatchEvent(new Event('input')); });
+  const vide = await ev(() => (document.querySelector('.gps-vide') || {}).textContent);
+  ok(vide === 'Aucun lieu à ce nom.', `une recherche sans résultat le dit : « ${vide} »`);
+  await ev(() => { const q = document.querySelector('.gps-q'); q.value = 'mairie'; q.dispatchEvent(new Event('input')); q.blur(); });
+  // 5. la fiche : la distance par la route (celle de l'itinéraire du réseau), l'heure d'arrivée ; « Y aller »
+  await toucherEl('.gps-l'); await ev(() => CL.step(2));
+  const fiche = await ev(() => { const g = CL.gps, J = CL.jeu, r = g.fiche && g.fiche.r, o = J.joueur.pos; if (!r) return null; const pts = J.reseau.itineraire(o, r); let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); l += Math.hypot(pts[0][0] - o.x, pts[0][1] - o.z) + Math.hypot(pts[pts.length - 1][0] - r.x, pts[pts.length - 1][1] - r.z); return { nom: document.querySelector('.gps-fn').textContent, sous: document.querySelector('.gps-fs').textContent, d: document.querySelector('.gps-fd b').textContent, h: document.querySelector('.gps-fd span').textContent, l, vol: Math.hypot(r.x - o.x, r.z - o.z), min: J.minutes, panneau: g.panneau, cx: g.cx, x: r.x, a: J.lieux.arrets['h-mairie'], rx: r.x, rz: r.z }; });
+  const dAff = fiche ? parseInt(fiche.d, 10) : 0, hAtt = fiche ? (() => { const m = Math.round(fiche.min + fiche.l / 3 / 2) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); })() : '';
+  ok(!!fiche && fiche.nom === 'Mairie du bourg' && !fiche.panneau && Math.abs(dAff - fiche.l) <= 6 && fiche.l > fiche.vol && fiche.d.endsWith('par la route') && fiche.h === `arrivée vers ${hAtt}, à pied` && fiche.rx === fiche.a.x && fiche.rz === fiche.a.z && Math.abs(fiche.cx - fiche.x) < 1,
+    fiche ? `la fiche de « ${fiche.nom} » (${fiche.sous}) : ${fiche.d} (l'itinéraire du réseau : ${fiche.l.toFixed(0)} m ; à vol d'oiseau ${fiche.vol.toFixed(0)} m), ${fiche.h} (calculée : ${hAtt}) ; sa place est celle de lieux ; la carte y va` : 'pas de fiche');
+  await capture('gps-7-fiche');
+  const avant = await ev(() => { const M = CL.mission; return { etape: M.etape, obj: document.querySelector('#objectif').textContent, cible: M.cible ? [M.cible.x, M.cible.z] : null }; });
+  await toucherEl('[data-a="gps-aller"]'); await ev(() => CL.step(3));
+  const parti = await ev(() => { const g = CL.gps, N = g.nav, H = CL.jeu.hud, R = document.querySelector('#gps-rappel'), e = document.querySelector('.etiquette.cible'); return { nav: N && N.nom, pts: N ? N.route.length : 0, fin: N ? Math.hypot(N.arret.x - N.lieu.x, N.arret.z - N.lieu.z) : 99, mini: !!N && H.mc.nav === N.route, rappel: R && !R.hidden ? R.textContent : null, etq: e ? e.textContent : '', fiche: !!g.fiche, guidage: (document.querySelector('.gps-gd b') || {}).textContent, reste: (document.querySelector('.gps-gr') || {}).textContent, toast: (document.querySelector('#app .ph-toast') || {}).textContent, obj: document.querySelector('#objectif').textContent, etape: CL.mission.etape }; });
+  ok(parti.nav === 'Mairie du bourg' && parti.pts > 3 && parti.fin < 2 && !parti.fiche && parti.guidage === 'Mairie du bourg' && /^\d+ m · arrivée vers \d\d:\d\d, à pied$/.test(parti.reste || '') && parti.toast.includes('Mairie du bourg'), `« Y aller » : le guidage vers ${parti.nav} (${parti.pts} points, il finit à ${parti.fin.toFixed(1)} m du lieu), la carte dit « ${parti.guidage} · ${parti.reste} »`);
+  await ev(() => CL.step(3));
+  await capture('gps-8-guidage');
+  await ev(() => { CL.jeu.tel.fermer(); CL.step(20); });
+  const monde = await ev(() => { const N = CL.gps.nav, H = CL.jeu.hud, R = document.querySelector('#gps-rappel'), e = document.querySelector('.etiquette.cible'); return { mini: !!N && H.mc.nav === N.route, rappel: R && !R.hidden ? R.textContent : null, etq: e ? e.textContent : '', obj: document.querySelector('#objectif').textContent, etape: CL.mission.etape, cible: CL.mission.cible ? [CL.mission.cible.x, CL.mission.cible.z] : null }; });
+  ok(monde.mini && monde.rappel === 'GPS : Mairie du bourg' && monde.etq.startsWith('Mairie du bourg · '), `le téléphone rangé : l'itinéraire du GPS sur la mini-carte, le rappel « ${monde.rappel} » sous l'objectif, la balise du monde « ${monde.etq} »`);
+  ok(monde.obj === avant.obj && monde.etape === avant.etape && JSON.stringify(monde.cible) === JSON.stringify(avant.cible), `la mission n'est pas cassée : même étape (${monde.etape}), même objectif (« ${monde.obj} »), même balise de mission`);
+  await capture('gps-9-monde');
+  // 6. « Arrêter le guidage » : tout revient à la mission
+  await sortir();
+  await toucherEl('.gps-guidage [data-a="gps-arreter"]'); await ev(() => CL.step(3));
+  const stop = await ev(() => { const R = document.querySelector('#gps-rappel'); return { nav: CL.gps.nav, mini: CL.jeu.hud.mc.nav, rappel: !R.hidden, bas: document.querySelector('.gps-bas').children.length, toast: document.querySelector('#app .ph-toast').textContent }; });
+  ok(stop.nav === null && stop.mini === null && !stop.rappel && stop.bas === 0 && stop.toast === 'Guidage arrêté.', '« Arrêter le guidage » : plus de guidage, ni sur la carte, ni sur la mini-carte, ni sous l\'objectif');
+  // 7. un point posé n'importe où sur la carte
+  await ev(() => { CL.gps.centrer(-30, 60, 2); CL.step(2); });
+  if (tactileB) await page.touchscreen.tap(mx + 30, my + 40); else await page.mouse.click(mx + 30, my + 40);
+  await pause(400); await ev(() => CL.step(2));
+  const point = await ev(() => { const g = CL.gps, f = g.fiche; return f ? { nom: f.r.nom, x: f.r.x, z: f.r.z, genre: document.querySelector('.gps-fs').textContent, d: document.querySelector('.gps-fd b').textContent } : null; });
+  ok(!!point && point.nom === 'Point sur la carte' && Math.abs(point.x - (-30 + 30 / 2)) < 1.5 && Math.abs(point.z - (60 + 40 / 2)) < 1.5, point ? `toucher la carte pose un point (${point.x.toFixed(0)}, ${point.z.toFixed(0)}) : « ${point.nom} », ${point.d}` : 'pas de point posé');
+  await capture('gps-10-point');
+  await toucherEl('[data-a="gps-aller"]'); await ev(() => CL.step(3));
+  const nav2 = await ev(() => { const N = CL.gps.nav; return N ? { nom: N.nom, x: N.lieu.x, z: N.lieu.z, loin: Math.hypot(N.arret.x - N.lieu.x, N.arret.z - N.lieu.z) } : null; });
+  ok(!!nav2 && Math.abs(nav2.x - point.x) < 0.01 && Math.abs(nav2.z - point.z) < 0.01, nav2 ? `« Y aller » vers ce point : la balise dessus, la route s'arrête à ${nav2.loin.toFixed(0)} m` : 'pas de guidage vers le point');
+  await ev(() => { CL.gps.arreter(); CL.jeu.tel.fermer(); CL.step(5); });
+  // 8. au volant : toucher la mini-carte, « Y aller », la conduite assistée jusqu'à l'arrivée
+  await ev(() => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 10 * 60; for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; CL.remonter('van'); CL.step(5); });
+  await sortir(); g = await G();
+  ok(g.ouvert && g.app === 'gps' && Math.abs(g.cx - g.x) < 0.5, 'toucher la mini-carte au volant du van : le GPS, centré sur le van');
+  await ev(() => { CL.gps.action('gps-lieux'); const q = document.querySelector('.gps-q'); q.value = 'cave du'; q.dispatchEvent(new Event('input')); });
+  await toucherEl('.gps-l'); await ev(() => CL.step(2));
+  const ficheV = await ev(() => ({ nom: (document.querySelector('.gps-fn') || {}).textContent, h: (document.querySelector('.gps-fd span') || {}).textContent }));
+  ok(ficheV.nom === 'Cave du Pressoir' && /en van$/.test(ficheV.h || ''), `la fiche au volant : ${ficheV.nom}, ${ficheV.h}`);
+  await capture('gps-11-fiche-van');
+  await toucherEl('[data-a="gps-aller"]'); await ev(() => { CL.step(3); CL.jeu.tel.fermer(); CL.step(5); });
+  await capture('gps-12-van-depart');
+  const trajet0 = await ev(() => {
+    const g = CL.gps, J = CL.jeu, C = CL.ctrl, tr = CL.tr, N0 = g.nav, lieu = { x: N0.lieu.x, z: N0.lieu.z }, d0 = Math.hypot(lieu.x - tr.pos.x, lieu.z - tr.pos.z), M = CL.mission, etape = M.etape, obj = document.querySelector('#objectif').textContent;
+    C.id = 1; C.jx = 0; C.jy = 0;
+    let pilote = 0, n = 0, chocs = 0, vmax = 0;
+    for (; n < 60 * 150 && g.nav; n++) { CL.step(1); if (J.pilote) pilote++; if (tr.chocVu > 0.15) chocs++; vmax = Math.max(vmax, tr.v); }
+    const ban = document.querySelector('#banniere').classList.contains('vu') ? document.querySelector('#ban-t').textContent + ' · ' + document.querySelector('#ban-s').textContent : '';
+    CL.step(20);
+    return { n, lieu, d0, pilote, chocs, vmax, ban, etape, obj };
+  });
+  await capture('gps-13-arrivee');
+  // (le doigt reste posé quatre secondes après l'arrivée : le van ne repart pas)
+  const trajet = await ev(({ n, lieu, d0, pilote, chocs, vmax, ban, etape, obj }) => {
+    const g = CL.gps, J = CL.jeu, C = CL.ctrl, tr = CL.tr, M = CL.mission;
+    for (let k = 0; k < 240; k++) CL.step(1);
+    const v = tr.v;
+    C.id = null; CL.step(30);
+    const R = document.querySelector('#gps-rappel');
+    return { arrive: !g.nav, s: (n / 60).toFixed(0), d0, d: Math.hypot(lieu.x - tr.pos.x, lieu.z - tr.pos.z), pilote: pilote / Math.max(1, n), chocs, vmax, v, ban, rappel: !R.hidden, mini: J.hud.mc.nav, etape: M.etape === etape, obj: document.querySelector('#objectif').textContent === obj, volant: J.auVolant };
+  }, trajet0);
+  ok(trajet.arrive && trajet.d < 14 && trajet.pilote > 0.9 && trajet.chocs === 0 && trajet.vmax > 8, `le van en conduite assistée suit le GPS : ${trajet.d0.toFixed(0)} m en ${trajet.s} s (jusqu'à ${trajet.vmax.toFixed(1)} m/s, assisté ${Math.round(trajet.pilote * 100)} % du temps, ${trajet.chocs} choc), arrivé à ${trajet.d.toFixed(1)} m de la Cave du Pressoir`);
+  ok(trajet.ban === 'Vous y êtes · Cave du Pressoir' && !trajet.rappel && trajet.mini === null && Math.abs(trajet.v) < 0.5, `à l'arrivée : la bannière « ${trajet.ban} », le guidage effacé (rappel, mini-carte) ; le doigt encore posé quatre secondes, le van reste arrêté (${trajet.v.toFixed(2)} m/s)`);
+  ok(trajet.etape && trajet.obj && trajet.volant, 'pendant tout le trajet, la mission n\'a pas bougé (étape, objectif) et l\'on est resté au volant');
+  // 9. le guidage se refait si l'on s'écarte ; il s'efface quand on dort, et quand une autre mission commence
+  const ecartR = await ev(() => { const g = CL.gps; g.aller(g.lieu('h-croisee')); const r0 = g.nav.route; CL.teleporter(150, -70, 0); CL.step(45); const r1 = g.nav.route; return { change: r0 !== r1, depart: Math.hypot(r1[0][0] - CL.tr.pos.x, r1[0][1] - CL.tr.pos.z) }; });
+  ok(ecartR.change && ecartR.depart < 40, `loin de l'itinéraire (le van posé ailleurs), il est refait d'où l'on est (son départ à ${ecartR.depart.toFixed(0)} m)`);
+  const nuit = await ev(() => { const g = CL.gps; CL.agir(); CL.finirGeste(); CL.step(5); g.aller(g.lieu('c-bar')); const a = !!g.nav; CL.dormir(); return { a, b: g.nav, h: CL.jeu.heureTxt }; });
+  ok(nuit.a && nuit.b === null && nuit.h.startsWith('07'), 'on dort : au réveil (7 h), le guidage de la veille est effacé');
+  const autre = await ev(() => { const g = CL.gps; g.aller(g.lieu('ecole')); CL.step(5); const a = !!g.nav; CL.versMission2(); CL.step(10); return { a, b: g.nav, actif: CL.traitement.actif, obj: document.querySelector('#objectif').textContent }; });
+  ok(autre.a && autre.b === null && autre.actif, `une autre mission commence (la journée de traitement) : le guidage s'efface ; son objectif : « ${autre.obj} »`);
+  // la mission 2 : le bon véhicule (guider) reste affiché sous l'objectif, sa balise revient quand le GPS s'arrête
+  const m2 = await ev(() => {
+    const g = CL.gps, J = CL.jeu, T = J.tel, e = () => document.querySelector('.etiquette.cible').textContent, gv = () => { const el = document.querySelector('#guide-veh'); return el.hidden ? '' : el.textContent; };
+    T.ouvrir('messages'); T.action('fil:claire'); CL.step(5); T.fermer(); CL.step(60); // (le message de Claire lu : il faut l'enjambeur)
+    const o = { etape: CL.traitement.etape, obj0: document.querySelector('#objectif').textContent, guide0: gv(), etq0: e() };
+    g.aller(g.lieu('eglise')); CL.step(30);
+    o.obj1 = document.querySelector('#objectif').textContent; o.guide1 = gv(); o.etq1 = e(); o.rappel = document.querySelector('#gps-rappel').textContent;
+    g.arreter(); CL.step(30);
+    o.etq2 = e(); o.guide2 = gv();
+    return o;
+  });
+  ok(m2.etape === 'preparer' && m2.guide0.length > 8 && m2.etq0.length > 3 && m2.obj1 === m2.obj0 && m2.guide1 === m2.guide0 && m2.etq1.startsWith('Église Saint-Vincent') && m2.etq2.split(' · ')[0] === m2.etq0.split(' · ')[0] && m2.guide2 === m2.guide0, `mission 2, le GPS vers l'église : l'objectif (« ${m2.obj0} ») et le véhicule voulu (« ${m2.guide0} ») restent affichés, la balise passe à « ${m2.etq1} » puis revient à « ${m2.etq2} »`);
+  // 10. rien de calculé l'appli fermée ; ouverte et immobile, la carte n'est pas redessinée
+  const leger = await ev(() => {
+    const g = CL.gps, T = CL.jeu.tel; let fonds = 0, dessins = 0;
+    const f0 = g.dessinerFond.bind(g), d0 = g.dessiner.bind(g);
+    g.dessinerFond = () => { fonds++; f0(); }; g.dessiner = () => { dessins++; d0(); };
+    if (T.ouvert) T.fermer(); CL.step(120);
+    const ferme = { fonds, dessins }; fonds = dessins = 0;
+    T.ouvrir('gps'); CL.step(10); const ouverture = { fonds, dessins }; fonds = dessins = 0;
+    CL.step(120); const immobile = { fonds, dessins }; fonds = dessins = 0;
+    g.centrer(g.cx + 10, g.cz, 0); CL.step(3); const glisse = { fonds, dessins };
+    const t0 = performance.now(); for (let i = 0; i < 40; i++) { g.fondSale = true; g.dessiner(); } g.cv.getContext('2d').getImageData(0, 0, 1, 1);
+    const ms = (performance.now() - t0) / 40;
+    delete g.dessinerFond; delete g.dessiner; T.fermer();
+    return { ferme, ouverture, immobile, glisse, ms };
+  });
+  ok(leger.ferme.fonds === 0 && leger.ferme.dessins === 0 && leger.immobile.fonds === 0 && leger.immobile.dessins === 0 && leger.ouverture.fonds >= 1 && leger.glisse.fonds === 1, `légèreté : l'appli fermée, rien n'est dessiné en 120 images ; ouverte et immobile, rien non plus (${leger.immobile.dessins}) ; à l'ouverture ${leger.ouverture.fonds} fond, un glissé ${leger.glisse.fonds} ; un fond entier : ${leger.ms.toFixed(1)} ms`);
+  // 11. la sauvegarde : un guidage en cours n'est pas gardé, la partie reprise marche, le GPS aussi
+  const sauve = await ev(() => { const g = CL.gps; g.aller(g.lieu('h-mairie')); CL.step(5); const P = CL.sauver(); return { ok: !!P, gps: JSON.stringify(P || {}).includes('gps'), mission: P && P.mission }; });
+  ok(sauve.ok && !sauve.gps, `la partie s'enregistre avec un guidage en cours (mission ${sauve.mission}) ; le guidage n'est pas dans la sauvegarde`);
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
+  const reprise = await ev(() => { const t = document.querySelector('#jouer-t').textContent; document.querySelector('#jouer').click(); CL.step(60); return { t, nav: CL.gps.nav, etat: CL.etat, actif: CL.traitement.actif }; });
+  await sortir(); g = await G();
+  ok(reprise.t === 'Continuer' && reprise.nav === null && reprise.actif && g.ouvert && g.app === 'gps' && Math.abs(g.cx - g.x) < 0.5, '« Continuer » : la mission 2 reprise, aucun guidage, et le GPS s\'ouvre en touchant la mini-carte');
+  await capture('gps-14-reprise');
+}
+
 if (scenario === 'hameaux') {
   // Les hameaux du nord (hameaux.js ; relief.js : COTEAU, CLOS ; Teddy, 23/12/2026 : « ajoute des quartiers en haut avant
   // la CUMA, fais en sorte que ça soit jolie et intégré » ; « les comportements de base sont toujours obligatoires, je

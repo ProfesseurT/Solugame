@@ -2949,6 +2949,37 @@ export const TAILLE = {
   parcelleFinie: nom => `${nom} : tous les rangs sont taillés.`,
 };
 
+/* Le GPS du téléphone (gps.js, 26/12/2026). Une appli du jeu, pas un produit : ni marque, ni promesse. Les noms des lieux
+   qui ne sont pas déjà plus haut (clients, prospects, parcelles, coopérative, imprimerie) : ceux des enseignes et des
+   panneaux du monde (monde.js, quartier.js, eglise.js, ecole.js, vieuxbourg.js, hameaux.js). Les distances et l'heure
+   d'arrivée sont calculées (l'itinéraire du réseau, la vitesse du véhicule) ; aucun chiffre n'est écrit ici. */
+export const GPS = {
+  nom: 'GPS', carte: 'La carte du pays', chercher: 'Chercher un lieu', retour: 'Écran d\'accueil du téléphone', voirCarte: 'Revenir à la carte',
+  nord: 'N', tout: 'Voir tout le pays, le nord en haut', plus: 'Zoomer', moins: 'Dézoomer', moi: 'Me recentrer', fermer: 'Fermer',
+  categories: { tout: 'Tout', domaine: 'Le domaine', client: 'Clients', commerce: 'Commerces', service: 'Services', sante: 'Santé', sport: 'Sport et loisirs', lieu: 'Lieux', quartier: 'Quartiers', vigne: 'Vignes', rue: 'Rues' },
+  genres: { domaine: 'Le domaine', client: 'Client de la tournée', commerce: 'Commerce', service: 'Service', sante: 'Santé', sport: 'Sport et loisirs', lieu: 'Lieu', quartier: 'Quartier', vigne: 'Parcelle du domaine', rue: 'Rue', point: 'Point posé sur la carte' },
+  noms: {
+    maison: 'La maison', chai: 'Le chai', bureau: 'Bureau du chai', hangar: 'Le hangar', aire: 'Aire de remplissage', domaine: 'Le domaine',
+    ecole: 'École des Tilleuls', eglise: 'Église Saint-Vincent', gare: 'Gare routière des Varennes', tabac: 'Tabac presse', labo: 'Laboratoire d\'œnologie',
+    solumatic: 'Solumatic', chateau: 'Château des Tourelles', caveau: 'Caveau de la coopérative', cuma: 'Hangar de la CUMA',
+    bourg: 'Le Bourg', vieuxBourg: 'Le Vieux Bourg', varennes: 'Les Varennes', za: 'ZA des Coteaux', village: 'Le château', grandsChamps: 'Les Grands Champs',
+  },
+  rues: {
+    departementale: 'La départementale', place: 'Rue de la place', presbytere: 'Rue du Presbytère', chantres: 'Venelle des Chantres', cloitre: 'Cour du Cloître',
+    clos: 'Ruelle du Clos', chevet: 'Venelle du Chevet', varennes: 'Rue des Varennes', chateau: 'Route du château', coop: 'Route de la coopérative', garenne: 'Route de la Garenne',
+  },
+  point: 'Point sur la carte', objectif: 'Objectif', balise: 'la balise', aucun: 'Aucun lieu à ce nom.',
+  yAller: 'Y aller', arreter: 'Arrêter le guidage', guidage: 'Guidage en cours',
+  distance: m => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(Math.round(m / 100) / 10).toLocaleString('fr-FR')} km`),
+  parRoute: d => `${d} par la route`,
+  modes: { pied: 'à pied', tracteur: 'en tracteur', van: 'en van', voiture: 'en voiture', enjambeur: 'en enjambeur', velo: 'à vélo', car: 'en car', camion: 'en camion', volant: 'au volant' },
+  arriveeVers: (h, mode) => `arrivée vers ${h}, ${mode}`,
+  parti: nom => `C'est parti : ${nom}.`, arrete: 'Guidage arrêté.',
+  rappel: nom => `GPS : ${nom}`,
+  arrive: 'Vous y êtes', finRoute: 'Fin de la route', aPied: (nom, d) => `${nom} : encore ${d} à pied`,
+  touche: 'G',
+};
+
 // Le domaine au nom du joueur (outils.js : D, lierDomaine) : chaque texte écrit plus haut avec une place du nom (D.nom,
 // D.du, D.au...) reçoit le nom, et le reçoit de nouveau quand il change. Un bloc de plus qui nomme le domaine : l'ajouter ici.
 lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC]);

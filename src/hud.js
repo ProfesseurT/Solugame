@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { ECH, CARTE0 } from './monde.js';
 import { $, heureDe } from './outils.js';
 import { son } from './audio.js';
+import { COULEUR_GPS } from './gps.js';
 
 const v3 = new THREE.Vector3();
-const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0 };
+const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0, hors: false, a: 0 };
 const CADRES = ['carte', 'obj-bloc', 'statut']; // le HUD du haut, que les étiquettes évitent
 
 export class Hud {
@@ -19,19 +20,23 @@ export class Hud {
     this.argentV = 0; this.argentAff = 0;
     this.nEtoiles = 0; this.sportVu = false;
     this.etiquettes = []; this.cadres = []; this.tCadres = 0; this.places = []; // (places : les étiquettes bornées posées à l'image en cours)
-    this.mc = { px: 1e9, pz: 0, yaw: 0, h: 0, cx: 0, cz: 0, zoom: 0, couleur: '', route: null, vk: 0, n: 0 };
+    this.mc = { px: 1e9, pz: 0, yaw: 0, h: 0, cx: 0, cz: 0, zoom: 0, couleur: '', route: null, vk: 0, n: 0, nav: null, nx: 0 };
   }
 
   /* mini-carte orientée comme la caméra : redessinée seulement si quelque chose a bougé,
      et au plus une image sur deux (30 fois par seconde suffisent à l'œil). vehs : à pied, les véhicules du domaine
-     ([{ pos, h }]), repérés au bord de la carte quand ils sont loin ; au volant, null */
-  carte(px, pz, yaw, h, cible, zoom, couleur, route, vehs) {
+     ([{ pos, h }]), repérés au bord de la carte quand ils sont loin ; au volant, null. nav : le guidage du GPS (gps.js :
+     { lieu, route }), son itinéraire en trait plein à sa couleur, sa destination en épingle ; la balise de la mission
+     reste. Ce qui sort du cadre (balise, destination) devient une pointe au bord, tournée vers lui ; le nord, un N au bord
+     (26/12/2026) */
+  carte(px, pz, yaw, h, cible, zoom, couleur, route, vehs, nav = null) {
     const m = this.mc, cx = cible ? cible.x : 1e9, cz = cible ? cible.z : 1e9;
     let vk = 0;
     if (vehs) for (const v of vehs) vk += v.pos.x * 3.1 + v.pos.z * 7.3 + v.h + 1;
-    if (++m.n < 2 && m.route === route) return;
-    if (Math.abs(px - m.px) + Math.abs(pz - m.pz) < 0.08 && Math.abs(yaw - m.yaw) < 0.004 && Math.abs(h - m.h) < 0.01 && cx === m.cx && cz === m.cz && zoom === m.zoom && couleur === m.couleur && route === m.route && vk === m.vk) return;
-    m.n = 0; m.px = px; m.pz = pz; m.yaw = yaw; m.h = h; m.cx = cx; m.cz = cz; m.zoom = zoom; m.couleur = couleur; m.route = route; m.vk = vk;
+    const nr = nav ? nav.route : null, nx = nav ? nav.lieu.x * 1.3 + nav.lieu.z : 0;
+    if (++m.n < 2 && m.route === route && m.nav === nr) return;
+    if (Math.abs(px - m.px) + Math.abs(pz - m.pz) < 0.08 && Math.abs(yaw - m.yaw) < 0.004 && Math.abs(h - m.h) < 0.01 && cx === m.cx && cz === m.cz && zoom === m.zoom && couleur === m.couleur && route === m.route && vk === m.vk && nr === m.nav && nx === m.nx) return;
+    m.n = 0; m.px = px; m.pz = pz; m.yaw = yaw; m.h = h; m.cx = cx; m.cz = cz; m.zoom = zoom; m.couleur = couleur; m.route = route; m.vk = vk; m.nav = nr; m.nx = nx;
     const c = this.ctx, W = this.cv.width, R = W / 2;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#4f6a36'; c.fillRect(0, 0, W, W);
@@ -39,11 +44,12 @@ export class Hud {
     c.translate(R, R); c.rotate(yaw - Math.PI);
     const k = zoom / ECH; c.scale(k, k);
     c.drawImage(this.fond, -(px + CARTE0) * ECH, -(pz + CARTE0) * ECH);
-    if (route) {
-      // l'itinéraire de la tournée, dessiné par-dessus la carte
-      c.strokeStyle = couleur; c.lineWidth = 5 / k; c.lineJoin = 'round'; c.lineCap = 'round';
+    if (nr || route) {
+      // l'itinéraire de la tournée, dessiné par-dessus la carte ; celui du GPS le remplace, en trait plein à sa couleur
+      const route = nr || m.route;
+      c.strokeStyle = nr ? COULEUR_GPS : couleur; c.lineWidth = (nr ? 6 : 5) / k; c.lineJoin = 'round'; c.lineCap = 'round';
       TIRETS[0] = 9 / k; TIRETS[1] = 6 / k;
-      c.setLineDash(TIRETS);
+      c.setLineDash(nr ? PLEIN : TIRETS);
       c.beginPath();
       for (let i = 0; i < route.length; i++) { const X = (route[i][0] - px) * ECH, Z = (route[i][1] - pz) * ECH; if (i) c.lineTo(X, Z); else c.moveTo(X, Z); }
       c.stroke(); c.setLineDash(PLEIN);
@@ -55,10 +61,22 @@ export class Hud {
       const dx = (x - px) * zoom, dz = (z - pz) * zoom, lim = R - marge;
       let rx = dx * ct - dz * st, ry = dx * st + dz * ct;
       const d = Math.hypot(rx, ry);
+      P.hors = d > lim; P.a = Math.atan2(ry, rx);
       if (d > lim) { rx *= lim / d; ry *= lim / d; }
       P.x = R + rx; P.y = R + ry;
       return P;
     };
+    // hors du cadre : une pointe au bord, tournée vers ce qu'elle montre
+    const pointe = (q, coul) => {
+      c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.fillStyle = coul; c.strokeStyle = '#fff'; c.lineWidth = 3.5; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(13, 0); c.lineTo(-8, -11); c.lineTo(-3, 0); c.lineTo(-8, 11); c.closePath(); c.stroke(); c.fill(); c.restore();
+    };
+    // le nord : un N au bord du cadre (la carte tourne avec la caméra)
+    {
+      const q = surCarte(px, pz - 1e5, 34);
+      c.fillStyle = 'rgba(29,26,38,.78)'; c.beginPath(); c.arc(q.x, q.y, 12, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 16px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', q.x, q.y + 1);
+    }
     // les véhicules du domaine (à pied) : un petit rectangle bleu cerclé de blanc (les maisons sont claires), dans le
     // sens du véhicule
     if (vehs) {
@@ -71,9 +89,18 @@ export class Hud {
       }
     }
     if (cible) {
-      const q = surCarte(cible.x, cible.z, 14);
-      c.fillStyle = couleur; c.strokeStyle = '#fff'; c.lineWidth = 4;
-      c.beginPath(); c.arc(q.x, q.y, 11, 0, 7); c.fill(); c.stroke();
+      const q = surCarte(cible.x, cible.z, 16);
+      if (q.hors) pointe(q, couleur);
+      else { c.fillStyle = couleur; c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(q.x, q.y, 11, 0, 7); c.fill(); c.stroke(); }
+    }
+    if (nav) {
+      const q = surCarte(nav.lieu.x, nav.lieu.z, 16);
+      if (q.hors) pointe(q, COULEUR_GPS);
+      else {
+        c.fillStyle = COULEUR_GPS; c.strokeStyle = '#fff'; c.lineWidth = 3.5;
+        c.beginPath(); c.moveTo(q.x, q.y + 3); c.lineTo(q.x - 10, q.y - 15); c.arc(q.x, q.y - 17, 10.2, Math.PI * 0.94, Math.PI * 0.06); c.closePath(); c.stroke(); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y - 17, 4, 0, 7); c.fill();
+      }
     }
     c.translate(R, R); c.rotate(yaw - h);
     c.fillStyle = '#fff'; c.strokeStyle = '#1d1a26'; c.lineWidth = 3;
