@@ -15,6 +15,7 @@ import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js';
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
 import { construireCooperative } from './cooperative.js'; // la cave coopérative et sa CUMA, au nord des Varennes
 import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubourgs du sud-ouest : le Faubourg des Carriers, la Croix-Verte
+import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireServices } from './services.js'; // le quartier du Stade, au sud du bourg : station, pharmacie, poste, secours, stade, cimetière, château d'eau
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
@@ -633,10 +634,18 @@ export function* construireMonde(scene, col, opts) {
   // Saint-Vincent et son transept s'étendent au sud (eglise.js). Ses rangs, ses tournières, sa terre, ses collisions sont
   // coupés là ; ses travées sont tirées au sort jusqu'au bout comme avant (le tirage du monde ne bouge pas), seules celles
   // d'avant la coupe sont plantées. Les herbes et les arbres l'évitent toujours d'après PARCELLES.
-  const COUPE = { 3: -80 };
-  const parcs = PARCELLES.map(([x0, z0, x1, z1o, cep], i) => {
-    const z1 = COUPE[i] ?? z1o, q = col.parcelle(x0, z0, x1, z1, 2.2);
-    q.cep = cep; q.zr1T = z1o - 2.5;
+  // La neuvième (27/12/2026 : le Clos du Bourg, clos.js, est bâti à sa place) ne garde que son quart sud-est : un clos dans la
+  // ville. COUPE : l'emprise qui reste [x0, z0, x1, z1] ; ses rangs et ses travées sont ceux d'avant qui y tiennent (q.T : la
+  // parcelle entière, celle qu'on tire au sort).
+  const COUPE = { 3: [145, -110, 178, -80], 8: [118, 68, 172, 108] };
+  const parcs = PARCELLES.map((P0, i) => {
+    const [x0, z0, x1, z1] = COUPE[i] || P0, cep = P0[4], q = col.parcelle(x0, z0, x1, z1, 2.2), larg = P0[2] - P0[0] - 1.2, n0 = Math.floor(larg / 2.2) + 1, T0 = i === 8 ? { xr: P0[0] + 0.6 + (larg - (n0 - 1) * 2.2) / 2, n: n0, zr0: P0[1] + 2.5 } : q; // (collisions.js : parcelle)
+    q.cep = cep; q.T = { xr: T0.xr, n: T0.n, zr0: T0.zr0, zr1: P0[3] - 2.5 };
+    if (T0 !== q) { // (les rangs d'avant à 1,2 m au moins des côtés ; les travées de 6 m à 2,5 m au moins des bouts)
+      const k0 = Math.ceil((x0 + 1.2 - T0.xr) / 2.2), k1 = Math.floor((x1 - 0.9 - T0.xr) / 2.2); q.xr = T0.xr + k0 * 2.2; q.n = k1 - k0 + 1;
+      q.zr0 = T0.zr0 + 6 * Math.ceil((z0 + 2.5 - T0.zr0) / 6); q.zr1 = T0.zr0 + 6 * Math.floor((z1 - 2.5 - T0.zr0) / 6);
+      for (const [a, b] of [[z0 + 1.6, q.zr0 - 0.6], [q.zr1 + 0.6, z1 - 1.6]]) if (b - a > 0.3) surf.push(B(x1 - x0, 0.068, b - a, '#7f9046', (x0 + x1) / 2, 0, (a + b) / 2)); // (ses tournières, plus larges)
+    }
     surf.push(B(x1 - x0, 0.045, z1 - z0, '#7a5c3f', (x0 + x1) / 2, 0, (z0 + z1) / 2));
     // enherbement un rang sur deux, et tournières enherbées au bout des rangs
     for (let k = 0; k < q.n - 1; k += 2) surf.push(B(1.15, 0.07, q.zr1 - q.zr0 + 1.2, k % 4 ? '#8a9a4c' : '#7f9046', q.xr + (k + 0.5) * q.ecart, 0, (q.zr0 + q.zr1) / 2));
@@ -782,19 +791,20 @@ export function* construireMonde(scene, col, opts) {
     const TETE = [-1, 1].map(s => teinter(new THREE.BoxGeometry(0.11, 2.1, 0.11).translate(0, 1.0, 0).rotateX(s * 0.2), '#7d6b55'));
     for (const q of parcs) {
       const pal = PALC[q.cep], blocs = new Map();
-      for (let k = 0; k < q.n; k++) {
-        const rx = q.xr + k * q.ecart;
-        for (let z = q.zr0; z < q.zr1T - 0.5; z += 6) {
-          let len = Math.min(6, q.zr1T - z);
+      for (let k = 0; k < q.T.n; k++) {
+        const rx = q.T.xr + k * q.ecart, coupe = rx < q.xr - 0.01 || rx > q.xr + (q.n - 1) * q.ecart + 0.01;
+        for (let z = q.T.zr0; z < q.T.zr1 - 0.5; z += 6) {
+          let len = Math.min(6, q.T.zr1 - z);
           if (rnd() < 0.11 && len > 3) len -= 1.0 + rnd() * 1.3; // manquant : un ou deux ceps absents
           const t = bruit(rx * 0.09 + 11, z * 0.045);
           c.copy(pal[Math.min(pal.length - 1, Math.floor(t * pal.length * 1.2))]).lerp(pick(pal), 0.3);
           const ex = 0.92 + rnd() * 0.16, ey = 0.9 + rnd() * 0.2;
-          if (z + len > q.zr1 + 0.01) continue; // (au-delà de la coupe : tirée, pas plantée)
+          if (coupe || z < q.zr0 - 0.01 || z + len > q.zr1 + 0.01) continue; // (au-delà de la coupe : tirée, pas plantée)
           const cle = Math.floor((rx - q.x0) / 30) + ',' + Math.floor((z + len / 2 - q.z0) / 30);
           if (!blocs.has(cle)) blocs.set(cle, []);
           blocs.get(cle).push(rx, z + len / 2, len, ex, ey, c.r, c.g, c.b);
         }
+        if (coupe) continue;
         // fils de palissage, piquets de tête inclinés vers l'extérieur et haubans
         for (const y of [0.62, 1.15, 1.55]) fils.push(rx, y, q.zr0 - 0.1, rx, y, q.zr1 + 0.1);
         for (const s of [-1, 1]) {
@@ -4896,6 +4906,8 @@ export function* construireMonde(scene, col, opts) {
   // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : le Faubourg des Carriers, la Croix-Verte ; leur propre tirage au sort)
   const faubourgs = construireFaubourgs({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // le quartier du Stade (services.js : les lieux qui manquaient à la commune ; son propre tirage au sort ; son camion : CAMIONS)
+  // (27/12/2026) le Clos du Bourg, le nouveau centre, au dos du bourg (clos.js ; son propre tirage au sort)
+  const closBourg = construireClos({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
@@ -5218,7 +5230,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5248,6 +5260,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
     for (const [x, z, r, its] of hameaux.lieux.flaques) F.push([x, z, r, its]); // (les lanternes et les lampadaires des hameaux : hameaux.js)
     for (const [x, z, r, its] of faubourgs.lieux.flaques) F.push([x, z, r, its]); // (ceux des faubourgs : faubourgs.js)
+    for (const [x, z, r, its] of closBourg.lieux.flaques) F.push([x, z, r, its]); // (le Clos du Bourg : clos.js)
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its]); // (le quartier du Stade : services.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -5801,6 +5814,8 @@ export function* construireMonde(scene, col, opts) {
   lieux.services = services.lieux; lieux.services.groupes = services.groupes; lieux.reseau.push(...services.reseau); // le quartier du Stade (services.js : la rue des Vendangeurs, l'avenue du Stade, le passage de la station)
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.faubourgs = faubourgs.lieux; lieux.faubourgs.groupes = faubourgs.groupes; lieux.reseau.push(...faubourgs.reseau); // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : la rue des Carriers, la rue de la Croix-Verte, l'impasse)
+  lieux.closBourg = closBourg.lieux; lieux.closBourg.groupes = closBourg.groupes; lieux.reseau.push(...closBourg.reseau); // (27/12/2026) le Clos du Bourg (clos.js : la rue du Pressoir, la rue des Treilles)
+  for (const [P, A] of closBourg.lieux.raccords) raccorder(lieux.reseau, P, A); // (ses carrefours avec les autres rues, une fois toutes rangées : à garder après elles)
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le

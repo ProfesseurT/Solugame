@@ -85,3 +85,4 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 
 
 (26/12/2026) `faubourgs` (juste avant `habitants`, `node scripts/essai.mjs faubourgs 1280x720`) : les faubourgs du sud-ouest (faubourgs.js ; sa fiche dit ce qu'il vérifie). `habitants` va aussi voir ces deux quartiers (`VUES` : `carriers`, `croix`) ; `hameaux` ne veut plus ses 33 objets au bout du registre, mais avant tout rang plus grand.
+(27/12/2026) `clos` (juste avant `faubourgs`) : le Clos du Bourg ; `VUES`, `COUT`, `DEFAUT=caisse|porche` (clos.md).

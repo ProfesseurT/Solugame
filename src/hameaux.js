@@ -76,7 +76,7 @@ export function logis(o, rr) {
   const pierre = !neuf && o.mur !== TUF, cadre = neuf ? (o.menuis || PVC) : '#efe7d6';
   const vitre = () => (rr() < (o.allume ?? (neuf ? 0.3 : 0.24)) ? ALLUMEE : VITRE);
   const TO = { mur: o.mur, ...(neuf ? { egout: 0.32, rive: 0.16, ep: 0.16, faitiere: ZINC, dessous: '#e9ecef' } : {}) };
-  for (const l of [G, LO]) { l.push(B(w, h + fond, d, o.mur, 0, (h - fond) / 2, 0)); l.push(...toit(w, d, ht, ard, 0, h, 0, surZ, TO)); }
+  for (const l of [G, LO]) { const mm = B(w, h + fond, d, o.mur, 0, (h - fond) / 2, 0); l.push(o.murT === undefined ? mm : teinter(mm, o.mur, o.murT)); l.push(...(o.toitG ? o.toitG(w, d, ht, ard, h) : toit(w, d, ht, ard, 0, h, 0, surZ, o.murT === undefined ? TO : { ...TO, mur: o.mur }))); } // (murT : la matière du mur, toitG : un autre toit ; clos.js)
   if (o.socle !== false) G.push(B(w + 0.12, 0.55 + fond, d + 0.12, o.socle || (neuf ? '#cfc3a8' : SOCLE), 0, (0.55 - fond) / 2, 0));
   const eg = TO.egout ?? 0.4, ep = TO.ep ?? 0.2, E = (surZ ? w : d) / 2, kp = ht / (E + eg), faite = h + kp * E + ep;
   if (!neuf) {

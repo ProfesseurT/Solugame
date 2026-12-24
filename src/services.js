@@ -397,7 +397,7 @@ export function construireServices(K) {
     plan.push({ t: 'l', pts: [[AX, 13.5], [AX, AZ]], c: '#5d6068', w: 5.6 });
     // le trottoir de l'ouest, sa bordure ; à l'est, une bordure basse et l'herbe
     const xt = AX - R.demi;
-    trottoir(xt - 2, 34, xt, 112); bordure(xt, 34, xt, 112); H.S.push(B(0.12, 0.1, 112 - 34, BORD, AX + R.demi + 0.06, 0.02, (112 + 34) / 2));
+    trottoir(xt - 2, 34, xt, 112); bordure(xt, 34, xt, 112); for (const [za, zb] of [[34, 54.6], [67, 112]]) H.S.push(B(0.12, 0.1, zb - za, BORD, AX + R.demi + 0.06, 0.02, (za + zb) / 2)); // (ouverte à la rue du Pressoir : clos.js)
     // les arbres de l'est (le chêne du monde est en (52, 70)) ; des potelets de bois au pied du chêne
     for (const [z, e, h] of [[41, 'tilleul', 7.5], [55.5, 'erable', 7], [84.5, 'tilleul', 8], [99, 'erable', 7.2]]) arbre(e, 52.6, z, h, h * 0.3);
     // les lampadaires du trottoir, le bras vers la rue ; deux bancs sous eux, tournés vers les vignes de l'est
@@ -409,7 +409,8 @@ export function construireServices(K) {
     panneau(AX + R.demi + 0.9, 33.2, [[256, 96, PL_RUE, 0.9, 0.32, 2.5, Math.PI]], 2.75, 0);
     panneau(42.6, 14.3, [[320, 150, DIR_BOURG, 1.5, 0.7, 2.35, -Math.PI / 2], [320, 150, DIR_BOURG2, 1.5, 0.7, 2.35, Math.PI / 2]], 2.8, 0.045);
     // au bord des vignes, de chaque côté : une lisse basse de châtaignier (on l'enjambe)
-    for (const x of [37.2, 58.8]) { for (let z = 36; z < 108; z += 3) H.D.push(bois(B(0.1, 0.7, 0.1, BOIS_CLAIR, x, 0.35, z), BOIS_CLAIR)); H.G.push(bois(B(0.07, 0.1, 72, BOIS_CLAIR, x, 0.62, 72), BOIS_CLAIR)); boite(x - 0.08, 36, x + 0.08, 108, false, 0.72); }
+    for (const x of [37.2]) { // (à l'est, la vigne du voisin a laissé la place au Clos du Bourg : clos.js)
+      for (let z = 36; z < 108; z += 3) H.D.push(bois(B(0.1, 0.7, 0.1, BOIS_CLAIR, x, 0.35, z), BOIS_CLAIR)); H.G.push(bois(B(0.07, 0.1, 72, BOIS_CLAIR, x, 0.62, 72), BOIS_CLAIR)); boite(x - 0.08, 36, x + 0.08, 108, false, 0.72); }
     // (on y entre en biais, d'un côté ou de l'autre : dans un angle droit coupé court, la conduite assistée croirait le point
     // visé derrière elle et ferait demi-tour, comme le tracteur l'a fait au banc)
     reseau.push([[AX - 3, 10], [AX, 15.4], [AX, 22], [AX, 31], [AX, 60], [AX, 100], [AX, 124], [AX, AZ]], [[AX + 3, 10], [AX, 15.4]]);
