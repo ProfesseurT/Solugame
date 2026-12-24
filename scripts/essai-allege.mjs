@@ -72,7 +72,7 @@ async function relever(fichier, palier) {
     };
   });
   await page.goto('file://' + fichier + '?qualite=' + palier, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.CL, { timeout: 20000 });
+  await page.waitForFunction(() => window.CL, { timeout: 120000, polling: 100 }); // (polling : par défaut puppeteer attend avec requestAnimationFrame, coupé plus haut ; il n'en revenait jamais)
   const r = await page.evaluate(async VUES => {
     const images = {};
     // pixels : empreinte exacte et sommes par blocs (16 x 32) pour mesurer un écart

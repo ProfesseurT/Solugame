@@ -22,6 +22,12 @@ const VUES = [
   ['domaine', 600, [-99, -55, 0], [-88, 4, -40, -100, 1, -58]],
   ['chateau', 780, null, null],
   ['soir', 1170, [95, -30, Math.PI], [96, 4, -14, 95, 1, -40]],
+  // (24/12/2026, le post-traitement : la nuit sur la place et au domaine, la halle du chai, le tunnel de la Garenne)
+  ['nuit', 1320, [95, -30, Math.PI], [96, 4, -14, 95, 1, -40]],
+  ['domaine-nuit', 1320, [-99, -55, 0], [-88, 4, -40, -100, 1, -58]],
+  ['bourg-nuit', 1320, [60, 10, Math.PI / 2], [52, 3.5, 14, 75, 1, 4]],
+  ['chai', 600, [-70, -47, Math.PI], [-66, 3.2, -41, -72, 1, -56]],
+  ['tunnel', 600, 'tunnel', null],
 ];
 const nav = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', protocolTimeout: 900000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'], defaultViewport: { width: 1280, height: 800 } });
 const noms = pages.map((p, i) => { const b = basename(p, '.html'); return pages.slice(0, i).some(q => basename(q, '.html') === b) ? b + '-' + i : b; });
@@ -35,6 +41,7 @@ for (const [k, p] of pages.entries()) {
     const url = await page.evaluate((min, j, c) => {
       let s = 12345; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const C = CL.relief.CHATEAU;
+      if (j === 'tunnel') { const R = CL.relief, a = { ...R.pointAxe(6) }, b = { ...R.pointAxe(40) }, y = R.sol(a.x, a.z, 0); j = [a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z)]; c = [a.x, y + 2.2, a.z, b.x, R.sol(b.x, b.z, 0) + 1.5, b.z]; }
       if (!j) { j = [C.x, C.z - 24, 0]; c = [C.x + 6, C.y + 5, C.z - 40, C.x, C.y + 4, C.z]; }
       CL.jeu.minutes = min; CL.teleporter(j[0], j[1], j[2]); CL.step(120);
       CL.photo(...c); CL.step(0);
