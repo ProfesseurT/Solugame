@@ -41,3 +41,6 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (27/12/2026) `HABITANTS` : dix-sept prénoms du Clos du Bourg et `gamin` (clos.js).
 
 (27/12/2026) `HABITANTS` : treize noms de plus, ceux des Hauts du Bourg et de la Garenne (nord.js).
+
+
+(27/12/2026) `HABITANTS` : quatorze habitants du Midi (midi.js) et `gamin` (les enfants du square, sans prénom).

@@ -51,3 +51,6 @@ Déplacer un meuble, un mur ou une voiture garée de ces quartiers : relancer le
 (27/12/2026) Un quartier de plus, `closbourg` (clos.js `quartier()`, `lieux.closBourg.quartier`) : dix-sept habitants nommés, neuf flâneurs ; un groupe de fenêtres de plus, tiré après les autres. `act.jeu` et `act.haut` (les jeux du square, le balcon) sont lus par `VieClos`, pas ici.
 
 (27/12/2026) Deux quartiers de plus, `hauts` et `garenne` : leurs points, leurs arêtes et leurs treize habitants viennent de nord.js (`lieux.nord.quartiers`), leurs fenêtres aussi (deux groupes à la suite). Une `navette` peut n'avoir rien à porter (`porte` absent) ; `PORTES.ballon`. Colette s'assoit au banc de la raquette là où hameaux.js le dit (`clos.banc`).
+
+
+(27/12/2026) Deux quartiers de plus, « midi-moulin » et « midi-avenue » (midi.js : `lieux.midi.quartiers`), au bout de `quartiers(L)`, et leurs deux groupes de fenêtres, tirés après les autres. Le banc va les voir (`VUES`).

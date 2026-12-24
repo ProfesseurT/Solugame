@@ -89,3 +89,6 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 (27/12/2026) `clos` (juste avant `faubourgs`) : le Clos du Bourg ; `VUES`, `COUT`, `DEFAUT=caisse|porche` (clos.md).
 
 (27/12/2026) `nord` (juste après `hameaux`, `node scripts/essai.mjs nord 1280x720`) : le nord de la ville (nord.js ; sa fiche dit ce qu'il vérifie).
+
+
+(27/12/2026) `midi` (juste après `faubourgs`) : le boulevard du Midi et ses habitations (midi.md dit ce qu'il vérifie). `faubourgs` : plus de sente, le réseau comparé sans le boulevard ; `habitants` va voir les deux quartiers du Midi.

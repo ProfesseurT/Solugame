@@ -97,3 +97,6 @@ La maison du domaine (18/12/2026) : `maison({ ..., creux: true })` creuse le rez
 (27/12/2026) Le Clos du Bourg (clos.js) à la place de la vigne du voisin : `COUPE` dit l'emprise qui reste (`[x0, z0, x1, z1]`), `q.T` la parcelle entière qu'on tire au sort ; `construireClos` appelé avant les services ; `raccorder` après toutes les rues du réseau (à garder après elles).
 
 (27/12/2026) nord.js : `construireNord` après le quartier du Stade (`nordV`, `lieux.nord`, son réseau) ; `aNord` pour l'herbe, les arbres des collines et les balles de foin ; ses cheminées, ses flaques ; `garerVelos` finit par ses deux râteliers.
+
+
+(27/12/2026) midi.js (le Midi) : appelé juste après les faubourgs. `hameau()` : l'ardoise, le banc, le puits et deux fruitiers rangés hors du boulevard (`deplacee` : l'ancienne boîte reste pendant le semis des herbes).

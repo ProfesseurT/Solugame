@@ -50,3 +50,6 @@ Lissage du 09/12/2026 : touché aussi par les rectangles au sol du véhicule (`e
 (27/12/2026) Le Clos du Bourg (clos.js) : 60 objets au rang 11 (14 lampadaires, 4 réverbères, 6 potelets, 9 corbeilles, 6 panneaux, 18 poubelles, 3 boîtes aux lettres), au bout du registre. Rien n'a changé ici.
 
 (27/12/2026) Les Hauts du Bourg et la Garenne (nord.js) : 55 objets au rang 10 ; le panneau du dos-d'âne de la rue des Hauts au rang 8 (bosses.js).
+
+
+(27/12/2026) Rang 9 : les 46 objets du Midi (midi.js) ; deux panneaux de plus au rang 8 (la bosse de la rue de la Croix-Verte).

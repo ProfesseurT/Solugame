@@ -537,6 +537,8 @@ for (const [x, z, r, c, y = 0] of L.services.garees) lod.ajouter(voitureGaree(x,
 for (const [x, z, r, c, y = 0] of L.closBourg.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 85 });
 // (27/12/2026 : celles des Hauts du Bourg et de la Garenne, nord.js, à la suite ; nom : la camionnette du menuisier)
 for (const [x, z, r, c, y = 0, nom] of L.nord.garees) lod.ajouter(voitureGaree(x, z, r, c, y, nom).m, { portee: 110 });
+// (27/12/2026 : celles du Midi, midi.js, à la suite)
+for (const [x, z, r, c, y = 0] of L.midi.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 115 });
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();

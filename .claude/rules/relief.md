@@ -22,3 +22,6 @@ Les dalles (Teddy, 26/11/2026 : « on a l'impression qu'on est enfoncé ») : ch
 (27/12/2026) Le Clos du Bourg (clos.js) : `SOLS_B` et `chausseeB` (la nature de ses sols) ; `CLOS_B`, mis à plat dans `avantRoute` (le coin sud-est du clos montait de 60 cm), raccordé sur 30 m ; ni `naturelle` ni `reserve` ne bougent.
 
 (27/12/2026) Le nord de la ville (nord.js) : `GARENNE_N` (la Garenne mise à plat dans `avantRoute`, deux rectangles raccordés sur 36 m), `aNord` (de l'herbe, ni arbre des collines ni balle de foin ; `reserve` n'est pas touché), `SOLS_N` (la nature du sol, des polygones convexes : `chausseeN`), une bosse de plus (`hauts`, un dos-d'âne dans la rue des Hauts).
+
+
+(27/12/2026) `SOLS_M` : la nature du sol du Midi (midi.js ; le dernier rangé l'emporte). `PARTAGEE` : la placette des Grands Champs, passée à 4 m/s par la conduite assistée et la croisière (`vitesseBosse`). `BOSSES` : le dos-d'âne `croix-verte`.

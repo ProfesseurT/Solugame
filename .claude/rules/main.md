@@ -94,3 +94,5 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 (27/12/2026) Le Clos du Bourg : ses huit voitures garées (après celles des services, dessinées à moins de 85 m), `vieClos` (clos.js `VieClos`, mis à jour juste après les habitants, qu'il pose sur les jeux du square), `CL.vieClos`.
 
 (27/12/2026) Les voitures garées de nord.js, à la suite de celles du quartier du Stade (portée 110 m) ; un sixième élément donne le modèle (`utilitaire` : la camionnette du menuisier).
+
+(27/12/2026) Les voitures garées du Midi (midi.js), à la suite de toutes, dessinées à moins de 115 m.
