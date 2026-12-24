@@ -397,7 +397,7 @@ export function construireServices(K) {
     plan.push({ t: 'l', pts: [[AX, 13.5], [AX, AZ]], c: '#5d6068', w: 5.6 });
     // le trottoir de l'ouest, sa bordure ; à l'est, une bordure basse et l'herbe
     const xt = AX - R.demi;
-    trottoir(xt - 2, 34, xt, 112); bordure(xt, 34, xt, 112); for (const [za, zb] of [[34, 54.6], [67, 112]]) H.S.push(B(0.12, 0.1, zb - za, BORD, AX + R.demi + 0.06, 0.02, (za + zb) / 2)); // (ouverte à la rue du Pressoir : clos.js)
+    trottoir(xt - 2, 34, xt, 112); bordure(xt, 34, xt, 112); for (const [za, zb] of [[34, 54], [66, 112]]) H.S.push(B(0.12, 0.1, zb - za, BORD, AX + R.demi + 0.06, 0.02, (za + zb) / 2)); // (ouverte à la rue du Pressoir : clos.js)
     // les arbres de l'est (le chêne du monde est en (52, 70)) ; des potelets de bois au pied du chêne
     for (const [z, e, h] of [[41, 'tilleul', 7.5], [55.5, 'erable', 7], [84.5, 'tilleul', 8], [99, 'erable', 7.2]]) arbre(e, 52.6, z, h, h * 0.3);
     // les lampadaires du trottoir, le bras vers la rue ; deux bancs sous eux, tournés vers les vignes de l'est

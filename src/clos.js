@@ -115,9 +115,11 @@ export function raccorder(reseau, P, A, r = 5.5) {
     if (i < 0) for (let k = 1; k < l.length; k++) { const [a, b] = [l[k - 1], l[k]], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), t = ((P[0] - a[0]) * dx + (P[1] - a[1]) * dz) / (d * d || 1); if (t > 0 && t < 1 && Math.hypot(a[0] + dx * t - P[0], a[1] + dz * t - P[1]) < 0.06) { l.splice(k, 0, [...P]); i = k; break; } }
     if (i < 0) continue;
     for (const s of [1, -1]) {
-      const k = l.findIndex(p => pres(p, P)), q = l[k + s]; if (!q) continue;
-      const d = Math.hypot(q[0] - P[0], q[1] - P[1]); let p = q;
-      if (d > r + 0.5) { p = [P[0] + (q[0] - P[0]) * r / d, P[1] + (q[1] - P[1]) * r / d]; l.splice(s > 0 ? k + 1 : k, 0, p); }
+      // (le long de la ligne, jusqu'à r mètres de P, par-dessus les nœuds plus proches)
+      const k = l.findIndex(p => pres(p, P)), loin = p => Math.hypot(p[0] - P[0], p[1] - P[1]); let m = k + s; if (!l[m]) continue;
+      while (l[m + s] && loin(l[m]) < r - 0.5) m += s;
+      let p = l[m]; const d1 = loin(p), a = l[m - s], d0 = loin(a);
+      if (d1 > r + 0.5 && d1 > d0) { const t = (r - d0) / (d1 - d0); p = [a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t]; l.splice(s > 0 ? m : m + 1, 0, p); }
       if (!neufs.some(n => pres(n[0], p))) neufs.push([[...p], [...A]]);
     }
   }
@@ -365,17 +367,19 @@ export function construireClos(K) {
     // la rue du Pressoir, son axe en tirets ; ses arrondis sur la rue des Vendangeurs (P1), la rue des Treilles (P2), la rocade (P3)
     sole(P.x0, zN, P.x1, zS, ENR, 0.04, T.enrobe); plan.push({ t: 'l', pts: [[PLAN_B.P1[0], P.z], [P.x1, P.z]], c: '#5d6068', w: 6 });
     for (let x = P.x0 + 8; x < P.x1 - 9; x += 6) if (Math.abs(x + 1.5 - R.x) > 8) peint(x, P.z - 0.06, x + 3, P.z + 0.06);
-    arrondi(P.x0, zN, 1, -1, 2.4); arrondi(P.x0, zS, 1, 1, r); arrondi(P.x1, zN, -1, -1, r); arrondi(P.x1, zS, -1, 1, r); arrondi(xO, zS, -1, 1, r); arrondi(xE, zS, 1, 1, r);
+    // (P1, P3, P4 : 3 m, les mêmes que ceux de services.js, qui les dessine aussi : ils se superposent)
+    for (const [x, z, sx, sz] of [[P.x0, zN, 1, -1], [P.x0, zS, 1, 1], [P.x1, zN, -1, -1], [P.x1, zS, -1, 1]]) arrondi(x, z, sx, sz, 3);
+     arrondi(xO, zS, -1, 1, r); arrondi(xE, zS, 1, 1, r);
     // les cédez-le-passage peints (la file de droite), les passages piétons
     for (let k = 0; k < 3; k++) { peint(P.x0 + 0.75, zN + 0.3 + k * 0.9, P.x0 + 1.05, zN + 0.8 + k * 0.9); peint(P.x1 - 1.05, zS - 0.8 - k * 0.9, P.x1 - 0.75, zS - 0.3 - k * 0.9); peint(xE - 0.8 - k * 0.9, zS + 0.7, xE - 0.3 - k * 0.9, zS + 1.0); }
     passage(55.4, zN, 57.8, zS, 'x'); passage(103.2, zN, 105.6, zS, 'x'); passage(170.2, zN, 172.6, zS, 'x');
     // au nord : le trottoir au pied des façades (z de 52,7 à 54,9), puis la bande où alternent stationnement et arbres
     const zf = 52.7, zb = 54.9, BAIES = [[95, 100.9], [119.4, 125.2], [133, 144.4], [147, 153], [166.6, 172.2]], ENTREES = [[127.4, 130.6], [155.6, 159], [161.4, 164.8]];
-    let a = 91.8; for (const [e0, e1] of ENTREES) { trottoir(a, zf, e0, zb); sole(e0, zf, e1, zN, PAVE, 0.07, T.paves); a = e1; } trottoir(a, zf, 172.9, zb);
+    let a = 91.8; for (const [e0, e1] of ENTREES) { trottoir(a, zf, e0, zb); sole(e0, zf, e1, zN, PAVE, 0.07, T.paves); a = e1; } trottoir(a, zf, 173.9, zb);
     const occ = [...BAIES, ...ENTREES].sort((p, q) => p[0] - q[0]); a = 91.8;
-    for (const [e0, e1] of [...occ, [172.9, 172.9]]) { if (e0 - a > 0.1) { trottoir(a, zb, e0, zN); bordure(a, zN, e0, zN); } a = e1; }
+    for (const [e0, e1] of [...occ, [173.9, 173.9]]) { if (e0 - a > 0.1) { trottoir(a, zb, e0, zN); bordure(a, zN, e0, zN); } a = e1; }
     for (const [b0, b1] of BAIES) { sole(b0, zb, b1, zN, PAVES, 0.045, T.petitsPaves); bordure(b0, zb, b1, zb); bordure(b0, zb, b0, zN); bordure(b1, zb, b1, zN); peint(b0, zN - 0.05, b1, zN + 0.05); const n = Math.round((b1 - b0) / 5.7); for (let k = 1; k < n; k++) peint(b0 + k * (b1 - b0) / n - 0.05, zb + 0.1, b0 + k * (b1 - b0) / n + 0.05, zN, 0.052); rect(b0, zb, b1, zN, '#8f8a80'); }
-    rect(91.8, zf, 172.9, zb, '#c9c3b6'); lieux.vie.baies = BAIES;
+    rect(91.8, zf, 173.9, zb, '#c9c3b6'); lieux.vie.baies = BAIES;
     const O = -Math.PI / 2;
     garees.push([98.0, 55.95, O, '#5c6f8a', 0.05], [122.2, 55.95, O, '#8a3a32', 0.05], [135.8, 55.95, O, '#d8cfa6', 0.05], [141.6, 55.95, O, '#3b3f46', 0.05], [150.0, 55.95, O, '#6c8f4e', 0.05], [169.4, 55.95, O, '#8d9aa6', 0.05]);
     for (const [x, e] of [[93.6, 'tilleul'], [117.6, 'erable'], [131.8, 'tilleul'], [145.7, 'erable'], [160.2, 'tilleul']]) arbre(e, x, 55.9, 7.2, 1.9, true);
@@ -384,19 +388,19 @@ export function construireClos(K) {
     corbeille(118.9, 54.95); corbeille(146.4, 55.0);
     // au sud : le trottoir, de l'arrondi de P1 à celui de P2 (devant le café, la terrasse), puis le long du clos
     H = ZONES[1];
-    trottoir(54.15, zS, xO - r, 65.4); bordure(54.15, zS, xO - r, zS); rect(54.15, zS, xO, 65.4, '#c9c3b6');
+    trottoir(53.15, zS, xO - r, 65.4); bordure(53.15, zS, xO - r, zS); rect(53.15, zS, xO, 65.4, '#c9c3b6');
     for (const x of [60.8, 83.2, 99.6]) lampadaire(x, 63.35, 0, -1);
     for (const x of [71.0, 75.4]) potelet(x, 63.25);
     corbeille(79.4, 63.45); corbeille(90.2, 63.45);
     // la promenade de la rue des Vendangeurs : l'herbe et les arbres (services.js), le trottoir au pied des quatre maisons
-    trottoir(53.4, 67, 55.6, 108.2); trottoir(50.15, 108.2, 55.6, 112); H.S.push(B(0.12, 0.14, 41.2, BORD, 53.34, 0.05, 87.6)); sole(54.15, 65.4, 55.6, 67, TROTT, 0.12); rect(53.4, 67, 55.6, 112, '#c9c3b6');
+    trottoir(53.4, 67, 55.6, 108.2); trottoir(50.15, 108.2, 55.6, 112); H.S.push(B(0.12, 0.14, 41.2, BORD, 53.34, 0.05, 87.6)); sole(53.15, 65.4, 55.6, 67, TROTT, 0.12); rect(53.4, 67, 55.6, 112, '#c9c3b6');
     lieux.vie.bancO = banc(52.7, 88.4, O, 0); corbeille(52.7, 90.1, 0);
     // la rue des Treilles : la chaussée, les trottoirs des deux côtés, les arrondis sur l'avenue (P4)
     H = ZONES[2];
     sole(xO, R.z0, xE, R.z1, ENR, 0.04, T.enrobe); plan.push({ t: 'l', pts: [[R.x, P.z], [R.x, PLAN_B.P4[1]]], c: '#5d6068', w: 5.6 });
     for (let z = 72.5; z < 126; z += 6) peint(R.x - 0.06, z, R.x + 0.06, z + 3);
-    trottoir(107, 67, xO, 130.9); trottoir(xE, 67, xE + 2, 130.9); bordure(xO, 67, xO, 130.9); bordure(xE, 67, xE, 130.9); rect(107, 67, xO, 130.9, '#c9c3b6'); rect(xE, 67, xE + 2, 130.9, '#c9c3b6'); sole(105.2, 65.4, 107, 67, TROTT, 0.121);
-    arrondi(xO, R.z1, -1, -1, r); arrondi(xE, R.z1, 1, -1, r);
+    trottoir(107, 67, xO, 131.9); trottoir(xE, 67, xE + 2, 131.9); bordure(xO, 67, xO, 131.9); bordure(xE, 67, xE, 131.9); rect(107, 67, xO, 131.9, '#c9c3b6'); rect(xE, 67, xE + 2, 131.9, '#c9c3b6'); sole(105.2, 65.4, 107, 67, TROTT, 0.121);
+    arrondi(xO, R.z1, -1, -1, 3); arrondi(xE, R.z1, 1, -1, 3);
     passage(xO, 67.8, xE, 70.2, 'z'); passage(xO, 94, xE, 96.2, 'z'); passage(xO, 128.2, xE, 130.6, 'z');
     for (let k = 0; k < 3; k++) peint(xO + 0.3 + k * 0.9, R.z1 - 0.95, xO + 0.8 + k * 0.9, R.z1 - 0.65);
     for (const [x, z, dx] of [[108.95, 73, 1], [115.05, 88, -1], [108.95, 104.5, 1], [115.05, 120.5, -1]]) lampadaire(x, z, dx, 0);
@@ -404,7 +408,7 @@ export function construireClos(K) {
     for (const [z, e] of [[112.8, 'erable'], [125.6, 'tilleul']]) arbre(e, 118.4, z, 7.2, 2);
     lieux.vie.bancT = banc(116.35, 100.4, O, 0.12); corbeille(116.4, 102);
     // le long du clos : le trottoir, une bande d'herbe et ses arbres
-    trottoir(xE + r, zS, 172.9, 65); bordure(xE + r, zS, 172.9, zS); rect(xE + r, zS, 172.9, 65, '#c9c3b6');
+    trottoir(xE + r, zS, 173.9, 65); bordure(xE + r, zS, 173.9, zS); rect(xE + r, zS, 173.9, 65, '#c9c3b6');
     for (const [x, e] of [[124, 'tilleul'], [135, 'erable'], [156, 'tilleul'], [167, 'erable']]) arbre(e, x, 66.2, 7.2, 1.9);
     for (const x of [129.5, 150.5, 172.0]) lampadaire(x, 63.35, 0, -1);
     lieux.vie.bancC = banc(140.4, 64.6, Math.PI, 0.12); corbeille(138.9, 64.6);

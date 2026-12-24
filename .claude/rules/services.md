@@ -61,4 +61,4 @@ Palier haut, 1280 x 720, un jeudi à 10 h par beau temps, `CL.bench(90)`, la pag
 ## Ce qui reste
 
 Les fenêtres de l'étage de la poste ne s'allument pas pièce par pièce (une seule, toujours) ; pas de fumée de cheminée ni de décor de Noël dans ce quartier ; pas de cycliste ; les joueurs ne sont éclairés que par la nappe au sol (pas de vraie lampe) ; la buvette reste fermée (son volet) ; la salle des fêtes n'a pas de vie propre.
-(27/12/2026) La vigne de l'est de la rue des Vendangeurs est devenue le Clos du Bourg (clos.js) : la lisse de châtaignier de ce côté est retirée, la bordure ouverte à la rue du Pressoir (z de 54,6 à 67).
+(27/12/2026) La vigne de l'est de la rue des Vendangeurs est devenue le Clos du Bourg (clos.js) : la lisse de châtaignier de ce côté est retirée, la bordure ouverte à la rue du Pressoir (z de 54 à 66).
