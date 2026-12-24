@@ -348,7 +348,7 @@ const LUMIERE_DEHORS = THREE.ShaderChunk.lights_fragment_begin;
 export const MAT_RAMURE = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false });
 MAT_RAMURE.onBeforeCompile = sh => {
   if (!BRINS) BRINS = textureBrindilles();
-  sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tBrins = { value: BRINS }; sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uNuit = UNI.uNuit; sh.uniforms.uDore = UNI.uDore;
+  sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tBrins = { value: BRINS }; sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uNuit = UNI.uNuit; sh.uniforms.uDore = UNI.uDore; sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>
 attribute float aVent;
@@ -367,6 +367,8 @@ uniform sampler2D tBruit;
 uniform sampler2D tBrins;
 uniform float uNuit;
 uniform float uDore;
+uniform float uNeige;
+uniform float uGivre;
 varying vec3 vPosR;
 varying vec3 vNR;
 varying float vDens;
@@ -399,6 +401,9 @@ normal = normalize( 0.35 * normal + mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) )
     diffuseColor.rgb = mix( diffuseColor.rgb, ( cl_feu > 0.5 ? ${LIN('#9c7c4c')} : ${LIN('#7a4c2a')} ) * ( 0.75 + 0.5 * bq.b ), lf );
     a = mix( a, 0.82, lf );
   }
+  // (l'hiver, meteo.js : les brindilles blanchies par le givre, ourlées de neige, un peu plus fournies)
+  float cl_hiv = min( 0.72, uGivre * ( 0.42 + 0.3 * g ) + uNeige * ( 0.3 + 0.35 * g ) * ( 0.6 + 0.4 * nW.y ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.78, 0.83, 0.9 ), cl_hiv ); a *= 1.0 + 0.35 * cl_hiv;
   diffuseColor.a = clamp( a, 0.0, 0.9 );
   cl_tr = tr;
 }`)

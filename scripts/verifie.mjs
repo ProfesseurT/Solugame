@@ -113,6 +113,8 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'inscription-sans', '390x844', 'inscription-sans']).then(r => ({ ...r, nom: 'jouer sans s\'inscrire, et quand Tally ne répond pas' })),
   // (18/12/2026 : les surfaces qui scintillent, deux faces au même endroit)
   lancer(['scripts/essai.mjs', 'scintillement', '1280x800', 'scintillement']).then(r => ({ ...r, nom: 'les surfaces qui scintillent (dehors, le bureau du chai, la maison, Solumatic, la CUMA, l\'église : deux faces au même endroit)' })),
+  // (24/12/2026 : le ciel et la météo d'hiver)
+  lancer(['scripts/essai.mjs', 'meteo', '1280x800', 'meteo']).then(r => ({ ...r, nom: 'le ciel et la météo d\'hiver (le calendrier, les jours au sec, la neige, le givre, la brume, les flocons)' })),
 ]);
 // (23/12/2026 : tous les résultats, pas seulement jusqu'au premier échec : ceux d'après restaient inconnus, et le compte
 // rendu d'une vérification disait « tout passe sauf un » sans le savoir ; le détail des échecs vient après la liste)

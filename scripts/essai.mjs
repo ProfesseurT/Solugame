@@ -252,6 +252,11 @@
 //             demandée au premier « Jouer », le personnage, la suite, une fois ; passer ; la panne ; la question après chaque
 //             mission, une seule fois ; un message d'ailleurs ignoré ; jamais dans un navigateur piloté ni avec ?fin
 //             (inscription-sans : passer, la panne, le navigateur piloté, ?fin)
+//   meteo     le ciel et la météo d'hiver (24/12/2026, ciel.js, meteo.js) : le calendrier (un temps par jour, le même à chaque
+//             lecture, sans saut d'une minute à l'autre), rien ne tombe autour du traitement ni des portes ouvertes, le temps
+//             imposé (?meteo=, CL.meteo.forcer), la neige et le givre dans les matières, les flocons (un appel de dessin, aucun
+//             programme compilé en changeant de temps), la brume qui se rapproche, le ciel (bleu à midi, gris sous la neige,
+//             bleu profond la nuit, pas magenta), le succès « neige », rien dans le bureau ; captures
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -16444,6 +16449,141 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   await clic('#ins-suite'); e = await etat(); ok(!e.ins && e.jeu === 'jeu', 'et la partie part quand même');
   }
   srv.close();
+}
+
+if (scenario === 'meteo') {
+  // Le ciel et la météo d'hiver (ciel.js, meteo.js ; 24/12/2026). Le calendrier se lit sans jouer (CL.meteo.tempsA) ; le
+  // reste en jeu, la caméra posée à la main, les pixels lus juste après le rendu.
+  await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  await new Promise(r => setTimeout(r, 1500));
+  await ev(() => {
+    const M = CL.meteo, J = CL.jeu;
+    window.ME = {
+      succes: 0,
+      a: (j, h, m = 0, sec, calme) => M.tempsA(j * 1440 + h * 60 + m, sec, calme),
+      heure(j, h, m = 0) { J.minutes = j * 1440 + h * 60 + m; CL.step(2); return { ...M.etat }; },
+      // un pixel de l'image (fx, fy : de 0 à 1 depuis le coin haut gauche), la caméra posée
+      pixel(cam, fx, fy) {
+        CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera);
+        const gl = CL.renderer.getContext(), b = new Uint8Array(4);
+        gl.readPixels(Math.floor(gl.drawingBufferWidth * fx), Math.floor(gl.drawingBufferHeight * (1 - fy)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b);
+        CL.photo(); return [b[0], b[1], b[2]];
+      },
+      // la moyenne d'une grille de pixels (le sol : une zone, pas un caillou)
+      zone(cam, x0, y0, x1, y1) {
+        CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera);
+        const gl = CL.renderer.getContext(), b = new Uint8Array(4), s = [0, 0, 0]; let n = 0;
+        for (let i = 0; i < 12; i++) for (let k = 0; k < 12; k++) {
+          gl.readPixels(Math.floor(gl.drawingBufferWidth * (x0 + (x1 - x0) * i / 11)), Math.floor(gl.drawingBufferHeight * (1 - y0 - (y1 - y0) * k / 11)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b);
+          s[0] += b[0]; s[1] += b[1]; s[2] += b[2]; n++;
+        }
+        CL.photo(); return s.map(v => Math.round(v / n));
+      },
+    };
+  });
+  await ev(() => window.addEventListener('tg-succes', e => { if (e.detail === 'neige') ME.succes++; }));
+  const CIEL = [0, 3, 10, 60, 45, -60], SOL = [-130, 14, 46, -130, 0, 66];
+  // 1. le calendrier
+  const cal = await ev(() => {
+    const a = ME.a, r = {};
+    r.types = [...Array(19)].map((_, j) => a(j, 12).type).join(' ');
+    r.j0 = a(0, 20); r.j1 = a(1, 10); r.givre = [a(2, 8).givre, a(2, 11).givre]; r.brume = [a(3, 7).brume, a(3, 12).brume];
+    r.soir4 = a(4, 21); r.matin5 = a(5, 8); r.apres5 = a(5, 15); r.jourJ = a(11, 14); r.fin = a(14, 10); r.noel = a(17, 12); r.j19 = a(19, 20); r.j12 = a(12, 20);
+    r.meme = JSON.stringify(a(5, 8)) === JSON.stringify(a(5, 8));
+    // d'une minute à la suivante, rien ne saute (26 jours)
+    let saut = 0, avant = CL.meteo.tempsA(0);
+    for (let m = 1; m < 26 * 1440; m++) { const e = CL.meteo.tempsA(m); for (const k of ['voile', 'brume', 'givre', 'neige', 'flocons']) saut = Math.max(saut, Math.abs(e[k] - avant[k])); avant = e; }
+    r.saut = saut;
+    // les jours retenus : rien ne tombe, rien au sol
+    const sec = j => j >= 3 && j <= 6;
+    r.sec = [a(4, 21, 0, sec), a(5, 8, 0, sec)]; r.calme = a(2, 8, 0, () => false, j => j === 2); r.calme3 = a(3, 7, 0, () => false, j => j === 3);
+    return r;
+  });
+  console.log('le calendrier :', cal.types);
+  ok(cal.types === 'beau beau givre brume voile beau givre voile neige brume givre beau voile beau neige beau voile beau beau', 'dix-neuf jours de temps, lus à midi : ' + cal.types);
+  ok(cal.j0.type === 'beau' && cal.j0.flocons === 0 && cal.j0.neige === 0 && cal.j1.type === 'beau' && cal.j1.givre === 0 && cal.j1.brume === 0, 'le mardi 8 et le mercredi 9 : beau, sec');
+  ok(cal.givre[0] > 0.95 && cal.givre[1] === 0, `le jeudi 10 : du givre à 8 h (${cal.givre[0].toFixed(2)}), fondu à 11 h (${cal.givre[1]})`);
+  ok(cal.brume[0] > 0.95 && cal.brume[1] === 0, `le vendredi 11 : la brume à 7 h (${cal.brume[0].toFixed(2)}), levée à midi (${cal.brume[1]})`);
+  ok(cal.soir4.flocons > 0.5 && cal.soir4.type === 'neige' && cal.matin5.neige > 0.95 && cal.matin5.flocons === 0 && cal.apres5.neige === 0, `la première neige : elle tombe le samedi 12 au soir (${cal.soir4.flocons.toFixed(2)}), tient le dimanche matin (${cal.matin5.neige.toFixed(2)}), fondue à 15 h`);
+  ok(cal.jourJ.type === 'beau' && cal.jourJ.flocons === 0 && cal.jourJ.neige === 0, 'le samedi 19, les portes ouvertes : beau, au sec');
+  ok(cal.fin.flocons > 0.5 && cal.noel.neige > 0.95 && cal.noel.flocons === 0, 'le mardi 22 (le jeu fini), il neige ; Noël blanc le 25');
+  ok(JSON.stringify(cal.j19) === JSON.stringify(cal.j12), 'au-delà du 26, la semaine de Noël recommence (le jour 19 comme le jour 12)');
+  ok(cal.meme && cal.saut < 0.06, `le même temps à chaque lecture ; d'une minute à l'autre, rien ne saute (${cal.saut.toFixed(3)} au plus)`);
+  ok(cal.sec.every(e => e.flocons === 0 && e.neige === 0) && cal.calme.givre === 0 && cal.calme3.brume === 0, 'un jour retenu au sec : ni flocons ni couche ; un jour calme : ni givre ni brume');
+  // 2. en jeu : le jour du traitement, quel que soit le jour où il tombe ; la veille et le jour des portes ouvertes
+  const m2 = await ev(() => {
+    const r = {};
+    r.dimanche = ME.heure(5, 8); // (sans mission 2 : la neige du samedi soir)
+    CL.jeu.minutes = 4 * 1440 + 20 * 60; CL.step(2); CL.versMission2(); CL.step(5);
+    const T = CL.traitement, j = Math.floor(CL.jeu.minutes / 1440);
+    r.jour = j; r.jour0 = T.jour0; r.actif = T.actif;
+    let pire = 0; for (let h = 0; h < 24; h++) { const e = ME.heure(j, h); pire = Math.max(pire, e.flocons, e.neige, e.givre, e.brume); }
+    r.pire = pire; r.voile = ME.heure(j, 12).voile;
+    r.lendemain = ME.heure(j + 1, 8);
+    return r;
+  });
+  ok(m2.dimanche.neige > 0.95, 'en jeu, sans traitement en cours, le dimanche 13 à 8 h : la neige au sol');
+  ok(m2.actif && m2.jour === 5 && m2.jour0 === 5 && m2.pire === 0, `le traitement tombé ce dimanche-là (jour ${m2.jour}) : ni neige, ni flocons, ni givre, ni brume de toute la journée (${m2.pire})`);
+  ok(m2.lendemain.flocons === 0 && m2.lendemain.neige === 0 && m2.lendemain.givre === 0, 'et le lendemain, le traitement pas fini : toujours rien');
+  const pj = await ev(() => {
+    const Q = CL.portes, avant = Q.jourJ; Q.jourJ = 14;
+    const r = [ME.heure(14, 10), ME.heure(13, 22), ME.heure(14, 15)]; Q.jourJ = avant; return r;
+  });
+  ok(pj.every(e => e.flocons === 0 && e.neige === 0 && e.brume === 0), 'des portes ouvertes un mardi 22 (il devait neiger) : rien ne tombe, ni la veille au soir');
+  // 3. le temps imposé, dans les matières et à l'écran
+  const img = await ev((CIEL, SOL) => {
+    const M = CL.meteo, R = CL.renderer, r = {};
+    CL.teleporter(-130, 60, 0); ME.heure(0, 12);
+    const programmes = () => R.info.programs.length, appels = () => +CL.bench(3).match(/(\d+) appels/)[1];
+    M.forcer('beau'); CL.step(3); CL.bench(3);
+    r.prog0 = programmes(); r.appels0 = appels(); r.fog0 = CL.scene.fog.far;
+    r.beau = { ciel: ME.pixel(CIEL, 0.5, 0.06), sol: ME.zone(SOL, 0.3, 0.5, 0.7, 0.9), uni: [M.uni.uNeige.value, M.uni.uGivre.value], flocons: M.objet.flocons.visible };
+    for (const t of ['givre', 'brume', 'voile', 'neige']) {
+      M.forcer(t); CL.step(3);
+      r[t] = { ciel: ME.pixel(CIEL, 0.5, 0.06), sol: ME.zone(SOL, 0.3, 0.5, 0.7, 0.9), uni: [M.uni.uNeige.value, M.uni.uGivre.value], flocons: M.objet.flocons.visible, fog: CL.scene.fog.far, etat: { ...M.etat } };
+    }
+    r.appelsN = appels(); r.msN = parseFloat(CL.bench(60)); r.triF = M.objet.flocons.geometry.drawRange.count / 3;
+    CL.step(30); r.succes = ME.succes;
+    // dans le bureau du chai : ni neige ni givre sur les meubles, pas de flocons
+    M.objet.heure(CL.jeu.minutes, 'bureau'); r.bureau = [M.uni.uNeige.value, M.objet.flocons.visible];
+    M.objet.heure(CL.jeu.minutes, 'maison'); r.maison = [M.uni.uNeige.value, M.objet.flocons.visible];
+    M.objet.heure(CL.jeu.minutes, null);
+    // la nuit, sous la neige puis par beau temps
+    ME.heure(0, 23); r.nuitNeige = ME.pixel(CIEL, 0.5, 0.06);
+    M.forcer('beau'); ME.heure(0, 23); r.nuit = ME.pixel(CIEL, 0.5, 0.06); r.nuitBas = ME.pixel(CIEL, 0.5, 0.5);
+    r.prog1 = programmes(); r.msB = parseFloat(CL.bench(60));
+    M.forcer(); ME.heure(0, 12); r.retour = { ...M.etat }; r.fog1 = CL.scene.fog.far;
+    return r;
+  }, CIEL, SOL);
+  const lum = c => Math.round(0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]);
+  console.log('le ciel (haut de l\'image) : beau', img.beau.ciel, 'voilé', img.voile.ciel, 'neige', img.neige.ciel, 'nuit', img.nuit, 'nuit sous la neige', img.nuitNeige, '; le sol des vignes : beau', img.beau.sol, 'givre', img.givre.sol, 'neige', img.neige.sol);
+  ok(img.beau.ciel[2] > img.beau.ciel[0] + 40 && img.beau.uni.join() === '0,0' && !img.beau.flocons, `beau, à midi : un ciel bleu (${img.beau.ciel}), ni neige ni givre, pas de flocons`);
+  ok(Math.abs(img.neige.ciel[2] - img.neige.ciel[0]) < 30 && img.neige.uni[0] === 1 && img.neige.flocons, `sous la neige : un ciel gris (${img.neige.ciel}), la couche posée (uNeige ${img.neige.uni[0]}), les flocons`);
+  ok(lum(img.neige.sol) > lum(img.beau.sol) + 45 && lum(img.givre.sol) > lum(img.beau.sol) + 12 && lum(img.givre.sol) < lum(img.neige.sol), `le sol des vignes blanchit : ${lum(img.beau.sol)} par beau temps, ${lum(img.givre.sol)} sous le givre, ${lum(img.neige.sol)} sous la neige`);
+  ok(img.givre.uni[1] === 1 && img.givre.uni[0] === 0 && !img.givre.flocons, 'le givre : uGivre à 1, pas de neige');
+  ok(img.brume.fog < img.fog0 * 0.6 && img.neige.fog < img.fog0 * 0.9 && img.voile.fog === img.fog0 && img.fog1 === img.fog0, `la brume du matin rapproche le brouillard (${img.fog0} m, ${Math.round(img.brume.fog)} dans la brume, ${Math.round(img.neige.fog)} sous la neige), puis il revient`);
+  ok(img.appelsN === img.appels0 + 1 && img.triF <= 3600, `les flocons : un appel de dessin de plus (${img.appels0} puis ${img.appelsN}), ${img.triF} triangles`);
+  ok(img.prog1 === img.prog0, `aucun programme compilé en changeant de temps (${img.prog0} avant, ${img.prog1} après les cinq temps et la nuit)`);
+  ok(img.succes === 1, `le succès « neige », à la première neige vue en jeu : une fois (${img.succes})`);
+  ok(img.bureau[0] === 0 && !img.bureau[1] && img.maison[0] === 1 && !img.maison[1], 'dans le bureau du chai, ni neige ni flocons ; dans la maison, la neige reste dehors aux fenêtres, pas de flocons dans la pièce');
+  ok(img.nuit[2] > img.nuit[0] * 1.6 && img.nuit[2] >= img.nuit[1] && lum(img.nuit) < 40 && img.nuitBas[2] > img.nuitBas[0] * 1.4, `la nuit : un bleu profond, pas magenta (zénith ${img.nuit}, plus bas ${img.nuitBas})`);
+  ok(img.retour.type === 'beau' && img.retour.neige === 0, 'forcer() rend le temps du calendrier');
+  console.log(`une image : ${img.msB} ms par beau temps, ${img.msN} ms sous la neige`);
+  // 4. captures : l'aube, midi, le couchant, la nuit ; le givre et la neige au bourg et au domaine
+  const VUE = { soleil: [[-99, -40, 0], [-80, 3, -45, -110, 12, -23]], bourg: [[60, 10, Math.PI / 2], [52, 3.5, 14, 75, 6, 4]], domaine: [[-99, -55, 0], [-88, 4, -40, -100, 3, -58]], toits: [[80, -5, 0], [78, 14, 20, 95, 6, -30]] };
+  const photo = async (nom, vue, h, temps) => {
+    await ev((v, h, t) => { CL.meteo.forcer(t); CL.jeu.minutes = h * 60; CL.teleporter(...v[0]); CL.step(60); CL.photo(...v[1]); CL.step(0); CL.renderer.render(CL.scene, CL.camera); }, VUE[vue], h, temps);
+    await capture(nom); await ev(() => CL.photo());
+  };
+  await photo('aube', 'soleil', 7, 'beau'); await photo('midi', 'bourg', 12, 'beau'); await photo('couchant', 'soleil', 16.7, 'beau'); await photo('nuit', 'soleil', 22, 'beau');
+  await photo('givre-domaine', 'domaine', 8.5, 'givre'); await photo('givre-bourg', 'bourg', 8.5, 'givre'); await photo('brume', 'soleil', 8, 'brume');
+  await photo('neige-domaine', 'domaine', 10, 'neige'); await photo('neige-bourg', 'toits', 10, 'neige'); await photo('neige-nuit', 'bourg', 21, 'neige');
+  // 5. ?meteo= impose le temps dès le chargement
+  await page.goto('file://' + join(root, 'index.html') + '?meteo=givre', { waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  const url = await ev(() => { CL.jouer(); CL.step(10); return { ...CL.meteo.etat, uni: CL.meteo.uni.uGivre.value }; });
+  ok(url.type === 'givre' && url.givre === 1 && url.uni === 1, '?meteo=givre : le givre dès le début de la partie');
 }
 
 // (TEMPORAIRE, à retirer : JS=... évalué dans la page)
