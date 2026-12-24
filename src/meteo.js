@@ -10,7 +10,7 @@ import { lisse, jourDe, heureDe } from './outils.js';
    voile (les nuages : 0,25 un beau jour, quelques cumulus ; 1 un ciel bouché), brume (la brume du matin : main.js rapproche
    le brouillard), givre, neige (la couche posée), flocons (ce qui tombe), couvert (ce qui éteint le soleil : ciel.js),
    matin (avant midi : l'aube rosée, pas le crépuscule), type (le temps du jour, pour le dire). */
-export const ETAT = { type: 'beau', voile: 0.25, brume: 0, givre: 0, neige: 0, flocons: 0, couvert: 0, matin: false };
+export const ETAT = { type: 'beau', voile: 0.25, brume: 0, givre: 0, neige: 0, flocons: 0, couvert: 0, matin: false, abri: false }; // (abri : on est dans une pièce éclairée, rendu.js n'y pose pas la teinte de l'heure)
 export const TYPES_METEO = ['beau', 'voile', 'brume', 'givre', 'neige'];
 
 /* Le calendrier (le jour 0 est le mardi 8 décembre, outils.js dateJeu ; une partie où tout a tenu) :
@@ -42,11 +42,15 @@ export function tempsA(minutes, sec = () => false, calme = () => false, o = {}) 
   const j0 = jourDe(minutes), h = heureDe(minutes), j = Math.max(0, equivalent(j0)), dj = j0 - j;
   let type = JOURS_METEO[j] || 'beau', flocons = 0, neige = 0;
   for (const [jc, d, f, force, couche, f0, f1] of CHUTES) {
-    if (sec(jc + dj) || (jc + dj !== j0 && sec(j0))) continue;
+    if (sec(jc + dj)) continue;
     const t = (j - jc) * 1440 + h; // minutes depuis le minuit du jour de la chute
     if (t < d - 40 || t > f1) continue;
-    flocons = Math.max(flocons, force * rampe(t, d - 40, d + 50) * (1 - rampe(t, f - 60, f)));
-    neige = Math.max(neige, couche * rampe(t, d + 20, d + (f - d) * 0.55) * (1 - rampe(t, f0, f1)));
+    // un jour au sec arrive pendant la chute ou sur sa couche (une partie en retard sur le calendrier) : la chute cesse
+    // dans l'heure et demie d'avant minuit, la couche fond en quatre heures (elle disparaissait d'un coup à minuit)
+    let tombe = 1, tient = 1;
+    for (let js = jc + dj + 1; js <= j0 + 1; js++) if (sec(js)) { const ts = (j0 - js) * 1440 + h; tombe = 1 - rampe(ts, -90, 0); tient = 1 - rampe(ts, 0, 240); break; }
+    flocons = Math.max(flocons, force * rampe(t, d - 40, d + 50) * (1 - rampe(t, f - 60, f)) * tombe);
+    neige = Math.max(neige, couche * rampe(t, d + 20, d + (f - d) * 0.55) * (1 - rampe(t, f0, f1)) * tient);
   }
   if (calme(j0) && (type === 'brume' || type === 'neige' || type === 'givre')) type = 'beau';
   if (sec(j0) && type === 'neige') type = 'voile';
@@ -76,7 +80,30 @@ function forcee(type) {
 /* Les flocons : des carrés tournés vers la caméra, dans un cube de 34 m qui la suit (chaque flocon revient par l'autre
    face : rien à déplacer, tout est dans le shader des sommets, d'après le temps). Un seul appel de dessin, aucun quand il
    ne neige pas ; leur nombre selon le palier (regler), leur part visible selon la force de la chute (uForce). */
-const N_FLOCONS = { faible: 420, moyen: 900, haut: 1800 };
+const N_FLOCONS = { faible: 420, moyen: 900, haut: 1800, ultra: 1800 };
+// (abris : le test GLSL « ce flocon est sous un toit », d'après sa position dans le monde, cl_w)
+const sommetFlocons = (abris = '') => `attribute vec4 aBase;
+attribute vec2 aCoin;
+uniform float uTemps, uForce;
+varying vec2 vCoin;
+varying float vA;
+const float L = 34.0;
+void main() {
+  float a = aBase.w, t = uTemps;
+  vec3 b = aBase.xyz * L;
+  b.y -= t * (1.0 + 0.9 * a);
+  b.x += t * 0.45 + 0.4 * sin(t * (0.6 + a) + a * 40.0);
+  b.z += t * 0.2 + 0.4 * cos(t * (0.5 + 0.8 * a) + a * 23.0);
+  vec3 p = mod(b - cameraPosition, L) - 0.5 * L;
+  vec3 cl_w = p + cameraPosition;
+  vec4 mv = viewMatrix * vec4(cl_w, 1.0);
+  mv.xy += aCoin * (0.02 + 0.022 * fract(a * 7.3));
+  vCoin = aCoin;
+  // (ceux que la force de la chute ne montre pas, ceux du bord du cube, ceux qui frôlent l'objectif : effacés)
+  vA = step(fract(a * 13.7), uForce) * (1.0 - smoothstep(L * 0.36, L * 0.5, length(p))) * smoothstep(0.8, 2.6, -mv.z);
+  ${abris}
+  gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
 function creerFlocons() {
   const N = N_FLOCONS.haut, base = new Float32Array(N * 4 * 4), coin = new Float32Array(N * 4 * 2), ix = new Uint16Array(N * 6);
   // (son propre tirage : rien de pris à celui du jeu ; les premiers flocons de la liste sont répartis comme les suivants,
@@ -93,26 +120,7 @@ function creerFlocons() {
   g.setIndex(new THREE.BufferAttribute(ix, 1));
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTemps: UNI.uTemps, uForce: { value: 0 }, uTeinte: { value: new THREE.Color(1, 1, 1) } },
-    vertexShader: `attribute vec4 aBase;
-attribute vec2 aCoin;
-uniform float uTemps, uForce;
-varying vec2 vCoin;
-varying float vA;
-const float L = 34.0;
-void main() {
-  float a = aBase.w, t = uTemps;
-  vec3 b = aBase.xyz * L;
-  b.y -= t * (1.0 + 0.9 * a);
-  b.x += t * 0.45 + 0.4 * sin(t * (0.6 + a) + a * 40.0);
-  b.z += t * 0.2 + 0.4 * cos(t * (0.5 + 0.8 * a) + a * 23.0);
-  vec3 p = mod(b - cameraPosition, L) - 0.5 * L;
-  vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0);
-  mv.xy += aCoin * (0.02 + 0.022 * fract(a * 7.3));
-  vCoin = aCoin;
-  // (ceux que la force de la chute ne montre pas, ceux du bord du cube, ceux qui frôlent l'objectif : effacés)
-  vA = step(fract(a * 13.7), uForce) * (1.0 - smoothstep(L * 0.36, L * 0.5, length(p))) * smoothstep(0.8, 2.6, -mv.z);
-  gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
-}`,
+    vertexShader: sommetFlocons(),
     fragmentShader: `uniform vec3 uTeinte;
 varying vec2 vCoin;
 varying float vA;
@@ -138,6 +146,13 @@ export class Meteo {
   }
   // le palier (qualite.js) : le nombre de flocons
   regler(q) { this.n = N_FLOCONS[q.nom] || N_FLOCONS.moyen; this.flocons.geometry.setDrawRange(0, this.n * 6); }
+  // Sous un toit, il ne neige pas (monde.js : lieux.abris, [{ x0, z0, x1, z1, y }]) : les flocons qui s'y trouvent sont
+  // effacés, dans le shader des sommets. Appelé une fois, le monde construit, avant la compilation des shaders.
+  abriter(boites) {
+    const f = n => n.toFixed(2), M = this.flocons.material;
+    M.vertexShader = sommetFlocons(boites.map(b => `if ( all( greaterThan( cl_w.xz, vec2(${f(b.x0)}, ${f(b.z0)}) ) ) && all( lessThan( cl_w, vec3(${f(b.x1)}, ${f(b.y)}, ${f(b.z1)}) ) ) ) vA = 0.0;`).join('\n  '));
+    M.needsUpdate = true;
+  }
   // impose un temps (essais, ?meteo=) ; null : celui du calendrier
   forcer(type) { this.force = TYPES_METEO.includes(type) ? type : null; this.minute = NaN; }
   /* À chaque minute de jeu (main.js majNuit) : le temps de l'heure, posé dans ETAT et dans les uniformes. dedans : où l'on
@@ -146,7 +161,7 @@ export class Meteo {
   heure(minutes, dedans = null) {
     const m = Math.floor(minutes);
     if (m === this.minute && dedans === this.dedans) return false;
-    this.minute = m; this.dedans = dedans;
+    this.minute = m; this.dedans = dedans; ETAT.abri = !!dedans;
     const e = tempsA(minutes, this.c.sec, this.c.calme, { force: this.force }), h = heureDe(minutes);
     Object.assign(ETAT, e);
     ETAT.matin = h < 720;

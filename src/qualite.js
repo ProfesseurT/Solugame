@@ -64,7 +64,7 @@ export class Paliers {
       const c = S.shadow.camera, b = q.boite / 2, bh = b * SOLEIL.y + 3;
       c.left = -b; c.right = b; c.top = bh; c.bottom = -bh; c.updateProjectionMatrix();
       sm.needsUpdate = true;
-    }
+    } else if (S.shadow.map) { S.shadow.map.dispose(); S.shadow.map = null; } // (au palier faible, la carte d'ombre rendue à la carte graphique ; three.js la refait si l'on remonte)
     if (avant !== (sm.enabled ? sm.type : -1)) {
       scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
       this.compiler();
@@ -102,6 +102,7 @@ export class Paliers {
     this.dpr = dpr; this.ratioMaxEff = Math.min(dpr, this.q.ratioMax);
     const r = Math.round(Math.min(this.ratio, this.ratioMaxEff) * 100) / 100;
     if (r !== this.ratio) { this.ratio = r; this.c.renderer.setPixelRatio(r); }
+    this.c.rendu.nettete(this.ratio, dpr); // (la netteté suit l'écran : rendu.js)
   }
   // attend que la carte graphique ait tout dessiné (lecture d'un pixel)
   attendreGPU() { const gl = this.c.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px); }

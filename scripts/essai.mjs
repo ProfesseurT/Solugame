@@ -18303,6 +18303,11 @@ if (scenario === 'meteo') {
     r.saut = saut;
     // les jours retenus : rien ne tombe, rien au sol
     const sec = j => j >= 3 && j <= 6;
+    // un jour au sec qui arrive sur une neige déjà tombée (le dimanche 13 seulement) : la chute cesse avant minuit, la
+    // couche fond dans la nuit, sans saut d'une minute à l'autre
+    { const s5 = j => j === 5; let sautS = 0, av = a(4, 20, 0, s5);
+      for (let m = 4 * 1440 + 20 * 60 + 1; m < 5 * 1440 + 6 * 60; m++) { const e = CL.meteo.tempsA(m, s5); sautS = Math.max(sautS, Math.abs(e.neige - av.neige), Math.abs(e.flocons - av.flocons)); av = e; }
+      r.fonte = { saut: sautS, soir: a(4, 21, 0, s5), minuit: a(5, 0, 1, s5), deux: a(5, 2, 0, s5), cinq: a(5, 5, 0, s5) }; }
     r.sec = [a(4, 21, 0, sec), a(5, 8, 0, sec)]; r.calme = a(2, 8, 0, () => false, j => j === 2); r.calme3 = a(3, 7, 0, () => false, j => j === 3);
     return r;
   });
@@ -18317,6 +18322,7 @@ if (scenario === 'meteo') {
   ok(JSON.stringify(cal.j19) === JSON.stringify(cal.j12), 'au-delà du 26, la semaine de Noël recommence (le jour 19 comme le jour 12)');
   ok(cal.meme && cal.saut < 0.06, `le même temps à chaque lecture ; d'une minute à l'autre, rien ne saute (${cal.saut.toFixed(3)} au plus)`);
   ok(cal.sec.every(e => e.flocons === 0 && e.neige === 0) && cal.calme.givre === 0 && cal.calme3.brume === 0, 'un jour retenu au sec : ni flocons ni couche ; un jour calme : ni givre ni brume');
+  ok(cal.fonte.soir.flocons > 0.5 && cal.fonte.minuit.flocons === 0 && cal.fonte.minuit.neige > 0.9 && cal.fonte.deux.neige > 0.2 && cal.fonte.deux.neige < 0.8 && cal.fonte.cinq.neige === 0 && cal.fonte.saut < 0.06, `un jour au sec après une soirée de neige : il neige à 21 h (${cal.fonte.soir.flocons.toFixed(2)}), plus à minuit (${cal.fonte.minuit.flocons}), la couche fond dans la nuit (${cal.fonte.minuit.neige.toFixed(2)} à minuit, ${cal.fonte.deux.neige.toFixed(2)} à 2 h, ${cal.fonte.cinq.neige} à 5 h), sans saut (${cal.fonte.saut.toFixed(3)} au plus d'une minute à l'autre)`);
   // 2. en jeu : le jour du traitement, quel que soit le jour où il tombe ; la veille et le jour des portes ouvertes
   const m2 = await ev(() => {
     const r = {};
@@ -18376,6 +18382,61 @@ if (scenario === 'meteo') {
   ok(img.nuit[2] > img.nuit[0] * 1.6 && img.nuit[2] >= img.nuit[1] && lum(img.nuit) < 40 && img.nuitBas[2] > img.nuitBas[0] * 1.4, `la nuit : un bleu profond, pas magenta (zénith ${img.nuit}, plus bas ${img.nuitBas})`);
   ok(img.retour.type === 'beau' && img.retour.neige === 0, 'forcer() rend le temps du calendrier');
   console.log(`une image : ${img.msB} ms par beau temps, ${img.msN} ms sous la neige`);
+  // 3 bis. La lumière et le ciel, chiffrés (24/12/2026, les défauts du premier jet) : le crépuscule et l'aube en dégradé
+  // (le haut du ciel bleu, l'horizon chaud ; il était prune sur toute sa hauteur), la nuit bleu gris (elle était bleu roi),
+  // rien sous un toit par temps de neige, la brume du matin sans liseré à la crête des collines, un intérieur éclairé pareil
+  // de jour et de nuit, le bureau du chai éclairé la nuit.
+  const lum2 = await ev(() => {
+    const M = CL.meteo, J = CL.jeu, r = {};
+    const grille = (cam, x0, y0, x1, y1, n) => {
+      if (cam) CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera);
+      const gl = CL.renderer.getContext(), b = new Uint8Array(4), P = [];
+      for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) { gl.readPixels(Math.floor(gl.drawingBufferWidth * (x0 + (x1 - x0) * i / (n - 1))), Math.floor(gl.drawingBufferHeight * (1 - y0 - (y1 - y0) * k / (n - 1))), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); P.push([b[0], b[1], b[2]]); }
+      if (cam) CL.photo(); return P;
+    };
+    const image = cam => { CL.photo(...cam); CL.step(0); CL.renderer.render(CL.scene, CL.camera); CL.renderer.render(CL.scene, CL.camera); const gl = CL.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); CL.photo(); return b; };
+    const moy = P => [0, 1, 2].map(c => Math.round(P.reduce((s, p) => s + p[c], 0) / P.length));
+    const heure = (h, m = 0) => { J.minutes = h * 60 + m; CL.step(2); };
+    // le crépuscule et l'aube, vus de haut, vers le soleil et à l'opposé : le haut du ciel, le bas
+    CL.teleporter(20, 10, 0); M.forcer('beau');
+    const HAUT = { soleil: [20, 60, 10, 20 - 750, 120, 10 + 550], oppose: [20, 60, 10, 20 + 750, 120, 10 - 550] };
+    r.ciel = [[19, 15], [19, 30], [7, 0], [6, 50]].map(([h, m]) => { heure(h, m); return { h: h + ' h ' + m, hautS: moy(grille(HAUT.soleil, 0.3, 0.02, 0.7, 0.1, 6)), basS: moy(grille(HAUT.soleil, 0.3, 0.5, 0.7, 0.53, 6)), hautO: moy(grille(HAUT.oppose, 0.3, 0.02, 0.7, 0.1, 6)) }; });
+    // la nuit, une rue du bourg : la saturation moyenne de ce que les lampes n'éclairent pas
+    heure(23); CL.teleporter(60, 10, Math.PI / 2); CL.step(30);
+    { const P = grille([52, 3.5, 14, 75, 1, 4], 0.02, 0.02, 0.98, 0.98, 40).filter(p => Math.max(...p) < 110 && Math.max(...p) > 6);
+      r.nuitSat = P.reduce((s, p) => s + (Math.max(...p) - Math.min(...p)) / Math.max(...p), 0) / P.length; r.nuitMoy = moy(P); r.nuitClair = grille([52, 3.5, 14, 75, 1, 4], 0.02, 0.02, 0.98, 0.98, 40).filter(p => p[0] > 150 && p[0] > p[2] + 25).length; }
+    // sous le hangar du domaine, par temps de neige : rien ne blanchit, aucun flocon (la caméra dessous, vers le fond)
+    heure(12); CL.teleporter(-68, -72, 0); CL.step(30);
+    { const cam = [-68, 3.5, -81.5, -68, 0, -89], F = M.objet.flocons, l = (b, i) => 0.3 * b[i] + 0.55 * b[i + 1] + 0.15 * b[i + 2];
+      M.forcer('beau'); CL.step(3); const beau = image(cam);
+      M.forcer('neige'); CL.step(3); F.visible = false; const neige = image(cam); F.visible = true; const flo = image(cam);
+      r.blanchis = 0; r.flocons = 0;
+      for (let i = 0; i < beau.length; i += 28) { if (l(neige, i) > l(beau, i) + 40) r.blanchis++; if (Math.abs(l(flo, i) - l(neige, i)) > 25) r.flocons++; }
+      // (dehors, la cour blanchit bien)
+      const COUR = [-68, 3, -70, -68, 0.2, -60]; const cn = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); M.forcer('beau'); CL.step(3); const cb = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); r.cour = [cb, cn]; }
+    // la brume du matin, vers le soleil : deux colonnes de pixels à travers la crête des collines noyées, le plus grand saut
+    M.forcer('brume'); heure(8); CL.teleporter(20, 10, 0); CL.step(30);
+    { const cam = [20, 6, 10, 20 - 75, 26, 10 + 55];
+      r.crete = [0.62, 0.66, 0.7, 0.74, 0.78, 0.82, 0.85].map(x => { const col = grille(cam, x, 0.44, x + 0.0001, 0.67, 24).slice(0, 24); let pas = 0; for (let k = 1; k < col.length; k++) pas = Math.max(pas, ...col[k].map((v, c) => Math.abs(v - col[k - 1][c]))); return pas; }); }
+    M.forcer('beau');
+    // la halle du chai (un intérieur éclairé par ses lampes) : un mur loin de la porte, à 11 h et à 23 h
+    CL.teleporter(-70, -47, Math.PI); heure(11); CL.step(60);
+    const MUR = [-66, 3.2, -41, -70, 2.5, -59];
+    r.halle = [moy(grille(MUR, 0.35, 0.3, 0.65, 0.6, 10))]; r.abri = [M.etat.abri]; heure(23); CL.step(60); r.halle.push(moy(grille(MUR, 0.35, 0.3, 0.65, 0.6, 10))); r.abri.push(M.etat.abri);
+    // le bureau du chai, la nuit : sa suspension l'éclaire
+    { const B = J.lieux.bureau; CL.teleporter(B.dehors.x - 0.6, B.dehors.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(40);
+      r.bureau = [J.dedans, moy(grille(null, 0.1, 0.1, 0.9, 0.9, 16))]; heure(11); CL.step(30); r.bureau.push(moy(grille(null, 0.1, 0.1, 0.9, 0.9, 16)));
+      CL.agir(); CL.finirGeste(); CL.step(20); r.sorti = J.dedans; }
+    heure(12); CL.step(5);
+    return r;
+  });
+  for (const c of lum2.ciel) ok(c.hautS[2] > c.hautS[0] + 20 && c.hautO[2] > c.hautO[0] + 20 && c.basS[0] > c.basS[2] + 20, `à ${c.h} : le haut du ciel bleu vers le soleil (${c.hautS}) et à l'opposé (${c.hautO}), l'horizon chaud (${c.basS})`);
+  ok(lum2.nuitSat < 0.5 && lum2.nuitMoy[2] > lum2.nuitMoy[0] && lum2.nuitMoy[2] < lum2.nuitMoy[0] * 1.8 && lum2.nuitClair > 8, `la nuit, une rue du bourg : un bleu gris (saturation moyenne ${lum2.nuitSat.toFixed(2)}, moyenne ${lum2.nuitMoy} ; elle était à 0,77, bleu roi), les lumières chaudes ressortent (${lum2.nuitClair} points clairs et chauds)`);
+  ok(lum2.blanchis < 150 && lum2.flocons <= 3 && lum(lum2.cour[1]) > lum(lum2.cour[0]) + 25, `sous le hangar du domaine, par temps de neige : rien ne blanchit (${lum2.blanchis} points sur 146 000 ; 1 200 avant), aucun flocon (${lum2.flocons}) ; dehors la cour blanchit (${lum(lum2.cour[0])} puis ${lum(lum2.cour[1])})`);
+  // (25/12/2026 : sept colonnes et leur médiane ; une fumée de cheminée ou une guirlande traverse parfois une colonne, un liseré les traverse toutes)
+  ok([...lum2.crete].sort((a, b) => a - b)[3] <= 6, `la brume du matin : pas de liseré à la crête des collines noyées (le plus grand saut d'un pixel au suivant : ${lum2.crete} niveaux ; 14 et 9 avant)`);
+  ok(lum2.abri.every(Boolean) && lum2.halle[0].every((v, c) => Math.abs(v - lum2.halle[1][c]) <= 4), `la halle du chai, éclairée par ses lampes : le même mur à 11 h (${lum2.halle[0]}) et à 23 h (${lum2.halle[1]})`);
+  ok(lum2.bureau[0] === 'bureau' && lum(lum2.bureau[1]) > 70 && lum2.bureau[1][0] > lum2.bureau[1][2] + 15 && !lum2.sorti, `le bureau du chai à 23 h : éclairé par sa suspension (${lum2.bureau[1]} ; de jour ${lum2.bureau[2]})`);
   // 4. captures : l'aube, midi, le couchant, la nuit ; le givre et la neige au bourg et au domaine
   const VUE = { soleil: [[-99, -40, 0], [-80, 3, -45, -110, 12, -23]], bourg: [[60, 10, Math.PI / 2], [52, 3.5, 14, 75, 6, 4]], domaine: [[-99, -55, 0], [-88, 4, -40, -100, 3, -58]], toits: [[80, -5, 0], [78, 14, 20, 95, 6, -30]] };
   const photo = async (nom, vue, h, temps) => {
@@ -18680,8 +18741,20 @@ if (scenario === 'post') {
     const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;
     const dO = ultraSans.moy - ultra.moy, q = CL.qualite;
     log.push([`palier ultra : niveau ${P.niveau}, ${pU} pleins écrans, la scène dans une cible${P.cible && P.cible.samples ? ' anticrénelée' : ''} qui donne sa profondeur (${P.cible && P.cible.depthTexture ? 'oui' : 'non'}), l'occlusion assombrit un peu (${f(dO)} niveaux en moyenne, de 0,1 à 6) ; la carte d'ombre ${q.ombreTaille}, les personnages à ${q.persos} m, l'herbe à ${q.herbe} m`, P.niveau === 3 && pU === 10 && !!(P.cible && P.cible.depthTexture) && dO > 0.1 && dO < 6 && q.ombreTaille === 4096]);
+    let progHalle = 0; // (ce que la halle fait compiler quand on y entre : pas l'affaire du contrôle d'après)
+    // dans la halle du chai (24/12/2026) : l'occlusion ne borde plus les poutres et les tuyaux d'un halo sombre (les points
+    // assombris de plus de 22 niveaux : plus de 6 000 sur 132 000 avant, avec 4,6 niveaux en moyenne)
+    {
+      const image = () => { CL.step(0); R.render(CL.scene, CL.camera); const px = new Uint8Array(W() * H() * 4); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      CL.teleporter(-70, -47, Math.PI); CL.step(60); CL.photo(-74.5, 2.2, -42, -66, 3.5, -52);
+      const pH = R.info.programs.length, a = image(); progHalle = R.info.programs.length - pH; V.occlusion = 0; const b = image(); V.occlusion = 1; CL.photo();
+      let s = 0, n = 0, fort = 0;
+      for (let i = 0; i < a.length; i += 28) { const d = (b[i] - a[i]) * 0.3 + (b[i + 1] - a[i + 1]) * 0.55 + (b[i + 2] - a[i + 2]) * 0.15; s += d; n++; if (d > 22) fort++; }
+      log.push([`dans la halle du chai, l'occlusion reste légère : ${f(s / n)} niveaux en moyenne (de 0,1 à 2,5), ${fort} points sur ${n} assombris de plus de 22 niveaux (moins de 600)`, s / n > 0.1 && s / n < 2.5 && fort < 600]);
+      vue(600);
+    }
     CL.palier('haut'); CL.step(5); lire();
-    log.push([`de haut à ultra et retour, les effets coupés et remis : aucun programme recompilé (${prog0} programmes avant, ${R.info.programs.length} après : les deux de l'occlusion en plus ; ${CL.paliers.nCompil - compil0} compilation relancée), l'occlusion n'est plus calculée (${P.passes} pleins écrans, la cible libérée : ${P.cible ? 'non' : 'oui'})`, R.info.programs.length <= prog0 + 2 && CL.paliers.nCompil === compil0 && P.passes === 8 && !P.cible && !!P.copie]);
+    log.push([`de haut à ultra et retour, les effets coupés et remis : aucun programme recompilé (${prog0} programmes avant, ${R.info.programs.length} après : les deux de l'occlusion en plus ; ${CL.paliers.nCompil - compil0} compilation relancée), l'occlusion n'est plus calculée (${P.passes} pleins écrans, la cible libérée : ${P.cible ? 'non' : 'oui'})`, R.info.programs.length - progHalle <= prog0 + 2 && CL.paliers.nCompil === compil0 && P.passes === 8 && !P.cible && !!P.copie]);
     // 4. la cible suit la résolution adaptative ; la netteté ne vient que quand elle a baissé
     const l0 = P.l, net0 = P.net;
     CL.changerRatio(0.6); lire(); const l1 = P.l, c1 = W(), net1 = P.net;

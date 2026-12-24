@@ -185,6 +185,7 @@ const L = monde.lieux;
    compilés avec le reste, leur nombre suit le palier). Ce qui la retient (rien ne tombe autour du traitement ni des portes
    ouvertes) et la buée sont branchés plus bas, les missions créées. */
 const meteo = new Meteo({ scene, emettre: null, sec: () => false, calme: () => false });
+meteo.abriter(monde.lieux.abris); // (sous un toit, pas de flocons : le hangar, le préau, la halle du chai porte ouverte)
 /* ------------------------------------------------------------------ paliers de qualité (qualite.js) */
 const paliers = new Paliers({
   renderer, rendu, scene, camera, monde, tactile, mesures, redimensionner,

@@ -5,7 +5,8 @@
 // palier ultra, une occlusion ambiante d'après la profondeur. Tout se règle par des uniformes : aucun shader du jeu n'est
 // recompilé quand un effet se coupe ou que le palier change. Fiche : .claude/rules/rendu.md.
 import * as THREE from 'three';
-import { UNI } from './modeles.js';
+import { UNI, EXPOSITION } from './modeles.js';
+import { ETAT } from './meteo.js';
 
 const SOMMET = `in vec3 position;
 out vec2 vUv;
@@ -50,7 +51,7 @@ void main() {
 // L'occlusion ambiante (palier ultra), à la moitié de la taille : la position de chaque pixel retrouvée d'après la
 // profondeur, sa normale d'après ses voisins (le plus proche de chaque côté : pas de fausse pente aux silhouettes), huit
 // points en spirale dans un rayon de 70 cm, tournés d'un pixel à l'autre ; ce qui dépasse du plan du pixel l'assombrit
-// (plus il est près, plus il compte). Elle s'efface au loin (de 30 à 55 m) : là-bas, un pixel est plus gros que le rayon.
+// (d'après son angle, et de moins en moins en s'éloignant). Elle s'efface au loin (de 30 à 55 m) : là-bas, un pixel est plus gros que le rayon.
 const OCCLUSION = TETE + `uniform sampler2D tProf;
 uniform vec2 uPas;
 uniform vec4 uCam; // tan(champ / 2) x rapport, tan(champ / 2), proche, loin
@@ -67,7 +68,10 @@ void main() {
   vec3 dx1 = pos( vUv + vec2( uPas.x, 0.0 ) ) - p, dx0 = p - pos( vUv - vec2( uPas.x, 0.0 ) );
   vec3 dy1 = pos( vUv + vec2( 0.0, uPas.y ) ) - p, dy0 = p - pos( vUv - vec2( 0.0, uPas.y ) );
   vec3 dx = abs( dx1.z ) < abs( dx0.z ) ? dx1 : dx0, dy = abs( dy1.z ) < abs( dy0.z ) ? dy1 : dy0;
-  vec3 n = normalize( cross( dx, dy ) );
+  vec3 n = cross( dx, dy );
+  // (au bord de l'image, le voisin est le pixel lui-même : pas de normale, pas d'occlusion plutôt qu'un pixel indéfini)
+  if ( dot( n, n ) < 1e-14 ) { o = vec4( 1.0 ); return; }
+  n = normalize( n );
   // (la marge : la profondeur d'un pixel anticrénelé est celle d'un de ses échantillons, pas de son centre ; sur une
   // surface vue de biais, l'écart suit sa pente)
   float marge = 0.015 + 0.3 * ( abs( dx.z ) + abs( dy.z ) );
@@ -81,9 +85,13 @@ void main() {
     float k = ( float( i ) + 0.5 ) / 8.0, b = a + float( i ) * 2.39996;
     vec2 uv = vUv + vec2( cos( b ) * uCam.y / uCam.x, sin( b ) ) * ( rayon * sqrt( k ) );
     vec3 v = pos( uv ) - p;
-    s += max( dot( v, n ) - marge, 0.0 ) / ( dot( v, v ) + 0.05 ) * step( dot( v, v ), rm * rm * 2.4 );
+    // (ce qui dépasse compte d'après son angle, et de moins en moins en s'éloignant : un tuyau à dix centimètres d'un mur,
+    // une poutre sous un plafond ne l'assombrissent qu'à leur contact, pas sur toute la largeur du rayon ; avant, un halo
+    // sombre de 70 cm les bordait dans la halle du chai)
+    float vv = dot( v, v ), f = max( 1.0 - vv / ( rm * rm * 1.3 ), 0.0 );
+    s += max( dot( v, n ) - marge, 0.0 ) * inversesqrt( vv + 0.0004 ) * f * f;
   }
-  float ao = clamp( 1.0 - s * 0.17, 0.25, 1.0 );
+  float ao = clamp( 1.0 - s * 0.45, 0.35, 1.0 );
   o = vec4( mix( ao, 1.0, smoothstep( 30.0, 55.0, z ) ) );
 }`;
 // (le grain de l'occlusion fondu : quatre lectures filtrées, chacune au coin de quatre pixels, un carré de 4 x 4 ; il est
@@ -116,7 +124,7 @@ void main() {
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), uT.x );
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
   c = mix( vec3( l ), c, uT.y );
-  c *= mix( vec3( 1.0 ), vec3( 1.035, 1.0, 0.95 ), uT.z * ( 1.0 - uT.w ) ) * mix( vec3( 1.0 ), vec3( 0.94, 0.985, 1.06 ), uT.w );
+  c *= mix( vec3( 1.0 ), vec3( 1.035, 1.0, 0.95 ), uT.z * ( 1.0 - uT.w ) ) * mix( vec3( 1.0 ), vec3( 0.97, 0.99, 1.03 ), uT.w );
   // la vignette : les coins un peu plus sombres, le regard au centre
   vec2 q = vUv - 0.5;
   c *= 1.0 - uP.w * smoothstep( 0.18, 0.75, dot( q, q ) * 1.6 );
@@ -136,7 +144,8 @@ export class Rendu {
     this.voir = { halo: 1, occlusion: 1, ton: 1, vignette: 1, nettete: 1 };
     this.brut = renderer.render.bind(renderer);
     // tout ce qui dessine la scène du jeu au canevas passe par ici (la boucle, les bancs d'essai, les captures)
-    renderer.render = (s, c) => { if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
+    // (la nuit voyage dans l'exposition jusqu'à la courbe des tons de toutes les matières : modeles.js, CustomToneMapping)
+    renderer.render = (s, c) => { renderer.toneMappingExposure = EXPOSITION + UNI.uNuit.value; if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); // (un seul triangle qui déborde de l'écran : pas de diagonale dessinée deux fois)
@@ -154,7 +163,8 @@ export class Rendu {
     this.taille = new THREE.Vector2();
   }
   actif() { return !this.coupe && this.niveau > 0; }
-  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; }
+  // (au niveau 0, un téléphone qui descend de palier : les images de travail rendues à la carte graphique)
+  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; if (!this.niveau) this.liberer(); }
   // la netteté, d'après ce que la résolution adaptative a retiré : rien tant que l'image garde les trois quarts de la
   // finesse de l'écran (ou du double des pixels CSS : au rapport 1,5 d'un écran à double densité, elle faisait scintiller
   // les arêtes d'un quart de plus, banc crenelage : 0,59 -> 0,73), jusqu'à 0,4 quand elle est bien en dessous
@@ -191,7 +201,10 @@ export class Rendu {
   }
   passe(m, cible) { this.passes++; this.plein.material = m; this.r.setRenderTarget(cible); this.brut(this.sc, this.cam); }
   image(scene, camera) {
-    const r = this.r, V = this.voir, n = this.niveau, nuit = UNI.uNuit.value, dore = UNI.uDore.value;
+    const r = this.r, V = this.voir, n = this.niveau;
+    // l'heure ne teinte que le dehors : dans une pièce éclairée (meteo.js : ETAT.abri ; le bureau, la maison, le chai,
+    // l'église, Solumatic), l'image est la même de jour et de nuit, son halo entre celui du jour et celui de la nuit
+    const abri = ETAT.abri, nuit = abri ? 0 : UNI.uNuit.value, dore = abri ? 0 : UNI.uDore.value, nh = abri ? 0.45 : nuit;
     this.passes = 0; // (les pleins écrans de cette image : les bancs)
     r.getDrawingBufferSize(this.taille);
     const l = this.taille.x, h = this.taille.y, occlusion = n >= 3 && V.occlusion > 0;
@@ -204,7 +217,7 @@ export class Rendu {
       // le jour, seul ce qui est presque blanc rayonne un peu (le ciel près du soleil, un mur de tuffeau en plein soleil) ;
       // la nuit, le seuil descend : les fenêtres, les réverbères, les phares, les guirlandes
       const N = n >= 2 ? 4 : 3, B = this.bas, H = this.haut;
-      let u = this.mClair.uniforms; u.t.value = image; u.uPas.value.set(1 / l, 1 / h); u.uS.value.set(0.8 - 0.4 * nuit - 0.08 * dore * (1 - nuit), 0.22);
+      let u = this.mClair.uniforms; u.t.value = image; u.uPas.value.set(1 / l, 1 / h); u.uS.value.set(0.8 - 0.4 * nh - 0.08 * dore * (1 - nh), 0.22);
       this.passe(this.mClair, B[0]);
       for (let i = 1; i < N; i++) { u = this.mReduire.uniforms; u.t.value = B[i - 1].texture; u.uPas.value.set(0.5 / B[i - 1].width, 0.5 / B[i - 1].height); this.passe(this.mReduire, B[i]); }
       // (en remontant, chaque niveau ajoute le sien : un cœur serré autour de la lumière, une lueur large autour)
@@ -224,9 +237,10 @@ export class Rendu {
     const u = this.mFinal.uniforms, ton = V.ton;
     u.tScene.value = image; u.tHalo.value = halo > 0 ? this.haut[0].texture : null; u.tOcc.value = occlusion ? this.occ[1].texture : null;
     u.uPas.value.set(1 / l, 1 / h);
-    u.uP.value.set(halo * (0.42 + 0.4 * nuit), occlusion ? 0.7 * V.occlusion : 0, n >= 2 ? this.net * V.nettete : 0, 0.2 * V.vignette);
-    // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour)
-    u.uT.value.set(ton * 0.16 * (1 - 0.75 * nuit), 1 + ton * 0.07, ton * dore, ton * nuit);
+    u.uP.value.set(halo * (0.42 + 0.4 * nh), occlusion ? (abri ? 0.45 : 0.7) * V.occlusion : 0, n >= 2 ? this.net * V.nettete : 0, 0.2 * V.vignette);
+    // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour seulement :
+    // la nuit, la courbe des tons la baisse déjà, à tous les paliers, modeles.js)
+    u.uT.value.set(ton * 0.16 * (1 - 0.75 * nuit), 1 + ton * 0.07 * (1 - nuit), ton * dore, ton * nuit);
     this.passe(this.mFinal, null);
   }
 }

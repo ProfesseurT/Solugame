@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CHATEAU } from './relief.js';
 
 // Direction du soleil (vers le soleil), bas sur l'horizon : l'heure dorée
+// l'exposition de l'image (main.js, rendu.js ; la nuit s'y ajoute : CustomToneMapping, plus bas)
+export const EXPOSITION = 1.06;
 export const SOLEIL = new THREE.Vector3(-0.75, 0.42, 0.55).normalize();
 
 /* ---------------------------------------------------------------- textures procédurales
@@ -287,13 +289,34 @@ vec3 cl_brume(vec3 base, vec3 d) {
   gl_FragColor.rgb = mix( gl_FragColor.rgb, cl_brume( fogColor, normalize( vFogMonde ) ), fogFactor );
  }
 #endif`;
-  // Étalonnage : tons neutres, ombres un peu bleutées, hautes lumières dorées, saturation légère
-  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-  color = NeutralToneMapping( color );
+  // Étalonnage : tons neutres, ombres un peu bleutées, hautes lumières dorées, saturation légère.
+  // La nuit (24/12/2026 : le décor au clair de lune sortait bleu roi, presque fluo, l'herbe vert vif). La cause : la courbe
+  // « neutre » retire aux trois composantes une même part de la plus faible ; dans le noir (la nuit entière est sous 0,08),
+  // l'écart entre elles s'en trouve multiplié par cinq, et la teinte bleue des ombres, ajoutée telle quelle, doublait encore
+  // le bleu. La nuit, le pied de la courbe assombrit donc sans toucher aux rapports (la couleur multipliée, d'après sa
+  // luminance), la teinte des ombres s'efface et la saturation baisse (au clair de lune l'œil ne voit guère les couleurs :
+  // un décor bleu gris, sur lequel les fenêtres et les réverbères ressortent). Le jour, l'image d'avant, au bit près.
+  // La nuit arrive ici par l'exposition : toneMappingExposure est le seul uniforme que three.js donne à toutes les matières
+  // et rafraîchit à chaque image ; il vaut EXPOSITION + uNuit (rendu.js le pose avant chaque rendu), et l'exposition vraie
+  // reste EXPOSITION. Aucun uniforme de plus, aucune matière à brancher.
+  // Dans une pièce éclairée par ses lampes (definirInterieur pose cl_ton : 1 dehors, 0 dedans), l'image du jour, à toute
+  // heure ; la nuit reste aux fenêtres.
+  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `float cl_ton = 1.0;
+vec3 CustomToneMapping( vec3 color ) {
+  float cl_nuit = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0 ) * cl_ton;
+  vec3 cl_e = color * ${EXPOSITION.toFixed(2)};
+  color = NeutralToneMapping( color * ( ${EXPOSITION.toFixed(2)} / toneMappingExposure ) );
+  if ( cl_nuit > 0.0 ) {
+    float cl_l0 = dot( cl_e, vec3( 0.2126, 0.7152, 0.0722 ) );
+    if ( cl_l0 < 0.2 && cl_l0 > 0.0 ) {
+      float cl_x = min( cl_e.r, min( cl_e.g, cl_e.b ) );
+      color = mix( color, cl_e * ( 1.0 - ( cl_x < 0.08 ? cl_x - 6.25 * cl_x * cl_x : 0.04 ) / cl_l0 ), cl_nuit * ( 1.0 - smoothstep( 0.05, 0.2, cl_l0 ) ) );
+    }
+  }
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-  color = mix( vec3( l ), color, 1.08 );
+  color = mix( vec3( l ), color, 1.08 - 0.14 * cl_nuit );
   color += vec3( 0.026, 0.011, -0.024 ) * smoothstep( 0.4, 1.0, l );
-  color += vec3( -0.008, -0.002, 0.017 ) * ( 1.0 - smoothstep( 0.02, 0.42, l ) );
+  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) );
   return saturate( color );
 }`);
   // PCF à 4 lectures, interpolées (bord d'ombre adouci sur un texel) au lieu des 17 lectures d'origine
@@ -314,7 +337,16 @@ vec3 cl_brume(vec3 base, vec3 d) {
   // Même image au bit près : on ne saute que des lectures multipliées par zéro.
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('IncidentLight directLight;', 'IncidentLight directLight;\n#ifndef CL_LU\n#define CL_LU\n#endif')
-    .replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow CL_LU ) ? getShadow( directionalShadowMap');
+    .replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow CL_LU ) ? getShadow( directionalShadowMap') + `
+#if defined( RE_IndirectDiffuse )
+{
+  // La lumière du ciel n'est pas la même de tous les côtés (24/12/2026 : à l'ombre, l'image restait plate, toutes les faces
+  // debout recevaient la même). Du côté du soleil, le sol éclairé renvoie une lumière chaude ; à l'opposé, il ne reste que
+  // le bleu du ciel, un peu moins fort. Les faces à plat (le sol, les toits peu pentus) ne changent pas.
+  vec3 cl_nw = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
+  irradiance *= mix( vec3( 0.87, 0.93, 1.05 ), vec3( 1.13, 1.06, 0.94 ), 0.5 + 0.5 * dot( cl_nw.xz, vec2( ${(SOLEIL.x / Math.hypot(SOLEIL.x, SOLEIL.z)).toFixed(4)}, ${(SOLEIL.z / Math.hypot(SOLEIL.x, SOLEIL.z)).toFixed(4)} ) ) );
+}
+#endif`;
   // l'ombre s'efface en douceur au bord de la zone couverte par la carte (pas de coupure nette au loin)
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('\t\treturn mix( 1.0, shadow, shadowIntensity );', `\t\tvec2 bordOmbre = abs( shadowCoord.xy * 2.0 - 1.0 );
 		shadow = mix( shadow, 1.0, smoothstep( 0.78, 1.0, max( bordOmbre.x, bordOmbre.y ) ) );
@@ -1116,7 +1148,13 @@ const GLSL_GRILLE = `
    presque pas la chaussée (elle reste noire : la conduite ne change pas). Elle gagne par plaques (le bruit) : à 0,3 des
    taches, à 1 tout est blanc ; elle fond de même. Le givre : un voile blanc bleuté, plus marqué sur l'herbe et les
    feuillages. Rien sous un toit (ABRIS : les boîtes des intérieurs, definirInterieur). Sans neige ni givre : un test. */
-let ABRIS = '';
+let ABRIS = '', ABRIS_OUVERTS = '';
+// Les abris ouverts (le hangar du domaine, le préau de l'école, les hangars de la coopérative : monde.js, lieux.abris) :
+// sous leur toit, ni neige ni givre. boites : [{ x0, z0, x1, z1, y }] (y : le dessous du toit). À appeler avant la
+// compilation des shaders, comme definirInterieur.
+export function abriter(boites) {
+  ABRIS_OUVERTS = boites.map(b => `if ( all( greaterThan( vPosM.xz, vec2(${b.x0.toFixed(2)}, ${b.z0.toFixed(2)}) ) ) && all( lessThan( vPosM, vec3(${b.x1.toFixed(2)}, ${b.y.toFixed(2)}, ${b.z1.toFixed(2)}) ) ) ) return col;`).join('\n  ');
+}
 const glslHiver = () => `
 uniform float uNeige;
 uniform float uGivre;
@@ -1138,6 +1176,7 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   vec3 nW = normaleMonde();
   if (nW.y < -0.15) return col;
   ${ABRIS}
+  ${ABRIS_OUVERTS}
   float g = texture(tBruit, vPosM.xz * 0.047 + 0.19).g, f = texture(tBruit, vPosM.xz * 1.1).r;
   if (uGivre > 0.0) {
     float v = uGivre * kg * smoothstep(-0.15, 0.55, nW.y) * (0.16 + 0.26 * g + 0.26 * f);
@@ -1514,14 +1553,17 @@ export function compacter(g) {
 // les cloisons), le reste par celles de la boîte ; force et portee règlent les lampes (force / (1 + d² portee)) ; relief :
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
-// pieces, relief }].
+// pieces, relief, nuit }].
 export function definirInterieur(boites) {
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
   // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
   // seulement dans la boîte ; le tunnel de la Garenne et son virage : tunnel.js)
-  const dans = boites.map((b, i) => b.forme
-    ? `float cl_k${i} = 1.0; if ( all( greaterThan( cl_pm, ${v(b.min)} ) ) && all( lessThan( cl_pm, ${v(b.max)} ) ) ) cl_k${i} = smoothstep( -0.12, 0.12, ${b.forme} ); cl_dehors = min( cl_dehors, cl_k${i} );`
-    : `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) ); cl_dehors = min( cl_dehors, cl_k${i} );`);
+  // (b.nuit : une pièce que le jour éclaire par sa porte et sa fenêtre, et sa lampe la nuit seulement, le bureau du chai :
+  // la boîte n'existe qu'avec la nuit, cl_nuitL)
+  const fin = (b, i) => `${b.nuit ? ` cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );` : ''} cl_dehors = min( cl_dehors, cl_k${i} );`;
+  const dans = boites.map((b, i) => (b.forme
+    ? `float cl_k${i} = 1.0; if ( all( greaterThan( cl_pm, ${v(b.min)} ) ) && all( lessThan( cl_pm, ${v(b.max)} ) ) ) cl_k${i} = smoothstep( -0.12, 0.12, ${b.forme} );`
+    : `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) );`) + fin(b, i));
   const somme = (L, b) => L.map(p => `{ vec3 d = cl_pm - ${v(p)}; cl_b += ${f(b.force ?? 1.5)} / ( 1.0 + dot( d, d ) * ${f(b.portee ?? 0.05)} ); }`).join(' ');
   // (b.allumage : les lampes de cette boîte suivent UNI.uLampes ; éteintes, les pièces dans la pénombre, des veilleuses
   // dans les couloirs : les lampes hors des pièces, à 15 %)
@@ -1544,7 +1586,16 @@ export function definirInterieur(boites) {
 #define CL_INTERIEUR
 vec3 cl_pm = ( vec4( geometryPosition - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
 float cl_dehors = 1.0;
-${dans.join('\n')}`)
+// (la nuit, lue dans l'exposition : CustomToneMapping, plus haut)
+#ifdef TONE_MAPPING
+float cl_nuitL = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0 );
+#else
+float cl_nuitL = 0.0;
+#endif
+${dans.join('\n')}
+#ifdef TONE_MAPPING
+cl_ton = cl_dehors;
+#endif`)
     .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cl_dehors;')
     // tout à fait dedans, le soleil ne compte plus : la carte d'ombre n'y est pas lue
     .replace('receiveShadow CL_LU ) ? getShadow( directionalShadowMap', 'receiveShadow && cl_dehors > 0.0 CL_LU ) ? getShadow( directionalShadowMap') + `
