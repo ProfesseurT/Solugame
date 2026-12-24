@@ -52,6 +52,7 @@ import { Cooperative, machineConduite } from './cooperative.js';
 import { MA_PARTIE as MP } from './textes.js'; // (la confirmation d'une carte de mission : parCarte)
 import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
 import { Village } from './village.js';
+import { Habitants } from './habitants.js';
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Tunnel } from './tunnel.js';
@@ -1463,6 +1464,9 @@ const AUTOS = [];
 const velos = new Velos({ scene, camera, hud, col, son });
 for (const c of velos.cyclistes) OBSTACLES.push(c);
 const PIETONS = []; // (ceux que les cyclistes évitent : les passants du bourg, les touristes du château)
+// les habitants du Vieux Bourg, des Caves-Blanches et du Clos des Varennes (habitants.js) : créés en approchant, leur
+// propre tirage au sort ; ils s'écartent des véhicules comme les passants du bourg
+const habitants = new Habitants({ scene, camera, hud, lieux: L, unPassant, passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur), garees: () => GAREES, son });
 const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, cars: quartier.cars, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
 // l'école des Tilleuls (ecole.js) : ses enfants, ses adultes, les parents ; créés quand on approche. Dans la rue, chacun
 // est un obstacle pour les voitures de la départementale (OBSTACLES) et pour le véhicule qu'on conduit et sa conduite
@@ -2229,7 +2233,7 @@ function horsDesVoitures() {
 /* ------------------------------------------------------------------ servir un verre de vin (verres.js)
    les passants, les figurants assis ; le prospect, le temps de la dégustation (mission.js) */
 const verres = new Verres({ jeu, hud, mission, hasard: rnd,
-  candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); } });
+  candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); habitants.candidats(f); } });
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
 // la taille de la vigne (taille.js) : à pied dans un rang du domaine, « Tailler » sur le cep devant soi ; une activité libre
 const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, sol: relief.sol, ego: () => (jeu.auVolant ? tr.pos : joueur.pos), libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
@@ -2521,6 +2525,7 @@ function bourg(dtm, ego) {
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
+  habitants.maj(dtm, VILLAGE_C); // (le Vieux Bourg et les hameaux du nord : rien de calculé loin d'eux)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
   ecole.maj(dtm, ECOLE_C);
   VISITEURS_C.t = temps; VISITEURS_C.minutes = jeu.minutes; VISITEURS_C.ego = ego; VISITEURS_C.joueur = jeu.auVolant ? null : joueur; VISITEURS_C.aPied = !jeu.auVolant; VISITEURS_C.danger = danger;
@@ -2530,7 +2535,7 @@ function bourg(dtm, ego) {
   MOBILIER_C.t = temps; MOBILIER_C.minutes = jeu.minutes; MOBILIER_C.ego = ego; MOBILIER_C.danger = danger; MOBILIER_C.ecraseur = ecraseur;
   mobilier.maj(dtm, MOBILIER_C); // les poteaux renversés qui tombent ; les services techniques (mobilier.js)
   grange(dtm); // la grange du moulin : la bâche qui s'envole, les vantaux qui s'ouvrent (la Vrille, plus haut)
-  PIETONS.length = 0; for (const p of passants) if (p.present) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p);
+  PIETONS.length = 0; for (const p of passants) if (p.present) PIETONS.push(p.p); for (const g of village.gens) if (g.genre === 'touriste') PIETONS.push(g.p); habitants.pietons(PIETONS);
   VELOS_C.t = temps; VELOS_C.minutes = jeu.minutes; VELOS_C.ego = ego; VELOS_C.joueur = jeu.auVolant || ego === LOIN ? null : joueur; VELOS_C.conduit = jeu.auVolant ? tr : null; VELOS_C.wtf = jeu.wtf;
   velos.maj(dtm, VELOS_C);
   AUTOS.length = 0; for (const v of voitures) AUTOS.push(v); for (const v of village.voitures) AUTOS.push(v); for (const c of velos.cyclistes) if (c.actif) AUTOS.push(c);
@@ -3002,6 +3007,7 @@ function majTaches() {
   cooperative.taches(t, ombrePerso);
   village.taches(t, ombrePerso);
   quartier.taches(t, ombrePerso);
+  habitants.taches(t, ombrePerso);
   chariots.taches(t, ombrePerso);
   restos.taches(t, ombrePerso);
   ecole.taches(t, ombrePerso);
@@ -3632,7 +3638,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)

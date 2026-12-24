@@ -313,6 +313,9 @@ export class Mobilier {
     // ce qui arrête un poteau qui tombe : le décor fusionné (ses maillages, monde.js : Grille ; pas les détails fins), les
     // boîtes de collision, sauf celles du mobilier (on ne s'appuie pas sur un autre poteau, qu'on renverserait)
     this.decor = c.scene.children.filter(o => o.isMesh && (o.name === 'décor' || o.name === 'détails') && o.geometry.index);
+    // (les hameaux du nord ont leur décor à eux, hameaux.js : sans lui, un poteau renversé ne voyait de leurs murets et de
+    // leurs clôtures que des boîtes d'un mètre, et passait à travers ce qui est plus haut ; 24/12/2026)
+    for (const o of c.scene.children) if (o.isGroup) for (const e of o.children) if (e.isMesh && / : décor$/.test(e.name) && e.geometry.index) this.decor.push(e);
     for (const m of this.decor) if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     this.siennes = new Set(); for (const it of this.liste) for (const b of it.boites) this.siennes.add(b);
     this.vuB = 0; // (une boîte vue une fois par essai)
@@ -764,7 +767,7 @@ export class Mobilier {
         // (le décor l'a vue : il la connaît mieux ; sauf tout contre lui, où il ne regarde pas, S0)
         let deja = sb < S0 ? false : null;
         for (let k = 0; k < PTS.n && deja === null; k++) if (dansBoite(b, PTS.p[k * 2], PTS.p[k * 2 + 1], 0.3)) deja = true;
-        if (deja) continue;
+        if (deja && !b.relief) continue; // (relief : une boîte de terrain, le coteau des Caves-Blanches ; le décor ne dessine pas ce qui la remplit)
         const petite = b.x1 - b.x0 < 1.6 && b.z1 - b.z0 < 1.6, H = b.haut || (petite && !b.vehicule) ? 40 : b.vehicule ? 1.45 : 1.0;
         if (sb < E.libre) E.libre = sb;
         if (sb >= h) continue;

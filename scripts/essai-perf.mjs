@@ -129,6 +129,10 @@ const ENDROITS = [
   // la placette du Cloître ; de la départementale, à l'entrée de la zone d'activités, vers le chevet
   ['parvis', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(108, -52, Math.PI / 2); CL.step(120); }],
   ['presbytere', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(106, -80.6, Math.PI / 2); CL.step(120); }],
+  // (les nouveaux quartiers à 15 h 15, du monde dehors : habitants.js, 24/12/2026)
+  ['mail', () => { CL.jeu.minutes = 15 * 60 + 15; CL.teleporter(128, -79, Math.PI / 2); CL.step(240); }],
+  ['caves', () => { CL.jeu.minutes = 15 * 60 + 15; CL.teleporter(-62, -264, Math.PI / 2); CL.step(240); }],
+  ['clos', () => { CL.jeu.minutes = 15 * 60 + 15; CL.teleporter(70, -131, Math.PI); CL.step(240); }],
   ['est', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(200, 10, -Math.PI / 2); CL.step(120); }],
   // la récréation de 10 h, devant la grille de l'école (les enfants créés en approchant, un par image)
   ['ecole', () => { CL.jeu.minutes = 10 * 60 + 2; CL.teleporter(108, -20, Math.PI / 2); CL.step(400); }],
