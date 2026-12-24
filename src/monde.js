@@ -3314,7 +3314,9 @@ export function* construireMonde(scene, col, opts) {
       choisis.push(a);
       const h = Math.atan2(-Math.sin(a), Math.cos(a)) + (rv() < 0.5 ? Math.PI : 0);
       surf.push(B(2.3, 0.05, 5.4, '#a89c88', x, Y + 0.03, z, h));
-      V.garees.push([x, z, h, COUL[Math.floor(rv() * COUL.length)], sol(x, z)]);
+      // (la deuxième : une ancienne de collection, bordeaux à toit crème ; engins.js SPECIALES : sa couleur réservée)
+      const cv = COUL[Math.floor(rv() * COUL.length)];
+      V.garees.push([x, z, h, choisis.length === 2 ? '#7a2230' : cv, sol(x, z)]);
     }
   }
   const arbresChateau = []; // [x, z, type, y] : versés avec les autres arbres

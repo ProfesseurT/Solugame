@@ -1050,7 +1050,13 @@ float cl_lampeJ = 0.0;
     // carrosserie : le vernis reflète le ciel, la ligne d'horizon et ce qui la borde (cl_reflet), ou le sol, vers le bas,
     // surtout en incidence rasante ; l'éclat du soleil est dans l'éclairage (cl_brille : ombré comme le reste) ; de même le
     // fil zingué du grillage des chariots (41 à 43)
-    vec3 nW = normaleMonde(), vd = normalize(cameraPosition - vPosM);
+    // (une matière lissée, MAT_LISSE : la normale du sommet, les carrosseries galbées reflètent le ciel sans facettes)
+    #ifdef FLAT_SHADED
+    vec3 nW = normaleMonde();
+    #else
+    vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+    #endif
+    vec3 vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, nW);
     vec3 ciel = r.y > 0.0 ? cl_reflet(r, 0.0) * vec3(1.06, 1.07, 1.06)
                           : mix(vec3(0.5, 0.42, 0.33), vec3(0.15, 0.14, 0.12), clamp(-r.y * 5.0, 0.0, 1.0));
@@ -1335,6 +1341,10 @@ for (const Classe of [THREE.InstancedMesh, THREE.SkinnedMesh]) {
 }
 // Le terrain : la même, éclairée en lissant ses normales (les collines sans facettes).
 export const MAT_SOL = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
+// Les carrosseries des voitures (engins.js) : la même encore, ses normales lissées données par la géométrie (lisser : les
+// galbes lisses, les arêtes vives gardées). Le même programme que le terrain (rien de plus à compiler) ; une matière à
+// elle (three.js garde par matière ses paramètres : le terrain et les voitures ne se les disputent pas).
+export const MAT_LISSE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
 // La même, pour les quartiers du décor qui contiennent des feuillages agités par le vent (attribut aVent).
 // Les houppiers des arbres y sont arrondis (adoucir).
 export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }), undefined, { ventSommets: true, adoucir: 0.72 });

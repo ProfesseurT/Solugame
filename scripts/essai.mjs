@@ -237,6 +237,9 @@
 //             fois lâché ; le frein à main, la limite, la glisse au pied ; un mur à fond à 20 images par seconde ; un choc ;
 //             les entrées (Maj, le clic du stick gauche, le doigt, la conduite assistée qui ne l'allume pas) ; le témoin ; les
 //             pétarades, les flammes, la fumée noire, la danseuse ; la caméra ; le coût ; captures
+//   carrosseries  les carrosseries des voitures (24/12/2026) : chaque modèle existe, garé, roulant et conduit, ses cotes,
+//             ses nœuds, ses deux niveaux de détail et leur budget de triangles, ses normales, ses phares la nuit ; captures
+//             de chaque modèle, de la rangée de près et à 50 m, la nuit (CARROSSERIES=citadine,suv ; PHOTOS=0)
 //   engins    chaque véhicule de près, de six côtés, triangles et appels de dessin ; ENGINS=van,montee : ceux-là ;
 //             ENGINS=jeu : le tracteur en jeu ; ENGINS=vanjeu : le van en jeu (l'échelle, sa place, la portière, la route,
 //             le chai porte coulissante ouverte et ses 18 cartons, la nuit)
@@ -1464,6 +1467,129 @@ if (scenario === 'chocs') {
   const r = await ev(() => CH.log);
   for (const [msg, c] of r) ok(c, msg);
   await capture('fin');
+}
+
+if (scenario === 'carrosseries') {
+  // Les carrosseries des voitures (24/12/2026 ; Teddy : « tu améliores le design des voitures [...] je veux être
+  // époustouflé » ; engins.js : MODELES, fabriquer, deuxNiveaux). Chaque modèle existe, garé et roulant : ses cotes (la
+  // longueur, la largeur sous la ceinture, l'empattement : celles du modèle, que lisent chocs.js et vehicules.js), ses
+  // nœuds (vitres, feux, essieux, phares ; la jumelle qu'on conduit : portière sur sa charnière, quatre roues, deux
+  // pivots, poste, plafond), ses deux niveaux de détail et leur budget de triangles, ses normales lissées ; la nuit, ses
+  // phares. Captures : chaque modèle de trois quarts avant, de profil, de trois quarts arrière, de près ; la rangée à
+  // 30 m ; la nuit. CARROSSERIES=citadine,suv : ceux-là seulement ; PHOTOS=0 : sans captures.
+  const seul = process.env.CARROSSERIES ? process.env.CARROSSERIES.split(',') : null, photos = process.env.PHOTOS !== '0';
+  const S = [194, -30], bilan = [];
+  const note = (ok, t) => { bilan.push(ok); console.log((ok ? 'ok   ' : 'ÉCHEC ') + t); };
+  await ev(() => { CL.jouer(); CL.step(60); CL.jeu.minutes = 12 * 60; CL.step(5); CL.teleporter(206, -18, 0); CL.step(3); });
+  await new Promise(r => setTimeout(r, 1200));
+  const modeles = (await ev(() => CL.modelesVoitures())).filter(m => !seul || seul.includes(m.nom));
+  const TEINTES = ['#d64541', '#c9cdd2', '#3867a8', '#f2efe6', '#6c8f4e', '#e9e6de', '#8a3a32', '#d8cfa6', '#7a2230', '#3b3f46', '#5c6f8a'];
+  let k = 0;
+  for (const M of modeles) {
+    const c = M.sport ? '#e8c020' : TEINTES[k++ % TEINTES.length];
+    const r = await ev((nom, c, S) => {
+      const tri = (g, a, n) => n / 3;
+      const m = CL.voitureModele(c, nom), g = m.geometry, p = g.attributes.position, L = g.userData.lod;
+      m.position.set(S[0], 0, S[1]); m.rotation.y = 0.6; m.updateMatrixWorld(true); window.__m = m;
+      let w = 0, z0 = 9, z1 = -9, h = 0, nan = 0;
+      for (let i = 0; i < p.count; i++) { const z = p.getZ(i), y = p.getY(i); z0 = Math.min(z0, z); z1 = Math.max(z1, z); h = Math.max(h, y); if (y < 0.8) w = Math.max(w, Math.abs(p.getX(i))); if (!(z === z)) nan++; }
+      // les normales : de longueur 1, et lissées (un même point porte, sur la caisse, des normales qui varient d'un sommet à l'autre)
+      const n = g.attributes.normal; let mauvaises = 0;
+      for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)); if (Math.abs(l - 1) > 0.06) mauvaises++; }
+      const u = m.userData;
+      const r = CL.voitureModele(c, nom, true), ur = r.userData; r.position.set(S[0], 0, S[1] + 40); r.updateMatrixWorld(true);
+      const res = {
+        L: z1 - z0, W: 2 * w, H: h, nan, mauvaises, lod: L ? [L[0] / 3, (L[1] - L[0]) / 3] : null, indexee: !!g.index, sommets: p.count,
+        matiere: m.material.flatShading === false && m.material.vertexColors, vitres: !!(u.verre && u.verre.geometry.attributes.position.count > 20), feux: ['stop', 'g', 'd'].every(k => u.feux[k] && u.feux[k].isMesh && !u.feux[k].visible),
+        nom: u.nom, poste: !!(u.poste && u.poste.plafond(0) > 0.9), essieux: ur.essieux && ur.essieux.length === 2 && ur.essieux.every(e => e.isMesh), rayon: ur.rayon, phares: !!(ur.phares && ur.phares.groupe && ur.phares.flaque),
+        essieuLod: ur.essieux && ur.essieux[0].geometry.userData.lod ? ur.essieux[0].geometry.userData.lod.map(x => x / 3) : null,
+      };
+      r.parent.remove(r);
+      return res;
+    }, M.nom, c, S);
+    const ecart = (a, b) => Math.abs(a - b);
+    note(r.nom === M.nom && !r.nan && r.indexee && r.matiere, `${M.nom} : existe, indexée, lissée (${r.sommets} sommets)`);
+    // (le pot d'échappement dépasse de 6 cm, les pare-chocs chromés de 4 ; la largeur : celle du modèle, à 2 cm)
+    note(ecart(r.L, M.L) < 0.12 && ecart(r.W, M.W) < 0.025 && r.H > 1.1 && r.H < 2.3, `${M.nom} : ${r.L.toFixed(2)} x ${r.W.toFixed(2)} x ${r.H.toFixed(2)} m (modèle ${M.L.toFixed(2)} x ${M.W.toFixed(2)}), empattement ${M.emp.toFixed(2)} m, roues de ${(2 * M.rr).toFixed(2)} m`);
+    note(r.mauvaises === 0, `${M.nom} : normales de longueur 1 (${r.mauvaises} fausses)`);
+    note(r.vitres && r.feux && r.poste, `${M.nom} : vitres à part, feux stop et clignotants éteints, poste de conduite`);
+    note(r.essieux && Math.abs(r.rayon - M.rr) < 1e-6 && r.phares, `${M.nom} : roulante, deux essieux à part, rayon ${r.rayon}, phares`);
+    // budget : de loin 2 600 triangles au plus (roues comprises), de près 9 500 ; un essieu de près 1 100
+    note(r.lod && r.lod[0] <= (M.sport ? 3000 : 2600) && r.lod[1] <= (M.sport ? 11000 : 9500) && r.lod[0] < r.lod[1] * 0.5, `${M.nom} : ${r.lod ? r.lod[0] + ' triangles de loin, ' + r.lod[1] + ' de près' : 'PAS de niveaux'}${r.essieuLod ? ' ; un essieu ' + r.essieuLod[0] + ' puis ' + (r.essieuLod[1] - r.essieuLod[0]) : ''}`);
+    // la jumelle qu'on conduit
+    const j = await ev((nom, c) => {
+      const m = CL.voitureConduite(c, nom), d = m.dims, P = m.porte;
+      const ok = { groupe: !!m.groupe && !!m.caisse && !!m.corps, roues: m.rouesAr.length === 2 && m.rouesAv.length === 2 && m.rouesAv.every(r => r.isMesh) && m.pivots.length === 2 && !!m.essieu,
+        porte: !!(P && P.isGroup && P.children.length >= 1 && P.parent === m.corps), poste: m.siege && m.volantCentre && m.volantRayon > 0.1 && typeof m.plafond === 'function' && !!m.montee && !!m.poignee,
+        dims: [d.emp, d.rAr, d.xAr, d.zAv, d.zAr, d.emprise[0][3] - d.emprise[0][2]], feux: !!m.feux && !!m.phares, pivotsX: m.pivots[0].position.x };
+      return ok;
+    }, M.nom, c);
+    note(j.groupe && j.roues && j.porte && j.poste && j.feux, `${M.nom} conduite : caisse, quatre roues (deux pivots, un essieu), portière sur sa charnière, poste, feux, phares`);
+    note(ecart(j.dims[0], M.emp) < 1e-6 && ecart(j.dims[1], M.rr) < 1e-6 && ecart(j.dims[2], M.xr) < 1e-6 && ecart(j.dims[5], M.L) < 1e-6, `${M.nom} conduite : empattement ${j.dims[0].toFixed(2)}, voie ${(2 * j.dims[2]).toFixed(2)}, emprise ${j.dims[5].toFixed(2)} m`);
+    if (photos) {
+      const V = { avant: [-0.75, 0.16, 1], profil: [-1, 0.08, 0.02], arriere: [-0.8, 0.2, -1], pres: [-0.5, 0.1, 1], dessus: [-0.5, 0.75, 0.7] };
+      for (const [nomV, [a, b, cc]] of Object.entries(V)) {
+        await ev((a, b, cc, L, nomV) => {
+          const g = window.__m, h = g.rotation.y, x = g.position.x, z = g.position.z, d = nomV === 'pres' ? L * 0.9 + 1.6 : nomV === 'profil' ? L * 1.45 + 2.6 : L * 1.3 + 2.6;
+          const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+          const ex = fx * cc + lx * a, ez = fz * cc + lz * a, n = Math.hypot(ex, ez) || 1;
+          const vx = nomV === 'pres' ? x + fx * L * 0.25 : x, vz = nomV === 'pres' ? z + fz * L * 0.25 : z;
+          CL.photo(x + ex / n * d, 0.8 + b * d * 0.9, z + ez / n * d, vx, 0.62, vz); CL.step(2); CL.camera.fov = 26; CL.camera.updateProjectionMatrix(); // (un téléobjectif : la voiture sans déformation)
+        }, a, b, cc, M.L, nomV);
+        await capture(M.nom + '-' + nomV);
+      }
+    }
+    await ev(() => { window.__m.parent.remove(window.__m); });
+  }
+  await ev(() => { CL.camera.fov = 60; CL.camera.updateProjectionMatrix(); }); // (la rangée : l'objectif du jeu)
+  if (!seul) {
+    // la rangée : tous les modèles côte à côte, vus à 8 m puis à 30 m (le niveau de loin), de jour et la nuit (les phares)
+    const info = await ev((noms, T, S) => {
+      window.__rang = noms.map((nom, i) => { const m = CL.voitureModele(nom === 'sport' ? '#e8c020' : T[i % T.length], nom, true); m.position.set(S[0] - 14 + i * 2.6, 0, S[1]); m.rotation.y = 0.25; m.updateMatrixWorld(true); return m; });
+      CL.photo(S[0] - 2, 2.6, S[1] + 13, S[0] - 2, 0.6, S[1]); CL.step(3);
+      return window.__rang.length;
+    }, modeles.map(m => m.nom), TEINTES, S);
+    await new Promise(r => setTimeout(r, 300));
+    const pres = await ev(() => window.__rang.map(m => !m.userData.loin));
+    if (photos) await capture('rangee-pres');
+    await ev(S => { CL.photo(S[0] - 2, 3.2, S[1] + 52, S[0] - 2, 0.6, S[1]); CL.step(3); }, S);
+    await new Promise(r => setTimeout(r, 300));
+    const loin = await ev(() => window.__rang.map(m => m.userData.loin === true && m.geometry.userData.lod && m.userData.essieux.every(e => e.userData.loin === true)));
+    if (photos) await capture('rangee-30m');
+    note(pres.every(x => x) && loin.every(x => x), `${info} modèles en rangée : de près à 13 m, de loin à 52 m (essieux compris)`);
+    // le niveau de près n'est fabriqué qu'à la première approche : une voiture d'une couleur jamais vue, posée loin (le
+    // niveau de loin seul), puis la caméra devant elle (demandé, fabriqué hors de l'image, sa boîte de choc inchangée)
+    const tard = await ev(S => {
+      const m = CL.village.c.voiture('#4a5a2b'); m.position.set(S[0] + 30, 0, S[1] + 90); m.updateMatrixWorld(true); window.__tard = m;
+      CL.photo(S[0] - 2, 3.2, S[1] + 52, S[0] - 2, 0.6, S[1]); CL.step(3);
+      return { lod: !!m.geometry.userData.lod, attente: typeof m.geometry.userData.affiner === 'function', tri: m.geometry.index.count / 3, choc: m.geometry.userData.choc.join() };
+    }, S);
+    await new Promise(r => setTimeout(r, 400));
+    const tard1 = await ev(() => !!window.__tard.geometry.userData.lod);
+    await ev(S => { CL.photo(S[0] + 30, 1.6, S[1] + 97, S[0] + 30, 0.6, S[1] + 90); CL.step(3); }, S);
+    await new Promise(r => setTimeout(r, 600));
+    const tard2 = await ev(() => { const g = window.__tard.geometry; return { lod: g.userData.lod ? g.userData.lod.map(x => x / 3) : null, choc: g.userData.choc.join(), loin: window.__tard.userData.loin }; });
+    if (photos) await capture('pres-a-la-demande');
+    note(!tard.lod && tard.attente && tard.tri < 2700 && !tard1 && tard2.lod && tard2.lod[1] > 5000 && tard2.choc === tard.choc && tard2.loin === false, `le niveau de près à la demande : ${tard.tri} triangles au loin, puis ${tard2.lod ? tard2.lod.join(' et ') : 'RIEN'} une fois approchée, la même boîte de choc`);
+    await ev(S => { window.__tard.parent.remove(window.__tard); CL.photo(S[0] - 6, 1.5, S[1] + 6.5, S[0] - 3, 0.6, S[1]); CL.jeu.minutes = 23 * 60; CL.step(240); }, S);
+    await new Promise(r => setTimeout(r, 300));
+    const nuit = await ev(() => window.__rang.map(m => { const p = m.userData.phares; p.groupe.visible = true; p.flaque.visible = true; return p.groupe.children.length > 0; }));
+    await ev(S => { CL.step(3); CL.photo(S[0] - 6, 1.5, S[1] + 6.5, S[0] - 3, 0.6, S[1]); CL.step(1); }, S);
+    note(nuit.every(x => x), 'la nuit : chaque modèle a ses phares (glaces, halos, flaque)');
+    if (photos) { await capture('nuit-avant'); await ev(S => { CL.photo(S[0] + 2, 1.5, S[1] - 7, S[0] - 3, 0.6, S[1]); CL.step(1); }, S); await capture('nuit-arriere'); }
+    // en jeu, de jour : une voiture figée dans le décor du quartier des Varennes (à facettes, sur le maillage fin), la
+    // circulation au bourg, le parking du domaine
+    if (photos) {
+      await ev(() => { CL.jeu.minutes = 12 * 60; CL.step(30); const g = [].concat(...CL.sourcesGarees.map(S => S.liste())).find(g => g.P && !g.pris); window.__fg = g; CL.teleporter(g.x + 8, g.z + 8, 0); CL.step(5); CL.photo(g.x + 4.2, 1.5, g.z + 3.6, g.x, 0.6, g.z); CL.step(3); });
+      await new Promise(r => setTimeout(r, 500)); await capture('jeu-figee');
+      await ev(() => { CL.teleporter(60, 10, Math.PI / 2); CL.photo(62, 2.4, 2.6, 90, 1.0, 9); CL.step(240); });
+      await new Promise(r => setTimeout(r, 500)); await capture('jeu-bourg');
+      await ev(() => { CL.teleporter(-104, -52, 0); CL.step(5); CL.photo(-106.5, 1.5, -46.5, -112.4, 0.6, -52); CL.step(3); });
+      await new Promise(r => setTimeout(r, 500)); await capture('jeu-domaine');
+    }
+  }
+  console.log(bilan.every(x => x) ? `\nCarrosseries : ${bilan.length} contrôles au vert.` : `\nCarrosseries : ${bilan.filter(x => !x).length} ÉCHEC(S) sur ${bilan.length}.`);
+  if (!bilan.every(x => x)) process.exitCode = 1;
 }
 
 if (scenario === 'vitres') {
@@ -13228,17 +13354,17 @@ if (scenario === 'engins') {
   const NOMS = ['citadine', 'suv', 'berline', 'break', 'citadine', 'utilitaire', 'suv'];
   const modeleDe = c => { const v = parseInt(c.slice(1), 16); return NOMS[((Math.imul(v, 3266489917) >>> 0) >>> 15) % NOMS.length]; };
   const CAND = ['#d64541', '#f2efe6', '#3867a8', '#6c8f4e', '#e9e6de', '#5c6f8a', '#8a3a32', '#d8cfa6', '#2f4a6b', '#c9cdd2', '#1f2a3a', '#3b3f46', '#c9a23a', '#4f6272'];
-  for (const nom of ['citadine', 'berline', 'break', 'utilitaire', 'suv']) {
+  // (24/12/2026 : tous les modèles d'engins.js, chacun par son nom ; les planches de près : banc carrosseries)
+  for (const nom of (await ev(() => CL.modelesVoitures ? CL.modelesVoitures().map(m => m.nom) : ['citadine', 'berline', 'break', 'utilitaire', 'suv']))) {
     if (!veut(nom) && !veut('voitures')) continue;
-    const c = CAND.find(c => modeleDe(c) === nom);
-    if (!c) { console.log(nom + ' : aucune couleur'); continue; }
-    const info = await ev((c, S) => {
-      const m = CL.village.c.voiture(c);
+    const c = CAND.find(c => modeleDe(c) === nom) || CAND[0];
+    const info = await ev((c, S, nom) => {
+      const m = CL.voitureModele ? CL.voitureModele(c, nom, true) : CL.village.c.voiture(c);
       m.position.set(S[0], 0, S[1]); m.rotation.y = 0.6; m.updateMatrixWorld(true);
       window.__obj = m; CL.teleporter(S[0] + 12, S[1] + 12, 0); CL.step(3);
       m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
       return { L: bb.max.z - bb.min.z, H: bb.max.y, W: bb.max.x - bb.min.x, nom: m.userData.nom };
-    }, c, S);
+    }, c, S, nom);
     console.log(`${info.nom} (${c}) : ${info.L.toFixed(2)} x ${info.W.toFixed(2)} x ${info.H.toFixed(2)} m`);
     console.log((await cout()).replace(/^ :/, nom + ' :'));
     await vues(nom, info.L, info.H);
