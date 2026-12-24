@@ -272,6 +272,12 @@ export class Chariots {
     if (dt <= 0) return;
     const cam = this.c.camera.position, dCam = Math.hypot(cam.x - this.centre.x, cam.z - this.centre.z) - this.rayon;
     this.loin = dCam > 150;
+    // (27/12/2026) derrière la brume (comptée dans l'axe de la caméra, comme main.js voirLoin : hauts d'un mètre, elle les
+    // couvre à 6 m de sa fin), ils ne sont plus dessinés : de l'entrée est ou des Coteaux, tournés vers les Varennes,
+    // 47 000 triangles et cinq appels de dessin pour rien
+    { const fog = this.c.scene.fog, e = this.c.camera.matrixWorld.elements, c = this.centre;
+      const voir = !fog || -((c.x - cam.x) * e[8] + (c.y - cam.y) * e[9] + (c.z - cam.z) * e[10]) - this.rayon < fog.far - 6;
+      if (this.maillages[0].visible !== voir) for (const m of this.maillages) m.visible = voir; }
     // les vitesses de ce qui peut pousser (d'une image à l'autre)
     for (const v of X.vehicules) this.vitesse(v.p, v.p.pos.x, v.p.pos.z, dt);
     this.lacherSi(X.joueur, X);

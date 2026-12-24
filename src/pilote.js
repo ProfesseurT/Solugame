@@ -45,7 +45,7 @@ export class Pilote {
   // (decal : de combien on se décale à gauche pour doubler un cycliste, ou contourner un poteau couché ; cede : on attend
   // exprès, de laisser passer quelqu'un (les bancs : ce n'est pas un blocage) ; attente : depuis quand on attend, avant un
   // demi-tour, qu'une voiture arrêtée en face s'en aille ; prog : où l'on était il y a un instant, pour se savoir coincé)
-  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; }
+  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; }
   // nouvel itinéraire (ou aucun) : on repart du segment le plus proche
   prendre(route) {
     if (route === this.route) return;
@@ -57,7 +57,8 @@ export class Pilote {
     let d = 1e9;
     for (let k = Math.max(0, this.i); k < P.length - 1 && k < this.i + 6; k++) {
       const A = P[k], B = P[k + 1], ex = B.x - A.x, ez = B.z - A.z, t = borne(((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez || 1), 0, 1);
-      d = Math.min(d, Math.hypot(A.x + ex * t - x, A.z + ez * t - z));
+      const dk = Math.hypot(A.x + ex * t - x, A.z + ez * t - z);
+      if (dk < d) { d = dk; const l = Math.hypot(ex, ez) || 1; this.cdx = ex / l; this.cdz = ez / l; } // (le sens de l'itinéraire à cet endroit)
     }
     return d;
   }
@@ -65,6 +66,13 @@ export class Pilote {
   param(i, p) {
     const A = this.P[i], B = this.P[i + 1], dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz || 1;
     return ((p.x - A.x) * dx + (p.z - A.z) * dz) / l2;
+  }
+  // le coin coupé : p est engagé sur le segment i + 1 et plus près de lui que du segment i (d'un demi-mètre au moins)
+  coupe(i, p) {
+    const t1 = this.param(i + 1, p);
+    if (t1 <= 0) return false;
+    const P = this.P, A = P[i], B = P[i + 1], C = P[i + 2], t0 = borne(this.param(i, p), 0, 1), u = Math.min(1, t1);
+    return Math.hypot(B.x + (C.x - B.x) * u - p.x, B.z + (C.z - B.z) * u - p.z) + 0.5 < Math.hypot(A.x + (B.x - A.x) * t0 - p.x, A.z + (B.z - A.z) * t0 - p.z);
   }
   // commande { gaz, braq } pour le véhicule tr (Tracteur de vehicules.js) vers la cible de la mission, ou null.
   // serre : suivre au plus près un itinéraire tracé pour lui (l'enjambeur engagé dans une parcelle : ses passages et ses
@@ -90,7 +98,11 @@ export class Pilote {
         if (d < dmin) { dmin = d; this.i = i; }
       }
     }
-    while (this.i < P.length - 2 && this.param(this.i, pos) > 1) this.i++;
+    // (27/12/2026 : ou quand on a coupé le coin. En tournant à droite d'une rue sans file vers une route à deux files, la file
+    // de droite s'arrête avant l'axe : le véhicule s'y range sans jamais passer le bout du segment d'avant ; il y restait
+    // accroché, le point visé derrière lui dès qu'il s'éloignait du coin, et faisait demi-tour au milieu de la route de la
+    // Garenne en venant de la rue du Clos. Plus près du segment suivant, et engagé dessus : on y passe.)
+    while (this.i < P.length - 2 && (this.param(this.i, pos) > 1 || this.coupe(this.i, pos))) this.i++;
     // loin de l'itinéraire (on est parti ailleurs) : pas d'assistance, on reprendra en revenant dessus
     {
       const A = P[this.i], B = P[this.i + 1], t0 = borne(this.param(this.i, pos), 0, 1);
@@ -298,6 +310,11 @@ export class Pilote {
         // (la vraie distance, pas sa projection sur notre cap : de travers, en plein demi-tour, un car à 50 m sur l'itinéraire
         // semblait à 13 m)
         const dv = Math.hypot(ex, ez);
+        // (27/12/2026 : elle remonte notre itinéraire vers nous, après un virage : de la route de la coopérative, en tournant à
+        // gauche dans la route du château, la voiture qui en monte n'était pas « en face » d'après notre cap ; on la suivait
+        // comme si elle nous précédait, à sa vitesse, et l'on entrait dans le carrefour sous son nez : banc cuma. On la
+        // laisse passer (sur sa file, jusqu'à 3,5 m de notre itinéraire) : au pas dès 32 m, arrêtés à 16 ; arrêtée elle aussi, on avance au pas, sauf si elle touche presque.)
+        if (lo > 0 && dv < 32 + dl && this.ecartChemin(v.x, v.z) < 3.5 && v.ax !== undefined && v.ax * this.cdx + v.az * this.cdz < -0.3) { vc = Math.min(vc, v.v > 0.5 ? (dv < 16 + dl ? 0 : 2.5) : (dv < 6 + dl ? 0 : 1.5)); continue; }
         if (lo > 0 && dv < 20 + dl && this.ecartChemin(v.x, v.z) < 2) vc = Math.min(vc, dv < 8 + dl ? 0 : v.v * 0.9);
         continue;
       }

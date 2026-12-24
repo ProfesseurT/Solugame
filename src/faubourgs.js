@@ -304,7 +304,14 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
   for (const h of zones) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
-    const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
+    // (27/12/2026) Les détails par cases de 36 m, chacune à sa portée (lod.js QUARTIER.detail, 31 m au palier moyen) : en un
+    // seul maillage, les 32 000 triangles de détails du boulevard du Midi (86 m sur 67) étaient dessinés dès qu'on approchait
+    // d'un de ses bords, et jusque dans le dos de la caméra. Le groupe garde la portée de l'ensemble.
+    const det = new THREE.Group(); det.name = h.nom + ' : détails'; det.matrixAutoUpdate = false; proche.add(det);
+    { const cases = new Map(), CASE = 36;
+      for (const g of h.D) { g.computeBoundingBox(); const b = g.boundingBox, k = Math.floor((b.min.x + b.max.x) / 2 / CASE) + ' ' + Math.floor((b.min.z + b.max.z) / 2 / CASE); if (!cases.has(k)) cases.set(k, []); cases.get(k).push(g); }
+      det.boite = new THREE.Box3();
+      for (const [k, l] of cases) { const m = maillage(l, h.nom + ' : détails, case ' + k, false); det.add(m); det.boite.union(m.geometry.boundingBox); lod.ajouter(m, { taille: QUARTIER.detail, boite: m.geometry.boundingBox }); } }
     // (27/12/2026, le lot du moteur) Les sols aussi dans le maillage de loin : la silhouette seule laissait les chaussées,
     // les trottoirs et les cours disparaître avec le groupe de près (les rues s'effaçaient vues de haut ou de loin). Une
     // copie, prise avant la fusion (qui vide ses morceaux) : quelques centaines de triangles, aucun appel de dessin de plus.
@@ -320,7 +327,7 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     scene.add(proche, loin);
     const bx = gros.geometry.boundingBox.clone();
     lod.ajouter(proche, { niveaux: [proche, loin], tailles: [QUARTIER.taille], boite: bx });
-    lod.ajouter(det, { taille: QUARTIER.detail, boite: det.geometry.boundingBox });
+    lod.ajouter(det, { taille: QUARTIER.detail, boite: det.boite });
     groupes.push({ nom: h.nom, proche, loin, gros, det, sols, fils, boite: bx });
     for (const l of [h.G, h.D, h.S, h.LO, h.F]) l.length = 0;
   }
