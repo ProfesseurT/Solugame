@@ -310,10 +310,11 @@ class Vitrines {
     const plages = { super: [], tabac: [], gare: [] };
     let n = 0;
     this.geos.forEach((g, i) => { const c = g.attributes.position.count; plages[this.qui[i]].push([n, c]); n += c; });
+    const comptes = this.geos.map(g => g.attributes.position.count); // (lus avant la fusion : fondus, les morceaux rendent leurs tableaux, modeles.js)
     const geo = fusion(this.geos), tex = texturePeinte(1024, TH, peindreVitrines, 'repos');
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide }));
     m.renderOrder = 1; m.name = 'vitrines du quartier'; m.matrixAutoUpdate = false;
-    for (const [P, k] of this.plages || []) { let i0 = 0; for (let i = 0; i < k; i++) i0 += this.geos[i].attributes.position.count; P.morceaux.push({ m, i0, n: this.geos[k].attributes.position.count }); }
+    for (const [P, k] of this.plages || []) { let i0 = 0; for (let i = 0; i < k; i++) i0 += comptes[i]; P.morceaux.push({ m, i0, n: comptes[k] }); }
     scene.add(m);
     const etat = { super: 1, tabac: 1, gare: 1 }, formes = { super: [], tabac: [], gare: [] }, BASES = new WeakMap();
     // la couleur d'origine d'un attribut (copiée au premier changement : main.js, finir, l'a compactée au démarrage, des

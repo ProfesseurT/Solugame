@@ -513,7 +513,7 @@ export function construireNoel(K) {
     // (essais) l'étape imposée (0 : celle du jour), les lumières imposées (null : celles de l'heure)
     forcer(e = 0) { forcee = e; }, allumer(k = null) { allumeForce = k; },
     // le palier : au palier faible, l'essentiel et les lumières, pas les détails
-    regler(q) { faible = q.nom === 'faible'; },
+    regler(q) { faible = !!q.bas; },
     // À chaque image. c : { minutes, camera, hauteur (de l'image, en pixels), sansVue (dans une pièce d'où l'on ne voit
     // pas dehors), loin (jusqu'où la caméra dessine), brume ([début, fin]) }
     maj(c) {

@@ -94,7 +94,7 @@ function petit(g) {
 // (lod.js ; la distance comptée jusqu'à la boîte de la case). De quoi ajouter du détail de près sans rien coûter au loin.
 const classeDetail = t => Math.pow(2, Math.floor(Math.log2(Math.max(0.01, t) * 100))) / 100;
 class Grille {
-  constructor() { this.cases = new Map(); this.maillages = []; this.details = []; }
+  constructor() { this.cases = new Map(); this.maillages = []; this.details = []; this.decor = []; } // (decor : les maillages qui portent leur ombre, pour le palier minimal : maj)
   push(...gs) {
     for (const g of gs) {
       if (!g.boundingBox) g.computeBoundingBox();
@@ -138,7 +138,7 @@ class Grille {
       if (!ombre && !detail) { geo.computeBoundingSphere(); this.maillages.push(m); }
       scene.add(m);
       if (ombre || detail) geo.computeBoundingBox();
-      if (ombre) porteurs.push(porteur(m, geo.boundingBox));
+      if (ombre) { porteurs.push(porteur(m, geo.boundingBox)); if (!detail) this.decor.push(m); } // (les détails fins : lod.js décide)
       if (detail) { this.details.push(m); lod.ajouter(m, { taille: detail, boite: geo.boundingBox }); }
     }
     this.cases.clear();
@@ -6041,13 +6041,19 @@ export function* construireMonde(scene, col, opts) {
   lieux.jardin = za.jardin; // (le jardin du Presbytère : jardin.js)
   // les collisions qui attendaient que les herbes soient semées : la devanture du laboratoire, l'entrepôt et sa cour
   for (const f of plusTard) f();
+  plusTard.length = 0; // (faites : leurs fermetures retenaient les listes de géométries de chaque constructeur)
 
   /* ------------------------------------------------------------ réglages selon la qualité, mise à jour par image */
-  let herbeLoin = 70, vigneLoin = 60, parcelleLoin = 90, dernierX = 1e9, dernierZ = 1e9;
+  let herbeLoin = 70, vigneLoin = 60, parcelleLoin = 90, dernierX = 1e9, dernierZ = 1e9, decorLoin = Infinity, decorCache = false;
   function regler(q) {
     herbeLoin = q.herbe; vigneLoin = q.vigne; parcelleLoin = q.parcelle; UNI.uHerbe.value = q.herbe;
     for (const h of herbes) h.im.count = Math.max(1, Math.round(h.n * q.herbeN));
     ao.material.opacity = q.ombres ? 0.85 : 1;
+    // (27/12/2026, le palier minimal : un quartier du décor tout entier derrière la brume, couleur de brume, n'est plus
+    // dessiné ; aux autres paliers il l'est jusqu'au bout de la caméra, sa silhouette sur le ciel comprise)
+    decorLoin = q.nom === 'minimal' ? q.brume[1] * 1.05 : Infinity;
+    if (decorLoin === Infinity && decorCache) for (const m of bati.decor) m.visible = true; // (en quittant le palier minimal seulement)
+    decorCache = decorLoin < Infinity;
     dernierX = 1e9;
   }
   // n'affiche que l'herbe proche, simplifie les vignes lointaines ; ne refait le tri que si la caméra a bougé de 2 m
@@ -6059,6 +6065,7 @@ export function* construireMonde(scene, col, opts) {
     // pixel et coûtent leur triangle ; la géométrie simplifiée couvre la même part du rang)
     const vf = Math.min(vigneLoin, 30) + 21, d2 = (herbeLoin + 34) * (herbeLoin + 34), v2 = vf * vf;
     for (const h of herbes) h.im.visible = (h.x - cx) * (h.x - cx) + (h.z - cz) * (h.z - cz) < d2;
+    if (decorLoin < Infinity) for (const m of bati.decor) { const b = m.geometry.boundingBox, dx = Math.max(b.min.x - cx, 0, cx - b.max.x), dz = Math.max(b.min.z - cz, 0, cz - b.max.z); m.visible = dx * dx + dz * dz < decorLoin * decorLoin; }
     for (const m of proches.maillages) { const c = m.geometry.boundingSphere.center, r = m.geometry.boundingSphere.radius + 45; m.visible = (c.x - cx) * (c.x - cx) + (c.z - cz) * (c.z - cz) < r * r; }
     for (const p of vignes) {
       // distance de la caméra à la parcelle : au-delà, un seul maillage pour toute la parcelle

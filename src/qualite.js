@@ -6,8 +6,14 @@ import { UNI, BRUIT, CAILLOUX, niveauRelief } from './modeles.js';
 import { SOLEIL } from './monde.js';
 
 export const QUALITES = {
+  // (27/12/2026, le lot du moteur) le palier « très faible » : un téléphone de quelques années à bout de souffle, un portable
+  // de bureau sans carte graphique, un rendu logiciel. Rien de plus que le palier faible, de moins : l'image jamais au-dessus
+  // d'un pixel par point d'écran et jusqu'à la moitié, la brume à 170 m (la caméra s'arrête à 332 m au lieu de 476 : moins de
+  // quartiers à dessiner), l'herbe à 22 m, les gens à 60 m, les quartiers en silhouette dès 60 m (lod.js, DETAIL). La sonde y
+  // descend seule ; on n'y démarre que sur un rendu logiciel. ?qualite=minimal
+  minimal: { nom: 'minimal', bas: true, ratioMax: 1, ratioMin: 0.5, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 22, herbeN: 0.25, vigne: 12, parcelle: 30, brume: [38, 170], loin: 60, tache: 0.62, aniso: 1, persos: 60, post: 0 },
   // téléphone modeste : pas de carte d'ombre (ombres de contact à la place), herbe proche et clairsemée
-  faible: { nom: 'faible', ratioMax: 1.25, ratioMin: 0.6, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 36, herbeN: 0.5, vigne: 20, parcelle: 45, brume: [55, 260], loin: 90, tache: 0.62, aniso: 1, persos: 100, post: 0 },
+  faible: { nom: 'faible', bas: true, ratioMax: 1.25, ratioMin: 0.6, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 36, herbeN: 0.5, vigne: 20, parcelle: 45, brume: [55, 260], loin: 90, tache: 0.62, aniso: 1, persos: 100, post: 0 },
   // téléphone moyen : ombres 1024 filtrées à 4 lectures, recalculées une image sur deux
   moyen: { nom: 'moyen', ratioMax: 1.6, ratioMin: 0.75, ombres: 'pcf', ombreTaille: 1024, boite: 72, ombrePas: 2, herbe: 58, herbeN: 0.85, vigne: 55, parcelle: 75, brume: [60, 290], loin: 130, tache: 0.45, aniso: 2, persos: 140, post: 1 },
   // ordinateur ou téléphone puissant : ombres 2048 à chaque image (douces sur ordinateur), herbe jusqu'à 95 m
@@ -19,7 +25,16 @@ export const QUALITES = {
 };
 // post : le niveau du post-traitement (rendu.js) : 0 rien, 1 halo, étalonnage et vignette, 2 la netteté en plus, 3
 // l'occlusion ambiante en plus. Sur téléphone, le post-traitement ne sert qu'au palier haut (appliquer).
-const ORDRE_Q = ['faible', 'moyen', 'haut', 'ultra'];
+// (bas : les paliers sans carte d'ombre ni relief des matières, minimal et faible ; ce qui disait « au palier faible » le lit)
+const ORDRE_Q = ['minimal', 'faible', 'moyen', 'haut', 'ultra'], I_FAIBLE = 1;
+// un rendu logiciel (pas de carte graphique, ou son pilote refusé par le navigateur : SwiftShader, llvmpipe, « Basic Render
+// Driver ») : chaque pixel est calculé par le processeur, on part du palier le plus bas
+export function renduLogiciel(gl) {
+  try {
+    const e = gl.getExtension('WEBGL_debug_renderer_info'), nom = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    return /swiftshader|llvmpipe|software|basic render|softpipe/i.test(nom);
+  } catch (_) { return false; }
+}
 // un appareil modeste : quatre cœurs ou moins, 2 Go de mémoire ou moins (sur téléphone : le palier faible d'emblée, et pas
 // d'anticrénelage, main.js)
 export const appareilModeste = () => (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
@@ -30,7 +45,10 @@ export class Paliers {
     this.c = c;
     this.dpr = window.devicePixelRatio || 1;
     { const nq = new URLSearchParams(location.search).get('qualite'); this.forcee = nq !== null && Object.hasOwn(QUALITES, nq) ? QUALITES[nq] : null; } // (?qualite=constructor ne doit pas bloquer le démarrage)
-    this.q = this.forcee || (c.tactile ? (appareilModeste() ? QUALITES.faible : QUALITES.moyen) : QUALITES.haut);
+    // (27/12/2026) un rendu logiciel : minimal ; un ordinateur modeste part du palier moyen, comme un téléphone (au palier haut,
+    // il passait ses premières secondes à recompiler tous les shaders en redescendant ; s'il a de la marge, la sonde le monte)
+    this.logiciel = renduLogiciel(c.renderer.getContext());
+    this.q = this.forcee || (this.logiciel ? QUALITES.minimal : c.tactile ? (appareilModeste() ? QUALITES.faible : QUALITES.moyen) : appareilModeste() ? QUALITES.moyen : QUALITES.haut);
     // Sur un écran d'ordinateur haute densité, l'anticrénelage (main.js) part d'un rapport de 1,5 : à coût égal, moins de
     // pixels anticrénelés scintillent bien moins que plus de pixels sans (banc crenelage, M1, palier haut : 1,5 et MSAA
     // 10,6 ms de carte graphique et un scintillement de 0,59 ; 2 sans MSAA 13,3 ms et 0,83 ; 2 avec 16,3 ms). La sonde et la
@@ -50,7 +68,7 @@ export class Paliers {
     const { renderer, scene, monde, tactile } = this.c, S = monde.soleil, sm = renderer.shadowMap;
     const avant = sm.enabled ? sm.type : -1;
     // (le niveau des effets du décor, modeles.js : il ne change qu'avec le type d'ombre, qui recompile déjà tout)
-    niveauRelief(q.nom === 'faible' ? 0 : tactile ? 1 : 2);
+    niveauRelief(q.bas ? 0 : tactile ? 1 : 2);
     sm.enabled = !!q.ombres;
     // ombres douces à 16 lectures sur ordinateur seulement ; sur téléphone, « haut » garde le filtre à 4 lectures du
     // palier moyen : moins de calcul par pixel, et pas de recompilation de tous les shaders quand la sonde monte d'un palier
@@ -70,13 +88,13 @@ export class Paliers {
       this.compiler();
     }
     scene.fog.near = q.brume[0]; scene.fog.far = q.brume[1];
-    UNI.uLoin.value = q.loin; UNI.uFin.value = Math.min(2, ORDRE_Q.indexOf(q.nom)); // (modeles.js : le relief simulé le plus fin, pas au palier faible)
+    UNI.uLoin.value = q.loin; UNI.uFin.value = Math.max(0, Math.min(2, ORDRE_Q.indexOf(q.nom) - I_FAIBLE)); // (modeles.js : le relief simulé le plus fin, pas au palier faible)
     // filtrage anisotrope du bruit des matières (sol vu de biais) : jusqu'à 4 lectures de plus par texture, réservé aux appareils puissants
     for (const t of [BRUIT, CAILLOUX]) if (t.anisotropy !== q.aniso) { t.anisotropy = q.aniso; t.needsUpdate = true; }
     monde.regler(q);
     this.c.regler(q);
     // (le post-traitement : sur téléphone, seulement au palier haut ; sa netteté suit le rapport de pixels)
-    this.c.rendu.regler(tactile && q.nom !== 'haut' ? QUALITES.faible : q); this.c.rendu.nettete(this.ratio, this.dpr);
+    this.c.rendu.regler(q.bas || (tactile && q.nom !== 'haut') ? QUALITES.faible : q); this.c.rendu.nettete(this.ratio, this.dpr);
     this.ratioMaxEff = Math.min(this.dpr, q.ratioMax);
     if (this.ratio > this.ratioMaxEff) this.changerRatio(this.ratioMaxEff);
   }
@@ -119,6 +137,16 @@ export class Paliers {
   sonder(rendre) {
     const s = this.sonde, q = this.q;
     s.v.push(this.mesurer(rendre));
+    // (27/12/2026) Bien trop lourd : on n'attend pas seize images de plus de 70 ms (plus d'une seconde figée, et autant au
+    // palier d'en dessous). Trois de suite suffisent : un palier de moins, deux au-delà de 140 ms (jamais sous « faible » d'un
+    // coup : le palier minimal se gagne à la mesure suivante), et la sonde repart.
+    if (s.v.length === 3 && ORDRE_Q.indexOf(q.nom) > I_FAIBLE && Math.min(s.v[0], s.v[1], s.v[2]) > 70) {
+      const i = ORDRE_Q.indexOf(q.nom), ms = Math.min(s.v[0], s.v[1], s.v[2]);
+      s.v = []; s.n = 0;
+      this.c.mesures.sonde = (this.c.mesures.sonde || '') + q.nom + ' ' + ms.toFixed(0) + ' ms (vite) ; ';
+      this.appliquer(QUALITES[ORDRE_Q[Math.max(I_FAIBLE, i - (ms > 140 ? 2 : 1))]]);
+      return;
+    }
     if (s.v.length < 16) return;
     const v = s.v.sort((a, b) => a - b), ms = v[v.length >> 1], i = ORDRE_Q.indexOf(q.nom);
     s.v = []; s.n = 0; s.tours++;
@@ -126,7 +154,7 @@ export class Paliers {
     let cible = q;
     // (le palier ultra : sur ordinateur seulement, quand le palier haut laisse plus de la moitié du temps d'une image ; il
     // redescend dès qu'il n'en laisse plus assez)
-    if (ms < (q.nom === 'faible' ? 5 : 6.5) && i < (this.c.tactile ? 2 : 3) && s.tours < 3) cible = QUALITES[ORDRE_Q[i + 1]];
+    if (ms < (q.bas ? 5 : 6.5) && i < (this.c.tactile ? 3 : 4) && s.tours < 3 && !this.logiciel) cible = QUALITES[ORDRE_Q[i + 1]];
     else if (ms > (q.nom === 'ultra' ? 13 : q.nom === 'haut' ? 15 : 22) && i > 0) cible = QUALITES[ORDRE_Q[i - 1]];
     else this.changerRatio(Math.max(q.ratioMin, Math.min(this.ratioMaxEff, this.ratio * Math.sqrt(12 / Math.max(ms, 1)))));
     if (cible !== q) { this.appliquer(cible); if (s.tours < 4) return; }
@@ -148,7 +176,7 @@ export class Paliers {
       d.bon = 0;
       if (d.essai > 0) { d.bloque = 15; d.essai = 0; } // la dernière hausse était de trop : on n'y revient pas tout de suite
       if (this.ratio > q.ratioMin + 0.01) this.changerRatio(Math.max(q.ratioMin, this.ratio * 0.87));
-      else if (++d.lent >= 3 && q !== QUALITES.faible) { d.lent = 0; this.appliquer(QUALITES[ORDRE_Q[ORDRE_Q.indexOf(q.nom) - 1]]); }
+      else if (++d.lent >= 3 && ORDRE_Q.indexOf(q.nom) > 0) { d.lent = 0; this.appliquer(QUALITES[ORDRE_Q[ORDRE_Q.indexOf(q.nom) - 1]]); }
     } else {
       d.lent = 0;
       d.essai = Math.max(0, d.essai - 1);

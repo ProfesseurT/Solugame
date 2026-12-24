@@ -28,6 +28,12 @@ const VUES = [
   ['bourg-nuit', 1320, [60, 10, Math.PI / 2], [52, 3.5, 14, 75, 1, 4]],
   ['chai', 600, [-70, -47, Math.PI], [-66, 3.2, -41, -72, 1, -56]],
   ['tunnel', 600, 'tunnel', null],
+  // (27/12/2026, le lot du moteur : les quartiers bâtis à part, de près, de haut et de loin ; leurs chaussées restent quand
+  // le groupe de près laisse la place à la silhouette)
+  ['pressoir', 600, [60, 60, Math.PI / 2], [56, 3.5, 60, 100, 1, 60]],
+  ['clos-haut', 600, [47, 10, 0], [20, 70, -80, 110, 0, 80]],
+  ['croix-loin', 600, [-99, -55, 0], [-99, 40, -60, -130, 0, 140]],
+  ['stade', 600, [54, 146, Math.PI / 2], [50, 4, 150, 80, 1, 146]],
 ];
 const nav = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', protocolTimeout: 900000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'], defaultViewport: { width: 1280, height: 800 } });
 const noms = pages.map((p, i) => { const b = basename(p, '.html'); return pages.slice(0, i).some(q => basename(q, '.html') === b) ? b + '-' + i : b; });

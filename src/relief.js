@@ -349,6 +349,8 @@ function chausseeC(x, z) {
    arêtes du grand terrain (pas de fente entre les deux). */
 export const GRAND = { taille: 1700, n: 110 };
 const PAS = GRAND.taille / GRAND.n, BORD = -GRAND.taille / 2;
+// (les sommets du grand terrain déjà calculés : sommetG, plus bas)
+const HAUT_G = new Float64Array((GRAND.n + 1) * (GRAND.n + 1)).fill(NaN);
 export const FIN = 6;
 export const ZONE = { i0: 32, i1: 49, j0: 31, j1: 50 };
 ZONE.x0 = BORD + ZONE.i0 * PAS; ZONE.x1 = BORD + ZONE.i1 * PAS; ZONE.z0 = BORD + ZONE.j0 * PAS; ZONE.z1 = BORD + ZONE.j1 * PAS;
@@ -806,8 +808,19 @@ export function terrain(x, z, y) {
   }
   if (x * x + z * z < 170 * 170) return 0; // au cœur du monde, tout est plat
   const u = (x - BORD) / PAS, v = (z - BORD) / PAS, i = Math.floor(u), j = Math.floor(v);
+  if (i >= 0 && j >= 0 && i < GRAND.n && j < GRAND.n) return maille(sommetG(i, j), sommetG(i + 1, j), sommetG(i, j + 1), sommetG(i + 1, j + 1), u - i, v - j);
   const x0 = BORD + i * PAS, z0 = BORD + j * PAS;
   return maille(forme(x0, z0), forme(x0 + PAS, z0), forme(x0, z0 + PAS), forme(x0 + PAS, z0 + PAS), u - i, v - j);
+}
+// (27/12/2026, le lot du moteur) Les sommets du grand terrain, gardés à mesure qu'on les demande. Hors des grilles fines et
+// à plus de 170 m du centre (la Croix-Verte, les collines), chaque lecture du sol refaisait quatre fois `forme` (les
+// collines, les mises à plat, la route la plus proche) : 1,6 µs la lecture contre 0,14 ailleurs, et la suspension en fait
+// seize par pas de conduite. `forme` ne dépend que de constantes du module : sa valeur ne change jamais.
+function sommetG(i, j) {
+  const k = j * (GRAND.n + 1) + i;
+  let h = HAUT_G[k];
+  if (h !== h) h = HAUT_G[k] = forme(BORD + i * PAS, BORD + j * PAS);
+  return h;
 }
 
 /* ---------------------------------------------------------------- où l'on peut aller

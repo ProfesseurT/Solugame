@@ -46,3 +46,5 @@ monde.js (import, `COUPE` et la boucle des travées, l'appel, hiver, flaques, `l
 ## Banc
 
 `node scripts/essai.mjs clos 1280x720` (juste avant `faubourgs`). `VUES=` (une liste JSON `[nom, [caméra], [visée], [joueur], heure, jour]`) : des captures seules ; `COUT=1` (avec `HTML=`) : le coût seul. Défauts remis le 27/12/2026 : `DEFAUT=caisse` (une boîte dans la rue du Pressoir : le contrôle des chaussées et les deux conduites assistées échouent), `DEFAUT=porche` (le porche muré : la marche à pied et le réseau des habitants échouent).
+
+(27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque zone, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).

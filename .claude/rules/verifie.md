@@ -40,3 +40,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 (26/12/2026) `services` : le quartier du Stade (services.js), après `habitants`.
 
 (27/12/2026) Le banc `nord`, avant `faubourgs`.
+- (27/12/2026) `budget` (le garde-fou du moteur : appels de dessin, triangles, mémoire, allocations par image, construction sous leurs plafonds) en plus, juste après `post`.

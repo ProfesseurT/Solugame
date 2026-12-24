@@ -38,7 +38,14 @@ const MARGE = 2;          // m : la marge autour du champ de la caméra (un pers
 const OMBRE2 = 32 * 32;   // au-delà de 32 m, un personnage ne porte plus d'ombre (main.js : ombrePerso)
 const HYST = 1.12;        // un détail caché réapparaît 12 % plus près qu'il n'a disparu
 const SEUIL = 1.5;        // pixels
-const DETAIL = { faible: 0.5, moyen: 0.75, haut: 1, ultra: 1.3 }; // le détail fin s'arrête plus près sur un petit appareil
+const DETAIL = { minimal: 0.35, faible: 0.5, moyen: 0.75, haut: 1, ultra: 1.3 }; // le détail fin s'arrête plus près sur un petit appareil
+
+// (27/12/2026, le lot du moteur) Les quartiers bâtis à part (hameaux.js, faubourgs.js, clos.js, services.js, et les
+// suivants) : la même portée pour tous. taille : le groupe de près (décor, détails, sols) laisse la place à la silhouette
+// quand un détail de 42 cm fait moins d'un pixel et demi (174 m en 720 lignes au palier haut, 87 m au palier faible) ;
+// detail : les détails fins s'arrêtent à 10 cm par pixel et demi (41 m). Avant, chacun avait les siennes (clos.js : 30 et
+// 8 cm, ses rues s'effaçaient 50 m avant celles des voisins).
+export const QUARTIER = { taille: 0.42, detail: 0.1 };
 
 const frustum = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere();
 
@@ -95,6 +102,7 @@ export class Lod {
       objet, niveaux: o.niveaux || null, tailles: o.tailles || null, taille: o.taille || 0, portee: o.portee || 0,
       seuil: o.seuil || SEUIL, boite: o.boite || null, centre: o.centre || null, vu: -1,
     };
+    if (!h.tailles) h.tailles = [h.taille]; // (une fois : voir() faisait ce tableau à chaque image, pour chaque objet)
     this.objets.push(h);
     if (this.pret) this.voir(h);
     return h;
@@ -109,7 +117,7 @@ export class Lod {
   }
   // le niveau à montrer : 0 le plus fin ; avec un seul objet, 0 montré ou 1 caché
   voir(h) {
-    const d = this.distance(h), tailles = h.tailles || [h.taille];
+    const d = this.distance(h), tailles = h.tailles;
     let i = 0;
     for (; i < tailles.length; i++) {
       const L = h.portee ? h.portee * this.detail : this.portee(tailles[i], h.seuil);

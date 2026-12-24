@@ -80,7 +80,7 @@ function forcee(type) {
 /* Les flocons : des carrés tournés vers la caméra, dans un cube de 34 m qui la suit (chaque flocon revient par l'autre
    face : rien à déplacer, tout est dans le shader des sommets, d'après le temps). Un seul appel de dessin, aucun quand il
    ne neige pas ; leur nombre selon le palier (regler), leur part visible selon la force de la chute (uForce). */
-const N_FLOCONS = { faible: 420, moyen: 900, haut: 1800, ultra: 1800 };
+const N_FLOCONS = { minimal: 240, faible: 420, moyen: 900, haut: 1800, ultra: 1800 };
 // (abris : le test GLSL « ce flocon est sous un toit », d'après sa position dans le monde, cl_w)
 const sommetFlocons = (abris = '') => `attribute vec4 aBase;
 attribute vec2 aCoin;

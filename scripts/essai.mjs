@@ -339,6 +339,9 @@
 //             captures ; DEFAUT=borne|mur : un défaut remis ; TRAJETS=1 : les longueurs mesurées)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
+//   budget    le garde-fou du moteur : à points de vue et paliers fixes (moyen en 1280 x 720, faible en 390 x 844), les appels
+//             de dessin, les triangles, la mémoire, les allocations par image et la construction sous leurs plafonds ;
+//             BUDGET_MESURE=1 donne la table des plafonds à recopier (mesures et marge) sans rien faire échouer
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
@@ -5484,6 +5487,76 @@ if (scenario === 'rencontres') {
     await vue('neige', () => { const { G, poser, calme, devant } = TR, R = CL.rencontres; CL.photo(); calme(); CL.meteo.forcer('neige'); for (const g of G()) if (g.p.rc) g.p.rc.actif = false; [1, 2, 3, 4, 5, 6].forEach((k, i) => poser(G()[k], 101 + i * 1.5, -53 - (i % 2) * 1.4, 0.3 * (i - 2), i % 2 === 0)); CL.teleporter(104.5, -48.2, Math.PI); CL.step(120); const g = G().find(x => x.p.tient === 2) || G()[1]; poser(g, 104, -51.4, 0); CL.step(10); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.rnd = () => 0.5; R.aborder(f, { sans: true }); for (let i = 0; i < 900 && R.R && R.R.k < 1; i++) CL.step(1); CL.step(60); R.rnd = Math.random; });
     await vue('soir', () => { const { G, poser, calme, a } = TR, R = CL.rencontres; if (R.R) R.finir(true); calme(); CL.meteo.forcer('beau'); a(1, 18, 50); CL.step(60); const g = G()[1]; poser(g, 104, -52, 0); CL.teleporter(104.3, -49.4, Math.PI); CL.step(20); const f = g.p.rc; f.tParle = 0; R.dits.clear(); R.aborder(f, { sans: true }); for (let i = 0; i < 400 && R.R.etape !== 'lui'; i++) CL.step(1); CL.step(40); });
   }
+if (scenario === 'budget') {
+  // Le budget du moteur (27/12/2026, le lot du moteur ; Teddy : « je veux que le moteur soit très très optimisé afin de
+  // pouvoir tourner un peu partout »). Un garde-fou, pas une mesure fine : à palier imposé et à points de vue fixes (un jeudi
+  // à 10 h, par beau temps, à pied), ce que le jeu dessine (appels de dessin, triangles, ombres comprises), ce qu'il occupe
+  // (géométries, textures, le tas JavaScript et ses tampons après ramasse-miettes : les morceaux d'avant la fusion n'y
+  // restent pas), ce qu'il alloue par image et ce que coûte sa construction ne dépassent pas des plafonds posés un peu
+  // au-dessus des chiffres du 27/12/2026 (.claude/rules/mesures.md). Un lot qui alourdit le jeu le voit ici ; s'il le faut
+  // vraiment, il remonte le plafond, et le dit dans mesures.md. Les appels et les triangles varient un peu d'un passage à
+  // l'autre (les passants, les voitures) : les plafonds ont 12 % de marge au moins. Les temps dépendent de la machine et de
+  // sa charge : leur plafond est large (un doublement se voit, pas 20 %). BUDGET_MESURE=1 : n'échoue pas, donne la table.
+  const VUES = [['domaine', -99, -55, 0], ['departementale', -30, 10, Math.PI / 2], ['bourg', 60, 10, Math.PI / 2], ['place', 95, -30, Math.PI], ['pressoir', 60, 60, Math.PI / 2], ['marche', 70, 58, Math.PI],
+    ['stade', 54, 146, Math.PI / 2], ['croix-verte', -150, 134, Math.PI / 2], ['varennes', -10, -125, Math.PI / 2], ['chateau', null, null, 0], ['cooperative', 112, -300, Math.PI / 2], ['entree-est', 200, 10, -Math.PI / 2]];
+  // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
+  // et le reste
+  const PLAFONDS = {
+    // (mesuré le 27/12/2026 : moyen 148/388, 195/640, 197/864, 182/1000, 187/734, 306/1363, 114/389, 194/588, 190/836,
+    // 249/752, 86/423, 341/1443 ; géométries 81,6 Mo, textures 77,6, tas 64, tampons 94 (61 à l'accueil), 1 915 k sommets,
+    // 62 programmes, 179 Ko par image ; faible 65/196, 106/380, 91/392, 78/339, 88/301, 103/495, 45/108, 81/279, 91/444,
+    // 93/307, 49/201, 160/659 ; textures 73,6 Mo, tas 63, 53 programmes, 139 Ko par image ; construction 1,5 s sur un M1 au
+    // repos, 2,5 à 3,7 s machine chargée)
+    moyen: { vues: [[172, 440], [225, 722], [227, 973], [210, 1125], [216, 828], [349, 1532], [134, 441], [224, 664], [219, 942], [285, 848], [103, 479], [388, 1622]], geoMo: 90, texMo: 85, tasMo: 84, tamponsMo: 112, tamponsAccueilMo: 74, sommetsK: 2069, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[79, 225], [125, 431], [108, 445], [94, 385], [105, 343], [122, 560], [57, 126], [97, 318], [108, 503], [111, 349], [61, 231], [186, 744]], geoMo: 90, texMo: 81, tasMo: 83, tamponsMo: 112, tamponsAccueilMo: 74, sommetsK: 2069, programmes: 59, koImage: 260, construction: 12000 },
+  };
+  const MESURE = !!process.env.BUDGET_MESURE, table = {};
+  for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
+    const p2 = await navigateur.newPage();
+    p2.on('pageerror', e => erreurs.push('pageerror: ' + e.message));
+    await p2.setViewport({ width: w, height: h, deviceScaleFactor: tel ? 2 : 1, isMobile: tel, hasTouch: tel });
+    await p2.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?qualite=' + pal, { waitUntil: 'load', timeout: 120000 });
+    await p2.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+    const cdp = await p2.target().createCDPSession();
+    const tas = async () => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); const u = await cdp.send('Runtime.getHeapUsage'); return { js: u.usedSize / 1048576, tampons: (u.backingStorageSize || 0) / 1048576 }; };
+    await new Promise(r => setTimeout(r, 1500)); // (le bourg se peuple après la première image)
+    const dem = await p2.evaluate(() => ({ ...CL.mesures, mem: CL.memoire() })), t0 = await tas();
+    const vues = await p2.evaluate(VUES => {
+      CL.jouer(); CL.step(60); CL.meteo.forcer('beau');
+      const o = [];
+      for (const [nom, x, z, h] of VUES) {
+        CL.jeu.minutes = 2 * 1440 + 600;
+        if (x === null) { const C = CL.relief.CHATEAU; CL.teleporter(C.x, C.z - 24, 0); } else CL.teleporter(x, z, h);
+        CL.step(240);
+        const b = CL.bench(10);
+        o.push([+b.match(/(\d+) appels/)[1], Math.round(+b.match(/(\d+) triangles/)[1] / 1000)]);
+      }
+      return { o, mem: CL.memoire() };
+    }, VUES);
+    // les allocations par image, sur la place : le profil échantillonné du tas pendant 240 images (tout ce qui est alloué,
+    // ramassé ou non ; l'écart du tas avant et après ne dit rien : le ramasse-miettes passe au milieu)
+    await p2.evaluate(() => { CL.jeu.minutes = 2 * 1440 + 600; CL.teleporter(95, -30, Math.PI); CL.step(120); CL.bench(120); });
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    await p2.evaluate(() => { CL.bench(240); });
+    const { profile: prof } = await cdp.send('HeapProfiler.stopSampling');
+    let oct = 0; { const marcher = n => { oct += n.selfSize || 0; for (const e of n.children || []) marcher(e); }; marcher(prof.head); }
+    const ko = oct / 240 / 1024;
+    const t1 = await tas();
+    const m = { vues: vues.o, geoMo: vues.mem.geoMo, texMo: vues.mem.texMo, tasMo: Math.round(t1.js), tamponsMo: Math.round(t1.tampons), tasAccueilMo: Math.round(t0.js), tamponsAccueilMo: Math.round(t0.tampons), sommetsK: Math.round(dem.mem.sommets / 1000), programmes: vues.mem.programmes, koImage: Math.round(ko), construction: dem.construction, script: dem.script };
+    table[pal] = m;
+    const P = PLAFONDS[pal];
+    console.log(`palier ${pal}, ${w} x ${h} : ` + VUES.map((v, i) => `${v[0]} ${m.vues[i][0]} appels ${m.vues[i][1]} k`).join(' ; '));
+    console.log(`   mémoire : géométries ${m.geoMo} Mo (${m.sommetsK} k sommets au démarrage), textures ${m.texMo} Mo, tas ${m.tasMo} Mo et tampons ${m.tamponsMo} Mo après le tour (à l'accueil ${m.tasAccueilMo} et ${m.tamponsAccueilMo}), ${m.programmes} programmes ; ${m.koImage} Ko alloués par image ; monde construit en ${m.construction} ms, script fini à ${m.script} ms`);
+    if (!MESURE && P) {
+      const trop = VUES.map((v, i) => (m.vues[i][0] > P.vues[i][0] || m.vues[i][1] > P.vues[i][1]) ? `${v[0]} ${m.vues[i][0]} appels (${P.vues[i][0]} au plus) et ${m.vues[i][1]} k triangles (${P.vues[i][1]})` : null).filter(Boolean);
+      ok(!trop.length, `palier ${pal} : à chaque point de vue, les appels de dessin et les triangles sous leur plafond${trop.length ? ' ; dépassés : ' + trop.join(' ; ') : ''}`);
+      for (const [k, nom, u] of [['geoMo', 'les géométries', 'Mo'], ['texMo', 'les textures', 'Mo'], ['tasMo', 'le tas JavaScript après le tour', 'Mo'], ['tamponsMo', 'les tampons (tableaux typés) après le tour', 'Mo'], ['tamponsAccueilMo', 'les tampons à l\'accueil (les morceaux fondus rendus)', 'Mo'], ['sommetsK', 'les sommets au démarrage', 'k'], ['programmes', 'les programmes', ''], ['koImage', 'les allocations par image sur la place', 'Ko'], ['construction', 'la construction du monde', 'ms']])
+        ok(m[k] <= P[k], `palier ${pal} : ${nom}, ${m[k]} ${u} (${P[k]} au plus)`);
+    }
+    await p2.close();
+  }
+  if (MESURE) console.log('PLAFONDS (mesures x marge) :\n' + Object.entries(table).map(([pal, m]) => `    ${pal}: { vues: [${m.vues.map(([a, t]) => `[${Math.ceil(a * 1.12 + 6)}, ${Math.ceil(t * 1.12 + 5)}]`).join(', ')}], geoMo: ${Math.ceil(m.geoMo * 1.08 + 1)}, texMo: ${Math.ceil(m.texMo * 1.08 + 1)}, tasMo: ${Math.ceil(m.tasMo * 1.25 + 4)}, tamponsMo: ${Math.ceil(m.tamponsMo * 1.15 + 3)}, tamponsAccueilMo: ${Math.ceil(m.tamponsAccueilMo * 1.15 + 3)}, sommetsK: ${Math.ceil(m.sommetsK * 1.08)}, programmes: ${m.programmes + 6}, koImage: ${Math.ceil(m.koImage * 1.6 + 30)}, construction: ${Math.ceil(m.construction * 3 / 100) * 100} },`).join('\n'));
 }
 
 if (scenario === 'fermeture') {

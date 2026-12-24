@@ -26,7 +26,7 @@ import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, li
 import { Atelier } from './engins.js';
 import { dalle, SOLS_F } from './relief.js';
 import { hasard } from './outils.js';
-import { lod } from './lod.js';
+import { lod, QUARTIER } from './lod.js';
 import { renversable, lier } from './mobilier.js';
 import { logis, plaque4 } from './hameaux.js';
 
@@ -305,6 +305,10 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
+    // (27/12/2026, le lot du moteur) Les sols aussi dans le maillage de loin : la silhouette seule laissait les chaussées,
+    // les trottoirs et les cours disparaître avec le groupe de près (les rues s'effaçaient vues de haut ou de loin). Une
+    // copie, prise avant la fusion (qui vide ses morceaux) : quelques centaines de triangles, aucun appel de dessin de plus.
+    const copieSols = h.S.map(g => { const c = g.clone(); c.userData = {}; return c; });
     const sols = maillage(h.S, h.nom + ' : sols', false); sols.renderOrder = ORDRE.sol; if (solsLoin) { scene.add(sols); lod.ajouter(sols, { taille: solsLoin, boite: sols.geometry.boundingBox }); } else proche.add(sols);
     let fils = null;
     if (h.F.length) {
@@ -312,11 +316,11 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
       fils = lignesFil(gf, '#2b2622', 0.012); fils.name = h.nom + ' : fils'; fils.matrixAutoUpdate = false; proche.add(fils);
       for (const it of h.poteaux) for (const t of it.fils) if (t.m === null) t.m = fils;
     }
-    const loin = maillage(h.LO, h.nom + ', de loin', false); loin.visible = false;
+    const loin = maillage(h.LO.concat(copieSols), h.nom + ', de loin', false); loin.visible = false;
     scene.add(proche, loin);
     const bx = gros.geometry.boundingBox.clone();
-    lod.ajouter(proche, { niveaux: [proche, loin], tailles: [taille], boite: bx });
-    lod.ajouter(det, { taille: 0.1, boite: det.geometry.boundingBox });
+    lod.ajouter(proche, { niveaux: [proche, loin], tailles: [QUARTIER.taille], boite: bx });
+    lod.ajouter(det, { taille: QUARTIER.detail, boite: det.geometry.boundingBox });
     groupes.push({ nom: h.nom, proche, loin, gros, det, sols, fils, boite: bx });
     for (const l of [h.G, h.D, h.S, h.LO, h.F]) l.length = 0;
   }

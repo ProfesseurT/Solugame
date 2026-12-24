@@ -112,7 +112,7 @@ export function construireMidi(K) {
   clos(); ville(); perche(); architecte();
   vie();
   lieux.reseau0 = reseau; // (ses lignes : le banc midi les retire pour comparer)
-  const groupes = mailler(ZONES, 0.27, 0.55); // (les sols jusqu'à 250 m : d'en haut, de la colline, les rues ne s'effacent pas)
+  const groupes = mailler(ZONES); // (les sols jusqu'à 250 m : d'en haut, de la colline, les rues ne s'effacent pas)
   // (de près à moins de 125 m : ni de la cour du domaine, ni de la place du bourg)
   return { lieux, reseau, groupes };
 

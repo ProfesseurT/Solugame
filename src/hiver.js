@@ -122,7 +122,7 @@ export function construireHiver(K) {
     lieux: { cheminees: CHEMINEES, bonhomme: BONHOMME },
     fumee, traces, bonhomme, congeres, feuxA,
     get nFumee() { return nF; }, get nTraces() { return Math.min(nT, MAX_T); }, get actives() { return actives; },
-    regler(q) { faible = q.nom === 'faible'; nActives = faible ? 3 : 7; },
+    regler(q) { faible = !!q.bas; nActives = faible ? 3 : 7; },
     neigeSous,
     // un pas du joueur en (x, z), cap h : l'empreinte d'un pied, à gauche puis à droite. Rend vrai s'il est dans la neige
     // (le son du pas : main.js)

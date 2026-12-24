@@ -1629,6 +1629,9 @@ if ( cl_dehors < 1.0 ) {
 // moyennes. Les doublons d'une géométrie dépliée sont des copies exactes : on compare les bits des nombres (vue entière
 // des tableaux), par hachage à adressage ouvert, sans arrondi, sans chaîne ni objet par sommet.
 let TAB = new Int32Array(0);
+// (la table de hachage, jusqu'à 4 Mo au plus gros maillage du décor, rendue une fois le monde construit : main.js ; elle se
+// refait, à la taille qu'il faut, pour un personnage ou une voiture créés en jeu)
+export function libererIndexeur() { TAB = new Int32Array(0); }
 export function indexer(g, sansNormale = false) {
   if (g.index) return g;
   if (sansNormale) g.deleteAttribute('normal');
@@ -1682,9 +1685,14 @@ export function indexer(g, sansNormale = false) {
   }
   return g;
 }
+// (27/12/2026, le lot du moteur) Les morceaux fondus rendent leurs tableaux : ils ne servent plus (la fusion les a
+// recopiés), mais les listes qui les portent restent souvent vivantes, retenues par une fermeture du constructeur (un
+// dessin de l'atlas, une collision posée plus tard, un accesseur rendu au jeu : toutes les variables d'une fonction
+// partagent le même contexte). Mesuré sur la page du 27/12/2026 : 131 000 tableaux et 70 Mo de mémoire restaient ainsi
+// après le démarrage, pour rien. Un morceau fondu ne se refond pas (mergeGeometries le refuserait : rien ne le faisait).
 export function fusion(liste) {
   const g = mergeGeometries(liste, false);
-  for (const x of liste) x.dispose();
+  if (g) for (const x of liste) { x.dispose(); x.attributes = {}; x.index = null; }
   return g;
 }
 // Place une liste de géométries locales (façade vers +z) à (x, z) avec une rotation (et à la hauteur y)
