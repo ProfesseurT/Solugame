@@ -2188,6 +2188,15 @@ export const CARNET = {
     'taille-cep': { titre: 'Premier coup de sécateur', texte: 'Tailler son premier cep.' },
     'taille-rang': { titre: 'Rang après rang', texte: 'Finir des rangs de taille.' },
     'taille-parcelle': { titre: 'La parcelle au carré', texte: 'Tailler une parcelle entière, jusqu\'au dernier rang.' },
+    'tv-ouillage': { titre: 'La part des anges', texte: 'Refaire le niveau des barriques du chai.' },
+    'tv-soutirage': { titre: 'Au clair', texte: 'Soutirer une cuve et laisser les lies au fond.' },
+    'tv-palissage': { titre: 'Droit comme un piquet', texte: 'Réparer le palissage d\'un rang.' },
+    'tv-lavage': { titre: 'Comme neuf', texte: 'Laver le tracteur sur l\'aire.' },
+    'tv-caveau': { titre: 'Le sens de l\'accueil', texte: 'Recevoir des visiteurs au caveau. Vous, vous conduisez.' },
+    'tv-colis': { titre: 'Sous le sapin', texte: 'Faire partir trois colis de Noël.' },
+    tvTous: { titre: 'Le tableau est vide', texte: 'Faire chacun des six travaux du domaine.' },
+    tvOr: { titre: 'La belle ouvrage', texte: 'Finir des travaux du domaine sans une faute.' },
+    tvFaits: { titre: 'Jamais les mains dans les poches', texte: 'Faire et refaire les travaux du domaine.' },
     // le village
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
@@ -2228,7 +2237,7 @@ export const CARNET = {
     ['cartons', 'Cartons livrés', ''], ['prospects', 'Prospects rencontrés', ''], ['verres', 'Verres servis', ''],
     ['caresses', 'Caresses au chien', ''], ['nuits', 'Nuits dormies', ''], ['poteaux', 'Mobilier de rue renversé', ''],
     ['equipes', 'Remis d\'aplomb par les services techniques', ''], ['chariots', 'Chariots rangés', ''],
-    ['taille-rang', 'Rangs taillés', '', true], ['crepes', 'Passants aplatis (et relevés)', '', true],
+    ['taille-rang', 'Rangs taillés', '', true], ['tvFaits', 'Travaux du domaine faits', '', true], ['crepes', 'Passants aplatis (et relevés)', '', true],
   ],
   km: m => (m < 100 ? '0 km' : `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: m < 100000 ? 1 : 0 })} km`),
   onglets: ['Succès', 'Statistiques'],
@@ -3378,3 +3387,129 @@ export const GPS = {
 // Le domaine au nom du joueur (outils.js : D, lierDomaine) : chaque texte écrit plus haut avec une place du nom (D.nom,
 // D.du, D.au...) reçoit le nom, et le reçoit de nouveau quand il change. Un bloc de plus qui nomme le domaine : l'ajouter ici.
 lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC]);
+
+/* Les travaux du domaine (travaux.js), des missions annexes (27/12/2026 ; Teddy : « des missions annexes liées au métier
+   de vigneron »). Ce qui est dit du métier reste très classique et attend la relecture d'un vigneron (aucune source écrite
+   n'a été consultée) :
+   - l'ouillage : le vin s'évapore à travers le bois, on refait le niveau des barriques avec le même vin, jusqu'au ras de la
+     bonde, pour ne pas laisser d'air au-dessus du vin ; on rebouche ;
+   - le soutirage : on transvase le vin clair d'une cuve à l'autre et on laisse les lies au fond ; on arrête la pompe quand
+     le vin se trouble au regard du tuyau ;
+   - le palissage : l'hiver, on remplace les piquets cassés, on agrafe les fils, on les retend ;
+   - le matériel se lave sur l'aire, l'eau part à la grille ;
+   - au caveau : le chenin est le cépage blanc de la Loire, on taille en hiver, les bulles d'un crémant viennent d'une
+     seconde fermentation en bouteille ; le personnage ne boit pas ;
+   - les colis de Noël partent par un point relais (le tabac-presse des Varennes : fictif).
+   Ni dose, ni chiffre réglementaire, ni date ; rien n'y est dit de nos applis. Les prix sont ceux du caveau (PORTES_OUVERTES :
+   12, 11 et 14 € TTC la bouteille), les ventes du jour comptées hors taxe. */
+export const TRAVAUX_DOMAINE = {
+  titre: 'Travaux du domaine',
+  prix: { rouge: 12, blanc: 11, cremant: 14 },
+  vins: { blanc: 'Le blanc', rouge: 'Le rouge', cremant: 'Le crémant' },
+  liste: [
+    { id: 'ouillage', nom: 'L\'ouillage', ou: 'Au chai, devant les barriques', texte: 'Refaire le niveau de cinq barriques, au ras de la bonde.', lieu: 'Le chai : les barriques' },
+    { id: 'soutirage', nom: 'Le soutirage', ou: 'Au chai, à la pompe', texte: 'Passer le vin clair d\'une cuve à l\'autre et laisser les lies au fond.', lieu: 'Le chai : la pompe' },
+    { id: 'palissage', nom: 'Le palissage', ou: 'Dans les vignes du domaine', texte: 'Trois piquets cassés à doubler, les fils à agrafer et à retendre.', lieu: 'Les vignes : le palissage' },
+    { id: 'lavage', nom: 'Le tracteur à laver', ou: 'Sur l\'aire, au fond de la cour', texte: 'Amener le tracteur sur l\'aire et le passer au jet.', lieu: 'L\'aire de lavage' },
+    { id: 'caveau', nom: 'Des visiteurs au caveau', ou: 'Dans la cour, près du vieux chêne', texte: 'Faire goûter trois vins à un couple de passage, répondre à leurs questions.', lieu: 'La cour : la dégustation' },
+    { id: 'colis', nom: 'Les colis de Noël', ou: 'Au chai, puis au tabac-presse des Varennes', texte: 'Préparer trois colis, les charger dans le van, les déposer au point relais.', lieu: 'Le chai : les colis de Noël' },
+  ],
+  // le tableau, sur la façade du chai, à côté de la porte du bureau
+  tableau: {
+    etiquette: 'Lire le tableau', lieu: 'Le tableau des travaux',
+    titre: 'Travaux du domaine', sous: 'La liste est dans l\'appli Missions du téléphone.',
+    marc: [{ qui: 'Marc', txt: 'J\'ai noté ce qu\'il y a à faire au tableau. Rien ne presse : quand tu as un moment.' }],
+    rien: [{ qui: 'Marc', txt: 'Tout est fait pour aujourd\'hui. On verra demain.' }],
+  },
+  etiquettes: {
+    ouillage: 'Ouiller les barriques', soutirage: 'Soutirer la cuve', palissage: 'Réparer le palissage', lavage: 'Laver le tracteur', caveau: 'Accueillir les visiteurs',
+    colis: 'Préparer les colis', charger: 'Charger les colis dans le van', deposer: 'Déposer les colis',
+  },
+  balise: (nom, d) => `${nom} · ${d} m`,
+  // l'appli Missions
+  etats: { neuf: 'À découvrir', faire: 'À faire', cours: 'En cours', fait: 'Fait aujourd\'hui' },
+  inconnu: { nom: '???', texte: 'Le tableau du chai, à côté de la porte du bureau, dit ce qu\'il y a à faire.' },
+  fois: n => (n > 1 ? `Fait ${n} fois` : 'Fait une fois'),
+  yAller: 'Y aller',
+  note: 'Des travaux à faire quand on veut, entre deux missions. Ils reviennent chaque matin.',
+  heures: 'De 7 h 30 à 18 h 30.', heuresCaveau: 'Les visiteurs passent entre 10 h et 18 h.',
+  quitter: { doigt: 'Pour arrêter, fais glisser le doigt.', clavier: 'Les flèches choisissent, E valide, Échap arrête.', manette: 'Le stick choisit, A valide, B arrête.' },
+  banniere: 'Travail fait',
+  bilan: { 3: 'Du beau travail, sans une faute.', 2: 'C\'est fait, et bien fait.', 1: 'C\'est fait. La main viendra.' },
+  suite: [
+    { qui: 'Marc', txt: 'Une chose de faite. Le reste est au tableau.' },
+    { qui: 'Marc', txt: 'Merci. Je te laisse voir la suite sur ton téléphone.' },
+  ],
+  tout: [{ qui: 'Marc', txt: 'Tout le tableau y est passé. Le domaine tourne rond.' }],
+  ouillage: {
+    debut: [{ txt: 'Le vin s\'évapore à travers le bois : on refait le niveau, au ras de la bonde, pour ne pas laisser d\'air.' }, { txt: 'Ôte la bonde, verse, et arrête quand le vin arrive au ras.' }],
+    oter: 'Ôter la bonde', verser: 'Verser', stop: 'Arrêter', jauge: 'Le niveau dans la barrique',
+    compte: (i, n) => `Barrique ${i} sur ${n}`,
+    verdicts: { bien: 'Au ras', bas: 'Pas assez', trop: 'Ça déborde' },
+    conseils: { bas: 'Il reste de l\'air sous la bonde : verse jusqu\'au ras.', trop: 'Arrête juste avant le bord : le vin perdu ne revient pas.' },
+    marc: [{ qui: 'Marc', txt: 'La part des anges. On la leur rend, barrique après barrique.' }],
+    fin: (b, n) => `${b} barrique${b > 1 ? 's' : ''} sur ${n} au ras de la bonde.`,
+  },
+  soutirage: {
+    debut: [{ txt: 'Soutirer, c\'est passer le vin clair dans une autre cuve et laisser les lies au fond.' }, { txt: 'Branche le tuyau, ouvre la vanne, lance la pompe. Regarde le vin passer : dès qu\'il se trouble, arrête.' }],
+    brancher: 'Brancher le tuyau', ouvrir: 'Ouvrir la vanne', lancer: 'Lancer la pompe', stop: 'Arrêter la pompe', fermer: 'Fermer la vanne',
+    jauge: 'Le vin au regard du tuyau', clair: 'clair', trouble: 'trouble',
+    verdicts: { bien: 'Clair, sans les lies', tot: 'Arrêté trop tôt', tard: 'Des lies sont passées' },
+    conseils: { tot: 'Il restait du vin clair au-dessus des lies : attends que le vin se trouble au regard.', tard: 'Dès que le vin se trouble, on coupe : les lies restent au fond.' },
+    marc: [{ qui: 'Marc', txt: 'Le clair d\'un côté, les lies de l\'autre. La cuve, je la rince.' }],
+    fin: { bien: 'Le vin est passé clair, les lies sont restées au fond.', tot: 'Le vin est passé, mais il en reste sur les lies.', tard: 'Le vin est passé, avec un peu de lies.' },
+  },
+  palissage: {
+    debut: [{ txt: 'Trois piquets ont cassé. On en plante un neuf contre chacun, on y agrafe les fils, puis on retend au bout du rang.' }, { txt: 'La masse monte et descend : frappe quand elle est en haut.' }],
+    frapper: 'Frapper', agrafer: 'Agrafer le fil', cran: 'Un cran', bon: 'C\'est tendu',
+    jaugeMasse: 'La masse', jaugeFil: 'Le fil',
+    compte: (i, n) => `Piquet ${i} sur ${n}`,
+    verdicts: { bien: 'Bien planté', travers: 'Planté, de travers', tendu: 'Bien tendu', mou: 'Encore mou', trop: 'Trop tendu' },
+    conseils: { travers: 'Attends que la masse soit en haut : le coup porte droit.', mou: 'Un fil mou laisse tomber les rameaux : encore un cran ou deux.', trop: 'Trop tendu, le fil tire sur le piquet de tête.' },
+    marc: [{ qui: 'Marc', txt: 'Au printemps, les rameaux s\'y accrocheront. Autant que ça tienne.' }],
+    fin: (b, n) => `${b} piquet${b > 1 ? 's' : ''} sur ${n} bien droit${b > 1 ? 's' : ''}, les fils agrafés et retendus.`,
+  },
+  lavage: {
+    debut: [{ txt: 'La boue des vignes, on la laisse sur l\'aire : l\'eau part à la grille.' }, { txt: 'Touche la boue pour y porter le jet.' }],
+    ou: [{ txt: 'Le tracteur se lave ici, sur l\'aire : amène-le entre les deux murets.' }],
+    jet: 'Passer le jet',
+    compte: (i, n) => `Boue : ${i} sur ${n}`,
+    marc: [{ qui: 'Marc', txt: 'On le reconnaît, maintenant. Il est orange, en fait.' }],
+    fin: 'Le tracteur est propre, la boue est partie à la grille.',
+  },
+  caveau: {
+    appel: ['Il y a quelqu\'un ?', 'On peut goûter ?', 'Bonjour ! C\'est ouvert ?'],
+    debut: [{ qui: 'Vous', txt: 'Bonjour ! Bienvenue au domaine. Je vous fais goûter ?' }],
+    noms: ['La visiteuse', 'Le visiteur'],
+    demandes: { blanc: 'On commencerait bien par votre blanc.', rouge: 'Et le rouge, on peut ?', cremant: 'On finit par les bulles ?' },
+    servir: { blanc: 'Servir le blanc', rouge: 'Servir le rouge', cremant: 'Servir le crémant' },
+    erreur: { blanc: 'Ah, on pensait au blanc.', rouge: 'On parlait plutôt du rouge.', cremant: 'Les bulles, plutôt !' },
+    avis: { blanc: 'Vif, et bien sec. J\'aime beaucoup.', rouge: 'Du fruit, sans lourdeur.', cremant: 'Fin, les bulles. Bravo.' },
+    questions: [
+      { q: 'Le chenin, c\'est un cépage d\'ici ?', r: ['Oui, le blanc de la Loire', 'Non, il vient de Bordeaux', 'C\'est un cépage rouge'], oui: 'Du chenin de Loire, alors. Parfait.', non: 'Ah ? Je croyais que c\'était le blanc de la Loire.' },
+      { q: 'Et en décembre, vous faites quoi, à la vigne ?', r: ['On taille, la vigne dort', 'On vendange encore', 'Rien avant le printemps'], oui: 'Tailler par ce froid ! Chapeau.', non: 'Tiens, j\'aurais dit qu\'on taillait, l\'hiver.' },
+      { q: 'Les bulles, elles viennent d\'où ?', r: ['D\'une fermentation en bouteille', 'On ajoute du gaz', 'C\'est le bouchon'], oui: 'Toutes seules, dans la bouteille : c\'est beau.', non: 'Ah bon ? On m\'avait parlé d\'une fermentation en bouteille.' },
+    ],
+    achat: { 3: 'On vous prend trois cartons : un de chaque.', 2: 'On vous prend deux cartons : le blanc et le rouge.', 1: 'On va vous prendre un carton de blanc.' },
+    merci: [{ qui: 'Vous', txt: 'Merci ! Je vous les porte à la voiture. Bonnes fêtes !' }],
+    moi: { qui: 'Vous', txt: 'Moi, je ne goûte pas : je conduis.' },
+    fin: (n, e) => `${n} carton${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : ${e} hors taxe.`,
+  },
+  colis: {
+    debut: [{ txt: 'Trois clients ont commandé un colis de Noël. Chaque colis : trois bouteilles, celles du bon.' }, { txt: 'Touche les bouteilles du bon, une par une.' }],
+    clients: ['Mme Roux, à Nantes', 'M. Besnard, à Lille', 'Les Dupré, à Lyon'],
+    bons: [['rouge', 'rouge', 'blanc'], ['rouge', 'blanc', 'cremant'], ['cremant', 'cremant', 'blanc']],
+    mots: { rouge: ['rouge', 'rouges'], blanc: ['blanc', 'blancs'], cremant: ['crémant', 'crémants'] },
+    bouteilles: { rouge: 'Un rouge', blanc: 'Un blanc', cremant: 'Un crémant' },
+    bon: (qui, liste) => `${qui} : ${liste}`,
+    erreur: 'Pas celle-là : relis le bon.',
+    ferme: 'Colis fermé',
+    prets: [{ txt: 'Les trois colis sont prêts. Approche le van de la porte du chai pour les charger.' }],
+    vanLoin: [{ txt: 'Le van est trop loin : gare-le devant la porte du chai.' }],
+    charges: [{ txt: 'Les colis sont dans le van. Le point relais est au tabac-presse des Varennes.' }],
+    vanLoinRelais: [{ txt: 'Les colis sont dans le van : gare-le devant le tabac-presse.' }],
+    ferme2: [{ txt: 'Le tabac-presse est fermé. Les colis attendront dans le van.' }],
+    depot: [{ qui: 'Le buraliste', txt: 'Trois colis pour le transporteur ? Posez-les là, il passe ce soir.' }, { qui: 'Vous', txt: 'Merci. Ils seront sous le sapin à temps.' }],
+    fin: e => `Trois colis partis : ${e} hors taxe.`,
+  },
+};

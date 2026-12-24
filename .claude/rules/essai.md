@@ -93,3 +93,4 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 
 (27/12/2026) `midi` (juste après `faubourgs`) : le boulevard du Midi et ses habitations (midi.md dit ce qu'il vérifie). `faubourgs` : plus de sente, le réseau comparé sans le boulevard ; `habitants` va voir les deux quartiers du Midi.
 (27/12/2026) `rencontres` (rencontres.js : le regard, le salut, une rencontre complète, le contexte, une question, une causette, les réactions, les bulles, le mode WTF, un verre, le budget, le coût ; `DEFAUT=budget|bulles`, `SANSVUES=1`), placé avant `fermeture`.
+(27/12/2026) `travaux` (travaux.js : les six travaux du domaine par le vrai chemin, la découverte, le lendemain, les fautes, les interruptions, la sauvegarde à part, la légèreté ; captures `travaux-*` ; `SANSVUES=1`).
