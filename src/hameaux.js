@@ -69,7 +69,7 @@ const CAVE = (c, W, H) => {
    l'arrière, E et O les pignons ; u le long de la face, y la hauteur du milieu ; t : f fenêtre, p porte, g garage, b baie
    vitrée, G porte de grange, o petit jour), chem (les souches : [x, z]), luc (les lucarnes de la façade : u), velux,
    solaire. rr : le tirage au sort. Rend { G (ce qui porte son ombre), D (les détails fins), LO (la silhouette) }. */
-function logis(o, rr) {
+export function logis(o, rr) {
   const { w, d, h, st = 'a' } = o, fond = o.fond ?? 0.4, G = [], D = [], LO = [];
   const F = []; // (les fenêtres éteintes : [face, u, y, z devant le nu du mur, l, h] ; habitants.js les allume le soir, pièce par pièce)
   const neuf = st === 'n', surZ = !!o.surZ, ard = o.toit || ARD[0], ht = o.ht ?? Math.min(w, d) * (neuf ? 0.42 : 0.55);
@@ -171,7 +171,7 @@ function logis(o, rr) {
 }
 // une plaque inclinée (un appentis, un auvent, un abri) : ses quatre coins du dessus [x, y, z], dans l'ordre du tour, son
 // épaisseur
-function plaque4(P, ep, c, ty) {
+export function plaque4(P, ep, c, ty) {
   const at = new Atelier(), Q = P.map(([x, y, z]) => [x, y - ep, z]), m = [0, 1, 2, 3].reduce((s, i) => [s[0] + P[i][0] / 4, s[1] + P[i][1] / 4, s[2] + P[i][2] / 4], [0, 0, 0]);
   at.quad(P[0], P[1], P[2], P[3], c, ty, [0, 1, 0]); at.quad(Q[0], Q[1], Q[2], Q[3], '#5a3f2b', T.bois, [0, -1, 0]);
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; at.quad(P[i], P[j], Q[j], Q[i], c, ty, [(P[i][0] + P[j][0]) / 2 - m[0], 0, (P[i][2] + P[j][2]) / 2 - m[2]]); }

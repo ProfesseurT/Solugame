@@ -274,6 +274,11 @@
 //             la fiche, « Y aller », l'itinéraire sur la mini-carte, la balise, le rappel, la mission pas cassée ; le van
 //             en conduite assistée jusqu'à l'arrivée ; « Arrêter le guidage », un point posé sur la carte, la nuit, une
 //             autre mission, la sauvegarde et « Continuer » ; rien de calculé l'appli fermée ; captures
+//   faubourgs les faubourgs du sud-ouest (26/12/2026, faubourgs.js) : le Faubourg des Carriers, la Croix-Verte ; dix-huit
+//             maisons différentes sur un sol à plat, le registre (rang 6), rien sur les chaussées, le réseau (aucun trajet
+//             d'avant ne change), murs et murets à pied, la caméra, dix voitures garées, la nuit (lampes, fenêtres), de loin,
+//             les repères du GPS, la nature du sol, le van en conduite assistée du domaine au fond de l'impasse et retour,
+//             le mobilier renversé, gardé, remis ; captures de jour et du soir
 //   hameaux   les hameaux du nord (23/12/2026, hameaux.js) : les Caves-Blanches au pied du coteau, le Clos des Varennes ; dix
 //             maisons posées au sol, le registre, rien sur les chaussées, le réseau, ce qui arrête et ce qu'on enjambe, les
 //             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
@@ -16463,8 +16468,8 @@ if (scenario === 'hameaux') {
       let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
       const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
       const malPoses = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
-      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ceux des hameaux au bout (${neufs.length}, numéros ${i5} à ${L.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun ses triangles, sa boîte, posé au sol${malPoses.length ? ' ; MAL : ' + malPoses.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
-        a === 1550506343 && L.every((it, k) => it.k === k) && i5 === L.length - neufs.length && neufs.length === 33 && n.boite === 9 && n.poubelle === 13 && n.poteau === 4 && n.lampadaire === 3 && n.panneau === 4 && !malPoses.length]);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ceux des hameaux après eux (${neufs.length}, numéros ${i5} à ${i5 + neufs.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun ses triangles, sa boîte, posé au sol${malPoses.length ? ' ; MAL : ' + malPoses.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
+        a === 1550506343 && L.every((it, k) => it.k === k) && L.slice(0, i5).every(it => (it.rang ?? 0) < 5) && L.slice(i5 + neufs.length).every(it => it.rang > 5) && neufs.length === 33 && n.boite === 9 && n.poubelle === 13 && n.poteau === 4 && n.lampadaire === 3 && n.panneau === 4 && !malPoses.length]);
       // 4. rien sur les chaussées : la route de la coopérative, la route de la Garenne, la rue du Clos et sa raquette
       const RC = RL.ROUTE_C, sur = [];
       for (let i = 8; i < RC.n - 6; i++) { const a0 = Math.max(0, i - 1), b0 = Math.min(RC.n - 1, i + 1), tx = RC.x[b0] - RC.x[a0], tz = RC.z[b0] - RC.z[a0], l = Math.hypot(tx, tz); for (const w of [-2.9, -1.5, 0, 1.5, 2.9]) { const x = RC.x[i] - tz / l * w, z = RC.z[i] + tx / l * w; if (touche(x, z)) { sur.push(`la route de la coopérative ${x.toFixed(1)}, ${z.toFixed(1)}`); break; } } }
@@ -16609,6 +16614,204 @@ if (scenario === 'hameaux') {
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.lamp.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres de la longère du coteau (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}) et un lampadaire du Clos (${choc.lamp.etat}, numéro ${choc.lamp.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (la boîte aux lettres : ${choc.remis[0]}, le lampadaire : ${choc.remis[1]}) : debout, leur boîte de collision revenue`);
 }
+if (scenario === 'faubourgs') {
+  // Les faubourgs du sud-ouest (faubourgs.js ; relief.js : FAUBOURG ; Teddy, 26/12/2026 : « tu vas ajouter un ou deux autres
+  // quartiers de maison à des endroits où y'a rien. il faut que ça soit réaliste et pertinent et il faut garder toutes les
+  // animations déjà existantes (lampadaire toussa) ») : le Faubourg des Carriers (six maisons mitoyennes le long de la rue
+  // des Carriers, à l'ouest des vignes) et la Croix-Verte (onze maisons, la place du Tilleul, l'impasse des Vendangeurs, le
+  // lavoir). Les maisons existent, toutes différentes, fermées, posées sur un sol à plat ; ce qu'on renverse est au bout
+  // du registre (rang 6), posé au sol ; rien sur les chaussées ; les rues dans le réseau, aucun trajet d'avant ne change ;
+  // à pied : un mur, une haie, une grille arrêtent, un muret bas s'enjambe ; la caméra reste dehors ; les voitures garées
+  // se prennent ; la nuit (lanternes, lampadaires, réverbères, fenêtres) ; de loin la silhouette seule ; les repères du
+  // GPS ; la nature du sol ; le van va du domaine au fond de l'impasse et en revient en conduite assistée, sans choc ; il
+  // renverse une boîte aux lettres et un poteau, la sauvegarde les garde, ils sont remis ; le coût ; captures.
+  const r = await ev(() => {
+    const log = [], J = CL.jeu, col = CL.col, M = CL.mobilier, L = M.liste, res = J.reseau, RL = CL.relief, sol = (x, z) => RL.sol(x, z);
+    const touche = (x, z, r = 0.02, y) => col.resoudre({ x, z }, r, true, y === undefined ? sol(x, z) : y);
+    const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(8); const ct = CL.ctrl; ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(40); const p = J.joueur.pos; return { x: p.x, z: p.z, y: p.y }; };
+    try {
+      CL.jouer(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(5);
+      for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      const FB = J.lieux.faubourgs, Ms = FB.maisons, P = FB.plan, m = id => Ms.find(q => q.id === id);
+      // 1. les maisons : dix-huit, toutes différentes, fermées
+      const gab = new Set(Ms.map(q => [q.w, q.d, q.h].join(','))), fermees = Ms.filter(q => col.dedans(q.x, q.z, q.y) && touche(q.x, q.z, 0.3, q.y));
+      log.push([`dix-huit maisons (${Ms.filter(q => q.quartier === 0).length} au Faubourg des Carriers, ${Ms.filter(q => q.quartier === 1).length} à la Croix-Verte : ${Ms.map(q => q.id).join(' ')}), toutes différentes (${gab.size} gabarits), chacune arrête qui marche (${fermees.length})`, Ms.length === 18 && gab.size === 18 && fermees.length === 18 && Ms.filter(q => q.quartier === 0).length === 6]);
+      // 2. le sol à plat sous les maisons, les rues, la place (relief.js : FAUBOURG) ; dans les terrains réservés
+      let hMax = 0, ou = '';
+      const sonde = (x, z) => { const h = Math.abs(RL.terrain(x, z)); if (h > hMax) { hMax = h; ou = x.toFixed(0) + ', ' + z.toFixed(0); } };
+      for (const q of Ms) for (const [x, z] of [[q.x0, q.z0], [q.x1, q.z0], [q.x0, q.z1], [q.x1, q.z1]]) sonde(x, z);
+      for (let x = -168; x <= -80; x += 4) for (let z = 110; z <= 185; z += 4) sonde(x, z);
+      for (let z = 14; z <= 104; z += 3) for (const x of [-185.4, -176, -168, -162, -156]) sonde(x, z);
+      const hors = Ms.filter(q => q.x0 < -186 || q.x1 > -82 || q.z0 < 36 || q.z1 > 186);
+      log.push([`le sol à plat sous les maisons, les rues et les jardins (l'écart le plus grand au niveau zéro : ${(hMax * 100).toFixed(1)} cm, en ${ou}) ; chaque maison posée à zéro, dans les terrains réservés (${hors.length} dehors)`, hMax < 0.03 && Ms.every(q => q.y === 0) && !hors.length]);
+      // 3. le registre : ceux des faubourgs au bout (rang 6), après tous les autres, posés au sol, leur boîte
+      const neufs = L.filter(it => it.rang === 6), n = {}, i6 = L.findIndex(it => it.rang === 6);
+      for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
+      const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
+      const malPoses = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
+      const avant = L.slice(0, i6), suite = L.slice(i6 + neufs.length);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ${avant.length} avant ceux des faubourgs (rangs ${[...new Set(avant.map(it => it.rang ?? 0))].join(', ')}), les leurs à la suite (${neufs.length}, numéros ${i6} à ${i6 + neufs.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun ses triangles, sa boîte, posé au sol${malPoses.length ? ' ; MAL : ' + malPoses.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
+        a === 1550506343 && L.every((it, k) => it.k === k) && avant.every(it => (it.rang ?? 0) < 6) && suite.every(it => it.rang > 6) && avant.length >= 250 && neufs.length === 53 && n.boite === 11 && n.poubelle === 22 && n.poteau === 5 && n.lampadaire === 5 && n.reverbere === 2 && n.panneau === 6 && n.corbeille === 2 && !malPoses.length]);
+      // 4. rien sur les chaussées : la bouche sur la départementale, la rue des Carriers, la rue de la Croix-Verte, l'impasse
+      // et sa raquette
+      const sur = [], R = P.RUE, G = P.GV, I = P.IMP, large = d => { const o = []; for (let k = -d; k <= d + 1e-6; k += 0.25) o.push(k); return o; }; // (tous les 25 cm en travers : un mât fait 30 cm)
+      for (let x = -175; x < -150; x += 0.5) for (const z of [7.2, 8.5, 10, 11.5, 12.8]) if (touche(x, z)) sur.push(`la départementale ${x}, ${z}`);
+      for (let z = 13.2; z < 24; z += 0.25) for (const dx of large(1.75)) if (touche(R.xB + dx, z)) sur.push(`la bouche ${(R.xB + dx).toFixed(1)}, ${z.toFixed(1)}`);
+      for (let z = 42; z < R.z1; z += 0.25) for (const dx of large(2.0)) if (touche(R.x + dx, z)) sur.push(`la rue des Carriers ${(R.x + dx).toFixed(1)}, ${z.toFixed(1)}`);
+      for (let x = G.x0; x < G.x1 + 4; x += 0.25) for (const dz of large(2.5)) if (touche(x, G.z + dz)) sur.push(`la rue de la Croix-Verte ${x.toFixed(1)}, ${G.z + dz}`);
+      for (let z = G.z + 2.6; z < I.raquette.z; z += 0.25) for (const dx of large(2.25)) if (touche(I.x + dx, z)) sur.push(`l'impasse ${I.x + dx}, ${z.toFixed(1)}`);
+      for (let k = 0; k < 400; k++) { const t = k / 40 * 6.283, rr = 5.4 * Math.sqrt((k % 10 + 1) / 10), x = I.raquette.x + Math.cos(t + k) * rr, z = I.raquette.z + Math.sin(t + k) * rr; if (touche(x, z)) sur.push(`la raquette ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+      log.push([`rien sur la chaussée de la départementale devant la bouche, de la rue des Carriers, de la rue de la Croix-Verte, de l'impasse des Vendangeurs ni de sa raquette${sur.length ? ' : ' + sur.slice(0, 6).join(' ; ') : ''}`, !sur.length]);
+      // 5. le réseau : du domaine au fond de l'impasse ; aucun trajet d'avant ne change (celui de la mission 5 point pour point)
+      const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
+      const aMoi = l => Array.isArray(l) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
+      const estNoeud = p => P.noeuds.some(q => Math.abs(q[0] - p[0]) < 0.01 && Math.abs(q[1] - p[1]) < 0.01), sans = pts => pts.filter(p => !estNoeud(p));
+      // (le réseau d'avant : sans les lignes des faubourgs, ni leurs deux nœuds glissés dans la ligne de la route du château)
+      const lignes0 = J.lieux.reseau.filter(l => !aMoi(l)).map(l => (Array.isArray(l) ? sans(l) : l)), R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
+      const it = res.itineraire({ x: -90, z: -1 }, { x: I.x, z: I.raquette.z });
+      const dest = [...Object.values(lx.arrets || {}), ...Object.values(lx.arretsChateau || {}), ...Object.values(lx.portes || {}), ...Object.values(lx.restaurateurs || {}).map(q => q && q.arret), K.entree, K.hangar, K.cuverie, lx.quartier.placette, lx.quartier.supermarche, lx.tunnel.acces].filter(p => p && typeof p.x === 'number');
+      const departs = [{ x: -90, z: -1 }, { x: 60, z: 10 }, { x: 95, z: -40 }, { x: 230, z: 10 }, { x: -250, z: 60 }, { x: 124, z: -293 }, { x: -140, z: 10 }, { x: -170, z: -40 }], bouge = [];
+      for (const d of departs) for (const b of dest) { const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${d.x}, ${d.z} vers ${b.x.toFixed(1)}, ${b.z.toFixed(1)} : ${l0.toFixed(1)} puis ${l1.toFixed(1)} m`); }
+      const dep5 = lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, m5 = res.itineraire(dep5, K.entree), m50 = R0.itineraire(dep5, K.entree);
+      const t1 = res.itineraire({ x: -90, z: -1 }, lx.arrets.auberge), t10 = R0.itineraire({ x: -90, z: -1 }, lx.arrets.auberge);
+      log.push([`les rues dans le réseau (${J.lieux.reseau.length - lignes0.length} lignes) : du domaine au fond de l'impasse des Vendangeurs, ${it.length} points, ${lg(it).toFixed(0)} m, par la bouche de la rue des Carriers ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; ceux de la mission 5 (${m5.length} points) et de l'auberge (${t1.length} points), les mêmes point pour point (à leurs deux nœuds de la départementale près ; ${res.n.length - R0.n.length} nœuds de plus)${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
+        J.lieux.reseau.length - lignes0.length === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && R0.n.length === res.n.length - 18 && it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
+      // 6. à pied : ce qui arrête, ce qu'on enjambe
+      const vg = m('vigneron'), mt = m('maitre'), s1 = m('pavillon-lames'), c0 = m('carrier-sud'), lo = m('longere'), an = m('angle'), cal = FB.croix.calvaire, mare = FB.croix.lavoir.mare;
+      const essais = [
+        ['une façade du Faubourg des Carriers', marcher(c0.x1 + 2.5, c0.z + 2.6, -Math.PI / 2), p => p.x > c0.x1 + 0.2, false],
+        ['la façade de la maison de vigneron (par sa cour)', marcher(vg.x0 - 2.2, vg.z1 + 2.0, Math.PI / 2), p => p.x < vg.x0 + 0.1 || p.z > vg.z1 + 0.1, false],
+        ['la grille de la maison de maître', marcher(mt.x, G.nord + 1.2, Math.PI), p => p.z > G.nord - 0.1, false],
+        ['la clôture à lames du pavillon', marcher(s1.x + 2.5, G.sud - 1.2, 0), p => p.z < G.sud + 0.1, false],
+        ['le mur haut de la maison d\'angle, le long de l\'impasse', marcher(I.ouest + 1.0, 148, -Math.PI / 2), p => p.x > I.ouest - 0.4, false],
+        ['le mur du fond de la place', marcher(-112, P.PLACE.z0 + 2.5, Math.PI), p => p.z > P.PLACE.z0 - 0.1, false],
+        ['la mare', marcher(mare.x, mare.z - 6, 0), p => p.z < mare.z - 2.0, false],
+        ['le mur bahut de la maison de vigneron (0,8 m)', marcher(vg.x + 2.4, G.nord + 1.2, Math.PI), p => p.z < G.nord - 0.6, true],
+        ['le muret de la longère (0,95 m)', marcher(lo.x + 1.5, G.nord + 1.2, Math.PI), p => p.z < G.nord - 0.6, true],
+        ['le muret de la maison d\'angle (0,9 m)', marcher(an.x + 2.3, G.sud - 1.2, 0), p => p.z > G.sud + 0.6, true],
+        ['le calvaire', marcher(cal.x - 2.6, cal.z, Math.PI / 2), p => p.x < cal.x - 0.5, false],
+      ].map(([nom, p, bon, franchi]) => [nom, p, bon(p), franchi]);
+      const basses = col.boites.filter(b => b.h > 0 && b.x0 > -187 && b.x1 < -80 && b.z0 > 36 && b.z1 < 187);
+      log.push([`à pied, droit dessus pendant 4 s : ${essais.map(([nom, p, b, f]) => `${nom} ${f ? (b ? 'enjambé' : 'PAS FRANCHI') : (b ? 'arrête' : 'TRAVERSÉ')} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).join(' ; ')} ; ${basses.length} murets, clôtures et bordures basses qu'on enjambe (de ${Math.min(...basses.map(b => b.h)).toFixed(2)} à ${Math.max(...basses.map(b => b.h)).toFixed(2)} m)`,
+        essais.every(q => q[2]) && basses.length >= 14 && basses.every(b => b.h <= 1.1)]);
+      // 7. la caméra reste dehors : dos aux façades de la rue des Carriers, sur la place, dans l'impasse, devant une maison
+      const cams = [[R.trott + 0.5, 70, Math.PI / 2], [R.x, 60, Math.PI], [-113, 126, 0], [I.x, 150, Math.PI / 2], [vg.x, G.nord + 0.8, 0], [I.x - 1.6, 171, -Math.PI / 2]].map(([x, z, h]) => { CL.teleporter(x, z, h); CL.step(90); const c = CL.camera.position; return { x: c.x, z: c.z, y: c.y, ok: !col.dedans(c.x, c.z, c.y) && c.y > sol(c.x, c.z) }; });
+      log.push([`la caméra reste dehors et au-dessus du sol (${cams.map(c => c.x.toFixed(1) + ', ' + c.z.toFixed(1) + ' à ' + c.y.toFixed(1) + ' m').join(' ; ')})`, cams.every(c => c.ok)]);
+      // 8. les voitures garées : dans rien, posées ; on en prend une
+      const GA = CL.GAREES.filter(g => FB.garees.some(([x, z]) => Math.abs(g.x - x) < 0.01 && Math.abs(g.z - z) < 0.01));
+      const dansMur = GA.filter(g => col.boites.some(b => b !== g.boite && !b.vehicule && g.x > b.x0 - 0.6 && g.x < b.x1 + 0.6 && g.z > b.z0 - 0.6 && g.z < b.z1 + 0.6));
+      const enLair = GA.filter(g => Math.abs(g.y - sol(g.x, g.z)) > 0.06);
+      const g0 = GA.find(g => g.z > 124 && g.z < 130 && g.x > -108);
+      CL.teleporter(g0.x - 2.0, g0.z + 1.2, Math.PI / 2); CL.step(20);
+      const vue = !!CL.voitureProche; CL.agir(); CL.finirGeste(); CL.step(10);
+      const prise = J.auVolant && Math.abs(CL.tr.pos.x - g0.x) < 3;
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(10); }
+      log.push([`les voitures garées des faubourgs : ${GA.length} (${GA.map(g => g.id).join(', ')}), aucune dans un mur ni en l'air${dansMur.length || enLair.length ? ' (' + [...dansMur, ...enLair].map(g => g.x.toFixed(1) + ', ' + g.z.toFixed(1)).join(' ; ') + ')' : ''} ; celle de la place du Tilleul se prend (proposée : ${vue}, au volant : ${prise})`, GA.length === FB.garees.length && GA.length === 10 && !dansMur.length && !enLair.length && vue && prise]);
+      // 9. la nuit : chaque lanterne, lampadaire, réverbère a sa flaque ; les fenêtres s'allument pièce par pièce
+      const lampes = neufs.filter(it => it.genre === 'poteau' || it.genre === 'lampadaire' || it.genre === 'reverbere');
+      const FE = CL.habitants.fenetres.groupes.filter(g => g.nom === 'carriers' || g.nom === 'croix'), compte = h => { J.minutes = Math.floor(J.minutes / 1440) * 1440 + h * 60; CL.step(45); return FE.map(g => g.n); };
+      CL.teleporter(-150, 134, 0); const f15 = compte(15), f20 = compte(20.75), vis = FE.map(g => g.im.visible), f3 = compte(27);
+      J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(10);
+      log.push([`la nuit : ${lampes.filter(it => it.nuits.length >= 1).length} lanternes, lampadaires et réverbères sur ${lampes.length} ont leur flaque de lumière ; les fenêtres (${FE.map(g => g.F.length).join(' et ')}) : à 15 h ${f15.join(' et ')} allumées, à 20 h 45 ${f20.join(' et ')} (dessinées : ${vis.join(', ')}), à 3 h ${f3.join(' et ')}`,
+        lampes.length === 12 && lampes.every(it => it.nuits.length >= 1) && FE.length === 2 && FE.every(g => g.F.length >= 25) && f15.every(k => k === 0) && f20.every(k => k >= 12) && vis.every(Boolean) && f3.every(k => k <= 3)]);
+      // 10. de loin : du domaine, la silhouette seule ; sur place, le décor
+      CL.teleporter(95, -40, 0); CL.step(30); CL.bench(3);
+      const loin = FB.groupes.map(g => !g.proche.visible && !g.det.visible);
+      CL.teleporter(-130, 134, Math.PI / 2); CL.step(30); CL.bench(3);
+      const pres = FB.groupes[1].proche.visible && !FB.groupes[1].loin.visible;
+      log.push([`de loin (la place du bourg), aucun des deux quartiers n'a son décor de près ni ses détails (${loin.join(', ')}) ; dans la rue de la Croix-Verte, son décor de près (${pres})`, loin.every(Boolean) && pres]);
+      // 11. les repères (l'appli GPS) ; la nature du sol
+      const RP = FB.reperes, malR = RP.filter(q => !q.id || !q.nom || !['quartier', 'rue', 'lieu'].includes(q.genre) || !(q.x > -186 && q.x < -70 && q.z > 30 && q.z < 186));
+      const NS = [['la rue des Carriers', R.x, 70, 'asphalte'], ['la rue de la Croix-Verte', -130, G.z, 'asphalte'], ['la raquette', I.x, I.raquette.z, 'asphalte'], ['la place du Tilleul', -116, 123, 'gravier'], ['un trottoir', -140, G.nord + 0.7, 'paves'], ['un jardin', vg.x + 2, vg.z0 - 4, 'herbe'], ['la sente', -76, 132.2, 'gravier']].map(([nom, x, z, v]) => [nom, CL.natureSol(x, z), v]);
+      log.push([`les repères : ${RP.length} (${['quartier', 'rue', 'lieu'].map(g => RP.filter(q => q.genre === g).length + ' ' + g).join(', ')} : ${RP.map(q => q.nom).join(', ')}) ; la nature du sol : ${NS.map(q => q[0] + ' ' + q[1]).join(', ')}`,
+        RP.length >= 10 && !malR.length && new Set(RP.map(q => q.id)).size === RP.length && RP.filter(q => q.genre === 'quartier').length === 2 && NS.every(q => q[1] === q[2])]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [m, c] of r) ok(c, m);
+  // 12. des captures, de jour et de nuit
+  const VUES = [
+    ['bouche', [-163, 5, 4], [-163, 2, 40], [-162, 16]],
+    ['carriers-rue', [-158.5, 5, 104], [-172, 3, 70], [-165, 100]],
+    ['carriers-dessus', [-150, 60, 74], [-174, 0, 72], [-165, 74]],
+    ['carriers-placette', [-166, 4, 33], [-176, 1.5, 52], [-166, 40]],
+    ['croix-dessus', [-125, 95, 205], [-125, 0, 142], [-125, 150]],
+    ['croix-rue', [-152, 3, 134.5], [-110, 2, 133], [-150, 134]],
+    ['croix-place', [-112, 7, 138], [-113, 2, 120], [-112, 134]],
+    ['croix-impasse', [-111, 4.5, 141], [-111, 1.5, 172], [-111, 144]],
+    ['croix-lavoir', [-160, 4, 160], [-148, 1, 170], [-158, 162]],
+    ['croix-calvaire', [-165, 3, 108], [-159, 2, 126], [-165, 112]],
+  ];
+  for (const [heure, h] of [['jour', 11], ['soir', 20.5]]) {
+    for (const [nom, cam, vise, j] of VUES) {
+      if (heure === 'soir' && !/rue|place|impasse/.test(nom)) continue;
+      await ev((h, cam, vise, j) => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + h * 60; CL.teleporter(j[0], j[1], 0); CL.step(50); CL.photo(...cam, ...vise); CL.step(2); }, h, cam, vise, j);
+      await capture(`faubourgs-${nom}-${heure}`);
+    }
+  }
+  await ev(() => { CL.photo(); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 10 * 60; CL.teleporter(-125, 134, Math.PI / 2); CL.step(30); });
+  await capture('faubourgs-minicarte');
+  // 13. ce que ça coûte : dans la rue des Carriers, sur la place du Tilleul, sur la départementale devant la bouche, au domaine
+  const cout = await ev(() => { const o = []; for (const [x, z, h, nom] of [[-165, 100, Math.PI, 'la rue des Carriers, vers la départementale'], [-150, 134, Math.PI / 2, 'la rue de la Croix-Verte'], [-112, 126, Math.PI, 'la place du Tilleul'], [-140, 10, -Math.PI / 2, 'la départementale, devant la bouche'], [-99, -55, 0, 'la cour du domaine']]) { CL.teleporter(x, z, h); CL.step(120); o.push(nom + ' : ' + CL.bench(90)); } return o; });
+  for (const c of cout) ok(true, 'ce que ça coûte, ' + c);
+  // 14. le van, en conduite assistée : de la sortie du domaine au fond de l'impasse des Vendangeurs, puis retour à l'allée
+  // du domaine, sans choc, sans rien renverser
+  const van = await ev(() => {
+    const auVan = CL.remonter('van'), tr = CL.tr, ct = CL.ctrl, J = CL.jeu, M = CL.mission, R = J.reseau, I = J.lieux.faubourgs.plan.IMP, o = { auVan };
+    for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+    const debout = CL.mobilier.liste.filter(it => it.etat === 'debout');
+    const aller = (c, tMax) => {
+      let pts = R.itineraire(tr.pos, c);
+      Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      let t = 0, ch = 0, ou = '', arret = 0, yMin = 9;
+      ct.id = 1; ct.jx = 0; ct.jy = 0;
+      for (let i = 0; i < 60 * tMax; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)})`; } yMin = Math.min(yMin, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z)); if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 40) break; }
+      ct.id = null; CL.step(20); delete M.route; delete M.cible;
+      return { t: t / 60, ch: ch + ou, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), yMin, x: tr.pos.x, z: tr.pos.z };
+    };
+    CL.teleporter(-100, 11.6, -Math.PI / 2); CL.step(5);
+    o.aller = aller({ x: I.x, z: I.raquette.z - 0.5 }, 150);
+    o.retour = aller({ x: -90, z: -1 }, 170);
+    o.tombes = debout.filter(it => it.etat !== 'debout').length;
+    return o;
+  });
+  ok(van.auVan && van.aller.d < 8 && van.aller.ch === '0' && van.aller.yMin > -0.08, `en conduite assistée, le van va de la départementale au fond de l'impasse des Vendangeurs en ${van.aller.t.toFixed(0)} s (à ${van.aller.d.toFixed(1)} m du but, en ${van.aller.x.toFixed(1)}, ${van.aller.z.toFixed(1)}), ${van.aller.ch} chocs, jamais sous le sol (${(van.aller.yMin * 100).toFixed(0)} cm)`);
+  ok(van.retour.d < 8 && van.retour.ch === '0' && van.tombes === 0, `il en ressort et revient à l'allée du domaine en ${van.retour.t.toFixed(0)} s (à ${van.retour.d.toFixed(1)} m, en ${van.retour.x.toFixed(1)}, ${van.retour.z.toFixed(1)}), ${van.retour.ch} chocs, rien de renversé (${van.tombes})`);
+  // 15. ce qu'on renverse : le van sur la boîte aux lettres du fond de l'impasse (sa porte s'ouvre, les lettres volent), sur un
+  // poteau électrique de la rue des Carriers (ses fils tombent, sa lanterne s'éteint), sur un réverbère de la place ; la
+  // partie enregistrée les garde ; ils sont remis
+  const choc = await ev(() => {
+    const M = CL.mobilier, tr = CL.tr, ct = CL.ctrl, L6 = M.liste.filter(it => it.rang === 6), o = {};
+    if (!CL.jeu.auVolant) CL.remonter('van');
+    const lancer = (it, dx, dz, recul, v) => {
+      CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2);
+      let t0 = -1; for (let k = 0; k < 60 * 10; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; }
+      ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5);
+      for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1);
+    };
+    const bal = L6.filter(it => it.genre === 'boite').sort((a, b) => b.z - a.z)[0], d0 = M.debris.n;
+    lancer(bal, 0, 1, 9, 8);
+    o.bal = { etat: bal.etat, k: bal.k, lettres: M.debris.n - d0 };
+    const pot = L6.filter(it => it.genre === 'poteau').sort((a, b) => a.z - b.z)[2], fils0 = pot.fils.length;
+    lancer(pot, 0, -1, 10, 8);
+    o.pot = { etat: pot.etat, k: pot.k, fils: fils0, eteint: pot.nuits.length };
+    const rev = L6.find(it => it.genre === 'reverbere' && it.x < -115);
+    lancer(rev, 0, -1, 9, 8);
+    o.rev = { etat: rev.etat, k: rev.k };
+    const I = M.instantane();
+    o.garde = [bal, pot, rev].every(it => I.some(e => e[0] === it.k));
+    const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van;
+    CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 600; J.joueur.placer(95, -40, 0); CL.photo(); CL.step(10);
+    for (const it of [bal, pot, rev]) { M.forcer(it); for (let k = 0; k < 900 && it.etat !== 'debout'; k++) CL.step(1); }
+    const remis = it => it.etat === 'debout' && !it.g && it.boites.every(b => CL.col.boites.includes(b));
+    o.remis = [remis(bal), remis(pot), remis(rev)];
+    return o;
+  });
+  ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.pot.etat !== 'debout' && choc.pot.fils >= 2 && choc.rev.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres du fond de l'impasse (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}), un poteau électrique de la rue des Carriers (${choc.pot.etat}, numéro ${choc.pot.k}, ${choc.pot.fils} travées et branchements) et un réverbère de la place (${choc.rev.etat}, numéro ${choc.rev.k}) ; la partie enregistrée les garde (${choc.garde})`);
+  ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')}) : debout, leur boîte de collision revenue`);
+}
 if (scenario === 'habitants') {
   // Les habitants des nouveaux quartiers (habitants.js ; Teddy, 24/12/2026 : « améliore l'environnement, ajoute tous les
   // détails qui peuvent compter ») : le Vieux Bourg, les Caves-Blanches, le Clos des Varennes. Leur réseau à pied ne passe
@@ -16620,7 +16823,7 @@ if (scenario === 'habitants') {
   // de calculé loin des quartiers ; le coût ; captures.
   const r = await ev(() => {
     const log = [], J = CL.jeu, col = CL.col, H = CL.habitants, sol = (x, z) => CL.relief.sol(x, z);
-    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130] };
+    const VUES = { bourg: [115, -70], coteau: [30, -262.5], clos: [70, -130], carriers: [-165, 60], croix: [-124, 134] }; // (26/12/2026 : les faubourgs du sud-ouest, faubourgs.js)
     const a = (jour, h, m = 0) => { J.minutes = jour * 1440 + h * 60 + m; };
     const voir = (q, n = 40) => { CL.teleporter(...VUES[q], 0); CL.step(n); };
     const tous = (n = 40) => { for (const q in VUES) voir(q, n); };
@@ -16643,7 +16846,7 @@ if (scenario === 'habitants') {
       const AR = H.aretes(), bouchees = AR.filter(e => seg(e.A, e.B)).map(e => e.q + ' ' + e.a + '-' + e.b);
       // (chaque lieu d'un programme se rejoint depuis le seuil)
       const isoles = []; for (const Q of H.Q) for (const d of Q.gens) for (const p of d.prog) for (const n of [d.chez, p.ou, p.vers, ...(p.arrets || [])]) if (n && !Q.N[n]) isoles.push(d.id + ' ' + n);
-      log.push([`le réseau à pied : ${AR.length} arêtes dans les trois quartiers, aucune dans un mur, une voiture garée ou un meuble (${bouchees.join(', ') || 'aucune'}) ; chaque lieu d'un programme est un point du réseau (${isoles.join(', ') || 'tous'})`, AR.length > 60 && !bouchees.length && !isoles.length]);
+      log.push([`le réseau à pied : ${AR.length} arêtes dans les quartiers, aucune dans un mur, une voiture garée ou un meuble (${bouchees.join(', ') || 'aucune'}) ; chaque lieu d'un programme est un point du réseau (${isoles.join(', ') || 'tous'})`, AR.length > 60 && !bouchees.length && !isoles.length]);
       // 3. la journée (un mercredi, jour 1) : du monde le matin et l'après-midi dans les trois quartiers ; la nuit, personne
       const jour = {}; for (const [h, m] of [[8, 30], [10, 30], [15, 15], [17, 15], [23, 0], [3, 0]]) { a(1, h, m); tous(); jour[h] = { bourg: la('bourg'), coteau: la('coteau'), clos: la('clos'), vus: H.liste.filter(g => g.p.m.groupe.visible).length }; }
       const compte = h => ['bourg', 'coteau', 'clos'].map(q => jour[h][q].length);

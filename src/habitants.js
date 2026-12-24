@@ -57,6 +57,7 @@ const geoBarrique = () => fusion([C(0.3, 0.34, 0.32, 12, '#8a6a48', 0, 0, -0.32,
 const PORTES = {
   fagot: { geo: geoFagot, pos: [0, 0.98, 0.3], demi: 0.24 }, sac: { geo: () => geoSac('#2b2d31'), pos: [0.24, 0.62, 0.06], demi: 0 }, sacJaune: { geo: () => geoSac('#d6c02a'), pos: [0.24, 0.62, 0.06], demi: 0 },
   carton: { geo: geoCarton, pos: [0, 1.0, 0.34], demi: 0.22 }, paille: { geo: geoPaille, pos: [0, 1.0, 0.34], demi: 0.25 },
+  boule: { geo: () => fusion([S(0.042, '#9aa0a6', 0, 0, 0), S(0.042, '#8d9196', 0.02, -0.075, 0.03)]), pos: [0.25, 0.8, 0.06], demi: 0 }, // (26/12/2026 : les boulistes de la Croix-Verte)
 };
 // le chat de gouttière, assis (gris tigré, le ventre clair) : le corps et la queue ; la tête à part (elle suit qui passe)
 function chatAssis() {
@@ -206,7 +207,71 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos];
+  return [bourg, coteau, clos, ...faubourgs(L)];
+}
+/* (26/12/2026) Les faubourgs du sud-ouest (faubourgs.js) : le Faubourg des Carriers (Fernand sur le banc de la placette,
+   Nadia qui balaie son seuil, Bruno qui charge sa voiture le samedi et l'astique le dimanche, la causette du soir sur le
+   trottoir, un voisin, des moineaux, un chat sur le mur du dernier jardin) et la Croix-Verte (Ginette sous le tilleul,
+   Raymond et Jacky au terrain de boules, Mireille qui balaie puis va voir les canards au lavoir, Bastien qui sort ses
+   bacs et astique sa voiture, deux voisins sur les trottoirs, des moineaux sur la place, un chat sur le mur). */
+function faubourgs(L) {
+  const FB = L.faubourgs;
+  if (!FB) return [];
+  const CA = FB.carriers, CX = FB.croix, XT = -167.65, V = CA.vie, PL = CA.placette, vie = id => CX.vie[id];
+  // -- les Carriers : le trottoir (XT), les six seuils (du sud, 0, au nord, 5), la placette, son banc, le wagonnet
+  const Na = { tPl: [XT, 44.0], pl1: [-171.0, 43.85], pl2: [-179.45, 43.85], bPl: [-179.45, PL.banc[1]], pk: [-172.7, PL.auto[1]], fr: [-172.9, PL.auto[1] + 0.2], tS: [XT, 100.4], wag: [-169.9, 104.2] };
+  const Aa = [['tPl', 'pl1'], ['pl1', 'pl2'], ['pl2', 'bPl'], ['pl1', 'pk'], ['pl1', 'fr'], ['tS', 'wag']];
+  V.forEach((v, k) => { Na['s' + k] = [v.seuil[0], v.seuil[1]]; Na['t' + k] = [XT, v.seuil[1]]; Aa.push(['s' + k, 't' + k], k ? ['t' + (k - 1), 't' + k] : ['tS', 't0']); });
+  Aa.push(['t5', 'tPl']);
+  Na.c1 = [XT, V[2].seuil[1] - 2.4]; Na.c2 = [XT, V[2].seuil[1] - 3.5]; Aa.push(['t2', 'c1'], ['c1', 'c2']);
+  const carriers = {
+    nom: 'carriers', x: -172, z: 72, r: 46, loin: 78, N: Na, A: Aa,
+    gens: [
+      { id: 'fernand', chez: 's5', look: [{ tenue: 'veste', haut: '#4a4036', bas: '#3b3b42', chapeau: 'beret', chapeauC: '#2a2420', barbe: 'moustache' }, { age: 'aine', canne: true }],
+        prog: [{ de: H(10), a: H(12), ou: 'bPl', pose: 'assis', banc: PL.banc, dire: 'banc' }, { de: H(14, 30), a: H(16, 30), ou: 'bPl', pose: 'assis', banc: PL.banc, dire: 'banc' }, { de: H(16, 40), a: H(17, 20), ou: 'wag', pose: 'debout', cap: -Math.PI / 2, dire: 'wagonnet' }] },
+      { id: 'nadia', chez: 's1', look: [{ femme: true, tenue: 'pull', haut: '#5f8a87', bas: '#2c3038', tablier: '#d9cdb2', chapeau: null }, { age: 'adulte' }],
+        prog: [{ de: H(8), a: H(9, 15), j: SEMAINE, ou: 's1', pose: 'balai', cap: 1.2, dire: 'balai' }, { de: H(17, 30), a: H(18, 20), j: SEMAINE, ou: 'c1', pose: 'cause', avec: 'bruno', dire: 'cause' }] },
+      { id: 'bruno', chez: 's3', look: [{ tenue: 'salopette', haut: '#6b7f99', bas: '#6b7f99', chaussures: '#2a2420', chapeau: 'casquette', chapeauC: '#3b3f46', barbe: 'courte' }, { age: 'adulte', hiver: false }],
+        prog: [{ de: H(9, 30), a: H(10, 50), j: SAMEDI, ou: 's3', pose: 'navette', vers: 'pk', porte: 'carton', aller: true, voiture: PL.auto, dire: 'voiture' }, { de: H(10, 30), a: H(11, 45), j: DIMANCHE, ou: 'fr', pose: 'frotte', cap: -Math.PI / 2, voiture: PL.auto, dire: 'voiture' },
+          { de: H(17, 30), a: H(18, 20), j: SEMAINE, ou: 'c2', pose: 'cause', avec: 'nadia', dire: 'cause' }] },
+    ],
+    flaneurs: [{ zone: [XT - 0.1, 52, XT + 0.15, 99], de: H(8, 40), a: H(18, 40) }],
+    oiseaux: { nid: [-173.2, 42.6, -169.4, 45.0], perches: [[PL.banc[0], 0.98, PL.banc[1] - 0.5], [PL.banc[0], 0.98, PL.banc[1] + 0.5], [-172.5, 0.2, 39.1], [-174.5, 0.2, 39.1]], n: 5 },
+    chat: [{ de: H(9), a: H(17, 30), x: -177.6, y: 1.8, z: CA.rang.z1 - 0.17, h: 0.2 }],
+  };
+  // -- la Croix-Verte : les trottoirs (ZN au nord, ZS au sud), la place, le terrain de boules, l'impasse, le pré du lavoir
+  const ZN = 131.1, ZS = 136.9, T0 = CX.tilleul, BO = CX.boules, LV = CX.lavoir, zb = (BO.z0 + BO.z1) / 2, v1 = vie('pavillon-etage');
+  const xP = id => vie(id).portillon[0];
+  const Nx = {
+    nO: [-155, ZN], aN1: [xP('vigneron'), ZN], cN1: [vie('vigneron').boite[0], ZN], aN2: [xP('longere'), ZN], aN3: [xP('enduite'), ZN], cN: [-120, ZN], plS: [T0.x, ZN], pkO: [-109, ZN], aN4: [xP('maitre'), ZN],
+    sO: [-155.5, ZS], aS1: [xP('pavillon-lames'), ZS], aS2: [xP('grise'), ZS], cS: [-120, ZS], aS3: [xP('angle'), ZS], aS4: [xP('longere-est'), ZS], xE: [-104.5, ZS], xEn: [-104.5, ZN],
+    pT: [T0.x, T0.z + 2.5], pW: [T0.x - 3.8, T0.z + 0.4], pB: [T0.x - 3.8, BO.z1 + 1.9], bo1: [BO.x0 + 2.1, zb], bo2: [BO.x1 - 3.2, zb],
+    i0: [-116.2, ZS], i0b: [-114.25, ZS], i1: [-114.25, 139.4], i2: [-114.25, 156.6], i3: [-116.4, 161.4], gV1: [v1.portillon[0] + 0.1, v1.portillon[1]], bac: [v1.bac[0] + 0.25, v1.bac[1]], lave: [-118.35, v1.auto0[1]],
+    ch0: [-159.4, 137.6], ch1: [-159.4, 160.6], ch2: [-157.6, 164.6], lv: [LV.x - LV.w / 2 - 1.1, LV.z], mr: [-153.6, 170.9], bL0: [LV.banc[0] + 1.2, LV.banc[1] - 2.6], bL: [LV.banc[0] + 1.1, LV.banc[1]],
+  };
+  const Ax = [['nO', 'aN1'], ['aN1', 'cN1'], ['cN1', 'aN2'], ['aN2', 'aN3'], ['aN3', 'cN'], ['cN', 'plS'], ['plS', 'pkO'], ['pkO', 'xEn'], ['xEn', 'aN4'], ['cN', 'cS'], ['xEn', 'xE'], ['xE', 'aS4'],
+    ['sO', 'aS1'], ['aS1', 'aS2'], ['aS2', 'cS'], ['cS', 'aS3'], ['aS3', 'i0'], ['i0', 'i0b'], ['i0b', 'i1'], ['i1', 'i2'], ['i2', 'i3'], ['i3', 'gV1'], ['i3', 'bac'], ['gV1', 'lave'],
+    ['plS', 'pT'], ['pT', 'pW'], ['pW', 'pB'], ['pB', 'bo1'], ['bo1', 'bo2'], ['sO', 'ch0'], ['ch0', 'ch1'], ['ch1', 'ch2'], ['ch2', 'lv'], ['ch2', 'bL0'], ['bL0', 'bL'], ['lv', 'mr'], ['bL0', 'mr']];
+  const bancT = [T0.x, T0.z + 1.4, 0], boules = { de: H(15), a: H(17, 20), pose: 'navette', porte: 'boule', dire: 'boules' };
+  const croix = {
+    nom: 'croix', x: -124, z: 146, r: 62, loin: 95, N: Nx, A: Ax,
+    gens: [
+      { id: 'ginette', chez: 'aN3', look: [{ femme: true, tenue: 'veste', haut: '#6e1f2e', bas: '#3a3f47', chapeau: 'bonnet', chapeauC: '#d9cdb2' }, { age: 'aine', canne: true }],
+        prog: [{ de: H(10, 15), a: H(12), ou: 'pT', pose: 'assis', banc: bancT, dire: 'banc' }, { de: H(14, 30), a: H(16, 45), ou: 'pT', pose: 'assis', banc: bancT, dire: 'banc' }] },
+      { id: 'raymond', chez: 'aN1', look: [{ tenue: 'veste', haut: '#4a4f3a', bas: '#3b3b42', chapeau: 'beret', chapeauC: '#1f2a44', barbe: false }, { age: 'aine', hiver: false }],
+        prog: [{ de: H(11), a: H(11, 25), j: OUVRES, ou: 'cN1', pose: 'courrier', cap: Math.PI, dire: 'courrier' }, { ...boules, ou: 'bo1', vers: 'bo2' }] },
+      { id: 'jacky', chez: 'aS4', look: [{ tenue: 'pull', haut: '#8a3a32', bas: '#34495e', chapeau: 'casquette', chapeauC: '#5d4037', barbe: 'courte', lunettes: true }, { age: 'adulte', hiver: false }],
+        prog: [{ ...boules, ou: 'bo2', vers: 'bo1' }] },
+      { id: 'mireille', chez: 'aS2', look: [{ femme: true, tenue: 'pull', haut: '#7a8f6a', bas: '#3a3f47', tablier: '#6b7f99', chapeau: null }, { age: 'adulte' }],
+        prog: [{ de: H(8), a: H(9, 15), j: SEMAINE, ou: 'aS2', pose: 'balai', cap: 2.6, dire: 'balai' }, { de: H(11), a: H(11, 50), ou: 'mr', pose: 'debout', cap: 0.9, dire: 'canards' }] },
+      { id: 'bastien', chez: 'gV1', look: [{ tenue: 'veste', matelasse: true, haut: '#34495e', bas: '#2c3038', chapeau: null, barbe: 'courte' }, { age: 'adulte' }],
+        prog: [{ de: H(7, 15), a: H(7, 55), j: BACS, ou: 'gV1', pose: 'navette', vers: 'bac', porte: 'sac', aller: true, dire: 'bacs' }, { de: H(10), a: H(11, 30), j: js => js === 6 || js === 0, ou: 'lave', pose: 'frotte', cap: -Math.PI / 2, voiture: [v1.auto0[0], v1.auto0[1]], dire: 'voiture' }] },
+    ],
+    flaneurs: [{ zone: [-154, ZN - 0.05, -124, ZN + 0.2], de: H(8, 30), a: H(18, 45) }, { zone: [-154, ZS - 0.15, -118, ZS + 0.1], de: H(9, 15), a: H(18, 15), oa: { age: 'aine' } }],
+    oiseaux: { nid: [T0.x - 3.5, T0.z + 2.6, T0.x + 3.5, T0.z + 5.6], perches: [[T0.x + 1.4, 0.52, T0.z + 0.4], [T0.x - 1.4, 0.52, T0.z - 0.3], [T0.x, 0.52, T0.z - 1.45], [CX.puits.x, 2.45, CX.puits.z], [CX.puits.x + 0.5, 2.45, CX.puits.z]], n: 7 },
+    chat: [{ de: H(8, 30), a: H(17), x: T0.x + 2.4, y: 1.6, z: CX.place.z0 - 0.2, h: 0.3 }],
+  };
+  return [carriers, croix];
 }
 
 // le plus court chemin d'un nœud à l'autre (Dijkstra, une quarantaine de nœuds) : la liste des nœuds, sans le premier
@@ -362,7 +427,7 @@ export class Habitants {
     // les fenêtres : deux fois par seconde, et d'un coup après un saut de l'heure
     if ((this.tFen -= dt) <= 0 || saut) { this.tFen = 0.5; this.fenetres.maj(c.minutes, cam); }
     for (const Q of this.Q) {
-      const pres = Math.hypot(cam.x - Q.x, cam.z - Q.z) < Q.r + LOIN;
+      const pres = Math.hypot(cam.x - Q.x, cam.z - Q.z) < Q.r + (Q.loin ?? LOIN); // (loin : les faubourgs, à 150 m du domaine, s'éveillent de moins loin)
       if (pres !== Q.pres) {
         Q.pres = pres;
         for (const g of Q.vivants) { if (pres) this.poserSelon(g, true); else g.p.m.groupe.visible = false; }
@@ -678,7 +743,8 @@ class Fenetres {
     const r = hasard(51227), L = c.lieux, vb = L.vieuxBourg.fenetres.map(f => [...f]), ha = L.hameaux.fenetres;
     this.groupes = [];
     const geo = new THREE.PlaneGeometry(1, 1);
-    for (const [nom, liste, x, z] of [['bourg', vb, 140, -80], ['coteau', ha.filter(f => f[6] === 0), -24, -270], ['clos', ha.filter(f => f[6] === 1), 70, -150]]) {
+    for (const [nom, liste, x, z] of [['bourg', vb, 140, -80], ['coteau', ha.filter(f => f[6] === 0), -24, -270], ['clos', ha.filter(f => f[6] === 1), 70, -150],
+      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
       if (!liste.length) continue;
       const im = new THREE.InstancedMesh(geo, MAT_FENETRE, liste.length), col = new THREE.Color();
       im.name = 'fenêtres allumées, ' + nom; im.frustumCulled = false; im.visible = false; im.matrixAutoUpdate = false; im.renderOrder = 2;
