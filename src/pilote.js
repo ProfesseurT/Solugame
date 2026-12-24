@@ -45,7 +45,7 @@ export class Pilote {
   // (decal : de combien on se décale à gauche pour doubler un cycliste, ou contourner un poteau couché ; cede : on attend
   // exprès, de laisser passer quelqu'un (les bancs : ce n'est pas un blocage) ; attente : depuis quand on attend, avant un
   // demi-tour, qu'une voiture arrêtée en face s'en aille ; prog : où l'on était il y a un instant, pour se savoir coincé)
-  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; }
+  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; this.tVelo = 0; }
   // nouvel itinéraire (ou aucun) : on repart du segment le plus proche
   prendre(route) {
     if (route === this.route) return;
@@ -148,7 +148,21 @@ export class Pilote {
       // pouvait plus la prendre, la conduite assistée arrêtée : JOURNAL, lot 45. Un dépassement commencé plus loin se finit
       // avant ; près du but, on suit le cycliste)
       const presBut = cible && this.decal < 0.3 && Math.hypot(cible.x - pos.x, cible.z - pos.z) < 40;
-      if (besoinMax > 0 && besoinMax < 2.6 && !presBut) {
+      // (27/12/2026 : ni dans un virage ni juste avant, à 16 m : on double en se décalant vers la gauche, donc vers
+      // l'intérieur d'un virage à gauche ; en doublant le cycliste de la Croix-Verte au coin de la rue des Carriers, le van
+      // couchait le panneau du coin, puis attendait devant lui : banc faubourgs. Un dépassement commencé plus tôt se défait
+      // à 30 m du virage : on y arrive revenu dans sa file, derrière le cycliste.)
+      let virage = false;
+      if (besoinMax > 0) {
+        let d = -Math.hypot(P[this.i].x - pos.x, P[this.i].z - pos.z);
+        const loin = this.decal < 0.3 ? 16 : 30;
+        for (let k = this.i; k < P.length - 1 && d < loin && !virage; k++) {
+          const ex = P[k + 1].x - P[k].x, ez = P[k + 1].z - P[k].z, l = Math.hypot(ex, ez);
+          if (l > 0.5 && d + l > 0 && (ex * s0 + ez * c0) / l < 0.9) virage = true; // (plus de 26 degrés d'écart avec notre cap)
+          d += l;
+        }
+      }
+      if (besoinMax > 0 && besoinMax < 2.6 && !presBut && !virage) {
         let face = false;
         if (Math.abs(pos.z - 10) < 4) for (let k = 0; k < voitures.length; k++) { const v = voitures[k]; if (!v.velo && v.sens * s0 < -0.3 && (v.x - pos.x) * s0 > -4 && (v.x - pos.x) * s0 < 75) face = true; }
         // (ailleurs aussi : une voiture du château, le car, qui vient en face)
@@ -290,6 +304,7 @@ export class Pilote {
       if (lo > 0 && lo < 9 && Math.abs(la) < a.d.r + tr.d.r * 0.85) vc = Math.min(vc, lo < 5.5 ? 0 : (lo - 5.5) * 1.2);
     }
     const vcAvant = vc;
+    let veloFace = false;
     for (let k = 0; k < voitures.length; k++) {
       const v = voitures[k], ex = v.x - pos.x, ez = v.z - pos.z, lo = ex * sx + ez * cz, la = ex * cz - ez * sx;
       // une voiture du château (village.js : sans sens de circulation) : seulement si elle est sur l'itinéraire, devant nous
@@ -321,12 +336,34 @@ export class Pilote {
       // un cycliste : là où il sera une fois qu'on se sera décalé ; on le suit à sa vitesse, on s'arrête à 5 m de lui
       // (tombé, son vélo par terre : on passe au pas en le poussant, vehicules.js)
       if (v.poussable) { if (lo > 0 && lo < 30 && Math.abs(la) < (tr.demiL ?? 1.2) + 0.8) vc = Math.min(vc, 2.5 + Math.max(0, lo - 5) * 0.8); continue; }
+      // (27/12/2026) un cycliste qui remonte notre itinéraire vers nous après un virage (le goulet de la rue des Vendangeurs
+      // en venant de la départementale : pas dans notre couloir tant qu'on tourne, puis suivi « à sa vitesse » alors qu'il
+      // vient en face ; le tracteur le heurtait à l'entrée : banc services) : tant qu'il roule, on le laisse venir, au pas
+      // dès 24 m, arrêtés à 7 m devant le nez ; il se range et passe (velos.js)
+      if (v.velo && v.v > 0.5 && v.ax !== undefined && lo > 0 && Math.hypot(ex, ez) < 24 && this.ecartChemin(v.x, v.z) < (tr.demiL ?? 1.2) + 1 && v.ax * this.cdx + v.az * this.cdz < -0.3 && v.ax * sx + v.az * cz > -0.9) {
+        // (six secondes au plus : s'il attend lui aussi, chacun attendrait l'autre ; ensuite la règle d'avant, plus bas)
+        veloFace = true;
+        if (this.tVelo < 6) { vc = Math.min(vc, Math.hypot(ex, ez) < 7 + (tr.nez ?? 2) ? 0 : 2.5); continue; }
+      }
       if (v.velo) { if (lo > 0 && lo < 20 && Math.abs(la - (decalC - this.decal)) < (tr.demiL ?? 1.2) + 0.55) vc = Math.min(vc, lo < 5 + (tr.nez ?? 2) ? 0 : v.v * 0.92); continue; }
       // (en tournant à gauche, la voiture d'en face arrêtée pour nous laisser passer, de côté, n'est pas devant nous : on ne
       // l'attend pas, sinon chacun attend l'autre)
+      // (27/12/2026) Quelqu'un à pied dans la rue (ecole.js : un enfant, un parent) : on le voit venir traverser. Avant, il
+      // passait pour une voiture « d'en face, arrêtée, de côté » dès qu'on roulait vers l'ouest (sens = 1, v = 0) et n'était
+      // vu qu'à 1,2 m de notre axe : le tracteur attelé, à 8,5 m/s devant l'école, freinait à 9 m de l'enfant descendu du
+      // trottoir et le touchait à 4,8 m/s, repoussé en arrière (banc habillage). Là où il sera quand on arrivera à sa
+      // hauteur ; on ralentit de loin, sur une courbe de freinage douce, et l'on s'arrête à 4 m devant le nez.
+      if (v.pieton) {
+        if (lo > 0 && lo < 30) {
+          const la2 = la + (v.vx * cz - v.vz * sx) * (lo / Math.max(av, 2)), lim = (tr.demiL ?? 1.2) + 1.2;
+          if (Math.abs(la) < lim || Math.abs(la2) < lim || la * la2 < 0) { const d = lo - (tr.nez ?? 2) - 4; vc = Math.min(vc, d <= 0 ? 0 : Math.sqrt(2 * 2.2 * d)); }
+        }
+        continue;
+      }
       if (v.sens * sx < 0 && v.v < 0.5 && Math.abs(la) > 1.2) continue;
       if (lo > 0 && lo < 20 && Math.abs(la) < 2.2) vc = Math.min(vc, lo < 8 ? 0 : v.v * 0.9);
     }
+    this.tVelo = veloFace ? this.tVelo + 1 / 60 : Math.max(0, this.tVelo - 2 / 60);
     // (arrêté derrière une voiture, le car, un cycliste : on attend dans la circulation, ce n'est pas un blocage ; les bancs)
     if (vc < 0.05 && vcAvant > 0.5) this.cede = true;
     // un poteau couché devant nous, dans notre couloir (là où l'on sera une fois décalé) : on s'arrête à 4 m (l'équipe des
@@ -343,7 +380,10 @@ export class Pilote {
     // céder le passage : au bout d'un chemin ou d'une rue (on roule vers la départementale), on arrive assez lentement
     // pour pouvoir s'arrêter au bord ; on s'y arrête tant qu'une voiture arrive, d'un côté ou de l'autre (environ 4 s
     // d'avance)
-    const bord = Math.abs(pos.z - 10) - 6.2;
+    // (27/12/2026 : 6,7 m de l'axe, et non 6,2 : arrêté au bord à la sortie du domaine, le nez du tracteur attelé dépassait
+    // de quelques centimètres dans le passage du car de la ligne 12, qui le heurtait et le repoussait en arrière : banc
+    // habillage, à 7 cm près selon l'instant)
+    const bord = Math.abs(pos.z - 10) - 6.7;
     if (bord > -1.5 && bord < 40 && Math.sign(10 - pos.z) * cz > 0.5) {
       let arrive = false;
       for (let k = 0; k < voitures.length; k++) {
