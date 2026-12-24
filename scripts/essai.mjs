@@ -19673,7 +19673,7 @@ if (scenario === 'gravite' && process.env.GRAVITE !== 'captures') {
     // du bourg) et les voitures de la départementale passent les ralentisseurs au pas
     {
       const K = CL.ctrl, b = B['bourg-ouest'];
-      CL.remonter('van'); const tr = CL.tr; CL.teleporter(-20, 11.6, Math.PI / 2); CL.step(5);
+      CL.remonter('van'); const tr = CL.tr; CL.teleporter(b.x - 50, 11.6, Math.PI / 2); CL.step(5);
       const m = { vAvant: 0, vSur: 0, air: 0, arrive: false, pilote: 0, autos: [], n: 0 };
       for (let i = 0; i < 60 * 40 && tr.pos.x < b.x + 14; i++) {
         K.id = 7; K.jx = 0; K.jy = -0.3; CL.step(1); if (Math.abs(tr.pos.z - 11.6) > 0.5) K.jx = tr.pos.z > 11.6 ? -0.3 : 0.3;
