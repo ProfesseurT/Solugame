@@ -33,3 +33,4 @@ Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde pag
 
 (23/12/2026, Teddy : « le son du dérapage qui est un sifflement aujourd'hui, un peu bizarre ») Le crissement des pneus refait (`grapheMoteur` : `oc`, `oc2`, `form`, `cg`) : deux dents de scie sans rapport simple (520 à 900 Hz selon la glisse et la vitesse, la seconde à 1,41 fois), leur hauteur qui tremble au hasard (le bruit filtré sous 22 Hz, plus de vibrato régulier), une bosse vers 1,4 kHz, deux bandes de souffle (1,7 et 3,1 kHz), le niveau qui frémit. Jamais écouté par son auteur.
 (23/12/2026) Une vitre de voiture qui éclate, `verre(k)` : le claquement sec, une gerbe d'éclats aigus, les morceaux qui tintent en tombant, de plus en plus espacés (main.js `eclater`).
+(24/12/2026) `son.jouer('secateur')` : les lames, le bois qui cède, le ressort (taille.js).

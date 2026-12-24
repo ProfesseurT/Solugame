@@ -1117,12 +1117,26 @@ vec3 cl_vent(vec3 w, float t) {
   return vec3(sin(ph) + 0.35 * sin(ph * 2.7 + 1.3), 0.0, 0.55 * cos(ph * 0.83)) * rafale;
 }`;
 
+// La taille de la vigne (taille.js, monde.js geoTravee) : chaque sommet d'une travée dit à quel cep il tient et ce qu'il
+// est (aCep : 1 + 3 i un sarment de l'année du cep i, 2 + 3 i son bois de taille, 3 + 3 i son tronc ; 0 le reste) ; l'état
+// des six ceps de la travée voyage dans la partie entière du rouge de sa couleur d'instance, deux bits par cep (1 : on le
+// taille de près, ses sarments et son tronc cachés ; 3 : taillé, ses sarments cachés, son bois de taille montré). Un
+// sommet caché est ramené au pied de la travée (un triangle sans surface) : rien de plus à dessiner, rien par image.
+export const GLSL_TAILLE = `#ifdef USE_INSTANCING_COLOR
+if (aCep > 0.5) {
+  int cl_c = int(aCep + 0.5) - 1, cl_i = cl_c / 3, cl_k = cl_c - cl_i * 3;
+  int cl_e = (int(instanceColor.r) >> (2 * cl_i)) & 3;
+  if ((cl_k == 0 && (cl_e & 1) == 1) || (cl_k == 1 && cl_e < 2) || (cl_k == 2 && cl_e == 1)) transformed = vec3(0.0);
+}
+#endif`;
+
 // Ajoute le détail procédural à une matière Lambert : type lu par sommet (aMat) ou fixe.
 // Options : vent [amplitude, y bas, y haut, vitesse] (balancement des instances selon la hauteur locale),
 // ventSommets (poids de vent lu dans l'attribut aVent des géométries fusionnées),
 // teinteFeuillage (la couleur d'instance ne teinte que le feuillage), ondule (rangs de vigne irréguliers),
 // transparente (vitre traversée du regard : opacité selon l'angle de vue), adoucir (k : les feuillages arrondis, leur
 // normale lissée à k ; le reste à facettes, comme avec flatShading, sur une matière créée sans flatShading).
+// taille (les rangs de vigne : GLSL_TAILLE, plus haut).
 export function detailler(m, typeFixe, o = {}) {
   const attr = typeFixe === undefined, vent = o.vent, vs0 = !vent && attr && o.ventSommets;
   m.onBeforeCompile = sh => {
@@ -1139,6 +1153,7 @@ varying float vMat;
 uniform float uTemps;
 ${o.grille ? 'varying vec3 vLoc;' : ''}
 ${attr ? 'attribute float aMat;' : ''}
+${o.taille ? 'attribute float aCep;' : ''}
 ${vs0 ? 'attribute float aVent;' : ''}
 ${vent ? 'uniform vec4 uVent;' : ''}
 ${o.fondu ? 'uniform float uHerbe;' : ''}
@@ -1170,7 +1185,7 @@ ${poids ? `{
   vec3 pied = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   #endif
   transformed *= 1.0 - smoothstep(uHerbe * 0.6, uHerbe, distance(pied.xz, cameraPosition.xz));
-}` : ''}`)
+}` : ''}${o.taille ? '\n' + GLSL_TAILLE : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
   { vec4 pm = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -1182,7 +1197,7 @@ ${poids ? `{
   vColor *= color;
 #endif
 #ifdef USE_INSTANCING_COLOR
-  if (aMat > 7.5 && aMat < 8.5) vColor *= instanceColor;
+  if (aMat > 7.5 && aMat < 8.5) vColor *= ${o.taille ? 'vec3(fract(instanceColor.r), instanceColor.gb)' : 'instanceColor'};
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
@@ -1205,7 +1220,7 @@ ${poids ? `{
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
       .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.taille ? '-ta' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }

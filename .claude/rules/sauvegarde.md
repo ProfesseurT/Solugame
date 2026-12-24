@@ -23,3 +23,4 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 (24/12/2026) Le carnet (succes.js) : une clé à part (`carnet`, `enregistrerCarnet`, `carnetSain`), dans `aGarder`, `exporter`, `lireExport`, `importer`, `toutEffacer` ; voir `.claude/rules/succes.md`.
 
 (24/12/2026) `PREFS` compte `domaine` (la clé `tournee-generale-domaine`, outils.js) : le nom du domaine part dans l'export et revient à l'import ; relu, il est nettoyé de nouveau (`nettoyerDomaine`) ; une balise dans un export le fait refuser (`sain`).
+(24/12/2026) `monde.ta` : les ceps taillés (taille.js `instantane`, `reprendre`).

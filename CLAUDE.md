@@ -71,6 +71,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/hud.js` | Interface par-dessus le monde : mini-carte (à pied, le tracteur et le van y sont repérés), argent, étoiles de retard, objectif, sous-titres, bannières, bandeau radio, étiquettes posées sur les objets du monde (`action` : elle dit « (E) » au clavier ; `bulle` : une réplique). Sous l'objectif, le véhicule qu'il faut et où il est (`guide`, `#guide-veh` ; main.js `guider`). |
 | `src/telephone.js` | Le téléphone : le bureau, Viticode, Soluphyto, Messages, Missions, Réglages ; `vuePortable` pour l'ordinateur. Fiche : `.claude/rules/telephone.md`. |
 | `src/pc.js` | Le portable du bureau du chai : Vitisoft, le navigateur (le bureau, Viticode, le registre), mission 4. Fiche : `.claude/rules/pc.md`. |
+| `src/taille.js` | La taille de la vigne, activité libre : « Tailler » sur un cep des parcelles du domaine, le cep de près, le Guyot simple et ses verdicts, « Finir le rang », la brouette à sarments, la sauvegarde. Fiche : `.claude/rules/taille.md`. |
 | `src/mission5.js` | La mission 5 « Le vin en vrac » : la commande de la coopérative, la citerne, la facture et le DAE, le pont-bascule, la réception, la DRM. Fiche : `.claude/rules/mission5.md`. |
 | `src/mission4.js` | La mission 4 « Les portes ouvertes » : état, ciblage, campagne, caisse, déroulé jour par jour. Fiche : `.claude/rules/mission4.md`. |
 | `src/portes.js` | Les visiteurs des portes ouvertes : groupes, voitures, caisse, dégustation, soirée. Fiche : `.claude/rules/portes.md`. |
@@ -91,7 +92,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/allege-three.mjs` | Plugin esbuild : retire de three.js ce que le jeu n'utilise jamais (shaders, GLSL, code mort), d'après ce que `src/` nomme. Dépend de three 0.170.0. |
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
-| `scripts/verifie.mjs` | `npm run verifie` : build, soixante et onze bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
+| `scripts/verifie.mjs` | `npm run verifie` : build, soixante-douze bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
 | `JOURNAL.md` | Décisions, vérifications, état. |

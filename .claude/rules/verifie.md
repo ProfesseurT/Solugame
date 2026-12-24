@@ -30,3 +30,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 
 - (24/12/2026) `partage` (l'aperçu du lien, l'appareil photo, la carte postale, la carte d'une mission gagnée) en plus, juste après `partie`.
 - (24/12/2026) `domaine-nom` (le domaine au nom du joueur) en plus, après `partie` : soixante-neuf bancs.
+- (24/12/2026) `taille` (la taille de la vigne) en plus, après `vitres`.

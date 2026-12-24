@@ -38,6 +38,7 @@ import { Solumatic } from './solumatic.js';
 import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
 import { Chai } from './chai.js';
 import { Verres } from './verres.js';
+import { Taille } from './taille.js';
 import { Clients } from './clients.js';
 import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
@@ -2048,6 +2049,7 @@ function prendreVelo(s) {
   monter(v);
 }
 function agir() {
+  if (taille.actif) { taille.agir(); return; } // (devant le cep : E coupe le bois choisi)
   if (tel.ouvert || pc.ouvert || jeu.finVue || etat !== 'jeu' || joueur.service || gestes.actif) return; // pas pendant un geste
   if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
   if (chariots.tenu) { chariots.lacher(); return; } // (un chariot du Grand Panier dans les mains : on le lâche d'abord)
@@ -2082,7 +2084,8 @@ function agir() {
   const vc = voitureProche();
   if (vc) { prendreVoiture(vc); return; }
   const vb = !jeu.dedans && carProche();
-  if (vb) prendreCar(vb);
+  if (vb) { prendreCar(vb); return; }
+  if (taille.cep) taille.commencer(); // dans un rang du domaine : tailler le cep devant soi (taille.js)
 }
 // Caresser le chien (chien.js, gestes.js) : on s'agenouille près de lui ; une réplique dans une bulle (son propre tirage)
 function caresser() { ctrl.relacher(); succes.compter('caresses'); gestes.caresser(chien, () => hud.bulle(chien.etqJ, CHIEN.caresse[Math.floor(chien.rnd() * CHIEN.caresse.length)], 2.6)); }
@@ -2108,6 +2111,7 @@ function actionChat(ac) {
 }
 const proj = new THREE.Vector3();
 function toucher(tp) {
+  if (taille.actif) { taille.toucher(tp, largeur, hauteurE); return; } // (devant le cep : on touche le bois à couper)
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
   for (const e of ETQ_ACTION) {
     if (e.el.hidden) continue;
@@ -2204,6 +2208,9 @@ function horsDesVoitures() {
 const verres = new Verres({ jeu, hud, mission, hasard: rnd,
   candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); } });
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
+// la taille de la vigne (taille.js) : à pied dans un rang du domaine, « Tailler » sur le cep devant soi ; une activité libre
+const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
+ETQ_ACTION.push(taille.etq);
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
 function lireEntrees() {
@@ -2216,6 +2223,7 @@ function lireEntrees() {
     else if (a === 'radio' && jeu.auVolant && veh.genre !== 'velo' && !tel.ouvert && !pc.ouvert) jeu.basculerRadio(); // (au volant seulement, comme le bandeau : à pied, R la coupait sans rien montrer ; pas de radio à vélo)
     else if (a === 'echap' && tel.ouvert && mission.peutFermer()) tel.fermer();
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
+    else if ((a === 'echap' || a === 'sauter') && taille.actif) taille.quitter(); // (devant le cep : on range le sécateur)
     else if (a === 'sauter') sauterJ();
   }
   ctrl.actions.length = 0;
@@ -2482,6 +2490,7 @@ function bourg(dtm, ego) {
   joueur.caresseBras = caresseChat; chat.caresseBras = caresseChat && Math.abs(joueur.vr) < 0.2 ? 1 : 0;
   if (!chat.porte) chatParle = false; else if (caresseChat && chat.tPorte > 4 && !chatParle) { chatParle = true; succes.gagner('calin'); chat.c.dire(repliqueChat(CHAT.caresse)); }
   tonnellerie.maj(dtm, PARVIS_C);
+  taille.maj(dtm, temps); // (la brouette à sarments, là où l'on a taillé : rien sinon)
   cooperative.maj(dtm, PARVIS_C); // (rien de calculé à plus de 140 m)
   VILLAGE_C.t = temps; VILLAGE_C.minutes = jeu.minutes; VILLAGE_C.ego = ego; VILLAGE_C.aPied = !jeu.auVolant; VILLAGE_C.danger = danger; VILLAGE_C.ecraseur = ecraseur; VILLAGE_C.geste = gestes.actif;
   village.maj(dtm, VILLAGE_C, klaxonVillage);
@@ -2810,6 +2819,9 @@ function reperes(dt, ego, cible) {
   const vb = !vp && !vl && !vc && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
   if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
   hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
+  // dans un rang d'une parcelle du domaine, à pied, rien d'autre à faire là : « Tailler », sur le cep devant soi (taille.js)
+  taille.chercher(!vp && !vl && !vc && !vb && !ch && !bete && !dodo && !dz && !pcPres && !pr && !servable && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && !gestes.actif && joueur.sautT <= 0);
+  { const tc = taille.cep; hud.placer(taille.etq, tc ? tc.x : 0, 1.62, tc ? tc.z : 0, !!tc); }
   hud.placer(etqServir, servable ? servable.pos.x : 0, servable && servable.assis ? 1.9 : 2.5, servable ? servable.pos.z : 0, !!servable && !pcPres);
   hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (MACHINE_G.has(veh.genre) ? HAUT_MONTER[veh.genre] + 0.1 : veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
 }
@@ -2891,6 +2903,7 @@ function miseAJour(dt) {
   else if (jeu.dedans === 'maison') maison.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
   else if (chai.camera(dt, ego)) { /* posée au fond de la halle */ }
+  else if (taille.camera(dt)) { /* posée devant le cep qu'on taille (taille.js) */ }
   else if (gestes.cadre) cam.cadrer(dt, gestes.cadre, col);
   else {
     // en dérive, la caméra suit à moitié la direction où l'on glisse (on voit le véhicule de trois quarts, en travers)
@@ -2898,6 +2911,7 @@ function miseAJour(dt) {
     if (jeu.auVolant && tr.v > 3 && Math.abs(tr.vT) > 0.8) capCam = cap + Math.atan2(tr.vT, tr.v) * 0.55 * Math.min(1, (Math.abs(tr.vT) - 0.8) / 2.5);
     cam.suivre(dt, ego.x, ego.z, capCam, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant, col, jeu.auVolant ? tr : null, ego.y);
   }
+  if (!camLibre) taille.raccord(dt); // (le sécateur rangé : la caméra qui suit reprend sans à-coup)
   hud.carte(ego.x, ego.z, cam.yaw, cap, cible, jeu.auVolant ? 1.45 : 2.2, COULEUR, jeu.guide ? jeu.guide.route : MB.route, jeu.auVolant ? null : VEH_CARTE);
 }
 
@@ -3304,8 +3318,8 @@ function instantaneMonde() {
       ve.push([v.gare ?? -1, m.genre, m.couleur, o.panier || 0, o.selle2 || 0, o.lumiere ? 1 : 0, x, z, h, ...pose, r3(p.mani), r3(p.roue), r3(p.selleE), y]);
     }
   }
-  const mo = mobilier.instantane(), ch = chariots.instantane();
-  return ot.length || ga.length || pr.length || ve.length || mo.length || ch ? { ot, ga, pr, ve, mo, ch } : undefined;
+  const mo = mobilier.instantane(), ch = chariots.instantane(), ta = taille.instantane(); // (ta : les ceps taillés, taille.js)
+  return ot.length || ga.length || pr.length || ve.length || mo.length || ch || ta ? { ot, ga, pr, ve, mo, ch, ta } : undefined;
 }
 // une machine de la coopérative prise (src : son numéro, cooperative.js : machines ; mT, le tracteur de la CUMA ; mC, le
 // chariot élévateur) : retirée du décor ou de la coopérative, sa jumelle là où on l'a laissée
@@ -3371,6 +3385,7 @@ function reprendreMonde(M) {
   });
   try { mobilier.reprendre(M.mo); } catch (_) { /* laissés debout */ }
   try { chariots.reprendre(M.ch); } catch (_) { /* à leur place de départ */ }
+  try { taille.reprendre(M.ta); } catch (_) { /* les rangs pas taillés */ }
   for (const a of VEHICULES) a.p.autres = VEHICULES.filter(b => b !== a).map(b => b.p);
 }
 addEventListener('pagehide', sauver);
@@ -3724,6 +3739,7 @@ window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essa
 window.CL.chariots = chariots; // les chariots du Grand Panier (essais : banc chariots)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)
 window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
+window.CL.taille = taille; // la taille de la vigne (essais : banc taille)
 window.CL.mondeBouge = { instantane: instantaneMonde, reprendre: reprendreMonde, SEUIL_VITRE }; // ce qui a bougé dans le monde, gardé et remis (essais : banc vitres)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
