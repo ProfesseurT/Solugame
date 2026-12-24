@@ -157,6 +157,13 @@ const DIMS = { rAr: 0.78, rAv: 0.45, yAr: 0.78, yAv: 0.45, emp: 2.25, off: [1.05
 const DEUX = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }]; // (deux cercles, ou cinq : le car, 12 m de long, avant et arrière d'abord)
 const tv = new THREE.Vector3();
 
+// Le saut des véhicules (sync) : g, la gravité (un peu plus forte que la vraie : un saut de jeu, tendu) ; vMin : en dessous,
+// on ne décolle pas ; vMax : la vitesse verticale que le sol peut donner ; libre : la hauteur à partir de laquelle les
+// roues n'ont plus d'adhérence ; doux : en dessous, un atterrissage ne se remarque pas ; tenue : ce que l'élan
+// vers le haut de la caisse perd par seconde tant qu'elle roule (m/s²) ; seuil : l'écart entre cet élan et la vitesse du sol
+// (m/s) au-delà duquel les roues décollent. (Un premier jet strictement physique, la gravité seule, ne décollait jamais :
+// les collines du jeu sont trop douces, un saut de 7 cm en huit trajets à 19 m/s.)
+export const SAUT = { g: 10, vMin: 5, vMax: 9, libre: 0.07, doux: 1.6, tenue: 2.4, seuil: 1 };
 export class Tracteur {
   constructor(modele, genre = 'tracteur') {
     this.m = modele; this.genre = genre; this.T = TEMPERAMENTS[genre]; this.d = { ...DIMS, ...(modele.dims || {}) };
@@ -185,6 +192,12 @@ export class Tracteur {
     this.nx = 0; this.nz = 0; // (heurter : la normale du dernier contact)
     // la pente sous les roues (relief.js) : en long (positive en montée), le véhicule penché d'autant (tangage, roulis)
     this.pente = 0; this.solTg = 0; this.solRl = 0;
+    // le saut (Teddy, 25/12/2026 : « permettre aux véhicules de sauter quand on passe sur une bosse ou quand on va trop vite
+    // en descente ») : vy, la vitesse verticale ; haut, la hauteur des roues au-dessus du sol ; air : en l'air (plus
+    // d'adhérence : pas de physique) ; tgAir : la vitesse à laquelle le nez pique en vol ; atterri : la force du dernier
+    // atterrissage (m/s, lue puis remise à zéro par main.js : poussière, son) ; saute : la hauteur du saut en cours, tSaut :
+    // sa durée ; colle : jamais de saut (une remorque attelée : main.js)
+    this.vy = 0; this.haut = 0; this.air = false; this.tgAir = 0; this.atterri = 0; this.saute = 0; this.tSaut = 0; this.colle = false; this.sansSaut = false; // (sansSaut : les bancs)
     // le mode sport (SPORT, plus haut) : son niveau 0..1 ; le tempérament retouché (TS, ses rapports RS) ; celui du dernier
     // pas (Te : la conduite assistée le lit) ; la vitesse atteinte en mode sport, au-delà de vmax, qu'on garde en roue libre
     // une fois lâché (vHaut : sans le frein des vignes) ; la croisière au doigt (kCroisiere) ; les pétarades (pet : leur
@@ -201,6 +214,7 @@ export class Tracteur {
     this.rl = this.rlv = this.tg = this.tgv = this.pp = this.ppv = this.es = this.esv = 0;
     this.enChoc = false; this.tChoc = 0; this.dureeChoc = 0;
     this.solTg = this.solRl = null; // posé d'un coup sur la pente
+    this.vy = 0; this.haut = 0; this.air = false; this.atterri = 0; this.saute = 0; this.tSaut = 0;
     this.sync(0, 0);
   }
   // gaz -1..1 (NaN : doigt posé, on garde la vitesse), braq -1..1 (positif : à gauche), fm : frein à main (0 ou 1), sport :
@@ -263,6 +277,8 @@ export class Tracteur {
     const S = SOLS[this.sol] || SOLS.herbe, vign = this.vignes, T = this.ms > 0 ? this.tSport() : this.T, EMP = this.d.emp;
     this.Te = T;
     const av0 = Math.abs(this.v);
+    // en l'air (sync : le saut), les roues ne touchent rien : ni moteur, ni frein, ni frein à main, ni direction
+    if (this.air) { gaz = Number.isNaN(gaz) ? gaz : 0; braq = 0; fm = 0; }
 
     /* -- pédales : on part, on freine et on recule en douceur */
     const garder = Number.isNaN(gaz);
@@ -290,7 +306,7 @@ export class Tracteur {
     /* -- vitesse */
     const vmax = vign ? T.vmaxVigne : T.vmax, vmaxAr = vign ? T.vmaxArVigne : T.vmaxAr;
     let acc = 0;
-    if (this.pedale > 0.01) {
+    if (this.air) { /* les roues en l'air : rien ne pousse */ } else if (this.pedale > 0.01) {
       const r = Math.max(0, this.v) / vmax;
       // (roues arrière bloquées, le moteur ne les fait plus tourner ; l'ESP qui rattrape coupe les gaz : coupe)
       acc += this.pedale * T.acc * S.grip * Math.max(0, 1 - r * r) * (1 - bloque) * (1 - 0.85 * this.coupe);
@@ -318,7 +334,7 @@ export class Tracteur {
     if (this.frein > 0.01 && vAvant !== 0 && Math.sign(this.v) !== Math.sign(vAvant)) this.v = 0; // le frein ne fait pas reculer
     // la pente : on ralentit en montée, on prend de l'élan en descente (doigt posé, la vitesse est gardée ; arrêté sans
     // pédale, le frein tient)
-    if (!garder && (Math.abs(this.v) > 0.4 || Math.abs(this.pedale) > 0.05)) this.v -= 9.81 * 0.8 * this.pente * dt;
+    if (!this.air && !garder && (Math.abs(this.v) > 0.4 || Math.abs(this.pedale) > 0.05)) this.v -= 9.81 * 0.8 * this.pente * dt;
     const vLong = this.v, av = Math.abs(this.v);
 
     /* -- direction : le volant tourne à vitesse finie et revient seul ; son angle est borné par l'adhérence (lim0 : ce qui
@@ -656,9 +672,38 @@ export class Tracteur {
       const av2 = (avG + avD) / 2, ar2 = (arG + arD) / 2, L = zv + zr;
       this.pente = (av2 - ar2) / L;
       const tg = Math.atan2(ar2 - av2, L), rl = Math.atan2((avG + arG) - (avD + arD), xv + xr + xv + xr);
-      const k = this.solTg === null || dt <= 0 ? 1 : lisser(dt, 14);
-      this.solTg = this.solTg === null ? tg : this.solTg + (tg - this.solTg) * k; this.solRl = this.solRl === null ? rl : this.solRl + (rl - this.solRl) * k;
-      this.pos.y = ar2 + (av2 - ar2) * zr / L;
+      const ySol = ar2 + (av2 - ar2) * zr / L, pose = this.solTg === null || dt <= 0;
+      /* Le saut. Posé, le véhicule monte et descend avec le sol : le sol lui donne une vitesse verticale (v x pente, la
+         pente prise sur l'empattement : un trottoir n'est pas un tremplin). La caisse garde cet élan : au sommet d'une
+         bosse ou sur une cassure prise trop vite en descente, le sol se dérobe sous elle et les roues le quittent. En l'air : la gravité seule, le nez pique un peu, plus d'adhérence (pas). Il retombe quand
+         il rejoint le sol : les ressorts encaissent (pompage, tangage), main.js fait la poussière et le bruit. */
+      if (pose || this.colle) { this.vy = 0; this.haut = 0; this.air = false; this.pos.y = ySol; }
+      else {
+        const vSol = borne(this.v * this.pente, -SAUT.vMax, SAUT.vMax);
+        if (this.haut <= 0) {
+          // posé : la caisse garde son élan vers le haut (il ne s'use que de `tenue` par seconde) ; si le sol se met à
+          // descendre sous elle de plus de `seuil`, elle le quitte avec cet élan
+          const elan = Math.abs(this.v) > SAUT.vMin ? Math.max(vSol, this.vy - SAUT.tenue * dt) : vSol;
+          if (elan - vSol > SAUT.seuil) { this.vy = elan; this.pos.y = Math.max(ySol, y + elan * dt); this.haut = this.pos.y - ySol; }
+          else { this.vy = elan; this.pos.y = ySol; }
+        } else {
+          this.vy -= SAUT.g * dt; const yN = y + this.vy * dt; // (y : où il était au pas d'avant)
+          if (yN <= ySol) { // il touche
+            const choc = vSol - this.vy;
+            if (this.air && choc > SAUT.doux) { this.atterri = choc; const c = Math.min(1, choc / 9); this.ppv -= c * 2.4 * K; this.tgv += c * 1.1 * K * (this.solTg < tg ? 1 : -0.6); this.cahot = Math.min(1, this.cahot + c); this.v *= 1 - 0.06 * c; }
+            this.vy = vSol; this.haut = 0; this.pos.y = ySol;
+          } else { this.pos.y = yN; this.haut = yN - ySol; }
+        }
+        const enAir = this.haut > SAUT.libre;
+        if (enAir && !this.air) { this.tgAir = borne((tg - this.solTg) / Math.max(dt, 1e-3) * 0.25, -0.5, 0.9) + 0.18; this.saute = 0; this.tSaut = 0; }
+        if (enAir) { this.saute = Math.max(this.saute, this.haut); this.tSaut += dt; }
+        this.air = enAir;
+      }
+      if (this.air) { this.solTg += this.tgAir * dt; this.tgAir += (0.35 - this.tgAir) * lisser(dt, 0.8); } // (en vol, le nez pique peu à peu ; le dévers est gardé)
+      else {
+        const k = pose ? 1 : lisser(dt, 14);
+        this.solTg = this.solTg === null ? tg : this.solTg + (tg - this.solTg) * k; this.solRl = this.solRl === null ? rl : this.solRl + (rl - this.solRl) * k;
+      }
     }
     m.groupe.position.set(this.pos.x, this.pos.y, this.pos.z); m.groupe.rotation.set(this.solTg, this.h, this.solRl);
     this.rotR += this.v * (1 - this.fm) * dt / D.rAr; this.rotA += this.v * dt / D.rAv; // frein à main : l'arrière ne tourne plus

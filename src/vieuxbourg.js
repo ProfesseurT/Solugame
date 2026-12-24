@@ -402,7 +402,8 @@ export function construireVieuxBourg(K) {
   // (24/12/2026, les coins vides) des buis en pot de part et d'autre de trois portes, au ras des façades (sans boîte : on
   // passe ; un objet de rue qui arrêterait devrait se renverser, mobilier.js : le banc quartier-eglise y veille)
   {
-    for (const [px, pz, dx, dz] of [[110.4, F.rue + 0.2, 1.25, 0], [111.4, F.cour + 0.2, 1.3, 0], [126.3, F.cour + 0.2, 1.25, 0]]) for (const sg of [-1, 1]) {
+    // (25/12/2026 : deux des trois paires retirées, on y entrait à pied : banc lissage-coeur et lissage-peripherie)
+    for (const [px, pz, dx, dz] of [[111.4, F.cour + 0.2, 1.3, 0]]) for (const sg of [-1, 1]) {
       const x = px + sg * dx, z = pz + sg * dz;
       bati.push(C(0.19, 0.14, 0.32, 8, '#9a5a3e', x, 0.16, z), teinter(S(0.24, '#ffffff', x, 0.52, z, 1, 0.95, 1, 1), '#4d6a34', T.feuillage));
     }

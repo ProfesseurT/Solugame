@@ -1805,6 +1805,7 @@ export const CARNET = {
     kmTracteur: { titre: 'Au pas du tracteur', texte: 'Rouler en tracteur.' },
     sport: { titre: 'Ça décoiffe', texte: 'Passer en mode sport.' },
     glisse: { titre: 'Tout en travers', texte: 'Tenir une glisse trois secondes.' },
+    saut: { titre: 'Les quatre roues en l\'air', texte: 'Décoller sur une bosse, et retomber sur ses roues.' },
     vrille: { titre: 'La belle endormie', texte: 'Prendre le volant de la Vrille.', indice: 'Une bâche, au fond d\'une grange, du côté du moulin.' },
     voiture: { titre: 'Je vous la ramène', texte: 'Emprunter une voiture.' },
     cuma: { titre: 'Matériel en commun', texte: 'Prendre une machine de la coopérative ou de la CUMA.' },

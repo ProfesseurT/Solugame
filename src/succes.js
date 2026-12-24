@@ -27,7 +27,7 @@ const LISTE = [
   ['taille-cep', 'domaine'], ['taille-rang', 'domaine', { paliers: [1, 5, 20] }], ['taille-parcelle', 'domaine'],
   ['eglise', 'village'], ['lumignon', 'village', { cache: true }], ['solumatic', 'village'], ['chateau', 'village'], ['tunnel', 'village'],
   ['chariot', 'village', { compte: 'chariots' }], ['velo', 'village'],
-  ['kmTracteur', 'volant', { paliers: KM, km: true }], ['sport', 'volant'], ['glisse', 'volant'], ['vrille', 'volant', { cache: true }],
+  ['kmTracteur', 'volant', { paliers: KM, km: true }], ['sport', 'volant'], ['glisse', 'volant'], ['saut', 'volant'], ['vrille', 'volant', { cache: true }],
   ['voiture', 'volant'], ['cuma', 'volant'], ['car', 'volant'], ['poteaux', 'volant', { paliers: [1, 10, 50] }], ['equipe', 'volant', { compte: 'equipes' }],
   ['caresses', 'betes', { paliers: [1, 10, 50] }], ['chat', 'betes'], ['calin', 'betes'], ['cadeau', 'betes', { cache: true }],
   ['photo', 'curiosites'], ['partage', 'curiosites'], ['danse', 'curiosites'], ['neige', 'curiosites', { cache: true }],

@@ -2379,7 +2379,16 @@ function conduire(dt, dtm, dernier = true) {
   // mission 2 : une parcelle finie, l'enjambeur s'arrête tout seul au bout (on la note avant la suivante : mission2.js)
   if (M === traitement && traitement.tArret > 0) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
+  tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
+  if (tr.atterri > 0) { // il retombe d'un saut : le bruit, la secousse, la poussière sous les roues
+    const k = Math.min(1, tr.atterri / 8); tr.atterri = 0;
+    son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.25 + 0.6 * k);
+    try { navigator.vibrate?.(30); } catch (_) { /* rien */ }
+    const teinte = tr.sol === 'asphalte' || tr.sol === 'paves' ? 0x8d8a86 : 0x9a8468;
+    for (let i = 0, n = 4 + Math.round(10 * k); i < n; i++) emettre(tr.pos.x + (Math.random() - 0.5) * 2, tr.pos.y + 0.15, tr.pos.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 4, 0.6 + Math.random() * 1.6 * k, (Math.random() - 0.5) * 4, 0.9, teinte, 0.5, 6);
+    window.dispatchEvent(new CustomEvent('tg-succes', { detail: 'saut' }));
+  }
   if (M === traitement) traitement.pas(dtm); // les rampes traitent les rangs qu'elles survolent
   if (!dernier) return;
   if (veh.genre === 'velo') {

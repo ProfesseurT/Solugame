@@ -296,6 +296,8 @@
 //             travers des rues) ; les lumières éteintes le jour, allumées la nuit, sans programme compilé ; les cheminées
 //             qui fument ; les traces de pas et de roues seulement dans la neige posée ; le bonhomme et les tas de neige
 //             seulement les jours de neige ; le palier faible ; le coût ; captures
+//   saut      le saut des véhicules (25/12/2026) : rien sur le plat ni sur un trottoir, on décolle dans les collines, on retombe,
+//             ni moteur ni direction en l'air, jamais avec une remorque, le succès
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
 // Sortie : texte sur la console ; captures dans essais/<dossier>/ ; code 1 si une erreur JS est apparue.
@@ -1715,9 +1717,9 @@ if (scenario === 'vitres') {
     VT.ok(`la voiture de la départementale à la lunette cassée, empruntée : sa jumelle a la lunette cassée (au volant : ${J.auVolant && J.veh !== anc} ; masque ${m ? m.userData.casse : '?'}, ${S.aire.toFixed(2)} m² de vitres, à ${S.ecart.toFixed(2)} m)`, J.auVolant && J.veh !== anc && m && m.userData.casse === 2 && S.aire > 0.5 && S.ecart < 1.2);
     // l'ancienne, laissée : menée dans un pré (hors des routes), puis on s'en va loin
     VT.descendre(); CL.remonter(); // (au volant de l'empruntée)
+    const n0 = CL.GAREES.length; // (compté avant de la laisser : le jeu peut la rendre garée dès les premières images, selon où en est son compte à rebours)
     anc.p.placer(-140, 60, 0); CL.step(2);
     CL.teleporter(150, 11.7, Math.PI / 2); CL.step(3);
-    const n0 = CL.GAREES.length;
     for (let i = 0; i < 6 && CL.jeu.vehicules.includes(anc); i++) { CL.laisserVoitures(1); CL.step(2); }
     const g = CL.GAREES.find(q => CL.GAREES.indexOf(q) >= n0 && Math.hypot(q.x + 140, q.z - 60) < 3);
     const Sg = g ? VT.sur(g.m, g.x, g.z) : { aire: 0, ecart: 99 };
@@ -18686,6 +18688,43 @@ if (scenario === 'noel') {
   await photo('place-jour', 'place', 4, 10, 'beau'); await photo('place-soir', 'place', 4, 18.75, 'beau'); await photo('place-nuit', 'place', 4, 22, 'beau'); await photo('place-neige', 'place', 5, 10, 'neige'); await photo('place-neige-nuit', 'place', 5, 21, 'neige');
   await photo('entree', 'entree', 0, 17.5, 'beau'); await photo('rue-nuit', 'rue', 4, 22, 'beau'); await photo('rue-matin', 'rue', 5, 8, 'givre'); await photo('marche', 'marche', 4, 10, 'beau'); await photo('marche-nuit', 'marche', 4, 22, 'beau');
   await photo('domaine-nuit', 'domaine', 4, 22, 'beau'); await photo('ecole-neige', 'ecole', 5, 10, 'neige'); await photo('chateau-nuit', 'chateau', 4, 22, 'beau');
+}
+
+if (scenario === 'saut') {
+  // Le saut des véhicules (vehicules.js SAUT, 25/12/2026 ; Teddy : « permettre aux véhicules de sauter quand on passe sur une
+  // bosse ou quand on va trop vite en descente sur une bosse ») : en van, à fond. Sur le plat et en travers d'un trottoir,
+  // les roues ne quittent pas le sol ; dans les collines, lancé, on décolle (plus de 10 cm), on retombe sur ses roues,
+  // l'atterrissage est annoncé (atterri) puis effacé par main.js ; en l'air, ni moteur ni direction (la vitesse ne monte
+  // pas, le cap ne tourne pas) ; avec `colle` (une remorque attelée), jamais ; le succès du carnet.
+  const r = await ev(() => {
+    CL.jouer(); CL.step(30); CL.remonter('van'); const tr = CL.tr, o = {};
+    let succes = 0; addEventListener('tg-succes', e => { if (e.detail === 'saut') succes++; });
+    const essai = (x, z, h, n, colle) => {
+      CL.teleporter(x, z, h); CL.step(5); CL.ctrl.ky = -1; tr.sansSaut = !!colle;
+      const R = { sauts: 0, haut: 0, vol: 0, sous: 0, gain: 0, cap: 0, vmax: 0 }; let air = false, v0 = 0, h0 = 0;
+      for (let i = 0; i < n; i++) {
+        CL.step(1);
+        if (tr.air && !air) { R.sauts++; v0 = Math.abs(tr.v); h0 = tr.h; }
+        if (tr.air) { R.haut = Math.max(R.haut, tr.haut); R.vol = Math.max(R.vol, tr.tSaut); R.gain = Math.max(R.gain, Math.abs(tr.v) - v0); R.cap = Math.max(R.cap, Math.abs(tr.h - h0)); }
+        R.sous = Math.min(R.sous, tr.pos.y - CL.relief.sol(tr.pos.x, tr.pos.z, tr.pos.y)); R.vmax = Math.max(R.vmax, Math.abs(tr.v)); air = tr.air;
+      }
+      CL.ctrl.ky = 0; for (let i = 0; i < 90; i++) CL.step(1);
+      R.fin = [tr.air, tr.haut, tr.atterri]; return R;
+    };
+    o.plat = essai(0, 4, Math.PI / 2, 600); o.trottoir = essai(80, 14, Math.PI, 300);
+    o.colline = essai(100, 330, Math.PI, 900); o.ouest = essai(-240, 240, Math.PI * 0.75, 900);
+    o.succes = succes;
+    o.colle = essai(100, 330, Math.PI, 900, true);
+    return o;
+  });
+  const f2 = v => v.toFixed(2);
+  ok(r.plat.sauts === 0 && r.plat.haut === 0 && r.trottoir.sauts === 0, `sur le plat de la départementale (${r.plat.vmax.toFixed(1)} m/s) et en travers d'un trottoir : les roues ne quittent pas le sol (${r.plat.sauts} et ${r.trottoir.sauts} sauts)`);
+  ok(r.colline.sauts >= 1 && r.colline.haut > 0.1 && r.ouest.sauts >= 1 && r.ouest.haut > 0.1, `dans les collines, lancé (${r.colline.vmax.toFixed(1)} et ${r.ouest.vmax.toFixed(1)} m/s) : on décolle (${r.colline.sauts} et ${r.ouest.sauts} sauts, ${f2(r.colline.haut)} et ${f2(r.ouest.haut)} m de haut, ${f2(r.colline.vol)} et ${f2(r.ouest.vol)} s en l'air)`);
+  ok(r.colline.haut < 3 && r.ouest.haut < 3 && r.colline.sous > -0.5 && r.ouest.sous > -0.5, `un saut reste un saut (moins de 3 m), jamais sous le sol (${f2(r.colline.sous)} m au plus bas, au milieu de l'empattement sur une crête)`);
+  ok(r.colline.gain < 0.05 && r.colline.cap < 0.02 && r.ouest.gain < 0.05, `en l'air, ni moteur ni direction : la vitesse ne monte pas (${f2(r.colline.gain)} m/s), le cap ne tourne pas (${r.colline.cap.toFixed(3)} rad)`);
+  ok(!r.colline.fin[0] && r.colline.fin[1] === 0 && r.colline.fin[2] === 0, `arrêté : retombé sur ses roues (en l'air : ${r.colline.fin[0]}), l'atterrissage lu par le jeu puis effacé (${r.colline.fin[2]})`);
+  ok(r.succes >= 1, `le succès du carnet est prévenu (« saut », ${r.succes} fois)`);
+  ok(r.colle.sauts === 0 && r.colle.haut === 0, `une remorque attelée (colle) : jamais de saut (${r.colle.sauts})`);
 }
 
 if (scenario === 'post') {
