@@ -79,7 +79,10 @@ await ev(() => {
       const ouvrir = k => { const q = gl.createQuery(); gl.beginQuery(T, q); ouverte = q; im[k].push(q); };
       const fermer = () => { if (ouverte) { gl.endQuery(T); ouverte = null; } };
       sm.render = function (...a) { fermer(); ouvrir('ombre'); smr0.apply(this, a); fermer(); ouvrir('reste'); };
-      R.render = function (...a) { im = { ombre: [], reste: [] }; images.push(im); ouvrir('reste'); render0.apply(this, a); fermer(); };
+      // (le post-traitement, rendu.js, rappelle renderer.render pour ses passes : une seule requête ouverte à la fois, celle de
+      // l'image entière ; sans cela, les requêtes imbriquées rendaient n'importe quoi au palier haut : 60 ms, 27/12/2026)
+      let prof = 0;
+      R.render = function (...a) { if (prof) { render0.apply(this, a); return; } prof = 1; im = { ombre: [], reste: [] }; images.push(im); ouvrir('reste'); try { render0.apply(this, a); } finally { fermer(); prof = 0; } };
       CL.profil(n);
       R.render = render0; sm.render = smr0;
     },
@@ -139,6 +142,15 @@ const ENDROITS = [
   // le village du château, 13 h : terrasses, serveurs, touristes
   ['chateau', () => { const C = CL.relief.CHATEAU; CL.jeu.minutes = 13 * 60; CL.teleporter(C.x, C.z - 24, 0); CL.step(240); }],
   ['vignes', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(-130, 60, 0); CL.step(90); }],
+  // (27/12/2026, le lot du moteur : la ville qui a grossi) la rue du Pressoir vers l'est, la place du Marché, le stade le
+  // soir (18 h 30, les projecteurs), la Croix-Verte, les Varennes, la coopérative, et au volant du van, à fond sur la
+  // départementale vers le bourg (le véhicule roule pendant la mesure : elle traverse la ville, la même d'une page à l'autre)
+  ['pressoir', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(60, 60, Math.PI / 2); CL.step(240); }],
+  ['marche', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(70, 58, Math.PI); CL.step(240); }],
+  ['stade', () => { CL.jeu.minutes = 18 * 60 + 30; CL.teleporter(54, 146, Math.PI / 2); CL.step(240); }],
+  ['croixverte', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(-150, 134, Math.PI / 2); CL.step(240); }],
+  ['varennes', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(-10, -125, Math.PI / 2); CL.step(240); }],
+  ['coop', () => { CL.jeu.minutes = 10 * 60; CL.teleporter(112, -300, Math.PI / 2); CL.step(240); }],
   // la nuit au bourg et sur la place, le samedi 12 à 22 h (24/12/2026, noel.js : tout le décor de Noël, ses lumières)
   ['bourg-nuit', () => { CL.jeu.minutes = 4 * 1440 + 22 * 60; CL.teleporter(60, 10, Math.PI / 2); CL.step(120); }],
   ['place-nuit', () => { CL.jeu.minutes = 4 * 1440 + 22 * 60; CL.teleporter(95, -30, Math.PI); CL.step(120); }],
@@ -149,8 +161,13 @@ const ENDROITS = [
     const J = CL.jeu, Q = CL.portes; J.minutes = Q.jourJ * 1440 + 19 * 60 + 45; CL.step(60 * 30);
     CL.teleporter(-89.5, -46, -Math.PI / 2); CL.step(30);
   }],
+  ['volant', () => {
+    CL.jeu.minutes = 10 * 60; const p = CL.vehicule('van').p.pos; CL.teleporter(p.x + 2.2, p.z, 0); CL.step(3); CL.agir(); CL.finirGeste();
+    CL.teleporter(-170, 10, Math.PI / 2); CL.ctrl.ky = -1; CL.step(120);
+  }],
   // dedans, chez Solumatic, un jeudi à 10 h (tout le monde là)
   ['solumatic', () => {
+    if (CL.jeu.auVolant) { CL.ctrl.ky = 0; CL.step(300); CL.agir(); CL.finirGeste(); CL.step(10); } // (descendu du van de l'endroit d'avant)
     const LS = CL.monde.lieux.solumatic, J = CL.jeu; J.minutes = 2 * 1440 + 10 * 60;
     CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(30); CL.agir(); CL.finirGeste(); CL.step(240);
   }],
@@ -200,6 +217,7 @@ for (const [nom, prep] of ENDROITS) {
 const ligne = (n, r) => r.erreur ? `${n.padEnd(10)} ${r.erreur}` : `${n.padEnd(10)} jeu ${r.jeu.toFixed(2)} part ${r.particules.toFixed(2)} avantR ${r.avantRendu.toFixed(2)} hud ${r.hud.toFixed(2)} rendu ${r.rendu.toFixed(2)} (attente ${r.gpu.toFixed(2)}) | carte graphique ${r.gpuImage} ms dont ombre ${r.gpuOmbre} | ${r.calls} appels ${(r.tri / 1000).toFixed(0)} k tri | ${r.mat} mat | dom ${r.dom}/img | ${r.koImage} Ko/img | ${r.info}`;
 console.log(`${taille}, processeur x${LENT}, palier ${forcer} (choisi : ${choisi})`);
 console.log(`démarrage : accueil ${demarrage.fcp} ms, moteur prêt ${demarrage.debut} ms, monde construit en ${demarrage.construction} ms, personnages +${demarrage.persos} ms, script fini +${demarrage.script} ms, image 3D prête ${demarrage.pret} ms`);
+if (demarrage.etapes) console.log('étapes (ms depuis le début du script) : ' + Object.entries(demarrage.etapes).map(([k, v]) => k + ' ' + v).join(', '));
 console.log('mémoire accueil', JSON.stringify(memAccueil));
 for (const [n, r] of Object.entries(res)) {
   console.log(ligne(n, r));

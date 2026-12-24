@@ -44,3 +44,5 @@ relief.js (`COTEAU`, `CLOS`, `dansCoteau`, `aHameau`, `COURS`, `chausseeH` ; une
 
 (26/12/2026) `logis` et `plaque4` sont exportés : faubourgs.js (les faubourgs du sud-ouest) s'en sert.
 (27/12/2026) `logis` accepte `murT` (la matière du mur) et `toitG` (un autre toit : les croupes de vieuxbourg.js) : clos.js s'en sert.
+
+(27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque hameau, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).

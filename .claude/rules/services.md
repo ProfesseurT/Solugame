@@ -63,3 +63,5 @@ Palier haut, 1280 x 720, `COUT=1`, avant (le bloc) puis après ; appels de dessi
 ## Ce qui reste
 
 Les fenêtres d'étage de la poste et de la boucherie ne s'allument pas pièce par pièce (une seule, toujours) ; pas de fumée ni de décor de Noël ici ; pas de cycliste sur la rocade ; la buvette reste fermée ; la salle des fêtes n'a pas d'intérieur.
+
+(27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque zone, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).
