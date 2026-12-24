@@ -64,15 +64,19 @@ const AFFICHES = (c, W, H) => {
   for (const [f, x, y, w, h] of P) { c.fillStyle = f; c.fillRect(W * x, H * y, W * w, H * h); c.fillStyle = '#3b3f46'; c.fillRect(W * (x + 0.03), H * (y + 0.04), W * (w - 0.06), H * 0.05); c.fillStyle = '#8d9196'; for (let k = 0; k < 4; k++) if (y + 0.14 + k * 0.07 < y + h - 0.04) c.fillRect(W * (x + 0.03), H * (y + 0.14 + k * 0.07), W * (w - 0.06 - 0.04 * (k % 2)), H * 0.02); }
 };
 
-export function construireFaubourgs(K) {
+/* ---------------------------------------------------------------- les outils d'un quartier d'habitations
+   (27/12/2026 : partagés avec midi.js.) Les sols, les clôtures, les maisons, les terrains, ce qu'on renverse (rang : leur
+   rang au registre du mobilier), les maillages d'un quartier ; o : { rang, graine (son tirage au sort), sols (relief.js : la
+   nature de ses sols), lieux (maisons, garees, flaques, fenetres, reperes, mobilier), vie (les fiches de vie des terrains,
+   par id) }. ouvrir(zone, i) : la zone { nom, G, D, S, LO, F, poteaux } où l'on dessine, son numéro ; mailler(zones). */
+export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE } = K;
-  const rr = hasard(261226); // (son propre tirage au sort : rien ne bouge ailleurs)
-  const boites = [], garees = [], flaques = [], reperes = [];
-  const lieux = { carriers: { vie: [] }, croix: { vie: {} }, maisons: [], garees, flaques, noms: NOMS, mobilier: [], fenetres: [], reperes, plan: { RUE, GV, IMP, PLACE } }, reseau = [];
+  const rr = hasard(graine), boites = [], { garees, flaques, reperes } = lieux;
   const ANG_F = { S: 0, N: Math.PI, E: Math.PI / 2, O: -Math.PI / 2 };
-  const quartier = nom => ({ nom, G: [], D: [], S: [], LO: [], F: [], poteaux: [] });
+  const zone = nom => ({ nom, G: [], D: [], S: [], LO: [], F: [], poteaux: [] });
   let H = null, IQ = 0;
-  const neuf6 = it => { it.rang = 6; lieux.mobilier.push(it); return it; }; // (au bout du registre : mobilier.js, Mobilier)
+  const ouvrir = (h, i) => { H = h; IQ = i; return h; };
+  const neuf = it => { it.rang = rang; lieux.mobilier.push(it); return it; }; // (au bout du registre : mobilier.js, Mobilier)
   const repere = (id, nom, genre, x, z) => reperes.push({ id, nom, genre, x, z });
   // une boîte de collision [x0, z0, x1, z1, haut (elle compte pour la caméra), h (on l'enjambe : saut.js)] ; it : un meuble
   // qu'on renverse (sa boîte lui revient quand elle est posée)
@@ -83,7 +87,7 @@ export function construireFaubourgs(K) {
   // un sol à plat (son dessus à dy : relief.js, dalle ; les pieds et les roues s'y posent) ; nature : pour natureSol
   const sole = (x0, z0, x1, z1, c, dy = 0.04, ty, nature) => {
     const g = B(x1 - x0, 0.06, z1 - z0, c, (x0 + x1) / 2, dy - 0.03, (z0 + z1) / 2); H.S.push(ty === undefined ? g : teinter(g, c, ty));
-    dalle([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], dy); sansHerbe(x0, z0, x1, z1, 0.15); if (nature) SOLS_F.push([x0, z0, x1, z1, nature]);
+    dalle([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], dy); sansHerbe(x0, z0, x1, z1, 0.15); if (nature) sols.push([x0, z0, x1, z1, nature]);
   };
   const bordure = (x0, z0, x1, z1) => { H.S.push(B(Math.abs(x1 - x0) + 0.14, 0.15, Math.abs(z1 - z0) + 0.14, BORD, (x0 + x1) / 2, 0.055, (z0 + z1) / 2)); };
   // une chaussée le long d'une ligne de points [x, z, demi-largeur] : ses dalles, sa nature
@@ -99,7 +103,7 @@ export function construireFaubourgs(K) {
       const Q = [G[i], G[i + 1], D[i + 1], D[i]];
       at.quad(...Q.map(([x, z]) => [x, dy, z]), c, ty, [0, 1, 0]); dalle(Q, dy);
       const xs = Q.map(q => q[0]), zs = Q.map(q => q[1]), R = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
-      sansHerbe(...R, 0.2); if (nature) SOLS_F.push([...R, nature]);
+      sansHerbe(...R, 0.2); if (nature) sols.push([...R, nature]);
     }
     H.S.push(...at.geos());
   };
@@ -128,14 +132,14 @@ export function construireFaubourgs(K) {
   };
   // la boîte aux lettres sur son poteau, sa porte vers rot ; la poubelle à roulettes (jaune : le bac de tri) ; renversables
   const boiteAuxLettres = (bx, bz, rot, cb, y) => {
-    const vx = Math.sin(rot), vz = Math.cos(rot), it = neuf6(renversable('boite', bx, bz));
+    const vx = Math.sin(rot), vz = Math.cos(rot), it = neuf(renversable('boite', bx, bz));
     H.G.push(...it.geos(B(0.08, 1.05, 0.08, '#4a3324', bx, y + 0.52, bz), B(0.42, 0.3, 0.27, cb, bx - vx * 0.015, y + 1.15, bz - vz * 0.015, rot)),
       ...it.abattant(bx + vx * 0.15, y + 1.0, bz + vz * 0.15, vz, -vx, 1.75, B(0.42, 0.3, 0.03, cb, bx + vx * 0.135, y + 1.15, bz + vz * 0.135, rot), B(0.3, 0.025, 0.015, '#d9cdb2', bx + vx * 0.155, y + 1.2, bz + vz * 0.155, rot)));
     boite(bx - 0.2, bz - 0.2, bx + 0.2, bz + 0.2, false, 0, it);
     return it;
   };
   const poubelle = (x, z, rot, jaune, y, gris = false) => {
-    const vx = Math.sin(rot), vz = Math.cos(rot), P = (lx, lz) => [x + lx * vz + lz * vx, z + lz * vz - lx * vx], it = neuf6(renversable('poubelle', x, z));
+    const vx = Math.sin(rot), vz = Math.cos(rot), P = (lx, lz) => [x + lx * vz + lz * vx, z + lz * vz - lx * vx], it = neuf(renversable('poubelle', x, z));
     const cuve = gris ? '#55595f' : '#3d5a4a', cou = jaune ? '#d6a92a' : gris ? '#3f4348' : '#2f4a3c', [hx, hz] = P(0, -0.36), [ax, az] = P(-0.28, -0.27), [bx, bz] = P(0.28, -0.27), [cx, cz] = P(0, -0.37);
     H.G.push(...it.geos(B(0.58, 0.95, 0.68, cuve, x, y + 0.48, z, rot), B(0.48, 0.04, 0.04, cou, hx, y + 0.9, hz, rot), C(0.09, 0.09, 0.05, 8, '#1d1d1d', ax, y + 0.09, az, 'x', rot), C(0.09, 0.09, 0.05, 8, '#1d1d1d', bx, y + 0.09, bz, 'x', rot)),
       ...it.abattant(cx, y + 0.95, cz, -vz, vx, 1.9, B(0.62, 0.06, 0.74, cou, x, y + 0.98, z, rot)));
@@ -144,19 +148,19 @@ export function construireFaubourgs(K) {
     const a0 = contact.a.length; contact.tache(x, z, ex, ez * 0.93, 0.3, y + 0.07); it.tache(a0, contact.a.length);
     return it;
   };
-  const corbeille = (x, z, y = 0) => { const it = neuf6(renversable('corbeille', x, z)); H.G.push(...it.geos(C(0.24, 0.22, 0.75, 10, '#2f5d3a', x, y + 0.45, z), C(0.02, 0.02, 0.1, 4, ANTH, x, y + 0.04, z), C(0.25, 0.25, 0.05, 10, '#24482f', x, y + 0.85, z))); boite(x - 0.25, z - 0.25, x + 0.25, z + 0.25, false, 0, it); };
+  const corbeille = (x, z, y = 0) => { const it = neuf(renversable('corbeille', x, z)); H.G.push(...it.geos(C(0.24, 0.22, 0.75, 10, '#2f5d3a', x, y + 0.45, z), C(0.02, 0.02, 0.1, 4, ANTH, x, y + 0.04, z), C(0.25, 0.25, 0.05, 10, '#24482f', x, y + 0.85, z))); boite(x - 0.25, z - 0.25, x + 0.25, z + 0.25, false, 0, it); };
   // un poteau de panneau (renversable) : ses faces de l'atlas (posées juste avant), ses morceaux
-  const panneau = (x, z, faces, ...geos) => { const it = neuf6(renversable('panneau', x, z)); for (const f of faces) it.face(f); H.G.push(...it.geos(...geos)); boite(x - 0.12, z - 0.12, x + 0.12, z + 0.12, false, 0, it); sansHerbe(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 0.05); return it; };
+  const panneau = (x, z, faces, ...geos) => { const it = neuf(renversable('panneau', x, z)); for (const f of faces) it.face(f); H.G.push(...it.geos(...geos)); boite(x - 0.12, z - 0.12, x + 0.12, z + 0.12, false, 0, it); sansHerbe(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 0.05); return it; };
   // le lampadaire des rues neuves (mât anthracite, tête plate, le bras vers (dx, dz)) ; le réverbère de la place (fonte
   // noire, une lanterne) ; leur flaque de lumière, la nuit
   const lampadaire = (x, z, dx, dz, y = 0) => {
-    const it = neuf6(renversable('lampadaire', x, z)), h = 5.6, ex = x + dx * 1.1, ez = z + dz * 1.1;
+    const it = neuf(renversable('lampadaire', x, z)), h = 5.6, ex = x + dx * 1.1, ez = z + dz * 1.1;
     H.G.push(...it.geos(C(0.065, 0.1, h, 8, ANTH, x, y + h / 2, z), C(0.15, 0.17, 0.5, 8, ANTH, x, y + 0.25, z), B(Math.abs(dx) * 1.1 + 0.07, 0.07, Math.abs(dz) * 1.1 + 0.07, ANTH, (x + ex) / 2, y + h - 0.05, (z + ez) / 2), B(dx ? 0.62 : 0.3, 0.13, dz ? 0.62 : 0.3, ANTH, ex, y + h - 0.08, ez), teinter(B(dx ? 0.5 : 0.22, 0.04, dz ? 0.5 : 0.22, LAMPE, ex, y + h - 0.16, ez), LAMPE, T.lampe)));
     boite(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false, 0, it); flaques.push([ex + dx * 0.4, ez + dz * 0.4, 5.5, [it]]); sansHerbe(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0);
     return it;
   };
   const reverbere = (x, z, dx, dz, y = 0) => {
-    const it = neuf6(renversable('reverbere', x, z));
+    const it = neuf(renversable('reverbere', x, z));
     H.G.push(...it.geos(C(0.07, 0.1, 4.6, 6, NOIR, x, y + 2.3, z), C(0.14, 0.18, 0.6, 6, NOIR, x, y + 0.3, z), B(dx ? 1.1 : 0.12, 0.08, dx ? 0.12 : 1.1, NOIR, x + dx * 0.5, y + 4.6, z + dz * 0.5), teinter(B(0.34, 0.22, 0.34, LAMPE, x + dx, y + 4.45, z + dz), LAMPE, T.lampe), B(0.44, 0.06, 0.44, NOIR, x + dx, y + 4.59, z + dz)));
     boite(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false, 0, it); flaques.push([x + dx * 1.2, z + dz * 1.2, 5.0, [it]]);
     return it;
@@ -241,7 +245,7 @@ export function construireFaubourgs(K) {
     if (o.garee) garees.push([...W((c0 + c1) / 2, o.gareeV ?? Math.min(cv - 2.6, 3.4)), o.rot + (o.gareeNez ? Math.PI : 0), o.garee, 0.05]);
     const auto0 = o.garee ? W((c0 + c1) / 2, o.gareeV ?? Math.min(cv - 2.6, 3.4)) : null;
     Lt.vie = { id: o.id, auto0, portillon: W(up, -0.85), boite: W(ub, -0.95), bac: W(ub + 0.95, -1.1), cour: W((c0 + c1) / 2, -0.9), auto: W(cote > 0 ? c1 - 0.2 : c0 + 0.2, Math.min(cv - 2.6, 3.4)), seuil: W(up, F - 0.7) };
-    lieux.croix.vie[o.id] = Lt.vie;
+    vie[o.id] = Lt.vie;
     if (o.plus) o.plus(Lt, m);
     return Lt;
   };
@@ -274,9 +278,6 @@ export function construireFaubourgs(K) {
   // le fil à linge : deux poteaux, le fil, des draps et du linge (figés : il gèle)
   const linge = (x0, z0, x1, z1) => { for (const [x, z] of [[x0, z0], [x1, z1]]) { H.G.push(B(0.07, 1.9, 0.07, '#8d9196', x, 0.95, z)); boite(x - 0.1, z - 0.1, x + 0.1, z + 0.1); } H.D.push(B(Math.abs(x1 - x0) + 0.02, 0.015, Math.abs(z1 - z0) + 0.02, '#c9ccd1', (x0 + x1) / 2, 1.85, (z0 + z1) / 2)); const lx = Math.abs(x1 - x0) > Math.abs(z1 - z0); for (const [t, w, hh, c] of [[0.22, 1.1, 0.95, '#f4f1ea'], [0.52, 0.6, 0.6, '#b9c7d6'], [0.76, 0.7, 0.75, '#e6c9c0']]) H.G.push(B(lx ? w : 0.03, hh, lx ? 0.03 : w, c, x0 + (x1 - x0) * t, 1.84 - hh / 2, z0 + (z1 - z0) * t)); };
 
-  carriers();
-  croixVerte();
-
   /* -- les maillages : par quartier, de près (le décor et son ombre, les détails, les sols, les fils) et de loin (la silhouette) */
   const maillage = (liste, nom, ombre = true) => {
     const plages = [];
@@ -296,8 +297,9 @@ export function construireFaubourgs(K) {
     geo.computeBoundingBox(); geo.computeBoundingSphere();
     return m;
   };
+  const mailler = zones => {
   const groupes = [];
-  for (const h of [lieux.carriers.h, lieux.croix.h]) {
+  for (const h of zones) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
@@ -316,16 +318,32 @@ export function construireFaubourgs(K) {
     groupes.push({ nom: h.nom, proche, loin, gros, det, sols, fils, boite: bx });
     for (const l of [h.G, h.D, h.S, h.LO, h.F]) l.length = 0;
   }
-  delete lieux.carriers.h; delete lieux.croix.h;
   // les collisions, posées une fois les herbes semées
   plusTard.push(() => { for (const q of boites) { const bo = lier(q, col.boite(q[0], q[1], q[2], q[3])); bo.haut = q[4]; if (q[5]) bo.h = q[5]; } boites.length = 0; });
+  return groupes;
+  };
+  return { rr, zone, ouvrir, neuf, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, ruban, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, lampadaire, reverbere, arbre, fil, banc, rangee, COUL_BOITES, pioche, lot, cloture, terrain, terrasse, abri, potager, fruitier, bucher, linge };
+}
+
+export function construireFaubourgs(K) {
+  const { atlas, plan, planter, contact } = K;
+  const garees = [], flaques = [], reperes = [];
+  const lieux = { carriers: { vie: [] }, croix: { vie: {} }, maisons: [], garees, flaques, noms: NOMS, mobilier: [], fenetres: [], reperes, plan: { RUE, GV, IMP, PLACE } }, reseau = [];
+  const O = outilsQuartier(K, { rang: 6, graine: 261226, sols: SOLS_F, lieux, vie: lieux.croix.vie }); // (son propre tirage au sort : rien ne bouge ailleurs)
+  const { rr, zone, ouvrir, neuf: neuf6, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, ruban, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, lampadaire, reverbere, arbre, fil, banc, rangee, COUL_BOITES, pioche, lot, terrain, terrasse, abri, potager, fruitier, bucher, linge } = O;
+  let H = null;
+  const ZONES = [zone(NOMS.carriers), zone(NOMS.croix)];
+
+  carriers();
+  croixVerte();
+  const groupes = mailler(ZONES);
   return { lieux, reseau, groupes };
 
   /* ================================================================ Le Faubourg des Carriers
      La rue des Carriers : de la départementale (sa bouche, à l'est du parking du Relais de la Croisée) au virage de la
      Croix-Verte. À l'ouest, le trottoir et les six maisons mitoyennes ; à l'est, le bas-côté, les poteaux, la vigne. */
   function carriers() {
-    H = quartier(NOMS.carriers); lieux.carriers.h = H; IQ = 0;
+    H = ouvrir(ZONES[0], 0);
     const R = RUE;
     /* -- la chaussée : la bouche (elle recouvre la ligne de rive de la départementale, ouverte), ses pans coupés, le
        cédez-le-passage ; puis elle glisse vers l'ouest derrière le relais et file droit jusqu'au virage */
@@ -460,7 +478,7 @@ export function construireFaubourgs(K) {
      Sur le plat (y = 0). La rue de la Croix-Verte, d'ouest en est (GV) ; l'impasse des Vendangeurs, vers le sud (IMP) ;
      la place du Tilleul, au nord de la rue. Les terrains : terrain(). */
   function croixVerte() {
-    H = quartier(NOMS.croix); lieux.croix.h = H; IQ = 1;
+    H = ouvrir(ZONES[1], 1);
     const G = GV, I = IMP, RQ = I.raquette, P = PLACE;
     repere('croix-verte', NOMS.croix, 'quartier', -122, 142); repere('rue-croix-verte', NOMS.rueV, 'rue', -138, G.z); repere('impasse-vendangeurs', NOMS.impasse, 'rue', I.x, 152);
     repere('place-tilleul', NOMS.place, 'lieu', -111.5, 121.5); repere('lavoir', NOMS.lavoir, 'lieu', -149, 166); repere('boules', 'Le terrain de boules', 'lieu', -114, 115.6);
