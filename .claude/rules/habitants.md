@@ -58,3 +58,5 @@ Déplacer un meuble, un mur ou une voiture garée de ces quartiers : relancer le
 (27/12/2026) Un quartier de plus, `jardin` (jardin.js `quartier`, `lieux.jardin.quartier`) : Isidore le jardinier, Léontine sur son banc, quatre promeneurs, six moineaux ; pas de fenêtres.
 
 (27/12/2026, la passe d'ensemble) `parler` se tait pour celui que rencontres.js suit (`p.rc.actif`) : c'est elle qui salue, avec ses mots à lui (rencontres.md). Cinq habitants portaient le prénom d'un prospect : Karim, Bernard, Solange, Paulette et Enzo (leurs clés gardées) s'appellent Nabil, Roland, Armelle, Georgette et Mattéo. Le Clos des Varennes n'est plus une impasse : trois répliques (Sylvie, Colette) le disent.
+
+(28/12/2026) Un quartier de plus, `ilot` (ilot.js : `lieux.ilot.quartier`, treize habitants nommés, sept flâneurs, des moineaux, un chat) et son groupe de fenêtres, à la suite de tous les autres (les tirages d'avant ne bougent pas).

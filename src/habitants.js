@@ -208,7 +208,7 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.nord ? L.nord.quartiers : []), ...(L.midi ? L.midi.quartiers : []), ...(L.jardin ? [L.jardin.quartier] : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
+  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.nord ? L.nord.quartiers : []), ...(L.midi ? L.midi.quartiers : []), ...(L.jardin ? [L.jardin.quartier] : []), ...(L.ilot ? [L.ilot.quartier] : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
 }
 /* (26/12/2026) Les faubourgs du sud-ouest (faubourgs.js) : le Faubourg des Carriers (Fernand sur le banc de la placette,
    Nadia qui balaie son seuil, Bruno qui charge sa voiture le samedi et l'astique le dimanche, la causette du soir sur le
@@ -753,7 +753,7 @@ class Fenetres {
     this.groupes = [];
     const geo = new THREE.PlaneGeometry(1, 1);
     for (const [nom, liste, x, z] of [['bourg', vb, 140, -80], ['coteau', ha.filter(f => f[6] === 0), -24, -270], ['clos', ha.filter(f => f[6] === 1), 70, -150],
-      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : []), ...(L.nord ? [['hauts', L.nord.fenetres.filter(f => f[6] === 0), 80, -97], ['garenne', L.nord.fenetres.filter(f => f[6] === 1), 115, -160]] : []), ...(L.midi ? [['midi-moulin', L.midi.fenetres.filter(f => f[6] === 0), -14, 135], ['midi-avenue', L.midi.fenetres.filter(f => f[6] === 1), 44, 131]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
+      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : []), ...(L.nord ? [['hauts', L.nord.fenetres.filter(f => f[6] === 0), 80, -97], ['garenne', L.nord.fenetres.filter(f => f[6] === 1), 115, -160]] : []), ...(L.midi ? [['midi-moulin', L.midi.fenetres.filter(f => f[6] === 0), -14, 135], ['midi-avenue', L.midi.fenetres.filter(f => f[6] === 1), 44, 131]] : []), ...(L.ilot ? [['ilot', L.ilot.fenetres, 22, 62]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
       if (!liste.length) continue;
       const im = new THREE.InstancedMesh(geo, MAT_FENETRE, liste.length), col = new THREE.Color();
       im.name = 'fenêtres allumées, ' + nom; im.frustumCulled = false; im.visible = false; im.matrixAutoUpdate = false; im.renderOrder = 2;

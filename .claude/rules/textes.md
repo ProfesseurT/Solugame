@@ -48,3 +48,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (27/12/2026) `TRAVAUX_DOMAINE` (travaux.js : les six travaux, le tableau, l'appli Missions, les répliques ; ce qui est dit du métier en tête du bloc) ; `CARNET.succes` : les neuf succès des travaux, la statistique `tvFaits`. (`TRAVAUX` reste le bloc des services techniques.)
 
 (27/12/2026, la passe d'ensemble) Relu pour la ville d'aujourd'hui : Solumatic est « aux Coteaux, à la sortie du bourg » (`RENCONTRES.sujets`), plus « dans la zone » ; les maisons neuves ne sont plus « derrière l'église » ; le Clos des Varennes n'est plus une impasse ; prénoms en double levés (habitants.md, rencontres.md).
+
+(28/12/2026) `HABITANTS` : les treize habitants de l'îlot des Vendangeurs (ilot.js), à la fin ; aucun prénom déjà pris (le banc `ilot` le vérifie dans tout `src/`).

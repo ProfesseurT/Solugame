@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier, camion } from './engins.js';
 import { terrain, dalle, SOLS_S, AXE_S } from './relief.js';
+import { PLAN_I } from './ilot.js';
 import { hasard, ferie } from './outils.js';
 import { lod, QUARTIER } from './lod.js';
 import { renversable, lier } from './mobilier.js';
@@ -472,7 +473,8 @@ export function construireServices(K) {
     // les trottoirs : à l'ouest d'un bout à l'autre ; à l'est le long de la place, puis près de l'avenue ; entre les deux, une
     // bordure basse et l'herbe ; les deux arrondis de la rue du Pressoir
     const xt = AX - U.demi, xe = AX + U.demi, r = 3;
-    trottoir(xt - 2, 34, xt, z1 - 2.5); bordure(xt, 34, xt, z1 - 2.5);
+    // (28/12/2026 : ouverts devant la rue de la Serpette et la rue des Sarments, V3 et V2 ; leurs arrondis sont à ilot.js)
+    { let a = 34; for (const [b0, b1] of [...PLAN_I.bouches, [z1 - 2.5, 0]]) { trottoir(xt - 2, a, xt, b0); bordure(xt, a, xt, b0); a = b1; } }
     trottoir(xe, 34, xe + 1.5, zP - 3 - r); bordure(xe, 34, xe, zP - 3 - r); sole(xe + 1.5, zP - 3 - r - 0.02, xe + r, zP - 3 - r, TROTT, 0.12);
     coin(xe, zP - 3, 1, -1, r); coin(xe, zP + 3, 1, 1, r);
     H.S.push(B(0.12, 0.1, 112 - (zP + 3 + r), BORD, xe + 0.06, 0.02, (112 + zP + 3 + r) / 2));
@@ -481,16 +483,15 @@ export function construireServices(K) {
     // les arbres de l'est (le chêne du monde est en (52, 70))
     for (const [z, e, h] of [[84.5, 'tilleul', 8], [99, 'erable', 7.2]]) arbre(e, 52.6, z, h, h * 0.3);
     // les lampadaires du trottoir, le bras vers la rue ; deux bancs sous eux, tournés vers l'est
-    for (const z of [37, 59, 81, 103]) lampadaire(xt - 1.7, z, 1, 0);
+    for (const z of [37, 59, 81, 108.6]) lampadaire(xt - 1.7, z, 1, 0); // (28/12/2026 : le dernier 5,6 m plus au sud, hors de l'arrondi de la rue des Sarments, V2)
     const bancs = [banc(xt - 1.55, 66.5, Math.PI / 2), banc(xt - 1.55, 92, Math.PI / 2)];
     corbeille(xt - 1.55, 68.4); corbeille(xt - 1.55, 90.1);
     // à la sortie du goulet : la plaque de la rue ; sur le trottoir de la départementale : les directions, pour les deux sens ;
     // avant le carrefour du Pressoir, dans les deux sens : la place du Marché
     panneau(AX + U.demi + 0.9, 33.2, [[256, 96, PL_RUE, 0.9, 0.32, 2.5, Math.PI]], 2.75, 0);
     panneau(42.6, 14.3, [[320, 150, DIR_BOURG, 1.5, 0.7, 2.35, -Math.PI / 2], [320, 150, DIR_BOURG2, 1.5, 0.7, 2.35, Math.PI / 2]], 2.8, 0.045);
-    panneau(xt - 1.6, 48.5, [[320, 110, DIR_MARCHE, 1.4, 0.48, 2.45, Math.PI]], 2.8); panneau(xe + 0.9, 67.6, [[320, 110, DIR_MARCHE2, 1.4, 0.48, 2.45, 0]], 2.8, 0);
-    // au bord de la vigne de l'ouest : une lisse basse de châtaignier (on l'enjambe)
-    { const x = 37.2; for (let z = 36; z < 108; z += 3) H.D.push(bois(B(0.1, 0.7, 0.1, BOIS_CLAIR, x, 0.35, z), BOIS_CLAIR)); H.G.push(bois(B(0.07, 0.1, 72, BOIS_CLAIR, x, 0.62, 72), BOIS_CLAIR)); boite(x - 0.08, 36, x + 0.08, 108, false, 0.72); }
+    panneau(xt - 1.6, 51.2, [[320, 110, DIR_MARCHE, 1.4, 0.48, 2.45, Math.PI]], 2.8); // (28/12/2026 : 2,7 m plus au sud, hors de la bouche de la rue de la Serpette) panneau(xe + 0.9, 67.6, [[320, 110, DIR_MARCHE2, 1.4, 0.48, 2.45, 0]], 2.8, 0);
+    // (28/12/2026 : la lisse de châtaignier du bord de la vigne est retirée, l'îlot des Vendangeurs est bâti jusqu'au trottoir : ilot.js)
     // (on y entre en biais, d'un côté ou de l'autre : dans un angle droit coupé court, la conduite assistée croirait le point
     // visé derrière elle et ferait demi-tour, comme le tracteur l'a fait au banc ; de même 3 m avant et après P1)
     reseau.push([[AX - 3, 10], [AX, 15.4], [AX, 22], [AX, 31], [AX, zP - 3], [AX, zP], [AX, zP + 3], [AX, 100], [AX, 124], [AX, AZ]], [[AX + 3, 10], [AX, 15.4]]);

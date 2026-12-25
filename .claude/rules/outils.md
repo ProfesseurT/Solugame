@@ -27,3 +27,5 @@ Les jours (02/12/2026) : `JOURS` (mairie et tonnellerie du lundi au vendredi ; s
 (26/12/2026) `HORAIRES` et `JOURS` : `pharmacie` (de 9 h à 19 h 30, jamais le dimanche : `dimanche: [0, 0]`), `sante` (de 8 h 30 à 18 h 30) et `poste` (de 9 h à 17 h), du lundi au vendredi, `station` (de 7 h à 20 h, tous les jours) : les vitrines et la croix du quartier du Stade (services-vie.js).
 (27/12/2026) `HORAIRES.boucherie`, `JOURS.*.ferme` (un jour de repos par semaine, 1 : le lundi), lu par `ouvertLe`.
 (27/12/2026) `HORAIRES` et `JOURS` : `fleuriste`, `coiffeur`, `librairie`, `cafe`, `fromager` (les vitrines du Clos du Bourg, clos.js).
+
+(28/12/2026) `HORAIRES.mediatheque` (de 10 h à 18 h 30) et `JOURS.mediatheque` (fermée le dimanche et le lundi) : la médiathèque de l'Échiquier (ilot.js).
