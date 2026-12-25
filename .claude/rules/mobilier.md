@@ -53,3 +53,5 @@ Lissage du 09/12/2026 : touché aussi par les rectangles au sol du véhicule (`e
 
 
 (27/12/2026) Rang 9 : les 46 objets du Midi (midi.js) ; deux panneaux de plus au rang 8 (la bosse de la rue de la Croix-Verte).
+
+(28/12/2026) Le faubourg de la Croix (croix.js) : `it.rang = 14`, 24 objets au bout du registre (7 réverbères, 12 poubelles, 2 boîtes aux lettres, 2 panneaux dont l'entrée d'agglomération, 1 corbeille). Remis sans équipe à plus de 150 m ; de la place du bourg (133 m) sans regarder, une heure de jeu plus tard.

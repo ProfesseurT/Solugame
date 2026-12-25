@@ -55,3 +55,5 @@ relief.js (`FAUBOURG`, `platF` dans `avantRoute`, `aFaubourg`, `SOLS_F` dans `ch
 
 (27/12/2026, la passe d'ensemble) L'impasse des Vendangeurs s'appelle l'impasse du Lavoir (`NOMS.impasse`, sa plaque) : il y a une rue des Vendangeurs au bourg (services.js).
 (27/12/2026) `mailler` (aussi pour midi.js) : les détails d'une zone en cases de 36 m (un maillage par case, chacun à la portée `QUARTIER.detail`) sous un groupe `det` qui garde la portée de l'ensemble (`det.boite`) ; en un seul maillage, les 32 000 triangles de détails du boulevard du Midi étaient dessinés dès qu'on approchait d'un de ses bords. `g.det` est un groupe (plus de `det.geometry`).
+
+(28/12/2026) `outilsQuartier` sert aussi à croix.js (le faubourg de la Croix, rang 14).
