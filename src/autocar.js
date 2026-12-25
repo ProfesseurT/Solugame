@@ -698,7 +698,7 @@ export class LigneCar {
     for (const o of c.obstacles) {
       if (!o || o === this || o.x === undefined || o.x > 1e5 || o.z < 4 || o.z > 16) continue;
       // (27/12/2026 : celui qui vient de passer vers l'est, où le car va tourner, compte jusqu'à 24 m au-delà : parti sous son nez, le car le rattrapait dans son virage, le cycliste s'écartait devant lui et le car pilait net)
-      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > (o.ax > 0.3 ? -24 : -4) && ex < 30) return false; } else if (Math.abs(o.x - x0) < 16) return false;
+      if (o.velo && o.ax !== undefined) { const ex = (x0 - o.x) * Math.sign(o.ax || 1); if (ex > (o.ax > 0.3 && Math.abs(o.v || 0) > 0.5 ? -24 : -4) && ex < 30) return false; } // (28/12/2026 : tant qu'il roule ; arrêté 20 m plus loin pour faire demi-tour, le cycliste du bourg attendait que le car passe, qui attendait qu'il s'éloigne : le car ne repartait plus, la route de la Garenne et la départementale se remplissaient derrière eux, banc carnet2) else if (Math.abs(o.x - x0) < 16) return false;
     }
     // (l'autre car qui arrive par la départementale : on l'attend, sauf s'il est déjà engagé dans son virage, devant nous)
     const mm = this.C.morceaux.routeMontee, m0 = mm ? mm[0] : -1e9;
