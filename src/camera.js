@@ -181,7 +181,7 @@ export class Camera {
   // le dessine plus).
   // (plantes : [x, z, rayon] du feuillage des grandes plantes, à la hauteur de la caméra : dans un angle, elle s'arrête
   // devant au lieu d'entrer dans le feuillage et de ne plus montrer qu'un mur de feuilles ; Solumatic, 28/11/2026)
-  interieur(dt, x, z, h, v, murs, plafond, portes = [], plantes = [], sol0 = 0) {
+  interieur(dt, x, z, h, v, murs, plafond, portes = [], plantes = [], sol0 = 0, visee = 0) { // (visee : le regard plus bas, la maison sur un téléphone tenu debout)
     const ct = this.ctrl;
     if (ct) {
       const r = ct.cam;
@@ -230,7 +230,7 @@ export class Camera {
     if (sP && sP < d) hy = Math.min(hy, sol0 + 1.55 + 0.42 * d / sP);
     this.hInt = pret && this.hInt != null ? this.hInt + (hy - this.hInt) * lisser(dt, 5) : hy; hy = this.hInt;
     this.pos.set(px - yx * d * Math.cos(el), hy, pz - yz * d * Math.cos(el));
-    this.regard.set(px + yx * 1.6, sol0 + 1.15 - Math.max(0, -this.tangage) * 1.5 + Math.max(0, this.tangage) * 0.5, pz + yz * 1.6);
+    this.regard.set(px + yx * 1.6, sol0 + 1.15 - visee - Math.max(0, -this.tangage) * 1.5 + Math.max(0, this.tangage) * 0.5, pz + yz * 1.6);
     this.c.position.copy(this.pos); this.c.lookAt(this.regard);
     const fov = this.fovBase + 6;
     if (Math.abs(this.c.fov - this.fovPose) > 1e-3) this.fovBase = this.c.fov;
