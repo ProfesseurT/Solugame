@@ -1177,6 +1177,12 @@ export const son = {
     bruit(t, 0.018, tac ? 2300 : 3100, 0.05 * k, 'bandpass');
     note(tac ? 1150 : 1480, t, 0.03, 'sine', 0.012 * k, sfx);
   },
+  // la comtoise de la maison sonne l'heure (maison.js) : n coups graves et ronds, un timbre de ressort
+  comtoise(k, n) {
+    if (!ctx || !actif || k < 0.02) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < n; i++) { note(392, t + i * 0.85, 0.9, 'sine', 0.05 * k, sfx); note(784, t + i * 0.85, 0.5, 'sine', 0.018 * k, sfx); note(1176, t + i * 0.85, 0.22, 'triangle', 0.008 * k, sfx); }
+  },
   feu(k) {
     if (!ctx || !actif || k < 0.02) return;
     const t = ctx.currentTime;

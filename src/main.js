@@ -49,7 +49,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat } from './chat.js';
-import { Maison, MONDE_MAISON, LIT, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
+import { Maison, MONDE_MAISON, LIT, BITS as BITS_M, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { MA_PARTIE as MP } from './textes.js'; // (la confirmation d'une carte de mission : parCarte)
@@ -1442,6 +1442,7 @@ parvis.chat = chat;
 // la maison du domaine, visitable (maison.js) : sa porte, ses pièces, son lit (on y dort), la caméra dedans, ce qui y vit
 const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chat, monde: MONDE_MAISON,
   regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin), pc,
+  lampesDehors: () => solu.lum, bas: () => paliers.q.bas, // (UNI.uLampes rendu à Solumatic quand l'intérieur n'est plus dessiné ; les petits objets cachés aux paliers bas)
   // (l'ordinateur de la maison : le chèque se dépose d'abord au bureau du chai ; le jour J, l'ordinateur est sur le parvis)
   refusPoste: () => (mission.chequeADeposer ? [{ txt: 'D\'abord le chèque : je le dépose au bureau du chai.' }] : portesOuvertes.portableAilleurs ? [{ txt: 'Pas maintenant : on m\'attend pour les portes ouvertes.' }] : null) });
 ETQ_ACTION.push(...maison.etiquettes);
@@ -3843,7 +3844,7 @@ window.CL = {
   // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
   auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, 0, LIT.y); this.step(3); }, // (à l'étage, tourné vers le lit)
   get maison() { return maison; },
-  LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, PORTES_HAUT_MAISON: PORTES_HAUT_M, POSTE_MAISON: POSTE_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
+  BITS_MAISON: BITS_M, LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, PORTES_HAUT_MAISON: PORTES_HAUT_M, POSTE_MAISON: POSTE_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {
