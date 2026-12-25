@@ -18789,7 +18789,7 @@ if (scenario === 'habitants') {
       CL.teleporter(-99, -55, 0); CL.step(120);
       // (28/12/2026 : le faubourg de la Croix, croix.js, est le voisin du domaine ; deux plans de l'accueil le montrent, ses
       // habitants peuvent être créés avant « Jouer » : on ne les compte pas ; depuis la cour, il dort comme les autres)
-      const loin = { n: H.liste.filter(g => g.q.nom !== 'faubourg-croix').length, pres: H.Q.map(Q => Q.pres).join(','), vus: H.liste.filter(g => g.p.m.groupe.visible).length };
+      const loin = { n: H.liste.filter(g => g.q.nom !== 'faubourg-croix' && g.q.nom !== 'ilot').length, /* (28/12/2026 : l'îlot des Vendangeurs, à 120 m de la cour, s'éveille aussi par les plans de l'accueil) */ pres: H.Q.map(Q => Q.pres).join(','), vus: H.liste.filter(g => g.p.m.groupe.visible).length };
       a(1, 10, 30); tous(60);
       const attendus = H.Q.reduce((s, Q) => s + Q.gens.length + (Q.flaneurs || []).length, 0);
       log.push([`loin des quartiers (le domaine) : aucun quartier éveillé (${loin.pres}), personne de dessiné (${loin.vus} ; ${loin.n} créés pendant l'accueil, dont un plan montre le bourg) ; en approchant : ${H.liste.length} habitants sur ${attendus}, les bêtes de chaque quartier (${H.Q.filter(Q => Q.betes).length})`,

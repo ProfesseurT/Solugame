@@ -316,7 +316,7 @@ export class Habitants {
   creer(d) {
     if (d.flane) return this.flaneur(d);
     const c = this.c, r = d.q.rnd, w = new Habitant(c.unPassant({ ...d.look[0] }, r, d.look[1]), r), p = w.p, E = p.m.echelle; // (d.look : [la tenue, l'apparence])
-    if (d.allure) p.allure = d.allure; // (28/12/2026 : le père Anselme, à 0,63 m/s, mettait deux heures du jeu pour aller à la sacristie par le jardin du Presbytère)
+    if (d.allure) w.allure = d.allure; // (28/12/2026 : le père Anselme, à 0,63 m/s, mettait deux heures du jeu pour aller à la sacristie par le jardin du Presbytère)
     w.cri = c.hud.etiquette('', 'bulle'); p.etq = w.cri;
     const g = { id: d.id, d, q: d.q, w, p, etq: w.cri, act: null, ou: d.chez, route: [], enRoute: false, present: false, pret: false, t: 0, ph: r() * 6, k: 0, sens: 1, tParle: 0, i: Math.floor(r() * 3), dtA: 0, attend: 0,
       objets: {}, balai: null, assis: false, fini: -1, tDit: 0, y: 0, parle: 0, mains: { d: [0, 0, 0], g: [0, 0, 0] }, courrier: 0, saute: 0 };
