@@ -130,7 +130,7 @@ function quartiers(L) {
       { id: 'marcel', chez: 'dHotel', look: [{ tenue: 'veste', haut: '#4a4f3a', bas: '#3b3b42', chapeau: 'beret', chapeauC: '#1f2a44', barbe: 'moustache' }, { age: 'aine' }],
         prog: [messe, { de: H(10, 30), a: H(12), j: SEMAINE, ou: 'b2', pose: 'assis', banc: [132.6, -76.93, Math.PI], dire: 'banc' }, { de: H(15), a: H(17), ou: 'c1', pose: 'cause', avec: 'jeanne', dire: 'cause' }] },
       // le curé : la sacristie le matin et en fin d'après-midi, son bréviaire dans la cour du Cloître après le déjeuner
-      { id: 'anselme', chez: 'dPres', look: [{ tenue: 'veste', haut: '#1d1d1f', col: '#f4f1ea', bas: '#1d1d1f', chaussures: '#1b1b1b', chapeau: null, barbe: false, lunettes: true }, { age: 'aine', hiver: false }],
+      { id: 'anselme', allure: 0.95, chez: 'dPres', look: [{ tenue: 'veste', haut: '#1d1d1f', col: '#f4f1ea', bas: '#1d1d1f', chaussures: '#1b1b1b', chapeau: null, barbe: false, lunettes: true }, { age: 'aine', hiver: false }],
         prog: [{ de: H(9, 15), a: H(12, 10), j: DIMANCHE, ou: 'sacristie', pose: 'dedans', dire: 'chemin' }, { de: H(8, 10), a: H(11, 45), j: SEMAINE, ou: 'sacristie', pose: 'dedans', dire: 'chemin' },
           { de: H(14, 15), a: H(15, 30), ou: 'kO', pose: 'lit', vers: 'kBout', dire: 'breviaire' }, { de: H(17), a: H(18, 20), j: SEMAINE, ou: 'sacristie', pose: 'dedans', dire: 'chemin' }] },
       // le facteur : il arrive par le passage de la mairie, fait les boîtes de la cour du Cloître, repart
@@ -316,6 +316,7 @@ export class Habitants {
   creer(d) {
     if (d.flane) return this.flaneur(d);
     const c = this.c, r = d.q.rnd, w = new Habitant(c.unPassant({ ...d.look[0] }, r, d.look[1]), r), p = w.p, E = p.m.echelle; // (d.look : [la tenue, l'apparence])
+    if (d.allure) p.allure = d.allure; // (28/12/2026 : le père Anselme, à 0,63 m/s, mettait deux heures du jeu pour aller à la sacristie par le jardin du Presbytère)
     w.cri = c.hud.etiquette('', 'bulle'); p.etq = w.cri;
     const g = { id: d.id, d, q: d.q, w, p, etq: w.cri, act: null, ou: d.chez, route: [], enRoute: false, present: false, pret: false, t: 0, ph: r() * 6, k: 0, sens: 1, tParle: 0, i: Math.floor(r() * 3), dtA: 0, attend: 0,
       objets: {}, balai: null, assis: false, fini: -1, tDit: 0, y: 0, parle: 0, mains: { d: [0, 0, 0], g: [0, 0, 0] }, courrier: 0, saute: 0 };
