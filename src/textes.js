@@ -2159,7 +2159,7 @@ export const MISSIONS = {
   reprise: 'Partie reprise',
   // le jeu fini, pour l'essayer (sauvegarde.js : ESSAI ; les adresses ?fin et ?fin=tout) : sous « Jouer », à l'accueil ; la
   // bannière au lancement
-  fin: { fin: 'Le jeu fini · les prospects à découvrir', tout: 'Le jeu fini · les prospects aussi',
+  fin: { fin: 'Le jeu fini : les prospects à découvrir', tout: 'Le jeu fini : les prospects aussi',
     banniere: e => [e === 'tout' ? 'Le jeu fini, prospects compris' : 'Le jeu fini', 'Essai : rien ne s\'enregistre sur cet appareil'] },
 };
 

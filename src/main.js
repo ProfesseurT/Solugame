@@ -78,6 +78,7 @@ import { maPartie } from './partie.js';
 import { Photo } from './photo.js';
 import { partage, carteMission, CARTE, polices as policesPartage, titre as titrePartage } from './partage.js';
 import { PARTAGE } from './textes.js';
+import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
@@ -94,40 +95,11 @@ const charge = new Chargement(T0); // la barre de chargement de l'accueil
 // main), la partie part dès que tout est prêt (demarrerPartie)
 let pretAJouer = false, demandee = null;
 $('jouer').addEventListener('click', () => demarrerPartie('jouer'));
-// la quatrième carte (mission 4), faite d'après la troisième de la page (index.html) ; quatre cartes : deux par ligne sur
-// un téléphone, quatre sur un grand écran (dès le début : pendant le chargement, l'accueil ne bouge plus quand elle arrive)
-{
-  const ol = document.querySelector('.missions'), C = MISSIONS.carte4, M4 = MISSIONS.liste.find(M => M.id === 'portes');
-  if (ol && M4 && !ol.querySelector('[data-m="portes"]')) {
-    const li = ol.lastElementChild.cloneNode(true), b = li.querySelector('.mi');
-    b.dataset.m = 'portes'; b.style.setProperty('--app', 'var(--vitisoft)');
-    const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C.n;
-    d.replaceChildren(n, C.jour, document.createElement('br'), C.mois);
-    b.querySelector('.mi-t').textContent = M4.titre; b.querySelector('.mi-app').textContent = C.app; b.querySelector('.mi-v').textContent = C.apres;
-    // (la mission gagnée : « Rejouer la caisse », sous la carte, et le meilleur service : missionsAccueil)
-    const k = document.createElement('button'); k.className = 'mi-caisse'; k.id = 'mi-caisse'; k.hidden = true; k.textContent = MISSIONS.caisse.bouton;
-    const rec = document.createElement('small'); rec.className = 'mi-rec'; rec.id = 'mi-rec'; rec.hidden = true;
-    li.classList.add('mi-li4'); li.append(k, rec);
-    ol.appendChild(li);
-    ol.setAttribute('aria-label', C.aria);
-    ol.style.gridTemplateColumns = 'repeat(auto-fit,minmax(122px,1fr))'; ol.style.width = 'min(100%,640px)';
-  }
-  // la cinquième (mission 5, le vin en vrac : mission5.js), faite d'après la troisième ; cinq cartes : sur un grand écran,
-  // une ligne ; sur un téléphone, deux par ligne, la cinquième sur toute la largeur (index.html : .mi-li5)
-  const C5 = MISSIONS.carte5, M5 = MISSIONS.liste.find(M => M.id === 'vrac'), li3 = ol && ol.querySelector('[data-m="habillage"]')?.parentElement;
-  if (ol && C5 && M5 && li3 && !ol.querySelector('[data-m="vrac"]')) {
-    const li = li3.cloneNode(true), b = li.querySelector('.mi');
-    b.dataset.m = 'vrac'; b.style.setProperty('--app', 'var(--vitisoft)');
-    const d = b.querySelector('.mi-date'), n = document.createElement('b'); n.textContent = C5.n;
-    d.replaceChildren(n, C5.jour, document.createElement('br'), C5.mois);
-    b.querySelector('.mi-t').textContent = M5.titre; b.querySelector('.mi-app').textContent = C5.app; b.querySelector('.mi-v').textContent = C5.apres;
-    li.classList.add('mi-li5');
-    ol.appendChild(li);
-    ol.setAttribute('aria-label', C5.aria);
-    ol.style.width = 'min(100%,720px)';
-    ol.closest('.acc-bas')?.classList.add('cinq'); // (sur un grand écran : la colonne s'élargit pour les cinq, index.html)
-  }
-}
+// Les cinq cartes de mission sont écrites dans la page (index.html : elles s'affichent avant le script, l'accueil ne bouge
+// pas quand il arrive) ; sous la quatrième, « Rejouer la caisse » et le meilleur service (missionsAccueil)
+{ const k = $('mi-caisse'); if (k) k.textContent = MISSIONS.caisse.bouton; }
+// « Comment jouer » déplié : l'accueil défile jusqu'à l'aide (sans scrollIntoView, qui ferait aussi défiler la page)
+document.querySelector('.aide')?.addEventListener('toggle', e => { if (e.target.open) { const A = $('accueil'); A.scrollTo({ top: A.scrollHeight, behavior: 'smooth' }); } });
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
 // script du jeu jusqu'à son arrivée, une à deux secondes sur un réseau mobile lent). Le texte s'affiche aussitôt, la police
 // arrive ensuite (display=swap). Les panneaux du décor sont dessinés avec des polices du système.
@@ -795,7 +767,7 @@ function montrerFin(F, phyto, id) {
   $('fin-suite').replaceChildren(...F.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; }));
   const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'cta cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'cta viticode' } : null;
   cta.hidden = !lien;
-  if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('background', F.fond || ''); } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
+  if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--bf', F.fond || ''); cta.style.setProperty('background', F.fond || ''); } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
   if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + PHYTO.texte;
   $('fin-phyto').hidden = !phyto;
   $('continuer').textContent = F.bouton;
@@ -3309,6 +3281,9 @@ const FONDU = 0.55, VISE = new THREE.Vector3(), LOIN = { x: 1e4, y: 0, z: 1e4 };
 let iPlan = -1, tPlan = 0, noir = false, planFige = null;
 function vitrine(dt) {
   if (iPlan < 0) allerPlan(0);
+  // au clavier et à la manette : Entrée, E ou A lancent ce que propose le grand bouton (controles.js : 'agir' ; rien
+  // n'arrive ici quand une fenêtre est ouverte, ses touches ne remontent pas)
+  if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open) $('jouer').click(); }
   let P = PLANS[iPlan];
   if (!planFige && (tPlan += dt) > P.duree) { allerPlan((iPlan + 1) % PLANS.length); P = PLANS[iPlan]; }
   const fondu = !planFige && tPlan > P.duree - FONDU;
@@ -3436,7 +3411,10 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
   if (!document.fullscreenElement) pleinEcran();
-  $('accueil').hidden = true; $('hud').hidden = false;
+  // l'accueil s'efface dans le jeu (index.html : #accueil[hidden], un fondu de 0,3 s, puis il sort de la page) ; le
+  // bouchon saute (audio.js)
+  { const A = $('accueil'); A.hidden = true; A.inert = true; setTimeout(() => A.classList.add('parti'), 400); son.jouer('bouchon'); }
+  $('hud').hidden = false;
   noir = false; $('fondu').classList.remove('noir', 'lent');
   joueur.placer(L.depart.x, L.depart.z, L.depart.h); joueur.regard = null; // (l'accueil l'avait posé pour son plan)
   etat = 'jeu';
@@ -3715,8 +3693,14 @@ function missionsAccueil() {
   if (kc) { kc.hidden = !G.portes; rc.hidden = !G.portes || !best; rc.textContent = best || ''; }
   const M = MISSIONS.liste[IDS.indexOf(aJouer)];
   $('acc-carnet').textContent = succes.gagnes ? succes.ligne : ''; // (le carnet : succes.js)
+  $('acc-travaux').textContent = travaux.faits ? `${TRAVAUX_DOMAINE.titre} : ${travaux.faits} sur ${travaux.total}` : ''; // (les travaux du domaine : travaux.js)
+  // la prévente (le but du jeu), discrète, en bas : les textes de la carte de fin de la mission 2 (textes.js : PHYTO)
+  { const a = $('acc-prevente'); a.textContent = PHYTO.titre; a.href = LP_URL; a.hidden = false; }
+  // sur un téléphone, la rangée des cartes glisse jusqu'à la prochaine mission à jouer (sans faire défiler la page)
+  { const ol = document.querySelector('ol.missions'), b = ol && ol.querySelector(`.mi[data-m="${aJouer}"]`);
+    if (b && ol.scrollWidth > ol.clientWidth + 4) ol.scrollLeft = Math.max(0, b.parentElement.offsetLeft - (ol.clientWidth - b.parentElement.offsetWidth) / 2); }
   $('jouer-t').textContent = reprise ? 'Continuer' : 'Jouer';
-  $('jouer-s').textContent = SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} · ${M.titre}`;
+  $('jouer-s').textContent = SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} : ${M.titre}`;
 }
 // le meilleur service à la caisse, en une ligne (« Meilleur service : médaille d'argent, 1 correction, 4 min 12 s »), ou ''
 function meilleurService() {

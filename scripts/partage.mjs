@@ -4,7 +4,8 @@
 //    Open Graph de scripts/build.mjs), faite d'une vraie capture du jeu (la caméra posée, CL.cliche) et du titre dessiné
 //    comme à l'accueil (src/partage.js : titre) ;
 //  - icone-192.png, icone-512.png, apple-touch-icon.png (180) : l'icône de la page et de l'écran d'accueil (le manifeste),
-//    dessinée en code dans le style du titre (les initiales penchées, blanc et or, l'ombre lie de vin, sur la nuit du jeu).
+//    dessinée en code dans le style du titre (index.html, l'identité : les initiales peintes, claires, cernées d'ardoise,
+//    l'ombre lie-de-vin, le rond de verre derrière, le paraphe d'or dessous, sur l'ardoise).
 // Usage : npm run build, puis node scripts/partage.mjs [essai]. Avec « essai », rien n'est écrit à la racine : tout va dans
 // essais/partage-image/ (les captures une à une aussi), pour regarder avant de remplacer.
 // Les polices viennent de Google Fonts : sans réseau, le script s'arrête (le titre ne serait pas le bon).
@@ -24,7 +25,7 @@ const page = await nav.newPage();
 page.on('pageerror', e => { console.error('erreur de la page : ' + e.message); process.exitCode = 1; });
 await page.goto('file://' + join(root, 'index.html') + '?qualite=haut', { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
-const polices = await page.evaluate(async () => { await CL.policesPartage(); return document.fonts.check('900 80px "Big Shoulders Display"') && document.fonts.check('700 30px "DM Sans"'); });
+const polices = await page.evaluate(async () => { await CL.policesPartage(); return document.fonts.check('800 80px "Sansita Swashed"') && document.fonts.check('700 30px "DM Sans"'); });
 if (!polices) { console.error('Les polices du jeu ne sont pas chargées (réseau ?) : rien n\'est écrit.'); await nav.close(); process.exit(1); }
 await page.evaluate(() => { CL.jouer(); CL.step(60); });
 await new Promise(r => setTimeout(r, 1500));
@@ -47,30 +48,33 @@ const prises = await page.evaluate(async (V, tout) => {
   const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 630;
   const c = cv.getContext('2d'), UI = '"DM Sans",system-ui,sans-serif';
   c.drawImage(R.grande, 0, 0);
-  let g = c.createLinearGradient(0, 0, 760, 0); g.addColorStop(0, 'rgba(20,18,30,.90)'); g.addColorStop(0.55, 'rgba(20,18,30,.55)'); g.addColorStop(1, 'rgba(20,18,30,0)');
+  let g = c.createLinearGradient(0, 0, 760, 0); g.addColorStop(0, 'rgba(23,28,36,.90)'); g.addColorStop(0.55, 'rgba(23,28,36,.55)'); g.addColorStop(1, 'rgba(23,28,36,0)');
   c.fillStyle = g; c.fillRect(0, 0, 760, 630);
-  g = c.createLinearGradient(0, 430, 0, 630); g.addColorStop(0, 'rgba(20,18,30,0)'); g.addColorStop(1, 'rgba(20,18,30,.6)');
+  g = c.createLinearGradient(0, 430, 0, 630); g.addColorStop(0, 'rgba(23,28,36,0)'); g.addColorStop(1, 'rgba(23,28,36,.6)');
   c.fillStyle = g; c.fillRect(0, 430, 1200, 200);
   c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-  c.font = `700 19px ${UI}`; c.fillStyle = '#fffaf2'; c.letterSpacing = '6px'; c.fillText('SOLUMATIC PRÉSENTE', 60, 78); c.letterSpacing = '0px';
-  CL.titrePartage(c, 54, 92, 168);
-  c.font = `500 29px ${UI}`; c.fillStyle = '#fffaf2';
+  c.font = `700 22px ${UI}`; c.fillStyle = '#fbf5e6'; c.fillText('Solumatic présente', 62, 74);
+  CL.titrePartage(c, 56, 84, 158);
+  c.font = `500 29px ${UI}`; c.fillStyle = '#fbf5e6';
   c.fillText('Le monde ouvert du vigneron', 60, 478); c.fillText('et de la vigneronne.', 60, 516);
   c.font = `700 21px ${UI}`; const p = 'À jouer dans le navigateur, sur téléphone ou ordinateur', wp = c.measureText(p).width + 44;
-  c.fillStyle = '#ffc35a'; c.beginPath(); c.roundRect(60, 548, wp, 46, 23); c.fill(); c.fillStyle = '#1d1a26'; c.fillText(p, 82, 578);
-  // les icônes : les initiales du titre, penchées, sur la nuit du jeu (pleine page : le système arrondit lui-même)
+  c.fillStyle = '#b9801a'; c.beginPath(); c.roundRect(60, 553, wp, 46, 5); c.fill(); c.fillStyle = '#f2b93b'; c.beginPath(); c.roundRect(60, 548, wp, 46, 5); c.fill();
+  c.strokeStyle = 'rgba(27,32,39,.5)'; c.lineWidth = 1; c.strokeRect(64.5, 552.5, wp - 9, 37); c.fillStyle = '#1b2027'; c.fillText(p, 82, 578);
+  // les icônes : les initiales du titre, peintes, sur l'ardoise (pleine page : le système arrondit lui-même)
   const icone = S => {
     const k = document.createElement('canvas'); k.width = k.height = S; const d = k.getContext('2d');
-    const f = d.createLinearGradient(0, 0, 0, S); f.addColorStop(0, '#2a2440'); f.addColorStop(1, '#14121e'); d.fillStyle = f; d.fillRect(0, 0, S, S);
-    // (un soleil bas derrière les lettres, et la ligne d'un coteau)
-    const so = d.createRadialGradient(S * 0.5, S * 0.86, 0, S * 0.5, S * 0.86, S * 0.62); so.addColorStop(0, 'rgba(255,122,47,.55)'); so.addColorStop(1, 'rgba(255,122,47,0)'); d.fillStyle = so; d.fillRect(0, 0, S, S);
-    d.fillStyle = '#8e2a3b'; d.beginPath(); d.moveTo(0, S * 0.84); d.quadraticCurveTo(S * 0.3, S * 0.74, S * 0.62, S * 0.82); d.quadraticCurveTo(S * 0.82, S * 0.87, S, S * 0.8); d.lineTo(S, S); d.lineTo(0, S); d.fill();
-    const t = S * 0.56; d.font = `900 ${t}px "Big Shoulders Display"`; d.textBaseline = 'alphabetic';
-    const wT = d.measureText('T').width, wG = d.measureText('G').width, e = t * 0.02, w = wT + e + wG, x = (S - w) / 2 + t * 0.03, y = S * 0.5 + t * 0.36;
-    d.translate(S / 2, y); d.transform(1, 0, -Math.tan(6 * Math.PI / 180), 1, 0, 0); d.translate(-S / 2, -y);
-    for (const [l, px, coul] of [['T', x, '#fffaf2'], ['G', x + wT + e, '#ffc35a']]) {
-      d.fillStyle = 'rgba(0,0,0,.35)'; d.fillText(l, px + t * 0.09, y + t * 0.09); d.fillStyle = '#8e2a3b'; d.fillText(l, px + t * 0.045, y + t * 0.045); d.fillStyle = coul; d.fillText(l, px, y);
-    }
+    const f = d.createLinearGradient(0, 0, 0, S); f.addColorStop(0, '#232b36'); f.addColorStop(1, '#171c24'); d.fillStyle = f; d.fillRect(0, 0, S, S);
+    // (le rond de verre : deux traits lie-de-vin, pas tout à fait fermés)
+    d.lineCap = 'round'; d.strokeStyle = '#7d1f3c';
+    d.lineWidth = S * 0.045; d.beginPath(); d.arc(S * 0.5, S * 0.47, S * 0.36, -0.9, Math.PI * 2 - 1.5); d.stroke();
+    d.globalAlpha = 0.7; d.lineWidth = S * 0.014; d.beginPath(); d.arc(S * 0.51, S * 0.48, S * 0.315, 0.6, Math.PI * 2 - 0.4); d.stroke(); d.globalAlpha = 1;
+    const t = S * 0.5; d.font = `800 ${t}px "Sansita Swashed"`; d.textBaseline = 'alphabetic'; d.lineJoin = 'round';
+    const w = d.measureText('TG').width, x = (S - w) / 2 - t * 0.02, y = S * 0.5 + t * 0.34;
+    d.translate(S / 2, y); d.rotate(-5 * Math.PI / 180); d.translate(-S / 2, -y);
+    d.lineWidth = t * 0.075; d.strokeStyle = d.fillStyle = '#7d1f3c'; d.strokeText('TG', x + t * 0.04, y + t * 0.055); d.fillText('TG', x + t * 0.04, y + t * 0.055);
+    d.strokeStyle = '#171c24'; d.strokeText('TG', x, y); d.fillStyle = '#fbf5e6'; d.fillText('TG', x, y);
+    // (le paraphe d'or)
+    d.strokeStyle = '#f2b93b'; d.lineWidth = S * 0.028; d.beginPath(); d.moveTo(S * 0.2, S * 0.83); d.bezierCurveTo(S * 0.4, S * 0.79, S * 0.62, S * 0.8, S * 0.8, S * 0.78); d.stroke();
     return k.toDataURL('image/png');
   };
   // le JPEG sous 300 Ko : la qualité baisse tant qu'il le faut
