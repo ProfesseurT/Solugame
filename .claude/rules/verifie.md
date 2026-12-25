@@ -44,3 +44,4 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (27/12/2026) `clos`, `gps`, `gravite`, `carrosseries`, `rencontres`, `travaux` en plus (les bancs des lots du 24 au 27 qui manquaient), avant `chat` : quatre-vingt-treize bancs.
 
 - (28/12/2026) `croix` en plus (le faubourg de la Croix), avant `faubourgs`.
+(28/12/2026) Le banc `ilot` (l'îlot des Vendangeurs, 1280 x 720) est dans la liste, avant `gps`.

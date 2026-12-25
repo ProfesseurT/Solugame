@@ -51,3 +51,4 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 
 (28/12/2026) `MISSIONS.fin` : « Le jeu fini : les prospects à découvrir », « Le jeu fini : les prospects aussi » (deux-points, plus de point médian : l'identité, index-html.md). Les textes des cinq cartes de l'accueil (jour, titre, lieu, appli) sont écrits dans la page (src/index.html) : ils s'affichent avant le script.
 (28/12/2026) `HABITANTS` : dix de plus, ceux du faubourg de la Croix (croix.js) : augustin, ferdinand, sidonie, perrine, gaspard, eulalie, hortense, anatole, apolline, clotilde.
+(28/12/2026) `HABITANTS` : les treize habitants de l'îlot des Vendangeurs (ilot.js), à la fin ; aucun prénom déjà pris (le banc `ilot` le vérifie dans tout `src/`).

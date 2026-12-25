@@ -19,6 +19,7 @@ import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubou
 import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville : la rue des Hauts, les Hauts du Bourg, la Garenne
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireCroix } from './croix.js'; // (28/12/2026) le faubourg de la Croix : l'entrée de ville, au nord de la départementale, de l'allée du domaine au calvaire
+import { construireIlot, noeud } from './ilot.js'; // (28/12/2026) l'îlot des Vendangeurs : la rue des Sarments, la rue de la Serpette, la médiathèque, la place de l'Échiquier
 import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
@@ -531,7 +532,8 @@ export function* construireMonde(scene, col, opts) {
   const ouvrir = (x0, x1) => OUVERTS.reduce((l, [a, b]) => l.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([p, q]) => q > p))), [[x0, x1]]);
   for (const [x0, x1] of [[-420, 22], [158, 420]]) surf.push(...ouvrir(x0, x1).map(([a, b]) => B(b - a, 0.065, 0.14, LIGNE, (a + b) / 2, 0, 6.85)));
   // (celle du sud, ouverte à la bouche de l'allée des Coteaux, en face de la route de la Garenne : 27/12/2026)
-  surf.push(B(442, 0.065, 0.14, LIGNE, -199, 0, 13.15), B(188.1 - 158, 0.065, 0.14, LIGNE, (158 + 188.1) / 2, 0, 13.15), B(SITE.ax - 6 - 195.2, 0.065, 0.14, LIGNE, (195.2 + SITE.ax - 6) / 2, 0, 13.15), /* (27/12/2026 : ouverte aussi devant l'entrée de la station, x de 188,1 à 195,2 : services.js) */ B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
+  // (28/12/2026 : ouverte aussi à la bouche de la rue des Sarments, x de 12,4 à 22 : ilot.js)
+  surf.push(B(432.4, 0.065, 0.14, LIGNE, -203.8, 0, 13.15), B(188.1 - 158, 0.065, 0.14, LIGNE, (158 + 188.1) / 2, 0, 13.15), B(SITE.ax - 6 - 195.2, 0.065, 0.14, LIGNE, (195.2 + SITE.ax - 6) / 2, 0, 13.15), /* (27/12/2026 : ouverte aussi devant l'entrée de la station, x de 188,1 à 195,2 : services.js) */ B(420 - SITE.ax - 6, 0.065, 0.14, LIGNE, (420 + SITE.ax + 6) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x < 20 || x > 160) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
   rect(-200, 6.5, CARTE1, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88'); // (27/12/2026 : jusqu'au bord est de la carte ; elle s'arrêtait à x = 200, avant Solumatic et le carrefour de la route de la Garenne)
@@ -677,9 +679,11 @@ export function* construireMonde(scene, col, opts) {
   // La neuvième (27/12/2026 : le Clos du Bourg, clos.js, est bâti à sa place) ne garde que son quart sud-est : un clos dans la
   // ville. COUPE : l'emprise qui reste [x0, z0, x1, z1] ; ses rangs et ses travées sont ceux d'avant qui y tiennent (q.T : la
   // parcelle entière, celle qu'on tire au sort).
-  const COUPE = { 3: [145, -110, 178, -80], 8: [118, 68, 172, 108] };
+  // La huitième (28/12/2026 : l'îlot des Vendangeurs, ilot.js, est bâti à sa place) ne garde que trois rangs de l'ouest : la
+  // vigne du jardin partagé.
+  const COUPE = { 3: [145, -110, 178, -80], 7: [-2, 84, 5.4, 108], 8: [118, 68, 172, 108] };
   const parcs = PARCELLES.map((P0, i) => {
-    const [x0, z0, x1, z1] = COUPE[i] || P0, cep = P0[4], q = col.parcelle(x0, z0, x1, z1, 2.2), larg = P0[2] - P0[0] - 1.2, n0 = Math.floor(larg / 2.2) + 1, T0 = i === 8 ? { xr: P0[0] + 0.6 + (larg - (n0 - 1) * 2.2) / 2, n: n0, zr0: P0[1] + 2.5 } : q; // (collisions.js : parcelle)
+    const [x0, z0, x1, z1] = COUPE[i] || P0, cep = P0[4], q = col.parcelle(x0, z0, x1, z1, 2.2), larg = P0[2] - P0[0] - 1.2, n0 = Math.floor(larg / 2.2) + 1, T0 = i === 8 || i === 7 ? { xr: P0[0] + 0.6 + (larg - (n0 - 1) * 2.2) / 2, n: n0, zr0: P0[1] + 2.5 } : q; // (collisions.js : parcelle)
     q.cep = cep; q.T = { xr: T0.xr, n: T0.n, zr0: T0.zr0, zr1: P0[3] - 2.5 };
     if (T0 !== q) { // (les rangs d'avant à 1,2 m au moins des côtés ; les travées de 6 m à 2,5 m au moins des bouts)
       const k0 = Math.ceil((x0 + 1.2 - T0.xr) / 2.2), k1 = Math.floor((x1 - 0.9 - T0.xr) / 2.2); q.xr = T0.xr + k0 * 2.2; q.n = k1 - k0 + 1;
@@ -5053,6 +5057,8 @@ export function* construireMonde(scene, col, opts) {
   const nordV = construireNord({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (28/12/2026) le faubourg de la Croix (croix.js : l'entrée de ville, le trottoir du portail du domaine au bourg ; son propre tirage au sort)
   const croix = construireCroix({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  // (28/12/2026) l'îlot des Vendangeurs (ilot.js : le prolongement du centre, à la place de la huitième vigne ; son propre tirage au sort)
+  const ilot = construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5375,7 +5381,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5410,6 +5416,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r, its] of croix.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le faubourg de la Croix : croix.js)
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its, 0.15]); // (les services : services.js ; 0,15 : au-dessus de ses trottoirs, hauts de 12 cm, sinon la flaque y était coupée)
     for (const [x, z, r, its] of nordV.lieux.flaques) F.push([x, z, r, its]); // (les Hauts du Bourg, la Garenne : nord.js)
+    for (const [x, z, r, its] of ilot.lieux.flaques) F.push([x, z, r, its, 0.15]); // (l'îlot des Vendangeurs : ilot.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5981,6 +5988,11 @@ export function* construireMonde(scene, col, opts) {
   lieux.nord = nordV.lieux; lieux.nord.groupes = nordV.groupes; lieux.reseau.push(...nordV.reseau); // (27/12/2026) les Hauts du Bourg, la Garenne (nord.js : la rue des Hauts, la rue des Merisiers)
   lieux.closBourg = closBourg.lieux; lieux.closBourg.groupes = closBourg.groupes; lieux.reseau.push(...closBourg.reseau); // (27/12/2026) le Clos du Bourg (clos.js : la rue du Pressoir, la rue des Treilles)
   for (const [P, A] of closBourg.lieux.raccords) raccorder(lieux.reseau, P, A); // (ses carrefours avec les autres rues, une fois toutes rangées : à garder après elles)
+  // (28/12/2026) l'îlot des Vendangeurs (ilot.js : la rue des Sarments, la rue de la Serpette) : V1 et son vis-à-vis glissés
+  // dans la ligne de la départementale (aucune longueur ne change), V2 et V3 raccordés à la rue des Vendangeurs
+  lieux.ilot = ilot.lieux; lieux.ilot.groupes = ilot.groupes; lieux.reseau.push(...ilot.reseau);
+  for (const P of ilot.lieux.noeuds) noeud(lieux.reseau, P);
+  for (const [P, A] of ilot.lieux.raccords) raccorder(lieux.reseau, P, A);
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le

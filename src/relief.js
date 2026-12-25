@@ -85,6 +85,8 @@ const CLOS_B = { x0: 112, x1: 187, z0: 56, z1: 109 };
 export const SOLS_M = [];
 // (28/12/2026) le faubourg de la Croix (croix.js) : son trottoir, ses cours, ses sentes ; de même
 export const SOLS_X = [];
+// (28/12/2026) l'îlot des Vendangeurs (ilot.js) : de même
+export const SOLS_I = [];
 
 /* (27/12/2026) La rocade est (services.js) : le pied de la colline du sud-est, sous la courbe de la rocade et le centre de
    secours, mis à plat, raccordé sur 30 m. Trois rectangles sur les sommets du grand terrain (tous les 15,45 m) : les mailles
@@ -862,6 +864,7 @@ export function chaussee(x, z, y) {
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)
+  if (x > -3 && x < 45 && z > 13.4 && z < 111) for (let i = SOLS_I.length - 1; i >= 0; i--) { const c = SOLS_I[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (l'îlot des Vendangeurs : ilot.js)
   if (x > 184 && x < 326 && z > -112 && z < 80) { const c = chausseeZ(x, z); if (c) return c; } // (Solumatic aux Coteaux, le jardin du Presbytère : monde.js)
   if (x > 0 && x < 212 && z < 172 && (z > 12.9 || (x > 56 && x < 77 && z < -98 && z > -122))) { const c = chausseeS(x, z); if (c) return c; } // (les services de la commune : services.js)
   if (x > 56 && x < 156 && z < -74 && z > -188) { const c = chausseeN(x, z); if (c) return c; } // (les Hauts du Bourg, la Garenne : nord.js)
