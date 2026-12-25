@@ -414,10 +414,50 @@ async function serveurMusique() {
 if (process.env.MUSIQUE) { await serveurMusique(); await ev(B => CL.son.musique.base(B), musiqueLocale.BASE); console.log('la vraie musique, servie par ' + musiqueLocale.BASE); }
 
 if (scenario === 'accueil') {
+  // L'accueil et l'identité (28/12/2026 ; index.html, l'identité en tête du CSS) : le logotype, le grand bouton, les cinq
+  // étiquettes de mission, les liens, la prévente ; rien ne déborde, les cibles font 44 px, les contrastes tiennent, le
+  // focus se voit, Entrée lance, l'accueil s'efface dans le jeu.
   await new Promise(r => setTimeout(r, 600));
   await capture('accueil-tot');
-  await new Promise(r => setTimeout(r, 3000));
+  await new Promise(r => setTimeout(r, 2400));
   await capture('accueil');
+  const v = await ev(() => {
+    const q = s => document.querySelector(s), A = q('#accueil'), R = e => e.getBoundingClientRect(), css = getComputedStyle(document.documentElement);
+    const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const K = (a, b) => { const x = lum(css.getPropertyValue(a).trim()), y = lum(css.getPropertyValue(b).trim()); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const cibles = [...A.querySelectorAll('button,summary,a')].filter(e => e.offsetParent && !e.hidden).map(e => { const r = e.tagName === 'A' ? (() => { const a = R(e), p = getComputedStyle(e, '::after'); return { width: a.width, height: a.height - parseFloat(p.top) - parseFloat(p.bottom) }; })() : R(e); return [e.id || e.className || e.tagName, Math.round(r.width), Math.round(r.height)]; });
+    const dehors = [...A.querySelectorAll('*')].filter(e => e.offsetParent && !e.closest('ol.missions') && !e.closest('svg') && (R(e).right > innerWidth + 1 || R(e).left < -1)).map(e => e.id || e.className);
+    const mi = [...document.querySelectorAll('.mi')];
+    q('#jouer').focus();
+    return {
+      logo: [...document.querySelectorAll('.logo svg text')].map(t => t.textContent).join(' '), aria: q('.logo').getAttribute('aria-label'), police: getComputedStyle(q('.logo text')).fontFamily,
+      logoBox: (() => { const r = R(q('.logo svg')), t = [...document.querySelectorAll('.logo svg text')].map(R); return { l: Math.min(...t.map(x => x.left)), r: Math.max(...t.map(x => x.right)), w: r.width }; })(),
+      jouer: [q('#jouer-t').textContent, q('#jouer-s').textContent, q('#jouer').classList.contains('charge')],
+      mi: mi.map(b => [b.dataset.m, b.querySelector('.mi-date b').textContent, b.querySelector('.mi-t').textContent, b.querySelector('.mi-lieu').textContent, b.disabled, b.classList.contains('verrou'), b.classList.contains('suivante')]),
+      cibles, petites: cibles.filter(c => c[2] < 44 || c[1] < 44), dehors, defile: A.scrollHeight - A.clientHeight, large: innerWidth, haut: innerHeight,
+      K: { 'le clair sur l\'ardoise': K('--blanc', '--ardoise'), 'l\'encre sur le papier': K('--encre', '--tuffeau'), 'l\'encre sur l\'or': K('--encre', '--or'), 'le clair sur le lie-de-vin': K('--blanc', '--lie'), 'le lie-de-vin sur le papier': K('--lie', '--tuffeau'), 'l\'or sur l\'ardoise': K('--or', '--ardoise') },
+      focus: getComputedStyle(q('#jouer')).outlineWidth + ' ' + getComputedStyle(q('#jouer')).outlineStyle, prevente: [q('#acc-prevente').hidden, q('#acc-prevente').href, q('#acc-prevente').rel, q('#acc-prevente').textContent],
+      titre: document.title, theme: q('meta[name="theme-color"]').content, polices: q('#polices').href,
+    };
+  });
+  ok(v.logo === 'Tournée générale' && v.aria === 'Tournée générale' && /Sansita Swashed/.test(v.police) && v.logoBox.l >= 0 && v.logoBox.r <= v.large, `le logotype : « ${v.logo} » en deux lignes peintes (${v.police.split(',')[0]}), dans l'écran (de ${v.logoBox.l.toFixed(0)} à ${v.logoBox.r.toFixed(0)} px sur ${v.large})`);
+  ok(v.jouer[0] === 'Jouer' && v.jouer[1] === 'Mission 1 : La tournée de Noël' && !v.jouer[2], `le grand bouton, prêt : « ${v.jouer[0]} », « ${v.jouer[1]} »`);
+  ok(v.mi.length === 5 && v.mi.map(m => m[0]).join() === 'tournee,traitement,habillage,portes,vrac' && v.mi.map(m => m[1]).join() === '8,9,10,19,21' && v.mi.every(m => m[2] && m[3])
+    && !v.mi[0][4] && v.mi[0][6] && v.mi.slice(1).every(m => m[4] && m[5]), `les cinq étiquettes de mission (${v.mi.map(m => `${m[1]} déc. ${m[2]}, ${m[3]}`).join(' ; ')}) : la première à jouer, les quatre autres fermées`);
+  ok(v.petites.length === 0 && v.cibles.length >= 9, `les ${v.cibles.length} cibles de l'accueil font 44 px au moins${v.petites.length ? ' ; trop petites : ' + JSON.stringify(v.petites) : ''}`);
+  ok(v.dehors.length === 0, `rien ne sort de l'écran en largeur${v.dehors.length ? ' : ' + v.dehors.join(', ') : ''}`);
+  if (v.large === 390 && v.haut === 844) ok(v.defile <= 1, `au téléphone tenu debout (390 x 844), tout l'accueil tient sans défiler (${v.defile} px de trop)`);
+  { const bas = Object.entries(v.K).filter(([, k]) => k < 4.5); ok(bas.length === 0, `les contrastes de l'identité (AA, 4,5 pour 1) : ${Object.entries(v.K).map(([n, k]) => `${n} ${k.toFixed(1)}`).join(', ')}`); }
+  ok(v.focus === '3px solid', `le focus se voit sur le grand bouton (${v.focus})`);
+  ok(!v.prevente[0] && /source=jeu-tournee-generale/.test(v.prevente[1]) && /noopener/.test(v.prevente[2]) && v.prevente[3].length > 10, `le lien de la prévente, en bas : « ${v.prevente[3]} »`);
+  ok(v.titre.startsWith('Tournée générale') && v.theme === '#171c24' && /Sansita\+Swashed/.test(v.polices), `la page : « ${v.titre} », la couleur de thème ${v.theme}, la police du titre préchargée sans bloquer`);
+  // Entrée (ou A à la manette : la même action) lance ce que propose le grand bouton ; l'accueil s'efface, puis sort de la page
+  await ev(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('accueil').classList.contains('parti'), { timeout: 5000 }).catch(() => {});
+  const l = await ev(() => { const A = document.getElementById('accueil'); return [CL.etat, A.hidden, A.classList.contains('parti'), getComputedStyle(A).display, !document.getElementById('hud').hidden]; });
+  ok(l[0] === 'jeu' && l[1] && l[2] && l[3] === 'none' && l[4], `Entrée lance la partie (${l[0]}) ; l'accueil s'efface puis sort de la page (${l[3]}), le HUD est là`);
+  await capture('accueil-parti');
 }
 
 if (scenario === 'parcours') {
@@ -14477,7 +14517,7 @@ if (scenario === 'fin') {
   let r = await ev(() => {
     const q = s => document.querySelector(s), log = [], M = [...document.querySelectorAll('.mi')];
     log.push([`?fin, l'accueil : « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} » ; les cinq missions gagnées, ouvertes ; « Rejouer la caisse », sans le meilleur service de l'appareil`,
-      q('#jouer-t').textContent === 'Jouer' && q('#jouer-s').textContent === 'Le jeu fini · les prospects à découvrir' && M.length === 5 && M.every(b => b.classList.contains('gagnee') && !b.disabled)
+      q('#jouer-t').textContent === 'Jouer' && q('#jouer-s').textContent === 'Le jeu fini : les prospects à découvrir' && M.length === 5 && M.every(b => b.classList.contains('gagnee') && !b.disabled)
       && !q('#mi-caisse').hidden && q('#mi-rec').hidden && CL.SAUVE.essai === 'fin' && CL.SAUVE.partie === null && CL.restos.rencontres.length === 0]);
     return log;
   });
@@ -14517,7 +14557,7 @@ if (scenario === 'fin') {
   await page.goto(ADR('fin=tout'), { waitUntil: 'load', timeout: 120000 }); await attendre();
   r = await ev(new Function(`
     const q = s => document.querySelector(s), log = [];
-    log.push(['?fin=tout, l\\'accueil : « ' + q('#jouer-s').textContent + ' »', q('#jouer-s').textContent === 'Le jeu fini · les prospects aussi' && CL.SAUVE.essai === 'tout']);
+    log.push(['?fin=tout, l\\'accueil : « ' + q('#jouer-s').textContent + ' »', q('#jouer-s').textContent === 'Le jeu fini : les prospects aussi' && CL.SAUVE.essai === 'tout']);
     CL.jouer(); CL.step(60);
     return [...log, ...(${VERIF.toString()})()];`));
   for (const [msg, c] of r) ok(c, msg);

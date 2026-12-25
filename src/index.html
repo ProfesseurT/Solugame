@@ -1,19 +1,59 @@
-<title>Tournée générale</title>
+<title>Tournée générale : le jeu du vigneron et de la vigneronne</title>
 <meta name="description" content="Tournée générale : le monde ouvert du vigneron et de la vigneronne. Un village, des vignes, un tracteur, et votre téléphone pour vous sortir de la paperasse. Démo de l'équipe Solumatic.">
-<meta name="theme-color" content="#14121e">
+<meta name="theme-color" content="#171c24">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="polices" rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<link id="polices" rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sansita+Swashed:wght@700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
 <style>
-/* Monde 3D plein écran ; l'interface flotte par-dessus. Un seul univers visuel (sombre), assumé. */
+/* ====================================================================================================================
+   L'IDENTITÉ : « L'ÉTIQUETTE » (28/12/2026)
+   Tournée générale se passe chez un vigneron de Loire, en décembre. Toute l'interface tient en une idée : l'étiquette de
+   bouteille, collée à la main sur le monde. Trois matières, pas une de plus :
+   - l'ARDOISE (le toit des maisons, le tableau du bistro) : ce qui INFORME sans se toucher (HUD, objectif, sous-titres,
+     voiles derrière les cartes). Sombre, mate, jamais décorée ;
+   - le PAPIER tuffeau (la pierre blonde du pays, le papier d'une étiquette) : ce qui SE TOUCHE ou SE GAGNE (boutons,
+     cartes de mission, étiquettes d'action posées sur le monde, cartes de fin, fenêtres). Toujours avec son filet
+     intérieur (un trait fin à 3 px du bord, comme sur une étiquette de vin), ses coins presque vifs (--r-papier) et son
+     épaisseur (une ombre dure dessous, qui s'écrase quand on appuie) ;
+   - la PEINTURE d'enseigne (le titre, les bannières) : des lettres au pinceau, claires, cernées d'ardoise, avec leur
+     ombre portée lie-de-vin, un peu penchées, comme sur la vitre d'un café.
+   Les couleurs (cinq, tirées du monde du jeu) : ardoise, tuffeau, lie-de-vin (le cachet, le danger, le niveau qui monte
+   dans le bouton pendant le chargement), or des vignes de décembre (L'action principale : une seule par écran), vert
+   bouteille (ce qui est fait, ce qui a marché). Les couleurs des applis (orange Vitisoft, bleu Soluphyto, rouge
+   Viticode) ne servent qu'à nommer leur appli : une pastille, le bouton qui y mène.
+   Les polices : « Sansita Swashed » (--titre : une écriture de peintre en lettres, jamais en capitales, jamais sous
+   18 px) pour le titre, les grands boutons, les titres des cartes, les grands chiffres ; « DM Sans » (--ui) pour tout le
+   reste. Pas de capitales espacées, pas de point médian entre deux mots.
+   Les formes rondes sont réservées à ce qui est rond dans une cave : le macaron d'une médaille (mission gagnée, succès),
+   le rond de verre du titre, la pastille d'une appli.
+   FAIRE UN BOUTON : class="bt" (le papier : action secondaire) + « or » (la principale), « lie » (le danger : effacer,
+   remplacer), « fil » (discret : un simple filet, sur l'ardoise comme sur le papier), « grand » (le pouce : 64 px).
+   Les états viennent tout seuls : survol (il se soulève), appuyé (il s'écrase), focus (un cerne d'or, ou clair sur
+   l'or), :disabled (pâle, à plat), .charge (le niveau lie-de-vin monte : #jouer). 44 px de haut au moins.
+   FAIRE UNE CARTE : class="papier" sur le bloc (fond, encre, filet, épaisseur) ; ses boutons « fil » passent à l'encre.
+   Les écrans des applis du téléphone et du portable imitent de vraies applis : ils ne suivent pas ces règles.
+   ==================================================================================================================== */
 :root{
-  --nuit:#14121e; --nuit-2:#221d31; --encre:#1d1a26; --papier:#f6f1e8; --blanc:#fffaf2; --gris:#6f6a7a; --trait:#e4dccd;
-  --or:#ffc35a; --vin:#8e2a3b; --vitisoft:#ff7a2f; --viticode:#e84e1b; --phyto:#2fc6e0; --ok:#2f9e63; --alerte:#e5484d; --bleu:#2c3e66;
+  /* les cinq couleurs, et leur ton d'ombre (l'épaisseur d'une étiquette, d'un bouton) */
+  --ardoise:#171c24; --ardoise-2:#232b36; --tuffeau:#f1e6cf; --tuffeau-2:#d3c29e; --lie:#7d1f3c; --lie-2:#55122a; --or:#f2b93b; --or-2:#b9801a; --bouteille:#1f4a3a;
+  --encre:#1b2027; --blanc:#fbf5e6; /* l'encre sur le papier ; le clair sur l'ardoise */
+  --filet:rgba(27,32,39,.4);
+  /* (les noms d'avant, gardés : tout le reste de la feuille s'en sert) */
+  --nuit:var(--ardoise); --nuit-2:var(--ardoise-2); --vin:var(--lie); --papier:#f6f1e8; --gris:#6f6a7a; --trait:#e4dccd;
+  --vitisoft:#ff7a2f; --viticode:#e84e1b; --phyto:#2fc6e0; --ok:#2f9e63; --alerte:#e5484d; --bleu:#2c3e66;
   /* sous un texte blanc, la teinte foncée de chaque appli (contraste AA, 4,5 pour 1 au moins) ; les icônes gardent la vive */
   --phyto-f:#127c90; --viticode-f:#cf4410; --viticode-t:#b83a0c; --messages-f:#2a8045; --missions-f:#8f6410;
-  --titre:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;
+  /* les polices ; le repli du titre (premier affichage, hors ligne) : une ronde grasse du système, penchée */
+  --titre:'Sansita Swashed','Arial Rounded MT Bold','Trebuchet MS','Segoe UI',system-ui,sans-serif;
   --ui:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --ombre:0 1px 2px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.45);
+  /* les tailles du texte : légende, courant, bouton, titre de carte, grand bouton, titre d'écran */
+  --t-1:12px; --t-2:14px; --t-3:16px; --t-4:20px; --t-5:30px; --t-6:clamp(30px,8.6vw,44px);
+  /* le rayon : un seul, celui du papier découpé */
+  --r-papier:5px;
+  /* les ombres : posé sur le monde ; l'ombre du texte clair sur l'image */
+  --pose:0 10px 22px rgba(8,10,14,.42); --ombre:0 1px 2px rgba(8,10,14,.9),0 0 12px rgba(8,10,14,.5);
+  /* les durées : le doigt (appui), l'œil (survol, couleur), l'entrée d'un écran ; l'élan d'une chose qu'on pose */
+  --d-doigt:.09s; --d-oeil:.18s; --d-entree:.5s; --elan:cubic-bezier(.2,.9,.3,1.25);
   --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
   color-scheme:dark;
 }
@@ -22,37 +62,69 @@ html,body{height:100%;margin:0;background:var(--nuit);overflow:hidden;overscroll
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #vue{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
-:is(#tel,#pc,#fin) :is(button,a):not(:disabled),#jouer,.perso{transition:scale .08s ease-out,filter .15s,background-color .15s,color .15s,opacity .3s}
-:is(#tel,#pc,#fin) :is(button,a):not(:disabled):active,#jouer:not(:disabled):active,.perso:active{scale:.97}
-@media (hover:hover){:is(#tel,#pc) button:not(:disabled):hover,#fin .cta:hover,#jouer:not(:disabled):hover{filter:brightness(1.07)}}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+:is(#tel,#pc) :is(button,a):not(:disabled){transition:scale .08s ease-out,filter .15s,background-color .15s,color .15s,opacity .3s}
+:is(#tel,#pc) :is(button,a):not(:disabled):active{scale:.97}
+@media (hover:hover){:is(#tel,#pc) button:not(:disabled):hover{filter:brightness(1.07)}}
 [hidden]{display:none!important}
+
+/* ---------- le bouton (un seul système : voir en tête). --bf : le fond ; --be : l'encre ; --bo : l'épaisseur ; --bl : le filet */
+.bt,.cta{--bf:var(--tuffeau);--be:var(--encre);--bo:var(--tuffeau-2);--bl:var(--filet);
+  position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;box-sizing:border-box;margin:0;padding:10px 22px;border:0;border-radius:var(--r-papier);
+  background:var(--bf);color:var(--be);font:700 var(--t-3)/1.15 var(--ui);text-decoration:none;text-align:center;text-shadow:none;
+  box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px var(--bl),0 4px 0 var(--bo),var(--pose);
+  transition:translate var(--d-doigt) ease-out,box-shadow var(--d-doigt) ease-out,filter var(--d-oeil),background-color var(--d-oeil),color var(--d-oeil),opacity .3s}
+@media (hover:hover){:is(.bt,.cta):not(:disabled,.charge):hover{translate:0 -1px;filter:brightness(1.06)}}
+:is(.bt,.cta):not(:disabled,.charge):active{translate:0 3px;box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px var(--bl),0 1px 0 var(--bo),0 3px 8px rgba(8,10,14,.4)}
+:is(.bt,.cta):disabled{opacity:.45;cursor:default;box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px var(--bl)}
+.bt.or,.cta{--bf:var(--or);--bo:var(--or-2);--bl:rgba(27,32,39,.5)}
+:is(.bt.or,.cta):focus-visible{outline-color:var(--blanc)}
+.papier :is(.bt.or,.cta):focus-visible{outline-color:var(--encre)}
+.bt.lie{--bf:var(--lie);--be:var(--blanc);--bo:var(--lie-2);--bl:rgba(251,245,230,.45)}
+.bt.fil{--bf:transparent;--be:var(--blanc);--bl:rgba(251,245,230,.42);min-height:44px;padding:8px 14px;font-size:var(--t-2);background:rgba(23,28,36,.5);box-shadow:inset 0 0 0 1px var(--bl)}
+.bt.fil:not(:disabled):active{translate:0 1px;background:rgba(251,245,230,.16);box-shadow:inset 0 0 0 1px var(--bl)}
+.bt.fil:disabled{box-shadow:inset 0 0 0 1px var(--bl)}
+.papier .bt.fil{--be:var(--encre);--bl:rgba(27,32,39,.45);background:transparent}
+.papier .bt.fil:not(:disabled):active{background:rgba(27,32,39,.1)}
+.papier .bt.fil:focus-visible,.papier a:focus-visible{outline-color:var(--lie)}
+.bt.grand,.cta{min-height:64px;padding:10px 34px 12px;font:800 var(--t-5)/1 var(--titre)}
+:is(.bt.grand,.cta) small{font:700 13px/1.2 var(--ui);opacity:.85}
+/* le bouton qui mène à une appli : sa couleur à elle (la prévente de Soluphyto, viticode.fr) */
+.cta.cyan{--bf:var(--phyto);--be:#0b2930;--bo:#17889b;font-size:22px;min-height:56px;padding:10px 26px 12px}
+.cta.viticode{--bf:var(--viticode);--be:#fff;--bo:#9c300c;--bl:rgba(255,255,255,.5);font-size:22px;min-height:56px;padding:10px 26px 12px}
+a.cta{text-decoration:none}
+/* le papier : une carte, une fenêtre (voir en tête) */
+.papier{background:var(--tuffeau);color:var(--encre);border:0;border-radius:var(--r-papier);color-scheme:light;
+  box-shadow:inset 0 0 0 5px var(--tuffeau),inset 0 0 0 6px rgba(27,32,39,.32),0 5px 0 var(--tuffeau-2),0 24px 60px rgba(8,10,14,.55)}
+.papier h2{margin:0;font:800 var(--t-6)/1.05 var(--titre);color:var(--lie);text-wrap:balance}
+/* le macaron : la médaille d'un concours, collée de travers (une mission gagnée, un succès) */
+.macaron{border-radius:50%;rotate:12deg;background:radial-gradient(circle,var(--or) 0 56%,transparent 57%),repeating-conic-gradient(var(--or) 0 10deg,var(--or-2) 10deg 20deg);box-shadow:0 2px 5px rgba(8,10,14,.45)}
 
 /* ---------- HUD */
 #hud{position:absolute;inset:0;pointer-events:none}
 #carte{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:104px;height:104px;border-radius:22px;overflow:hidden;
-  border:2px solid rgba(255,250,242,.9);box-shadow:0 6px 18px rgba(0,0,0,.45);background:#4f6a36}
+  border:2px solid rgba(251,245,230,.9);box-shadow:0 6px 18px rgba(0,0,0,.45);background:#4f6a36}
 #minimap{width:100%;height:100%;display:block}
 /* la mini-carte se touche : le GPS du téléphone (gps.js) ; un petit signe au coin (au clavier, la touche G) */
 #carte{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:scale .12s}
 #carte:active{scale:.96}
-#carte::after{content:"";position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:7px;background:rgba(20,18,30,.62) center/11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M7 1.5h3.5V5M5 10.5H1.5V7M10.2 1.8L6.8 5.2M1.8 10.2l3.4-3.4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-@media (pointer:fine){#carte::after{content:"G";width:auto;min-width:20px;height:20px;box-sizing:border-box;border-radius:6px;background:rgba(255,250,242,.92);color:var(--encre);font:800 12px/20px var(--ui);text-align:center;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}}
+#carte::after{content:"";position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:7px;background:rgba(23,28,36,.62) center/11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M7 1.5h3.5V5M5 10.5H1.5V7M10.2 1.8L6.8 5.2M1.8 10.2l3.4-3.4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+@media (pointer:fine){#carte::after{content:"G";width:auto;min-width:20px;height:20px;box-sizing:border-box;border-radius:6px;background:rgba(251,245,230,.92);color:var(--encre);font:800 12px/20px var(--ui);text-align:center;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}}
 #gps-rappel{margin:0;padding:4px 9px 4px 22px;border-radius:10px;background:#0e8f83 6px center/11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 11C3.6 8 2.4 6.2 2.4 4.6a3.6 3.6 0 0 1 7.2 0C9.600 6.2 8.4 8 6 11z' fill='%23fff'/%3E%3C/svg%3E");color:#fff;font:700 12px/1.25 var(--ui);box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #obj-bloc{position:absolute;left:calc(12px + var(--sl));top:calc(124px + var(--st));max-width:min(58vw,330px);display:grid;gap:4px;justify-items:start;pointer-events:none}
 #objectif{margin:0;
-  font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(20,18,30,.72);border-left:4px solid var(--vitisoft);text-shadow:none}
+  font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(23,28,36,.72);border-left:4px solid var(--vitisoft);text-shadow:none}
 #objectif:empty{display:none}
 /* le véhicule qu'il faut et où il est (main.js : guider), du bleu des véhicules sur la mini-carte */
-#guide-veh{margin:0;font:700 12px/1.3 var(--ui);padding:5px 10px;border-radius:10px;background:rgba(20,18,30,.66);border-left:4px solid #3d8bff;color:#dfe9ff}
+#guide-veh{margin:0;font:700 12px/1.3 var(--ui);padding:5px 10px;border-radius:10px;background:rgba(23,28,36,.66);border-left:4px solid #3d8bff;color:#dfe9ff}
 #guide-veh[hidden]{display:none}
 #objectif.neuf{animation:neuf .5s ease-out}
 @keyframes neuf{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
 #statut{position:absolute;right:calc(14px + var(--sr));top:calc(10px + var(--st));display:grid;justify-items:end;gap:2px;text-shadow:var(--ombre)}
 #statut p{margin:0}
 #argent{display:grid;justify-items:end;line-height:1}
-#argent small{font:700 10px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;opacity:.85}
-#argent-v{font:900 34px/1 var(--titre);letter-spacing:.01em;color:#c8f2a8;font-variant-numeric:tabular-nums}
+#argent small{font:700 11px/1 var(--ui);opacity:.9}
+#argent-v{font:800 32px/1 var(--titre);color:#c8f2a8;font-variant-numeric:tabular-nums}
 #etoiles{display:flex;gap:3px}
 #etoiles i{width:17px;height:17px;background:rgba(255,255,255,.28);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
 #etoiles i.on{background:var(--or)}
@@ -60,30 +132,30 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 @keyframes flash{50%{filter:brightness(2.2)}}
 #heure{font:700 13px/1 var(--ui);opacity:.9;font-variant-numeric:tabular-nums}
 /* le plein écran (Teddy, 23/12/2026 : « un bouton pour mettre en plein écran dans le jeu direct ») : sous l'heure, discret ; caché là où le navigateur ne le permet pas (iPhone) */
-#plein{position:relative;margin-top:5px;width:34px;height:34px;padding:7px;box-sizing:border-box;border:0;border-radius:9px;background:rgba(20,18,30,.55);color:#fff;pointer-events:auto;cursor:pointer;opacity:.8}
+#plein{position:relative;margin-top:5px;width:34px;height:34px;padding:7px;box-sizing:border-box;border:0;border-radius:9px;background:rgba(23,28,36,.55);color:#fff;pointer-events:auto;cursor:pointer;opacity:.8}
 #plein::after{content:"";position:absolute;inset:-6px}
 #plein svg{display:block;width:100%;height:100%}
 #plein[aria-pressed="true"] svg{transform:rotate(180deg) scale(.82)}
-@media (hover:hover){#plein:hover{opacity:1;background:rgba(20,18,30,.8)}}
+@media (hover:hover){#plein:hover{opacity:1;background:rgba(23,28,36,.8)}}
 /* le témoin du mode sport (hud.js : sport), sous l'heure : discret, lisible sur la route claire comme la nuit */
-#statut #sport{margin-top:3px;padding:3px 9px 3px 8px;border-radius:7px;background:rgba(20,18,30,.72);border:2px solid #ff7a2f;color:#ffb27a;
-  font:900 12px/1 var(--titre);letter-spacing:.16em;font-style:italic;text-shadow:none;box-shadow:0 0 10px rgba(255,122,47,.45);animation:sport-vient .25s ease-out}
+#statut #sport{margin-top:3px;padding:3px 9px 3px 8px;border-radius:7px;background:rgba(23,28,36,.72);border:2px solid #ff7a2f;color:#ffb27a;
+  font:800 12px/1 var(--ui);letter-spacing:.14em;font-style:italic;text-shadow:none;box-shadow:0 0 10px rgba(255,122,47,.45);animation:sport-vient .25s ease-out}
 @keyframes sport-vient{from{opacity:0;transform:translateX(8px)}}
 #radio{position:absolute;left:50%;top:calc(14px + var(--st));transform:translate(-50%,-140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);
   display:grid;justify-items:center;text-shadow:var(--ombre)}
 #radio.vu{transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
 /* le bandeau du carnet (hud.js : carnet) : un succès gagné, en bas, au-dessus des sous-titres */
-#carnet{position:absolute;left:50%;bottom:calc(150px + var(--sb));display:grid;grid-template-columns:34px auto;align-items:center;gap:1px 10px;box-sizing:border-box;width:max-content;max-width:min(92vw,420px);padding:9px 16px 9px 10px;border-radius:999px;
-  background:rgba(20,18,30,.86);border:1.5px solid rgba(255,195,90,.75);color:#fff;opacity:0;transform:translate(-50%,14px);transition:opacity .3s,transform .45s cubic-bezier(.2,.9,.3,1.2);pointer-events:none}
+#carnet{position:absolute;left:50%;bottom:calc(150px + var(--sb));display:grid;grid-template-columns:34px auto;align-items:center;gap:1px 10px;box-sizing:border-box;width:max-content;max-width:min(92vw,420px);padding:10px 18px 10px 12px;border-radius:var(--r-papier);
+  background:var(--tuffeau);color:var(--encre);box-shadow:inset 0 0 0 3px var(--tuffeau),inset 0 0 0 4px var(--filet),0 3px 0 var(--tuffeau-2),var(--pose);opacity:0;transform:translate(-50%,14px);transition:opacity .3s,transform .45s cubic-bezier(.2,.9,.3,1.2);pointer-events:none}
 #carnet.vu{opacity:1;transform:translate(-50%,0)}
-#carnet>i{grid-row:span 2;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a8,var(--or) 55%,#b9832b);position:relative}
-#carnet>i::after{content:"";position:absolute;inset:9px;background:#5b3a10;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-#carnet b{font:800 14.5px/1.15 var(--ui);color:var(--or);text-wrap:balance} #carnet b small{margin-left:6px;font:400 12px/1 var(--ui);letter-spacing:1px;white-space:nowrap}
-#carnet>span{font:500 12px/1.25 var(--ui);color:rgba(255,255,255,.88)}
+#carnet>i{grid-row:span 2;width:34px;height:34px;border-radius:50%;rotate:12deg;background:radial-gradient(circle,var(--or) 0 56%,transparent 57%),repeating-conic-gradient(var(--or) 0 10deg,var(--or-2) 10deg 20deg);position:relative}
+#carnet>i::after{content:"";position:absolute;inset:9px;background:var(--lie-2);clip-path:polygon(6% 52%,21% 37%,41% 57%,78% 14%,94% 29%,42% 88%)}
+#carnet b{font:800 14.5px/1.15 var(--ui);color:var(--lie);text-wrap:balance} #carnet b small{margin-left:6px;font:400 12px/1 var(--ui);letter-spacing:1px;white-space:nowrap}
+#carnet>span{font:500 12px/1.25 var(--ui);color:rgba(27,32,39,.85)}
 #jeu:has(#fin:not([hidden])) #carnet{visibility:hidden}
 /* la jauge d'un travail du domaine (travaux.js) : le niveau dans la barrique, la masse, le fil, le regard du tuyau */
 #tv-jauge{position:absolute;left:50%;bottom:calc(214px + var(--sb));transform:translateX(-50%);display:grid;gap:6px;justify-items:center;box-sizing:border-box;width:min(78vw,340px);padding:10px 14px 12px;border-radius:18px;
-  background:rgba(20,18,30,.88);border:2px solid rgba(255,255,255,.14);box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;z-index:3}
+  background:rgba(23,28,36,.88);border:2px solid rgba(255,255,255,.14);box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;z-index:3}
 #tv-jauge[hidden]{display:none}
 #tv-jauge b{font:700 13px/1.2 var(--ui);color:#fff;letter-spacing:.02em}
 #tv-jauge>div{position:relative;width:100%;height:16px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
@@ -93,10 +165,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #tv-jauge .tv-m::before{content:"";width:26px;height:26px;border-radius:50%;background:var(--tv,#e6cc6a);border:3px solid #dfe6ea;box-shadow:inset 0 0 6px rgba(0,0,0,.35)}
 #tv-jauge .tv-m[hidden]{display:none}
 #jeu:has(#fin:not([hidden])) #tv-jauge{visibility:hidden}
-#radio b{font:900 30px/1 var(--titre);letter-spacing:.06em;text-transform:uppercase;color:var(--or)}
+#radio b{font:800 27px/1 var(--titre);color:var(--or)}
 #radio span{font:500 13px/1.3 var(--ui);white-space:pre-line;text-align:center} /* (le morceau, puis ce que fait le bouton) */
 #sous-titre{position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);margin:0;width:max-content;max-width:min(86vw,620px);box-sizing:border-box;
-  padding:6px 14px 7px;border-radius:14px;background:rgba(14,12,22,.5);
+  padding:6px 14px 7px;border-radius:14px;background:rgba(13,17,23,.5);
   text-align:center;font:500 17px/1.4 var(--ui);text-shadow:0 1px 2px rgba(0,0,0,.8);opacity:0;transition:opacity .2s}
 #sous-titre.vu{opacity:1}
 #sous-titre b{color:var(--or);font-weight:700}
@@ -113,52 +185,55 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #ticket .tk-jauge{height:10px;margin-top:8px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.16)}
 #ticket .tk-jauge[hidden]{display:none}
 #ticket .tk-jauge i{display:block;height:100%;background:linear-gradient(90deg,#c9a43a,#efd774);transform-origin:left;transform:scaleX(0)}
-#ticket.jauge{transform:none;background:rgba(20,18,30,.86);color:#f4f1ea;border-radius:12px;font-family:var(--ui)}
-#ticket.jauge .tk-t{border-color:rgba(255,250,242,.25)}
+#ticket.jauge{transform:none;background:rgba(23,28,36,.86);color:#f4f1ea;border-radius:12px;font-family:var(--ui)}
+#ticket.jauge .tk-t{border-color:rgba(251,245,230,.25)}
 #banniere{position:absolute;left:0;right:0;top:34%;display:grid;justify-items:center;gap:6px;opacity:0;pointer-events:none;padding-inline:16px;text-align:center}
 #banniere.vu{animation:ban 4.5s ease-out forwards}
-@keyframes ban{0%{opacity:0;transform:scale(1.5)}8%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
-#ban-t{font:900 clamp(54px,15vw,120px)/.9 var(--titre);text-transform:uppercase;letter-spacing:.01em;color:var(--blanc);
-  text-shadow:.05em .05em 0 var(--vitisoft),0 0 30px rgba(0,0,0,.5);transform:skewX(-6deg)}
+@keyframes ban{0%{opacity:0;transform:scale(1.25) rotate(3deg)}8%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
+/* (la bannière : peinte comme le titre, claire, cernée d'ardoise, son ombre portée lie-de-vin, un peu penchée) */
+#ban-t{font:800 clamp(40px,11.5vw,92px)/.98 var(--titre);color:var(--blanc);max-width:88%;text-wrap:balance;rotate:-2deg;
+  text-shadow:.03em 0 0 var(--ardoise),-.03em 0 0 var(--ardoise),0 .03em 0 var(--ardoise),0 -.03em 0 var(--ardoise),.022em .022em 0 var(--ardoise),-.022em .022em 0 var(--ardoise),.022em -.022em 0 var(--ardoise),-.022em -.022em 0 var(--ardoise),.07em .09em 0 var(--lie),0 0 30px rgba(8,10,14,.5)}
 #ban-s{font:700 16px/1.3 var(--ui);text-shadow:var(--ombre)}
 #poche{position:absolute;right:calc(18px + var(--sr));bottom:calc(-26px + var(--sb));width:62px;height:104px;padding:0;pointer-events:auto;
   border-radius:16px;border:3px solid #0c0b12;background:#191722;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:rotate(-8deg);transition:transform .2s}
 #poche .ecr{position:absolute;inset:6px 5px 26px;border-radius:9px;background:linear-gradient(160deg,#3b3456,#1f1b2c)}
-#poche.alerte .ecr{background:linear-gradient(160deg,#ff9a5a,#8e2a3b);box-shadow:0 0 18px rgba(255,140,80,.7)}
+#poche.alerte .ecr{background:linear-gradient(160deg,#ff9a5a,#7d1f3c);box-shadow:0 0 18px rgba(255,140,80,.7)}
 #poche.vibre{animation:vibre .5s 3}
 @keyframes vibre{0%,100%{transform:rotate(-8deg)}20%{transform:rotate(-14deg) translateX(-3px)}40%{transform:rotate(-2deg) translateX(3px)}60%{transform:rotate(-13deg)}80%{transform:rotate(-4deg)}}
 @media (hover:hover){#poche:hover{transform:rotate(-8deg) translateY(-6px)}}
 @media (pointer:fine){#poche::after{content:"T";position:absolute;left:50%;top:22px;transform:translateX(-50%);min-width:22px;height:22px;box-sizing:border-box;
-  border-radius:6px;background:rgba(255,250,242,.92);color:var(--encre);font:800 13px/22px var(--ui);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}}
+  border-radius:6px;background:rgba(251,245,230,.92);color:var(--encre);font:800 13px/22px var(--ui);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}}
 #badge{position:absolute;top:-8px;left:-8px;min-width:22px;height:22px;border-radius:11px;background:var(--alerte);font:700 13px/22px var(--ui);color:#fff;border:2px solid #fff}
 #stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;transition:opacity .15s}
-#stick::before{content:"";position:absolute;left:-58px;top:-58px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(20,18,30,.12)}
+#stick::before{content:"";position:absolute;left:-58px;top:-58px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(23,28,36,.12)}
 #stick i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.42)}
 #etiquettes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #jeu:has(#pc:not([hidden])) :is(#carte,#statut,#obj-bloc,#poche,#radio,#etiquettes,#stick),
 #jeu:has(#fin:not([hidden])) :is(#obj-bloc,#sous-titre,#radio,#etiquettes,#stick){visibility:hidden}
-#jeu:has(#pc:not([hidden])) #sous-titre{z-index:6;background:rgba(14,12,22,.86)}
+#jeu:has(#pc:not([hidden])) #sous-titre{z-index:6;background:rgba(13,17,23,.86)}
 .etiquette{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
-.etiquette.action{display:inline-flex;align-items:center;gap:10px;font:700 16px/1 var(--ui);padding:12px 18px;border-radius:999px;border:2px solid var(--or);background:rgba(20,18,30,.88);color:#fff;
-  box-shadow:0 4px 14px rgba(0,0,0,.4);animation:etq-vient .22s ease-out}
+/* une étiquette d'action (hud.js : action) : une vraie étiquette, du papier posé sur l'objet, qui se touche */
+.etiquette.action{display:inline-flex;align-items:center;gap:10px;font:700 16px/1 var(--ui);padding:14px 18px;border-radius:var(--r-papier);background:var(--tuffeau);color:var(--encre);
+  box-shadow:inset 0 0 0 3px var(--tuffeau),inset 0 0 0 4px var(--filet),0 3px 0 var(--tuffeau-2),0 8px 18px rgba(8,10,14,.45);animation:etq-vient .22s ease-out}
 @keyframes etq-vient{from{opacity:0;translate:0 8px}}
 .etiquette kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;margin:-4px -6px -4px 0;padding:0 5px;box-sizing:border-box;border-radius:6px;
-  background:var(--or);color:var(--encre);font:800 13px/1 var(--ui);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
-.etiquette.action.choisie{background:var(--or);color:#1d1a26}
-.etiquette.cible{font:700 13px/1 var(--ui);padding:6px 10px;border-radius:999px;background:var(--vitisoft);color:#1d1a26;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.etiquette.bulle{--q:0px;width:max-content;max-width:min(268px,68vw);white-space:normal;font:600 15px/1.3 var(--ui);color:#1d1a26;background:#fffdf6;padding:9px 13px 10px;border-radius:15px;box-shadow:0 2px 0 rgba(29,26,38,.2),0 7px 18px rgba(0,0,0,.4)}
+  background:var(--encre);color:var(--tuffeau);font:800 13px/1 var(--ui)}
+.etiquette.action.choisie{background:var(--or);box-shadow:inset 0 0 0 3px var(--or),inset 0 0 0 4px rgba(27,32,39,.5),0 3px 0 var(--or-2),0 8px 18px rgba(8,10,14,.45)}
+/* (la balise qui guide : elle informe, c'est de l'ardoise ; son trait d'or) */
+.etiquette.cible{font:700 13px/1 var(--ui);padding:7px 10px 7px 9px;border-radius:3px;background:rgba(23,28,36,.88);color:var(--blanc);border-left:3px solid var(--or);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.etiquette.bulle{--q:0px;width:max-content;max-width:min(268px,68vw);white-space:normal;font:600 15px/1.3 var(--ui);color:var(--encre);background:#fffaf0;padding:9px 13px 10px;border-radius:13px;box-shadow:0 2px 0 rgba(27,32,39,.2),0 7px 18px rgba(0,0,0,.4)}
 .etiquette.bulle::after{content:'';position:absolute;left:calc(50% + var(--q));bottom:-8.5px;width:17px;height:9.5px;margin-left:-8.5px;background:inherit;clip-path:polygon(0 0,100% 0,50% 100%)}
-.etiquette.bulle b{display:block;font:800 11px/1 var(--ui);letter-spacing:.09em;text-transform:uppercase;color:#8e2a3b;margin-bottom:4px}
-.etiquette.bulle.cri{font:900 19px/1 var(--titre);letter-spacing:.03em;text-transform:uppercase;text-align:center;padding:9px 13px 7px}
-.etiquette.bulle.moi{background:#221f30;color:#fff}
+.etiquette.bulle b{display:block;font:800 12px/1 var(--ui);color:var(--lie);margin-bottom:4px}
+.etiquette.bulle.cri{font:800 17px/1 var(--ui);letter-spacing:.02em;text-transform:uppercase;text-align:center;padding:9px 13px 8px}
+.etiquette.bulle.moi{background:#232b36;color:#fff}
 .etiquette.bulle.moi b{color:var(--or)}
 .etiquette.bulle.pop{animation:bulle .26s cubic-bezier(.3,1.45,.5,1)}
 @keyframes bulle{from{opacity:0;top:14px}to{opacity:1;top:0}}
-.etiquette.action.reponses{flex-direction:column;align-items:center;gap:8px;padding:0;border:0;background:none;box-shadow:none;border-radius:0}
-.etiquette .rep{display:flex;align-items:center;gap:10px;width:max-content;max-width:min(300px,78vw);white-space:normal;line-height:1.2;padding:12px 18px;border-radius:20px;border:2px solid var(--or);background:rgba(20,18,30,.9);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);box-sizing:border-box}
+.etiquette.action.reponses{flex-direction:column;align-items:center;gap:9px;padding:0;border:0;background:none;box-shadow:none;border-radius:0}
+.etiquette .rep{display:flex;align-items:center;gap:10px;width:max-content;max-width:min(300px,78vw);white-space:normal;line-height:1.2;padding:13px 18px;border-radius:var(--r-papier);background:var(--tuffeau);color:var(--encre);box-shadow:inset 0 0 0 3px var(--tuffeau),inset 0 0 0 4px var(--filet),0 3px 0 var(--tuffeau-2),0 8px 18px rgba(8,10,14,.45);box-sizing:border-box}
 
 /* ---------- téléphone */
-#voile{position:absolute;inset:0;background:rgba(14,12,22,.35);opacity:0;pointer-events:none;transition:opacity .3s}
+#voile{position:absolute;inset:0;background:rgba(13,17,23,.35);opacity:0;pointer-events:none;transition:opacity .3s}
 #voile.vu{opacity:1;pointer-events:auto}
 #tel{position:absolute;left:50%;bottom:calc(10px + var(--sb));width:min(92vw,360px);height:min(calc(100% - 64px - var(--st) - var(--sb)),700px);
   transform:translate(-50%,112%);transition:transform .38s cubic-bezier(.2,.9,.25,1),visibility 0s .38s;pointer-events:auto;visibility:hidden}
@@ -176,7 +251,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 .barre-statut .batt{display:inline-block;width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;margin-left:5px;vertical-align:-1px;background:linear-gradient(90deg,currentColor 70%,transparent 70%)}
 #app{flex:1;overflow-y:auto;overflow-x:hidden;margin-top:-34px;padding-top:34px;position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .home{position:absolute;left:50%;bottom:2px;width:140px;height:26px;margin-left:-70px;border:0;background:transparent;padding:0}
-.home::after{content:"";position:absolute;left:10px;right:10px;top:11px;height:5px;border-radius:3px;background:rgba(29,26,38,.55)}
+.home::after{content:"";position:absolute;left:10px;right:10px;top:11px;height:5px;border-radius:3px;background:rgba(27,32,39,.55)}
 .ph-toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 28px);margin:0;padding:9px 14px;border-radius:16px;
   background:var(--encre);color:#fff;font:500 13px/1.3 var(--ui);text-align:center;opacity:0;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .ph-toast.vu{animation:toast 1.8s ease forwards}
@@ -188,9 +263,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 #app.app-appel{background:#2b2440}
 .app-accueil{background:linear-gradient(185deg,#2f4d8f 0%,#b9668a 48%,#f0a066 78%,#e3b14b 100%);color:#fff}
 .ph-accueil{padding:18px 18px 40px;display:grid;gap:14px}
-.ph-gheure{margin:6px 0 0;text-align:center;font:900 64px/1 var(--titre);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.ph-gheure{margin:6px 0 0;text-align:center;font:700 58px/1 var(--ui);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .ph-lieu{margin:-8px 0 4px;text-align:center;font:500 13px/1.2 var(--ui);opacity:.9}
-.ph-notif{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-radius:18px;padding:10px 12px;background:rgba(255,250,242,.92);color:var(--encre);font:400 13px/1.35 var(--ui);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.ph-notif{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-radius:18px;padding:10px 12px;background:rgba(251,245,230,.92);color:var(--encre);font:400 13px/1.35 var(--ui);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .ph-notif .ic{width:36px;height:36px;flex:none;border-radius:10px}
 .ph-grille{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 8px;margin-top:8px}
 .ph-ico{display:grid;justify-items:center;gap:6px;border:0;background:none;padding:0;color:#fff;font:500 12px/1.2 var(--ui);text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -209,7 +284,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 /* le carnet (succes.js, telephone.js : carnet) */
 .onglets.cn-onglets{background:#4b2a5c;top:58px} .onglets.cn-onglets button.on{color:#4b2a5c}
 .cn-tete{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 10px;padding:14px;border-radius:16px;background:linear-gradient(150deg,#4b2a5c,#2c1a3a);color:#fff}
-.cn-n{margin:0;font:600 14px/1 var(--ui)} .cn-n b{font:900 40px/.85 var(--titre);color:var(--or);margin-right:2px}
+.cn-n{margin:0;font:600 14px/1 var(--ui)} .cn-n b{font:800 38px/.85 var(--titre);color:var(--or);margin-right:2px}
 .cn-or{margin:0;font:600 11.5px/1.2 var(--ui);color:rgba(255,255,255,.75);text-align:right}
 .cn-barre{grid-column:1/-1;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden} .cn-barre i{display:block;height:100%;border-radius:4px;background:var(--or)}
 .cn-f{display:grid;gap:6px} .cn-f h4{margin:8px 2px 0;display:flex;justify-content:space-between;align-items:baseline;font:700 12px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--gris)}
@@ -258,7 +333,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .ap-txt{margin:0}
 .ap-note{margin:4px 0 0;font-size:12px;color:var(--gris)}
 .tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tu{border-radius:14px;padding:10px 12px;color:#fff;font:500 12px/1.3 var(--ui)} .tu b{display:block;font:900 32px/1 var(--titre)}
+.tu{border-radius:14px;padding:10px 12px;color:#fff;font:500 12px/1.3 var(--ui)} .tu b{display:block;font:700 30px/1.05 var(--ui)}
 .tu.rouge{background:#a8322b} .tu.bleu{background:#2e3a55} .tu.gris{background:#8a8794}
 .rappel{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--trait)}
 .av{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#fff;font:700 13px/1 var(--ui)}
@@ -270,7 +345,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .tag.ok{background:#dcf2e5;color:#1f7a49} .tag.fx{background:#ffe6d6;color:#b5501a}
 .ap-bt{display:inline-block;text-align:center;text-decoration:none;border:1.5px solid #cfc6b6;background:#fff;color:var(--encre);border-radius:11px;padding:8px 12px;font:700 13px/1.2 var(--ui)}
 .ap-bt.plein{background:var(--bleu);border-color:var(--bleu);color:#fff}
-.ap-bt.orange{background:var(--vitisoft);border-color:var(--vitisoft);color:#1d1a26}
+.ap-bt.orange{background:var(--vitisoft);border-color:var(--vitisoft);color:#1b2027}
 .ap-bt.cyan{background:var(--phyto);border-color:var(--phyto);color:#0b2930}
 .ap-bt.large{padding:14px;font-size:15px;margin-top:6px}
 .ap-bt:disabled{opacity:.55;cursor:default}
@@ -294,7 +369,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 /* consigne du jeu dans l'écran d'une appli (téléphone, portable du bureau du chai) : c'est le jeu qui parle, pas l'appli.
    Partout la même, à l'encre du jeu et au drapeau des missions, comme l'objectif du HUD : jamais confondue avec l'appli */
 .consigne{position:relative;margin:0 0 10px;padding:9px 12px 9px 36px;border:0;border-left:4px solid var(--vitisoft);border-radius:12px;
-  background:var(--nuit-2);color:#fff;font:700 13px/1.35 var(--ui);text-align:left;box-shadow:0 3px 10px rgba(20,18,30,.2)}
+  background:var(--nuit-2);color:#fff;font:700 13px/1.35 var(--ui);text-align:left;box-shadow:0 3px 10px rgba(23,28,36,.2)}
 .consigne::before{content:"";position:absolute;left:12px;top:9px;width:17px;height:17px;background:var(--vitisoft);
   -webkit-mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M5.4 3h2.2v18H5.4zM7.5 4h11l-2.6 4 2.6 4h-11z"/%3E%3C/svg%3E') center/contain no-repeat;mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M5.4 3h2.2v18H5.4zM7.5 4h11l-2.6 4 2.6 4h-11z"/%3E%3C/svg%3E') center/contain no-repeat}
 .pas button{width:44px;height:44px;border-radius:50%;border:1.5px solid #cfc6b6;background:#fff;color:var(--encre);font:700 22px/1 var(--ui);padding:0}
@@ -406,7 +481,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .bat.photo .ce{transform:rotate(-3deg)}
 .lien-fiche{display:flex;align-items:center;gap:10px;max-width:85%;border:1px solid var(--trait);border-radius:16px;background:#fff;padding:10px 12px;text-align:left;font:400 12px/1.35 var(--ui);color:var(--gris)}
 .lien-fiche svg{width:34px;height:34px;flex:none;border-radius:8px;background:var(--viticode);padding:5px;box-sizing:border-box} .lien-fiche b{font-size:14px;color:var(--encre)}
-.partage{display:grid;gap:12px;margin-top:auto;padding:16px;border-radius:18px 18px 0 0;background:#f1f1f3;color:#1d1a26}
+.partage{display:grid;gap:12px;margin-top:auto;padding:16px;border-radius:18px 18px 0 0;background:#f1f1f3;color:#1b2027}
 .partage .contact{display:flex;align-items:center;gap:12px;border:0;background:#fff;border-radius:14px;padding:10px 12px;text-align:left;font:600 14px/1.2 var(--ui)}
 .partage .fichier{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#fff;font:500 13px/1.2 var(--ui)}
 .fichier .doc{display:grid;place-items:center;width:34px;height:42px;border-radius:6px;background:#fdeee6;color:var(--viticode);font:700 10px/1 var(--ui)}
@@ -420,7 +495,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 
 /* ---------- le portable du bureau du chai : le bureau d'un ordinateur, ses icônes (Vitisoft, Le bureau), ses fenêtres */
 #pc{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:0;background:rgba(12,10,18,.6);padding:calc(10px + var(--st)) 10px calc(10px + var(--sb))}
-#pc-obj{margin:0 0 8px;max-width:min(96vw,100vw - 20px,1040px);box-sizing:border-box;font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(20,18,30,.85);border-left:4px solid var(--vitisoft);color:#fff}
+#pc-obj{margin:0 0 8px;max-width:min(96vw,100vw - 20px,1040px);box-sizing:border-box;font:700 13px/1.3 var(--ui);padding:7px 11px;border-radius:12px;background:rgba(23,28,36,.85);border-left:4px solid var(--vitisoft);color:#fff}
 #pc-obj:empty{display:none}
 .moniteur{width:min(96vw,100vw - 20px,1040px);aspect-ratio:16/10;max-height:calc(100vh - 110px);box-sizing:border-box;padding:12px;border-radius:14px;background:#141318;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 2px #2a2833}
 .pied{width:min(100vw - 20px,1100px);height:14px;border-radius:2px 2px 16px 16px;background:linear-gradient(#4a4752,#1c1b22);box-shadow:0 12px 30px rgba(0,0,0,.5)}
@@ -444,7 +519,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .pc-note span.sous{margin-top:-5px;font-size:11.5px;color:#5b5236}.pc-note span.sous::before{content:none} /* (sous une tâche : les bouteilles de la feuille de dégustation) */
 .pc-note span.ok::after{content:'✓';position:absolute;left:2px;top:-4px;font:900 15px/1 var(--ui);color:#1f7a49}
 .pc-barre{position:relative;z-index:3;margin-top:auto;flex:none;height:40px;display:flex;align-items:center;gap:6px;padding:0 6px;background:rgba(16,18,26,.94);color:#fff}
-.pc-lever{flex:none;height:34px;border:0;border-radius:6px;padding:0 12px;background:var(--vitisoft);color:#1d1a26;font:800 12px/1 var(--ui)}
+.pc-lever{flex:none;height:34px;border:0;border-radius:6px;padding:0 12px;background:var(--vitisoft);color:#1b2027;font:800 12px/1 var(--ui)}
 .pc-taches{flex:1;min-width:0;display:flex;gap:4px;overflow:hidden}
 .pc-t{display:flex;align-items:center;gap:6px;min-width:0;height:34px;border:0;border-radius:5px;padding:0 10px;background:rgba(255,255,255,.08);color:#e8e6ee;font:600 12px/1 var(--ui);white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(255,255,255,.25)}
 .pc-t.on{background:rgba(255,255,255,.2);box-shadow:inset 0 -2px 0 var(--vitisoft)}
@@ -549,7 +624,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 /* ---------- mission 4, les portes ouvertes : le ciblage et le courrier dans Vitisoft, la fenêtre Brevo, la caisse caveau,
    les statistiques (pc.js, brevo.js, caisse.js) ; ce qu'il faut toucher mis en évidence (le jeu guide, pas l'appli) */
 .moniteur{position:relative}
-.pc-toast{position:absolute;left:50%;bottom:58px;z-index:5;max-width:80%;margin:0;padding:9px 16px;border-radius:14px;background:rgba(29,26,38,.94);color:#fff;font:600 13px/1.3 var(--ui);text-align:center;transform:translateX(-50%);opacity:0;pointer-events:none}
+.pc-toast{position:absolute;left:50%;bottom:58px;z-index:5;max-width:80%;margin:0;padding:9px 16px;border-radius:14px;background:rgba(27,32,39,.94);color:#fff;font:600 13px/1.3 var(--ui);text-align:center;transform:translateX(-50%);opacity:0;pointer-events:none}
 .pc-toast.vu{animation:pcToast 2.6s ease forwards}
 @keyframes pcToast{0%{opacity:0;transform:translate(-50%,8px)}10%,84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
 .ic.brevo,.nav-ic.brevo{background:#3d4f66}
@@ -627,7 +702,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .po-bas{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .po-courrier{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}
 .po-lettre{padding:18px 20px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);color:#222;font:400 12.5px/1.45 Georgia,'Times New Roman',serif}
-.po-lettre header{font:700 14px/1.2 var(--vsf);color:#8e2a3b;letter-spacing:.02em}
+.po-lettre header{font:700 14px/1.2 var(--vsf);color:#7d1f3c;letter-spacing:.02em}
 .po-lettre address{width:max-content;max-width:62%;margin:12px 0 8px auto;font-style:normal}
 .po-lettre .po-date{text-align:right;margin:0 0 10px}.po-lettre h4{margin:0 0 8px;font-size:15px}.po-lettre p{margin:0 0 7px}
 .po-lettre .po-sign{margin-top:10px;font-style:italic}.po-lettre small{display:block;margin-top:10px;font:italic 400 10.5px/1.3 var(--vsf);color:#555}
@@ -669,10 +744,10 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .bv-pour{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;font-size:12px;color:#5b6573}
 .bv-pour button{border:1px solid #b8c0cc;border-radius:6px;padding:4px 9px;background:#fff;color:#1f2a37;font:600 11.5px/1.2 var(--ui)}
 .bv-mail{max-width:520px;margin:0 auto;overflow:hidden;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);color:#2a2530}
-.bv-mail header{padding:12px 18px;background:#8e2a3b;color:#fff;font:700 14px/1.2 var(--ui);letter-spacing:.02em}
-.bv-mail h4{margin:16px 18px 8px;font:700 20px/1.2 Georgia,'Times New Roman',serif;color:#8e2a3b}
+.bv-mail header{padding:12px 18px;background:#7d1f3c;color:#fff;font:700 14px/1.2 var(--ui);letter-spacing:.02em}
+.bv-mail h4{margin:16px 18px 8px;font:700 20px/1.2 Georgia,'Times New Roman',serif;color:#7d1f3c}
 .bv-mail p{margin:0 18px 9px}
-.bv-cta{display:inline-block;margin:4px 18px 16px;padding:10px 22px;border-radius:6px;background:#8e2a3b;color:#fff;font-weight:700}
+.bv-cta{display:inline-block;margin:4px 18px 16px;padding:10px 22px;border-radius:6px;background:#7d1f3c;color:#fff;font-weight:700}
 .bv-mail footer{padding:10px 18px 12px;border-top:1px solid #eee;font-size:11px;color:#777}.bv-mail footer p{margin:0 0 4px}
 .bv-mail .bv-evin{font-weight:700;color:#444}.bv-mail u{color:#3d4f66}
 .bv-tel{display:grid;place-items:center;margin:0 0 12px}
@@ -696,7 +771,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 #pc.caisse #pc-obj{display:none}
 #pc.caisse .moniteur{max-height:calc(100vh - 54px - var(--st) - var(--sb) - var(--pj,0px))} /* (pc.js mesure --pj, ce qui est au jeu au-dessus) */
 .cs-jeu{display:flex;gap:8px;align-items:stretch}
-.cs-client{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:7px 12px;border-radius:12px;background:rgba(255,250,242,.97);color:var(--encre);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cs-client{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:7px 12px;border-radius:12px;background:rgba(251,245,230,.97);color:var(--encre);box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .cs-av{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#c4c4c4;color:#fff;font:700 14px/1 var(--ui);font-style:normal}
 .cs-paroles{flex:1;min-width:0;display:grid;gap:4px}
 .cs-qui{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.cs-qui>b{font:800 15px/1.2 var(--ui)}
@@ -714,7 +789,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-affichette p{margin:0;display:flex;justify-content:space-between;gap:8px}.cs-affichette p b{color:#a8470a;white-space:nowrap}
 .cs-affichette small{font-size:10px;line-height:1.2;color:#6b6040}.cs-affichette em{font:italic 700 11.5px/1.25 var(--ui);color:#1f4f8a}
 .cs-feuille{flex:1;min-width:0;display:grid;gap:4px;padding:9px 14px 10px;border-radius:4px;background:repeating-linear-gradient(#fffdf6 0 21px,#d7e3ee 21px 22px);color:#24304a;box-shadow:0 6px 18px rgba(0,0,0,.35);font:500 14px/22px var(--ui)}
-.cs-feuille header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}.cs-feuille header b{font:800 15px/22px var(--ui);color:#8e2a3b}.cs-feuille header small{font:italic 600 12.5px/22px var(--ui);color:#5b6573}
+.cs-feuille header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}.cs-feuille header b{font:800 15px/22px var(--ui);color:#7d1f3c}.cs-feuille header small{font:italic 600 12.5px/22px var(--ui);color:#5b6573}
 .cs-feuille ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:0 22px;font:italic 600 15px/22px 'Segoe Print','Bradley Hand','Comic Sans MS',cursive}
 .cs-feuille li b{margin-right:6px;color:#1f4f8a}
 .cs-feuille .cs-redit{font-style:normal}.cs-faite{margin:0;font:700 13px/22px var(--ui);color:#1f7a49}
@@ -819,7 +894,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .cs-facturette .rem span:first-child{display:grid}.cs-facturette .rem small{text-align:left;font-size:10px}
 @keyframes cs-imprime{from{transform:translateY(-36px);clip-path:inset(0 0 100% 0)}to{transform:none;clip-path:inset(0)}}
 .cs-a4{width:min(88%,430px);aspect-ratio:21/29.7;max-height:94%;box-sizing:border-box;overflow:hidden;display:grid;align-content:start;gap:10px;padding:5% 6%;background:#fff;color:#222;font:400 12px/1.35 var(--vsf);box-shadow:0 10px 30px rgba(0,0,0,.4);animation:cs-imprime .9s ease-out both}
-.cs-a4 header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.cs-a4 header b{font:700 15px/1.2 var(--vsf);color:#8e2a3b}
+.cs-a4 header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.cs-a4 header b{font:700 15px/1.2 var(--vsf);color:#7d1f3c}
 .cs-a4 header span{text-align:right;font:700 13px/1.3 var(--vsf)}.cs-a4 header small{display:block;font-weight:400;color:#666}
 .cs-a4-client{margin:0;justify-self:end;padding:6px 10px;border:1px solid #ccc;font-weight:700}
 .cs-a4 table{width:100%;border-collapse:collapse;font-size:11px}.cs-a4 th{background:#eee;text-align:left;padding:4px}.cs-a4 td{padding:4px;border-bottom:1px solid #eee}.cs-a4 td small{display:block;color:#8f3a65;font-weight:700}
@@ -956,98 +1031,129 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 /* ---------- écrans plein cadre */
 .ecran-plein{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;touch-action:pan-y;box-sizing:border-box;
   padding:calc(24px + var(--st)) max(16px,var(--sr)) calc(28px + var(--sb)) max(16px,var(--sl));
-  background:linear-gradient(180deg,rgba(20,18,30,0) 30%,rgba(20,18,30,.55) 62%,rgba(20,18,30,.92) 100%);overflow-y:auto}
-.sur{margin:0;font:700 12px/1.2 var(--ui);letter-spacing:.3em;text-transform:uppercase;text-shadow:var(--ombre)}
-.logo{margin:0;display:grid;font:900 clamp(78px,24vw,168px)/.8 var(--titre);text-transform:uppercase;letter-spacing:-.005em;color:var(--blanc);
-  text-shadow:.045em .045em 0 var(--vin),.09em .09em 0 rgba(0,0,0,.35);transform:skewX(-6deg)}
-.logo span:last-child{color:var(--or);padding-top:.13em} /* place pour les accents de GÉNÉRALE */
-.logo span:first-child{padding-top:.14em}
-.accroche{margin:0;max-width:34ch;font:500 16px/1.5 var(--ui);text-wrap:balance;text-shadow:var(--ombre)}
-.choix{display:flex;gap:8px;padding:4px;border-radius:999px;background:rgba(20,18,30,.6);border:1px solid rgba(255,255,255,.2)}
-.perso{border:0;border-radius:999px;padding:10px 18px;background:transparent;font:700 15px/1 var(--ui)}
-.perso[aria-pressed="true"]{background:var(--blanc);color:var(--encre)}
-.cta{border:0;border-radius:999px;padding:16px 48px;background:var(--vitisoft);color:#1d1a26;font:900 28px/1 var(--titre);letter-spacing:.08em;text-transform:uppercase;box-shadow:0 8px 24px rgba(255,122,47,.35)}
-.cta:active{transform:translateY(1px)}
-/* le bouton s'allume quand le jeu est prêt (l'accueil s'affiche avant la construction du monde) */
-.cta:disabled{opacity:.5;box-shadow:none}
-.cta{transition:opacity .3s}
-/* l'accueil : le titre en haut, ce qu'on choisit en bas ; le monde passe derrière (main.js : vitrine) */
-#accueil{gap:0;justify-content:space-between;
-  background:linear-gradient(180deg,rgba(20,18,30,.5) 0%,rgba(20,18,30,0) 26%,rgba(20,18,30,0) 42%,rgba(20,18,30,.72) 62%,rgba(20,18,30,.95) 100%)}
-.acc-tete,.acc-bas{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
-.acc-bas{gap:14px;margin-top:18px}
+  background:rgba(13,17,23,.74);overflow-y:auto}
+.sur{margin:0;font:700 13px/1.2 var(--ui);color:var(--lie)}
+/* ---------- l'accueil : le titre peint en haut, ce qu'on choisit en bas, sous le pouce ; le monde passe derrière (main.js :
+   vitrine). Tout ce qui est ici s'affiche avant le script (les cinq cartes sont écrites dans la page). */
+#accueil{gap:12px;justify-content:space-between;padding-top:calc(16px + var(--st));padding-bottom:calc(12px + var(--sb));
+  background:linear-gradient(180deg,rgba(23,28,36,.6) 0,rgba(23,28,36,.16) 25%,rgba(23,28,36,0) 38%,rgba(23,28,36,0) 46%,rgba(23,28,36,.6) 62%,rgba(23,28,36,.95) 100%)}
+/* (l'accueil qui s'efface dans le jeu : main.js lancer le cache ; il fond et recule, puis sort de la page : .parti) */
+#accueil[hidden]:not(.parti){display:flex!important;pointer-events:none;animation:acc-part .3s ease-out forwards}
+@keyframes acc-part{to{opacity:0;scale:1.04}}
+.acc-tete,.acc-bas{display:flex;flex-direction:column;align-items:center;width:100%}
+.acc-bas{gap:11px}
 #accueil>.acc-tete{margin-top:0}
-#jouer{display:grid;justify-items:center;gap:6px;padding:14px 44px 12px;min-width:min(100%,300px)}
-#jouer small{font:700 12px/1 var(--ui);letter-spacing:.04em;text-transform:none;opacity:.78}
-/* la barre de chargement (chargement.js ; Teddy, 12/12/2026) : le fond du bouton se remplit de sa couleur, de gauche à droite,
-   puis il dit « Jouer ». L'amorce (avant que le script ne tourne) est une animation CSS ; ensuite, des transitions de
-   transform, que le compositeur joue même pendant que le script construit le monde. */
-#jouer{position:relative;overflow:hidden;isolation:isolate}
-#charge-b{position:absolute;inset:0;z-index:-1;background:var(--vitisoft);transform-origin:0 50%;transform:scaleX(0);will-change:transform;
+/* le logotype : deux lignes peintes au pinceau, qui montent comme sur une vitre de café ; le rond de verre derrière, le
+   paraphe d'or dessous. Du vrai texte dans un SVG (il suit la police quand elle arrive), cerné d'ardoise, son ombre
+   portée lie-de-vin (un filtre sans flou, calculé une fois). */
+.logo{margin:0;width:min(88vw,44vh,440px);line-height:0}
+.logo svg{display:block;width:100%;height:auto;overflow:visible}
+.lg-mots{filter:drop-shadow(5px 7px 0 var(--lie))}
+.lg-mots text{font-family:var(--titre);font-weight:800;font-style:normal;fill:var(--blanc);stroke:var(--ardoise);stroke-width:9px;stroke-linejoin:round;paint-order:stroke}
+.lg-paraphe{fill:none;stroke:var(--or);stroke-width:7px;stroke-linecap:round;stroke-linejoin:round}
+.lg-rond{fill:none;stroke:var(--lie);stroke-linecap:round;opacity:.9}
+.accroche{margin:2px 0 0;max-width:31ch;font:500 15px/1.4 var(--ui);text-wrap:balance;text-shadow:var(--ombre)}
+/* l'entrée, une seule fois, pendant que le monde se construit : le titre se peint ligne à ligne, le paraphe se trace, le
+   rond de verre se pose ; ce qu'on choisit monte du bas */
+@keyframes lg-peint{from{clip-path:inset(-30% 105% -30% -5%)}to{clip-path:inset(-30% -8% -30% -5%)}}
+@keyframes lg-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes lg-rond{from{opacity:0;scale:.6}}
+@keyframes acc-monte{from{opacity:0;translate:0 18px}}
+.lg-l1{animation:lg-peint .5s cubic-bezier(.5,0,.3,1) .1s both}
+.lg-l2{animation:lg-peint .55s cubic-bezier(.5,0,.3,1) .42s both}
+.lg-paraphe{stroke-dasharray:1;animation:lg-trace .55s ease-out .9s both}
+.lg-rond{transform-box:fill-box;transform-origin:center;animation:lg-rond .45s var(--elan) 1.15s both}
+.accroche{animation:acc-monte .5s ease-out 1.05s both}
+.choix,#jouer.charge,ol.missions,.acc-liens,.acc-pied{animation:acc-monte .55s ease-out .3s both}
+ol.missions{animation-delay:.42s}.acc-liens,.acc-pied{animation-delay:.54s}
+/* vigneron ou vigneronne : deux étiquettes, celle qu'on a choisie est collée, l'autre n'est qu'un filet */
+.choix{display:flex;gap:6px}
+.perso{min-height:44px;min-width:116px;padding:8px 16px;font-size:15px}
+.perso[aria-pressed="false"]{--be:var(--blanc);--bf:transparent;background:rgba(23,28,36,.55);box-shadow:inset 0 0 0 1px rgba(251,245,230,.42)}
+.perso[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px var(--bl),0 3px 0 var(--bo),var(--pose)}
+/* le grand bouton est la barre de chargement (chargement.js ; Teddy, 12/12/2026) : tant qu'il charge (.charge), une
+   étiquette d'ardoise où le niveau lie-de-vin monte de gauche à droite (#charge-b, un scaleX : l'amorce est une animation
+   CSS, avant que le script ne tourne ; ensuite des transitions de transform, que le compositeur joue même pendant que le
+   script construit le monde), le nom de ce qui se construit dessous ; prêt, il devient l'étiquette d'or et se pose. */
+#jouer{width:min(100%,340px);min-height:72px;overflow:hidden;isolation:isolate}
+#charge-b{position:absolute;inset:0;z-index:-1;background:var(--lie);transform-origin:0 50%;transform:scaleX(0);will-change:transform;
   animation:amorce 2.6s cubic-bezier(.15,.7,.35,1) .1s forwards}
 @keyframes amorce{to{transform:scaleX(.08)}}
-#jouer.charge,#jouer.charge:disabled{opacity:1;background:rgba(20,18,30,.72);color:var(--blanc);box-shadow:inset 0 0 0 1px rgba(255,250,242,.24);text-shadow:0 1px 2px rgba(20,18,30,.55);cursor:progress}
+#jouer.charge{--bf:var(--ardoise-2);--be:var(--blanc);--bo:#0c1015;cursor:progress;text-shadow:0 1px 2px rgba(8,10,14,.7);
+  box-shadow:inset 0 0 0 1px rgba(251,245,230,.4),0 4px 0 var(--bo),var(--pose)}
 #jouer.charge #jouer-t,#jouer.charge #jouer-s,#jouer:not(.charge) #charge-t,#jouer:not(.charge) #charge-s,#jouer:not(.charge) #charge-b{display:none}
-#charge-s{font:700 12px/1 var(--ui);letter-spacing:.04em;text-transform:none;opacity:.85}
-/* les trois missions, trois jours de la semaine : chacune s'ouvre quand la précédente est gagnée (main.js : missionsAccueil) */
+#charge-t{font-size:24px}
+#jouer:not(.charge){animation:pret .45s var(--elan)}
+@keyframes pret{from{scale:.95;filter:brightness(1.45)}}
+/* les cinq missions, cinq jours de décembre : cinq étiquettes collées à la main (un peu de travers), chacune s'ouvre quand
+   la précédente est gagnée (main.js : missionsAccueil). Sur un téléphone, une rangée qu'on fait glisser ; sur un grand
+   écran, les cinq côte à côte. */
 /* (ol.missions : la classe missions est aussi celle de l'icône et de l'en-tête de l'appli Missions du téléphone) */
-ol.missions{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,560px)}
-ol.missions li{display:flex}
-.mi{position:relative;flex:1;display:grid;grid-template-rows:auto 1fr auto;align-content:start;gap:6px;min-height:118px;padding:10px 10px 11px;
-  text-align:left;border:1px solid rgba(255,250,242,.16);border-top:3px solid var(--app);border-radius:14px;background:rgba(20,18,30,.82);
-  transition:transform .15s,border-color .15s,background .15s}
-.mi:not(:disabled):hover{transform:translateY(-2px);border-color:rgba(255,250,242,.4);border-top-color:var(--app);background:rgba(34,29,49,.92)}
-.mi:not(:disabled):active{transform:translateY(1px)}
+ol.missions{margin:0 -16px;padding:11px 16px 9px;list-style:none;display:flex;gap:10px;width:100%;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+ol.missions::-webkit-scrollbar{display:none}
+ol.missions li{flex:none;width:136px;display:flex;flex-direction:column;gap:7px;scroll-snap-align:center}
+ol.missions li:nth-child(odd){rotate:-1.2deg} ol.missions li:nth-child(even){rotate:1deg}
+.mi{--bf:var(--tuffeau);--bo:var(--tuffeau-2);position:relative;flex:1;display:grid;grid-template-rows:auto auto 1fr auto;align-content:start;gap:3px;min-height:120px;padding:11px 12px;border:0;border-radius:var(--r-papier);
+  text-align:left;background:var(--bf);color:var(--encre);
+  box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px rgba(27,32,39,.32),0 3px 0 var(--bo),var(--pose);
+  transition:translate var(--d-oeil) ease-out,box-shadow var(--d-doigt)}
+@media (hover:hover){.mi:not(:disabled):hover{translate:0 -4px}}
+.mi:not(:disabled):active{translate:0 2px;box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px rgba(27,32,39,.32),0 1px 0 var(--bo)}
 .mi:disabled{cursor:default}
-.mi-date{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;font:700 10px/1.05 var(--ui);letter-spacing:.1em;text-transform:uppercase;opacity:.75}
-.mi-date b{grid-row:span 2;font:900 34px/.8 var(--titre);letter-spacing:0;color:var(--or)}
-.mi-t{font:700 14px/1.15 var(--ui);text-wrap:balance}
-.mi-app{display:flex;align-items:center;gap:6px;font:700 11px/1.1 var(--ui);color:rgba(255,250,242,.8)}
-.mi-app::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--app)}
-.mi-v{display:none;font:600 11px/1.2 var(--ui);color:rgba(255,250,242,.75)}
-/* coin haut droit : la médaille d'une mission gagnée, le cadenas d'une mission fermée */
-.mi-etat{position:absolute;right:8px;top:8px;width:26px;height:26px;display:none}
-.mi.gagnee .mi-etat{display:block;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a8,var(--or) 55%,#b9832b);box-shadow:0 0 0 2px rgba(20,18,30,.9),0 2px 8px rgba(255,195,90,.45)}
-.mi.gagnee .mi-etat::after{content:"";position:absolute;inset:6px;background:#5b3a10;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-.mi.verrou{border-top-color:rgba(255,250,242,.22);background:rgba(20,18,30,.66)}
-.mi.verrou>:not(.mi-etat):not(.mi-v){opacity:.42}
+.mi-date{display:flex;align-items:baseline;gap:5px;font:700 12px/1 var(--ui);color:rgba(27,32,39,.76)}
+.mi-date b{font:800 34px/.9 var(--titre);color:var(--lie)}
+.mi-t{margin-top:4px;padding-top:6px;border-top:1px solid rgba(27,32,39,.3);font:800 16.5px/1.08 var(--titre);text-wrap:balance}
+.mi-lieu{font:500 12px/1.2 var(--ui);color:rgba(27,32,39,.78)}
+.mi-app{display:flex;align-items:center;gap:5px;margin-top:5px;font:700 11px/1.1 var(--ui);color:rgba(27,32,39,.85)}
+.mi-app::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--app);box-shadow:0 0 0 1px rgba(27,32,39,.4)}
+.mi-v{display:none;margin-top:5px;font:700 11px/1.15 var(--ui)}
+/* le coin haut droit : le macaron d'une mission gagnée (collé de travers, à cheval sur le bord), le cadenas d'une fermée */
+.mi-etat{position:absolute;right:-7px;top:-9px;width:36px;height:36px;display:none}
+.mi.gagnee .mi-etat{display:block}
+.mi.gagnee .mi-etat::after,.carte-fin::after{content:"";position:absolute;inset:26%;background:var(--lie-2);clip-path:polygon(6% 52%,21% 37%,41% 57%,78% 14%,94% 29%,42% 88%)}
+/* (fermée : le papier resté à la cave, gris de poussière) */
+.mi.verrou{--bf:#8f8a7a;--bo:#5d594d;color:#12151a}
+.mi.verrou .mi-date b{color:#32363c} .mi.verrou .mi-date,.mi.verrou .mi-lieu{color:#1b2027}
 .mi.verrou .mi-app{display:none}.mi.verrou .mi-v{display:block}
-.mi.verrou .mi-etat{display:block;background:rgba(255,250,242,.8);
-  mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/%3E%3C/svg%3E') center/18px no-repeat;
-  -webkit-mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/%3E%3C/svg%3E') center/18px no-repeat}
-.mi.suivante{border-color:rgba(255,195,90,.55);border-top-color:var(--app);animation:suivante 2.4s ease-out .6s 2}
+.mi.verrou .mi-etat{display:block;right:8px;top:9px;width:22px;height:22px;border-radius:0;rotate:none;box-shadow:none;background:#23272e;
+  mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/%3E%3C/svg%3E') center/20px no-repeat;
+  -webkit-mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/%3E%3C/svg%3E') center/20px no-repeat}
+/* (la prochaine à jouer : cernée d'or) */
+.mi.suivante{box-shadow:inset 0 0 0 3px var(--bf),inset 0 0 0 4px rgba(27,32,39,.32),0 3px 0 var(--or-2),0 0 0 3px var(--or),var(--pose);animation:suivante 2.4s ease-out 1.6s 2}
+@keyframes suivante{0%{outline:0 solid rgba(242,185,59,.7);outline-offset:3px}60%,100%{outline:10px solid rgba(242,185,59,0);outline-offset:3px}}
+.mi:focus-visible{outline:3px solid var(--blanc);outline-offset:4px;animation:none}
 /* la carte 4 : la mission gagnée, « Rejouer la caisse » sous la carte, et le meilleur service (main.js : missionsAccueil) */
-ol.missions li.mi-li4{flex-direction:column;gap:5px}
-.mi-caisse{flex:none;padding:7px 8px;border:1px solid rgba(255,195,90,.6);border-radius:10px;background:rgba(122,82,0,.55);color:#ffe7a8;font:800 12px/1.15 var(--ui);cursor:pointer;transition:background .15s}
-.mi-caisse:hover{background:rgba(160,108,0,.75)}
-.mi-rec{font:600 10.5px/1.25 var(--ui);color:rgba(255,250,242,.82);text-align:center;text-wrap:balance}
-@keyframes suivante{0%{box-shadow:0 0 0 0 rgba(255,195,90,.55)}60%,100%{box-shadow:0 0 0 12px rgba(255,195,90,0)}}
-/* la carte 5 (main.js) : sur un téléphone, deux cartes par ligne, la cinquième sur toute la largeur */
-@media (max-width:560px){ol.missions li.mi-li5{grid-column:1/-1}ol.missions li.mi-li5 .mi{min-height:0;grid-template-rows:auto auto auto}}
-/* aide : écrite dans la page pour s'afficher sans attendre le script ; doigt ou clavier selon l'appareil */
+.mi-caisse{min-height:44px;padding:6px 8px;font-size:12.5px}
+.mi-rec{font:600 10.5px/1.25 var(--ui);color:rgba(251,245,230,.9);text-align:center;text-wrap:balance}
+/* les liens discrets : l'aide (écrite dans la page pour s'afficher sans attendre le script ; doigt ou clavier selon
+   l'appareil), le nom du domaine, « Ma partie » */
+.acc-liens{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
 .aide .tactile{display:none}
 @media (pointer:coarse){.aide .tactile{display:inline}.aide .clavier{display:none}}
-.aide{max-width:46ch;font:400 13px/1.5 var(--ui);opacity:.92;text-wrap:balance}
-.aide summary{cursor:pointer;width:max-content;margin:0 auto;padding:4px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;list-style:none}
+.aide summary.bt{display:block;width:max-content;margin-inline:auto;padding:13px 14px;line-height:18px;cursor:pointer;list-style:none}
 .aide summary::-webkit-details-marker{display:none}
-.aide p{margin:6px 0 0}
-#bt-domaine{max-width:100%;border:0;background:none;padding:6px 10px;font:700 13px/1.3 var(--ui);opacity:.92;overflow-wrap:anywhere}
-#bt-domaine u{text-underline-offset:3px} #bt-domaine.neuf{margin:4px 0;padding:8px 14px;border:1px solid rgba(255,250,242,.45);border-radius:999px;background:rgba(14,12,22,.45);opacity:1}
-#bt-partie{border:0;background:none;padding:6px 10px;font:700 13px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px;opacity:.92}
-/* « Ma partie » (partie.js) */
-:is(#ma-partie,#partage){width:min(100% - 24px,440px);max-height:calc(100% - 24px - var(--st) - var(--sb));box-sizing:border-box;padding:20px 18px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
-  border:1px solid rgba(255,255,255,.12);border-radius:24px;background:var(--nuit-2);color:var(--blanc);font:400 14px/1.45 var(--ui)}
-:is(#ma-partie,#partage)::backdrop{background:rgba(14,12,22,.72)}
-:is(#ma-partie,#partage) h2{margin:0;font:900 36px/1 var(--titre);text-transform:uppercase;color:var(--or)}
-:is(#ma-partie,#partage) h3{margin:18px 0 0;font:700 15px/1.3 var(--ui)} :is(#ma-partie,#partage) p{margin:4px 0 0}
+.aide[open]{flex-basis:100%;order:9}
+.aide p{margin:8px auto 0;max-width:56ch;padding:13px 15px;border-radius:var(--r-papier);background:var(--tuffeau);color:var(--encre);font:400 13.5px/1.5 var(--ui);text-align:left;
+  box-shadow:inset 0 0 0 3px var(--tuffeau),inset 0 0 0 4px rgba(27,32,39,.25)}
+#bt-domaine{max-width:100%;overflow-wrap:anywhere}
+#bt-domaine u{text-decoration:none} #bt-domaine.neuf{--bl:var(--or);color:var(--or)}
+.acc-pied{display:grid;gap:3px;justify-items:center;align-content:start;min-height:33px}
+.version{margin:0;font:400 11.5px/1.4 var(--ui);color:rgba(251,245,230,.8)} .version:empty{display:none}
+.version a{color:var(--or);font-weight:700;text-underline-offset:3px}
+/* (le lien de la prévente, dans la ligne : sa cible fait 44 px de haut sans rien pousser) */
+.version a{position:relative}.version a::after{content:"";position:absolute;inset:-22px 0 -8px}
+/* « Ma partie » (partie.js) et le partage (partage.js) : deux fenêtres de papier */
+:is(#ma-partie,#partage){width:min(100% - 24px,440px);max-height:calc(100% - 24px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  font:400 14px/1.45 var(--ui)}
+:is(#ma-partie,#partage)::backdrop{background:rgba(13,17,23,.74)}
+:is(#ma-partie,#partage) h3{margin:18px 0 0;padding-top:12px;border-top:1px solid rgba(27,32,39,.22);font:700 15px/1.3 var(--ui)} :is(#ma-partie,#partage) p{margin:4px 0 0}
 :is(#ma-partie,#partage) .mp-l{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-:is(#ma-partie,#partage) button{flex:1 1 150px;min-height:44px;padding:10px 14px;border:1px solid rgba(255,250,242,.3);border-radius:12px;background:rgba(255,250,242,.08);font:700 14px/1.2 var(--ui)}
-:is(#ma-partie,#partage) button:disabled{opacity:.4;cursor:default}
-:is(#ma-partie,#partage) button.rouge{background:#b3262b;border-color:#b3262b} :is(#ma-partie,#partage) button.plein{background:var(--vitisoft);border-color:var(--vitisoft);color:var(--encre)}
+:is(#ma-partie,#partage) .mp-l .bt{flex:1 1 150px;min-height:46px}
 #mp-fermer{width:100%;margin-top:18px}
-#mp-domaine{width:100%;height:46px;box-sizing:border-box;margin-top:10px;padding:8px 12px;border:1px solid rgba(255,250,242,.3);border-radius:12px;background:var(--nuit);color:inherit;font:700 17px/1.3 var(--ui);user-select:text;-webkit-user-select:text}
-#mp-texte{width:100%;height:64px;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid rgba(255,250,242,.3);border-radius:12px;resize:none;background:var(--nuit);color:inherit;font:400 16px/1.3 var(--ui);user-select:text;-webkit-user-select:text;touch-action:auto}
-#mp-dit{color:#c8f2a8;font-weight:700} #mp-dit.non{color:#ffb0a8} #mp-dit:empty{display:none}
+#mp-domaine{width:100%;height:46px;box-sizing:border-box;margin-top:10px;padding:8px 12px;border:1px solid rgba(27,32,39,.5);border-radius:var(--r-papier);background:#fffaf0;color:var(--encre);font:700 17px/1.3 var(--ui);user-select:text;-webkit-user-select:text}
+#mp-texte{width:100%;height:64px;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid rgba(27,32,39,.5);border-radius:var(--r-papier);resize:none;background:#fffaf0;color:var(--encre);font:400 16px/1.3 var(--ui);user-select:text;-webkit-user-select:text;touch-action:auto}
+:is(#mp-domaine,#mp-texte):focus-visible{outline:3px solid var(--lie);outline-offset:2px}
+#mp-dit{color:var(--bouteille);font-weight:700} #mp-dit.non{color:var(--lie)} #mp-dit:empty{display:none}
 /* L'appareil photo (photo.js) : l'interface du jeu disparaît (#jeu.photo), la fenêtre claire est ce qui sera sur la carte
    postale, le reste est assombri ; le bouton rond déclenche. La fenêtre du partage (partage.js : #partage) reprend
    l'allure de « Ma partie ». */
@@ -1055,7 +1161,8 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 /* Le GPS (gps.js) : la carte plein écran dans le téléphone, la recherche en haut, les outils à droite, l'échelle, la
    fiche ou le guidage en bas, la liste des lieux par-dessus. Couleurs à lui (vert d'eau, papier), rien d'une appli de
    cartes existante. */
-.ic.gps{background:linear-gradient(150deg,#17a596,#0b5f63)}
+/* (.ic.gps : l'icône du téléphone ; .gps, plus bas, est l'appli plein écran : l'icône garde sa place dans la grille) */
+.ic.gps{position:relative;inset:auto;overflow:visible;background:linear-gradient(150deg,#17a596,#0b5f63)}
 #app.app-gps{overflow:hidden;touch-action:auto;background:#e6ecd2}
 .gps{position:absolute;inset:0;overflow:hidden;font:500 13px/1.3 var(--ui);color:var(--encre);-webkit-user-select:none;user-select:none}
 .gps-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab} .gps-cv:active{cursor:grabbing}
@@ -1101,34 +1208,32 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 .app-gps .ph-toast{bottom:auto;top:92px}
 #jeu.photo :is(#hud,#stick,#etiquettes,#voile,#tel){visibility:hidden!important}
 #photo{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden} #photo[hidden]{display:none}
-#vis-cadre{position:absolute;box-shadow:0 0 0 100vmax rgba(14,12,22,.5);outline:2px solid rgba(255,250,242,.85);pointer-events:none}
+#vis-cadre{position:absolute;box-shadow:0 0 0 100vmax rgba(13,17,23,.5);outline:2px solid rgba(251,245,230,.85);pointer-events:none}
 #vis-aide{position:absolute;left:0;right:0;top:calc(12px + var(--st));margin:0 auto;width:max-content;max-width:min(100% - 136px,560px);padding:8px 14px;border-radius:16px;
-  background:rgba(14,12,22,.62);font:500 13px/1.35 var(--ui);text-align:center;text-wrap:balance;pointer-events:none}
+  background:rgba(13,17,23,.62);font:500 13px/1.35 var(--ui);text-align:center;text-wrap:balance;pointer-events:none}
 #vis-clic{position:absolute;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);width:76px;height:76px;padding:0;border:5px solid #fff;border-radius:50%;background:rgba(255,255,255,.22);box-shadow:0 4px 18px rgba(0,0,0,.45)}
 #vis-clic::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff} #vis-clic:active::before{inset:9px}
-#vis-fermer{position:absolute;right:calc(12px + var(--sr));top:calc(10px + var(--st));width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(14,12,22,.62);font:400 28px/1 var(--ui)}
+#vis-fermer{position:absolute;right:calc(12px + var(--sr));top:calc(10px + var(--st));width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(13,17,23,.62);font:400 28px/1 var(--ui)}
 #vis-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none} #vis-flash.clic{animation:vis-flash .4s ease-out}
 @keyframes vis-flash{0%{opacity:.85}100%{opacity:0}}
 #partage{width:min(100% - 24px,520px)}
 .pg-img{margin-top:12px;display:grid;justify-items:center}
-#pg-img{display:block;max-width:100%;max-height:min(52vh,560px);border-radius:6px;background:var(--nuit);box-shadow:0 10px 30px rgba(0,0,0,.5)}
-#pg-texte{margin-top:12px!important;padding:10px 12px;border-radius:12px;background:rgba(255,250,242,.07);font:400 14px/1.45 var(--ui);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-#pg-dit{color:#c8f2a8;font-weight:700} #pg-dit.non{color:#ffb0a8} #pg-dit:empty{display:none}
+#pg-img{display:block;max-width:100%;max-height:min(52vh,560px);border-radius:3px;background:var(--nuit);box-shadow:0 8px 22px rgba(8,10,14,.4)}
+#pg-texte{margin-top:12px!important;padding:10px 12px;border-radius:var(--r-papier);background:rgba(27,32,39,.08);font:400 14px/1.45 var(--ui);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#pg-dit{color:var(--bouteille);font-weight:700} #pg-dit.non{color:var(--lie)} #pg-dit:empty{display:none}
 #pg-fermer{width:100%;margin-top:10px}
-#fin-partage{border:0;background:none;margin-top:6px;padding:8px 14px;font:700 15px/1.3 var(--ui);text-decoration:underline;text-underline-offset:3px}
-.version{margin:0;font:400 11px/1.3 var(--ui);opacity:.65}
+#fin-partage{margin-top:8px}
 /* le nom du plan qu'on voit (grands écrans) */
 .plan-nom{display:none}
+.acc-jouer{display:contents}
 .ecran-plein>:first-child{margin-top:auto}
 #fin>:last-child{margin-bottom:auto}
-#fin{background:rgba(14,12,22,.72)}
-/* la carte de fin : une mission gagnée, la médaille de l'accueil qui tombe ; la carte monte en douceur */
-.carte-fin{display:grid;gap:12px;justify-items:center;max-width:440px;padding:24px 20px;border-radius:24px;background:var(--nuit-2);border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 24px 60px rgba(0,0,0,.5);animation:carte-vient .5s cubic-bezier(.2,.9,.3,1.1) both}
-.carte-fin::before{content:"";width:66px;height:66px;margin:-56px 0 -2px;border-radius:50%;
-  background:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Cpath fill="%235b3a10" d="M50 6l12.4 30.6 33 2.4-25.3 21.3 7.9 32.1L50 74.9 22 92.4l7.9-32.1L4.6 39l33-2.4z"/%3E%3C/svg%3E') center/34px no-repeat,radial-gradient(circle at 35% 30%,#ffe7a8,var(--or) 55%,#b9832b);
-  box-shadow:0 0 0 4px var(--nuit-2),0 0 0 6px rgba(255,195,90,.35),0 8px 22px rgba(255,195,90,.4);animation:medaille .7s cubic-bezier(.3,1.6,.5,1) .25s both}
-@keyframes carte-vient{from{opacity:0;transform:translateY(28px) scale(.97)}}
+/* la carte de fin : une grande étiquette ; la mission gagnée, son macaron qui tombe dessus ; la carte monte en douceur */
+.carte-fin{position:relative;display:grid;gap:12px;justify-items:center;max-width:440px;padding:26px 22px 24px;animation:carte-vient .5s cubic-bezier(.2,.9,.3,1.1) both}
+.carte-fin::before{content:"";width:68px;height:68px;margin:-58px 0 -2px;border-radius:50%;rotate:12deg;
+  background:radial-gradient(circle,var(--or) 0 56%,transparent 57%),repeating-conic-gradient(var(--or) 0 10deg,var(--or-2) 10deg 20deg);box-shadow:0 3px 8px rgba(8,10,14,.45);animation:medaille .7s cubic-bezier(.3,1.6,.5,1) .25s both}
+.carte-fin::after{inset:auto;left:calc(50% - 16px);top:-14px;width:32px;height:32px;rotate:12deg;animation:medaille .7s cubic-bezier(.3,1.6,.5,1) .25s both}
+@keyframes carte-vient{from{opacity:0;transform:translateY(28px) rotate(-1.5deg)}}
 @keyframes medaille{from{opacity:0;transform:translateY(-26px) scale(.4) rotate(-40deg)}}
 #fin{padding-top:calc(54px + var(--st))}
 /* une carte plus haute que l'écran (la mission 2 et sa prévente) : « Continuer » reste en bas, toujours à portée du pouce */
@@ -1136,54 +1241,67 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
    l'en détache ; fondu en haut, sur 8 px, pour l'ombre du bouton du dessus. L'écran de fin garde 28 px en bas, en plus de la
    zone du geste, que le collé compte : à -18 px, le pied s'arrête à 10 px du bas (plus la zone du geste) et son ombre
    décalée couvre ces 10 px ; il laissait voir 38 px de texte qui défilait dessous) */
-#fin-carnet{margin:6px 0 0;font:600 12px/1.3 var(--ui);opacity:.7} #fin-carnet:empty{display:none}
-.fin-pied{position:sticky;bottom:-18px;z-index:1;justify-self:stretch;margin:-8px -20px 0;padding-top:8px;display:grid;justify-items:center;
-  background:linear-gradient(transparent,var(--nuit-2) 8px);box-shadow:0 10px 0 var(--nuit-2)}
-#continuer{box-shadow:0 8px 24px rgba(255,122,47,.35)}
-.carte-fin h2{margin:0;font:900 clamp(40px,11vw,64px)/1.1 var(--titre);text-transform:uppercase;color:var(--or);text-wrap:balance}
+#fin-carnet{margin:8px 0 0;font:600 12px/1.3 var(--ui);color:rgba(27,32,39,.75)} #fin-carnet:empty{display:none}
+.fin-pied{position:sticky;bottom:-18px;z-index:1;justify-self:stretch;margin:-8px -22px 0;padding:8px 0 6px;display:grid;justify-items:center;
+  background:linear-gradient(transparent,var(--tuffeau) 8px);box-shadow:0 10px 0 var(--tuffeau)}
 .carte-fin p{margin:0;font:400 15px/1.5 var(--ui)}
 .carte-fin ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;text-align:left;font:500 14px/1.4 var(--ui)}
-.carte-fin li{padding-left:22px;position:relative} .carte-fin li::before{content:"";position:absolute;left:4px;top:.45em;width:9px;height:9px;border-radius:2px;background:var(--vitisoft)}
-.carte-fin #fin-phyto{font-size:13px;opacity:.85} a.cta{text-decoration:none} .cta.cyan{background:var(--phyto);color:#0b2930;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(47,198,224,.35)}
-.cta.viticode{background:var(--viticode);color:#fff;font-size:20px;padding:12px 26px;box-shadow:0 8px 24px rgba(232,78,27,.35)}
+.carte-fin li{padding-left:22px;position:relative} .carte-fin li::before{content:"";position:absolute;left:4px;top:.42em;width:8px;height:8px;rotate:45deg;background:var(--lie)}
+.carte-fin #fin-phyto{font-size:13px;color:rgba(27,32,39,.85)}
 /* l'inscription et la question entre deux missions (inscription.js) : le formulaire Tally dans une carte du jeu */
-#inscription{background:rgba(14,12,22,.8)} #inscription>:last-child{margin-bottom:auto}
-.carte-ins{display:grid;gap:10px;justify-items:center;width:100%;max-width:460px;box-sizing:border-box;padding:22px 16px 12px;border-radius:24px;background:var(--nuit-2);
-  border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.5);animation:carte-vient .5s cubic-bezier(.2,.9,.3,1.1) both}
-.carte-ins h2{margin:0;font:900 clamp(34px,9vw,50px)/1.05 var(--titre);text-transform:uppercase;color:var(--or);text-wrap:balance}
-.carte-ins p{margin:0;font:400 15px/1.5 var(--ui)} .carte-ins .sur{font:700 12px/1.2 var(--ui)}
+#inscription{background:rgba(13,17,23,.82)} #inscription>:last-child{margin-bottom:auto}
+.carte-ins{display:grid;gap:10px;justify-items:center;width:100%;max-width:460px;box-sizing:border-box;padding:24px 16px 14px;animation:carte-vient .5s cubic-bezier(.2,.9,.3,1.1) both}
+.carte-ins h2{font-size:clamp(28px,8vw,40px)}
+.carte-ins p{margin:0;font:400 15px/1.5 var(--ui)}
 #ins-cadre{position:relative;width:100%;height:min(670px,62dvh)} #ins-cadre.court{height:min(480px,58dvh)}
 #ins-cadre iframe{display:block;width:100%;height:100%;border:0;color-scheme:auto;transition:opacity .3s}
 #ins-cadre.attend iframe{opacity:0}
-#ins-cadre.attend::before{content:"";position:absolute;inset:0;margin:auto;width:36px;height:36px;border-radius:50%;border:5px solid rgba(255,255,255,.15);border-top-color:var(--or);animation:tourne .8s linear infinite}
-#ins-tard{border:0;background:none;padding:12px 16px;font:500 14px/1 var(--ui);text-decoration:underline;text-underline-offset:3px;opacity:.85}
+#ins-cadre.attend::before{content:"";position:absolute;inset:0;margin:auto;width:36px;height:36px;border-radius:50%;border:5px solid rgba(27,32,39,.15);border-top-color:var(--lie);animation:tourne .8s linear infinite}
 #ins-suite{margin:8px 0 12px}
 #inscription [hidden]{display:none}
 #erreur{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:24px;text-align:center;font:500 16px/1.5 var(--ui);background:var(--nuit)}
 @media (min-width:600px) and (min-aspect-ratio:23/20){
   /* (centré par des marges automatiques : sur un écran peu haut, justify-content:center coupait le haut, sans pouvoir y défiler) */
   #accueil>.acc-tete{margin-top:auto}#accueil>.acc-bas{margin-bottom:auto}
-  #accueil{align-items:flex-start;justify-content:flex-start;gap:22px;text-align:left;padding-left:max(6vw,var(--sl));
-    background:linear-gradient(90deg,rgba(20,18,30,.92) 0%,rgba(20,18,30,.7) 32%,rgba(20,18,30,0) 58%)}
-  #accueil .logo{font-size:clamp(96px,10.5vw,164px)}
-  .acc-tete,.acc-bas{align-items:flex-start;width:min(560px,46vw)}
-  /* (cinq cartes sur une ligne : la colonne du bas s'élargit jusqu'au bord du dégradé, main.js) */
-  .acc-bas.cinq{width:min(680px,52vw)}.acc-bas.cinq ol.missions{grid-template-columns:repeat(5,minmax(0,1fr))!important;width:100%!important}
-  .acc-bas{margin-top:0}
-  #jouer{justify-items:start;padding-inline:40px}
-  .aide summary{margin:0}
-  .plan-nom{display:block;position:absolute;right:max(28px,var(--sr));bottom:calc(24px + var(--sb));margin:0;padding-top:8px;border-top:2px solid var(--or);
-    font:900 22px/1 var(--titre);letter-spacing:.14em;text-transform:uppercase;text-shadow:var(--ombre);transition:opacity .5s}
+  #accueil{align-items:flex-start;justify-content:flex-start;gap:14px;text-align:left;padding-left:max(5vw,var(--sl));
+    background:linear-gradient(90deg,rgba(23,28,36,.93) 0,rgba(23,28,36,.74) 30%,rgba(23,28,36,0) 60%)}
+  .acc-tete,.acc-bas{align-items:flex-start;width:min(720px,56vw)}
+  .logo{width:min(40vw,60vh,580px);margin-left:-8px}
+  .accroche{max-width:40ch;font-size:16px}
+  ol.missions{margin:0;padding:8px 0 4px;overflow:visible;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  ol.missions li{width:auto}
+  .acc-liens{justify-content:flex-start}.aide summary.bt{margin-inline:0}
+  .acc-pied{justify-items:start}
+  .plan-nom{display:block;position:absolute;right:max(28px,var(--sr));bottom:calc(24px + var(--sb));margin:0;padding:8px 15px 9px;border-radius:var(--r-papier);background:var(--tuffeau);color:var(--encre);
+    font:800 19px/1 var(--titre);rotate:-2deg;box-shadow:inset 0 0 0 3px var(--tuffeau),inset 0 0 0 4px rgba(27,32,39,.32),0 3px 0 var(--tuffeau-2),var(--pose);transition:opacity .5s}
   .plan-nom.cache{opacity:0}
 }
-@media (max-height:520px) and (orientation:landscape){
-  .ecran-plein{gap:8px}.logo,#accueil .logo{font-size:clamp(54px,12vw,96px)}.accroche{display:none}.cta{padding:12px 36px}
-  #accueil{gap:10px}.acc-bas{gap:8px}.mi{min-height:92px}.mi-date b{font-size:26px}
-  #tel{height:calc(100% - 20px - var(--st) - var(--sb));width:min(46vw,330px)}
+/* un très grand écran : ce qu'on choisit grandit avec lui (dessiné pour 1280 px de large) */
+@media (min-width:1500px) and (min-height:860px){
+  .logo{width:min(40vw,60vh,780px)}
+  .accroche,.acc-bas{zoom:1.3}
+  .acc-tete,.acc-bas{width:min(940px,56vw)}
+  .plan-nom{zoom:1.25}
 }
-@media (max-width:480px){.carte-fin{gap:10px;padding:22px 16px}.carte-fin h2{font-size:clamp(36px,10.5vw,48px)}.carte-fin p{font-size:14px}
-  .carte-fin ul{font-size:13.5px;gap:5px}#continuer{font-size:24px;padding:14px 28px}.fin-pied{margin-inline:-16px}}
-@media (max-width:480px){.acc-tete .logo{font-size:clamp(70px,21vw,104px)}.accroche{font-size:15px}.mi{padding:9px 8px 10px}.mi-t{font-size:13px}}
+/* un téléphone couché : le titre à gauche, le personnage et le grand bouton à sa droite, la rangée des missions dessous */
+@media (max-height:520px) and (orientation:landscape){
+  .ecran-plein{gap:8px}
+  #accueil{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto auto;align-content:space-between;align-items:center;justify-items:start;gap:6px 26px;
+    padding-top:calc(8px + var(--st));padding-left:max(4vw,var(--sl))}
+  #accueil>.acc-tete{margin:0;width:auto}.acc-bas{display:contents}
+  .accroche,.plan-nom{display:none}.logo{width:min(36vw,62vh);margin:0}
+  .acc-jouer{display:grid;gap:9px;justify-items:start}
+  .bt.grand,#jouer{min-height:58px;font-size:27px} #jouer{width:300px}
+  ol.missions,.acc-liens,.acc-pied{grid-column:1/-1}
+  ol.missions{display:flex;justify-self:stretch;margin:0 -16px 0 calc(-1 * max(4vw,var(--sl)));padding:8px 16px 8px max(4vw,var(--sl));width:auto;overflow-x:auto}
+  ol.missions li{width:132px}
+  .mi{min-height:0}.mi-lieu{display:none}.mi-date b{font-size:28px}
+  #tel{height:calc(100% - 20px - var(--st) - var(--sb));width:min(46vw,330px)}
+  /* (la carte de fin : « Continuer » et « Défier un collègue » côte à côte, pour laisser lire le texte) */
+  .fin-pied{grid-template-columns:auto auto;justify-content:center;align-items:center;gap:0 12px}#continuer{min-height:54px;font-size:25px}#fin-partage{margin-top:0}#fin-carnet{grid-column:1/-1;margin-top:6px}
+}
+@media (max-width:480px){.carte-fin{gap:10px;padding:24px 16px 22px}.carte-fin p{font-size:14px}
+  .carte-fin ul{font-size:13.5px;gap:5px}#continuer{font-size:26px}.fin-pied{margin-inline:-16px}}
 @media (max-width:480px) and (max-height:700px){.accroche{display:none}}
 @media (max-width:480px){#sous-titre{bottom:calc(92px + var(--sb));max-width:calc(100vw - 32px)}
   #obj-bloc{max-width:min(76vw,360px)} /* (deux lignes au lieu de trois : sous la mini-carte, la place est libre) */
@@ -1212,13 +1330,12 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
 /* moins d'animations : tout arrive d'un coup, et rien ne clignote (une animation sans fin, raccourcie, clignotait cent
    fois par seconde) ; ce qui guide garde un repère fixe */
 @media (prefers-reduced-motion:reduce){
-  *,::before,::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
+  *,::before,::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
   /* (visibles seulement le temps de leur animation : elles gardent leur durée, sinon la bannière et les refus ne se voyaient jamais) */
   #banniere.vu{animation-duration:4.5s!important}.ph-toast.vu{animation-duration:1.8s!important}.pc-toast.vu{animation-duration:2.6s!important}
   .ph-ico.conseil .ic{box-shadow:0 0 0 3px #fff,0 4px 12px rgba(0,0,0,.25)}
   .rp-case.guide,.rp-puce.guide,.pas button.guide,.ap-bt.guide{box-shadow:0 0 0 3px rgba(31,169,194,.55)}
   #pc .vs .guide,#pc .bv .guide,#pc .gm .guide,#pc .cs-win .guide,#pc .pc-t.guide,.pc-ico.conseil,#pc-jeu .guide,#pc .cs-reg .guide{box-shadow:0 0 0 4px rgba(255,122,47,.55)}
-  .mi.suivante{box-shadow:0 0 0 3px rgba(255,195,90,.45)}
 }
 </style>
 <div id="jeu">
@@ -1266,37 +1383,58 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
   <div id="pc" hidden><p id="pc-obj"></p><div id="pc-jeu" hidden></div><div class="moniteur"><div id="pc-ecran" class="pc-ecran"></div></div><div class="pied"></div></div>
   <section id="accueil" class="ecran-plein">
     <div class="acc-tete">
-      <p class="sur">Solumatic présente</p>
-      <h1 class="logo"><span>Tournée</span><span>générale</span></h1>
+      <!-- le logotype (index.html, en tête du CSS : l'identité) : du vrai texte, peint, dans un SVG -->
+      <h1 class="logo" aria-label="Tournée générale"><svg viewBox="0 0 660 330" aria-hidden="true" focusable="false">
+        <g class="lg-rond" transform="translate(578 92)"><circle r="50" stroke-width="8" stroke-dasharray="262 52" transform="rotate(-40)"/><circle r="44" cx="3" cy="2" stroke-width="2.5" opacity=".75" stroke-dasharray="120 26 60 70"/></g>
+        <g class="lg-mots" transform="rotate(-5 40 300)">
+          <text class="lg-l1" x="22" y="150" font-size="150">Tournée</text>
+          <text class="lg-l2" x="62" y="284" font-size="150">générale</text>
+        </g>
+        <path class="lg-paraphe" pathLength="1" d="M84 322 C210 296 390 278 524 270 C584 266 630 254 634 234 C636 218 614 216 608 232 C600 254 626 270 646 258"/>
+      </svg></h1>
       <p class="accroche">Un village, des vignes, un tracteur. Et votre téléphone pour vous sortir de la paperasse.</p>
     </div>
     <div class="acc-bas">
-      <div class="choix" role="group" aria-label="Personnage">
-        <button class="perso" data-h="vigneron" aria-pressed="true">Vigneron</button>
-        <button class="perso" data-h="vigneronne" aria-pressed="false">Vigneronne</button>
+      <div class="acc-jouer">
+        <div class="choix" role="group" aria-label="Personnage">
+          <button class="bt perso" data-h="vigneron" aria-pressed="true">Vigneron</button>
+          <button class="bt perso" data-h="vigneronne" aria-pressed="false">Vigneronne</button>
+        </div>
+        <button id="jouer" class="cta charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s">Mission 1 : La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button>
       </div>
-      <button id="jouer" class="cta charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s">Mission 1 · La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button>
-      <ol class="missions" aria-label="Les trois missions : chacune s'ouvre quand la précédente est gagnée">
+      <ol class="missions" aria-label="Les cinq missions : chacune s'ouvre quand la précédente est gagnée">
         <li><button class="mi" data-m="tournee" style="--app:var(--vitisoft)" disabled>
-          <span class="mi-date"><b>8</b>mar.<br>déc.</span><span class="mi-etat"></span>
-          <span class="mi-t">La tournée de Noël</span><span class="mi-app">Le bureau · Vitisoft</span></button></li>
+          <span class="mi-date"><b>8</b>mar. déc.</span><span class="mi-etat macaron"></span>
+          <span class="mi-t">La tournée de Noël</span><span class="mi-lieu">Le bourg</span><span class="mi-app">Le bureau, Vitisoft</span></button></li>
         <li><button class="mi verrou" data-m="traitement" style="--app:var(--phyto)" disabled>
-          <span class="mi-date"><b>9</b>mer.<br>déc.</span><span class="mi-etat"></span>
-          <span class="mi-t">La journée de traitement</span><span class="mi-app">Soluphyto</span><span class="mi-v">Après la mission&nbsp;1</span></button></li>
+          <span class="mi-date"><b>9</b>mer. déc.</span><span class="mi-etat macaron"></span>
+          <span class="mi-t">La journée de traitement</span><span class="mi-lieu">Les vignes du domaine</span><span class="mi-app">Soluphyto</span><span class="mi-v">Après la mission&nbsp;1</span></button></li>
         <li><button class="mi verrou" data-m="habillage" style="--app:var(--viticode)" disabled>
-          <span class="mi-date"><b>10</b>jeu.<br>déc.</span><span class="mi-etat"></span>
-          <span class="mi-t">L'habillage</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
+          <span class="mi-date"><b>10</b>jeu. déc.</span><span class="mi-etat macaron"></span>
+          <span class="mi-t">L'habillage</span><span class="mi-lieu">Le labo, l'imprimerie</span><span class="mi-app">Viticode</span><span class="mi-v">Après la mission&nbsp;2</span></button></li>
+        <li class="mi-li4"><button class="mi verrou" data-m="portes" style="--app:var(--vitisoft)" disabled>
+          <span class="mi-date"><b>19</b>sam. déc.</span><span class="mi-etat macaron"></span>
+          <span class="mi-t">Les portes ouvertes</span><span class="mi-lieu">Le parvis du chai</span><span class="mi-app">Vitisoft, Brevo</span><span class="mi-v">Après la mission&nbsp;3</span></button>
+          <button class="bt mi-caisse" id="mi-caisse" hidden></button><small class="mi-rec" id="mi-rec" hidden></small></li>
+        <li class="mi-li5"><button class="mi verrou" data-m="vrac" style="--app:var(--vitisoft)" disabled>
+          <span class="mi-date"><b>21</b>lun. déc.</span><span class="mi-etat macaron"></span>
+          <span class="mi-t">Le vin en vrac</span><span class="mi-lieu">La coopérative</span><span class="mi-app">Le bureau, Vitisoft</span><span class="mi-v">Après la mission&nbsp;4</span></button></li>
       </ol>
-      <details class="aide"><summary>Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite ; son appareil photo fige le monde pour une carte postale.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. P : appareil photo. M : son. F : plein écran. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
-      <button id="bt-domaine"></button>
-      <button id="bt-partie">Ma partie : exporter, importer, recommencer</button>
-      <p class="version" id="acc-carnet"></p>
-      <p class="version">Démo 1.0 · un jeu original de l'équipe Solumatic</p>
+      <div class="acc-liens">
+        <details class="aide"><summary class="bt fil">Comment jouer</summary><p id="aide"><span class="tactile">Glissez le doigt n'importe où pour marcher, plus loin pour courir ; en marchant, touchez l'écran d'un autre doigt pour sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Près du tracteur ou du van, touchez « Monter ». Près d'un passant, « Servir un verre ». Au volant : gardez le doigt posé pour avancer, le véhicule suit l'itinéraire de la mission ; glissez sur le côté pour tourner, franchement vers le haut pour le mode sport, vers le bas pour freiner, en bas et sur le côté pour déraper. Deux doigts : tourner la caméra. Touchez le bandeau de la radio pour changer de station. Le téléphone est en bas à droite ; son appareil photo fige le monde pour une carte postale.</span><span class="clavier">Flèches ou ZQSD : marcher, avec Maj : courir ; espace : sauter. Contre une barrière, une clôture ou un muret bas, continuez d'avancer : on l'enjambe. Au volant, Maj : le mode sport ; espace : frein à main (ça dérape). E : monter, descendre, servir un verre, emprunter une voiture, rentrer dormir, s'asseoir au portable. T : téléphone. P : appareil photo. M : son. F : plein écran. R : la radio (station suivante, puis coupée). J et L, ou clic droit glissé : tourner la caméra ; C : la remettre derrière. Manette : stick gauche, gâchettes, A, Y ; RB : sauter, au volant frein à main ; clic du stick gauche : le mode sport.</span></p></details>
+        <button id="bt-domaine" class="bt fil">Votre domaine</button>
+        <button id="bt-partie" class="bt fil">Ma partie</button>
+      </div>
+      <div class="acc-pied">
+        <p class="version" id="acc-carnet"></p>
+        <p class="version" id="acc-travaux"></p>
+        <p class="version">Un jeu original de l'équipe Solumatic, démo 1.0. <a id="acc-prevente" target="_blank" rel="noopener" hidden></a></p>
+      </div>
     </div>
     <p class="plan-nom" id="plan-nom" aria-hidden="true"></p>
   </section>
   <section id="fin" class="ecran-plein" hidden>
-    <div class="carte-fin">
+    <div class="carte-fin papier">
       <p class="sur" id="fin-sur"></p>
       <h2 id="fin-titre"></h2>
       <p id="fin-texte"></p>
@@ -1306,20 +1444,20 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <a id="fin-cta" class="cta cyan" target="_blank" rel="noopener" hidden></a>
       <p class="ap-h" id="fin-h"></p>
       <ul id="fin-suite"></ul>
-      <div class="fin-pied"><button id="continuer" class="cta">Continuer</button><button id="fin-partage">Défier un collègue</button><p id="fin-carnet"></p></div>
+      <div class="fin-pied"><button id="continuer" class="cta">Continuer</button><button id="fin-partage" class="bt fil">Défier un collègue</button><p id="fin-carnet"></p></div>
     </div>
   </section>
   <section id="inscription" class="ecran-plein" role="dialog" aria-modal="true" aria-labelledby="ins-titre" hidden>
-    <div class="carte-ins">
+    <div class="carte-ins papier">
       <p class="sur" id="ins-sur"></p>
       <h2 id="ins-titre"></h2>
       <p id="ins-texte" aria-live="polite"></p>
       <div id="ins-cadre"></div>
       <button id="ins-suite" class="cta" hidden></button>
-      <button id="ins-tard"></button>
+      <button id="ins-tard" class="bt fil"></button>
     </div>
   </section>
-  <dialog id="ma-partie" aria-labelledby="mp-h">
+  <dialog id="ma-partie" class="papier" aria-labelledby="mp-h">
     <h2 id="mp-h">Ma partie</h2>
     <p id="mp-etat"></p>
     <p id="mp-dit" role="status"></p>
@@ -1327,32 +1465,32 @@ ol.missions li.mi-li4{flex-direction:column;gap:5px}
       <h3><label for="mp-domaine">Le nom de votre domaine</label></h3>
       <p>Le jeu le porte partout : l'arche, le van, les factures, les invitations.</p>
       <input id="mp-domaine" type="text" maxlength="40" enterkeyhint="done" autocomplete="organization" spellcheck="false">
-      <div class="mp-l"><button id="mp-domaine-ok" class="plein">Enregistrer le nom</button></div>
+      <div class="mp-l"><button id="mp-domaine-ok" class="bt or plein">Enregistrer le nom</button></div>
       <h3>Exporter</h3>
       <p>Pour la garder ailleurs, ou la continuer sur un autre appareil.</p>
-      <div class="mp-l"><button id="mp-exporter">Enregistrer un fichier</button><button id="mp-copier">Copier en texte</button></div>
+      <div class="mp-l"><button id="mp-exporter" class="bt fil">Enregistrer un fichier</button><button id="mp-copier" class="bt fil">Copier en texte</button></div>
       <h3>Importer</h3>
       <p>Choisissez le fichier, ou collez le texte.</p>
       <textarea id="mp-texte" aria-label="Le texte d'une partie exportée" placeholder="TG1…" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-      <div class="mp-l"><button id="mp-choisir">Choisir un fichier</button><button id="mp-coller">Reprendre ce texte</button></div>
+      <div class="mp-l"><button id="mp-choisir" class="bt fil">Choisir un fichier</button><button id="mp-coller" class="bt fil">Reprendre ce texte</button></div>
       <input type="file" id="mp-fichier" accept=".txt,text/plain" hidden>
       <h3>Recommencer de zéro</h3>
-      <div class="mp-l"><button id="mp-zero" class="rouge">Tout recommencer</button></div>
+      <div class="mp-l"><button id="mp-zero" class="bt lie rouge">Tout recommencer</button></div>
     </div>
     <div id="mp-conf" hidden>
       <h3 id="mp-conf-h"></h3>
       <p id="mp-conf-t"></p>
-      <div class="mp-l"><button id="mp-non">Annuler</button><button id="mp-oui" class="plein"></button></div>
+      <div class="mp-l"><button id="mp-non" class="bt fil">Annuler</button><button id="mp-oui" class="bt or plein"></button></div>
     </div>
-    <button id="mp-fermer">Fermer</button>
+    <button id="mp-fermer" class="bt fil">Fermer</button>
   </dialog>
-  <dialog id="partage" aria-labelledby="pg-h">
+  <dialog id="partage" class="papier" aria-labelledby="pg-h">
     <h2 id="pg-h"></h2>
     <div class="pg-img"><img id="pg-img" alt="L'image à partager"></div>
     <p id="pg-texte"></p>
     <p id="pg-dit" role="status"></p>
-    <div class="mp-l"><button id="pg-partager" class="plein">Partager</button><button id="pg-enregistrer">Enregistrer</button></div>
-    <button id="pg-fermer">Fermer</button>
+    <div class="mp-l"><button id="pg-partager" class="bt or plein">Partager</button><button id="pg-enregistrer" class="bt fil">Enregistrer</button></div>
+    <button id="pg-fermer" class="bt fil">Fermer</button>
   </dialog>
   <p id="erreur" hidden>Votre navigateur ne sait pas afficher la 3D (WebGL). Essayez avec un navigateur récent, sur ordinateur ou téléphone.</p>
 </div>
