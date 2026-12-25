@@ -18,6 +18,7 @@ import { construireCooperative } from './cooperative.js'; // la cave coopérativ
 import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubourgs du sud-ouest : le Faubourg des Carriers, la Croix-Verte
 import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville : la rue des Hauts, les Hauts du Bourg, la Garenne
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
+import { construireCroix } from './croix.js'; // (28/12/2026) le faubourg de la Croix : l'entrée de ville, au nord de la départementale, de l'allée du domaine au calvaire
 import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
@@ -2780,7 +2781,7 @@ export function* construireMonde(scene, col, opts) {
   {
     const it = renversable('panneau', 24, 4.2);
     bati.push(...it.geos(C(0.05, 0.05, 2.4, 5, '#cfcfcf', 24, 1.2, 4.2)));
-    enseigne('LE BOURG', { x: 24, z: 4.2, rot: -Math.PI / 2 }, 2.55, 2.2, 0.62, '#ffffff', '#1d1d1d', '#c8202a'); it.face(atlas.dernier);
+    enseigne('CENTRE-BOURG', { x: 24, z: 4.2, rot: -Math.PI / 2 }, 2.55, 2.2, 0.62, '#ffffff', '#1d1d1d', '#1d1d1d'); // (28/12/2026 : l'entrée d'agglomération, listel rouge, est à l'ouest du faubourg de la Croix, croix.js ; celui-ci, qui ne bouge pas au registre, annonce le centre) it.face(atlas.dernier);
     bati.push(...it.geos(teinter(new THREE.PlaneGeometry(2.1, 0.58).rotateY(Math.PI / 2).translate(23.98, 2.55, 4.2), '#8d9196')));
     it.boite(col.boiteC(24, 4.2, 0.2, 0.2));
   }
@@ -3790,6 +3791,9 @@ export function* construireMonde(scene, col, opts) {
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
+      // (28/12/2026) de même ceux de l'alignement là où s'est bâti le faubourg de la Croix (croix.js) ; les deux de sa placette
+      // restent (vers x = -62 et x = -52)
+      if (t === 'peuplier' && z === -3.5 && x > -72 && x < -14 && !(x > -63.6 && x < -50)) continue;
       // de même, les deux platanes du bord de la place qui cacheraient la façade de l'église (eglise.js)
       if (t === 'platane' && x === 111.5 && (z === -55 || z === -47)) continue;
       // (fx : le rayon du houppier d'avant, pour la mini-carte et la tache au pied)
@@ -5047,6 +5051,8 @@ export function* construireMonde(scene, col, opts) {
   const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
   // (27/12/2026) le nord de la ville (nord.js : la rue des Hauts et les Hauts du Bourg, la Garenne ; leur propre tirage au sort)
   const nordV = construireNord({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  // (28/12/2026) le faubourg de la Croix (croix.js : l'entrée de ville, le trottoir du portail du domaine au bourg ; son propre tirage au sort)
+  const croix = construireCroix({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5369,7 +5375,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5401,6 +5407,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r, its] of faubourgs.lieux.flaques) F.push([x, z, r, its, 0.15]); // (ceux des faubourgs : faubourgs.js)
     for (const [x, z, r, its] of closBourg.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le Clos du Bourg : clos.js)
     for (const [x, z, r, its] of midi.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le Midi : midi.js)
+    for (const [x, z, r, its] of croix.lieux.flaques) F.push([x, z, r, its, 0.15]); // (le faubourg de la Croix : croix.js)
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its, 0.15]); // (les services : services.js ; 0,15 : au-dessus de ses trottoirs, hauts de 12 cm, sinon la flaque y était coupée)
     for (const [x, z, r, its] of nordV.lieux.flaques) F.push([x, z, r, its]); // (les Hauts du Bourg, la Garenne : nord.js)
     if (F.length) {
@@ -5970,6 +5977,7 @@ export function* construireMonde(scene, col, opts) {
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)
   lieux.faubourgs = faubourgs.lieux; lieux.faubourgs.groupes = faubourgs.groupes; lieux.reseau.push(...faubourgs.reseau); // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : la rue des Carriers, la rue de la Croix-Verte, l'impasse)
   lieux.midi = midi.lieux; lieux.midi.groupes = midi.groupes; lieux.reseau.push(...midi.reseau); // (27/12/2026) le Midi (midi.js : le boulevard, de la rue de la Croix-Verte à l'avenue du Stade, par la placette des Grands Champs)
+  lieux.croix = croix.lieux; lieux.croix.groupes = croix.groupes; lieux.reseau.push(...croix.reseau); // (28/12/2026) le faubourg de la Croix (croix.js : pas de rue neuve, aucune ligne)
   lieux.nord = nordV.lieux; lieux.nord.groupes = nordV.groupes; lieux.reseau.push(...nordV.reseau); // (27/12/2026) les Hauts du Bourg, la Garenne (nord.js : la rue des Hauts, la rue des Merisiers)
   lieux.closBourg = closBourg.lieux; lieux.closBourg.groupes = closBourg.groupes; lieux.reseau.push(...closBourg.reseau); // (27/12/2026) le Clos du Bourg (clos.js : la rue du Pressoir, la rue des Treilles)
   for (const [P, A] of closBourg.lieux.raccords) raccorder(lieux.reseau, P, A); // (ses carrefours avec les autres rues, une fois toutes rangées : à garder après elles)
@@ -5981,7 +5989,8 @@ export function* construireMonde(scene, col, opts) {
   lieux.transpalette = { x: -64.45, z: -84.4, h: 0 };
   // les zones couvertes où l'on entre en véhicule : la caméra y reste sous la charpente (camera.js : toits ; le hangar,
   // sablière à 4,84 m)
-  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit, ...cooperative.lieux.toits]; // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin ; le hangar de la CUMA, la cuverie, l'auvent de la réception)
+  lieux.toits = [{ x0: -76.5, z0: -94, x1: -60, z1: -80, y: 4.45 }, tunnel.toit, grangeSport.grange.toit, ...cooperative.lieux.toits, croix.lieux.porche]; // (28/12/2026 : et le porche du relais de poste, croix.js)
+  // (et la voûte du tunnel de la Garenne : tunnel.js ; la grange du moulin ; le hangar de la CUMA, la cuverie, l'auvent de la réception)
   // sous un toit, il ne neige pas et rien ne blanchit (modeles.js : abriter ; meteo.js : les flocons) : les abris ouverts
   // (le hangar, la grange du moulin, le préau de l'école, les hangars de la coopérative), 30 cm en retrait de leur bord (la
   // neige que le vent pousse dessous) ; les flocons ne tombent pas non plus dans les intérieurs (le chai, porte ouverte)

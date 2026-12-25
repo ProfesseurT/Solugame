@@ -208,7 +208,7 @@ function quartiers(L) {
     flaneurs: [{ zone: [67.7, -156.5, 68.5, -145], de: H(8, 20), a: H(19) }, { zone: [71.4, -156.5, 72.2, -133.5], de: H(9), a: H(18, 40) }],
     oiseaux: { nid: [63.2, -132.9, 66.6, -131.6], perches: [[62.9, 1.6, -144.45], [63.9, 1.6, -144.45], [60.9, 1.38, -131.25], [61.9, 1.38, -131.25]], n: 5 },
   };
-  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.nord ? L.nord.quartiers : []), ...(L.midi ? L.midi.quartiers : []), ...(L.jardin ? [L.jardin.quartier] : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
+  return [bourg, coteau, clos, ...faubourgs(L), ...((L.services && L.services.quartiers) || []), ...(L.closBourg ? [L.closBourg.quartier] : []), ...(L.nord ? L.nord.quartiers : []), ...(L.midi ? L.midi.quartiers : []), ...(L.jardin ? [L.jardin.quartier] : []), ...(L.croix ? L.croix.quartiers : [])]; // (les services, répartis dans la ville : services.js en donne les points, les gens, les heures)
 }
 /* (26/12/2026) Les faubourgs du sud-ouest (faubourgs.js) : le Faubourg des Carriers (Fernand sur le banc de la placette,
    Nadia qui balaie son seuil, Bruno qui charge sa voiture le samedi et l'astique le dimanche, la causette du soir sur le
@@ -301,6 +301,9 @@ export class Habitants {
     this.c = c; this.rnd = hasard(241226); this.Q = quartiers(c.lieux); this.par = {}; this.n = 0; this.minutes = null; this.liste = [];
     for (const Q of this.Q) {
       Q.gens.forEach(d => { d.q = Q; }); Q.vivants = []; Q.pres = false; Q.betes = null;
+      // (28/12/2026) un quartier qui donne sa graine a son propre tirage (le faubourg de la Croix, croix.js : voisin du
+      // domaine, il s'éveille dès l'accueil ; sur le tirage commun, il décalait celui de tous les autres)
+      Q.rnd = Q.graine ? hasard(Q.graine) : this.rnd;
       Q.file = [...Q.gens, ...(Q.flaneurs || []).map((f, i) => ({ id: 'voisin', k: i, q: Q, flane: f, look: [{}, f.oa || {}], prog: [] }))];
     }
     this.fenetres = new Fenetres(c);
@@ -312,7 +315,7 @@ export class Habitants {
   /* -- la création : un habitant, ce qu'il porte ; les bêtes et les moineaux du quartier */
   creer(d) {
     if (d.flane) return this.flaneur(d);
-    const c = this.c, r = this.rnd, w = new Habitant(c.unPassant({ ...d.look[0] }, r, d.look[1]), r), p = w.p, E = p.m.echelle; // (d.look : [la tenue, l'apparence])
+    const c = this.c, r = d.q.rnd, w = new Habitant(c.unPassant({ ...d.look[0] }, r, d.look[1]), r), p = w.p, E = p.m.echelle; // (d.look : [la tenue, l'apparence])
     w.cri = c.hud.etiquette('', 'bulle'); p.etq = w.cri;
     const g = { id: d.id, d, q: d.q, w, p, etq: w.cri, act: null, ou: d.chez, route: [], enRoute: false, present: false, pret: false, t: 0, ph: r() * 6, k: 0, sens: 1, tParle: 0, i: Math.floor(r() * 3), dtA: 0, attend: 0,
       objets: {}, balai: null, assis: false, fini: -1, tDit: 0, y: 0, parle: 0, mains: { d: [0, 0, 0], g: [0, 0, 0] }, courrier: 0, saute: 0 };
@@ -330,7 +333,7 @@ export class Habitants {
   }
   // un voisin qui flâne dans sa rue (un passant du bourg, dans sa zone), à ses heures
   flaneur(d) {
-    const c = this.c, r = this.rnd, [x0, z0, x1, z1] = d.flane.zone, w = new Passant(c.unPassant({ ...(d.flane.look || {}) }, r, d.flane.oa || {}), { x0, z0, x1, z1 }, r), p = w.p;
+    const c = this.c, r = d.q.rnd, [x0, z0, x1, z1] = d.flane.zone, w = new Passant(c.unPassant({ ...(d.flane.look || {}) }, r, d.flane.oa || {}), { x0, z0, x1, z1 }, r), p = w.p;
     if (d.flane.allure) w.allure = d.flane.allure; // (les joueurs du stade courent : services.js)
     w.cri = c.hud.etiquette('', 'bulle'); p.etq = w.cri;
     const g = { id: d.flane.id || 'voisin', d, q: d.q, w, p, etq: w.cri, flane: d.flane, act: null, enRoute: false, present: false, assis: false, tParle: 0, i: Math.floor(r() * 5), dtA: 0, saute: 0, y: 0 };
@@ -340,7 +343,7 @@ export class Habitants {
     return g;
   }
   betes(Q) {
-    const c = this.c, r = this.rnd, O = Q.oiseaux, B0 = Q.betes = { vols: [], im: null, chat: null, chien: null, bar: null };
+    const c = this.c, r = Q.rnd, O = Q.oiseaux, B0 = Q.betes = { vols: [], im: null, chat: null, chien: null, bar: null };
     if (O) {
       const geo = fusion([S(0.045, '#7b5a3c', 0, 0.06, 0, 1, 0.85, 1.6), S(0.03, '#5e4430', 0, 0.092, 0.06), B(0.012, 0.01, 0.026, '#3a3a3a', 0, 0.09, 0.095), B(0.035, 0.006, 0.07, '#4f3a28', 0, 0.07, -0.1), B(0.15, 0.006, 0.06, '#8a6a48', 0, 0.076, -0.005)]);
       const im = B0.im = new THREE.InstancedMesh(geo, MAT, O.n); im.frustumCulled = false; im.name = 'moineaux, ' + Q.nom; im.visible = false; c.scene.add(im);
@@ -647,7 +650,7 @@ export class Habitants {
 
   /* -- les bêtes : les moineaux (comme ceux du parvis : parvis.js), le chat, le chien */
   majBetes(Q, dt, c) {
-    const Bt = Q.betes, cam = this.c.camera.position, m = heureDe(c.minutes), e = c.ego, r = this.rnd;
+    const Bt = Q.betes, cam = this.c.camera.position, m = heureDe(c.minutes), e = c.ego, r = Q.rnd;
     const pres = Math.hypot(cam.x - Q.x, cam.z - Q.z) < Q.r + 45, jour = m > 450 && m < 1090;
     const im = Bt.im;
     if (im) {
@@ -753,7 +756,7 @@ class Fenetres {
     this.groupes = [];
     const geo = new THREE.PlaneGeometry(1, 1);
     for (const [nom, liste, x, z] of [['bourg', vb, 140, -80], ['coteau', ha.filter(f => f[6] === 0), -24, -270], ['clos', ha.filter(f => f[6] === 1), 70, -150],
-      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : []), ...(L.nord ? [['hauts', L.nord.fenetres.filter(f => f[6] === 0), 80, -97], ['garenne', L.nord.fenetres.filter(f => f[6] === 1), 115, -160]] : []), ...(L.midi ? [['midi-moulin', L.midi.fenetres.filter(f => f[6] === 0), -14, 135], ['midi-avenue', L.midi.fenetres.filter(f => f[6] === 1), 44, 131]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
+      ...(L.faubourgs ? [['carriers', L.faubourgs.fenetres.filter(f => f[6] === 0), -172, 72], ['croix', L.faubourgs.fenetres.filter(f => f[6] === 1), -122, 146]] : []), ...(L.closBourg ? [['closbourg', L.closBourg.fenetres, 104, 72]] : []), ...(L.nord ? [['hauts', L.nord.fenetres.filter(f => f[6] === 0), 80, -97], ['garenne', L.nord.fenetres.filter(f => f[6] === 1), 115, -160]] : []), ...(L.midi ? [['midi-moulin', L.midi.fenetres.filter(f => f[6] === 0), -14, 135], ['midi-avenue', L.midi.fenetres.filter(f => f[6] === 1), 44, 131]] : []), ...(L.croix ? [['faubourg-croix', L.croix.fenetres, -30, -2]] : [])]) { // (26/12/2026 : les faubourgs, à la suite : les tirages d'avant ne bougent pas)
       if (!liste.length) continue;
       const im = new THREE.InstancedMesh(geo, MAT_FENETRE, liste.length), col = new THREE.Color();
       im.name = 'fenêtres allumées, ' + nom; im.frustumCulled = false; im.visible = false; im.matrixAutoUpdate = false; im.renderOrder = 2;

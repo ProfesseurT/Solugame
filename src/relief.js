@@ -83,6 +83,8 @@ export const SOLS_F = [];
 const CLOS_B = { x0: 112, x1: 187, z0: 56, z1: 109 };
 // (27/12/2026) le Midi (midi.js) : ses chaussées, ses trottoirs, ses cours ; le dernier rangé l'emporte
 export const SOLS_M = [];
+// (28/12/2026) le faubourg de la Croix (croix.js) : son trottoir, ses cours, ses sentes ; de même
+export const SOLS_X = [];
 
 /* (27/12/2026) La rocade est (services.js) : le pied de la colline du sud-est, sous la courbe de la rocade et le centre de
    secours, mis à plat, raccordé sur 30 m. Trois rectangles sur les sommets du grand terrain (tous les 15,45 m) : les mailles
@@ -308,6 +310,7 @@ function chausseeH(x, z) {
   if (x > L.x - 8 && x < L.x + 8 && z > R.z - R.r && z < L.z0) { if (Math.abs(x - L.x) < L.demi && z > L.z1 - 1) return 'asphalte'; if (Math.hypot(x - R.x, z - R.z) < R.r) return 'asphalte'; }
   for (const c of COURS) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return 'gravier';
   if (x > -90 && x < 95 && z > 111 && z < 187) for (let i = SOLS_M.length - 1; i >= 0; i--) { const c = SOLS_M[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (le Midi : midi.js)
+  if (x > -90 && x < 26 && z > -34 && z < 16) for (let i = SOLS_X.length - 1; i >= 0; i--) { const c = SOLS_X[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (le faubourg de la Croix : croix.js)
   if (x < -65 && x > -190 && z > 12) for (const c of SOLS_F) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; // (les faubourgs : faubourgs.js)
   return null;
 }

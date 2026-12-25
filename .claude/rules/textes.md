@@ -50,3 +50,4 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (27/12/2026, la passe d'ensemble) Relu pour la ville d'aujourd'hui : Solumatic est « aux Coteaux, à la sortie du bourg » (`RENCONTRES.sujets`), plus « dans la zone » ; les maisons neuves ne sont plus « derrière l'église » ; le Clos des Varennes n'est plus une impasse ; prénoms en double levés (habitants.md, rencontres.md).
 
 (28/12/2026) `MISSIONS.fin` : « Le jeu fini : les prospects à découvrir », « Le jeu fini : les prospects aussi » (deux-points, plus de point médian : l'identité, index-html.md). Les textes des cinq cartes de l'accueil (jour, titre, lieu, appli) sont écrits dans la page (src/index.html) : ils s'affichent avant le script.
+(28/12/2026) `HABITANTS` : dix de plus, ceux du faubourg de la Croix (croix.js) : augustin, ferdinand, sidonie, perrine, gaspard, eulalie, hortense, anatole, apolline, clotilde.

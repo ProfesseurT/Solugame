@@ -100,3 +100,5 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 (28/12/2026) `maison` : les lampes selon l'heure, les interrupteurs, le feu, la caméra pièce par pièce, le coût (maison.md).
 
 (28/12/2026) `accueil` (390x844, 844x390, 1280x720) : de vrais contrôles (le logotype dans l'écran, le grand bouton prêt, les cinq étiquettes de mission et leur état, les cibles de 44 px, rien qui déborde, pas de défilement à 390 x 844, les contrastes AA des couleurs de l'identité, le focus, le lien de la prévente, le titre et la couleur de thème de la page, Entrée qui lance, l'accueil qui s'efface puis sort de la page) ; captures `accueil-tot`, `accueil`, `accueil-parti`. Prouvé le jour même : la cible du lien de prévente à 43 px et 2 px de défilement à 390 x 844 l'ont fait échouer.
+
+(28/12/2026) `croix` (1280 x 720, juste avant `faubourgs` ; fiche croix.md) : le faubourg de la Croix ; `VUES=`, `HEURES=`, `SANSVUES=1`, `DEFAUT=borne|mur`. `budget` : un point de vue de plus (`faubourg-croix`). `habitants` : le faubourg n'est pas compté dans « loin des quartiers ».
