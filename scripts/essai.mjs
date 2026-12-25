@@ -6094,6 +6094,23 @@ if (scenario === 'maison') {
         }
         if (mal || !n) pire.push(k + ' ' + mal + '/' + n);
       }
+      // la caméra montre la pièce (second tour, 28/12/2026) : au milieu de chaque pièce, tourné dans sa longueur (les deux sens), et
+      // juste après chaque seuil, moins de 35 % de l'image prise par un mur, un grand meuble ou un plafond à moins de 1,5 m (des
+      // rayons lancés de la caméra, 14 x 14) ; au milieu de la pièce, le joueur visible
+      const part = (murs, y, HP) => { const c = CL.camera, V = J.joueur.pos.constructor; let n = 0; c.updateMatrixWorld();
+        for (let i = 0; i < 14; i++) for (let k = 0; k < 14; k++) { const d = new V((i + 0.5) / 7 - 1, (k + 0.5) / 7 - 1, 0.5).unproject(c).sub(c.position).normalize();
+          for (let t = 0.1; t <= 1.5; t += 0.1) { const qx = c.position.x + d.x * t, qy = c.position.y + d.y * t, qz = c.position.z + d.z * t; if (qy > y + HP || murs.some(b => qx > b[0] && qx < b[2] && qz > b[1] && qz < b[3])) { n++; break; } } }
+        return n / 196; };
+      const nus = [], caches = [];
+      for (const [P, y, murs, HP, D] of [[CL.PIECES_MAISON, 0, M.murs, 2.75, CL.PORTES_MAISON], [CL.PIECES_HAUT_MAISON, ET, M.mursH, 2.6, CL.PORTES_HAUT_MAISON]]) {
+        for (const k in P) { const [x0, z0, x1, z1] = P[k][0], enX = x1 - x0 > z1 - z0;
+          for (const s of [0, 1]) { const u = s ? 0.68 : 0.32, x = enX ? x0 + (x1 - x0) * u : (x0 + x1) / 2, z = enX ? (z0 + z1) / 2 : z0 + (z1 - z0) * u, h = enX ? (s ? Math.PI / 2 : -Math.PI / 2) : (s ? 0 : Math.PI);
+            CL.teleporter(x, z, h, y); CL.cam.pret = false; CL.cam.yaw = h; CL.step(40); const f = part(murs, y, HP);
+            if (f > 0.35) nus.push(`${k} ${Math.round(f * 100)} %`); if (!J.joueur.m.groupe.visible) caches.push(k); } }
+        for (const d of D) for (const [a, b, k] of [[d.pa, d.pb, d.b], [d.pb, d.pa, d.a]]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[0] - a[0], b[1] - a[1]);
+          CL.teleporter(b[0] + (b[0] - a[0]) / l * 0.35, b[1] + (b[1] - a[1]) / l * 0.35, h, y); CL.cam.pret = false; CL.cam.yaw = h; CL.step(40); const f = part(murs, y, HP); if (f > (k === 'wc' ? 0.6 : 0.35)) nus.push(`seuil ${k} ${Math.round(f * 100)} %`); } // (les toilettes : 1,6 m de profondeur, le mur du fond est forcément à moins de 1,5 m)
+      }
+      log.push([`la caméra montre la pièce (${innerWidth} x ${innerHeight}) : jamais plus de 35 % de mur ou de plafond à moins de 1,5 m, au milieu des douze pièces et après chaque seuil (${nus.join(', ') || 'aucune faute'}) ; au milieu, le joueur visible (${caches.join(', ') || 'partout'})`, nus.length === 0 && caches.length === 0]);
       log.push([`la caméra, dans les douze pièces, de huit côtés : jamais dans un mur, derrière un mur ni au-dessus du plafond (${pire.join(', ') || 'aucune faute'})`, pire.length === 0]);
       CL.teleporter(-100, -10, Math.PI); CL.step(30);
       log.push([`loin (à 54 m), l'intérieur n'est plus dessiné, les vitres sombres ; UNI.uLampes rendu aux bureaux de Solumatic (${M.uLampes})`, !M.int.visible && M.vitres.material.opacity > 0.85 && M.uLampes >= 0 && M.uLampes <= 1]);
