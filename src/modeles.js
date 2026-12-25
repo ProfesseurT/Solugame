@@ -1566,7 +1566,7 @@ export function compacter(g) {
 // les cloisons), le reste par celles de la boîte ; force et portee règlent les lampes (force / (1 + d² portee)) ; relief :
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
-// pieces, relief, nuit }].
+// pieces, relief, nuit, vie }].
 export function definirInterieur(boites) {
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
   // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
@@ -1580,8 +1580,26 @@ export function definirInterieur(boites) {
   const somme = (L, b) => L.map(p => `{ vec3 d = cl_pm - ${v(p)}; cl_b += ${f(b.force ?? 1.5)} / ( 1.0 + dot( d, d ) * ${f(b.portee ?? 0.05)} ); }`).join(' ');
   // (b.allumage : les lampes de cette boîte suivent UNI.uLampes ; éteintes, les pièces dans la pénombre, des veilleuses
   // dans les couloirs : les lampes hors des pièces, à 15 %)
+  // (b.vie : une maison habitée, maison.js. La lumière y a du modelé (chaque source éclaire les faces tournées vers elle), le
+  // jour entre par les fenêtres (jours : [x, y, z] juste derrière chaque vitre, éteintes avec la nuit, cl_nuitL), chaque pièce
+  // a son interrupteur (bit : son rang dans la partie entière de uLampes, que maison.js écrit tant qu'on voit l'intérieur) et
+  // le feu de la cheminée danse (feu : [x, y, z], sa force dans la partie décimale de uLampes). Aucun uniforme de plus.)
+  const vie = b => {
+    const src = (p, col, k, por) => `{ vec3 d = ${v(p.slice(0, 3))} - cl_pm; float q = dot( d, d ); cl_a += ${col} * ( ${k} / ( 1.0 + q * ${f(por)} ) * ( 0.4 + 0.6 * max( dot( cl_n, d ) * inversesqrt( q + 0.0001 ), 0.0 ) ) ); }`;
+    const de = q => `float cl_on = step( 0.5, mod( floor( uLampes / ${(2 ** q.bit).toFixed(1)} ), 2.0 ) ); `
+      + (q.lampes || []).map(p => src(p, v(b.couleur), `cl_on * ${f(p[3] ?? b.force ?? 1.2)}`, b.portee ?? 0.4)).join(' ')
+      + (q.jours || []).map(p => src(p, v(b.jour), `cl_j * ${f(p[3] ?? 1)}`, b.porteeJ ?? 0.22)).join(' ')
+      + (q.feu ? src(q.feu, 'vec3( 1.0, 0.5, 0.2 )', `fract( uLampes ) * ${f(q.feu[3] ?? 1.6)}`, 0.3) : '')
+      + ` cl_a += ${v(b.couleur)} * ( cl_on * ${f(b.rebond ?? 0.1)} );`;
+    const pieces = b.pieces.map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${de(q)} }`);
+    pieces.push(`{ ${de(b)} }`);
+    return `vec3 cl_a = vec3( 0.0 ); float cl_j = 1.0 - cl_nuitL;
+    ${pieces.join('\n    else ')}
+    cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * cl_r + cl_a;`;
+  };
   const corps = boites.map((b, i) => {
-    const u = b.allumage ? 'uLampes' : '';
+    if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
+    const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
     pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);
     return `if ( cl_k${i} < 1.0 ) {
@@ -1592,8 +1610,8 @@ export function definirInterieur(boites) {
   });
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
-  if (boites.some(b => b.allumage)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  const relief = boites.some(b => b.relief) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
+  if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
+  const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
 #define CL_INTERIEUR

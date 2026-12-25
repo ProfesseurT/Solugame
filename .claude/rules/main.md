@@ -101,3 +101,4 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 (27/12/2026, le lot du moteur) `libererIndexeur()` après la construction (modeles.js). `CL.palier('minimal')` : le palier très faible (qualite.js ; `.claude/rules/mesures.md`).
 
 (27/12/2026) `voirLoin` cache aussi, derrière la brume, les voitures de la départementale (`voitures[i].mesh`) et le car de la ligne 12 (sauf `absent`) : de l'entrée est, les quatre voitures à l'autre bout de la carte faisaient seize appels de dessin.
+(28/12/2026) La maison : `lampesDehors` (`solu.lum`) et `bas` (`paliers.q.bas`) passés à `Maison` ; `CL.BITS_MAISON`.

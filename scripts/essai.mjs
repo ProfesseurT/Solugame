@@ -5523,8 +5523,10 @@ if (scenario === 'budget') {
     // bord de l'avenue), la Croix-Verte (le boulevard du Midi), les Varennes (les Hauts et la Garenne), les triangles de la
     // rue du Pressoir et, au palier faible, de la place ; les géométries, les tampons, les sommets (2 069 k mesurés pour
     // 2 069). Les autres plafonds sont ceux du lot du moteur.)
-    moyen: { vues: [[172, 440], [225, 780] /* (722 au lot du moteur ; 723 à 729 k mesurés après la passe d'ensemble : la façade nord de Solumatic, trois cyclistes, trois panneaux) */, [227, 973], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596]], geoMo: 106, texMo: 85, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[79, 225], [125, 431], [108, 445], [94, 437], [105, 343], [122, 560], [73, 200], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228]], geoMo: 106, texMo: 81, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 59, koImage: 260, construction: 12000 },
+    // (28/12/2026, l'intérieur de la maison fini, maison.md : du domaine, le banc le dessine tout entier (la caméra du jeu est à
+    // 9 m). Mesuré avant 154/406 et 67/218, après 165/434 et 76/223 : le domaine remonté de 22 k et 11 k.)
+    moyen: { vues: [[178, 462], [225, 780] /* (722 au lot du moteur ; 723 à 729 k mesurés après la passe d'ensemble : la façade nord de Solumatic, trois cyclistes, trois panneaux) */, [227, 973], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596]], geoMo: 106, texMo: 85, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[82, 236], [125, 431], [108, 445], [94, 437], [105, 343], [122, 560], [73, 200], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228]], geoMo: 106, texMo: 81, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2150, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -6049,12 +6051,52 @@ if (scenario === 'maison') {
       J.minutes = 2 * 1440 + 19 * 60; CL.teleporter(-97.6, -60.3, 2.4); CL.step(60);
       // (300 images : le cycle des guirlandes dure 4,6 s)
       let b0 = 9, b1 = -9; const vus = new Set(); for (let n = 0; n < 300; n++) { CL.step(1); b0 = Math.min(b0, M.balancier.rotation.z); b1 = Math.max(b1, M.balancier.rotation.z); vus.add(M.guirlandes.map(g => +g.visible).join('')); }
-      log.push([`le soir : le feu brûle (${M.flammes.filter(f => f.visible).length} flammes), le balancier de la comtoise bat (de ${b0.toFixed(2)} à ${b1.toFixed(2)} rad), les guirlandes du sapin clignotent (${vus.size} états)`, M.flammes.every(f => f.visible) && b1 - b0 > 0.18 && vus.size >= 3]);
+      const P0 = M.feuP.array.slice(0, 12); CL.step(7); const bouge = P0.some((v, i) => Math.abs(v - M.feuP.array[i]) > 0.004);
+      log.push([`le soir : le feu brûle (force ${M.feuNiv.toFixed(2)}, ses flammes bougent : ${bouge}, sa lueur ${(M.uLampes % 1).toFixed(2)}), le balancier de la comtoise bat (de ${b0.toFixed(2)} à ${b1.toFixed(2)} rad), les guirlandes du sapin clignotent (${vus.size} états)`, M.feuNiv > 0.8 && bouge && M.uLampes % 1 > 0.3 && b1 - b0 > 0.18 && vus.size >= 3]);
       const appels = () => { const inf = CL.renderer.info; inf.autoReset = false; inf.reset(); CL.renderer.render(CL.scene, CL.camera); inf.autoReset = true; return [inf.render.calls, inf.render.triangles]; };
       appels(); const [a1, t1] = appels(); M.int.visible = false; M.vitres.visible = false; const [a0, t0] = appels(); M.int.visible = true; M.vitres.visible = true;
-      log.push([`ce que coûte l'intérieur, dedans : ${a1 - a0} appels de dessin, ${t1 - t0} triangles`, a1 - a0 <= 20 && t1 - t0 < 60000]);
+      log.push([`ce que coûte l'intérieur, dedans, le soir : ${a1 - a0} appels de dessin, ${t1 - t0} triangles ; construit en ${M.A.ms.toFixed(0)} ms`, a1 - a0 <= 24 && t1 - t0 < 75000 && M.A.ms < 600]);
+      // (aux paliers bas : les petits objets, livres, bocaux, bouteilles, cadres, ne sont pas dessinés)
+      const bas0 = M.c.bas; M.c.bas = () => true; M.voir(); const cache = !M.details.visible, [a2, t2] = appels(); M.c.bas = bas0; M.voir();
+      log.push([`aux paliers bas, les petits objets cachés : ${t1 - t2} triangles et ${a1 - a2} appel de moins`, !!M.details && cache && t1 - t2 > 5000 && a1 - a2 === 1 && M.details.visible]);
+      // les lampes selon l'heure (maison.js : eclairer) : le jour, aucune ; le soir, l'entrée, la cuisine, le séjour, le palier,
+      // et la pièce où l'on est ; tard, seulement là où l'on est passé ; ce que lit la carte graphique (UNI.uLampes) ; l'interrupteur
+      const B_ = CL.BITS_MAISON, bits = () => Object.keys(B_).filter(k => M.masque >> B_[k] & 1).join(', ') || 'aucune';
+      J.minutes = 4 * 1440 + 11 * 60; CL.teleporter(-97.6, -60.3, 2.4); CL.step(400); const jour = bits(), uJ = Math.floor(M.uLampes);
+      J.minutes = 4 * 1440 + 19 * 60 + 30; CL.step(500); const soir = bits(), uS = Math.floor(M.uLampes);
+      CL.teleporter(-95.5, -66.6, 0, 3); CL.step(20); const soir2 = bits();
+      J.minutes = 4 * 1440 + 23 * 60 + 30; CL.step(120); const tard = bits();
+      log.push([`les lampes : à 11 h ${jour} ; à 19 h 30, du séjour : ${soir} ; entré dans le bureau : ${soir2} ; à 23 h 30 : ${tard} ; la carte graphique lit le même masque (${uJ}, ${uS})`,
+        jour === 'aucune' && uJ === 0 && soir === 'cuisine, entree, sejour, palier' && uS === 1 + 16 + 32 + 128 && soir2 === 'cuisine, entree, sejour, palier, bureau' && tard === 'bureau']);
+      CL.teleporter(-93.3, -61.75, 2.6, 0); CL.step(20);
+      const e1 = window.MZ.etq('Éteindre la lampe'), on0 = M.masque >> B_.sejour & 1; CL.agir(); CL.step(5); const on1 = M.masque >> B_.sejour & 1, e2 = window.MZ.etq('Allumer la lampe'); CL.agir(); CL.step(5); const on2 = M.masque >> B_.sejour & 1;
+      log.push([`le lampadaire du séjour, tard : la pièce s'est allumée quand on y est entré (${on0}), « Éteindre la lampe » (${e1}), éteinte (${!on1}), « Allumer la lampe » (${e2}), allumée (${on2}) ; il a sa boîte, la chaise de la cuisine aussi`, on0 === 1 && e1 && on1 === 0 && e2 && on2 === 1
+        && !!CL.col.resoudre(new J.joueur.pos.constructor(-92.72, 0, -62.7), 0.1) && !!CL.col.resoudre(new J.joueur.pos.constructor(-105.52, 0, -61.75), 0.1)]);
+      // le feu, l'après-midi : des braises, « Ranimer le feu » ; les cadres du palier
+      J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(-95.2, -62.3, Math.PI, 0); CL.step(300);
+      const braises = M.feuNiv, eF = window.MZ.etq('Ranimer le feu'); CL.agir(); CL.step(240);
+      CL.teleporter(-100.6, -64.9, Math.PI / 2, 3); CL.step(20); const eP = window.MZ.etq('Regarder les photos');
+      log.push([`à 14 h, des braises (${braises.toFixed(2)}), « Ranimer le feu » (${eF}) : il repart (${M.feuNiv.toFixed(2)}) ; sur le palier, « Regarder les photos » (${eP})`, braises < 0.1 && eF && M.feuNiv > 0.8 && eP]);
+      // la caméra, pièce par pièce, tournée de tous les côtés : jamais dans un mur ni derrière (la ligne du personnage à la
+      // caméra ne traverse aucun mur, aucun grand meuble), jamais au-dessus du plafond
+      const ET = CL.ETAGE_MAISON.y, pire = [];
+      for (const [P, y, murs, HP] of [[CL.PIECES_MAISON, 0, M.murs, 2.75], [CL.PIECES_HAUT_MAISON, ET, M.mursH, 2.6]]) for (const k in P) {
+        let mal = 0, n = 0;
+        for (const [x0, z0, x1, z1] of P[k]) for (const [u, v] of [[0.5, 0.5], [0.25, 0.3], [0.75, 0.7]]) {
+          const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v;
+          if (CL.col.resoudre(new J.joueur.pos.constructor(x, y, z), 0.3, false, y)) continue;
+          for (let a = 0; a < 8; a++) {
+            CL.teleporter(x, z, a * Math.PI / 4, y); CL.cam.pret = false; CL.cam.yaw = a * Math.PI / 4; CL.step(12); n++;
+            const c = CL.camera.position, p = J.joueur.pos; let dans = c.y > y + HP || c.y < y + 0.3;
+            for (let t = 0.15; t <= 1 && !dans; t += 0.05) { const qx = p.x + (c.x - p.x) * t, qz = p.z + (c.z - p.z) * t; if (murs.some(b => qx > b[0] + 0.02 && qx < b[2] - 0.02 && qz > b[1] + 0.02 && qz < b[3] - 0.02)) dans = true; }
+            if (dans) mal++;
+          }
+        }
+        if (mal || !n) pire.push(k + ' ' + mal + '/' + n);
+      }
+      log.push([`la caméra, dans les douze pièces, de huit côtés : jamais dans un mur, derrière un mur ni au-dessus du plafond (${pire.join(', ') || 'aucune faute'})`, pire.length === 0]);
       CL.teleporter(-100, -10, Math.PI); CL.step(30);
-      log.push(['loin (à 54 m), l\'intérieur n\'est plus dessiné, les vitres sombres', !M.int.visible && M.vitres.material.opacity > 0.85]);
+      log.push([`loin (à 54 m), l'intérieur n'est plus dessiné, les vitres sombres ; UNI.uLampes rendu aux bureaux de Solumatic (${M.uLampes})`, !M.int.visible && M.vitres.material.opacity > 0.85 && M.uLampes >= 0 && M.uLampes <= 1]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   }).catch(e => [['scénario interrompu : ' + e.message, false]]);
