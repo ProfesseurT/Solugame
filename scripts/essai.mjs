@@ -140,6 +140,7 @@
 //             téléphone (aucun gel), puis MINUTES (12) de jeu accéléré en tours : rien qui grossisse (programmes,
 //             géométries et textures sorties de la scène sans être libérées, objets, tas, document, sons, écouteurs),
 //             aucune position folle
+//   reassort  le réassort des douze prospects (26/12/2026) : six commandes de suite chacun, ni redite ni même quantité, les relances
 //   horstournee les commandes hors tournée (02/12/2026) : signée par un restaurateur, sa commande devient une livraison
 //             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
 //             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
@@ -3484,7 +3485,7 @@ if (scenario === 'domaine-nom') {
     try {
       CL.jouer(); CL.step(120);
       const P = CL.restos.get('paulette').F, G = CL.restos.get('gaston')?.F;
-      log.push(['les dialogues des prospects : « Vous êtes du Château ... », « Je viens du Château ... »', JSON.stringify(P).includes('Vous êtes du ' + NOM + ', vous ?') && JSON.stringify(CL.restos.liste.map(x => x.F)).split('Je viens du ' + NOM).length > 10 && !vide(JSON.stringify(CL.restos.liste.map(x => x.F)))]);
+      log.push(['les dialogues des prospects : « Vous êtes du Château ... », « Je viens du Château ... »', JSON.stringify(P).includes('Vous êtes du ' + NOM + ', vous ?') && JSON.stringify(CL.restos.liste.map(x => x.F)).split('e viens du ' + NOM).length > 10 && !vide(JSON.stringify(CL.restos.liste.map(x => x.F)))]);
       voir('Vitisoft, la barre du haut', () => pc.vitisoft(J.mission), NOM);
       voir('Gamma 2, l\'opérateur', () => pc.gammaHtml(), NOM + ', entrepositaire agréé');
       voir('Viticode, la contre-étiquette', () => CL.tel.contreEtiquette(), NOM);
@@ -5895,6 +5896,130 @@ if (scenario === 'fermeture') {
   for (const [msg, c] of r3) ok(c, msg);
 }
 
+if (scenario === 'reassort') {
+  // Le réassort des prospects du coin (reassorts.js, restaurateurs.js ; Teddy, 26/12/2026 : « faut changer les discours, à
+  // chaque fois. et faire en sorte que les quantités changent aussi. ajouter dans le bureau les tâches de relances ») :
+  // 1. les textes, dans Node : complets, aucune phrase écrite deux fois, les quantités de 2 à 12, jamais deux fois de suite
+  //    la même ; 2. en jeu, chacun des douze recommande six fois de suite, livré à chaque fois : tout ce qui se dit relevé,
+  //    aucune phrase de client redite ; « pas encore » puis la relance ; la visite sur place ; 3. la réserve recommencée,
+  //    d'autres quantités ; 4. trois tâches ouvertes au plus, l'une après l'autre, rien pendant une tournée, le bureau
+  //    insiste deux fois ; 5. la page rechargée, puis une sauvegarde d'avant ce lot
+  const { REASSORTS: RX } = await import('../src/reassorts.js');
+  {
+    const vues = new Map(), doubles = [], mal = [];
+    for (const [id, C] of Object.entries(RX)) {
+      if (C.suite.length < 6) mal.push(id + ' : ' + C.suite.length + ' épisodes');
+      C.suite.forEach((e, k) => {
+        if (!['seul', 'appel', 'attend', 'visite'].includes(e.par) || !(e.n >= 2 && e.n <= 12) || !e.note || !e.arr || !e.mer || !e.rev || !e.dit.some(x => x.includes('{n}')) || (e.par === 'attend') !== !!(e.att && e.enc)) mal.push(id + ' ' + k);
+        if (k && C.suite[k - 1].n === e.n) mal.push(id + ' ' + k + ' : même quantité');
+      });
+      for (const x of [...C.resig, ...C.bavarde, ...C.suite.flatMap(e => [e.note, e.att, e.enc, ...e.dit, e.arr, e.mer, e.rev])]) if (x) { if (vues.has(x)) doubles.push(x); vues.set(x, id); }
+    }
+    ok(Object.keys(RX).length === 12 && !mal.length && !doubles.length, `douze clients, ${vues.size} phrases, aucune en double${mal.length ? ' ; MAL : ' + mal.join(', ') : ''}${doubles.length ? ' ; DOUBLES : ' + doubles.join(' | ') : ''}`);
+  }
+  await ev(() => {
+    const J = CL.jeu, R = CL.restos, T = J.tel, H = J.hud;
+    const RS = window.RS = {
+      dits: [], // tout ce qui passe dans les sous-titres
+      heure(r) { for (let i = 0; i < 2000 && !(R.ouvertR(r, J.minutes) && !R.occupe(r) && J.minutes % 1440 < 1080); i++) J.minutes += 15; },
+      parler(fin) { for (let i = 0; i < 400 && !fin(); i++) { H.tLigne = 0; CL.step(1); } },
+      premiere(id, n) { const r = R.get(id); r.statut = 'envoyee'; r.gout = 'aime'; r.motif = 'degustation'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = n || r.F.demande; r.signera = true; r.tSign = 0.02; CL.step(5); return r; },
+      livrer(r) { const c = r.cmd; c.jourL = c.jourF = Math.floor(J.minutes / 1440); const a = c.arrivee('Bonjour'), l = c.livre; c.statut = 'livree'; R.livree(r, []); c.statut = 'transmise'; return { arr: a, mer: l.slice(1) }; },
+      signer(r) { R.quantite(r.id, r.demande); const e = R.envoyer(r.id); for (let i = 0; i < 4000 && r.statut === 'envoyee'; i++) CL.step(1); return e; },
+      // la tâche arrive ; on appelle, ou l'on passe le voir ; jusqu'à la commande signée
+      recommander(r) {
+        const o = { notes: [], par: [], pas: 0 };
+        for (let tour = 0; tour < 2 && r.statut !== 'commande'; tour++) {
+          // (au domaine : il arrive et repart hors de notre vue)
+          CL.teleporter(-99, -55, 0); T.fermer(); T.notifier(null); R.file.length = 0; J.minutes = Math.max(J.minutes, r.tRea, R.tRelance) + 1; RS.heure(r); CL.step(3);
+          if (r.statut !== 'a_rappeler') { o.err = `pas de tâche : ${r.statut}, ${[J.minutes, r.tRea, R.tRelance, R.relances, !!r.range, R.ouvertR(r, J.minutes), J.tel.app, J.finVue, J.dedans, J.enCoursId].map(x => typeof x === 'number' ? Math.round(x) : x).join(' ')}`; return o; }
+          const g = R.genreRelance(r); o.par.push(g); o.notes.push(R.msgRelance(r));
+          T.ouvrir('bureau'); const txt = document.querySelector('#app').textContent;
+          o.bureau = (o.bureau ?? true) && txt.includes('À relancer pour le réassort') && !!document.querySelector(`#app [data-a="${g === 'visite' ? 'r-aller' : 'r-appel'}:${r.id}"]`);
+          RS.dits.length = 0;
+          if (g === 'visite') {
+            // (« Y aller » : le GPS mène à lui)
+            document.querySelector(`#app [data-a="r-aller:${r.id}"]`).click(); if (J.gps.nav?.id !== 'h-' + r.id) { o.err = '« Y aller » sans guidage'; return o; } J.gps.arreter();
+            T.fermer(); H.vider(); CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(40);
+            for (let i = 0; i < 900 && R.presentable !== r; i++) CL.step(1); // (un passant à servir, tout près, passe devant)
+            if (R.presentable !== r) { o.err = `pas abordable sur place (${[R.presentable?.id, r.present, r.visite, r.p.sautT, r.p.verre, r.p.servable, J.minutes % 1440 | 0, J.auVolant, !!J.gestes.actif, J.dedans, !!J.joueur.service, r.p.pos.x - J.joueur.pos.x, r.p.pos.z - J.joueur.pos.z, T.ouvert].join(' ')})`; return o; }
+            CL.agir();
+          } else T.action('r-appel:' + r.id);
+          RS.parler(() => r.statut !== 'appel' && !r.visite);
+          (o.dits ||= []).push(...RS.dits.filter(x => x.qui));
+          if (r.pas && r.statut === 'signee') o.pas++;
+        }
+        if (r.statut !== 'commande') { o.err = 'pas de commande : ' + r.statut; return o; }
+        o.n = r.demande; o.vin = r.vin; o.ecran = T.ouvert && T.app === 'restoCmd' && document.querySelector('#app').textContent.includes(`a demandé ${r.demande} carton`);
+        o.signe = RS.signer(r) && r.statut === 'signee' && r.cmd.cartons === o.n && r.cmd.vin === o.vin; T.fermer(); CL.step(2);
+        o.enRoute = R.motDuJour(r); Object.assign(o, RS.livrer(r)); o.revoir = [R.motDuJour(r), R.motDuJour(r), R.motDuJour(r)];
+        return o;
+      },
+    };
+    const suiv = H.suivante.bind(H); H.suivante = () => { suiv(); if (H.ligne) RS.dits.push({ qui: H.ligne.qui, txt: H.ligne.txt }); };
+    CL.jouer(); CL.step(200); H.vider();
+  });
+  const ids = Object.keys(RX), vusTous = new Set();
+  for (const id of ids) {
+    const x = await ev(id => {
+      const r = RS.premiere(id), out = []; r.p; const p0 = RS.livrer(r); const L = r.F.demande;
+      for (let k = 0; k < 7; k++) { const o = RS.recommander(r); out.push(o); if (o.err) break; }
+      r.tRea = 0; CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 600;
+      return { qui: r.F.qui, premier: L, p0, revLivree: r.F.revoir.livree, out, nb: r.nb };
+    }, id);
+    const err = x.out.filter(o => o.err).map((o, k) => o.err), six = x.out.slice(0, 6), Q = [x.premier, ...x.out.map(o => o.n)], redites = [], vues = new Set();
+    for (const o of six) if (!o.err) for (const t of [...o.notes, ...o.dits.filter(l => l.qui === x.qui).map(l => l.txt), ...o.arr.map(l => l.txt), ...o.mer.map(l => l.txt), o.revoir[0]]) { if (vues.has(t) || vusTous.has(t)) redites.push(t); vues.add(t); }
+    // (« j'attends le lien » se partage entre les clients ; tout le reste est à lui)
+    for (const o of six) if (!o.err) for (const t of [...o.notes, ...o.arr.map(l => l.txt), ...o.mer.map(l => l.txt), o.revoir[0]]) vusTous.add(t);
+    ok(!err.length && x.nb === 8 && six.every(o => o.bureau && o.ecran && o.signe), `${x.qui} recommande sept fois : la tâche dans le bureau, la commande préparée, signée, livrée (${six.map(o => o.par?.join('+')).join(', ')})${err.length ? ' ; ' + err.join(', ') : ''}`);
+    ok(!redites.length && six.every(o => !o.err && o.dits.length >= 4 && new Set(o.revoir).size === 3), `${x.qui} : ${vues.size} phrases, aucune redite${redites.length ? ' ; REDITES : ' + redites.join(' | ') : ''}`);
+    ok(Q.every((n, k) => n >= 2 && n <= 12 && (!k || n !== Q[k - 1])) && new Set(Q).size >= 4 && x.out[6]?.n !== x.out[0]?.n, `${x.qui} : les quantités ${Q.join(', ')} (la septième, l'épisode du début, une autre quantité) ; ${[...new Set(six.map(o => o.vin))].join(', ')}`);
+    const at = six.filter((o, k) => RX[id].suite[k].par === 'attend');
+    ok(at.every(o => o.pas === 1 && o.par.join() === 'appel,encore'), `${x.qui} : ${at.length} fois « pas encore », relancé puis commandé`);
+  }
+  // les tâches : pas toutes à la fois ; pendant une tournée, le bureau se tait ; laissée de côté, il insiste deux fois
+  const f = await ev(() => {
+    const J = CL.jeu, R = CL.restos, T = J.tel, log = [];
+    T.fermer(); T.notifier(null); R.file.length = 0; R.tRelance = 0;
+    J.minutes = (Math.ceil(J.minutes / 1440) + 1) * 1440 + 600; while (!R.liste.every(r => R.ouvertR(r, J.minutes))) J.minutes += 1440;
+    for (const r of R.liste) { r.tRea = J.minutes; }
+    const ouv = () => R.liste.filter(r => r.statut === 'a_rappeler').length, n = [];
+    CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv());
+    log.push([`douze réassorts dus à la même heure : ${n.join(', ')} tâches ouvertes, une et demie d'heure après l'autre`, n.join() === '1,2,3,3']);
+    const m = J.mission, t0 = m.tour; Object.defineProperty(m, 'tour', { configurable: true, writable: true, value: ['cave'] }); const h0 = m.hors; m.hors = () => {}; const u0 = m.update; m.update = () => {};
+    T.notifier(null); R.message = ''; CL.step(60 * 5); const tu = R.message; m.hors = h0; m.update = u0; Object.defineProperty(m, 'tour', { configurable: true, writable: true, value: t0 });
+    CL.step(60 * 5); log.push([`pendant une tournée, aucune relance ; rentré : « ${R.message} »`, !tu && !!R.message]);
+    const r = R.liste.find(x => x.statut === 'a_rappeler'), dits = [];
+    for (let k = 0; k < 4; k++) { J.minutes += 1441; for (let i = 0; i < 9 && !R.ouvertR(r, J.minutes); i++) J.minutes += 1440; CL.step(3); dits.push(r.ins); }
+    log.push([`${r.F.nom} laissé de côté : le bureau insiste (${dits.join(', ')}) : « ${R.msgRelance(r)} »`, dits.join() === '1,2,2,2' && /toujours/i.test(R.msgRelance(r))]);
+    T.ouvrir('bureau'); return log;
+  });
+  for (const [msg, c] of f) ok(c, msg);
+  await capture('reassort-bureau');
+  await ev(() => { const e = document.querySelector('#app .ap-corps'), h = [...document.querySelectorAll('#app .ap-h')].find(x => /relancer/.test(x.textContent)); if (h) h.scrollIntoView(); });
+  await capture('reassort-taches');
+  // la page rechargée : l'épisode, le vin, la quantité, le « pas encore » gardés ; puis une sauvegarde d'avant ce lot
+  const avant = await ev(() => { const R = CL.restos, k = R.liste.find(r => r.statut === 'signee'); k.pas = true; k.tRea = CL.jeu.minutes + 700; CL.jeu.tel.fermer(); R.sauver(); window.__fin = 1; return R.liste.map(r => [r.id, r.statut, r.nb, r.ep, r.vin, r.demande, r.pas, r.cmd.ep, r.cmd.vin].join(':')).join(' '); });
+  const recharger = async () => { await page.reload({ waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 }); };
+  await recharger();
+  const apres = await ev(() => { CL.jouer(); CL.step(2); const R = CL.restos; return { t: R.liste.map(r => [r.id, r.statut, r.nb, r.ep, r.vin, r.demande, r.pas, r.cmd.ep, r.cmd.vin].join(':')).join(' '), d: Math.round(R.liste.find(r => r.pas).tRea - CL.jeu.minutes) }; });
+  ok(apres.t === avant && Math.abs(apres.d - 700) < 5, `la page rechargée : tout est repris (le « pas encore » dans ${apres.d} min)${apres.t === avant ? '' : ' ; AVANT ' + avant + ' ; APRÈS ' + apres.t}`);
+  await page.evaluateOnNewDocument(() => localStorage.setItem('tournee-generale-restos', JSON.stringify({ v: 1, n: 4, nl: 4, r: {
+    bellavigna: { s: 'a_rappeler', g: 'aime', m: 'reassort', d: 4, num: 'C-1197', c: 4, sg: true, ts: 0, a: 1, reste: 0, ls: [{ s: 'transmise', k: 0, n: 'C-1197', c: 4, jf: 1, jl: 1 }] },
+    paulette: { s: 'signee', g: 'aime', m: 'reassort', d: 4, num: 'C-1199', c: 4, sg: true, ts: 0, a: 2, reste: 0, ls: [{ s: 'transmise', k: 1, n: 'C-1198', c: 4, jf: 1, jl: 1 }, { s: 'livree', k: 2, n: 'C-1199', c: 4, jf: null, jl: 3 }], rea: 100 },
+    croisee: { s: 'commande', g: 'aime', m: 'reassort', d: 6, num: 'C-1200', c: 2, sg: true, ts: 0, a: 2, reste: 0, ls: [{ s: 'transmise', k: 3, n: 'C-1196', c: 6, jf: 1, jl: 1 }] },
+  } })));
+  await recharger();
+  const v = await ev(() => {
+    CL.jouer(); CL.step(5); const R = CL.restos, g = id => R.get(id), e = g('bellavigna'), p = g('paulette'), c = g('croisee');
+    const o = { e: [e.statut, e.ep, e.demande, e.nb], p: [p.statut, p.nb, p.tRea > CL.jeu.minutes, p.cmd.cartons], c: [c.statut, c.demande, c.nb] };
+    CL.jeu.tel.ouvrir('bureau'); o.bureau = document.querySelector('#app').textContent.includes('Pizzeria Bella Vigna');
+    R.quantite('croisee', 6); R.envoyer('croisee'); for (let i = 0; i < 3000 && c.statut === 'envoyee'; i++) CL.step(1); o.c2 = [c.statut, c.nb, c.cmd.produit];
+    return o;
+  });
+  ok(v.e.join() === 'a_rappeler,0,5,1' && v.p.join() === 'signee,2,true,4' && v.c.join() === 'commande,6,1' && v.c2[0] === 'signee' && v.c2[1] === 2 && v.bureau, `une sauvegarde d'avant ce lot se reprend (${JSON.stringify(v)})`);
+}
+
 if (scenario === 'horstournee') {
   // Les commandes hors tournée (Teddy, 02/12/2026 : « impossible de les livrer, et de gérer les tournées ») : une commande
   // signée par un restaurateur du coin a ses piles sur la palette d'à côté au chai ; chargée avec celles de la tournée dans
@@ -5985,7 +6110,7 @@ if (scenario === 'horstournee') {
     log.push([`le tracteur charge Paulette (${k3.statut})`, k3.statut === 'chargee']);
     // le réassort : Enzo, livré il y a deux jours, à rappeler ; il recommande, signe : une nouvelle livraison
     T.fermer(); T.notifier(null); R.message = '';
-    J.minutes = Math.max(J.minutes, enzo.tRea) + 1; CL.step(60 * 6);
+    J.minutes = Math.max(J.minutes, enzo.tRea) + 1; while (!R.ouvertR(enzo, J.minutes)) J.minutes += 15; CL.step(60 * 6); // (deux à quatre jours plus tard, à ses heures)
     const rea = enzo.statut === 'a_rappeler' && enzo.motif === 'reassort';
     T.ouvrir('bureau');
     log.push([`deux jours après la livraison, le bureau propose de rappeler Enzo pour le réassort (« ${R.message || (R.file[0] && R.file[0].msg)} »)`, rea && q('#app').textContent.includes('réassort')]);
@@ -14649,8 +14774,8 @@ if (scenario === 'fin') {
   r = await ev(() => {
     const J = CL.jeu, R = CL.restos, m = CL.mission, q = s => document.querySelector(s), log = [];
     const E = m.extras, num = E.map(c => c.numero), fac = E.map(c => c.facture);
-    log.push([`les douze prospects rencontrés, leurs commandes signées (${num[0]} à ${num[11]}), livrées, facturées (${fac[0]} à ${fac[11]}), transmises ; aucune à livrer, pas de réassort en attente`,
-      R.liste.length === 12 && R.rencontres.length === 12 && R.liste.every(r => r.statut === 'signee' && r.cmd && r.cmd.statut === 'transmise' && !r.tRea && r.cmd.cartons === r.F.demande)
+    log.push([`les douze prospects rencontrés, leurs commandes signées (${num[0]} à ${num[11]}), livrées, facturées (${fac[0]} à ${fac[11]}), transmises ; aucune à livrer, leurs réassorts pour plus tard`,
+      R.liste.length === 12 && R.rencontres.length === 12 && R.liste.every(r => r.statut === 'signee' && r.cmd && r.cmd.statut === 'transmise' && r.tRea > J.minutes && r.cmd.cartons === r.F.demande)
       && E.length === 12 && E.every(c => c.statut === 'transmise' && Number.isFinite(c.jourF) && c.jourF === c.jourL && c.jourL <= 10) && m.horsALivrer.length === 0 && new Set(num).size === 12 && num[0] === 'C-1197']);
     q('#poche').click(); J.tel.action('ouvrir:bureau'); CL.step(2);
     const lignes = [...document.querySelectorAll('#app .rappel.resto')], tags = lignes.map(l => l.querySelector('.tag')?.textContent);
