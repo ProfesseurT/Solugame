@@ -4850,7 +4850,7 @@ export function* construireMonde(scene, col, opts) {
     {
       const m = new THREE.Mesh(indexer(fusion(trans), true), MAT_VITRINE);
       m.renderOrder = 3; m.matrixAutoUpdate = false; m.name = 'translucides Solumatic';
-      m.geometry.computeBoundingSphere(); proches.maillages.push(m); // (de près seulement, comme les petits détails : maj)
+      m.geometry.computeBoundingSphere(); m.userData.portee = 95; proches.maillages.push(m); // (de près seulement, comme les petits détails : maj ; plus loin qu'eux, transparent il paraît sans fondu)
       scene.add(m);
     }
 
@@ -6126,16 +6126,29 @@ export function* construireMonde(scene, col, opts) {
     const vf = Math.min(vigneLoin, 30) + 21, d2 = (herbeLoin + 34) * (herbeLoin + 34), v2 = vf * vf;
     for (const h of herbes) h.im.visible = (h.x - cx) * (h.x - cx) + (h.z - cz) * (h.z - cz) < d2;
     if (decorLoin < Infinity) for (const m of bati.decor) { const b = m.geometry.boundingBox, dx = Math.max(b.min.x - cx, 0, cx - b.max.x), dz = Math.max(b.min.z - cz, 0, cz - b.max.z); m.visible = dx * dx + dz * dz < decorLoin * decorLoin; }
-    for (const m of proches.maillages) { const c = m.geometry.boundingSphere.center, r = m.geometry.boundingSphere.radius + 45; m.visible = (c.x - cx) * (c.x - cx) + (c.z - cz) * (c.z - cz) < r * r; }
+    for (const m of proches.maillages) { const c = m.geometry.boundingSphere.center, r = m.geometry.boundingSphere.radius + (m.userData.portee || 45); lod.montrer(m, (c.x - cx) * (c.x - cx) + (c.z - cz) * (c.z - cz) < r * r); }
     for (const p of vignes) {
       // distance de la caméra à la parcelle : au-delà, un seul maillage pour toute la parcelle
       const q = p.q, dx = Math.max(q.x0 - cx, 0, cx - q.x1), dz = Math.max(q.z0 - cz, 0, cz - q.z1), proche = dx * dx + dz * dz < parcelleLoin * parcelleLoin;
-      p.loin.visible = !proche;
-      for (const v of p.blocs) {
-        v.im.visible = proche;
-        if (proche) v.im.geometry = (v.x - cx) * (v.x - cx) + (v.z - cz) * (v.z - cz) < v2 ? vignes.fine : vignes.simple;
+      // (les échanges en fondu, lod.js : la parcelle entière, puis chaque bloc, dont la forme fine et la forme simple ont
+      // chacune leur maillage, sur les mêmes matrices et les mêmes couleurs)
+      if (!p.E) { p.E = lod.echange(p.blocs.map(v => v.im), p.loin); for (const v of p.blocs) doubler(v); p.E.vu = !proche; }
+      const change = p.E.vu !== proche;
+      if (change || proche) for (const v of p.blocs) {
+        const fine = (v.x - cx) * (v.x - cx) + (v.z - cz) * (v.z - cz) < v2;
+        if (p.E.actif || change) { if (v.E.actif) lod.finir(v.E); if (!p.E.actif) { v.E.vu = fine; v.E.u = fine ? 2 : 0; } }
+        else lod.aller(v.E, fine);
       }
+      if (change) { if (!p.E.actif) p.E.fins = p.blocs.map(v => (v.E.vu ? v.im : v.im2)); for (const v of p.blocs) (v.E.vu ? v.im2 : v.im).visible = false; lod.aller(p.E, proche); }
     }
+  }
+  // la forme simple d'un bloc de vigne (sans ses sarments fins) : un maillage de plus, aucun tampon de plus
+  function doubler(v) {
+    const a = v.im, b = v.im2 = new THREE.InstancedMesh(vignes.simple, a.material, 0);
+    b.instanceMatrix = a.instanceMatrix; b.instanceColor = a.instanceColor; b.count = a.count; b.boundingSphere = a.boundingSphere;
+    b.castShadow = a.castShadow; b.receiveShadow = true; b.renderOrder = a.renderOrder; b.name = a.name + ', simple'; b.customDepthMaterial = a.customDepthMaterial;
+    b.matrixAutoUpdate = false; b.visible = false; a.geometry = vignes.fine;
+    scene.add(b); porteurs.push(porteur(b, v.b)); v.E = lod.echange([a], b);
   }
 
   // Élagage fin de la passe d'ombre : ne garde que les blocs dont la boîte, vue depuis le soleil, touche

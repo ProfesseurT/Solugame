@@ -1133,7 +1133,7 @@ export function construireCooperative(K) {
   lod.ajouter(proche, { niveaux: [proche, loin], tailles: [0.5], boite: BOITE });
   lod.ajouter(det, { taille: 0.14, boite: det.geometry.boundingBox });
   lod.ajouter(int, { portee: 75, boite: int.geometry.boundingBox });
-  lod.ajouter(trans, { taille: 0.2, boite: trans.geometry.boundingBox });
+  lod.ajouter(trans, { taille: 0.36, boite: trans.geometry.boundingBox });
 
   /* -- les collisions (posées une fois les herbes semées) ; les murs et les bâtiments comptent pour la caméra du dehors */
   const portailB = { b: null };

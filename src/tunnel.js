@@ -13,6 +13,7 @@
 // les extincteurs), une issue de secours au milieu, deux paires d'accélérateurs au plafond, un chemin de câbles, des
 // repères tous les 20 m.
 import * as THREE from 'three';
+import { lod } from './lod.js';
 import { B, C, S, teinter, fusion, deplacer, indexer, T, MAT, MAT_SOL, UNI } from './modeles.js';
 import { lisse, hache, borne } from './outils.js';
 import { renversable, lier } from './mobilier.js'; // (les panneaux, les lampadaires et les balises qu'on renverse en véhicule)
@@ -755,7 +756,7 @@ export class Tunnel {
     this.k += (k - this.k) * Math.min(1, dt * 3);
     // l'intérieur : le tiers du milieu ne se voit pas du dehors (le virage le cache), seulement de près ; les deux autres,
     // par les têtes, jusqu'à la brume
-    for (let i = 0; i < t.interieur.length; i++) { const m = t.interieur[i], c = m.geometry.boundingSphere.center, vu = Math.hypot(c.x - cam.x, c.z - cam.z) - m.geometry.boundingSphere.radius < (i === 1 ? 70 : 230); if (m.visible !== vu) m.visible = vu; }
+    for (let i = 0; i < t.interieur.length; i++) { const m = t.interieur[i], c = m.geometry.boundingSphere.center, vu = Math.hypot(c.x - cam.x, c.z - cam.z) - m.geometry.boundingSphere.radius < (i === 1 ? 70 : 230); lod.montrer(m, vu); }
     // la nuit, les têtes éclairées
     const n = UNI.uNuit.value;
     if (n !== this.nuit) { this.nuit = n; t.lumieres.visible = n > 0.02; t.lumieres.material.opacity = 0.8 * lisse(n); }

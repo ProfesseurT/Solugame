@@ -24,6 +24,7 @@
    doucement (sa phase, le temps du jeu) ; des taches au sol ; éteintes le jour (le maillage caché), allumées de 17 h au
    matin. Le post-traitement (rendu.js) leur donne leur halo. */
 import * as THREE from 'three';
+import { lod } from './lod.js';
 import { B, C, S, toit, teinter, fusion, indexer, poser, tournerY, deplacer, MAT, T, UNI } from './modeles.js';
 import { sol } from './relief.js';
 import { hasard, hache } from './outils.js';
@@ -528,11 +529,10 @@ export function construireNoel(K) {
         const b = z.boite, d = Math.hypot(Math.max(b.min.x - px, 0, px - b.max.x), Math.max(b.min.y - py, 0, py - b.max.y), Math.max(b.min.z - pz, 0, pz - b.max.z));
         const vu = !c.sansVue && d < c.loin;
         if (z.ess) z.ess.visible = vu;
-        if (z.det) z.det.visible = vu && !faible && d < 75;
+        if (z.det) { const v = vu && !faible && d < 75 && z.det.geometry.drawRange.count !== 0; if (faible || c.sansVue) z.det.visible = v; else lod.montrer(z.det, v); } // (en fondu : lod.js)
         // (les lumières : jusqu'où la brume les laisse voir, uBrume)
         if (z.lum) z.lum.visible = vu && k > 0.01 && z.lum.userData.plages[etape] > 0 && d < UNI_NOEL.uBrume.value.y + 8;
         if (z.ess && z.ess.userData.plages[etape] === 0) z.ess.visible = false;
-        if (z.det && z.det.geometry.drawRange.count === 0) z.det.visible = false;
       }
     },
   };

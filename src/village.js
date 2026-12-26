@@ -16,6 +16,7 @@
 // cachés au-delà de 260 m ; les terrasses servent le midi (11 h 30 à 14 h 30) et le soir (19 h à 21 h 30 : décembre), les touristes viennent de 8 h 30 à 19 h 30 (ils
 // n'arrivent ni ne partent sous les yeux). Les voitures roulent toujours (un point sur un chemin, rien de plus).
 import * as THREE from 'three';
+import { lod } from './lod.js';
 import { C, fusion, MAT } from './modeles.js';
 import { Pieton, Passant } from './pieton.js';
 import { ROUTE, CHATEAU, DEMI, sol } from './relief.js';
@@ -477,7 +478,7 @@ export class Village {
       if (!g.present || !p.m.groupe.visible) continue;
       const x = p.assis ? p.m.groupe.position.x : p.pos.x, z = p.assis ? p.m.groupe.position.z : p.pos.z;
       // assis, à plus de 90 m (une silhouette derrière une table) : ni dessiné, ni sa tache
-      if (p.assis && (x - this.c.camera.position.x) ** 2 + (z - this.c.camera.position.z) ** 2 > 8100) { if (p.m.maillage.visible) p.m.maillage.visible = false; continue; }
+      if (p.assis && (x - this.c.camera.position.x) ** 2 + (z - this.c.camera.position.z) ** 2 > 8100) { lod.montrer(p.m.maillage, false); continue; }
       if (vu(p.m, x, z)) t.poser(x, z, 0.4, 0.4, 0, g.y ?? p.pos.y);
     }
   }

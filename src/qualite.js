@@ -2,27 +2,29 @@
 // d'une image pendant l'accueil (rendu synchronisé), puis une résolution qui s'adapte en continu.
 // ?qualite=faible|moyen|haut|ultra force un palier (essais).
 import * as THREE from 'three';
-import { UNI, BRUIT, CAILLOUX, niveauRelief } from './modeles.js';
+import { UNI, BRUIT, CAILLOUX, niveauRelief, BRUME_PLEINE } from './modeles.js';
 import { SOLEIL } from './monde.js';
 
 export const QUALITES = {
   // (27/12/2026, le lot du moteur) le palier « très faible » : un téléphone de quelques années à bout de souffle, un portable
   // de bureau sans carte graphique, un rendu logiciel. Rien de plus que le palier faible, de moins : l'image jamais au-dessus
-  // d'un pixel par point d'écran et jusqu'à la moitié, la brume à 170 m (la caméra s'arrête à 332 m au lieu de 476 : moins de
+  // d'un pixel par point d'écran et jusqu'à la moitié, la brume à 180 m (la caméra s'arrête à 292 m au lieu de 460 : moins de
   // quartiers à dessiner), l'herbe à 22 m, les gens à 60 m, les quartiers en silhouette dès 60 m (lod.js, DETAIL). La sonde y
   // descend seule ; on n'y démarre que sur un rendu logiciel. ?qualite=minimal
-  minimal: { nom: 'minimal', bas: true, ratioMax: 1, ratioMin: 0.5, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 22, herbeN: 0.25, vigne: 12, parcelle: 30, brume: [38, 170], loin: 60, tache: 0.62, aniso: 1, persos: 60, post: 0 },
+  minimal: { nom: 'minimal', bas: true, ratioMax: 1, ratioMin: 0.5, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 22, herbeN: 0.25, vigne: 12, parcelle: 30, brume: [45, 180], loin: 60, tache: 0.62, aniso: 1, persos: 60, post: 0 },
   // téléphone modeste : pas de carte d'ombre (ombres de contact à la place), herbe proche et clairsemée
-  faible: { nom: 'faible', bas: true, ratioMax: 1.25, ratioMin: 0.6, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 36, herbeN: 0.5, vigne: 20, parcelle: 45, brume: [55, 260], loin: 90, tache: 0.62, aniso: 1, persos: 100, post: 0 },
+  faible: { nom: 'faible', bas: true, ratioMax: 1.25, ratioMin: 0.6, ombres: null, ombreTaille: 0, boite: 0, ombrePas: 0, herbe: 36, herbeN: 0.5, vigne: 20, parcelle: 45, brume: [75, 300], loin: 90, tache: 0.62, aniso: 1, persos: 100, post: 0 },
   // téléphone moyen : ombres 1024 filtrées à 4 lectures, recalculées une image sur deux
-  moyen: { nom: 'moyen', ratioMax: 1.6, ratioMin: 0.75, ombres: 'pcf', ombreTaille: 1024, boite: 72, ombrePas: 2, herbe: 58, herbeN: 0.85, vigne: 55, parcelle: 75, brume: [60, 290], loin: 130, tache: 0.45, aniso: 2, persos: 140, post: 1 },
+  moyen: { nom: 'moyen', ratioMax: 1.6, ratioMin: 0.75, ombres: 'pcf', ombreTaille: 1024, boite: 72, ombrePas: 2, herbe: 58, herbeN: 0.85, vigne: 55, parcelle: 75, brume: [90, 360], loin: 130, tache: 0.45, aniso: 2, persos: 140, post: 1 },
   // ordinateur ou téléphone puissant : ombres 2048 à chaque image (douces sur ordinateur), herbe jusqu'à 95 m
-  haut: { nom: 'haut', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 2048, boite: 96, ombrePas: 1, herbe: 95, herbeN: 1, vigne: 95, parcelle: 120, brume: [75, 350], loin: 200, tache: 0.36, aniso: 4, persos: 200, post: 2 },
+  haut: { nom: 'haut', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 2048, boite: 96, ombrePas: 1, herbe: 95, herbeN: 1, vigne: 95, parcelle: 120, brume: [110, 430], loin: 200, tache: 0.36, aniso: 4, persos: 200, post: 2 },
   // ordinateur qui a de la marge (24/12/2026 ; la sonde y monte toute seule, jamais sur téléphone) : la carte d'ombre deux
   // fois plus fine (4096, des texels de 2,9 cm au lieu de 4,7) sur un cadre plus large, tout affiché plus loin, le bruit
   // des matières filtré à 8, l'occlusion ambiante du post-traitement (rendu.js)
-  ultra: { nom: 'ultra', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 4096, boite: 120, ombrePas: 1, herbe: 125, herbeN: 1, vigne: 125, parcelle: 160, brume: [80, 380], loin: 260, tache: 0.36, aniso: 8, persos: 260, post: 3 },
+  ultra: { nom: 'ultra', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 4096, boite: 120, ombrePas: 1, herbe: 125, herbeN: 1, vigne: 125, parcelle: 160, brume: [125, 480], loin: 260, tache: 0.36, aniso: 8, persos: 260, post: 3 },
 };
+// jusqu'où la caméra dessine dehors : là où la brume est pleine à toute hauteur (modeles.js), et un peu de marge
+export const boutDeVue = q => q.brume[1] * BRUME_PLEINE + 40;
 // post : le niveau du post-traitement (rendu.js) : 0 rien, 1 halo, étalonnage et vignette, 2 la netteté en plus, 3
 // l'occlusion ambiante en plus. Sur téléphone, le post-traitement ne sert qu'au palier haut (appliquer).
 // (bas : les paliers sans carte d'ombre ni relief des matières, minimal et faible ; ce qui disait « au palier faible » le lit)

@@ -22,7 +22,7 @@
 // services-vie.js), ceux qui y vivent (lieux.quartier : habitants.js), les repères pour l'appli de navigation
 // (lieux.reperes).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier, camion } from './engins.js';
 import { terrain, dalle, SOLS_S, AXE_S } from './relief.js';
 import { PLAN_I } from './ilot.js';
@@ -406,6 +406,7 @@ export function construireServices(K) {
   const groupes = [];
   for (const h of ZONES) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
+    h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
     // (27/12/2026, le lot du moteur) Les sols aussi dans le maillage de loin : la silhouette seule laissait les chaussées,

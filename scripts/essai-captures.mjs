@@ -34,6 +34,13 @@ const VUES = [
   ['clos-haut', 600, [47, 10, 0], [20, 70, -80, 110, 0, 80]],
   ['croix-loin', 600, [-99, -55, 0], [-99, 40, -60, -130, 0, 140]],
   ['stade', 600, [54, 146, Math.PI / 2], [50, 4, 150, 80, 1, 146]],
+  // (26/12/2026, voir de loin : la route vers le bourg depuis le domaine, les faubourgs du sud, le nord depuis la rue des
+  // Hauts, l'entrée est, les hameaux depuis la route de la coopérative)
+  ['loin-route', 600, [-95, 10, Math.PI / 2], [-100, 4, 12, 0, 2, 9]],
+  ['loin-sud', 600, [-40, 60, 0], [-45, 9, 40, -110, 2, 150]],
+  ['loin-nord', 600, [80, -90, Math.PI], [78, 12, -80, 70, 2, -180]],
+  ['loin-est', 600, [330, 12, -Math.PI / 2], [335, 5, 13, 200, 3, 10]],
+  ['loin-hameau', 600, [60, -150, Math.PI], [90, 10, -150, 20, 3, -262]],
 ];
 const nav = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', protocolTimeout: 900000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'], defaultViewport: { width: 1280, height: 800 } });
 const noms = pages.map((p, i) => { const b = basename(p, '.html'); return pages.slice(0, i).some(q => basename(q, '.html') === b) ? b + '-' + i : b; });
@@ -44,6 +51,7 @@ for (const [k, p] of pages.entries()) {
   await page.evaluate(() => { CL.jouer(); CL.step(30); });
   await new Promise(r => setTimeout(r, 1500));
   for (const [nom, min, j, c] of VUES) {
+    if (process.env.VUES && !process.env.VUES.split(',').includes(nom)) continue;
     const url = await page.evaluate((min, j, c) => {
       let s = 12345; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const C = CL.relief.CHATEAU;
@@ -60,6 +68,7 @@ for (const [k, p] of pages.entries()) {
 }
 await nav.close();
 if (pages.length > 1) for (const [nom] of VUES) {
+  if (process.env.VUES && !process.env.VUES.split(',').includes(nom)) continue;
   const a = join(out, `${nom}-${noms[0]}.png`), b = join(out, `${nom}-${noms[1]}.png`);
   let r = '';
   try { r = execSync(`compare -metric AE -fuzz 2% ${a} ${b} ${join(out, nom + '-ecart.png')} 2>&1`).toString(); } catch (e) { r = (e.stdout || '').toString() + (e.stderr || '').toString(); }
