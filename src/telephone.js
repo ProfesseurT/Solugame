@@ -830,7 +830,7 @@ export class Telephone {
       .map(m => `<p class="cr"><b>${esc(m.titre)}</b>, ${esc(m.auteur)}<br>${lien(LICENCES[m.licence], m.licence)} · ${lien(m.page, 'la page du morceau')}</p>`).join('')}</div>`).join('');
     return this.entete('Crédits musique', 'reglages', 'ouvrir:reglages') + `<div class="ap-corps">
       <p class="ap-note">La radio des véhicules et la sono des portes ouvertes jouent ces morceaux sous licence libre (leur auteur et leur licence ci-dessous), réencodés pour le jeu (en mono, le volume harmonisé, les silences coupés). Le titre et l'auteur s'affichent sur la radio quand un morceau commence.</p>
-      ${blocs}<div class="ms"><p class="ms-n">Radio Sarment</p><p class="cr">${ORIGINAUX.map(esc).join(', ')} : des airs originaux, composés en code pour le jeu.</p></div></div>`;
+      ${blocs}<div class="ms"><p class="ms-n">Les airs du jeu</p><p class="cr">${ORIGINAUX.map(esc).join(', ')} : des airs originaux, composés en code pour le jeu ; ils jouent quand les morceaux ne viennent pas (sans réseau).</p></div></div>`;
   }
   reglages() {
     // le personnage : vigneron ou vigneronne, et son apparence (perso.js : HEROS, vigneron2, vigneronne2)
