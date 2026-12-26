@@ -70,7 +70,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .bt.cyan{--f:var(--phyto);--h:#9be6f2;--f1:#17889b;--f2:#0f6473}
 .bt.viticode{--f:var(--viticode-f);--h:#f08a62;--f1:#8d2d09;--f2:#6b2106;color:#fff}
 /* le focus : l'encre et un cerne blanc, lisible sur la table comme sur le plâtre */
-:is(#accueil,#fin,#inscription,#ma-partie,#partage) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
+:is(#accueil,#fin,#inscription,#ma-partie,#partage,#tableau-tv) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
 .vh{position:absolute!important;width:1px!important;height:1px!important;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- HUD : les pièces de la maquette posées au bord de l'image */
@@ -95,7 +95,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 /* le véhicule qu'il faut et où il est (main.js : guider), du bleu des véhicules sur la mini-carte */
 #guide-veh::before{content:"";display:inline-block;width:8px;height:13px;margin:0 8px -2px 0;border-radius:2px;background:#2b74e0}
 #obj-bloc>#gps-rappel{padding-left:28px;color:#075a52;background:var(--platre) 9px 8px/14px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 11C3.6 8 2.4 6.2 2.4 4.6a3.6 3.6 0 0 1 7.2 0C9.600 6.2 8.4 8 6 11z' fill='%230e8f83'/%3E%3C/svg%3E")}
-#obj-bloc>[hidden]{display:none!important}
+#obj-bloc>[hidden],#obj-bloc.geste>:not(#tache){display:none!important}
+/* la tâche en main (la taille, un travail du domaine) : elle prend la place de l'objectif */
+#obj-bloc>#tache{display:grid;gap:3px;min-width:180px;padding:8px 12px 11px} #tache b{font-weight:800;font-size:15px}
+#tache i{display:block;height:9px;margin-top:4px;border-radius:3px;background:#c4d0d2;overflow:hidden} #tache i>i{height:100%;margin:0;border-radius:0;background:var(--sapin);transition:width .2s}
 #objectif.neuf{animation:neuf .5s ease-out}
 @keyframes neuf{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
 #statut{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));display:grid;grid-template-columns:auto auto;justify-content:end;justify-items:end;align-items:center;gap:5px 9px;padding:7px 11px 8px}
@@ -288,11 +291,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px} /* (Rejouer ; la mission 4 : Rejouer la caisse) */
 .ms-rec{margin:2px 0 0;padding:5px 10px;border-radius:10px;background:#fff6dc;color:#7a5200;font:700 12.5px/1.3 var(--ui)}
 .ms-conf p{margin:0}
-/* les travaux du domaine (travaux.js) : leur carte dans l'appli Missions */
-.ms.tv{justify-items:stretch} .tv-l{display:grid;gap:3px;justify-items:start;padding:10px 0 0;border-top:1.5px solid var(--trait)}
-.tv-l p{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:700 15.5px/1.2 var(--ui)} .tv-l .ms-e{font-style:normal}
-.tv-l span{font:500 13px/1.35 var(--ui);color:var(--gris)} .tv-l .tv-ou{font-weight:700} .tv-l s{text-decoration:none;color:#b9832b;letter-spacing:1px}
-.tv-l.neuf b{color:var(--gris)} .tv-l .ap-bt{margin-top:4px}
 .cr{margin:0;font:400 13px/1.4 var(--ui);color:#4a4655} .cr b{color:var(--encre)} .cr a{color:inherit} /* (Réglages, Crédits musique) */
 .ap-tete span{flex:1}
 .ap-ret.vide{display:block}
@@ -1062,6 +1060,16 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .acc-pied{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center}
 .version{margin:0;font:400 14px/1.35 var(--ui);text-wrap:balance} .version:empty{display:none}
 .version a{position:relative;color:#fff;font-weight:600;text-underline-offset:3px} .version a::after{content:"";position:absolute;inset:-20px 0 -10px}
+/* le tableau des travaux du chai (travaux.js) : une grande pièce, une fiche par travail, posée dans un creux */
+#tableau-tv{--ep:10px;width:min(100% - 24px,880px);max-height:calc(100% - 32px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
+#tableau-tv::backdrop{background:var(--creux);opacity:.6}
+#tableau-tv h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.02em;outline:0} #tableau-tv p{margin:6px 0 0}
+#tableau-tv ul{list-style:none;margin:16px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:12px}
+#tableau-tv li{display:grid;grid-template-columns:1fr auto;align-content:start;gap:6px 10px;padding:14px 14px 10px;border-radius:5px;background:#dfe7e8}
+#tableau-tv li>:is(p,dl,.bt){grid-column:1/-1;margin:0} #tableau-tv h3{margin:0;font:800 19px/1.2 var(--ui)}
+.tb-e{align-self:center;padding:3px 9px;border-radius:4px;background:var(--platre);font:700 14px/1.3 var(--ui)} .tb-e.fait{background:var(--sapin);color:#fff} .tb-e.cours{background:var(--table);color:#fff}
+#tableau-tv dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px} #tableau-tv dt{color:var(--encre2)} #tableau-tv dd{margin:0;font-weight:600} #tableau-tv s{text-decoration:none;color:#8a5a12}
+#tableau-tv li .bt{align-self:end;margin:6px 0 var(--ep)} #tableau-tv li .tb-demain{padding:8px 0;font-weight:600;color:#155c3e} #tableau-tv>.bt{width:100%}
 /* « Ma partie » (partie.js) et le partage (partage.js) : deux grandes pièces */
 :is(#ma-partie,#partage){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
 :is(#ma-partie,#partage)::backdrop{background:var(--creux);opacity:.78}
@@ -1247,7 +1255,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
   <div id="fondu"></div>
   <div id="hud" hidden>
     <div id="carte"><canvas id="minimap" width="208" height="208" aria-hidden="true"></canvas></div>
-    <div id="obj-bloc"><p id="objectif" aria-live="polite"></p><p id="alveoles" role="img" hidden></p><p id="guide-veh" hidden></p><p id="gps-rappel" hidden></p></div>
+    <div id="obj-bloc"><p id="objectif" aria-live="polite"></p><p id="alveoles" role="img" hidden></p><p id="guide-veh" hidden></p><p id="gps-rappel" hidden></p><p id="tache" role="status" hidden><b></b><span></span><i><i></i></i></p></div>
     <div id="statut">
       <p id="argent"><small>Ventes du jour HT</small><span id="argent-v">0 €</span></p>
       <p id="etoiles" aria-label="Étoiles de retard"><i></i><i></i><i></i><i></i><i></i></p>
@@ -1343,6 +1351,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       <button id="ins-tard" class="bt petite"></button>
     </div>
   </section>
+  <dialog id="tableau-tv" class="piece" aria-labelledby="tb-h"></dialog>
   <dialog id="ma-partie" class="piece" aria-labelledby="mp-h">
     <h2 id="mp-h">Ma partie</h2>
     <p id="mp-etat"></p>

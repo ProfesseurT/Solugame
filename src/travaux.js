@@ -7,8 +7,9 @@
 //   le tracteur à laver (sur l'aire : on l'y amène, puis le jet sur la boue),
 //   des visiteurs au caveau (dans la cour : trois vins servis, trois questions, des cartons vendus),
 //   les colis de Noël (au chai : trois colis préparés, chargés dans le van, déposés au tabac-presse des Varennes).
-// On les découvre au tableau du chai (à côté de la porte du bureau) ou en passant devant ; l'appli Missions du téléphone
-// les liste (« Travaux du domaine » : à faire, en cours, faits ; « Y aller » lance le GPS) ; une balise discrète de près.
+// On les lit au tableau du chai (à côté de la porte du bureau : une fenêtre, #tableau-tv), où l'on choisit ceux qu'on ajoute
+// à sa journée : ils deviennent des tâches du bureau (telephone.js, Ma journée ; tachesBureau), avec « Y aller » (le GPS).
+// On peut aussi les trouver en passant devant ; une balise discrète de près. Ils ne sont pas dans l'appli Missions.
 // Chacun revient le lendemain matin. La récompense : un bilan (une à trois étoiles), de l'argent quand c'est une vente
 // (les ventes du jour), des succès au carnet.
 // Le geste : comme la taille (taille.js), une étape sans fin de gestes.js (gestes.actif cache les autres étiquettes et
@@ -28,6 +29,7 @@ import { Pieton } from './pieton.js';
 import { perso, tirerApparence } from './perso.js';
 import { geoCarton, geoBouteille } from './engins.js';
 import { pileCartons } from './gestes.js';
+import { modeleRepere, rangPalissage } from './taille.js';
 
 const HEURES = [7 * 60 + 30, 18 * 60 + 30], HEURES_CAVEAU = [10 * 60, 18 * 60];
 const IDS = TX.liste.map(t => t.id), FICHE = Object.fromEntries(TX.liste.map(t => [t.id, t]));
@@ -271,18 +273,22 @@ class Soutirage extends Travail {
 }
 
 /* ---------------------------------------------------------------------- le palissage
-   Dans la première parcelle du domaine, un rang du milieu, près de son bout nord : trois piquets neufs plantés contre les
-   piquets cassés (la masse monte et descend : on frappe quand elle est en haut), les deux fils agrafés à chacun, puis le
-   fil retendu au piquet de tête, cran par cran. Les piquets plantés restent jusqu'à ce qu'on recharge la page. */
-const PA = { n: 3, enfonce: 0.6, y0: 0.9 };
+   Dans la première parcelle du domaine, un rang que Marc a déjà taillé (taille.js : rangPalissage ; on n'y taille pas), près
+   de son bout nord : trois piquets cassés, qu'on voit de loin (le moignon, le haut couché contre les fils, un ruban), le fil
+   du haut qui pend entre eux. On répare en quatre étapes, une chose à la fois : à chaque piquet, planter le neuf à la masse
+   (elle monte et descend : on frappe quand la barre est dans le vert), agrafer le fil du haut, puis celui du bas ; enfin
+   retendre le fil au bout du rang. En haut de l'écran, l'étape et ce qu'il reste à faire (hud.js tache) ; un anneau doré
+   sur ce qu'il faut toucher. À la fin, le rang réparé, vu en entier. Les piquets neufs restent jusqu'à ce qu'on recharge. */
+const PA = { n: 3, enfonce: 0.6, y0: 0.9, seuil: 0.7, haut: 1.15, bas: 0.62, seg: 36 };
 class Palissage extends Travail {
   constructor(T) {
     super(T, 'palissage');
-    const q = T.c.monde.lieux.parcelles[TRAITEMENT.parcelles[0].i], r = Math.floor(q.n / 2);
+    const pi = TRAITEMENT.parcelles[0].i, q = T.c.monde.lieux.parcelles[pi], r = rangPalissage(pi, q);
     this.q = q; this.rx = q.xr + r * q.ecart; this.r = r; this.cote = 1;
     this.zs = [q.zr0 + 13.4, q.zr0 + 8.6, q.zr0 + 3.8]; this.zt = q.zr0 + 0.25; this.calcule = false;
-    this.lieu = { x: this.rx + 0.8, z: this.zs[0], y: 1.9 }; this.portee = 1.7; // (au-delà, « Tailler » : taille.js)
+    this.lieu = { x: this.rx + 0.8, z: this.zs[0], y: 1.9 }; this.portee = 2.4;
     this.k = 0; this.prof = 0; this.s = 0; this.ph = 0; this.coup = 0; this.bon = false; this.rates = 0; this.bons = 0; this.fil = 0; this.nA = 0;
+    this.pend = [1, 1, 1, 1]; this.but = [1, 1, 1, 1]; this.repare = false; // (le fil du haut : ce qu'il pend entre deux piquets, de 1 à 0)
   }
   // les piquets du rang : aux jonctions des travées (monde.js : les blocs de la parcelle) ; les nôtres, 22 cm plus loin
   jonctions() {
@@ -293,129 +299,178 @@ class Palissage extends Travail {
   }
   site() { this.jonctions(); return this.lieu; }
   construire(g) {
-    const BOIS = '#c9a56a';
-    this.piquets = [0, 1, 2].map(() => { const m = maille(compacter(fusion([B(0.07, 2.0, 0.07, BOIS, 0, 0, 0), B(0.074, 0.02, 0.074, '#e2c68c', 0, 1.0, 0)]))); m.visible = false; g.add(m); return m; });
-    this.agrafes = [0, 1, 2, 3, 4, 5].map(() => { const m = maille(compacter(B(0.035, 0.014, 0.09, '#c9ced6', 0, 0, 0)), true, false); m.visible = false; g.add(m); return m; });
+    const BOIS = '#d6b176', VIEUX = '#5d5044', x = this.rx, sol = this.T.c.sol;
+    this.piquets = [0, 1, 2].map(() => { const m = maille(compacter(fusion([B(0.075, 2.0, 0.075, BOIS, 0, 0, 0), B(0.079, 0.02, 0.079, '#ecd29b', 0, 1.0, 0)]))); m.visible = false; g.add(m); return m; });
+    this.agrafes = [0, 1, 2, 3, 4, 5].map(() => { const m = maille(compacter(B(0.045, 0.02, 0.1, '#dfe4ea', 0, 0, 0)), true, false); m.visible = false; g.add(m); return m; });
+    // les piquets cassés : le moignon et ses éclats, le haut couché contre le rang, un bout de ruban rouge et blanc
+    this.casses = this.zs.map((z, i) => {
+      const c = i % 2 ? -1 : 1, haut = B(0.085, 1.25, 0.085, VIEUX, 0, 0, 0), L = [B(0.09, 0.42, 0.09, VIEUX, 0, 0.21, 0), C(0, 0.03, 0.16, 4, '#b99a6b', 0.02, 0.48, 0.015), C(0, 0.025, 0.12, 4, '#a98a5e', -0.022, 0.46, -0.02)];
+      haut.rotateX(c * 0.95); haut.translate(0.12, 0.52, c * 0.72); L.push(haut);
+      for (let k = 0; k < 4; k++) L.push(B(0.1, 0.035, 0.1, k % 2 ? '#f3f0e8' : '#c0392b', 0, 0.26 + k * 0.035, 0));
+      const m = maille(compacter(fusion(L)), false); m.position.set(x, sol(x, z), z); figer(m); g.add(m); return m;
+    });
+    // le fil du haut, un ruban de deux faces, réécrit quand il bouge
+    const n = 4 * PA.seg + 1, geo = new THREE.BufferGeometry(), I = [];
+    this.pf = new Float32Array(n * 4 * 3); geo.setAttribute('position', new THREE.BufferAttribute(this.pf, 3).setUsage(THREE.DynamicDrawUsage));
+    for (let i = 0; i < n - 1; i++) { const a = i * 4; I.push(a, a + 1, a + 5, a, a + 5, a + 4, a + 2, a + 3, a + 7, a + 2, a + 7, a + 6); }
+    geo.setIndex(I); this.fm = new THREE.Mesh(geo, nue(0xc3cad2)); this.fm.material.side = THREE.DoubleSide; this.fm.frustumCulled = false; g.add(this.fm);
     this.masse = new THREE.Group(); this.masse.matrixAutoUpdate = true;
     const mm = maille(compacter(fusion([C(0.018, 0.02, 0.85, 6, '#8a6a4c', 0, 0, 0.425, 'z'), B(0.2, 0.1, 0.1, '#4a4a50', 0, 0, 0.86), B(0.21, 0.08, 0.08, '#5d5d64', 0, 0, 0.86)])), false); mm.updateMatrix();
-    this.masse.add(mm); g.add(this.masse);
-    this.tendeur = maille(compacter(fusion([B(0.05, 0.09, 0.05, '#9aa1a8', 0, 0, 0), C(0.03, 0.03, 0.06, 8, '#5d6066', 0.04, 0, 0, 'x'), B(0.012, 0.012, 0.16, '#c0392b', 0.07, 0.03, 0.05)])), true, false); g.add(this.tendeur);
+    this.masse.add(mm); this.masse.visible = false; g.add(this.masse);
+    this.tendeur = maille(compacter(fusion([B(0.07, 0.12, 0.07, '#9aa1a8', 0, 0, 0), C(0.04, 0.04, 0.08, 8, '#5d6066', 0.05, 0, 0, 'x'), B(0.016, 0.016, 0.22, '#c0392b', 0.09, 0.04, 0.07)])), true, false); this.tendeur.visible = false; g.add(this.tendeur);
+    this.anneau = modeleRepere(0xffd166); g.add(this.anneau);
+    this.tracer();
+  }
+  // le fil du haut, du bout du rang au premier piquet et un peu après : il pend entre ses points d'attache
+  tracer() {
+    const P = this.pf, x = this.rx, y0 = this.T.c.sol(x, this.zs[1]) + PA.haut, Z = [this.zt, this.zs[2], this.zs[1], this.zs[0], this.zs[0] + 5];
+    for (let s = 0, o = 0; s < 4; s++) for (let i = 0; i <= PA.seg; i++) {
+      if (i === PA.seg && s < 3) continue;
+      const u = i / PA.seg, z = Z[s] + (Z[s + 1] - Z[s]) * u, y = y0 - 0.42 * this.pend[s] * 4 * u * (1 - u), e = 0.009, l = 0.03 * this.pend[s] * Math.sin(u * 9);
+      for (const [a, b] of [[e, 0], [-e, 0], [0, e], [0, -e]]) { P[o++] = x + 0.05 * this.cote + l + a; P[o++] = y + b; P[o++] = z; }
+    }
+    this.fm.geometry.attributes.position.needsUpdate = true;
+  }
+  // dans le monde, hors du geste : les piquets cassés et le fil qui pend, tant que le travail est à faire (et le rang taillé)
+  monde(cam) {
+    const pres = Math.hypot(cam.x - this.rx, cam.z - this.zs[1]) < 95;
+    if (!pres && !this.g) return;
+    this.T.c.taille?.palisse();
+    this.jonctions(); this.groupe().visible = pres;
+    if (this.T.actif === this || !pres) return;
+    // (le lendemain, un autre jour : trois autres piquets ont lâché ; jamais sous les yeux)
+    if (this.repare && this.T.jourFait(this) !== this.T.jour && this.T.horsChamp(this.rx, this.zs[1], 8)) this.remettre();
+  }
+  remettre() {
+    this.repare = false; this.pend.fill(1); this.but.fill(1);
+    for (const p of this.piquets) p.visible = false; for (const a of this.agrafes) a.visible = false; for (const c of this.casses) c.visible = true;
+    this.masse.visible = this.tendeur.visible = this.anneau.visible = false; this.tracer();
   }
   debut() {
     const j = this.j;
     this.jonctions(); this.groupe().visible = true;
     this.cote = j.pos.x >= this.rx ? 1 : -1; this.k = 0; this.bons = 0; this.fautes = 0; this.nA = 0;
-    for (const p of this.piquets) p.visible = false; for (const a of this.agrafes) a.visible = false;
-    this.masse.visible = false; this.tendeur.visible = false;
+    this.remettre();
     this.T.c.hud.dire(TX.palissage.debut);
     this.piquet();
   }
-  piquet() { this.prof = 0; this.rates = 0; this.ph = 0; this.coup = 0; this.aller('va'); }
-  poserPiquet() { const p = this.piquets[this.k]; p.visible = true; p.position.set(this.rx, this.T.c.sol(this.rx, this.zs[this.k]) + PA.y0 - this.prof, this.zs[this.k]); p.rotation.set(0, 0, 0.02 * this.rates * this.cote); }
+  // l'étape en haut de l'écran : ce qu'il faut faire maintenant, et rien d'autre
+  dire(txt, fait) { this.T.c.hud.tache(TX.palissage.etape(this.k, PA.n), txt, fait); }
+  part(u) { return Math.min(1, (this.k + u) / (PA.n + 1)); }
+  piquet() { this.prof = 0; this.rates = 0; this.ph = 0; this.coup = 0; this.dire(TX.palissage.va, this.part(0)); this.aller('va'); }
+  poserPiquet() { const p = this.piquets[this.k]; p.visible = true; p.position.set(this.rx, this.T.c.sol(this.rx, this.zs[this.k]) + PA.y0 + 0.6 - this.prof, this.zs[this.k]); p.rotation.set(0, 0, 0.02 * this.rates * this.cote); }
+  // (l'anneau doré sur ce qu'il faut toucher, tourné vers la caméra)
+  montrer(x, y, z, e) { const a = this.anneau; a.visible = true; a.position.set(x, y, z); a.quaternion.copy(this.T.c.camera.quaternion); a.scale.setScalar(e * (1 + 0.15 * Math.sin(this.te * 6))); }
   maj(dt, t) {
-    const T = this.T, X = TX.palissage, j = this.j, e = this.e, z = e === 'vaT' || e === 'tend' || e === 'tendu' ? this.zt : this.zs[this.k], x = this.rx, sol = T.c.sol(x, z);
-    const face = Math.atan2(-this.cote, 0);
+    const T = this.T, X = TX.palissage, j = this.j, e = this.e, bout = e === 'vaT' || e === 'tend' || e === 'tendu', z = bout ? this.zt : this.zs[Math.min(this.k, PA.n - 1)], x = this.rx, sol = T.c.sol(x, z), c = this.cote;
     this.te += dt;
+    { let bouge = false; for (let i = 0; i < 4; i++) { const d = this.but[i] - this.pend[i]; if (Math.abs(d) > 0.002) { this.pend[i] += d * (1 - Math.exp(-dt * 7)); bouge = true; } } if (bouge) this.tracer(); }
+    this.anneau.visible = false;
     if (e === 'va') {
       T.mains(dt, null, null, 0);
-      if (T.marcher(dt, t, x + this.cote * 0.78, z, 2.3) || this.te > 12) {
-        this.poserPiquet(); this.masse.visible = true; this.aller('masse');
-        T.info(X.compte(this.k + 1, PA.n), x, sol + 2.75, z);
-        T.choix([{ txt: X.frapper, x, y: sol + 2.4, z, fn: () => this.frapper() }], () => this.frapper());
+      if (T.marcher(dt, t, x + c * 0.78, z, 2.6) || this.te > 12) {
+        this.casses[this.k].visible = false; son.jouer('carton');
+        this.poserPiquet(); this.masse.visible = true; this.aller('masse'); this.compterCoups();
+        T.choix([{ txt: X.frapper, x, y: sol + 2.62, z, fn: () => this.frapper() }], () => this.frapper());
       }
       return false;
     }
-    T.tourner(dt, t, face);
+    if (e === 'vaT') {
+      T.mains(dt, null, null, 0); this.masse.visible = false;
+      if (T.marcher(dt, t, x + c * 0.78, this.zt + 0.35, 2.8) || this.te > 14) this.tendre0();
+      return false;
+    }
+    T.tourner(dt, t, Math.atan2(-c, 0));
     if (e === 'masse') {
       // la masse monte et descend (s : 0 sur le piquet, 1 levée) ; un coup : elle tombe d'un trait
-      const per = 1.5 - 0.22 * this.k;
       if (this.coup > 0) {
         this.coup -= dt; this.s = Math.max(0, this.s - dt * 9);
         if (this.s <= 0 && this.coup > 0.02) {
           this.coup = 0.02; this.prof = Math.min(PA.enfonce, this.prof + (this.bon ? 0.2 : 0.1)); if (!this.bon) this.rates++;
-          this.poserPiquet(); son.marteau(this.bon ? 0.9 : 0.5);
+          this.poserPiquet(); son.marteau(this.bon ? 0.9 : 0.5); this.compterCoups();
           for (let i = 0; i < 4; i++) T.c.emettre(x + (Math.random() - 0.5) * 0.2, sol + 0.05, z + (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 1.2, 0.8, (Math.random() - 0.5) * 1.2, 0.5, 0x9a8468, 0.12, 6, 0.02);
         }
         if (this.coup <= 0) { this.ph = 0; if (this.prof >= PA.enfonce - 1e-3) return this.agrafer(0), false; }
-      } else { this.ph += dt / per * Math.PI * 2; this.s = 0.5 - 0.5 * Math.cos(this.ph); }
-      T.jauge(X.jaugeMasse, this.s, 0.78, 1);
+      } else { this.ph += dt / 1.8 * Math.PI * 2; this.s = 0.5 - 0.5 * Math.cos(this.ph); }
+      T.jauge(X.jaugeMasse, this.s, PA.seuil, 1);
       this.balancer(dt, j, x, sol, z);
+      if (this.coup <= 0) this.montrer(x, sol + PA.y0 + 1.6 - this.prof, z, 0.13);
       return false;
     }
-    if (e === 'agrafe') {
+    if (e === 'agrafe' || e === 'pose') {
       // une agrafe par fil (1,15 m puis 0,62 m) : la main y va, un petit coup
-      const y = sol + (this.nA ? 0.62 : 1.15);
-      va.set(x + this.cote * 0.06, y, z); T.mains(dt, va, null, this.nA ? 0.8 : 0.15);
+      const y = sol + (this.nA ? PA.bas : PA.haut);
+      va.set(x + c * 0.06, y, z); T.mains(dt, va, null, this.nA ? 0.8 : 0.15);
       this.masse.visible = false;
+      if (e === 'agrafe') this.montrer(x + c * 0.06, y, z, 0.11);
+      else if (this.te > 0.45) { if (this.nA === 0) this.agrafer(1); else this.suivant(); }
       return false;
     }
-    if (e === 'pose') {
-      const y = sol + (this.nA ? 0.62 : 1.15);
-      va.set(x + this.cote * 0.06, y, z); T.mains(dt, va, null, this.nA ? 0.8 : 0.15);
-      if (this.te > 0.45) { if (this.nA === 0) this.agrafer(1); else this.suivant(); }
-      return false;
-    }
-    if (e === 'verdict') { T.mains(dt, null, null, 0); if (this.te > 1.2) { if (++this.k >= PA.n) { T.info(null); this.aller('vaT'); } else this.piquet(); } return false; }
-    if (e === 'vaT') return false; // (remplacé plus bas : on marche, sans se tourner)
-    if (e === 'tend') { va.set(x + this.cote * 0.1, sol + 1.15, z); T.mains(dt, va, null, 0.15); T.jauge(X.jaugeFil, this.fil, 0.72, 0.9); return false; }
-    if (e === 'tendu') { T.mains(dt, null, null, 0); return this.te > 1.4; }
+    if (e === 'verdict') { T.mains(dt, null, null, 0); if (this.te > 1) { if (++this.k >= PA.n) { this.dire(X.vaT, this.part(0)); this.aller('vaT'); } else this.piquet(); } return false; }
+    if (e === 'tend') { va.set(x + c * 0.1, sol + PA.haut, z); T.mains(dt, va, null, 0.15); T.jauge(X.jaugeFil, this.fil, 0.72, 0.9); this.montrer(x + c * 0.06, sol + PA.haut, z, 0.14); return false; }
+    if (e === 'tendu') { T.mains(dt, null, null, 0); return this.te > 2.6; }
     return false;
   }
-  frapper() { if (this.e !== 'masse' || this.coup > 0) return; this.bon = this.s >= 0.78; this.coup = 0.32; }
+  compterCoups() { const n = Math.round((PA.enfonce - this.prof) / 0.1); this.dire(TX.palissage.planter(Math.ceil(n / 2)), this.part(0.6 * this.prof / PA.enfonce)); }
+  frapper() { if (this.e !== 'masse' || this.coup > 0) return; this.bon = this.s >= PA.seuil; this.coup = 0.32; }
   // la masse tenue à deux mains, sa tête au-dessus du piquet (s : de 0, posée dessus, à 1, levée derrière l'épaule)
   balancer(dt, j, x, sol, z) {
-    const T = this.T, s = this.s, top = sol + PA.y0 - this.prof + 1.0, c = this.cote;
-    va.set(x + c * 0.55 * s, top + 0.06 + 0.72 * s, z); // la tête de la masse
-    vb.set(j.pos.x - c * 0.3, j.pos.y + 1.12 + 0.5 * s, j.pos.z); // les mains
+    const T = this.T, s = this.s, top = sol + PA.y0 + 0.6 - this.prof + 1.0, c = this.cote;
+    va.set(x + c * 0.55 * s, top + 0.06 + 0.6 * s, z); // la tête de la masse
+    vb.set(j.pos.x - c * 0.3, Math.min(j.pos.y + 1.12 + 0.5 * s + 0.35 * (1 - this.prof / PA.enfonce), j.pos.y + 1.75), j.pos.z); // les mains
     this.masse.position.copy(vb); this.masse.lookAt(va);
     const l = vb.distanceTo(va); this.masse.scale.set(1, 1, l / 0.86);
     PC.copy(vb); PC.z += 0.07; PR.copy(vb).lerp(va, 0.3); PR.z -= 0.05;
     T.mains(dt, PC, PR, 0.1 * (1 - s), 22);
   }
   agrafer(n) {
-    const T = this.T, X = TX.palissage, x = this.rx, z = this.zs[this.k], y = T.c.sol(x, z) + (n ? 0.62 : 1.15);
-    this.nA = n; this.aller('agrafe'); T.jaugeFin();
-    T.choix([{ txt: X.agrafer, x, y: y + 0.2, z, fn: () => {
-      const a = this.agrafes[this.k * 2 + n]; a.visible = true; a.position.set(x + this.cote * 0.04, y, z); son.marteau(0.35); T.choix(null); this.aller('pose');
-    } }]);
+    const T = this.T, X = TX.palissage, x = this.rx, z = this.zs[this.k], y = T.c.sol(x, z) + (n ? PA.bas : PA.haut);
+    this.nA = n; this.aller('agrafe'); T.jaugeFin(); this.dire(X.agrafes[n], this.part(0.6 + 0.2 * n));
+    T.choix([{ txt: X.agrafer[n], x, y: y + 0.24, z, fn: () => {
+      const a = this.agrafes[this.k * 2 + n]; a.visible = true; a.position.set(x + this.cote * 0.045, y, z); son.marteau(0.35); T.choix(null);
+      if (!n) { this.but[3 - this.k] = 0.35; this.but[2 - this.k] = Math.min(this.but[2 - this.k], 0.6); } // (le fil relevé de ce côté)
+      this.aller('pose');
+    } }], () => T.fns[0] && T.fns[0]());
   }
   suivant() {
     const T = this.T, X = TX.palissage, x = this.rx, z = this.zs[this.k], bien = this.rates === 0;
     if (bien) this.bons++; else { this.fautes++; T.c.hud.dire([{ txt: X.conseils.travers }]); }
     T.verdict(X.verdicts[bien ? 'bien' : 'travers'], x, T.c.sol(x, z) + 2.2, z, bien);
+    this.dire(X.fait(this.k + 1, PA.n), this.part(1));
     this.aller('verdict');
   }
-  // au bout du rang : le tendeur, cran par cran
+  // au bout du rang : le tendeur, cran par cran ; dans le vert, « C'est tendu »
   tendre0() {
-    const T = this.T, X = TX.palissage, x = this.rx, z = this.zt, y = T.c.sol(x, z) + 1.15;
+    const T = this.T, X = TX.palissage, x = this.rx, z = this.zt, y = T.c.sol(x, z) + PA.haut;
     this.fil = 0.3; this.aller('tend'); this.tendeur.visible = true; this.tendeur.position.set(x, y, z); this.tendeur.rotation.set(0, 0, 0);
-    T.choix([{ txt: X.cran, x, y: y + 0.55, z, fn: () => { this.fil += 0.085 + 0.03 * Math.random(); this.tendeur.rotation.x += 0.7; son.jouer('touche'); if (this.fil > 1.02) this.lacher(); } },
-      { txt: X.bon, x, y: y + 0.95, z, fn: () => this.lacher() }]);
+    this.dire(X.tendre, this.part(0.3));
+    // (une chose à la fois : « Un cran » ; « C'est tendu » ne paraît qu'une fois dans le vert)
+    const cran = { txt: X.cran, x, y: y + 0.32, z, fn: () => {
+      this.fil += 0.085 + 0.03 * Math.random(); this.tendeur.rotation.x += 0.7; son.jouer('touche'); this.but.fill(Math.max(0, 0.35 * (1 - (this.fil - 0.3) / 0.5)));
+      if (this.fil > 1.02) this.lacher();
+      else if (this.fil >= 0.72 && T.nChoix < 2) { this.dire(X.assez, this.part(0.8)); T.choix([{ txt: X.bon, x, y: y + 0.32, z, fn: () => this.lacher() }, { ...cran, y: y - 0.32 }]); }
+    } };
+    T.choix([cran]);
   }
   lacher() {
     if (this.e !== 'tend') return;
-    const T = this.T, X = TX.palissage, v = this.fil > 0.9 ? 'trop' : this.fil >= 0.72 ? 'tendu' : 'mou';
-    T.choix(null); T.jaugeFin();
+    const T = this.T, X = TX.palissage, v = this.fil > 0.9 ? 'trop' : 'tendu';
+    T.choix(null); T.jaugeFin(); this.but.fill(0);
     if (v !== 'tendu') { this.fautes++; T.c.hud.dire([{ txt: X.conseils[v] }]); }
     T.verdict(X.verdicts[v], this.rx, T.c.sol(this.rx, this.zt) + 2.1, this.zt, v === 'tendu');
+    this.repare = true; T.c.hud.tache(X.titre, X.fini, 1);
     T.terminer(this, this.fautes === 0 ? 3 : this.fautes <= 2 ? 2 : 1, X.fin(this.bons, PA.n), 0, X.marc);
     this.aller('tendu');
   }
   vue(pc, pr, large) {
-    const z = this.e === 'vaT' || this.e === 'tend' || this.e === 'tendu' ? this.zt : this.zs[Math.min(this.k, PA.n - 1)], c = this.cote, q = this.q, y = this.T.c.sol(this.rx, z);
-    pc.set(this.rx + c * (q.ecart - 0.5), y + 1.8, z + (large ? 4.2 : 3.2)); pr.set(this.rx + c * 0.25, y + 1.25, z);
+    const bout = this.e === 'vaT' || this.e === 'tend', z = bout ? this.zt : this.zs[Math.min(this.k, PA.n - 1)], c = this.cote, q = this.q, y = this.T.c.sol(this.rx, z);
+    // (la fin : le rang réparé, vu du bout et de l'autre côté : ses trois piquets et son fil tendu, sous la bannière)
+    if (this.e === 'tendu') { pc.set(this.rx - c * 1.3, y + 2.1, this.zt - 3.2); pr.set(this.rx, y + 2.5, this.zs[2] + 3); return; }
+    // (de trois quarts, du côté où l'on ne se tient pas : le piquet, le fil et les mains, rien devant)
+    const pres = this.e === 'agrafe' || this.e === 'pose' || this.e === 'tend';
+    pc.set(this.rx + c * (q.ecart - 0.5), y + (pres ? 1.55 : 1.85), z + (pres ? 1.7 : 2.5) + (large ? 0.3 : 0)); pr.set(this.rx + c * 0.2, y + (pres ? 0.98 : 1.35), z);
   }
-  fin() { if (this.g) { this.masse.visible = false; if (this.e !== 'tendu') { for (const p of this.piquets) p.visible = false; for (const a of this.agrafes) a.visible = false; this.tendeur.visible = false; } } }
-}
-// (la marche jusqu'au bout du rang : sans se tourner vers le rang)
-{
-  const maj0 = Palissage.prototype.maj;
-  Palissage.prototype.maj = function (dt, t) {
-    if (this.e !== 'vaT') return maj0.call(this, dt, t);
-    this.te += dt; this.T.mains(dt, null, null, 0); this.masse.visible = false;
-    if (this.T.marcher(dt, t, this.rx + this.cote * 0.78, this.zt + 0.35, 2.6) || this.te > 14) this.tendre0();
-    return false;
-  };
+  fin() { if (this.g) { this.masse.visible = this.anneau.visible = false; if (!this.repare) this.remettre(); else { this.pend.fill(0); this.tracer(); } } }
 }
 
 /* ---------------------------------------------------------------------- le tracteur à laver
@@ -845,8 +900,9 @@ export class Travaux {
     this.c = c;
     const lu = SAUVE.travaux || {};
     // v : connus ; f : fois faits ; j : le jour où ils ont été faits (jour + 1) ; m : le meilleur bilan (étoiles) ;
-    // e : l'étape d'un travail en plusieurs temps (les colis) ; t : le tableau lu
-    this.E = { v: { ...lu.v }, f: { ...lu.f }, j: { ...lu.j }, m: { ...lu.m }, e: { ...lu.e }, t: lu.t ? 1 : 0 };
+    // e : l'étape d'un travail en plusieurs temps (les colis) ; t : le tableau lu ;
+    // a : ceux qu'on a ajoutés à sa journée (le jour + 1)
+    this.E = { v: { ...lu.v }, f: { ...lu.f }, j: { ...lu.j }, m: { ...lu.m }, e: { ...lu.e }, t: lu.t ? 1 : 0, a: { ...lu.a } };
     this.liste = [new Ouillage(this), new Soutirage(this), new Palissage(this), new Lavage(this), new Caveau(this), new Colis(this)];
     this.par = Object.fromEntries(this.liste.map(W => [W.id, W]));
     this.caveau = this.par.caveau;
@@ -860,6 +916,7 @@ export class Travaux {
     this.O = { d: [REPOS[0], REPOS[1], REPOS[2]], g: [REPOS[3], REPOS[4], REPOS[5]], penche: 0 };
     this.cd = [0, 0, 0]; this.cg = [0, 0, 0];
     this.camP = new THREE.Vector3(); this.camQ = new THREE.Quaternion(); this.tRaccord = 0; this.vueProche = false; this.suivi = false;
+    this.dlg = document.getElementById('tableau-tv'); this.brancher();
     this.tMonde = 0; this.tBalise = 0; this.vivant = false; this.tableau = null; this.jg = null; this.aide = false; this.nSuite = 0;
     this.champ = new THREE.Frustum(); this.mc = new THREE.Matrix4(); this.boule = new THREE.Sphere();
     this.geste = (dt, t) => this.avancer(dt, t);
@@ -918,13 +975,51 @@ export class Travaux {
   }
 
   /* ---------------------------------------------------------- le tableau des travaux */
+  // une vraie fenêtre (index.html : #tableau-tv), dans l'identité du jeu : chaque travail, ce qu'il demande, où, quand, où il
+  // en est, et un bouton pour l'ajouter à sa journée (Le bureau)
   lire() {
-    const h = this.c.hud, m = this.c.jeu.minutes;
+    const h = this.c.hud, m = this.c.jeu.minutes, premier = !this.E.t;
     for (const W of this.liste) this.E.v[W.id] = 1;
     this.E.t = 1; this.sauver();
     son.jouer('notif');
-    h.banniere(TX.tableau.titre, TX.tableau.sous, 5);
-    h.dire(this.liste.some(W => this.jourFait(W) !== jourDe(m)) ? TX.tableau.marc : TX.tableau.rien);
+    if (!this.liste.some(W => this.jourFait(W) !== jourDe(m))) h.dire(TX.tableau.rien); else if (premier) h.dire(TX.tableau.marc);
+    this.c.ctrl.relacher?.();
+    this.dessinerTableau();
+    const D = this.dlg; if (D && !D.open) { D.showModal(); D.scrollTop = 0; D.querySelector('h2').focus({ preventScroll: true }); }
+  }
+  get tableauOuvert() { return !!this.dlg && this.dlg.open; }
+  brancher() {
+    const D = this.dlg; if (!D) return;
+    // (rien de ce qu'on y fait ne descend au jeu : controles.js écoute la page)
+    for (const t of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) D.addEventListener(t, e => e.stopPropagation());
+    D.addEventListener('click', e => {
+      if (e.target === D) { D.close(); return; } // (à côté de la fenêtre)
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      const [nom, id] = b.dataset.a.split(':');
+      if (nom === 'tv-fermer') { D.close(); return; }
+      son.jouer('tap'); this.action(nom, id);
+      if (D.open) { this.dessinerTableau(); const n = D.querySelector(`[data-id="${id}"]`); if (n) n.focus({ preventScroll: true }); }
+    });
+  }
+  // la manette devant le tableau (main.js) : le stick ou la croix passe d'un bouton à l'autre, A le touche, B referme
+  manetteTableau(actions, ct) {
+    const D = this.dlg, L = [...D.querySelectorAll('button:not(:disabled)')], a = Math.abs(ct.ky) > Math.abs(ct.kx) ? ct.ky : ct.kx, k = Math.abs(a) > 0.5 ? Math.sign(a) : 0;
+    if (k && k !== this.kt && L.length) { const i = L.indexOf(document.activeElement); L[(i < 0 ? (k > 0 ? 0 : L.length - 1) : i + k + L.length) % L.length].focus(); }
+    this.kt = k;
+    if (actions.includes('agir') && L.includes(document.activeElement)) document.activeElement.click(); else if (actions.includes('echap')) D.close();
+  }
+  etatDe(W) { const fait = this.jourFait(W) === jourDe(this.c.jeu.minutes), cours = this.actif === W || this.E.e[W.id] > 0; return cours ? 'cours' : fait ? 'fait' : 'faire'; }
+  etoilesDe(W) { const n = this.E.m[W.id]; return n ? `<s aria-label="${esc(TX.mieux(n))}">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</s>` : ''; }
+  dessinerTableau() {
+    const D = this.dlg, X = TX.tableau; if (!D) return;
+    const cartes = this.liste.map(W => {
+      const F = FICHE[W.id], etat = this.etatDe(W), mis = this.ajoute(W), n = this.E.f[W.id] || 0;
+      const bt = etat === 'fait' ? `<p class="tb-demain">${esc(X.demain)}</p>`
+        : `<button class="bt petite" data-a="tv-${mis ? 'retirer' : 'ajouter'}:${W.id}" data-id="${W.id}" aria-pressed="${mis}">${esc(mis ? X.mis : X.ajouter)}</button>`;
+      return `<li data-tv="${W.id}"><h3>${esc(F.nom)}</h3><b class="tb-e ${etat}">${esc(TX.etats[etat])}</b><p>${esc(F.texte)}</p>
+        <dl><dt>${esc(X.ou)}</dt><dd>${esc(F.ou)}</dd><dt>${esc(X.quand)}</dt><dd>${esc(W === this.caveau ? TX.heuresCaveau : TX.heures)}</dd>${n ? `<dt>${esc(X.fait)}</dt><dd>${esc(TX.fois(n))} ${this.etoilesDe(W)}</dd>` : ''}</dl>${bt}</li>`;
+    }).join('');
+    D.innerHTML = `<h2 id="tb-h" tabindex="-1">${esc(TX.titre)}</h2><p>${esc(X.sous)}</p><ul>${cartes}</ul><button class="bt" data-a="tv-fermer">${esc(X.fermer)}</button>`;
   }
   construireTableau() {
     // un panneau de liège dans son cadre, des feuilles épinglées, sur la façade du chai, entre la porte du bureau et la grande porte
@@ -969,7 +1064,7 @@ export class Travaux {
     if (!W) return;
     this.choix(null); this.jaugeFin(); this.info(null);
     h.placer(this.etqV, 0, 0, 0, false);
-    j.outil = null; this.O.penche = 0;
+    j.outil = null; this.O.penche = 0; h.tache(null);
     W.fin();
     this.camP.copy(c.camera.position); this.camQ.copy(c.camera.quaternion); this.tRaccord = 1; c.cam.pret = false;
     this.actif = null; this.tMonde = 0;
@@ -1155,7 +1250,7 @@ export class Travaux {
     if (!this.actif && !c.gestes.actif && !c.jeu.auVolant && !c.jeu.dedans && c.libre() && j.x > Z[0] - 50 && j.x < Z[2] + 50 && j.z > Z[1] - 50 && j.z < Z[3] + 50) {
       if (!this.E.t && this.tableau) { const d = (j.x - TABLEAU.x) ** 2 + (j.z - TABLEAU.z) ** 2; if (d < 45 * 45) { best = TABLEAU; dm = d; nom = TX.tableau.lieu; } }
       for (const W of this.liste) {
-        if (!this.E.v[W.id] || !this.aFaire(W, m) || (W === this.caveau && !W.present)) continue;
+        if (!this.E.v[W.id] || c.jeu.gps?.nav?.lieu?.id === 'tv-' + W.id || !this.aFaire(W, m) || (W === this.caveau && !W.present)) continue;
         const s = W.site(), d = (j.x - s.x) ** 2 + (j.z - s.z) ** 2;
         if (d < dm) { dm = d; best = s; nom = FICHE[W.id].nom; }
       }
@@ -1167,25 +1262,35 @@ export class Travaux {
   // ceux qu'on peut servir (verres.js) : le couple du caveau
   candidats(f) { this.caveau.candidats(f); }
 
-  /* ---------------------------------------------------------- l'appli Missions (telephone.js) */
-  ligneMissions() {
-    const m = this.c.jeu.minutes, E = this.E;
-    const lignes = this.liste.map(W => {
-      const F = FICHE[W.id], n = E.f[W.id] || 0;
-      if (!E.v[W.id]) return `<div class="tv-l neuf"><p><b>${esc(TX.inconnu.nom)}</b><i class="ms-e">${esc(TX.etats.neuf)}</i></p></div>`;
-      const fait = this.jourFait(W) === jourDe(m), cours = this.actif === W || E.e[W.id] > 0;
-      const etat = cours ? `<i class="ms-e cours">${esc(TX.etats.cours)}</i>` : fait ? `<i class="ms-e ok">${esc(TX.etats.fait)}</i>` : `<i class="ms-e">${esc(TX.etats.faire)}</i>`;
-      const et = E.m[W.id] ? `<s aria-label="${E.m[W.id]} sur 3">${'★'.repeat(E.m[W.id])}${'☆'.repeat(3 - E.m[W.id])}</s>` : '';
-      return `<div class="tv-l" data-tv="${W.id}"><p><b>${esc(F.nom)}</b>${etat}</p><span>${esc(F.texte)}</span><span class="tv-ou">${esc(F.ou)}${n ? ' · ' + esc(TX.fois(n)) : ''} ${et}</span>${W === this.caveau && !fait ? `<span>${esc(TX.heuresCaveau)}</span>` : ''}${fait && !cours ? '' : `<button class="ap-bt" data-a="tv-aller:${W.id}">${esc(TX.yAller)}</button>`}</div>`;
-    }).join('');
-    const tout = this.liste.every(W => E.v[W.id]);
-    return `<div class="ms tv"><p class="ms-n">${esc(TX.titre)}<b class="ms-e cours">${this.faits} sur ${this.total}</b></p>${lignes}<p class="ap-note">${esc(tout ? TX.note : TX.inconnu.texte)} ${esc(TX.heures)}</p>${tout ? '' : `<button class="ap-bt" data-a="tv-aller:tableau">${esc(TX.tableau.lieu)}</button>`}</div>`;
+  /* ---------------------------------------------------------- sa journée : les travaux ajoutés, dans Le bureau */
+  // ajouté, et encore d'aujourd'hui : fait un jour d'avant depuis qu'on l'a ajouté, il quitte la liste
+  ajoute(W) {
+    const a = this.E.a[W.id]; if (!a) return false;
+    const f = this.jourFait(W), auj = jourDe(this.c.jeu.minutes);
+    return !(f >= a - 1 && f < auj);
   }
-  // « Y aller » : le GPS y mène (gps.js), le téléphone se range
+  // la rubrique de Ma journée (telephone.js bureau, bureauJours ; l'ordinateur la montre aussi) : rien tant qu'on n'a pas lu
+  // le tableau ni rien ajouté
+  tachesBureau() {
+    const X = TX.bureau, L = this.liste.filter(W => this.ajoute(W));
+    if (!L.length) return this.E.t ? `<p class="ap-h">${esc(X.titre)}</p><p class="ap-note">${esc(X.vide)}</p>` : '';
+    const m = this.c.jeu.minutes, lignes = L.map(W => {
+      const F = FICHE[W.id], etat = this.etatDe(W), et = this.E.e[W.id] || 0, ferme = etat !== 'fait' && !et && !dansHeures(m, W.heures());
+      const tag = `<span class="tag ${etat === 'fait' ? 'ok' : etat === 'cours' ? 'jour' : 'decroche'}">${esc(TX.etats[etat])}</span>`;
+      return `<div class="rappel" data-tv="${W.id}"><span class="av" style="background:#4d6b3f">${esc(F.ini)}</span><div class="rq"><b>${esc(F.nom)}</b><span>${esc(X.etapes[W.id]?.[et] || F.texte)}</span><span>${esc(ferme ? (W === this.caveau ? TX.heuresCaveau : TX.heures) : X.ous[W.id]?.[et] || F.ou)}</span>
+        <div class="rl">${tag}${etat === 'fait' ? '' : `<button class="ap-bt plein" data-a="tv-aller:${W.id}">${esc(TX.yAller)}</button>`}<button class="ap-bt" data-a="tv-retirer:${W.id}">${esc(X.retirer)}</button></div></div></div>`;
+    }).join('');
+    const n = L.filter(W => this.etatDe(W) === 'fait').length;
+    return `<p class="ap-h">${esc(X.titre)} : ${esc(X.faits(n, L.length))}</p>${lignes}`;
+  }
+  // le tableau, Le bureau : ajouter à sa journée, retirer ; « Y aller » : le GPS y mène (gps.js), le téléphone se range
   action(nom, arg) {
-    if (nom !== 'tv-aller') return;
-    const j = this.c.jeu, W = this.par[arg], s = W ? W.site() : TABLEAU;
-    if (j.gps) j.gps.aller({ id: 'tv-' + arg, nom: W ? FICHE[arg].lieu : TX.tableau.lieu, x: s.x, z: s.z });
+    const j = this.c.jeu, W = this.par[arg];
+    if (nom === 'tv-ajouter' && W) { this.E.a[arg] = jourDe(j.minutes) + 1; this.sauver(); return; }
+    if (nom === 'tv-retirer' && W) { delete this.E.a[arg]; this.sauver(); return; }
+    if (nom !== 'tv-aller' || !W) return;
+    const s = W.site(), et = this.E.e[arg] || 0; // (les colis chargés : le point relais)
+    if (j.gps) j.gps.aller({ id: 'tv-' + arg, nom: et === 2 ? TX.bureau.ous.colis[2] : FICHE[arg].lieu, x: s.x, z: s.z });
     if (j.tel && j.tel.ouvert) j.tel.fermer();
   }
 }

@@ -17,6 +17,7 @@ import { MAT, B, C, fusion } from './modeles.js';
 import { versAngle, hasard, borne } from './outils.js';
 import { son } from './audio.js';
 import { TAILLE, TRAITEMENT } from './textes.js';
+import { ORDRE } from './monde.js';
 
 // les parcelles du domaine (leur place dans PARCELLES, monde.js ; celles du registre, textes.js) et leur nom
 const DOMAINE = TRAITEMENT.parcelles.map(p => p.i), NOMS = Object.fromEntries(TRAITEMENT.parcelles.map(p => [p.i, p.nom]));
@@ -24,6 +25,7 @@ const TAILLE_FAIT = 3, EN_COURS = 1, PLEIN = 0xfff; // (deux bits par cep, six c
 const PORTEE = 1.3;       // à quelle distance d'un cep l'étiquette paraît (m)
 const RECUL = 0.7;        // où l'on se tient, à côté du rang (m de son axe)
 const BONS_TRAIT = 5;     // ceps bien taillés avant de pouvoir finir un rang d'un trait
+const QUOTA = 20;         // ceps à tailler dans un rang : au vingtième, le rang est fini pour le joueur, Marc termine le reste
 const V_TRAIT = 4.2;      // l'allure, le rang fini d'un trait (m/s)
 const ECORCE = 40;        // (modeles.js : le type de l'écorce)
 // les yeux d'un bois de l'année, le long du bois (m depuis sa base), et où l'on coupe au-dessus de chacun ; puis le reste
@@ -78,9 +80,9 @@ class Tampon {
   // un œil (un bourgeon) : une pyramide posée sur le nœud du bois en (x, y, z), pointée vers (dx, dz) et vers le haut ;
   // bien visible (c'est lui qu'on compte) : sa base sombre, sa pointe plus claire
   oeil(x, y, z, dx, dz, c, pointe) {
-    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, e = 0.0105, I = this.i;
-    const a = this.sommet(x - uz * e, y - 0.009, z + ux * e, ux, 0, uz, c, 0), b = this.sommet(x + uz * e, y - 0.009, z - ux * e, ux, 0, uz, c, 0);
-    const d = this.sommet(x, y + 0.019, z, ux, 0, uz, c, 0), s = this.sommet(x + ux * 0.025, y + 0.013, z + uz * 0.025, ux, 0, uz, pointe, 0);
+    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, e = 0.013, I = this.i;
+    const a = this.sommet(x - uz * e, y - 0.011, z + ux * e, ux, 0, uz, c, 0), b = this.sommet(x + uz * e, y - 0.011, z - ux * e, ux, 0, uz, c, 0);
+    const d = this.sommet(x, y + 0.022, z, ux, 0, uz, c, 0), s = this.sommet(x + ux * 0.03, y + 0.015, z + uz * 0.03, ux, 0, uz, pointe, 0);
     I[this.ni++] = a; I[this.ni++] = b; I[this.ni++] = s; I[this.ni++] = b; I[this.ni++] = d; I[this.ni++] = s; I[this.ni++] = d; I[this.ni++] = a; I[this.ni++] = s;
   }
 }
@@ -122,9 +124,9 @@ class CepPres {
     const r = hasard(graine), g = this.g;
     // (les couleurs, linéaires : le bois de l'année, fauve, tiré vers celui de la travée ; ses yeux, sombres ; le bois de
     // deux ans, gris brun ; l'écorce de la souche)
-    const clair = [couleur[0] * 0.4 + 0.36, couleur[1] * 0.4 + 0.22, couleur[2] * 0.4 + 0.1];
-    const noeud = [0.13, 0.07, 0.04], vieux = [0.29, 0.235, 0.19], ecorce = [0.33, 0.265, 0.21];
-    const pointe = [0.42, 0.2, 0.09], renfle = [clair[0] * 0.6 + 0.05, clair[1] * 0.6 + 0.03, clair[2] * 0.6 + 0.015], fibre = [0.5, 0.4, 0.3], sombre = [0.2, 0.155, 0.12], seche = [0.24, 0.15, 0.08];
+    const clair = [couleur[0] * 0.5 + 0.72, couleur[1] * 0.5 + 0.42, couleur[2] * 0.4 + 0.17], passe = [0.5, 0.42, 0.34]; // (plus clairs que nature : vus à contre-jour la moitié du temps ; passe : les sarments de la vieille baguette, ternes, qu'on enlève)
+    const noeud = [0.13, 0.07, 0.04], vieux = [0.42, 0.36, 0.3], ecorce = [0.45, 0.365, 0.29];
+    const pointe = [0.42, 0.2, 0.09], renfle = [clair[0] * 0.7, clair[1] * 0.66, clair[2] * 0.6], fibre = [0.5, 0.4, 0.3], sombre = [0.2, 0.155, 0.12], seche = [0.24, 0.15, 0.08];
     this.x = x; this.z = z; this.sy = sy; this.sens = sens; this.cote = cote;
     g.position.set(x, 0.03, z); g.rotation.y = sens > 0 ? 0 : Math.PI; g.scale.set(1, sy, 1); g.visible = true;
     // la souche : un tronc noueux, un peu penché, la tête renflée ; le courson de l'an passé, court, du côté opposé
@@ -188,7 +190,7 @@ class CepPres {
       // (sa base : sur la baguette, à cette hauteur)
       let yb = 0.63; for (let i = 0; i < 7; i++) if (zs >= bg[i * 3 + 2] && zs <= bg[i * 3 + 5]) { const u = (zs - bg[i * 3 + 2]) / (bg[i * 3 + 5] - bg[i * 3 + 2]); yb = bg[i * 3 + 1] + (bg[i * 3 + 4] - bg[i * 3 + 1]) * u; }
       for (let i = 0; i < 7; i++) { const u = i / 6; sar[i * 3] = px * u * u + (i % 2 ? 0.007 : -0.007) * (i > 0 ? 1 : 0); sar[i * 3 + 1] = yb + L * u; sar[i * 3 + 2] = zs + pz * u + (i % 2 ? -0.006 : 0.006); }
-      V.tube(sar, 7, [0.0085, 0.008, 0.0075, 0.007, 0.006, 0.005, 0.0035], 4, clair, 0);
+      V.tube(sar, 7, [0.0085, 0.008, 0.0075, 0.007, 0.006, 0.005, 0.0035], 4, passe, 0);
       P.set(sar, np * 3); np += 7;
     }
     this.nV = np; V.fin();
@@ -292,7 +294,7 @@ function modeleBrouette() {
   return { g, feu, la: false, braise: false, cache: false, chaleur: 1, jour: -1, boite: null, tFumee: 0 };
 }
 // un repère : un anneau plat tourné vers la caméra (où couper : la leçon, le clavier)
-function modeleRepere(couleur) {
+export function modeleRepere(couleur) {
   const p = [], n = 20;
   for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; for (const [a, r] of [[a0, 0.75], [a0, 1], [a1, 1], [a0, 0.75], [a1, 1], [a1, 0.75]]) p.push(Math.cos(a) * r, Math.sin(a) * r, 0); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -301,11 +303,42 @@ function modeleRepere(couleur) {
   return m;
 }
 
+// La main du tailleur vue de près : un gant de cuir, un bout de manche, le sécateur ; la pointe des lames vers +z
+function modeleBras() {
+  const S = modeleSecateur(), g = S.g, gant = '#a9743c', ombre = '#8a5c2e', manche = '#3f5f74';
+  const doigts = [0, 1, 2, 3].map(i => B(0.05, 0.02, 0.019, i % 2 ? gant : ombre, -0.004, -0.026, -0.026 - i * 0.021));
+  const m = new THREE.Mesh(fusion([...doigts, B(0.036, 0.05, 0.088, gant, 0.028, 0.002, -0.062), B(0.024, 0.022, 0.06, ombre, 0.012, 0.03, -0.04),
+    C(0.032, 0.038, 0.07, 8, gant, 0.02, -0.002, -0.14, 'z'), C(0.042, 0.046, 0.03, 8, ombre, 0.02, -0.002, -0.178, 'z'), C(0.043, 0.056, 0.4, 8, manche, 0.02, -0.002, -0.385, 'z')]), MAT);
+  m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; g.add(m); g.name = 'main gantée';
+  return { g, lame: S.mobile };
+}
+// Le voile derrière le cep : un pan vertical, de la couleur de la brume, qui naît au-dessus du sol (sa transparence par sommet)
+function modeleVoile() {
+  const g = new THREE.BufferGeometry(), p = [], c = [], Y = [0.05, 0.6, 1.2, 5], A = [0, 0.8, 1, 1];
+  for (let i = 0; i < 4; i++) for (const z of [-9, 9]) { p.push(0, Y[i], z); c.push(1, 1, 1, A[i]); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
+  g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 7, 4, 7, 6]);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.renderOrder = ORDRE.vegetal - 0.5; m.visible = false; m.frustumCulled = false; m.name = 'voile de la taille'; // (avant les fils du palissage, qui restent nets)
+  return m;
+}
+const BLANC = new THREE.Color(1, 1, 1);
+// un ressort amorti : p va vers b en t secondes environ, v sa vitesse
+function amortir(p, b, v, t, dt) {
+  const w = 2 / t, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  for (const k of ['x', 'y', 'z']) { const d = p[k] - b[k], q = (v[k] + w * d) * dt; v[k] = (v[k] - w * q) * e; p[k] = b[k] + (d + q) * e; }
+}
+
 const P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), PR = new THREE.Vector3(), QC = new THREE.Quaternion(), PC = new THREE.Vector3();
 const CHAMP = new THREE.Frustum(), MC = new THREE.Matrix4(), BOULE = new THREE.Sphere();
 // où vont les mains (repère du personnage : x à sa gauche, z devant lui) : debout, le sécateur tenu devant soi ; penché
 // sur le cep, les deux mains près de sa tête
 const REPOS = [-0.2, 1.0, 0.3, 0.2, 0.98, 0.24], REPOS_PENCHE = [-0.17, 0.8, 0.4, 0.19, 0.77, 0.38];
+
+// Le rang que Marc a déjà taillé, dans la première parcelle : celui dont le palissage est à réparer (travaux.js). On palisse
+// après la taille ; et les deux ne se mêlent plus : là, jamais « Tailler la vigne », et ce rang ne compte ni dans la parcelle,
+// ni dans la partie enregistrée.
+export const rangPalissage = (pi, q) => (pi === DOMAINE[0] ? Math.floor(q.n / 2) : -1);
 
 export class Taille {
   // c : { jeu, hud, monde, gestes, col, ctrl, cam (camera.js), camera (three.js), scene, emettre (particules.js),
@@ -330,8 +363,13 @@ export class Taille {
     this.sel = { b: 0, k: 2, clavier: false, kx: 0, ky: 0 }; // au clavier : le bois choisi (0 la vieille baguette, 1 A, 2 B, 3 « Finir le rang »), la hauteur
     this.etq = c.hud.action(TAILLE.etiquettes.tailler);       // « Tailler », sur le cep (main.js la place et la touche)
     this.etqFinir = c.hud.action(TAILLE.etiquettes.finir);    // « Finir le rang », pendant le geste
-    this.etqVerdict = c.hud.etiquette('', 'bulle'); this.etqCompte = c.hud.etiquette('', 'cible');
+    this.etqVerdict = c.hud.etiquette('', 'bulle');
     this.nMarc = 0; this.tClac = 0; this.vueProche = false; this.tFeu = 0; this.succes = false;
+    // Les ceps de près déjà prêts (reserve : celui qu'on taille, le suivant, et les derniers taillés, encore à l'image) :
+    // { pr, P, t, i, x, z, e } ; dans le rang, leurs sarments sont cachés (EN_COURS), leur état à eux est dans e (etat).
+    // aLiberer : le sécateur rangé, ils reprennent leur place dans le rang une fois la caméra repartie.
+    this.reserve = []; this.aLiberer = false; this.vague = null;
+    this.vP = new THREE.Vector3(); this.vR = new THREE.Vector3(); this.bras = null; this.voile = null; this.kVoile = 0; this.kBras = 0; this.cache = false;
     this.camP = new THREE.Vector3(); this.camQ = new THREE.Quaternion(); this.tRaccord = 0;
     this.lg = []; // (le rang qu'on taille : ses ceps dans l'ordre, { t, i, z })
     this.geste = (dt, t) => this.avancer(dt, t);
@@ -348,11 +386,20 @@ export class Taille {
       if (r >= 0 && r < q.n) rangs[r].push({ b, k, x: b.t[o], z0: b.t[o + 1] - b.t[o + 2] / 2, len: b.t[o + 2] });
     }
     for (const r of rangs) r.sort((a, b) => a.z0 - b.z0);
-    return this.parc[pi] = { v, q, rangs, faits: 0, nom: NOMS[pi] };
+    const marc = rangPalissage(pi, q); P = this.parc[pi] = { v, q, rangs, faits: 0, nom: NOMS[pi], marc, tot: marc < 0 ? q.n : q.n - 1 }; // (tot : les rangs à tailler)
+    if (marc >= 0) for (const t of rangs[marc]) this.c.monde.tailler(v, t.b, t.k, PLEIN);
+    return P;
   }
-  etat(t, i) { return (t.b.taille[t.k] >> (2 * i)) & 3; }
-  poserEtat(P, t, i, e) { const m = t.b.taille[t.k]; this.c.monde.tailler(P.v, t.b, t.k, (m & ~(3 << (2 * i))) | (e << (2 * i))); }
-  rangFait(rang) { for (const t of rang) if (t.b.taille[t.k] !== PLEIN) return false; return rang.length > 0; }
+  // l'état d'un cep : 0 à tailler, EN_COURS, TAILLE_FAIT (celui d'un cep montré de près est dans la réserve)
+  palisse() { this.indexer(DOMAINE[0]); } // (travaux.js : le rang du palissage, taillé dès qu'on peut le voir)
+  etat(t, i) { const e = (t.b.taille[t.k] >> (2 * i)) & 3; if (e !== EN_COURS) return e; const q = this.enReserve(t, i); return q ? q.e : 0; }
+  enReserve(t, i) { for (const q of this.reserve) if (q.t === t && q.i === i) return q; return null; }
+  poserEtat(P, t, i, e) { const q = this.enReserve(t, i); if (q) q.e = e; else this.ecrire(P, t, i, e); }
+  ecrire(P, t, i, e) { const m = t.b.taille[t.k]; this.c.monde.tailler(P.v, t.b, t.k, (m & ~(3 << (2 * i))) | (e << (2 * i))); }
+  rangFait(rang) { for (const t of rang) if (t.b.taille[t.k] !== PLEIN) for (let i = 0; i < 6; i++) if (this.etat(t, i) !== TAILLE_FAIT) return false; return rang.length > 0; }
+  // combien de ceps de ce rang sont taillés ; ce qu'il en faut (QUOTA, ou le rang entier s'il est plus court)
+  faitsDe(rang) { let n = 0; for (const t of rang) { if (t.b.taille[t.k] === PLEIN) n += 6; else if (t.b.taille[t.k]) for (let i = 0; i < 6; i++) if (this.etat(t, i) === TAILLE_FAIT) n++; } return n; }
+  quota(rang) { return Math.min(QUOTA, rang.length * 6); }
   // les ceps d'un rang, du sud au nord (une liste réutilisée)
   lister(rang) { const l = this.lg; l.length = 0; for (const t of rang) for (let i = 0; i < 6; i++) l.push({ t, i, z: t.z0 + (i + 0.5) / 6 * t.len }); return l; }
 
@@ -360,7 +407,7 @@ export class Taille {
   // libre : à pied, dehors, rien d'autre en cours. Hors des parcelles du domaine : six comparaisons, rien d'autre.
   chercher(libre) {
     this.cep = null;
-    if (!libre) return;
+    if (!libre || this.vague) return;
     const j = this.c.jeu.joueur, x = j.pos.x, z = j.pos.z, L = this.c.monde.lieux.parcelles;
     for (const pi of DOMAINE) {
       const q = L[pi];
@@ -391,25 +438,58 @@ export class Taille {
   commencer() {
     const V = this.cep, j = this.c.jeu.joueur;
     if (!V || this.actif || this.c.gestes.actif) return false;
+    this.liberer();
     Object.assign(this.cible, V);
     this.cote = j.pos.x >= V.x ? 1 : -1;
     this.dir = Math.cos(j.h) >= 0 ? 1 : -1; // (on remontera le rang du côté où l'on regarde)
-    this.actif = true; this.fin = false; this.sel.clavier = false;
+    this.actif = true; this.fin = false; this.sel.clavier = false; this.vP.set(0, 0, 0); this.vR.set(0, 0, 0);
     this.equiper();
     this.c.ctrl.relacher?.();
     this.c.gestes.lancer([{ maj: this.geste }], () => this.ranger());
-    this.versCep();
+    this.versCep(true);
     return true;
   }
-  // ce qu'il faut pour tailler, créé une fois : le cep de près, le sécateur, les repères
+  // ce qu'il faut pour tailler, créé une fois : les ceps de près, le sécateur, la main gantée, les repères
   equiper() {
     const sc = this.c.scene, j = this.c.jeu.joueur;
-    if (!this.pres) { this.pres = new CepPres(sc); const S = modeleSecateur(); this.secateur = S.g; this.lame = S.mobile; this.reperes = [modeleRepere(0xffd166), modeleRepere(0xffd166), modeleRepere(0xffffff)]; for (const r of this.reperes) sc.add(r); }
+    if (!this.secateur) {
+      for (let i = 0; i < 4; i++) this.reserve.push({ pr: new CepPres(sc), P: null, t: null, i: 0, x: 0, z: 0, e: 0 });
+      const S = modeleSecateur(); this.secateur = S.g; this.lame = S.mobile;
+      this.reperes = [modeleRepere(0xffd166), modeleRepere(0xffd166), modeleRepere(0xffffff)]; for (const r of this.reperes) sc.add(r);
+      this.bras = modeleBras(); sc.add(this.bras.g); this.voile = modeleVoile(); sc.add(this.voile);
+    }
     if (this.secateur.parent !== j.m.groupe) j.m.groupe.add(this.secateur);
     this.secateur.visible = true;
-    const O = this.outil; for (let i = 0; i < 3; i++) { O.d[i] = REPOS[i]; O.g[i] = REPOS[i + 3]; } O.penche = 0; this.tMain = 0; this.tSerre = 0; this.vise.t = 0;
+    const O = this.outil; for (let i = 0; i < 3; i++) { O.d[i] = REPOS[i]; O.g[i] = REPOS[i + 3]; } O.penche = 0; this.tMain = 0; this.tSerre = 0; this.vise.t = 0; this.kBras = 0;
   }
-  versCep() { this.phase = 'approche'; this.tPhase = 0; this.vise.t = 0; this.pres.cacher(); for (const r of this.reperes) r.visible = false; this.sens = this.sensDe(this.cible); }
+  // Un cep montré de près, sa forme faite d'avance : le cep qu'on taille et son suivant, pour passer de l'un à l'autre sans
+  // que rien paraisse à l'image. Il en faut quatre : les deux derniers taillés sont encore dans le cadre d'un écran large.
+  preparer(P, t, i, x, z) {
+    let q = this.enReserve(t, i);
+    if (q) return q;
+    q = this.reserve.find(r => !r.t);
+    if (!q) { const V = this.cible; for (const r of this.reserve) if (r.pr !== this.pres && !(r.t === V.t && r.i === V.i) && (!q || Math.abs(r.z - V.z) > Math.abs(q.z - V.z))) q = r; this.rendre(q); }
+    const o = t.k * 8, T = t.b.t;
+    q.P = P; q.t = t; q.i = i; q.x = x; q.z = z; q.e = this.etat(t, i);
+    this.ecrire(P, t, i, EN_COURS);
+    q.pr.poser(x, z, this.sensDe(q), T[o + 3], [T[o + 5], T[o + 6], T[o + 7]], this.cote, Math.round(x * 31 + z * 517));
+    return q;
+  }
+  // un cep de près reprend son allure dans le rang
+  rendre(q) { if (!q.t) return; const { P, t, i, e } = q; q.t = null; q.pr.cacher(); this.ecrire(P, t, i, e === TAILLE_FAIT ? TAILLE_FAIT : 0); }
+  liberer() { this.aLiberer = false; for (const q of this.reserve) this.rendre(q); }
+  // le cep à tailler : prêt tout de suite, on peut le toucher pendant que la caméra glisse jusqu'à lui et qu'on y marche ;
+  // loin : (le premier, ou un demi-tour dans le rang) on y va d'abord
+  versCep(premier) {
+    const V = this.cible, P = this.parc[V.pi], j = this.c.jeu.joueur;
+    this.vise.t = 0; for (const r of this.reperes) r.visible = false;
+    this.sens = this.sensDe(V);
+    this.pres = this.preparer(P, V.t, V.i, V.x, V.z).pr;
+    this.poserEtat(P, V.t, V.i, EN_COURS);
+    this.compter();
+    this.place(P1);
+    if (premier || Math.hypot(P1.x - j.pos.x, P1.z - j.pos.z) > 2.4) { this.phase = 'approche'; this.tPhase = 0; } else this.presenter();
+  }
   // de quel côté part la vieille baguette de ce cep (tiré de sa place)
   sensDe(V) { return hasard(Math.round(V.x * 131 + V.z * 977))() < 0.5 ? -1 : 1; }
   // où l'on se tient pour tailler le cep visé
@@ -418,48 +498,42 @@ export class Taille {
   avancer(dt, t) {
     const c = this.c, j = c.jeu.joueur, ct = c.ctrl, V = this.cible;
     if (this.fin || !c.libre()) return true;
+    this.montrerMoi(true);
     this.tPhase += dt;
     // la main au manche (au doigt, à la souris, au stick) : on range le sécateur ; au clavier, les flèches choisissent le bois
     const manche = Math.hypot(ct.jx, ct.jy) > 0.55;
     if (this.phase === 'trait') return this.trait(dt, t, manche || ct.kx || ct.ky);
     if (manche) return true;
-    if (this.phase === 'approche') {
-      const p = this.place(P1), dx = p.x - j.pos.x, dz = p.z - j.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.1 || this.tPhase > 3.5) { this.presenter(); return false; }
-      j.update(dt, dx, dz, 1, false, c.col, t, Math.min(2.1, 0.5 + d * 2.2));
-      this.mains(dt, j, false);
-      return false;
-    }
-    // devant le cep : immobile, tourné vers lui
-    j.h = versAngle(j.h, Math.atan2(V.x - j.pos.x, V.z + this.sens * 0.05 - j.pos.z), dt * 7);
-    c.gestes.immobile(dt, t);
-    this.pres.maj(dt);
+    // on se place à côté du cep ; arrivé : immobile, tourné vers lui
+    const p = this.place(P1), dx = p.x - j.pos.x, dz = p.z - j.pos.z, d = Math.hypot(dx, dz), approche = this.phase === 'approche', va = d > (approche ? 0.1 : 0.14) && this.tPhase < 7;
+    if (va) j.update(dt, dx, dz, 1, false, c.col, t, Math.min(3.2, 0.5 + d * 2.4));
+    else { j.h = versAngle(j.h, Math.atan2(V.x - j.pos.x, V.z + this.sens * 0.05 - j.pos.z), dt * 7); c.gestes.immobile(dt, t); }
+    // (la caméra arrivée, on taille : sans attendre que le personnage ait fini ses derniers pas)
+    if (approche) { this.mains(dt, j, false); if (!va || (d < 0.6 && this.tPhase > 0.5)) this.presenter(); return false; }
+    for (const q of this.reserve) if (q.t) q.pr.maj(dt);
     // le bois visé : la main y est, le sécateur se ferme
     const W = this.vise;
     if (W.t > 0 && (W.t -= dt) <= 0 && this.phase === 'taille') this.trancher();
-    this.mains(dt, j, true);
+    this.mains(dt, j, !va);
     if (this.phase === 'taille') { this.clavier(); this.montrer(dt, t); }
-    else if (this.phase === 'verdict' && this.tPhase > (this.lecon ? 2.2 : 0.95)) return this.suivant();
+    else if (this.phase === 'verdict' && this.tPhase > (this.lecon ? 1.6 : 0.7)) return this.suivant();
     return false;
   }
-  // le cep paraît de près ; les premiers apprennent le geste
+  // on peut couper ; les premiers ceps apprennent le geste ; le suivant du rang se prépare, hors du cadre
   presenter() {
-    const V = this.cible, o = V.t.k * 8, T = V.t.b.t, P = this.parc[V.pi], h = this.c.hud;
+    const V = this.cible, P = this.parc[V.pi], h = this.c.hud;
     this.phase = 'taille'; this.tPhase = 0; this.coupes = 0; this.vise.t = 0;
-    this.poserEtat(P, V.t, V.i, EN_COURS);
-    this.pres.poser(V.x, V.z, this.sens, T[o + 3], [T[o + 5], T[o + 6], T[o + 7]], this.cote, Math.round(V.x * 31 + V.z * 517));
     this.lecon = this.ceps < TAILLE.lecon.length;
-    if (this.lecon) { h.dire(TAILLE.lecon[this.ceps]); h.dire([{ txt: h.tactile ? TAILLE.aide.doigt : this.c.ctrl.manette ? TAILLE.aide.manette : TAILLE.aide.clavier }]); }
+    if (this.lecon) { h.dire(TAILLE.lecon[this.ceps]); if (!this.ceps) h.dire([{ txt: h.tactile ? TAILLE.aide.doigt : this.c.ctrl.manette ? TAILLE.aide.manette : TAILLE.aide.clavier }]); }
     this.sel.b = 0; this.sel.k = 2;
-    this.compter();
     this.placerBrouette();
+    const s = this.faitsDe(P.rangs[V.r]) + 1 < this.quota(P.rangs[V.r]) ? this.prochain(P, V.r, V.z) : null;
+    if (s && Math.abs(s.z - V.z) < 4) this.preparer(P, s.t, s.i, V.x, s.z);
   }
-  // le compteur discret, au-dessus du cep : les ceps taillés, ce rang
+  // le compteur, en haut de l'écran à la place de l'objectif (hud.js tache) : les ceps de ce rang, sur ceux qu'il faut
   compter() {
-    const V = this.cible, P = this.parc[V.pi], rang = P.rangs[V.r], h = this.c.hud;
-    let n = 0, tot = 0; for (const t of rang) for (let i = 0; i < 6; i++) { tot++; if (this.etat(t, i) === TAILLE_FAIT) n++; }
-    h.bulle(this.etqCompte, TAILLE.compte(this.ceps, n, tot), 1e9);
-    h.placer(this.etqCompte, V.x, 1.36, V.z + this.sens * 0.02, true);
+    const V = this.cible, rang = this.parc[V.pi].rangs[V.r], q = this.quota(rang), n = Math.min(q, this.faitsDe(rang));
+    this.c.hud.tache(TAILLE.titre, TAILLE.compte(n, q), n / q);
   }
   // les repères : la leçon montre où couper ; au clavier, le bois choisi
   montrer(dt, t) {
@@ -472,8 +546,7 @@ export class Taille {
     }
     const s = this.sel, voirFinir = this.bons >= BONS_TRAIT && this.phase === 'taille';
     if (s.clavier && s.b < 3) poser(R[2], s.b === 0 ? pr.coupeV(P1) : pr.coupe(s.b - 1, s.k, P1), 0.026);
-    const V = this.cible;
-    this.c.hud.placer(this.etqFinir, V.x, 1.2, V.z + this.sens * 0.62, voirFinir);
+    if (!voirFinir) this.c.hud.placer(this.etqFinir, 0, 0, 0, false);
     if (voirFinir) this.etqFinir.el.classList.toggle('choisie', s.clavier && s.b === 3);
   }
   // au clavier, à la manette (le stick gauche ou la croix : controles.js les range dans kx, ky) : gauche et droite, le
@@ -585,28 +658,23 @@ export class Taille {
       if (!this.succes) { this.succes = true; this.signaler('taille-cep'); }
       if (this.bons === BONS_TRAIT) h.dire([TAILLE.debloque]);
     } else if (TAILLE.conseils[v]) h.dire([{ txt: TAILLE.conseils[v] }]);
-    h.bulle(this.etqVerdict, TAILLE.verdicts[v], this.lecon ? 2.2 : 1.1); h.placer(this.etqVerdict, V.x, 1.16, V.z + this.sens * 0.2, true);
+    h.bulle(this.etqVerdict, TAILLE.verdicts[v], this.lecon ? 1.6 : 0.9); h.placer(this.etqVerdict, V.x, 1.13, V.z + this.sens * 0.1, true);
     son.jouer(v === 'bien' ? 'notif' : 'tap');
-    this.compterApres(P, V);
+    this.poserEtat(P, V.t, V.i, TAILLE_FAIT);
+    this.compter();
     // une phrase de Marc, de temps en temps (jamais par-dessus une autre)
     if (!this.lecon && v === 'bien' && this.ceps % 7 === 3 && !h.parle) h.dire([TAILLE.marc[this.nMarc++ % TAILLE.marc.length]]);
   }
-  compterApres(P, V) {
-    let n = 1, tot = 0; for (const t of P.rangs[V.r]) for (let i = 0; i < 6; i++) { tot++; if (this.etat(t, i) === TAILLE_FAIT) n++; }
-    this.c.hud.bulle(this.etqCompte, TAILLE.compte(this.ceps, n, tot), 1e9);
-  }
   signaler(nom) { try { window.dispatchEvent(new CustomEvent('tg-succes', { detail: nom })); } catch (_) { /* (hors d'un navigateur) */ } }
-  // le cep fini : il prend son allure de cep taillé dans le rang ; on passe au suivant, ou le rang est fini
+  // le cep fini : on passe au suivant ; au vingtième, le rang est fini
   suivant() {
-    const V = this.cible, P = this.parc[V.pi];
-    this.poserEtat(P, V.t, V.i, TAILLE_FAIT);
-    this.pres.cacher();
+    const V = this.cible, P = this.parc[V.pi], rang = P.rangs[V.r];
     this.c.hud.placer(this.etqVerdict, 0, 0, 0, false);
-    if (this.finDeRang(P, V.r)) return true;
+    if (this.faitsDe(rang) >= this.quota(rang)) return this.finDeRang(P, V.r);
     const s = this.prochain(P, V.r, V.z);
     if (!s) return true;
     V.t = s.t; V.i = s.i; V.z = s.z;
-    this.versCep();
+    this.versCep(false);
     return false;
   }
   // le prochain cep à tailler du rang, du côté où l'on va ; sinon de l'autre (on fait demi-tour)
@@ -620,9 +688,12 @@ export class Taille {
     }
     return null;
   }
-  // un rang fini : la bannière, le succès ; la parcelle finie
+  // un rang fini (ses vingt ceps, ou tous) : Marc taille ce qui reste, de proche en proche (maj : vague) ; la bannière, le
+  // succès ; la parcelle finie
   finDeRang(P, r) {
-    if (!this.rangFait(P.rangs[r])) return false;
+    const rang = P.rangs[r];
+    if (this.faitsDe(rang) < this.quota(rang)) return false;
+    if (!this.rangFait(rang)) this.vague = { P, rang, z: this.cible.z, d: 0 };
     // (un rang ne se compte qu'une fois : le dernier cep posé par `suivant`, puis le sécateur rangé, l'annonçaient deux fois)
     if (!P.annonces) P.annonces = new Set();
     if (P.annonces.has(r)) return true;
@@ -631,9 +702,20 @@ export class Taille {
     P.faits++; this.rangs++;
     this.signaler('taille-rang');
     son.jouer('signe');
-    if (P.faits >= P.q.n) { this.parcelles++; this.signaler('taille-parcelle'); h.banniere(TAILLE.bannieres.parcelle, TAILLE.parcelleFinie(P.nom), 6); h.dire([TAILLE.finParcelle]); }
-    else h.banniere(TAILLE.bannieres.rang, TAILLE.rangFini(P.nom, P.faits, P.q.n), 4.5);
+    if (P.faits >= P.tot) { this.parcelles++; this.signaler('taille-parcelle'); h.banniere(TAILLE.bannieres.parcelle, TAILLE.parcelleFinie(P.nom), 6); h.dire([TAILLE.finParcelle]); }
+    else h.banniere(TAILLE.bannieres.rang, TAILLE.rangFini(P.nom, P.faits, P.tot, !!this.vague), 4.5);
     return true;
+  }
+
+  // Marc finit le rang : les ceps restants, en s'éloignant de celui qu'on vient de tailler (dt nul : d'un coup)
+  avancerVague(dt) {
+    const W = this.vague; W.d = dt ? W.d + dt * 26 : 1e9;
+    let reste = false;
+    for (const t of W.rang) {
+      if (t.b.taille[t.k] === PLEIN) continue;
+      for (let i = 0; i < 6; i++) if (this.etat(t, i) !== TAILLE_FAIT) { if (Math.abs(t.z0 + (i + 0.5) / 6 * t.len - W.z) < W.d) this.poserEtat(W.P, t, i, TAILLE_FAIT); else reste = true; }
+    }
+    if (!reste) this.vague = null;
   }
 
   /* ---------------------------------------------------------- finir le rang d'un trait */
@@ -642,8 +724,8 @@ export class Taille {
     const V = this.cible, P = this.parc[V.pi], h = this.c.hud;
     // (le cep en cours : taillé avec les autres)
     this.poserEtat(P, V.t, V.i, 0);
-    this.pres.cacher(); for (const r of this.reperes) r.visible = false;
-    h.placer(this.etqFinir, 0, 0, 0, false); h.placer(this.etqVerdict, 0, 0, 0, false); h.placer(this.etqCompte, 0, 0, 0, false);
+    this.liberer(); for (const r of this.reperes) r.visible = false;
+    h.placer(this.etqFinir, 0, 0, 0, false); h.placer(this.etqVerdict, 0, 0, 0, false);
     this.phase = 'trait'; this.tPhase = 0; this.tClac = 0;
     this.camP.copy(this.c.camera.position); this.camQ.copy(this.c.camera.quaternion); this.tRaccord = 1; this.c.cam.pret = false;
   }
@@ -652,12 +734,12 @@ export class Taille {
   trait(dt, t, arret) {
     const c = this.c, j = c.jeu.joueur, V = this.cible, P = this.parc[V.pi];
     if (arret && this.tPhase > 0.4) return true;
-    const l = this.lister(P.rangs[V.r]);
-    let reste = null;
+    const l = this.lister(P.rangs[V.r]), quota = this.quota(P.rangs[V.r]);
+    let reste = null, n = this.faitsDe(P.rangs[V.r]);
     for (const e of l) {
       if (this.etat(e.t, e.i) === TAILLE_FAIT) continue;
-      if (Math.abs(e.z - j.pos.z) < 0.55) {
-        this.poserEtat(P, e.t, e.i, TAILLE_FAIT); this.ceps++;
+      if (Math.abs(e.z - j.pos.z) < 0.55 && n < quota) {
+        this.poserEtat(P, e.t, e.i, TAILLE_FAIT); this.ceps++; n++; this.compter();
         if (t - this.tClac > 0.09) { this.tClac = t; son.jouer('secateur'); }
         this.main.set(V.x, 0.75, e.z); this.tient.set(V.x, 0.95, e.z); this.tMain = 0.2; this.tSerre = 0.2;
         for (let k = 0; k < 3; k++) c.emettre(V.x + (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.7, e.z + (Math.random() - 0.5) * 0.4, -this.cote * (0.4 + Math.random()), 0.6, (Math.random() - 0.5), 0.9, 0x9a7450, 0.5, 9.8, 0.08);
@@ -666,8 +748,8 @@ export class Taille {
       if ((e.z - j.pos.z) * this.dir > 0 && (!reste || Math.abs(e.z - j.pos.z) < Math.abs(reste.z - j.pos.z))) reste = e;
     }
     this.mains(dt, j, false);
+    if (n >= quota) return this.finDeRang(P, V.r);
     if (!reste) {
-      if (this.finDeRang(P, V.r)) return true;
       this.dir = -this.dir; // (il en reste derrière soi : demi-tour)
       if (!l.some(e => this.etat(e.t, e.i) !== TAILLE_FAIT)) return true;
       j.update(dt, 0, 0, 0, false, c.col, t);
@@ -721,40 +803,68 @@ export class Taille {
     if (this.phase === 'taille' || this.phase === 'verdict') {
       if (this.phase === 'taille' && this.coupes) this.ceps++;
       this.poserEtat(P, V.t, V.i, this.phase === 'verdict' || this.coupes ? TAILLE_FAIT : 0);
-      if (this.rangFait(P.rangs[V.r])) this.finDeRang(P, V.r);
+      this.finDeRang(P, V.r);
       this.camP.copy(c.camera.position); this.camQ.copy(c.camera.quaternion); this.tRaccord = 1; c.cam.pret = false;
     }
-    this.actif = false; this.phase = '';
-    if (this.pres) { this.pres.cacher(); for (const r of this.reperes) r.visible = false; this.secateur.visible = false; }
+    else if (this.phase === 'approche') { this.poserEtat(P, V.t, V.i, 0); this.camP.copy(c.camera.position); this.camQ.copy(c.camera.quaternion); this.tRaccord = 1; c.cam.pret = false; }
+    this.actif = false; this.phase = ''; this.aLiberer = true; this.montrerMoi(true); // (les ceps de près : rendus au rang quand la caméra est repartie, raccord)
+    for (const r of this.reperes) r.visible = false; this.secateur.visible = false;
     j.outil = null; this.vise.t = 0; this.outil.penche = 0;
-    for (const e of [this.etqFinir, this.etqVerdict, this.etqCompte]) h.placer(e, 0, 0, 0, false);
-    this.etqCompte.t = 0;
+    for (const e of [this.etqFinir, this.etqVerdict]) h.placer(e, 0, 0, 0, false);
+    h.tache(null);
   }
   // l'appareil photo sorti (main.js) : pas de repère doré sur la photo (montrer les remet à l'image suivante du jeu)
-  sansReperes() { if (this.reperes) for (const r of this.reperes) r.visible = false; }
+  // (et l'on s'y voit : le personnage devant son cep, à la place de la main gantée)
+  sansReperes() { if (this.reperes) for (const r of this.reperes) r.visible = false; if (this.voile) this.voile.visible = false; if (this.actif) this.montrerMoi(true); }
   // (Échap, espace : main.js) la fin du geste à la prochaine image
   quitter() { this.fin = true; }
 
   /* ---------------------------------------------------------- la caméra */
-  // posée dans l'inter-rang, devant le cep : la tête du cep et ses bois dans le cadre, que l'écran soit en hauteur ou en
-  // largeur ; rend faux quand elle ne mène pas (le rang fini d'un trait : la caméra qui suit)
+  // Posée dans l'inter-rang, tout près du cep, presque de face : la tête du cep et ses bois remplissent le cadre, que l'écran
+  // soit en hauteur ou en largeur. Rien devant : le personnage, qui se tient là, n'est pas dessiné, une main gantée vient
+  // couper puis s'en va. Derrière, un voile de brume (voile) efface les rangs d'en face : les bois se détachent. Elle glisse
+  // d'un cep à l'autre comme un ressort amorti (ni départ ni arrivée brusques). Rend faux quand elle ne mène pas (le rang fini
+  // d'un trait : la caméra qui suit).
   camera(dt) {
     if (!this.actif || this.phase === 'trait' || this.phase === '') return false;
     const C = this.c.cam, cam = C.c, V = this.cible, th = Math.tan(cam.fov * Math.PI / 360), tl = th * cam.aspect;
-    // (un mètre de haut autour de la tête du cep ; en large, la tête, ses deux bois et la vieille baguette ; de trois quarts,
-    // du côté de la vieille baguette : le tailleur, penché de l'autre côté, n'entre dans l'image que par l'épaule et les mains)
-    const d = borne(Math.max(1.0 / 2 / th, 0.92 / 2 / tl), 0.95, 1.7), k = C.pret ? 1 - Math.exp(-dt * (this.phase === 'approche' ? 3.2 : 5)) : 1;
-    PC.set(V.x + this.cote * d, 0.99, V.z + this.sens * 0.6); PR.set(V.x, 0.86, V.z + this.sens * 0.22);
+    const d = borne(Math.max(0.92 / 2 / th, 0.68 / 2 / tl), 0.8, 1.35), k = this.phase === 'approche' ? 0.26 : 0.22;
+    PC.set(V.x + this.cote * d, 1.02, V.z + this.sens * 0.34); PR.set(V.x, 0.88, V.z + this.sens * 0.1);
     if (!this.vueProche) { this.vueProche = true; C.pos.copy(cam.position); cam.getWorldDirection(P1); C.regard.copy(cam.position).addScaledVector(P1, 3); }
-    C.pos.lerp(PC, k); C.regard.lerp(PR, k);
+    if (C.pret) { amortir(C.pos, PC, this.vP, k, dt); amortir(C.regard, PR, this.vR, k, dt); } else { C.pos.copy(PC); C.regard.copy(PR); }
     cam.position.copy(C.pos); cam.lookAt(C.regard);
     if (Math.abs(cam.fov - C.fovBase) > 0.02) { cam.fov = C.fovBase; cam.updateProjectionMatrix(); }
     C.fovPose = cam.fov; C.fovPlus = 0; C.pret = true;
+    const pres = Math.abs(cam.position.x - V.x) < d + 0.45 && Math.abs(cam.position.z - V.z) < 1.6;
+    this.montrerMoi(!pres); this.poserVoile(dt, pres ? 1 : 0);
+    if (pres) this.poserBras(dt, cam, d, th, tl);
+    // (« Finir le rang » : en bas à gauche de l'écran, ni sur les bois, ni sur ce qui se dit)
+    if (this.phase === 'taille' && this.bons >= BONS_TRAIT) { cam.updateMatrixWorld(); P1.set(cam.aspect < 0.8 ? -0.5 : -0.8, -0.84, 0.5).unproject(cam); this.c.hud.placer(this.etqFinir, P1.x, P1.y, P1.z, true); }
     return true;
+  }
+  // le personnage, ou (la caméra devant le cep) sa main seule
+  montrerMoi(voir) { if (this.cache === !voir) return; this.cache = !voir; this.c.jeu.joueur.m.groupe.visible = voir; if (this.bras) this.bras.g.visible = !voir; }
+  poserVoile(dt, but) {
+    const v = this.voile, V = this.cible; if (!v) return;
+    this.kVoile += borne(but - this.kVoile, -dt * 3, dt * 3); v.visible = this.kVoile > 0.01;
+    if (!v.visible) return;
+    v.position.set(V.x - this.cote * 1.3, 0, this.c.camera.position.z); v.updateMatrix();
+    v.material.opacity = this.kVoile * 0.85; if (this.c.scene.fog) v.material.color.copy(this.c.scene.fog.color).lerp(BLANC, 0.12);
+  }
+  // la main gantée : au repos dans le coin du cadre, elle vient au bois visé et en repart
+  poserBras(dt, cam, d, th, tl) {
+    const b = this.bras, la = this.tMain > 0.12; this.kBras += ((la ? 1 : 0) - this.kBras) * (1 - Math.exp(-dt * (la ? 24 : 9)));
+    const u = this.kBras, z = d * 0.72;
+    P1.set(1, 0, 0).applyQuaternion(cam.quaternion); P2.set(0, 1, 0).applyQuaternion(cam.quaternion); cam.getWorldDirection(PC);
+    // (d'où vient l'avant-bras : d'en bas à droite, un peu vers soi)
+    PR.copy(PC).multiplyScalar(0.55).addScaledVector(P1, -0.5).addScaledVector(P2, 0.62).normalize();
+    b.g.position.copy(cam.position).addScaledVector(PC, z).addScaledVector(P1, z * tl * 1.02).addScaledVector(P2, -z * th * 1.02).lerp(P1.copy(this.main).addScaledVector(PR, -0.045), u);
+    b.g.lookAt(P1.copy(b.g.position).add(PR)); b.lame.rotation.x = this.lame.rotation.x;
   }
   // le geste fini, la caméra qui suit reprend sans à-coup : fondue depuis celle du cep (main.js, après la caméra)
   raccord(dt) {
-    if (this.tRaccord <= 0) { if (!this.actif) this.vueProche = false; return; }
+    if (!this.actif && this.kVoile > 0) this.poserVoile(dt, 0);
+    if (this.tRaccord <= 0) { if (!this.actif) { this.vueProche = false; if (this.aLiberer) this.liberer(); } return; }
     const cam = this.c.camera;
     this.tRaccord = Math.max(0, this.tRaccord - dt * 2.2);
     const u = this.tRaccord * this.tRaccord * (3 - 2 * this.tRaccord);
@@ -810,6 +920,7 @@ export class Taille {
   }
   // chaque image (main.js) : rien tant qu'il n'y a ni brouette ni voeu ; le feu danse, fume et crépite de près
   maj(dt, temps) {
+    if (this.vague) this.avancerVague(dt);
     if (!this.nB && !this.voeu && !this.aRemettre) return;
     const jeu = this.c.jeu, cam = this.c.camera.position, jour = Math.floor(jeu.minutes / 1440), volant = jeu.auVolant && !this.actif, j = jeu.joueur, ego = this.c.ego ? this.c.ego() : j.pos;
     // (une partie reprise : la brouette d'hier ne brûle plus)
@@ -850,11 +961,13 @@ export class Taille {
   /* ---------------------------------------------------------- la sauvegarde (main.js : instantaneMonde, reprendreMonde) */
   // les ceps taillés, par parcelle et par rang : une lettre par travée (ses six ceps, un bit chacun) ; rien si rien
   instantane() {
+    if (this.vague) this.avancerVague(0);
     if (!this.ceps) return undefined;
     const p = {};
     for (const pi in this.parc) {
       const P = this.parc[pi], R = {};
       P.rangs.forEach((rang, r) => {
+        if (r === P.marc) return;
         let s = '';
         for (const t of rang) { let b = 0; for (let i = 0; i < 6; i++) if (this.etat(t, i) === TAILLE_FAIT) b |= 1 << i; s += String.fromCharCode(48 + b); }
         s = s.replace(/0+$/, '');
@@ -877,7 +990,7 @@ export class Taille {
       const P = this.indexer(+pi), R = d.p[pi];
       for (const r in R) {
         const rang = P.rangs[r], s = String(R[r]);
-        if (!rang) continue;
+        if (!rang || +r === P.marc) continue;
         for (let k = 0; k < rang.length && k < s.length; k++) {
           const b = (s.charCodeAt(k) - 48) & 63, t = rang[k];
           let m = 0; for (let i = 0; i < 6; i++) if (b >> i & 1) m |= TAILLE_FAIT << (2 * i);
@@ -887,8 +1000,8 @@ export class Taille {
       // (tout le tampon repart d'un coup, comme les travées traitées : monde.js retraiter)
       for (const b of P.v.blocs) { const ci = b.im.instanceColor; ci.clearUpdateRanges(); ci.needsUpdate = true; }
       { const cl = P.v.loin.instanceColor; cl.clearUpdateRanges(); cl.needsUpdate = true; }
-      P.faits = P.rangs.filter(rang => this.rangFait(rang)).length;
-      this.rangs += P.faits; if (P.faits >= P.q.n) this.parcelles++;
+      P.faits = P.rangs.filter((rang, r) => r !== P.marc && this.rangFait(rang)).length;
+      this.rangs += P.faits; if (P.faits >= P.tot) this.parcelles++;
     }
   }
 }

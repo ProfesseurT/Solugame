@@ -200,6 +200,16 @@ export class Hud {
     if (n) { p.classList.remove('vibre'); void p.offsetWidth; p.classList.add('vibre'); }
   }
 
+  // ce qu'on est en train de faire de ses mains (taille.js, travaux.js), à la place de l'objectif : son nom, où l'on en est,
+  // la part faite (0 à 1) ; null : l'objectif revient. Écrit seulement quand il change
+  tache(titre, texte = '', part = 0) {
+    const cle = titre ? titre + '|' + texte + '|' + part : '';
+    if (cle === this.tacheVue) return;
+    this.tacheVue = cle; this.tCadres = 0;
+    const el = $('tache'); el.hidden = !titre; $('obj-bloc').classList.toggle('geste', !!titre);
+    if (titre) { el.children[0].textContent = titre; el.children[1].textContent = texte; el.children[2].firstChild.style.width = Math.round(part * 100) + '%'; }
+  }
+
   /* étiquettes accrochées à un point du monde */
   etiquette(texte, classe) {
     // pas de bouton : un toucher court sur l'étiquette est traité par le canevas (main.js, toucher)

@@ -124,7 +124,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'gravite', '900x600', 'gravite']).then(r => ({ ...r, nom: 'le moteur de gravité (les suspensions, le vol, l\'atterrissage, les ralentisseurs, le tremplin, la butte)' })),
   lancer(['scripts/essai.mjs', 'carrosseries', '1280x720', 'carrosseries']).then(r => ({ ...r, nom: 'les carrosseries des voitures (dix modèles garés, roulants et conduits, leurs cotes, les deux niveaux de détail)' })),
   lancer(['scripts/essai.mjs', 'rencontres', '390x844', 'rencontres']).then(r => ({ ...r, nom: 'les rencontres (rencontres.js : le regard, le salut, l\'écart, parler aux passants, les conversations entre eux, les bulles)' })),
-  lancer(['scripts/essai.mjs', 'travaux', '390x844', 'travaux']).then(r => ({ ...r, nom: 'les travaux du domaine (travaux.js : les six missions annexes du métier, le tableau du chai, l\'appli Missions, les succès, la sauvegarde)' })),
+  lancer(['scripts/essai.mjs', 'travaux', '390x844', 'travaux']).then(r => ({ ...r, nom: 'les travaux du domaine (travaux.js : les six missions annexes du métier, le tableau du chai, les tâches du bureau, les succès, la sauvegarde)' })),
   // (12/12/2026 : le chat du domaine, le dérapage à vélo)
   lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la touche E : dans les bras et caressé, le toit du hangar, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
   lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
