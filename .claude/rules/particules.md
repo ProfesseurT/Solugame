@@ -16,3 +16,5 @@ Lissage du 09/12/2026 : une fumée (une particule qui monte) enfle puis rapetiss
 (12/12/2026) Le vélo du joueur marque aussi dans `Traces` (sa roue arrière, la roue 0, une trace de 4 à 6,5 cm) et émet par `Particules.emettre` (velos.js `effetsGlisse`) ; `EffetsVehicule` ne le voit pas.
 
 (24/12/2026) `emettre(..., sol, r)` : l'angle de départ peut être donné (la buée de meteo.js : aucun tirage du jeu).
+
+(26/12/2026) L'échappement du tracteur : un seul point, `v.m.echappement` ([x, y, z] dans le repère du modèle, engins.js) ; les deux cheminées qui fumaient à tour de rôle sont parties.

@@ -50,21 +50,21 @@ function construire(depart, temps, opts) {
 }
 // Les montées, d'après le véhicule (construites une fois, gardées sur son modèle)
 const MONTEES = {
-  // le tracteur (engins.js : montee ; le gros tracteur de compétition, Teddy, 01/12/2026) : trois marches devant la roue
-  // arrière gauche, le plancher du poste à 1,54 m. On part un pas plus loin (le garde-boue déborde : à pied, on longe le
-  // tracteur sans y toucher, gestes : contourner), on s'approche des marches ; la main droite sur la main courante du
-  // garde-boue, de plus en plus haut, la gauche sur le montant avant des marches, puis sur la poignée du tableau de bord,
-  // puis sur le volant ; face au poste, on se tourne vers l'avant et l'on s'assoit
+  // le tracteur (engins.js : montee ; sa cabine et sa portière, Teddy, 26/12/2026) : la portière ouverte vers l'avant, trois
+  // marches devant la roue arrière gauche, le plancher à 1,54 m. On part un pas plus loin (le garde-boue déborde : à pied, on
+  // longe le tracteur sans y toucher, gestes : contourner), on s'approche des marches ; la main droite sur la main courante du
+  // garde-boue, puis sur celle du montant de la cabine, la gauche sur le montant avant des marches, puis sur la poignée du
+  // tableau de bord, puis sur le volant ; on entre en rentrant la tête (1,66 m sous le toit), déjà à demi assis, et l'on se
+  // tourne vers l'avant en s'asseyant
   tracteur: m => {
     const { M: [M1, M2, M3], F, x, z, mains: H } = m.montee, d = 0.09; // (d : les pieds écartés le long des marches)
-    return construire({ corps: [x + 0.81, 0, z + 0.08], cap: -PI2 }, [
+    return construire({ corps: [x + 0.86, 0, z + 0.02], cap: -PI2 }, [
       { d: 0.4, t: 'pas', corps: [x + 0.48, 0, z], pieds: pieds(x + 0.48, 0, z, -PI2) },
-      { d: 0.5, t: 'pas', pieds: [[x, M1, z + d], [x, M1, z - d]], corps: [x + 0.1, M1, z], mains: [H.montant[0], H.rampe[0]], penche: 0.28 },
-      { d: 0.46, t: 'pas', premier: 1, pieds: [[x - 0.01, M2, z + d], [x - 0.01, M2, z - d]], corps: [x + 0.08, M2, z], mains: [H.montant[1], H.rampe[1]], penche: 0.24 },
-      { d: 0.46, t: 'pas', pieds: [[x - 0.02, M3, z + d], [x - 0.02, M3, z - d]], corps: [x + 0.06, M3, z], mains: [H.tableau, H.rampe[2]], penche: 0.18 },
-      { d: 0.44, t: 'pas', premier: 1, pieds: [[0.5, F, z + d], [0.5, F, z - d]], corps: [0.57, F, z], mains: [H.volant, undefined], penche: 0.1 },
-      { d: 0.42, t: 'pas', cap: 0, corps: [0.08, F, -0.34], pieds: [[0.18, F, -0.3], [-0.02, F, -0.32]], mains: [undefined, null], penche: 0.04 },
-      { d: 0.5, t: 'assis', corps: [0, F, -0.62], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
+      { d: 0.48, t: 'pas', pieds: [[x, M1, z + d], [x, M1, z - d]], corps: [x + 0.1, M1, z - 0.02], mains: [H.montant[0], H.rampe[0]], penche: 0.28 },
+      { d: 0.44, t: 'pas', premier: 1, pieds: [[x - 0.01, M2, z + d], [x - 0.01, M2, z - d]], corps: [x + 0.08, M2, z - 0.04], mains: [H.montant[1], H.rampe[1]], penche: 0.26 },
+      { d: 0.44, t: 'pas', pieds: [[x - 0.02, M3, z + d], [x - 0.02, M3, z - d]], corps: [x + 0.06, M3, z - 0.06], mains: [H.tableau, H.rampe[2]], penche: 0.34 },
+      { d: 0.52, t: 'assis', cap: -1.1, corps: [0.42, F, -0.14], pieds: [[0.46, F, z + 0.02], [0.44, F, z - 0.16]], mains: [H.volant, undefined], assis: 0.5, jambes: 0.8, penche: 0.3 },
+      { d: 0.55, t: 'assis', cap: 0, corps: [0, F, -0.62], pieds: [[0.12, F, -0.18], [-0.12, F, -0.18]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
     ], { son: 'marche', baisse: 0.12 });
   },
   // le van (engins.js : van ; montee : x, le flanc, z, le bord arrière de la portière, F, le plancher de la cabine ; le

@@ -437,7 +437,7 @@ export class Debris {
 }
 
 /* ---------------------------------------------------------------- ce que soulève un véhicule du domaine
-   Fumée d'échappement (au démarrage, en roulant : les deux cheminées chromées du tracteur, le pot bas à l'arrière du van),
+   Fumée d'échappement (au démarrage, en roulant : le tube du tracteur, le long de sa cabine, le pot bas à l'arrière du van),
    traces de pneus sur l'asphalte et les pavés et fumée des pneus (ou poussière ailleurs) en dérapage, feuilles dans les
    vignes, gravillons sur le gravier et mottes de terre derrière les roues arrière. */
 const FEUILLES = { cabernet: [0xc2562e, 0xb0402c, 0xd0702f], chenin: [0xe2b23a, 0xd9a832, 0xeac24a] };
@@ -460,7 +460,6 @@ export class EffetsVehicule {
   // particules : Particules ; traces : Traces ; col : Collisions (les parcelles de vigne) ; rnd : le tirage au sort du jeu
   constructor(particules, traces, col, rnd) {
     this.emettre = particules.emettre; this.traces = traces; this.col = col; this.rnd = rnd;
-    this.ech = 0; // (le gros tracteur : ses deux cheminées, à tour de rôle)
     // le mode sport (vehicules.js : SPORT) : les flammes, au rythme des pétarades (tr.pet) ; tFlamme : combien de temps
     // encore le feu lèche le pot (tJet : son prochain jet) ; nCl, iCl, tCl : les claquements de la dernière pétarade, combien,
     // lequel vient, dans combien de temps ; bouffee : le premier est une bouffée ; petVu, petDe : la dernière pétarade vue, de
@@ -471,9 +470,8 @@ export class EffetsVehicule {
   choisir(a) { return a[Math.floor(this.rnd() * a.length)]; }
   // point de sortie des gaz du véhicule v (cap : sin sx, cos sz)
   echappement(v, sx, sz) {
-    // (deux cheminées, le tracteur : echappements, l'une puis l'autre)
-    const p = v.p.pos, D = v.m.echappements, E = D ? D[(this.ech = (this.ech + 1) % D.length)] : v.m.echappement;
-    // (un modèle qui dit où sort sa cheminée : l'enjambeur, en haut derrière la cabine)
+    const p = v.p.pos, E = v.m.echappement;
+    // (un modèle qui dit où sort son échappement : le tracteur, le long du montant de sa cabine ; l'enjambeur, en haut derrière la sienne)
     if (E) { ECH.x = p.x + sx * E[2] + sz * E[0]; ECH.y = p.y + E[1]; ECH.z = p.z + sz * E[2] - sx * E[0]; }
     else if (v.genre !== 'tracteur') { const a = v.genre === 'van' ? 2.3 : 2.0; ECH.x = p.x - sx * a + sz * 0.45; ECH.y = p.y + 0.3; ECH.z = p.z - sz * a - sx * 0.45; }
     else { ECH.x = p.x + sx * 1.45 + sz * 0.3; ECH.y = p.y + 2.55; ECH.z = p.z + sz * 1.45 - sx * 0.3; }

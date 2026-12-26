@@ -4584,7 +4584,7 @@ if (scenario === 'habillage') {
         clic('[data-a="lancer:gamma"]');
         log.push(['Gamma 2 s\'ouvre sur « DAE reçus » : le DAE de l\'imprimerie (le Clos 2025 habillé, travail à façon), « Accuser réception » mis en évidence', J.pc.fenetre === 'gamma' && J.pc.gmOnglet === 'recus'
           && gm().includes('Imprimerie Saint-Vincent') && gm().includes('Le Clos 2025 habillé') && gm().includes('retour des bouteilles habillées') && gm().includes('À recevoir') && !!q('[data-a="gm-accuser"].guide')]);
-        clic('[data-a="gm-accuser"]'); CL.step(5);
+        clic('[data-a="gm-accuser"]'); CL.step(20); // (l'objectif au-dessus du portable : recalculé quelques fois par seconde ; à 5 images, le contrôle dépendait du trajet d'avant)
         log.push([`réception accusée (${toastPC()}) : le DAE du retour apuré ; reste Vitisoft, son icône mise en évidence`, H.apure && !H.apurerAFaire && H.intervAFaire && gm().includes('Réception accusée') && !q('[data-a="gm-accuser"]')
           && J.appliPC() === 'vitisoft' && !!q('.pc-t.guide[data-a="tache:vitisoft"]') && (q('#pc-obj')?.textContent || '').includes('Interventions')]);
         clic('[data-a="tache:vitisoft"]'); clic('[data-a="vue:accueil"]');
@@ -14263,11 +14263,11 @@ if (scenario === 'lissage-gens') {
       const C = new V3().copy(P.volant).applyMatrix4(par.matrixWorld), O = new V3(P.volant.x + d, P.volant.y + 0.35, P.volant.z - 0.5).applyMatrix4(par.matrixWorld);
       CL.photo(O.x, O.y, O.z, C.x, C.y - 0.1, C.z);
     };
-    // le dessous du toit, dans le repère du véhicule (au-delà : la tête est dehors) : le tracteur (sa plaque de toit), le van
+    // le dessous du toit, dans le repère du véhicule (au-delà : la tête est dehors) : le tracteur (le toit de sa cabine), le van
     // (le plafond de la cabine ; à la porte, le haut de l'ouverture), l'enjambeur (le toit débordant)
     const toit = (genre, v, x, y, z) => {
       const ax = Math.abs(x);
-      if (genre === 'tracteur') return ax < 0.81 && z > -1.49 && z < 0.49 ? y - 3.36 : -9;
+      if (genre === 'tracteur') return ax < 0.82 && z > -1.5 && z < 0.58 ? y - v.m.toitY : -9;
       if (genre === 'van') return ax < 0.93 ? y - v.m.plafond(z) : ax < 1.0 && z > 0.215 && z < 0.66 ? y - 1.83 : -9;
       return ax < 0.86 && z > 0.28 && z < 2.02 ? y - 4.04 : -9;
     };

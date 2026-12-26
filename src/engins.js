@@ -326,7 +326,7 @@ export function roues(groupe, g, xAr, yAr, zAr, xAv, yAv, zAv, xPivot = xAv, mat
    avec leur halo (un maillage additif), une flaque de lumière sur la route devant le véhicule, et des feux rouges à
    l'arrière. P : { av : [x, y, z] du phare droit-gauche (+x, repère du véhicule), ar : idem pour un feu arrière, ou null,
    halo : le rayon du halo d'un phare (0,26 m sans rien dire ; une voiture, des optiques plus fines : moins) ; plus : d'autres
-   phares tournés vers l'avant, [x, y, z, halo] par paire (la rampe sur le toit du tracteur), facultatif } ;
+   phares tournés vers l'avant, [x, y, z, halo] par paire (les projecteurs du toit du tracteur), facultatif } ;
    caisse : ce qui porte les feux (la caisse, ou la voiture) ; sol : ce qui porte la flaque, au ras du sol (sans le roulis de
    la caisse). Rend { groupe, flaque } (cachés tant qu'ils ne sont pas allumés : main.js). Matières partagées : allumerPhares(n) règle
    leur éclat d'après la nuit. */
@@ -455,57 +455,55 @@ export function colonnes(caisse, base) {
 }
 
 /* ---------------------------------------------------------------- tracteur
-   Un gros tracteur de compétition, orange, sans marque ni modèle réel (Teddy, 01/12/2026 : « tu vas remettre le tracteur à
-   sa taille d'origine, j'ai l'impression qu'il a diminué, c'est ridicule. on veut un gros tracteur de compet ») : roues
-   arrière de 1,86 m (pneus de 60 cm à crampons profonds en chevrons, jantes orange et leur couronne de boulons, voie de
-   2,04 m), avant de 1,3 m (46 cm) sous des garde-boue qui braquent avec elles, 2,45 m d'empattement ; 5,4 m de long,
-   2,76 m de large aux garde-boue, 3,6 m au gyrophare. Capot long et musclé (coque en sections, son bossage noir et sa prise
-   d'air, liserés blancs), calandre et ses deux phares, deux cheminées d'échappement chromées, masses avant en valise
-   (orange et noir), garde-boue arrière larges barrés d'une bande noire, livrée de course : le numéro 49 (l'Anjou) sur
-   des plaques blanches aux flancs du capot et sur le toit. Poste de conduite ouvert : trois marches et deux prises à
-   gauche (la main courante sur le garde-boue, la poignée au flanc du tableau de bord : gestes.js, MONTEES.tracteur, d'après
-   montee), le réservoir à droite, siège suspendu, tableau de bord, leviers, pédales ; arceau de sécurité à deux montants
-   et toit pare-soleil (dessus : la rampe de phares, le gyrophare) ; relevage trois points, plateau arrière pour les
-   cartons, chape d'attelage (remorque.js : ATT_Z). Ses roues avaient 1,56 m jusqu'au 28/11/2026, puis 1,16 m (un tracteur
-   vigneron étroit) jusqu'au 01/12/2026.
+   Le tracteur du domaine (Teddy, 26/12/2026 : « tu vas rendre le tracteur plus réaliste sans les numeros et les gros pots
+   d'échappement. tu vas t'inspirer de ce qui existe ») : un tracteur agricole d'aujourd'hui, d'après les proportions et les
+   organes des vrais (capot qui plonge vers la calandre pour voir devant, cabine vitrée à quatre montants, échappement fin
+   le long du montant avant droit, valises de lestage en fonte), sans marque, ni logo, ni nom, ni la livrée d'aucune : le
+   bordeaux du domaine (le liseré du van), la fonte et les plastiques gris, les jantes claires. Même taille qu'avant (celui
+   de compétition, du 01/12/2026 ; Teddy : « on veut un gros tracteur ») : roues arrière de 1,86 m, avant de 1,30 m,
+   2,45 m d'empattement, 5,3 m de long avec ses masses, 2,76 m de large ; 3,4 m au toit (moins haut de 10 cm).
+   Dessous, le moteur se voit entre le capot et l'essieu (bloc, filtres, alternateur) ; trois marches à gauche, le
+   réservoir à droite ; dans la cabine, siège à accoudoir et ses commandes, tableau de bord, console, écran. La portière
+   s'ouvre vers l'avant sur sa charnière (porte, gestes.js : portiere) ; son bas suit le garde-boue. Relevage trois points,
+   prise de force, plateau arrière pour les cartons, chape d'attelage (remorque.js : ATT_Z).
    Repère : avant vers +z, +x à gauche, origine au sol (l'essieu arrière 0,9 m derrière, l'avant 1,55 m devant). */
 
 // Pneu agricole : bande de roulement à crampons en chevrons, épaules arrondies, gros flanc, jante peinte en retrait à
 // voile (une facette sur deux plus sombre : on la voit tourner), moyeu et écrous. Centre à l'origine, axe x, face
 // extérieure du côté de `cote` ; nc crampons par moitié de bande. o (facultatif ; sans rien, le pneu de l'enjambeur) :
 // crampon, la demi-épaisseur des crampons (plus gros, ils dépassent d'autant) ; jante, sa couleur ; rj, le rayon de la
-// jante rapporté à celui du pneu (un gros pneu a plus de flanc) ; course : une couronne de boulons sur le bord de la
-// jante, le moyeu et ses écrous chromés.
+// jante rapporté à celui du pneu (un gros pneu a plus de flanc) ; reel : la roue du tracteur du domaine (roueTracteur).
 const PNEUS = new Map();
 export function pneuAgricole(r, l, n, cote, nc, o = {}) {
-  const cle = [r, l, n, cote, nc, o.crampon, o.jante, o.rj, o.course].join();
+  const cle = [r, l, n, cote, nc, o.crampon, o.jante, o.rj, o.reel].join();
   if (PNEUS.has(cle)) return PNEUS.get(cle);
-  const at = new Atelier(), h = l / 2, PN = '#1c1c20', FL = '#26262b', JA = o.jante ?? '#efe3c6', MO = o.course ? '#d6dadf' : '#3b3d44';
+  const at = new Atelier(), h = l / 2, PN = '#1c1c20', FL = '#26262b', JA = o.jante ?? '#efe3c6', MO = '#3b3d44';
   const P = (x, rr, a) => [x * cote, Math.cos(a) * rr, Math.sin(a) * rr], X = [cote, 0, 0];
   const rf = r * 0.9, rj = r * (o.rj ?? 0.6), rv = Math.min(r * 0.44, rj * 0.74); // épaule, bord de jante, voile
-  for (let i = 0; i < n; i++) {
-    const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2, cy = Math.cos(am), sz = Math.sin(am);
-    at.quad(P(-h * 0.86, r, a0), P(h * 0.86, r, a0), P(h * 0.86, r, a1), P(-h * 0.86, r, a1), PN, 0, [0, cy, sz]);
-    for (const s of [1, -1]) {
-      at.quad(P(s * h * 0.86, r, a0), P(s * h, rf, a0), P(s * h, rf, a1), P(s * h * 0.86, r, a1), PN, 0, [s * cote * 0.7, cy, sz]);
-      at.quad(P(s * h, rf, a0), P(s * h * 0.95, rj, a0), P(s * h * 0.95, rj, a1), P(s * h, rf, a1), FL, 0, [s * cote, 0, 0]);
+  if (o.reel) roueTracteur(at, P, r, h, rj, n, cote, JA);
+  else {
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2, cy = Math.cos(am), sz = Math.sin(am);
+      at.quad(P(-h * 0.86, r, a0), P(h * 0.86, r, a0), P(h * 0.86, r, a1), P(-h * 0.86, r, a1), PN, 0, [0, cy, sz]);
+      for (const s of [1, -1]) {
+        at.quad(P(s * h * 0.86, r, a0), P(s * h, rf, a0), P(s * h, rf, a1), P(s * h * 0.86, r, a1), PN, 0, [s * cote * 0.7, cy, sz]);
+        at.quad(P(s * h, rf, a0), P(s * h * 0.95, rj, a0), P(s * h * 0.95, rj, a1), P(s * h, rf, a1), FL, 0, [s * cote, 0, 0]);
+      }
+      // jante : rebord, voile en retrait ; dedans, le flanc intérieur fermé
+      at.quad(P(h * 0.95, rj, a0), P(h * 0.5, rj, a0), P(h * 0.5, rj, a1), P(h * 0.95, rj, a1), JA, T.carrosserie, [0, -cy, -sz]);
+      at.quad(P(h * 0.5, rj, a0), P(h * 0.5, rv, a0), P(h * 0.5, rv, a1), P(h * 0.5, rj, a1), i % 2 ? assombrir(JA, 0.8) : JA, T.carrosserie, X);
+      at.tri(P(h * 0.5, rv, a0), P(h * 0.5, rv, a1), P(h * 0.5, 0, 0), JA, T.carrosserie, X);
+      at.tri(P(-h * 0.95, rj, a0), P(-h * 0.95, rj, a1), P(-h * 0.95, 0, 0), FL, 0, [-cote, 0, 0]);
     }
-    // jante : rebord, voile en retrait ; dedans, le flanc intérieur fermé
-    at.quad(P(h * 0.95, rj, a0), P(h * 0.5, rj, a0), P(h * 0.5, rj, a1), P(h * 0.95, rj, a1), JA, T.carrosserie, [0, -cy, -sz]);
-    at.quad(P(h * 0.5, rj, a0), P(h * 0.5, rv, a0), P(h * 0.5, rv, a1), P(h * 0.5, rj, a1), i % 2 ? assombrir(JA, 0.8) : JA, T.carrosserie, X);
-    at.tri(P(h * 0.5, rv, a0), P(h * 0.5, rv, a1), P(h * 0.5, 0, 0), JA, T.carrosserie, X);
-    at.tri(P(-h * 0.95, rj, a0), P(-h * 0.95, rj, a1), P(-h * 0.95, 0, 0), FL, 0, [-cote, 0, 0]);
+    // moyeu (octogone en saillie) et six écrous
+    const rm = rv * 0.42, e = h * 0.5;
+    for (let i = 0; i < 8; i++) {
+      const a0 = i / 8 * TAU, a1 = (i + 1) / 8 * TAU;
+      at.quad(P(e, rm, a0), P(e + 0.05, rm, a0), P(e + 0.05, rm, a1), P(e, rm, a1), MO, T.carrosserie, [0, Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)]);
+    }
+    at.poly(Array.from({ length: 8 }, (_, i) => P(e + 0.05, rm, i / 8 * TAU)), MO, T.carrosserie, X);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; barre(at, P(e, rv * 0.66, a), P(e + 0.035, rv * 0.66, a), 0.016, '#9a9da3', T.carrosserie); }
   }
-  // moyeu (octogone en saillie) et six écrous
-  const rm = rv * 0.42, e = h * 0.5;
-  for (let i = 0; i < 8; i++) {
-    const a0 = i / 8 * TAU, a1 = (i + 1) / 8 * TAU;
-    at.quad(P(e, rm, a0), P(e + 0.05, rm, a0), P(e + 0.05, rm, a1), P(e, rm, a1), MO, T.carrosserie, [0, Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)]);
-  }
-  at.poly(Array.from({ length: 8 }, (_, i) => P(e + 0.05, rm, i / 8 * TAU)), MO, T.carrosserie, X);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; barre(at, P(e, rv * 0.66, a), P(e + 0.035, rv * 0.66, a), 0.016, '#9a9da3', T.carrosserie); }
-  // (course) la couronne de boulons sur le bord de la jante, contre le flanc
-  if (o.course) for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; barre(at, P(h * 0.93, rj * 1.05, a), P(h * 0.93 + 0.03, rj * 1.05, a), 0.014, '#d6dadf', T.carrosserie); }
   // crampons : sur chaque moitié de la bande, une barre en biais du milieu vers l'épaule ; les deux moitiés décalées,
   // la pointe du chevron en avant quand la roue avance
   const da = h * 0.9 / r, ec = o.crampon ?? 0.026, c0 = o.crampon ? ec * 0.85 : 0.022, c1 = o.crampon ? ec * 1.2 : 0.03;
@@ -513,52 +511,89 @@ export function pneuAgricole(r, l, n, cote, nc, o = {}) {
     const a = (i + (s > 0 ? 0 : 0.5)) / nc * TAU;
     barre(at, P(s * h * 0.06, r + c0, a), P(s * h * 0.97, rf + c1, a - da), ec, '#29251f', 0); // (un peu de terre dans les crampons)
   }
-  const g = fusion(at.geos());
+  const g = o.reel ? lisser(fusion(at.geos())) : fusion(at.geos());
   PNEUS.set(cle, g);
   return g;
 }
 
-// Un numéro de course en sept segments, un peu penché (une police de plaque, rien de plus) : texte (des chiffres), centré
-// en o ; u, la droite du lecteur, v, le haut (vecteurs unités) ; des chiffres de hc de haut, tournés vers ext
-const SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
-function numero(at, texte, o, u, v, hc, col, ext) {
-  const w = hc * 0.56, e = hc * 0.15, ecart = hc * 0.24, L = texte.length * (w + ecart) - ecart;
-  const P = (x, y) => { x += y * 0.16; return [o[0] + u[0] * x + v[0] * y, o[1] + u[1] * x + v[1] * y, o[2] + u[2] * x + v[2] * y]; };
-  const rect = (x0, y0, x1, y1) => at.quad(P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), col, 0, ext);
-  for (let i = 0; i < texte.length; i++) {
-    const s = SEGMENTS[+texte[i]], x = -L / 2 + i * (w + ecart), y = hc / 2;
-    if (s.includes('a')) rect(x, y - e, x + w, y);
-    if (s.includes('g')) rect(x, -e / 2, x + w, e / 2);
-    if (s.includes('d')) rect(x, -y, x + w, -y + e);
-    if (s.includes('f')) rect(x, 0, x + e, y);
-    if (s.includes('e')) rect(x, -y, x + e, 0);
-    if (s.includes('b')) rect(x + w - e, 0, x + w, y);
-    if (s.includes('c')) rect(x + w - e, -y, x + w, 0);
+// La roue du tracteur du domaine, sans ses crampons (pneuAgricole les pose) : le flanc bombé, le bourrelet, le rebord clair
+// de la jante, son creux, le voile en cuvette et ses huit ajours, le disque boulonné, le réducteur en saillie. Lissée.
+function roueTracteur(at, P, r, h, rj, n, cote, JA) {
+  const PN = '#1c1c20', FL = '#232327', X = [cote, 0, 0], CR = T.carrosserie, creux = assombrir(JA, 0.72);
+  // [x, rayon] du bord de la bande jusqu'au moyeu, et la teinte de chaque anneau (entre un point et le suivant)
+  const xm = h * 0.72, R = [[h * 0.84, r], [h * 0.98, r * 0.94], [h * 1.03, r * 0.8], [h * 0.93, rj * 1.06], [h * 0.93, rj], [h * 0.5, rj * 0.93], [h * 0.2, rj * 0.66], [h * 0.24, rj * 0.36], [xm, rj * 0.32], [xm + 0.03, rj * 0.2]];
+  const K = [[PN, 0], [FL, 0], [FL, 0], [JA, CR], [creux, CR], [JA, CR], [JA, CR], ['#5a5d64', 0], ['#5a5d64', 0]];
+  for (let i = 0; i < n; i++) {
+    const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2, cy = Math.cos(am), sz = Math.sin(am);
+    at.quad(P(-h * 0.84, r, a0), P(h * 0.84, r, a0), P(h * 0.84, r, a1), P(-h * 0.84, r, a1), PN, 0, [0, cy, sz]);
+    for (let k = 0; k < K.length; k++) {
+      const [xa, ra] = R[k], [xb, rb] = R[k + 1], dx = xb - xa, dr = rb - ra; // (la normale du profil : (-dr, dx), vers le dehors)
+      at.quad(P(xa, ra, a0), P(xb, rb, a0), P(xb, rb, a1), P(xa, ra, a1), K[k][0], K[k][1], [-dr * cote, dx * cy, dx * sz]);
+    }
+    const [xf, rf] = R[R.length - 1]; at.tri(P(xf, rf, a0), P(xf, rf, a1), P(xf, 0, 0), '#5a5d64', 0, X);
+    at.quad(P(-h * 0.84, r, a0), P(-h, r * 0.9, a0), P(-h, r * 0.9, a1), P(-h * 0.84, r, a1), PN, 0, [-cote * 0.7, cy, sz]);
+    at.quad(P(-h, r * 0.9, a0), P(-h * 0.9, rj, a0), P(-h * 0.9, rj, a1), P(-h, r * 0.9, a1), FL, 0, [-cote, 0, 0]);
+    at.tri(P(-h * 0.9, rj, a0), P(-h * 0.9, rj, a1), P(-h * 0.9, 0, 0), '#2b2c30', 0, [-cote, 0, 0]);
+  }
+  // les ajours du voile (des ovales sombres sur la cuvette), les écrous du disque
+  const vo = (t, a) => P(h * (0.5 - 0.3 * t) + 0.006, rj * (0.93 - 0.27 * t), a);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU, L = [];
+    for (let q = 0; q < 8; q++) L.push(vo(0.52 + 0.3 * Math.sin(q / 8 * TAU), a + 0.15 * Math.cos(q / 8 * TAU)));
+    at.poly(L, '#1b1c1f', 0, X);
+    const b = (i + 0.5) / 8 * TAU; barre(at, P(h * 0.2, rj * 0.49, b), P(h * 0.2 + 0.035, rj * 0.49, b), 0.014, '#85888e', CR);
   }
 }
-// une plaque de course (un rectangle aux coins coupés) de l sur ht, centrée en o ; même repère que numero
-function plaqueCourse(at, o, u, v, l, ht, col, ext) {
-  const a = l / 2, b = ht / 2, c = Math.min(a, b) * 0.3;
-  const P = (x, y) => [o[0] + u[0] * x + v[0] * y, o[1] + u[1] * x + v[1] * y, o[2] + u[2] * x + v[2] * y];
-  at.poly([P(-a + c, -b), P(a - c, -b), P(a, -b + c), P(a, b - c), P(a - c, b), P(-a + c, b), P(-a, b - c), P(-a, -b + c)], col, 0, ext);
+
+// Un prisme : le contour convexe [[y, z], ...] tendu de x0 à x1 (les valises de lestage, un flanc, un réservoir)
+function prisme(at, pts, x0, x1, col, ty) {
+  let cy = 0, cz = 0; for (const [y, z] of pts) { cy += y / pts.length; cz += z / pts.length; }
+  for (let i = 0; i < pts.length; i++) {
+    const [ya, za] = pts[i], [yb, zb] = pts[(i + 1) % pts.length];
+    at.quad([x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb], col, ty, [0, (ya + yb) / 2 - cy, (za + zb) / 2 - cz]);
+  }
+  for (const x of [x0, x1]) at.poly(pts.map(([y, z]) => [x, y, z]), col, ty, [x === Math.max(x0, x1) ? 1 : -1, 0, 0]);
+}
+// un rectangle [y0, y1] x [z0, z1] aux coins coupés de c, pour prisme
+const coins = (y0, y1, z0, z1, c) => [[y0, z0 + c], [y0, z1 - c], [y0 + c, z1], [y1 - c, z1], [y1, z1 - c], [y1, z0 + c], [y1 - c, z0], [y0 + c, z0]];
+// Une galette aux coins ronds (le toit de la cabine) : des couches [y, demi-largeur, z arrière, z avant, [couleur, type] de
+// l'anneau jusqu'à la suivante], fermée dessus et dessous
+function galette(at, couches, dessous) {
+  const N = 28, pt = ([y, w, z0, z1], i) => {
+    const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), e = 0.36;
+    return [Math.sign(c) * Math.abs(c) ** e * w, y, (z0 + z1) / 2 + Math.sign(s) * Math.abs(s) ** e * (z1 - z0) / 2];
+  };
+  for (let k = 0; k < couches.length - 1; k++) {
+    const A = couches[k], B_ = couches[k + 1], dw = A[1] - B_[1], dy = B_[0] - A[0];
+    for (let i = 0; i < N; i++) { const am = (i + 0.5) / N * TAU; at.quad(pt(A, i), pt(A, i + 1), pt(B_, i + 1), pt(B_, i), A[4][0], A[4][1], [Math.cos(am) * dy, dw, Math.sin(am) * dy]); }
+  }
+  const H = couches[couches.length - 1], L = i => pt(couches[0], i);
+  for (let i = 0; i < N; i++) {
+    at.tri([0, H[0] + 0.012, (H[2] + H[3]) / 2], pt(H, i), pt(H, i + 1), H[4][0], H[4][1], [0, 1, 0]);
+    at.tri([0, couches[0][0], (couches[0][2] + couches[0][3]) / 2], L(i), L(i + 1), dessous, 0, [0, -1, 0]);
+  }
 }
 // Le garde-boue d'une roue avant, dans le repère de son pivot de direction (la roue au centre : il braque et penche avec
-// elle, sans tourner avec elle) : un arc au-dessus du pneu (R, son rayon ; l, sa largeur), son dessous, ses rebords, et
-// son bras jusqu'à la fusée, du côté intérieur (-cote). Géométrie partagée par tous les tracteurs.
+// elle, sans tourner avec elle) : une lame de plastique au-dessus du pneu (R, son rayon ; l, sa largeur), ses bords
+// retombés, son dessous, et son bras jusqu'à la fusée, du côté intérieur (-cote). Géométrie partagée.
 const GARDE_BOUE_AV = new Map();
 function gardeBoueAvant(cote, R, l, col) {
   const cle = [cote, R, l, col].join();
   if (GARDE_BOUE_AV.has(cle)) return GARDE_BOUE_AV.get(cle);
-  const at = new Atelier(), h = l / 2, arc = [], k = (R - 0.06) / R;
-  for (let i = 0; i <= 10; i++) { const f = (15 + i * 12.5) * Math.PI / 180; arc.push([Math.cos(f) * R, Math.sin(f) * R, f]); }
-  for (let i = 0; i < arc.length - 1; i++) {
-    const [za, ya, fa] = arc[i], [zb, yb] = arc[i + 1], n = [0, Math.sin(fa), Math.cos(fa)];
-    at.quad([-h, ya, za], [h, ya, za], [h, yb, zb], [-h, yb, zb], col, T.carrosserie, n);
-    at.quad([-h, ya - 0.015, za], [h, ya - 0.015, za], [h, yb - 0.015, zb], [-h, yb - 0.015, zb], '#2b2c31', 0, [0, -n[1], -n[2]]);
-    for (const s of [1, -1]) at.quad([s * h, ya, za], [s * h, yb, zb], [s * h, yb * k, zb * k], [s * h, ya * k, za * k], '#1e1e22', T.carrosserie, [s, 0, 0]);
+  const at = new Atelier(), h = l / 2, N = 12;
+  const S = [[-h, R - 0.05], [-h + 0.02, R - 0.012], [-h + 0.07, R], [h - 0.07, R], [h - 0.02, R - 0.012], [h, R - 0.05]];
+  const P = ([x, r], i, d = 0) => { const f = (22 + i * 118 / N) * Math.PI / 180; return [x, Math.sin(f) * (r - d), Math.cos(f) * (r - d)]; };
+  for (let i = 0; i < N; i++) {
+    const f = (22 + (i + 0.5) * 118 / N) * Math.PI / 180, n = [0, Math.sin(f), Math.cos(f)];
+    for (let k = 0; k < S.length - 1; k++) {
+      const dx = S[k + 1][0] - S[k][0], dr = S[k + 1][1] - S[k][1];
+      at.quad(P(S[k], i), P(S[k + 1], i), P(S[k + 1], i + 1), P(S[k], i + 1), col, 0, [-dr, n[1] * dx, n[2] * dx]);
+    }
+    at.quad(P([-h, R - 0.05], i), P([h, R - 0.05], i), P([h, R - 0.05], i + 1), P([-h, R - 0.05], i + 1), '#1a1a1d', 0, [0, -n[1], -n[2]]);
   }
-  barre(at, [-cote * (h + 0.025), R - 0.03, -0.06], [-cote * (h + 0.06), 0.1, -0.06], 0.022, '#2b2b30', 0);
-  const g = fusion(at.geos());
+  for (const [i, sg] of [[0, 1], [N, -1]]) at.poly(S.map(q => P(q, i)), col, 0, sg > 0 ? [0, -1, 0.4] : [0, -1, -0.4]);
+  barre(at, [-cote * (h - 0.02), R - 0.05, -0.05], [-cote * (h + 0.06), 0.1, -0.05], 0.022, '#2b2b30', 0);
+  const g = lisser(fusion(at.geos()));
   GARDE_BOUE_AV.set(cle, g);
   return g;
 }
@@ -566,163 +601,171 @@ function gardeBoueAvant(cote, R, l, col) {
 export function tracteur() {
   const groupe = new THREE.Group();
   const caisse = new THREE.Group(); groupe.add(caisse);
-  const OR = '#e8742a', GRIS = '#3b3d44', FONCE = '#2b2c31', NOIR = '#1e1e22', BLANC = '#f6f4ee', CHROME = '#d6dadf', ACIER = '#2b2b30';
-  const PEINT = T.carrosserie, TERREUX = '#4a4641';
-  const at = new Atelier(), corps = [];
-  const peint = (g, c = OR) => teinter(g, c, PEINT), chrome = g => teinter(g, CHROME, PEINT);
+  const OR = '#7d1f2e', GRIS = '#62656c', FONTE = '#55585e', FONCE = '#3a3c42', PLAST = '#43454b', NOIR = '#1c1d20', CLAIR = '#d9d6cc', TOIT = '#dedbd2', ACIER = '#3a3b41';
+  const PEINT = T.carrosserie, TERREUX = '#4a4641', LAMPE = ['#f4efe2', T.vitre];
+  const at = new Atelier(), atV = new Atelier(), atP = new Atelier(), atPV = new Atelier(), corps = [];
   // les cotes : les roues (rayon, crampons compris, et hauteur de l'essieu ; demi-voie ; largeur du pneu ; position le
-  // long), le plancher du poste, le dessus des trois marches et leur milieu (le long), le dessous du toit, l'arceau
+  // long), le plancher de la cabine, le dessus des trois marches et leur milieu (le long), le dessous du toit
   const RAR = 0.93, XAR = 1.02, LAR = 0.6, ZAR = -0.9, RAV = 0.65, XAV = 0.95, LAV = 0.46, ZAV = 1.55;
-  const F = 1.54, MARCHES = [0.42, 0.8, 1.18], ZM = 0.24, YT = F + 1.82, ZA = -1.2;
+  const F = 1.54, MARCHES = [0.42, 0.8, 1.18], ZM = 0.24, YT = F + 1.66;
+  // la cabine : ses montants avant (ZA), milieu (ZB) et arrière (ZC) ; son flanc, qui s'évase un peu vers le haut
+  const ZA = 0.38, ZB = -0.54, ZC = -1.28, flanc = y => 0.7 + 0.035 * (y - F) / 1.66;
 
-  /* -- capot : sections de la planche de bord (z = 0,28) à la calandre (z = 2,42) ; il s'affine et s'abaisse vers
-     l'avant ; son bossage noir court sur le dessus, bordé d'un liseré blanc */
-  const zs = [0.28, 0.5, 1.6, 1.95, 2.25, 2.42], YB = 1.12;
-  const sec = z => { const t = Math.max(0, z - 1.6) / 0.82; return { w: 0.5 - 0.06 * t, yt: 2.06 - 0.11 * t, b: 0.06 - 0.025 * t }; };
+  /* -- capot : bombé, il plonge vers la calandre et s'arrondit au nez (coque lissée) ; ses bas de flancs remontent derrière
+     les roues avant (le moteur se voit dessous) */
+  const N_ = { z: [0.4, 1.0, 1.4, 1.8, 2.1, 2.28, 2.4, 2.47, 2.505], w: [0.5, 0.495, 0.485, 0.47, 0.455, 0.44, 0.415, 0.38, 0.33], y: [2.16, 2.12, 2.075, 2.01, 1.94, 1.88, 1.82, 1.75, 1.67], b: [1.4, 1.38, 1.34, 1.24, 1.16, 1.13, 1.12, 1.13, 1.16] };
+  const zs = [0.4, 0.7, 1.0, 1.25, 1.5, 1.75, 1.95, 2.12, 2.26, 2.37, 2.44, 2.48, 2.505];
   const capot = coque(at, zs, z => {
-    const { w, yt, b } = sec(z);
-    return [[0, yt + b], [0.19, yt + b], [0.25, yt], [w - 0.13, yt], [w - 0.035, yt - 0.05], [w, yt - 0.16], [w, YB + 0.12], [w - 0.04, YB]];
-  }, (g, k) => k < 2 ? [NOIR, PEINT] : k === 6 ? [FONCE, PEINT] : [OR, PEINT], false);
-  decor(at, capot, 2, 0.28, 2.42, 0, 0.1, 0.003, BLANC, PEINT);
-  // calandre : fond sombre, lamelles, cadre chromé en bas ; deux phares rectangulaires en haut, leur entourage chromé
-  const { w: wc, yt: ytc } = sec(2.42), zc = 2.42 + 0.004;
-  fond(at, capot.A[capot.A.length - 1], '#1d1e22', 0, 1);
-  for (let y = YB + 0.1; y < ytc - 0.32; y += 0.06) plaque(at, -(wc - 0.09), wc - 0.09, y, y + 0.022, zc, 1, '#56595f', PEINT);
-  plaque(at, -(wc - 0.05), wc - 0.05, YB + 0.04, YB + 0.075, zc + 0.002, 1, CHROME, PEINT);
+    const w = itp(N_.z, N_.w, z), y = itp(N_.z, N_.y, z), b = itp(N_.z, N_.b, z), m = y - 0.34;
+    return [[0, y], [w * 0.36, y - 0.005], [w * 0.62, y - 0.022], [w * 0.8, y - 0.055], [w * 0.92, y - 0.11], [w * 0.98, y - 0.19], [w, m], [w, (m + b) / 2], [w * 0.985, b + 0.06], [w * 0.95, b]];
+  }, (g, k) => k === 8 ? [FONCE, PEINT] : [OR, PEINT], false);
+  fond(at, capot.A[0], OR, PEINT, -1); // (contre la cabine)
+  // la ligne d'ouverture du capot, une nervure sombre de chaque côté du dessus
+  decor(at, capot, 2, 0.42, 2.3, 0.3, 0.36, 0.002, '#4f121d', PEINT);
+  // les grilles des flancs : un fond noir qui s'effile vers l'arrière, ses lames
+  decor(at, capot, 6, 1.32, 2.3, z => 0.62 - 0.5 * (z - 1.32) / 0.98, 1, 0.004, NOIR, 0);
+  decor(at, capot, 7, 1.32, 2.3, 0, z => 0.25 + 0.5 * (z - 1.32) / 0.98, 0.004, NOIR, 0);
+  for (let z = 1.46; z < 2.26; z += 0.09) { const v = 0.66 - 0.5 * (z - 1.32) / 0.98; decor(at, capot, 6, z, z + 0.022, v, 1, 0.009, '#3c3f45', PEINT); decor(at, capot, 7, z, z + 0.022, 0, 0.2 + 0.5 * (z - 1.32) / 0.98, 0.009, '#3c3f45', PEINT); }
+  // la calandre : la face du nez, noire, ses lames fines ; les phares en amande aux coins
+  const zc = 2.509;
+  fond(at, capot.A[capot.A.length - 1], '#141518', 0, 1);
+  for (let y = 1.2; y < 1.5; y += 0.042) plaque(at, -0.3, 0.3, y, y + 0.014, zc, 1, '#4b4e55', PEINT);
   for (const s of [1, -1]) {
-    plaque(at, s * 0.13, s * 0.39, ytc - 0.3, ytc - 0.12, zc + 0.002, 1, CHROME, PEINT);
-    plaque(at, s * 0.15, s * 0.37, ytc - 0.28, ytc - 0.14, zc + 0.005, 1, '#f4efe2', T.vitre);
-  }
-  // ouïes à l'avant des flancs ; la bande sombre du bas des flancs et son liseré blanc
-  decor(at, capot, 5, 1.78, 2.32, 0.1, 0.66, 0.004, '#1d1e22', 0);
-  for (let z = 1.82; z < 2.28; z += 0.065) decor(at, capot, 5, z, z + 0.024, 0.1, 0.66, 0.008, '#4a4c54', PEINT);
-  decor(at, capot, 5, 0.28, 2.42, 0.84, 1, 0.003, FONCE, PEINT);
-  decor(at, capot, 5, 0.28, 2.42, 0.78, 0.81, 0.003, BLANC, PEINT);
-  fond(at, capot.A[0], OR, PEINT, -1);
-  // le numéro de course aux flancs du capot (une plaque blanche, des chiffres noirs ; lisible des deux côtés)
-  for (const s of [1, -1]) {
-    const u = [0, 0, -s], v = [0, 1, 0], ext = [s, 0, 0];
-    plaqueCourse(at, [s * 0.504, 1.6, 0.98], u, v, 0.74, 0.46, BLANC, ext);
-    numero(at, '49', [s * 0.508, 1.6, 0.98], u, v, 0.34, NOIR, ext);
-  }
-  // une prise d'air sur le bossage, sa bouche sombre vers l'avant ; à droite, le bouchon de remplissage d'huile
-  {
-    const y0 = 2.118;
-    bloc(at, [[-0.15, y0, 0.62], [0.15, y0, 0.62], [0.15, y0, 1.08], [-0.15, y0, 1.08], [-0.12, y0, 0.66], [0.12, y0, 0.66], [0.12, y0 + 0.11, 1.06], [-0.12, y0 + 0.11, 1.06]], NOIR, PEINT);
-    plaque(at, -0.11, 0.11, y0 + 0.012, y0 + 0.098, 1.07, 1, '#141518', 0);
-  }
-  corps.push(chrome(C(0.05, 0.05, 0.04, 8, CHROME, -0.33, 2.08, 0.5)));
-
-  /* -- deux cheminées d'échappement chromées, de part et d'autre du bossage : la bride, le pare-chaleur et ses colliers, le
-     tube ouvert, le clapet (particules.js : la fumée sort de leur bout, echappements) */
-  const XE = 0.33, ZE = 1.25, YE = 3.24;
-  for (const s of [1, -1]) {
-    const x = s * XE;
-    corps.push(C(0.1, 0.1, 0.05, 10, FONCE, x, 2.085, ZE, 'y', 0, 1));
-    corps.push(chrome(C(0.068, 0.068, YE - 2.1, 10, CHROME, x, (YE + 2.1) / 2, ZE, 'y', 0, 0)), C(0.056, 0.056, 0.01, 10, '#141518', x, YE - 0.03, ZE));
-    corps.push(C(0.088, 0.088, 0.5, 10, '#3d3f45', x, 2.4, ZE, 'y', 0, 1));
-    for (const y of [2.2, 2.6]) corps.push(chrome(C(0.094, 0.094, 0.03, 10, CHROME, x, y, ZE, 'y', 0, 1)));
-    const ch = B(0.15, 0.012, 0.15, '#26272b'); ch.rotateX(0.5); corps.push(deplacer(ch, x, YE + 0.03, ZE - 0.02));
+    at.poly([[s * 0.13, 1.545, zc + 0.001], [s * 0.312, 1.52, zc + 0.001], [s * 0.3, 1.63, zc + 0.001], [s * 0.15, 1.605, zc + 0.001]], '#c9ccd0', PEINT, [0, 0, 1]);
+    at.poly([[s * 0.145, 1.555, zc + 0.003], [s * 0.305, 1.533, zc + 0.003], [s * 0.292, 1.618, zc + 0.003], [s * 0.16, 1.596, zc + 0.003]], ...LAMPE, [0, 0, 1]);
   }
 
-  /* -- dessous : moteur, carter, support avant, essieu avant ; les masses avant en valise (une sur deux orange), leurs
-     poignées, la barre d'appui chromée, le crochet */
-  corps.push(B(0.62, 0.55, 1.95, GRIS, 0, 0.92, 1.28), B(0.5, 0.22, 1.2, TERREUX, 0, 0.56, 1.15));
-  corps.push(B(0.6, 0.5, 0.55, GRIS, 0, 0.93, 2.22));
-  corps.push(B(1.5, 0.14, 0.18, TERREUX, 0, RAV - 0.02, ZAV), C(0.09, 0.09, 0.34, 8, FONCE, 0, RAV + 0.08, ZAV, 'z'));
-  corps.push(B(0.96, 0.12, 0.5, FONCE, 0, 0.74, 2.72));
-  for (let i = 0; i < 9; i++) {
-    const x = -0.42 + i * 0.105;
-    corps.push(i % 2 ? B(0.095, 0.52, 0.44, NOIR, x, 1.06, 2.72) : peint(B(0.095, 0.52, 0.44, OR, x, 1.06, 2.72)));
-    corps.push(B(0.05, 0.06, 0.04, '#141518', x, 1.18, 2.955));
+  /* -- dessous : le moteur entre le capot et le carter (bloc, culasse, filtres, alternateur, poulies), le support avant en
+     fonte, l'essieu, ses moyeux et le vérin de direction */
+  corps.push(B(0.56, 0.56, 1.36, FONTE, 0, 1.12, 1.08), B(0.44, 0.24, 1.2, TERREUX, 0, 0.74, 1.1), B(0.6, 0.1, 1.1, GRIS, 0, 1.3, 1.05));
+  for (const z of [0.72, 0.92]) corps.push(C(0.055, 0.055, 0.2, 10, z < 0.8 ? '#c9c6bd' : '#3a4a5c', 0.36, 1.12, z), C(0.03, 0.03, 0.12, 8, GRIS, 0.32, 1.25, z, 'x'));
+  corps.push(C(0.085, 0.085, 0.16, 12, '#8c8f95', 0.35, 1.2, 1.3, 'z'), C(0.055, 0.055, 0.2, 10, GRIS, -0.36, 1.18, 1.25, 'z'));
+  barre(at, [0.3, 0.98, 0.5], [0.33, 1.02, 1.45], 0.016, NOIR, 0); barre(at, [-0.3, 1.02, 0.5], [-0.33, 0.96, 1.45], 0.016, NOIR, 0);
+  for (const s of [1, -1]) prisme(at, [[0.68, 1.2], [0.6, 1.5], [0.6, 2.05], [0.74, 2.46], [1.16, 2.46], [1.16, 1.95], [0.98, 1.4]], s * 0.2, s * 0.31, FONTE, 0);
+  corps.push(B(0.42, 0.34, 0.5, FONCE, 0, 0.96, 2.2));
+  for (const s of [1, -1]) {
+    bloc(at, [[0, 0.52, 1.44], [s * 0.66, 0.57, 1.47], [s * 0.66, 0.57, 1.63], [0, 0.52, 1.66], [0, 0.74, 1.44], [s * 0.66, 0.7, 1.47], [s * 0.66, 0.7, 1.63], [0, 0.74, 1.66]], TERREUX, 0);
+    corps.push(C(0.12, 0.12, 0.12, 12, FONTE, s * 0.68, RAV, ZAV, 'x'), C(0.05, 0.05, 0.3, 8, FONTE, s * 0.68, RAV, ZAV));
+    barre(at, [s * 0.1, 0.63, 1.38], [s * 0.62, 0.63, 1.36], 0.022, '#9a9da3', PEINT);
   }
-  corps.push(chrome(C(0.028, 0.028, 1.0, 8, CHROME, 0, 1.35, 2.72, 'x')));
-  corps.push(B(0.16, 0.1, 0.2, FONCE, 0, 0.62, 2.98), C(0.03, 0.03, 0.18, 6, '#9a9da3', 0, 0.62, 3.02));
+  corps.push(C(0.045, 0.045, 0.36, 8, FONCE, 0, 0.63, 1.38, 'x'));
+  // les masses avant : huit valises de fonte sur leur support, la poignée creusée dans chacune, la goupille, le crochet
+  corps.push(B(0.5, 0.14, 0.34, FONCE, 0, 0.84, 2.56), B(0.9, 0.1, 0.12, FONCE, 0, 1.0, 2.6));
+  const VALISE = [[0.76, 2.62], [0.76, 2.84], [0.84, 2.92], [1.16, 2.95], [1.25, 2.9], [1.27, 2.74], [1.2, 2.6], [1.02, 2.58]];
+  for (let i = 0; i < 8; i++) { const x = -0.427 + i * 0.122; prisme(at, VALISE, x - 0.054, x + 0.054, i % 2 ? '#5b5e65' : '#54575d', 0); at.quad([x - 0.034, 1.07, 2.947], [x + 0.034, 1.07, 2.947], [x + 0.034, 1.13, 2.953], [x - 0.034, 1.13, 2.953], '#141518', 0, [0, 0, 1]); }
+  corps.push(B(0.14, 0.1, 0.24, FONCE, 0, 0.7, 2.86), C(0.022, 0.022, 0.18, 6, '#9a9da3', 0, 0.7, 2.94));
 
-  /* -- transmission, pont arrière et ses trompettes ; réservoir à droite ; plancher ; trois marches à gauche (dessus à
-     0,42, 0,80 et 1,18 m : gestes.js, MONTEES.tracteur), leurs montants, la main courante sur le garde-boue et la poignée
-     au flanc du tableau de bord ; pédales, leviers */
-  corps.push(B(0.72, 0.74, 1.5, GRIS, 0, 1.13, -0.5));
-  corps.push(C(0.27, 0.27, 0.52, 12, TERREUX, 0, RAR, ZAR, 'x'));
-  for (const s of [1, -1]) corps.push(C(s > 0 ? 0.18 : 0.13, s > 0 ? 0.13 : 0.18, 0.46, 10, TERREUX, s * 0.49, RAR, ZAR, 'x'));
-  corps.push(peint(B(0.32, 0.52, 0.56, NOIR, -0.84, 1.02, 0.36), NOIR), chrome(C(0.055, 0.055, 0.05, 8, CHROME, -0.84, 1.3, 0.5)));
-  corps.push(peint(B(1.32, 0.06, 1.6, FONCE, 0, F - 0.03, -0.44), FONCE));
-  for (let z = -1.14; z < 0.3; z += 0.13) corps.push(B(1.18, 0.012, 0.025, '#4a4c54', 0, F + 0.006, z));
+  /* -- transmission, pont arrière et ses trompettes ; à droite, le réservoir de plastique et le coffre de la batterie ;
+     à gauche, les trois marches (dessus à 0,42, 0,80 et 1,18 m : gestes.js, MONTEES.tracteur) entre leurs montants */
+  corps.push(B(0.6, 0.62, 1.7, FONTE, 0, 1.05, -0.42), B(0.42, 0.2, 1.1, TERREUX, 0, 0.68, -0.1));
+  corps.push(C(0.27, 0.27, 0.52, 14, FONTE, 0, RAR, ZAR, 'x'));
+  for (const s of [1, -1]) corps.push(C(s > 0 ? 0.18 : 0.13, s > 0 ? 0.13 : 0.18, 0.46, 12, FONTE, s * 0.49, RAR, ZAR, 'x'));
+  prisme(at, coins(0.62, 1.4, -0.02, 0.74, 0.09), -0.98, -0.5, PLAST, 0);
+  prisme(at, coins(0.7, 1.3, 0.1, 0.62, 0.05), -0.995, -0.97, '#4c4e55', 0); // (son flanc nervuré)
+  corps.push(C(0.055, 0.055, 0.06, 10, '#141518', -0.84, 1.42, 0.52), B(0.24, 0.2, 0.3, FONCE, 0.52, 1.24, 0.2));
   for (const y of MARCHES) {
     corps.push(B(0.32, 0.04, 0.26, GRIS, 0.78, y - 0.02, ZM));
-    for (let k = -1; k <= 1; k++) corps.push(B(0.28, 0.006, 0.02, '#5a5d66', 0.78, y + 0.002, ZM + k * 0.07));
+    for (let k = -1; k <= 1; k++) corps.push(B(0.28, 0.006, 0.02, '#7c7f86', 0.78, y + 0.002, ZM + k * 0.07));
   }
-  for (const dz of [-0.14, 0.14]) corps.push(B(0.035, F - 0.34, 0.035, ACIER, 0.93, (F + 0.34) / 2, ZM + dz));
-  barre(at, [0.78, 1.55, -0.04], [0.78, 2.42, -0.3], 0.018, ACIER, 0);
-  barre(at, [0.78, 2.42, -0.3], [0.78, 1.94, -0.56], 0.018, ACIER, 0);
-  barre(at, [0.36, F + 0.18, 0.3], [0.36, F + 0.56, 0.27], 0.016, ACIER, 0);
-  for (const s of [1, -1]) { const p = B(0.1, 0.02, 0.14, '#4a4c54'); p.rotateX(-0.6); corps.push(deplacer(p, s * 0.17, F + 0.09, -0.08)); }
-  for (const [x, z, c] of [[0.36, -0.5, '#d23a2a'], [0.32, -0.36, '#e0b13a'], [-0.34, -0.45, ACIER]]) {
-    barre(at, [x, F, z], [x + 0.02, F + 0.48, z + 0.06], 0.012, ACIER, 0);
-    corps.push(C(0.032, 0.032, 0.05, 8, c, x + 0.02, F + 0.5, z + 0.06));
-  }
+  for (const dz of [-0.14, 0.14]) corps.push(B(0.035, 1.12, 0.035, ACIER, 0.93, 0.9, ZM + dz));
+  // la main courante basse, sur le nez du garde-boue (la portière passe au-dessus) ; celle du montant, dans l'ouverture
+  barre(at, [0.95, 1.6, -0.08], [0.95, 1.745, -0.12], 0.014, ACIER, 0); barre(at, [0.95, 1.745, -0.12], [0.95, 1.745, -0.3], 0.014, ACIER, 0);
+  barre(at, [0.64, 2.05, -0.47], [0.65, 2.6, -0.47], 0.015, '#c8a13a', 0);
 
-  /* -- planche de bord : capot de colonne, compteurs tournés vers le conducteur, colonne de direction */
-  bloc(at, [[-0.3, F, 0.0], [0.3, F, 0.0], [0.3, F, 0.3], [-0.3, F, 0.3], [-0.21, F + 0.5, 0.03], [0.21, F + 0.5, 0.03], [0.21, F + 0.5, 0.24], [-0.21, F + 0.5, 0.24]], OR, PEINT);
-  {
-    const n = [0, 0.42, -1], q = (x, y, z) => [x, y, z];
-    at.quad(q(-0.2, F + 0.26, 0.0), q(0.2, F + 0.26, 0.0), q(0.2, F + 0.48, 0.02), q(-0.2, F + 0.48, 0.02), '#1d1f24', 0, n);
-    for (const x of [-0.09, 0.09]) at.poly(Array.from({ length: 8 }, (_, i) => [x + Math.cos(i / 8 * TAU) * 0.06, F + 0.37 + Math.sin(i / 8 * TAU) * 0.06, -0.004]), '#e8e4dc', 0, n);
-  }
-  barre(at, [0, F + 0.38, 0.04], [0, F + 0.63, -0.15], 0.03, '#222', 0);
-
-  /* -- garde-boue arrière, larges : un arc au-dessus de chaque roue (orange, barré d'une bande noire), son dessous, son
-     rebord ; sa joue intérieure jusqu'au plancher ; le phare de travail dessus, vers l'arrière ; les feux arrière sur une
-     patte, derrière lui (rouge, orange et blanc : le stop et le recul s'y allument) */
-  const R = 1.05, xi = 0.68, xo = 1.38, arc = [];
-  for (let i = 0; i <= 14; i++) { const f = (25 + i * 150 / 14) * Math.PI / 180; arc.push([ZAR + R * Math.cos(f), RAR + R * Math.sin(f), f]); }
+  /* -- la cabine : le plancher, les montants noirs, la cloison avant de part et d'autre du capot, la traverse et le bas de
+     l'arrière ; les vitres à part (MAT_VITRE) ; à gauche, la portière sur sa charnière avant */
+  corps.push(B(1.36, 0.08, 1.7, FONCE, 0, F - 0.04, -0.46), B(1.26, 0.012, 1.0, '#33353a', 0, F + 0.006, -0.1));
+  const X_ = (s, y, z, d = 0) => [s * (flanc(y) + d), y, z];
+  // le bas de la portière : droit au-dessus des marches, puis l'arc du garde-boue
+  const yG = z => Math.max(1.5, RAR + Math.sqrt(Math.max(0, 1.1 * 1.1 - (z - ZAR) ** 2)));
+  const BAS = [ZA - 0.03, 0.06, -0.06, -0.18, -0.34, ZB + 0.05].map(z => [z, yG(z)]), HAUT_V = YT - 0.05;
   for (const s of [1, -1]) {
-    for (let i = 0; i < arc.length - 1; i++) {
-      const [za, ya, fa] = arc[i], [zb, yb] = arc[i + 1], n = [0, Math.sin(fa), Math.cos(fa)];
-      for (const [x0, x1, c] of [[xi, 0.95, OR], [0.95, 1.12, NOIR], [1.12, xo, OR]]) at.quad([s * x0, ya, za], [s * x1, ya, za], [s * x1, yb, zb], [s * x0, yb, zb], c, PEINT, n);
-      at.quad([s * xi, ya - 0.02, za], [s * xo, ya - 0.02, za], [s * xo, yb - 0.02, zb], [s * xi, yb - 0.02, zb], FONCE, 0, [0, -n[1], -n[2]]);
-      const ra = (R - 0.08) / R;
-      at.quad([s * xo, ya, za], [s * xo, yb, zb], [s * xo, RAR + (yb - RAR) * ra, ZAR + (zb - ZAR) * ra], [s * xo, RAR + (ya - RAR) * ra, ZAR + (za - ZAR) * ra], NOIR, PEINT, [s, 0, 0]);
+    barre(at, X_(s, F - 0.04, ZA + 0.02), X_(s, YT, ZA), 0.034, NOIR, PEINT);
+    barre(at, X_(s, 1.9, ZB), X_(s, YT, ZB), 0.03, NOIR, PEINT);
+    barre(at, X_(s, 1.9, ZC, -0.03), X_(s, YT, ZC, -0.03), 0.036, NOIR, PEINT);
+    // le pare-brise descend de chaque côté du capot ; dessous, la cloison
+    at.quad(X_(s, F - 0.08, ZA + 0.03, -0.02), [s * 0.4, F - 0.08, ZA + 0.03], [s * 0.4, 1.72, ZA + 0.03], X_(s, 1.72, ZA + 0.03, -0.02), FONCE, 0, [0, 0, 1]);
+    atV.quad(X_(s, 1.72, ZA + 0.02, -0.03), [s * 0.5, 1.72, ZA + 0.02], [s * 0.5, 2.17, ZA + 0.02], X_(s, 2.17, ZA + 0.02, -0.03), VITRE, undefined, [0, 0, 1]);
+    // la vitre de custode, au-dessus du garde-boue
+    atV.poly([[ZB, HAUT_V], [ZB, 1.95], [-0.72, 2.01], [ZAR, 2.03], [-1.08, 2.01], [ZC, 1.95], [ZC, HAUT_V]].map(([z, y]) => X_(s, y, z)), VITRE, undefined, [s, 0, 0]);
+    barre(at, X_(s, 1.97, ZB), X_(s, 2.01, ZAR), 0.016, NOIR, 0); barre(at, X_(s, 2.01, ZAR), X_(s, 1.95, ZC), 0.016, NOIR, 0);
+    // la portière (à gauche, à part) et son pendant fixe à droite : une grande vitre dans son cadre fin
+    const a = s > 0 ? atP : at, v = s > 0 ? atPV : atV, C_ = [[ZA - 0.03, HAUT_V], ...BAS, [ZB + 0.05, HAUT_V]].map(([z, y]) => X_(s, y, z, 0.012));
+    v.poly(C_, VITRE, undefined, [s, 0, 0]);
+    for (let i = 0; i < C_.length; i++) barre(a, C_[i], C_[(i + 1) % C_.length], 0.017, NOIR, PEINT);
+    if (s > 0) { barre(a, X_(s, 2.0, -0.45, 0.05), X_(s, 2.13, -0.45, 0.05), 0.014, '#85888e', PEINT); barre(a, X_(s, 1.62, 0.22, -0.03), X_(s, 2.2, 0.22, -0.03), 0.012, ACIER, 0); }
+  }
+  atV.quad(X_(1, 2.17, ZA + 0.02, -0.03), X_(-1, 2.17, ZA + 0.02, -0.03), X_(-1, HAUT_V, ZA + 0.01, -0.03), X_(1, HAUT_V, ZA + 0.01, -0.03), VITRE, undefined, [0, 0, 1]);
+  atV.quad(X_(1, 1.98, ZC, -0.05), X_(-1, 1.98, ZC, -0.05), X_(-1, HAUT_V, ZC, -0.05), X_(1, HAUT_V, ZC, -0.05), VITRE, undefined, [0, 0, -1]);
+  corps.push(B(1.3, 0.46, 0.05, FONCE, 0, 1.74, ZC), B(1.34, 0.05, 0.06, NOIR, 0, YT - 0.03, ZA), B(1.34, 0.05, 0.06, NOIR, 0, YT - 0.03, ZC));
+  for (const s of [1, -1]) { corps.push(B(0.05, 0.05, 1.62, NOIR, s * 0.72, YT - 0.03, -0.45)); prisme(at, [[F, ZB - 0.02], [1.93, ZB - 0.02], [1.98, ZAR], [1.93, ZC], [F, ZC]], s * 0.6, s * 0.67, '#33353a', 0); }
+  // l'essuie-glace, garé en bas du pare-brise
+  barre(at, [0.05, 2.2, ZA + 0.045], [0.5, 2.26, ZA + 0.045], 0.008, NOIR, 0);
+  // le toit, une coque claire aux coins ronds, qui déborde ; les projecteurs dans son bandeau, devant et derrière ; les
+  // rétroviseurs pendus à ses coins, sur leurs bras ; le gyrophare
+  const Z0 = -1.52, Z1 = 0.6, YH = YT + 0.21;
+  galette(at, [[YT, 0.77, Z0 + 0.05, Z1 - 0.05, [NOIR, PEINT]], [YT + 0.04, 0.83, Z0, Z1, [NOIR, PEINT]], [YT + 0.12, 0.835, Z0, Z1, [TOIT, PEINT]], [YT + 0.165, 0.81, Z0 + 0.03, Z1 - 0.04, [TOIT, PEINT]], [YT + 0.195, 0.72, Z0 + 0.12, Z1 - 0.14, [TOIT, PEINT]]], '#5d5f64');
+  for (const s of [1, -1]) {
+    for (const x of [0.46, 0.64]) corps.push(B(0.15, 0.075, 0.04, FONCE, s * x, YT + 0.08, Z1 - 0.01), teinter(B(0.12, 0.052, 0.01, LAMPE[0], s * x, YT + 0.08, Z1 + 0.012), ...LAMPE));
+    corps.push(B(0.15, 0.075, 0.04, FONCE, s * 0.58, YT + 0.08, Z0 + 0.01), teinter(B(0.12, 0.052, 0.01, LAMPE[0], s * 0.58, YT + 0.08, Z0 - 0.012), ...LAMPE));
+    barre(at, [s * 0.74, YT + 0.03, 0.46], [s * 1.0, YT - 0.06, 0.68], 0.013, NOIR, 0); barre(at, [s * 1.0, YT - 0.06, 0.68], [s * 1.0, YT - 0.5, 0.68], 0.011, NOIR, 0);
+    prisme(at, coins(YT - 0.48, YT - 0.12, 0.665, 0.71, 0.012), s * 0.91, s * 1.09, NOIR, PEINT);
+    at.quad([s * 0.925, YT - 0.46, 0.663], [s * 1.075, YT - 0.46, 0.663], [s * 1.075, YT - 0.14, 0.663], [s * 0.925, YT - 0.14, 0.663], '#8ea2b4', T.vitre, [0, 0, -1]);
+  }
+  corps.push(C(0.06, 0.07, 0.04, 10, ACIER, 0.6, YH - 0.02, -1.2), C(0.05, 0.055, 0.1, 10, '#e88a2a', 0.6, YH + 0.05, -1.2));
+
+  /* -- l'échappement : un tube fin et sombre qui sort du capot à droite et longe le montant avant de la cabine, dans son
+     pare-chaleur ajouré, le bout coupé en biseau (particules.js : la fumée en sort, echappement) */
+  const XE = -0.8, ZE = 0.5, YE = YT + 0.1;
+  barre(at, [-0.47, 1.62, 0.62], [-0.72, 1.66, 0.56], 0.036, '#4b4742', 0);
+  corps.push(C(0.036, 0.036, YE - 1.62, 10, '#55565a', XE, (YE + 1.62) / 2, ZE, 'y', 0, 0), C(0.03, 0.03, 0.01, 8, '#101114', XE, YE - 0.012, ZE));
+  corps.push(C(0.058, 0.058, 0.95, 12, '#2f3035', XE, 2.2, ZE, 'y', 0, 2)); // (le pot, sur le montant)
+  for (const y of [1.86, 2.0, 2.14, 2.28, 2.42, 2.56]) for (const a of [-0.9, 0, 0.9]) { const c = Math.cos(a), k = Math.sin(a), e = 0.0595, q = 0.016; at.quad([XE - c * e - k * q, y - 0.045, ZE + k * e - c * q], [XE - c * e + k * q, y - 0.045, ZE + k * e + c * q], [XE - c * e + k * q, y + 0.045, ZE + k * e + c * q], [XE - c * e - k * q, y + 0.045, ZE + k * e - c * q], '#101114', 0, [-c, 0, k]); }
+  for (const y of [1.78, 2.64]) barre(at, [XE, y, ZE], [-0.7, y, ZA + 0.02], 0.014, ACIER, 0);
+
+  /* -- dedans : la colonne et le tableau de bord, son compte-tours et ses jauges ; les pédales ; la console de droite, ses
+     leviers, le joystick de l'accoudoir, l'écran ; le siège suspendu, galbé */
+  prisme(at, [[F, 0.04], [F, 0.34], [F + 0.5, 0.34], [F + 0.56, 0.22], [F + 0.5, 0.05]], -0.2, 0.2, '#2f3136', 0);
+  {
+    const n = [0, 0.3, -1];
+    at.quad([-0.17, F + 0.27, 0.041], [0.17, F + 0.27, 0.041], [0.17, F + 0.48, 0.044], [-0.17, F + 0.48, 0.044], '#15171b', 0, n);
+    for (const [x, r] of [[0, 0.068], [-0.115, 0.036], [0.115, 0.036]]) at.poly(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i / 10 * TAU) * r, F + 0.38 + Math.sin(i / 10 * TAU) * r, 0.037]), '#dfe2e0', 0, n);
+  }
+  barre(at, [0, F + 0.4, 0.05], [0, F + 0.63, -0.15], 0.028, '#222', 0);
+  barre(at, [0.3, F + 0.02, 0.3], [0.36, F + 0.5, 0.29], 0.014, ACIER, 0); // (la poignée du tableau de bord, à la montée)
+  for (const [x, w] of [[0.24, 0.09], [-0.16, 0.08], [-0.27, 0.08]]) { const p = B(w, 0.02, 0.14, '#5a5d63'); p.rotateX(-0.6); corps.push(deplacer(p, x, F + 0.09, 0.0)); }
+  prisme(at, [[F, -0.98], [F, 0.1], [F + 0.34, 0.04], [F + 0.46, -0.3], [F + 0.46, -0.98]], -0.62, -0.38, '#33353a', 0);
+  for (const [x, z, c] of [[-0.44, -0.16, '#c23a2a'], [-0.5, -0.16, '#d8b13a'], [-0.56, -0.16, NOIR]]) { barre(at, [x, F + 0.4, z], [x, F + 0.52, z + 0.03], 0.008, ACIER, 0); corps.push(C(0.018, 0.018, 0.04, 8, c, x, F + 0.53, z + 0.03)); }
+  barre(at, [-0.5, F + 0.4, 0.02], [-0.5, F + 0.74, 0.08], 0.012, ACIER, 0); corps.push(B(0.2, 0.15, 0.025, '#15171b', -0.5, F + 0.8, 0.08), B(0.17, 0.12, 0.004, '#2f6f78', -0.5, F + 0.8, 0.065));
+  corps.push(C(0.12, 0.16, 0.14, 12, NOIR, 0, F + 0.07, -0.66), B(0.4, 0.04, 0.4, FONCE, 0, F + 0.15, -0.64));
+  prisme(at, [[F + 0.16, -0.86], [F + 0.16, -0.42], [F + 0.2, -0.36], [F + 0.255, -0.37], [F + 0.26, -0.5], [F + 0.25, -0.86]], -0.25, 0.25, '#3a3d44', 0);
+  for (const [x0, x1, d] of [[-0.24, 0.24, 0], [-0.25, -0.15, 0.035], [0.15, 0.25, 0.035]]) prisme(at, [[F + 0.24, -0.96], [F + 0.24, -0.85 + d], [F + 0.55, -0.88 + d], [F + 0.8, -0.93 + d], [F + 0.86, -0.98], [F + 0.82, -1.04], [F + 0.4, -0.99]], x0, x1, d ? '#2b2d32' : '#3a3d44', 0);
+  prisme(at, coins(F + 0.89, F + 1.06, -1.05, -0.97, 0.02), -0.12, 0.12, '#2b2d32', 0); barre(at, [0, F + 0.8, -1.0], [0, F + 0.92, -1.01], 0.02, NOIR, 0);
+  for (const s of [1, -1]) corps.push(B(0.07, 0.05, s < 0 ? 0.42 : 0.32, '#2a2a2e', s * 0.3, F + 0.44, s < 0 ? -0.62 : -0.68), B(0.03, 0.2, 0.05, '#2a2a2e', s * 0.29, F + 0.34, -0.84));
+  corps.push(C(0.018, 0.022, 0.1, 8, NOIR, -0.3, F + 0.51, -0.46));
+
+  /* -- garde-boue arrière : la tôle peinte au-dessus de chaque roue, son élargisseur de plastique noir au bord retombé, son
+     dessous, sa joue intérieure jusqu'au plancher ; les feux arrière sur une patte (rouge, orange et blanc : le stop et le
+     recul s'y allument), un clignotant devant */
+  const R = 1.05, xi = 0.68, NA = 18, QG = [[xi, R], [1.12, R], [1.14, R + 0.012], [1.3, R + 0.004], [1.36, R - 0.03], [1.38, R - 0.09]];
+  const pg = (s, [x, r], i) => { const f = (25 + i * 150 / NA) * Math.PI / 180; return [s * x, RAR + r * Math.sin(f), ZAR + r * Math.cos(f)]; };
+  for (const s of [1, -1]) {
+    for (let i = 0; i < NA; i++) {
+      const f = (25 + (i + 0.5) * 150 / NA) * Math.PI / 180, n = [0, Math.sin(f), Math.cos(f)];
+      for (let k = 0; k < QG.length - 1; k++) { const dx = QG[k + 1][0] - QG[k][0], dr = QG[k + 1][1] - QG[k][1]; at.quad(pg(s, QG[k], i), pg(s, QG[k + 1], i), pg(s, QG[k + 1], i + 1), pg(s, QG[k], i + 1), k ? PLAST : OR, k ? 0 : PEINT, [-dr * s, n[1] * dx, n[2] * dx]); }
+      at.quad(pg(s, [xi, R - 0.03], i), pg(s, [1.38, R - 0.09], i), pg(s, [1.38, R - 0.09], i + 1), pg(s, [xi, R - 0.03], i + 1), '#1a1a1d', 0, [0, -n[1], -n[2]]);
     }
-    const joue = arc.filter(([, y]) => y > F).map(([z, y]) => [s * xi, y, z]);
+    for (const [i, sg] of [[0, 1], [NA, -1]]) at.poly([...QG.map(q => pg(s, q, i)), pg(s, [xi, R - 0.09], i)], PLAST, 0, [0, -0.7, sg]);
+    const joue = []; for (let i = 0; i <= NA; i++) { const q = pg(s, QG[0], i); if (q[1] > F) joue.push(q); }
     at.poly([...joue, [s * xi, F, joue[joue.length - 1][2]], [s * xi, F, joue[0][2]]], OR, PEINT, [-s, 0, 0]);
-    corps.push(B(0.14, 0.1, 0.09, ACIER, s * 1.18, 1.85, -1.52), teinter(B(0.11, 0.07, 0.01, '#f4efe2', s * 1.18, 1.85, -1.57), '#f4efe2', T.vitre));
     corps.push(B(0.03, 0.18, 0.03, ACIER, s * 1.24, 1.06, -1.95), B(0.28, 0.1, 0.06, '#24262a', s * 1.24, 1.12, -1.99));
     for (const [dx, c] of [[0.08, '#9a1820'], [0, '#d07a22'], [-0.08, '#d9d6cc']]) corps.push(B(0.07, 0.07, 0.01, c, s * (1.24 + dx), 1.12, -2.022));
+    corps.push(B(0.12, 0.05, 0.03, '#d07a22', s * 1.24, 1.5, -0.02)); // (posé au nez de l'élargisseur)
   }
-
-  /* -- siège suspendu (noir, passepoils orange) : soufflet, coussin, dossier incliné, accoudoirs */
-  corps.push(B(0.28, 0.16, 0.28, NOIR, 0, F + 0.08, -0.66), B(0.52, 0.1, 0.48, '#2a2a2e', 0, F + 0.22, -0.62));
-  bloc(at, [[-0.25, F + 0.26, -0.82], [0.25, F + 0.26, -0.82], [0.25, F + 0.26, -0.94], [-0.25, F + 0.26, -0.94], [-0.23, F + 0.82, -0.9], [0.23, F + 0.82, -0.9], [0.23, F + 0.82, -1.01], [-0.23, F + 0.82, -1.01]], '#2a2a2e', 0);
-  for (const s of [1, -1]) {
-    corps.push(B(0.06, 0.05, 0.32, '#2a2a2e', s * 0.28, F + 0.42, -0.66), B(0.03, 0.16, 0.03, '#2a2a2e', s * 0.28, F + 0.32, -0.8));
-    barre(at, [s * 0.236, F + 0.3, -0.826], [s * 0.216, F + 0.8, -0.906], 0.013, OR, PEINT);
-  }
-
-  /* -- arceau à deux montants, derrière le siège ; toit pare-soleil, ses jambes de force ; rétroviseurs. Sur le toit : la
-     rampe de six phares, deux phares de travail vers l'arrière, le gyrophare, le numéro de course (lu de derrière) et deux
-     bandes noires */
-  const H = YT - F, YH = YT + 0.15; // (YH : le dessus du toit)
-  for (const s of [1, -1]) {
-    corps.push(C(0.05, 0.05, H, 8, ACIER, s * 0.62, F + H / 2, ZA), B(0.16, 0.05, 0.16, ACIER, s * 0.62, F + 0.02, ZA));
-    barre(at, [s * 0.62, F + 1.32, ZA], [s * 0.62, YT - 0.02, -0.4], 0.024, ACIER, 0);
-    barre(at, [s * 0.62, F + 1.2, ZA], [s * 0.96, F + 1.26, -0.98], 0.013, ACIER, 0);
-    corps.push(B(0.17, 0.22, 0.03, ACIER, s * 0.98, F + 1.28, -0.96));
-    at.quad([s * 0.905, F + 1.18, -0.944], [s * 1.055, F + 1.18, -0.944], [s * 1.055, F + 1.38, -0.944], [s * 0.905, F + 1.38, -0.944], '#8ea2b4', T.vitre, [0, 0, 1]);
-    corps.push(B(0.14, 0.09, 0.08, ACIER, s * 0.55, YT - 0.06, -1.47), teinter(B(0.11, 0.065, 0.01, '#f4efe2', s * 0.55, YT - 0.06, -1.512), '#f4efe2', T.vitre));
-    at.quad([s * 0.56, YH + 0.003, -1.4], [s * 0.66, YH + 0.003, -1.4], [s * 0.66, YH + 0.003, 0.18], [s * 0.56, YH + 0.003, 0.18], NOIR, PEINT, [0, 1, 0]);
-  }
-  corps.push(C(0.05, 0.05, 1.28, 8, ACIER, 0, YT - 0.03, ZA, 'x'));
-  corps.push(B(1.62, 0.05, 1.98, ACIER, 0, YT + 0.025, -0.5), peint(B(1.68, 0.07, 2.04, OR, 0, YT + 0.085, -0.5)), peint(B(1.56, 0.03, 1.92, OR, 0, YT + 0.135, -0.5)));
-  corps.push(B(1.36, 0.1, 0.12, '#1f2024', 0, YH + 0.09, 0.33));
-  for (const s of [1, -1]) corps.push(B(0.05, 0.05, 0.06, ACIER, s * 0.58, YH + 0.02, 0.33));
-  for (let i = 0; i < 6; i++) corps.push(teinter(B(0.17, 0.065, 0.01, '#f4efe2', -0.55 + i * 0.22, YH + 0.09, 0.395), '#f4efe2', T.vitre));
-  corps.push(C(0.07, 0.08, 0.04, 10, ACIER, 0.6, YH + 0.02, -1.2), C(0.055, 0.06, 0.1, 10, '#e88a2a', 0.6, YH + 0.09, -1.2));
-  plaqueCourse(at, [0, YH + 0.003, -0.62], [-1, 0, 0], [0, 0, 1], 0.9, 0.72, BLANC, [0, 1, 0]);
-  numero(at, '49', [0, YH + 0.006, -0.62], [-1, 0, 0], [0, 0, 1], 0.52, NOIR, [0, 1, 0]);
 
   /* -- arrière : relevage trois points (bras inférieurs, chandelles, bras de relevage et leurs vérins, troisième point,
-     tous sous le plateau), protection de prise de force ; plateau pour les cartons, ses ridelles, son cadre ; plaque */
+     tous sous le plateau), protection et bout cannelé de la prise de force ; plateau pour les cartons, ses ridelles, son
+     cadre ; plaque */
   for (const s of [1, -1]) {
     barre(at, [s * 0.32, 0.72, -1.15], [s * 0.4, 0.95, -2.1], 0.03, FONCE, 0);
     barre(at, [s * 0.3, 1.2, -1.25], [s * 0.36, 1.12, -1.7], 0.026, GRIS, 0);
@@ -731,7 +774,7 @@ export function tracteur() {
     corps.push(B(0.06, 0.31, 0.06, FONCE, s * 0.4, 1.105, -2.1));
   }
   barre(at, [0, 1.2, -1.27], [0, 1.14, -2.0], 0.032, FONCE, 0);
-  corps.push(C(0.15, 0.15, 0.3, 8, FONCE, 0, 0.84, -1.38, 'z'));
+  corps.push(C(0.15, 0.15, 0.3, 10, FONCE, 0, 0.84, -1.38, 'z'), C(0.03, 0.03, 0.34, 8, '#9a9da3', 0, 0.84, -1.42, 'z'));
   corps.push(B(1.3, 0.08, 0.78, '#56585f', 0, 1.3, -1.86), B(0.86, 0.06, 0.06, FONCE, 0, 1.24, -2.1));
   corps.push(B(0.06, 0.3, 0.78, '#56585f', 0.62, 1.45, -1.86), B(0.06, 0.3, 0.78, '#56585f', -0.62, 1.45, -1.86));
   corps.push(B(0.58, 0.16, 0.03, FONCE, 0, 1.12, -2.26)); immat(at, 1.055, -2.278, -1);
@@ -740,26 +783,32 @@ export function tracteur() {
   corps.push(B(0.22, 0.12, 0.75, FONCE, 0, 0.62, -1.6));
   corps.push(B(0.2, 0.05, 0.36, FONCE, 0, 0.62, -2.05), B(0.2, 0.05, 0.24, FONCE, 0, 0.48, -2.1), B(0.2, 0.19, 0.06, FONCE, 0, 0.55, -1.9), C(0.022, 0.022, 0.26, 6, '#9a9da3', 0, 0.6, -2.2));
 
-  const c = new THREE.Mesh(fusion([...at.geos(), ...corps]), MAT); c.castShadow = true; c.receiveShadow = true; caisse.add(c);
+  const mk = (g, mat, parent) => { const m = fixe(new THREE.Mesh(g, mat)); if (mat !== MAT_VITRE) { m.castShadow = true; m.receiveShadow = true; } parent.add(m); return m; };
+  mk(lisser(fusion([...at.geos(), ...corps])), MAT_LISSE, caisse);
+  mk(fusion(atV.geos()), MAT_VITRE, caisse);
+  // la portière : ses pièces ramenées à sa charnière (le montant avant)
+  const porte = new THREE.Group(), XP = flanc(F) + 0.012, ZP = ZA - 0.03; porte.position.set(XP, 0, ZP); caisse.add(porte);
+  const gond = g => { const P = g.attributes.position.array; for (let i = 0; i < P.length; i += 3) { P[i] -= XP; P[i + 2] -= ZP; } return g; };
+  mk(lisser(gond(fusion(atP.geos()))), MAT_LISSE, porte); mk(gond(fusion(atPV.geos())), MAT_VITRE, porte);
 
   // volant : incliné vers le conducteur, il tourne autour de sa colonne (tm.volant.rotation.y)
   const YV = F + 0.66;
   const support = new THREE.Group(); support.position.set(0, YV - 0.02, -0.16); support.rotation.x = -0.55; caisse.add(support);
-  const jante = teinter(new THREE.TorusGeometry(0.19, 0.022, 4, 14).rotateX(Math.PI / 2), '#1f1f23');
+  const jante = teinter(new THREE.TorusGeometry(0.19, 0.02, 6, 20).rotateX(Math.PI / 2), '#1f1f23');
   const volant = new THREE.Mesh(fusion([
     jante,
     B(0.36, 0.025, 0.04, '#2a2a2e'), B(0.04, 0.025, 0.2, '#2a2a2e', 0, 0, -0.09),
-    C(0.045, 0.045, 0.05, 8, OR, 0, 0.01, 0),
+    C(0.045, 0.045, 0.05, 10, '#3b3d43', 0, 0.01, 0),
   ]), MAT);
   support.add(volant); // sans ombre portée : sous le toit, elle ne se voit pas
 
-  // roues : une géométrie par côté (jante vers l'extérieur), partagée par tous les tracteurs ; les crampons dépassent de
-  // 7 cm (6 à l'avant) : la bande à 0,86 m (0,595), 0,93 m (0,65) crampons compris. Les garde-boue avant sur les pivots.
-  const AR = { crampon: 0.04, jante: OR, rj: 0.52, course: true }, AV = { crampon: 0.032, jante: OR, rj: 0.55, course: true };
+  // roues : une géométrie par côté (jante vers l'extérieur) ; les crampons dépassent de 7 cm (6 à l'avant) : la bande à
+  // 0,86 m (0,595), 0,93 m (0,65) crampons compris. Les garde-boue avant sur les pivots.
+  const AR = { crampon: 0.04, jante: CLAIR, rj: 0.55, reel: true }, AV = { crampon: 0.032, jante: CLAIR, rj: 0.56, reel: true };
   const { rouesAr, rouesAv, pivots, essieu } = roues(groupe,
-    [pneuAgricole(0.86, LAR, 24, 1, 22, AR), pneuAgricole(0.86, LAR, 24, -1, 22, AR), pneuAgricole(0.595, LAV, 20, 1, 17, AV), pneuAgricole(0.595, LAV, 20, -1, 17, AV)],
-    XAR, RAR, ZAR, XAV, RAV, ZAV);
-  for (let k = 0; k < 2; k++) { const g = fixe(new THREE.Mesh(gardeBoueAvant(k ? -1 : 1, 0.73, 0.54, OR), MAT)); g.castShadow = true; pivots[k].add(g); }
+    [pneuAgricole(0.86, LAR, 28, 1, 21, AR), pneuAgricole(0.86, LAR, 28, -1, 21, AR), pneuAgricole(0.595, LAV, 24, 1, 17, AV), pneuAgricole(0.595, LAV, 24, -1, 17, AV)],
+    XAR, RAR, ZAR, XAV, RAV, ZAV, XAV, MAT_LISSE);
+  for (let k = 0; k < 2; k++) { const g = fixe(new THREE.Mesh(gardeBoueAvant(k ? -1 : 1, 0.73, 0.52, PLAST), MAT_LISSE)); g.castShadow = true; g.receiveShadow = true; pivots[k].add(g); }
 
   // jusqu'à 18 cartons sur le plateau, en 6 colonnes de 3 (3 de large, 2 de profondeur) ; posés sur la caisse, ils
   // roulent et tanguent avec elle. On charge et on décharge par le côté ou par l'arrière (chargeur : où l'on se tient,
@@ -780,17 +829,18 @@ export function tracteur() {
   };
   // la montée (gestes.js : MONTEES.tracteur) : le dessus des marches, le plancher, où se posent les pieds (x, le milieu des
   // marches en z) ; où vont les mains : le montant avant des marches (deux hauteurs), la poignée du tableau de bord, la main
-  // courante (trois hauteurs), le volant
+  // courante du garde-boue puis celle du montant de la cabine (deux hauteurs), le volant
   const montee = {
     M: MARCHES, F, x: 0.85, z: ZM,
-    mains: { montant: [[0.95, 1.12, ZM + 0.15], [0.95, 1.48, ZM + 0.15]], tableau: [0.37, F + 0.38, 0.29], rampe: [[0.78, 1.66, -0.073], [0.78, 2.0, -0.174], [0.78, 2.33, -0.273]], volant: [0.2, YV - 0.04, -0.16] },
+    mains: { montant: [[0.95, 1.12, ZM + 0.15], [0.95, 1.42, ZM + 0.15]], tableau: [0.36, F + 0.46, 0.29], rampe: [[0.95, 1.76, -0.16], [0.66, 2.12, -0.46], [0.66, 2.42, -0.46]], volant: [0.2, YV - 0.04, -0.16] },
   };
   return {
     groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant, cartons, chargeur, ridelle, siege: new THREE.Vector3(0, F - 0.62, -0.62), attelage: new THREE.Vector3(0, 0.55, -2.2),
     dims, montee, volantCentre: new THREE.Vector3(0, YV, -0.18), volantRayon: 0.2, volantInclinaison: -0.55,
-    echappements: [[XE, YE + 0.06, ZE], [-XE, YE + 0.06, ZE]],
-    phares: eclairage({ av: [0.26, ytc - 0.21, zc + 0.01], ar: [1.32, 1.12, -2.03], halo: 0.22, plus: [0.11, 0.33, 0.55].map(x => [x, YH + 0.09, 0.405, 0.15]) }, caisse, groupe),
-    feux: feuxDomaine(caisse, [[0.07, 0.07, 0.012, 1.32, 1.12, -2.028]], [[0.07, 0.07, 0.012, 1.16, 1.12, -2.028]]), gyro: gyrophare(caisse, 0.6, YH + 0.09, -1.2),
+    porte, porteOuverte: -1.95, poignee: new THREE.Vector3(0.05, 2.03, -0.45 - ZP), toitY: YT,
+    echappement: [XE, YE + 0.06, ZE],
+    phares: eclairage({ av: [0.225, 1.576, zc + 0.01], ar: [1.32, 1.12, -2.03], halo: 0.2, plus: [0.46, 0.64].map(x => [x, YT + 0.08, Z1 + 0.02, 0.15]) }, caisse, groupe),
+    feux: feuxDomaine(caisse, [[0.07, 0.07, 0.012, 1.32, 1.12, -2.028]], [[0.07, 0.07, 0.012, 1.16, 1.12, -2.028]]), gyro: gyrophare(caisse, 0.6, YH + 0.05, -1.2),
   };
 }
 

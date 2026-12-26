@@ -30,3 +30,5 @@ Lissage du 09/12/2026 (la tête dans le toit, mesurée sommet par sommet, chapea
 (12/12/2026) `caresser(bete, dire, fin)` sert au chien et au chat : la durée (`bete.dureeCaresse`, 5,2 s sinon) et debout (`bete.caresse.debout` : le chat sur le muret ; anim.js `poseCaresse`, la main tendue sans s'agenouiller). Le chat dans les bras : `prendreObjet` et `poserObjet`, comme un objet porté (main.js `actionChat`).
 
 (12/12/2026) `MONTEES.chariot` : monter sur le chariot élévateur de la coopérative (face au poste, la main au montant, le pied sur le plancher, assis puis tourné vers l'avant). `tomber` : un véhicule sans portière (le chariot) est toujours « ouvert » ; on tombe sur le sol sous soi (`solA` : sur le plateau de la coopérative, à 20 m ; avant, à y = 0).
+
+(26/12/2026) Le tracteur a une cabine : `MONTEES.tracteur` ouvre sa portière (`m.porte`, charnière avant), monte les trois marches, passe la tête basse sous le pavillon et s'assoit ; la portière se referme. Environ une seconde de plus qu'au poste ouvert.

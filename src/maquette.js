@@ -28,7 +28,7 @@ boiteScene.append(rendu.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 4, 140);
 
 /* Les peintures */
-const P = { herbe: '#7FA64B', herbe2: '#6E9640', terre: '#8E6B49', tuf: '#E6C68C', mur: '#F0D9A8', mur2: '#E3BD82', pierre: '#D9C39A', ardoise: '#2F5673', ardoise2: '#264860', volet: '#1D8C8C', rouge: '#D8402F', bois: '#9C6B43', bois2: '#6E472A', lum: '#FFD27A',
+const P = { herbe: '#7FA64B', herbe2: '#6E9640', terre: '#8E6B49', tuf: '#E6C68C', mur: '#F0D9A8', mur2: '#E3BD82', pierre: '#D9C39A', ardoise: '#2F5673', ardoise2: '#264860', volet: '#1D8C8C', rouge: '#D8402F', bordeaux: '#93283A', bois: '#9C6B43', bois2: '#6E472A', lum: '#FFD27A',
   rose: '#FF9A94', blanc: '#F4F6F3', metal: '#BFCDD2', sapin: '#1E7A53', route: '#8D979C', pave: '#C9B894', noir: '#1C2E37', carton: '#C98F57', bleu: '#2B5DA8', orange: '#E8763A', peau: '#E7A981', verre: '#2F6B4A', cheveu: '#6B3E26' };
 
 /* Le moule : tout ce qui compose une pièce est fondu en une seule géométrie.
@@ -233,9 +233,9 @@ const moyeu = (() => { const M = new Moule(), R = MOYEU / Math.cos(Math.PI / 5) 
     M.add(extr(voute(0, .4, 0, .62), .06, .01), P.bois2, { z: .65 }); for (const x of [-.5, 0, .5]) M.add(bloc(.16, .28, .04, .01), P.lum, { x, y: .8, z: .65, lum: .7 }); });
   const m = new THREE.Mesh(M.geo(), matiere()); m.material.u.uL.value = 3.4; m.castShadow = m.receiveShadow = true; pays.add(m); return m; })();
 
-// le tracteur de la tournée et sa remorque de cartons
+// le tracteur de la tournée (sa cabine, son toit clair, le tube d'échappement contre le montant) et sa remorque de cartons
 const tracteur = (() => { const M = new Moule(); const roue = (x, r, l, y = r) => { for (const s of [-1, 1]) { M.add(cyl(r, r, .13, 20).rotateX(Math.PI / 2), P.noir, { x, y, z: s * l - .065 }); M.add(cyl(r * .5, r * .5, .15, 12).rotateX(Math.PI / 2), P.rose, { x, y, z: s * l - .075 }); } };
-  M.add(bloc(.62, .3, .3), P.rouge, { x: .3, y: .24 }); M.add(bloc(.42, .24, .36), P.rouge, { x: -.18, y: .24 }); M.add(bloc(.36, .4, .32), P.blanc, { x: -.2, y: .46 }); M.add(bloc(.38, .24, .33, .02), P.ardoise, { x: -.2, y: .53 }); M.add(bloc(.46, .06, .42, .02), P.rouge, { x: -.2, y: .86 }); M.add(cyl(.025, .025, .3, 8), P.noir, { x: .42, y: .52, z: .08 }); roue(-.24, .27, .25); roue(.42, .17, .22);
+  M.add(bloc(.62, .3, .3), P.bordeaux, { x: .3, y: .24 }); M.add(bloc(.42, .24, .36), P.bordeaux, { x: -.18, y: .24 }); M.add(bloc(.36, .4, .32), P.blanc, { x: -.2, y: .46 }); M.add(bloc(.38, .24, .33, .02), P.ardoise, { x: -.2, y: .53 }); M.add(bloc(.46, .06, .42, .02), P.blanc, { x: -.2, y: .86 }); M.add(cyl(.013, .013, .46, 8), P.noir, { x: 0, y: .42, z: .18 }); roue(-.24, .27, .25); roue(.42, .17, .22);
   M.add(bloc(.3, .04, .05, .01), P.noir, { x: -.52, y: .2 }); M.add(bloc(.95, .08, .5, .02), P.bois, { x: -1.1, y: .27 }); roue(-1.1, .15, .24); for (const [x, y] of [[-1.38, 0], [-1.1, 0], [-.82, 0], [-1.24, 1], [-.96, 1]]) carton(M, { x, y: .35 + y * .185, ry: Math.PI / 2 }, .4);
   const m = new THREE.Mesh(M.geo(), parts[0].mat); m.material = matiere(); m.material.u.uP.value = 1; m.castShadow = m.receiveShadow = true; parts[0].g.add(m); return m; })();
 
