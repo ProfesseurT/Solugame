@@ -27,3 +27,5 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 (24/12/2026) Réglages, « Ma partie » : la ligne « Le nom de votre domaine » (`partie:domaine`, `jeu.maPartie('domaine')`) ; le téléphone ouvert est redessiné quand le nom change (main.js `quandDomaine`).
 (26/12/2026) L'appli « GPS » (gps.js, fiche gps.md) : neuvième icône de l'accueil (`ICONES.gps`) ; l'écran `gps()` est un trou où `afficher` branche la carte (`jeu.gps.brancher`) ; les actions `gps-...` vont à `jeu.gps.action` sans redessiner ; `fermer` et le retour à l'accueil préviennent `jeu.gps.quitter`. Pas sur le portable (`vuePortable`).
 (27/12/2026) L'appli Missions : la carte « Travaux du domaine » (travaux.js `ligneMissions`, avant « Hors mission » ; CSS `.tv-l`) ; les actions `tv-...` vont à `jeu.travaux.action` (« Y aller »).
+
+(26/12/2026, Teddy) L'écran Tournée : ce qu'il y a à faire (« Démarrer la tournée », le bon de livraison, la consigne) en haut, le détail des arrêts dessous. Banc `souple`.

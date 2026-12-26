@@ -652,6 +652,24 @@ if (scenario === 'souple') {
     { const f = L.figurants.auberge; J.joueur.placer(f.x - 1.6, f.z, Math.PI / 2); } CL.step(5); CL.agir();
     for (let n = 0; n < 2400 && m.prospect.statut !== 'a_rappeler'; n++) CL.step(1);
     log.push(['prospect rencontré : tout est fait dehors, retour au bureau du chai', m.prospect.statut === 'a_rappeler' && m.etape === 'retour' && m.cible === L.pc]);
+    // (Teddy, 26/12/2026) la dégustation en dernier, tout déjà fait dans Vitisoft : jamais renvoyé au bureau du chai
+    {
+      const obj = () => document.querySelector('#objectif').textContent, o = m.instantane(), etat = p => ({ ...o, etape: 'journee', r: 'saisi', p, drm: 'faite', clients: o.clients.map(c => ({ ...c, s: 'transmise' })) });
+      m.reprendre(etat('attendu')); CL.step(12);
+      const avant = obj();
+      log.push([`tout fait sauf la dégustation : l'objectif ne parle pas de Vitisoft (« ${avant} ») ; la balise pas sur le bureau`, !/Vitisoft|bureau du chai/.test(avant) && m.cible !== L.pc && m.nuit !== 'pc']);
+      CL.jeu.tel.ouvrir('bureau'); CL.jeu.tel.ouvrir('tournee'); CL.step(2);
+      { const bt = document.querySelector('#app [data-a="tournee"]'), a1 = document.querySelector('#app .arret');
+        log.push(['écran Tournée : « Démarrer la tournée » au-dessus du détail des arrêts', !!bt && !!a1 && !!(bt.compareDocumentPosition(a1) & Node.DOCUMENT_POSITION_FOLLOWING) && bt.offsetTop < a1.offsetTop]); }
+      CL.jeu.tel.fermer();
+      m.demarrerTournee('auberge'); CL.step(12);
+      log.push([`la tournée lancée : la balise sur l'auberge (« ${obj()} »)`, m.cible === L.arrets.auberge]);
+      m.prospect.statut = 'deguste'; m.noterProspect(); CL.step(3);
+      log.push([`la dégustation faite : la mission 1 est gagnée, sans retour à Vitisoft (étape : ${m.etape} ; « ${obj()} »)`, m.etape === 'fin' && !!CL.SAUVE.gagnees.tournee && !/Vitisoft/.test(obj())]);
+      m.reprendre({ ...etat('a_rappeler'), etape: 'retour' }); CL.step(12);
+      log.push([`une partie enregistrée au retour, tout fait : gagnée aussi (${m.etape})`, m.etape === 'fin']);
+      m.reprendre({ ...o, etape: 'retour' }); CL.step(5);
+    }
     log.push(['11 cartons posés devant les clients, véhicule vide', m.deposes.reduce((s, p) => s + p.userData.n, 0) === 11 && CL.vehicule(VEH).m.cartons.every(c => !c.visible)]);
     log.push(['pendant les gestes, le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images' + (CL.traversees ? ' : ' + JSON.stringify(CL.traverseesVues) : '') + ')', CL.traversees === 0]);
     return log;
@@ -8540,10 +8558,10 @@ if (scenario === 'lendemain') {
       CL.dormir(); CL.step(60 * 2);
       const R = J.remorque, tr = CL.vehicule('tracteur').p.pos;
       // (12/12/2026) les portes ouvertes finies, la nuit d'après lance la mission 5 (main.js dormir) : la remorque, vide de
-      // matériel, porte la citerne au bord de l'allée (mission5.js, vracMonde.sortir) ; avant, elle était rangée sous le hangar
+      // matériel, porte la citerne, devant le hangar (mission5.js, vracMonde.sortir) ; avant, elle était rangée sous le hangar
       const V5 = CL.vrac, cit = CL.mRem.citerne.groupe.visible;
-      log.push([`la nuit d'après, la mission 5 commence (${V5.etape}) : la remorque, vide de matériel, et sa citerne (${cit ? 'là' : 'absente'}) au bord de l'allée, le tracteur sous le hangar ; la fête rangée`, Q.etape === 'libre' && V5.etape !== 'avant' && V5.actif && cit && !R.attelee && !CL.mRem.materiel.visible
-        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
+      log.push([`la nuit d'après, la mission 5 commence (${V5.etape}) : la remorque, vide de matériel, et sa citerne (${cit ? 'là' : 'absente'}) devant le hangar, le tracteur sous le hangar ; la fête rangée`, Q.etape === 'libre' && V5.etape !== 'avant' && V5.actif && cit && !R.attelee && !CL.mRem.materiel.visible
+        && Math.hypot(R.ici.x + 64, R.ici.z + 71) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && CL.fete.etat === 'normal']);
       // (le dimanche, les ouvriers du parvis ne travaillent pas : le lundi, ils parlent encore de la fête ; le mardi, plus)
       const jP = Math.floor(J.minutes / 1440), P = CL.parvis, cleLundi = P.c.cle(P.jour);
       J.minutes += 1440; const cleMardi = P.c.cle(P.jour); J.minutes -= 1440;
@@ -14682,8 +14700,8 @@ if (scenario === 'fin') {
 
 if (scenario === 'vrac') {
   // La mission 5 « Le vin en vrac » (Teddy, 12/12/2026 ; mission5.js), par le vrai chemin : au réveil, le lundi 21 décembre,
-  // après les portes ouvertes bouclées, le message de la coopérative ; avant 8 h, Marc remplit la citerne au bord de l'allée
-  // (le tuyau du chai, la pompe, la jauge) ; en conduite assistée jusqu'au timon, Marc attelle ; partir avant la commande :
+  // après les portes ouvertes bouclées, le message de la coopérative ; avant 8 h, en conduite assistée jusqu'à la citerne, devant
+  // le hangar, Marc attelle ; en conduite assistée jusqu'au chai, il guide le recul ; à pied, la pompe mise en marche (la jauge) ; partir avant la commande :
   // refusé ; 8 h, Le bureau : l'appel, la commande préparée pendant l'appel (une quantité refusée), signée par Bertrand ;
   // Vitisoft au bureau du chai : la facture ; partir sans DAE : refusé (le tracteur ne quitte pas le domaine, Marc le dit) ;
   // le DAE généré sur Gamma 2 ; en conduite assistée jusqu'à la coopérative ; le pont-bascule en charge (le feu, le ticket),
@@ -14760,20 +14778,39 @@ if (scenario === 'vrac') {
       log.push([`au réveil, ${V.date}, ${J.heureTxt} : la mission 5, la bannière, le message de la coopérative (objectif : ${T.obj()})`,
         V.actif && V.etape === 'debut' && J.enCoursId === 'vrac' && jour === 13 && h >= 420 && h < 430 && tel.notif === 'messages' && T.obj() === 'Lisez le message de la coopérative (Messages)'
         && CL.portes.etape === 'libre']);
-      log.push([`la citerne sortie au bord de l'allée, vide, pas attelée ; la remorque de palox ôtée ; Marc à côté (${CL.gens3.liste[2].etat})`,
-        CL.mRem.citerne.groupe.visible && !R.attelee && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.mRem.palox.userData.vu.every(v => !v)
+      log.push([`la citerne sortie devant le hangar, vide, pas attelée ; la remorque de palox ôtée ; Marc à côté (${CL.gens3.liste[2].etat})`,
+        CL.mRem.citerne.groupe.visible && !R.attelee && Math.hypot(R.ici.x + 64, R.ici.z + 71) < 0.5 && CL.mRem.palox.userData.vu.every(v => !v)
         && CL.gens3.liste[2].etat === 'dehors' && Math.hypot(CL.gens3.liste[2].p.pos.x - R.ici.x, CL.gens3.liste[2].p.pos.z - R.ici.z) < 5]);
       tel.ouvrir('messages'); tel.action('fil:coop');
       const fil = T.app();
       tel.fermer(); CL.step(12);
       log.push([`le message de Bertrand : 30 hL de chenin 2025 en vrac, l'appeler à 8 h ; avant 8 h, la balise sur la citerne (objectif : ${T.obj()})`,
-        V.lu && V.etape === 'jour' && fil.includes('30 hL de votre chenin 2025') && fil.includes('8 h') && V.tot && V.cible === W.citerneLieu && T.obj().includes('Marc remplit la citerne')]);
-      // à pied, en approchant : Marc dit bonjour ; devant la citerne, il la remplit
-      CL.teleporter(-90, -32, 0); T.ecoute = []; for (let k = 0; k < 60 * 12 && !T.ecoute.some(d => d.includes('La citerne est propre')); k++) T.ecouter(1);
-      const bonjour = T.ecoute.some(d => d.includes('La citerne est propre'));
-      CL.teleporter(W.citerneLieu.x + 0.5, W.citerneLieu.z, -Math.PI / 2); T.ecoute = []; T.ecouter(30);
-      log.push([`en approchant, Marc dit bonjour ; devant la citerne, il la remplit (la scène : ${V.scene})`, bonjour && V.scene === 'remplir']);
+        V.lu && V.etape === 'jour' && fil.includes('30 hL de votre chenin 2025') && fil.includes('8 h') && V.tot && V.cible === W.citerneLieu && T.obj().includes('attelez la citerne')]);
+      // à pied, en approchant : Marc dit bonjour ; à pied, rien ne se remplit
+      CL.teleporter(-73, -66.5, 0); T.ecoute = []; T.ecouter(60 * 14);
+      log.push([`en approchant, Marc dit bonjour (« ${T.ecoute.join(' / ')} ») ; pas de remplissage tout seul`, T.ecoute.some(d => d.includes('La citerne est propre')) && !V.scene && !V.tuyaux.length]);
+      // le tracteur, sous le hangar ; en conduite assistée jusqu'à la citerne ; il recule, Marc attelle
+      CL.remonter('tracteur'); CL.step(10);
+      const marc = CL.gens3.liste[2], a = T.rouler(() => J.gestes.actif && V.occupe);
+      let timon = 9, descendu = false;
+      for (let k = 0; k < 4000 && J.gestes.actif; k++) { CL.step(1); if (!J.auVolant) descendu = true; const A = CL.attelage.anneau({ x: 0, z: 0 }); timon = Math.min(timon, Math.hypot(marc.p.pos.x - A.x, marc.p.pos.z - A.z)); }
+      CL.step(20);
+      log.push([`en tracteur, en conduite assistée jusqu'à la citerne (${a.t} s, ${a.chocs} choc ; en ${a.x}, ${a.z}${a.diag}) ; il recule, Marc attelle (à ${timon.toFixed(1)} m de l'anneau), on reste au volant (objectif : ${T.obj()})`,
+        a.ok && a.chocs === 0 && CL.attelage.attelee && V.attelee && !descendu && J.auVolant && timon < 1.2 && marc.etat === 'dehors' && T.obj().startsWith('Amenez la citerne')]);
+      const c = T.rouler(() => J.gestes.actif && V.occupe);
+      T.ecoute = []; for (let k = 0; k < 400 && !V.placee; k++) T.ecouter(1); T.ecouter(30);
+      const van = CL.attelage.versMonde(0, 0, -3.1, { x: 0, y: 0, z: 0 }), P = V.pompeLieu;
+      log.push([`en conduite assistée jusqu'à la grande porte du chai (${c.t} s, ${c.chocs} choc, ${c.butees} butée ; en ${c.x}, ${c.z}${c.diag}) : Marc guide le recul, la vanne à ${Math.hypot(van.x - P.x, van.z - P.z).toFixed(1)} m de la pompe, deux tuyaux courts (objectif : ${T.obj()})`,
+        c.ok && c.chocs === 0 && c.butees === 0 && V.placee && V.tuyaux.length === 2 && !!V.pompe && Math.hypot(van.x - P.x, van.z - P.z) < 6.5 && T.obj().startsWith('Mettez la pompe en marche') && V.cible === P && !V.remplie && V.k === 0]);
+      CL.step(60 * 6);
+      const seul = V.k; // (rien ne coule tant qu'on n'a pas mis la pompe en marche)
+      T.descendre(); CL.teleporter(P.x - 0.3, P.z - 1.4, 0); CL.step(5);
+      const etq = [...document.querySelectorAll('button, .etq, .action')].some(e => e.textContent.includes('Mettre la pompe en marche') && e.offsetParent);
+      log.push([`à pied, à côté de la pompe : « Mettre la pompe en marche » (${etq}) ; rien n'a coulé avant (${seul})`, seul === 0 && V.pompeProche && etq]);
+      CL.agir(); CL.step(3);
+      const parti = V.scene === 'remplir';
       T.etat.n0 = T.jusqua(() => V.k > 0.55, 60 * 40);
+      log.push(['la touche E : la pompe se met en marche', parti && V.k > 0.55]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -14784,24 +14821,14 @@ if (scenario === 'vrac') {
     const J = CL.jeu, V = CL.vrac, W = CL.vracMonde, L = J.lieux, T = T5, log = [];
     try {
       const jauge = T.ticket(), tuyau = V.tuyaux.length;
-      log.push([`le remplissage : le tuyau déroulé du chai (${tuyau}), la jauge (« ${jauge} »), la citerne qui monte (${V.k.toFixed(2)})`, tuyau === 1 && jauge.includes('Citerne inox') && /1[5-9],\d hL sur 30/.test(jauge) && V.k > 0.5]);
+      log.push([`le remplissage : les deux tuyaux (${tuyau}), la jauge (« ${jauge} »), la citerne qui monte (${V.k.toFixed(2)})`, tuyau === 2 && jauge.includes('Citerne inox') && /1[5-9],\d hL sur 30/.test(jauge) && V.k > 0.5]);
       let n = 0; for (; V.scene && n < 60 * 40; n++) T.ecouter(1);
       const marcA = CL.gens3.liste[2].etat; T.ecouter(5);
       for (let k = 0; k < 60 * 15 && CL.gens3.liste[2].etat !== 'dehors'; k++) T.ecouter(1);
-      log.push([`la citerne pleine (${((T.etat.n0 + n) / 60).toFixed(0)} s) : le tuyau rentré, la jauge cachée, Marc qui revient sur le côté, près du timon (${marcA}, puis ${CL.gens3.liste[2].etat}) ; « ${T.ecoute.slice(-2).join(' / ')} »`,
-        V.remplie && V.k === 1 && !V.tuyaux.length && !T.ticket() && marcA === 'range' && CL.gens3.liste[2].etat === 'dehors' && T.ecoute.some(d => d.includes('Va chercher le tracteur')) && T.ecoute.some(d => d.includes('Deux longueurs'))]);
-      CL.step(12);
-      log.push([`la balise sur le timon ; le tracteur, il le faut (objectif : ${T.obj()} ; ${J.guide ? J.guide.nom : 'aucun guide'})`,
-        V.cible === L.remorque.approche && V.vehiculeVoulu && V.vehiculeVoulu.v === 'tracteur' && T.obj().startsWith('Prenez le tracteur') && J.guide && J.guide.v.genre === 'tracteur']);
-      // le tracteur, sous le hangar ; en conduite assistée jusqu'au timon ; il recule, Marc attelle
+      log.push([`la citerne pleine (${((T.etat.n0 + n) / 60).toFixed(0)} s) : les tuyaux et la pompe rangés, la jauge cachée, Marc qui revient sur le côté (${marcA}, puis ${CL.gens3.liste[2].etat}) ; « ${T.ecoute.slice(-2).join(' / ')} » (objectif : ${T.obj()})`,
+        V.remplie && V.k === 1 && !V.tuyaux.length && !V.pompe && !T.ticket() && marcA === 'range' && CL.gens3.liste[2].etat === 'dehors' && T.ecoute.some(d => d.includes('Trente hectos pile')) && T.obj().includes('8 h')]);
+      // du chai au portail, tout droit : la conduite assistée ne touche rien (l'essai part vers la coopérative, puis revient)
       CL.remonter('tracteur'); CL.step(10);
-      const marc = CL.gens3.liste[2];
-      const a = T.rouler(() => J.gestes.actif && V.occupe);
-      let timon = 9, descendu = false;
-      for (let k = 0; k < 4000 && J.gestes.actif; k++) { CL.step(1); if (!J.auVolant) descendu = true; const A = CL.attelage.anneau({ x: 0, z: 0 }); timon = Math.min(timon, Math.hypot(marc.p.pos.x - A.x, marc.p.pos.z - A.z)); }
-      CL.step(20);
-      log.push([`en tracteur, en conduite assistée jusqu'au timon (${a.t} s, ${a.chocs} choc) ; il recule, Marc attelle (à ${timon.toFixed(1)} m de l'anneau), on reste au volant (objectif : ${T.obj()})`,
-        a.ok && a.chocs === 0 && CL.attelage.attelee && V.attelee && !descendu && J.auVolant && J.veh.genre === 'tracteur' && timon < 1.2 && marc.etat === 'dehors' && T.obj().includes('8 h')]);
       // partir avant la commande : refusé
       W.placer({ x: -90, z: -8, h: 0 }); CL.step(5);
       T.ecoute = [];
@@ -14913,7 +14940,7 @@ if (scenario === 'vrac') {
       // (la partie enregistrée ici, rechargée plus bas)
       CL.step(60 * 5); window.P5mid = CL.sauver();
       log.push([`la partie enregistrée : la mission 5, la citerne pleine attelée, la facture, le DAE (${window.P5mid && window.P5mid.mission})`, window.P5mid && window.P5mid.mission === 'vrac' && window.P5mid.etat.dae === 'fait' && window.P5mid.etat.remplie && window.P5mid.etat.facture === V.facture && window.P5mid.etat.portes && window.P5mid.etat.portes.etape === 'libre']);
-      CL.remonter('tracteur'); W.placer({ x: -90, z: -8, h: 0 }); CL.step(12);
+      CL.remonter('tracteur'); W.placer({ x: -86.9, z: -44.3, h: -0.38 }); CL.step(12);
       log.push([`au volant : emmener la citerne à la coopérative (objectif : ${T.obj()})`, T.obj().includes('coopérative') && V.prochain.lieu.x > 100]);
       // en conduite assistée jusqu'au portail de la coopérative ; la scène commence
       const a = T.rouler(() => V.scene === 'coop', 60 * 300);
@@ -15057,14 +15084,17 @@ if (scenario === 'vrac') {
     const J = CL.jeu, V = CL.vrac, L = J.lieux, T = T5, log = [], R = J.remorque;
     try {
       CL.jouer(); CL.step(60);
-      log.push([`reprise : la mission 5, la commande signée, la facture (${V.facture}), le DAE ; la citerne pleine dételée au bord de l'allée, Marc à côté (objectif : ${T.obj()})`,
-        V.actif && V.etape === 'jour' && V.cmd === 'signee' && V.facture === 'F-2026-0169' && V.dae === 'fait' && V.remplie && !V.livree && !R.attelee && CL.mRem.citerne.groupe.visible
-        && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && CL.portes.etape === 'libre' && J.enCoursId === 'vrac' && Math.floor(J.minutes / 1440) === 13 && T.obj().startsWith('Prenez le tracteur')]);
+      log.push([`reprise : la mission 5, la commande signée, la facture (${V.facture}), le DAE ; la citerne pleine attelée devant le chai, Marc à côté (objectif : ${T.obj()})`,
+        V.actif && V.etape === 'jour' && V.cmd === 'signee' && V.facture === 'F-2026-0169' && V.dae === 'fait' && V.remplie && !V.livree && R.attelee && CL.mRem.citerne.groupe.visible
+        && Math.hypot(CL.vehicule('tracteur').p.pos.x + 86.9, CL.vehicule('tracteur').p.pos.z + 44.3) < 0.6 && CL.portes.etape === 'libre' && J.enCoursId === 'vrac' && Math.floor(J.minutes / 1440) === 13 && T.obj().startsWith('Remontez dans le tracteur')]);
       // la nuit : Marc rentré, la citerne attend demain ; rentrer dormir
       J.minutes = 13 * 1440 + 20 * 60; CL.step(60 * 2);
-      log.push([`à 20 h : Marc rentré, la citerne attend demain matin ; la balise sur la maison (objectif : ${T.obj()})`, V.nuit === 'marc' && V.cible === L.maison && T.obj().includes('Rentrez dormir') && !V.vehiculeVoulu]);
+      log.push([`à 20 h : la coopérative fermée, on livrera demain ; la balise sur la maison (objectif : ${T.obj()})`, V.nuit === 'coop' && V.cible === L.maison && T.obj().includes('Rentrez dormir') && !V.vehiculeVoulu]);
       CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
-      log.push([`au matin, ${V.date} : la mission reprend, Marc à la citerne (objectif : ${T.obj()})`, V.etape === 'jour' && !V.nuit && Math.floor(J.minutes / 1440) === 14 && CL.gens3.liste[2].etat === 'dehors' && T.obj().startsWith('Prenez le tracteur')]);
+      log.push([`au matin, ${V.date} : la mission reprend, la citerne pleine attelée (objectif : ${T.obj()})`, V.etape === 'jour' && !V.nuit && Math.floor(J.minutes / 1440) === 14 && R.attelee && T.obj().startsWith('Remontez dans le tracteur')]);
+      // une partie d'avant, ou enregistrée avant le remplissage : la citerne vide devant le hangar, rien de branché
+      CL.lancerVrac(); CL.step(60 * 3);
+      log.push([`relancée : la citerne vide devant le hangar, dételée, ni pompe ni tuyau`, !R.attelee && Math.hypot(R.ici.x + 64, R.ici.z + 71) < 0.5 && !V.remplie && !V.pompe && !V.tuyaux.length]);
       // la coopérative fermée : l'appel attend l'ouverture (la mission relancée, ce soir-là)
       CL.lancerVrac(); CL.step(60 * 3);
       J.tel.ouvrir('messages'); J.tel.action('fil:coop'); J.tel.fermer();
@@ -20743,6 +20773,14 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   ok(e.ins && e.jeu === 'accueil', 'le premier « Jouer » : l\'inscription, la partie attend');
   ok(u.pathname === '/embed/WJ0pGk' && u.searchParams.get('joueur') && u.searchParams.get('source') === 'jeu-tournee-generale' && !u.searchParams.has('email'), 'le bon formulaire, le joueur et la source ; pas d\'email dans l\'adresse');
   await capture('inscription');
+  // (Teddy, 26/12/2026) déjà inscrit ailleurs : on explique, l'email suffit, et ce navigateur s'en souvient ; on peut revenir
+  await clic('#ins-tard'); e = await etat();
+  const expl = await ev(() => document.querySelector('#ins-texte').textContent);
+  ok(e.titre.includes('ne vous reconnaît pas encore') && expl.includes('autre navigateur') && !e.cadre && e.jeu === 'accueil', `« Je suis déjà inscrit » : « ${e.titre} », on dit pourquoi`);
+  await ev(() => { document.querySelector('#ins-email').value = 'camille'; document.querySelector('#ins-deja .bt').click(); });
+  ok(await ev(() => !!document.querySelector('#ins-err').textContent && !document.querySelector('#ins-deja').hidden), 'une adresse incomplète : on le dit, rien n\'est retenu');
+  await capture('inscription-deja');
+  await clic('#ins-tard'); await charge(); ok((await etat()).cadre, '« Je ne suis pas encore inscrit » : le formulaire revient');
   await ev(() => { postMessage(JSON.stringify({ event: 'Tally.FormSubmitted', payload: { formId: 'WJ0pGk', fields: [] } }), '*'); }); await pause(150);
   ok(!(await etat()).suite, 'un message qui ne vient pas de Tally est ignoré');
   await envoyer(); e = await etat();
@@ -20767,9 +20805,16 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   if (scenario === 'inscription-sans') {
   // (23/12/2026, Teddy : « tu ne permets pas un jeu sans inscription ») plus de lien pour passer l'inscription ; Entrée sur « Jouer », resté dessous, ne lance rien
   await aller('?inscription'); await clic('#jouer'); await charge();
-  const tard = await ev(() => { const b = document.querySelector('#ins-tard'); return b.hidden || !b.offsetParent; });
+  const tard = await ev(() => { const b = document.querySelector('#ins-tard'); return b.textContent === 'Je suis déjà inscrit'; });
   await ev(() => document.querySelector('#jouer').click()); e = await etat();
-  ok(tard && e.ins && e.jeu === 'accueil' && await ev(() => document.querySelector('#accueil').inert), 'l\'inscription ne se passe pas : aucun lien, et « Jouer » dessous ne lance rien');
+  ok(tard && e.ins && e.jeu === 'accueil' && await ev(() => document.querySelector('#accueil').inert), 'l\'inscription ne se passe pas : le seul lien est « Je suis déjà inscrit », et « Jouer » dessous ne lance rien');
+  // déjà inscrit : l'email, la partie part ; la page rechargée, ce navigateur le sait ; la partie exportée le dit, sans l'email
+  await clic('#ins-tard'); await ev(() => { document.querySelector('#ins-email').value = 'camille@example.com'; document.querySelector('#ins-deja .bt').click(); });
+  await clic('#ins-suite'); e = await etat();
+  const garde = await ev(() => JSON.parse(localStorage.getItem('tournee-generale-inscription')));
+  ok(!e.ins && e.jeu === 'jeu' && garde.inscrit === true && garde.email === 'camille@example.com', 'déjà inscrit, l\'email donné : la partie part, le navigateur le retient');
+  const exp = await ev(() => { const t = CL.SAUVE.exporter(), d = atob(t.split('.')[2]), o = CL.SAUVE.lireExport(t); localStorage.removeItem('tournee-generale-inscription'); CL.SAUVE.importer(o); return { email: d.includes('camille'), dit: o.inscrit, apres: JSON.parse(localStorage.getItem('tournee-generale-inscription')) }; });
+  ok(!exp.email && exp.dit === true && exp.apres && exp.apres.inscrit === true && !exp.apres.email, '« Ma partie » reprise sur un autre appareil : inscrit aussi, et l\'email n\'est pas dans le fichier');
   // un métier sans domaine : inscrit, mais pas de question entre les missions
   await ev(() => sessionStorage.clear()); metier = 'Rien à voir avec le vin';
   await aller('?inscription'); await clic('#jouer'); await charge(); await envoyer(); await clic('#ins-suite'); await ev(() => CL.step(5));

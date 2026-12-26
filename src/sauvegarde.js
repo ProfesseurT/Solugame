@@ -48,9 +48,11 @@ const caisseSaine = o => objet(o) && o.v === V && (o.parties == null || (Number.
 const restosSains = o => objet(o) && o.v === V && (o.n == null || compte(o.n)) && (o.nl == null || compte(o.nl)) && (o.r == null || (objet(o.r)
   && Object.values(o.r).every(x => objet(x) && (x.s == null || mot(x.s)) && (x.ls == null || (Array.isArray(x.ls) && x.ls.length <= 200 && x.ls.every(l => objet(l) && (l.s == null || mot(l.s))))))));
 // L'export (« Ma partie », partie.js) : les trois clés du jeu et les préférences, en un texte d'une ligne : « TG1. », une somme de
-// contrôle, puis le contenu en base64 (rien qu'un mail ou une messagerie abîme). Jamais l'inscription (prénom, email) : un
-// fichier se donne à d'autres.
+// contrôle, puis le contenu en base64 (rien qu'un mail ou une messagerie abîme). Jamais le prénom ni l'email de l'inscription : un
+// fichier se donne à d'autres ; seulement qu'on est inscrit, pour ne pas le redemander sur l'autre appareil.
 const ENTETE = 'TG1', PREFS = ['heros', 'radio', 'wtf', 'station', 'domaine'].map(k => 'tournee-generale-' + k);
+const INSCRIT = 'tournee-generale-inscription'; // (inscription.js)
+const inscription = () => { try { const o = JSON.parse(localStorage.getItem(INSCRIT)); return objet(o) && o.v === 1 ? o : null; } catch (_) { return null; } };
 const somme = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const brut = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const travauxBruts = () => { try { const x = JSON.parse(brut(TRAVAUX)); return travauxSains(x) ? x : null; } catch (_) { return null; } };
@@ -121,6 +123,7 @@ export const SAUVE = {
   exporter() {
     const o = { v: V, jeu: lire(), restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, travaux: travauxBruts(), prefs: {} };
     for (const k of PREFS) { const x = brut(k); if (x !== null) o.prefs[k] = x; }
+    if (inscription()?.inscrit === true) o.inscrit = true;
     let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c);
     b = btoa(b);
     return `${ENTETE}.${somme(b)}.${b}`;
@@ -147,7 +150,7 @@ export const SAUVE = {
         if (c === 'domaine') { const n = nettoyerDomaine(x); if (n) prefs[k] = n; } else if (PREF[c].test(x) && !(x in {})) prefs[k] = x; // (ni « constructor » ni « toString » : le jeu cherche ces valeurs dans ses tables)
       }
       // (un export d'avant le carnet n'en dit rien : undefined, le carnet de l'appareil reste tel quel ; null : un carnet vide)
-      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, prefs };
+      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, prefs, inscrit: o.inscrit === true };
     } catch (_) { return null; }
   },
   // remplace tout par un export relu ; faux si le navigateur refuse d'écrire (ce qu'il y avait est remis)
@@ -156,6 +159,7 @@ export const SAUVE = {
     const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
     if (o.carnet !== undefined) L.push([CARNET, o.carnet && JSON.stringify(o.carnet)]);
     if (o.travaux !== undefined) L.push([TRAVAUX, o.travaux && JSON.stringify(o.travaux)]); // (un export d'avant les travaux : ceux de l'appareil restent)
+    { const i = inscription(); if (o.inscrit && i?.inscrit !== true) L.push([INSCRIT, JSON.stringify({ ...i, v: 1, inscrit: true })]); }
     const avant = L.map(([k]) => [k, brut(k)]), poser = l => { for (const [k, x] of l) if (x == null) localStorage.removeItem(k); else localStorage.setItem(k, x); };
     try { poser(L); } catch (_) { try { poser(avant); } catch (_) { /* tant pis */ } return false; }
     this.fige = this.clos = true;

@@ -21,3 +21,5 @@ Les commandes hors tournée (Teddy, 02/12/2026 : « il y a un souci de chargemen
 
 Les missions annexes dans toutes les missions (Teddy, 17/12/2026 : « il va falloir que je puisse remplir mon van, mon tracteur de cartons, même si je suis en plein dans une mission ») : `hors` tourne après chaque mission ; au chai, `auChai` charge le van ou le tracteur, attelé ou non. Le tracteur attelé (`j.remorque.attelee`) n'entre pas : arrêté (vitesse < 0,6) et la porte dégagée (`j.passageChai`, chai.js `passageLibre`), `charger(piles, true)` ; sinon `HORS.bouche`. `client(id)` : pour un prospect qui a eu plusieurs commandes (le réassort), celle à livrer d'abord (signée ou chargée), sinon la dernière ; `parCle(k)` : la commande d'une ligne de Vitisoft (l'id d'un client du jour, le numéro d'une commande hors tournée). Banc `annexes`.
 
+
+(26/12/2026) La mission 1 se gagne aussi dehors (`gagnee`) : la dernière visite faite (`arretFait`) alors que le règlement, les factures et la DRM le sont déjà (`toutFait`), on n'est plus renvoyé à Vitisoft ; une partie enregistrée à l'étape `retour`, tout fait, se gagne à la reprise. Banc `souple`.

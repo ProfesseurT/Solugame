@@ -1171,6 +1171,9 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 #ins-cadre.attend iframe{opacity:0}
 #ins-cadre.attend::before{content:"";position:absolute;inset:0;margin:auto;width:36px;height:36px;border-radius:50%;border:5px solid var(--gravure);border-top-color:var(--rose-flanc);animation:tourne .8s linear infinite}
 #ins-suite{margin:8px 0 12px}
+#ins-deja{display:grid;gap:8px;width:100%;margin:6px 0 4px;text-align:left} #ins-deja label{font:700 17px/1.3 var(--ui)} #ins-deja .bt{justify-self:center;margin-top:8px}
+#ins-email{box-sizing:border-box;width:100%;height:50px;padding:0 14px;border:2px solid #6f8790;border-radius:6px;background:#fff;color:var(--encre);font:400 17px var(--ui)}
+#ins-err{color:#a02c36;font-weight:700} #ins-err:empty{display:none}
 #inscription [hidden]{display:none}
 #erreur{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:24px;text-align:center;font:400 18px/1.4 var(--ui);background:var(--bouillie)}
 /* un téléphone tenu debout (maquette.js cadre pour lui au même rapport) : le pupitre passe sur trois rangs */
@@ -1335,6 +1338,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       <h2 id="ins-titre"></h2>
       <p id="ins-texte" aria-live="polite"></p>
       <div id="ins-cadre"></div>
+      <form id="ins-deja" novalidate hidden><label for="ins-email"></label><input id="ins-email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="ins-err"><p id="ins-err" role="alert"></p><button class="bt rose"></button></form>
       <button id="ins-suite" class="bt rose" hidden></button>
       <button id="ins-tard" class="bt petite"></button>
     </div>

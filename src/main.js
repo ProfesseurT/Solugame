@@ -70,7 +70,7 @@ import { Ecole } from './ecole.js';
 import { Mobilier } from './mobilier.js';
 import { PortesOuvertes } from './mission4.js';
 import { succes } from './succes.js'; // le carnet : les succès et les statistiques
-import { Vrac } from './mission5.js';
+import { Vrac, RECUL } from './mission5.js';
 import { Visiteurs } from './portes.js';
 import { Chocs, dimsMaillage } from './chocs.js';
 import { Piste } from './piste.js';
@@ -1008,17 +1008,24 @@ const gestes = new Gestes({ jeu, scene, col, porte: monde.porteBureau }); // mon
 // remorque, le même attelage), Marc (gens3), Sylvain le caviste de la réception (créé dans peupler), le ticket du
 // pont-bascule et la jauge (index.html : #ticket), les fondus au noir de la scène de la coopérative
 let caviste5 = null;
+const CITERNE = { x: -64, z: -71, h: -Math.PI / 2 }; // (vide, le matin : devant le hangar, le timon vers la cour)
 jeu.vracMonde = {
   att, scene,
   get marc() { return gens3.liste[2]; },
   get caviste() { return caviste5; },
-  citerneLieu: { x: -92.0, z: -24.0 }, // (la balise à pied : au bord de l'allée, à côté de la vanne)
-  peutAtteler: () => jeu.remorque.peutAtteler(),
+  citerneLieu: { x: -74.4, z: -75.2 }, // (la balise : sur le chemin du hangar, à côté de la citerne)
   niveau: k => niveauCiterne(mRem, k),
   relacher: () => ctrl.relacher(),
   couper: () => { couperMoteur(); ctrl.relacher(); },
-  // atteler : Marc aide, puis reste au bord de l'allée (la citerne à remplir, ou pour nous voir partir)
-  atteler(fin) { jeu.remorque.atteler(gens3.liste[2], fin, null, f => { f.etat = 'dehors'; f.l = { x: f.p.pos.x, z: f.p.pos.z, h: f.p.h }; }); },
+  // atteler : le tracteur se met devant le timon (une manœuvre en marche avant ; mal tourné pour elle, derrière un fondu),
+  // recule, Marc aide, puis attend là
+  atteler(fin) {
+    const V = [-78.2, CITERNE.z, CITERNE.h], bien = tr.pos.z < CITERNE.z - 3 && Math.cos(tr.h) > 0.5 && tr.pos.x < -70;
+    const go = virage => jeu.remorque.atteler(gens3.liste[2], fin, virage, f => { f.etat = 'dehors'; f.l = { x: f.p.pos.x, z: f.p.pos.z, h: f.p.h }; });
+    if (bien) go(V); else { couperMoteur(); ctrl.relacher(); gestes.lancer(this.fondu(() => { veh.p.placer(...V); joueur.sync(0, temps); cam.pret = false; }), () => go(null)); }
+  },
+  // Marc posé d'un coup (derrière un fondu) ; le soir, il rentre par la cour
+  marcA(P) { const f = gens3.liste[2]; f.gestes.g = null; f.p.placer(P.x, P.z, P.h); f.p.m.groupe.visible = true; f.etat = 'dehors'; f.l = { ...P }; f.chemin = [{ x: -90.5, z: -53.5 }, VERS_MAISON[2]]; },
   // dételer : la citerne vide posée devant le chai (le tracteur avance tout seul jusqu'à sa place)
   deteler(fin) { jeu.remorque.deteler(L.remorque.chai, fin); },
   // le tracteur et sa citerne posés d'un coup (derrière un fondu) : la remorque dans l'axe, la caméra sans glisser
@@ -1038,13 +1045,15 @@ jeu.vracMonde = {
   ticket(titre, lignes = []) { ticket5(titre, lignes, null); },
   // la jauge de la citerne (k : de 0 à 1 ; null : cachée)
   jauge(k) { if (k === null) ticket5(null); else ticket5(VX.jauge.titre, [[VX.jauge.volume, VX.jauge.hl(k * VX.vin.hl)]], k); },
-  // la citerne au réveil du jour du vrac (ou d'une reprise) : sortie au bord de l'allée, pleine ou vide ; Marc à côté
+  // la citerne au réveil du jour du vrac (ou d'une reprise) : vide, sortie devant le hangar, Marc à côté ; pleine, attelée au
+  // tracteur devant le chai, là où on l'a remplie
   sortir(plein) {
     if (att.attelee) att.deteler();
-    att.poser(L.remorque.x, L.remorque.z, L.remorque.h); att.vider();
+    att.poser(CITERNE.x, CITERNE.z, CITERNE.h); att.vider();
     montrerCiterne(mRem, true); niveauCiterne(mRem, plein ? 1 : 0);
-    const f = gens3.liste[2], P = att.versMonde(2.0, 0, -1.6, { x: 0, y: 0, z: 0 });
-    if (f) { f.gestes.g = null; f.p.outil = null; f.l = { x: P.x, z: P.z, h: att.h + Math.PI / 2 }; f.p.placer(P.x, P.z, f.l.h); f.etat = ouvert(jeu.minutes, 'domaine') ? 'dehors' : 'dedans'; f.p.m.groupe.visible = f.etat === 'dehors'; f.ferme = f.etat === 'dedans'; f.chemin = VERS_MAISON; f.porte = PORTE_MAISON; }
+    if (plein) { vTracteur.p.placer(RECUL.x, RECUL.z, RECUL.h); att.atteler(vTracteur.p); att.aligner(); }
+    const f = gens3.liste[2], P = att.versMonde(2.0, 0, plein ? 2.2 : -1.6, { x: 0, y: 0, z: 0 });
+    if (f) { f.gestes.g = null; f.p.outil = null; f.l = { x: P.x, z: P.z, h: att.h + Math.PI / 2 }; f.p.placer(P.x, P.z, f.l.h); f.etat = ouvert(jeu.minutes, 'domaine') ? 'dehors' : 'dedans'; f.p.m.groupe.visible = f.etat === 'dehors'; f.ferme = f.etat === 'dedans'; f.chemin = plein ? [{ x: -90.5, z: -53.5 }, VERS_MAISON[2]] : [{ x: -80.2, z: -65 }, { x: -86.5, z: -56 }, VERS_MAISON[2]]; f.porte = PORTE_MAISON; }
   },
   // livrée : la citerne vide posée devant le chai
   poserAuChai() {
@@ -1135,6 +1144,7 @@ jeu.appliPC = () => {
 const etqVelo = hud.action('Prendre le vélo'); // (un vélo garé, ou celui d'un cycliste : veloProche)
 const etqMonter = hud.action('Monter'), etqServir = hud.action('Servir un verre'), etqDescendre = hud.action('Descendre'), etqPrendre = hud.action('Emprunter la voiture'), etqCar = hud.action('Emprunter le car');
 const etqEchantillon = hud.action('Prendre un échantillon'); // mission 3 : le carton ouvert du chai
+const etqPompe = hud.action(VX.pompe.action); // mission 5 : la pompe à vin, à côté de la grande porte du chai
 const etqPresenter = hud.action(''); // les restaurateurs du coin : « Présenter nos vins » (restaurateurs.js)
 const etqCible = hud.etiquette('', 'cible');
 // le bureau du chai (bureau.js) : ses étiquettes, le chèque posé sur le bureau en bois
@@ -1145,7 +1155,7 @@ const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son
 // l'église Saint-Vincent (eglise.js) : sa porte, son dedans (l'extérieur retiré de la scène, comme chez Solumatic), ceux qui y
 // viennent, l'orgue
 const eglise = new Eglise({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, renderer, regarder, isoler, garder: o => GARDES.add(o) });
-const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqVelo, etqCar]; // celles qui se touchent (toucher)
+const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqPompe, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqVelo, etqCar]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
    Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
@@ -2135,6 +2145,7 @@ function agir() {
   if (solu.agir()) return; // la porte d'entrée de Solumatic (solumatic.js)
   if (eglise.agir()) return; // l'église : la porte, un lumignon, un banc (eglise.js)
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
+  if (vrac.pompeProche) { vrac.remplir(); return; } // mission 5 : la pompe à vin
   if (jeu.auVolant) { if (Math.abs(tr.v) < 1.5) descendre(); return; }
   if (travaux.offre && travaux.agir()) return; // un travail du domaine, le tableau du chai (travaux.js)
   if (verres.servable) { verres.servir(verres.servable); return; }
@@ -2783,8 +2794,8 @@ function jourPortes() {
   fete.raz(); // (la cour : rien en cours ; fete.js)
   mission4 = true;
 }
-// le matin du vin en vrac (mission 5 ; mission5.js) : les véhicules à leur place, vides ; la citerne sortie au bord de
-// l'allée (vide : Marc la remplira avec nous), Marc à côté
+// le matin du vin en vrac (mission 5 ; mission5.js) : les véhicules à leur place, vides ; la citerne sortie devant le
+// hangar, Marc à côté (reprise pleine : attelée devant le chai)
 function jourVrac(plein = false) {
   for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined && !(jeu.auVolant && v === veh)) v.p.placer(l.x, l.z, l.h); viderCartons(v); }
   jeu.vracMonde.sortir(plein);
@@ -2925,6 +2936,7 @@ function reperes(dt, ego, cible) {
   else hud.placer(etqChat, chat.g.position.x, chat.g.position.y + 0.3, chat.g.position.z, !!acChat);
   const bete = caresse || !!acChat;
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
+  hud.placer(etqPompe, vrac.pompeLieu.x, 1.5, vrac.pompeLieu.z, vrac.pompeProche && !tel.ouvert);
   // un chariot du Grand Panier (chariots.js) : « Pousser le chariot », « Relever le chariot », « Prendre un chariot » à
   // l'abri ; tenu : « Lâcher le chariot » (avant de monter dans un véhicule, comme dans agir)
   const ch = !jeu.dedans && !jeu.auVolant && !tel.ouvert && !joueur.service && !gestes.actif && (chariots.tenu || (!bete && !dodo && !dz && !pcPres && !servable && !pr)) ? chariots.action(joueur) : null;

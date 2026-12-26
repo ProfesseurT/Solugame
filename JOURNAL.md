@@ -1862,3 +1862,15 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 **À savoir** : le monde ne se voit plus derrière l'accueil. Essayé dans Chrome seulement, ni sur un vrai téléphone ni dans Safari.
 
 **Vérifié** : la vérification complète, puis les bancs en échec rejoués. Un vrai défaut trouvé et corrigé : « Continuer » se fermait quand la mission de la partie en cours n'était pas ouverte. Reste rouge, sur la page d'avant aussi : `rencontres`, le contrôle du contexte (aucun parapluie sous la neige). `sauvegarde` (reprise de la mission 2) a échoué une fois sur deux passages, puis est passé, sans cause établie. `essai-allege` ne démarrait plus depuis la politique de sécurité du 24/12 : réparé.
+
+## 26/12/2026 · Les formulaires lisibles, « déjà inscrit », la fin de la mission 1, la citerne au chai
+
+**Demande de Teddy** : les formulaires Tally plus lisibles du tout ; ne pas redemander l'inscription à quelqu'un déjà inscrit, ou lui expliquer ; la mission 1 qui renvoie à Vitisoft alors que tout y est fait ; le vin en vrac rempli près du chai, la pompe à mettre en marche soi-même ; le bouton de la tournée en haut.
+
+- Tally : les couleurs des deux formulaires (réglées pour l'ancienne identité sombre) passées à la maquette, regardées sur les vrais formulaires. Les réglages fins demandent Tally Pro.
+- L'inscription : « Je suis déjà inscrit », avec l'explication ; l'email suffit (déclaratif : rien ne peut le vérifier) ; « Ma partie » l'emporte d'un appareil à l'autre, sans l'email.
+- Mission 1 : gagnée dès la dernière visite quand Vitisoft est déjà à jour.
+- Mission 5 : la citerne devant le hangar, attelée, reculée au chai ; la pompe à côté de la grande porte.
+- Le bureau, Tournée : le bouton au-dessus des arrêts.
+
+**Bancs** : vrac, souple, inscription, inscription-sans, partie, sauvegarde, parcours, fermeture, horstournee, livraisons, habillage, traitement, lendemain, annexes, ordinateur, portesordi, domaine-nom, securite ; défauts remis (souple, vrac) : vus. `lendemain` irrégulier : une fois le tracteur arrêté en route vers la mairie, deux fois passé ensuite ; « Marc va à la remorque » échoue par moments, aussi sur la version d'avant.

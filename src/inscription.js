@@ -1,7 +1,7 @@
 // L'inscription au démarrage et la question entre deux missions (Teddy, 23/12/2026 : « un menu d'inscription avec Tally, ultra
 // simple »). Deux formulaires Tally, affichés dans une carte du jeu (index.html : #inscription) :
-// - avant la première partie : prénom, nom, email, métier (le personnage se choisit dans le jeu) ; on peut jouer sans s'inscrire (redemandé à la
-//   prochaine visite) ;
+// - avant la première partie : prénom, nom, email, métier (le personnage se choisit dans le jeu) ; déjà inscrit ailleurs, on le dit et
+//   l'email suffit (deja : l'inscription n'est retenue que par le navigateur, rien ne peut la vérifier) ;
 // - quand on ferme la carte de fin d'une mission : une question sur ses outils, une seule fois par mission, qu'on peut passer.
 // Tally prévient la page par des messages (Tally.FormLoaded, Tally.FormSubmitted). Rien de Tally n'est chargé avant que le
 // joueur touche « Jouer ». S'il ne répond pas (hors ligne, bloqué), on joue quand même : jamais de joueur coincé.
@@ -31,6 +31,8 @@ const lire = () => {
 };
 const D = lire();
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(D)); } catch (_) { /* navigation privée */ } };
+// demander au navigateur de ne pas effacer ce qu'il garde quand la place manque (Firefox poserait une question : pas lui)
+const durer = () => { try { if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); } catch (_) { /* pas permis */ } };
 let tard = false; // (passée pour cette visite)
 try { tard = !!sessionStorage.getItem(TARD); } catch (_) { /* interdit */ }
 
@@ -52,13 +54,31 @@ export const inscription = {
   demander(fin) {
     const passer = () => { tard = true; try { sessionStorage.setItem(TARD, '1'); } catch (_) { /* interdit */ } fin(); };
     this.montrer(T.debut, FORMULAIRES.inscription, {}, {
-      passer,
+      passer, deja: () => this.deja(fin),
       recu: champs => {
         const de = t => texte(champs.find(f => f.type === t)), prenom = texte(champs.find(f => /^pr.nom$/i.test(titreDe(f))));
-        D.inscrit = true; D.prenom = prenom.slice(0, 40); D.email = de('INPUT_EMAIL'); D.metier = texte(champs.find(f => /m.tier/i.test(titreDe(f)))).slice(0, 80); garder();
+        D.inscrit = true; D.prenom = prenom.slice(0, 40); D.email = de('INPUT_EMAIL'); D.metier = texte(champs.find(f => /m.tier/i.test(titreDe(f)))).slice(0, 80); garder(); durer();
         this.message(T.debut.merci(D.prenom), T.debut.suite, T.debut.bouton, () => { tard = true; fin(); });
       },
     });
+  },
+
+  // déjà inscrit, mais ce navigateur ne le sait pas : on explique pourquoi, l'email suffit, et il s'en souvient
+  deja(fin) {
+    const X = T.debut.deja, f = $('ins-deja'), e = $('ins-email');
+    this.nettoyer();
+    $('ins-sur').textContent = X.sur; $('ins-titre').textContent = X.titre; $('ins-texte').textContent = X.texte; $('ins-texte').hidden = false;
+    $('ins-cadre').hidden = true; f.hidden = false; $('ins-err').textContent = ''; e.value = '';
+    f.querySelector('label').textContent = X.champ; f.querySelector('button').textContent = X.oui;
+    const b = $('ins-tard'); b.hidden = false; b.textContent = X.non; b.onclick = () => { this.nettoyer(); this.demander(fin); };
+    f.onsubmit = ev => {
+      ev.preventDefault();
+      const m = e.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) { $('ins-err').textContent = X.erreur; e.focus(); return; }
+      D.inscrit = true; D.email = m.slice(0, 200); garder(); durer();
+      this.message(X.merci, X.suite, T.debut.bouton, () => { tard = true; fin(); });
+    };
+    $('inscription').scrollTop = 0; e.focus({ preventScroll: true });
   },
 
   // la question d'après une mission ; répondue ou passée, elle ne revient pas
@@ -70,12 +90,13 @@ export const inscription = {
     });
   },
 
-  montrer(X, formulaire, champs, { passer, recu }) {
+  montrer(X, formulaire, champs, { passer, recu, deja }) {
     if (!D.joueur) { D.joueur = Math.random().toString(36).slice(2, 10); garder(); } // (relie l'inscription et les réponses)
     this.ouverte = true; $('accueil').inert = true; // (rien derrière la carte ne prend le clavier)
     const boite = $('inscription'), cadre = $('ins-cadre'), f = document.createElement('iframe');
     $('ins-sur').textContent = X.sur; $('ins-titre').textContent = X.titre; $('ins-texte').textContent = X.texte; $('ins-texte').hidden = !X.texte;
-    $('ins-suite').hidden = true; $('ins-tard').hidden = !X.tard; $('ins-tard').textContent = X.tard || ''; // (l'inscription n'a pas de « plus tard » : on ne joue pas sans ; une question se passe)
+    const second = deja ? X.deja.lien : X.tard;
+    $('ins-deja').hidden = true; $('ins-suite').hidden = true; $('ins-tard').hidden = !second; $('ins-tard').textContent = second || ''; // (l'inscription n'a pas de « plus tard » : on ne joue pas sans ; une question se passe)
     cadre.hidden = false; cadre.className = 'attend'; cadre.classList.toggle('court', formulaire === FORMULAIRES.question);
     f.title = X.titre;
     // Le cadre de Tally, au plus juste : ses scripts, son formulaire, son origine (ses messages sont reconnus à elle), le lien
@@ -95,7 +116,7 @@ export const inscription = {
     addEventListener('message', ecoute);
     this.nettoyer = () => { removeEventListener('message', ecoute); clearTimeout(this.minuterie); cadre.replaceChildren(); };
     this.minuterie = setTimeout(() => this.message(T.panne.titre, T.panne.texte, T.panne.bouton, passer), ATTENTE);
-    $('ins-tard').onclick = () => this.fermer(passer);
+    $('ins-tard').onclick = deja || (() => this.fermer(passer));
     boite.hidden = false; boite.scrollTop = 0;
   },
 
@@ -103,7 +124,7 @@ export const inscription = {
   message(titre, texte, bouton, suite) {
     this.nettoyer();
     $('ins-titre').textContent = titre; $('ins-texte').textContent = texte; $('ins-texte').hidden = !texte;
-    $('ins-cadre').hidden = true; $('ins-tard').hidden = true;
+    $('ins-cadre').hidden = true; $('ins-tard').hidden = true; $('ins-deja').hidden = true;
     const b = $('ins-suite'); b.textContent = bouton; b.hidden = false; b.onclick = () => this.fermer(suite); b.focus({ preventScroll: true });
   },
   fermer(suite) { this.nettoyer(); $('inscription').hidden = true; this.ouverte = false; $('accueil').inert = false; suite(); },

@@ -488,7 +488,7 @@ export class Telephone {
       <button class="ap-bt plein large" data-a="tournee">${tous ? 'Démarrer la tournée' : `Démarrer la tournée · ${prets.length} arrêt${prets.length > 1 ? 's' : ''} prêt${prets.length > 1 ? 's' : ''}`}</button>`;
     else if (!prets.length && (!m.dehorsFini || liste.some(c => c.hors && !m.fait(c)))) bas = `<p class="ap-note">${esc(BUREAU.rienDePret)}</p>`;
     else if (m.pcDispo && !this.surPortable) bas = `<p class="consigne">${esc(CONSIGNE_RETOUR)}</p>`;
-    return tete + `<div class="ap-corps"><p class="ap-sur">${sansJour ? esc(HORS.tournee) : 'Tournée du jour'}</p><p class="ap-note">${esc(sansJour ? HORS.tourneeNote : BUREAU.tournee)}</p>${arrets}${bas}</div>`;
+    return tete + `<div class="ap-corps"><p class="ap-sur">${sansJour ? esc(HORS.tournee) : 'Tournée du jour'}</p><p class="ap-note">${esc(sansJour ? HORS.tourneeNote : BUREAU.tournee)}</p>${bas}${arrets}</div>`; // (ce qu'il y a à faire d'abord, le détail des arrêts dessous : Teddy, 26/12/2026)
   }
   bl() {
     const m = this.jeu.mission, c = m.client(m.attenteBL);

@@ -614,7 +614,7 @@ function aCoteDuTimon(G, att, z) {
   return G.allerA(() => att.versMonde(0.58, 0, z, P), () => att.h - Math.PI / 2);
 }
 // les mains sur un point du repère de la remorque, le temps d'une étape : on s'accroupit d'autant qu'il est bas
-function mains(G, att, x, y, z, duree, maj, fin) {
+export function mains(G, att, x, y, z, duree, maj, fin) {
   const W = new THREE.Vector3();
   return {
     duree,

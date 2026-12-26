@@ -441,11 +441,12 @@ export class Mission {
         this.journee(dt);
         break;
       case 'retour': case 'pc':
+        if (this.etape === 'retour' && this.toutFait) { this.gagnee(); break; } // (une partie enregistrée au retour, tout fait)
         if (j.auVolant && j.distance(j.lieux.pc) < 6 && Math.abs(j.tr.v) < 2) this.aider(DIALOGUES.pcTracteur, 'pc');
         break;
       case 'fin':
         if (this.etoiles > 0 && this.t > 1.5 + this.dec) { this.etoiles--; this.dec += 0.3; hud.etoiles(this.etoiles); }
-        if (this.t > 7.5) { this.aller('dodo'); j.finDemo(); } // la carte de fin ; puis rentrer dormir (la mission 2 au réveil)
+        if (this.t > 7.5 && !j.gestes.actif && !j.tel.ouvert && !j.pc.ouvert) { this.aller('dodo'); j.finDemo(); } // la carte de fin ; puis rentrer dormir (la mission 2 au réveil)
         break;
     }
     this.relancer(dt);
@@ -754,6 +755,9 @@ export class Mission {
       this.tour = this.tour.filter(x => this.estHors(x));
       // (un autre jour, mission 4 : tout est livré, elle reprend la main)
       if (this.jour) { this.recompter(); const fin = this.jour.fin; this.fermerJour(); if (fin) fin(); return; }
+      // (le règlement, les factures et la DRM déjà faits, avant la dernière visite : rien ne reste dans Vitisoft, la mission
+      // est gagnée ici ; Teddy, 26/12/2026 : « la mission m'oblige à retourner à vitisoft alors que j'ai plus rien à faire »)
+      if (this.toutFait) { this.recompter(); this.gagnee(); return; }
       this.aller('retour'); this.recompter();
       j.hud.dire(this.chequeADeposer ? DIALOGUES.retour : DIALOGUES.retourPC);
       return;
@@ -829,6 +833,10 @@ export class Mission {
   // on ferme Vitisoft (ou l'on se lève du portable) : tout est fait au retour de la tournée, c'est la fin
   fermerPC() {
     if (this.etape !== 'pc' || !this.toutFait) return;
+    this.gagnee();
+  }
+  // la mission 1 gagnée : Vitisoft fermé, ou la dernière visite faite quand Vitisoft l'est déjà
+  gagnee() {
     const j = this.j;
     j.gagner('tournee'); // la mission 1 est gagnée (sauvegarde.js : on pourra la rejouer)
     this.aller('fin'); this.dec = 0;

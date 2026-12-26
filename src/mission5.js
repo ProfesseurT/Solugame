@@ -3,10 +3,10 @@
 // réveil après les portes ouvertes (le lundi 21 décembre, dans une partie où tout a tenu). Le déroulé :
 // 1. Au réveil, à 7 h, un message de la coopérative des Coteaux de la Garenne : Bertrand rachète 30 hL de chenin 2025, en
 //    vrac, pour finir un assemblage ; à livrer aujourd'hui ; l'appeler à 8 h. Marc a sorti la citerne inox sur la
-//    remorque, au bord de l'allée.
-// 2. En attendant 8 h, au domaine : Marc remplit la citerne depuis le chai (deux longueurs de tuyau, la pompe, la jauge ;
-//    la scène va trois fois plus vite doigt posé) ; en tracteur, devant le timon, il aide à atteler (remorque.js, le même
-//    attelage).
+//    remorque, devant le hangar.
+// 2. En attendant 8 h, au domaine : en tracteur, Marc aide à atteler la citerne, devant le hangar (remorque.js, le même
+//    attelage) ; on l'amène à la grande porte du chai, il guide la marche arrière et branche ; on met la pompe en marche, la
+//    jauge monte (la scène va trois fois plus vite doigt posé).
 // 3. Le bureau (téléphone), dès 8 h : on appelle Bertrand ; la commande se prépare pendant l'appel (30 hL), il la signe
 //    sur son téléphone ; elle arrive dans Vitisoft sans ressaisie.
 // 4. Au bureau du chai, dans Vitisoft (pc.js : vrac...) : la commande facturée (vente en vrac, Factur-X), puis le DAE
@@ -17,8 +17,7 @@
 //    longe son mur jusqu'à la porte sud), la pesée à vide (le ticket net), puis on sort par le portail.
 // 6. La coopérative confirme par message. Au domaine, la citerne posée devant le chai ; dans Vitisoft, l'envoi de la facture
 //    électronique et la DRM de décembre, qui compte la sortie en vrac sous DAE : la mission est gagnée (carte de fin).
-// Les choses se font dans l'ordre qu'on veut quand c'est possible (remplir avant ou après l'appel, atteler avant ou après la
-// facture) ; l'objectif dit toujours ce qui reste. La nuit (outils.js : la coopérative de 8 h à 17 h 30 en semaine, Marc de
+// Les choses se font dans l'ordre qu'on veut quand c'est possible (atteler et remplir avant ou après l'appel, la facture) ; l'objectif dit toujours ce qui reste. La nuit (outils.js : la coopérative de 8 h à 17 h 30 en semaine, Marc de
 // 7 h à 19 h 30) : ce qui attend la coopérative ou Marc attend le matin ; on dit pourquoi, la balise va sur la maison.
 // Textes : textes.js VRAC (ses sources en tête). Ce qui se voit au domaine (la citerne, Marc, le caviste, le ticket, les
 // fondus) passe par main.js (jeu.vracMonde : w).
@@ -27,9 +26,9 @@ import { VRAC as VX } from './textes.js';
 import { son } from './audio.js';
 import { ecart } from './reseau.js';
 import { ouvert, ouvertLe, heureDe, dateJeu, jourDe, esc, eur, borne } from './outils.js';
-import { C, T, MAT, teinter, compacter, fusion } from './modeles.js';
+import { B, C, T, MAT, teinter, compacter, fusion } from './modeles.js';
 import { COOP_PLAN } from './cooperative.js';
-import { VANNE } from './remorque.js';
+import { VANNE, mains } from './remorque.js';
 import { sol, COOP } from './relief.js';
 
 const RAPPEL = 8;      // secondes au moins entre deux aides dites en route
@@ -58,8 +57,21 @@ const PORTE_CV = { dedans: { x: 169.4, z: -300.4 }, dehors: { x: 167.0, z: -297.
 // le domaine (la cour, le chai, le hangar, l'allée jusqu'avant la départementale) : la citerne attelée n'en sort pas sans
 // DAE (Vrac.retenir)
 export const DOMAINE = { x0: -140, x1: -50, z0: -105, z1: 4 };
-// le tuyau du domaine : du seuil de la grande porte du chai à la vanne de la citerne (au bord de l'allée), par le portail
-const TUYAU_CHAI = [[-75.2, 0.3, -51.8], [-76.6, 0.06, -51.8], [-81.0, 0.06, -51.2], [-86.5, 0.06, -47.5], [-89.2, 0.06, -41.5], [-90.6, 0.06, -36.5], [-91.6, 0.06, -31.0]];
+// Remplir au chai (Teddy, 26/12/2026 : « ramener le tracteur et la remorque près du chai afin que le tuyau soit pas chelou à
+// dérouler tout seul, faudrait aller mettre la pompe en marche ») : la balise devant la grande porte ; la place du tracteur une
+// fois la citerne reculée (la vanne à 6 m de la porte, le nez vers le portail) ; la pompe, à côté de la porte
+export const AU_CHAI = { x: -86.5, z: -52.5 };
+export const RECUL = { x: -86.9, z: -44.3, h: -0.38 };
+export const POMPE = { x: -78.4, z: -54.9 };
+// la pompe à vin sur son chariot (la même que celle de la halle, monde.js) : moteur rouge, corps inox, coffret, bouton vert
+function pompe() {
+  const FER = '#3b3d44', INOX = '#c3c8cc', L = [B(0.9, 0.05, 0.5, FER, 0, 0.3, 0), B(0.05, 0.25, 0.05, FER, 0.38, 0.17, 0)];
+  for (const z of [-0.28, 0.28]) L.push(C(0.15, 0.15, 0.06, 10, '#1e1e22', -0.28, 0.15, z, 'z'), C(0.06, 0.06, 0.07, 8, '#9aa1a8', -0.28, 0.15, z, 'z'));
+  L.push(C(0.17, 0.17, 0.44, 12, '#c0392b', 0.1, 0.52, 0, 'x'), C(0.14, 0.14, 0.22, 12, INOX, -0.24, 0.5, 0, 'x'), C(0.05, 0.05, 0.16, 8, INOX, -0.24, 0.66, 0));
+  for (const z of [-0.2, 0.2]) L.push(B(0.03, 0.55, 0.03, FER, 0.44, 0.58, z));
+  L.push(B(0.03, 0.03, 0.43, FER, 0.44, 0.86, 0), B(0.18, 0.22, 0.12, '#e8e4d8', 0.1, 0.8, 0), C(0.028, 0.028, 0.03, 10, '#2f9e63', 0.1, 0.84, -0.07, 'z'), C(0.028, 0.028, 0.03, 10, '#c0392b', 0.1, 0.76, -0.07, 'z'));
+  const m = new THREE.Mesh(compacter(fusion(L)), MAT); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'pompe'; return m;
+}
 
 // Un tuyau souple le long de points (monde) ; voir(k) : déroulé de 0 (rien) à 1 (jusqu'au bout)
 function tuyau(pts, r = 0.045, c = '#b8543a') {
@@ -77,13 +89,13 @@ export class Vrac {
   constructor(jeu, w) {
     this.j = jeu; this.w = w; this.etape = 'avant'; this.t = 0; this.horloge = 0;
     this.raz();
-    this.feu = null; this.tuyaux = [];
+    this.feu = null; this.tuyaux = []; this.pompe = null; this.boitePompe = null;
   }
   raz() {
     if (this.tuyaux) this.nettoyer(); // (une partie relancée au milieu d'une scène)
     this.lu = false; this.dit = false;
     this.cmd = 'aucune'; this.qte = 0; this.tSign = 0; // la commande : aucune, commande (pendant l'appel), envoyee, signee
-    this.k = 0; this.remplie = false;                  // le vin dans la citerne (de 0 à 1 : les 30 hL)
+    this.k = 0; this.remplie = false; this.placee = false; this.arme = true; // le vin dans la citerne (de 0 à 1 : les 30 hL) ; reculée au chai, la pompe branchée ; prête à l'être
     this.facture = null;                               // son numéro, une fois faite
     this.dae = 'aucun'; this.tDae = 0;                 // aucun, attente (Vitisoft alimente Gamma 2), fait
     this.livree = false; this.tConfirme = 0; this.confirmee = false; this.confirmeLu = false;
@@ -124,7 +136,7 @@ export class Vrac {
     return this.instantane();
   }
   // La sauvegarde (main.js : sauver) : hors des scènes et des gestes ; à la reprise, on est au domaine, à pied, la citerne
-  // dételée (à sa place au bord de l'allée, pleine ou vide ; livrée : posée devant le chai)
+  // vide devant le hangar, pleine attelée devant le chai ; livrée : posée devant le chai
   get stable() { return ['debut', 'jour', 'fin', 'dodo', 'libre'].includes(this.etape) && !this.occupe && !this.scene && !this.j.gestes.actif && this.dae !== 'attente' && !this.tEnvoi; }
   instantane() {
     return {
@@ -183,8 +195,8 @@ export class Vrac {
     if (this.cmd === 'commande' || this.cmd === 'envoyee') return null;
     const appeler = this.cmd === 'aucune' && this.coopOuverte;
     if (!this.livree) {
-      if (!this.remplie && !this.attelee) return appeler ? null : { lieu: this.w.citerneLieu, nom: VX.etiquette };
-      if (!this.attelee) return appeler ? null : { lieu: L.remorque.approche, nom: VX.etiquette };
+      if (!this.attelee) return appeler ? null : { lieu: this.w.citerneLieu, nom: VX.etiquette };
+      if (!this.remplie) return appeler ? null : this.placee ? { lieu: POMPE, nom: VX.pompe.nom } : { lieu: AU_CHAI, nom: 'Le chai' };
       if (this.cmd !== 'signee') return null;
       if (!this.facture || this.dae !== 'fait') return { lieu: L.pc, nom: 'Bureau du chai' };
       return { lieu: ARRIVEE, nom: VX.coopCourt };
@@ -211,7 +223,7 @@ export class Vrac {
     if (this.etape !== 'jour' || this.occupe || this.scene || this.nuit) return null;
     const p = this.prochain, L = this.j.lieux;
     if (!p) return null;
-    return p.lieu === L.remorque.approche || p.lieu === ARRIVEE || p.lieu === L.remorque.chai.arret ? { v: 'tracteur', raison: 'citerne' } : null;
+    return p.lieu === this.w.citerneLieu || p.lieu === AU_CHAI || p.lieu === ARRIVEE || p.lieu === L.remorque.chai.arret ? { v: 'tracteur', raison: 'citerne' } : null;
   }
 
   // L'objectif affiché, d'après ce qui reste
@@ -222,6 +234,7 @@ export class Vrac {
     if (e === 'fin') return O.fin;
     if (e === 'dodo') return O.dodo;
     if (e === 'libre') return O.libre;
+    if (this.scene === 'remplir') return O.remplir;
     if (this.scene === 'coop') return O.scene[this.phase] || O.coop;
     const n = this.nuit;
     if (n) return O.nuit[n];
@@ -229,8 +242,8 @@ export class Vrac {
     if (this.cmd === 'envoyee') return O.signature;
     if (!this.livree) {
       if (this.cmd === 'aucune' && this.coopOuverte) return O.appeler;
-      if (!this.remplie && !this.attelee) return this.cmd === 'aucune' && this.tot ? O.tot : O.remplir;
-      if (!this.attelee) return this.enTracteur ? O.atteler : O.tracteur;
+      if (!this.attelee) return this.enTracteur ? O.atteler : this.cmd === 'aucune' && this.tot ? O.tot : O.tracteur;
+      if (!this.remplie) return this.placee ? O.pompe : this.enTracteur ? O.chai : O.reprendre;
       if (this.cmd === 'aucune') return O.attendre;
       if (!this.facture) return O.facture;
       if (this.dae !== 'fait') return O.dae;
@@ -291,7 +304,7 @@ export class Vrac {
   }
   rafraichirPC() { const pc = this.j.pc; if (pc && pc.ouvert) pc.afficher(); }
 
-  // Dehors : Marc et la citerne au bord de l'allée (remplir, atteler) ; partir sans DAE (non) ; la coopérative ; le chai
+  // Dehors : Marc et la citerne (atteler devant le hangar, remplir au chai) ; partir sans DAE (non) ; la coopérative ; le chai
   jour() {
     const j = this.j, L = j.lieux, w = this.w, att = this.att;
     if (this.occupe || this.scene || j.gestes.actif || j.tel.ouvert || j.pc.ouvert || !this.lu) return;
@@ -304,23 +317,32 @@ export class Vrac {
       if (!this.posee && this.attelee && this.enTracteur && lent && j.distance(L.remorque.chai) < 12) { this.poser(); return; }
       return;
     }
-    // Marc, la première fois qu'on passe près de lui (de jour) : la citerne est prête à remplir
-    const dC = j.distance(w.citerneLieu), dA = j.distance(att.pos);
-    const aLaCiterne = !this.attelee && arrete && (dC < 5 || dA < 6 || (j.auVolant && (dA < 14 || j.distance(L.remorque.approche) < 6)));
-    // (en approchant, pas déjà devant elle : la scène du remplissage le dirait aussitôt par-dessus)
-    if (!this.marcDit && marcDehors && dA < 22 && !this.remplie && !aLaCiterne) { this.marcDit = true; j.hud.dire(VX.dialogues.marcBonjour); return; }
-    // à la citerne : la remplir (à pied, ou arrêté en tracteur près d'elle) ; en tracteur devant le timon, atteler d'abord
-    if (aLaCiterne) {
+    const dA = j.distance(att.pos);
+    // Marc, la première fois qu'on passe près de lui (de jour) : la citerne à atteler, puis à remplir au chai
+    if (!this.marcDit && marcDehors && dA < 16 && !this.attelee) { this.marcDit = true; j.hud.dire(VX.dialogues.marcBonjour); return; }
+    if (!this.attelee && dA < 13 && arrete) {
       if (!this.marcLa || !marc || marc.etat === 'dedans') { this.aider(VX.dialogues.marcRentre, 'marc'); return; }
       if (!marcDehors) return; // (il arrive)
-      if (j.auVolant && j.veh.genre === 'tracteur' && w.peutAtteler()) { this.atteler(); return; }
-      if (!this.remplie) { this.remplir(); return; }
-      if (j.auVolant && j.veh.genre !== 'tracteur') this.aider(VX.dialogues.pasTracteur, 'atteler');
-      else if (j.auVolant) this.aider(VX.dialogues.timon, 'atteler');
+      if (this.enTracteur) { if (j.distance(w.citerneLieu) < 7) this.atteler(); }
+      else if (j.auVolant) this.aider(VX.dialogues.pasTracteur, 'atteler');
+      else if (dA < 5) this.aider(VX.dialogues.chercher, 'atteler');
       return;
     }
-    // la citerne attelée, vide (attelée avant d'être remplie) : Marc la remplit tout de suite
-    if (this.attelee && !this.remplie && arrete && dA < 16 && this.marcLa && marcDehors) { this.remplir(); return; }
+    // la citerne attelée, vide : devant la grande porte du chai, Marc guide la marche arrière et branche ; puis la pompe
+    // (repartie avant d'être pleine : débranchée ; revenue de plus loin, on recommence)
+    if (this.attelee && !this.remplie) {
+      const d = Math.hypot(j.tr.pos.x - AU_CHAI.x, j.tr.pos.z - AU_CHAI.z);
+      if (this.placee) {
+        if (this.enTracteur && Math.hypot(j.tr.pos.x - RECUL.x, j.tr.pos.z - RECUL.z) > 1.5) { this.placee = false; this.arme = false; this.itin = null; this.debrancher(); }
+        else if (j.auVolant && this.t > 0 && marcDehors) this.aider(VX.dialogues.versPompe, 'pompe');
+        return;
+      }
+      if (d > 14) this.arme = true;
+      if (this.enTracteur && this.arme && lent && d < 7) {
+        if (!this.marcLa || !marc || marc.etat === 'dedans') { this.aider(VX.dialogues.marcRentre, 'marc'); return; }
+        this.reculer(); return;
+      }
+    }
     // à la coopérative : la scène (pesée, réception, pesée), si tout est en règle ; sinon, on dit ce qui manque
     if (j.distance(ARRIVEE) < 12 && (lent || !j.auVolant)) {
       if (!this.coopOuverte) { if (arrete) this.aider(VX.dialogues.coopFermee(this.tot), 'coop'); return; }
@@ -346,63 +368,87 @@ export class Vrac {
   }
 
   /* ------------------------------------------------------------ au domaine : remplir, atteler */
-  // Marc va à la vanne ; le tuyau se déroule du chai jusqu'à la citerne ; la pompe tourne, la jauge monte jusqu'aux 30 hL ;
-  // le tuyau rentré, la vanne fermée. Doigt posé : la scène va trois fois plus vite (main.js : gestes.cadre)
+  // Devant la grande porte du chai, en tracteur : un fondu, Marc a guidé la marche arrière ; la citerne est là, la vanne vers
+  // la porte (RECUL), la pompe sortie à côté de la porte et ses deux tuyaux branchés, courts ; Marc à la vanne
+  reculer() {
+    const j = this.j, w = this.w, G = j.gestes;
+    this.occupe = true; this.itin = null; w.couper(); j.hud.vider();
+    G.lancer(w.fondu(() => { w.placer(RECUL); this.brancher(); w.marcA(this.debout()); }), () => {
+      this.occupe = false; this.placee = true; j.hud.dire(VX.dialogues.recule);
+    });
+  }
+  // la place de Marc à la vanne, tourné vers elle
+  debout() {
+    const V = this.att.versMonde(VANNE.x, 0, VANNE.z, { x: 0, y: 0, z: 0 }), D = this.att.versMonde(VANNE.debout.x, 0, VANNE.debout.z, { x: 0, y: 0, z: 0 });
+    return { x: D.x, z: D.z, h: Math.atan2(V.x - D.x, V.z - D.z) };
+  }
+  brancher() {
+    this.debrancher();
+    const att = this.att, w = this.w, P = POMPE, V = att.versMonde(VANNE.x, VANNE.y, VANNE.z, { x: 0, y: 0, z: 0 }), ca = Math.cos(att.h), sa = Math.sin(att.h);
+    const der = (dl, dz) => [V.x - sa * dz + ca * dl, V.z - ca * dz - sa * dl], p1 = der(0, 0.4), p2 = der(-0.25, 1.1), y = (x, z, h) => sol(x, z) + h;
+    // du chai à la pompe (par la porte ouverte), de la pompe à la vanne
+    const A = tuyau([[-73.6, 0.06, -51.4], [-75.6, 0.06, -52.0], [-77.5, 0.06, -52.5], [-78.5, 0.06, -53.4], [P.x + 0.12, 0.1, P.z + 0.75], [P.x + 0.34, 0.3, P.z + 0.36], [P.x + 0.34, 0.5, P.z + 0.1]].map(([x, h, z]) => [x, y(x, z, h), z]));
+    const R = tuyau([[P.x - 0.24, y(P.x, P.z, 0.7), P.z], [P.x - 0.5, y(P.x, P.z, 0.62), P.z + 0.06], [P.x - 0.95, y(P.x, P.z, 0.08), P.z + 0.2], [(P.x + p2[0]) / 2 - 0.3, y(P.x - 2, P.z, 0.06), (P.z + p2[1]) / 2 + 0.5], [p2[0], y(p2[0], p2[1], 0.06), p2[1]], [p1[0], V.y - 0.8, p1[1]], [V.x - sa * 0.1, V.y, V.z - ca * 0.1]]);
+    for (const T of [A, R]) { T.voir(1); w.scene.add(T.m); this.tuyaux.push(T); }
+    const g = pompe(); g.position.set(P.x, y(P.x, P.z, 0), P.z); g.updateMatrix(); w.scene.add(g); this.pompe = g;
+    this.boitePompe = att.col.boiteC(P.x, P.z, 0.95, 0.6);
+  }
+  // la pompe rentrée, les tuyaux rangés
+  debrancher() {
+    for (const T of this.tuyaux) T.oter(); this.tuyaux = [];
+    if (this.pompe) { this.pompe.removeFromParent(); this.pompe.geometry.dispose(); this.pompe = null; }
+    if (this.boitePompe) { this.att.col.retirer(this.boitePompe); this.boitePompe = null; }
+  }
+  // à pied, près de la pompe branchée (main.js : l'étiquette, la touche E)
+  get pompeProche() {
+    const j = this.j;
+    return this.placee && !this.remplie && !this.occupe && !this.scene && !j.auVolant && !j.dedans && !j.gestes.actif && this.marcLa && this.w.marc.etat === 'dehors' && j.distance(POMPE) < 2.3;
+  }
+  get pompeLieu() { return POMPE; }
+  // On met la pompe en marche (le bouton vert) ; Marc tient la vanne, la jauge monte jusqu'aux 30 hL ; il ferme, range.
+  // Doigt posé : la scène va trois fois plus vite (main.js : gestes.cadre)
   remplir() {
-    const j = this.j, w = this.w, att = this.att, f = w.marc, G = j.gestes, hud = j.hud;
-    if (this.scene) return;
-    this.scene = 'remplir'; this.itin = null;
-    const marcParle = l => l && l.qui === 'Marc';
-    if (!marcParle(hud.ligne) && !hud.file.some(marcParle)) hud.vider(); // (Marc qui dit bonjour finit sa phrase)
-    hud.dire(VX.dialogues.remplir);
-    const V = att.versMonde(VANNE.x, VANNE.y, VANNE.z, { x: 0, y: 0, z: 0 }), D = att.versMonde(VANNE.debout.x, 0, VANNE.debout.z, { x: 0, y: 0, z: 0 });
-    const ca = Math.cos(att.h), sa = Math.sin(att.h), dir = (dl, dz) => [V.x - sa * dz + ca * dl, V.z - ca * dz - sa * dl]; // (derrière la vanne)
-    const p1 = dir(0, 0.45), p2 = dir(0.4, 1.4);
-    const pts = [...TUYAU_CHAI.map(([x, y, z]) => [x, sol(x, z) + y, z]), [p2[0], sol(p2[0], p2[1]) + 0.06, p2[1]], [p1[0], V.y - 0.9, p1[1]], [V.x - sa * 0.12, V.y, V.z - ca * 0.12]];
-    const T1 = tuyau(pts); w.scene.add(T1.m); this.tuyaux.push(T1);
-    // Marc à la vanne (ses gestes à lui : clients.js, l'état 'range')
-    f.etat = 'range'; f.gestes.g = null; f.p.salut = false; f.p.regard = null; f.p.m.groupe.visible = true;
-    let arrive = false;
-    f.gestes.lancer([...f.gestes.allerA(() => D, () => Math.atan2(V.x - D.x, V.z - D.z)), { action: () => { arrive = true; } },
-      { maj: (dt, t) => { f.gestes.immobile(dt, t); return this.scene !== 'remplir'; } }]);
-    const im = (dt, t) => G.immobile(dt, t);
+    const j = this.j, w = this.w, att = this.att, f = w.marc, G = j.gestes, hud = j.hud, P = POMPE;
+    if (!this.pompeProche) return;
+    this.scene = 'remplir'; this.itin = null; w.relacher(); hud.vider();
+    const V = att.versMonde(VANNE.x, VANNE.y, VANNE.z, { x: 0, y: 0, z: 0 }), D = this.debout(), devant = { x: P.x - 0.1, z: P.z - 0.75 };
+    f.etat = 'range'; f.gestes.g = null; f.p.salut = false; f.p.regard = null;
+    f.gestes.lancer([...f.gestes.allerA(() => D, () => D.h), { maj: (dt, t) => { f.gestes.immobile(dt, t); return this.scene !== 'remplir'; } }]);
+    const im = (dt, t) => G.immobile(dt, t), bouton = { versMonde: (x, y, z, W) => W.set(P.x + x, sol(P.x, P.z) + y, P.z + z), h: 0 };
     let tSon = 0, tLiq = 0;
-    const pompe = (dt, k) => { if ((tSon -= dt) <= 0) { tSon = 0.3; son.chariot(0.55, true, false); } if ((tLiq -= dt) <= 0) { tLiq = 2.3; son.jouer('remplir'); } };
-    const cadre = { p: { pos: j.auVolant ? j.tr.pos : j.joueur.pos } };
-    w.relacher();
+    const tourne = dt => {
+      this.pompe.position.y = sol(P.x, P.z) + Math.random() * 0.006; this.pompe.updateMatrix(); // (elle vibre)
+      if ((tSon -= dt) <= 0) { tSon = 0.3; son.chariot(0.55, true, false); } if ((tLiq -= dt) <= 0) { tLiq = 2.3; son.jouer('remplir'); }
+    };
     G.lancer([
-      { action: () => G.cadrerEntre({ x: V.x, z: V.z }, { x: -91.6, z: -33.5 }, cadre) },
-      { maj: (dt, t) => { im(dt, t); return arrive; } },
-      { duree: 2.6, maj: (dt, t, u) => { im(dt, t); T1.voir(u); } },
-      { action: () => son.jouer('tap') },
-      { duree: 9, maj: (dt, t, u) => { im(dt, t); pompe(dt, u); this.k = u; w.niveau(u); w.jauge(u); } },
-      { action: () => { this.k = 1; w.niveau(1); w.jauge(1); son.jouer('tap'); } },
-      { duree: 1.8, maj: (dt, t, u) => { im(dt, t); T1.voir(1 - u); } },
+      ...G.allerA(() => devant, () => 0),
+      mains(G, bouton, 0.1, 0.82, -0.08, 0.9, () => {}, () => { son.jouer('tap'); hud.dire(VX.dialogues.remplir); }),
+      { action: () => G.cadrerEntre({ x: V.x, z: V.z }, { x: P.x, z: P.z }, { p: { pos: j.joueur.pos } }) },
+      { duree: 9, maj: (dt, t, u) => { im(dt, t); tourne(dt); this.k = u; w.niveau(u); w.jauge(u); } },
+      mains(G, bouton, 0.1, 0.82, -0.08, 0.7, () => {}, () => { this.k = 1; w.niveau(1); w.jauge(1); son.jouer('tap'); }),
+      { duree: 1.2, maj: (dt, t, u) => { im(dt, t); for (const T of this.tuyaux) T.voir(1 - u); } },
     ], () => {
-      T1.oter(); this.tuyaux = this.tuyaux.filter(x => x !== T1);
-      w.jauge(null);
+      w.jauge(null); this.debrancher();
       this.scene = null; this.remplie = true; this.itin = null;
-      // Marc revient sur le côté de la citerne, près du timon (en la contournant par l'arrière) : pour atteler, il ira au timon
+      // Marc revient sur le côté de la citerne, près du timon, en la contournant par l'arrière
       const A = att.versMonde(2.0, 0, -3.9, { x: 0, y: 0, z: 0 }), B = att.versMonde(2.0, 0, 2.2, { x: 0, y: 0, z: 0 }), hB = att.h + Math.PI / 2;
       f.gestes.g = null;
       f.gestes.lancer([...f.gestes.allerA(() => A, () => att.h), ...f.gestes.allerA(() => B, () => hB)], () => { f.etat = 'dehors'; f.l = { x: f.p.pos.x, z: f.p.pos.z, h: f.p.h }; });
       son.jouer('succes');
       hud.banniere(...VX.bannieres.remplie, 3);
-      hud.dire(this.attelee ? (this.facture && this.dae === 'fait' ? VX.dialogues.dae : VX.dialogues.attelee) : j.auVolant && j.veh.genre === 'tracteur' ? VX.dialogues.rempli : VX.dialogues.remplieSansTracteur);
+      hud.dire(this.facture && this.dae === 'fait' ? VX.dialogues.dae : VX.dialogues.rempli);
     });
   }
-  // Atteler : arrêté devant le timon, en tracteur ; il recule tout seul, Marc lève la béquille et met la goupille ; Marc
-  // reste au bord de l'allée (main.js : jeu.vracMonde.atteler)
+  // Atteler : arrêté près de la citerne, en tracteur ; il se met tout seul devant le timon et recule, Marc lève la béquille et
+  // met la goupille (main.js : jeu.vracMonde.atteler)
   atteler() {
     const j = this.j;
     this.occupe = true;
     j.hud.vider(); j.hud.dire(VX.dialogues.marcAide);
     this.w.atteler(() => {
-      this.occupe = false; this.itin = null;
+      this.occupe = false; this.itin = null; this.arme = true;
       son.jouer('succes');
-      j.hud.banniere(...VX.bannieres.attelee, 3);
-      if (this.remplie) j.hud.dire(this.dae === 'fait' ? VX.dialogues.dae : VX.dialogues.attelee);
-      else j.hud.dire(VX.dialogues.atteleeVide);
+      j.hud.banniere(...VX.bannieres.attelee, 3); j.hud.dire(VX.dialogues.atteleeVide);
     });
   }
   // De retour : le tracteur avance tout seul jusqu'à poser la citerne devant le chai, on dételle
@@ -644,5 +690,5 @@ export class Vrac {
     setTimeout(() => j.hud.dire(VX.dialogues.fin), 900);
   }
   // les tuyaux oubliés (une partie relancée au milieu d'une scène) : retirés
-  nettoyer() { for (const t of this.tuyaux) t.oter(); this.tuyaux = []; if (this.feu) this.feuCoop(null); if (this.w) this.w.ticket(null); }
+  nettoyer() { this.debrancher(); if (this.feu) this.feuCoop(null); if (this.w) this.w.ticket(null); }
 }

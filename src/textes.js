@@ -2191,8 +2191,17 @@ export const MA_PARTIE = {
 // L'inscription et la question entre deux missions (inscription.js ; les questions elles-mêmes sont dans Tally)
 export const INSCRIPTION = {
   debut: {
-    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous.', // (pas de « tard » : on ne joue pas sans s'inscrire ; Teddy, 23/12/2026)
+    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous. Ce navigateur s\'en souviendra.', // (pas de « tard » : on ne joue pas sans s'inscrire ; Teddy, 23/12/2026)
     merci: p => (p ? `Bienvenue, ${p} !` : 'Bienvenue !'), suite: 'Le tracteur est au domaine, le téléphone dans votre poche.', bouton: 'C\'est parti',
+    // déjà inscrit, mais pas dans ce navigateur (rien ne le reconnaît ailleurs : l'inscription est gardée ici, pas chez nous)
+    deja: {
+      lien: 'Je suis déjà inscrit', sur: 'Déjà inscrit',
+      titre: 'Ce navigateur ne vous reconnaît pas encore',
+      texte: 'Votre inscription est retenue par le navigateur où vous l\'avez faite. Sur un autre appareil, un autre navigateur, ou si ses données ont été effacées, il faut vous présenter une fois. Rien à remplir de nouveau : votre email suffit.',
+      champ: 'L\'email de votre inscription', erreur: 'Cette adresse n\'est pas complète : il faut l\'email de votre inscription, en entier.',
+      oui: 'C\'est bien moi', non: 'Je ne suis pas encore inscrit',
+      merci: 'Content de vous revoir !', suite: 'C\'est retenu : ce navigateur ne vous le demandera plus.',
+    },
   },
   question: { sur: 'Entre deux missions', titre: 'Et chez vous ?', tard: 'Passer', merci: 'C\'est noté, merci !', bouton: 'Continuer' },
   // une par mission ; le texte au-dessus du formulaire
@@ -3244,17 +3253,17 @@ export const VRAC = {
   // les dialogues de la journée
   dialogues: {
     reveil: d => [{ qui: '', txt: `${majuscule(d)}. Un message de la coopérative, sur le téléphone.` }],
-    lu: [{ qui: '', txt: 'Trente hectos de chenin pour la coopérative. Marc a déjà sorti la citerne : j\'appelle Bertrand à 8 h, et on la remplit.' }],
+    lu: [{ qui: '', txt: 'Trente hectos de chenin pour la coopérative. Marc a sorti la citerne devant le hangar : on l\'attelle, on l\'amène au chai pour la remplir, et j\'appelle Bertrand à 8 h.' }],
     signee: [{ qui: '', txt: 'Bertrand a signé : la commande est dans Vitisoft, sans ressaisie. Reste à la facturer, et le DAE.' }],
-    marcBonjour: [{ qui: 'Marc', txt: 'Salut ! La citerne est propre, je l\'ai mise au bord de l\'allée. On la remplit ? Je branche le tuyau sur la pompe du chai.' }],
-    remplir: [{ qui: 'Marc', txt: 'Deux longueurs de tuyau jusqu\'au chai, la pompe en route : surveille la jauge.' }],
+    marcBonjour: [{ qui: 'Marc', txt: 'Salut ! La citerne est propre. Prends le tracteur, on l\'attelle et on la recule jusqu\'à la porte du chai : le tuyau sera court.' }],
+    recule: [{ qui: 'Marc', txt: 'Stop, parfait ! Le tuyau est branché, je tiens la vanne. Va mettre la pompe en marche, à côté de la grande porte.' }],
+    remplir: [{ qui: 'Marc', txt: 'Ça vient ! Surveille la jauge.' }],
+    versPompe: [{ qui: 'Marc', txt: 'La pompe est à côté de la grande porte : le bouton vert.' }],
     rempli: [{ qui: 'Marc', txt: 'Trente hectos pile. J\'ai fermé la vanne et rangé le tuyau.' }],
-    remplieSansTracteur: [{ qui: 'Marc', txt: 'Elle est pleine. Va chercher le tracteur sous le hangar, je t\'aide à atteler.' }],
+    chercher: [{ qui: 'Marc', txt: 'Va chercher le tracteur, juste là, sous le hangar : je t\'aide à atteler.' }],
     marcAide: [{ qui: 'Marc', txt: 'Recule doucement, je te guide.' }],
-    attelee: [{ qui: 'Marc', txt: 'C\'est attelé. Et le DAE ? Sans lui, le vin ne sort pas du domaine.' }],
-    atteleeVide: [{ qui: 'Marc', txt: 'C\'est attelé. Bouge pas, je la remplis.' }],
+    atteleeVide: [{ qui: 'Marc', txt: 'C\'est attelé. Amène-la devant la grande porte du chai, je te guide pour reculer.' }],
     pasTracteur: [{ qui: 'Marc', txt: 'Pas avec ça ! La citerne pleine, il faut le tracteur.' }],
-    timon: [{ qui: 'Marc', txt: 'Mets-toi bien dans l\'axe, devant le timon, et arrête-toi.' }],
     marcRentre: [{ qui: '', txt: 'Marc est rentré chez lui : il revient demain à 7 h pour la citerne.' }],
     // pas de DAE, pas de départ (jamais d'échappatoire)
     sansDae: [{ qui: 'Marc', txt: 'Hé ! Pas de DAE, pas de départ. Le vin voyage en suspension de droits : le DAE se génère dans Vitisoft, au bureau du chai.' }],
@@ -3281,14 +3290,16 @@ export const VRAC = {
   },
   objectifs: {
     message: 'Lisez le message de la coopérative (Messages)',
-    tot: 'La coopérative ouvre à 8 h : en attendant, Marc remplit la citerne, au bord de l\'allée',
+    tot: 'La coopérative ouvre à 8 h : en attendant, attelez la citerne au tracteur, devant le hangar',
     attendre: 'La coopérative ouvre à 8 h : appelez Bertrand à ce moment-là (Le bureau)',
     appeler: 'Appelez Bertrand, à la coopérative, depuis Le bureau',
     commande: 'Le bureau : préparez la commande, 30 hL de chenin 2025',
     signature: 'Bertrand signe la commande sur son téléphone',
-    remplir: 'Au bord de l\'allée, Marc remplit la citerne : rejoignez-le',
+    chai: 'Amenez la citerne devant la grande porte du chai',
+    pompe: 'Mettez la pompe en marche, à côté de la grande porte du chai',
+    remplir: 'La citerne se remplit : 30 hL de chenin',
     tracteur: 'Prenez le tracteur : lui seul tire la citerne',
-    atteler: 'En tracteur, arrêtez-vous devant le timon de la citerne : Marc vous aide à atteler',
+    atteler: 'En tracteur, allez à la citerne, devant le hangar : Marc vous aide à atteler',
     facture: 'Au bureau du chai, dans Vitisoft : facturez la commande de la coopérative',
     factureSans: 'La commande n\'est pas encore signée : Le bureau, sur le téléphone',
     dae: 'Dans Vitisoft : générez le DAE de la commande, sur Gamma 2',
@@ -3315,7 +3326,7 @@ export const VRAC = {
     titre: d => [`${majuscule(d)}, 7 h`, 'Mission 5 : le vin en vrac'],
     signee: ['Commande signée', 'Elle arrive dans Vitisoft, sans ressaisie'],
     remplie: ['Citerne remplie', '30 hL de chenin 2025'],
-    attelee: ['Citerne attelée', 'Le tracteur la tire'],
+    attelee: ['Citerne attelée', 'Direction le chai'],
     facture: ['Facture créée', 'Vente en vrac, en Factur-X'],
     dae: ['DAE généré', 'Sur Gamma 2, à partir de la facture'],
     livree: ['Chenin livré', '30 hL en cuve à la coopérative'],
@@ -3335,6 +3346,7 @@ export const VRAC = {
   jauge: { titre: 'Citerne inox · Chenin 2025', volume: 'Dans la citerne', hl: v => `${v.toFixed(1).replace('.', ',')} hL sur 30` },
   // la balise de la citerne (mission5.js)
   etiquette: 'Citerne de vrac',
+  pompe: { nom: 'La pompe', action: 'Mettre la pompe en marche' },
   // Vitisoft (pc.js) : la ligne de la commande, la facture, le DAE, la DRM de décembre
   pc: {
     consigne: {
