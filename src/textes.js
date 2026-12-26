@@ -3698,7 +3698,7 @@ export const TRAVAUX_DOMAINE = {
     etiquette: 'Lire le tableau', lieu: 'Le tableau des travaux',
     sous: 'Rien d\'obligé. Ajoute à ta journée ce que tu veux faire : tu le retrouveras dans Le bureau.',
     ajouter: 'Ajouter à ma journée', mis: 'Dans ma journée', demain: 'Fait. À refaire demain, si tu veux.', fermer: 'Fermer',
-    ou: 'Où', quand: 'Quand', fait: 'Déjà fait',
+    ou: 'Où', quand: 'Quand', fait: 'Bilan',
     marc: [{ qui: 'Marc', txt: 'J\'ai noté ce qu\'il y a à faire au tableau. Rien ne presse : quand tu as un moment.' }],
     rien: [{ qui: 'Marc', txt: 'Tout est fait pour aujourd\'hui. On verra demain.' }],
   },
