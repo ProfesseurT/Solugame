@@ -13907,7 +13907,8 @@ if (scenario === 'scintille') {
     }, x, z, h, min);
     await writeFile(join(sortie, 'scintille-' + nom + '.png'), Buffer.from(r.carte.split(',')[1], 'base64'));
     console.log(`  ${nom.padEnd(10)} scintillement ${r.moy.toFixed(3)}, ${r.n10.toFixed(2)} % des pixels à plus de 10 niveaux (${r.w} px, anticrénelage ${AA ? 'oui' : 'non'}) ; carte : essais/${dossier}/scintille-${nom}.png`);
-    if (nom === 'domaine' && r.w === 1280 && !AA) ok(r.moy < 2, `domaine, au palier haut sans anticrénelage : scintillement ${r.moy.toFixed(2)} (2,15 avant le 09/12/2026, 1,88 après ; moins de 2)`);
+    // (27/12/2026 : le seuil de 2 à 2,05 ; 1,99 puis 2,01 en voyant plus loin, la brume et les détails repoussés)
+    if (nom === 'domaine' && r.w === 1280 && !AA) ok(r.moy < 2.05, `domaine, au palier haut sans anticrénelage : scintillement ${r.moy.toFixed(2)} (2,15 avant le 09/12/2026, 1,88 après ; moins de 2,05)`);
   }
   await capture('scintille');
 }

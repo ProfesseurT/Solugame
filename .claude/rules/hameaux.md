@@ -28,7 +28,7 @@ Rend `{ lieux, reseau, groupes }`. `lieux` (devient `lieux.hameaux`) : `maisons`
 
 ## Légèreté
 
-Par hameau : un groupe de près (le décor et son ombre, `porteurs` ; les détails fins, `lod` taille 0,10 ; les sols ; les fils) et une silhouette de loin (murs, toits, falaise : `lod` taille 0,42, un appel de dessin, sans ombre). Les listes de morceaux sont vidées une fois fusionnées. Rien n'est animé. Mesures : mesures.md.
+Par hameau : un groupe de près (le décor et son ombre, `porteurs` ; les détails fins, `lod` taille 0,10 ; les sols ; les fils) et une silhouette de loin (murs, toits, falaise : `lod` QUARTIER.taille, un appel de dessin, sans ombre). Les listes de morceaux sont vidées une fois fusionnées. Rien n'est animé. Mesures : mesures.md.
 
 ## Branchements
 
