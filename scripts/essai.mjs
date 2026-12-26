@@ -17385,7 +17385,7 @@ if (scenario === 'travaux') {
     await vue('caveau-menu', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.tap(X.bonne(W)); for (let k = 1; k < 3; k++) { X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(k); X.att(() => W.e === 'question' && T.nChoix === 3); X.tap(X.bonne(W)); } X.att(() => !T.actif, 6000); X.calme(); X.assis(); X.clic('[data-a="lancer:vitisoft"]'); });
     await vue('caveau-caisse', () => { const X = window.TV; X.clic('.vs-menu [data-a="vue:caisse"]'); });
     await vue('caveau-reglement', () => { const X = window.TV; X.guide(() => CL.jeu.pc.caisse.reglement); });
-    await vue('caveau-facture', () => { const X = window.TV; X.guide(() => !CL.travaux.caveau.enAttente); });
+    await vue('caveau-facture', () => { const X = window.TV; X.guide(() => !CL.travaux.caveau.enAttente); document.getAnimations().forEach(x => { try { x.finish(); } catch (_) { /* sans fin */ } }); });
     await vue('caveau-depart', () => { const X = window.TV, W = CL.travaux.caveau; X.step(300); X.ressortir(); X.att(() => W.partis, 300); CL.photo(-86.5, 2.2, -54.5, -79, 1.2, -58.5); X.step(70); });
     await vue('colis', () => { CL.photo(); const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
     await vue('missions', () => { const X = window.TV; X.arret(); X.missions(); const e = document.querySelector('.ms.tv'); if (e) e.scrollIntoView(); });

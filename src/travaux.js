@@ -572,7 +572,7 @@ class Caveau extends Travail {
     super(T, 'caveau'); this.recul = 1.0; this.portee = 2.7; this.lieu = { x: CA.x - 0.5, z: CA.z, y: 2.1 };
     this.etat = 'non'; this.gens = null; this.V = null; this.commande = null; this.vente = new VenteCaveau(this);
     this.k = 0; this.score = 0; this.tAppel = 6; this.boite = null; this.dit = false; this.fautesVin = 0; this.avis = false;
-    this.pas = [0, 0, 0]; this.bloque = [0, 0, 0]; this.etqs = []; this.regard = { x: 0, y: 0, z: 0 }; this.patience = 0; this.tServis = 0; this.presse = false; this.ordre = [0, 1, 2]; this.nb = 0; this.nAppel = 0; this.bilan = null; this.reprise = false;
+    this.pas = [0, 0, 0]; this.bloque = [0, 0, 0]; this.etqs = []; this.regard = { x: 0, y: 0, z: 0 }; this.patience = 0; this.tServis = 0; this.presse = false; this.ordre = [0, 1, 2]; this.nb = 0; this.nAppel = 0; this.bilan = null; this.tBilan = 0; this.reprise = false;
   }
   get present() { return this.etat !== 'non'; }
   get partis() { return this.etat === 'partis' || this.etat === 'fini'; }
@@ -649,6 +649,7 @@ class Caveau extends Travail {
     }
     if (this.etat === 'prepare') { if (this.creer()) this.etat = 'attendus'; return; }
     if (T.actif === this) return;
+    if (this.tBilan > 0 && (this.tBilan -= 0.5) <= 0 && !jeu.dedans && !jeu.pc.ouvert && !jeu.tel.ouvert) T.c.hud.banniere(...this.bilan, 5);
     if (this.etat === 'caisse') {
       if (E.d.enJ !== jour + 1) { T.etape(this, 0); this.ranger(); return; }
       const occupe = jeu.dedans === 'bureau' || (jeu.pc && jeu.pc.ouvert) || (jeu.tel && jeu.tel.ouvert);
@@ -686,7 +687,7 @@ class Caveau extends Travail {
     const T = this.T, n = Math.min(4, Math.max(1, Math.ceil(this.nb / 6))), G = this.gens, deux = G.length > 1 && n > 1;
     G.forEach((p, i) => { if (i === 0 || (i === 1 && deux)) this.porter(p, i ? Math.floor(n / 2) : deux ? Math.ceil(n / 2) : Math.min(3, n)); });
     T.c.hud.bulle(G[0].etq, this.V.F.adieu, 4); T.c.hud.dire([{ qui: 'Vous', txt: CV.merci[this.un('g', CV.merci, this.hasard())] }]);
-    if (this.bilan) T.c.hud.banniere(...this.bilan, 5); // (sortie pendant qu'on était au portable : on la revoit dehors)
+    this.tBilan = this.bilan ? 4.5 : 0; // (la bannière, sortie pendant qu'on était au portable, se revoit dehors : après leur adieu, jamais par-dessus)
     T.sauver(); this.filer();
   }
   porter(p, n) { const o = pileCartons(n); o.scale.setScalar(1 / p.m.echelle); o.position.set(0, 0.95, 0.36); o.visible = true; o.computeBoundingSphere?.(); p.m.groupe.add(o); p.porte = o; }
