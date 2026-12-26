@@ -17,7 +17,7 @@
 // rues dans le réseau, ses voitures garées (main.js), ses flaques de lumière (monde.js), ses fenêtres et ses habitants
 // (habitants.js : quartiers), ses vélos (monde.js, garerVelos), ses repères (lieux.reperes : l'appli GPS).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { dalle, SOLS_N, TRACE_G } from './relief.js';
 import { hasard, ferie, vacances } from './outils.js';
@@ -320,6 +320,7 @@ export function construireNord(K) {
   const groupes = [];
   for (const h of [lieux.hauts.h, lieux.garenne.h]) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
+    h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
     const copieSols = h.S.map(g => { const c = g.clone(); c.userData = {}; return c; }); // (les sols aussi dans le maillage de loin : la recette du lot du moteur, lod.js QUARTIER)

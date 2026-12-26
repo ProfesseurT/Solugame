@@ -22,7 +22,7 @@
 // VieClos (main.js, après les habitants) : les vitrines à leurs heures, les balançoires et le tourniquet avec les enfants
 // dessus, la voisine à son balcon, les guirlandes.
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT } from './modeles.js';
+import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT } from './modeles.js';
 import { Atelier } from './engins.js';
 import { dalle, SOLS_B } from './relief.js';
 import { hasard, heureDe, ouvertLe, jourSemaine, jourDe, ferie, vacances } from './outils.js';
@@ -337,6 +337,7 @@ export function construireClos(K) {
   const groupes = [];
   for (const h of ZONES) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
+    h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
     // (27/12/2026, le lot du moteur) Les sols aussi dans le maillage de loin : la silhouette seule laissait les chaussées,

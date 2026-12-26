@@ -22,7 +22,7 @@
 // mini-carte, ses rues dans le réseau (de la départementale au boulevard du Midi), ses voitures garées (main.js), ses flaques
 // de lumière (monde.js : flaquesNuit), ses fenêtres (habitants.js), ses repères (lieux.reperes : l'appli GPS).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { dalle, SOLS_F } from './relief.js';
 import { hasard } from './outils.js';
@@ -299,10 +299,11 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     geo.computeBoundingBox(); geo.computeBoundingSphere();
     return m;
   };
-  const mailler = (zones, taille = 0.42, solsLoin = 0) => { // (taille : la silhouette au-delà ; solsLoin : les sols à part, vus de plus loin qu'elle ; lod.js)
+  const mailler = (zones, taille = QUARTIER.taille, solsLoin = 0) => { // (taille : la silhouette au-delà ; solsLoin : les sols à part, vus de plus loin qu'elle ; lod.js)
   const groupes = [];
   for (const h of zones) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
+    h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     // (27/12/2026) Les détails par cases de 36 m, chacune à sa portée (lod.js QUARTIER.detail, 31 m au palier moyen) : en un
     // seul maillage, les 32 000 triangles de détails du boulevard du Midi (86 m sur 67) étaient dessinés dès qu'on approchait

@@ -3,7 +3,7 @@ import './chunks.js'; // (avant modeles.js : les shaders d'origine, pour la maqu
 import * as relief from './relief.js';
 import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
-import { UNI, compacter, indexer, MAT, B, RENDU } from './modeles.js';
+import { UNI, compacter, indexer, MAT, B, RENDU, BRUME_PLEINE } from './modeles.js';
 import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
@@ -33,7 +33,7 @@ import { hasard, lisse, $, ouvert, ouvertLe, dateJeu, jourDe, heureDe, majuscule
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
-import { Paliers, appareilModeste } from './qualite.js';
+import { Paliers, appareilModeste, boutDeVue } from './qualite.js';
 import { Rendu } from './rendu.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
@@ -83,6 +83,7 @@ import { PARTAGE } from './textes.js';
 import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
+import { Envois } from './envois.js';
 import { Chargement } from './chargement.js';
 import { creerMaquette } from './maquette.js';
 import { peindreIcone, peindreNom } from './lettres.js';
@@ -183,8 +184,8 @@ meteo.abriter(monde.lieux.abris); // (sous un toit, pas de flocons : le hangar, 
 /* ------------------------------------------------------------------ paliers de qualité (qualite.js) */
 const paliers = new Paliers({
   renderer, rendu, scene, camera, monde, tactile, mesures, redimensionner,
-  // réglages propres au jeu : au-delà de 1,6 fois la fin de la brume tout est couleur de brume, inutile de le dessiner
-  regler(q) { monde.ciel.scale.setScalar((q.brume[1] * 1.6 + 60) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); monde.noel.regler(q); monde.hiver.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
+  // réglages propres au jeu : au-delà de 1,4 fois la fin de la brume (qualite.js boutDeVue) tout est couleur de brume, inutile de le dessiner
+  regler(q) { monde.ciel.scale.setScalar(boutDeVue(q) * 0.9 / 800); regarder(vueDedans, vueLoin); taches.mat.opacity = q.tache; meteo.regler(q); monde.noel.regler(q); monde.hiver.regler(q); }, // (dedans, la vue garde sa portée : chez Solumatic, tout le bâtiment)
 });
 // Jusqu'où la caméra dessine : loin dehors (la brume du palier) ; dans le bureau du chai, la pièce seulement (le monde
 // extérieur, derrière les murs, n'est pas dessiné, ni le ciel) ; chez Solumatic, tout le bâtiment (loin), et de plus près
@@ -192,7 +193,7 @@ const paliers = new Paliers({
 let vueDedans = false, vueLoin = 16, vueMaison = false; // (vueMaison : dans la maison du domaine, le monde reste dessiné, la caméra plus près des murs)
 function regarder(dedans = vueDedans, loin = 16) {
   vueDedans = dedans; if (dedans) vueLoin = loin;
-  camera.far = dedans ? vueLoin : paliers.q.brume[1] * 1.6 + 60; camera.near = dedans && vueLoin > 20 ? 0.08 : vueMaison ? 0.1 : 0.3; camera.updateProjectionMatrix();
+  camera.far = dedans ? vueLoin : boutDeVue(paliers.q); camera.near = dedans && vueLoin > 20 ? 0.08 : vueMaison ? 0.1 : 0.3; camera.updateProjectionMatrix();
   monde.ciel.visible = !dedans;
   // (dans l'église, plus longue que la brume n'est loin : la brume repoussée au-delà du chevet ; eglise.js)
   // (la brume du matin, la neige qui tombe : le brouillard se rapproche ; meteo.js)
@@ -1472,7 +1473,7 @@ const village = new Village({
   conducteur: vo => asseoirConducteur(vo, rVillage),
   passantVit: (p, dt, danger, ecraseur) => passantVit(p, dt, danger, ecraseur),
 });
-village.garees = GAREES.filter(g => g.m.position.y > 20).map(g => g.m); // (les voitures garées du château : cachées de loin, comme ses gens)
+village.garees = GAREES.filter(g => g.m.position.y > 20 && Math.hypot(g.x - relief.CHATEAU.x, g.z - relief.CHATEAU.z) < 150).map(g => g.m); // (les voitures garées du château : cachées de loin, comme ses gens)
 // le quartier des Varennes (quartier.js) : ses habitants, ses clients, ceux qui attendent le car ; le car de la ligne 12 (les
 // voitures le voient : OBSTACLES ; le véhicule qu'on conduit et la conduite assistée aussi : AUTOS)
 const rQuartier = hasard(67);
@@ -3105,9 +3106,15 @@ const OMBRE_PERSO2 = 32 * 32;
 // Plus loin que q.persos (100 à 200 m selon le palier : une dizaine de pixels, déjà dans la brume), il n'est plus dessiné
 // du tout, ni sa tache. Rend vrai s'il l'est.
 const ombrePerso = (m, x, z) => {
-  const dx = x - camera.position.x, dz = z - camera.position.z, d2 = dx * dx + dz * dz, L = paliers.q.persos, vu = d2 < L * L;
-  m.maillage.castShadow = d2 < OMBRE_PERSO2;
-  if (m.maillage.visible !== vu) m.maillage.visible = vu;
+  const dx = x - camera.position.x, dz = z - camera.position.z, d2 = dx * dx + dz * dz, L = paliers.q.persos, M = m.maillage, vu = d2 < L * L;
+  // (sa forme pas encore à la carte graphique : elle part d'abord, il paraît ensuite ; envois.js. De près, ou la caméra tout
+  // juste posée ailleurs, il est là tout de suite)
+  if (vu && !envois.partis.has(M.geometry)) {
+    if (d2 < 1600 || !envoyer || lod.n - lod.nSaut < 30) envois.partis.add(M.geometry);
+    else { envois.pret(M.geometry); M.visible = false; return false; }
+  }
+  M.castShadow = d2 < OMBRE_PERSO2;
+  lod.montrer(M, vu); // (en fondu : lod.js)
   return vu;
 };
 const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6], etroit: [0.8, 2.0], vendangeuse: [1.45, 2.4], enjambeurC: [1.35, 2.25], elevateur: [0.62, 1.5] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
@@ -3142,7 +3149,7 @@ function majTaches() {
 }
 // Les véhicules du joueur et la remorque, au-delà de la brume, ne se voient plus : ni dessinés, ni leur ombre. La brume
 // (modeles.js) se compte dans l'axe de la caméra ; sous 5 m de haut, à 6 m de sa fin, elle couvre déjà tout à moins d'un
-// demi-ton près (smoothstep) ; plus haut (sur les collines), elle n'est pleine qu'à 1,6 fois sa fin. R : la
+// demi-ton près (smoothstep) ; plus haut (sur les collines), elle n'est pleine qu'à 1,4 fois sa fin. R : la
 // demi-longueur du plus long (la remorque, timon compris), de la marge.
 const AXE = new THREE.Vector3();
 function voirLoin() {
@@ -3150,7 +3157,7 @@ function voirLoin() {
   const c = camera.position, fin = scene.fog.far, R = 6;
   for (let i = 0; i < LOINS.length; i++) {
     const g = LOINS[i], p = g.position, prof = (p.x - c.x) * AXE.x + (p.y - c.y) * AXE.y + (p.z - c.z) * AXE.z - R;
-    const vu = prof < (p.y + 4.6 < 5 ? fin - 6 : fin * 1.6);
+    const vu = prof < (p.y + 4.6 < 5 ? fin - 6 : fin * BRUME_PLEINE);
     if (g.visible !== vu) g.visible = vu;
   }
   // (27/12/2026) les voitures de la départementale et le car de la ligne 12 aussi (hauts de moins de 5 m : couverts à 6 m de
@@ -3237,7 +3244,9 @@ function avantRendu(ego) {
     for (let i = 0; i < e.length; i++) if (e[i].matrixWorldAutoUpdate !== false) descendre(e[i], force);
   };
 }
-const rendre = () => renderer.render(scene, camera);
+const envois = new Envois(renderer, scene, camera); // (ce qui approche part à la carte graphique un peu en avance : envois.js)
+let envoyer = false; // (les envois étalés tournent : en jeu, dehors)
+const rendre = () => { const e = envoyer = etat === 'jeu' && !jeu.dedans && !isoles; if (e) envois.avant(paliers.q); renderer.render(scene, camera); if (e) envois.apres(); };
 
 // Cadence : 60 images/s sur un écran à 60 ou 120 Hz (une image sur deux à 120 : le double chaufferait pour rien), 90 sur un
 // écran à 90 Hz (le seuil était à 12,5 ms : une image sur deux y passait, 45 images/s seulement), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
@@ -3255,8 +3264,8 @@ function boucle(maintenant) {
   const dt = Math.min(voile ? 0.1 : 0.05, ms / 1000);
   dernier = maintenant;
   // l'appareil photo sorti (photo.js) : le monde est figé, seule la caméra tourne autour de ce qu'on photographie
-  if (enJeu && photo.actif) { photo.maj(dt); avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; }
-  temps += dt;
+  if (enJeu && photo.actif) { photo.maj(dt); lod.temps += dt; avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; }
+  temps += dt; lod.temps += dt;
   // l'accueil : la maquette couvre le monde. Tant que la sonde de qualité mesure le monde (qualite.js), c'est lui qu'on
   // dessine, et la maquette seulement si elle bouge ; ensuite, elle seule
   if (!enJeu && maquette) {
@@ -3802,6 +3811,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 
 // banc de test (simulation sans affichage, mesure du coût d'une image)
 window.CL = {
+  Boite: THREE.Box3, reseau, preparer: { avant: () => { envoyer = true; envois.avant(paliers.q); }, apres: () => envois.apres() }, // (banc apparitions)
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
@@ -3907,14 +3917,14 @@ window.CL = {
   photo(px, py, pz, tx, ty, tz) { camLibre = px !== undefined; if (camLibre) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); } },
   step(n = 60, dt = 1 / 60) {
     paliers.pret = true; // essais : on n'attend pas la compilation en tâche de fond
-    for (let i = 0; i < n; i++) { temps += dt; miseAJour(dt); particules.maj(dt); hud.update(dt, camera, largeur, hauteurE); }
+    for (let i = 0; i < n; i++) { temps += dt; lod.temps += dt; miseAJour(dt); particules.maj(dt); hud.update(dt, camera, largeur, hauteurE); }
     avantRendu(jeu.auVolant ? tr.pos : joueur.pos);
   },
   // coût de chaque étape d'une image (ms), la dernière colonne = attente de la carte graphique
   profil(n = 120) {
     const T = { jeu: 0, particules: 0, avantRendu: 0, hud: 0, rendu: 0, gpu: 0 }, dt = 1 / 60;
     for (let i = 0; i < n; i++) {
-      const a = performance.now(); temps += dt; miseAJour(dt);
+      const a = performance.now(); temps += dt; lod.temps += dt; miseAJour(dt);
       const b = performance.now(); particules.maj(dt);
       const c = performance.now(); avantRendu(jeu.auVolant ? tr.pos : joueur.pos);
       const d = performance.now(); hud.update(dt, camera, largeur, hauteurE);
@@ -3951,7 +3961,7 @@ window.CL = {
   },
   bench(n = 120) {
     const t0 = performance.now();
-    for (let i = 0; i < n; i++) { temps += 1 / 60; miseAJour(1 / 60); particules.maj(1 / 60); avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); }
+    for (let i = 0; i < n; i++) { temps += 1 / 60; lod.temps += 1 / 60; miseAJour(1 / 60); particules.maj(1 / 60); avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); }
     paliers.attendreGPU();
     const ms = (performance.now() - t0) / n;
     // une image de plus pour compter aussi la passe d'ombre (comptée avant la remise à zéro de three.js), là où le jeu la fait

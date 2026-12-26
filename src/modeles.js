@@ -238,6 +238,9 @@ const V2 = v => { const l = Math.hypot(v.x, v.z); return `vec2(${(v.x / l).toFix
    conversion finale, ombres filtrées à 4 lectures au lieu de 17 (palier moyen). Tout est fait dans
    les shaders existants : aucune passe plein écran en plus. */
 // k : cosinus entre la direction regardée et le soleil. Puissances par multiplications (moins chères que pow).
+// (26/12/2026) En hauteur, la brume n'est pleine qu'à BRUME_PLEINE fois sa fin (1,6 avant) : la brume repoussée d'un quart, la
+// caméra s'arrête au même endroit qu'avant (qualite.js boutDeVue) : on voit plus loin sans rien dessiner de plus.
+export const BRUME_PLEINE = 1.4;
 export const GLSL_BRUME = `
 const vec3 SOLEIL_DIR = ${V3(SOLEIL)};
 // le jour, d'après la couleur de la brume (claire le jour, bleu nuit la nuit) : la lueur du soleil s'éteint avec lui
@@ -285,7 +288,7 @@ vec3 cl_brume(vec3 base, vec3 d) {
  // rien à faire en deçà du début de la brume (la plupart des pixels)
  if ( fogFactor > 0.0 ) {
   // plus légère en hauteur : les crêtes des collines se détachent ; pleine au très loin
-  fogFactor *= 1.0 - 0.38 * smoothstep( 5.0, 42.0, cameraPosition.y + vFogMonde.y ) * ( 1.0 - smoothstep( fogLoin, fogLoin * 1.6, vFogDepth ) );
+  fogFactor *= 1.0 - 0.38 * smoothstep( 5.0, 42.0, cameraPosition.y + vFogMonde.y ) * ( 1.0 - smoothstep( fogLoin, fogLoin * ${BRUME_PLEINE.toFixed(2)}, vFogDepth ) );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, cl_brume( fogColor, normalize( vFogMonde ) ), fogFactor );
  }
 #endif`;
@@ -1712,6 +1715,25 @@ export function fusion(liste) {
   const g = mergeGeometries(liste, false);
   if (g) for (const x of liste) { x.dispose(); x.attributes = {}; x.index = null; }
   return g;
+}
+// Les façades vues de loin (26/12/2026 ; Teddy : « voir de loin les détails et les bâtiments ») : dans des listes de pièces, les
+// panneaux plaqués sur les murs (fenêtres, volets, portes, vitrines : des boîtes de moins de 20 cm d'épaisseur et d'au moins
+// un demi-mètre carré), réduits à leurs deux grandes faces, quatre triangles au lieu de douze. Pour la silhouette d'un
+// quartier, qui n'avait que ses murs et ses toits : au-delà de 110 m, des maisons aveugles. À appeler avant fusion.
+export function facades(...listes) {
+  const L = [];
+  for (const l of listes) for (const g of l) {
+    const a = g.attributes, P = a.position;
+    if (g.index || !P || P.count !== 36) continue;
+    // (B : six faces de six sommets, +x, -x, +y, -y, +z, -z ; les trois côtés, d'une face à celle d'en face)
+    const p = P.array, cote = f => { let x = 0, y = 0, z = 0; for (let i = 0; i < 6; i++) { const q = (f * 6 + i) * 3, r = q + 18; x += p[q] - p[r]; y += p[q + 1] - p[r + 1]; z += p[q + 2] - p[r + 2]; } return Math.hypot(x, y, z) / 6; };
+    const w = cote(0), h = cote(2), d = cote(4), u = Math.max(w, d);
+    if (Math.min(w, d) > 0.2 || h < 0.4 || u < 0.4 || h * u < 0.55 || u > 14) continue;
+    const i0 = w < d ? 0 : 24, n = new THREE.BufferGeometry();
+    for (const nom in a) { const t = a[nom]; n.setAttribute(nom, new THREE.BufferAttribute(t.array.slice(i0 * t.itemSize, (i0 + 12) * t.itemSize), t.itemSize, t.normalized)); }
+    L.push(n);
+  }
+  return L;
 }
 // Place une liste de géométries locales (façade vers +z) à (x, z) avec une rotation (et à la hauteur y)
 export function poser(liste, x, z, rot, dest, y = 0) {

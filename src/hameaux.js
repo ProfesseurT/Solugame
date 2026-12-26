@@ -21,7 +21,7 @@
 // (elle continue par la rue des Merisiers : nord.js), les voitures garées qu'on prend (lieux.garees : main.js, après toutes les autres), les flaques de lumière
 // de la nuit (lieux.flaques : monde.js).
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { COTEAU, CLOS, COURS, NORD, GRILLE_N, ROUTE_C, VERGE, dansCoteau, procheCoop, terrain, dalle } from './relief.js';
 import { hasard, hache } from './outils.js';
@@ -268,6 +268,7 @@ export function construireHameaux(K) {
   const groupes = [];
   for (const h of [lieux.coteau.h, lieux.clos.h]) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
+    h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
     const det = maillage(h.D, h.nom + ' : détails', false); proche.add(det);
     // (27/12/2026, le lot du moteur) Les sols aussi dans le maillage de loin : la silhouette seule laissait les chaussées,

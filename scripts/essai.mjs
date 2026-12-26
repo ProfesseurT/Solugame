@@ -348,6 +348,8 @@
 //             captures ; DEFAUT=borne|mur : un défaut remis ; TRAJETS=1 : les longueurs mesurées)
 //   poids     démarrage (ms), mémoire, coût de chaque étape d'une image ; LENT=4 simule un processeur 4 fois plus lent,
 //             QUALITE=faible|moyen|haut impose un palier
+//   apparitions le paysage qui apparaît en roulant : ce qui change d'un coup, compté en pixels (QUALITE, TRAJET, DETAIL,
+//             MESURE) ; ENVOIS=1 : ce qui part à la carte graphique à chaque image
 //   budget    le garde-fou du moteur : à points de vue et paliers fixes (moyen en 1280 x 720, faible en 390 x 844), les appels
 //             de dessin, les triangles, la mémoire, les allocations par image et la construction sous leurs plafonds ;
 //             BUDGET_MESURE=1 donne la table des plafonds à recopier (mesures et marge) sans rien faire échouer
@@ -5621,8 +5623,11 @@ if (scenario === 'budget') {
     // 101,9 Mo, textures 81,8 -> 85,6 Mo (77,8 -> 81,6 au palier faible : l'atlas des enseignes, les baies de la
     // médiathèque), 2 073 -> 2 138 k sommets. Remontés à la marge du banc : la départementale, le bourg, la rue du Pressoir
     // (faible), la place du Marché (faible), le stade (faible), les textures, les sommets ; ajoutée : la vue de l'îlot.)
-    moyen: { vues: [[200, 512], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 106, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 106, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
+    // (27/12/2026, voir de loin : la brume et les détails plus loin, les silhouettes avec leurs fenêtres, plus tôt : en tout,
+    // +0,5 % de triangles et +1 % d'appels sur les dix-neuf vues au palier moyen, autant au palier faible ; le domaine 492 puis
+    // 513 k, remonté de 18 k ; géométries 105,4 puis 106,1 Mo, plafond 112.)
+    moyen: { vues: [[200, 530], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -5671,6 +5676,101 @@ if (scenario === 'budget') {
     await p2.close();
   }
   if (MESURE) console.log('PLAFONDS (mesures x marge) :\n' + Object.entries(table).map(([pal, m]) => `    ${pal}: { vues: [${m.vues.map(([a, t]) => `[${Math.ceil(a * 1.12 + 6)}, ${Math.ceil(t * 1.12 + 5)}]`).join(', ')}], geoMo: ${Math.ceil(m.geoMo * 1.08 + 1)}, texMo: ${Math.ceil(m.texMo * 1.08 + 1)}, tasMo: ${Math.ceil(m.tasMo * 1.25 + 4)}, tamponsMo: ${Math.ceil(m.tamponsMo * 1.15 + 3)}, tamponsAccueilMo: ${Math.ceil(m.tamponsAccueilMo * 1.15 + 3)}, sommetsK: ${Math.ceil(m.sommetsK * 1.08)}, programmes: ${m.programmes + 6}, koImage: ${Math.ceil(m.koImage * 1.6 + 30)}, construction: ${Math.ceil(m.construction * 3 / 100) * 100} },`).join('\n'));
+}
+
+if (scenario === 'apparitions') {
+  // Le paysage qui apparaît (Teddy, 26/12/2026 : « limiter l'apparition trop saccadé du paysage »). La caméra roule à 15 m/s
+  // sur les routes (la départementale, puis la coopérative, puis le château), une image tous les 50 cm. Quand une image
+  // montre ou cache quelque chose (un objet, une forme simplifiée, un fondu qui avance), la même vue est dessinée deux fois :
+  // avec ce qu'on montrait l'image d'avant, puis avec ce qu'on montre maintenant ; ce qui change d'un coup se compte en pixels
+  // (un écart de 16 niveaux sur 255 au moins). Un saut : 0,006 % de l'image au moins (55 pixels en 1280 x 720). Rien d'autre
+  // ne compte (la caméra, les gens qui marchent : les deux images sont au même instant). TRAJET=depart|coop|chateau (tous par
+  // défaut), QUALITE=moyen|haut, ENVOIS=1 : à la place, ce qui part à la carte graphique à
+  // chaque image dessinée sur le même trajet (les tampons, les textures), d'une page qui vient de s'ouvrir ; DETAIL=1 : les plus gros sauts un par un, MESURE=1 : n'échoue pas.
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 100 });
+  await new Promise(r => setTimeout(r, 1500));
+  const pal = await ev(q => { CL.paliers.forcer(q); return CL.paliers.q.nom; }, process.env.QUALITE || 'moyen');
+  await page.waitForFunction(() => CL.paliers.pret, { timeout: 60000, polling: 100 });
+  const ENVOIS = !!process.env.ENVOIS;
+  await ev(ENVOIS => {
+    CL.jouer(); CL.step(30); CL.meteo.forcer('beau');
+    const R = CL.renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, A = new Uint8Array(W * H * 4), B = new Uint8Array(W * H * 4);
+    const etatDe = () => { const m = new Map(); const f = o => { if (o.isBone) return; m.set(o, [o.visible, o.geometry, o.fondu ?? 1, o.renderOrder]); for (const e of o.children) f(e); }; f(CL.scene); return m; };
+    const poser = (o, e) => { o.visible = e[0]; if (e[1]) o.geometry = e[1]; if (o.fondu !== undefined) o.fondu = e[2]; o.renderOrder = e[3]; };
+    const lire = T => { R.render(CL.scene, CL.camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, T); };
+    const ecart = () => { let n = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) > 15 || Math.abs(A[i + 1] - B[i + 1]) > 15 || Math.abs(A[i + 2] - B[i + 2]) > 15) n++; return n; };
+    const nom = o => { const l = []; for (let p = o; p && p !== CL.scene && l.length < 3; p = p.parent) if (p.name) l.push(p.name); return l.join(' < ') || o.type + (o.children.length ? ' (' + o.children.length + ')' : ''); };
+    const dist = o => { const b = new CL.Boite().setFromObject(o), c = CL.camera.position; return Math.round(Math.hypot(Math.max(b.min.x - c.x, 0, c.x - b.max.x), Math.max(b.min.z - c.z, 0, c.z - b.max.z))); };
+    const quoi = (o, p, e) => e[0] ? (p[0] ? (p[1] !== e[1] ? 'forme' : 'fondu') : 'montré') : 'caché';
+    const envois = { o: 0, n: 0, quoi: [] };
+    if (ENVOIS) {
+      const taille = d => (typeof d === 'number' ? d : d ? d.byteLength || 0 : 0);
+      for (const f of ['bufferData', 'bufferSubData']) { const g = gl[f].bind(gl); gl[f] = (...a) => { const d = f === 'bufferData' ? a[1] : a[2]; envois.o += f === 'bufferSubData' && a[4] ? a[4] * d.BYTES_PER_ELEMENT : taille(d); envois.n++; return g(...a); }; }
+      for (const f of ['texImage2D', 'texSubImage2D']) { const g = gl[f].bind(gl); gl[f] = (...a) => { const d = a[a.length - 1]; envois.o += d && d.width ? d.width * d.height * 4 : taille(d); envois.n++; return g(...a); }; }
+      const rb = R.renderBufferDirect, ob = new WeakSet(); R.renderBufferDirect = function (c, sc, geo, m, o, gr) { if (!ob.has(geo)) { ob.add(geo); let k = 0; for (const a in geo.attributes) k += geo.attributes[a].array?.byteLength || 0; envois.quoi.push([Math.round(k / 1024), nom(o)]); } return rb.call(this, c, sc, geo, m, o, gr); };
+    }
+    window.AP = {
+      SEUIL: Math.round(W * H * 6e-5),
+      rouler(pts, m0, m1) { // (pts : la route ; de m0 à m1 mètres)
+        const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const fin = L[L.length - 1], en = d => { d = Math.min(Math.max(d, 0), fin - 0.01); let i = 1; while (L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
+        const sauts = [];
+        let av = this.av;
+        const voir = d => { const a = en(d - 7), b = en(d + 9), y = CL.relief.sol(a[0], a[1]) + 3, yb = CL.relief.sol(b[0], b[1]) + 1.6; CL.photo(a[0], y, a[1], b[0], yb, b[1]); const p = en(d); CL.jeu.joueur.placer(p[0], p[1], 0); }; // (le joueur suit : la vie des rues le regarde)
+        if (m0 === 0) { const p = en(0); CL.jeu.minutes = 2 * 1440 + 600; CL.teleporter(p[0] + 3, p[1] + 3, 0); for (let k = 0; k < 90; k++) { voir(0); CL.step(1, 1 / 30); CL.scene.updateMatrixWorld(); } R.render(CL.scene, CL.camera); av = etatDe(); }
+        for (let d = m0 + 0.5; d <= Math.min(m1, fin - 10); d += 0.5) {
+          voir(d); CL.step(1, 1 / 30); CL.scene.updateMatrixWorld();
+          if (ENVOIS) { if (CL.preparer) CL.preparer.avant(); envois.o = 0; envois.quoi = []; R.render(CL.scene, CL.camera); if (CL.preparer) CL.preparer.apres(); if (d > 3) sauts.push([Math.round(envois.o / 1024), d, envois.quoi.sort((a, b) => b[0] - a[0]).slice(0, 3)]); continue; }
+          const ap = etatDe(), T = [];
+          for (const [o, e] of ap) { const p = av.get(o); if (p && (p[0] !== e[0] || p[1] !== e[1] || p[2] !== e[2])) T.push([o, p, e]); }
+          av = ap;
+          if (!T.length) continue;
+          CL.lod.maj = () => {}; // (les niveaux figés le temps des deux images)
+          lire(A); for (const [o, p] of T) poser(o, p); lire(B);
+          const n = ecart();
+          if (n >= this.SEUIL) {
+            const q = [];
+            if (T.length > 1) for (const [o, p, e] of T.slice(0, 30)) { for (const [o2, , e2] of T) poser(o2, e2); poser(o, p); lire(B); q.push([ecart(), nom(o), dist(o), quoi(o, p, e)]); }
+            else { const [o, p, e] = T[0]; q.push([n, nom(o), dist(o), quoi(o, p, e)]); }
+            q.sort((a, b) => b[0] - a[0]);
+            sauts.push({ d, n, q: q.filter(x => x[0] > this.SEUIL / 4).slice(0, 5) });
+          }
+          for (const [o, , e] of T) poser(o, e);
+          delete CL.lod.maj;
+        }
+        this.av = av;
+        return { sauts, fin };
+      },
+    };
+  }, ENVOIS);
+  const TRAJETS = { depart: [[-165, 10], [306, 10]], coop: [[306, 10], [112, -300]], chateau: [[-99, 10], [null, null]] };
+  const choix = process.env.TRAJET ? process.env.TRAJET.split(',') : Object.keys(TRAJETS), bilan = {};
+  for (const t of choix) {
+    const pts = await ev((a, b) => { const C = CL.relief.CHATEAU; if (b[0] === null) b = [C.x, C.z - 24]; return CL.reseau.itineraire({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }).map(p => Array.isArray(p) ? [p[0], p[1]] : [p.x, p.z]); }, ...TRAJETS[t]);
+    const sauts = []; let fin = 1e9;
+    for (let m = 0; m < fin - 10; m += 50) { const r = await ev((p, a, b) => AP.rouler(p, a, b), pts, m, m + 50); sauts.push(...r.sauts); fin = r.fin; }
+    if (ENVOIS) {
+      const v = sauts.map(s => s[0]).sort((a, b) => b - a), gros = k => v.filter(x => x > k).length;
+      bilan[t] = { images: v.length, max: v[0], p50: v[v.length >> 1], sup1Mo: gros(1024), sup300Ko: gros(300) };
+      console.log(`${t}, palier ${pal} : ${v.length} images ; envoyé à la carte graphique : ${v[v.length >> 1]} Ko par image d'ordinaire, ${v[0]} au plus ; ${gros(300)} images au-dessus de 300 Ko, ${gros(1024)} au-dessus de 1 Mo`);
+      for (const s of sauts.sort((a, b) => b[0] - a[0]).slice(0, 8)) console.log('     ', s[0] + ' Ko', s[1] + ' m', JSON.stringify(s[2]));
+      continue;
+    }
+    const px = sauts.reduce((s, x) => s + x.n, 0), par = {};
+    for (const s of sauts) for (const [n, nom, d, q] of s.q) { const k = nom.replace(/, case .*|\d+/g, '') + ' : ' + q, P = par[k] = par[k] || { n: 0, px: 0, max: 0, d: [] }; P.n++; P.px += n; P.max = Math.max(P.max, n); P.d.push(d); }
+    bilan[t] = { sauts: sauts.length, px, max: Math.max(0, ...sauts.map(s => s.n)), m: Math.round(fin) };
+    console.log(`${t}, palier ${pal} : ${Math.round(fin)} m, ${sauts.length} sauts, ${px} pixels changés d'un coup, le plus gros ${bilan[t].max}`);
+    for (const [k, P] of Object.entries(par).sort((a, b) => b[1].px - a[1].px).slice(0, 22)) console.log(`   ${String(P.px).padStart(7)} px, ${String(P.n).padStart(3)} fois, max ${P.max}, à ${Math.min(...P.d)} - ${Math.max(...P.d)} m : ${k}`);
+    if (process.env.DETAIL) for (const s of sauts.sort((a, b) => b.n - a.n).slice(0, 12)) console.log('     ', s.d, s.n, JSON.stringify(s.q));
+  }
+  console.log(JSON.stringify(bilan));
+  // (mesuré le 27/12/2026, moyen puis haut : avant 158 900 et 113 700 pixels, après 17 800 et 11 100 ; les plafonds laissent de la
+  // marge : ce que font les gens et les voitures varie un peu d'un passage à l'autre)
+  const P = { depart: 14000, coop: 14000, chateau: 4000 };
+  if (!process.env.MESURE) for (const t of choix) {
+    if (ENVOIS) ok(bilan[t].max < 2600, `${t} : jamais plus de 2,5 Mo envoyés à la carte graphique dans une image (${bilan[t].max} Ko)`);
+    else ok(bilan[t].px <= P[t] && bilan[t].max < 2600, `${t} : le paysage ne saute pas (${bilan[t].px} pixels changés d'un coup, ${P[t]} au plus ; le plus gros saut ${bilan[t].max}, 2 600 au plus)`);
+  }
 }
 
 if (scenario === 'fermeture') {
