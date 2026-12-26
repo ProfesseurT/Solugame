@@ -20,8 +20,8 @@
 // - la caisse caveau, le jour J, l'ordinateur posé sur le parvis (caisse.js) : pc.ouvrir('caisse') l'ouvre directement,
 //   plein écran ; ce qui est au jeu (le client, sa phrase, la consigne, l'affichette) au-dessus du portable (#pc-jeu) ;
 // - Analyse > Statistiques : les portes ouvertes en chiffres, et « Remercier les visiteurs » (le merci, dans Brevo) ;
-// - le lendemain, la facture de dégustation : l'icône Caisse du bureau de l'ordinateur ouvre la même caisse (sa croix
-//   ramène au bureau), la feuille de dégustation du bar au-dessus du portable.
+// - le lendemain, la facture de dégustation : « Caisse », dans le menu de gauche de Vitisoft, ouvre la même caisse (sa croix
+//   y ramène ; les visiteurs du caveau aussi : travaux.js), la feuille de dégustation du bar au-dessus du portable.
 // Ce que la mission attend sur l'ordinateur, à chaque instant, se lit dans aFaire() (l'appli, l'action) : l'icône ou la
 // fenêtre de la barre des tâches mise en évidence, Vitisoft ouvert sur la bonne vue, les consignes, le pense-bête.
 // La mission 3, l'habillage (Teddy, 12/12/2026 et 13/12/2026) : le DAE des palox dans Gamma 2, une fenêtre du navigateur
@@ -29,6 +29,7 @@
 // l'intervention d'habillage, Produits / Gestion des stocks / Interventions, et le stock, Produits (interv..., habill... ;
 // mission3.js tient l'état).
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
+import { CAVEAU as CV } from './textes.js'; // (les visiteurs du caveau, leur facture à la caisse : travaux.js)
 import { VRAC as VX } from './textes.js'; // (la mission 5 : la commande de la coopérative, sa facture, son DAE, la DRM de décembre)
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
@@ -43,16 +44,15 @@ const cle = c => c.hors ? c.numero : c.id;
 
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
-const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', caisse: O.caisse.degust.icone, gamma: HX.dae.nom };
+const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
 const ICONES = { vitisoft: `<img src="${ICONE_VITISOFT}" alt="" draggable="false">`, bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
-  // la caisse de Vitisoft (le lendemain des portes ouvertes) : le O du logo sur un tiroir-caisse
-  caisse: '<svg viewBox="0 0 24 24"><path d="M3 15h18v6H3z" fill="#fff"/><path d="M9.6 4.2a4.4 4.4 0 1 0 4.8 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 18h4" stroke="#5e2b44" stroke-width="1.6"/></svg>',
   brevo: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="#fff"/><path d="M3.8 6.6l8.2 6.4 8.2-6.4" fill="none" stroke="#3d4f66" stroke-width="1.8"/></svg>',
   // Gamma 2 (mission 3 : le DAE des palox) : une feuille et une flèche qui part (rien de l'État n'est imité)
   gamma: '<svg viewBox="0 0 24 24"><path d="M4 2.5h9.5l4 4V12H4z" fill="#fff"/><path d="M6.6 6.5h5M6.6 9.2h8" stroke="#2f5b66" stroke-width="1.4"/><path d="M3 16.5h13v-3l5 4.8-5 4.8v-3H3z" fill="#fff"/></svg>' };
 // mission 4 : les étapes de la préparation (les invitations, sur l'ordinateur du bureau du chai)
+const CAISSE = ['caisse', 'caisseJ', 'degustation']; // (ce qui se fait à la caisse de Vitisoft : « Caisse », dans son menu)
 const PREPA = ['message', 'ciblage', 'campagne', 'courrier', 'relances'];
 // les modes de paiement de la fenêtre Règlement, dans l'ordre des captures
 const S = d => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">${d}</svg>`;
@@ -103,7 +103,7 @@ export class PC {
       if (nom.startsWith('iv-')) { this.actionInterv(a); this.afficher(); return; } // (mission 3 : l'intervention d'habillage)
       if (nom.startsWith('gm-')) { this.actionGamma(a); this.afficher(); return; } // (mission 3 : le DAE des palox, Gamma 2)
       if (nom.startsWith('vx-')) { this.actionVrac(nom); this.afficher(); return; } // (la mission 5)
-      if (nom === 'lancer' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; }
+      if (nom === 'vue' && arg === 'caisse') { this.ouvrirCaisse(); this.afficher(); return; } // (« Caisse », dans le menu de Vitisoft)
       if (nom === 'lancer') { this.lancer(arg); this.afficher(); return; }
       if (nom === 'tache') { this.fenetre = this.fenetre === arg ? null : arg; this.afficher(); return; }
       if (nom === 'reduire') { this.fenetre = null; this.afficher(); return; }
@@ -146,22 +146,25 @@ export class PC {
   // restent dans la barre) ; sans app, on revient au portable tel qu'on l'a laissé (après un appel). Mission 4 : 'caisse'
   // ouvre directement la caisse, en plein écran (le portable sur le parvis) ; le jour des statistiques, le portable
   // s'ouvre sur Vitisoft, Analyse > Statistiques (la caisse est finie)
-  ouvrir(app) {
+  // (parMenu : le jour J, la première fois, Vitisoft s'ouvre et l'on touche « Caisse » dans son menu)
+  ouvrir(app, parMenu = false) {
     const P4 = this.jeu.portes;
     if (app === 'caisse' && P4 && P4.etape === 'stats') { this.ecran = 'bureau'; this.conseil = null; this.lancer('vitisoft'); this.voir('statistiques'); }
+    else if (app === 'caisse' && parMenu) { this.ecran = 'bureau'; this.conseil = null; this.lancer('vitisoft'); this.voir('accueil'); }
     else if (app === 'caisse') this.ouvrirCaisse();
-    // (le lendemain, la facture de dégustation : l'icône de la caisse, mise en évidence quand c'est elle qu'on attend)
-    else if (app) { const f = this.aFaire(); this.ecran = 'bureau'; this.conseil = f && f.app === 'caisse' ? 'caisse' : app; this.fenetre = null; }
+    else if (app) { this.ecran = 'bureau'; this.conseil = app; this.fenetre = null; }
     if (!this.gmIcone && this.ouvertes.includes('gamma')) { this.ouvertes = this.ouvertes.filter(x => x !== 'gamma'); if (this.fenetre === 'gamma') this.fenetre = null; } // (la mission 3 finie)
     this.elToast.classList.remove('vu'); // (sinon, l'ordinateur rouvert rejoue le dernier message : son animation repart)
     this.ouvert = true; this.el.hidden = false; this.obj = ''; this.update(0); this.afficher();
   }
   // (le message du bas oublié : caché puis montré, son animation repartait, et l'on relisait au retour le dernier message)
   fermer() { this.ouvert = false; this.el.hidden = true; this.elToast.classList.remove('vu'); this.el.classList.remove('caisse'); if (this.elJeu) this.elJeu.hidden = true; }
-  // la caisse, plein écran (le jour J, sur le parvis ; le lendemain, l'icône Caisse) ; sa croix, le lendemain, ramène au
-  // bureau de l'ordinateur (caisse.js : fenetre)
-  ouvrirCaisse() { this.ecran = 'caisse'; this.caisse.clientVu = null; if (this.conseil === 'caisse') this.conseil = null; }
-  fermerCaisse() { this.ecran = 'bureau'; this.afficher(); }
+  // la caisse, plein écran : « Caisse » dans le menu de gauche de Vitisoft (Teddy, 26/12/2026 : « la caisse de Vitisoft est
+  // dans vitisoft, il y a un outil caisse dans le bandeau à gauche ») ; sa croix ramène à Vitisoft (caisse.js : fenetre)
+  ouvrirCaisse() { this.ecran = 'caisse'; this.caisse.clientVu = null; }
+  fermerCaisse() { this.ecran = 'bureau'; if (this.ouvertes.includes('vitisoft')) this.fenetre = 'vitisoft'; else this.lancer('vitisoft'); this.afficher(); }
+  // les visiteurs du caveau attendent leur facture (travaux.js : Caveau), ou null
+  get caveau() { const T = this.jeu.travaux, c = T && T.caveau; return c && c.enAttente ? c : null; }
   // la hauteur de ce qui est au jeu au-dessus du portable, si elle a changé (rend vrai) : l'écran du portable prend le reste
   hauteurJeu() {
     const h = this.elJeu && !this.elJeu.hidden ? this.elJeu.offsetHeight : 0;
@@ -195,6 +198,7 @@ export class PC {
   // routage, relances, stats, merci) ; null s'il n'y a rien à faire sur l'ordinateur. D'après ce qui est fait (pas
   // seulement l'étape) : on peut tout faire dans l'ordre qu'on veut.
   aFaire() {
+    if (this.caveau) return { app: 'vitisoft', quoi: 'caisse' }; // (les visiteurs du caveau : leur facture)
     const V5 = this.vracActif;
     if (V5) { const q = V5.aFairePC; return q ? { app: 'vitisoft', quoi: 'vrac:' + q } : null; } // (la mission 5)
     const P4 = this.jeu.portes;
@@ -214,7 +218,8 @@ export class PC {
     // (le lendemain des portes ouvertes, au bureau du chai : mission4.js, statsAFaire)
     if (P4.statsAFaire) return this.merciVu ? { app: 'brevo', quoi: 'merci' } : { app: 'vitisoft', quoi: this.statsVues ? 'merci' : 'stats' };
     // (puis la facture de dégustation, dans la caisse : mission4.js, degustAFaire)
-    if (P4.degustAFaire) return { app: 'caisse', quoi: 'degustation' };
+    if (P4.degustAFaire) return { app: 'vitisoft', quoi: 'degustation' };
+    if (P4.etape === 'caisse' && P4.aLaCaisse) return { app: 'vitisoft', quoi: 'caisseJ' }; // (le jour J, sur le parvis)
     return null;
   }
   // l'appli que la mission 4 attend sur l'ordinateur (main.js : jeu.appliPC, l'icône à mettre en évidence), ou null
@@ -229,7 +234,7 @@ export class PC {
   vueVoulue() {
     if (this.aFaireHabill()?.app === 'vitisoft') return 'interventions'; // (mission 3 : l'habillage à noter)
     const f = this.aFaire();
-    if (!f || f.app !== 'vitisoft') return 'accueil';
+    if (!f || f.app !== 'vitisoft' || CAISSE.includes(f.quoi)) return 'accueil';
     if (f.quoi.startsWith('vrac:')) return f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; // (la mission 5)
     return f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : f.quoi === 'routage' ? 'courrier' : 'clients';
   }
@@ -274,8 +279,12 @@ export class PC {
     // la caisse : un client arrive ou s'en va, la facture montrée disparaît ; le lendemain, la facture de dégustation sortie
     // (et montrée), on revient au bureau de l'ordinateur
     if (this.ecran === 'caisse' && this.caisse.update(dt)) {
-      const P4 = this.jeu.portes;
-      if (P4 && P4.etape !== 'caisse' && P4.degust.facture && !this.caisse.ticket && !this.caisse.cible) this.ecran = 'bureau';
+      const P4 = this.jeu.portes, C = this.caisse;
+      if (!C.ticket && !C.cible) {
+        // (les visiteurs du caveau : leur facture est dans la liste des factures, réglée)
+        if (C.caveau) { C.caveau = false; this.fermerCaisse(); this.voir('factures'); this.toast(CV.leve); }
+        else if (P4 && P4.etape !== 'caisse' && P4.degust.facture && !this.degustVue) { this.degustVue = true; this.fermerCaisse(); }
+      }
       this.afficher();
     }
     if (this.envoi) {
@@ -302,6 +311,7 @@ export class PC {
   penseBete(m) {
     // (sous : une ligne sous la précédente, sans case : les bouteilles de la feuille de dégustation)
     const note = (titre, t) => `<aside class="pc-note"><b>${esc(titre)}</b>${t.map(([x, ok, sous]) => `<span${ok ? ' class="ok"' : sous ? ' class="sous"' : ''}>${esc(x)}</span>`).join('')}</aside>`;
+    if (this.caveau) return note(CV.penseBete.titre, [[CV.penseBete.ligne(this.caveau.commande.nom), false]]);
     // la journée de traitement : chaque parcelle à noter dans le registre ; l'habillage : la fiche Viticode jusqu'à l'envoi
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // (la mission 5 : la commande de la coopérative, de la facture à la DRM)
@@ -380,9 +390,11 @@ export class PC {
     const retard = ligne(r.facture, V.retardDate, r.nom, r.ttc, V.retardEcheance, saisi ? 0 : r.ttc, act, saisi ? '' : ' class="retard"');
     const anciennes = V.anciennes.map(([n, d, nom, ttc]) => ligne(n, d, nom, ttc, d, 0, 'Réglée'));
     const V5 = this.jeu.vrac, f5 = V5 && V5.facture ? ligne(V5.facture, dateJeu(this.jour, 'chiffres'), VX.coop, V5.ht * 1.2, dateJeu(this.jour + V.echeanceJ, 'chiffres'), V5.ht * 1.2, V5.transmise ? 'Factur-X, transmise' : 'Factur-X') : ''; // (la mission 5)
+    // (les ventes au caveau, réglées à la caisse : travaux.js)
+    const caveau = (this.jeu.travaux ? this.jeu.travaux.caveau.factures() : []).map(f => ligne(f.no, dateJeu(f.jour, 'chiffres'), f.nom, f.ttc, dateJeu(f.jour, 'chiffres'), 0, 'Réglée')).join('');
     return `<table class="vs-grille"><caption>Liste des factures / Règlements</caption>
       <thead><tr><th>Facture</th><th>Date</th><th>Client</th><th class="n">Montant TTC</th><th>Échéance</th><th class="n">Reste dû</th><th>État</th></tr></thead>
-      <tbody>${saisi ? '' : retard}${f5}${neuves.join('')}${saisi ? retard : ''}${anciennes.join('')}</tbody></table>
+      <tbody>${saisi ? '' : retard}${caveau}${f5}${neuves.join('')}${saisi ? retard : ''}${anciennes.join('')}</tbody></table>
       ${saisi ? `<p class="vs-note">${esc(V.reglementSaisi)}</p>` : ''}`;
   }
   // la fenêtre Règlement (d'après la capture) : la facture en retard, réglée par chèque
@@ -532,15 +544,18 @@ export class PC {
   }
   // l'entrée du menu à toucher (mise en évidence) quand la mission attend une autre vue de Vitisoft
   menuVoulu() {
+    if (this.caveau) return 'caisse';
     if (this.aFaireHabill()?.app === 'vitisoft') return this.menuHabill(); // (mission 3 : Interventions)
     const f = this.aFaire();
     if (!f || f.app !== 'vitisoft') return null;
+    if (CAISSE.includes(f.quoi)) return 'caisse';
     if (f.quoi.startsWith('vrac:')) { const w = f.quoi === 'vrac:drm' ? 'drm' : 'commandes'; return this.vue === w ? null : w; } // (la mission 5)
     const v = f.quoi === 'stats' || f.quoi === 'merci' ? 'statistiques' : 'clients';
     return this.vue === v || (v === 'clients' && this.vue === 'courrier') ? null : v;
   }
   // la consigne du jeu en haut de Vitisoft (comme Soluphyto : c'est le jeu qui parle, pas l'appli)
   consigneVs() {
+    if (this.caveau) return `<p class="consigne vs-consigne">${esc(CV.menu)}</p>`;
     const h = this.consigneHabill(); if (h) return h; // (mission 3 : l'intervention d'habillage)
     if (this.jeu.vrac && this.jeu.vrac.actif) return this.vracConsigne(); // (la mission 5 ; finie : rien des portes ouvertes)
     const P4 = this.jeu.portes, f = this.aFaire(), K = O.consigne, S = PORTES.selection;
@@ -550,6 +565,8 @@ export class PC {
 
     else if (f.app === 'brevo') t = f.quoi === 'relances' ? K.relances : f.quoi === 'merci' ? K.merci : K.brevo;
     else if (f.quoi === 'stats' || f.quoi === 'merci') t = this.vue === 'statistiques' ? K.stats : K.statsMenu;
+    else if (f.quoi === 'degustation') t = CV.menuDegust;
+    else if (f.quoi === 'caisseJ') t = CV.menuJourJ;
     else if (this.vue !== 'clients' && this.vue !== 'courrier') t = K.menu;
     else if (f.quoi === 'filtre') t = K[P4.filtreAttendu.id];
     else if (f.quoi === 'rechercher') t = K.rechercher;
@@ -860,9 +877,8 @@ export class PC {
       <div class="pt-bureau app-${tel.app}">${corps}</div></section>`;
     }
     const brevo = (P4 && P4.campagne.ouverte) || this.conseil === 'brevo' || this.ouvertes.includes('brevo') ? icone('brevo') : '';
-    const caisseIc = P4 && P4.degustAFaire ? icone('caisse') : ''; // (le lendemain des portes ouvertes : la facture de dégustation)
     const gamma = this.gmIcone ? icone('gamma') : ''; // (mission 3 : le DAE des palox)
-    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${gamma}${brevo}${caisseIc}</div>${this.penseBete(m)}${fen}
+    $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${gamma}${brevo}</div>${this.penseBete(m)}${fen}
       <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches">${taches}</div>${pied}</footer></div>`;
     const garder = (s, v) => { const e = this.el.querySelector(s); if (e) e.scrollTop = v; };
     garder('.vs-menu', menu);

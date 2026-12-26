@@ -33,3 +33,5 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 - L'état d'une mission (`etat`) n'est pas relu champ par champ : une reprise sur un état incohérent peut s'interrompre (main.js `reprendrePartie`), la partie se joue quand même. Banc `securite`.
 (27/12/2026) `toutEffacer` efface aussi `tournee-generale-rencontres` (rencontres.js : qui nous connaît) ; cette clé n'est pas dans l'export.
 (27/12/2026) Les travaux du domaine (travaux.js) : une clé à part (`travaux`, `enregistrerTravaux`, `travauxSains` : rien que des nombres sous des clés courtes), dans `aGarder`, `exporter`, `lireExport` (un export d'avant : ceux de l'appareil restent), `importer`, `toutEffacer` ; un essai (`?fin`) : en mémoire.
+
+(26/12/2026) Les travaux gardent aussi `d` (les visiteurs du caveau : ce qui a servi, la commande en attente, leurs factures ; travaux.js) ; absent d'une sauvegarde d'avant : vide.

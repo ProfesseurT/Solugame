@@ -54,6 +54,8 @@
 //   travaux   les travaux du domaine (27/12/2026, travaux.js) : les six missions annexes par le vrai chemin (la découverte au
 //             tableau, dans l'appli Missions, au GPS ; le geste, le bilan, la vente, les succès ; le lendemain ; les fautes ;
 //             le téléphone, Échap, le manche, la nuit, la mission en cours ; la sauvegarde à part ; la légèreté) ; captures
+//             les visiteurs du caveau (26/12/2026) : la vente complète à la caisse de Vitisoft, l'oubli, la page rechargée, dix
+//             passages sans redite
 //             touché deux fois, arrêté, repris, la nuit, la neige, pendant la mission 2, dormir puis « Continuer » ; captures
 //   carnet    le carnet (succes.js, 24/12/2026) : des succès gagnés par le jeu, le bandeau qui attend la fin d'un geste, l'appli
 //             (familles, cachés, paliers, statistiques), les événements tg-succes, la garde (page rechargée, mission rejouée,
@@ -7993,7 +7995,7 @@ if (scenario === 'portes') {
       for (let n = 0; n < 600 && (J.gestes.actif || Q.etape !== 'caisse'); n++) CL.step(1);
       CL.step(10);
       log.push([`posé (le portable ouvert sur la table) ; en avance (${Math.floor(h0 / 60)} h ${Math.floor(h0 % 60)}), le temps saute à 10 h : les portes ouvrent, la caisse aussi`, Q.portable === 'pose' && CL.monde.decorPortes.portable.visible && !J.joueur.porte && J.minutes % 1440 >= 600 && J.minutes % 1440 < 610 && Q.etape === 'caisse' && Q.caisse.ouverte && Q.ouvert && V.actif]);
-      log.push(['« Tenir la caisse » : l\'ordinateur s\'ouvre sur la caisse, debout à la place du vendeur', T.vu('Tenir la caisse') && (() => { CL.agir(); CL.finirGeste(); CL.step(3); return J.pc.ouvert && J.pc.ecran === 'caisse' && Q.aLaCaisse && Math.hypot(J.joueur.pos.x - V0.x, J.joueur.pos.z - V0.z) < 0.3; })()]);
+      log.push(['« Tenir la caisse » : l\'ordinateur s\'ouvre sur Vitisoft, « Caisse » dans son menu ouvre la caisse, debout à la place du vendeur', T.vu('Tenir la caisse') && (() => { CL.agir(); CL.finirGeste(); CL.step(3); const g = document.querySelector('#pc .vs-menu .guide'); if (!g || g.dataset.a !== 'vue:caisse') return false; g.click(); CL.step(2); return J.pc.ouvert && J.pc.ecran === 'caisse' && Q.aLaCaisse && Math.hypot(J.joueur.pos.x - V0.x, J.joueur.pos.z - V0.z) < 0.3; })()]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -8476,8 +8478,8 @@ if (scenario === 'lendemain') {
       log.push(['« Remercier les clients » : la fenêtre Brevo, sur le merci', J.pc.fenetre === 'brevo']);
       Q.envoyerMerci(); CL.step(10);
       log.push([`le merci parti ; au bureau, la suite : la facture de dégustation (objectif : ${T.obj()})`, Q.merci && Q.degustAFaire && T.obj().includes('dégustation')]);
-      // la facture de dégustation (le banc portesordi la joue en détail) : l'icône Caisse, la feuille du bar, le guide jusqu'à A4
-      J.pc.fenetre = null; J.pc.afficher(); document.querySelector('#pc [data-a="lancer:caisse"]').click(); CL.step(2);
+      // la facture de dégustation (le banc portesordi la joue en détail) : Vitisoft, « Caisse » dans son menu, la feuille du bar, le guide jusqu'à A4
+      J.pc.fenetre = null; J.pc.afficher(); document.querySelector('#pc [data-a="lancer:vitisoft"]').click(); CL.step(2);
       let k = 0;
       for (; k < 30 && !Q.degust.facture; k++) { const g = document.querySelector('#pc .guide'); if (!g) break; g.click(); CL.step(1); }
       log.push([`la facture de dégustation : les ${Q.nBouteilles} bouteilles de la feuille du bar, sorties sur une seule facture (${k} touches, ${Q.degust.facture && Q.numero(Q.degust.facture.n)})`, !!Q.degust.facture && Q.degust.facture.lignes.length === 5 && Q.degust.facture.n === Q.caisse.tickets.length + 1]);
@@ -10828,7 +10830,7 @@ if (scenario === 'portesordi') {
   // oubliée, le mauvais ticket, douze bouteilles à 5 %, un produit en trop, le mauvais règlement, les coffrets qui comptent
   // pour trois ; chaque fois le client le redit et l'aide s'allume), la facturette et sa remise, la facture par mail, le
   // bilan du service (médaille, aides, record) ; les statistiques cohérentes et le merci ; le lendemain, la facture de
-  // dégustation (la feuille du bar, l'icône Caisse, le bouton Dégustation, A4) ; captures
+  // dégustation (la feuille du bar, « Caisse » dans le menu de Vitisoft, le bouton Dégustation, A4) ; captures
   const etape = async (nom, f, ...a) => { const r = await ev(f, ...a).catch(e => [['scénario interrompu (' + nom + ') : ' + e.message, false]]); for (const [msg, c] of r) ok(c, msg); };
   await ev(() => {
     // s'asseoir au portable du bureau du chai (entrer par la porte, la chaise)
@@ -11204,7 +11206,7 @@ if (scenario === 'portesordi') {
   await capture('po-brevo-merci');
   // 6 bis. le lendemain, la facture de dégustation (Teddy, 29/11/2026 : « sortir les bouteilles de dégustation dans la
   // caisse avec une seule facture en dégustation au domaine de toutes les bouteilles notées ») : la feuille du bar (une
-  // bouteille de chaque cuvée, le Clos 2025 suivant les verres servis), l'icône Caisse du bureau de l'ordinateur, le bouton
+  // bouteille de chaque cuvée, le Clos 2025 suivant les verres servis), « Caisse » dans le menu de Vitisoft, le bouton
   // Dégustation, les bouteilles une à une (un produit ou une quantité qui n'est pas sur la feuille : refusé), A4
   await etape('dégustation, la feuille', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc;
@@ -11212,11 +11214,12 @@ if (scenario === 'portesordi') {
     const f = P4.bouteillesDegust.map(([id, q]) => id + ' ' + q).join(', ');
     log.push([`la feuille de dégustation du bar : ${f} (${P4.nBouteilles} bouteilles)`, P4.nBouteilles === 6 && P4.bouteillesDegust[0][0] === 'clos2025' && P4.bouteillesDegust[0][1] === 2 && P4.degustAFaire]);
     CLIC('[data-a="reduire"]');
-    log.push(['le merci parti, la suite : l\'icône Caisse du bureau de l\'ordinateur mise en évidence ; le pense-bête dit la facture de dégustation et liste les bouteilles de la feuille', pc.aFaire()?.app === 'caisse' && !!Q('.pc-ico.conseil[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)') && Q('.pc-note').textContent.includes('2 Le Clos 2025, rouge') && document.querySelectorAll('#pc .pc-note .sous').length === 5]);
-    CLIC('[data-a="lancer:caisse"]');
+    log.push(['le merci parti, la suite : Vitisoft, et « Caisse » dans son menu ; plus d\'icône Caisse ; le pense-bête dit la facture de dégustation et liste les bouteilles de la feuille', pc.aFaire()?.quoi === 'degustation' && pc.menuVoulu() === 'caisse' && !Q('[data-a="lancer:caisse"]') && Q('.pc-note').textContent.includes('La facture de dégustation (6 bouteilles)') && Q('.pc-note').textContent.includes('2 Le Clos 2025, rouge') && document.querySelectorAll('#pc .pc-note .sous').length === 5]);
+    if (Q('[data-a="tache:vitisoft"]')) CLIC('[data-a="tache:vitisoft"]'); else CLIC('[data-a="lancer:vitisoft"]');
+    CLIC('.vs-menu [data-a="vue:caisse"]');
     CLIC('[data-a="cs-fenetre:fermer:sel"]');
-    log.push(['le lendemain, la croix de la caisse ramène au bureau de l\'ordinateur ; l\'icône la rouvre', pc.ecran === 'bureau' && !!Q('.pc-icones') && document.querySelector('#pc-jeu').hidden]);
-    CLIC('[data-a="lancer:caisse"]');
+    log.push(['le lendemain, la croix de la caisse ramène à Vitisoft ; « Caisse », dans son menu, la rouvre', pc.ecran === 'bureau' && pc.fenetre === 'vitisoft' && !!Q('.vs-menu .guide[data-a="vue:caisse"]') && document.querySelector('#pc-jeu').hidden]);
+    CLIC('.vs-menu [data-a="vue:caisse"]');
     const j = JEU();
     log.push(['la caisse s\'ouvre ; au-dessus du portable, la feuille de dégustation du bar (les six bouteilles) ; « Dégustation » mis en évidence', pc.ecran === 'caisse' && j.includes('Feuille de dégustation du bar') && j.includes('Le Clos 2025') && j.includes('Crémant du Clos') && GUIDE().join() === 'cs-degustation']);
     // (avant le bouton Dégustation : la caisse refuse de valider)
@@ -11254,7 +11257,7 @@ if (scenario === 'portesordi') {
   await etape('dégustation, retour au bureau', () => {
     const log = [], P4 = CL.portes, pc = CL.jeu.pc;
     CL.step(60 * 5);
-    log.push(['la facture montrée, la caisse se referme : le bureau de l\'ordinateur, plus d\'icône Caisse, plus rien au-dessus du portable', pc.ecran === 'bureau' && !Q('[data-a="lancer:caisse"]') && document.querySelector('#pc-jeu').hidden]);
+    log.push(['la facture montrée, la caisse se referme sur Vitisoft, plus rien au-dessus du portable', pc.ecran === 'bureau' && !Q('.vs-menu .guide') && document.querySelector('#pc-jeu').hidden]);
     log.push(['la partie garde la facture de dégustation', (() => { const o = JSON.parse(JSON.stringify(P4.instantaneCommun())); return o.degust.facture && o.degust.facture.n === 11 && o.degust.verres === 8 && o.degust.bar; })()]);
     return log;
   });
@@ -14483,7 +14486,8 @@ if (scenario === 'rejouercaisse') {
     const V0 = P4.caisse.vendeur; CL.teleporter(V0.x - 0.2, V0.z + 1.2, Math.PI); CL.step(5);
     log.push(['à la table de la caisse : « Tenir la caisse »', vu('Tenir la caisse')]);
     CL.agir(); CL.finirGeste(); CL.step(3);
-    log.push(['l\'ordinateur s\'ouvre sur la caisse', J.pc.ouvert && J.pc.ecran === 'caisse' && Q.aLaCaisse]);
+    { const g = document.querySelector('#pc .vs-menu .guide'); if (g) g.click(); CL.step(2); }
+    log.push(['l\'ordinateur s\'ouvre, « Caisse » dans le menu de Vitisoft ouvre la caisse', J.pc.ouvert && J.pc.ecran === 'caisse' && Q.aLaCaisse]);
     let ordre = [], bons = 0;
     for (let i = 0; i < 10; i++) {
       let n = 0;
@@ -17126,7 +17130,8 @@ if (scenario === 'travaux') {
       for (let n = 0; n < 8; n++) { if (!X.att(() => W.e === 'poste' && T.nChoix > 0 && W.cible < 0)) return 'pas de boue ' + n; X.tap(0); X.att(() => W.cible < 0); }
       return X.att(() => !T.actif) ? 'fini' : 'pas fini';
     };
-    X.bonne = W => [0, 1, 2].findIndex(n => W.ordre[(n + W.k) % 3] === 0);
+    X.bonne = W => [0, 1, 2].findIndex(n => W.ordre[(n + W.k) % 3] === 1);
+    // les visiteurs du caveau (26/12/2026) : qui l'on accueille, trois vins, trois questions, la commande dite
     X.caveau = (faux = false) => {
       const W = T.par.caveau;
       for (let k = 0; k < 3; k++) {
@@ -17138,6 +17143,15 @@ if (scenario === 'travaux') {
       }
       return X.att(() => !T.actif, 6000) ? 'fini' : 'pas fini';
     };
+    // on les attend : le tonneau posé hors du champ, ils arrivent à pied ; puis on y va
+    X.visiteurs = () => { const W = T.caveau; X.aller(-112, -84, 3.14); X.step(150); X.aller(-85.5, -50, 2.6); const la = X.att(() => W.etat === 'la', 6000); X.step(20); return la; };
+    X.accueil = () => X.aller(-80.6, -58.0, 2.2);
+    // au bureau par la vraie porte, assis au portable
+    X.assis = () => { CL.teleporter(-77.3, -61.1, 1.5); CL.step(20); CL.agir(); CL.finirGeste(); CL.step(10); const B = J.lieux.bureau; const de = J.dedans; CL.teleporter(B.chaise.x, B.chaise.z, 0); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(10); return de === 'bureau' && J.pc.ouvert; };
+    X.clic = s => { const e = document.querySelector(s); if (!e) throw new Error('rien à toucher : ' + s); e.click(); CL.step(2); };
+    // ce que le jeu met en évidence, touché un à un ; rend la suite des touches
+    X.guide = (fin, n = 60) => { const L = []; while (!fin() && L.length < n) { const g = document.querySelector('#pc .guide, #pc-jeu .guide') || document.querySelector('#pc .pc-ico.conseil'); if (!g && J.pc.ecran === 'caisse' && !J.pc.caisse.aide) { J.pc.caisse.aide = true; J.pc.afficher(); continue; } if (!g) { L.push('plus de guide'); break; } L.push(g.dataset.a); g.click(); CL.step(2); } return L; };
+    X.ressortir = () => { J.pc.lever(); CL.step(60); CL.finirGeste(); CL.teleporter(-74.9, -60.75, -1.5); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(10); return !J.dedans; };
     X.colis = (faux = false) => {
       const W = T.par.colis, V = ['rouge', 'blanc', 'cremant'];
       for (let k = 0; k < 3; k++) {
@@ -17221,17 +17235,44 @@ if (scenario === 'travaux') {
   const r3 = await ev(() => {
     const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, j = J.joueur, E = T.E;
     try {
-      // les visiteurs : le couple dans la cour, trois vins, trois questions, trois cartons
-      // (27/12/2026 : la barrique se pose hors du champ, le couple arrive à pied par le portail)
-      let W = T.caveau; X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.att(() => W.present && !W.attendus && !W.arrivent, 5000); X.step(20);
-      const la = W.present && W.gens.every(p => p.m.groupe.visible) && Math.hypot(W.gens[0].pos.x + 93.5, W.gens[0].pos.z + 50.82) < 0.3, v0 = J.ventes, verres0 = CL.succes.stats().find(s => s.cle === 'verres');
-      let o = X.aller(-91.2, -50.6, -2.2); X.commencer(); let f = X.caveau();
-      const dehors = W.gens.every(p => !CL.col.resoudre({ x: p.pos.x, z: p.pos.z }, 0.2, true, 0));
-      log.push([`les visiteurs au caveau : le couple est à la barrique (${la}), « ${o} », ${f}, six bonnes réponses (${W.score}), trois cartons : ${(J.ventes - v0).toFixed(2)} € de ventes, « ${X.ban()} », le personnage n'a pas bu (${!(j.verre > 0)}), ils repartent (${W.partis})`,
-        la && o === 'Accueillir les visiteurs' && f === 'fini' && W.score === 6 && Math.abs(J.ventes - v0 - 185) < 0.01 && X.ban().includes('★★★') && X.ban().includes('185,00 €') && !(j.verre > 0) && W.partis && E.f.caveau === 1 && X.niveau('tv-caveau') === 1]);
-      X.calme(); const o2 = X.aller(-91.2, -50.6, -2.2);
-      X.att(() => !W.gens[0].m.groupe.visible, 6000);
-      log.push([`partis par le portail (${!W.gens[0].m.groupe.visible}), plus rien à leur proposer (${o2})`, !W.gens[0].m.groupe.visible && o2 === null]);
+      // les visiteurs du caveau : au tonneau devant le bureau, la dégustation, la facture à la caisse de Vitisoft
+      let W = T.caveau; const la = X.visiteurs(), v0 = J.ventes, places = W.gens.map(p => [p.pos.x, p.pos.z]), CAV = W.table;
+      let o = X.accueil(), n0 = W.gens.length; X.commencer(); let f = X.caveau();
+      const K = W.commande, dist = Math.min(...places.map(([x, z]) => Math.hypot(x + 76.75, z + 60.6)));
+      log.push([`les visiteurs du caveau : ${W.V.F.nom} (${n0}), au tonneau devant le bureau (${la}, ${dist.toFixed(1)} m de la porte), « ${o} », ${f}, six bonnes réponses (${W.score}) ; la commande : « ${K && K.dit} » ; rien d'encaissé encore (${(J.ventes - v0).toFixed(2)} €), le personnage n'a pas bu`,
+        la && dist < 4.5 && o === 'Accueillir les visiteurs' && f === 'fini' && W.score === 6 && !!K && K.tier === 3 && W.enAttente && J.ventes === v0 && !(j.verre > 0) && !E.f.caveau && E.e.caveau === 1]);
+      X.calme(); const re = X.accueil(); X.commencer(); X.step(3); const redit = document.querySelector('#sous-titre').textContent; X.calme();
+      const as = X.assis(), pb = document.querySelector('.pc-note')?.textContent || '', ic = [...document.querySelectorAll('.pc-ico')].map(e => e.dataset.a);
+      X.clic('[data-a="lancer:vitisoft"]'); const men = document.querySelector('.vs-menu .guide'), cons = document.querySelector('.vs-consigne')?.textContent || ''; X.clic('.vs-menu [data-a="vue:caisse"]');
+      const ec = J.pc.ecran, jeuT = document.querySelector('#pc-jeu').textContent;
+      log.push([`de retour vers eux, « ${re} » : ils la redisent (${redit.includes(K.dit)}) ; au portable (${as}), le pense-bête (« ${pb} »), plus d'icône Caisse (${!ic.includes('lancer:caisse')}), « ${men && men.textContent} » en évidence dans le menu de Vitisoft (« ${cons} ») ouvre la caisse, leur commande au-dessus`,
+        re === 'Redemander la commande' && redit.includes(K.dit) && as && pb.includes(K.nom) && !ic.includes('lancer:caisse') && !!men && men.dataset.a === 'vue:caisse' && ec === 'caisse' && jeuT.includes(K.nom) && jeuT.includes(K.dit)]);
+      // rien de faux ne passe : un verre gravé de trop, puis le guide jusqu'à la facture
+      const faux = ['confit', 'jus', 'verre', 'coffret'].find(id => !K.achats.some(a => a[0] === id));
+      X.clic('[data-a="cs-favoris"]'); X.clic(`[data-a="cs-produit:${faux}"]`); X.clic('[data-a="cs-valider"]'); const non = !!document.querySelector('.cs-redit') && !J.pc.caisse.reglement;
+      const no = W.numero((E.d.nf || 0) + 1), ht = CL.portes.ht(K.achats, CL.portes.total(K.achats, K.remise)), L = X.guide(() => !W.enAttente), sortie = document.querySelector('.cs-sortie')?.textContent || '';
+      log.push([`un produit pas commandé est refusé (${non}) ; la facture ${no} en suivant le guide (${L.length} touches, ${L.slice(-2).join(', ')}) : ${(J.ventes - v0).toFixed(2)} € hors taxe comptés, « ${X.ban()} »`,
+        non && sortie.includes(no) && L.at(-1) === 'cs-ticket:' + K.ticket && Math.abs(J.ventes - v0 - ht) < 0.01 && E.f.caveau === 1 && !E.e.caveau && X.niveau('tv-caveau') === 1]);
+      X.step(300); const liste = document.querySelector('.vs-main')?.textContent || '', encore = CL.jeu.pc.aFaire(), libreC = (X.clic('.vs-menu [data-a="vue:caisse"]'), document.querySelector('#pc-jeu').textContent); X.clic('[data-a="cs-fenetre:fermer:sel"]'); const rev = J.pc.ecran === 'bureau' && J.pc.fenetre === 'vitisoft';
+      const dehors = X.ressortir(); X.att(() => W.partis, 300); const portes = W.gens.filter(p => p.porte).length; X.step(120); const v1 = J.ventes;
+      log.push([`la facture dans la liste des factures de Vitisoft (${liste.includes(no)}), plus rien à encaisser (${libreC.includes('Personne au comptoir')}), la croix ramène à Vitisoft (${rev}) ; ressorti (${dehors}), ils repartent (${W.partis}), ${portes} avec des cartons ; la vente comptée une fois (${v1 - v0 === J.ventes - v0 && Math.abs(v1 - v0 - ht) < 0.01})`,
+        liste.includes(no) && !encore && libreC.includes('Personne au comptoir') && rev && dehors && W.partis && portes >= 1 && Math.abs(v1 - v0 - ht) < 0.01]);
+      X.calme(); const o2 = X.accueil(); X.aller(-85.5, -50, 2.6);
+      const fini = X.att(() => { if (W.etat === 'fini' || W.etat === 'non') return true; CL.teleporter(-100, -75, 3.1); return false; }, 5000);
+      log.push([`partis par le portail (${fini}), plus rien à leur proposer (${o2})`, fini && o2 === null]);
+      // dix passages (la logique, sans les marches) : aucune redite, ni les gens, ni les questions, ni les demandes, ni les commandes
+      { X.aller(-112, -84, 3.14); X.step(60); const S0 = JSON.stringify(E), jv = J.ventes, vus = { visite: [], question: [], demande: [], avis: [], commande: [], moi: [], vins: [] }, j0 = T.jour; let bon = 0;
+        for (let n = 0; n < 10; n++) {
+          W.ranger(); T.jour = j0 + n + 1; T.actif = W; W.tirer(); while (!W.creer()); W.debut();
+          for (W.k = 0; W.k < 3; W.k++) { W.demander(); W.questionner(); }
+          W.score = [6, 4, 2][n % 3]; W.conclure();
+          const c = W.commande; vus.visite.push(W.V.i); vus.question.push(...W.V.qs); vus.demande.push(...W.V.dem); vus.avis.push(...W.V.av); vus.commande.push(c.dit); vus.moi.push(W.V.moi); vus.vins.push(...W.V.vins);
+          if (!CL.portes.verifier(c, { lignes: c.achats, remise: c.remise, paiement: c.paiement, percu: c.percu, ticket: c.ticket }) && c.achats.every(a => a[0] && a[1] > 0) && (!c.percu || c.percu >= CL.portes.total(c.achats, c.remise)) && !/undefined|NaN|\{/.test(c.dit)) bon++;
+          T.choix(null); T.info(null); T.actif = null; W.etat = 'la';
+        }
+        W.ranger(); for (const c of Object.keys(E.d)) delete E.d[c]; Object.assign(E, JSON.parse(S0)); T.sauver(); X.calme(); CL.step(40);
+        const red = Object.entries(vus).filter(([c, L]) => c !== 'vins' && new Set(L).size !== L.length).map(([c, L]) => `${c} ${L.length - new Set(L).size}`);
+        log.push([`dix passages : ${vus.visite.length} visites, ${vus.question.length} questions, ${vus.demande.length} demandes, ${vus.commande.length} commandes, aucune redite (${red.join(', ') || 'aucune'}) ; toutes les commandes se facturent (${bon} sur 10)`, !red.length && bon === 10 && J.ventes === jv]); }
       // les colis : préparés à la table, chargés dans le van, déposés au tabac-presse
       W = T.par.colis; X.aller(-72.4, -53.4, 3.1); X.step(60);
       o = X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix'); const bon = T.etqInfo.el.textContent; f = X.colis();
@@ -17286,16 +17327,21 @@ if (scenario === 'travaux') {
       X.aller(-87.7, -69.3, -1.5); const libre = T.offre && T.offre.txt; M.appelEnCours = true; X.step(5); const pris = T.offre; M.appelEnCours = av; X.step(5);
       log.push([`la mission occupée (un appel en cours) : plus de travail proposé (${pris === null}) ; libérée, « ${libre} » revient (${!!T.offre})`, libre === 'Laver le tracteur' && pris === null && !!T.offre]);
       // la nuit : rien n'est proposé, l'appli dit les heures
-      X.heure(19.5); const nuit = [[-87.7, -69.3], [-72.1, -55.0], [-91.2, -50.6]].map(([x, z]) => X.aller(x, z, 0)); const tn = X.missions(); X.fermer();
+      X.heure(19.5); const nuit = [[-87.7, -69.3], [-72.1, -55.0], [-80.6, -58.0]].map(([x, z]) => X.aller(x, z, 0)); const tn = X.missions(); X.fermer();
       X.heure(6); const matin = X.aller(-87.7, -69.3, 0); X.heure(10.5);
       log.push([`à 19 h 30, rien n'est proposé au nettoyeur, à la table, dans la cour (${nuit.join(', ')}) ; l'appli dit les heures (${tn.includes('De 7 h 30 à 18 h 30')}) ; à 6 h non plus (${matin})`, nuit.every(x => x === null) && tn.includes('De 7 h 30 à 18 h 30') && matin === null]);
       // les portes ouvertes dans la cour : pas de visiteurs (le couple n'arrive pas sous les yeux : on regarde ailleurs, puis on revient)
-      const c0 = T.c.cour; X.aller(-112, -84, 3.14); X.step(80); const zArr = T.caveau.arrivent ? T.caveau.gens[0].pos.z : -99; X.aller(-88.5, -47.5, -2.2); X.step(40); const avant = T.caveau.present; T.c.cour = () => true; CL.teleporter(95, -14, 0); X.step(80); X.aller(-88.5, -47.5, -2.2); X.step(80); const pendant = T.caveau.present; T.c.cour = c0;
-      log.push([`le lendemain le couple revient (${avant}), à pied par le portail (une seconde après, z = ${zArr.toFixed(1)}) ; la cour prise par les portes ouvertes (simulé) : pas de barrique ni de visiteurs (${!pendant})`, avant && zArr > -40 && !pendant]);
+      const c0 = T.c.cour, CC = T.caveau; CL.teleporter(95, -14, 0); X.step(120); X.aller(-112, -84, 3.14); X.step(150); const zArr = CC.etat === 'arrivent' ? CC.gens[0].pos.z : -99, avant = X.visiteurs(), qui1 = CC.V.i; T.c.cour = () => true; X.step(60); const file = CC.partis; CL.teleporter(95, -14, 0); X.step(80); X.aller(-85.5, -50, 2.6); X.step(80); const pendant = CC.present; T.c.cour = c0;
+      log.push([`le lendemain des visiteurs reviennent (${avant}), à pied par le portail (z = ${zArr.toFixed(1)}), pas les mêmes (${qui1} : ${E.d['v' + qui1] || 0} fois venus) ; la cour prise par les portes ouvertes (simulé) : ils s'en vont (${file}), pas de tonneau (${!pendant})`, avant && zArr > -40 && !E.d['v' + qui1] && file && !pendant]);
+      // la commande dite, puis on les oublie : ils s'en vont poliment, rien n'est compté, on n'en revoit pas de la journée
+      X.visiteurs(); X.accueil(); X.commencer(); const f1 = X.caveau(true), nf = E.f.caveau, vt = J.ventes, att = CC.enAttente; X.aller(-85, -48, 2.6); CC.patience = 3; X.step(420); const las = CC.partis; X.att(() => { CL.teleporter(-112, -84, 3.1); CL.step(30); return CC.etat === 'non'; }, 80); X.step(120);
+      log.push([`la commande dite (${f1}, ${att}) puis oubliée : ils repartent (${las}), rien de compté (${J.ventes === vt && E.f.caveau === nf}), personne d'autre aujourd'hui (${CC.etat})`, f1 === 'fini' && att && las && J.ventes === vt && E.f.caveau === nf && !E.e.caveau && CC.etat === 'non']);
       // les colis préparés (une faute), puis on dort : l'étape tient ; la partie enregistrée
       X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); f = X.colis(true);
       log.push([`les colis refaits avec une bouteille de trop touchée : ${f}, refusée (${T.par.colis.fautes} faute), l'étape ${E.e.colis}`, f === 'fini' && T.par.colis.fautes === 1 && E.e.colis === 1]);
-      CL.dormir(); X.step(30); X.heure(10.5); CL.sauver();
+      CL.dormir(); X.step(30); X.heure(10.5);
+      { const W = T.caveau; X.visiteurs(); X.accueil(); X.commencer(); X.caveau(); window.name = JSON.stringify([W.commande.dit, J.minutes]); X.calme(); }
+      CL.sauver();
       return log;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
   });
@@ -17308,6 +17354,9 @@ if (scenario === 'travaux') {
       const cont = document.querySelector('#jouer-t').textContent; document.querySelector('#jouer').click(); X.step(40); X.heure(10.5);
       const W = T.par.colis; X.aller(-72.4, -53.4, 3.1); X.step(60); const o = X.aller(-72.7, -56.3, -1.5);
       log.push([`« ${cont} » : les travaux gardés (ouillage ${E.f.ouillage} fois, ${T.faits} sur 6, le tableau lu : ${E.t}), les colis toujours prêts (étape ${E.e.colis}, ${W.pile ? W.pile.count : 0} sur la pile, « ${o} »)`, cont === 'Continuer' && E.f.ouillage === 2 && T.faits === 6 && E.t === 1 && E.e.colis === 1 && !!W.pile && W.pile.count === 3 && o === 'Charger les colis dans le van']);
+      { const C = T.caveau, [dit, mn] = JSON.parse(window.name); J.minutes = mn; X.aller(-112, -84, 3.14); X.step(150); X.att(() => C.enAttente, 600); const m = C.commande && C.commande.dit === dit;
+        const as = X.assis(), v0 = J.ventes, L = X.guide(() => !C.enAttente), v1 = J.ventes; X.step(300); X.ressortir();
+        log.push([`la page fermée la commande dite : les mêmes visiteurs attendent la même commande (${m}), la facture se fait (${as}, ${L.length} touches, ${(v1 - v0).toFixed(2)} €), une fois (${J.ventes === v1})`, m && as && L[0] === 'lancer:vitisoft' && L[1] === 'vue:caisse' && v1 > v0 && J.ventes === v1]); }
       const brut = localStorage.getItem('tournee-generale-travaux'), lu = S.lireExport(S.exporter());
       log.push([`gardés sous leur propre clé (${!!brut && JSON.parse(brut).f.ouillage === 2}), dans l'export de « Ma partie » (${!!lu && !!lu.travaux && lu.travaux.f.ouillage === 2})`, !!brut && JSON.parse(brut).f.ouillage === 2 && !!lu && !!lu.travaux && lu.travaux.f.ouillage === 2]);
       localStorage.setItem('tournee-generale-travaux', '{"v":1,"f":{"ouillage":"<img src=x>"}}'); const abime = S.travaux;
@@ -17329,10 +17378,16 @@ if (scenario === 'travaux') {
     await vue('palissage-fil', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage; X.palissageJusquAuFil = 1; for (let p = 0; p < 3; p++) { for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } } X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E(); X.att(() => W.e === 'masse' || W.e === 'tend'); } X.att(() => W.e === 'tend' && T.nChoix === 2); X.tap(0); X.tap(0); X.step(30); });
     await vue('lavage', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; X.arret(); X.garer('tracteur', -86, -66.6, Math.PI); X.aller(-87.7, -69.3, -1.5); X.commencer(); X.att(() => W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
     await vue('lavage-arriere', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; for (let n = 0; n < 2; n++) { X.att(() => W.cible < 0 && T.nChoix > 0); X.tap(0); } X.att(() => W.k === 1 && W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
-    await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); X.aller(-112, -84, 3.14); X.step(80); X.aller(-88.5, -47.5, -2.2); X.att(() => W.present && !W.attendus && !W.arrivent, 5000); X.aller(-91.2, -50.6, -2.2); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.step(50); });
+    await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); CL.dormir(); X.step(30); X.heure(10.5); X.visiteurs(); CL.photo(-86.5, 2.2, -54.5, -77.5, 1.2, -60); X.step(3); return W.etat === 'la' ? '' : 'ZZ ' + W.etat + ' ' + W.pas + ' ' + W.bloque + ' ' + (W.gens || []).map(p => p.pos.x.toFixed(1) + ',' + p.pos.z.toFixed(1) + p.m.groupe.visible); });
+    await vue('caveau-vin', () => { const T = CL.travaux, X = window.TV, W = T.caveau; CL.photo(); X.accueil(); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.step(50); });
     await vue('caveau-verre', () => { const T = CL.travaux, X = window.TV; X.tap(0); X.step(170); });
     await vue('caveau-question', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.att(() => W.e === 'question' && T.nChoix === 3); X.step(40); });
-    await vue('colis', () => { const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
+    await vue('caveau-menu', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.tap(X.bonne(W)); for (let k = 1; k < 3; k++) { X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(k); X.att(() => W.e === 'question' && T.nChoix === 3); X.tap(X.bonne(W)); } X.att(() => !T.actif, 6000); X.calme(); X.assis(); X.clic('[data-a="lancer:vitisoft"]'); });
+    await vue('caveau-caisse', () => { const X = window.TV; X.clic('.vs-menu [data-a="vue:caisse"]'); });
+    await vue('caveau-reglement', () => { const X = window.TV; X.guide(() => CL.jeu.pc.caisse.reglement); });
+    await vue('caveau-facture', () => { const X = window.TV; X.guide(() => !CL.travaux.caveau.enAttente); });
+    await vue('caveau-depart', () => { const X = window.TV, W = CL.travaux.caveau; X.step(300); X.ressortir(); X.att(() => W.partis, 300); CL.photo(-86.5, 2.2, -54.5, -79, 1.2, -58.5); X.step(70); });
+    await vue('colis', () => { CL.photo(); const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
     await vue('missions', () => { const X = window.TV; X.arret(); X.missions(); const e = document.querySelector('.ms.tv'); if (e) e.scrollIntoView(); });
   }
 }

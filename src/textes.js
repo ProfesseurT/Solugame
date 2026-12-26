@@ -400,7 +400,8 @@ export const VITISOFT = {
   mois: 'Novembre 2026', echeanceJ: 30,
   menu: [
     ['Contacts', [['clients', 'Clients / contacts'], ['commerciaux', 'Commerciaux'], ['courtiers', 'Courtiers'], ['transporteurs', 'Transporteurs']]],
-    ['Factures', [['factures', 'Liste des factures / Règlements'], ['faire', 'Faire une facture'], ['remises', 'Règlements / Remises banque'], ['avoirs', 'Avoirs']]],
+    // (Caisse : dans le bandeau de gauche, Teddy, 26/12/2026 ; elle ouvre la caisse caveau, caisse.js)
+    ['Factures', [['factures', 'Liste des factures / Règlements'], ['faire', 'Faire une facture'], ['caisse', 'Caisse'], ['remises', 'Règlements / Remises banque'], ['avoirs', 'Avoirs']]],
     ['Commandes / Pro forma', [['commandes', 'Liste des commandes / BL'], ['commande', 'Faire une commande / BL'], ['proforma', 'Pro forma']]],
     // (Interventions : l'entrée de Teddy, 12/12/2026, où se note l'habillage ; le SAV de Vitisoft la range sous « Produits /
     // Gestion des stocks / Interventions » : HABILLAGE.interv, ses sources)
@@ -641,7 +642,6 @@ export const PORTES_ORDI = {
       a4: 'La facture de dégustation en A4 : elle se range avec la feuille du bar.',
       imprimer: 'Rien à encaisser. La facture en A4 : touchez « A4 », elle se range avec la feuille du bar.',
       faite: n => `Sorties sur la facture ${n}.`,
-      icone: 'Caisse',
     },
     // le bilan du service, après le dixième client (caisse.js) : les chiffres, la médaille, le meilleur service gardé dans
     // le navigateur, ce que fait la caisse (sources en tête du bloc PORTES), de quoi faire mieux
@@ -2758,7 +2758,7 @@ export const PORTES_MISSION = {
     marcInstalle: 'Marc finit d\'installer : la sono, le bar, les guirlandes',
     // le lendemain
     lendemain: 'Rendez le matériel à la mairie, en tracteur ; et au bureau du chai, les statistiques des portes ouvertes et la facture de dégustation',
-    degustLendemain: 'Au bureau du chai, la caisse de Vitisoft : la facture de dégustation des bouteilles ouvertes au bar',
+    degustLendemain: 'Au bureau du chai, Vitisoft puis « Caisse » : la facture de dégustation des bouteilles ouvertes au bar',
     rendreTracteur: 'Prenez le tracteur : le matériel est sur la remorque, au bord de l\'allée',
     rendreMairie: 'À la mairie, sur la place du bourg : rendez le matériel du comité des fêtes',
     dechargement: 'L\'agent municipal reprend la palette au chariot élévateur : restez au volant',
@@ -3485,6 +3485,179 @@ export const GPS = {
 // D.du, D.au...) reçoit le nom, et le reçoit de nouveau quand il change. Un bloc de plus qui nomme le domaine : l'ajouter ici.
 lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC]);
 
+/* Les visiteurs du caveau (travaux.js : la classe Caveau ; 26/12/2026, Teddy : « tu vas faire aussi attention aux redites,
+   les questions seront beaucoup plus variées d'un passage à l'autre » et « je vais pouvoir leur faire une vraie facture avec
+   la caisse de Vitisoft »). Seize visites, cinquante-deux questions, des demandes, des avis, des mots d'accueil et des
+   paniers tirés parmi les moins servis (travaux.js : choisir) : rien ne revient tant que la réserve n'est pas épuisée. Ce
+   qui a servi est gardé par le rang de chaque ligne : AJOUTER TOUJOURS À LA FIN d'une liste, ne jamais en retirer.
+   À FAIRE RELIRE PAR UN VIGNERON (aucune source écrite consultée ; du métier très classique, sans chiffre réglementaire ni
+   dose, rien sur nos applis) :
+   - la vigne : taille en hiver, pleurs et débourrement au printemps, fleur à la fin du printemps, véraison l'été, vendange
+     vers septembre et octobre ; le gel de printemps abîme les bourgeons ; une jeune vigne met quelques années à donner ; une
+     vieille vigne donne souvent moins ; les sarments souvent broyés sur place ;
+   - la cave : couleur du rouge par les peaux, jus clair de la plupart des raisins noirs, levures et sucre, lies, soutirage,
+     ouillage, marc, moût, assemblage, pressurage du rouge après la fermentation (souvent) ; tanins des peaux et des pépins ;
+   - le crémant : seconde fermentation en bouteille, verre épais pour la pression, muselet ;
+   - le service : rouge frais mais pas glacé, blanc bien frais, bouteilles couchées au frais et dans le noir, une bouteille
+     ouverte gardée quelques jours rebouchée au frais, un magnum vaut deux bouteilles ; blanc sec et huîtres, blanc de Loire
+     et chèvre ;
+   - le liège vient de l'écorce du chêne-liège ; le tuffeau est la pierre blanche de la Loire ; le chenin, son cépage blanc.
+   Les visiteurs, leurs noms, leurs commandes : fictifs. Les vins, les prix et les remises : PORTES (la même caisse). */
+export const CAVEAU = {
+  // les vins à la dégustation (les identifiants de PORTES.produits) ; verre : la bouteille dessinée
+  vins: {
+    closBlanc: { verre: 'blanc', servir: 'Servir la Cuvée blanche', nom: 'la Cuvée du Clos, blanc' },
+    perrieres: { verre: 'blanc', servir: 'Servir Les Perrières', nom: 'Les Perrières' },
+    closRouge: { verre: 'rouge', servir: 'Servir la Cuvée rouge', nom: 'la Cuvée du Clos, rouge' },
+    clos2025: { verre: 'rouge', servir: 'Servir le Clos 2025', nom: 'le Clos 2025' },
+    cremant: { verre: 'cremant', servir: 'Servir le crémant', nom: 'le Crémant du Clos' },
+  },
+  // Qui vient (gens : une à trois personnes ; age : jeune, adulte, aine) ; nom : sur la facture ; fiche : '' (déjà venu),
+  // nouveau, carte (la carte de fidélité), club ; paie, ticket : ses habitudes ; bonjour : la raison de sa venue
+  visites: [
+    { nom: 'M. et Mme Castaing', ini: 'MC', coul: '#8e5a2a', gens: [['Mme Castaing', true, 'adulte'], ['M. Castaing', false, 'adulte']], fiche: 'nouveau', paie: 'carte', ticket: 'facturette',
+      appels: ['Il y a quelqu\'un ?', 'On a vu le panneau, c\'est ouvert ?'], bonjour: 'On descend chez mes parents pour Noël. On ne va pas arriver les mains vides.', moi: 'Bonjour, bienvenue au domaine ! On goûte d\'abord ?', adieu: 'Mon père va être content. Bonnes fêtes !' },
+    { nom: 'Mme Fauvel', ini: 'OF', coul: '#6c4a7a', gens: [['Mme Fauvel', true, 'aine']], fiche: 'carte', paie: 'cheque', ticket: 'facturette',
+      appels: ['Youhou ! C\'est encore moi !', 'Prenez votre temps, je suis à la retraite.'], bonjour: 'C\'est mon tour de recevoir le club de bridge. Elles sont difficiles, vous savez.', moi: 'Alors on va choisir avec soin. Installez-vous.', adieu: 'Si elles se plaignent, je garde tout pour moi.' },
+    { nom: 'Manon et Clarisse', ini: 'MC', coul: '#c2577a', gens: [['Clarisse', true, 'jeune'], ['Son amie', true, 'jeune']], fiche: 'nouveau', paie: 'sans', ticket: 'mail',
+      appels: ['Coucou ! On peut entrer ?', 'C\'est ici, la dégustation ?'], bonjour: 'On pend la crémaillère samedi, et on n\'y connaît rien du tout.', moi: 'Il n\'y a rien à savoir : on goûte, et vous me dites.', adieu: 'Vous nous avez sauvé la soirée. Merci !' },
+    { nom: 'Comité des fêtes des Ateliers Vasseur', ini: 'CV', coul: '#2f6a7a', gens: [['Mme Vasseur', true, 'adulte'], ['Un collègue', false, 'jeune'], ['Un autre collègue', false, 'aine']], fiche: 'nouveau', paie: 'cheque', ticket: 'a4',
+      appels: ['Bonjour ! On vient pour l\'entreprise.', 'On est trois, ça ira ?'], bonjour: 'On cherche le vin du repas de fin d\'année. Il faut mettre trois services d\'accord.', moi: 'Trois verres, donc. Voyons qui l\'emporte.', adieu: 'Pour une fois, tout le monde est d\'accord.' },
+    { nom: 'M. et Mme Delorme', ini: 'JD', coul: '#4d7a5a', gens: [['M. Delorme', false, 'aine'], ['Mme Delorme', true, 'aine']], fiche: 'nouveau', paie: 'especes', ticket: 'facturette',
+      appels: ['Le camping-car ne gêne pas, à l\'entrée ?', 'Bonjour ! On visite la région.'], bonjour: 'On fait la Loire en camping-car, l\'hiver, quand il n\'y a personne.', moi: 'Vous avez choisi la bonne saison pour causer.', adieu: 'On trouvera bien une place sous la banquette.' },
+    { nom: 'M. Quéméner', ini: 'YQ', coul: '#3b4f7a', gens: [['M. Quéméner', false, 'aine']], fiche: 'carte', paie: 'cheque', ticket: 'facturette',
+      appels: ['Hum. Bonjour.', 'Je ne suis pas pressé.'], bonjour: 'Je goûte, je me tais, et après je décide. C\'est ma méthode.', moi: 'Elle est bonne. Je vous laisse le silence.', adieu: 'Bien. À l\'année prochaine.' },
+    { nom: 'M. Aubertin', ini: 'LA', coul: '#7a5a2f', gens: [['M. Aubertin', false, 'adulte'], ['Sa fille', true, 'jeune']], fiche: '', paie: 'carte', ticket: 'mail',
+      appels: ['On peut goûter, ma fille et moi ?', 'Bonjour ! On vient fêter quelque chose.'], bonjour: 'Elle vient d\'avoir son diplôme. Ça mérite mieux que du mousseux de supermarché.', moi: 'Félicitations ! On va fêter ça comme il faut.', adieu: 'On trinquera à votre santé. Et à la sienne.' },
+    { nom: 'Samuel et Inès', ini: 'SI', coul: '#2a7a4d', gens: [['Samuel', false, 'jeune'], ['Inès', true, 'jeune']], fiche: 'nouveau', paie: 'sans', ticket: 'facturette',
+      appels: ['On s\'est un peu perdus, en fait.', 'Bonjour ! On peut poser les sacs ?'], bonjour: 'On fait le sentier des vignes à pied. Il nous reste un peu de place dans le sac.', moi: 'Posez tout, réchauffez-vous. Je sors les verres.', adieu: 'Ça va peser, mais ça vaut la montée.' },
+    { nom: 'Chorale des Trois Clochers', ini: 'TC', coul: '#8a3f3f', gens: [['La cheffe de chœur', true, 'adulte'], ['Le ténor', false, 'aine'], ['La soprano', true, 'jeune']], fiche: 'nouveau', paie: 'cheque', ticket: 'a4',
+      appels: ['La la la... Il y a un bel écho, ici !', 'On vient pour l\'après-concert.'], bonjour: 'On chante dimanche, et il faut de quoi remercier le public après.', moi: 'Après l\'effort, le réconfort. Par quoi on commence ?', adieu: 'On vous dédiera le dernier chant.' },
+    { nom: 'Julie et Thibault', ini: 'JT', coul: '#5a5aa0', gens: [['Thibault', false, 'jeune'], ['Julie', true, 'jeune']], fiche: 'nouveau', paie: 'carte', ticket: 'mail',
+      appels: ['Euh, bonjour ? On ne dérange pas ?', 'C\'est notre première dégustation.'], bonjour: 'On n\'ose jamais entrer dans un domaine. On a peur de dire une bêtise.', moi: 'Il n\'y a pas de bêtise. J\'aime ou je n\'aime pas, ça suffit.', adieu: 'C\'était bien plus simple qu\'on croyait !' },
+    { nom: 'Les frères Montagnac', ini: 'FM', coul: '#7a2f2f', gens: [['L\'aîné Montagnac', false, 'adulte'], ['Le cadet Montagnac', false, 'adulte']], fiche: '', paie: 'especes', ticket: 'facturette',
+      appels: ['Dites-lui, vous, que le rouge c\'est mieux !', 'On vient se départager.'], bonjour: 'Mon frère ne jure que par le blanc. Moi, non. Il nous faut un arbitre.', moi: 'Je sers, je n\'arbitre pas. J\'ai des voisins.', adieu: 'On n\'est toujours pas d\'accord. On reviendra.' },
+    { nom: 'Mme Le Goaster', ini: 'AG', coul: '#2f4a5a', gens: [['Mme Le Goaster', true, 'adulte']], fiche: 'club', paie: 'carte', ticket: 'mail',
+      appels: ['C\'est votre fidèle cliente !', 'J\'ai le coffre vide, exprès.'], bonjour: 'Ma cave me fait de la peine : il n\'y a plus que des étagères.', moi: 'On ne peut pas laisser ça comme ça. Venez.', adieu: 'Voilà des étagères qui vont retrouver le sourire.' },
+    { nom: 'M. et Mme Vandamme', ini: 'PV', coul: '#a06a1f', gens: [['Mme Vandamme', true, 'adulte'], ['M. Vandamme', false, 'aine']], fiche: 'nouveau', paie: 'carte', ticket: 'a4',
+      appels: ['Bonjour ! Nous venons de Bruges.', 'Nous avons tout notre temps.'], bonjour: 'Nous venons de Belgique. Chez nous on brasse, alors la vigne, ça nous intrigue.', moi: 'Soyez les bienvenus. Entre artisans, on va se comprendre.', adieu: 'La prochaine fois, nous apporterons la bière.' },
+    { nom: 'Familles Roussel et Meyran', ini: 'RM', coul: '#5f7a2f', gens: [['Mme Roussel', true, 'aine'], ['M. Meyran', false, 'aine'], ['Le futur marié', false, 'jeune']], fiche: 'nouveau', paie: 'cheque', ticket: 'mail',
+      appels: ['Nos enfants se marient !', 'On est venus en délégation.'], bonjour: 'Les deux familles goûtent ensemble pour le mariage. C\'est plus sûr.', moi: 'Et si vous aimez le même, c\'est bon signe.', adieu: 'Premier accord des deux familles. Ça promet !' },
+    { nom: 'M. Lacombe', ini: 'GL', coul: '#4a4a4a', gens: [['M. Lacombe', false, 'aine'], ['Son ancienne élève', true, 'adulte']], fiche: '', paie: 'especes', ticket: 'facturette',
+      appels: ['J\'ai une liste de questions.', 'On ne vous dérange pas en pleine leçon ?'], bonjour: 'J\'ai enseigné trente ans. Aujourd\'hui, c\'est vous le professeur.', moi: 'Je ferai de mon mieux. Pas d\'interrogation surprise, hein ?', adieu: 'Très bon cours. Et le travail pratique me plaît.' },
+    { nom: 'M. Ferrand', ini: 'NF', coul: '#30506a', gens: [['M. Ferrand', false, 'adulte']], fiche: 'nouveau', paie: 'sans', ticket: 'mail',
+      appels: ['J\'ai dix minutes, on peut ?', 'Je sors d\'un rendez-vous, je file au suivant.'], bonjour: 'Je suis en avance pour une fois. Je me suis dit : je m\'arrête.', moi: 'Bonne idée. Posez le téléphone, je sers.', adieu: 'Meilleur rendez-vous de la journée. J\'y vais !' },
+  ],
+  // ce qu'on demande : pour chaque vin, une façon de le dire
+  demandes: {
+    closBlanc: ['On commencerait bien par la Cuvée du Clos, le blanc.', 'Votre blanc de tous les jours, c\'est la Cuvée du Clos ?', 'Un peu de Cuvée du Clos blanc, pour voir ?', 'La Cuvée blanche, on m\'en a parlé.', 'Je goûterais la Cuvée du Clos, en blanc.', 'Et la Cuvée blanche, elle est ouverte ?', 'Le blanc du Clos, la cuvée, s\'il vous plaît.', 'On essaie la Cuvée du Clos blanc ?', 'Commençons par le commencement : la Cuvée blanche.', 'Un blanc simple, d\'abord : la Cuvée du Clos.'],
+    perrieres: ['Les Perrières, c\'est lequel ? On veut bien.', 'Faites-nous goûter Les Perrières.', 'Et ces Perrières, là, sur le tonneau ?', 'On m\'a dit de ne pas rater Les Perrières.', 'Un fond de Perrières, s\'il vous plaît.', 'Le nom me plaît : Les Perrières.', 'On passerait bien aux Perrières.', 'Les Perrières, ça m\'intrigue.', 'Les Perrières, s\'il vous plaît. Juste un fond.', 'Ce sont Les Perrières, là ? Volontiers.'],
+    closRouge: ['Et la Cuvée du Clos, en rouge ?', 'Un peu de Cuvée rouge, on peut ?', 'Côté rouge, on commencerait par la Cuvée.', 'La Cuvée du Clos rouge, s\'il vous plaît.', 'La Cuvée rouge, pour un plat du dimanche ?', 'Je tenterais la Cuvée du Clos, le rouge.', 'Votre Cuvée rouge, elle se goûte bien ?', 'On voudrait voir la Cuvée, version rouge.', 'La Cuvée rouge, avant qu\'il fasse nuit !', 'Passez-nous donc la Cuvée du Clos, en rouge.'],
+    clos2025: ['Le Clos 2025, c\'est le petit dernier ? On goûte !', 'Et le Clos 2025, qu\'est-ce que ça donne ?', 'On est venus pour le Clos 2025.', 'Un peu de Clos 2025, s\'il en reste.', 'Vous avez sorti le Clos 2025, non ?', 'Le Clos 2025 me fait de l\'œil.', 'Je veux bien le Clos 2025.', 'Et si on passait au Clos 2025 ?', 'Le Clos 2025, on en a entendu parler.', 'Le Clos 2025, juste pour me faire une idée.'],
+    cremant: ['On finit par les bulles ?', 'Et le crémant, on peut ?', 'Les bulles, c\'est pour la fin ?', 'Je ne pars pas sans goûter le crémant.', 'Un doigt de crémant, peut-être ?', 'Le Crémant du Clos, maintenant ?', 'Il reste les bulles, je crois.', 'Pour finir, votre crémant.', 'Il paraît que votre crémant vaut le détour.', 'Allez, le crémant, pour le plaisir des yeux.'],
+  },
+  erreur: ['Ah, je parlais plutôt de {vin}.', 'Pas celui-là : {vin}.', 'On avait dit {vin}, non ?', 'Tout à l\'heure, peut-être. D\'abord {vin}.', 'Je crois que c\'est la bouteille d\'à côté : {vin}.', 'Bien essayé ! Mais c\'était {vin}.'],
+  avis: {
+    closBlanc: ['Vif, et bien sec. J\'aime beaucoup.', 'Ça réveille ! C\'est très net.', 'Je le vois bien à l\'apéritif.', 'Simple et bon. C\'est rare.', 'De la fraîcheur, du fruit. Oui.', 'On en reprendrait bien.', 'Il est droit, celui-là. Pas de détour.', 'On dirait une pomme bien croquante.', 'Ça donne faim, dites donc.', 'Voilà, un blanc sans chichis.'],
+    perrieres: ['Il est plus ample, celui-là.', 'Oh. Il reste longtemps en bouche.', 'Un blanc de table, un vrai.', 'Ça, avec un poisson, je signe.', 'Il a du caractère. Il me plaît.', 'On sent le caillou, non ?', 'Il prend son temps, et il a raison.', 'C\'est rond et frais à la fois.', 'Je le garderais pour un beau repas.', 'Celui-là, je m\'en souviendrai.'],
+    closRouge: ['Du fruit, sans lourdeur.', 'Il est souple, il se boit tout seul.', 'Très gourmand. J\'aime.', 'Voilà un rouge de copains.', 'Il ne fait pas de manières. Tant mieux.', 'Avec une volaille, ce sera parfait.', 'Il sent la cerise, je trouve.', 'Rien qui accroche. C\'est doux.', 'Celui-là, je le vois sur un pot-au-feu.', 'Il met de bonne humeur.'],
+    clos2025: ['Il est jeune, mais il promet.', 'Quel nez ! On dirait des fruits noirs.', 'Celui-là, j\'en cacherais bien un peu.', 'Il a de la tenue. Bravo.', 'Il ira loin, je crois.', 'Voilà un vin de fête.', 'Il a encore des choses à dire.', 'Il remplit bien la bouche.', 'On sent que vous l\'avez soigné.', 'J\'y reviendrais volontiers.'],
+    cremant: ['Fin, les bulles. Bravo.', 'Ça pétille juste ce qu\'il faut.', 'Il va disparaître vite, à la maison.', 'Léger et frais, tout ce que j\'aime.', 'Ça sent la fête.', 'On oublierait presque l\'heure.', 'Ça chatouille le nez !', 'Une vraie petite fête.', 'C\'est vif, et ça file droit.', 'Il ne pèse pas du tout. Très bien.'],
+  },
+  // le personnage ne boit jamais : une façon de le dire à chaque visite
+  moi: ['Moi, je ne goûte pas : je conduis.', 'Je vous accompagne au verre d\'eau.', 'Pas pour moi : le tracteur m\'attend.', 'Je sers, je ne bois pas. C\'est la règle ici.', 'Je vous laisse mon verre, j\'ai la journée à finir.', 'Rien pour moi, merci : je travaille.', 'Le crachoir est là, si vous reprenez la route.', 'Je m\'en tiens à l\'eau du puits.', 'À vous de juger : moi, je reste sobre.', 'Pas de verre pour moi : je garde les idées claires.', 'Je le connais par cœur, je vous laisse goûter.', 'Je ne bois pas au travail. Dites-moi, vous.'],
+  // [la question, la bonne réponse, deux mauvaises, ce qu'on répond si c'est juste, si c'est faux]
+  questions: [
+    ['Le chenin, c\'est un cépage d\'ici ?', 'Oui, le blanc de la Loire', 'Non, il vient de Bordeaux', 'C\'est un cépage rouge', 'Du chenin de Loire, alors. Parfait.', 'Ah ? Je croyais que c\'était le blanc de la Loire.'],
+    ['Et en décembre, vous faites quoi, à la vigne ?', 'On taille, la vigne dort', 'On vendange encore', 'Rien avant le printemps', 'Tailler par ce froid ! Chapeau.', 'Tiens, j\'aurais dit qu\'on taillait, l\'hiver.'],
+    ['Les bulles du crémant, elles viennent d\'où ?', 'D\'une fermentation en bouteille', 'On ajoute du gaz', 'C\'est le bouchon', 'Toutes seules, dans la bouteille : c\'est beau.', 'Ah bon ? On m\'avait parlé d\'une fermentation en bouteille.'],
+    ['Un vin rouge, sa couleur vient d\'où ?', 'De la peau des raisins', 'De la terre rouge', 'D\'un colorant', 'Des peaux ! Voilà pourquoi ça tache.', 'Il me semblait que c\'étaient les peaux.'],
+    ['On peut faire un blanc avec des raisins noirs ?', 'Oui, leur jus est souvent clair', 'Non, c\'est impossible', 'Seulement la nuit', 'Je l\'ignorais. C\'est malin.', 'Pourtant, leur jus est clair, je l\'ai vu.'],
+    ['À quoi elles servent, vos barriques ?', 'À élever le vin', 'À presser le raisin', 'À laver les bottes', 'Élever du vin : j\'adore l\'expression.', 'Je pensais qu\'on y élevait le vin.'],
+    ['Ouiller, ça veut dire quoi, au juste ?', 'Refaire le niveau des barriques', 'Goûter à l\'aveugle', 'Fermer le portail', 'Pour ne pas laisser d\'air. Je comprends.', 'On m\'avait dit que c\'était remplir les barriques.'],
+    ['Et soutirer, c\'est quoi ?', 'Séparer le vin de ses lies', 'Ajouter du sucre', 'Étiqueter les bouteilles', 'Le clair d\'un côté, le trouble de l\'autre.', 'Ce n\'est pas plutôt laisser les lies au fond ?'],
+    ['Les lies, ce sont des feuilles ?', 'Non, le dépôt au fond de la cuve', 'Oui, les plus petites', 'Non, des cailloux', 'Un dépôt, d\'accord. Ça fait moins rêver.', 'J\'aurais dit un dépôt, moi.'],
+    ['Comment le jus devient du vin ?', 'Les levures mangent le sucre', 'On le fait bouillir', 'On y verse de l\'alcool', 'Des levures gourmandes. Comme moi.', 'Je croyais que c\'étaient les levures.'],
+    ['Vous vendangez à quel moment ?', 'Vers septembre, octobre', 'En plein hiver', 'Au mois d\'avril', 'On reviendra vous voir à ce moment-là.', 'Ce n\'est pas plutôt à la rentrée ?'],
+    ['La vigne fait des fleurs ? Quand ça ?', 'À la fin du printemps', 'À Noël', 'Après les vendanges', 'De toutes petites fleurs, j\'imagine.', 'J\'aurais parié sur la fin du printemps.'],
+    ['Les raisins noirs, ils naissent noirs ?', 'Non, ils se colorent l\'été', 'Oui, dès le bourgeon', 'Non, on les peint', 'La véraison ! Je cherchais le mot.', 'On m\'a montré des grappes vertes en juin, pourtant.'],
+    ['Tous ces fils, dans les rangs, à quoi ça sert ?', 'À tenir les rameaux', 'À étendre le linge', 'À arrêter les lapins', 'Ça pousse donc si haut !', 'Je pensais que ça tenait la vigne.'],
+    ['Que deviennent les bois que vous coupez ?', 'On les broie souvent sur place', 'On en fait des bouchons', 'On les recolle au printemps', 'Rien ne se perd, alors.', 'Mon voisin les broie dans les rangs, lui.'],
+    ['Elle se réveille quand, la vigne ?', 'Au printemps, elle débourre', 'Le soir de Noël', 'Une fois vendangée', 'Débourrer. Je le replacerai.', 'Au printemps, comme tout le monde, non ?'],
+    ['Une vigne qui pleure, c\'est grave ?', 'Non, c\'est la sève qui remonte', 'Oui, il faut l\'arracher', 'C\'est qu\'elle a trop bu', 'C\'est presque un poème.', 'Je croyais que c\'était la sève du printemps.'],
+    ['Un vieux cep, ça donne plus de raisin ?', 'Souvent moins', 'Dix fois plus', 'Seulement les jours pairs', 'Moins, mais meilleur, je suppose.', 'On m\'a toujours dit que les vieux ceps donnaient moins.'],
+    ['Le millésime, c\'est l\'année de quoi ?', 'De la récolte', 'De la vente', 'De la fin du bouchon', 'L\'année du raisin, donc.', 'Ce n\'est pas l\'année de la récolte ?'],
+    ['Un assemblage, qu\'est-ce que c\'est ?', 'Plusieurs vins qu\'on marie', 'Du vin et de l\'eau', 'Deux bouteilles collées', 'Un mariage réussi, on dirait.', 'J\'aurais dit un mariage de cuves.'],
+    ['Pourquoi on fait tourner le verre ?', 'Pour réveiller les arômes', 'Pour le refroidir', 'Pour le rendre plus sucré', 'Et moi qui en mets sur la manche.', 'Je croyais que c\'était pour les arômes.'],
+    ['Chez nous, on range les bouteilles où ?', 'Couchées, au frais, dans le noir', 'Debout sur le radiateur', 'Au soleil, à la fenêtre', 'Le placard sous l\'escalier, alors.', 'Et la cave fraîche et sombre, alors ?'],
+    ['Pourquoi il faut les coucher ?', 'Le bouchon reste humide', 'Elles prennent moins la pluie', 'Pour gagner en alcool', 'Un bouchon sec, ça fuit. Logique.', 'Ce n\'est pas pour le bouchon ?'],
+    ['Le liège, c\'est quel arbre ?', 'Un chêne, son écorce', 'Un sapin de Noël', 'Un vieux cep', 'Son écorce, seulement ? Pratique.', 'Le chêne-liège, il me semble.'],
+    ['Votre rouge, on le sert glacé ?', 'Frais, mais pas glacé', 'Avec deux glaçons', 'Tiède, près du feu', 'Une petite heure au frais, noté.', 'Frais sans être glacé, je dirais plutôt.'],
+    ['Et le blanc sec, à quelle fraîcheur ?', 'Bien frais, sans le glacer', 'Chauffé doucement', 'Comme le café', 'Comme l\'air d\'aujourd\'hui, quoi.', 'Mon beau-frère le sort du frais, lui.'],
+    ['Avec des huîtres, vous ouvrez quoi ?', 'Un blanc sec, c\'est classique', 'Un chocolat chaud', 'Du sirop de menthe', 'Alors il m\'en faut pour le réveillon.', 'Je resterais sur un blanc sec, moi.'],
+    ['Et avec un fromage de chèvre ?', 'Un blanc de Loire', 'Surtout pas de vin d\'ici', 'De la grenadine', 'Le pays avec le pays. Évident.', 'Un blanc de Loire, ça irait bien, non ?'],
+    ['C\'est quoi, un vin tranquille ?', 'Un vin sans bulles', 'Un vin sans alcool', 'Un vin qui dort debout', 'Tranquille, comme un dimanche.', 'Ce n\'est pas un vin sans bulles ?'],
+    ['Un vin sec, c\'est un vin sans eau ?', 'Non, presque sans sucre', 'Oui, on la retire', 'Non, sans bouteille', 'Voilà un mystère de réglé.', 'Je pensais que c\'était une histoire de sucre.'],
+    ['Le dépôt d\'une vieille bouteille, c\'est sale ?', 'Non, il vient du vin, avec l\'âge', 'Oui, il faut la jeter', 'C\'est du sable du puits', 'Je verserai doucement, alors.', 'On m\'a dit que c\'était naturel, avec l\'âge.'],
+    ['Les tanins, ça vient d\'où ?', 'Des peaux et des pépins', 'De l\'étiquette', 'Du verre', 'C\'est ce qui accroche la langue.', 'Des peaux, non ? Et des pépins.'],
+    ['Pourquoi des verres à pied ?', 'La main ne chauffe pas le vin', 'Ils contiennent plus', 'Ils se cassent moins', 'Je le tenais tout faux, alors.', 'Je croyais que c\'était pour ne pas le chauffer.'],
+    ['Ce pot, là, c\'est pour quoi ?', 'Le crachoir : on goûte sans avaler', 'Un vase, pour les fleurs', 'La gamelle du chien', 'Très bien, c\'est moi qui conduis.', 'Ça ressemble à un crachoir, pourtant.'],
+    ['Le pressoir, il fait quoi exactement ?', 'Il extrait le jus', 'Il plie les cartons', 'Il chauffe la halle', 'Tout en douceur, j\'espère.', 'Il ne sert pas à sortir le jus ?'],
+    ['Le rouge, vous le pressez quand ?', 'Après la fermentation, souvent', 'Avant de le cueillir', 'Au moment de le servir', 'Le temps que les peaux travaillent.', 'Il ne fermente pas d\'abord avec ses peaux ?'],
+    ['Le gel, ça fait peur à un vigneron ?', 'Oui, au printemps, sur les bourgeons', 'Non, la vigne adore ça', 'Seulement dans les cuves', 'On pense à vous, les nuits d\'avril.', 'J\'ai vu des bougies dans les vignes, au printemps.'],
+    ['Un pied de vigne, ça vit longtemps ?', 'Des dizaines d\'années', 'Deux étés', 'Le temps d\'une récolte', 'Certains sont plus vieux que moi !', 'Il y en a de très vieux, je crois.'],
+    ['Si je plante une vigne, je récolte demain ?', 'Il faut attendre quelques années', 'Oui, avec de l\'eau', 'Jamais, c\'est interdit', 'Je vais plutôt acheter le vin.', 'Il faut bien quelques années, non ?'],
+    ['Le grand tracteur haut sur pattes, c\'est quoi ?', 'Un enjambeur, il passe sur les rangs', 'Une girafe mécanique', 'Un camion de pompiers', 'Il enjambe. Tout est dans le nom.', 'Il ne passe pas au-dessus des rangs ?'],
+    ['Cette pierre blanche, sur les murs ?', 'Du tuffeau, la pierre de Loire', 'Du marbre d\'Italie', 'Du plâtre peint', 'Comme les châteaux. Quelle allure.', 'On dirait bien du tuffeau.'],
+    ['Pourquoi il fait si frais, au chai ?', 'Le vin aime une fraîcheur stable', 'La porte est cassée', 'Pour garder les fromages', 'Je comprends ce vin. Moi aussi.', 'J\'aurais dit que le vin aimait ça.'],
+    ['Une carafe, pour un vin jeune, ça sert ?', 'Oui, ça lui donne de l\'air', 'Oui, ça ôte l\'alcool', 'Non, c\'est pour l\'eau', 'J\'en ai une au grenier, justement.', 'Ça ne l\'aère pas un peu ?'],
+    ['Une bouteille ouverte, ça se garde ?', 'Quelques jours, rebouchée au frais', 'Des années, sans bouchon', 'Une minute', 'Chez moi, la question se pose peu.', 'Quelques jours au frais, on m\'a dit.'],
+    ['Un magnum, ça fait combien de bouteilles ?', 'Deux', 'Dix', 'Une demie', 'Deux d\'un coup. J\'aime bien.', 'Ce n\'est pas deux bouteilles en une ?'],
+    ['« Mis en bouteille au domaine », c\'est-à-dire ?', 'On embouteille ici, chez nous', 'Le verre est soufflé ici', 'On boit sur place', 'Du cep au carton, sans bouger.', 'Je pensais que le vin était embouteillé ici.'],
+    ['Le moût, c\'est une maladie ?', 'Non, le jus avant qu\'il fermente', 'Oui, du bouchon', 'Non, un vieux chapeau', 'Drôle de nom pour du jus.', 'Ce n\'est pas le jus de raisin frais ?'],
+    ['La grappe, on la cueille avec quoi ?', 'Au sécateur, ou à la machine', 'À la hache', 'On attend qu\'elle tombe', 'Et le dos s\'en souvient, j\'imagine.', 'J\'ai toujours vu des sécateurs, moi.'],
+    ['Le marc, c\'est quelqu\'un ?', 'Ce qui reste après le pressoir', 'Un outil de taille', 'Une sorte de cuve', 'Et moi qui voulais lui dire bonjour !', 'Ce ne sont pas les peaux pressées ?'],
+    ['La bouteille de crémant est lourde, non ?', 'Le verre tient la pression', 'Elle est plus remplie', 'Le bouchon est en plomb', 'Rassurant, dans le coffre.', 'C\'est peut-être à cause de la pression ?'],
+    ['Et ce petit fil de fer, sur le bouchon ?', 'Il l\'empêche de sauter', 'Il donne du goût', 'C\'est une antenne', 'Je viserai loin du lustre.', 'Sans lui, le bouchon sauterait, non ?'],
+    ['On goûte le blanc avant le rouge, pourquoi ?', 'Du plus léger au plus corsé', 'Par ordre alphabétique', 'Le blanc s\'évapore', 'Du coup, on est dans le bon ordre.', 'Ce n\'est pas pour finir par le plus corsé ?'],
+  ],
+  // Ce qu'ils prennent, d'après l'accueil (1 à 3) : [quel vin de la dégustation (0, 1, 2) ou quel produit, combien]
+  paniers: {
+    1: [[[0, 3]], [[1, 2]], [[2, 2]], [[0, 1], [1, 1]], [[1, 1], [2, 1]], [[0, 2], ['verre', 2]], [[2, 1], ['jus', 1]], [[1, 3]]],
+    2: [[[0, 6]], [[1, 6]], [[0, 3], [1, 3]], [[1, 4], [2, 2]], [[2, 6]], [[0, 4], ['confit', 1]], [['coffret', 1], [1, 3]], [[0, 2], [1, 2], [2, 2]], [[2, 3], ['jus', 2]], [[1, 5], ['verre', 2]], [[0, 5], [2, 1]], [['coffret', 2]]],
+    3: [[[0, 6], [1, 6]], [[1, 12]], [[0, 6], [2, 3]], [[1, 6], [2, 6]], [[0, 6], [1, 6], [2, 6]], [['coffret', 2], [1, 6]], [[0, 4], [1, 4], [2, 4]], [[1, 6], ['confit', 2], ['verre', 2]], [[0, 12]], [[2, 6], ['coffret', 1]], [[0, 6], ['jus', 3], [2, 2]], [[1, 8], [2, 2]], [[0, 3], [1, 6], [2, 3]], [['coffret', 3]], [[2, 9], ['verre', 4]], [[1, 6], [0, 3], ['jus', 2]]],
+  },
+  // la commande, dite : le début, les produits (un, plusieurs), le règlement, la facture
+  commande: {
+    debut: { 1: ['Ce sera un petit achat aujourd\'hui : {l}.', 'On va rester raisonnables : {l}.', 'Juste de quoi goûter à la maison : {l}.', 'Pour commencer : {l}.'],
+      2: ['On vous prend {l}.', 'C\'est décidé : {l}.', 'Alors, pour nous : {l}.', 'Mettez-nous {l}.', 'On repart avec {l}.', 'Je note, vous notez : {l}.'],
+      3: ['On s\'est laissé convaincre : {l}.', 'Tout était bon. Alors : {l}.', 'Sortez les cartons ! {L}.', 'On ne va pas se priver : {l}.', 'Vous nous avez gâtés. On prend {l}.', 'Le coffre est grand : {l}.', 'Bon, on se lance : {l}.', 'Vous l\'avez bien mérité : {l}.', 'Faites de la place dans le chai : {l}.', 'Allez, les grands moyens : {l}.'] },
+    produits: { closBlanc: ['une Cuvée du Clos blanc', 'Cuvée du Clos blanc'], perrieres: ['une bouteille des Perrières', 'Perrières'], closRouge: ['une Cuvée du Clos rouge', 'Cuvée du Clos rouge'], clos2025: ['un Clos 2025', 'Clos 2025'],
+      cremant: ['un Crémant du Clos', 'Crémant du Clos'], coffret: ['un coffret de Noël', 'coffrets de Noël'], jus: ['un jus de raisin', 'jus de raisin'], confit: ['un confit de vin rouge', 'confits de vin rouge'], verre: ['un verre gravé', 'verres gravés'] },
+    nombres: ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'],
+    fiche: { nouveau: 'C\'est la première fois.', carte: 'J\'ai la carte de fidélité.', club: 'Je suis du Club des amis du Clos.' },
+    paie: { carte: 'Par carte', sans: 'Sans contact', cheque: 'Par chèque', especes: e => `En espèces, voilà ${e} €` },
+    ticket: { facturette: 'avec un ticket papier.', mail: 'et la facture par mail.', a4: 'avec une facture A4.' },
+  },
+  // après la commande : on passe au bureau
+  auBureau: ['Très bien. Je passe au bureau faire la facture.', 'C\'est noté. Une minute, je fais la facture au bureau.', 'Parfait. La caisse est au bureau, je reviens.', 'Je vous prépare ça. La facture d\'abord, au bureau.', 'Entendu. Je l\'encaisse au bureau, juste là.', 'Merci ! Le temps de passer en caisse, au bureau.'],
+  consigne: 'Au portable du bureau du chai : Vitisoft, puis « Caisse » dans le menu de gauche.',
+  etiquette: 'Redemander la commande', balise: 'Le bureau : la facture des visiteurs',
+  attente: ['On est bien, ici.', 'Prenez votre temps.', 'On regarde les vignes, ne vous en faites pas.', 'Joli, ce domaine.', 'On vous attend ici.', 'Il est à vous, le chien ?'],
+  presse: 'Il va falloir qu\'on y aille, nous.',
+  parti: { avant: 'On repassera, il y a du travail ici !', caisse: 'On ne peut plus attendre. On reviendra, promis !' },
+  annulee: [{ txt: 'Les visiteurs sont repartis avant la facture. D\'autres passeront.' }],
+  merci: ['Merci ! Vos cartons sont prêts.', 'Voilà votre facture. Merci de votre visite !', 'Tout est là. Merci, et bonne route !', 'Merci beaucoup. Revenez quand vous voulez.', 'C\'est réglé. À bientôt au domaine !', 'Merci à vous. Attention à la marche.'],
+  leve: 'La facture est faite, la vente est comptée. Levez-vous du portable : ils repartent avec leur vin.',
+  penseBete: { titre: 'Les visiteurs du caveau', ligne: nom => `La facture : ${nom}` },
+  menu: 'La facture des visiteurs : dans le menu, Factures, touchez « Caisse ».',
+  menuJourJ: 'Les clients arrivent : dans le menu, Factures, touchez « Caisse ».',
+  menuDegust: 'La facture de dégustation : dans le menu, Factures, touchez « Caisse ».',
+  rang: 'Au caveau',
+  attendent: 'Personne au comptoir : la caisse est prête.',
+  fin: (b, n, e) => `${b} bouteille${b > 1 ? 's' : ''} de vin, facture ${n} : ${e} hors taxe.`,
+};
+
 /* Les travaux du domaine (travaux.js), des missions annexes (27/12/2026 ; Teddy : « des missions annexes liées au métier
    de vigneron »). Ce qui est dit du métier reste très classique et attend la relecture d'un vigneron (aucune source écrite
    n'a été consultée) :
@@ -3494,8 +3667,7 @@ lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS,
      le vin se trouble au regard du tuyau ;
    - le palissage : l'hiver, on remplace les piquets cassés, on agrafe les fils, on les retend ;
    - le matériel se lave sur l'aire, l'eau part à la grille ;
-   - au caveau : le chenin est le cépage blanc de la Loire, on taille en hiver, les bulles d'un crémant viennent d'une
-     seconde fermentation en bouteille ; le personnage ne boit pas ;
+   - au caveau : la liste est en tête du bloc CAVEAU, juste au-dessus ;
    - les colis de Noël partent par un point relais (le tabac-presse des Varennes : fictif).
    Ni dose, ni chiffre réglementaire, ni date ; rien n'y est dit de nos applis. Les prix sont ceux du caveau (PORTES_OUVERTES :
    12, 11 et 14 € TTC la bouteille), les ventes du jour comptées hors taxe. */
@@ -3508,7 +3680,7 @@ export const TRAVAUX_DOMAINE = {
     { id: 'soutirage', nom: 'Le soutirage', ou: 'Au chai, à la pompe', texte: 'Passer le vin clair d\'une cuve à l\'autre et laisser les lies au fond.', lieu: 'Le chai : la pompe' },
     { id: 'palissage', nom: 'Le palissage', ou: 'Dans les vignes du domaine', texte: 'Trois piquets cassés à doubler, les fils à agrafer et à retendre.', lieu: 'Les vignes : le palissage' },
     { id: 'lavage', nom: 'Le tracteur à laver', ou: 'Sur l\'aire, au fond de la cour', texte: 'Amener le tracteur sur l\'aire et le passer au jet.', lieu: 'L\'aire de lavage' },
-    { id: 'caveau', nom: 'Des visiteurs au caveau', ou: 'Dans la cour, près du vieux chêne', texte: 'Faire goûter trois vins à un couple de passage, répondre à leurs questions.', lieu: 'La cour : la dégustation' },
+    { id: 'caveau', nom: 'Des visiteurs au caveau', ou: 'Au tonneau, devant le bureau du chai', texte: 'Faire goûter trois vins, répondre aux questions, puis faire la facture à la caisse de Vitisoft, au bureau.', lieu: 'Le tonneau de dégustation' },
     { id: 'colis', nom: 'Les colis de Noël', ou: 'Au chai, puis au tabac-presse des Varennes', texte: 'Préparer trois colis, les charger dans le van, les déposer au point relais.', lieu: 'Le chai : les colis de Noël' },
   ],
   // le tableau, sur la façade du chai, à côté de la porte du bureau
@@ -3573,24 +3745,6 @@ export const TRAVAUX_DOMAINE = {
     compte: (i, n) => `Boue : ${i} sur ${n}`,
     marc: [{ qui: 'Marc', txt: 'On le reconnaît, maintenant. Il est orange, en fait.' }],
     fin: 'Le tracteur est propre, la boue est partie à la grille.',
-  },
-  caveau: {
-    appel: ['Il y a quelqu\'un ?', 'On peut goûter ?', 'Bonjour ! C\'est ouvert ?'],
-    debut: [{ qui: 'Vous', txt: 'Bonjour ! Bienvenue au domaine. Je vous fais goûter ?' }],
-    noms: ['La visiteuse', 'Le visiteur'],
-    demandes: { blanc: 'On commencerait bien par votre blanc.', rouge: 'Et le rouge, on peut ?', cremant: 'On finit par les bulles ?' },
-    servir: { blanc: 'Servir le blanc', rouge: 'Servir le rouge', cremant: 'Servir le crémant' },
-    erreur: { blanc: 'Ah, on pensait au blanc.', rouge: 'On parlait plutôt du rouge.', cremant: 'Les bulles, plutôt !' },
-    avis: { blanc: 'Vif, et bien sec. J\'aime beaucoup.', rouge: 'Du fruit, sans lourdeur.', cremant: 'Fin, les bulles. Bravo.' },
-    questions: [
-      { q: 'Le chenin, c\'est un cépage d\'ici ?', r: ['Oui, le blanc de la Loire', 'Non, il vient de Bordeaux', 'C\'est un cépage rouge'], oui: 'Du chenin de Loire, alors. Parfait.', non: 'Ah ? Je croyais que c\'était le blanc de la Loire.' },
-      { q: 'Et en décembre, vous faites quoi, à la vigne ?', r: ['On taille, la vigne dort', 'On vendange encore', 'Rien avant le printemps'], oui: 'Tailler par ce froid ! Chapeau.', non: 'Tiens, j\'aurais dit qu\'on taillait, l\'hiver.' },
-      { q: 'Les bulles, elles viennent d\'où ?', r: ['D\'une fermentation en bouteille', 'On ajoute du gaz', 'C\'est le bouchon'], oui: 'Toutes seules, dans la bouteille : c\'est beau.', non: 'Ah bon ? On m\'avait parlé d\'une fermentation en bouteille.' },
-    ],
-    achat: { 3: 'On vous prend trois cartons : un de chaque.', 2: 'On vous prend deux cartons : le blanc et le rouge.', 1: 'On va vous prendre un carton de blanc.' },
-    merci: [{ qui: 'Vous', txt: 'Merci ! Je vous les porte à la voiture. Bonnes fêtes !' }],
-    moi: { qui: 'Vous', txt: 'Moi, je ne goûte pas : je conduis.' },
-    fin: (n, e) => `${n} carton${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : ${e} hors taxe.`,
   },
   colis: {
     debut: [{ txt: 'Trois clients ont commandé un colis de Noël. Chaque colis : trois bouteilles, celles du bon.' }, { txt: 'Touche les bouteilles du bon, une par une.' }],

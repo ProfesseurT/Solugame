@@ -71,8 +71,8 @@ const PREF = { heros: /^[a-z][a-z0-9]{0,23}$/, radio: /^(on|off)$/, wtf: /^(on|o
 const nombres = (o, max) => objet(o) && Object.entries(o).every(([k, x]) => /^[\w-]{1,24}$/.test(k) && Number.isFinite(x) && x >= 0 && x <= max);
 const carnetSain = o => objet(o) && o.v === V && nombres(o.g, 9) && nombres(o.n, 1e9);
 // les travaux du domaine (travaux.js) relus : { v, c: connus, f: fois faits, j: le jour, m: le meilleur bilan, e: l'étape, t: le
-// tableau lu }, rien que des nombres sous des clés courtes
-const travauxSains = o => objet(o) && o.v === V && ['c', 'f', 'j', 'm', 'e'].every(k => o[k] === undefined || nombres(o[k], 1e6)) && (o.t === undefined || o.t === 0 || o.t === 1);
+// tableau lu, d: ce que les visiteurs du caveau ont déjà dit, leur commande en attente }, rien que des nombres sous des clés courtes
+const travauxSains = o => objet(o) && o.v === V && ['c', 'f', 'j', 'm', 'e', 'd'].every(k => o[k] === undefined || nombres(o[k], 1e6)) && (o.t === undefined || o.t === 0 || o.t === 1);
 const ecrire = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } };
 
 export const SAUVE = {
@@ -116,8 +116,8 @@ export const SAUVE = {
   enregistrerCarnet(o) { if (this.clos) return; if (ESSAI) { this.carnetEssai = { ...o, v: V }; return; } try { localStorage.setItem(CARNET, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
   // Les travaux du domaine (travaux.js), à part comme le carnet : ceux qu'on connaît, ceux qu'on a faits et quel jour, le
   // meilleur bilan, l'étape des colis. (un essai : en mémoire, le temps de la page)
-  get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = JSON.parse(localStorage.getItem(TRAVAUX)); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t }; },
-  enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0 }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } try { localStorage.setItem(TRAVAUX, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } },
+  get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = JSON.parse(localStorage.getItem(TRAVAUX)); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d }; },
+  enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } try { localStorage.setItem(TRAVAUX, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
   get aGarder() { return !ESSAI && (!!this.partie || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
   exporter() {

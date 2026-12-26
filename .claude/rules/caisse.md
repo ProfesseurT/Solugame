@@ -18,3 +18,5 @@ Le lendemain, la facture de dégustation (`Dégustation` : au client « Dégusta
 Boutons sans effet dans le jeu : Offert, PAIEMENT MULTIPLE, Voir / annuler règlements (un court message).
 
 Le meilleur service gardé dans le navigateur (clé `tournee-generale-caisse`). `data-a` : `cs-*`.
+
+(26/12/2026, Teddy : « la caisse de Vitisoft est dans vitisoft, il y a un outil caisse dans le bandeau à gauche ») La caisse s'ouvre par « Caisse », rubrique Factures du menu de gauche de Vitisoft (textes.js `VITISOFT.menu`, pc.js `vue:caisse`) ; plus d'icône sur le bureau de l'ordinateur ; sa croix ramène à Vitisoft (sauf le jour J, où l'on se lève). Sans client, elle s'ouvre vide (« Personne au comptoir »). `P4` rend la mission 4, ou, quand des visiteurs du caveau attendent leur facture, `travaux.caveau.vente` (`VenteCaveau`, travaux.js : même interface). Un ticket porte `no` quand son numéro n'est pas de la série de la mission 4 ; la facture A4 dit la remise. L'aide se rallume d'une erreur, comme pour les clients de la mission 4 ; la première facture du caveau est guidée. Un client qui change avec une saisie en cours : la saisie est vidée.

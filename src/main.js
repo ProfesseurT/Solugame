@@ -1130,6 +1130,7 @@ jeu.tel = tel; jeu.mission = mission; jeu.pc = pc; jeu.gestes = gestes;
 // (mission 2) ; sinon Vitisoft ou Le bureau (mission.js : ouvrirPC)
 jeu.appliPC = () => {
   const v = mission.ouvrirPC(), H = habillage, R = traitement, Q = portesOuvertes;
+  if (travaux.caveau.enAttente) return 'vitisoft'; // (les visiteurs du caveau : leur facture, à la caisse)
   if (vrac.actif && vrac.aFairePC) return 'vitisoft'; // (mission 5 : la facture, le DAE, l'envoi de la facture électronique, la DRM)
   // (mission 4 : Vitisoft ou Brevo, d'après l'ordinateur, pc.js : appliPortes ; la caisse s'ouvre à sa table, pas ici)
   if (Q.actif) { const a = pc.appliPortes ? pc.appliPortes() : Q.appli; if (a && a !== 'caisse') return a; }
@@ -1356,7 +1357,7 @@ jeu.portesMonde = {
       G.lancer([...G.allerA(() => MARC_COTE, () => -2.4)], () => { f.etat = 'dehors'; f.l = { x: MARC_COTE.x, z: MARC_COTE.z, h: -2.4 }; });
       hud.dire(PM.dialogues.stats);
     }
-    gestes.lancer([...gestes.allerA(() => V0, () => V0.h)], () => { pc.ouvrir('caisse'); fin(); });
+    gestes.lancer([...gestes.allerA(() => V0, () => V0.h)], () => { const neuf = !portesOuvertes.caisseLancee; fin(); pc.ouvrir('caisse', neuf); }); // (neuf : la première fois, par Vitisoft et son menu)
   },
   // la relève : on s'écarte de la table ; Marc sort du chai et prend la place du vendeur (fin : il y est)
   marcVient(fin) {
@@ -2313,7 +2314,7 @@ ETQ_ACTION.push(taille.etq);
 // la mission en cours (stable), ni dans la cour pendant les portes ouvertes (cour)
 const travaux = new Travaux({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, verres, sol: relief.sol, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue,
   stable: () => (enCours().stable || enCours().etape === 'debut') && !chai.auChai, cour: () => portesOuvertes.actif && !portesOuvertes.range && portesOuvertes.materiel !== 'aucun', vehicule: g => VEHICULES.find(v => v.genre === g) || null,
-  enJeu: () => etat === 'jeu', tabacOuvert: () => ouvertLe(jeu.minutes, 'tabac'), payer: e => { jeu.ventes += e; hud.argent(jeu.ventes); } });
+  enJeu: () => etat === 'jeu', tabacOuvert: () => ouvertLe(jeu.minutes, 'tabac'), payer: e => { jeu.ventes += e; hud.argent(jeu.ventes); }, pousser: (p, r) => horsDesVehicules(p, r) });
 jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran

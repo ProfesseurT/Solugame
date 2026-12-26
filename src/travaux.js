@@ -5,7 +5,7 @@
 //   le soutirage (au chai : le vin clair d'une cuve à l'autre, la pompe arrêtée quand il se trouble au regard),
 //   le palissage (dans les vignes : trois piquets neufs plantés à la masse, les fils agrafés et retendus),
 //   le tracteur à laver (sur l'aire : on l'y amène, puis le jet sur la boue),
-//   des visiteurs au caveau (dans la cour : trois vins servis, trois questions, des cartons vendus),
+//   des visiteurs au caveau (au tonneau, devant le bureau : trois vins, trois questions, la facture à la caisse de Vitisoft),
 //   les colis de Noël (au chai : trois colis préparés, chargés dans le van, déposés au tabac-presse des Varennes).
 // On les découvre au tableau du chai (à côté de la porte du bureau) ou en passant devant ; l'appli Missions du téléphone
 // les liste (« Travaux du domaine » : à faire, en cours, faits ; « Y aller » lance le GPS) ; une balise discrète de près.
@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { MAT, B, C, S, fusion, compacter } from './modeles.js';
 import { versAngle, hasard, borne, heureDe, jourDe, eur, esc, lisse } from './outils.js';
 import { son } from './audio.js';
-import { TRAVAUX_DOMAINE as TX, TRAITEMENT } from './textes.js';
+import { TRAVAUX_DOMAINE as TX, TRAITEMENT, CAVEAU as CV } from './textes.js';
 import { SAUVE } from './sauvegarde.js';
 import { succes } from './succes.js';
 import { Pieton } from './pieton.js';
@@ -528,163 +528,325 @@ class Lavage extends Travail {
 }
 
 /* ---------------------------------------------------------------------- des visiteurs au caveau
-   Dans la cour, à l'est du vieux chêne (là où sera le bar des portes ouvertes : jamais pendant qu'elles occupent la cour),
-   une barrique debout, trois bouteilles, des verres, un crachoir ; un couple de passage, de 10 h à 18 h. On leur sert le
-   vin qu'ils demandent (verres.js : le geste, celui qui trinque), on répond à leur question ; ils repartent avec un, deux
-   ou trois cartons. Créés en approchant ; ils s'en vont par le portail, hors de la vue. */
-const CA = { x: -92.6, z: -51.4, joueur: { x: -91.72, z: -51.4 }, places: [[-93.5, -50.82, 1.72], [-93.42, -52.0, 1.42]], vins: ['blanc', 'rouge', 'cremant'], sortie: [[-91.2, -44], [-90.6, -35.2], [-90.6, -16]] };
+   Refait le 26/12/2026 (Teddy : plus de redites, « le tonneau sera proche du bureau ou je vais pouvoir leur faire une vraie
+   facture avec la caisse de Vitisoft »). Un tonneau debout devant le bureau du chai (entre la porte et le demi-fût du buis,
+   hors du chemin des véhicules), trois vins, un crachoir. Des gens de passage (une à trois personnes : CAVEAU.visites),
+   de 10 h à 18 h : ils entrent par le portail, on leur sert le vin qu'ils demandent (verres.js), on répond à leurs
+   questions ; ils disent ce qu'ils prennent et comment ils paient. La vente : au portable du bureau, Vitisoft, « Caisse »
+   (caisse.js : la même qu'aux portes ouvertes, par VenteCaveau) ; la facture sortie, la vente est comptée (une fois), et
+   ils repartent avec leurs cartons.
+   etat : non ; prepare (créés un par un) ; attendus (au portail) ; arrivent ; la (au tonneau, à accueillir) ; caisse (leur
+   commande dite, ils attendent la facture) ; servis (facture faite, ils attendent qu'on ressorte) ; partis ; fini.
+   T.E.d (gardé) : combien de fois chaque ligne des réserves a servi (choisir), la commande en attente (en...), le nombre de
+   factures (nf) et les six dernières, le jour où ils sont partis sans facture (vn). */
+const CA = { x: -78.75, z: -59.1, joueur: { x: -77.85, z: -59.62 }, places: [[-79.6, -58.35], [-79.82, -59.25], [-79.35, -60.08]],
+  sortie: [[-81.6, -57.6], [-84.8, -53.5], [-88.5, -44], [-90.6, -35.2], [-90.6, -16]], porte: { x: -76.75, z: -60.6, y: 2.2 } };
+const VINS_CV = Object.keys(CV.vins), PATIENCE = 240, FACTURES_CV = 500;
+const LIBRE_CV = { resoudre: () => false, rangs: () => false }; // (coincés : ils passent, comme les ouvriers du parvis)
+// La caisse de Vitisoft pour ces visiteurs : ce que caisse.js demande à la mission 4 (mission4.js), les mêmes calculs
+class VenteCaveau {
+  constructor(W) { this.W = W; this.etape = 'caveau'; this.degust = { facture: null }; this.degustAFaire = false; this.feuille = null; this.caisse = { i: 0, tickets: [], bilan: null }; }
+  get P4() { return this.W.T.c.jeu.portes; }
+  get clientCaisse() { return this.W.enAttente ? this.W.commande : null; }
+  get dateJ() { return ''; }
+  sousTotal(l) { return this.P4.sousTotal(l); }
+  total(l, r) { return this.P4.total(l, r); }
+  bouteilles(l) { return this.P4.bouteilles(l); }
+  compterService() {}
+  aideCaisse() {}
+  sortirDegustation() { return null; }
+  numero() { return this.W.numero((this.W.T.E.d.nf || 0) + 1); }
+  // la facture : null, elle est sortie (la vente comptée : Caveau.facturer) ; sinon ce que redisent les visiteurs
+  encaisser(t) {
+    const C = this.clientCaisse, r = C && this.P4.verifier(C, t);
+    if (!C) return null;
+    if (r) return r[1];
+    const k = { ...this.P4.ticketDe(C, this.W.T.c.jeu.minutes), no: this.numero() };
+    this.caisse.tickets = [k]; this.caisse.i = 1; // (guidé la première fois)
+    this.W.facturer(k);
+    return null;
+  }
+}
 class Caveau extends Travail {
-  constructor(T) { super(T, 'caveau'); this.recul = 1.0; this.lieu = { x: CA.joueur.x, z: CA.joueur.z, y: 2.1 }; this.portee = 2.6; this.gens = null; this.k = 0; this.score = 0; this.ordre = [0, 1, 2]; this.tAppel = 6; this.partis = false; this.present = false; this.boite = null; this.cartons = 0; this.dit = false; this.pas = [0, 0]; this.fautesVin = 0; this.avis = false; this.regard = { x: 0, y: 0, z: 0 }; this.attendus = false; this.arrivent = false; this.pasA = [0, 0]; }
-  heures() { return HEURES_CAVEAU; }
+  constructor(T) {
+    super(T, 'caveau'); this.recul = 1.0; this.portee = 2.7; this.lieu = { x: CA.x - 0.5, z: CA.z, y: 2.1 };
+    this.etat = 'non'; this.gens = null; this.V = null; this.commande = null; this.vente = new VenteCaveau(this);
+    this.k = 0; this.score = 0; this.tAppel = 6; this.boite = null; this.dit = false; this.fautesVin = 0; this.avis = false;
+    this.pas = [0, 0, 0]; this.bloque = [0, 0, 0]; this.etqs = []; this.regard = { x: 0, y: 0, z: 0 }; this.patience = 0; this.tServis = 0; this.presse = false; this.ordre = [0, 1, 2]; this.nb = 0; this.nAppel = 0; this.bilan = null; this.reprise = false;
+  }
+  get present() { return this.etat !== 'non'; }
+  get partis() { return this.etat === 'partis' || this.etat === 'fini'; }
+  get enAttente() { return this.etat === 'caisse'; }
+  // (bureau.js : au tonneau, « Accueillir les visiteurs » passe devant « Entrer au bureau » ; jamais une fois la commande dite)
+  cede(p) { return this.etat === 'la' && !!this.T.offre && this.T.offre.W === this && (p.x - CA.x) ** 2 + (p.z - CA.z) ** 2 < (p.x - CA.porte.x) ** 2 + (p.z - CA.porte.z) ** 2; }
+  heures() { return this.T.E.d.vn === this.T.jour + 1 ? [0, 0] : this.enAttente ? [HEURES_CAVEAU[0], HEURES_CAVEAU[1] + 30] : HEURES_CAVEAU; }
+  site() { return this.enAttente ? CA.porte : this.lieu; }
+
+  /* les réserves : n lignes parmi les moins servies (cle : la réserve, sauvée dans T.E.d), au hasard entre celles-là */
+  choisir(cle, liste, n, r) { const d = this.T.E.d; return liste.map(i => [d[cle + i] || 0, r(), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, n).map(x => x[2]); }
+  servi(cle, i) { const d = this.T.E.d; d[cle + i] = (d[cle + i] || 0) + 1; }
+  un(cle, L, r) { const i = this.choisir(cle, L.map((_, k) => k), 1, r)[0]; this.servi(cle, i); return i; }
+  hasard() { const d = this.T.E.d; return hasard(9176 + (d.n || 0) * 131 + this.T.jour * 17); }
+
   construire(g) {
     const CH = '#8a5a34', FER = '#3a3a3e', L = [C(0.29, 0.34, 0.32, 12, CH, CA.x, 0.79, CA.z), C(0.34, 0.34, 0.3, 12, '#946a40', CA.x, 0.48, CA.z), C(0.34, 0.29, 0.32, 12, CH, CA.x, 0.17, CA.z), C(0.3, 0.3, 0.02, 12, '#a27a4e', CA.x, 0.955, CA.z)];
     for (const y of [0.12, 0.36, 0.62, 0.86]) L.push(C(0.345, 0.345, 0.035, 12, FER, CA.x, y, CA.z));
-    // le crachoir, deux verres retournés, une ardoise
-    L.push(C(0.075, 0.055, 0.15, 10, '#b3bac2', CA.x + 0.02, 1.04, CA.z + 0.17), C(0.03, 0.02, 0.07, 8, '#dfe9ee', CA.x - 0.16, 1.0, CA.z + 0.1), C(0.03, 0.02, 0.07, 8, '#dfe9ee', CA.x - 0.2, 1.0, CA.z - 0.02));
-    L.push(B(0.03, 0.75, 0.5, '#2b2f33', CA.x + 0.1, 0.42, CA.z - 0.85), B(0.05, 0.8, 0.55, '#6b4a30', CA.x + 0.13, 0.42, CA.z - 0.85));
+    // le crachoir, deux verres retournés
+    L.push(C(0.075, 0.055, 0.15, 10, '#b3bac2', CA.x + 0.02, 1.04, CA.z - 0.19), C(0.03, 0.02, 0.07, 8, '#dfe9ee', CA.x - 0.18, 1.0, CA.z - 0.1), C(0.03, 0.02, 0.07, 8, '#dfe9ee', CA.x + 0.18, 1.0, CA.z - 0.08));
     this.table = figer(maille(compacter(fusion(L)), false));
     g.add(this.table);
-    this.bts = CA.vins.map((v, i) => { const m = figer(maille(bouteille(v), false)); m.position.set(CA.x - 0.02 + i * 0.13, 0.965, CA.z - 0.14); m.updateMatrix(); g.add(m); return m; });
-    // le couple : elle et lui, en manteau
-    const r = hasard(2712);
-    this.gens = [true, false].map((femme, i) => {
-      const p = new Pieton(perso(tirerApparence(r, { femme, age: 'adulte', hiver: true, canne: false })));
-      p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); p.etq = this.T.c.hud.etiquette('', 'bulle'); p.m.groupe.visible = false; this.T.c.scene.add(p.m.groupe);
-      p.servable = true; p.surServi = () => {}; // (verres.js : ni la réplique du premier verre, ni la dégustation de la tournée)
-      return p;
-    });
+    // une bouteille par vin du domaine ; on montre les trois du jour (dresser)
+    this.bts = VINS_CV.map(id => { const m = figer(maille(bouteille(CV.vins[id].verre), false)); g.add(m); return m; });
   }
-  // la cour : la barrique et le couple paraissent quand on approche, aux heures où l'on reçoit ; partis, on range
+  dresser() { VINS_CV.forEach((id, i) => { const k = this.V.vins.indexOf(id), m = this.bts[i]; m.visible = k >= 0; if (k >= 0) { m.position.set(CA.x - 0.14 + k * 0.13, 0.965, CA.z + 0.13); m.updateMatrix(); } }); }
+  // La visite du jour : qui vient, les trois vins (le Clos 2025 une fois habillé : la mission 3 gagnée)
+  tirer() {
+    const r = this.hasard(), i = this.choisir('v', CV.visites.map((_, k) => k), 1, r)[0], ok = VINS_CV.map((_, k) => k).filter(k => VINS_CV[k] !== 'clos2025' || SAUVE.gagnees.habillage);
+    this.V = { i, F: CV.visites[i], vins: this.choisir('w', ok, 3, r).sort((a, b) => a - b).map(k => VINS_CV[k]), compte: false };
+  }
+  // la commande de la visite : les produits, la remise due, le règlement (la caisse : comme un client de la mission 4)
+  commander(tier, p, a) {
+    const P4 = this.T.c.jeu.portes, { F, vins, i } = this.V, X = CV.commande;
+    const achats = CV.paniers[tier][p].map(([w, q]) => [typeof w === 'number' ? vins[w] : w, q]), c = { carte: F.fiche === 'carte', club: F.fiche === 'club' }, du = P4.remiseDe(achats, c), tot = P4.total(achats, du.taux);
+    const percu = F.paie === 'especes' ? Math.ceil(tot / 10) * 10 : 0, un = X.produits;
+    const dits = achats.map(([id, q]) => (q > 1 ? X.nombres[q] + ' ' + un[id][1] : un[id][0])), l = dits.length > 1 ? dits.slice(0, -1).join(', ') + ' et ' + dits[dits.length - 1] : dits[0];
+    const paie = F.paie === 'especes' ? X.paie.especes(percu) : X.paie[F.paie];
+    const dit = [X.debut[tier][a].replace('{l}', l).replace('{L}', l[0].toUpperCase() + l.slice(1)), F.fiche ? X.fiche[F.fiche] : '', paie + ', ' + X.ticket[F.ticket]].filter(Boolean).join(' ');
+    this.commande = { id: 'caveau' + i, caveau: true, nom: F.nom, ini: F.ini, coul: F.coul, fem: F.gens[0][1], nouveau: F.fiche === 'nouveau', ...c, email: F.fiche !== 'nouveau', points: F.fiche === 'carte' || F.fiche === 'club' ? 40 + i * 10 : 0,
+      dit, achats, paiement: F.paie, percu, ticket: F.ticket, remise: du.taux, motif: du.motif, du, tier };
+    this.vente.caisse.i = this.T.E.d.nf ? 1 : 0;
+  }
+  creer() {
+    const F = this.V.F, k = this.gens ? this.gens.length : 0, T = this.T;
+    if (k >= F.gens.length) return true;
+    const r = hasard(97 * this.V.i + 13 * k + 5), [nom, femme, age] = F.gens[k], P = CA.places[k];
+    const p = new Pieton(perso(tirerApparence(r, { femme, age, hiver: true, canne: false })));
+    p.nomCv = nom; p.h0 = Math.atan2(CA.x - P[0], CA.z - P[1]); p.placer(P[0], P[1], p.h0);
+    p.etq = this.etqs[k] || (this.etqs[k] = T.c.hud.etiquette('', 'bulle')); p.m.groupe.visible = false; T.c.scene.add(p.m.groupe);
+    p.servable = true; p.surServi = () => {}; // (verres.js : ni la réplique du premier verre, ni la dégustation de la tournée)
+    if (this.gens) this.gens.push(p); else this.gens = [p];
+    return this.gens.length >= F.gens.length;
+  }
+  dressable(cam) {
+    const T = this.T, d2 = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2;
+    if (!(T.horsChamp(CA.x, CA.z, 2.5) || d2 > 45 * 45)) return false;
+    va.set(CA.x, 0, CA.z); T.c.pousser?.(va, 1.1); // (un véhicule laissé là : pas de tonneau dessous)
+    return Math.hypot(va.x - CA.x, va.z - CA.z) < 0.01;
+  }
+  // deux fois par seconde : le tonneau se pose hors du champ ou de loin, ils entrent par le portail ; la patience
   monde(cam, m) {
-    const T = this.T, pres = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 < 95 * 95, voulu = pres && T.aFaire(this, m) && !T.c.cour() && (T.E.t || T.E.v.caveau || jourDe(m) > 0); // (le premier soir, la cour reste comme elle est : ils viennent une fois le tableau lu, ou à partir du lendemain)
-    const vus = !!this.gens && this.gens[0].m.groupe.visible;
-    // (27/12/2026 : le couple paraissait d'un coup près de la barrique ; il arrive à pied par le portail, le chemin de sa
-    // sortie pris à l'envers ; la barrique, elle, se pose hors du champ ou de loin)
-    if (voulu && !this.present && !this.partis && (T.horsChamp(CA.x, CA.z, 2.5) || (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 > 45 * 45)) {
-      this.groupe().visible = true; this.present = true; this.attendus = true; this.arrivent = false;
+    const T = this.T, E = T.E, jour = jourDe(m), jeu = T.c.jeu, d2 = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2, pres = d2 < 95 * 95;
+    // une commande dite un autre jour (la nuit, une partie reprise plus tard) : ils sont repartis
+    if (E.e.caveau && E.d.enJ !== jour + 1 && this.etat !== 'caisse') T.etape(this, 0);
+    const voulu = pres && T.aFaire(this, m) && !T.c.cour() && (E.t || E.v.caveau || jour > 0); // (le premier soir, la cour reste comme elle est : une fois le tableau lu, ou à partir du lendemain)
+    if (this.etat === 'non') {
+      if (!voulu || !this.dressable(cam)) return;
+      const attend = E.e.caveau > 0;
+      if (attend) { const i = E.d.enV % CV.visites.length; this.V = { i, F: CV.visites[i], vins: String(E.d.enW).split('').map(k => VINS_CV[k - 1]), compte: true }; } else this.tirer();
+      this.groupe().visible = true; this.dresser(); this.etat = 'prepare'; this.reprise = attend;
       if (!this.boite) this.boite = T.c.col.boiteC(CA.x, CA.z, 0.7, 0.7);
-    } else if (!voulu && this.present && !T.actif && !(this.partis && vus) && (!pres || T.horsChamp(CA.x, CA.z, 2.5))) this.ranger();
-    if (this.partis && !this.present && T.jourFait(this) !== T.jour) this.partis = false;
-    // ils entrent par le portail : au bout du chemin, hors du champ ou à plus de 30 m ; très loin, déjà à la barrique
-    if (this.present && this.attendus && !this.partis) {
-      const n = CA.sortie.length, A = CA.sortie[n - 1], d2 = (cam.x - A[0]) ** 2 + (cam.z - A[1]) ** 2, loin = (cam.x - CA.x) ** 2 + (cam.z - CA.z) ** 2 > 75 * 75;
-      if (loin || d2 > 30 * 30 || T.horsChamp(A[0], A[1], 2)) {
-        this.attendus = false; this.arrivent = !loin;
-        this.gens.forEach((p, i) => { p.m.groupe.visible = true; if (loin) p.placer(CA.places[i][0], CA.places[i][1], CA.places[i][2]); else p.placer(A[0] + i * 0.7, A[1] + i * 0.9, Math.PI); this.pasA[i] = n - 2; });
+      return;
+    }
+    if (this.etat === 'prepare') { if (this.creer()) this.etat = 'attendus'; return; }
+    if (T.actif === this) return;
+    if (this.etat === 'caisse') {
+      if (E.d.enJ !== jour + 1) { T.etape(this, 0); this.ranger(); return; }
+      const occupe = jeu.dedans === 'bureau' || (jeu.pc && jeu.pc.ouvert) || (jeu.tel && jeu.tel.ouvert);
+      if (!occupe) {
+        this.patience -= 0.5;
+        if (this.patience < 45 && !this.presse && pres) { this.presse = true; T.c.hud.bulle(this.gens[0].etq, CV.presse, 3.5); }
+        if (this.patience <= 0 || T.c.cour() || !dansHeures(m, this.heures())) this.abandon();
+      }
+      return;
+    }
+    if (this.etat === 'servis') { if (!jeu.dedans && !jeu.pc.ouvert && (this.tServis += 0.5) >= 1) this.repartir(); return; }
+    if (this.etat === 'partis') return;
+    // (un autre jour, le tonneau encore devant nous : il reste, d'autres arrivent)
+    if (this.etat === 'fini') { if (voulu) { this.congedier(); this.tirer(); this.dresser(); this.reprise = false; this.etat = 'prepare'; } else if (!pres || T.horsChamp(CA.x, CA.z, 2.5)) this.ranger(); return; }
+    if (!voulu) {
+      if (!pres || this.etat === 'attendus') this.ranger();
+      else { T.c.hud.bulle(this.gens[0].etq, CV.parti.avant, 3); this.filer(); }
+      return;
+    }
+    if (this.etat === 'attendus') {
+      const n = CA.sortie.length, A = CA.sortie[n - 1], loin = d2 > 75 * 75 || this.reprise;
+      if (loin || (cam.x - A[0]) ** 2 + (cam.z - A[1]) ** 2 > 30 * 30 || T.horsChamp(A[0], A[1], 2)) {
+        this.gens.forEach((p, i) => { p.m.groupe.visible = true; if (loin) p.placer(CA.places[i][0], CA.places[i][1], p.h0); else p.placer(A[0] + i * 0.7, A[1] + i * 0.9, Math.PI); this.pas[i] = n - 2; this.bloque[i] = 0; });
+        this.etat = loin ? 'la' : 'arrivent';
+        if (this.reprise) { this.reprise = false; const d = E.d; this.commander(d.enS, d.enP, d.enA); this.attendre(); }
       }
     }
   }
-  ranger() {
-    this.present = false; this.attendus = false; this.arrivent = false; if (this.g) this.g.visible = false;
-    if (this.gens) for (const p of this.gens) { p.m.groupe.visible = false; this.T.c.hud.placer(p.etq, 0, 0, 0, false); }
-    if (this.boite) { this.T.c.col.retirer(this.boite); this.boite = null; }
+  attendre() { this.etat = 'caisse'; this.patience = PATIENCE; this.presse = false; this.tAppel = 12; }
+  // ils repartent sans facture : poliment, et l'on n'en revoit plus de la journée
+  abandon() { const T = this.T; T.E.d.vn = T.jour + 1; T.etape(this, 0); this.commande = null; T.c.hud.bulle(this.gens[0].etq, CV.parti.caisse, 3.5); T.c.hud.dire(CV.annulee); this.filer(); }
+  filer() { this.etat = 'partis'; this.pas.fill(0); this.bloque.fill(0); }
+  // la facture faite, le joueur ressorti : un mot, les cartons dans les bras, le portail
+  repartir() {
+    const T = this.T, n = Math.min(4, Math.max(1, Math.ceil(this.nb / 6))), G = this.gens, deux = G.length > 1 && n > 1;
+    G.forEach((p, i) => { if (i === 0 || (i === 1 && deux)) this.porter(p, i ? Math.floor(n / 2) : deux ? Math.ceil(n / 2) : Math.min(3, n)); });
+    T.c.hud.bulle(G[0].etq, this.V.F.adieu, 4); T.c.hud.dire([{ qui: 'Vous', txt: CV.merci[this.un('g', CV.merci, this.hasard())] }]);
+    if (this.bilan) T.c.hud.banniere(...this.bilan, 5); // (sortie pendant qu'on était au portable : on la revoit dehors)
+    T.sauver(); this.filer();
   }
-  offre(p, m) { return this.present && !this.partis && !this.attendus && !this.arrivent ? super.offre(p, m) : null; }
+  porter(p, n) { const o = pileCartons(n); o.scale.setScalar(1 / p.m.echelle); o.position.set(0, 0.95, 0.36); o.visible = true; o.computeBoundingSphere?.(); p.m.groupe.add(o); p.porte = o; }
+  // les visiteurs d'avant, rendus à la mémoire
+  congedier() {
+    const T = this.T;
+    if (this.gens) for (const p of this.gens) { T.c.scene.remove(p.m.groupe); p.m.groupe.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } }); T.c.hud.placer(p.etq, 0, 0, 0, false); }
+    this.gens = null;
+  }
+  ranger() {
+    const T = this.T;
+    this.etat = 'non'; this.commande = null; this.V = null; if (this.g) this.g.visible = false;
+    this.congedier();
+    if (this.boite) { T.c.col.retirer(this.boite); this.boite = null; }
+  }
+  offre(p, m) {
+    if (this.etat === 'la') return super.offre(p, m);
+    if (this.etat !== 'caisse' || (p.x - this.lieu.x) ** 2 + (p.z - this.lieu.z) ** 2 > this.portee * this.portee) return null;
+    return this.T.proposer(this, CV.etiquette, CA.x, 2.1, CA.z, null, () => this.T.c.hud.dire([{ qui: this.gens[0].nomCv, txt: this.commande.dit }, { txt: CV.consigne }]));
+  }
+  // marcher vers un point ; bloqué trois secondes, on passe au travers (jamais plantés dans la cour) ; hors des véhicules
+  marcher(p, i, x, z, dt, t) {
+    const T = this.T, dx = x - p.pos.x, dz = z - p.pos.z, ax = p.pos.x, az = p.pos.z;
+    p.update(dt, dx, dz, 1, false, this.bloque[i] > 3 ? LIBRE_CV : T.c.col, t, 1.35);
+    this.ecarter(p);
+    if (Math.hypot(p.pos.x - ax, p.pos.z - az) < 0.3 * dt) this.bloque[i] += dt; else if (this.bloque[i] < 3) this.bloque[i] = 0;
+  }
+  ecarter(p) { if (this.bloque[this.gens.indexOf(p)] > 6) return; this.T.c.pousser?.(p.pos, p.r); }
   // ils vivent (maj des travaux, chaque image tant qu'ils sont là et près) : ils attendent, appellent ; partis, ils marchent
   vivre(dt, t, cam) {
-    const T = this.T, G = this.gens;
+    const T = this.T, G = this.gens, h = T.c.hud;
     if (!G || !G[0].m.groupe.visible) return false;
-    const d2 = (cam.x - G[0].pos.x) ** 2 + (cam.z - G[0].pos.z) ** 2;
-    if (this.partis) {
+    const d2 = (cam.x - G[0].pos.x) ** 2 + (cam.z - G[0].pos.z) ** 2, S = CA.sortie;
+    for (const p of G) h.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
+    if (this.etat === 'partis') {
       // vers le portail, l'un derrière l'autre ; hors de la vue, ils disparaissent
-      G.forEach((p, i) => {
-        const k = Math.min(this.pas[i], CA.sortie.length - 1), q = CA.sortie[k], dx = q[0] + i * 0.7 - p.pos.x, dz = q[1] - p.pos.z;
-        if (Math.hypot(dx, dz) < 0.6 && this.pas[i] < CA.sortie.length) this.pas[i]++;
-        if (this.pas[i] >= CA.sortie.length) p.update(dt, 0, 0, 0, false, T.c.col, t); else p.update(dt, dx, dz, 1, false, T.c.col, t, 1.35);
-        T.c.hud.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
-      });
-      if ((this.pas[0] >= CA.sortie.length || d2 > 70 * 70) && T.horsChamp(G[0].pos.x, G[0].pos.z, 2) && T.horsChamp(G[1].pos.x, G[1].pos.z, 2)) { for (const p of G) { p.m.groupe.visible = false; T.c.hud.placer(p.etq, 0, 0, 0, false); } return false; }
-      return true;
-    }
-    if (this.arrivent) {
-      // par le portail puis la cour, l'un derrière l'autre, jusqu'à leur place près de la barrique
       let finis = 0;
       G.forEach((p, i) => {
-        const k = this.pasA[i], q = k >= 0 ? CA.sortie[k] : CA.places[i], dx = q[0] + (k >= 0 ? i * 0.7 : 0) - p.pos.x, dz = q[1] - p.pos.z, d = Math.hypot(dx, dz);
-        if (k >= 0 && d < 0.6) this.pasA[i]--;
-        if (k < 0 && d < 0.12) { finis++; p.h = versAngle(p.h, CA.places[i][2], dt * 4); p.update(dt, 0, 0, 0, false, T.c.col, t); } else p.update(dt, dx, dz, 1, false, T.c.col, t, 1.35);
-        T.c.hud.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
+        p.regard = null;
+        const q = S[Math.min(this.pas[i], S.length - 1)];
+        if (Math.hypot(q[0] + i * 0.7 - p.pos.x, q[1] - p.pos.z) < 0.6 && this.pas[i] < S.length) { this.pas[i]++; this.bloque[i] = 0; }
+        if (this.pas[i] >= S.length) { finis++; p.update(dt, 0, 0, 0, false, T.c.col, t); } else this.marcher(p, i, q[0] + i * 0.7, q[1], dt, t);
       });
-      if (finis === 2 || d2 > 80 * 80) { this.arrivent = false; G.forEach((p, i) => p.placer(finis === 2 ? p.pos.x : CA.places[i][0], finis === 2 ? p.pos.z : CA.places[i][1], finis === 2 ? p.h : CA.places[i][2])); }
+      if ((finis === G.length || d2 > 70 * 70) && G.every(p => T.horsChamp(p.pos.x, p.pos.z, 2))) { for (const p of G) { p.m.groupe.visible = false; h.placer(p.etq, 0, 0, 0, false); } this.etat = 'fini'; return false; }
       return true;
     }
-    if (d2 > 60 * 60) return false;
+    if (this.etat === 'arrivent') {
+      // par le portail puis la cour, l'un derrière l'autre, jusqu'à leur place autour du tonneau
+      let finis = 0;
+      G.forEach((p, i) => {
+        const k = this.pas[i], q = k >= 0 ? S[k] : CA.places[i], x = q[0] + (k >= 0 ? i * 0.7 : 0), d = Math.hypot(x - p.pos.x, q[1] - p.pos.z);
+        if (k >= 0 && d < 0.6) { this.pas[i]--; this.bloque[i] = 0; }
+        if (k < 0 && d < 0.14) { finis++; p.h = versAngle(p.h, p.h0, dt * 4); p.update(dt, 0, 0, 0, false, T.c.col, t); } else this.marcher(p, i, x, q[1], dt, t);
+      });
+      if (finis === G.length || d2 > 80 * 80) { if (finis < G.length) G.forEach((p, i) => p.placer(CA.places[i][0], CA.places[i][1], p.h0)); this.etat = 'la'; }
+      return true;
+    }
+    if (d2 > 60 * 60) return this.present;
     const j = this.j, pres = Math.hypot(j.pos.x - CA.x, j.pos.z - CA.z) < 14 && !T.c.jeu.dedans, R = this.regard;
-    G.forEach((p, i) => {
-      R.x = j.pos.x; R.y = j.pos.y + 1.55; R.z = j.pos.z; p.regard = pres || T.actif === this ? R : null;
-      p.h = versAngle(p.h, T.actif === this || pres ? Math.atan2(j.pos.x - p.pos.x, j.pos.z - p.pos.z) : CA.places[i][2], dt * 3);
-      p.update(dt, 0, 0, 0, false, T.c.col, t);
-      T.c.hud.placer(p.etq, p.pos.x, p.pos.y + 2.05, p.pos.z, p.etq.t > 0);
+    R.x = j.pos.x; R.y = j.pos.y + 1.55; R.z = j.pos.z;
+    G.forEach(p => {
+      p.regard = pres || T.actif === this ? R : null;
+      p.h = versAngle(p.h, T.actif === this || pres ? Math.atan2(j.pos.x - p.pos.x, j.pos.z - p.pos.z) : p.h0, dt * 3);
+      p.update(dt, 0, 0, 0, false, T.c.col, t); this.ecarter(p);
     });
-    if (!T.actif && pres && (this.tAppel -= dt) <= 0) { this.tAppel = 9 + Math.random() * 6; const i = Math.random() < 0.5 ? 0 : 1; T.c.hud.bulle(G[i].etq, TX.caveau.appel[Math.floor(Math.random() * TX.caveau.appel.length)], 2.4); G[i].salut = !G[i].salut; }
+    if (!T.actif && pres && (this.etat === 'la' || this.etat === 'caisse') && (this.tAppel -= dt) <= 0) {
+      const L = this.etat === 'la' ? this.V.F.appels : CV.attente, p = G[Math.floor(Math.random() * G.length)];
+      this.tAppel = (this.etat === 'la' ? 9 : 20) + Math.random() * 6; this.nAppel = ((this.nAppel || 0) + 1) % L.length;
+      h.bulle(p.etq, L[this.nAppel], 2.6); p.salut = !p.salut;
+    }
     return true;
   }
   // (verres.js : pendant la dégustation seulement, et tant qu'ils ont un verre à finir ; sinon « Servir un verre » passerait
   // devant « Accueillir les visiteurs »)
-  candidats(f) { if (this.gens && (this.T.actif === this || this.gens[0].verre > 0 || this.gens[1].verre > 0)) for (const p of this.gens) if (p.m.groupe.visible) f(p, 2.2); }
+  candidats(f) { const G = this.gens; if (G && !this.partis && (this.T.actif === this || (this.etat === 'la' && G.some(p => p.verre > 0)))) for (const p of G) if (p.m.groupe.visible) f(p, 2.2); }
   debut() {
-    const r = hasard(this.T.jour * 71 + 3);
-    this.k = 0; this.score = 0; this.fautes = 0;
-    this.ordre = [0, 1, 2].map(i => [r(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    this.T.c.hud.dire(TX.caveau.debut);
+    const T = this.T, V = this.V, d = T.E.d, r = this.hasard();
+    this.k = 0; this.score = 0; this.fautes = 0; this.dit = false; this.avis = false;
+    // la visite et ses vins comptent une fois, même si l'on s'arrête en route et qu'on recommence
+    if (!V.compte) { V.compte = true; this.servi('v', V.i); V.vins.forEach(id => this.servi('w', VINS_CV.indexOf(id))); }
+    d.n = (d.n || 0) + 1;
+    V.dem = V.vins.map(id => CV.demandes[id][this.un('d' + VINS_CV.indexOf(id) + '-', CV.demandes[id], r)]);
+    V.av = V.vins.map(id => CV.avis[id][this.un('a' + VINS_CV.indexOf(id) + '-', CV.avis[id], r)]);
+    V.qs = this.choisir('q', CV.questions.map((_, i) => i), 3, r); V.moi = CV.moi[this.un('m', CV.moi, r)];
+    this.ordre = [1, 2, 3].map(i => [r(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    T.sauver();
+    T.c.hud.dire([{ qui: this.gens[0].nomCv, txt: V.F.bonjour }, { qui: 'Vous', txt: V.F.moi }]);
     this.aller('va');
   }
   // qui boit le vin k, qui pose la question
-  qui(k) { return this.gens[k % 2]; }
+  qui(k) { return this.gens[k % this.gens.length]; }
   demander() {
-    const T = this.T, X = TX.caveau, vin = CA.vins[this.k], p = this.qui(this.k);
+    const T = this.T, V = this.V, vin = V.vins[this.k], p = this.qui(this.k), txt = V.dem[this.k];
     this.aller('choix');
-    T.c.hud.dire([{ qui: X.noms[this.k % 2], txt: X.demandes[vin] }]);
-    T.info(X.demandes[vin], CA.x, 3.08, CA.z);
+    T.c.hud.dire([{ qui: p.nomCv, txt }]);
+    T.info(txt, CA.x, 3.08, CA.z);
     p.salut = !p.salut;
-    T.choix(CA.vins.map((v, i) => ({ txt: X.servir[v], x: CA.x, y: 2.72 - i * 0.34, z: CA.z, fn: () => {
-      if (v !== vin) { this.fautes++; son.jouer('erreur'); T.c.hud.bulle(p.etq, X.erreur[vin], 2.2); return; }
+    this.fautesVin = this.fautes;
+    T.choix(V.vins.map((v, i) => ({ txt: CV.vins[v].servir, x: CA.x, y: 2.72 - i * 0.34, z: CA.z, fn: () => {
+      if (v !== vin) { this.fautes++; son.jouer('erreur'); T.c.hud.bulle(p.etq, CV.erreur[this.un('e', CV.erreur, Math.random)].replace('{vin}', CV.vins[vin].nom), 2.4); return; }
       if (this.fautesVin === this.fautes) this.score++;
       T.choix(null); T.info(null); T.c.verres.servir(p); this.aller('sert');
-      if (!this.dit) { this.dit = true; T.c.hud.dire([X.moi]); }
+      if (!this.dit) { this.dit = true; T.c.hud.dire([{ qui: 'Vous', txt: V.moi }]); }
     } })));
-    this.fautesVin = this.fautes;
   }
   questionner() {
-    const T = this.T, X = TX.caveau, Q = X.questions[this.k], p = this.gens[(this.k + 1) % 2], o = this.ordre;
-    this.aller('question');
-    T.c.hud.dire([{ qui: X.noms[(this.k + 1) % 2], txt: Q.q }]);
-    T.info(Q.q, CA.x, 3.08, CA.z);
-    T.choix([0, 1, 2].map(n => { const i = o[(n + this.k) % 3]; return { txt: Q.r[i], x: CA.x, y: 2.72 - n * 0.34, z: CA.z, fn: () => {
-      const bon = i === 0;
+    const T = this.T, i = this.V.qs[this.k], Q = CV.questions[i], p = this.qui(this.k + 1), o = this.ordre;
+    this.aller('question'); this.servi('q', i); T.sauver();
+    T.c.hud.dire([{ qui: p.nomCv, txt: Q[0] }]);
+    T.info(Q[0], CA.x, 3.08, CA.z);
+    T.choix([0, 1, 2].map(n => { const k = o[(n + this.k) % 3]; return { txt: Q[k], x: CA.x, y: 2.72 - n * 0.34, z: CA.z, fn: () => {
+      const bon = k === 1;
       if (bon) this.score++; else this.fautes++;
       T.choix(null); T.info(null);
-      T.c.hud.dire([{ qui: 'Vous', txt: Q.r[i] + '.' }, { qui: X.noms[(this.k + 1) % 2], txt: bon ? Q.oui : Q.non }]);
+      T.c.hud.dire([{ qui: 'Vous', txt: Q[k] + '.' }, { qui: p.nomCv, txt: Q[bon ? 4 : 5] }]);
       son.jouer(bon ? 'notif' : 'tap'); p.salut = !p.salut;
       this.aller('reponse');
     } }; }));
   }
   maj(dt, t) {
-    const T = this.T, X = TX.caveau, j = this.j;
+    const T = this.T, j = this.j, h = T.c.hud;
     this.te += dt;
-    if (this.e === 'va') { T.mains(dt, null, null, 0); if (T.marcher(dt, t, CA.joueur.x, CA.joueur.z) || this.te > 8) { this.aller('salue'); } return false; }
+    if (this.e === 'va') { T.mains(dt, null, null, 0); if (T.marcher(dt, t, CA.joueur.x, CA.joueur.z) || this.te > 6) { this.aller('salue'); } return false; }
     // (les mains devant soi : sans cela, à l'arrêt, le personnage sort son téléphone ; pendant le service, verres.js les mène)
-    if (!j.service) { T.mains(dt, null, null, 0); T.tourner(dt, t, -Math.PI / 2); } else { j.outil = null; T.c.gestes.immobile(dt, t); }
-    if (this.e === 'salue') { if (this.te > 1.6) this.demander(); }
+    if (!j.service) { T.mains(dt, null, null, 0); T.tourner(dt, t, Math.atan2(CA.x - j.pos.x - 0.5, CA.z - j.pos.z)); } else { j.outil = null; T.c.gestes.immobile(dt, t); }
+    if (this.e === 'salue') { if (this.te > 1.6 && (!h.parle || this.te > 9)) this.demander(); }
     else if (this.e === 'sert') {
       const p = this.qui(this.k);
-      if (!j.service && this.te > 1 && !this.avis) { this.avis = true; T.c.hud.bulle(p.etq, X.avis[CA.vins[this.k]], 2.6); }
+      if (!j.service && this.te > 1 && !this.avis) { this.avis = true; h.bulle(p.etq, this.V.av[this.k], 2.8); }
       if (!j.service && this.te > 5.4) { this.avis = false; this.questionner(); }
     } else if (this.e === 'reponse') {
-      if (this.te > 4.2 && !T.c.hud.parle) { if (++this.k >= 3) this.vendre(); else this.demander(); }
-    } else if (this.e === 'vente') { if (this.te > 4.5 && !T.c.hud.parle) return true; }
+      if (this.te > 2.5 && (!h.parle || this.te > 10)) { if (++this.k >= 3) this.conclure(); else this.demander(); }
+    } else if (this.e === 'vente') { if (this.te > 2 && (!h.parle || this.te > 14)) return true; }
     return false;
   }
-  vendre() {
-    const T = this.T, X = TX.caveau, n = this.score >= 5 ? 3 : this.score >= 3 ? 2 : 1, P = TX.prix;
-    const e = ht(6 * (P.blanc + (n > 1 ? P.rouge : 0) + (n > 2 ? P.cremant : 0)));
-    this.cartons = n;
-    T.c.hud.dire([{ qui: X.noms[0], txt: X.achat[n] }, ...X.merci]);
-    this.aller('vente'); this.partis = true; this.pas[0] = this.pas[1] = 0;
-    T.terminer(this, n, X.fin(n, eur(e)), e, null);
+  // la dégustation finie : ils disent leur commande (gardée : une page fermée n'y change rien le même jour), on passe au bureau
+  conclure() {
+    const T = this.T, d = T.E.d, V = this.V, r = this.hasard(), tier = this.score >= 5 ? 3 : this.score >= 3 ? 2 : 1;
+    const p = this.un('p' + tier + '-', CV.paniers[tier], r), a = this.un('o' + tier + '-', CV.commande.debut[tier], r), b = this.un('b', CV.auBureau, r);
+    d.enV = V.i; d.enS = tier; d.enP = p; d.enA = a; d.enW = Number(V.vins.map(id => VINS_CV.indexOf(id) + 1).join('')); d.enJ = T.jour + 1;
+    this.commander(tier, p, a); this.attendre(); T.etape(this, 1);
+    T.info(this.commande.dit, CA.x, 2.95, CA.z);
+    T.c.hud.dire([{ qui: this.gens[0].nomCv, txt: this.commande.dit }, { qui: 'Vous', txt: CV.auBureau[b] }, { txt: CV.consigne }]);
+    this.aller('vente');
   }
-  vue(pc, pr, large) { pc.set(CA.x - 0.2, large ? 2.1 : 1.9, CA.z + (large ? 5.0 : 4.1)); pr.set(CA.x - 0.05, large ? 1.75 : 1.5, CA.z); }
-  fin() { this.avis = false; }
+  numero(n) { return 'F-2026-' + String(FACTURES_CV + n).padStart(4, '0'); }
+  // la facture sortie de la caisse (VenteCaveau) : la vente comptée, une fois ; ils attendent qu'on ressorte
+  facturer(k) {
+    const T = this.T, d = T.E.d, P4 = T.c.jeu.portes, n = d.nf = (d.nf || 0) + 1, e = P4.ht(k.lignes, k.total), tier = this.commande.tier;
+    d['f' + n] = Math.round(k.total * 100); d['fv' + n] = this.V.i; d['fj' + n] = T.jour;
+    for (const c of ['f', 'fv', 'fj']) delete d[c + (n - 6)];
+    this.nb = P4.bouteilles(k.lignes); this.etat = 'servis'; this.tServis = 0;
+    const txt = CV.fin(this.nb, k.no, eur(e));
+    this.bilan = [TX.banniere + ' ' + '★'.repeat(tier) + '☆'.repeat(3 - tier), FICHE[this.id].nom + '. ' + txt];
+    T.terminer(this, tier, txt, e, null);
+  }
+  // les dernières factures du caveau, la plus récente d'abord (pc.js : la liste des factures de Vitisoft)
+  factures() { const d = this.T.E.d, L = []; for (let n = d.nf || 0; n > 0 && d['f' + n] !== undefined; n--) L.push({ no: this.numero(n), jour: d['fj' + n], nom: CV.visites[d['fv' + n] % CV.visites.length].nom, ttc: d['f' + n] / 100 }); return L; }
+  vue(pc, pr, large) { pc.set(CA.x - 1.0, large ? 2.3 : 2.05, CA.z + (large ? 5.2 : 4.3)); pr.set(CA.x, large ? 1.75 : 1.5, CA.z - 0.2); }
+  fin() { this.avis = false; this.T.info(null); }
 }
 
 /* ---------------------------------------------------------------------- les colis de Noël
@@ -846,7 +1008,7 @@ export class Travaux {
     const lu = SAUVE.travaux || {};
     // v : connus ; f : fois faits ; j : le jour où ils ont été faits (jour + 1) ; m : le meilleur bilan (étoiles) ;
     // e : l'étape d'un travail en plusieurs temps (les colis) ; t : le tableau lu
-    this.E = { v: { ...lu.v }, f: { ...lu.f }, j: { ...lu.j }, m: { ...lu.m }, e: { ...lu.e }, t: lu.t ? 1 : 0 };
+    this.E = { v: { ...lu.v }, f: { ...lu.f }, j: { ...lu.j }, m: { ...lu.m }, e: { ...lu.e }, t: lu.t ? 1 : 0, d: { ...lu.d } }; // (d : les visiteurs du caveau, ce qui a déjà servi)
     this.liste = [new Ouillage(this), new Soutirage(this), new Palissage(this), new Lavage(this), new Caveau(this), new Colis(this)];
     this.par = Object.fromEntries(this.liste.map(W => [W.id, W]));
     this.caveau = this.par.caveau;

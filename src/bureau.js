@@ -26,7 +26,7 @@ export class Bureau {
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   // jeu.dedans : 'bureau' dans le bureau du chai ('solumatic' dans les bureaux de Solumatic : solumatic.js)
   get ici() { return this.c.jeu.dedans === 'bureau'; }
-  get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.B.dehors, 2.6); }
+  get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.B.dehors, 2.6) && !(j.travaux && j.travaux.caveau.cede(j.joueur.pos)); } // (au tonneau des visiteurs : travaux.js)
   get porteDedans() { return this.ici && this.pres(this.B.dedans, 1.5); }
   get depot() { return this.ici && this.c.mission.chequeADeposer && this.pres(this.B.depot, 2.0); }
   get chaise() { return this.ici && !this.c.mission.chequeADeposer && !this.auPortable && this.pres(this.B.chaise, 1.8); }
