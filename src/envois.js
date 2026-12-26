@@ -10,13 +10,13 @@ import * as THREE from 'three';
 
 const RAYON = { minimal: 90, faible: 130, moyen: 185, haut: 240, ultra: 300 }; // m (un peu plus que ce que le palier montre)
 const PAR_IMAGE = 160 * 1024; // octets : on s'arrête dès qu'on les a passés
-const PAS = 24;               // enfants de la scène regardés à chaque image (le tour complet : une à deux secondes)
+const PAS = 20, TOUR = 14;    // enfants de la scène regardés à chaque image ; m : un tour de plus quand la caméra a avancé d'autant
 
 export class Envois {
   constructor(renderer, scene, camera) {
     this.r = renderer; this.scene = scene; this.camera = camera;
     this.faits = new WeakSet(); this.partis = new WeakSet(); // (vus par ici, mis en file ; partis)
-    this.i = 0; this.file = []; this.demandes = new WeakSet(); this.finis = new WeakSet(); this.vide = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    this.i = 0; this.x = this.z = 0; this.file = []; this.demandes = new WeakSet(); this.finis = new WeakSet(); this.vide = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     this.p = new THREE.Mesh(this.vide, []); this.p.name = 'envois'; this.p.frustumCulled = false; this.p.visible = false; this.p.matrixAutoUpdate = false;
     scene.add(this.p);
     this.C = new THREE.Vector3();
@@ -38,12 +38,15 @@ export class Envois {
       if (neuve) { this.faits.add(g); this.file.push(g); }
       if (t) { this.faits.add(t); this.file.push(t); }
     });
-    if (!reste && (!o.isGroup || o.maillage)) this.finis.add(o); // (tout est parti : plus rien à y chercher ; un groupe, sauf un personnage, peut recevoir d'autres formes)
+    if (!reste) this.finis.add(o); // (tout est parti : plus rien à y chercher)
   }
   // avant le dessin d'une image (main.js, en jeu, dehors)
   avant(q) {
-    const E = this.scene.children, R = RAYON[q.nom] || 185;
-    if (this.file.length < 40) for (let k = 0; k < PAS && k < E.length; k++) { this.i = (this.i + 1) % E.length; this.voir(E[this.i], R); }
+    const E = this.scene.children, c = this.camera.position, R = RAYON[q.nom] || 185;
+    // (un tour de la scène tous les TOUR mètres parcourus : à l'arrêt, rien à chercher)
+    if (this.i >= E.length) { if (Math.hypot(c.x - this.x, c.z - this.z) > TOUR) { this.i = 0; this.x = c.x; this.z = c.z; } }
+    else if (this.file.length < 40) for (let k = 0; k < PAS && this.i < E.length; k++) this.voir(E[this.i++], R);
+    if (!this.file.length) return;
     let reste = PAR_IMAGE;
     while (reste > 0 && this.file.length) {
       const x = this.file.shift();
