@@ -225,6 +225,7 @@ export const RENCONTRES = {
     ['car', 3, ['Vous conduisez le car, maintenant ? La ligne 12 a de la chance.', 'C\'est vous, le car garé de travers ? Je ne dirai rien.']],
     ['camion', 3, ['Vous faites les livraisons en camion, maintenant ? Ça marche fort, le vin.', 'Un camion ! Vous déménagez la cave ?']],
     ['chat', 3, ['Oh, le beau matou ! Il s\'appelle comment ? Mildiou ? Pour un chat de vigneron, c\'est osé.', 'Il se laisse porter, celui-là ? Le mien me regarde comme si je lui devais de l\'argent.', 'Bonjour, toi ! Oh, il ronronne. Vous lui donnez quoi, du chenin ?', 'Un chat dans les bras, ça réchauffe mieux qu\'une écharpe.']],
+    ['chatte', 3, ['Une chatte noire ! Ma grand-mère disait que ça protège les caves.', 'Elle s\'appelle Esca ? Pour des vignerons, vous avez de l\'humour.', 'Elle me regarde comme si je lui devais un loyer.', 'Noire comme un fond de cuve. Elle est belle, dites donc.']],
     ['cartons', 3, ['Vous voulez un coup de main ? Non, je dis ça, j\'ai le dos fragile.', 'Ça pèse, le vin. Surtout quand c\'est pour les autres.', 'Il y en a un pour moi, dans le tas ? Je demande, on ne sait jamais.']],
     ['court', 3, ['Hé, doucement ! Il y a le feu au chai ?', 'Vous courez après quoi ? Le temps ? Il court plus vite que vous.', 'On ne court pas dans le bourg. Enfin si, mais on se fait remarquer.']],
     // le temps qu'il fait
@@ -330,6 +331,7 @@ export const RENCONTRES = {
     saut: ['Bravo !', 'Oh, la belle bleue !', 'Encore ! Encore !', 'Il a volé ! Tu as vu ? Il a volé !', 'Dix sur dix pour la réception !'],
     tracteur: ['Belle bête !', 'Tiens, le tracteur du domaine.', 'Ça, c\'est du matériel.'],
     chat: ['Oh, le minou !', 'Viens là, mon grand.', 'Il est beau, ce chat.'],
+    chatte: ['Oh, la belle noire !', 'Viens là, ma belle.', 'Elle a des yeux, cette chatte...'],
     chien: ['Oh, le bon chien !', 'Viens voir ici, toi.', 'Il est brave, ce chien.'],
     bouscule: ['Hé, doucement !', 'Pardon ? Non, c\'est vous qui dites pardon.', 'Attention, quand même !'],
     parapluie: ['Je n\'ai pas pris le parapluie pour rien !'],
@@ -2942,6 +2944,16 @@ export const CHAT = {
   capot: ['Allez, descends du capot, Mildiou.', 'Pardon, il faut que j\'y aille.', 'Le capot n\'est pas un radiateur !'],
   cadeau: ['Une souris... Merci, Mildiou.', 'Oh, un cadeau. Il ne fallait pas.', 'Bon chasseur. Mais non merci.'],
   bulles: { miaou: 'Miaou', mraou: 'Mraou !', mrrp: 'Mrrp ?', feule: 'Pfffch !', ronron: 'Rrrr...' },
+};
+// Esca, la chatte noire (Teddy, 26/12/2026 : « ajoute une chatte noire dans le domaine » ; chat.js : Chatte). L'esca : une
+// maladie du bois de la vigne ; à côté de Mildiou, qui s'en prend aux feuilles.
+export const CHATTE = {
+  nom: 'Esca',
+  etiquettes: { prendre: 'Prendre la chatte dans les bras', poser: 'Poser la chatte' },
+  caresse: ['Salut Esca.', 'L\'esca, d\'habitude, on l\'arrache. Toi, on te garde.', 'Alors, princesse, on a bien dormi ?', 'Tu as encore couru les toits cette nuit, toi.', 'Ne dis rien à Mildiou.', 'Noire comme un fond de cuve, et douce avec ça.', 'Doucement, ma belle, doucement...'],
+  bras: ['Tu es légère comme une plume.', 'Oh, tu te laisses faire, aujourd\'hui.', 'Viens là, ma belle.', 'Attention à la veste, avec tes griffes.'],
+  capot: ['Allez, descends de là, Esca.', 'Pardon, ma belle, il faut que j\'y aille.'],
+  bulles: { miaou: 'Mii', mraou: 'Mraa !', mrrp: 'Prrt ?', feule: 'Kssss !', ronron: 'Rrrr...' },
 };
 
 // Le bon véhicule (main.js : vehiculeGuide ; Teddy, 26/11/2026 : « guider sur les véhicules à prendre pour faire certaines

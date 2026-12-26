@@ -839,6 +839,11 @@ export class Chien {
     this.etat = nom; this.tEtat = 0; this.duree = duree; this.cible = false; this.tPas = 0;
     this.viser(nom === 'assis' || nom === 'guet' || nom === 'visite' || nom === 'salue' ? ASSIS : nom === 'etire' ? ETIRE : DEBOUT, nom === 'etire' ? 2.2 : 3);
   }
+  // la chatte noire l'a giflé (chat.js : Chatte) : il s'assoit, penaud, tourné ailleurs ; pas en pleine fuite, ni sous la main
+  remis(x, z) {
+    if (!this.dehors || this.etat === 'fuit' || this.etat === 'caresse' || this.etat === 'porte' || this.etat === 'dedans') return;
+    this.faire('assis', 3 + this.rnd() * 2); this.hVoulu = Math.atan2(this.x - x, this.z - z) + 0.7;
+  }
   // ce qu'il fait ensuite, au hasard (son propre tirage)
   choisir(c) {
     if (!this.voulu) { this.rentrer(); return; }

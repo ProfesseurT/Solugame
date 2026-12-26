@@ -219,7 +219,7 @@ export class Rencontres {
     const X = this.X, h = X.hm, c = this.c, G = this.G;
     switch (si) {
       case 'tracteur': case 'enjambeur': case 'van': case 'voiture': case 'velo': case 'car': case 'camion': return X.veh === si && this.t - X.tDesc < 45;
-      case 'chat': return !!c.chat();
+      case 'chat': case 'chatte': return c.chat() === si;
       case 'cartons': return !!c.joueur.porte && !c.chat();
       case 'court': return this.t - X.court < 3;
       case 'neige': return METEO.flocons > 0.05;
@@ -411,7 +411,7 @@ export class Rencontres {
     if (d < 0.85 && j.vr > 4.2 && f.tEvt <= 0 && !p.assis) { f.tEvt = 8; p.geste = GESTE.sursaut; p.gesteT = 0; f.tOeil = 2; f.cibleOeil = 0; if (this.tBulle <= 0) { this.tBulle = 3; this.dire(f, this.choisir(T.reactions.bouscule), 1.8, '', true); } }
     // le chat dans nos bras, le chien tout près : on se penche, un mot
     if (f.tBete <= 0 && !p.assis && !p.porte && Math.abs(p.vr) < 0.4) {
-      if (d < 2.3 && c.chat()) { f.tBete = 50; f.tOeil = 2.6; f.cibleOeil = 0; if (this.tBulle <= 0 && !this.R) { this.tBulle = 3.5; this.dire(f, this.choisir(T.reactions.chat), 2); } }
+      if (d < 2.3 && c.chat()) { f.tBete = 50; f.tOeil = 2.6; f.cibleOeil = 0; if (this.tBulle <= 0 && !this.R) { this.tBulle = 3.5; this.dire(f, this.choisir(c.chat() === 'chatte' ? T.reactions.chatte : T.reactions.chat), 2); } }
       else {
         const ch = c.bete(0);
         if (ch && Math.hypot(ch.x - p.pos.x, ch.z - p.pos.z) < 1.7) {

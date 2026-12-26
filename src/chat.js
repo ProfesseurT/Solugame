@@ -27,13 +27,17 @@
 // plisse les yeux, penche la tête contre la main ; il y reste tant qu'on ne le pose pas (« Poser le chat »), sauf si on
 // l'emporte hors de chez lui (il se tortille, saute et rentre). Un véhicule qui roule vers lui : il détale comme le chien
 // (jamais écrasé). Dessiné et animé à moins de 70 m de la caméra.
+//
+// Esca (Teddy, 26/12/2026 : « ajoute une chatte noire dans le domaine »), plus bas : la classe Chatte, un Chat dont la robe,
+// la silhouette, la voix, les textes, les coins et le caractère sont les siens ; elle connaît Mildiou (autre) et lui cède
+// toujours la place : deux chats ne sont jamais au même endroit, sauf quand elle vient dormir contre lui.
 import * as THREE from 'three';
 import { compacter, MAT, B, C, fusion, UNI } from './modeles.js';
 import { Z } from './atlas.js';
 import { sol } from './relief.js';
 import { hasard, hache, angle, versAngle, borne, lisse, entre, mix, amortir } from './outils.js';
 import { Forme, loft, affiner, boule, cone } from './chien.js';
-import { CHAT } from './textes.js';
+import { CHAT, CHATTE } from './textes.js';
 import { MAISON, CHATIERE as CHATIERE_M, COINS_CHAT, PORTES as PORTES_M, pieceDe, dansMaison } from './maison.js'; // la maison du domaine, où il entre
 import { succes } from './succes.js'; // (le carnet)
 
@@ -74,6 +78,7 @@ for (const J of JAMBES) {
   os(J.os[0], J.parent, X, y, z); os(J.os[1], J.os[0], X, y - L[0], z); os(J.os[2], J.os[1], X, y - L[0] - L[1], z); os(J.os[3], J.os[2], X, y - L[0] - L[1] - L[2], z);
 }
 // le coussinet, sous l'os du pied ; les pieds au repos, debout
+const POS_DESSIN = POS.map(p => [...p]); // (avant la tête agrandie : le modèle se dessine deux fois, une par chat)
 const PIED_Y = -0.011, PIED_Z = 0.008;
 const NEUTRE = [[0.034, 0.095], [-0.034, 0.095], [0.038, -0.15], [-0.038, -0.15]];
 // le paturon au repos (rad, vers l'avant) : le chat est digitigrade, l'arrière (le métatarse) presque droit
@@ -119,9 +124,37 @@ function robeTete(x, y, z) {
   return TMP.lerp(C_BLANC, blanc);
 }
 
+/* ---------------------------------------------------------------- les robes
+   Mildiou, roux tigré et blanc (au-dessus) ; Esca, noire : jamais du noir pur (elle disparaîtrait la nuit et à contre-jour),
+   un noir chaud que le poil lustré éclaircit sur l'échine, les épaules, le front et les joues, un peu roussi aux flancs comme
+   les chats noirs au soleil ; les yeux d'or vert, les moustaches blanches. */
+const N_FOND = new THREE.Color('#3d3c41'), N_CREUX = new THREE.Color('#262528'), N_LUSTRE = new THREE.Color('#888a96'), N_ROUX = new THREE.Color('#4a3a32');
+const noir = (lustre, roux = 0, creux = 0) => TMP.copy(N_FOND).lerp(N_ROUX, roux).lerp(N_CREUX, creux).lerp(N_LUSTRE, lustre);
+const ROBE_MILDIOU = { corps: robeCorps, patte: robePatte, queue: robeQueue, tete: robeTete, blanc: C_BLANC, creme: C_CREME, nez: C_NEZ, rose: C_ROSE, iris: C_IRIS, levre: C_LEVRE, lueur: [0.75, 1, 0.45], fine: false };
+const ROBE_ESCA = {
+  corps: (x, y, z) => noir(0.62 * entre(0.225, 0.268, y) * (0.75 + 0.25 * Math.sin(z * 60)), 0.5 * entre(0.17, 0.2, y) * (1 - entre(0.21, 0.24, y)), 0.7 * (1 - entre(0.15, 0.19, y))),
+  patte: (av, h, dedans) => noir(0.3 * (1 - dedans) * entre(0.02, 0.12, h), 0.15, 0.6 * dedans),
+  queue: (s, dessous) => noir(0.5 * (1 - dessous), 0.1, 0.4 * dessous),
+  tete: (x, y, z) => { const ax = Math.abs(x); return noir(Math.max(0.55 * entre(0.318, 0.338, y), 0.42 * entre(0.026, 0.042, ax) * (1 - entre(0.31, 0.325, y))), 0.12, 0.5 * (1 - entre(0.276, 0.288, y))); },
+  blanc: new THREE.Color('#414045'), creme: new THREE.Color('#5a5558'), nez: new THREE.Color('#5c4d51'), rose: new THREE.Color('#6b5357'), iris: new THREE.Color('#c9c233'), levre: new THREE.Color('#141314'), lueur: [1, 0.95, 0.3], fine: true,
+};
+
 /* ---------------------------------------------------------------- le modèle */
-function construire() {
-  const F = new Forme();
+// plus fine (Esca) : le corps, le cou, les pattes et la queue plus minces autour de leur axe, la tête un peu plus étroite, les
+// oreilles plus hautes ; les os ne bougent pas : les mêmes postures, les mêmes pas
+function affinerCorps(F) {
+  const P = F.p, S = F.si;
+  for (let i = 0, k = 0; i < P.length; i += 3, k += 4) {
+    const b = S[k];
+    if (b <= COU) P[i] *= 0.85;
+    else if (b === OREG || b === ORED) { const o = POS[b]; P[i + 1] = o[1] + (P[i + 1] - o[1]) * (P[i + 1] > o[1] ? 1.08 : 1); }
+    else if (b <= LANGUE || b === YEUX) P[i] *= 0.95;
+    else if (b <= Q4) { P[i] *= 0.8; P[i + 1] = 0.238 + (P[i + 1] - 0.238) * 0.8; }
+    else { const o = POS[b]; P[i] = o[0] + (P[i] - o[0]) * 0.85; P[i + 2] = o[2] + (P[i + 2] - o[2]) * 0.87; }
+  }
+}
+function construire(robe) {
+  const F = new Forme(), { corps: robeCorps, patte: robePatte, queue: robeQueue, tete: robeTete, blanc: C_BLANC, creme: C_CREME, nez: C_NEZ, rose: C_ROSE, iris: C_IRIS, levre: C_LEVRE } = robe;
   // le corps : de la croupe au poitrail. [z, dessus, dessous, demi-largeur, carène, forme]
   const osCorps = (x, y, z) => (z < -0.09 ? [BASSIN, 1, DOS] : z < -0.035 ? [BASSIN, 1 - lisse((z + 0.09) / 0.055), DOS] : z < 0.015 ? [DOS, 1, POITRINE] : z < 0.065 ? [DOS, 1 - lisse((z - 0.015) / 0.05), POITRINE] : [POITRINE, 1, DOS]);
   const CORPS = [[-0.218, 0.222, 0.208, 0, 1, 2], [-0.212, 0.238, 0.188, 0.028, 1, 2.1], [-0.2, 0.252, 0.17, 0.046, 0.95, 2.2], [-0.182, 0.26, 0.158, 0.057, 0.92, 2.3],
@@ -170,7 +203,7 @@ function construire() {
   }
   // les oreilles, droites, en triangle, un peu tournées en dehors ; roses dedans (devant)
   for (const [s, b] of [[1, OREG], [-1, ORED]]) {
-    const [ox, oy, oz] = POS[b];
+    const [ox, oy, oz] = POS_DESSIN[b];
     const OR = [[0, -0.006, -0.002, 0.017, 0.0055], [0.003, 0.008, 0, 0.0155, 0.0045], [0.006, 0.019, 0.001, 0.0105, 0.0035], [0.0085, 0.029, 0.002, 0.0045, 0.0025], [0.0095, 0.034, 0.002, 0, 0]];
     loft(F, OR.map(([x, y, z, a, e]) => ({ c: [ox + s * x, oy + y, oz + z], a, b: e, p: 2, o: -0.0015 })), 10, {
       os: (x, y) => (y < oy + 0.006 ? [b, lisse((y - oy + 0.006) / 0.012), TETE] : [b, 1, TETE]), tu: 0.03, tv: 0.03,
@@ -235,6 +268,7 @@ function construire() {
     boule(F, [px, py - 0.004, pz + 0.006 * k], 0.0138 * k, 0.0085, 0.0158 * k, 10, 4, { os: b4, couleur: C_BLANC });
     for (const [dx, dz] of [[0.0055, 0.0185], [-0.0055, 0.0185], [0.0128, 0.0135], [-0.0128, 0.0135]]) boule(F, [px + dx * k, py - 0.006, pz + dz * k], 0.0055 * k, 0.0058, 0.0062, 6, 3, { os: b4, couleur: C_BLANC });
   }
+  if (robe.fine) affinerCorps(F);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(F.n, 3));
@@ -339,19 +373,28 @@ const ALLEE_PAS = [[-79.4, -69.2], [-79.4, -78.5], [-77.05, -84.7]]; // (de la c
 const ZONE_OISEAUX = [[-86, -38.6, -79.3, -37.6], [-81, -42.9, -78.6, -42.1]];
 const V_PAS = 0.55, V_TROT = 1.35, V_GALOP = 5.2;
 // (ce qu'il fait quand on peut le prendre dans les bras : pas en courant, ni à l'affût, ni quand il feule)
-const PRENABLE = new Set(['assis', 'pain', 'debout', 'toilette', 'dort', 'frotte', 'suit', 'salue', 'apres', 'cadeau', 'guette', 'contre', 'va', 'etire', 'rate']);
+const PRENABLE = new Set(['assis', 'pain', 'debout', 'toilette', 'dort', 'frotte', 'suit', 'salue', 'apres', 'cadeau', 'guette', 'contre', 'va', 'etire', 'rate', 'toise', 'nez', 'contreChat']);
 
 const RETOUR = { x: 0, z: 0 };
 const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), INV = new THREE.Matrix4(), SONDE = new THREE.Vector3();
 const ANG = new Float32Array(20), FK = new Float32Array(NP), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler(0, 0, 0, 'XYZ');
 
+let COMMUN = null, POSTURES_PRETES = false; // (ce que les deux chats partagent : la géométrie, les postures calculées)
 export class Chat {
+  // ce qui distingue un chat de l'autre (Chatte les redéfinit)
+  get graine() { return 131; }
+  get robe() { return ROBE_MILDIOU; }
+  get txt() { return CHAT; }
+  get ton() { return 1; }
+  get nomMaillage() { return 'chat'; }
+
   // c : { scene, camera, hud, son, col, parvis, chien, modele() : le maillage d'un personnage (sa matière et celle de son
   // ombre), mobiles(f) : chaque véhicule qui peut rouler, f(k, x, z, cap, emprises) ; gens(f) : ceux qu'on ne traverse pas,
   // f(x, z, r, joueur) ; capots(f) : le tracteur et le van, f(k, groupe, genre, occupe) ; dire(texte) : une réplique du
   // joueur ; lacher() : le joueur n'a plus le chat dans les bras }
   constructor(c) {
-    this.c = c; this.rnd = hasard(131);
+    this.c = c; this.rnd = hasard(this.graine);
+    this.autre = null; this.versLautreFeule = false; this.tFile = 0; // (l'autre chat du domaine : main.js)
     this.m = null; this.g = new THREE.Group(); this.g.visible = false; this.g.name = 'chat'; this.g.rotation.order = 'YXZ';
     // la position (au sol ou sur son perchoir, sous le milieu du corps), le cap, la vitesse ; le perchoir (sur) et sa hauteur
     this.x = -100; this.z = -33.5; this.h = PI / 2; this.v = 0; this.om = 0; this.y = 1.1; this.sur = MURETS[0];
@@ -391,7 +434,7 @@ export class Chat {
     // porté dans les bras (porteur : un point dans les mains du joueur, gestes.js prendreObjet ; caresseBras : la main du joueur
     // qui le caresse, de 0 à 1, main.js) ; le toit du hangar (tToit : dans combien de secondes il pourra y retourner) ; le cadeau
     this.caresseBras = 0; this.tToit = 120; this.tPose = 0; this.dePlan = false; // (tPose : posé, on ne le reprend pas tout de suite)
-    this.porteur = new THREE.Object3D(); this.porteur.userData.demi = 0.085; this.porteur.visible = false; this.porteur.name = 'chat-porteur'; this.tPorte = 0; this.tortille = 0;
+    this.porteur = new THREE.Object3D(); this.porteur.userData.demi = 0.085; this.porteur.visible = false; this.porteur.name = this.nomMaillage + '-porteur'; this.tPorte = 0; this.tortille = 0;
     this.souris = null; this.cadeau = false; this.cadeauVu = false; this.jourCadeau = -1;
     this.yeuxNuit = null;
   }
@@ -399,11 +442,14 @@ export class Chat {
   /* ------------------------------------------------------------ le modèle, au premier passage près du domaine */
   construireMaillage() {
     const mod = this.c.modele();
-    const { g, uv } = construire();
+    const { g, uv } = construire(this.robe);
     const UVK = mod.material.map ? mod.material.map.repeat.x : 64, q = new Int16Array(uv.length), k = 32767 / UVK;
     for (let i = 0; i < uv.length; i++) { const v = uv[i] * k; q[i] = v >= 32767 ? 32767 : v <= -32767 ? -32767 : Math.round(v); }
     g.setAttribute('uv', new THREE.BufferAttribute(q, 2, true));
     compacter(g);
+    // (le second chat : les tableaux que rien ne distingue du premier sont les siens, un seul exemplaire à la carte graphique)
+    if (!COMMUN) COMMUN = g;
+    else { for (const nom of ['normal', 'uv', 'aMat', 'skinIndex', 'skinWeight']) g.setAttribute(nom, COMMUN.attributes[nom]); g.setIndex(COMMUN.index); }
     const osL = POS.map((p, i) => { const b = new THREE.Bone(), P = PAR[i] < 0 ? [0, 0, 0] : POS[PAR[i]]; b.position.set(p[0] - P[0], p[1] - P[1], p[2] - P[2]); return b; });
     for (let i = 1; i < NOS; i++) osL[PAR[i]].add(osL[i]);
     for (const i of [BASSIN, DOS, POITRINE, COU, TETE, Q1, Q2, Q3, Q4]) osL[i].rotation.order = 'YXZ';
@@ -412,7 +458,7 @@ export class Chat {
     maillage.bind(new THREE.Skeleton(osL));
     maillage.castShadow = true; maillage.receiveShadow = true; maillage.customDepthMaterial = mod.customDepthMaterial;
     maillage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.2, 0), 0.6);
-    maillage.name = 'chat';
+    maillage.name = this.nomMaillage;
     this.g.add(maillage);
     const gr = this.g;
     Object.defineProperty(gr, 'matrixWorldAutoUpdate', { get: () => gr.visible && maillage.visible, set() {}, configurable: true });
@@ -421,7 +467,7 @@ export class Chat {
     this.os = osL;
     // les pattes des postures qui ont des appuis : par cinématique inverse, une fois
     gr.position.set(0, 0, 0); gr.rotation.set(0, 0, 0);
-    for (let p = 0; p < NPOST; p++) {
+    if (!POSTURES_PRETES) for (let p = 0; p < NPOST; p++) {
       const S = IK[p];
       if (!S) continue;
       const P = POSTURES[p];
@@ -435,8 +481,9 @@ export class Chat {
     }
     // dans les bras, lové : les pattes de derrière repliées sous le ventre comme couché en pain (assis dans la main), celles
     // de devant posées sur l'avant-bras, à demi repliées
-    for (const j of [2, 3]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = POSTURES[PAIN][PATTES + j * 5 + k];
-    for (const j of [0, 1]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = mix(POSTURES[PORTE][PATTES + j * 5 + k], POSTURES[PAIN][PATTES + j * 5 + k], 0.8);
+    if (!POSTURES_PRETES) for (const j of [2, 3]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = POSTURES[PAIN][PATTES + j * 5 + k];
+    if (!POSTURES_PRETES) for (const j of [0, 1]) for (let k = 1; k < 5; k++) POSTURES[PORTE][PATTES + j * 5 + k] = mix(POSTURES[PORTE][PATTES + j * 5 + k], POSTURES[PAIN][PATTES + j * 5 + k], 0.8);
+    POSTURES_PRETES = true;
     this.poserFK(POSTURES[DEBOUT]);
     this.replacerPieds();
     // les yeux qui brillent la nuit (le tapis clair au fond de l'œil) : deux petits disques sur l'os des yeux, additifs, qui
@@ -446,14 +493,14 @@ export class Chat {
       const G = new THREE.BufferGeometry(), P = [], Cc = [], I = [];
       for (const s of [1, -1]) {
         const b = P.length / 3, cx = s * 0.0195 * K_TETE, cy = 0, cz = 0.009 * K_TETE;
-        P.push(cx, cy, cz); Cc.push(0.75, 1, 0.45, 1);
+        P.push(cx, cy, cz); Cc.push(...this.robe.lueur, 1);
         for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; P.push(cx + Math.cos(a) * 0.012 * K_TETE, cy + Math.sin(a) * 0.011 * K_TETE, cz); Cc.push(0, 0, 0, 1); }
         for (let i = 0; i < 8; i++) I.push(b, b + 1 + i, b + 1 + (i + 1) % 8);
       }
       G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4)); G.setIndex(I);
       const M = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       M.opacity = 0;
-      const ye = new THREE.InstancedMesh(G, M, 1); ye.visible = false; ye.name = 'chat-yeux'; ye.frustumCulled = false; ye.renderOrder = 2;
+      const ye = new THREE.InstancedMesh(G, M, 1); ye.visible = false; ye.name = this.nomMaillage + '-yeux'; ye.frustumCulled = false; ye.renderOrder = 2;
       osL[YEUX].add(ye);
       this.yeuxNuit = ye;
     }
@@ -616,6 +663,12 @@ export class Chat {
         this.langue = Math.max(this.langue, w * lech * 0.8); this.gueule = Math.max(this.gueule, w * lech * 0.12);
       }
     }
+    // la gifle au chien (Esca) : assise, la patte de devant levée, trois coups vifs
+    if (et === 'gifle') {
+      const T = this.tEtat, w = entre(0.15, 0.35, T) * (1 - entre(1.15, 1.4, T)), b = JAMBES[1].os, c3 = Math.sin(T * 19);
+      o[b[0]].rotation.x = mix(o[b[0]].rotation.x, -1.75 - 0.35 * c3, w); o[b[0]].rotation.z = mix(o[b[0]].rotation.z, -0.15 + 0.3 * c3, w);
+      o[b[1]].rotation.x = mix(o[b[1]].rotation.x, 0.75 + 0.7 * c3, w); o[b[2]].rotation.x = mix(o[b[2]].rotation.x, 0.3, w); o[b[3]].rotation.x = mix(o[b[3]].rotation.x, 0.4, w);
+    }
     o[MACH].rotation.x = this.gueule;
     const L = o[LANGUE];
     L.position.z = POS[LANGUE][2] - POS[MACH][2] + 0.012 * this.langue;
@@ -692,6 +745,10 @@ export class Chat {
     this.minPrec = minutes;
     if (!saut || this.etat === 'porte') return;
     this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false; this.dedans = false;
+    this.placerHeure(m, jour);
+    this.replacerPieds();
+  }
+  placerHeure(m, jour) {
     if (m >= 410 && m < 600 && hache(jour, 17) < 0.5 && this.jourCadeau !== jour) {
       // le cadeau : une souris devant la porte, et lui assis à côté, fier
       this.jourCadeau = jour; this.cadeau = true; this.cadeauVu = false;
@@ -707,7 +764,6 @@ export class Chat {
       this.sur = M; this.x = -101 + this.rnd() * 5; this.z = M.z; this.y = M.y; this.h = this.rnd() < 0.5 ? PI / 2 : -PI / 2;
       this.etat = 'dort'; this.tEtat = 0; this.duree = 20 + this.rnd() * 40; this.poser(this.rnd() < 0.5 ? ROND : PAIN);
     }
-    this.replacerPieds();
   }
 
   /* ------------------------------------------------------------ les véhicules (comme le chien) */
@@ -761,6 +817,7 @@ export class Chat {
     if (d2 >= R * R) return;
     const d = Math.sqrt(d2) || 0.01; this.x = x + dx / d * R; this.z = z + dz / d * R;
   }
+  horsDeLautre() {} // (Mildiou ne se dérange pas : c'est Esca qui s'écarte)
   // le capot tiède : le tracteur et le van, arrêtés dans la cour depuis peu (main.js : capots)
   majCapot(k, gr, genre, occupe) {
     // (sur ce capot : le véhicule repart, on y monte, il a bougé d'un coup : il saute)
@@ -827,7 +884,8 @@ export class Chat {
         this.borner();
         this.c.gens(this.pousserGens);
         const ch = this.c.chien;
-        if (ch && ch.g.visible && ch.dehors && this.etat !== 'contre' && !this.versChien) this.horsDeGens(ch.x, ch.z, 0.36, false);
+        if (ch && ch.g.visible && ch.dehors && this.etat !== 'contre' && this.etat !== 'contreChat' && !this.versChien) this.horsDeGens(ch.x, ch.z, 0.36, false);
+        this.horsDeLautre();
       }
       this.c.mobiles(this.pousserMobile);
       this.y = this.solIci(this.x, this.z);
@@ -918,7 +976,8 @@ export class Chat {
       case 'assis': case 'toilette': case 'cadeau': case 'rate': case 'apres': return ASSIS;
       case 'etire': return ETIRE;
       case 'feule': return DOSROND;
-      case 'contre': return ROND;
+      case 'toise': case 'gifle': return ASSIS;
+      case 'contre': case 'contreChat': return ROND;
       default: return DEBOUT;
     }
   }
@@ -1010,7 +1069,7 @@ export class Chat {
       this.aller([...this.descenteToit(PALOX.indexOf(S)), ...apres]);
     } else if (S.sol) {
       // (dans la maison : le lit, le fauteuil, le canapé, l'appui de la fenêtre)
-      this.aller([{ t: 'saut', x: S.sol[0], y: SOL_MAISON, z: S.sol[1], prepa: 0.2 }, ...apres]);
+      this.aller([{ t: 'saut', x: S.sol[0], y: this.solIci(S.sol[0], S.sol[1]), z: S.sol[1], prepa: 0.2 }, ...apres]);
     } else {
       const [x, z] = this.capotSol || [this.x + 0.8, this.z];
       this.aller([{ t: 'saut', x, y: sol(x, z), z, prepa: 0.15 }, ...apres]);
@@ -1080,8 +1139,8 @@ export class Chat {
     this.plan.length = 0;
     this.sauter(vA.x, sol(vA.x, vA.z), vA.z, null, 0.12);
     this.plan.push({ t: 'faire', etat: 'rate', duree: 4 + this.rnd() * 3 });
-    this.son('mraou', 1); this.c.hud.bulle(this.etq, CHAT.bulles.mraou, 1.4);
-    if (occupe) this.c.dire(CHAT.capot[Math.floor(this.rnd() * CHAT.capot.length)]);
+    this.son('mraou', 1); this.c.hud.bulle(this.etq, this.txt.bulles.mraou, 1.4);
+    if (occupe) this.c.dire(this.txt.capot[Math.floor(this.rnd() * this.txt.capot.length)]);
     this.capot.k = -1;
   }
   // le véhicule déplacé d'un coup (un essai) : il est remis au sol, là où il était
@@ -1258,7 +1317,7 @@ export class Chat {
     this.etat = 'fuit'; this.tEtat = 0; this.calme = 0; this.cible = true; this.allure = V_GALOP; this.hFin = null; this.hVoulu = null; this.sansMurs = false; this.plan.length = 0;
     this.viser(DEBOUT, 16);
     this.refuge();
-    if (!deja) { this.peur = 1; if (this.rnd() < 0.5) { this.son('mraou', this.kSon()); this.c.hud.bulle(this.etq, CHAT.bulles.mraou, 1.2); } }
+    if (!deja) { this.peur = 1; if (this.rnd() < 0.5) { this.son('mraou', this.kSon()); this.c.hud.bulle(this.etq, this.txt.bulles.mraou, 1.2); } }
   }
   refuge() {
     const L = this.ml, c = Math.cos(L.h), s = Math.sin(L.h), cote = L.lx >= (L.X0 + L.X1) / 2 ? 1 : -1, M = 2;
@@ -1276,9 +1335,41 @@ export class Chat {
     const sv = Math.sign(L.v) || 1;
     this.cx = borne(this.x + s * sv * 8 + c * cote * 2, COUR.x0 + 0.3, COUR.x1 - 0.3); this.cz = borne(this.z + c * sv * 8 - s * cote * 2, COUR.z0 + 0.3, COUR.z1 - 0.3);
   }
-  son(nom, k) { if (k > 0.02) this.c.son.chat(nom, k); }
+  son(nom, k) { if (k > 0.02) this.c.son.chat(nom, k, this.ton); }
   kSon() { const p = this.c.camera.position; return borne(1 - Math.hypot(p.x - this.x, p.z - this.z) / 30, 0, 1); }
-  miauler(nom = 'miaou') { const k = this.kSon(); this.son(nom, k); if (k > 0.2) this.c.hud.bulle(this.etq, CHAT.bulles[nom] || CHAT.bulles.miaou, 1.3); this.miaule = 0.5; }
+  miauler(nom = 'miaou') { const k = this.kSon(); this.son(nom, k); if (k > 0.2) this.c.hud.bulle(this.etq, this.txt.bulles[nom] || this.txt.bulles.miaou, 1.3); this.miaule = 0.5; }
+
+  // le chien vient trop près : Mildiou fait le dos rond, feule, puis file sur un perchoir
+  devantChien(ch) {
+    this.faire('feule', 1.6); this.hVoulu = Math.atan2(ch.x - this.x, ch.z - this.z) + 1.1;
+    this.son('feule', this.kSon()); this.c.hud.bulle(this.etq, this.txt.bulles.feule, 1.4);
+  }
+
+  /* ------------------------------------------------------------ à deux (les scènes : Chatte, qui les mène)
+     toise : assis face à face, sans bouger ; nez : debout, nez à nez ; poursuit : il court derrière l'autre */
+  versLautre() { const a = this.autre; return Math.atan2(a.x - this.x, a.z - this.z); }
+  dLautre() { const a = this.autre; return a ? Math.hypot(a.x - this.x, a.z - this.z) : 99; }
+  // il part en courant, l'autre derrière : deux ou trois points libres de la cour, puis il s'arrête net
+  detaler(n = 2) {
+    const a = this.autre, plan = [], x0 = this.x, z0 = this.z;
+    let ax = a.x, az = a.z;
+    for (let i = 0; i < n; i++) {
+      let bx = 0, bz = 0, best = -1e9;
+      for (let k = 0; k < 5; k++) if (this.pointLibre(3.5, 7)) {
+        let ok = true;
+        for (let f = 0.15; f < 1 && ok; f += 0.12) { SONDE.set(mix(this.x, this.px, f), 0, mix(this.z, this.pz, f)); if (this.c.col.resoudre(SONDE, 0.2)) ok = false; }
+        const q = Math.hypot(this.px - ax, this.pz - az) + (ok ? 0 : -20);
+        if (q > best) { best = q; bx = this.px; bz = this.pz; }
+      }
+      if (best < -5) break;
+      plan.push({ t: 'va', x: bx, z: bz, v: 3.1 }); ax = this.x; az = this.z; this.x = bx; this.z = bz;
+    }
+    this.x = x0; this.z = z0;
+    if (!plan.length) return false;
+    this.aller([...plan, { t: 'faire', etat: this.rnd() < 0.5 ? 'assis' : 'rate', duree: 5 + this.rnd() * 4 }]);
+    a.plan.length = 0; a.faire('poursuit', 14); a.tFile = 0.35;
+    return true;
+  }
 
   comportement(dt, c) {
     this.tEtat += dt; this.tSalut -= dt; this.tFeule -= dt; this.tMiaou -= dt;
@@ -1303,9 +1394,8 @@ export class Chat {
     // le chien vient trop près (au sol, pas contre lui) : le dos rond, il feule, puis il file sur un perchoir
     const ch = this.c.chien;
     if (ch && ch.g.visible && ch.dehors && !this.sur && this.tFeule <= 0 && Math.hypot(ch.x - this.x, ch.z - this.z) < 1.5 && ch.etat !== 'couche' && ch.etat !== 'caresse'
-      && this.etat !== 'contre' && !this.versChien && this.etat !== 'saut' && this.etat !== 'porte' && this.etat !== 'fuit' && this.etat !== 'feule') {
-      this.tFeule = 25; this.plan.length = 0; this.faire('feule', 1.6); this.hVoulu = Math.atan2(ch.x - this.x, ch.z - this.z) + 1.1;
-      this.son('feule', this.kSon()); this.c.hud.bulle(this.etq, CHAT.bulles.feule, 1.4);
+      && this.etat !== 'contre' && this.etat !== 'contreChat' && !this.versChien && this.etat !== 'saut' && this.etat !== 'porte' && this.etat !== 'fuit' && this.etat !== 'feule') {
+      this.tFeule = 25; this.plan.length = 0; this.devantChien(ch);
     }
     // sur des barriques rangées (les portes ouvertes) : il en descend
     if (this.sur === BARRIQUES && this.c.parvis.cache && this.etat !== 'saut') this.descendre();
@@ -1350,9 +1440,10 @@ export class Chat {
         break;
       case 'feule':
         // tourné de côté vers le chien, le dos rond ; puis un perchoir, ou il file
-        if (ch) this.hVoulu = Math.atan2(ch.x - this.x, ch.z - this.z) + 1.2;
+        if (ch && !this.versLautreFeule) this.hVoulu = Math.atan2(ch.x - this.x, ch.z - this.z) + 1.2;
         if (this.tEtat > this.duree) {
           const suite = h => [{ t: 'faire', etat: 'guette', duree: 10 + this.rnd() * 10, h }];
+          if (this.apresFeule(suite)) break;
           if (this.rnd() < 0.5 ? !this.versChene(suite) && !this.versBarriques(suite) : !this.versBarriques(suite) && !this.versChene(suite)) this.versMuret(this.x > -90 ? MURETS[1] : MURETS[0], this.x, suite);
           if (this.etat === 'va') this.allure = V_GALOP;
         }
@@ -1394,6 +1485,7 @@ export class Chat {
       case 'fuit':
         if (!this.menace) this.calme += dt;
         if (this.calme > 0.6 && (!this.cible || this.v < 0.6)) {
+          if (this.apresFuite()) break;
           // passé : souvent sur un perchoir, vexé
           const suite = h => [{ t: 'faire', etat: 'toilette', duree: 6 + this.rnd() * 5, h }];
           if (this.rnd() < 0.5) this.versMuret(this.x > -90 ? MURETS[1] : MURETS[0], this.x, suite); else this.faire('rate', 4 + this.rnd() * 3);
@@ -1405,7 +1497,7 @@ export class Chat {
         if (this.m24 > 600 && !this.cadeauVu) { this.cadeau = false; this.choisir(); }
         if (!this.cadeauVu && c.aPied && this.dJ < 2.6) {
           this.cadeauVu = true; succes.gagner('cadeau'); this.tEtat = 0; this.miauler('mrrp');
-          this.c.dire(CHAT.cadeau[Math.floor(this.rnd() * CHAT.cadeau.length)]);
+          this.c.dire(this.txt.cadeau[Math.floor(this.rnd() * this.txt.cadeau.length)]);
         }
         break;
       case 'apres':
@@ -1417,22 +1509,50 @@ export class Chat {
         this.tPorte += dt;
         const x = this.x, z = this.z, M = 1.5;
         const loin = !(x > COUR.x0 - M && x < COUR.x1 + M && z > COUR.z0 - M && z < COUR.z1 + M) && !(x > ALLEE.x0 - M && x < ALLEE.x1 + M && z > ALLEE.z0 - M && z < ALLEE.z1 + M);
-        if (loin && this.tortille <= 0) { this.tortille = 0.9; this.son('mraou', 0.7); this.c.hud.bulle(this.etq, CHAT.bulles.mraou, 1.2); }
+        if (loin && this.tortille <= 0) { this.tortille = 0.9; this.son('mraou', 0.7); this.c.hud.bulle(this.etq, this.txt.bulles.mraou, 1.2); }
         if (this.tortille > 0 && (this.tortille -= dt) <= 0) { RETOUR.x = borne(x, COUR.x0 + 1.5, COUR.x1 - 1.5); RETOUR.z = borne(z, COUR.z0 + 1.5, COUR.z1 - 1.5); this.sauterDesBras(loin ? RETOUR : null); }
+        break;
+      }
+      case 'toise': case 'nez': {
+        const a = this.autre;
+        if (!a || a.etat !== this.etat || a.sur !== this.sur || this.dLautre() > 2) { if (this.tEtat > 0.3) this.choisir(); break; }
+        this.hVoulu = this.versLautre();
+        if (this.tEtat > this.duree) this.finADeux();
+        break;
+      }
+      case 'gifle':
+        if (this.tEtat > this.duree) this.choisir();
+        break;
+      case 'poursuit': {
+        // derrière l'autre, jusqu'à ce qu'il s'arrête ou saute quelque part
+        const a = this.autre, d = this.dLautre();
+        if (!a || a.sur || a.dedans !== this.dedans || a.porte || (a.etat !== 'va' && a.etat !== 'saut') || d > 13 || this.tBloque > 1 || this.tEtat > this.duree) { this.cible = false; if (this.v < 0.5) this.faire(this.rnd() < 0.5 ? 'assis' : 'toilette', 4 + this.rnd() * 4); break; }
+        if (this.tEtat < (this.tFile || 0)) break;
+        this.cible = d > 0.75; this.cx = a.x - Math.sin(a.h) * 0.7; this.cz = a.z - Math.cos(a.h) * 0.7; this.allure = d > 2 ? 3.6 : 2.8; this.hFin = null;
+        break;
+      }
+      case 'contreChat': {
+        // contre l'autre qui dort ; il se réveille : on s'étire (sur le muret, on en descend) et l'on s'en va
+        const a = this.autre;
+        if (!a || !(a.etat === 'dort' || a.etat === 'pain' || a.etat === 'contre') || a.sur !== this.sur || this.dLautre() > 0.8) { if (this.sur) this.descendre(); else this.faire('etire', 2.6); }
         break;
       }
       default:
         if (this.tEtat > this.duree) this.choisir();
     }
   }
+  finADeux() { this.choisir(); }
+  apresFeule() { return false; }
+  apresFuite() { return false; }
 
   /* ------------------------------------------------------------ la tête, la queue, les oreilles, les yeux, la gueule, les sons */
   expression(dt, c) {
-    const e = this.qJ, et = this.etat, t = c.t, k = kl(dt, 5), dort = et === 'dort' || et === 'contre';
+    const e = this.qJ, et = this.etat, t = c.t, k = kl(dt, 5), dort = et === 'dort' || et === 'contre' || et === 'contreChat', adeux = (et === 'toise' || et === 'nez' || et === 'poursuit') && this.autre;
     // ce qu'il regarde : le joueur tout près, le chien qu'il feule, l'oiseau, la route du haut du muret
     let rx = 0, rz = 0, ry = 0.9, voit = false;
-    const ch = this.c.chien;
-    if (et === 'feule' && ch) { rx = ch.x; rz = ch.z; ry = 0.6; voit = true; }
+    const ch = this.versLautreFeule ? this.autre : this.c.chien;
+    if (adeux) { rx = this.autre.x; rz = this.autre.z; ry = 0.3; voit = true; }
+    else if ((et === 'feule' || et === 'gifle') && ch) { rx = ch.x; rz = ch.z; ry = 0.6; voit = true; }
     else if ((et === 'affut' || et === 'fremit') && this.proie) { rx = this.proie.x; rz = this.proie.z; ry = 0.05; voit = true; }
     else if (et === 'salue' || et === 'apres' || et === 'suit' || et === 'cadeau' || (this.dJ < 3 && !dort && et !== 'toilette' && et !== 'frotte')) { rx = e.x; rz = e.z; ry = 1.5; voit = true; }
     else if (et === 'guette') { rx = this.x + Math.sin(this.h + 0.5 * Math.sin(t * 0.25)) * 8; rz = this.z + Math.cos(this.h + 0.5 * Math.sin(t * 0.25)) * 8; ry = 0.2; voit = true; }
@@ -1450,14 +1570,14 @@ export class Chat {
     const pen = et === 'porte' && this.caresseBras > 0.5 ? 0.3 * Math.sin(t * 1.7) : this.dJ < 2 && (et === 'assis' || et === 'apres') ? 0.22 * Math.sign(Math.sin(t * 0.6)) : 0;
     this.penche += (pen - this.penche) * kl(dt, 4);
     // l'humeur : content près du joueur (caressé, porté : ravi) ; la peur
-    const content = et === 'porte' ? 1 : et === 'salue' || et === 'frotte' || et === 'apres' || et === 'cadeau' ? 0.9 : et === 'suit' ? 0.7 : 0;
+    const content = et === 'porte' ? 1 : et === 'nez' ? 0.8 : et === 'salue' || et === 'frotte' || et === 'apres' || et === 'cadeau' ? 0.9 : et === 'suit' ? 0.7 : 0;
     this.humeur += (content - this.humeur) * kl(dt, 2);
     this.peur = Math.max(0, this.peur - dt * 0.3);
     // la queue : en l'air quand il est content (le bout recourbé, qui frémit) ; basse à l'affût, le bout qui bat ; elle
     // fouette quand il est agacé (porté trop longtemps, il feule) ; gonflée quand il feule
-    const agace = et === 'feule' || this.tortille > 0 || et === 'rate';
+    const agace = et === 'feule' || this.tortille > 0 || et === 'rate' || et === 'gifle';
     this.queueH += ((this.humeur > 0.5 && !agace ? 1 : et === 'affut' || et === 'fremit' ? -0.35 : 0.1) - this.queueH) * kl(dt, 3);
-    const qa = dort ? 0.015 : agace ? 0.4 : et === 'affut' || et === 'fremit' ? 0.08 : this.humeur > 0.5 ? 0.06 : 0.1;
+    const qa = dort ? 0.015 : et === 'toise' ? 0.28 : agace ? 0.4 : et === 'affut' || et === 'fremit' ? 0.08 : this.humeur > 0.5 ? 0.06 : 0.1;
     this.queueA += (qa - this.queueA) * kl(dt, 3); this.queueF = agace ? 9 : et === 'affut' || et === 'fremit' ? 12 : this.humeur > 0.5 ? 14 : 2.2;
     this.bout += ((et === 'affut' || et === 'fremit' ? 0.6 * Math.sin(t * 5) : 0) - this.bout) * kl(dt, 8);
     this.gonfle += ((et === 'feule' ? 1 : 0) - this.gonfle) * kl(dt, et === 'feule' ? 10 : 0.8);
@@ -1475,7 +1595,7 @@ export class Chat {
     this.gueule = et === 'feule' ? 0.42 : this.miaule > 0 ? 0.3 * Math.sin(PI * this.miaule / 0.5) : 0;
     this.langue = 0;
     // les sons : il ronronne (caressé, porté, contre nos jambes) ; il miaule de temps en temps près de nous
-    this.ronronne = (et === 'porte' && this.tortille <= 0) || et === 'frotte' || et === 'contre' || (et === 'apres' && this.tEtat < 3) || (et === 'cadeau' && this.cadeauVu);
+    this.ronronne = (et === 'porte' && this.tortille <= 0) || et === 'frotte' || et === 'contre' || et === 'contreChat' || (et === 'apres' && this.tEtat < 3) || (et === 'cadeau' && this.cadeauVu);
     if (this.ronronne && (this.tRonron -= dt) <= 0) { this.tRonron = 1.05; this.son('ronron', this.kSon() * (et === 'porte' ? 1 : 0.6)); }
     if ((et === 'suit' || et === 'frotte') && this.tMiaou <= 0) { this.tMiaou = 6 + this.rnd() * 10; this.miauler(this.rnd() < 0.6 ? 'mrrp' : 'miaou'); }
   }
@@ -1527,7 +1647,7 @@ export class Chat {
     if (this.etat === 'porte') return 'poser';
     if (!this.m || !this.g.visible || this.menace || this.etat === 'saut' || this.tPose > 0) return null;
     if (Math.hypot(p.x - this.x, p.z - this.z) > 1.9) return null;
-    if (this.sur && this.sur.nom !== 'muret') return null; // (le banc du chêne est dans le rond, où l'on n'entre pas)
+    if (this.sur && this.sur.nom !== 'muret' && !this.sur.bras) return null; // (le banc du chêne est dans le rond, où l'on n'entre pas)
     if (!PRENABLE.has(this.etat) || Math.abs(this.v) > 0.9) return null;
     return 'prendre';
   }
@@ -1539,7 +1659,7 @@ export class Chat {
     this.etat = 'apres'; this.tEtat = 0; this.cible = false; this.v = 0; this.plan.length = 0;
     let ax = px - this.x, az = pz - this.z;
     if (this.sur && this.sur.nom === 'muret') { ax = 0; az = -1; }
-    const base = Math.atan2(ax, az), D = this.sur ? 0.55 : 0.5;
+    const base = Math.atan2(ax, az), D = this.sur ? this.sur.bras || 0.55 : 0.5;
     out.x = this.x + Math.sin(base) * D; out.z = this.z + Math.cos(base) * D;
     for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, PI]) {
       const x = this.x + Math.sin(base + da) * D, z = this.z + Math.cos(base + da) * D;
@@ -1579,5 +1699,249 @@ export class Chat {
     if (!this.m || !this.g.visible || this.etat === 'porte' || this.sur === TOIT || (this.sur && this.sur.vehicule)) return;
     const y = this.sur ? this.sur.y : sol(this.x, this.z);
     if (vu(this.m, this.x, this.z)) t.poser(this.x, this.z, 0.13, 0.3, this.h, y);
+  }
+}
+
+/* ================================================================ Esca, la chatte noire (Teddy, 26/12/2026)
+   Le nom d'une maladie du bois, comme Mildiou celui d'une maladie des feuilles. Plus fine, noire, les yeux d'or vert. Son
+   caractère : discrète et souveraine. Le jour, elle dort dans ses coins à elle : la brouette du parvis, la pierre du vieux
+   pressoir, la remorque à plateau (COINS_ESCA) ; la nuit, elle vit : elle rôde, monte sur le toit du hangar, rentre par la
+   chatière. Elle ne vient pas saluer tant qu'on ne l'a pas prise une fois dans les bras ; après, si. Le capot tiède, le muret,
+   le banc du chêne et les barriques sont à Mildiou, la souris du matin aussi. Le chien ne lui fait pas peur : elle le gifle, il
+   s'assoit. Les portes ouvertes : trop de monde, elle passe la journée dans la maison.
+   À deux, c'est elle qui mène (scene) : elle se couche contre Mildiou endormi (par terre, sur le muret, contre le chien) ; ils
+   se toisent, assis face à face, et cela finit nez à nez, en course dans la cour (l'un ou l'autre devant), ou par un
+   feulement ; jamais quand le joueur est tout près d'eux, que Mildiou est dans les bras, sur un perchoir ou occupé.
+   Jamais deux chats au même endroit : elle regarde où il est et où il va (ou), n'y va pas, et s'en va s'il arrive (ceder). */
+const COINS_ESCA = [
+  // (nom, sa place, sa hauteur, son cap ; sol : d'où elle saute ; range : rangé pour les portes ouvertes ; bras : à quelle
+  // distance on se tient pour l'y prendre)
+  { nom: 'pressoir', x: -104.45, z: -52.27, y: 0.46, h: PI / 2, sol: [-104.45, -51.7], bras: 0.6 },
+  { nom: 'brouette', x: -81.35, z: -40.62, y: 0.445, h: 0.2, sol: [-82.15, -40.62], range: true, bras: 0.72 },
+  { nom: 'remorque', x: -83.4, z: -36.2, y: 0.62, h: -PI / 2, sol: [-83.4, -36.95], range: true, bras: 0.68 },
+];
+const LIBRE_A_DEUX = new Set(['assis', 'toilette', 'debout', 'pain', 'guette', 'rate', 'apres']);
+const OU_A = { S: null, x: 0, z: 0 }, OU_B = { S: null, x: 0, z: 0 };
+
+export class Chatte extends Chat {
+  constructor(c) {
+    super(c);
+    this.privee = 0; this.tDuo = 25; this.duo = true; this.tCede = 0; this.versLui = false; this.tFile = 0; this.scenes = 0; // (duo : false, les essais de Mildiou seul)
+    const P = COINS_ESCA[0]; this.x = P.x; this.z = P.z; this.y = P.y; this.h = P.h; this.sur = P;
+  }
+  get graine() { return 733; }
+  get robe() { return ROBE_ESCA; }
+  get txt() { return CHATTE; }
+  get ton() { return 1.22; }
+  get nomMaillage() { return 'chatte'; }
+
+  /* ------------------------------------------------------------ où est un chat, où il va : la fin de son trajet */
+  ou(C, o) {
+    const s = C.etat === 'saut';
+    o.S = s ? C.saut.sur : C.sur; o.x = s ? C.saut.bx : C.cible ? C.cx : C.x; o.z = s ? C.saut.bz : C.cible ? C.cz : C.z;
+    for (const e of C.plan) if (e.t === 'va') { o.x = e.x; o.z = e.z; } else if (e.t === 'saut') { o.S = e.sur || null; o.x = e.x; o.z = e.z; }
+    return o;
+  }
+  // une place (S : un perchoir ; ou un point par terre) prise par Mildiou, ou qu'il va prendre
+  prisePar(S, x, z) {
+    const a = this.autre;
+    if (!a) return false;
+    if (S && a.sur === S) return true;
+    const o = this.ou(a, OU_A);
+    return S ? o.S === S : (!o.S && Math.hypot(o.x - x, o.z - z) < 0.8) || (!a.sur && Math.hypot(a.x - x, a.z - z) < 0.8);
+  }
+  // Mildiou arrive là où elle est (ou va) : elle lui laisse la place
+  ceder() {
+    const a = this.autre;
+    if (!a || a.porte || this.versLui || this.etat === 'contreChat' || this.etat === 'saut' || this.etat === 'porte' || this.etat === 'toise' || this.etat === 'nez' || this.etat === 'poursuit' || this.etat === 'fuit') return;
+    if (this.sur && this.sur.range && this.c.parvis.cache) { this.descendre(); return; }
+    if (a.etat === 'poursuit') return;
+    const m = this.ou(this, OU_B), o = this.ou(a, OU_A), d = Math.hypot(m.x - o.x, m.z - o.z);
+    if (!(m.S ? m.S === o.S && (m.S !== TOIT || d < 1) : !o.S && a.dedans === this.dedans && d < 0.6)) return;
+    if (this.sur) { this.descendre(); return; }
+    this.plan.length = 0;
+    if (this.pointLibre(1.5, 4)) this.aller([{ t: 'va', x: this.px, z: this.pz, v: V_PAS }, { t: 'faire', etat: 'assis', duree: 4 + this.rnd() * 5 }]);
+    else this.faire('assis', 2);
+  }
+  horsDeLautre() {
+    const a = this.autre;
+    if (a && !a.sur && !a.porte && a.g.visible && !this.versLui && this.etat !== 'contreChat') this.horsDeGens(a.x, a.z, this.etat === 'nez' || a.etat === 'nez' ? 0.26 : 0.18, false);
+    // (poussée contre un mur, au coin d'un muret : elle n'y entre pas)
+    SONDE.set(this.x, 0, this.z);
+    if (this.c.col.resoudre(SONDE, 0.07)) { this.x = SONDE.x; this.z = SONDE.z; }
+  }
+
+  /* ------------------------------------------------------------ sa vie */
+  versCoinEsca(K, suite) {
+    if ((K.range && this.c.parvis.cache) || !this.libre(K.sol[0], K.sol[1], 0.15)) return false;
+    this.aller([{ t: 'va', x: K.sol[0], z: K.sol[1], v: V_PAS, h: Math.atan2(K.x - K.sol[0], K.z - K.sol[1]) }, { t: 'saut', x: K.x, y: K.y, z: K.z, sur: K, prepa: 0.45 }, ...suite(K.h + (this.rnd() < 0.5 ? 0 : PI))]);
+    return true;
+  }
+  choisir() {
+    if (this.dePlan && this.plan.length) { this.suivant(); return; }
+    const r = this.rnd(), m = this.m24, nuit = m >= 1110 || m < 420, joueur = this.aPied && this.dJ < 8 && this.privee > 0;
+    this.versLui = false; this.versChien = false;
+    // les portes ouvertes : à la maison, au calme
+    if (this.fete) {
+      if (this.dedans) { if (this.sur || r < 0.4) this.faire(this.sur ? 'dort' : 'toilette', 20 + this.rnd() * 30); else this.versCoin('canape', 'dort', 60 + this.rnd() * 60); return; }
+      if (this.sur) { this.descendre(); return; }
+      if (this.entrerMaison()) return;
+      this.faire('assis', 4); return;
+    }
+    if (this.dedans) { this.choisirDedans(r, nuit, joueur); return; }
+    const S = this.sur, a = this.autre;
+    if (S) {
+      // (le toit : pas par les palox si Mildiou y passe)
+      if (S === TOIT && a && a.sur !== TOIT && a.z < -69) { this.faire('guette', 6); return; }
+      if (S.nom !== 'muret' && r < (nuit ? 0.35 : 0.72)) {
+        const k = this.rnd();
+        if (S === TOIT && k < 0.5) { this.aller([{ t: 'va', x: -75 + this.rnd() * 14, z: k < 0.3 ? -87 : -84.5 + (this.rnd() - 0.5) * 5, v: V_PAS }, { t: 'faire', etat: 'guette', duree: 10 + this.rnd() * 20 }]); return; }
+        if (k < (nuit ? 0.2 : 0.6)) this.faire(k < 0.35 ? 'dort' : 'pain', 25 + this.rnd() * 50); else this.faire(k < 0.8 ? 'toilette' : 'assis', 7 + this.rnd() * 9);
+        return;
+      }
+      this.descendre(); return;
+    }
+    if (joueur && this.calin > 0.5 && r < 0.5) { this.calin = 0; if (this.rnd() < 0.7) this.frotter(); else this.suivre(); return; }
+    // la nuit surtout : le toit du hangar, sa silhouette sur le faîtage
+    if (this.tToit <= 0 && this.rnd() < (nuit ? 0.4 : 0.08) && !(a && (a.z < -69 || this.ou(a, OU_A).z < -69))) { this.versToit(); return; }
+    if (!nuit && r < 0.15 && !(a && a.proie) && this.chasser()) return;
+    const k = this.rnd();
+    if (k < (nuit ? 0.18 : 0.6)) {
+      const i = Math.floor(this.rnd() * COINS_ESCA.length), suite = h => [{ t: 'faire', etat: this.rnd() < 0.65 ? 'dort' : 'pain', duree: 40 + this.rnd() * 70, h }];
+      for (let n = 0; n < COINS_ESCA.length; n++) if (this.versCoinEsca(COINS_ESCA[(i + n) % COINS_ESCA.length], suite)) return;
+    }
+    if (k < 0.8 && this.pointLibre(4, 16)) {
+      const q = this.rnd(); // (elle rase les murs, au pas ; la nuit, un petit trot)
+      this.aller([{ t: 'va', x: this.px, z: this.pz, v: nuit && q < 0.5 ? V_TROT : V_PAS }, { t: 'faire', etat: q < 0.35 ? 'assis' : q < 0.7 ? 'toilette' : 'etire', duree: q < 0.7 ? 5 + this.rnd() * 8 : 2.6 }]); return;
+    }
+    if (k < (nuit ? 0.92 : 0.84) && !(a && Math.hypot(a.x - CHATIERE_M.x, a.z - CHATIERE_M.z) < 2) && this.entrerMaison()) return;
+    this.faire('toilette', 7 + this.rnd() * 7);
+  }
+  // dans la maison : jamais le coin où Mildiou est, ni celui où il va
+  versCoin(nom, etat, duree) {
+    const pris = n => { const K = COINS_CHAT.find(k => k.nom === n); return this.prisePar(K.perche ? K : null, K.x, K.z); };
+    if (pris(nom)) { nom = ['canape', 'fenetre', 'tapis', 'cuisine', 'fauteuil'].find(n => !pris(n)); etat = 'pain'; }
+    return super.versCoin(nom, etat, duree);
+  }
+  placerHeure(m, jour) {
+    const nuit = m >= 1140 || m < 420, L = COINS_ESCA.filter(K => !(K.range && this.c.parvis.cache)), K = nuit || Number.isNaN(this.jourVu) ? L[0] : L[Math.floor(hache(jour, 23) * L.length)];
+    this.jourVu = jour; this.versLui = false;
+    this.sur = K; this.x = K.x; this.z = K.z; this.y = K.y; this.h = K.h;
+    this.tEtat = 0; this.duree = 15 + this.rnd() * 30;
+    if (nuit || this.rnd() < 0.5) { this.etat = 'guette'; this.poser(PAIN); } else { this.etat = 'dort'; this.poser(ROND); }
+  }
+  get jourVu() { return this._jour ?? NaN; }
+  set jourVu(v) { this._jour = v; }
+  // la nuit au lit : une fois sur deux, elle a dormi sur le canapé (Mildiou a le fauteuil) ; l'autre, elle a couru les toits
+  nuitMaison(minutes) {
+    const jour = Math.floor(minutes / 1440);
+    if (this.etat === 'porte' || hache(jour, 29) < 0.5) return;
+    const K = COINS_CHAT.find(k => k.nom === 'canape');
+    this.minPrec = minutes; this.m24 = ((minutes % 1440) + 1440) % 1440; this.dedans = true;
+    this.plan.length = 0; this.cible = false; this.v = 0; this.sansMurs = false; this.versLui = false;
+    this.sur = K; this.x = K.x; this.z = K.z; this.y = K.y; this.h = K.h;
+    this.etat = 'dort'; this.tEtat = 0; this.duree = 30 + this.rnd() * 40; this.poser(ROND); this.replacerPieds();
+  }
+  prise() { super.prise(); this.privee++; this.versLui = false; }
+  // le chien trop près : elle ne bouge pas, lui fait face et le gifle ; il s'assoit (chien.js : remis)
+  devantChien(ch) {
+    this.faire('gifle', 1.6, Math.atan2(ch.x - this.x, ch.z - this.z)); this.tGifle = 0.55;
+    this.son('feule', this.kSon()); this.c.hud.bulle(this.etq, this.txt.bulles.feule, 1.4);
+  }
+
+  /* ------------------------------------------------------------ à deux */
+  // après un feulement, après une fuite : un de ses coins à elle (le muret, le banc, les barriques sont à Mildiou)
+  apresFeule(suite = h => [{ t: 'faire', etat: 'guette', duree: 12, h }]) {
+    this.versLautreFeule = false;
+    for (const K of COINS_ESCA) if (!this.dedans && this.versCoinEsca(K, suite)) { if (this.etat === 'va') this.allure = V_TROT * 1.6; return true; }
+    this.faire('rate', 5); return true;
+  }
+  apresFuite() { return this.apresFeule(); }
+  allerCoin(nom) { return this.versCoinEsca(COINS_ESCA.find(K => K.nom === nom), h => [{ t: 'faire', etat: 'dort', duree: 600, h }]); } // (essais)
+  // Mildiou est-il libre pour une scène (rien en cours, par terre, le joueur pas sur lui)
+  disponible(C) { return C.m && C.g.visible && !C.porte && !C.menace && !C.fete && !C.sur && !C.plan.length && !C.cible && LIBRE_A_DEUX.has(C.etat) && !(C.aPied && C.dJ < 2.4); }
+  scene() {
+    const a = this.autre;
+    if (!a || !a.m || !a.g.visible || this.dedans !== a.dedans || this.sur === TOIT) return false;
+    // il dort : elle va se coucher contre lui
+    if ((a.etat === 'dort' || a.etat === 'pain' || a.etat === 'contre') && (!a.sur || a.sur.nom === 'muret') && (a.etat === 'contre' || a.duree - a.tEtat > 10 + this.dLautre() * 1.1) && !(a.aPied && a.dJ < 1.5)) return this.contreLui();
+    // (d'un de ses coins, éveillée, elle en descend pour aller le voir)
+    const S = this.sur, bas = S && S.sol ? [{ t: 'saut', x: S.sol[0], y: this.solIci(S.sol[0], S.sol[1]), z: S.sol[1], prepa: 0.2 }] : [];
+    if ((S && !S.sol) || this.etat === 'dort' || !this.disponible(a) || this.dLautre() > 22) return false;
+    // elle vient s'asseoir devant lui
+    const h = Math.atan2(this.x - a.x, this.z - a.z);
+    for (const da of [0, 0.6, -0.6, 1.2, -1.2, 2, -2]) {
+      const x = a.x + Math.sin(h + da) * 1.05, z = a.z + Math.cos(h + da) * 1.05;
+      if (!this.libre(x, z, 0.16)) continue;
+      const d = this.dLautre(), va = { t: 'va', x, z, v: d > 5 ? V_TROT : V_PAS, h: Math.atan2(a.x - x, a.z - z) };
+      a.faire('assis', d * 1.6 + 8, h); // (il la voit venir : il s'assoit et l'attend)
+      this.aller([...bas, ...(this.dedans ? this.cheminDedans(x, z).slice(0, -1) : []), va, { t: 'faire', etat: 'toise', duree: 4.5 + this.rnd() * 2.5 }]);
+      return true;
+    }
+    return false;
+  }
+  // se coucher contre lui : par terre, le long de son dos ; sur le muret, à sa suite ; contre le chien, de l'autre côté
+  contreLui() {
+    const a = this.autre, faire = h => ({ t: 'faire', etat: 'contreChat', duree: 300, h });
+    const plan = [];
+    if (this.sur) {
+      if (!this.sur.sol) return false;
+      plan.push({ t: 'saut', x: this.sur.sol[0], y: this.solIci(this.sur.sol[0], this.sur.sol[1]), z: this.sur.sol[1], prepa: 0.2 });
+    }
+    if (a.sur) {
+      const s = this.x > a.x ? 1 : -1, z = COUR.z1 - 0.05, M = a.sur;
+      for (const c of [s, -s]) {
+        const x = a.x + c * 0.34;
+        if (x < Math.max(M.x0, COUR.x0) + 0.2 || x > Math.min(M.x1, COUR.x1) - 0.2) continue;
+        for (const e of [0.3, 0.9, 1.6]) if (this.libre(x + c * e, z, 0.16)) {
+          this.aller([...plan, { t: 'va', x: x + c * e, z, v: V_PAS, h: 0 }, { t: 'saut', x: x + c * e, y: M.y, z: M.z, sur: M }, { t: 'va', x, z: M.z, v: 0.3, h: a.h }, faire(a.h)]);
+          this.versLui = true; return true;
+        }
+      }
+      return false;
+    }
+    const ch = this.c.chien, C = a.etat === 'contre' && ch ? ch : a, R = C === ch ? 0.36 : 0.27, c = Math.cos(C.h), s = Math.sin(C.h);
+    for (const k of C === ch ? [-1] : [1, -1]) {
+      const x = C.x + c * R * k, z = C.z - s * R * k;
+      if (!this.libreDecor(x, z, 0.1)) continue;
+      const h = C.h + (k > 0 ? PI : 0);
+      this.aller([...plan, ...(this.dedans ? this.cheminDedans(x, z).slice(0, -1) : []), { t: 'va', x, z, v: V_PAS, h }, faire(h)]);
+      this.versLui = true; return true;
+    }
+    return false;
+  }
+  // ils se sont toisés : nez à nez, une course, ou un feulement
+  finADeux() {
+    const a = this.autre, r = this.rnd();
+    if (this.etat === 'nez') { a.faire('toilette', 4 + a.rnd() * 3); if (r < 0.6 || !this.detaler()) this.faire('toilette', 5 + r * 4); return; }
+    if (r < 0.34) {
+      const d = Math.max(0.01, this.dLautre()), x = a.x + (this.x - a.x) / d * 0.47, z = a.z + (this.z - a.z) / d * 0.47;
+      a.faire('nez', 4.5, a.versLautre());
+      this.faire('nez', 4, this.versLautre()); this.cible = true; this.cx = x; this.cz = z; this.allure = 0.35; this.hFin = this.versLautre();
+      return;
+    }
+    if (r < 0.8) { const F = r < 0.62 ? this : a; if (!this.dedans && F.detaler(2 + (this.rnd() < 0.4 ? 1 : 0))) { this.son('mraou', this.kSon() * 0.6); return; } }
+    a.tFeule = Math.max(a.tFeule, 5);
+    this.versLautreFeule = true; this.faire('feule', 1.4, this.versLautre() + 0.9); this.son('feule', this.kSon()); this.c.hud.bulle(this.etq, this.txt.bulles.feule, 1.3);
+    a.faire('rate', 4 + a.rnd() * 3);
+  }
+  comportement(dt, c) {
+    // sauvage tant qu'on ne l'a pas prise une fois dans les bras : elle ne vient pas saluer
+    if (!this.privee) this.tSalut = 9;
+    if (this.etat === 'gifle' && this.tGifle > 0 && (this.tGifle -= dt) <= 0) { const ch = this.c.chien; if (ch && ch.remis) ch.remis(this.x, this.z); }
+    const a = this.autre;
+    // arrivée devant lui : ils se toisent, s'il est toujours là
+    if (this.etat === 'toise' && this.tEtat < 0.2 && a && a.etat !== 'toise') {
+      if (this.disponible(a) && this.dLautre() < 1.7) { a.plan.length = 0; a.faire('toise', this.duree + 0.6, a.versLautre()); this.scenes++; }
+      else { this.faire('assis', 4); this.tDuo = 12; }
+    }
+    // couchée contre lui : il dort un peu plus longtemps, il a chaud
+    if (this.etat === 'contreChat' && this.tEtat < 0.2 && a && a.etat !== 'contre') { a.duree = Math.max(a.duree, a.tEtat + 35); this.tEtat = 0.2; this.scenes++; }
+    if ((this.tCede -= dt) <= 0) { this.tCede = 0.4; this.ceder(); }
+    if (this.duo && a && !this.fete && (this.tDuo -= dt) <= 0) {
+      const libre = !this.porte && !this.menace && !this.plan.length && !this.cible && this.etat !== 'saut' && this.etat !== 'contreChat' && this.etat !== 'gifle' && this.etat !== 'poursuit' && !(this.aPied && this.dJ < 2.4);
+      this.tDuo = libre && this.scene() ? 70 + this.rnd() * 90 : 6;
+    }
+    super.comportement(dt, c);
   }
 }
