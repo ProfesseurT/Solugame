@@ -1219,10 +1219,11 @@ export const son = {
   // le chat (chat.js) : il miaule (une voix qui passe du « i » au « a » puis au « ou »), râle (« mraou »), roucoule
   // (« mrrp », roulé), ronronne (un souffle grave battu 25 fois par seconde ; un appel : une respiration, environ 1 s), feule
   // (un souffle aigu, un crachat au début) ; ses sauts et ses atterrissages
-  chat(nom, k) {
+  chat(nom, k, ton = 1) { // (ton : la voix d'Esca, plus haute)
     if (!ctx || !actif || k < 0.02) return;
     const t = ctx.currentTime;
     const voix = (t0, dur, f0, f1, f2, F0, F1, F2, vol, rugueux = 0) => {
+      f0 *= ton; f1 *= ton; f2 *= ton; F0 *= ton; F1 *= ton; F2 *= ton;
       const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
       o.type = 'sawtooth'; fl.type = 'bandpass'; fl.Q.value = 3.5;
       o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f1, t0 + dur * 0.35); o.frequency.linearRampToValueAtTime(f2, t0 + dur);

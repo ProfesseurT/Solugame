@@ -128,6 +128,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'travaux', '390x844', 'travaux']).then(r => ({ ...r, nom: 'les travaux du domaine (travaux.js : les six missions annexes du métier, le tableau du chai, l\'appli Missions, les succès, la sauvegarde)' })),
   // (12/12/2026 : le chat du domaine, le dérapage à vélo)
   lancer(['scripts/essai.mjs', 'chat', '1280x800', 'chat']).then(r => ({ ...r, nom: 'le chat du domaine (sa vie, la touche E : dans les bras et caressé, le toit du hangar, le capot tiède, les moineaux, le chien, les véhicules, la nuit, le cadeau)' })),
+  lancer(['scripts/essai.mjs', 'chatte', '1280x800', 'chatte']).then(r => ({ ...r, nom: 'Esca, la chatte noire (ses coins, dans les bras, à deux avec Mildiou, le chien giflé, la maison, jamais au même endroit)' })),
   lancer(['scripts/essai.mjs', 'velo-derapage', '1280x800', 'velo-derapage']).then(r => ({ ...r, nom: 'le dérapage à vélo (frein à main, le pied posé, la trace, le crissement, la chute, la conduite assistée)' })),
   lancer(['scripts/essai.mjs', 'cuma', '1280x720', 'cuma']).then(r => ({ ...r, nom: 'la CUMA (les balises et panneaux de la route de la coopérative renversés et remis, les machines prises, empruntées, volées, rendues le matin, la sauvegarde)' })),
   lancer(['scripts/essai.mjs', 'vrac', '1280x800', 'vrac']).then(r => ({ ...r, nom: 'mission 5, le vin en vrac (Le bureau, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule, la réception, la DRM, la nuit, la reprise)' })),

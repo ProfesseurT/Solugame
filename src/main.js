@@ -32,7 +32,7 @@ import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, ouvertLe, dateJeu, jourDe, heureDe, majuscule, typographie, quandDomaine, nomDomaine, nommerDomaine, domaine } from './outils.js';
 import { Pilote, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
-import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
+import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, CHATTE, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste } from './qualite.js';
 import { Rendu } from './rendu.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
@@ -49,7 +49,7 @@ import { Clients } from './clients.js';
 import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
-import { Chat } from './chat.js';
+import { Chat, Chatte } from './chat.js';
 import { Maison, MONDE_MAISON, LIT, BITS as BITS_M, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
@@ -1438,18 +1438,28 @@ parvis.chien = chien;
 // et le van (le capot tiède où il va dormir) ; dire : une réplique du joueur ; lacher : il saute des bras
 const VEH_CAPOT = [vTracteur, vVanD];
 let monteDans = null; // (le véhicule où l'on monte : le chat saute du capot)
-const chat = new Chat({
+const reglageChat = (qui) => ({ // (les mêmes branchements pour les deux chats)
   scene, camera, hud, son, col, parvis, chien, modele: () => joueur.m.maillage,
   mobiles: (f) => chien.c.mobiles(f), gens: (f) => chien.c.gens(f),
   capots(f) {
     for (const v of VEH_CAPOT) { const i = VEHICULES.indexOf(v); f(i, v.m.groupe, v.genre, jeu.auVolant && veh === v || gestes.actif && monteDans === v); }
   },
-  dire: (t) => hud.bulle(chat.etqJ, t, 2.6),
-  lacher: () => { const o = chat.porteur; if (joueur.porte === o) joueur.porte = null; o.visible = false; },
+  dire: (t) => hud.bulle(qui().etqJ, t, 2.6),
+  lacher: () => { const o = qui().porteur; if (joueur.porte === o) joueur.porte = null; o.visible = false; },
 });
-parvis.chat = chat;
+const chat = new Chat(reglageChat(() => chat));
+// Esca, la chatte noire (Teddy, 26/12/2026) : la même classe, sa robe, ses coins, son caractère (chat.js : Chatte)
+const chatte = new Chatte(reglageChat(() => chatte)); chatte.autre = chat; chat.autre = chatte;
+const chats = [chat, chatte];
+const chatPorte = () => (chat.porte ? chat : chatte.porte ? chatte : null); // (celui qu'on tient : un seul à la fois)
+// celui qu'on peut prendre, le plus près s'ils sont deux
+function chatPrenable(p) {
+  const a = chat.action(p), b = chatte.action(p);
+  return a && b ? (Math.hypot(p.x - chat.x, p.z - chat.z) <= Math.hypot(p.x - chatte.x, p.z - chatte.z) ? chat : chatte) : a ? chat : b ? chatte : null;
+}
+parvis.chats = chats;
 // la maison du domaine, visitable (maison.js) : sa porte, ses pièces, son lit (on y dort), la caméra dedans, ce qui y vit
-const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chat, monde: MONDE_MAISON,
+const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chats, monde: MONDE_MAISON,
   regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin), pc,
   lampesDehors: () => solu.lum, bas: () => paliers.q.bas, // (UNI.uLampes rendu à Solumatic quand l'intérieur n'est plus dessiné ; les petits objets cachés aux paliers bas)
   // (l'ordinateur de la maison : le chèque se dépose d'abord au bureau du chai ; le jour J, l'ordinateur est sur le parvis)
@@ -1649,7 +1659,7 @@ function auVolant(v) {
 }
 // On monte (gestes.js : on va à la portière ou au marchepied, on s'installe), puis le moteur démarre
 function monter(v) {
-  if (chat.porte) chat.lacher(); // (le chat dans les bras : il saute)
+  { const ch = chatPorte(); if (ch) ch.lacher(); } // (un chat dans les bras : il saute)
   if (gestes.actif) return;
   veh = v; tr = v.p; tm = v.m; v.aPrendre = false;
   ctrl.relacher();
@@ -2130,7 +2140,7 @@ function agir() {
   if (rencontres.agir()) return; // (on nous pose une question : E, la première réponse ; rencontres.js)
   if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
   if (chariots.tenu) { chariots.lacher(); return; } // (un chariot du Grand Panier dans les mains : on le lâche d'abord)
-  if (chat.porte) { actionChat('poser'); return; } // (le chat dans les bras : on le pose d'abord)
+  if (chatPorte()) { actionChat('poser', chatPorte()); return; } // (le chat dans les bras : on le pose d'abord)
   // mission 4 : prendre le portable du bureau, le poser à la table de la caisse, tenir la caisse ; le portable dans les
   // mains, on ne fait rien d'autre que passer une porte (le poser d'abord)
   if (portesOuvertes.actif) {
@@ -2154,7 +2164,7 @@ function agir() {
   if (dansable()) { danser(); return; } // la soirée des portes ouvertes : sur la piste (avant la porte de la maison, toute proche)
   if (maison.agir()) return; // la porte de la maison du domaine, son lit : on y dort (maison.js ; pas pendant la fête : mission4.js)
   if (chien.caressable(joueur.pos)) { caresser(); return; }
-  { const ac = !jeu.auVolant && avecChat() && chat.action(joueur.pos); if (ac) { actionChat(ac); return; } }
+  { const ch = !jeu.auVolant && avecChat() && chatPrenable(joueur.pos); if (ch) { actionChat('prendre', ch); return; } }
   if (!jeu.dedans && chariots.agir(joueur, jeu.minutes)) { ctrl.relacher(); return; } // (le pousser, le relever, en prendre un à l'abri)
   const v = vehiculeProche();
   if (v) { monter(v); return; }
@@ -2172,17 +2182,17 @@ function caresser() { ctrl.relacher(); succes.compter('caresses'); gestes.caress
 // Le chat (chat.js) : le caresser (agenouillé, ou debout s'il est sur le muret), le prendre dans les bras juste après (il se
 // laisse faire), le poser devant soi
 const TENIR_CHAT = new THREE.Vector3(0, 1.15, 0.25), placeChat = { x: 0, z: 0, h: 0 }, ptChat = new THREE.Vector3();
-const repliqueChat = (L) => L[Math.floor(chat.rnd() * L.length)];
+const repliqueChat = (ch, quoi) => { const L = ch.txt[quoi]; return L[Math.floor(ch.rnd() * L.length)]; };
 let chatParle = false; // (dans les bras : ce qu'on lui dit en le caressant, une fois)
 const CHAT_ETQ_S = 3.5; // (dans les bras, « Poser le chat » au-dessus de la tête, ces secondes-là ; la réplique vient à 4 s)
-function actionChat(ac) {
+function actionChat(ac, chat) {
   ctrl.relacher();
   const o = chat.porteur;
   if (ac === 'prendre') {
     if (o.parent !== joueur.m.groupe) { joueur.m.groupe.add(o); o.scale.setScalar(1 / joueur.m.echelle); }
     chat.debutPrise(joueur.pos.x, joueur.pos.z, placeChat);
-    gestes.lancer([...gestes.allerA(() => placeChat, () => placeChat.h), gestes.prendreObjet(o, w => chat.centre(w), TENIR_CHAT, () => { chat.prise(); succes.gagner('chat'); }, 0.8),
-      { action: () => chat.c.dire(repliqueChat(CHAT.bras)) }], () => {});
+    gestes.lancer([...gestes.allerA(() => placeChat, () => placeChat.h), gestes.prendreObjet(o, w => chat.centre(w), TENIR_CHAT, () => { chat.prise(); if (chat !== chatte) succes.gagner('chat'); }, 0.8),
+      { action: () => chat.c.dire(repliqueChat(chat, 'bras')) }], () => {});
     return;
   }
   // poser : devant soi, au sol (ou sur le muret, si l'on est contre)
@@ -2201,7 +2211,8 @@ function toucher(tp) {
     if (tp.x > r.left - 12 && tp.x < r.right + 12 && tp.y > r.top - 12 && tp.y < r.bottom + 12) { agir(); return; }
   }
   // le chat dans les bras, son étiquette partie : toucher le personnage (ou le chat) le pose
-  if (chat.porte && !jeu.auVolant && avecChat() && !joueur.service) {
+  const tenu = chatPorte();
+  if (tenu && !jeu.auVolant && avecChat() && !joueur.service) {
     proj.set(joueur.pos.x, joueur.pos.y + 1.15, joueur.pos.z).project(camera);
     const sx = (proj.x + 1) / 2 * largeur, sy = (1 - proj.y) / 2 * hauteurE;
     if (proj.z < 1 && Math.hypot(sx - tp.x, sy - tp.y) < 110) { agir(); return; }
@@ -2251,7 +2262,7 @@ function sauterJ() {
   joueur.bondir(col);
 }
 function geneSaut(x, z, xb, zb) {
-  if (!chat.porte && (Math.hypot(chat.x - x, chat.z - z) < 0.8 || Math.hypot(chat.x - xb, chat.z - zb) < 0.7)) return true;
+  for (const ch of chats) if (!ch.porte && (Math.hypot(ch.x - x, ch.z - z) < 0.8 || Math.hypot(ch.x - xb, ch.z - zb) < 0.7)) return true;
   return Math.hypot(chien.x - x, chien.z - z) < 0.9 || Math.hypot(chien.x - xb, chien.z - zb) < 0.9;
 }
 
@@ -2305,7 +2316,7 @@ const rencontres = new Rencontres({ jeu, hud, son, camera, joueur,
   enJeu: () => etat === 'jeu' && !isoles && !jeu.dedans && !photo.actif,
   vehicule: () => (jeu.auVolant ? tr : null), genre: () => veh.genre,
   gagnees: () => SAUVE.gagnees, mission: () => (vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'),
-  chat: () => chat.porte, bete: i => (i === 0 && chien.g.visible ? chien : null), renverses: () => mobilier.stats.renverses,
+  chat: () => (chat.porte ? 'chat' : chatte.porte ? 'chatte' : null), bete: i => (i === 0 && chien.g.visible ? chien : null), renverses: () => mobilier.stats.renverses,
   heros: () => choixHeros, garder: () => !SAUVE.fige, manette: () => ctrl.manette });
 // la taille de la vigne (taille.js) : à pied dans un rang du domaine, « Tailler » sur le cep devant soi ; une activité libre
 const taille = new Taille({ jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, sol: relief.sol, ego: () => (jeu.auVolant ? tr.pos : joueur.pos), libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' });
@@ -2611,13 +2622,15 @@ function bourg(dtm, ego) {
   parvis.maj(dtm, PARVIS_C);
   chien.maj(dtm, PARVIS_C);
   // le chat : les portes ouvertes comme le chien ; dans les bras, il saute si l'on monte, entre, ou prend autre chose
-  chat.fete = chien.fete;
-  if (chat.porte && (jeu.auVolant || !avecChat() || (joueur.porte !== chat.porteur && !gestes.actif))) chat.lacher();
-  chat.maj(dtm, PARVIS_C);
+  for (const ch of chats) {
+    ch.fete = chien.fete;
+    if (ch.porte && (jeu.auVolant || !avecChat() || (joueur.porte !== ch.porteur && !gestes.actif))) ch.lacher();
+    ch.maj(dtm, PARVIS_C);
+  }
   // dans les bras, on le caresse (arrêté : anim.js) ; au bout de quelques secondes, on lui parle
-  const caresseChat = chat.porte && joueur.porte === chat.porteur && !gestes.actif;
-  joueur.caresseBras = caresseChat; chat.caresseBras = caresseChat && Math.abs(joueur.vr) < 0.2 ? 1 : 0;
-  if (!chat.porte) chatParle = false; else if (caresseChat && chat.tPorte > 4 && !chatParle) { chatParle = true; succes.gagner('calin'); chat.c.dire(repliqueChat(CHAT.caresse)); }
+  const tenu = chatPorte(), caresseChat = !!tenu && joueur.porte === tenu.porteur && !gestes.actif;
+  joueur.caresseBras = caresseChat; for (const ch of chats) ch.caresseBras = caresseChat && ch === tenu && Math.abs(joueur.vr) < 0.2 ? 1 : 0;
+  if (!tenu) chatParle = false; else if (caresseChat && tenu.tPorte > 4 && !chatParle) { chatParle = true; if (tenu === chat) succes.gagner('calin'); tenu.c.dire(repliqueChat(tenu, 'caresse')); }
   tonnellerie.maj(dtm, PARVIS_C);
   taille.maj(dtm, temps); // (la brouette à sarments, là où l'on a taillé : rien sinon)
   travaux.maj(dtm, temps); // (les travaux du domaine : ce qui est posé dans le monde, deux fois par seconde)
@@ -2819,7 +2832,7 @@ function dormir(fin = null) {
         horloge(0); succes.compter('nuits');
         if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
-        else chat.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
+        else for (const ch of chats) ch.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
         gps.arreter(true); // (une nuit passe : le guidage du GPS s'efface)
         if (mission.etape === 'dodo') lendemain();
         else if (traitement.etape === 'dodo') surlendemain();
@@ -2904,7 +2917,7 @@ function reperes(dt, ego, cible) {
   if (fa) hud.libeller(etqFete, fa.txt);
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
   const egl = eglise.maj(dt, temps); // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
-  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || chat.porte; // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
+  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !rencontres.enChoix); // (pas pendant qu'on nous pose une question : rencontres.js)
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
@@ -2918,7 +2931,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqDanser, joueur.pos.x, joueur.pos.y + 2.3, joueur.pos.z, dz);
   // la maison du domaine : « Entrer à la maison » devant sa porte, « Sortir » dedans, « Dormir » au bord du lit (pas
   // pendant la fête : mission4.js, refusDormir ; au bord du lit, une phrase dit pourquoi, une fois en arrivant ; maison.js)
-  const dodo = maison.maj(dt, temps, dz || (pcPres && !chat.porte) || !!servable || !!pr); // (le chat dans les bras : on entre avec lui)
+  const dodo = maison.maj(dt, temps, dz || (pcPres && !chatPorte()) || !!servable || !!pr); // (le chat dans les bras : on entre avec lui)
   // un travail du domaine, le tableau du chai (travaux.js) : avant le chien, qui suit partout, et avant de monter (le
   // nettoyeur est à côté du tracteur à laver)
   const tv = travaux.chercher(!dodo && !dz && !pcPres && !pr && !servable && !chariots.tenu && !jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && !gestes.actif && joueur.sautT <= 0 && !jeu.dedans);
@@ -2927,14 +2940,15 @@ function reperes(dt, ego, cible) {
   hud.placer(etqCaresser, chien.x, chien.g.position.y + 1.1, chien.z, caresse);
   // le chat, tout près, à pied : le prendre dans les bras (on l'y caresse) ; dans les bras : le poser
   const libreChat = !tel.ouvert && !joueur.service && !gestes.actif && avecChat() && !jeu.auVolant;
-  const acChat = chat.porte ? (libreChat ? 'poser' : null) : libreChat && !tv && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chat.action(joueur.pos) : null;
-  if (acChat) hud.libeller(etqChat, CHAT.etiquettes[acChat]);
+  const tenuC = chatPorte(), qui = tenuC || (libreChat && !tv && !caresse && !dodo && !dz && !pcPres && !servable && !pr ? chatPrenable(joueur.pos) : null);
+  const acChat = !qui ? null : tenuC ? (libreChat ? 'poser' : null) : 'prendre';
+  if (acChat) hud.libeller(etqChat, qui.txt.etiquettes[acChat]);
   // (par terre : sur son corps, sa bulle au-dessus de lui. Dans les bras, Teddy, 13/12/2026 : « virer le bouton poser le chat
   // qui suit le personnage, on ne voit pas la scène sinon. tu vas mettre le bouton plus haut et il disparaît au bout d'un
   // moment » : au-dessus de la tête, les premières secondes seulement (CHAT_ETQ_S), avant la réplique de la caresse ; E le
   // pose toujours, et au doigt on touche le personnage : toucher)
-  if (chat.porte) hud.placer(etqChat, joueur.pos.x, joueur.pos.y + 2.2, joueur.pos.z, !!acChat && chat.tPorte < CHAT_ETQ_S);
-  else hud.placer(etqChat, chat.g.position.x, chat.g.position.y + 0.3, chat.g.position.z, !!acChat);
+  if (tenuC) hud.placer(etqChat, joueur.pos.x, joueur.pos.y + 2.2, joueur.pos.z, !!acChat && tenuC.tPorte < CHAT_ETQ_S);
+  else { const G = (qui || chat).g.position; hud.placer(etqChat, G.x, G.y + 0.3, G.z, !!acChat); }
   const bete = caresse || !!acChat;
   hud.placer(etqEchantillon, CARTON3.x, CARTON3.y + 0.8, CARTON3.z, habillage.echantillonProche && !tel.ouvert && !pcPres);
   hud.placer(etqPompe, vrac.pompeLieu.x, 1.5, vrac.pompeLieu.z, vrac.pompeProche && !tel.ouvert);
@@ -3129,7 +3143,7 @@ function majTaches() {
   for (const m of voituresM) t.poser(m.position.x, m.position.z, 1.1, 2.25, m.rotation.y, m.position.y);
   parvis.taches(t, ombrePerso);
   chien.taches(t, ombrePerso);
-  chat.taches(t, ombrePerso);
+  for (const ch of chats) ch.taches(t, ombrePerso);
   tonnellerie.taches(t, ombrePerso);
   cooperative.taches(t, ombrePerso);
   village.taches(t, ombrePerso);
@@ -3963,7 +3977,7 @@ window.CL = {
 };
 window.CL.succes = succes; // le carnet (essais : banc carnet)
 window.CL.chien = chien; // le chien du domaine (essais)
-window.CL.chat = chat; // le chat du domaine (essais)
+window.CL.chat = chat; window.CL.chatte = chatte; // les deux chats du domaine (essais)
 window.CL.grange = GRANGE; // la grange du moulin, la Vrille qu'on y prend (essais : banc sport)
 window.CL.chariots = chariots; // les chariots du Grand Panier (essais : banc chariots)
 window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les services techniques (essais : banc poteaux)

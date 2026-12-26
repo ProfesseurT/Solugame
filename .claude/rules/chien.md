@@ -24,3 +24,5 @@ Dessiné et animé à moins de 70 m, son ombre portée à moins de 32 m.
 (12/12/2026) `Forme`, `loft`, `affiner`, `boule`, `cone` exportés : le chat (chat.js) en reprend les volumes. Le chien ne voit pas le chat ; c'est le chat qui le fuit, feule ou dort contre lui (chat.js `contreChien`).
 
 La maison visitable (18/12/2026) : la nuit, dedans, il dort dans son panier devant le feu du séjour (maison.js `PANIER_CHIEN` : `x` le chien, `px` le panier, bord de devant bas), couché, les pattes repliées (sur le flanc, elles dépassaient du panier), la tête basse (`coucherPanier`, `auPanier`) ; dessiné quand la caméra est à moins de 40 m du panier (comme l'intérieur, maison.js `voir`), sa hauteur `PANIER_CHIEN.y` au lieu du relief ; pas de « Caresser » dedans ; au matin il ressort par la porte (`sortir`). Banc `chien` : dans son panier aussitôt rentré, la nuit, à 6 h 40, au réveil après une nuit au lit ; loin, plus dessiné.
+
+(26/12/2026) `remis(x, z)` : la chatte noire l'a giflé (chat.js : `Chatte`), il s'assoit trois à cinq secondes, tourné ailleurs ; rien s'il fuit, si on le caresse ou s'il rentre.

@@ -4587,7 +4587,7 @@ if (scenario === 'habillage') {
         clic('[data-a="lancer:gamma"]');
         log.push(['Gamma 2 s\'ouvre sur « DAE reçus » : le DAE de l\'imprimerie (le Clos 2025 habillé, travail à façon), « Accuser réception » mis en évidence', J.pc.fenetre === 'gamma' && J.pc.gmOnglet === 'recus'
           && gm().includes('Imprimerie Saint-Vincent') && gm().includes('Le Clos 2025 habillé') && gm().includes('retour des bouteilles habillées') && gm().includes('À recevoir') && !!q('[data-a="gm-accuser"].guide')]);
-        clic('[data-a="gm-accuser"]'); CL.step(5);
+        clic('[data-a="gm-accuser"]'); CL.step(20); // (l'objectif au-dessus du portable : recalculé quelques fois par seconde ; à 5 images, le contrôle dépendait du trajet d'avant)
         log.push([`réception accusée (${toastPC()}) : le DAE du retour apuré ; reste Vitisoft, son icône mise en évidence`, H.apure && !H.apurerAFaire && H.intervAFaire && gm().includes('Réception accusée') && !q('[data-a="gm-accuser"]')
           && J.appliPC() === 'vitisoft' && !!q('.pc-t.guide[data-a="tache:vitisoft"]') && (q('#pc-obj')?.textContent || '').includes('Interventions')]);
         clic('[data-a="tache:vitisoft"]'); clic('[data-a="vue:accueil"]');
@@ -7139,9 +7139,11 @@ if (scenario === 'chien') {
 if (scenario === 'chat-planche') {
   // le chat de près, pour juger son dessin (pas dans verifie) : de profil debout, assis de trois quarts, la tête, en pain,
   // en boule, dans les bras (de face et de côté)
+  // (QUI=chatte : Esca ; l'autre, au loin)
   const X = -86, Z = -47;
+  await ev(q => { const a = q === 'chatte' ? CL.chatte : CL.chat, b = a === CL.chat ? CL.chatte : CL.chat; window.TQ = a; CL.chatte.duo = false; b.choisir = function () { this.faire('dort', 600); }; }, process.env.QUI || 'chat');
   const poser = (etat, post, h) => ev(([X, Z, etat, post, h]) => {
-    const C = CL.chat, J = CL.jeu;
+    const C = window.TQ, J = CL.jeu;
     J.minutes = Math.floor(J.minutes / 1440) * 1440 + 12 * 60;
     CL.teleporter(-99, -22, 0); CL.step(5);
     C.sur = null; C.x = X; C.z = Z; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.force = null; C.tPose = 0;
@@ -7159,12 +7161,195 @@ if (scenario === 'chat-planche') {
   await poser('dort', 3, Math.PI / 2);
   await ev(([X, Z]) => { CL.photo(X + 0.4, 0.55, Z + 0.45, X, 0.05, Z); CL.step(2); }, [X, Z]); await capture('boule');
   await ev(([X, Z]) => {
-    const C = CL.chat; C.faire('assis', 600, 0); C.poser(1); CL.step(30);
+    const C = window.TQ; C.faire('assis', 600, 0); C.poser(1); CL.step(30);
     CL.teleporter(X + 0.9, Z, -Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(120);
     const j = CL.joueur, h = j.h; CL.photo(j.pos.x + Math.sin(h) * 1.3, 1.35, j.pos.z + Math.cos(h) * 1.3, j.pos.x, 1.12, j.pos.z); CL.step(2);
   }, [X, Z]); await capture('bras-face');
   await ev(() => { const j = CL.joueur, h = j.h + 1.3; CL.photo(j.pos.x + Math.sin(h) * 1.2, 1.3, j.pos.z + Math.cos(h) * 1.2, j.pos.x, 1.12, j.pos.z); CL.step(2); }); await capture('bras-cote');
   await ev(() => { CL.photo(); const j = CL.joueur; CL.step(2); }); await capture('bras-jeu');
+}
+
+if (scenario === 'chatte') {
+  // Esca, la chatte noire (chat.js : Chatte ; Teddy, 26/12/2026 : « ajoute une chatte noire dans le domaine ») : sa vie et ses
+  // coins à elle, jamais au même endroit que Mildiou ; dans les bras, une seule étiquette ; à deux (contre lui, face à face,
+  // la course) ; le chien giflé ; la maison ; les portes ouvertes ; ses yeux la nuit
+  const lot = async f => { for (const [msg, c] of await ev(f)) ok(c, msg); };
+  await ev(() => {
+    const V = CL.camera.position.constructor;
+    window.TE = {
+      V, etq: t => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden && e.textContent.startsWith(t)).length,
+      heure(h) { const J = CL.jeu; J.minutes = Math.floor(J.minutes / 1440) * 1440 + h * 60; CL.step(1); },
+      poser(C, x, z, h, etat = 'assis', p = 1, duree = 60) {
+        C.sur = null; C.x = x; C.z = z; C.y = 0; C.h = h; C.v = 0; C.cible = false; C.plan.length = 0; C.menace = false; C.tPose = 0; C.dedans = CL.dansMaison(x, z, 0); C.versLui = false;
+        C.faire(etat, duree, h); C.poser(p); C.replacerPieds(); C.tFeule = 30; C.tSalut = 60; C.calin = 0; CL.step(3);
+      },
+      loin() { CL.teleporter(-99, -22, 0); CL.step(3); },
+      d: () => Math.hypot(CL.chat.x - CL.chatte.x, CL.chat.z - CL.chatte.z),
+    };
+  });
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [];
+    CL.jouer(); CL.step(90);
+    log.push([`Esca est là, dessinée (${E.m && E.m.nTri} triangles), noire, sur la pierre du pressoir au début de la partie (${E.sur && E.sur.nom}) ; Mildiou sur son muret (${M.sur && M.sur.nom})`, !!E.m && E.g.visible && E.sur && E.sur.nom === 'pressoir' && M.sur && M.sur.nom === 'muret']);
+    const a = E.m.maillage.geometry, b = M.m.maillage.geometry;
+    log.push(['la géométrie partagée : les normales, les os, l\'index du même modèle ; à elle, sa robe et sa silhouette', a.index === b.index && ['normal', 'uv', 'aMat', 'skinIndex', 'skinWeight'].every(n => a.attributes[n] === b.attributes[n]) && a.attributes.color !== b.attributes.color && a.attributes.position !== b.attributes.position && E.m.maillage.material === M.m.maillage.material]);
+    return log;
+  });
+  // leur vie, le jour puis la nuit : jamais au même endroit, jamais dans le décor
+  // (GRAINES=5 : cinq autres vies, d'autres tirages)
+  for (let g = 0; g <= (+process.env.GRAINES || 0); g++) for (const [nom, h] of [['le jour', 10], ['la nuit', 21]]) await lot(new Function(`
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [], P = new T.V();
+    T.ouD = ''; if (${g}) { let q = ${g} * 7919 + ${h}; E.rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; }
+    T.heure(${h}); CL.teleporter(-92, -60, 2.6); CL.step(3);
+    const et = new Set(), per = new Set(), duo = {}; let dedans = 0, meme = 0, nan = 0, n = 0, pire = 9, quand = '';
+    let suite = 0;
+    for (let i = 0; i < 8 * 3600; i++) {
+      if (i % 1200 === 0) CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + ${h} * 60;
+      CL.step(1); et.add(E.etat); if (E.sur) per.add(E.sur.nom); if (E.dedans) per.add('la maison');
+      if (['toise', 'nez', 'contreChat', 'poursuit'].includes(E.etat)) duo[E.etat] = (duo[E.etat] || 0) + 1 / 60;
+      if (M.etat === 'poursuit') duo['poursuivie'] = (duo['poursuivie'] || 0) + 1 / 60;
+      if (!Number.isFinite(E.x + E.y + E.z + E.g.position.y + M.x + M.z)) nan++;
+      if (!E.sur && E.etat !== 'saut' && !E.sansMurs && !E.dedans) { n++; P.set(E.x, 0, E.z); if (CL.col.resoudre(P, 0.05)) { dedans++; if (!T.ouD) T.ouD = [E.x.toFixed(2), E.z.toFixed(2), E.etat, 'image ' + i].join(' '); } }
+      const d = T.d(), ensemble = E.etat === 'contreChat' || E.versLui;
+      if (!ensemble && E.dedans === M.dedans && Math.abs(E.y - M.y) < 0.4 && d < 0.3) { suite++; if (suite > 90) meme++; } else suite = 0;
+      if (!ensemble && Math.abs(E.y - M.y) < 0.4 && d < pire) { pire = d; quand = E.etat + ' / ' + M.etat; }
+    }
+    log.push(['${nom}, huit minutes de vie : ' + [...et].join(', ') + ' ; ses coins : ' + [...per].join(', ') + ' ; à deux : ' + (Object.entries(duo).map(([k, v]) => k + ' ' + v.toFixed(0) + ' s').join(', ') || 'rien'), et.size >= 5 && per.size >= 1 && nan === 0]);
+    log.push(['${nom} : jamais dans une boîte du décor (' + dedans + ' images sur ' + n + (T.ouD ? ', la première : ' + T.ouD : '') + ') ; jamais deux chats au même endroit (le plus près : ' + pire.toFixed(2) + ' m, ' + quand + ' ; ' + meme + ' images)', dedans === 0 && meme === 0]);
+    return log;`));
+  // dans les bras
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [], j = CL.joueur;
+    E.duo = false; T.heure(12);
+    T.poser(M, -92, -50, 0, 'assis', 1, 900); T.poser(E, -90.6, -50, 0, 'assis', 1, 900);
+    CL.teleporter(-91.0, -51.0, 0); CL.step(5);
+    log.push([`les deux tout près : une seule étiquette, pour la plus proche (chatte ${T.etq('Prendre la chatte')}, chat ${T.etq('Prendre le chat')})`, T.etq('Prendre la chatte dans les bras') === 1 && T.etq('Prendre le chat') === 0]);
+    CL.agir(); CL.finirGeste(); CL.step(20);
+    log.push([`E : Esca dans les bras (${E.etat}), pas Mildiou (${M.etat}) ; « Poser la chatte »`, E.porte && !M.porte && j.porte === E.porteur && T.etq('Poser la chatte') === 1 && T.etq('Prendre') === 0]);
+    let ron = false, dit = '';
+    for (let i = 0; i < 360; i++) { CL.step(1); ron = ron || E.ronronne; if (!E.etqJ.el.hidden) dit = E.etqJ.el.textContent; }
+    log.push([`caressée : elle ronronne (${ron}), on lui parle (« ${dit} »), au féminin et sans « Mildiou, mon grand »`, ron && !!dit && !/matou|pépère|mon grand/.test(dit)]);
+    return log;
+  });
+  await ev(() => { const j = CL.joueur, h = j.h + 0.5; CL.photo(j.pos.x + Math.sin(h) * 1.5, 1.5, j.pos.z + Math.cos(h) * 1.5, j.pos.x, 1.15, j.pos.z); CL.step(1); });
+  await capture('chatte-bras');
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [], j = CL.joueur;
+    CL.photo(); CL.agir(); CL.finirGeste(); CL.step(10);
+    log.push([`posée (${E.etat}), les mains libres`, !E.porte && !j.porte]);
+    // sur la pierre du pressoir
+    T.poser(M, -90, -62, 0, 'dort', 3, 900);
+    E.placerHeure(1200, 0); E.faire('pain', 900); E.tPose = 0; CL.teleporter(-104.3, -51.2, Math.PI); CL.step(20);
+    const la = T.etq('Prendre la chatte'); CL.agir(); CL.finirGeste(); CL.step(10);
+    log.push([`sur la pierre du pressoir, on la prend aussi (étiquette ${la}, ${E.etat})`, la === 1 && E.porte]);
+    CL.monterTouche('van'); CL.step(30);
+    log.push([`dans les bras, on monte dans le van : elle saute (${E.etat})`, !E.porte && !j.porte && CL.jeu.auVolant]);
+    CL.agir(); CL.finirGeste(); CL.step(10);
+    return log;
+  });
+  // à deux
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [];
+    T.loin(); M.choisir = function () { this.faire('dort', 900); };
+    T.poser(M, -90, -50, 0.6, 'dort', 3, 900); T.poser(E, -86, -47, 0, 'assis', 1, 900);
+    const ok1 = E.scene(); let i = 0; for (; i < 1800 && E.etat !== 'contreChat'; i++) CL.step(1);
+    CL.step(240);
+    log.push([`Mildiou dort par terre : elle vient se coucher contre lui (${ok1}, ${(i / 60).toFixed(0)} s, ${E.etat}, à ${T.d().toFixed(2)} m), elle ronronne (${E.ronronne})`, ok1 && E.etat === 'contreChat' && T.d() < 0.4 && T.d() > 0.15 && E.ronronne && M.etat === 'dort']);
+    return log;
+  });
+  await ev(() => { const M = CL.chat, E = CL.chatte, x = (M.x + E.x) / 2, z = (M.z + E.z) / 2; CL.photo(x + 0.7, 0.7, z + 0.8, x, 0.08, z); CL.step(2); }); await capture('chatte-contre');
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [];
+    CL.photo(); T.loin();
+    M.percher('muret', -99, 'dort'); M.duree = 900; T.poser(E, -95, -38, 0, 'assis', 1, 900);
+    const ok1 = E.scene(); let i = 0; for (; i < 2400 && E.etat !== 'contreChat'; i++) CL.step(1);
+    CL.step(240);
+    log.push([`il dort sur le muret : elle y monte, contre lui (${ok1}, ${E.etat}, à ${T.d().toFixed(2)} m, y ${E.y.toFixed(2)})`, ok1 && E.etat === 'contreChat' && E.sur === M.sur && T.d() < 0.45]);
+    return log;
+  });
+  await ev(() => { const M = CL.chat, E = CL.chatte, x = (M.x + E.x) / 2; CL.photo(x + 0.5, 1.75, -34.6, x, 1.18, -33.5); CL.step(2); }); await capture('chatte-muret');
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [];
+    CL.photo(); T.loin(); delete M.choisir;
+    M.faire('etire', 2.6); CL.step(200);
+    log.push([`il se réveille : elle descend (${E.sur ? E.sur.nom : 'à terre'}, ${E.etat})`, E.etat !== 'contreChat']);
+    // face à face, puis chacune des trois fins
+    const fins = {};
+    for (const [nom, r] of [['nez', 0.1], ['course', 0.5], ['course de Mildiou', 0.7], ['feulement', 0.9]]) {
+      T.poser(M, -90, -50, 0.6, 'assis', 1, 900); T.poser(E, -86, -47, 0, 'assis', 1, 900);
+      const ok1 = E.scene(); let i = 0; for (; i < 1800 && M.etat !== 'toise'; i++) CL.step(1);
+      CL.step(120);
+      const f = Math.abs(Math.atan2(Math.sin(E.h - E.versLautre()), Math.cos(E.h - E.versLautre()))), dT = T.d(), deux = E.etat + ' et ' + M.etat;
+      if (nom === 'nez') window.TE.face = [M.x, M.z, E.x, E.z];
+      const rnd = E.rnd; E.rnd = () => r; E.tEtat = 99; CL.step(1); E.rnd = rnd;
+      const et = E.etat, em = M.etat; let vm = 0, dep = 0, x0 = E.x, z0 = E.z;
+      for (let k = 0; k < 900; k++) { CL.step(1); vm = Math.max(vm, E.v, M.v); dep += Math.hypot(E.x - x0, E.z - z0); x0 = E.x; z0 = E.z; }
+      fins[nom] = [et, em, vm];
+      log.push([`face à face (${ok1}, ${deux}, à ${dT.toFixed(2)} m, ${(f * 57.3).toFixed(0)} degrés d'écart) ; la fin « ${nom} » : ${et} / ${em}, jusqu'à ${vm.toFixed(1)} m/s ; 15 s après, ${E.etat} / ${M.etat}`,
+        ok1 && deux === 'toise et toise' && dT < 1.7 && f < 0.3 && (nom === 'nez' ? et === 'nez' && em === 'nez' : nom === 'course' ? et === 'va' && em === 'poursuit' && vm > 2.2 : nom === 'feulement' ? et === 'feule' : et === 'poursuit' && em === 'va' && vm > 2.2) && M.etat !== 'poursuit' && E.etat !== 'poursuit']);
+    }
+    // le joueur vient prendre Mildiou en pleine scène : Esca passe à autre chose
+    T.poser(M, -90, -50, 0.6, 'assis', 1, 900); T.poser(E, -89, -49, 0, 'toise', 1, 30); CL.step(60);
+    const avant = M.etat; M.prise(); CL.step(60); log.push([`en pleine scène (${avant}), on prend Mildiou : elle passe à autre chose (${E.etat})`, avant === 'toise' && E.etat !== 'toise']);
+    M.pose(); CL.step(5);
+    return log;
+  });
+  await ev(() => { const E = CL.chatte, M = CL.chat, T = window.TE; T.poser(M, -90, -50, 0.6, 'assis', 1, 900); T.poser(E, -89.3, -49.2, 0, 'toise', 1, 30); CL.step(90); CL.photo(-88.7, 0.45, -50.7, -89.65, 0.18, -49.6); CL.step(2); }); await capture('chatte-toise');
+  await ev(() => { const E = CL.chatte, M = CL.chat; const r = E.rnd; E.rnd = () => 0.1; E.tEtat = 99; CL.step(1); E.rnd = r; CL.step(130); const x = (E.x + M.x) / 2, z = (E.z + M.z) / 2; CL.photo(x + 0.9, 0.4, z - 0.9, x, 0.2, z); CL.step(2); }); await capture('chatte-nez');
+  await ev(() => { const E = CL.chatte, M = CL.chat, T = window.TE; T.poser(M, -90, -50, 0.6, 'assis', 1, 900); T.poser(E, -89.3, -49.2, 0, 'assis', 1, 900); E.detaler(2); CL.step(75); const x = (E.x + M.x) / 2, z = (E.z + M.z) / 2; CL.photo(x + 1.6, 0.8, z + 1.6, x, 0.2, z); CL.step(1); }); await capture('chatte-course');
+  // le chien, un véhicule, la maison, les portes ouvertes
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [], D = CL.chien;
+    CL.photo(); T.loin(); T.heure(11);
+    M.percher('muret', -101, 'dort'); M.duree = 900;
+    T.poser(E, -92, -46, 0, 'assis', 1, 900); E.tFeule = 0;
+    D.x = -91.2; D.z = -45; D.dehors = true; D.g.visible = true; D.faire('debout', 60); CL.step(4);
+    const et = E.etat; CL.step(50);
+    window.TE.gifle = [E.x, E.z, D.x, D.z];
+    log.push([`le chien trop près : elle le gifle (${et}) sans fuir ; il s'assoit (${D.etat})`, et === 'gifle' && D.etat === 'assis' && Math.hypot(E.x + 92, E.z + 46) < 0.4]);
+    return log;
+  });
+  await ev(() => { const E = CL.chatte, M = CL.chat, D = CL.chien; E.tEtat = 0.5; D.faire('assis', 20); CL.step(10); CL.photo((E.x + D.x) / 2 + 1.5, 0.75, (E.z + D.z) / 2 - 1.1, (E.x + D.x) / 2, 0.25, (E.z + D.z) / 2); CL.step(1); }); await capture('chatte-gifle');
+  await lot(() => {
+    const E = CL.chatte, M = CL.chat, T = window.TE, log = [], v = CL.vehicule('van');
+    CL.photo(); T.loin();
+    T.poser(E, -92, -42, 0, 'assis', 1, 900);
+    let mini = 9, fuit = false; v.p.placer(-104, -42, Math.PI / 2);
+    for (let i = 0; i < 200; i++) { v.p.placer(-104 + i * 0.08, -42, Math.PI / 2); CL.step(1); fuit = fuit || E.etat === 'fuit'; if (!E.sur && E.etat !== 'saut') { const lx = Math.abs(E.z - v.p.pos.z) - 0.97, lz = Math.abs(E.x - v.p.pos.x) - 2.41; mini = Math.min(mini, lx > 0 || lz > 0 ? Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) : Math.max(lx, lz)); } }
+    log.push([`un van fonce sur elle : elle détale (${fuit}), jamais dessous (au plus près ${mini.toFixed(2)} m)`, fuit && mini > 0]);
+    v.p.placer(-108, -60, 0); CL.step(5);
+    // un mois de matins et de soirs : jamais au même endroit ; dans la maison, jamais le même coin
+    let pire = 9, memeCoin = 0; const ou = new Set(), J = CL.jeu, m0 = J.minutes;
+    for (let j = 0; j < 30; j++) for (const h of [7, 13, 21]) {
+      J.minutes = (3 + j) * 1440 + h * 60 + 1; CL.step(1);
+      if (h === 7) for (const C of [M, E]) C.nuitMaison(J.minutes);
+      ou.add(E.dedans ? 'maison' : E.sur ? E.sur.nom : 'à terre');
+      pire = Math.min(pire, T.d()); if (E.sur && E.sur === M.sur) memeCoin++;
+    }
+    log.push([`trente jours, à 7 h, 13 h et 21 h : où elle est (${[...ou].join(', ')}), jamais au même endroit que lui (au plus près ${pire.toFixed(1)} m, le même coin ${memeCoin} fois)`, pire > 1 && memeCoin === 0 && ou.size >= 3]);
+    J.minutes = m0; CL.step(1);
+    let pareil = 0; const noms = ['fauteuil', 'canape', 'fenetre', 'piano', 'coussin', 'tapis', 'gamelles', 'cuisine'];
+    for (const n of noms) for (const C of [M, E]) { C.sur = null; C.x = -99.8; C.z = -61 - (C === E ? 0.6 : 0); C.dedans = true; C.plan.length = 0; if (C === M) C.versCoin(n, 'dort', 50); else { C.versCoin(n, 'dort', 50); const a = E.ou(M, { S: null, x: 0, z: 0 }), b = E.ou(E, { S: null, x: 0, z: 0 }); if (a.S ? a.S === b.S : !b.S && Math.hypot(a.x - b.x, a.z - b.z) < 0.8) pareil++; } }
+    log.push([`dans la maison, elle demande chacun des huit coins où il va : jamais le même (${pareil})`, pareil === 0]);
+    // il vient là où elle dort : elle lui laisse la place
+    E.x = -99; E.z = -62; E.sur = null; E.plan.length = 0; E.cible = false; E.faire('assis', 900); M.x = -103; M.z = -61; M.sur = null; M.dedans = true; M.plan.length = 0;
+    M.aller([{ t: 'va', x: -99, z: -62, v: 0.55 }, { t: 'faire', etat: 'dort', duree: 60 }]); CL.step(420);
+    log.push([`il vient s'asseoir où elle est : elle lui laisse la place (à ${T.d().toFixed(2)} m)`, T.d() > 0.6]);
+    // les portes ouvertes : à la maison
+    T.poser(E, -96, -56, 0, 'assis', 1, 1); T.loin(); const D = CL.chien; D.fete = true; let i = 0;
+    for (; i < 3600 && !E.dedans; i++) { D.fete = true; CL.step(1); }
+    log.push([`les portes ouvertes : elle rentre par sa chatière (${(i / 60).toFixed(0)} s)`, E.dedans]);
+    D.fete = false;
+    // loin du domaine : rien
+    CL.teleporter(60, 10, 0); CL.step(5); const p = E.ph, x = E.x; CL.step(60);
+    log.push([`loin du domaine : ni dessinée (${E.g.visible}) ni animée`, !E.g.visible && E.ph === p && E.x === x]);
+    return log;
+  });
+  // la nuit, à contre-jour
+  await ev(() => { const E = CL.chatte, M = CL.chat, T = window.TE; T.heure(22); T.poser(E, -92, -50, 0, 'assis', 1, 900); T.poser(M, -90.9, -50, 0, 'assis', 1, 900); CL.teleporter(-91.5, -47.5, Math.PI); CL.step(60); CL.photo(-91.4, 0.7, -48.3, -91.4, 0.2, -50); CL.step(30); }); await capture('chatte-nuit');
+  await ev(() => { CL.photo(); CL.teleporter(-91.5, -46, Math.PI); CL.step(60); }); await capture('chatte-nuit-jeu');
+  await ev(() => { const E = CL.chatte, T = window.TE; T.heure(16.5); E.placerHeure(1200, 0); E.faire('guette', 900); CL.step(30); CL.photo(-103.2, 1.0, -50.6, -104.45, 0.55, -52.27); CL.step(5); }); await capture('chatte-pressoir');
+  await ev(() => { const E = CL.chatte; const K = { x: -81.35, z: -40.62 }; E.sur = null; E.x = -82.2; E.z = -40.62; E.dedans = false; E.plan.length = 0; E.choisir = function () { this.faire('dort', 900); }; CL.photo(-83, 1.3, -39.4, K.x, 0.5, K.z); E.allerCoin('brouette'); CL.step(300); }); await capture('chatte-brouette');
 }
 
 if (scenario === 'chat') {
@@ -7175,6 +7360,8 @@ if (scenario === 'chat') {
   // ses yeux la nuit ; le cadeau du matin ; les portes ouvertes ; le coût
   await ev(() => {
     const J = CL.jeu, C = CL.chat;
+    // (Mildiou seul : Esca dort sur la pierre du pressoir, sans scène à deux ; elle a son banc, chatte)
+    CL.chatte.duo = false; CL.chatte.choisir = function () { this.faire('dort', 600); };
     // (le chat posé en (x, z), cap h, dans un état et une posture, sans rien prévu ensuite)
     window.TCH = {
       poser(x, z, h, etat = 'assis', p = 1, duree = 60) {
@@ -14391,11 +14578,11 @@ if (scenario === 'lissage-gens') {
       const C = new V3().copy(P.volant).applyMatrix4(par.matrixWorld), O = new V3(P.volant.x + d, P.volant.y + 0.35, P.volant.z - 0.5).applyMatrix4(par.matrixWorld);
       CL.photo(O.x, O.y, O.z, C.x, C.y - 0.1, C.z);
     };
-    // le dessous du toit, dans le repère du véhicule (au-delà : la tête est dehors) : le tracteur (sa plaque de toit), le van
+    // le dessous du toit, dans le repère du véhicule (au-delà : la tête est dehors) : le tracteur (le toit de sa cabine), le van
     // (le plafond de la cabine ; à la porte, le haut de l'ouverture), l'enjambeur (le toit débordant)
     const toit = (genre, v, x, y, z) => {
       const ax = Math.abs(x);
-      if (genre === 'tracteur') return ax < 0.81 && z > -1.49 && z < 0.49 ? y - 3.36 : -9;
+      if (genre === 'tracteur') return ax < 0.82 && z > -1.5 && z < 0.58 ? y - v.m.toitY : -9;
       if (genre === 'van') return ax < 0.93 ? y - v.m.plafond(z) : ax < 1.0 && z > 0.215 && z < 0.66 ? y - 1.83 : -9;
       return ax < 0.86 && z > 0.28 && z < 2.02 ? y - 4.04 : -9;
     };

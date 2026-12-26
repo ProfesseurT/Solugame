@@ -1212,7 +1212,7 @@ export class Maison {
       passe: () => {
         c.jeu.dedans = entrer ? 'maison' : false; c.cam.pret = false; c.cam.yaw = entrer ? Math.PI : 0;
         c.regarder(entrer);
-        if (c.chat) c.chat.suivreMaison(entrer, c.jeu.joueur.pos);
+        for (const ch of c.chats || []) ch.suivreMaison(entrer, c.jeu.joueur.pos);
         this.voir(true);
       },
       fin: () => { this.colPorte.fantome = false; },
@@ -1223,7 +1223,7 @@ export class Maison {
   asseoir() {
     const c = this.c;
     c.ctrl.relacher(); this.camPoste = true;
-    if (c.chat && c.chat.porte) c.chat.lacher();
+    for (const ch of c.chats || []) ch.lacher();
     c.gestes.asseoir(POSTE, () => { this.auPoste = true; c.pc.ouvrir(c.jeu.appliPC()); });
   }
   lever() { if (!this.auPoste) return; this.auPoste = false; this.c.gestes.lever(POSTE, () => { this.camPoste = false; this.c.cam.pret = false; this.c.cam.yaw = this.c.jeu.joueur.h; }); }
@@ -1236,7 +1236,7 @@ export class Maison {
   coucher() {
     const c = this.c;
     c.ctrl.relacher();
-    if (c.chat && c.chat.porte) c.chat.lacher(); // (le chat dans les bras : il saute sur le lit ; dormir le couche au pied)
+    for (const ch of c.chats || []) ch.lacher(); // (le chat dans les bras : il saute sur le lit ; dormir le couche au pied)
     this.couche = true;
     const B = { devant: LIT.devant, chaise: LIT.chaise, y: LIT.y };
     c.gestes.asseoir(B, () => {
@@ -1313,8 +1313,8 @@ export class Maison {
     const etouffe = this.enHaut ? 0.3 : 1; // (à l'étage, à travers le plancher)
     // le chat ne monte pas à l'étage (chat.js : la maison est pour lui de plain-pied) : dans les bras, il saute au pied de
     // l'escalier et file vers l'entrée ; s'il nous suivait, il s'assoit en bas et attend
-    const ch = c.chat, jp = c.jeu.joueur.pos;
-    if (ch && this.ici && (this.enHaut || (surEscalier(jp.x, jp.z) && jp.z < ESCALIER.zBas - 0.25))) {
+    const jp = c.jeu.joueur.pos;
+    for (const ch of c.chats || []) if (this.ici && (this.enHaut || (surEscalier(jp.x, jp.z) && jp.z < ESCALIER.zBas - 0.25))) {
       if (ch.porte) ch.sauterDesBras({ x: -99.6, z: -61.4 });
       else if (ch.dedans && (ch.etat === 'suit' || ch.etat === 'frotte')) ch.faire('assis', 8 + 6 * ch.rnd());
     }
@@ -1344,7 +1344,7 @@ export class Maison {
       v.scale.setScalar(0.6 + u * 1.6); v.material.opacity = 0.22 * (1 - u) * lisse(u * 5);
     }
     // le volet de la chatière : il bat quand le chat passe, puis retombe
-    if (this.volet) { const ch = c.chat, z = ch ? ch.z : 0, pres = ch && Math.abs(ch.x - CHATIERE.x) < 0.3 && Math.abs(z - CHATIERE.z) < 0.35 && ch.y < 0.2; const but = pres ? (z > CHATIERE.z ? -1.1 : 1.1) : 0; this.voletA += (but - this.voletA) * Math.min(1, dt * (pres ? 12 : 3)); this.volet.rotation.x = this.voletA * (1 - Math.min(1, Math.abs(this.porte.rotation.y) * 3)); }
+    if (this.volet) { const dans = q => q.g.visible && Math.abs(q.x - CHATIERE.x) < 0.3 && Math.abs(q.z - CHATIERE.z) < 0.35 && q.y < 0.2, ch = (c.chats || []).find(dans), z = ch ? ch.z : 0, pres = !!ch; const but = pres ? (z > CHATIERE.z ? -1.1 : 1.1) : 0; this.voletA += (but - this.voletA) * Math.min(1, dt * (pres ? 12 : 3)); this.volet.rotation.x = this.voletA * (1 - Math.min(1, Math.abs(this.porte.rotation.y) * 3)); }
   }
   // la caméra dedans : derrière soi, à hauteur d'homme, sous les poutres (camera.js : interieur) ; à l'étage, au-dessus de
   // son plancher ; sur l'escalier, entre ses deux murs, à la hauteur de la marche où l'on est, sous le plafond de l'étage
