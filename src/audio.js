@@ -1,6 +1,6 @@
 // Sons composés en code (Web Audio), sans aucun fichier : moteur du tracteur en plusieurs couches,
 // roulement selon le sol, pas, ambiance du village (vent, oiseaux le jour et la chouette la nuit, rumeur de la place),
-// Radio Sarment (deux morceaux originaux et un indicatif), sons du téléphone, bruitages ; les portes ouvertes (mission 4,
+// les airs composés de la radio (deux morceaux originaux et un indicatif), sons du téléphone, bruitages ; les portes ouvertes (mission 4,
 // portes.js) : la foule dans la cour et la sono (« Noël au Clos », un air original ; le soir, « Le Bal du Clos »).
 // Léger pour un téléphone : peu de nœuds permanents (le moteur et la rumeur ne sont branchés que
 // quand ils servent), notes groupées dans un seul filtre, et tout le son est mis en pause quand il est
@@ -9,11 +9,12 @@
 // ouvertes jouent des morceaux libres de droits, en flux, par le même chemin que les airs composés (le filtre de la radio,
 // le haut-parleur qui s'éloigne) ; quand les fichiers ne viennent pas, ces airs reprennent.
 import { borne } from './outils.js';
-import { Lecteur, STATIONS, base as baseMusique, forcerBase, MORCEAUX } from './musique.js';
+import { Lecteur, STATIONS, base as baseMusique, forcerBase, MORCEAUX, tirer } from './musique.js';
 let ctx = null, maitre, musique, sfx, amb, ambF = null, kNeige = 0, bruitBuf, grainsBuf;
 let actif = true, radio = false, prochaine = 0, pas = 0, segment = 0;
 // la radio joue quand on est dans un véhicule, sauf si le joueur l'a coupée (choix gardé d'une partie à l'autre) ; sa
-// station aussi (musique.js : STATIONS ; 'sarment' : les airs composés)
+// station aussi (musique.js : STATIONS ; une station qui n'existe plus, « Radio Sarment » gardée d'une vieille partie : la
+// première)
 let dansVehicule = false, radioCoupee = false;
 const CLE_STATION = 'tournee-generale-station';
 let station = (() => { try { return localStorage.getItem(CLE_STATION); } catch (_) { return null; } })();
@@ -23,7 +24,7 @@ if (!STATIONS.some(s => s.id === station)) station = STATIONS[0].id;
 // fois) ; annonce : un morceau de la radio commence (hud.js montre le bandeau)
 let LR = null, LS = null, synth = false, tEchec = -1e9, sonoProche = false, annonce = 0;
 const musiqueDispo = () => baseMusique() !== null && performance.now() - tEchec > 120000;
-const radioReelle = () => station !== 'sarment' && musiqueDispo();
+const radioReelle = () => musiqueDispo();
 // force : une autre station (un autre morceau tout de suite) ; toujours : refaire même si rien n'a bougé
 function majRadio(force = false, toujours = force) {
   const on = dansVehicule && !radioCoupee;
@@ -40,7 +41,7 @@ function majRadio(force = false, toujours = force) {
 const f = n => 440 * Math.pow(2, (n - 69) / 12);
 const hasard = (a, b) => a + Math.random() * (b - a);
 
-/* ---------------------------------------------------------------- Radio Sarment */
+/* ---------------------------------------------------------------- les airs composés de la radio */
 // 1. « Valse du Clos » : 16 mesures à trois temps, en croches ('-' : tenue, null : silence)
 const MEL = [
   [76, '-', 81, '-', 84, 83], [81, '-', 76, '-', 72, '-'], [71, 72, 74, 76, 80, '-'], [83, '-', 80, '-', 76, '-'],
@@ -430,7 +431,7 @@ function creerSono() {
   g2.connect(hp2); hp2.connect(lp2);
   S = { g, g2, brancher: branchement(lp, amb), brancher2: branchement(lp2, amb) };
   // le lecteur de la sono passe par les deux chemins (leurs gains choisissent)
-  LS = new Lecteur(ctx, g, 1); LS.g.connect(g2);
+  LS = new Lecteur(ctx, g, 1, 'sono'); LS.g.connect(g2);
   LS.debut = () => { if (sAir) sSoir++; };
   LS.echec = () => { tEchec = performance.now(); };
 }
@@ -778,7 +779,7 @@ export const son = {
   // que demande la licence CC BY) ou ce que joue la station ; null, coupée
   get radioInfo() {
     if (radioCoupee) return null;
-    const s = STATIONS.find(x => x.id === (radioReelle() ? station : 'sarment')), m = radioReelle() && LR && LR.annonce && LR.morceau;
+    const s = STATIONS.find(x => x.id === station), m = radioReelle() && LR && LR.annonce && LR.morceau;
     return { nom: s.nom, ligne: m ? `${m.titre} · ${m.auteur}` : s.sous };
   },
   // ce que fera le bouton : le nom de la station suivante, ou null (couper, ou rallumer quand elle est coupée)
@@ -791,7 +792,8 @@ export const son = {
   // les bancs d'essai : les lecteurs, l'adresse des fichiers (musique.js : base), le niveau d'un chemin (dB, sur ms : la
   // radio, la sono de l'après-midi, celle du soir)
   musique: {
-    get radio() { return LR; }, get sono() { return LS; }, get synth() { return synth; }, get reel() { return sReel; }, MORCEAUX,
+    get radio() { return LR; }, get sono() { return LS; }, get synth() { return synth; }, get reel() { return sReel; }, MORCEAUX, tirer,
+    nouveau: qui => new Lecteur(ctx, gain(0), 0, qui), // (ce que relit une autre partie)
     base(b) { forcerBase(b); tEchec = -1e9; },
     niveau(quoi, ms = 600) {
       if (!ctx) return -Infinity;

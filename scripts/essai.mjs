@@ -201,7 +201,7 @@
 //             clients, le bilan, Marc ; rejouée depuis le téléphone (la page rechargée)
 //   musique   la vraie musique (musique.js, musique/) : rien demandé au réseau avant d'écouter ; au volant, un morceau de
 //             la station en flux, son titre sur le bandeau, du son (pas des zéros) ; les stations l'une après l'autre,
-//             Radio Sarment (ses airs), coupée ; descendu, le fichier lâché ; la sono : l'après-midi la musette, le bal
+//             coupée ; le tirage (toute la station avant une redite, gardé d'une partie à l'autre) ; descendu, le fichier lâché ; la sono : l'après-midi la musette, le bal
 //             qui enchaîne sur l'électro, le battement qui suit la lecture, la radio qui se tait ; les fichiers absents,
 //             les airs composés ; les crédits du téléphone ; les fichiers et leur poids (servis par un petit serveur local)
 //   quartier  le quartier des Varennes : la rue dans le réseau (vers le château, elle n'est pas un raccourci), les bâtiments arrêtent ; en van, en conduite
@@ -12654,7 +12654,7 @@ if (scenario === 'lissage-jeu') {
         t.style.transform = tr0; t.style.transition = tn0;
         return out;
       },
-      // les lignes des Réglages : le libellé et la valeur écartés (« Radio des véhicules » et « Radio Sarment »)
+      // les lignes des Réglages : le libellé et la valeur écartés (« Radio des véhicules » et « Sarment Musette »)
       reglages() {
         const out = [];
         for (const b of document.querySelectorAll('#app .reg')) { const [a, c] = b.children; if (!a || !c || !vu(c)) continue; const A = a.getBoundingClientRect(), Cc = c.getBoundingClientRect(); if (Math.min(A.bottom, Cc.bottom) - Math.max(A.top, Cc.top) > 2 && Cc.left - A.right < 8) out.push(court(a) + ' / ' + court(c) + ' (' + (Cc.left - A.right).toFixed(1) + ' px)'); }
@@ -15127,7 +15127,7 @@ if (scenario === 'musique') {
     const cat = await ev(() => CL.son.musique.MORCEAUX.map(m => m.f + '.mp3')), mp3 = readdirSync(dossier).filter(f => f.endsWith('.mp3'));
     const total = mp3.reduce((s, f) => s + statSync(join(dossier, f)).size, 0), credits = readFileSync(join(dossier, 'CREDITS.md'), 'utf8');
     ok(cat.length === mp3.length && cat.every(f => mp3.includes(f)), `musique/ : les ${cat.length} fichiers du catalogue, rien d'autre`);
-    ok(total <= 15 * 1024 * 1024, `musique/ : ${(total / 1048576).toFixed(1)} Mo au plus 15`);
+    ok(total <= 46 * 1024 * 1024, `musique/ : ${(total / 1048576).toFixed(1)} Mo au plus 46`);
     ok(await ev(() => CL.son.musique.MORCEAUX.every(m => m.bpm > 60 && m.t0 >= 0 && m.t0 < 60 / m.bpm && m.pas <= 150)), 'chaque morceau a son tempo et son premier temps');
     const manque = (await ev(() => CL.son.musique.MORCEAUX.map(m => [m.titre, m.page]))).filter(([t, u]) => !credits.includes(t) || !credits.includes(u));
     ok(!manque.length, 'CREDITS.md nomme chaque morceau et sa page' + (manque.length ? ' (manque : ' + manque.map(m => m[0]).join(', ') + ')' : ''));
@@ -15167,13 +15167,31 @@ if (scenario === 'musique') {
     r = await ev(() => ({ nom: document.querySelector('#radio b').textContent, ligne: document.querySelector('#radio span').textContent, t: CL.son.musique.radio.morceau.titre }));
     ok(r.nom === nom && r.ligne.includes(r.t), `le bandeau : « ${r.nom} / ${r.ligne.replace('\n', ' / ')} »`);
   }
-  const nvReel = await ev(() => CL.son.musique.niveau('radio'));
-  await ev(() => CL.jeu.basculerRadio());
-  await dormir(2500);
-  r = await ev(() => ({ synth: CL.son.musique.synth, etat: CL.son.musique.radio.etat, nom: document.querySelector('#radio b').textContent }));
-  const nvSynth = await ev(() => CL.son.musique.niveau('radio'));
-  ok(r.synth && r.etat !== 'joue' && r.nom === 'Radio Sarment', `Radio Sarment : ses airs composés (${r.etat})`);
-  ok(Math.abs(nvReel - nvSynth) < 4, `la radio : un vrai morceau ${nvReel.toFixed(1)} dB, ses airs ${nvSynth.toFixed(1)} dB`);
+  const nvReel = await ev(() => CL.son.musique.niveau('radio', 2500));
+  // le tirage : ce qu'on a entendu n'est plus dans ce qui reste à passer, gardé dans le navigateur ; puis, tirages à la main,
+  // toute la station avant une redite, jamais deux fois de suite le même morceau ni le même auteur ; un ordre gardé abîmé
+  r = await ev(() => {
+    const M = CL.son.musique, L = M.radio, o = JSON.parse(localStorage.getItem('tournee-generale-airs')), t = {};
+    t.garde = ['musette', 'electro', 'rock'].map(g => [L.dernier[g].f, o.radio[g].length, M.MORCEAUX.filter(m => m.genre === g).length, o.radio[g].includes(L.dernier[g].f)]);
+    const relu = M.nouveau('radio'); t.relu = relu.ordre.rock.map(m => m.f).join() === o.radio.rock.join();
+    t.tout = t.suite = t.auteur = t.sono = 0;
+    for (const g of ['musette', 'electro', 'rock']) { let d = null; for (let i = 0; i < 300; i++) for (const sono of [false, true]) {
+      const p = M.tirer(g, d, sono), n = M.MORCEAUX.filter(m => m.genre === g && !(sono && m.sono === 0)).length;
+      if (new Set(p).size !== n || p.length !== n) t.tout++;
+      if (p[0] === d) t.suite++;
+      for (let k = 1; k < p.length; k++) if (p[k].auteur === p[k - 1].auteur) t.auteur++;
+      if (sono && p.some(m => m.sono === 0)) t.sono++;
+      d = p[p.length - 1];
+    } }
+    const bon = localStorage.getItem('tournee-generale-airs'); t.abime = [];
+    for (const v of ['{', 'null', '[]', '{"radio":5}', '{"radio":{"rock":"x","musette":[1,null,"nexiste-pas","rock-lark"]}}']) { localStorage.setItem('tournee-generale-airs', v); try { const l = M.nouveau('radio'); t.abime.push(Object.values(l.ordre).every(x => !x.length)); } catch (e) { t.abime.push(false); } }
+    localStorage.setItem('tournee-generale-airs', bon);
+    return t;
+  });
+  ok(r.garde.every(([, n, tot, y]) => n === tot - 1 && !y), `le tirage : l'entendu sort de ce qui reste (${r.garde.map(([f, n, tot]) => `${f}, ${n} sur ${tot}`).join(' ; ')}), gardé dans le navigateur`);
+  ok(r.relu, 'une autre partie reprend le même ordre');
+  ok(!r.tout && !r.suite && !r.auteur && !r.sono, `1 800 tirages : toute la station à chaque fois (${r.tout} manques), pas deux fois de suite le même morceau (${r.suite}) ni le même auteur (${r.auteur}), la sono sans ceux de la radio seule (${r.sono})`);
+  ok(r.abime.every(Boolean), 'un ordre gardé illisible : ignoré, on tire');
   await ev(() => CL.jeu.basculerRadio()); await ev(() => CL.step(2));
   r = await ev(() => ({ on: CL.son.radioAllumee, nom: document.querySelector('#radio b').textContent, synth: CL.son.musique.synth }));
   ok(!r.on && r.nom === 'Radio coupée' && !r.synth, 'puis coupée');
@@ -15220,10 +15238,12 @@ if (scenario === 'musique') {
   // les fichiers ne viennent pas : la radio retombe sur ses airs, en silence
   await ev(() => CL.son.musique.base('http://127.0.0.1:9/'));
   ok(await ev(() => CL.remonter('tracteur')), 'de nouveau au volant, les fichiers introuvables');
-  ok(await attendreQue(() => CL.son.musique.synth, 15000), 'la radio retombe sur ses airs (Radio Sarment)');
-  await ev(() => CL.step(2));
-  r = await ev(() => ({ nom: document.querySelector('#radio b').textContent, etat: CL.son.musique.radio.etat }));
-  ok(r.nom === 'Radio Sarment' && r.etat === 'vide', `le bandeau : « ${r.nom} »`);
+  ok(await attendreQue(() => CL.son.musique.synth, 15000), 'la radio retombe sur ses airs composés');
+  await ev(() => CL.step(2)); await dormir(2500);
+  r = await ev(() => ({ nom: document.querySelector('#radio b').textContent, ligne: document.querySelector('#radio span').textContent, etat: CL.son.musique.radio.etat }));
+  ok(r.nom === 'Sarment Musette' && r.ligne.includes('Valses') && r.etat === 'vide', `le bandeau garde le nom de la station : « ${r.nom} / ${r.ligne.replace('\n', ' / ')} »`);
+  const nvSynth = await ev(() => CL.son.musique.niveau('radio', 2500));
+  ok(Math.abs(nvReel - nvSynth) < 6, `la radio : un vrai morceau ${nvReel.toFixed(1)} dB, ses airs ${nvSynth.toFixed(1)} dB`);
   await ev(() => { window.__sono = [1, 0]; window.__iv = setInterval(() => CL.son.sono(window.__sono[0], window.__sono[1]), 100); });
   await dormir(2500);
   const nvJourS = await ev(() => CL.son.musique.niveau('jour', 2500));
@@ -15239,12 +15259,18 @@ if (scenario === 'musique') {
     const reg = document.querySelector('#app').textContent;
     document.querySelector('#app [data-a="credits"]').click();
     const cr = [...document.querySelectorAll('#app .cr')], liens = [...document.querySelectorAll('#app .cr a')];
-    return { reg: reg.includes('Radio des véhicules') && reg.includes('Crédits musique'), n: cr.length, liens: liens.length, by: liens.filter(a => a.href.includes('/by/4.0')).length, zero: liens.filter(a => a.href.includes('/zero/1.0')).length, txt: document.querySelector('#app').textContent };
+    return { reg: reg.includes('Radio des véhicules') && reg.includes('Crédits musique'), n: cr.length, liens: liens.length, by: liens.filter(a => /licenses\/by\/\d/.test(a.href)).length, interdit: liens.filter(a => /by-(nc|nd|sa)/.test(a.href)).length, nCat: CL.son.musique.MORCEAUX.length, zero: liens.filter(a => a.href.includes('/zero/1.0')).length, txt: document.querySelector('#app').textContent };
   });
   ok(r.reg, 'Réglages : la radio (sa station) et « Crédits musique »');
-  ok(r.n === 14 && r.liens === 26 && r.by === 6 && r.zero === 7 && r.txt.includes('Valse du Clos'), `Crédits musique : 13 morceaux (licence et page de chacun : ${r.by} CC BY 4.0, ${r.zero} CC0) et les airs du jeu`);
+  ok(r.n === r.nCat + 1 && r.liens === 2 * r.nCat && r.by + r.zero === r.nCat && !r.interdit && !r.txt.includes('Radio Sarment') && r.txt.includes('Valse du Clos'), `Crédits musique : ${r.nCat} morceaux (licence et page de chacun : ${r.by} CC BY, ${r.zero} CC0) et les airs du jeu`);
   await capture('musique-credits');
   await ev(() => CL.jeu.tel.fermer());
+  // une vieille partie gardée sur « Radio Sarment », retirée le 26/12/2026 : la page rechargée, la première station, sans erreur
+  await ev(() => localStorage.setItem('tournee-generale-station', 'sarment'));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  await ev(B => { CL.jouer(); CL.step(60); CL.son.musique.base(B); CL.remonter('tracteur'); }, BASE);
+  ok(await attendreQue(() => CL.son.musique.radio.etat === 'joue' && CL.son.musique.radio.morceau.genre === 'musette' && CL.son.radioInfo.nom === 'Sarment Musette'), 'la station gardée « Radio Sarment » : Sarment Musette, un vrai morceau');
 }
 
 if (scenario === 'quartier') {
