@@ -22,7 +22,7 @@ L'appel (`appeler`, l'écran d'appel de la tournée) ; son issue (`issue` : comm
 
 La commande (`restoCmd`, `quantite`, `envoyer`, `signera`) ; signée, elle est dans Vitisoft (pc.js, par mission.js `extras` : voir plus bas), sans compter dans les ventes du jour avant d'être facturée et transmise.
 
-L'app Missions (`ligneMissions` : « Hors mission »).
+L'app Missions n'en parle plus (26/12/2026 : les cinq missions, rien d'autre) ; combien on en a rencontré : au titre de la rubrique du bureau (« Prospects rencontrés : 3 sur 12 »).
 
 Sauvegarde à part (`sauver`, `charger` ; sauvegarde.js `restos`), qui survit aux missions rejouées.
 

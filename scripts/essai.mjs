@@ -52,7 +52,7 @@
 //             qui ramasse et relève ; captures en plein envol, de près et depuis la caméra du jeu
 //   taille2   la taille jouée de travers (24/12/2026) : le téléphone, Échap et une photo en pleine taille, « Finir le rang »
 //   travaux   les travaux du domaine (27/12/2026, travaux.js) : les six missions annexes par le vrai chemin (la découverte au
-//             tableau, dans l'appli Missions, au GPS ; le geste, le bilan, la vente, les succès ; le lendemain ; les fautes ;
+//             tableau, dans Le bureau, au GPS ; le geste, le bilan, la vente, les succès ; le lendemain ; les fautes ;
 //             le téléphone, Échap, le manche, la nuit, la mission en cours ; la sauvegarde à part ; la légèreté) ; captures
 //             les visiteurs du caveau (26/12/2026) : la vente complète à la caisse de Vitisoft, l'oubli, la page rechargée, dix
 //             passages sans redite
@@ -6589,7 +6589,7 @@ if (scenario === 'annexes') {
 if (scenario === 'restaurateurs') {
   // Les restaurateurs du coin (restaurateurs.js) : rien dans le bureau avant d'aller les voir ; « Présenter nos vins » près
   // d'un tenancier ; pas le temps pendant son coup de feu ; la dégustation (le verre servi), sa note dans le bureau, la
-  // ligne « Hors mission » ; une relance plus tard, jamais pendant un appel de mission ; l'appel, la commande (mauvaise
+  // l'app Missions, sans eux ; une relance plus tard, jamais pendant un appel de mission ; l'appel, la commande (mauvaise
   // quantité refusée), signée en ligne, dans Vitisoft ; une autre pas signée, relancée, refusée ; « la semaine prochaine » ;
   // l'état sauvegardé puis repris (la page rechargée) ; la mission 1 se joue toujours
   const visiter = id => ev(id => {
@@ -6625,7 +6625,7 @@ if (scenario === 'restaurateurs') {
     CL.jouer(); CL.step(260);
     log.push(['douze prospects cachés, chacun sa place (quatre devantures au bourg, le relais, trois au château ; le supermarché, la mairie, la tonnellerie, les chambres d\'hôtes)', R.liste.length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
     T.ouvrir('bureau');
-    log.push(['avant d\'aller les voir : rien dans le bureau, ni dans l\'app Missions, ni balise', !q('#app').textContent.includes('Prospects rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
+    log.push(['avant d\'aller les voir : rien dans le bureau, ni balise ; l\'app Missions ne parle jamais des prospects', !q('#app').textContent.includes('Prospects rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
     T.fermer();
     // le coup de feu de midi : Bernard n'a pas le temps (repassez)
     CL.jeu.minutes = 12 * 60 + 30; CL.step(2);
@@ -6659,7 +6659,7 @@ if (scenario === 'restaurateurs') {
   const r2 = await ev(() => {
     const q = s => document.querySelector(s), R = CL.restos, T = CL.jeu.tel, log = [];
     T.ouvrir('bureau');
-    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions : « Hors mission », 1 sur 12', q('#app').textContent.includes('Prospects rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && T.missions().includes('Hors mission') && T.missions().includes('1 sur 12')]);
+    log.push(['le bureau : la rubrique des restaurateurs rencontrés, sa note ; l\'app Missions n\'en parle pas', q('#app').textContent.includes('Prospects rencontrés') && q('#app').textContent.includes('Brasserie des Mariniers') && !T.missions().includes('Hors mission')]);
     T.fermer();
     return log;
   });
@@ -6750,7 +6750,7 @@ if (scenario === 'restaurateurs') {
       CL.jouer(); CL.step(60);
       const R = CL.restos, T = CL.jeu.tel; T.ouvrir('bureau');
       const txt = document.querySelector('#app').textContent;
-      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Prospects rencontrés') && txt.includes('Relais de la Croisée'), missions: T.missions().includes('3 sur 12'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
+      return { apres: R.liste.map(r => r.id + ':' + r.statut).join(','), bureau: txt.includes('Prospects rencontrés') && txt.includes('Relais de la Croisée'), missions: !T.missions().includes('sur 12'), mariniers: Math.round(R.get('mariniers').tRel - CL.jeu.minutes) };
     });
     ok(r.apres === avant && r.bureau && r.missions && r.mariniers > 0, `la page rechargée : les restaurateurs repris tels quels (${r.apres}), la relance de Bernard dans ${r.mariniers} min`);
   }
@@ -14975,7 +14975,7 @@ if (scenario === 'fin') {
     const J = CL.jeu, q = s => document.querySelector(s), log = [];
     J.tel.action('ouvrir:missions'); CL.step(2);
     const a = q('#app').textContent;
-    log.push([`l'app Missions : « Hors mission », ${(a.match(/\d+ sur 12/) || [''])[0]}`, a.includes('Hors mission') && a.includes('12 sur 12')]);
+    log.push(['les prospects livrés : l\'app Missions garde les missions, rien d\'autre', !a.includes('Hors mission') && !a.includes('sur 12')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -17044,7 +17044,7 @@ if (scenario === 'taille') {
     X.toucherV = () => X.toucher(X.ecran(T.pres.coupeV(new V3())));
     X.toucherB = (b, k) => X.toucher(X.ecran(T.pres.coupe(b, k, new V3())));
     X.toucherEtq = e => { const r = e.el.getBoundingClientRect(); X.toucher({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }); };
-    X.etat = c => (c.t.b.taille[c.t.k] >> (2 * c.i)) & 3;
+    X.etat = c => T.etat(c.t, c.i); // (un cep encore montré de près : son état est dans la réserve)
     X.verdict = () => T.etqVerdict.el.textContent;
     // un cep taillé d'un trait de doigt : la vieille baguette, puis le bois b coupé à k yeux ; rend le verdict
     X.cep = (b, k) => { if (!X.phase('taille')) return 'pas de cep'; X.toucherV(); X.step(12); X.toucherB(b, k); return T.phase === 'verdict' ? X.verdict() : 'pas fini'; };
@@ -17087,7 +17087,7 @@ if (scenario === 'taille') {
       X.step(40); const yT = teteY(), yM = T.outil.d[1];
       log.push([`la pose du tailleur : penché sur le cep (la tête à ${yT.toFixed(2)} m du sol, moins de 1,30), genoux fléchis, la main du sécateur à ${yM.toFixed(2)} m, le sécateur ouvert (${T.lame.rotation.x.toFixed(2)})`, T.outil.penche === 1 && yT < 1.3 && yT > 0.8 && yM < 0.9 && T.lame.rotation.x > 0.2]);
       log.push([`toucher l'étiquette : on se place (${parti}), le cep paraît de près (${pret && T.pres.g.visible}), ses sarments ôtés du rang (état ${X.etat(c0)}), le sécateur en main (${T.secateur.visible}), la caméra à ${dCam.toFixed(2)} m du cep, la leçon (« ${st.slice(0, 40)}... »)`,
-        parti && pret && T.pres.g.visible && X.etat(c0) === 1 && T.secateur.visible && !!j.outil && dCam > 1 && dCam < 2 && st.includes('Guyot') && T.etqCompte.el.textContent.includes('0 cep')]);
+        parti && pret && T.pres.g.visible && X.etat(c0) === 1 && T.secateur.visible && !!j.outil && dCam > 0.7 && dCam < 1.6 && st.includes('Guyot') && document.querySelector('#tache').textContent.includes('0 cep sur 20') && getComputedStyle(document.querySelector('#objectif')).display === 'none']);
       return log;
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
   });
@@ -17126,6 +17126,15 @@ if (scenario === 'taille') {
     const log = [], J = CL.jeu, T = CL.taille, ct = CL.ctrl, X = window.TT, c0 = X.c0, j = J.joueur, rx = X.rx, q = J.lieux.parcelles[0], P = T.parc[0];
     try {
       // 3. le cep suivant vient tout seul ; le premier a pris son allure de cep taillé
+      // (prêt d'avance : le cep suivant, dessiné avant d'y aller ; la caméra glisse d'un cep à l'autre sans à-coup, on peut
+      // couper tout de suite, et le personnage ne passe jamais devant)
+      const q0 = T.reserve.find(q => q.t && Math.abs(q.z - c0.z) > 0.5 && Math.abs(q.z - c0.z) < 1.5), avant = !!q0 && q0.pr.g.visible;
+      const cp = CL.camera.position, pc = cp.clone(); let saut = 0, dv = 0, trou = 0, moi = 0, nT = 0, v0 = 0;
+      for (; nT < 200 && T.phase !== 'taille'; nT++) X.step(1);
+      for (let i = 0; i < 60; i++) { pc.copy(cp); X.step(1); const v = cp.distanceTo(pc); saut = Math.max(saut, v); dv = Math.max(dv, Math.abs(v - v0)); v0 = v; if (!T.pres.g.visible) trou++; if (j.m.groupe.visible) moi++; }
+      const dz = Math.abs(cp.z - T.cible.z);
+      log.push([`d'un cep à l'autre : le suivant était prêt (${avant}), la caméra y glisse (${(saut * 100).toFixed(1)} cm au plus par image, l'allure change d'au plus ${(dv * 100).toFixed(1)} cm), arrivée en une seconde (à ${dz.toFixed(2)} m), jamais une image sans cep (${trou}), ni le personnage devant (${moi})`,
+        avant && T.phase === 'taille' && saut < 0.09 && dv < 0.035 && dz < 0.5 && !trou && !moi]);
       const suite = X.phase('taille'), c1 = { ...T.cible };
       log.push([`le cep suivant vient tout seul (à ${Math.abs(c1.z - c0.z).toFixed(2)} m), le premier est taillé dans le rang (état ${X.etat(c0)}), compté (${T.ceps})`, suite && Math.abs(Math.abs(c1.z - c0.z) - 1) < 0.2 && X.etat(c0) === 3 && T.ceps === 1 && X.etat(c1) === 1]);
       // 4. les mauvaises tailles, jugées sans fâcherie ; aucune ne compte comme réussie
@@ -17188,7 +17197,7 @@ if (scenario === 'taille') {
   await capture('5-finir-le-rang');
   const r6 = await ev(() => {
     const log = [], J = CL.jeu, T = CL.taille, X = window.TT;
-    try { X.toucherEtq(T.etqFinir); X.step(200); log.push([`toucher « Finir le rang » : on remonte le rang (${T.phase}, ${J.joueur.v.toFixed(1)} m/s)`, T.phase === 'trait' && J.joueur.v > 2]); } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
+    try { X.toucherEtq(T.etqFinir); X.step(60); log.push([`toucher « Finir le rang » : on remonte le rang (${T.phase}, ${J.joueur.v.toFixed(1)} m/s)`, T.phase === 'trait' && J.joueur.v > 2]); } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); }
     return log;
   });
   for (const [msg, c] of r6) ok(c, msg);
@@ -17197,9 +17206,10 @@ if (scenario === 'taille') {
     const log = [], J = CL.jeu, T = CL.taille, X = window.TT, P = T.parc[0], rang = P.rangs[3], M = CL.monde, rx = X.rx, q = J.lieux.parcelles[0], { m0, p0, et0, ve0 } = X.fin;
     try {
       let n = 0; for (; n < 9000 && T.actif; n++) X.step(1);
-      const plein = rang.every(t => t.b.taille[t.k] === 0xfff), nc = rang.length * 6, dm = J.minutes - m0, attendu = (X.pas - p0) / 120;
-      log.push([`le rang fini en ${(n / 60).toFixed(0)} s : ses ${nc} ceps taillés (${plein}), ${T.ceps} comptés, ${T.rangs} rang, la bannière « ${document.querySelector('#ban-t').textContent} / ${document.querySelector('#ban-s').textContent} », les succès (${X.succes.join(', ')})`,
-        !T.actif && plein && T.ceps === nc && T.rangs === 1 && P.faits === 1 && document.querySelector('#ban-t').textContent === 'Rang taillé' && document.querySelector('#ban-s').textContent.includes('1 rang sur ' + q.n) && X.succes.join() === 'taille-cep,taille-rang' && n < 3600]);
+      const bt = document.querySelector('#ban-t').textContent, bs = document.querySelector('#ban-s').textContent; X.step(300); // (Marc finit le rang)
+      const plein = rang.every(t => t.b.taille[t.k] === 0xfff), nc = 20, tot = rang.length * 6, dm = J.minutes - m0, attendu = (X.pas - p0) / 120;
+      log.push([`le rang fini en ${(n / 60).toFixed(0)} s : vingt ceps suffisent (${T.ceps} comptés), Marc a fait le reste des ${tot} (${plein}), ${T.rangs} rang, la bannière « ${bt} / ${bs} », les succès (${X.succes.join(', ')})`,
+        !T.actif && plein && T.ceps === nc && T.rangs === 1 && tot > 60 && P.faits === 1 && bt === 'Rang taillé' && bs.includes('Marc termine') && bs.includes('1 rang sur ' + (q.n - 1)) && document.querySelector('#tache').hidden && X.succes.join() === 'taille-cep,taille-rang' && n < 3600]);
       log.push([`une activité libre : l'heure a avancé comme d'habitude (${dm.toFixed(1)} min pour ${attendu.toFixed(1)} attendues), ni étoile (${CL.mission.etoiles}) ni argent (${J.ventes}) en plus, la mission attend toujours (${CL.mission.etape})`,
         Math.abs(dm - attendu) < 1.5 && CL.mission.etoiles === et0 && J.ventes === ve0]);
       // 8. la brouette à sarments : dans l'inter-rang où l'on a taillé, contre le rang d'en face ; elle arrête le piéton, qui
@@ -17253,11 +17263,13 @@ if (scenario === 'taille') {
       const B0 = T.brouette, remise = !!B0 && B0.la && B0.g.visible && !!f && Math.abs(B0.g.position.x - f[0]) < 0.02 && Math.abs(B0.g.position.z - f[1]) < 0.02 && !!B0.boite && CL.col.resoudre({ x: f[0], z: f[1] }, 0.3, true, 0);
       log.push([`« ${cont} » : la brouette à sarments est remise où elle brûlait (${B0 ? B0.g.position.x.toFixed(1) + ' ; ' + B0.g.position.z.toFixed(1) : 'RIEN'}), avec sa boîte (${remise}), avant tout cep taillé (${T.actif})`, remise && !T.actif]);
       const P = T.parc[0], rang = P && P.rangs[3], plein = !!rang && rang.every(t => t.b.taille[t.k] === 0xfff && Math.floor(t.b.im.instanceColor.array[t.k * 3]) === 0xfff);
-      const autres = !!P && P.rangs.every((r, i) => i === 3 || r.every(t => t.b.taille[t.k] === 0));
+      const autres = !!P && P.rangs.every((r, i) => i === 3 || i === P.marc || r.every(t => t.b.taille[t.k] === 0));
+      // (le rang du palissage, travaux.js : déjà taillé par Marc, jamais offert à la taille, ni compté, ni enregistré)
+      const pal = !!P && P.marc === CL.travaux.par.palissage.r && P.rangs[P.marc].every(t => t.b.taille[t.k] === 0xfff) && P.tot === q.n - 1 && P.faits === 1 && !(T.instantane().p[0] || {})[P.marc];
       CL.teleporter(rx + 1.1, q.zr0 + 20.3, -Math.PI / 2); CL.step(20);
       const c = T.cep && { x: T.cep.x, r: T.cep.r };
-      log.push([`la page rechargée, « ${cont} » : le rang 3 des Perrières toujours taillé (${plein}), les autres intacts (${autres}), ${T.ceps} ceps, ${T.bons} réussis, ${T.rangs} rang ; devant lui, « Tailler » est sur le rang d'à côté (${c ? c.r : 'rien'})`,
-        cont === 'Continuer' && plein && autres && T.ceps === nc && T.bons === 5 && T.rangs === 1 && !!c && c.r === 4]);
+      log.push([`la page rechargée, « ${cont} » : le rang 3 des Perrières toujours taillé (${plein}), les autres intacts (${autres}), celui du palissage à part (${pal}), ${T.ceps} ceps, ${T.bons} réussis, ${T.rangs} rang ; devant lui, « Tailler » est sur le rang d'à côté (${c ? c.r : 'rien'})`,
+        cont === 'Continuer' && plein && autres && pal && T.ceps === nc && T.bons === 5 && T.rangs === 1 && !!c && c.r === 4]);
       // (cinq réussis : « Finir le rang » est offert dès le premier cep)
       // (dans un autre inter-rang : il faut une autre brouette ; tant qu'on regarde l'endroit, rien n'y paraît)
       const jx = J.joueur.pos.x, jz = J.joueur.pos.z;
@@ -17293,7 +17305,7 @@ if (scenario === 'taille2') {
     X.toucher = p => { ct.touchers.push(p); X.step(1); X.coup(); };
     X.toucherV = () => X.toucher(X.ecran(T.pres.coupeV(new V3())));
     X.toucherB = (b, k) => X.toucher(X.ecran(T.pres.coupe(b, k, new V3())));
-    X.etat = c => (c.t.b.taille[c.t.k] >> (2 * c.i)) & 3;
+    X.etat = c => T.etat(c.t, c.i); // (un cep encore montré de près : son état est dans la réserve)
     X.cep = (b, k) => { if (!X.phase('taille')) return 'pas de cep'; X.toucherV(); X.step(12); X.toucherB(b, k); return T.phase === 'verdict' ? T.etqVerdict.el.textContent : 'pas fini'; };
     X.rang = (r, z) => { const q = J.lieux.parcelles[0]; CL.teleporter(q.xr + r * q.ecart + 1.1, q.zr0 + z, -Math.PI / 2); X.step(20); return !!T.cep; };
     X.traversees = () => { const j = J.joueur.pos; return T.brouettes.filter(b => b.la && b.boite && Math.abs(j.x - b.g.position.x) < 0.28 && Math.abs(j.z - b.g.position.z) < 0.8).length; };
@@ -17339,18 +17351,26 @@ if (scenario === 'taille2') {
       ct.touchers.push(pt, { ...pt }); X.step(1); const ph1 = T.phase; ct.touchers.push({ ...pt }); CL.agir(); CL.agir(); X.step(30);
       log.push([`« Finir le rang » touchée deux fois, puis encore, puis E deux fois : on remonte le rang une fois (${ph1}, ${T.phase}), rien de compté en double (${T.ceps - n0} ceps en une demi-seconde)`, ph1 === 'trait' && T.phase === 'trait' && T.ceps - n0 <= 4 && !T.etqFinir.el.hidden === false]);
       // 6. le téléphone ouvert pendant qu'on remonte le rang : on s'arrête, rien n'est perdu
-      X.step(120); ct.actions.push('tel'); X.step(20);
-      const n1 = T.ceps, faits = rang.reduce((a, t) => a + [0, 1, 2, 3, 4, 5].filter(i => ((t.b.taille[t.k] >> (2 * i)) & 3) === 3).length, 0);
+      X.step(40); ct.actions.push('tel'); X.step(20);
+      const n1 = T.ceps, faits = rang.reduce((a, t) => a + [0, 1, 2, 3, 4, 5].filter(i => T.etat(t, i) === 3).length, 0);
       const arret = tel.ouvert && !T.actif && !j.outil;
       ct.actions.push('tel'); X.step(30);
       log.push([`le téléphone ouvert en remontant le rang : on s'arrête (${arret}), ${n1} ceps comptés pour ${faits} taillés dans le rang`, arret && n1 === faits && !tel.ouvert]);
       // 7. on reprend le même rang : « Finir le rang » dès le premier cep ; la main au manche l'arrête ; on reprend encore, jusqu'au bout
       const repris = !!T.cep && T.cep.r === 3; CL.agir(); X.phase('taille'); X.step(40);
-      const r2 = T.etqFinir.el.getBoundingClientRect(); X.toucher({ x: (r2.left + r2.right) / 2, y: (r2.top + r2.bottom) / 2 }); X.step(90);
+      const r2 = T.etqFinir.el.getBoundingClientRect(); X.toucher({ x: (r2.left + r2.right) / 2, y: (r2.top + r2.bottom) / 2 }); X.step(25);
       ct.jx = 1; X.step(4); ct.jx = 0; X.step(20); const stop = !T.actif;
       let n = 0; if (T.cep) { CL.agir(); X.phase('taille'); X.step(40); const r3 = T.etqFinir.el.getBoundingClientRect(); X.toucher({ x: (r3.left + r3.right) / 2, y: (r3.top + r3.bottom) / 2 }); for (; n < 9000 && T.actif; n++) X.step(1); }
-      const plein = rang.every(t => t.b.taille[t.k] === 0xfff), nc = rang.length * 6;
+      X.step(300); const plein = rang.every(t => t.b.taille[t.k] === 0xfff), nc = 20;
       log.push([`le rang repris (${repris}), arrêté au manche (${stop}), repris encore : fini (${plein}), ${T.ceps} ceps comptés pour ${nc}, ${T.rangs} rang, jamais dans la brouette (${X.traversees()})`, repris && stop && plein && T.ceps === nc && T.rangs === 1 && X.traversees() === 0]);
+      // 7 bis. un rang fait à la main, sans « Finir le rang » : le compteur va jusqu'à vingt, et c'est fini
+      {
+        X.rang(11, 30.3); CL.agir(); const n0 = T.ceps, r0 = T.rangs, vus = []; let g = 0;
+        for (; g < 40 && T.actif; g++) { X.cep(g % 2, 2); vus.push(parseInt(document.querySelector('#tache span').textContent, 10)); for (let i = 0; i < 90 && T.phase === 'verdict'; i++) X.step(1); }
+        const S = CL.sauver ? T.instantane() : null, R11 = P.rangs[11], ecrit = S && S.p[0][11] === 'o'.repeat(R11.length); X.step(300);
+        log.push([`vingt ceps à la main : ${g} taillés (${T.ceps - n0} comptés), le compteur de ${vus[0]} à ${vus[vus.length - 1]}, le rang fini (${T.rangs - r0}), Marc a taillé le reste (${R11.every(t => t.b.taille[t.k] === 0xfff)}), gardé entier dans la partie (${ecrit}), « Tailler » n'y revient pas (${!T.cep || T.cep.r !== 11})`,
+          g === 20 && T.ceps - n0 === 20 && vus[0] === 1 && vus[vus.length - 1] === 20 && vus.every((v, i) => v === i + 1) && T.rangs - r0 === 1 && R11.every(t => t.b.taille[t.k] === 0xfff) && ecrit && (!T.cep || T.cep.r !== 11)]);
+      }
       // 8. à la tombée de la nuit : on taille encore (le cep de près, le verdict)
       J.minutes = 19 * 60 + 20; X.step(30);
       X.rang(5, 20.3); CL.agir(); const vn = X.cep(0, 2);
@@ -17388,7 +17408,7 @@ if (scenario === 'taille2') {
     try {
       const cont = document.querySelector('#jouer-t').textContent; document.querySelector('#jouer').click(); CL.step(30);
       const P = T.parc[0], plein = !!P && P.rangs[3].every(t => t.b.taille[t.k] === 0xfff), B = T.brouette;
-      log.push([`« ${cont} » : le rang de la veille toujours taillé (${plein}), ${T.ceps} ceps, ${T.rangs} rang, la brouette du matin remise (${!!B && B.la && !!B.boite}), la mission 2 en cours (${CL.traitement.actif})`, cont === 'Continuer' && plein && T.rangs === 1 && !!B && B.la && !!B.boite && CL.traitement.actif]);
+      log.push([`« ${cont} » : le rang de la veille toujours taillé (${plein}), ${T.ceps} ceps, ${T.rangs} rang, la brouette du matin remise (${!!B && B.la && !!B.boite}), la mission 2 en cours (${CL.traitement.actif})`, cont === 'Continuer' && plein && T.rangs === 2 && !!B && B.la && !!B.boite && CL.traitement.actif]);
       return log;
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
   });
@@ -17399,7 +17419,7 @@ if (scenario === 'taille2') {
     const log = [], T = CL.taille, X = window.TT;
     try {
       document.querySelector('#jouer').click(); CL.step(60); CL.jeu.minutes = 10 * 60; CL.step(300);
-      X.rang(9, 24.3); CL.agir(); const v = X.cep(0, 2); X.phase('taille'); X.step(60);
+      X.rang(10, 24.3); CL.agir(); const v = X.cep(0, 2); X.phase('taille'); X.step(60);
       log.push([`sous la neige : « ${v} », le cep suivant de près (${T.pres.g.visible})`, v === 'Bien taillé' && T.pres.g.visible]);
       return log;
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
@@ -17409,7 +17429,7 @@ if (scenario === 'taille2') {
 }
 if (scenario === 'travaux') {
   // Les travaux du domaine (27/12/2026, travaux.js) : six missions annexes jouées par le vrai chemin (l'étiquette touchée
-  // ou la touche E, les choix touchés un à un), leur découverte (le tableau, l'appli Missions, le GPS, la balise), leur fin
+  // ou la touche E, les choix touchés un à un), leur découverte (le tableau, Le bureau, le GPS, la balise), leur fin
   // (le bilan, la vente, les succès), le lendemain (ils reviennent), les fautes, les interruptions (le téléphone, Échap,
   // le manche, la nuit, la mission en cours), la sauvegarde à part (« Continuer », l'export, une valeur abîmée), la
   // légèreté (rien de construit avant d'approcher, le coût loin du domaine). SANSVUES=1 : sans les captures.
@@ -17429,7 +17449,15 @@ if (scenario === 'travaux') {
     X.aller = (x, z, h = 0) => { CL.teleporter(x, z, h); CL.step(45); return T.offre ? T.offre.txt : null; };
     X.heure = h => { J.minutes = Math.floor(J.minutes / 1440) * 1440 + h * 60; CL.step(35); };
     X.calme = () => { CL.hud.vider(); CL.step(30); };
-    X.missions = () => { CL.tel.app = 'missions'; if (!CL.tel.ouvert) CL.tel.basculer(); CL.tel.app = 'missions'; CL.tel.afficher(); CL.step(4); const e = document.querySelector('.ms.tv'), t = e ? e.innerText : ''; return t; };
+    // le téléphone : l'app Missions (les cinq missions, rien d'autre), Le bureau (les travaux ajoutés à sa journée)
+    X.app = (n, sel) => { CL.tel.app = n; if (!CL.tel.ouvert) CL.tel.basculer(); CL.tel.app = n; CL.tel.afficher(); CL.step(4); return [...document.querySelectorAll('#app ' + sel)].map(e => e.innerText).join('\n'); };
+    X.bureau = () => X.app('bureau', '.rappel[data-tv]');
+    // le tableau : lu par le vrai chemin (l'étiquette), et ses boutons touchés
+    X.dlg = document.querySelector('#tableau-tv');
+    X.lire = () => { X.aller(-77.6, -55.2, 2.3); X.commencer(); X.step(6); return X.dlg.open ? X.dlg.innerText : ''; };
+    X.etat = id => X.dlg.querySelector(`li[data-tv="${id}"] .tb-e`).textContent;
+    X.bt = a => { const e = (X.dlg.open && X.dlg.querySelector(`[data-a="${a}"]`)) || document.querySelector(`#app [data-a="${a}"]`); if (e) e.click(); X.step(4); return !!e; };
+    X.ferme = () => { X.bt('tv-fermer'); X.step(6); };
     X.fermer = () => { if (CL.tel.ouvert) CL.tel.fermer(); CL.step(10); };
     X.vus = () => T.liste.filter(W => W.g).map(W => W.id).join(',');
     // les travaux joués sans faute (les mêmes gestes que le joueur)
@@ -17457,10 +17485,11 @@ if (scenario === 'travaux') {
         for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } }
         X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E();
       }
-      if (!X.att(() => W.e === 'tend' && T.nChoix === 2)) return 'pas de tendeur';
-      for (let n = 0; n < 12 && W.fil < 0.74; n++) X.tap(0);
-      // (au clavier : la flèche choisit le premier, puis passe au second, E valide)
-      ct.kx = 1; CL.step(2); ct.kx = 0; CL.step(2); ct.kx = 1; CL.step(2); ct.kx = 0; CL.step(2); const sel = T.sel; X.E();
+      if (!X.att(() => W.e === 'tend' && T.nChoix === 1)) return 'pas de tendeur';
+      for (let n = 0; n < 12 && W.fil < 0.72; n++) X.tap(0);
+      if (T.nChoix !== 2) return 'pas de « C\'est tendu »';
+      // (au clavier : la flèche choisit « C'est tendu », E valide)
+      ct.kx = 1; CL.step(2); ct.kx = 0; CL.step(2); const sel = T.sel; X.E();
       return (X.att(() => !T.actif) ? 'fini' : 'pas fini') + ' sel ' + sel;
     };
     X.lavage = () => {
@@ -17505,12 +17534,12 @@ if (scenario === 'travaux') {
   await prep();
   // 1. la découverte, la légèreté
   const r1 = await ev(() => {
-    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, S = CL.scene;
+    const log = [], T = CL.travaux, J = CL.jeu, X = window.TV, S = CL.scene, ct = CL.ctrl;
     try {
       const n0 = S.children.length;
       CL.jouer(); X.step(90);
-      const debut = X.vus(), t0 = X.missions(); X.fermer();
-      log.push([`au départ (17 h 40, le premier soir) : rien de connu (« ${t0.split('\n').filter(l => l === '???').length} » fois « ??? » dans l'appli Missions), seul le nettoyeur est posé (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, t0.split('\n').filter(l => l === '???').length === 6 && debut === 'lavage' && !!T.tableau && !T.caveau.present && t0.includes('0 sur 6')]);
+      const debut = X.vus(), t0 = X.app('missions', '*'), n5 = document.querySelectorAll('#app .ms').length, bu = X.app('bureau', '*'); X.fermer();
+      log.push([`au départ (17 h 40, le premier soir) : l'app Missions a les cinq missions et rien d'autre (${n5}), Le bureau ne parle pas encore des travaux, seuls le rang au palissage cassé et le nettoyeur sont posés (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, !/Travaux du domaine|Hors mission|\?\?\?/.test(t0) && n5 === 5 && !bu.includes('Au domaine') && debut === 'palissage,lavage' && !!T.tableau && !T.caveau.present]);
       // loin du domaine : rien de construit, presque rien de calculé
       CL.teleporter(95, -14, 0); X.step(60);
       const n1 = S.children.length; let t = performance.now();
@@ -17523,12 +17552,24 @@ if (scenario === 'travaux') {
       X.heure(10.5); X.aller(-83, -58.5, 2.3); X.step(40);
       const bal = T.etqBalise.vu ? T.etqBalise.el.textContent : '';
       const o = X.aller(-77.6, -55.2, 2.3); X.commencer(); X.step(10);
-      const t1 = X.missions(), lu = T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), ban = X.ban();
-      log.push([`la balise à huit mètres (« ${bal} »), « ${o} » touché : la bannière (« ${ban} »), tout est connu (${lu}), l'appli liste les six (« À faire » ${t1.split('À faire').length - 1} fois, plus de « ??? » : ${!t1.includes('???')})`, /tableau des travaux · \d+ m/.test(bal) && o === 'Lire le tableau' && ban.startsWith('Travaux du domaine') && lu && t1.split('À faire').length - 1 === 6 && !t1.includes('???')]);
+      const t1 = X.dlg.innerText, lu = X.dlg.open && T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), li = [...X.dlg.querySelectorAll('li[data-tv]')], rD = X.dlg.getBoundingClientRect(), gros = Math.min(...[...X.dlg.querySelectorAll('button')].map(e => e.getBoundingClientRect().height));
+      log.push([`la balise à huit mètres (« ${bal} »), « ${o} » touché : le tableau s'ouvre (${lu}), dans l'écran (${rD.width.toFixed(0)} x ${rD.height.toFixed(0)}, rien qui déborde en largeur), ses six travaux avec où, quand et où ils en sont, des boutons de ${gros.toFixed(0)} px`, /tableau des travaux · \d+ m/.test(bal) && o === 'Lire le tableau' && lu && li.length === 6 && li.every(e => /À faire/.test(e.innerText) && /Où/.test(e.innerText) && /Quand/.test(e.innerText) && e.querySelector('button')) && rD.left >= 0 && rD.right <= innerWidth && rD.top >= 0 && rD.bottom <= innerHeight && X.dlg.scrollWidth <= X.dlg.clientWidth && gros >= 40]);
+      // deux travaux ajoutés à la journée (le palissage, l'ouillage), un troisième ajouté puis retiré au tableau
+      X.bt('tv-ajouter:palissage'); X.bt('tv-ajouter:ouillage'); X.bt('tv-ajouter:lavage'); const mis = X.dlg.querySelector('[data-id="lavage"]').getAttribute('aria-pressed'); X.bt('tv-retirer:lavage');
+      const nMis = X.dlg.querySelectorAll('[aria-pressed="true"]').length;
+      // la manette : la croix passe d'un bouton à l'autre, B referme ; le jeu, dessous, n'en voit rien
+      const f0 = document.activeElement; ct.kx = 1; X.step(2); ct.kx = 0; X.step(2); const f1 = document.activeElement; ct.actions.push('echap'); X.step(4); const clos = !X.dlg.open;
+      const tb = X.bureau();
+      log.push([`ajoutés au tableau : ${nMis} (un troisième ajouté, ${mis}, puis retiré), la manette change de bouton (${f0 !== f1 && X.dlg.contains(f1)}) et B referme (${clos}) ; dans Le bureau, « Ma journée » : ${tb.split('\n').filter(l => /palissage|ouillage/i.test(l)).slice(0, 2).join(', ')}`, nMis === 2 && mis === 'true' && f0 !== f1 && clos && document.querySelectorAll('#app .rappel[data-tv]').length === 2 && tb.includes('Le palissage à réparer') && tb.includes('L\'ouillage') && !tb.includes('laver')]);
       // « Y aller » : le GPS y mène, le téléphone se range
-      const bt = document.querySelector('.ms.tv [data-a="tv-aller:palissage"]'); bt.click(); X.step(10);
+      X.bt('tv-aller:palissage'); X.step(10);
       const nav = CL.gps.nav;
       log.push([`« Y aller » sur le palissage : le GPS guide (« ${nav && nav.nom} »), le téléphone rangé (${!CL.tel.ouvert})`, !!nav && nav.id === 'tv-palissage' && !CL.tel.ouvert]);
+      // retiré depuis Le bureau, puis ajouté de nouveau
+      X.bureau(); X.bt('tv-retirer:ouillage'); const apres = document.querySelectorAll('#app .rappel[data-tv]').length; X.fermer(); T.action('tv-ajouter', 'ouillage');
+      // l'ordinateur du bureau : le même compte, la même liste
+      const pc = J.pc, nPC = () => document.querySelectorAll('#pc-ecran .rappel[data-tv]').length; pc.ouvrir('bureau'); pc.lancer('bureau'); pc.afficher(); X.step(4); const pcT = nPC(); document.querySelector('#pc-ecran [data-a="tv-retirer:ouillage"]').click(); X.step(4); const pcT2 = nPC(); pc.fermer(); X.step(10); T.action('tv-ajouter', 'ouillage');
+      log.push([`« Retirer » dans Le bureau : il en reste ${apres} ; sur l'ordinateur, la même liste (${pcT}), et « Retirer » aussi (${pcT2})`, apres === 1 && pcT === 2 && pcT2 === 1]);
       CL.gps.arreter(true); X.calme();
       log.n0 = n0;
       return log;
@@ -17545,17 +17586,24 @@ if (scenario === 'travaux') {
       let W = T.par.ouillage;
       log.push([`l'ouillage : « ${o} », le geste (${actif}, ${geste}), cinq barriques au ras (${W.bons}), ${f} : « ${X.ban()} », compté (${E.f.ouillage}), trois étoiles (${E.m.ouillage}), l'ouillette rangée (${!!W.g && !W.g.visible}), les mains libres (${j.outil === null}), le succès (${X.niveau('tv-ouillage')})`,
         o === 'Ouiller les barriques' && actif && geste && W.bons === 5 && f === 'fini' && X.ban().includes('★★★') && X.ban().includes('5 barriques sur 5') && E.f.ouillage === 1 && E.m.ouillage === 3 && !!W.g && !W.g.visible && j.outil === null && X.niveau('tv-ouillage') === 1]);
-      X.calme(); const o2 = X.aller(-71.2, -42.0, 0), tm = X.missions(); X.fermer();
-      log.push([`fait aujourd'hui : plus d'étiquette devant les barriques (${o2}), l'appli le dit (${tm.includes('Fait aujourd\'hui')}), « Fait une fois » (${tm.includes('Fait une fois')})`, o2 === null && tm.includes('Fait aujourd\'hui') && tm.includes('Fait une fois')]);
+      X.calme(); const o2 = X.aller(-71.2, -42.0, 0), tm = X.bureau(); X.fermer(); X.lire(); const et = X.etat('ouillage'), tt = X.dlg.querySelector('li[data-tv="ouillage"]').innerText; X.ferme();
+      log.push([`fait aujourd'hui : plus d'étiquette devant les barriques (${o2}), Le bureau et le tableau le disent (${tm.includes('Fait aujourd\'hui')}, « ${et} »), « Fait une fois » (${/une fois/i.test(tt)})`, o2 === null && tm.includes('Fait aujourd\'hui') && et === 'Fait aujourd\'hui' && /une fois/i.test(tt)]);
       // le soutirage : à la touche E
       o = X.aller(-69.2, -46.3, 1.5); X.E(); f = X.soutirage(); W = T.par.soutirage;
       log.push([`le soutirage, à la touche E : « ${o} », ${f}, la pompe coupée quand le vin se trouble (« ${W.res} »), « ${X.ban()} », le tuyau rangé (${!W.g.visible})`, o === 'Soutirer la cuve' && f === 'fini' && W.res === 'bien' && X.ban().includes('★★★') && E.f.soutirage === 1 && !W.g.visible && X.niveau('tv-soutirage') === 1]);
       X.calme();
       // le palissage : dans les vignes, la masse au bon moment, les agrafes, le tendeur (deux choix : la flèche, E)
       W = T.par.palissage; const s = W.site();
-      o = X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); f = X.palissage();
-      log.push([`le palissage : « ${o} », ${f}, trois piquets droits (${W.bons}), six agrafes (${W.agrafes.filter(a => a.visible).length}), le fil tendu (${W.fil.toFixed(2)}), « ${X.ban()} », les piquets restent (${W.piquets.every(p => p.visible)}), la masse rangée (${!W.masse.visible})`,
-        o === 'Réparer le palissage' && f === 'fini sel 1' && W.bons === 3 && W.agrafes.filter(a => a.visible).length === 6 && W.fil >= 0.72 && W.fil <= 0.9 && X.ban().includes('★★★') && W.piquets.every(p => p.visible) && !W.masse.visible && E.f.palissage === 1]);
+      o = X.aller(s.x + 0.3, s.z + 0.5, -1.5);
+      // (avant : les piquets cassés et le fil qui pend se voient ; ce rang-là est déjà taillé, on n'y propose pas la taille)
+      const avant = W.casses.every(m => m.visible) && W.pend.every(x => x === 1), tl = CL.taille, melange = [s.z + 0.5, s.z + 3, s.z + 9].map(z => { X.aller(W.rx + 0.8, z, -1.5); return X.etqs().join('|'); }).filter(t => t.includes('Tailler')).length;
+      X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E();
+      // une étape à la fois : ce qu'on lit en haut, relevé à chaque changement
+      const dits = [], h0 = CL.hud.tache; CL.hud.tache = function (a, t, p) { if (a && dits[dits.length - 1] !== a + ' / ' + t) dits.push(a + ' / ' + t); return h0.call(this, a, t, p); };
+      f = X.palissage(); CL.hud.tache = h0;
+      log.push([`avant de commencer, le rang cassé se voit (${avant}), jamais « Tailler » dans ce rang (${melange} fois) ; les étapes dites une à une (${dits.length}) : ${dits.slice(0, 7).join(' ; ')}`, avant && melange === 0 && dits.some(t => t.includes('piquet 1 sur 3 / Enfonce')) && dits.some(t => t.includes('piquet 3 sur 3 / Agrafe le fil du bas')) && dits.some(t => t.includes('le fil, pour finir / Retends')) && dits[dits.length - 1].includes('Fini') && document.querySelector('#tache').hidden]);
+      log.push([`le palissage : « ${o} », ${f}, trois piquets droits (${W.bons}), six agrafes (${W.agrafes.filter(a => a.visible).length}), le fil tendu (${W.fil.toFixed(2)}), « ${X.ban()} », les piquets restent (${W.piquets.every(p => p.visible)}), la masse et l'anneau rangés (${!W.masse.visible && !W.anneau.visible}), le fil droit (${W.pend.every(x => x < 0.02)})`,
+        o === 'Réparer le palissage' && f === 'fini sel 0' && W.bons === 3 && W.pend.every(x => x < 0.02) && !W.anneau.visible && W.agrafes.filter(a => a.visible).length === 6 && W.fil >= 0.72 && W.fil <= 0.9 && X.ban().includes('★★★') && W.piquets.every(p => p.visible) && !W.masse.visible && E.f.palissage === 1]);
       X.calme();
       // le tracteur à laver : pas sur l'aire, on le dit ; amené sur l'aire, le tour en trois postes
       W = T.par.lavage;
@@ -17638,9 +17686,9 @@ if (scenario === 'travaux') {
     try {
       CL.remonter('van'); CL.teleporter(-108, -38.5, Math.PI / 2); CL.step(10); CL.agir(); CL.finirGeste(); // (le van rentré au domaine)
       CL.dormir(); X.step(30); X.heure(10.5);
-      const jour = Math.floor(J.minutes / 1440), tm = X.missions(); X.fermer();
+      const jour = Math.floor(J.minutes / 1440), tb = X.bureau(); X.fermer(); const tm = X.lire(); X.ferme();
       let W = T.par.ouillage, o = X.aller(-71.2, -42.0, 0);
-      log.push([`le lendemain (jour ${jour}) : les travaux sont de nouveau à faire (« À faire » ${tm.split('À faire').length - 1} fois), « ${o} » revient`, jour === 1 && tm.split('À faire').length - 1 === 6 && o === 'Ouiller les barriques']);
+      log.push([`le lendemain (jour ${jour}) : les travaux sont de nouveau à faire (« À faire » ${tm.split('À faire').length - 1} fois), ce qui a été fait hier quitte Le bureau (${tb.length} caractères), « ${o} » revient`, tb === '' && jour === 1 && tm.split('À faire').length - 1 === 6 && o === 'Ouiller les barriques']);
       // le téléphone ouvert en plein geste : tout est rangé, rien n'est compté
       X.commencer(); X.att(() => W.e === 'bonde' && T.nChoix === 1); X.tap(); X.att(() => W.e === 'pret'); X.tap(); X.step(20);
       const verse = W.e === 'verse' && W.filet.visible; ct.actions.push('tel'); X.step(30);
@@ -17664,10 +17712,10 @@ if (scenario === 'travaux') {
       X.calme(); const M = CL.mission, av = M.appelEnCours;
       X.aller(-87.7, -69.3, -1.5); const libre = T.offre && T.offre.txt; M.appelEnCours = true; X.step(5); const pris = T.offre; M.appelEnCours = av; X.step(5);
       log.push([`la mission occupée (un appel en cours) : plus de travail proposé (${pris === null}) ; libérée, « ${libre} » revient (${!!T.offre})`, libre === 'Laver le tracteur' && pris === null && !!T.offre]);
-      // la nuit : rien n'est proposé, l'appli dit les heures
-      X.heure(19.5); const nuit = [[-87.7, -69.3], [-72.1, -55.0], [-80.6, -58.0]].map(([x, z]) => X.aller(x, z, 0)); const tn = X.missions(); X.fermer();
+      // la nuit : rien n'est proposé, Le bureau dit les heures
+      X.heure(19.5); const nuit = [[-87.7, -69.3], [-72.1, -55.0], [-80.6, -58.0]].map(([x, z]) => X.aller(x, z, 0)); T.action('tv-ajouter', 'lavage'); const tn = X.bureau(); X.fermer();
       X.heure(6); const matin = X.aller(-87.7, -69.3, 0); X.heure(10.5);
-      log.push([`à 19 h 30, rien n'est proposé au nettoyeur, à la table, dans la cour (${nuit.join(', ')}) ; l'appli dit les heures (${tn.includes('De 7 h 30 à 18 h 30')}) ; à 6 h non plus (${matin})`, nuit.every(x => x === null) && tn.includes('De 7 h 30 à 18 h 30') && matin === null]);
+      log.push([`à 19 h 30, rien n'est proposé au nettoyeur, à la table, dans la cour (${nuit.join(', ')}) ; Le bureau dit les heures (${tn.includes('De 7 h 30 à 18 h 30')}) ; à 6 h non plus (${matin})`, nuit.every(x => x === null) && tn.includes('De 7 h 30 à 18 h 30') && matin === null]);
       // les portes ouvertes dans la cour : pas de visiteurs (le couple n'arrive pas sous les yeux : on regarde ailleurs, puis on revient)
       const c0 = T.c.cour, CC = T.caveau; CL.teleporter(95, -14, 0); X.step(120); X.aller(-112, -84, 3.14); X.step(150); const zArr = CC.etat === 'arrivent' ? CC.gens[0].pos.z : -99, avant = X.visiteurs(), qui1 = CC.V.i; T.c.cour = () => true; X.step(60); const file = CC.partis; CL.teleporter(95, -14, 0); X.step(80); X.aller(-85.5, -50, 2.6); X.step(80); const pendant = CC.present; T.c.cour = c0;
       log.push([`le lendemain des visiteurs reviennent (${avant}), à pied par le portail (z = ${zArr.toFixed(1)}), pas les mêmes (${qui1} : ${E.d['v' + qui1] || 0} fois venus) ; la cour prise par les portes ouvertes (simulé) : ils s'en vont (${file}), pas de tonneau (${!pendant})`, avant && zArr > -40 && !E.d['v' + qui1] && file && !pendant]);
@@ -17677,6 +17725,7 @@ if (scenario === 'travaux') {
       // les colis préparés (une faute), puis on dort : l'étape tient ; la partie enregistrée
       X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); f = X.colis(true);
       log.push([`les colis refaits avec une bouteille de trop touchée : ${f}, refusée (${T.par.colis.fautes} faute), l'étape ${E.e.colis}`, f === 'fini' && T.par.colis.fautes === 1 && E.e.colis === 1]);
+      T.action('tv-ajouter', 'colis');
       CL.dormir(); X.step(30); X.heure(10.5);
       { const W = T.caveau; X.visiteurs(); X.accueil(); X.commencer(); X.caveau(); window.name = JSON.stringify([W.commande.dit, J.minutes]); X.calme(); }
       CL.sauver();
@@ -17692,15 +17741,21 @@ if (scenario === 'travaux') {
       const cont = document.querySelector('#jouer-t').textContent; document.querySelector('#jouer').click(); X.step(40); X.heure(10.5);
       const W = T.par.colis; X.aller(-72.4, -53.4, 3.1); X.step(60); const o = X.aller(-72.7, -56.3, -1.5);
       log.push([`« ${cont} » : les travaux gardés (ouillage ${E.f.ouillage} fois, ${T.faits} sur 6, le tableau lu : ${E.t}), les colis toujours prêts (étape ${E.e.colis}, ${W.pile ? W.pile.count : 0} sur la pile, « ${o} »)`, cont === 'Continuer' && E.f.ouillage === 2 && T.faits === 6 && E.t === 1 && E.e.colis === 1 && !!W.pile && W.pile.count === 3 && o === 'Charger les colis dans le van']);
+      const tb = X.bureau(); X.fermer();
+      log.push([`la journée gardée : le tracteur à laver et les colis ajoutés la veille, pas faits, sont toujours dans Le bureau ; les colis disent où ils en sont (« ${(tb.match(/Les trois colis.*/) || [''])[0]} »)`, tb.includes('Le tracteur à laver') && tb.includes('Les trois colis sont prêts') && tb.includes('En cours')]);
       { const C = T.caveau, [dit, mn] = JSON.parse(window.name); J.minutes = mn; X.aller(-112, -84, 3.14); X.step(150); X.att(() => C.enAttente, 600); const m = C.commande && C.commande.dit === dit;
+        T.action('tv-ajouter', 'caveau'); const bv = X.bureau(); X.fermer();
+        log.push(['les visiteurs ajoutés à sa journée, leur commande dite : Le bureau envoie faire la facture, au bureau du chai', bv.includes('faire leur facture à la caisse de Vitisoft') && bv.includes('Au bureau du chai')]);
         const as = X.assis(), v0 = J.ventes, L = X.guide(() => !C.enAttente), v1 = J.ventes; X.step(300); X.ressortir();
         log.push([`la page fermée la commande dite : les mêmes visiteurs attendent la même commande (${m}), la facture se fait (${as}, ${L.length} touches, ${(v1 - v0).toFixed(2)} €), une fois (${J.ventes === v1})`, m && as && L[0] === 'lancer:vitisoft' && L[1] === 'vue:caisse' && v1 > v0 && J.ventes === v1]); }
       const brut = localStorage.getItem('tournee-generale-travaux'), lu = S.lireExport(S.exporter());
       log.push([`gardés sous leur propre clé (${!!brut && JSON.parse(brut).f.ouillage === 2}), dans l'export de « Ma partie » (${!!lu && !!lu.travaux && lu.travaux.f.ouillage === 2})`, !!brut && JSON.parse(brut).f.ouillage === 2 && !!lu && !!lu.travaux && lu.travaux.f.ouillage === 2]);
       localStorage.setItem('tournee-generale-travaux', '{"v":1,"f":{"ouillage":"<img src=x>"}}'); const abime = S.travaux;
       localStorage.setItem('tournee-generale-travaux', '{"v":1,"f":{"__proto__x":1e999}}'); const abime2 = S.travaux;
+      // (une sauvegarde d'avant le tableau : sans la liste des ajoutés, elle se lit)
+      { const v = JSON.parse(brut); delete v.a; localStorage.setItem('tournee-generale-travaux', JSON.stringify(v)); } const vieux = S.travaux;
       localStorage.setItem('tournee-generale-travaux', brut);
-      log.push([`une valeur abîmée dans le navigateur est ignorée (${abime === null}, ${abime2 === null}), la bonne relue (${!!S.travaux})`, abime === null && abime2 === null && !!S.travaux]);
+      log.push([`une valeur abîmée dans le navigateur est ignorée (${abime === null}, ${abime2 === null}), la bonne relue (${!!S.travaux}), celle d'avant aussi (${!!vieux && vieux.f.ouillage === 2})`, !!vieux && vieux.f.ouillage === 2 && abime === null && abime2 === null && !!S.travaux]);
       return log;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); return log; }
   });
@@ -17713,7 +17768,7 @@ if (scenario === 'travaux') {
     await vue('ouillage', () => { const T = CL.travaux, X = window.TV, W = T.par.ouillage; X.aller(-71.2, -42.0, 0); X.commencer(); X.att(() => W.e === 'bonde' && T.nChoix === 1); X.tap(); X.att(() => W.e === 'pret'); X.tap(); X.att(() => W.niv > 0.8); });
     await vue('soutirage', () => { const T = CL.travaux, X = window.TV, W = T.par.soutirage; X.arret(); X.aller(-69.2, -46.3, 1.5); X.E(); for (const e of ['pret', 'pret2', 'pret3']) { X.att(() => W.e === e && T.nChoix === 1); X.E(); } X.att(() => W.tP > W.tT + 0.6); });
     await vue('palissage', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage, s = W.site(); X.arret(); X.aller(s.x + 0.3, s.z + 0.5, -1.5); X.E(); X.att(() => W.e === 'masse'); X.att(() => W.s > 0.88); X.E(); X.step(30); X.att(() => W.s > 0.7 && W.coup <= 0); });
-    await vue('palissage-fil', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage; X.palissageJusquAuFil = 1; for (let p = 0; p < 3; p++) { for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } } X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E(); X.att(() => W.e === 'masse' || W.e === 'tend'); } X.att(() => W.e === 'tend' && T.nChoix === 2); X.tap(0); X.tap(0); X.step(30); });
+    await vue('palissage-fil', () => { const T = CL.travaux, X = window.TV, W = T.par.palissage; X.palissageJusquAuFil = 1; for (let p = 0; p < 3; p++) { for (let n = 0; n < 8 && W.e === 'masse'; n++) { X.att(() => W.e !== 'masse' || (W.coup <= 0 && W.s > 0.86)); if (W.e === 'masse') { X.E(); X.step(28); } } X.att(() => W.e === 'agrafe' && T.nChoix === 1); X.E(); X.att(() => W.e === 'agrafe' && W.nA === 1 && T.nChoix === 1); X.E(); X.att(() => W.e === 'masse' || W.e === 'tend'); } X.att(() => W.e === 'tend' && T.nChoix === 1); X.tap(0); X.tap(0); X.step(30); });
     await vue('lavage', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; X.arret(); X.garer('tracteur', -86, -66.6, Math.PI); X.aller(-87.7, -69.3, -1.5); X.commencer(); X.att(() => W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
     await vue('lavage-arriere', () => { const T = CL.travaux, X = window.TV, W = T.par.lavage; for (let n = 0; n < 2; n++) { X.att(() => W.cible < 0 && T.nChoix > 0); X.tap(0); } X.att(() => W.k === 1 && W.e === 'poste' && T.nChoix > 0); X.step(25); X.tap(0); X.step(30); });
     await vue('caveau', () => { const T = CL.travaux, X = window.TV, W = T.caveau; X.arret(); CL.dormir(); X.step(30); X.heure(10.5); X.visiteurs(); CL.photo(-86.5, 2.2, -54.5, -77.5, 1.2, -60); X.step(3); return W.etat === 'la' ? '' : 'ZZ ' + W.etat + ' ' + W.pas + ' ' + W.bloque + ' ' + (W.gens || []).map(p => p.pos.x.toFixed(1) + ',' + p.pos.z.toFixed(1) + p.m.groupe.visible); });
@@ -17726,7 +17781,9 @@ if (scenario === 'travaux') {
     await vue('caveau-facture', () => { const X = window.TV; X.guide(() => !CL.travaux.caveau.enAttente); document.getAnimations().forEach(x => { try { x.finish(); } catch (_) { /* sans fin */ } }); });
     await vue('caveau-depart', () => { const X = window.TV, W = CL.travaux.caveau; X.step(300); X.ressortir(); X.att(() => W.partis, 300); CL.photo(-86.5, 2.2, -54.5, -79, 1.2, -58.5); X.step(70); });
     await vue('colis', () => { CL.photo(); const T = CL.travaux, X = window.TV, W = T.par.colis; X.arret(); T.etape(W, 0); X.aller(-72.4, -53.4, 3.1); X.step(60); X.aller(-72.1, -55.0, 3.1); X.commencer(); X.att(() => W.e === 'choix' && T.nChoix === 3); X.tap(0); X.step(25); });
-    await vue('missions', () => { const X = window.TV; X.arret(); X.missions(); const e = document.querySelector('.ms.tv'); if (e) e.scrollIntoView(); });
+    await vue('tableau-lu', () => { const X = window.TV; X.arret(); X.lire(); CL.travaux.action('tv-ajouter', 'palissage'); CL.travaux.dessinerTableau(); });
+    await vue('bureau', () => { const X = window.TV; X.ferme(); X.bureau(); const e = document.querySelector('#app .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
+    await vue('ordinateur', () => { const X = window.TV, pc = CL.jeu.pc; X.fermer(); pc.ouvrir('bureau'); pc.lancer('bureau'); pc.afficher(); X.step(4); const e = document.querySelector('#pc-ecran .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
   }
 }
 if (scenario === 'gps') {

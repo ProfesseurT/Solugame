@@ -2694,8 +2694,6 @@ export const RESTAURATEURS = {
     repasser: (r, h) => ['À repasser voir', `${r.nom} · vers ${h} · noté dans le bureau`],
     signee: r => ['Commande signée', `${r.nom} · ${r.cartons} carton${s(r.cartons)} · dans Vitisoft`],
   },
-  // l'app Missions : la ligne des restaurants, seulement une fois le premier rencontré
-  missions: { n: 'Hors mission' },
 };
 
 // Mission 4 : objectifs, dialogues, bannières, carte de fin (mission4.js ; main.js : le matériel, le traiteur, le portable,
@@ -3180,8 +3178,6 @@ export const HORS = {
   tournee: 'Hors tournée',
   tourneeNote: 'Les commandes signées par les prospects rencontrés : à livrer quand vous voulez.',
   rubrique: 'Prospects rencontrés',
-  missionsTitre: 'Les prospects du coin',
-  missionsTexte: (k, total, sg, lv) => `${k} rencontré${s(k)} sur ${total}${sg ? `, ${sg} commande${s(sg)} signée${s(sg)}` : ''}${lv ? `, ${lv} livrée${s(lv)}` : ''}. Allez les voir à pied, faites goûter vos vins : le bureau dit quand les rappeler.`,
   banniere: c => ['Commande livrée', `${c.nom} · ${c.cartons} carton${s(c.cartons)} · à facturer dans Vitisoft`],
   // (le réassort : reassorts.js)
   // un prospect qui n'est pas un restaurant (RESTAURATEURS : rencontre) occupé quand on passe : ni coup de feu ni service
@@ -3428,12 +3424,13 @@ export const VRAC = {
    de l'année suivante, la baguette porte la récolte ; la baguette est pliée et attachée au fil plus tard ; on coupe net ;
    les sarments sont brûlés dans une brouette. Ni chiffre réglementaire, ni date conseillée. */
 export const TAILLE = {
-  etiquettes: { tailler: 'Tailler', finir: 'Finir le rang' },
+  titre: 'Tailler la vigne',
+  etiquettes: { tailler: 'Tailler la vigne', finir: 'Finir le rang' },
   // les deux premiers ceps apprennent le geste
   lecon: [
-    [{ txt: 'Taille Guyot simple : on garde une baguette, un long bois près de la tête du cep, et un courson, un bois court coupé à deux yeux.' },
-      { txt: 'Touche la vieille baguette, couchée sur le fil, pour l\'enlever. Des deux bois du haut, laisse l\'un entier et coupe l\'autre juste au-dessus de son deuxième œil.' }],
-    [{ txt: 'Encore un : la vieille baguette part d\'un coup, un bois reste entier, l\'autre est coupé à deux yeux.' }],
+    [{ txt: 'Taille Guyot simple. D\'abord, enlève la vieille baguette : touche le repère, au ras de la tête.' },
+      { txt: 'Restent deux bois : garde l\'un entier, c\'est la baguette. Coupe l\'autre au-dessus de son deuxième œil, c\'est le courson.' }],
+    [{ txt: 'Pareil : la vieille baguette s\'en va, un bois reste entier, l\'autre est coupé à deux yeux.' }],
   ],
   aide: { doigt: 'Pour ranger le sécateur, fais glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.',
     manette: 'À la manette : le stick ou la croix choisissent le bois et la hauteur, A coupe, B range le sécateur.' },
@@ -3444,7 +3441,7 @@ export const TAILLE = {
     sans: 'Garde un courson à deux yeux : c\'est lui qui donnera les bois de l\'an prochain.',
     rien: 'Il fallait garder un des deux bois entier : la baguette, c\'est elle qui portera la récolte.',
   },
-  debloque: { qui: 'Marc', txt: 'Tu as le geste. Touche « Finir le rang » : tu remontes le rang sans t\'arrêter.' },
+  debloque: { qui: 'Marc', txt: 'Tu as le geste. Touche « Finir le rang » : tu vas jusqu\'aux vingt ceps sans t\'arrêter.' },
   // de temps en temps, après un cep bien taillé
   marc: [
     { qui: 'Marc', txt: 'Une baguette, un courson. Le reste, au sol.' },
@@ -3457,8 +3454,9 @@ export const TAILLE = {
   ],
   bannieres: { rang: 'Rang taillé', parcelle: 'Parcelle taillée' },
   finParcelle: { qui: 'Marc', txt: 'Toute la parcelle ! Il n\'y a plus qu\'à tirer les bois.' },
-  compte: (ceps, n, tot) => `${ceps} cep${ceps > 1 ? 's' : ''} taillé${ceps > 1 ? 's' : ''} · ce rang : ${n} sur ${tot}`,
-  rangFini: (nom, n, tot) => `${nom} : ${n} rang${n > 1 ? 's' : ''} sur ${tot}`,
+  // (n : les ceps taillés dans ce rang ; tot : ce qu'il en faut, vingt ; marc : le reste du rang, c'est lui)
+  compte: (n, tot) => `${n} cep${n > 1 ? 's' : ''} sur ${tot}`,
+  rangFini: (nom, n, tot, marc) => `${marc ? 'Marc termine le reste. ' : ''}${nom} : ${n} rang${n > 1 ? 's' : ''} sur ${tot}.`,
   parcelleFinie: nom => `${nom} : tous les rangs sont taillés.`,
 };
 
@@ -3688,17 +3686,19 @@ export const TRAVAUX_DOMAINE = {
   prix: { rouge: 12, blanc: 11, cremant: 14 },
   vins: { blanc: 'Le blanc', rouge: 'Le rouge', cremant: 'Le crémant' },
   liste: [
-    { id: 'ouillage', nom: 'L\'ouillage', ou: 'Au chai, devant les barriques', texte: 'Refaire le niveau de cinq barriques, au ras de la bonde.', lieu: 'Le chai : les barriques' },
-    { id: 'soutirage', nom: 'Le soutirage', ou: 'Au chai, à la pompe', texte: 'Passer le vin clair d\'une cuve à l\'autre et laisser les lies au fond.', lieu: 'Le chai : la pompe' },
-    { id: 'palissage', nom: 'Le palissage', ou: 'Dans les vignes du domaine', texte: 'Trois piquets cassés à doubler, les fils à agrafer et à retendre.', lieu: 'Les vignes : le palissage' },
-    { id: 'lavage', nom: 'Le tracteur à laver', ou: 'Sur l\'aire, au fond de la cour', texte: 'Amener le tracteur sur l\'aire et le passer au jet.', lieu: 'L\'aire de lavage' },
-    { id: 'caveau', nom: 'Des visiteurs au caveau', ou: 'Au tonneau, devant le bureau du chai', texte: 'Faire goûter trois vins, répondre aux questions, puis faire la facture à la caisse de Vitisoft, au bureau.', lieu: 'Le tonneau de dégustation' },
-    { id: 'colis', nom: 'Les colis de Noël', ou: 'Au chai, puis au tabac-presse des Varennes', texte: 'Préparer trois colis, les charger dans le van, les déposer au point relais.', lieu: 'Le chai : les colis de Noël' },
+    { id: 'ouillage', ini: 'OU', nom: 'L\'ouillage', ou: 'Au chai, devant les barriques', texte: 'Refaire le niveau de cinq barriques, au ras de la bonde.', lieu: 'Le chai : les barriques' },
+    { id: 'soutirage', ini: 'SO', nom: 'Le soutirage', ou: 'Au chai, à la pompe', texte: 'Passer le vin clair d\'une cuve à l\'autre et laisser les lies au fond.', lieu: 'Le chai : la pompe' },
+    { id: 'palissage', ini: 'PA', nom: 'Le palissage à réparer', ou: 'Aux Perrières, le rang au ruban rouge et blanc', texte: 'Remplacer trois piquets cassés, y agrafer les fils, puis retendre au bout du rang.', lieu: 'Les Perrières : le palissage' },
+    { id: 'lavage', ini: 'TR', nom: 'Le tracteur à laver', ou: 'Sur l\'aire, au fond de la cour', texte: 'Amener le tracteur sur l\'aire et le passer au jet.', lieu: 'L\'aire de lavage' },
+    { id: 'caveau', ini: 'VI', nom: 'Des visiteurs au caveau', ou: 'Au tonneau, devant le bureau du chai', texte: 'Faire goûter trois vins, répondre aux questions, puis faire la facture à la caisse de Vitisoft, au bureau.', lieu: 'Le tonneau de dégustation' },
+    { id: 'colis', ini: 'CO', nom: 'Les colis de Noël', ou: 'Au chai, puis au tabac-presse des Varennes', texte: 'Préparer trois colis, les charger dans le van, les déposer au point relais.', lieu: 'Le chai : les colis de Noël' },
   ],
   // le tableau, sur la façade du chai, à côté de la porte du bureau
   tableau: {
     etiquette: 'Lire le tableau', lieu: 'Le tableau des travaux',
-    titre: 'Travaux du domaine', sous: 'La liste est dans l\'appli Missions du téléphone.',
+    sous: 'Rien d\'obligé. Ajoute à ta journée ce que tu veux faire : tu le retrouveras dans Le bureau.',
+    ajouter: 'Ajouter à ma journée', mis: 'Dans ma journée', demain: 'Fait. À refaire demain, si tu veux.', fermer: 'Fermer',
+    ou: 'Où', quand: 'Quand', fait: 'Déjà fait',
     marc: [{ qui: 'Marc', txt: 'J\'ai noté ce qu\'il y a à faire au tableau. Rien ne presse : quand tu as un moment.' }],
     rien: [{ qui: 'Marc', txt: 'Tout est fait pour aujourd\'hui. On verra demain.' }],
   },
@@ -3707,19 +3707,27 @@ export const TRAVAUX_DOMAINE = {
     colis: 'Préparer les colis', charger: 'Charger les colis dans le van', deposer: 'Déposer les colis',
   },
   balise: (nom, d) => `${nom} · ${d} m`,
-  // l'appli Missions
-  etats: { neuf: 'À découvrir', faire: 'À faire', cours: 'En cours', fait: 'Fait aujourd\'hui' },
-  inconnu: { nom: '???', texte: 'Le tableau du chai, à côté de la porte du bureau, dit ce qu\'il y a à faire.' },
+  // le tableau et Le bureau (Ma journée) : où en est un travail
+  etats: { faire: 'À faire', cours: 'En cours', fait: 'Fait aujourd\'hui' },
   fois: n => (n > 1 ? `Fait ${n} fois` : 'Fait une fois'),
   yAller: 'Y aller',
-  note: 'Des travaux à faire quand on veut, entre deux missions. Ils reviennent chaque matin.',
-  heures: 'De 7 h 30 à 18 h 30.', heuresCaveau: 'Les visiteurs passent entre 10 h et 18 h.',
+  mieux: n => `Meilleur bilan : ${n} étoile${n > 1 ? 's' : ''} sur 3`,
+  // les travaux ajoutés à sa journée, dans Le bureau ; etapes, ous : ce qu'il reste à faire et où, pour un travail en
+  // plusieurs temps (les colis : 1, prêts au chai ; 2, dans le van)
+  bureau: {
+    titre: 'Au domaine', vide: 'Rien d\'ajouté. Les travaux du moment sont au tableau, sur la façade du chai.', retirer: 'Retirer',
+    faits: (n, t) => `${n} sur ${t}`,
+    etapes: { colis: [null, 'Les trois colis sont prêts : les charger dans le van.', 'Les colis sont dans le van : les déposer au point relais.'],
+      caveau: [null, 'Ils ont choisi : faire leur facture à la caisse de Vitisoft.'] },
+    ous: { colis: [null, 'Au chai, devant la grande porte', 'Le tabac-presse des Varennes'], caveau: [null, 'Au bureau du chai'] },
+  },
+  heures: 'De 7 h 30 à 18 h 30', heuresCaveau: 'De 10 h à 18 h',
   quitter: { doigt: 'Pour arrêter, fais glisser le doigt.', clavier: 'Les flèches choisissent, E valide, Échap arrête.', manette: 'Le stick choisit, A valide, B arrête.' },
   banniere: 'Travail fait',
   bilan: { 3: 'Du beau travail, sans une faute.', 2: 'C\'est fait, et bien fait.', 1: 'C\'est fait. La main viendra.' },
   suite: [
     { qui: 'Marc', txt: 'Une chose de faite. Le reste est au tableau.' },
-    { qui: 'Marc', txt: 'Merci. Je te laisse voir la suite sur ton téléphone.' },
+    { qui: 'Marc', txt: 'Merci. Je te laisse choisir la suite au tableau.' },
   ],
   tout: [{ qui: 'Marc', txt: 'Tout le tableau y est passé. Le domaine tourne rond.' }],
   ouillage: {
@@ -3741,12 +3749,19 @@ export const TRAVAUX_DOMAINE = {
     fin: { bien: 'Le vin est passé clair, les lies sont restées au fond.', tot: 'Le vin est passé, mais il en reste sur les lies.', tard: 'Le vin est passé, avec un peu de lies.' },
   },
   palissage: {
-    debut: [{ txt: 'Trois piquets ont cassé. On en plante un neuf contre chacun, on y agrafe les fils, puis on retend au bout du rang.' }, { txt: 'La masse monte et descend : frappe quand elle est en haut.' }],
-    frapper: 'Frapper', agrafer: 'Agrafer le fil', cran: 'Un cran', bon: 'C\'est tendu',
-    jaugeMasse: 'La masse', jaugeFil: 'Le fil',
-    compte: (i, n) => `Piquet ${i} sur ${n}`,
-    verdicts: { bien: 'Bien planté', travers: 'Planté, de travers', tendu: 'Bien tendu', mou: 'Encore mou', trop: 'Trop tendu' },
-    conseils: { travers: 'Attends que la masse soit en haut : le coup porte droit.', mou: 'Un fil mou laisse tomber les rameaux : encore un cran ou deux.', trop: 'Trop tendu, le fil tire sur le piquet de tête.' },
+    titre: 'Réparer le palissage',
+    debut: [{ txt: 'Trois piquets cassés à remplacer, un par un. Puis le fil à retendre au bout du rang.' }],
+    // en haut de l'écran : l'étape (trois piquets, puis le fil), et ce qu'il faut faire maintenant
+    etape: (k, n) => (k < n ? `Palissage : piquet ${k + 1} sur ${n}` : 'Palissage : le fil, pour finir'),
+    va: 'On va au piquet cassé.', vaT: 'On va au bout du rang.',
+    planter: n => (n > 0 ? `Enfonce le piquet neuf : encore ${n} coup${n > 1 ? 's' : ''}.` : 'Le piquet est enfoncé.'),
+    agrafes: ['Agrafe le fil du haut.', 'Agrafe le fil du bas.'],
+    fait: (k, n) => (k < n ? 'Ce piquet est réparé. Au suivant.' : 'Les trois piquets sont réparés.'),
+    tendre: 'Retends le fil, cran par cran, jusqu\'au vert.', assez: 'Il est dans le vert : « C\'est tendu ».', fini: 'Fini. Les trois piquets tiennent, le fil est tendu.',
+    frapper: 'Frapper', agrafer: ['Agrafer le fil du haut', 'Agrafer le fil du bas'], cran: 'Un cran', bon: 'C\'est tendu',
+    jaugeMasse: 'Frappe quand la barre est dans le vert', jaugeFil: 'La tension du fil',
+    verdicts: { bien: 'Bien planté', travers: 'Planté, de travers', tendu: 'Bien tendu', trop: 'Trop tendu' },
+    conseils: { travers: 'Attends que la masse soit en haut : le coup porte droit.', trop: 'Trop tendu, le fil tire sur le piquet de tête.' },
     marc: [{ qui: 'Marc', txt: 'Au printemps, les rameaux s\'y accrocheront. Autant que ça tienne.' }],
     fin: (b, n) => `${b} piquet${b > 1 ? 's' : ''} sur ${n} bien droit${b > 1 ? 's' : ''}, les fils agrafés et retendus.`,
   },

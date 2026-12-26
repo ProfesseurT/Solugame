@@ -13,7 +13,7 @@ Viticode (mission 3 ; son interface suit viticode.fr, ses captures et sa fiche d
 
 La nuit : pas d'appel ni de tournée hors des heures (le bouton dit pourquoi et quand) ; les dates du jour (`dateJeu`).
 
-Les restaurateurs du coin (restaurateurs.js) : la carte « À rappeler » et la rubrique « Prospects rencontrés » de Ma journée, leurs commandes, leur appel (`appelResto`), la ligne « Hors mission » de l'app Missions ; `notifier(app, resto)`, `notifResto` (une relance n'écrase jamais une notification de mission).
+Les restaurateurs du coin (restaurateurs.js) : la carte « À rappeler » et la rubrique « Prospects rencontrés » de Ma journée, leurs commandes, leur appel (`appelResto`) ; `notifier(app, resto)`, `notifResto` (une relance n'écrase jamais une notification de mission).
 
 Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tournée les montre sous « Hors tournée » (leurs initiales, « À charger au chai », « En préparation au chai », « Y aller »), et seules les jours d'après la tournée ; `tourneePossible` ; Ma journée des jours d'après compte celles à charger, à livrer, prêtes.
 
@@ -26,6 +26,6 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 (24/12/2026) L'appli « Carnet » (`carnet`, `carnetVue` : succès ou statistiques ; succes.js) : l'avancement, les sept familles, les cachés (« ??? » et un indice), les paliers et leur suite, les statistiques. Septième icône de l'écran d'accueil.
 (24/12/2026) Réglages, « Ma partie » : la ligne « Le nom de votre domaine » (`partie:domaine`, `jeu.maPartie('domaine')`) ; le téléphone ouvert est redessiné quand le nom change (main.js `quandDomaine`).
 (26/12/2026) L'appli « GPS » (gps.js, fiche gps.md) : neuvième icône de l'accueil (`ICONES.gps`) ; l'écran `gps()` est un trou où `afficher` branche la carte (`jeu.gps.brancher`) ; les actions `gps-...` vont à `jeu.gps.action` sans redessiner ; `fermer` et le retour à l'accueil préviennent `jeu.gps.quitter`. Pas sur le portable (`vuePortable`).
-(27/12/2026) L'appli Missions : la carte « Travaux du domaine » (travaux.js `ligneMissions`, avant « Hors mission » ; CSS `.tv-l`) ; les actions `tv-...` vont à `jeu.travaux.action` (« Y aller »).
+(26/12/2026) L'appli Missions : les cinq missions, rien d'autre. Les travaux du domaine ajoutés au tableau du chai sont une rubrique de Ma journée (travaux.js `tachesBureau`, dans `bureau` et `bureauJours`, avant les prospects ; l'ordinateur aussi) ; les actions `tv-...` vont à `jeu.travaux.action`, puis l'écran se redessine (sauf « Y aller »).
 
 (26/12/2026, Teddy) L'écran Tournée : ce qu'il y a à faire (« Démarrer la tournée », le bon de livraison, la consigne) en haut, le détail des arrêts dessous. Banc `souple`.

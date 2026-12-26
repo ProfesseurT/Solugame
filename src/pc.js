@@ -120,6 +120,7 @@ export class PC {
         // fait ici, comme sur le téléphone
         if (w === 'bureau' && nom === 'rappel' && m.client(arg)?.mode === 'appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); m.rappel(arg); return; }
         if (w === 'bureau' && nom === 'r-appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); tel.action(b.dataset.a); return; } // (un restaurateur du coin)
+        if (w === 'bureau' && nom === 'tv-aller') { this.lever(); tel.action(b.dataset.a); return; } // (un travail du domaine : on se lève, le GPS y mène)
         if (w === 'bureau' && nom === 'v5-appel') { if (m.appelEnCours) return; this.fermer(); tel.ouvrir('bureau'); tel.action(b.dataset.a); return; } // (la coopérative, mission 5)
         if (w === 'bureau' && nom === 'bl') { if (m.blPret) { this.fermer(); tel.ouvrir('bl'); } return; }
         if (nom === 'accueil') return;

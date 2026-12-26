@@ -16,8 +16,8 @@
 //   signature, puis signée en ligne un moment après (elle part dans Vitisoft sans ressaisie : pc.js la montre dans la
 //   Liste des commandes), ou restée sans signature : le bureau propose de le relancer, et au téléphone il dit non ; par
 //   « rappelez-moi la semaine prochaine » (une nouvelle relance, le lendemain) ; ou par un refus poli.
-// - Retrouvables : la rubrique du bureau (et l'onglet Commandes), une ligne « Hors mission » dans l'app Missions dès le
-//   premier rencontré. L'état est gardé à part (sauvegarde.js : restos) : il survit aux missions rejouées.
+// - Retrouvables : la rubrique du bureau (et l'onglet Commandes), avec combien on en a rencontré ; rien dans l'app Missions.
+//   L'état est gardé à part (sauvegarde.js : restos) : il survit aux missions rejouées.
 // - Jamais par-dessus une mission : une seule notification à la fois sur le téléphone (celle d'une mission passe devant,
 //   telephone.js : notifResto) ; ni relance ni appel pendant un appel, un geste, la carte de fin, sans réseau.
 // - Livrée (Teddy, 02/12/2026 : « impossible de les livrer, et de gérer les tournées ») : signée, la commande devient une
@@ -584,7 +584,7 @@ export class Restaurateurs {
     };
     // les clients à relancer pour le réassort d'abord (des tâches), puis tous les autres
     const T = R.filter(r => r.statut === 'a_rappeler' && this.reassort(r)), autres = R.filter(r => !T.includes(r)).sort((a, b) => ordre[a.statut] - ordre[b.statut]);
-    return (T.length ? `<p class="ap-h">${esc(RL.rubrique)}</p>${T.map(ligne).join('')}` : '') + (autres.length ? `<p class="ap-h">${esc(HORS.rubrique)}</p>${autres.map(ligne).join('')}` : '');
+    return (T.length ? `<p class="ap-h">${esc(RL.rubrique)}</p>${T.map(ligne).join('')}` : '') + (autres.length ? `<p class="ap-h">${esc(HORS.rubrique)} : ${R.length} sur ${this.liste.length}</p>${autres.map(ligne).join('')}` : '');
   }
   // l'onglet Commandes : les commandes des restaurateurs (préparée, envoyée, signée)
   lignesCommandes() {
@@ -619,14 +619,6 @@ export class Restaurateurs {
       ${r.statut === 'envoyee' ? `<div class="fc-ok"><span class="roue petite"></span><b>Commande ${r.numero} envoyée</b></div><p class="ap-txt">${esc(BUREAU.envoi(F))}</p>` : `<p class="ap-sur">Commande ${r.numero ?? ''}</p><p class="fc-client"><b>${esc(F.nom)}</b><br>${esc(F.lieu)}</p><p class="ap-txt">${esc(this.fil(r))}</p>`}
       <span class="tag ${st[0]}">${esc(st[1])}</span>
       <button class="ap-bt plein large" data-a="ouvrir:bureau">Retour à Ma journée</button></div>`;
-  }
-  // l'app Missions : la ligne « Hors mission », une fois le premier rencontré
-  ligneMissions() {
-    const k = this.rencontres.length;
-    if (!k) return '';
-    const M = TX.missions;
-    const lv = this.cmds.filter(x => !['signee', 'chargee'].includes(x.statut)).length;
-    return `<div class="ms"><p class="ms-n">${esc(M.n)}<b class="ms-e cours">${k} sur ${this.liste.length}</b></p><p class="ms-t">${esc(HORS.missionsTitre)}</p><p class="ap-note">${esc(HORS.missionsTexte(k, this.liste.length, this.signees.length, lv))}</p></div>`;
   }
   /* ------------------------------------------------------------ la livraison (mission.js : extras ; main.js : la palette)
      Une commande signée : un objet comme les clients de la tournée (mission.js le livre, pc.js le facture), qui suit son

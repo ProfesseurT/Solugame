@@ -120,7 +120,7 @@ export class Telephone {
     const m = this.jeu.mission, R = this.jeu.traitement, H = this.H;
     if (!m.peutFermer() && (nom === 'accueil' || nom === 'ouvrir')) return; // pendant un appel, on reste en ligne
     if (nom.startsWith('r-')) { if (this.jeu.restos && this.jeu.restos.action(this, nom, arg)) this.afficher(); return; } // les restaurateurs du coin
-    if (nom.startsWith('tv-')) { this.jeu.travaux.action(nom, arg); return; } // les travaux du domaine (travaux.js) : « Y aller »
+    if (nom.startsWith('tv-')) { this.jeu.travaux.action(nom, arg); if (nom !== 'tv-aller') this.afficher(); return; } // les travaux du domaine ajoutés à sa journée (travaux.js) : « Y aller », « Retirer »
     if (nom.startsWith('gps-')) { this.jeu.gps.action(nom, arg); return; } // le GPS (gps.js) : il redessine lui-même sa carte
     if (this.app === 'gps' && (nom === 'accueil' || nom === 'ouvrir')) this.jeu.gps.quitter();
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
@@ -363,7 +363,7 @@ export class Telephone {
         const nR = reste('cave'), nJ = reste('bar') + reste('treille'), nG = ['a_planifier', 'attendu'].includes(m.retardataire.statut) ? 1 : 0;
         return `<div class="tu ${nR ? 'rouge' : 'gris'}"><b>${nR}</b>Rappel en retard</div><div class="tu ${nJ ? 'bleu' : 'gris'}"><b>${nJ}</b>Rappel${nJ > 1 ? 's' : ''} du jour</div><div class="tu ${nG ? 'rouge' : 'gris'}"><b>${nG}</b>Règlement en retard</div>`;
       })()}</div>
-      <p class="ap-h">À faire aujourd'hui</p>${lignes}
+      <p class="ap-h">À faire aujourd'hui</p>${lignes}${this.jeu.travaux ? this.jeu.travaux.tachesBureau() : ''}
       <p class="ap-h">Règlement en retard</p>${reglement}
       <p class="ap-h">Prospect</p>${prospect}${RR ? RR.rubrique() : ''}</div>`;
   }
@@ -410,7 +410,7 @@ export class Telephone {
       <p class="ap-sur">Ma journée · ${esc(dateJeu(auj))}</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(J.resume)}</p>
       <div class="tuiles"><div class="tu ${rappels ? 'rouge' : 'bleu'}"><b>${rappels}</b>Rappel${rappels > 1 ? 's' : ''} du jour</div><div class="tu bleu"><b>${aLivrer}</b>Livraison${aLivrer > 1 ? 's' : ''} à faire</div><div class="tu bleu"><b>${regles}</b>Règlement${regles > 1 ? 's' : ''} reçu${regles > 1 ? 's' : ''}</div></div>
       <p class="ap-h">Aujourd'hui</p>${consigne ? `<p class="consigne">${esc(consigne)}</p>` : ''}${livraisons}${duJour.map(ligneFait).join('')}${!consigne && !livraisons && !duJour.length ? `<p class="ap-note">${esc(JX.rienAujourdhui)}</p>` : ''}
-      ${RR ? RR.rubrique() : ''}${fait ? `<p class="ap-h">Fait</p>${fait}` : ''}</div>`;
+      ${this.jeu.travaux ? this.jeu.travaux.tachesBureau() : ''}${RR ? RR.rubrique() : ''}${fait ? `<p class="ap-h">Fait</p>${fait}` : ''}</div>`;
   }
   // Commandes : le formulaire du client en cours, la confirmation d'envoi, ou la liste
   commande() {
@@ -791,7 +791,7 @@ export class Telephone {
       <div class="bat"><p class="ap-sur">Bulletin d'analyse · ${esc(v.nom)}, ${esc(v.couleur)} · lot ${esc(v.lot)}</p>${lignes}</div>
       <p class="bulle">${esc(L.fin)}</p>${H.publiee ? '' : '<button class="ap-bt plein large" data-a="ouvrir:viticode">Ouvrir Viticode</button>'}</div>`;
   }
-  // Missions : où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
+  // Missions : les cinq missions, rien d'autre (les travaux du domaine et les prospects sont dans Le bureau) ; où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
   // gagnée, la caisse se rejoue seule (le jour J, 10 h, de nouvelles commandes) et le meilleur service est rappelé
   missions() {
     const G = SAUVE.gagnees, cours = this.jeu.enCoursId, K = MISSIONS.caisse, c = MISSIONS.liste.find(x => x.id === this.confirme);
@@ -805,9 +805,7 @@ export class Telephone {
       const bts = gagnee ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>${caisse ? `<button class="ap-bt plein" data-a="rejouer:caisse">${esc(K.bouton)}</button>` : ''}</div>` : '';
       return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${rec}${bts}</div>`;
     }).join('');
-    const resto = this.jeu.restos ? this.jeu.restos.ligneMissions() : ''; // (hors mission : les restaurateurs du coin, dès le premier rencontré)
-    const tv = this.jeu.travaux ? this.jeu.travaux.ligneMissions() : ''; // (les travaux du domaine : travaux.js)
-    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${tv}${resto}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
+    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
   }
   // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
   // ses étoiles et où l'on en est du suivant), les statistiques
