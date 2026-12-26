@@ -228,7 +228,8 @@ export class Lecteur {
     this.morceau = null; this.etat = 'vide';
     if (this.el && this.el.getAttribute('src')) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); }
   }
-  rate() { this.lacher(); this.veut = false; if (this.echec) this.echec(); }
+  // (le morceau qui ne vient pas passe au bout de l'ordre : au prochain essai, un autre)
+  rate() { const m = this.morceau, o = m && this.ordre[m.genre]; if (o && o[0] === m) o.push(o.shift()); this.lacher(); this.veut = false; if (this.echec) this.echec(); }
   // la page cachée, le son coupé : en pause, sans lâcher le fichier ; puis reprendre
   suspendre(oui) {
     if (!this.el || !this.morceau) return;
