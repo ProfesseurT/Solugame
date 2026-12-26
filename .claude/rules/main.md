@@ -108,3 +108,4 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 (28/12/2026) Les sept voitures garées du faubourg de la Croix (croix.js : `L.croix.garees`, toutes dans des cours), à la suite de celles du Midi, portée 110 m.
 
 (28/12/2026) L'îlot des Vendangeurs (ilot.js) : ses cinq voitures garées à la suite de celles du Midi (dessinées à moins de 90 m) ; `VieIlot` (créé avec `VieClos`, `vieIlot.maj` dans `bourg`, `CL.vieIlot`).
+(26/12/2026, la maquette : maquette.md) `poserMaquette`, `ETAT_M` au début de `demarrer` ; `choisirMission` (la réglette et la maquette : le nom, le grand bouton), `missionDuBouton`, `boutonJouer` ; `boucle` : à l'accueil, le monde n'est dessiné que le temps de la sonde (`PLAN` : la cour du domaine ; les plans qui défilaient et `CL.plan` sont retirés).

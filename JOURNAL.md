@@ -1845,3 +1845,20 @@ Trois agents, chacun dans sa copie (le troisième : les vitres, plus haut), fusi
 - **La remise au vert** : un vrai défaut, au carrefour de la Garenne : le car attendait au cédez-le-passage un cycliste arrêté 20 m plus loin et ne repartait plus (deux cars, quatre voitures et sept cyclistes arrêtés en 80 minutes de jeu ; banc `carnet2`) : ce cycliste ne compte que tant qu'il roule (autocar.js). Quatre bancs accordés aux quartiers neufs : `za` (les rangs 13 et 14 après le rang 12), `meteo` (le ciel de nuit lu 40 m plus haut), `chocs` (les chocs de côté en x = -200), `boites` (une échéance tirée au sort).
 - **Vérification** : la liste entière, trois à la fois, sur la page finale : 93 bancs verts sur 96 au premier passage ; `services`, `ilot` et `chat`, tombés, sont verts rejoués seuls. Après la dernière fusion : `carnet2`, `za`, `meteo`, `chocs`, `boites`, `carfluide` verts.
 - Reste : des attroupements de cyclistes arrêtés (huit à la bouche de la rue des Sarments dans un passage du banc `ilot` : qui attend qui n'est pas trouvé) ; le chat redescendu du toit du hangar passe parfois dans une boîte du décor ; l'identité à voir sur un vrai téléphone (la police du titre sur iPhone, le repli hors ligne) ; la carte d'inscription sur le vrai formulaire ; les meubles de la maison pas tous redessinés ; le car ne s'arrête pas à l'abri du faubourg ; la départementale plus lourde à afficher.
+
+## 26/12/2026 · L'identité « La maquette »
+
+(La date réelle ; les entrées du 27 et du 28/12 plus haut ont été écrites avant.)
+
+**Demande de Teddy** : « je ne suis pas fan du tout de l'identité que tu as fabriqué. je l'ai vu partout sur internet et celle d'avant aussi. donc tu vas appeler tes agents et me proposer 3 DA différentes. on est sur un jeu vidéo didactique. » Trois directions jouables : Panneau (les panneaux de nos villages), Gommettes (une affiche à compléter), La maquette. « maquette pour moi ».
+
+**Fait**
+- L'accueil : le pays en maquette de tuffeau, sciée en cinq parts, qu'on tourne du doigt (maquette.js). Tout est en plâtre ; une mission ouverte est peinte en surface, gagnée elle l'est jusqu'à la cave, avec trois lettres du nom du jeu.
+- Choisir une mission n'est plus la lancer : sa part vient devant, le grand bouton dit « Jouer », « Continuer », « Rejouer » ou pourquoi elle est fermée. « Reprendre cette mission du début » quand une partie est en cours.
+- La fin d'une mission : la cave se peint et se remplit sous les yeux du joueur ; les textes n'ont pas changé.
+- L'interface en jeu en pièces de plâtre, la mini-carte en pentagone, une alvéole par livraison de la tournée. Une seule police, Atkinson Hyperlegible Next, aussi dans les applis du téléphone et du portable.
+- L'image de partage du lien, les icônes, la carte postale et la carte de mission.
+
+**À savoir** : le monde ne se voit plus derrière l'accueil. Essayé dans Chrome seulement, ni sur un vrai téléphone ni dans Safari.
+
+**Vérifié** : la vérification complète, puis les bancs en échec rejoués. Un vrai défaut trouvé et corrigé : « Continuer » se fermait quand la mission de la partie en cours n'était pas ouverte. Reste rouge, sur la page d'avant aussi : `rencontres`, le contrôle du contexte (aucun parapluie sous la neige). `sauvegarde` (reprise de la mission 2) a échoué une fois sur deux passages, puis est passé, sans cause établie. `essai-allege` ne démarrait plus depuis la politique de sécurité du 24/12 : réparé.

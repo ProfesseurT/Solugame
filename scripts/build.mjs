@@ -61,7 +61,7 @@ const URL_JEU = 'https://professeurt.github.io/Solugame/';
 const OG = {
   titre: 'Tournée générale : le monde ouvert du vigneron et de la vigneronne',
   texte: 'Un village de Loire, des vignes, un tracteur, cinq missions. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
-  alt: 'Tournée générale : un tracteur dans la cour d\'un domaine viticole de Loire, le bourg, les vignes en hiver',
+  alt: 'Tournée générale : la maquette d\'un village viticole de Loire, son bourg peint, ses caves, un tracteur',
 };
 const MANIFESTE = 'if(location.protocol!="file:")document.head.insertAdjacentHTML("beforeend",\'<link rel="manifest" href="manifest.webmanifest">\')';
 const att = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');

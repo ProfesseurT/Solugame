@@ -1,4 +1,5 @@
 // Tournée générale : boucle de jeu, assemblage du monde, des personnages et de l'interface.
+import './chunks.js'; // (avant modeles.js : les shaders d'origine, pour la maquette de l'accueil)
 import * as relief from './relief.js';
 import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
@@ -77,12 +78,14 @@ import { SAUVE } from './sauvegarde.js';
 import { inscription } from './inscription.js';
 import { maPartie } from './partie.js';
 import { Photo } from './photo.js';
-import { partage, carteMission, CARTE, polices as policesPartage, titre as titrePartage } from './partage.js';
+import { partage, carteMission, CARTE, polices as policesPartage } from './partage.js';
 import { PARTAGE } from './textes.js';
 import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Chargement } from './chargement.js';
+import { creerMaquette } from './maquette.js';
+import { peindreIcone, peindreNom } from './lettres.js';
 
 /* Tout ce qui suit se fait dans demarrer(), une fonction asynchrone (Teddy, 12/12/2026 : « barre de chargement au début pour
    éviter d'attendre pour rien ») : la construction du monde s'arrête de temps en temps (await charge.etape(...)) pour que le
@@ -95,12 +98,11 @@ const charge = new Chargement(T0); // la barre de chargement de l'accueil
 // Toucher « Jouer » pendant le chargement : la demande est retenue (le toucher arrive à la prochaine étape où l'on rend la
 // main), la partie part dès que tout est prêt (demarrerPartie)
 let pretAJouer = false, demandee = null;
-$('jouer').addEventListener('click', () => demarrerPartie('jouer'));
+let boutonJouer = () => demarrerPartie('jouer'); // (une autre mission que celle proposée : parCarte, plus bas)
+$('jouer').addEventListener('click', () => boutonJouer());
 // Les cinq cartes de mission sont écrites dans la page (index.html : elles s'affichent avant le script, l'accueil ne bouge
 // pas quand il arrive) ; sous la quatrième, « Rejouer la caisse » et le meilleur service (missionsAccueil)
 { const k = $('mi-caisse'); if (k) k.textContent = MISSIONS.caisse.bouton; }
-// « Comment jouer » déplié : l'accueil défile jusqu'à l'aide (sans scrollIntoView, qui ferait aussi défiler la page)
-document.querySelector('.aide')?.addEventListener('toggle', e => { if (e.target.open) { const A = $('accueil'); A.scrollTo({ top: A.scrollHeight, behavior: 'smooth' }); } });
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
 // script du jeu jusqu'à son arrivée, une à deux secondes sur un réseau mobile lent). Le texte s'affiche aussitôt, la police
 // arrive ensuite (display=swap). Les panneaux du décor sont dessinés avec des polices du système.
@@ -108,6 +110,20 @@ document.querySelector('.aide')?.addEventListener('toggle', e => { if (e.target.
 typographie(document.body); // (les espaces insécables de la typographie française, à l'affichage : outils.js)
 const tactile = matchMedia('(pointer: coarse)').matches;
 const stocke = { lire(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, ecrire(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* navigation privée */ } } };
+/* La maquette du pays (maquette.js, 26/12/2026) : l'accueil, puis la carte de fin d'une mission. Elle a son propre moteur de
+   rendu, créé avant le monde (elle s'affiche pendant qu'il se construit) et rendu à la carte graphique dès que la partie
+   part (lancer) ; montrerFin en refait une. Sans WebGL ou si elle échoue, le nom du jeu dessiné dans la page reste. */
+const IDM = MISSIONS.liste.map(M => M.id);
+const ouverteM = i => i === 0 || !!SAUVE.gagnees[IDM[i - 1]] || !!SAUVE.gagnees[IDM[i]];
+const ETAT_M = { ouverte: IDM.map((_, i) => ouverteM(i)), gagnee: IDM.map(id => !!SAUVE.gagnees[id]), choisie: 0, perso: (stocke.lire('tournee-generale-heros') || '').startsWith('vigneronne') ? 1 : 0, vue: 'accueil' };
+let maquette = null, choisirMission = i => { ETAT_M.choisie = i; maquette?.etat(); }, prendrePerso = () => {};
+function poserMaquette(ou) {
+  maquette?.detruire(); maquette = null;
+  try { maquette = creerMaquette($(ou), ETAT_M, { choisir: i => choisirMission(i), prendre: k => prendrePerso(k) }); } catch (e) { console.info('maquette : ' + e.message); $(ou).replaceChildren(); }
+  return maquette;
+}
+if (poserMaquette('scene')) { maquette.etat(); $('accueil').classList.add('pret'); }
+await charge.etape('maquette');
 
 /* ------------------------------------------------------------------ rendu */
 const canvas = $('vue');
@@ -741,7 +757,7 @@ const jeu = {
     else scene.add(joueur.m.groupe);
     joueur.sync(0, temps);
     for (const b of document.querySelectorAll('.perso')) b.setAttribute('aria-pressed', String(b.dataset.h === h.replace('2', ''))); // (l'autre apparence compte)
-    if (etat === 'accueil') allerPlan(0); // l'accueil montre le personnage choisi
+    ETAT_M.perso = h.startsWith('vigneronne') ? 1 : 0; maquette?.etat(); // (sa figurine se peint)
   },
   finVue: false,
   tactile,
@@ -770,9 +786,9 @@ function montrerFin(F, phyto, id) {
   finDe = id;
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
   $('fin-suite').replaceChildren(...F.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; }));
-  const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'cta cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'cta viticode' } : null;
+  const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'bt cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'bt viticode' } : null;
   cta.hidden = !lien;
-  if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--bf', F.fond || ''); cta.style.setProperty('background', F.fond || ''); } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
+  if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--f', F.fond || ''); cta.style.color = F.fond ? 'var(--encre)' : ''; } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
   if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + PHYTO.texte;
   $('fin-phyto').hidden = !phyto;
   $('continuer').textContent = F.bouton;
@@ -780,6 +796,11 @@ function montrerFin(F, phyto, id) {
   finQuand = jeu.minutes;
   $('fin-carnet').textContent = succes.ligne; // (le carnet : succes.js)
   $('fin').hidden = false; jeu.finVue = true; ctrl.relacher();
+  document.querySelector('.carte-fin').scrollTop = 0;
+  // la maquette revient : la part gagnée se peint jusqu'à la cave
+  IDM.forEach((m, i) => { ETAT_M.ouverte[i] = ouverteM(i); ETAT_M.gagnee[i] = !!SAUVE.gagnees[m] || m === id; });
+  ETAT_M.choisie = Math.max(0, IDM.indexOf(id)); ETAT_M.vue = 'fin';
+  poserMaquette('fin-scene')?.vue('fin');
 }
 const tel = new Telephone(jeu);
 // Le GPS du téléphone (gps.js, 26/12/2026) : la carte, les lieux, « Y aller ». Sa destination (gps.nav) prend la balise,
@@ -2995,6 +3016,8 @@ function miseAJour(dt) {
   // elles mène la balise, l'itinéraire et l'objectif (par-dessus celui de la mission en cours, rendu ensuite)
   mission.hors(dt, enCours() === mission || (portesOuvertes.actif && portesOuvertes.etape === 'livraisons' && portesOuvertes.livOuverte));
   paletteHors(dt);
+  // les livraisons de la tournée, une alvéole par arrêt (hud.js)
+  { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.tour : null; let n = 0; if (T) for (const id of T) { const c = mission.parCle(id); if (c && (c.statut === 'livree' || c.statut === 'facturee')) n++; } hud.alveoles(n, T ? T.length : 0); }
   if (mission.horsActif && enCours() !== mission) { const o = mission.objectifHors; if (o && hud.objTxt !== o) { objHors = o; hud.objectif(o); } }
   else if (objHors) { objHors = null; enCours().objAff = null; }
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
@@ -3222,6 +3245,12 @@ function boucle(maintenant) {
   // l'appareil photo sorti (photo.js) : le monde est figé, seule la caméra tourne autour de ce qu'on photographie
   if (enJeu && photo.actif) { photo.maj(dt); avantRendu(jeu.auVolant ? tr.pos : joueur.pos); rendre(); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; }
   temps += dt;
+  // l'accueil : la maquette couvre le monde. Tant que la sonde de qualité mesure le monde (qualite.js), c'est lui qu'on
+  // dessine, et la maquette seulement si elle bouge ; ensuite, elle seule
+  if (!enJeu && maquette) {
+    if (paliers.sonde.finie && peuple) { maquette.libre(); vitrine(0); return; }
+    maquette.image(maintenant, true);
+  }
   if (etat === 'accueil') vitrine(dt);
   else { miseAJour(dt); if ((tSauve += dt) > 4) { tSauve = 0; sauver(); } }
   particules.maj(dt);
@@ -3230,7 +3259,8 @@ function boucle(maintenant) {
   avantRendu(ego);
   hud.update(dt, camera, largeur, hauteurE);
   // téléphone, PC ou carte de fin : monde voilé, dessiné à cadence réduite (voir plus haut), sans mesure
-  if (enJeu && (tel.ouvert || voile)) { rendre(); return; }
+  // (derrière la carte de fin, la maquette couvre tout : le monde n'est pas dessiné)
+  if (enJeu && (tel.ouvert || voile)) { if (!(jeu.finVue && maquette)) rendre(); return; }
   // le bourg se peuple une fois la première image affichée (la barre de chargement : sa dernière étape)
   if (!peuplePrevu) { peuplePrevu = true; charge.etape('gens'); setTimeout(peupler, 30); }
   // les premières images compilent les shaders ; ensuite la sonde mesure le vrai coût d'une image (qualite.js)
@@ -3273,40 +3303,21 @@ paliers.appliquer(paliers.q);
 if (!paliers.nCompil) paliers.compiler();
 
 /* ------------------------------------------------------------------ l'accueil
-   Derrière le titre, des plans du monde qui glissent lentement, enchaînés par un fondu au noir ; le bourg vit (passants,
-   voitures, parvis du chai). Le premier plan, et chaque fois qu'on change de personnage : le personnage choisi, dans la
-   cour du domaine (posé là pour l'accueil ; lancer le remet au départ). de, a : la caméra ; vise, viseA : ce qu'elle
-   regarde ; decale : de combien le sujet s'écarte du titre (camera.js : plan). */
-const PLANS = [
-  { nom: 'Le domaine', duree: 9, heros: [-92, -56, -0.93], de: [-96.1, 1.65, -53.1], a: [-95.3, 1.5, -53.7], vise: [-92, 1.2, -56], decale: 0.3, decaleV: 0.16 },
-  { nom: 'Les Perrières', duree: 8, de: [-152, 9, -104], a: [-141, 7.5, -93], vise: [-95, 2, -52], viseA: [-92, 2, -54], decale: 0.2 },
-  { nom: 'Le bourg', duree: 8, de: [80.5, 5.4, -30], a: [85, 4.3, -33.8], vise: [95, 1.6, -46], decale: 0.25 },
-  { nom: 'L\'église Saint-Vincent', duree: 9, de: [97, 1.8, -40], a: [101, 2.0, -44.5], vise: [117, 8, -52], viseA: [118, 30, -52], decale: 0.24 }, // (eglise.js : le regard monte le long de la tour)
-  { nom: 'Les Grands Champs', duree: 8, de: [-71, 5.2, 172], a: [-63, 5.8, 165], vise: [-36, 6.5, 147], decale: 0.2 },
-  { nom: 'Le château', duree: 9, de: [-224, 44, -233], a: [-236, 43, -245], vise: [-280, 38, -287], decale: 0.15 },
-];
-const FONDU = 0.55, VISE = new THREE.Vector3(), LOIN = { x: 1e4, y: 0, z: 1e4 }; // (personne ne réagit à la caméra de l'accueil)
-let iPlan = -1, tPlan = 0, noir = false, planFige = null;
+   La maquette le couvre (maquette.js). Dessous, le monde se dessine le temps de la sonde de qualité : la cour du domaine,
+   là où la partie commence, avec le personnage choisi (posé là pour l'accueil ; lancer le remet au départ). */
+const PLAN = { heros: [-92, -56, -0.93], de: [-96.1, 1.65, -53.1], a: [-95.3, 1.5, -53.7], vise: [-92, 1.2, -56], decale: 0.3, decaleV: 0.16 };
+const VISE = new THREE.Vector3(), LOIN = { x: 1e4, y: 0, z: 1e4 }; // (personne ne réagit à la caméra de l'accueil)
+let pose = false;
 function vitrine(dt) {
-  if (iPlan < 0) allerPlan(0);
+  if (!pose) { pose = true; joueur.placer(...PLAN.heros); }
   // au clavier et à la manette : Entrée, E ou A lancent ce que propose le grand bouton (controles.js : 'agir' ; rien
   // n'arrive ici quand une fenêtre est ouverte, ses touches ne remontent pas)
   if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open) $('jouer').click(); }
-  let P = PLANS[iPlan];
-  if (!planFige && (tPlan += dt) > P.duree) { allerPlan((iPlan + 1) % PLANS.length); P = PLANS[iPlan]; }
-  const fondu = !planFige && tPlan > P.duree - FONDU;
-  if (fondu !== noir) { noir = fondu; $('fondu').classList.toggle('noir', noir); if (noir) $('plan-nom').classList.add('cache'); }
-  cam.plan(P, planFige ? planFige.u : tPlan / P.duree, largeur > hauteurE * 1.15);
-  VISE.set(P.vise[0], P.vise[1] - 1.2, P.vise[2]); // (l'ombre suit ce qu'on regarde)
+  if (!dt) return;
+  cam.plan(PLAN, 0, largeur > hauteurE * 1.15);
+  VISE.set(PLAN.vise[0], PLAN.vise[1] - 1.2, PLAN.vise[2]); // (l'ombre suit ce qu'on regarde)
   joueur.sync(dt, temps);
   if (peuple) bourg(dt, LOIN);
-}
-function allerPlan(i) {
-  iPlan = i; tPlan = 0;
-  const h = PLANS[i].heros;
-  if (h) joueur.placer(h[0], h[1], h[2]);
-  joueur.regard = h ? camera.position : null; // le personnage regarde la caméra
-  const n = $('plan-nom'); n.textContent = PLANS[i].nom; n.classList.remove('cache');
 }
 
 /* ------------------------------------------------------------------ écrans */
@@ -3421,9 +3432,10 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   if (!document.fullscreenElement) pleinEcran();
   // l'accueil s'efface dans le jeu (index.html : #accueil[hidden], un fondu de 0,3 s, puis il sort de la page) ; le
   // bouchon saute (audio.js)
-  { const A = $('accueil'); A.hidden = true; A.inert = true; setTimeout(() => A.classList.add('parti'), 400); son.jouer('bouchon'); }
+  // (on plonge dans la part choisie ; puis la maquette rend sa mémoire à la carte graphique)
+  { const A = $('accueil'), q = maquette; A.hidden = true; A.inert = true; A.classList.add('plonge'); q?.plonger(); setTimeout(() => { A.classList.add('parti'); q?.detruire(); if (maquette === q) maquette = null; }, 520); son.jouer('bouchon'); }
   $('hud').hidden = false;
-  noir = false; $('fondu').classList.remove('noir', 'lent');
+  $('fondu').classList.remove('noir', 'lent');
   joueur.placer(L.depart.x, L.depart.z, L.depart.h); joueur.regard = null; // (l'accueil l'avait posé pour son plan)
   etat = 'jeu';
   cam.yaw = joueur.h; cam.pret = false;
@@ -3674,7 +3686,7 @@ const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo
 // partie enregistrée, sinon « Jouer » la première mission ouverte et pas encore gagnée.
 const IDS = MISSIONS.liste.map(M => M.id);
 const ouverte = (G, i) => i === 0 || !!G[IDS[i - 1]] || !!G[IDS[i]];
-let aJouer = IDS[0];
+let aJouer = IDS[0], choisie = 0, proposee = 0; // (la mission dont la part est devant ; celle que propose le grand bouton)
 maPartie.brancher({ sauver, libelle: P => MISSIONS.enCours[libelle(P)] }); // (« Ma partie » : l'accueil et les Réglages du téléphone)
 jeu.maPartie = quoi => maPartie.ouvrir(quoi); // (quoi : 'domaine', le nom du domaine sous le doigt)
 // Le nom du domaine change (outils.js : nommerDomaine ; les textes suivent tout seuls, lierDomaine) : ce qui le porte dans le
@@ -3699,17 +3711,34 @@ function missionsAccueil() {
   // la caisse rejouée : la mission 4 gagnée ; le meilleur service de l'appareil (sauvegarde.js : caisse)
   const kc = $('mi-caisse'), rc = $('mi-rec'), best = meilleurService();
   if (kc) { kc.hidden = !G.portes; rc.hidden = !G.portes || !best; rc.textContent = best || ''; }
-  const M = MISSIONS.liste[IDS.indexOf(aJouer)];
   $('acc-carnet').textContent = succes.gagnes ? succes.ligne : ''; // (le carnet : succes.js)
   $('acc-travaux').textContent = travaux.faits ? `${TRAVAUX_DOMAINE.titre} : ${travaux.faits} sur ${travaux.total}` : ''; // (les travaux du domaine : travaux.js)
   // la prévente (le but du jeu), discrète, en bas : les textes de la carte de fin de la mission 2 (textes.js : PHYTO)
   { const a = $('acc-prevente'); a.textContent = PHYTO.titre; a.href = LP_URL; a.hidden = false; }
-  // sur un téléphone, la rangée des cartes glisse jusqu'à la prochaine mission à jouer (sans faire défiler la page)
-  { const ol = document.querySelector('ol.missions'), b = ol && ol.querySelector(`.mi[data-m="${aJouer}"]`);
-    if (b && ol.scrollWidth > ol.clientWidth + 4) ol.scrollLeft = Math.max(0, b.parentElement.offsetLeft - (ol.clientWidth - b.parentElement.offsetWidth) / 2); }
-  $('jouer-t').textContent = reprise ? 'Continuer' : 'Jouer';
-  $('jouer-s').textContent = SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} : ${M.titre}`;
+  // la part devant : la partie en cours, sinon la prochaine mission à jouer
+  proposee = Math.max(0, IDS.indexOf(reprise ? P.mission : aJouer));
+  for (let i = 0; i < IDS.length; i++) { ETAT_M.ouverte[i] = ouverte(G, i); ETAT_M.gagnee[i] = !!G[IDS[i]]; }
+  choisirMission(proposee);
 }
+// Choisir une mission (la réglette, ou une part de la maquette) : le pays tourne, le grand bouton dit ce qu'il va faire
+choisirMission = i => {
+  choisie = i; ETAT_M.choisie = i;
+  const G = SAUVE.gagnees, P = SAUVE.partie, reprise = !!(P && P.etat), M = MISSIONS.liste[i], g = !!G[M.id], prop = i === proposee,
+    ok = ouverte(G, i) || (prop && reprise); // (la partie en cours se continue toujours)
+  $('accueil').dataset.m = M.id;
+  const b = document.querySelector(`.mi[data-m="${M.id}"]`), d = MISSIONS.quand[i];
+  document.querySelector('ol.missions').style.setProperty('--i', i);
+  for (const x of document.querySelectorAll('.mi')) x.setAttribute('aria-pressed', String(x === b));
+  $('m-nom').textContent = M.titre; $('m-quand').textContent = g ? d + '. Gagnée' : d;
+  const J = $('jouer'), t = !ok ? MISSIONS.fermee(i) : prop && reprise ? 'Continuer' : prop && SAUVE.essai ? 'Jouer' : g ? 'Rejouer' : 'Jouer';
+  J.setAttribute('aria-disabled', String(!ok)); J.classList.toggle('rose', ok); J.classList.toggle('long', !ok);
+  $('jouer-t').textContent = t;
+  $('jouer-s').textContent = prop && SAUVE.essai ? MISSIONS.fin[SAUVE.essai] : prop && reprise ? MISSIONS.enCours[libelle(P)] : `${M.n} : ${M.titre}`;
+  $('jouer-s').classList.toggle('vh', !(prop && (reprise || SAUVE.essai)));
+  $('mi-debut').hidden = !(prop && ok && (reprise || SAUVE.essai));
+  maquette?.etat();
+};
+prendrePerso = k => document.querySelectorAll('.perso')[k].click();
 // le meilleur service à la caisse, en une ligne (« Meilleur service : médaille d'argent, 1 correction, 4 min 12 s »), ou ''
 function meilleurService() {
   const m = SAUVE.caisse.meilleur, K = PORTES_ORDI.caisse.bilan;
@@ -3720,7 +3749,7 @@ function meilleurService() {
 jeu.meilleurService = meilleurService; // (le téléphone : l'app Missions)
 // le grand bouton (son écouteur est posé dès le début : demarrerPartie) : « Continuer » la partie, le jeu fini (?fin), ou la
 // première mission ouverte
-function missionDuBouton() { return SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer; }
+function missionDuBouton() { return choisie !== proposee ? IDS[choisie] : SAUVE.essai ? 'fin' : SAUVE.partie?.etat ? 'reprendre' : aJouer; }
 // Une carte de mission : elle remplace la partie en cours, enregistrée 4 s plus tard ; on le demande d'abord (Teddy, 23/12/2026)
 const parCarte = m => {
   const P = SAUVE.partie;
@@ -3728,7 +3757,13 @@ const parCarte = m => {
   else demarrerPartie(m);
 };
 $('mi-caisse')?.addEventListener('click', () => parCarte('caisse'));
-for (const b of document.querySelectorAll('.mi')) b.addEventListener('click', () => { if (!b.disabled) parCarte(b.dataset.m); });
+$('mi-debut').addEventListener('click', () => parCarte(IDS[choisie]));
+// (toute la case se touche, même d'une mission fermée : sa part vient devant, encore en plâtre, et le bouton dit pourquoi)
+document.querySelectorAll('ol.missions li').forEach((li, i) => li.addEventListener('click', () => { son.jouer('tap'); choisirMission(i); }));
+boutonJouer = () => {
+  if (!ouverte(SAUVE.gagnees, choisie) && !(choisie === proposee && SAUVE.partie?.etat)) { choisirMission(IDS.indexOf(aJouer)); return; }
+  if (choisie === proposee) demarrerPartie('jouer'); else parCarte(IDS[choisie]);
+};
 $('poche').addEventListener('click', e => { e.currentTarget.blur(); // (sinon Entrée, plus tard, le rouvrait au lieu d'agir)
   if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
 $('carte').addEventListener('click', sortirGps); // la mini-carte se touche : le GPS du téléphone (gps.js)
@@ -3738,6 +3773,7 @@ $('continuer').addEventListener('click', () => {
   if (inscription.ouverte) return;
   const suite = () => {
     $('fin').hidden = true; jeu.finVue = false; ctrl.actions.length = 0;
+    maquette?.detruire(); maquette = null;
     if (mission.etape === 'dodo' && mission.matin) traitementCeMatin();
   };
   if (inscription.questionPour(finDe)) inscription.questionner(finDe, suite); else suite();
@@ -3805,8 +3841,7 @@ window.CL = {
   },
   vrac, get vracMonde() { return jeu.vracMonde; }, get caviste5() { return caviste5; }, lancerVrac, // (CL.attelage : la remorque et sa citerne)
   sauver() { sauver(); return SAUVE.partie; }, SAUVE, lancer,
-  // l'accueil : le plan i figé à la fraction u (captures), ou qui reprend son cours (u omis)
-  plan(i, u) { allerPlan(i); planFige = u == null ? null : { u }; }, PLANS,
+  get maquette() { return maquette; }, etatMaquette: ETAT_M, choisirMission: i => choisirMission(i), peindreIcone, peindreNom, // (l'accueil et la fin : maquette.js ; scripts/partage.mjs)
   get tr() { return tr; },
   vehicule(genre) { return VEHICULES.find(v => v.genre === genre); },
   machine(id) { return VEHICULES.find(v => v.machine === id); }, // (une machine de la coopérative prise : cooperative.js, machines)
@@ -3855,7 +3890,7 @@ window.CL = {
     }
     return null;
   },
-  get appareil() { return photo; }, partage, partagerFin, cliche, titrePartage, policesPartage, // (l'appareil photo et le partage : banc partage, scripts/partage.mjs)
+  get appareil() { return photo; }, partage, partagerFin, cliche, policesPartage, // (l'appareil photo et le partage : banc partage, scripts/partage.mjs)
   // caméra posée à la main pour les captures de vérification
   photo(px, py, pz, tx, ty, tz) { camLibre = px !== undefined; if (camLibre) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); } },
   step(n = 60, dt = 1 / 60) {

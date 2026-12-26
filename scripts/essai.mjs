@@ -423,8 +423,8 @@ async function serveurMusique() {
 if (process.env.MUSIQUE) { await serveurMusique(); await ev(B => CL.son.musique.base(B), musiqueLocale.BASE); console.log('la vraie musique, servie par ' + musiqueLocale.BASE); }
 
 if (scenario === 'accueil') {
-  // L'accueil et l'identité (28/12/2026 ; index.html, l'identité en tête du CSS) : le logotype, le grand bouton, les cinq
-  // étiquettes de mission, les liens, la prévente ; rien ne déborde, les cibles font 44 px, les contrastes tiennent, le
+  // L'accueil et l'identité « La maquette » (26/12/2026 ; index.html, en tête du CSS ; maquette.js) : la maquette dessinée, le
+  // nom, le grand bouton, la réglette des cinq missions, une mission fermée choisie, les liens, la prévente ; rien ne déborde, les cibles font 44 px, les contrastes tiennent, le
   // focus se voit, Entrée lance, l'accueil s'efface dans le jeu.
   await new Promise(r => setTimeout(r, 600));
   await capture('accueil-tot');
@@ -439,33 +439,42 @@ if (scenario === 'accueil') {
     const mi = [...document.querySelectorAll('.mi')];
     q('#jouer').focus();
     return {
-      logo: [...document.querySelectorAll('.logo svg text')].map(t => t.textContent).join(' '), aria: q('.logo').getAttribute('aria-label'), police: getComputedStyle(q('.logo text')).fontFamily,
-      logoBox: (() => { const r = R(q('.logo svg')), t = [...document.querySelectorAll('.logo svg text')].map(R); return { l: Math.min(...t.map(x => x.left)), r: Math.max(...t.map(x => x.right)), w: r.width }; })(),
+      aria: q('.logo').getAttribute('aria-label'), police: getComputedStyle(q('#m-nom')).fontFamily, pret: A.classList.contains('pret'),
+      logoBox: (() => { const r = R(q('.logo svg')); return { l: r.left, r: r.right, b: r.bottom, h: R(q('.acc-bas')).top }; })(),
+      // la maquette : ce qu'elle dessine, et une image qui n'est pas vide (des pixels de plâtre, du rosé, du bleu des toits)
+      maq: (() => { const M = CL.maquette; if (!M) return null; M.image(performance.now()); const c = document.createElement('canvas'), n = 120; c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(M.rendu.domElement, 0, 0, n, n); M.libre();
+        const d = g.getImageData(0, 0, n, n).data; let clair = 0, herbe = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 195) clair++; if (d[i + 1] > d[i] * 1.15 && d[i + 1] > d[i + 2] * 1.4) herbe++; } return { clair, herbe, appels: M.rendu.info.render.calls, tri: M.rendu.info.render.triangles }; })(),
       jouer: [q('#jouer-t').textContent, q('#jouer-s').textContent, q('#jouer').classList.contains('charge')],
       mi: mi.map(b => [b.dataset.m, b.querySelector('.mi-date b').textContent, b.querySelector('.mi-t').textContent, b.querySelector('.mi-lieu').textContent, b.disabled, b.classList.contains('verrou'), b.classList.contains('suivante')]),
       cibles, petites: cibles.filter(c => c[2] < 44 || c[1] < 44), dehors, defile: A.scrollHeight - A.clientHeight, large: innerWidth, haut: innerHeight,
-      K: { 'le clair sur l\'ardoise': K('--blanc', '--ardoise'), 'l\'encre sur le papier': K('--encre', '--tuffeau'), 'l\'encre sur l\'or': K('--encre', '--or'), 'le clair sur le lie-de-vin': K('--blanc', '--lie'), 'le lie-de-vin sur le papier': K('--lie', '--tuffeau'), 'l\'or sur l\'ardoise': K('--or', '--ardoise') },
+      K: { 'le plâtre sur la table': K('--platre', '--table'), 'l\'encre sur le plâtre': K('--encre', '--platre'), 'l\'encre sur le rosé': K('--encre', '--rose'), 'l\'encre claire sur le plâtre': K('--encre2', '--platre'), 'le danger sur le plâtre': K('--rose-encre', '--platre') },
       focus: getComputedStyle(q('#jouer')).outlineWidth + ' ' + getComputedStyle(q('#jouer')).outlineStyle, prevente: [q('#acc-prevente').hidden, q('#acc-prevente').href, q('#acc-prevente').rel, q('#acc-prevente').textContent],
       titre: document.title, theme: q('meta[name="theme-color"]').content, polices: q('#polices').href,
     };
   });
-  ok(v.logo === 'Tournée générale' && v.aria === 'Tournée générale' && /Sansita Swashed/.test(v.police) && v.logoBox.l >= 0 && v.logoBox.r <= v.large, `le logotype : « ${v.logo} » en deux lignes peintes (${v.police.split(',')[0]}), dans l'écran (de ${v.logoBox.l.toFixed(0)} à ${v.logoBox.r.toFixed(0)} px sur ${v.large})`);
+  ok(v.aria === 'Tournée générale' && v.logoBox.l >= 0 && v.logoBox.r <= v.large && v.logoBox.b <= v.logoBox.h && /Atkinson/.test(v.police), `le nom du jeu, en attendant la maquette : dans l'écran (de ${v.logoBox.l.toFixed(0)} à ${v.logoBox.r.toFixed(0)} px sur ${v.large}), au-dessus du pupitre`);
+  ok(v.pret && v.maq && v.maq.clair > 300 && v.maq.herbe > 40 && v.maq.appels <= 30 && v.maq.tri < 100000, `la maquette est dessinée : ${JSON.stringify(v.maq)}`);
   ok(v.jouer[0] === 'Jouer' && v.jouer[1] === 'Mission 1 : La tournée de Noël' && !v.jouer[2], `le grand bouton, prêt : « ${v.jouer[0]} », « ${v.jouer[1]} »`);
   ok(v.mi.length === 5 && v.mi.map(m => m[0]).join() === 'tournee,traitement,habillage,portes,vrac' && v.mi.map(m => m[1]).join() === '8,9,10,19,21' && v.mi.every(m => m[2] && m[3])
-    && !v.mi[0][4] && v.mi[0][6] && v.mi.slice(1).every(m => m[4] && m[5]), `les cinq étiquettes de mission (${v.mi.map(m => `${m[1]} déc. ${m[2]}, ${m[3]}`).join(' ; ')}) : la première à jouer, les quatre autres fermées`);
+    && !v.mi[0][4] && v.mi[0][6] && v.mi.slice(1).every(m => m[4] && m[5]), `la réglette des cinq missions (${v.mi.map(m => `${m[1]} déc. ${m[2]}, ${m[3]}`).join(' ; ')}) : la première à jouer, les quatre autres fermées`);
   ok(v.petites.length === 0 && v.cibles.length >= 9, `les ${v.cibles.length} cibles de l'accueil font 44 px au moins${v.petites.length ? ' ; trop petites : ' + JSON.stringify(v.petites) : ''}`);
   ok(v.dehors.length === 0, `rien ne sort de l'écran en largeur${v.dehors.length ? ' : ' + v.dehors.join(', ') : ''}`);
   if (v.large === 390 && v.haut === 844) ok(v.defile <= 1, `au téléphone tenu debout (390 x 844), tout l'accueil tient sans défiler (${v.defile} px de trop)`);
   { const bas = Object.entries(v.K).filter(([, k]) => k < 4.5); ok(bas.length === 0, `les contrastes de l'identité (AA, 4,5 pour 1) : ${Object.entries(v.K).map(([n, k]) => `${n} ${k.toFixed(1)}`).join(', ')}`); }
   ok(v.focus === '3px solid', `le focus se voit sur le grand bouton (${v.focus})`);
   ok(!v.prevente[0] && /source=jeu-tournee-generale/.test(v.prevente[1]) && /noopener/.test(v.prevente[2]) && v.prevente[3].length > 10, `le lien de la prévente, en bas : « ${v.prevente[3]} »`);
-  ok(v.titre.startsWith('Tournée générale') && v.theme === '#171c24' && /Sansita\+Swashed/.test(v.polices), `la page : « ${v.titre} », la couleur de thème ${v.theme}, la police du titre préchargée sans bloquer`);
+  ok(v.titre.startsWith('Tournée générale') && v.theme === '#0B7A9B' && /Atkinson\+Hyperlegible\+Next/.test(v.polices), `la page : « ${v.titre} », la couleur de thème ${v.theme}, la police préchargée sans bloquer`);
+  // une mission fermée choisie (sa case se touche) : sa part vient devant, le grand bouton dit pourquoi et ne la lance pas
+  const f = await ev(async () => { const q = s => document.querySelector(s); q('ol.missions li:nth-child(3)').click(); await new Promise(r => setTimeout(r, 900));
+    const a = [q('#m-nom').textContent, q('#jouer-t').textContent, q('#jouer').getAttribute('aria-disabled'), CL.etatMaquette.choisie, q('.mi[data-m="habillage"]').getAttribute('aria-pressed')]; q('#jouer').click(); return [...a, CL.etat, CL.etatMaquette.choisie, q('#jouer-t').textContent]; });
+  ok(f[0] === 'L\'habillage' && /Gagnez d'abord la mission.2/.test(f[1]) && f[2] === 'true' && f[3] === 2 && f[4] === 'true' && f[5] === 'accueil' && f[6] === 0 && f[7] === 'Jouer', `une mission fermée : « ${f[1]} » ; le bouton ramène à la mission à jouer (${f[7]})`);
+  await capture('accueil-fermee');
   // Entrée (ou A à la manette : la même action) lance ce que propose le grand bouton ; l'accueil s'efface, puis sort de la page
   await ev(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.getElementById('accueil').classList.contains('parti'), { timeout: 5000 }).catch(() => {});
-  const l = await ev(() => { const A = document.getElementById('accueil'); return [CL.etat, A.hidden, A.classList.contains('parti'), getComputedStyle(A).display, !document.getElementById('hud').hidden]; });
-  ok(l[0] === 'jeu' && l[1] && l[2] && l[3] === 'none' && l[4], `Entrée lance la partie (${l[0]}) ; l'accueil s'efface puis sort de la page (${l[3]}), le HUD est là`);
+  const l = await ev(() => { const A = document.getElementById('accueil'); return [CL.etat, A.hidden, A.classList.contains('parti'), getComputedStyle(A).display, !document.getElementById('hud').hidden, CL.maquette, A.querySelectorAll('.scene canvas').length]; });
+  ok(l[0] === 'jeu' && l[1] && l[2] && l[3] === 'none' && l[4] && !l[5] && l[6] === 0, `Entrée lance la partie (${l[0]}), la maquette est rendue à la carte graphique ; l'accueil s'efface puis sort de la page (${l[3]}), le HUD est là`);
   await capture('accueil-parti');
 }
 
@@ -3362,12 +3371,12 @@ if (scenario === 'partie') {
   await recharge('mp-oui');
   ok(rempl && await cles() === avant, 'un fichier importé en pleine partie : il la remplace, le jeu qui se ferme n\'écrit rien par-dessus');
   // (23/12/2026) à l'accueil, une carte de mission alors qu'une partie est en cours : on demande avant de la remplacer
-  await ev(() => document.querySelector('.mi[data-m="tournee"]').click()); v = await vue();
+  await ev(() => { document.querySelector('.mi[data-m="tournee"]').click(); document.querySelector('#mi-debut').click(); }); v = await vue();
   const dem = v.ouvert && v.conf && /sera remplacée/.test(v.t) && await ev(() => CL.etat) === 'accueil';
   await capture('partie-remplacer');
   await clic('mp-non'); v = await vue();
   ok(dem && !v.ouvert && await ev(() => CL.etat) === 'accueil' && await cles() === avant, `une carte de mission, une partie en cours : la question (« ${v.t.slice(0, 60)}... ») ; annuler ne change rien`);
-  await ev(() => document.querySelector('.mi[data-m="tournee"]').click()); await clic('mp-oui');
+  await ev(() => { document.querySelector('.mi[data-m="tournee"]').click(); document.querySelector('#mi-debut').click(); }); await clic('mp-oui');
   await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 20000 }); v = await vue();
   ok(!v.ouvert && await ev(() => CL.jeu.enCoursId) === 'tournee', 'confirmée : la mission se lance');
   // (23/12/2026) changer d'apparence au volant du van : on garde son poste de conduite (on se retrouvait assis sur le toit)
@@ -3434,7 +3443,7 @@ if (scenario === 'domaine-nom') {
   await ev(() => localStorage.clear()); await recharger();
   // 1. l'accueil : proposé une fois, sans bloquer
   let v = await vue();
-  ok(v.neuf && v.lien === 'Jouez au nom de votre domaine' && v.nom === DEFAUT && v.cle === null && v.bouton === 'Jouer', `l'accueil, la première fois : « ${v.lien} », en évidence ; le domaine par défaut ; « Jouer » reste là`);
+  ok(v.neuf && v.lien === 'Votre domaine' && v.nom === DEFAUT && v.cle === null && v.bouton === 'Jouer', `l'accueil, la première fois : « ${v.lien} », en évidence ; le domaine par défaut ; « Jouer » reste là`);
   await capture('domaine-accueil');
   await clic('bt-domaine'); v = await vue();
   ok(v.ouvert && v.actif === 'mp-domaine' && v.champ === DEFAUT, 'touché : « Ma partie » s\'ouvre, le champ du nom sous le doigt, le nom par défaut dedans');
@@ -5443,7 +5452,7 @@ if (scenario === 'rencontres') {
         const cs = getComputedStyle(e0.el), queue = getComputedStyle(e0.el, '::after').content !== 'none', nomB = e0.el.querySelector('b')?.textContent, fond = cs.backgroundColor, pop = e0.el.classList.contains('pop');
         CL.hud.bulle(g1.p.etq, 'Hé !', 3); g1.p.etq.doux = false; CL.step(2); const cri = g1.p.etq.el.classList.contains('cri');
         CL.hud.bulle(g2.p.etq, 'x', 3); g2.p.etq.el.textContent = 'Marcel : Bonjour, jeunesse.'; g2.p.etq.lg = -1; CL.step(2); const autre = g2.p.etq.el.querySelector('b')?.textContent;
-        log.push([`la forme : une bulle claire (${fond}), une queue (${queue}), le prénom au-dessus (${nomB}), une apparition (${pop}), un cri court en capitales (${cri}), « Marcel : ... » écrit par un autre module mis en forme (${autre})`, /25[0-5], 25[0-5], 2[34]\d/.test(fond) && queue && nomB === 'Huguette' && pop && cri && autre === 'Marcel']); }
+        log.push([`la forme : une bulle claire (${fond}), une queue (${queue}), le prénom au-dessus (${nomB}), une apparition (${pop}), un cri court en capitales (${cri}), « Marcel : ... » écrit par un autre module mis en forme (${autre})`, /25[0-5], 25[0-5], 25[0-5]/.test(fond) && queue && nomB === 'Huguette' && pop && cri && autre === 'Marcel']); }
 
       // 12. les réactions : un coup de frein, le trottoir, une poubelle, un saut
       { calme(); a(1, 10, 30); R.rnd = () => 0.2;
@@ -5594,8 +5603,8 @@ if (scenario === 'budget') {
     // 101,9 Mo, textures 81,8 -> 85,6 Mo (77,8 -> 81,6 au palier faible : l'atlas des enseignes, les baies de la
     // médiathèque), 2 073 -> 2 138 k sommets. Remontés à la marge du banc : la départementale, le bourg, la rue du Pressoir
     // (faible), la place du Marché (faible), le stade (faible), les textures, les sommets ; ajoutée : la vue de l'îlot.)
-    moyen: { vues: [[200, 512], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 106, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 106, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 74, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
+    moyen: { vues: [[200, 512], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 106, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 106, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {

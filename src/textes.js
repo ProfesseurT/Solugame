@@ -2184,7 +2184,7 @@ export const MA_PARTIE = {
   // une carte de mission touchée à l'accueil alors qu'une partie est en cours (main.js)
   remplacer: { titre: 'Remplacer la partie en cours ?', texte: p => `Votre partie (${p}) sera remplacée par cette mission, sans retour possible. Pour la reprendre, touchez plutôt « Continuer ».`, oui: 'Lancer la mission' },
   // le nom du domaine (outils.js : nommerDomaine) : le lien de l'accueil (neuf : jamais ouvert), ce que dit la fenêtre
-  domaine: { lien: n => `Votre domaine : ${n}`, neuf: 'Jouez au nom de votre domaine', change: n => `C'est noté : ${n}.`, defaut: n => `Nom remis : ${n}.`, meme: 'C\'est déjà ce nom.', reglage: 'Le nom de votre domaine' },
+  domaine: { lien: n => `Votre domaine : ${n}`, neuf: 'Votre domaine', change: n => `C'est noté : ${n}.`, defaut: n => `Nom remis : ${n}.`, meme: 'C\'est déjà ce nom.', reglage: 'Le nom de votre domaine' },
   zero: { titre: 'Tout recommencer ?', texte: 'Missions gagnées, partie en cours, clients trouvés, record à la caisse : tout est effacé de cet appareil, sans retour possible. Pour pouvoir y revenir, exportez d\'abord votre partie.', oui: 'Tout effacer' },
 };
 
@@ -2214,6 +2214,9 @@ export const MISSIONS = {
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
     { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },
   ],
+  // l'accueil : le jour et le lieu de la mission choisie ; ce que dit le grand bouton devant une mission fermée
+  quand: ['Mardi 8 décembre, le bourg', 'Mercredi 9 décembre, les vignes du domaine', 'Jeudi 10 décembre, le labo et l\'imprimerie', 'Samedi 19 décembre, le parvis du chai', 'Lundi 21 décembre, la coopérative'],
+  fermee: i => `Gagnez d'abord la mission\u00a0${i}`,
   // la cinquième carte (mission 5, main.js l'ajoute après la quatrième) : le jour, l'appli, d'après quelle mission
   carte5: { n: '21', jour: 'lun.', mois: 'déc.', app: 'Le bureau · Vitisoft', apres: 'Après la mission\u00a04', aria: 'Les cinq missions : chacune s\'ouvre quand la précédente est gagnée' },
   // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission
@@ -3177,6 +3180,7 @@ export const CHARGEMENT = {
   titre: 'Chargement',
   attente: 'Ça démarre dès que c\'est prêt',
   etapes: {
+    maquette: 'La maquette du pays',
     amorce: 'Le ciel et la lumière', terrain: 'Les collines', routes: 'Les routes et la cour', vignes: 'Les vignes',
     batiments: 'Le domaine et le chai', restaurateurs: 'Les restaurants du bourg', 'bourg-sud': 'Le bourg', ecole: 'L\'école des Tilleuls',
     chateau: 'Le château', arbres: 'Les arbres', details: 'Les poteaux et les panneaux', entrepot: 'L\'imprimerie',

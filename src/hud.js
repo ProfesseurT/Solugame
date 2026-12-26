@@ -7,6 +7,7 @@ import { son } from './audio.js';
 import { COULEUR_GPS } from './gps.js';
 
 const v3 = new THREE.Vector3();
+const DANS = 0.809; // (la mini-carte est un pentagone, index.html : son cercle intérieur, en part du rayon)
 const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0, hors: false, a: 0 };
 const CADRES = ['carte', 'obj-bloc', 'statut']; // le HUD du haut, que les étiquettes évitent
 const QUEUE = 9; // la queue d'une bulle (px), sous son cadre
@@ -61,7 +62,7 @@ export class Hud {
     // un point du monde sur la carte (relatif au centre), ramené au bord s'il est trop loin
     const th = yaw - Math.PI, ct = Math.cos(th), st = Math.sin(th);
     const surCarte = (x, z, marge) => {
-      const dx = (x - px) * zoom, dz = (z - pz) * zoom, lim = R - marge;
+      const dx = (x - px) * zoom, dz = (z - pz) * zoom, lim = R * DANS - marge * 0.8;
       let rx = dx * ct - dz * st, ry = dx * st + dz * ct;
       const d = Math.hypot(rx, ry);
       P.hors = d > lim; P.a = Math.atan2(ry, rx);
@@ -77,7 +78,7 @@ export class Hud {
     // le nord : un N au bord du cadre (la carte tourne avec la caméra)
     {
       const q = surCarte(px, pz - 1e5, 34);
-      c.fillStyle = 'rgba(29,26,38,.78)'; c.beginPath(); c.arc(q.x, q.y, 12, 0, 7); c.fill();
+      c.fillStyle = '#12303C'; c.beginPath(); c.arc(q.x, q.y, 12, 0, 7); c.fill();
       c.fillStyle = '#fff'; c.font = '800 16px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', q.x, q.y + 1);
     }
     // les véhicules du domaine (à pied) : un petit rectangle bleu cerclé de blanc (les maisons sont claires), dans le
@@ -143,6 +144,17 @@ export class Hud {
     if (txt === this.gTxt) return;
     this.gTxt = txt; const el = $('guide-veh');
     el.textContent = txt || ''; el.hidden = !txt; this.tCadres = 0; // (le cadre de l'objectif a changé : relu à l'image suivante)
+  }
+  // les livraisons de la tournée (main.js) : faites, sur total ; 0 : rien
+  alveoles(faites, total) {
+    if (faites === this.alvF && total === this.alvT) return;
+    this.alvF = faites; this.alvT = total;
+    const el = $('alveoles'); el.hidden = !total;
+    if (!total) return;
+    while (el.children.length < total) el.appendChild(document.createElement('i'));
+    while (el.children.length > total) el.lastChild.remove();
+    for (let i = 0; i < total; i++) el.children[i].classList.toggle('plein', i < faites);
+    el.setAttribute('aria-label', `Livraisons faites : ${faites} sur ${total}`);
   }
   objectif(txt) {
     this.objTxt = txt; // (main.js : l'objectif d'une tournée hors tournée, réécrit s'il a été remplacé)

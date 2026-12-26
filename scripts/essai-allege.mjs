@@ -34,7 +34,8 @@ const pages = {};
 for (const [nom, plugins] of [['sans', []], ['avec', [allegeThree({ srcDir: join(root, 'src'), journal: () => {} })]]]) {
   const js = await paquet(plugins);
   pages[nom] = join(dossier, nom + '.html');
-  await writeFile(pages[nom], page0.slice(0, a) + js + page0.slice(z));
+  // (la politique de sécurité n'accepte que le script construit, par son empreinte : retirée de ces deux copies d'essai)
+  await writeFile(pages[nom], page0.slice(0, a).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '') + js + page0.slice(z));
   console.log(`${nom.padEnd(4)} three allégé : ${nom === 'avec' ? 'oui' : 'non'}, script ${(js.length / 1024).toFixed(0)} Ko`);
 }
 

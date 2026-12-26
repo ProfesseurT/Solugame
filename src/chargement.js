@@ -20,7 +20,7 @@ import { CHARGEMENT as TX } from './textes.js';
 // comprises ; CL.mesures.etapes le redonne). Les trois phases finissent à 'ombres' (le script fini, les shaders partent), 'gens' (les
 // shaders prêts) et 'pret' (le bourg peuplé).
 const PROFIL = {
-  amorce: 30, terrain: 40, routes: 95, vignes: 105, batiments: 115, restaurateurs: 145, 'bourg-sud': 150, ecole: 315, chateau: 345,
+  maquette: 32, amorce: 34, terrain: 40, routes: 95, vignes: 105, batiments: 115, restaurateurs: 145, 'bourg-sud': 150, ecole: 315, chateau: 345,
   arbres: 375, details: 445, entrepot: 445, zone: 450, quartier: 540, tunnel: 610, cooperative: 660, velos: 780, hameau: 785,
   fusion: 845, herbes: 1045, carte: 1130, vehicules: 1165, finitions: 1260, ombres: 1415, gens: 1755, pret: 2205,
 };
