@@ -138,6 +138,8 @@
 //             téléphone (aucun gel), puis MINUTES (12) de jeu accéléré en tours : rien qui grossisse (programmes,
 //             géométries et textures sorties de la scène sans être libérées, objets, tas, document, sons, écouteurs),
 //             aucune position folle
+//   livraisonsgens livrer au milieu des gens, l'attelage jamais bloqué (26/12/2026 ; DEFAUT=patience|ruelle|secours|chevauche|
+//             aligner|passage|causer|rang : un défaut remis) ; captures
 //   horstournee les commandes hors tournée (02/12/2026) : signée par un restaurateur, sa commande devient une livraison
 //             (ses piles sur la palette d'à côté au chai, chargées avec la tournée dans ce qui reste de place, le van plein),
 //             son arrêt dans l'écran Tournée, livrée dans la tournée, le tenancier rentre ses cartons ; Vitisoft ; le
@@ -7854,6 +7856,105 @@ async function veille4(ev, capture, ok) {
   await ev(() => CL.photo());
 }
 
+if (scenario === 'livraisonsgens') {
+  // Livrer au milieu des gens, et l'attelage qui ne reste jamais bloqué (Teddy, 26/12/2026 : « attention aux interactions
+  // quand on est en livraison avec les autres personnages, avec les outils utilisés (remorque et tout) afin d'éviter les
+  // choses trop chelou et les blocages »). DEFAUT=patience|ruelle|secours|chevauche|aligner|passage|causer|rang :
+  // le défaut d'avant remis, pour prouver le contrôle.
+  await ev(PRE4);
+  const DEF = process.env.DEFAUT || '';
+  await ev(DEF => {
+    CL.jouer(); CL.step(30); CL.mission.aller('libre'); CL.step(30); CL.jeu.minutes = 600;
+    const p = CL.pilote, a = CL.attelage, o = p.commande; window.FAUX = [];
+    // (des véhicules posés pour l'essai, vus par la conduite assistée ; la circulation et les vélos du jeu au loin)
+    p.commande = function (tr, g, c, v, ...r) { if (DEF === 'patience') this.patience = 0; if (DEF === 'ruelle') { this.tMur = 1; this.tenuMur = 0; } return o.call(this, tr, g, c, [...v, ...window.FAUX], ...r); };
+    if (DEF === 'secours') CL.secours.maj = () => false;
+    if (DEF === 'chevauche') a.relever = () => {};
+    if (DEF === 'passage') CL.jeu.gestes.passage = () => ({ action() {} });
+    if (DEF === 'causer') CL.rencontres.c.geste = () => false;
+    if (DEF === 'rang') Object.defineProperty(CL.jeu.gestes.c.jeu.mission, 'deposes', { get: () => [], set() {} });
+    window.vide = () => { for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; } };
+    window.atteler = (x, z, h) => { if (a.attelee) a.deteler(); CL.tr.placer(x, z, h); a.atteler(CL.tr); a.aligner(); CL.mRem.groupe.visible = true; CL.step(1); };
+    window.rouler = (but, s) => { const ct = CL.ctrl, S0 = CL.jeu.secouru || 0; let t = 0, bute = 0; CL.gps.aller({ nom: 'essai', ...but });
+      for (; t < s * 60 && CL.gps.nav; t++) { if (ct.id === null && !CL.jeu.gestes.actif) { ct.id = 1; ct.jx = ct.jy = 0; } if (t % 30 === 0) vide(); CL.step(1); if (a.bute) bute++; }
+      const fini = !CL.gps.nav; ct.id = null; CL.gps.arreter(true); for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(5);
+      return { fini, t: +(t / 60).toFixed(1), bute, sec: (CL.jeu.secouru || 0) - S0, x: +CL.tr.pos.x.toFixed(1), z: +CL.tr.pos.z.toFixed(1) }; };
+  }, DEF);
+  // 1. l'attelage
+  const r = await ev(DEF => {
+    const log = [], J = CL.jeu, L = J.lieux, a = CL.attelage, M = L.portesOuvertes.mairie, dit = o => `${o.fini ? 'arrivé' : 'PAS ARRIVÉ'} en ${o.t} s, ${o.bute} butées, ${o.sec} dernier recours, en (${o.x} ; ${o.z})`;
+    CL.remonter('van'); CL.tr.placer(-60, 12, Math.PI / 2); vide();
+    let o = rouler({ x: 233, z: 28 }, 90); log.push([`le van, du domaine à l'imprimerie : ${dit(o)}`, o.fini && !o.sec]);
+    CL.remonter('tracteur'); atteler(-40, 12, Math.PI / 2);
+    o = rouler(M, 90); log.push([`le tracteur attelé, du domaine à la mairie : ${dit(o)}`, o.fini && !o.sec && !o.bute]);
+    // le cas connu : deux cyclistes d'en face, arrêtés pour laisser passer la remorque, rue de la place
+    atteler(60, 12, Math.PI / 2); FAUX.push({ velo: true, x: 94.4, z: -25.9, v: 0, ax: 0, az: 1 }, { velo: true, x: 95.3, z: -27.7, v: 0, ax: 0, az: 1 });
+    { const sv = CL.secours.maj; CL.secours.maj = () => false; o = rouler(M, 60); CL.secours.maj = sv; } FAUX.length = 0;
+    log.push([`rue de la place, deux cyclistes d'en face arrêtés qui nous attendent : on se faufile, sans dernier recours (${dit(o)})`, o.fini]);
+    // les ruelles du bourg du château
+    atteler(-247, -278, Math.PI); o = rouler(L.arrets['h-mariniers'], 40);
+    log.push([`le bourg du château, attelé : la remorque passe l'angle des ruelles (${o.bute} butées, ${o.sec} dernier recours)`, !o.bute && !o.sec]);
+    // un demi-tour impossible attelé : le bout de l'auberge, face au mur
+    const A = L.arrets.auberge; atteler(A.x ?? A[0], (A.z ?? A[1]) - 4, 0); o = rouler(M, 110);
+    log.push([`au bout du chemin de l'auberge, à retourner attelé : ${dit(o)}, la remorque droite`, o.fini && o.sec <= 2]);
+    // la voiture garée contre le plateau (un choc, une reprise) : on repart quand même
+    atteler(-40, 12, Math.PI / 2);
+    { const b = a.col.boite(a.pos.x - 0.6, a.pos.z - 0.6, a.pos.x + 0.6, a.pos.z + 0.6), x0 = CL.tr.pos.x; const sv = CL.secours.maj; CL.secours.maj = () => false; { const K = CL.ctrl; K.id = null; K.clav.y = -1; K.combiner(); CL.step(180); K.clav.y = 0; K.combiner(); CL.step(30); } CL.secours.maj = sv; a.col.retirer(b);
+      log.push([`le plateau déjà dans quelque chose : il s'en dégage au lieu d'être figé (${(CL.tr.pos.x - x0).toFixed(1)} m)`, CL.tr.pos.x - x0 > 5]); }
+    // le tracteur déplacé d'un coup : la remorque droite derrière lui
+    if (DEF === 'aligner') a.aligner = () => {};
+    CL.teleporter(-20, 12, -Math.PI / 2); CL.step(2);
+    { const d = Math.hypot(a.pos.x - CL.tr.pos.x, a.pos.z - CL.tr.pos.z); const e = Math.abs(Math.atan2(Math.sin(a.h - CL.tr.h), Math.cos(a.h - CL.tr.h))); log.push([`le tracteur reposé ailleurs : la remorque derrière lui, à ${d.toFixed(1)} m, droite (${e.toFixed(2)} rad)`, d < 8 && e < 0.1]); }
+    if (a.attelee) a.deteler();
+    return log;
+  }, DEF);
+  for (const [m, c] of r) ok(c, m);
+  // 2. chez un client, au milieu des gens
+  await ev(() => {
+    const J = CL.jeu, L = J.lieux; CL.remonter('van');
+    window.livrer = (id, avec = true) => {
+      const A = L.arrets[id], f = L.figurants[id], fx = Math.sin(f.h), fz = Math.cos(f.h), dx = f.x + fx * 1.1, dz = f.z + fz * 1.1;
+      if (!J.auVolant) CL.remonter('van'); CL.tr.placer(A.x ?? A[0], A.z ?? A[1], A.h ?? 0); CL.tr.v = 0; CL.step(20);
+      const vx = CL.tr.pos.x, vz = CL.tr.pos.z, g = CL.gens.filter(w => w.present).slice(0, 4), pts = [[dx, dz], [dx + fz * 0.5, dz - fx * 0.5], [(dx * 2 + vx) / 3, (dz * 2 + vz) / 3], [dx + 5 * fz, dz - 5 * fx]];
+      if (avec) g.forEach((w, i) => { const q = pts[i], o = i < 3 ? q : [2 * dx - q[0], 2 * dz - q[1]]; w.p.placer(q[0], q[1], 0); w.attente = i < 3 ? 60 : 0; w.fuite = 0; w.p.aServir = false; w.zone = { x0: Math.min(q[0], o[0]) - 0.2, x1: Math.max(q[0], o[0]) + 0.2, z0: Math.min(q[1], o[1]) - 0.2, z1: Math.max(q[1], o[1]) + 0.2 }; w.cible.x = o[0]; w.cible.z = o[1]; });
+      for (let k = 0; k < 6; k++) J.veh.m.cartons[k].visible = true;
+      window.LV = { g, f, pos: [], fini: false, n: 0, etq: new Set() };
+      J.decharger(f, [{ c: 0, n: 3 }, { c: 1, n: 3 }], p => LV.pos.push(p), () => { LV.fini = true; });
+    };
+    window.suivre = n => { for (let t = 0; t < n && !LV.fini; t++) { CL.step(1); const j = CL.joueur; if (!j.assis) for (const w of LV.g) if (Math.hypot(w.p.pos.x - j.pos.x, w.p.pos.z - j.pos.z) < 0.42) LV.n++;
+      if (t % 10 === 0 && !LV.fini) for (const e of document.querySelectorAll('.action')) if (!e.hidden && e.offsetWidth && /Parler|Servir|Caresser|Prendre|Monter/.test(e.textContent)) LV.etq.add(e.textContent); } };
+  });
+  for (const id of ['epicerie', 'bar', 'treille']) {
+    await ev(id => { livrer(id); suivre(420); }, id);
+    if (id === 'epicerie') await capture('livraison-gens');
+    const o = await ev(() => { suivre(3600); let dc = 9; for (const w of LV.g) for (const p of LV.pos) dc = Math.min(dc, Math.hypot(w.p.pos.x - p.position.x, w.p.pos.z - p.position.z)); for (const p of LV.pos) p.removeFromParent(); return { fini: LV.fini, n: LV.n, dc, etq: [...LV.etq] }; });
+    ok(o.fini && o.n < 12 && o.dc > 0.5, `${id} : des passants plantés sur la place des cartons et dans le passage s'écartent (${o.n} images à travers l'un d'eux, le plus proche à ${o.dc.toFixed(2)} m des cartons)`);
+    ok(!o.etq.length, `${id} : aucune étiquette sans rapport pendant qu'on porte (${o.etq.join(', ') || 'rien'})`);
+  }
+  // une conversation en cours quand la livraison commence ; une bulle d'un autre par-dessus
+  const c = await ev(() => {
+    const R = CL.rencontres; livrer('cave', false); suivre(3600); for (const p of LV.pos) p.removeFromParent(); CL.step(30);
+    const j = CL.joueur, w = CL.gens.find(x => x.present); w.p.placer(j.pos.x + 1, j.pos.z + 1, 0); w.attente = 60; w.fuite = 0; CL.step(20);
+    const f = w.p.rc, parle = !!f && R.aborder(f, { sans: true }); CL.step(150); const avant = !!R.R;
+    CL.jeu.chercherCheque(CL.jeu.lieux.figurants.cave, [{ qui: 'Essai', txt: 'Bonjour, voilà ce que je vous dois.' }], () => {}); CL.step(5);
+    const apres = !!R.R || !!w.p.aServir, bulle = !!(w.p.etq && w.p.etq.vu); for (let i = 0; i < 1500 && CL.jeu.gestes.actif; i++) CL.step(1);
+    return { parle, avant, apres, bulle };
+  });
+  ok(c.parle && c.avant && !c.apres && !c.bulle, `on parlait à un passant quand le client nous prend : la conversation s'arrête, sa bulle s'efface (${JSON.stringify(c)})`);
+  // deux livraisons de suite chez le même : les cartons ne se posent pas dans ceux d'avant
+  const d = await ev(() => {
+    const m = CL.mission; livrer('epicerie', false); suivre(3600); const A = LV.pos; for (const p of A) { p.userData.client = 'essai'; m.deposes.push(p); }
+    livrer('epicerie', false); suivre(3600); const B = LV.pos; let dm = 9; for (const p of A) for (const q of B) dm = Math.min(dm, Math.hypot(p.position.x - q.position.x, p.position.z - q.position.z));
+    for (const p of [...A, ...B]) p.removeFromParent(); for (const p of A) { const i = m.deposes.indexOf(p); if (i >= 0) m.deposes.splice(i, 1); } return +dm.toFixed(2);
+  });
+  ok(d > 0.4, `une seconde livraison devant des cartons pas encore rentrés : posés à côté (${d} m)`);
+  // le dernier recours : ce qu'on voit et ce qu'on lit
+  const s = await ev(() => { CL.remonter('tracteur'); const A = CL.jeu.lieux.arrets.auberge; atteler(A.x ?? A[0], (A.z ?? A[1]) - 4, 0); CL.gps.aller({ nom: 'La mairie', ...CL.jeu.lieux.portesOuvertes.mairie });
+    const n = CL.jeu.secouru || 0, ct = CL.ctrl; let t = 0; for (; t < 3600 && (CL.jeu.secouru || 0) === n; t++) { if (ct.id === null) { ct.id = 1; ct.jx = ct.jy = 0; } CL.step(1); } ct.id = null; for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(20);
+    const dit = CL.jeu.hud.ligne && CL.jeu.hud.ligne.txt, da = Math.abs(CL.attelage.h - CL.tr.h); CL.gps.arreter(true); return { t: +(t / 60).toFixed(1), dit, da: +da.toFixed(2) }; });
+  await capture('dernier-recours');
+  ok(s.dit && s.t < 50 && s.da < 0.1, `le dernier recours au bout de ${s.t} s, l'attelage droit sur la route, une phrase : « ${s.dit} »`);
+}
 if (scenario === 'portes') {
   // la mission 4, les portes ouvertes (Teddy, 28/11/2026) : au réveil après l'habillage, les invitations (l'ordinateur
   // piloté par l'API de mission4.js : la recherche multi-critères, la campagne, l'email, le SMS, le courrier, les

@@ -25,6 +25,7 @@ import { OS } from './perso.js';
 import { RENCONTRES as T, HABITANTS, VILLAGE } from './textes.js';
 import { ETAT as METEO } from './meteo.js';
 import { B, C, fusion, MAT } from './modeles.js';
+import { PASSAGE, auPassage } from './pieton.js';
 import { angle, versAngle, heureDe, jourDe, jourSemaine, vacances, ferie, hasard } from './outils.js';
 
 export const REGARDS = 6, VOISINS = 12, PORTEE = 30;
@@ -115,7 +116,7 @@ export class Rencontres {
     this.tBulle = 0; this.tTrottoir = 0; this.tFrein = 0; this.tPoubelle = 0; this.tTracteur = 0; this.saut = false;
     this.stats = { regards: 0, regardsMax: 0, voisins: 0, saluts: 0, causettes: 0, rencontres: 0, bulles: 0, reactions: 0, fiches: 0 };
     this.rnd = hasard(271226);
-    this.N = REGARDS; this.coupe = false; this.T = T; this.GD = GESTE_D; // (les bancs : le budget, tout couper, les textes, la durée des gestes)
+    this.N = REGARDS; this.coupe = false; this.muet = false; this.T = T; this.GD = GESTE_D; // (les bancs : le budget, tout couper, les textes, la durée des gestes)
     const hud = c.hud;
     this.etq = hud.action(T.etiquettes.parler); this.touche(this.etq, 'F');
     // les deux réponses : une seule étiquette, deux pastilles l'une sous l'autre (la première en haut, toujours)
@@ -320,6 +321,13 @@ export class Rencontres {
     this.cx = enJeu ? ego.x : cam.x; this.cz = enJeu ? ego.z : cam.z; this.enJeu = enJeu;
     if ((this.tScan -= dt) <= 0) { this.tScan = 0.2; this.scruter(); }
     if (this.tBulle > 0) this.tBulle -= dt;
+    // (26/12/2026) un geste en cours (livrer, charger, atteler...) ou quelqu'un qui nous parle (les sous-titres : un client,
+    // le téléphone) : les autres se taisent, et la conversation qu'on avait s'arrête là. Avant, un passant continuait la
+    // sienne, planté à côté du client qui signait. (Les sous-titres d'une rencontre, elle hors de l'écran : les siens.)
+    const muet = enJeu && (c.geste() || (c.hud.parle && !this.R));
+    if (muet && !this.muet) for (const f of this.parlent) if (!f.p.verre) this.taire(f);
+    if (muet && this.R && c.geste()) this.finir(false);
+    this.muet = muet; if (muet) this.tBulle = Math.max(this.tBulle, 0.4);
     const v = enJeu ? c.vehicule() : null, j = c.joueur, X = this.X;
     // ce que fait le joueur au volant : un coup de frein, le trottoir ; une poubelle renversée ; un saut
     if (v) {
@@ -432,6 +440,7 @@ export class Rencontres {
   // Ce que fait le joueur se voit : ceux qui sont près (parmi les REGARDS premiers) se tournent, font un geste, l'un d'eux
   // dit son mot. Rend vrai si quelqu'un a réagi.
   reagir(quoi, x, z, rayon) {
+    if (this.muet) return false;
     const L = T.reactions[quoi], G = quoi === 'frein' ? GESTE.sursaut : quoi === 'saut' ? GESTE.applaudit : quoi === 'tracteur' ? 0 : GESTE.rale;
     let dit = false, n = 0;
     for (let i = 0, N = Math.min(this.nV, this.N); i < N; i++) {
@@ -673,7 +682,7 @@ export class Rencontres {
   causer(K, dt) {
     const a = K.a, b = K.b, pa = a.p, pb = b.p;
     K.t += dt;
-    if (!pa.m.groupe.visible || !pb.m.groupe.visible || a.w.fuite > 0 || b.w.fuite > 0 || a.w.ecrase > 0 || b.w.ecrase > 0 || pa.verre > 0 || pb.verre > 0 || K.t > 40) { this.finirCause(K); return; }
+    if (!pa.m.groupe.visible || !pb.m.groupe.visible || a.w.fuite > 0 || b.w.fuite > 0 || a.w.ecrase > 0 || b.w.ecrase > 0 || pa.verre > 0 || pb.verre > 0 || K.t > 40 || (PASSAGE.qui && (auPassage(pa.pos) < 1.3 || auPassage(pb.pos) < 1.3))) { this.finirCause(K); return; }
     const dx = pb.pos.x - pa.pos.x, dz = pb.pos.z - pa.pos.z;
     pa.aServir = pb.aServir = true;
     a.w.bulle = Math.max(a.w.bulle, 1.5); b.w.bulle = Math.max(b.w.bulle, 1.5); if (a.w.photo) a.w.photo = false; if (b.w.photo) b.w.photo = false;
@@ -690,7 +699,7 @@ export class Rencontres {
     qui.p.parle = 1; autre.p.parle = false;
     const g = this.gesteDe(txt); if (g) { qui.p.geste = g; qui.p.gesteT = -0.3; }
     if (K.i === K.L.length && this.rnd() < 0.6) { autre.p.geste = GESTE.rire; autre.p.gesteT = -d * 0.8; }
-    if (this.enJeu && Math.min(a.d, b.d) < 10 && (a.rang < this.N || b.rang < this.N)) this.dire(qui, txt, d + 0.2, qui.nomSu || qui.vu > 0 ? qui.nom : '');
+    if (this.enJeu && !this.muet && Math.min(a.d, b.d) < 10 && (a.rang < this.N || b.rang < this.N)) this.dire(qui, txt, d + 0.2, qui.nomSu || qui.vu > 0 ? qui.nom : '');
     K.tL = d + 0.35;
   }
   finirCause(K) {

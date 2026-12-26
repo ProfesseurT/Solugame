@@ -323,6 +323,20 @@ function sommetsTete(m) {
 }
 
 /* ---------------------------------------------------------------- passants */
+// Le passage d'un porteur (gestes.js : décharger chez un client, charger au chai), du véhicule à l'endroit où l'on pose les
+// cartons : un passant qui s'y trouve s'écarte, celui qui arrive attend au bord et le regarde passer (26/12/2026 : ils
+// restaient plantés sur la place des cartons, ou traversaient le porteur). qui : le geste qui l'occupe.
+export const PASSAGE = { qui: null, x0: 0, z0: 0, x1: 0, z1: 0, y: 0, nx: 0, nz: 0, j: null };
+const PASSAGE_L = 1.2; // m, de chaque côté
+// la distance au passage ; nx, nz : la direction qui en éloigne
+export function auPassage(pos) {
+  const G = PASSAGE;
+  if (!G.qui || Math.abs(pos.y - G.y) > 2) return 1e9;
+  const ex = G.x1 - G.x0, ez = G.z1 - G.z0, l2 = ex * ex + ez * ez || 1, t = borne(((pos.x - G.x0) * ex + (pos.z - G.z0) * ez) / l2, 0, 1);
+  let dx = pos.x - G.x0 - ex * t, dz = pos.z - G.z0 - ez * t; const d = Math.hypot(dx, dz);
+  if (d < 0.05) { const l = Math.sqrt(l2); dx = ez / l; dz = -ex / l; G.nx = dx; G.nz = dz; } else { G.nx = dx / d; G.nz = dz / d; }
+  return d;
+}
 export class Passant {
   constructor(modele, zone, rnd) {
     this.p = new Pieton(modele); this.zone = zone; this.rnd = rnd;
@@ -334,6 +348,7 @@ export class Passant {
     this.ecrase = 0; // mode WTF : aplati par un véhicule, secondes qui restent avant d'être tout à fait relevé
     // les rencontres (rencontres.js) : on s'écarte de qui vient en face sur le trottoir (ex, ez : de côté), on ralentit (lent)
     this.ex = 0; this.ez = 0; this.lent = 1;
+    this.tGare = 0; this.tBord = 0; // (le passage d'un porteur : PASSAGE)
     this.cri = null; // son étiquette « Hé ! » (main.js)
     // ses heures dehors (main.js : le bourg dort la nuit ; minutes du jour), présent ou rentré ; fin : un conducteur qui nous
     // a laissé sa voiture s'en va pour de bon, passé cette heure (secondes du jeu), une fois hors de la vue
@@ -407,7 +422,14 @@ export class Passant {
       // on regarde passer le tracteur
       if (d < 16 && Math.abs(danger.v) > 0.5) { this.vu.set(danger.x, 1.6, danger.z); this.tVu = 1.2; }
     } else this.dx = NaN;
-    if (p.aServir || p.verre > 0) {
+    const dP = PASSAGE.qui ? auPassage(p.pos) : 1e9; let garer = false;
+    if (dP < PASSAGE_L && this.fuite <= 0 && !(p.verre > 0) && !p.assis) {
+      // dans le passage du porteur : deux pas de côté (un mur de ce côté-là : au bout d'une seconde et demie, de l'autre)
+      const s = (this.tGare += dt) % 3 > 1.5 ? -1 : 1;
+      garer = true; dx = PASSAGE.nx * s; dz = PASSAGE.nz * s; f = 1; vit = 1.5;
+    } else if (dP > PASSAGE_L + 0.5) this.tGare = 0;
+    if (dP < 6 && PASSAGE.j) { this.vu.set(PASSAGE.j.x, PASSAGE.j.y + 1.4, PASSAGE.j.z); this.tVu = Math.max(this.tVu, 0.3); }
+    if (garer) { /* il s'écarte */ } else if (p.aServir || p.verre > 0) {
       // on lui sert un verre, ou il le boit : il s'arrête (main.js le tourne vers celui qui sert)
       this.attente = Math.max(this.attente, 1);
     } else if (this.fuite > 0) {
@@ -425,8 +447,12 @@ export class Passant {
         dx /= d; dz /= d; f = 1; vit = Math.min(this.allure, 0.35 + d * 0.9) * this.lent;
         // (quelqu'un en face : un pas de côté en marchant, rencontres.js)
         if (this.ex !== 0 || this.ez !== 0) { dx += this.ex; dz += this.ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+        // (au bord du passage d'un porteur : on attend qu'il ait fini, ou l'on s'en va ailleurs)
+        if (dP < PASSAGE_L + 0.6 && dx * PASSAGE.nx + dz * PASSAGE.nz < 0.15) { dx = dz = 0; f = 0; if ((this.tBord += dt) > 4) { this.tBord = 0; this.nouvelleCible(); } }
       }
     }
+    // (le porteur arrive sur lui avant qu'il ait fini de s'écarter : poussé de l'épaule, jamais traversé)
+    if (dP < 2 && PASSAGE.j) { const ex = p.pos.x - PASSAGE.j.x, ez = p.pos.z - PASSAGE.j.z, d = Math.hypot(ex, ez) || 0.01; if (d < 0.55) { const k = Math.min(0.55 - d, 3 * dt) / d; p.pos.x += ex * k; p.pos.z += ez * k; } }
     this.tVu -= dt;
     p.regard = this.tVu > 0 ? this.vu : null;
     p.update(dt, dx, dz, f, false, col, t, vit);

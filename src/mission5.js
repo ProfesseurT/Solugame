@@ -359,7 +359,7 @@ export class Vrac {
     const x = borne(p.x, Z.x0, Z.x1), z = borne(p.z, Z.z0, Z.z1);
     if (x === p.x && z === p.z) { if (p.x > Z.x0 + 6 && p.x < Z.x1 - 6 && p.z > Z.z0 + 6 && p.z < Z.z1 - 6) this.departDit = 0; return; }
     p.x = x; p.z = z;
-    tr.v = 0; tr.vT = 0; tr.lacet = 0; tr.sync(0, 0);
+    tr.v = 0; tr.vT = 0; tr.lacet = 0; tr.sync(0, 0); this.j.retenu = true; // (retenu, pas coincé : main.js, secours)
     if (!this.departDit) {
       this.departDit = 1; this.tRappel = 0; this.aideCle = null;
       son.jouer('erreur');

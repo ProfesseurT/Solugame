@@ -9,6 +9,7 @@ import { versAngle, angle, lisse, mix, borne } from './outils.js';
 import { MAT } from './modeles.js';
 import { geoCarton, geoCheque, geoBouteille, PAS_CARTON } from './engins.js';
 import { sol as solA } from './relief.js';
+import { PASSAGE } from './pieton.js';
 
 const angleVers = (a, b) => angle(b - a); // le plus court chemin de l'angle a à l'angle b
 const OUVERTE = -1.15;  // angle de la portière du van grande ouverte (rad)
@@ -274,6 +275,7 @@ export class Gestes {
   // enchaîne les étapes : { duree, debut(), maj(dt, t, u, T) } ; sans durée, l'étape dure tant que maj ne rend pas vrai ;
   // { action() } : fait tout de suite, sans attendre
   lancer(etapes, fin) {
+    if (PASSAGE.qui === this) PASSAGE.qui = null;
     this.g = { etapes, i: -1, T: 0, fin };
     this.suivante();
   }
@@ -281,7 +283,7 @@ export class Gestes {
     const G = this.g;
     for (;;) {
       G.i++; G.T = 0;
-      if (G.i >= G.etapes.length) { this.g = null; this.cadre = null; G.fin?.(); return; }
+      if (G.i >= G.etapes.length) { this.g = null; this.cadre = null; if (PASSAGE.qui === this) PASSAGE.qui = null; G.fin?.(); return; }
       const e = G.etapes[G.i];
       if (e.action) { e.action(); if (this.g !== G) return; continue; }
       e.debut?.();
@@ -687,6 +689,10 @@ export class Gestes {
     return best;
   }
   // se tenir au côté k du véhicule, tourné vers lui (via : des points par où passer d'abord)
+  // le passage du porteur, de a à b : les passants le laissent libre (pieton.js) jusqu'à la fin du geste
+  passage(a, b) {
+    return { action: () => { const P = PASSAGE, A = a(), ax = A.x, az = A.z, B = b(); P.x0 = ax; P.z0 = az; P.x1 = B.x; P.z1 = B.z; P.y = this.j.pos.y; P.j = this.j.pos; P.qui = this; } };
+  }
   auVehicule(v, k, via = null) {
     const [x, z] = v.m.chargeur[k], capRel = Math.abs(x) < 0.01 ? 0 : x < 0 ? Math.PI / 2 : -Math.PI / 2;
     return this.allerA(() => versMonde(v, [x, 0, z], this.cible), () => v.p.h + capRel, via);
@@ -709,7 +715,7 @@ export class Gestes {
     const cols = ORDRE[v.genre][k].filter(c => !v.m.cartons[3 * c].visible); // les colonnes encore vides (déjà chargé une fois)
     const pal = piles[0].groupe.parent, retour = via ? [...via].reverse() : null;
     this.cadre = cadre || cadreEntre(spot, pal.position, v);
-    const etapes = [...avant, ...this.etapesDescendre(v, sorti), ...this.ouvrirCote(v)];
+    const etapes = [...avant, ...this.etapesDescendre(v, sorti), ...(via ? [] : [this.passage(() => spot, () => pal.position)]), ...this.ouvrirCote(v)];
     ordre.forEach((p, i) => {
       const c = cols[i], g = p.groupe;
       // devant la pile, du côté du véhicule
@@ -739,11 +745,15 @@ export class Gestes {
     const spot = this.auVehicule(v, k);
     versMonde(v, [v.m.chargeur[k][0], 0, v.m.chargeur[k][1]], this.cible);
     this.cadre = cadreEntre(this.cible, f, v);
-    const etapes = [...this.etapesDescendre(v, sorti), ...this.ouvrirCote(v)];
+    // (les cartons d'une livraison d'avant encore devant lui : le nouveau rang se pose devant, jamais dedans)
+    let recul = 0;
+    { const D = (this.c.jeu.mission && this.c.jeu.mission.deposes) || [];
+      for (let q = 0; q < 3; q++) if (D.some(g => g.parent && g.visible && Math.abs((g.position.x - f.x) * fx + (g.position.z - f.z) * fz - 0.9 - recul) < 0.4 && Math.abs((g.position.x - f.x) * fz - (g.position.z - f.z) * fx) < 1.4)) recul += 0.46; }
+    const etapes = [...this.etapesDescendre(v, sorti), this.passage(() => versMonde(v, [v.m.chargeur[k][0], 0, v.m.chargeur[k][1]], this.cible), () => ({ x: f.x + fx * (1.2 + recul), z: f.z + fz * (1.2 + recul) })), ...this.ouvrirCote(v)];
     cols.forEach(({ c, n }, i) => {
       // en rang, à 0,9 m devant le client (sur le sol : relief.js, la colline du château)
       const dec = (i - (cols.length - 1) / 2) * 0.44;
-      const sol = () => { const x = f.x + fx * 0.9 + fz * dec, z = f.z + fz * 0.9 - fx * dec; return pose.set(x, solA(x, z) + DEMI - 0.04, z); };
+      const sol = () => { const x = f.x + fx * (0.9 + recul) + fz * dec, z = f.z + fz * (0.9 + recul) - fx * dec; return pose.set(x, solA(x, z) + DEMI - 0.04, z); };
       etapes.push(...spot);
       etapes.push(this.prendre(w => this.colonneMonde(v, c, w), n, () => { for (let l = 0; l < 3; l++) v.m.cartons[3 * c + l].visible = false; }, v.m.ridelle || 0));
       etapes.push(...this.allerA(() => { sol(); pt.x = pose.x + fx * 0.6; pt.z = pose.z + fz * 0.6; return pt; }, () => f.h + Math.PI));
