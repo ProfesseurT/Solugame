@@ -5950,7 +5950,7 @@ export function* construireMonde(scene, col, opts) {
     piste: { x: -99.6, z: -54.3, dx: 3.2, dz: 2.4 },
     entree: { x: -90.6, z: -35.2 },
     parking: [[-94.4, -26.5, 0], [-94.4, -20.5, 0], [-94.4, -14.5, 0], [-86.8, -26.5, 0], [-86.8, -20.5, 0], [-86.8, -14.5, 0], [-112.4, -52.0, -Math.PI / 2]],
-    mairie: { x: 100.4, z: -53.0 },
+    mairie: { x: 100.4, z: -53.0, aligne: true }, // (aligne : pilote.js, on y finit droit, la palette se prend au chariot)
     materiel: { x: 89.0, z: -57.4, h: 0 }, // (1 m au nord de la rue de la boucle : la remorque s'arrête au sud, le chariot y a 1,9 m de marge et non 0,9 ; la conduite assistée arrive parfois 1 à 2 m plus au nord)
     agent: { x: 86.8, z: -57.0, h: 1.3 }, porteMairie: { x: 95, z: -82.3, rot: 0 }, cheminMairie: [{ x: 95, z: -63.5 }, { x: 95, z: -73 }],
     chezClemence: { x: 95, z: -28.6 },
