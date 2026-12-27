@@ -2868,7 +2868,6 @@ function sePoser(fin) {
       const jour = jourDe(jeu.minutes);
       avancerA(Math.max(jeu.minutes, fini));
       for (const ch of dedans) ch.minPrec = jeu.minutes; // (le chat qui était au chaud y est resté)
-      gps.arreter(true);
       clients.reveil(); gens3.reveil(); gens4.reveil();
       hud.banniere(heureDite(jeu.minutes), jourDe(jeu.minutes) !== jour ? `${majuscule(dateJeu(jourDe(jeu.minutes)))}, trois heures ont passé` : 'Trois heures ont passé', 3);
     } },

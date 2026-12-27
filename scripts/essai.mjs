@@ -5629,7 +5629,10 @@ if (scenario === 'budget') {
     // (27/12/2026, voir de loin : la brume et les détails plus loin, les silhouettes avec leurs fenêtres, plus tôt : en tout,
     // +0,5 % de triangles et +1 % d'appels sur les dix-neuf vues au palier moyen, autant au palier faible ; le domaine 492 puis
     // 513 k, remonté de 18 k ; géométries 105,4 puis 106,1 Mo, plafond 112.)
-    moyen: { vues: [[200, 530], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
+    // (27/12/2026, la maison agrandie : le domaine 179/492 puis 193/548 au palier moyen, 78/242 puis 81/254 au faible. La maison
+    // elle-même coûte autant qu'avant (son intérieur +0,5 k) : l'écart est ce qui passe dans le champ (Esca, des passants, des
+    // silhouettes). Triangles du domaine au palier moyen remontés de 45 k, à la marge du banc.)
+    moyen: { vues: [[200, 575], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
     faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
