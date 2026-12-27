@@ -5,9 +5,9 @@ paths:
 
 # `src/nationale.js`
 
-La nationale (Teddy, 29/12/2026 : « il faut que les routes aillent jusqu'au bout en version nationales avec du paysage et quand on arrive au bout ça fait une cinématique qui nous fait arriver dans l'autre sens. [...] Les maisons se rarifient au bout des routes. »). La départementale, prolongée des deux côtés du pays, et la cinématique du bout.
+La nationale (Teddy, 27/12/2026 : « il faut que les routes aillent jusqu'au bout en version nationales avec du paysage et quand on arrive au bout ça fait une cinématique qui nous fait arriver dans l'autre sens. [...] Les maisons se rarifient au bout des routes. »). La départementale, prolongée des deux côtés du pays, et la cinématique du bout.
 
-## Les routes qui sortent (recensement du 29/12/2026)
+## Les routes qui sortent (recensement du 27/12/2026)
 
 - **La départementale (z = 10)** : allait tout droit jusqu'à x = ±420, puis on butait au cercle des 470 m. Prolongée jusqu'à une crête à x = ±820 ; on y roule jusqu'à ±690 (`NATIONALE.fin`), la cinématique y ramène.
 - **La route de la Levée** : au-delà, la voie verte des vélos, gardée telle quelle ; passé |x| = 397, la même cinématique.
@@ -39,7 +39,7 @@ Au bas de la route du château, la conduite assistée attend 13 m en retrait que
 
 `lieux.nationale.trace` : hud.js le dessine quand on passe |x| = 260 (l'image de la mini-carte finit avant) ; `plan` et `reperes` pour le GPS ; le réseau va jusqu'à ±688.
 
-## Mesures (29/12/2026, banc `budget`, avant puis après)
+## Mesures (27/12/2026, banc `budget`, avant puis après)
 
 - Moyen : départementale 261/936 puis 275/943 (appels, k triangles), bourg 213/1015 puis 233/1049, rue du Pressoir 207/938 puis 223/970 ; faible : 121/531 puis 134/549, 97/455 puis 113/482, 107/424 puis 123/451. Sur la nationale même : 95/272 et 64/247 au palier moyen, 69/177 et 43/159 au faible.
 - Géométries 114,5 puis 119,3 Mo, textures 93,7 puis 96,8, tampons à l'accueil 88 puis 93, 2 374 puis 2 566 k sommets, 66 programmes avant et après.

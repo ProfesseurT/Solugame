@@ -6,7 +6,7 @@ paths:
 
 # `src/chai.js` et `src/chai-interieur.js`
 
-L'intérieur du chai, la halle et le bureau (28/12/2026 ; Teddy : « rendre l'interieur du chai beaucoup mieux rendu, sans scintillement aussi et les outils / et détails beaucoup plus stylisé. on a besoin de mettre en avant ça. »). `chai.js` : le jeu (la grande porte, le chargement, la caméra ; voir CLAUDE.md, « Chai ») ; `chai-interieur.js` : ce qu'on voit.
+L'intérieur du chai, la halle et le bureau (27/12/2026 ; Teddy : « rendre l'interieur du chai beaucoup mieux rendu, sans scintillement aussi et les outils / et détails beaucoup plus stylisé. on a besoin de mettre en avant ça. »). `chai.js` : le jeu (la grande porte, le chargement, la caméra ; voir CLAUDE.md, « Chai ») ; `chai-interieur.js` : ce qu'on voit.
 
 ## Qui fait quoi
 
@@ -31,7 +31,7 @@ Les bondes du rang du haut (travaux.js `OU` : x = -74,03 + 0,74 i, y 1,413, z -4
 - `definirInterieur`, option `chai` : `porte` (le soleil y entre, ombré par la carte d'ombre), `rais` (les fenêtres, `meneau`), `ciel` (rectangles de ciel), `rebond`, `lampes` à cône, `fond` et `fondNuit`. Hors de la boîte, rien.
 - Les murs sont 2,5 cm devant ceux du bâtiment : dans le même plan, les deux se disputaient les pixels (des carrés de 32 pixels). L'encadrement de pierre de la grande porte avance d'un centimètre dans le passage, pour la même raison.
 
-## Mesures (28/12/2026, 1280 x 800, anticrénelage, sans l'anticrénelage temporel)
+## Mesures (27/12/2026, 1280 x 800, anticrénelage, sans l'anticrénelage temporel)
 
 Le grouillement (l'image décalée de quarts de pixel contre l'image parfaitement filtrée), avant puis après :
 
