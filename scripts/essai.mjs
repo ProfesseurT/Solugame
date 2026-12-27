@@ -16714,7 +16714,12 @@ if (scenario === 'tunnel') {
         Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
         let t = 0, chocs = 0, ou = '', arret = 0, dedans = 0, phares = 0, cam = 0, droite = 0, n = 0;
         C.id = 1; C.jx = 0; C.jy = 0;
+        // (27/12/2026 : sans le car ni les cyclistes : on mesure la route, le tunnel, les phares ; la circulation, c'est le banc
+        // livraisonsgens. Selon qui passait, le van faisait demi-tour sous le nez du car, coupait le coin et finissait au
+        // dernier recours, qui relâche le doigt : l'essai n'appuyait plus)
+        const vide = () => { for (const q of CL.quartier.cars) { if (q.etat !== 'absent') { q.rotFaite = q.rot; q.absent(); } q.attente = 120; } for (const q of CL.velos.cyclistes) { q.actif = q.present = false; q.x = q.z = 1e5; } };
         for (let k = 0; k < max; k++) {
+          if (k % 30 === 0) vide();
           CL.step(1); t++;
           if (CL.tr.chocVu > 0.15 || CL.tr.frotte > 0.5) { chocs++; if (!ou) ou = ` (en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
           const p = CL.tr.pos, A = CL.relief.axeTunnel(p.x, p.z);
