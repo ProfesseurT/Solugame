@@ -27,11 +27,11 @@ Un panneau par endroit : deux panneaux au même x se cachent (le virage et « Ch
 
 ## La cinématique (`Bout`)
 
-`BOUTS_ROUTE` : une route, où elle finit, son axe, la file. `maj(dt)` (main.js, hors d'un geste) : tourné vers l'extérieur, passé `fin`. C'est un geste (`gestes.lancer`) : ni la mission ni la sauvegarde n'avancent. Trois plans à tour de rôle (caméra basse au bord, travelling au ras de l'accotement, caméra dans le pré), 2,7 s ; fondu ; le retour de face, 2,5 s ; la main rendue sur la file de droite, lancé (25 à 57 km/h). Un toucher ou une touche (après 0,35 s) : le plan suivant est sauté, on repart tout de suite. À pied, à vélo, à travers champs (plus de 6,5 m de l'axe) ou avec `prefers-reduced-motion` (`calme` au banc) : un fondu de 0,6 s. La remorque suit, puis `att.aligner()` derrière le noir. Une voiture dans la file du retour repart de l'autre bout, derrière le noir. Phrases : `NATIONALE_T.bout` (textes.js : volant, attele, velo, pied).
+`BOUTS_ROUTE` : une route, où elle finit, son axe, la file. `maj(dt)` (main.js, hors d'un geste) : tourné vers l'extérieur, passé `fin`. C'est un geste (`gestes.lancer`) : ni la mission ni la sauvegarde n'avancent. Trois plans à tour de rôle (caméra basse au bord, travelling au ras de l'accotement, caméra dans le pré), 2,7 s ; fondu ; le retour de face, 2,5 s ; la main rendue sur la file de droite, lancé (25 à 57 km/h). Un toucher ou une touche (après 0,35 s) : le plan suivant est sauté, on repart tout de suite. À pied, à vélo, à travers champs (plus de 6,5 m de l'axe) ou avec `prefers-reduced-motion` (`calme` au banc) : un fondu de 0,6 s. La remorque suit, puis `att.aligner()` derrière le noir. Un véhicule qu'on a laissé là, une voiture garée ou une remorque dételée (`w.laisses`) : pas de plans, le fondu, et l'on repart à la première place libre avant lui. Une voiture dans la file du retour repart de l'autre bout, derrière le noir. Phrases : `NATIONALE_T.bout` (textes.js : volant, attele, velo, pied).
 
 ## Le trafic
 
-`BOUTS.o`, `BOUTS.e` (vehicules.js) : où naissent et disparaissent les voitures. `boutsD(x caméra, brume)` les pousse au-delà de la brume, jusqu'à la crête (842) quand on roule sur la nationale. Le car : deux morceaux `horsHoraire` (`nationaleAller`, `nationaleEst`) hors du compte des horaires (`C.i0`, `C.i1`) ; en ville rien ne change ; regardé de la nationale, il vient de derrière la crête et y retourne.
+`BOUTS.o`, `BOUTS.e` (vehicules.js) : où naissent et disparaissent les voitures. `boutsD(x caméra, brume)` les pousse au-delà de la brume, jusqu'à la crête (842) quand on roule sur la nationale. Le car : deux morceaux `horsHoraire` (`nationaleAller`, `nationaleEst`) hors du compte des horaires (`C.i0`, `C.i1`) ; leur vitesse est celle de la départementale (`vD` : le car est plafonné net à 11 m/s, plus vite donne une secousse) ; en ville rien ne change ; regardé de la nationale, il vient de derrière la crête et y retourne.
 
 ## La carte
 
@@ -41,7 +41,8 @@ Un panneau par endroit : deux panneaux au même x se cachent (le virage et « Ch
 
 - Moyen : départementale 261/936 puis 275/943 (appels, k triangles), bourg 213/1015 puis 233/1049, rue du Pressoir 207/938 puis 223/970 ; faible : 121/531 puis 134/549, 97/455 puis 113/482, 107/424 puis 123/451. Sur la nationale même : 95/272 et 64/247 au palier moyen, 69/177 et 43/159 au faible.
 - Géométries 114,5 puis 119,3 Mo, textures 93,7 puis 96,8, tampons à l'accueil 88 puis 93, 2 374 puis 2 566 k sommets, 66 programmes avant et après.
+- En roulant des deux côtés jusqu'au retour de la cinématique (20 m/s, 1280 x 720, sur un ordinateur occupé) : médiane 10 à 11 ms au palier moyen, 14 au haut ; hors de la première image du trajet, 25 ms au plus au moyen et 42 au haut ; aucun programme compilé sur la nationale. Rien n'a été mesuré sur un vrai téléphone.
 
 ## Banc
 
-`node scripts/essai.mjs nationale 1280x720` ; `PART=sol`, `route`, `bout`, `trafic`. `DEFAUT=borne`, `maison` (sol), `file`, `saut`, `remorque` (bout), `trafic` : chacun fait tomber son contrôle.
+`node scripts/essai.mjs nationale 1280x720` ; `PART=sol`, `route`, `bout`, `trafic`. `DEFAUT=borne`, `maison` (sol), `file`, `saut`, `remorque`, `laisse` (bout), `trafic` : chacun fait tomber son contrôle.

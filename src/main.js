@@ -3161,7 +3161,7 @@ function reperes(dt, ego, cible) {
 // (29/12/2026) le bout des routes (nationale.js : Bout) : la cinématique qui nous ramène dans l'autre sens ; un geste, comme les autres
 let tMoteurBout = 0;
 const bout = new Bout({
-  gestes, joueur, cam, camera, att, voitures, veh: () => (jeu.auVolant ? veh : null), dire: l => hud.dire(l),
+  gestes, joueur, cam, camera, att, voitures, veh: () => (jeu.auVolant ? veh : null), laisses: () => VEHICULES.filter(v => !jeu.auVolant || v !== veh).map(v => v.p.pos).concat(att.attelee ? [] : [att.pos], GAREES), dire: l => hud.dire(l),
   fondu: noir => $('fondu').classList.toggle('noir', noir),
   moteur: p => { if (temps - tMoteurBout > 0.1 || temps < tMoteurBout) { tMoteurBout = temps; son.moteur(true, p.v, p); } },
 });

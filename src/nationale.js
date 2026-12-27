@@ -404,7 +404,10 @@ export class Bout {
     const L = NATIONALE_T.bout[genre] || NATIONALE_T.bout.volant; let i = Math.floor(Math.random() * L.length); if (L[i] === this.dit) i = (i + 1) % L.length; this.dit = L[i]; this.w.dire([L[i]]);
   }
   lancer(R, s, v) {
-    const w = this.w, simple = !v || v.genre === 'velo' || Math.abs(v.p.pos.z - R.z(v.p.pos.x)) > 6.5 /* (à travers champs) */ || !!(this.calme || (this.mq && this.mq.matches));
+    // (un véhicule qu'on a laissé là, une remorque dételée : on ne passe pas au travers ; un simple fondu, à la première place libre)
+    const w = this.w, laisses = w.laisses().filter(q => q.x * s > R.fin - 260 && Math.abs(q.z - R.z(q.x)) < 7);
+    const libre = (a, b) => !laisses.some(q => q.x * s > a && q.x * s < b); let xs = R.fin - 1; while (xs > R.fin - 200 && !libre(xs - 14, xs + 9)) xs -= 6;
+    const simple = !v || v.genre === 'velo' || Math.abs(v.p.pos.z - R.z(v.p.pos.x)) > 6.5 /* (à travers champs) */ || !libre(R.fin - 14, R.fin + 75) || !!(this.calme || (this.mq && this.mq.matches));
     this.actif = true; this.passer = false; this.fois++; this.t0 = 0; this.fov0 = w.camera.fov;
     const cap = (x, e) => { const p = (R.z(x + 1) - R.z(x - 1)) / 2; return Math.atan2(e, p * e); };
     const point = (x, lat) => { const p = (R.z(x + 1) - R.z(x - 1)) / 2, l = Math.sqrt(1 + p * p); return [x - lat * p / l, R.z(x) + lat / l]; };
@@ -417,7 +420,7 @@ export class Bout {
     const G = w.gestes, calme = (dt, t) => { this.t0 += dt; if (v) { w.joueur.sync(dt, t); } else G.immobile(dt, t); };
     if (simple) {
       const vit = v ? Math.min(v.p.v, 6) : 0;
-      G.lancer([{ action: () => w.fondu(true) }, { duree: 0.35, maj: calme }, { action: () => { degager(); poser(s * (R.fin - 1), -s, vit); } }, { duree: 0.25, maj: calme }], fini);
+      G.lancer([{ action: () => w.fondu(true) }, { duree: 0.35, maj: calme }, { action: () => { degager(); poser(s * xs, -s, vit); } }, { duree: 0.25, maj: calme }], fini);
       return;
     }
     const p = v.p, vMax = v.genre === 'tracteur' || v.genre === 'enjambeur' || w.att.attelee ? 11 : 19, vA = borne(p.v, 6, vMax), vR = borne(p.v, 7, Math.min(vMax, 16)), Tr = 2.5, xR = R.fin + 13 + vR * Tr;
