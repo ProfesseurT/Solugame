@@ -1044,7 +1044,6 @@ if (scenario === 'tousvehicules') {
       T.essai(nom + ' : une voiture qui roule', g, () => CL.voitureProche === v, [[0.9, 3.2], [-0.9, 3.2], [0, 3.4], [1.7, 1], [-1.7, 1]], ['Emprunter la voiture', 'Voler la voiture'], wtf); T.oter();
     }
   });
-  if (process.env.SEUL !== 'velo') {
   const garees = await ev(() => { TV.G = CL.sourcesGarees.map(S => S.liste().slice()).flat(); return TV.G.length; });
   for (let a = 0; a < garees; a += 12) await ev(a => {
     const T = TV;
@@ -1081,7 +1080,6 @@ if (scenario === 'tousvehicules') {
     if (!q) T.dire('car : ligne 12', true, ['jamais à l\'arrêt']);
     else T.essai('car : ligne 12', { x: c.x, z: c.z, h: c.h, y: c.y }, () => CL.carProche && CL.carProche.car === c, [[-1.9, 4.2], [-2, 3.6], [-2, 4.8], [-2.4, 4.2], [-2.2, 5.2]], ['Emprunter le car', 'Voler le car'], true); T.oter();
   });
-  }
   // les vélos garés
   for (let a = 0; a < I.velos; a += 10) await ev(a => {
     const T = TV;
@@ -22755,13 +22753,6 @@ if (scenario === 'post') {
   }
 }
 
-// (TEMPORAIRE, à retirer : JS=... évalué dans la page)
-if (scenario === 'jstmp') {
-  const src = (await import('node:fs')).readFileSync(process.env.JS, 'utf8');
-  await ev(() => { CL.jouer(); CL.step(60); CL.jeu.minutes = 12 * 60; CL.step(3); });
-  const f = new (Object.getPrototypeOf(async function () {}).constructor)('ev', 'capture', 'page', src);
-  await f(ev, capture, page);
-}
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
 try { console.log('heure du jeu à la fin : ' + await ev(() => (CL.jeu ? `jour ${Math.floor(CL.jeu.minutes / 1440)}, ${CL.jeu.heureTxt}` : '?'))); } catch (_) { /* page fermée */ }
