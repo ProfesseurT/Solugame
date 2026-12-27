@@ -8,7 +8,7 @@
 /* ====================================================================================================================
    L'IDENTITÉ : « LA MAQUETTE » (26/12/2026 ; choisie par Teddy parmi trois, après deux identités refusées parce que « vues
    partout »)
-   Le pays du jeu est une maquette de tuffeau sciée en cinq parts, une par mission, posée sur une table bleue. Tout est en
+   Le pays du jeu est une maquette de tuffeau sciée en six parts, une par mission, posée sur une table bleue. Tout est en
    plâtre blanc ; la couleur se GAGNE : une mission gagnée peint sa part jusqu'à la cave, où se range ce qu'on y a appris.
    L'interface est faite des mêmes pièces moulées :
    - la TABLE (le bleu de la bouillie bordelaise, trois tons : --bouillie le fond, --table le pupitre, --creux l'ombre) ;
@@ -1028,10 +1028,10 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .acc-mission{grid-column:2;grid-row:1;text-align:center}
 .acc-mission h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.015em}
 .acc-mission p{margin:4px 0 12px;font:400 17px/1.25 var(--ui)}
-/* la réglette : les cinq missions, l'objet qui sert de repère sur chaque part et son jour de décembre ; le curseur rosé va
+/* la réglette : les six missions, l'objet qui sert de repère sur chaque part et son jour de décembre ; le curseur rosé va
    sous la mission choisie */
-ol.missions{--ep:7px;position:relative;margin:0 0 var(--ep);padding:5px;list-style:none;display:grid;grid-template-columns:repeat(5,1fr)}
-ol.missions::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);border-radius:4px;background:var(--rose);box-shadow:inset 0 -5px 0 var(--rose-flanc),inset 0 2px 0 var(--rose-clair);
+ol.missions{--ep:7px;position:relative;margin:0 0 var(--ep);padding:5px;list-style:none;display:grid;grid-template-columns:repeat(6,1fr)}
+ol.missions::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/6);border-radius:4px;background:var(--rose);box-shadow:inset 0 -5px 0 var(--rose-flanc),inset 0 2px 0 var(--rose-clair);
   translate:calc(var(--i,0)*100%) 0;transition:translate .45s cubic-bezier(.3,1.35,.5,1)}
 ol.missions li{position:relative;cursor:pointer}
 ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:2px;background:var(--gravure)}
@@ -1308,12 +1308,13 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       </div>
       <div class="acc-mission">
         <div aria-live="polite"><h2 id="m-nom">La tournée de Noël</h2><p id="m-quand">Mardi 8 décembre, le bourg</p></div>
-        <ol class="missions piece" aria-label="Les cinq missions : chacune s'ouvre quand la précédente est gagnée">
+        <ol class="missions piece" aria-label="Les six missions : chacune s'ouvre quand la précédente est gagnée">
           <li><button class="mi" data-m="tournee" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M6 14H42V38H6Z" transform="translate(0 4)" fill="#8F5D2E"/><path d="M6 14H42V38H6Z" fill="#C98F57"/><path d="M20 14H28V26L24 23L20 26Z" fill="#F1F4F2"/><path d="M10 31H18V34H10Z" fill="#8F5D2E"/></svg><span class="mi-date"><b>8</b><span class="vh"> mardi décembre</span></span><span class="vh"><span class="mi-t">La tournée de Noël</span>, <span class="mi-lieu">le bourg</span></span></button></li>
           <li><button class="mi verrou" data-m="traitement" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M4 14H44V18H4ZM4 27H44V30H4Z" transform="translate(0 2)" fill="#7f939b"/><path d="M4 14H44V18H4ZM4 27H44V30H4Z" fill="#B9C6CC"/><path d="M21 41V26C21 20 15 21 12 17L16 14C19 18 23 17 24 21C26 17 31 19 34 14L37 17C34 23 27 22 27 27V41Z" transform="translate(0 3)" fill="#5d3a22"/><path d="M21 41V26C21 20 15 21 12 17L16 14C19 18 23 17 24 21C26 17 31 19 34 14L37 17C34 23 27 22 27 27V41Z" fill="#8A5A3A"/><path d="M33 6C40 5 42 9 40 14C35 14 32 11 33 6Z" fill="#7FA64B"/></svg><span class="mi-date"><b>9</b><span class="vh"> mercredi décembre</span></span><span class="vh"><span class="mi-t">La journée de traitement</span>, <span class="mi-lieu">les vignes du domaine</span></span></button></li>
           <li><button class="mi verrou" data-m="habillage" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M20 4H28V14C28 18 33 19 33 25V41H15V25C15 19 20 18 20 14Z" transform="translate(0 4)" fill="#1b4530"/><path d="M20 4H28V14C28 18 33 19 33 25V41H15V25C15 19 20 18 20 14Z" fill="#2F6B4A"/><path d="M15 26H33V37H15Z" fill="#F1F4F2"/><path d="M19 29H24V34H19Z" fill="#12303C"/><path d="M26 29H30V31H26Z" fill="#FF9A94"/><path d="M20 4H28V9H20Z" fill="#D8402F"/></svg><span class="mi-date"><b>10</b><span class="vh"> jeudi décembre</span></span><span class="vh"><span class="mi-t">L'habillage</span>, <span class="mi-lieu">le labo et l'imprimerie</span></span></button></li>
           <li><button class="mi verrou" data-m="portes" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M13 6H35C41 14 41 32 35 40H13C7 32 7 14 13 6Z" transform="translate(0 4)" fill="#7a4c26"/><path d="M13 6H35C41 14 41 32 35 40H13C7 32 7 14 13 6Z" fill="#B27A48"/><path d="M10.5 12H37.5L38.6 16H9.4ZM9.4 30H38.6L37.5 34H10.5Z" fill="#2F5673"/><path d="M22 20.500A3 3 0 0 1 28 20.500V26H22Z" fill="#5b3517"/></svg><span class="mi-date"><b>19</b><span class="vh"> samedi décembre</span></span><span class="vh"><span class="mi-t">Les portes ouvertes</span>, <span class="mi-lieu">le parvis du chai</span></span></button></li>
           <li><button class="mi verrou" data-m="vrac" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M9 12C9 3 39 3 39 12V36H9Z" transform="translate(0 4)" fill="#7f98a3"/><path d="M9 12C9 3 39 3 39 12V36H9Z" fill="#C9D6DB"/><path d="M11 36H16V42H11ZM32 36H37V42H32Z" transform="translate(0 2)" fill="#64808b"/><path d="M11 36H16V42H11ZM32 36H37V42H32Z" fill="#8ea4ab"/><path d="M9 17H39V19.500H9Z" fill="#7f98a3"/><path d="M19 36V29A5 5 0 0 1 29 29V36Z" fill="#0B7A9B"/></svg><span class="mi-date"><b>21</b><span class="vh"> lundi décembre</span></span><span class="vh"><span class="mi-t">Le vin en vrac</span>, <span class="mi-lieu">la coopérative</span></span></button></li>
+          <li><button class="mi verrou" data-m="mise" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M3 10H31V34H3ZM33 17H41L45 25V34H33Z" transform="translate(0 4)" fill="#125e5e"/><path d="M3 10H31V34H3ZM33 17H41L45 25V34H33Z" fill="#1D8C8C"/><path d="M6 14H28V28H6Z" fill="#F1F4F2"/><path d="M9 28V20L10.500 16H12L13.500 20V28ZM15 28V20L16.500 16H18L19.500 20V28ZM21 28V20L22.500 16H24L25.500 20V28Z" fill="#2F6B4A"/><path d="M36 20H39.500L42 25H36Z" fill="#C9D6DB"/><path d="M6 35A4 4 0 0 1 14 35A4 4 0 0 1 6 35ZM33 35A4 4 0 0 1 41 35A4 4 0 0 1 33 35Z" fill="#12303C"/></svg><span class="mi-date"><b>22</b><span class="vh"> mardi décembre</span></span><span class="vh"><span class="mi-t">La mise en bouteille</span>, <span class="mi-lieu">la cour du domaine</span></span></button></li>
         </ol>
       </div>
       <div class="acc-jouer"><button id="jouer" class="bt rose charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s" class="vh">Mission 1 : La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button></div>

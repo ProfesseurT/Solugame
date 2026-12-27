@@ -14,7 +14,7 @@
 import { JOURNEES as JX, CLIENTS, RETARD, PROSPECT, VRAC } from './textes.js';
 import { jourDe, dateJeu, appelPossible } from './outils.js';
 
-const ORDRE = ['tournee', 'traitement', 'habillage', 'portes', 'vrac']; // (vrac : la mission 5, mission5.js)
+const ORDRE = ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise']; // (vrac : la mission 5, mission5.js)
 
 export class Journees {
   constructor(jeu) { this.j = jeu; this.debuts = {}; this.L = []; }

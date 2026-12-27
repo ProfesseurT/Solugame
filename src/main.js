@@ -44,6 +44,7 @@ import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
 import { CaveVisite } from './caves.js'; // la cave de tuffeau qu'on visite
+import { Embouteilleuse, Recul, LIGNE } from './embouteilleuse.js'; // le camion de mise en bouteille (mission 6)
 import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
 import { Chai } from './chai.js';
 import { Verres } from './verres.js';
@@ -109,7 +110,7 @@ const charge = new Chargement(T0); // la barre de chargement de l'accueil
 let pretAJouer = false, demandee = null;
 let boutonJouer = () => demarrerPartie('jouer'); // (une autre mission que celle proposée : parCarte, plus bas)
 $('jouer').addEventListener('click', () => boutonJouer());
-// Les cinq cartes de mission sont écrites dans la page (index.html : elles s'affichent avant le script, l'accueil ne bouge
+// Les six cartes de mission sont écrites dans la page (index.html : elles s'affichent avant le script, l'accueil ne bouge
 // pas quand il arrive) ; sous la quatrième, « Rejouer la caisse » et le meilleur service (missionsAccueil)
 { const k = $('mi-caisse'); if (k) k.textContent = MISSIONS.caisse.bouton; }
 // Polices : la feuille de Google Fonts est préchargée sans bloquer la page (une feuille de style bloquante retenait tout le
@@ -1055,6 +1056,10 @@ jeu.caves = {
     gestes.lancer(e, fin);
   },
 };
+// Le camion de mise en bouteille (mission 6 : mission6.js, embouteilleuse.js) : il recule de la départementale jusqu'à la cour,
+// le flanc gauche vers la cour, l'arrière près de la porte du chai
+const camion6 = new Embouteilleuse(scene);
+const RECUL6 = new Recul([[-116, 8.2], [-98, 8.2], ...Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI / 2; return [-98 + 8.2 * Math.sin(a), 8.2 * Math.cos(a)]; }), [-89.8, -27], [-86.9, -38.5], [-86.9, -47.4]]);
 // déchargement fini (ou repris fini) : Julien descend de son chariot, près des palox
 function finDechargement() {
   const f = gens3.liste[1];
@@ -4088,7 +4093,7 @@ window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
-  habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
+  camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },

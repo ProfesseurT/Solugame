@@ -1,18 +1,18 @@
 // La maquette (26/12/2026 ; l'identité du jeu, index.html en tête du CSS ; Teddy : « maquette pour moi ») : le pays est un
-// bloc de tuffeau scié en cinq parts, une par mission, posé sur une table bleue. Tout est en plâtre ; une mission ouverte
+// bloc de tuffeau scié en six parts, une par mission, posé sur une table bleue. Tout est en plâtre ; une mission ouverte
 // est peinte en surface (le métier), gagnée elle l'est jusqu'à la cave (ce qu'on a appris). On tourne le pays du doigt ;
 // le nom du jeu, planté devant, se peint de trois lettres par mission.
 //
 // Son propre moteur de rendu (un autre canevas), le temps de l'accueil puis de la carte de fin : `creerMaquette` la
 // construit, `detruire` rend tout à la carte graphique avant que la partie ne commence. Rien ne reste pendant le jeu.
-// - E : { ouverte, gagnee (cinq booléens), choisie (la part devant), perso (0 vigneron, 1 vigneronne), vue ('accueil', 'fin') } ;
+// - E : { ouverte, gagnee (six booléens), choisie (la part devant), perso (0 vigneron, 1 vigneronne), vue ('accueil', 'fin') } ;
 // - tout ce qui compose une part est fondu en une géométrie (Moule), une seule matière (plâtre, et la peinture qui la
 //   traverse : uP la surface, uC la cave) : une quinzaine d'appels de dessin ;
 // - la boucle : la sienne (requestAnimationFrame) ; `externe` : main.js appelle `image` lui-même (la sonde de qualité
 //   mesure le monde pendant l'accueil, les deux ne doivent pas dessiner en même temps).
 import * as THREE from 'three';
 import { CHUNKS } from './chunks.js';
-import { arrondi, composer, GLYPHES } from './lettres.js';
+import { arrondi, composer, GLYPHES, lotDe } from './lettres.js';
 
 // les morceaux de shader d'origine (chunks.js), et pas ceux que modeles.js a retouchés pour le monde
 const deplier = s => { const D = t => t.replace(/^[ \t]*#include +<([\w./]+)>/gm, (_, n) => D(CHUNKS[n] || '')); s.vertexShader = D(s.vertexShader); s.fragmentShader = D(s.fragmentShader); };
@@ -65,7 +65,7 @@ function matiere(ao) {
         float lit = fract(y * 1.45); float trait = smoothstep(.0, .05, lit) * smoothstep(.0, .05, 1. - lit);
         teinte *= mix(.74, 1., trait) * mix(.9, 1.04, step(.5, fract(y * .725)));
         teinte = mix(teinte, vec3(.27, .15, .075), smoothstep(-.62, -.56, y)); relief = mix(.84, 1., trait) * mix(1., .93, smoothstep(-.62, -.56, y));
-      } else if (vI.w > .5) occ *= texture2D(uA, vec2((vQ.x + 6.5) / 13., (vQ.z - 1.5) / 7.5)).r;
+      } else if (vI.w > .5) occ *= texture2D(uA, vec2((vQ.x + 6.5) / 13., (vQ.z - 3.59) / 7.5)).r;
       float gris = dot(teinte, vec3(.3, .59, .11));
       vec3 brut = vec3(.86, .895, .885) * mix(1., .55 + sqrt(gris) * .55, .3) * relief;
       float bord = (vQ.x + uL + .35 * sin(vQ.y * 2.3 + vQ.z * 1.7) + .15 * sin(vQ.y * 7.)) / (2. * uL);
@@ -96,9 +96,12 @@ const extr = (pts, ep, ch = 0, trous) => { const g = new THREE.ExtrudeGeometry(f
 const plaque = (pts, ep, ch = .03) => extr(pts, ep, ch).rotateX(Math.PI / 2); // dessinée en (x, z), le dessus en y = 0
 
 /* Le terrain : des plaques empilées, en courbes de niveau, comme chez le maquettiste */
-const TAN = Math.tan(Math.PI / 5), FACE = 8.1, MOYEU = 2.25, PAS = .3, HB = 3.9, NIV = [5.75, 4.5, 3.35];
+// (27/12/2026, la sixième mission : NB parts ; à largeur égale, une part plus étroite d'angle est plus longue : ce qu'elle porte
+// est dessiné comme quand elles étaient cinq, puis avancé de DZ ; le pays entier, à l'échelle ECH, tient à la même place)
+const NB = 6, ANG = 2 * Math.PI / NB, DZ = 2.09, ECH = .87;
+const TAN = Math.tan(ANG / 2), FACE = 8.1 + DZ, MOYEU = 2.83, PAS = .3, HB = 3.9, NIV = [5.75 + DZ, 4.5 + DZ, 3.35 + DZ];
 const bordNiv = (k, a) => NIV[k] + .26 * Math.sin(5 * a + k * 1.3) + .16 * Math.sin(10 * a + k * 2.1);
-const alt = (x, z, part) => { const a = part * 2 * Math.PI / 5 + Math.atan2(x, z); let h = 0; NIV.forEach((_, k) => { if (z < bordNiv(k, a)) h += PAS; }); return h; };
+const alt = (x, z, part) => { const a = part * ANG + Math.atan2(x, z); let h = 0; NIV.forEach((_, k) => { if (z < bordNiv(k, a)) h += PAS; }); return h; };
 
 function maison(M, { x, z, r = 0, w = 1.3, d = 1.1, h = 1, y = 0, mur = P.mur, toit = P.ardoise, th = .62, fen = 2, porte = P.volet, volet = P.volet, chem = 1, vitrine }) {
   M.ombre(x, z, w, d);
@@ -154,7 +157,7 @@ const PARTS = [
       M.add(new THREE.SphereGeometry(.13, 14, 10), P.lum, { y: -1.18, z: 6.9, lum: 1 }); M.add(cyl(.012, .012, .2, 5), P.noir, { y: -1.07, z: 6.9 }); } },
   { caves: [voute(-2.1, 4.4, SOLCAVE, 1.7), voute(2.6, 3.2, SOLCAVE + .5, 1.5)],
     dessus(M, H) { // les vignes : rangs vers le moyeu, piquets, fils, ceps taillés
-      for (let i = -6; i <= 6; i++) { const x = i * .62, z0 = Math.max(2.75, Math.abs(x) / TAN + .35), n = Math.floor((6.15 - z0) / .5);
+      for (let i = -6; i <= 6; i++) { const x = i * .62, z0 = Math.max(2.75, Math.abs(x) / TAN + .35 - DZ), n = Math.floor((6.15 - z0) / .5);
         if (n < 1) continue; for (let k = 0; k <= n; k++) { const z = 6.15 - k * .5, y = H(x, z);
           if (k % 2 === 0) M.add(bloc(.055, .62, .055, .01), P.bois, { x, y, z }); M.add(cyl(.028, .045, .26, 5), P.bois2, { x: x + .01, y, z: z - .25 }); M.add(bloc(.035, .035, .4, .01), P.bois2, { x, y: y + .25, z: z - .28, rx: .12 });
           if (k < n) for (const q of [.33, .55]) { const y2 = H(x, z - .5); M.add(new THREE.BoxGeometry(.016, .016, Math.hypot(.5, y2 - y)), P.metal, { x, y: (y + y2) / 2 + q, z: z - .25, rx: Math.atan2(y2 - y, .5) }); } } M.ombre(x, (6.15 + z0) / 2, .1, 6.15 - z0, .5); }
@@ -189,19 +192,35 @@ const PARTS = [
       maison(M, { x: 2.75, z: 4.8, w: 2.3, d: 1.7, h: 1.25, y: .05, fen: 3, th: .7, porte: P.rouge, chem: 0, mur: P.mur2 });
       M.add(bloc(2.3, .05, .8, .02), P.metal, { x: 1.2, y: .02, z: 6.9 }); M.dans(1.2, .07, 6.9, 0, () => { M.add(cyl(.34, .34, 1.7, 22).rotateZ(Math.PI / 2).translate(.85, 0, 0), P.metal, { y: .62 }); M.add(bloc(1.8, .1, .4), P.rouge, { y: .22 }); for (const X of [-.5, .5]) for (const s of [-1, 1]) M.add(cyl(.18, .18, .12, 16).rotateX(Math.PI / 2), P.noir, { x: X, y: .18, z: s * .3 }); });
       arbre(M, 4.45, 0, 6.2, 1.05, 51); arbre(M, -4.4, 0, 6.2, .9, 53); },
-    cave(M) { for (const x of [-3.5, 0, 3.5]) M.add(new THREE.SphereGeometry(.92, 26, 18), P.metal, { x, y: -2.2, z: 6.9 }); for (const x of [-1.75, 1.75]) bouteille(M, { x, y: SOLCAVE, z: 7.2 }, 1.05); } }];
+    cave(M) { for (const x of [-3.5, 0, 3.5]) M.add(new THREE.SphereGeometry(.92, 26, 18), P.metal, { x, y: -2.2, z: 6.9 }); for (const x of [-1.75, 1.75]) bouteille(M, { x, y: SOLCAVE, z: 7.2 }, 1.05); } },
+  { caves: [voute(0, 7.6, SOLCAVE, 2.45)],
+    dessus(M, H) { // la cour, le camion de mise en bouteille, son flanc ouvert sur la ligne ; au bout, le bateau de Loire
+      M.ombre(-.35, 4.75, 5.4, 1.9); M.dans(-.35, .02, 4.75, 0, () => {
+        M.add(bloc(4.1, .16, 1.55, .04), P.noir, { x: -.45, y: .34 }); M.add(bloc(4.1, 1.75, .1, .03), P.blanc, { x: -.45, y: .5, z: -.72 }); M.add(bloc(4.1, .1, 1.55, .03), P.blanc, { x: -.45, y: 2.18 });
+        for (const x of [-2.45, 1.55]) M.add(bloc(.1, 1.75, 1.5, .03), P.blanc, { x, y: .5 }); M.add(bloc(3.9, .28, .06, .02), P.volet, { x: -.45, y: 1.9, z: .74 });
+        M.add(bloc(3.85, .06, 1.15, .02), P.volet, { x: -.45, y: 2.28, z: 1.2, rx: -.16 }); M.add(bloc(3.7, .07, .6, .02), P.metal, { x: -.45, y: .47, z: 1.02 });
+        M.add(bloc(1.15, 1.35, 1.5, .1), P.volet, { x: 2.3, y: .42 }); M.add(bloc(.5, .5, 1.3, .03), P.ardoise, { x: 2.68, y: 1.1 }); M.add(bloc(.3, .5, 1.54, .03), P.ardoise, { x: 2.2, y: 1.1 }); for (const s of [-.45, .45]) M.add(bloc(.06, .16, .26, .02), P.lum, { x: 2.86, y: .6, z: s, lum: .9 });
+        for (const x of [-1.9, -1.15, 2.25]) for (const s of [-1, 1]) { M.add(cyl(.34, .34, .24, 22).rotateX(Math.PI / 2), P.noir, { x, y: .34, z: s * .66 - .12 }); M.add(cyl(.16, .16, .26, 14).rotateX(Math.PI / 2), P.metal, { x, y: .34, z: s * .66 - .13 }); }
+        M.add(bloc(3.7, .1, .34, .02), P.metal, { x: -.45, y: 1.0, z: .3 }); for (let i = 0; i < 9; i++) bouteille(M, { x: -2.15 + i * .42, y: 1.1, z: .32 }, .62); M.add(cyl(.42, .42, .3, 20), P.metal, { x: -.45, y: 1.85, z: .1 }); });
+      for (const [x, y] of [[3.35, 0], [3.35, .62], [4.25, 0]]) { M.ombre(x, 5.6, .8, .7); M.add(bloc(.82, .56, .7, .03), P.bois, { x, y, z: 5.6 }); for (let k = 0; k < 3; k++) M.add(cyl(.09, .09, .1, 10), P.verre, { x: x - .24 + k * .24, y: y + .56, z: 5.6 }); }
+      arbre(M, -4.45, 0, 6.2, 1.05, 61); arbre(M, 4.45, 0, 4.7, .8, 63); },
+    cave(M) { // les Caves du domaine : la galerie, sa voie de wagonnets, les palox pleins
+      for (const s of [-.3, .3]) M.add(bloc(7.2, .07, .07, .02), P.metal, { y: SOLCAVE + .06, z: 7.3 + s }); for (let i = 0; i < 12; i++) M.add(bloc(.16, .06, .9, .02), P.bois2, { x: -3.4 + i * .62, y: SOLCAVE, z: 7.3 });
+      M.dans(1.55, SOLCAVE + .12, 7.3, 0, () => { M.add(bloc(1.5, .8, .9, .06), P.rouge, { y: .3 }); for (const x of [-.45, .45]) for (const s of [-1, 1]) M.add(cyl(.2, .2, .1, 16).rotateX(Math.PI / 2), P.noir, { x, y: .2, z: s * .38 - .05 }); for (let i = 0; i < 5; i++) bouteille(M, { x: -.52 + i * .26, y: .75, z: (i % 2) * .2 - .1 }, .72); });
+      for (const [x, y] of [[-2.7, 0], [-1.55, 0], [-2.15, .82]]) { M.add(bloc(1.05, .74, .8, .03), P.bois, { x, y: SOLCAVE + y, z: 6.45 }); for (let k = 0; k < 4; k++) M.add(cyl(.09, .09, .1, 10), P.verre, { x: x - .36 + k * .24, y: SOLCAVE + y + .74, z: 6.6 }); }
+      for (const x of [-.3, 3.1]) M.add(new THREE.SphereGeometry(.12, 12, 8), P.lum, { x, y: -1.35, z: 6.6, lum: 1 }); } }];
 function sapinette(M, x, y, z) { M.ombre(x, z, .5, .5); M.add(new THREE.ConeGeometry(.32, 1.3, 10).translate(0, .65, 0), P.sapin, { x, y, z }); }
 
 /* Une part : la coupe de tuffeau, les plaques du terrain, la route, les bâtiments, la cave */
 function carteAO(emp) { const c = document.createElement('canvas'); c.width = 416; c.height = 240; const g = c.getContext('2d'), k = 32; g.fillStyle = '#fff'; g.fillRect(0, 0, 416, 240); g.shadowOffsetX = 2000;
-  for (const [x, z, w, d, f] of emp) { g.shadowColor = `rgba(0,0,0,${.62 * f})`; g.shadowBlur = 15; g.fillStyle = '#000'; g.fillRect((x - w / 2 - .04 + 6.5) * k - 2000, (z - d / 2 - .04 - 1.5) * k, (w + .08) * k, (d + .08) * k); }
+  for (const [x, z, w, d, f] of emp) { g.shadowColor = `rgba(0,0,0,${.62 * f})`; g.shadowBlur = 15; g.fillStyle = '#000'; g.fillRect((x - w / 2 - .04 + 6.5) * k - 2000, (z - d / 2 - .04 - 3.59) * k, (w + .08) * k, (d + .08) * k); }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
-const pays = new THREE.Group(); scene.add(pays); const parts = [], prises = [];
+const pays = new THREE.Group(); pays.scale.setScalar(ECH); pays.position.y = -HB * (1 - ECH); scene.add(pays); const parts = [], prises = [];
 PARTS.forEach((D, i) => {
-  const M = new Moule(), J = .05, hw = z => z * TAN - J, H = (x, z) => alt(x, z, i), et1 = -PAS;
+  const M = new Moule(), J = .05, hw = z => z * TAN - J, H = (x, z) => alt(x, z + DZ, i), et1 = -PAS;
   // la coupe de face, percée ; les côtés sciés
   const S = new THREE.ShapeGeometry(forme([[-hw(FACE), -HB], [hw(FACE), -HB], [hw(FACE), et1], [-hw(FACE), et1]], D.caves)); M.add(S, P.tuf, { z: FACE, ao: [.86, 1], sol: 2 });
-  for (const s of [-1, 1]) { const g = new THREE.PlaneGeometry(Math.hypot(FACE - MOYEU, hw(FACE) - hw(MOYEU)), HB + et1); M.add(g, P.tuf, { x: s * (hw(FACE) + hw(MOYEU)) / 2, z: (FACE + MOYEU) / 2, y: (et1 - HB) / 2, ry: s * (Math.PI / 2 + Math.PI / 5), ao: [.8, .97], sol: 2 }); }
+  for (const s of [-1, 1]) { const g = new THREE.PlaneGeometry(Math.hypot(FACE - MOYEU, hw(FACE) - hw(MOYEU)), HB + et1); M.add(g, P.tuf, { x: s * (hw(FACE) + hw(MOYEU)) / 2, z: (FACE + MOYEU) / 2, y: (et1 - HB) / 2, ry: s * (Math.PI / 2 + ANG / 2), ao: [.8, .97], sol: 2 }); }
   // les caves : la voûte en profondeur, le mur du fond
   for (const t of D.caves) { const g = new THREE.BufferGeometry(), p = [], prof = 2.5; const aire = t.reduce((s, a, k) => { const b = t[(k + 1) % t.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), sens = aire > 0 ? t : [...t].reverse();
     sens.forEach((a, k) => { const b = sens[(k + 1) % sens.length]; p.push(a[0], a[1], FACE, b[0], b[1], FACE, a[0], a[1], FACE - prof, b[0], b[1], FACE, b[0], b[1], FACE - prof, a[0], a[1], FACE - prof); });
@@ -209,24 +228,24 @@ PARTS.forEach((D, i) => {
     for (let k = 0, n = deb; n < M.i.length; k++, n += 4) M.i[n] = M.p[k * 3 + deb / 4 * 3 + 2] > FACE - .1 ? .9 : .4;
     M.add(new THREE.ShapeGeometry(forme(sens)), P.mur2, { z: FACE - prof, ao: [.36, .42], et: 1 }); }
   // les plaques du terrain
-  const contour = f => { const a = [], n = 26; for (let k = 0; k <= n; k++) { const u = (k / n * 2 - 1), z = f(i * 2 * Math.PI / 5 + Math.atan(u * TAN)); a.push([u * hw(z), z]); } return [[hw(MOYEU), MOYEU], [-hw(MOYEU), MOYEU], ...a]; };
+  const contour = f => { const a = [], n = 26; for (let k = 0; k <= n; k++) { const u = (k / n * 2 - 1), z = f(i * ANG + Math.atan(u * TAN)); a.push([u * hw(z), z]); } return [[hw(MOYEU), MOYEU], [-hw(MOYEU), MOYEU], ...a]; };
   M.add(plaque([[hw(MOYEU), MOYEU], [-hw(MOYEU), MOYEU], [-hw(FACE + .1), FACE + .1], [hw(FACE + .1), FACE + .1]], PAS, .035), P.herbe, { ao: [.9, 1], sol: 1 });
   NIV.forEach((_, k) => M.add(plaque(contour(a => bordNiv(k, a)), PAS, .03), k % 2 ? P.herbe : P.herbe2, { y: (k + 1) * PAS, ao: [.8, 1], sol: 1 }));
-  // la route des cinq lieux, et son allée
-  M.add(plaque([[-hw(6.45), 6.45], [-hw(7.4), 7.4], [hw(7.4), 7.4], [hw(6.45), 6.45]], .05, .015), P.route, { y: .035, ao: [1, 1], sol: 1 });
-  for (let k = -5; k <= 5; k++) M.add(new THREE.BoxGeometry(.34, .012, .05), P.blanc, { x: k * .92, y: .038, z: 6.92, ao: [1, 1] });
-  D.dessus(M, H);
+  // la route des six lieux, et son allée
+  M.add(plaque([[-hw(6.45 + DZ), 6.45 + DZ], [-hw(7.4 + DZ), 7.4 + DZ], [hw(7.4 + DZ), 7.4 + DZ], [hw(6.45 + DZ), 6.45 + DZ]], .05, .015), P.route, { y: .035, ao: [1, 1], sol: 1 });
+  for (let k = -5; k <= 5; k++) M.add(new THREE.BoxGeometry(.34, .012, .05), P.blanc, { x: k * .92, y: .038, z: 6.92 + DZ, ao: [1, 1] });
+  M.dans(0, 0, DZ, 0, () => D.dessus(M, H));
   const emp = M.emp, mat = matiere(carteAO(emp)), m = new THREE.Mesh(M.geo(), mat); m.castShadow = m.receiveShadow = true;
-  const g = new THREE.Group(); g.add(m); g.rotation.y = i * 2 * Math.PI / 5; pays.add(g);
-  const C = new Moule(); C.et = 1; D.cave(C); const mc = new THREE.Mesh(C.geo(), mat); mc.castShadow = mc.receiveShadow = true; g.add(mc);
+  const g = new THREE.Group(); g.add(m); g.rotation.y = i * ANG; pays.add(g);
+  const C = new Moule(); C.et = 1; C.dans(0, 0, DZ, 0, () => D.cave(C)); const mc = new THREE.Mesh(C.geo(), mat); mc.castShadow = mc.receiveShadow = true; g.add(mc);
   m.userData.part = i; prises.push(m); parts.push({ g, m, mc, mat, av: 0, p: 0, c: 0 });
 });
 // les cinq cartons de la tournée : ils tombent un par un dans la cave
 const gc = (() => { const M = new Moule(); M.et = 1; carton(M, {}, 1.18); return M.geo(); })();
-const cartons = [[-1.45, 0], [-.68, 0], [.09, 0], [-1.07, 1], [-.3, 1]].map(([x, e]) => { const m = new THREE.Mesh(gc, null); m.position.set(x, 0, 7.05); m.y0 = SOLCAVE + e * .545; m.material = parts[0].mat; m.castShadow = m.receiveShadow = true; m.rotation.y = (e ? -.06 : .05) * (x + 1.5); parts[0].g.add(m); return m; });
+const cartons = [[-1.45, 0], [-.68, 0], [.09, 0], [-1.07, 1], [-.3, 1]].map(([x, e]) => { const m = new THREE.Mesh(gc, null); m.position.set(x, 0, 7.05 + DZ); m.y0 = SOLCAVE + e * .545; m.material = parts[0].mat; m.castShadow = m.receiveShadow = true; m.rotation.y = (e ? -.06 : .05) * (x + 1.5); parts[0].g.add(m); return m; });
 
 // le moyeu : la butte et le château, peints les derniers
-const moyeu = (() => { const M = new Moule(), R = MOYEU / Math.cos(Math.PI / 5) - .05; const pent = r => Array.from({ length: 5 }, (_, k) => [Math.sin((k + .5) * 2 * Math.PI / 5) * r, Math.cos((k + .5) * 2 * Math.PI / 5) * r]).reverse();
+const moyeu = (() => { const M = new Moule(), R = MOYEU / Math.cos(ANG / 2) - .05; const pent = r => Array.from({ length: NB }, (_, k) => [Math.sin((k + .5) * ANG) * r, Math.cos((k + .5) * ANG) * r]).reverse();
   M.add(plaque(pent(R), HB + 1.35, .05), P.tuf, { y: 1.35, ao: [.8, 1], sol: 2 }); M.add(plaque(pent(R * .93), .2, .03), P.herbe, { y: 1.52 });
   M.dans(0, 1.5, 0, 0, () => { M.add(bloc(2, 1.25, 1.3, .05), P.mur, {}); M.add(extr([[-.72, 0], [0, .85], [.72, 0]], 2.05, .02).rotateY(Math.PI / 2), P.ardoise, { x: -1.02, y: 1.25 });
     for (const [x, z] of [[-1.05, .65], [1.05, .65], [-1.05, -.65], [1.05, -.65]]) { M.add(cyl(.36, .4, 1.75, 18), P.pierre, { x, z }); M.add(cyl(.42, .42, .1, 18), P.mur, { x, y: 1.7, z }); M.add(new THREE.ConeGeometry(.47, 1.15, 18).translate(0, .575, 0), P.ardoise, { x, y: 1.8, z, ao: [.9, 1] }); }
@@ -252,11 +271,11 @@ const figs = [0, 1].map(f => { const M = new Moule(), A = { ao: [.85, 1] };
   else { M.add(new THREE.SphereGeometry(.345, 24, 16, 0, 6.2832, 0, 1.75), P.cheveu, { y: 2.42, z: -.035, rx: -.42 }); M.add(new THREE.SphereGeometry(.17, 16, 12), P.cheveu, { y: 2.62, z: -.33 }); M.add(tour([[.35, .0], [.365, .05], [.35, .1]].reverse(), 24), P.rose, { y: 2.5, z: -.02, rx: -.42 }); }
   const m = new THREE.Mesh(M.geo(), matiere()); m.material.u.uL.value = .8; m.castShadow = m.receiveShadow = true; m.userData.perso = f; m.p = f ? 0 : 1; scene.add(m); return m; });
 
-/* Le nom, planté dans la table : trois lettres par mission */
-const lettres = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), matiere()); m.p = 0; m.castShadow = m.receiveShadow = true; m.material.u.uL.value = 9; scene.add(m); return m; });
+/* Le nom, planté dans la table : ses quinze lettres, un lot par mission (lettres.js : lotDe) */
+const lettres = Array.from({ length: NB }, () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), matiere()); m.p = 0; m.castShadow = m.receiveShadow = true; m.material.u.uL.value = 9; scene.add(m); return m; });
 let logoDeux = null;
 function poserLogo(deux) { if (deux === logoDeux) return; logoDeux = deux; const { S, larg } = composer(deux), k = deux ? .155 : .137, M = lettres.map(() => new Moule());
-  for (const l of S) { const [, C, Tr] = GLYPHES[l.c]; C.forEach((c, q) => M[Math.floor(l.rang / 3)].add(extr(arrondi(c).reverse().map(p => p.map(v => v * k)), deux ? .75 : .8, .035, q ? [] : Tr.map(t => arrondi(t).map(p => p.map(v => v * k)))), P.rose, { x: (l.x - larg / 2) * k, y: l.y * k - HB, z: deux ? 13.6 : 10.9, ao: [.92, 1] })); }
+  for (const l of S) { const [, C, Tr] = GLYPHES[l.c]; C.forEach((c, q) => M[lotDe(l.rang)].add(extr(arrondi(c).reverse().map(p => p.map(v => v * k)), deux ? .75 : .8, .035, q ? [] : Tr.map(t => arrondi(t).map(p => p.map(v => v * k)))), P.rose, { x: (l.x - larg / 2) * k, y: l.y * k - HB, z: deux ? 13.6 : 10.9, ao: [.92, 1] })); }
   lettres.forEach((m, i) => { m.geometry.dispose(); m.geometry = M[i].geo(); // la face claire, le flanc plus sourd : le nom se lit d'un coup d'œil
     const n = m.geometry.attributes.normal, a = m.geometry.attributes.aI; for (let k = 0; k < n.count; k++) a.setX(k, n.getZ(k) > .9 ? 1.1 : n.getZ(k) > .3 ? 1.16 : .74); }); }
 
@@ -292,14 +311,14 @@ let rot = 0, rotBut = 0, vit = 0, tenu = null, plongee = 0, cart = 0;
 const buts = i => ({ av: E.choisie === i ? 1 : 0, p: E.ouverte[i] ? 1 : 0, c: E.gagnee[i] ? 1 : 0 });
 function appliquer(t) {
   pays.rotation.y = rot;
-  parts.forEach((q, i) => { q.g.position.set(Math.sin(i * 2 * Math.PI / 5) * q.av * .95, 0, Math.cos(i * 2 * Math.PI / 5) * q.av * .95); q.mat.u.uP.value = q.p; q.mat.u.uC.value = q.c; q.mc.visible = q.c > .02; q.mc.position.y = 0; });
+  parts.forEach((q, i) => { q.g.position.set(Math.sin(i * ANG) * q.av * 1.05, 0, Math.cos(i * ANG) * q.av * 1.05); q.mat.u.uP.value = q.p; q.mat.u.uC.value = q.c; q.mc.visible = q.c > .02; q.mc.position.y = 0; });
   cartons.forEach((m, i) => { const k = Math.max(0, Math.min(1, (cart - i * .28) / .42)), r = k < .7 ? (k / .7) ** 2 : 1 - .12 * Math.sin((k - .7) / .3 * Math.PI); m.visible = k > 0; m.position.y = m.y0 + (1 - r) * 1.3; });
   moyeu.material.u.uP.value = moyeu.p || 0; lettres.forEach(m => m.material.u.uP.value = M.blanches ? 0 : m.p); // (blanches : l'image de partage)
  
   figs.forEach(m => { m.material.u.uP.value = m.p; m.rotation.y = .32; });
   const L = 3.1, rr = .24, per = 4 * L + 2 * Math.PI * rr, s = (t * .85 + 4.9) % per; let x, z, a; // aller par la file de devant, demi-tour, retour
   if (s < 2 * L) { x = -L + s; z = 7.16; a = 0; } else if (s < 2 * L + Math.PI * rr) { const u = (s - 2 * L) / rr; x = L + Math.sin(u) * rr; z = 6.92 + Math.cos(u) * rr; a = u; } else if (s < 4 * L + Math.PI * rr) { x = L - (s - 2 * L - Math.PI * rr); z = 6.68; a = Math.PI; } else { const u = (s - 4 * L - Math.PI * rr) / rr; x = -L - Math.sin(u) * rr; z = 6.92 - Math.cos(u) * rr; a = Math.PI + u; }
-  tracteur.position.set(x, .04, z); tracteur.rotation.y = a;
+  tracteur.position.set(x, .04, z + DZ); tracteur.rotation.y = a;
 }
 function sauter() { parts.forEach((q, i) => Object.assign(q, buts(i))); moyeu.p = TOUT() ? 1 : 0; lettres.forEach((m, i) => m.p = E.gagnee[i] ? 1 : 0); figs.forEach((m, i) => m.p = i === E.perso ? 1 : 0); cart = E.gagnee[0] ? 9 : 0; rot = rotBut; }
 const vers = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), lin = (a, b, v) => a < b ? Math.min(b, a + v) : Math.max(b, a - v);
@@ -339,7 +358,7 @@ const observe = new ResizeObserver(() => { if (!mort) { taille(true); der = perf
 
 /* Des photos de la maquette, pour les touches et la planche */
 function photo(cible, c, etat, seul) {
-  const w = cible.width, h = cible.height, vis = scene.children.map(o => o.visible), svE = { ...E }; Object.assign(E, etat); const r0 = [rot, rotBut]; rot = rotBut = -(E.choisie) * 2 * Math.PI / 5; const sv = [parts.map(q => ({ av: q.av, p: q.p, c: q.c })), lettres.map(m => m.p), figs.map(m => m.p), cart, moyeu.p];
+  const w = cible.width, h = cible.height, vis = scene.children.map(o => o.visible), svE = { ...E }; Object.assign(E, etat); const r0 = [rot, rotBut]; rot = rotBut = -E.choisie * ANG; const sv = [parts.map(q => ({ av: q.av, p: q.p, c: q.c })), lettres.map(m => m.p), figs.map(m => m.p), cart, moyeu.p];
   sauter(); if (seul) seul(); appliquer(1.2); rendu.setPixelRatio(1); rendu.setSize(w, h, false); cadrer({ cx: .5, cy: .5, az: 0, ...c }, w, h); rendu.render(scene, cam); const g = cible.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(rendu.domElement, 0, 0);
   Object.assign(E, svE); [rot, rotBut] = r0; parts.forEach((q, i) => Object.assign(q, sv[0][i])); lettres.forEach((m, i) => m.p = sv[1][i]); figs.forEach((m, i) => m.p = sv[2][i]); cart = sv[3]; moyeu.p = sv[4]; scene.children.forEach((o, i) => o.visible = vis[i]);
 }
@@ -350,12 +369,12 @@ ecoute('pointerdown', v => { if (E.vue === 'fin') return; tenu = v.clientX; parc
 ecoute('pointermove', v => { if (tenu === null) return; const d = v.clientX - tenu; tenu = v.clientX; parcours += Math.abs(d); const k = d / W * (DEBOUT() ? 2.1 : 2.6); rot += k; vit = k * 40; });
 const lacher = v => { if (tenu === null) return; tenu = null; boiteScene.classList.remove('tenue');
   if (parcours < 7) { const r = boiteScene.getBoundingClientRect(); rayon.setFromCamera(new THREE.Vector2((v.clientX - r.left) / r.width * 2 - 1, 1 - (v.clientY - r.top) / r.height * 2), cam); const o = rayon.intersectObjects([...prises, ...figs.filter(f => f.visible)])[0]?.object; if (o?.userData.perso !== undefined) prendre(o.userData.perso); else if (o) choisir(o.userData.part); return; }
-  const n = Math.round(-(rot + Math.max(-.5, Math.min(.5, vit * .12))) / (2 * Math.PI / 5)); choisir(((n % 5) + 5) % 5); };
+  const n = Math.round(-(rot + Math.max(-.5, Math.min(.5, vit * .12))) / ANG); choisir(((n % NB) + NB) % NB); };
 ecoute('pointerup', lacher); ecoute('pointercancel', v => { parcours = 99; lacher(v); });
 const M = {
   E, rendu, scene, blanches: false, externe: false,
   // l'état a changé (la mission choisie, le personnage, une victoire) : le pays tourne, les couleurs suivent
-  etat() { const T5 = 2 * Math.PI / 5, b = -E.choisie * T5; rotBut = b + Math.round((rot - b) / (2 * Math.PI)) * 2 * Math.PI; if (CALME) { sauter(); vit = 0; } if (!plongee) viser(); demande(); },
+  etat() { const b = -E.choisie * ANG; rotBut = b + Math.round((rot - b) / (2 * Math.PI)) * 2 * Math.PI; if (CALME) { sauter(); vit = 0; } if (!plongee) viser(); demande(); },
   // entrer dans une vue ; en fin de mission, la cave de la part gagnée se peint sous les yeux du joueur
   vue(v) {
     E.vue = v; plongee = 0; sauter(); this.etat(); rot = rotBut; vit = 0;

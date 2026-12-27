@@ -18,7 +18,7 @@
 import { nettoyerDomaine } from './outils.js';
 
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
-const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true }; // (vrac : la mission 5, 12/12/2026)
+const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true, mise: true }; // (vrac : la mission 5, 12/12/2026)
 const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', TRAVAUX = 'tournee-generale-travaux', V = 1;
 
 // Ce qui est relu du navigateur est une donnée comme une autre (audit de sécurité, 24/12/2026) : quelqu'un a pu l'écrire à la

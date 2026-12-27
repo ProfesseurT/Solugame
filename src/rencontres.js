@@ -243,7 +243,7 @@ export class Rencontres {
       case 'messe': return X.js === 0 && h >= 9.5 * 60 && h < 11.75 * 60;
       case 'noel': return X.date >= 10 && X.date <= 23;
       case 'veille': return X.date === 24;
-      case 'tournee': case 'traitement': case 'habillage': case 'portes': case 'vrac': return G[si] === true;
+      case 'tournee': case 'traitement': case 'habillage': case 'portes': case 'vrac': case 'mise': return G[si] === true;
       case 'avantPortes': return c.mission() === 'portes' && G.portes !== true && X.date < 19;
       case 'solumatic': return f.sorte === 'bourg' || f.sorte === 'varennes';
       case 'aine': return f.aine;

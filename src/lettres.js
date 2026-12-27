@@ -1,6 +1,6 @@
 // Le dessin de l'identité « La maquette » (26/12/2026 ; index.html, en tête du CSS), partagé par la maquette de l'accueil
 // (maquette.js), les images de partage (partage.js) et la fabrique des icônes (scripts/partage.mjs) :
-// - les quinze lettres du nom, des blocs de tuffeau de 10 de haut percés comme le coteau (GLYPHES), trois par mission ;
+// - les quinze lettres du nom, des blocs de tuffeau de 10 de haut percés comme le coteau (GLYPHES), un lot par mission (lotDe) ;
 // - `peindreNom` : le nom sur un canevas, face et flanc ; `peindreIcone` : le pays vu de dessus, une part tirée.
 // Aucune police : rien à charger, le même nom partout.
 
@@ -34,6 +34,9 @@ export const GLYPHES = {
   G: [8.6, [[[0, 0, 3.4], [0, 10, 3.8], [8.2, 10], [8.2, 7.3], [3.2, 7.3, 1.3], [3.2, 2.6, 1.3], [5.6, 2.6], [5.6, 3.5], [4.5, 3.5], [4.5, 5.9], [8.6, 5.9], [8.6, 0]]], []],
   A: [9, [[[0, 0], [0, 10, 4.2], [9, 10, 4.2], [9, 0], [5.9, 0], [5.9, 2.8, .8], [3.1, 2.8, .8], [3.1, 0]]], [[[3.1, 5, .2], [5.9, 5, .2], [5.9, 7.4, 1.39], [3.1, 7.4, 1.39]]]],
   L: [6.8, [[[0, 0], [0, 10], [3.1, 10], [3.1, 2.8, .4], [6.8, 2.8], [6.8, 0]]], []] };
+// Le lot d'une lettre (son rang dans le nom, de 0 à 14) : trois lettres pour chacune des trois premières missions, deux pour
+// chacune des trois suivantes.
+export const lotDe = rang => (rang < 9 ? Math.floor(rang / 3) : 3 + Math.floor((rang - 9) / 2));
 // Place les lettres : une ligne, ou deux lignes de même largeur. Rend [{c, x, y, rang}].
 export function composer(deux) {
   const mots = ['TOURNÉE', 'GÉNÉRALE'], larg = m => [...m].reduce((s, c) => s + GLYPHES[c][0], 0), S = []; let rang = 0;
@@ -49,25 +52,25 @@ export function composer(deux) {
 
 const trace = (c, P, x, y, k) => { P.forEach((p, i) => { const X = x + p[0] * k, Y = y - p[1] * k; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); };
 // Le nom sur un canevas 2D. (x, y) : le coin haut gauche ; larg : sa largeur en pixels ; deux : sur deux lignes ; gagnees :
-// combien de missions sont peintes (trois lettres chacune). Rend sa hauteur, flanc compris.
+// combien de missions sont peintes (lotDe). Rend sa hauteur, flanc compris.
 export function peindreNom(c, x, y, larg, { deux = true, face = '#F1F4F2', flanc = '#8EA4AB', gagnees = 0, rose = '#FF9A94', roseFlanc = '#C95F66', ep = 1.5 } = {}) {
   const N = composer(deux), k = larg / N.larg, bas = y + N.haut * k, n = Math.max(2, Math.round(ep * k));
   const lettre = l => { const [, C, T] = GLYPHES[l.c]; c.beginPath(); for (const P of [...C, ...T]) trace(c, arrondi(P), x + l.x * k, bas - l.y * k, k); };
   c.save();
   // (ligne du haut d'abord : le flanc de l'une ne passe pas sur la face de l'autre)
   for (const l of N.S) {
-    const g = Math.floor(l.rang / 3) < gagnees; lettre(l); c.fillStyle = g ? roseFlanc : flanc;
+    const g = lotDe(l.rang) < gagnees; lettre(l); c.fillStyle = g ? roseFlanc : flanc;
     for (let i = n; i > 0; i--) { c.save(); c.translate(0, i * ep * k / n); lettre(l); c.fill('evenodd'); c.restore(); }
   }
-  for (const l of N.S) { lettre(l); c.fillStyle = Math.floor(l.rang / 3) < gagnees ? rose : face; c.fill('evenodd'); }
+  for (const l of N.S) { lettre(l); c.fillStyle = lotDe(l.rang) < gagnees ? rose : face; c.fill('evenodd'); }
   c.restore();
   return (N.haut + ep) * k;
 }
-// L'icône : le pays vu de dessus, un pentagone scié en cinq, une part tirée et peinte. t : le côté, en pixels.
+// L'icône : le pays vu de dessus, un hexagone scié en six, une part tirée et peinte. t : le côté, en pixels.
 export function peindreIcone(c, t) {
-  const k = t / 100, pt = (a, r) => [Math.sin(a) * r, Math.cos(a) * r * 0.8], A = 2 * Math.PI / 5;
+  const k = t / 100, pt = (a, r) => [Math.sin(a) * r, Math.cos(a) * r * 0.8], A = Math.PI / 3;
   c.fillStyle = '#0B7A9B'; c.fillRect(0, 0, t, t);
-  for (const i of [2, 3, 1, 4, 0]) {
+  for (const i of [3, 2, 4, 1, 5, 0]) {
     const m = i * A, [dx, dy] = pt(m, i ? 1.6 : 8), P = [[0, 0], pt(m - A / 2, 31), pt(m + A / 2, 31)].map(p => [50 + p[0] + dx, 41 + p[1] + dy]);
     const part = h => { c.beginPath(); P.forEach((p, j) => (j ? c.lineTo(p[0] * k, (p[1] + h) * k) : c.moveTo(p[0] * k, (p[1] + h) * k))); c.closePath(); c.fill(); };
     c.fillStyle = i ? '#AFC0C5' : '#C95F66'; for (let h = 13; h > 0; h -= 0.4) part(h);
@@ -84,6 +87,7 @@ export function picto(i, etat = 'peint', px) {
     k('M4 14H44V18H4ZM4 27H44V30H4Z', '#B9C6CC', '#7f939b', 2) + k('M21 41V26C21 20 15 21 12 17L16 14C19 18 23 17 24 21C26 17 31 19 34 14L37 17C34 23 27 22 27 27V41Z', '#8A5A3A', '#5d3a22', 3) + t('M33 6C40 5 42 9 40 14C35 14 32 11 33 6Z', '#7FA64B'),
     k('M20 4H28V14C28 18 33 19 33 25V41H15V25C15 19 20 18 20 14Z', '#2F6B4A', '#1b4530') + t('M15 26H33V37H15Z', '#F1F4F2', '#F1F4F2') + t('M19 29H24V34H19Z', '#12303C') + t('M26 29H30V31H26Z', '#FF9A94') + t('M20 4H28V9H20Z', '#D8402F'),
     k('M13 6H35C41 14 41 32 35 40H13C7 32 7 14 13 6Z', '#B27A48', '#7a4c26') + t('M10.5 12H37.5L38.6 16H9.4ZM9.4 30H38.6L37.5 34H10.5Z', '#2F5673') + t('M22 20.500A3 3 0 0 1 28 20.500V26H22Z', '#5b3517'),
-    k('M9 12C9 3 39 3 39 12V36H9Z', '#C9D6DB', '#7f98a3') + k('M11 36H16V42H11ZM32 36H37V42H32Z', '#8ea4ab', '#64808b', 2) + t('M9 17H39V19.500H9Z', '#7f98a3') + t('M19 36V29A5 5 0 0 1 29 29V36Z', '#0B7A9B')];
+    k('M9 12C9 3 39 3 39 12V36H9Z', '#C9D6DB', '#7f98a3') + k('M11 36H16V42H11ZM32 36H37V42H32Z', '#8ea4ab', '#64808b', 2) + t('M9 17H39V19.500H9Z', '#7f98a3') + t('M19 36V29A5 5 0 0 1 29 29V36Z', '#0B7A9B'),
+    k('M3 10H31V34H3ZM33 17H41L45 25V34H33Z', '#1D8C8C', '#125e5e') + t('M6 14H28V28H6Z', '#F1F4F2', '#F1F4F2') + t('M9 28V20L10.500 16H12L13.500 20V28ZM15 28V20L16.500 16H18L19.500 20V28ZM21 28V20L22.500 16H24L25.500 20V28Z', '#2F6B4A') + t('M36 20H39.500L42 25H36Z', '#C9D6DB') + t('M6 35A4 4 0 0 1 14 35A4 4 0 0 1 6 35ZM33 35A4 4 0 0 1 41 35A4 4 0 0 1 33 35Z', '#12303C', '#12303C')];
   return `<svg viewBox="0 0 48 48" ${px ? `width="${px}" height="${px}"` : ''} aria-hidden="true">${D[i]}</svg>`;
 }

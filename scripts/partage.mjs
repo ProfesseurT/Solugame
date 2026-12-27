@@ -28,7 +28,7 @@ if (!polices) { console.error('Les polices du jeu ne sont pas chargées (réseau
 const prises = await page.evaluate(() => {
   // la maquette cadrée pour l'image : la table s'arrête à 512 px
   document.querySelector('.acc-bas').style.cssText = 'height:118px;overflow:hidden;padding:0';
-  const M = CL.maquette, E = CL.etatMaquette; E.ouverte = [true, true, false, false, false]; E.gagnee = [true, false, false, false, false]; E.choisie = 0;
+  const M = CL.maquette, E = CL.etatMaquette; E.ouverte = [true, true, false, false, false, false]; E.gagnee = [true, false, false, false, false, false]; E.choisie = 0;
   M.vue('accueil'); M.blanches = true; // (le nom entier en plâtre : trois lettres roses se liraient mal hors du jeu)
   M.image(performance.now());
   const maquette = document.createElement('canvas'); maquette.width = 2400; maquette.height = 1260; maquette.getContext('2d').drawImage(M.rendu.domElement, 0, 0, 2400, 1260);

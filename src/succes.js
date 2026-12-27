@@ -20,7 +20,7 @@ const KM = [2000, 10000, 30000]; // (en mètres)
 // [clé, famille, { compte, paliers, cache }]
 const LISTE = [
   ['tournee', 'missions'], ['traitement', 'missions'], ['horsreseau', 'missions'], ['habillage', 'missions'], ['polyglotte', 'missions'],
-  ['portes', 'missions'], ['caisseOr', 'missions'], ['vrac', 'missions'], ['cinq', 'missions'],
+  ['portes', 'missions'], ['caisseOr', 'missions'], ['vrac', 'missions'], ['mise', 'missions'], ['bouchons', 'missions'], ['cinq', 'missions'],
   ['prospects', 'commerce', { paliers: [1, 6, 12] }], ['signe', 'commerce'], ['livres', 'commerce', { paliers: [1, 6, 12] }],
   ['cartons', 'commerce', { paliers: [10, 50, 150] }], ['verres', 'commerce', { paliers: [1, 10, 40] }],
   ['nuits', 'domaine', { paliers: [1, 5, 12] }], ['maison', 'domaine'], ['enjambeur', 'domaine'], ['domaine-nomme', 'domaine'],
@@ -66,7 +66,7 @@ export const succes = {
   brancher(c) {
     C = c;
     // (les missions gagnées avant que le carnet existe : notées sans bandeau)
-    if (c.gagnees) { for (const id in c.gagnees) { const s = PAR_CLE.get(id); if (c.gagnees[id] && s && !E.g[id]) { E.g[id] = 1; sale = true; } } if (!E.g.cinq && ['tournee', 'traitement', 'habillage', 'portes', 'vrac'].every(k => c.gagnees[k])) { E.g.cinq = 1; sale = true; } }
+    if (c.gagnees) { for (const id in c.gagnees) { const s = PAR_CLE.get(id); if (c.gagnees[id] && s && !E.g[id]) { E.g[id] = 1; sale = true; } } if (!E.g.cinq && ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise'].every(k => c.gagnees[k])) { E.g.cinq = 1; sale = true; } }
     addEventListener('tg-succes', e => {
       const d = e.detail;
       if (typeof d === 'string') { const s = PAR_CLE.get(d); if (s && s.compte) this.compter(s.compte); else this.gagner(d); }
@@ -83,7 +83,7 @@ export const succes = {
     return v;
   },
   // une mission gagnée (main.js : jeu.gagner) ; gagnees : toutes celles qui le sont
-  mission(id, gagnees) { this.gagner(id); if (['tournee', 'traitement', 'habillage', 'portes', 'vrac'].every(k => gagnees[k] || k === id)) this.gagner('cinq'); },
+  mission(id, gagnees) { this.gagner(id); if (['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise'].every(k => gagnees[k] || k === id)) this.gagner('cinq'); },
   /* Chaque image (main.js, après le téléphone) : le bandeau qui attend son moment ; quatre fois par seconde, ce que
      personne n'annonce. S : { x, z (où l'on est), volant (le véhicule conduit : { genre, sport, ms, derive, v }, ou null),
      dedans (jeu.dedans), tunnel (sous la voûte), minutes } */

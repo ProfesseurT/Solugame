@@ -274,6 +274,7 @@ export const RENCONTRES = {
     ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
     ['avantPortes', 2.4, ['C\'est bien samedi, vos portes ouvertes ? J\'ai reçu l\'invitation. Je viens avec ma sœur, elle boit pour deux.', 'Samedi, on vient chez vous. Prévoyez large, les gens d\'ici ont soif en décembre.', 'J\'ai vu les tables de la mairie partir chez vous. Ça va être une belle fête.']],
     ['portes', 2.2, ['Belle fête, vos portes ouvertes ! J\'y étais. J\'y serais encore s\'il restait du monde.', 'Ma sœur a dansé jusqu\'à la fermeture. Je ne l\'avais pas vue comme ça depuis son mariage.', 'On en parle encore, de votre soirée. Surtout ceux qui n\'y étaient pas.']],
+    ['mise', 2.2, ['Le gros camion, dans votre cour, c\'était pour les bouteilles ? On l\'a entendu cliqueter d\'ici.', 'Alors, c\'est en bouteille ? Il n\'y a plus qu\'à attendre, c\'est le plus dur.']],
     ['vrac', 2.2, ['La citerne, sur la route de la coopérative, c\'était vous ? Ça fait du vin, tout ça.', 'Il paraît que la coopérative a pris votre chenin. Ils ont du goût, là-haut.']],
     ['solumatic', 1, ['Vous connaissez les gens de Solumatic, aux Coteaux, à la sortie du bourg ? Ils ont un baby-foot. Ça travaille dur.', 'Les informaticiens des Coteaux, ils viennent déjeuner au bourg. Ils parlent de vignes toute la journée, c\'est curieux.']],
     // qui parle, où
@@ -2214,10 +2215,11 @@ export const PARTAGE = {
       habillage: 'Six palox de bouteilles emmenés à l\'habillage sans en casser une. Je te laisse essayer en marche arrière :',
       portes: 'Portes ouvertes du domaine : dix clients à la caisse, la sono de la mairie, et j\'ai tenu jusqu\'au bout. À ton tour :',
       vrac: 'Trente hectolitres de chenin livrés à la coopérative, citerne pleine, facture et DAE dans la sacoche. Tu passes le pont-bascule quand, toi ?',
+      mise: 'Un camion de seize mètres rentré en marche arrière dans la cour, et six palox de Clos mis en bouteille. Tu guides mieux que moi ?',
     },
   },
   carte: {
-    sur: n => `Mission ${n} gagnée`, compte: n => (n >= 5 ? 'Les cinq missions gagnées' : `${n} mission${s(n)} gagnée${s(n)} sur 5`),
+    sur: n => `Mission ${n} gagnée`, compte: n => (n >= 6 ? 'Les six missions gagnées' : `${n} mission${s(n)} gagnée${s(n)} sur 6`),
     quand: (j, h) => `${j}, ${h}`, pied: a => `À ton tour : ${a}`,
   },
   envoye: 'C\'est parti.', fichier: nom => `Image téléchargée : ${nom}`, copie: nom => `Image téléchargée (${nom}), texte copié : collez-le avec.`,
@@ -2229,7 +2231,7 @@ export const PARTAGE = {
 // « Ma partie » (partie.js ; la fenêtre : index.html, #ma-partie)
 export const MA_PARTIE = {
   vide: 'Rien d\'enregistré pour l\'instant.', sansCours: 'Pas de mission en cours',
-  gagnees: n => `${n} mission${n > 1 ? 's' : ''} gagnée${n > 1 ? 's' : ''} sur 5`, quand: (j, h) => `enregistrée le ${j} à ${h}`,
+  gagnees: n => `${n} mission${n > 1 ? 's' : ''} gagnée${n > 1 ? 's' : ''} sur 6`, quand: (j, h) => `enregistrée le ${j} à ${h}`,
   essai: 'Vous essayez le jeu fini : rien ne s\'enregistre ici.',
   fichier: nom => `Fichier téléchargé : ${nom}`, partage: 'Partie envoyée.',
   copie: 'Partie copiée : collez-la dans un mail ou une note.', copieMain: 'Copiez le texte sélectionné ci-dessous.',
@@ -2266,6 +2268,7 @@ export const INSCRIPTION = {
     habillage: 'Le Clos est habillé. Et vos étiquettes ?',
     portes: 'La fête est finie. Et vos invitations ?',
     vrac: 'Le vin est livré. Et votre DRM ?',
+    mise: 'Le vin est en bouteille. Et vos stocks ?',
   },
   panne: { titre: 'Le formulaire ne répond pas.', texte: 'Tant pis, le jeu n\'en a pas besoin.', bouton: 'Continuer' },
 };
@@ -2277,12 +2280,13 @@ export const MISSIONS = {
     { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, le DAE dans Gamma 2, les palox chargés aux Caves du domaine et habillés à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
     { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },
+    { id: 'mise', n: 'Mission 6', titre: 'La mise en bouteille', texte: 'Le camion d\'embouteillage vient au domaine : on le guide dans la cour, on branche la cuve, la ligne tourne ; les palox pleins aux Caves du domaine, puis la mise notée dans Vitisoft.' },
   ],
   // l'accueil : le jour et le lieu de la mission choisie ; ce que dit le grand bouton devant une mission fermée
-  quand: ['Mardi 8 décembre, le bourg', 'Mercredi 9 décembre, les vignes du domaine', 'Jeudi 10 décembre, le labo et l\'imprimerie', 'Samedi 19 décembre, le parvis du chai', 'Lundi 21 décembre, la coopérative'],
+  quand: ['Mardi 8 décembre, le bourg', 'Mercredi 9 décembre, les vignes du domaine', 'Jeudi 10 décembre, le labo et l\'imprimerie', 'Samedi 19 décembre, le parvis du chai', 'Lundi 21 décembre, la coopérative', 'Mardi 22 décembre, la cour du domaine'],
   fermee: i => `Gagnez d'abord la mission\u00a0${i}`,
   // la cinquième carte (mission 5, main.js l'ajoute après la quatrième) : le jour, l'appli, d'après quelle mission
-  carte5: { n: '21', jour: 'lun.', mois: 'déc.', app: 'Le bureau · Vitisoft', apres: 'Après la mission\u00a04', aria: 'Les cinq missions : chacune s\'ouvre quand la précédente est gagnée' },
+  carte5: { n: '21', jour: 'lun.', mois: 'déc.', app: 'Le bureau · Vitisoft', apres: 'Après la mission\u00a04', aria: 'Les six missions : chacune s\'ouvre quand la précédente est gagnée' },
   // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission
   carte4: { n: '19', jour: 'sam.', mois: 'déc.', app: 'Vitisoft · Brevo', apres: 'Après la mission\u00a03', aria: 'Les quatre missions : chacune s\'ouvre quand la précédente est gagnée' },
   note: 'La partie s\'enregistre toute seule sur cet appareil. À l\'accueil, « Continuer » la reprend, au domaine.',
@@ -2297,7 +2301,7 @@ export const MISSIONS = {
     aucun: 'Pas encore de service à la caisse sur cet appareil.',
   },
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
-  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes finies : le domaine est à vous', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Les cinq missions gagnées : le domaine est à vous' },
+  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes finies : le domaine est à vous', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Rentrez dormir : la mission 6 commence au réveil', mise: 'La mise en bouteille, en cours', dodo6: 'La mise en bouteille finie : rentrez dormir', libre6: 'Les six missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
   // le jeu fini, pour l'essayer (sauvegarde.js : ESSAI ; les adresses ?fin et ?fin=tout) : sous « Jouer », à l'accueil ; la
   // bannière au lancement
@@ -2321,7 +2325,9 @@ export const CARNET = {
     portes: { titre: 'Portes grandes ouvertes', texte: 'Boucler les portes ouvertes de Noël.' },
     caisseOr: { titre: 'La main sûre', texte: 'Décrocher la médaille d\'or à la caisse des portes ouvertes.' },
     vrac: { titre: 'Trente hectos à bon port', texte: 'Livrer le chenin à la coopérative, les papiers faits.' },
-    cinq: { titre: 'Le grand chelem', texte: 'Gagner les cinq missions.' },
+    mise: { titre: 'Mise au domaine', texte: 'Finir la mise en bouteille, les palox rangés aux Caves.' },
+    bouchons: { titre: 'L\'œil du bouchon', texte: 'À la mise, attraper chaque bouteille mal bouchée.' },
+    cinq: { titre: 'Le grand chelem', texte: 'Gagner les six missions.' },
     // le commerce
     prospects: { titre: 'Carnet d\'adresses', texte: 'Rencontrer les prospects du coin.' },
     signe: { titre: 'Affaire conclue', texte: 'Voir un prospect signer sa première commande.' },
@@ -3024,6 +3030,7 @@ export const GUIDE_VEHICULE = {
     pulve: 'c\'est lui qui porte le pulvérisateur',
     remorque: 'lui seul tire la remorque de palox',
     citerne: 'lui seul tire la citerne', // (mission 5 : la citerne de vrac, sur la remorque)
+    pleins: 'lui seul tire la remorque de palox', // (mission 6)
   },
   // la ligne sous l'objectif : « L'enjambeur : sous le hangar, derrière le chai » (plusieurs : séparés d'un point)
   ligne: (nom, ou) => `${nom[0].toUpperCase() + nom.slice(1)} : ${ou}`,
@@ -3371,7 +3378,7 @@ export const VRAC = {
     pasCiterne: [{ qui: 'Martine', txt: 'Vous venez pour le vrac ? Il me faut la citerne, attelée au tracteur.' }],
     confirme: [{ qui: '', txt: 'Bertrand confirme : les 30 hL sont en cuve. Reste Vitisoft : l\'envoi de la facture électronique, et la DRM.' }],
     posee: [{ qui: '', txt: 'La citerne est posée. Au bureau du chai : l\'envoi de la facture électronique, et la DRM de décembre qui compte la sortie.' }],
-    fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, comptés dans la DRM. Rentrez dormir quand vous voulez.' }],
+    fin: [{ qui: '', txt: 'Trente hectos livrés, facturés, comptés dans la DRM. Rentrez dormir : demain, le Clos blanc attend d\'être mis en bouteille.' }],
     pasPorte: [{ qui: '', txt: 'La citerne d\'abord : posez-la devant le chai, dans la cour.' }],
   },
   objectifs: {
@@ -3398,8 +3405,8 @@ export const VRAC = {
     envoi: 'Dans Vitisoft : l\'envoi de la facture électronique de la coopérative',
     drm: 'Dans Vitisoft, Déclarations douanes : la DRM de décembre et sa sortie en vrac',
     fin: 'Trente hectolitres livrés, facturés, comptés dans la DRM',
-    libre: 'Les cinq missions sont finies : le domaine est à vous',
-    dodo: 'Le vin en vrac est livré : rentrez dormir quand vous voulez',
+    libre: 'Le vin en vrac est livré : rentrez dormir, la mission 6 commence au réveil',
+    dodo: 'Le vin en vrac est livré : rentrez dormir, demain on met le Clos blanc en bouteille',
     // la nuit : ce qui attend la coopérative ou Marc, fermés
     nuit: {
       appel: 'La coopérative est fermée : vous appellerez Bertrand à l\'ouverture. Rentrez dormir',
@@ -3495,6 +3502,166 @@ export const VRAC = {
   consigne: 'La coopérative rachète 30 hL de chenin en vrac : la commande se prépare pendant l\'appel.',
 };
 
+/* ---------------------------------------------------------------- la mission 6, « La mise en bouteille » (mission6.js)
+   Teddy, 27/12/2026 : « une mission en fin qui fait intervenir un camion de mise en bouteille à domicile (un gros camion), et
+   une fois qu'ils sont mis en bouteille, il faut aller les déposer dans le souterrain ».
+   Vitisoft, seulement ce que disent les sources déjà citées en tête de HABILLAGE.interv (l'article du SAV « À propos des
+   interventions » et la page de la gestion des stocks, lus le 12 et le 13/12/2026) : la mise en bouteille est un des cas cités
+   d'une intervention ; sur le stock principal, un produit prélevé, un produit final ajouté, une date, un titre, valider ;
+   « Mise en bouteille, habillage, coffret, dépôt-vente, vente : Vitisoft suit chaque bouteille à chaque étape ».
+   Fiction du jeu : L'Embouteillade (aucune entreprise de ce nom trouvée le 27/12/2026), Fabien et Nina, le volume (27 hL, soit
+   3 600 bouteilles de 75 cl : le compte juste, sans les pertes d'une vraie mise), les numéros. Aucune dose, aucun réglage,
+   aucune règle : ce qui est dit du métier (les matières sèches comptées la veille ou le matin, le vin regardé limpide avant la
+   mise, la rinceuse, la tireuse, la boucheuse, les bouteilles couchées en palox) est à faire relire par un vigneron. */
+export const MISE = {
+  equipe: 'L\'Embouteillade',
+  fabien: { nom: 'Fabien', ini: 'FA', coul: '#1f6f78', titre: 'Fabien, L\'Embouteillade' },
+  vin: { nom: 'Cuvée du Clos blanc', hl: 27, palox: 6, parPalox: 600 },
+  message: {
+    de: 'Fabien, L\'Embouteillade', apercu: 'Un chantier s\'est décommandé ce matin...',
+    fil: [
+      'Bonjour ! Fabien, de L\'Embouteillade, la mise en bouteille à domicile.',
+      'Vous étiez sur la liste d\'attente pour votre Clos blanc : un chantier s\'est décommandé, le camion est libre ce matin.',
+      'Si votre vin est prêt en cuve, et les bouteilles, les bouchons et les palox sur place, on vient. Appelez-moi à partir de 8 h !',
+    ],
+    vient: 'C\'est noté, on arrive avec le camion...',
+    vientFil: ['C\'est noté : on arrive avec le camion. Prévoyez quelqu\'un pour nous guider dans la cour, on fait seize mètres de long. Fabien'],
+    fini: 'Merci pour l\'accueil, et pour le guidage...',
+    finiFil: ['Merci pour l\'accueil ! 3 600 bouteilles, un beau chantier. Laissez-les se reposer un peu, elles viennent de voyager dans nos tuyaux. Fabien et Nina'],
+  },
+  carte: { sur: 'L\'Embouteillade', titre: 'La mise en bouteille du Clos blanc', appeler: 'Appeler Fabien', tot: 'Dès 8 h', tard: 'Demain, 8 h', pris: 'Rendez-vous pris : le camion arrive', demain: 'Rendez-vous pris : demain matin' },
+  appel: tot => [
+    { qui: 'Fabien', txt: 'L\'Embouteillade, Fabien, bonjour !' },
+    { qui: 'Vous', txt: 'Bonjour. C\'est pour le Clos blanc : le vin est en cuve, les bouteilles et les bouchons sont là. On prend votre créneau !' },
+    { qui: 'Fabien', txt: tot ? 'Parfait, on démarre. Une cour, un point d\'eau, une prise, et votre cuve pas trop loin : on s\'occupe du reste.' : 'Pour ce matin, c\'est trop tard, mais demain matin est libre aussi. Une cour, un point d\'eau, une prise, et on s\'occupe du reste.' },
+  ],
+  appelFerme: tot => [{ qui: '', txt: tot ? 'Fabien a dit à partir de 8 h : il décroche à ce moment-là.' : 'À cette heure-ci, l\'équipe est rentrée. On rappellera demain, à partir de 8 h.' }],
+  etiquettes: { verre: 'Compter les bouteilles et les bouchons', vin: 'Regarder le vin avec Marc', guider: 'Guider le camion', stop: 'Stop !', tuyau: 'Brancher le tuyau au camion', pompe: 'Mettre la pompe en marche', retirer: 'La retirer !' },
+  lieux: { verre: 'Les bouteilles vides', vin: 'Marc, au chai', guider: 'Le camion à guider', tuyau: 'L\'arrière du camion', pompe: 'La pompe', remorque: 'La remorque de Marc' },
+  dialogues: {
+    reveil: d => [{ qui: '', txt: `${majuscule(d)}. Un message de L'Embouteillade, sur le téléphone.` }],
+    lu: [{ qui: '', txt: 'Le camion peut venir mettre le Clos blanc en bouteille ce matin ! J\'appelle Fabien à 8 h. En attendant : compter les matières sèches, près du portail, et regarder le vin avec Marc.' }],
+    verre: [{ qui: '', txt: 'Six palox vides, les bouteilles sous film, les cartons de bouchons : le compte y est pour 3 600.' }],
+    vin1: [{ qui: 'Marc', txt: 'Tiens, je viens de le tirer à la cuve. Regarde-moi ça : clair, brillant, pas un trouble.' }, { qui: 'Vous', txt: 'Et le nez est net. Il est prêt : on peut le mettre.' }],
+    marcRentre: [{ qui: '', txt: 'Marc est rentré chez lui : il sera là demain, à 7 h.' }],
+    pret: [{ qui: '', txt: 'Tout est prêt : le vin, les bouteilles, les bouchons, les palox. Reste à appeler Fabien, depuis Le bureau.' }],
+    pris: [{ qui: '', txt: 'Le camion est en route. D\'ici là, tout doit être prêt.' }],
+    prisDemain: [{ qui: '', txt: 'Le camion sera là demain matin. On finit de tout préparer, et au lit.' }],
+    portail: [{ qui: 'Nina', txt: 'Coucou, c\'est nous ! On est au bout de l\'allée. Quelqu\'un nous guide ? Fabien recule, moi je ne regarde pas.' }],
+    guide: [{ qui: '', txt: 'Les plots marquent l\'endroit. Quand l\'arrière y arrive : Stop !' }],
+    tot: [{ qui: 'Fabien', txt: 'Déjà ? Il me reste de la place, là. Je continue.' }],
+    pile: [{ qui: 'Fabien', txt: 'Au poil ! Vous pouvez venir travailler avec nous.' }],
+    bien: [{ qui: 'Fabien', txt: 'C\'est bon, ça ira très bien là.' }],
+    tard: [{ qui: 'Fabien', txt: 'J\'ai senti les plots. Ils ont vu pire, et moi aussi.' }],
+    tuyau: [{ qui: 'Nina', txt: 'On déplie. Vous nous amenez le tuyau de la cuve ? La prise est derrière, à droite.' }],
+    branche: [{ qui: 'Nina', txt: 'Bien serré ! Vous pouvez lancer la pompe, à côté de la grande porte. On vous garde une place à la sortie.' }],
+    ligne: [{ qui: 'Fabien', txt: 'Ça tourne ! La rinceuse les retourne, la tireuse les remplit, la boucheuse les bouche.' }],
+    sortie: [{ qui: 'Nina', txt: 'À vous l\'œil ! Un bouchon de travers, vous retirez la bouteille.' }],
+    vue: [[{ qui: 'Nina', txt: 'Bien vu !' }], [{ qui: 'Nina', txt: 'Et de deux. Vous avez l\'œil.' }], [{ qui: 'Nina', txt: 'Les trois ! Personne ne me les fait toutes, d\'habitude.' }]],
+    ratee: [{ qui: 'Nina', txt: 'Hop, je l\'ai. Celle-là voulait partir au réveillon.' }],
+    finie: [{ qui: 'Fabien', txt: 'Et voilà, dernière bouteille. Six palox pleins, couchées, bouchées, pas encore habillées.' }, { qui: 'Nina', txt: 'Attelez la remorque, je vous les charge avec notre chariot.' }],
+    chercher: [{ qui: 'Marc', txt: 'La remorque est prête, le long de l\'allée. Va chercher le tracteur, je t\'aide à atteler.' }],
+    pasTracteur: [{ qui: 'Marc', txt: 'Pas avec ça ! La remorque, c\'est le tracteur.' }],
+    timon: [{ qui: 'Marc', txt: 'Mets-toi devant le timon, dans le sens de l\'allée, et recule : je te guide.' }],
+    marcAide: [{ qui: 'Marc', txt: 'Recule doucement, je te guide.' }],
+    charge: [{ qui: 'Nina', txt: 'Bougez pas, j\'en ai pour deux minutes.' }],
+    chargee: [{ qui: 'Nina', txt: 'Six palox, sanglés. Mettez-les au frais, et laissez-les tranquilles.' }, { qui: 'Fabien', txt: 'On replie et on file : on nous attend plus haut. Bonnes fêtes !' }],
+    chargeeSeule: [{ qui: '', txt: 'Les six palox sont sur la remorque. Direction les Caves du domaine.' }],
+    caves: [{ qui: 'Nadège', txt: 'Le blanc tout neuf ! Reste au volant, je te les range au fond, à côté des autres.' }],
+    cavesFini: [{ qui: 'Nadège', txt: 'Rangés. Personne ne les réveille avant l\'habillage. Allez, à bientôt !' }],
+    cavesFermees: tot => [{ qui: '', txt: tot ? 'Les Caves du domaine ouvrent à 7 h.' : 'Les Caves du domaine sont fermées à cette heure-ci : Nadège sera là demain, à 7 h.' }],
+    cavesSansRemorque: [{ qui: 'Nadège', txt: 'Tu viens déposer ton blanc ? Il me faut la remorque, avec les palox dessus !' }],
+    fin: [{ qui: '', txt: 'Le Clos blanc est en bouteille, rangé au frais, compté dans le stock. Rentrez dormir quand vous voulez.' }],
+  },
+  objectifs: {
+    message: 'Lisez le message de L\'Embouteillade (Messages)',
+    appeler: 'Appelez Fabien, de L\'Embouteillade, depuis Le bureau',
+    verre: 'Comptez les bouteilles et les bouchons, près du portail',
+    vin: 'Au chai, regardez le vin avec Marc',
+    attendre: 'Fabien répond à partir de 8 h : appelez-le à ce moment-là (Le bureau)',
+    arrive: 'Le camion de L\'Embouteillade arrive',
+    guider: 'Le camion est au bout de l\'allée : guidez-le dans la cour, jusqu\'aux plots',
+    recule: 'L\'arrière du camion aux plots : « Stop ! »',
+    tuyau: 'Branchez le tuyau de la cuve à l\'arrière du camion',
+    pompe: 'Mettez la pompe en marche, à côté de la grande porte du chai',
+    ligne: 'La ligne tourne : 3 600 bouteilles de Clos blanc',
+    retirer: 'À la sortie : retirez les bouteilles mal bouchées',
+    tracteur: 'Prenez le tracteur : les six palox pleins vont aux Caves du domaine',
+    atteler: 'En tracteur, allez à la remorque, au bord de l\'allée : Marc vous aide à atteler',
+    charger: 'Nina charge les six palox',
+    caves: 'Déposez les six palox aux Caves du domaine, par le pont des Mariniers',
+    cavesDedans: 'Aux Caves : avancez jusqu\'au dépôt, Nadège décharge les palox',
+    depose: 'Nadège range les palox',
+    reprendre: 'Remontez dans le tracteur : la remorque attend, attelée',
+    interv: 'Au bureau du chai, dans Vitisoft : notez la mise en bouteille',
+    intervPC: 'Dans Vitisoft, Interventions : notez la mise en bouteille du Clos blanc',
+    fin: 'Le Clos blanc est en bouteille, rangé et compté',
+    dodo: 'La mise en bouteille est finie : rentrez dormir quand vous voulez',
+    libre: 'Les six missions sont finies : le domaine est à vous',
+    nuit: {
+      appel: 'L\'Embouteillade est fermée : vous appellerez Fabien demain matin. Rentrez dormir',
+      demain: 'Le camion vient demain matin. Rentrez dormir',
+      marc: 'Marc est rentré chez lui : la suite demain matin. Rentrez dormir',
+      caves: 'Les Caves du domaine sont fermées : vous déposerez les palox demain matin. Rentrez dormir',
+    },
+  },
+  bannieres: {
+    titre: d => [`${majuscule(d)}, 7 h`, 'Mission 6 : la mise en bouteille'],
+    pret: ['Tout est prêt', 'Le vin, les bouteilles, les bouchons, les palox'],
+    gare: ['Camion en place', 'Le flanc s\'ouvre, la ligne se déplie'],
+    ligne: ['3 600 bouteilles', 'Six palox de Clos blanc, tirés, bouchés'],
+    chargee: ['Remorque chargée', 'Direction les Caves du domaine'],
+    posee: ['Palox rangés', 'Au frais, aux Caves du domaine'],
+    fin: ['Mission 6 gagnée', 'La mise en bouteille'],
+  },
+  // pendant que la ligne tourne (index.html : #ticket)
+  jauge: { titre: 'L\'Embouteillade · Clos blanc', bouteilles: 'Bouteilles', retirees: 'Mal bouchées, retirées', n: n => n.toLocaleString('fr-FR') },
+  /* L'intervention de mise en bouteille dans Vitisoft (pc.js : interv6 ; mission6.js) : les mêmes écrans que l'habillage
+     (HABILLAGE.interv, ses sources) ; le produit prélevé est le vin en cuve, le produit final ajouté les bouteilles TB */
+  interv: {
+    numero: 'INT-0043', titre: 'Mise en bouteille du Clos blanc', final: 'closBlanc',
+    vracs: [['clos', 'Cuvée du Clos blanc, en cuve', 27], ['cabernet', 'Cabernet franc 2025, en cuve', 60], ['chenin', 'Chenin 2025, en cuve', 45]],
+    hl: v => `${v.toLocaleString('fr-FR')} hL`,
+    enregistree: n => `Intervention ${n} validée : 27 hL du Clos blanc passent en 3 600 bouteilles TB.`,
+    consigne: {
+      menu: 'Le Clos blanc est en bouteille, aux Caves : notez-le dans Produits / Gestion des stocks / Interventions.',
+      liste: 'Touchez « Ajouter Intervention ».',
+      saisie: 'Sur le stock principal. Produit prélevé : la Cuvée du Clos blanc, en cuve ; produit final ajouté : la Cuvée du Clos blanc TB, 3 600 bouteilles. Le titre, puis « Valider l\'intervention ».',
+      fait: 'C\'est noté : le vin de la cuve est devenu 3 600 bouteilles à habiller, un jour. Levez-vous du portable.',
+    },
+    refus: {
+      pasPret: 'Les palox ne sont pas encore rangés aux Caves : la mise se note une fois le compte fait.',
+      fait: 'La mise en bouteille du Clos blanc est déjà notée.',
+      mode: 'Choisissez « Sur le stock principal » : la mise se note sur le stock du domaine.',
+      depots: 'La mise du Clos blanc se note sur le stock principal : touchez « Sur le stock principal ».',
+      preleve: 'Choisissez le produit prélevé : la Cuvée du Clos blanc, en cuve.',
+      autreVin: n => `${n} : elle n'a pas bougé. Aujourd'hui, c'est le Clos blanc qui a été mis en bouteille.`,
+      qte0: 'La quantité : les bouteilles des six palox.',
+      qte: q => `${q} bouteilles : six palox pleins, 600 bouteilles chacun, 3 600 en tout.`,
+      final: 'Choisissez le produit final ajouté : la Cuvée du Clos blanc TB.',
+      autreFinal: n => `${n} : ce n'est pas ce vin-là. Le Clos blanc de la cuve devient le Clos blanc TB.`,
+      titre: 'Donnez un titre à l\'intervention : touchez le champ « Titre ».',
+    },
+    penseBete: { titre: 'Après la mise', ligne: 'Vitisoft : noter la mise en bouteille du Clos blanc' },
+  },
+  // la carte de fin (sources : en tête du bloc)
+  finCarte: {
+    sur: 'Fin de la mission 6',
+    titre: 'De la cuve à la bouteille, le stock suit.',
+    texte: 'Le camion guidé dans la cour, la ligne qui tourne, les palox au frais dans le tuffeau ; et une intervention dans Vitisoft : le vin prélevé dans la cuve, les bouteilles ajoutées au stock. Les six missions sont finies, le domaine est à vous.',
+    h: 'Dans Vitisoft',
+    suite: [
+      'La mise en bouteille notée comme une intervention : un produit prélevé, un produit final ajouté',
+      'Le même vin, nu ou habillé, suivi distinctement',
+      'Mise en bouteille, habillage, coffret, dépôt-vente, vente : chaque bouteille suivie à chaque étape',
+      'La vente décompte le stock',
+    ],
+    cta: 'Découvrir la gestion des stocks sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/gestion-stocks-vin/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
+    bouton: 'Continuer',
+  },
+  consigne: 'Le camion de L\'Embouteillade vient mettre le Clos blanc en bouteille, dans la cour.',
+};
+
 /* La taille de la vigne (taille.js), une activité libre (24/12/2026). Ce qui est dit du métier reste très classique et
    attend la relecture d'un vigneron (aucune source écrite n'a été consultée) : on taille l'hiver, quand la vigne est au
    repos ; taille Guyot simple : une baguette (un long bois de l'année gardé près de la tête du cep) et un courson (un
@@ -3571,7 +3738,7 @@ export const GPS = {
 
 // Le domaine au nom du joueur (outils.js : D, lierDomaine) : chaque texte écrit plus haut avec une place du nom (D.nom,
 // D.du, D.au...) reçoit le nom, et le reçoit de nouveau quand il change. Un bloc de plus qui nomme le domaine : l'ajouter ici.
-lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC]);
+lierDomaine([DIALOGUES, VITISOFT, PORTES_ORDI, HABILLAGE, PORTES, RESTAURATEURS, JOURNEES, VRAC, MISE]);
 
 /* Les visiteurs du caveau (travaux.js : la classe Caveau ; 26/12/2026, Teddy : « tu vas faire aussi attention aux redites,
    les questions seront beaucoup plus variées d'un passage à l'autre » et « je vais pouvoir leur faire une vraie facture avec
