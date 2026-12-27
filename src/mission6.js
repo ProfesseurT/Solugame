@@ -71,7 +71,7 @@ function geoPlots(P) {
   return compacter(indexer(fusion(L)));
 }
 
-const REG = new THREE.Vector3();
+const REG = new THREE.Vector3(), RAT = { x: 0, y: 0, z: 0 };
 export class Mise {
   // jeu : main.js ; w : jeu.miseMonde (le camion, son chemin, les gens, la caméra, la remorque, la scène)
   constructor(jeu, w) {
@@ -315,7 +315,10 @@ export class Mise {
   camera(dt, C) {
     const V = this.cam; if (!V) { this.planVu = null; return false; }
     const c = C.c, k = c.aspect < 0.8 ? 1.42 : 1;
-    c.position.set(V[3] + (V[0] - V[3]) * k, V[1] + (k - 1) * 0.9, V[5] + (V[2] - V[5]) * k); REG.set(V[3], V[4], V[5]); c.lookAt(REG);
+    c.position.set(V[3] + (V[0] - V[3]) * k, V[1] + (k - 1) * 0.9, V[5] + (V[2] - V[5]) * k); REG.set(V[3], V[4], V[5]);
+    // (un écran en hauteur, à la sortie de la ligne : le regard va chercher la mal bouchée, au bord de l'image sinon)
+    if (k > 1 && this.scene === 'retirer' && this.w.E.sR >= 0) { const P = this.w.E.ouRatee(RAT); this.suitR = Math.min(1, (this.suitR || 0) + dt * 2.5); REG.x += (P.x - REG.x) * 0.75 * this.suitR; REG.z += (P.z - REG.z) * 0.75 * this.suitR; } else this.suitR = 0;
+    c.lookAt(REG);
     if (Math.abs(c.fov - C.fovBase) > 0.02) { c.fov = C.fovBase; c.updateProjectionMatrix(); }
     C.fovPose = c.fov; C.fovPlus = 0; C.pos.copy(c.position); C.regard.copy(REG); C.pret = false; this.planVu = V[6];
     return true;

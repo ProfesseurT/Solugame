@@ -15604,9 +15604,9 @@ if (scenario === 'cavespalox') {
       // d'abord à l'imprimerie, sans les palox
       { const E = L.entrepot.depot; J.hud.vider(); H.tRappel = 0; CL.tr.placer(E.x, E.z, E.h); CL.attelage.suivre?.(CL.tr); CL.step(60 * 3); log.push([`à l'imprimerie sans être passé aux Caves : Julien le dit (« ${dit()} »)`, dit().includes('vide') && !H.livre && H.attelee]); }
       // aux Caves la nuit
-      { const S = L.souterrain.stock, m = J.minutes; J.minutes = m - m % 1440 + 21 * 60; J.hud.vider(); H.tRappel = 0; H.aideCle = null; CL.tr.placer(S.x, S.z, S.h); CL.step(60 * 3); log.push([`aux Caves à 21 h : fermées, rien ne se charge (« ${dit()} ») ; « ${obj()} »`, !H.occupe && !H.charge && dit().includes('fermées') && obj().includes('Rentrez dormir')]); J.minutes = m; }
+      { const S = L.souterrain.stock, m = J.minutes; J.minutes = m - m % 1440 + 21 * 60; J.hud.vider(); H.tRappel = 0; H.aideCle = null; CL.tr.placer(S.x, S.z, S.h); CL.step(60 * 3); log.push([`aux Caves à 21 h : fermées, rien ne se charge (« ${dit()} ») ; « ${obj()} »`, !H.occupe && !H.charge && dit().includes('fermées') && obj().includes('Rentrez dormir')]); CL.tr.placer(R.x, 0, R.h); CL.step(5); J.minutes = m; }
       // chargés, la partie reprise
-      reprise(etat({ charge: true })); log.push([`reprise après le chargement : six palox sur la remorque (${portes()}), plus un aux Caves (${CL.souterrain.paloxN})`, portes() === 6 && CL.souterrain.paloxN === 0]);
+      reprise(etat({ charge: true })); log.push([`reprise après le chargement : six palox sur la remorque (${portes()}) ; aux Caves, il en reste ${CL.souterrain.paloxN}`, portes() === 6 && CL.souterrain.paloxN === 0]);
       monter(); { const b = attelerIci(); log.push([`attelée, droit à l'imprimerie : « ${obj()} »`, b && H.cible === L.entrepot.depot]); }
       // une partie d'avant les Caves : pas de champ « charge », les palox sur la remorque depuis le domaine
       { const P = etat({}); delete P.etat.charge; reprise(P); const av = obj(); monter(); const b = attelerIci(); log.push([`une partie d'avant les Caves : ses six palox sont restés sur la remorque (${portes()}) ; « ${av} », puis « ${obj()} »`, b && H.charge && portes() === 6 && H.cible === L.entrepot.depot]); }
