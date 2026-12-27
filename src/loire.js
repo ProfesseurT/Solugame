@@ -33,9 +33,9 @@ export const NOMS = { quartier: 'La Levée', route: 'Route de la Levée', cale: 
 
 /* Où creuser les caves (caves.js, l'autre lot) : x, y (le seuil), z (le nu de la roche), cap (la direction de l'ouverture : PI
    vers le nord, 0 vers le sud), large (la place). Neuf sur la falaise d'en face, quatre au pied du coteau de l'est, où l'on va. */
-const MODELES_S = ['muree', 'vigneron', 'remise', 'troglo', 'vigneron', 'fronton', 'muree', 'remise', 'vigneron'], MODELES_E = ['vigneron', 'fronton', 'muree', 'remise']; // (les modèles : caves.js ; roche : la falaise est déjà là)
+const MODELES_S = ['muree', 'vigneron', 'troglo', 'troglo', 'vigneron', 'fronton', 'muree', 'fronton', 'vigneron'], MODELES_E = ['vigneron', 'fronton', 'muree', 'troglo']; // (les modèles : caves.js ; roche : la falaise est déjà là)
 export const PLACES_CAVES = [
-  ...[[-168, 6], [-121, 5], [-83, 7], [-36, 6], [4, 5], [52, 7], [93, 5], [137, 6], [184, 5]].map(([x, large], i) => ({ modele: MODELES_S[i], roche: false, x, y: 1.3, z: +(zLevee(x) + LIT.vF + 0.1).toFixed(2), cap: Math.PI, large })),
+  ...[[-168, 6], [-121, 5], [-83, 7], [-36, 6], [4, 5], [52, 7], [93, 5], [137, 6], [184, 5]].map(([x, large], i) => ({ modele: MODELES_S[i], roche: false, decor: true, x, y: 1.3, z: +(zLevee(x) + LIT.vF + 0.1).toFixed(2), cap: Math.PI, large })),
   ...[[224, 5], [246, 6], [270, 5], [294, 6]].map(([x, large], i) => ({ modele: MODELES_E[i], roche: false, x, y: 0.5, z: LIT.zE + 0.7, cap: 0, large })),
 ];
 

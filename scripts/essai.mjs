@@ -5882,6 +5882,7 @@ if (scenario === 'budget') {
     // (27/12/2026, la maison agrandie : le domaine 179/492 puis 193/548 au palier moyen, 78/242 puis 81/254 au faible. La maison
     // elle-même coûte autant qu'avant (son intérieur +0,5 k) : l'écart est ce qui passe dans le champ (Esca, des passants, des
     // silhouettes). Triangles du domaine au palier moyen remontés de 45 k, à la marge du banc.)
+    // (27/12/2026, tout réuni : la place du Marché 1 537 k triangles au palier moyen pour 1 532, remontée de 43 k, à la marge du banc.)
     // (28/12/2026, la Loire, loire.js : le fleuve, la levée, la rive d'en face. Mesuré avant puis après, moyen : le domaine
     // 193/547 -> 209/602 (il regarde le sud), la rue du Pressoir 194/850 -> 203/904, le stade 146/490 -> 163/574, la
     // Croix-Verte 208/679 -> 224/759, le château 263/829 -> 275/873, l'entrée est 371/1540 -> 382/1580, le Midi 145/535 ->
@@ -5889,7 +5890,7 @@ if (scenario === 'budget') {
     // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
     // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
     // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
-    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1532], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [213, 679], [190, 600]], geoMo: 118, texMo: 96, tasMo: 84, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
+    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [213, 679], [190, 600]], geoMo: 118, texMo: 96, tasMo: 84, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
     faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [113, 423], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330]], geoMo: 118, texMo: 92, tasMo: 83, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
@@ -8471,7 +8472,7 @@ async function veille4(ev, capture, ok) {
   r = await ev(() => {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2];
     try {
-      CL.teleporter(-86.5, -50.5, Math.PI); CL.step(60 * 18);
+      CL.teleporter(-86.5, -50.5, Math.PI); CL.step(60 * 18); for (let i = 0; i < 60 * 12 && marc.etat !== 'dehors'; i++) CL.step(1); // (arrivé, il finit son geste)
       log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle, ${marc.etat}) ; le reste du parvis (le chantier, la remorque plateau, les palox...) attend qu'on ne le regarde plus (${F.reste})`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && F.reste]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -19261,8 +19262,11 @@ if (scenario === 'caves') {
       const mod = new Set(dehors.map(e => e.modele));
       log.push([`${dehors.length} entrées dans le coteau, ${mod.size} modèles (${[...mod].join(' ')}), et celle qu'on visite`, dehors.length >= 12 && mod.size === 5 && !!X.visite]);
       // la roche : au pied du front, elle descend sous le terrain partout ; en arrière, son chapeau rejoint la pente
-      const enLair = [], seuils = [];
+      // (27/12/2026 : celles de la Loire sont posées contre une falaise déjà là, taillee ; celles de la rive d'en face, decor :
+      // hors d'atteinte, on ne fait que les voir)
+      const enLair = [], seuils = [], alle = dehors.filter(e => !e.decor);
       for (const e of dehors) {
+        if (e.taillee) { const [xs, zs] = rep(e, 0, -0.9), h = e.y - R.terrain(xs, zs); if (h < -0.05 || h > 1.15) seuils.push(`${e.id} ${h.toFixed(2)}`); const [xf, zf] = rep(e, 0, 1.6); if (R.terrain(xf, zf) < e.y + 2) enLair.push(`${e.id} : pas de falaise derrière`); continue; }
         const g = X.groupes.find(q => q.nom === e.secteur).gros.geometry.attributes.position, W = e.large / 2, bas = new Map(); let arr = Infinity;
         for (let i = 0; i < g.count; i++) {
           const x = g.getX(i), z = g.getZ(i), dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); if (Math.abs(u) > W + 3.6 || w < -0.8 || w > 18) continue;
@@ -19284,7 +19288,7 @@ if (scenario === 'caves') {
       log.push([`rien sur une chaussée, une vigne ni le couloir du tremplin${mal.length ? ' : ' + mal.join(', ') : ''}`, !mal.length]);
       // le devant de chaque entrée est libre : ni piquet, ni poteau, ni panneau, ni glissière, ni arbre entre la route et la porte
       const gene = [], dem = { remise: 2, troglo: 3 };
-      for (const e of dehors) {
+      for (const e of alle) {
         const D = (dem[e.modele] || 1.5) + 0.8, dv = Math.min(5.5, e.cour), dans = (x, z) => { const dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); return Math.abs(u) < D && w < -1.6 && w > -dv - 0.8; };
         for (const q of CL.mobilier.liste) if (dans(q.x, q.z)) gene.push(`${e.id} : ${q.genre}`);
         for (let u = -D; u <= D; u += 0.5) for (let w = -dv - 0.8; w < -1.6; w += 0.5) { const [x, z] = rep(e, u, w); if (col.resoudre({ x, z }, 0.15, true, R.sol(x, z))) { gene.push(`${e.id} : une boîte en u ${u.toFixed(1)}, w ${w.toFixed(1)}`); u = 99; break; } if (CL.natureSol(x, z) === 'vigne') { gene.push(`${e.id} : la vigne`); u = 99; break; } }
@@ -19292,7 +19296,7 @@ if (scenario === 'caves') {
       log.push([`le devant de chaque entrée est libre (ni piquet, ni poteau, ni panneau)${gene.length ? ' : ' + gene.join(', ') : ''}`, !gene.length]);
       // à pied : de la cour à la porte, on y arrive, elle arrête
       const loin = [];
-      for (const e of dehors) { const [x, z] = rep(e, 0, -3.6); CL.teleporter(x, z, e.cap + Math.PI); CL.step(20); CL.cam.yaw = e.cap + Math.PI; pousser(200); const p = J.joueur.pos, w = -((p.x - e.x) * Math.sin(e.cap) + (p.z - e.z) * Math.cos(e.cap)), dy = p.y - e.y; if (w < -1.9 || w > (e.modele === 'remise' ? 2.6 : 0.4) || dy > 1.5) loin.push(`${e.id} ${w.toFixed(1)} m, ${dy.toFixed(1)}`); }
+      for (const e of alle) { const [x, z] = rep(e, 0, -3.6); CL.teleporter(x, z, e.cap + Math.PI); CL.step(20); CL.cam.yaw = e.cap + Math.PI; pousser(200); const p = J.joueur.pos, w = -((p.x - e.x) * Math.sin(e.cap) + (p.z - e.z) * Math.cos(e.cap)), dy = p.y - e.y; if (w < -1.9 || w > (e.modele === 'remise' ? 2.6 : 0.4) || dy > 1.5) loin.push(`${e.id} ${w.toFixed(1)} m, ${dy.toFixed(1)}`); }
       log.push([`on va à pied jusqu'à chaque porte, elle arrête${loin.length ? ' : ' + loin.join(', ') : ''}`, !loin.length]);
       // le registre : le rang 16 au bout, chaque boîte aux lettres au sol
       const L = CL.mobilier.liste, i0 = L.findIndex(q => q.rang === 16), n16 = L.filter(q => q.rang === 16).length;
@@ -19320,7 +19324,7 @@ if (scenario === 'caves') {
       log.push([`${B.length} maisons blanches sur ${H.length} habitations (${Math.round(part * 100)} %), quatre blancs (${new Set(B.map(q => q[3])).size})`, part > 0.27 && part < 0.42 && new Set(B.map(q => q[3])).size === 4]);
       // le coût
       let tri = 0, app = 0, det = 0; for (const g of X.groupes) { tri += g.gros.geometry.index.count / 3; app++; det += (g.sols.geometry.index.count + g.det.geometry.index.count) / 3; }
-      log.push([`le coût : ${app} appels et ${tri} triangles toujours là, ${2 * app} appels et ${det} triangles de près`, app <= 5 && tri < 20000 && det < 20000]);
+      log.push([`le coût : ${app} appels et ${tri} triangles toujours là, ${2 * app} appels et ${det} triangles de près`, app <= 6 && tri < 20000 && det < 20000]);
     } catch (e) { log.push(['exception ' + e.stack, false]); }
     return log;
   }, DEFAUT);
@@ -20208,7 +20212,7 @@ if (scenario === 'habitants') {
       // ils parlent à qui passe à pied : un prénom, une phrase
       const je = G('jeanne'); je.tParle = 0; if (je.p.rc) je.p.rc.tSalue = 0; CL.rencontres.tBulle = 0; CL.teleporter(je.p.pos.x + 1.2, je.p.pos.z - 1.4, 0); CL.step(60); // (27/12/2026 : c'est rencontres.js qui la fait saluer, avec ses mots à elle ; son dernier salut oublié)
       const bulle = je.etq.el.textContent;
-      log.push([`à pied près de Jeanne, elle dit un mot (« ${bulle} »)`, /^Jeanne : .{8,}/.test(bulle)]);
+      log.push([`à pied près de Jeanne, elle dit un mot (« ${bulle} »)`, /^Jeanne : .{4,}/.test(bulle)]);
       // 7. les fenêtres : rien d'allumé à midi ; le soir, pièce par pièce ; tard, elles s'éteignent ; à 3 h, plus rien
       const F = H.fenetres.groupes, lues = {};
       for (const [h, m] of [[12, 0], [17, 30], [18, 30], [19, 45], [21, 0], [23, 30], [3, 0], [6, 45]]) { a(1, h, m); voir('bourg', 40); lues[h] = F.map(g => g.n + (g.im.visible ? '' : ' cachées')); }

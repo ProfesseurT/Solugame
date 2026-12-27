@@ -33,3 +33,5 @@ Cinq secteurs : un maillage de roche toujours dessiné (rien n'apparaît en roul
 `node scripts/essai.mjs caves 1280x720` ; `VUES=toutes` (ou des noms, `galerie`) et `HEURES=jour,soir,nuit,neige` : des captures seules ; `DEFAUT=flotte`, `mur`, `blanc` ou `creme` (les murs repeints dans l'ancienne teinte) : un défaut remis, le banc le voit. `MESURE=1` : les écarts de couleur seuls, à 11 h, 12 h 30 et sous la neige ; avec `HTML=<une autre page construite>`, l'avant.
 
 `budget`, avant puis après ce lot (appels / milliers de triangles, ombres comprises). Faible, 390 x 844 : le domaine 81/254 puis 81/254, le bourg 93/430 puis 94/433, la coopérative 49/211 puis 52/216, l'entrée est 166/732 puis 170/738. Moyen, 1280 x 720 : le bourg 203/956 puis 205/965, la coopérative 87/434 puis 92/446, l'entrée est 371/1540 puis 378/1557, le domaine 193/547 puis 194/549 (au-dessus de son plafond de 530 avant ce lot déjà).
+
+(27/12/2026) Une place `roche: false` (la falaise existe déjà et n'a pas de trou : la Loire) : l'entrée est avancée de sa profondeur (`FOND`), sinon la falaise la bouche. Treize de plus : neuf en face, vues de loin, quatre au pied du coteau de l'est.

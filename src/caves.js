@@ -256,7 +256,11 @@ export function construireCaves(K) {
   const lieux = { entrees: [], flaques: [], cheminees: [], reperes: [], mobilier: [], visite: null }, groupes = [], boites = [];
   const neuf = it => { it.rang = RANG; lieux.mobilier.push(it); return it; };
   const secteurs = [['chateau', p => p.x < -90 && p.z < 0], ['ouest', p => p.x < -90 && p.z >= 0], ['coop', p => p.x >= -90 && p.x < 120], ['garenne', p => p.x >= 120 && p.z < -60], ['est', p => p.x >= 120 && p.z >= -60]].map(([nom, f]) => ({ nom, L: PLACES.filter(f) })); // (petits : hors du champ, un secteur ne coûte rien)
-  for (const [nom, L] of K.autres || []) secteurs.push({ nom, L: L.map((p, i) => ({ id: nom + '-' + i, ...p, autre: true })) });
+  for (const [nom, L] of K.autres || []) secteurs.push({ nom, L: L.map((p, i) => {
+    // (roche : false, la falaise est déjà là et n'a pas de trou : l'entrée avancée de sa profondeur, sinon la roche la bouche)
+    const k = p.roche === false ? FOND[p.modele] + 0.12 : 0;
+    return { id: nom + '-' + i, ...p, x: p.x + Math.sin(p.cap) * k, z: p.z + Math.cos(p.cap) * k, autre: true };
+  }) });
   const V = coteau && coteau.visite ? visite(coteau.visite) : null;
   if (V) secteurs.find(s => s.nom === 'coop').L.push(V.place);
   const maillage = (liste, nom, ombre) => {
@@ -271,7 +275,7 @@ export function construireCaves(K) {
     for (const P of s.L) {
       const e = batirEntree(P); G.push(...e.G); D.push(...e.D); SO.push(...e.S); boites.push(...e.boites);
       const fx = Math.sin(P.cap), fz = Math.cos(P.cap);
-      lieux.entrees.push({ id: P.id, modele: P.modele, x: P.x, z: P.z, y: e.y, cap: P.cap, large: P.large, cour: P.devant ?? 5.2, devant: { x: P.x + fx * 3.2, z: P.z + fz * 3.2 }, boites: e.boites, secteur: s.nom });
+      lieux.entrees.push({ id: P.id, modele: P.modele, x: P.x, z: P.z, y: e.y, cap: P.cap, large: P.large, cour: P.devant ?? 5.2, taillee: P.roche === false, decor: !!P.decor, devant: { x: P.x + fx * 3.2, z: P.z + fz * 3.2 }, boites: e.boites, secteur: s.nom });
       for (const [x, z, r] of e.lampes) lieux.flaques.push([x, z, r, undefined, 0.09]);
       if (e.cheminee) lieux.cheminees.push(e.cheminee);
       { const R = P.large / 2 + 2, ex = Math.abs(fz) * R + Math.abs(fx) * 6, ez = Math.abs(fx) * R + Math.abs(fz) * 6; sansHerbe.push([P.x - ex, P.z - ez, P.x + ex, P.z + ez]); }

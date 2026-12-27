@@ -44,3 +44,5 @@ La primitive `{ t: 'e', c, pts }` de `plan` : un polygone de couleur (l'eau, l'�
 ## Le coût (banc `budget`, avant puis après ; appels de dessin / milliers de triangles)
 
 Moyen, 1280 x 720 : le domaine 193/547 puis 209/602, le stade 146/490 puis 163/574, la Croix-Verte 208/679 puis 224/759, le Midi 145/535 puis 158/617, les Coteaux 250/1092 puis 265/1143 ; la route de la Levée 135/559. Faible, 390 x 844 : le domaine 81/254 puis 90/288, le stade 62/181 puis 73/236, la Croix-Verte 102/357 puis 112/412, le Midi 67/199 puis 78/252 ; la levée 58/232. Sommets 2 096 puis 2 215 k, géométries 106,1 puis 109,7 Mo, un programme de plus (l'eau). Le terrain : dix blocs d'herbe et de sable, et la roche des deux falaises en un seul maillage.
+
+(27/12/2026, à la fusion) `PLACES_CAVES` est branché sur caves.js (`autres`), les bouches provisoires retirées (`sansBouches`) ; chaque place a son modèle ; `decor` : hors d'atteinte. Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore libres dans `HABITANTS`).
