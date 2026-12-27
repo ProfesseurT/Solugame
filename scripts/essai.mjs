@@ -76,6 +76,9 @@
 //   habillage la mission 3 : rentrer dormir après le traitement, l'échantillon dans un palox, atteler la remorque (pas en
 //             van), le labo en conduite assistée, la fiche Viticode (refus, énergie, test, langue), le QR code
 //             personnalisé et envoyé, le BAT, l'imprimerie, dételer, les palox au chariot, le SMS, la carte de fin
+//   manege    le manège de la place (27/12/2026, manege.js) : sa place libre, un tour entier (monter, en selle, descendre), abréger,
+//             ni téléphone ni sauvegarde pendant le tour, ses heures, ses lumières, l'orgue, le coût (VUES=1 : les captures
+//             seules ; DEFAUT=chemin|monture|horaire|nuit|matiere|etage)
 //   rencontres les gens dans la rue (27/12/2026, rencontres.js) : le regard qui suit, le salut en passant, l'écart sur le
 //             trottoir, une rencontre complète (« Parler » : il s'arrête, se tourne, parle, se présente, repart), le
 //             contexte (l'heure, la neige, une mission, le véhicule, la deuxième rencontre), une question et ses réponses,
@@ -23331,6 +23334,135 @@ if (scenario === 'services') {
   ok(choc.corb.etat !== 'debout' && choc.corb.debris >= 3 && choc.lamp.etat !== 'debout' && choc.garde, `le van renverse une corbeille de la rue des Vendangeurs (${choc.corb.etat}, numéro ${choc.corb.k}, ses papiers : ${choc.corb.debris}) et un lampadaire de l'avenue (${choc.lamp.etat}, numéro ${choc.lamp.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (la corbeille : ${choc.remis[0]}, le lampadaire : ${choc.remis[1]}) : debout, leur boîte de collision revenue`);
 }
+if (scenario === 'manege') {
+  // Le manège de la place (manege.js ; 27/12/2026). DEFAUT=chemin (l'ancien chemin des écoliers, au travers), monture (il
+  // s'arrête n'importe où), horaire (jamais fermé), nuit (ses lumières éteintes), matiere (le joueur garde sa lumière après),
+  // etage (le plancher reste levé) : un défaut remis, le banc le voit. VUES=1 : les captures (jour, soir, nuit, neige) seules.
+  const DEF = process.env.DEFAUT || '';
+  await page.waitForFunction(() => window.CL && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  await ev(() => { CL.jouer(); CL.step(30); });
+  await new Promise(r => setTimeout(r, 1500));
+  await ev(DEF => {
+    const G = CL.manege, L = CL.monde.lieux.manege;
+    window.MA = {
+      G, L,
+      heure(h) { CL.jeu.minutes = 1440 + h * 60; CL.step(2); },
+      pres() { CL.teleporter(L.acces.x - 0.6, L.acces.z - 0.5, 0.9); CL.step(20); },
+      // la distance d'un point à un segment
+      seg(p, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)); return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dz * u); },
+      compte() { const R = CL.renderer, i = R.info; i.autoReset = false; i.reset(); R.shadowMap.needsUpdate = false; R.render(CL.scene, CL.camera); i.autoReset = true; return [i.render.calls, i.render.triangles]; },
+      // jusqu'à ce que f() soit vrai (n images au plus) : le nombre d'images, -1 sinon
+      jusque(f, n) { for (let i = 0; i < n; i++) { if (f()) return i; CL.step(1); } return -1; },
+    };
+    if (DEF === 'monture') G.prochain = function () { return this.a + 0.9; };
+    if (DEF === 'horaire') G.forcee = true;
+    if (DEF === 'nuit') G.lumiere = 0;
+    if (DEF === 'matiere') { const f = G.fin.bind(G); G.fin = () => { G.tour.mat = null; f(); }; }
+    if (DEF === 'etage') { const f = G.fin.bind(G); G.fin = () => { f(); L.etage.monte = true; }; }
+    if (DEF === 'chemin') CL.monde.lieux.ecole.chemins.push([[72.3, -58], [76.5, -56.8], [88, -50.5], [100.5, -32.2], [110.6, -33.4]].map(([x, z]) => ({ x, z })));
+  }, DEF);
+  if (process.env.VUES) {
+    const v = async (nom, cam, h) => { await ev((cam, h) => { MA.G.brusque = true; CL.teleporter(88, -30, 0.6); MA.heure(h); MA.G.peupler(true); CL.photo(...cam); CL.step(240); }, cam, h); await capture('manege-' + nom); };
+    const P = [89.5, 2.7, -30, 94.6, 2.6, -38.5], Q = [89.3, 2, -35.4, 94.6, 1.7, -38];
+    await v('jour', P, 11); await v('jour-pres', Q, 13); await v('soir', [98.5, 2.4, -28.5, 94.2, 3, -40], 17.2); await v('nuit', P, 21); await v('nuit-pres', Q, 21); await v('place-nuit', [74, 4, -28, 92, 3.4, -43], 21); await v('loin-nuit', [97, 2, 6, 94.5, 3, -38], 20);
+    await ev(() => CL.meteo.forcer('neige')); await v('neige', P, 11); await v('neige-nuit', P, 21); await ev(() => CL.meteo.forcer('givre')); await v('givre', P, 9);
+  } else {
+    // 1. sa place : hors des routes, du chemin des écoliers, des autres boîtes ; personne ne le traverse
+    const p = await ev(() => {
+      const { G, L } = MA, C = [[L.x, L.z, 3.02, 'plateau'], [90.45, -40.6, 1.05, 'caisse']], r = { route: 9, ecole: 9, pire: '', boites: 0, dedans: [] };
+      const pts = l => (Array.isArray(l) ? l : l.points);
+      for (const [x, z, R, q] of C) {
+        for (const l of CL.monde.lieux.reseau) { const P = pts(l); for (let i = 1; i < P.length; i++) { const d = MA.seg([x, z], P[i - 1], P[i]) - R; if (d < r.route) { r.route = d; r.ou = q + ' ' + P[i - 1] + ' ' + P[i]; } } }
+        for (const c of CL.monde.lieux.ecole.chemins) for (let i = 1; i < c.length; i++) r.ecole = Math.min(r.ecole, MA.seg([x, z], [c[i - 1].x, c[i - 1].z], [c[i].x, c[i].z]) - R);
+        for (const b of CL.col.boites) { if (L.boites.includes(b) || b.x1 === undefined) continue; if (Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < R - 0.1 && !L.boites.some(o => o === b || o.b === b)) { r.boites++; r.pire = JSON.stringify([b.x0, b.x1, b.z0, b.z1]); } }
+      }
+      // les gens de la place, à six moments de la journée, trente secondes chacun
+      CL.teleporter(82, -30, 1); const vus = new Set();
+      for (const h of [8.3, 9.5, 12, 14.5, 16.6, 18.5]) {
+        MA.heure(h); CL.step(20);
+        for (let i = 0; i < 60; i++) {
+          CL.step(30);
+          CL.scene.traverseVisible(o => {
+            if (!o.isSkinnedMesh || G.gens.some(g => g.p.m.maillage === o) || CL.jeu.joueur.m.maillage === o) return;
+            const e = o.matrixWorld.elements; for (const [x, z, R, q] of C) if (Math.abs(e[13]) < 3 && Math.hypot(e[12] - x, e[14] - z) < R) vus.add(h + ' h, ' + q + ' : ' + e[12].toFixed(1) + ' ' + e[14].toFixed(1));
+          });
+        }
+      }
+      r.dedans = [...vus]; return r;
+    });
+    ok(p.route > 1.6 && p.ecole > 0.6 && !p.boites, `sa place est libre : à ${p.route.toFixed(2)} m de l'axe des routes, à ${p.ecole.toFixed(2)} m du chemin des écoliers, ${p.boites} boîte du décor dessous ${p.pire} (${p.ou})`);
+    ok(!p.dedans.length, `personne ne le traverse, à six moments de la journée (${p.dedans.slice(0, 4).join(' ; ')})`);
+    // 2. un tour entier : l'étiquette, la marche, en selle, la sauvegarde retenue, trois tours, à côté, le succès
+    const t = await ev(() => {
+      const { G, L } = MA, J = CL.jeu, j = J.joueur, r = {}; MA.heure(20.5); G.peupler(true); MA.pres(); CL.step(60); MA.pres();
+      const M0 = j.m.maillage.material, prog0 = CL.renderer.info.programs.length; r.offre = G.offre && G.offre.txt;
+      CL.agir(); r.pris = !!G.tour;
+      r.monte = MA.jusque(() => G.tour && G.tour.assis, 3000); { const m = G.tour.m, a = G.a + m.a; r.devant = Math.hypot(L.x + Math.sin(a) * 2.06 - L.acces.x, L.z + Math.cos(a) * 2.06 - L.acces.z); } CL.step(30);
+      const ys = [], ec = []; let max = 0, cam = 0, tot = 0, prec = G.a; const V = CL.camera.position;
+      const n = MA.jusque(() => {
+        if (!G.tour || !G.tour.assis) return true;
+        const g = j.m.groupe.position, m = G.tour.m, a = G.a + m.a; ec.push(Math.hypot(g.x - L.x - Math.sin(a) * 2.06, g.z - L.z - Math.cos(a) * 2.06)); ys.push(g.y); max = Math.max(max, G.v); if (G.a > prec) tot += G.a - prec; prec = G.a;
+        cam = Math.max(cam, Math.hypot(V.x - L.x, V.z - L.z)); return false;
+      }, 6000);
+      r.images = n; r.tours = tot / 6.2832; r.ecart = Math.max(...ec); r.course = Math.max(...ys) - Math.min(...ys); r.max = max; r.cam = cam;
+      r.fini = MA.jusque(() => !G.tour, 1500); CL.step(5);
+      r.pos = Math.hypot(j.pos.x - L.x, j.pos.z - L.z); r.y = j.m.groupe.position.y; r.assis = j.assis; r.jeu = j.jeu; r.geste = CL.jeu.gestes.actif; r.etage = L.etage.monte; r.mat = j.m.maillage.material === M0; r.prog = CL.renderer.info.programs.length - prog0;
+      r.succes = CL.succes.niveau('manege') === 1;
+      return r;
+    });
+    console.log(JSON.stringify(t));
+    ok(t.offre === 'Faire un tour de manège' && t.pris && t.monte > 60 && t.devant < 1.6, `l'étiquette, on y va, la monture libre s'arrête devant la marche (${t.devant.toFixed(2)} m), on monte en selle (${(t.monte / 60).toFixed(1)} s)`);
+    ok(t.ecart < 0.12 && t.course > 0.2 && t.course < 0.35, `assis sur sa monture tout le tour (écart au plus ${t.ecart.toFixed(3)} m), il monte et descend de ${t.course.toFixed(2)} m`);
+    ok(t.images > 0 && t.tours > 2 && t.tours < 3.4 && t.max < 0.62, `${t.tours.toFixed(1)} tours en ${(t.images / 60).toFixed(0)} s, au plus ${t.max.toFixed(2)} rad/s`);
+    ok(t.fini >= 0 && t.pos > 3.1 && t.pos < 4.6 && Math.abs(t.y) < 0.1 && !t.assis && !t.jeu && !t.geste && !t.etage && t.mat, `descendu, debout à côté (${t.pos.toFixed(2)} m du mât), le plancher rendu, sa lumière à lui`);
+    ok(t.prog === 0, `aucun programme de shader compilé en montant (${t.prog})`);
+    // 3. abréger (E, Échap), marcher sur la place ensuite, le téléphone et la sauvegarde pendant le tour
+    const a = await ev(() => {
+      const { G } = MA, j = CL.jeu.joueur, r = {}; let t0 = Date.now(); const un = f => { MA.pres(); CL.agir(); MA.jusque(() => G.tour && G.tour.assis, 3000); CL.step(200); t0 = Date.now() - 1; f(); return [MA.jusque(() => !G.tour, 3000)]; };
+      r.e = un(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't' })); CL.step(5); r.tel = CL.jeu.tel.ouvert; const av = CL.sauver(), q = av && av.quand; r.sauve = !av || q <= t0; CL.agir(); });
+      CL.step(5); const p = CL.sauver(); r.apres = !!p; r.neuve = !!p && p.quand > t0;
+      r.echap = un(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); CL.step(2); });
+      return r;
+    });
+    console.log(JSON.stringify(a));
+    ok(a.e[0] > 0 && a.e[0] < 900 && a.echap[0] > 0 && a.echap[0] < 900, `on abrège avec E (${(a.e[0] / 60).toFixed(1)} s) et avec Échap (${(a.echap[0] / 60).toFixed(1)} s)`);
+    ok(!a.tel && a.sauve && a.neuve, `pendant le tour : ni téléphone (${a.tel}), ni sauvegarde (la dernière reste : ${a.sauve}) ; descendu, la partie s'enregistre (${a.neuve})`);
+    // 4. les heures : il tourne et l'on y monte de 10 h à 23 h, ses gens y sont ; la nuit il s'arrête, reste éclairé, le dit
+    const h = await ev(() => {
+      const { G, L } = MA, r = {}; G.brusque = true;
+      for (const q of [3, 9, 11, 15, 21, 22, 23.5]) {
+        MA.heure(q); CL.step(4); CL.step(700); MA.pres(); let tourne = false; for (let i = 0; i < 40; i++) { CL.step(30); tourne = tourne || G.v > 0.02; }
+        CL.agir(); CL.step(3); const u = L.lumi.material.uniforms; r[q] = { ouvert: G.ouvert, tourne, tour: !!G.tour, gens: G.gens.filter(g => g.vu).length, lum: +u.uAllume.value.toFixed(2), vu: L.lumi.visible, rouge: +L.mat.color.r.toFixed(2), dit: /rouvre/.test(document.body.innerText) };
+        if (G.tour) { MA.jusque(() => G.tour.assis, 3000); G.descendre(); MA.jusque(() => !G.tour, 3000); }
+      }
+      return r;
+    });
+    for (const [k, v] of Object.entries(h)) console.log('  ', k, 'h', JSON.stringify(v));
+    ok([11, 15, 21, 22].every(k => h[k].ouvert && h[k].tourne && h[k].tour && h[k].gens >= 3), 'de 10 h à 23 h : il tourne, avec ses gens, et l\'on y monte (le soir aussi)');
+    ok([3, 9, 23.5].every(k => !h[k].ouvert && !h[k].tourne && !h[k].tour && !h[k].gens && h[k].dit), 'hors de ses heures : arrêté, personne, et la réplique dit quand il rouvre');
+    ok(!h[11].vu && !h[15].vu && h[11].rouge === 1 && h[21].vu && h[21].lum > 0.95 && h[21].rouge > 1.5 && h[3].vu && h[3].lum > 0.4 && h[3].lum < 0.7, `ses lumières : éteintes le jour, pleines le soir (${h[21].lum}), douces la nuit (${h[3].lum})`);
+    // 5. le coût : de près, de loin
+    const c = await ev(() => {
+      const { G, L } = MA, r = {}; MA.heure(21); G.peupler(true); CL.step(60);
+      const S = [L.proche, L.loin, L.lumi], ote = f => { const G0 = S.map(o => o.parent); S.forEach(o => o.removeFromParent()); const P = G.gens.map(g => g.p.m.groupe), P0 = P.map(o => o.parent); P.forEach(o => o.removeFromParent()); const q = f(); S.forEach((o, i) => G0[i] && G0[i].add(o)); P.forEach((o, i) => P0[i].add(o)); return q; };
+      for (const [n, cam] of [['pres', [89, 2.2, -31, 94.6, 2, -38]], ['loin', [97, 3, 60, 94.6, 3, -38]]]) { CL.photo(...cam); CL.step(30); const av = MA.compte(), g = G.gens.filter(o => o.p.m.groupe.visible).length, sans = ote(() => MA.compte()); r[n] = [av[0] - sans[0], av[1] - sans[1], g]; }
+      let t0 = performance.now(); for (let i = 0; i < 3000; i++) G.maj(0, 1, false); r.ms = (performance.now() - t0) / 3000; CL.photo(); return r;
+    });
+    console.log(JSON.stringify(c));
+    ok(c.pres[0] - c.pres[2] <= 9 && c.pres[1] < 110000, `de près : ${c.pres[0]} appels de dessin dont ${c.pres[2]} pour ses gens, ${Math.round(c.pres[1])} triangles, gens compris`);
+    ok(c.loin[0] <= 2 && c.loin[1] < 3000, `de loin : ${c.loin[0]} appels, ${c.loin[1]} triangles`);
+    ok(c.ms < 0.4, `une image de sa vie : ${c.ms.toFixed(3)} ms`);
+    // 6. l'orgue : près il joue, loin il se tait, la sono le fait taire ; le carnet, le GPS
+    const s = await ev(() => { const { G } = MA, son = CL.son, K = [], f = son.manege; son.manege = (k, v) => { K.push(k); f.call(son, k, v); }; const q = (x, z) => { CL.teleporter(x, z, 0); G.marche = true; G.cible = null; G.minuterie = 40; CL.step(200); return K[K.length - 1]; }; const r = { pres: q(91, -34), moyen: q(80, -20), loin: q(20, 30) }; q(91, -34); r.joue = son.orgueManege; son.sono(1); q(91, -34); r.sono = son.orgueManege; son.sono(0); r.gps = CL.gps ? JSON.stringify(CL.gps.lieux || []).includes('manège') : null; son.manege = f; return r; });
+    console.log(JSON.stringify(s));
+    ok(s.pres > 0.6 && s.moyen < s.pres && s.moyen > 0.05 && !s.loin && (!s.joue || (s.joue.on && !s.sono.on)), `l'orgue : ${s.pres.toFixed(2)} tout près, ${s.moyen.toFixed(2)} à 23 m, rien au loin, muet quand la sono joue`);
+    const gp = await ev(() => { const L = CL.monde.lieux.manege.reperes; return L && L[0]; }); ok(gp && gp.nom === 'Le manège de la place' && t.succes, `son repère sur le GPS, son succès au carnet (${t.succes})`);
+    // 7. sur le cheval : captures
+    await ev(() => { const { G } = MA; G.brusque = false; MA.heure(21); CL.step(300); MA.pres(); CL.agir(); MA.jusque(() => G.tour && G.tour.assis, 3000); CL.step(330); }); await capture('manege-cheval');
+    await ev(() => { MA.G.tVue = 0; MA.G.changer(); CL.step(60); }); await capture('manege-epaule');
+  }
+}
+
 if (scenario === 'noel') {
   // Noël au village et l'hiver qui se voit (noel.js, hiver.js ; 24/12/2026). La caméra posée à la main, le temps imposé
   // (CL.meteo.forcer), le jour du jeu changé à la main (l'étape du décor en dépend).

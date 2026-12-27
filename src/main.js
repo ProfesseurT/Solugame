@@ -851,7 +851,7 @@ let NAV = null, navVu = null, missionGps = null;
 // toucher la mini-carte, la touche G, le bouton Vue de la manette : on sort son téléphone sur le GPS (le même geste que la
 // poche : joueur.telephone) ; déjà dessus, on le range
 function sortirGps() {
-  if (etat !== 'jeu' || !$('fin').hidden || pc.ouvert || photo.actif || !mission.peutFermer()) return;
+  if (etat !== 'jeu' || !$('fin').hidden || pc.ouvert || photo.actif || manege.tour || !mission.peutFermer()) return;
   son.jouer('tap');
   if (tel.ouvert && tel.app === 'gps') tel.fermer(); else tel.ouvrir('gps');
 }
@@ -2537,7 +2537,7 @@ function lireEntrees() {
   for (const a of ctrl.actions) {
     if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
     else if (a === 'agir') agir();
-    else if (a === 'tel' && $('fin').hidden && !pc.ouvert) tel.basculer();
+    else if (a === 'tel' && $('fin').hidden && !pc.ouvert && !manege.tour) tel.basculer();
     else if (a === 'gps') sortirGps();
     else if (a === 'son') son.basculer();
     else if (a === 'radio' && jeu.auVolant && veh.genre !== 'velo' && !tel.ouvert && !pc.ouvert) jeu.basculerRadio(); // (au volant seulement, comme le bandeau : à pied, R la coupait sans rien montrer ; pas de radio à vélo)
@@ -4176,7 +4176,7 @@ boutonJouer = () => {
   if (choisie === proposee) demarrerPartie('jouer'); else parCarte(IDS[choisie]);
 };
 $('poche').addEventListener('click', e => { e.currentTarget.blur(); // (sinon Entrée, plus tard, le rouvrait au lieu d'agir)
-  if (etat === 'jeu' && $('fin').hidden && !pc.ouvert) { son.jouer('tap'); tel.basculer(); } });
+  if (etat === 'jeu' && $('fin').hidden && !pc.ouvert && !manege.tour) { son.jouer('tap'); tel.basculer(); } });
 $('carte').addEventListener('click', sortirGps); // la mini-carte se touche : le GPS du téléphone (gps.js)
 // (la carte de fin se remplit quand elle s'affiche : montrerFin)
 // « Continuer » : une question sur ses outils (inscription.js, une fois par mission), la carte de fin dessous, puis la suite

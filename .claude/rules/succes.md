@@ -22,3 +22,4 @@ Le carnet (24/12/2026) : 49 succès en sept familles et des statistiques, dans l
 (27/12/2026) Neuf succès de plus dans la famille `domaine` (travaux.js) : `tv-ouillage`, `tv-soutirage`, `tv-palissage`, `tv-lavage`, `tv-caveau`, `tv-colis`, `tvTous`, `tvOr` (paliers 1, 3, 6), `tvFaits` (3, 12, 30 ; une statistique) : 59 succès. Joués par le banc `travaux`.
 
 (27/12/2026) Deux succès de plus : `mise` (la mission 6) et `bouchons` (les trois bouteilles mal bouchées) ; `cinq` garde sa clé et veut les six missions : 61 avant les deux des Caves (63).
+(27/12/2026) Un de plus dans la famille `village` : `manege` (un tour sur le manège de la place, manege.js) : 64.
