@@ -2361,7 +2361,7 @@ export const CARNET = {
     tvFaits: { titre: 'Jamais les mains dans les poches', texte: 'Faire et refaire les travaux du domaine.' },
     // le village
     caves: { titre: 'Sous le coteau', texte: 'Faire un tour dans le petit train des carriers.' },
-    galerie: { titre: 'La dernière niche', texte: 'Trouver ce que cache la galerie murée de la rive sud.' },
+    galerie: { titre: 'La dernière niche', texte: 'Trouver ce que cache la galerie murée de la rive sud.', indice: 'Dans la falaise, un mur sonne creux.' },
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
     solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
