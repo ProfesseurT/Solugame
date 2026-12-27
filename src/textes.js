@@ -119,6 +119,18 @@ export const CONSIGNE_RETOUR = 'Tout est fait dehors. La suite se passe dans Vit
 // la nuit, l'écran Tournée : les clients sont fermés (outils.js : HORAIRES)
 export const CONSIGNE_NUIT = 'Il fait nuit : les clients sont fermés. La tournée reprend demain matin, dès 7 h.';
 
+// la maison : ce que font le lit et le canapé (dit une fois, en entrant), pourquoi on ne s'assoit pas maintenant (main.js : refusCanape)
+const reposTxt = txt => [{ qui: '', txt }];
+export const REPOS = {
+  premiere: reposTxt('Chez moi. Au lit, je me réveille à 7 h le lendemain. Sur le canapé, je me relève trois heures après.'),
+  pose: h => reposTxt(`Je me pose un moment. Debout à ${h}.`),
+  appel: reposTxt('Pas maintenant : je suis au téléphone.'),
+  livraison: reposTxt('Pas le canapé maintenant : un client attend ses cartons. Trois heures de plus, et je suis en retard.'),
+  enCours: reposTxt('Pas le canapé maintenant : je finis d\'abord ce que j\'ai commencé.'),
+  jourJ: reposTxt('Pas le temps de m\'asseoir : les portes ouvertes, c\'est aujourd\'hui, jusqu\'à 21 h.'),
+  veille: reposTxt('Pas le temps de m\'asseoir : demain, ce sont les portes ouvertes, et la cour n\'est pas prête.'),
+  demain: reposTxt('Trop tard pour le canapé : demain, ce sont les portes ouvertes. Au lit !'),
+};
 export const DIALOGUES = {
   intro: [{ qui: '', txt: '17 h 40. La journée n\'est pas finie.' }],
   appel: {
