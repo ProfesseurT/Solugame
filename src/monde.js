@@ -3,9 +3,10 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import { blancDe, HABITATIONS } from './blancs.js'; // les maisons blanches
+import { halleChai, bureauChai, LUMIERE_CHAI, LUMIERE_BUREAU } from './chai-interieur.js'; // l'intérieur du chai
 import { construireCaves } from './caves.js'; // les caves de tuffeau, celle qu'on visite
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, MAT_CHAI, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -1556,7 +1557,7 @@ export function* construireMonde(scene, col, opts) {
     // y passe, Teddy, 25/11/2026)
     L.push(B(20.6, h, 0.4, TUF, 2.7, h / 2, -5.8), B(0.4, h, 11.2, TUF, 12.8, h / 2, 0), B(0.4, h, 11.2, TUF, -7.4, h / 2, 0));
     L.push(B(5.8, h, 0.4, TUF, -4.7, h / 2, 5.8), B(11.2, h, 0.4, TUF, 7.4, h / 2, 5.8), B(3.6, h - 5.0, 0.4, TUF, 0, 5.0 + (h - 5.0) / 2, 5.8));
-    L.push(B(0.36, 5.1, 0.16, '#d8cbb0', -1.98, 2.55, 6.06), B(0.36, 5.1, 0.16, '#d8cbb0', 1.98, 2.55, 6.06), B(4.32, 0.36, 0.16, '#d8cbb0', 0, 5.18, 6.06)); // encadrement de pierre
+    L.push(B(0.37, 5.1, 0.16, '#d8cbb0', -1.975, 2.55, 6.06), B(0.37, 5.1, 0.16, '#d8cbb0', 1.975, 2.55, 6.06), B(4.32, 0.37, 0.16, '#d8cbb0', 0, 5.175, 6.06)); // encadrement de pierre (1 cm dans le passage : pas à fleur du bout des murs)
     L.push(B(5.4, h, 7.2, TUF, -10.3, h / 2, -2.4));            // derrière la pièce
     L.push(B(5.4, h - H, 4.8, TUF, -10.3, H + (h - H) / 2, 3.6)); // au-dessus d'elle
     L.push(B(0.3, H, 4.8, TUF, -12.85, H / 2, 3.6));            // pignon sud
@@ -1585,166 +1586,17 @@ export function* construireMonde(scene, col, opts) {
     const ph = col.boite(-75.7, -64.7, -71.2, -59.6); ph.haut = true; ph.fantome = true;
     plan.push({ t: 'b', x0: -76, z0: -65, x1: -64, z1: -39 });
     contact.jupe(-76.07, -65.07, -63.93, -38.93, 1.7, 0.5);
-    /* -- le chai lui-même (coordonnées monde) : une halle de x -75,6 à -64,4 et de z -59,2 à -39,4, où l'on entre en véhicule
-       par la grande porte (z de -53,8 à -50,2). Sol de béton et sa rigole, fermes de la charpente, suspensions ; cuves
-       inox le long du mur du fond, barriques sur leurs chantiers, pressoir pneumatique, égrappoir, pompe et tuyaux,
-       établi, palettes. La palette des commandes du jour (lieux.palette) à droite de l'endroit où le véhicule s'arrête. */
-    const H2 = [], INOX = '#a3aab2', JOINT = '#757c85', CHENE = '#8a5a34', FER = '#2f3034', BETON = '#8f8a80';
-    // un plafond de planches sous la toiture (le comble n'est pas dans la zone éclairée de dedans)
-    H2.push(B(11.2, 0.04, 19.8, '#6e5a44', -70, 6.1, -49.3));
-    H2.push(B(11.2, 0.06, 19.8, BETON, -70, 0.03, -49.3), B(0.18, 0.065, 15, '#5f5b55', -66.8, 0.035, -50));
-    // murs enduits à la chaux, côté intérieur (l'enduit se salit et tombe en pied de mur : modeles.js)
-    for (const [x, z, lx, lz] of [[-75.58, -56.5, 0.02, 5.4], [-75.58, -44.8, 0.02, 10.8], [-64.42, -49.3, 0.02, 19.8], [-70, -59.18, 11.2, 0.02], [-70, -39.42, 11.2, 0.02]]) H2.push(B(lx, 6.15, lz, '#e6d4b0', x, 3.075, z));
-    H2.push(B(0.02, 1.15, 3.6, '#e6d4b0', -75.58, 5.575, -52));
-    for (const z of [-57, -52.5, -48, -43.5]) H2.push(B(11.2, 0.28, 0.24, '#6b4a30', -70, 5.85, z)); // entraits de la charpente
-    for (const z of [-56.5, -51.5, -46.5, -41.5]) H2.push(C(0.01, 0.01, 0.8, 4, FER, -70, 5.45, z), C(0.06, 0.32, 0.24, 10, FER, -70, 4.98, z), C(0.14, 0.14, 0.04, 8, '#ffe1a0', -70, 4.86, z));
-    // cuves inox : fût, chapeau conique et son trou d'homme, pieds, porte basse, vanne ; le tube de niveau (le vin à sa
-    // hauteur), l'ardoise de la cuvée à la craie, la plaque du numéro ; une flaque sous la vanne ; l'échelle sur l'une
-    const cuves = [-57.6, -54.3, -51, -47.7, -44.4], NIVEAU = [2.75, 1.9, 3.05, 1.25, 2.4];
-    cuves.forEach((z, i) => {
-      H2.push(C(0.9, 0.9, 3.0, 14, INOX, -65.6, 2.0, z), C(0.12, 0.9, 0.45, 14, INOX, -65.6, 3.72, z), C(0.9, 0.55, 0.3, 14, INOX, -65.6, 0.35, z));
-      for (const y of [1.15, 2.55, 3.48]) H2.push(C(0.915, 0.915, 0.04, 14, JOINT, -65.6, y, z)); // cordons de soudure
-      for (const [dx, dz] of [[0.55, 0.55], [-0.55, 0.55], [0.55, -0.55], [-0.55, -0.55]]) H2.push(B(0.07, 0.5, 0.07, INOX, -65.6 + dx, 0.25, z + dz));
-      H2.push(B(0.06, 0.5, 0.42, '#8e959c', -66.48, 1.0, z), C(0.05, 0.05, 0.22, 6, '#8e959c', -66.6, 0.62, z, 'x'), C(0.07, 0.07, 0.03, 8, '#c0392b', -66.72, 0.62, z, 'x'));
-      H2.push(B(0.32, 0.16, 0.012, '#f1e8d2', -66.5, 2.4, z, Math.PI / 2)); // plaque : numéro de la cuve
-      H2.push(C(0.2, 0.22, 0.1, 12, INOX, -65.6, 3.99, z), B(0.2, 0.03, 0.03, FER, -65.6, 4.06, z)); // trou d'homme du haut, sa poignée
-      // le tube de niveau, transparent, et le vin dedans ; ses deux raccords
-      const xt = -66.47, zt = z + 0.42, n = NIVEAU[i];
-      H2.push(B(0.028, 2.6, 0.028, '#d4dade', xt, 1.95, zt), B(0.034, n - 0.66, 0.034, '#5a1a24', xt, 0.66 + (n - 0.66) / 2, zt));
-      for (const y of [0.66, 3.25]) H2.push(B(0.12, 0.05, 0.05, INOX, xt + 0.06, y, zt));
-      // l'ardoise : la cuvée à la craie (trois traits)
-      H2.push(B(0.014, 0.3, 0.42, '#2b2f2c', -66.52, 1.72, z - 0.04));
-      for (const [y, l] of [[1.8, 0.3], [1.72, 0.22], [1.64, 0.26]]) H2.push(B(0.006, 0.022, l, '#e8e4d8', -66.53, y, z - 0.04 - (0.3 - l) / 2));
-      H2.push(C(0.34, 0.34, 0.004, 12, '#77726a', -66.85, 0.064, z));
-      if (i === 2) { // l'échelle : deux montants, des barreaux, deux crochets sur le bord du chapeau
-        const ex = -66.7, ez = z - 0.45;
-        for (const dz of [-0.21, 0.21]) H2.push(B(0.045, 3.72, 0.05, FER, ex, 1.86, ez + dz), B(0.36, 0.045, 0.05, FER, ex + 0.16, 3.68, ez + dz));
-        for (let y = 0.28; y < 3.6; y += 0.3) H2.push(B(0.035, 0.035, 0.42, FER, ex, y, ez));
-      }
-    });
-    // la thermorégulation : deux conduites le long du mur, derrière les cuves (l'eau froide, l'eau chaude), un départ vers
-    // le chapeau de chaque cuve
-    for (const [y, c, dz] of [[4.42, '#3b6ea5', -0.09], [4.58, '#a5392d', 0.09]]) {
-      H2.push(C(0.04, 0.04, 15.6, 6, c, -64.56, y, -51.0, 'z'));
-      for (const z of cuves) H2.push(C(0.028, 0.028, 0.64, 6, c, -64.88, y, z + dz, 'x', 0, 0), C(0.028, 0.028, y - 3.78, 6, c, -65.2, (y + 3.78) / 2, z + dz, 'y', 0, 1), C(0.045, 0.045, 0.06, 8, '#c9a55a', -65.2, y - 0.25, z + dz), S(0.03, c, -65.2, y, z + dz));
-    }
-    // les barriques sur leur chantier, contre le pignon : deux madriers, onze couchées, dix par-dessus, dans les creux ; la
-    // bonde et la cuvée à la craie sur le fond de celles du dessus
-    H2.push(B(8.4, 0.12, 0.12, '#5a3f2b', -70.65, 0.06, -40.55), B(8.4, 0.12, 0.12, '#5a3f2b', -70.65, 0.06, -40.05));
-    for (let i = 0; i < 11; i++) H2.push(deplacer(geoBarrique('z'), -74.4 + i * 0.74, 0.47, -40.3));
-    for (let i = 0; i < 10; i++) {
-      const x = -74.03 + i * 0.74;
-      H2.push(deplacer(geoBarrique('z'), x, 1.064, -40.3), C(0.035, 0.035, 0.06, 6, i % 3 ? '#5a3f2b' : '#e8e4d8', x, 1.41, -40.3));
-      H2.push(B(0.16 + (i % 3) * 0.03, 0.022, 0.006, '#e8e4d8', x, 1.1, -40.78), B(0.1, 0.022, 0.006, '#e8e4d8', x - 0.02, 1.04, -40.78));
-    }
-    // pressoir pneumatique : la cuve couchée sur son bâti, sa porte, la trémie, le tableau de commande
-    const PX = -68.6, PZ = -42.7;
-    H2.push(C(0.82, 0.82, 2.9, 14, INOX, PX, 1.55, PZ, 'x'), B(3.2, 0.12, 1.3, FER, PX, 0.55, PZ));
-    for (const x of [PX - 1.1, PX + 1.1]) H2.push(C(0.835, 0.835, 0.05, 14, JOINT, x, 1.55, PZ, 'x'));
-    for (const dx of [-1.3, 1.3]) for (const dz of [-0.5, 0.5]) H2.push(B(0.1, 0.55, 0.1, FER, PX + dx, 0.27, PZ + dz));
-    H2.push(B(0.7, 0.5, 0.05, '#8e959c', PX, 2.1, PZ + 0.8), B(1.0, 0.5, 0.9, INOX, PX, 2.6, PZ), B(0.4, 0.6, 0.25, '#e8e4d8', PX + 1.9, 1.0, PZ + 1.0), B(0.3, 0.2, 0.02, '#2b2b30', PX + 1.9, 1.1, PZ + 1.13));
-    for (const [dx, c] of [[-0.08, '#2f9e63'], [0.08, '#c0392b']]) H2.push(C(0.025, 0.025, 0.02, 8, c, PX + 1.9 + dx, 0.85, PZ + 1.13, 'z'));
-    // égrappoir-fouloir sur roues
-    H2.push(B(1.4, 0.6, 0.7, INOX, -73.6, 0.75, -41.9), B(1.5, 0.35, 0.9, INOX, -73.6, 1.2, -41.9));
-    for (const dx of [-0.55, 0.55]) H2.push(C(0.16, 0.16, 0.08, 8, FER, -73.6 + dx, 0.16, -41.45, 'z'));
-    // la pompe à vin sur son chariot : moteur rouge, corps inox, deux roues, la poignée, le coffret ; un tuyau jusqu'à la
-    // vanne de la quatrième cuve, l'autre enroulé par terre
-    {
-      const X = -67.6, Z = -46.1, TV = '#b8543a';
-      H2.push(B(0.9, 0.05, 0.5, FER, X, 0.3, Z));
-      for (const dz of [-0.28, 0.28]) H2.push(C(0.15, 0.15, 0.06, 10, '#1e1e22', X - 0.28, 0.15, Z + dz, 'z'), C(0.06, 0.06, 0.07, 8, '#9aa1a8', X - 0.28, 0.15, Z + dz, 'z'));
-      H2.push(B(0.05, 0.25, 0.05, FER, X + 0.38, 0.17, Z));
-      H2.push(C(0.17, 0.17, 0.44, 12, '#c0392b', X + 0.1, 0.52, Z, 'x'), C(0.18, 0.18, 0.04, 12, '#8e2a22', X + 0.33, 0.52, Z, 'x'));
-      H2.push(C(0.14, 0.14, 0.22, 12, INOX, X - 0.24, 0.5, Z, 'x'), C(0.05, 0.05, 0.16, 8, INOX, X - 0.3, 0.68, Z), C(0.05, 0.05, 0.16, 8, INOX, X - 0.18, 0.68, Z - 0.12, 'z'));
-      for (const dz of [-0.2, 0.2]) H2.push(B(0.03, 0.55, 0.03, FER, X + 0.44, 0.58, Z + dz));
-      H2.push(B(0.03, 0.03, 0.43, FER, X + 0.44, 0.86, Z), B(0.16, 0.2, 0.12, '#e8e4d8', X + 0.12, 0.8, Z), C(0.02, 0.02, 0.02, 8, '#2f9e63', X + 0.12, 0.84, Z + 0.065, 'z'));
-      tuyau(H2, [[X - 0.3, 0.76, Z], [X - 0.34, 0.6, Z + 0.22], [X - 0.38, 0.1, Z + 0.45], [X - 0.75, 0.1, Z + 0.75], [X - 1.35, 0.1, Z + 0.9], [-69.6 + 0.6, 0.1, -45.1]], 0.045, TV);
-      rouleau(H2, -69.6, 0.1, -45.1, 0.6, 0.045, TV, 'y', 2);
-      tuyau(H2, [[X - 0.18, 0.76, Z - 0.2], [X - 0.2, 0.5, Z - 0.45], [X - 0.15, 0.1, Z - 0.75], [X + 0.25, 0.1, Z - 1.1], [X + 0.6, 0.1, Z - 1.45], [-66.88, 0.3, -47.66], [-66.76, 0.62, -47.7]], 0.045, TV);
-    }
-    // un tuyau enroulé, accroché au pignon au-dessus des barriques ; un autre au mur, près de la porte
-    H2.push(B(0.08, 0.08, 0.3, FER, -72.2, 2.98, -39.57), B(0.08, 0.08, 0.3, FER, -74.9, 2.6, -39.57));
-    rouleau(H2, -72.2, 2.52, -39.5, 0.45, 0.045, '#b8543a', 'z', 2, -1);
-    rouleau(H2, -74.9, 2.15, -39.5, 0.4, 0.04, '#d9dcd2', 'z', 2, -1);
-    // l'établi et ses outils, les seaux ; les palettes de cartons vides pliés ; la palette des commandes du jour
-    H2.push(B(0.7, 0.06, 2.2, '#9a7b55', -75.15, 0.9, -57.2), B(0.06, 0.9, 0.06, '#6b4a30', -74.9, 0.45, -58.2), B(0.06, 0.9, 0.06, '#6b4a30', -74.9, 0.45, -56.2), B(0.04, 1.0, 2.2, '#8d7c66', -75.5, 1.55, -57.2));
-    for (let i = 0; i < 5; i++) H2.push(B(0.05, 0.25 + (i % 2) * 0.1, 0.05, ['#c0392b', '#2b2b30', '#c9a55a'][i % 3], -75.45, 1.6, -58 + i * 0.35));
-    H2.push(B(0.3, 0.16, 0.5, '#c0392b', -75.15, 1.01, -57.75), B(0.06, 0.18, 0.1, '#2b2b30', -75.15, 1.02, -56.7), C(0.05, 0.05, 0.12, 8, '#c9a55a', -75.0, 0.99, -56.95)); // la caisse à outils, le bec verseur, l'entonnoir
-    for (const z of [-56.4, -57.6]) H2.push(C(0.15, 0.13, 0.3, 8, ['#2e86de', '#e0b13a'][z < -57 ? 1 : 0], -73.9, 0.15, z));
-    for (const [x, z] of [[-73.2, -58.2], [-71.8, -58.2]]) {
-      H2.push(B(1.2, 0.14, 1.0, '#9a7b55', x, 0.07, z)); // palette de cartons vides, pliés en piles
-      for (let k = 0; k < 3; k++) for (const dx of [-0.29, 0.29]) for (const dz of [-0.24, 0.24]) H2.push(B(0.56, 0.32, 0.46, (k + (dx > 0) + (dz > 0)) % 2 ? '#b98a55' : '#ad7f4c', x + dx, 0.31 + k * 0.33, z + dz));
-    }
-    H2.push(B(1.2, 0.14, 1.0, '#9a7b55', -71.4, 0.07, -48.1)); // la palette du jour (lieux.palette)
-    // les deux palettes des commandes hors tournée, à l'ouest de celle du jour (main.js : paletteHors)
-    H2.push(B(1.2, 0.14, 1.0, '#9a7b55', -72.85, 0.07, -48.1), B(1.2, 0.14, 1.0, '#9a7b55', -74.3, 0.07, -48.1));
-    // au mur du bureau : le tableau des cuves à la craie ; le lave-mains inox, son robinet, l'essuie-mains ; l'enrouleur
-    // d'eau ; la raclette et le balai appuyés au mur ; une grille d'évacuation au sol
-    H2.push(B(1.7, 1.05, 0.03, '#6b4a30', -71.5, 1.95, -59.15), B(1.6, 0.95, 0.03, '#2b2f2c', -71.5, 1.95, -59.13));
-    for (let k = 0; k < 5; k++) { const y = 2.3 - k * 0.17; H2.push(B(0.22, 0.03, 0.006, '#e8e4d8', -72.12, y, -59.11), B(0.5 + ((k * 37) % 5) * 0.08, 0.025, 0.006, '#e8e4d8', -71.55, y, -59.11), B(0.18, 0.025, 0.006, k === 1 ? '#e0b12a' : '#e8e4d8', -70.95, y, -59.11)); }
-    H2.push(B(0.9, 0.24, 0.5, INOX, -69.4, 0.86, -58.9), B(0.76, 0.01, 0.36, '#6f767d', -69.4, 0.985, -58.88), B(0.9, 0.32, 0.02, INOX, -69.4, 1.14, -59.15));
-    for (const dx of [-0.4, 0.4]) for (const dz of [-0.2, 0.2]) H2.push(B(0.04, 0.74, 0.04, INOX, -69.4 + dx, 0.37, -58.9 + dz));
-    H2.push(C(0.015, 0.015, 0.3, 6, INOX, -69.4, 1.15, -59.1), B(0.03, 0.03, 0.2, INOX, -69.4, 1.29, -59.0), B(0.08, 0.04, 0.03, '#c0392b', -69.4, 1.12, -59.1));
-    H2.push(B(0.28, 0.32, 0.12, '#e8e4d8', -68.7, 1.55, -59.11), B(0.2, 0.02, 0.02, '#9aa0a6', -68.7, 1.38, -59.05), B(0.08, 0.16, 0.08, '#4a9a5a', -69.75, 1.06, -59.05));
-    // (l'enrouleur : son tambour couché le long du mur, le tuyau vert enroulé, deux joues, la platine, la manivelle)
-    H2.push(B(0.36, 0.12, 0.04, '#5d6b78', -67.75, 1.2, -59.16), C(0.2, 0.2, 0.18, 14, '#2f6b3a', -67.75, 1.2, -58.97, 'x', 0, 0));
-    for (const dx of [-0.1, 0.1]) H2.push(C(0.25, 0.25, 0.02, 14, '#8d9196', -67.75 + dx, 1.2, -58.97, 'x'), B(0.02, 0.06, 0.2, '#5d6b78', -67.75 + dx, 1.2, -59.06));
-    H2.push(C(0.02, 0.02, 0.32, 6, '#e0b12a', -67.75, 1.2, -58.97, 'x'), B(0.02, 0.14, 0.02, '#e0b12a', -67.58, 1.14, -58.97));
-    tuyau(H2, [[-67.75, 1.0, -58.95], [-67.72, 0.55, -58.85], [-67.65, 0.1, -58.7], [-67.9, 0.1, -58.3], [-68.2, 0.1, -58.4]], 0.022, '#2f6b3a');
-    tuyau(H2, [[-70.62, 0.09, -58.72], [-70.62, 1.45, -59.12]], 0.013, '#9a7b55'); H2.push(B(0.45, 0.07, 0.05, '#2b2b30', -70.62, 0.07, -58.7));
-    tuyau(H2, [[-70.25, 0.2, -58.8], [-70.25, 1.5, -59.12]], 0.013, '#9a7b55'); H2.push(B(0.3, 0.18, 0.08, '#c9a55a', -70.25, 0.13, -58.75));
-    H2.push(B(0.3, 0.008, 0.3, '#3a3a3e', -69.4, 0.064, -58.2));
-    for (let k = -2; k <= 2; k++) H2.push(B(0.26, 0.01, 0.025, '#8e959c', -69.4, 0.07, -58.2 + k * 0.055));
-    // la rigole le long des cuves : sa grille
-    for (let z = -57.4; z < -42.5; z += 0.25) H2.push(B(0.17, 0.012, 0.03, '#78736b', -66.8, 0.07, z));
-    // au mur de la porte : l'armoire électrique et ses gaines, le détecteur de gaz carbonique (au ras du sol : le gaz est
-    // lourd), l'extincteur et son panneau ; les étagères des produits du chai ; le ventilateur d'extraction en haut
-    H2.push(B(0.16, 0.85, 0.6, '#d9dcdf', -75.5, 1.6, -54.7), B(0.012, 0.8, 0.008, '#9aa0a6', -75.415, 1.6, -54.7), B(0.012, 0.12, 0.12, '#e0b12a', -75.415, 1.85, -54.55), B(0.02, 0.06, 0.03, '#2b2b30', -75.41, 1.6, -54.47));
-    for (const dz of [-0.18, 0, 0.18]) H2.push(B(0.05, 3.75, 0.05, '#9aa0a6', -75.52, 3.9, -54.7 + dz));
-    H2.push(B(0.05, 0.05, 10.0, '#9aa0a6', -75.52, 5.6, -50.3));
-    H2.push(B(0.06, 0.16, 0.11, '#e8e4d8', -75.53, 0.45, -54.0), B(0.065, 0.03, 0.03, '#c0392b', -75.5, 0.5, -54.0));
-    H2.push(C(0.085, 0.085, 0.5, 10, '#c0392b', -75.45, 0.95, -49.55), B(0.06, 0.1, 0.06, '#2b2b30', -75.45, 1.25, -49.55), B(0.04, 0.3, 0.04, '#2b2b30', -75.38, 1.0, -49.45), B(0.03, 0.06, 0.14, '#5d6b78', -75.55, 1.15, -49.55));
-    H2.push(B(0.012, 0.26, 0.2, '#c0392b', -75.56, 1.65, -49.55), B(0.014, 0.12, 0.07, '#f1e8d2', -75.555, 1.65, -49.55));
-    {
-      const X = -75.3, Z = -47.9, h = 1.9;
-      for (const dx of [-0.22, 0.22]) for (const dz of [-0.95, 0.95]) H2.push(B(0.035, h, 0.035, '#5d6b78', X + dx, h / 2, Z + dz));
-      for (const y of [0.12, 0.62, 1.12, 1.62]) H2.push(B(0.5, 0.025, 1.94, '#8d9196', X, y, Z));
-      // dessus : bidons, sacs, cartons des produits du chai (levures, tanins, bentonite, sulfites), pots
-      for (const [y, items] of [[0.14, [[-0.6, 0.36, 0.34, '#f1e8d2'], [-0.15, 0.36, 0.34, '#f1e8d2'], [0.45, 0.3, 0.5, '#e8e4d8']]], [0.64, [[-0.65, 0.3, 0.3, '#2e86de'], [-0.25, 0.3, 0.3, '#2e86de'], [0.2, 0.22, 0.25, '#c9a55a'], [0.6, 0.22, 0.25, '#c9a55a']]], [1.14, [[-0.6, 0.2, 0.2, '#e0b13a'], [-0.3, 0.2, 0.2, '#e0b13a'], [0.1, 0.26, 0.3, '#ad7f4c'], [0.55, 0.26, 0.3, '#b98a55']]], [1.64, [[-0.55, 0.18, 0.22, '#f1e8d2'], [-0.2, 0.18, 0.22, '#d9dcdf'], [0.35, 0.22, 0.36, '#ad7f4c']]]])
-        for (const [dz, hh, w, c] of items) H2.push(B(0.36, hh, w, c, X + 0.02, y + 0.015 + hh / 2, Z + dz));
-    }
-    H2.push(B(0.6, 0.6, 0.06, '#9aa0a6', -67.6, 5.1, -39.46), C(0.24, 0.24, 0.05, 12, '#2b2b30', -67.6, 5.1, -39.5, 'z'));
-    H2.push(B(0.42, 0.05, 0.012, '#5d6b78', -67.6, 5.1, -39.53), B(0.05, 0.42, 0.012, '#5d6b78', -67.6, 5.1, -39.53));
-    // une palette de bouteilles vides, filmée (couches de verre et intercalaires) ; un fût debout pour goûter : deux
-    // bouteilles, trois verres, le crachoir
-    {
-      const X = -74.75, Z = -44.0;
-      H2.push(B(1.2, 0.14, 1.0, '#9a7b55', X, 0.07, Z));
-      for (let k = 0; k < 4; k++) H2.push(B(1.14, 0.3, 0.96, '#2c4a36', X, 0.31 + k * 0.32, Z), B(1.17, 0.02, 0.99, '#c9a46a', X, 0.47 + k * 0.32, Z));
-      H2.push(B(1.18, 0.04, 1.0, '#d8e2dc', X, 1.42, Z));
-      H2.push(deplacer(geoBarrique('y'), -73.1, 0.475, -45.7));
-      for (const [dx, dz] of [[-0.08, 0.05], [0.06, -0.08]]) H2.push(C(0.037, 0.037, 0.2, 8, '#1f3b2a', -73.1 + dx, 1.05, -45.7 + dz), C(0.014, 0.022, 0.08, 6, '#1f3b2a', -73.1 + dx, 1.19, -45.7 + dz), C(0.016, 0.016, 0.03, 6, '#5b1424', -73.1 + dx, 1.245, -45.7 + dz));
-      for (const [dx, dz] of [[0.14, 0.12], [-0.16, -0.12], [0.18, -0.1]]) H2.push(C(0.03, 0.022, 0.07, 8, '#cfdde3', -73.1 + dx, 1.07, -45.7 + dz), C(0.004, 0.004, 0.06, 4, '#cfdde3', -73.1 + dx, 1.0, -45.7 + dz), C(0.025, 0.025, 0.005, 8, '#cfdde3', -73.1 + dx, 0.955, -45.7 + dz));
-      H2.push(C(0.13, 0.1, 0.22, 10, INOX, -72.55, 0.11, -45.55));
-    }
-    // les fenêtres, vues de dedans (le jour derrière) : leur cadre de bois, l'appui
-    for (const [x, z, s] of [...[-56.5, -45.5, -41.2].map(z => [-75.59, z, 1]), ...[-58.3, -54, -49.7, -45.3, -41].map(z => [-64.41, z, -1])]) {
-      H2.push(B(0.03, 1.1, 0.74, '#3d5f8e', x, 1.75, z));
-      for (const dz of [-0.4, 0.4]) H2.push(B(0.05, 1.2, 0.06, '#8d7c66', x + s * 0.02, 1.75, z + dz));
-      for (const y of [1.17, 2.33]) H2.push(B(0.05, 0.06, 0.86, '#8d7c66', x + s * 0.02, y, z));
-      H2.push(B(0.02, 1.1, 0.03, '#8d7c66', x + s * 0.025, 1.75, z), B(0.16, 0.04, 0.9, '#d8cbb0', x + s * 0.08, 1.14, z));
-    }
-    dallesDe(H2); // (le sol de béton de la halle, la rigole)
-    const halle = new THREE.Mesh(fusion(H2), MAT);
-    halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // dedans, le soleil est coupé (definirInterieur) : l'ombre du toit ne compte qu'au-dessus des murs
-    scene.add(halle);
+    /* -- le chai lui-même (28/12/2026 : chai-interieur.js, sa fiche) : une halle de x -75,6 à -64,4 et de z -59,2 à -39,4, où
+       l'on entre en véhicule par la grande porte (z de -53,8 à -50,2). La palette des commandes du jour (lieux.palette) à
+       droite de l'endroit où le véhicule s'arrête. */
+    const H9 = halleChai();
+    dallesDe([B(11.2, 0.06, 19.8, '#8f8a80', -70, 0.03, -49.3)]); // (le sol de béton de la halle, où l'on pose les pieds)
+    const halle = new THREE.Mesh(H9.geo, MAT_CHAI);
+    halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // (le soleil n'y entre que par la porte et les fenêtres : definirInterieur, chai)
+    halle.add(H9.ecrits, H9.luit); scene.add(halle);
     o.halle = halle; // dessiné seulement de près, porte ouverte, ou quand on est dedans (main.js)
-    // ce qui arrête : cuves, chantiers, pressoir, égrappoir, pompe, établi, palettes
-    for (const z of cuves) col.boiteC(-65.6, z, 1.9, 1.9).haut = true;
-    for (const [x0, z0, x1, z1] of [[-75, -40.8, -66.1, -39.4], [-70.2, -43.4, -67.0, -42.0], [-74.4, -42.4, -72.8, -41.4], [-68.1, -46.45, -67.1, -45.75], [-75.6, -58.3, -74.8, -56.1], [-73.8, -58.7, -71.2, -57.7],
-      [-69.9, -59.2, -68.9, -58.6], [-75.6, -48.9, -75.05, -46.9], [-75.4, -44.55, -74.1, -43.45], [-75.6, -55.05, -75.35, -54.35],
-      [-66.95, -41.85, -66.45, -41.55], [-68.0, -59.2, -67.5, -58.75]]) col.boite(x0, z0, x1, z1); // (les deux derniers, lissage du 09/12/2026 : le tableau de commande du pressoir, l'enrouleur d'eau)
-    col.boiteC(-73.1, -45.7, 0.72, 0.72);
+    o.cuve = H9.cuve; halle.userData.lueurs = H9.luit; // (chai.js : majLueurs)
+    for (const [x0, z0, x1, z1, haut] of H9.boites) { const b = col.boite(x0, z0, x1, z1); if (haut) b.haut = true; } // ce qui arrête
     // la grande porte : deux vantaux de planches sur leurs gonds, qui s'ouvrent vers la cour (main.js les anime)
     const vantail = s => {
       const g = new THREE.Group(), L2 = [];
@@ -1757,45 +1609,11 @@ export function* construireMonde(scene, col, opts) {
     };
     o.porteChai = { a: vantail(1), b: vantail(-1), k: 0, col: col.boite(-76.4, -53.8, -75.6, -50.2) }; // épaisse comme le mur : la caméra du dehors ne passe pas entre deux relevés
     o.porteChai.col.haut = true;
-    interieurs.push({ min: [-75.8, -1, -59.4], max: [-64.2, 6.3, -39.2], lampes: [-56.5, -51.5, -46.5, -41.5].map(z => [-70, 5.0, z]) });
+    interieurs.push(LUMIERE_CHAI);
 
 
-    /* -- l'intérieur (coordonnées monde) */
-    const I = [], PLATRE = '#efe4cc', LAMBRIS = '#8d7c66', BOIS = '#6b4a30', SOMBRE = '#5b3a2a';
-    const xF = -75.66, xE = -71.24, zS = -64.66, zN = -59.64, cx = (xF + xE) / 2, cz = (zS + zN) / 2, lx = xE - xF, lz = zN - zS;
-    I.push(B(lx, 0.04, lz, '#9a7b55', cx, 0.02, cz));                                  // parquet
-    I.push(B(lx, 0.02, lz, PLATRE, cx, H - 0.01, cz));                                // plafond
-    for (const z of [-63.9, -62.15, -60.4]) I.push(B(lx, 0.18, 0.16, SOMBRE, cx, H - 0.1, z)); // poutres
-    // murs : plâtre au-dessus d'un lambris de bois ; la façade est percée à la porte et à la fenêtre
-    const mur = (x, z, sx, sz, y0, y1, c) => I.push(B(sx, y1 - y0, sz, c, x, (y0 + y1) / 2, z));
-    for (const [y0, y1, c] of [[0, 0.95, LAMBRIS], [0.95, H, PLATRE]]) {
-      mur(xE, cz, 0.02, lz, y0, y1, c); mur(cx, zN, lx, 0.02, y0, y1, c); mur(cx, zS, lx, 0.02, y0, y1, c);
-      // façade : du pignon à la fenêtre, de la fenêtre à la porte, de la porte au mur nord
-      mur(xF, (zS - 63.33) / 2, 0.02, -63.33 - zS, y0, y1, c);
-      mur(xF, (-62.33 - 61.1) / 2, 0.02, 1.23, y0, y1, c);
-      mur(xF, (-60.1 + zN) / 2, 0.02, zN + 60.1, y0, y1, c);
-      // sous la fenêtre et au-dessus, au-dessus de la porte
-      if (y0 < 1.08) mur(xF, -62.83, 0.02, 1.0, y0, Math.min(y1, 1.08), c);
-      if (y1 > 2.42) mur(xF, -62.83, 0.02, 1.0, Math.max(y0, 2.42), y1, c);
-      if (y1 > PH) mur(xF, -60.6, 0.02, 1.0, Math.max(y0, PH), y1, c);
-    }
-    // plinthes et cimaise
-    I.push(B(0.03, 0.05, lz, SOMBRE, xE - 0.02, 0.97, cz), B(lx, 0.05, 0.03, SOMBRE, cx, 0.97, zN - 0.02), B(lx, 0.05, 0.03, SOMBRE, cx, 0.97, zS + 0.02));
-    // fenêtre : le jour dehors, son cadre, son appui
-    I.push(B(0.02, 1.1, 0.78, '#dcecf3', xF - 0.03, 1.75, -62.83));
-    I.push(B(0.06, 0.08, 1.0, '#efe7d6', xF + 0.02, 2.4, -62.83), B(0.06, 0.08, 1.0, '#efe7d6', xF + 0.02, 1.1, -62.83));
-    I.push(B(0.06, 1.34, 0.08, '#efe7d6', xF + 0.02, 1.75, -63.29), B(0.06, 1.34, 0.08, '#efe7d6', xF + 0.02, 1.75, -62.37), B(0.06, 1.1, 0.04, '#efe7d6', xF + 0.02, 1.75, -62.83));
-    I.push(B(0.2, 0.05, 1.1, '#efe7d6', xF + 0.09, 1.05, -62.83));
-    // encadrement de la porte
-    I.push(B(0.06, PH + 0.08, 0.084, BOIS, xF + 0.03, (PH + 0.08) / 2, -61.138), B(0.06, PH + 0.08, 0.084, BOIS, xF + 0.03, (PH + 0.08) / 2, -60.062), // (2 mm dans le passage : pas à fleur du bout des murs)
-      B(0.06, 0.08, 1.16, BOIS, xF + 0.03, PH + 0.04, -60.6));
-    // le bureau en bois, contre le mur est : plateau, pieds, caisson ; le portable ouvert, une lampe, une tasse, des papiers
-    const DX = -71.63, DZ = -62.6;
-    I.push(B(0.76, 0.05, 1.6, BOIS, DX, 0.755, DZ));
-    for (const [x, z] of [[-71.97, -63.36], [-71.3, -63.36], [-71.97, -61.84], [-71.3, -61.84]]) I.push(B(0.05, 0.73, 0.05, SOMBRE, x, 0.365, z));
-    // caisson à tiroirs : deux façades et leurs poignées, côté chaise
-    I.push(B(0.6, 0.52, 0.42, SOMBRE, -71.6, 0.46, -63.1));
-    for (const y of [0.6, 0.36]) I.push(B(0.02, 0.2, 0.38, '#4a3324', -71.91, y, -63.1), B(0.02, 0.03, 0.12, '#c9a86a', -71.925, y + 0.04, -63.1));
+    /* -- l'intérieur du bureau (coordonnées monde ; ses formes : chai-interieur.js `bureauChai`) */
+    const xF = -75.66, xE = -71.24, zS = -64.66, zN = -59.64, cx = (xF + xE) / 2, cz = (zS + zN) / 2, lx = xE - xF, lz = zN - zS, DZ = -62.6, EX0 = -75.1, EX1 = -73.3;
     // le portable : socle (clavier côté chaise), écran levé ; un maillage à part, enfant de la pièce (le jour des portes
     // ouvertes, on l'emporte sur le parvis : mission 4, main.js)
     const PORTABLE = [B(0.24, 0.018, 0.33, '#2b2d33', -71.86, 0.789, DZ)];
@@ -1804,50 +1622,12 @@ export function* construireMonde(scene, col, opts) {
       for (const g of [ecran, dalle]) g.rotateZ(-0.26);
       PORTABLE.push(deplacer(ecran, -71.715, 0.9, DZ), deplacer(dalle, -71.725, 0.9, DZ));
     }
-    I.push(C(0.07, 0.08, 0.03, 10, '#2b2b30', -71.45, 0.795, -61.95), C(0.012, 0.012, 0.38, 5, '#2b2b30', -71.45, 0.97, -61.95));
-    I.push(C(0.05, 0.11, 0.12, 10, '#7d2333', -71.55, 1.14, -61.98), C(0.045, 0.045, 0.02, 8, '#ffe1a0', -71.55, 1.08, -61.98));
-    I.push(C(0.04, 0.04, 0.09, 8, '#f4f1ea', -71.45, 0.825, -63.1), B(0.3, 0.006, 0.21, '#f7f5ef', -71.55, 0.783, -62.05, 0.25), B(0.3, 0.006, 0.21, '#f2eee2', -71.52, 0.788, -62.1, 0.4));
-    // la chaise (on s'y assoit face au portable)
-    I.push(B(0.46, 0.06, 0.46, '#3b3f48', -72.6, 0.47, DZ), B(0.05, 0.52, 0.42, '#3b3f48', -72.85, 0.8, DZ), C(0.025, 0.025, 0.4, 6, '#2a2b30', -72.6, 0.24, DZ));
-    I.push(B(0.56, 0.03, 0.05, '#2a2b30', -72.6, 0.05, DZ), B(0.05, 0.03, 0.56, '#2a2b30', -72.6, 0.05, DZ));
-    // étagère au mur sud : classeurs, bouteilles ; caisse de vin au pied
-    const EX0 = -75.1, EX1 = -73.3, EZ = zS + 0.19;
-    I.push(B(0.03, 2.0, 0.36, BOIS, EX0, 1.0, EZ), B(0.03, 2.0, 0.36, BOIS, EX1, 1.0, EZ));
-    for (const y of [0.42, 0.86, 1.3, 1.74, 2.0]) I.push(B(EX1 - EX0, 0.03, 0.36, BOIS, (EX0 + EX1) / 2, y, EZ));
-    const CLASSEURS = ['#8e2a3b', '#2e5a87', '#3a7a4a', '#e0b13a', '#5e596a'];
-    for (const [y, n0] of [[0.875, 0], [1.315, 3]]) for (let i = 0; i < 14; i++) I.push(B(0.065, 0.32, 0.27, CLASSEURS[(i + n0) % 5], EX0 + 0.1 + i * 0.075, y + 0.16, EZ + 0.02));
-    for (let i = 0; i < 6; i++) I.push(C(0.036, 0.036, 0.22, 8, '#1f3b2a', EX0 + 0.2 + i * 0.26, 1.865, EZ), C(0.014, 0.02, 0.09, 6, '#1f3b2a', EX0 + 0.2 + i * 0.26, 2.02, EZ));
-    for (let i = 0; i < 5; i++) I.push(B(0.3, 0.2, 0.22, CLASSEURS[(i + 2) % 5], EX0 + 0.22 + i * 0.34, 0.535, EZ + 0.03));
-    I.push(B(0.52, 0.3, 0.34, '#9a7b55', -73.95, 0.15, zS + 0.72));
-    for (let i = 0; i < 6; i++) I.push(C(0.016, 0.016, 0.08, 6, '#1f3b2a', -74.13 + (i % 3) * 0.18, 0.33, zS + 0.64 + Math.floor(i / 3) * 0.16));
-    // classeur métallique près de la fenêtre, plante dans le coin nord-est, portemanteau et veste
-    I.push(B(0.46, 1.1, 0.5, '#8d949c', -75.38, 0.55, -63.92));
-    for (const y of [0.3, 0.62, 0.94]) I.push(B(0.02, 0.012, 0.36, '#5f656d', -75.14, y, -63.92), B(0.02, 0.04, 0.12, '#c9ccd1', -75.14, y - 0.08, -63.92));
-    I.push(C(0.17, 0.13, 0.32, 8, '#b5532e', -71.62, 0.16, -60.05));
-    for (const [x, y, z, r] of [[-71.62, 0.62, -60.05, 0.22], [-71.5, 0.82, -60.12, 0.16], [-71.72, 0.78, -59.98, 0.15]]) I.push(S(r, '#4f7a32', x, y, z, 1, 1.2, 1, 1));
-    I.push(C(0.022, 0.022, 1.75, 6, SOMBRE, -72.55, 0.875, -59.95), C(0.2, 0.2, 0.03, 8, SOMBRE, -72.55, 0.015, -59.95));
-    I.push(B(0.36, 0.62, 0.14, '#2e4a3a', -72.55, 1.34, -59.86), B(0.1, 0.06, 0.1, SOMBRE, -72.45, 1.68, -59.95));
-    // carte des parcelles au mur nord : un cadre, les parcelles en couleurs d'automne, la départementale
-    {
-      const MX = -73.75, MY = 1.7, MZ = zN - 0.02;
-      I.push(B(1.5, 0.98, 0.03, SOMBRE, MX, MY, MZ), B(1.4, 0.88, 0.01, '#efe8d6', MX, MY, MZ - 0.02));
-      I.push(B(1.36, 0.035, 0.012, '#6a6d75', MX, MY - 0.05, MZ - 0.025));
-      const coul = ['#c2562e', '#e2b23a', '#b0402c', '#d9a832', '#d0702f', '#eac24a'];
-      for (let i = 0; i < 6; i++) I.push(B(0.17, 0.22, 0.012, coul[i], MX - 0.55 + i * 0.22, MY + 0.2, MZ - 0.026));
-      for (let i = 0; i < 5; i++) I.push(B(0.2, 0.18, 0.012, coul[(i + 3) % 6], MX - 0.5 + i * 0.25, MY - 0.27, MZ - 0.026));
-      I.push(B(0.12, 0.1, 0.014, '#7d2333', MX - 0.62, MY + 0.03, MZ - 0.028)); // le domaine
-    }
-    // tapis, suspension
-    I.push(B(2.0, 0.012, 1.45, '#c9a86a', -73.5, 0.046, -62.35), B(1.86, 0.014, 1.31, '#7d2333', -73.5, 0.048, -62.35));
-    I.push(C(0.008, 0.008, 0.3, 4, '#2b2b30', cx, H - 0.15, cz), C(0.12, 0.24, 0.16, 10, '#2b2b30', cx, H - 0.38, cz), C(0.1, 0.1, 0.02, 8, '#ffe1a0', cx, H - 0.46, cz));
-    // la nuit, la suspension éclaire la pièce (le jour, le soleil et le ciel, par la porte et la fenêtre : la boîte n'existe
-    // qu'avec la nuit, modeles.js definirInterieur, nuit) ; avant, le bureau restait dans le noir bleu du dehors
-    interieurs.push({ min: [xF - 0.105, -1, zS - 0.105], max: [xE + 0.105, H + 0.1, zN + 0.105], lampes: [[cx, H - 0.7, cz]], nuit: true, force: 1.9, portee: 0.1, fond: [0.3, 0.29, 0.27] });
+    interieurs.push(LUMIERE_BUREAU(H)); // (le jour par la fenêtre, la suspension et la lampe du bureau)
     // meubles : on ne les traverse pas
     for (const [x0, z0, x1, z1] of [[-72.0, -63.42, -71.2, -61.78], [EX0 - 0.03, zS, EX1 + 0.03, zS + 0.38], [-75.7, -64.2, -75.12, -63.64], [-71.82, -60.25, -71.4, -59.6], [-72.75, -60.15, -72.35, -59.6], [-74.25, zS, -73.65, zS + 0.9]]) col.boite(x0, z0, x1, z1);
-    dallesDe(I); // (le parquet du bureau)
-    const dedans = new THREE.Mesh(fusion(I), MAT);
-    dedans.receiveShadow = false; dedans.castShadow = false; dedans.name = 'bureau du chai';
+    dallesDe([B(lx, 0.04, lz, '#9a7b55', cx, 0.02, cz), B(2.0, 0.012, 1.45, '#c9a86a', -73.5, 0.055, -62.35)]); // (le parquet, le tapis)
+    const dedans = new THREE.Mesh(bureauChai(H, PH), MAT_CHAI);
+    dedans.receiveShadow = true; dedans.castShadow = false; dedans.name = 'bureau du chai';
     scene.add(dedans);
     o.interieur = dedans; // dessiné seulement quand on le voit (main.js : dedans, ou porte ouverte)
     const portable = new THREE.Mesh(fusion(PORTABLE), MAT); portable.castShadow = false; portable.receiveShadow = false; portable.name = 'portable du bureau';
@@ -5641,6 +5421,7 @@ export function* construireMonde(scene, col, opts) {
     van: { x: -108, z: -38.5, h: Math.PI / 2 },
     chai: { x: -82, z: -52 },
     // dans le chai : où le véhicule s'arrête pour charger, la sortie en marche arrière, la caméra de la halle
+    chaiCuve: chai.cuve, // (la vanne de la cuve en face de la grande porte : chai-interieur.js)
     chaiDedans: { x: -70.2, z: -52, h: Math.PI / 2 }, chaiSalle: { camera: { x: -70.6, y: 4.6, z: -40.6 }, centre: { x: -70.8, y: 1.0, z: -50.5 } },
     // les clients (les trois commandes, l'épicerie, l'auberge) : où ils attendent, où le véhicule s'arrête
     figurants: { cave: { x: 74.2, z: -43.6, h: Math.PI / 2 }, bar: { x: 84.5, z: -61.3, h: 0 }, treille: { x: 112.6, z: 3.1, h: 0 }, epicerie: { x: 83.6, z: 3.1, h: 0 }, auberge: { x: -49, z: 135.6, h: -Math.PI / 2 } },
