@@ -42,7 +42,7 @@
 import * as THREE from 'three';
 import { persoPas, tirerApparence, OS } from './perso.js';
 import { Pieton } from './pieton.js';
-import { voiture } from './engins.js';
+import { voiture, electrique } from './engins.js';
 import { pileCartons } from './gestes.js';
 import { B, C, S as SPH, fusion, MAT, UNI } from './modeles.js';
 import { son } from './audio.js';
@@ -606,7 +606,7 @@ export class Visiteurs {
     // (poussée hors de sa place par un choc, chocs.js : la place reprend sa position et sa boîte de collision d'origine)
     if (pl.orig) { const O = pl.orig, col = this.c.col; if (pl.boite !== O.boite) col.retirer(pl.boite); col.remettre(O.boite); pl.boite = O.boite; pl.x = O.x; pl.z = O.z; pl.h = O.h; pl.orig = null; }
     if (on && !pl.m) {
-      const m = pl.m = voiture(COULEURS[pl.k % COULEURS.length], undefined, true);
+      const c = COULEURS[pl.k % COULEURS.length], e = electrique(pl.k * 3.7, 11, c), m = pl.m = e ? voiture(e[0], e[1], true) : voiture(c, undefined, true);
       m.receiveShadow = true; m.name = 'voiture de visiteur'; m.matrixAutoUpdate = false;
       this.c.scene.add(m);
     }

@@ -282,6 +282,21 @@ function moteurSport(t, t0, a, reg, eff, e) {
   }
 }
 
+/* Une électrique (engins.js : MODELES, elec ; main.js : Electrique ; le gerbeur et les chariots élévateurs à batterie aussi) :
+   le même graphe, sans « teuf-teuf » ni souffle d'échappement. Un sifflement doux qui monte avec la vitesse (la dent de scie,
+   son filtre juste au-dessus de sa note : presque un son pur, de 210 à 1 250 Hz), une seconde voix très faible sous la charge,
+   un peu plus présent quand on accélère et quand le moteur freine ; à l'arrêt, presque rien. Les pneus font le reste (moteur :
+   le roulement, plus fort). Jamais écouté par son auteur : mesuré (banc electrique), à juger à l'oreille par Teddy. */
+function moteurElec(t, t0, a, eff, e) {
+  const u = Math.min(1, a / 26), f0 = 210 + 1040 * u, reg = Math.max(0, Math.min(1, (e.vAvant2 ?? a) - a)); // (reg : il ralentit)
+  e.vAvant2 = a;
+  M.o1.frequency.setTargetAtTime(f0, t0, 0.07); M.lfoG.gain.setTargetAtTime(0, t0, 0.05); M.lfo.frequency.setTargetAtTime(7, t0, 0.1);
+  M.lp1.frequency.setTargetAtTime(f0 * 1.15, t0, 0.07);
+  M.o2.frequency.setTargetAtTime(f0 * 0.5, t0, 0.07); M.g2.gain.setTargetAtTime(0.006 * eff * Math.min(1, a / 4), t0, 0.1);
+  M.g3.gain.setTargetAtTime(0, t0, 0.05);
+  M.mg.gain.setTargetAtTime(0.003 + Math.min(1, a / 5) * (0.022 + 0.022 * eff + 0.014 * reg + 0.012 * u), t0, 0.12);
+  rapportPrec = 0;
+}
 /* Les pétarades du mode sport (vehicules.js : apresSport ; particules.js : les flammes au même moment) : n claquements, de
    plus en plus faibles ; plus gros sur la Vrille ; le crépitement d'après (un seul), plus léger. Rendues hors ligne et
    mesurées (le banc tunnel, 02/12/2026 ; personne ne les a écoutées) : avant, un bruit coupé sous 300 Hz, 45 ms, presque
@@ -690,7 +705,8 @@ export const son = {
     // le mode sport (vehicules.js : SPORT ; ms 0..1) : le moteur monte plus haut (le régime, vehicules.js) et sonne plus
     // rauque (le filtre s'ouvre, l'harmonique grogne, l'échappement souffle) ; un diesel grogne plus grave
     const ms = (etat && etat.ms) || 0;
-    if (etat && etat.sport) moteurSport(t, t0, a, reg, eff, etat); // (la Vrille : son moteur à elle, plus bas)
+    if (etat && etat.elec) moteurElec(t, t0, a, eff, etat);
+    else if (etat && etat.sport) moteurSport(t, t0, a, reg, eff, etat); // (la Vrille : son moteur à elle, plus bas)
     else {
       // (le gros tracteur de compétition, engins.js : plus grave, le « teuf-teuf » plus lent et plus appuyé, qui gronde
       // davantage sous la charge, son échappement plus sourd et plus fort)
@@ -718,7 +734,7 @@ export const son = {
     }
     // roulement selon le sol
     const P = ROUL[(etat && etat.sol) || 'asphalte'] || ROUL.herbe, kv = Math.min(1, a / 8);
-    M.rf.frequency.setTargetAtTime(P.f, t, 0.1); M.rg.gain.setTargetAtTime(P.g * kv * (0.5 + 0.5 * kv), t, 0.12);
+    M.rf.frequency.setTargetAtTime(P.f, t, 0.1); M.rg.gain.setTargetAtTime(P.g * kv * (0.5 + 0.5 * kv) * (etat && etat.elec ? 1.5 : 1), t, 0.12); // (une électrique : on n'entend qu'eux)
     M.gf.frequency.setTargetAtTime(P.gf, t, 0.1); M.gg.gain.setTargetAtTime(P.gg * Math.min(1, a / 3), t, 0.1);
     M.gs.playbackRate.setTargetAtTime(0.4 + a / 7, t, 0.1);
     M.fg.gain.setTargetAtTime(etat && etat.frotte ? etat.frotte * 0.14 : 0, t, 0.05);
@@ -1342,6 +1358,8 @@ export const son = {
       case 'succes': [72, 76, 79, 84].forEach((n, i) => note(f(n), t + i * 0.09, 0.2, 'triangle', 0.13, sfx));
         voix([f(60), f(64), f(67), f(72)], 'square', null, t + 0.38, 0.7, 0.03, sfx, 1800); break;
       case 'oiseau': oiseau(0.02); break;
+      case 'debranche': bruit(t, 0.05, 1900, 0.28, 'bandpass'); note(180, t + 0.03, 0.07, 'triangle', 0.1, sfx); bruit(t + 0.16, 0.12, 700, 0.1); break; // (la prise d'une électrique : le verrou, le câble qui retombe)
+      case 'elec-on': note(f(76), t, 0.12, 'sine', 0.05, sfx, 0, true); note(f(83), t + 0.11, 0.3, 'sine', 0.045, sfx, 0, true); tAllume = t + 0.15; break; // (une électrique : deux notes douces, pas de démarreur)
       case 'moteur-on': { // démarreur qui tourne, puis le moteur prend
         const o = ctx.createOscillator(), g = ctx.createGain(), m = ctx.createOscillator(), mg = ctx.createGain(), fl = filtre('lowpass', 900);
         o.type = 'sawtooth'; o.frequency.value = 85; m.frequency.value = 13; mg.gain.value = 0.04;

@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, indexer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvertLe, heureDe, assombrir } from './outils.js';
-import { Atelier, figer, voiture, camion } from './engins.js';
+import { Atelier, figer, voiture, camion, electrique } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
@@ -989,7 +989,8 @@ function finirQuartier(X) {
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6', '#2f4a6b', '#a3aab2'];
     const garer = (x, z, rot, c) => {
-      const m = voiture(c), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
+      const e = electrique(x, z, c); if (e) c = e[0]; // (une électrique : engins.js)
+      const m = voiture(c, e ? e[1] : undefined), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
       for (const g of gs) { if (!g.attributes.aMat) continue; g.rotateY(rot); g.translate(x, 0.03, z); g.userData = { ...g.userData, plage: P }; L.push(g); }
       v.rotateY(rot); v.translate(x, 0.03, z); v.userData = {}; VITRES_G.push([v, P]); // (un clone, qui partageait le userData de la géométrie gardée)
       boitesO.push([x, z, 1.85, 4.3, rot, P]);

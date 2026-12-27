@@ -29,7 +29,7 @@
 // le portail et les palettes sont cachés.
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, MAT_SOL, MAT_VITRINE, MAT_VITRE, lignesFil } from './modeles.js';
-import { Atelier, bloc, barre, figer, pneuAgricole, voiture, roues, eclairage, fixe } from './engins.js';
+import { Atelier, bloc, barre, figer, pneuAgricole, voiture, electrique, roues, eclairage, fixe } from './engins.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
 import { chariot, asseoir } from './remorque.js';
 import { COOP, ROUTE_C, VIGNES_C, NORD, GRILLE_N, JC, ROUTE, DEMI, dalle, sol, terrain, procheRoute, reserve, COTEAU, aHameau } from './relief.js';
@@ -489,7 +489,8 @@ export function construireCooperative(K) {
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6'];
     const garer = (x, z, rot, c) => {
-      const m = voiture(c), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
+      const e = electrique(x, z, c); if (e) c = e[0]; // (une électrique : engins.js)
+      const m = voiture(c, e ? e[1] : undefined), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
       const lot = [];
       for (const g of gs) { if (!g.attributes.aMat) continue; g.rotateY(rot); g.translate(x, Y + 0.045, z); lot.push(g); }
       GAR.push([lot, P]);

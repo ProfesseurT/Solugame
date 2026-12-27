@@ -25,6 +25,7 @@ import { construireServices } from './services.js'; // les services de la commun
 import { construireHameaux } from './hameaux.js'; // les hameaux du nord : les Caves-Blanches, le Clos des Varennes
 import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
+import { construireBornes } from './bornes.js'; // (les bornes de recharge des voitures électriques)
 import { construireBosses } from './bosses.js'; // (les bosses où l'on saute : relief.js BOSSES)
 import { construireNoel } from './noel.js'; // Noël au village : le sapin de la place, les guirlandes, les couronnes, leurs lumières
 import { construireHiver } from './hiver.js'; // les cheminées qui fument, les traces dans la neige, le bonhomme de neige
@@ -4684,9 +4685,7 @@ export function* construireMonde(scene, col, opts) {
         fl.g.rotateX(-Math.PI / 2); fl.g.rotateY(Math.PI / 2); fl.g.translate(e + LR / 2 + 1.9, 0.038, porte.z - 1.5); // (avant le passage piéton, pas dessus)
         for (let k = 0; k < 5; k++) L.push(B(0.15, 0.012, 0.5, LIGNE, e + LR / 2 + 0.2, 0.03, porte.z - 0.3 - k * 0.6));
         for (let k = 0; k < 6; k++) L.push(B(2.2, 0.012, 0.5, LIGNE, e + LR / 2 + 4.95, 0.03, porte.z - 2.5 + k));
-        const xb = 223.5 + DXS;
-        L.push(B(0.34, 1.45, 0.24, BLANC, xb, 0.725, park[1] + 0.35), B(0.3, 0.3, 0.012, '#3d5f8e', xb, 1.15, park[1] + 0.225), B(0.26, 0.05, 0.012, '#2e9e4f', xb, 0.92, park[1] + 0.225), C(0.02, 0.02, 0.9, 5, NOIR, xb + 0.25, 0.55, park[1] + 0.32));
-        boites.push([xb - 0.2, park[1] + 0.2, xb + 0.2, park[1] + 0.5]);
+        // (la borne de recharge, au fond, entre deux places : bornes.js, 26/12/2026)
       }
       // les lampadaires (mât anthracite, tête plate à diodes, le bras vers la route) ; leur flaque de lumière, la nuit
       // (renversables : mobilier.js ; nuitSol[it.iNuit] : leur flaque, la nuit)
@@ -5378,6 +5377,7 @@ export function* construireMonde(scene, col, opts) {
   const chevet = rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
   const vieuxBourg = construireVieuxBourg({ bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe: SANS_HERBE, planter, panneau }); // (le Vieux Bourg, autour de l'église : vieuxbourg.js)
   construireBosses({ bati, panneau, sansHerbe: SANS_HERBE }); // (les ralentisseurs, le tremplin, la butte : bosses.js, relief.js BOSSES)
+  construireBornes({ bati, contact, plusTard, col, lier, sansHerbe: SANS_HERBE }); // (les bornes de recharge : bornes.js)
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
 import { UNI, compacter, indexer, MAT, B, RENDU, BRUME_PLEINE } from './modeles.js';
 import { Collisions } from './collisions.js';
-import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture } from './engins.js';
+import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture, electrique, COULEURS_E } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
 import { Pieton, Passant } from './pieton.js';
 import { Tracteur, Voiture, natureSol, BOUT_D, TEMPERAMENTS } from './vehicules.js';
@@ -21,6 +21,7 @@ import { Journees } from './journees.js';
 import { JOURNEES as JX } from './textes.js';
 import { fusion, C as Cyl, texturePeinte, libererIndexeur } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
+import { Bornes } from './bornes.js'; // (les bornes de recharge, les électriques branchées)
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
 import { SPORT } from './textes.js';
 import { VELOS as PAROLES_VELO } from './textes.js'; // (le joueur à vélo, après un choc : conduire)
@@ -267,9 +268,11 @@ joueur.placer(L.depart.x, L.depart.z, L.depart.h);
 // empruntées (ou volées, en mode WTF). tr (physique) et tm (modèle) désignent le véhicule courant : celui qu'on conduit,
 // ou le dernier conduit. VEH_CARTE : repérés sur la mini-carte quand on est à pied ; OBSTACLES : ce que voient les
 // voitures de la départementale (le joueur, puis chaque véhicule, avec son emprise).
+class Electrique extends Tracteur { constructor(modele, genre) { super(modele, genre); this.T = TEMPERAMENTS.electrique; this.elec = true; } } // (audio.js, vehicules.js : elec)
 const VEHICULES = [], VEH_CARTE = [], OBSTACLES = [null], LOINS = []; // (LOINS : cachés au-delà de la brume, voirLoin)
 function creerVehicule(genre, modele, lieu, poste, Physique = Tracteur) {
   scene.add(modele.groupe); LOINS.push(modele.groupe);
+  if (modele.elec && Physique === Tracteur) Physique = Electrique; // (une voiture électrique : engins.js)
   const p = new Physique(modele, genre);
   p.placer(lieu.x, lieu.z, lieu.h, lieu.y); // (lieu.y : une voiture garée sur la colline, au-dessus du tunnel de la Garenne)
   p.pos.veh = p;
@@ -504,6 +507,7 @@ const sourceGarees = s => { SOURCES_GAREES.push(s); return s; };
 // celles qu'on a prises puis laissées loin (laisser : redevenues garées, plus légères)
 const GAREES = [];
 function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
+  if (!nom && !tournee) { const e = electrique(x, z, c); if (e) [c, nom] = e; } // (une voiture du démarrage sur quatre : engins.js)
   const m = voiture(c, nom); m.position.set(x, y, z); m.rotation.y = h; m.receiveShadow = true; m.name = 'voiture garée';
   scene.add(m); voituresM.push(m);
   // (sa boîte : sa carrosserie, celle que lui donne un choc, chocs.js dimsMaillage, 3 cm en retrait des pare-chocs et 2 cm
@@ -672,14 +676,14 @@ function grange(dt) {
 }
 // les voitures de la départementale, avec leur conducteur (assis à la première image : peupler)
 const voitures = [];
-function creerVoiture(x, sens, vmax, c) {
-  const m = voiture(c, undefined, true);
+function creerVoiture(x, sens, vmax, c, nom) {
+  const m = voiture(c, nom, true);
   scene.add(m); voituresM.push(m);
   const vo = new Voiture(m, x, sens, vmax); vo.teinte = new THREE.Color(c).getHex(); // éclats de carrosserie à sa couleur
   voitures.push(vo);
   return vo;
 }
-[[-120, 1, 11], [60, -1, 10.5], [230, 1, 12], [-260, -1, 11.5]].forEach(([x, s, v], i) => creerVoiture(x, s, v, ['#d64541', '#f2efe6', '#3867a8', '#6c8f4e'][i]));
+[[-120, 1, 11], [60, -1, 10.5], [230, 1, 12], [-260, -1, 11.5]].forEach(([x, s, v], i) => creerVoiture(x, s, v, ['#d64541', '#f2efe6', COULEURS_E.puce[0], '#6c8f4e'][i], i === 2 ? 'puce' : undefined)); // (la troisième : une électrique)
 
 // géométries finies : indexées (véhicules, voitures, cartons : chaque sommet calculé une fois), attributs compactés (deux
 // fois moins de mémoire et de lectures pour la carte graphique). Le terrain (morceaux d'un même tampon) reste tel quel.
@@ -1567,6 +1571,7 @@ chocs.source('car', () => quartier.cars);
 // Un véhicule figé dans le décor, touché (g, de la source S) : retiré du décor comme quand on le prend (S.prise), sa
 // jumelle à sa place : une voiture garée à son maillage (GAREES), ou, s'il a son modèle à lui (un camion), un véhicule du
 // joueur qu'on n'a pas encore conduit
+const bornes = new Bornes({ scene, lod, son, garees: () => [].concat(...SOURCES_GAREES.map(S => S.liste())) }); // (les câbles des bornes de recharge)
 function convertirFigee(g, S) {
   if (g.pris) return null;
   const { couleur, nom } = g;
@@ -1654,7 +1659,7 @@ function auVolant(v) {
   ctrl.pad.sport = false; ctrl.sport = ctrl.clav.courir; // (le mode sport de la manette, cliqué à pied : éteint en montant)
   if (v.genre === 'velo') { joueur.v = 0; return; } // (en selle : velos.js, MONTAGE ; ni moteur, ni radio)
   joueur.poste = v.poste; joueur.assis = true; joueur.v = 0; joueur.sync(0, temps);
-  son.jouer('moteur-on'); son.radio(true); hud.radio(son.radioAllumee, tactile);
+  son.jouer(v.m.elec ? 'elec-on' : 'moteur-on'); son.radio(true); hud.radio(son.radioAllumee, tactile);
   if (tactile && !dejaConduit) { dejaConduit = true; hud.dire(DIALOGUES.conduite); }
   effets.demarrer(v);
 }
@@ -1911,7 +1916,7 @@ function prendreVoiture(c) {
   p.poste = v.poste; p.pos.set(c.x, 0, c.z); p.sync(0, temps);
   if (iv) village.retirer(c); else voitures.splice(voitures.indexOf(c), 1);
   c.cri.vu = false;
-  REMPLACER.push({ t: temps + 20, sens: c.sens, vmax: c.vmax, couleur, cri: c.cri, village: iv });
+  REMPLACER.push({ t: temps + 20, sens: c.sens, vmax: c.vmax, couleur, nom, cri: c.cri, village: iv });
   scene.remove(mesh); voituresM.splice(voituresM.indexOf(mesh), 1);
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
@@ -1939,13 +1944,14 @@ function prendreGaree(g) {
   const camion = g.genre === 'camion', { nom, couleur } = g.m ? g.m.userData : g;
   const m = g.modele ? g.modele() : voitureConduite(couleur, nom);
   finir(m.groupe);
+  const debranche = bornes.etapes(g, gestes); // (branchée à une borne : on la débranche d'abord ; bornes.js)
   if (g.m && m.corps) casserVitres(m.corps, g.m.userData.casse); // (ses vitres cassées : sa jumelle aussi)
   g.src.prise(g);
   const v = creerVehicule(camion ? 'camion' : 'voiture', m, { x: g.x, z: g.z, h: g.h, y: g.y }, posteDe(m), nom === 'sport' ? Sportive : undefined); // (la Vrille : sa physique ; y : à son étage)
   v.prise = { couleur, nom, src: g.id }; // (src : d'où elle vient, pour la sauvegarde ; un camion y reprend son chargement)
   veh = v; tr = v.p; tm = v.m;
   ctrl.relacher();
-  gestes.lancer(gestes.etapesMonter(v, () => auVolant(v)));
+  gestes.lancer([...debranche, ...gestes.etapesMonter(v, () => auVolant(v))]);
 }
 // Une machine de la coopérative (cooperative.js : machines) : sa jumelle qu'on conduit, là où elle est (machineConduite) ;
 // celle du décor s'efface (ses triangles, sa boîte), le tracteur ou le chariot de la coopérative se cachent ; si quelqu'un
@@ -2669,6 +2675,7 @@ function bourg(dtm, ego) {
   verres.maj(dtm, temps);
   rencontres.maj(dtm, temps, ego); // (les regards, les saluts, la rencontre en cours, les causettes : rencontres.js ; après tous ceux qu'elle anime)
   OBSTACLES[0] = ego;
+  bornes.maj(dtm);
   // les gestes des autres (un conducteur qui descend de sa voiture)
   for (let i = GESTES_PNJ.length - 1; i >= 0; i--) { GESTES_PNJ[i].update(dtm, temps); if (!GESTES_PNJ[i].actif) GESTES_PNJ.splice(i, 1); }
   // une voiture prise est remplacée au loin, avec un nouveau conducteur
@@ -2677,7 +2684,7 @@ function bourg(dtm, ego) {
     if (temps < r.t) continue;
     REMPLACER.splice(i, 1);
     if (r.village) { village.nouvelleVoiture(r.couleur, 0, r.cri); continue; }
-    const vo = creerVoiture(-BOUT_D * r.sens, r.sens, r.vmax, r.couleur); vo.cri = r.cri;
+    const vo = creerVoiture(-BOUT_D * r.sens, r.sens, r.vmax, r.couleur, r.nom); vo.cri = r.cri;
     asseoirConducteur(vo);
   }
   for (const v of voitures) {
@@ -3861,7 +3868,7 @@ window.CL = {
   get voitureProche() { return voitureProche(); },
   // les voitures garées qu'on prend (essais : banc garees) : leurs sources, l'étiquette, les laisser redevenir garées
   modelesVoitures, voitureModele: (c, nom, roule = false) => { const m = affinerVoiture(voiture(c, nom, roule)); scene.add(m); finir(m); return m; }, voitureConduite, // (banc carrosseries)
-  sourcesGarees: SOURCES_GAREES, sourceGarees, prendreVoiture, libellePrendre, laisserVoitures(dt = 1) { tLaisser = 0; laisserVoitures(dt); }, PRISES_MAX,
+  bornes, sourcesGarees: SOURCES_GAREES, sourceGarees, prendreVoiture, libellePrendre, laisserVoitures(dt = 1) { tLaisser = 0; laisserVoitures(dt); }, PRISES_MAX,
   get carProche() { return carProche(); }, prendreCar, // (les cars : banc car)
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
   get veloProche() { return veloProche(); }, prendreVelo, velosJ: VELOS_J, gares: GARES,

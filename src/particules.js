@@ -479,6 +479,7 @@ export class EffetsVehicule {
   }
   // le moteur démarre : une bouffée de fumée
   demarrer(v) {
+    if (v.m.elec) return; // (une électrique : aucune fumée, jamais ; engins.js)
     const r = this.rnd, e = this.echappement(v, Math.sin(v.p.h), Math.cos(v.p.h));
     for (let i = 0; i < 8; i++) this.emettre(e.x, e.y, e.z, (r() - 0.5) * 0.6, 1.2 + r(), (r() - 0.5) * 0.6, 0.9, 0x7d7a85, 1, -0.4);
   }
@@ -491,7 +492,7 @@ export class EffetsVehicule {
     // (une cheminée, le tracteur, l'enjambeur : une fumée claire, en décembre presque de la vapeur, et menue, qui reste en
     // arrière ; lissage du 09/12/2026 : grise, de 12 à 30 cm, elle suivait le tracteur à 80 % de sa vitesse et volait
     // au-dessus de lui en gros cubes sombres)
-    if (r() < dt * (3 + Math.abs(tr.v) * 0.4)) {
+    if (!v.m.elec && r() < dt * (3 + Math.abs(tr.v) * 0.4)) {
       const e = this.echappement(v, sx, sz), k = van ? -0.3 : 0.3;
       this.emettre(e.x, e.y, e.z, sx * tr.v * k + (r() - 0.5) * 0.4, (van ? 0.3 : 1) + r() * 0.6, sz * tr.v * k + (r() - 0.5) * 0.4, 0.7, van ? 0x8a8790 : 0xd2d1d6, 0.5, -0.3);
     }
