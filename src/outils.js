@@ -136,6 +136,7 @@ export const HORAIRES = {
   caves: [9 * 60 + 30, 19 * 60], cavesFete: [19 * 60, 23 * 60 + 30], // (souterrain-vie.js : le petit train ; la fête, le vendredi et le samedi)
   // le quartier des Varennes (quartier.js : ouvertQ, qui y ajoute le dimanche matin et les jours fériés) : le supermarché Le
   // Grand Panier, le tabac-presse
+  manege: [10 * 60, 23 * 60], // (manege.js : le manège de la place, tous les jours ; la nuit, il reste éclairé, plus doux)
   supermarche: [8 * 60 + 30, 20 * 60],
   tabac: [7 * 60, 19 * 60 + 30],
   // l'église Saint-Vincent (eglise.js), ouverte tous les jours : la sacristine ouvre et ferme

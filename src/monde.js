@@ -34,6 +34,7 @@ import { construireEglise } from './eglise.js';
 import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien autour de l'église)
 import { construireBornes } from './bornes.js'; // (les bornes de recharge des voitures électriques)
 import { construireBosses } from './bosses.js'; // (les bosses où l'on saute : relief.js BOSSES)
+import { construireManege } from './manege.js';
 import { construireNoel } from './noel.js'; // Noël au village : le sapin de la place, les guirlandes, les couronnes, leurs lumières
 import { construireHiver } from './hiver.js'; // les cheminées qui fument, les traces dans la neige, le bonhomme de neige
 import { interieurMaison, porteMaison, dansMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
@@ -2623,7 +2624,7 @@ export function* construireMonde(scene, col, opts) {
     [[90.3, -26.0], ...ZEBRE], [[90.3, -16.25], [91.6, -17.0], ...ZEBRE],
     [[108.0, -65.5], [109.3, -61.5], [109.3, -37.6], [110.6, -34.2], [112.8, -33.0]],
     [[72.3, -38.0], [76.2, -37.4], [86.0, -33.6], [100.5, -32.2], [110.6, -33.4], [112.8, -33.0]],
-    [[72.3, -58.0], [76.5, -56.8], [88.0, -50.5], [100.5, -32.2], [110.6, -33.4], [112.8, -33.0]],
+    [[72.3, -58.0], [74.6, -55.0], [74.6, -40.0], [76.2, -37.4], [86.0, -33.6], [100.5, -32.2], [110.6, -33.4], [112.8, -33.0]], // (par l'ouest de la place : le manège est au sud de la fontaine)
     [[124.0, 1.9], [124.0, 3.6], [99.6, 3.6], ...RUE_EST], [[137.0, 1.9], [137.0, 3.6], [99.6, 3.6], ...RUE_EST],
     [[48.25, 1.9], [48.25, 3.6], [92.3, 3.6], ...ZEBRE], [[34.0, 1.9], [34.0, 3.6], [92.3, 3.6], ...ZEBRE],
     [[114.0, 18.2], [114.0, 16.4], [103.0, 16.4], ...TRAVERSEE], [[84.0, 18.2], [84.0, 16.4], [100.0, 16.4], ...TRAVERSEE],
@@ -5200,6 +5201,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
+  const manege = construireManege({ scene, col, contact, plusTard, plan, sansHerbe: SANS_HERBE }); // (le manège de la place : manege.js)
   const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu), ...loire.lieux.maisons.filter(m => m.feu), ...nationale.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
@@ -5411,6 +5413,7 @@ export function* construireMonde(scene, col, opts) {
   }
 
   const lieux = {
+    manege, // (le manège de la place : manege.js)
     rouesPosees: ROUES_POSEES, enginTonnellerie: ENGIN_TON, // le chariot élévateur de la tonnellerie (engins-pretes.js)
     depart: { x: -99, z: -55, h: 0 },
     // le tracteur rangé dans le hangar, derrière le chai (sa travée, le nez vers la sortie) ; le van dans la cour : on

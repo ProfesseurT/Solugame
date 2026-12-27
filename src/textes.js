@@ -2359,6 +2359,7 @@ export const CARNET = {
     solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
     chateau: { titre: 'La vie de château', texte: 'Monter jusqu\'au château.' },
     tunnel: { titre: 'Au bout du tunnel', texte: 'Traverser le tunnel de la Garenne.' },
+    manege: { titre: 'Les chevaux de bois', texte: 'Faire un tour sur le manège de la place.' },
     chariot: { titre: 'Chaque chariot à sa place', texte: 'Ranger un chariot à l\'abri du Grand Panier.' },
     velo: { titre: 'La petite reine', texte: 'Enfourcher un vélo.' },
     // au volant
@@ -4127,4 +4128,13 @@ export const GALERIE = {
   pose: d => [{ txt: `Vous posez la vôtre. Sous la niche, il reste juste la place d'un nom : ${d}.` }, { txt: 'Au fond de la galerie, un panneau de bois : derrière, la grande salle des fêtes.' }],
   banniere: 'La galerie des anciens', bannTexte: 'Votre bouteille est à sa place, avec les leurs.',
   carte: { fait: 'Trouvée ✓', cours: 'En cours', ouvert: 'Le mur est ouvert : la galerie continue dans le noir.', chercher: l => `À trouver : ${l}.`, pret: 'Les trois signes sont connus : retour au mur, tout à l\'est du quai.', fini: 'Votre bouteille est dans la dernière niche. Le panneau de la salle des fêtes reste ouvert.' },
+};
+
+// Le manège de la place (manege.js ; Teddy, 27/12/2026) : inventé, gratuit ; sa foraine, Rosalie. Ses heures : outils.js.
+export const MANEGE = {
+  nom: 'Le manège de la place', sous: 'Un tour quand on veut, de 10 h à 23 h', enseigne: ['Le Manège', 'aux Sarments'], foraine: 'Rosalie',
+  etiquettes: { monter: 'Faire un tour de manège', descendre: 'Descendre du manège' },
+  ferme: [{ txt: 'Le manège dort sous ses lumières. Il rouvre à 10 h.' }],
+  accueil: ['Un tour ? C\'est la place qui offre.', 'Approchez, il n\'y a pas d\'âge pour les chevaux de bois !', 'Il reste un cheval pour vous.', 'Le soir, c\'est encore plus beau.'],
+  depart: 'En selle ! Tenez bien la barre.', fin: 'Alors, ça tourne encore ? Revenez quand vous voulez.',
 };

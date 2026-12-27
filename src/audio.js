@@ -160,6 +160,27 @@ function boucle(buf, debut) {
   return s;
 }
 function filtre(type, freq, q) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = freq; if (q) fl.Q.value = q; return fl; }
+/* La valse du manège (manege.js), écrite pour le jeu : seize mesures à trois temps, en croches ; la mélodie (des demi-tons au-dessus
+   du do du milieu ; null : tenue ou silence), l'accord de la mesure (la basse au premier temps, l'accord aux deux autres). */
+let OM = null;
+const VALSE_M = [
+  [[7, null, 12, null, 16, null], 0], [[19, null, null, 17, 16, 14], 0], [[12, null, 14, null, 16, null], 5], [[17, null, 21, null, null, null], 5],
+  [[19, null, 23, null, 17, null], 7], [[14, null, null, 16, 17, 14], 7], [[16, null, 19, null, 24, null], 0], [[19, null, null, null, 16, 17], 0],
+  [[19, null, 12, null, 16, null], 0], [[21, null, null, 19, 18, 19], 9], [[17, null, 14, null, 21, null], 2], [[26, null, 24, 23, 21, null], 2],
+  [[19, 21, 23, null, 14, 17], 7], [[24, null, 23, null, 21, null], 5], [[19, null, 17, 16, 14, 11], 7], [[12, null, null, null, 7, null], 0],
+];
+const ACCORDS_M = { 0: [0, 4, 7], 5: [0, 5, 9], 7: [-1, 2, 7], 9: [1, 4, 9], 2: [2, 6, 9] };
+function tuyau(n, t, d, v, aigu) {
+  const f0 = 261.63 * 2 ** (n / 12), g = ctx.createGain(); g.connect(OM.g);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.018); g.gain.setValueAtTime(v, t + Math.max(0.03, d - 0.03)); g.gain.linearRampToValueAtTime(0, t + d + 0.03);
+  for (const [k, a, ty] of aigu ? [[1, 1, 'triangle'], [2.004, 0.42, 'square'], [4, 0.1, 'sine']] : [[1, 1, 'triangle'], [2, 0.3, 'triangle']]) { const o = ctx.createOscillator(), a0 = ctx.createGain(); o.type = ty; o.frequency.value = f0 * k; a0.gain.value = a * (ty === 'square' ? 0.3 : 1); o.connect(a0); a0.connect(g); o.start(t); o.stop(t + d + 0.05); }
+}
+function jouerManege(p, t, c) {
+  const [m, ac] = VALSE_M[Math.floor(p / 6)], i = p % 6, A = ACCORDS_M[ac];
+  if (m[i] !== null) { let l = 1; while (i + l < 6 && m[i + l] === null) l++; const d = Math.min(l, 4) * c * 0.9; tuyau(m[i], t, d, 0.11, true); if (l > 1) tuyau(m[i] - (ac === 7 || ac === 2 ? 3 : 4) - 12 + 12 * (m[i] > 18 ? 0 : 1), t, d * 0.9, 0.022, true); }
+  if (i === 0) tuyau(ac - (ac > 4 ? 24 : 12), t, c * 1.5, 0.17, false);
+  else if (i === 2 || i === 4) for (const n of A) tuyau(n, t, c * 0.62, 0.042, false);
+}
 function gain(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
 // un nœud branché seulement quand il sert : débranché un peu après s'être tu
 function branchement(noeud, dest) {
@@ -1323,6 +1344,19 @@ export const son = {
       e.connect(d1); e.connect(d2); d1.connect(f1); d2.connect(f2); f1.connect(lp); f2.connect(lp); lp.connect(re); re.connect(d1); re.connect(d2); lp.connect(so); GR = { so, re, be: branchement(sfx, e), bs: branchement(so, maitre) }; }
     const on = k > 0.02; GR.be(on); GR.bs(on); GR.so.gain.setTargetAtTime(on ? (0.34 + 0.16 * large) * k : 0, ctx.currentTime, 0.2); GR.re.gain.setTargetAtTime(0.78 + 0.16 * large, ctx.currentTime, 0.3);
   },
+  // l'orgue du manège de la place (manege.js) : une valse écrite pour le jeu ; k de 0 à 1 (la distance), v l'allure du manège (à
+  // l'arrêt et au départ, l'air traîne). Programmé 0,4 s d'avance. Il se tait quand la radio du véhicule ou la sono jouent
+  manege(k, v = 1) {
+    if (!ctx) return;
+    const on = actif && k > 0.004 && !(dansVehicule && !radioCoupee) && !sJoue;
+    if (!OM) { if (!on) return; const g = gain(0), lp = filtre('lowpass', 3600); g.connect(lp); OM = { g, br: branchement(lp, amb), pas: 0, t: 0, on: false }; }
+    const t = ctx.currentTime; OM.on = on; OM.br(on); OM.g.gain.setTargetAtTime(on ? 0.62 * k : 0, t, 0.25);
+    if (!on) return;
+    if (OM.t < t) OM.t = t + 0.05;
+    const c = 0.195 / Math.max(0.55, Math.min(1, 0.45 + 0.55 * v));
+    while (OM.t < t + 0.4) { jouerManege(OM.pas, OM.t, c); OM.t += c; OM.pas = (OM.pas + 1) % (VALSE_M.length * 6); }
+  },
+  get orgueManege() { return OM ? { on: OM.on, pas: OM.pas } : null; },
   jouer(nom) {
     if (!ctx || !actif) return;
     const t = ctx.currentTime;

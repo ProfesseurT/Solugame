@@ -71,6 +71,7 @@ import { VieLoire } from './loire.js'; // (la Loire : les bateaux qui dansent, l
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Souterrain } from './souterrain.js';
+import { Manege } from './manege.js';
 import { Tunnel } from './tunnel.js';
 import { modeleCar, porteDehors } from './autocar.js';
 import { Restaurateurs } from './restaurateurs.js';
@@ -1652,6 +1653,9 @@ const tunnel = new Tunnel(monde.tunnel);
 const souterrain = jeu.souterrain = new Souterrain({ matBal: piste.mesh.material, jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, bas: paliers.q.bas, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue && !joueur.service, finir, garder: o => GARDES.add(o),
   vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))] });
 ETQ_ACTION.push(...souterrain.etiquettes);
+// le manège de la place (manege.js) : il tourne, s'illumine, on y monte (facultatif ; un tour est un geste : ni sauvegarde ni téléphone)
+const manege = new Manege({ jeu, monde, scene, camera, cam, hud, gestes, ctrl, son, bas: paliers.q.bas, vehicule: () => tr, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue });
+ETQ_ACTION.push(...manege.etiquettes);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
@@ -2327,6 +2331,7 @@ function agir() {
   if (taille.actif) { taille.agir(); return; } // (devant le cep : E coupe le bois choisi)
   if (travaux.actif) { travaux.agir(); return; } // (un travail du domaine en cours : E valide le choix, travaux.js)
   if (mise.jeu && etat === 'jeu' && mise.toucher()) return; // (mission 6 : « Stop ! », « La retirer ! », pendant la scène)
+  if (manege.tour) { manege.agir(); return; } // (sur le manège : E, descendre)
   if (tel.ouvert || pc.ouvert || jeu.finVue || etat !== 'jeu' || joueur.service || gestes.actif) return; // pas pendant un geste
   if (rencontres.agir()) return; // (on nous pose une question : E, la première réponse ; rencontres.js)
   if (joueur.danse) { joueur.danse = null; return; } // (la soirée : on arrête de danser)
@@ -2346,6 +2351,7 @@ function agir() {
   if (bureau.agir()) return; // la porte, le chèque, le portable (bureau.js)
   if (solu.agir()) return; // la porte d'entrée de Solumatic (solumatic.js)
   if (caveT.agir()) return; // la cave de tuffeau (caves.js)
+  if (!jeu.auVolant && !jeu.dedans && manege.agir()) return; // le manège de la place (manege.js)
   if (!jeu.auVolant && !jeu.dedans && souterrain.agir()) return; // les Caves du domaine, la galerie murée (souterrain.js, galerie.js)
   if (eglise.agir()) return; // l'église : la porte, un lumignon, un banc (eglise.js)
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
@@ -2398,6 +2404,7 @@ function toucher(tp) {
   if (taille.actif) { taille.toucher(tp, largeur, hauteurE); return; } // (devant le cep : on touche le bois à couper)
   if (travaux.actif) { travaux.toucher(tp); return; } // (un travail du domaine : on touche ses étiquettes)
   if (mise.jeu && mise.toucher()) return; // (mission 6 : toucher n'importe où, c'est « Stop ! » ou « La retirer ! »)
+  if (manege.tour && !tel.ouvert) { const e = manege.etq.el, q = e.getBoundingClientRect(); if (!e.hidden && tp.x > q.left - 12 && tp.x < q.right + 12 && tp.y > q.top - 12 && tp.y < q.bottom + 12) manege.agir(); else if (manege.tour.assis) manege.changer(); return; } // (sur le manège : l'étiquette descend, ailleurs on change de vue)
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
   if (rencontres.toucher(tp)) return; // (« Parler », une réponse, la bulle de qui parle : rencontres.js)
   for (const e of ETQ_ACTION) {
@@ -2538,6 +2545,7 @@ function lireEntrees() {
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
     else if ((a === 'echap' || a === 'sauter') && taille.actif) taille.quitter(); // (devant le cep : on range le sécateur)
     else if (a === 'echap' && souterrain.vie.tour) souterrain.vie.quitter(); // (le petit train des Caves : on redescend)
+    else if (a === 'echap' && manege.tour) manege.descendre(); // (le manège : on descend)
     else if (a === 'echap' && travaux.actif) travaux.quitter(); // (un travail du domaine : on arrête)
     else if (a === 'sauter') sauterJ();
     else if (a === 'parler' && etat === 'jeu' && !tel.ouvert && !pc.ouvert && !gestes.actif && !joueur.service) rencontres.parler(); // (F : rencontres.js)
@@ -3227,7 +3235,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
   const egl0 = caveT.maj(dt, temps); // (la cave de tuffeau : ses étiquettes, ses bougies ; caves.js)
   const egl = eglise.maj(dt, temps) || egl0; // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
-  const pcPres = !!souterrain.offre || bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
+  const pcPres = !!manege.offre || !!souterrain.offre || bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !rencontres.enChoix); // (pas pendant qu'on nous pose une question : rencontres.js)
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
@@ -3345,6 +3353,7 @@ function miseAJour(dt) {
   for (let i = 0; i < VELOS_J.length; i++) { const p = VELOS_J[i].p; if (p.bouge) p.glisser(dtm, temps, col); } // (un vélo laissé, poussé)
   if (dech && !dech.fini) { dech.maj(dtm, temps); if (dech.fini) finDechargement(); }
   const ego = jeu.auVolant ? tr.pos : joueur.pos, cap = jeu.auVolant ? tr.h : joueur.h;
+  manege.maj(dt, temps, !!isoles || !!jeu.dedans); // (le manège de la place)
   if (!jeu.dedans) souterrain.maj(dt, ego); // (les Caves du domaine : le portail, l'extérieur retiré quand on est au fond)
   tunnel.maj(dt, ego, camera.position); // (le tunnel de la Garenne : sous la voûte, ni oiseaux ni vent, le moteur résonne, les phares)
   son.ambiance(dt, ego.x, ego.z, jeu.minutes, !jeu.auVolant || veh.genre === 'velo', !!jeu.dedans || tunnel.dedans); // (à vélo, on entend les oiseaux comme à pied)
@@ -3403,6 +3412,7 @@ function miseAJour(dt) {
   else if (jeu.dedans === 'cave') caveT.camera(dt);
   else if (jeu.dedans === 'maison') maison.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
+  else if (manege.camera(dt)) { /* posée par le tour de manège (manege.js) */ }
   else if (mise.camera(dt, cam)) { /* posée par la scène de la mise en bouteille (mission6.js) */ }
   else if (travaux.camera(dt)) { /* posée par le travail du domaine en cours (travaux.js) : avant celle de la halle */ }
   else if (souterrain.camera(dt, ego, cap, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant)) { /* dans les Caves du domaine, tenue par la roche */ }
@@ -3460,6 +3470,7 @@ function majTaches() {
   t.debut();
   if (!jeu.auVolant && joueur.m.groupe.visible) t.poser(joueur.pos.x, joueur.pos.z, 0.42, 0.42, 0, joueur.pos.y);
   if (isoles) { if (souterrain.isole) { souterrain.taches(t); for (const v of VEHICULES) if (v.m.groupe.parent) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); } } solu.taches(t); eglise.taches(t); t.fin(); return; } // (chez Solumatic, dans l'église : ceux qui y sont, debout)
+  manege.taches(t);
   for (const v of VEHICULES) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); }
   { const g = mRem.groupe; t.poser(g.position.x, g.position.z, 1.2, 3.15, 0, g.position.y, g.quaternion); } // la remorque de palox
   if (mChariot.groupe.visible) { const g = mChariot.groupe; t.poser(g.position.x, g.position.z, 0.62, 1.35, 0, 0, g.quaternion); }
@@ -3520,6 +3531,7 @@ function majNoel() {
   C.hauteur = renderer.domElement.height; C.loin = camera.far;
   if (scene.fog) { C.brume[0] = scene.fog.near; C.brume[1] = scene.fog.far; }
   monde.noel.maj(C);
+  manege.eclairer(C, Math.min(1, Math.max(0, temps - tHiver)));
   monde.hiver.maj(Math.min(1, Math.max(0, temps - tHiver)), C); tHiver = temps;
   son.neige(C.dedans ? 0 : TEMPS.neige);
 }
@@ -4191,7 +4203,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 window.CL = {
   Boite: THREE.Box3, Vecteur: THREE.Vector3, reseau, preparer: { avant: () => { envoyer = true; envois.avant(paliers.q); }, apres: () => envois.apres() }, // (banc apparitions)
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, manege, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
