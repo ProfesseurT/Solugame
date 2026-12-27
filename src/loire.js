@@ -73,12 +73,18 @@ function terrainLoire(scene, ORDRE) {
     let nx = uy * vz - uz * vy, ny = uz * -ux - ux * vz, nz = ux * vy + uy * ux; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
     const l = Math.hypot(nx, ny, nz) || 1, i = (c * (nl - 1) + k) * 3; nMaille[i] = nx / l; nMaille[i + 1] = ny / l; nMaille[i + 2] = nz / l;
   }
-  const LARGE = 180, COUPE = [0, L_PIED + 2, nl - 1];
+  // (des blocs larges au loin, où l'on ne va pas ; la roche des deux falaises, 1 700 triangles, en un seul maillage)
+  const BORDS = [-240, -70, 90, 260, Infinity], COUPE = [0, L_PIED + 2, nl - 1], morceaux = [];
   for (let c0 = 0; c0 < nc - 1;) {
-    let c1 = c0 + 1; while (c1 < nc - 1 && X[c1] - X[c0] < LARGE) c1++;
-    for (let q = 0; q < 2; q++) for (const dur of [false, true]) {
+    const bord = BORDS.find(b => b > X[c0] + 1); let c1 = c0 + 1; while (c1 < nc - 1 && X[c1] < bord) c1++;
+    for (let q = 0; q < 2; q++) morceaux.push([c0, c1, COUPE[q], COUPE[q + 1], false]);
+    c0 = c1;
+  }
+  morceaux.push([0, nc - 1, 0, nl - 1, true]);
+  {
+    for (const [c0, c1, k0, k1, dur] of morceaux) {
       const pos = [], nor = [], cols = [], types = [];
-      for (let c = c0; c < c1; c++) for (let k = COUPE[q]; k < COUPE[q + 1]; k++) {
+      for (let c = c0; c < c1; c++) for (let k = k0; k < k1; k++) {
         const x = (X[c] + X[c + 1]) / 2, [coul, ty, d = false] = genre(x, k); if (d !== dur) continue;
         lg.set(coul);
         const m = (c * (nl - 1) + k) * 3, sommet = (ci, ki) => {
@@ -93,7 +99,6 @@ function terrainLoire(scene, ORDRE) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setAttribute('aMat', new THREE.Float32BufferAttribute(types, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, dur ? MAT : MAT_SOL); m.receiveShadow = true; m.renderOrder = ORDRE.sol; m.name = 'terrain'; m.matrixAutoUpdate = false; scene.add(m); blocs.push(m);
     }
-    c0 = c1;
   }
   return blocs;
 }
@@ -532,7 +537,7 @@ export function construireLoire(K) {
     const ordre = V.maisons.filter(m => m.seuil[0] > -60 && m.seuil[0] < 34).sort((a, b) => a.seuil[0] - b.seuil[0]); let av = null;
     for (const m of ordre) { const k = 't-' + m.id; N['s-' + m.id] = m.seuil; N[k] = [m.seuil[0], +(zLevee(m.seuil[0]) - 3.0).toFixed(2)]; A.push([k, 's-' + m.id]); if (av) A.push([av, k]); av = k; }
     const f = (x, v) => [x, +(zLevee(x) + v).toFixed(2)];
-    N.f1 = f(-28.2, 3.3); N.fa = f(-29.5, 2.3); N.fb = f(-45, 2.3); N.f0 = f(-47, 3.3); N.f2 = f(-17.6, 3.3); N.f3 = f(-8, 2.75); N.f4 = f(7.2, 3.3); N.fc = f(9, 2.3); N.fd = f(12, 2.3); N.f5 = f(17, 3.3); // (on se tient hors de la chaussée : un tracteur attendrait sans fin)
+    N.f1 = f(-28.2, 3.3); N.fa = f(-29.5, 2.3); N.fb = f(-45, 2.3); N.f0 = f(-47, 3.3); N.f2 = f(-17.6, 3.3); N.f3 = f(-8, 2.75); N.f4 = f(7.0, 3.3); N.fc = f(7.3, 2.2); N.fd = f(14.4, 2.2); N.f5 = f(17, 3.3); // (on se tient hors de la chaussée : un tracteur attendrait sans fin)
     A.push(['t-passeur', 'f1'], ['f1', 'fa'], ['fa', 'fb'], ['fb', 'f0'], ['t-relais', 'f3'], ['t-levee-8', 'f0'], ['t-levee-9', 'f4'], ['f4', 'fc'], ['fc', 'fd'], ['fd', 'f5'], ['t-levee-10', 'f5'], ['t-relais', 'f2']);
     lieux.quartier = {
       nom: 'levee', x: -8, z: zLevee(-8) - 6, r: 52, loin: 90, N, A,

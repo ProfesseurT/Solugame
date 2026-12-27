@@ -30,3 +30,5 @@ Les dalles (Teddy, 26/11/2026 : « on a l'impression qu'on est enfoncé ») : ch
 
 (28/12/2026) `SOLS_X` : la nature des sols du faubourg de la Croix (croix.js : son trottoir, ses cours, ses sentes), lue dans `chausseeH` pour x de -90 à 26 et z de -34 à 16 ; la départementale garde la sienne (vehicules.js `natureSol` la lit avant). Le plateau `bourg-ouest` n'a pas bougé : le passage piéton du faubourg est peint dessus.
 (28/12/2026) `SOLS_I` : la nature des sols de l'îlot des Vendangeurs (ilot.js), lue dans `natureSol` avant ceux des services (x de -3 à 45, z de 13,4 à 111 ; le dernier rangé l'emporte).
+
+(28/12/2026) La Loire (loire.js) : tout le sud de z = 170. `LEVEE`, `zLevee`, `LIT` (sa grille fine), `terrainL`, `profondeur`, `zGue`, `aLoire`, `falaiseS`, `falaiseE`, `SOLS_L`, `chausseeL` : voir loire.md. La colline du sud a disparu ; `permis` et `ramener` s'arrêtent au fleuve (50 cm d'eau). `naturelle` et `reserve` ne sont pas touchées.

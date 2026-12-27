@@ -5596,7 +5596,9 @@ if (scenario === 'budget') {
     // la départementale)
     ['faubourg-croix', -70, 5.2, Math.PI / 2],
     // (28/12/2026 : l'îlot des Vendangeurs, de sa bouche, vers le sud : la rue des Sarments)
-    ['ilot', 19.2, 26, 0]];
+    ['ilot', 19.2, 26, 0],
+    // (28/12/2026 : la route de la Levée, du port, vers l'est : loire.js)
+    ['levee', -40, 222, Math.PI / 2]];
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
@@ -5631,8 +5633,15 @@ if (scenario === 'budget') {
     // (27/12/2026, voir de loin : la brume et les détails plus loin, les silhouettes avec leurs fenêtres, plus tôt : en tout,
     // +0,5 % de triangles et +1 % d'appels sur les dix-neuf vues au palier moyen, autant au palier faible ; le domaine 492 puis
     // 513 k, remonté de 18 k ; géométries 105,4 puis 106,1 Mo, plafond 112.)
-    moyen: { vues: [[200, 530], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
+    // (28/12/2026, la Loire, loire.js : le fleuve, la levée, la rive d'en face. Mesuré avant puis après, moyen : le domaine
+    // 193/547 -> 209/602 (il regarde le sud), la rue du Pressoir 194/850 -> 203/904, le stade 146/490 -> 163/574, la
+    // Croix-Verte 208/679 -> 224/759, le château 263/829 -> 275/873, l'entrée est 371/1540 -> 382/1580, le Midi 145/535 ->
+    // 158/617, les Coteaux 250/1092 -> 265/1143 ; la vue neuve, la route de la Levée, 135/559. Faible : le domaine 81/254 ->
+    // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
+    // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
+    // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
+    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1532], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [213, 679], [190, 600]], geoMo: 118, texMo: 96, tasMo: 84, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [113, 423], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330]], geoMo: 118, texMo: 92, tasMo: 83, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -19005,7 +19014,7 @@ if (scenario === 'faubourgs') {
       let hMax = 0, ou = '';
       const sonde = (x, z) => { const h = Math.abs(RL.terrain(x, z)); if (h > hMax) { hMax = h; ou = x.toFixed(0) + ', ' + z.toFixed(0); } };
       for (const q of Ms) for (const [x, z] of [[q.x0, q.z0], [q.x1, q.z0], [q.x0, q.z1], [q.x1, q.z1]]) sonde(x, z);
-      for (let x = -168; x <= -80; x += 4) for (let z = 110; z <= 185; z += 4) sonde(x, z);
+      for (let x = -168; x <= -80; x += 4) for (let z = 110; z <= 185; z += 4) if (!(x < -150 && z > 146)) sonde(x, z); // (là monte la rampe de la levée, loire.js)
       for (let z = 14; z <= 104; z += 3) for (const x of [-185.4, -176, -168, -162, -156]) sonde(x, z);
       const hors = Ms.filter(q => q.x0 < -186 || q.x1 > -82 || q.z0 < 36 || q.z1 > 186);
       log.push([`le sol à plat sous les maisons, les rues et les jardins (l'écart le plus grand au niveau zéro : ${(hMax * 100).toFixed(1)} cm, en ${ou}) ; chaque maison posée à zéro, dans les terrains réservés (${hors.length} dehors)`, hMax < 0.03 && Ms.every(q => q.y === 0) && !hors.length]);
@@ -19030,7 +19039,7 @@ if (scenario === 'faubourgs') {
       log.push([`rien sur la chaussée de la départementale devant la bouche, de la rue des Carriers, de la rue de la Croix-Verte, de l'impasse des Vendangeurs ni de sa raquette${sur.length ? ' : ' + sur.slice(0, 6).join(' ; ') : ''}`, !sur.length]);
       // 5. le réseau : du domaine au fond de l'impasse ; aucun trajet d'avant ne change (celui de la mission 5 point pour point)
       const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
-      const aMoi = l => Array.isArray(l) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
+      const aMoi = l => Array.isArray(l) && !l.some(p => p[1] > 170) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
       const estNoeud = p => P.noeuds.some(q => Math.abs(q[0] - p[0]) < 0.01 && Math.abs(q[1] - p[1]) < 0.01), sans = pts => pts.filter(p => !estNoeud(p));
       // (le réseau d'avant : sans les lignes des faubourgs ni celles du boulevard du Midi, midi.js, ni leurs deux nœuds glissés dans la ligne de la route du château)
       const midi = new Set(J.lieux.midi ? J.lieux.midi.reseau0 : []), lignes0 = J.lieux.reseau.filter(l => !aMoi(l) && !midi.has(l)).map(l => (Array.isArray(l) ? sans(l) : l)), R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
@@ -19041,7 +19050,7 @@ if (scenario === 'faubourgs') {
       const dep5 = lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, m5 = res.itineraire(dep5, K.entree), m50 = R0.itineraire(dep5, K.entree);
       const t1 = res.itineraire({ x: -90, z: -1 }, lx.arrets.auberge), t10 = R0.itineraire({ x: -90, z: -1 }, lx.arrets.auberge);
       log.push([`les rues dans le réseau (${J.lieux.reseau.length - lignes0.length - midi.size} lignes, et ${midi.size} du boulevard du Midi) : du domaine au fond de l'impasse des Vendangeurs, ${it.length} points, ${lg(it).toFixed(0)} m, par la bouche de la rue des Carriers ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; ceux de la mission 5 (${m5.length} points) et de l'auberge (${t1.length} points), les mêmes point pour point (à leurs deux nœuds de la départementale près ; ${res.n.length - R0.n.length} nœuds de plus, ${res.n.length - new res.constructor([...lignes0, ...midi]).n.length} sans le boulevard)${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
-        J.lieux.reseau.length - lignes0.length - midi.size === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && new res.constructor([...lignes0, ...midi]).n.length === res.n.length - 17 && it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
+        J.lieux.reseau.length - lignes0.length - midi.size === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && new res.constructor([...lignes0, ...midi]).n.length === res.n.length - 16 && /* (un de leurs dix-sept nœuds est aussi à la rampe de la levée) */ it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
       // 6. à pied : ce qui arrête, ce qu'on enjambe
       const vg = m('vigneron'), mt = m('maitre'), s1 = m('pavillon-lames'), c0 = m('carrier-sud'), lo = m('longere'), an = m('angle'), cal = FB.croix.calvaire, mare = FB.croix.lavoir.mare;
       const essais = [
@@ -19352,7 +19361,7 @@ if (scenario === 'midi') {
       // 1. les habitations
       const gab = new Set(Ms.map(q => [q.w, q.d, q.h].join(','))), fermees = Ms.filter(q => col.dedans(q.x, q.z, q.y) && touche(q.x, q.z, 0.3));
       log.push([`${Ms.length} bâtiments (${Ms.map(q => q.id).join(' ')}), ${gab.size} gabarits, chacun arrête qui marche (${fermees.length})`, Ms.length === 19 && gab.size >= 18 && fermees.length === Ms.length]);
-      let hMax = 0; for (let x = -88; x <= 91; x += 4) for (let z = 112; z <= (x > 45 ? 160 : 176); z += 4) hMax = Math.max(hMax, Math.abs(RL.terrain(x, z)));
+      let hMax = 0; for (let x = -88; x <= 91; x += 4) for (let z = 112; z <= (x > 45 ? 160 : 176); z += 4) if (!(Math.abs(x - 43.7) < 9 && z > 142)) hMax = Math.max(hMax, Math.abs(RL.terrain(x, z)));
       log.push([`le sol à plat dans tout le quartier (${(hMax * 100).toFixed(1)} cm au plus) ; chaque maison posée à zéro`, hMax < 0.04 && Ms.every(q => q.y === 0)]);
       // 2. le registre
       const neufs = L.filter(it => it.rang === 9), n = {}, i9 = L.findIndex(it => it.rang === 9); for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
@@ -19480,7 +19489,7 @@ if (scenario === 'midi') {
     const M = CL.mobilier, ct = CL.ctrl, L9 = M.liste.filter(it => it.rang === 9), o = {}; if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter('van'); const tr = CL.tr;
     const lancer = (it, dx, dz, recul, v) => { CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2); let t0 = -1; for (let k = 0; k < 600; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; } ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5); for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1); };
     const pres = (g, x, z) => L9.filter(it => it.genre === g).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-    const T = [pres('boite', 34.2, 142.7), pres('lampadaire', -9.4, 142.6), pres('reverbere', -50, 144.3)]; lancer(T[0], -1, 0, 9, 7); lancer(T[1], 1, 0, 7, 8); lancer(T[2], 0.94, -0.34, 1, 6);
+    const T = [pres('boite', 34.2, 142.7), pres('lampadaire', -9.4, 142.6), pres('reverbere', -50, 144.3)]; lancer(T[0], 0.7, 0.714, 7, 7); lancer(T[1], 1, 0, 7, 8); lancer(T[2], 0.94, -0.34, 1, 6);
     if (T[2].etat === 'debout') lancer(T[2], 0, 1, 8, 7);
     o.etats = T.map(it => it.genre + ' ' + it.etat + ', numéro ' + it.k); o.tombes = T.every(it => it.etat !== 'debout'); const I = M.instantane(); o.garde = T.every(it => I.some(e => e[0] === it.k));
     const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van; CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h); CL.teleporter(95, -40, 0); CL.photo(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 600; CL.step(10);
