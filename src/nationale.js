@@ -236,7 +236,7 @@ export function construireNationale(K) {
   // (l'agglomération : à l'est, passé le carrefour de la route de la Garenne ; à l'ouest, elle est déjà au faubourg de la Croix)
   poteau(343, 15.4, 2.7, [[384, 106, AGGLO(true), 2.1, 0.58, 2.4, 1]], 2.1); poteau(343, 4.6, 2.7, [[384, 106, AGGLO(false), 2.1, 0.58, 2.4, -1]], 2.1);
   { const [a, b] = bord(388, 1); poteau(a, b, 2.7, [[384, 180, VERTE(T_.est[0], T_.est[1]), 2.4, 1.12, 2.15, 1]], 2.4); }
-  { const [a, b] = bord(-262, -1); poteau(a, b, 2.7, [[384, 180, VERTE(T_.ouest[0], T_.ouest[1]), 2.4, 1.12, 2.15, -1]], 2.4); }
+  { const [a, b] = bord(-280.5, -1); poteau(a, b, 2.7, [[384, 180, VERTE(T_.ouest[0], T_.ouest[1]), 2.4, 1.12, 2.15, -1]], 2.4); }
   { const [a, b] = bord(424, -1); poteau(a, b, 2.5, [[384, 180, BLANCHE(T_.retour[0], T_.retour[1]), 2.2, 1.03, 2.1, -1]], 2.2); }
   { const [a, b] = bord(-300, 1); poteau(a, b, 2.5, [[384, 180, BLANCHE(T_.retourO[0], T_.retourO[1]), 2.2, 1.03, 2.1, 1]], 2.2); }
   { const [a, b] = bord(666, -1); poteau(a, b, 2.5, [[256, 96, BLANCHE('Le Bourg'), 1.7, 0.64, 2.2, -1]]); }
@@ -372,7 +372,7 @@ export function construireNationale(K) {
    temps ; la remorque suit, puis est remise dans l'axe derrière le fondu. La voie verte de la levée finit pareil.
    w : { gestes, veh() (le véhicule conduit, ou null), joueur, cam, camera, att, voitures, fondu(noir), dire(phrases), moteur(p) } */
 export const BOUTS_ROUTE = [
-  { nom: 'nationale', fin: N.fin, z: zRN, y: yRN, voie: 1.85, large: 26, bord: 7.4 },
+  { nom: 'nationale', fin: N.fin, z: zRN, y: yRN, voie: 1.85, large: 57, bord: 7.4 },
   { nom: 'levee', fin: 397, z: zLevee, y: x => terrain(x, zLevee(x)), voie: 0.35, large: 5, bord: 5.5 },
 ];
 export class Bout {
@@ -404,7 +404,7 @@ export class Bout {
     const L = NATIONALE_T.bout[genre] || NATIONALE_T.bout.volant; let i = Math.floor(Math.random() * L.length); if (L[i] === this.dit) i = (i + 1) % L.length; this.dit = L[i]; this.w.dire([L[i]]);
   }
   lancer(R, s, v) {
-    const w = this.w, simple = !v || v.genre === 'velo' || !!(this.calme || (this.mq && this.mq.matches));
+    const w = this.w, simple = !v || v.genre === 'velo' || Math.abs(v.p.pos.z - R.z(v.p.pos.x)) > 6.5 /* (à travers champs) */ || !!(this.calme || (this.mq && this.mq.matches));
     this.actif = true; this.passer = false; this.fois++; this.t0 = 0; this.fov0 = w.camera.fov;
     const cap = (x, e) => { const p = (R.z(x + 1) - R.z(x - 1)) / 2; return Math.atan2(e, p * e); };
     const point = (x, lat) => { const p = (R.z(x + 1) - R.z(x - 1)) / 2, l = Math.sqrt(1 + p * p); return [x - lat * p / l, R.z(x) + lat / l]; };
@@ -421,7 +421,7 @@ export class Bout {
       return;
     }
     const p = v.p, vMax = v.genre === 'tracteur' || v.genre === 'enjambeur' || w.att.attelee ? 11 : 19, vA = borne(p.v, 6, vMax), vR = borne(p.v, 7, Math.min(vMax, 16)), Tr = 2.5, xR = R.fin + 13 + vR * Tr;
-    let lat = (p.pos.z - R.z(p.pos.x)) * s, x = p.pos.x, vit = p.v, retour = 0;
+    let lat = (p.pos.z - R.z(p.pos.x)) * s, x = p.pos.x, vit = p.v;
     // le véhicule mené le long de la file (sens e) : sa position, son cap, sa vitesse ; les roues, la caisse, le moteur
     const mener = (dt, t, e, cible) => {
       // (une voiture devant, dans la même file : on ne lui rentre pas dedans)
@@ -442,13 +442,12 @@ export class Bout {
       : (() => { const [a, b] = point(xc + s * 24, -s * (R.bord + 7)); const q = sol(a, b, 2.6); return () => [q, suivi(), 34]; })();
     const [ra, rb] = point(s * (R.fin + 13), s * (k === 1 ? R.bord : -R.bord)), rq = sol(ra, rb, k === 2 ? 2.1 : 1.05), retourPlan = () => [rq, suivi(), k === 2 ? 36 : 42];
     const saut = () => this.passer;
-    let noir = 0;
     this.plan = allerPlan;
     G.lancer([
       { debut: () => { G.roule = true; }, maj: (dt, t) => { mener(dt, t, s, vA); return saut() || this.t0 > 2.7; } },
       { action: () => w.fondu(true) },
       { duree: 0.3, maj: (dt, t) => mener(dt, t, s, vA) },
-      { action: () => { degager(); const direct = this.passer; x = s * (direct ? R.fin + 6 : xR); poser(x, -s, vR); lat = R.voie; vit = vR; if (direct) rendre(); else this.plan = retourPlan; w.fondu(false); this.t0 = 0; retour = 1; } },
+      { action: () => { degager(); const direct = this.passer; x = s * (direct ? R.fin + 6 : xR); poser(x, -s, vR); lat = R.voie; vit = vR; if (direct) rendre(); else this.plan = retourPlan; w.fondu(false); this.t0 = 0; } },
       { maj: (dt, t) => { mener(dt, t, -s, vR); if (saut() && this.plan) { rendre(); x = s * (R.fin + 6); poser(x, -s, vR); } return !this.plan || Math.abs(x) <= R.fin + 13.5 || this.t0 > 6; } },
     ], () => { p.v = vR; fini(); });
   }
