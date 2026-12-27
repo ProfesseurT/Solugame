@@ -43,3 +43,5 @@ Le demi-tour en trois temps (le blocage devant le labo) : il attend 3 s qu'une v
 (26/12/2026) `D.courts` : trois temps de demi-tour de suite sans bouger de 60 cm, on sonde à 35 cm au lieu d'un mètre : au bout de l'impasse des Volets Bleus, le van tremblait vingt secondes entre deux obstacles ; il repart en 13 s au lieu de 34.
 
 (27/12/2026) Attelé, `passe` compte aussi les voitures garées (`pilote.garees`, main.js), à `MARGE_GAREE` (2,35 m) de l'axe : au virage des Merisiers, le tracteur pris au large pour la remorque accrochait du nez une voiture garée en épi (banc `nord`). Essayé d'abord : ralentir dans la courbe ; il accrochait encore, retiré.
+
+(27/12/2026) Au débouché sur la départementale : arrêt à 7,2 m de l'axe (6,7 avant), et le car de la ligne 12 compté sur sa longueur, d'un peu plus loin (6 s d'avance avec une remorque, 4,5 sans). Avant, selon l'instant, l'attelage sortait du domaine sous le nez du car, qui l'accrochait (banc `portes`, une fois sur deux). Vérifié sur 24 décalages du car : 0 choc.

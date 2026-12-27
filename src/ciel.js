@@ -165,5 +165,5 @@ void main() {
     reglage.gris.setRGB(0.8, 0.83, 0.88).lerp(NUIT.nuL, 1 - jour);
     return reglage;
   }
-  return { groupe, dome, regler };
+  return { groupe, dome, regler, U }; // (U : l'eau de la Loire reflète ce ciel : loire.js)
 }

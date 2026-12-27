@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { B, C, T, MAT, fusion, teinter, compacter, Plages, geoPlages } from './modeles.js';
 import { Atelier, barre, bloc, roue, immat, feuxDomaine, gyrophare, fixe } from './engins.js';
-import { sol } from './relief.js';
+import { sol, permis } from './relief.js';
 import { angle, borne, lisse, mix } from './outils.js';
 
 const TAU = Math.PI * 2;
@@ -504,6 +504,7 @@ export class Attelage {
     const { Z0, Z1, W } = REMORQUE, co = Math.cos(h), si = Math.sin(h), zc = (Z0 + Z1) / 2;
     const cx = x + si * zc, cz = z + co * zc, hw = W / 2 - BOUGE, hd = (Z1 - Z0) / 2 - BOUGE;
     const col = this.col, CASE = 8, e = hw * Math.abs(co) + hd * Math.abs(si), f = hw * Math.abs(si) + hd * Math.abs(co);
+    if (cz > 220) for (let k = 0; k < 4; k++) { const u = k & 1 ? hw : -hw, w = k & 2 ? hd : -hd; if (!permis(cx + u * co + w * si, cz - u * si + w * co)) return true; } // (la Loire : pas plus loin que de l'eau aux genoux, relief.js)
     col.vu++;
     for (let ix = Math.floor((cx - e) / CASE); ix <= Math.floor((cx + e) / CASE); ix++) for (let iz = Math.floor((cz - f) / CASE); iz <= Math.floor((cz + f) / CASE); iz++) {
       const l = col.cases.get(col.cle(ix, iz));

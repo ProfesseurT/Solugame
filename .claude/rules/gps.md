@@ -34,3 +34,5 @@ Le GPS du téléphone du personnage (Teddy, 26/12/2026 : « on ne voit que la ca
 Textes : `GPS` (textes.js). CSS : `.gps...`, `#gps-rappel`, `#carte` (index.html). Banc : `gps` (`CL.gps`, `CL.sortirGps`), en 390x844 et en 1280x720.
 
 (27/12/2026, la passe d'ensemble) `CLASSES` connaît les sols des quartiers neufs (trottoirs et pavés de clos.js, services.js, midi.js, nord.js, faubourgs.js, allées du jardin du Presbytère, pelouses, haies, jardins, cours : dix-neuf couleurs qui sortaient en dalle claire). La départementale va jusqu'au bord est de la carte (monde.js : elle s'arrêtait à x = 200, avant Solumatic et le carrefour de la route de la Garenne ; son nom flottait dans le vide). Doublons levés : l'impasse des Vendangeurs (Croix-Verte) est l'impasse du Lavoir (il y a une rue des Vendangeurs au bourg) ; le quartier neuf de la route de la Garenne s'appelle les Merisiers (« La Garenne » est une parcelle du domaine).
+
+(28/12/2026) L'eau : la primitive `{ t: 'e', c, pts }` du plan (loire.js), `EAUX` (ses teintes) et `G.eaux`, au-dessus du relief et des courbes, sous les surfaces et les routes.

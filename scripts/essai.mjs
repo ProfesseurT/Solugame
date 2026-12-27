@@ -296,6 +296,8 @@
 //             van, le tracteur et le tracteur attelé en conduite assistée, mobilier (VUES=, HEURES= : des captures seules ;
 //             SANSVUES=1 ; DEFAUT=borne|mur : un défaut remis)
 //   faubourgs les faubourgs du sud-ouest (26/12/2026, faubourgs.js) : le Faubourg des Carriers, la Croix-Verte ; dix-huit
+//   loire     la Loire et sa levée (27/12/2026, loire.js) : le terrain, les rampes, la route, le réseau, les maisons, l'eau à pied,
+//             en véhicule, avec la remorque, la conduite assistée, la nuit (VUES=, HEURES= ; COUT=1 ; DEFAUT=mur|eau)
 //   midi      le Midi (27/12/2026, midi.js) : le boulevard de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins
 //             ouvriers, le square, la vie, la conduite assistée (VUES=, HEURES= : des captures seules ; COUT=1 ; DEFAUT=borne|mur)
 //             maisons différentes sur un sol à plat, le registre (rang 6), rien sur les chaussées, le réseau (aucun trajet
@@ -5839,7 +5841,9 @@ if (scenario === 'budget') {
     // la départementale)
     ['faubourg-croix', -70, 5.2, Math.PI / 2],
     // (28/12/2026 : l'îlot des Vendangeurs, de sa bouche, vers le sud : la rue des Sarments)
-    ['ilot', 19.2, 26, 0]];
+    ['ilot', 19.2, 26, 0],
+    // (28/12/2026 : la route de la Levée, du port, vers l'est : loire.js)
+    ['levee', -40, 222, Math.PI / 2]];
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
@@ -5878,8 +5882,15 @@ if (scenario === 'budget') {
     // (27/12/2026, la maison agrandie : le domaine 179/492 puis 193/548 au palier moyen, 78/242 puis 81/254 au faible. La maison
     // elle-même coûte autant qu'avant (son intérieur +0,5 k) : l'écart est ce qui passe dans le champ (Esca, des passants, des
     // silhouettes). Triangles du domaine au palier moyen remontés de 45 k, à la marge du banc.)
-    moyen: { vues: [[200, 575], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 860], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
+    // (28/12/2026, la Loire, loire.js : le fleuve, la levée, la rive d'en face. Mesuré avant puis après, moyen : le domaine
+    // 193/547 -> 209/602 (il regarde le sud), la rue du Pressoir 194/850 -> 203/904, le stade 146/490 -> 163/574, la
+    // Croix-Verte 208/679 -> 224/759, le château 263/829 -> 275/873, l'entrée est 371/1540 -> 382/1580, le Midi 145/535 ->
+    // 158/617, les Coteaux 250/1092 -> 265/1143 ; la vue neuve, la route de la Levée, 135/559. Faible : le domaine 81/254 ->
+    // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
+    // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
+    // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
+    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1532], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [213, 679], [190, 600]], geoMo: 118, texMo: 96, tasMo: 84, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [113, 423], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330]], geoMo: 118, texMo: 92, tasMo: 83, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -19594,7 +19605,7 @@ if (scenario === 'faubourgs') {
       let hMax = 0, ou = '';
       const sonde = (x, z) => { const h = Math.abs(RL.terrain(x, z)); if (h > hMax) { hMax = h; ou = x.toFixed(0) + ', ' + z.toFixed(0); } };
       for (const q of Ms) for (const [x, z] of [[q.x0, q.z0], [q.x1, q.z0], [q.x0, q.z1], [q.x1, q.z1]]) sonde(x, z);
-      for (let x = -168; x <= -80; x += 4) for (let z = 110; z <= 185; z += 4) sonde(x, z);
+      for (let x = -168; x <= -80; x += 4) for (let z = 110; z <= 185; z += 4) if (!(x < -150 && z > 146)) sonde(x, z); // (là monte la rampe de la levée, loire.js)
       for (let z = 14; z <= 104; z += 3) for (const x of [-185.4, -176, -168, -162, -156]) sonde(x, z);
       const hors = Ms.filter(q => q.x0 < -186 || q.x1 > -82 || q.z0 < 36 || q.z1 > 186);
       log.push([`le sol à plat sous les maisons, les rues et les jardins (l'écart le plus grand au niveau zéro : ${(hMax * 100).toFixed(1)} cm, en ${ou}) ; chaque maison posée à zéro, dans les terrains réservés (${hors.length} dehors)`, hMax < 0.03 && Ms.every(q => q.y === 0) && !hors.length]);
@@ -19619,7 +19630,7 @@ if (scenario === 'faubourgs') {
       log.push([`rien sur la chaussée de la départementale devant la bouche, de la rue des Carriers, de la rue de la Croix-Verte, de l'impasse des Vendangeurs ni de sa raquette${sur.length ? ' : ' + sur.slice(0, 6).join(' ; ') : ''}`, !sur.length]);
       // 5. le réseau : du domaine au fond de l'impasse ; aucun trajet d'avant ne change (celui de la mission 5 point pour point)
       const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
-      const aMoi = l => Array.isArray(l) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
+      const aMoi = l => Array.isArray(l) && !l.some(p => p[1] > 170) && (l.some(p => Math.abs(p[0] - R.xB) < 0.01 && p[1] > 18 && p[1] < 25) || l.every(p => p[1] > 120 && p[0] < -85));
       const estNoeud = p => P.noeuds.some(q => Math.abs(q[0] - p[0]) < 0.01 && Math.abs(q[1] - p[1]) < 0.01), sans = pts => pts.filter(p => !estNoeud(p));
       // (le réseau d'avant : sans les lignes des faubourgs ni celles du boulevard du Midi, midi.js, ni leurs deux nœuds glissés dans la ligne de la route du château)
       const midi = new Set(J.lieux.midi ? J.lieux.midi.reseau0 : []), lignes0 = J.lieux.reseau.filter(l => !aMoi(l) && !midi.has(l)).map(l => (Array.isArray(l) ? sans(l) : l)), R0 = new res.constructor(lignes0), lx = J.lieux, K = lx.cooperative;
@@ -19630,7 +19641,7 @@ if (scenario === 'faubourgs') {
       const dep5 = lx.remorque ? lx.remorque.chai.arret : { x: -82, z: -52 }, m5 = res.itineraire(dep5, K.entree), m50 = R0.itineraire(dep5, K.entree);
       const t1 = res.itineraire({ x: -90, z: -1 }, lx.arrets.auberge), t10 = R0.itineraire({ x: -90, z: -1 }, lx.arrets.auberge);
       log.push([`les rues dans le réseau (${J.lieux.reseau.length - lignes0.length - midi.size} lignes, et ${midi.size} du boulevard du Midi) : du domaine au fond de l'impasse des Vendangeurs, ${it.length} points, ${lg(it).toFixed(0)} m, par la bouche de la rue des Carriers ; aucun des ${departs.length * dest.length} trajets d'avant ne change de longueur ; ceux de la mission 5 (${m5.length} points) et de l'auberge (${t1.length} points), les mêmes point pour point (à leurs deux nœuds de la départementale près ; ${res.n.length - R0.n.length} nœuds de plus, ${res.n.length - new res.constructor([...lignes0, ...midi]).n.length} sans le boulevard)${bouge.length ? ' ; CHANGÉS : ' + bouge.slice(0, 4).join(' ; ') : ''}`,
-        J.lieux.reseau.length - lignes0.length - midi.size === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && new res.constructor([...lignes0, ...midi]).n.length === res.n.length - 17 && it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
+        J.lieux.reseau.length - lignes0.length - midi.size === 5 && it.some(([x, z]) => Math.abs(x - R.xB) < 0.1 && Math.abs(z - 19) < 0.1) && new res.constructor([...lignes0, ...midi]).n.length === res.n.length - 16 && /* (un de leurs dix-sept nœuds est aussi à la rampe de la levée) */ it.some(([x, z]) => Math.abs(x - I.x) < 0.1 && z > 149) && Math.hypot(it[it.length - 1][0] - I.x, it[it.length - 1][1] - I.raquette.z) < 1.5 && !bouge.length && JSON.stringify(sans(m5)) === JSON.stringify(m50) && JSON.stringify(sans(t1)) === JSON.stringify(t10) && dest.length > 20]);
       // 6. à pied : ce qui arrête, ce qu'on enjambe
       const vg = m('vigneron'), mt = m('maitre'), s1 = m('pavillon-lames'), c0 = m('carrier-sud'), lo = m('longere'), an = m('angle'), cal = FB.croix.calvaire, mare = FB.croix.lavoir.mare;
       const essais = [
@@ -19768,6 +19779,134 @@ if (scenario === 'faubourgs') {
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.pot.etat !== 'debout' && choc.pot.fils >= 2 && choc.rev.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres du fond de l'impasse (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}), un poteau électrique de la rue des Carriers (${choc.pot.etat}, numéro ${choc.pot.k}, ${choc.pot.fils} travées et branchements) et un réverbère de la place (${choc.rev.etat}, numéro ${choc.rev.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')}) : debout, leur boîte de collision revenue`);
 }
+if (scenario === 'loire') {
+  // La Loire, la levée et ses rampes (loire.js, relief.js LIT ; Teddy, 27/12/2026 : « y'a la Loire qui passe sur la Map [...]
+  // une levée avec une route à l'ancienne et des maisons qui jouxtent cette route »). Le terrain dessiné et celui où l'on
+  // marche ; les pentes des rampes ; rien sur la chaussée ; le réseau (la boucle, les trajets des missions inchangés) ; les
+  // maisons, le registre (rang 15) ; à pied : l'escalier, l'eau jusqu'aux genoux ; en véhicule : la gerbe, l'arrêt au bord, la
+  // marche arrière, de la grève et de la cale ; la remorque ; la conduite assistée d'un bout à l'autre et par les trois
+  // rampes ; la nuit, la vie, de loin, les repères ; le coût ; les captures.
+  // VUES=nom,nom HEURES=jour,soir,nuit,neige,brume : des captures seules ; COUT=1 : le coût seul ; DEFAUT=mur : une boîte au
+  // milieu de la levée ; DEFAUT=eau : ni frein ni gerbe, et l'eau sans bord.
+  const DEFAUT = process.env.DEFAUT || '';
+  const VUES = [
+    ['dessus', [-120, 44, 296], [30, 0, 218], [-10, 222]], ['route', [-40, 6.6, 220.6], [20, 5, 226], [-42, 220]], ['facades', [4, 6.3, 225.4], [-14, 7, 215], [4, 224]], ['port', [35, 8.4, 249], [-30, 1, 235], [33, 225]], ['fleuve', [-20, 7.5, 238], [-60, -1, 275], [-22, 223]], ['cale', [-8, 6.4, 226], [-12, -1, 262], [-8, 224]],
+    ['est', [104, 6.6, 227], [150, 3, 252], [103, 227]], ['jardins', [-100, 8, 184], [-70, 3, 214], [-98, 186]], ['rampe-o', [-165, 2.6, 128], [-165, 4, 200], [-165, 130, 0]], ['rampe-c', [43.7, 2.8, 134], [43.7, 4, 200], [43.7, 136, 0]], ['rampe-e', [160, 2.6, 121], [160, 4, 200], [161, 124, 0]], ['coteau', [214, 8, 231], [262, 3, 191], [212, 228]],
+    ['joueur-route', null, null, [-28, 222.4, Math.PI / 2]], ['joueur-quai', null, null, [-8, 240, 0]],
+  ];
+  const photos = async (voulues, heures) => {
+    const T = { jour: [10.8, 'beau'], soir: [17.9, 'beau'], nuit: [21, 'beau'], neige: [11, 'neige'], brume: [8.6, 'brume'] };
+    for (const h of heures) for (const [nom, cam, vise, j] of VUES) {
+      if (voulues && !voulues.includes(nom)) continue;
+      await ev((h, m, cam, vise, j) => { CL.photo(); CL.meteo.forcer(m); CL.jeu.minutes = 1440 + h * 60; CL.teleporter(j[0], j[1], j[2] || 0); CL.step(120); if (cam) CL.photo(...cam, ...vise); CL.step(3); }, T[h][0], T[h][1], cam, vise, j);
+      await capture(`loire-${nom}-${h}`);
+    }
+    await ev(() => { CL.photo(); CL.meteo.forcer('beau'); });
+  };
+  const LIEUX_COUT = [[-28, 222.4, Math.PI / 2, 'la levée, vers l\'est'], [30, 225, -Math.PI / 2, 'la levée, vers l\'ouest'], [-8, 232, 0, 'la cale, face au fleuve'], [43.7, 150, 0, 'la rampe des Mariniers'], [-99, -55, 0, 'la cour du domaine'], [54, 146, Math.PI / 2, 'le stade']];
+  const COUT = L => { CL.step(60); CL.meteo.forcer('beau'); CL.jeu.minutes = 1440 + 630; const o = []; for (const [x, z, h, nom] of L) { CL.teleporter(x, z, h); CL.step(120); o.push(nom + ' : ' + CL.bench(60)); } return o; };
+  if (process.env.COUT) { await ev(() => CL.jouer()); for (const c of await ev(COUT, LIEUX_COUT)) ok(true, 'ce que ça coûte, ' + c); }
+  else if (process.env.VUES || process.env.HEURES) { await ev(() => { CL.jouer(); CL.step(60); }); await photos(process.env.VUES ? process.env.VUES.split(',') : null, (process.env.HEURES || 'jour').split(',')); }
+  else {
+  const r = await ev(DEFAUT => {
+    const log = [], J = CL.jeu, col = CL.col, L = CL.mobilier.liste, res = J.reseau, RL = CL.relief, sol = (x, z) => RL.sol(x, z), ct = CL.ctrl;
+    const touche = (x, z, r = 0.02) => col.resoudre({ x, z }, r, true, sol(x, z));
+    try {
+      CL.jouer(); CL.step(60); J.minutes = 1440 + 600; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
+      const M0 = J.lieux.loire, Ms = M0.maisons, LV = RL.LEVEE, LT = RL.LIT, axe = RL.zLevee;
+      if (DEFAUT === 'mur') col.boiteC(-90, axe(-90), 0.8, 1.8);
+      // 1. le terrain : les lignes de la grille dans l'ordre ; sans marche à ses deux bords ; les triangles dessinés sont ceux où l'on marche
+      let croise = 0; for (let c = 0; c < LT.nc; c++) for (let k = 1; k < LT.nl; k++) if (LT.Z[c * LT.nl + k] - LT.Z[c * LT.nl + k - 1] < 0.02) croise++;
+      let fente = 0; for (let x = -460; x <= 460; x += 3.7) for (const z of [LT.z0, LT.z1]) fente = Math.max(fente, Math.abs(RL.terrain(x, z - 1e-4) - RL.terrain(x, z + 1e-4)));
+      let ecart = 0, nT = 0; for (const m of M0.terrain) { const p = m.geometry.attributes.position, I = m.geometry.index, v = i => (I ? I.getX(i) : i), nv = I ? I.count : p.count; for (let i = 0; i + 2 < nv; i += 3 * 7) { const x = (p.getX(v(i)) + p.getX(v(i + 1)) + p.getX(v(i + 2))) / 3, y = (p.getY(v(i)) + p.getY(v(i + 1)) + p.getY(v(i + 2))) / 3, z = (p.getZ(v(i)) + p.getZ(v(i + 1)) + p.getZ(v(i + 2))) / 3; nT++; ecart = Math.max(ecart, Math.abs(RL.terrain(x, z) - y)); } }
+      log.push([`le terrain : ${LT.nc} colonnes de ${LT.nl} lignes, ${croise} croisées ; ${(fente * 100).toFixed(2)} cm de marche au plus à ses bords ; ${nT} triangles dessinés, à ${(ecart * 100).toFixed(1)} cm au plus du sol où l'on marche`, !croise && fente < 0.01 && nT > 400 && ecart < 0.03]);
+      const pentes = LV.rampes.map(xr => { let p = 0; for (let z = LV.zR; z < axe(xr) - 4; z += 0.5) p = Math.max(p, Math.abs(sol(xr, z + 1) - sol(xr, z))); return p; }); let creux = 0; for (let x = LV.x0; x <= LV.x1; x += 0.5) creux = Math.max(creux, Math.abs(sol(x, axe(x)) - LV.h));
+      log.push([`les rampes : ${pentes.map(p => (p * 100).toFixed(1) + ' %').join(', ')} au plus ; la route de la levée à ${LV.h} m d'un bout à l'autre (${(creux * 100).toFixed(1)} cm près)`, pentes.every(p => p < 0.088) && creux < 0.05]);
+      // 2. la chaussée libre
+      const sur = []; for (let x = LV.x0; x <= LV.x1; x += 0.25) for (const w of [-2.5, -1.3, 0, 1.3, 2.5]) if (touche(x, axe(x) + w)) sur.push(`${x.toFixed(1)}, ${(axe(x) + w).toFixed(1)}`);
+      for (const xr of LV.rampes) for (let z = xr > 100 ? 126 : xr > 0 ? 141.5 : 127; z < axe(xr); z += 0.25) for (const w of [-2.2, 0, 2.2]) if (touche(xr + w, z)) sur.push(`rampe ${(xr + w).toFixed(1)}, ${z.toFixed(1)}`);
+      const NS = [[0, axe(0), 'asphalte'], [0, axe(0) + 2.3, 'paves'], [43.7, 170, 'paves'], [-165, 170, 'paves'], [160, 170, 'paves'], [-8, axe(-8) + 14, 'paves'], [60, axe(60) + 10, 'herbe'], [0, 194, 'herbe'], [-40, axe(-40) + 21, 'gravier']].map(([x, z, v]) => [CL.natureSol(x, z), v]);
+      log.push([`rien sur la route ni sur les rampes${sur.length ? ' : ' + sur.length + ', ' + sur.slice(0, 8).join(' ; ') : ''} ; la nature du sol : ${NS.map(q => q[0]).join(', ')}`, !sur.length && NS.every(q => q[0] === q[1])]);
+      // 3. le réseau
+      const lg = pts => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; }, MI = new Set(M0.reseau0), lx = J.lieux, K = lx.cooperative, R0 = new res.constructor(lx.reseau.filter(l => !MI.has(l)));
+      const via = (a, b) => { const p = res.itineraire(a, b); return [lg(p), p.filter(q => q[1] > 205).length]; }, ct1 = via({ x: 47.3, z: 120 }, { x: -8, z: axe(-8) }), ct2 = via({ x: -165, z: 110 }, { x: -100, z: axe(-100) }), ct3 = via({ x: 180, z: 80 }, { x: 110, z: axe(110) });
+      const dest = [...Object.entries(lx.arrets || {}), ...Object.entries(lx.arretsChateau || {}), ...Object.entries(lx.restaurateurs || {}).map(([k, q]) => [k, q && q.arret]), ['coop', K.entree], ['varennes', lx.quartier.placette], ['tunnel', lx.tunnel.acces], ['domaine', { x: -90, z: -1 }]].filter(p => p[1] && typeof p[1].x === 'number'), bouge = [];
+      for (const [na, d] of dest) for (const [nb, b] of dest) { const l1 = lg(res.itineraire(d, b)), l0 = lg(R0.itineraire(d, b)); if (Math.abs(l1 - l0) > 0.05) bouge.push(`${na} vers ${nb} : ${l0.toFixed(0)} puis ${l1.toFixed(0)} m`); }
+      log.push([`le réseau : la levée rejointe par les trois rampes (${[ct1, ct2, ct3].map(q => q[0].toFixed(0) + ' m, ' + q[1] + ' points en haut').join(' ; ')}) ; les ${dest.length * dest.length} trajets des missions et des prospects : ${bouge.length} changés${bouge.length ? ' (' + bouge.slice(0, 5).join(' ; ') + ')' : ''}`, ct1[0] < 190 && ct2[0] < 230 && ct3[0] < 290 && [ct1, ct2, ct3].every(q => q[1] > 0) && !bouge.length && dest.length > 20]);
+      // 4. les maisons, le registre
+      const gab = new Set(Ms.map(q => [q.w, q.d.toFixed(1), q.h].join(','))), ferm = Ms.filter(q => col.dedans(q.x, q.z, q.y) && touche(q.x, q.z, 0.3)), bord = Ms.filter(q => Math.abs(sol(q.x, q.z1 + 0.5) - LV.h) > 0.12 || sol(q.x, q.z0 - 1) > 1.6);
+      log.push([`${Ms.length} maisons sur la levée, ${gab.size} gabarits, toutes fermées (${ferm.length}) ; de plain-pied sur la route, un étage plus bas côté varenne${bord.length ? ' ; SAUF ' + bord.map(q => q.id + ' ' + sol(q.x, q.z1 + 0.5).toFixed(2) + ' / ' + sol(q.x, q.z0 - 1).toFixed(2)).join(', ') : ''}`, Ms.length >= 15 && gab.size >= 15 && ferm.length === Ms.length && !bord.length]);
+      const neufs = L.filter(it => it.rang === 15), n = {}, i9 = L.findIndex(it => it.rang === 15); for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
+      let a = 5381; { const s = L.slice(0, 200).map(it => it.genre + ':' + it.x.toFixed(2) + ':' + it.z.toFixed(2)).join('|'); for (let i = 0; i < s.length; i++) a = ((a * 33) ^ s.charCodeAt(i)) >>> 0; }
+      const bas = it => { let y = Infinity; for (const mo of it.plage.morceaux) { const ix = mo.m.geometry.index.array, p = mo.m.geometry.attributes.position; for (let i = mo.i0; i < mo.i0 + mo.n; i++) y = Math.min(y, p.getY(ix[i])); } return y - sol(it.x, it.z); };
+      const mal = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || Math.abs(bas(it)) > 0.2);
+      log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ceux de la levée au rang 15 (${neufs.length} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), posés au sol${mal.length ? ' ; MAL : ' + mal.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`, a === 1550506343 && L.slice(0, i9).every(it => (it.rang ?? 0) < 15) && neufs.length > 25 && !mal.length]);
+      // 5. à pied : l'escalier jusqu'à l'eau, les genoux, puis arrêté ; de la cale aussi ; on en ressort
+      const marcher = (x, z, h, n, recul = false) => { CL.teleporter(x, z, h); CL.step(8); ct.ky = -1; CL.step(n); ct.ky = 0; CL.step(30); const p = J.joueur.pos; return { x: p.x, z: p.z, y: p.y }; }, prof = p => RL.LEVEE.eau - sol(p.x, p.z);
+      if (DEFAUT === 'eau') CL.vieLoire.rouler = () => {};
+      const e1 = marcher(24, axe(24) + 3.2, 0, 900), e2 = marcher(-8, axe(-8) + 8, 0, 1500), e3 = marcher(90, axe(90) + 16, 0.2, 900); const ret = marcher(e1.x, e1.z, Math.PI, 260);
+      log.push([`à pied : par l'escalier, par la cale, par la plage, l'eau monte à ${[e1, e2, e3].map(p => (prof(p) * 100).toFixed(0)).join(', ')} cm et l'on s'arrête ; on en ressort (${(e1.z - ret.z).toFixed(1)} m plus haut, au sec)`, [e1, e2, e3].every(p => prof(p) > 0.25 && prof(p) < 0.62) && prof(ret) < 0 && e1.z - ret.z > 3]);
+      // 6. les repères, la nuit, de loin, la vie, les voitures garées
+      const RP = M0.reperes, malR = RP.filter(q => !q.id || !q.nom || /[0-9]/.test(q.nom)); log.push([`${RP.length} repères (${RP.map(q => q.nom).join(', ')})`, !malR.length && ['levee', 'cale', 'port'].every(i => RP.some(q => q.id === i))]);
+      const GA = CL.GAREES.filter(g => M0.garees.some(([x, z]) => Math.abs(g.x - x) < 0.01 && Math.abs(g.z - z) < 0.01)), air = GA.filter(g => Math.abs(g.y - sol(g.x, g.z)) > 0.1 || col.boites.some(b => b !== g.boite && !b.vehicule && g.x > b.x0 - 0.6 && g.x < b.x1 + 0.6 && g.z > b.z0 - 0.6 && g.z < b.z1 + 0.6)); log.push([`${GA.length} voitures garées, posées sur la levée, aucune dans un mur${air.length ? ' ; SAUF ' + air.map(g => g.x.toFixed(1) + ', ' + g.z.toFixed(1) + ' à ' + g.y).join(' ; ') : ''}`, GA.length === M0.garees.length && !air.length]);
+      const lampes = neufs.filter(it => it.genre === 'reverbere'), FE = CL.habitants.fenetres.groupes.filter(g => g.nom.startsWith('levee')), compte = h => { J.minutes = 1440 + h * 60; CL.step(45); return FE.reduce((s, g) => s + g.n, 0); }; CL.teleporter(5, axe(5), 0); const f15 = compte(15), f20 = compte(20.75); J.minutes = 2040; CL.step(5);
+      log.push([`la nuit : ${lampes.filter(it => it.nuits.length).length} réverbères sur ${lampes.length} ont leur flaque ; fenêtres allumées : ${f15} à 15 h, ${f20} à 20 h 45`, lampes.length >= 7 && lampes.every(it => it.nuits.length) && !f15 && f20 > 25]);
+      CL.teleporter(95, -40, 0); CL.step(30); CL.bench(3); const loin = M0.groupes.every(g => !g.proche.visible); CL.teleporter(-10, axe(-10), 0); CL.step(30); CL.bench(3); log.push([`de la place du bourg, les silhouettes seules (${loin}) ; sur place, le décor (${M0.groupes[1].proche.visible})`, loin && M0.groupes[1].proche.visible]);
+      const H = CL.habitants, seg = (A, B) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.15); for (let i = 0; i <= n; i++) { const p = { x: A[0] + (B[0] - A[0]) * i / n, z: A[1] + (B[1] - A[1]) * i / n }; if (col.resoudre(p, 0.3, false, sol(p.x, p.z))) return p; } return null; }, bou = H.aretes().filter(e => e.q === 'levee').map(e => [e, seg(e.A, e.B)]).filter(q => q[1]).map(([e, p]) => `${e.a}-${e.b} en ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+      const la = h => { J.minutes = 2 * 1440 + h * 60; CL.teleporter(-10, axe(-10), 0); CL.step(90); return H.liste.filter(g => g.q.nom === 'levee' && g.present).map(g => g.id + (g.act ? ' (' + g.act.pose + ')' : '')); }; la(10.4); const m10 = la(10.5), m15 = la(15.2), m23 = la(23.5);
+      log.push([`la vie : le réseau à pied ${bou.length ? 'BOUCHÉ : ' + bou.slice(0, 8).join(' ; ') : 'dégagé'} ; à 10 h 30 ${m10.join(', ')} ; à 15 h 12 ${m15.join(', ')} ; à 23 h 30 ${m23.length}`, !bou.length && m10.length >= 4 && m15.length >= 4 && !m23.length]);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }, DEFAUT);
+  for (const [m, c] of r) ok(c, m);
+  // 7. dans l'eau en véhicule : lancé depuis la grève, depuis la cale ; la gerbe, l'arrêt, la marche arrière, seul
+  const eau = await ev(DEFAUT => {
+    const J = CL.jeu, ct = CL.ctrl, RL = CL.relief, axe = RL.zLevee, V = CL.vieLoire, o = []; J.minutes = 1440 + 660;
+    for (const g of ['van', 'tracteur']) {
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); const l = J.lieux.van; CL.vehicule('van').p.placer(l.x, l.z, l.h); } CL.remonter(g); const tr = CL.tr;
+      for (const [nom, x, v] of [['la plage', 90, 17], ['la cale', -8, 5]]) {
+        CL.teleporter(x, axe(x) + v, 0); CL.step(3); const g0 = V.gerbes; let vmax = 0, choc = 0, fond = 0; tr.v = g === 'van' ? 10 : 6;
+        for (let i = 0; i < 420; i++) { ct.ky = -1; CL.step(1); vmax = Math.max(vmax, tr.v); choc = Math.max(choc, tr.chocVu || 0); for (const u of tr.d.off) fond = Math.max(fond, RL.LEVEE.eau - RL.sol(tr.pos.x + Math.sin(tr.h) * u, tr.pos.z + Math.cos(tr.h) * u)); }
+        const va = Math.abs(tr.v), z = tr.pos.z, y = tr.pos.y; ct.ky = 1; for (let i = 0; i < 600; i++) CL.step(1); ct.ky = 0; CL.step(20);
+        o.push({ nom: g + ', ' + nom, gerbes: V.gerbes - g0, fond, va, choc, recul: z - tr.pos.z, sec: RL.sol(tr.pos.x, tr.pos.z) > RL.LEVEE.eau, y });
+      }
+    }
+    // la remorque attelée : le tracteur recule vers le fleuve, sur la cale
+    { const tr = CL.tr, A = CL.attelage; for (let i = 0; i < 300 && Math.abs(tr.v) > 0.05; i++) CL.step(1); const z = axe(-8) + 8; tr.placer(-8, z, Math.PI); A.poser(-8, z + 7.2, Math.PI); CL.mRem.groupe.visible = true; A.atteler(tr); A.aligner(); CL.step(10); let fond = 0;
+      for (let i = 0; i < 1500; i++) { ct.ky = 1; CL.step(1); fond = Math.max(fond, RL.LEVEE.eau - RL.sol(A.pos.x - Math.sin(A.h) * 1.6, A.pos.z - Math.cos(A.h) * 1.6)); } const zr = tr.pos.z; ct.ky = -1; for (let i = 0; i < 700; i++) CL.step(1); ct.ky = 0; CL.step(30);
+      o.push({ nom: 'le tracteur et sa remorque, en reculant sur la cale', gerbes: 1, fond, va: 0, choc: 0, recul: zr - tr.pos.z, sec: true, rem: true }); }
+    return o;
+  }, DEFAUT);
+  for (const e of eau) ok(e.gerbes >= 1 && e.fond > (e.rem ? 0.02 : 0.1) && e.fond < 0.75 && e.va < 0.6 && e.recul > 4 && e.sec, `dans l'eau, ${e.nom} : ${e.gerbes} gerbe, ${(e.fond * 100).toFixed(0)} cm d'eau au plus sous les roues, arrêté (${e.va.toFixed(2)} m/s, choc ${e.choc.toFixed(2)}), ressorti de ${e.recul.toFixed(1)} m`);
+  await page.reload({ waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 180000 }); // (tout remis en place)
+  // 8. en conduite assistée : la levée d'un bout à l'autre dans les deux sens, les trois rampes
+  const conduite = await ev(DEFAUT => {
+    CL.jouer(); CL.step(60); const J = CL.jeu, M = CL.mission, R = J.reseau, ct = CL.ctrl, axe = CL.relief.zLevee, o = []; J.minutes = 1440 + 610; if (DEFAUT === 'mur') CL.col.boiteC(-90, axe(-90), 0.8, 1.8);
+    const aller = (nom, genre, depart, c, max) => {
+      if (!J.auVolant || CL.tr !== CL.vehicule(genre).p) { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter(genre); } const tr = CL.tr;
+      if (depart) { CL.teleporter(...depart); CL.step(5); }
+      const debout = CL.mobilier.liste.filter(it => it.etat === 'debout'); let pts = R.itineraire(tr.pos, c);
+      Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      let t = 0, ch = 0, ou = '', arret = 0, ec = 0; ct.id = 1; ct.jx = 0; ct.jy = 0;
+      for (let i = 0; i < 60 * max; i++) { CL.step(1); t++; if (i % 240 === 0) for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; const p = tr.pos; if (p.z > 214 && Math.abs(p.x) < 150 && Math.abs(p.x - 43.7) > 12) ec = Math.max(ec, Math.abs(p.z - axe(p.x))); if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`; } if (Math.abs(tr.v) < 0.2) arret++; else arret = 0; if (Math.hypot(p.x - c.x, p.z - c.z) < 8 && arret > 40) break; }
+      ct.id = null; CL.step(20); delete M.route; delete M.cible;
+      o.push({ nom: genre + ', ' + nom, t: Math.round(t / 60), ch, ou, ec, d: Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z), x: tr.pos.x, z: tr.pos.z, tombes: debout.filter(it => it.etat !== 'debout').map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1)) });
+    };
+    for (const g of ['van', 'tracteur']) {
+      if (g === 'tracteur') { CL.agir(); CL.finirGeste(); CL.step(5); const l = J.lieux.van; CL.vehicule('van').p.placer(l.x, l.z, l.h); }
+      aller('de la rue des Carriers à la rocade, par la levée', g, [-165, 96, 0], { x: 130, z: axe(130) }, 150);
+      aller('de la levée à la rocade', g, null, { x: 180, z: 80 }, 90);
+      aller('de la rocade au bout ouest de la levée', g, [178.6, 90, 0], { x: -130, z: axe(-130) }, 150);
+      aller('de la levée à la rue des Carriers', g, null, { x: -165, z: 80 }, 90);
+      aller('de la rue des Vendangeurs à la cale', g, [47.3, 118, 0], { x: -8, z: axe(-8) }, 90);
+      aller('de la cale à la rue des Vendangeurs', g, null, { x: 47.3, z: 110 }, 90);
+    }
+    return o;
+  }, DEFAUT);
+  for (const c of conduite) ok(c.d < 9 && !c.ch && !c.tombes.length && c.ec < 2.9, `en conduite assistée, ${c.nom} : ${c.t} s (à ${c.d.toFixed(1)} m du but, en ${c.x.toFixed(1)}, ${c.z.toFixed(1)}), ${c.ch} choc${c.ou}, à ${c.ec.toFixed(1)} m de l'axe au plus sur la levée, renversé : ${c.tombes.join(' ; ') || 'rien'}`);
+  if (!DEFAUT) { for (const c of await ev(COUT, LIEUX_COUT)) ok(true, 'ce que ça coûte, ' + c); await photos(null, ['jour']); await photos(['route', 'fleuve', 'port', 'joueur-route'], ['soir', 'nuit', 'neige', 'brume']); }
+  }
+}
 if (scenario === 'midi') {
   // Le Midi (midi.js, faubourgs.js ; Teddy, 27/12/2026 : « des nouveaux quartiers raccordés à ce qui existe déjà [...] tout
   // doit être relié sur des routes qui sont cohérentes ») : le boulevard du Midi, de la rue de la Croix-Verte à l'avenue du
@@ -19813,7 +19952,7 @@ if (scenario === 'midi') {
       // 1. les habitations
       const gab = new Set(Ms.map(q => [q.w, q.d, q.h].join(','))), fermees = Ms.filter(q => col.dedans(q.x, q.z, q.y) && touche(q.x, q.z, 0.3));
       log.push([`${Ms.length} bâtiments (${Ms.map(q => q.id).join(' ')}), ${gab.size} gabarits, chacun arrête qui marche (${fermees.length})`, Ms.length === 19 && gab.size >= 18 && fermees.length === Ms.length]);
-      let hMax = 0; for (let x = -88; x <= 91; x += 4) for (let z = 112; z <= (x > 45 ? 160 : 176); z += 4) hMax = Math.max(hMax, Math.abs(RL.terrain(x, z)));
+      let hMax = 0; for (let x = -88; x <= 91; x += 4) for (let z = 112; z <= (x > 45 ? 160 : 176); z += 4) if (!(Math.abs(x - 43.7) < 9 && z > 142)) hMax = Math.max(hMax, Math.abs(RL.terrain(x, z)));
       log.push([`le sol à plat dans tout le quartier (${(hMax * 100).toFixed(1)} cm au plus) ; chaque maison posée à zéro`, hMax < 0.04 && Ms.every(q => q.y === 0)]);
       // 2. le registre
       const neufs = L.filter(it => it.rang === 9), n = {}, i9 = L.findIndex(it => it.rang === 9); for (const it of neufs) n[it.genre] = (n[it.genre] || 0) + 1;
@@ -19941,7 +20080,7 @@ if (scenario === 'midi') {
     const M = CL.mobilier, ct = CL.ctrl, L9 = M.liste.filter(it => it.rang === 9), o = {}; if (CL.jeu.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter('van'); const tr = CL.tr;
     const lancer = (it, dx, dz, recul, v) => { CL.teleporter(it.x - dx * recul, it.z - dz * recul, Math.atan2(dx, dz)); CL.step(2); let t0 = -1; for (let k = 0; k < 600; k++) { ct.ky = tr.v < v ? -1 : 0; CL.step(1); if (t0 < 0 && it.etat !== 'debout') t0 = k; if (t0 >= 0 && k > t0 + 20) break; } ct.ky = 0; for (let k = 0; k < 300 && Math.abs(tr.v) > 0.1; k++) { ct.ky = tr.v > 0 ? 1 : -1; CL.step(1); } ct.ky = 0; CL.step(5); for (let k = 0; k < 600 && it.etat === 'tombe'; k++) CL.step(1); };
     const pres = (g, x, z) => L9.filter(it => it.genre === g).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-    const T = [pres('boite', 34.2, 142.7), pres('lampadaire', -9.4, 142.6), pres('reverbere', -50, 144.3)]; lancer(T[0], -1, 0, 9, 7); lancer(T[1], 1, 0, 7, 8); lancer(T[2], 0.94, -0.34, 1, 6);
+    const T = [pres('boite', 34.2, 142.7), pres('lampadaire', -9.4, 142.6), pres('reverbere', -50, 144.3)]; lancer(T[0], 0.7, 0.714, 7, 7); lancer(T[1], 1, 0, 7, 8); lancer(T[2], 0.94, -0.34, 1, 6);
     if (T[2].etat === 'debout') lancer(T[2], 0, 1, 8, 7);
     o.etats = T.map(it => it.genre + ' ' + it.etat + ', numéro ' + it.k); o.tombes = T.every(it => it.etat !== 'debout'); const I = M.instantane(); o.garde = T.every(it => I.some(e => e[0] === it.k));
     const J = CL.jeu, v = CL.vehicule('van'), l = J.lieux.van; CL.agir(); CL.finirGeste(); CL.step(5); v.p.placer(l.x, l.z, l.h); CL.teleporter(95, -40, 0); CL.photo(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 600; CL.step(10);

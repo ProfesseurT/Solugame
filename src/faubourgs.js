@@ -119,7 +119,7 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
     const m = logis(o, rr), t = Math.abs(Math.sin(rot)) > 0.5, ex = (t ? o.d : o.w) / 2, ez = (t ? o.w : o.d) / 2;
     for (const [src, dst] of [[m.G, H.G], [m.D, H.D], [m.LO, H.LO]]) for (const g of src) { if (rot) tournerY(g, rot); deplacer(g, x, y, z); dst.push(g); }
     boite(x - ex, z - ez, x + ex, z + ez, true);
-    contact.jupe(x - ex, z - ez, x + ex, z + ez, 0.9, 0.42, y + 0.06);
+    if (o.jupe !== false) contact.jupe(x - ex, z - ez, x + ex, z + ez, 0.9, 0.42, y + 0.06); // (loire.js pose les siennes : le bas des murs n'y est pas à y)
     plan.push({ t: 'b', x0: x - ex, z0: z - ez, x1: x + ex, z1: z + ez });
     sansHerbe(x - ex, z - ez, x + ex, z + ez, 0.4);
     const q = { id, x, z, y, rot, w: o.w, d: o.d, h: o.h, x0: x - ex, z0: z - ez, x1: x + ex, z1: z + ez, faite: y + m.faite, quartier: IQ, feu: !!(o.chem && o.chem.length) };

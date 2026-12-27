@@ -537,8 +537,9 @@ export function construireServices(K) {
     for (const [a, b] of [[AV.x0, xt - 2.5], [xe + r, xT - 2.8 - r]]) { trottoir(a, tn, b, zN); bordure(a, zN, b, zN); }
     coin(xt, zN, -1, -1, 2.5); coin(xe, zN, 1, -1, r); coin(xT - 2.8, zN, -1, -1, r); coin(xT + 2.8, zN, 1, -1, 3.2);
     const pk = [94.6, 99.4];
-    for (const [a, b] of [[AV.x0, pk[0]], [pk[1], AV.x1]]) { trottoir(a, zS, b, ts); bordure(a, zS, b, zS); }
+    for (const [a, b] of [[AV.x0, 40.8], [46.6, pk[0]], [pk[1], AV.x1]]) { trottoir(a, zS, b, ts); bordure(a, zS, b, zS); }
     sole(pk[0], zS, pk[1], ts, ENR, 0.045, T.enrobe);
+    // (27/12/2026 : de x = 40,8 à 46,6, le trottoir s'ouvre sur la rampe des Mariniers, qui monte à la levée : loire.js)
     // le parking du stade : du gravier, quatre places en bataille sous une haie, leurs butées
     const g0 = ts, g1 = 154.6, gx1 = 107.4;
     sole(98.2, g0, gx1, g1, '#c9b993', 0.05, T.gravier); sole(pk[0], g0, 98.2, g0 + 1.6, '#c9b993', 0.05, T.gravier); rect(98.2, g0, gx1, g1, '#cfc1a0');
@@ -548,12 +549,12 @@ export function construireServices(K) {
     reseau.push([PLAN_S.S2, [21, AZ], [AX, AZ], [70, AZ], [98.5, AZ], [xT - 3, AZ], PLAN_S.P4, [xT + 3, AZ], [AV.x1, AZ], ...COURBE_S.slice(1, -1).filter((_, i) => i % 3 === 2), [180, 104], [180, 63], PLAN_S.P3, [180, 57], [180, 41], [180, 33], [180, 15.4], PLAN_S.P5], [[180, 15.4], [177, 10]], [[180, 15.4], [183, 10]]);
     repere('avenue', NOMS.avenue, 'rue', 70, AZ);
     // les lampadaires (au sud, le bras vers la chaussée), celui du carrefour, celui de P4
-    for (const x of [9, 27, 44.5, 60, 77, 93]) lampadaire(x, ts - 0.3, 0, -1);
+    for (const x of [9, 27, 52.2, 60, 77, 93]) lampadaire(x, ts - 0.3, 0, -1);
     lampadaire(xe + 1.5, 125.5, -1, 0); lampadaire(xT, ts - 0.3, 0, -1);
     // au carrefour : le cédez-le-passage (au bout de la rue, à droite de qui descend), le nom de l'avenue, les directions
     panneau(xt - 1.5, tn - 1.6, [[96, 96, CEDEZ, 0.7, 0.7, 2.2, Math.PI, true]], 2.6);
     panneau(xe + 3.6, tn + 0.25, [[256, 96, PL_AVENUE, 0.9, 0.32, 2.5, 0], [256, 96, PL_AVENUE, 0.9, 0.32, 2.5, Math.PI]]);
-    panneau(AX - 1.4, ts - 0.3, [[320, 70, DIR_OUEST, 1.3, 0.3, 2.75, Math.PI], [320, 110, DIR_EST, 1.3, 0.45, 2.3, Math.PI]], 3.05);
+    panneau(AX + 2.4, ts - 0.3, [[320, 70, DIR_OUEST, 1.3, 0.3, 2.75, Math.PI], [320, 110, DIR_EST, 1.3, 0.45, 2.3, Math.PI]], 3.05);
     panneau(pk[0] - 0.8, ts - 0.25, [[96, 96, PARKING, 0.5, 0.5, 2.3, Math.PI]], 2.6);
   }
 
@@ -961,7 +962,7 @@ export function construireServices(K) {
     // le tableau d'affichage (derrière le but de l'est, éteint), deux abris de touche au nord, une corbeille, les bacs
     { const tx = mx1 + 0.9, tz = zm - 6; H.G.push(B(0.12, 3.6, 0.12, '#6b6e75', tx, 1.8, tz - 1.1), B(0.12, 3.6, 0.12, '#6b6e75', tx, 1.8, tz + 1.1), B(0.14, 1.5, 3.0, '#15181c', tx, 3.3, tz)); affiche(256, 128, E_TABLEAU, 2.9, 1.45, tx - 0.075, 3.3, tz, -Math.PI / 2); boite(tx - 0.1, tz - 1.2, tx + 0.1, tz + 1.2); }
     for (const dx of [-7, 7]) { const ax = xm + dx, az = mz0 + 0.55; H.G.push(...plaque4([[ax - 1.6, 1.9, az - 0.6], [ax + 1.6, 1.9, az - 0.6], [ax + 1.6, 1.75, az + 0.55], [ax - 1.6, 1.75, az + 0.55]], 0.05, '#2f6f8f', T.lisse), teinter(B(3.2, 1.75, 0.04, '#9fc4d6', ax, 0.9, az - 0.58), '#9fc4d6', T.vitre), bois(B(3.0, 0.05, 0.4, BOIS_CLAIR, ax, 0.48, az - 0.25), BOIS_CLAIR)); for (const s of [-1, 1]) H.D.push(B(0.04, 1.8, 1.1, '#2f6f8f', ax + s * 1.6, 0.9, az - 0.05)); boite(ax - 1.65, az - 0.65, ax + 1.65, az + 0.1); }
-    corbeille(xf + 0.45, vcz - 0.9, 0.05); poubelle(vx0 - 0.5, vz0 + 2, Math.PI / 2, false, 0, true);
+    corbeille(xf + 0.45, vcz - 0.9, 0.05); poubelle(vx0 + 0.6, vz0 - 0.5, Math.PI, false, 0, true); /* (contre la façade : la rampe des Mariniers passe à l'ouest, loire.js) */
     // deux voitures sur le parking (avenue : V.parking)
     { const [a, b] = lieux.vie.parking; auto([a[0], a[1], Math.PI / 2, '#d8cfa6', 0.05], [b[0], b[1], -Math.PI / 2, '#6c8f4e', 0.05]); }
     repere('stade', NOMS.stade, 'sport', xf + 2.3, zT - 0.4);

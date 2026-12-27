@@ -795,6 +795,91 @@ export function bosseEn(x, z) {
   }
   return h;
 }
+/* ---------------------------------------------------------------- la Loire
+   (Teddy, 27/12/2026 : « y'a la Loire qui passe sur la Map quelque part, obligatoire ça. Si tu peux ajouter une levée avec une
+   route à l'ancienne et des maisons qui jouxtent cette route aussi, ça fera la ville de bord de loire parfaite. ») Tout le sud
+   de la carte (loire.js : le décor, l'eau, les maisons) : la varenne, à plat, la levée (LEVEE : sa tête à 4,4 m, sa route), le
+   franc-bord et la grève, le lit, puis la rive d'en face, sa falaise de tuffeau, son coteau.
+   Une grille à part (LIT), de z = 139,1 à 386,4 et d'un bord à l'autre du grand terrain : ses colonnes sont à x constant (les
+   sommets du grand terrain, trois fois plus serrées au milieu, plus les bords des rampes et de la cale), ses lignes SUIVENT la
+   levée (Z : chaque colonne a les siennes). Les arêtes (le pied et la tête des talus, les bords de la route, la ligne d'eau, la
+   falaise) sont des arêtes de triangles : une levée nette avec 10 000 triangles, là où une grille carrée en demanderait dix fois
+   plus. Le terrain dessiné (monde.js) et celui où l'on marche (terrainL) sont les mêmes triangles. naturelle, avantRoute et
+   forme ne changent pas : le tirage au sort du monde non plus. */
+export const LEVEE = { h: 4.4, demi: 2.6, tete: 4.3, pied: 13.2, rampe: 2.5, zR: 148, rampes: [-165, 43.7, 160], x0: -165, x1: 160, eau: -1, gue: 0.5, cale: { x0: -15, x1: -1, v0: 4.8, pente: 0.167 } };
+const zAxe = x => 224 + 7 * Math.sin(x / 150);
+export const zLevee = zAxe;
+// (en haut de chaque rampe, la tête de la levée s'élargit de 4 m vers la ville : la place de tourner ; devant l'ancienne grève
+// du port, la berge s'avance : la plage de sable)
+const cloche = (x, a, b, f) => lisse((x - a) / f) * (1 - lisse((x - b) / f));
+export const elargie = x => { let g = 0; for (const xr of LEVEE.rampes) g = Math.max(g, 4 * (1 - lisse((Math.abs(x - xr) - 6.5) / 4))); return g; };
+const plage = x => 13 * cloche(x, 62, 118, 26) + 7 * cloche(x, -118, -78, 22);
+export const zGreve = x => zAxe(x) + 23 + plage(x); // la ligne d'eau, côté ville
+// la rampe de la rue à la levée : une pente régulière, arrondie en bas et en haut (6,5 à 8 %)
+export function yRampe(x, z) {
+  const L = LEVEE, a = L.zR, b = zAxe(x) - L.tete - 4, l = b - a, r = 9, p = L.h / (l - r), t = z - a;
+  return t <= 0 ? 0 : t >= l ? L.h : t < r ? p * t * t / (2 * r) : t > l - r ? L.h - p * (l - t) * (l - t) / (2 * r) : p * (t - r / 2);
+}
+export const surRampe = (x, z, m = 0) => { for (const xr of LEVEE.rampes) if (Math.abs(x - xr) < LEVEE.rampe + m && z > LEVEE.zR - 10 && z < zAxe(x) - LEVEE.demi) return true; return false; };
+// la falaise du coteau de l'est (au pied du coteau de Solumatic) et celle de la rive d'en face : leur hauteur
+export const falaiseE = x => 9.5 * cloche(x, 204, 316, 16) * (0.86 + 0.14 * Math.sin(x / 9));
+export const falaiseS = x => 13 + 2.2 * Math.sin(x / 47 + 1) + 1.1 * Math.sin(x / 17);
+export const LIT = { z0: BORD + 64 * PAS, z1: BORD + 80 * PAS, zE: 190, vF: 124 };
+{
+  const L = LEVEE, X = [];
+  for (let i = 0; i <= GRAND.n; i++) { X.push(BORD + i * PAS); if (i >= 40 && i < 76) X.push(BORD + (i + 1 / 3) * PAS, BORD + (i + 2 / 3) * PAS); }
+  const nets = [L.cale.x0, L.cale.x0 - 0.4, L.cale.x1, L.cale.x1 + 0.4];
+  for (const xr of L.rampes) nets.push(xr - L.rampe, xr + L.rampe, xr - L.rampe - 0.4, xr + L.rampe + 0.4, xr - 7, xr + 7, xr - 10.5, xr + 10.5);
+  const grands = new Set(Array.from({ length: GRAND.n + 1 }, (_, i) => BORD + i * PAS));
+  const Xs = X.filter(x => grands.has(x) || nets.every(n => Math.abs(n - x) > 0.8)).concat(nets.filter(n => !grands.has(n))).sort((a, b) => a - b);
+  // les lignes d'une colonne : [z, y]
+  const colonne = x => {
+    const A = zAxe(x), g = elargie(x), e = plage(x), tN = A - L.tete - g, C = L.cale, enCale = x >= C.x0 && x <= C.x1, enR = L.rampes.some(r => Math.abs(x - r) <= L.rampe + 1e-6);
+    const Hc = falaiseE(x), plat3 = 1 - lisse(Math.hypot(Math.max(147 - x, 0, x - 175)) / 24);
+    const nord = z => { let h = mix(avantRoute(x, z), Hc, lisse((z - 150) / 40)); h = mix(h, 0, x > 120 ? plat3 : 0); return enR ? yRampe(x, z) : h; };
+    const cale = v => enCale ? Math.max(-2.6, L.h - C.pente * Math.max(0, v - C.v0)) : null;
+    const l = [[LIT.z0, null], ...[148, 152, 156, 163, 170, 177, 184].map(z => [z, nord(z)]), [LIT.zE, enR ? yRampe(x, LIT.zE) : Hc], [LIT.zE + 0.7, enR ? yRampe(x, LIT.zE + 0.7) : Hc > 0.05 ? 0.5 : 0], [197, enR ? yRampe(x, 197) : 0]];
+    for (const [z, h] of [[tN - 8.9, 0], [tN - 5.5, L.h * 0.40], [tN - 2.4, L.h * 0.76], [tN, L.h]]) l.push([z, enR ? yRampe(x, z) : h]);
+    for (const [v, h] of [[-L.demi, L.h], [-L.demi + 0.6, L.h], [L.demi - 0.6, L.h], [L.demi, L.h], [L.tete, L.h], [L.pied, 0.2], [19 + e * 0.35, -0.35], [23 + e, L.eau], [27 + e, L.eau - L.gue], [35 + e, -2.2], [44 + e, -2.6], [100, -2.6], [108, L.eau], [112, 0.5], [LIT.vF, 1.3], [LIT.vF + 0.9, falaiseS(x)], [LIT.vF + 11, falaiseS(x) + 3]]) l.push([A + v, (v < 90 ? cale(v) : null) ?? h]);
+    l.push([LIT.z1, null]);
+    return l;
+  };
+  const nc = Xs.length, K = Xs.map(colonne), nl = K[0].length, Z = new Float64Array(nc * nl), H = new Float32Array(nc * nl);
+  // (au nord et au sud, la grille suit les arêtes du grand terrain : aucune fente)
+  const bord = (x, z) => { const u = (x - BORD) / PAS, i = Math.min(GRAND.n - 1, Math.floor(u + 1e-9)), t = u - i; return mix(forme(BORD + i * PAS, z), forme(BORD + (i + 1) * PAS, z), t); };
+  for (let c = 0; c < nc; c++) for (let k = 0; k < nl; k++) { const [z, h] = K[c][k]; Z[c * nl + k] = z; H[c * nl + k] = h === null ? bord(Xs[c], z) : h; }
+  // (la colonne d'un x : par cases d'un mètre)
+  const n = GRAND.taille, CX = new Uint16Array(n + 1); for (let m = 0, c = 0; m <= n; m++) { while (c < nc - 2 && Xs[c + 1] <= BORD + m) c++; CX[m] = c; }
+  Object.assign(LIT, { X: Float64Array.from(Xs), Z, H, nc, nl, CX });
+}
+export function terrainL(x, z) {
+  const { X, Z, H, nc, nl, CX } = LIT;
+  let c = CX[Math.max(0, Math.min(GRAND.taille, Math.floor(x - BORD)))]; while (c < nc - 2 && X[c + 1] <= x) c++;
+  const t = Math.max(0, Math.min(1, (x - X[c]) / (X[c + 1] - X[c]))), a = c * nl, b = a + nl;
+  let i = 0, j = nl - 1; // la ligne : z entre celles de i et de i + 1
+  while (j - i > 1) { const m = (i + j) >> 1; if (Z[a + m] + (Z[b + m] - Z[a + m]) * t <= z) i = m; else j = m; }
+  const zd = Z[a + i + 1] + (Z[b + i] - Z[a + i + 1]) * t, hd = H[a + i + 1] + (H[b + i] - H[a + i + 1]) * t; // (la diagonale)
+  const k = z <= zd ? i : i + 1, zb = Z[a + k] + (Z[b + k] - Z[a + k]) * t, hb = H[a + k] + (H[b + k] - H[a + k]) * t, l = zd - zb;
+  return Math.abs(l) < 1e-9 ? hd : hb + (hd - hb) * (z - zb) / l;
+}
+// jusqu'où l'on entre dans l'eau : jusqu'aux genoux (LEVEE.gue), plus loin sur la cale ; dansCale : entre ses deux murs
+const dansCale = x => x > LEVEE.cale.x0 && x < LEVEE.cale.x1;
+export const zGue = x => dansCale(x) ? zAxe(x) + LEVEE.cale.v0 + (LEVEE.h - LEVEE.eau + LEVEE.gue) / LEVEE.cale.pente : zGreve(x) + 4;
+// la profondeur de l'eau sous un point (0 : au sec)
+export const profondeur = (x, z) => z < 236 ? 0 : Math.max(0, LEVEE.eau - terrain(x, z));
+// ce que la Loire réserve : ni arbre des collines ni balle de foin (à part de reserve : le tirage du monde n'en sait rien)
+export const aLoire = (x, z, m = 0) => z > (x > 140 && x < 182 ? 136 : Math.abs(x) < 200 ? 168 : 186) - m && z < zAxe(x) + LIT.vF + 9 + m;
+// la nature du sol : l'enrobé clair entre ses rives pavées, les rampes et la cale pavées, la grève ; SOLS_L : les cours
+export const SOLS_L = [];
+function chausseeL(x, z) {
+  for (let i = SOLS_L.length - 1; i >= 0; i--) { const c = SOLS_L[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; }
+  if (surRampe(x, z)) return z > LEVEE.zR - 4 ? 'paves' : null;
+  const v = z - zAxe(x), a = Math.abs(v);
+  if (dansCale(x) && v > 2.6 && v < 46) return 'paves';
+  if (a < LEVEE.demi) return x < LEVEE.x0 - 5 || x > LEVEE.x1 + 5 ? 'gravier' : a < 2 ? 'asphalte' : 'paves';
+  return v > 19 && v < 40 ? 'gravier' : null;
+}
+
 // Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné ; sous la voûte du tunnel de
 // la Garenne (et sous ses têtes), la chaussée ; qui y est plus haut que GARENNE.etage (y) marche sur la colline au-dessus,
 // ou sur le dessus d'une tête
@@ -811,6 +896,7 @@ export function terrain(x, z, y) {
     const u = (x - N.x0) / N.pas, v = (z - N.z0) / N.pas, a = Math.min(N.nx - 1, Math.floor(u)), b = Math.min(N.nz - 1, Math.floor(v)), L = N.nx + 1, k = b * L + a;
     return maille(GRILLE_N[k], GRILLE_N[k + 1], GRILLE_N[k + L], GRILLE_N[k + L + 1], u - a, v - b);
   }
+  if (z > LIT.z0 && z < LIT.z1) return terrainL(x, z); // (la Loire, la levée, la varenne)
   if (x * x + z * z < 170 * 170) return 0; // au cœur du monde, tout est plat
   const u = (x - BORD) / PAS, v = (z - BORD) / PAS, i = Math.floor(u), j = Math.floor(v);
   if (i >= 0 && j >= 0 && i < GRAND.n && j < GRAND.n) return maille(sommetG(i, j), sommetG(i + 1, j), sommetG(i, j + 1), sommetG(i + 1, j + 1), u - i, v - j);
@@ -837,11 +923,18 @@ export const LARGE = VERGE - 0.8; // demi-largeur de la chaussée et de ses bas-
 // la cour du château et son allée (repère du château : x vers l'est, z vers le sud), en gravier
 export const COUR = [[-10, -14, 10, 0.5], [-3.6, -30, 3.6, -14]];
 export const SORTIE = { x: 0, z: 0, nx: 0, nz: 0 };
-export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r); }
+// (la Loire : on y entre jusqu'aux genoux, zGue ; un véhicule s'y arrête de même)
+export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r); }
 export function ramener(x, z, r) {
   const d = Math.hypot(x, z) || 1, k = (MONDE - r - 0.01) / d, S = SORTIE;
-  S.x = x * k; S.z = z * k; S.nx = -x / d; S.nz = -z / d;
-  return Math.max(0, d - (MONDE - r));
+  if (d >= MONDE - r) { S.x = x * k; S.z = z * k; S.nx = -x / d; S.nz = -z / d; } else { S.x = x; S.z = z; S.nx = 0; S.nz = -1; }
+  if (S.z > 236 && S.z >= zGue(S.x) - r) {
+    // au bord de l'eau : tout droit vers la berge ; sorti de la cale par le côté (ses murs l'empêchent), on y revient
+    const zb = zGue(S.x) - r - 0.01, C = LEVEE.cale, c = S.x <= C.x0 ? C.x0 : C.x1;
+    if (S.z - zb > 1.5 && Math.abs(S.x - c) < 1.5 && S.z < zGue((C.x0 + C.x1) / 2) - r) { S.nx = c === C.x0 ? 1 : -1; S.nz = 0; S.x = c + S.nx * 0.01; }
+    else { S.z = zb; S.nx = 0; S.nz = -1; }
+  }
+  return Math.max(0, Math.hypot(S.x - x, S.z - z));
 }
 
 // Ce que la route et le château réservent (pas d'arbre des collines, pas de balle de foin) : marge en mètres
@@ -863,6 +956,7 @@ export function chaussee(x, z, y) {
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
+  if (z > LEVEE.zR - 10) { const c = chausseeL(x, z); if (c) return c; } // (la levée, ses rampes, la cale, la grève : loire.js)
   if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)
   if (x > -3 && x < 45 && z > 13.4 && z < 111) for (let i = SOLS_I.length - 1; i >= 0; i--) { const c = SOLS_I[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (l'îlot des Vendangeurs : ilot.js)
   if (x > 184 && x < 326 && z > -112 && z < 80) { const c = chausseeZ(x, z); if (c) return c; } // (Solumatic aux Coteaux, le jardin du Presbytère : monde.js)

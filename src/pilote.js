@@ -459,8 +459,9 @@ export class Pilote {
     // (27/12/2026 : 6,7 m de l'axe, et non 6,2 : arrêté au bord à la sortie du domaine, le nez du tracteur attelé dépassait
     // de quelques centimètres dans le passage du car de la ligne 12, qui le heurtait et le repoussait en arrière : banc
     // habillage, à 7 cm près selon l'instant)
-    const bord = Math.abs(pos.z - 10) - 6.7;
-    if (bord > -1.5 && bord < 40 && Math.sign(10 - pos.z) * cz > 0.5) {
+    // (27/12/2026 : 7,2 m ; lancé, il freine parfois un demi-mètre trop loin, et le car l'accrochait encore : banc portes)
+    const bord = Math.abs(pos.z - 10) - 7.2;
+    if (bord > -2 && bord < 40 && Math.sign(10 - pos.z) * cz > 0.5) {
       let arrive = false;
       for (let k = 0; k < voitures.length; k++) {
         const v = voitures[k];
@@ -468,7 +469,8 @@ export class Pilote {
         // cycliste, une voiture du château n'y sont pas, et bloquaient le bas de la rue)
         if (!v.sens || Math.abs(v.z - 10) > 5) continue;
         const ex = (pos.x - v.x) * v.sens; // > 0 : elle vient vers nous
-        if (ex > -7 && ex < 7 + v.v * 3.6) { arrive = true; break; }
+        // (le car : 12 m de long, il ne s'arrête pas d'un coup ; et un attelage met six secondes à lui laisser la voie)
+        if (v.demiCar ? ex > -13 && ex < 13 + v.v * (tr.remorque ? 6 : 4.5) : ex > -7 && ex < 7 + v.v * 3.6) { arrive = true; break; }
       }
       const vs = Math.sqrt(2 * 2.4 * Math.max(0, bord));
       vc = Math.min(vc, arrive ? vs : vs + 3);

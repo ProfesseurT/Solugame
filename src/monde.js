@@ -21,6 +21,7 @@ import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubou
 import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville : la rue des Hauts, les Hauts du Bourg, la Garenne
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireCroix } from './croix.js'; // (28/12/2026) le faubourg de la Croix : l'entrée de ville, au nord de la départementale, de l'allée du domaine au calvaire
+import { construireLoire, raccorderLoire, PLACES_CAVES } from './loire.js'; // (27/12/2026) la Loire, la levée et ses maisons, la varenne
 import { construireIlot, noeud } from './ilot.js'; // (28/12/2026) l'îlot des Vendangeurs : la rue des Sarments, la rue de la Serpette, la médiathèque, la place de l'Échiquier
 import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
@@ -36,7 +37,7 @@ import { materielPiste } from './piste.js';
 import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
 import { renversable, lier, MOBILIER } from './mobilier.js'; // les poteaux et les panneaux qu'on renverse en véhicule
-import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aCoteaux, aNord, aFaubourg, aRocade, COTEAUX, SOLS_Z } from './relief.js';
+import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, procheRoute, ZONE, GRILLE, FIN, ROUTE as TRACE, CHATEAU, COUR, DEMI, VERGE, reserve, dansZA, ZA, EST, GARENNE, dansGarenne, surGarenne, NORD, COOP, VIGNES_C, JC, aHameau, aCoteaux, aNord, aFaubourg, aRocade, COTEAUX, SOLS_Z, LIT, aLoire } from './relief.js';
 
 export { SOLEIL };
 export const BRUME = '#efb68a';
@@ -364,7 +365,7 @@ export function* construireMonde(scene, col, opts) {
     // les coins du carré ne sont jamais à portée de vue (zone de jeu de 186 m, vue limitée à 620 m) : retirés ; la zone
     // retouchée autour du château a sa grille fine (plus bas)
     const ix = g.index.array, garde = [], proche = j => pa[j * 3] * pa[j * 3] + pa[j * 3 + 2] * pa[j * 3 + 2] < 830 * 830;
-    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return (x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1) || (x > EST.x0 && x < EST.x1 && z > EST.z0 && z < EST.z1) || (x > NORD.x0 && x < NORD.x1 && z > NORD.z0 && z < NORD.z1); }; // (la zone de l'est : tunnel.js ; celle du nord : la coopérative, cooperative.js)
+    const fine = (a, b, c) => { const x = (pa[a * 3] + pa[b * 3] + pa[c * 3]) / 3, z = (pa[a * 3 + 2] + pa[b * 3 + 2] + pa[c * 3 + 2]) / 3; return (x > ZONE.x0 && x < ZONE.x1 && z > ZONE.z0 && z < ZONE.z1) || (x > EST.x0 && x < EST.x1 && z > EST.z0 && z < EST.z1) || (x > NORD.x0 && x < NORD.x1 && z > NORD.z0 && z < NORD.z1) || (z > LIT.z0 && z < LIT.z1); }; // (la zone de l'est : tunnel.js ; celle du nord : la coopérative, cooperative.js)
     for (let i = 0; i < ix.length; i += 3) if ((proche(ix[i]) || proche(ix[i + 1]) || proche(ix[i + 2])) && !fine(ix[i], ix[i + 1], ix[i + 2])) garde.push(ix[i], ix[i + 1], ix[i + 2]);
     // Découpé en morceaux : un disque au centre, puis deux couronnes de dix secteurs. Ce qui est derrière la caméra ou
     // au-delà de sa portée n'est plus dessiné (les deux tiers des triangles du terrain, en moyenne). Les triangles sont
@@ -3808,7 +3809,7 @@ export function* construireMonde(scene, col, opts) {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
-      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4) || aCave(x, z))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
+      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4) || aCave(x, z) || aLoire(x, z, 2))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3879,7 +3880,7 @@ export function* construireMonde(scene, col, opts) {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !presMaison(x, z, 4) && !aCave(x, z, 2) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !aLoire(x, z, 4) && !presMaison(x, z, 4) && !aCave(x, z, 2) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -5078,7 +5079,9 @@ export function* construireMonde(scene, col, opts) {
   // (28/12/2026) l'îlot des Vendangeurs (ilot.js : le prolongement du centre, à la place de la huitième vigne ; son propre tirage au sort)
   const ilot = construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (27/12/2026) les caves de tuffeau, au pied des coteaux (caves.js ; celle qu'on visite aux Caves-Blanches)
-  const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau });
+  const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau, autres: [['loire', PLACES_CAVES]] });
+  // (27/12/2026) la Loire, la varenne et la levée (loire.js ; le terrain : relief.js, LIT ; son propre tirage au sort)
+  const loire = construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel, sansBouches: true });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5408,7 +5411,7 @@ export function* construireMonde(scene, col, opts) {
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
   const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu), ...loire.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
   const enseignes = atlas.maillage();
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
@@ -5445,6 +5448,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r, its] of nordV.lieux.flaques) F.push([x, z, r, its]); // (les Hauts du Bourg, la Garenne : nord.js)
     for (const [x, z, r, its] of ilot.lieux.flaques) F.push([x, z, r, its, 0.15]); // (l'îlot des Vendangeurs : ilot.js)
     for (const [x, z, r] of caves.lieux.flaques) F.push([x, z, r, []]); // (les lanternes des caves : caves.js)
+    for (const [x, z, r, its] of loire.lieux.flaques) F.push([x, z, r, its, 0.12]); // (la levée : loire.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5578,6 +5582,7 @@ export function* construireMonde(scene, col, opts) {
           c.stroke();
         }
       }
+      for (const e of plan) if (e.t === 'e') { c.fillStyle = e.c; c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.closePath(); c.fill(); } // (l'eau et ses bancs de sable : loire.js)
       c.fillStyle = 'rgba(70,95,45,.9)';
       for (const e of plan) if (e.t === 'a') { c.beginPath(); c.arc(X(e.x), Z(e.z), Math.max(2, e.r * ECH * 0.8), 0, 7); c.fill(); }
       for (const e of plan) if (e.t === 'b') {
@@ -5603,7 +5608,7 @@ export function* construireMonde(scene, col, opts) {
     // la zone d'activités, hors de la zone de jeu, reste claire
     c.save(); c.beginPath(); c.rect(X(ZA.x0), Z(ZA.z0), (ZA.x1 - ZA.x0) * ECH, (ZA.z1 - ZA.z0) * ECH); c.rect(X(COTEAUX.x0), Z(COTEAUX.z0), (COTEAUX.x1 - COTEAUX.x0) * ECH, (COTEAUX.z1 - COTEAUX.z0) * ECH);
     // (27/12/2026 : la départementale jusqu'au bord est de la carte, le centre de secours et le bout de la rocade, hors du carré de jeu eux aussi)
-    for (const [x0, z0, x1, z1] of [[L, 4.5, CARTE1, 15.5], [L, 56, 212, 96]]) c.rect(X(x0), Z(z0), (x1 - x0) * ECH, (z1 - z0) * ECH);
+    for (const [x0, z0, x1, z1] of [[L, 4.5, CARTE1, 15.5], [L, 56, 212, 96], [-215, 150, 212, CARTE1]]) c.rect(X(x0), Z(z0), (x1 - x0) * ECH, (z1 - z0) * ECH);
     c.clip(); fond(); // (et les Coteaux : Solumatic, 27/12/2026)
     // (la route qui fait le tour de Solumatic, sa clôture)
     for (const e of plan) if (e.t === 'l') { c.strokeStyle = e.c; c.lineWidth = e.w * ECH; c.setLineDash(e.tirets ? e.tirets.map(k => k * ECH) : []); c.beginPath(); e.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); } c.setLineDash([]); // (tirets : le tunnel)
@@ -6023,6 +6028,11 @@ export function* construireMonde(scene, col, opts) {
   lieux.ilot = ilot.lieux; lieux.ilot.groupes = ilot.groupes; lieux.reseau.push(...ilot.reseau);
   for (const P of ilot.lieux.noeuds) noeud(lieux.reseau, P);
   for (const [P, A] of ilot.lieux.raccords) raccorder(lieux.reseau, P, A);
+  // (27/12/2026) la Loire (loire.js) : la route de la levée et ses trois rampes ; leurs carrefours avec la rue des Carriers,
+  // l'avenue du Stade et la rocade glissés dans les lignes qui passent là (aucune longueur ne change), et leurs biais
+  lieux.loire = loire.lieux; lieux.loire.groupes = loire.groupes; lieux.reseau.push(...loire.reseau);
+  for (const P of loire.lieux.biais) noeud(lieux.reseau, P);
+  raccorderLoire(lieux.reseau, loire.lieux, raccorder);
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le

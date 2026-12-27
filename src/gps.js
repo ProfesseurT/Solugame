@@ -34,6 +34,7 @@ const CLASSES = {
   '#8f8a80': 'beton', '#7f7d78': 'beton', '#bdb9b0': 'beton', '#6a6c74': 'beton',
   '#5f7a45': 'parc', '#8fae5e': 'parc', '#9db36a': 'parc', '#9aa67a': 'parc', '#6f9a4a': 'parc', '#7f9a56': 'parc', '#8a9a5a': 'parc',
 };
+const EAUX = { '#6f9dbd': '#a9cfe6', '#a9b36a': '#cfe3b4', '#e2d3a4': '#f1e6c2', '#c9b993': '#ead9b0' }; // l'eau, l'île, le sable, la cale
 const SURFACES = ['dalle', 'beton', 'parc', 'cour', 'chemin', 'trottoir', 'place', 'metal'];
 const P = {
   terre: '#e6ecd2', dalle: '#ece7da', beton: '#dfe1de', metal: '#c9d2d8', parc: '#cfe3b4', cour: '#f4ecd9', chemin: '#ead9b0', trottoir: '#e0dacb', place: '#f3e6cc', pave: '#f7f1e2',
@@ -58,7 +59,7 @@ const sans = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase
 // d'après relief.js : terrain)
 function preparer(plan) {
   const G = { surf: {}, vigne: { chenin: new Path2D(), cabernet: new Path2D() }, rangs: { chenin: new Path2D(), cabernet: new Path2D() }, rect: { route1: new Path2D(), route2: new Path2D(), pave: new Path2D() },
-    lignes: [], ronds: [], clotures: new Path2D(), arbres: new Path2D(), petits: new Path2D(), bati: new Path2D(), ombre: null, courbes: new Path2D() };
+    lignes: [], ronds: [], clotures: new Path2D(), arbres: new Path2D(), petits: new Path2D(), bati: new Path2D(), eaux: [], ombre: null, courbes: new Path2D() };
   for (const k of SURFACES) G.surf[k] = new Path2D();
   const parLargeur = new Map();
   const ligne = (cls, w, tirets) => { const k = cls + w + (tirets ? 't' : ''); let l = parLargeur.get(k); if (!l) { l = { cls, w, tirets: !!tirets, path: new Path2D() }; parLargeur.set(k, l); G.lignes.push(l); } return l.path; };
@@ -78,6 +79,7 @@ function preparer(plan) {
       const p = e.w < 1 ? G.clotures : ligne(e.tirets ? 'tunnel' : CLASSES[e.c] === 'chemin' || e.c === '#b9ad94' ? 'chemin' : e.w > 6.2 ? 'route1' : 'route2', e.w, e.tirets);
       e.pts.forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z)));
     } else if (e.t === 'o') { const p = new Path2D(); p.arc(e.x, e.z, e.r, 0, 6.2832); G.ronds.push({ w: e.w, path: p }); }
+    else if (e.t === 'e') { const p = new Path2D(); e.pts.forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z))); p.closePath(); G.eaux.push({ c: EAUX[e.c] || e.c, path: p }); } // (la Loire, son île, ses bancs de sable : loire.js)
   }
   // le relief, jusqu'aux collines d'au-delà de la carte (RELIEF) : les hauteurs sur une grille de 11 m, l'ombrage (éclairé
   // du nord-ouest, adouci sur trois cases) et les courbes de niveau tous les 5 m
@@ -540,6 +542,7 @@ export class Gps {
     const px = k => k / s; // k pixels, en mètres
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(G.ombre, RELIEF[0], RELIEF[0], RELIEF[1] - RELIEF[0], RELIEF[1] - RELIEF[0]);
     c.strokeStyle = P.courbe; c.lineWidth = px(s > 0.8 ? 0.9 : 0.6); c.stroke(G.courbes);
+    for (const e of G.eaux) { c.fillStyle = e.c; c.fill(e.path); }
     for (const k of SURFACES) { c.fillStyle = P[k]; c.fill(G.surf[k]); }
     // les vignes : la parcelle à la teinte de son cépage, ses rangs dès qu'on les distingue
     for (const cep of ['chenin', 'cabernet']) {

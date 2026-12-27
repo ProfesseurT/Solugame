@@ -1337,6 +1337,9 @@ export const son = {
         { const o = note(70, t, 0.2, 'sine', 0.3, sfx); o.frequency.exponentialRampToValueAtTime(35, t + 0.2); }
         note(523, t, 0.45, 'sine', 0.05, sfx, 0, true); note(787, t, 0.3, 'sine', 0.04, sfx, 0, true); break; // résonance de tôle
       case 'carton': bruit(t, 0.12, 500, 0.35); break;
+      case 'plouf': // un véhicule entre dans la Loire (loire.js) : la gerbe, puis les gouttes qui retombent
+        bruit(t, 0.5, 700, 0.42, 'bandpass'); bruit(t + 0.05, 0.7, 2600, 0.12, 'highpass'); for (let i = 0; i < 6; i++) bruit(t + 0.35 + 0.09 * i + Math.random() * 0.05, 0.05, 1100 + Math.random() * 900, 0.05, 'bandpass'); break;
+      case 'clapot': for (let i = 0; i < 3; i++) bruit(t + 0.13 * i + Math.random() * 0.06, 0.14, 420 + Math.random() * 380, 0.045, 'bandpass'); break; // (l'eau contre une coque, un pas dans l'eau)
       case 'secateur': // le sécateur (taille.js) : les lames qui se ferment, le bois qui cède, le ressort
         bruit(t, 0.018, 3400, 0.2, 'bandpass'); bruit(t + 0.03, 0.045, 1300, 0.26, 'bandpass'); bruit(t + 0.035, 0.06, 520, 0.14);
         note(1750, t + 0.1, 0.03, 'triangle', 0.03, sfx, 0, true); break;

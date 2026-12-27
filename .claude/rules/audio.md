@@ -40,3 +40,5 @@ Mesuré hors ligne (02/12/2026, jamais écouté ; banc `tunnel`, une seconde pag
 (28/12/2026) `comtoise(k, n)` : la comtoise de la maison sonne l'heure (n coups).
 
 Les électriques (27/12/2026) : `moteurElec` (le même graphe : un sifflement de 210 à 1 250 Hz avec la vitesse, presque rien à l'arrêt), le roulement des pneus x 1,5, `elec-on` au démarrage, `debranche` (la prise). `son.elecVu` : la dernière demande (banc `electrique`). Mesuré, jamais écouté : à juger par Teddy.
+
+(28/12/2026) `plouf` (un véhicule qui entre dans la Loire) et `clapot` (l'eau au bord, en marchant) : loire.js `VieLoire`.
