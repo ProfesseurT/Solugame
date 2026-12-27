@@ -4203,7 +4203,7 @@ if (scenario === 'sauvegarde') {
   const r5b = await ev(() => {
     const q = s => document.querySelector(s), H = CL.habillage, J = CL.jeu, log = [];
     q('#jouer').click(); CL.step(60);
-    log.push([`reprise : le DAE émis, la balise sur la remorque (« ${q('#objectif')?.textContent} »)`, H.etape === 'jour' && H.daeAller && !H.daeAFaire && !H.attelee && H.cible === H.R.approche]);
+    log.push([`reprise : le DAE émis, la balise sur la remorque, vide, les palox encore aux Caves (« ${q('#objectif')?.textContent} »)`, H.etape === 'jour' && H.daeAller && !H.daeAFaire && !H.attelee && !H.charge && CL.mRem.palox.userData.vu.every(v => !v) && H.cible === H.R.approche]);
     H.livre = true; H.decharge = true; H.minDecharge = CL.jeu.minutes;
     CL.step(60 * 4);
     const P = CL.sauver();
@@ -4642,8 +4642,8 @@ if (scenario === 'habillage') {
       const a = rouler(() => J.gestes.actif && H.occupe);
       log.push([`en van, en conduite assistée jusqu'au labo (${a.t} s) : aucun choc (${a.chocs})`, a.ok && a.chocs === 0]);
       CL.finirGeste(3000); CL.step(60 * 4);
-      log.push(['échantillon donné, l\'œnologue le rentre au labo ; pendant ce temps, Marc a préparé la remorque, à sa place', H.echantillon === 'depose' && CL.gens3.liste[0].etat !== 'dehors' && J.auVolant
-        && CL.mRem.palox.userData.vu.every(v => v) && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && marc.etat === 'dehors' && obj().includes('Marc')]);
+      log.push(['échantillon donné, l\'œnologue le rentre au labo ; pendant ce temps, Marc a sorti la remorque, vide, à sa place', H.echantillon === 'depose' && CL.gens3.liste[0].etat !== 'dehors' && J.auVolant
+        && CL.mRem.palox.userData.vu.every(v => !v) && Math.hypot(R.ici.x - L.remorque.x, R.ici.z - L.remorque.z) < 0.5 && marc.etat === 'dehors' && obj().includes('Marc')]);
       CL.step(60 * 26);
       log.push(['le bulletin arrive (Messages)', H.bulletin && tel.notif === 'messages' && H.fil === 'labo']);
       tel.ouvrir('messages'); tel.action('fil:labo');
@@ -4697,7 +4697,7 @@ if (scenario === 'habillage') {
         const couches = (CL.mobilier.couches || []).filter(it => Math.hypot(it.x - q.x, it.z - q.z) < 30).map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`);
         return ` ; cible ${c ? c.x.toFixed(1) + ', ' + c.z.toFixed(1) : 'aucune'}${G ? ', guide ' + G.nom : ''} ; itinéraire ${P.length} points, suivi ${pl.i} (${P.slice(pl.i, pl.i + 3).map(u => u.x.toFixed(1) + ', ' + u.z.toFixed(1)).join(' > ')}) ; commande ${JSON.stringify(cmd)}, actif ${pl.actif}, attente ${(pl.attente || 0).toFixed(1)} ; couchés : ${couches.join(' ; ') || 'aucun'}`;
       })(); };
-      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est prête (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('prête')]);
+      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est sortie, les palox aux Caves (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('dorment aux Caves')]);
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
       CL.agir(); CL.finirGeste(); CL.step(3);
@@ -4747,7 +4747,7 @@ if (scenario === 'habillage') {
         const e3 = H.brouillonDae.etape === 3 && gm().includes('Informations sur les articles');
         essai('gm-emettre', 'Choisissez l\'article');
         clic('[data-a="gm-article:habille"]'); essai('gm-emettre', 'avant façonnage');
-        clic('[data-a="gm-article:perrieres"]'); essai('gm-emettre', 'il reste au chai');
+        clic('[data-a="gm-article:perrieres"]'); essai('gm-emettre', 'il reste chez nous');
         clic('[data-a="gm-article:clos2025"]'); essai('gm-emettre', 'La quantité');
         for (let k = 0; k < 5; k++) clic('[data-a="gm-qte:1"]');
         essai('gm-emettre', (3000).toLocaleString('fr-FR') + ' bouteilles');
@@ -4762,8 +4762,16 @@ if (scenario === 'habillage') {
           && g.includes('Imprimerie Saint-Vincent') && g.includes('Travail à façon') && g.includes((3600).toLocaleString('fr-FR') + ' bouteilles') && !/\bFR[0-9A-Z]{11}\b|\d{2}FR[0-9A-Z]{8,}/.test(g) && g.includes('Levez-vous')]);
         clic('[data-a="quitter"]'); CL.finirGeste(); CL.step(5);
         J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(10);
-        log.push([`ressorti du bureau : la balise sur l'imprimerie (« ${obj()} »)`, !J.dedans && H.cible === L.entrepot.depot]); }
+        log.push([`ressorti du bureau : la balise sur les Caves du domaine (« ${obj()} »)`, !J.dedans && H.cible === L.souterrain.stock && obj().includes('Caves du domaine')]); }
       monterDans('tracteur');
+      // (Teddy, 27/12/2026 : « aller chercher dans le souterrain les pallox de vin avant de les emmener à l'imprimerie »)
+      { const g = rouler(() => J.gestes.actif && H.occupe);
+        log.push([`en conduite assistée jusqu'aux Caves du domaine, par le pont (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees})${this.ouChoc || ''}${g.ok ? '' : autour()}`, g.ok && g.chocs === 0 && g.butees === 0]);
+        const N = CL.gens3.liste[3], C = CL.ctrl; let k = 0, haut = 0, gerbe = true; C.id = 1;
+        for (; k < 60 * 200 && J.gestes.actif; k++) { CL.step(1); const n = J.caves.navette; if (n) { haut = Math.max(haut, CL.mCaves.tablier.position.y); } if (!J.auVolant) gerbe = false; }
+        C.id = null; CL.step(5);
+        log.push([`Nadège charge les six palox au chariot (${Math.round(k / 60)} s doigt posé, fourches à ${haut.toFixed(2)} m), on reste au volant ; ${CL.mRem.palox.userData.vu.filter(Boolean).length} palox sur la remorque ; « ${obj()} »`, H.charge && !H.occupe && gerbe && k < 60 * 75 && haut > 1 && CL.mRem.palox.userData.vu.every(v => v) && R.attelee && H.cible === L.entrepot.depot && obj().includes('imprimerie')]);
+        CL.step(60 * 12); log.push([`Nadège redescend et revient à son poste (${N.etat})`, N.etat === 'dehors']); }
       const d = rouler(() => J.gestes.actif && H.occupe);
       const apureDit = [J.hud.ligne, ...J.hud.file].some(x => x && x.qui === 'Julien' && x.txt.includes('apure')); // (à l'arrivée : Julien apure le DAE)
       log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison${d.ok ? '' : autour()}`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);

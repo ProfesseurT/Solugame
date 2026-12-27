@@ -26,7 +26,8 @@ import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dan
 import { SPORT } from './textes.js';
 import { VELOS as PAROLES_VELO } from './textes.js'; // (le joueur à vélo, après un choc : conduire)
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC, montrerCiterne, niveauCiterne } from './remorque.js';
+import { boucherSouterrain } from './bouchon-souterrain.js';
+import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habillerPalox, parPoses, chariot, placerChariot, voirChariot, asseoir as asseoirChariot, descendre as descendreChariot, etapesMonterChariot, etapesDescendreChariot, Navette, Dechargement, transpalette, TRANSPALETTE, placerCharge, montrerCharge, CHARGE_MARC, montrerCiterne, niveauCiterne } from './remorque.js';
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
@@ -359,6 +360,7 @@ const CLIENTS_3D = {
   // le salarié du domaine, en salopette verte
   labo: { femme: true, peau: '#f0c8a0', cheveux: '#3b2a1a', coiffure: 'chignon', haut: '#f4f6f8', col: '#f4f6f8', bas: '#3a3f4a', tablier: '#f4f6f8', lunettes: true },
   entrepot: { peau: '#d9a27e', cheveux: '#2b1d0e', coiffure: 'court', barbe: true, tenue: 'salopette', haut: '#3c5a8a', col: '#e9e1cf', bas: '#3c5a8a', chapeau: 'casquette', chapeauC: '#e84e1b' },
+  caves: { peau: '#8d5a3b', cheveux: '#1d140c', coiffure: 'chignon', tenue: 'salopette', haut: '#2f5d50', col: '#e9e1cf', bas: '#2f5d50', bottes: true, foulard: '#d9b23a' }, // Nadège, qui tient les Caves du domaine (missions 3 et 6)
   salarie: { peau: '#e0ac69', cheveux: '#7a5230', coiffure: 'court', tenue: 'salopette', haut: '#5a6b2f', col: '#e9e1cf', bas: '#5a6b2f', chapeau: 'casquette', chapeauC: '#2f4a6b' },
   // mission 4 : Gilles, l'agent municipal (le matériel du comité des fêtes, sur la place), en veste de travail bleu marine
   mairie: { age: 'aine', peau: '#c68a5e', cheveux: '#9a9a9a', coiffure: 'court', barbe: 'moustache', haut: '#2f4a6b', col: '#e0b13a', bas: '#2f3440', chapeau: 'casquette', chapeauC: '#2f4a6b' },
@@ -440,6 +442,8 @@ function peupler() {
     scene.add(p.m.groupe); p.placer(l.x, l.z, l.h);
     gens3.ajouter(p, l, id);
   }
+  // Nadège, au dépôt des Caves du domaine (missions 3 et 6), après les autres
+  { const l = L.souterrain.gardien, p = new Pieton(perso(CLIENTS_3D.caves)); scene.add(p.m.groupe); p.placer(l.x, l.z, l.h); gens3.ajouter(p, l, 'caves'); const f = gens3.liste[3]; f.l0 = l; f.porte = L.souterrain.porteGardien || { x: l.x + Math.sin(l.h + Math.PI) * 1.6, z: l.z + Math.cos(l.h + Math.PI) * 1.6, rot: l.h, loin: 0.35 }; }
   habillage.c.oeno = gens3.liste[0]; habillage.c.etiq = gens3.liste[1]; habillage.c.salarie = gens3.liste[2];
   // Marc n'est là que le jour de l'habillage, la remorque préparée (jeu.remorque.preparer) ; le soir, il rentre à la maison
   // du domaine, par la cour (clients.js : horaires ; son chemin dépend d'où il attend)
@@ -717,6 +721,14 @@ cam.lier(ctrl);
 
 let dejaConduit = false;
 const reseau = new Reseau(L.reseau); // routes et chemins : l'itinéraire d'un point à un autre (mission.js, pilote.js)
+// Le même pour le tracteur attelé (missions 3 et 6, jusqu'aux Caves du domaine) : les rues étroites du centre (le goulet de la rue des
+// Vendangeurs, 4,5 m entre deux maisons d'équerre sur la départementale, la Serpette, les Sarments, le Clos du Bourg) et la rampe des Mariniers
+// (d'équerre au bas, entre deux murs) // comptent cinq fois leur longueur (la remorque y raclait l'angle d'une maison, y restait coincée contre un potelet) : on descend à la Loire par la rue des Carriers ou par la rocade est
+const reseauAttele = new Reseau(L.reseau);
+for (const S of reseauAttele.seg) {
+  const A = reseauAttele.n[S.a], B = reseauAttele.n[S.b], dans = P => (P.x > 14 && P.x < 125 && P.z > 9.5 && P.z < 132) || (Math.abs(P.x - 43.7) < 5 && P.z > 137 && P.z < 219.5);
+  if (dans(A) && dans(B) && Math.max(A.z, B.z) > 12) { S.l *= 5; for (const [i, j] of [[S.a, S.b], [S.b, S.a]]) for (const v of reseauAttele.adj[i]) if (v.to === j) v.w = S.l; }
+}
 const jeu = {
   // longueur de la tournée des arrêts ids, au départ du domaine (sortie du chai) : écran Tournée du bureau
   longueurTournee(ids) {
@@ -724,7 +736,7 @@ const jeu = {
     for (const id of ids) { const b = L.arrets[id]; l += longueur(reseau.itineraire(a, b)); a = b; }
     return l;
   },
-  hud, lieux: L, vehicules: VEHICULES, reseau,
+  hud, lieux: L, vehicules: VEHICULES, reseau, reseauAttele,
   // ce que le personnage contourne à pied (gestes.js) : les véhicules, et la remorque quand elle est attelée (posée, elle
   // est une boîte du décor)
   get aContourner() { return att.attelee ? [...VEHICULES, remorqueContour] : VEHICULES; },
@@ -835,6 +847,8 @@ function sortirGps() {
 const SUCCES_V = { genre: '', sport: false, ms: 0, derive: 0, v: 0 }, SUCCES_S = { x: 0, z: 0, volant: null, dedans: false, tunnel: false, minutes: 0 };
 succes.brancher({ hud, son, gagnees: SAUVE.essai ? null : SAUVE.gagnees, calme: () => etat === 'jeu' && !gestes.actif && !tel.ouvert && !pc.ouvert && !jeu.finVue && !joueur.service && !hud.parle && hud.tBan <= 0 });
 jeu.succes = succes;
+// Les Caves du domaine : le souterrain (souterrain.js) ; en attendant, un bouchon sur le quai (bouchon-souterrain.js : à retirer)
+jeu.souterrain = boucherSouterrain({ L, scene, sol: relief.sol });
 const mission = new Mission(jeu);
 const journees = new Journees(jeu); // (Le bureau, les jours d'après la tournée : journees.js)
 jeu.journees = journees;
@@ -900,9 +914,11 @@ jeu.remorque = {
     rendreEngin('eT'); placerChariot(mTP, L.transpalette, col);
     const f = gens3.liste[2]; if (f) { f.etat = 'dedans'; f.p.m.groupe.visible = false; }
   },
-  // préparée par Marc : chargée, à sa place au bord de l'allée ; il attend à côté, côté allée, près du timon
-  preparer() {
-    att.poser(L.remorque.x, L.remorque.z, L.remorque.h); att.recharger(); habillerPalox(mRem, false);
+  // préparée par Marc : vide, à sa place au bord de l'allée (les six palox se chargent aux Caves ; plein : une partie reprise,
+  // déjà chargés) ; il attend à côté, côté allée, près du timon
+  preparer(plein = false) {
+    att.poser(L.remorque.x, L.remorque.z, L.remorque.h); habillerPalox(mRem, false); if (plein) att.recharger(); else att.vider();
+    jeu.souterrain.montrerPalox(plein ? 0 : 6, true);
     const f = gens3.liste[2], P = att.versMonde(2.0, 0, 2.2, { x: 0, y: 0, z: 0 });
     if (f) { f.l = { x: P.x, z: P.z, h: att.h + Math.PI / 2 }; f.p.placer(P.x, P.z, f.l.h); f.etat = 'dehors'; f.p.m.groupe.visible = true; f.ferme = false; f.chemin = VERS_MAISON; }
   },
@@ -993,6 +1009,50 @@ jeu.chariot = {
     G.lancer([...G.allerA(() => P, () => -Math.PI / 2), ...etapesMonterChariot(G, mChariot), {
       action: () => { asseoirChariot(f.p, mChariot); f.p.baisse = undefined; dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); dech.moteur = moteurChariot; },
     }]);
+  },
+};
+/* Les Caves du domaine (missions 3 et 6 ; lieux.souterrain, souterrain.js) : Nadège, qui tient le dépôt (gens3 : 3), et son
+   chariot élévateur. La remorque reste attelée, le joueur au volant ; la navette (remorque.js : Navette) va des places au
+   plateau (charger), ou du plateau aux places des palox neufs (deposer). La scène se regarde de côté, trois fois plus vite
+   doigt posé (gestes.cadre). */
+const mCaves = chariot('#2f7a6b');
+mCaves.groupe.name = 'chariot des Caves'; scene.add(mCaves.groupe);
+let navette = null;
+placerChariot(mCaves, L.souterrain.chariot, col, relief.sol(L.souterrain.chariot.x, L.souterrain.chariot.z, 0) + 0.5);
+jeu.caves = {
+  get navette() { return navette; },
+  charger(fin) { this.jouer({ f: gens3.liste[3], ch: mCaves, P: L.souterrain.palox, chariot: L.souterrain.chariot, stock: L.souterrain.stock, sens: 1, montrer: n => jeu.souterrain.montrerPalox(n, true) }, fin); },
+  deposer(fin) { this.jouer({ f: gens3.liste[3], ch: mCaves, P: L.souterrain.paloxNeufs, chariot: L.souterrain.chariot, stock: L.souterrain.stock, sens: -1, montrer: n => jeu.souterrain.montrerNeufs(n) }, fin); },
+  // o : { f : celui qui conduit (gens3), ch : son chariot, P : les places, chariot : la place du chariot, stock : où s'arrête le
+  // tracteur, sens, montrer }
+  jouer(o, fin) {
+    const v = veh, { f, ch } = o, S = o.stock, C = o.chariot, dx = S.x - tr.pos.x, dz = S.z - tr.pos.z, av = dx * Math.sin(tr.h) + dz * Math.cos(tr.h), e = [];
+    couperMoteur(); ctrl.relacher(); jeu.souterrain.ouvrir();
+    // le tracteur finit d'avancer tout seul jusqu'à sa place ; passé trop loin ou trop de travers : derrière un fondu
+    if (Math.hypot(dx, dz) > 1.2 || Math.cos(tr.h - S.h) < 0.98) {
+      if (av > 1.5 && Math.cos(tr.h - S.h) > 0.7) { const pts = parPoses([[tr.pos.x, tr.pos.z, tr.h], [S.x, S.z, S.h]]); e.push(gestes.rouler(v, pts, 1.2 + Math.hypot(dx, dz) / 2.2)); }
+      else e.push(...jeu.vracMonde.fondu(() => jeu.vracMonde.placer(S)));
+    }
+    let fait = false;
+    e.push({ action: () => {
+      couperMoteur();
+      let mx = 0, mz = 0; for (const q of o.P) { mx += q.x / o.P.length; mz += q.z / o.P.length; }
+      gestes.cadrerEntre({ x: att.pos.x, z: att.pos.z }, { x: mx, z: mz }, v);
+      const G = f.gestes, c = Math.cos(C.h), s = Math.sin(C.h), P = { x: C.x + 1.1 * c, z: C.z - 1.1 * s };
+      f.etat = 'range'; G.g = null; f.p.salut = false; f.p.regard = null; f.p.m.groupe.visible = true;
+      G.lancer([...G.allerA(() => P, () => C.h - Math.PI / 2), ...etapesMonterChariot(G, ch), { action: () => {
+        asseoirChariot(f.p, ch); f.p.baisse = undefined;
+        navette = new Navette({ ch, att, P: o.P, chariot: C, sens: o.sens, conducteur: f.p, col, vite: 2.6, montrer: o.montrer, moteur: moteurChariot });
+        navette.son = n => son.jouer(n);
+      } }]);
+    } }, { maj: (dt, t) => {
+      gestes.immobile(dt, t);
+      if (f.etat === 'range' && f.gestes.actif && gestes.vite > 1) f.gestes.update(dt * (1 - 1 / gestes.vite), t); // (accélérée, celle qui conduit aussi)
+      if (navette && !navette.fini) { navette.maj(dt, t); if (navette.fini) { f.gestes.lancer([...etapesDescendreChariot(f.gestes, ch, scene), ...f.gestes.allerA(() => f.l0, () => f.l0.h)], () => { f.etat = 'dehors'; f.l = { ...f.l0 }; }); fait = true; } }
+      return fait;
+    } }, { action: () => { navette = null; } });
+    if (jeu.souterrain.demiTour && S === L.souterrain.stock) e.push(...jeu.vracMonde.fondu(() => jeu.vracMonde.placer(jeu.souterrain.demiTour()))); // (le bouchon seulement)
+    gestes.lancer(e, fin);
   },
 };
 // déchargement fini (ou repris fini) : Julien descend de son chariot, près des palox
@@ -2901,8 +2961,9 @@ function surlendemain() {
     viderCartons(v);
   }
   for (const p of mission.palette) p.groupe.visible = false;
-  // la remorque de palox rangée vide sous le hangar (Marc la sortira, chargée, pendant qu'on est au labo) ; le carton
+  // la remorque rangée vide sous le hangar (Marc la sortira pendant qu'on est au labo) ; les six palox aux Caves ; le carton
   // ouvert du chai
+  jeu.souterrain.montrerPalox(6, true);
   jeu.remorque.ranger(); cartonOuvert.visible = true;
   mission3 = true;
 }
@@ -3176,6 +3237,7 @@ function miseAJour(dt) {
     // un geste se joue (monter, descendre, porter les cartons) : il mène le personnage ; le véhicule reste à l'arrêt.
     // Doigt posé ou touche de direction enfoncée : une scène de cartons se joue trois fois plus vite.
     const vite = gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1;
+    gestes.vite = vite; // (ceux qui aident suivent la même allure : jeu.caves)
     gestes.update(dtm * vite, temps);
     if (jeu.auVolant && !gestes.roule) tr.update(dtm, 0, 0, col, AUTOS, temps); // (le véhicule qui roule tout seul : gestes.js)
   } else if (jeu.auVolant) {
@@ -3219,6 +3281,7 @@ function miseAJour(dt) {
   if (monde.ligne && !isoles) monde.ligne.maj(dtm, (habillage.attendNuit && ouvert(jeu.minutes, 'imprimerie')) || (!!dech && !dech.fini && dech.avancement > 0.15), camera.position.x, camera.position.z); // (l'habillage fini, la nuit : elle s'arrête)
   voirChariot(mChariot, camera.position.x, camera.position.z);
   voirChariot(mTP, camera.position.x, camera.position.z);
+  voirChariot(mCaves, camera.position.x, camera.position.z);
   // la barre d'état du téléphone : sans réseau en bas des Grands Champs (mission 2)
   { const res = !traitement.actif || traitement.reseau; if (res !== resAff) { resAff = res; $('tel-res').textContent = res ? '4G' : 'Pas de service'; } }
   tel.update(dt);
@@ -3850,7 +3913,7 @@ function reprendrePartie(P) {
     // la remorque : cachée (pas encore préparée), à sa place au domaine, dans la cour de l'imprimerie (les palox rentrés,
     // ou qu'on rentre tout de suite), rechargée des palox habillés, ou posée au chai
     const H = habillage;
-    if (H.prete) jeu.remorque.preparer(); // (Marc à sa place au domaine, au bord de l'allée)
+    if (H.prete) jeu.remorque.preparer(H.charge); // (Marc à sa place au domaine, au bord de l'allée)
     if (H.rentree) { const C = L.remorque.chai; att.poser(C.x, C.z, C.h); habillerPalox(mRem, true); jeu.marc.ranges(); } // (les palox rentrés au chai par Marc)
     else if (H.sms) jeu.remorque.habillee();
     else if (H.livre) {
@@ -4025,7 +4088,7 @@ window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
-  habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
+  habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },

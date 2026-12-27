@@ -5,8 +5,8 @@
 // 25/11/2026) :
 // 1. Au chai, à pied : une bouteille du carton ouvert, l'échantillon pour le labo. La remorque n'est pas encore prête.
 // 2. Au labo d'œnologie, dans le bourg : on donne l'échantillon à l'œnologue ; son bulletin d'analyse arrive sur le
-//    téléphone. Pendant ce temps, Marc, le salarié du domaine, prépare la remorque de palox, à sa place, au bord de
-//    l'allée ; de retour au domaine, il le dit.
+//    téléphone. Pendant ce temps, Marc, le salarié du domaine, sort la remorque, vide, à sa place, au bord de l'allée ; de
+//    retour au domaine, il le dit.
 // 3. Dans Viticode (téléphone) : la fiche produit, avec les valeurs du bulletin ; publiée, elle a son QR code ; on la
 //    teste ; on personnalise le QR code (le titre « Ingrédients » et le pied de page de la valeur énergétique restent),
 //    on le télécharge et on l'envoie à l'imprimerie ; on valide son BAT (Messages).
@@ -20,6 +20,10 @@
 //    d'échappatoire aux douanes) ; Marc le dit.
 // 5. En tracteur (lui seul tire la remorque), arrêté devant le timon : il recule tout seul, Marc lève la béquille et met
 //    la goupille ; on reste au volant.
+// 5 bis. (Teddy, 27/12/2026 : « aller chercher dans le souterrain les pallox de vin avant de les emmener à l'imprimerie »)
+//    Aux Caves du domaine, le dépôt creusé dans la falaise, au quai des Troglodytes, de l'autre côté de la Loire : on y
+//    entre attelé ; Nadège, qui tient les Caves, pose les six palox de bouteilles nues sur la remorque au chariot (charge).
+//    Une partie d'avant : les palox étaient déjà sur la remorque au domaine, elle continue vers l'imprimerie.
 // 6. À l'imprimerie : on dételle dans la cour ; Julien, l'étiqueteur, apure le DAE dans Gamma 2 (il le dit) et rentre les
 //    palox au chariot élévateur ; la ligne tourne. L'habillage prend l'après-midi : on rentre dormir (ou six heures
 //    passent) ; le message de l'imprimerie arrive (la photo d'une bouteille habillée, le lien de sa fiche, le DAE du retour
@@ -54,7 +58,7 @@ const RAPPEL = 8;        // secondes au moins entre deux aides dites en route
 const BULLETIN = 25;     // secondes entre l'échantillon donné et le bulletin du labo
 const BAT = 5;           // secondes entre l'envoi du fichier et le BAT de l'imprimerie
 const HABILLER = 360;    // minutes de travail de la ligne (aux heures d'ouverture) entre le dernier palox rentré et le message de l'imprimerie (sans dormir)
-const METIER = { labo: 'labo', entrepot: 'imprimerie', salarie: 'domaine' }; // Hélène, Julien, Marc (clients.js : horaire)
+const METIER = { labo: 'labo', entrepot: 'imprimerie', salarie: 'domaine', caves: 'domaine' }; // Hélène, Julien, Marc, Nadège (clients.js : horaire)
 const prec = (a, b) => Math.abs(a - b) < 1e-6;
 export const nouvelleFiche = () => ({
   nom: '', millesime: '', appellation: '', lot: '', degre: null, couleur: null, ingr: new Set(), bio: false,
@@ -76,6 +80,7 @@ export class Habillage {
     this.bat = 'aucun'; this.tBat = 0; this.tImprime = 0; // recu, ok
     this.annonce = false;   // Marc a dit que la remorque est prête (elle l'est dès l'échantillon donné)
     this.attelee = false;   // la remorque est attelée au tracteur
+    this.charge = false;    // les six palox de bouteilles nues sont sur la remorque (chargés aux Caves du domaine)
     this.livre = false;     // dételée dans la cour de l'imprimerie
     this.decharge = false; this.minDecharge = 0; // les six palox sont dans le hangar (et à quelle heure du jeu)
     this.sms = false; this.smsLu = false; this.tSms = 0; // le message de l'imprimerie : c'est habillé
@@ -122,6 +127,7 @@ export class Habillage {
     if (!this.attelee) return dom ? null : 'marc';
     if (!this.bulletin) return labo ? null : 'bulletin';
     if (this.bat !== 'ok') return imp ? null : 'bat';
+    if (!this.charge) return this.ouvertA('caves') ? null : 'caves';
     return imp ? null : 'imprimerie';
   }
 
@@ -144,7 +150,7 @@ export class Habillage {
       fiche: { ...F, ingr: [...F.ingr], labels: [...F.labels], perso: { ...F.perso } },
       publiee: this.publiee, testee: this.testee, telecharge: this.telecharge, envoye: this.envoye, bat: this.bat,
       annonce: this.annonce, livre: this.livre, decharge: this.decharge, minD: this.minDecharge, sms: this.sms, smsLu: this.smsLu,
-      rentree: this.rentree || ['fin', 'dodo', 'libre'].includes(this.etape), interv: this.interv, minI: this.minInterv,
+      charge: this.charge, rentree: this.rentree || ['fin', 'dodo', 'libre'].includes(this.etape), interv: this.interv, minI: this.minInterv,
       daeA: this.daeAller, apure: this.apure,
     };
   }
@@ -153,7 +159,9 @@ export class Habillage {
     this.fiche = { ...nouvelleFiche(), ...o.fiche, ingr: new Set(o.fiche.ingr), labels: [...(o.fiche.labels || [])], perso: { ...nouvelleFiche().perso, ...o.fiche.perso } };
     this.publiee = o.publiee; this.testee = o.testee; this.telecharge = o.telecharge; this.envoye = o.envoye;
     this.bat = o.bat; this.tBat = 3; this.tImprime = 0;
-    this.annonce = !!o.annonce; this.attelee = false; this.livre = !!o.livre; this.decharge = !!o.decharge;
+    this.annonce = !!o.annonce; this.attelee = false; this.livre = !!o.livre;
+    // (les palox pris aux Caves ; une partie d'avant elles : la remorque préparée portait déjà les six palox)
+    this.charge = o.charge ?? this.prete; this.decharge = !!o.decharge;
     this.minDecharge = o.minD ?? this.j.minutes; this.sms = !!o.sms; this.smsLu = !!o.smsLu; this.rentree = !!o.rentree;
     // (l'intervention dans Vitisoft ; une partie d'avant elle : les palox rentrés, la mission était gagnée)
     this.interv = o.interv ?? this.rentree; this.minInterv = o.minI ?? null; this.brouillon = null;
@@ -199,6 +207,7 @@ export class Habillage {
     // l'atteler : la balise devant le timon (la conduite assistée s'y arrête, alignée)
     if (!this.attelee) return { lieu: R.approche, nom: 'Remorque du Clos' };
     if (this.bat !== 'ok') return null;
+    if (!this.charge) return { lieu: L.souterrain.stock, nom: 'Caves du domaine' };
     return { lieu: L.entrepot.depot, nom: 'Imprimerie Saint-Vincent' };
   }
   get cible() {
@@ -213,7 +222,7 @@ export class Habillage {
     const c = this.cible;
     if (!c) return null;
     const j = this.j, o = j.auVolant ? j.tr.pos : j.joueur.pos;
-    if (!this.itin || this.itin.c !== c || Math.hypot(this.itin.x - c.x, this.itin.z - c.z) > 3) this.itin = { c, x: c.x, z: c.z, pts: j.reseau.itineraire(o, c) };
+    if (!this.itin || this.itin.c !== c || Math.hypot(this.itin.x - c.x, this.itin.z - c.z) > 3) this.itin = { c, x: c.x, z: c.z, pts: (this.attelee ? j.reseauAttele : j.reseau).itineraire(o, c) };
     return this.itin.pts;
   }
   get enTracteur() { return this.j.auVolant && this.j.veh.genre === 'tracteur'; }
@@ -261,6 +270,7 @@ export class Habillage {
     if (!this.attelee && !this.annonce) return O.retour;
     if (!this.attelee) return this.enTracteur ? O.atteler : O.tracteur;
     if (!this.bulletin) return O.analyse;
+    if (!this.charge) return this.j.souterrain.dedans(this.j.tr.pos.x, this.j.tr.pos.z, this.j.tr.pos.y) ? O.cavesDedans : O.caves;
     return O.entrepot;
   }
 
@@ -350,6 +360,15 @@ export class Habillage {
       else if (R.peutAtteler()) { this.atteler(); return; }
       else this.aider(HX.dialogues.timon, 'remorque');
     }
+    // aux Caves du domaine, attelé : Nadège charge les six palox (une seule fois) ; sans la remorque, elle le dit
+    if (this.prete && !this.charge && !this.livre && !this.sms) {
+      const S = L.souterrain;
+      if (this.attelee && this.enTracteur ? lent && j.distance(S.stock) < 7 : arrete && Math.min(j.distance(S.gardien), j.distance(S.stock)) < 5) {
+        if (!this.ouvertA('caves')) { if (arrete) this.aider(HX.dialogues.cavesFermees(this.tot), 'caves'); }
+        else if (this.attelee && this.enTracteur) { this.chargerPalox(); return; }
+        else this.aider(HX.dialogues.cavesSansRemorque, 'caves');
+      }
+    }
     // au labo d'œnologie
     {
       const f = L.figurants.labo, d = j.distance(L.arrets.labo), dF = j.distance(f);
@@ -365,7 +384,8 @@ export class Habillage {
       if (!this.livre && ((lent && d < 8) || (!j.auVolant && dF < 4))) {
         if (!this.ouvertA('entrepot')) { if (arrete) this.aider(HX.dialogues.imprimerieFermee(this.tot), 'entrepot'); }
         else if (this.bat !== 'ok') { if (arrete) this.aider(HX.dialogues.pasFichier, 'entrepot'); }
-        else if (!this.attelee) { if (arrete) this.aider(HX.dialogues.pasRemorque, 'entrepot'); }
+        else if (!this.attelee) { if (arrete) this.aider(this.charge ? HX.dialogues.pasRemorque : HX.dialogues.pasPalox, 'entrepot'); }
+        else if (!this.charge) { if (arrete) this.aider(HX.dialogues.remorqueVide, 'entrepot'); } // (venu avant de passer aux Caves)
         else if (arrete && this.enTracteur) { this.deteler(); return; }
       }
       if (this.sms && !this.attelee && arrete && j.auVolant && j.distance(E.arrivee) < 9) {
@@ -424,7 +444,20 @@ export class Habillage {
       this.occupe = false; this.attelee = true; this.itin = null;
       son.jouer('succes');
       j.hud.banniere(...HX.bannieres.attelee, 3);
-      const D = HX.dialogues; j.hud.dire(!this.daeAller ? D.atteleeSansDae : this.bat === 'ok' ? D.versEntrepot : this.bulletin ? D.attelee : D.atteleeAvant);
+      const D = HX.dialogues; j.hud.dire(!this.daeAller ? D.atteleeSansDae : this.bat === 'ok' ? (this.charge ? D.versEntrepot : D.versCaves) : this.bulletin ? D.attelee : D.atteleeAvant);
+    });
+  }
+  // Aux Caves du domaine : le tracteur attelé s'arrête au dépôt, on reste au volant ; Nadège monte sur son chariot, rabat la
+  // ridelle et pose les six palox de bouteilles nues sur la remorque (main.js : jeu.caves ; remorque.js : Navette). La scène
+  // va trois fois plus vite doigt posé.
+  chargerPalox() {
+    const j = this.j, D = HX.dialogues;
+    this.occupe = true; this.itin = null;
+    j.hud.vider(); j.hud.dire(D.caves);
+    j.caves.charger(() => {
+      this.occupe = false; this.charge = true; this.itin = null;
+      son.jouer('succes');
+      j.hud.banniere(...HX.bannieres.charge, 3); j.hud.dire(this.bat === 'ok' ? D.cavesFini : D.cavesFiniAvant);
     });
   }
   // Au labo : arrêté devant, on descend ; on va voir l'œnologue, on parle, on lui tend la bouteille ; elle la rentre au
@@ -577,7 +610,7 @@ export class Habillage {
     if (this.bat !== 'recu') return;
     this.bat = 'ok'; this.tImprime = 1.5; this.itin = null;
     son.jouer('envoi');
-    const D = HX.dialogues; this.j.hud.banniere(...HX.bannieres.bat, 3); this.j.hud.dire(!this.daeAller ? D.batOkDae : this.attelee ? D.versEntrepot : D.batOk);
+    const D = HX.dialogues; this.j.hud.banniere(...HX.bannieres.bat, 3); this.j.hud.dire(!this.daeAller ? D.batOkDae : !this.attelee ? D.batOk : this.charge ? D.batOkEntrepot : D.batOkCaves);
   }
 
   /* ------------------------------------------------------------ Gamma 2 (le portable du bureau du chai, le navigateur) */

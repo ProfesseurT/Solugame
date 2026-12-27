@@ -945,7 +945,7 @@ class Manoeuvre {
   // le chariot à sa pose (x, z, h), ses roues, son volant, ses fourches ; le conducteur avec lui
   placer(dt = 0, t = 0) {
     const ch = this.ch;
-    ch.groupe.position.set(this.x, sol(this.x, this.z), this.z); ch.groupe.rotation.y = this.h; // (sur la dalle : relief.js)
+    ch.groupe.position.set(this.x, sol(this.x, this.z, this.niv), this.z); ch.groupe.rotation.y = this.h; // (sur la dalle : relief.js ; niv : son étage, aux Caves)
     lever(ch, this.y);
     for (const m of ch.rouesAv) m.rotation.x = this.rotAv;
     for (const m of ch.rouesAr) m.rotation.x = this.rotAr;
@@ -1120,6 +1120,90 @@ export class Dechargement extends Manoeuvre {
     this.ch.boite = this.col.boiteO(g.position.x + Math.sin(this.h) * 0.25, g.position.z + Math.cos(this.h) * 0.25, 1.2, 3.1, this.h);
   }
 }
+/* ---------------------------------------------------------------- les Caves du domaine (missions 3 et 6)
+   Teddy, 27/12/2026 : « aller chercher dans le souterrain les pallox de vin », « il faut aller les déposer dans le
+   souterrain ». La remorque reste attelée, arrêtée au dépôt (ou devant le chai, mission 6) ; le chariot fait la navette entre
+   six places au sol (P : { x, z, y, h }, deux par pile possibles ; h : le cap du chariot qui prend ou pose) et le plateau :
+   charger (sens 1 : du sol à la remorque) ou décharger (sens -1). Entre les deux, un quart de tour en marche arrière, un
+   autre en marche avant, comme un vrai cariste ; la place qu'il y a (de 4,5 à 8 m) règle ses reculs. montrer(n) : ce qui reste
+   posé au sol (le dessin des places est à celui qui les tient : souterrain.js, mission 6). */
+// des palox posés aux places P (instances ; montrer(n) : les n premiers), pour qui n'a pas les siens
+export function paloxPoses(P, habille = false) {
+  const m = ombrePalox(new THREE.InstancedMesh(geoPalox(habille), MAT, P.length));
+  P.forEach((S, k) => m.setMatrixAt(k, M4.makeRotationY(S.h + Math.PI / 2).setPosition(S.x, auSolDe(S) + dessus(S), S.z)));
+  m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); m.count = 0; m.visible = false; m.name = 'palox au dépôt';
+  m.userData.montrer = n => { m.count = n; m.visible = n > 0; };
+  return m;
+}
+// le sol sous une place, et la hauteur du palox au-dessus (y : du monde, ou comptée du sol : les deux se lisent)
+const auSolDe = S => sol(S.x, S.z, S.y);
+const dessus = S => { const g = auSolDe(S), d = S.y - g; return d > -0.3 && d < 2.5 ? Math.max(0, d) : S.y < 2.5 ? S.y : 0; };
+export class Navette extends Manoeuvre {
+  constructor({ ch, att, P, chariot: C, sens, conducteur = null, col, vite = 1, montrer = null, habille = false, moteur = null }) {
+    super(ch, C, conducteur, vite);
+    this.niv = att.y + 0.5; this.att = att; this.sens = sens; this.montrer = montrer; this.col = col; this.moteur = moteur; this.retour = C;
+    this.auSol = sens > 0 ? P.length : 0; this.rel = 0;
+    this.porte = ombrePalox(new THREE.Mesh(geoPalox(habille), MAT)); this.porte.castShadow = true; this.porte.visible = false; ch.tablier.add(this.porte);
+    const { PZ, BY } = REMORQUE, FZ = CHARIOT.FZ, E = this.etapes, pose = (x, z, h) => ({ x, z, h });
+    let mx = 0, mz = 0; for (const S of P) { mx += S.x / P.length; mz += S.z / P.length; }
+    const gx = Math.cos(att.h), gz = -Math.sin(att.h), ax = Math.sin(att.h), az = Math.cos(att.h);
+    const cote = this.cote = (mx - att.pos.x) * gx + (mz - att.pos.z) * gz >= 0 ? 1 : -1;
+    const hf = Math.atan2(-cote * gx, -cote * gz), fx = Math.sin(hf), fz = Math.cos(hf);
+    const lon = (x, z) => (x - att.pos.x) * ax + (z - att.pos.z) * az;
+    const libres = PZ.map((z, k) => { const w = att.versMonde(0, BY, z, { x: 0, y: 0, z: 0 }); return { k, z, x: w.x, w: w.z, y: BY }; });
+    let cur = pose(this.x, this.z, this.h);
+    const route = (b, recul, v) => { const pts = chemin(cur.x, cur.z, cur.h, b.x, b.z, b.h, recul, 26); E.push({ t: 'route', pts, recul, duree: 0.7 + longueur(pts) / v }); cur = b; };
+    const droit = (b, recul, v) => { E.push({ t: 'route', pts: [[cur.x, cur.z], [b.x, b.z]], recul, duree: 0.6 + Math.hypot(b.x - cur.x, b.z - cur.z) / v }); cur = b; };
+    const fourches = (y, duree) => E.push({ t: 'fourches', y, duree });
+    // un quart de tour : on recule de A en braquant jusqu'au sens de la remorque, puis on repart en avant vers B
+    const tourner = (A, B, v) => {
+      const s = lon(A.x, A.z) + lon(B.x, B.z) > 0 ? 1 : -1, hk = s > 0 ? att.h : angle(att.h + Math.PI), kx = Math.sin(hk), kz = Math.cos(hk);
+      const r = 1.9, xm = A.x - Math.sin(A.h) * r - kx * r, zm = A.z - Math.cos(A.h) * r - kz * r;
+      route(pose(xm, zm, hk), true, v); route(B, false, v * 1.3);
+    };
+    E.push({ t: 'ridelle', on: 1, duree: 0.9 }, { t: 'gyro', on: true });
+    const N = P.length;
+    for (let n = 0; n < N; n++) {
+      const S = P[sens > 0 ? N - 1 - n : n], hs = S.h, sx = Math.sin(hs), sz = Math.cos(hs), y0 = dessus(S), lS = lon(S.x, S.z);
+      // (chargée : la place libre en face ; déchargée : le palox en face)
+      let i = 0; for (let q = 1; q < libres.length; q++) if (Math.abs(libres[q].z - lS) < Math.abs(libres[i].z - lS)) i = q;
+      const Q = libres.splice(i, 1)[0];
+      const ecart = Math.abs((S.x - att.pos.x) * gx + (S.z - att.pos.z) * gz), d = borne((ecart - 3.5) / 2, 1.25, 1.75);
+      const posS = pose(S.x - sx * FZ, S.z - sz * FZ, hs), devS = pose(posS.x - sx * d, posS.z - sz * d, hs);
+      const posQ = pose(Q.x - fx * FZ, Q.w - fz * FZ, hf), devQ = pose(posQ.x - fx * d, posQ.z - fz * d, hf);
+      const prendre = (dev, pos, y, ou) => {
+        if (n === 0) route(dev, false, 2.0); else tourner(cur, dev, 1.5);
+        fourches(y + PALOX.plancher, 0.6); droit(pos, false, 0.9);
+        E.push({ t: 'prendre', ou, S, Q }); fourches(y + PALOX.plancher + 0.16, 0.5); droit(dev, true, 0.9); fourches(0.3, 0.6);
+      };
+      const poser = (dev, pos, y, ou) => {
+        tourner(cur, dev, 1.3);
+        fourches(y + PALOX.plancher + 0.14, 0.7); droit(pos, false, 0.8);
+        fourches(y + PALOX.plancher, 0.4); E.push({ t: 'poser', ou, S, Q }); fourches(y + PALOX.plancher - 0.05, 0.25); droit(dev, true, 0.9); fourches(0.3, 0.5);
+      };
+      if (sens > 0) { prendre(devS, posS, y0, 'sol'); poser(devQ, posQ, BY, 'remorque'); }
+      else { prendre(devQ, posQ, BY, 'remorque'); poser(devS, posS, y0, 'sol'); }
+    }
+    // la ridelle relevée ; le chariot revient à sa place (en marche arrière s'il lui tourne le dos)
+    E.push({ t: 'ridelle', on: 0, duree: 0.9 });
+    if ((C.x - cur.x) * Math.sin(cur.h) + (C.z - cur.z) * Math.cos(cur.h) >= 0) route(C, false, 2.0); else tourner(cur, C, 1.6);
+    fourches(0.08, 0.6); E.push({ t: 'gyro', on: false });
+    this.duree = E.reduce((s, e) => s + (e.duree || 0), 0);
+    if (ch.boite) { col.retirer(ch.boite); ch.boite = null; }
+    this.placer();
+  }
+  // (conducteur : assis, à la hauteur de l'étage)
+  placer(dt = 0, t = 0) { super.placer(dt, t); if (this.p) this.p.pos.y = this.ch.groupe.position.y; }
+  etape(e, u) {
+    if (e.t === 'ridelle') { this.att.ridelleK[this.cote > 0 ? 0 : 1] = e.on ? lisse(u) : 1 - lisse(u); this.att.sync(0); return; }
+    const prend = e.t === 'prendre', S = e.S, Q = e.Q, surR = e.ou === 'remorque';
+    if (prend) { this.rel = angle((surR ? this.att.h : S.h + Math.PI / 2) - this.h); this.porte.position.set(0, -PALOX.plancher, CHARIOT.FZ - 1.08); this.porte.rotation.set(0, this.rel, 0); }
+    this.porte.visible = prend;
+    if (surR) montrerPalox(this.att.r, Q.k, !prend); else { this.auSol += prend ? -1 : 1; this.montrer?.(this.auSol); }
+    this.son?.('tap');
+  }
+  fin() { this.fini = true; this.ch.gyro.visible = false; this.porte.removeFromParent(); placerChariot(this.ch, this.retour, this.col, this.niv); }
+}
 /* ---------------------------------------------------------------- le chariot de la mairie (mission 4)
    Teddy, 29/11/2026 : « le chargement à la mairie et le déchargement, ça se fait en une fois avec un fenwick de la mairie
    direct dans la remorque, on sort pas du tracteur. pareil au retour ». La palette du comité des fêtes (au sol devant la
@@ -1285,9 +1369,10 @@ export function etapesRidelle(G, att, cote, z, ouvrir) {
 }
 
 // Le chariot à sa place (au début du jeu), une boîte du décor ; voir : dessiné de près seulement
-export function placerChariot(ch, P, col) {
-  ch.groupe.position.set(P.x, sol(P.x, P.z), P.z); ch.groupe.rotation.y = P.h; lever(ch, 0.08);
+export function placerChariot(ch, P, col, niv) { // (niv : son étage, aux Caves du domaine)
+  ch.groupe.position.set(P.x, sol(P.x, P.z, niv), P.z); ch.groupe.rotation.y = P.h; lever(ch, 0.08);
   if (ch.boite) col.retirer(ch.boite);
   ch.boite = col.boiteO(P.x + Math.sin(P.h) * 0.25, P.z + Math.cos(P.h) * 0.25, 1.2, 3.1, P.h);
+  if (niv !== undefined) col.etager(ch.boite, niv - 0.5);
 }
 export function voirChariot(ch, cx, cz) { const dx = cx - ch.groupe.position.x, dz = cz - ch.groupe.position.z, vu = !ch.pris && dx * dx + dz * dz < 8100; if (ch.groupe.visible !== vu) ch.groupe.visible = vu; }
