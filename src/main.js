@@ -3502,6 +3502,7 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 // rechargée au retour du contexte : « Continuer » la reprend.
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+rendu.soleil = monde.soleil; // (ses rayons dans l'air : rendu.js)
 if (L.loire.eau && !tactile) rendu.miroir = new Miroir(L.loire.eau, LEVEE.eau); // (la Loire, un vrai miroir : miroir.js)
 redimensionner();
 paliers.appliquer(paliers.q);

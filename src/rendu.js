@@ -5,7 +5,7 @@
 // palier ultra, une occlusion ambiante d'après la profondeur. Tout se règle par des uniformes : aucun shader du jeu n'est
 // recompilé quand un effet se coupe ou que le palier change. Fiche : .claude/rules/rendu.md.
 import * as THREE from 'three';
-import { UNI, EXPOSITION } from './modeles.js';
+import { UNI, EXPOSITION, SOLEIL } from './modeles.js';
 import { ETAT } from './meteo.js';
 
 const SOMMET = `in vec3 position;
@@ -113,11 +113,43 @@ void main() {
   }
   o = vec4( s / w );
 }`;
+// Les rayons du soleil (27/12/2026, « volumetric light ») : à la moitié de la taille, on avance de la caméra jusqu'à ce que
+// voit le pixel (45 m au plus) et l'on demande à la carte d'ombre, à chaque pas, si l'air y est au soleil. Les branches,
+// les toits, les gens découpent la lumière dans l'air ; elle vient surtout de face, à contre-jour. Le départ est décalé
+// d'un pixel à l'autre (seize décalages, un carré de 4 x 4), le même flou que l'occlusion les réunit.
+const RAYONS = TETE + `uniform sampler2D tProf;
+uniform sampler2D tOmbre;
+uniform vec4 uCam;
+uniform mat4 uOmbre; // de la vue de la caméra à la carte d'ombre
+uniform vec3 uSol; // le soleil, dans la vue
+uniform vec2 uR; // les pas, la densité de l'air
+#include <packing>
+void main() {
+  ivec2 t = textureSize( tProf, 0 ), i = min( ivec2( vUv * vec2( t ) ), t - 1 );
+  float d = texelFetch( tProf, i, 0 ).r, z = uCam.z * uCam.w / ( uCam.w - d * ( uCam.w - uCam.z ) );
+  vec3 v = vec3( ( vUv * 2.0 - 1.0 ) * uCam.xy, -1.0 );
+  float lv = length( v ), fin = min( z * lv, 45.0 ), k = max( dot( v / lv, uSol ), 0.0 ), s = 0.0;
+  float phase = 0.06 + 0.25 * k * k + 0.9 * pow( k, 9.0 );
+  ivec2 g = ivec2( gl_FragCoord.xy ) & 3;
+  float a = ( float( ( ( ( g.x ^ g.y ) & 1 ) << 3 ) | ( ( g.y & 1 ) << 2 ) | ( ( ( g.x ^ g.y ) & 2 ) ) | ( ( g.y & 2 ) >> 1 ) ) + 0.5 ) / 16.0;
+  vec4 o0 = uOmbre * vec4( 0.0, 0.0, 0.0, 1.0 ), o1 = uOmbre * vec4( v / lv * fin, 1.0 );
+  int n = int( uR.x );
+  for ( int j = 0; j < n; j++ ) {
+    vec3 q = mix( o0.xyz, o1.xyz, ( float( j ) + a ) / uR.x );
+    vec2 b = abs( q.xy * 2.0 - 1.0 );
+    // (hors du cadre de la carte d'ombre, on ne sait pas : à moitié)
+    s += max( b.x, b.y ) > 0.98 ? 0.5 : step( q.z - 0.0012, unpackRGBAToDepth( texture( tOmbre, q.xy ) ) );
+  }
+  float zz = min( z / 60.0, 0.9999 ) * 255.0;
+  o = vec4( s / uR.x * ( 1.0 - exp( - fin * uR.y ) ) * phase, floor( zz ) / 255.0, fract( zz ), 1.0 );
+}`;
 // Le plein écran final. uP : la force du halo, de l'occlusion, de la netteté, de la vignette ; uT : le contraste, la
 // saturation, l'heure dorée, la nuit. Tout à zéro (uT.y à 1) : l'image de la scène, telle quelle.
 const FINAL = TETE + `uniform sampler2D tScene;
 uniform sampler2D tHalo;
 uniform sampler2D tOcc;
+uniform sampler2D tRayons;
+uniform vec4 uRay; // la couleur des rayons du soleil, leur force
 uniform vec2 uPas;
 uniform vec4 uP;
 uniform vec4 uT;
@@ -130,6 +162,7 @@ void main() {
   }
   // (l'occlusion retient la lumière du ciel, pas celle du soleil : un point déjà très clair, au soleil, en perd moins)
   if ( uP.y > 0.0 ) c *= mix( 1.0, texture( tOcc, vUv - uPas ).r, uP.y * ( 1.0 - 0.55 * smoothstep( 0.45, 0.9, max( c.r, max( c.g, c.b ) ) ) ) );
+  if ( uRay.w > 0.0 ) c = 1.0 - ( 1.0 - c ) * ( 1.0 - min( uRay.rgb * ( texture( tRayons, vUv - uPas ).r * uRay.w ), 0.9 ) );
   if ( uP.x > 0.0 ) {
     // le halo s'ajoute « en écran » : une lumière déjà blanche ne brûle pas plus, son tour s'éclaire
     vec3 h = texture( tHalo, vUv ).rgb * uP.x; // (la racine de la lumière : des tons d'écran)
@@ -157,11 +190,12 @@ export class Rendu {
     this.r = renderer; this.aa = aa; this.coupe = coupe;
     this.niveau = 0; this.net = 0; this.scene = null; this.passes = 0;
     // (essais : chaque effet se coupe à la main, CL.rendu.voir)
-    this.voir = { halo: 1, occlusion: 1, ton: 1, vignette: 1, nettete: 1 };
+    this.voir = { halo: 1, occlusion: 1, rayons: 1, ton: 1, vignette: 1, nettete: 1 };
     this.brut = renderer.render.bind(renderer);
     // tout ce qui dessine la scène du jeu au canevas passe par ici (la boucle, les bancs d'essai, les captures)
     // (la nuit voyage dans l'exposition jusqu'à la courbe des tons de toutes les matières : modeles.js, CustomToneMapping)
     renderer.render = (s, c) => { renderer.toneMappingExposure = EXPOSITION + UNI.uNuit.value; if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
+    this.soleil = null; // (la lumière du soleil et sa carte d'ombre, posées par main.js : les rayons)
     this.miroir = null; // (le miroir de la Loire : miroir.js, posé par main.js)
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.BufferGeometry();
@@ -175,7 +209,8 @@ export class Rendu {
     this.mMonter = mat(MONTER, { t: { value: null }, tPlus: { value: null }, uPas: v2(), uK: v2() });
     this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() }, uN: { value: 8 } });
     this.mAdoucir = mat(ADOUCIR, { t: { value: null } });
-    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
+    this.mRayons = mat(RAYONS, { tProf: { value: null }, tOmbre: { value: null }, uCam: { value: new THREE.Vector4() }, uOmbre: { value: new THREE.Matrix4() }, uSol: { value: new THREE.Vector3() }, uR: v2() });
+    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
     this.copie = null; this.cible = null; this.bas = []; this.haut = []; this.occ = null; this.l = 0; this.h = 0; this.prof = false;
     this.taille = new THREE.Vector2();
   }
@@ -210,7 +245,7 @@ export class Rendu {
     }
     const petite = (w, k) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(l / w)), Math.max(1, Math.round(h / w)), { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, format: k ? THREE.RedFormat : THREE.RGBAFormat });
     for (let i = 0, w = 4; i < 4; i++, w *= 2) { this.bas.push(petite(w)); if (i < 3) this.haut.push(petite(w)); }
-    if (prof) this.occ = [petite(2), petite(2, true)];
+    if (prof) this.occ = [petite(2), petite(2, true), petite(2, true)]; // (l'occlusion ou les rayons avant le flou, l'une, les autres)
   }
   liberer() {
     for (const c of [this.cible, this.copie, ...this.bas, ...this.haut, ...(this.occ || [])]) if (c) { c.depthTexture?.dispose(); c.dispose(); }
@@ -255,8 +290,20 @@ export class Rendu {
       const a = this.mAdoucir.uniforms; a.t.value = this.occ[0].texture;
       this.passe(this.mAdoucir, this.occ[1]);
     }
+    // les rayons du soleil : dehors, de jour ; plus d'air éclairé dans la brume et à l'heure dorée, aucun sous la neige qui tombe
+    const L = this.soleil, carte = L && L.castShadow && L.shadow.map, fr = n >= 3 && carte && !abri ? V.rayons * (1 - nuit) * (1 - ETAT.flocons) * (1 - 0.6 * Math.max(0, ETAT.couvert - ETAT.brume)) : 0;
+    if (fr > 0.01) {
+      const u = this.mRayons.uniforms, t = Math.tan(camera.fov * Math.PI / 360);
+      u.tProf.value = this.cible.depthTexture; u.tOmbre.value = carte.texture; u.uCam.value.set(t * camera.aspect, t, camera.near, camera.far);
+      u.uOmbre.value.multiplyMatrices(L.shadow.matrix, camera.matrixWorld); u.uSol.value.copy(SOLEIL).transformDirection(camera.matrixWorldInverse);
+      u.uR.value.set(n >= 4 ? 20 : 12, 0.012 + 0.014 * dore + 0.04 * ETAT.brume);
+      this.passe(this.mRayons, this.occ[0]);
+      const a = this.mAdoucir.uniforms; a.t.value = this.occ[0].texture;
+      this.passe(this.mAdoucir, this.occ[2]);
+    }
     const u = this.mFinal.uniforms, ton = V.ton;
     u.tScene.value = image; u.tHalo.value = halo > 0 ? this.haut[0].texture : null; u.tOcc.value = occlusion ? this.occ[1].texture : null;
+    u.tRayons.value = fr > 0.01 ? this.occ[2].texture : null; u.uRay.value.set(1, 0.93 - 0.2 * dore, 0.8 - 0.38 * dore, fr > 0.01 ? fr * (1.05 - 0.25 * dore) : 0);
     u.uPas.value.set(1 / l, 1 / h);
     u.uP.value.set(halo * (0.42 + 0.4 * nh), occlusion ? (abri ? 0.45 : 0.7) * V.occlusion : 0, n >= 2 ? this.net * V.nettete : 0, 0.2 * V.vignette);
     // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour seulement :
