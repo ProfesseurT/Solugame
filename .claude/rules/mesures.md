@@ -81,4 +81,3 @@ Bancs du lot (la page finale, deux à la fois, aux tailles de verifie.mjs) : `bu
 (28/12/2026) L'îlot des Vendangeurs : ses mesures sont dans sa fiche (ilot.md) et en tête de `PLAFONDS` (banc `budget` : une vue de plus, `ilot` ; la départementale, le bourg, les textures et les sommets remontés).
 
 (26/12/2026) `budget`, les tampons à l'accueil : 73 à 77 Mo avec la maquette (maquette.md), plafond 74 remonté à 80 ; elle les rend au lancement de la partie.
-(27/12/2026, les électriques, leurs quatre bornes, huit vrais vélos garés) `budget`, contre une page reconstruite depuis les sources d'avant (l'`index.html` commité peut être plus vieux que `src/` : toujours reconstruire la base) : aucun appel de dessin de plus ; triangles, palier moyen, 9 k de plus en moyenne et 19 k au pire (la rue du Pressoir), palier faible 4 k et 11 k ; 15 k sommets de plus.
