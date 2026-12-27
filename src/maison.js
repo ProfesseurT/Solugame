@@ -1361,10 +1361,10 @@ export class Maison {
     this.voir();
     const dehors = libre && this.porteDehors, dedans = libre && this.porteDedans, pres = libre && this.litProche, non = pres && c.refus(), lit = pres && !non;
     if (non && !this.nonDit) { this.nonDit = true; h.dire(non); } else if (!pres) this.nonDit = false;
-    const can = libre && this.canapeProche, nonC = can && c.refusCanape(), canape = can && !nonC;
+    const can = libre && this.canapeProche && !(h.tBan > 0), nonC = can && c.refusCanape(), canape = can && !nonC;
     if (nonC && !this.nonDitC) { this.nonDitC = true; h.dire(nonC); } else if (!can) this.nonDitC = false;
     if (lit) h.libeller(this.etq.lit, this.libelleLit);
-    h.placer(this.etq.canape, CANAPE.etq.x, CANAPE.etq.y, CANAPE.etq.z, canape);
+    h.placer(this.etq.canape, CANAPE.etq.x, CANAPE.etq.y, CANAPE.etq.z, canape); // (jamais par-dessus le bandeau qui dit l'heure, quand on se relève)
     h.placer(this.etq.entrer, ENTREE.dehors.x, 2.6, ENTREE.dehors.z - 0.6, dehors);
     // (« Sortir » : devant soi, à hauteur des yeux ; entré, la porte est dans le dos, et la caméra, contre elle, ne voit pas
     // au-dessus de la tête)
