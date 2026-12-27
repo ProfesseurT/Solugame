@@ -1035,6 +1035,7 @@ const VUE_DEPOT = new THREE.Vector3(), REG_DEPOT = new THREE.Vector3();
 function vueDepot() {
   const c = cam.c, haut = c.aspect < 0.8, y = L.souterrain.y || 0;
   VUE_DEPOT.set(-9.9, y + 3.5, haut ? 416.5 : 414); REG_DEPOT.set(-10.7, y + 1.1, 400);
+  if (haut) { const g = mCaves.groupe.position; REG_DEPOT.x += (g.x - REG_DEPOT.x) * 0.7; REG_DEPOT.z += (g.z - REG_DEPOT.z) * 0.6; } // (l'image est étroite : le regard suit le chariot)
   c.position.copy(VUE_DEPOT); c.lookAt(REG_DEPOT); if (Math.abs(c.fov - cam.fovBase) > 0.02) { c.fov = cam.fovBase; c.updateProjectionMatrix(); }
   cam.fovPose = c.fov; cam.fovPlus = 0; cam.pos.copy(c.position); cam.regard.copy(REG_DEPOT); cam.pret = false;
   return true;

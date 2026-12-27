@@ -12,3 +12,7 @@ Le camion de L'Embouteillade (mission 6, 27/12/2026) : un semi canard et crème,
 `Recul(pts)` : un chemin suivi par les essieux, le tracteur pousse par le pivot (`placer(E, s)`, `long`). main.js : `RECUL6` (de la départementale à la cour, dépasse la place de 0,9 m pour qu'on puisse s'arrêter trop tard) et `DEPART` (le bas-côté, puis l'ouest, parcouru à l'envers).
 
 Caché hors de la mission : aucun appel de dessin. Le passage (portail, chariot du parvis) est vérifié par le banc `embouteillage` ; déplacer un meuble de la cour ou l'arche, c'est le relancer.
+
+## Légèreté
+
+Hors de la mission : construit en 1,3 ms, 21 000 sommets, jamais dessiné. Garé dans la cour, ouvert, ligne et équipe comprises (palier haut, 1280 x 720, ombres et post-traitement compris) : 337 appels au lieu de 304, 1 237 k triangles au lieu de 1 216 k. Aucun shader de plus que sans lui (134 au démarrage à froid, les deux fois).

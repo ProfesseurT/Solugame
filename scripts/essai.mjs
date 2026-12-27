@@ -15711,10 +15711,10 @@ if (scenario === 'embouteillage') {
       log.push([`le tuyau branché, de la cuve à la pompe, de la pompe au camion ; « ${T.obj()} »`, a && M.branche && M.tuyaux.length === 2 && !!M.pompeM && T.obj().includes('pompe')]);
       T.vide(); const b = T.ici(-78.6, -56, 0, 'pompe'), m0 = J.minutes; CL.agir(); const plans = new Set(); let max = 0;
       T.jusqua(() => { if (M.cam) plans.add(M.cam[6]); max = Math.max(max, E.vides.count + E.pleines.count); return M.scene === 'retirer' && !!M.jeu; });
-      const R = E.ouRatee(W), S = new CL.Vecteur(R.x, R.y, R.z).project(CL.camera); window.M06 = m0;
+      CL.step(25); const R = E.ouRatee(W), S = new CL.Vecteur(R.x, R.y, R.z).project(CL.camera); window.M06 = m0;
       log.push([`la ligne tourne : ${plans.size} vues, ${max} bouteilles à la fois ; une bouteille mal bouchée arrive, dans l'image (${S.x.toFixed(2)}, ${S.y.toFixed(2)}), « ${M.etiquetteJeu.t} »`, b && plans.size === 5 && max > 60 && Math.abs(S.x) < 0.8 && Math.abs(S.y) < 0.75 && M.etiquetteJeu.t === 'La retirer !']);
     });
-    await ev(() => { CL.step(25); CL.bench(1); }); await capture('embouteillage-sortie');
+    await ev(() => CL.bench(1)); await capture('embouteillage-sortie');
     await jouer((J, M, L, T, E, log) => {
       let n = 0; T.jusqua(() => { if (M.jeu && (n = n + 1) % 40 === 0) CL.agir(); return M.faite && !M.occupe; }, 60 * 120); CL.step(20); const dm = J.minutes - M06;
       const libre = []; for (let z = -52; z <= -10; z += 2) if (CL.col.bloque(-90, z, 1.2)) libre.push(z);
