@@ -5631,7 +5631,10 @@ if (scenario === 'budget') {
     // (27/12/2026, voir de loin : la brume et les détails plus loin, les silhouettes avec leurs fenêtres, plus tôt : en tout,
     // +0,5 % de triangles et +1 % d'appels sur les dix-neuf vues au palier moyen, autant au palier faible ; le domaine 492 puis
     // 513 k, remonté de 18 k ; géométries 105,4 puis 106,1 Mo, plafond 112.)
-    moyen: { vues: [[200, 530], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
+    // (27/12/2026, la maison agrandie : le domaine 179/492 puis 193/548 au palier moyen, 78/242 puis 81/254 au faible. La maison
+    // elle-même coûte autant qu'avant (son intérieur +0,5 k) : l'écart est ce qui passe dans le champ (Esca, des passants, des
+    // silhouettes). Triangles du domaine au palier moyen remontés de 45 k, à la marge du banc.)
+    moyen: { vues: [[200, 575], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
     faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
@@ -6283,28 +6286,28 @@ if (scenario === 'maison') {
       let p = J.joueur.pos;
       log.push([`entré par la porte : dedans (« ${J.dedans} »), dans l'entrée (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), la porte refermée (${M.porte.rotation.y.toFixed(2)}), « Sortir » à portée`, J.dedans === 'maison' && p.z < -59.6 && p.z > -61.5 && Math.abs(M.porte.rotation.y) < 0.05 && Z.etq('Sortir')]);
       // les murs arrêtent : vers l'ouest, la cloison de la cuisine (sans porte à cet endroit ; derrière, rien qui arrête)
-      CL.teleporter(-100.4, -62.95, -Math.PI / 2); CL.step(3);
-      const dMur = Z.marcher([], -103.5, -62.95); p = J.joueur.pos;
-      log.push([`la cloison arrête (le couloir, vers l'ouest : arrêté en x ${p.x.toFixed(2)}, la cloison à -101,54)`, p.x > -101.6 && dMur > 1.5]);
+      CL.teleporter(-100.6, -70.2, -Math.PI / 2); CL.step(3);
+      const dMur = Z.marcher([], -103.5, -70.2); p = J.joueur.pos;
+      log.push([`la cloison arrête (le couloir, vers l'ouest : arrêté en x ${p.x.toFixed(2)}, la cloison à -101,6)`, p.x > -101.6 && dMur > 1.5]);
       // l'escalier (Teddy, 18/12/2026 : « ajoute l'étage et la fameuse chambre ») : de l'entrée, par la porte de l'escalier,
       // seize marches jusqu'au palier ; la caméra suit, au-dessus du plancher de l'étage
       const ET = CL.ETAGE_MAISON.y;
       CL.teleporter(-100, -60.45, Math.PI); CL.step(3);
       let yMi = 0;
-      const dPal = Z.marcher([[-99.4, -61.7], [-98.85, -62.3], [-98.85, -64.9]], -98.85, -64.9); yMi = J.joueur.pos.y;
-      const dPal2 = Z.marcher([[-98.85, -66.9], [-98.85, -67.6]], -100.3, -67.7); p = J.joueur.pos;
+      const dPal = Z.marcher([[-99.05, -64.5], [-99.05, -66.9]], -99.05, -68.8); yMi = J.joueur.pos.y;
+      const dPal2 = Z.marcher([[-99.05, -71.4]], -100.5, -71.6); p = J.joueur.pos;
       log.push([`monté par l'escalier : à mi-volée à ${yMi.toFixed(2)} m, puis sur le palier (« ${CL.pieceMaison(p.x, p.z, p.y)} », à ${p.y.toFixed(2)} m, à ${dPal2.toFixed(2)} m du point visé)`, dPal < 0.3 && yMi > 1.2 && yMi < 1.8 && dPal2 < 0.3 && Math.abs(p.y - ET) < 0.01 && CL.pieceMaison(p.x, p.z, p.y) === 'palier']);
       CL.step(40);
       const cy = CL.camera.position.y;
       log.push([`à l'étage, la caméra au-dessus de son plancher, sous son plafond (à ${cy.toFixed(2)} m)`, cy > ET + 1.2 && cy < ET + CL.ETAGE_MAISON.HP]);
       // du palier à la chambre (la galerie le long de la rampe, la porte de la chambre), jusqu'au bord du lit
-      const dLit = Z.marcher([[-100.6, -61.9], [-99.3, -61.0], [-97.9, -61.0], [-96.6, -62.4], [-95.2, -63.3]], -93.75, -63.3); p = J.joueur.pos;
-      log.push([`marché du palier au bord du lit, par la galerie et la porte de la chambre (à ${dLit.toFixed(2)} m du lit ; « ${CL.pieceMaison(p.x, p.z, p.y)} », à ${p.y.toFixed(2)} m)`, dLit < 0.3 && J.dedans === 'maison' && CL.pieceMaison(p.x, p.z, p.y) === 'chambre' && Math.abs(p.y - ET) < 0.01]);
+      const dLit = Z.marcher([[-99, -71.6], [-97.6, -71.5], [-95.2, -70.2]], -93.75, -70.2); p = J.joueur.pos;
+      log.push([`marché du palier au bord du lit, par la porte de la chambre, en haut des marches (à ${dLit.toFixed(2)} m du lit ; « ${CL.pieceMaison(p.x, p.z, p.y)} », à ${p.y.toFixed(2)} m)`, dLit < 0.3 && J.dedans === 'maison' && CL.pieceMaison(p.x, p.z, p.y) === 'chambre' && Math.abs(p.y - ET) < 0.01]);
       // les niveaux : à l'étage, la cloison du bas (cellier | salle de bain) n'arrête pas ; en bas, si
-      CL.teleporter(-103.3, -66.2, -Math.PI / 2, ET); CL.step(3);
-      const dH = Z.marcher([], -105.9, -66.2), yH = J.joueur.pos.y;
-      CL.teleporter(-103.3, -66.2, -Math.PI / 2, 0); CL.step(3);
-      Z.marcher([], -105.9, -66.2); const pB = J.joueur.pos;
+      CL.teleporter(-103.3, -68.6, -Math.PI / 2, ET); CL.step(3);
+      const dH = Z.marcher([], -105.9, -68.6), yH = J.joueur.pos.y;
+      CL.teleporter(-103.3, -68.6, -Math.PI / 2, 0); CL.step(3);
+      Z.marcher([], -105.9, -68.6); const pB = J.joueur.pos;
       log.push([`à l'étage, la salle d'eau se traverse au-dessus de la cloison du bas (arrivé à ${dH.toFixed(2)} m, à ${yH.toFixed(2)} m) ; en bas, la cloison arrête (x ${pB.x.toFixed(2)})`, dH < 0.3 && Math.abs(yH - ET) < 0.01 && pB.x > -104.6 && pB.y < 0.2]);
       // les pièces : chacune a son passage (de chaque côté de chaque porte, la place d'un personnage)
       const P = CL.PIECES_MAISON, PH = CL.PIECES_HAUT_MAISON, libre = (x, z, r) => !col.resoudre(new J.joueur.pos.constructor(x, 0, z), r);
@@ -6313,14 +6316,14 @@ if (scenario === 'maison') {
       // chaque niveau a ses étiquettes : sous le lit, au séjour, pas de « Dormir » ; au-dessus de la porte, sur le palier, pas de
       // « Sortir »
       J.minutes = 1 * 1440 + 22 * 60; CL.step(5);
-      CL.teleporter(CL.LIT_MAISON.devant.x, CL.LIT_MAISON.devant.z + 0.6, 0, 0); CL.step(10);
+      CL.teleporter(CL.LIT_MAISON.devant.x - 0.6, CL.LIT_MAISON.devant.z + 0.6, 0, 0); CL.step(10);
       p = J.joueur.pos; const dLitBas = Math.hypot(p.x - CL.LIT_MAISON.devant.x, p.z - CL.LIT_MAISON.devant.z), dormirBas = Z.etq('Dormir') || M.litProche, yBas = p.y;
       CL.teleporter(-100, -60.45, Math.PI, ET); CL.step(10);
       p = J.joueur.pos; const dPorteHaut = Math.hypot(p.x + 100, p.z + 60.45), sortirHaut = Z.etq('Sortir') || M.porteDedans;
-      log.push([`au séjour, sous le bord du lit (à ${dLitBas.toFixed(2)} m, à ${yBas.toFixed(2)} m) : pas de « Dormir » (${dormirBas}) ; sur le palier, au-dessus de la porte (à ${dPorteHaut.toFixed(2)} m) : pas de « Sortir » (${sortirHaut})`, dLitBas < 1.0 && yBas < 0.2 && dPorteHaut < 0.5 && !dormirBas && !sortirHaut]);
+      log.push([`au salon de musique, sous le bord du lit (à ${dLitBas.toFixed(2)} m, à ${yBas.toFixed(2)} m) : pas de « Dormir » (${dormirBas}) ; sur le palier, au-dessus de la porte (à ${dPorteHaut.toFixed(2)} m) : pas de « Sortir » (${sortirHaut})`, dLitBas < 1.0 && yBas < 0.2 && dPorteHaut < 0.5 && !dormirBas && !sortirHaut]);
       J.minutes = 1 * 1440 + 22 * 60; CL.step(5);
       CL.auLit(); CL.step(10);
-      log.push(['au bord du lit, le soir : « Dormir »', Z.etq('Dormir')]);
+      log.push(['au bord du lit, le soir : « Dormir jusqu\'à 7 h demain »', Z.etq('Dormir jusqu\'à 7 h demain')]);
       const jour0 = Math.floor(J.minutes / 1440);
       CL.agir(); CL.finirGeste(); CL.step(10);
       p = J.joueur.pos;
@@ -6328,8 +6331,8 @@ if (scenario === 'maison') {
       const cadeau = C.etat === 'cadeau';
       log.push([`le chat (il ne monte pas à l'étage) : dans le fauteuil du séjour, endormi (${C.dedans ? 'dedans' : 'dehors'}, ${C.sur && C.sur.nom}, ${C.etat}), ou, ce matin-là, devant la porte avec sa souris (${cadeau})`, cadeau ? !C.dedans : C.dedans && C.sur && C.sur.nom === 'fauteuil' && C.etat === 'dort']);
       // ressortir : de la chambre au palier, l'escalier, l'entrée, la porte, « Sortir »
-      Z.marcher([[-95.2, -63.3], [-96.6, -62.4], [-97.9, -61.0], [-99.3, -61.0], [-100.6, -61.9]], -100.6, -67.5);
-      const dBas = Z.marcher([[-98.85, -67.6], [-98.85, -66.9], [-98.85, -62.3], [-99.4, -61.7]], -99.6, -61.4); p = J.joueur.pos;
+      Z.marcher([[-95.2, -70.2], [-97.6, -71.5]], -99.05, -71.6);
+      const dBas = Z.marcher([[-99.05, -70], [-99.05, -66]], -99.6, -64); p = J.joueur.pos;
       log.push([`redescendu par l'escalier : dans l'entrée (« ${CL.pieceMaison(p.x, p.z, p.y)} », à ${p.y.toFixed(2)} m)`, dBas < 0.3 && p.y < 0.2 && CL.pieceMaison(p.x, p.z, p.y) === 'entree']);
       const dPorte = Z.marcher([], -100, -60.45);
       CL.cam.yaw = J.joueur.h; CL.cam.pret = false; // (arrivé face à la caméra, on la remet derrière soi : le joueur la tourne)
@@ -6389,18 +6392,18 @@ if (scenario === 'maison') {
       const B_ = CL.BITS_MAISON, bits = () => Object.keys(B_).filter(k => M.masque >> B_[k] & 1).join(', ') || 'aucune';
       J.minutes = 4 * 1440 + 11 * 60; CL.teleporter(-97.6, -60.3, 2.4); CL.step(400); const jour = bits(), uJ = Math.floor(M.uLampes);
       J.minutes = 4 * 1440 + 19 * 60 + 30; CL.step(500); const soir = bits(), uS = Math.floor(M.uLampes);
-      CL.teleporter(-95.5, -66.6, 0, 3); CL.step(20); const soir2 = bits();
+      CL.teleporter(-95.5, -62.6, 0, 3); CL.step(20); const soir2 = bits();
       J.minutes = 4 * 1440 + 23 * 60 + 30; CL.step(120); const tard = bits();
       log.push([`les lampes : à 11 h ${jour} ; à 19 h 30, du séjour : ${soir} ; entré dans le bureau : ${soir2} ; à 23 h 30 : ${tard} ; la carte graphique lit le même masque (${uJ}, ${uS})`,
         jour === 'aucune' && uJ === 0 && soir === 'cuisine, entree, sejour, palier' && uS === 1 + 16 + 32 + 128 && soir2 === 'cuisine, entree, sejour, palier, bureau' && tard === 'bureau']);
-      CL.teleporter(-93.3, -61.75, 2.6, 0); CL.step(20);
+      const lampadaire = M.inter.find(l => l.bit === B_.sejour); CL.teleporter(lampadaire.x - 0.75, lampadaire.z - 0.2, 2.6, 0); CL.step(20);
       const e1 = window.MZ.etq('Éteindre la lampe'), on0 = M.masque >> B_.sejour & 1; CL.agir(); CL.step(5); const on1 = M.masque >> B_.sejour & 1, e2 = window.MZ.etq('Allumer la lampe'); CL.agir(); CL.step(5); const on2 = M.masque >> B_.sejour & 1;
       log.push([`le lampadaire du séjour, tard : la pièce s'est allumée quand on y est entré (${on0}), « Éteindre la lampe » (${e1}), éteinte (${!on1}), « Allumer la lampe » (${e2}), allumée (${on2}) ; il a sa boîte, la chaise de la cuisine aussi`, on0 === 1 && e1 && on1 === 0 && e2 && on2 === 1
-        && !!CL.col.resoudre(new J.joueur.pos.constructor(-92.72, 0, -62.7), 0.1) && !!CL.col.resoudre(new J.joueur.pos.constructor(-105.52, 0, -61.75), 0.1)]);
+        && !!CL.col.resoudre(new J.joueur.pos.constructor(lampadaire.x, 0, lampadaire.z), 0.1) && !!CL.col.resoudre(new J.joueur.pos.constructor(-104.4, 0, -63.7), 0.1)]);
       // le feu, l'après-midi : des braises, « Ranimer le feu » ; les cadres du palier
-      J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(-95.2, -62.3, Math.PI, 0); CL.step(300);
+      J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(M.A.feu.x + 1.0, M.A.feu.z + 1.5, Math.PI, 0); CL.step(300);
       const braises = M.feuNiv, eF = window.MZ.etq('Ranimer le feu'); CL.agir(); CL.step(240);
-      CL.teleporter(-100.6, -64.9, Math.PI / 2, 3); CL.step(20); const eP = window.MZ.etq('Regarder les photos');
+      CL.teleporter(-100.4, -68.9, Math.PI / 2, 3); CL.step(20); const eP = window.MZ.etq('Regarder les photos');
       log.push([`à 14 h, des braises (${braises.toFixed(2)}), « Ranimer le feu » (${eF}) : il repart (${M.feuNiv.toFixed(2)}) ; sur le palier, « Regarder les photos » (${eP})`, braises < 0.1 && eF && M.feuNiv > 0.8 && eP]);
       // la caméra, pièce par pièce, tournée de tous les côtés : jamais dans un mur ni derrière (la ligne du personnage à la
       // caméra ne traverse aucun mur, aucun grand meuble), jamais au-dessus du plafond
@@ -6443,9 +6446,9 @@ if (scenario === 'maison') {
     return log;
   }).catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r3) ok(c, msg);
-  for (const [nom, mn, x, z, h, y = 0] of [['facade', 11 * 60, -100, -57.4, Math.PI], ['entree', 11 * 60, -100.2, -61.2, Math.PI], ['sejour', 11 * 60, -93.2, -63.6, -0.6], ['musique', 11 * 60, -96.6, -65.2, 2.2], ['cuisine', 11 * 60, -102.3, -60.2, -2.2],
-    ['sdb', 11 * 60, -100.6, -65.6, -1.57], ['escalier', 11 * 60, -98.85, -63.2, Math.PI], ['palier', 11 * 60, -100.3, -60.4, Math.PI, 3], ['chambre', 11 * 60, -97.4, -61.2, 2.0, 3], ['bureau', 11 * 60, -97.6, -65.0, 2.6, 3],
-    ['lingerie', 11 * 60, -102.4, -62.9, -2.1, 3], ['toilette', 11 * 60, -102.4, -66.9, -1.9, 3], ['facade-nuit', 21 * 60, -104, -50, Math.PI], ['sejour-nuit', 21 * 60, -93.2, -63.6, -0.6], ['chambre-nuit', 22 * 60, -97.4, -61.2, 2.0, 3]]) {
+  for (const [nom, mn, x, z, h, y = 0] of [['facade', 11 * 60, -100, -57.4, Math.PI], ['entree', 11 * 60, -100, -62.5, Math.PI], ['sejour', 11 * 60, -99, -63, 1.4], ['musique', 11 * 60, -97.4, -67.4, 2.4], ['cuisine', 11 * 60, -101, -63.4, -1.6],
+    ['sdb', 11 * 60, -102.2, -68.6, -1.8], ['escalier', 11 * 60, -99.05, -68.8, Math.PI, 1.5], ['palier', 11 * 60, -100.2, -68.5, 0, 3], ['chambre', 11 * 60, -97.6, -71.5, 1.2, 3], ['bureau', 11 * 60, -97.6, -62.2, 2.4, 3],
+    ['lingerie', 11 * 60, -102.3, -62, -1.8, 3], ['toilette', 11 * 60, -102.3, -68.7, -1.5, 3], ['facade-nuit', 21 * 60, -104, -50, Math.PI], ['sejour-nuit', 21 * 60, -99, -63, 1.4], ['chambre-nuit', 22 * 60, -97.6, -71.5, 1.2, 3]]) {
     await ev((mn, x, z, h, y) => { const J = CL.jeu, nuit = J.minutes % 1440 < 12 * 60 && mn > 12 * 60; J.minutes = 3 * 1440 + mn; CL.teleporter(x, z, h, y); CL.step(nuit ? 400 : 90); }, mn, x, z, h, y); // (la nuit : le temps que la lumière tombe)
     await capture('maison-' + nom);
   }
@@ -6465,13 +6468,25 @@ if (scenario === 'circuler') {
       CL.jouer(); CL.step(120); J.minutes = 1440 + 11 * 60; CL.step(5);
       CL.teleporter(-100, -57.4, Math.PI); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(10);
       const q = new V(), libre = (x, z, y, r) => { q.set(x, y, z); return !col.resoudre(q, r, false, y); };
-      for (const [nom, y, P, dep] of [['bas', 0, CL.PIECES_MAISON, [-100, -60.8]], ['étage', ET, CL.PIECES_HAUT_MAISON, [-100.8, -65]]]) {
-        const pas = 0.1, X0 = -107.55, Z0 = -68.55, W = 151, H = 91, etat = new Uint8Array(W * H), par = {};
-        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X0 + (i + 0.5) * pas, z = Z0 + (j + 0.5) * pas; if (CL.pieceMaison(x, z, y) && libre(x, z, y, J.joueur.r)) etat[j * W + i] = 1; else if (libre(x, z, y, J.joueur.r) && x > -107.2 && x < -92.8 && z > -68.2 && z < -59.8) etat[j * W + i] = 3; }
+      for (const [nom, y, P, dep] of [['bas', 0, CL.PIECES_MAISON, [-100, -60.8]], ['étage', ET, CL.PIECES_HAUT_MAISON, [-100.65, -68]]]) {
+        const pas = 0.1, X0 = -107.55, Z0 = -72.55, W = 151, H = 131, etat = new Uint8Array(W * H), par = {};
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X0 + (i + 0.5) * pas, z = Z0 + (j + 0.5) * pas; if (CL.pieceMaison(x, z, y) && libre(x, z, y, J.joueur.r)) etat[j * W + i] = 1; else if (libre(x, z, y, J.joueur.r) && x > -107.2 && x < -92.8 && z > -72.2 && z < -59.8) etat[j * W + i] = 3; }
         const file = [[Math.floor((dep[0] - X0) / pas), Math.floor((dep[1] - Z0) / pas)]], vu = new Uint8Array(W * H); vu[file[0][1] * W + file[0][0]] = 1;
         while (file.length) { const [i, j] = file.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < W && v < H && etat[v * W + u] && !vu[v * W + u]) { vu[v * W + u] = 1; file.push([u, v]); } } }
         for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (etat[j * W + i] === 1) { const k = CL.pieceMaison(X0 + (i + 0.5) * pas, Z0 + (j + 0.5) * pas, y), o = par[k] || (par[k] = [0, 0]); o[1]++; if (vu[j * W + i]) o[0]++; }
         log.push([`${nom} : la place libre de chaque pièce s'atteint à pied (${Object.entries(par).map(([k, [a, b]]) => k + ' ' + Math.round(100 * a / b) + ' %').join(', ')})`, Object.keys(P).every(k => par[k] && par[k][0] / par[k][1] > 0.93)]);
+      }
+      // la surface libre (le centre d'un personnage y tient) : 50,9 m2 au rez-de-chaussée avant le 27/12/2026, un tiers de plus au moins ;
+      // et les passages : un disque de 1,56 m passe le milieu de chaque porte (1,6 m entre les murs) ; et, sur une grille de 10 cm, un disque de 1,44 m va de la porte au canapé,
+      // à la cuisine, au salon de musique, au pied de l'escalier ; à l'étage, du haut des marches au lit et au bureau
+      for (const [nom, y, dep, buts, mini] of [['bas', 0, [-100, -61.2], { canapé: [CL.CANAPE_MAISON.devant.x - 1.7, -63.4], cuisine: [-102.9, -61.4], musique: [-97, -68.6], escalier: [-99.05, -65.4] }, 68], ['étage', ET, [-100.6, -71.5], { lit: [-95, -70.6], bureau: [-97.2, -62.6] }, 80]]) {
+        const pas = 0.1, X0 = -107.55, Z0 = -72.55, W = 151, H = 131, ok1 = new Uint8Array(W * H), vu = new Uint8Array(W * H); let n = 0;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X0 + (i + 0.5) * pas, z = Z0 + (j + 0.5) * pas; if (x < -107.2 || x > -92.8 || z < -72.2 || z > -59.8) continue; if (CL.pieceMaison(x, z, y) && libre(x, z, y, J.joueur.r)) n++; if (libre(x, z, y, 0.72)) ok1[j * W + i] = 1; }
+        const ci = ([x, z]) => Math.floor((z - Z0) / pas) * W + Math.floor((x - X0) / pas), file = [ci(dep)]; vu[file[0]] = 1;
+        while (file.length) { const k = file.pop(); for (const d of [1, -1, W, -W]) if (ok1[k + d] && !vu[k + d]) { vu[k + d] = 1; file.push(k + d); } }
+        const etroites = (y ? CL.PORTES_HAUT_MAISON : CL.PORTES_MAISON).filter(d => !libre((d.pa[0] + d.pb[0]) / 2, (d.pa[1] + d.pb[1]) / 2, y, 0.78)).map(d => d.a + '|' + d.b);
+        const manque = Object.entries(buts).filter(([, p]) => { const k = ci(p); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (vu[k + a + b * W]) return false; return true; }).map(([k]) => k);
+        log.push([`${nom} : ${(n / 100).toFixed(1)} m2 libres (au moins ${mini}) ; des passages d'au moins 1,6 m vers ${Object.keys(buts).join(', ')} (${manque.length ? 'trop étroit : ' + manque.join(', ') : 'tous'}) et chaque porte (${etroites.join(', ') || 'toutes'})`, n / 100 >= mini && !manque.length && !etroites.length]);
       }
       for (const [nom, y, D] of [['bas', 0, CL.PORTES_MAISON], ['étage', ET, CL.PORTES_HAUT_MAISON]]) for (const d of D) {
         const f = [0, 0.25, 0.5, 0.75, 1], large = f.every(u => libre(d.pa[0] + (d.pb[0] - d.pa[0]) * u, d.pa[1] + (d.pb[1] - d.pa[1]) * u, y, 0.48));
@@ -6479,8 +6494,7 @@ if (scenario === 'circuler') {
         log.push([`${nom}, ${d.a} | ${d.b} : 14 cm de marge de chaque côté (${large}), passée dans les deux sens (à ${a.toFixed(2)} et ${b.toFixed(2)} m)`, large && a < 0.15 && b < 0.15]);
       }
       // l'ordinateur : le palier, la porte du bureau, le siège
-      CL.teleporter(-99.0, -67.85, Math.PI / 2, ET); CL.step(5);
-      marcher(-97.4, -67.6); const d1 = marcher(CL.POSTE_MAISON.devant.x, CL.POSTE_MAISON.devant.z - 0.3); CL.step(5);
+      { const d = CL.PORTES_HAUT_MAISON.find(q => q.b === 'bureau' || q.a === 'bureau'), [u, v] = d.b === 'bureau' ? [d.pa, d.pb] : [d.pb, d.pa]; CL.teleporter(u[0], u[1], Math.PI / 2, ET); CL.step(5); marcher(v[0], v[1]); marcher(-96.8, -63.6); } const d1 = marcher(CL.POSTE_MAISON.devant.x, CL.POSTE_MAISON.devant.z + 0.5); CL.step(5);
       log.push([`du palier à l'ordinateur en marchant (à ${d1.toFixed(2)} m) : « S'asseoir à l'ordinateur »`, d1 < 0.2 && etq('S\'asseoir à l\'ordinateur')]);
       const dc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(CL.mission), 'chequeADeposer');
       Object.defineProperty(CL.mission, 'chequeADeposer', { get: () => true, configurable: true }); CL.agir(); CL.step(30);
@@ -6503,14 +6517,73 @@ if (scenario === 'circuler') {
     document.querySelector('#pc [data-a="lancer:vitisoft"]').click(); CL.step(2);
     log.push(['Vitisoft s\'ouvre', J.pc.fenetre === 'vitisoft']);
     document.querySelector('#pc .pc-lever').click(); CL.step(2); CL.finirGeste(); CL.step(20);
-    const p = J.joueur.pos, x = p.x; J.gestes.lancer(J.gestes.allerA(() => ({ x: -96.5, z: -67.2 }), () => 0, [{ x: -95.2, z: -66.8 }])); CL.finirGeste(); CL.step(10);
-    log.push([`levé : l'ordinateur fermé, debout à l'étage, on repart (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`, !J.pc.ouvert && !J.joueur.assis && J.dedans === 'maison' && Math.abs(p.y - 3) < 0.01 && Math.hypot(p.x + 96.5, p.z + 67.2) < 0.2 && J.joueur.y0 === 0]);
+    const p = J.joueur.pos, x = p.x; J.gestes.lancer(J.gestes.allerA(() => ({ x: -96.5, z: -62.8 }), () => 0, [{ x: -95.2, z: -63.4 }])); CL.finirGeste(); CL.step(10);
+    log.push([`levé : l'ordinateur fermé, debout à l'étage, on repart (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`, !J.pc.ouvert && !J.joueur.assis && J.dedans === 'maison' && Math.abs(p.y - 3) < 0.01 && Math.hypot(p.x + 96.5, p.z + 62.8) < 0.2 && J.joueur.y0 === 0]);
     return log;
   }).catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r2) ok(c, msg);
-  for (const [nom, x, z, h, y] of [['entree', -100, -60.2, Math.PI, 0], ['couloir', -100.6, -63, Math.PI, 0], ['escalier-haut', -100.6, -67.4, 0.6, 3], ['sejour', -98, -61.2, 1.7, 0], ['sejour-est', -93.6, -61.1, -2.2, 0], ['musique', -97.55, -65.2, 2.6, 0], ['cuisine', -102.4, -61.2, -1.7, 0], ['cuisine-porte', -105.5, -60.6, 2.2, 0], ['wc', -101, -66.4, Math.PI, 0], ['sdb', -102.4, -65.7, -1.7, 0], ['bureau', -97.6, -67.7, 0.9, 3], ['chambre', -97.6, -61, 1.7, 3], ['lingerie', -102.4, -61.2, -1.7, 3]]) {
+  for (const [nom, x, z, h, y] of [['entree', -100, -61, Math.PI, 0], ['couloir', -100.6, -67.2, Math.PI, 0], ['escalier-haut', -99, -71.6, Math.PI / 2, 3], ['sejour-est', -93.8, -61, -2.4, 0], ['cellier', -105.9, -67.2, Math.PI, 0]]) {
     await ev((x, z, h, y) => { CL.teleporter(x, z, h, y); CL.cam.pret = false; CL.cam.yaw = h; CL.step(40); }, x, z, h, y); await capture('circuler-' + nom);
   }
+}
+
+if (scenario === 'canape') {
+  // Le canapé de la maison (Teddy, 27/12/2026 : « si on va se coucher on se reveille à 7h le lendemain, si on va s'asseoir sur le
+  // canap, on se relève 3h après ») : la phrase du premier passage, une seule fois ; s'asseoir pour de bon, trois heures, au même
+  // endroit, l'heure dite ; ce qui dépend de l'heure a suivi (une signature, les boutiques, le caveau, la nuit) ; minuit ; les
+  // refus et leur raison ; le lit avant et après minuit.
+  const r = await ev(() => {
+    const J = CL.jeu, M = CL.maison, C = CL.CANAPE_MAISON, log = [], R = CL.REPOS, P = J.portes;
+    const etq = t => [...document.querySelectorAll('.etiquette.action')].some(e => !e.hidden && e.textContent.startsWith(t)), dit = []; const d0 = J.hud.dire.bind(J.hud); J.hud.dire = (l, ...a) => { if (Array.isArray(l)) dit.push(...l.map(x => x.txt)); return d0(l, ...a); };
+    const ban = []; const b0 = J.hud.banniere.bind(J.hud); J.hud.banniere = (...a) => { ban.push(a.slice(0, 2).join(' / ')); return b0(...a); };
+    const CAN = 'S\'asseoir sur le canapé (3 h)', devant = () => { CL.teleporter(C.devant.x - 0.6, C.devant.z, Math.PI / 2, 0); CL.step(10); };
+    // s'asseoir : ce qui se passe pendant (le plus bas, assis, le noir)
+    const poser = () => { const v = { assis: false, noir: false, h: 9 }; CL.agir(); for (let n = 0; n < 60 * 25 && (J.gestes.actif || M.couche); n++) { CL.step(1); if (J.joueur.assis) { v.assis = true; v.d = Math.min(v.d ?? 9, Math.hypot(J.joueur.pos.x - C.chaise.x, J.joueur.pos.z - C.chaise.z)); } if (document.querySelector('#fondu').classList.contains('noir')) v.noir = true; } CL.step(5); return v; };
+    try {
+      CL.jouer(); CL.step(120); J.minutes = 1440 + 9 * 60; CL.step(5);
+      CL.teleporter(-100, -57.4, Math.PI); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(10);
+      const n1 = dit.filter(x => x === R.premiere[0].txt).length;
+      CL.agir(); CL.finirGeste(); CL.step(10); CL.agir(); CL.finirGeste(); CL.step(10);
+      const n2 = dit.filter(x => x === R.premiere[0].txt).length;
+      log.push([`la première fois qu'on entre, la phrase du lit et du canapé (${n1}), plus jamais ensuite (${n2}), gardé dans le navigateur (${localStorage.getItem('tournee-generale-maison')})`, n1 === 1 && n2 === 1 && J.dedans === 'maison' && localStorage.getItem('tournee-generale-maison') === '1']);
+      // une journée de mission ouverte et stable, rien de signé
+      const m = CL.mission; m.aller('journee'); for (const c of m.clients) c.statut = 'a_traiter';
+      m.clients[1].statut = 'envoyee'; m.clients[1].tSign = 300; m.clients[1].cartons = 1;
+      J.minutes = 1440 + 9 * 60 + 40; devant();
+      const e = etq(CAN), t0 = J.minutes; dit.length = ban.length = 0; const v = poser(), p = J.joueur.pos, dt = J.minutes - t0;
+      log.push([`« ${CAN} » (${e}) ; assis pour de bon (${v.assis}, à ${(v.d ?? 9).toFixed(2)} m du siège), le noir (${v.noir}), ${dt.toFixed(1)} minutes passées, relevé devant (à ${Math.hypot(p.x - C.devant.x, p.z - C.devant.z).toFixed(2)} m), libre`, e && v.assis && v.d < 0.1 && v.noir && dt >= 180 && dt < 184 && Math.hypot(p.x - C.devant.x, p.z - C.devant.z) < 0.15 && !J.joueur.assis && !M.couche && !J.joueur.clavier && J.dedans === 'maison']);
+      log.push([`l'heure dite avant (« ${dit[0]} ») et après (« ${ban.find(x => /Trois heures/.test(x))} » ; l'horloge ${J.heureTxt})`, /Debout à 12 h/.test(dit[0]) && ban.some(x => /^12 h.*Trois heures ont passé/.test(x)) && J.heureTxt.startsWith('12:')]);
+      log.push([`la commande envoyée avant de s'asseoir (300 s à attendre) est signée au réveil (${m.clients[1].statut})`, m.clients[1].statut === 'signee']);
+      // un client attend ses cartons : refus ; la boutique fermée : on peut
+      devant(); dit.length = 0; const t1 = J.minutes; CL.agir(); CL.step(60);
+      log.push([`un client attend ses cartons, sa boutique ouverte : pas de canapé (${dit.includes(R.livraison[0].txt)}, étiquette ${etq(CAN)})`, CL.refusCanape() === R.livraison && !etq(CAN) && J.minutes - t1 < 3 && !J.joueur.assis]);
+      for (const c of m.clients) c.statut = 'a_traiter';
+      m.appelEnCours = 'bar'; const a1 = CL.refusCanape(); m.appelEnCours = null; m.attenteBL = {}; const a2 = CL.refusCanape(); m.attenteBL = null;
+      log.push(['au téléphone, ou au milieu d\'une livraison (le bon à signer) : refusé, avec sa raison', a1 === R.appel && a2 === R.enCours && !CL.refusCanape()]);
+      // minuit : le jour change, les ventes du jour repartent de zéro, la nuit est là ; un visiteur du caveau n'a pas attendu
+      J.minutes = 1440 + 22 * 60 + 30; J.ventes = 500; CL.step(5); CL.travauxM.caveau.patience = 200; devant(); ban.length = 0; poser();
+      log.push([`de 22 h 30 à 1 h 30 : ${J.heureTxt}, le jour ${Math.floor(J.minutes / 1440)} (« ${ban[0]} »), ventes du jour ${J.ventes}, la patience du caveau ${CL.travauxM.caveau.patience}`, J.heureTxt.startsWith('01:3') && Math.floor(J.minutes / 1440) === 2 && /mercredi|jeudi/i.test(ban[0]) && J.ventes === 0 && CL.travauxM.caveau.patience <= 0]);
+      // le lit après minuit : le matin même
+      CL.auLit(); CL.step(10); const l1 = etq('Dormir jusqu\'à 7 h') && !etq('Dormir jusqu\'à 7 h demain'); CL.agir(); CL.finirGeste(); CL.step(10);
+      log.push([`couché après minuit : « Dormir jusqu'à 7 h » (${l1}), réveillé le matin même (jour ${Math.floor(J.minutes / 1440)}, ${J.heureTxt})`, l1 && Math.floor(J.minutes / 1440) === 2 && J.heureTxt === '07:00']);
+      J.minutes = 2 * 1440 + 14 * 60; CL.step(5); CL.auLit(); CL.step(10); log.push(['couché l\'après-midi : « Dormir jusqu\'à 7 h demain »', etq('Dormir jusqu\'à 7 h demain')]);
+      // la fin d'après-midi : la nuit tombe, les clients rentrent ; Mildiou, au chaud dans son fauteuil, y reste
+      J.minutes = 2 * 1440 + 17 * 60; CL.step(5); CL.chat.nuitMaison(J.minutes); devant(); poser(); CL.step(5);
+      log.push([`de 17 h à 20 h : ${J.heureTxt}, Mildiou toujours au chaud (${CL.chat.dedans}, ${CL.chat.etat})`, J.heureTxt.startsWith('20:') && CL.chat.dedans]);
+      // les portes ouvertes : le jour J, la veille au soir (trois heures y mèneraient)
+      const A = ['actif', 'etape', 'jourJ', 'range'].map(k => [k, P[k]]), j = Math.floor(J.minutes / 1440);
+      P.actif = true; P.etape = 'caisse'; P.jourJ = j; P.range = false; J.minutes = j * 1440 + 11 * 60; const q1 = CL.refusCanape();
+      P.etape = 'materiel'; P.jourJ = j + 1; const q2 = CL.refusCanape(); J.minutes = j * 1440 + 22 * 60; const q3 = CL.refusCanape();
+      for (const [k, x] of A) P[k] = x;
+      log.push(['les portes ouvertes : le jour J, la veille (la cour pas prête), la nuit d\'avant, trois refus différents', q1 === R.jourJ && q2 === R.veille && q3 === R.demain]);
+      devant();
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  }).catch(e => [['scénario interrompu : ' + e.message, false]]);
+  for (const [msg, c] of r) ok(c, msg);
+  await capture('canape-etiquette');
+  await ev(() => { CL.agir(); for (let n = 0; n < 900 && !CL.jeu.joueur.assis; n++) CL.step(1); CL.step(75); }); await capture('canape-assis');
+  await ev(() => { CL.finirGeste(); CL.step(30); }); await capture('canape-releve');
 }
 
 if (scenario === 'annexes') {

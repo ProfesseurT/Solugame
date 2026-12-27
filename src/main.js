@@ -18,7 +18,7 @@ import { PC } from './pc.js';
 import { Mission, COULEUR } from './mission.js';
 // le bureau, les jours d'après la tournée ; les livraisons du jour des invitations (mission 4) et le château
 import { Journees } from './journees.js';
-import { JOURNEES as JX } from './textes.js';
+import { JOURNEES as JX, REPOS } from './textes.js';
 import { fusion, C as Cyl, texturePeinte, libererIndexeur } from './modeles.js';
 import { PAS_CARTON } from './engins.js';
 import { housseSport, tasHousse } from './engins.js'; // (la Vrille, cachée dans la grange du moulin : sa bâche)
@@ -50,7 +50,7 @@ import { Parvis } from './parvis.js';
 import { Fete } from './fete.js';
 import { Chien } from './chien.js';
 import { Chat, Chatte } from './chat.js';
-import { Maison, MONDE_MAISON, LIT, BITS as BITS_M, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
+import { Maison, MONDE_MAISON, LIT, CANAPE, BITS as BITS_M, dansMaison, PIECES as PIECES_M, PIECES_HAUT as PIECES_HAUT_M, PORTES as PORTES_M, PORTES_HAUT as PORTES_HAUT_M, POSTE as POSTE_M, pieceDe, PANIER_CHIEN, ETAGE as ETAGE_M, ESCALIER as ESCALIER_M } from './maison.js'; // la maison du domaine, visitable
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { MA_PARTIE as MP } from './textes.js'; // (la confirmation d'une carte de mission : parCarte)
@@ -1461,8 +1461,12 @@ function chatPrenable(p) {
 }
 parvis.chats = chats;
 // la maison du domaine, visitable (maison.js) : sa porte, ses pièces, son lit (on y dort), la caméra dedans, ce qui y vit
+// (la phrase du premier passage : dite une fois pour toutes, gardée dans le navigateur)
+const CLE_MAISON = 'tournee-generale-maison'; let maisonDite = stocke.lire(CLE_MAISON) === '1';
 const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel, chats, monde: MONDE_MAISON,
   regarder: oui => { vueMaison = oui; regarder(false); }, refus: () => portesOuvertes.refusDormir, dormir: fin => dormir(fin), pc,
+  refusCanape: () => refusCanape(), sePoser: fin => sePoser(fin), semaine: () => portesOuvertes.actif && portesOuvertes.etape === 'semaine',
+  premiere: () => { if (maisonDite) return; maisonDite = true; if (!SAUVE.essai) stocke.ecrire(CLE_MAISON, '1'); hud.dire(REPOS.premiere); },
   lampesDehors: () => solu.lum, bas: () => paliers.q.bas, // (UNI.uLampes rendu à Solumatic quand l'intérieur n'est plus dessiné ; les petits objets cachés aux paliers bas)
   // (l'ordinateur de la maison : le chèque se dépose d'abord au bureau du chai ; le jour J, l'ordinateur est sur le parvis)
   refusPoste: () => (mission.chequeADeposer ? [{ txt: 'D\'abord le chèque : je le dépose au bureau du chai.' }] : portesOuvertes.portableAilleurs ? [{ txt: 'Pas maintenant : on m\'attend pour les portes ouvertes.' }] : null) });
@@ -2857,6 +2861,62 @@ function jourVrac(plein = false) {
   for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined && !(jeu.auVolant && v === veh)) v.p.placer(l.x, l.z, l.h); viderCartons(v); }
   jeu.vracMonde.sortir(plein);
 }
+// L'heure avance d'un coup (la nuit au lit, trois heures sur le canapé) : l'horloge, la lumière ; un nouveau jour, « Ventes
+// du jour » repart de zéro. Les professionnels suivent par clients.reveil, appelé à la fin.
+function avancerA(minutes) {
+  const jour = jourDe(jeu.minutes);
+  jeu.minutes = minutes; horloge(0);
+  if (jourDe(jeu.minutes) !== jour) { jeu.ventes = 0; hud.argent(0); }
+}
+const reveilA = m => { const jour = Math.floor(m / 1440); return (m - jour * 1440 >= 420 ? jour + 1 : jour) * 1440 + 420; };
+// Le canapé (Teddy, 27/12/2026 : « si on va s'asseoir sur le canap, on se relève 3h après ») : pourquoi on ne s'y pose pas
+// maintenant (une phrase), ou null
+const SIESTE = 180, heureDite = m => `${Math.floor(m / 60) % 24} h${Math.floor(m) % 60 ? ' ' + String(Math.floor(m) % 60).padStart(2, '0') : ''}`;
+function refusCanape() {
+  const M = enCours(), m = jeu.minutes, P = portesOuvertes;
+  if (mission.appelEnCours) return REPOS.appel;
+  if (P.actif) {
+    if (P.refusDormir) return P.jourJ === jourDe(m) ? REPOS.jourJ : REPOS.veille;
+    // (la nuit d'avant : trois heures de plus et l'on y serait)
+    if (P.jourJ !== null && !P.range && jourDe(m) < P.jourJ && jourDe(m + SIESTE) === P.jourJ) return REPOS.demain;
+  }
+  // un client a signé et attend ses cartons, sa boutique ouverte : trois heures de retard
+  if (mission.clients.some(c => (c.statut === 'signee' || c.statut === 'chargee') && mission.ouvertA(c.id)) && (M === mission ? ['journee', 'livraisons', 'chargement'].includes(mission.etape) : mission.jour && P.actif && P.etape === 'livraisons')) return REPOS.livraison;
+  // (« stable » compte aussi les gestes, les nôtres compris : aucun quand on demande)
+  if (M.actif !== false && !M.stable && M.etape !== 'avant' && M.etape !== 'libre') return REPOS.enCours;
+  return null;
+}
+// Trois heures sur le canapé (fin : on se relève, maison.js). Les attentes comptées en secondes (une signature, le bulletin du
+// labo, le BAT...) avancent d'autant avant l'horloge : ce qui serait arrivé dans l'heure arrive pendant le noir, chacun encore à
+// l'heure d'avant ; le reste suit l'heure du jeu (les horaires, la nuit, les rappels, le chien, les habitants).
+function sePoser(fin) {
+  const fini = jeu.minutes + SIESTE, dedans = [];
+  hud.dire(REPOS.pose(heureDite(fini)));
+  gestes.lancer([
+    { duree: 1.3, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action: () => { $('fondu').classList.add('noir'); } },
+    { duree: 0.7, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action: () => {
+      const s = SIESTE * 2, moins = (o, ...K) => { for (const k of K) if (o[k] > 0) o[k] = Math.max(0.01, o[k] - s); };
+      for (const c of mission.clients) moins(c, 'tSign', 'tRep');
+      moins(habillage, 'tBulletin', 'tBat', 'tImprime', 'tSms'); moins(vrac, 'tSign', 'tConfirme');
+      for (const r of restos.liste) moins(r, 'tSign');
+      if (travaux.caveau.patience > 0) travaux.caveau.patience -= s; // (des visiteurs qu'on a laissés trois heures devant le caveau repartent)
+      for (const ch of chats) if (ch.dedans) dedans.push(ch);
+    } },
+    { duree: 0.7, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action: () => {
+      const jour = jourDe(jeu.minutes);
+      avancerA(Math.max(jeu.minutes, fini));
+      for (const ch of dedans) ch.minPrec = jeu.minutes; // (le chat qui était au chaud y est resté)
+      clients.reveil(); gens3.reveil(); gens4.reveil();
+      hud.banniere(heureDite(jeu.minutes), jourDe(jeu.minutes) !== jour ? `${majuscule(dateJeu(jourDe(jeu.minutes)))}, trois heures ont passé` : 'Trois heures ont passé', 3);
+    } },
+    { duree: 0.4, maj: (dt, t) => gestes.immobile(dt, t) },
+    { action: () => $('fondu').classList.remove('noir') },
+    { duree: 0.6, maj: (dt, t) => gestes.immobile(dt, t) },
+  ], fin);
+}
 const presMaison = () => maison.porteDehors;
 // au lit (fin : la suite, maison.js : coucher, on se relève) : assis au bord du lit, le noir, la nuit passe, on se réveille
 // dans la chambre. Sans fin : le raccourci des essais (window.CL.dormir, versMission2...) : devant la porte, on entre et l'on
@@ -2870,10 +2930,7 @@ function dormir(fin = null) {
     { duree: 1.1, maj: (dt, t) => gestes.immobile(dt, t) },
     {
       action: () => {
-        const jour = Math.floor(jeu.minutes / 1440), h = jeu.minutes - jour * 1440;
-        jeu.minutes = (h >= 420 ? jour + 1 : jour) * 1440 + 420;
-        horloge(0); succes.compter('nuits');
-        if (Math.floor(jeu.minutes / 1440) !== jour) { jeu.ventes = 0; hud.argent(0); } // (« Ventes du jour » : un nouveau jour)
+        avancerA(reveilA(jeu.minutes)); succes.compter('nuits');
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
         else for (const ch of chats) ch.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
         gps.arreter(true); // (une nuit passe : le guidage du GPS s'efface)
@@ -3945,7 +4002,7 @@ window.CL = {
   // au bord du lit de la maison (essais) : dedans, devant le lit, « Dormir » à portée
   auLit() { this.teleporter(LIT.devant.x, LIT.devant.z, 0, LIT.y); this.step(3); }, // (à l'étage, tourné vers le lit)
   get maison() { return maison; },
-  BITS_MAISON: BITS_M, LIT_MAISON: LIT, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, PORTES_HAUT_MAISON: PORTES_HAUT_M, POSTE_MAISON: POSTE_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
+  BITS_MAISON: BITS_M, LIT_MAISON: LIT, CANAPE_MAISON: CANAPE, refusCanape, REPOS, chatsM: chats, restosM: restos, travauxM: travaux, PIECES_MAISON: PIECES_M, PIECES_HAUT_MAISON: PIECES_HAUT_M, PORTES_MAISON: PORTES_M, PORTES_HAUT_MAISON: PORTES_HAUT_M, POSTE_MAISON: POSTE_M, pieceMaison: (x, z, y = 0) => pieceDe(x, z, 0, y), dansMaison, ETAGE_MAISON: ETAGE_M, ESCALIER_MAISON: ESCALIER_M, panierChien: PANIER_CHIEN,
   agir,
   // laisse le geste en cours se jouer jusqu'au bout, en comptant les images où le personnage traverse un véhicule
   finirGeste(n = 900) {

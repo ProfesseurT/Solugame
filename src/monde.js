@@ -28,7 +28,7 @@ import { construireVieuxBourg } from './vieuxbourg.js'; // (le quartier ancien a
 import { construireBosses } from './bosses.js'; // (les bosses où l'on saute : relief.js BOSSES)
 import { construireNoel } from './noel.js'; // Noël au village : le sapin de la place, les guirlandes, les couronnes, leurs lumières
 import { construireHiver } from './hiver.js'; // les cheminées qui fument, les traces dans la neige, le bonhomme de neige
-import { interieurMaison, porteMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
+import { interieurMaison, porteMaison, dansMaison, CHATIERE as CHATIERE_MAISON, MONDE_MAISON, ETAGE as ETAGE_MAISON } from './maison.js'; // la maison du domaine, visitable // l'église Saint-Vincent, à l'est de la place
 import { materielPiste } from './piste.js';
 import { creerCiel } from './ciel.js'; // le ciel, ses nuages, le soleil et la lune
 import { arbreHiver, cedre, Ramures, Tapis } from './arbres.js'; // les arbres en décembre : la ramure nue, l'enveloppe des brindilles, les feuilles mortes, le cèdre
@@ -1267,7 +1267,8 @@ export function* construireMonde(scene, col, opts) {
   const MAISONS_NOEL = [];
   function maison(o) {
     const L = [], { w, d, h } = o, ht = o.ht ?? Math.min(w, d) * 0.55, surZ = d > w;
-    const hm = k => hache(o.x * 0.37 + k * 1.7, o.z * 0.71 - k * 2.3);
+    const zh = o.zh ?? o.z; // (zh : la place d'où sont tirés ses détails, quand la maison a été agrandie sans changer d'allure)
+    const hm = k => hache(o.x * 0.37 + k * 1.7, zh * 0.71 - k * 2.3);
     const genre = o.mur ? 'taille' : hm(1) < 0.42 ? 'taille' : hm(1) < 0.72 ? 'enduit' : 'moellon';
     const mur = o.mur || (genre === 'taille' ? TUF : genre === 'enduit' ? ENDUITS[Math.floor(hm(2) * 4)] : MOELLONS[Math.floor(hm(2) * 3)]);
     const pierre = genre !== 'taille', ardoise = o.toit || [ARD, ARD2, '#62666f'][Math.floor(hm(8) * 3)];
@@ -1386,7 +1387,7 @@ export function* construireMonde(scene, col, opts) {
           }
         }
         for (let x = -w / 2 + 0.6; x < w / 2 - 0.5; x += 0.26) {
-          const j = hache(x * 4.1 + o.z, o.x), j2 = hache(x * 2.3 - o.x, o.z + 1);
+          const j = hache(x * 4.1 + zh, o.x), j2 = hache(x * 2.3 - o.x, zh + 1);
           if (j < 0.55) { T0.push([x, 2.76, x + (j - 0.27) * 0.15, 2.95 + j * 0.12, 0.016, zv + 0.075]); continue; } // un courson
           let px = x, py = 2.76, an = 1.25 + (j - 0.75) * 1.6;
           const l = (0.5 + 0.5 * j2) / 4, sens = j > 0.75 ? 1 : -1;
@@ -1497,9 +1498,9 @@ export function* construireMonde(scene, col, opts) {
      droite seulement (o.rot = 0). Tout est rangé dans MONDE_MAISON (main.js : la maison côté jeu). */
   function maisonCreuse(o, VC, xp, EP) {
     const { w, d } = o, X0 = o.x - w / 2, X1 = o.x + w / 2, Z0 = o.z - d / 2, Z1 = o.z + d / 2, xw = o.x + xp;
-    for (const b of [[X0, Z0, X1, Z0 + EP], [X0, Z0, X0 + EP, Z1], [X1 - EP, Z0, X1, Z1], [X0, Z1 - EP, xw - 0.575, Z1], [xw + 0.575, Z1 - EP, X1, Z1]]) col.boite(...b).haut = true;
-    const colPorte = col.boite(xw - 0.575, Z1 - EP, xw + 0.575, Z1); colPorte.haut = true;
-    const salle = col.boite(X0 + EP, Z0 + EP, X1 - EP, Z1 - EP); salle.haut = true; salle.fantome = true;
+    // (ses boîtes se posent une fois les herbes semées, plusTard : la maison agrandie ne change rien à leur tirage au sort ;
+    // d'ici là, une boîte à l'emprise d'avant, de z = -69 à -59, tient sa place)
+    const avant = col.boite(X0, Z1 - 10, X1, Z1); avant.haut = true; avant.fantome = true;
     plan.push({ t: 'b', x0: X0, z0: Z0, x1: X1, z1: Z1 });
     contact.jupe(X0 - 0.07, Z0 - 0.07, X1 + 0.07, Z1 + 0.07, 1.7, 0.5);
     // l'intérieur : un maillage, ses meubles et ses cloisons (des boîtes basses : la caméra du dehors ne s'en soucie pas)
@@ -1508,7 +1509,14 @@ export function* construireMonde(scene, col, opts) {
     mI.castShadow = false; mI.receiveShadow = true; mI.matrixAutoUpdate = false; mI.name = 'intérieur de la maison';
     scene.add(mI);
     // (chaque boîte à son niveau : celles du bas n'arrêtent pas à l'étage, ni celles de l'étage en bas ; maison.js : ETAGE)
-    for (const b of I.boites) { const k = col.boite(b[0], b[1], b[2], b[3]); if (b[4] === 'bas') k.sous = ETAGE_MAISON.bascule; else if (b[4] === 'haut') k.sur = ETAGE_MAISON.bascule; }
+    plusTard.push(() => {
+      col.retirer(avant);
+      for (const b of [[X0, Z0, X1, Z0 + EP], [X0, Z0, X0 + EP, Z1], [X1 - EP, Z0, X1, Z1], [X0, Z1 - EP, xw - 0.575, Z1], [xw + 0.575, Z1 - EP, X1, Z1]]) col.boite(...b).haut = true;
+      const colPorte = col.boite(xw - 0.575, Z1 - EP, xw + 0.575, Z1); colPorte.haut = true;
+      const salle = col.boite(X0 + EP, Z0 + EP, X1 - EP, Z1 - EP); salle.haut = true; salle.fantome = true;
+      for (const b of I.boites) { const k = col.boite(b[0], b[1], b[2], b[3]); if (b[4] === 'bas') k.sous = ETAGE_MAISON.bascule; else if (b[4] === 'haut') k.sur = ETAGE_MAISON.bascule; }
+      MONDE_MAISON.colPorte = colPorte;
+    });
     for (const l of I.lumiere) interieurs.push(l);
     // les vitres du rez-de-chaussée (maison.js : leur teinte, de près, de loin, la nuit)
     const V = []; poser(VC, o.x, o.z, 0, V);
@@ -1520,7 +1528,7 @@ export function* construireMonde(scene, col, opts) {
     P.pivot.add(mP); P.pivot.position.set(xw - 0.575, 0, Z1 - 0.09); scene.add(P.pivot);
     const volet = new THREE.Group(), mVo = new THREE.Mesh(B(0.2, 0.22, 0.012, '#e9e7e1', 0, -0.115, 0), MAT);
     volet.add(mVo); volet.position.set(CHATIERE_MAISON.x - (xw - 0.575), 0.32, 0); P.pivot.add(volet);
-    Object.assign(MONDE_MAISON, { interieur: mI, vitres: mV, porte: P.pivot, volet, colPorte, murs: I.murs, mursH: I.mursH, mursE: I.mursE, anim: I.anim });
+    Object.assign(MONDE_MAISON, { interieur: mI, vitres: mV, porte: P.pivot, volet, murs: I.murs, mursH: I.mursH, mursE: I.mursE, anim: I.anim });
   }
   /* Le chai (façade vers l'ouest) et, au bout sud, le bureau du chai : une vraie pièce où l'on entre par une porte de la
      façade. Même extérieur qu'une maison (mêmes fenêtres, mêmes tirages au sort), mais le volume est fait de plusieurs
@@ -2112,7 +2120,8 @@ export function* construireMonde(scene, col, opts) {
 
   // Le domaine (son nom : celui du joueur, outils.js nomDomaine)
   const VOLETS = ['#5d7d8f', '#7a8f6a', '#9aa3ad', '#6b7f99', '#8e6f5a', '#5f8a87'];
-  maison({ x: -100, z: -64, w: 16, d: 10, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63', creux: true });
+  // (agrandie de 4 m vers le nord, 29/12/2026 : la façade, la porte et la cour n'ont pas bougé)
+  maison({ x: -100, z: -66, zh: -64, w: 16, d: 14, ht: 6.3, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63', creux: true });
   const FUT = '#7a4a2a', CERCLE = '#3a3a3e', INOX = '#a3aab2';
   // une barrique de 225 L, tournée (axe y, centre à l'origine) : les douelles (une sur deux un peu plus sombre), le bouge
   // au milieu (70 cm), les fonds (58 cm) et leur jable, quatre cercles de fer peints à même le bois (sans facette de plus) ;
@@ -5520,7 +5529,7 @@ export function* construireMonde(scene, col, opts) {
       const n = l.length / 2, im = new THREE.InstancedMesh(gC, matC, n);
       let sx = 0, sz = 0;
       for (let i = 0; i < n; i++) {
-        const x = l[i * 2], z = l[i * 2 + 1], t = 0.02 + 0.045 * r() * r();
+        const x = l[i * 2], z = l[i * 2 + 1], t = (0.02 + 0.045 * r() * r()) * (dansMaison(x, z, 0.1) ? 0 : 1); // (la maison agrandie : rien sous son plancher)
         sx += x; sz += z;
         q.setFromEuler(e.set((r() - 0.5) * 0.5, r() * 6.28, (r() - 0.5) * 0.5));
         m.compose(pv.set(x, 0.028, z), q, s.set(t * (0.8 + 0.6 * r()), t * (0.45 + 0.3 * r()), t * (0.8 + 0.6 * r())));
