@@ -426,7 +426,7 @@ export class Mise {
   brancher(k) {
     this.debrancher();
     const w = this.w, P = POMPE, y = (x, z, h) => sol(x, z) + h, V = this.prise;
-    const A = tuyau([[-73.6, 0.06, -51.4], [-75.6, 0.06, -52.0], [-77.5, 0.06, -52.5], [-78.5, 0.06, -53.4], [P.x + 0.12, 0.1, P.z + 0.75], [P.x + 0.34, 0.3, P.z + 0.36], [P.x + 0.34, 0.5, P.z + 0.1]].map(([x, h, z]) => [x, y(x, z, h), z]), 0.045, '#7d2333');
+    const A = tuyau([[-66.76, 0.6, -51], [-67.05, 0.42, -51.02], [-67.4, 0.11, -51.1], [-69.4, 0.11, -51.0], [-73.6, 0.11, -51.4], [-75.6, 0.06, -52.0], [-77.5, 0.06, -52.5], [-78.5, 0.06, -53.4], [P.x + 0.12, 0.1, P.z + 0.75], [P.x + 0.34, 0.3, P.z + 0.36], [P.x + 0.34, 0.5, P.z + 0.1]].map(([x, h, z]) => [x, y(x, z, h), z]), 0.045, '#7d2333');
     const R = tuyau([[P.x - 0.24, y(P.x, P.z, 0.7), P.z], [P.x - 0.5, y(P.x, P.z, 0.62), P.z + 0.06], [P.x - 0.95, y(P.x, P.z, 0.08), P.z + 0.2], [-82.5, y(-82.5, -53.2, 0.06), -53.2], [-86, y(-86, -52.4, 0.06), -52.4], [V.x + 0.1, y(V.x, V.z, 0.3), V.z - 1.0], [V.x, 1.15, V.z - 0.45], [V.x, 1.42, V.z + 0.2], [V.x, 1.42, V.z + 0.6]], 0.045, '#7d2333');
     A.voir(1); R.voir(k); for (const t of [A, R]) { w.scene.add(t.m); this.tuyaux.push(t); }
     const g = pompe(); g.position.set(P.x, y(P.x, P.z, 0), P.z); g.updateMatrix(); w.scene.add(g); this.pompeM = g; this.boiteP = w.col.boiteC(P.x, P.z, 0.95, 0.6);

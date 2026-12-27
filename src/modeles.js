@@ -1605,7 +1605,7 @@ ${poids ? `{
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
-      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
+      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (o.chai ? GLSL_SALLE : ''))
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
       // tout le reste à facettes)
