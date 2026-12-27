@@ -164,7 +164,7 @@ export class VieSouterrain {
     if (pres) return this.offrir({ txt: TX.etiquettes.parler, x: pres.p.pos.x, y: YS + 2.35, z: pres.p.pos.z, fn: () => this.parler(pres) });
     this.offrir(null);
   }
-  parler(g) { const c = this.c, D = g.F.fiche; if (this.S.galerie?.parler(g)) return; c.hud.bulle(g.etq, D.dit[g.i++ % D.dit.length], 4, D.nom.startsWith('Au') || D.nom.startsWith('Le') ? '' : D.nom); g.p.saluer(); }
+  parler(g) { const c = this.c, D = g.F.fiche; if (this.S.galerie?.parler(g)) return; c.hud.bulle(g.etq, D.dit[g.i++ % D.dit.length], 4, D.nom.startsWith('Au') || /^L[ea] /.test(D.nom) ? '' : D.nom); g.p.saluer(); }
   agir() { const O = this.offre; if (!O || this.c.gestes.actif) return false; O.fn(); return true; }
 
   /* le tour : on s'assoit dans la première voiture, le train part ; Échap : on redescend (un fondu, le train à quai) */

@@ -3857,23 +3857,26 @@ export const TRAVAUX_DOMAINE = {
 };
 
 /* Les Caves du domaine (souterrain.js ; 28/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
-   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date, aucun
-   chiffre, aucune température. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
+   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date. Deux
+   chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
+   visite de leurs caves de tuffeau) ; « neuf mois au moins » sur lattes (INAO, Crémant de Loire). La Champagne, dans la craie :
+   ruinart.com. Aucun chiffre d'hygrométrie : les sources ne s'accordent pas. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
 export const SOUTERRAIN = {
   nom: 'Les Caves du domaine',
   enseignes: { depot: ['Le dépôt'], fetes: ['La salle des fêtes'], gare: ['Le train des carriers', 'visite des galeries'], chais: ['Les chais'], sortie: ['Sortie', 'le quai'], bar: ['Le comptoir'] },
-  ardoises: [['Clos', 'rouge, en repos'], ['Chenin', 'blanc sec'], ['Crémant', 'sur lattes'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
+  ardoises: [['Les rouges', 'chacun son temps'], ['Les blancs', 'au frais, au noir'], ['Le crémant', 'sur lattes, avec ses levures'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
   tableaux: [
     { titre: 'La taille', lignes: ['Le carrier suit le banc de pierre.', 'Au pic, il dégage le bloc,', 'une saignée après l\'autre.', 'Les traces au mur sont les siennes.'] },
     { titre: 'La grande carrière', lignes: ['On laissait des piliers', 'pour porter le coteau.', 'Le reste partait en blocs,', 'pour les murs du village.'] },
     { titre: 'Le puits d\'eau', lignes: ['L\'eau passe la roche', 'goutte après goutte.', 'On remplissait les seaux ici,', 'hommes et chevaux ensemble.'] },
   ],
+  elevage: { titre: 'L\'élevage en bouteille', lignes: ['Autour de 12 degrés, été comme hiver.', 'L\'air humide : des bouchons souples.', 'Le noir et le calme font le reste.', 'Rouges et blancs : chacun son temps.', 'Le crémant : sur lattes, avec ses levures,', 'neuf mois au moins.'] },
   horaires: ['Le petit train', 'tous les jours, de 9 h 30 à 19 h', 'un départ quand vous êtes prêts'],
   vestiaire: 'Vestiaire',
   etiquettes: { parler: 'Parler', monter: 'Monter dans le petit train', danser: 'Danser' },
   gens: {
-    gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
-    caviste: { nom: 'Le caviste', dit: ['Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
+    gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Ici, les bouteilles finissent de s\'élever. La roche garde autour de 12 degrés toute l\'année : pas de coup de chaud, pas de coup de froid.', 'L\'air est humide, et c\'est voulu : un bouchon qui sèche laisse passer l\'air. L\'étiquette, elle, attendra la sortie.', 'En Loire, beaucoup de domaines élèvent leurs bouteilles sous le coteau. En Champagne, c\'est dans la craie. Même idée.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
+    caviste: { nom: 'La caviste', dit: ['Le crémant repose sur ses lattes, avec ses levures, neuf mois au moins. C\'est là que la bulle se fait fine.', 'Un rouge se fond, un blanc s\'ouvre. Pas au même rythme : chaque cuvée a son coin, et son ardoise.', 'Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
     accueil: { nom: 'Nadège', dit: ['Bonjour ! Le petit train est à quai, montez quand vous voulez.', 'Gardez les bras dans la voiture, la roche ne se pousse pas.', 'Le vendredi et le samedi soir, on danse dans la grande salle.'], ferme: ['Le petit train est rentré. Revenez demain, à partir de 9 h 30.'] },
     guide: { nom: 'Zélie', dit: ['Je raconte, vous regardez : on fait équipe.', 'Au puits, ouvrez l\'œil : les carriers écrivaient sur les murs.'] },
     conducteur: { nom: 'Léonce', dit: ['Elle démarre au premier coup. Enfin, au deuxième.'] },
