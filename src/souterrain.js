@@ -9,7 +9,7 @@
 //   galerie.js           la galerie secrète (quête annexe)
 // Fiche : .claude/rules/souterrain.md.
 import * as THREE from 'three';
-import { B, C, T, MAT, MAT_SOL, UNI, teinter, indexer, fusion } from './modeles.js';
+import { B, C, T, MAT, MAT_ROCHE, UNI, teinter, indexer, fusion } from './modeles.js';
 import { Atelier } from './engins.js';
 import { etage, creuser, zLevee, frontS, LEVEE } from './relief.js';
 import { XP, YS, ZF, HAUT, EMPRISE, POINTS, SALLES, TOUR, XE, XO, zQ, creux, pente, voute, salleDe, glsl, roche, net } from './souterrain-plan.js';
@@ -39,7 +39,8 @@ export function construireSouterrain(K) {
     // (les jambages ; la porte, fermée : deux boîtes, retirées quand elle s'ouvre ; les arbres du coteau n'arrêtent que là-haut)
     for (const s of [-1, 1]) { const b = col.boite(...(s < 0 ? [XP - 7.5, ZF - 0.1, XP - 3.42, ZF + 1.6] : [XP + 3.42, ZF - 0.1, XP + 7.5, ZF + 1.6])); b.haut = true; b.relief = true; }
     const b = col.boite(XP - 3.5, ZF + 1.2, XP + 3.5, ZF + 1.5); b.haut = true; b.sous = HAUT; bPorte.push(b);
-    for (const q of col.boites) if (q.z0 > ZF + 3 && q.x1 > EMPRISE.x0 && q.x0 < EMPRISE.x1 && q.sur === -Infinity) q.sur = HAUT;
+    // (au-delà du pied de la falaise à cet endroit : elle est courbe, un seuil fixe prenait les façades de l'est, qui n'arrêtaient plus)
+    for (const q of col.boites) if (q.z0 > zLevee((q.x0 + q.x1) / 2) + frontS((q.x0 + q.x1) / 2) + 3 && q.x1 > EMPRISE.x0 && q.x0 < EMPRISE.x1 && q.sur === -Infinity) q.sur = HAUT;
   });
   const reseau = [
     [[+(XP + 27).toFixed(2), zQ(XP + 27)], [XP + 12, zQ(XP + 12) + 0.3], [XP + 5.4, 347.4], [XP + 1.2, 351], [XP, 354.5], [XP, 385.4]],
@@ -49,7 +50,7 @@ export function construireSouterrain(K) {
   ];
   if (plan) plan.push({ t: 'p', pts: [[XP - 3.6, ZF - 0.5], [XP + 3.6, ZF - 0.5], [XP + 3.6, ZF + 4], [XP - 3.6, ZF + 4]] });
   const lieux = { ...POINTS, reseau, portail: { x: XP, z: ZF, large: 6.8, haut: 6 }, emprise: EMPRISE, y: YS,
-    noeuds: [reseau[0][0], reseau[1][0]], reperes: [{ id: 'caves-domaine', nom: 'Les Caves du domaine', genre: 'cave', x: XP, z: ZF - 3.4, sous: 'Le dépôt, la salle des fêtes, le petit train des carriers' }] };
+    noeuds: [reseau[0][0], reseau[1][0]], reperes: [{ id: 'caves-domaine', nom: 'Les Caves du domaine', genre: 'lieu', x: XP, z: ZF - 3.4, sous: 'Le dépôt, la salle des fêtes, le petit train des carriers' }] };
   return { lieux, groupe, portail, bPorte };
 }
 
@@ -120,7 +121,7 @@ export class Souterrain {
   construire(tout) {
     while (this.pret < BLOCS.length) {
       const noms = BLOCS[this.pret++], g = new THREE.Group(); g.name = 'souterrain : ' + noms[0];
-      const m = new THREE.Mesh(indexer(roche(noms), false), MAT_SOL); m.name = 'souterrain : roche ' + noms[0]; m.receiveShadow = false; g.add(m);
+      const m = new THREE.Mesh(indexer(roche(noms), false), MAT_ROCHE); m.name = 'souterrain : roche ' + noms[0]; m.receiveShadow = false; g.add(m);
       for (const n of noms) this.blocs.set(n, g); decorer(noms[0], g, this); if (noms[0] === 'secrete') this.galerie?.batir(g); if (noms[0] === 'voie') this.galerie?.batirPuits(g);
       g.traverse(o => { if (o !== g) { o.updateMatrix(); if (!o.userData.bouge) o.matrixAutoUpdate = false; } }); this.g.add(g); g.updateMatrixWorld(true);
       if (noms[0] === 'depot') this.vuPalox();

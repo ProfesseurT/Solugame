@@ -232,7 +232,7 @@
 //             tracteur de la CUMA dégagés ; la vie à 10 h (cavistes, passerelle, chariot et palettes, le tracteur qui part
 //             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
 //   rivesud   la rive d'en face, le pont des Mariniers, la falaise, la voie verte (PART=pied ou conduite : une moitié)
-//   souterrain les Caves du domaine et la galerie murée (souterrain.js, galerie.js ; PART=demarrage, pied, vehicules, train, quete : une partie ;
+//   souterrain les Caves du domaine et la galerie murée (souterrain.js, galerie.js ; PART=demarrage, pied, facades, vehicules, train, quete : une partie ;
 //             DEFAUT=depliee|mur|roche|dehors|dessus|camera|ordre|garde : un défaut remis ; VUES=toutes : des captures seules, HEURES=)
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
@@ -19771,7 +19771,7 @@ if (scenario === 'souterrain') {
   // gens et leurs heures, la fête ; quete : de l'indice à la bouteille, la sauvegarde. DEFAUT : mur (une boîte dans la galerie
   // d'entrée), roche (la roche n'arrête plus), dessus (la colline tombe dans la galerie), dehors (l'extérieur reste dessiné),
   // camera (elle ne voit plus la roche), ordre (les pierres dans le désordre), garde (la quête non gardée).
-  const DEFAUT = process.env.DEFAUT || '', PART = (process.env.PART || 'demarrage,pied,vehicules,train,quete').split(','), VUES = process.env.VUES;
+  const DEFAUT = process.env.DEFAUT || '', PART = (process.env.PART || 'demarrage,pied,facades,vehicules,train,quete').split(','), VUES = process.env.VUES;
   if (VUES) {
     const L = { portail: [3, 345, 0], entree: [3, 363, 0], depot: [3, 389, 0], casiers: [-2, 409, 1.2], bureau: [-7, 393, -1.9], chais: [13, 374.5, 1.57], galerieE: [23, 405, 1.57], salle: [39, 405, 1.57], salleN: [50, 418, Math.PI], salleS: [50, 389, 0], bar: [55, 396, 1.3], gare: [-27, 404.6, -1.57], quai: [-34, 401, -1.8], voie: [-60, 396.6, -1.9], taille: [-74, 388, 2.9], carriere: [-97, 405, -1.57], puits: [-79, 437, 0.1], secrete: [150, 384.6, -1.6], goutte: [153, 386, 0.7], tresor: [101, 392, -0.7] };
     for (const H of (process.env.HEURES || 'jour').split(',')) for (const [n, [x, z, h]] of Object.entries(L)) { if (VUES !== 'toutes' && !VUES.split(',').includes(n)) continue;
@@ -19831,6 +19831,29 @@ if (scenario === 'souterrain') {
       return o;
     }, DEFAUT); for (const [m, c] of r) ok(c, m);
   }
+  if (PART.includes('facades')) {
+    // la falaise arrête encore, avant d'entrer dans les Caves et après, quelle que soit la sortie (28/12/2026 : les façades de
+    // l'est n'arrêtaient personne) ; et l'état du dehors est rendu : boîtes, lampes, extérieur. DEFAUT=facade, DEFAUT=etat
+    const r = await ev(DEFAUT => {
+      const o = [], J = CL.jeu, S = CL.souterrain, P = S.plan, p = J.joueur.pos, ct = CL.ctrl, A = CL.attelage, zq = x => CL.relief.zLevee(x) + 121.4, E = J.lieux.loire.sud.entrees.filter(q => q.modele !== 'portail' && q.cap > 3), B0 = CL.col.boites.filter(b => !b.vehicule);
+      if (DEFAUT === 'facade') for (const b of CL.col.boites) if (b.z0 > P.ZF + 3 && b.x0 > -110 && b.sur === -Infinity) b.sur = P.HAUT;
+      const sig = () => B0.map(b => (S.bPal || []).includes(b) ? '' : [b.sur, b.sous, !!b.fantome].join()).join('|'), lum = () => CL.meteo.uni.uLampes.value, s0 = sig(), l0 = lum(), n0 = CL.scene.children.length;
+      const bute = L => { const T = []; for (const q of L) { const f = [Math.sin(q.cap), Math.cos(q.cap)]; CL.teleporter(q.devant.x + f[0] * 1.6, q.devant.z + f[1] * 1.6, q.cap + Math.PI); CL.step(8); for (let i = 0; i < 14; i++) { CL.cam.yaw = q.cap + Math.PI; ct.ky = -1; CL.step(10); } ct.ky = 0; CL.step(5); const d = (p.x - q.x) * f[0] + (p.z - q.z) * f[1]; if (d < (q.modele === 'remise' ? -3 : -0.4) || d > 3) T.push(`${q.id} à ${d.toFixed(1)} m`); } return T; };
+      const cinq = [15, 71, 135, 172, 196].map(x => E.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a))), dedans = (x = 3, z = 384) => { CL.teleporter(x, z, Math.PI); J.joueur.placer(x, z, Math.PI, P.YS); CL.step(30); return S.ici; }, aPied = () => { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } };
+      const voir = (nom, L, entre = true) => { const etait = { ici: S.ici, isole: S.isole, vu: S.g.visible }; aPied(); CL.teleporter(20, zq(20), 0); CL.step(200); if (DEFAUT === 'etat' && entre) B0[40].sous = 3; const e = [sig() === s0, lum() === l0, !S.isole && !S.ici && !S.g.visible && !S.vue], T = bute(L); o.push([`${nom} : ${L.length} façades, chacune arrête${T.length ? ' ; SAUF ' + T.join(', ') : ''} ; les boîtes, les lampes et l'extérieur rendus (${e.join(', ')})${entre ? '' : ' ; jamais entré'}`, !T.length && e.every(Boolean)]); };
+      try {
+        voir('au départ', E, false);
+        const d1 = dedans(), m = __marche([[3, 360], [3, 346]]); voir(`sorti à pied (dedans : ${d1}, ${m.z.toFixed(1)})`, E);
+        const d2 = dedans(-6, 400); CL.step(120); const i2 = S.isole; CL.teleporter(15, 350, 0); voir(`sorti d'un saut, l'extérieur retiré (${d2}, ${i2})`, E);
+        for (const g of ['van', 'tracteur']) { CL.remonter(g); const tr = CL.tr; tr.placer(3, 380, Math.PI); if (g === 'tracteur') { A.poser(3, 387.2, Math.PI); CL.mRem.groupe.visible = true; A.atteler(tr); A.aligner(); } CL.step(40); const d = S.ici, c = { x: 3, z: 349 }; let i = 0; ct.ky = -1; while (tr.pos.z > 350 && i++ < 1500) CL.step(1); ct.ky = 0; const z = tr.pos.z; tr.v = 0; CL.step(20); if (g === 'tracteur') A.deteler?.(); tr.placer(150, zq(150), Math.PI / 2); CL.step(5); voir(`sorti ${g === 'van' ? 'en van' : 'en tracteur attelé'} (${d}, ${z.toFixed(1)})`, cinq); if (z > 351 || !d) o.push([`${g} : pas sorti (${z.toFixed(1)})`, false]); }
+        const V = S.vie; J.minutes = 1440 + 690; dedans(-41.4, 400.6); S.construire(true); for (let i = 0; i < 60; i++) if (!V.creer(J.minutes, true)) break; J.joueur.placer(-43, 400.5, Math.PI, P.YS + 0.24); CL.step(30); CL.agir(); for (let i = 0; i < 400; i++) CL.step(1); const t = !!V.tour; V.quitter(); CL.step(30); __marche([[-36, 401.6], [-28, 405], [-6.6, 405], [-3.4, 390.2], [3, 384], [3, 346]]); voir(`descendu du petit train (${t}) et sorti`, cinq);
+        const Q = S.galerie, L = Q.lieux; Q.E.e = Math.max(Q.E.e, 2); CL.teleporter(196, L.ZM - 0.9, 0); CL.step(20); const tx = S.offre?.txt; CL.agir(); CL.finirGeste(); CL.step(60); const z1 = p.z; CL.agir(); CL.finirGeste(); CL.step(60); voir(`entré par la galerie murée (« ${tx} », ${z1.toFixed(0)}) et ressorti (${p.z.toFixed(0)})`, cinq); if (z1 < 362) o.push(['la galerie : pas entré', false]);
+        dedans(); CL.step(60); CL.dormir(); CL.finirGeste(); CL.step(60); voir(`dormi depuis les Caves (réveillé en ${p.x.toFixed(0)}, ${p.z.toFixed(0)})`, cinq);
+        const M = CL.mondeBouge.instantane(); CL.mondeBouge.reprendre(JSON.parse(JSON.stringify(M))); CL.step(20); voir('le monde repris de sa sauvegarde', cinq);
+      } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
+      return o;
+    }, DEFAUT); for (const [m, c] of r) ok(c, m);
+  }
   if (PART.includes('vehicules')) for (const g of ['van', 'tracteur']) {
     const r = await ev(g => {
       const J = CL.jeu, M = CL.mission, ct = CL.ctrl, L = J.lieux.souterrain, S = CL.souterrain, o = [], A = CL.attelage, zq = x => CL.relief.zLevee(x) + 121.4; J.minutes = 1440 + 690;
@@ -19868,7 +19891,7 @@ if (scenario === 'souterrain') {
         J.minutes = 1440 + 690; const rien = Q.carte(); la(-8.6, 391.4, -1.5); S.construire(true); for (let i = 0; i < 60; i++) if (!S.vie.creer(J.minutes, true)) break; CL.step(30); const t0 = faire(); o.push([`Basile raconte (« ${t0} ») : la quête commence (${Q.E.e}), une ligne dans Missions (avant : ${rien.length} signes, après : ${Q.carte().length})`, !!Q.E.i.basile && Q.E.e === 1 && !rien && Q.carte().length > 80]);
         la(L.BORNE.x, L.BORNE.z - 1.1, 0); const t1 = faire(); la(L.PUITS.x, L.PUITS.z - 0.9, 0); CL.step(30); const t2 = faire(); Q.indice('cave'); o.push([`les trois indices : la borne (« ${t1} »), le puits (« ${t2} »), la cave`, ['quai', 'puits', 'cave'].every(k => Q.E.i[k])]);
         // le mur : dans le désordre, puis dans l'ordre
-        { const R = CL.renderer, g = R.getContext(), lire = () => { R.render(CL.scene, CL.camera); const w = R.domElement.width, h = R.domElement.height, b = new Uint8Array(w * h * 4); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); return b; }; la(190, 350, 0); for (const q of Q.pierres) if (DEFAUT === 'pierres') q.position.z += 0.2; CL.photo(196, 5.9, L.ZM - 3, 196, 5.67, L.ZM); CL.step(0); lire(); const a = lire(); for (const q of Q.pierres) q.visible = false; const b = lire(); for (const q of Q.pierres) q.visible = true; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) n++;
+        { const R = CL.renderer, g = R.getContext(), lire = () => { R.render(CL.scene, CL.camera); const w = R.domElement.width, h = R.domElement.height, b = new Uint8Array(w * h * 4); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); return b; }; la(190, 350, 0); if (DEFAUT === 'pierres') { Q.decale = 0.2; Q.poserPierres(); } CL.step(3); CL.photo(196, 5.9, L.ZM - 3, 196, 5.67, L.ZM); CL.step(0); lire(); const a = lire(); Q.pierres.visible = false; const b = lire(); Q.pierres.visible = true; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) n++;
           o.push([`les quatre pierres gravées se voient sur le mur (${n} pixels sur ${a.length / 4})`, n > a.length / 4 * 0.012]); CL.photo?.(); }
         const pousser = l => { for (const s of l) { la(L.signeX(L.SIGNES.indexOf(s)), L.ZM - 0.8, 0); faire(); } }; pousser(['soleil', 'marteau', 'goutte']); fini(); const e0 = Q.E.e; Q.but.fill(0); CL.step(60); pousser(DEFAUT === 'ordre' ? ['grappe', 'goutte', 'marteau'] : L.ORDRE); for (let i = 0; i < 240; i++) CL.step(1);
         o.push([`les pierres : dans le désordre rien (${e0}) ; dans l'ordre le mur s'ouvre (${Q.E.e}), on est derrière (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), à la lampe (${J.joueur.telephone})`, e0 === 1 && Q.E.e === 2 && S.ici && p.z > 366 && J.joueur.telephone]);
@@ -19930,8 +19953,8 @@ if (scenario === 'rivesud') {
         const e = marcher(-30, axe(-30) + 117, Math.PI, 700), w = marcher(-180, axe(-180) + 121.4, -Math.PI / 2, 900), o = marcher(196, axe(196) + 121.4, Math.PI / 2, 900);
         log.push([`l'escalier du quai jusqu'à l'eau (${(e.z - axe(-30)).toFixed(1)} m, à ${e.y.toFixed(1)}) ; aux deux bouts on s'arrête (${w.x.toFixed(0)}, ${o.x.toFixed(0)})`, e.y < 0 && e.z - axe(-30) > 100 && w.x > -245 && o.x < 245]);
         // 5. chaque porte arrête
-        const loin = []; for (const q of S.entrees) { const f = [Math.sin(q.cap), Math.cos(q.cap)]; const r = marcher(q.devant.x + f[0] * 1.6, q.devant.z + f[1] * 1.6, q.cap + Math.PI, 160), d = (r.x - q.x) * f[0] + (r.z - q.z) * f[1]; if (d < (q.modele === 'remise' ? -3 : -0.4) || d > 3 || Math.abs(r.y - q.y) > 0.7) loin.push(`${q.id} ${q.modele} à ${d.toFixed(1)} m, ${(r.y - q.y).toFixed(1)}`); }
-        log.push([`on va jusqu'à chaque façade, elle arrête${loin.length ? ' : ' + loin.join(', ') : ''}`, !loin.length]);
+        const loin = []; let porche = 0; for (const q of S.entrees) { const f = [Math.sin(q.cap), Math.cos(q.cap)]; const r = marcher(q.devant.x + f[0] * 1.6, q.devant.z + f[1] * 1.6, q.cap + Math.PI, 160), d = (r.x - q.x) * f[0] + (r.z - q.z) * f[1]; if (q.modele === 'portail') { porche = d; continue; } if (d < (q.modele === 'remise' ? -3 : -0.4) || d > 3 || Math.abs(r.y - q.y) > 0.7) loin.push(`${q.id} ${q.modele} à ${d.toFixed(1)} m, ${(r.y - q.y).toFixed(1)}`); }
+        log.push([`on va jusqu'à chaque façade, elle arrête${loin.length ? ' : ' + loin.join(', ') : ''}`, !loin.length]); log.push([`le portail des Caves, lui, laisse entrer (${(-porche).toFixed(1)} m)`, porche < -5]);
         // 6. les voitures garées, la nuit, les repères
         const GA = CL.GAREES.filter(q => S.garees.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 0.01)); log.push([`${GA.length} voitures garées au quai, posées`, GA.length === S.garees.length && GA.every(q => Math.abs(q.y - RL.sol(q.x, q.z)) < 0.1)]);
         const FE = CL.habitants.fenetres.groupes.filter(q => /^(rive|chemin)/.test(q.nom)), compte = h => { J.minutes = 1440 + h * 60; CL.step(45); return FE.reduce((s, q) => s + q.n, 0); }; CL.teleporter(0, axe(0) + 120, 0); const f15 = compte(15), f20 = compte(20.75); log.push([`les fenêtres d'en face : ${f15} à 15 h, ${f20} à 20 h 45`, !f15 && f20 > 12]);

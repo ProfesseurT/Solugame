@@ -48,3 +48,5 @@ Moyen, 1280 x 720 : le domaine 193/547 puis 209/602, le stade 146/490 puis 163/5
 Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore libres dans `HABITANTS`).
 
 (27/12/2026) L'eau reflète vraiment la rive sur ordinateur au palier haut : `src/miroir.js` (rendu.md) ; ailleurs, le reflet calculé d'avant.
+
+(28/12/2026) Le terrain raide de la falaise est ouvert de x = -0,7 à 6,7, derrière la roche dessinée : le portail des Caves du domaine (souterrain.md).

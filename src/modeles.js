@@ -1026,6 +1026,8 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     k = 0.98 + 0.04 * g;
     col = mix(col, col * vec3(0.62, 0.56, 0.48) + vec3(0.04, 0.034, 0.024), (1.0 - smoothstep(0.14, 0.62, vPosM.y)) * 0.72);
     cl_brille = 0.72; // (le vernis : l'éclat du soleil ; son ciel, GLSL_EMISSIF)
+#ifdef CL_ROCHE
+  // (une branche pour la seule matière des Caves, MAT_ROCHE : dans tous les programmes du jeu, elle allongeait le démarrage)
   } else if (m == ${T.roche}) {
     // la roche des Caves du domaine (souterrain.js) : le tuffeau taillé au pic, par volées obliques, d'un banc à l'autre ;
     // au pied, l'humidité et son liseré de salpêtre ; des coulures sous la voûte. Le sol : la poussière tassée, humide par
@@ -1054,6 +1056,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       if (!sol) k *= 1.0 - 0.2 * smoothstep(0.62, 0.82, texture(tBruit, vec2(uv.x * 0.6, uv.y * 0.035) + 0.21).r) * smoothstep(0.4, 0.66, g);
       cl_brille = 0.16 * hu;
     }
+#endif
   } else if (m == 17 || m == 18) {
     // moellons : rangs, pierres de longueur inégale, joints de mortier clair ; chaque pierre bombée (un relief, plus rien
     // dans le mortier) ; l'enduit à la chaux (18) les couvre, sauf là où il est tombé (plaques), et se salit par endroits
@@ -1459,7 +1462,7 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
@@ -1501,7 +1504,7 @@ if ( CL_TRANS > 0.0 && uFin > 0.5 ) {
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
       .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.taille ? '-ta' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.roche ? '-r' : '') + (o.taille ? '-ta' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }
@@ -1532,6 +1535,7 @@ for (const Classe of [THREE.InstancedMesh, THREE.SkinnedMesh]) {
 }
 // Le terrain : la même, éclairée en lissant ses normales (les collines sans facettes).
 export const MAT_SOL = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
+export const MAT_ROCHE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }), undefined, { roche: true }); // (la roche des Caves du domaine, seule à porter T.roche : souterrain.js)
 // Les carrosseries des voitures (engins.js) : la même encore, ses normales lissées données par la géométrie (lisser : les
 // galbes lisses, les arêtes vives gardées). Le même programme que le terrain (rien de plus à compiler) ; une matière à
 // elle (three.js garde par matière ses paramètres : le terrain et les voitures ne se les disputent pas).
@@ -1803,7 +1807,7 @@ export function definirInterieur(toutes) {
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = toutes.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  if (som) { C.lights_pars_begin += '\n' + som.decl + '\n'; C.shadowmap_pars_vertex += '\n' + som.decl + '\n' + som.sommetPars + '\n'; C.shadowmap_vertex += '\n' + som.sommet(EXPOSITION.toFixed(2)) + '\n'; }
+  if (som) { THREE.ShaderLib.lambert.uniforms.tCaves = { value: som.tex }; C.lights_pars_begin += '\n' + som.decl + '\n'; C.shadowmap_pars_vertex += '\n' + som.decl + '\n' + som.sommetPars + '\n'; C.shadowmap_vertex += '\n' + som.sommet(EXPOSITION.toFixed(2)) + '\n'; }
   const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;

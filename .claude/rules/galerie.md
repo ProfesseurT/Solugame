@@ -1,6 +1,6 @@
 ---
 paths:
-  - src/galerie.js
+  - "src/galerie.js"
 ---
 
 # `src/galerie.js`
@@ -11,9 +11,9 @@ La galerie murée, quête annexe facultative des Caves du domaine (Teddy, 28/12/
 
 1. Le départ : Basile, le gardien (« Parler »), ou le mur lui-même, à la façade murée x = 196.
 2. Les indices, dans n'importe quel ordre : la borne du quai (x = 53), la pierre du puits du petit train (on y descend à pied par la voie), la pierre gravée de la cave des Caves-Blanches (caves.js).
-3. Le mur : quatre pierres gravées ; l'étiquette suit la plus proche. Marteau, goutte, grappe ; le soleil est un piège (il n'entre pas sous terre). Un mauvais ordre les fait ressortir.
+3. Le mur : quatre pierres gravées ; l'étiquette suit la plus proche. Marteau, goutte, grappe ; le soleil est un piège (il n'entre pas sous terre). Un mauvais ordre les fait ressortir. Leur place est mesurée depuis les moellons (`ZP`) : 20 cm plus loin, elles étaient cachées derrière et la quête ne se devinait pas ; le banc compte leurs pixels (`DEFAUT=pierres`).
 4. La traversée à la lampe du téléphone (`S.torche`, `joueur.telephone`), la salle de l'eau : trois anneaux, un seul bassin reçoit la goutte ; c'est lui qui lève la grille.
 5. La salle des niches : la chandelle, six bouteilles laissées par ceux qui ont tenu le domaine (des prénoms inventés, aucune date), une niche vide : on y pose la sienne, au nom du domaine du joueur (`nomDomaine`).
 6. Le panneau de bois, derrière la scène de la salle des fêtes : ouvert une fois la quête finie, dans les deux sens.
 
-`Galerie.lieux` : les places, pour le banc `souterrain` (`PART=quete` ; `DEFAUT=ordre`, `garde`).
+`Galerie.lieux` : les places, pour le banc `souterrain` (`PART=quete` ; `DEFAUT=ordre`, `garde`, `pierres`).

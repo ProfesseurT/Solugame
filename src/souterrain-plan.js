@@ -96,22 +96,28 @@ export const LAMPES = [
 const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.34, 0.28, 0.25]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
 const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
 // La lumière des Caves est calculée au SOMMET (28/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
-// une boucle sur des tableaux constants (chaque pièce y prend sa tranche de cl_LN), et passe au pixel trois varyings : la
+// une boucle sur la texture des lampes (chaque pièce y a sa tranche), et passe au pixel trois varyings : la
 // lumière reçue et la part du dedans (cl_vE), sa direction moyenne (cl_vD), la pénombre de la pièce (cl_vF). Le pixel n'a
 // plus qu'un produit scalaire. Ce calcul était dans chaque programme de pixels du jeu : la carte graphique mettait des
 // minutes à les compiler. La maille de la roche fait 1 m : assez pour la flaque d'une lampe.
 const pres = (p, l) => { const dx = Math.max(p[1] - l[0], 0, l[0] - p[3]), dz = Math.max(p[2] - l[2], 0, l[2] - p[4]); return dx * dx + dz * dz < l[3] * l[3] * 0.8; };
 const TRANCHES = (() => { let n = 0; const ids = [], P = PIECES.map(p => { const L = LAMPES.map((l, i) => i).filter(i => pres(p, LAMPES[i])), a = n; ids.push(...L); n += L.length; return { p, a, b: n }; }); return { ids, P }; })();
-const arr = (t, L) => `${t}[${L.length}]( ${L.join(', ')} )`;
+// les lampes de chaque pièce à la suite, dans une petite texture de nombres (deux lignes : la place et la portée au carré ; la
+// couleur et le genre) : écrites en tableaux dans le code, elles allongeaient la compilation de tous les programmes du jeu.
+// clone : three.js copie les uniformes de chaque matière, celle-ci reste la même pour toutes.
+function table() {
+  const n = TRANCHES.ids.length, D = new Float32Array(n * 8);
+  TRANCHES.ids.forEach((k, i) => { const l = LAMPES[k]; D.set([l[0], YS + l[1], l[2], l[3] * l[3]], i * 4); D.set([...l[4].map(v => v * l[5] * 3.6), GENRES.indexOf(l[6] || '')], (n + i) * 4); });
+  const t = new THREE.DataTexture(D, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.clone = () => t; return t;
+}
 // boites : [[min, max], ...] ; decl : dans les deux shaders ; sommetPars, sommet : le shader de sommets ; pixel : cl_l
 export function glsl(boites) {
   const v3 = p => `vec3( ${p.map(f2).join(', ')} )`;
   return {
+    tex: table(),
     decl: 'varying vec4 cl_vE; varying vec3 cl_vD, cl_vF;',
     sommetPars: `uniform float uLampes; uniform float toneMappingExposure;
-const vec4 cl_LP[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${f2(l[0])}, ${f2(YS + l[1])}, ${f2(l[2])}, ${f2(l[3] * l[3])} )`))};
-const vec4 cl_LC[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${l[4].map(v => f2(v * l[5] * 3.6)).join(', ')}, ${GENRES.indexOf(l[6] || '')}.0 )`))};
-const int cl_LN[${TRANCHES.ids.length}] = ${arr('int', TRANCHES.ids)};`,
+uniform highp sampler2D tCaves;`,
     sommet: expo => `cl_vE = vec4( 0.0 ); cl_vD = cl_vF = vec3( 0.0 );
 { vec3 p = ( vec4( mvPosition.xyz - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
   if ( ${boites.map(b => `( all( greaterThan( p, ${v3(b[0])} ) ) && all( lessThan( p, ${v3(b[1])} ) ) )`).join(' || ')} ) {
@@ -120,7 +126,7 @@ const int cl_LN[${TRANCHES.ids.length}] = ${arr('int', TRANCHES.ids)};`,
     float u = uLampes, fe = p.x > 35.0 ? fract( u ) : 0.0, s = 0.0; vec3 a = vec3( 0.0 ), D = vec3( 0.0 );
     vec4 g = vec4( ( 0.45 + 0.55 * step( 0.5, mod( floor( u ), 2.0 ) ) ) * ( 1.0 - 0.5 * fe ), 1.0 - 0.94 * clamp( toneMappingExposure - ${expo}, 0.0, 1.0 ), fract( u ), step( 0.5, mod( floor( u / 2.0 ), 2.0 ) ) );
     for ( int i = i0; i < i1; i ++ ) {
-      vec4 l = cl_LP[ cl_LN[ i ] ], c = cl_LC[ cl_LN[ i ] ]; vec3 d = l.xyz - p; float q = dot( d, d );
+      vec4 l = texelFetch( tCaves, ivec2( i, 0 ), 0 ), c = texelFetch( tCaves, ivec2( i, 1 ), 0 ); vec3 d = l.xyz - p; float q = dot( d, d );
       if ( q < l.w ) { float w = 1.0 - q / l.w; w = w * w / ( 1.0 + q * 0.09 ) * dot( g, vec4( equal( vec4( c.w ), vec4( 0.0, 1.0, 2.0, 3.0 ) ) ) ); a += c.rgb * w; w *= c.r + c.g + c.b; s += w; D += d * ( w * inversesqrt( q + 0.01 ) ); }
     }
     cl_vE = vec4( a, 1.0 ); cl_vD = D / max( s, 1e-4 ); cl_vF = f * ( 1.0 - 0.5 * fe ); // (la fête : la salle baisse)

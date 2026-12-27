@@ -3,7 +3,7 @@
 // ou en instances quand la même pièce revient. S : le souterrain côté jeu (S.mur : ce qui arrête, S.sols : ce qui est plus
 // haut que le sol, S.obstacles : les grands meubles, pour la caméra). Rien au hasard : tout d'après la place.
 import * as THREE from 'three';
-import { B, C, S as BOULE, T, MAT, UNI, teinter, indexer, fusion, texturePeinte, tournerY, deplacer } from './modeles.js';
+import { B, C, S as BOULE, T, MAT, MAT_ROCHE, UNI, teinter, indexer, fusion, texturePeinte, tournerY, deplacer } from './modeles.js';
 import { Atelier, barre, geoCarton } from './engins.js';
 import { hasard } from './outils.js';
 import { SOUTERRAIN as TX } from './textes.js';
@@ -16,10 +16,11 @@ const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) =>
 const lampees = m => { m.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.customProgramCacheKey = () => 'souterrain'; return m; };
 let MATS = null;
 // la même matière, sur un point blanc, dès le démarrage : son programme naît avec les autres, pas en arrivant sur le quai
-export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.visible = false; for (const side of [THREE.FrontSide, THREE.DoubleSide]) g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t, side })))); return g; }
+export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.visible = false; for (const side of [THREE.FrontSide, THREE.DoubleSide]) g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t, side })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } return g; }
 export function matieres() {
   if (MATS) return MATS;
-  const t = texturePeinte(512, 512, (c, W) => {
+  const t = texturePeinte(256, 256, (c, l) => {
+    const W = 512; c.scale(l / W, l / W); // (dessiné en 512)
     c.fillStyle = '#17130f'; c.fillRect(0, 0, W, W); const n = 8, p = W / n, rr = hasard(77);
     for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
       const x = (i + 0.5 + (j & 1 ? 0.5 : 0)) * p, y = (j + 0.5) * p, k = ((i + n) % n) * 13 + ((j + n) % n) * 7, v = ['#2c4636', '#35502f', '#24382f', '#3d4a2c', '#2a3f3a'][k % 5];
@@ -27,11 +28,13 @@ export function matieres() {
       c.fillStyle = 'rgba(12,16,12,.75)'; c.beginPath(); c.arc(x, y, p * 0.2, 0, 7); c.fill(); c.fillStyle = `rgba(214,200,170,${0.04 + 0.1 * rr()})`; c.beginPath(); c.arc(x, y, p * 0.47, 3.14, 6.28); c.fill();
     }
   }, 'repos'); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const P = texturePeinte(1024, 1024, (c, W) => { for (const [k, [x, y, w, h]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); PEINTRES[k.split('-')[0]](c, w, h, k.split('-')[1]); c.restore(); } void W; }, 'repos');
+  const P = texturePeinte(1024, 512, (c, W) => { for (const [k, [x, y, w, h, e]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(e, e); PEINTRES[k.split('-')[0]](c, w / e, h / e, k.split('-')[1]); c.restore(); } void W; }, 'repos');
   return (MATS = { culs: lampees(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })), panneaux: lampees(new THREE.MeshLambertMaterial({ map: P })) });
 }
-const CASES = { 'enseigne-depot': [0, 0, 512, 128], 'enseigne-fetes': [512, 0, 512, 128], 'enseigne-gare': [0, 128, 512, 128], 'enseigne-chais': [512, 128, 512, 128], 'enseigne-sortie': [0, 256, 512, 128], 'enseigne-bar': [512, 256, 512, 128],
-  'tableau-0': [0, 384, 341, 256], 'tableau-1': [341, 384, 341, 256], 'tableau-2': [682, 384, 341, 256], ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['ardoise-' + i, [(i % 4) * 256, 640 + (i >> 2) * 128, 256, 128]])), 'plan-0': [0, 896, 384, 128], 'horaires-0': [384, 896, 384, 128], 'vestiaire-0': [768, 896, 256, 128] };
+// (la planche : [x, y, largeur, hauteur, échelle du dessin] ; 1024 x 512, chaque case à la taille où on la lit)
+const CASES = { ...Object.fromEntries(['depot', 'fetes', 'gare', 'chais', 'sortie', 'bar'].map((k, i) => ['enseigne-' + k, [(i % 3) * 320, (i / 3 | 0) * 80, 320, 80, 0.625]])),
+  ...Object.fromEntries([0, 1, 2].map(i => ['tableau-' + i, [i * 256, 160, 256, 192, 0.75]])), 'horaires-0': [768, 160, 255, 85, 0.664], 'plan-0': [768, 246, 255, 85, 0.664],
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['ardoise-' + i, [(i % 6) * 160, 352 + (i / 6 | 0) * 80, 160, 80, 0.625]])), 'vestiaire-0': [320, 432, 160, 80, 0.625] };
 const centre = (c, l, w, y, taille, coul, police = 'Georgia, serif') => { c.fillStyle = coul; c.textAlign = 'center'; c.textBaseline = 'middle'; let t = taille; c.font = `600 ${t}px ${police}`; while (c.measureText(l).width > w * 0.9 && t > 9) c.font = `600 ${--t}px ${police}`; c.fillText(l, w / 2, y); };
 const craie = (c, w, h) => { c.fillStyle = '#6b4a30'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2e2f'; c.fillRect(8, 8, w - 16, h - 16); };
 const PEINTRES = {
@@ -44,7 +47,7 @@ const PEINTRES = {
 };
 // un panneau : la case k de la planche, au centre (x, y, z), tourné vers cap
 export function panneau(L, k, x, y, z, w, cap, h) {
-  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / 1024);
+  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / 512);
   g.rotateY(cap); g.translate(x, y, z); L.push(g);
 }
 
@@ -199,7 +202,7 @@ const SALLES = {
     orniere(q, [[24, 405], [40, 405]]);
     arche(q, 36.3, 405, true, 3.4, 3.6, 1.8);
     // des niches et leurs bougies, le long des murs
-    for (const z of [401.75, 408.25]) for (const x of [26, 29.5, 33]) { const s = z < 405 ? 1 : -1; q.add(teinter(B(0.8, 1.1, 0.08, '#4d4336', x, YS + 1.75, z + s * 0.1), '#4d4336', T.roche), pierre(B(1.0, 0.1, 0.34, PIERRE, x, YS + 1.18, z + s * 0.16)), C(0.045, 0.05, 0.2, 8, '#efe6cc', x, YS + 1.33, z + s * 0.2), BOULE(0.03, LAMPE, x, YS + 1.47, z + s * 0.2, 1, 1.8, 1, 0)); }
+    for (const z of [401.75, 408.25]) for (const x of [26, 29.5, 33]) { const s = z < 405 ? 1 : -1; q.add(teinter(B(0.8, 1.1, 0.08, '#4d4336', x, YS + 1.75, z + s * 0.1), '#4d4336', T.pierre), pierre(B(1.0, 0.1, 0.34, PIERRE, x, YS + 1.18, z + s * 0.16)), C(0.045, 0.05, 0.2, 8, '#efe6cc', x, YS + 1.33, z + s * 0.2), BOULE(0.03, LAMPE, x, YS + 1.47, z + s * 0.2, 1, 1.8, 1, 0)); }
   },
   galerieO(q) { arche(q, -25.7, 404.5, true, 2.7, 3.1, 1.5); for (const x of [-18.4, -21.4, -24.4]) etai(q, x, 404.5, Math.PI / 2, 2.45, 3.0); },
   salle: salleDesFetes,
@@ -212,9 +215,9 @@ function foudre(q, X, z, s) {
   for (const g of G) q.add(deplacer(s ? tournerY(g, -Math.PI / 2) : g, X, YS, z));
 }
 // une niche en plein cintre dans un mur de l'est ou de l'ouest (s : vers où elle regarde), sa tablette, sa bougie
-function niche(q, x, z, s) { q.add(teinter(B(0.1, 1.1, 0.7, '#4d4336', x + s * 0.06, YS + 1.75, z), '#4d4336', T.roche), pierre(B(0.34, 0.1, 0.95, PIERRE, x + s * 0.16, YS + 1.15, z)), pierre(B(0.2, 0.16, 1.0, TAILLE, x + s * 0.1, YS + 2.38, z), TAILLE), C(0.045, 0.05, 0.2, 8, '#efe6cc', x + s * 0.2, YS + 1.3, z), BOULE(0.03, LAMPE, x + s * 0.2, YS + 1.44, z, 1, 1.8, 1, 0)); }
+function niche(q, x, z, s) { q.add(teinter(B(0.1, 1.1, 0.7, '#4d4336', x + s * 0.06, YS + 1.75, z), '#4d4336', T.pierre), pierre(B(0.34, 0.1, 0.95, PIERRE, x + s * 0.16, YS + 1.15, z)), pierre(B(0.2, 0.16, 1.0, TAILLE, x + s * 0.1, YS + 2.38, z), TAILLE), C(0.045, 0.05, 0.2, 8, '#efe6cc', x + s * 0.2, YS + 1.3, z), BOULE(0.03, LAMPE, x + s * 0.2, YS + 1.44, z, 1, 1.8, 1, 0)); }
 // deux ornières de terre tassée, le long d'un chemin
-function orniere(q, pts) { for (const w of [-0.86, 0.86]) for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, P = (t, e) => [ax + ux * t - uz * (w + e), YS + 0.007, az + uz * t + ux * (w + e)]; for (const e of [-0.2, 0, 0.2]) q.at.quad(P(-0.1, e - 0.1), P(l + 0.1, e - 0.1), P(l + 0.1, e + 0.1), P(-0.1, e + 0.1), e ? '#b39f82' : '#a08b6e', T.roche, [0, 1, 0]); } }
+function orniere(q, pts) { for (const w of [-0.86, 0.86]) for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, P = (t, e) => [ax + ux * t - uz * (w + e), YS + 0.007, az + uz * t + ux * (w + e)]; for (const e of [-0.2, 0, 0.2]) q.at.quad(P(-0.1, e - 0.1), P(l + 0.1, e - 0.1), P(l + 0.1, e + 0.1), P(-0.1, e + 0.1), e ? '#b39f82' : '#a08b6e', T.lisse, [0, 1, 0]); } }
 // une arche de pierre de taille à l'entrée d'une galerie : ses jambages, ses claveaux (la même ellipse que la voûte)
 function arche(q, x, z, enX, demi, Hn, m, e = 0.36) {
   const at = q.at, P = (u, y, w) => (enX ? [x + w, YS + y, z + u] : [x + u, YS + y, z + w]), N = 13, a = demi - 0.16, b = m - 0.14, L = 0.72, pt = (k, r) => { const t = Math.PI * k / N; return [-(a + r) * Math.cos(t), Hn + (b + r) * Math.sin(t)]; }, no = (u, y, w) => (enX ? [w, y, u] : [u, y, w]);
