@@ -168,7 +168,7 @@ function matNom() {
     c.clearRect(0, 0, l, h); c.textAlign = 'center'; c.textBaseline = 'middle';
     const police = "Georgia, 'Times New Roman', serif", ecrire = (t, y, px, st, coul) => { c.font = `${st} ${px}px ${police}`; const w = c.measureText(t).width; if (w > l * 0.95) c.font = `${st} ${Math.floor(px * l * 0.95 / w)}px ${police}`; c.fillStyle = coul; c.fillText(t, l / 2, y); };
     // en haut : pour la caisse canard (crème, puis ocre) ; en bas : pour le bandeau crème (canard)
-    ecrire(NOM6.grand, h * 0.2, 150, 'italic bold', CREME); ecrire(NOM6.petit, h * 0.43, 58, '', OCRE);
+    ecrire(NOM6.grand, h * 0.2, 150, 'italic bold', CREME); ecrire(NOM6.petit, h * 0.445, 72, 'bold', '#ffd58a');
     ecrire(NOM6.grand, h * 0.76, 140, 'italic bold', '#17565e');
   });
   MAT_NOM = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, alphaToCoverage: RENDU.aa, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });

@@ -14,7 +14,7 @@ const MAX = 2e6; // (caractères : une partie en fait quelques milliers)
 let C = null, lu = null; // C : { sauver, libelle } (main.js) ; lu : l'import qui attend sa confirmation
 
 const dire = (t, erreur = false) => { $('mp-dit').textContent = t; $('mp-dit').classList.toggle('non', erreur); };
-// « Mission 2 en cours · 1 mission gagnée sur 5 · enregistrée le 23/12/2026 à 14:05 »
+// « Mission 2 en cours · 1 mission gagnée sur 6 · enregistrée le 23/12/2026 à 14:05 »
 function resume({ gagnees, partie }) {
   const n = Object.values(gagnees).filter(Boolean).length;
   if (!n && !partie) return T.vide;

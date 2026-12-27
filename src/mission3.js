@@ -716,12 +716,14 @@ export class Habillage {
   // Le stock en bouteilles du domaine (pc.js : Produits) : [produit, nom, TB, habillées]. Le Clos 2025 : ses six palox et
   // le carton ouvert du chai (cinq bouteilles une fois l'échantillon parti au labo), TB, puis les palox habillés ; les
   // ventes de la caisse et la dégustation des portes ouvertes décomptées (« La vente décompte le stock »)
+  // (et les bouteilles de la mission 6, une fois la mise notée : mission6.js)
   stock() {
-    const X = HX.interv, P4 = this.j.portes, vendu = {}, fait = this.intervFaite;
+    const X = HX.interv, neuves = this.j.mise ? this.j.mise.misEnStock : 0, P4 = this.j.portes, vendu = {}, fait = this.intervFaite;
     if (P4) for (const t of [...P4.caisse.tickets, ...(P4.degust.facture ? [P4.degust.facture] : [])]) for (const [id, q] of t.lignes) vendu[id] = (vendu[id] || 0) + q;
     const palox = X.palox * X.parPalox, carton = this.echantillon === 'aucun' && !fait ? X.carton : X.carton - 1;
     return X.stock.map(([id, nom, nues, hab]) => {
       if (id === X.vin) { nues = carton + (fait ? 0 : palox); hab = fait ? palox : 0; }
+      if (id === 'closBlanc') nues += neuves;
       return [id, nom, nues, Math.max(0, hab - (vendu[id] || 0))];
     });
   }
@@ -730,6 +732,7 @@ export class Habillage {
   interventions() {
     const X = HX.interv, L = X.anciennes.map(([n, d, t, id, q]) => [n, d, t, X.tb(id), X.hab(id), q]);
     if (this.intervFaite) L.unshift([X.numero, dateJeu(this.jourInterv, 'chiffres'), X.titre, X.tb(X.vin), X.hab(X.vin), X.palox * X.parPalox]);
+    const m6 = this.j.mise && this.j.mise.ligneInterv; if (m6) L.unshift(m6);
     return L;
   }
   // « Ajouter Intervention » : la saisie s'ouvre ; refusée (rend la raison) tant que les palox ne sont pas rangés au chai,

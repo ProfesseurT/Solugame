@@ -21,3 +21,5 @@ paths:
 Bancs : `accueil` (à 390x844, 360x640, 844x390, 1440x900), `sauvegarde`, `partage`. `CL.maquette`, `CL.etatMaquette`, `CL.choisirMission(i)`.
 
 (26/12/2026) Le petit tracteur suit celui du jeu : bordeaux (`P.bordeaux`), toit clair, tube d'échappement mince contre la cabine. `partage.jpg` montre encore l'ancien.
+
+(27/12/2026) Six parts, une par mission (`NB`) ; l'icône a six côtés, `picto` six dessins ; `lotDe(rang)` : trois lettres du nom pour les missions 1 à 3, deux pour 4 à 6.

@@ -31,6 +31,7 @@
 import { VITISOFT as V, HABILLAGE as HX, PORTES, PORTES_ORDI as O, PORTES_MISSION as PM } from './textes.js';
 import { CAVEAU as CV } from './textes.js'; // (les visiteurs du caveau, leur facture à la caisse : travaux.js)
 import { VRAC as VX } from './textes.js'; // (la mission 5 : la commande de la coopérative, sa facture, son DAE, la DRM de décembre)
+import { MISE as MX } from './textes.js'; // (la mission 6 : l'intervention « Mise en bouteille », interv6)
 import { JOURNEES as JX } from './textes.js'; // (le pense-bête des livraisons du jour des invitations)
 import { ICONES as IC, famille } from './telephone.js';
 import { ICONE_VITISOFT } from './icone-vitisoft.js';
@@ -316,6 +317,7 @@ export class PC {
     // la journée de traitement : chaque parcelle à noter dans le registre ; l'habillage : la fiche Viticode jusqu'à l'envoi
     const R = this.jeu.traitement, H = this.jeu.habillage, P4 = this.jeu.portes;
     // (la mission 5 : la commande de la coopérative, de la facture à la DRM)
+    { const M = this.mise6, N = MX.interv.penseBete; if (M) return M.posee ? note(N.titre, [[N.ligne, M.interv]]) : ''; } // (la mission 6)
     const V5 = this.vracActif;
     if (V5 && V5.cmd === 'signee') { const T = VX.pc.tache; return note('Dans Vitisoft', [[T.facture, !!V5.facture], [T.dae, V5.dae === 'fait'], [T.envoi, V5.transmise], [T.drm, V5.drm]]); }
     // les portes ouvertes : les invitations (le ciblage, l'email, le SMS, le courrier, les relances) ; la caisse ; après,
@@ -655,11 +657,15 @@ export class PC {
   // le Clos 2025 habillé, prêt à vendre, et ce qui reste TB. Ces deux vues sont là dans toutes les missions (le stock suit
   // l'habillage et les ventes de la caisse) ; la saisie, seulement pendant la mission 3.
   get habill() { return this.jeu.habillage; }
+  // (la mission 6, mission6.js : la même vue Interventions, son brouillon à elle ; à qui va la saisie)
+  get mise6() { const M = this.jeu.mise; return M && M.actif ? M : null; }
+  get saisisseur() { return this.mise6 || this.habill; }
   // ce que la mission 3 attend sur l'ordinateur (l'appli mise en évidence), ou null
   // (Gamma 2 d'abord : le DAE des palox avant de partir, une fois la fiche Viticode envoyée si le bulletin est là ; au
   // retour, accuser réception de celui de l'imprimerie ; puis Vitisoft)
   aFaireHabill() {
-    const H = this.habill;
+    const H = this.habill, M = this.mise6;
+    if (M) return M.intervAFaire ? { app: 'vitisoft', quoi: 'interv' } : null; // (la mission 6)
     if (!H) return null;
     if (H.daeAFaire && !(H.bulletin && !H.envoye)) return { app: 'gamma', quoi: 'dae' };
     if (H.apurerAFaire) return { app: 'gamma', quoi: 'apurer' };
@@ -671,7 +677,9 @@ export class PC {
   consigneHabill() {
     const H = this.habill, X = HX.interv, K = X.consigne;
     let t = '';
-    if (H.intervAFaire) t = this.vue !== 'interventions' ? K.menu : H.brouillon ? K.saisie((X.palox * X.parPalox).toLocaleString('fr-FR')) : K.liste;
+    const M = this.mise6, K6 = MX.interv.consigne;
+    if (M) t = M.intervAFaire ? (this.vue !== 'interventions' ? K6.menu : M.brouillon ? K6.saisie : K6.liste) : M.interv && M.etape === 'fin' ? K6.fait : ''; // (la mission 6)
+    else if (H.intervAFaire) t = this.vue !== 'interventions' ? K.menu : H.brouillon ? K.saisie((X.palox * X.parPalox).toLocaleString('fr-FR')) : K.liste;
     else if (H.apurerAFaire) t = K.gamma;
     else if (H.daeAFaire) t = HX.dae.consigne.vitisoft; // (le DAE se fait dans Gamma 2, pas dans Vitisoft)
     else if (H.etape === 'fin' && H.interv) t = K.fait;
@@ -680,7 +688,7 @@ export class PC {
   // les vues de Vitisoft de l'habillage, ou ''
   vueHabill() { return this.vue === 'produits' ? this.habillStock() : this.vue === 'interventions' ? this.interventions() : ''; }
   actionInterv(a) {
-    const H = this.habill, [nom, x] = a, X = HX.interv;
+    const H = this.saisisseur, [nom, x] = a, X = this.mise6 ? MX.interv : HX.interv;
     const refus = t => { son.jouer('erreur'); this.toast(t); };
     if (nom === 'iv-nouvelle') { const r = H.nouvelleIntervention(); if (r) refus(r); }
     else if (nom === 'iv-mode' || nom === 'iv-preleve' || nom === 'iv-final') H.reglerInterv(nom.slice(3), x);
@@ -704,13 +712,13 @@ export class PC {
   // Interventions (le chemin du SAV : Produits / Gestion des stocks / Interventions) : la saisie (pendant la mission 3),
   // et la liste
   interventions() {
-    const H = this.habill, X = HX.interv, L = X.l, B = H.brouillon, nb = n => n.toLocaleString('fr-FR');
-    const lignes = H.interventions().map(([n, d, t, p, f, q]) => `<tr><td data-l="${esc(L.numero)}"><b>${n}</b></td><td data-l="${esc(L.date)}">${d}</td><td data-l="${esc(L.titreChamp)}">${esc(t)}</td>
+    const H = this.saisisseur, X = HX.interv, L = X.l, B = H.brouillon, nb = n => n.toLocaleString('fr-FR');
+    const lignes = this.habill.interventions().map(([n, d, t, p, f, q]) => `<tr><td data-l="${esc(L.numero)}"><b>${n}</b></td><td data-l="${esc(L.date)}">${d}</td><td data-l="${esc(L.titreChamp)}">${esc(t)}</td>
       <td data-l="${esc(L.preleve)}">${esc(p)}</td><td data-l="${esc(L.final)}">${esc(f)}</td><td data-l="${esc(L.quantite)}" class="n">${nb(q)}</td></tr>`).join('');
     const liste = `<table class="vs-grille"><caption>${esc(L.liste)}</caption>
       <thead><tr><th>${esc(L.numero)}</th><th>${esc(L.date)}</th><th>${esc(L.titreChamp)}</th><th>${esc(L.preleve)}</th><th>${esc(L.final)}</th><th class="n">${esc(L.quantite)}</th></tr></thead><tbody>${lignes}</tbody></table>`;
     const ajouter = H.etape === 'jour' && !H.interv && !B ? `<p class="po-bas"><button class="vs-bt vert gros${H.intervAFaire ? ' guide' : ''}" data-a="iv-nouvelle">${esc(L.ajouter)}</button></p>` : '';
-    return `<p class="vs-chemin">${esc(L.chemin)}</p><h2>${esc(L.titre)}</h2>${B ? this.intervSaisie() : ajouter}${liste}`;
+    return `<p class="vs-chemin">${esc(L.chemin)}</p><h2>${esc(L.titre)}</h2>${B ? (this.mise6 ? this.interv6() : this.intervSaisie()) : ajouter}${liste}`;
   }
   // « Ajouter Intervention » : sur le stock principal (ou entre dépôts), le produit prélevé (ceux qui ont des TB) et la
   // quantité, le produit final ajouté (les mêmes vins, habillés), la date, le titre ; ce qu'il faut toucher ensuite mis en
@@ -725,6 +733,23 @@ export class PC {
     const qte = opt('iv-qte:-1', L.moins, false, g === 'moins') + `<span class="po-compte"><b>${nb(B.qte)}</b> ${esc(L.bouteilles)}</span>` + opt('iv-qte:1', L.plus, false, g === 'plus');
     const date = `<button class="on" disabled>${dateJeu(this.jour, 'chiffres')}</button>`;
     const titre = B.titre ? `<button class="on" disabled>${esc(X.titre)}</button>` : opt('iv-titre', L.vide, false, g === 'titre');
+    return `<section class="po-boite"><header>${esc(L.ajouter)}</header><div class="po-filtres">
+      ${rangee(L.ou, modes)}${B.mode === 'depots' ? `<p class="vs-note">${esc(L.depotsNote)}</p>` : ''}${rangee(L.preleve, preleves)}${rangee(L.quantite, qte)}${rangee(L.final, finals)}${rangee(L.date, date, true)}${rangee(L.titreChamp, titre)}</div>
+      <footer><button class="vs-bt" data-a="iv-annuler">${esc(L.annuler)}</button><button class="vs-bt vert${g === 'valider' ? ' guide' : ''}" data-a="iv-enregistrer">${esc(L.valider)}</button></footer></section>`;
+  }
+
+  // la mission 6 : « Ajouter Intervention », la mise en bouteille : le produit prélevé est le vin en cuve, le produit final
+  // ajouté les bouteilles tirées-bouchées (MISE.interv) ; les mêmes champs que l'habillage
+  interv6() {
+    const H = this.mise6, X = HX.interv, Y = MX.interv, L = X.l, B = H.brouillon, g = H.guideInterv, nb = n => n.toLocaleString('fr-FR');
+    const opt = (a, t, on, gd) => `<button class="${on ? 'on' : ''}${gd ? ' guide' : ''}" data-a="${a}">${esc(t)}</button>`;
+    const rangee = (t, c, fixe) => `<div class="po-filtre${fixe ? ' fixe' : ''}"><span>${esc(t)}</span><div class="po-opts">${c}</div></div>`;
+    const modes = opt('iv-mode:principal', L.principal, B.mode === 'principal', g === 'principal') + opt('iv-mode:depots', L.depots, B.mode === 'depots', false);
+    const preleves = Y.vracs.map(([id, nom, hl]) => opt('iv-preleve:' + id, `${nom} (${Y.hl(hl)})`, B.preleve === id, g === 'preleve' && id === 'clos')).join('');
+    const finals = this.habill.stock().map(([id]) => opt('iv-final:' + id, X.tb(id), B.final === id, g === 'final' && id === Y.final)).join('');
+    const qte = opt('iv-qte:-1', L.moins, false, g === 'moins') + `<span class="po-compte"><b>${nb(B.qte)}</b> ${esc(L.bouteilles)}</span>` + opt('iv-qte:1', L.plus, false, g === 'plus');
+    const date = `<button class="on" disabled>${dateJeu(this.jour, 'chiffres')}</button>`;
+    const titre = B.titre ? `<button class="on" disabled>${esc(Y.titre)}</button>` : opt('iv-titre', L.vide, false, g === 'titre');
     return `<section class="po-boite"><header>${esc(L.ajouter)}</header><div class="po-filtres">
       ${rangee(L.ou, modes)}${B.mode === 'depots' ? `<p class="vs-note">${esc(L.depotsNote)}</p>` : ''}${rangee(L.preleve, preleves)}${rangee(L.quantite, qte)}${rangee(L.final, finals)}${rangee(L.date, date, true)}${rangee(L.titreChamp, titre)}</div>
       <footer><button class="vs-bt" data-a="iv-annuler">${esc(L.annuler)}</button><button class="vs-bt vert${g === 'valider' ? ' guide' : ''}" data-a="iv-enregistrer">${esc(L.valider)}</button></footer></section>`;

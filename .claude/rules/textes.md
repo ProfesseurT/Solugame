@@ -54,3 +54,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (28/12/2026) `HABITANTS` : les treize habitants de l'îlot des Vendangeurs (ilot.js), à la fin ; aucun prénom déjà pris (le banc `ilot` le vérifie dans tout `src/`).
 
 (26/12/2026) `CAVEAU` (avant `TRAVAUX_DOMAINE`) : les visiteurs du caveau (travaux.js) ; en tête, ce qu'un vigneron doit relire. Ce qui a servi est gardé par rang : ajouter à la fin d'une liste, ne jamais retirer ni réordonner. `VITISOFT.menu` : « Caisse » sous Factures ; plus de `PORTES_ORDI.caisse.degust.icone`.
+
+(27/12/2026) `MISE` (la mission 6) : la fiction (L'Embouteillade, Fabien, Nina, 27 hL, six palox de 600) et Vitisoft, d'après les sources de `HABILLAGE.interv` : une intervention, un produit prélevé, un produit final ajouté ; ni dose, ni chiffre réglementaire. À faire relire par un vigneron. `HABILLAGE` : tout ce qui disait les palox au domaine dit les Caves.

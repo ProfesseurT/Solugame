@@ -35,3 +35,5 @@ Le jeu fini, pour l'essayer (03/12/2026 ; Teddy : « accéder au jeu terminé sa
 (27/12/2026) Les travaux du domaine (travaux.js) : une clé à part (`travaux`, `enregistrerTravaux`, `travauxSains` : rien que des nombres sous des clés courtes), dans `aGarder`, `exporter`, `lireExport` (un export d'avant : ceux de l'appareil restent), `importer`, `toutEffacer` ; un essai (`?fin`) : en mémoire.
 
 (26/12/2026) Les travaux gardent aussi `d` (les visiteurs du caveau : ce qui a servi, la commande en attente, leurs factures ; travaux.js) ; absent d'une sauvegarde d'avant : vide.
+
+(27/12/2026) La mission 6 : `TOUTES` compte `mise` ; son état porte `vrac`, qui porte `portes` (main.js `reprendrePartie`) ; un état sans `vrac` se reprend quand même. La mission 3 garde `charge` ; une partie d'avant, sans ce champ, partie avec les palox : chargée. Le jeu fini : le mercredi 23 décembre, six missions gagnées.

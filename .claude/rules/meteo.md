@@ -60,3 +60,5 @@ Ensuite la semaine du 20 au 26 recommence (`CYCLE`). Les jours : `JOURS_METEO` ;
 - Pas faits : les abris de la gare routière et des chariots, l'abri à vélos de Solumatic, l'appentis de la tonnellerie, les parasols.
 - `ETAT.abri` : vrai quand on est dans une pièce (`heure(minutes, dedans)`) ; rendu.js n'y pose pas la teinte de l'heure.
 - Banc `meteo` (3 bis) : sous le hangar par temps de neige, les points blanchis (19 sur 146 000 ; 1 200 avant) et les flocons (0 ; une soixantaine avant).
+
+(27/12/2026) Tant que la mise en bouteille n'est pas notée, le jour même est sec (main.js `meteo.c.sec`) : tout se passe dans la cour.

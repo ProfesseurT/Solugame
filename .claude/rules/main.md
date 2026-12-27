@@ -111,3 +111,5 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 (26/12/2026, la maquette : maquette.md) `poserMaquette`, `ETAT_M` au début de `demarrer` ; `choisirMission` (la réglette et la maquette : le nom, le grand bouton), `missionDuBouton`, `boutonJouer` ; `boucle` : à l'accueil, le monde n'est dessiné que le temps de la sonde (`PLAN` : la cour du domaine ; les plans qui défilaient et `CL.plan` sont retirés).
 
 27/12/2026 : `Electrique` (les voitures électriques), `bornes` (bornes.md), `pretes`, `rendreEngin` (engins-pretes.md). Règle : un véhicule neuf passe par `voitureProche` (ou `carProche`, `veloProche`) ; le banc `tousvehicules` échoue sinon.
+
+(27/12/2026) Mission 6 : `mise`, `jeu.miseMonde`, `jourMise`, `lancerMise`, `CL.versMission6`. `jeu.caves` : le chargement et le déchargement aux Caves (missions 3 et 6), sa caméra posée au fond du dépôt (`vueDepot`, par `souterrain.vue`) ; `jouer(o)` sert aussi au bord de l'allée. Les palox des Caves sont dessinés ici tant que souterrain.js n'a pas `vuPalox`. `mise.jeu` (« Stop ! », « La retirer ! ») passe avant tout le reste dans `agir` et `toucher`, pendant un geste.

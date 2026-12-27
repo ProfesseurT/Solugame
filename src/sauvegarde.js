@@ -10,7 +10,7 @@
 // portes ouvertes (mission 4) : le nombre de parties (le tirage des commandes) et le meilleur service.
 // Rejouer une mission recharge la page (tout repart de zéro, sans rien oublier de remettre) et la lance aussitôt (aLancer).
 // Le jeu fini, pour l'essayer (Teddy, 03/12/2026 : « accéder au jeu terminé sans avoir à refaire tout le jeu, avec et sans
-// les missions cachées ») : l'adresse ?fin (les cinq missions gagnées, les douze prospects à découvrir) ou ?fin=tout (les
+// les missions cachées ») : l'adresse ?fin (les six missions gagnées, les douze prospects à découvrir) ou ?fin=tout (les
 // douze aussi : rencontrés, commandes signées, livrées, facturées ; restaurateurs.js : toutFait). Un bac à sable (essai) :
 // rien n'est lu ni écrit dans le navigateur (la partie de l'appareil, ses missions gagnées, ses prospects, sa caisse restent
 // tels quels) ; les missions se lisent toutes gagnées ; la page rechargée redonne le jeu fini tout neuf (une mission rejouée

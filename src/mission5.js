@@ -64,7 +64,7 @@ export const AU_CHAI = { x: -86.5, z: -52.5 };
 export const RECUL = { x: -86.9, z: -44.3, h: -0.38 };
 export const POMPE = { x: -78.4, z: -54.9 };
 // la pompe à vin sur son chariot (la même que celle de la halle, monde.js) : moteur rouge, corps inox, coffret, bouton vert
-function pompe() {
+export function pompe() {
   const FER = '#3b3d44', INOX = '#c3c8cc', L = [B(0.9, 0.05, 0.5, FER, 0, 0.3, 0), B(0.05, 0.25, 0.05, FER, 0.38, 0.17, 0)];
   for (const z of [-0.28, 0.28]) L.push(C(0.15, 0.15, 0.06, 10, '#1e1e22', -0.28, 0.15, z, 'z'), C(0.06, 0.06, 0.07, 8, '#9aa1a8', -0.28, 0.15, z, 'z'));
   L.push(C(0.17, 0.17, 0.44, 12, '#c0392b', 0.1, 0.52, 0, 'x'), C(0.14, 0.14, 0.22, 12, INOX, -0.24, 0.5, 0, 'x'), C(0.05, 0.05, 0.16, 8, INOX, -0.24, 0.66, 0));
@@ -74,7 +74,7 @@ function pompe() {
 }
 
 // Un tuyau souple le long de points (monde) ; voir(k) : déroulé de 0 (rien) à 1 (jusqu'au bout)
-function tuyau(pts, r = 0.045, c = '#b8543a') {
+export function tuyau(pts, r = 0.045, c = '#b8543a') {
   const courbe = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.25);
   const n = Math.max(8, Math.round(courbe.getLength() * 3)), rad = 6;
   const g = compacter(teinter(new THREE.TubeGeometry(courbe, n, r, rad, false), c, T.lisse));

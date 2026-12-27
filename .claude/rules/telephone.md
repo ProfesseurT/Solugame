@@ -29,3 +29,5 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 (26/12/2026) L'appli Missions : les cinq missions, rien d'autre. Les travaux du domaine ajoutés au tableau du chai sont une rubrique de Ma journée (travaux.js `tachesBureau`, dans `bureau` et `bureauJours`, avant les prospects ; l'ordinateur aussi) ; les actions `tv-...` vont à `jeu.travaux.action`, puis l'écran se redessine (sauf « Y aller »).
 
 (26/12/2026, Teddy) L'écran Tournée : ce qu'il y a à faire (« Démarrer la tournée », le bon de livraison, la consigne) en haut, le détail des arrêts dessous. Banc `souple`.
+
+(27/12/2026) Mission 6 : le fil `mise` (L'Embouteillade) et la carte du bureau (`v6-appel`) ; en cours, elle passe devant celle de la mission 5. L'app Missions : six missions.

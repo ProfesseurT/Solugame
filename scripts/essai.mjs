@@ -110,7 +110,7 @@
 //             P : l'interface cachée puis revenue, le monde figé, tourner au doigt et au clavier, la carte postale à la
 //             bonne taille, ni noire ni unie, à pied, au volant, la nuit, dans une pièce) ; partager (la feuille de partage
 //             avec le fichier, sinon le téléchargement et le texte copié), les événements du carnet de succès ; la carte de
-//             chacune des cinq missions gagnées ; la ligne iPhone des Réglages ; à 390x844 et à 1280x800
+//             chacune des six missions gagnées ; la ligne iPhone des Réglages ; à 390x844 et à 1280x800
 //   photo     captures en jeu à des endroits fixes (domaine, route, bourg, place, personnage de près)
 //   lissage-coeur  le cœur du monde (le domaine, le bourg, les Grands Champs, les vignes ; 09/12/2026) : le décor coupé à
 //             0,5 et 1,2 m du sol, comparé aux boîtes de collisions (aucun mur, pile, if ou grille où l'on entre, les vélos
@@ -440,7 +440,7 @@ if (process.env.MUSIQUE) { await serveurMusique(); await ev(B => CL.son.musique.
 
 if (scenario === 'accueil') {
   // L'accueil et l'identité « La maquette » (26/12/2026 ; index.html, en tête du CSS ; maquette.js) : la maquette dessinée, le
-  // nom, le grand bouton, la réglette des cinq missions, une mission fermée choisie, les liens, la prévente ; rien ne déborde, les cibles font 44 px, les contrastes tiennent, le
+  // nom, le grand bouton, la réglette des six missions, une mission fermée choisie, les liens, la prévente ; rien ne déborde, les cibles font 44 px, les contrastes tiennent, le
   // focus se voit, Entrée lance, l'accueil s'efface dans le jeu.
   await new Promise(r => setTimeout(r, 600));
   await capture('accueil-tot');
@@ -471,8 +471,8 @@ if (scenario === 'accueil') {
   ok(v.aria === 'Tournée générale' && v.logoBox.l >= 0 && v.logoBox.r <= v.large && v.logoBox.b <= v.logoBox.h && /Atkinson/.test(v.police), `le nom du jeu, en attendant la maquette : dans l'écran (de ${v.logoBox.l.toFixed(0)} à ${v.logoBox.r.toFixed(0)} px sur ${v.large}), au-dessus du pupitre`);
   ok(v.pret && v.maq && v.maq.clair > 300 && v.maq.herbe > 40 && v.maq.appels <= 30 && v.maq.tri < 100000, `la maquette est dessinée : ${JSON.stringify(v.maq)}`);
   ok(v.jouer[0] === 'Jouer' && v.jouer[1] === 'Mission 1 : La tournée de Noël' && !v.jouer[2], `le grand bouton, prêt : « ${v.jouer[0]} », « ${v.jouer[1]} »`);
-  ok(v.mi.length === 5 && v.mi.map(m => m[0]).join() === 'tournee,traitement,habillage,portes,vrac' && v.mi.map(m => m[1]).join() === '8,9,10,19,21' && v.mi.every(m => m[2] && m[3])
-    && !v.mi[0][4] && v.mi[0][6] && v.mi.slice(1).every(m => m[4] && m[5]), `la réglette des cinq missions (${v.mi.map(m => `${m[1]} déc. ${m[2]}, ${m[3]}`).join(' ; ')}) : la première à jouer, les quatre autres fermées`);
+  ok(v.mi.length === 6 && v.mi.map(m => m[0]).join() === 'tournee,traitement,habillage,portes,vrac,mise' && v.mi.map(m => m[1]).join() === '8,9,10,19,21,22' && v.mi.every(m => m[2] && m[3])
+    && !v.mi[0][4] && v.mi[0][6] && v.mi.slice(1).every(m => m[4] && m[5]), `la réglette des six missions (${v.mi.map(m => `${m[1]} déc. ${m[2]}, ${m[3]}`).join(' ; ')}) : la première à jouer, les cinq autres fermées`);
   ok(v.petites.length === 0 && v.cibles.length >= 9, `les ${v.cibles.length} cibles de l'accueil font 44 px au moins${v.petites.length ? ' ; trop petites : ' + JSON.stringify(v.petites) : ''}`);
   ok(v.dehors.length === 0, `rien ne sort de l'écran en largeur${v.dehors.length ? ' : ' + v.dehors.join(', ') : ''}`);
   if (v.large === 390 && v.haut === 844) ok(v.defile <= 1, `au téléphone tenu debout (390 x 844), tout l'accueil tient sans défiler (${v.defile} px de trop)`);
@@ -3014,9 +3014,9 @@ if (scenario === 'partage') {
   ok(pi.e > 8, `la photo d'intérieur n'est pas unie (clarté ${pi.m}, contraste ${pi.e})`);
   await ev(() => { CL.partage.fermer(); CL.appareil.fermer(); });
 
-  // la carte d'une mission gagnée : « Partager » sur la carte de fin, pour chacune des cinq
+  // la carte d'une mission gagnée : « Partager » sur la carte de fin, pour chacune des six
   await ev(() => { CL.teleporter(-93, -50, 2.4); CL.step(40); CL.jeu.minutes = 24 * 60 + 15 * 60 + 20; CL.step(20); });
-  const fins = { tournee: 'finDemo', traitement: 'finMission2', habillage: 'finMission3', portes: 'finMission4', vrac: 'finMission5' }, faites = [];
+  const fins = { tournee: 'finDemo', traitement: 'finMission2', habillage: 'finMission3', portes: 'finMission4', vrac: 'finMission5', mise: 'finMission6' }, faites = [];
   for (const [id, f] of Object.entries(fins)) {
     await ev(f => { CL.jeu[f](); }, f);
     const bt = await ev(() => { const b = document.getElementById('fin-partage'); return !document.getElementById('fin').hidden && !b.hidden && b.offsetParent ? b.textContent : null; });
@@ -3032,7 +3032,7 @@ if (scenario === 'partage') {
     const reste = await ev(() => !document.getElementById('fin').hidden); if (!reste) console.log('    la carte de fin a disparu');
     await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; });
   }
-  ok(faites.length === 5, `la carte d'une mission gagnée (1080 x 1350, ni noire ni unie, son texte et le lien) : ${faites.join(', ')}`);
+  ok(faites.length === 6, `la carte d'une mission gagnée (1080 x 1350, ni noire ni unie, son texte et le lien) : ${faites.join(', ')}`);
   // finie dans une pièce (le bureau du chai) : le domaine vu des vignes, et la caméra du jeu revient à sa place
   await ev(() => { CL.auLit(); CL.step(40); });
   const ca = await etat(); await ev(() => { CL.jeu.finMission3(); document.getElementById('fin-partage').click(); });
@@ -3599,7 +3599,7 @@ if (scenario === 'partie') {
     CL.jeu.minutes = 1440 + 10 * 60; CL.step(5); CL.sauver(); CL.restos.sauver(); CL.jeu.tel.ouvrir('reglages');
   });
   await ev(() => document.querySelector('#app [data-a="partie"]').click()); v = await vue();
-  ok(v.ouvert && /1 mission gagnée sur 5/.test(v.etat) && /en cours/.test(v.etat), `depuis les Réglages du téléphone : « ${v.etat} »`);
+  ok(v.ouvert && /1 mission gagnée sur 6/.test(v.etat) && /en cours/.test(v.etat), `depuis les Réglages du téléphone : « ${v.etat} »`);
   await capture('partie-choix');
   const cap0 = await ev(() => { const p = CL.jeu.joueur.pos; return [p.x, p.z, CL.jeu.tel.ouvert]; });
   await page.focus('#mp-texte'); await page.keyboard.type('zt e'); await ev(() => CL.step(30));
@@ -8951,9 +8951,9 @@ if (scenario === 'portes') {
   await new Promise(res => setTimeout(res, 1500));
   r = await ev(() => {
     const q = s => document.querySelector(s), log = [], mi = q('.mi[data-m="portes"]');
-    // (12/12/2026 : cinq cartes, la cinquième, le vin en vrac, ouverte puisque la mission 4 est gagnée)
+    // (12/12/2026 : six cartes, la cinquième, le vin en vrac, ouverte puisque la mission 4 est gagnée)
     log.push([`l'accueil : cinq cartes, la quatrième (les portes ouvertes, le 19 décembre) ouverte et gagnée ; « Continuer » (${q('#jouer-s').textContent})`,
-      document.querySelectorAll('.mi').length === 5 && !!mi && !mi.disabled && mi.classList.contains('gagnee') && mi.textContent.includes('19') && mi.textContent.includes('portes ouvertes') && q('#jouer-t').textContent === 'Continuer' && q('#jouer-s').textContent.includes('portes ouvertes')]);
+      document.querySelectorAll('.mi').length === 6 && !!mi && !mi.disabled && mi.classList.contains('gagnee') && mi.textContent.includes('19') && mi.textContent.includes('portes ouvertes') && q('#jouer-t').textContent === 'Continuer' && q('#jouer-s').textContent.includes('portes ouvertes')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -15414,7 +15414,7 @@ if (scenario === 'fin') {
   // Le jeu fini, pour l'essayer (Teddy, 03/12/2026 : « accéder au jeu terminé sans avoir à refaire tout le jeu, avec et sans
   // les missions cachées » ; sauvegarde.js : ESSAI ; mission4.js : partieFin ; restaurateurs.js : toutFait ; main.js :
   // finDuJeu). La partie de l'appareil d'abord (une mission gagnée, une partie en cours, des prospects, un meilleur service) ;
-  // l'adresse ?fin : l'accueil (les cinq missions gagnées, « Jouer · Le jeu fini »), le mardi d'après les portes ouvertes,
+  // l'adresse ?fin : l'accueil (les six missions gagnées, « Jouer · Le jeu fini »), le mercredi d'après les portes ouvertes,
   // 8 h (12/12/2026 : le lundi, la mission 5, le vin en vrac, livrée et bouclée), la mission 4 bouclée comme une partie
   // jouée jusqu'au bout (les valeurs d'une partie du banc lendemain : 34 tickets
   // dont 24 de Marc, la dégustation facturée en 35, le matériel rendu, le merci parti ; la cour revenue, la remorque et le
@@ -15439,7 +15439,7 @@ if (scenario === 'fin') {
     const jour = Math.floor(J.minutes / 1440), h = J.minutes % 1440, T = K.tickets, marc = T.filter(t => t.par === 'marc').length, S = Q.stats;
     const V5 = CL.vrac;
     log.push([`le ${Q.date}, ${J.heureTxt} (jour ${jour}) ; la mission 4 bouclée (${Q.etape}), le jour J le ${Q.dateJ} ; la mission 5 bouclée (${V5.etape}, ${V5.facture}) ; « ${q('#objectif').textContent} »`,
-      q('#accueil').hidden && jour === 14 && h >= 480 && h < 490 && Q.actif && Q.etape === 'libre' && Q.jourJ === 11 && q('#objectif').textContent.includes('finies') && J.enCoursId === 'vrac'
+      q('#accueil').hidden && jour === 15 && h >= 480 && h < 490 && Q.actif && Q.etape === 'libre' && Q.jourJ === 11 && q('#objectif').textContent.includes('finies') && J.enCoursId === 'mise' && CL.mise.etape === 'libre' && CL.mise.interv && CL.mise.posee && CL.souterrain.neufsN === 6 && !CL.camion6.groupe.visible
       && V5.etape === 'libre' && V5.livree && V5.transmise && V5.drm && V5.dae === 'fait' && V5.facture === 'F-2026-0169']);
     log.push([`comme une mission 4 jouée jusqu'au bout : ${T.length} tickets (dont ${marc} de Marc, F-2026-0134 à ${Q.numero(T.length)}), la dégustation facturée (${Q.degust.facture && Q.numero(Q.degust.facture.n)}, ${Q.nBouteilles} bouteilles), le matériel ${Q.materiel}, le merci parti, les invitations et les trois livraisons faites`,
       T.length === 34 && marc === 24 && T.slice(0, 10).every((t, k) => t.par === 'joueur' && t.client === CL.PORTES_CLIENTS[k]) && T.every((t, k) => t.n === k + 1) && Q.degust.facture?.n === 35 && Q.nBouteilles === 5
@@ -15448,13 +15448,13 @@ if (scenario === 'fin') {
     log.push([`la cour revenue : le décor des portes ouvertes rangé, la remorque vide et le tracteur sous le hangar (la citerne de la mission 5 ôtée), le portable sur le bureau du chai, les ouvriers du parvis ne parlent plus de la fête (${P.c.cle(P.jour)})`,
       CL.fete.etat === 'normal' && !D.decor.visible && !R.attelee && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && Math.hypot(tr.x - L.tracteur.x, tr.z - L.tracteur.z) < 1 && !CL.mRem.citerne.groupe.visible
       && CL.monde.portableBureau.visible && P.c.cle(P.jour) === 'libre']); // (le mardi : la fête n'est plus le sujet du jour, main.js : cle)
-    log.push([`au domaine, à pied ; les ventes du jour à zéro (${J.ventes}) ; les débuts des missions (${JSON.stringify(J.journees.instantane())})`, !J.auVolant && Math.hypot(J.joueur.pos.x - L.depart.x, J.joueur.pos.z - L.depart.z) < 1.5 && J.ventes === 0 && J.journees.debut('tournee') === 0 && J.journees.debut('portes') === 3 && J.journees.debut('vrac') === 13]);
+    log.push([`au domaine, à pied ; les ventes du jour à zéro (${J.ventes}) ; les débuts des missions (${JSON.stringify(J.journees.instantane())})`, !J.auVolant && Math.hypot(J.joueur.pos.x - L.depart.x, J.joueur.pos.z - L.depart.z) < 1.5 && J.ventes === 0 && J.journees.debut('tournee') === 0 && J.journees.debut('portes') === 3 && J.journees.debut('vrac') === 13 && J.journees.debut('mise') === 14]);
     // (12/12/2026) l'habillage noté dans Vitisoft : l'intervention, le stock du Clos 2025 habillé, moins ce que la caisse et la
     // dégustation ont vendu (la vente décompte le stock)
     const H = CL.habillage, vendu = [...T, Q.degust.facture].reduce((n, t) => n + t.lignes.reduce((m, [id, x]) => m + (id === 'clos2025' ? x : 0), 0), 0);
-    const SC = H.stock().find(s => s[0] === 'clos2025'), I = H.interventions()[0], html = J.pc.habillStock();
-    log.push([`l'habillage noté dans Vitisoft : ${I[0]} du ${I[1]}, ${I[4]} bouteilles du Clos 2025 ; le stock, ${SC[3]} habillées (3 600 moins ${vendu} vendues), ${SC[2]} nues ; rien à faire au portable`,
-      H.intervFaite && !H.intervAFaire && I[0] === 'INT-0042' && I[1] === '10/12/2026' && I[5] === 3600 && SC[2] === 5 && vendu > 0 && SC[3] === 3600 - vendu && html.includes('vs-ok') && !J.pc.aFaireHabill()]);
+    const SC = H.stock().find(s => s[0] === 'clos2025'), I6 = H.interventions()[0], I = H.interventions()[1], html = J.pc.habillStock();
+    log.push([`l'habillage noté dans Vitisoft : ${I[0]} du ${I[1]}, ${I[4]} bouteilles du Clos 2025 ; le stock, ${SC[3]} habillées (3 600 moins ${vendu} vendues), ${SC[2]} nues ; rien à faire au portable ; la mise en bouteille de la mission 6 au-dessus (${I6[0]} du ${I6[1]}, ${I6[5]})`,
+      I6[0] === 'INT-0043' && I6[1] === '22/12/2026' && I6[5] === 3600 && H.stock().find(s => s[0] === 'closBlanc')[2] >= 3600 && H.intervFaite && !H.intervAFaire && I[0] === 'INT-0042' && I[1] === '10/12/2026' && I[5] === 3600 && SC[2] === 5 && vendu > 0 && SC[3] === 3600 - vendu && html.includes('vs-ok') && !J.pc.aFaireHabill()]);
     return log;
   };
   // Brigitte, l'adjointe aux fêtes (la mairie, du lundi au vendredi) : ce que dit l'étiquette à côté d'elle, à 9 h 30
@@ -15470,8 +15470,8 @@ if (scenario === 'fin') {
   await page.goto(ADR('fin'), { waitUntil: 'load', timeout: 120000 }); await attendre();
   let r = await ev(() => {
     const q = s => document.querySelector(s), log = [], M = [...document.querySelectorAll('.mi')];
-    log.push([`?fin, l'accueil : « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} » ; les cinq missions gagnées, ouvertes ; « Rejouer la caisse », sans le meilleur service de l'appareil`,
-      q('#jouer-t').textContent === 'Jouer' && q('#jouer-s').textContent === 'Le jeu fini : les prospects à découvrir' && M.length === 5 && M.every(b => b.classList.contains('gagnee') && !b.disabled)
+    log.push([`?fin, l'accueil : « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} » ; les six missions gagnées, ouvertes ; « Rejouer la caisse », sans le meilleur service de l'appareil`,
+      q('#jouer-t').textContent === 'Jouer' && q('#jouer-s').textContent === 'Le jeu fini : les prospects à découvrir' && M.length === 6 && M.every(b => b.classList.contains('gagnee') && !b.disabled)
       && !q('#mi-caisse').hidden && q('#mi-rec').hidden && CL.SAUVE.essai === 'fin' && CL.SAUVE.partie === null && CL.restos.rencontres.length === 0]);
     return log;
   });
@@ -15491,7 +15491,7 @@ if (scenario === 'fin') {
     const J = CL.jeu, q = s => document.querySelector(s), log = [];
     q('#poche').click(); J.tel.action('ouvrir:missions'); CL.step(2);
     const a = q('#app').textContent, g = (a.match(/Gagnée ✓/g) || []).length;
-    log.push([`l'app Missions : les cinq gagnées (${g}), chacune à rejouer ; pas de ligne « Hors mission » (aucun prospect rencontré)`, g === 5 && document.querySelectorAll('#app [data-a^="rejouer:"]').length === 6 && !a.includes('Hors mission')]);
+    log.push([`l'app Missions : les six gagnées (${g}), chacune à rejouer ; pas de ligne « Hors mission » (aucun prospect rencontré)`, g === 6 && document.querySelectorAll('#app [data-a^="rejouer:"]').length === 7 && !a.includes('Hors mission')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -15499,7 +15499,7 @@ if (scenario === 'fin') {
   r = await ev(new Function(`
     const J = CL.jeu, log = []; J.tel.basculer(); CL.step(2);
     const b = (${BRIGITTE.toString()})();
-    log.push(['les prospects à découvrir : Brigitte, à la mairie, le lundi à 9 h 30 : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Présenter nos vins') && CL.restos.liste.every(r => r.statut === 'inconnu') && CL.mission.extras.length === 0]);
+    log.push(['les prospects à découvrir : Brigitte, à la mairie, le mercredi à 9 h 30 : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Présenter nos vins') && CL.restos.liste.every(r => r.statut === 'inconnu') && CL.mission.extras.length === 0]);
     // rien ne s'écrit : la sauvegarde de toutes les 4 s, quitter la page
     for (let k = 0; k < 60 * 12; k++) CL.step(1);
     CL.sauver(); dispatchEvent(new Event('pagehide'));
@@ -15549,9 +15549,9 @@ if (scenario === 'fin') {
   r = await ev(() => {
     const J = CL.jeu, log = [];
     CL.step(60);
-    log.push([`rejouée depuis le téléphone : la mission 1 tout de suite (${J.enCoursId}, ${CL.mission.etape}), l'adresse gardée (${location.search}), toujours un essai, les cinq gagnées, les douze prospects livrés`,
+    log.push([`rejouée depuis le téléphone : la mission 1 tout de suite (${J.enCoursId}, ${CL.mission.etape}), l'adresse gardée (${location.search}), toujours un essai, les six gagnées, les douze prospects livrés`,
       document.querySelector('#accueil').hidden && J.enCoursId === 'tournee' && CL.mission.etape !== 'libre' && location.search.includes('fin=tout') && CL.SAUVE.essai === 'tout'
-      && Object.keys(CL.SAUVE.gagnees).length === 5 && CL.restos.signees.length === 12]);
+      && Object.keys(CL.SAUVE.gagnees).length === 6 && CL.restos.signees.length === 12]);
     for (let k = 0; k < 60 * 8; k++) CL.step(1);
     CL.sauver(); dispatchEvent(new Event('pagehide'));
     return log;
@@ -15571,6 +15571,198 @@ if (scenario === 'fin') {
   for (const [msg, c] of r) ok(c, msg);
 }
 
+if (scenario === 'embouteillage') {
+  // La mission 6 « La mise en bouteille » (27/12/2026 ; mission6.js, embouteilleuse.js), par le vrai chemin, en trois parties
+  // qu'on lance ensemble ou seules (PARTIE=matin|caves|reprises) :
+  // matin : au réveil du mardi 22 décembre, le message ; avant 8 h, Fabien ne répond pas ; l'appel ; les matières sèches, le
+  //   vin (personne ne boit) ; le camion jamais avant 9 h 30, son passage dégagé de bout en bout, les voitures le voient ; guidé,
+  //   « Stop ! » trop tôt, puis au poil ; le tuyau, la pompe, la ligne, les bouteilles mal bouchées, le camion replié au bord de
+  //   la route ; captures ; caves : la remorque (refusée au van), Nina charge, le camion s'en va, le pont et les Caves en conduite
+  //   assistée, Nadège range, Vitisoft et ses refus, la carte de fin, la nuit ; reprises : chaque étape enregistrée et reprise,
+  //   une partie finie à cinq missions, les nuits.
+  // DEFAUT=tot|stop|passage|bouchon (matin), caves|refus|perdue (caves), sauve|nuit (reprises) : un défaut remis, le banc le voit
+  const DEF = process.env.DEFAUT || '', PARTS = (process.env.PARTIE || 'matin,caves,reprises').split(',');
+  const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  const pre = def => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!window.FIGE_ });
+    const q = s => document.querySelector(s), J = CL.jeu, M = CL.mise;
+    window.T6 = {
+      q, obj: () => q('#objectif')?.textContent || '', dit: () => [J.hud.ligne, ...J.hud.file].filter(Boolean).map(x => x.txt).join(' / '),
+      vide() { J.hud.vider(); }, toast: () => q('#pc .pc-toast')?.textContent || '',
+      jusqua(but, max = 60 * 90) { let n = 0; for (; n < max && !but(); n++) CL.step(1); return n; },
+      clic(s) { const b = q('#pc ' + s); if (!b) throw new Error('absent du portable : ' + s); b.click(); CL.step(2); },
+      rouler(but, max = 60 * 240) {
+        const C = CL.ctrl; let t = 0, chocs = 0, butees = 0, arret = 0, cede = 0, ou = ''; C.id = 1; C.jx = 0; C.jy = 0;
+        for (let k = 0; k < max && !but(); k++) {
+          CL.step(1); t += 1 / 60;
+          for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
+          if (CL.tr.chocVu > 0.15) { chocs++; ou = ou || ` ; choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}`; }
+          if (CL.attelage.bute) butees++;
+          if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) { arret += 1 / 60; if (CL.pilote.cede) cede += 1 / 60; } else { arret = 0; cede = 0; }
+          if (arret - Math.min(cede, 30) > 12) break;
+        }
+        C.id = null; return { t: Math.round(t), chocs, butees, ok: but(), ou: ou + (but() ? '' : ` ; arrêté en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}`) };
+      },
+      monter(g) { const v = CL.vehicule(g), p = v.p.pos; CL.teleporter(p.x + Math.cos(v.p.h) * 2.4, p.z - Math.sin(v.p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); return J.auVolant && J.veh.genre === g; },
+      ici(x, z, h, k) { CL.teleporter(x, z, h); CL.step(4); const o = M.offre; return !!o && o.k === k; },
+      bureau() { const B = J.lieux.bureau; CL.teleporter(B.dehors.x - 0.6, B.dehors.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3); CL.teleporter(B.devant.x, B.devant.z, Math.PI / 2); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(25); return J.pc.ouvert; },
+      // reprise : la partie enregistrée, relancée comme « Continuer »
+      reprendre(P) { if (J.auVolant) { CL.tr.v = 0; CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); } CL.SAUVE.enregistrer(JSON.parse(JSON.stringify(P))); CL.lancer('reprendre'); CL.step(8); T6.vide(); },
+    };
+    window.FIGE_ = true;
+    if (def === 'tot') Object.defineProperty(M, 'joignable', { get: () => true });
+    if (def === 'stop') M.toucher = () => true;
+    if (def === 'passage') for (const p of CL.RECUL6.Q) p[0] += 2.2;
+    if (def === 'bouchon') CL.camion6.retirer = () => {};
+    if (def === 'caves') CL.souterrain.montrerNeufs = () => {};
+    if (def === 'refus') M.verifierInterv = () => null;
+    if (def === 'perdue') { const g = CL.SAUVE.gagner; CL.SAUVE.gagner = id => (id === 'mise' ? 0 : g.call(CL.SAUVE, id)); }
+    if (def === 'sauve') { const i = M.instantane; M.instantane = function () { const o = i.call(this); delete o.faite; delete o.branche; return o; }; }
+    if (def === 'nuit') Object.defineProperty(M, 'nuit', { get: () => null });
+  };
+  const jouer = async f => { const r = await ev(new Function('arg', `const J = CL.jeu, M = CL.mise, L = J.lieux, T = T6, E = CL.camion6, log = []; return (async () => { try { await (${f.toString()})(J, M, L, T, E, log); } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\\n')[1], false]); } return log; })();`)); for (const [msg, c] of r) ok(c, msg); };
+  const partie = async (nom, f) => { if (!PARTS.includes(nom)) return; console.log('-- ' + nom); await ev(() => { CL.SAUVE.fige = true; localStorage.clear(); }); await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre(); await ev(pre, DEF); await f(); };
+
+  await partie('matin', async () => {
+    await jouer((J, M, L, T, E, log) => {
+      CL.jouer(); CL.step(20); CL.versMission6(); CL.step(60 * 2);
+      log.push([`au réveil, le mardi 22 décembre à 7 h : la mission 6, un message (« ${T.obj()} ») ; la remorque rangée sous le hangar, sans la citerne`, M.etape === 'debut' && J.enCoursId === 'mise' && Math.floor(J.minutes / 1440) === 14 && J.minutes % 1440 < 430 && J.tel.notif === 'messages' && T.obj().includes('Embouteillade')
+        && !CL.attelage.attelee && !CL.mRem.citerne.groupe.visible]);
+      J.tel.ouvrir('messages'); J.tel.action('fil:mise'); CL.step(3); const fil = T.q('#app').textContent; J.tel.fermer(); CL.step(15);
+      log.push(['le message lu : le camion libre ce matin, ce qu\'il faut avoir prêt', M.lu && M.etape === 'jour' && fil.includes('décommandé') && fil.includes('bouchons') && fil.includes('8 h')]);
+      J.tel.ouvrir('bureau'); CL.step(2); const bt = T.q('#app .carte-a-faire.bureau button'); const t0 = bt?.textContent; M.appeler(J.tel); CL.step(10); J.tel.fermer();
+      log.push([`avant 8 h, Fabien ne répond pas : « ${t0} », le bouton éteint ; en attendant, « ${T.obj()} »`, t0 === 'Dès 8 h' && bt.disabled && !J.mission.appelEnCours && M.rdv === null && T.obj().includes('Comptez')]);
+      // les matières sèches, le vin
+      T.vide(); const a = T.ici(-98, -18.2, -1.5, 'verre'); CL.agir(); CL.finirGeste(); CL.step(10);
+      const P = CL.gens3.liste[2].p, b = T.ici(P.pos.x - 1.8, P.pos.z + 0.6, 1.7, 'vin'); CL.agir(); let bu = 0, leve = 0; T.jusqua(() => { bu = Math.max(bu, J.joueur.tVerre || 0); leve = Math.max(leve, P.verre || 0); return M.vin; });
+      CL.step(15);
+      log.push([`les matières sèches comptées, le vin regardé avec Marc : le verre levé, jamais bu (${bu.toFixed(2)}) ; « ${T.obj()} »`, a && b && M.verre && M.vin && leve === 1 && bu <= 1.16 && !P.verre && T.obj().includes('à partir de 8 h')]);
+      J.minutes = 14 * 1440 + 485; CL.step(10); T.vide();
+      const o8 = T.obj(); J.tel.ouvrir('bureau'); J.tel.action('v6-appel'); const enLigne = J.tel.app === 'appel' && J.mission.appelEnCours === 'mise'; T.jusqua(() => M.rdv !== null); J.tel.fermer();
+      log.push([`8 h : « ${o8} » ; l'appel, le rendez-vous pris pour ce matin`, o8.includes('Appelez Fabien') && enLigne && M.rdv === 14]);
+      // un van laissé dans l'allée : rentré à sa place
+      const van = CL.vehicule('van').p; van.placer(-89.6, -28, 0); CL.teleporter(-84, -52, 0);
+      const n = T.jusqua(() => M.camion === 'route' && !M.occupe); CL.step(10); const D = E.K.groupe.position;
+      log.push([`le camion au bout de l'allée (${J.heureTxt}, en ${Math.round(n / 60)} s), sur la route, vu des voitures ; le van laissé dans l'allée est rentré à sa place ; « ${T.obj()} »`, J.minutes % 1440 >= 570 && J.minutes % 1440 < 580 && E.groupe.visible && Math.abs(D.z - 8.2) < 1 && Math.abs(J.miseMonde.obstacles[0].x - D.x) < 0.1
+        && Math.hypot(van.pos.x - L.van.x, van.pos.z - L.van.z) < 0.5 && T.obj().includes('guidez-le')]);
+      // son passage, du bout de l'allée à sa place : rien de dur sous la remorque ni sous le tracteur
+      { const Q = CL.RECUL6, W = { x: 0, y: 0, z: 0 }, touche = new Set(); E.heurter(null);
+        for (let s = 0; s <= M.sGare + 0.01; s += 0.5) { Q.placer(E, s); const T0 = E.K.groupe.position; for (let z = -2; z <= 9; z += 0.5) for (const x of [-1.25, 1.25]) { E.monde(x, 0, z, W); if (CL.col.bloque(W.x, W.z, 0.12)) touche.add(`${W.x.toFixed(0)},${W.z.toFixed(0)}`); } for (const z of [0, 2, 3.4]) for (const x of [-1.2, 1.2]) { const X = T0.x + Math.cos(E.ht) * x + Math.sin(E.ht) * z, Z = T0.z - Math.sin(E.ht) * x + Math.cos(E.ht) * z; if (CL.col.bloque(X, Z, 0.12)) touche.add(`${X.toFixed(0)},${Z.toFixed(0)}`); } }
+        Q.placer(E, 0); E.heurter(CL.col);
+        log.push([`son passage dégagé de la route à la cour, le portail compris${touche.size ? ' : touche ' + [...touche].slice(0, 8).join(' ; ') : ''}`, touche.size === 0]); }
+      T.vide(); const g = T.ici(-85.4, -49.4, 0, 'guider'); CL.agir(); T.jusqua(() => M.scene === 'recule'); CL.step(6);
+      const W = { x: 0, y: 0, z: 0 }, stop = M.jeu && M.etiquetteJeu.t; CL.agir(); CL.step(3); const tot = T.dit(); const z0 = E.monde(0, 0, 0, W).z; CL.step(40); const z1 = E.monde(0, 0, 0, W).z;
+      log.push([`on le guide : « ${stop} » ; trop tôt, il continue (« ${tot} », ${Math.abs(z1 - z0).toFixed(1)} m de plus)`, g && stop === 'Stop !' && tot.includes('Déjà') && Math.abs(z1 - z0) > 0.4]);
+      window.VISE = T.jusqua(() => E.monde(0, 0, 0, W).z <= -47.15, 60 * 20);
+    });
+    await ev(() => CL.bench(1)); await capture('embouteillage-stop');
+    await jouer((J, M, L, T, E, log) => {
+      const W = { x: 0, y: 0, z: 0 }; CL.agir(); T.jusqua(() => M.camion === 'gare', 60 * 40); CL.step(20); E.monde(0, 0, 0, W);
+      log.push([`« Stop ! » aux plots : ${M.guidage} ; garé dans la cour (${W.x.toFixed(1)}, ${W.z.toFixed(1)}), le flanc ouvert, l'équipe descendue ; la grande porte du chai libre`, M.guidage === 'pile' && Math.abs(W.x + 88.7) < 0.3 && Math.abs(W.z + 47.4) < 0.3 && E.ouvert > 0.99 && CL.gens3.liste[4].etat === 'dehors' && CL.gens3.liste[5].etat === 'dehors'
+        && !CL.col.bloque(-80, -52, 0.8) && !CL.col.bloque(-83, -52, 0.8)]);
+      const Q = M.prise; T.vide(); const a = T.ici(Q.x - 0.3, Q.z - 1.4, 0, 'tuyau'); CL.agir(); CL.finirGeste(3000); CL.step(20);
+      log.push([`le tuyau branché, de la cuve à la pompe, de la pompe au camion ; « ${T.obj()} »`, a && M.branche && M.tuyaux.length === 2 && !!M.pompeM && T.obj().includes('pompe')]);
+      T.vide(); const b = T.ici(-78.6, -56, 0, 'pompe'), m0 = J.minutes; CL.agir(); const plans = new Set(); let max = 0;
+      T.jusqua(() => { if (M.cam) plans.add(M.cam[6]); max = Math.max(max, E.vides.count + E.pleines.count); return M.scene === 'retirer' && !!M.jeu; });
+      const R = E.ouRatee(W), S = new CL.Vecteur(R.x, R.y, R.z).project(CL.camera); window.M06 = m0;
+      log.push([`la ligne tourne : ${plans.size} vues, ${max} bouteilles à la fois ; une bouteille mal bouchée arrive, dans l'image (${S.x.toFixed(2)}, ${S.y.toFixed(2)}), « ${M.etiquetteJeu.t} »`, b && plans.size === 5 && max > 60 && Math.abs(S.x) < 0.8 && Math.abs(S.y) < 0.75 && M.etiquetteJeu.t === 'La retirer !']);
+    });
+    await ev(() => { CL.step(25); CL.bench(1); }); await capture('embouteillage-sortie');
+    await jouer((J, M, L, T, E, log) => {
+      let n = 0; T.jusqua(() => { if (M.jeu && (n = n + 1) % 40 === 0) CL.agir(); return M.faite && !M.occupe; }, 60 * 120); CL.step(20); const dm = J.minutes - M06;
+      const libre = []; for (let z = -52; z <= -10; z += 2) if (CL.col.bloque(-90, z, 1.2)) libre.push(z);
+      log.push([`les trois mal bouchées retirées (${M.retirees}), le succès ; ${Math.round(dm)} minutes ont passé ; six palox pleins au bord de l'allée ; le camion replié au bord de la route, la cour et le portail libres${libre.length ? ' : ' + libre : ''} ; « ${T.obj()} »`, M.retirees === 3 && CL.succes.niveau('bouchons') > 0 && dm > 145 && dm < 160
+        && M.decor.pleins.count === 6 && !M.decor.vides.visible && M.camion === 'bord' && E.ouvert < 0.01 && !libre.length && !M.tuyaux.length && T.q('#ticket').hidden && T.obj().includes('tracteur') && M.vehiculeVoulu.v === 'tracteur']);
+    });
+  });
+
+  await partie('caves', async () => {
+    await jouer((J, M, L, T, E, log) => {
+      CL.jouer(); CL.step(20); CL.versMission6(); CL.step(30); J.minutes = 14 * 1440 + 740;
+      M.reprendre({ ...M.instantane(), etape: 'jour', lu: true, rdv: 14, verre: true, vin: true, camion: 'bord', branche: true, faite: true }); CL.step(10); T.vide();
+      // au van : refusé
+      T.monter('van'); CL.tr.placer(-93.4, -13.5, 0); CL.step(30); const d = T.dit(); CL.tr.placer(L.van.x, L.van.z, L.van.h); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(10); T.vide(); J.minutes = 14 * 1440 + 745;
+      log.push([`au van devant la remorque : « ${d} »`, d.includes('tracteur') && !M.attelee]);
+      const m = T.monter('tracteur'), r = T.rouler(() => M.occupe);
+      log.push([`en tracteur jusqu'à la remorque (${r.t} s, ${r.chocs} choc${r.ou})`, m && r.ok && r.chocs === 0]);
+      let gerbe = true; const C = CL.ctrl; C.id = 1; const n = T.jusqua(() => { if (!J.auVolant) gerbe = false; return M.charge && !M.occupe; }, 60 * 200); C.id = null; CL.step(20);
+      log.push([`Marc attelle, Nina charge les six palox (${Math.round(n / 60)} s, doigt posé), on reste au volant ; le camion s'en va ; « ${T.obj()} »`, M.charge && gerbe && n < 60 * 110 && CL.mRem.palox.userData.vu.every(v => v) && M.attelee && !E.groupe.visible && M.camion === 'parti' && J.miseMonde.obstacles[0].x === 9999 && T.obj().includes('Caves du domaine')]);
+      T.vide(); const g = T.rouler(() => M.occupe);
+      log.push([`en conduite assistée par le pont jusqu'au dépôt des Caves (${g.t} s) : ${g.chocs} choc, ${g.butees} butée${g.ou}`, g.ok && g.chocs === 0 && g.butees === 0 && CL.souterrain.dedans(CL.tr.pos.x, CL.tr.pos.z, CL.tr.pos.y)]);
+      T.jusqua(() => J.caves.navette && J.caves.navette.auSol === 3, 60 * 120);
+    });
+    await ev(() => CL.bench(1)); await capture('embouteillage-caves');
+    await jouer((J, M, L, T, E, log) => {
+      const C = CL.ctrl; C.id = 1; const n = T.jusqua(() => M.posee && !M.occupe, 60 * 200); C.id = null; CL.step(20);
+      log.push([`Nadège range les six palox (${Math.round(n / 60)} s) : ${CL.souterrain.neufsN} aux Caves, ${CL.mRem.palox.userData.vu.filter(Boolean).length} sur la remorque ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && CL.mRem.palox.userData.vu.every(v => !v) && T.obj().includes('notez la mise') && M.cible === L.pc]);
+      T.vide(); const r = T.rouler(() => CL.tr.pos.z < -20 && CL.tr.pos.x < -80);
+      log.push([`le retour au domaine, attelé, sans demi-tour sur le quai (${r.t} s) : ${r.chocs} choc, ${r.butees} butée${r.ou}`, r.ok && r.chocs === 0 && r.butees === 0]);
+      CL.tr.v = 0; CL.step(20); CL.agir(); CL.finirGeste(); CL.step(5); const pc = T.bureau();
+      log.push([`au portable : Vitisoft mis en évidence (« ${T.q('#pc .pc-note')?.textContent} »)`, pc && J.appliPC() === 'vitisoft' && T.q('#pc .pc-note')?.textContent.includes('mise en bouteille')]);
+      T.clic('[data-a="lancer:vitisoft"]'); T.clic('[data-a="iv-nouvelle"]');
+      const refus = [], essai = mot => { T.clic('[data-a="iv-enregistrer"]'); const t = T.toast(); refus.push([t, !M.interv && t.includes(mot)]); };
+      if (T.q('#pc [data-a="iv-enregistrer"]')) {
+        essai('stock principal'); T.clic('[data-a="iv-mode:depots"]'); essai('stock principal'); T.clic('[data-a="iv-mode:principal"]'); essai('produit prélevé');
+        T.clic('[data-a="iv-preleve:cabernet"]'); essai('pas bougé'); T.clic('[data-a="iv-preleve:clos"]'); essai('La quantité'); for (let k = 0; k < 5; k++) T.clic('[data-a="iv-qte:1"]'); essai('six palox'); T.clic('[data-a="iv-qte:1"]');
+        essai('produit final'); T.clic('[data-a="iv-final:clos2025"]'); essai('pas ce vin'); T.clic('[data-a="iv-final:closBlanc"]'); essai('titre'); T.clic('[data-a="iv-titre"]');
+      }
+      log.push([`ce qui ne correspond pas est refusé, avec la raison : ${refus.map(([t, c]) => (c ? '' : '[raté] ') + t).join(' / ')}`, refus.length === 9 && refus.every(r => r[1])]);
+    });
+    await ev(() => CL.bench(1)); await capture('embouteillage-vitisoft');
+    await jouer((J, M, L, T, E, log) => {
+      const nu0 = CL.habillage.stock().find(s => s[0] === 'closBlanc')[2]; T.clic('[data-a="iv-enregistrer"]'); const nu1 = CL.habillage.stock().find(s => s[0] === 'closBlanc')[2], I = CL.habillage.interventions();
+      log.push([`l'intervention validée : ${I[0].join(', ')} ; le stock de Clos blanc nu, de ${nu0} à ${nu1} ; la mission gagnée`, M.interv && I[0][0] === 'INT-0043' && I[1][0] === 'INT-0042' && nu1 - nu0 === 3600 && !!CL.SAUVE.gagnees.mise && M.etape === 'fin']);
+      T.clic('[data-a="quitter"]'); CL.finirGeste(); T.jusqua(() => J.finVue, 60 * 12); CL.step(5);
+      const t = T.q('#fin-titre')?.textContent || '', lien = [...document.querySelectorAll('#fin a')].map(a => a.href).join(' ');
+      log.push([`la carte de fin : « ${t} » (${lien})`, J.finVue && t.includes('le stock suit') && lien.includes('gestion-stocks-vin') && lien.includes('source=jeu-tournee-generale')]);
+    });
+    await ev(() => CL.bench(1)); await capture('embouteillage-fin');
+    await jouer((J, M, L, T, E, log) => {
+      T.q('#continuer').click(); CL.step(15);
+      const o = T.obj(); J.tel.ouvrir('missions'); CL.step(2); const a = T.q('#app').textContent, n = document.querySelectorAll('#app .ms').length; J.tel.fermer();
+      log.push([`« ${o} » ; l'app Missions : six missions, la sixième à rejouer`, M.etape === 'dodo' && o.includes('rentrez dormir') && n === 6 && a.includes('La mise en bouteille')]);
+      CL.dormir(); CL.step(30); const R = J.remorque.ici;
+      log.push([`le lendemain : la remorque et le tracteur rangés, plus de camion ; les palox aux Caves ; « ${T.obj()} »`, M.etape === 'libre' && !CL.attelage.attelee && Math.hypot(R.x - L.remorque.range.x, R.z - L.remorque.range.z) < 0.5 && !E.groupe.visible && CL.souterrain.neufsN === 6 && T.obj().includes('six missions')]);
+    });
+  });
+
+  await partie('reprises', async () => {
+    await jouer((J, M, L, T, E, log) => {
+      CL.jouer(); CL.step(20); CL.versMission6(); CL.step(30); M.messageLu(); CL.step(5); CL.SAUVE.fige = false;
+      const garder = () => { J.gestes.actif && CL.finirGeste(); return CL.sauver(); };
+      const P0 = JSON.parse(JSON.stringify(garder()));
+      log.push([`la partie enregistrée : la mission 6, avec le vin en vrac et les portes ouvertes bouclés dedans`, P0.mission === 'mise' && P0.etat.vrac.etape === 'libre' && P0.etat.vrac.portes.etape === 'libre']);
+      const base = { lu: true, rdv: 14, verre: true, vin: true }, etat = (o, min = 740) => ({ ...P0, minutes: 14 * 1440 + min, etat: { ...P0.etat, ...o } });
+      // chaque étape : posée une fois par le jeu (instantane), relue, et ce qui se voit
+      const passe = (o, min) => { T.reprendre(etat(o, min)); const Q = JSON.parse(JSON.stringify(CL.sauver())); T.reprendre(Q); return Q; };
+      passe({ lu: true }, 500); log.push([`reprise au matin : rien de prêt, les matières sèches là, Marc au vin ; « ${T.obj()} »`, M.etape === 'jour' && !M.verre && M.decor.secs.visible && M.decor.vides.count === 6 && CL.gens3.liste[2].etat === 'dehors' && CL.portes.etape === 'libre' && CL.vrac.etape === 'libre' && T.obj().includes('Appelez Fabien')]);
+      passe({ ...base, camion: 'route' }, 600); { const n = T.jusqua(() => M.camion === 'route' && !M.occupe, 60 * 30); log.push([`le camion au bout de l'allée quand on a quitté : il revient (${Math.round(n / 60)} s)`, M.camion === 'route' && E.groupe.visible]); }
+      passe({ ...base, camion: 'gare' }); log.push([`le camion dans la cour : garé, ouvert, l'équipe là ; « ${T.obj()} »`, M.camion === 'gare' && E.groupe.visible && E.ouvert > 0.99 && CL.gens3.liste[5].p.m.groupe.visible && T.obj().includes('tuyau')]);
+      passe({ ...base, camion: 'gare', branche: true }); log.push([`le tuyau branché : il l'est encore ; « ${T.obj()} »`, M.branche && M.tuyaux.length === 2 && T.obj().includes('pompe')]);
+      passe({ ...base, camion: 'bord', branche: true, faite: true }); log.push([`la ligne finie : six palox pleins, la remorque sortie, vide, Marc à côté ; « ${T.obj()} »`, M.faite && M.camion === 'bord' && M.decor.pleins.count === 6 && Math.hypot(J.remorque.ici.x - L.remorque.x, J.remorque.ici.z - L.remorque.z) < 0.5 && CL.mRem.palox.userData.vu.every(v => !v) && T.obj().includes('tracteur')]);
+      passe({ ...base, charge: true, faite: true }); log.push([`chargée : les palox sur la remorque, dételée au bord de l'allée, plus de camion ; « ${T.obj()} »`, M.charge && !M.attelee && !E.groupe.visible && CL.mRem.palox.userData.vu.every(v => v) && !M.decor?.g.visible && T.obj().includes('Remontez')]);
+      { T.monter('tracteur'); const r = T.rouler(() => M.occupe); T.jusqua(() => !M.occupe, 60 * 60); log.push([`et Marc aide à l'atteler (${r.t} s${r.ou})`, r.ok && M.attelee && T.obj().includes('Caves')]); CL.tr.v = 0; }
+      passe({ ...base, charge: true, posee: true }); log.push([`déposée : les six palox neufs aux Caves, la remorque rangée ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && !J.auVolant && Math.hypot(J.remorque.ici.x - L.remorque.range.x, J.remorque.ici.z - L.remorque.range.z) < 0.5 && T.obj().includes('notez la mise')]);
+      passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'dodo' }); log.push([`gagnée, pas encore dormi : « ${T.obj()} »`, M.etape === 'dodo' && M.interv && CL.habillage.interventions()[0][0] === 'INT-0043']);
+      passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'libre' }); log.push([`tout fini : « ${T.obj()} »`, M.etape === 'libre' && T.obj().includes('six missions') && CL.souterrain.neufsN === 6]);
+      // une partie finie à cinq missions, d'avant la sixième
+      T.reprendre({ ...P0, mission: 'vrac', etat: P0.etat.vrac, minutes: 14 * 1440 + 900 }); const o5 = T.obj(), av = M.etape; CL.dormir(); CL.step(60 * 2);
+      log.push([`une partie finie à cinq missions (« ${o5} ») : au réveil, la sixième s'ouvre (« ${T.obj()} »)`, av === 'avant' && M.etape === 'debut' && J.enCoursId === 'mise' && T.obj().includes('Embouteillade')]);
+      // une partie abîmée : le vrac absent
+      { const P = etat(base, 600); delete P.etat.vrac; T.reprendre(P); log.push(['une partie sans l\'état du vrac se reprend quand même', M.etape === 'jour' && CL.vrac.etape === 'libre' && CL.portes.etape === 'libre']); }
+      // les nuits : l'appel trop tard, le camion demain, Marc rentré, les Caves fermées
+      const nuit = (o, min, cle, mot) => { T.reprendre(etat(o, min)); CL.step(20); const x = T.obj(); return [cle, M.nuit === cle && M.cible === L.maison && !M.vehiculeVoulu && x.includes(mot) && x.includes('Rentrez dormir')]; };
+      const N = [nuit({ ...base, rdv: null }, 18 * 60 + 30, 'appel', 'fermée'), nuit({ ...base, rdv: 15 }, 15 * 60, 'demain', 'demain matin'), nuit({ ...base, camion: 'gare' }, 21 * 60, 'marc', 'Marc'), nuit({ ...base, charge: true }, 21 * 60, 'caves', 'Caves')];
+      log.push([`la nuit, quand rien ne reste à faire seul : ${N.map(([k, c]) => (c ? '' : '[raté] ') + k).join(', ')}`, N.every(x => x[1])]);
+      T.reprendre(etat({ ...base, camion: 'gare' }, 21 * 60)); CL.step(20); const la = CL.gens3.liste[5].p.m.groupe.visible; CL.dormir(); CL.step(60);
+      log.push([`le camion passe la nuit dans la cour, l'équipe rentrée (${la ? 'encore là' : 'partie'}) ; au matin, elle est là, la mission reprend ; « ${T.obj()} »`, !la && CL.gens3.liste[5].p.m.groupe.visible && M.camion === 'gare' && T.obj().includes('tuyau')]);
+      // appelé l'après-midi : il vient le lendemain
+      T.reprendre(etat({ ...base, rdv: null }, 14 * 60)); M.appeler(J.tel); T.jusqua(() => M.rdv !== null); J.tel.fermer(); CL.step(15); const od = T.obj(); CL.dormir(); T.jusqua(() => M.camion === 'route', 60 * 40);
+      log.push([`appelé l'après-midi : « ${od} » ; le lendemain matin, le camion arrive (${J.heureTxt})`, M.rdv === 15 && od.includes('demain matin') && M.camion === 'route' && Math.floor(J.minutes / 1440) === 15]);
+    });
+  });
+}
+
 if (scenario === 'vrac') {
   // La mission 5 « Le vin en vrac » (Teddy, 12/12/2026 ; mission5.js), par le vrai chemin : au réveil, le lundi 21 décembre,
   // après les portes ouvertes bouclées, le message de la coopérative ; avant 8 h, en conduite assistée jusqu'à la citerne, devant
@@ -15580,7 +15772,7 @@ if (scenario === 'vrac') {
   // le DAE généré sur Gamma 2 ; en conduite assistée jusqu'à la coopérative ; le pont-bascule en charge (le feu, le ticket),
   // la réception (Sylvain vérifie le DAE, le tuyau, la cuve), le pont-bascule à vide (le ticket net), la sortie ; la
   // confirmation de la coopérative ; en conduite assistée jusqu'au chai, la citerne posée ; Vitisoft : l'envoi de la facture électronique, la DRM de
-  // décembre ; la carte de fin ; la partie enregistrée au milieu, la page rechargée : l'accueil à cinq cartes, « Continuer » ;
+  // décembre ; la carte de fin ; la partie enregistrée au milieu, la page rechargée : l'accueil à six cartes, « Continuer » ;
   // la nuit (Marc rentré, puis le matin ; la coopérative fermée pour l'appel). Captures vrac-*.
   // (VRAC_TROP=1 : les captures de plus, de près, pour la mise au point)
   const attendre = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
@@ -15934,20 +16126,20 @@ if (scenario === 'vrac') {
       // la nuit après : la remorque rangée sous le hangar, sans la citerne ; le domaine est à vous
       CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60);
       const R = J.remorque, L = J.lieux;
-      log.push([`le lendemain : la remorque rangée vide sous le hangar, sans la citerne ; « ${T.obj()} »`, V.etape === 'libre' && !CL.mRem.citerne.groupe.visible && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && T.obj().includes('cinq missions')]);
+      log.push([`le lendemain : la remorque rangée vide sous le hangar, sans la citerne ; la mission 6 s'ouvre ; « ${T.obj()} »`, V.etape === 'libre' && CL.mise.etape === 'debut' && J.enCoursId === 'mise' && !CL.mRem.citerne.groupe.visible && Math.hypot(R.ici.x - L.remorque.range.x, R.ici.z - L.remorque.range.z) < 0.5 && T.obj().includes('Embouteillade')]);
       // la reprise : la partie enregistrée au milieu (le DAE fait, la citerne attelée)
       CL.SAUVE.enregistrer(window.P5mid); CL.SAUVE.fige = true;
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  // la page rechargée : l'accueil à cinq cartes, « Continuer »
+  // la page rechargée : l'accueil à six cartes, « Continuer »
   await page.reload({ waitUntil: 'load', timeout: 120000 }); await attendre();
   await new Promise(res => setTimeout(res, 1500));
   r = await ev(() => {
     const q = s => document.querySelector(s), log = [], M = [...document.querySelectorAll('.mi')], m5 = q('.mi[data-m="vrac"]');
-    log.push([`l'accueil : cinq cartes, la cinquième (le vin en vrac, le 21 décembre) ouverte et gagnée ; « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} »`,
-      M.length === 5 && !!m5 && !m5.disabled && m5.classList.contains('gagnee') && m5.textContent.includes('21') && m5.textContent.includes('Le vin en vrac') && q('#jouer-t').textContent === 'Continuer' && q('#jouer-s').textContent.includes('vrac')]);
+    log.push([`l'accueil : six cartes, la cinquième (le vin en vrac, le 21 décembre) ouverte et gagnée ; « ${q('#jouer-t').textContent} · ${q('#jouer-s').textContent} »`,
+      M.length === 6 && !!m5 && !m5.disabled && m5.classList.contains('gagnee') && m5.textContent.includes('21') && m5.textContent.includes('Le vin en vrac') && q('#jouer-t').textContent === 'Continuer' && q('#jouer-s').textContent.includes('vrac')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -18011,7 +18203,7 @@ if (scenario === 'travaux') {
     X.aller = (x, z, h = 0) => { CL.teleporter(x, z, h); CL.step(45); return T.offre ? T.offre.txt : null; };
     X.heure = h => { J.minutes = Math.floor(J.minutes / 1440) * 1440 + h * 60; CL.step(35); };
     X.calme = () => { CL.hud.vider(); CL.step(30); };
-    // le téléphone : l'app Missions (les cinq missions, rien d'autre), Le bureau (les travaux ajoutés à sa journée)
+    // le téléphone : l'app Missions (les six missions, rien d'autre), Le bureau (les travaux ajoutés à sa journée)
     X.app = (n, sel) => { CL.tel.app = n; if (!CL.tel.ouvert) CL.tel.basculer(); CL.tel.app = n; CL.tel.afficher(); CL.step(4); return [...document.querySelectorAll('#app ' + sel)].map(e => e.innerText).join('\n'); };
     X.bureau = () => X.app('bureau', '.rappel[data-tv]');
     // le tableau : lu par le vrai chemin (l'étiquette), et ses boutons touchés
@@ -18101,7 +18293,7 @@ if (scenario === 'travaux') {
       const n0 = S.children.length;
       CL.jouer(); X.step(90);
       const debut = X.vus(), t0 = X.app('missions', '*'), n5 = document.querySelectorAll('#app .ms').length, bu = X.app('bureau', '*'); X.fermer();
-      log.push([`au départ (17 h 40, le premier soir) : l'app Missions a les cinq missions et rien d'autre (${n5}), Le bureau ne parle pas encore des travaux, seuls le rang au palissage cassé et le nettoyeur sont posés (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, !/Travaux du domaine|Hors mission|\?\?\?/.test(t0) && n5 === 5 && !bu.includes('Au domaine') && debut === 'palissage,lavage' && !!T.tableau && !T.caveau.present]);
+      log.push([`au départ (17 h 40, le premier soir) : l'app Missions a les six missions et rien d'autre (${n5}), Le bureau ne parle pas encore des travaux, seuls le rang au palissage cassé et le nettoyeur sont posés (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, !/Travaux du domaine|Hors mission|\?\?\?/.test(t0) && n5 === 6 && !bu.includes('Au domaine') && debut === 'palissage,lavage' && !!T.tableau && !T.caveau.present]);
       // loin du domaine : rien de construit, presque rien de calculé
       CL.teleporter(95, -14, 0); X.step(60);
       const n1 = S.children.length; let t = performance.now();
@@ -22143,7 +22335,7 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   ok(!e.ins && e.jeu === 'jeu' && e.heros === 'vigneronne', `la partie part ; le métier « ${metier} » ne change pas le personnage choisi dans le jeu (${e.heros})`);
 
   // les questions : après chaque mission, une seule fois ; la carte de fin attend dessous
-  for (const [fin, id] of [['finDemo', 'tournee'], ['finMission2', 'traitement'], ['finMission3', 'habillage'], ['finMission4', 'portes'], ['finMission5', 'vrac']]) {
+  for (const [fin, id] of [['finDemo', 'tournee'], ['finMission2', 'traitement'], ['finMission3', 'habillage'], ['finMission4', 'portes'], ['finMission5', 'vrac'], ['finMission6', 'mise']]) {
     await ev(f => CL.jeu[f](), fin); await clic('#continuer'); await charge(); e = await etat();
     const q = vus[vus.length - 1];
     ok(e.ins && e.fin && e.vue && q.pathname === '/embed/aOGrbX' && q.searchParams.get('mission') === id && q.searchParams.get('email') === 'camille@example.com' && q.searchParams.get('joueur') === u.searchParams.get('joueur'), `après « ${id} » : sa question, avec le joueur`);

@@ -123,6 +123,7 @@ export class Telephone {
     if (nom.startsWith('tv-')) { this.jeu.travaux.action(nom, arg); if (nom !== 'tv-aller') this.afficher(); return; } // les travaux du domaine ajoutés à sa journée (travaux.js) : « Y aller », « Retirer »
     if (nom.startsWith('gps-')) { this.jeu.gps.action(nom, arg); return; } // le GPS (gps.js) : il redessine lui-même sa carte
     if (this.app === 'gps' && (nom === 'accueil' || nom === 'ouvrir')) this.jeu.gps.quitter();
+    if (nom.startsWith('v6-')) { if (this.jeu.mise && this.jeu.mise.action(this, nom, arg)) this.afficher(); return; } // la mission 6 : L'Embouteillade (mission6.js)
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
     switch (nom) {
       case 'accueil': this.app = 'accueil'; this.fil = null; break;
@@ -304,8 +305,8 @@ export class Telephone {
   }
   accueil() {
     const R = this.jeu.traitement, H = this.H, m3 = H && H.actif, m2 = !m3 && R && R.actif; // le lendemain : la journée de traitement ; le jour d'après : l'habillage
-    const V5 = this.jeu.vrac, m5 = V5 && V5.actif; // (la mission 5 : le message de la coopérative, mission5.js)
-    const n = this.notif === 'messages' && m5 ? `<button class="ph-notif" data-a="fil:coop"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(V5.filMessages.de)}</b><br>${esc(V5.filMessages.apercu)}</span></button>`
+    const V6 = this.jeu.mise, m6 = V6 && V6.actif, V5 = m6 ? V6 : this.jeu.vrac, m5 = V5 && V5.actif; // (les missions 5 et 6 : le message de la coopérative, celui de L'Embouteillade)
+    const n = this.notif === 'messages' && m5 ? `<button class="ph-notif" data-a="fil:${V5.filMessages.id}"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(V5.filMessages.de)}</b><br>${esc(V5.filMessages.apercu)}</span></button>`
       : this.notif === 'bureau'
       ? `<button class="ph-notif" data-a="ouvrir:bureau"><span class="ic bureau">${ICONES.bureau}</span><span><b>Le bureau</b><br>${esc(this.notifResto && this.jeu.restos ? this.jeu.restos.message : this.jeu.mission.message)}</span></button>`
       : this.notif === 'messages' && m3 ? `<button class="ph-notif" data-a="fil:${H.fil}"><span class="ic messages">${ICONES.messages}</span><span><b>${esc(HX.messages[H.fil].de)}</b><br>${esc(H.message)}</span></button>`
@@ -395,7 +396,7 @@ export class Telephone {
     const RR = this.jeu.restos;
     if (!carte && RR) carte = RR.carte();
     // (la mission 5 : la commande de la coopérative, avant le reste ; mission5.js)
-    const V5 = this.jeu.vrac, c5 = V5 && V5.actif ? V5.carteBureau() : '';
+    const V5 = this.jeu.vrac, V6 = this.jeu.mise, c5 = V6 && V6.actif ? V6.carteBureau() : V5 && V5.actif ? V5.carteBureau() : ''; // (V6 : le rendez-vous du camion, mission6.js)
     if (c5) carte = c5;
     // les compteurs du matin : rappels du jour, livraisons qui restent, règlements reçus aujourd'hui
     const rappels = D ? m.compter('a_traiter') + m.compter('proposee') : 0, aLivrer = (D ? m.clients.filter(c => !m.fait(c)).length : 0) + m.horsALivrer.length, regles = duJour.filter(x => x.tag === 'Réglée').length;
@@ -753,6 +754,8 @@ export class Telephone {
     // mission 5 : la coopérative (son message du matin, sa confirmation ; mission5.js)
     const V5 = this.jeu.vrac;
     if (V5 && V5.actif) fils.unshift(V5.filMessages);
+    const V6 = this.jeu.mise; // (mission 6 : L'Embouteillade)
+    if (V6 && V6.actif) fils.unshift(V6.filMessages);
     if (this.fil) {
       const t = fils.find(x => x.id === this.fil);
       if (!t) { this.fil = null; return this.messages(); }
@@ -760,6 +763,7 @@ export class Telephone {
       if (t.id === 'labo') return this.filLabo();
       if (t.id === 'claire') R.messageLu();
       if (t.id === 'coop') V5.messageLu();
+      if (t.id === 'mise') V6.messageLu();
       return this.entete(t.de, 'messages', 'ouvrir:messages') + `<div class="ap-corps fil">${t.fil.map(x => `<p class="bulle">${esc(x)}</p>`).join('')}</div>`;
     }
     return this.entete('Messages', 'messages') + `<div class="ap-corps">${fils.map(t => `<button class="msg" data-a="fil:${t.id}"><b>${esc(t.de)}</b><span>${esc(t.apercu)}</span></button>`).join('')}</div>`;
@@ -791,7 +795,7 @@ export class Telephone {
       <div class="bat"><p class="ap-sur">Bulletin d'analyse · ${esc(v.nom)}, ${esc(v.couleur)} · lot ${esc(v.lot)}</p>${lignes}</div>
       <p class="bulle">${esc(L.fin)}</p>${H.publiee ? '' : '<button class="ap-bt plein large" data-a="ouvrir:viticode">Ouvrir Viticode</button>'}</div>`;
   }
-  // Missions : les cinq missions, rien d'autre (les travaux du domaine et les prospects sont dans Le bureau) ; où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
+  // Missions : les six missions, rien d'autre (les travaux du domaine et les prospects sont dans Le bureau) ; où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
   // gagnée, la caisse se rejoue seule (le jour J, 10 h, de nouvelles commandes) et le meilleur service est rappelé
   missions() {
     const G = SAUVE.gagnees, cours = this.jeu.enCoursId, K = MISSIONS.caisse, c = MISSIONS.liste.find(x => x.id === this.confirme);

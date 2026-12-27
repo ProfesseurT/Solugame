@@ -11,7 +11,7 @@
 //   tournée (le bureau, la palette du chai, le chargement, la tournée, le bon de livraison) ; son objectif (objectif).
 // Les dates : le jour où chaque mission a commencé (debuts : relevé à sa première image, gardé avec la partie : main.js,
 // sauver) ; une mission pas jouée (lancée depuis l'accueil) : la veille de la suivante.
-import { JOURNEES as JX, CLIENTS, RETARD, PROSPECT, VRAC } from './textes.js';
+import { JOURNEES as JX, CLIENTS, RETARD, PROSPECT, VRAC, MISE } from './textes.js';
 import { jourDe, dateJeu, appelPossible } from './outils.js';
 
 const ORDRE = ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise']; // (vrac : la mission 5, mission5.js)
@@ -74,6 +74,7 @@ export class Journees {
   get consigne() {
     const P = this.j.portes, id = this.j.enCoursId, C = JX.consignes;
     if (id === 'traitement' || id === 'habillage') return C[id];
+    if (id === 'mise') { const M = this.j.mise; return M && M.etape === 'jour' && !M.posee ? MISE.consigne : C.libre; } // (la mission 6)
     if (id === 'vrac') { const V = this.j.vrac; return V && V.etape === 'jour' && !V.livree ? VRAC.consigne : C.libre; } // (la mission 5)
     if (id === 'portes' && P) {
       const e = P.etape;

@@ -1349,6 +1349,8 @@ export const son = {
       case 'claque': bruit(t, 0.16, 280, 0.5); { const o = note(90, t, 0.14, 'sine', 0.22, sfx); o.frequency.exponentialRampToValueAtTime(50, t + 0.14); } break; // portière refermée
       case 'marche': bruit(t, 0.06, 1500, 0.2, 'bandpass'); note(310, t, 0.07, 'triangle', 0.04, sfx, 0, true); break; // pied sur le marchepied (tôle)
       case 'klaxon': note(392, t, 0.38, 'square', 0.05, sfx, 1600); note(494, t, 0.38, 'square', 0.05, sfx, 1600); break;
+      case 'recul': note(1180, t, 0.22, 'square', 0.018, sfx, 1600); break; // (mission 6 : le bip du camion qui recule)
+      case 'ligne': bruit(t, 0.46, 210, 0.05, 'lowpass'); note(74, t, 0.46, 'triangle', 0.03, sfx, 300); for (let i = 0; i < 3; i++) note(2100 + Math.random() * 1300, t + 0.05 + 0.14 * i + Math.random() * 0.05, 0.05, 'sine', 0.012 + Math.random() * 0.012, sfx); break; // (mission 6 : la ligne qui tourne, les bouteilles qui se touchent)
       case 'klaxonCar': note(233, t, 0.55, 'sawtooth', 0.05, sfx, 1100); note(294, t, 0.55, 'sawtooth', 0.045, sfx, 1100); break; // (le car : un avertisseur plus grave, plus long)
       case 'pschitt': { const fl = bruit(t, 0.7, 4200, 0.16, 'highpass'); fl.frequency.exponentialRampToValueAtTime(1500, t + 0.6); bruit(t + 0.05, 0.18, 260, 0.12); } break; // (les portes du car : l'air comprimé qui s'échappe, le vantail qui bute)
       case 'pouet': { // mode WTF : un passant aplati, comme un jouet qui couine
