@@ -1,7 +1,7 @@
 // Les véhicules du joueur (tracteur, van, voitures empruntées) et les voitures de la départementale.
 import * as THREE from 'three';
 import { angle, versAngle, borne, bruit, entre, amortir as lisser } from './outils.js';
-import { sol as solEn, chaussee, autreEtage, vitesseBosse } from './relief.js';
+import { sol as solEn, chaussee, autreEtage, vitesseBosse, zRN, yRN, surBande } from './relief.js';
 import { solQuartier } from './quartier.js';
 import { reparerVitres } from './engins.js'; // (une voiture qui revient au bout de sa route : ses vitres cassées remises)
 import { solVieuxBourg } from './vieuxbourg.js'; // (les pavés du Vieux Bourg, autour de l'église)
@@ -21,7 +21,7 @@ export function natureSol(x, z, col, y) {
   if (x > 87 && x < 103 && z > -82 && z < -72) return 'paves';            // parvis de la mairie
   if (x > 25 && x < 155 && ((z > 2.5 && z < 6.5) || (z > 13.5 && z < 17.5))) return 'paves'; // trottoirs du bourg
   if (x > 70 && x < 120 && z > 6.5 && z < 13.5) return 'paves';           // cœur du bourg pavé
-  if (z > 6.5 && z < 13.5) return 'asphalte';                              // départementale
+  if (z > 6.5 && z < 13.5 && !surBande(x, z)) return 'asphalte';          // départementale (plus loin, la nationale : relief.js, chaussee)
   if (x > 92 && x < 98 && z > -80 && z < 6.5) return 'paves';             // rue de la place, en petits pavés
   if (x > 162.15 && x < 167.85 && z > -29.5 && z < 6.5) return 'asphalte'; // la rue du Chevet (monde.js : CHEVET)
   if (x > 163.5 && x < 169.4 && z > -41.4 && z < -29.5) return 'paves';   // sa placette et le trottoir au pied du chœur de l'église
@@ -877,6 +877,9 @@ const LONG = 4.2; // longueur d'une voiture (m)
 // l'un de ses cercles en est plus près que la demi-largeur d'une voiture (0,86 m), plus son rayon, plus 25 cm de marge.
 // Au-delà, on se croise sans se toucher : un véhicule arrêté entre deux voies, pour livrer côté nord, ne bloque plus les
 // deux sens à la fois (chacun attendait l'autre). cercles(o) remplit CER ([x, z, rayon, demi-longueur]) et rend leur nombre.
+// (29/12/2026) la nationale tourne (relief.js : zRN) : de combien son axe s'écarte de z = 10 en x. Une voiture se conduit sur
+// une route redressée, dont l'axe reste en z = 10 : tout ce qu'elle regarde y est ramené (z - decN(x)), sa place en est tirée
+const decN = x => zRN(x) - 10;
 const CER = [[0, 0, 0, 0], [0, 0, 0, 0]];
 // plus loin que ça de l'axe d'une voie, un obstacle n'y touche pas : son cercle le plus écarté (la remorque : 2,2 m devant
 // son milieu, 1,35 m de rayon) reste hors de la voie (1,11 m plus son rayon)
@@ -892,12 +895,12 @@ function cercles(o) {
 // chaussée), tourné vers la voie z : il manœuvre, un demi-tour en trois temps qui va y entrer (pilote.js) ; arrêté au bord
 // d'un chemin, il attend pour s'engager et n'y est pas ; qui sort de la route de l'autre côté, un tracteur qui tourne vers
 // l'imprimerie, n'en a pas besoin
-const enManoeuvre = (o, z) => !!o.veh && o.veh !== o && Math.abs(o.z - 10) < 3.5 && Math.abs(Math.sin(o.veh.h)) < 0.8 && (z - o.z) * Math.cos(o.veh.h) > 0;
+const enManoeuvre = (o, z) => !!o.veh && o.veh !== o && Math.abs(o.z - decN(o.x) - 10) < 3.5 && Math.abs(Math.sin(o.veh.h)) < 0.8 && (z - o.z + decN(o.x)) * Math.cos(o.veh.h) > 0;
 // Un poteau couché (mobilier.js : COUCHES) dans la voie z ? Le morceau qui y est (à moins de la demi-largeur d'une voiture,
 // plus 25 cm, plus sa demi-largeur à lui) : VOIE.x0, VOIE.x1, de l'ouest à l'est, élargi de sa demi-largeur
 const VOIE = { x0: 0, x1: 0 };
 function dansVoie(o, z) {
-  const lim = 1.11 + o.r, za = o.z0 - z, zb = o.z1 - z;
+  const lim = 1.11 + o.r, za = o.z0 - decN(o.x0) - z, zb = o.z1 - decN(o.x1) - z;
   if ((za > lim && zb > lim) || (za < -lim && zb < -lim)) return false;
   let ta = 0, tb = 1;
   if (Math.abs(zb - za) > 1e-6) { let t0 = (-lim - za) / (zb - za), t1 = (lim - za) / (zb - za); if (t0 > t1) { const e = t0; t0 = t1; t1 = e; } ta = Math.max(0, t0); tb = Math.min(1, t1); if (ta > tb) return false; }
@@ -907,12 +910,18 @@ function dansVoie(o, z) {
 }
 // Les voitures de la départementale font le tour du monde : passé x = BOUT_D, elles reviennent de l'autre bout (440 m : le
 // carrefour de la route de la Garenne, en x = 316, n'en voit ni disparaître ni apparaître sous son nez ; tunnel.js)
-export const BOUT_D = 440;
+// (29/12/2026) Les bouts reculent avec la caméra : la nationale va jusqu'à une crête, à 820 m (relief.js), et rien ne doit
+// surgir ni disparaître à vue. boutsD(x, v) (main.js, à chaque image) : d'où elles viennent, à l'ouest (BOUTS.o) et à l'est
+// (BOUTS.e), à v mètres de la caméra au moins (la portée de la brume), au plus loin derrière la crête, à 842 m
+export const BOUT_D = 440, BOUT_CRETE = 842;
+export const BOUTS = { o: -BOUT_D, e: BOUT_D };
+export function boutsD(x, v) { BOUTS.o = Math.max(-BOUT_CRETE, Math.min(-BOUT_D, x - v)); BOUTS.e = Math.min(BOUT_CRETE, Math.max(BOUT_D, x + v)); }
+export const boutDe = sens => (sens > 0 ? BOUTS.o : BOUTS.e); // (d'où vient celle qui roule dans ce sens)
 export class Voiture {
   constructor(mesh, x, sens, vmax) {
     this.mesh = mesh; this.x = x; this.sens = sens; this.vmax = vmax; this.v = vmax; this.a = 0;
     this.zVoie = sens > 0 ? 11.7 : 8.3; this.zAutre = sens > 0 ? 8.3 : 11.7;
-    this.z = this.zVoie; this.arret = 0; this.klaxon = false; this.obst = null;
+    this.z = this.zVoie + decN(x); this.arret = 0; this.klaxon = false; this.obst = null;
     // choc : secousse (tangage et roulis amortis), arrêt, feux de détresse, le conducteur râle
     this.choc = 0; this.tChoc = 0; this.detresse = 0; this.secX = 0; this.secXv = 0; this.secZ = 0; this.secZv = 0; this.cogne = false;
     // dépassement : 0 dans sa voie, 1 clignote, 2 déboîte et double, 3 se rabat
@@ -941,7 +950,7 @@ export class Voiture {
   }
   // trop loin de sa route, retournée ou coincée après un choc, hors de la vue (chocs.js) : elle revient par le bout de la
   // départementale, dans sa file (comme quand elle fait le tour du monde)
-  revenir() { reparerVitres(this.mesh); this.x = -BOUT_D * this.sens; this.z = this.zVoie; this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
+  revenir() { reparerVitres(this.mesh); this.x = boutDe(this.sens); this.z = this.zVoie + decN(this.x); this.v = this.vmax * 0.8; this.a = 0; this.dep = 0; this.passe = null; this.detresse = 0; this.hc = this.base; this.secX = this.secZ = this.secXv = this.secZv = 0; }
   // devant moi, dans la voie z : écart libre (m) jusqu'au plus proche obstacle ou voiture
   // (un véhicule du joueur de travers sur la chaussée, qui manœuvre, un demi-tour : on le voit de plus loin sur le côté, et
   // l'on s'arrête plus loin, enManoeuvre ; sinon, quand il sortait un instant de notre voie, on avançait, et il n'avait plus
@@ -950,7 +959,7 @@ export class Voiture {
     let libre = 1e9, obst = null;
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
-      if (Math.abs(o.z - z) > LOIN_VOIE) continue; // (garé loin de la route : aucun de ses cercles n'y touche)
+      if (Math.abs(o.z - decN(o.x) - z) > LOIN_VOIE) continue; // (garé loin de la route : aucun de ses cercles n'y touche)
       // (déjà à sa hauteur, dx négatif : seulement s'il touche vraiment sa caisse, 0,86 m, plus 10 cm ; un cycliste arrêté à
       // côté d'elle, à 1,5 m, la retenait, et lui attendait qu'elle passe : devant le labo, au milieu du van garé, JOURNAL,
       // lot 46)
@@ -960,7 +969,7 @@ export class Voiture {
         // (27/12/2026 : passé son pare-chocs arrière, il ne la retient plus : en se rabattant devant le van qu'elle venait de
         // doubler, une voiture s'arrêtait à cause de lui, qui l'attendait)
         if ((c[0] - this.x) * this.sens < -LONG / 2) continue;
-        if (dx > -5 && dx < libre && Math.abs(c[1] - z) < (dx > 0 ? 1.11 : 0.96) + c[2] + large) { libre = dx; obst = o; }
+        if (dx > -5 && dx < libre && Math.abs(c[1] - decN(c[0]) - z) < (dx > 0 ? 1.11 : 0.96) + c[2] + large) { libre = dx; obst = o; }
       }
     }
     // les poteaux couchés (mobilier.js) : le morceau qui est dans la voie, son bout le plus proche
@@ -972,7 +981,7 @@ export class Voiture {
     }
     for (let i = 0; i < voitures.length; i++) {
       const o = voitures[i];
-      if (o === this || Math.abs(o.z - z) > 2.4) continue;
+      if (o === this || Math.abs(o.z - decN(o.x) - z) > 2.4) continue;
       const dx = (o.x - this.x) * this.sens - LONG;
       if (dx > -LONG * 0.5 && dx < libre) { libre = dx; obst = null; }
     }
@@ -983,14 +992,14 @@ export class Voiture {
   voieLibre(obstacles, voitures, portee = 120) {
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
-      if (Math.abs(o.z - this.zAutre) > LOIN_VOIE) continue;
+      const zo = o.z - decN(o.x); if (Math.abs(zo - this.zAutre) > LOIN_VOIE) continue;
       // (le car de la ligne 12 dans cette voie, de loin aussi : devant le labo, une voiture doublait le van garé et se
       // retrouvait nez à nez avec lui, chacun attendant l'autre, JOURNAL, lot 46)
-      if (o.demiCar && Math.abs(o.z - this.zAutre) < 2.4) { const dx = (o.x - this.x) * this.sens; if (dx > -12 && dx < portee) return false; }
+      if (o.demiCar && Math.abs(zo - this.zAutre) < 2.4) { const dx = (o.x - this.x) * this.sens; if (dx > -12 && dx < portee) return false; }
       const n = cercles(o);
       for (let k = 0; k < n; k++) {
         const c = CER[k], dx = (c[0] - this.x) * this.sens;
-        if (dx > -6 && dx < 40 && Math.abs(c[1] - this.zAutre) < 1.11 + c[2]) return false;
+        if (dx > -6 && dx < 40 && Math.abs(c[1] - decN(c[0]) - this.zAutre) < 1.11 + c[2]) return false;
       }
     }
     // (un poteau couché en travers des deux voies : on attend)
@@ -1043,16 +1052,17 @@ export class Voiture {
       return false;
     }
     this.hc = this.mesh.rotation.y; // (son cap : chocs.js le lit, et le reprend au choc)
-    const libre = this.ecart(obstacles, voitures, this.dep === 2 ? this.zPasse : this.z);
+    let zs = this.z - decN(this.x); // (sa place en travers, sur la route redressée)
+    const libre = this.ecart(obstacles, voitures, this.dep === 2 ? this.zPasse : zs);
     // vitesse voulue : garder 1,2 s d'écart et pouvoir s'arrêter à 2 m en freinant à 2,5 m/s² ;
     // accélération et freinage progressifs (à-coups bornés)
     // devant le tracteur ou le van, on s'arrête plus loin : il doit pouvoir manœuvrer (demi-tour en trois temps ; plus loin
     // encore s'il est déjà de travers) ; devant un poteau couché, la place de déboîter pour le contourner
-    const o = this.obst, marge = Math.max(0, libre - (o && o.veh ? (enManoeuvre(o, this.z) ? 8 : 6) : o && o.couche ? 4 : 2));
+    const o = this.obst, marge = Math.max(0, libre - (o && o.veh ? (enManoeuvre(o, zs) ? 8 : 6) : o && o.couche ? 4 : 2));
     let cible = Math.min(this.vmax, marge / 1.2, Math.sqrt(5 * marge));
     if (this.detresse > 0) cible = 0; // arrêtée le temps de reprendre ses esprits
     cible = Math.min(cible, vitesseBosse(this.x, this.z, this.sens, 0)); // (un ralentisseur devant : au pas ; relief.js)
-    if (this.dep === 2 && !this.passe && Math.abs(this.z - this.zVoie) < 2.2) cible = Math.min(cible, 1.5); // déboîte au pas
+    if (this.dep === 2 && !this.passe && Math.abs(zs - this.zVoie) < 2.2) cible = Math.min(cible, 1.5); // déboîte au pas
     let aV = borne((cible - this.v) * 2, -7, 2.2);
     if (libre < 1) aV = -9;
     this.a += borne(aV - this.a, -14 * dt, 4 * dt);
@@ -1098,20 +1108,23 @@ export class Voiture {
     // (27/12/2026 : arrêtée en plein dépassement par un véhicule du joueur venu dans cette voie, et sa file à elle libre : elle
     // s'y rabat. Elle y restait, face au van qui finissait son demi-tour et revenait vers elle)
     if (this.dep === 2 && !this.passe && this.tDep > 3 && this.v < 0.3 && this.obst && this.obst.veh && this.ecart(obstacles, voitures, this.zVoie) > 3) { this.dep = 3; this.tDep = 0; }
-    if (this.dep === 3 && Math.abs(this.z - this.zVoie) < 0.05) this.dep = 0;
+    if (this.dep === 3 && Math.abs(zs - this.zVoie) < 0.05) this.dep = 0;
     const zC = this.dep === 2 ? this.zPasse : this.zVoie;
-    const dz = borne(zC - this.z, -1.7 * dt, 1.7 * dt);
-    this.z += dz;
-    this.cligno = this.dep === 1 || (this.dep === 2 && Math.abs(this.z - this.zPasse) > 0.3) ? 1 : this.dep === 3 ? -1 : 0;
+    const dz = borne(zC - zs, -1.7 * dt, 1.7 * dt);
+    zs += dz;
+    this.cligno = this.dep === 1 || (this.dep === 2 && Math.abs(zs - this.zPasse) > 0.3) ? 1 : this.dep === 3 ? -1 : 0;
 
-    this.x += this.sens * this.v * dt;
+    // (la courbe et la pente de la nationale : son cap, son assiette ; en ville, zéro)
+    const loinN = this.x < -231 || this.x > 355, pz = loinN ? (zRN(this.x + 1) - zRN(this.x - 1)) / 2 : 0, py = loinN ? (yRN(this.x + 1.5) - yRN(this.x - 1.5)) / 3 : 0;
+    this.x += this.sens * this.v * dt / Math.sqrt(1 + pz * pz);
     // les roues tournent (un maillage par essieu, engins.js)
     const ess = this.mesh.userData.essieux;
     if (ess) { const a = this.v * dt / this.mesh.userData.rayon; for (const e of ess) e.rotation.x += a; }
-    if (this.x * this.sens > BOUT_D) { reparerVitres(this.mesh); this.x = -BOUT_D * this.sens; this.dep = 0; this.z = this.zVoie; this.passe = null; }
+    if (this.x * this.sens > (this.sens > 0 ? BOUTS.e : -BOUTS.o)) { reparerVitres(this.mesh); this.x = boutDe(this.sens); this.dep = 0; zs = this.zVoie; this.passe = null; }
+    this.z = zs + decN(this.x);
     this.mesh.position.set(this.x, solEn(this.x, this.z), this.z);
     // la voiture s'oriente un peu quand elle change de voie ; la caisse se secoue après un choc
-    this.mesh.rotation.set(this.secX, this.base - Math.atan2(dz / dt, Math.max(2, this.v)) * this.sens, this.secZ, 'YXZ');
+    this.mesh.rotation.set(this.secX - Math.atan(py) * this.sens, this.base - Math.atan2(dz / dt, Math.max(2, this.v)) * this.sens - Math.atan(pz), this.secZ, 'YXZ');
 
     if (this.feux) {
       this.tCl += dt;

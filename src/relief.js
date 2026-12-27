@@ -880,6 +880,106 @@ export function terrainL(x, z) {
   const k = z <= zd ? i : i + 1, zb = Z[a + k] + (Z[b + k] - Z[a + k]) * t, hb = H[a + k] + (H[b + k] - H[a + k]) * t, l = zd - zb;
   return Math.abs(l) < 1e-9 ? hd : hb + (hd - hb) * (z - zb) / l;
 }
+/* ---------------------------------------------------------------- la nationale (nationale.js)
+   (Teddy, 29/12/2026 : « il faut que les routes aillent jusqu'au bout en version nationales avec du paysage et quand on
+   arrive au bout ça fait une cinématique qui nous fait arriver dans l'autre sens. Les maisons se rarifient au bout des
+   routes. ») La départementale ne s'arrête plus dans l'herbe à x = ±420 : au-delà de la dernière maison du bourg, des deux
+   côtés, elle devient une nationale qui suit son vallon entre les collines, en courbes douces (rayon de 250 m au moins),
+   monte et descend (6 % au plus), jusqu'à une crête à x = ±820 derrière laquelle elle disparaît. On y roule jusqu'à
+   NATIONALE.fin ; au-delà, la cinématique. Son axe est une fonction de x : zRN(x), sa hauteur yRN(x), sa demi-chaussée
+   demiRN(x) (3,5 m en ville, 4,6 ensuite : deux voies de 3,5 et leurs bandes dérasées).
+   Deux bandes de grille fine, à la façon de LIT : de x = ±850 au bout du monde bâti (à l'ouest -231,8 ; à l'est 355,3,
+   contre EST), de z = -77,3 à 139,1 ; une colonne tous les 5,15 m, dont les lignes suivent la route (la chaussée est une
+   maille plate de la grille : ni dalle ni jour), l'accotement, le fossé (comblé devant les accès), puis le versant,
+   qui rejoint les collines d'avant au bord des bandes. Les bords suivent les arêtes du grand terrain. PLATS : ce qu'on met à
+   plat pour bâtir (une maison, une ferme) : [x, z, demi-largeur, demi-profondeur, hauteur au-dessus de la route]. */
+export const NATIONALE = { O: -231.8181818181818, E: BORD + 78 * PAS, fin: 690, crete: 820, demi: 4.6, acc: 1.5, couloir: 56, z0: BORD + 50 * PAS, z1: BORD + 64 * PAS };
+const COURBES_N = { E: [[395, 625, 34], [640, 870, -32]], O: [[262, 492, 36], [506, 736, -34]] };
+export function zRN(x) {
+  let z = 10;
+  for (const [a, b, d] of x > 0 ? COURBES_N.E : COURBES_N.O) z += d * lisse((Math.abs(x) - a) / (b - a));
+  return z;
+}
+// la courbure (1/m) : le marquage continu, les balises, la vitesse
+export const courbureRN = x => (zRN(x + 6) - 2 * zRN(x) + zRN(x - 6)) / 36;
+// le profil : des pentes, adoucies sur 44 m
+const PENTES_N = { E: [[455, 560, 0.04], [645, 700, -0.02], [712, 820, 0.06], [820, 900, -0.06]], O: [[330, 420, 0.035], [470, 540, -0.02], [600, 655, 0.015], [712, 820, 0.06], [820, 900, -0.06]] };
+const rampeN = (a, p) => { const u = (a + 22) / 44; return u <= 0 ? 0 : u >= 1 ? a * p : 22 * u * u * p; }; // (la pente p à partir de 0, prise en 44 m)
+export function yRN(x) {
+  let y = 0.03; const a = Math.abs(x);
+  for (const [u, v, p] of x > 0 ? PENTES_N.E : PENTES_N.O) y += rampeN(a - u, p) - rampeN(a - v, p);
+  return y;
+}
+export const demiRN = x => mix(3.5, NATIONALE.demi, lisse((x > 0 ? x - NATIONALE.E - 4 : NATIONALE.O - 4 - x) / 40));
+export const surBande = (x, z) => (x < NATIONALE.O || x > NATIONALE.E) && Math.abs(x) < -BORD && z > NATIONALE.z0 && z < NATIONALE.z1;
+// l'écart signé à l'axe, mesuré en travers de la route (vers le sud : positif)
+export const ecartRN = (x, z) => { const p = (zRN(x + 1) - zRN(x - 1)) / 2; return (z - zRN(x)) / Math.sqrt(1 + p * p); };
+export const surNationale = (x, z, m = 0) => (x < NATIONALE.O || x > NATIONALE.E) && Math.abs(x) < -BORD && Math.abs(ecartRN(x, z)) < demiRN(x) + m;
+// les accès (x, côté -1 nord, 1 sud) : le fossé y est comblé
+export const ACCES_N = [[-250, 1], [-271, -1], [-318, 1], [-412, -1], [-560, 1], [376, -1], [398, 1], [446, -1], [536, 1], [655, -1]];
+export const PLATS_N = [
+  [-250, 32, 9, 8, 0.1], [-271, -13, 9, 8, 0.3], [-318, 40, 9.5, 8.5, 0.5], [-412, -4, 21, 15, 0.9],
+  [376, -12.5, 9, 8, 0.2], [398, 32, 9, 8, 0.3], [446, -13, 9.5, 8.5, 0.6], [536, 74, 22, 17, 1.4],
+];
+export const fosseN = (x, s) => { let f = 1; for (const [a, c] of ACCES_N) if (c === s) f = Math.min(f, lisse((Math.abs(x - a) - 4.5) / 6)); return f * lisse((x > 0 ? x - NATIONALE.E - 10 : NATIONALE.O - 10 - x) / 25); };
+// la hauteur du terrain des bandes (hors de la chaussée, du fossé)
+function formeN(x, z) {
+  const N = NATIONALE, zA = zRN(x), yR = yRN(x), d = Math.abs(z - zA), E = z < zA ? zA - N.z0 : N.z1 - zA;
+  const h0 = lisse((Math.hypot(x, z) - 192) / 150) * (14 + 34 * bruit(x * 0.007 + 3, z * 0.007 - 2) + 7 * bruit(x * 0.03, z * 0.03));
+  const bosses = 0.9 * bruit(x * 0.045 + 9, z * 0.045 + 4) - 0.35; // (le vallon ondule un peu)
+  let h = mix(yR + bosses * lisse((d - 14) / 14), h0, Math.pow(lisse((d - 17) / (E - 17)), 1.7));
+  h = mix(forme(x, z), h, lisse((x > 0 ? x - N.E : N.O - x) / 60));
+  for (const [px, pz, a, b, dy] of PLATS_N) {
+    const e = Math.hypot(Math.max(0, Math.abs(x - px) - a), Math.max(0, Math.abs(z - pz) - b));
+    if (e < 16) h = mix(yRN(px) + dy, h, lisse(e / 16));
+  }
+  return h;
+}
+export const BANDES = [];
+{
+  const N = NATIONALE, pas = PAS / 3, bordZ = (x, z) => { const u = (x - BORD) / PAS, i = Math.min(GRAND.n - 1, Math.floor(u + 1e-9)), t = u - i; return mix(forme(BORD + i * PAS, z), forme(BORD + (i + 1) * PAS, z), t); };
+  const bordX = (x, z) => { const v = (z - BORD) / PAS, j = Math.min(GRAND.n - 1, Math.floor(v + 1e-9)), t = v - j; return mix(forme(x, BORD + j * PAS), forme(x, BORD + (j + 1) * PAS), t); };
+  const LN = 10, LS = 13, FL = 6; // (lignes du versant nord, du versant sud ; de la demi-route : bord, accotement, fossé)
+  for (const [i0, i1, cote] of [[0, 40, 'O'], [78, 110, 'E']]) {
+    const nc = (i1 - i0) * 3 + 1, nl = LN + LS + 2 * FL, X = new Float64Array(nc), Z = new Float64Array(nc * nl), H = new Float32Array(nc * nl), cj = cote === 'O' ? nc - 1 : 0;
+    for (let c = 0; c < nc; c++) {
+      const x = X[c] = BORD + (i0 + c / 3) * PAS, zA = zRN(x), p = (zRN(x + 1) - zRN(x - 1)) / 2, k = Math.sqrt(1 + p * p), dm = demiRN(x), yR = yRN(x), L = [];
+      const demi = s => { const f = fosseN(x, s), a = dm + N.acc; return [[dm, yR], [a, yR - 0.03], [a + 1.1, yR - 0.03 - 0.5 * f], [a + 1.7, yR - 0.03 - 0.52 * f], [a + 3.1, null], [14.5, null]].map(([v, h]) => { const z = zA + s * v * k; return [z, h === null ? mix(yR - 0.03, formeN(x, z), v > 14 ? 1 : 0.6) : h]; }); };
+      const zn = zA - 14.5 * k, zs = zA + 14.5 * k;
+      for (let q = 0; q < LN; q++) { const z = N.z0 + (zn - N.z0) * q / LN; L.push([z, q ? formeN(x, z) : bordZ(x, z)]); }
+      L.push(...demi(-1).reverse(), ...demi(1));
+      for (let q = 1; q <= LS; q++) { const z = zs + (N.z1 - zs) * q / LS; L.push([z, q < LS ? formeN(x, z) : bordZ(x, z)]); }
+      if (c === cj) {
+        // (contre le grand terrain ou la grille de l'est : une ligne sur chaque rangée, ses hauteurs sur l'arête)
+        for (let j = 51; j < 64; j++) { const zj = BORD + j * PAS; let b = 1; for (let q = 1; q < nl - 1; q++) if (Math.abs(L[q][0] - zj) < Math.abs(L[b][0] - zj)) b = q; if (Math.abs(b - (nl - 1) / 2) > 1) L[b][0] = zj; }
+        for (const l of L) l[1] = Math.max(bordX(x, l[0]), Math.abs(l[0] - zA) < dm + 0.01 ? yR : -9);
+      }
+      for (let q = 0; q < nl; q++) { Z[c * nl + q] = L[q][0]; H[c * nl + q] = L[q][1]; }
+    }
+    // (route : les lignes entre lesquelles est la chaussée ; bas : les deux lignes de l'accotement et du fossé, de chaque côté)
+    BANDES.push({ cote, X, Z, H, nc, nl, pas, x0: X[0], x1: X[nc - 1], route: LN + FL - 1 });
+  }
+}
+function terrainN(x, z) {
+  const B = BANDES[x < 0 ? 0 : 1], { X, Z, H, nc, nl } = B, c = Math.min(nc - 2, Math.max(0, Math.floor((x - B.x0) / B.pas)));
+  const t = Math.max(0, Math.min(1, (x - X[c]) / B.pas)), a = c * nl, b = a + nl;
+  let i = 0, j = nl - 1;
+  while (j - i > 1) { const m = (i + j) >> 1; if (Z[a + m] + (Z[b + m] - Z[a + m]) * t <= z) i = m; else j = m; }
+  const zd = Z[a + i + 1] + (Z[b + i] - Z[a + i + 1]) * t, hd = H[a + i + 1] + (H[b + i] - H[a + i + 1]) * t; // (la diagonale)
+  const k = z <= zd ? i : i + 1, zb = Z[a + k] + (Z[b + k] - Z[a + k]) * t, hb = H[a + k] + (H[b + k] - H[a + k]) * t, l = zd - zb;
+  return Math.abs(l) < 1e-9 ? hd : hb + (hd - hb) * (z - zb) / l;
+}
+// ce que la nationale réserve (à part de reserve : le tirage du monde n'en sait rien) : la route et ses bords, les terrains
+// bâtis ; ni arbre des collines ni balle de foin
+export const aNationale = (x, z, m = 0) => surBande(x, z) && (Math.abs(ecartRN(x, z)) < 19 + m || PLATS_N.some(([px, pz, a, b]) => Math.abs(x - px) < a + 9 + m && Math.abs(z - pz) < b + 9 + m) || SOLS_NAT.some(q => x > q[0] - 5 - m && x < q[2] + 5 + m && z > q[1] - 5 - m && z < q[3] + 5 + m));
+// les cours, les chemins, les vignes et les labours de la nationale : x0, z0, x1, z1, nature (nationale.js les range)
+export const SOLS_NAT = [];
+function chausseeNat(x, z) {
+  for (let i = SOLS_NAT.length - 1; i >= 0; i--) { const c = SOLS_NAT[i]; if (c[4] && x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; }
+  const a = Math.abs(ecartRN(x, z)), d = demiRN(x);
+  return a < d ? 'asphalte' : a < d + NATIONALE.acc ? 'gravier' : null;
+}
+
 // jusqu'où l'on entre dans l'eau : jusqu'aux genoux (LEVEE.gue), plus loin sur la cale ; dansCale : entre ses deux murs
 const dansCale = x => x > LEVEE.cale.x0 && x < LEVEE.cale.x1;
 export const zGue = x => dansCale(x) ? zAxe(x) + LEVEE.cale.v0 + (LEVEE.h - LEVEE.eau + LEVEE.gue) / LEVEE.cale.pente : zGreve(x) + 4;
@@ -917,6 +1017,7 @@ export function terrain(x, z, y) {
     return maille(GRILLE_N[k], GRILLE_N[k + 1], GRILLE_N[k + L], GRILLE_N[k + L + 1], u - a, v - b);
   }
   if (z > LIT.z0 && z < LIT.z1) return terrainL(x, z); // (la Loire, la levée, la varenne)
+  if (surBande(x, z)) return terrainN(x, z); // (la nationale, des deux côtés)
   if (x * x + z * z < 170 * 170) return 0; // au cœur du monde, tout est plat
   const u = (x - BORD) / PAS, v = (z - BORD) / PAS, i = Math.floor(u), j = Math.floor(v);
   if (i >= 0 && j >= 0 && i < GRAND.n && j < GRAND.n) return maille(sommetG(i, j), sommetG(i + 1, j), sommetG(i, j + 1), sommetG(i + 1, j + 1), u - i, v - j);
@@ -944,11 +1045,18 @@ export const LARGE = VERGE - 0.8; // demi-largeur de la chaussée et de ses bas-
 export const COUR = [[-10, -14, 10, 0.5], [-3.6, -30, 3.6, -14]];
 export const SORTIE = { x: 0, z: 0, nx: 0, nz: 0 };
 // (la Loire : on y entre jusqu'aux genoux, zGue ; un véhicule s'y arrête de même)
-export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r || surPont(x, z, undefined, 0.5) || rive(x, z, r)); }
+// (la nationale : son couloir, jusqu'un peu après l'endroit où joue la cinématique)
+const couloirN = (x, z, r) => Math.abs(x) < NATIONALE.fin + 34 - r && (x < NATIONALE.O || x > NATIONALE.E) && Math.abs(z - zRN(x)) < NATIONALE.couloir - r;
+export function permis(x, z, r = 0) { return couloirN(x, z, r) || x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r || surPont(x, z, undefined, 0.5) || rive(x, z, r)); }
 // (la rive d'en face : de l'eau aux genoux au pied de la falaise)
 const rive = (x, z, r) => x > SUD.x0 - 20 + r && x < SUD.x1 + 20 - r && z > zAxe(x) + SUD.gue && z < zAxe(x) + piedS(x) - r;
 export function ramener(x, z, r) {
   const d = Math.hypot(x, z) || 1, k = (MONDE - r - 0.01) / d, S = SORTIE;
+  // (sorti par le côté ou par le bout du couloir de la nationale : on y revient, si c'est plus près que le cercle)
+  if (d >= MONDE - r && Math.abs(z - zRN(x)) < NATIONALE.couloir + 40) {
+    const bx = NATIONALE.fin + 34 - r - 0.01, xc = Math.max(-bx, Math.min(bx, x)), zA = zRN(xc), w = NATIONALE.couloir - r - 0.01, zc = Math.max(zA - w, Math.min(zA + w, z)), e = Math.hypot(xc - x, zc - z);
+    if (e < d - (MONDE - r)) { S.x = xc; S.z = zc; S.nx = e > 1e-6 ? (xc - x) / e : xc > 0 ? -1 : 1; S.nz = e > 1e-6 ? (zc - z) / e : 0; return e; }
+  }
   if (d >= MONDE - r) { S.x = x * k; S.z = z * k; S.nx = -x / d; S.nz = -z / d; } else { S.x = x; S.z = z; S.nx = 0; S.nz = -1; }
   if (S.z > 236 && !permis(S.x, S.z, r)) {
     const A = zAxe(S.x), dp = S.x - PONT.x;
@@ -984,6 +1092,7 @@ export function chaussee(x, z, y) {
   }
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
+  if (surBande(x, z)) return chausseeNat(x, z); // (la nationale : nationale.js)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
   if (z > LEVEE.zR - 10) { const c = chausseeL(x, z, y); if (c) return c; } // (la levée, ses rampes, la cale, la grève : loire.js)
   if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)

@@ -436,6 +436,11 @@ export function cheminLigne(morceaux) {
   for (let i = 1; i < n; i++) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i - 1] * Vp[i - 1] + 2 * 0.8));
   for (let i = n - 2; i >= 0; i--) Vp[i] = Math.min(Vp[i], Math.sqrt(Vp[i + 1] * Vp[i + 1] + 2 * 0.75));
   for (let i = 1; i < n; i++) TT[i] = TT[i - 1] + 1.06 / Math.max(0.6, (Vp[i] + Vp[i - 1]) / 2) + (i === iCede ? 3 : 0); // (au cédez-le-passage, l'arrêt et le coup d'œil)
+  // (29/12/2026) la nationale, avant et après ce que comptent les horaires (morceau.horsHoraire) : i0, i1, où ils commencent et
+  // finissent ; le temps prévu part de zéro en i0 (négatif avant)
+  let i0 = 0, i1 = n - 1;
+  for (const m of morceaux) if (m.horsHoraire && parNom[m.nom]) { const [a, b] = parNom[m.nom]; if (a === 0) i0 = b + 1; else i1 = a - 1; }
+  if (i0) { const t0 = TT[i0]; for (let i = 0; i < n; i++) TT[i] -= t0; }
   // les zones où il n'entre pas tant qu'un véhicule du joueur y manœuvre (zone : { x, z, r }, sur le morceau qui y mène ou
   // qui en part) : il s'arrête l'avant à leur bord (i : son milieu à 6,2 m de plus)
   const zones = [];
@@ -470,7 +475,7 @@ export function cheminLigne(morceaux) {
     o.tz = d00 * (Zf[i] - Zf[j]) + d10 * TZ[i] + d11 * TZ[j];
     return o;
   };
-  return { X: Xf, Z: Zf, Y: YS, V, VB, SENS, CLI, TT, DB, n, L, iQuai, iCede, zones, morceaux: parNom, point };
+  return { X: Xf, Z: Zf, Y: YS, V, VB, SENS, CLI, TT, DB, n, L, i0, i1, iQuai, iCede, zones, morceaux: parNom, point };
 }
 
 /* ---------------------------------------------------------------- les horaires
@@ -480,9 +485,10 @@ export function cheminLigne(morceaux) {
    et y revient après, par le tunnel de la Garenne. Le trajet d'un bout à l'autre prend plus d'une heure de jeu : deux cars se relaient (k = A % 2). */
 export const SERVICE_CAR = { de: 7, a: 19, depart: 22, attente: 5 };
 export const enService = A => { const j = Math.floor(A / 24), h = A - j * 24; return !ferie(j) && jourSemaine(j) !== 0 && h >= SERVICE_CAR.de && h <= SERVICE_CAR.a; };
+const LOIN_CAR = 470; // (à l'est, rien ne cache le car : il n'apparaît ni ne disparaît qu'au-delà de la brume, ou derrière la crête)
 export function horaire(A, C) {
   const dep = A * 60 + SERVICE_CAR.depart, arr = dep - SERVICE_CAR.attente;
-  return { A, dep, arr, debut: arr - C.TT[C.iQuai] / 2, fin: dep + (C.TT[C.L] - C.TT[C.iQuai]) / 2 };
+  return { A, dep, arr, debut: arr - C.TT[C.iQuai] / 2, fin: dep + (C.TT[C.i1] - C.TT[C.iQuai]) / 2 };
 }
 // le car en service autour de la minute m, k donné (ou null) ; la prochaine rotation à partir de m (le quai : ceux qui
 // attendent)
@@ -712,13 +718,15 @@ export class LigneCar {
     if (!H || H.A === this.rotFaite || m > H.fin - 3) return false;
     const C = this.C, sDe = t => { let a = 0, b = C.L; while (b - a > 1) { const mi = (a + b) >> 1; if (C.TT[mi] < t) a = mi; else b = mi; } return a; };
     const avant = m < H.arr, s0 = avant ? sDe((m - H.debut) * 2) : m < H.dep ? C.iQuai : sDe(C.TT[C.iQuai] + (m - H.dep) * 2);
-    for (let k = 0; k <= 16; k++) {
-      const s = s0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 12;
-      if (s < 2 || s > C.L - 30 || (avant ? s > C.iQuai : s < C.iQuai + 18)) continue;
+    // (k = 17 : la caméra est sur la nationale, à l'est, elle le verrait surgir : il vient de derrière la crête, un peu en retard)
+    for (let k = 0; k <= 17; k++) {
+      if (k === 17 && !(avant && C.i0 && c.cam.x > 300 && m < H.debut + 25)) break;
+      const s = k === 17 ? 3 : s0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 12;
+      if (s < 2 || (k < 17 && s < C.i0 + 2) || s > C.i1 - 30 || (avant ? s > C.iQuai : s < C.iQuai + 18)) continue;
       if (s > C.iQuai - 30 && s < C.iQuai) continue; // (pas dans la gare : il y entre)
       if (Math.abs(s - C.iCede) < 30 || C.V[s] < 5) continue; // (ni au carrefour d'en bas, ni dans un virage)
       const x = C.X[s], z = C.Z[s];
-      if (vu(x, z, 150) || !this.placeLibre(c, x, z)) continue;
+      if (vu(x, z, k === 17 ? 90 : x > 330 ? LOIN_CAR : 150) || !this.placeLibre(c, x, z)) continue;
       // il y est : ses passagers (ceux qui descendront au quai), son conducteur, en route
       this.rot = H.A; this.H = H; this.s = s; this.v = Math.min(C.VB[s], 7); this.a = 0; this.dec = 0; this.decV = 0; this.decA = 0; this.decF = 0; this.retenu = false; this.dep = 0; this.passe = null; this.suivi = 0;
       this.etat = avant ? 'route' : 'depart'; this.cedeFait = s > C.iCede; this.tCede = 0; this.ouv = 0; this.genou = 0; this.fermer = false; this.coince = 0; this.arret = 0; this.klaxon = false; this.detresse = 0;
@@ -777,7 +785,7 @@ export class LigneCar {
     libre = this.libre = Math.min(libre, libreB);
     this.s = Math.min(C.L, this.s + this.v * dt);
     if (this.etat === 'route' && this.s >= C.iQuai - 0.5 && this.v < 0.2) { this.etat = 'quai'; this.tQuai = 0; this.fermer = false; this.pschitt(c); this.q.arrivee(this); }
-    if (this.etat === 'depart' && this.s >= C.L - 0.5) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x = 455)
+    if (this.etat === 'depart' && (this.s >= C.L - 0.5 || (this.s >= C.i1 - 0.5 && !vu(this.x, this.z, LOIN_CAR)))) { this.pourquoi = 'au bout'; this.rotFaite = this.rot; this.absent(); return false; } // (au bout est : x = 455)
     // arrêté devant quelque chose (pas à son arrêt) : il klaxonne une fois ; longtemps, il est coincé
     let cri = false;
     const aSonArret = this.etat === 'quai' || (this.etat === 'depart' && !this.cedeFait && this.s >= C.iCede - 1.2) || this.zoneAttente;

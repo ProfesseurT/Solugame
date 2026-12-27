@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, indexer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvertLe, heureDe, assombrir } from './outils.js';
 import { Atelier, figer, voiture, camion, electrique } from './engins.js';
-import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
+import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage, zRN } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
 import { renversable, lier } from './mobilier.js'; // (les poteaux et les panneaux qu'on renverse en véhicule)
@@ -1242,7 +1242,10 @@ function cheminCar(VIR = VIRAGE_CAR) {
   const yR = (x, z) => terrain(x, z) + (x > -126 ? 0.03 : 0.045), yD = (x, z) => sol(x, z);
   const vD = x => (x > 30 && x < 150 ? 8.5 : 10.5); // (dans le bourg, un peu moins vite)
   // l'aller : de l'est, par la départementale (il traverse la zone d'activités et le bourg), la route du château, la rue
-  const aller = []; for (let x = 455; x > x0 + 14; x -= 15) aller.push([x, 8.3]);
+  // (29/12/2026) avant et après, la nationale jusque derrière la crête (nationale.js) : il n'y passe que si l'on est là pour
+  // le voir venir ou partir ; les horaires se comptent toujours de x = 455 (horsHoraire ; autocar.js : i0, i1)
+  { const v = []; for (let x = 836; x > 460; x -= 15) v.push([x, zRN(x) - 1.75]); D.push({ nom: 'nationaleAller', pts: v, y: yD, v: 13, sens: -1, horsHoraire: true }); }
+  const aller = []; for (let x = 455; x > x0 + 14; x -= 15) aller.push([x, zRN(x) - 1.7]);
   D.push({ nom: 'departementaleAller', pts: aller, y: yD, v: vD, sens: -1 });
   // (le virage à droite : un quart de cercle de 7,5 m de rayon, serré, qui passe derrière le panneau de l'embranchement)
   const montee = [[x0 + 9.2, 8.3], [x0 + 5.6, 7.7], [x0 + 3.2, 5.9], [x0 + 1.9, 3.4], [x0 + 1.5, 0.2], [x0 + 1.55, -4]];
@@ -1282,9 +1285,10 @@ function cheminCar(VIR = VIRAGE_CAR) {
   D.push({ nom: 'garenne', pts: gar, y: yD, v: 10, cede: true, double: true, zone: { x: Q.placette.x, z: Q.placette.z, r: Q.placette.r + 0.5 } });
   // (le virage à gauche : il coupe la voie z = 8,3 et prend la voie z = 11,7, un quart de cercle de 9 m)
   const retour = [[xS, 1.8], [xS + 1.1, 7.0], [xS + 4.5, 10.5], [xS + 9, 11.7]];
-  for (let x = xS + 18; x < 450; x += 15) retour.push([x, 11.7]);
-  retour.push([455, 11.7]);
+  for (let x = xS + 18; x < 450; x += 15) retour.push([x, zRN(x) + 1.7]);
+  retour.push([455, zRN(455) + 1.7]);
   D.push({ nom: 'departementaleEst', pts: retour, y: yD, v: vD, sens: 1 });
+  { const v = []; for (let x = 470; x < 840; x += 15) v.push([x, zRN(x) + 1.75]); D.push({ nom: 'nationaleEst', pts: v, y: yD, v: 13, sens: 1, horsHoraire: true }); }
   return cheminLigne(D);
 }
 

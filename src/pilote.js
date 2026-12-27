@@ -2,7 +2,7 @@
 // (sur la file de droite), règle sa vitesse dans les virages, ralentit derrière une voiture et s'arrête à la destination.
 // Le joueur reprend la main dès qu'il glisse le doigt sur le côté (main.js).
 import { borne } from './outils.js';
-import { procheRoute, procheGarenne, vitesseBosse } from './relief.js';
+import { procheRoute, procheGarenne, vitesseBosse, zRN } from './relief.js';
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : on les contourne, ou l'on s'arrête devant)
 
 const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la départementale (on roule à droite)
@@ -11,7 +11,7 @@ const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la d
 // (relief.js : GARENNE ; le car de la ligne 12 y passe)
 const surChateau = p => procheRoute(p[0], p[1], 2).d < 1;
 const surGarenne = p => procheGarenne(p[0], p[1], 2) < 1.2;
-const surRoute = (a, b) => (Math.abs(a[1] - 10) < 2.5 && Math.abs(b[1] - 10) < 2.5) || (a[1] < 0 && surChateau(a) && surChateau(b)) || (surGarenne(a) && surGarenne(b));
+const surRoute = (a, b) => (Math.abs(a[1] - zRN(a[0])) < 2.5 && Math.abs(b[1] - zRN(b[0])) < 2.5) /* (et la nationale : son axe tourne, relief.js) */ || (a[1] < 0 && surChateau(a) && surChateau(b)) || (surGarenne(a) && surGarenne(b));
 const CROISIERE = { tracteur: 9.5, van: 12.5, voiture: 14, enjambeur: 6.8, velo: 5, car: 10 }; // vitesse de croisière (m/s ; un vélo : la sienne, tr.croisiere)
 const SONDE = { x: 0, z: 0 }; // point d'essai devant ou derrière le véhicule (demi-tour)
 const COINS = [0, 0.8, -0.8]; // milieu et coins du pare-chocs, sondés pendant un demi-tour
@@ -198,7 +198,7 @@ export class Pilote {
       }
       if (besoinMax > 0 && besoinMax < 2.6 && !presBut && !virage) {
         let face = false;
-        if (Math.abs(pos.z - 10) < 4) for (let k = 0; k < voitures.length; k++) { const v = voitures[k]; if (!v.velo && v.sens * s0 < -0.3 && (v.x - pos.x) * s0 > -4 && (v.x - pos.x) * s0 < 75) face = true; }
+        if (Math.abs(pos.z - zRN(pos.x)) < 4) for (let k = 0; k < voitures.length; k++) { const v = voitures[k]; if (!v.velo && v.sens * s0 < -0.3 && (v.x - pos.x) * s0 > -4 && (v.x - pos.x) * s0 < 75) face = true; }
         // (ailleurs aussi : une voiture du château, le car, qui vient en face)
         for (let k = 0; k < voitures.length && !face; k++) {
           const v = voitures[k];
@@ -468,14 +468,14 @@ export class Pilote {
     // de quelques centimètres dans le passage du car de la ligne 12, qui le heurtait et le repoussait en arrière : banc
     // habillage, à 7 cm près selon l'instant)
     // (27/12/2026 : 7,2 m ; lancé, il freine parfois un demi-mètre trop loin, et le car l'accrochait encore : banc portes)
-    const bord = Math.abs(pos.z - 10) - 7.2;
-    if (bord > -2 && bord < 40 && Math.sign(10 - pos.z) * cz > 0.5) {
+    const zA = zRN(pos.x), bord = Math.abs(pos.z - zA) - 7.2;
+    if (bord > -2 && bord < 40 && Math.sign(zA - pos.z) * cz > 0.5) {
       let arrive = false;
       for (let k = 0; k < voitures.length; k++) {
         const v = voitures[k];
         // (seulement ce qui roule sur la départementale : un enfant de l'école sur le trottoir de la rue de la place, un
         // cycliste, une voiture du château n'y sont pas, et bloquaient le bas de la rue)
-        if (!v.sens || Math.abs(v.z - 10) > 5) continue;
+        if (!v.sens || Math.abs(v.z - zRN(v.x)) > 5) continue;
         const ex = (pos.x - v.x) * v.sens; // > 0 : elle vient vers nous
         // (le car : 12 m de long, il ne s'arrête pas d'un coup ; et un attelage met six secondes à lui laisser la voie)
         if (v.demiCar ? ex > -13 && ex < 13 + v.v * (tr.remorque ? 6 : 4.5) : ex > -7 && ex < 7 + v.v * 3.6) { arrive = true; break; }
@@ -487,11 +487,11 @@ export class Pilote {
     // tourner à gauche depuis la départementale (vers les Grands Champs, la rue de la place) : on coupe la file d'en face ;
     // on s'arrête bien avant le coin, encore dans sa file (sinon la voiture d'en face nous voit dans la sienne et s'arrête
     // dans l'entrée du chemin), tant qu'une voiture arrive en face (environ 4 s d'avance)
-    if (Math.abs(pos.z - 10) < 3) {
+    if (Math.abs(pos.z - zA) < 3) {
       for (let k = this.i + 1; k < P.length - 1 && k <= this.i + 3; k++) {
         const A = P[k], B = P[k + 1];
-        if (Math.abs(A.z - 10) > 3) break;
-        if (Math.abs(B.z - 10) < 6 || (B.z - 10) * (pos.z - 10) >= 0) continue;
+        if (Math.abs(A.z - zRN(A.x)) > 3) break;
+        if (Math.abs(B.z - zRN(B.x)) < 6 || (B.z - zRN(B.x)) * (pos.z - zA) >= 0) continue;
         const dC = Math.hypot(A.x - pos.x, A.z - pos.z);
         if (dC < 40) {
           for (let j = 0; j < voitures.length; j++) {

@@ -8,7 +8,7 @@ import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture, electrique, COULEURS_E } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
 import { Pieton, Passant } from './pieton.js';
-import { Tracteur, Voiture, natureSol, BOUT_D, TEMPERAMENTS } from './vehicules.js';
+import { Tracteur, Voiture, natureSol, boutsD, boutDe, TEMPERAMENTS } from './vehicules.js';
 import { Camera } from './camera.js';
 import { Controles } from './controles.js';
 import { Hud } from './hud.js';
@@ -38,6 +38,7 @@ import { Paliers, appareilModeste, boutDeVue } from './qualite.js';
 import { Rendu } from './rendu.js';
 import { Miroir } from './miroir.js';
 import { LEVEE } from './relief.js';
+import { Bout } from './nationale.js'; // (la nationale : le bout des routes)
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
 import { Bureau } from './bureau.js';
@@ -546,6 +547,7 @@ for (const [x, z, r, c, y = 0] of L.croix.garees) lod.ajouter(voitureGaree(x, z,
 // (28/12/2026 : celles de l'îlot des Vendangeurs, ilot.js, à la suite)
 for (const [x, z, r, c, y = 0] of L.ilot.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 });
 for (const [x, z, r, c, y = 0] of L.loire.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 }); // (la levée : loire.js ; à la suite)
+for (const [x, z, r, c, y = 0] of L.nationale.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 }); // (29/12/2026 : devant les maisons de la nationale, nationale.js ; à la suite)
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
@@ -711,7 +713,7 @@ mesures.persos = Math.round(performance.now() - T0);
 /* ------------------------------------------------------------------ jeu */
 const cam = new Camera(camera);
 cam.toits = L.toits; // (sous le toit du hangar, la caméra reste sous la charpente)
-const hud = new Hud(monde.carte, tactile);
+const hud = new Hud(monde.carte, tactile); hud.nationales = L.nationale.trace;
 const ctrl = new Controles(canvas, $('stick'));
 cam.lier(ctrl);
 
@@ -2792,16 +2794,17 @@ function bourg(dtm, ego) {
     if (temps < r.t) continue;
     REMPLACER.splice(i, 1);
     if (r.village) { village.nouvelleVoiture(r.couleur, 0, r.cri); continue; }
-    const vo = creerVoiture(-BOUT_D * r.sens, r.sens, r.vmax, r.couleur, r.nom); vo.cri = r.cri;
+    const vo = creerVoiture(boutDe(r.sens), r.sens, r.vmax, r.couleur, r.nom); vo.cri = r.cri;
     asseoirConducteur(vo);
   }
+  boutsD(camera.position.x, scene.fog.far * BRUME_PLEINE + 30); // (d'où elles viennent : toujours au-delà de la brume, ou de derrière la crête ; nationale.js)
   for (const v of voitures) {
     // son conducteur, vu par les vitres : animé de près seulement
     const c = v.conducteur;
     if (c) {
       const dx = v.x - camera.position.x, dz = v.z - camera.position.z, pres = dx * dx + dz * dz < 6400;
       if (c.m.groupe.visible !== pres) c.m.groupe.visible = pres;
-      if (pres) { c.pos.set(v.x, 0, v.z); c.sync(dtm, temps); }
+      if (pres) { c.pos.set(v.x, Math.max(0, v.mesh.position.y - 0.03), v.z); c.sync(dtm, temps); }
     }
     if (v.update(dtm, OBSTACLES, voitures) && Math.hypot(v.x - ego.x, v.z - ego.z) < 50) { son.jouer('klaxon'); hud.bulle(v.cri, 'Tût tût !', 1.6); }
     // touchée : secousse (vehicules.js), choc, éclats de carrosserie, le conducteur râle
@@ -2810,10 +2813,10 @@ function bourg(dtm, ego) {
       if (v.choc > 0.3) {
         son.jouer('choc'); son.jouer('klaxon');
         hud.bulle(v.cri, pick(CHOCS_VOITURE), 2.4);
-        for (let i = 0; i < 10; i++) emettre(v.x + (rnd() - 0.5) * 1.5, 0.6 + rnd() * 0.5, v.z + (rnd() - 0.5) * 1.5, (rnd() - 0.5) * 3, 1.5 + rnd() * 2, (rnd() - 0.5) * 3, 1.4, rnd() < 0.5 ? v.teinte : 0x2a2a2e, 0.5, 9);
+        for (let i = 0; i < 10; i++) emettre(v.x + (rnd() - 0.5) * 1.5, v.mesh.position.y + 0.6 + rnd() * 0.5, v.z + (rnd() - 0.5) * 1.5, (rnd() - 0.5) * 3, 1.5 + rnd() * 2, (rnd() - 0.5) * 3, 1.4, rnd() < 0.5 ? v.teinte : 0x2a2a2e, 0.5, 9);
       }
     }
-    if (v.cri.vu) hud.placer(v.cri, v.x, 2.4, v.z, true);
+    if (v.cri.vu) hud.placer(v.cri, v.x, v.mesh.position.y + 2.4, v.z, true);
   }
 }
 
@@ -3155,6 +3158,13 @@ function reperes(dt, ego, cible) {
   hud.placer(etqDescendre, tr.pos.x, tr.pos.y + (MACHINE_G.has(veh.genre) ? HAUT_MONTER[veh.genre] + 0.1 : veh.genre === 'enjambeur' ? 5.0 : veh.genre === 'velo' ? 2.35 : 3.8), tr.pos.z, jeu.auVolant && !tel.ouvert && Math.abs(tr.v) < 0.8 && !hud.parle && !gestes.actif);
 }
 
+// (29/12/2026) le bout des routes (nationale.js : Bout) : la cinématique qui nous ramène dans l'autre sens ; un geste, comme les autres
+let tMoteurBout = 0;
+const bout = new Bout({
+  gestes, joueur, cam, camera, att, voitures, veh: () => (jeu.auVolant ? veh : null), dire: l => hud.dire(l),
+  fondu: noir => $('fondu').classList.toggle('noir', noir),
+  moteur: p => { if (temps - tMoteurBout > 0.1 || temps < tMoteurBout) { tMoteurBout = temps; son.moteur(true, p.v, p); } },
+});
 function miseAJour(dt) {
   // derrière le téléphone ou le portable, le monde ralentit ; pas à la caisse des portes ouvertes (mission 4) : les clients
   // avancent dans la file pendant qu'on encaisse
@@ -3172,6 +3182,7 @@ function miseAJour(dt) {
   lireEntrees();
   joueur.telephone = tel.ouvert; // le personnage lève son téléphone quand on l'ouvre
   if (maison.auPoste) maison.avant(); else bureau.avant(); // assis au portable : les mains sur le clavier ; après un appel passé depuis le portable, on y revient
+  if (etat === 'jeu' && !jeu.dedans && !tel.ouvert && !pc.ouvert && !jeu.finVue) bout.maj(dtm); // (au bout de la route : nationale.js)
   if (gestes.actif) {
     // un geste se joue (monter, descendre, porter les cartons) : il mène le personnage ; le véhicule reste à l'arrêt.
     // Doigt posé ou touche de direction enfoncée : une scène de cartons se joue trois fois plus vite.
@@ -3244,6 +3255,7 @@ function miseAJour(dt) {
   // la caméra : dans le bureau du chai, celle de la pièce ; dans la halle du chai, celle de la halle ; un geste qui se
   // regarde (charger, décharger, le chèque) a son cadre ; sinon, elle suit
   if (camLibre) { /* posée à la main (captures) */ }
+  else if (bout.camera()) { /* la cinématique du bout de la route (nationale.js) */ }
   else if (jeu.dedans === 'solumatic') solu.camera(dt);
   else if (jeu.dedans === 'eglise') eglise.camera(dt);
   else if (jeu.dedans === 'cave') caveT.camera(dt);
@@ -4025,7 +4037,7 @@ window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
-  habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
+  bout, conduire: v => { veh = v; tr = v.p; tm = v.m; }, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },
