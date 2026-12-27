@@ -56,7 +56,7 @@ export class VieSouterrain {
     let r = F.it.next(); while (tout && !r.done) r = F.it.next(); if (!r.done) return true;
     this.enCours = null; const p = new Pieton(r.value), g = { p, F, etq: this.c.hud.etiquette('', 'bulle'), i: 0, k: 0, at: 0, ph: this.fiches.indexOf(F) * 1.3 }; F.g = g; p.m.maillage.castShadow = false; this.g.add(p.m.groupe); this.gens.push(g);
     p.pos.y = YS;
-    if (F.mode === 'train') { p.passager = true; p.assis = true; } else if (F.mode === 'table') { p.passager = true; p.assis = true; p.y0 = YS; p.siege = 0.48; p.h = F.h; p.m.groupe.position.set(F.x, YS - 0.34 + 0.02, F.z); p.m.groupe.rotation.y = F.h; p.pos.set(F.x, YS, F.z); }
+    if (F.mode === 'train') { p.passager = true; p.assis = true; const q = this.voiture(F.car, o1); p.pos.set(q.x, YS, q.z); } else if (F.mode === 'table') { p.passager = true; p.assis = true; p.y0 = YS; p.siege = 0.48; p.h = F.h; p.m.groupe.position.set(F.x, YS - 0.34 + 0.02, F.z); p.m.groupe.rotation.y = F.h; p.pos.set(F.x, YS, F.z); }
     else if (F.mode === 'marche') p.placer(F.pts[0][0], F.pts[0][1], F.pts[0][2], YS); else p.placer(F.x, F.z, F.h, F.z < 386 && F.salle === 'salle' ? YS + 0.9 : YS);
     if (F.mode === 'danse') p.danse = { s: F.style, b: 0, a: 1, d: 0.8, sc: F.style, sp: F.style, k: 1 };
     this.c.finir?.(p.m.groupe); return true;

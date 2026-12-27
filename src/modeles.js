@@ -1033,9 +1033,12 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     float hy = vPosM.y - 4.44, gz = texture(tBruit, uv * 0.017 + 0.11).a;
     if (sol && nW.y > 0.0) {
       float hum = smoothstep(0.5, 0.74, gz * 0.6 + g * 0.45);
-      k = (0.9 + 0.12 * g + 0.08 * (f - 0.5)) * mix(1.0, 0.8, hum);
+      // (la terre battue : des plaques tassées, des graviers, la poussière claire qui s'y est posée)
+      float gr = h21(floor(uv / 0.07)), gv = smoothstep(0.86, 0.96, gr) * (1.0 - smoothstep(0.3, 0.46, length(fract(uv / 0.07) - 0.5))) * cl_motif(0.07), cr = texture(tBruit, uv * 0.21 + 0.3).r;
+      k = (0.8 + 0.26 * g + 0.2 * (cr - 0.5) + 0.16 * (f - 0.5)) * mix(1.0, 0.72, hum) * (1.0 + gv * (fract(gr * 37.0) > 0.5 ? 0.22 : -0.26));
+      col = mix(col, col * vec3(0.95, 0.9, 0.84), smoothstep(0.42, 0.62, cr)); col = mix(col, vec3(0.86, 0.8, 0.7), 0.35 * smoothstep(0.55, 0.75, g * 0.6 + gz * 0.5) * (1.0 - hum));
       cl_brille = 0.05 * hum;
-      if (rel) cl_g += cl_gradH(f * 0.006 * (1.0 - hum), uv, 0.043) * cl_motif(0.06);
+      if (rel) cl_g += cl_gradH(f * 0.012 * (1.0 - hum), uv, 0.043) * cl_motif(0.06);
     } else {
       float lb = uv.y / 0.92, rb = floor(lb); vec2 cp = vec2(floor(uv.x / 1.55 + h21(vec2(rb, 3.0)) * 4.0), sol ? floor(uv.y / 1.55) : rb);
       float a = (h21(cp) > 0.5 ? 1.0 : -1.0) * (0.55 + 0.4 * h21(cp + 3.0)); vec2 dd = vec2(cos(a), sin(a)), nn = vec2(-dd.y, dd.x);
@@ -1752,7 +1755,10 @@ export function compacter(g) {
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
 // pieces, relief, nuit, vie }].
-export function definirInterieur(boites) {
+export function definirInterieur(toutes) {
+  // (b.sommet : une boîte éclairée au sommet, les Caves du domaine, souterrain-plan.js glsl : rien au pixel qu'un produit
+  // scalaire ; dedans : la part du dedans, cl_vE.a, interpolée d'un sommet à l'autre)
+  const boites = toutes.filter(b => !b.sommet), som = toutes.find(b => b.sommet)?.sommet;
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
   // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
   // seulement dans la boîte ; le tunnel de la Garenne et son virage : tunnel.js)
@@ -1785,7 +1791,6 @@ export function definirInterieur(boites) {
   };
   const corps = boites.map((b, i) => {
     if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
-    if (b.corps) { const m = boites.map((o, k) => (o.corps === b.corps ? k : -1)).filter(k => k >= 0); return m[0] === i ? `if ( ${m.map(k => `cl_k${k} < 1.0`).join(' || ')} ) {\n    ${b.corps}\n  }` : ''; } // (son calcul à elle, une fois pour toutes ses boîtes : les Caves, souterrain.js)
     const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
     pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);
@@ -1796,15 +1801,15 @@ export function definirInterieur(boites) {
   }`;
   });
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
-  ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
+  ABRIS = toutes.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  { const d = boites.find(b => b.decl); if (d) C.lights_pars_begin += '\n' + d.decl + '\n'; }
-  const relief = boites.some(b => b.relief || b.vie || b.corps) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
+  if (som) { C.lights_pars_begin += '\n' + som.decl + '\n'; C.shadowmap_pars_vertex += '\n' + som.decl + '\n' + som.sommetPars + '\n'; C.shadowmap_vertex += '\n' + som.sommet(EXPOSITION.toFixed(2)) + '\n'; }
+  const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
 #define CL_INTERIEUR
 vec3 cl_pm = ( vec4( geometryPosition - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
-float cl_dehors = 1.0;
+float cl_dehors = ${som ? '1.0 - smoothstep( 0.0, 1.0, cl_vE.a )' : '1.0'};
 // (la nuit, lue dans l'exposition : CustomToneMapping, plus haut)
 #ifdef TONE_MAPPING
 float cl_nuitL = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0 );
@@ -1813,7 +1818,7 @@ float cl_nuitL = 0.0;
 #endif
 ${dans.join('\n')}
 #ifdef TONE_MAPPING
-cl_ton = cl_dehors;
+cl_ton = cl_dehors;${som ? '\ncl_froid = 1.0 - cl_vE.a;' : ''}
 #endif`)
     .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cl_dehors;')
     // tout à fait dedans, le soleil ne compte plus : la carte d'ombre n'y est pas lue
@@ -1823,6 +1828,9 @@ if ( cl_dehors < 1.0 ) {
   vec3 cl_l = vec3( 0.0 );
   ${relief}
   ${corps.join('\n  ')}
+  ${som ? `if ( cl_vE.a > 0.0 ) {
+    ${som.pixel}
+  }` : ''}
   irradiance = mix( cl_l, irradiance, cl_dehors ); // dedans : une pénombre neutre et les lampes, pas le ciel
 }
 #endif`;

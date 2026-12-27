@@ -63,9 +63,9 @@ export const pente = penteDe(creux), penteV = penteDe(vide);
 // sous la voûte, du sol à la roche
 const profil = (s, d) => { const u = 1 - Math.min(1, Math.max(0, d) / s.R); return s.Hn + (s.H - s.Hn) * Math.sqrt(1 - u * u); };
 export function voute(x, z, gros) {
-  let h = 0;
-  for (let i = 0; i < LS.length; i++) { const s = LS[i], b = s.bb; if ((gros && s.fine) || x < b[0] - 0.1 || x > b[2] + 0.1 || z < b[1] - 0.1 || z > b[3] + 0.1) continue; const d = s.d(x, z); if (d > -0.06) { const v = profil(s, d); if (v > h) h = v; } }
-  return h || 2;
+  let h = 0, m = -9, hn = 2;
+  for (let i = 0; i < LS.length; i++) { const s = LS[i], b = s.bb; if ((gros && s.fine) || x < b[0] - 1 || x > b[2] + 1 || z < b[1] - 1 || z > b[3] + 1) continue; const d = s.d(x, z); if (d > m) { m = d; hn = s.Hn; } if (d > -0.06) { const v = profil(s, d); if (v > h) h = v; } }
+  return h || hn; // (un point du bord, coupé un peu dehors dans un angle rond : la naissance de la voûte, pas une pointe)
 }
 export const salleDe = (x, z) => { let m = -1, n = null; for (const s of LS) { const b = s.bb; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; const d = s.d(x, z); if (d > m) { m = d; n = s; } } return n && n.nom; };
 
@@ -73,51 +73,60 @@ export const salleDe = (x, z) => { let m = -1, n = null; for (const s of LS) { c
    Chaque lampe : [x, y (du sol), z, portée, couleur, force, genre]. Une pièce ne calcule que celles qui l'atteignent. genre :
    'jour' s'éteint la nuit, 'fete' suit la fête (partie décimale de uLampes). Le GLSL est écrit ici, modeles.js ne fait que
    le poser (b.corps). */
-const CHAUD = [1.0, 0.8, 0.56], AMBRE = [1.0, 0.68, 0.38], BLANCHE = [1.0, 0.92, 0.8], JOUR = [0.75, 0.88, 1.0], FROID = [0.5, 0.72, 0.9], ROSE = [1.0, 0.36, 0.5], BLEUE = [0.36, 0.5, 1.0];
+const MINEUR = [1.0, 0.78, 0.56], FROIDE = [0.84, 0.92, 1.0], CHAUD = [1.0, 0.8, 0.56], AMBRE = [1.0, 0.68, 0.38], BLANCHE = [1.0, 0.92, 0.8], JOUR = [0.75, 0.88, 1.0], FROID = [0.5, 0.72, 0.9], ROSE = [1.0, 0.36, 0.5], BLEUE = [0.36, 0.5, 1.0];
 export const LAMPES = [
   [XP, 3.2, ZF - 1, 15, JOUR, 2.6, 'jour'], [XP, 4.6, 365, 11, CHAUD, 1.5], [XP, 4.6, 377, 13, CHAUD, 1.6],
-  [-10.5, 5.2, 396, 15, BLANCHE, 1.8], [-10.5, 5.2, 412, 15, BLANCHE, 1.8], [3, 6.2, 405, 17, CHAUD, 2.0], [16, 5.2, 404.5, 14, CHAUD, 1.7], [3, 5.6, 392, 12, CHAUD, 1.2], [3, 5.6, 418.5, 12, CHAUD, 1.2],
+  [-10.5, 5.2, 396, 15, BLANCHE, 1.8], [-10.5, 5.2, 412, 15, BLANCHE, 1.8], [3, 6.2, 405, 17, CHAUD, 2.0], [16, 5.2, 404.5, 14, CHAUD, 1.7], [3, 5.6, 392, 12, CHAUD, 1.2], [3, 5.6, 418.5, 12, CHAUD, 1.3], [16, 4.9, 415.6, 12, CHAUD, 1.5], [17, 4.9, 393, 11, CHAUD, 1.3],
   [15, 3.3, 374.5, 9.5, AMBRE, 1.7], [25, 3.3, 374.5, 9.5, AMBRE, 1.7], [18.8, 3.0, 385.5, 7, AMBRE, 1.1],
   [29.5, 3.9, 405, 12, CHAUD, 1.6],
   [50, 7.0, 392.5, 22, BLANCHE, 2.5], [50, 7.0, 404.5, 22, CHAUD, 2.6], [50, 7.0, 416.5, 22, BLANCHE, 2.4], [50, 5.2, 384.6, 12, ROSE, 3.4, 'fete'], [44, 5.0, 390, 14, BLEUE, 5.0, 'fete'], [57, 5.0, 390, 14, AMBRE, 4.0, 'fete'], [45, 4.6, 399, 12, ROSE, 3.6, 'fete'], [57, 4.6, 400, 12, BLEUE, 4.2, 'fete'],
   [-21, 3.4, 404.5, 10, CHAUD, 1.5], [-33, 4.6, 398, 13, CHAUD, 1.8], [-46, 4.6, 398, 13, CHAUD, 1.7], [-39, 4.6, 411, 14, CHAUD, 1.8],
-  [-59, 2.7, 396.6, 9, AMBRE, 1.4], [-73, 3.6, 386, 11, BLANCHE, 1.9], [-88, 2.7, 387.6, 9, AMBRE, 1.3], [-104, 6.2, 400, 17, BLANCHE, 2.3], [-104, 5.4, 411, 14, AMBRE, 1.8], [-93, 2.7, 426, 9, AMBRE, 1.4], [-78, 4.0, 438, 13, FROID, 2.6], [-60, 2.7, 424.6, 9, AMBRE, 1.4],
+  [-59, 2.7, 396.6, 9, MINEUR, 1.0], [-73, 3.6, 386, 11, FROIDE, 1.5], [-88, 2.7, 387.6, 9, MINEUR, 0.95], [-104, 6.2, 400, 17, FROIDE, 1.9], [-104, 5.4, 411, 14, MINEUR, 1.4], [-93, 2.7, 426, 9, MINEUR, 1.0], [-78, 4.0, 438, 13, FROID, 2.6], [-60, 2.7, 424.6, 9, MINEUR, 1.0],
   // (au ras du sol, contre la roche : des lampes qui éclairent le mur de bas en haut, au pied des piles et des piliers)
   [37.6, 0.5, 394, 7, AMBRE, 2.2], [37.6, 0.5, 414.5, 7, AMBRE, 2.2], [62.6, 0.5, 406.4, 7, AMBRE, 2.2], [62.6, 0.5, 416, 7, AMBRE, 2.2], [50, 0.5, 424.8, 8, AMBRE, 2.2], [50, 5.0, 387.6, 10, CHAUD, 1.7],
   [-15.6, 0.5, 406.6, 7, AMBRE, 2.0], [-9, 0.5, 389.2, 6.5, AMBRE, 1.7], [-1.2, 0.5, 398.2, 6, AMBRE, 1.6], [7.2, 0.5, 411.8, 6, AMBRE, 1.6], [21.6, 0.5, 407.8, 6.5, AMBRE, 1.8],
   [-50, 0.5, 404, 7, AMBRE, 2.0], [-31.4, 0.5, 415.6, 7, AMBRE, 1.9], [-110.6, 0.5, 404.6, 8, AMBRE, 2.2], [-76, 0.5, 382.6, 6, AMBRE, 1.8],
+  [-0.2, 2.5, 362, 5, AMBRE, 0.9], [6.2, 2.5, 362, 5, AMBRE, 0.9], [-0.2, 2.5, 370, 5, AMBRE, 0.9], [6.2, 2.5, 370, 5, AMBRE, 0.9], [-0.2, 2.5, 378, 5, AMBRE, 0.9], [6.2, 2.5, 378, 5, AMBRE, 0.9], // (les lanternes de la galerie d'entrée)
   [156, 1.4, 390, 6, FROID, 0.9], [98, 2.4, 396.8, 7.5, AMBRE, 1.9, 'tresor'],
 ];
-const PIECES = [['entree', -1, 354, 7, 391], ['chais', 10, 365, 31, 384.5], ['depot', -18, 384.5, 24, 423], ['galerieE', 24, 400, 36, 410], ['salle', 35, 378, 64.6, 427], ['galerieO', -25.4, 400, -18, 410], ['gare', -54, 391, -25.4, 418], ['bN', -92, 378, -54, 398], ['carriere', -115, 378, -92, 422], ['bS', -92, 398, -54, 445], ['bC', -115, 422, -92, 445], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
+// (la dernière colonne : la pénombre de la pièce, sa teinte ; le dépôt chaud, la mine plus sombre et froide)
+const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.50, 0.42, 0.36]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
 const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
-// Une seule boucle, sur des tableaux constants : chaque pièce y prend sa tranche de NL (le numéro de ses lampes). Dépliées
-// lampe par lampe, les treize pièces comptaient 90 appels dans chaque programme : la compilation de tout le jeu durait trois
-// fois plus longtemps. cl_ec : l'éclairage, 1, ou les veilleuses la nuit.
+// La lumière des Caves est calculée au SOMMET (28/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
+// une boucle sur des tableaux constants (chaque pièce y prend sa tranche de cl_LN), et passe au pixel trois varyings : la
+// lumière reçue et la part du dedans (cl_vE), sa direction moyenne (cl_vD), la pénombre de la pièce (cl_vF). Le pixel n'a
+// plus qu'un produit scalaire. Ce calcul était dans chaque programme de pixels du jeu : la carte graphique mettait des
+// minutes à les compiler. La maille de la roche fait 1 m : assez pour la flaque d'une lampe.
 const pres = (p, l) => { const dx = Math.max(p[1] - l[0], 0, l[0] - p[3]), dz = Math.max(p[2] - l[2], 0, l[2] - p[4]); return dx * dx + dz * dz < l[3] * l[3] * 0.8; };
 const TRANCHES = (() => { let n = 0; const ids = [], P = PIECES.map(p => { const L = LAMPES.map((l, i) => i).filter(i => pres(p, LAMPES[i])), a = n; ids.push(...L); n += L.length; return { p, a, b: n }; }); return { ids, P }; })();
-export function glsl() {
-  return `vec3 cl_f = vec3( 0.95, 0.88, 0.81 ), cl_a = vec3( 0.0 ); int cl_i0 = 0, cl_i1 = 0;
-    ${TRANCHES.P.map(({ p, a, b }) => `if ( cl_pm.x > ${f2(p[1])} && cl_pm.x < ${f2(p[3])} && cl_pm.z > ${f2(p[2])} && cl_pm.z < ${f2(p[4])} ) { cl_i0 = ${a}; cl_i1 = ${b};${p[0] === 'secrete' || p[0] === 'tresor' ? ' cl_f = vec3( 0.0 );' : ''} }`).join('\n    else ')}
-    #ifdef TONE_MAPPING
-    cl_froid = 0.0;
-    #endif
-    cl_a = cl_caves( cl_i0, cl_i1, cl_pm, cl_n, uLampes, cl_nuitL );
-    if ( cl_f.x == 0.0 ) { cl_f = vec3( 0.020, 0.022, 0.030 ); float q = dot( vViewPosition, vViewPosition ), c = vViewPosition.z * inversesqrt( q ); cl_a += vec3( 1.0, 0.95, 0.86 ) * ( 3.1 * smoothstep( 0.80, 0.97, c ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) * step( 0.5, mod( floor( uLampes / 4.0 ), 2.0 ) ); }
-    if ( cl_pm.x > 35.0 ) cl_f *= 1.0 - 0.5 * fract( uLampes ); // (la fête : la salle baisse)
-    cl_l = cl_f * ( 0.93 + 0.1 * cl_n.y ) + cl_a;`;
-}
 const arr = (t, L) => `${t}[${L.length}]( ${L.join(', ')} )`;
-export const CL_SRC = `const vec4 cl_LP[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${f2(l[0])}, ${f2(YS + l[1])}, ${f2(l[2])}, ${f2(l[3] * l[3])} )`))};
-const vec4 cl_LC[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${l[4].map(v => f2(v * l[5] * 2.1)).join(', ')}, ${GENRES.indexOf(l[6] || '')}.0 )`))};
-const int cl_LN[${TRANCHES.ids.length}] = ${arr('int', TRANCHES.ids)};
-vec3 cl_caves( int i0, int i1, vec3 p, vec3 n, float u, float nuit ) {
-  float fe = p.x > 35.0 ? fract( u ) : 0.0; vec3 a = vec3( 0.0 ); vec4 g = vec4( ( 0.45 + 0.55 * step( 0.5, mod( floor( u ), 2.0 ) ) ) * ( 1.0 - 0.5 * fe ), 1.0 - 0.94 * nuit, fract( u ), step( 0.5, mod( floor( u / 2.0 ), 2.0 ) ) );
-  for ( int i = i0; i < i1; i ++ ) {
-    vec4 l = cl_LP[ cl_LN[ i ] ], c = cl_LC[ cl_LN[ i ] ]; vec3 d = l.xyz - p; float q = dot( d, d );
-    if ( q < l.w ) { float w = 1.0 - q / l.w; a += c.rgb * ( w * w / ( 1.0 + q * 0.055 ) * ( 0.3 + 0.7 * max( dot( n, d ) * inversesqrt( q + 0.01 ), 0.0 ) ) * dot( g, vec4( equal( vec4( c.w ), vec4( 0.0, 1.0, 2.0, 3.0 ) ) ) ) ); }
-  }
-  return a;
-}`;
+// boites : [[min, max], ...] ; decl : dans les deux shaders ; sommetPars, sommet : le shader de sommets ; pixel : cl_l
+export function glsl(boites) {
+  const v3 = p => `vec3( ${p.map(f2).join(', ')} )`;
+  return {
+    decl: 'varying vec4 cl_vE; varying vec3 cl_vD, cl_vF;',
+    sommetPars: `uniform float uLampes; uniform float toneMappingExposure;
+const vec4 cl_LP[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${f2(l[0])}, ${f2(YS + l[1])}, ${f2(l[2])}, ${f2(l[3] * l[3])} )`))};
+const vec4 cl_LC[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${l[4].map(v => f2(v * l[5] * 3.6)).join(', ')}, ${GENRES.indexOf(l[6] || '')}.0 )`))};
+const int cl_LN[${TRANCHES.ids.length}] = ${arr('int', TRANCHES.ids)};`,
+    sommet: expo => `cl_vE = vec4( 0.0 ); cl_vD = cl_vF = vec3( 0.0 );
+{ vec3 p = ( vec4( mvPosition.xyz - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
+  if ( ${boites.map(b => `( all( greaterThan( p, ${v3(b[0])} ) ) && all( lessThan( p, ${v3(b[1])} ) ) )`).join(' || ')} ) {
+    vec3 f = vec3( 0.42, 0.36, 0.29 ); int i0 = 0, i1 = 0;
+    ${TRANCHES.P.map(({ p, a, b }) => `if ( p.x > ${f2(p[1])} && p.x < ${f2(p[3])} && p.z > ${f2(p[2])} && p.z < ${f2(p[4])} ) { i0 = ${a}; i1 = ${b}; f = vec3( ${(p[5] || [0.02, 0.022, 0.03]).map(v => v.toFixed(3)).join(', ')} ); }`).join('\n    else ')}
+    float u = uLampes, fe = p.x > 35.0 ? fract( u ) : 0.0, s = 0.0; vec3 a = vec3( 0.0 ), D = vec3( 0.0 );
+    vec4 g = vec4( ( 0.45 + 0.55 * step( 0.5, mod( floor( u ), 2.0 ) ) ) * ( 1.0 - 0.5 * fe ), 1.0 - 0.94 * clamp( toneMappingExposure - ${expo}, 0.0, 1.0 ), fract( u ), step( 0.5, mod( floor( u / 2.0 ), 2.0 ) ) );
+    for ( int i = i0; i < i1; i ++ ) {
+      vec4 l = cl_LP[ cl_LN[ i ] ], c = cl_LC[ cl_LN[ i ] ]; vec3 d = l.xyz - p; float q = dot( d, d );
+      if ( q < l.w ) { float w = 1.0 - q / l.w; w = w * w / ( 1.0 + q * 0.09 ) * dot( g, vec4( equal( vec4( c.w ), vec4( 0.0, 1.0, 2.0, 3.0 ) ) ) ); a += c.rgb * w; w *= c.r + c.g + c.b; s += w; D += d * ( w * inversesqrt( q + 0.01 ) ); }
+    }
+    cl_vE = vec4( a, 1.0 ); cl_vD = D / max( s, 1e-4 ); cl_vF = f * ( 1.0 - 0.5 * fe ); // (la fête : la salle baisse)
+  } }`,
+    // (la lampe du téléphone : un cône devant la caméra, au pixel)
+    pixel: `cl_l = cl_vF * ( 0.93 + 0.1 * cl_n.y ) + cl_vE.rgb * ( 0.22 + 0.78 * max( dot( cl_n, cl_vD ), 0.0 ) + 0.2 * ( 1.0 - length( cl_vD ) ) );
+    if ( mod( uLampes, 8.0 ) >= 4.0 ) { float q = dot( vViewPosition, vViewPosition ); cl_l += vec3( 1.0, 0.95, 0.86 ) * ( ( 3.1 * smoothstep( 0.80, 0.97, vViewPosition.z * inversesqrt( q ) ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) ); }`,
+  };
+}
 
 /* ---------------------------------------------------------------- le maillage de la roche
    Une grille par salle ; chaque case du vide est découpée au bord (marching squares) : un morceau de sol, un de voûte, et un
@@ -140,7 +149,7 @@ export function roche(noms) {
       for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; if (d[k] > 0) P.push([cx[k], cz[k], d[k]]); if (d[k] > 0 !== d[n] > 0) { const t = d[k] / (d[k] - d[n]), w = [cx[k] + (cx[n] - cx[k]) * t, cz[k] + (cz[n] - cz[k]) * t, 0]; P.push(w); M.push(w); } }
       const F = P.map(([x, z, e]) => { const y = haut(x, z, e); nVoute(x, z, N); return [x, z, e, y, N[0], N[1], N[2]]; });
       for (let k = 1; k < P.length - 1; k++) {
-        for (const w of [F[0], F[k + 1], F[k]]) v(w[0], YS, w[1], 0, 1, 0, SOLC, 0.72 + 0.28 * Math.min(1, w[2] / 1.3), T.roche);
+        for (const w of [F[0], F[k + 1], F[k]]) v(w[0], YS, w[1], 0, 1, 0, SOLC, 0.6 + 0.4 * Math.min(1, w[2] / 1.7), T.roche);
         for (const w of [F[0], F[k], F[k + 1]]) v(w[0], w[3], w[1], w[4], w[5], w[6], PLAT, 0.8 + 0.2 * Math.min(1, w[2] / 2), T.roche);
       }
       // le mur : de bas en haut, des bancs de 1,1 m ; il ondule, jamais au ras du sol ni de la voûte
