@@ -16,7 +16,7 @@ const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) =>
 const lampees = m => { m.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.customProgramCacheKey = () => 'souterrain'; return m; };
 let MATS = null;
 // la même matière, sur un point blanc, dès le démarrage : son programme naît avec les autres, pas en arrivant sur le quai
-export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.visible = false; for (const side of [THREE.FrontSide, THREE.DoubleSide]) g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t, side })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } return g; }
+export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.visible = false; g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } return g; }
 export function matieres() {
   if (MATS) return MATS;
   const t = texturePeinte(256, 256, (c, l) => {
@@ -28,26 +28,27 @@ export function matieres() {
       c.fillStyle = 'rgba(12,16,12,.75)'; c.beginPath(); c.arc(x, y, p * 0.2, 0, 7); c.fill(); c.fillStyle = `rgba(214,200,170,${0.04 + 0.1 * rr()})`; c.beginPath(); c.arc(x, y, p * 0.47, 3.14, 6.28); c.fill();
     }
   }, 'repos'); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const P = texturePeinte(1024, 512, (c, W) => { for (const [k, [x, y, w, h, e]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(e, e); PEINTRES[k.split('-')[0]](c, w / e, h / e, k.split('-')[1]); c.restore(); } void W; }, 'repos');
-  return (MATS = { culs: lampees(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })), panneaux: lampees(new THREE.MeshLambertMaterial({ map: P })) });
+  const P = texturePeinte(1024, 640, (c, W) => { for (const [k, [x, y, w, h, e]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(e, e); PEINTRES[k.split('-')[0]](c, w / e, h / e, k.split('-')[1]); c.restore(); } void W; }, 'repos');
+  return (MATS = { culs: lampees(new THREE.MeshLambertMaterial({ map: t })), panneaux: lampees(new THREE.MeshLambertMaterial({ map: P })) });
 }
-// (la planche : [x, y, largeur, hauteur, échelle du dessin] ; 1024 x 512, chaque case à la taille où on la lit)
+// (la planche : [x, y, largeur, hauteur, échelle du dessin] ; 1024 x 640, chaque case à la taille où on la lit)
 const CASES = { ...Object.fromEntries(['depot', 'fetes', 'gare', 'chais', 'sortie', 'bar'].map((k, i) => ['enseigne-' + k, [(i % 3) * 320, (i / 3 | 0) * 80, 320, 80, 0.625]])),
   ...Object.fromEntries([0, 1, 2].map(i => ['tableau-' + i, [i * 256, 160, 256, 192, 0.75]])), 'horaires-0': [768, 160, 255, 85, 0.664], 'plan-0': [768, 246, 255, 85, 0.664],
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['ardoise-' + i, [(i % 6) * 160, 352 + (i / 6 | 0) * 80, 160, 80, 0.625]])), 'vestiaire-0': [320, 432, 160, 80, 0.625] };
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['ardoise-' + i, [(i % 6) * 160, 352 + (i / 6 | 0) * 80, 160, 80, 0.625]])), 'vestiaire-0': [320, 432, 160, 80, 0.625], 'elevage-0': [480, 432, 544, 208, 1] };
 const centre = (c, l, w, y, taille, coul, police = 'Georgia, serif') => { c.fillStyle = coul; c.textAlign = 'center'; c.textBaseline = 'middle'; let t = taille; c.font = `600 ${t}px ${police}`; while (c.measureText(l).width > w * 0.9 && t > 9) c.font = `600 ${--t}px ${police}`; c.fillText(l, w / 2, y); };
 const craie = (c, w, h) => { c.fillStyle = '#6b4a30'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2e2f'; c.fillRect(8, 8, w - 16, h - 16); };
 const PEINTRES = {
   enseigne: (c, w, h, k) => { c.fillStyle = '#5b3a2a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8b56a'; c.lineWidth = 5; c.strokeRect(9, 9, w - 18, h - 18); const [a, b] = TX.enseignes[k]; centre(c, a, w, b ? h * 0.4 : h * 0.52, 50, '#f4e6c4'); if (b) centre(c, b, w, h * 0.74, 24, '#d8b56a'); },
   ardoise: (c, w, h, k) => { craie(c, w, h); const [a, b] = TX.ardoises[k]; centre(c, a, w, h * 0.36, 32, '#f1ece0', '"Comic Sans MS", cursive'); centre(c, b, w, h * 0.7, 22, '#cfd4c8', '"Comic Sans MS", cursive'); },
   tableau: (c, w, h, k) => { c.fillStyle = '#efe6d3'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7a2433'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16); const q = TX.tableaux[k]; centre(c, q.titre, w, 44, 32, '#7a2433'); q.lignes.forEach((l, i) => centre(c, l, w, 92 + i * 32, 21, '#3a2a1e')); },
+  elevage: (c, w, h) => { c.fillStyle = '#efe6d3'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7a2433'; c.lineWidth = 6; c.strokeRect(7, 7, w - 14, h - 14); const q = TX.elevage; centre(c, q.titre, w, 38, 38, '#7a2433'); q.lignes.forEach((l, i) => centre(c, l, w, 74 + i * 23.5, 23, '#3a2a1e')); },
   plan: (c, w, h) => { c.fillStyle = '#efe6d3'; c.fillRect(0, 0, w, h); c.fillStyle = '#b9a98b'; for (const [x, y, a, b] of [[196, 10, 16, 50], [170, 58, 74, 52], [276, 40, 54, 70], [244, 78, 32, 14], [100, 62, 54, 42], [154, 78, 18, 12]]) c.fillRect(x, y, a, b); c.strokeStyle = '#b9a98b'; c.lineWidth = 7; c.beginPath(); c.ellipse(66, 80, 50, 34, 0, 0, 7); c.stroke(); c.fillStyle = '#7a2433'; c.beginPath(); c.arc(204, 18, 6, 0, 7); c.fill(); },
   horaires: (c, w, h) => { craie(c, w, h); TX.horaires.forEach((l, i) => centre(c, l, w, 30 + i * 34, i ? 20 : 25, i ? '#cfd4c8' : '#f1ece0')); },
   vestiaire: (c, w, h) => { c.fillStyle = '#7a2433'; c.fillRect(0, 0, w, h); centre(c, TX.vestiaire, w, h / 2, 40, '#f4e6c4'); },
 };
 // un panneau : la case k de la planche, au centre (x, y, z), tourné vers cap
 export function panneau(L, k, x, y, z, w, cap, h) {
-  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / 512);
+  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / 640);
   g.rotateY(cap); g.translate(x, y, z); L.push(g);
 }
 
@@ -71,7 +72,7 @@ function casier(q, a, b, h, n, prof = 0.45) {
   const P = (u, w) => [a[0] + ux * u - n[0] * w, a[1] + uz * u - n[1] * w];
   for (let k = 0; k <= m; k++) { const [x, z] = P(l * k / m, prof / 2); q.add(pierre(B(0.13, h + 0.1, prof, PIERRE, x, YS + h / 2, z, ry))); }
   for (let r = 0; r <= nr; r++) { const [x, z] = P(l / 2, prof / 2 - 0.02); q.add(pierre(B(l + 0.15, r === nr ? 0.14 : 0.07, prof + 0.05, TAILLE, x, YS + r * dh + (r ? 0 : 0.04), z, ry), TAILLE)); }
-  const e = 0.09, A = P(0, e), Z = P(l, e), dir = (Z[0] - A[0]) * n[1] - (Z[1] - A[1]) * n[0] < 0; for (let r = 0; r < nr; r++) { const y0 = YS + r * dh + 0.05, plein = 0.72 + 0.28 * Math.abs(Math.sin(r * 2.3 + a[0] + a[1])); q.culs(dir ? A : Z, dir ? Z : A, y0, y0 + (dh - 0.06) * plein); }
+  const e = 0.09, A = P(0, e), Z = P(l, e), dir = (Z[0] - A[0]) * n[1] - (Z[1] - A[1]) * n[0] < 0; for (let r = 0; r < nr; r++) { const y0 = YS + r * dh + 0.05, plein = 0.72 + 0.28 * Math.abs(Math.sin(r * 2.3 + a[0] + a[1])); q.culs(dir ? Z : A, dir ? A : Z, y0, y0 + (dh - 0.06) * plein); }
   { const y0 = YS + 0.05, [x, z] = P(l / 2, prof - 0.03); q.add(teinter(B(l, h - 0.1, 0.03, '#17130f', x, y0 + h / 2, z, ry), '#17130f', T.lisse)); }
   const c = [P(-0.1, -0.04), P(l + 0.1, prof)]; q.mur(Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), Math.max(c[0][0], c[1][0]), Math.max(c[0][1], c[1][1]), h);
 }
@@ -174,10 +175,16 @@ const SALLES = {
  for (const [a, b] of [[393.2, 399.8], [410.4, 417.4]]) casier(q, [22.4, a], [22.4, b], 4.5, [-1, 0], 0.42);
     casier(q, [-16.4, 411.2], [-16.4, 417.4], 4.4, [1, 0], 0.42);
     // les ardoises des lots, au bout de chaque casier
-    [[0.9, 401.3, Math.PI], [5.1, 401.3, Math.PI], [0.9, 408.75, 0], [5.1, 408.75, 0]].forEach(([x, z, cap], i) => panneau(q.P, 'ardoise-' + i, x, YS + 1.75, z + Math.cos(cap) * 0.02, 0.86, cap));
-    for (const [i, z] of [[4, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.8, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', 0, YS + 4.9, 421.36, 0.9, Math.PI);
-    // des caisses en piles, des barriques debout
-    const L = []; for (const [x, z, n] of []) { for (let k = 0; k < n; k++) L.push([x, YS + k * 0.78, z, 0.04 * Math.sin(x * 3 + k)]); q.mur(x - 0.64, z - 0.54, x + 0.64, z + 0.54, n * 0.78); } void L;
+    [[0.9, 401.3, Math.PI, 0], [5.1, 401.3, Math.PI, 1], [0.9, 408.75, 0, 0], [5.1, 408.75, 0, 1]].forEach(([x, z, cap, i]) => panneau(q.P, 'ardoise-' + i, x, YS + 1.75, z + Math.cos(cap) * 0.02, 0.86, cap));
+    for (const [i, z] of [[3, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.8, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', 0, YS + 4.9, 421.36, 0.9, Math.PI);
+    // l'élevage en bouteille (Teddy, 27/12/2026) : le panneau, sur le chemin de qui entre, près du bureau de Basile ; les coins des
+    // cuvées : un bandeau lie de vin sur les rouges, paille sur les blancs ; le crémant couché sur lattes, à l'ouest de l'îlot
+    { const X = -8.4, Z = 389.35, a = 1.15, g = []; for (const e of [-1.45, 1.45]) g.push(bois(B(0.1, 2.75, 0.1, BOIS2, e, 1.37, -0.08), BOIS2)); g.push(bois(B(3.14, 1.28, 0.05, BOIS, 0, 2.05, -0.05))); for (const m of g) q.add(deplacer(tournerY(m, a), X, YS, Z)); panneau(q.P, 'elevage-0', X, YS + 2.05, Z, 3.0, a); for (const e of [-1.1, -0.4, 0.4, 1.1]) q.mur(X + Math.cos(a) * e - 0.3, Z - Math.sin(a) * e - 0.42, X + Math.cos(a) * e + 0.3, Z - Math.sin(a) * e + 0.42, 1.4); }
+    for (const [x, c] of [[0.9, '#7a2433'], [5.1, '#d8b56a']]) for (const s of [-1, 1]) q.add(teinter(B(0.03, 0.2, 7.3, c, x + s * 0.475, YS + 4.13, 405), c, T.lisse));
+    { const x = -1.9, V = [], LA = []; for (const z of [396.4]) for (let r = 0; r < 9; r++) { for (let k = 0; k < 15 - (r & 1); k++) for (const s of [-1, 1]) V.push([x + s * 0.17, YS + 0.13 + r * 0.108, z - 0.72 + k * 0.1 + (r & 1) * 0.05, s > 0 ? 0 : Math.PI]); for (const s of [-0.36, -0.1, 0.1, 0.36]) LA.push([x + s, YS + 0.082 + r * 0.108, z, 0]); }
+      q.instances(indexer(fusion(net([C(0.044, 0.044, 0.2, 8, '#2c4636', 0.06, 0, 0, 'x'), C(0.044, 0.016, 0.1, 8, '#2c4636', -0.09, 0, 0, 'x')])), true), V, 'crémant sur lattes'); q.instances(bois(B(0.035, 0.018, 1.52, CLAIR, 0, 0, 0), CLAIR), LA, 'lattes');
+      for (const z of [395.58, 397.22]) for (const s of [-0.42, 0.42]) q.add(bois(B(0.08, 1.2, 0.08, BOIS, x + s, YS + 0.6, z))); q.add(bois(B(0.92, 0.07, 1.72, BOIS, x, YS + 0.035, 396.4))); q.mur(x - 0.46, 395.5, x + 0.46, 397.3, 1.3);
+      q.add(bois(B(0.05, 1.0, 0.05, BOIS2, x, YS + 1.55, 395.56), BOIS2)); panneau(q.P, 'ardoise-2', x, YS + 1.9, 395.51, 0.86, Math.PI); panneau(q.P, 'ardoise-2', x - 0.02, YS + 1.9, 395.62, 0.86, 0); }
     // le bureau du gardien : une table, sa lampe, le registre, le poêle, les clés au mur
     const x = -12.6, z = 390.2; q.add(bois(B(0.9, 0.06, 1.7, CLAIR, x, YS + 0.76, z), CLAIR)); for (const a of [-0.36, 0.36]) for (const b of [-0.74, 0.74]) q.add(bois(B(0.07, 0.74, 0.07, BOIS, x + a, YS + 0.37, z + b)));
     q.add(B(0.3, 0.05, 0.42, '#7a2433', x + 0.1, YS + 0.815, z + 0.1), B(0.28, 0.02, 0.4, '#efe6d3', x + 0.1, YS + 0.85, z + 0.1), C(0.07, 0.09, 0.03, 10, FER, x - 0.2, YS + 0.8, z - 0.5), C(0.012, 0.012, 0.34, 5, FER, x - 0.2, YS + 0.97, z - 0.5), C(0.06, 0.15, 0.14, 12, '#2f5d50', x - 0.2, YS + 1.18, z - 0.5), BOULE(0.05, LAMPE, x - 0.2, YS + 1.1, z - 0.5, 1, 1, 1, 1), C(0.045, 0.04, 0.1, 10, '#e9e4d8', x + 0.25, YS + 0.84, z - 0.42));

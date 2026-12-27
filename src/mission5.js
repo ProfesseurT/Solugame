@@ -387,7 +387,7 @@ export class Vrac {
     const att = this.att, w = this.w, P = POMPE, V = att.versMonde(VANNE.x, VANNE.y, VANNE.z, { x: 0, y: 0, z: 0 }), ca = Math.cos(att.h), sa = Math.sin(att.h);
     const der = (dl, dz) => [V.x - sa * dz + ca * dl, V.z - ca * dz - sa * dl], p1 = der(0, 0.4), p2 = der(-0.25, 1.1), y = (x, z, h) => sol(x, z) + h;
     // du chai à la pompe (par la porte ouverte), de la pompe à la vanne
-    const A = tuyau([[-73.6, 0.06, -51.4], [-75.6, 0.06, -52.0], [-77.5, 0.06, -52.5], [-78.5, 0.06, -53.4], [P.x + 0.12, 0.1, P.z + 0.75], [P.x + 0.34, 0.3, P.z + 0.36], [P.x + 0.34, 0.5, P.z + 0.1]].map(([x, h, z]) => [x, y(x, z, h), z]));
+    const A = tuyau([[-66.76, 0.6, -51], [-67.05, 0.42, -51.02], [-67.4, 0.11, -51.1], [-69.4, 0.11, -51.0], [-73.6, 0.11, -51.4], [-75.6, 0.06, -52.0], [-77.5, 0.06, -52.5], [-78.5, 0.06, -53.4], [P.x + 0.12, 0.1, P.z + 0.75], [P.x + 0.34, 0.3, P.z + 0.36], [P.x + 0.34, 0.5, P.z + 0.1]].map(([x, h, z]) => [x, y(x, z, h), z]));
     const R = tuyau([[P.x - 0.24, y(P.x, P.z, 0.7), P.z], [P.x - 0.5, y(P.x, P.z, 0.62), P.z + 0.06], [P.x - 0.95, y(P.x, P.z, 0.08), P.z + 0.2], [(P.x + p2[0]) / 2 - 0.3, y(P.x - 2, P.z, 0.06), (P.z + p2[1]) / 2 + 0.5], [p2[0], y(p2[0], p2[1], 0.06), p2[1]], [p1[0], V.y - 0.8, p1[1]], [V.x - sa * 0.1, V.y, V.z - ca * 0.1]]);
     for (const T of [A, R]) { T.voir(1); w.scene.add(T.m); this.tuyaux.push(T); }
     const g = pompe(); g.position.set(P.x, y(P.x, P.z, 0), P.z); g.updateMatrix(); w.scene.add(g); this.pompe = g;

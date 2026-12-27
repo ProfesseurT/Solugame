@@ -47,6 +47,10 @@ Les boîtes du coteau ne comptent que là-haut (`sur = HAUT`) au-delà du pied d
 
 `salleDesFetes` : la scène et ses instruments, la piste (damier et étoile), deux grandes tables, sept tables rondes (`RONDES`), le comptoir éclairé, six rubans de tissu sous la voûte, fanions, tapisseries. Lampes du genre `fete` : la voûte prise par en dessous, une couleur par pile. `VieSouterrain.bal` : huit faisceaux et les éclats de la boule à facettes, un seul maillage additif de la matière de piste.js (`matBal`), rien hors de la fête.
 
+## L'élevage en bouteille
+
+(Teddy, 27/12/2026 : « tu expliques bien que les bouteilles sont en élevage [...] à toi d'être pédagogues ») Le panneau (`TX.elevage`, case `elevage-0` de la planche) sur le chemin de qui entre au dépôt ; Basile et la caviste le racontent ; trois coins : les rouges (bandeau lie de vin), les blancs (paille), le crémant sur lattes. Deux chiffres seulement, leurs sources en tête de `SOUTERRAIN` (textes.js) ; jamais d'hygrométrie chiffrée.
+
 ## Le démarrage, mesuré jusqu'au premier dessin
 
 « Prêt » ne suffit pas : la carte graphique finit ses programmes aux premières images (`gl.readPixels` l'attend ; elle glisse parfois à la soixantième). Chrome neuf, chaque shader rendu unique, machine chargée, donc des ordres de grandeur. Ordinateur, palier haut, premier dessin : main 31 et 39 s ; lampes au sommet 36 et 43 s ; en une boucle au pixel 65 puis 136 s selon le contenu (une mesure chacune) ; dépliées une à une, pas prêt après trois minutes. Téléphone, tout compris : main 29 s, avec les Caves 29 s (un passage). `temoin()` (souterrain-decor.js) : la matière à texture des Caves naît au démarrage, sinon 2 à 4 s de gel à froid sur le quai.

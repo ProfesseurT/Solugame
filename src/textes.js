@@ -274,7 +274,7 @@ export const RENCONTRES = {
     ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
     ['avantPortes', 2.4, ['C\'est bien samedi, vos portes ouvertes ? J\'ai reçu l\'invitation. Je viens avec ma sœur, elle boit pour deux.', 'Samedi, on vient chez vous. Prévoyez large, les gens d\'ici ont soif en décembre.', 'J\'ai vu les tables de la mairie partir chez vous. Ça va être une belle fête.']],
     ['portes', 2.2, ['Belle fête, vos portes ouvertes ! J\'y étais. J\'y serais encore s\'il restait du monde.', 'Ma sœur a dansé jusqu\'à la fermeture. Je ne l\'avais pas vue comme ça depuis son mariage.', 'On en parle encore, de votre soirée. Surtout ceux qui n\'y étaient pas.']],
-    ['mise', 2.2, ['Le gros camion, dans votre cour, c\'était pour les bouteilles ? On l\'a entendu cliqueter d\'ici.', 'Alors, c\'est en bouteille ? Il n\'y a plus qu\'à attendre, c\'est le plus dur.']],
+    ['mise', 2.2, ['Le gros camion, sur votre parvis, c\'était pour les bouteilles ? On l\'a entendu cliqueter d\'ici.', 'Alors, c\'est en bouteille ? Il n\'y a plus qu\'à attendre, c\'est le plus dur.']],
     ['vrac', 2.2, ['La citerne, sur la route de la coopérative, c\'était vous ? Ça fait du vin, tout ça.', 'Il paraît que la coopérative a pris votre chenin. Ils ont du goût, là-haut.']],
     ['solumatic', 1, ['Vous connaissez les gens de Solumatic, aux Coteaux, à la sortie du bourg ? Ils ont un baby-foot. Ça travaille dur.', 'Les informaticiens des Coteaux, ils viennent déjeuner au bourg. Ils parlent de vignes toute la journée, c\'est curieux.']],
     // qui parle, où
@@ -967,7 +967,7 @@ export const HABILLAGE = {
     tracteur: 'Prenez le tracteur : lui seul tire la remorque de palox',
     atteler: 'En tracteur, arrêtez-vous devant le timon de la remorque : Marc vous aide à atteler',
     // (les Caves du domaine : le dépôt de la falaise, où dorment les palox ; souterrain.js)
-    caves: 'Allez charger les six palox du Clos aux Caves du domaine : le pont des Mariniers, puis le grand portail du quai des Troglodytes',
+    caves: 'Allez chercher les six palox du Clos, en élevage aux Caves du domaine : le pont des Mariniers, puis le grand portail du quai des Troglodytes',
     cavesDedans: 'Avancez jusqu\'au dépôt des Caves : Sabine charge les six palox',
     analyse: 'Le labo analyse le vin : le bulletin arrive sur votre téléphone',
     fiche: 'Viticode : créez la fiche du Clos 2025 avec le bulletin du labo',
@@ -1009,14 +1009,14 @@ export const HABILLAGE = {
   },
   dialogues: {
     reveil: date => [{ qui: '', txt: `${majuscule(date)}. Aujourd'hui, on habille le Clos 2025 : six palox.` }, { qui: '', txt: 'Un message de l\'imprimerie.' }],
-    luMessage: [{ qui: '', txt: 'Pour le QR code, il me faut les valeurs du labo : un échantillon à l\'œnologue d\'abord.' }, { qui: '', txt: 'Il y a un carton du Clos ouvert dans le chai. Pendant ce temps, Marc sortira la remorque : les six palox nous attendent aux Caves, de l\'autre côté de la Loire.' }],
+    luMessage: [{ qui: '', txt: 'Pour le QR code, il me faut les valeurs du labo : un échantillon à l\'œnologue d\'abord.' }, { qui: '', txt: 'Il y a un carton du Clos ouvert dans le chai. Pendant ce temps, Marc sortira la remorque : les six palox sont en élevage dans nos Caves, sous le coteau, de l\'autre côté de la Loire.' }],
     echantillon: [{ qui: '', txt: 'Une bouteille du Clos : l\'échantillon pour le labo. Direction le bourg.' }],
     apresLabo: [{ qui: '', txt: 'Le bulletin arrivera sur le téléphone. Je rentre au domaine : la remorque doit être prête.' }],
-    prete: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos dorment aux Caves.' }, { qui: 'Marc', txt: 'Viens avec le tracteur, je t\'aide à l\'atteler.' }],
-    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos dorment aux Caves.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide.' }],
+    prete: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos ont fini leur élevage aux Caves.' }, { qui: 'Marc', txt: 'Viens avec le tracteur, je t\'aide à l\'atteler.' }],
+    preteTracteur: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos ont fini leur élevage aux Caves.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide.' }],
     // (le DAE pas encore émis : Marc le rappelle)
-    preteDae: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos dorment aux Caves.' }, { qui: 'Marc', txt: 'Fais le DAE pour l\'imprimerie au bureau, puis viens avec le tracteur : je t\'aide à atteler.' }],
-    preteTracteurDae: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos dorment aux Caves.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide. Et pense au DAE : on ne part pas chercher les palox sans lui.' }],
+    preteDae: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos ont fini leur élevage aux Caves.' }, { qui: 'Marc', txt: 'Fais le DAE pour l\'imprimerie au bureau, puis viens avec le tracteur : je t\'aide à atteler.' }],
+    preteTracteurDae: [{ qui: 'Marc', txt: 'La remorque est sortie, vide, au bord de l\'allée. Les six palox du Clos ont fini leur élevage aux Caves.' }, { qui: 'Marc', txt: 'Arrête-toi devant le timon, je te guide. Et pense au DAE : on ne part pas chercher les palox sans lui.' }],
     pasTracteur: [{ qui: '', txt: 'Six palox, c\'est trop lourd : il faut le tracteur pour tirer la remorque.' }],
     pasTracteurRetour: [{ qui: 'Julien', txt: 'Bonjour ! Pour la remorque, il faut le tracteur.' }],
     timon: [{ qui: 'Marc', txt: 'Arrête-toi juste devant le timon, dans son axe.' }],
@@ -1025,10 +1025,18 @@ export const HABILLAGE = {
     atteleeAvant: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'J\'attends le bulletin du labo pour la fiche Viticode.' }],
     versEntrepot: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
     // aux Caves du domaine (le dépôt dans la falaise ; Sabine y tient le quai et le chariot) : on y charge les six palox
-    versCaves: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction les Caves du domaine : le pont des Mariniers, puis le quai des Troglodytes, au pied de la falaise.' }],
+    versCaves: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction les Caves du domaine : le pont des Mariniers, puis le quai des Troglodytes, au pied de la falaise.' }, { qui: '', txt: 'C\'est là-bas que nos bouteilles vieillissent, avant d\'être habillées : une fois tiré, le vin n\'a pas fini de se faire.' }],
     batOkCaves: [{ qui: '', txt: 'Les palox maintenant : aux Caves du domaine, de l\'autre côté du pont des Mariniers.' }],
     batOkEntrepot: [{ qui: '', txt: 'Les palox sont sur la remorque : direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
-    caves: [{ qui: 'Sabine', txt: 'Ah, le Clos 2025 ! Ne bouge pas du volant, je prends le chariot.' }, { qui: 'Sabine', txt: 'Six palox, bouteilles nues. Ils ont bien dormi, au frais et dans le noir.' }],
+    caves: [{ qui: 'Sabine', txt: 'Ah, le Clos 2025 ! Ne bouge pas du volant, je prends le chariot.' }, { qui: 'Sabine', txt: 'Six palox, bouteilles nues. Leur élevage est fini, ils sont prêts à être habillés.' },
+      // (l'élevage en bouteille ; Teddy, 27/12/2026 : « tu expliques bien que les bouteilles sont en élevage ». Sources : le cahier des
+      // charges du Crémant de Loire, 9 mois au moins sur lies (bulletin officiel du ministère de l'agriculture) ; 12 degrés toute
+      // l'année dans les caves de tuffeau : ackerman.fr, langlois-cremantdeloire.fr ; la craie de Champagne : ruinart.com. Aucun
+      // chiffre d'hygrométrie : les sources ne s'accordent pas)
+      { qui: 'Sabine', txt: 'Ici, la roche fait tout le travail : autour de 12 degrés, été comme hiver. Le vin vieillit doucement, sans coup de chaud.' },
+      { qui: 'Sabine', txt: 'L\'air est humide, alors les bouchons ne sèchent pas. Et dans le noir, sans secousse, rien ne dérange le vin.' },
+      { qui: 'Sabine', txt: 'Chaque cuvée a son coin et son temps : les rouges, les blancs. Les crémants, eux, sont couchés sur lattes, avec leurs levures : neuf mois au moins, c\'est la règle en Loire.' },
+      { qui: 'Sabine', txt: 'On est nombreux à faire ça en Loire, dans le tuffeau. En Champagne, c\'est dans la craie : chaque région a ses caves.' }],
     cavesFini: [{ qui: 'Sabine', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
     cavesFiniAvant: [{ qui: 'Sabine', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Reste la contre-étiquette : l\'imprimerie attend le QR code, puis mon accord sur le BAT.' }],
     cavesSansRemorque: [{ qui: 'Sabine', txt: 'Salut ! Pour les six palox, reviens avec le tracteur et la remorque : à la main, on y est encore demain.' }],
@@ -2215,7 +2223,7 @@ export const PARTAGE = {
       habillage: 'Six palox de bouteilles emmenés à l\'habillage sans en casser une. Je te laisse essayer en marche arrière :',
       portes: 'Portes ouvertes du domaine : dix clients à la caisse, la sono de la mairie, et j\'ai tenu jusqu\'au bout. À ton tour :',
       vrac: 'Trente hectolitres de chenin livrés à la coopérative, citerne pleine, facture et DAE dans la sacoche. Tu passes le pont-bascule quand, toi ?',
-      mise: 'Un camion de seize mètres rentré en marche arrière dans la cour, et six palox de Clos mis en bouteille. Tu guides mieux que moi ?',
+      mise: 'Un camion de seize mètres rentré en marche arrière sur le parvis du chai, et six palox de Clos mis en bouteille. Tu guides mieux que moi ?',
     },
   },
   carte: {
@@ -2277,10 +2285,10 @@ export const MISSIONS = {
   liste: [
     { id: 'tournee', n: 'Mission 1', titre: 'La tournée de Noël', texte: 'Les commandes au téléphone, les livraisons au bourg, le chèque, la dégustation, puis Vitisoft au bureau du chai.' },
     { id: 'traitement', n: 'Mission 2', titre: 'La journée de traitement', texte: 'Un traitement bio sur trois parcelles, noté dans Soluphyto.' },
-    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, le DAE dans Gamma 2, les palox chargés aux Caves du domaine et habillés à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
+    { id: 'habillage', n: 'Mission 3', titre: 'L\'habillage', texte: 'Un échantillon au labo, la fiche et le QR code dans Viticode, le DAE dans Gamma 2, les palox sortis d\'élevage aux Caves du domaine et habillés à l\'entrepôt de l\'imprimerie, puis l\'habillage noté dans Vitisoft.' },
     { id: 'portes', n: 'Mission 4', titre: 'Les portes ouvertes', texte: 'Les invitations ciblées dans Vitisoft et envoyées par Brevo, le matériel et le traiteur, puis la caisse de Vitisoft le jour J ; le lendemain, les chiffres et la facture de dégustation.' },
     { id: 'vrac', n: 'Mission 5', titre: 'Le vin en vrac', texte: 'Trente hectolitres de chenin pour la coopérative : la commande au téléphone, la citerne, la facture et le DAE dans Vitisoft, le pont-bascule à l\'aller et au retour, puis la DRM.' },
-    { id: 'mise', n: 'Mission 6', titre: 'La mise en bouteille', texte: 'Le camion d\'embouteillage vient au domaine : on le guide dans la cour, on branche la cuve, la ligne tourne ; les palox pleins aux Caves du domaine, puis la mise notée dans Vitisoft.' },
+    { id: 'mise', n: 'Mission 6', titre: 'La mise en bouteille', texte: 'Le camion d\'embouteillage vient au domaine : on le guide sur le parvis, on branche la cuve, la ligne tourne ; les palox pleins partent en élevage aux Caves du domaine, puis la mise notée dans Vitisoft.' },
   ],
   // l'accueil : le jour et le lieu de la mission choisie ; ce que dit le grand bouton devant une mission fermée
   quand: ['Mardi 8 décembre, le bourg', 'Mercredi 9 décembre, les vignes du domaine', 'Jeudi 10 décembre, le labo et l\'imprimerie', 'Samedi 19 décembre, le parvis du chai', 'Lundi 21 décembre, la coopérative', 'Mardi 22 décembre, la cour du domaine'],
@@ -3556,7 +3564,7 @@ export const MISE = {
       'Si votre vin est prêt en cuve, et les bouteilles, les bouchons et les palox sur place, on vient. Appelez-moi à partir de 8 h !',
     ],
     vient: 'C\'est noté, on arrive avec le camion...',
-    vientFil: ['C\'est noté : on arrive avec le camion. Prévoyez quelqu\'un pour nous guider dans la cour, on fait seize mètres de long. Fabien'],
+    vientFil: ['C\'est noté : on arrive avec le camion. Prévoyez quelqu\'un pour nous guider sur le parvis du chai, on fait seize mètres de long. Fabien'],
     fini: 'Merci pour l\'accueil, et pour le guidage...',
     finiFil: ['Merci pour l\'accueil ! 3 600 bouteilles, un beau chantier. Laissez-les se reposer un peu, elles viennent de voyager dans nos tuyaux. Fabien et Nina'],
   },
@@ -3590,7 +3598,7 @@ export const MISE = {
     sortie: [{ qui: 'Nina', txt: 'À vous l\'œil ! Un bouchon de travers, vous retirez la bouteille.' }],
     vue: [[{ qui: 'Nina', txt: 'Bien vu !' }], [{ qui: 'Nina', txt: 'Et de deux. Vous avez l\'œil.' }], [{ qui: 'Nina', txt: 'Les trois ! Personne ne me les fait toutes, d\'habitude.' }]],
     ratee: [{ qui: 'Nina', txt: 'Hop, je l\'ai. Celle-là voulait partir au réveillon.' }],
-    finie: [{ qui: 'Fabien', txt: 'Et voilà, dernière bouteille. Six palox pleins, couchées, bouchées, pas encore habillées.' }, { qui: 'Nina', txt: 'On replie et on libère votre cour. Attelez la remorque : je vous les charge avec notre chariot.' }],
+    finie: [{ qui: 'Fabien', txt: 'Et voilà, dernière bouteille. Six palox pleins, couchées, bouchées, pas encore habillées.' }, { qui: 'Nina', txt: 'On replie et on libère votre parvis. Attelez la remorque : je vous les charge avec notre chariot.' }],
     chercher: [{ qui: 'Marc', txt: 'La remorque est prête, le long de l\'allée. Va chercher le tracteur, je t\'aide à atteler.' }],
     pasTracteur: [{ qui: 'Marc', txt: 'Pas avec ça ! La remorque, c\'est le tracteur.' }],
     timon: [{ qui: 'Marc', txt: 'Mets-toi devant le timon, dans le sens de l\'allée, et recule : je te guide.' }],
@@ -3598,8 +3606,10 @@ export const MISE = {
     charge: [{ qui: 'Nina', txt: 'Bougez pas, j\'en ai pour deux minutes.' }],
     chargee: [{ qui: 'Nina', txt: 'Six palox, sanglés. Mettez-les au frais, et laissez-les tranquilles.' }, { qui: 'Fabien', txt: 'Et nous, on file : on nous attend plus haut. Bonnes fêtes !' }],
     chargeeSeule: [{ qui: '', txt: 'Les six palox sont sur la remorque. Direction les Caves du domaine.' }],
-    caves: [{ qui: 'Sabine', txt: 'Le blanc tout neuf ! Reste au volant, je te les range au fond, à côté des autres.' }],
-    cavesFini: [{ qui: 'Sabine', txt: 'Rangés. Personne ne les réveille avant l\'habillage. Allez, à bientôt !' }],
+    caves: [{ qui: 'Sabine', txt: 'Le blanc tout neuf ! Reste au volant, je te les range au fond, à côté des autres.' },
+      { qui: 'Sabine', txt: 'La mise en bouteille, ça le bouscule. Maintenant, il lui faut du calme : son élevage continue ici, couché, au frais.' },
+      { qui: 'Sabine', txt: 'Autour de 12 degrés toute l\'année, un air humide pour les bouchons, pas de lumière. Je goûte de temps en temps : c\'est le vin qui dit quand il est prêt.' }],
+    cavesFini: [{ qui: 'Sabine', txt: 'Rangés, en élevage. Personne ne les réveille avant l\'habillage. Allez, à bientôt !' }],
     cavesFermees: tot => [{ qui: '', txt: tot ? 'Les Caves du domaine ouvrent à 7 h.' : 'Les Caves du domaine sont fermées à cette heure-ci : Sabine sera là demain, à 7 h.' }],
     cavesSansRemorque: [{ qui: 'Sabine', txt: 'Tu viens déposer ton blanc ? Il me faut la remorque, avec les palox dessus !' }],
     fin: [{ qui: '', txt: 'Le Clos blanc est en bouteille, rangé au frais, compté dans le stock. Rentrez dormir quand vous voulez.' }],
@@ -3611,7 +3621,7 @@ export const MISE = {
     vin: 'Au chai, regardez le vin avec Marc',
     attendre: 'Fabien répond à partir de 8 h : appelez-le à ce moment-là (Le bureau)',
     arrive: 'Le camion de L\'Embouteillade arrive',
-    guider: 'Le camion est au bout de l\'allée : guidez-le dans la cour, jusqu\'aux plots',
+    guider: 'Le camion est au bout de l\'allée : guidez-le sur le parvis du chai, jusqu\'aux plots',
     recule: 'L\'arrière du camion aux plots : « Stop ! »',
     tuyau: 'Branchez le tuyau de la cuve à l\'arrière du camion',
     pompe: 'Mettez la pompe en marche, à côté de la grande porte du chai',
@@ -3642,7 +3652,7 @@ export const MISE = {
     gare: ['Camion en place', 'Le flanc s\'ouvre, la ligne se déplie'],
     ligne: ['3 600 bouteilles', 'Six palox de Clos blanc, tirés, bouchés'],
     chargee: ['Remorque chargée', 'Direction les Caves du domaine'],
-    posee: ['Palox rangés', 'Au frais, aux Caves du domaine'],
+    posee: ['Palox rangés', 'En élevage, aux Caves du domaine'],
     fin: ['Mission 6 gagnée', 'La mise en bouteille'],
   },
   // pendant que la ligne tourne (index.html : #ticket)
@@ -3690,7 +3700,7 @@ export const MISE = {
     cta: 'Découvrir la gestion des stocks sur vitisoft.fr', url: 'https://vitisoft.fr/fonctionnalites/gestion-stocks-vin/?source=jeu-tournee-generale', fond: 'var(--vitisoft)',
     bouton: 'Continuer',
   },
-  consigne: 'Le camion de L\'Embouteillade vient mettre le Clos blanc en bouteille, dans la cour.',
+  consigne: 'Le camion de L\'Embouteillade vient mettre le Clos blanc en bouteille, sur le parvis du domaine.',
 };
 
 /* La taille de la vigne (taille.js), une activité libre (24/12/2026). Ce qui est dit du métier reste très classique et
@@ -4069,23 +4079,26 @@ export const TRAVAUX_DOMAINE = {
 };
 
 /* Les Caves du domaine (souterrain.js ; 28/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
-   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date, aucun
-   chiffre, aucune température. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
+   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date. Deux
+   chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
+   visite de leurs caves de tuffeau) ; « neuf mois au moins » sur lattes (INAO, Crémant de Loire). La Champagne, dans la craie :
+   ruinart.com. Aucun chiffre d'hygrométrie : les sources ne s'accordent pas. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
 export const SOUTERRAIN = {
   nom: 'Les Caves du domaine',
   enseignes: { depot: ['Le dépôt'], fetes: ['La salle des fêtes'], gare: ['Le train des carriers', 'visite des galeries'], chais: ['Les chais'], sortie: ['Sortie', 'le quai'], bar: ['Le comptoir'] },
-  ardoises: [['Clos', 'rouge, en repos'], ['Chenin', 'blanc sec'], ['Crémant', 'sur lattes'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
+  ardoises: [['Les rouges', 'chacun son temps'], ['Les blancs', 'au frais, au noir'], ['Le crémant', 'sur lattes, avec ses levures'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
   tableaux: [
     { titre: 'La taille', lignes: ['Le carrier suit le banc de pierre.', 'Au pic, il dégage le bloc,', 'une saignée après l\'autre.', 'Les traces au mur sont les siennes.'] },
     { titre: 'La grande carrière', lignes: ['On laissait des piliers', 'pour porter le coteau.', 'Le reste partait en blocs,', 'pour les murs du village.'] },
     { titre: 'Le puits d\'eau', lignes: ['L\'eau passe la roche', 'goutte après goutte.', 'On remplissait les seaux ici,', 'hommes et chevaux ensemble.'] },
   ],
+  elevage: { titre: 'L\'élevage en bouteille', lignes: ['Autour de 12 degrés, été comme hiver.', 'L\'air humide : des bouchons souples.', 'Le noir et le calme font le reste.', 'Rouges et blancs : chacun son temps.', 'Le crémant : sur lattes, avec ses levures,', 'neuf mois au moins.'] },
   horaires: ['Le petit train', 'tous les jours, de 9 h 30 à 19 h', 'un départ quand vous êtes prêts'],
   vestiaire: 'Vestiaire',
   etiquettes: { parler: 'Parler', monter: 'Monter dans le petit train', danser: 'Danser' },
   gens: {
-    gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
-    caviste: { nom: 'Le caviste', dit: ['Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
+    gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Ici, les bouteilles finissent de s\'élever. La roche garde autour de 12 degrés toute l\'année : pas de coup de chaud, pas de coup de froid.', 'L\'air est humide, et c\'est voulu : un bouchon qui sèche laisse passer l\'air. L\'étiquette, elle, attendra la sortie.', 'En Loire, beaucoup de domaines élèvent leurs bouteilles sous le coteau. En Champagne, c\'est dans la craie. Même idée.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
+    caviste: { nom: 'La caviste', dit: ['Le crémant repose sur ses lattes, avec ses levures, neuf mois au moins. C\'est là que la bulle se fait fine.', 'Un rouge se fond, un blanc s\'ouvre. Pas au même rythme : chaque cuvée a son coin, et son ardoise.', 'Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
     accueil: { nom: 'Nadège', dit: ['Bonjour ! Le petit train est à quai, montez quand vous voulez.', 'Gardez les bras dans la voiture, la roche ne se pousse pas.', 'Le vendredi et le samedi soir, on danse dans la grande salle.'], ferme: ['Le petit train est rentré. Revenez demain, à partir de 9 h 30.'] },
     guide: { nom: 'Zélie', dit: ['Je raconte, vous regardez : on fait équipe.', 'Au puits, ouvrez l\'œil : les carriers écrivaient sur les murs.'] },
     conducteur: { nom: 'Léonce', dit: ['Elle démarre au premier coup. Enfin, au deuxième.'] },

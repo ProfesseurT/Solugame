@@ -4705,7 +4705,7 @@ if (scenario === 'habillage') {
         const couches = (CL.mobilier.couches || []).filter(it => Math.hypot(it.x - q.x, it.z - q.z) < 30).map(it => `${it.genre} en ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`);
         return ` ; cible ${c ? c.x.toFixed(1) + ', ' + c.z.toFixed(1) : 'aucune'}${G ? ', guide ' + G.nom : ''} ; itinéraire ${P.length} points, suivi ${pl.i} (${P.slice(pl.i, pl.i + 3).map(u => u.x.toFixed(1) + ', ' + u.z.toFixed(1)).join(' > ')}) ; commande ${JSON.stringify(cmd)}, actif ${pl.actif}, attente ${(pl.attente || 0).toFixed(1)} ; couchés : ${couches.join(' ; ') || 'aucun'}`;
       })(); };
-      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est sortie, les palox aux Caves (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('dorment aux Caves')]);
+      log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est sortie, les palox aux Caves (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('élevage aux Caves')]);
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
       CL.agir(); CL.finirGeste(); CL.step(3);
@@ -9633,7 +9633,7 @@ if (scenario === 'velo') {
     log.push([`il nous le prête : on roule sur son vélo (le même), lui s'en va à pied`, J.auVolant && J.veh.m === m && c.prete === 1 && !c.m]);
     const ct = CL.ctrl; ct.ky = -1; CL.step(90); ct.ky = 0;
     const p0 = { x: c.p.pos.x, z: c.p.pos.z }; CL.step(240);
-    log.push([`il marche (${Math.hypot(c.p.pos.x - p0.x, c.p.pos.z - p0.z).toFixed(1)} m en 4 s ; bloqué, il se rapproche de la route)`, Math.hypot(c.p.pos.x - p0.x, c.p.pos.z - p0.z) > 2]);
+    log.push([`il marche (${Math.hypot(c.p.pos.x - p0.x, c.p.pos.z - p0.z).toFixed(1)} m en 4 s ; bloqué, il se rapproche de la route)${Math.hypot(c.p.pos.x - p0.x, c.p.pos.z - p0.z) > 2 ? '' : (q => ` ; en ${q.x.toFixed(1)}, ${q.z.toFixed(1)}, cap ${c.p.h.toFixed(2)}, chemin ${c.def.chemin} s ${c.s.toFixed(0)}/${c.ch.L.toFixed(0)}, écart ${c.decPied} ; autour : ${CL.col.boites.filter(b => q.x > b.x0 - 1.2 && q.x < b.x1 + 1.2 && q.z > b.z0 - 1.2 && q.z < b.z1 + 1.2).map(b => [b.x0, b.z0, b.x1, b.z1].map(v => v.toFixed(1)).join(',')).join(' | ')} ; véhicules : ${[...CL.GAREES, ...CL.voitures()].filter(g => Math.hypot(g.x - q.x, g.z - q.z) < 4).map(g => g.x.toFixed(1) + ',' + g.z.toFixed(1)).join(' | ')} ; joueur ${J.joueur.pos.x.toFixed(1)}, ${J.joueur.pos.z.toFixed(1)}`)(c.p.pos)}`, Math.hypot(c.p.pos.x - p0.x, c.p.pos.z - p0.z) > 2]);
     // loin et hors de la vue : il revient sur un autre vélo, plus loin
     CL.teleporter(-150, 10, Math.PI / 2); CL.photo(-150, 3, 10, -140, 1, 10); CL.step(400); CL.photo();
     log.push([`hors de la vue, il revient plus loin sur son chemin (il roule)`, c.prete === 0 && c.etat === 'roule']);
@@ -20192,10 +20192,11 @@ if (scenario === 'souterrain') {
     const r = await ev(DEFAUT => {
       const o = [], J = CL.jeu, S = CL.souterrain, P = S.plan, p = J.joueur.pos, ct = CL.ctrl, A = CL.attelage, zq = x => CL.relief.zLevee(x) + 121.4, E = J.lieux.loire.sud.entrees.filter(q => q.modele !== 'portail' && q.cap > 3), B0 = CL.col.boites.filter(b => !b.vehicule);
       if (DEFAUT === 'facade') for (const b of CL.col.boites) if (b.z0 > P.ZF + 3 && b.x0 > -110 && b.sur === -Infinity) b.sur = P.HAUT;
+      CL.teleporter(20, zq(20), 0); CL.step(400); // (les lampes de Solumatic s'éteignent en fondu au démarrage : on relève l'état une fois posé)
       const sig = () => B0.map(b => (S.bPal || []).includes(b) ? '' : [b.sur, b.sous, !!b.fantome].join()).join('|'), lum = () => CL.meteo.uni.uLampes.value, s0 = sig(), l0 = lum(), n0 = CL.scene.children.length;
       const bute = L => { const T = []; for (const q of L) { const f = [Math.sin(q.cap), Math.cos(q.cap)]; CL.teleporter(q.devant.x + f[0] * 1.6, q.devant.z + f[1] * 1.6, q.cap + Math.PI); CL.step(8); for (let i = 0; i < 14; i++) { CL.cam.yaw = q.cap + Math.PI; ct.ky = -1; CL.step(10); } ct.ky = 0; CL.step(5); const d = (p.x - q.x) * f[0] + (p.z - q.z) * f[1]; if (d < (q.modele === 'remise' ? -3 : -0.4) || d > 3) T.push(`${q.id} à ${d.toFixed(1)} m`); } return T; };
       const cinq = [15, 71, 135, 172, 196].map(x => E.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a))), dedans = (x = 3, z = 384) => { CL.teleporter(x, z, Math.PI); J.joueur.placer(x, z, Math.PI, P.YS); CL.step(30); return S.ici; }, aPied = () => { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } };
-      const voir = (nom, L, entre = true) => { const etait = { ici: S.ici, isole: S.isole, vu: S.g.visible }; aPied(); CL.teleporter(20, zq(20), 0); CL.step(200); if (DEFAUT === 'etat' && entre) B0[40].sous = 3; const e = [sig() === s0, lum() === l0, !S.isole && !S.ici && !S.g.visible && !S.vue], T = bute(L); o.push([`${nom} : ${L.length} façades, chacune arrête${T.length ? ' ; SAUF ' + T.join(', ') : ''} ; les boîtes, les lampes et l'extérieur rendus (${e.join(', ')})${entre ? '' : ' ; jamais entré'}`, !T.length && e.every(Boolean)]); };
+      const voir = (nom, L, entre = true) => { const etait = { ici: S.ici, isole: S.isole, vu: S.g.visible }; aPied(); CL.teleporter(20, zq(20), 0); CL.step(200); if (DEFAUT === 'etat' && entre) B0[40].sous = 3; const e = [sig() === s0, Math.abs(lum() - l0) < 0.15 /* (un fondu qui finit) */, !S.isole && !S.ici && !S.g.visible && !S.vue], T = bute(L); o.push([`${nom} : ${L.length} façades, chacune arrête${T.length ? ' ; SAUF ' + T.join(', ') : ''} ; les boîtes, les lampes et l'extérieur rendus (${e.join(', ')} ; lampes ${l0.toFixed(2)} puis ${lum().toFixed(2)})${entre ? '' : ' ; jamais entré'}`, !T.length && e.every(Boolean)]); };
       try {
         voir('au départ', E, false);
         const d1 = dedans(), m = __marche([[3, 360], [3, 346]]); voir(`sorti à pied (dedans : ${d1}, ${m.z.toFixed(1)})`, E);

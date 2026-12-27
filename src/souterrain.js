@@ -131,7 +131,7 @@ export class Souterrain {
   // avant la conduite et la marche, à chaque image. ego : { x, y, z }
   maj(dt, ego) {
     const c = this.c, d = Math.hypot(ego.x - XP, ego.z - ZF), ici = this.dedans(ego.x, ego.z, ego.y);
-    if (this.pret < BLOCS.length && (d < 170 || ici)) this.construire(ici || d < 30);
+    if (this.pret < BLOCS.length && (d < 60 || ici)) this.construire(ici || d < 16); // (60 m : qui passe le pont ou longe le quai au loin ne les charge pas)
     // les vantaux : qui approche (le joueur, son véhicule et ce qu'il tire) ; ils se referment quand tout est passé
     const pres = this.passe(ego); this.force -= dt;
     const but = pres || this.force > 0 ? 1 : 0; this.k = borne(this.k + Math.sign(but - this.k) * dt / 1.5, 0, 1); if (Math.abs(but - this.k) < 1e-3) this.k = but;
