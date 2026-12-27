@@ -28,7 +28,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/inscription.js` | L'inscription au démarrage et la question entre deux missions (deux formulaires Tally dans une carte du jeu). Fiche : `.claude/rules/inscription.md`. |
 | `src/partage.js` | La fenêtre de partage (la feuille de partage avec le fichier, sinon téléchargement et texte copié), la carte de fin de mission « Défier un collègue ». Fiche : `.claude/rules/partage.md`. |
 | `src/photo.js` | L'appareil photo du téléphone du personnage et la touche P : le monde figé, le cadrage, la carte postale. Fiche : `.claude/rules/photo.md`. |
-| `src/succes.js` | Le carnet : 59 succès en sept familles et les statistiques (`gagner`, `compter`, les événements `tg-succes`), le bandeau au moment calme, gardé à part de la partie. Fiche : `.claude/rules/succes.md`. |
+| `src/succes.js` | Le carnet : 64 succès en sept familles et les statistiques (`gagner`, `compter`, les événements `tg-succes`), le bandeau au moment calme, gardé à part de la partie. Fiche : `.claude/rules/succes.md`. |
 | `src/partie.js` | « Ma partie » (l'accueil, les Réglages du téléphone) : exporter en fichier ou en texte, importer, recommencer de zéro. Fiche : `.claude/rules/partie.md`. |
 | `src/verres.js` | Servir un verre : qui peut-on servir, le geste, celui qui trinque et boit. |
 | `src/parvis.js` | Le parvis du chai qui vit : rinceur, porteuse de caisses, moineaux, fumée. Fiche : `.claude/rules/parvis.md`. |
@@ -42,6 +42,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `src/ciel.js` | Le ciel au shader (un dôme) : dégradé de l'heure, soleil bas et halo, lune, étoiles, voile et cumulus ; la brume raccordée. Fiche : `.claude/rules/ciel.md`. |
 | `src/meteo.js` | Le temps qu'il fait, tiré du jour du jeu (`tempsA`) : beau, voilé, brume et givre du matin, neige (flocons, couche qui se pose et fond : `uNeige`, `uGivre`), buée ; jamais de mauvais temps autour du traitement ni des portes ouvertes ; `?meteo=`. Fiche : `.claude/rules/meteo.md`. |
 | `src/noel.js` | Noël au village : le sapin de la place, les guirlandes en travers des rues, la banderole, couronnes et vitrines, les chalets, le domaine, la coopérative, le château ; le décor monte au fil des jours ; les lumières en maillages additifs, allumées de 16 h 50 à 8 h 40. Fiche : `.claude/rules/noel.md`. |
+| `src/manege.js` | Le manège de la place (27/12/2026) : un carrousel ancien au sud de la fontaine, ouvert de 10 h à 23 h, qui s'illumine la nuit ; on y fait un tour (« Faire un tour de manège »), facultatif. Fiche : `.claude/rules/manege.md`. |
 | `src/hiver.js` | L'hiver qui se voit : les cheminées qui fument, les traces de pas et de roues dans la neige posée, le bonhomme de neige de l'école, les tas de neige, les glaçons. Fiche : `.claude/rules/hiver.md`. |
 | `src/arbres.js` | Les arbres en décembre : feuillus nus et leurs ramures, feuilles sèches, gui, cèdre, feuilles mortes. Fiche : `.claude/rules/arbres.md`. |
 | `src/solumatic.js` | Les bureaux de Solumatic (aux Coteaux depuis le 27/12/2026, à l'entrée est : `XE`, `ZS`) dedans : le plan, les pièces, l'équipe de 22, les horaires, la marche (A*). Fiche : `.claude/rules/solumatic.md`. |
