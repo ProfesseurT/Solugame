@@ -1347,8 +1347,10 @@ function chemins() {
   // et les voitures s'arrêtaient derrière lui et le carrefour ne se vidait plus. Ils vont jusqu'à BOUT, dans la brume,
   // et finissent dans l'herbe : sur la chaussée, le car et les voitures faisaient la queue derrière eux de loin)
   const BOUT = 387;
-  C.est = new Chemin('est', [[-335, E, 4.3, 0.45], [BOUT, E, 4.3, 0.45], [BOUT + 8, E + 3.2, 1, 0.3]]);
-  C.ouest = new Chemin('ouest', [[BOUT, O, 4.3, 0.45], [-BOUT, O, 4.3, 0.45], [-BOUT - 8, O - 3.2, 1, 0.3]]);
+  // (la nationale tourne à l'ouest de -262 : relief.js zRN ; ils en suivent l'axe, chacun sur sa file)
+  const aN = (L, z) => L.map(x => [x, z + zRN(x) - 10, 4.3, 0.45]), COUDE = []; for (let x = -257; x > -BOUT; x -= 12) COUDE.push(x);
+  C.est = new Chemin('est', [...aN([-335, ...COUDE.filter(x => x > -329).reverse()], E), [BOUT, E, 4.3, 0.45], [BOUT + 8, E + 3.2, 1, 0.3]]);
+  C.ouest = new Chemin('ouest', [[BOUT, O, 4.3, 0.45], ...aN([...COUDE, -BOUT], O), [-BOUT - 8, O + zRN(-BOUT - 8) - 13.2, 1, 0.3]]);
   // la route du château : 2,3 m à droite de l'axe (la route fait 6 m), le tour par son bord extérieur
   {
     const R = ROUTE, CH = CHATEAU, voie = 2.3;
@@ -1518,7 +1520,7 @@ class Cycliste {
     this.m = null; this.p = null; this.casque = null; this.dtA = 0; this.vu = false; this.attendu = false; this.attenduP = false;
     this.sx = 0; this.sz = 0; this.svx = 0; this.svz = 0; this.tE = 0; this.chute = 0; this.cote = 1; this.source = null; this.outil = null; // (à pied : le vélo couché)
     this.sauts = 0; this.touches = 0; // (essais : combien de fois il a sauté ; touché par un véhicule, ce qui ne doit pas arriver)
-    this.hV = 0; this.court = false; this.dx0 = 0; this.dz0 = 0; this.dx1 = 0; this.dz1 = 0; this.prete = 0; this.decPied = 0; // (son vélo couché qui tourne ; prêté : il s'en va à pied)
+    this.hV = 0; this.court = false; this.dx0 = 0; this.dz0 = 0; this.dx1 = 0; this.dz1 = 0; this.prete = 0; this.decPied = 0; this.sensPied = 1; // (son vélo couché qui tourne ; prêté : il s'en va à pied)
     this.cri = V.c.hud.etiquette('', 'bulle');
     this.regard = new THREE.Vector3(); this.Vp = new Float64Array(VL.N); // (la pose demandée au personnage : anim.js, poseVelo)
     this.lampe = null;
@@ -2071,7 +2073,7 @@ export class Velos {
     p.assis = false; p.velo = null; p.outil = null; p.regard = null;
     p.placer(vA.x, vA.z, c.h); p.m.groupe.visible = true;
     c.dx0 = vA.x; c.dz0 = vA.z; c.dx1 = c.x + lx * co + lz * si; c.dz1 = c.z - lx * si + lz * co;
-    c.prete = 1; c.etat = 'prete'; c.tE = 0; c.court = wtf; c.decPied = 0; c.bloqueT = 0; c.v = 0; c.danger = false; c.cede = 0; c.contour = null; c.regarde = 0;
+    c.sensPied = !c.ch.ferme && c.s > c.ch.L - 70 ? -1 : 1; /* (au bout de son chemin : il rebrousse chemin à pied) */ c.prete = 1; c.etat = 'prete'; c.tE = 0; c.court = wtf; c.decPied = 0; c.bloqueT = 0; c.v = 0; c.danger = false; c.cede = 0; c.contour = null; c.regarde = 0;
     c.x = c.z = c.sx = c.sz = 1e5;
     if (wtf) { p.sauter(-co, si); this.dire(c, REPLIQUES.vole); c.prete = 2; }
     else this.dire(c, REPLIQUES.prete);
@@ -2090,7 +2092,7 @@ export class Velos {
       // vers un point de son chemin, quelques mètres devant, à droite de sa ligne (le bas-côté, le trottoir)
       const ch = c.ch;
       c.s = ch.projeterPres(p.pos.x, p.pos.z, c.s);
-      ch.point(ch.ramener(c.s + 4), PT);
+      ch.point(ch.ramener(c.s + 4 * c.sensPied), PT);
       // (le point visé libre : sur le trottoir, sinon plus près de sa ligne ; bloqué une seconde, il se rapproche de la route)
       if (p.vr < 0.25 && c.tE > 1.2) { c.bloqueT += dt; if (c.bloqueT > 1) { c.bloqueT = 0; c.decPied = Math.min(2, c.decPied + 1); } } else c.bloqueT = 0;
       let tx = 0, tz = 0;
