@@ -35,3 +35,5 @@ Cinq secteurs : un maillage de roche toujours dessiné (rien n'apparaît en roul
 `budget`, avant puis après ce lot (appels / milliers de triangles, ombres comprises). Faible, 390 x 844 : le domaine 81/254 puis 81/254, le bourg 93/430 puis 94/433, la coopérative 49/211 puis 52/216, l'entrée est 166/732 puis 170/738. Moyen, 1280 x 720 : le bourg 203/956 puis 205/965, la coopérative 87/434 puis 92/446, l'entrée est 371/1540 puis 378/1557, le domaine 193/547 puis 194/549 (au-dessus de son plafond de 530 avant ce lot déjà).
 
 (27/12/2026) Une place `roche: false` (la falaise existe déjà et n'a pas de trou : la Loire) : l'entrée est avancée de sa profondeur (`FOND`), sinon la falaise la bouche. Treize de plus : neuf en face, vues de loin, quatre au pied du coteau de l'est.
+
+27/12/2026 : pas de cave entre x = 48 et 67 au bord de la route de la coopérative (le chemin des vignes de la CUMA y débouche, coop-vigneron retirée) ; une tranche de roche d'un seul sommet n'a pas de boîte.

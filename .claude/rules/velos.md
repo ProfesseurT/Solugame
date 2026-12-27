@@ -33,3 +33,5 @@ Dans les chocs (02/12/2026 ; chocs.js) : `heurte`, `reagir` (il recule, glisse d
 (27/12/2026, les deux bancs rouges après la fusion) Celui qui cède ne continue à 2,2 m/s jusqu'à être rangé que face à un véhicule (`c.face`, le chemin étroit) ; suivi par-derrière, il s'arrête aussitôt, comme avant (continuer le faisait s'arrêter plus loin, là où le tracteur attelé se gare devant la mairie : banc `lendemain`). Rangé et arrêté trois secondes devant un véhicule qui ne le double pas, il repart et ne lui cède plus pendant douze secondes (`cedeT`, `cedeNon`, `derr`).
 
 27/12/2026 : les huit vélos dessinés à la main de clos.js et ilot.js sont de vrais vélos garés (monde.js, fin de `garerVelos` : toujours ajouter à la fin, la sauvegarde retient leur rang).
+
+27/12/2026 : les chemins ouverts finissaient en x = 335, à vingt mètres du carrefour de la Garenne : arrivé au bout sous les yeux du joueur, un cycliste restait planté sur la chaussée et tout s'arrêtait derrière lui (bancs carnet2, habillage). Ils vont à `BOUT` (395), dans la brume. Un chemin ouvert finit toujours loin de tout lieu où l'on va.

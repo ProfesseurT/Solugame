@@ -15,3 +15,5 @@ L'appareil photo (24/12/2026) : une appli du téléphone du personnage (telephon
 - **La manette** (24/12/2026 ; `manette(dt)`, `c.ctrl` : controles.js `pad`, `manette`) : le stick droit tourne et monte, le gauche tourne et règle la hauteur visée (la croix aussi), les gâchettes le zoom (la droite approche), A déclenche, B ferme la carte montrée puis range l'appareil ; l'aide du viseur passe à celle de la manette dès qu'on s'en sert (`aider`).
 - **Le son** : `son.figer(true)` à l'ouverture, `false` à la fermeture (audio.js : la sortie à 0,06 au lieu de 0,85, `son.fige`, `son.niveau`) : le moteur ne ronronne plus sous l'image arrêtée.
 - Bancs : `CL.appareil` (`ouvrir`, `fermer`, `declencher`, `yaw`, `tang`, `dist`, `haut`, `derniere`), banc `partage`.
+
+27/12/2026 : un bâtiment juste derrière un véhicule ramenait l'appareil dans la cabine ; à moins de `D_VEH` (4,2 m), il passe au-dessus du toit.

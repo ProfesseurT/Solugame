@@ -32,7 +32,7 @@ const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', DOUELLE = '#6e4227
 export const PLACES = [
   // la route de la coopérative, passé les Caves-Blanches
   { id: 'coop-fronton', modele: 'fronton', x: 38, z: -268.7, cap: 0.01, large: 12, haut: 4.7, devant: 3.3 },
-  { id: 'coop-vigneron', modele: 'vigneron', x: 57.5, z: -269.6, cap: 0.08, large: 13, haut: 4.6, devant: 3.4 },
+  // (pas de cave entre x = 48 et 67 : le chemin des vignes de la coopérative, où son tracteur passe, y débouche)
   { id: 'coop-muree', modele: 'muree', x: 82.6, z: -275.6, cap: 0.4, large: 11, haut: 4.0, devant: 3.2 },
   // la route de la Garenne, au pied de la colline, et la dernière au bord de la tranchée, avant la tête nord du tunnel
   { id: 'garenne-troglo', modele: 'troglo', x: 190, z: -126.0, cap: 0, large: 15, haut: 4.8, blanc: true, devant: 4.6 },
@@ -109,11 +109,11 @@ export function batirEntree(o, T_ = TERRAIN_) {
     for (let i = 0; i < us.length - 1; i++) { const dans = us[i] >= -a - 0.01 && us[i + 1] <= a + 0.01; for (let k = 0; k < 5; k++) { if (dans && k < 3) continue; at.quad(F(i, k), F(i + 1, k), F(i + 1, k + 1), F(i, k + 1), k === 0 ? ROCHE2 : [ROCHE, PIERRE, ROCHE2, TUF][Math.floor(hh(i + 0.5, k + 20) * 4)], T.enduit, [0, 0.1, 1]); } }
     // l'herbe qui retombe sur l'arête, en languettes inégales
     for (let i = 0; i < us.length - 1; i++) { const p = P(i, 0), q = P(i + 1, 0), n = q[0] - p[0] > 1.3 ? 2 : 1; for (let k = 0; k < n; k++) { const l = hh(i, k + 86), t0 = Math.max(0, k - 0.3 * l) / n, t1 = Math.min(n, k + 1.3 - 0.3 * l) / n, tm = (k + 0.3 + 0.4 * hh(i, k + 80)) / n, at_ = t => [0, 1, 2].map(m => p[m] + (q[m] - p[m]) * t), A = at_(t0), Bb = at_(t1), M = at_(tm); A[1] += 0.04; Bb[1] += 0.04; A[2] += 0.05; Bb[2] += 0.05; M[1] -= 0.14 + 0.5 * hh(i, k + 82) ** 2; M[2] += 0.13; if (M[1] > sol(M[0], -M[2])) at.tri(A, Bb, M, HERBE, T.herbe, [0, 0.3, 1]); } }
-    // ses boîtes : par tranches de profondeur, là où la roche dépasse le terrain
+    // ses boîtes : par tranches de profondeur, là où la roche dépasse le terrain (une pointe seule, au ras de l'herbe : rien)
     for (let w = 0; w < 17; w += 1.25) {
       let u0 = Infinity, u1 = -Infinity; const wm = w + 0.62;
       for (let i = 0; i < us.length; i++) if (wm >= recul(us[i]) && cap(i, wm) > sol(us[i], wm) + 0.25) { u0 = Math.min(u0, us[i] - (i ? 0.3 : 0)); u1 = Math.max(u1, us[i] + (i < us.length - 1 ? 0.3 : 0)); }
-      if (u1 > u0) boites.push([(u0 + u1) / 2, w ? wm : 0.475, u1 - u0, w ? 1.27 : 1.55]);
+      if (u1 - u0 > 0.65) boites.push([(u0 + u1) / 2, w ? wm : 0.475, u1 - u0, w ? 1.27 : 1.55]);
     }
     // des affleurements dans la pente, des éboulis au pied des épaulements
     for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1, W = Ws[k % 2], haut = k > 3, u = s * (haut ? 1 + (W - 1) * hh(k, 90) : coeur + 0.6 + (W + 0.8 - coeur) * hh(k, 90)), w = haut ? ws[ws.length - 1] * 0.8 + 1.5 * hh(k, 91) : recul(Math.min(W, Math.abs(u)) * s) - 0.7 - 0.8 * hh(k, 91), r = haut ? 0.5 + 0.3 * hh(k, 92) : 0.2 + 0.22 * hh(k, 92), g = S(r, k % 3 ? ROCHE : ROCHE2, 0, 0, 0, 1.4, 0.75, 1, 0); tournerY(g, 6 * hh(k, 93)); deplacer(g, u, sol(u, w) + r * (haut ? -0.15 : 0.1), -w); G.push(teinter(g, k % 3 ? ROCHE : ROCHE2, T.enduit)); }

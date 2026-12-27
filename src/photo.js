@@ -20,7 +20,7 @@ import { angle, borne, amortir } from './outils.js';
 import { son } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const D_MIN = 1.3, D_MAX = 32, P_MIN = -0.2, P_MAX = 1.35, H_MIN = 0.3, H_MAX = 7;
+const D_MIN = 1.3, D_MAX = 32, P_MIN = -0.2, P_MAX = 1.35, H_MIN = 0.3, H_MAX = 7, D_VEH = 4.2;
 
 export class Photo {
   // c : { camera, sol(x, z, y), col, cliche(w, h), sujet() : { x, y, z, vehicule, fixe }, contexte() : { domaine, date },
@@ -150,7 +150,9 @@ export class Photo {
     const n = Math.ceil(d / 0.4);
     for (let s = 1; s <= n; s++) { const dd = d * s / n; if (col.dedans(S.x + ux * dd, S.z + uz * dd, S.y)) { d = Math.max(D_MIN * 0.8, d * (s - 1) / n - 0.3); break; } }
     const x = S.x + ux * d, z = S.z + uz * d;
-    camera.position.set(x, Math.max(ty + uy * d, sol(x, z, S.y) + 0.28), z);
+    // (un bâtiment juste derrière un véhicule ramenait la caméra dans la cabine : elle passe au-dessus du toit)
+    const haut = S.vehicule && d < this.d && d < D_VEH ? Math.sqrt(D_VEH * D_VEH - d * d * ct * ct) : 0;
+    camera.position.set(x, Math.max(ty + uy * d, ty + haut, sol(x, z, S.y) + 0.28), z);
     camera.lookAt(S.x, ty, S.z);
   }
   // la photo : l'image du moment à la taille de la fenêtre de la carte, puis la carte postale, montrée (partage.js)

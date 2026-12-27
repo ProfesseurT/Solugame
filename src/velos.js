@@ -1341,8 +1341,12 @@ class Chemin {
 function chemins() {
   const E = 12.55, O = 7.45; // le bord droit de la départementale vers l'est, vers l'ouest (juste en dedans de la ligne de rive)
   const C = {};
-  C.est = new Chemin('est', [[-335, E, 4.3, 0.45], [335, E, 4.3, 0.45]]);
-  C.ouest = new Chemin('ouest', [[335, O, 4.3, 0.45], [-335, O, 4.3, 0.45]]);
+  // (27/12/2026 : les chemins finissaient en x = 335, au loin quand ils ont été tracés, à vingt mètres du carrefour de la
+  // Garenne depuis : arrivé au bout sous les yeux du joueur, le cycliste restait planté sur la chaussée, les autres, le car
+  // et les voitures s'arrêtaient derrière lui et le carrefour ne se vidait plus. Ils vont jusqu'à BOUT, dans la brume)
+  const BOUT = 395;
+  C.est = new Chemin('est', [[-335, E, 4.3, 0.45], [BOUT, E, 4.3, 0.45]]);
+  C.ouest = new Chemin('ouest', [[BOUT, O, 4.3, 0.45], [-BOUT, O, 4.3, 0.45]]);
   // la route du château : 2,3 m à droite de l'axe (la route fait 6 m), le tour par son bord extérieur
   {
     const R = ROUTE, CH = CHATEAU, voie = 2.3;
@@ -1360,14 +1364,14 @@ function chemins() {
     const jA = Math.atan2(R.z[iFin] - CH.z, R.x[iFin] - CH.x), rv = CH.tour + 2.3, tour = [];
     for (let k = 0, nT = 40; k <= nT; k++) { const a = jA - 0.2 - k / nT * (TAU - 0.4); tour.push([CH.x + Math.cos(a) * rv, CH.z + Math.sin(a) * rv, 3.5, 0.45]); }
     const bas = descend[descend.length - 1];
-    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O, 4.3, 0.45, 2.4], [-335, O, 4.3, 0.45]], {
+    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O, 4.3, 0.45, 2.4], [-BOUT, O, 4.3, 0.45]], {
       evts: [[bas[0], bas[1] + 1.4, 'stop']],
     });
   }
   // le bourg
   {
     const boucle = decaler([[95, -30], [86, -40], [78, -46], [81.5, -56], [88, -53.5], [100.5, -53], [101, -40], [96, -27]], 0.9, 1.6, 1.0);
-    C.bourg = new Chemin('bourg', [[-60, E, 4.3, 0.45], [96.6, E, 4.3, 0.45, 3.5], [96.6, -24, 2.8, 0.6], ...boucle, [93.4, -22, 2.8, 0.6], [93.4, E, 2.8, 0.6, 3.5], [335, E, 4.3, 0.45]], {
+    C.bourg = new Chemin('bourg', [[-60, E, 4.3, 0.45], [96.6, E, 4.3, 0.45, 3.5], [96.6, -24, 2.8, 0.6], ...boucle, [93.4, -22, 2.8, 0.6], [93.4, E, 2.8, 0.6, 3.5], [BOUT, E, 4.3, 0.45]], {
       evts: [[90.5, E, 'cede'], [93.4, 5.3, 'stop']],
     });
   }
@@ -1401,7 +1405,7 @@ function chemins() {
   // Midi et sa placette, l'avenue du Stade, la courbe de la rocade, puis de même)
   {
     const S = PLAN_S, xr = S.rocade.x + 1.75, xv = S.ax - 1.5, zp = S.P1[1] + 1.7;
-    const fin = [[xr, 22, 3.2, 0.45], [xr, 15.6, 3.2, 0.45], [xr + 4.5, E, 4.3, 0.45, 2.5], [335, E, 4.3, 0.45]], cede = [xr, 15.4, 'cede'];
+    const fin = [[xr, 22, 3.2, 0.45], [xr, 15.6, 3.2, 0.45], [xr + 4.5, E, 4.3, 0.45, 2.5], [BOUT, E, 4.3, 0.45]], cede = [xr, 15.4, 'cede'];
     C.ville = new Chemin('ville', [[-60, E, 4.3, 0.45], [xv - 3.2, E, 4.3, 0.45, 2.5], [xv + 0.6, 16.5, 1.4, 0.3, 2.5], [xv + 0.6, 31, 1.4, 0.3], /* (le goulet, 3,9 m : à 90 cm de son axe) */ [xv - 0.4, 40, 2.6, 0.45], [xv - 0.4, zp - 4.5, 2.6, 0.45, 3], [xv + 5, zp, 2.8, 0.45, 3],
       [S.P3[0] - 5, zp, 2.8, 0.45, 3], [xr, zp - 6, 3.2, 0.45, 3], ...fin], { evts: [cede] });
     const M = PLAN_M.ligne.filter((p, i) => i % 2 === 0 || i === PLAN_M.ligne.length - 1).map(p => [p[0], p[1]]), bd = decaler(M, 1.35, 2.4, 0.4).filter(p => p[0] > -86 && p[0] < 1);

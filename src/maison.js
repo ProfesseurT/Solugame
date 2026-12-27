@@ -440,8 +440,8 @@ export function interieurMaison() {
   // les deux grandes baies de la pièce de vie : une poutre maîtresse de chêne sur deux poteaux à moitié pris dans la cloison
   for (const c of [-101.6, -98.4]) {
     const [m, l] = BAIE, a = m - l / 2, b = m + l / 2;
-    box(c - 0.13, HO - 0.14, a - 0.1, c + 0.13, HO + 0.12, b + 0.1, CHENE_C); box(c - 0.07, HO + 0.12, a - 0.1, c + 0.07, HP - 0.006, b + 0.1, PEINT);
-    for (const [u, k] of [[a, 1], [b, -1]]) { box(c - 0.1, 0.03, u - 0.05 * k - 0.05, c + 0.1, HO - 0.14, u - 0.05 * k + 0.055, CHENE_C); }
+    box(c - 0.15, HO - 0.14, a - 0.11, c + 0.15, HO + 0.12, b + 0.11, CHENE_C); box(c - 0.07, HO + 0.12, a - 0.1, c + 0.07, HP - 0.006, b + 0.1, PEINT);
+    for (const [u, k] of [[a, 1], [b, -1]]) { box(c - 0.14, 0.03, Math.min(u - 0.1 * k, u + 0.03 * k), c + 0.14, HO - 0.14, Math.max(u - 0.1 * k, u + 0.03 * k), CHENE_C); } // (3 cm devant le bout de la cloison, 4 cm devant ses faces, plinthe et cimaise comprises : au ras, les deux scintillaient)
   }
 
   /* -- l'escalier : seize marches de chêne (15 girons, le palier fait la dernière), leur nez arrondi, le tapis rouge et ses

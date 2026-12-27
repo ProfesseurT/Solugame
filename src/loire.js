@@ -518,6 +518,7 @@ export function construireLoire(K) {
     const geo = indexer(fusion(G.map(g => { const q = g.index ? g.toNonIndexed() : g; if (q.attributes.uv) q.deleteAttribute('uv'); if (!q.attributes.aMat) teinter(q, '#ffffff'); return q; })), true), m = new THREE.Mesh(geo, MAT);
     m.name = 'la rive d\'en face'; m.receiveShadow = false; m.renderOrder = ORDRE.bati; m.matrixAutoUpdate = false; geo.computeBoundingSphere(); scene.add(m); lieux.rive = m;
     // la falaise de l'est arrête qui vient par en bas
+    lieux.falaise = { z0: LIT.zE - 0.4 };
     for (let x = 206; x < 330; x += 8) if (falaiseE(x + 4) > 1.5) boite(x, LIT.zE - 0.4, x + 8, LIT.zE + 0.75);
   }
 

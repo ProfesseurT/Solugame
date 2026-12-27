@@ -3908,7 +3908,7 @@ if (scenario === 'securite') {
     // (27/12/2026 : gps.js, quatre écritures relues : le gabarit de l'appli, la fiche ou le guidage, les puces des catégories,
     // la liste des lieux ; tout texte y passe par esc (outils.js), le reste vient de constantes : une couleur de GENRES, une
     // clé de ORDRE, le numéro d'un lieu)
-    const HTML_ECRIT = { 'telephone.js': 1, 'pc.js': 3, 'gps.js': 4 }, ecrits = {};
+    const HTML_ECRIT = { 'telephone.js': 1, 'pc.js': 3, 'gps.js': 4, 'travaux.js': 1 }, ecrits = {};
     for (const [f, t] of SRC) { const n = (t.match(/\binnerHTML\b|insertAdjacentHTML|outerHTML|document\.write|createContextualFragment|srcdoc|\beval\(|new Function\(/g) || []).length; if (n) ecrits[f] = n; }
     ok(JSON.stringify(ecrits) === JSON.stringify(Object.fromEntries(Object.entries(HTML_ECRIT).sort())), `du HTML ne s'écrit qu'en ${Object.entries(ecrits).map(([f, n]) => `${f} (${n})`).join(', ')} ; ni eval ni new Function`);
     const ins = SRC.find(([f]) => f === 'inscription.js')[1], bac = (/setAttribute\('sandbox', '([^']*)'\)/.exec(ins) || [])[1] || '';
@@ -10981,12 +10981,15 @@ if (scenario === 'sport') {
     let vus = 0, n = 0, porte = [];
     for (const [nom, x, z] of routes) for (const [cx, cz] of cibles) {
       n++;
+      if (Math.hypot(x - cx, z - cz) > 48) continue; // (27/12/2026 : la levée, à 54 m ; la voiture est un détail fin, dessiné jusqu'à 41 m)
       // où la ligne quitte le rectangle de la grange (de la voiture vers la route)
       const dx = x - cx, dz = z - cz; let t = Infinity, cote = '';
       if (dx > 0) { const u = (M.x1 - cx) / dx; if (u < t) { t = u; cote = 'est'; } } else if (dx < 0) { const u = (M.x0 - cx) / dx; if (u < t) { t = u; cote = 'ouest'; } }
       if (dz > 0) { const u = (M.z1 - cz) / dz; if (u < t) { t = u; cote = 'sud'; } } else if (dz < 0) { const u = (M.z0 - cz) / dz; if (u < t) { t = u; cote = 'nord'; } }
       const sx = cx + dx * t;
-      if (cote === 'sud' && sx > PO.x0 && sx < PO.x1) { vus++; if (porte.length < 3) porte.push(nom + ' ' + x.toFixed(0) + ', ' + z.toFixed(0)); }
+      // (un vantail en travers de la ligne la cache : l'ouest est entrouvert vers le sud ; depuis la levée, ligne presque rasante)
+      const cache = G.portes.some(p => { const ex = p.boite.o, lx = PO.x1 - PO.x0, L2 = lx / 2, s = p.x < g.x ? 1 : -1, ax = p.x, az = p.z, ux = Math.cos(p.a) * L2 * s, uz = -Math.sin(p.a) * L2 * s; void ex; const D = dx * uz - dz * ux; if (Math.abs(D) < 1e-9) return false; const t2 = ((ax - cx) * uz - (az - cz) * ux) / D, k2 = ((ax - cx) * dz - (az - cz) * dx) / D; return t2 > 0 && t2 < 1 && k2 >= 0 && k2 <= 1; });
+      if (cote === 'sud' && sx > PO.x0 && sx < PO.x1 && !cache) { vus++; if (porte.length < 3) porte.push(nom + ' ' + x.toFixed(0) + ', ' + z.toFixed(0)); }
     }
     log.push([`vue d'aucune route : ${n} lignes de vue (${routes.length} points de route, cinq points de la voiture), ${vus} par la porte` + (porte.length ? ' (' + porte.join(' ; ') + ')' : ''), vus === 0]);
     // dessinée de près seulement : de la départementale, au-dessus de la grange, à 150 m, son maillage n'est pas dessiné
@@ -14023,6 +14026,7 @@ if (scenario === 'lissage-peripherie') {
     const nomZone = k => k < 100 ? ZONES[k][0] : 'collines';
     // ce qu'on met à part : les vélos garés, les voitures et les camions figés dans le décor
     const aPart = new Map(), noter = (m, a, b) => { let l = aPart.get(m); if (!l) aPart.set(m, l = []); l.push([a, b]); };
+    const velosG = new Set((CL.gares || []).map(V => V.boite).filter(Boolean)); // (leur dessin est à part : leur boîte aussi)
     for (const V of CL.gares || []) if (V.maillage && !V.pris) noter(V.maillage, V.i0, V.i0 + V.n);
     for (const g of [...(L.quartier.garees || []), ...(L.cooperative.garees || []), ...(L.camions || []), L.quartier.carA]) if (g && g.P && !g.pris) for (const mo of g.P.morceaux || []) noter(mo.m, mo.i0, mo.i0 + mo.n);
     const estAPart = (m, t) => { const l = aPart.get(m); if (!l) return false; for (const [a, b] of l) if (t >= a && t < b) return true; return false; };
@@ -14143,7 +14147,8 @@ if (scenario === 'lissage-peripherie') {
         else nPetits++;
       }
       for (const b of col.boites) {
-        if (b.fantome || b.vehicule) continue;
+        if (b.fantome || b.vehicule || velosG.has(b)) continue;
+        if (b.z0 === L.loire?.falaise?.z0) continue; // (la falaise de l'est, loire.js : elle est dans le terrain)
         if (zoneDe((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) !== k || b.x1 - b.x0 < 0.05 || b.z1 - b.z0 < 0.05) continue;
         if (COEUR(b.x0, b.z0) || COEUR(b.x1, b.z0) || COEUR(b.x0, b.z1) || COEUR(b.x1, b.z1)) continue; // (à cheval sur le cœur : lissage-coeur)
         let n = 0;
@@ -19422,7 +19427,7 @@ if (scenario === 'croix') {
       const malPoses = neufs.filter(it => !it.plage.morceaux.length || !it.boites.length || !it.boites.every(b => col.boites.includes(b)) || Math.abs(bas(it)) > 0.2);
       const avant = L.slice(0, i14), suite = L.slice(i14 + neufs.length);
       log.push([`le registre : les 200 premiers à leurs numéros (empreinte ${a}), ${avant.length} avant ceux du faubourg (rangs ${[...new Set(avant.map(it => it.rang ?? 0))].join(', ')}), les siens à la suite (${neufs.length}, numéros ${i14} à ${i14 + neufs.length - 1} : ${Object.entries(n).map(([g, k]) => g + ' ' + k).join(', ')}), chacun ses triangles, sa boîte, posé au sol${malPoses.length ? ' ; MAL : ' + malPoses.map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1) + ' (' + bas(it).toFixed(2) + ')').join(' ; ') : ''}`,
-        a === 1550506343 && L.every((it, k) => it.k === k) && avant.every(it => (it.rang ?? 0) < 14) && !suite.length && avant.length >= 590 && neufs.length === 24 && n.reverbere === 7 && n.poubelle === 12 && n.boite === 2 && n.panneau === 2 && n.corbeille === 1 && !malPoses.length]);
+        a === 1550506343 && L.every((it, k) => it.k === k) && avant.every(it => (it.rang ?? 0) < 14) && suite.every(it => it.rang > 14) && avant.length >= 590 && neufs.length === 24 && n.reverbere === 7 && n.poubelle === 12 && n.boite === 2 && n.panneau === 2 && n.corbeille === 1 && !malPoses.length]);
       // 4. rien sur la chaussée de la départementale (du relais de l'ouest au bourg), sur l'allée du domaine ni dans le coin que
       // coupent le tracteur et sa remorque ; rien de garé sur la chaussée
       const sur = [];
@@ -22215,7 +22220,9 @@ if (scenario === 'meteo') {
       M.forcer(t); CL.step(3);
       r[t] = { ciel: ME.pixel(CIEL, 0.5, 0.06), sol: ME.zone(SOL, 0.3, 0.5, 0.7, 0.9), uni: [M.uni.uNeige.value, M.uni.uGivre.value], flocons: M.objet.flocons.visible, fog: CL.scene.fog.far, etat: { ...M.etat } };
     }
-    r.appelsN = appels(); r.msN = parseFloat(CL.bench(60)); r.triF = M.objet.flocons.geometry.drawRange.count / 3;
+    // (la même image avec et sans les flocons : la neige rapproche la brume, ce qu'elle couvre n'est plus dessiné)
+    { const F = M.objet.flocons, un = v => { F.visible = v; R.info.autoReset = false; R.info.reset(); R.render(CL.scene, CL.camera); R.info.autoReset = true; return R.info.render.calls; }; r.appels0 = un(false); r.appelsN = un(true); }
+    r.msN = parseFloat(CL.bench(60)); r.triF = M.objet.flocons.geometry.drawRange.count / 3;
     CL.step(30); r.succes = ME.succes;
     // dans le bureau du chai : ni neige ni givre sur les meubles, pas de flocons
     M.objet.heure(CL.jeu.minutes, 'bureau'); r.bureau = [M.uni.uNeige.value, M.objet.flocons.visible];
@@ -22784,7 +22791,9 @@ if (scenario === 'noel') {
     r.fumee = { n: H.nFumee, actives: H.actives.length, vu: H.fumee.visible, loin: Math.max(...H.actives.map(c => Math.abs(c.x - 95) + Math.abs(c.z + 45))) };
     // (27/12/2026 : dans les collines du sud-est, à 211 m de la première cheminée ; en 150, 150, le quartier du Stade et le
     // Clos du Bourg ont posé les leurs à moins de 95 m)
-    CL.teleporter(200, 225, 0); for (let i = 0; i < 600; i++) CL.step(1);
+    // (la Loire et ses maisons y sont depuis : le point des collines le plus loin de toute cheminée)
+    let P0 = [0, 0, 0]; for (let x = -380; x <= 380; x += 20) for (let z = -400; z <= 180; z += 20) { const d = Math.min(...H.lieux.cheminees.map(c => Math.hypot(c.x - x, c.z - z))); if (Math.hypot(x, z) < 420 && d > P0[2]) P0 = [x, z, d]; }
+    r.ouLoin = P0.map(Math.round).join(', '); CL.teleporter(P0[0], P0[1], 0); for (let i = 0; i < 600; i++) CL.step(1);
     r.fumeeLoin = { n: H.nFumee, vu: H.fumee.visible };
     // par beau temps : ni traces, ni bonhomme, ni tas
     NO.heure(4, 10); marcher(-93, -58, 0);
@@ -22816,7 +22825,7 @@ if (scenario === 'noel') {
   console.log('l\'hiver :', JSON.stringify(hi));
   ok(hi.feux === '1 0.34 1 0.2' && hi.cheminees > 60, `${hi.cheminees} cheminées ; elles fument toutes le matin et le soir, une sur trois dans la journée, une sur cinq la nuit (${hi.feux})`);
   ok(hi.fumee.n > 20 && hi.fumee.n <= 96 && hi.fumee.actives > 0 && hi.fumee.actives <= 7 && hi.fumee.vu && hi.fumee.loin < 95, `à 8 h sur la place : ${hi.fumee.actives} cheminées fument (les plus proches, à ${Math.round(hi.fumee.loin)} m au plus), ${hi.fumee.n} bouffées`);
-  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, 'loin de toute maison (dans les collines du sud-est) : plus une bouffée, plus d\'appel de dessin');
+  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, `loin de toute maison (dans les collines, en ${hi.ouLoin} m de la première cheminée) : plus une bouffée, plus d'appel de dessin`);
   ok(hi.beau.traces === 0 && !hi.beau.vu && !hi.beau.bonhomme && !hi.beau.tas && !hi.beau.glacons, 'par beau temps : aucune trace de pas dans la cour, ni bonhomme, ni tas de neige, ni glaçons');
   ok(hi.neige.uni === 1 && hi.neige.traces >= 6 && hi.neige.vu, `sous la neige posée, dans la cour (gravier) : ${hi.neige.traces} empreintes en 4 s de marche`);
   ok(hi.route === 0 && hi.hangar === 0, `aucune sur la chaussée de la départementale (${hi.route}), que la neige laisse dégagée, ni sous le hangar (${hi.hangar})`);

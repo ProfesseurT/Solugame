@@ -76,3 +76,5 @@ Ce chapitre fait foi : plus bas, les chapitres datés racontent les tours d'avan
 - Banc `maison` : « la caméra montre la pièce » (14 x 14 rayons lancés de la caméra : moins de 35 % de mur, de grand meuble ou de plafond à moins de 1,5 m, au milieu des douze pièces dans les deux sens et après chaque seuil ; le joueur visible au milieu ; les toilettes, 1,6 m de profondeur, 60 % au seuil), en 390x844 et en 1280x720.
 
 (26/12/2026) Deux chats : `c.chats` (Mildiou et Esca) au lieu de `c.chat` ; la chatière bat pour l'un comme pour l'autre ; jamais tous les deux dans le même coin de `COINS_CHAT` (chat.js : `Chatte.versCoin`, `ceder`). La nuit au lit, Mildiou dort dans le fauteuil ; Esca, une fois sur deux, sur le canapé.
+
+27/12/2026 : les poteaux des deux baies dépassent de 3 à 4 cm de la cloison (au ras, ils scintillaient ; banc scintillement).

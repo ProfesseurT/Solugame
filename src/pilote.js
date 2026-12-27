@@ -79,7 +79,8 @@ export class Pilote {
   }
   // décalé de o m (à gauche : positif), l'attelage passe-t-il entre les murs, de 3 m derrière à 12 m devant ?
   passe(o, col, y) {
-    for (let d = -3; d <= 12; d += 1.5) {
+    // (tous les 70 cm : à 1,5 m, un cercle de 40 cm passait entre deux pas à côté d'un réverbère sans le voir)
+    for (let d = -3; d <= 12; d += 0.7) {
       this.aDistance(d);
       for (let c = -1; c <= 1; c += 2) { const l = o + c * DEMI_REM; SONDE.x = this.qx + this.qc * l; SONDE.z = this.qz - this.qs * l; if (col.resoudre(SONDE, 0.4, false, y)) return false; }
       // (27/12/2026 : ni les voitures garées. Pris au large au virage des Merisiers, le nez du tracteur en accrochait une,
@@ -216,8 +217,12 @@ export class Pilote {
     // on s'y arrête aligné.
     if (tr.remorque || this.large) {
       let lg = 0;
-      if (tr.remorque && !serre && !this.demi && !(cible && Math.hypot(cible.x - pos.x, cible.z - pos.z) < 30)) {
-        this.aDistance(-4); const a0 = this.qa; this.aDistance(12);
+      // (27/12/2026 : à moins de 30 m du but, plus de large du tout jusque-là : un virage à 20 m du but se prenait à la
+      // corde, la remorque touchait une voiture garée. Il se prend large, mais on s'y rabat dès l'angle passé, pour finir
+      // aligné ; à moins de 14 m, rien)
+      const but = cible ? Math.hypot(cible.x - pos.x, cible.z - pos.z) : 1e9;
+      if (tr.remorque && !serre && !this.demi && but >= 14) {
+        this.aDistance(but < 30 ? 1 : -4); const a0 = this.qa; this.aDistance(12);
         lg = borne(-(((this.qa - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * LARGE, -LARGE_MAX, LARGE_MAX);
         // (le mur, dix fois par seconde : le décalage qui passe, le plus proche de celui d'avant ; gardé une seconde et demie
         // une fois l'angle hors de vue, le temps que la remorque le passe aussi)
