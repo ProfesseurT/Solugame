@@ -1244,7 +1244,7 @@ function cheminCar(VIR = VIRAGE_CAR) {
   // l'aller : de l'est, par la départementale (il traverse la zone d'activités et le bourg), la route du château, la rue
   // (29/12/2026) avant et après, la nationale jusque derrière la crête (nationale.js) : il n'y passe que si l'on est là pour
   // le voir venir ou partir ; les horaires se comptent toujours de x = 455 (horsHoraire ; autocar.js : i0, i1)
-  { const v = []; for (let x = 836; x > 460; x -= 15) v.push([x, zRN(x) - 1.75]); D.push({ nom: 'nationaleAller', pts: v, y: yD, v: vD, sens: -1, horsHoraire: true }); }
+  { const v = []; for (let x = 836; x > 470; x -= 15) v.push([x, zRN(x) - 1.75]); v.push([455.5, zRN(455.5) - 1.7]); /* (les horaires commencent en 455 comme avant : une demi-seconde d'écart, et le car croisait autrement le van) */ D.push({ nom: 'nationaleAller', pts: v, y: yD, v: vD, sens: -1, horsHoraire: true }); }
   const aller = []; for (let x = 455; x > x0 + 14; x -= 15) aller.push([x, zRN(x) - 1.7]);
   D.push({ nom: 'departementaleAller', pts: aller, y: yD, v: vD, sens: -1 });
   // (le virage à droite : un quart de cercle de 7,5 m de rayon, serré, qui passe derrière le panneau de l'embranchement)
