@@ -523,6 +523,8 @@ const float KLOIN[21] = float[21](1.0, 0.9, 0.86, 0.93, 0.95, 0.9, 0.92, 0.88, 0
 // Le grain de chaque matière (tGrain), par type : combien de fois il tient dans un mètre (x), ce qu'il change au ton (y)
 const vec2 GRAIN_M[21] = vec2[21](vec2(1.0, 0.05), vec2(2.1, 0.17), vec2(2.2, 0.12), vec2(4.6, 0.17), vec2(2.3, 0.17), vec2(1.1, 0.12), vec2(1.6, 0.28), vec2(1.3, 0.14), vec2(1.0, 0.2), vec2(0.0),
   vec2(1.9, 0.2), vec2(0.0), vec2(1.0, 0.1), vec2(0.35, 0.2), vec2(0.0), vec2(0.0), vec2(0.0), vec2(1.5, 0.22), vec2(0.8, 0.13), vec2(2.1, 0.2), vec2(5.2, 0.16));
+// La carte de normales du grain (tGrain, G et B) : combien elle penche la matière, par type
+const float GRAIN_N[21] = float[21](0.0, 0.3, 0.12, 0.42, 0.3, 0.0, 0.5, 0.14, 0.0, 0.0, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.5, 0.2, 0.32, 0.36);
 /* Le relief simulé et le brillant (le tour des matières, 01/12/2026). cl_detail ne change pas que la couleur : il penche la
    normale (cl_bosse, la pente du relief dans le monde, en mètres de relief par mètre : les joints creusés, les pierres
    bombées, les arêtes émoussées, les mottes, les galets prennent le soleil d'un côté et l'ombre de l'autre, et la carte
@@ -1042,6 +1044,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       vec4 gr = texture(tGrain, uv * gm.x + dw * 0.6);
       float gg = texture(tGrain, uv * 0.13 + dw * 0.45).r, pg = 1.0 - smoothstep(0.7, 1.0, dist / (30.0 + 20.0 * uFin));
       k *= 1.0 + pg * gm.y * ((gr.r - 0.5) * 1.5 + (gg - 0.5) * 1.3);
+      // sa carte de normales : la pente lue, pas déduite d'un pixel à l'autre (cl_gradH) ; elle marche donc aussi sur
+      // téléphone, et ses niveaux filtrés (mipmaps) l'aplatissent au loin sans scintiller ; une flaque reste lisse
+      cl_pente((gr.gb - 0.5) * 2.0 * (m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1) * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))));
     }
   }
 #endif
