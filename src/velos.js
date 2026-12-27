@@ -1368,7 +1368,7 @@ function chemins() {
     const jA = Math.atan2(R.z[iFin] - CH.z, R.x[iFin] - CH.x), rv = CH.tour + 2.3, tour = [];
     for (let k = 0, nT = 40; k <= nT; k++) { const a = jA - 0.2 - k / nT * (TAU - 0.4); tour.push([CH.x + Math.cos(a) * rv, CH.z + Math.sin(a) * rv, 3.5, 0.45]); }
     const bas = descend[descend.length - 1];
-    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O, 4.3, 0.45, 2.4], [-BOUT, O, 4.3, 0.45], [-BOUT - 8, O - 3.2, 1, 0.3]], {
+    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O + zRN(bas[0]) - 10, 4.3, 0.45, 2.4], ...aN([...COUDE.filter(x => x < bas[0] - 6), -BOUT], O), [-BOUT - 8, O + zRN(-BOUT - 8) - 13.2, 1, 0.3]], {
       evts: [[bas[0], bas[1] + 1.4, 'stop']],
     });
   }
