@@ -1,0 +1,33 @@
+# `src/caves.js` et `src/blancs.js`
+
+Les caves de tuffeau et les maisons blanches (Teddy, 27/12/2026 : « Les caves de Tuffeau seront à créer un peu partout et des maisons blanches aussi »). Tout au nord de z = 170. relief.js n'est pas touché : la roche s'adapte au terrain.
+
+## Une entrée
+
+`batirEntree(o, T_ = terrain)` : `o = { x, z, cap, y, large, haut, modele, blanc, outils, porte, volet, devant, graine, roche }`. Repère : la façade vers `cap` (avant = (sin cap, cos cap)), u le long du pan, w vers le fond : X = x + u cos cap - w sin cap, Z = z - u sin cap - w cos cap. `y` : le sol du seuil ; sans lui, au-dessus du terrain partout où l'entrée est creusée (des marches devant s'il le faut). `devant` : la longueur de la cour de gravier (5,2 m ; 0 : aucune), posée sur `T_`. `roche: false` : l'entrée seule, contre une falaise qui existe déjà. Rend `{ G, D, S, y, cheminee, lampes, boites }`, déjà tournés et posés ; `poserBoites(col, boites)` : ses collisions (la roche arrête aussi la caméra ; un banc s'enjambe).
+
+Cinq modèles : `vigneron` (arc, deux battants, soupirail), `fronton` (pilastres, fronton, oculus, banc), `troglo` (l'habitation : porte, fenêtre qui s'éclaire, volets, cheminée dans l'herbe, lanterne ; `blanc` : à la chaux), `remise` (arche ouverte de 2,5 m : barriques, ou `outils`), `muree` (moellons, lierre). `visite` : le portail de la cave où l'on entre (ses battants à part).
+
+La roche : une grille de hauteurs (le chapeau, herbe à plat, roche quand c'est raide) qui passe sous le terrain en arrière et sur les flancs, un front à facettes par lits ; le pied des murs (`PB`) descend toujours sous le terrain. La roche est en `T.enduit` (pas de joints), la maçonnerie en `T.pierre`.
+
+## Les places
+
+`PLACES` (16) : la route de la coopérative (3), la route de la Garenne et la tranchée nord du tunnel (4), la tête sud du tunnel (2), la route du château (3), la Croix-Verte à l'ouest (1), au-dessus des vignes et des Varennes (2), à l'est de la rocade (1). Il faut un terrain qui monte de 2,5 m en 6 m (1,7 m côté château) : sur un pré plat, l'entrée a l'air d'une casemate. `aCave(x, z, m)` : ni arbre des collines ni balle de foin (monde.js, lu après les tirages, comme `aHameau`). `K.autres = [[nom, places], ...]` : un secteur de plus (la rive de la Loire).
+
+`construireCaves(K)` (monde.js, après l'îlot, avant `definirInterieur`) rend `{ lieux, groupes, visite }` ; `lieux.caves` : `entrees`, `flaques`, `cheminees`, `reperes`, `mobilier`, `visite`, `habitations`. Mobilier au rang 16 : la boîte aux lettres de chaque troglodyte.
+
+## La cave qu'on visite
+
+Aux Caves-Blanches, le premier portail de la cour des caves (hameaux.js donne `lieux.coteau.visite`, et garde la plaque). La galerie est à sa vraie place sous le coteau (19 m, voûte, barriques, casiers, grille ; une chambre à l'est : le tonneau, le banc taillé, la pierre gravée). `jeu.dedans = 'cave'` ; `CaveVisite` (main.js `caveT`), sur le modèle de l'église : `gestes.passer`, fondu, `isoler`. La porte du dedans est à 4 m de celle du dehors : on y est posé d'un coup, derrière le fondu. Le sol : `etage` (relief.js), seulement pour qui est sous `lieu.haut` ; les murs portent `sous`, ce que le coteau porte au-dessus reçoit `sur` : là-haut, la colline ne sait rien de la galerie. La caméra : `cam.interieur`, puis deux garde-fous (le point suivi jamais dans un mur, la caméra ramenée si un demi-tour brusque la met derrière). Texte : `CAVES` (textes.js), aucun chiffre ; le personnage ne boit pas.
+
+## Les maisons blanches
+
+`blancDe(x, z)` : d'après la place, aucun tirage. `blanchir(o, x, z, id)` dans les `poserLogis` et `batir` des quartiers et du Vieux Bourg ; monde.js `maison` appelle `blancDe`. Quatre blancs (`BLANCS`, dans `TYPES` de modeles.js : deux en pierre, deux en enduit). `GARDE` : les noms qui gardent leur couleur ; une vitrine, une boutique, un drapeau, des pans de bois aussi ; `blanc: false` sur une fiche la retient. Une maison blanche garde ou reçoit ses chaînes d'angle. `HABITATIONS` : le compte, pour le banc. Une nouvelle maison d'un quartier passe toute seule au tirage de sa place ; la déplacer peut changer sa couleur.
+
+## Légèreté
+
+Trois secteurs : un maillage de roche toujours dessiné (rien n'apparaît en roulant), ses sols et ses détails de près. Dedans, l'extérieur est retiré de la scène. Mesures au banc : 3 appels et environ 14 500 triangles toujours là, 6 appels et 5 000 triangles de près ; dedans, 6 appels au téléphone.
+
+## Banc
+
+`node scripts/essai.mjs caves 1280x720` ; `VUES=toutes` (ou des noms, `galerie`) et `HEURES=jour,soir,nuit,neige` : des captures seules ; `DEFAUT=flotte`, `mur` ou `blanc` : un défaut remis, le banc le voit.

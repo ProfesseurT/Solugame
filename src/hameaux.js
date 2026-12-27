@@ -20,6 +20,7 @@
 // poteaux, lampadaires, panneaux ; rang 5, au bout du registre), la mini-carte, la rue du Clos dans le réseau
 // (elle continue par la rue des Merisiers : nord.js), les voitures garées qu'on prend (lieux.garees : main.js, après toutes les autres), les flaques de lumière
 // de la nuit (lieux.flaques : monde.js).
+import { blanchir } from './blancs.js';
 import * as THREE from 'three';
 import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
@@ -193,6 +194,7 @@ export function construireHameaux(K) {
   // un logis posé dans le monde : (x, z) son centre, rot (0 : la façade vers +z, le sud), y le sol de son rez-de-chaussée ;
   // sa boîte (elle compte pour la caméra), son ombre de contact, la mini-carte
   const poserLogis = (o, x, z, rot, y, id) => {
+    o = blanchir(o, x, z, id); // (les maisons blanches : blancs.js)
     const m = logis(o, rr), t = Math.abs(Math.sin(rot)) > 0.5, ex = (t ? o.d : o.w) / 2, ez = (t ? o.w : o.d) / 2;
     for (const [src, dst] of [[m.G, H.G], [m.D, H.D], [m.LO, H.LO]]) for (const g of src) { if (rot) tournerY(g, rot); deplacer(g, x, y, z); dst.push(g); }
     boite(x - ex, z - ez, x + ex, z + ez, true);
@@ -447,7 +449,9 @@ export function construireHameaux(K) {
     {
       const x0 = -57.2, x1 = -47.4, zv = zr(-52) - 3.6;
       cour(x0, ZF + 0.7, x1, zv);
-      cave(-54.9, 2.4, { plaque: true }); cave(-50.0, 1.9, { h: 1.85, c: BOIS2, jour: 1.9 });
+      // (27/12/2026) la première s'ouvre : caves.js bâtit son portail et sa galerie ; ici, sa plaque et son ombre
+      { const x = -54.9, y = ys(x, ZF + 1.2); lieux.coteau.visite = { x, y, front: ZF }; atlas.poser(128, 48, CAVE, 0.8, 0.3, x, y + 3.62, ZF + 1.075, 0); contact.jupe(x - 2.15, ZF, x + 2.15, ZF + 1.0, 0.7, 0.4, y + 0.07); }
+      cave(-50.0, 1.9, { h: 1.85, c: BOIS2, jour: 1.9 });
       // le pressoir à vis : sa maie de pierre, sa cage de douelles, la vis et sa barre
       { const px = -55.4, pz = -272.9, y = ys(px, pz); H.G.push(C(1.0, 1.05, 0.34, 12, PIERRE, px, y + 0.17, pz), bois(C(0.74, 0.74, 0.85, 12, '#7a5a3c', px, y + 0.77, pz), '#7a5a3c'), C(0.06, 0.06, 1.5, 6, FER, px, y + 1.6, pz), B(1.7, 0.08, 0.1, FER, px, y + 2.1, pz, 0.5)); for (const yy of [0.5, 1.05]) H.D.push(C(0.76, 0.76, 0.05, 12, '#3a3a3e', px, y + yy, pz, 'y', 0, 0)); boite(px - 1.0, pz - 1.0, px + 1.0, pz + 1.0); contact.tache(px, pz, 1.4, 1.4, 0.35, y + 0.07); }
       barrique(-52.2, ZF + 1.75, ys(-52.2, ZF + 1.75)); barrique(-51.55, ZF + 1.55, ys(-51.55, ZF + 1.55)); barrique(-48.3, ZF + 1.6, ys(-48.3, ZF + 1.6), true, 0.3);

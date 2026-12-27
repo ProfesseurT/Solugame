@@ -21,6 +21,7 @@ export const T = { lisse: 0, pierre: 1, ardoise: 2, asphalte: 3, herbe: 4, gravi
 // assises), grès de 60 cm (couloirs, entrée)
 Object.assign(T, { murBureau: 21, moquette: 22, carrelage: 23, fauxPlafond: 24, parquet: 25, tissu: 26, gres: 27 });
 const TYPES = new Map(Object.entries({
+  '#f0ece2': T.pierre, '#ece7da': T.pierre, '#f3efe5': T.enduit, '#eeebe3': T.enduit, // (les maisons blanches : blancs.js)
   '#ebe0c6': T.pierre, '#b9a98b': T.pierre, '#d9cdb2': T.pierre, '#efe6d3': T.pierre, '#a99a82': T.pierre,
   '#cfc3a8': T.pierre, '#e3dac6': T.pierre, '#cbbf9f': T.pierre, '#d8cbb0': T.pierre,
   '#5d626e': T.ardoise, '#686d78': T.ardoise, '#62666f': T.ardoise,

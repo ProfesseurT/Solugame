@@ -21,6 +21,7 @@
 // voitures garées (main.js), les flaques de lumière (monde.js), les fenêtres et les gens (habitants.js), les repères (GPS).
 // VieClos (main.js, après les habitants) : les vitrines à leurs heures, les balançoires et le tourniquet avec les enfants
 // dessus, la voisine à son balcon, les guirlandes.
+import { blanchir } from './blancs.js';
 import * as THREE from 'three';
 import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT } from './modeles.js';
 import { Atelier } from './engins.js';
@@ -241,6 +242,7 @@ export function construireClos(K) {
      porte: le côté de la porte, f }), pans (des pans de bois sur l'étage : [y0, y1]), plus(poser) : ce qu'on veut (poser(face,
      géométries, détails) : z = 0 au nu du mur). passe : [largeur, hauteur], un porche qui traverse (le logis posé dessus). */
   const batir = (o, x, z, rot, id, y = 0) => {
+    o = blanchir(o, x, z, id); // (les maisons blanches : blancs.js)
     const { w, d } = o, m = logis({ ...o, ...(o.croup ? { toitG: croupes } : {}) }, rr), zF = d / 2;
     const pose = (f, gs, dd = []) => { const a = ANG[f], dx = f === 'E' ? w / 2 : f === 'O' ? -w / 2 : 0, dz = f === 'S' ? zF : f === 'N' ? -zF : 0; for (const [l, dest] of [[gs, m.G], [dd, m.D]]) for (const g of l) { if (a) tournerY(g, a); deplacer(g, dx, 0, dz); dest.push(g); } };
     const ens = [], vit = [];

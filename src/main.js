@@ -39,6 +39,7 @@ import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
 import { Bureau } from './bureau.js';
 import { Solumatic } from './solumatic.js';
+import { CaveVisite } from './caves.js'; // la cave de tuffeau qu'on visite
 import { Eglise } from './eglise.js'; // l'église Saint-Vincent : entrer, la vie, la caméra sous les voûtes
 import { Chai } from './chai.js';
 import { Verres } from './verres.js';
@@ -1157,7 +1158,9 @@ const solu = new Solumatic({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son
 // l'église Saint-Vincent (eglise.js) : sa porte, son dedans (l'extérieur retiré de la scène, comme chez Solumatic), ceux qui y
 // viennent, l'orgue
 const eglise = new Eglise({ jeu, monde, scene, gestes, hud, ctrl, cam, tel, son, camera, renderer, regarder, isoler, garder: o => GARDES.add(o) });
-const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, etqEchantillon, etqPompe, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqVelo, etqCar]; // celles qui se touchent (toucher)
+// la cave de tuffeau des Caves-Blanches (caves.js) : sa porte, sa galerie, sa caméra
+const caveT = new CaveVisite({ jeu, monde, scene, col, camera, gestes, hud, ctrl, cam, tel, regarder, isoler, garder: o => GARDES.add(o) });
+const ETQ_ACTION = [...bureau.etiquettes, ...solu.etiquettes, ...eglise.etiquettes, ...caveT.etiquettes, etqEchantillon, etqPompe, etqServir, etqPresenter, etqMonter, etqDescendre, etqPrendre, etqVelo, etqCar]; // celles qui se touchent (toucher)
 
 /* ------------------------------------------------------------------ mission 4, les portes ouvertes (mission4.js)
    Ce qui se voit et les gestes (jeu.portesMonde) : la veille, la remorque vide que Marc a sortie, la palette du comité des
@@ -2155,6 +2158,7 @@ function agir() {
   }
   if (bureau.agir()) return; // la porte, le chèque, le portable (bureau.js)
   if (solu.agir()) return; // la porte d'entrée de Solumatic (solumatic.js)
+  if (caveT.agir()) return; // la cave de tuffeau (caves.js)
   if (eglise.agir()) return; // l'église : la porte, un lumignon, un banc (eglise.js)
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
   if (vrac.pompeProche) { vrac.remplir(); return; } // mission 5 : la pompe à vin
@@ -2553,7 +2557,7 @@ function marcher(dtm) {
 let evtPasJ = 0;
 // (dans la neige posée, le pas crisse et laisse son empreinte : hiver.js)
 const solPas = () => { const s = solJoueur(); return !jeu.dedans && monde.hiver.pas(joueur.pos.x, joueur.pos.z, joueur.h, joueur.pos.y) ? 'neige' : s; };
-const solJoueur = () => jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y);
+const solJoueur = () => jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'maison' ? maison.sol(joueur.pos.x, joueur.pos.z) : jeu.dedans === 'cave' ? 'gravier' : natureSol(joueur.pos.x, joueur.pos.z, col, joueur.pos.y);
 
 // La vie du bourg : les passants (ils s'écartent du véhicule qui arrive), les clients (ils se tournent vers vous et font
 // signe ; leur affaire faite, ils rangent leurs cartons et rentrent : clients.js), les figurants assis, les verres qu'on
@@ -2918,7 +2922,8 @@ function reperes(dt, ego, cible) {
   const fa = libre4 && !jeu.auVolant && !jeu.dedans ? fete.action(joueur.pos) : null;
   if (fa) hud.libeller(etqFete, fa.txt);
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
-  const egl = eglise.maj(dt, temps); // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
+  const egl0 = caveT.maj(dt, temps); // (la cave de tuffeau : ses étiquettes, ses bougies ; caves.js)
+  const egl = eglise.maj(dt, temps) || egl0; // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
   const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !rencontres.enChoix); // (pas pendant qu'on nous pose une question : rencontres.js)
   const servable = verres.servable;
@@ -3078,6 +3083,7 @@ function miseAJour(dt) {
   if (camLibre) { /* posée à la main (captures) */ }
   else if (jeu.dedans === 'solumatic') solu.camera(dt);
   else if (jeu.dedans === 'eglise') eglise.camera(dt);
+  else if (jeu.dedans === 'cave') caveT.camera(dt);
   else if (jeu.dedans === 'maison') maison.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
   else if (travaux.camera(dt)) { /* posée par le travail du domaine en cours (travaux.js) : avant celle de la halle */ }
@@ -3446,7 +3452,7 @@ async function partagerFin() {
 }
 let partageOccupe = false; // (deux touchers pendant l'attente des polices faisaient deux cartes)
 async function partagerFin2(id, M) {
-  const dedans = !!jeu.dedans || chai.dansChai, dehors = jeu.dedans !== 'solumatic' && jeu.dedans !== 'eglise';
+  const dedans = !!jeu.dedans || chai.dansChai, dehors = jeu.dedans !== 'solumatic' && jeu.dedans !== 'eglise' && jeu.dedans !== 'cave';
   const image = cliche(CARTE.w, CARTE.h, dedans && dehors ? VUE_DOMAINE : null);
   await policesPartage();
   if ($('fin').hidden) return null; // (« Continuer » touché pendant l'attente : pas de partage sur le jeu qui tourne)
@@ -3825,7 +3831,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 window.CL = {
   Boite: THREE.Box3, reseau, preparer: { avant: () => { envoyer = true; envois.avant(paliers.q); }, apres: () => envois.apres() }, // (banc apparitions)
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)

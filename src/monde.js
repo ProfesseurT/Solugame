@@ -2,6 +2,8 @@
 // à l'heure dorée. Tout est construit en code au chargement (aucun fichier à télécharger).
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
+import { blancDe, HABITATIONS } from './blancs.js'; // les maisons blanches
+import { construireCaves, aCave } from './caves.js'; // les caves de tuffeau, celle qu'on visite
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
@@ -1269,8 +1271,10 @@ export function* construireMonde(scene, col, opts) {
     const L = [], { w, d, h } = o, ht = o.ht ?? Math.min(w, d) * 0.55, surZ = d > w;
     const hm = k => hache(o.x * 0.37 + k * 1.7, o.z * 0.71 - k * 2.3);
     const genre = o.mur ? 'taille' : hm(1) < 0.42 ? 'taille' : hm(1) < 0.72 ? 'enduit' : 'moellon';
-    const mur = o.mur || (genre === 'taille' ? TUF : genre === 'enduit' ? ENDUITS[Math.floor(hm(2) * 4)] : MOELLONS[Math.floor(hm(2) * 3)]);
-    const pierre = genre !== 'taille', ardoise = o.toit || [ARD, ARD2, '#62666f'][Math.floor(hm(8) * 3)];
+    // (une habitation sur trois est blanche, d'après sa place ; ses chaînes d'angle et ses encadrements : blancs.js)
+    const blanc = o.vitrine || o.boutique || o.drapeau || o.creux || o.colombages ? null : blancDe(o.x, o.z); HABITATIONS.push([o.x, o.z, o.vitrine || o.boutique || o.drapeau ? 'commerce' : '', blanc]);
+    const mur = blanc || o.mur || (genre === 'taille' ? TUF : genre === 'enduit' ? ENDUITS[Math.floor(hm(2) * 4)] : MOELLONS[Math.floor(hm(2) * 3)]);
+    const pierre = blanc !== null || genre !== 'taille', ardoise = o.toit || [ARD, ARD2, '#62666f'][Math.floor(hm(8) * 3)];
     // (creux : le rez-de-chaussée creusé, la maison du domaine qu'on visite ; maison.js. Le bloc commence à l'étage, les murs
     // du bas sont faits plus loin, percés aux fenêtres et à la porte ; le soubassement, une bande le long de chaque mur)
     // (creux, l'étage aussi : ses murs percés jusqu'à H2, le plafond de l'étage ; au-dessus, les combles restent pleins)
@@ -3791,7 +3795,7 @@ export function* construireMonde(scene, col, opts) {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
-      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
+      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4) || aCave(x, z))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3862,7 +3866,7 @@ export function* construireMonde(scene, col, opts) {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !presMaison(x, z, 4) && !aCave(x, z, 2) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -5059,6 +5063,8 @@ export function* construireMonde(scene, col, opts) {
   const croix = construireCroix({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (28/12/2026) l'îlot des Vendangeurs (ilot.js : le prolongement du centre, à la place de la huitième vigne ; son propre tirage au sort)
   const ilot = construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  // (27/12/2026) les caves de tuffeau, au pied des coteaux (caves.js ; celle qu'on visite aux Caves-Blanches)
+  const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -5417,6 +5423,7 @@ export function* construireMonde(scene, col, opts) {
     for (const [x, z, r, its] of services.lieux.flaques) F.push([x, z, r, its, 0.15]); // (les services : services.js ; 0,15 : au-dessus de ses trottoirs, hauts de 12 cm, sinon la flaque y était coupée)
     for (const [x, z, r, its] of nordV.lieux.flaques) F.push([x, z, r, its]); // (les Hauts du Bourg, la Garenne : nord.js)
     for (const [x, z, r, its] of ilot.lieux.flaques) F.push([x, z, r, its, 0.15]); // (l'îlot des Vendangeurs : ilot.js)
+    for (const [x, z, r] of caves.lieux.flaques) F.push([x, z, r, []]); // (les lanternes des caves : caves.js)
     if (F.length) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
       const c = cv.getContext('2d'), img = c.createImageData(64, 64);
@@ -5990,6 +5997,7 @@ export function* construireMonde(scene, col, opts) {
   for (const [P, A] of closBourg.lieux.raccords) raccorder(lieux.reseau, P, A); // (ses carrefours avec les autres rues, une fois toutes rangées : à garder après elles)
   // (28/12/2026) l'îlot des Vendangeurs (ilot.js : la rue des Sarments, la rue de la Serpette) : V1 et son vis-à-vis glissés
   // dans la ligne de la départementale (aucune longueur ne change), V2 et V3 raccordés à la rue des Vendangeurs
+  lieux.caves = caves.lieux; lieux.caves.groupes = caves.groupes; lieux.caves.habitations = HABITATIONS; // (les caves de tuffeau : caves.js)
   lieux.ilot = ilot.lieux; lieux.ilot.groupes = ilot.groupes; lieux.reseau.push(...ilot.reseau);
   for (const P of ilot.lieux.noeuds) noeud(lieux.reseau, P);
   for (const [P, A] of ilot.lieux.raccords) raccorder(lieux.reseau, P, A);
@@ -6163,5 +6171,5 @@ export function* construireMonde(scene, col, opts) {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { ciel, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { cave: caves.visite, ciel, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }
