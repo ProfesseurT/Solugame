@@ -13,7 +13,7 @@ import { zLevee, frontS } from './relief.js';
 import { YS, HAUT, net, salleDe } from './souterrain-plan.js';
 import { succes } from './succes.js';
 
-const X0 = 196, ZM = zLevee(X0) + frontS(X0), SIGNES = ['soleil', 'marteau', 'grappe', 'goutte'], ORDRE = ['marteau', 'goutte', 'grappe'], PAS = 0.62;
+const X0 = 196, ZM = zLevee(X0) + frontS(X0), SIGNES = ['soleil', 'marteau', 'grappe', 'goutte'], ORDRE = ['marteau', 'goutte', 'grappe'], PAS = 0.42, ZP = ZM - 0.46;
 const signeX = i => X0 - (i - 1.5) * PAS; // (vue de dehors, la première est à gauche)
 export const BORNE = { x: 53.2, z: 0 }; BORNE.z = zLevee(BORNE.x) + frontS(BORNE.x) - 0.75;
 const PUITS = { x: -78, z: 442.4 }, GRILLE = { x: 144, z: 383 }, ANNEAUX = [[153.41, 390.28], [156, 391.28], [158.59, 390.28]], EAU = 2, NICHES = 7, TRESOR = { x: 98, z: 395 }, PANNEAU = { x: 64.0, z: 383.4 };
@@ -43,7 +43,7 @@ export class Galerie {
     this.etq = c.hud.action(''); this.offre = null;
     // dehors : les quatre pierres du mur, la borne du quai
     const y = YS + 1.22; this.dehors = new THREE.Group(); this.dehors.name = 'galerie : dehors';
-    this.pierres = SIGNES.map((s, i) => { const g = new THREE.Group(); g.add(maille([pierre(B(0.46, 0.4, 0.34, '#d9cdb2', 0, 0, 0.12), '#d9cdb2')]), maille([plaque(0, 0, -0.056, 0.36, 0.34, Math.PI, i * 128 + 6, 6, 116, 116)], matGravure())); g.position.set(signeX(i), y, ZM - 0.1); this.dehors.add(g); return g; });
+    this.pierres = SIGNES.map((s, i) => { const g = new THREE.Group(); g.add(maille([pierre(B(0.37, 0.4, 0.34, '#efe6d3', 0, 0, 0.12), '#d9cdb2')]), maille([plaque(0, 0, -0.056, 0.34, 0.34, Math.PI, i * 128 + 6, 6, 116, 116)], matGravure())); g.position.set(signeX(i), y, ZP); this.dehors.add(g); return g; });
     this.dehors.add(maille([pierre(B(0.6, 0.95, 0.34, '#d9cdb2', BORNE.x, YS + 0.46, BORNE.z), '#d9cdb2'), pierre(C(0.17, 0.3, 0.14, 8, '#d9cdb2', BORNE.x, YS + 1.0, BORNE.z), '#d9cdb2')]), maille([plaque(BORNE.x, YS + 0.6, BORNE.z - 0.176, 0.46, 0.4, Math.PI, 518, 6, 240, 116)], matGravure()));
     c.scene.add(this.dehors); { const b = c.col.boite(BORNE.x - 0.3, BORNE.z - 0.17, BORNE.x + 0.3, BORNE.z + 0.17); b.sous = HAUT; b.h = 1.0; }
     // dedans : bâti avec la galerie (decor : 'secrete')
@@ -86,7 +86,7 @@ export class Galerie {
   maj(dt, ego, ici) {
     const c = this.c, E = this.E, S = this.S; this.t += dt; const salle = ici ? salleDe(ego.x, ego.z) : null, noir = salle === 'secrete' || salle === 'goutte' || salle === 'tresor';
     S.torche = noir; S.tresor = E.e >= 4; if (noir !== this.noir) { this.noir = noir; if (noir && !this.dit.dedans && E.e < 5) { this.dit.dedans = true; c.hud.dire(TX.dedans); } }
-    for (let i = 0; i < 4; i++) if (this.k[i] !== this.but[i]) { this.k[i] += Math.sign(this.but[i] - this.k[i]) * Math.min(Math.abs(this.but[i] - this.k[i]), dt * 3); this.pierres[i].position.z = ZM - 0.1 + 0.16 * lisse(this.k[i]); }
+    for (let i = 0; i < 4; i++) if (this.k[i] !== this.but[i]) { this.k[i] += Math.sign(this.but[i] - this.k[i]) * Math.min(Math.abs(this.but[i] - this.k[i]), dt * 3); this.pierres[i].position.z = ZP + 0.06 * lisse(this.k[i]); }
     if (this.bati && ici) {
       const bg = E.e >= 3 ? 1 : 0; if (this.kG !== bg) { this.kG = borne(this.kG + dt * 0.55, 0, 1); this.gr.position.y = YS + 2.3 * lisse(this.kG); if (this.kG === 1) this.bGrille.fantome = true; }
       const dp = Math.hypot(ego.x - PANNEAU.x, ego.z - PANNEAU.z), bp = E.e >= 5 && dp < 4.2 ? 1 : 0; this.kP = borne(this.kP + Math.sign(bp - this.kP) * dt * 1.4, 0, 1); this.pan.rotation.y = -1.75 * lisse(this.kP); this.bPan.fantome = E.e >= 5;

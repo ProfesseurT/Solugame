@@ -23,10 +23,11 @@ import { geoPalox } from './remorque.js';
 // ce qui est plus haut que le sol : la scène et ses marches, le quai de bois de la gare [x0, z0, x1, z1, h] (souterrain-decor.js)
 const SOLS = [], dessus = (x, z) => { for (let i = 0; i < SOLS.length; i++) { const s = SOLS[i]; if (x > s[0] && x < s[2] && z > s[1] && z < s[3]) return s[4]; } return 0; };
 
+// (ce que relief.js lit : le sol des galeries, la roche qui arrête ; le banc les fausse pour prouver ses contrôles)
+const TROUS = { etage: { ...EMPRISE, sol: (x, z, y) => ((y === undefined || y < HAUT) && creux(x, z) > -0.25 ? YS + dessus(x, z) : null) }, roche: { ...EMPRISE, creux, pente } };
 export function construireSouterrain(K) {
   const { scene, col, plusTard, interieurs, plan } = K;
-  etage({ ...EMPRISE, sol: (x, z, y) => ((y === undefined || y < HAUT) && creux(x, z) > -0.25 ? YS + dessus(x, z) : null) });
-  creuser({ ...EMPRISE, creux, pente });
+  etage(TROUS.etage); creuser(TROUS.roche);
   // la lumière : l'entrée, à part (au-dessus d'elle, la falaise est au soleil), puis tout le reste, sous 8 m de roche
   const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 446]]], S0 = glsl(B0);
   for (const [min, max] of B0) interieurs.push({ min, max, lampes: [], sommet: S0 });
@@ -92,7 +93,7 @@ const VUES = { entree: 'entree depot galerieE galerieO', rond: 'entree depot cha
 export class Souterrain {
   constructor(c) {
     this.c = c; const M = c.monde.souterrain; this.M = M; this.L = M.lieux; this.g = M.groupe; this.v = M.portail.vantaux; this.bPorte = M.bPorte;
-    this.k = 0; this.force = 0; this.isole = false; this.blocs = new Map(); this.pret = 0; this.lampes0 = 1; this.fete = 0; this.obstacles = []; this.quand = []; this.sols = SOLS; this.plan = { creux, voute, salleDe, SALLES, YS, HAUT, ZF, XP }; // (plan : pour le banc)
+    this.k = 0; this.force = 0; this.isole = false; this.blocs = new Map(); this.pret = 0; this.lampes0 = 1; this.fete = 0; this.obstacles = []; this.quand = []; this.sols = SOLS; this.plan = { trous: TROUS, creux, voute, salleDe, SALLES, YS, HAUT, ZF, XP }; // (plan : pour le banc)
     c.garder(this.g); for (const o of [...this.v, M.portail.gr]) c.garder(o);
     this.dehors0 = true; this.salle = null; this.paloxN = 0; this.neufsN = 0; this.nus = true;
     this.galerie = new Galerie(this); this.vie = new VieSouterrain(this);

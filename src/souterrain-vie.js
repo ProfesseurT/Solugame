@@ -8,7 +8,7 @@ import { persoPas, tirerApparence } from './perso.js';
 import { SOUTERRAIN as TX } from './textes.js';
 import { borne, lisse, hasard, heureDe, jourDe, jourSemaine, ouvert, versAngle, amortir as lisser, angle } from './outils.js';
 import { YS, POINTS, creux, salleDe } from './souterrain-plan.js';
-import { COURBE, surVoie, train } from './souterrain-decor.js';
+import { COURBE, RONDES, surVoie, train } from './souterrain-decor.js';
 import { succes } from './succes.js';
 
 const LIBRE = { resoudre: () => false, rangs: () => false };
@@ -44,9 +44,12 @@ export class VieSouterrain {
     for (const [car, banc] of [[2, 0], [2, 1], [2, 3], [3, 0], [3, 2]]) L.push({ salle: 'gare', quand: tr, mode: 'train', car, banc, visiteur: true });
     for (const pts of [[[-47.4, 403, Math.PI / 2], [-49, 409.6, 2], [-44, 412.6, 0.4]], [[-36, 394, Math.PI], [-44, 393.6, Math.PI], [-39.8, 402.4, 0]]]) L.push({ salle: 'gare', quand: tr, mode: 'marche', pts, visiteur: true });
     for (const [x, z, h, s] of [[46.2, 392.4, 0.8, 1], [47.4, 393.4, -2.3, 1], [52.6, 392, 0.3, 2], [53.6, 393.6, -2.4, 5], [50, 396.4, 3.1, 0], [48.6, 397.2, 2.3, 2], [55.4, 396.8, -1.6, 5], [45, 397, 1.5, 4]]) L.push({ salle: 'salle', quand: f, mode: 'danse', x, z, h, style: s, fete: true });
+    for (const [x, z, h, s] of [[44.4, 391, 1.2, 4], [56.2, 391.6, -1.2, 1], [54.8, 398.4, -2.4, 2], [46.6, 390.8, 0.4, 5], [51.6, 393.8, 2.8, 4]]) L.push({ salle: 'salle', quand: f, mode: 'danse', x, z, h, style: s, fete: true });
+    for (const [i, k] of [[0, 0], [0, 3], [1, 2], [1, 5], [2, 1], [2, 4], [3, 6], [4, 0], [4, 3], [5, 2], [6, 5]]) { const [x, z] = RONDES[i], a = (k + 0.5) * Math.PI / 4; L.push({ salle: 'salle', quand: f, mode: 'table', x: x + Math.cos(a) * 1.32, z: z + Math.sin(a) * 1.32, h: -a - Math.PI / 2, fete: true }); }
+    for (const [z, h] of [[393.8, 1.5], [396.9, 1.7], [398.7, 1.3]]) L.push({ salle: 'salle', quand: f, mode: 'debout', x: 59.0, z, h, fete: true });
     for (const [t, z, s] of [[1, 411, -1], [1, 411.8, 1], [1, 413.4, -1], [2, 412.6, 1], [2, 415, -1], [2, 415.6, 1]]) L.push({ salle: 'salle', quand: f, mode: 'table', x: [41.6, 47, 53, 58.4][t] + s * 0.82, z, h: s > 0 ? -Math.PI / 2 : Math.PI / 2, fete: true });
     L.push({ salle: 'salle', quand: f, mode: 'debout', x: 62.2, z: 396.4, h: -Math.PI / 2, fiche: G.bar, id: 'bar', ap: { femme: false }, o: { ...U, tablier: '#1d1d1d' } });
-    L.push({ salle: 'salle', quand: f, mode: 'danse', x: 50, z: 383.9, h: 0, style: 4, fete: true });
+    L.push({ salle: 'salle', quand: f, mode: 'danse', x: 50, z: 384.6, h: 0, style: 4, fete: true });
     return L;
   }
   // une étape de fabrication par image, ceux qu'il faut maintenant d'abord
@@ -79,6 +82,7 @@ export class VieSouterrain {
     // la lumière et la musique de la fête
     this.kFete += ((fete ? 1 : 0) - this.kFete) * lisser(dt, 0.8); S.fete = this.kFete < 0.02 ? 0 : this.kFete * (0.8 + 0.14 * Math.sin(t * 2.1));
     { const kS = fete ? (salle === 'salle' ? 1 : salle === 'galerieE' ? 0.55 : salle === 'depot' ? 0.22 : 0) : 0; if (kS > 0 || this.sono) { this.sono = kS > 0; c.son.sono(kS, 1); if (kS > 0 && Math.random() < dt * 0.7) c.son.foule?.(kS, 12); } }
+    this.bal(dt, t);
     this.son = true; c.son.grotte(1, salle === 'salle' || salle === 'carriere' ? 1 : salle === 'depot' || salle === 'gare' ? 0.6 : 0);
     if ((this.tGoutte -= dt) <= 0) { this.tGoutte = 1.6 + Math.random() * (salle === 'puits' || salle === 'goutte' || salle === 'secrete' ? 2.2 : 9); if (!(fete && salle === 'salle')) c.son.jouer('goutte'); }
     this.rouler(dt, t, ego, ouvre);
@@ -95,6 +99,35 @@ export class VieSouterrain {
     }
     if ((this.tBulle -= dt) <= 0) { this.tBulle = 7; const L = this.gens.filter(g => !g.F.fiche && g.p.m.groupe.visible && Math.hypot(g.p.pos.x - j.pos.x, g.p.pos.z - j.pos.z) < 9); if (L.length && !this.tour) { const g = L[this.nBulle % L.length], D = g.F.fete ? TX.gens.fete : TX.gens.visiteurs; c.hud.bulle(g.etq, D[this.nBulle++ % D.length], 3); } }
     this.chercher(pres, ouvre, fete);
+  }
+  // les lumières du bal : huit faisceaux de la perche et leur tache sur la piste, les éclats de la boule à facettes qui
+  // tournent sur le sol, les murs et la voûte. Un seul maillage, de la matière des lumières de la cour (piste.js : le même
+  // programme) ; rien d'écrit sans fête ni hors de la salle.
+  bal(dt, t) {
+    const S = this.S, k = Math.min(1, this.kFete), sal = S.salle; let M = this.mBal; const vu = k > 0.03 && (sal === 'salle' || sal === 'galerieE');
+    if (!vu) { if (M) M.visible = false; return; }
+    if (!M) {
+      const n = NB * 4, g = new THREE.BufferGeometry(), uv = new Float32Array(n * 2), idx = new Uint16Array(NB * 6), A = (N, d) => { const a = new THREE.BufferAttribute(new Float32Array(N * d), d); a.setUsage(THREE.DynamicDrawUsage); return a; };
+      for (let q = 0; q < NB; q++) { uv.set(q < 8 ? [0, 0.5, 1, 0.5, 1, 0.5, 0, 0.5] : [0, 0, 1, 0, 1, 1, 0, 1], q * 8); idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6); }
+      g.setAttribute('position', A(n, 3)); g.setAttribute('color', A(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      M = this.mBal = new THREE.Mesh(g, this.c.matBal); M.frustumCulled = false; M.renderOrder = 4; M.name = 'souterrain : bal'; this.g.add(M);
+      this.ecl = Array.from({ length: NB - 16 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / (NB - 16); return [i * 2.399963, y * 0.95]; });
+    }
+    M.visible = true; const P = M.geometry.attributes.position.array, K = M.geometry.attributes.color.array, cam = this.c.camera.position, bt = this.c.son.battement?.() ?? -1, b = bt >= 0 ? bt : t * 1.9, f = b - Math.floor(b), ph = Math.floor(b / 8);
+    const met = (q, x, y, z, ax, ay, az, bx, by, bz, c, i0, i1) => { let o = q * 12; const w = (sa, sb, i) => { P[o] = x + ax * sa + bx * sb; P[o + 1] = y + ay * sa + by * sb; P[o + 2] = z + az * sa + bz * sb; K[o] = c[0] * i; K[o + 1] = c[1] * i; K[o + 2] = c[2] * i; o += 3; }; w(-1, -1, i0); w(1, -1, i0); w(1, 1, i1); w(-1, 1, i1); };
+    for (let i = 0; i < 8; i++) {
+      const hx = 43 + i * 2, hy = YS + 5.42, hz = 388.5, gx = 50 + (i - 3.5) * 1.7 + 2.4 * Math.sin(b * 0.39 + i * (ph % 2 ? 0.8 : 1.57)), gz = 394.6 + 3.6 * Math.sin(b * 0.27 + i * 1.1 + ph), gy = YS + 0.05, c = COUL[(i + ph) % COUL.length], I = k * (0.55 + 0.45 * ((Math.floor(b) + i) % 2 ? 1 - f : f * f));
+      const ux = gx - hx, uy = gy - hy, uz = gz - hz, cx = cam.x - hx, cy = cam.y - hy, cz = cam.z - hz; let sx = uy * cz - uz * cy, sy = uz * cx - ux * cz, sz = ux * cy - uy * cx; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l;
+      let o = i * 12; for (const [e, r, v] of [[-1, 0.09, 0.3], [1, 0.09, 0.3], [1, 0.7, 0.05], [-1, 0.7, 0.05]]) { const bas = r > 0.1; P[o] = (bas ? gx : hx) + sx * e * r; P[o + 1] = (bas ? gy : hy) + sy * e * r; P[o + 2] = (bas ? gz : hz) + sz * e * r; K[o] = c[0] * v * I; K[o + 1] = c[1] * v * I; K[o + 2] = c[2] * v * I; o += 3; }
+      met(8 + i, gx, gy, gz, 1.15, 0, 0, 0, 0, -1.0, c, 0.5 * I, 0.5 * I);
+    }
+    for (let i = 0; i < this.ecl.length; i++) { // (un rayon de la boule : là où il touche le sol, un mur ou la voûte)
+      const [a0, y] = this.ecl[i], a = a0 + t * 0.22, r = Math.sqrt(1 - y * y), dx = Math.cos(a) * r, dz = Math.sin(a) * r, X = 50, Y = 5.3, Z = 396.6; let d = 40, nx = 0, ny = 0, nz = 0; const T = (v, x, yy, z) => { if (v > 0.01 && v < d) { d = v; nx = x; ny = yy; nz = z; } };
+      if (y < 0) T((0.06 - Y) / y, 0, 1, 0); if (dx) T(((dx > 0 ? 63.3 : 36.7) - X) / dx, dx > 0 ? -1 : 1, 0, 0); if (dz) T(((dz > 0 ? 425.3 : 387) - Z) / dz, 0, 0, dz > 0 ? -1 : 1); if (y > 0.3) d = 40;
+      const vu1 = d < 30, px = X + dx * d, py = YS + Y + y * d, pz = Z + dz * d, e = 0.09 + d * 0.012, c = COUL[(i + ph) % COUL.length];
+      if (nx) met(16 + i, px, py, pz, 0, 0, -nx * e, 0, e, 0, c, vu1 ? 0.55 * k : 0, vu1 ? 0.55 * k : 0); else if (nz) met(16 + i, px, py, pz, nz * e, 0, 0, 0, e, 0, c, vu1 ? 0.55 * k : 0, vu1 ? 0.55 * k : 0); else met(16 + i, px, py, pz, e, 0, 0, 0, 0, -e, c, vu1 && ny ? 0.55 * k : 0, vu1 && ny ? 0.55 * k : 0);
+    }
+    M.geometry.attributes.position.needsUpdate = M.geometry.attributes.color.needsUpdate = true;
   }
   marcher(g, dt, t, arret) {
     const p = g.p, P = g.F.pts, q = P[g.k], dx = q[0] - p.pos.x, dz = q[1] - p.pos.z, d = Math.hypot(dx, dz);
@@ -160,6 +193,7 @@ export class VieSouterrain {
   }
   taches(t) { for (const g of this.gens) if (g.p.m.groupe.visible && !g.p.assis) t.poser(g.p.pos.x, g.p.pos.z, 0.4, 0.4, 0, g.p.pos.y); }
 }
+const NB = 76, COUL = [[1.0, 0.36, 0.42], [0.35, 0.5, 1.0], [1.0, 0.7, 0.3], [0.72, 0.36, 1.0], [0.36, 0.85, 0.75]]; // (le bal)
 const VUE_TRAIN = new Set(['gare', 'voie', 'taille', 'carriere', 'puits', 'galerieO']);
 const VOIT = { depot: ['depot', 'chais', 'galerieE', 'gare'], rond: ['depot'], entree: ['depot'], galerieE: ['depot', 'salle'], salle: ['salle'], galerieO: ['gare', 'depot'], gare: ['gare'], voie: ['gare'], taille: ['gare'], chais: ['chais', 'depot'], passage: ['chais', 'depot'], secrete: ['salle'] };
 void salleDe;
