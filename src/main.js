@@ -70,6 +70,7 @@ import { VieIlot } from './ilot.js';
 import { VieLoire } from './loire.js'; // (la Loire : les bateaux qui dansent, la gerbe d'eau et le frein de qui y entre)
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
+import { Souterrain } from './souterrain.js';
 import { Tunnel } from './tunnel.js';
 import { modeleCar, porteDehors } from './autocar.js';
 import { Restaurateurs } from './restaurateurs.js';
@@ -215,9 +216,9 @@ function regarder(dedans = vueDedans, loin = 16) {
 // dépend).
 let isoles = null;
 const GARDES = new Set();
-function isoler(oui) {
+function isoler(oui, avec) { // (avec : ce qui reste en plus, les véhicules entrés dans les Caves du domaine, souterrain.js)
   if (oui && !isoles) {
-    isoles = scene.children.filter(o => !GARDES.has(o));
+    isoles = scene.children.filter(o => !GARDES.has(o) && !(avec && avec.includes(o)));
     scene.remove(...isoles);
   } else if (!oui && isoles) { scene.add(...isoles); isoles = null; }
 }
@@ -1600,6 +1601,9 @@ for (const car of quartier.cars) { OBSTACLES.push(car); finir(car.mesh); }
 const VOIT_DEP = [...voitures];
 // le tunnel de la Garenne (tunnel.js) : l'intérieur dessiné de près, les phares et l'écho du moteur sous la voûte
 const tunnel = new Tunnel(monde.tunnel);
+// les Caves du domaine (souterrain.js) : le portail, les salles, la caméra ; on y entre à pied et en véhicule
+const souterrain = jeu.souterrain = new Souterrain({ jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, garder: o => GARDES.add(o),
+  vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))] });
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
@@ -3263,6 +3267,7 @@ function miseAJour(dt) {
   for (let i = 0; i < VELOS_J.length; i++) { const p = VELOS_J[i].p; if (p.bouge) p.glisser(dtm, temps, col); } // (un vélo laissé, poussé)
   if (dech && !dech.fini) { dech.maj(dtm, temps); if (dech.fini) finDechargement(); }
   const ego = jeu.auVolant ? tr.pos : joueur.pos, cap = jeu.auVolant ? tr.h : joueur.h;
+  if (!jeu.dedans) souterrain.maj(dt, ego); // (les Caves du domaine : le portail, l'extérieur retiré quand on est au fond)
   tunnel.maj(dt, ego, camera.position); // (le tunnel de la Garenne : sous la voûte, ni oiseaux ni vent, le moteur résonne, les phares)
   son.ambiance(dt, ego.x, ego.z, jeu.minutes, !jeu.auVolant || veh.genre === 'velo', !!jeu.dedans || tunnel.dedans); // (à vélo, on entend les oiseaux comme à pied)
   son.tunnel(jeu.auVolant ? tunnel.k : 0);
@@ -3318,6 +3323,7 @@ function miseAJour(dt) {
   else if (jeu.dedans === 'maison') maison.camera(dt);
   else if (jeu.dedans) bureau.camera(dt);
   else if (travaux.camera(dt)) { /* posée par le travail du domaine en cours (travaux.js) : avant celle de la halle */ }
+  else if (souterrain.camera(dt, ego, cap, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant)) { /* dans les Caves du domaine, tenue par la roche */ }
   else if (chai.camera(dt, ego)) { /* posée au fond de la halle */ }
   else if (taille.camera(dt)) { /* posée devant le cep qu'on taille (taille.js) */ }
   else if (gestes.cadre) cam.cadrer(dt, gestes.cadre, col);
@@ -4091,7 +4097,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 window.CL = {
   Boite: THREE.Box3, reseau, preparer: { avant: () => { envoyer = true; envois.avant(paliers.q); }, apres: () => envois.apres() }, // (banc apparitions)
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)

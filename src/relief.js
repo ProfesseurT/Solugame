@@ -944,10 +944,22 @@ export const LARGE = VERGE - 0.8; // demi-largeur de la chaussée et de ses bas-
 export const COUR = [[-10, -14, 10, 0.5], [-3.6, -30, 3.6, -14]];
 export const SORTIE = { x: 0, z: 0, nx: 0, nz: 0 };
 // (la Loire : on y entre jusqu'aux genoux, zGue ; un véhicule s'y arrête de même)
-export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r || surPont(x, z, undefined, 0.5) || rive(x, z, r)); }
+export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r || surPont(x, z, undefined, 0.5) || rive(x, z, r) || dansCreux(x, z, r)); }
+/* ---- les Caves du domaine (souterrain.js) : ce qui est creusé sous la falaise. e : { x0, z0, x1, z1, creux(x, z) : la
+   distance à la roche, positive dans le vide, pente(x, z, S) : la direction qui en éloigne }. On y va jusqu'à r de la roche. */
+let CREUX = null; const P_ROCHE = { x: 0, z: 0 };
+export const creuser = e => { CREUX = e; };
+const dansCreux = (x, z, r) => CREUX !== null && x > CREUX.x0 && x < CREUX.x1 && z > CREUX.z0 && z < CREUX.z1 && CREUX.creux(x, z) > r;
+function ramenerCreux(x, z, r) {
+  const C = CREUX; if (!C || x < C.x0 || x > C.x1 || z < C.z0 + 3.4 || z > C.z1 || C.creux(x, z) < -3) return false;
+  const S = SORTIE; S.x = x; S.z = z;
+  for (let i = 0; i < 5; i++) { const d = C.creux(S.x, S.z); if (d > r) break; C.pente(S.x, S.z, P_ROCHE); S.x += P_ROCHE.x * (r + 0.004 - d); S.z += P_ROCHE.z * (r + 0.004 - d); }
+  S.nx = P_ROCHE.x; S.nz = P_ROCHE.z; return true;
+}
 // (la rive d'en face : de l'eau aux genoux au pied de la falaise)
 const rive = (x, z, r) => x > SUD.x0 - 20 + r && x < SUD.x1 + 20 - r && z > zAxe(x) + SUD.gue && z < zAxe(x) + piedS(x) - r;
 export function ramener(x, z, r) {
+  if (z > 350 && ramenerCreux(x, z, r)) return Math.max(0, Math.hypot(SORTIE.x - x, SORTIE.z - z)); // (les Caves du domaine)
   const d = Math.hypot(x, z) || 1, k = (MONDE - r - 0.01) / d, S = SORTIE;
   if (d >= MONDE - r) { S.x = x * k; S.z = z * k; S.nx = -x / d; S.nz = -z / d; } else { S.x = x; S.z = z; S.nx = 0; S.nz = -1; }
   if (S.z > 236 && !permis(S.x, S.z, r)) {

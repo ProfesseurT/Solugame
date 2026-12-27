@@ -19,6 +19,7 @@ export const T = { lisse: 0, pierre: 1, ardoise: 2, asphalte: 3, herbe: 4, gravi
 // Les bureaux de Solumatic (solumatic.js ; 21 à 27, cl_bureaux) : peinture murale blanche, moquette en dalles, carrelage
 // de 30 cm, faux plafond en dalles de 60 cm et son ossature, parquet en lames, tissu (cloisonnettes, panneaux acoustiques,
 // assises), grès de 60 cm (couloirs, entrée)
+T.roche = 44; // (la roche taillée au pic des Caves du domaine : cl_roche, souterrain.js)
 Object.assign(T, { murBureau: 21, moquette: 22, carrelage: 23, fauxPlafond: 24, parquet: 25, tissu: 26, gres: 27 });
 const TYPES = new Map(Object.entries({
 '#eef1f3': T.pierre, // (les maisons blanches : blancs.js ; les trois autres plus bas, T.enduitNeuf)
@@ -1025,6 +1026,31 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     k = 0.98 + 0.04 * g;
     col = mix(col, col * vec3(0.62, 0.56, 0.48) + vec3(0.04, 0.034, 0.024), (1.0 - smoothstep(0.14, 0.62, vPosM.y)) * 0.72);
     cl_brille = 0.72; // (le vernis : l'éclat du soleil ; son ciel, GLSL_EMISSIF)
+  } else if (m == ${T.roche}) {
+    // la roche des Caves du domaine (souterrain.js) : le tuffeau taillé au pic, par volées obliques, d'un banc à l'autre ;
+    // au pied, l'humidité et son liseré de salpêtre ; des coulures sous la voûte. Le sol : la poussière tassée, humide par
+    // plaques. Chaque motif se fond dans sa moyenne quand il devient plus fin que deux pixels (cl_motif)
+    float hy = vPosM.y - 4.44, gz = texture(tBruit, uv * 0.017 + 0.11).a;
+    if (sol && nW.y > 0.0) {
+      float hum = smoothstep(0.5, 0.74, gz * 0.6 + g * 0.45);
+      k = (0.9 + 0.12 * g + 0.08 * (f - 0.5)) * mix(1.0, 0.72, hum);
+      cl_brille = 0.34 * hum;
+      if (rel) cl_g += cl_gradH(f * 0.006 * (1.0 - hum), uv, 0.043) * cl_motif(0.06);
+    } else {
+      float lb = uv.y / 0.92, rb = floor(lb); vec2 cp = vec2(floor(uv.x / 1.55 + h21(vec2(rb, 3.0)) * 4.0), sol ? floor(uv.y / 1.55) : rb);
+      float a = (h21(cp) > 0.5 ? 1.0 : -1.0) * (0.55 + 0.4 * h21(cp + 3.0)); vec2 dd = vec2(cos(a), sin(a)), nn = vec2(-dd.y, dd.x);
+      float vv = dot(uv, nn) / 0.115 + 0.35 * (g - 0.5), rv = floor(vv), fv = fract(vv), uu = dot(uv, dd) / 0.6 + h21(vec2(rv, cp.x)) * 5.0, fu = fract(uu);
+      float mo = cl_motif(0.115), on = step(0.2, h21(vec2(floor(uu), rv) + cp)) * smoothstep(0.0, 0.12, fu) * smoothstep(1.0, 0.8, fu);
+      k = (0.9 + 0.14 * g + 0.1 * (f - 0.5)) * mix(1.0, 0.86 + 0.2 * smoothstep(0.0, 0.75, fv), on * mo * 0.75);
+      if (rel) cl_pente(nn * on * (fv < 0.2 ? -0.75 : 0.2) * mo);
+      if (rel) cl_g += cl_gradH(f * 0.007, uv, 0.043) * cl_motif(0.06);
+      if (!sol) k *= 1.0 - 0.16 * cl_trait(min(fract(lb), 1.0 - fract(lb)) * 0.92 + 0.012 * (f - 0.5), 0.011, 0.92);
+      float lis = 0.42 + 0.5 * g + 0.12 * sin(uv.x * 1.7 + g * 5.0), hu = 1.0 - smoothstep(lis - 0.2, lis + 0.03, hy);
+      col = mix(col, col * vec3(0.72, 0.72, 0.68), hu * 0.8);
+      col = mix(col, vec3(0.86, 0.84, 0.78), smoothstep(lis - 0.02, lis + 0.05, hy) * (1.0 - smoothstep(lis + 0.05, lis + 0.3, hy)) * smoothstep(0.42, 0.62, f) * 0.5 * cl_motif(0.1));
+      if (!sol) k *= 1.0 - 0.2 * smoothstep(0.62, 0.82, texture(tBruit, vec2(uv.x * 0.6, uv.y * 0.035) + 0.21).r) * smoothstep(0.4, 0.66, g);
+      cl_brille = 0.16 * hu;
+    }
   } else if (m == 17 || m == 18) {
     // moellons : rangs, pierres de longueur inégale, joints de mortier clair ; chaque pierre bombée (un relief, plus rien
     // dans le mortier) ; l'enduit à la chaux (18) les couvre, sauf là où il est tombé (plaques), et se salit par endroits
@@ -1759,6 +1785,7 @@ export function definirInterieur(boites) {
   };
   const corps = boites.map((b, i) => {
     if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
+    if (b.corps) return `if ( cl_k${i} < 1.0 ) {\n    ${b.corps}\n  }`; // (son calcul à elle : les Caves, souterrain.js)
     const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
     pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);
@@ -1771,7 +1798,8 @@ export function definirInterieur(boites) {
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
+  { const d = boites.find(b => b.decl); if (d) C.lights_pars_begin += '\n' + d.decl + '\n'; }
+  const relief = boites.some(b => b.relief || b.vie || b.corps) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
 #define CL_INTERIEUR
