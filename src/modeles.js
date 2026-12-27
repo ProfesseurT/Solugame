@@ -525,6 +525,10 @@ const vec2 GRAIN_M[21] = vec2[21](vec2(1.0, 0.05), vec2(2.1, 0.17), vec2(2.2, 0.
   vec2(1.9, 0.2), vec2(0.0), vec2(1.0, 0.1), vec2(0.35, 0.2), vec2(0.0), vec2(0.0), vec2(0.0), vec2(1.5, 0.22), vec2(0.8, 0.13), vec2(2.1, 0.2), vec2(5.2, 0.16));
 // La carte de normales du grain (tGrain, G et B) : combien elle penche la matière, par type
 const float GRAIN_N[21] = float[21](0.0, 0.3, 0.12, 0.42, 0.3, 0.0, 0.5, 0.14, 0.0, 0.0, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.5, 0.2, 0.32, 0.36);
+// La rugosité de chaque matière, par type (0 un miroir, 1 mate : aucun reflet du soleil) ; la carte (tGrain, A) la fait
+// varier d'un point à l'autre : les gravillons usés, les pierres polies par les pas accrochent la lumière, pas leurs voisines
+const float RUGO_M[21] = float[21](1.0, 0.86, 0.6, 0.66, 0.9, 0.84, 0.92, 0.7, 0.74, 1.0, 0.58, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.86, 0.9, 0.54, 0.6);
+float cl_rug = 1.0; // (posée par cl_detail, lue par RE_Direct_CL)
 /* Le relief simulé et le brillant (le tour des matières, 01/12/2026). cl_detail ne change pas que la couleur : il penche la
    normale (cl_bosse, la pente du relief dans le monde, en mètres de relief par mètre : les joints creusés, les pierres
    bombées, les arêtes émoussées, les mottes, les galets prennent le soleil d'un côté et l'ombre de l'autre, et la carte
@@ -1046,6 +1050,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       k *= 1.0 + pg * gm.y * ((gr.r - 0.5) * 1.5 + (gg - 0.5) * 1.3);
       // sa carte de normales : la pente lue, pas déduite d'un pixel à l'autre (cl_gradH) ; elle marche donc aussi sur
       // téléphone, et ses niveaux filtrés (mipmaps) l'aplatissent au loin sans scintiller ; une flaque reste lisse
+#if CL_NIVEAU > 1
+      cl_rug = mix(1.0, clamp((m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8) + (gr.a - 0.52) * 0.5, 0.3, 1.0), pg);
+#endif
       cl_pente((gr.gb - 0.5) * 2.0 * (m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1) * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))));
     }
   }
@@ -1143,18 +1150,25 @@ float cl_lampeJ = 0.0;
   }
 #endif
 }`;
-// Ce qui brille (cl_brille, posé par cl_detail) : le reflet du soleil, un Blinn-Phong normalisé (plus il brille, plus
-// l'éclat est petit et vif) avec le Fresnel de Schlick ; dans la boucle des lumières de three.js (RE_Direct), donc ombré
+// Le reflet du soleil (27/12/2026 : le modèle GGX, celui des moteurs réalistes, à la place du Blinn-Phong ; et toutes les
+// matières en ont un, d'après leur rugosité, cl_rug, plus seulement celles qui brillent). Il s'étale et pâlit quand la
+// matière est rugueuse, se resserre quand elle est polie ; ce qui brille (cl_brille, posé par cl_detail : ardoise, vernis,
+// flaques) garde son éclat, dont la carte de rugosité ronge le bord. Fresnel de Schlick ; dans la boucle des lumières de three.js (RE_Direct), donc ombré
 // par la carte d'ombre comme le reste, et coupé dedans (definirInterieur). La nuit, c'est la lune.
 const GLSL_BRILLE = `
 #if CL_NIVEAU > 1
 void RE_Direct_CL( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float cl_b = material.specularStrength;
-  if ( cl_b > 0.0 && uFin > 0.5 ) {
+  float nl = dot( geometryNormal, directLight.direction );
+  if ( nl > 0.0 && uFin > 0.5 && ( cl_b > 0.0 || cl_rug < 0.99 ) ) {
     vec3 h = normalize( directLight.direction + geometryViewDir );
-    float p = exp2( 4.0 + 7.0 * cl_b ), c = 1.0 - saturate( dot( h, geometryViewDir ) ), c2 = c * c;
-    reflectedLight.directDiffuse += directLight.color * ( exp2( p * log2( max( dot( geometryNormal, h ), 1e-4 ) ) ) * ( p + 8.0 ) * 0.0398 * saturate( dot( geometryNormal, directLight.direction ) ) * ( 0.04 + 0.96 * c2 * c2 * c ) * cl_b );
+    float w = smoothstep( 0.0, 0.22, cl_b ), nh = saturate( dot( geometryNormal, h ) ), nv = abs( dot( geometryNormal, geometryViewDir ) ) + 0.02;
+    float a = mix( cl_rug * cl_rug, 1.42 * exp2( -2.0 - 3.5 * cl_b ), w ), a2 = a * a, d = nh * nh * ( a2 - 1.0 ) + 1.0;
+    float c = 1.0 - saturate( dot( h, geometryViewDir ) ), c2 = c * c;
+    // (D x V x F : la répartition des facettes, leur ombre mutuelle, le Fresnel ; 0,3183 : 1 / pi)
+    float D = 0.3183 * a2 / ( d * d ), V = 0.5 / mix( 2.0 * nl * nv, nl + nv, a );
+    reflectedLight.directDiffuse += directLight.color * ( min( D * V, 40.0 ) * nl * ( 0.04 + 0.96 * c2 * c2 * c ) * mix( 1.0 - smoothstep( 0.85, 1.0, cl_rug ), cl_b, w ) );
   }
 }
 #undef RE_Direct
@@ -1259,7 +1273,7 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     float a = uNeige * kn, haut = smoothstep(0.28, 0.62, nW.y);
     float couche = haut * smoothstep(0.0, 0.3, a * 1.3 - (1.0 - (g * 0.8 + f * 0.2)));
     col = mix(col, vec3(0.8, 0.84, 0.9) * (0.95 + 0.07 * f), couche);
-    cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche);
+    cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche); cl_rug = mix(cl_rug, 0.7, couche);
   }
   return col;
 }`;
