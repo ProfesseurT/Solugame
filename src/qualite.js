@@ -82,6 +82,7 @@ export class Paliers {
       // longue dans l'axe du soleil. On le resserre en hauteur : emprise au sol à peu près carrée,
       // texels plus fins et moins d'objets à dessiner dans la carte d'ombre.
       const c = S.shadow.camera, b = q.boite / 2, bh = b * SOLEIL.y + 3;
+      S.shadow.radius = 1 / q.boite; // (la largeur du cadre : les ombres douces de modeles.js comptent en mètres)
       c.left = -b; c.right = b; c.top = bh; c.bottom = -bh; c.updateProjectionMatrix();
       sm.needsUpdate = true;
     } else if (S.shadow.map) { S.shadow.map.dispose(); S.shadow.map = null; } // (au palier faible, la carte d'ombre rendue à la carte graphique ; three.js la refait si l'on remonte)

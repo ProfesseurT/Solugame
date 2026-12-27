@@ -372,13 +372,53 @@ vec3 CustomToneMapping( vec3 color ) {
 				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ),
 				f.y );
 		`);
+  // (27/12/2026) Les ombres douces (ordinateur) : la pénombre s'élargit avec la distance entre ce qui fait l'ombre et ce qui
+  // la reçoit, comme au soleil : nette au pied d'un poteau, floue au bout de son ombre. Huit lectures cherchent ce qui
+  // cache le soleil autour du point et à quelle distance ; personne : le plein soleil, tout de suite (le plus souvent) ;
+  // caché de partout : l'ombre, tout de suite ; entre les deux, seize lectures en spirale, sur la largeur trouvée, tournées
+  // d'un pixel à l'autre. Avant : seize lectures partout, la même largeur partout. cl_plan : la pente de la surface vue du
+  // soleil (prise hors de tout test, au début de l'éclairage) : une lecture à 15 cm de là, sur un sol que le soleil rase,
+  // est comparée à la hauteur du sol à cet endroit (sinon il se croirait à l'ombre de lui-même). shadowRadius : 1 / la
+  // largeur du cadre d'ombre (qualite.js).
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)\n[\s\S]*?(?=#elif defined\( SHADOWMAP_TYPE_VSM \))/, `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+			float cadre = 1.0 / shadowRadius;
+			vec2 metre = vec2( shadowRadius, 1.0 / ( cadre * ${SOLEIL.y.toFixed(4)} + 6.0 ) );
+			float tour = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
+			vec2 e = metre * 0.15;
+			float nb = 0.0, zb = 0.0;
+			for ( int i = 0; i < 8; i ++ ) {
+				float fi = float( i ) + 0.5, a = fi * 2.3999632 + tour;
+				vec2 q = vec2( cos( a ), sin( a ) ) * sqrt( fi * 0.125 ) * e;
+				float z = shadowCoord.z + dot( cl_plan, q ), b = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + q ) );
+				if ( b < z ) { nb += 1.0; zb += z - b; }
+			}
+			if ( nb > 7.5 ) shadow = 0.0;
+			else if ( nb > 0.5 ) {
+				// (la carte va de 1 à 220 m ; cinq millimètres et demi de pénombre par mètre, à peine plus que le vrai soleil, jamais moins qu'un texel ni plus que la recherche)
+				float larg = clamp( zb / nb * 219.0 * 0.0055, max( 1.3 * cadre / shadowMapSize.x, 0.035 ), 0.15 );
+				shadow = 0.0;
+				for ( int i = 0; i < 16; i ++ ) {
+					float fi = float( i ) + 0.5, a = fi * 2.3999632 + tour;
+					vec2 q = vec2( cos( a ), sin( a ) ) * sqrt( fi * 0.0625 ) * larg * metre;
+					shadow += texture2DCompare( shadowMap, shadowCoord.xy + q, shadowCoord.z + dot( cl_plan, q ) );
+				}
+				shadow *= 0.0625;
+			}
+		`).replace('float getShadow(', 'vec2 cl_plan = vec2( 0.0 );\n\tfloat getShadow(');
   // La carte d'ombre n'est lue que là où le soleil compte : à 4 lectures (16 en ombres douces) par pixel, c'est le plus
   // gros de l'éclairage. Lambert ne garde du soleil que max(n.l, 0) : une face du décor tournée à l'opposé n'en reçoit rien,
   // ombre ou pas (CL_LU, posé par les matières du décor, detailler : la face elle-même, à facettes ; vide ailleurs, la
   // peau des personnages reçoit aussi un peu du soleil de dos, perso.js) ; dedans, le soleil est coupé (definirInterieur).
   // Même image au bit près : on ne saute que des lectures multipliées par zéro.
   C.lights_fragment_begin = C.lights_fragment_begin
-    .replace('IncidentLight directLight;', 'IncidentLight directLight;\n#ifndef CL_LU\n#define CL_LU\n#endif')
+    .replace('IncidentLight directLight;', `IncidentLight directLight;
+#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF_SOFT ) && NUM_DIR_LIGHT_SHADOWS > 0
+{
+  vec3 ox = dFdx( vDirectionalShadowCoord[ 0 ].xyz ), oy = dFdy( vDirectionalShadowCoord[ 0 ].xyz );
+  float od = ox.x * oy.y - ox.y * oy.x;
+  if ( abs( od ) > 1e-14 ) cl_plan = clamp( vec2( ox.z * oy.y - oy.z * ox.y, oy.z * ox.x - ox.z * oy.x ) / od, -1.2, 1.2 );
+}
+#endif` + '\n#ifndef CL_LU\n#define CL_LU\n#endif')
     .replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow CL_LU ) ? getShadow( directionalShadowMap') + `
 #if defined( RE_IndirectDiffuse )
 {
