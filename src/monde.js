@@ -10,7 +10,7 @@ import { chariot } from './remorque.js';
 import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
 import { construireJardin } from './jardin.js';
-import { rangeVelos, veloSeul } from './velos.js';
+import { rangeVelos, veloSeul, GARES } from './velos.js';
 import { lod } from './lod.js';
 import { construireQuartier, dansQuartier, velosQuartier } from './quartier.js'; // le quartier des Varennes, derrière le domaine
 import { construireTunnel } from './tunnel.js'; // la route de la Garenne et son tunnel, de la placette des Varennes à la départementale
@@ -96,12 +96,14 @@ function petit(g) {
 // classe de taille (1, 2, 4, 8... cm) : un maillage dessiné seulement là où ce détail fait au moins un pixel et demi à l'écran
 // (lod.js ; la distance comptée jusqu'à la boîte de la case). De quoi ajouter du détail de près sans rien coûter au loin.
 const classeDetail = t => Math.pow(2, Math.floor(Math.log2(Math.max(0.01, t) * 100))) / 100;
+const ROUES_POSEES = []; // (les roues et les véhicules fondus dans le décor : le banc tousvehicules, « On peut vraiment conduire tous les véhicules »)
 class Grille {
   constructor() { this.cases = new Map(); this.maillages = []; this.details = []; this.decor = []; } // (decor : les maillages qui portent leur ombre, pour le palier minimal : maj)
   push(...gs) {
     for (const g of gs) {
       if (!g.boundingBox) g.computeBoundingBox();
       const b = g.boundingBox, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, t = g.userData.detail;
+      if (g.userData.roue) ROUES_POSEES.push([x, b.min.y, z]);
       const k = t ? 'd' + classeDetail(t) + ':' + Math.floor(x / 32) + ',' + Math.floor(z / 32)
         : Math.hypot(x, z) > 195 ? 'loin' + Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 10) : Math.floor(x / 64) + ',' + Math.floor(z / 64);
       let l = this.cases.get(k);
@@ -2027,6 +2029,7 @@ export function* construireMonde(scene, col, opts) {
      portières dans l'atlas : P.atlas ; sa boîte de collision, sa tache de contact : main.js les efface quand on le prend),
      charge() : ce qu'il porte, dans son repère (engins.js : camionConduit), noms : les rectangles de son nom dans l'atlas }.
      Le décor ne change pas. */
+  let ENGIN_TON = null; // (le chariot élévateur de la tonnellerie : engins-pretes.js)
   const CAMIONS = [];
   const camionGare = (x, z, h, couleur, charge) => {
     const c = { x, z, h, y: 0, couleur, genre: 'camion', demi: [1.25, 3.6], P: { morceaux: [], atlas: { morceaux: [] }, boite: null, contact: null }, charge, noms: [], pris: false };
@@ -4991,8 +4994,11 @@ export function* construireMonde(scene, col, opts) {
       }
       {
         const cx = 224.6, cz = -13.6;
-        poser(figer(chariot().groupe), cx, cz, Math.PI, L);
-        boites.push([cx - 0.65, cz - 2.35, cx + 0.65, cz + 1.3]); contact.tache(cx, cz - 0.4, 0.7, 1.4, 0.3);
+        // (on le prend : engins-pretes.js ; P : ses triangles dans le décor, sa boîte)
+        const P = { morceaux: [], boite: null, contact: null }, G = [], a0 = contact.a.length;
+        poser(figer(chariot().groupe), cx, cz, Math.PI, G); for (const g of G) { g.userData.plage = P; L.push(g); }
+        contact.tache(cx, cz - 0.4, 0.7, 1.4, 0.3); P.contact = [a0, contact.a.length]; ENGIN_TON = { x: cx, z: cz, h: Math.PI, P };
+        plusTard.push(() => { P.boite = col.boite(cx - 0.65, cz - 2.35, cx + 0.65, cz + 1.3); });
       }
       // un tas de copeaux, une brouette
       L.push(C(0.2, 1.1, 0.55, 10, '#c9a87a', 226.0, 0.27, -41.0), C(0.05, 0.9, 0.3, 10, '#b98f5a', 226.4, 0.5, -41.2));
@@ -5083,6 +5089,12 @@ export function* construireMonde(scene, col, opts) {
     S(240.5, -15.62, Math.PI / 2, 'ville', '#6b6f73', { contre: 1, selle2: '#1d1e21' });
     l.push(...velosQuartier(bati, col, plusTard, rangeVelos)); // (le quartier des Varennes : la gare, le supermarché, le square)
     { const differe = { boiteO: (...a) => { plusTard.push(() => col.boiteO(...a)); return null; } }; for (const [x, z, rot, o] of nordV.lieux.velos) l.push({ x, z, genre: 'range', n: rangeVelos(bati, differe, x, z, rot, o) }); } // (nord.js : la placette de la Pompe, la résidence des Merisiers)
+    // (la cour des Tonneliers, clos.js, et l'îlot des Vendangeurs, ilot.js : de simples dessins jusqu'au 27/12/2026 ; à la
+    // fin : l'ordre des vélos garés est celui de la sauvegarde. Leur boîte, posée après les herbes, se retire avec eux)
+    for (const [x, z, rot, genre, c, o] of [[68.95, 84.2, 0.06, 'ville', '#2f6f8f', { y: 0.1 }], [69.65, 84.3, -0.04, 'vtt', '#8e2a3b', { y: 0.1 }], [27.2, 29.5, Math.PI / 2 + 0.06, 'ville', '#8e2a3b', { panier: 'fleurs' }], [28.95, 29.5, Math.PI / 2 - 0.05, 'vtt', '#2f6f8f'], [24.65, 71.4, 0.05, 'ville', '#2f6f8f'], [25.35, 71.5, -0.04, 'enfant', '#c8553d'], [24.8, 33.65, Math.PI / 2, 'vae', '#3f6b57', { y: 0.12 }], [24.8, 34.55, -Math.PI / 2, 'ville', '#c8803a', { y: 0.12 }]]) {
+      veloSeul(bati, null, x, z, rot, genre, c, o); l.push({ x, z, genre, n: 1 });
+      const G = GARES[GARES.length - 1]; plusTard.push(() => { G.boite = col.boiteO(x, z, 0.5, 1.7, rot); });
+    }
     return l;
   }
   /* ------------------------------------------------------------ la rue du Chevet
@@ -5589,6 +5601,7 @@ export function* construireMonde(scene, col, opts) {
   }
 
   const lieux = {
+    rouesPosees: ROUES_POSEES, enginTonnellerie: ENGIN_TON, // le chariot élévateur de la tonnellerie (engins-pretes.js)
     depart: { x: -99, z: -55, h: 0 },
     // le tracteur rangé dans le hangar, derrière le chai (sa travée, le nez vers la sortie) ; le van dans la cour : on
     // choisit l'un ou l'autre pour la tournée. Le flanc du van à 3,8 m du mur sud de la cour (09/12/2026 : le fourgon de

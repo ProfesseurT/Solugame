@@ -425,6 +425,7 @@ export class Fete {
   // du chariot, ou après, tant qu'on n'est pas loin, rien ne change.
   mairie(etat) {
     if (etat === this.etatMairie || this.lev || (this.apresMairie && etat === 'rien')) return;
+    if (this.cm && this.cm.ch.pris) { if (etat === 'rien') return; this.c.rendreEngin?.('eM'); } // (pris par le joueur, engins-pretes.js : on en a besoin, il revient ; sinon il le garde jusqu'au matin)
     this.etatMairie = etat;
     if (etat === 'rien' && !this.cm) return;
     const cm = this.chariot, S = this.P4.materiel, col = this.c.col;
@@ -441,6 +442,7 @@ export class Fete {
   // poseLevage, { ok, raison }
   possible(sens) {
     const cm = this.chariot;
+    if (cm.ch.pris) this.c.rendreEngin?.('eM'); // (l'agent municipal en a besoin)
     return poseLevage(this.c.att, this.P4.materiel, sens, this.c.col, [cm.ch.boite, cm.auSol.userData.boite]);
   }
   // L'agent municipal (a : son entrée de gens4) charge la palette (sens 1) ou la reprend (sens -1) : il va rabattre la

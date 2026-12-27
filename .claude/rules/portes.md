@@ -20,3 +20,5 @@ Rien de calculé hors de l'événement.
 Les invités promis viennent goûter (`INVITES` : Gilles à 14 h, Hugues Ravenel à 15 h, Clémence de 16 h 30 à 19 h 20, à l'apparence de leur personnage, une réplique à leur nom) ; personne au buffet tant que les plateaux n'y sont pas ; deux voitures qui déboîtent ensemble : la plus avancée passe.
 
 Une voiture de visiteur poussée par un choc repart de là où elle est (02/12/2026 ; `cheminPoussee` : le nez à moins de 60 degrés de la départementale, à moins de 8 m de l'allée, rien en travers ; `spotPoussee` : ses propriétaires vont à la portière ; `chemin(x, z, h0)` : une courbe jusqu'au milieu de l'allée), sinon elle s'en va hors de la vue avec eux ; coincée 30 s, aussi.
+
+27/12/2026 : la voiture d'un visiteur qui repart, arrêtée devant nous, s'emprunte ou se vole (`quiRepartent`, `prendreVoiture` avec `repart`) : ses occupants réapparaissent à côté et repartent à pied.

@@ -55,7 +55,8 @@ import { Maison, MONDE_MAISON, LIT, BITS as BITS_M, dansMaison, PIECES as PIECES
 import { Tonnellerie } from './tonnellerie.js';
 import { Cooperative, machineConduite } from './cooperative.js';
 import { MA_PARTIE as MP } from './textes.js'; // (la confirmation d'une carte de mission : parCarte)
-import { CUMA } from './textes.js'; // (les machines de la coopérative : machines)
+import { EnginsPretes } from './engins-pretes.js'; // (les chariots élévateurs et le gerbeur qu'on prend et qu'on rend)
+import { CUMA, ENGINS } from './textes.js'; // (les machines de la coopérative : machines)
 import { Village } from './village.js';
 import { Habitants } from './habitants.js';
 import { Services } from './services-vie.js';
@@ -283,7 +284,7 @@ function creerVehicule(genre, modele, lieu, poste, Physique = Tracteur) {
   return v;
 }
 // poste de conduite pour l'animation (van, voitures) : assise, plancher, volant (centre, rayon, inclinaison de la jante)
-const posteDe = m => ({ assise: m.dims.assise, plancher: m.dims.plancher, volant: m.volantCentre, rayon: m.volantRayon, inclinaison: m.volantInclinaison, plafond: m.plafond });
+const posteDe = m => ({ assise: m.dims.assise, plancher: m.dims.plancher, volant: m.volantCentre, rayon: m.volantRayon, inclinaison: m.volantInclinaison, plafond: m.plafond, debout: m.debout });
 const vTracteur = creerVehicule('tracteur', tracteur(), L.tracteur, null);
 const mVan = van();
 const vVanD = creerVehicule('van', mVan, L.van, posteDe(mVan));
@@ -613,11 +614,11 @@ TEMPERAMENTS.sport = { ...TEMPERAMENTS.voiture, vmax: 80, vmaxVigne: 2.2, vmaxAr
    domaine) ; leur physique, celle de leur famille (MACHINE_FAMILLE : la caméra, le son, le mode sport), réglée par leur
    tempérament (vehicules.js : TEMPERAMENTS) ; le chariot élévateur tourne par ses roues arrière (son origine à l'essieu
    avant : arriere, tourné à l'envers). */
-const MACHINE_FAMILLE = { etroit: 'tracteur', vendangeuse: 'enjambeur', enjambeurC: 'enjambeur', elevateur: 'tracteur' };
+const MACHINE_FAMILLE = { etroit: 'tracteur', vendangeuse: 'enjambeur', enjambeurC: 'enjambeur', elevateur: 'tracteur', gerbeur: 'tracteur' };
 const MACHINE_G = new Set(Object.keys(MACHINE_FAMILLE));
 let tTalon = 0; // (le dernier talonnage entendu)
 class Machine extends Tracteur {
-  constructor(modele, genre) { super(modele, MACHINE_FAMILLE[genre]); this.T = TEMPERAMENTS[genre] || this.T; }
+  constructor(modele, genre) { super(modele, MACHINE_FAMILLE[genre]); this.T = TEMPERAMENTS[genre] || this.T; this.elec = !!modele.elec; }
   sync(dt, t) {
     super.sync(dt, t);
     const A = this.m.arriere;
@@ -890,7 +891,7 @@ jeu.remorque = {
   ranger() {
     const R = L.remorque.range;
     att.poser(R.x, R.z, R.h); att.vider();
-    placerChariot(mTP, L.transpalette, col);
+    rendreEngin('eT'); placerChariot(mTP, L.transpalette, col);
     const f = gens3.liste[2]; if (f) { f.etat = 'dedans'; f.p.m.groupe.visible = false; }
   },
   // préparée par Marc : chargée, à sa place au bord de l'allée ; il attend à côté, côté allée, près du timon
@@ -905,6 +906,7 @@ jeu.remorque = {
     const R = L.entrepot.retour;
     att.poser(R.x, R.z, R.h);
     // (une partie reprise : le déchargement d'abord refait d'un coup, puis les palox remis sur la remorque)
+    rendreEngin('eJ');
     if (!dech) { dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: null, col, scene, vite: VITE_CHARIOT }); dech.finir(); }
     dech.vider(); placerChariot(mChariot, L.entrepot.chariot, col);
     att.recharger(); habillerPalox(mRem, true);
@@ -929,7 +931,7 @@ jeu.marc = {
   // il attend devant le chai, sur le transpalette
   attendre() {
     const f = gens3.liste[2], P = CHAI3.chariot;
-    placerChariot(mTP, P, col); mTP.groupe.visible = true;
+    rendreEngin('eT'); placerChariot(mTP, P, col); mTP.groupe.visible = true;
     f.gestes.g = null; f.etat = 'pilote'; f.p.m.groupe.visible = true; f.p.outil = TRANSPALETTE.mains;
     this.surPlateforme(0, 0);
   },
@@ -959,6 +961,7 @@ jeu.marc = {
   },
   // une partie reprise, la mission finie : les palox au chai, le transpalette garé dedans
   ranges() {
+    rendreEngin('eT');
     dechChai = new Dechargement({ ch: mTP, att, L: CHAI3, conducteur: null, col, scene, vite: 3.4, habille: true });
     dechChai.finir();
   },
@@ -979,6 +982,7 @@ jeu.chariot = {
   get avancement() { return dech ? dech.avancement : 0; },
   lancer() {
     const f = gens3.liste[1], G = f.gestes, C = L.entrepot.chariot, P = { x: C.x + 1.1, z: C.z };
+    rendreEngin('eJ'); // (pris, il lui revient)
     f.etat = 'range'; G.g = null; f.p.salut = false; f.p.regard = null;
     G.lancer([...G.allerA(() => P, () => -Math.PI / 2), ...etapesMonterChariot(G, mChariot), {
       action: () => { asseoirChariot(f.p, mChariot); f.p.baisse = undefined; dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: f.p, col, scene, vite: VITE_CHARIOT }); dech.moteur = moteurChariot; },
@@ -1472,8 +1476,24 @@ const maison = new Maison({ jeu, scene, gestes, hud, ctrl, cam, son, camera, tel
 ETQ_ACTION.push(...maison.etiquettes);
 const avecChat = () => !jeu.dedans || jeu.dedans === 'maison'; // (le chat : dehors, ou dans la maison, où il entre aussi)
 // la veille et le lendemain des portes ouvertes, côté monde (fete.js) : la cour rangée, l'installation, le matériel rendu
-const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0],
+const fete = new Fete({ jeu, scene, col, monde, hud, gestes, parvis, chien, camera, son, att, mRem, marc: () => gens3.liste[2], agent: () => gens4.liste[0], rendreEngin: id => rendreEngin(id),
   accel: () => (gestes.cadre && (ctrl.id !== null || ctrl.kx || ctrl.ky) ? 3 : 1) });
+// Les engins qu'on prend et qu'on rend (engins-pretes.js) ; ceux qui s'en servent : Julien (il décharge, ou il est dessus),
+// l'agent municipal, Marc
+const pretes = new EnginsPretes({ col, sol: relief.sol, tonnellerie: L.enginTonnellerie, julien: mChariot, gerbeur: mTP,
+  // (celui de la cour de la tonnellerie : ses triangles, sa boîte, sa tache de contact, effacés puis remis)
+  effacer(e, pris) {
+    cooperative.voirMachine(e, !pris);
+    const at = monde.parvis4.ao && monde.parvis4.ao.geometry.attributes.color, P = e.P;
+    if (!at || !P.contact) return;
+    const [a0, a1] = P.contact, s = at.itemSize; P.alpha = P.alpha || Array.from({ length: a1 - a0 }, (_, i) => at.array[(a0 + i) * s + 3]);
+    for (let i = a0; i < a1; i++) at.array[i * s + 3] = pris ? 0 : P.alpha[i - a0];
+    at.addUpdateRange(a0 * s, (a1 - a0) * s); at.needsUpdate = true;
+  }, pont: { x: 113, z: -340.4, y: relief.sol(113, -340.4) },
+  mairie: () => fete.cm && (fete.cm.sorti || fete.cm.ch.pris) ? fete.cm.ch : null, creerMairie: () => fete.chariot.ch,
+  occupe: { eJ: () => (!!dech && !dech.fini) || !!gens3.liste[1]?.p.assis || (gens3.liste[1]?.etat === 'range' && !!gens3.liste[1].gestes.g),
+    eM: () => !!fete.lev || !!fete.agentVite, eT: () => (!!dechChai && !dechChai.fini) || gens3.liste[2]?.etat === 'pilote' } });
+pretes.etq = hud.etiquette('', 'bulle');
 const etqCaresser = hud.action('Caresser le chien'); ETQ_ACTION.push(etqCaresser);
 const etqChat = hud.action(CHAT.etiquettes.prendre); ETQ_ACTION.push(etqChat);
 const etqChariot = hud.action('Pousser le chariot'); ETQ_ACTION.push(etqChariot); // (les chariots du Grand Panier : chariots.js)
@@ -1541,7 +1561,7 @@ const ecole = new Ecole({ scene, camera, lieux: L });
 const visiteurs = new Visiteurs({ jeu, scene, camera, col, hud, son, lieux: L, invites: () => ({ gilles: CLIENTS_3D.mairie, hugues: PROPRIO, clemence: restos.get(P4.traiteur)?.F.perso }) });
 jeu.visiteurs = visiteurs;
 // leurs voitures garées sur le parking du domaine (le jour J) : on les prend aussi ; leurs propriétaires repartent à pied
-sourceGarees({ liste: () => visiteurs.garees(), prise: pl => visiteurs.prendreVoiture(pl) });
+const SRC_VISITEURS = sourceGarees({ liste: () => visiteurs.garees(), prise: pl => visiteurs.prendreVoiture(pl) });
 const VISITEURS_C = { t: 0, minutes: 0, ego: null, joueur: null, aPied: true, danger: null, pousser: (p, r) => horsDesVehicules(p, r), voitures: VOIT_DEP }; // (voitures : celles de la départementale, qu'une voiture de visiteur laisse passer avant de s'y engager)
 OBSTACLES.push(...ecole.obstacles);
 /* ------------------------------------------------------------------ les chocs entre véhicules (chocs.js ; Teddy, 01/12/2026 :
@@ -1893,13 +1913,25 @@ function voitureProche() {
     const d = auBord(g, x, z) + 2.2;
     if (d < dmin) { dmin = d; best = g; }
   }
+  // les engins qu'on prend et qu'on rend, ceux qui servent (l'étiquette dit pourquoi) : engins-pretes.js
+  for (const g of pretes.liste()) {
+    if (Math.abs(g.x - x) > 9 || Math.abs(g.z - z) > 9 || Math.abs(g.y - joueur.pos.y) > 3) continue;
+    const d = auBord(g, x, z) + (g.pourquoi ? 3.6 : 2.2);
+    if (d < dmin) { dmin = d; best = g; }
+  }
+  // la voiture d'un visiteur qui repart, arrêtée devant nous (portes.js)
+  for (const g of visiteurs.quiRepartent()) {
+    const d = auBord(g, x, z) + 2.2;
+    if (d < dmin) { dmin = d; best = g; g.src = SRC_VISITEURS; }
+  }
   return best;
 }
 // l'étiquette (etiquettes) : une voiture qu'on nous prête ; une voiture ou un camion garés, qu'on prend ; en mode WTF, on vole
 const garee = c => !!c.src;
-const libellePrendre = c => MACHINE_G.has(c.genre) ? (jeu.wtf ? 'Voler ' : c.conducteur ? 'Emprunter ' : 'Prendre ') + CUMA.noms[c.genre] : jeu.wtf ? (c.genre === 'camion' ? 'Voler le camion' : 'Voler la voiture') : !garee(c) ? 'Emprunter la voiture' : c.genre === 'camion' ? 'Prendre le camion' : 'Prendre la voiture';
+const libellePrendre = c => c.pourquoi ? c.pourquoi[0] : c.repart && !jeu.wtf ? 'Emprunter la voiture' : MACHINE_G.has(c.genre) ? (jeu.wtf ? 'Voler ' : c.conducteur ? 'Emprunter ' : 'Prendre ') + CUMA.noms[c.genre] : jeu.wtf ? (c.genre === 'camion' ? 'Voler le camion' : 'Voler la voiture') : !garee(c) ? 'Emprunter la voiture' : c.genre === 'camion' ? 'Prendre le camion' : 'Prendre la voiture';
 function prendreVoiture(c) {
   if (gestes.actif) return;
+  if (c.pourquoi) { hud.dire([{ qui: '', txt: c.pourquoi[1] }]); return; } // (quelqu'un s'en sert, ou il ne roule pas : engins-pretes.js)
   if (MACHINE_G.has(c.genre)) { prendreMachine(c); return; }
   if (garee(c)) { prendreGaree(c); return; }
   const iv = village.voitures.includes(c), mesh = c.mesh, h = mesh.rotation.y, { nom, couleur } = mesh.userData;
@@ -1959,9 +1991,9 @@ function prendreGaree(g) {
 // lui ouvrir, il en tombe, se relève et s'enfuit (conducteurCoop) ; puis on monte. Elle revient le lendemain matin
 // (rendreMachines).
 function prendreMachine(c) {
-  const m = machineConduite(c.genre, { pretailleuse: c.pretailleuse });
+  const m = machineConduite(c.genre, { pretailleuse: c.pretailleuse, couleur: c.couleur });
   finir(m.groupe);
-  const o = cooperative.prendre(c);
+  const o = PRETE.test(c.id) ? (pretes.prendre(c.id), aQui(c), null) : cooperative.prendre(c);
   const v = creerVehicule(c.genre, m, { x: c.ox, z: c.oz, h: c.h, y: c.y }, posteDe(m), Machine);
   v.prise = { couleur: 0, nom: c.pretailleuse ? 'pretailleuse' : 0, src: c.id }; v.machine = c.id; // (src : la sauvegarde)
   veh = v; tr = v.p; tm = v.m;
@@ -2003,6 +2035,25 @@ function conducteurCoop(o, v, sorti, debout) {
 // Le lendemain matin (le jour change, à 6 h, ou l'on a dormi), une machine prise qu'on ne conduit pas revient à sa place :
 // la CUMA est venue la chercher, où qu'on l'ait laissée (remise à sa place, on n'y voit pas de différence) ; celui qui
 // l'attendait se remet au volant (cooperative.js : rendre)
+// (un engin prêté, engins-pretes.js : son numéro commence par e ; tout de suite si une mission en a besoin, rendreEngin)
+const PRETE = /^e/, rendreMachine = id => PRETE.test(id) ? pretes.rendre(id) : cooperative.rendre(id);
+// celui à qui il est, s'il est là : un mot dans une bulle (en mode WTF, il proteste)
+function aQui(c) {
+  const f = c.id === 'eJ' ? gens3.liste[1] : c.id === 'eT' ? gens3.liste[2] : null;
+  if (!f || !f.p.m.groupe.visible || Math.hypot(f.p.pos.x - c.x, f.p.pos.z - c.z) > 25) return;
+  f.p.saluer(); pretes.qui = f.p; hud.bulle(pretes.etq, pick(jeu.wtf ? ENGINS.vole : ENGINS.prete), 3);
+}
+function rendreEngin(id) {
+  const v = VEHICULES.find(w => w.machine === id);
+  if (v) {
+    if (v === veh) { // (on est dessus : on se retrouve à pied, à côté)
+      if (jeu.auVolant) { couperMoteur(); scene.add(joueur.m.groupe); joueur.assis = false; joueur.poste = null; joueur.transition = null; joueur.appuis = null; joueur.placer(tr.pos.x + Math.cos(tr.h) * 1.3, tr.pos.z - Math.sin(tr.h) * 1.3, tr.h); aPied(); }
+      veh = vTracteur; tr = veh.p; tm = veh.m;
+    }
+    retirerVehicule(v);
+  }
+  pretes.rendre(id);
+}
 let jourMachines = null;
 function rendreMachines() {
   const j = Math.floor((jeu.minutes - 360) / 1440);
@@ -2011,7 +2062,7 @@ function rendreMachines() {
   for (const v of VEHICULES.slice()) {
     if (!v.machine) continue;
     if (v === veh) { if (jeu.auVolant || gestes.actif) continue; veh = vTracteur; tr = veh.p; tm = veh.m; }
-    retirerVehicule(v); cooperative.rendre(v.machine);
+    retirerVehicule(v); rendreMachine(v.machine);
     v.m.groupe.traverse(o => { if (o.userData.jetable) o.geometry.dispose(); }); // (ses maillages à lui : cooperative.js, maille)
   }
 }
@@ -2069,10 +2120,10 @@ function retirerVehicule(v) {
    « possibilité de voler les bus »)
    Le car de la ligne 12 arrêté (au quai, ou planté devant lui), tout près de sa porte avant : son conducteur nous le prête
    (en mode WTF, on le lui vole : on lui ouvre la porte, il en tombe) ; ses passagers descendent (en mode WTF, ils
-   s'enfuient). En mode WTF, aussi le car de la ligne 18 garé au quai A : il disparaît du décor. On prend sa place : un
+   s'enfuient). Aussi le car de la ligne 18 garé au quai A (personne dedans : on le prend) : il disparaît du décor. On prend sa place : un
    car qu'on conduit (autocar.js : modeleCar, sa girouette « HORS SERVICE »), un véhicule du joueur (genre 'car'). Un
    autre car reprend la ligne 12, au loin, vingt secondes plus tard au plus tôt (autocar.js : LigneCar). */
-const carProche = () => quartier.carProche(joueur.pos.x, joueur.pos.z, jeu.wtf);
+const carProche = () => quartier.carProche(joueur.pos.x, joueur.pos.z);
 function prendreCar(c) {
   if (gestes.actif) return;
   const L12 = c.car, m = modeleCar(c.garee ? 18 : 12);
@@ -2676,6 +2727,7 @@ function bourg(dtm, ego) {
   rencontres.maj(dtm, temps, ego); // (les regards, les saluts, la rencontre en cours, les causettes : rencontres.js ; après tous ceux qu'elle anime)
   OBSTACLES[0] = ego;
   bornes.maj(dtm);
+  if (pretes.qui) hud.placer(pretes.etq, pretes.qui.pos.x, pretes.qui.pos.y + 2.4, pretes.qui.pos.z, pretes.etq.t > 0);
   // les gestes des autres (un conducteur qui descend de sa voiture)
   for (let i = GESTES_PNJ.length - 1; i >= 0; i--) { GESTES_PNJ[i].update(dtm, temps); if (!GESTES_PNJ[i].actif) GESTES_PNJ.splice(i, 1); }
   // une voiture prise est remplacée au loin, avec un nouveau conducteur
@@ -2898,7 +2950,7 @@ function dormir(fin = null) {
 
 // La balise de la mission et son étiquette (nom, distance) ; les étiquettes d'action : le bureau du chai d'abord (les
 // autres s'effacent devant elles), servir un verre, monter, descendre
-const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6, etroit: 3.0, vendangeuse: 5.8, enjambeurC: 4.9, elevateur: 2.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
+const HAUT_MONTER = { tracteur: 4.1, van: 3.0, voiture: 2.3, enjambeur: 4.9, velo: 1.75, car: 3.9, camion: 3.6, etroit: 3.0, vendangeuse: 5.8, enjambeurC: 4.9, elevateur: 2.6, gerbeur: 2.6 }; // hauteur de l'étiquette « Monter » (ailleurs : 3,6 m)
 function reperes(dt, ego, cible) {
   marque.visible = !!cible && !jeu.dedans;
   if (cible) {
@@ -2972,7 +3024,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqMonter, vp ? vp.p.pos.x : 0, vp ? vp.p.pos.y + (HAUT_MONTER[vp.genre] ?? 3.6) : 0, vp ? vp.p.pos.z : 0, !!vp);
   // un vélo garé, ou celui d'un cycliste arrêté devant nous (à emprunter, ou à voler en mode WTF)
   const vl = !vp && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? veloProche() : null;
-  if (vl) hud.libeller(etqVelo, vl.gare ? 'Prendre le vélo' : jeu.wtf ? 'Voler le vélo' : 'Emprunter le vélo');
+  if (vl) hud.libeller(etqVelo, jeu.wtf ? 'Voler le vélo' : vl.gare ? 'Prendre le vélo' : 'Emprunter le vélo');
   hud.placer(etqVelo, vl ? vl.x : 0, vl ? vl.y + (vl.gare ? 1.45 : 2.3) : 0, vl ? vl.z : 0, !!vl);
   // une voiture des autres, à emprunter (ou à voler, en mode WTF) ; une voiture garée, un camion, à prendre (ou à voler)
   // (pas à côté d'un restaurateur qu'on peut aborder : agir() le présente d'abord ; le chien, le vélo et le car non plus ;
@@ -2980,10 +3032,9 @@ function reperes(dt, ego, cible) {
   const vc = !vp && !vl && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? voitureProche() : null;
   if (vc) hud.libeller(etqPrendre, libellePrendre(vc));
   hud.placer(etqPrendre, vc ? vc.x : 0, (vc && vc.genre === 'camion' ? 3.6 : vc && MACHINE_G.has(vc.genre) ? HAUT_MONTER[vc.genre] : 2.3) + (vc ? vc.y ?? (vc.m ? vc.m.position.y : 0) : 0), vc ? vc.z : 0, !!vc); // (au château : sur son plateau)
-  // un car, à sa porte : celui de la ligne 12 arrêté (à emprunter, ou à voler en mode WTF), celui de la ligne 18 garé (en
-  // mode WTF)
+  // un car, à sa porte : celui de la ligne 12 arrêté (à emprunter, ou à voler en mode WTF), celui de la ligne 18 garé
   const vb = !vp && !vl && !vc && !ch && !bete && !pcPres && !pr && !jeu.dedans && !jeu.auVolant && !tel.ouvert && !servable && !joueur.service && !gestes.actif ? carProche() : null;
-  if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : 'Emprunter le car');
+  if (vb) hud.libeller(etqCar, jeu.wtf ? 'Voler le car' : vb.garee ? 'Prendre le car' : 'Emprunter le car');
   hud.placer(etqCar, vb ? vb.x : 0, vb ? vb.y + 3.0 : 0, vb ? vb.z : 0, !!vb);
   // dans un rang d'une parcelle du domaine, à pied, rien d'autre à faire là : « Tailler », sur le cep devant soi (taille.js)
   // (le palissage a son rang à lui, déjà taillé : taille.js rangPalissage ; là, jamais « Tailler la vigne »)
@@ -3136,7 +3187,7 @@ const ombrePerso = (m, x, z) => {
   lod.montrer(M, vu); // (en fondu : lod.js)
   return vu;
 };
-const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6], etroit: [0.8, 2.0], vendangeuse: [1.45, 2.4], enjambeurC: [1.35, 2.25], elevateur: [0.62, 1.5] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
+const TACHES = { tracteur: [1.38, 2.55], van: [1.15, 2.75], voiture: [0.95, 2.05], enjambeur: [1.35, 2.25], velo: [0.28, 0.95], car: [1.45, 6.2], camion: [1.3, 3.6], etroit: [0.8, 2.0], vendangeuse: [1.45, 2.4], enjambeurC: [1.35, 2.25], elevateur: [0.62, 1.5], gerbeur: [0.55, 1.45] }; // demi-largeur, demi-longueur (le van : le fourgon de 4,8 m, 09/12/2026)
 function majTaches() {
   const t = taches;
   t.debut();
@@ -3546,6 +3597,13 @@ function instantaneMonde() {
 // chariot élévateur) : retirée du décor ou de la coopérative, sa jumelle là où on l'a laissée
 function reprendreMachine(genre, x, z, h, y, nom, src) {
   if (typeof src !== 'string') return;
+  if (PRETE.test(src)) {
+    if (!pretes.e[src] || pretes.e[src].genre !== genre || !pretes.prendre(src)) return;
+    const m = machineConduite(genre, { couleur: pretes.e[src].couleur }); finir(m.groupe);
+    const v = creerVehicule(genre, m, { x, z, h, y }, posteDe(m), Machine);
+    v.prise = { couleur: 0, nom, src }; v.machine = src;
+    return;
+  }
   const vivant = src === 'mT' ? 'T' : src === 'mC' ? 'C' : null; // (le tracteur de la CUMA et le chariot : la coopérative peuplée)
   if (vivant && !cooperative.gens.length) return;
   const M = vivant ? { vivant } : L.cooperative.machines.find(m => m.id === src);
@@ -3665,7 +3723,7 @@ function reprendrePartie(P) {
     else if (H.livre) {
       const D = L.entrepot.depot;
       att.poser(D.x, D.z, D.h);
-      dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: null, col, scene, vite: VITE_CHARIOT });
+      rendreEngin('eJ'); dech = new Dechargement({ ch: mChariot, att, L: L.entrepot, conducteur: null, col, scene, vite: VITE_CHARIOT });
       dech.finir(); finDechargement();
       const f = gens3.liste[1], S = L.entrepot.stock[0]; f.p.placer(S.x + 1.6, S.z - 1.4, Math.PI / 2);
     }
@@ -3868,7 +3926,7 @@ window.CL = {
   get voitureProche() { return voitureProche(); },
   // les voitures garées qu'on prend (essais : banc garees) : leurs sources, l'étiquette, les laisser redevenir garées
   modelesVoitures, voitureModele: (c, nom, roule = false) => { const m = affinerVoiture(voiture(c, nom, roule)); scene.add(m); finir(m); return m; }, voitureConduite, // (banc carrosseries)
-  bornes, sourcesGarees: SOURCES_GAREES, sourceGarees, prendreVoiture, libellePrendre, laisserVoitures(dt = 1) { tLaisser = 0; laisserVoitures(dt); }, PRISES_MAX,
+  bornes, pretes, rendreEngin, sourcesGarees: SOURCES_GAREES, sourceGarees, prendreVoiture, libellePrendre, laisserVoitures(dt = 1) { tLaisser = 0; laisserVoitures(dt); }, PRISES_MAX,
   get carProche() { return carProche(); }, prendreCar, // (les cars : banc car)
   // les vélos (essais : banc velo) : celui qu'on peut prendre ici, le prendre, ceux qu'on a pris
   get veloProche() { return veloProche(); }, prendreVelo, velosJ: VELOS_J, gares: GARES,
@@ -3998,7 +4056,7 @@ window.CL.mobilier = mobilier; // les poteaux et les panneaux renversés, les se
 window.CL.chocs = chocs; // les chocs entre véhicules (essais : banc chocs)
 window.CL.travaux = travaux; // les travaux du domaine (essais : banc travaux)
 window.CL.taille = taille; // la taille de la vigne (essais : banc taille)
-window.CL.mondeBouge = { instantane: instantaneMonde, reprendre: reprendreMonde, SEUIL_VITRE }; // ce qui a bougé dans le monde, gardé et remis (essais : banc vitres)
+window.CL.mondeBouge = { oter(v) { if (v === veh) { veh = vTracteur; tr = veh.p; tm = veh.m; } retirerVehicule(v); }, instantane: instantaneMonde, reprendre: reprendreMonde, SEUIL_VITRE }; // ce qui a bougé dans le monde, gardé et remis (essais : banc vitres)
 window.CL.piste = piste; // les lumières de bal de la piste (essais : banc soiree)
 window.CL.son = son; // le son, la radio et la musique (essais : musique)
 window.CL.effets = effets; window.CL.particules = particules; // ce que soulève le véhicule conduit, les flammes du mode sport (essais : modesport)

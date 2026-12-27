@@ -31,7 +31,7 @@ import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, MAT_SOL, MAT_VITRINE, MAT_VITRE, lignesFil } from './modeles.js';
 import { Atelier, bloc, barre, figer, pneuAgricole, voiture, electrique, roues, eclairage, fixe } from './engins.js';
 import { enjambeur, deplierEnjambeur } from './enjambeur.js';
-import { chariot, asseoir } from './remorque.js';
+import { chariot, transpalette, TRANSPALETTE, asseoir } from './remorque.js';
 import { COOP, ROUTE_C, VIGNES_C, NORD, GRILLE_N, JC, ROUTE, DEMI, dalle, sol, terrain, procheRoute, reserve, COTEAU, aHameau } from './relief.js';
 import { hache, hasard, borne, angle, versAngle, ouvertLe } from './outils.js';
 import { perso } from './perso.js';
@@ -1187,7 +1187,7 @@ function silhouette() {
 /* ---------------------------------------------------------------- le matériel de la CUMA, dessiné en code
    Chaque modèle rend des géométries dans son repère (l'avant vers +z, au sol, le milieu des essieux à l'origine), à poser
    dans le décor ; les roues partagées (engins.js : roue, pneuAgricole) sont copiées (le décor les fusionne et les libère). */
-const pneu = (r, l, cote, n = 14) => pneuAgricole(r, l, n, cote, Math.max(8, n - 4)).clone();
+const pneu = (r, l, cote, n = 14) => { const g = pneuAgricole(r, l, n, cote, Math.max(8, n - 4)).clone(); g.userData = { roue: 1 }; return g; };
 // Le tracteur vigneron étroit (1,5 m hors tout) : capot étroit et sa calandre, masse avant, la cabine (quatre montants,
 // toit, vitres teintées), les ailes des roues arrière, le siège, le volant, l'échappement, le relevage arrière. Rend
 // { corps, roues : [{ g, x, y, z, r }] (avant gauche, avant droite, arrière gauche, arrière droite ; g centrée), poste }
@@ -1304,6 +1304,21 @@ export function machineConduite(genre, o = {}) {
       echappement: [0.3, 0.3, -1.9],
       // (ses phares de travail, sur les montants du toit de protection ; ses feux à l'arrière du contrepoids)
       phares: eclairage({ av: [0.42, 1.9, -0.3], ar: [0.45, 0.95, -1.88], halo: 0.08 }, ch.caisse, ch.groupe),
+    };
+  }
+  // le gerbeur du domaine (remorque.js : transpalette) : on le conduit debout, à l'arrière, les mains à la poignée du timon
+  // (poste.debout : anim.js) ; son origine aux galets sous les fourches, sa roue motrice dirige
+  if (genre === 'gerbeur') {
+    const ch = transpalette(), D = 2.12, vide = () => new THREE.Object3D(), pied = TRANSPALETTE.pied.z - D;
+    for (const c of [...ch.caisse.children, ch.rouesAv[0], ch.pivots[0]]) { c.position.z -= D; c.updateMatrix(); }
+    return {
+      groupe: ch.groupe, caisse: ch.caisse, volant: ch.volant, gyro: ch.gyro, tablier: ch.tablier, elec: true,
+      rouesAv: [ch.rouesAv[0], vide()], rouesAr: [vide(), vide()], pivots: [vide(), vide()], arriere: { pivots: [ch.pivots[0], vide()], roues: [ch.rouesAr[0], vide()] },
+      siege: V3(0, 0.147, pied), debout: TRANSPALETTE.mains, volantCentre: V3(0, 1.08, -0.25 - D), volantRayon: 0.2, volantInclinaison: 0, plafond: () => 9,
+      dims: { rAv: 0.07, rAr: 0.13, yAv: 0.07, yAr: 0.13, emp: 1.77, zAv: 0, zAr: -1.77, xAv: 0.47, xAr: 0.3, off: [-0.2, -1.1, -2.0], r: 0.6, pivot: V3(0, 0.4, -1.4),
+        assise: 1.0, plancher: 0.147, emprise: [[-0.55, 0.55, -2.92, 0.25]] },
+      montee: { genre: 'gerbeur', z: pied, F: 0.147 }, echappement: [0.3, 0.3, -2.6],
+      phares: eclairage({ av: [0.3, 1.0, -1.2], ar: [0.32, 0.95, -2.3], halo: 0.05 }, ch.caisse, ch.groupe),
     };
   }
   const groupe = new THREE.Group(), caisse = new THREE.Group(); groupe.add(caisse);

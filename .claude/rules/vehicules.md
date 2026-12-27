@@ -40,3 +40,5 @@ Le van en fourgon de 3,10 m d'empattement (09/12/2026, engins.js `van`) : `TEMPE
 (18/12/2026) `natureSol` : la rue du Chevet (x de 162,15 à 167,85, z de -29,5 à 6,5) en asphalte, sa placette et le trottoir au pied du chœur en pavés (monde.js `CHEVET`).
 
 (25/12/2026) Le premier saut (`SAUT`, dans `sync` ; Teddy : « permettre aux véhicules de sauter quand on passe sur une bosse ou quand on va trop vite en descente sur une bosse ») : un élan gardé sur un sol suivi de force, 17 à 27 cm dans les collines. Remplacé le lendemain par le moteur de gravité : `.claude/rules/gravite.md`.
+
+Les électriques (27/12/2026) : `TEMPERAMENTS.electrique` (acc 7, `freinMoteur` 2,6 au lieu de 1,3, pas de rapports), `SPORT.electrique` (sans flammes), `this.elec` (main.js `Electrique`, `Machine`). `TEMPERAMENTS.gerbeur` : le gerbeur du domaine, au pas.

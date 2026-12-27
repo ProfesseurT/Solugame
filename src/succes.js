@@ -41,7 +41,7 @@ const PAR_CLE = new Map(LISTE.map(s => [s.cle, s]));
 const PAR_COMPTE = new Map(); // un compteur : les succès qu'il fait gagner
 for (const s of LISTE) if (s.compte) { if (!PAR_COMPTE.has(s.compte)) PAR_COMPTE.set(s.compte, []); PAR_COMPTE.get(s.compte).push(s); }
 // ce qu'on conduit : le succès de la première fois (le tracteur et le van du domaine n'en ont pas)
-const MACHINES = new Set(['etroit', 'vendangeuse', 'enjambeurC', 'elevateur']); // (main.js : MACHINE_FAMILLE)
+const MACHINES = new Set(['etroit', 'vendangeuse', 'enjambeurC', 'elevateur', 'gerbeur']); // (main.js : MACHINE_FAMILLE)
 const PAS = 0.25, ATTENTE = 0.8, DUREE = 3.6, GLISSE = 3;
 
 const lu = SAUVE.carnet;

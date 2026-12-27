@@ -119,6 +119,11 @@ export const TEMPERAMENTS = {
     rapports: [0, 99], resVigne: 2.5, ressorts: 0.4,
     mu: 1, muGlisse: 0.8, avant: 0.55, hauteur: 0.35, giration: 0.55, pneu: 9, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 0.5,
     susp: { f: 3.6, fAr: 3.6, z: 0.25, deb: 0.025, barre: 0 } },
+  // le gerbeur du domaine (remorque.js : transpalette) : au pas d'un homme pressé, debout sur sa plateforme, électrique
+  gerbeur: { vmax: 3.2, vmaxVigne: 0.9, vmaxAr: 2.4, vmaxArVigne: 0.8, acc: 2.0, accAr: 1.8, frein: 5, freinMoteur: 2.6, alat: 2.4, braqMax: 0.9, volant: 7,
+    rapports: [0, 99], resVigne: 2.5, ressorts: 0.3,
+    mu: 1, muGlisse: 0.8, avant: 0.5, hauteur: 0.3, giration: 0.55, pneu: 9, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 0.5,
+    susp: { f: 3.8, fAr: 3.8, z: 0.3, deb: 0.018, barre: 0 } },
   // un vélo (velos.js : VeloJoueur, sa propre physique) : ce que lisent la conduite assistée et la caméra
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
     rapports: [0, 99], resVigne: 1, ressorts: 0 },

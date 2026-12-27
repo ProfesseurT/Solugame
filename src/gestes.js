@@ -145,6 +145,15 @@ const MONTEES = {
       { d: 0.35, t: 'assis', corps: [s.x, F, s.z], cap: 0, pieds: [undefined, [s.x - 0.08, F, s.z + 0.4]], assis: 1, jambes: 0, mains: [null, null], penche: 0 },
     ], { son: 'marche', baisse: 0.2 });
   },
+  // le gerbeur du domaine (cooperative.js : machineConduite ; montee : z, le milieu de sa plateforme, F, son dessus) : par
+  // l'arrière, face au timon ; un pas sur la plateforme, les mains à la poignée ; on y reste debout
+  gerbeur: m => {
+    const { z, F } = m.montee;
+    return construire({ corps: [0, 0, z - 0.66], cap: 0 }, [
+      { d: 0.5, t: 'pas', corps: [0, F, z], pieds: pieds(0, F, z, 0, 0.1), mains: [[0.17, 1.12, z + 0.3], [-0.17, 1.12, z + 0.3]], penche: 0.12 },
+      { d: 0.3, t: 'assis', corps: [0, F, z], assis: 1, jambes: 0, penche: 0, mains: [null, null] },
+    ], { son: 'marche', baisse: 0 });
+  },
   // un car (autocar.js : modeleCar ; montee : x, le flanc de la porte, z, son milieu) : face à la porte avant, on monte la
   // marche, la main gauche à la barre jaune ; dedans, on se tourne vers le poste, on passe devant le pupitre, on s'assoit
   car: m => {

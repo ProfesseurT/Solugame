@@ -59,3 +59,9 @@ Ce qui faisait jouet : des facettes à plat (une voiture en papier plié), peu d
 - **La peinture** (modeles.js, les mêmes programmes) : les faces tournées vers le ciel en reflètent plus (le capot, le pavillon), la silhouette de l'horizon adoucie dans le reflet, le bas de caisse plus sale et plus haut.
 - Budget : de loin 2 060 à 2 500 triangles, de près 6 460 à 6 920 (la Vrille 2 800 et 7 370) ; bourg 746 000 triangles et 171 appels de dessin, départementale 551 000 et 161, château 262 000 et 43 (comme au premier tour) ; fabriquer une voiture 1,8 ms.
 - Pas fait : les voitures figées du décor sur le niveau de loin, les camions.
+
+## Les électriques (27/12/2026)
+
+- Deux modèles, `puce` (citadine, 3,46 m) et `brise` (SUV fuyant, 4,26 m) : `elec: true`, `style: 'plein'` (roues pleines), calandre `aucune` (une barre lumineuse, `barreE` la nuit), un liseré et une pastille verts, pas de pot, la trappe de charge sur l'aile avant gauche (`priseElec`).
+- Qui l'est : `electrique(x, z, couleur, part)`, un hachage de la place (jamais le tirage au sort du monde) ; appelé par main.js `voitureGaree`, quartier.js, cooperative.js, portes.js : environ une garée sur quatre ; la troisième voiture de la départementale. Un nom de modèle imposé n'est jamais remplacé ; la sauvegarde garde le nom.
+- Banc `electrique`.

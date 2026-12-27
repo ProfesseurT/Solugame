@@ -269,7 +269,7 @@ export function roue(r, l, n, cote, dedans, jante = '#c4c8cd', style) {
   if (style === 'tole') for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * TAU; at.poly([0, 1, 2, 3].map(k => P(xf + 0.034, 0.012, k / 4 * TAU)).map(p => [p[0], p[1] + Math.cos(a) * rj * 0.24, p[2] + Math.sin(a) * rj * 0.24]), '#8d9298', T.carrosserie, X); }
   if (style === 'sport') at.poly(Array.from({ length: n }, (_, i) => P(-h * 0.7, rj * 0.93, i / n * TAU)), '#141518', 0, X); // (le fond du bol)
   if (dedans) at.poly(Array.from({ length: n }, (_, i) => P(-h, rs, i / n * TAU)), FLANC, 0, [-cote, 0, 0]);
-  g = fusion(at.geos());
+  g = fusion(at.geos()); g.userData.roue = 1; // (une vraie roue : l'inventaire du banc tousvehicules, monde.js ROUES_POSEES)
   ROUES.set(cle, g);
   return g;
 }
@@ -1481,6 +1481,7 @@ export function figer(objet) {
     f.applyMatrix4(MF.multiplyMatrices(MI, o.matrixWorld));
     out.push(f);
   });
+  if (out[0]) out[0].userData.roue = 1; // (un véhicule posé dans le décor : le banc tousvehicules vérifie qu'on peut le prendre)
   return out;
 }
 

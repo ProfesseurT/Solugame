@@ -287,6 +287,7 @@ function moteurSport(t, t0, a, reg, eff, e) {
    son filtre juste au-dessus de sa note : presque un son pur, de 210 à 1 250 Hz), une seconde voix très faible sous la charge,
    un peu plus présent quand on accélère et quand le moteur freine ; à l'arrêt, presque rien. Les pneus font le reste (moteur :
    le roulement, plus fort). Jamais écouté par son auteur : mesuré (banc electrique), à juger à l'oreille par Teddy. */
+const elecVu = { n: 0, f: 0, g: 0 }; // (la dernière demande : le banc electrique)
 function moteurElec(t, t0, a, eff, e) {
   const u = Math.min(1, a / 26), f0 = 210 + 1040 * u, reg = Math.max(0, Math.min(1, (e.vAvant2 ?? a) - a)); // (reg : il ralentit)
   e.vAvant2 = a;
@@ -294,7 +295,8 @@ function moteurElec(t, t0, a, eff, e) {
   M.lp1.frequency.setTargetAtTime(f0 * 1.15, t0, 0.07);
   M.o2.frequency.setTargetAtTime(f0 * 0.5, t0, 0.07); M.g2.gain.setTargetAtTime(0.006 * eff * Math.min(1, a / 4), t0, 0.1);
   M.g3.gain.setTargetAtTime(0, t0, 0.05);
-  M.mg.gain.setTargetAtTime(0.003 + Math.min(1, a / 5) * (0.022 + 0.022 * eff + 0.014 * reg + 0.012 * u), t0, 0.12);
+  const g = 0.003 + Math.min(1, a / 5) * (0.022 + 0.022 * eff + 0.014 * reg + 0.012 * u);
+  M.mg.gain.setTargetAtTime(g, t0, 0.12); elecVu.n++; elecVu.f = f0; elecVu.g = g;
   rapportPrec = 0;
 }
 /* Les pétarades du mode sport (vehicules.js : apresSport ; particules.js : les flammes au même moment) : n claquements, de
@@ -1035,6 +1037,7 @@ export const son = {
     VB.gs.playbackRate.setTargetAtTime(0.5 + 0.12 * (v || 0), t, 0.1);
   },
   // (les bancs : où en est le son du dérapage à vélo)
+  get elecVu() { return elecVu; }, // (banc electrique)
   get etatDerapageVelo() { return VB ? { on: VB.on, dur: VB.dur, k: VB.k } : null; },
   // La cour de récréation (ecole.js) : n enfants qui jouent, k de 0 à 1 selon la distance. Rejoué toutes les trois
   // dixièmes de seconde : une à trois voix d'enfants à la fois, de-ci de-là (des syllabes qui papotent, un rire, un cri de

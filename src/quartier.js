@@ -1461,7 +1461,7 @@ export class Quartier {
     car.conducteur = null; car.rotFaite = car.rot; car.pourquoi = 'emprunté'; car.absent(); car.attente = 20;
     this.sorties = { m, recs: recs.filter(Boolean), wtf, t: 0, k: 0 };
   }
-  // le car garé de la ligne 18 volé (mode WTF) : il disparaît du décor (ses triangles, ses textes, sa boîte, sa tache) ;
+  // le car garé de la ligne 18 pris (ou volé, mode WTF) : il disparaît du décor (ses triangles, ses textes, sa boîte, sa tache) ;
   // rend sa place. col : les collisions ; ao : le maillage des taches de contact (monde.js)
   retirerCar18(col, ao) {
     const A = this.car18, P = A.P;
@@ -1473,9 +1473,9 @@ export class Quartier {
     if (at && P.contact) { const [a0, a1] = P.contact, s = at.itemSize; for (let i = a0; i < a1; i++) at.array[i * s + 3] = 0; at.addUpdateRange(a0 * s, (a1 - a0) * s); at.needsUpdate = true; }
     return { x: A.x, z: A.z, h: A.h };
   }
-  // un car à emprunter (ou à voler), tout près de sa porte : celui de la ligne 12 arrêté ; en mode WTF, aussi celui de la
+  // un car à emprunter (ou à voler), tout près de sa porte : celui de la ligne 12 arrêté ; celui de la
   // ligne 18, garé. Rend { car } ou { garee } (et où mettre l'étiquette : x, z), ou null
-  carProche(x, z, wtf) {
+  carProche(x, z) {
     let best = null, dmin = 2.6;
     for (const car of this.cars) {
       if (car.etat === 'absent' || Math.abs(car.v) > 0.6 || !car.conducteur) continue;
@@ -1484,7 +1484,7 @@ export class Quartier {
       if (d < dmin) { dmin = d; best = { car, x: PD.x, y: car.y, z: PD.z }; }
     }
     const A = this.car18;
-    if (wtf && A && !A.pris) { porteDehors(A.x, A.z, A.h, PD); const d = Math.hypot(x - PD.x, z - PD.z); if (d < dmin) best = { garee: A, x: PD.x, y: 0.2, z: PD.z }; }
+    if (A && !A.pris) { porteDehors(A.x, A.z, A.h, PD); const d = Math.hypot(x - PD.x, z - PD.z); if (d < dmin) best = { garee: A, x: PD.x, y: 0.2, z: PD.z }; }
     return best;
   }
 

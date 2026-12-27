@@ -109,3 +109,5 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 
 (28/12/2026) L'îlot des Vendangeurs (ilot.js) : ses cinq voitures garées à la suite de celles du Midi (dessinées à moins de 90 m) ; `VieIlot` (créé avec `VieClos`, `vieIlot.maj` dans `bourg`, `CL.vieIlot`).
 (26/12/2026, la maquette : maquette.md) `poserMaquette`, `ETAT_M` au début de `demarrer` ; `choisirMission` (la réglette et la maquette : le nom, le grand bouton), `missionDuBouton`, `boutonJouer` ; `boucle` : à l'accueil, le monde n'est dessiné que le temps de la sonde (`PLAN` : la cour du domaine ; les plans qui défilaient et `CL.plan` sont retirés).
+
+27/12/2026 : `Electrique` (les voitures électriques), `bornes` (bornes.md), `pretes`, `rendreEngin` (engins-pretes.md). Règle : un véhicule neuf passe par `voitureProche` (ou `carProche`, `veloProche`) ; le banc `tousvehicules` échoue sinon.

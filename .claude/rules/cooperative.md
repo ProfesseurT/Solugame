@@ -67,3 +67,5 @@ Teddy (12/12/2026) : « les bornes et les panneaux qui vont jusqu'à la CUMA sau
 (23/12/2026) Devant le hameau des Caves-Blanches (hameaux.js ; relief.js `COTEAU`), les arbres du talus de la route, côté colline, sont tirés au sort mais pas plantés (la suite du tirage ne bouge pas) ; le terrain du nord est en herbe autour du hameau (`aHameau`). La route, ses balises et son réseau n'ont pas bougé.
 
 (24/12/2026) Les vignes des adhérents prennent la matière de profondeur des rangs (`vignes.prof`, monde.js : le bois de taille caché ne porte pas d'ombre).
+
+27/12/2026 : `machineConduite('gerbeur')` (le gerbeur du domaine, conduit debout) ; `voirMachine` sert aussi au chariot de la tonnellerie (engins-pretes.js).

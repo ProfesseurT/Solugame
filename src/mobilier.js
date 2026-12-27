@@ -151,7 +151,7 @@ const CONTENUS = {
   corbeille: { choc: [['papier', 3], ['froisse', 3], ['epluchure', 1], ['canette', 1.5]], sol: [['canette', 2], ['bouteille', 1], ['froisse', 2], ['papier', 1], ['trognon', 1]], n: [4, 10], nSol: [2, 4] },
 };
 const LOURDS = new Set(['canette', 'bouteille', 'noir', 'trognon']); // (ce qui se répand reste par terre jusqu'à l'équipe)
-const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car', 'etroit', 'vendangeuse', 'enjambeurC', 'elevateur']); // (pas le vélo ; les machines de la coopérative, main.js : MACHINES)
+const MOTEUR = new Set(['tracteur', 'van', 'voiture', 'enjambeur', 'car', 'etroit', 'vendangeuse', 'enjambeurC', 'elevateur', 'gerbeur']); // (pas le vélo ; les machines de la coopérative, main.js : MACHINES)
 const V_VELO = 4.2; // m/s : un vélo plus lancé que ça renverse une poubelle, une corbeille, une boîte aux lettres
 const CASE = 8;
 const REM = { Z0: -3.25, Z1: 2.95, W: 2.3 }; // (la remorque de palox attelée : remorque.js, REMORQUE)

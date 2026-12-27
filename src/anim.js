@@ -941,6 +941,13 @@ export class Anim {
 
   /* ---------------------------------------------------------------- au volant (tracteur ou van) */
   poseConduite(dt, p, t, br) {
+    // (debout sur la plateforme d'un gerbeur, les mains à la poignée du timon : cooperative.js, machineConduite)
+    if (p.poste && p.poste.debout) {
+      const { d, g } = p.poste.debout;
+      this.poseDebout(dt, p, 0, 1, br);
+      this.brasIK(3, d[0], d[1], d[2], -0.8, -0.6, -0.3, 1); this.brasIK(0, g[0], g[1], g[2], 0.8, -0.6, -0.3, 1);
+      return;
+    }
     const o = this.o, g = this.m.groupe, s = this.m.echelle, dm = this.m.dim, gp = g.position;
     // braquage déduit du mouvement du tracteur (h' = v / 2,3 x tan(braquage)) si main.js ne le donne pas
     const hp = (g.parent.rotation.y + (g.parent.parent ? g.parent.parent.rotation.y : 0));
