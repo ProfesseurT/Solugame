@@ -968,7 +968,7 @@ export const HABILLAGE = {
     atteler: 'En tracteur, arrêtez-vous devant le timon de la remorque : Marc vous aide à atteler',
     // (les Caves du domaine : le dépôt de la falaise, où dorment les palox ; souterrain.js)
     caves: 'Allez charger les six palox du Clos aux Caves du domaine : le pont des Mariniers, puis le grand portail du quai des Troglodytes',
-    cavesDedans: 'Avancez jusqu\'au dépôt des Caves : Nadège charge les six palox',
+    cavesDedans: 'Avancez jusqu\'au dépôt des Caves : Sabine charge les six palox',
     analyse: 'Le labo analyse le vin : le bulletin arrive sur votre téléphone',
     fiche: 'Viticode : créez la fiche du Clos 2025 avec le bulletin du labo',
     tester: 'Viticode : testez la fiche, « Testez-moi ! »',
@@ -1024,14 +1024,14 @@ export const HABILLAGE = {
     attelee: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Le bulletin est arrivé : la fiche Viticode, puis les palox à charger aux Caves.' }],
     atteleeAvant: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'J\'attends le bulletin du labo pour la fiche Viticode.' }],
     versEntrepot: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
-    // aux Caves du domaine (le dépôt dans la falaise ; Nadège y tient le quai et le chariot) : on y charge les six palox
+    // aux Caves du domaine (le dépôt dans la falaise ; Sabine y tient le quai et le chariot) : on y charge les six palox
     versCaves: [{ qui: 'Marc', txt: 'C\'est attelé ! Bonne route.' }, { qui: '', txt: 'Direction les Caves du domaine : le pont des Mariniers, puis le quai des Troglodytes, au pied de la falaise.' }],
     batOkCaves: [{ qui: '', txt: 'Les palox maintenant : aux Caves du domaine, de l\'autre côté du pont des Mariniers.' }],
     batOkEntrepot: [{ qui: '', txt: 'Les palox sont sur la remorque : direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
-    caves: [{ qui: 'Nadège', txt: 'Ah, le Clos 2025 ! Ne bouge pas du volant, je prends le chariot.' }, { qui: 'Nadège', txt: 'Six palox, bouteilles nues. Ils ont bien dormi, au frais et dans le noir.' }],
-    cavesFini: [{ qui: 'Nadège', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
-    cavesFiniAvant: [{ qui: 'Nadège', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Reste la contre-étiquette : l\'imprimerie attend le QR code, puis mon accord sur le BAT.' }],
-    cavesSansRemorque: [{ qui: 'Nadège', txt: 'Salut ! Pour les six palox, reviens avec le tracteur et la remorque : à la main, on y est encore demain.' }],
+    caves: [{ qui: 'Sabine', txt: 'Ah, le Clos 2025 ! Ne bouge pas du volant, je prends le chariot.' }, { qui: 'Sabine', txt: 'Six palox, bouteilles nues. Ils ont bien dormi, au frais et dans le noir.' }],
+    cavesFini: [{ qui: 'Sabine', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Direction l\'imprimerie, dans la zone d\'activités après le bourg.' }],
+    cavesFiniAvant: [{ qui: 'Sabine', txt: 'Le compte y est : six palox. Roule doucement dans la galerie, la sortie est droit devant.' }, { qui: '', txt: 'Reste la contre-étiquette : l\'imprimerie attend le QR code, puis mon accord sur le BAT.' }],
+    cavesSansRemorque: [{ qui: 'Sabine', txt: 'Salut ! Pour les six palox, reviens avec le tracteur et la remorque : à la main, on y est encore demain.' }],
     cavesFermees: tot => [{ qui: '', txt: `Les Caves du domaine sont fermées à cette heure-ci. Je reviendrai ${tot ? 'à l\'ouverture' : 'demain matin'}.` }],
     // le DAE des palox (dae, plus bas) : attelée sans lui, Marc le dit ; partir sans lui, non (jamais d'échappatoire)
     atteleeSansDae: [{ qui: 'Marc', txt: 'C\'est attelé ! Et le DAE pour l\'imprimerie ? Fais-le avant d\'aller chercher les palox.' }, { qui: '', txt: 'Le DAE se fait dans Gamma 2, sur le portable du bureau du chai.' }],
@@ -2352,6 +2352,8 @@ export const CARNET = {
     tvOr: { titre: 'La belle ouvrage', texte: 'Finir des travaux du domaine sans une faute.' },
     tvFaits: { titre: 'Jamais les mains dans les poches', texte: 'Faire et refaire les travaux du domaine.' },
     // le village
+    caves: { titre: 'Sous le coteau', texte: 'Faire un tour dans le petit train des carriers.' },
+    galerie: { titre: 'La dernière niche', texte: 'Trouver ce que cache la galerie murée de la rive sud.' },
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
     solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
@@ -3567,10 +3569,10 @@ export const MISE = {
     charge: [{ qui: 'Nina', txt: 'Bougez pas, j\'en ai pour deux minutes.' }],
     chargee: [{ qui: 'Nina', txt: 'Six palox, sanglés. Mettez-les au frais, et laissez-les tranquilles.' }, { qui: 'Fabien', txt: 'Et nous, on file : on nous attend plus haut. Bonnes fêtes !' }],
     chargeeSeule: [{ qui: '', txt: 'Les six palox sont sur la remorque. Direction les Caves du domaine.' }],
-    caves: [{ qui: 'Nadège', txt: 'Le blanc tout neuf ! Reste au volant, je te les range au fond, à côté des autres.' }],
-    cavesFini: [{ qui: 'Nadège', txt: 'Rangés. Personne ne les réveille avant l\'habillage. Allez, à bientôt !' }],
-    cavesFermees: tot => [{ qui: '', txt: tot ? 'Les Caves du domaine ouvrent à 7 h.' : 'Les Caves du domaine sont fermées à cette heure-ci : Nadège sera là demain, à 7 h.' }],
-    cavesSansRemorque: [{ qui: 'Nadège', txt: 'Tu viens déposer ton blanc ? Il me faut la remorque, avec les palox dessus !' }],
+    caves: [{ qui: 'Sabine', txt: 'Le blanc tout neuf ! Reste au volant, je te les range au fond, à côté des autres.' }],
+    cavesFini: [{ qui: 'Sabine', txt: 'Rangés. Personne ne les réveille avant l\'habillage. Allez, à bientôt !' }],
+    cavesFermees: tot => [{ qui: '', txt: tot ? 'Les Caves du domaine ouvrent à 7 h.' : 'Les Caves du domaine sont fermées à cette heure-ci : Sabine sera là demain, à 7 h.' }],
+    cavesSansRemorque: [{ qui: 'Sabine', txt: 'Tu viens déposer ton blanc ? Il me faut la remorque, avec les palox dessus !' }],
     fin: [{ qui: '', txt: 'Le Clos blanc est en bouteille, rangé au frais, compté dans le stock. Rentrez dormir quand vous voulez.' }],
   },
   objectifs: {
@@ -3590,8 +3592,8 @@ export const MISE = {
     atteler: 'En tracteur, allez à la remorque, au bord de l\'allée : Marc vous aide à atteler',
     charger: 'Nina charge les six palox',
     caves: 'Déposez les six palox aux Caves du domaine, par le pont des Mariniers',
-    cavesDedans: 'Aux Caves : avancez jusqu\'au dépôt, Nadège décharge les palox',
-    depose: 'Nadège range les palox',
+    cavesDedans: 'Aux Caves : avancez jusqu\'au dépôt, Sabine décharge les palox',
+    depose: 'Sabine range les palox',
     reprendre: 'Remontez dans le tracteur : la remorque attend, attelée',
     interv: 'Au bureau du chai, dans Vitisoft : notez la mise en bouteille',
     intervPC: 'Dans Vitisoft, Interventions : notez la mise en bouteille du Clos blanc',
@@ -4035,4 +4037,66 @@ export const TRAVAUX_DOMAINE = {
     depot: [{ qui: 'Le buraliste', txt: 'Trois colis pour le transporteur ? Posez-les là, il passe ce soir.' }, { qui: 'Vous', txt: 'Merci. Ils seront sous le sapin à temps.' }],
     fin: e => `Trois colis partis : ${e} hors taxe.`,
   },
+};
+
+/* Les Caves du domaine (souterrain.js ; 28/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
+   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date, aucun
+   chiffre, aucune température. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
+export const SOUTERRAIN = {
+  nom: 'Les Caves du domaine',
+  enseignes: { depot: ['Le dépôt'], fetes: ['La salle des fêtes'], gare: ['Le train des carriers', 'visite des galeries'], chais: ['Les chais'], sortie: ['Sortie', 'le quai'], bar: ['Le comptoir'] },
+  ardoises: [['Clos', 'rouge, en repos'], ['Chenin', 'blanc sec'], ['Crémant', 'sur lattes'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
+  tableaux: [
+    { titre: 'La taille', lignes: ['Le carrier suit le banc de pierre.', 'Au pic, il dégage le bloc,', 'une saignée après l\'autre.', 'Les traces au mur sont les siennes.'] },
+    { titre: 'La grande carrière', lignes: ['On laissait des piliers', 'pour porter le coteau.', 'Le reste partait en blocs,', 'pour les murs du village.'] },
+    { titre: 'Le puits d\'eau', lignes: ['L\'eau passe la roche', 'goutte après goutte.', 'On remplissait les seaux ici,', 'hommes et chevaux ensemble.'] },
+  ],
+  horaires: ['Le petit train', 'tous les jours, de 9 h 30 à 19 h', 'un départ quand vous êtes prêts'],
+  vestiaire: 'Vestiaire',
+  etiquettes: { parler: 'Parler', monter: 'Monter dans le petit train', danser: 'Danser' },
+  gens: {
+    gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
+    caviste: { nom: 'Le caviste', dit: ['Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
+    accueil: { nom: 'Nadège', dit: ['Bonjour ! Le petit train est à quai, montez quand vous voulez.', 'Gardez les bras dans la voiture, la roche ne se pousse pas.', 'Le vendredi et le samedi soir, on danse dans la grande salle.'], ferme: ['Le petit train est rentré. Revenez demain, à partir de 9 h 30.'] },
+    guide: { nom: 'Zélie', dit: ['Je raconte, vous regardez : on fait équipe.', 'Au puits, ouvrez l\'œil : les carriers écrivaient sur les murs.'] },
+    conducteur: { nom: 'Léonce', dit: ['Elle démarre au premier coup. Enfin, au deuxième.'] },
+    bar: { nom: 'Au comptoir', dit: ['Jus de raisin du domaine pour ceux qui conduisent !', 'La grande salle, c\'est mon salon.'] },
+    fete: ['Quelle salle !', 'On ne sent même pas passer l\'hiver.', 'Encore une danse et je m\'assois.', 'Vous avez vu la voûte ?', 'On danse sous le coteau, c\'est fou.'],
+    visiteurs: ['Tout ça, à la main ?', 'On se croirait dans une église.', 'Il fait bon, ici.', 'Tu as vu la petite locomotive ?'],
+  },
+  ferme: [{ qui: 'Nadège', txt: 'Le petit train est rentré. Revenez demain, à partir de 9 h 30.' }],
+  fermeVide: [{ txt: 'Le petit train est au repos. Il roule de 9 h 30 à 19 h.' }],
+  tour: {
+    depart: [{ qui: 'Zélie', txt: 'Bienvenue à bord ! On suit la voie des carriers, celle qui sortait la pierre.' }],
+    taille: [{ qui: 'Zélie', txt: 'Ici, la taille. Regardez les traces de pic : chaque trait est un coup donné à la main.' }],
+    carriere: [{ qui: 'Zélie', txt: 'Et voilà la grande carrière. La pierre est partie bâtir des maisons ; il est resté ce silence.' }],
+    puits: [{ qui: 'Zélie', txt: 'Le puits d\'eau. Elle traverse le coteau, goutte à goutte. Les carriers gravaient des signes tout autour.' }],
+    fin: [{ qui: 'Zélie', txt: 'Terminus ! Attention à la marche, et bon retour au jour.' }],
+  },
+};
+
+/* La galerie secrète (galerie.js), une quête annexe : une légende inventée du domaine, sans date. */
+export const GALERIE = {
+  titre: 'La galerie murée', sous: 'Rive sud, quai des Troglodytes',
+  signes: { marteau: 'le marteau', goutte: 'la goutte', grappe: 'la grappe', soleil: 'le soleil' },
+  etiquettes: { mur: 'Regarder le mur', pousser: s => `Pousser ${s}`, entrer: 'Entrer dans la galerie', sortir: 'Ressortir', lire: 'Lire la pierre', anneau: 'Tirer l\'anneau', chandelle: 'Allumer la chandelle', poser: 'Poser votre bouteille', noms: 'Lire les noms' },
+  basile: [{ qui: 'Basile', txt: 'Sur le vieux plan, il y a une galerie de trop. Personne ne sait où elle mène.' }, { qui: 'Basile', txt: 'Son entrée est murée, tout à l\'est du quai. Quatre pierres dépassent, avec des signes. Trois ouvrent, dans l\'ordre. Lesquelles, ça...' }, { qui: 'Basile', txt: 'Les carriers laissaient des mots : sur une borne du quai, près du pont, au puits du petit train, et dans la cave des Caves-Blanches.' }],
+  mur: [{ txt: 'Quatre pierres dépassent du mur : un marteau, une goutte, une grappe, un soleil. Elles bougent un peu sous la main.' }, { txt: 'Il doit y avoir un ordre. Le gardien des Caves du domaine en sait peut-être quelque chose.' }],
+  indices: {
+    quai: 'Gravé sur la borne : « Le marteau est entré le premier. »',
+    puits: 'Gravé près du puits : « L\'eau est venue après lui, goutte à goutte. »',
+    cave: 'Plus bas, en petit, un autre mot : « La grappe est entrée la dernière. Le soleil, jamais. »',
+  },
+  resume: { basile: 'Basile : trois des quatre pierres ouvrent, dans l\'ordre.', quai: 'La borne du quai : le marteau, le premier.', puits: 'Le puits : l\'eau après lui.', cave: 'La cave des Caves-Blanches : la grappe en dernier, le soleil jamais.' },
+  manque: { quai: 'une borne du quai, près du pont', puits: 'le puits du petit train', cave: 'la cave des Caves-Blanches' },
+  rate: 'Un choc sourd. Les pierres reviennent toutes à leur place.',
+  ouvre: [{ txt: 'Quelque chose glisse derrière le mur. Les moellons pivotent d\'un bloc : un courant d\'air, et le noir.' }],
+  dedans: [{ txt: 'Vous allumez la lampe du téléphone. La galerie est étroite, elle descend dans la roche.' }],
+  grille: [{ txt: 'Une grille barre la galerie. Trois anneaux pendent, chacun au-dessus d\'un bassin.' }, { txt: 'Au mur, un mot gravé : « Celui que l\'eau a choisi. »' }],
+  sec: 'L\'anneau ne vient pas. Son bassin est sec.', leve: 'L\'anneau descend, la grille monte. L\'eau goutte toujours, au même endroit.',
+  tresor: [{ txt: 'La lumière gagne les murs. Des niches, une bouteille dans chacune, un nom gravé dessous.' }, { txt: 'Ceux qui ont tenu le domaine avant vous. Chacun a laissé une bouteille de sa première vendange.' }],
+  noms: ['Anselme', 'Rosine', 'Eugène', 'Marthe', 'Fernand', 'Lucie'], vide: 'La dernière niche est vide. Aucun nom dessous.',
+  pose: d => [{ txt: `Vous posez la vôtre. Sous la niche, il reste juste la place d'un nom : ${d}.` }, { txt: 'Au fond de la galerie, un panneau de bois : derrière, la grande salle des fêtes.' }],
+  banniere: 'La galerie des anciens', bannTexte: 'Votre bouteille est à sa place, avec les leurs.',
+  carte: { fait: 'Trouvée ✓', cours: 'En cours', ouvert: 'Le mur est ouvert : la galerie continue dans le noir.', chercher: l => `À trouver : ${l}.`, pret: 'Les trois signes sont connus : retour au mur, tout à l\'est du quai.', fini: 'Votre bouteille est dans la dernière niche. Le panneau de la salle des fêtes reste ouvert.' },
 };

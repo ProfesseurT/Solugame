@@ -9,7 +9,7 @@
 // 3. On branche le tuyau de la cuve à l'arrière du camion ; on met la pompe en marche : la ligne tourne (la rinceuse, la
 //    tireuse, la boucheuse), puis, à la table de sortie, trois bouteilles mal bouchées à retirer (manquées, Nina les a).
 // 4. Six palox pleins au bord de l'allée. Marc a sorti la remorque : on l'attelle, Nina charge au chariot ; le camion,
-//    replié au bord de la route, s'en va. 5. Aux Caves du domaine (lieux.souterrain), Nadège décharge (paloxNeufs).
+//    replié au bord de la route, s'en va. 5. Aux Caves du domaine (lieux.souterrain), Sabine décharge (paloxNeufs).
 // 6. Au bureau du chai, dans Vitisoft : l'intervention « Mise en bouteille » (pc.js : interv6). La mission est gagnée.
 // Fiche : .claude/rules/mission6.md
 import * as THREE from 'three';
@@ -532,7 +532,7 @@ export class Mise {
       this.notifier('messages', MX.message.fini, 'mise'); j.tel.rafraichir('messages');
     });
   }
-  // Aux Caves du domaine : Nadège décharge les six palox à la place des neufs (main.js : jeu.caves)
+  // Aux Caves du domaine : Sabine décharge les six palox à la place des neufs (main.js : jeu.caves)
   deposer() {
     const j = this.j, D = MX.dialogues;
     this.occupe = true; this.scene = 'depose'; this.itin = null; j.hud.vider(); j.hud.dire(D.caves);

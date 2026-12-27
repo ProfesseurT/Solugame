@@ -344,7 +344,7 @@ vec3 cl_brume(vec3 base, vec3 d) {
   // reste EXPOSITION. Aucun uniforme de plus, aucune matière à brancher.
   // Dans une pièce éclairée par ses lampes (definirInterieur pose cl_ton : 1 dehors, 0 dedans), l'image du jour, à toute
   // heure ; la nuit reste aux fenêtres.
-  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `float cl_ton = 1.0;
+  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `float cl_ton = 1.0, cl_froid = 1.0;
 vec3 CustomToneMapping( vec3 color ) {
   float cl_nuit = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0 ) * cl_ton;
   vec3 cl_e = color * ${EXPOSITION.toFixed(2)};
@@ -359,7 +359,7 @@ vec3 CustomToneMapping( vec3 color ) {
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   color = mix( vec3( l ), color, 1.08 - 0.14 * cl_nuit );
   color += vec3( 0.026, 0.011, -0.024 ) * smoothstep( 0.4, 1.0, l );
-  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) );
+  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) * cl_froid ); // (cl_froid : 0 au fond des Caves, le ciel n'y bleuit pas les noirs)
   return saturate( color );
 }`);
   // PCF à 4 lectures, interpolées (bord d'ombre adouci sur un texel) au lieu des 17 lectures d'origine
@@ -1033,8 +1033,8 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     float hy = vPosM.y - 4.44, gz = texture(tBruit, uv * 0.017 + 0.11).a;
     if (sol && nW.y > 0.0) {
       float hum = smoothstep(0.5, 0.74, gz * 0.6 + g * 0.45);
-      k = (0.9 + 0.12 * g + 0.08 * (f - 0.5)) * mix(1.0, 0.72, hum);
-      cl_brille = 0.34 * hum;
+      k = (0.9 + 0.12 * g + 0.08 * (f - 0.5)) * mix(1.0, 0.8, hum);
+      cl_brille = 0.05 * hum;
       if (rel) cl_g += cl_gradH(f * 0.006 * (1.0 - hum), uv, 0.043) * cl_motif(0.06);
     } else {
       float lb = uv.y / 0.92, rb = floor(lb); vec2 cp = vec2(floor(uv.x / 1.55 + h21(vec2(rb, 3.0)) * 4.0), sol ? floor(uv.y / 1.55) : rb);
@@ -1785,7 +1785,7 @@ export function definirInterieur(boites) {
   };
   const corps = boites.map((b, i) => {
     if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
-    if (b.corps) return `if ( cl_k${i} < 1.0 ) {\n    ${b.corps}\n  }`; // (son calcul à elle : les Caves, souterrain.js)
+    if (b.corps) { const m = boites.map((o, k) => (o.corps === b.corps ? k : -1)).filter(k => k >= 0); return m[0] === i ? `if ( ${m.map(k => `cl_k${k} < 1.0`).join(' || ')} ) {\n    ${b.corps}\n  }` : ''; } // (son calcul à elle, une fois pour toutes ses boîtes : les Caves, souterrain.js)
     const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
     pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);

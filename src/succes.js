@@ -28,7 +28,7 @@ const LISTE = [
   // les travaux du domaine (travaux.js) : chacun la première fois, tous les six, les bilans sans faute, le nombre
   ['tv-ouillage', 'domaine'], ['tv-soutirage', 'domaine'], ['tv-palissage', 'domaine'], ['tv-lavage', 'domaine'], ['tv-caveau', 'domaine'], ['tv-colis', 'domaine'],
   ['tvTous', 'domaine'], ['tvOr', 'domaine', { paliers: [1, 3, 6] }], ['tvFaits', 'domaine', { paliers: [3, 12, 30] }],
-  ['eglise', 'village'], ['lumignon', 'village', { cache: true }], ['solumatic', 'village'], ['chateau', 'village'], ['tunnel', 'village'],
+  ['eglise', 'village'], ['lumignon', 'village', { cache: true }], ['solumatic', 'village'], ['chateau', 'village'], ['tunnel', 'village'], ['caves', 'village'], ['galerie', 'village', { cache: true }],
   ['chariot', 'village', { compte: 'chariots' }], ['velo', 'village'],
   ['kmTracteur', 'volant', { paliers: KM, km: true }], ['sport', 'volant'], ['glisse', 'volant'], ['saut', 'volant'], ['vrille', 'volant', { cache: true }],
   ['voiture', 'volant'], ['cuma', 'volant'], ['car', 'volant'], ['poteaux', 'volant', { paliers: [1, 10, 50] }], ['equipe', 'volant', { compte: 'equipes' }],

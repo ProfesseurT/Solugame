@@ -22,7 +22,7 @@
 //    la goupille ; on reste au volant.
 // 5 bis. (Teddy, 27/12/2026 : « aller chercher dans le souterrain les pallox de vin avant de les emmener à l'imprimerie »)
 //    Aux Caves du domaine, le dépôt creusé dans la falaise, au quai des Troglodytes, de l'autre côté de la Loire : on y
-//    entre attelé ; Nadège, qui tient les Caves, pose les six palox de bouteilles nues sur la remorque au chariot (charge).
+//    entre attelé ; Sabine, qui tient les Caves, pose les six palox de bouteilles nues sur la remorque au chariot (charge).
 //    Une partie d'avant : les palox étaient déjà sur la remorque au domaine, elle continue vers l'imprimerie.
 // 6. À l'imprimerie : on dételle dans la cour ; Julien, l'étiqueteur, apure le DAE dans Gamma 2 (il le dit) et rentre les
 //    palox au chariot élévateur ; la ligne tourne. L'habillage prend l'après-midi : on rentre dormir (ou six heures
@@ -58,7 +58,7 @@ const RAPPEL = 8;        // secondes au moins entre deux aides dites en route
 const BULLETIN = 25;     // secondes entre l'échantillon donné et le bulletin du labo
 const BAT = 5;           // secondes entre l'envoi du fichier et le BAT de l'imprimerie
 const HABILLER = 360;    // minutes de travail de la ligne (aux heures d'ouverture) entre le dernier palox rentré et le message de l'imprimerie (sans dormir)
-const METIER = { labo: 'labo', entrepot: 'imprimerie', salarie: 'domaine', caves: 'domaine' }; // Hélène, Julien, Marc, Nadège (clients.js : horaire)
+const METIER = { labo: 'labo', entrepot: 'imprimerie', salarie: 'domaine', caves: 'domaine' }; // Hélène, Julien, Marc, Sabine (clients.js : horaire)
 const prec = (a, b) => Math.abs(a - b) < 1e-6;
 export const nouvelleFiche = () => ({
   nom: '', millesime: '', appellation: '', lot: '', degre: null, couleur: null, ingr: new Set(), bio: false,
@@ -360,7 +360,7 @@ export class Habillage {
       else if (R.peutAtteler()) { this.atteler(); return; }
       else this.aider(HX.dialogues.timon, 'remorque');
     }
-    // aux Caves du domaine, attelé : Nadège charge les six palox (une seule fois) ; sans la remorque, elle le dit
+    // aux Caves du domaine, attelé : Sabine charge les six palox (une seule fois) ; sans la remorque, elle le dit
     if (this.prete && !this.charge && !this.livre && !this.sms) {
       const S = L.souterrain;
       if (this.attelee && this.enTracteur ? lent && j.distance(S.stock) < 7 : arrete && Math.min(j.distance(S.gardien), j.distance(S.stock)) < 5) {
@@ -447,7 +447,7 @@ export class Habillage {
       const D = HX.dialogues; j.hud.dire(!this.daeAller ? D.atteleeSansDae : this.bat === 'ok' ? (this.charge ? D.versEntrepot : D.versCaves) : this.bulletin ? D.attelee : D.atteleeAvant);
     });
   }
-  // Aux Caves du domaine : le tracteur attelé s'arrête au dépôt, on reste au volant ; Nadège monte sur son chariot, rabat la
+  // Aux Caves du domaine : le tracteur attelé s'arrête au dépôt, on reste au volant ; Sabine monte sur son chariot, rabat la
   // ridelle et pose les six palox de bouteilles nues sur la remorque (main.js : jeu.caves ; remorque.js : Navette). La scène
   // va trois fois plus vite doigt posé.
   chargerPalox() {

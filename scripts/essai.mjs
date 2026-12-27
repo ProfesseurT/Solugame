@@ -235,6 +235,8 @@
 //             tracteur de la CUMA dégagés ; la vie à 10 h (cavistes, passerelle, chariot et palettes, le tracteur qui part
 //             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
 //   rivesud   la rive d'en face, le pont des Mariniers, la falaise, la voie verte (PART=pied ou conduite : une moitié)
+//   souterrain les Caves du domaine et la galerie murée (souterrain.js, galerie.js ; PART=demarrage, pied, vehicules, train, quete : une partie ;
+//             DEFAUT=depliee|mur|roche|dehors|dessus|camera|ordre|garde : un défaut remis ; VUES=toutes : des captures seules, HEURES=)
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
@@ -4773,8 +4775,8 @@ if (scenario === 'habillage') {
         const N = CL.gens3.liste[3], C = CL.ctrl; let k = 0, haut = 0, gerbe = true; C.id = 1;
         for (; k < 60 * 200 && J.gestes.actif; k++) { CL.step(1); const n = J.caves.navette; if (n) { haut = Math.max(haut, CL.mCaves.tablier.position.y); } if (!J.auVolant) gerbe = false; }
         C.id = null; CL.step(5);
-        log.push([`Nadège charge les six palox au chariot (${Math.round(k / 60)} s doigt posé, fourches à ${haut.toFixed(2)} m), on reste au volant ; ${CL.mRem.palox.userData.vu.filter(Boolean).length} palox sur la remorque ; « ${obj()} »`, H.charge && !H.occupe && gerbe && k < 60 * 75 && haut > 1 && CL.mRem.palox.userData.vu.every(v => v) && R.attelee && H.cible === L.entrepot.depot && obj().includes('imprimerie')]);
-        CL.step(60 * 12); log.push([`Nadège redescend et revient à son poste (${N.etat})`, N.etat === 'dehors']); }
+        log.push([`Sabine charge les six palox au chariot (${Math.round(k / 60)} s doigt posé, fourches à ${haut.toFixed(2)} m), on reste au volant ; ${CL.mRem.palox.userData.vu.filter(Boolean).length} palox sur la remorque ; « ${obj()} »`, H.charge && !H.occupe && gerbe && k < 60 * 75 && haut > 1 && CL.mRem.palox.userData.vu.every(v => v) && R.attelee && H.cible === L.entrepot.depot && obj().includes('imprimerie')]);
+        CL.step(60 * 12); log.push([`Sabine redescend et revient à son poste (${N.etat})`, N.etat === 'dehors']); }
       const d = rouler(() => J.gestes.actif && H.occupe);
       const apureDit = [J.hud.ligne, ...J.hud.file].some(x => x && x.qui === 'Julien' && x.txt.includes('apure')); // (à l'arrivée : Julien apure le DAE)
       log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison${d.ok ? '' : autour()}`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);
@@ -15623,7 +15625,7 @@ if (scenario === 'embouteillage') {
   //   vin (personne ne boit) ; le camion jamais avant 9 h 30, son passage dégagé de bout en bout, les voitures le voient ; guidé,
   //   « Stop ! » trop tôt, puis au poil ; le tuyau, la pompe, la ligne, les bouteilles mal bouchées, le camion replié au bord de
   //   la route ; captures ; caves : la remorque (refusée au van), Nina charge, le camion s'en va, le pont et les Caves en conduite
-  //   assistée, Nadège range, Vitisoft et ses refus, la carte de fin, la nuit ; reprises : chaque étape enregistrée et reprise,
+  //   assistée, Sabine range, Vitisoft et ses refus, la carte de fin, la nuit ; reprises : chaque étape enregistrée et reprise,
   //   une partie finie à cinq missions, les nuits.
   // DEFAUT=tot|stop|passage|bouchon (matin), caves|refus|perdue (caves), sauve|nuit (reprises) : un défaut remis, le banc le voit
   const DEF = process.env.DEFAUT || '', PARTS = (process.env.PARTIE || 'matin,caves,reprises').split(',');
@@ -15739,7 +15741,7 @@ if (scenario === 'embouteillage') {
     await ev(() => CL.bench(1)); await capture('embouteillage-caves');
     await jouer((J, M, L, T, E, log) => {
       const C = CL.ctrl; C.id = 1; const n = T.jusqua(() => M.posee && !M.occupe, 60 * 200); C.id = null; CL.step(20);
-      log.push([`Nadège range les six palox (${Math.round(n / 60)} s) : ${CL.souterrain.neufsN} aux Caves, ${CL.mRem.palox.userData.vu.filter(Boolean).length} sur la remorque ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && CL.mRem.palox.userData.vu.every(v => !v) && T.obj().includes('notez la mise') && M.cible === L.pc]);
+      log.push([`Sabine range les six palox (${Math.round(n / 60)} s) : ${CL.souterrain.neufsN} aux Caves, ${CL.mRem.palox.userData.vu.filter(Boolean).length} sur la remorque ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && CL.mRem.palox.userData.vu.every(v => !v) && T.obj().includes('notez la mise') && M.cible === L.pc]);
       T.vide(); const r = T.rouler(() => CL.tr.pos.z < -20 && CL.tr.pos.x < -80);
       log.push([`le retour au domaine, attelé, sans demi-tour sur le quai (${r.t} s) : ${r.chocs} choc, ${r.butees} butée${r.ou}`, r.ok && r.chocs === 0 && r.butees === 0]);
       CL.tr.v = 0; CL.step(20); CL.agir(); CL.finirGeste(); CL.step(5); const pc = T.bureau();
@@ -20006,6 +20008,117 @@ if (scenario === 'faubourgs') {
   });
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.pot.etat !== 'debout' && choc.pot.fils >= 2 && choc.rev.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres du fond de l'impasse (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}), un poteau électrique de la rue des Carriers (${choc.pot.etat}, numéro ${choc.pot.k}, ${choc.pot.fils} travées et branchements) et un réverbère de la place (${choc.rev.etat}, numéro ${choc.rev.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')}) : debout, leur boîte de collision revenue`);
+}
+if (scenario === 'souterrain') {
+  // Les Caves du domaine (souterrain.js) et la galerie murée (galerie.js ; Teddy, 28/12/2026). PART=pied : le portail, la roche
+  // qui arrête et la caméra dans le vide, partout ; la colline au-dessus ; rien du dehors au fond, rien du souterrain dehors ;
+  // vehicules : le van et le tracteur attelé, en conduite assistée, entrent et ressortent des deux côtés ; train : le tour, les
+  // gens et leurs heures, la fête ; quete : de l'indice à la bouteille, la sauvegarde. DEFAUT : mur (une boîte dans la galerie
+  // d'entrée), roche (la roche n'arrête plus), dessus (la colline tombe dans la galerie), dehors (l'extérieur reste dessiné),
+  // camera (elle ne voit plus la roche), ordre (les pierres dans le désordre), garde (la quête non gardée).
+  const DEFAUT = process.env.DEFAUT || '', PART = (process.env.PART || 'demarrage,pied,vehicules,train,quete').split(','), VUES = process.env.VUES;
+  if (VUES) {
+    const L = { portail: [3, 345, 0], entree: [3, 363, 0], depot: [3, 389, 0], casiers: [-2, 409, 1.2], bureau: [-7, 393, -1.9], chais: [13, 374.5, 1.57], galerieE: [23, 405, 1.57], salle: [39, 405, 1.57], salleN: [50, 418, Math.PI], salleS: [50, 389, 0], bar: [55, 396, 1.3], gare: [-27, 404.6, -1.57], quai: [-34, 401, -1.8], voie: [-60, 396.6, -1.9], taille: [-74, 388, 2.9], carriere: [-97, 405, -1.57], puits: [-79, 437, 0.1], secrete: [150, 384.6, -1.6], goutte: [153, 386, 0.7], tresor: [101, 392, -0.7] };
+    for (const H of (process.env.HEURES || 'jour').split(',')) for (const [n, [x, z, h]] of Object.entries(L)) { if (VUES !== 'toutes' && !VUES.split(',').includes(n)) continue;
+      await ev((x, z, h, m) => { if (!CL.__s) { CL.jouer(); CL.step(20); CL.__s = 1; CL.souterrain.galerie.E.e = 5; } const J = CL.jeu, S = CL.souterrain; J.minutes = m; CL.teleporter(x, z, h); J.joueur.placer(x, z, h, 4.445); S.construire(true); CL.step(3); for (let i = 0; i < 60; i++) if (!S.vie.creer(m, true)) break; S.c.cam.pret = false; CL.step(80); }, x, z, h, { jour: 1440 + 690, soir: 1440 + 1110, fete: 3 * 1440 + 1260, nuit: 1440 + 1380 }[H]); await capture(n + '-' + H); }
+  } else {
+  await ev(DEFAUT => { CL.jouer(); CL.step(30); CL.jeu.minutes = 1440 + 690; CL.step(5); const S = CL.souterrain; if (DEFAUT === 'mur') CL.col.boite(1, 372, 5, 373).sous = 12; if (DEFAUT === 'camera') S.libre = () => 9; if (DEFAUT === 'garde') S.galerie.instantane = () => undefined;
+    window.__cam = () => { const c = CL.camera.position, P = S.plan; if (!S.ici) return ''; const d = P.creux(c.x, c.z); return c.z > P.ZF + 2 && (d < 0.12 || c.y > P.YS + P.voute(c.x, c.z) - 0.1 || c.y < P.YS + 0.3) ? `${c.x.toFixed(1)}, ${c.y.toFixed(1)}, ${c.z.toFixed(1)} (${d.toFixed(2)})` : ''; };
+    // aller à pied, au clavier, d'un point à l'autre ; la roche et la caméra relevées à chaque image
+    window.__marche = (P, max = 900) => { const p = CL.jeu.joueur.pos, ct = CL.ctrl, F = { roche: 0, cam: [], n: 0 }; for (const [x, z] of P) { let i = 0; while (Math.hypot(p.x - x, p.z - z) > 0.7 && i++ < max) { const h = Math.atan2(x - p.x, z - p.z); CL.cam.yaw = h; ct.ky = -1; CL.step(1); F.n++; if (S.ici && S.plan.creux(p.x, p.z) < 0.15) F.roche++; const m = window.__cam(); if (m) F.cam.push(m); } if (i >= max) { F.bloque = `${p.x.toFixed(1)}, ${p.z.toFixed(1)} vers ${x}, ${z}`; break; } } ct.ky = 0; CL.step(10); F.x = p.x; F.z = p.z; F.y = p.y; return F; };
+  }, DEFAUT);
+  if (PART.includes('demarrage')) {
+    // le temps « prêt » à froid, au format téléphone (28/12/2026 : les lampes des Caves dépliées dans toutes les matières le
+    // bloquaient plus de trois minutes) : un Chrome neuf, chaque shader rendu unique (rien du cache de Metal) ; contre la même
+    // page sans le calcul des lampes, entrelacés. DEFAUT=depliee : le calcul répété douze fois dans chaque shader.
+    const pp = (await import('puppeteer-core')).default, un = async mode => {
+      const b = await pp.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 600000, args: ['--use-angle=metal', '--enable-gpu', '--allow-file-access-from-files'] });
+      try {
+        const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+        await p.evaluateOnNewDocument((r, mode) => { const P = WebGL2RenderingContext.prototype, o = P.shaderSource; window.__caves = 0; P.shaderSource = function (s, t) {
+          t = t.replace(/cl_a = (cl_caves\([^;]*\));/, (m, c) => { window.__caves++; return mode === 'sans' ? '' : mode === 'depliee' ? m + Array.from({ length: 12 }, (_, k) => ` cl_a += ${c.replace('cl_pm', `cl_pm + ${(k + 1) / 10}`)} * 0.0001;`).join('') : m; });
+          const i = t.lastIndexOf('}'), k = (900000 + r).toFixed(2), aj = /gl_FragColor/.test(t) ? `gl_FragColor.r += step(${k}, gl_FragCoord.x);` : /gl_Position/.test(t) ? `gl_Position.x += step(${k}, abs(gl_Position.x));` : ''; if (aj && i > 0) t = t.slice(0, i) + aj + t.slice(i); return o.call(this, s, t); }; }, Math.floor(Math.random() * 90000), mode);
+        const t0 = Date.now(); await p.goto(page.url().split('?')[0] + '?meteo=beau'); await p.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 600000, polling: 50 }); return [Date.now() - t0, await p.evaluate(() => window.__caves)];
+      } finally { await b.close(); }
+    };
+    const avec = [], sans = []; let n = 0; for (let i = 0; i < 3; i++) for (const m of i % 2 ? ['sans', ''] : ['', 'sans']) { const [t, k] = await un(m || (DEFAUT === 'depliee' ? 'depliee' : '')); (m ? sans : avec).push(t); n = k; }
+    const med = L => [...L].sort((a, b) => a - b)[1] / 1000, a = med(avec), z = med(sans); ok(n > 10 && a < z * 1.2 && a < 40, `prêt à froid, au format téléphone : ${a.toFixed(1)} s, contre ${z.toFixed(1)} s sans les lampes des Caves (${n} shaders les portent ; ${avec.map(t => (t / 1000).toFixed(1)).join(', ')} contre ${sans.map(t => (t / 1000).toFixed(1)).join(', ')})`);
+  }
+  if (PART.includes('pied')) {
+    const r = await ev(DEFAUT => {
+      const o = [], J = CL.jeu, S = CL.souterrain, P = S.plan, p = J.joueur.pos, RL = CL.relief, ct = CL.ctrl;
+      try {
+        CL.teleporter(3, 344, 0); CL.step(20); const ferme = S.k; const a = __marche([[3, 352], [3, 366], [3, 384]]); const ouvert = a.z > 383; CL.step(200);
+        if (DEFAUT === 'dehors') { S.c.isoler(false); }
+        o.push([`le portail fermé (${ferme}), il s'ouvre, on entre à pied, au clavier (${a.x.toFixed(1)}, ${a.z.toFixed(1)})${a.bloque ? ' ; BLOQUÉ ' + a.bloque : ''} ; il se referme (${S.k})`, ferme === 0 && ouvert && S.k === 0]);
+        const noms = []; CL.scene.traverseVisible(q => { if (q.isMesh && !/souterrain|galerie/.test(q.name + (q.parent?.name || ''))) noms.push(q.name || q.parent?.name || '?'); }); const nb = CL.scene.children.filter(q => q.visible).length;
+        o.push([`au fond, l'extérieur n'est plus dans la scène (${nb} objets restent${nb > 30 ? ' : ' + noms.slice(0, 6).join(', ') : ''})`, S.isole && nb < 60]);
+        // le tour des salles : dépôt, chais, salle des fêtes, gare
+        const T = __marche([[-3.6, 392], [-6.6, 405], [3, 417.6], [12.6, 405], [18.8, 392], [18.8, 378], [22, 374.5], [18.8, 378], [18.8, 390], [22.4, 405], [38, 405], [50, 405], [50, 396], [60, 403.6], [60, 407], [38, 405], [12.6, 405], [3, 417.4], [-6.6, 405], [-20, 404.5], [-28, 405], [-33.2, 402.6], [-36, 401.6], [-41.4, 400.6]]);
+        o.push([`le tour des salles à pied (${T.n} images) : jamais dans la roche (${T.roche})${T.bloque ? ' ; BLOQUÉ ' + T.bloque : ''} ; sur le quai de bois (${(T.y - P.YS).toFixed(2)})`, !T.bloque && !T.roche && Math.abs(T.y - P.YS - 0.24) < 0.06]);
+        const C = [...a.cam, ...T.cam]; o.push([`la caméra jamais dans la roche ni au-dessus de la voûte${C.length ? ' : ' + C.length + ' images, ' + C.slice(0, 4).join(' ; ') : ''}`, !C.length]);
+        // la roche arrête, de partout ; tourner la caméra contre un mur
+        let sorti = 0, camM = 0; for (const [n, s] of Object.entries(P.SALLES)) { const x = s.pts ? s.pts[3][0] : s.r ? s.x : (s.x0 + s.x1) / 2, z = s.pts ? s.pts[3][1] : s.r ? s.z : (s.z0 + s.z1) / 2; if (n === 'entree') continue; for (let k = 0; k < 6; k++) { CL.teleporter(x, z, k); J.joueur.placer(x, z, k, P.YS); CL.step(2); if (DEFAUT === 'roche') S.c.monde.creuxOff = true; for (let i = 0; i < 16; i++) { CL.cam.yaw = k * 1.05; ct.ky = -1; CL.step(10); if (i % 4 === 0 && window.__cam()) camM++; } ct.ky = 0; if (DEFAUT === 'roche' && k === 3) p.x += 60; if (P.creux(p.x, p.z) < 0.1) sorti++; } }
+        o.push([`contre chaque paroi, dans six directions : elle arrête (${sorti} sorties), la caméra dans le vide (${camM})`, !sorti && !camM]);
+        // dehors : la colline au-dessus, à pied ; rien du souterrain
+        CL.teleporter(3, 344, Math.PI); CL.step(200); const g0 = S.g.visible; let tombe = 0, haut = 99; for (const [x, z] of [[3, 372], [3, 405], [50, 405], [-40, 405], [-104, 405], [150, 385]]) { CL.teleporter(x, z, 0); J.joueur.placer(x, z, 0, RL.terrain(x, z)); CL.step(30); const y = DEFAUT === 'dessus' ? 4.4 : p.y; haut = Math.min(haut, y); if (y < P.HAUT || S.ici || S.g.visible) tombe++; }
+        o.push([`dehors, le souterrain n'est pas dessiné (${g0}) ; sur la colline au-dessus des salles on reste dessus (au plus bas ${haut.toFixed(1)} m, ${tombe} chute)`, !g0 && !tombe]);
+        CL.teleporter(3, 384, Math.PI); J.joueur.placer(3, 384, Math.PI, P.YS); CL.step(10); const s = __marche([[3, 360], [3, 346]]); o.push([`on ressort à pied (${s.z.toFixed(1)}), l'extérieur est là (${CL.scene.children.length} objets)`, !s.bloque && !S.isole && !S.ici]);
+        const rp = S.L.reperes[0]; o.push([`le GPS connaît le portail (« ${rp.nom} »)`, J.lieux.loire.reperes.some(q => q.id === rp.id) || JSON.stringify(CL.gps?.lieux || J.gps?.lieux || []).includes(rp.nom)]);
+      } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
+      return o;
+    }, DEFAUT); for (const [m, c] of r) ok(c, m);
+  }
+  if (PART.includes('vehicules')) for (const g of ['van', 'tracteur']) {
+    const r = await ev(g => {
+      const J = CL.jeu, M = CL.mission, ct = CL.ctrl, L = J.lieux.souterrain, S = CL.souterrain, o = [], A = CL.attelage, zq = x => CL.relief.zLevee(x) + 121.4; J.minutes = 1440 + 690;
+      if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); } CL.remonter(g); const tr = CL.tr; tr.placer(80, zq(80), -Math.PI / 2); CL.step(3); if (g === 'tracteur') { A.poser(87.2, zq(87.2), -Math.PI / 2); CL.mRem.groupe.visible = true; A.atteler(tr); A.aligner(); }
+      for (const [nom, c] of [['entre jusqu\'au dépôt', L.stock], ['ressort vers l\'ouest', { x: -90, z: zq(-90) }]]) {
+        const pts = J.reseau.itineraire(tr.pos, c); Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, ch = 0, cam = 0, arret = 0, ou = ''; ct.id = 1; ct.jx = 0; ct.jy = 0; for (let i = 0; i < 60 * 80; i++) { CL.step(1); t++; const q = tr.pos; if (tr.chocVu > 0.15 || (A.attelee && A.bute)) { ch++; ou = ou || `${q.x.toFixed(1)}, ${q.z.toFixed(1)}`; } if (window.__cam()) cam++; arret = Math.abs(tr.v) < 0.2 ? arret + 1 : 0; if (Math.hypot(q.x - c.x, q.z - c.z) < 9 && arret > 40) break; }
+        ct.id = null; CL.step(20); delete M.route; delete M.cible; const d = Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z); o.push([`${g === 'van' ? 'le van' : 'le tracteur attelé'} ${nom}, en conduite assistée : ${Math.round(t / 60)} s, à ${d.toFixed(1)} m, ${ch} choc${ou ? ' (' + ou + ')' : ''}, la caméra dans la roche ${cam} fois`, d < 10 && !ch && !cam]); }
+      if (g === 'tracteur' && A.attelee) A.deteler?.(); return o;
+    }, g); for (const [m, c] of r) ok(c, m);
+  }
+  if (PART.includes('train')) {
+    const r = await ev(() => {
+      const o = [], J = CL.jeu, S = CL.souterrain, V = S.vie, P = S.plan, p = J.joueur.pos; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      const la = (x, z, h, m) => { J.minutes = m; CL.teleporter(x, z, h); J.joueur.placer(x, z, h, P.YS); S.construire(true); CL.step(5); for (let i = 0; i < 60; i++) if (!V.creer(m, true)) break; CL.step(60); }, vus = f => V.gens.filter(g => g.p.m.groupe.visible && f(g)).length;
+      try {
+        la(-41.4, 400.6, Math.PI, 1440 + 690); CL.step(5); J.joueur.placer(-43, 400.5, Math.PI, P.YS + 0.24); CL.step(5); const n = vus(g => g.F.mode === 'train');
+        o.push([`à 11 h 30, au quai : « ${S.offre?.txt} » ; dans le train ${n} personnes (conducteur, guide, visiteurs)`, /train/i.test(S.offre?.txt || '') && n >= 5]);
+        CL.agir(); let i = 0, cam = [], dans = 0, arrets = 0, v0 = 0; while (!V.tour && i++ < 10) CL.step(1); for (i = 0; V.tour && i < 60 * 220; i++) { CL.step(1); const m = window.__cam(); if (m) cam.push(m); if (P.creux(p.x, p.z) < 0.2 && V.tour?.t > 0) dans++; if (v0 > 0.1 && V.v <= 0.1) arrets++; v0 = V.v; }
+        o.push([`le tour : ${Math.round(i / 60)} s, ${arrets} arrêts devant les tableaux et au quai ; le train et la caméra jamais dans la roche (${dans}, ${cam.length}${cam.length ? ' : ' + cam.slice(0, 4).join(' ; ') : ''})`, !V.tour && arrets >= 3 && !dans && !cam.length]);
+        CL.step(5); o.push([`on redescend sur le quai de bois (${p.x.toFixed(1)}, ${p.z.toFixed(1)}, à ${(p.y - P.YS).toFixed(2)}), debout`, !J.joueur.assis && Math.abs(p.y - P.YS - 0.24) < 0.06]);
+        CL.step(60); CL.agir(); for (i = 0; i < 300; i++) CL.step(1); const monte = !!V.tour; V.quitter(); CL.step(30); o.push([`Échap : on redescend tout de suite (${monte}, ${!V.tour})`, monte && !V.tour && !J.joueur.assis]);
+        la(-41.4, 400.6, Math.PI, 1440 + 1200); J.joueur.placer(-43, 400.5, Math.PI, P.YS + 0.24); CL.step(5); const n2 = vus(g => g.F.salle === 'gare'); CL.agir(); CL.step(30); o.push([`à 20 h un mercredi, la gare est fermée : personne (${n2}), on ne monte pas`, !n2 && !V.tour]);
+        la(50, 404, Math.PI, 3 * 1440 + 1260); CL.step(200); const d = vus(g => g.F.fete), f = S.fete; la(50, 404, Math.PI, 1440 + 1260); CL.step(400); o.push([`la fête du vendredi à 21 h : ${d} personnes, la lumière (${f.toFixed(2)}) ; un mercredi, personne (${vus(g => g.F.fete)}, ${S.fete.toFixed(2)})`, d >= 7 && f > 0.4 && !vus(g => g.F.fete) && S.fete < 0.05]);
+        la(-8, 392, -1.5, 1440 + 690); o.push([`le gardien et le caviste au dépôt (${vus(g => g.F.fiche)}) ; « ${S.offre?.txt} »`, vus(g => g.F.fiche) >= 1 && /parler/i.test(S.offre?.txt || '')]);
+      } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
+      return o;
+    }); for (const [m, c] of r) ok(c, m);
+  }
+  if (PART.includes('quete')) {
+    const r = await ev(DEFAUT => {
+      const o = [], J = CL.jeu, S = CL.souterrain, Q = S.galerie, L = Q.lieux, P = S.plan, p = J.joueur.pos, YS = P.YS; if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); }
+      const la = (x, z, h, y = YS) => { CL.teleporter(x, z, h); J.joueur.placer(x, z, h, y); CL.step(12); }, fini = () => { CL.finirGeste(); CL.step(30); }, faire = () => { const t = S.offre?.txt || ''; CL.agir(); CL.step(6); return t; };
+      try {
+        J.minutes = 1440 + 690; const rien = Q.carte(); la(-8.6, 391.4, -1.5); S.construire(true); for (let i = 0; i < 60; i++) if (!S.vie.creer(J.minutes, true)) break; CL.step(30); const t0 = faire(); o.push([`Basile raconte (« ${t0} ») : la quête commence (${Q.E.e}), une ligne dans Missions (avant : ${rien.length} signes, après : ${Q.carte().length})`, !!Q.E.i.basile && Q.E.e === 1 && !rien && Q.carte().length > 80]);
+        la(L.BORNE.x, L.BORNE.z - 1.1, 0); const t1 = faire(); la(L.PUITS.x, L.PUITS.z - 0.9, 0); CL.step(30); const t2 = faire(); Q.indice('cave'); o.push([`les trois indices : la borne (« ${t1} »), le puits (« ${t2} »), la cave`, ['quai', 'puits', 'cave'].every(k => Q.E.i[k])]);
+        // le mur : dans le désordre, puis dans l'ordre
+        const pousser = l => { for (const s of l) { la(L.signeX(L.SIGNES.indexOf(s)), L.ZM - 0.8, 0); faire(); } }; pousser(['soleil', 'marteau', 'goutte']); fini(); const e0 = Q.E.e; Q.but.fill(0); CL.step(60); pousser(DEFAUT === 'ordre' ? ['grappe', 'goutte', 'marteau'] : L.ORDRE); for (let i = 0; i < 240; i++) CL.step(1);
+        o.push([`les pierres : dans le désordre rien (${e0}) ; dans l'ordre le mur s'ouvre (${Q.E.e}), on est derrière (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), à la lampe (${J.joueur.telephone})`, e0 === 1 && Q.E.e === 2 && S.ici && p.z > 366 && J.joueur.telephone]);
+        const m1 = __marche([[196, 370], [191, 375], [180, 377], [169, 383], [158, 386.4]]), m2 = __marche([[150, 384.6], [141, 382]], 200); o.push([`la traversée dans le noir${m1.bloque ? ' ; BLOQUÉ ' + m1.bloque : ''}, la grille arrête (${m2.x.toFixed(1)}) ; caméra ${m1.cam.length + m2.cam.length}, roche ${m1.roche + m2.roche}`, !m1.bloque && !!m2.bloque && m2.x > 144 && !m1.cam.length && !m2.cam.length && !m1.roche]);
+        const an = i => { la(L.ANNEAUX[i][0], L.ANNEAUX[i][1] - 1.1, 0); return faire(); }; const ta = an(0), e1 = Q.E.e; an(L.EAU); CL.step(150); o.push([`les anneaux (« ${ta} ») : le mauvais ne fait rien (${e1}), celui de l'eau lève la grille (${Q.E.e})`, e1 === 2 && Q.E.e === 3]);
+        const m3 = __marche([[150, 385], [144, 383], [132, 378.6], [120, 381], [110, 389], [101, 392.4], [98.4, 393.9]]); const tc = faire(), [nx, nz, nc] = L.niche(L.NICHES - 1); const m4 = __marche([[96, 394], [nx + Math.sin(nc) * 1.1, nz + Math.cos(nc) * 1.1]]); const tp = faire(); o.push([`la salle des niches${m3.bloque ? ' ; BLOQUÉ ' + m3.bloque : ''}${m4.bloque ? ' ; BLOQUÉ ' + m4.bloque : ''} : « ${tc} », « ${tp} » ; la quête finie (${Q.E.e}), le succès (${CL.succes?.a?.('galerie') ?? 'sans objet'})`, Q.E.e === 5]);
+        const m5 = __marche([[96, 392.8], [86, 391], [76, 385.6], [69, 383.6], [65, 383.4], [61.6, 383.6]]); o.push([`le panneau ouvre derrière la scène (${m5.x.toFixed(1)}, ${m5.z.toFixed(1)} ; ${P.salleDe(p.x, p.z)})${m5.bloque ? ' ; BLOQUÉ ' + m5.bloque : ''} ; la lampe rangée (${J.joueur.telephone})`, !m5.bloque && P.salleDe(p.x, p.z) === 'salle' && !J.joueur.telephone]);
+        const g = Q.instantane(); Q.E = { e: 0, i: {} }; Q.reprendre(JSON.parse(JSON.stringify(g || null))); const m = JSON.stringify(CL.mondeBouge.instantane() || {}); o.push([`gardée (${JSON.stringify(g)}) et reprise (${Q.E.e}), avec le monde`, Q.E.e === 5 && m.includes('"gl"')]);
+        for (const x of [null, 3, { e: 'x' }, { e: 99, i: 'non' }]) Q.reprendre(x); o.push([`une sauvegarde abîmée ne casse rien (${Q.E.e})`, Q.E.e >= 0 && Q.E.e <= 5]);
+      } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
+      return o;
+    }, DEFAUT); for (const [m, c] of r) ok(c, m);
+  }
+  }
 }
 if (scenario === 'rivesud') {
   // La rive d'en face, le pont des Mariniers, la falaise, la voie verte (rivesud.js ; Teddy, 27/12/2026). Chaque façade est

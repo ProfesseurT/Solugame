@@ -340,7 +340,7 @@ export class CaveVisite {
   get presPierre() { return this.dedans && this.pres(this.L.pierre.devant, 1.5); }
   agir() {
     if (this.porteDedans) { this.passer(false); return true; }
-    if (this.presPierre) { this.lu = true; this.c.hud.dire([{ qui: '', txt: TXT.phrase }]); return true; }
+    if (this.presPierre) { this.lu = true; this.c.hud.dire([{ qui: '', txt: TXT.phrase }]); this.c.jeu.galerie?.indice('cave'); return true; }
     if (this.dedans) return true;
     if (this.porteDehors) { this.passer(true); return true; }
     return false;

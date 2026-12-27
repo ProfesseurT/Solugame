@@ -1,0 +1,165 @@
+// La vie des Caves du domaine (souterrain.js) : ceux qui y sont, le petit train des carriers, la fête du vendredi et du
+// samedi soir. Tout ne vit que quand on y est (S.quand, appelé par Souterrain.maj) ; les gens arrivent un à un, une étape
+// de fabrication par image. Le train : la courbe de la voie (souterrain-decor.js : surVoie) pour la locomotive, ses voitures
+// et la caméra ; à bord, une étape sans fin de gestes.js (gestes.actif : ni étiquette, ni sauvegarde pendant le tour).
+import * as THREE from 'three';
+import { Pieton } from './pieton.js';
+import { persoPas, tirerApparence } from './perso.js';
+import { SOUTERRAIN as TX } from './textes.js';
+import { borne, lisse, hasard, heureDe, jourDe, jourSemaine, ouvert, versAngle, amortir as lisser, angle } from './outils.js';
+import { YS, POINTS, creux, salleDe } from './souterrain-plan.js';
+import { COURBE, surVoie, train } from './souterrain-decor.js';
+import { succes } from './succes.js';
+
+const LIBRE = { resoudre: () => false, rangs: () => false };
+export const enFete = m => { const j = jourSemaine(jourDe(m)); return (j === 5 || j === 6) && ouvert(m, 'cavesFete'); };
+export const trainOuvert = m => ouvert(m, 'caves');
+const deJour = m => { const h = heureDe(m); return h >= 420 && h < 1200; };
+// la gare : la tête du train arrêté, sur la courbe ; les voitures derrière elle ; les sièges (leur place dans la voiture)
+const S0 = 13.6, ECART = 2.6, BANCS = [[-0.26, -0.64], [0.26, -0.64], [-0.26, 0.34], [0.26, 0.34]], ASSISE = 1.02, PLANCHER = 0.57;
+const QUAI = { x: -43.2, z: 400.2 }; // (où l'on monte et où l'on descend)
+// les arrêts devant les tableaux : l'abscisse de la courbe au plus près, ce qu'on regarde, ce que dit la guide
+const PRES = (x, z) => { let m = 1e9, s = 0; const o = { x: 0, z: 0, h: 0 }; for (let u = 0; u < COURBE.l; u += 0.5) { surVoie(u, o); const d = Math.hypot(o.x - x, o.z - z); if (d < m) { m = d; s = u; } } return s; };
+export const ARRETS = [{ id: 'taille', s: PRES(-76, 388.6) + 2.6, vise: [-76.5, 1.3, 382.6] }, { id: 'carriere', s: PRES(-105.6, 403.6) + 2.6, vise: [-109.4, 1.8, 406] }, { id: 'puits', s: PRES(-79, 436.2) + 2.6, vise: [-78, 1.1, 441.4] }];
+// les plans fixes : entre deux abscisses de la locomotive, où la caméra est posée (toujours dans le vide)
+const PLANS = [{ a: S0 + 0.5, b: S0 + 13, x: -41.6, y: 2.5, z: 403.6 }, { a: ARRETS[1].s - 13, b: ARRETS[1].s - 3.5, x: -98.4, y: 3.6, z: 407 }, { a: COURBE.l - 22, b: COURBE.l + 6, x: -36.2, y: 2.6, z: 402.6 }];
+
+const o1 = { x: 0, z: 0, h: 0 }, o2 = { x: 0, z: 0, h: 0 }, vp = new THREE.Vector3(), vr = new THREE.Vector3(), vt = new THREE.Vector3();
+
+export class VieSouterrain {
+  constructor(S) {
+    this.S = S; const c = this.c = S.c; this.g = new THREE.Group(); this.g.name = 'souterrain : ceux qui y sont'; this.g.userData.toujours = true; S.g.add(this.g);
+    this.gens = []; this.t = 0; this.s = S0; this.v = 0; this.tour = null; this.auto = 25; this.kFete = 0; this.tGoutte = 1; this.r = hasard(2812); this.T = null; this.offre = null; this.nBulle = 0; this.tBulle = 3;
+    this.etq = c.hud.action(''); this.arret = 0; this.fait = 0;
+    this.fiches = this.plan(); S.quand.push((dt, ego, ici) => this.maj(dt, ego, ici));
+  }
+  // qui est là, où, quand ; mode : debout, marche (pts), train (voiture, banc), danse, table
+  plan() {
+    const G = TX.gens, L = [], jour = deJour, tr = trainOuvert, f = enFete, U = { tenue: 'chemise', haut: '#efe6d3', col: '#efe6d3', bas: '#3a3a40', tablier: '#5b2a2a' };
+    L.push({ salle: 'depot', quand: jour, mode: 'debout', ...POINTS.gardien, fiche: G.gardien, id: 'gardien', ap: { femme: false, aine: true, chapeau: 'casquette', barbe: true }, o: { tenue: 'pull', haut: '#4a5a4a', bas: '#4a4038', chapeau: 'casquette' } });
+    L.push({ salle: 'chais', quand: jour, mode: 'marche', pts: [[15.5, 371.2, 0], [23.6, 371.4, 0], [24.8, 375.8, Math.PI / 2], [17.4, 378.6, Math.PI]], fiche: G.caviste, id: 'caviste', ap: { femme: true }, o: { tenue: 'chemise', haut: '#5c7f8c', bas: '#33333a', tablier: '#2f4a40' } });
+    L.push({ salle: 'gare', quand: tr, mode: 'debout', x: -31.6, z: 393.3, h: 0, fiche: G.accueil, id: 'accueil', ap: { femme: true }, o: U });
+    L.push({ salle: 'gare', quand: tr, mode: 'train', car: 0, x: 0, z: -0.62, y: 1.0, plancher: 0.55, h: 0, fiche: G.conducteur, id: 'conducteur', ap: { femme: false }, o: { tenue: 'chemise', haut: '#2f4a6b', bas: '#26303f', chapeau: 'casquette' } });
+    L.push({ salle: 'gare', quand: tr, mode: 'train', car: 1, banc: 2, fiche: G.guide, id: 'guide', ap: { femme: true }, o: { ...U, tablier: undefined } });
+    for (const [car, banc] of [[2, 0], [2, 1], [2, 3], [3, 0], [3, 2]]) L.push({ salle: 'gare', quand: tr, mode: 'train', car, banc, visiteur: true });
+    for (const pts of [[[-47.4, 403, Math.PI / 2], [-49, 409.6, 2], [-44, 412.6, 0.4]], [[-36, 394, Math.PI], [-44, 393.6, Math.PI], [-39.8, 402.4, 0]]]) L.push({ salle: 'gare', quand: tr, mode: 'marche', pts, visiteur: true });
+    for (const [x, z, h, s] of [[46.2, 392.4, 0.8, 1], [47.4, 393.4, -2.3, 1], [52.6, 392, 0.3, 2], [53.6, 393.6, -2.4, 5], [50, 396.4, 3.1, 0], [48.6, 397.2, 2.3, 2], [55.4, 396.8, -1.6, 5], [45, 397, 1.5, 4]]) L.push({ salle: 'salle', quand: f, mode: 'danse', x, z, h, style: s, fete: true });
+    for (const [t, z, s] of [[1, 411, -1], [1, 411.8, 1], [1, 413.4, -1], [2, 412.6, 1], [2, 415, -1], [2, 415.6, 1]]) L.push({ salle: 'salle', quand: f, mode: 'table', x: [41.6, 47, 53, 58.4][t] + s * 0.82, z, h: s > 0 ? -Math.PI / 2 : Math.PI / 2, fete: true });
+    L.push({ salle: 'salle', quand: f, mode: 'debout', x: 62.2, z: 396.4, h: -Math.PI / 2, fiche: G.bar, id: 'bar', ap: { femme: false }, o: { ...U, tablier: '#1d1d1d' } });
+    L.push({ salle: 'salle', quand: f, mode: 'danse', x: 50, z: 383.9, h: 0, style: 4, fete: true });
+    return L;
+  }
+  // une étape de fabrication par image, ceux qu'il faut maintenant d'abord
+  creer(m, tout) {
+    const F = this.enCours || this.fiches.find(f => !f.g && f.quand(m) && (this.c.bas ? !(f.fete && this.fiches.indexOf(f) % 2) : true)); if (!F) return false;
+    if (!this.enCours) { this.enCours = F; const i = this.fiches.indexOf(F), r = hasard(9100 + i * 37), a = tirerApparence(r, { hiver: false, actif: !F.visiteur, ...(F.mode === 'train' || F.mode === 'table' ? { assis: true } : {}), ...F.ap }), H = ['#7a4b5a', '#4f6f7a', '#8a7a4a', '#5a6a4a', '#94593f', '#4a4f6a'], B = ['#33333a', '#4a4038', '#2e3a4a']; F.it = persoPas({ haut: H[i % 6], bas: B[i % 3], ...a, ...(F.o || {}) }); }
+    let r = F.it.next(); while (tout && !r.done) r = F.it.next(); if (!r.done) return true;
+    this.enCours = null; const p = new Pieton(r.value), g = { p, F, etq: this.c.hud.etiquette('', 'bulle'), i: 0, k: 0, at: 0, ph: this.fiches.indexOf(F) * 1.3 }; F.g = g; p.m.maillage.castShadow = false; this.g.add(p.m.groupe); this.gens.push(g);
+    p.pos.y = YS;
+    if (F.mode === 'train') { p.passager = true; p.assis = true; } else if (F.mode === 'table') { p.passager = true; p.assis = true; p.y0 = YS; p.siege = 0.48; p.h = F.h; p.m.groupe.position.set(F.x, YS - 0.34 + 0.02, F.z); p.m.groupe.rotation.y = F.h; p.pos.set(F.x, YS, F.z); }
+    else if (F.mode === 'marche') p.placer(F.pts[0][0], F.pts[0][1], F.pts[0][2], YS); else p.placer(F.x, F.z, F.h, F.z < 386 && F.salle === 'salle' ? YS + 0.9 : YS);
+    if (F.mode === 'danse') p.danse = { s: F.style, b: 0, a: 1, d: 0.8, sc: F.style, sp: F.style, k: 1 };
+    this.c.finir?.(p.m.groupe); return true;
+  }
+  siege(car, banc) { return BANCS[banc]; }
+  // où est la voiture k (0 : la locomotive) quand la tête du train est en s
+  voiture(k, o) { return surVoie(this.s - ECART * k, o); }
+  // assis dans le train : p posé dans la voiture, tourné comme elle
+  poserSiege(p, car, x, z, y, plancher, dt, t) {
+    const q = this.voiture(car, o1), co = Math.cos(q.h), si = Math.sin(q.h), X = q.x + x * co + z * si, Z = q.z - x * si + z * co;
+    p.y0 = YS + plancher; p.siege = y - plancher; p.h = p.hv = q.h; const g = p.m.groupe; g.position.set(X, YS + plancher - 0.34, Z); g.rotation.set(0, q.h, 0); p.sync(dt, t); p.pos.set(X, YS, Z);
+  }
+  maj(dt, ego, ici) {
+    const S = this.S, c = this.c, m = c.jeu.minutes; this.t += dt; const t = this.t;
+    if (S.pret < 9) return;
+    if (!this.T) { this.T = train(); for (const x of [this.T.loco, ...this.T.voitures]) { this.g.add(x); } this.poserTrain(); }
+    this.g.visible = ici; if (!ici) { if (this.etqVue) this.offrir(null); if (this.son) { this.son = false; c.son.grotte(0); if (this.sono) { this.sono = false; c.son.sono(0); } } S.fete = 0; this.kFete = 0; return; }
+    this.creer(m);
+    const salle = S.salle, vu = VOIT[salle] || salle, fete = enFete(m), ouvre = trainOuvert(m);
+    // la lumière et la musique de la fête
+    this.kFete += ((fete ? 1 : 0) - this.kFete) * lisser(dt, 0.8); S.fete = this.kFete < 0.02 ? 0 : this.kFete * (0.8 + 0.14 * Math.sin(t * 2.1));
+    { const kS = fete ? (salle === 'salle' ? 1 : salle === 'galerieE' ? 0.55 : salle === 'depot' ? 0.22 : 0) : 0; if (kS > 0 || this.sono) { this.sono = kS > 0; c.son.sono(kS, 1); if (kS > 0 && Math.random() < dt * 0.7) c.son.foule?.(kS, 12); } }
+    this.son = true; c.son.grotte(1, salle === 'salle' || salle === 'carriere' ? 1 : salle === 'depot' || salle === 'gare' ? 0.6 : 0);
+    if ((this.tGoutte -= dt) <= 0) { this.tGoutte = 1.6 + Math.random() * (salle === 'puits' || salle === 'goutte' || salle === 'secrete' ? 2.2 : 9); if (!(fete && salle === 'salle')) c.son.jouer('goutte'); }
+    this.rouler(dt, t, ego, ouvre);
+    const j = c.jeu.joueur, bt = c.son.battement?.() ?? -1, beat = bt >= 0 ? bt : t * 1.9; let pres = null, dp = 2.6;
+    for (const g of this.gens) {
+      const F = g.F, p = g.p, la = F.quand(m), d = Math.hypot(p.pos.x - c.camera.position.x, p.pos.z - c.camera.position.z), meme = F.mode === 'train' ? VUE_TRAIN.has(salle) : (vu.includes?.(F.salle) || F.salle === salle);
+      const v = la && meme && d < 60; if (p.m.groupe.visible !== v) p.m.groupe.visible = v; if (!v) continue;
+      const dj = Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z), proche = dj < 4.5 && !c.jeu.auVolant; p.regard = proche && F.mode !== 'danse' ? (g.reg || (g.reg = { x: 0, y: 0, z: 0 })) : null; if (p.regard) { g.reg.x = j.pos.x; g.reg.y = j.pos.y + 1.6; g.reg.z = j.pos.z; }
+      if (F.mode === 'train') this.poserSiege(p, F.car, F.banc === undefined ? F.x : BANCS[F.banc][0], F.banc === undefined ? F.z : BANCS[F.banc][1], F.y || ASSISE, F.plancher || PLANCHER, dt, t);
+      else if (F.mode === 'marche') this.marcher(g, dt, t, proche && dj < 2.4);
+      else { if (F.mode === 'danse') { p.danse.b = beat + g.ph * 0.02; } else if (F.mode === 'debout' && proche && dj < 3) p.h = versAngle(p.h, Math.atan2(j.pos.x - p.pos.x, j.pos.z - p.pos.z), dt * 2.5); else if (F.mode === 'debout') p.h = versAngle(p.h, F.h, dt * 1.5); p.sync(dt, t); }
+      if (g.etq.vu) c.hud.placer(g.etq, p.pos.x, p.m.groupe.position.y + (p.assis ? 1.95 : 2.2), p.pos.z, true);
+      if (F.fiche && dj < dp && !this.tour) { dp = dj; pres = g; }
+    }
+    if ((this.tBulle -= dt) <= 0) { this.tBulle = 7; const L = this.gens.filter(g => !g.F.fiche && g.p.m.groupe.visible && Math.hypot(g.p.pos.x - j.pos.x, g.p.pos.z - j.pos.z) < 9); if (L.length && !this.tour) { const g = L[this.nBulle % L.length], D = g.F.fete ? TX.gens.fete : TX.gens.visiteurs; c.hud.bulle(g.etq, D[this.nBulle++ % D.length], 3); } }
+    this.chercher(pres, ouvre, fete);
+  }
+  marcher(g, dt, t, arret) {
+    const p = g.p, P = g.F.pts, q = P[g.k], dx = q[0] - p.pos.x, dz = q[1] - p.pos.z, d = Math.hypot(dx, dz);
+    if (arret || d < 0.2) { if (d < 0.2) { g.at += dt; if (!arret) p.h = versAngle(p.h, q[2], dt * 3); if (g.at > 6 + g.ph % 5) { g.at = 0; g.k = (g.k + 1) % P.length; } } p.update(dt, 0, 0, 0, false, LIBRE, t); return; }
+    // (les piliers et les voies de la gare : on contourne la roche)
+    let ux = dx / d, uz = dz / d; if (creux(p.pos.x + ux * 0.8, p.pos.z + uz * 0.8) < 0.5) { const k = uz; uz = -ux; ux = k; } p.update(dt, ux, uz, 1, false, LIBRE, t, Math.min(1.0, 0.3 + d));
+  }
+  poserTrain() { const L = [this.T.loco, ...this.T.voitures]; L.forEach((x, k) => { const q = this.voiture(k, o1); x.position.set(q.x, YS, q.z); x.rotation.y = q.h; x.updateMatrixWorld(true); }); }
+  // la vitesse : 2,8 m/s, au pas devant les tableaux, arrêté à la gare ; quelqu'un sur la voie : on attend
+  rouler(dt, t, ego, ouvre) {
+    const c = this.c, l = COURBE.l; let but = 0;
+    if (this.v0 === undefined) this.v0 = 0;
+    if (!this.marche) { this.v = 0; if (ouvre && !this.tour && (VUE_TRAIN.has(this.S.salle)) && (this.auto -= dt) <= 0) this.partir(); }
+    else {
+      const vite = this.tour && (c.ctrl.id !== null || c.ctrl.ky < -0.3) ? 2.4 : 1; but = 2.8 * vite;
+      if (this.arret > 0) { this.arret -= dt * vite; but = 0; } else { const A = ARRETS[this.nA]; if (A) { const d = A.s - this.s; if (d < 0.05) { this.nA++; this.arret = 5.5; but = 0; if (this.tour) c.hud.dire(TX.tour[A.id]); } else but = Math.min(but, Math.sqrt(2 * 1.1 * d) + 0.12); } else { const d = S0 + l - this.s; if (d < 0.05) { this.arriver(); return; } but = Math.min(but, Math.sqrt(2 * 0.9 * d) + 0.12); } }
+      if (!this.tour) { surVoie(this.s + 2.4, o1); if (Math.hypot(ego.x - o1.x, ego.z - o1.z) < 2.2) but = 0; }
+      this.v += borne(but - this.v, -3 * dt, 1.0 * vite * dt); const s0 = this.s; this.s = Math.min(this.s + Math.max(0, this.v) * dt, S0 + l);
+      if (Math.floor(s0 / 3.2) !== Math.floor(this.s / 3.2)) { const d = Math.hypot(ego.x - this.T.loco.position.x, ego.z - this.T.loco.position.z); if (d < 22) c.son.jouer('rail'); }
+      if (this.v > 0.3 && Math.random() < dt * 5) { const q = this.voiture(0, o1); c.emettre?.(q.x + Math.sin(q.h) * 0.75, YS + 1.95, q.z + Math.cos(q.h) * 0.75, 0, 0.45, 0, 1.4, 0xd8d4cc, 0.28, -0.05); }
+    }
+    this.poserTrain();
+    // on ne traverse pas le train à pied
+    if (!this.tour && !c.jeu.auVolant) { const p = c.jeu.joueur.pos; for (let k = 0; k < 4; k++) { const q = this.voiture(k, o1), dx = p.x - q.x, dz = p.z - q.z, co = Math.cos(q.h), si = Math.sin(q.h), a = dx * co - dz * si, b = dx * si + dz * co; if (Math.abs(a) < 0.95 && Math.abs(b) < 1.35) { const e = (a < 0 ? -0.95 : 0.95) - a; p.x += co * e; p.z -= si * e; } } }
+  }
+  partir() { this.marche = true; this.nA = 0; this.arret = 1.2; this.v = 0; this.c.son.jouer('cloche-train'); }
+  arriver() { this.marche = false; this.s = S0; this.v = 0; this.auto = 40; this.fait++; this.poserTrain(); if (this.tour) this.tour.fin = true; }
+
+  /* ce qu'on propose, à pied : monter dans le train, parler */
+  offrir(O) { const h = this.c.hud; this.offre = O; this.etqVue = !!O; if (O) h.libeller(this.etq, O.txt); h.placer(this.etq, O ? O.x : 0, O ? O.y : 0, O ? O.z : 0, !!O); }
+  chercher(pres, ouvre) {
+    const c = this.c, j = c.jeu, p = j.joueur.pos; if (j.auVolant || c.gestes.actif || !c.libre() || this.tour) return this.offrir(null);
+    if (!this.marche && Math.abs(p.x - QUAI.x) < 6 && p.z > 398.8 && p.z < 401.9) return this.offrir({ txt: TX.etiquettes.monter, x: -43.9, y: YS + 2.2, z: 398, fn: () => (ouvre ? this.embarquer() : c.hud.dire(TX.fermeVide)) });
+    if (pres) return this.offrir({ txt: TX.etiquettes.parler, x: pres.p.pos.x, y: YS + 2.35, z: pres.p.pos.z, fn: () => this.parler(pres) });
+    this.offrir(null);
+  }
+  parler(g) { const c = this.c, D = g.F.fiche; if (this.S.galerie?.parler(g)) return; c.hud.bulle(g.etq, D.dit[g.i++ % D.dit.length], 4, D.nom.startsWith('Au') || D.nom.startsWith('Le') ? '' : D.nom); g.p.saluer(); }
+  agir() { const O = this.offre; if (!O || this.c.gestes.actif) return false; O.fn(); return true; }
+
+  /* le tour : on s'assoit dans la première voiture, le train part ; Échap : on redescend (un fondu, le train à quai) */
+  embarquer() {
+    const c = this.c, j = c.jeu.joueur; c.ctrl.relacher(); this.offrir(null); this.tour = { t: 0, fin: false, k: 0, x: j.pos.x, z: j.pos.z };
+    j.outil = null; j.telephone = false; this.S.vue = dt => this.camera(dt); c.hud.dire(TX.tour.depart); c.cam.pret = false; this.camPrete = false;
+    c.gestes.lancer([...c.gestes.allerA(() => ({ x: -44.1, z: 399.75 }), () => Math.PI), { action: () => { j.assis = true; j.passager = true; j.transition = null; this.partir(); this.tour.t = 0; } }, { maj: (dt, t) => {
+      const T = this.tour; if (!T) return true; T.t += dt; if (T.quitte) { this.s = S0; this.marche = false; this.arriver(); }
+      this.poserSiege(j, 1, BANCS[1][0], BANCS[1][1], ASSISE, PLANCHER, dt, t); return T.fin; } }], () => this.debarquer());
+  }
+  quitter() { if (this.tour) this.tour.quitte = true; }
+  debarquer() { const c = this.c, j = c.jeu.joueur, q = !!this.tour?.quitte; j.assis = false; j.passager = false; j.y0 = 0; j.siege = 0; j.placer(QUAI.x, QUAI.z, 0, YS + 0.24); this.tour = null; this.S.vue = null; c.cam.pret = false; if (!q) { c.hud.dire(TX.tour.fin); succes.gagner('caves'); } }
+  // la caméra du tour : des plans posés (le départ, l'entrée dans la carrière, le retour) ; entre eux, au-dessus de la
+  // voiture, sur la voie même (toujours dans le vide), le regard devant, puis vers le tableau
+  camera(dt) {
+    const c = this.c, cam = c.camera, C = c.cam, P = this.tour && this.tour.t > 0 ? PLANS.find(p => this.s > p.a && this.s < p.b) : null, loco = this.T.loco.position;
+    let coupe = !this.camPrete || this.planVu !== P; this.planVu = P; this.camPrete = true;
+    if (!this.marche && this.tour && this.tour.t === 0) { vp.set(-41.6, YS + 2.5, 403.6); vr.set(-44.5, YS + 1.2, 398); }
+    else if (P) { vp.set(P.x, YS + P.y, P.z); this.voiture(1, o2); vr.set(o2.x, YS + 1.35, o2.z); }
+    else {
+      surVoie(this.s - ECART - 1.75, o2); vp.set(o2.x, YS + 2.42, o2.z); surVoie(this.s + 5.5, o2); vr.set(o2.x, YS + 1.25, o2.z);
+      let A = null, k = 0; for (const a of ARRETS) { const e = this.s - a.s, w = e < 0 ? 1 + e / 5 : 1 - e / 4; if (w > k) { k = w; A = a; } } if (A) { k = lisse(k) * 0.92; vt.set(A.vise[0], YS + A.vise[1], A.vise[2]); vr.lerp(vt, k); }
+    }
+    const f = coupe ? 1 : lisser(dt, P ? 6 : 3.4); C.pos.lerp(vp, coupe ? 1 : lisser(dt, 9)); C.regard.lerp(vr, f); cam.position.copy(C.pos); cam.lookAt(C.regard); if (Math.abs(cam.fov - C.fovBase - 6) > 0.02) { cam.fov = C.fovBase + 6; cam.updateProjectionMatrix(); } C.fovPose = cam.fov; void loco; void angle;
+    return true;
+  }
+  taches(t) { for (const g of this.gens) if (g.p.m.groupe.visible && !g.p.assis) t.poser(g.p.pos.x, g.p.pos.z, 0.4, 0.4, 0, g.p.pos.y); }
+}
+const VUE_TRAIN = new Set(['gare', 'voie', 'taille', 'carriere', 'puits', 'galerieO']);
+const VOIT = { depot: ['depot', 'chais', 'galerieE', 'gare'], rond: ['depot'], entree: ['depot'], galerieE: ['depot', 'salle'], salle: ['salle'], galerieO: ['gare', 'depot'], gare: ['gare'], voie: ['gare'], taille: ['gare'], chais: ['chais', 'depot'], passage: ['chais', 'depot'], secrete: ['salle'] };
+void salleDe;
