@@ -1925,3 +1925,13 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **Bancs verts** : post (contrôles neufs prouvés par quatre défauts), budget, loire, rivesud, meteo, carrosseries, caves, noel, solumatic, scintillement, scintille, modesport, vitres, gravite, maison, parcours, essai-allege.
 
 **Reste** : jamais essayé sur un vrai téléphone ni dans Safari ou Firefox ; deux passes du banc `post` lancées ensemble ont perdu leur navigateur une fois, pas revu sur les huit suivantes, cause non trouvée.
+
+## 27/12/2026 · Le scintillement, les maisons de la falaise, les pompiers
+
+**Demande de Teddy** : « optimise le sincitllement, qui est trop fort à mon gout. le rendu est bien, je veux que tu améliores les maison de l'autre coté de la loire [...] c'est toujours encastrées entièrement. la texture du camion de pompier aussi et de la caserne est à revoir. Ensuite on va optimiser la carte avec une stratégie que je vais te donner. »
+
+**Fait** : un anticrénelage temporel sur ordinateur dès le palier haut (rendu.md), un relief plus doux sur téléphone ; les vingt maisons creusées entièrement dans la roche (rivesud.md) ; la caserne et le camion des pompiers refaits (services.md, engins.md).
+
+**Bancs verts** : post, rivesud (pied, conduite), loire, caves, services, tousvehicules, garees, budget, sauvegarde, scintillement, crenelage, carrosseries, accueil, photo, lissage-rendu, essai-allege ; deux contrôles neufs prouvés (`DEFAUT=temporel`, `DEFAUT=saillie`).
+
+**Reste** : sur téléphone, le papillotement n'a baissé que dans les vignes (pas de profondeur, donc pas d'anticrénelage temporel) ; toujours rien d'essayé sur un vrai téléphone ni dans Safari ou Firefox. L'optimisation de la carte attend la stratégie de Teddy.

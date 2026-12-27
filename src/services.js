@@ -23,7 +23,7 @@
 // (lieux.reperes).
 import * as THREE from 'three';
 import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
-import { Atelier, camion } from './engins.js';
+import { Atelier, camion, caissePompiers } from './engins.js';
 import { terrain, dalle, SOLS_S, AXE_S } from './relief.js';
 import { PLAN_I } from './ilot.js';
 import { hasard, ferie } from './outils.js';
@@ -34,7 +34,7 @@ const TUF = '#ebe0c6', PIERRE = '#e3dac6', APPUI = '#d9cdb2', TAILLE = '#efe6d3'
 const MOELLONS = ['#cdbf9f', '#c7b593', '#d3c4a3'], ENDUITS = ['#e6d4b0', '#ead9bb', '#dfcaa4', '#e9d2a8'], NEUFS = ['#efe7d6', '#ece2cc', '#f1ebdf'];
 const ARD = ['#5d626e', '#686d78', '#62666f'], VITRE = '#2f3c4f', LAMPE = '#ffe1a0';
 const ENR = '#4f5158', VIEILLE = '#78736b', LIGNE = '#ece6d4', GRAV = '#cfc1a0', PAVE = '#cdb998', PAVES = '#a89c88', TROTT = '#b4b0a7', BORD = '#d9cdb2', BETON = '#bdb9b0';
-const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS_CLAIR = '#a97b4f', FER = '#25262a', ANTH = '#3b3f46', ZINC = '#4a4d55', ALU = '#c9ccd1', BLANC = '#f4f2ec';
+const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS_CLAIR = '#a97b4f', FER = '#25262a', NOIR_J = '#1d1d1f', ANTH = '#3b3f46', ZINC = '#4a4d55', ALU = '#c9ccd1', BLANC = '#f4f2ec';
 const HAIE = '#4a6340', HAIE2 = '#566f3f', BUIS = '#4d6a34', CYPRES = '#2f4a34';
 const ROUGE = '#b3261e', VERT_PH = '#1f9a4c', JAUNE_P = '#f2c230', BLEU_P = '#1f3f7a', BLEU_ST = '#0f6f7a', JAUNE_ST = '#f0b429';
 export const NOMS = {
@@ -85,7 +85,11 @@ const E_TOTEM = (c, W, H) => {
 const E_GARAGE = (c, W, H) => { c.fillStyle = '#23272e'; c.fillRect(0, 0, W, H); c.fillStyle = '#c8202a'; c.fillRect(0, H * 0.82, W, H * 0.18); texte(c, 'GARAGE BELLANGER', W / 2, H * 0.45, H * 0.5, '#f4f2ec'); };
 const E_GARAGE2 = (c, W, H) => { c.fillStyle = '#f4f2ec'; c.fillRect(0, 0, W, H); texte(c, 'Mécanique · Carrosserie · Pneus', W / 2, H * 0.54, H * 0.5, '#23272e', 'Georgia, serif', 'italic'); };
 const E_BOUTIQUE = bandeau('BOUTIQUE', '#f4f2ec', BLEU_ST);
-const E_SECOURS = (c, W, H) => { c.fillStyle = ROUGE; c.fillRect(0, 0, W, H); texte(c, 'CENTRE DE SECOURS', W / 2, H * 0.54, H * 0.6, '#f4f2ec'); };
+const E_SECOURS = (c, W, H) => { c.clearRect(0, 0, W, H); texte(c, 'CENTRE DE SECOURS', W / 2, H * 0.54, H * 0.66, '#f4f2ec'); };
+const E_CAISSE = (c, W, H) => { c.clearRect(0, 0, W, H); texte(c, 'SAPEURS-POMPIERS', W / 2, H * 0.54, H * 0.8, '#f4f2ec'); };
+const E_18 = (c, W, H) => { c.clearRect(0, 0, W, H); texte(c, '18', W / 2, H * 0.54, H * 0.9, '#f4f2ec'); };
+const E_TRAVEE = n => (c, W, H) => { c.clearRect(0, 0, W, H); texte(c, n, W / 2, H * 0.54, H * 0.9, '#f4f2ec'); };
+const E_TRAVEES = ['1', '2', '3'].map(E_TRAVEE);
 const E_POMPIERS = (c, W, H) => { c.clearRect(0, 0, W, H); texte(c, 'SAPEURS', W / 2, H * 0.3, H * 0.36, '#f4f2ec'); texte(c, 'POMPIERS', W / 2, H * 0.74, H * 0.36, '#f4f2ec'); };
 const E_SALLE = bandeau('SALLE DES FÊTES', '#efe6d3', '#5b3a2a', 'Georgia, serif', '#8a6a48');
 const E_STADE = (c, W, H) => { c.fillStyle = '#1f5a3a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#f4f2ec'; c.lineWidth = H * 0.06; c.strokeRect(H * 0.1, H * 0.1, W - H * 0.2, H - H * 0.2); texte(c, 'STADE MUNICIPAL', W / 2, H * 0.54, H * 0.5, '#f4f2ec'); };
@@ -850,35 +854,46 @@ export function construireServices(K) {
     const x0 = 24.5, x1 = 40.5, zA = 141.1, zF = 152.5, d = 10, hR = 5.4, cx = 31.0;
     sole(x0, zA, x1, zF, BETON, 0.05, T.lisse, 'asphalte'); rect(x0, zA, x1, zF, '#bdb9b0');
     for (const x of [x0 + 5.35, x0 + 10.65]) H.S.push(B(0.04, 0.012, zF - zA - 2, '#8f8a80', x, 0.056, (zA + zF) / 2 + 1));
-    const re = poser({ w: 12.4, d, h: hR, mur: '#e9e6de', toit: 'plat', rive: ROUGE, socle: '#8f8a80', cadre: '#51565c',
-      ouv: [...[-4.1, 0, 4.1].map(u => ({ f: 'S', u, t: 'g', l: 3.6, h: 4.2, c: ROUGE, hublots: 4, joint: '#8a1d17' })), { f: 'E', u: 2, t: 'f', l: 1.4, h: 1.0, y: 2.2, cadre: '#51565c' }, { f: 'O', u: 0, t: 'f', l: 2.0, h: 1.0, y: 2.2, cadre: '#51565c', allume: true }, { f: 'N', u: -4, t: 'P', c: '#51565c' }, { f: 'N', u: 2.5, t: 'f', l: 2.0, h: 1.0, y: 2.2, cadre: '#51565c' }] }, cx, zF + d / 2, Math.PI, 'secours');
-    enseigne(640, 72, E_SECOURS, 9.6, 1.08, cx, hR - 0.5, zF - 0.06, Math.PI, ROUGE);
-    // deux appliques entre les portes (la nuit : l'aire reste éclairée)
-    for (const s of [-1, 1]) { H.G.push(B(0.4, 0.08, 0.3, '#51565c', cx + s * 2.05, 4.3, zF - 0.15), teinter(B(0.34, 0.06, 0.24, LAMPE, cx + s * 2.05, 4.23, zF - 0.16), LAMPE, T.lampe)); flaque(cx + s * 2.05, zF - 2.6, 5); }
+    // (27/12/2026, Teddy : « la texture du camion de pompier aussi et de la caserne est à revoir » : le vieil enduit des maisons,
+    // fendu, couvrait la remise, et tout était rouge, du sol au toit) un crépi blanc neuf, des piliers de béton, un bandeau de
+    // cassettes anthracite, un auvent ; le rouge pour les portes et un filet
+    const CREPI = '#ecebe5', v = (g, c) => teinter(g, c, T.carrosserie), RP = '#a8231c', RP2 = '#96201a', PIL = '#bdb9b0', us = [-4.1, 0, 4.1];
+    const re = poser({ w: 12.4, d, h: hR, mur: CREPI, murT: T.crepi, toit: 'plat', rive: ANTH, socle: '#7d7f82', cadre: '#51565c',
+      ouv: [{ f: 'E', u: 2, t: 'f', l: 1.4, h: 1.0, y: 2.2, cadre: '#51565c' }, { f: 'O', u: 0, t: 'f', l: 2.0, h: 1.0, y: 2.2, cadre: '#51565c', allume: true }, { f: 'N', u: -4, t: 'P', c: '#51565c' }, { f: 'N', u: 2.5, t: 'f', l: 2.0, h: 1.0, y: 2.2, cadre: '#51565c' }] }, cx, zF + d / 2, Math.PI, 'secours');
+    // les trois portes sectionnelles : huit panneaux nervurés, une rangée vitrée continue, le joint au sol, le numéro dessus
+    us.forEach((u, k) => {
+      const x = cx + u, l = 3.5, hp = 4.16, n = 8, hs = hp / n, z = zF - 0.04;
+      H.G.push(B(l + 0.24, hp + 0.12, 0.06, '#3b3f46', x, hp / 2 + 0.06, zF - 0.012));
+      for (let i = 0; i < n; i++) { const y = (i + 0.5) * hs; H.G.push(v(B(l, hs - 0.025, 0.07, i % 2 ? RP : RP2, x, y, z), i % 2 ? RP : RP2)); if (i !== 5) for (const e of [-0.13, 0, 0.13]) H.D.push(v(B(l - 0.06, 0.018, 0.014, '#7d1a15', x, y + e, z - 0.04), '#7d1a15')); }
+      for (let i = 0; i < 4; i++) { const xv = x - l / 2 + (i + 0.5) * l / 4; H.G.push(B(l / 4 - 0.1, 0.42, 0.03, NOIR_J, xv, 5.5 * hs, z - 0.035), teinter(B(l / 4 - 0.18, 0.34, 0.03, VITRE, xv, 5.5 * hs, z - 0.045), VITRE, T.vitre)); }
+      H.G.push(B(l, 0.07, 0.09, NOIR_J, x, 0.085, z)); H.D.push(v(B(0.34, 0.05, 0.05, ALU, x, 0.62, z - 0.06), ALU));
+    });
+    for (const u of [-6.02, -2.05, 2.05, 6.02]) { const l = Math.abs(u) > 5 ? 0.36 : 0.42; H.G.push(teinter(B(l, 4.3, 0.16, PIL, cx + u, 2.15, zF - 0.08), PIL, T.lisse)); for (let k = 0; k < 4; k++) H.G.push(teinter(B(l + 0.012, 0.13, 0.172, k % 2 ? '#1d1d1f' : JAUNE_P, cx + u, 0.22 + k * 0.13, zF - 0.082), k % 2 ? '#1d1d1f' : JAUNE_P, T.peinture)); } // (le pied des piliers, jaune et noir)
+    // le bandeau de cassettes, ses joints, le filet rouge, le nom en lettres claires ; l'auvent et ses appliques
+    H.G.push(v(B(12.5, 1.02, 0.1, ANTH, cx, 4.9, zF - 0.05), ANTH), v(B(12.52, 0.09, 0.13, ROUGE, cx, 5.4, zF - 0.06), ROUGE)); for (let k = 1; k < 10; k++) H.D.push(B(0.018, 1.0, 0.012, '#26282d', cx - 6.25 + k * 1.25, 4.9, zF - 0.103));
+    affiche(640, 72, E_SECOURS, 7.4, 0.83, cx, 4.94, zF - 0.115, Math.PI);
+    for (const l of [H.G, H.LO]) l.push(v(B(12.6, 0.12, 1.0, ANTH, cx, 4.36, zF - 0.5), ANTH)); us.forEach((u, k) => affiche(64, 64, E_TRAVEES[k], 0.42, 0.42, cx + u, 3.9, zF - 0.085, Math.PI));
+    for (const s of [-1, 1]) { H.G.push(teinter(B(0.9, 0.04, 0.16, LAMPE, cx + s * 2.05, 4.285, zF - 0.55), LAMPE, T.lampe)); flaque(cx + s * 2.05, zF - 2.6, 5); }
+    // la sortie du camion : des hachures jaunes devant les portes, les guides de chaque travée
+    for (let k = 0; k < 14; k++) { const x = cx - 6 + k * 0.92, at = new Atelier(); at.quad([x, 0.058, zF - 1.5], [x + 0.18, 0.058, zF - 1.5], [Math.min(x + 0.88, cx + 6.2), 0.058, zF - 0.8], [Math.min(x + 0.7, cx + 6.2), 0.058, zF - 0.8], JAUNE_P, T.peinture, [0, 1, 0]); H.S.push(...at.geos()); }
+    for (const u of us) for (const s of [-1, 1]) H.S.push(teinter(B(0.1, 0.012, 7.2, '#f4f2ec', cx + u + s * 1.55, 0.056, zF - 5.4), '#f4f2ec', T.peinture));
     // la tour de séchage (les tuyaux y sèchent pendus) : un fût de béton clair, ses jours en hauteur, son bandeau rouge,
     // la sirène au sommet ; on la voit de loin
-    { const tx = x1 - 1.6, tz = zF + 1.6, ht = 13.5; for (const l of [H.G, H.LO]) l.push(B(3.2, ht, 3.2, '#dedad0', tx, ht / 2, tz), B(3.4, 0.9, 3.4, ROUGE, tx, ht - 1.2, tz), B(3.5, 0.2, 3.5, '#51565c', tx, ht + 0.1, tz)); for (const y of [4.2, 7.2, 10]) H.D.push(teinter(B(0.9, 1.5, 0.03, VITRE, tx, y, tz - 1.615), VITRE, T.vitre), B(1.0, 0.06, 0.08, '#51565c', tx, y - 0.78, tz - 1.63)); H.G.push(C(0.3, 0.42, 0.5, 10, '#8d9196', tx, ht + 0.45, tz), C(0.5, 0.5, 0.06, 10, '#51565c', tx, ht + 0.73, tz)); H.D.push(B(0.9, 2.1, 0.06, '#51565c', tx, 1.05, tz - 1.62)); boite(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, true); jupe(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, 0.9, 0.42, 0.06); carte({ t: 'b', x0: tx - 1.6, z0: tz - 1.6, x1: tx + 1.6, z1: tz + 1.6 }); { const [X, Z] = R.p(tx, tz); lieux.vie.tour = { x: X, z: Z, h: ht }; } }
+    { const tx = x1 - 1.6, tz = zF + 1.6, ht = 13.5; for (const l of [H.G, H.LO]) l.push(teinter(B(3.2, ht, 3.2, CREPI, tx, ht / 2, tz), CREPI, T.crepi), v(B(1.5, ht - 2.6, 0.12, ANTH, tx, ht / 2 + 1.2, tz - 1.61), ANTH), v(B(3.3, 0.28, 3.3, ROUGE, tx, ht - 0.35, tz), ROUGE), v(B(3.5, 0.2, 3.5, ANTH, tx, ht + 0.1, tz), ANTH)); H.G.push(teinter(B(3.28, 0.5, 3.28, '#7d7f82', tx, 0.25, tz), '#7d7f82', T.lisse));
+      for (let y = 3.4; y < ht - 3.2; y += 0.3) H.D.push(v(B(1.3, 0.05, 0.08, '#55585e', tx, y, tz - 1.69), '#55585e')); affiche(96, 96, E_18, 1.25, 1.25, tx, ht - 1.75, tz - 1.685, Math.PI); // (les lames d'aération, le numéro d'appel)
+       H.G.push(C(0.3, 0.42, 0.5, 10, '#8d9196', tx, ht + 0.45, tz), C(0.5, 0.5, 0.06, 10, '#51565c', tx, ht + 0.73, tz)); H.D.push(B(0.9, 2.1, 0.06, '#51565c', tx, 1.05, tz - 1.62)); boite(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, true); jupe(tx - 1.6, tz - 1.6, tx + 1.6, tz + 1.6, 0.9, 0.42, 0.06); carte({ t: 'b', x0: tx - 1.6, z0: tz - 1.6, x1: tx + 1.6, z1: tz + 1.6 }); { const [X, Z] = R.p(tx, tz); lieux.vie.tour = { x: X, z: Z, h: ht }; } }
     // le mât et son drapeau tricolore (immobile), deux cônes, le dévidoir contre le mur, un banc, un bac
     { const mx = x0 + 0.9, mz = zA + 2.6; H.G.push(C(0.04, 0.06, 7.5, 6, ALU, mx, 3.75, mz), S(0.07, ALU, mx, 7.55, mz)); for (const [k, c] of [[0, '#2a4d9b'], [1, '#f4f2ec'], [2, '#c8202a']]) H.G.push(B(0.42, 0.85, 0.02, c, mx + 0.25 + k * 0.42, 6.95, mz)); boite(mx - 0.1, mz - 0.1, mx + 0.1, mz + 0.1); }
     for (const [qx, qz] of [[cx - 1.9, zA + 7.9], [cx + 1.9, zA + 7.9]]) { H.G.push(C(0.03, 0.14, 0.5, 8, '#e07a2f', qx, 0.31, qz), B(0.34, 0.04, 0.34, '#1d1d1f', qx, 0.07, qz)); H.D.push(C(0.07, 0.1, 0.12, 8, '#f4f2ec', qx, 0.36, qz)); boite(qx - 0.17, qz - 0.17, qx + 0.17, qz + 0.17, false, 0.55); }
     { const dx = x0 + 0.55, dz = zF - 0.45; H.G.push(C(0.42, 0.42, 0.22, 12, ROUGE, dx + 0.4, 1.1, dz + 0.3, 'z'), B(0.08, 1.5, 0.08, '#51565c', dx + 0.4, 0.75, dz + 0.3)); H.D.push(C(0.3, 0.3, 0.24, 12, '#e9e6de', dx + 0.4, 1.1, dz + 0.3, 'z')); boite(dx - 0.05, dz + 0.1, dx + 0.85, dz + 0.45); }
     poubelle(x0 - 0.5, zF + 1.2, Math.PI / 2, false, 0, true);
-    // le camion (engins.js : camion ; sa caisse rouge à rideaux d'aluminium, l'échelle sur le toit, la rampe bleue
-    // éteinte) ; noté : main.js l'efface du décor quand on le prend, sa jumelle porte la même caisse
+    // le camion (engins.js : camion, caissePompiers) ; noté : main.js l'efface du décor quand on le prend, sa jumelle porte la même caisse
     {
-      const tz = zA + 4.6, cap = Math.PI, Kc = camion(ROUGE), [zp0, zp1] = Kc.long, yP = Kc.plateau, lg = zp1 - zp0, zm = (zp0 + zp1) / 2;
-      const caisse = () => {
-        const l = [B(2.4, 1.9, lg, ROUGE, 0, yP + 0.95, zm), B(2.44, 0.14, lg + 0.04, '#f4f2ec', 0, yP + 1.0, zm), B(2.3, 0.1, lg - 0.3, '#8d9196', 0, yP + 1.95, zm)];
-        for (const s of [-1, 1]) for (let k = 0; k < 3; k++) l.push(B(0.03, 1.1, lg / 3 - 0.25, ALU, s * 1.215, yP + 0.7, zp0 + (k + 0.5) * lg / 3));
-        // l'échelle couchée sur le toit, la rampe de feux sur la cabine, le dévidoir à l'arrière
-        for (const s of [-0.28, 0.28]) l.push(B(0.05, 0.07, lg + 1.2, ALU, s, yP + 2.12, zm + 0.5));
-        for (let k = 0; k < 9; k++) l.push(B(0.56, 0.04, 0.04, ALU, 0, yP + 2.12, zp0 + 0.2 + k * (lg + 0.8) / 9));
-        l.push(B(1.5, 0.16, 0.28, '#2a4d9b', 0, 3.06, 2.5), C(0.3, 0.3, 0.5, 10, ROUGE, 0, yP + 0.55, zp0 - 0.1, 'x'));
-        return l;
-      };
-      const [wx, wz] = R.p(cx, tz), CG = { x: wx, z: wz, h: R.cap(cap), y: 0, couleur: ROUGE, genre: 'camion', demi: [1.25, 3.6], P: { morceaux: [], atlas: { morceaux: [] }, boite: null, contact: null }, charge: caisse, noms: [], pris: false };
+      const tz = zA + 4.6, cap = Math.PI, Kc = camion(ROUGE, false, true), caisse = () => caissePompiers(ROUGE);
+      const [wx, wz] = R.p(cx, tz), CG = { x: wx, z: wz, h: R.cap(cap), y: 0, couleur: ROUGE, genre: 'camion', nu: true, demi: [1.25, 3.6], P: { morceaux: [], atlas: { morceaux: [] }, boite: null, contact: null }, charge: caisse, noms: [], pris: false };
       for (const g of [...Kc.geos, ...caisse()]) { tournerY(g, cap); deplacer(g, cx, 0.05, tz); g.userData = { ...g.userData, plage: CG.P }; H.G.push(g); }
       for (const s of [1, -1]) { const k = affiche(256, 100, E_POMPIERS, 0.78, 0.3, cx - s * 1.152, 1.57, tz - 2.66, -s * Math.PI / 2), g = k.copies.length ? k.copies[k.copies.length - 1].g : k.g; g.userData.plage = CG.P.atlas; CG.noms.push(g); }
+      for (const s of [1, -1]) { const k = affiche(512, 56, E_CAISSE, 2.7, 0.27, cx - s * 1.214, 2.9, tz + 0.72, -s * Math.PI / 2), g = k.copies.length ? k.copies[k.copies.length - 1].g : k.g; g.userData.plage = CG.P.atlas; CG.noms.push(g); }
       boite(cx - 1.45, tz - 3.45, cx + 1.45, tz + 3.45).apres = bo => { CG.P.boite = bo; };
       { const a0 = contact.a.length; tache(cx, tz, 1.5, 3.6, 0.4, 0.07); CG.P.contact = [a0, contact.a.length]; }
       if (camions) camions.push(CG);

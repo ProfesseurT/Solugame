@@ -19767,7 +19767,7 @@ if (scenario === 'rivesud') {
   // dans une falaise, jamais dans un pré ; le quai, le pont et les voies sont libres ; le réseau passe par le pont ; à pied :
   // le pont, son trottoir, ses garde-corps, dessous l'eau arrête, chaque porte arrête, l'escalier du sud, les deux bouts ; en
   // véhicule : la conduite assistée d'une rive à l'autre et retour, un virage sur le pont ne tombe pas à l'eau ; les cyclistes.
-  // DEFAUT=pre (une maison dans un pré), DEFAUT=garde (le pont sans ses poutres ni garde-corps), DEFAUT=borne (une boîte au
+  // DEFAUT=pre (une maison dans un pré), DEFAUT=saillie (une façade devant la roche), DEFAUT=garde (le pont sans ses poutres ni garde-corps), DEFAUT=borne (une boîte au
   // milieu du pont) ; PART=pied, conduite : une moitié du banc, pour lancer les deux ensemble.
   const DEFAUT = process.env.DEFAUT || '', PART = process.env.PART || '';
   const preparer = DEFAUT => { CL.jouer(); CL.step(60); CL.jeu.minutes = 1440 + 610; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; const P = CL.relief.PONT, z = CL.relief.zLevee(P.x);
@@ -19784,6 +19784,10 @@ if (scenario === 'rivesud') {
         // 1. dans la falaise : la roche monte derrière chaque façade, et devant c'est plat
         const pre = [], n = {}; for (const e of E) { n[e.modele] = (n[e.modele] || 0) + 1; const f = [Math.sin(e.cap), Math.cos(e.cap)], d = e.modele === 'bati' ? 9.5 : 6, h = RL.terrain(e.x - f[0] * d, e.z - f[1] * d) - e.y, dv = RL.sol(e.x + f[0] * 2.5, e.z + f[1] * 2.5) - e.y; if (h < 4.5 || Math.abs(dv) > 0.6) pre.push(`${e.id} (${h.toFixed(1)} m derrière, ${dv.toFixed(2)} devant)`); }
         log.push([`${E.length} façades (${Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ')}), toutes dans une falaise${pre.length ? ' ; SAUF ' + pre.join(', ') : ''}`, E.length >= 34 && !pre.length]);
+        // 1 bis. une maison creusée est tout entière dans la roche (Teddy, 27/12/2026) : de chaque côté et au-dessus de sa façade,
+        // la première chose qu'on rencontre en venant du dehors est la roche, devant le mur ; DEFAUT=saillie : une façade avancée
+        const dep = []; for (const e of S.entrees) if (e.modele === 'troglo') { const s = Math.cos(e.cap) > 0 ? 1 : -1, zf = e.z + (DEFAUT === 'saillie' && e.id === 'troglo-5' ? s * 1.2 : 0), H = e.maison.h; for (const [u, h] of [[-e.large / 2 - 0.35, 1.5], [e.large / 2 + 0.35, 1.5], [0, H + 0.9]]) { const nu = (s < 0 ? S.roche : S.rocheE).nu(e.x + u, e.y + h); if (s * (nu - zf) < 0.12) dep.push(`${e.id} (${u.toFixed(1)}, ${h.toFixed(1)}) : ${(s * (nu - zf)).toFixed(2)} m`); } }
+        log.push([`les ${S.entrees.filter(e => e.modele === 'troglo').length} maisons creusées, tout entières dans la roche : la façade en retrait, de côté et au-dessus${dep.length ? ' ; SAUF ' + dep.slice(0, 8).join(', ') : ''} ; plus aucune maison posée contre la falaise`, !dep.length && !S.entrees.some(e => e.modele === 'bati')]);
         // 2. rien sur le pont, le quai, le chemin des Caves, les voies des vélos
         const sur = [], voir = (nom, x, z, r, y) => { if (touche(x, z, r, y)) sur.push(`${nom} ${x.toFixed(1)}, ${z.toFixed(1)}`); };
         for (let z = P.z0; z < P.z1; z += 0.4) for (const w of [-2.6, 0, 2.6, -4.3, 4.3]) voir('pont', P.x + w, z, 0.1, P.y);
@@ -23197,7 +23201,7 @@ if (scenario === 'post') {
   // ultra (qualite.js). Sur ordinateur : au palier faible, rien (la scène droit au canevas, aucun plein écran) ; aux
   // palier moyen, l'image du canevas recopiée, le halo, l'étalonnage, la vignette ; aux paliers haut et ultra (27/12/2026),
   // la scène dans une cible qui donne sa profondeur, l'occlusion et les rayons du soleil en plus ; le flou de mouvement au
-  // volant, le miroir de la Loire, les fumées sans cubes. DEFAUT=rayons|flou|miroir|fumee : l'effet coupé, son contrôle tombe.
+  // volant, le miroir de la Loire, les fumées sans cubes. DEFAUT=rayons|flou|temporel|miroir|fumee : l'effet coupé, son contrôle tombe.
   // L'image change quand on coupe les effets,
   // et sans eux elle est celle de la scène dessinée droit au canevas ; l'image n'est ni noire ni brûlée, de jour et de
   // nuit ; le halo éclaire la nuit, reste discret le jour ; l'occlusion assombrit un peu ;
@@ -23274,6 +23278,16 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
       const eF1 = ecart(net, bouger(1)).moy, eF0 = ecart(net, bouger(0)).moy;
       F.force = 1; F.groupe = g; F.boite = B; R.render(CL.scene, CL.camera); const px = new Uint8Array(W() * H() * 4); R.render(CL.scene, CL.camera); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px); F.force = 0; const eS = ecart(net, { px }).moy;
       log.push([`le flou de mouvement : la caméra qui avance brouille le décor (${f(eF1)} niveaux, plus de 0,8), pas sans vitesse (${f(eF0)}) ni caméra arrêtée (${f(eS)})`, eF1 > 0.8 && eF0 < 0.3 && eS < 0.3]);
+      // l'anticrénelage temporel : la caméra avance de 2 cm par image vers la place, ce qui clignote (l'écart de chaque pixel à la
+      // moyenne de l'image d'avant et de celle d'après) baisse d'un cinquième au moins ; caméra posée, l'image est tenue et reste
+      // celle d'un rendu seul ; la caméra qui saute ne garde rien du passé
+      if (def === 'temporel') V.temporel = 0;
+      const lu = tp => { P.temporel = tp; R.render(CL.scene, CL.camera); const px = new Uint8Array(W() * H() * 4); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      const clignote = tp => { vue(600); const z0 = CL.camera.position.z, L = []; for (let i = 0; i < 18; i++) { CL.camera.position.z = z0 - i * 0.02; CL.camera.updateMatrixWorld(); const q = lu(tp); if (i > 12) L.push(q); } let s = 0, n = 0; for (let k = 1; k < L.length - 1; k++) for (let i = 1; i < L[0].length; i += 4) { s += Math.abs(2 * L[k][i] - L[k - 1][i] - L[k + 1][i]); n++; } return s / n; };
+      const c0t = clignote(0), c1t = clignote(1);
+      vue(600); for (let i = 0; i < 24; i++) lu(1); const tA = lu(1), tB = lu(1), tN = lu(0), eT = ecart({ px: tA }, { px: tB }).moy, eN = ecart({ px: tB }, { px: tN }).moy;
+      lu(1); vue(600); CL.camera.position.x += 12; CL.camera.updateMatrixWorld(); const sN = lu(0); vue(600); for (let i = 0; i < 4; i++) lu(1); CL.camera.position.x += 12; CL.camera.updateMatrixWorld(); const sT = lu(1), eJ = ecart({ px: sT }, { px: sN }).moy;
+      log.push([`l'anticrénelage temporel : en avançant, ce qui clignote passe de ${f(c0t)} à ${f(c1t)} ; caméra posée, l'image est tenue (${f(eT)} niveaux d'une image à l'autre) et reste la même (${f(eN)}) ; après un saut, rien du passé (${f(eJ)})`, c1t < c0t * 0.8 && eT < 0.6 && eN < 3.5 && eJ < 5]);
       // le miroir de la Loire : dessiné quand on voit le fleuve, jamais depuis la place
       const M = P.miroir, pasM = M.pas; if (def === 'miroir') M.pas = 0;
       const m0 = M.rendus; vue(600); lire(); lire(); const mP = M.rendus - m0;

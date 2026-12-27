@@ -143,6 +143,47 @@ void main() {
   float zz = min( z / 60.0, 0.9999 ) * 255.0;
   o = vec4( s / uR.x * ( 1.0 - exp( - fin * uR.y ) ) * phase, floor( zz ) / 255.0, fract( zz ), 1.0 );
 }`;
+// L'anticrénelage temporel (27/12/2026 ; Teddy : « optimise le scintillement, qui est trop fort à mon goût ») : les branches, les
+// arêtes, les petites pierres plus fines qu'un pixel s'allumaient et s'éteignaient en avançant. Chaque image, prise à une
+// fraction de pixel de la précédente, se mêle à un dixième au passé ; le passé est relu là où ce point du décor était à
+// l'écran (sa profondeur, la caméra d'avant), en cubique (il ne s'empâte pas), puis ramené dans les couleurs des neuf pixels
+// d'aujourd'hui (la moyenne et l'écart type) : ce qui a bougé ou vient d'apparaître ne traîne pas. Le véhicule conduit
+// avance avec la caméra : son passé est au même endroit de l'écran.
+const TEMPOREL = TETE + `uniform sampler2D t;
+uniform sampler2D tH;
+uniform sampler2D tProf;
+uniform vec4 uCam;
+uniform mat4 uAvant, uEngin;
+uniform vec3 uE0, uE1;
+uniform vec2 uPas;
+uniform float uK;
+void main() {
+  ivec2 i = ivec2( gl_FragCoord.xy ), f = textureSize( t, 0 ) - 1, ip = i;
+  vec3 c = texelFetch( t, i, 0 ).rgb, m1 = vec3( 0.0 ), m2 = vec3( 0.0 );
+  float d = 1.0;
+  for ( int y = -1; y <= 1; y++ ) for ( int x = -1; x <= 1; x++ ) {
+    ivec2 q = clamp( i + ivec2( x, y ), ivec2( 0 ), f );
+    vec3 e = texelFetch( t, q, 0 ).rgb; m1 += e; m2 += e * e;
+    float p = texelFetch( tProf, q, 0 ).r; if ( p < d ) { d = p; ip = q; }
+  }
+  // (le voisin le plus proche de nous mène : le bord d'un objet suit l'objet, pas le fond)
+  vec2 u = ( vec2( ip ) + 0.5 ) * uPas;
+  float z = uCam.z * uCam.w / ( uCam.w - d * ( uCam.w - uCam.z ) );
+  vec3 v = vec3( ( u * 2.0 - 1.0 ) * uCam.xy * z, - z ), g = ( uEngin * vec4( v, 1.0 ) ).xyz;
+  vec4 a = uAvant * vec4( v, 1.0 );
+  vec2 h = vUv + ( all( greaterThan( g, uE0 ) ) && all( lessThan( g, uE1 ) ) ? vec2( 0.0 ) : a.xy / max( a.w, 0.01 ) * 0.5 + 0.5 - u );
+  if ( uK >= 1.0 || a.w < 0.05 || any( lessThan( h, vec2( 0.0 ) ) ) || any( greaterThan( h, vec2( 1.0 ) ) ) ) { o = vec4( c, 1.0 ); return; }
+  // (Catmull-Rom en cinq lectures filtrées)
+  vec2 s = h / uPas, b = floor( s - 0.5 ) + 0.5, w = s - b, w0 = w * ( -0.5 + w * ( 1.0 - 0.5 * w ) ), w1 = 1.0 + w * w * ( -2.5 + 1.5 * w ), w2 = w * ( 0.5 + w * ( 2.0 - 1.5 * w ) ), w3 = w * w * ( -0.5 + 0.5 * w ), wm = w1 + w2;
+  vec2 p0 = ( b - 1.0 ) * uPas, p3 = ( b + 2.0 ) * uPas, pm = ( b + w2 / wm ) * uPas;
+  vec4 e = vec4( texture( tH, vec2( pm.x, p0.y ) ).rgb, 1.0 ) * ( wm.x * w0.y ) + vec4( texture( tH, vec2( p0.x, pm.y ) ).rgb, 1.0 ) * ( w0.x * wm.y ) + vec4( texture( tH, pm ).rgb, 1.0 ) * ( wm.x * wm.y ) + vec4( texture( tH, vec2( p3.x, pm.y ) ).rgb, 1.0 ) * ( w3.x * wm.y ) + vec4( texture( tH, vec2( pm.x, p3.y ) ).rgb, 1.0 ) * ( wm.x * w3.y );
+  vec3 q = max( e.rgb / e.w, 0.0 );
+  m1 /= 9.0; vec3 et = 1.25 * sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ) + 0.004, k = abs( q - m1 ) / et;
+  q = m1 + ( q - m1 ) / max( 1.0, max( k.x, max( k.y, k.z ) ) );
+  o = vec4( mix( q, c, uK ), 1.0 );
+}`;
+// (huit places dans le pixel, bien réparties : la suite de Halton en base 2 et 3)
+const BOUGE = [[0, -0.1667], [-0.25, 0.1667], [0.25, -0.3889], [-0.375, -0.0556], [0.125, 0.2778], [-0.125, -0.2778], [0.375, 0.0556], [-0.4375, 0.3889]];
 // Le plein écran final. uP : la force du halo, de l'occlusion, de la netteté, de la vignette ; uT : le contraste, la
 // saturation, l'heure dorée, la nuit. Tout à zéro (uT.y à 1) : l'image de la scène, telle quelle.
 const FINAL = TETE + `uniform sampler2D tScene;
@@ -244,13 +285,13 @@ export class Rendu {
     this.r = renderer; this.aa = aa; this.coupe = coupe;
     this.niveau = 0; this.net = 0; this.scene = null; this.passes = 0;
     // (essais : chaque effet se coupe à la main, CL.rendu.voir)
-    this.voir = { halo: 1, occlusion: 1, rayons: 1, flou: 1, ton: 1, vignette: 1, nettete: 1 };
+    this.voir = { halo: 1, occlusion: 1, rayons: 1, flou: 1, ton: 1, vignette: 1, nettete: 1, temporel: 1 };
     this.brut = renderer.render.bind(renderer);
     // tout ce qui dessine la scène du jeu au canevas passe par ici (la boucle, les bancs d'essai, les captures)
     // (la nuit voyage dans l'exposition jusqu'à la courbe des tons de toutes les matières : modeles.js, CustomToneMapping)
     renderer.render = (s, c) => { renderer.toneMappingExposure = EXPOSITION + UNI.uNuit.value; if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
     // (le véhicule qu'on conduit, donné par main.js à chaque image : flou.force de 0 à 1, flou.dt, flou.groupe, flou.boite)
-    this.flou = { force: 0, dt: 1 / 60, groupe: null, boite: null };
+    this.flou = { force: 0, dt: 1 / 60, groupe: null, boite: null, tenu: false }; // (tenu : on conduit, la boîte est à jour)
     this.avantVP = new THREE.Matrix4(); this.avantPos = new THREE.Vector3(1e9, 0, 0); this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.soleil = null; // (la lumière du soleil et sa carte d'ombre, posées par main.js : les rayons)
     this.miroir = null; // (le miroir de la Loire : miroir.js, posé par main.js)
@@ -267,6 +308,9 @@ export class Rendu {
     this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() }, uN: { value: 8 } });
     this.mAdoucir = mat(ADOUCIR, { t: { value: null } });
     this.mRayons = mat(RAYONS, { tProf: { value: null }, tOmbre: { value: null }, uCam: { value: new THREE.Vector4() }, uOmbre: { value: new THREE.Matrix4() }, uSol: { value: new THREE.Vector3() }, uR: v2() });
+    this.mTemps = mat(TEMPOREL, { t: { value: null }, tH: { value: null }, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uAvant: { value: new THREE.Matrix4() }, uEngin: { value: new THREE.Matrix4() }, uE0: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uPas: v2(), uK: { value: 1 } });
+    // (temporel : posé à 1 par la boucle du jeu avant chaque image, repris ici ; une capture, un banc : l'image seule, nette)
+    this.temporel = 0; this.passe_ = null; this.nPasse = 0; this.suite = false; this.flottant = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uFl: { value: new THREE.Vector4() }, uAvant: { value: new THREE.Matrix4() }, uEngin: { value: new THREE.Matrix4() }, uE0: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) }, uPente: { value: new THREE.Vector3(1, 1, 1) }, uDecal: { value: new THREE.Vector3() }, uGamma: { value: new THREE.Vector3(1, 1, 1) } });
     this.copie = null; this.cible = null; this.bas = []; this.haut = []; this.occ = null; this.l = 0; this.h = 0; this.prof = false;
     this.taille = new THREE.Vector2();
@@ -305,10 +349,20 @@ export class Rendu {
     if (prof) this.occ = [petite(2), petite(2, true), petite(2, true)]; // (l'occlusion ou les rayons avant le flou, l'une, les autres)
   }
   liberer() {
-    for (const c of [this.cible, this.copie, ...this.bas, ...this.haut, ...(this.occ || [])]) if (c) { c.depthTexture?.dispose(); c.dispose(); }
-    this.cible = null; this.copie = null; this.bas = []; this.haut = []; this.occ = null;
+    for (const c of [this.cible, this.copie, ...this.bas, ...this.haut, ...(this.occ || []), ...(this.passe_ || [])]) if (c) { c.depthTexture?.dispose(); c.dispose(); }
+    this.cible = null; this.copie = null; this.bas = []; this.haut = []; this.occ = null; this.passe_ = null; this.suite = false;
   }
   passe(m, cible) { this.passes++; this.plein.material = m; this.r.setRenderTarget(cible); this.brut(this.sc, this.cam); }
+  // L'anticrénelage temporel : l'image d'aujourd'hui mêlée au passé ; rend la texture. Rien du passé si la caméra a sauté
+  lisser(camera, l, h, image) {
+    if (!this.passe_) this.passe_ = [0, 1].map(() => new THREE.WebGLRenderTarget(l, h, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, type: THREE.HalfFloatType }));
+    const u = this.mTemps.uniforms, t = Math.tan(camera.fov * Math.PI / 360), F = this.flou, i = this.nPasse++ & 1;
+    u.t.value = image; u.tH.value = this.passe_[1 - i].texture; u.tProf.value = this.cible.depthTexture; u.uPas.value.set(1 / l, 1 / h); u.uCam.value.set(t * camera.aspect, t, camera.near, camera.far);
+    u.uAvant.value.multiplyMatrices(this.avantVP, camera.matrixWorld);
+    if (F.tenu) { u.uEngin.value.copy(F.groupe.matrixWorld).invert().multiply(camera.matrixWorld); u.uE0.value.copy(F.boite.min); u.uE1.value.copy(F.boite.max); } else { u.uE0.value.setScalar(1e9); u.uE1.value.setScalar(-1e9); }
+    u.uK.value = this.suite && this.avantPos.distanceToSquared(camera.position) < 9 ? 0.1 : 1; this.suite = true;
+    this.passe(this.mTemps, this.passe_[i]); return this.passe_[i].texture;
+  }
   image(scene, camera) {
     const r = this.r, V = this.voir, n = this.niveau;
     // l'heure ne teinte que le dehors : dans une pièce éclairée (meteo.js : ETAT.abri ; le bureau, la maison, le chai,
@@ -322,7 +376,13 @@ export class Rendu {
     const fait = this.miroir !== null && this.miroir.maj(r, this.brut, scene, camera, l, h);
     scene.matrixWorldAutoUpdate = !fait;
     let image;
-    if (this.cible) { r.setRenderTarget(this.cible); this.brut(scene, camera); image = this.cible.texture; }
+    const tp = this.temporel > 0 && n >= 3 && V.temporel > 0 && this.flottant; this.temporel = 0;
+    if (this.cible) {
+      const e = camera.projectionMatrix.elements, e8 = e[8], e9 = e[9];
+      if (tp) { const b = BOUGE[this.nPasse % 8]; e[8] += 2 * b[0] / l; e[9] += 2 * b[1] / h; }
+      r.setRenderTarget(this.cible); this.brut(scene, camera); image = this.cible.texture;
+      if (tp) { e[8] = e8; e[9] = e9; image = this.lisser(camera, l, h, image); } else this.suite = false;
+    }
     else { this.brut(scene, camera); r.copyFramebufferToTexture(this.copie); image = this.copie; }
     scene.matrixWorldAutoUpdate = true;
     const halo = n >= 1 ? V.halo : 0;
@@ -362,7 +422,8 @@ export class Rendu {
     u.tScene.value = image; u.tHalo.value = halo > 0 ? this.haut[0].texture : null; u.tOcc.value = occlusion ? this.occ[1].texture : null;
     u.tRayons.value = fr > 0.01 ? this.occ[2].texture : null; u.uRay.value.set(1, 0.93 - 0.2 * dore, 0.8 - 0.38 * dore, fr > 0.01 ? fr * (1.05 - 0.25 * dore) : 0);
     u.uPas.value.set(1 / l, 1 / h);
-    u.uP.value.set(halo * (0.42 + 0.4 * nh), occlusion ? (abri ? 0.45 : 0.7) * V.occlusion : 0, n >= 2 ? this.net * V.nettete : 0, 0.2 * V.vignette);
+    u.uP.value.set(halo * (0.42 + 0.4 * nh), occlusion ? (abri ? 0.45 : 0.7) * V.occlusion : 0, n >= 2 ? Math.max(this.net, tp ? 0.3 : 0) * V.nettete : 0, // (l'image mêlée au passé est un peu plus douce)
+      0.2 * V.vignette);
     // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour seulement :
     // la nuit, la courbe des tons la baisse déjà, à tous les paliers, modeles.js)
     const E = etalonner(ton, dore, nuit, abri);

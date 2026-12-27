@@ -17,7 +17,7 @@ Dans l'axe de la rampe des Mariniers (x = 43,7), 110 m. relief.js `PONT` : le ta
 
 `falaise(o)` : une grille de facettes devant le terrain raide de relief.js (qu'elle cache) : colonnes, bancs (`LITS`), surplombs, lèvre d'herbe, lierre, blocs tombés. `calme` : devant une façade la roche reste au nu ; `trous` : devant une voûte elle s'ouvre. Un écran derrière la feuille arrête le soleil (des liserés clairs sinon). La face nord est toujours à l'ombre : roches plus blanches (`ROCS_N`). Au sud, de x = -440 à 440 ; à l'est, le pied du coteau (x de 210 à 326), au bout du chemin des Caves.
 
-`creuser(L)` : `[x, genre, options]` : `troglo` (la façade seule, de plain-pied, sa cheminée dans l'herbe), `bati` (une maison contre la roche ; ni treille ni saillie de plus : elle toucherait la route), et les modèles de caves.js. `tailles` : jours, pigeonniers, portes hautes. Trente façades au sud, huit à l'est.
+`creuser(L)` : `[x, genre, options]` : `troglo` (une maison creusée, tout entière dans la roche : sa seule façade, en retrait de `RETRAIT`, 0,5 m, du nu de la falaise ; sa cheminée dans l'herbe), et les modèles de caves.js. `tailles` : jours, pigeonniers, portes hautes. Trente façades au sud, huit à l'est.
 
 ## Le quai, la voie verte
 
@@ -26,3 +26,5 @@ Quai des Troglodytes : parapet (on l'enjambe), voie cyclable (v = 116,2), platan
 ## Banc
 
 `rivesud` : `PART=pied` et `PART=conduite` se lancent ensemble. `DEFAUT=pre` (une maison dans un pré), `garde` (le pont sans garde-corps), `borne` (une boîte sur la voie) : vus. Coût au point `quai` du banc `budget` : moyen 101 appels, 405 k triangles ; faible 42 et 190.
+
+(27/12/2026, Teddy : « c'est toujours encastré entièrement ») Plus aucune maison posée contre la falaise (`bati` retiré, cinq maisons devenues `troglo`), ni toit, ni auvent, ni fronton devant : ne pas en remettre. `trous: [x, demi, haut, prof]` : `prof` dessine les joues et le plafond de roche de l'ouverture. `nu(x, y)` : où est vraiment la roche, lue dans ses facettes. Banc `rivesud` (`PART=pied`) : la roche passe devant chaque façade, de côté et au-dessus ; `DEFAUT=saillie` avance une façade, le contrôle tombe.

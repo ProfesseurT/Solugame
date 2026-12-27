@@ -65,3 +65,5 @@ Ce qui faisait jouet : des facettes à plat (une voiture en papier plié), peu d
 - Deux modèles, `puce` (citadine, 3,46 m) et `brise` (SUV fuyant, 4,26 m) : `elec: true`, `style: 'plein'` (roues pleines), calandre `aucune` (une barre lumineuse, `barreE` la nuit), un liseré et une pastille verts, pas de pot, la trappe de charge sur l'aile avant gauche (`priseElec`).
 - Qui l'est : `electrique(x, z, couleur, part)`, un hachage de la place (jamais le tirage au sort du monde) ; appelé par main.js `voitureGaree`, quartier.js, cooperative.js, portes.js : environ une garée sur quatre ; la troisième voiture de la départementale. Un nom de modèle imposé n'est jamais remplacé ; la sauvegarde garde le nom.
 - Banc `electrique`.
+
+(27/12/2026) `camion(couleur, roulant, nu)` : `nu` retire le plateau, les ridelles, les ranchers et la cloison. `caissePompiers(rouge)` : la caisse du fourgon des pompiers (rideaux d'aluminium à lames, jupes, bandes, chevrons derrière, échelles, galerie, feux bleus éteints), des faces et des boîtes, aucune texture. `camionConduit` : un nom ne va sur la portière que s'il est à droite et devant (`V.z > 2`).

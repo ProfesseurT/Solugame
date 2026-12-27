@@ -582,7 +582,7 @@ const SRC_COOP = sourceGarees({ liste: () => L.cooperative.garees, prise(g) { g.
 // lent à partir comme le car, mais plus court (4 m d'empattement) : il braque plus court, roule un peu plus vite ; d'après
 // celui du car (vehicules.js n'en sait rien d'autre)
 TEMPERAMENTS.camion = { ...TEMPERAMENTS.car, vmax: 16, acc: 1.9, frein: 5.8, alat: 4.2, braqMax: 0.6, volant: 9, rapports: [0, 3.8, 7.8, 12, 99], ressorts: 0.85, avant: 0.45, giration: 0.6, susp: { f: 1.5, fAr: 1.9, z: 0.3, deb: 0.08, barre: 0.3 } }; // (la dérive, vehicules.js : chargé, un peu plus lourd de l'avant que le car ; son frein de parc ne bloque pas les roues, l'ESP veille)
-for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
+for (const g of L.camions) g.modele = () => camionConduit(g.couleur, { nu: g.nu, charge: g.charge(), noms: g.noms, x: g.x, z: g.z, h: g.h, matNoms: monde.panneaux[0].material });
 L.camions.forEach((g, i) => { g.id = 'c' + i; });
 const SRC_CAMIONS = sourceGarees({ liste: () => L.camions, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
 /* La Vrille, la voiture de sport cachée (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien
@@ -3380,7 +3380,8 @@ function boiteEngin(m) {
 function flouter(dt) {
   const F = rendu.flou, v = Math.abs(tr.v);
   F.force = jeu.auVolant && etat === 'jeu' && !jeu.dedans && !camLibre && !photo.actif && !att.attelee ? Math.min(1, Math.max(0, (v - 5) / 9)) : 0;
-  F.dt = dt; if (F.force > 0) { F.groupe = tm.groupe; F.boite = boiteEngin(tm); }
+  F.dt = dt; F.tenu = jeu.auVolant && etat === 'jeu'; if (F.tenu) { F.groupe = tm.groupe; F.boite = boiteEngin(tm); }
+  rendu.temporel = !camLibre && !photo.actif ? 1 : 0; // (l'anticrénelage temporel, rendu.js : dans la boucle du jeu seulement)
 }
 function avantRendu(ego) {
   UNI.uTemps.value = temps;

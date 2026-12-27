@@ -1496,7 +1496,8 @@ export function figer(objet) {
 // camion, mais la cabine creuse (plancher, pavillon, paroi arrière, flancs et face avant autour des vitres), ses vitres
 // transparentes à part (vitres), la portière du conducteur à part (porte : { geos, vitres, charniere : [x, z] }), ses deux
 // sièges, sa planche de bord, son volant ; sans les roues (elles tournent à part). Garé, rien ne change.
-export function camion(couleur = '#f2f3f1', roulant = false) {
+// nu : sans plateau (ni plancher, ni ridelles, ni cloison) : la caisse des pompiers se pose sur le châssis.
+export function camion(couleur = '#f2f3f1', roulant = false, nu = false) {
   const at = new Atelier(), L = [], P = [couleur, T.carrosserie], FONCE = '#2b2d32', NR = '#1d1f23', ALU = '#a3aab2';
   // la cabine : un bloc dont la face avant penche vers l'arrière ; zf(y) : sa face avant à la hauteur y
   const y0 = 0.98, y1 = 2.95, zA = 3.42, zH = 3.24, zr = 1.98, zf = y => zA + (zH - zA) * (y - y0) / (y1 - y0);
@@ -1595,13 +1596,13 @@ export function camion(couleur = '#f2f3f1', roulant = false) {
   }
   // le plateau : le plancher de bois, son cadre, les ridelles et leurs ranchers, la cloison avant à claire-voie
   const zp0 = -3.3, zp1 = 1.9, zc = (zp0 + zp1) / 2, lp = zp1 - zp0, yP = 1.16;
-  L.push(B(2.44, 0.12, lp + 0.04, '#3b3f46', 0, 1.04, zc), B(2.4, 0.06, lp, '#8d7c66', 0, yP - 0.03, zc));
-  for (const s of [1, -1]) {
+  L.push(B(2.44, 0.12, lp + 0.04, '#3b3f46', 0, 1.04, zc)); if (!nu) L.push(B(2.4, 0.06, lp, '#8d7c66', 0, yP - 0.03, zc));
+  if (!nu) for (const s of [1, -1]) {
     L.push(B(0.04, 0.44, lp, ALU, s * 1.2, yP + 0.22, zc), B(0.05, 0.04, lp, '#8d9298', s * 1.2, yP + 0.44, zc));
     for (const z of [zp0 + 0.03, zp0 + lp / 4, zc, zp1 - lp / 4, zp1 - 0.03]) L.push(B(0.07, 0.52, 0.07, '#7d8288', s * 1.21, yP + 0.22, z));
   }
-  L.push(B(2.4, 0.44, 0.04, ALU, 0, yP + 0.22, zp0), B(2.44, 1.36, 0.07, '#3b3f46', 0, yP + 0.68, zp1));
-  for (let x = -1.05; x <= 1.06; x += 0.15) L.push(B(0.03, 1.2, 0.03, '#55585e', x, yP + 0.7, zp1 - 0.05));
+  if (!nu) L.push(B(2.4, 0.44, 0.04, ALU, 0, yP + 0.22, zp0), B(2.44, 1.36, 0.07, '#3b3f46', 0, yP + 0.68, zp1));
+  if (!nu) for (let x = -1.05; x <= 1.06; x += 0.15) L.push(B(0.03, 1.2, 0.03, '#55585e', x, yP + 0.7, zp1 - 0.05));
   // l'arrière : les feux, les catadioptres, la plaque, la barre anti-encastrement
   for (const s of [1, -1]) L.push(B(0.34, 0.13, 0.05, '#9a1820', s * 0.92, 0.86, zp0 - 0.03), B(0.12, 0.13, 0.05, '#e9e6e0', s * 0.62, 0.86, zp0 - 0.03), B(0.1, 0.06, 0.02, '#c47a2a', s * 1.15, 0.86, zp0 - 0.03));
   immat(at, 0.69, zp0 - 0.045, -1); immat(at, 0.73, zA + 0.162, 1);
@@ -1620,6 +1621,47 @@ const CAMION_ROUES = { R: 0.46, ZAV: 2.42, ZAR: -1.55, xAv: 0.98, xAr: 0.96, jum
 const CAMION_POSTE = { siege: [0.55, 2.45], assise: 1.46, plancher: 1.04, volant: [0.55, 1.95, 2.92], rayon: 0.21, inclinaison: -0.6, charniere: [1.13, 3.13], M1: 0.57, M2: 0.84, plafond: 2.83 };
 let ROUES_CAMION = null; // (les roues du camion qui roule : jumelées à l'arrière, partagées)
 
+/* La caisse d'un fourgon pompe-tonne (services.js, le centre de secours), dans le repère de camion(rouge, ..., true) : le coffre
+   rouge brillant, trois rideaux d'aluminium à lames par flanc et un derrière, dans leur cadre noir, leur barre de tirage ; les
+   jupes et les marches ; les bandes blanche et jaune ; les chevrons de l'arrière ; dessus, la galerie, deux
+   échelles, un coffre, les tuyaux d'aspiration ; les feux bleus éteints. Que des faces et des boîtes : aucune texture. */
+export function caissePompiers(rouge) {
+  const L = [], at = new Atelier(), V = T.carrosserie, NR = '#1d1f23', ALU = '#a3aab2', ALU2 = '#757c85', BL = '#f4f2ec', JA = '#e8d23a', BLEU = '#2456b8';
+  const z0 = -3.3, z1 = 1.86, y0 = 1.0, y1 = 3.02, X = 1.2, zm = (z0 + z1) / 2, lg = z1 - z0, v = (g, c) => teinter(g, c, V);
+  L.push(v(B(2 * X, y1 - y0, lg, rouge, 0, (y0 + y1) / 2, zm), rouge), v(B(2 * X + 0.03, 0.05, lg + 0.03, ALU, 0, y1, zm), ALU));
+  // un rideau : son cadre noir, ses lames (une claire, une sombre), sa barre ; n : la normale, P(u, y, e) un point du plan
+  const rideau = (P, n, a, b, ya, yb) => {
+    at.quad(P(a - 0.05, ya - 0.05, 0.006), P(b + 0.05, ya - 0.05, 0.006), P(b + 0.05, yb + 0.05, 0.006), P(a - 0.05, yb + 0.05, 0.006), NR, 0, n);
+    const k = Math.round((yb - ya) / 0.12), h = (yb - ya) / k;
+    for (let i = 0; i < k; i++) { const y = ya + i * h; at.quad(P(a, y, 0.022), P(b, y, 0.022), P(b, y + h * 0.78, 0.014), P(a, y + h * 0.78, 0.014), ALU, V, n); at.quad(P(a, y + h * 0.78, 0.014), P(b, y + h * 0.78, 0.014), P(b, y + h, 0.01), P(a, y + h, 0.01), ALU2, V, n); }
+    at.quad(P(a + 0.1, ya + 0.05, 0.05), P(b - 0.1, ya + 0.05, 0.05), P(b - 0.1, ya + 0.1, 0.05), P(a + 0.1, ya + 0.1, 0.05), NR, 0, n);
+  };
+  const bande = (P, n, a, b, ya, yb, c, e = 0.009) => at.quad(P(a, ya, e), P(b, ya, e), P(b, yb, e), P(a, yb, e), c, V, n);
+  // des chevrons jaunes et rouges, penchés, dans un cadre [a, b] x [ya, yb]
+  const chevrons = (P, n, a, b, ya, yb, sens) => { bande(P, n, a, b, ya, yb, JA, 0.012); const l = b - a, p = 0.32; for (let y = ya - l; y < yb; y += p) { const c = t => Math.max(ya, Math.min(yb, t)), g = sens > 0 ? a : b, d = sens > 0 ? b : a; if (c(y + p / 2) <= ya && c(y + l + p / 2) <= ya) continue; at.quad(P(g, c(y), 0.017), P(d, c(y + l), 0.017), P(d, c(y + l + p / 2), 0.017), P(g, c(y + p / 2), 0.017), rouge, V, n); } };
+  for (const s of [-1, 1]) {
+    const P = (u, y, e) => [s * (X + e), y, u], n = [s, 0, 0], l = (lg - 0.4) / 3;
+    for (let k = 0; k < 3; k++) rideau(P, n, z0 + 0.14 + k * (l + 0.06), z0 + 0.14 + k * (l + 0.06) + l - 0.06, 1.3, 2.5);
+    bande(P, n, z0, z1, 2.6, 2.67, BL); bande(P, n, z0, z1, 1.08, 1.18, JA);
+    // les jupes sous la caisse, entre les roues et derrière, leur coffre, la marche
+    for (const [a, b] of [[-0.9, 1.72], [-3.28, -2.2]]) { L.push(v(B(0.06, 0.46, b - a, rouge, s * 1.17, 0.77, (a + b) / 2), rouge)); bande((u, y, e) => [s * (1.2 + e), y, u], n, a, b, 0.58, 0.64, BL); }
+    at.quad([s * 1.206, 0.7, -0.2], [s * 1.206, 0.7, 0.9], [s * 1.206, 0.96, 0.9], [s * 1.206, 0.96, -0.2], ALU, V, n); L.push(B(0.03, 0.04, 0.18, NR, s * 1.215, 0.83, 0.35), v(B(0.2, 0.04, 1.3, ALU2, s * 1.2, 0.5, 0.35), ALU2));
+    // la galerie du toit, ses pieds
+    L.push(v(B(0.04, 0.04, lg - 0.2, ALU, s * 1.1, y1 + 0.24, zm), ALU)); for (let k = 0; k < 5; k++) L.push(v(B(0.04, 0.24, 0.04, ALU, s * 1.1, y1 + 0.12, z0 + 0.12 + k * (lg - 0.24) / 4), ALU));
+    // les feux bleus d'angle, à l'arrière ; les projecteurs de flanc
+    L.push(v(B(0.16, 0.12, 0.16, BLEU, s * 1.02, y1 + 0.09, z0 + 0.12), BLEU), B(0.03, 0.09, 0.2, '#dbe3e8', s * (X + 0.02), 2.86, z1 - 0.3));
+  }
+  // l'arrière : le rideau, les chevrons de chaque côté, l'échelle de toit, les feux hauts
+  { const P = (u, y, e) => [-u, y, z0 - e], n = [0, 0, -1]; rideau(P, n, -0.62, 0.62, 1.3, 2.5); chevrons(P, n, -1.17, -0.72, 1.08, 2.94, 1); chevrons(P, n, 0.72, 1.17, 1.08, 2.94, -1); bande(P, n, -0.68, 0.68, 2.6, 2.67, BL); for (const s of [-1, 1]) { L.push(v(B(0.035, 1.95, 0.035, ALU, 0.945 + s * 0.17, 2.1, z0 - 0.09), ALU), B(0.2, 0.07, 0.03, '#9a1820', s * 0.5, 2.82, z0 - 0.02)); } for (let k = 0; k < 6; k++) L.push(v(B(0.34, 0.03, 0.03, ALU, 0.945, 1.25 + k * 0.32, z0 - 0.09), ALU)); }
+  // le pare-chocs blanc et ses chevrons, la rampe bleue sur la cabine, le sigle de la calandre reste
+  L.push(v(B(2.36, 0.14, 0.05, BL, 0, 1.03, 3.6), BL)); bande((u, y, e) => [u, y, 3.625 + e], [0, 0, 1], -1.18, 1.18, 1.0, 1.05, JA);
+  L.push(B(1.7, 0.05, 0.34, NR, 0, 3.07, 2.55)); for (const s of [-1, 1]) L.push(v(B(0.62, 0.15, 0.28, BLEU, s * 0.5, 3.16, 2.55), BLEU)); L.push(B(0.34, 0.14, 0.26, '#dbe3e8', 0, 3.155, 2.55));
+  // le toit : deux échelles couchées, le coffre à matériel, les tuyaux d'aspiration
+  for (const x of [-0.62, -0.1]) { for (const s of [-0.2, 0.2]) L.push(v(B(0.045, 0.07, lg - 0.5, ALU, x + s, y1 + 0.2, zm), ALU)); for (let k = 0; k < 11; k++) L.push(v(B(0.4, 0.03, 0.04, ALU2, x, y1 + 0.2, z0 + 0.45 + k * (lg - 0.9) / 10), ALU2)); }
+  L.push(v(B(0.5, 0.26, 2.2, ALU2, 0.68, y1 + 0.16, zm + 0.9), ALU2), C(0.09, 0.09, 2.0, 8, NR, 0.55, y1 + 0.13, zm - 1.35, 'z'), C(0.09, 0.09, 2.0, 8, NR, 0.8, y1 + 0.13, zm - 1.35, 'z'));
+  return [...at.geos(), ...L];
+}
+
 /* Un camion qu'on conduit (le camion de livraison garé : pris, ou volé en mode WTF ; Teddy, 01/12/2026) : le même camion que
    celui du décor (camion(couleur, true) : la cabine creuse, on voit le conducteur par ses vitres), avec l'interface des
    voitures qu'on conduit (vehicules.js : quatre roues, l'avant qui braque, une caisse sur ressorts ; gestes.js : la montée
@@ -1627,7 +1669,7 @@ let ROUES_CAMION = null; // (les roues du camion qui roule : jumelées à l'arri
    plateau : palettes, barriques, caisse frigorifique) ; o.noms : les rectangles de l'atlas des enseignes (le nom sur les
    portières, posés dans le monde : o.x, o.z, o.h, la place du camion garé), montrés de la matière o.matNoms. */
 export function camionConduit(couleur, o = {}) {
-  const K = camion(couleur, true), groupe = new THREE.Group(), caisse = new THREE.Group();
+  const K = camion(couleur, true, !!o.nu), groupe = new THREE.Group(), caisse = new THREE.Group();
   groupe.add(caisse);
   const corps = new THREE.Mesh(fusion([...K.geos, ...(o.charge || [])]), MAT); corps.castShadow = true; corps.receiveShadow = true; caisse.add(corps);
   const vitres = new THREE.Mesh(fusion(K.vitres), MAT_VITRE); vitres.renderOrder = 3; caisse.add(vitres);
@@ -1641,7 +1683,7 @@ export function camionConduit(couleur, o = {}) {
     const M = new THREE.Matrix4().makeRotationY(o.h).setPosition(o.x, 0, o.z).invert(), V = new THREE.Vector3();
     for (const g0 of o.noms) {
       const g = g0.clone().applyMatrix4(M); g.computeBoundingBox(); g.boundingBox.getCenter(V);
-      const porte = V.x > 0;
+      const porte = V.x > 0 && V.z > 2; // (sur la portière du conducteur ; le nom d'une caisse, derrière, reste sur elle)
       if (porte) g.translate(-K.porte.charniere[0], 0, -K.porte.charniere[1]);
       const n = new THREE.Mesh(g, o.matNoms); n.renderOrder = 3; (porte ? ch : caisse).add(n);
     }

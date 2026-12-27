@@ -1119,6 +1119,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     vec3 tu = sol || !mx ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0), tv = sol ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
     if (m == 2) { float ah = floor(atan(-nW.x, nW.z + 1e-6) / 0.0349066 + 0.5) * 0.0349066; tu = vec3(cos(ah), 0.0, sin(ah)); tv = vec3(0.0, 1.0, 0.0); }
     cl_bosse = -(cl_g.x * tu + cl_g.y * tv) * (1.0 - smoothstep(0.75, 1.0, dist / (30.0 + 20.0 * uFin)));
+#if CL_NIVEAU == 1
+    cl_bosse *= 0.55; // (un téléphone n'a pas l'anticrénelage temporel de rendu.js : un relief plus doux, il papillotait en marchant)
+#endif
   }
   return mix(col * k * pied, loin, pres);
 }

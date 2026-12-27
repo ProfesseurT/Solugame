@@ -23,6 +23,8 @@ import { hasard } from './outils.js';
 import { outilsQuartier, MURS, PLAQUE } from './faubourgs.js';
 import { batirEntree, poserBoites } from './caves.js';
 
+const RETRAIT = 0.5; // (de combien une façade est en retrait du nu de la roche)
+
 const { TUF, PIERRE, APPUI, MOELLONS, ARD, GRAV, GRAV2, PAVE, BOIS, BOIS2, BOIS_CLAIR, FER } = MURS;
 const TAILLE = '#efe6d3', CLAIR = '#8f8a80', CHAUX = '#f1ebdf', ACIER = '#6f8781', ACIER2 = '#5c736e', NOIR = '#1d1914', HERBE = '#87994c', LIERRE = '#4a5a34';
 const STAB = '#d6bf90'; // (le stabilisé de la voie verte : du sable de Loire compacté, sans goudron)
@@ -33,7 +35,8 @@ export const NOMS_S = { pont: 'Le pont des Mariniers', quai: 'Quai des Troglodyt
 /* ---------------------------------------------------------------- la roche
    Une grille de facettes devant le terrain raide : des colonnes le long de x, des bancs en hauteur. o : { x0, x1, z(x) le nu,
    s (-1 : elle regarde le nord, 1 : le sud), bas(x), haut(x), fond(x) (de combien le terrain est derrière), yf(x) (sa hauteur
-   là-bas), graine, calme : [[x, demi]] (devant une façade, la roche reste au nu), trous : [[x, demi, haut]] }. */
+   là-bas), graine, calme : [[x, demi]] (devant une façade, la roche reste au nu), trous : [[x, demi, haut, prof]] }.
+   prof : l'épaisseur de roche qu'on voit dans l'ouverture (ses joues, son plafond), de son bord jusqu'à la façade en retrait. */
 const LITS = [[0, 0.55], [0.07, 0.3], [0.2, 0.05], [0.31, 0.34], [0.345, 0.02], [0.5, 0.12], [0.6, 0.42], [0.64, 0.05], [0.8, 0.2], [0.9, 0.5], [0.95, 0.12], [1, 0.3]];
 const onde = (x, g) => Math.sin(x / 5.3 + g) * 0.5 + Math.sin(x / 2.1 + g * 2.7) * 0.27 + Math.sin(x / 13.7 + g * 0.6) * 0.6;
 export function falaise(o) {
@@ -50,6 +53,13 @@ export function falaise(o) {
   // les trous : la première rangée au-dessus d'une ouverture descend à son linteau
   const trou = x => (o.trous || []).find(([c, a]) => Math.abs(x - c) < a + 0.01);
   const R0 = X.map((x, c) => { const q = trou(x); if (!q) return 0; let k = P[c].findIndex(p => p[1] >= o.bas(q[0]) + q[2]); if (k < 1) k = nl - 1; P[c][k][1] = o.bas(q[0]) + q[2]; P[c][k][2] = o.z(x); return k; });
+  // les joues et le plafond d'une ouverture : du bord de la roche, tel qu'il est, au fond (Teddy : une maison troglodyte est
+  // tout entière dans la roche)
+  for (const [tx, ta, , prof] of o.trous || []) {
+    if (!prof) continue; const zf = x => o.z(x) - s * prof;
+    for (const k of [-1, 1]) { const c = X.indexOf(tx + k * ta); if (c < 0) continue; for (let i = 0; i < R0[c]; i++) { const a = P[c][i], b = P[c][i + 1]; at.quad(a, [a[0], a[1], zf(a[0])], [b[0], b[1], zf(b[0])], b, CR, T.enduit, [-k, 0, 0]); } }
+    for (let c = 0; c < X.length - 1; c++) if (Math.abs((X[c] + X[c + 1]) / 2 - tx) < ta) { const a = P[c][R0[c]], b = P[c + 1][R0[c + 1]]; at.quad(a, b, [b[0], b[1], zf(b[0])], [a[0], a[1], zf(a[0])], CR, T.enduit, [0, -1, 0]); }
+  }
   for (let c = 0; c < X.length - 1; c++) {
     const xm = (X[c] + X[c + 1]) / 2, k0 = trou(xm) ? Math.max(R0[c], R0[c + 1]) : 0;
     for (let k = k0; k < nl - 1; k++) {
@@ -74,7 +84,9 @@ export function falaise(o) {
     else if (k < 0.7) { const t = [0.35, 0.64, 0.95][Math.floor(rr() * 3)], c = rr() < 0.5 ? '#6b5a3e' : '#5d6b3a'; if (calme(x) > 0.5 || t > 0.9) G.push(teinter(S(0.35 + 0.3 * rr(), c, x, o.bas(x) + h * t + 0.25, o.z(x) + s * (saillie(x, t) + 0.05), 1.3, 0.8, 0.8, 0), c, T.feuillage)); }
     else if (calme(x) > 0.9) for (let i = 0; i < 3; i++) { const r = 0.18 + 0.28 * rr(), c = RO[i]; G.push(teinter(S(r, c, x + (rr() - 0.5) * 2, o.bas(x) + r * 0.35 + (o.pied || 0), o.z(x) + s * (1.0 + rr() * 0.7), 1.3, 0.75, 1, 0), c, T.enduit)); }
   }
-  return { G, saillie };
+  // où est vraiment la roche (z) en x, à la hauteur y du monde : lue dans ses facettes (le banc rivesud : les façades en retrait)
+  const nu = (x, y) => { let c = 0; while (c < X.length - 2 && X[c + 1] < x) c++; const z = q => { let k = 0; while (k < nl - 2 && q[k + 1][1] < y) k++; const t = Math.max(0, Math.min(1, (y - q[k][1]) / (q[k + 1][1] - q[k][1] || 1))); return q[k][2] + (q[k + 1][2] - q[k][2]) * t; }, u = (x - X[c]) / (X[c + 1] - X[c]); return z(P[c]) * (1 - u) + z(P[c + 1]) * u; };
+  return { G, saillie, nu };
 }
 
 /* ---------------------------------------------------------------- les panneaux */
@@ -194,34 +206,29 @@ export function construireRiveSud(K, loire) {
   }
 
   /* ================================================================ ce qui est creusé dans la falaise
-     L : [x, genre, options]. genre : un modèle de caves.js ('vigneron', 'fronton', 'remise', 'muree') ; 'troglo' : la façade
-     d'une maison creusée ; 'bati' : une maison contre la roche. */
+     L : [x, genre, options]. genre : un modèle de caves.js ('vigneron', 'fronton', 'remise', 'muree') ; 'troglo' :
+     une maison creusée, tout entière dans la roche : seule sa façade se voit, en retrait dans l'ouverture, au ras du rocher ;
+     ni toit, ni auvent, ni volume devant (Teddy, 27/12/2026 : « c'est toujours encastré entièrement »). */
   function creuser(L, { cap, zN, y, s, zoneDe, nom }) {
     const calme = [], trous = [], VOL = ['#6f8f9a', '#4f6f5f', '#8e3a3a', '#5d7d8f', '#8a8f9a', '#7a8f6a'], PORTES = [BOIS2, '#2f4a6b', '#5b2a2a', '#3f5d50']; let boitesL = 0;
     L.forEach(([x, genre, o = {}], i) => {
       en(zoneDe(x)); const z = zN(x), id = nom + '-' + (i + 1);
-      if (genre === 'troglo' || genre === 'bati') {
-        const w = o.w || 8, deux = !!o.deux, bati = genre === 'bati', h = deux ? 5.75 : 3.35, d = bati ? 6.2 : 1.1, n = Math.max(2, Math.round(w / 2.7)), us = Array.from({ length: n }, (_, k) => -w / 2 + (k + 0.5) * w / n), kp = i % n;
+      if (genre === 'troglo') {
+        const w = o.w || 8, deux = !!o.deux, h = deux ? 5.75 : 3.35, d = 1.1, n = Math.max(2, Math.round(w / 2.7)), us = Array.from({ length: n }, (_, k) => -w / 2 + (k + 0.5) * w / n), kp = i % n;
         const ouv = us.map((u, k) => ({ f: 'S', u, y: 1.72, t: k === kp ? 'p' : 'f' })); if (deux) for (const u of us) ouv.push({ f: 'S', u, y: 4.4, t: 'f' });
-        if (bati) { ouv.push({ f: 'E', u: 0.8, y: 1.72, t: 'f' }); if (deux) ouv.push({ f: 'O', u: 0.8, y: 4.4, t: 'f' }); }
-        // la façade d'une maison creusée : pas de toit, un couronnement de pierre ; un pignon, un petit appentis d'ardoise, ou rien
-        const tete = o.tete ?? i % 3, toitG = bati ? undefined : (W, D, _h, ard, hh) => {
-          const at = new Atelier(), q = [B(W + 0.3, 0.2, D + 0.28, APPUI, 0, hh + 0.06, 0), B(W + 0.12, 0.14, D + 0.12, PIERRE, 0, hh - 0.1, 0)];
-          if (tete === 1) { for (const [z0, y0, z1, y1] of [[D / 2 + 0.75, hh - 0.05, -D / 2 - 0.2, hh + 1.05]]) { const e = W / 2 + 0.25; at.quad([-e, y0 + 0.14, z0], [e, y0 + 0.14, z0], [e, y1 + 0.14, z1], [-e, y1 + 0.14, z1], ard, T.ardoise, [0, 1, 0]); at.quad([-e, y0, z0], [e, y0, z0], [e, y1, z1], [-e, y1, z1], BOIS, T.bois, [0, -1, 0]); at.quad([-e, y0, z0], [e, y0, z0], [e, y0 + 0.14, z0], [-e, y0 + 0.14, z0], BOIS, T.bois, [0, 0, 1]); for (const k of [-1, 1]) { at.quad([k * e, y0, z0], [k * e, y1, z1], [k * e, y1 + 0.14, z1], [k * e, y0 + 0.14, z0], BOIS, T.bois, [k, 0, 0]); at.tri([k * W / 2, hh, D / 2], [k * W / 2, y1, z1], [k * W / 2, hh, z1], TUF, T.pierre, [k, 0, 0]); } } for (let u = -W / 2 + 0.3; u < W / 2; u += 1.2) q.push(bois(B(0.1, 0.1, 0.8, BOIS, u, hh - 0.08, D / 2 + 0.35), BOIS)); }
-          if (tete === 2) { const l = 1.5, y0 = hh + 0.16, zz = D / 2 - 0.02; at.quad([-l, y0, zz], [l, y0, zz], [l, y0 + 1.35, zz], [-l, y0 + 1.35, zz], TUF, T.pierre, [0, 0, 1]); at.tri([-l - 0.15, y0 + 1.35, zz + 0.04], [l + 0.15, y0 + 1.35, zz + 0.04], [0, y0 + 2.35, zz + 0.04], TUF, T.pierre, [0, 0, 1]); q.push(B(2 * l, 1.35, 0.8, TUF, 0, y0 + 0.67, zz - 0.42), B(0.95, 1.05, 0.06, TAILLE, 0, y0 + 0.75, zz), B(0.68, 0.8, 0.08, MURS.VITRE, 0, y0 + 0.75, zz + 0.01), B(2 * l + 0.4, 0.12, 0.3, APPUI, 0, y0 + 1.36, zz)); for (const k of [-1, 1]) { at.quad([k * (l + 0.2), y0 + 1.32, zz + 0.14], [0, y0 + 2.4, zz + 0.14], [0, y0 + 2.56, zz + 0.14], [k * (l + 0.2), y0 + 1.48, zz + 0.14], APPUI, T.pierre, [0, 0, 1]); at.quad([k * (l + 0.2), y0 + 1.48, zz + 0.14], [0, y0 + 2.56, zz + 0.14], [0, y0 + 2.56, zz - 0.8], [k * (l + 0.2), y0 + 1.48, zz - 0.8], ard, T.ardoise, [k, 1, 0]); } }
-          q.push(...at.geos()); return q;
-        };
-        const zc = z + s * (bati ? d / 2 - 1.8 : 0), mur = o.mur || [TUF, CHAUX, TUF][i % 3];
-        const q = poserLogis({ w, d, h, ht: 3.0 + rr() * 0.5, mur, st: 'a', chaines: mur !== TUF, fond: 0.5, toit: ARD[i % 3], toitG, volets: VOL[i % VOL.length], porteC: PORTES[i % 4], chem: bati ? [[(i % 2 ? 1 : -1) * (w / 2 - 0.5), 0]] : [], luc: bati && !deux ? [-w / 4, w / 4] : undefined, couronne: i % 2 === 0, ouv, clos: 0.15, allume: 0.14 }, x, zc, cap, y(x), id);
-        if (bati) { const hh = h - 0.12; H.G.push(teinter(B(w + 0.7, hh + 0.4, 2.1, TUF, x, y(x) + hh / 2 - 0.2, z), TUF, T.pierre), B(w + 0.84, 0.12, 2.2, APPUI, x, y(x) + hh + 0.02, z)); } // (le mur de pierre où elle entre dans la roche)
-        calme.push([x, w / 2 + (bati ? 0.5 : 0)]);
+        // (en haut du mur, une moulure sous le plafond de roche ; entre deux étages, un cordon)
+        const toitG = (W, D, _h, ard, hh) => [B(W, 0.16, 0.14, APPUI, 0, hh - 0.06, D / 2 + 0.05), ...(deux ? [B(W, 0.12, 0.1, APPUI, 0, 2.98, D / 2 + 0.04)] : [])];
+        const zc = z - s * (RETRAIT + d / 2), mur = o.mur || [TUF, CHAUX, TUF][i % 3];
+        const q = poserLogis({ w: w + 0.3, d, h, ht: 3.0 + rr() * 0.5, mur, st: 'a', chaines: false, fond: 0.5, toit: ARD[i % 3], toitG, volets: VOL[i % VOL.length], porteC: PORTES[i % 4], chem: [], couronne: i % 2 === 0, ouv, clos: 0.15, allume: 0.14 }, x, zc, cap, y(x), id);
+        trous.push([x, w / 2, h + 0.4, RETRAIT + 0.25]);
+        calme.push([x, w / 2]);
         // sa cheminée, qui sort de l'herbe au-dessus ; devant : un banc, des pots, une treille, sa boîte aux lettres
         const F = (u, v) => [x + s * u, zc + s * (d / 2 + v)];
-        if (!bati) { const t = s < 0 ? falaiseS(x) : falaiseE(x), zc2 = z - s * 2.1, k = (i % 2 ? 1 : -1) * w * 0.22; H.G.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2), B(0.96, 0.12, 0.82, APPUI, x + k, t + 2.1, zc2)); for (const e of [-0.17, 0.17]) H.G.push(B(0.17, 0.32, 0.17, '#9a5a3e', x + k + e, t + 2.32, zc2)); H.LO.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2)); }
+        { const t = s < 0 ? falaiseS(x) : falaiseE(x), zc2 = z - s * 2.1, k = (i % 2 ? 1 : -1) * w * 0.22; H.G.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2), B(0.96, 0.12, 0.82, APPUI, x + k, t + 2.1, zc2)); for (const e of [-0.17, 0.17]) H.G.push(B(0.17, 0.32, 0.17, '#9a5a3e', x + k + e, t + 2.32, zc2)); H.LO.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2)); }
         const Yy = (px, pz) => (s < 0 ? Y + 0.02 : terrain(px, pz));
         { const [bx, bz] = F(us[(kp + 1) % n], 0.45), yy = Yy(bx, bz); H.G.push(B(1.5, 0.1, 0.4, PIERRE, bx, yy + 0.47, bz), B(0.2, 0.46, 0.32, PIERRE, bx - 0.5, yy + 0.22, bz), B(0.2, 0.46, 0.32, PIERRE, bx + 0.5, yy + 0.22, bz)); boite(bx - 0.75, bz - 0.22, bx + 0.75, bz + 0.22, false, 0.52); }
         for (const e of [-0.95, 0.95]) { const [px, pz] = F(us[kp] + e, 0.42), yy = Yy(px, pz); H.G.push(C(0.2, 0.15, 0.34, 8, '#9a5a3e', px, yy + 0.17, pz), feuil(S(0.25, '#4d6a34', px, yy + 0.5, pz), '#4d6a34')); }
-        if (i % 4 === 1 && !bati) { const l = w - 1, y0 = y(x); for (const e of [-l / 2, 0, l / 2]) { const [px, pz] = F(e, 2.3); H.G.push(bois(B(0.11, 2.5, 0.11, BOIS, px, y0 + 1.25, pz), BOIS)); boite(px - 0.1, pz - 0.1, px + 0.1, pz + 0.1); const [qx, qz] = F(e, 1.15); H.G.push(bois(B(0.08, 0.1, 2.4, BOIS, qx, y0 + 2.52, qz), BOIS)); } for (const v of [0.5, 1.4, 2.3]) { const [px, pz] = F(0, v); H.G.push(bois(B(l + 0.4, 0.07, 0.07, BOIS, px, y0 + 2.6, pz), BOIS)); } for (let k = 0; k < 9; k++) { const [px, pz] = F((rr() - 0.5) * l, 0.4 + rr() * 2); H.D.push(teinter(C(0.02, 0.03, 1.6, 4, '#7a6146', px, y0 + 2.68, pz, 'x', rr() * 2), '#7a6146', T.bois)); } }
+        if (i % 4 === 1) { const l = w - 1, y0 = y(x); for (const e of [-l / 2, 0, l / 2]) { const [px, pz] = F(e, 2.3); H.G.push(bois(B(0.11, 2.5, 0.11, BOIS, px, y0 + 1.25, pz), BOIS)); boite(px - 0.1, pz - 0.1, px + 0.1, pz + 0.1); const [qx, qz] = F(e, 1.15); H.G.push(bois(B(0.08, 0.1, 2.4, BOIS, qx, y0 + 2.52, qz), BOIS)); } for (const v of [0.5, 1.4, 2.3]) { const [px, pz] = F(0, v); H.G.push(bois(B(l + 0.4, 0.07, 0.07, BOIS, px, y0 + 2.6, pz), BOIS)); } for (let k = 0; k < 9; k++) { const [px, pz] = F((rr() - 0.5) * l, 0.4 + rr() * 2); H.D.push(teinter(C(0.02, 0.03, 1.6, 4, '#7a6146', px, y0 + 2.68, pz, 'x', rr() * 2), '#7a6146', T.bois)); } }
         if (s < 0 && boitesL < 6 && !o.sansBoite) { const [bx, bz] = F(-w / 2 - 0.2, 1.3); const it = boiteAuxLettres(bx, bz, cap, pioche(COUL_BOITES), Y + 0.02); it.rang = 16; boitesL++; }
         lieux.entrees.push({ id, modele: genre, x, z: zc + s * d / 2, y: y(x), cap, large: w, devant: { x: x + s * us[kp], z: zc + s * (d / 2 + 1.4) }, maison: q });
       } else {
@@ -245,8 +252,8 @@ export function construireRiveSud(K, loire) {
   }
   function rochers() {
     const zN = x => zS(x, frontS(x)), y = () => Y + 0.02, zoneDe = zoneS;
-    const L = [[-187, 'muree'], [-176, 'troglo', { w: 7.6 }], [-164.5, 'vigneron'], [-152, 'troglo', { w: 9.6, deux: true, tete: 2 }], [-137.5, 'bati', { w: 9 }], [-125, 'vigneron'], [-113, 'troglo', { w: 8, tete: 1 }], [-101, 'remise', { outils: true }], [-88, 'troglo', { w: 10.4, deux: true, tete: 0 }], [-73, 'bati', { w: 8.4, deux: true }], [-61, 'fronton'], [-49.5, 'troglo', { w: 8.4, tete: 1 }], [-37.5, 'vigneron'], [-25.5, 'troglo', { w: 9, deux: true, tete: 2, mur: CHAUX }], [-10.5, 'bati', { w: 10 }], [3, 'remise'], [15, 'troglo', { w: 8.2, tete: 1 }], [27, 'fronton'],
-      [PONT.x, 'troglo', { w: 11.4, deux: true, tete: 2, mur: TUF, sansBoite: true }], [59, 'vigneron'], [71, 'bati', { w: 9.4, deux: true }], [84.5, 'troglo', { w: 7.8, tete: 0 }], [96, 'remise'], [109.5, 'troglo', { w: 9.4, deux: true, tete: 1 }], [122, 'vigneron'], [135, 'bati', { w: 8.6 }], [147.5, 'fronton'], [159.5, 'troglo', { w: 8.6, tete: 2, mur: CHAUX }], [172, 'vigneron'], [184, 'troglo', { w: 7.4, tete: 0 }], [196, 'muree']];
+    const L = [[-187, 'muree'], [-176, 'troglo', { w: 7.6 }], [-164.5, 'vigneron'], [-152, 'troglo', { w: 9.6, deux: true }], [-137.5, 'troglo', { w: 9 }], [-125, 'vigneron'], [-113, 'troglo', { w: 8 }], [-101, 'remise', { outils: true }], [-88, 'troglo', { w: 10.4, deux: true }], [-73, 'troglo', { w: 8.4, deux: true }], [-61, 'fronton'], [-49.5, 'troglo', { w: 8.4 }], [-37.5, 'vigneron'], [-25.5, 'troglo', { w: 9, deux: true, mur: CHAUX }], [-10.5, 'troglo', { w: 10 }], [3, 'remise'], [15, 'troglo', { w: 8.2 }], [27, 'fronton'],
+      [PONT.x, 'troglo', { w: 11.4, deux: true, mur: TUF, sansBoite: true }], [59, 'vigneron'], [71, 'troglo', { w: 9.4, deux: true }], [84.5, 'troglo', { w: 7.8 }], [96, 'remise'], [109.5, 'troglo', { w: 9.4, deux: true }], [122, 'vigneron'], [135, 'troglo', { w: 8.6 }], [147.5, 'fronton'], [159.5, 'troglo', { w: 8.6, mur: CHAUX }], [172, 'vigneron'], [184, 'troglo', { w: 7.4 }], [196, 'muree']];
     const { calme, trous } = creuser(L, { cap: PI, zN, y, s: -1, zoneDe, nom: 'troglo' });
     // la roche, d'un bout à l'autre, par tronçons de zone
     const F = falaise({ x0: -440, x1: 440, large: x => (x < SUD.x0 - 40 || x > SUD.x1 + 40 ? 3.2 : 1), franc: x => 0.45 + 0.55 * quaiS(x), z: zN, s: -1, bas: x => ySud(x) - 0.35, haut: x => falaiseS(x) - 0.55, fond: x => piedS(x) - frontS(x), yf: falaiseS, graine: 3, calme, trous, pied: 0.35 });
@@ -278,7 +285,7 @@ export function construireRiveSud(K, loire) {
   }
   function coteau() {
     const zN = () => LIT.zE + 2.7, y = () => 0.36, zoneDe = () => 3;
-    const L = [[221.5, 'vigneron'], [233.5, 'troglo', { w: 8, tete: 1 }], [246, 'remise', { outils: true }], [258.5, 'troglo', { w: 9.4, tete: 2, mur: CHAUX }], [271, 'fronton'], [283.5, 'troglo', { w: 8, tete: 0 }], [295.5, 'vigneron'], [306.5, 'muree']];
+    const L = [[221.5, 'vigneron'], [233.5, 'troglo', { w: 8 }], [246, 'remise', { outils: true }], [258.5, 'troglo', { w: 9.4, mur: CHAUX }], [271, 'fronton'], [283.5, 'troglo', { w: 8 }], [295.5, 'vigneron'], [306.5, 'muree']];
     const { calme, trous } = creuser(L, { cap: 0, zN, y, s: 1, zoneDe, nom: 'coteau' }), k = x => Math.min(1, falaiseE(x) / 5);
     const F = falaise({ x0: 210, x1: 326, z: zN, s: 1, bas: x => Math.min(-0.1, falaiseE(x) - 1), haut: x => falaiseE(x) - 0.35, franc: x => k(x), fond: x => 2.7 * Math.max(0.15, k(x)), yf: falaiseE, graine: 8, calme, trous, pied: 0.2 });
     en(3); H.G.push(...F.G); H.LO.push(...F.G.map(g => g.clone())); lieux.rocheE = F;
