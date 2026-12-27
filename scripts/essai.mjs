@@ -16329,7 +16329,7 @@ if (scenario === 'quartier') {
       let n = 0, c = null;
       while (n++ < 60 * 120 && !(c = Q.cars.find(k => k.rot === 7 * 24 + 10 && k.etat !== 'absent'))) CL.step(1);
       const x0 = c ? c.x : 0, z0 = c ? c.z : 0;
-      log.push([`le car de 10 h 22 apparaît au bout est de la départementale, hors de la vue, dans la voie z = 8,3 (en ${x0.toFixed(0)}, ${z0.toFixed(1)})`, !!c && x0 > 250 && Math.abs(z0 - 8.3) < 0.3]);
+      log.push([`le car de 10 h 22 apparaît au bout est de la départementale, hors de la vue, dans la voie z = 8,3 (en ${x0.toFixed(0)}, ${z0.toFixed(1)})`, !!c && x0 > 250 && Math.abs(z0 - (CL.relief.zRN ? CL.relief.zRN(x0) - 1.7 : 8.3)) < 0.3]); // (29/12/2026 : la nationale tourne dès x = 395)
       // (on le suit de loin : de quoi voir le bourg et le carrefour)
       let ecartVoie = 0, tourne = false, detresse = 0, chocs = 0, double = 0;
       const chocV = () => { for (const v of voit) if (v.cogne || v.detresse > 0) chocs++; };
@@ -16366,7 +16366,7 @@ if (scenario === 'quartier') {
       n = 0;
       while (n++ < 60 * 300 && c.etat !== 'absent') {
         CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse);
-        if (c.sens > 0 && c.dep === 0 && c.x > G.S.x + 12) voie = Math.max(voie, Math.abs(c.z - 11.7));
+        if (c.sens > 0 && c.dep === 0 && c.x > G.S.x + 12) voie = Math.max(voie, Math.abs(c.z - (CL.relief.zRN ? CL.relief.zRN(c.x) + 1.7 : 11.7)));
         xMax = Math.max(xMax, c.x < 1e5 ? c.x : xMax);
       }
       log.push([`il tourne à gauche dans la voie z = 11,7 (à ${voie.toFixed(2)} m de son axe au plus) et disparaît au bout est (vu jusqu'en x = ${xMax.toFixed(0)} ; ${c.etat}, ${c.pourquoi}, à ${J.heureTxt})`, voie < 0.3 && xMax > 440 && c.etat === 'absent' && c.pourquoi === 'au bout']);
