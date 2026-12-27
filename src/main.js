@@ -60,6 +60,7 @@ import { Habitants } from './habitants.js';
 import { Services } from './services-vie.js';
 import { VieClos } from './clos.js';
 import { VieIlot } from './ilot.js';
+import { VieLoire } from './loire.js'; // (la Loire : les bateaux qui dansent, la gerbe d'eau et le frein de qui y entre)
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Tunnel } from './tunnel.js';
@@ -535,6 +536,7 @@ for (const [x, z, r, c, y = 0] of L.midi.garees) lod.ajouter(voitureGaree(x, z, 
 for (const [x, z, r, c, y = 0] of L.croix.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 });
 // (28/12/2026 : celles de l'îlot des Vendangeurs, ilot.js, à la suite)
 for (const [x, z, r, c, y = 0] of L.ilot.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 });
+for (const [x, z, r, c, y = 0] of L.loire.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 }); // (la levée : loire.js ; à la suite)
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
@@ -1525,6 +1527,7 @@ const habitants = new Habitants({ scene, camera, hud, lieux: L, unPassant, passa
 // ce qui vit autour des services (services-vie.js : vitrines, croix de la pharmacie, projecteurs et ballon du stade, feu du château d'eau)
 const servicesVie = new Services({ scene, camera, lieux: L.services, habitants, son });
 const vieIlot = new VieIlot({ scene, camera, lieux: L.ilot }); // (l'îlot des Vendangeurs : les baies de la médiathèque, les guirlandes de la place ; ilot.js)
+const vieLoire = new VieLoire({ lieux: L.loire, emettre: (...a) => particules.emettre(...a), son, secousse: k => { cam.secousse = Math.max(cam.secousse, k); } }); // (la Loire : loire.js)
 const vieClos = new VieClos({ scene, camera, lieux: L.closBourg, habitants }); // (le Clos du Bourg : vitrines, jeux du square, guirlandes ; clos.js)
 const VELOS_C = { t: 0, minutes: 0, ego: null, joueur: null, conduit: null, vehicules: VEHICULES, remorque: att, voitures, autres: village.voitures, cars: quartier.cars, passants: PIETONS, pousser: (p, r) => horsDesVehicules(p, r), wtf: false };
 // l'école des Tilleuls (ecole.js) : ses enfants, ses adultes, les parents ; créés quand on approche. Dans la rue, chacun
@@ -2483,6 +2486,7 @@ function conduire(dt, dtm, dernier = true) {
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
   // (la suspension talonne, sans saut : un dos-d'âne pris trop vite, un trottoir ; un coup sourd, une petite secousse)
   if (tr.talon > 0) { const k = Math.min(1, tr.talon / 5); if (!(tr.atterri > 0) && tr.talon > 1.2 && temps - tTalon > 0.35) { tTalon = temps; son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.1 + 0.3 * k); } tr.talon = 0; }
+  if (tr.pos.z > 228) vieLoire.rouler(tr, dtm); // (il entre dans la Loire : la gerbe, le frein de l'eau ; loire.js)
   if (tr.atterri > 0) { // il retombe d'un saut : le bruit, la secousse, la poussière sous les roues
     const k = Math.min(1, tr.atterri / 6); tr.atterri = 0;
     son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.2 + 0.6 * k);
@@ -2642,6 +2646,7 @@ function bourg(dtm, ego) {
   quartier.maj(dtm, VILLAGE_C, klaxonVillage); // (le quartier des Varennes : ses gens, le car)
   habitants.maj(dtm, VILLAGE_C); // (le Vieux Bourg et les hameaux du nord : rien de calculé loin d'eux)
   vieIlot.maj(dtm, VILLAGE_C); // (l'îlot des Vendangeurs : ilot.js)
+  vieLoire.maj(dtm, camera.position, jeu.auVolant ? null : joueur); // (la Loire : les bateaux, les pas dans l'eau ; loire.js)
   vieClos.maj(dtm, VILLAGE_C); // (le Clos du Bourg : clos.js ; après les habitants, qu'il pose sur les jeux)
   servicesVie.maj(dtm, VILLAGE_C); // (les services : vitrines, croix de la pharmacie, projecteurs, ballon ; services-vie.js)
   ECOLE_C.t = temps; ECOLE_C.minutes = jeu.minutes; ECOLE_C.ego = ego; ECOLE_C.danger = danger;
@@ -3825,7 +3830,7 @@ charge.etape('ombres'); mesures.etapes = charge.vus; // (la barre : la compilati
 window.CL = {
   Boite: THREE.Box3, reseau, preparer: { avant: () => { envoyer = true; envois.avant(paliers.q); }, apres: () => envois.apres() }, // (banc apparitions)
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
-  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
+  jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   habillage, gens3, tel, hud, attelage: att, mRem, mChariot, get dech() { return dech; }, col, restos,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
