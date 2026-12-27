@@ -31,7 +31,9 @@ Un panneau par endroit : deux panneaux au même x se cachent (le virage et « Ch
 
 ## Le trafic
 
-`BOUTS.o`, `BOUTS.e` (vehicules.js) : où naissent et disparaissent les voitures. `boutsD(x caméra, brume)` les pousse au-delà de la brume, jusqu'à la crête (842) quand on roule sur la nationale. Le car : deux morceaux `horsHoraire` (`nationaleAller`, `nationaleEst`) hors du compte des horaires (`C.i0`, `C.i1`) ; leur vitesse est celle de la départementale (`vD` : le car est plafonné net à 11 m/s, plus vite donne une secousse) ; en ville rien ne change ; regardé de la nationale, il vient de derrière la crête et y retourne.
+`BOUTS.o`, `BOUTS.e` (vehicules.js) : où naissent et disparaissent les voitures. `boutsD(x caméra, brume)` les pousse au-delà de la brume, jusqu'à la crête (842) quand on roule sur la nationale. Le car : deux morceaux `horsHoraire` (`nationaleAller`, `nationaleEst`) hors du compte des horaires (`C.i0`, `C.i1`) ; leur vitesse est celle de la départementale (`vD` : le car est plafonné net à 11 m/s, plus vite donne une secousse) ; les horaires commencent en x = 455 comme avant (à une demi-seconde près, il croise autrement les autres) ; regardé de la nationale, il vient de derrière la crête et y retourne.
+
+Au bas de la route du château, la conduite assistée attend 13 m en retrait que le car ait fini de tourner (pilote.js) : décalé d'une seconde et demie, il accrochait le van qui descendait (banc `quartier`).
 
 ## La carte
 

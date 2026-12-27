@@ -470,9 +470,14 @@ export class Pilote {
     // (27/12/2026 : 7,2 m ; lancé, il freine parfois un demi-mètre trop loin, et le car l'accrochait encore : banc portes)
     const zA = zRN(pos.x), bord = Math.abs(pos.z - zA) - 7.2;
     if (bord > -2 && bord < 40 && Math.sign(zA - pos.z) * cz > 0.5) {
-      let arrive = false;
+      let arrive = false, retrait = 0;
+      // (29/12/2026 : au bas de la route du château, le car de la ligne 12 y tourne à droite et balaie la file où l'on descend :
+      // on l'attend 13 m en retrait, jusqu'à ce qu'il soit passé ; sorti de la départementale, il ne comptait plus, on avançait
+      // sous son nez et il accrochait le van : banc quartier)
+      const chateau = pos.z < 10 && procheRoute(pos.x, pos.z, 4).d < 4;
       for (let k = 0; k < voitures.length; k++) {
         const v = voitures[k];
+        if (chateau && v.demiCar && v.z > -16 && v.z < 12 && v.x > pos.x - 6 && v.x < pos.x + 13 + v.v * 5) { arrive = true; retrait = 13; break; }
         // (seulement ce qui roule sur la départementale : un enfant de l'école sur le trottoir de la rue de la place, un
         // cycliste, une voiture du château n'y sont pas, et bloquaient le bas de la rue)
         if (!v.sens || Math.abs(v.z - zRN(v.x)) > 5) continue;
@@ -480,7 +485,7 @@ export class Pilote {
         // (le car : 12 m de long, il ne s'arrête pas d'un coup ; et un attelage met six secondes à lui laisser la voie)
         if (v.demiCar ? ex > -13 && ex < 13 + v.v * (tr.remorque ? 6 : 4.5) : ex > -7 && ex < 7 + v.v * 3.6) { arrive = true; break; }
       }
-      const vs = Math.sqrt(2 * 2.4 * Math.max(0, bord));
+      const vs = Math.sqrt(2 * 2.4 * Math.max(0, bord - retrait));
       vc = Math.min(vc, arrive ? vs : vs + 3);
       if (arrive && vs < 0.5) this.cede = true; // (on cède le passage : on attend dans la circulation)
     }
