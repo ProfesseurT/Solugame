@@ -10395,6 +10395,9 @@ if (scenario === 'poteaux') {
   await etape('voiture-poteau', () => {
     const log = [], M = CL.mobilier, J = CL.jeu;
     if (J.auVolant) { CL.tr.v = 0; CL.agir(); CL.finirGeste(); CL.step(5); }
+    // (27/12/2026 : et son véhicule avec lui. Une étape d'avant laissait le van en (3 ; 9,5), au milieu de la route : les files des deux
+    // sens s'arrêtaient de part et d'autre, et la voie d'en face n'était jamais libre)
+    CL.tr.v = 0; CL.tr.placer(-104, -40, 0); { const v = CL.vehicule('van').p, l = J.lieux.van; if (v !== CL.tr) { v.v = 0; v.placer(l.x, l.z, l.h); } }
     J.joueur.placer(-99, -55, 0); CL.step(3); // (le joueur loin, au domaine)
     // (un jour où le car roule, plus bas : pas un dimanche, jour 0 un mardi ; ni Noël, ni le jour de l'An)
     let d = Math.floor(J.minutes / 1440) + 1; while (d % 7 === 5 || d === 17 || d === 24) d++; // (le lendemain : le temps ne recule pas, le car n'a pas déjà fait sa rotation)
