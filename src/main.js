@@ -2589,6 +2589,7 @@ function conduire(dt, dtm, dernier = true) {
     if (jeu.retenu) { jeu.retenu = false; secours.raz(); } // (sans DAE, l'attelage ne quitte pas le domaine : ce n'est pas un blocage)
     const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
     const veut = !libre || m2 || veh.genre === 'velo' ? 0 : jeu.pilote && pose ? (!C || Math.hypot(C.x - tr.pos.x, C.z - tr.pos.z) > 7 ? 1 : 0) : Math.abs(gaz) > 0.3 ? 2 : 0;
+    if (pilote.faufile) { pilote.faufile = false; secours.raz(); } // (deux qui s'attendaient : on commence à se faufiler)
     if (secours.maj(dt, tr.pos, tr.v, veut, pilote.cede && !pilote.lasse, !!tr.remorque, !!pilote.demi)) secourir(C);
   }
   // (la suspension talonne, sans saut : un dos-d'âne pris trop vite, un trottoir ; un coup sourd, une petite secousse)

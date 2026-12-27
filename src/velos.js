@@ -1343,10 +1343,11 @@ function chemins() {
   const C = {};
   // (27/12/2026 : les chemins finissaient en x = 335, au loin quand ils ont été tracés, à vingt mètres du carrefour de la
   // Garenne depuis : arrivé au bout sous les yeux du joueur, le cycliste restait planté sur la chaussée, les autres, le car
-  // et les voitures s'arrêtaient derrière lui et le carrefour ne se vidait plus. Ils vont jusqu'à BOUT, dans la brume)
-  const BOUT = 395;
-  C.est = new Chemin('est', [[-335, E, 4.3, 0.45], [BOUT, E, 4.3, 0.45]]);
-  C.ouest = new Chemin('ouest', [[BOUT, O, 4.3, 0.45], [-BOUT, O, 4.3, 0.45]]);
+  // et les voitures s'arrêtaient derrière lui et le carrefour ne se vidait plus. Ils vont jusqu'à BOUT, dans la brume,
+  // et finissent dans l'herbe : sur la chaussée, le car et les voitures faisaient la queue derrière eux de loin)
+  const BOUT = 387;
+  C.est = new Chemin('est', [[-335, E, 4.3, 0.45], [BOUT, E, 4.3, 0.45], [BOUT + 8, E + 3.2, 1, 0.3]]);
+  C.ouest = new Chemin('ouest', [[BOUT, O, 4.3, 0.45], [-BOUT, O, 4.3, 0.45], [-BOUT - 8, O - 3.2, 1, 0.3]]);
   // la route du château : 2,3 m à droite de l'axe (la route fait 6 m), le tour par son bord extérieur
   {
     const R = ROUTE, CH = CHATEAU, voie = 2.3;
@@ -1364,14 +1365,14 @@ function chemins() {
     const jA = Math.atan2(R.z[iFin] - CH.z, R.x[iFin] - CH.x), rv = CH.tour + 2.3, tour = [];
     for (let k = 0, nT = 40; k <= nT; k++) { const a = jA - 0.2 - k / nT * (TAU - 0.4); tour.push([CH.x + Math.cos(a) * rv, CH.z + Math.sin(a) * rv, 3.5, 0.45]); }
     const bas = descend[descend.length - 1];
-    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O, 4.3, 0.45, 2.4], [-BOUT, O, 4.3, 0.45]], {
+    C.chateau = new Chemin('chateau', [[-120, O, 4.3, 0.45], [monte[0][0], O, 4.3, 0.45, 2.4], ...monte, ...tour, ...descend, [bas[0], O, 4.3, 0.45, 2.4], [-BOUT, O, 4.3, 0.45], [-BOUT - 8, O - 3.2, 1, 0.3]], {
       evts: [[bas[0], bas[1] + 1.4, 'stop']],
     });
   }
   // le bourg
   {
     const boucle = decaler([[95, -30], [86, -40], [78, -46], [81.5, -56], [88, -53.5], [100.5, -53], [101, -40], [96, -27]], 0.9, 1.6, 1.0);
-    C.bourg = new Chemin('bourg', [[-60, E, 4.3, 0.45], [96.6, E, 4.3, 0.45, 3.5], [96.6, -24, 2.8, 0.6], ...boucle, [93.4, -22, 2.8, 0.6], [93.4, E, 2.8, 0.6, 3.5], [BOUT, E, 4.3, 0.45]], {
+    C.bourg = new Chemin('bourg', [[-60, E, 4.3, 0.45], [96.6, E, 4.3, 0.45, 3.5], [96.6, -24, 2.8, 0.6], ...boucle, [93.4, -22, 2.8, 0.6], [93.4, E, 2.8, 0.6, 3.5], [BOUT, E, 4.3, 0.45], [BOUT + 8, E + 3.2, 1, 0.3]], {
       evts: [[90.5, E, 'cede'], [93.4, 5.3, 'stop']],
     });
   }
@@ -1405,7 +1406,7 @@ function chemins() {
   // Midi et sa placette, l'avenue du Stade, la courbe de la rocade, puis de même)
   {
     const S = PLAN_S, xr = S.rocade.x + 1.75, xv = S.ax - 1.5, zp = S.P1[1] + 1.7;
-    const fin = [[xr, 22, 3.2, 0.45], [xr, 15.6, 3.2, 0.45], [xr + 4.5, E, 4.3, 0.45, 2.5], [BOUT, E, 4.3, 0.45]], cede = [xr, 15.4, 'cede'];
+    const fin = [[xr, 22, 3.2, 0.45], [xr, 15.6, 3.2, 0.45], [xr + 4.5, E, 4.3, 0.45, 2.5], [BOUT, E, 4.3, 0.45], [BOUT + 8, E + 3.2, 1, 0.3]], cede = [xr, 15.4, 'cede'];
     C.ville = new Chemin('ville', [[-60, E, 4.3, 0.45], [xv - 3.2, E, 4.3, 0.45, 2.5], [xv + 0.6, 16.5, 1.4, 0.3, 2.5], [xv + 0.6, 31, 1.4, 0.3], /* (le goulet, 3,9 m : à 90 cm de son axe) */ [xv - 0.4, 40, 2.6, 0.45], [xv - 0.4, zp - 4.5, 2.6, 0.45, 3], [xv + 5, zp, 2.8, 0.45, 3],
       [S.P3[0] - 5, zp, 2.8, 0.45, 3], [xr, zp - 6, 3.2, 0.45, 3], ...fin], { evts: [cede] });
     const M = PLAN_M.ligne.filter((p, i) => i % 2 === 0 || i === PLAN_M.ligne.length - 1).map(p => [p[0], p[1]]), bd = decaler(M, 1.35, 2.4, 0.4).filter(p => p[0] > -86 && p[0] < 1);
@@ -1427,9 +1428,9 @@ const DEFS = [
     p: { peau: '#e0ac69', cheveux: '#2b1d0e', coiffure: 'court', barbe: false, tenue: 'gilet', haut: '#1f2a44', manches: '#e84e1b', bas: '#1b1c1f', chaussures: '#1b1c1f', lunettes: true, taille: 1.0, corpulence: 0.9 } },
   { chemin: 'est', s0: 300, genre: 'ville', couleur: '#2f5d50', vc: 4.4, h: [450, 1230], lumiere: true, panier: 'baguette',
     p: { femme: true, peau: '#f1c27d', cheveux: '#6b4423', coiffure: 'carre', tenue: 'veste', matelasse: true, haut: '#7a2233', col: '#5a1626', bas: '#2c3e50', chapeau: 'bonnet', chapeauC: '#e9e1cf', taille: 0.95 } },
-  { chemin: 'ouest', s0: 150, genre: 'vae', couleur: '#f2efe6', vc: 6.0, h: [420, 1290], lumiere: true, casque: '#5d6b72', sacoche: '#7a2233',
+  { chemin: 'ouest', s0: 210, genre: 'vae', couleur: '#f2efe6', vc: 6.0, h: [420, 1290], lumiere: true, casque: '#5d6b72', sacoche: '#7a2233',
     p: { peau: '#ffdbac', cheveux: '#c9c9c9', coiffure: 'chauve', barbe: true, tenue: 'veste', matelasse: true, haut: '#2f4a6b', bas: '#5d4037', lunettes: true, taille: 0.98, corpulence: 1.1 } },
-  { chemin: 'ouest', s0: 470, genre: 'course', couleur: '#1f1f24', vc: 7.6, h: [480, 1110], casque: '#1f1f24', guidoline: '#16a085',
+  { chemin: 'ouest', s0: 530, genre: 'course', couleur: '#1f1f24', vc: 7.6, h: [480, 1110], casque: '#1f1f24', guidoline: '#16a085',
     p: { femme: true, peau: '#c68642', cheveux: '#151515', coiffure: 'queue', tenue: 'gilet', haut: '#16a085', manches: '#f2efe6', bas: '#1b1c1f', chaussures: '#f2efe6', lunettes: true, taille: 0.97 } },
   { chemin: 'chateau', s0: 260, genre: 'course', couleur: '#2e86de', vc: 7.4, h: [480, 1110], casque: '#c0392b', bidon: '#f1c40f',
     p: { peau: '#e8b896', cheveux: '#b55239', coiffure: 'court', barbe: true, tenue: 'pull', haut: '#f1c40f', bas: '#1b1c1f', chaussures: '#1b1c1f', taille: 1.02, corpulence: 0.88 } },
@@ -1592,7 +1593,7 @@ export class Velos {
     if (E.cars) for (const v of E.cars) if (v.x < 1e5) for (let k = -1; k <= 1; k += 0.5) this.ajout(v.x + k * v.dc * v.ax, v.z + k * v.dc * v.az, v.rc, v.ax * v.v, v.az * v.v, false, false, true, null, v);
     for (const p of E.passants) if (p.m.groupe.visible) this.ajout(p.pos.x, p.pos.z, 0.36, Math.sin(p.h) * p.v, Math.cos(p.h) * p.v, false, false, false, null, p);
     for (const c of this.liste) {
-      if (!c.actif) continue;
+      if (!c.actif || c.fin) continue; // (arrivé, il ne gêne pas celui qui arrive)
       if (c.prete) { if (c.p) this.ajout(c.p.pos.x, c.p.pos.z, 0.36, Math.sin(c.p.h) * c.p.v, Math.cos(c.p.h) * c.p.v, false, false, false, c, c.p); continue; } // (à pied, son vélo prêté)
       this.ajout(c.etat === 'roule' ? c.x : c.sx, c.etat === 'roule' ? c.z : c.sz, 0.42, c.ax * c.v, c.az * c.v, false, false, false, c, c);
     }

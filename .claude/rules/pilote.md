@@ -47,3 +47,5 @@ Le demi-tour en trois temps (le blocage devant le labo) : il attend 3 s qu'une v
 (27/12/2026) Au débouché sur la départementale : arrêt à 7,2 m de l'axe (6,7 avant), et le car de la ligne 12 compté sur sa longueur, d'un peu plus loin (6 s d'avance avec une remorque, 4,5 sans). Avant, selon l'instant, l'attelage sortait du domaine sous le nez du car, qui l'accrochait (banc `portes`, une fois sur deux). Vérifié sur 24 décalages du car : 0 choc.
 
 27/12/2026 : attelé, entre 30 et 14 m du but, un virage se prend large comme ailleurs mais on se rabat dès l'angle passé (avant, aucun large à moins de 30 m : au bas de la rue des Sarments, la remorque touchait une voiture garée ; avec le large jusqu'au bout, le nez couchait le réverbère de la bouche). `passe` sonde tous les 70 cm. Banc ilot, dans les deux sens.
+
+27/12/2026 : `faufile`, vrai à l'instant où la patience est à bout : main.js remet le dernier recours à zéro. Le tracteur attelé et le car, au coin de la rue de la place, s'attendaient 6 s puis plus ; le dernier recours, déjà presque au bout, tombait parfois pendant qu'on repartait (l'arrêt inexpliqué de la mission 4).

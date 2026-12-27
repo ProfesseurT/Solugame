@@ -8216,7 +8216,9 @@ if (scenario === 'velos') {
     }
     // 3. une voiture de la départementale derrière un cycliste : elle ralentit, le suit, puis le double à cheval sur la ligne
     {
-      const c = C[0], v = CL.voitures().find(w => w.sens > 0);
+      // (C[1], à 4,4 m/s : le coureur, C[0], à 8,2 m/s, ne se laisse doubler qu'en ligne droite, plus loin que les 45 s ;
+      // l'essai passait parce qu'un autre cycliste, arrivé au bout de son chemin et revenu au début, le ralentissait)
+      const c = C[1], v = CL.voitures().find(w => w.sens > 0);
       // (rien en face pendant l'essai : celles qui vont vers l'ouest partent de derrière lui)
       suivre(c, 10); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : c.x - 60; loinCars();
       v.x = c.x - 40; v.z = v.zVoie; v.v = v.vmax; v.dep = 0; v.passe = null; v.suivi = 0;
@@ -19352,7 +19354,7 @@ if (scenario === 'caves') {
     await ev((h, neige) => { CL.meteo.forcer(neige ? 'neige' : 'beau'); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + h * 60; CL.step(neige ? 600 : 30); }, h, hn === 'neige');
     for (const id of ['coop-fronton', 'garenne-troglo', 'rocade-vigneron']) { await ev(id => { const e = CL.jeu.lieux.caves.entrees.find(q => q.id === id), s = Math.sin(e.cap), c = Math.cos(e.cap), x = e.x + s * 12 + c * 4, z = e.z + c * 12 - s * 4; CL.teleporter(e.devant.x + c * 2, e.devant.z - s * 2, e.cap + 2.6); CL.step(40); CL.photo(x, Math.max(e.y, CL.relief.sol(x, z)) + 2.4, z, e.x, e.y + 2, e.z); CL.step(2); }, id); await capture(`caves-${id}-${hn}`); }
   }
-  console.log(erreurs.length ? erreurs.join('\n') : 'caves : tout est bon'); await navigateur.close(); process.exit(erreurs.length ? 1 : 0);
+  console.log(erreurs.length ? erreurs.join('\n') : 'Aucune erreur.'); await navigateur.close(); process.exit(erreurs.length ? 1 : 0);
 }
 
 if (scenario === 'croix') {
@@ -21050,6 +21052,9 @@ if (scenario === 'carfluide') {
   // (les champs d'une image : s, v, a, x, y, z, cap, tangage, caisse (tangage, roulis, hauteur), décalage, roues, volant,
   // état, dépassement, tête du conducteur)
   await ev(() => {
+    // (sans cyclistes : on mesure la douceur et l'horaire du chemin seul ; derrière un cycliste, le car attend, et c'est
+    // ce qu'il faut. Avec eux, le résultat dépendait de qui passait)
+    for (const c of CL.velos.cyclistes) { c.def.h = [0, 0]; c.present = c.actif = false; c.x = c.z = c.sx = c.sz = 1e5; if (c.m) c.m.groupe.visible = false; }
     const ETATS = { absent: 0, route: 1, quai: 2, depart: 3 };
     window.TF = {
       // le car c suivi (la caméra à côté de lui, de biais : il ne disparaît pas, son conducteur est animé) ; jusqu'à ce

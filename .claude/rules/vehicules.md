@@ -42,3 +42,5 @@ Le van en fourgon de 3,10 m d'empattement (09/12/2026, engins.js `van`) : `TEMPE
 (25/12/2026) Le premier saut (`SAUT`, dans `sync` ; Teddy : « permettre aux véhicules de sauter quand on passe sur une bosse ou quand on va trop vite en descente sur une bosse ») : un élan gardé sur un sol suivi de force, 17 à 27 cm dans les collines. Remplacé le lendemain par le moteur de gravité : `.claude/rules/gravite.md`.
 
 Les électriques (27/12/2026) : `TEMPERAMENTS.electrique` (acc 7, `freinMoteur` 2,6 au lieu de 1,3, pas de rapports), `SPORT.electrique` (sans flammes), `this.elec` (main.js `Electrique`, `Machine`). `TEMPERAMENTS.gerbeur` : le gerbeur du domaine, au pas.
+
+27/12/2026 : une voiture n'est plus retenue par ce qui est passé derrière son pare-chocs arrière (`ecart`) : elle se rabattait devant le van doublé et s'arrêtait à cause de lui, chacun attendant l'autre (banc habillage). Arrêtée en plein dépassement par un véhicule du joueur, sa file libre, elle s'y rabat ; et pilote.js freine devant une voiture arrêtée en dépassement (`dep === 2`) d'après l'itinéraire, pas d'après le cap (au sortir d'un demi-tour, le van la percutait).

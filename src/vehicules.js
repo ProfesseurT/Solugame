@@ -957,6 +957,9 @@ export class Voiture {
       const n = cercles(o), large = enManoeuvre(o, z) ? 1.8 : 0;
       for (let k = 0; k < n; k++) {
         const c = CER[k], dx = (c[0] - this.x) * this.sens - LONG / 2 - c[3];
+        // (27/12/2026 : passé son pare-chocs arrière, il ne la retient plus : en se rabattant devant le van qu'elle venait de
+        // doubler, une voiture s'arrêtait à cause de lui, qui l'attendait)
+        if ((c[0] - this.x) * this.sens < -LONG / 2) continue;
         if (dx > -5 && dx < libre && Math.abs(c[1] - z) < (dx > 0 ? 1.11 : 0.96) + c[2] + large) { libre = dx; obst = o; }
       }
     }
@@ -1092,6 +1095,9 @@ export class Voiture {
     if (this.dep) this.tDep += dt;
     if (this.dep === 1 && this.tDep > 1.1) this.dep = 2;
     if (this.dep === 2 && (this.x - (this.passe ? this.passe.x : this.xPasse)) * this.sens > 9 && this.ecart(obstacles, voitures, this.zVoie) > 3) { this.dep = 3; this.tDep = 0; this.passe = null; }
+    // (27/12/2026 : arrêtée en plein dépassement par un véhicule du joueur venu dans cette voie, et sa file à elle libre : elle
+    // s'y rabat. Elle y restait, face au van qui finissait son demi-tour et revenait vers elle)
+    if (this.dep === 2 && !this.passe && this.tDep > 3 && this.v < 0.3 && this.obst && this.obst.veh && this.ecart(obstacles, voitures, this.zVoie) > 3) { this.dep = 3; this.tDep = 0; }
     if (this.dep === 3 && Math.abs(this.z - this.zVoie) < 0.05) this.dep = 0;
     const zC = this.dep === 2 ? this.zPasse : this.zVoie;
     const dz = borne(zC - this.z, -1.7 * dt, 1.7 * dt);
