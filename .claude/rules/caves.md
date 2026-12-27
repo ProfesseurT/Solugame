@@ -24,3 +24,4 @@ Dedans, l'extérieur est retiré de la scène. Dedans, 6 appels au téléphone.
 
 `node scripts/essai.mjs caves 1280x720` ; `VUES=toutes` (ou des noms, `galerie`) et `HEURES=jour,soir,nuit,neige` : des captures seules ; `DEFAUT=pre` (une entrée dans un pré), `blanc` ou `creme` (les murs repeints dans l'ancienne teinte) : un défaut remis, le banc le voit. `MESURE=1` : les écarts de couleur seuls, à 11 h, 12 h 30 et sous la neige ; avec `HTML=<une autre page construite>`, l'avant.
 
+(28/12/2026) La pierre gravée de la cave visitée est un des indices de la galerie murée (galerie.md) : `galerie.indice('cave')`.
