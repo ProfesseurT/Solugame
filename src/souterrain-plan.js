@@ -73,13 +73,16 @@ export const salleDe = (x, z) => { let m = -1, n = null; for (const s of LS) { c
    Chaque lampe : [x, y (du sol), z, portée, couleur, force, genre]. Une pièce ne calcule que celles qui l'atteignent. genre :
    'jour' s'éteint la nuit, 'fete' suit la fête (partie décimale de uLampes). Le GLSL est écrit ici, modeles.js ne fait que
    le poser (b.corps). */
-const MINEUR = [1.0, 0.78, 0.56], FROIDE = [0.84, 0.92, 1.0], CHAUD = [1.0, 0.8, 0.56], AMBRE = [1.0, 0.68, 0.38], BLANCHE = [1.0, 0.92, 0.8], JOUR = [0.75, 0.88, 1.0], FROID = [0.5, 0.72, 0.9], ROSE = [1.0, 0.36, 0.5], BLEUE = [0.36, 0.5, 1.0];
+const VIOLETTE = [0.66, 0.34, 1.0], MINEUR = [1.0, 0.78, 0.56], FROIDE = [0.84, 0.92, 1.0], CHAUD = [1.0, 0.8, 0.56], AMBRE = [1.0, 0.68, 0.38], BLANCHE = [1.0, 0.92, 0.8], JOUR = [0.75, 0.88, 1.0], FROID = [0.5, 0.72, 0.9], ROSE = [1.0, 0.36, 0.5], BLEUE = [0.36, 0.5, 1.0];
 export const LAMPES = [
   [XP, 3.2, ZF - 1, 15, JOUR, 2.6, 'jour'], [XP, 4.6, 365, 11, CHAUD, 1.5], [XP, 4.6, 377, 13, CHAUD, 1.6],
   [-10.5, 5.2, 396, 15, BLANCHE, 1.8], [-10.5, 5.2, 412, 15, BLANCHE, 1.8], [3, 6.2, 405, 17, CHAUD, 2.0], [16, 5.2, 404.5, 14, CHAUD, 1.7], [3, 5.6, 392, 12, CHAUD, 1.2], [3, 5.6, 418.5, 12, CHAUD, 1.3], [16, 4.9, 415.6, 12, CHAUD, 1.5], [17, 4.9, 393, 11, CHAUD, 1.3],
   [15, 3.3, 374.5, 9.5, AMBRE, 1.7], [25, 3.3, 374.5, 9.5, AMBRE, 1.7], [18.8, 3.0, 385.5, 7, AMBRE, 1.1],
   [29.5, 3.9, 405, 12, CHAUD, 1.6],
-  [50, 7.0, 392.5, 22, BLANCHE, 2.5], [50, 7.0, 404.5, 22, CHAUD, 2.6], [50, 7.0, 416.5, 22, BLANCHE, 2.4], [50, 5.2, 384.6, 12, ROSE, 3.4, 'fete'], [44, 5.0, 390, 14, BLEUE, 5.0, 'fete'], [57, 5.0, 390, 14, AMBRE, 4.0, 'fete'], [45, 4.6, 399, 12, ROSE, 3.6, 'fete'], [57, 4.6, 400, 12, BLEUE, 4.2, 'fete'],
+  [50, 7.0, 392.5, 18, CHAUD, 2.3], [50, 7.0, 404.5, 18, CHAUD, 2.3], [50, 7.0, 416.5, 18, CHAUD, 2.3], [62.2, 2.4, 396.3, 8, AMBRE, 1.9], [39.4, 2.2, 394, 6, AMBRE, 0.8], [50, 3.6, 384.6, 11, CHAUD, 1.8],
+  // (la fête : la voûte prise par en dessous, une couleur par pile)
+  [37.6, 4.4, 389.5, 15, ROSE, 2.7, 'fete'], [62.4, 4.4, 389.5, 15, BLEUE, 3.3, 'fete'], [37.6, 4.4, 411.2, 15, VIOLETTE, 3.0, 'fete'], [62.4, 4.4, 411.2, 15, ROSE, 2.7, 'fete'], [50, 5.4, 423.5, 15, BLEUE, 2.9, 'fete'], [50, 8.6, 400.5, 13, VIOLETTE, 2.2, 'fete'],
+  [50, 5.2, 384.6, 12, ROSE, 2.1, 'fete'], [44, 5.0, 390, 14, BLEUE, 3.1, 'fete'], [57, 5.0, 390, 14, AMBRE, 2.5, 'fete'], [45, 4.6, 399, 12, ROSE, 2.2, 'fete'], [57, 4.6, 400, 12, BLEUE, 2.6, 'fete'],
   [-21, 3.4, 404.5, 10, CHAUD, 1.5], [-33, 4.6, 398, 13, CHAUD, 1.8], [-46, 4.6, 398, 13, CHAUD, 1.7], [-39, 4.6, 411, 14, CHAUD, 1.8],
   [-59, 2.7, 396.6, 9, MINEUR, 1.0], [-73, 3.6, 386, 11, FROIDE, 1.5], [-88, 2.7, 387.6, 9, MINEUR, 0.95], [-104, 6.2, 400, 17, FROIDE, 1.9], [-104, 5.4, 411, 14, MINEUR, 1.4], [-93, 2.7, 426, 9, MINEUR, 1.0], [-78, 4.0, 438, 13, FROID, 2.6], [-60, 2.7, 424.6, 9, MINEUR, 1.0],
   // (au ras du sol, contre la roche : des lampes qui éclairent le mur de bas en haut, au pied des piles et des piliers)
@@ -90,7 +93,7 @@ export const LAMPES = [
   [156, 1.4, 390, 6, FROID, 0.9], [98, 2.4, 396.8, 7.5, AMBRE, 1.9, 'tresor'],
 ];
 // (la dernière colonne : la pénombre de la pièce, sa teinte ; le dépôt chaud, la mine plus sombre et froide)
-const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.50, 0.42, 0.36]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
+const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.34, 0.28, 0.25]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
 const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
 // La lumière des Caves est calculée au SOMMET (28/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
 // une boucle sur des tableaux constants (chaque pièce y prend sa tranche de cl_LN), et passe au pixel trois varyings : la

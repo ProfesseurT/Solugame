@@ -29,7 +29,7 @@ Sol des galeries `YS` = 4,445 ; `HAUT` = 12 : au-dessus, on est sur la colline. 
 
 Une salle est bâtie par image en approchant (moins de 170 m ; tout de suite si l'on y est) : neuf groupes (`BLOCS`), `VUES` dit lesquels on voit de chaque salle. Au fond, portail refermé, l'extérieur quitte la scène (`isoler`) ; dehors, le groupe est caché. `userData.toujours` : un enfant du groupe que `VUES` ne cache pas (les gens, le train) ; `userData.bouge` : sa matrice reste vivante. `jeu.dedans` reste faux : on conduit dedans.
 
-Lumière : `LAMPES` et `PIECES` écrites en GLSL (`glsl`, `CL_SRC`), une seule boucle sur des tableaux constants. **Ne jamais déplier les lampes une à une** : ce code est dans chaque programme du jeu, dépliées elles bloquaient la compilation. `UNI.uLampes`, partie entière : 1 l'éclairage, 2 la chandelle du trésor, 4 la lampe du téléphone ; partie décimale : la fête. Matière `T.roche` (44) : coups de pic, bancs de pierre, humidité, salpêtre, chaque motif fondu dans sa moyenne sous deux pixels. L'étalonnage est celui du dedans (main.js `abriMeteo`).
+Lumière : `LAMPES` et `PIECES` (avec la pénombre de chaque pièce) écrites en GLSL par `glsl(boites)`, posées par modeles.js `definirInterieur` (`b.sommet`). **Tout se calcule au shader de sommets** : une boucle sur des tableaux constants, trois varyings (`cl_vE` la lumière reçue et la part du dedans, `cl_vD` sa direction, `cl_vF` la pénombre) ; le pixel n'a qu'un produit scalaire et la lampe du téléphone. **Ne jamais remettre de calcul de lampe au pixel** : ce code est dans chaque programme du jeu, la carte graphique mettait des minutes à le compiler. Une lampe de plus est une ligne de `LAMPES`. `UNI.uLampes`, partie entière : 1 l'éclairage, 2 la chandelle du trésor, 4 la lampe du téléphone ; partie décimale : la fête. Matière `T.roche` (44) : coups de pic, bancs de pierre, humidité, salpêtre, chaque motif fondu dans sa moyenne sous deux pixels. L'étalonnage est celui du dedans (main.js `abriMeteo`).
 
 Caméra (`camera`) : celle de dehors, mais elle recule tant que `libre()` (la roche, les grands meubles) le permet et reste sous la voûte. `S.vue` : un plan à elle (le petit train).
 
@@ -39,6 +39,14 @@ De 7 h à 20 h le gardien et la caviste ; de 9 h 30 à 19 h (`HORAIRES.caves`) l
 
 Le petit train : « Monter dans le petit train », sur le quai de bois. À bord, une étape sans fin de gestes.js (ni étiquette ni sauvegarde). 2,8 m/s, au pas devant les trois tableaux (`ARRETS`), doigt posé ou flèche : plus vite ; Échap : on redescend. Caméra : trois plans posés (`PLANS`), sinon au-dessus de la voie, le regard glissant vers chaque tableau. À vide, il fait son tour tout seul et attend qui est sur la voie. Succès `caves`.
 
+## La salle des fêtes
+
+`salleDesFetes` : la scène et ses instruments, la piste (damier et étoile), deux grandes tables, sept tables rondes (`RONDES`), le comptoir éclairé, six rubans de tissu sous la voûte, fanions, tapisseries. Lampes du genre `fete` : la voûte prise par en dessous, une couleur par pile. `VieSouterrain.bal` : huit faisceaux et les éclats de la boule à facettes, un seul maillage additif de la matière de piste.js (`matBal`), rien hors de la fête.
+
+## Le démarrage, mesuré jusqu'au premier dessin
+
+« Prêt » ne suffit pas : la carte graphique finit ses programmes au premier dessin (`gl.readPixels` l'attend). Chrome neuf, chaque shader rendu unique, palier haut, ordinateur, machine chargée, deux passages entrelacés : main 31,1 et 38,7 s ; lampes au sommet 36,3 et 43,1 s ; les mêmes lampes en une boucle au pixel : 65 puis 136 s selon le contenu (une mesure chacune) ; dépliées une à une : pas prêt après trois minutes. `temoin()` (souterrain-decor.js) : la matière à texture des Caves naît au démarrage, sinon 2 à 4 s de gel à froid sur le quai.
+
 ## Banc
 
-`node scripts/essai.mjs souterrain 1280x720` ; `PART=pied`, `vehicules`, `train`, `quete` se lancent ensemble ; `VUES=toutes HEURES=jour,fete,nuit` : des captures seules ; `DEFAUT=mur|roche|dehors|dessus|camera|ordre|garde`.
+`node scripts/essai.mjs souterrain 1280x720` ; `PART=demarrage` (à froid, au format téléphone), `pied`, `vehicules`, `train`, `quete` se lancent ensemble ; `VUES=toutes HEURES=jour,fete,nuit` : des captures seules ; `DEFAUT=depliee|mur|roche|dehors|dessus|camera|ordre|garde`.
