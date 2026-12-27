@@ -1935,3 +1935,15 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **Bancs verts** : post, rivesud (pied, conduite), loire, caves, services, tousvehicules, garees, budget, sauvegarde, scintillement, crenelage, carrosseries, accueil, photo, lissage-rendu, essai-allege ; deux contrôles neufs prouvés (`DEFAUT=temporel`, `DEFAUT=saillie`).
 
 **Reste** : sur téléphone, le papillotement n'a baissé que dans les vignes (pas de profondeur, donc pas d'anticrénelage temporel) ; toujours rien d'essayé sur un vrai téléphone ni dans Safari ou Firefox. L'optimisation de la carte attend la stratégie de Teddy.
+
+## 27/12/2026 · Les nationales, les Caves du domaine, la mise en bouteille, l'intérieur du chai, le manège
+
+**Demande de Teddy** : « il faut que les routes aillent jusqu'au bout en version nationales avec du paysage et quand on arrive au bout ça fait une cinématique qui nous fait arriver dans l'autre sens. Les maisons se rarifient au bout des routes. Ensuite, dans la roche de l'autre coté de la Loire, il faut creuser une galerie secrête qui sera une side quest. il y a un vrai souterrain ultra important qui permet de stocker les vins du domaine [...] rendre l'interieur du chai beaucoup mieux rendu, sans scintillement ». Puis : un manège sur la place, illuminé la nuit, où l'on monte ; l'élevage en bouteille expliqué ; la mise en bouteille sur le parvis.
+
+**Fait** : la nationale des deux côtés et la cinématique du bout (nationale.md) ; les Caves du domaine, leur salle des fêtes, la mine et son train (souterrain.md), la galerie murée (galerie.md) ; la mission 3 passe chercher les palox aux Caves (mission3.md) ; la mission 6 et le camion de L'Embouteillade (mission6.md, embouteilleuse.md) ; l'intérieur du chai (chai.md) ; le manège (manege.md).
+
+**Trouvé en réunissant** : quatre trajets de cyclistes allaient tout droit là où la nationale tourne ; un cycliste au bout de son trajet restait planté ; le tuyau de la cuve traversait la grande porte fermée (missions 5 et 6) ; l'indice du succès de la galerie affichait « undefined » ; les ombres profondes du jour viraient au bleu roi (le quai de la falaise).
+
+**Sources** : crémant de Loire, neuf mois au moins sur lies (info.agriculture.gouv.fr) ; environ 12 degrés (ackerman.fr, langlois-cremantdeloire.fr) ; la craie de Champagne (ruinart.com). L'hygrométrie : sources contradictoires, aucun chiffre affiché.
+
+**À faire relire par un vigneron** : une mise en bouteille fin décembre, dehors ; le blanc de l'année déjà mis en décembre ; qui fournit bouteilles et bouchons ; l'ordre rinçage, remplissage, bouchage, palox ; 27 hL pour 3 600 bouteilles, sans perte ; 2 h 30 à deux ; la pompe du domaine ; une bouteille mal bouchée retirée ; les bouteilles couchées aussitôt bouchées ; les volumes en cuve (27, 60, 45 hL) ; neuf mois sur lattes (la maison Langlois parle de douze) ; les Caves comme annexe du domaine et le DAE avant le départ (à confirmer côté douanes).
