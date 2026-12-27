@@ -15,4 +15,4 @@ Caché hors de la mission : aucun appel de dessin. Le passage (portail, chariot 
 
 ## Légèreté
 
-Hors de la mission : construit en 1,3 ms, 21 000 sommets, jamais dessiné. Garé dans la cour, ouvert, ligne et équipe comprises (palier haut, 1280 x 720, ombres et post-traitement compris) : 337 appels au lieu de 304, 1 237 k triangles au lieu de 1 216 k. Aucun shader de plus que sans lui (134 au démarrage à froid, les deux fois).
+Hors de la mission : 21 000 sommets, jamais dessiné ; tout le lot des missions 3 et 6 (maquette à six parts et trois personnages compris) ajoute environ 150 ms à la construction du monde, 1,3 Mo de géométries, 2,7 Mo de textures. Garé dans la cour, ouvert, ligne et équipe comprises (palier haut, 1280 x 720, ombres et post-traitement compris) : 337 appels au lieu de 304, 1 237 k triangles au lieu de 1 216 k. Aucun shader de plus que sans lui (134 au démarrage à froid, les deux fois).
