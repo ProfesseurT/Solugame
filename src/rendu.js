@@ -159,6 +159,7 @@ uniform vec4 uRay; // la couleur des rayons du soleil, leur force
 uniform vec2 uPas;
 uniform vec4 uP;
 uniform vec4 uT;
+uniform vec3 uPente, uDecal, uGamma; // l'étalonnage (ETALONS)
 vec3 vue( vec2 uv ) {
   float d = texture( tProf, uv ).r, z = uCam.z * uCam.w / ( uCam.w - d * ( uCam.w - uCam.z ) );
   return vec3( ( uv * 2.0 - 1.0 ) * uCam.xy * z, - z );
@@ -199,11 +200,12 @@ void main() {
     vec3 h = texture( tHalo, vUv ).rgb * uP.x; // (la racine de la lumière : des tons d'écran)
     c = 1.0 - ( 1.0 - c ) * ( 1.0 - min( h, 1.0 ) );
   }
-  // l'étalonnage : une courbe en S douce autour du gris moyen, la saturation, la teinte de l'heure
+  // l'étalonnage, comme au cinéma (27/12/2026, « colour grade ») : la pente (les clairs), le décalage (les ombres), le gamma
+  // (les tons moyens), couleur par couleur, d'après l'heure et le temps ; puis une courbe en S douce, la saturation
+  c = pow( clamp( c * uPente + uDecal * ( 1.0 - c ), 0.0, 1.0 ), uGamma );
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), uT.x );
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
   c = mix( vec3( l ), c, uT.y );
-  c *= mix( vec3( 1.0 ), vec3( 1.035, 1.0, 0.95 ), uT.z * ( 1.0 - uT.w ) ) * mix( vec3( 1.0 ), vec3( 0.97, 0.99, 1.03 ), uT.w );
   // la vignette : les coins un peu plus sombres, le regard au centre
   vec2 q = vUv - 0.5;
   c *= 1.0 - uP.w * smoothstep( 0.18, 0.75, dot( q, q ) * 1.6 );
@@ -212,6 +214,26 @@ void main() {
   o = vec4( c, 1.0 );
 }`;
 
+// L'étalonnage de chaque heure et de chaque temps : la pente (rouge, vert, bleu), le décalage des ombres, le gamma (plus de 1 :
+// plus sombre), la saturation, la courbe en S. Le jour d'hiver, clair, les ombres à peine froides ; l'heure dorée, des clairs
+// chauds contre des ombres bleu ardoise (sans elles, toute l'image virait à l'orange) ; la nuit, un bleu tenu ; la brume, des
+// noirs laiteux et peu de couleur ; la neige, propre et froide ; dedans, neutre, un peu chaud. Mêlés par etalonner().
+const ETALONS = {
+  jour: [1.02, 1.005, 0.985, -0.004, 0, 0.01, 0.99, 0.985, 0.985, 1.09, 0.17],
+  dore: [1.035, 1, 0.955, -0.012, 0.002, 0.026, 1, 0.99, 0.97, 1.03, 0.17],
+  nuit: [0.97, 0.99, 1.03, 0, 0.002, 0.008, 1, 1, 0.985, 1.02, 0.04],
+  brume: [0.98, 0.99, 1, 0.016, 0.018, 0.024, 0.98, 0.98, 0.98, 0.9, 0.06],
+  neige: [1, 1.01, 1.025, -0.004, 0, 0.012, 0.985, 0.98, 0.97, 0.98, 0.13],
+  dedans: [1.01, 1, 0.985, 0, 0, 0.004, 1, 1, 1, 1.06, 0.15],
+};
+const NEUTRE = [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], ET = new Float64Array(11);
+function etalonner(ton, dore, nuit, abri) {
+  const m = (B, k) => { for (let i = 0; i < 11; i++) ET[i] += (B[i] - ET[i]) * k; };
+  ET.set(ETALONS.jour); m(ETALONS.dore, dore); m(ETALONS.neige, ETAT.neige * (1 - 0.6 * dore)); m(ETALONS.brume, ETAT.brume * 0.85); m(ETALONS.nuit, nuit);
+  if (abri) ET.set(ETALONS.dedans);
+  if (ton < 1) m(NEUTRE, 1 - ton);
+  return ET;
+}
 // Ce que fait chaque niveau (QUALITES.post, qualite.js) : 0 rien (la scène droit au canevas, comme avant : aucun coût),
 // 1 le halo à trois niveaux, l'étalonnage et la vignette, 2 le halo à quatre niveaux et la netteté (un téléphone au palier
 // haut), 3 ce qui lit la profondeur en plus (un ordinateur, dès le palier haut), 4 le même, plus fin (palier ultra).
@@ -244,7 +266,7 @@ export class Rendu {
     this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() }, uN: { value: 8 } });
     this.mAdoucir = mat(ADOUCIR, { t: { value: null } });
     this.mRayons = mat(RAYONS, { tProf: { value: null }, tOmbre: { value: null }, uCam: { value: new THREE.Vector4() }, uOmbre: { value: new THREE.Matrix4() }, uSol: { value: new THREE.Vector3() }, uR: v2() });
-    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uFl: { value: new THREE.Vector4() }, uAvant: { value: new THREE.Matrix4() }, uEngin: { value: new THREE.Matrix4() }, uE0: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
+    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uFl: { value: new THREE.Vector4() }, uAvant: { value: new THREE.Matrix4() }, uEngin: { value: new THREE.Matrix4() }, uE0: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) }, uPente: { value: new THREE.Vector3(1, 1, 1) }, uDecal: { value: new THREE.Vector3() }, uGamma: { value: new THREE.Vector3(1, 1, 1) } });
     this.copie = null; this.cible = null; this.bas = []; this.haut = []; this.occ = null; this.l = 0; this.h = 0; this.prof = false;
     this.taille = new THREE.Vector2();
   }
@@ -342,7 +364,8 @@ export class Rendu {
     u.uP.value.set(halo * (0.42 + 0.4 * nh), occlusion ? (abri ? 0.45 : 0.7) * V.occlusion : 0, n >= 2 ? this.net * V.nettete : 0, 0.2 * V.vignette);
     // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour seulement :
     // la nuit, la courbe des tons la baisse déjà, à tous les paliers, modeles.js)
-    u.uT.value.set(ton * 0.16 * (1 - 0.75 * nuit), 1 + ton * 0.07 * (1 - nuit), ton * dore, ton * nuit);
+    const E = etalonner(ton, dore, nuit, abri);
+    u.uPente.value.set(E[0], E[1], E[2]); u.uDecal.value.set(E[3], E[4], E[5]); u.uGamma.value.set(E[6], E[7], E[8]); u.uT.value.set(E[10], E[9], 0, 0);
     // le flou de mouvement : au volant, lancé ; rien si la caméra a sauté, si le joueur préfère moins de mouvement
     const F = this.flou, ff = n >= 3 && F.force > 0.01 && F.boite && !this.calme && this.avantPos.distanceToSquared(camera.position) < 9 ? F.force * V.flou : 0;
     u.uFl.value.set(ff * Math.min(1.5, 1 / 60 / Math.max(F.dt, 0.004)) * 1.0, 0.035, 0, 0); // (la pose : un soixantième de seconde, la même à toute cadence)
