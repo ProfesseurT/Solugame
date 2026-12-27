@@ -61,6 +61,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'restaurateurs', '390x844', 'restaurateurs']).then(r => ({ ...r, nom: 'les restaurateurs du coin' })),
   lancer(['scripts/essai.mjs', 'reassort', '390x844', 'reassort']).then(r => ({ ...r, nom: 'le réassort des douze prospects : ni redites, ni mêmes quantités, les relances' })),
   lancer(['scripts/essai.mjs', 'horstournee', '390x844', 'horstournee']).then(r => ({ ...r, nom: 'les commandes hors tournée : chargées, livrées, facturées, le réassort' })),
+  lancer(['scripts/essai.mjs', 'livraisonsgens', '390x844', 'livraisonsgens']).then(r => ({ ...r, nom: 'livrer au milieu des gens, l\'attelage jamais bloqué' })),
   lancer(['scripts/essai.mjs', 'annexes', '390x844', 'annexes']).then(r => ({ ...r, nom: 'les missions annexes dans toutes les missions : le tracteur attelé, le van du jour J' })),
   lancer(['scripts/essai.mjs', 'maison', '390x844', 'maison']).then(r => ({ ...r, nom: 'la maison du domaine visitable : la porte, les pièces, le lit, le chat et sa chatière' })),
   lancer(['scripts/essai.mjs', 'circuler', '1280x800', 'circuler']).then(r => ({ ...r, nom: 'la maison où l\'on circule, l\'ordinateur de l\'étage' })),

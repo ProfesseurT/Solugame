@@ -41,11 +41,16 @@ const dirX = v => v.ax ?? v.sens ?? 0, dirZ = v => v.az ?? 0;
 // une voiture, une voiture du château, le car (pas un cycliste, ni un enfant de l'école)
 const roule = v => !v.velo && (v.zVoie !== undefined || v.C !== undefined);
 const ATTENTE = 3; // s : combien de temps attendre, avant un demi-tour, qu'une voiture arrêtée dans la voie où l'on va tourner reparte
+const PATIENCE = 6; // s : arrêtés l'un pour l'autre, combien de temps avant de se faufiler
+const DEMI_REM = 1.25; // la demi-largeur de la remorque, un peu de marge (m)
+const LARGE = 1.1, LARGE_MAX = 1.0; // attelé, dans un virage : m vers l'extérieur par radian, et au plus
 export class Pilote {
   // (decal : de combien on se décale à gauche pour doubler un cycliste, ou contourner un poteau couché ; cede : on attend
   // exprès, de laisser passer quelqu'un (les bancs : ce n'est pas un blocage) ; attente : depuis quand on attend, avant un
   // demi-tour, qu'une voiture arrêtée en face s'en aille ; prog : où l'on était il y a un instant, pour se savoir coincé)
-  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; this.tVelo = 0; }
+  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; this.tVelo = 0; this.patience = 0; this.px = 0; this.pz = 0; this.large = 0; this.ici = 0; this.tMur = 0; this.mur = 0; this.tenuMur = 0; }
+  // (on a attendu assez longtemps, on s'est faufilé, et rien n'a bougé : ce n'est plus céder le passage)
+  get lasse() { return this.patience > PATIENCE + 6; }
   // nouvel itinéraire (ou aucun) : on repart du segment le plus proche
   prendre(route) {
     if (route === this.route) return;
@@ -61,6 +66,23 @@ export class Pilote {
       if (dk < d) { d = dk; const l = Math.hypot(ex, ez) || 1; this.cdx = ex / l; this.cdz = ez / l; } // (le sens de l'itinéraire à cet endroit)
     }
     return d;
+  }
+  // l'itinéraire à d mètres de nous le long de lui (derrière : négatif) : le point (qx, qz), le sens (qa ; qs, qc)
+  aDistance(d) {
+    const P = this.P; let i = this.i, r = this.ici + d;
+    while (r < 0 && i > 0) { i--; r += Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); }
+    let l = 1;
+    for (;; i++) { l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); if (r <= l || i >= P.length - 2) break; r -= l; }
+    this.qs = (P[i + 1].x - P[i].x) / (l || 1); this.qc = (P[i + 1].z - P[i].z) / (l || 1); this.qa = Math.atan2(this.qs, this.qc);
+    r = borne(r, 0, l); this.qx = P[i].x + this.qs * r; this.qz = P[i].z + this.qc * r;
+  }
+  // décalé de o m (à gauche : positif), l'attelage passe-t-il entre les murs, de 3 m derrière à 12 m devant ?
+  passe(o, col, y) {
+    for (let d = -3; d <= 12; d += 1.5) {
+      this.aDistance(d);
+      for (let c = -1; c <= 1; c += 2) { const l = o + c * DEMI_REM; SONDE.x = this.qx + this.qc * l; SONDE.z = this.qz - this.qs * l; if (col.resoudre(SONDE, 0.4, false, y)) return false; }
+    }
+    return true;
   }
   // position de p projetée sur le segment i : paramètre (0 au début, 1 à la fin)
   param(i, p) {
@@ -112,6 +134,7 @@ export class Pilote {
     // point visé à L mètres devant, le long de l'itinéraire
     const av = Math.abs(tr.v), L = serre ? 2.6 + av * 0.45 : 5.5 + av * 0.65;
     let i = this.i, t = borne(this.param(i, pos), 0, 1), reste = L;
+    this.ici = t * Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z);
     let x = P[i].x + (P[i + 1].x - P[i].x) * t, z = P[i].z + (P[i + 1].z - P[i].z) * t;
     while (reste > 0) {
       const B = P[i + 1], d = Math.hypot(B.x - x, B.z - z);
@@ -176,6 +199,29 @@ export class Pilote {
       }
     }
     this.decal += borne(decalC - this.decal, -1.3 / 60, 1.3 / 60);
+    // (26/12/2026) attelé, on vise un peu à côté de sa file : dans un virage, vers l'extérieur, d'après ce que l'itinéraire
+    // tourne entre 4 m derrière et 12 m devant (l'essieu de la remorque coupe le coin : au bas de la rue de la place, elle
+    // couchait un panneau, et l'on restait arrêté devant) ; puis, si un mur gêne, là où l'attelage passe, au plus près
+    // (deux ruelles du bourg du château, où la remorque butait à chaque passage contre le même angle). Pas près du but :
+    // on s'y arrête aligné.
+    if (tr.remorque || this.large) {
+      let lg = 0;
+      if (tr.remorque && !serre && !this.demi && !(cible && Math.hypot(cible.x - pos.x, cible.z - pos.z) < 30)) {
+        this.aDistance(-4); const a0 = this.qa; this.aDistance(12);
+        lg = borne(-(((this.qa - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * LARGE, -LARGE_MAX, LARGE_MAX);
+        // (le mur, dix fois par seconde : le décalage qui passe, le plus proche de celui d'avant ; gardé une seconde et demie
+        // une fois l'angle hors de vue, le temps que la remorque le passe aussi)
+        if (col && (this.tMur -= 1 / 60) <= 0) {
+          this.tMur = 0.1;
+          if (this.passe(lg, col, pos.y)) this.tenuMur -= 0.1;
+          else if (this.tenuMur > 0 && this.passe(this.mur, col, pos.y)) this.tenuMur = 1.5;
+          else for (let k = 1; k <= 12; k++) { const o = lg + (k + 1 >> 1) * 0.35 * (k % 2 ? 1 : -1); if (this.passe(o, col, pos.y)) { this.mur = o; this.tenuMur = 1.5; break; } }
+        }
+        if (this.tenuMur > 0) lg = this.mur;
+      }
+      this.large += borne(lg - this.large, -1.6 / 60, 1.6 / 60); if (!lg && Math.abs(this.large) < 0.02) this.large = 0;
+      if (this.large) { const A = P[i], B = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; x += (B.z - A.z) / l * this.large; z -= (B.x - A.x) / l * this.large; }
+    }
     if (this.decal > 0.01) { const A = P[i], B = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; x += (B.z - A.z) / l * this.decal; z -= (B.x - A.x) / l * this.decal; }
     // poursuite : angle des roues qui amène le véhicule sur le point visé (positif : à gauche)
     const h = tr.h, sx = Math.sin(h), cz = Math.cos(h), dx = x - pos.x, dz = z - pos.z;
@@ -184,8 +230,12 @@ export class Pilote {
     const T = tr.ms > 0 && tr.Te ? tr.Te : tr.T, emp = tr.d.emp, ecartAngle = Math.atan2(lat, lon);
     // le point visé est derrière : demi-tour en trois temps (en avant braqué à gauche, en arrière braqué à droite,
     // puis on repart), comme dans une rue étroite ; on change de temps au bout de l'angle voulu ou contre un obstacle
-    // (jamais avec une remorque attelée : en reculant, elle se mettrait en portefeuille ; on tourne en avant, braqué)
-    if (!serre && !tr.remorque && !this.demi && Math.abs(ecartAngle) > 1.9 && av < 3) {
+    // (26/12/2026 : avec une remorque attelée aussi. Avant, on tournait seulement en avant, braqué ; faute de place, le nez
+    // finissait dans une façade ou la remorque contre un mur, et plus rien ne repartait : l'attelage est resté planté dans
+    // 8 trajets sur 25 du banc livraisonsgens. En avant tant que rien ne gêne, sans la limite des 60 degrés, puis on
+    // recule ce que la remorque permet, remorque.js : peutReculer.)
+    const R = tr.remorque || null;
+    if (!serre && !this.demi && Math.abs(ecartAngle) > 1.9 && av < 3) {
       // une voiture tout près qui nous double ou qui roule : on la laisse passer avant de manœuvrer
       let passe = false;
       // (une voiture arrêtée en plein dépassement, retenue elle aussi, ne passe pas : on ne l'attend pas, sinon chacun
@@ -211,7 +261,7 @@ export class Pilote {
     // coincé contre un mur hors d'un demi-tour (il pousse sans avancer : au bout d'un demi-tour gêné, le van finissait le nez
     // dans une façade) : on recule en braquant du côté où l'on veut aller, puis on repart (un demi-tour, au moins 1,2 s)
     // (il pousse : on lui demandait d'avancer tout du long, ou sa vitesse le disait lancé, et il n'a pas bougé)
-    if (!serre && !tr.remorque && !this.demi) {
+    if (!serre && !this.demi) {
       const G = this.prog; G.t += 1 / 60; G.v = Math.min(G.v ?? 9, Math.abs(tr.v));
       if (G.t > 1.2) {
         if ((G.gaz > 0.3 || G.v > 1) && Math.hypot(pos.x - G.x, pos.z - G.z) < 0.25) this.demi = { phase: 1, t: 0, h0: h, x: pos.x, z: pos.z, tp: 0, sg: lat >= 0 ? 1 : -1, min: 1.2 };
@@ -228,11 +278,14 @@ export class Pilote {
       // la place est-elle libre juste devant (s = 1) ou juste derrière (s = -1) : 0 ; le décor, l'autre véhicule : 1 ; une
       // voiture, le car : 2 ; on sonde trois points (milieu et coins)
       const place = s => {
-        const o = s > 0 ? tr.d.off[0] : tr.d.off[1], k = o + s * (tr.d.r + 1.0);
+        if (R && s < 0) return R.peutReculer(voitures) ? 0 : 1; // (l'attelage : c'est la remorque qui recule la première)
+        // (26/12/2026 : trois temps de suite sans avoir bougé de 60 cm, entre deux obstacles : on sonde plus court, et l'on
+        // prend les centimètres qui restent. Au bout de l'impasse des Volets Bleus, le van tremblait sur place vingt secondes)
+        const o = s > 0 ? tr.d.off[0] : tr.d.off[1], serreD = D.courts >= 3 ? 1 : 0, k = o + s * (tr.d.r + (serreD ? 0.35 : 1.0));
         for (const c of COINS) {
           const px = pos.x + sx * k + cz * c, pz = pos.z + cz * k - sx * c;
           SONDE.x = px; SONDE.z = pz;
-          if (col && col.resoudre(SONDE, 0.6)) return 1;
+          if (col && col.resoudre(SONDE, serreD ? 0.3 : 0.6)) return 1;
           for (const a of tr.autres) for (const ao of a.d.off) if (Math.hypot(px - (a.pos.x + Math.sin(a.h) * ao), pz - (a.pos.z + Math.cos(a.h) * ao)) < a.d.r + 0.6) return 1;
           // les voitures : là où elles sont, et là où elles seront dans 1,5 s (une voiture lancée arrive vite)
           for (let j = 0; j < voitures.length; j++) {
@@ -258,7 +311,7 @@ export class Pilote {
       if (D.tenu === undefined) { D.tenu = 0; D.px = pos.x; D.pz = pos.z; }
       // (coincé : seulement une fois le temps de repartir dans l'autre sens, 2 s ; avant, à peine arrêté, il changeait déjà
       // de temps, et n'avançait plus que de quelques centimètres à chaque fois)
-      const bloque = coince && D.t > 2;
+      const bloque = (coince && D.t > 2) || (R && R.bute && D.t > 0.4); // (la remorque qui bute : on change de temps)
       // fini quand le point visé est devant ; si l'on recule encore, on freine d'abord (pas d'élan vers un obstacle)
       // (en avant, on ne braque que de 60° à la fois : le nez ne monte pas sur le trottoir d'en face ; on finit le point
       // visé bien devant, pas de travers : dans une rue étroite, ce qui reste de virage pousserait sur le trottoir. Un temps
@@ -268,7 +321,7 @@ export class Pilote {
       else if (D.phase === 0) {
         const p = D.t > 0.25 ? place(1) : 0;
         if (p === 2 && place(-1) && D.tenu < 6) return tenir(D.sg);
-        if (D.t > 0.25 && (tourne > 1.05 || p || bloque || D.t > 7)) { D.phase = 1; D.t = 0; D.tp = 0; D.h0 = h; D.px = pos.x; D.pz = pos.z; }
+        if (D.t > 0.25 && ((tourne > 1.05 && !R) || p || bloque || D.t > (R ? 16 : 7))) { D.courts = Math.hypot(pos.x - D.px, pos.z - D.pz) < 0.6 ? (D.courts || 0) + 1 : D.courts || 0; D.phase = 1; D.t = 0; D.tp = 0; D.h0 = h; D.px = pos.x; D.pz = pos.z; }
         else { this.actif = true; return cmd(borne((2.2 - tr.v) * 0.9, -1, 1), D.sg); }
       }
       if (this.demi && D.phase === 1) {
@@ -276,7 +329,7 @@ export class Pilote {
         if (p === 2 && place(1) && D.tenu < 6) return tenir(-D.sg);
         if (D.t > 0.25 && (p || (D.t > 1 && tourne > 1.4) || bloque || D.t > 6)) {
           const recule = Math.hypot(pos.x - D.px, pos.z - D.pz) > 0.5;
-          D.phase = 0; D.t = 0; D.tp = 0; D.px = pos.x; D.pz = pos.z;
+          D.courts = Math.hypot(pos.x - D.px, pos.z - D.pz) < 0.6 ? (D.courts || 0) + 1 : D.courts || 0; D.phase = 0; D.t = 0; D.tp = 0; D.px = pos.x; D.pz = pos.z;
           D.h0 = recule || D.hAv === undefined ? h : D.hAv; D.hAv = D.h0;
         }
         else { this.actif = true; return cmd(tr.v > 0.2 ? -1 : tr.v < -1.8 ? 0 : -0.8, -D.sg); } // (au pas : en arrière, à 3 m/s, il montait sur le trottoir du labo)
@@ -307,6 +360,15 @@ export class Pilote {
     let veloFace = false;
     for (let k = 0; k < voitures.length; k++) {
       const v = voitures[k], ex = v.x - pos.x, ez = v.z - pos.z, lo = ex * sx + ez * cz, la = ex * cz - ez * sx;
+      // (26/12/2026 : chacun attendait l'autre. Arrêtés tous les deux depuis PATIENCE s : on se faufile au pas, sans attendre
+      // un signe qui ne viendra pas. Un cycliste se range, ou saute de côté : sur la place du bourg, l'attelage est resté
+      // planté en (95 ; -21) devant deux cyclistes qui le laissaient passer ; une voiture, un car : jusqu'à 70 cm d'eux,
+      // comme celle qui attend au stop de la route du château. Jamais vers quelqu'un à pied.)
+      if (this.patience > PATIENCE && !v.pieton && !v.poussable && Math.abs(v.v || 0) < 0.3 && lo > 0 && lo < 20) {
+        const d = v.velo ? 0 : (v.demiCar || 2.1), touche = !v.velo && lo - d * Math.abs((v.ax ?? v.sens ?? 0) * sx + (v.az ?? 0) * cz) < (tr.nez ?? 2) + 0.7 && Math.abs(la) < (tr.demiL ?? 1.2) + (v.demiCar ? 1.5 : 1.1);
+        vc = Math.min(vc, touche ? 0 : v.velo ? 2.6 : 1.3);
+        continue;
+      }
       // une voiture du château (village.js : sans sens de circulation) : seulement si elle est sur l'itinéraire, devant nous
       // (en tournant dans sa route, celle qui attend au stop, rangée sur le bas-côté, n'y est pas)
       // (le car de la ligne 12, autocar.js : 12 m de long, son milieu plus loin d'autant)
@@ -366,6 +428,10 @@ export class Pilote {
     this.tVelo = veloFace ? this.tVelo + 1 / 60 : Math.max(0, this.tVelo - 2 / 60);
     // (arrêté derrière une voiture, le car, un cycliste : on attend dans la circulation, ce n'est pas un blocage ; les bancs)
     if (vc < 0.05 && vcAvant > 0.5) this.cede = true;
+    // (depuis quand on attend ainsi, à 3 m près ; une fois qu'on se faufile, c'est pour 14 m, le temps
+    // de passer celui qu'on attendait, sans s'arrêter tous les trois mètres)
+    if (Math.hypot(pos.x - this.px, pos.z - this.pz) > (this.patience > PATIENCE ? 14 : 3)) { this.patience = 0; this.px = pos.x; this.pz = pos.z; }
+    else if ((this.cede && av < 0.3) || this.patience > PATIENCE) this.patience += 1 / 60;
     // un poteau couché devant nous, dans notre couloir (là où l'on sera une fois décalé) : on s'arrête à 4 m (l'équipe des
     // services techniques ne relève pas un poteau sous un véhicule du joueur : mobilier.js, occupe), jamais à travers
     for (let k = 0; k < COUCHES.length; k++) {
@@ -421,6 +487,53 @@ export class Pilote {
     this.actif = true;
     this.prog.gaz = Math.min(this.prog.gaz ?? 1, gaz);
     return cmd(gaz, braq);
+  }
+}
+
+/* ---------------------------------------------------------------- le dernier recours
+   (26/12/2026, Teddy : « éviter les choses trop chelou et les blocages ») Un véhicule qui voudrait avancer et ne s'en sort
+   pas : on le remet sur sa route derrière un fondu au noir (main.js : secourir). Il compte le temps passé sans s'éloigner de
+   RAYON m, seulement quand le joueur veut avancer : en conduite assistée, le doigt posé et le but encore loin (le temps passé
+   à céder le passage compte trois fois moins) ; à la main, seulement collé contre quelque chose, l'accélérateur enfoncé.
+   Lâcher, s'éloigner, arriver : le compte repart de zéro ou s'oublie. */
+const RAYON = 4, ASSISTE = 16, MANUEL = 20; // m, s, s
+export class Secours {
+  constructor() { this.t = 0; this.x = 1e9; this.z = 1e9; this.n = 0; this.tN = 0; }
+  raz() { this.t = 0; this.x = 1e9; }
+  // veut : 0 rien, 1 en conduite assistée, 2 à la main ; cede : la conduite assistée laisse passer. Vrai : à dégager.
+  // (attelé : dix secondes suffisent en conduite assistée, un demi-tour impossible se voit tout de suite ; seul, un
+  // demi-tour en trois temps dans une rue étroite en prend jusqu'à quinze)
+  // (demi : seul, en plein demi-tour, deux fois plus long : au bout de l'impasse des Volets Bleus, il en faut près de 30 s)
+  maj(dt, pos, v, veut, cede, attele, demi = false) {
+    this.tN += dt;
+    if (Math.hypot(pos.x - this.x, pos.z - this.z) > (attele ? RAYON + 2 : RAYON)) { this.x = pos.x; this.z = pos.z; this.t = 0; return false; }
+    if (!veut || (veut === 2 && Math.abs(v) > 0.25)) this.t = Math.max(0, this.t - dt * (veut ? 0.5 : 1));
+    else this.t += cede ? dt / 3 : veut === 2 ? dt * ASSISTE / MANUEL : attele ? dt * 1.6 : demi ? dt / 2 : dt;
+    if (this.t < ASSISTE) return false;
+    this.t = 0; this.n = this.tN < 60 ? this.n + 1 : 0; this.tN = 0; // (encore coincé dans la minute : on le pose plus loin)
+    return true;
+  }
+  // Où le reposer : sur l'itinéraire route (points [x, z], sur sa file), un peu devant, dans son sens ; { x, z, h } ou null.
+  // libre(x, z, h) : la place l'est-elle ; but : la destination, qu'on ne dépasse pas.
+  place(route, pos, but, libre) {
+    if (!route || route.length < 2) return null;
+    const P = decaler(route);
+    let s0 = 0, dmin = 1e9, s = 0;
+    for (let i = 0; i < P.length - 1; i++) {
+      const dx = P[i + 1].x - P[i].x, dz = P[i + 1].z - P[i].z, l = Math.hypot(dx, dz) || 1, t = borne(((pos.x - P[i].x) * dx + (pos.z - P[i].z) * dz) / (l * l), 0, 1);
+      const d = Math.hypot(P[i].x + dx * t - pos.x, P[i].z + dz * t - pos.z);
+      if (d < dmin - 0.5) { dmin = d; s0 = s + l * t; }
+      s += l;
+    }
+    const total = s, debut = s0 + 5 + this.n * 14;
+    for (let q = debut; q < Math.min(total, debut + 110); q += 2) {
+      let r = q, i = 0;
+      for (; i < P.length - 2; i++) { const l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); if (r <= l) break; r -= l; }
+      const dx = P[i + 1].x - P[i].x, dz = P[i + 1].z - P[i].z, l = Math.hypot(dx, dz) || 1, x = P[i].x + dx / l * r, z = P[i].z + dz / l * r, h = Math.atan2(dx, dz);
+      if (but && Math.hypot(but.x - x, but.z - z) < 6) break;
+      if (libre(x, z, h)) return { x, z, h };
+    }
+    return null;
   }
 }
 

@@ -3147,6 +3147,21 @@ export const EGLISE = {
    reste de place, son arrêt dans l'écran Tournée du bureau, le bon de livraison signé au doigt, la facture dans Vitisoft
    (Factur-X, puis l'envoi de la facture électronique : ce que disent déjà les textes de la tournée). Ce qu'on dit du produit : rien de plus
    que la tournée. Ce que disent les prospects en livraison : leur fiche (RESTAURATEURS, livraison), sinon ces mots-ci. */
+// Le dernier recours (main.js : secourir) : le véhicule coincé, remis sur la route derrière un fondu. Attelé, aux heures du
+// domaine, Marc est venu donner un coup de main ; sinon, on s'en est sorti tout seul.
+export const SECOURS = {
+  marc: [
+    { qui: 'Marc', txt: 'Voilà, je t\'ai dégagé l\'attelage. Tu peux repartir.' },
+    { qui: 'Marc', txt: 'À deux, ça passe. La remorque est droite derrière toi.' },
+    { qui: 'Marc', txt: 'C\'est étroit, ici ! Je t\'ai remis dans l\'axe, tu peux y aller.' },
+    { qui: 'Marc', txt: 'Avec une remorque, le demi-tour, c\'est toute une histoire. Allez, la route est à toi.' },
+  ],
+  seul: [
+    { qui: '', txt: 'En manœuvrant doucement, c\'est passé. Me revoilà sur la route.' },
+    { qui: '', txt: 'Un peu en avant, un peu en arrière... C\'est dégagé.' },
+    { qui: '', txt: 'Ouf, plus rien ne coince. On repart.' },
+  ],
+};
 export const HORS = {
   // le bureau : la commande signée, ses cartons au chai
   signee: c => `${c.nom} a signé la commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} à livrer, ils vous attendent au chai.`,

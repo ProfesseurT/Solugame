@@ -24,6 +24,7 @@ const ESSIEUX = [0.58, -0.58], VOIE = 0.86, RR = 0.42;
 const PALOX = { w: 1.2, l: 1.0, h: 0.76, plancher: 0.1 }; // en travers, le long, de haut ; dessous du plancher (patins)
 const MAXI = 1.25;    // angle de portefeuille (rad) : la remorque ne tourne pas plus par rapport au tracteur
 const ATT_Z = -2.2;   // le point d'attelage du tracteur, derrière son centre (engins.js : tracteur().attelage)
+const DEDANS = new Set(); // ce que la remorque attelée recouvre déjà (Attelage.relever)
 const BOUGE = 0.04;   // une remorque qui entrerait de plus dans le décor bute (m)
 
 const ROUGE = '#a5392d', ROUGE_F = '#7c2a22', GALVA = '#aeb5bc', NOIR = '#1e1e22', GRIS = '#3b3d44', FONCE = '#2b2c31';
@@ -443,10 +444,13 @@ export class Attelage {
     this.poserBoite();
   }
   // Chaque image, après le véhicule (main.js ; aussi pendant les gestes : la remorque suit le tracteur qui roule tout
-  // seul). bloquer : elle bute contre le décor (faux quand un geste mène le tracteur) ; voitures : celles de la
-  // départementale (elles comptent aussi).
+  // seul). bloquer : elle bute contre le décor (faux quand un geste mène le tracteur) ; voitures : celles qui
+  // roulent, le car (main.js : AUTOS ; elles comptent aussi).
   maj(dt, bloquer = true, voitures = null) {
     const tr = this.tr;
+    // (le tracteur posé ailleurs d'un coup, une nuit, un fondu : elle s'y aligne ; avant, elle butait en travers du décor et
+    // le ramenait d'où il venait)
+    if (tr && this.prec.ok && Math.abs(tr.pos.x - this.prec.x) + Math.abs(tr.pos.z - this.prec.z) > 3) this.aligner();
     if (tr) {
       const fx = Math.sin(tr.h), fz = Math.cos(tr.h), hx = tr.pos.x + fx * ATT_Z, hz = tr.pos.z + fz * ATT_Z;
       // le cap de la remorque : vers le point d'attelage ; pas de portefeuille (angle borné avec le tracteur)
@@ -454,7 +458,9 @@ export class Attelage {
       const da = angle(h - tr.h);
       if (Math.abs(da) > MAXI) h = tr.h + Math.sign(da) * MAXI;
       const nx = hx - Math.sin(h) * REMORQUE.RZ, nz = hz - Math.cos(h) * REMORQUE.RZ;
-      if (bloquer && this.prec.ok && this.heurte(nx, nz, h, voitures)) {
+      // (26/12/2026 : ce qui est déjà dans le plateau, une voiture arrêtée contre lui, une boîte revenue sous lui, ne
+      // l'arrête pas tant qu'il n'en est pas sorti : sinon plus aucun mouvement n'était permis, ni en avant ni en arrière)
+      if (bloquer && this.prec.ok && this.heurte(nx, nz, h, voitures) && (this.relever(voitures), this.heurte(nx, nz, h, voitures, DEDANS))) {
         // elle bute : le tracteur revient où il était (on ne la traîne pas dans le mur)
         const P = this.prec, av = Math.abs(tr.v);
         tr.pos.x = P.x; tr.pos.z = P.z; tr.h = P.h;
@@ -474,9 +480,27 @@ export class Attelage {
     }
     this.sync(dt);
   }
+  // la remorque alignée derrière un tracteur posé en (x, z, h) : touche-t-elle quelque chose (pilote.js : Secours) ?
+  genee(x, z, h, voitures) { const k = ATT_Z - REMORQUE.RZ; return !!this.heurte(x + Math.sin(h) * k, z + Math.cos(h) * k, h, voitures); }
+  // ce que le plateau, là où il est, recouvre déjà (dans DEDANS)
+  relever(voitures) {
+    DEDANS.clear();
+    for (let n = 0, o; n < 8 && (o = this.heurte(this.pos.x, this.pos.z, this.h, voitures, DEDANS)); n++) DEDANS.add(o);
+  }
+  // Attelée, a-t-elle la place de reculer d'un mètre derrière le tracteur tr (la conduite assistée : pilote.js) ? Le
+  // tracteur recule droit, la remorque pivote sur son anneau comme dans maj.
+  peutReculer(voitures, d = 1) {
+    const tr = this.tr, k = ATT_Z - d, hx = tr.pos.x + Math.sin(tr.h) * k, hz = tr.pos.z + Math.cos(tr.h) * k;
+    let h = Math.atan2(hx - this.pos.x, hz - this.pos.z);
+    const da = angle(h - tr.h);
+    if (Math.abs(da) > MAXI) h = tr.h + Math.sign(da) * MAXI;
+    this.relever(voitures);
+    return !this.heurte(hx - Math.sin(h) * REMORQUE.RZ, hz - Math.cos(h) * REMORQUE.RZ, h, voitures, DEDANS);
+  }
   // La remorque, à la place (x, z, h), entrerait-elle dans le décor (son plateau, un rectangle, contre chaque boîte proche,
   // même un poteau fin), un autre véhicule du joueur ou une voiture (leurs cercles) ? De BOUGE près.
-  heurte(x, z, h, voitures) {
+  // Rend ce qu'elle toucherait, ou null ; sauf : ce qui ne compte pas (un ensemble).
+  heurte(x, z, h, voitures, sauf = null) {
     const { Z0, Z1, W } = REMORQUE, co = Math.cos(h), si = Math.sin(h), zc = (Z0 + Z1) / 2;
     const cx = x + si * zc, cz = z + co * zc, hw = W / 2 - BOUGE, hd = (Z1 - Z0) / 2 - BOUGE;
     const col = this.col, CASE = 8, e = hw * Math.abs(co) + hd * Math.abs(si), f = hw * Math.abs(si) + hd * Math.abs(co);
@@ -486,11 +510,11 @@ export class Attelage {
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const b = l[i];
-        if (b.vu === col.vu || b.fantome || this.y >= b.sous || this.y < b.sur) continue; // (sous, sur : à son étage, au-dessus du tunnel de la Garenne)
+        if (b.vu === col.vu || b.fantome || this.y >= b.sous || this.y < b.sur || (sauf && sauf.has(b))) continue; // (sous, sur : à son étage, au-dessus du tunnel de la Garenne)
         b.vu = col.vu;
         const o = b.o;
         if (o ? recouvre(cx, cz, hw, hd, co, si, o.cx, o.cz, o.hw, o.hd, o.co, o.si)
-          : recouvre(cx, cz, hw, hd, co, si, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2, 1, 0)) return true;
+          : recouvre(cx, cz, hw, hd, co, si, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2, 1, 0)) return b;
       }
     }
     const dansRect = (px, pz, r) => {
@@ -499,14 +523,19 @@ export class Attelage {
       return ex * ex + ez * ez < r * r;
     };
     if (this.tr) for (const a of this.tr.autres) {
+      if (sauf && sauf.has(a)) continue;
       const ax = Math.sin(a.h), az = Math.cos(a.h);
-      for (const ao of a.d.off) if (dansRect(a.pos.x + ax * ao, a.pos.z + az * ao, a.d.r)) return true;
+      for (const ao of a.d.off) if (dansRect(a.pos.x + ax * ao, a.pos.z + az * ao, a.d.r)) return a;
     }
     if (voitures) for (let j = 0; j < voitures.length; j++) {
       const vo = voitures[j];
-      for (let k = -1; k <= 1; k += 2) if (dansRect(vo.x + k * 1.1 * vo.sens, vo.z, 0.95)) return true;
+      if (sauf && sauf.has(vo)) continue;
+      // (les voitures et les cars seulement : un cycliste, un passant s'écartent ; d'un autre étage, ou au bout du monde, non)
+      if (vo.velo || (vo.zVoie === undefined && vo.C === undefined) || vo.x > 1e5 || Math.abs((vo.y || 0) - this.y) > 3) continue;
+      const ax = vo.ax ?? vo.sens, az = vo.az ?? 0, e = vo.demiCar ? 4.3 : 1.1, r = vo.demiCar ? 1.3 : 0.95;
+      for (let k = -1; k <= 1; k++) if ((k || vo.demiCar) && dansRect(vo.x + k * e * ax, vo.z + k * e * az, r)) return vo;
     }
-    return false;
+    return null;
   }
   // un personnage (cercle p, r) repoussé hors de la remorque attelée (posée, c'est sa boîte du décor qui l'arrête)
   pousser(p, r) {

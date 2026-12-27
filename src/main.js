@@ -30,7 +30,7 @@ import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
 import { hasard, lisse, $, ouvert, ouvertLe, dateJeu, jourDe, heureDe, majuscule, typographie, quandDomaine, nomDomaine, nommerDomaine, domaine } from './outils.js';
-import { Pilote, croisiere } from './pilote.js';
+import { Pilote, Secours, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, CHATTE, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste, boutDeVue } from './qualite.js';
@@ -80,6 +80,7 @@ import { maPartie } from './partie.js';
 import { Photo } from './photo.js';
 import { partage, carteMission, CARTE, polices as policesPartage } from './partage.js';
 import { PARTAGE } from './textes.js';
+import { SECOURS } from './textes.js'; // (le dernier recours : secourir)
 import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
@@ -2314,7 +2315,7 @@ const rencontres = new Rencontres({ jeu, hud, son, camera, joueur,
     for (let i = 0; i < clients.liste.length; i++) { const x = clients.liste[i]; if (x.etat === 'dehors' && x.p.m.groupe.visible && !x.p.servable) f(x.p, null, 'client', i, x); }
     for (let i = 0; i < cooperative.gens.length; i++) { const o = cooperative.gens[i]; if (o.p.m.groupe.visible && !o.p.assis && !o.p.conduite) f(o.p, null, 'coop', i, o); }
   },
-  enJeu: () => etat === 'jeu' && !isoles && !jeu.dedans && !photo.actif,
+  enJeu: () => etat === 'jeu' && !isoles && !jeu.dedans && !photo.actif, geste: () => gestes.actif,
   vehicule: () => (jeu.auVolant ? tr : null), genre: () => veh.genre,
   gagnees: () => SAUVE.gagnees, mission: () => (vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'),
   chat: () => (chat.porte ? 'chat' : chatte.porte ? 'chatte' : null), bete: i => (i === 0 && chien.g.visible ? chien : null), renverses: () => mobilier.stats.renverses,
@@ -2398,6 +2399,7 @@ function guider(dt) {
     hud.dire((jeu.auVolant ? GV.mauvais : GV.pied)(liste.map(g => GV.noms[g]).join(' ou '), raison));
   }
 }
+const V_ESQ = new THREE.Vector3();
 // Le volant au clavier en glisse (Teddy, 01/12/2026 : « ok, on va améliorer le contrebreaquage des voitures. ») : une flèche
 // est tout ou rien. Hors glisse, rien ne change (la direction a sa propre vitesse, vehicules.js). En glisse (tr.libre : la
 // course de la direction ouverte, vehicules.js), le volant y va en un quart de seconde et revient en un dixième, les deux
@@ -2412,6 +2414,39 @@ let volantClavier = 0;
 const SPORT_DOIGT = 0.85;
 // (la bulle du joueur à vélo après un choc : conduire)
 let criVelo = null;
+// Coincé pour de bon (pilote.js : Secours) : un fondu au noir, le véhicule (et sa remorque, droite derrière lui) reposé sur
+// sa route un peu plus loin, tourné vers où il va ; Marc l'a dégagé, ou on y est arrivé tout seul. Le doigt relâché.
+const secours = new Secours();
+const secoursDit = [];
+function secourir(but) {
+  const v = veh, route = pilote.route && pilote.route.length > 1 ? pilote.route : reseau.itineraire(tr.pos, { x: tr.pos.x + Math.sin(tr.h) * 60, z: tr.pos.z + Math.cos(tr.h) * 60 });
+  const libreA = (x, z, h) => {
+    const s = Math.sin(h), c = Math.cos(h), y = relief.sol(x, z);
+    if (relief.autreEtage(x, z, y, tr.pos.y)) return false;
+    for (const o of tr.d.off) if (col.resoudre(V_ESQ.set(x + s * o, 0, z + c * o), tr.d.r, false, y)) return false;
+    if (tr.remorque && att.genee(x, z, h, AUTOS)) return false;
+    // (personne ni rien d'autre à moins de quelques mètres, de l'avant du véhicule à l'arrière de la remorque)
+    const L0 = tr.remorque ? -11 : -4, pres = (p, m) => { const dx = p.x - x, dz = p.z - z, lo = dx * s + dz * c, la = dx * c - dz * s; return lo > L0 - m && lo < 5 + m && Math.abs(la) < 1.4 + m; };
+    for (const o of AUTOS) if (pres(o, o.demiCar ? 7 : 2)) return false;
+    for (const o of VEHICULES) if (o !== v && pres(o.p.pos, 2)) return false;
+    for (const p of passants) if (p.present && pres(p.p.pos, 0.4)) return false;
+    return true;
+  };
+  const P = secours.place(route, tr.pos, but, libreA);
+  if (!P) return false;
+  tr.v = tr.vT = 0; ctrl.relacher();
+  gestes.lancer(jeu.vracMonde.fondu(() => {
+    tr.placer(P.x, P.z, P.h); if (tr.remorque) att.aligner();
+    pilote.demi = null; pilote.i = -1; secours.raz(); joueur.sync(0, temps); cam.yaw = P.h; cam.pret = false;
+  }), () => {
+    // (ce qu'on en dit, jamais deux fois de suite la même chose)
+    const T = tr.remorque && ouvert(jeu.minutes, 'domaine') ? SECOURS.marc : SECOURS.seul;
+    let i = Math.floor(Math.random() * T.length); if (T[i] === secoursDit[0]) i = (i + 1) % T.length;
+    secoursDit[0] = T[i]; hud.dire([T[i]]);
+  });
+  jeu.secouru = (jeu.secouru || 0) + 1;
+  return true;
+}
 function auClavier(x, dt) {
   const g = tr.libre || 0;
   if (x === 0) volantClavier -= Math.sign(volantClavier) * Math.min(Math.abs(volantClavier), 10 * dt);
@@ -2481,6 +2516,13 @@ function conduire(dt, dtm, dernier = true) {
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
+  // le dernier recours (pilote.js : Secours) : coincé pour de bon, on le remet sur sa route ; pas dans les rangs (mission 2)
+  if (dernier) {
+    if (jeu.retenu) { jeu.retenu = false; secours.raz(); } // (sans DAE, l'attelage ne quitte pas le domaine : ce n'est pas un blocage)
+    const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
+    const veut = !libre || m2 || veh.genre === 'velo' ? 0 : jeu.pilote && pose ? (!C || Math.hypot(C.x - tr.pos.x, C.z - tr.pos.z) > 7 ? 1 : 0) : Math.abs(gaz) > 0.3 ? 2 : 0;
+    if (secours.maj(dt, tr.pos, tr.v, veut, pilote.cede && !pilote.lasse, !!tr.remorque, !!pilote.demi)) secourir(C);
+  }
   // (la suspension talonne, sans saut : un dos-d'âne pris trop vite, un trottoir ; un coup sourd, une petite secousse)
   if (tr.talon > 0) { const k = Math.min(1, tr.talon / 5); if (!(tr.atterri > 0) && tr.talon > 1.2 && temps - tTalon > 0.35) { tTalon = temps; son.jouer('choc'); cam.secousse = Math.max(cam.secousse, 0.1 + 0.3 * k); } tr.talon = 0; }
   if (tr.atterri > 0) { // il retombe d'un saut : le bruit, la secousse, la poussière sous les roues
@@ -2560,7 +2602,6 @@ const solJoueur = () => jeu.dedans === 'solumatic' ? solu.sol(joueur.pos.x, joue
 // boit, les voitures de la départementale
 // Marc s'écarte d'un véhicule du joueur qui fonce sur lui (Teddy, 25/11/2026 : « il s'échappe si on essaie de l'écraser, en
 // criant : attention aux accidents du travail, ça va te coûter cher ») : un saut de côté (clients.js le joue), le cri
-const V_ESQ = new THREE.Vector3();
 function esquiver(f, dt) {
   const p = f.p;
   f.tCri = Math.max(0, (f.tCri || 0) - dt);
@@ -2865,8 +2906,8 @@ function dormir(fin = null) {
         if (vrac.etape === 'avant' && portesOuvertes.actif && portesOuvertes.etape === 'libre') { jourVrac(); mission5 = true; }
         else if (vrac.etape === 'dodo' || vrac.etape === 'fin') { vrac.aller('libre'); jeu.vracMonde.ranger(); for (const v of VEHICULES) { const l = L[v.genre]; if (l && l.h !== undefined) v.p.placer(l.x, l.z, l.h); } }
         // (la mission 5 en cours, la citerne attelée laissée loin du domaine, la coopérative fermée : au matin, le tracteur et
-        // sa citerne au bord de l'allée, la citerne à sa place)
-        else if (vrac.etape === 'jour' && att.attelee && !vrac.auDomaine(vTracteur.p.pos)) { vTracteur.p.placer(L.remorque.x, L.remorque.z + 7.2, L.remorque.h); att.aligner(); }
+        // sa citerne au bord de l'allée, la citerne à sa place ; de même les palox de l'habillage, 26/12/2026)
+        else if ((vrac.etape === 'jour' || habillage.etape === 'jour') && att.attelee && !vrac.auDomaine(vTracteur.p.pos)) { vTracteur.p.placer(L.remorque.x, L.remorque.z + 7.2, L.remorque.h); att.aligner(); }
         // les professionnels, à 7 h : ceux qui étaient rentrés pour la nuit ressortent (clients.js : reveil)
         clients.reveil(); gens3.reveil(); gens4.reveil();
       },
@@ -3024,7 +3065,7 @@ function miseAJour(dt) {
   // la remorque attelée suit le tracteur (aussi pendant un geste : il recule tout seul pour atteler) ; le chariot de
   // l'imprimerie décharge les palox (mission 3)
   if (att.attelee && jeu.auVolant && !gestes.actif) mobilier.heurterRemorque(att, tr, dtm); // (la remorque attelée renverse aussi : mobilier.js)
-  att.maj(dtm, !gestes.roule, voitures);
+  att.maj(dtm, !gestes.roule, AUTOS);
   for (let i = 0; i < VELOS_J.length; i++) { const p = VELOS_J[i].p; if (p.bouge) p.glisser(dtm, temps, col); } // (un vélo laissé, poussé)
   if (dech && !dech.fini) { dech.maj(dtm, temps); if (dech.fini) finDechargement(); }
   const ego = jeu.auVolant ? tr.pos : joueur.pos, cap = jeu.auVolant ? tr.h : joueur.h;
@@ -3883,7 +3924,7 @@ window.CL = {
   rencontres, // (les rencontres : rencontres.js ; banc rencontres)
   passants() { return passants.map(p => p.p); },
   get gens() { return passants; }, // les passants eux-mêmes (Passant : attente, ecrase...)
-  get pilote() { return pilote; },
+  get pilote() { return pilote; }, secours, // (le dernier recours : pilote.js, Secours)
   get autos() { return AUTOS; }, // (ce que voit la conduite assistée : les bancs, pour dire ce qui la retient)
   voitures() { return voitures; },
   get qualite() { return paliers.q; },
