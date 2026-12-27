@@ -346,6 +346,8 @@ vec3 cl_brume(vec3 base, vec3 d) {
   // le bleu. La nuit, le pied de la courbe assombrit donc sans toucher aux rapports (la couleur multipliée, d'après sa
   // luminance), la teinte des ombres s'efface et la saturation baisse (au clair de lune l'œil ne voit guère les couleurs :
   // un décor bleu gris, sur lequel les fenêtres et les réverbères ressortent). Le jour, l'image d'avant, au bit près.
+  // (27/12/2026 : le jour aussi, aux trois quarts, dans les ombres profondes : au pied de la falaise, à l'ombre toute la
+  // journée, la chaussée sortait bleu roi à midi. La luminance ne change pas, seulement la teinte ; dedans, rien.)
   // La nuit arrive ici par l'exposition : toneMappingExposure est le seul uniforme que three.js donne à toutes les matières
   // et rafraîchit à chaque image ; il vaut EXPOSITION + uNuit (rendu.js le pose avant chaque rendu), et l'exposition vraie
   // reste EXPOSITION. Aucun uniforme de plus, aucune matière à brancher.
@@ -356,17 +358,18 @@ vec3 CustomToneMapping( vec3 color ) {
   float cl_nuit = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0 ) * cl_ton;
   vec3 cl_e = color * ${EXPOSITION.toFixed(2)};
   color = NeutralToneMapping( color * ( ${EXPOSITION.toFixed(2)} / toneMappingExposure ) );
-  if ( cl_nuit > 0.0 ) {
+  float cl_pied = max( cl_nuit, 0.75 * cl_ton );
+  if ( cl_pied > 0.0 ) {
     float cl_l0 = dot( cl_e, vec3( 0.2126, 0.7152, 0.0722 ) );
     if ( cl_l0 < 0.2 && cl_l0 > 0.0 ) {
       float cl_x = min( cl_e.r, min( cl_e.g, cl_e.b ) );
-      color = mix( color, cl_e * ( 1.0 - ( cl_x < 0.08 ? cl_x - 6.25 * cl_x * cl_x : 0.04 ) / cl_l0 ), cl_nuit * ( 1.0 - smoothstep( 0.05, 0.2, cl_l0 ) ) );
+      color = mix( color, cl_e * ( 1.0 - ( cl_x < 0.08 ? cl_x - 6.25 * cl_x * cl_x : 0.04 ) / cl_l0 ), cl_pied * ( 1.0 - smoothstep( 0.05, 0.2, cl_l0 ) ) );
     }
   }
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   color = mix( vec3( l ), color, 1.08 - 0.14 * cl_nuit );
   color += vec3( 0.026, 0.011, -0.024 ) * smoothstep( 0.4, 1.0, l );
-  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) * cl_froid ); // (cl_froid : 0 au fond des Caves, le ciel n'y bleuit pas les noirs)
+  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) * cl_froid * mix( 1.0, smoothstep( 0.0, 0.14, l ), cl_ton ) ); // (cl_froid : 0 au fond des Caves, le ciel n'y bleuit pas les noirs)
   return saturate( color );
 }`);
   // PCF à 4 lectures, interpolées (bord d'ombre adouci sur un texel) au lieu des 17 lectures d'origine

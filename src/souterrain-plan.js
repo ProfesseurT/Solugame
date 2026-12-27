@@ -95,7 +95,7 @@ export const LAMPES = [
 // (la dernière colonne : la pénombre de la pièce, sa teinte ; le dépôt chaud, la mine plus sombre et froide)
 const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.34, 0.28, 0.25]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
 const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
-// La lumière des Caves est calculée au SOMMET (28/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
+// La lumière des Caves est calculée au SOMMET (27/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
 // une boucle sur la texture des lampes (chaque pièce y a sa tranche), et passe au pixel trois varyings : la
 // lumière reçue et la part du dedans (cl_vE), sa direction moyenne (cl_vD), la pénombre de la pièce (cl_vF). Le pixel n'a
 // plus qu'un produit scalaire. Ce calcul était dans chaque programme de pixels du jeu : la carte graphique mettait des

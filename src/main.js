@@ -1855,7 +1855,8 @@ const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite
   // jour de livraisons, mission 4 : mission.jour)
   // (les commandes hors tournée aussi, à tout moment : mission.js, extras)
   aCharger: () => mission.enChargement || ((enCours() === mission || !!mission.jour) && (mission.aCharger.length > 0 || mission.etape === 'chargement')) || mission.extras.some(c => c.statut === 'signee' && c.surPalette),
-  ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte });
+  // (missions 5 et 6 : tant qu'un tuyau va de la cuve à la cour ; porte fermée, il la traversait)
+  ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte || ((jeu.vrac.tuyaux.length > 0 || jeu.mise.tuyaux.length > 0) && jeu.distance(jeu.lieux.chai) < 60) });
 meteo.halle = chai; // (dans la halle, pas de flocons : abriMeteo)
 jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, fin, dehors);
 jeu.passageChai = () => chai.passageLibre();

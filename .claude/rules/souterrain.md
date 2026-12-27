@@ -8,7 +8,7 @@ paths:
 
 # Les Caves du domaine
 
-Teddy, 28/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du domaine [...] Ce souterrain accueille aussi une grande salle des fêtes et des anciens parcours de trains de mine gardées pour faire de l'oenotourisme par des gens sur place. » Dans la falaise de la rive sud, derrière un grand portail du quai des Troglodytes (3 ; 355,1). Textes : `SOUTERRAIN` (textes.js), aucune date ni fait historique ; les Caves sont une annexe du domaine, aucune règle des douanes n'y est inventée ; le personnage du joueur ne boit jamais.
+Teddy, 27/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du domaine [...] Ce souterrain accueille aussi une grande salle des fêtes et des anciens parcours de trains de mine gardées pour faire de l'oenotourisme par des gens sur place. » Dans la falaise de la rive sud, derrière un grand portail du quai des Troglodytes (3 ; 355,1). Textes : `SOUTERRAIN` (textes.js), aucune date ni fait historique ; les Caves sont une annexe du domaine, aucune règle des douanes n'y est inventée ; le personnage du joueur ne boit jamais.
 
 ## Quatre fichiers
 
@@ -27,7 +27,7 @@ Sol des galeries `YS` = 4,445 ; `HAUT` = 12 : au-dessus, on est sur la colline. 
 
 ## Dessin
 
-Une salle est bâtie par image en approchant (moins de 170 m ; tout de suite si l'on y est) : neuf groupes (`BLOCS`), `VUES` dit lesquels on voit de chaque salle. Au fond, portail refermé, l'extérieur quitte la scène (`isoler`) ; dehors, le groupe est caché. `userData.toujours` : un enfant du groupe que `VUES` ne cache pas (les gens, le train) ; `userData.bouge` : sa matrice reste vivante. `jeu.dedans` reste faux : on conduit dedans.
+Une salle est bâtie par image en approchant (moins de 60 m ; toutes d'un coup si l'on y est ou à moins de 16 m : qui longe le quai au loin ne les charge pas) : neuf groupes (`BLOCS`), `VUES` dit lesquels on voit de chaque salle. Au fond, portail refermé, l'extérieur quitte la scène (`isoler`) ; dehors, le groupe est caché. `userData.toujours` : un enfant du groupe que `VUES` ne cache pas (les gens, le train) ; `userData.bouge` : sa matrice reste vivante. `jeu.dedans` reste faux : on conduit dedans.
 
 Lumière : `LAMPES` et `PIECES` (avec la pénombre de chaque pièce) écrites en GLSL par `glsl(boites)`, posées par modeles.js `definirInterieur` (`b.sommet`). **Tout se calcule au shader de sommets** : une boucle sur une petite texture de nombres (`tCaves`, `table()` : les lampes de chaque pièce à la suite ; posée dans `ShaderLib.lambert.uniforms`), trois varyings (`cl_vE` la lumière reçue et la part du dedans, `cl_vD` sa direction, `cl_vF` la pénombre) ; le pixel n'a qu'un produit scalaire et la lampe du téléphone. **Ne jamais remettre de calcul de lampe au pixel** : ce code est dans chaque programme du jeu, la carte graphique mettait des minutes à le compiler. Une lampe de plus est une ligne de `LAMPES`. `UNI.uLampes`, partie entière : 1 l'éclairage, 2 la chandelle du trésor, 4 la lampe du téléphone ; partie décimale : la fête. Matière `T.roche` (44) : coups de pic, bancs de pierre, humidité, salpêtre, chaque motif fondu dans sa moyenne sous deux pixels. L'étalonnage est celui du dedans (main.js `abriMeteo`).
 
@@ -51,9 +51,11 @@ Les boîtes du coteau ne comptent que là-haut (`sur = HAUT`) au-delà du pied d
 
 (Teddy, 27/12/2026 : « tu expliques bien que les bouteilles sont en élevage [...] à toi d'être pédagogues ») Le panneau (`TX.elevage`, case `elevage-0` de la planche) sur le chemin de qui entre au dépôt ; Basile et la caviste le racontent ; trois coins : les rouges (bandeau lie de vin), les blancs (paille), le crémant sur lattes. Deux chiffres seulement, leurs sources en tête de `SOUTERRAIN` (textes.js) ; jamais d'hygrométrie chiffrée.
 
+Les lampes (`UNI.uLampes`) appartiennent aussi à la maison et à Solumatic, et suivent l'heure : au fond, on note ce qu'un autre module y écrit et c'est cette valeur qu'on rend en sortant (`DEFAUT=lampes`, `perime`).
+
 ## Le démarrage, mesuré jusqu'au premier dessin
 
-« Prêt » ne suffit pas : la carte graphique finit ses programmes aux premières images (`gl.readPixels` l'attend ; elle glisse parfois à la soixantième). Chrome neuf, chaque shader rendu unique, machine chargée, donc des ordres de grandeur. Ordinateur, palier haut, premier dessin : main 31 et 39 s ; lampes au sommet 36 et 43 s ; en une boucle au pixel 65 puis 136 s selon le contenu (une mesure chacune) ; dépliées une à une, pas prêt après trois minutes. Téléphone, tout compris : main 29 s, avec les Caves 29 s (un passage). `temoin()` (souterrain-decor.js) : la matière à texture des Caves naît au démarrage, sinon 2 à 4 s de gel à froid sur le quai.
+« Prêt » ne suffit pas : la carte graphique finit ses programmes aux premières images (`gl.readPixels` l'attend ; elle glisse parfois à la soixantième). Chrome neuf, chaque shader rendu unique, machine chargée, donc des ordres de grandeur. Ordinateur, palier haut, premier dessin : main 31 et 39 s ; lampes au sommet 36 et 43 s ; en une boucle au pixel 65 puis 136 s selon le contenu (une mesure chacune) ; dépliées une à une, pas prêt après trois minutes. Version finale contre main (27/12/2026, six passages entrelacés, machine partagée : très bruité), prêt + premier dessin + 60 pas : téléphone 29,6 s contre 26,9 ; ordinateur au palier haut 50,6 contre 39,6. `temoin()` (souterrain-decor.js) : la matière à texture des Caves naît au démarrage, sinon 2 à 4 s de gel à froid sur le quai. Créée ne suffit pas : un programme ne se finit qu'à son premier dessin ; le témoin est donc dessiné quelques images derrière l'accueil, sous la terre, puis retiré (premier arrêt au portail, au téléphone et à cache vide : 10,1 et 10,4 s avant, 2,0 et 2,7 après ; main 0,1 à 0,3).
 
 ## Banc
 

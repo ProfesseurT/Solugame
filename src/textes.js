@@ -2361,7 +2361,7 @@ export const CARNET = {
     tvFaits: { titre: 'Jamais les mains dans les poches', texte: 'Faire et refaire les travaux du domaine.' },
     // le village
     caves: { titre: 'Sous le coteau', texte: 'Faire un tour dans le petit train des carriers.' },
-    galerie: { titre: 'La dernière niche', texte: 'Trouver ce que cache la galerie murée de la rive sud.' },
+    galerie: { titre: 'La dernière niche', texte: 'Trouver ce que cache la galerie murée de la rive sud.', indice: 'Dans la falaise, un mur sonne creux.' },
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
     solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
@@ -4078,7 +4078,7 @@ export const TRAVAUX_DOMAINE = {
   },
 };
 
-/* Les Caves du domaine (souterrain.js ; 28/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
+/* Les Caves du domaine (souterrain.js ; 27/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
    disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date. Deux
    chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
    visite de leurs caves de tuffeau) ; « neuf mois au moins » sur lattes (INAO, Crémant de Loire). La Champagne, dans la craie :
