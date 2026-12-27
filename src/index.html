@@ -167,6 +167,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 #ticket .tk-jauge[hidden]{display:none}
 #ticket .tk-jauge i{display:block;height:100%;background:#d9bb4a;transform-origin:left;transform:scaleX(0)}
 #ticket.jauge{background:var(--platre);color:var(--encre);border-radius:var(--r);font-family:var(--ui)}
+@media (max-height:480px){#ticket.jauge{width:178px;top:138px;padding:8px 11px 10px}} /* téléphone couché : l'étiquette « La retirer ! » reste lisible */
 #ticket.jauge .tk-t{border-color:var(--flanc2);text-transform:none;letter-spacing:0;font-size:14px}
 /* la bannière : un bloc de table, les mots moulés dessus */
 #banniere{position:absolute;left:50%;top:30%;translate:-50% 0;box-sizing:border-box;width:max-content;max-width:min(92vw,900px);display:grid;justify-items:center;gap:7px;opacity:0;pointer-events:none;padding:15px 26px 18px;text-align:center;
@@ -1204,6 +1205,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
   .fin-pied{margin:0 calc(-18px - var(--sr)) 0 calc(-18px - var(--sl));padding:9px calc(18px + var(--sr)) calc(12px + var(--sb)) calc(18px + var(--sl));gap:4px 10px} .fin-pied .bt{flex:1 1 auto;padding-inline:12px;min-height:56px}
 }
 @media (max-aspect-ratio:21/20) and (max-height:700px){.acc-mission h2{font-size:24px}.acc-mission p{margin-bottom:6px;font-size:15px}.perso{height:70px}#jouer{min-height:68px;font-size:28px}.mi{height:46px}.version:not(.prev){display:none}}
+@media (max-aspect-ratio:21/20) and (max-width:379px){.mi{gap:2px;font-size:16px}.mi svg{width:27px;height:27px}} /* six cases sur un petit téléphone */
 /* une tablette debout : le pupitre ne s'étire pas */
 @media (max-aspect-ratio:21/20) and (min-width:700px){.acc-bas{padding-inline:calc(50vw - 300px)}.carte-fin{padding-inline:calc(50vw - 320px)}.acc-haut{left:auto}.aide p{left:auto;width:560px}}
 /* un téléphone couché : tout le pupitre sur une rangée basse */

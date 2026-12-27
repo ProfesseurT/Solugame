@@ -70,6 +70,9 @@
 //             la mission 2 reprise
 //   traitement la mission 2 : rentrer dormir, le lendemain, la bouillie, trois parcelles au guidage, Soluphyto
 //             (refus, enregistrement, sans réseau puis envoyé), la carte de fin
+//   embouteillage la mission 6 de bout en bout, ses reprises, ses refus, ses nuits (844x390 ; PARTIE=matin|caves|reprises ;
+//             DEFAUT=tot|stop|passage|bouchon, caves|refus|perdue, sauve|nuit)
+//   cavespalox la mission 3 aux Caves : reprises, partie d'avant les Caves, sans les palox, la nuit (DEFAUT=ancienne|vide|nuit)
 //   habillage la mission 3 : rentrer dormir après le traitement, l'échantillon dans un palox, atteler la remorque (pas en
 //             van), le labo en conduite assistée, la fiche Viticode (refus, énergie, test, langue), le QR code
 //             personnalisé et envoyé, le BAT, l'imprimerie, dételer, les palox au chariot, le SMS, la carte de fin
@@ -15569,6 +15572,48 @@ if (scenario === 'fin') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
+}
+
+if (scenario === 'cavespalox') {
+  // Mission 3 (27/12/2026) : les palox chargés aux Caves du domaine, ce que le banc habillage ne joue pas : la partie reprise
+  // avant et après le chargement, celle d'avant les Caves (les palox déjà sur la remorque au départ), arriver à l'imprimerie
+  // sans les palox, les Caves la nuit. DEFAUT=ancienne|vide|nuit : un défaut remis, le banc le voit
+  await ev(def => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    const H = CL.habillage;
+    if (def === 'ancienne') { const r = H.reprendre; H.reprendre = function (o) { r.call(this, o); this.charge = !!o.charge; }; }
+    if (def === 'vide') { const a = H.aider; H.aider = function (l, cle) { if (cle !== 'entrepot') a.call(this, l, cle); }; }
+    if (def === 'nuit') H.ouvertA = () => true;
+  }, process.env.DEFAUT || '');
+  const r = await ev(() => {
+    const log = [], J = CL.jeu, H = CL.habillage, L = J.lieux, R = L.remorque, q = s => document.querySelector(s);
+    const obj = () => q('#objectif').textContent, dit = () => [J.hud.ligne, ...J.hud.file].filter(Boolean).map(x => x.txt).join(' / ');
+    const monter = () => { const p = CL.vehicule('tracteur').p; CL.teleporter(p.pos.x + Math.cos(p.h) * 2.4, p.pos.z - Math.sin(p.h) * 2.4, 0); CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5); };
+    const attelerIci = () => { const C = CL.ctrl; C.id = 1; for (let k = 0; k < 60 * 90 && !(H.attelee && !H.occupe); k++) CL.step(1); C.id = null; CL.tr.v = 0; CL.step(10); return H.attelee; };
+    const portes = () => CL.mRem.palox.userData.vu.filter(Boolean).length;
+    try {
+      CL.jouer(); CL.step(20); CL.versMission3(); CL.step(60); H.messageLu(); CL.step(5);
+      const o = H.instantane(), MIN = J.minutes - J.minutes % 1440 + 660;
+      const P0 = JSON.parse(JSON.stringify(CL.sauver()));
+      const etat = x => ({ ...P0, minutes: MIN, etat: { ...o, etape: 'jour', lu: true, echantillon: 'depose', bulletin: true, publiee: true, testee: true, telecharge: true, envoye: true, bat: 'ok', annonce: true, daeA: true, charge: false, ...x } });
+      const reprise = P => { if (J.auVolant) { CL.tr.v = 0; CL.step(5); CL.agir(); CL.finirGeste(); } CL.SAUVE.fige = false; CL.SAUVE.enregistrer(JSON.parse(JSON.stringify(P))); CL.lancer('reprendre'); CL.step(10); J.hud.vider(); };
+      reprise(etat({})); log.push([`reprise avant les Caves : la remorque vide au bord de l'allée (${portes()} palox), six aux Caves ; « ${obj()} »`, portes() === 0 && !H.charge && CL.souterrain.paloxN === 6 && Math.hypot(J.remorque.ici.x - R.x, J.remorque.ici.z - R.z) < 0.6]);
+      monter(); const a = attelerIci(); log.push([`attelée, vide : la balise aux Caves (« ${obj()} »)`, a && obj().includes('Caves') && H.cible === L.souterrain.stock]);
+      // d'abord à l'imprimerie, sans les palox
+      { const E = L.entrepot.depot; J.hud.vider(); H.tRappel = 0; CL.tr.placer(E.x, E.z, E.h); CL.attelage.suivre?.(CL.tr); CL.step(60 * 3); log.push([`à l'imprimerie sans être passé aux Caves : Julien le dit (« ${dit()} »)`, dit().includes('vide') && !H.livre && H.attelee]); }
+      // aux Caves la nuit
+      { const S = L.souterrain.stock, m = J.minutes; J.minutes = m - m % 1440 + 21 * 60; J.hud.vider(); H.tRappel = 0; H.aideCle = null; CL.tr.placer(S.x, S.z, S.h); CL.step(60 * 3); log.push([`aux Caves à 21 h : fermées, rien ne se charge (« ${dit()} ») ; « ${obj()} »`, !H.occupe && !H.charge && dit().includes('fermées') && obj().includes('Rentrez dormir')]); J.minutes = m; }
+      // chargés, la partie reprise
+      reprise(etat({ charge: true })); log.push([`reprise après le chargement : six palox sur la remorque (${portes()}), plus un aux Caves (${CL.souterrain.paloxN})`, portes() === 6 && CL.souterrain.paloxN === 0]);
+      monter(); { const b = attelerIci(); log.push([`attelée, droit à l'imprimerie : « ${obj()} »`, b && H.cible === L.entrepot.depot]); }
+      // une partie d'avant les Caves : pas de champ « charge », les palox sur la remorque depuis le domaine
+      { const P = etat({}); delete P.etat.charge; reprise(P); const av = obj(); monter(); const b = attelerIci(); log.push([`une partie d'avant les Caves : ses six palox sont restés sur la remorque (${portes()}) ; « ${av} », puis « ${obj()} »`, b && H.charge && portes() === 6 && H.cible === L.entrepot.depot]); }
+      // la même, déjà livrée
+      { const P = etat({ livre: true, decharge: true }); delete P.etat.charge; reprise(P); log.push([`une partie d'avant, déjà livrée, continue : « ${obj()} »`, H.livre && H.charge && CL.souterrain.paloxN === 0 && !obj().includes('Caves')]); }
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [m, c] of r) ok(c, m);
 }
 
 if (scenario === 'embouteillage') {

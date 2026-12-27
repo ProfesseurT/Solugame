@@ -1052,7 +1052,7 @@ export const HABILLAGE = {
     bat: [{ qui: '', txt: 'Le BAT de l\'imprimerie : la contre-étiquette, avec le QR code.' }],
     batOk: [{ qui: '', txt: 'La remorque maintenant : au domaine, en tracteur.' }],
     pasFichier: [{ qui: 'Julien', txt: 'Salut ! Il me faut d\'abord la contre-étiquette validée : le fichier du QR code, puis le BAT.' }],
-    pasRemorque: [{ qui: 'Julien', txt: 'Et les bouteilles ? Les palox sont sur la remorque, au domaine : venez avec le tracteur.' }],
+    pasRemorque: [{ qui: 'Julien', txt: 'Et les bouteilles ? Il me faut la remorque et ses six palox : revenez avec le tracteur.' }],
     pasPalox: [{ qui: 'Julien', txt: 'Et les bouteilles ? Il me faut les six palox, sur la remorque, avec le tracteur.' }],
     remorqueVide: [{ qui: 'Julien', txt: 'Elle est vide, votre remorque ! Les six palox sont à charger aux Caves du domaine, sur le quai des Troglodytes.' }],
     // (à l'arrivée, l'imprimeur apure le DAE d'aller dans Gamma 2 : rien à faire pour nous ; dae, plus bas)
@@ -3648,7 +3648,7 @@ export const MISE = {
   finCarte: {
     sur: 'Fin de la mission 6',
     titre: 'De la cuve à la bouteille, le stock suit.',
-    texte: 'Le camion guidé dans la cour, la ligne qui tourne, les palox au frais dans le tuffeau ; et une intervention dans Vitisoft : le vin prélevé dans la cuve, les bouteilles ajoutées au stock. Les six missions sont finies, le domaine est à vous.',
+    texte: 'Les palox au frais dans le tuffeau, et une intervention dans Vitisoft : le vin prélevé dans la cuve, les bouteilles ajoutées au stock. Le domaine est à vous.',
     h: 'Dans Vitisoft',
     suite: [
       'La mise en bouteille notée comme une intervention : un produit prélevé, un produit final ajouté',
