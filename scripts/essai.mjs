@@ -304,7 +304,7 @@
 //             voitures garées, la nuit, le van, une boîte aux lettres et un lampadaire renversés puis remis ; captures
 //   caves     les caves de tuffeau et les maisons blanches (27/12/2026, caves.js, blancs.js) : la roche dans le terrain, les
 //             seuils, rien sur les chaussées ni les vignes, à pied, le registre (rang 16), la cave qu'on visite (la caméra,
-//             la colline au-dessus), un tiers des habitations blanches, le coût ; VUES=, HEURES=, DEFAUT=flotte|mur|blanc
+//             la colline au-dessus), un tiers des habitations blanches, le coût ; VUES=, HEURES=, DEFAUT=flotte|mur|blanc|creme
 //   nord      le nord de la ville (27/12/2026, nord.js) : la rue des Hauts et les Hauts du Bourg, la rue des Merisiers et la
 //             Garenne ; les maisons, le registre, rien sur les chaussées, le réseau, le couloir du tremplin, le van, le
 //             tracteur et sa remorque dans les deux sens par la liaison et la boucle ; captures : `nord 1280x720`
@@ -18923,6 +18923,50 @@ if (scenario === 'nord') {
   ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')})`);
 }
 if (scenario === 'caves') {
+  // l'écart de couleur entre les murs blancs et les murs voisins de la même image, tournés du même côté : un quadrillage de
+  // rayons dit de quelle maison est chaque pixel (la couleur du sommet touché), l'image finie dit ce qu'on voit ; dans
+  // chaque groupe, la médiane de la moitié la plus claire (le soleil, pas les ombres). ΔE (CIE 1976) et le jaune (b*)
+  const VUES_BLANCS = [['le bourg', [60, 9, 14], [92, 3, -4]], ['le Clos', [80, 30, 100], [115, 0, 55]], ['le bourg vu de haut', [60, 70, 60], [100, 0, -30]], ['les Hauts, de loin', [60, 45, -190], [110, 0, -100]], ['la Croix-Verte', [-120, 26, 60], [-165, 0, 100]]];
+  const mesureBlancs = () => ev(vues => {
+    const R = CL.renderer, gl = R.getContext(), out = [], cam = CL.camera, V = cam.position.constructor, H0 = CL.jeu.lieux.caves.habitations;
+    const lin = h => [1, 3, 5].map(k => { const q = parseInt(h.slice(k, k + 2), 16) / 255; return Math.round(255 * (q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4)); });
+    const BL = [...new Set(H0.map(q => q[3]).filter(Boolean))].map(lin), VO = ['#ebe0c6', '#e6d4b0', '#ead9bb', '#dfcaa4', '#e9d2a8'].map(lin), est = (L, c) => L.some(q => Math.abs(q[0] - c[0]) < 2 && Math.abs(q[1] - c[1]) < 2 && Math.abs(q[2] - c[2]) < 2);
+    const lab = c => { const l = c.map(q => { q /= 255; return q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4; }), X = (0.4124 * l[0] + 0.3576 * l[1] + 0.1805 * l[2]) / 0.9505, Y = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2], Z = (0.0193 * l[0] + 0.1192 * l[1] + 0.9505 * l[2]) / 1.089, f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116); return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))]; };
+    for (const [nom, p, c] of vues) {
+      CL.photo(...p, ...c); CL.step(3); CL.scene.updateMatrixWorld(); cam.updateMatrixWorld(); R.render(CL.scene, cam);
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // (les triangles visibles, leurs sommets à l'écran : un tampon de profondeur grossier, plus sûr et plus vite que mille rayons)
+      const NX = 160, NY = 90, prof = new Float32Array(NX * NY).fill(1e9), qui = new Array(NX * NY).fill(null), v = new V(), m = cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse), a = [new V(), new V(), new V()];
+      CL.scene.traverseVisible(o => {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry.attributes.color || !o.geometry.attributes.position || (o.material.transparent)) return;
+        const g = o.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = Math.min(I ? I.count : P.count, g.drawRange.start + g.drawRange.count);
+        for (let t = g.drawRange.start; t + 2 < n; t += 3) {
+          const ix = [0, 1, 2].map(k => (I ? I.getX(t + k) : t + k)); let bad = false;
+          const w = ix.map((q, k) => { a[k].fromBufferAttribute(P, q).applyMatrix4(o.matrixWorld); v.copy(a[k]); const W4 = m.elements[3] * v.x + m.elements[7] * v.y + m.elements[11] * v.z + m.elements[15]; if (W4 < 0.1) bad = true; v.applyMatrix4(m); return [(v.x * 0.5 + 0.5) * NX - 0.5, (v.y * 0.5 + 0.5) * NY - 0.5, W4]; });
+          if (bad) continue;
+          const ar = (w[1][0] - w[0][0]) * (w[2][1] - w[0][1]) - (w[2][0] - w[0][0]) * (w[1][1] - w[0][1]); if (ar <= 0) continue;
+          const x0 = Math.max(0, Math.ceil(Math.min(w[0][0], w[1][0], w[2][0]))), x1 = Math.min(NX - 1, Math.floor(Math.max(w[0][0], w[1][0], w[2][0]))), y0 = Math.max(0, Math.ceil(Math.min(w[0][1], w[1][1], w[2][1]))), y1 = Math.min(NY - 1, Math.floor(Math.max(w[0][1], w[1][1], w[2][1])));
+          if (x1 < x0 || y1 < y0) continue; let info;
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+            const l1 = ((x - w[0][0]) * (w[2][1] - w[0][1]) - (w[2][0] - w[0][0]) * (y - w[0][1])) / ar, l2 = ((w[1][0] - w[0][0]) * (y - w[0][1]) - (x - w[0][0]) * (w[1][1] - w[0][1])) / ar, l0 = 1 - l1 - l2; if (l0 < 0 || l1 < 0 || l2 < 0) continue;
+            const z = 1 / (l0 / w[0][2] + l1 / w[1][2] + l2 / w[2][2]), i = y * NX + x; if (z >= prof[i]) continue;
+            if (!info) { const nn = a[1].clone().sub(a[0]).cross(a[2].clone().sub(a[0])).normalize(), k = 255 / (C.normalized ? 1 : 1); info = { n: nn, c: [C.getX(ix[0]) * k, C.getY(ix[0]) * k, C.getZ(ix[0]) * k] }; }
+            prof[i] = z; qui[i] = info;
+          }
+        }
+      });
+      const groupes = {};
+      for (let i = 0; i < qui.length; i++) { const q = qui[i]; if (!q || Math.abs(q.n.y) > 0.05) continue; const g = est(BL, q.c) ? 0 : est(VO, q.c) ? 1 : -1; if (g < 0) continue; const k = Math.round(Math.atan2(q.n.x, q.n.z) / (Math.PI / 4)); (groupes[k] = groupes[k] || [[], []])[g].push(i); }
+      const lu = L => { const P = L.map(i => { const x = Math.round(((i % NX) + 0.5) / NX * W), y = Math.round((Math.floor(i / NX) + 0.5) / NY * H), o = (y * W + x) * 4; return [px[o], px[o + 1], px[o + 2]]; }).sort((a, b) => b[0] + b[1] + b[2] - a[0] - a[1] - a[2]).slice(0, Math.ceil(L.length / 2)); return P[P.length >> 1]; };
+      for (const [k, [b, w]] of Object.entries(groupes)) { if (b.length < 12 || w.length < 12) continue; const c = [lu(b), lu(w)], l = c.map(lab); out.push({ nom, face: +k, n: [b.length, w.length], c, dE: Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1], l[0][2] - l[1][2]), L: l.map(q => Math.round(q[0])), b: l.map(q => Math.round(q[2])) }); }
+    }
+    CL.photo(); return out;
+  }, VUES_BLANCS);
+  if (process.env.MESURE) { // (les mesures seules, et leurs captures)
+    await ev(() => { CL.jouer(); CL.step(60); CL.teleporter(76, 34, 0); CL.step(60); });
+    for (const [n, h, t] of [['11 h', 11, 'beau'], ['12 h 30', 12.5, 'beau'], ['neige', 11, 'neige']]) { await ev((h, t) => { CL.meteo.forcer(t); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + h * 60; CL.step(t === 'neige' ? 600 : 30); }, h, t); for (const q of await mesureBlancs()) console.log(n, JSON.stringify(q)); for (const [q, p, c] of VUES_BLANCS) { await ev((p, c) => { CL.photo(...p, ...c); CL.step(2); }, p, c); await capture('caves-m-' + n.replace(/ /g, '') + '-' + q.replace(/[^a-zA-Z]/g, '')); } }
+    await navigateur.close(); process.exit(0);
+  }
   // (captures seules : VUES=toutes ou des noms (l'identifiant d'une entrée, « galerie », « blanches-... »), HEURES=jour,soir,nuit,neige)
   if (process.env.VUES) {
     const noms = process.env.VUES.split(','), HEURES = { jour: 11, soir: 19.4, nuit: 21.5 }, tout = noms[0] === 'toutes', ph = W / H < 0.8;
@@ -18951,7 +18995,7 @@ if (scenario === 'caves') {
   // couloir du tremplin ; on y vient à pied, la porte arrête. La cave qu'on visite : entrer, aller au fond, la chambre, la
   // pierre, en regardant partout, sortir ; la caméra ne quitte jamais la galerie ; la colline au-dessus reste une colline.
   // Un tiers des habitations blanches. DEFAUT=flotte (la roche d'un secteur relevée de 60 cm), DEFAUT=mur (les boîtes d'une
-  // entrée retirées), DEFAUT=blanc (plus une maison blanche) : le banc le voit.
+  // entrée retirées), DEFAUT=blanc (plus une maison blanche), DEFAUT=creme (les blancs crème d'avant) : le banc le voit.
   const DEFAUT = process.env.DEFAUT || '';
   const r = await ev(DEFAUT => {
     const log = [], J = CL.jeu, col = CL.col, R = CL.relief, X = J.lieux.caves, E = X.entrees, dehors = E.filter(e => e.modele !== 'visite');
@@ -18969,10 +19013,10 @@ if (scenario === 'caves') {
       for (const e of dehors) {
         const g = X.groupes.find(q => q.nom === e.secteur).gros.geometry.attributes.position, W = e.large / 2, bas = new Map(); let arr = Infinity;
         for (let i = 0; i < g.count; i++) {
-          const x = g.getX(i), z = g.getZ(i), dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); if (Math.abs(u) > W + 0.1 || w < -0.8 || w > 18) continue;
-          const d = g.getY(i) - R.terrain(x, z); if (w < 0.1 && Math.abs(u) > (e.modele === 'troglo' ? 4 : 1.4)) { const k = Math.round(u / 1.6); bas.set(k, Math.min(bas.get(k) ?? 99, d)); } if (w > 2) arr = Math.min(arr, d);
+          const x = g.getX(i), z = g.getZ(i), dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); if (Math.abs(u) > W + 3.6 || w < -0.8 || w > 18) continue;
+          const d = g.getY(i) - R.terrain(x, z); if (w < 5.2 && Math.abs(u) > (e.modele === 'troglo' ? 4 : 1.4)) { const k = Math.round(u / 1.6); bas.set(k, Math.min(bas.get(k) ?? 99, d)); } if (w > 2) arr = Math.min(arr, d);
         }
-        const pire = Math.max(...bas.values()); if (bas.size < 3 || pire > -0.05 || arr > -0.05) enLair.push(`${e.id} (front ${pire.toFixed(2)}, arrière ${arr.toFixed(2)})`);
+        const pire = Math.max(...bas.values()); if (bas.size < 3 || pire > -0.05 || arr > -0.05) enLair.push(`${e.id} (front ${pire.toFixed(2)} en u ${[...bas].filter(q => q[1] > -0.05).map(q => (q[0] * 1.6).toFixed(1)).join(" ")}, arrière ${arr.toFixed(2)})`);
         const [xs, zs] = rep(e, 0, -0.9), h = e.y - R.terrain(xs, zs); if (h < -0.05 || h > 1.15) seuils.push(`${e.id} ${h.toFixed(2)}`);
       }
       log.push([`la roche entre dans le terrain, devant et derrière${enLair.length ? ' : ' + enLair.join(', ') : ''}`, !enLair.length]);
@@ -18986,6 +19030,14 @@ if (scenario === 'caves') {
       // (la roche va plus loin derrière : aucune de ses boîtes sur une chaussée)
       for (const e of dehors) if (e.boites.some(b => [-0.5, 0, 0.5].some(i => [-0.5, 0, 0.5].some(k => { const x = b.x + i * b.l * Math.cos(b.rot) + k * b.p * Math.sin(b.rot), z = b.z - i * b.l * Math.sin(b.rot) + k * b.p * Math.cos(b.rot); return R.chaussee(x, z, R.sol(x, z)); })))) mal.push(`${e.id} : sa roche sur une chaussée`);
       log.push([`rien sur une chaussée, une vigne ni le couloir du tremplin${mal.length ? ' : ' + mal.join(', ') : ''}`, !mal.length]);
+      // le devant de chaque entrée est libre : ni piquet, ni poteau, ni panneau, ni glissière, ni arbre entre la route et la porte
+      const gene = [], dem = { remise: 2, troglo: 3 };
+      for (const e of dehors) {
+        const D = (dem[e.modele] || 1.5) + 0.8, dv = Math.min(5.5, e.cour), dans = (x, z) => { const dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); return Math.abs(u) < D && w < -1.6 && w > -dv - 0.8; };
+        for (const q of CL.mobilier.liste) if (dans(q.x, q.z)) gene.push(`${e.id} : ${q.genre}`);
+        for (let u = -D; u <= D; u += 0.5) for (let w = -dv - 0.8; w < -1.6; w += 0.5) { const [x, z] = rep(e, u, w); if (col.resoudre({ x, z }, 0.15, true, R.sol(x, z))) { gene.push(`${e.id} : une boîte en u ${u.toFixed(1)}, w ${w.toFixed(1)}`); u = 99; break; } if (CL.natureSol(x, z) === 'vigne') { gene.push(`${e.id} : la vigne`); u = 99; break; } }
+      }
+      log.push([`le devant de chaque entrée est libre (ni piquet, ni poteau, ni panneau)${gene.length ? ' : ' + gene.join(', ') : ''}`, !gene.length]);
       // à pied : de la cour à la porte, on y arrive, elle arrête
       const loin = [];
       for (const e of dehors) { const [x, z] = rep(e, 0, -3.6); CL.teleporter(x, z, e.cap + Math.PI); CL.step(20); CL.cam.yaw = e.cap + Math.PI; pousser(200); const p = J.joueur.pos, w = -((p.x - e.x) * Math.sin(e.cap) + (p.z - e.z) * Math.cos(e.cap)), dy = p.y - e.y; if (w < -1.9 || w > (e.modele === 'remise' ? 2.6 : 0.4) || dy > 1.5) loin.push(`${e.id} ${w.toFixed(1)} m, ${dy.toFixed(1)}`); }
@@ -19021,6 +19073,15 @@ if (scenario === 'caves') {
     return log;
   }, DEFAUT);
   for (const [m, c] of r) ok(c, m);
+  // les blancs se voient : au soleil, un mur blanc tranche sur ses voisins (DEFAUT=creme : les teintes crème d'avant)
+  if (!DEFAUT || DEFAUT === 'creme') {
+    await ev(d => { CL.meteo.forcer('beau'); if (d !== 'creme') return; const lin = h => [1, 3, 5].map(k => { const q = parseInt(h.slice(k, k + 2), 16) / 255; return q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4; }), H = CL.jeu.lieux.caves.habitations, BL = [...new Set(H.map(q => q[3]).filter(Boolean))].map(lin), N = lin('#ece7da'); CL.scene.traverse(o => { const C = o.geometry?.attributes?.color; if (!C || C.fait) return; C.fait = true; for (let i = 0; i < C.count; i++) if (BL.some(b => Math.abs(b[0] - C.getX(i)) < 0.006 && Math.abs(b[1] - C.getY(i)) < 0.006 && Math.abs(b[2] - C.getZ(i)) < 0.006)) C.setXYZ(i, ...N); C.needsUpdate = true; }); for (const q of H) if (q[3]) q[3] = '#ece7da'; }, DEFAUT);
+    for (const [n, h] of [['11 h', 11], ['12 h 30', 12.5]]) {
+      await ev(h => { CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + h * 60; CL.step(30); }, h);
+      const M = (await mesureBlancs()).filter(q => q.L[0] > 60 && q.L[1] > 60), moy = M.reduce((t, q) => t + q.dE, 0) / (M.length || 1), pire = Math.min(...M.map(q => q.dE)), jaune = Math.max(...M.map(q => q.b[0])), haut = Math.max(...M.flatMap(q => q.c[0]));
+      ok(M.length >= 4 && moy > 16 && pire > 11.5 && jaune < 13 && haut < 245, `à ${n}, au soleil, un mur blanc tranche sur ses voisins : ΔE ${moy.toFixed(1)} en moyenne, ${pire.toFixed(1)} au pire sur ${M.length} façades ; son jaune ${jaune} (voisins ${Math.min(...M.map(q => q.b[1]))} et plus), sans brûler (${haut})`);
+    }
+  }
   // l'intérieur, de près : ses appels de dessin
   const cout = await ev(() => { CL.caveT.placer(true); CL.step(10); const b = CL.bench(20); CL.caveT.placer(false); CL.step(5); return JSON.stringify(b); }); console.log('dedans : ' + cout.slice(0, 300));
   if (!DEFAUT && !process.env.SANSVUES) for (const [hn, h] of [['jour', 11], ['soir', 19.4], ['neige', 11]]) {

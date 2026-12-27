@@ -5,9 +5,10 @@
 // garde sa couleur. Fiche : .claude/rules/caves.md.
 import { hache } from './outils.js';
 
-// (deux tuffeaux, deux chaux, tous chauds : jamais du blanc pur, il brûlerait au soleil ; modeles.js TYPES donne leur
-// texture : les deux premiers en pierre, les deux autres en enduit)
-export const BLANCS = ['#f0ece2', '#ece7da', '#f3efe5', '#eeebe3'];
+// (trois enduits à la chaux et un tuffeau blanchi. Presque neutres : la lumière dorée les réchauffe déjà, un blanc crème se
+// confondait avec les tuffeaux voisins (le banc `caves` mesure l'écart sur l'image). Jamais du blanc pur, il brûlerait ;
+// modeles.js TYPES donne leur texture : l'enduit taloché, la pierre)
+export const BLANCS = ['#e9f0f8', '#eef3f8', '#e4ebf3', '#eef1f3'];
 export const estBlanc = c => BLANCS.includes(c);
 const PART = 0.52; // (sur celles qui peuvent l'être : un tiers de toutes les habitations)
 // ce qui garde sa couleur, dans les quartiers bâtis par logis et batir (leur id)

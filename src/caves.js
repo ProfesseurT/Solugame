@@ -31,16 +31,16 @@ const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', DOUELLE = '#6e4227
    tremplin. */
 export const PLACES = [
   // la route de la coopérative, passé les Caves-Blanches
-  { id: 'coop-fronton', modele: 'fronton', x: 35, z: -268.6, cap: 0.01, large: 12, haut: 4.7, devant: 3.3 },
+  { id: 'coop-fronton', modele: 'fronton', x: 38, z: -268.7, cap: 0.01, large: 12, haut: 4.7, devant: 3.3 },
   { id: 'coop-vigneron', modele: 'vigneron', x: 57.5, z: -269.6, cap: 0.08, large: 13, haut: 4.6, devant: 3.4 },
-  { id: 'coop-muree', modele: 'muree', x: 84.5, z: -276.4, cap: 0.4, large: 11, haut: 4.0, devant: 3.2 },
+  { id: 'coop-muree', modele: 'muree', x: 82.6, z: -275.6, cap: 0.4, large: 11, haut: 4.0, devant: 3.2 },
   // la route de la Garenne, au pied de la colline, et la dernière au bord de la tranchée, avant la tête nord du tunnel
   { id: 'garenne-troglo', modele: 'troglo', x: 190, z: -126.0, cap: 0, large: 15, haut: 4.8, blanc: true, devant: 4.6 },
   { id: 'garenne-remise', modele: 'remise', x: 217, z: -124.6, cap: 0, large: 12, haut: 4.9, devant: 4 },
-  { id: 'garenne-vigneron', modele: 'vigneron', x: 241, z: -124.6, cap: 0, large: 13, haut: 5.0, devant: 4 },
+  { id: 'garenne-vigneron', modele: 'vigneron', x: 239.2, z: -124.6, cap: 0, large: 13, haut: 5.0, devant: 4 },
   { id: 'garenne-fronton', modele: 'fronton', x: 260, z: -96, cap: 4.71, large: 13, haut: 5.0 },
   // la tête sud du tunnel, face à la départementale
-  { id: 'tunnel-muree', modele: 'muree', x: 301, z: -1.2, cap: 0, large: 11, haut: 3.9 },
+  { id: 'tunnel-muree', modele: 'muree', x: 295, z: -1.2, cap: 0, large: 11, haut: 3.9 },
   { id: 'tunnel-fronton', modele: 'fronton', x: 337, z: -1.2, cap: 0, large: 13, haut: 4.8 },
   // la route du château
   { id: 'chateau-remise', modele: 'remise', x: -180, z: -200, cap: 1.18, large: 12, haut: 4.5, outils: true },
@@ -57,7 +57,7 @@ export const PLACES = [
 export function aCave(x, z, m = 0) {
   for (let i = 0; i < PLACES.length; i++) {
     const P = PLACES[i], dx = x - P.x, dz = z - P.z, si = Math.sin(P.cap), co = Math.cos(P.cap), u = dx * co - dz * si, w = -(dx * si + dz * co);
-    if (Math.abs(u) < P.large / 2 + 1.5 + m && w > -8 - m && w < 12 + m) return true;
+    if (Math.abs(u) < P.large / 2 + 3.5 + m && w > -8 - m && w < 12 + m) return true;
   }
   return false;
 }
@@ -84,15 +84,19 @@ export function batirEntree(o, T_ = TERRAIN_) {
   /* -- la roche : son chapeau (une grille de hauteurs qui passe sous le terrain en arrière et sur les côtés), son front à
      facettes percé devant la maçonnerie */
   if (o.roche !== false) {
-    const W = Math.max((o.large ?? 10) / 2, a + 1.6), H = Math.max(o.haut ?? 4.4, b + 0.75), us = [-W];
-    for (let u = -W + 1.05; u < W - 0.5; u += 1.05) us.push(u);
-    us.push(W); for (const s of [-a, a]) { let k = 0; us.forEach((u, i) => { if (Math.abs(u - s) < Math.abs(us[k] - s)) k = i; }); us[k] = s; }
-    // (les deux flancs ne se ressemblent pas : l'un tombe plus vite que l'autre, avec un ressaut)
-    const pente = [0, 1].map(k => Math.max(1.4, (W - a - 0.15) * (0.7 + 0.3 * hh(k, 41))));
-    const prof = u => { const k = u < 0 ? 0 : 1, p = pente[k], t = (Math.abs(u) - (W - p)) / p; return t <= 0 ? 1 : t >= 0.99 ? 0 : Math.max(0, Math.min(1, 1 - lisse(t) + 0.22 * (hh(Math.round(u * 2), 43) - 0.35))); };
-    const cap = (i, w) => { const p = prof(us[i]), u = us[i]; return mix(Math.min(-0.5, sol(u, Math.max(0, w)) - 0.5), H + 0.45 * (hh(i, 3) - 0.35) + 0.5 * (hh(i, Math.round(w)) - 0.5) * lisse(w / 3), p) - 0.3 * (w < 0.1 ? 1 : 0) - 0.05 * w - 0.9 * lisse((w - 5) / 8) * p; };
-    const ws = [0]; for (let w = 1.1; w < 17; w += 1.25) { ws.push(w); if (us.every((u, i) => cap(i, w) < sol(u, w) - 0.15)) break; }
-    const P = (i, j) => { const u = us[i], w = ws[j], e = j === 0 ? 0.12 + 0.3 * hh(i, 9) : 0; return [u, cap(i, w), -w + (Math.abs(u) <= a + 0.01 ? Math.min(e, 0.2) : e)]; };
+    // (W : la demi-largeur, épaulements compris ; coeur : ce qui est taillé droit autour de la maçonnerie. De chaque côté, la
+    // roche tombe d'un cran, traîne en épaulements bas et longs qui reculent dans la pente, et finit sous l'herbe)
+    const coeur = a + 0.7, H = Math.max(o.haut ?? 4.4, b + 0.75), ep = o.epaules || [1, 1], cote = u => (u < 0 ? 0 : 1);
+    const Ws = [0, 1].map(k => coeur + Math.max(2.2, ((o.large ?? 10) / 2 + 2.2 - coeur) * (0.85 + 0.3 * hh(k, 41)) * ep[k]));
+    const us = []; for (const k of [0, 1]) { const L = [coeur]; for (let t = 1; t < 5; t++) L.push(coeur + (Ws[k] - coeur) * (t + 0.35 * (hh(t, k + 61) - 0.5)) / 5); L.push(Ws[k]); if (k) us.push(...[-0.5, 0, 0.5].map(q => q * a), a, ...L); else us.push(...L.reverse().map(q => -q), -a); }
+    const T0 = [0, 1].map(k => [[0, 1], [0.2, 0.66 + 0.16 * hh(k, 44)], [0.42, 0.44 + 0.2 * hh(k, 45)], [0.6, 0.34 + 0.24 * hh(k, 46)], [0.8, 0.14 + 0.16 * hh(k, 47)], [1, 0]]);
+    const loin = u => Math.max(0, (Math.abs(u) - coeur) / (Ws[cote(u)] - coeur));
+    const prof = u => { const s = loin(u), L = T0[cote(u)]; let n = 1; while (n < L.length - 1 && L[n][0] < s) n++; const [p, q] = [L[n - 1], L[n]]; return s >= 1 ? 0 : p[1] + (q[1] - p[1]) * (s - p[0]) / (q[0] - p[0]); };
+    const recul = u => 3.4 * (0.7 + 0.6 * hh(cote(u), 48)) * Math.pow(Math.min(1, loin(u)), 1.35);
+    const pen = hh(5, 49) < 0.5 ? -1 : 1, bosse = u => 0.4 + 0.42 * (1 + pen * Math.max(-1, Math.min(1, u / coeur))) - 0.4 * Math.min(1, (u / coeur) ** 2); // (la crête penche d'un côté et bombe : jamais une table)
+    const cap = (i, w) => { const p = prof(us[i]), u = us[i], v = Math.max(0, w - recul(u)); return mix(sol(u, Math.max(0, w)) - 0.5, H + bosse(u) + 0.5 * (hh(i, 3) - 0.35) + 0.6 * (hh(i, Math.round(v)) - 0.5) * lisse(v / 3), p) - 0.3 * (v < 0.1 ? 1 : 0) - 0.05 * v - 0.9 * lisse((v - 5) / 8) * p; };
+    const ws = [0]; for (let w = 1.1; w < 17; w += 1.45) { ws.push(w); if (us.every((u, i) => cap(i, w + recul(u)) < sol(u, w + recul(u)) - 0.15)) break; }
+    const P = (i, j) => { const u = us[i], w = ws[j] + recul(u), e = j === 0 ? 0.12 + 0.3 * hh(i, 9) : 0; return [u + (j && Math.abs(u) > coeur + 0.1 ? 0.5 * (hh(i, j + 70) - 0.5) : 0), cap(i, w), -w + (Math.abs(u) <= a + 0.01 ? Math.min(e, 0.2) : e)]; };
     const face = (p, q, r) => { // une facette du chapeau : de l'herbe, ou de la roche quand elle est raide
       const ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2], bx = r[0] - p[0], by = r[1] - p[1], bz = r[2] - p[2], nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz) || 1, raide = Math.abs(ny) / l < 0.66;
       const m = [(p[0] + q[0] + r[0]) / 3, (p[2] + q[2] + r[2]) / 3]; if (Math.max(p[1] - sol(p[0], -p[2]), q[1] - sol(q[0], -q[2]), r[1] - sol(r[0], -r[2])) < -0.02) return; // (tout entière sous le terrain)
@@ -101,16 +105,20 @@ export function batirEntree(o, T_ = TERRAIN_) {
     for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < ws.length - 1; j++) { face(P(i, j), P(i, j + 1), P(i + 1, j)); face(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)); }
     // le front : des lits à hauteur fixe, rabattus sous le chapeau ; chaque sommet avance plus ou moins
     const Y = [-9, 0.75 + 0.3 * hh(1, 1), 1.9 + 0.3 * hh(2, 2), b, b + 0.55 + 0.2 * hh(3, 3), 99];
-    const F = (i, k) => { const u = us[i], h = P(i, 0), bas = Math.min(sol(u, 0), sol(u, -0.5), sol(u, -1)) - 0.35, y = Math.min(h[1], Math.max(bas, Y[k])), bord = Math.abs(u) <= a + 0.01; return [u, y, y >= h[1] ? h[2] : bord ? 0.16 : k === 0 ? 0.4 + 0.25 * hh(i, 7) : 0.02 + 0.5 * hh(i, k + 11)]; };
+    const F = (i, k) => { const u = us[i], h = P(i, 0), r = recul(u), bas = Math.min(sol(u, r), sol(u, r - 0.5), sol(u, r - 1)) - 0.35, y = Math.min(h[1], Math.max(bas, Y[k] * (0.45 + 0.55 * prof(u)))), bord = Math.abs(u) <= a + 0.01; return [u, y, y >= h[1] ? h[2] : bord ? 0.16 : -r + (k === 0 ? 0.4 + 0.35 * hh(i, 7) : 0.02 + 0.55 * hh(i, k + 11))]; };
     for (let i = 0; i < us.length - 1; i++) { const dans = us[i] >= -a - 0.01 && us[i + 1] <= a + 0.01; for (let k = 0; k < 5; k++) { if (dans && k < 3) continue; at.quad(F(i, k), F(i + 1, k), F(i + 1, k + 1), F(i, k + 1), k === 0 ? ROCHE2 : [ROCHE, PIERRE, ROCHE2, TUF][Math.floor(hh(i + 0.5, k + 20) * 4)], T.enduit, [0, 0.1, 1]); } }
-    // ses boîtes : par tranches de profondeur, là où le chapeau dépasse le terrain de plus de 15 cm
-    for (let j = 0; j < ws.length - 1; j++) {
-      let u0 = Infinity, u1 = -Infinity; const wm = (ws[j] + ws[j + 1]) / 2;
-      for (let i = 0; i < us.length; i++) if (Math.max(cap(i, ws[j]), cap(i, wm)) > sol(us[i], wm) + 0.15) { u0 = Math.min(u0, us[i] - (i ? 0.4 : 0)); u1 = Math.max(u1, us[i] + (i < us.length - 1 ? 0.4 : 0)); }
-      if (u1 > u0) boites.push([(u0 + u1) / 2, j === 0 ? (ws[1] - 0.3) / 2 : wm, u1 - u0, j === 0 ? ws[1] + 0.3 : ws[j + 1] - ws[j] + 0.02]);
+    // l'herbe qui retombe sur l'arête, en languettes inégales
+    for (let i = 0; i < us.length - 1; i++) { const p = P(i, 0), q = P(i + 1, 0), n = q[0] - p[0] > 1.3 ? 2 : 1; for (let k = 0; k < n; k++) { const l = hh(i, k + 86), t0 = Math.max(0, k - 0.3 * l) / n, t1 = Math.min(n, k + 1.3 - 0.3 * l) / n, tm = (k + 0.3 + 0.4 * hh(i, k + 80)) / n, at_ = t => [0, 1, 2].map(m => p[m] + (q[m] - p[m]) * t), A = at_(t0), Bb = at_(t1), M = at_(tm); A[1] += 0.04; Bb[1] += 0.04; A[2] += 0.05; Bb[2] += 0.05; M[1] -= 0.14 + 0.5 * hh(i, k + 82) ** 2; M[2] += 0.13; if (M[1] > sol(M[0], -M[2])) at.tri(A, Bb, M, HERBE, T.herbe, [0, 0.3, 1]); } }
+    // ses boîtes : par tranches de profondeur, là où la roche dépasse le terrain
+    for (let w = 0; w < 17; w += 1.25) {
+      let u0 = Infinity, u1 = -Infinity; const wm = w + 0.62;
+      for (let i = 0; i < us.length; i++) if (wm >= recul(us[i]) && cap(i, wm) > sol(us[i], wm) + 0.25) { u0 = Math.min(u0, us[i] - (i ? 0.3 : 0)); u1 = Math.max(u1, us[i] + (i < us.length - 1 ? 0.3 : 0)); }
+      if (u1 > u0) boites.push([(u0 + u1) / 2, w ? wm : 0.475, u1 - u0, w ? 1.27 : 1.55]);
     }
+    // des affleurements dans la pente, des éboulis au pied des épaulements
+    for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1, W = Ws[k % 2], haut = k > 3, u = s * (haut ? 1 + (W - 1) * hh(k, 90) : coeur + 0.6 + (W + 0.8 - coeur) * hh(k, 90)), w = haut ? ws[ws.length - 1] * 0.8 + 1.5 * hh(k, 91) : recul(Math.min(W, Math.abs(u)) * s) - 0.7 - 0.8 * hh(k, 91), r = haut ? 0.5 + 0.3 * hh(k, 92) : 0.2 + 0.22 * hh(k, 92), g = S(r, k % 3 ? ROCHE : ROCHE2, 0, 0, 0, 1.4, 0.75, 1, 0); tournerY(g, 6 * hh(k, 93)); deplacer(g, u, sol(u, w) + r * (haut ? -0.15 : 0.1), -w); G.push(teinter(g, k % 3 ? ROCHE : ROCHE2, T.enduit)); }
     // en haut, des buissons nus et des touffes ; du lierre qui retombe de la lèvre
-    for (let k = 0; k < 3; k++) { const u = (rr() * 2 - 1) * (W - 2.6), r = 0.35 + 0.35 * rr(), c = rr() < 0.5 ? '#6b5a3e' : '#5d6b3a', w = 1.6 + 1.8 * rr(); G.push(feuil(S(r, c, u, H + r * 0.4 - 0.1, -w, 1.25, 0.8, 1, 1), c)); }
+    for (let k = 0; k < 3; k++) { const u = (rr() * 2 - 1) * a, r = 0.35 + 0.35 * rr(), c = rr() < 0.5 ? '#6b5a3e' : '#5d6b3a', w = 1.6 + 1.8 * rr(); G.push(feuil(S(r, c, u, H + r * 0.4 - 0.1, -w, 1.25, 0.8, 1, 0), c)); }
     // (des coulées de lierre, larges en haut, effilochées en bas : jamais la même d'un côté et de l'autre)
     for (let k = 0; k < 2; k++) {
       if (hh(k, 51) < 0.25) continue;
@@ -176,7 +184,7 @@ export function batirEntree(o, T_ = TERRAIN_) {
     G.push(C(0.24, 0.24, 0.05, 12, TAILLE, 0, y1 + 0.4, zf + 0.02, 'z'), C(0.15, 0.15, 0.07, 12, NOIR, 0, y1 + 0.4, zf + 0.02, 'z'));
     G.push(B(1.5, 0.4, 0.42, PIERRE, -a - 0.2, sol(-a - 0.2, -zf - 0.55) + 0.2, zf + 0.55)); boites.push([-a - 0.2, -zf - 0.55, 1.6, 0.5, 0.42]);
   } else if (modele === 'troglo') {
-    const c = o.blanc ? BLANCS[2] : TUF, ty = o.blanc ? T.enduit : T.pierre; mur(a, b, c, ty); at.quad([-a, PB, zf], [a, PB, zf], [a, b, zf], [-a, b, zf], c, ty, [0, 0, 1]);
+    const c = o.blanc ? BLANCS[2] : TUF, ty = o.blanc ? T.enduitNeuf : T.pierre; mur(a, b, c, ty); at.quad([-a, PB, zf], [a, PB, zf], [a, b, zf], [-a, b, zf], c, ty, [0, 0, 1]);
     const volet = o.volet || ['#7d8fa0', '#7a8f6a', '#2f5d50', '#7a2a24'][Math.floor(hh(5, 5) * 4)], n = zf;
     // la porte, son encadrement, l'imposte
     G.push(B(1.4, 2.4, 0.05, TAILLE, -1.7, 1.2, n), B(1.0, 2.1, 0.08, volet, -1.7, 1.05, n + 0.01), B(1.5, 0.14, 0.44, '#cbbf9f', -1.7, 0.0, n + 0.2)); D.push(B(0.7, 0.6, 0.02, VITRE, -1.7, 1.65, n + 0.06), B(0.035, 0.6, 0.03, volet, -1.7, 1.65, n + 0.065), S(0.035, '#c9a55a', -1.35, 1.05, n + 0.08));
@@ -263,10 +271,10 @@ export function construireCaves(K) {
     for (const P of s.L) {
       const e = batirEntree(P); G.push(...e.G); D.push(...e.D); SO.push(...e.S); boites.push(...e.boites);
       const fx = Math.sin(P.cap), fz = Math.cos(P.cap);
-      lieux.entrees.push({ id: P.id, modele: P.modele, x: P.x, z: P.z, y: e.y, cap: P.cap, large: P.large, devant: { x: P.x + fx * 3.2, z: P.z + fz * 3.2 }, boites: e.boites, secteur: s.nom });
+      lieux.entrees.push({ id: P.id, modele: P.modele, x: P.x, z: P.z, y: e.y, cap: P.cap, large: P.large, cour: P.devant ?? 5.2, devant: { x: P.x + fx * 3.2, z: P.z + fz * 3.2 }, boites: e.boites, secteur: s.nom });
       for (const [x, z, r] of e.lampes) lieux.flaques.push([x, z, r, undefined, 0.09]);
       if (e.cheminee) lieux.cheminees.push(e.cheminee);
-      { const R = P.large / 2 + 1, ex = Math.abs(fz) * R + Math.abs(fx) * 6, ez = Math.abs(fx) * R + Math.abs(fz) * 6; sansHerbe.push([P.x - ex, P.z - ez, P.x + ex, P.z + ez]); }
+      { const R = P.large / 2 + 2, ex = Math.abs(fz) * R + Math.abs(fx) * 6, ez = Math.abs(fx) * R + Math.abs(fz) * 6; sansHerbe.push([P.x - ex, P.z - ez, P.x + ex, P.z + ez]); }
       if (!P.interieur) { const c = [[-1, 0], [1, 0], [1, 5], [-1, 5]].map(([u, w]) => [P.x + u * (P.large / 2 - 1.4) * fz - w * fx, P.z - u * (P.large / 2 - 1.4) * fx - w * fz]); plan.push({ t: 'p', pts: c }); }
       // une habitation : sa boîte aux lettres, au bord de la cour (renversable)
       if (P.modele === 'troglo') {
