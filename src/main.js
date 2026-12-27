@@ -508,7 +508,7 @@ const sourceGarees = s => { SOURCES_GAREES.push(s); return s; };
 // Les voitures garées qui ont leur maillage à elles, immobiles, et leur boîte de collision : le parking du domaine, le
 // bourg, le hameau, l'imprimerie, Solumatic, le Relais de la Croisée, le village du château (y : sur son plateau) ; et
 // celles qu'on a prises puis laissées loin (laisser : redevenues garées, plus légères)
-const GAREES = [];
+const GAREES = []; pilote.garees = GAREES; // (la conduite assistée, attelée, passe à côté : pilote.js)
 function voitureGaree(x, z, h, c, y = 0, nom, tournee = false) {
   if (!nom && !tournee) { const e = electrique(x, z, c); if (e) [c, nom] = e; } // (une voiture du démarrage sur quatre : engins.js)
   const m = voiture(c, nom); m.position.set(x, y, z); m.rotation.y = h; m.receiveShadow = true; m.name = 'voiture garée';

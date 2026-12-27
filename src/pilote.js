@@ -43,12 +43,13 @@ const roule = v => !v.velo && (v.zVoie !== undefined || v.C !== undefined);
 const ATTENTE = 3; // s : combien de temps attendre, avant un demi-tour, qu'une voiture arrêtée dans la voie où l'on va tourner reparte
 const PATIENCE = 6; // s : arrêtés l'un pour l'autre, combien de temps avant de se faufiler
 const DEMI_REM = 1.25; // la demi-largeur de la remorque, un peu de marge (m)
+const MARGE_GAREE = 2.35; // m, de l'axe de l'attelage à une voiture garée
 const LARGE = 1.1, LARGE_MAX = 1.0; // attelé, dans un virage : m vers l'extérieur par radian, et au plus
 export class Pilote {
   // (decal : de combien on se décale à gauche pour doubler un cycliste, ou contourner un poteau couché ; cede : on attend
   // exprès, de laisser passer quelqu'un (les bancs : ce n'est pas un blocage) ; attente : depuis quand on attend, avant un
   // demi-tour, qu'une voiture arrêtée en face s'en aille ; prog : où l'on était il y a un instant, pour se savoir coincé)
-  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; this.tVelo = 0; this.patience = 0; this.px = 0; this.pz = 0; this.large = 0; this.ici = 0; this.tMur = 0; this.mur = 0; this.tenuMur = 0; }
+  constructor() { this.route = null; this.P = null; this.i = 0; this.actif = false; this.demi = null; this.decal = 0; this.cede = false; this.attente = 0; this.prog = { t: 0, x: 0, z: 0 }; this.cdx = 0; this.cdz = 1; this.tVelo = 0; this.patience = 0; this.px = 0; this.pz = 0; this.large = 0; this.garees = []; this.ici = 0; this.tMur = 0; this.mur = 0; this.tenuMur = 0; }
   // (on a attendu assez longtemps, on s'est faufilé, et rien n'a bougé : ce n'est plus céder le passage)
   get lasse() { return this.patience > PATIENCE + 6; }
   // nouvel itinéraire (ou aucun) : on repart du segment le plus proche
@@ -81,6 +82,15 @@ export class Pilote {
     for (let d = -3; d <= 12; d += 1.5) {
       this.aDistance(d);
       for (let c = -1; c <= 1; c += 2) { const l = o + c * DEMI_REM; SONDE.x = this.qx + this.qc * l; SONDE.z = this.qz - this.qs * l; if (col.resoudre(SONDE, 0.4, false, y)) return false; }
+      // (27/12/2026 : ni les voitures garées. Pris au large au virage des Merisiers, le nez du tracteur en accrochait une,
+      // garée en épi : le nez balaie plus large que la remorque, d'où la marge)
+      const X = this.qx + this.qc * o, Z = this.qz - this.qs * o, G = this.garees;
+      for (let k = 0; k < G.length; k++) {
+        const g = G[k], ex = X - g.x, ez = Z - g.z;
+        if (ex * ex + ez * ez > 36) continue;
+        const s = Math.sin(g.h), c = Math.cos(g.h), lo = Math.max(0, Math.abs(ex * s + ez * c) - 2.1), la = Math.max(0, Math.abs(ex * c - ez * s) - 0.9);
+        if (lo * lo + la * la < MARGE_GAREE * MARGE_GAREE) return false;
+      }
     }
     return true;
   }
