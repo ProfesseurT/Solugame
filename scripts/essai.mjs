@@ -8321,7 +8321,7 @@ const PRE4 = () => {
         // domaine y est renvoyée ; sinon, selon le moment, elle croisait le tracteur au carrefour de la rue de la place et
         // chacun attendait l'autre)
         if (this.libre) for (const w of CL.voitures()) if (w.x > -125 && w.x < 235) w.x = w.sens > 0 ? 330 : -330;
-        if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+        if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}, cap ${CL.tr.h.toFixed(2)}, à ${CL.tr.v.toFixed(1)} m/s ; près de lui : ${CL.pres(7)})`; }
         if (CL.attelage.bute) butees++;
         if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
         if (arret > 25) break; // (une voiture qui arrive doucement sur la départementale : on lui cède le passage)
@@ -8703,7 +8703,7 @@ if (scenario === 'portes') {
         C.id = 1; C.jx = 0; C.jy = 0;
         for (let k = 0; k < max && !but(); k++) {
           CL.step(1); t += 1 / 60;
-          if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}, cap ${CL.tr.h.toFixed(2)}, à ${CL.tr.v.toFixed(1)} m/s ; près de lui : ${CL.pres(7)})`; }
           if (CL.attelage.bute) butees++;
           if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
           if (arret > 25) break; // (une voiture qui arrive doucement sur la départementale : on lui cède le passage)
@@ -8977,7 +8977,7 @@ if (scenario === 'livraisons') {
         C.id = 1; C.jx = 0; C.jy = 0;
         for (let k = 0; k < max && !but(); k++) {
           CL.step(1); t += 1 / 60;
-          if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)})`; }
+          if (CL.tr.chocVu > 0.15) { chocs++; if (!ou) ou = ` (choc en ${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}, cap ${CL.tr.h.toFixed(2)}, à ${CL.tr.v.toFixed(1)} m/s ; près de lui : ${CL.pres(7)})`; }
           if (Math.abs(CL.tr.v) < 0.25 && !J.gestes.actif) arret += 1 / 60; else arret = 0;
           if (arret > 25) break;
         }

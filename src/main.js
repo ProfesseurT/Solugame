@@ -4046,6 +4046,16 @@ window.CL = {
   rencontres, // (les rencontres : rencontres.js ; banc rencontres)
   passants() { return passants.map(p => p.p); },
   get gens() { return passants; }, // les passants eux-mêmes (Passant : attente, ecrase...)
+  // (les bancs : ce qui se trouve à moins de r mètres du véhicule conduit, pour nommer ce qu'il a touché)
+  pres(r) {
+    const { x, z } = tr.pos, d = (a, b) => Math.hypot(a - x, b - z), D = (a, b) => `${(a - x).toFixed(1)}, ${(b - z).toFixed(1)}`, o = [];
+    for (const v of AUTOS) if (d(v.x, v.z) < r + 4) o.push(`${v.velo ? 'cycliste' : v.demiCar ? 'car' : 'voiture'} (${D(v.x, v.z)}, ${(v.v || 0).toFixed(1)} m/s)`);
+    for (const g of GAREES) if (d(g.x, g.z) < r + 2) o.push(`garée (${D(g.x, g.z)})`);
+    for (const v of VEHICULES) if (v !== veh && d(v.p.pos.x, v.p.pos.z) < r) o.push(`${v.genre} (${D(v.p.pos.x, v.p.pos.z)})`);
+    for (const f of [...gens3.liste, ...gens4.liste]) if (f.p.m.groupe.visible && d(f.p.pos.x, f.p.pos.z) < r) o.push(`quelqu'un (${D(f.p.pos.x, f.p.pos.z)}, ${f.etat})`);
+    for (const i of mobilier.liste) if (d(i.x, i.z) < r) o.push(`${i.genre} ${i.etat} (${D(i.x, i.z)})`);
+    return o.join(' ; ') || 'rien';
+  },
   get pilote() { return pilote; }, secours, // (le dernier recours : pilote.js, Secours)
   get autos() { return AUTOS; }, // (ce que voit la conduite assistée : les bancs, pour dire ce qui la retient)
   voitures() { return voitures; },
