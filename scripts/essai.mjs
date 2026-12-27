@@ -127,6 +127,8 @@
 //   scintille les scintillements quand on conduit (09/12/2026) : l'ombre au palier moyen en roulant (jamais une image de
 //             retard), puis au palier haut ce qui scintille quand l'image glisse d'une fraction de pixel, derrière le van
 //             (domaine, route, bourg, le soir) ; une carte par vue. Le seuil : `AA=0 node scripts/essai.mjs scintille 1280x800`
+//   chaidedans l'intérieur du chai (28/12/2026) : faces confondues, grouillement en marchant, passages, lumière du jour et
+//             de la nuit, coût (HTML= : une page d'avant ; DEFAUT=plan|grain|passage|lumiere|cout)
 //   scintillement les surfaces qui scintillent (18/12/2026) : à des points fixes (dehors, le bureau du chai, la maison,
 //             Solumatic, la CUMA, l'église), les pixels qui changent quand seul le plan proche de la caméra change (deux
 //             faces confondues que la profondeur départage à l'arrondi près) ; une carte par vue ; le seuil à 1280 x 800
@@ -5893,9 +5895,10 @@ if (scenario === 'budget') {
     // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
     // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
     // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
-    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [222, 700], [190, 600], [112, 432]], geoMo: 118, texMo: 96, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [115, 440], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330], [48, 205]], geoMo: 118, texMo: 92, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
+    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [222, 700], [190, 600], [112, 432]], geoMo: 118, texMo: 100, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 92, sommetsK: 2450, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [115, 440], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330], [48, 205]], geoMo: 118, texMo: 96, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 92, sommetsK: 2450, programmes: 59, koImage: 260, construction: 12000 },
   };
+  // (28/12/2026, l'intérieur du chai refait : 60 000 sommets, 4 Mo de textures et 2 Mo de tampons de plus ; .claude/rules/chai.md)
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
     const p2 = await navigateur.newPage();
@@ -14451,6 +14454,104 @@ if (scenario === 'scintillement') {
     ok(moy < 0.01, `en moyenne sur ${parts.length} vues : ${moy.toFixed(4)} % (moins de 0,01 %)`);
   } else console.log('  (seuils vérifiés à 1280 x 800 seulement)');
   await capture('scintillement');
+}
+
+if (scenario === 'chaidedans') {
+  // L'intérieur du chai (28/12/2026 ; Teddy : « rendre l'interieur du chai beaucoup mieux rendu, sans scintillement aussi »).
+  // 1. aucune face confondue, dans la halle et le bureau (le plan proche changé d'un rien, comme le banc scintillement) ;
+  // 2. ce qui grouille en marchant : l'image décalée de quarts de pixel comparée à l'image parfaitement filtrée (comme le banc
+  //    scintille), aux paliers haut et moyen, sans l'anticrénelage temporel (le téléphone ne l'a pas) ;
+  // 3. les passages et les points de jeu libres ; 4. la lumière, le jour et la nuit ; 5. le coût.
+  // HTML=<une page d'avant> : les mesures 1, 2 et 5 seules. DEFAUT=plan|grain|passage|lumiere|cout : un défaut remis.
+  const DEFAUT = process.env.DEFAUT || '', { writeFile } = await import('node:fs/promises');
+  await page.waitForFunction(() => CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
+  const neuf = await ev(d => {
+    CL.jouer(); CL.step(30); const M = CL.monde, h = M.halleChai, C = h.constructor;
+    if (d === 'plan') { const m = h.material.clone(); m.color.setRGB(0.4, 0.6, 1); m.onBeforeCompile = h.material.onBeforeCompile; m.customProgramCacheKey = h.material.customProgramCacheKey; const q = new C(h.geometry, m); q.receiveShadow = true; q.rotation.y = 3e-6; q.updateMatrix(); h.add(q); }
+    if (d === 'grain') { const a = h.geometry.attributes.aMat; for (let i = 0; i < a.count; i++) if (a.array[i] === 251 || a.array[i] === 252) a.array[i] = 3; a.needsUpdate = true; }
+    if (d === 'passage') CL.col.boite(-71.5, -51.5, -70.8, -50.8);
+    if (d === 'cout') for (let i = 0; i < 6; i++) h.add(new C(h.geometry, h.material));
+    window.__lum = () => { const gl = CL.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H, b = new Uint8Array(n * 4); CL.renderer.render(CL.scene, CL.camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); const l = new Uint8Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) l[i] = (0.2126 * b[j] + 0.7152 * b[j + 1] + 0.0722 * b[j + 2] + 0.5) | 0; return l; };
+    // (les personnages, les bêtes et la poussière cachés : ce sont les surfaces qu'on mesure)
+    window.__pose = (v, min, pas = 160) => { CL.photo(); CL.jeu.minutes = min; CL.teleporter(-70, v[2] < -59.6 ? -53 : v[7] || -52, 0); CL.step(pas); if (v[2] < -59.6) M.interieurBureau.visible = true; CL.photo(...v.slice(0, 6)); CL.step(0); if (v[2] < -59.6) M.interieurBureau.visible = true; CL.scene.traverse(o => { if (o.isSkinnedMesh) o.visible = false; }); if (CL.particules && CL.particules.grains) CL.particules.grains.visible = false; if (M.lueursChai) M.lueursChai.visible = false; CL.renderer.shadowMap.needsUpdate = true; CL.renderer.render(CL.scene, CL.camera); };
+    return !!M.lueursChai;
+  }, DEFAUT);
+  const VUES = { nord: [-70.6, 1.65, -55, -70.4, 1.35, -40], sud: [-70.4, 1.65, -44.8, -70.2, 1.3, -60], cuves: [-69.6, 1.65, -53, -65.6, 1.6, -47], fond: [-70.6, 4.6, -40.6, -70.8, 1, -50.5], bureau: [-71.7, 2.3, -64.2, -75, 0.9, -60.6], 'bureau, l\'autre coin': [-75.3, 1.75, -60.2, -72, 0.95, -64] };
+  // 1. les faces confondues
+  for (const [nom, v] of Object.entries(VUES)) {
+    const { part, carte } = await ev(v => {
+      __pose(v, 690); const cam = CL.camera, n0 = cam.near, A = __lum(), m = new Uint8Array(A.length);
+      for (const k of [0.97, 0.985, 0.995, 1.005, 1.015, 1.03]) { cam.near = n0 * k; cam.updateProjectionMatrix(); const B = __lum(); for (let p = 0; p < B.length; p++) if (Math.abs(B[p] - A[p]) > 6) m[p] = 1; }
+      cam.near = n0; cam.updateProjectionMatrix(); let s = 0; for (const q of m) s += q;
+      const gl = CL.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c2 = cv.getContext('2d'), im = c2.createImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = (H - 1 - y) * W + x, d = (y * W + x) * 4, g = A[q] * 0.45; im.data[d] = m[q] ? 255 : g; im.data[d + 1] = im.data[d + 2] = m[q] ? 0 : g; im.data[d + 3] = 255; }
+      c2.putImageData(im, 0, 0); return { part: s / m.length * 100, carte: cv.toDataURL('image/png') };
+    }, v);
+    await writeFile(join(sortie, `chaidedans-faces-${nom.replace(/\W/g, '')}.png`), Buffer.from(carte.split(',')[1], 'base64'));
+    console.log(`  ${nom.padEnd(24)} faces confondues : ${part.toFixed(4)} % de l'image`);
+    if (neuf) ok(part < 0.03, `${nom} : aucune face confondue (${part.toFixed(4)} %, moins de 0,03 %)`);
+  }
+  // 2. le grouillement (avant : ces mêmes vues sur la page du 27/12/2026 ; la fiche chai-interieur.md)
+  const PLAFOND = { haut: { nord: 0.63, sud: 0.67, cuves: 0.65, fond: 0.78 }, moyen: { nord: 0.6, sud: 0.64, cuves: 0.62, fond: 0.75 } };
+  const AA = await ev(() => CL.renderer.getContext().getContextAttributes().antialias);
+  for (const pal of (process.env.PALIERS || 'haut,moyen').split(',')) {
+    await ev(p => { CL.palier(p); CL.step(5); }, pal);
+    for (const nom of ['nord', 'sud', 'cuves', 'fond']) {
+      const r = await ev(v => {
+        __pose(v, 690); const R = CL.renderer, cam = CL.camera, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, k = 1 / R.getPixelRatio(), cw = W * k, ch = H * k, n = W * H;
+        const rendu = (a, b) => { cam.setViewOffset(cw, ch, a * k, b * k, cw, ch); return __lum(); }, J = [];
+        for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) J.push(rendu(a / 4, b / 4));
+        const X1 = rendu(1, 0), Y1 = rendu(0, 1); cam.clearViewOffset();
+        const ec = (A, B, d) => { let s = 0; for (let y = 2; y < H - 2; y += 3) for (let x = 2; x < W - 2; x++) { const p = y * W + x; s += Math.abs(A[p] - B[p + d]); } return s; };
+        const sx = ec(X1, J[0], 1) < ec(X1, J[0], -1) ? 1 : -1, sy = ec(Y1, J[0], W) < ec(Y1, J[0], -W) ? 1 : -1; let som = 0, fort = 0; const fl = new Float32Array(n);
+        for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+          const p = y * W + x; let s1 = 0, s2 = 0;
+          for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+            let m = 0; for (let j = 0; j < 5; j++) { const bb = b + j + 2, jb = (bb & 3) * 4, py = (y + sy * ((bb >> 2) - 1)) * W, wj = j === 0 || j === 4 ? 0.5 : 1; for (let i = 0; i < 5; i++) { const aa = a + i + 2; m += wj * (i === 0 || i === 4 ? 0.5 : 1) * J[jb + (aa & 3)][py + x + sx * ((aa >> 2) - 1)]; } }
+            const e = J[b * 4 + a][p] - m / 16; s1 += e; s2 += e * e;
+          }
+          const f = Math.sqrt(Math.max(s2 / 16 - (s1 / 16) ** 2, 0)); som += f; fl[p] = f; if (f > 10) fort++;
+        }
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c2 = cv.getContext('2d'), im = c2.createImageData(W, H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = (H - 1 - y) * W + x, d = (y * W + x) * 4, g = J[0][q] * 0.35, t = Math.min(1, fl[q] / 12); im.data[d] = g + (255 - g) * t; im.data[d + 1] = im.data[d + 2] = g * (1 - t); im.data[d + 3] = 255; }
+        c2.putImageData(im, 0, 0); return { moy: som / n, fort: fort / n * 100, W, carte: cv.toDataURL('image/png') };
+      }, VUES[nom]);
+      await writeFile(join(sortie, `chaidedans-${pal}-${nom}.png`), Buffer.from(r.carte.split(',')[1], 'base64')); // (rouge : ce qui grouille)
+      const pl = PLAFOND[pal][nom]; console.log(`  ${pal.padEnd(6)} ${nom.padEnd(6)} grouillement ${r.moy.toFixed(3)}, ${r.fort.toFixed(2)} % des pixels à plus de 10 niveaux (anticrénelage ${AA ? 'oui' : 'non'})`);
+      if (neuf && r.W === 1280 && AA) ok(r.moy < pl, `palier ${pal}, vue ${nom} : grouillement ${r.moy.toFixed(3)} (moins de ${pl})`);
+    }
+  }
+  await ev(() => { CL.palier('haut'); CL.step(5); });
+  // 5. le coût : la halle seule, et ce que voit le téléphone (palier moyen) depuis le fond
+  const cout = await ev(() => { const L = []; CL.monde.halleChai.traverse(o => { if (o.isMesh) L.push((o.geometry.index || o.geometry.attributes.position).count / 3); }); return { n: L.length, tri: L.reduce((a, b) => a + b, 0), bureau: (CL.monde.interieurBureau.geometry.index || CL.monde.interieurBureau.geometry.attributes.position).count / 3 }; });
+  console.log(`  la halle : ${cout.n} appel(s) de dessin, ${Math.round(cout.tri / 1000)} k triangles ; le bureau : ${Math.round(cout.bureau / 1000)} k triangles`);
+  if (neuf) {
+    ok(cout.n <= 3 && cout.tri < 95000 && cout.bureau < 26000, 'la halle : trois appels de dessin au plus, moins de 95 000 triangles ; le bureau : moins de 26 000');
+    // 3. les passages : le véhicule qui entre jusqu'à la palette, Marc et son transpalette, les gestes des travaux, la vanne
+    const pris = await ev(() => {
+      const c = CL.col, P = [];
+      const voie = (nom, a, b, r) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25); for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; for (const q of c.boites) if (!q.fantome && !(q.sur > 1) && x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) { P.push(`${nom} (${x.toFixed(1)} ; ${z.toFixed(1)})`); return; } } };
+      const D = CL.monde.lieux.chaiDedans, V = CL.monde.lieux.chaiCuve;
+      voie('le véhicule', [-75, -52], [D.x, D.z], 1.3); voie('Marc', [-75, -52], [-68.5, -53.7], 0.45); voie('Marc, le fond', [-68.5, -53.7], [-68.5, -56.8], 0.7); voie('l\'ouillage', [-71, -44.2], [-71, -42.2], 0.3); voie('la pompe', [-70.4, -50], [-68.62, -46.1], 0.3);
+      voie('les colis', [-72, -54], [-72, -55.5], 0.3); voie('le carton ouvert', [-71.4, -46.7], [-71.4, -47], 0.3); voie('la vanne de la cuve', [-70, -51.8], [V.x - 0.4, V.z], 0.3); voie('la palette', [-71.4, -50], [-71.4, -48.8], 0.3);
+      return { P, V };
+    });
+    ok(pris.P.length === 0, 'les passages et les points de jeu sont libres' + (pris.P.length ? ' : ' + pris.P.join(', ') : ''));
+    ok(pris.V && Math.abs(pris.V.z + 51) < 0.01 && pris.V.y > 0.3 && pris.V.y < 1, 'lieux.chaiCuve : la vanne de la cuve en face de la grande porte');
+    // 4. la lumière : la tache de soleil au sol, le fond dans l'ombre, l'inox qui a du contraste ; la nuit, plus sombre, mais lisible
+    if (DEFAUT === 'lumiere') await ev(() => { const S = CL.monde.soleil; Object.defineProperty(S, 'intensity', { get: () => 0.01, set() {} }); });
+    const jour = min => ev(min => {
+      const px = (x, y, z) => { const v = CL.camera.position.clone().set(x, y, z).project(CL.camera), g = CL.renderer.getContext(), W = g.drawingBufferWidth, H = g.drawingBufferHeight; return [Math.round((v.x + 1) / 2 * W), Math.round((v.y + 1) / 2 * H), W]; };
+      __pose([-70.6, 4.6, -40.6, -70.8, 1, -50.5], min, 200); const l = __lum(), lu = (...p) => { const [x, y, W] = px(...p); let s = 0; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) s += l[(y + j) * W + x + i]; return s / 81; };
+      let s = 0; for (const q of l) s += q;
+      return { soleil: lu(-74, 0.06, -53), ombre: lu(-72.4, 0.06, -46.8), plafond: lu(-73, 6, -50), moy: s / l.length };
+    }, min);
+    const J = await jour(690), N = await jour(1320);
+    console.log(`  le jour : sol au soleil ${J.soleil.toFixed(0)}, sol à l'ombre ${J.ombre.toFixed(0)}, plafond ${J.plafond.toFixed(0)}, moyenne ${J.moy.toFixed(0)} ; la nuit : ${N.soleil.toFixed(0)}, ${N.ombre.toFixed(0)}, ${N.plafond.toFixed(0)}, ${N.moy.toFixed(0)}`);
+    ok(J.soleil > J.ombre * 1.25 && J.soleil > N.soleil * 1.25 && J.soleil < 250, `le jour, le soleil entre par la grande porte (${J.soleil.toFixed(0)} contre ${J.ombre.toFixed(0)} à l'ombre)`);
+    ok(N.moy < J.moy * 0.92 && N.moy > 28, `la nuit, les suspensions seules : plus sombre que le jour, toujours lisible (${N.moy.toFixed(0)} contre ${J.moy.toFixed(0)})`);
+    await capture('chaidedans');
+  }
 }
 
 if (scenario === 'crenelage' && process.env.TEMPS) {

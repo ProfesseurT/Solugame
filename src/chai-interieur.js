@@ -25,7 +25,11 @@ function placer(p, n, o) {
     v[i] = a + k * x; v[i + 1] = b + k * y; v[i + 2] = c + k * z;
   }
 }
+// Les formes qui se répètent (cinq cuves, vingt et une barriques, les bouteilles) : calculées une fois, puis copiées (le démarrage)
+let GABARITS = new Map();
+const gabarit = (cle, faire) => { let g = GABARITS.get(cle); if (!g) GABARITS.set(cle, g = faire()); return g; };
 function poserGeo(L, p, n, c, type, o) {
+  p = Float64Array.from(p); n = Float64Array.from(n);
   if (o) placer(p, n, o);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
@@ -40,6 +44,10 @@ function tri(P, N, a, b, c, na, nb, nc) {
 }
 // Un pavé aux arêtes arrondies (r : leur rayon) : les faces plates, les chanfreins dont la normale tourne d'une face à l'autre
 export function pave(L, w, h, d, c, type, o = {}, r = 0.02) {
+  const [p, n] = gabarit(`p${w},${h},${d},${r}`, () => formePave(w, h, d, r));
+  return poserGeo(L, p, n, c, type, o);
+}
+function formePave(w, h, d, r) {
   const H = [w / 2, h / 2, d / 2], P = [], N = []; r = Math.min(r, H[0] * 0.8, H[1] * 0.8, H[2] * 0.8);
   const pt = (a, s, t) => { const v = [0, 0, 0]; for (let k = 0; k < 3; k++) v[k] = s[k] * (k === a ? H[k] : H[k] - r); return v; };
   const nn = (a, s) => { const v = [0, 0, 0]; v[a] = s[a]; return v; };
@@ -57,17 +65,22 @@ export function pave(L, w, h, d, c, type, o = {}, r = 0.02) {
     }
   }
   for (const x of [1, -1]) for (const y of [1, -1]) for (const z of [1, -1]) { const s = [x, y, z]; tri(P, N, pt(0, s), pt(1, s), pt(2, s), nn(0, s), nn(1, s), nn(2, s)); }
-  return poserGeo(L, P, N, c, type, o);
+  return [P, N];
 }
 // Un volume tourné autour de y : prof [[rayon, hauteur], ...] du bas vers le haut ; lisse d'un segment à l'autre quand l'angle
 // est doux, l'arête vive gardée au-delà de vif degrés ; cols(k) : une teinte par secteur (les douelles)
 export function tour(L, prof, seg, c, type, o = {}, cols, vif = 38) {
+  const teintes = cols ? Array.from({ length: seg }, (_, k) => cols(k)) : null;
+  const lots = gabarit(`t${prof.join(';')}/${seg}/${vif}/${teintes || ''}`, () => formeTour(prof, seg, teintes, vif));
+  for (const [coul, [P, N]] of lots) poserGeo(L, P, N, coul ?? c, type, o);
+}
+function formeTour(prof, seg, teintes, vif) {
   const m = prof.length - 1, nm = [], cv = Math.cos(vif * Math.PI / 180);
   for (let i = 0; i < m; i++) { const dr = prof[i + 1][0] - prof[i][0], dy = prof[i + 1][1] - prof[i][1], l = Math.hypot(dr, dy) || 1; nm.push([dy / l, -dr / l]); }
   const nor = (i, j) => { const a = nm[i], b = nm[j]; if (!b || a[0] * b[0] + a[1] * b[1] < cv) return a; const l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1; return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; };
   const lots = new Map();
   for (let k = 0; k < seg; k++) {
-    const coul = cols ? cols(k) : c; let e = lots.get(coul); if (!e) lots.set(coul, e = [[], []]);
+    const coul = teintes ? teintes[k] : null; let e = lots.get(coul); if (!e) lots.set(coul, e = [[], []]);
     const a0 = k / seg * 2 * Math.PI, a1 = (k + 1) / seg * 2 * Math.PI, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
     for (let i = 0; i < m; i++) {
       const [r0, y0] = prof[i], [r1, y1] = prof[i + 1], n0 = nor(i, i - 1), n1 = nor(i, i + 1), P = e[0], N = e[1];
@@ -77,7 +90,7 @@ export function tour(L, prof, seg, c, type, o = {}, cols, vif = 38) {
       if (r1 > 1e-5) tri(P, N, A, C, D, na, nc, nd);
     }
   }
-  for (const [coul, [P, N]] of lots) poserGeo(L, P, N, coul, type, o);
+  return lots;
 }
 // une tôle ouverte (entonnoir, trémie) : la même forme, vue aussi du dedans (e : l'épaisseur)
 const coque = (prof, e = 0.008) => [...prof, ...prof.slice().reverse().map(([a, b]) => [Math.max(0.001, a - e), b])];
@@ -135,7 +148,7 @@ export const LUMIERE_CHAI = {
   fond: [0.26, 0.25, 0.25], fondNuit: [0.27, 0.2, 0.15],
 };
 
-/* ---------------------------------------------------------------- ce qui est écrit : une texture peinte de 1024 x 1024 */
+/* ---------------------------------------------------------------- ce qui est écrit : une texture peinte de 1024 x 860 */
 const POLICE = '"Atkinson Hyperlegible Next", "Trebuchet MS", sans-serif';
 const CUVEES = ['Gamay', 'Cabernet', 'Chenin', 'Libre', 'Chenin'], NOTES = ['au repos', 'au repos', 'clair', 'rincée', 'à soutirer'];
 const ROUGE = [true, true, false, false, false]; // (le vin qu'on voit au tube de niveau)
@@ -192,7 +205,7 @@ function peindre(c) {
 }
 
 /* ---------------------------------------------------------------- la halle */
-const INOX = '#c6ccd1', INOX_F = '#9aa2a9', CHENE = '#8a5c34', BOIS = '#8d6a45', FONTE = '#33373b', CAOUTCHOUC = '#24262a', TUYAU = '#a63f2c', LAITON = '#c98a3c', TV = [0.055, TUYAU];
+const INOX = '#c6ccd1', INOX_F = '#9aa2a9', CHENE = '#8a5c34', BOIS = '#8d6a45', FONTE = '#474c51', CAOUTCHOUC = '#34373b', TUYAU = '#a63f2c', LAITON = '#c98a3c', TV = [0.055, TUYAU];
 export const CUVES = [-57.6, -54.3, -51, -47.7, -44.4], XC = -65.6;
 const NIVEAU = [2.75, 1.9, 3.05, 0.86, 2.4];
 const PASSERELLE = { x0: -67.45, x1: -66.62, z0: -59.15, z1: -53.35, y: 3.36 };
@@ -212,7 +225,7 @@ export function barrique(L, o, { rouge = false, dos = true, teinte = 0, seg = 16
 export function palette(L, x, z, ry = 0) {
   const o = (dx, y, dz) => ({ x: x + dx * Math.cos(ry) + dz * Math.sin(ry), y, z: z + dz * Math.cos(ry) - dx * Math.sin(ry), ry });
   for (const dz of [-0.43, 0, 0.43]) pave(L, 1.18, 0.085, 0.1, '#87684a', T.cire, o(0, 0.0725, dz), 0.012);
-  for (let k = 0; k < 6; k++) pave(L, 0.165, 0.027, 1.0, ['#a58560', '#9b7b57', '#ad8e69'][k % 3], T.cire, o(-0.5175 + k * 0.207, 0.1265, 0), 0.008);
+  for (let k = 0; k < 5; k++) pave(L, 0.212, 0.027, 1.0, ['#a58560', '#9b7b57', '#ad8e69'][k % 3], T.cire, o(-0.484 + k * 0.242, 0.1265, 0), 0.008);
 }
 const bouteille = (L, x, y, z, c = '#1f3b2a', cap = '#6d1626') => { tour(L, [[0, 0], [0.036, 0], [0.039, 0.01], [0.039, 0.19], [0.03, 0.225], [0.0155, 0.25], [0.0155, 0.31], [0, 0.31]], 14, c, T.laque, { x, y, z }, null, 50); cyl(L, 0.0185, 0.06, cap, T.laque, { x, y: y + 0.292, z }, 10); tour(L, [[0.0405, 0.06], [0.0405, 0.15]], 14, '#efe6d0', T.cire, { x, y, z }); };
 const CARTONS = ['#b98a55', '#ad7f4c', '#c2955f'];
@@ -224,7 +237,7 @@ export function halleChai() {
   // un rectangle de la texture peinte, tourné vers n ('x', '-x', 'z', '-z'), penché de rx vers l'arrière ; rond : un disque
   const ecrit = (K, x, y, z, w, h, n, penche = 0, rond = 0) => {
     const ang = { x: Math.PI / 2, '-x': -Math.PI / 2, z: 0, '-z': Math.PI }[n], co = Math.cos(ang), si = Math.sin(ang), P = [], U = [], N = [];
-    const pt = (u, v) => { const lz = -v * h * Math.sin(penche), ly = v * h * Math.cos(penche), lx = u * w; P.push(x + lx * co + lz * si, y + ly, z + lz * co - lx * si); N.push(si, 0, co); U.push((K[0] + (u + 0.5) * K[2]) / 1024, 1 - (K[1] + (0.5 - v) * K[3]) / 1024); };
+    const pt = (u, v) => { const lz = -v * h * Math.sin(penche), ly = v * h * Math.cos(penche), lx = u * w; P.push(x + lx * co + lz * si, y + ly, z + lz * co - lx * si); N.push(si, 0, co); U.push((K[0] + (u + 0.5) * K[2]) / 1024, 1 - (K[1] + (0.5 - v) * K[3]) / 860); };
     if (rond) for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * Math.PI, b = (k + 1) / 16 * 2 * Math.PI; pt(0, 0); pt(Math.cos(a) / 2, Math.sin(a) / 2); pt(Math.cos(b) / 2, Math.sin(b) / 2); }
     else for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) pt(u, v);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); E.push(g);
@@ -244,14 +257,14 @@ export function halleChai() {
   const pl = (w, d, x, z) => { pave(L, w, 0.8, d, PLINTHE, T.laque, { x, y: 0.44, z }, 0.015); };
   pl(0.05, 5.4, x0 + 0.02, -56.5); pl(0.05, 10.8, x0 + 0.02, -44.8); pl(0.05, 19.8, x1 - 0.02, zm); pl(11.1, 0.05, xm, z0 + 0.02); pl(11.1, 0.05, xm, z1 - 0.02);
   // l'encadrement de la grande porte, dedans : deux montants et un linteau de tuffeau
-  for (const z of [-53.93, -50.07]) pave(L, 0.12, 5.02, 0.26, '#d9cbab', T.cire, { x: x0 + 0.03, y: 2.55, z }, 0.03);
+  for (const z of [-53.912, -50.088]) pave(L, 0.12, 5.02, 0.26, '#d9cbab', T.cire, { x: x0 + 0.03, y: 2.55, z }, 0.03);
   pave(L, 0.12, 0.34, 4.12, '#d9cbab', T.cire, { x: x0 + 0.03, y: 5.21, z: -52 }, 0.03);
-  plan(L, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, -1, 0], '#8a6a4a', T.cire);
-  for (let x = x0 + 0.62; x < x1; x += 1.245) pave(L, 0.13, 0.16, 19.8, '#6f5036', T.cire, { x, y: 6.01, z: zm }, 0.02);
+  plan(L, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, -1, 0], '#bd9468', T.cire);
+  for (let x = x0 + 0.62; x < x1; x += 1.245) pave(L, 0.13, 0.16, 19.8, '#a37c55', T.cire, { x, y: 6.01, z: zm }, 0.02);
   for (const z of [-57, -52.5, -48, -43.5]) {
-    pave(L, 11.2, 0.34, 0.26, '#5f4129', T.cire, { x: xm, y: 5.78, z }, 0.04);
+    pave(L, 11.2, 0.34, 0.26, '#94694a', T.cire, { x: xm, y: 5.78, z }, 0.04);
     for (const s of [1, -1]) { // le lien et son corbeau de pierre
-      const xw = s > 0 ? x0 : x1; pave(L, 1.05, 0.17, 0.17, '#5f4129', T.cire, { x: xw + s * 0.42, y: 5.27, z, rz: s * 0.82 }, 0.03); pave(L, 0.26, 0.3, 0.3, '#d9cbab', T.cire, { x: xw + s * 0.11, y: 4.82, z }, 0.05);
+      const xw = s > 0 ? x0 : x1; pave(L, 1.05, 0.17, 0.17, '#94694a', T.cire, { x: xw + s * 0.42, y: 5.27, z, rz: s * 0.82 }, 0.03); pave(L, 0.26, 0.3, 0.3, '#d9cbab', T.cire, { x: xw + s * 0.11, y: 4.82, z }, 0.05);
     }
   }
   // le sol : une grille (l'ombre au pied des objets est dans la couleur des sommets, posée à la fin), le caniveau
@@ -278,12 +291,12 @@ export function halleChai() {
   CUVES.forEach((z, i) => {
     const o = { x: XC, z };
     tour(L, [[0.1, 0.44], [0.86, 0.6], [0.9, 0.66], [0.9, 3.44], [0.87, 3.52], [0.34, 3.82], [0.3, 3.86], [0.3, 3.96]], 26, INOX, T.inox, o, null, 34);
-    for (const y of [0.7, 1.5, 3.4]) tour(L, [[0.895, -0.03], [0.918, 0], [0.895, 0.03]], 26, INOX, T.inox, { ...o, y }, null, 80); // les cordons
+    for (const y of [0.7, 1.5, 3.4]) tour(L, [[0.896, -0.055], [0.911, 0], [0.896, 0.055]], 26, INOX, T.inox, { ...o, y }, null, 80); // les cordons
     // la ceinture de froid, soudée par points : un bandeau en relief, deux gorges
-    tour(L, [[0.895, 2.32], [0.935, 2.36], [0.935, 2.58], [0.918, 2.61], [0.935, 2.64], [0.935, 2.86], [0.918, 2.89], [0.935, 2.92], [0.935, 3.14], [0.895, 3.18]], 26, '#b7bfc6', T.inox, o, null, 80);
+    tour(L, [[0.895, 2.32], [0.935, 2.36], [0.935, 2.58], [0.925, 2.61], [0.935, 2.64], [0.935, 2.86], [0.925, 2.89], [0.935, 2.92], [0.935, 3.14], [0.895, 3.18]], 26, '#b7bfc6', T.inox, o, null, 80);
     // le trou d'homme du haut : le couvercle bombé, sa poignée ; les pieds et leurs platines
     tour(L, [[0.34, 3.95], [0.35, 3.98], [0.33, 4.01], [0.16, 4.07], [0, 4.085]], 20, INOX, T.inox, o, null, 60); anneau(L, 0.08, 0.018, FONTE, T.laque, { x: XC, y: 4.13, z, axe: 'x' }, 12, 6);
-    for (const [dx, dz] of [[0.56, 0.56], [-0.56, 0.56], [0.56, -0.56], [-0.56, -0.56]]) { cyl(L, 0.055, 0.6, INOX_F, T.inox, { x: XC + dx, y: 0.36, z: z + dz }, 10); cyl(L, 0.1, 0.03, INOX_F, T.inox, { x: XC + dx, y: 0.075, z: z + dz }, 12); }
+    for (const [dx, dz] of [[0.56, 0.56], [-0.56, 0.56], [0.56, -0.56], [-0.56, -0.56]]) { cyl(L, 0.068, 0.6, INOX_F, T.inox, { x: XC + dx, y: 0.36, z: z + dz }, 10); cyl(L, 0.1, 0.03, INOX_F, T.inox, { x: XC + dx, y: 0.075, z: z + dz }, 12); }
     // la porte ronde du bas : la collerette, la porte bombée, sa barre et son volant
     tour(L, [[0.29, 0], [0.29, 0.1], [0.24, 0.13]], 22, INOX_F, T.inox, { x: -66.36, y: 1.06, z, axe: 'x', ry: Math.PI }, null, 50);
     tour(L, [[0.25, 0], [0.25, 0.045], [0.21, 0.075], [0, 0.1]], 22, INOX, T.inox, { x: -66.47, y: 1.06, z, axe: 'x', ry: Math.PI }, null, 40);
@@ -318,15 +331,16 @@ export function halleChai() {
     pave(L, 0.1, Q.y - 0.17, 0.1, '#d3a02c', T.laque, { x: Q.x0 + 0.06, y: (Q.y - 0.13) / 2 + 0.03, z: Q.z1 - 0.08 }, 0.02); cyl(L, 0.11, 0.03, FONTE, T.laque, { x: Q.x0 + 0.06, y: 0.075, z: Q.z1 - 0.08 }, 12);
     pave(L, 0.1, 0.1, 0.9, '#d3a02c', T.laque, { x: Q.x0 + 0.06, y: Q.y - 0.42, z: Q.z0 + 0.35, rx: 0.0 }, 0.02);
     // l'échelle, au bout nord : deux montants qui dépassent, des barreaux ronds
-    const zl = Q.z1 + 0.1; for (const x of [Q.x0 + 0.2, Q.x1 - 0.12]) tuyauDoux(L, [[x, 0.06, zl], [x, Q.y + 0.75, zl], [x, Q.y + 1.06, zl - 0.06], [x, Q.y + 1.06, zl - 0.22]], 0.033, '#d3a02c', T.laque, 3, 8);
-    for (let y = 0.38; y < Q.y + 0.05; y += 0.33) cyl(L, 0.024, 0.52, INOX_F, T.inox, { x: (Q.x0 + 0.2 + Q.x1 - 0.12) / 2, y, z: zl, axe: 'x' }, 8);
+    const zl = Q.z1 + 0.1; for (const x of [Q.x0 + 0.2, Q.x1 - 0.12]) tuyauDoux(L, [[x, 0.06, zl], [x, Q.y + 0.75, zl], [x, Q.y + 1.06, zl - 0.06], [x, Q.y + 1.06, zl - 0.22]], 0.042, '#d3a02c', T.laque, 3, 8);
+    for (let y = 0.38; y < Q.y + 0.05; y += 0.33) cyl(L, 0.034, 0.52, '#d3a02c', T.laque, { x: (Q.x0 + 0.2 + Q.x1 - 0.12) / 2, y, z: zl, axe: 'x' }, 8);
     boites.push([Q.x0, Q.z1 - 0.16, Q.x1, Q.z1 + 0.18]); ob(Q.x0 + 0.1, zl - 0.1, Q.x1, zl + 0.05, 0.3); ob(Q.x0, Q.z0, Q.x1, Q.z1, 0.2);
   }
 
-  /* -- le caniveau à grille : trois longs fers, la fosse sombre dessous */
-  plan(L, [-66.93, 0.062, -57.6], [-66.67, 0.062, -57.6], [-66.67, 0.062, -42.4], [-66.93, 0.062, -42.4], [0, 1, 0], '#1f2022', T.lisse);
-  for (const x of [-66.935, -66.86, -66.8, -66.74, -66.665]) pave(L, x < -66.9 || x > -66.7 ? 0.04 : 0.03, 0.02, 15.24, INOX_F, T.inox, { x, y: 0.07, z: -50 }, 0.006);
-  for (let z = -57.3; z < -42.4; z += 1.0) pave(L, 0.25, 0.018, 0.05, INOX_F, T.inox, { x: -66.8, y: 0.068, z }, 0.006);
+  /* -- le caniveau à grille : la fosse sombre, deux rives, des barreaux larges */
+  plan(L, [-66.93, 0.062, -57.6], [-66.67, 0.062, -57.6], [-66.67, 0.062, -42.4], [-66.93, 0.062, -42.4], [0, 1, 0], '#4a4e53', T.lisse);
+  // (deux rives et de larges barreaux espacés : les longs fers fins d'avant grouillaient sur toute la longueur de la halle)
+  for (const x of [-66.94, -66.66]) pave(L, 0.055, 0.02, 15.24, '#6a7177', T.laque, { x, y: 0.07, z: -50 }, 0.006);
+  for (let z = -57.4; z < -42.4; z += 0.3) plan(L, [-66.915, 0.071, z - 0.1], [-66.685, 0.071, z - 0.1], [-66.685, 0.071, z + 0.1], [-66.915, 0.071, z + 0.1], [0, 1, 0], '#5b6167', T.lisse);
 
   /* -- les barriques : deux madriers, onze couchées, dix par-dessus dans les creux (travaux.js : les bondes) */
   for (const z of [-40.62, -39.98]) pave(L, 8.5, 0.1, 0.13, '#5a3f2b', T.cire, { x: -70.65, y: 0.11, z }, 0.02);
@@ -346,7 +360,7 @@ export function halleChai() {
     for (const x of [-1.1, -0.42, 0.42, 1.1]) tour(L, [[0.815, x - 0.045], [0.855, x - 0.03], [0.855, x + 0.03], [0.815, x + 0.045]], 30, INOX_F, T.inox, o, null, 30);
     // la porte coulissante et ses rails, vers la salle ; la trémie ; les paliers, le bâti jaune, la maie
     pave(L, 0.74, 0.62, 0.07, INOX_F, T.inox, { x: PX, y: 1.72, z: PZ - 0.83, rx: 0.2 }, 0.03); pave(L, 0.34, 0.06, 0.07, FONTE, T.laque, { x: PX, y: 1.72, z: PZ - 0.9 }, 0.02);
-    tour(L, coque([[0.42, 0], [0.8, 0.48], [0.84, 0.48], [0.84, 0.54]], 0.02), 4, INOX, T.inox, { x: PX, y: 2.28, z: PZ, ry: Math.PI / 4 }, null, 10);
+    tour(L, coque([[0.42, 0], [0.68, 0.26], [0.72, 0.26], [0.72, 0.32]], 0.02), 4, INOX, T.inox, { x: PX, y: 2.28, z: PZ, ry: Math.PI / 4 }, null, 10);
     for (const s of [-1, 1]) { pave(L, 0.2, 1.05, 0.86, '#2f5d50', T.laque, { x: PX + s * 1.56, y: 1.1, z: PZ }, 0.06); cyl(L, 0.26, 0.24, FONTE, T.laque, { x: PX + s * 1.6, y: 1.55, z: PZ, axe: 'x' }, 18); for (const dz of [-0.36, 0.36]) { cyl(L, 0.09, 0.07, CAOUTCHOUC, T.laque, { x: PX + s * 1.56, y: 0.15, z: PZ + dz, axe: 'x' }, 14); pave(L, 0.12, 0.42, 0.14, '#2f5d50', T.laque, { x: PX + s * 1.56, y: 0.4, z: PZ + dz }, 0.03); } }
     pave(L, 3.0, 0.16, 0.14, '#2f5d50', T.laque, { x: PX, y: 0.44, z: PZ + 0.45 }, 0.03); pave(L, 3.0, 0.16, 0.14, '#2f5d50', T.laque, { x: PX, y: 0.44, z: PZ - 0.45 }, 0.03);
     // la maie, sous la cuve : le fond et ses quatre bords ronds, la goulotte vers le seau
@@ -528,7 +542,7 @@ export function halleChai() {
     const x = -74.75, z = -44.0; palette(L, x, z);
     // (dans l'ombre, un bloc ; devant, sur trois côtés, les bouteilles debout, serrées)
     for (let k = 0; k < 4; k++) {
-      const y = 0.145 + k * 0.315; pave(L, 1.0, 0.28, 0.82, '#16281c', T.laque, { x, y: y + 0.14, z }, 0.02); pave(L, 1.17, 0.028, 0.99, '#c9a46a', T.cire, { x, y: 0.44 + k * 0.315, z }, 0.008);
+      const y = 0.145 + k * 0.315; pave(L, 1.0, 0.28, 0.82, '#234a33', T.laque, { x, y: y + 0.14, z }, 0.02); pave(L, 1.17, 0.028, 0.99, '#a5885c', T.cire, { x, y: 0.44 + k * 0.315, z }, 0.008);
       const b = (dx, dz, i) => tour(L, [[0.047, 0], [0.047, 0.17], [0.017, 0.225], [0.017, 0.275]], 7, i % 5 ? '#2b5a3d' : '#3a6a45', T.laque, { x: x + dx, y, z: z + dz }, null, 60);
       for (let i = 0; i < 11; i++) { b(-0.515 + i * 0.103, -0.42, i + k); b(-0.515 + i * 0.103, 0.42, i + k * 2); } for (let i = 0; i < 7; i++) b(0.515, -0.31 + i * 0.103, i + k * 3);
     }
@@ -563,7 +577,7 @@ export function halleChai() {
 }
 // Ce qui est écrit : la texture peinte, la matière des enseignes (le même programme, monde.js : Atlas)
 function maillageEcrits(E) {
-  const g = E.length ? fusion(E) : new THREE.BufferGeometry(), t = texturePeinte(1024, 1024, peindre, 'repos');
+  const g = E.length ? fusion(E) : new THREE.BufferGeometry(), t = texturePeinte(1024, 860, peindre, 'repos');
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, alphaToCoverage: RENDU.aa, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.name = 'écrits du chai'; m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
 }
@@ -655,6 +669,7 @@ export function bureauChai(H, PH) {
   tour(L, [[0, 0], [0.2, 0], [0.2, 0.035], [0.18, 0.045], [0.175, 0.03]], 24, NOYER, T.cire, { x: xE - 0.005, y: 1.95, z: DZ, axe: 'x', ry: Math.PI }, null, 40); cyl(L, 0.176, 0.012, '#f7f3e6', T.laque, { x: xE - 0.034, y: 1.95, z: DZ, axe: 'x' }, 24);
   for (const [a, l] of [[-0.9, 0.09], [1.05, 0.13]]) pave(L, 0.008, l, 0.016, FONTE, T.lisse, { x: xE - 0.046, y: 1.95 + Math.cos(a) * l / 2, z: DZ + Math.sin(a) * l / 2, rx: a }, 0.003); cyl(L, 0.016, 0.014, FONTE, T.lisse, { x: xE - 0.048, y: 1.95, z: DZ, axe: 'x' }, 10);
   cyl(L, 0.012, 0.3, FONTE, T.laque, { x: cx, y: H - 0.16, z: cz }, 7); tour(L, coque([[0.25, 0], [0.18, 0.08], [0.07, 0.15], [0.03, 0.2]], 0.012), 22, '#23483d', T.laque, { x: cx, y: H - 0.49, z: cz }, null, 50); boule(L, 0.065, '#ffe1a0', T.lampe, { x: cx, y: H - 0.45, z: cz }, 12);
+  GABARITS = new Map();
   return indexer(fusion(L));
 }
 

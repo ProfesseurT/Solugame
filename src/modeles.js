@@ -1233,7 +1233,10 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
   #endif
   vec3 vd = normalize(cameraPosition - vPosM);
   if (dot(n, vd) < 0.0) n = -n;
-  vec3 r = reflect(-vd, n), chaud = vec3(1.0, 0.78, 0.5);
+  // (une arête ronde plus petite que quelques pixels : son éclat clignotait d'une image à l'autre ; plus la normale tourne d'un
+  // pixel à l'autre, plus le reflet est flou, et l'éclat des lampes s'éteint)
+  vec3 dn = fwidth(nv); float rn = smoothstep(0.03, 0.4, max(dn.x, max(dn.y, dn.z)));
+  vec3 r = reflect(-vd, n), chaud = vec3(1.0, 0.78, 0.5) * (1.0 - 0.85 * rn);
   float c = 1.0 - max(dot(n, vd), 0.0), c2 = c * c, fr = c2 * c2 * c, pied = mix(0.5, 1.0, smoothstep(0.0, 0.6, vPosM.y - 0.06));
   if (me == 255) return uCielH * (1.0 - 0.94 * uNuit) * (0.62 + 0.25 * smoothstep(1.2, 2.3, vPosM.y));
   if (vPosM.z < -59.45) {
@@ -1248,11 +1251,11 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
     // debout sous chaque suspension ; le cuivre, plus rond
     float debout = 1.0 - abs(n.y), al = me == 250 ? debout : 0.3 * debout;
     vec3 ra = normalize(vec3(r.x, r.y * mix(1.0, 0.3, al), r.z));
-    vec3 e = 0.5 * (cl_salle(vPosM, ra, 0.3 + 0.35 * al) + cl_salle(vPosM, normalize(ra + vec3(0.0, 0.5 * al - 0.2, 0.0)), 0.9));
+    vec3 e = 0.5 * (cl_salle(vPosM, ra, 0.3 + 0.35 * al + rn) + cl_salle(vPosM, normalize(ra + vec3(0.0, 0.5 * al - 0.2, 0.0)), 0.9));
     vec2 h = normalize(r.xz + 1e-4); float s = 0.0;
     for (int i = 0; i < 4; i++) { vec2 d = vec2(-70.0, -56.5 + 5.0 * float(i)) - vPosM.xz; float q = dot(d, d); s += exp2(60.0 * (dot(h, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.05 * q); }
     s = mix(cl_lampes(vPosM, r, 40.0), s * (0.35 + 0.65 * smoothstep(0.3, 3.0, vPosM.y)), al);
-    vec3 teinte = me == 250 ? vec3(0.93, 0.96, 1.0) * (0.8 + 0.4 * fr) : vec3(0.95, 0.5, 0.27);
+    vec3 teinte = me == 250 ? vec3(0.93, 0.96, 1.0) * (0.8 + 0.4 * fr * (1.0 - rn)) : vec3(0.95, 0.5, 0.27);
     return (e * 0.85 + chaud * s * 0.5) * teinte * pied * (me == 250 ? clamp(dc.g * 9.0, 0.2, 1.2) : 1.0);
   }
   if (me == 251) {
@@ -1265,7 +1268,7 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
   }
   // le chêne ciré, la laque et le caoutchouc : un vernis
   bool la = me == 48;
-  return (cl_salle(vPosM, r, la ? 0.45 : 1.0) * ((la ? 0.05 : 0.025) + (la ? 0.5 : 0.22) * fr) + chaud * cl_lampes(vPosM, r, la ? 90.0 : 22.0) * (la ? 0.3 : 0.05)) * pied;
+  return (cl_salle(vPosM, r, (la ? 0.45 : 1.0) + rn) * ((la ? 0.05 : 0.025) + (la ? 0.5 : 0.22) * fr * (1.0 - 0.8 * rn)) + chaud * cl_lampes(vPosM, r, la ? 90.0 : 22.0) * (la ? 0.3 : 0.05)) * pied;
 }`;
 const GLSL_EMISSIF = `
 float cl_lampeJ = 0.0;
@@ -1894,7 +1897,10 @@ export function definirInterieur(boites) {
   const S0 = SOLEIL, n0 = -1 / S0.x;
   // la tache de soleil d'une ouverture : le point remonté vers le soleil jusqu'au plan de l'ouverture (x = o.x)
   const rai = o => `{ float t = max( cl_pm.x - ${f(o.x)}, 0.0 ) * ${f(n0)}, w = 0.015 + 0.016 * t; vec2 q = cl_pm.yz + t * vec2( ${f(S0.y)}, ${f(S0.z)} ); float m = smoothstep( ${f(o.z0)} - w, ${f(o.z0)} + w, q.y ) * ( 1.0 - smoothstep( ${f(o.z1)} - w, ${f(o.z1)} + w, q.y ) ) * smoothstep( ${f(o.y0)} - w, ${f(o.y0)} + w, q.x ) * ( 1.0 - smoothstep( ${f(o.y1)} - w, ${f(o.y1)} + w, q.x ) );${o.meneau ? ` m *= 1.0 - clamp( 0.05 / ( w + 0.03 ), 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.03 + w, abs( q.y - ${f((o.z0 + o.z1) / 2)} ) ) );` : ''}`;
-  const rais = boites.map((b, i) => (b.chai ? `if ( cl_k${i} < 1.0 ) { ${b.porte ? rai(b.porte) + ` cl_rai = m * ( 1.0 - cl_k${i} ); }` : ''} ${(b.rais || []).map(o => rai(o) + ' cl_fen = max( cl_fen, m ); }').join(' ')} }` : '')).join('');
+  const rais = boites.map((b, i) => (b.chai ? `if ( cl_k${i} < 1.0 ) { ${b.porte ? rai(b.porte) + ` cl_rai = 1.7 * m * ( 1.0 - cl_k${i} ); }` : ''} ${(b.rais || []).map(o => rai(o) + ' cl_fen = max( cl_fen, m ); }').join(' ')} }` : '')).join('');
+  // (des boucles bornées, une ligne par sorte de source : ce texte est dans toutes les matières, chaque ligne se paie à la
+  // compilation, au démarrage, surtout au téléphone)
+  const tab = (n, L) => `vec3 ${n}[ ${L.length} ] = vec3[ ${L.length} ]( ${L.map(v).join(', ')} );`;
   const chai = b => `vec3 cl_a = vec3( 0.0 ), cl_ci = vec3( 0.0 ), cl_so = vec3( 0.0 );
     #if NUM_HEMI_LIGHTS > 0
     cl_ci = hemisphereLights[ 0 ].skyColor;
@@ -1902,9 +1908,11 @@ export function definirInterieur(boites) {
     #if NUM_DIR_LIGHTS > 0
     cl_so = directionalLights[ 0 ].color;
     #endif
-    ${b.ciel.map(o => `{ vec3 d = clamp( cl_pm, ${v(o.min)}, ${v(o.max)} ) - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += cl_ci * ( ${f(o.k)} / ( 1.0 + q * ${f(o.p)} ) * max( - dot( d, ${v(o.n)} ) * iq, 0.0 ) * ( 0.3 + 0.7 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }`).join('\n    ')}
+${tab('cl_cA', b.ciel.map(o => o.min))} ${tab('cl_cB', b.ciel.map(o => o.max))} ${tab('cl_cN', b.ciel.map(o => o.n))} ${tab('cl_cK', b.ciel.map(o => [o.k, o.p, 0]))}
+    for ( int i = 0; i < ${b.ciel.length}; i ++ ) { vec3 d = clamp( cl_pm, cl_cA[ i ], cl_cB[ i ] ) - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += cl_ci * ( cl_cK[ i ].x / ( 1.0 + q * cl_cK[ i ].y ) * max( - dot( d, cl_cN[ i ] ) * iq, 0.0 ) * ( 0.3 + 0.7 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }
     ${b.rebond ? `{ vec3 d = ${v(b.rebond.slice(0, 3))} - cl_pm; float q = dot( d, d ); cl_a += cl_so * vec3( 1.0, 0.9, 0.74 ) * ( ${f(b.rebond[3])} / ( 1.0 + q * 0.12 ) * ( 0.35 + 0.65 * max( dot( cl_n, d ) * inversesqrt( q + 0.01 ), 0.0 ) ) ); }` : ''}
-    ${b.lampes.map(p => `{ vec3 d = ${v(p)} - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += ${v(b.couleur)} * ( ${f(b.force)} / ( 1.0 + q * ${f(b.portee)} ) * smoothstep( ${b.cone[0].toFixed(2)}, ${b.cone[1].toFixed(2)}, d.y * iq ) * ( 0.22 + 0.78 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }`).join('\n    ')}
+${tab('cl_cL', b.lampes)}
+    for ( int i = 0; i < ${b.lampes.length}; i ++ ) { vec3 d = cl_cL[ i ] - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += ${v(b.couleur)} * ( ${f(b.force)} / ( 1.0 + q * ${f(b.portee)} ) * smoothstep( ${b.cone[0].toFixed(2)}, ${b.cone[1].toFixed(2)}, d.y * iq ) * ( 0.22 + 0.78 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }
     #if NUM_DIR_LIGHTS > 0
     cl_a += cl_so * ( cl_fen * max( dot( geometryNormal, directionalLights[ 0 ].direction ), 0.0 ) );
     #endif

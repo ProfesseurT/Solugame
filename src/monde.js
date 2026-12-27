@@ -1553,7 +1553,7 @@ export function* construireMonde(scene, col, opts) {
     // y passe, Teddy, 25/11/2026)
     L.push(B(20.6, h, 0.4, TUF, 2.7, h / 2, -5.8), B(0.4, h, 11.2, TUF, 12.8, h / 2, 0), B(0.4, h, 11.2, TUF, -7.4, h / 2, 0));
     L.push(B(5.8, h, 0.4, TUF, -4.7, h / 2, 5.8), B(11.2, h, 0.4, TUF, 7.4, h / 2, 5.8), B(3.6, h - 5.0, 0.4, TUF, 0, 5.0 + (h - 5.0) / 2, 5.8));
-    L.push(B(0.36, 5.1, 0.16, '#d8cbb0', -1.98, 2.55, 6.06), B(0.36, 5.1, 0.16, '#d8cbb0', 1.98, 2.55, 6.06), B(4.32, 0.36, 0.16, '#d8cbb0', 0, 5.18, 6.06)); // encadrement de pierre
+    L.push(B(0.37, 5.1, 0.16, '#d8cbb0', -1.975, 2.55, 6.06), B(0.37, 5.1, 0.16, '#d8cbb0', 1.975, 2.55, 6.06), B(4.32, 0.37, 0.16, '#d8cbb0', 0, 5.175, 6.06)); // encadrement de pierre (1 cm dans le passage : pas à fleur du bout des murs)
     L.push(B(5.4, h, 7.2, TUF, -10.3, h / 2, -2.4));            // derrière la pièce
     L.push(B(5.4, h - H, 4.8, TUF, -10.3, H + (h - H) / 2, 3.6)); // au-dessus d'elle
     L.push(B(0.3, H, 4.8, TUF, -12.85, H / 2, 3.6));            // pignon sud
