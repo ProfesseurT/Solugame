@@ -48,6 +48,12 @@ export class Hud {
     c.translate(R, R); c.rotate(yaw - Math.PI);
     const k = zoom / ECH; c.scale(k, k);
     c.drawImage(this.fond, -(px + CARTE0) * ECH, -(pz + CARTE0) * ECH);
+    // (29/12/2026) la nationale sort de l'image de la carte : son tracé, dessiné quand on en approche (nationale.js : trace)
+    if (this.nationales && Math.abs(px) > 260) {
+      const pts = this.nationales[px > 0 ? 1 : 0]; c.strokeStyle = '#4a4c55'; c.lineWidth = 8.4 * ECH; c.lineJoin = 'round'; c.beginPath();
+      for (let i = 0; i < pts.length; i++) { const X = (pts[i][0] - px) * ECH, Z = (pts[i][1] - pz) * ECH; if (i) c.lineTo(X, Z); else c.moveTo(X, Z); }
+      c.stroke();
+    }
     if (nr || route) {
       // l'itinéraire de la tournée, dessiné par-dessus la carte ; celui du GPS le remplace, en trait plein à sa couleur
       const route = nr || m.route;

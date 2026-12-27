@@ -705,7 +705,7 @@ function terrainEst(scene) {
   }
   const herbe = new THREE.Color('#87994c'), champs = ['#c9b46a', '#93a84e', '#d8a83c', '#b86b32', '#7d9146', '#8a6a48', '#56713d', '#a9a24f'].map(h => new THREE.Color(h)), c = new THREE.Color();
   // (un pré : à moins de 200 m du centre, dans la zone d'activités, près de la route ou des têtes)
-  const pre = (x, z) => Math.hypot(x, z) < 200 || dansZA(x, z, 6) || dansAbords(x, z) || aCoteaux(x, z, 3); // (les Coteaux : le bord de Solumatic, monde.js)
+  const pre = (x, z) => Math.hypot(x, z) < 200 || Math.abs(z - 10) < 22 || dansZA(x, z, 6) || dansAbords(x, z) || aCoteaux(x, z, 3); // (les Coteaux : le bord de Solumatic, monde.js)
   const BA = Math.ceil(E.nx / 2), BB = Math.ceil(E.nz / 2);
   for (let b0 = 0; b0 < E.nz; b0 += BB) for (let a0 = 0; a0 < E.nx; a0 += BA) {
     const a1 = Math.min(E.nx, a0 + BA), b1 = Math.min(E.nz, b0 + BB), pos = [], nor = [], cols = [], types = [];

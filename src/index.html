@@ -1135,6 +1135,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .gps-vide{margin:30px 16px;text-align:center;color:#6f6a7a}
 .app-gps .ph-toast{bottom:auto;top:92px}
 #jeu.photo :is(#hud,#stick,#etiquettes,#voile,#tel){visibility:hidden!important}
+#jeu.cinema :is(#hud,#stick,#etiquettes,#tel){opacity:0;pointer-events:none;transition:opacity .25s}
 #photo{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden} #photo[hidden]{display:none}
 #vis-cadre{position:absolute;box-shadow:0 0 0 100vmax rgba(13,17,23,.5);outline:2px solid rgba(251,245,230,.85);pointer-events:none}
 #vis-aide{position:absolute;left:0;right:0;top:calc(12px + var(--st));margin:0 auto;width:max-content;max-width:min(100% - 136px,560px);padding:8px 14px;border-radius:16px;

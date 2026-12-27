@@ -234,6 +234,7 @@
 //             sans choc) ; à pied (la cour, la cuverie par sa grande porte, ses murs, une cuve, le hangar) ; les trajets du
 //             tracteur de la CUMA dégagés ; la vie à 10 h (cavistes, passerelle, chariot et palettes, le tracteur qui part
 //             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
+//   nationale la nationale des deux côtés, la cinématique du bout, le trafic (PART=sol, route, bout ou trafic ; DEFAUT)
 //   rivesud   la rive d'en face, le pont des Mariniers, la falaise, la voie verte (PART=pied ou conduite : une moitié)
 //   souterrain les Caves du domaine et la galerie murée (souterrain.js, galerie.js ; PART=demarrage, pied, vehicules, train, quete : une partie ;
 //             DEFAUT=depliee|mur|roche|dehors|dessus|camera|ordre|garde : un défaut remis ; VUES=toutes : des captures seules, HEURES=)
@@ -5859,7 +5860,9 @@ if (scenario === 'budget') {
     // (28/12/2026 : la route de la Levée, du port, vers l'est : loire.js)
     ['levee', -40, 222, Math.PI / 2],
     // (27/12/2026 : le quai des Troglodytes, sur la rive d'en face, vers le pont : rivesud.js)
-    ['quai', -60, 342.6, Math.PI / 2]];
+    ['quai', -60, 342.6, Math.PI / 2],
+    // (29/12/2026 : la nationale, de chaque côté, vers le bout : nationale.js)
+    ['nationale-ouest', -300, 15, -Math.PI / 2], ['nationale-est', 400, 14, Math.PI / 2]];
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
@@ -5906,8 +5909,14 @@ if (scenario === 'budget') {
     // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
     // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
     // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
-    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [222, 700], [190, 600], [112, 432]], geoMo: 118, texMo: 96, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [115, 440], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330], [48, 205]], geoMo: 118, texMo: 92, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
+    // (29/12/2026, la nationale, nationale.js : 900 m de route et de paysage. Mesuré avant puis après, moyen : la départementale
+    // 261/936 -> 275/943, le bourg 213/1015 -> 233/1049, la rue du Pressoir 207/938 -> 223/970, le stade 168/636 -> 177/664 ;
+    // faible : 121/531 -> 134/549, 97/455 -> 113/482, 107/424 -> 123/451, 76/254 -> 84/275 ; géométries 114,5 -> 119,3 Mo,
+    // textures 93,7 -> 96,8 (l'atlas des enseignes : les panneaux), tampons 131 -> 137 (à l'accueil 88 -> 93), 2 374 -> 2 566 k
+    // sommets, 66 programmes comme avant. Remontés à la marge du banc où la mesure y touchait ; deux vues neuves.
+    // Les allocations : huit mesures avant, 237 à 286 Ko ; huit après, 236 à 370, les mêmes fonctions en tête : 300 -> 380.)
+    moyen: { vues: [[241, 680], [315, 1062], [267, 1180], [210, 1125], [256, 1092], [349, 1575], [189, 749], [257, 921], [248, 1121], [344, 1072], [127, 541], [434, 1775], [214, 768], [187, 899], [160, 699], [303, 1286], [113, 596], [269, 971], [222, 768], [190, 689], [131, 477], [113, 310], [78, 282]], geoMo: 130, texMo: 104, tasMo: 88, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2770, programmes: 68, koImage: 380, construction: 12000 },
+    faible: { vues: [[107, 355], [146, 599], [133, 512], [94, 437], [144, 511], [132, 629], [101, 314], [132, 467], [108, 602], [113, 389], [61, 231], [199, 860], [111, 331], [92, 342], [77, 263], [169, 718], [59, 228], [155, 605], [101, 365], [110, 330], [48, 205], [84, 204], [55, 184]], geoMo: 130, texMo: 100, tasMo: 88, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2770, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -16567,7 +16576,7 @@ if (scenario === 'quartier') {
       let n = 0, c = null;
       while (n++ < 60 * 120 && !(c = Q.cars.find(k => k.rot === 7 * 24 + 10 && k.etat !== 'absent'))) CL.step(1);
       const x0 = c ? c.x : 0, z0 = c ? c.z : 0;
-      log.push([`le car de 10 h 22 apparaît au bout est de la départementale, hors de la vue, dans la voie z = 8,3 (en ${x0.toFixed(0)}, ${z0.toFixed(1)})`, !!c && x0 > 250 && Math.abs(z0 - 8.3) < 0.3]);
+      log.push([`le car de 10 h 22 apparaît au bout est de la départementale, hors de la vue, dans la voie z = 8,3 (en ${x0.toFixed(0)}, ${z0.toFixed(1)})`, !!c && x0 > 250 && Math.abs(z0 - (CL.relief.zRN ? CL.relief.zRN(x0) - 1.7 : 8.3)) < 0.3]); // (29/12/2026 : la nationale tourne dès x = 395)
       // (on le suit de loin : de quoi voir le bourg et le carrefour)
       let ecartVoie = 0, tourne = false, detresse = 0, chocs = 0, double = 0;
       const chocV = () => { for (const v of voit) if (v.cogne || v.detresse > 0) chocs++; };
@@ -16604,7 +16613,7 @@ if (scenario === 'quartier') {
       n = 0;
       while (n++ < 60 * 300 && c.etat !== 'absent') {
         CL.step(1); chocV(); detresse = Math.max(detresse, c.detresse);
-        if (c.sens > 0 && c.dep === 0 && c.x > G.S.x + 12) voie = Math.max(voie, Math.abs(c.z - 11.7));
+        if (c.sens > 0 && c.dep === 0 && c.x > G.S.x + 12) voie = Math.max(voie, Math.abs(c.z - (CL.relief.zRN ? CL.relief.zRN(c.x) + 1.7 : 11.7)));
         xMax = Math.max(xMax, c.x < 1e5 ? c.x : xMax);
       }
       log.push([`il tourne à gauche dans la voie z = 11,7 (à ${voie.toFixed(2)} m de son axe au plus) et disparaît au bout est (vu jusqu'en x = ${xMax.toFixed(0)} ; ${c.etat}, ${c.pourquoi}, à ${J.heureTxt})`, voie < 0.3 && xMax > 440 && c.etat === 'absent' && c.pourquoi === 'au bout']);
@@ -18644,7 +18653,7 @@ if (scenario === 'gps') {
   g3 = await G();
   ok(Math.abs(g3.s / g.s - 2) < 0.05 && !g3.fiche, `le double toucher zoome deux fois (${g.s.toFixed(2)} → ${g3.s.toFixed(2)}) et ne laisse pas de fiche`);
   const bornes = await ev(() => { const g = CL.gps; for (let i = 0; i < 30; i++) g.zoomer(0.5); const s0 = g.s; for (let i = 0; i < 30; i++) g.zoomer(2); const s1 = g.s; g.centrer(9999, -9999, 1); return { s0, s1, cx: g.cx, cz: g.cz, min: g.zoomMin }; });
-  ok(Math.abs(bornes.s0 - bornes.min) < 1e-6 && bornes.s1 === 7 && bornes.cx <= 380 && bornes.cz >= -380, `le zoom est borné (de ${bornes.s0.toFixed(2)}, tout le pays, à ${bornes.s1}) et la carte ne sort pas du pays`);
+  ok(Math.abs(bornes.s0 - bornes.min) < 1e-6 && bornes.s1 === 7 && bornes.cx <= 710 && bornes.cz >= -380 /* (la nationale : 330 m de plus à l'ouest et à l'est, gps.js LOIN_N) */, `le zoom est borné (de ${bornes.s0.toFixed(2)}, tout le pays, à ${bornes.s1}) et la carte ne sort pas du pays`);
   await toucherEl('[data-a="gps-tout"]'); await ev(() => CL.step(2)); await capture('gps-2-pays');
   await toucherEl('[data-a="gps-moi"]'); await ev(() => CL.step(2));
   g = await G();
@@ -18666,7 +18675,7 @@ if (scenario === 'gps') {
   // 4. les lieux : la liste, les catégories, les « reperes » des autres modules (le contrat), la recherche
   await ev(() => { CL.jeu.lieux.essai = { reperes: [{ id: 'essai-pharmacie', nom: 'Pharmacie d\'essai', genre: 'sante', x: 60, z: 22 }, { id: 'essai-stade', nom: 'Stade d\'essai', genre: 'sport', x: 20, z: -20 }, { id: 'essai-drole', nom: 'Genre inconnu', genre: 'bizarre', x: 0, z: 0 }, { id: 'essai-casse', nom: 'Sans place' }] }; CL.gps.liste = null; });
   await toucherEl('[data-a="gps-lieux"]'); await ev(() => CL.step(2));
-  const liste = await ev(() => { const L = CL.gps.lieux, noms = [...document.querySelectorAll('.gps-l b')].map(b => b.textContent); return { n: L.length, lignes: noms.length, chips: [...document.querySelectorAll('.gps-chips button')].map(b => b.textContent), titres: [...document.querySelectorAll('.gps-lieux h3')].map(h => h.textContent), noms, genres: Object.fromEntries(['essai-pharmacie', 'essai-stade', 'essai-drole', 'essai-casse'].map(id => [id, (CL.gps.lieu(id) || {}).genre || null])), horsCarte: L.filter(r => !(r.x >= -380 && r.x <= 380 && r.z >= -380 && r.z <= 380)).map(r => r.nom), doubles: L.length - new Set(L.map(r => r.id)).size }; });
+  const liste = await ev(() => { const L = CL.gps.lieux, noms = [...document.querySelectorAll('.gps-l b')].map(b => b.textContent); return { n: L.length, lignes: noms.length, chips: [...document.querySelectorAll('.gps-chips button')].map(b => b.textContent), titres: [...document.querySelectorAll('.gps-lieux h3')].map(h => h.textContent), noms, genres: Object.fromEntries(['essai-pharmacie', 'essai-stade', 'essai-drole', 'essai-casse'].map(id => [id, (CL.gps.lieu(id) || {}).genre || null])), horsCarte: L.filter(r => !(r.x >= -710 && r.x <= 710 && r.z >= -380 && r.z <= 380)).map(r => r.nom), doubles: L.length - new Set(L.map(r => r.id)).size }; });
   const attendus = ['La maison', 'Le chai', 'Cave du Pressoir', 'Bar Le Cep', 'Restaurant La Treille', 'Épicerie du Bourg', 'Auberge du Moulin', 'Mairie du bourg', 'Le Grand Panier', 'École des Tilleuls', 'Église Saint-Vincent', 'Gare routière des Varennes', 'Solumatic', 'Château des Tourelles', 'Cave coopérative des Coteaux de la Garenne', 'Imprimerie Saint-Vincent', 'Les Caves-Blanches', 'Le Clos des Varennes', 'Les Perrières', 'Rue du Presbytère', 'Pharmacie d\'essai', 'Stade d\'essai'];
   const manquent = attendus.filter(n => !liste.noms.includes(n));
   ok(liste.n >= 60 && !manquent.length && !liste.horsCarte.length && !liste.doubles, `la liste : ${liste.n} lieux (${liste.lignes} lignes), tous dans la carte, sans doublon${manquent.length ? ' ; MANQUENT : ' + manquent.join(', ') : ''}${liste.horsCarte.length ? ' ; hors carte : ' + liste.horsCarte.join(', ') : ''}`);
@@ -20129,6 +20138,124 @@ if (scenario === 'souterrain') {
   }
   }
 }
+if (scenario === 'nationale') {
+  // (29/12/2026) La nationale, des deux côtés, jusqu'au bout du monde (nationale.js ; relief.js NATIONALE ; Teddy : « il faut
+  // que les routes aillent jusqu'au bout en version nationales avec du paysage et quand on arrive au bout ça fait une
+  // cinématique qui nous fait arriver dans l'autre sens [...] Les maisons se rarifient au bout des routes »).
+  // PART=sol (le terrain, la chaussée libre, les maisons de plus en plus rares, le réseau, le registre), route (la conduite
+  // assistée d'un bout à l'autre, dans les deux sens), bout (la cinématique : chaque véhicule, attelé, à pied, à vélo, le
+  // toucher, le mouvement réduit, la sauvegarde), trafic (voitures et car : rien ne surgit ni ne disparaît à vue).
+  // DEFAUT=borne (une boîte sur la chaussée), maison (une maison au bout), file (reposé sur la file de gauche), saut (le
+  // toucher sans effet), laisse (un véhicule laissé, ignoré), remorque (en travers au retour), trafic (les bouts d'avant, x = 440)
+  const DEFAUT = process.env.DEFAUT || '', PART = process.env.PART || '', fait = p => !PART || PART === p;
+  await ev(() => { CL.jouer(); CL.step(60); CL.jeu.minutes = 1440 + 610; CL.step(5); });
+  const dire = r => { for (const [m, c] of r) ok(c, m); };
+  if (fait('sol')) dire(await ev(DEFAUT => {
+    const log = [], J = CL.jeu, col = CL.col, R = CL.relief, N = R.NATIONALE, L = J.lieux.nationale;
+    if (DEFAUT === 'borne') col.boiteC(-500, R.zRN(-500) + 1.8, 0.8, 0.8);
+    if (DEFAUT === 'maison') L.logis.push([-650, R.zRN(-650) + 20]);
+    const sur = []; let ec = 0, saut = 0, y0 = null, pente = 0;
+    for (const s of [-1, 1]) { y0 = null; for (let x = s * 228; Math.abs(x) < 722; x += s * 0.5) { const z = R.zRN(x);
+      for (const v of [-3, -1.85, 0, 1.85, 3]) { if (Math.abs(x) < 355 && s > 0) break; if (col.resoudre({ x, z: z + v }, 0.3, true, R.sol(x, z + v))) sur.push(`${x.toFixed(0)} (${v})`); }
+      const y = R.sol(x, z); if (Math.abs(x) > 232 && (s < 0 || x > 356)) ec = Math.max(ec, Math.abs(y - R.yRN(x))); if (y0 !== null) { saut = Math.max(saut, Math.abs(y - y0)); pente = Math.max(pente, Math.abs(y - y0) / 0.5); } y0 = y; } }
+    log.push([`la chaussée libre d'un bout à l'autre${sur.length ? ' ; SAUF ' + sur.length + ' : ' + sur.slice(0, 6).join(', ') : ''}`, !sur.length]);
+    log.push([`le sol suit le profil (écart ${(ec * 100).toFixed(1)} cm), sans marche (${(saut * 100).toFixed(1)} cm sur 50 cm)`, ec < 0.06 && saut < 0.06]);
+    const NS = [-300, -480, -680, 380, 520, 690].map(x => CL.natureSol(x, R.zRN(x))); log.push([`la nature du sol : ${NS.join(', ')} ; à côté ${CL.natureSol(-480, R.zRN(-480) + 9)}`, NS.every(q => q === 'asphalte') && CL.natureSol(-480, R.zRN(-480) + 9) === 'herbe']);
+    // le terrain dessiné est celui où l'on marche : un rayon vers le bas, sur les bandes et leurs coutures
+    const T3 = []; CL.scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !/^terrain|la chaussée/.test(o.name)) return; const g = o.geometry, A = g.attributes.position, ix = g.index, d0 = g.drawRange.start, d1 = Math.min(ix ? ix.count : A.count, d0 + g.drawRange.count); for (let i = d0; i < d1; i += 3) { const q = [0, 1, 2].map(k => ix ? ix.getX(i + k) : i + k), t = q.flatMap(j => [A.getX(j), A.getY(j), A.getZ(j)]); if (Math.max(Math.abs(t[0]), Math.abs(t[3]), Math.abs(t[6])) > 200) T3.push(t); } });
+    let pire = 0, ou = '', trous = 0; const dessine = (x, z) => { let h = null; for (const t of T3) { if ((t[0] < x && t[3] < x && t[6] < x) || (t[0] > x && t[3] > x && t[6] > x) || (t[2] < z && t[5] < z && t[8] < z) || (t[2] > z && t[5] > z && t[8] > z)) continue; const D = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]); if (Math.abs(D) < 1e-9) continue; const u = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / D, v = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / D; if (u < -1e-5 || v < -1e-5 || u + v > 1.00001) continue; const y = t[1] * u + t[4] * v + t[7] * (1 - u - v); if (h === null || y > h) h = y; } return h; };
+    for (const s of [-1, 1]) for (let k = 0; k < 90; k++) { const x = s * (k < 20 ? (s < 0 ? 231.818 : 355.4545) + (k - 10) * 0.7 : 236 + k * 5.13), z = R.zRN(x) + ((k * 37) % 101 - 50); if (s > 0 && x < 340) continue; const h = dessine(x, z); if (h === null) { trous++; continue; } const d = Math.abs(h - R.terrain(x, z)); if (d > pire) { pire = d; ou = `${x.toFixed(0)}, ${z.toFixed(0)}`; } }
+    log.push([`le terrain dessiné, celui où l'on marche : ${(pire * 100).toFixed(0)} cm au pire (${ou}), ${trous} trou`, pire < 0.12 && !trous]);
+    // de plus en plus rares
+    for (const s of [-1, 1]) { const X = [...new Set(L.logis.filter(q => q[0] * s > 0).map(q => Math.round(Math.abs(q[0]) / 20) * 20))].sort((a, b) => a - b), E = X.slice(1).map((q, i) => q - X[i]); const loin = X[X.length - 1];
+      log.push([`${s < 0 ? 'ouest' : 'est'} : des maisons à ${X.join(', ')} m, plus rien ensuite jusqu'au bout (${N.fin - loin} m)`, N.fin - loin > 120 && X.length >= 4 && E[E.length - 1] >= E[0]]); }
+    const via = (a, b) => J.reseau.itineraire(a, b), t = [[-90, 10, -680], [205, 10, 680]].map(([x, z, b]) => { const p = via({ x, z }, { x: b, z: R.zRN(b) }); return [p.length, Math.max(...p.map(q => q[1] - R.zRN(q[0]))), Math.abs(p[p.length - 1][0] - b)]; });
+    log.push([`le réseau mène aux deux bouts (${t.map(q => q[0] + ' points').join(', ')}), sur la route`, t.every(q => q[0] > 30 && q[1] < 3 && q[2] < 12)]);
+    const vm = CL.velos.ch.midi; let vl = 0; for (let i = 0; i < vm.n; i++) if (vm.X[i] < -235) vl = Math.max(vl, Math.abs(vm.Z[i] - R.zRN(vm.X[i]))); log.push([`les vélos de la nationale restent sur la chaussée (à ${vl.toFixed(1)} m de l'axe au plus)`, vl < 4.2]);
+    const FE = CL.habitants.fenetres.groupes.filter(q => /^nationale/.test(q.nom)); CL.teleporter(-330, R.zRN(-330) + 8, 0); J.minutes = 1440 + 1245; CL.step(45); const fe = FE.reduce((q, g) => q + g.n, 0); J.minutes = 1440 + 610; CL.step(45); log.push([`le soir, ${fe} fenêtres allumées dans ses maisons, le jour ${FE.reduce((q, g) => q + g.n, 0)}`, fe > 4 && FE.every(g => g.n === 0)]);
+    const li = CL.mobilier.liste, i0 = li.findIndex(q => q.rang === 19), n = li.filter(q => q.rang === 19).length; log.push([`le registre : ${n} objets au rang 19, après les autres`, n > 60 && li.slice(i0).every(q => q.rang >= 19)]);
+    const rep = CL.gps.lieux.filter(q => /Chantebrume|Vaudrenelle|Quatre-Vents|Grande-Noue/.test(q.nom)); log.push([`le GPS connaît ${rep.length} lieux de la nationale`, rep.length === 4]);
+    return log;
+  }, DEFAUT));
+  if (fait('route')) for (const [genre, s] of [['van', -1], ['tracteur', 1]]) dire(await ev((genre, s) => {
+    const J = CL.jeu, M = CL.mission, ct = CL.ctrl, R = CL.relief, o = []; J.minutes = 1440 + 610; CL.remonter(genre); const tr = CL.tr, B = CL.bout; B.maj0 = B.maj; B.maj = () => false;
+    for (const sens of [1, -1]) {
+      const a = s < 0 ? -205 : 325, b = s * 686, [x0, x1] = sens > 0 ? [a, b] : [b, a], e = Math.sign(x1 - x0); CL.teleporter(x0, R.zRN(x0) + e * 1.7, e * Math.PI / 2); CL.step(5);
+      const c = { x: x1, z: R.zRN(x1) }, pts = J.reseau.itineraire(tr.pos, c); Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      let t = 0, ch = 0, hors = 0, vm = 0; ct.id = 1; ct.jx = ct.jy = 0;
+      for (let i = 0; i < 60 * 110; i++) { CL.step(1); t++; if (tr.chocVu > 0.15) ch++; const v = (tr.pos.z - R.zRN(tr.pos.x)) * e; if (t > 200 && (v < -0.2 || v > 3.6) && Math.abs(tr.pos.x - x1) > 25) hors++; vm = Math.max(vm, tr.v); if (Math.abs(tr.pos.x - x1) < 9) break; }
+      ct.id = null; CL.step(10); delete M.route; delete M.cible;
+      o.push([`${genre}, conduite assistée, de ${x0} à ${x1} : ${Math.round(t / 60)} s, ${(vm * 3.6).toFixed(0)} km/h, ${ch} choc, hors de sa file ${(hors / 60).toFixed(1)} s`, Math.abs(tr.pos.x - x1) < 12 && !ch && hors < 240]);
+    }
+    B.maj = B.maj0; return o;
+  }, genre, s));
+  if (fait('bout')) {
+    // un arrivant : lancé vers le bout ; ce qui se passe jusqu'à la main rendue
+    await ev(DEFAUT => {
+      const J = CL.jeu, R = CL.relief, B = CL.bout, G = CL.gestes, ct = CL.ctrl;
+      if (DEFAUT === 'saut') Object.defineProperty(B, 'passer', { get: () => false, set() {} });
+      if (DEFAUT === 'laisse') B.w.laisses = () => [];
+      window.arriver = (x0, h, o = {}) => {
+        const p = J.auVolant ? CL.tr : J.joueur, s = Math.sign(x0), zA = o.z || R.zRN; CL.step(2); for (const w of CL.voitures()) if (w.x * s > 560) w.x = -s * 100; /* (personne devant : le banc ne tient pas le volant) */ if (!o.garde) J.vehicules.forEach((q, i) => { if (q.p !== p && Math.abs(q.p.pos.x) > 430) q.p.placer(-60 - i * 6, -120, 0); }); /* (ceux que le banc vient d'y laisser) */
+        if (J.auVolant) { p.placer(x0, zA(x0) + s * (o.v ?? 1.85), h, R.sol(x0, zA(x0))); p.v = o.vit ?? 12; if (CL.attelage.attelee) CL.attelage.aligner(); J.joueur.sync(0, 0); } else CL.teleporter(x0, zA(x0) + s * 2, h);
+        const f0 = B.fois, m0 = CL.mission.etape, u = { plans: 0, noir: 0, camSous: 0, d: 0, duree: 0, n: 0, yMin: 9 }; let der = null;
+        const pousser = () => { if (o.doigt) { ct.id = 1; ct.jx = 0; ct.jy = o.jy ?? 0; } else ct.ky = -1; };
+        for (let i = 0; i < 900; i++) { pousser(); if (!J.auVolant) CL.cam.yaw = h; if (B.fois > f0 && o.toucher && B.t0 > 0.5 && !u.touche) { u.touche = i; dispatchEvent(new PointerEvent('pointerdown')); } CL.step(1); if (B.actif) { u.duree++; if (document.getElementById('fondu').classList.contains('noir')) u.noir++; if (B.plan && B.plan !== der) { der = B.plan; u.plans++; } if (B.plan) u.camSous = Math.max(u.camSous, R.terrain(CL.camera.position.x, CL.camera.position.z) + 0.5 - CL.camera.position.y); } else if (B.fois > f0) break; }
+        if (DEFAUT === 'file' && J.auVolant) p.placer(p.pos.x, 2 * zA(p.pos.x) - p.pos.z, p.h, p.pos.y);
+        if (DEFAUT === 'remorque' && CL.attelage.attelee) CL.attelage.h += 0.5;
+        const pente = (zA(p.pos.x + 1) - zA(p.pos.x - 1)) / 2, H = Math.atan2(-s, -s * pente), d = Math.atan2(Math.sin(p.h - H), Math.cos(p.h - H));
+        u.fois = B.fois - f0; u.x = p.pos.x; u.v = p.v; u.dh = Math.abs(d); u.lat = (p.pos.z - zA(p.pos.x)) * -s; u.y = p.pos.y - R.sol(p.pos.x, p.pos.z); u.etape = CL.mission.etape === m0; u.fov = CL.camera.fov; u.rem = CL.attelage.attelee ? Math.abs(Math.atan2(Math.sin(CL.attelage.h - p.h), Math.cos(CL.attelage.h - p.h))) : 0;
+        // puis on continue : la main est rendue, on roule vers le pays
+        const x1 = p.pos.x; for (let i = 0; i < 90; i++) { pousser(); if (!J.auVolant) CL.cam.yaw = p.h; CL.step(1); } u.suite = (x1 - p.pos.x) * s; u.re = B.actif; ct.ky = 0; ct.id = null; u.g = G.actif; return u;
+      };
+    }, DEFAUT);
+    const juge = (nom, u, o = {}) => ok(u.fois === 1 && u.dh < 0.12 && u.suite > (o.suite ?? 6) && !u.re && !u.g && u.etape && Math.abs(u.y) < 0.3 && u.lat > (o.lat?.[0] ?? 0.9) && u.lat < (o.lat?.[1] ?? 2.9) && u.camSous <= 0.01 && u.rem < 0.1 && u.noir > 8 && (o.plans === undefined ? u.plans === 2 : u.plans === o.plans),
+      `${nom} : ${u.plans} plans, ${(u.duree / 60).toFixed(1)} s, puis on repart (${u.suite.toFixed(0)} m en 1,5 s), dans l'autre sens (${(u.dh * 57.3).toFixed(0)} degrés), à droite de l'axe (${u.lat.toFixed(1)} m), à ${(u.v * 3.6).toFixed(0)} km/h, posé (${u.y.toFixed(2)})${u.rem !== undefined && nom.includes('attel') ? `, la remorque à ${(u.rem * 57.3).toFixed(1)} degrés` : ''}`);
+    const O = -Math.PI / 2, E = Math.PI / 2;
+    await ev(() => CL.remonter('van'));
+    juge('van, ouest', await ev(h => arriver(-672, h), O)); juge('van, est', await ev(h => arriver(672, h), E)); juge('van, ouest, troisième plan', await ev(h => arriver(-672, h), O));
+    { const u = await ev(h => arriver(672, h, { toucher: true }), E); juge('van, un toucher passe le premier plan', u, { plans: 1 }); ok(u.duree < 130, `le toucher abrège : ${(u.duree / 60).toFixed(1)} s`); }
+    juge('van, au doigt, le mode sport', await ev(h => arriver(-660, h, { doigt: true, jy: -1, vit: 20 }), O));
+    juge('van, mouvement réduit : un simple fondu', await ev(h => { CL.bout.calme = true; const u = arriver(672, h); CL.bout.calme = false; return u; }, E), { plans: 0 });
+    juge('van, à travers champs : un simple fondu, sur la route', await ev(h => arriver(-684, h, { v: 22 }), O), { plans: 0 });
+    juge('van, au bout de la levée', await ev(h => arriver(385, h, { z: CL.relief.zLevee, v: 0.35, vit: 8 }), E), { lat: [-0.8, 2.6] });
+    await ev(() => { CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('tracteur'); const t = CL.tr; CL.attelage.poser(t.pos.x, t.pos.z - 9, t.h); CL.mRem.groupe.visible = true; CL.attelage.atteler(t); CL.attelage.aligner(); });
+    juge('tracteur attelé', await ev(h => arriver(-676, h, { vit: 9 }), O), { suite: 5 }); juge('tracteur attelé, au doigt', await ev(h => arriver(676, h, { vit: 9, doigt: true }), E), { suite: 5 });
+    juge('tracteur attelé à la citerne', await ev(h => { CL.mRem.citerne.groupe.visible = true; return arriver(-676, h, { vit: 9 }); }, O), { suite: 5 });
+    await ev(() => { CL.attelage.deteler(); CL.mRem.citerne.groupe.visible = false; CL.attelage.poser(-90, -90, 0); /* (sinon elle reste sur la chaussée) */ CL.tr.v = 0; CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5); { const l = CL.jeu.lieux.tracteur; CL.vehicule('tracteur').p.placer(l.x, l.z, l.h); } });
+    juge('à pied', await ev(h => arriver(-687, h), O), { plans: 0, suite: 1.5, lat: [3, 7] });
+    await ev(() => { const g = CL.gares.find(q => q.x !== undefined); CL.teleporter(g.x + 0.9, g.z, 0); CL.step(5); CL.prendreVelo(CL.veloProche); CL.finirGeste(); CL.step(10); });
+    juge('à vélo', await ev(h => arriver(684, h, { vit: 5 }), E), { plans: 0, suite: 3, lat: [0.9, 3.7] });
+    await ev(() => { CL.tr.v = 0; CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5); const g = CL.GAREES.find(q => Math.abs(q.x + 271) < 12 || Math.abs(q.x - 376) < 12) || CL.GAREES[0]; g.src = CL.sourcesGarees.find(S => S.liste().includes(g)); CL.teleporter(g.x + Math.cos(g.h) * 2.1, g.z - Math.sin(g.h) * 2.1, g.h); CL.step(2); CL.prendreVoiture(g); CL.finirGeste(); CL.step(5); });
+    ok(await ev(() => CL.jeu.auVolant && CL.jeu.veh.genre === 'voiture'), 'au volant d\'une voiture prise');
+    // un tracteur laissé en travers, plus loin : on ne le traverse pas, un fondu, repris avant lui
+    { const u = await ev(h => { const v = CL.vehicule('tracteur').p, z = CL.relief.zRN; v.placer(-712, z(-712) + 1.8, 0.4, CL.relief.sol(-712, z(-712))); { const c = CL.jeu.lieux.van; CL.vehicule('van').p.placer(c.x, c.z, c.h); } const r = arriver(-676, h, { vit: 12, garde: true }); r.d = Math.hypot(v.pos.x - r.x, v.pos.z - z(-712)); const l = CL.jeu.lieux.tracteur; v.placer(l.x, l.z, l.h); return r; }, O); juge('voiture prise, un tracteur laissé au bout', u, { plans: 0 }); }
+    juge('voiture prise, mode sport', await ev(h => arriver(-676, h, { vit: 21 }), O));
+    // pendant la mission 5, la citerne attelée au domaine : la mission ne bouge pas (étape, objectif), elle se reprend
+    { const u = await ev(h => { CL.tr.v = 0; CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5); CL.versMission5(); CL.step(60); CL.remonter('van'); const M = CL.jeu, e = () => JSON.stringify([M.enCoursId, CL.vrac && CL.vrac.etape, CL.vrac && CL.vrac.objectif]); const a = e(); const u = arriver(-672, h); u.memes = a === e(); u.quoi = a; return u; }, O); juge('pendant la mission 5', u); ok(u.memes, `la mission n'a pas bougé (${u.quoi})`); }
+    const sv = await ev(() => { const B = CL.bout, J = CL.jeu; CL.tr.v = 0; CL.step(3); CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('van'); const x = -686, z = CL.relief.zRN(x) - 1.85; CL.tr.placer(x, z, -Math.PI / 2, CL.relief.sol(x, z)); CL.tr.v = 12; CL.ctrl.ky = -1; J.vehicules.forEach((q, i) => { if (q.p !== CL.tr && Math.abs(q.p.pos.x) > 430) q.p.placer(-60 - i * 6, -120, 0); }); let n = 0, ecrit = 0, apres = 0; const garde = () => { const q0 = (CL.SAUVE.partie || {}).quand; const t = performance.now(); while (performance.now() - t < 3) { /* l'heure change */ } return CL.sauver() && CL.SAUVE.partie.quand !== q0 ? 1 : 0; }; for (let i = 0; i < 700; i++) { CL.step(1); if (B.actif) { n++; if (n % 20 === 0) ecrit += garde(); } else if (n) break; } CL.ctrl.ky = 0; apres = garde(); return { n, ecrit, apres }; });
+    ok(sv.n > 60 && sv.ecrit === 0 && sv.apres > 0, `pendant la cinématique (${sv.n} images), rien ne s'enregistre (${sv.ecrit} écriture) ; juste après, si (${sv.apres})`);
+  }
+  if (fait('trafic')) dire(await ev(DEFAUT => {
+    const log = [], J = CL.jeu, R = CL.relief, V = CL.voitures(), cam = CL.camera; J.minutes = 1440 + 610; CL.remonter('van'); if (DEFAUT === 'trafic') for (const [k, v] of [['o', -440], ['e', 440]]) Object.defineProperty(CL.BOUTS, k, { get: () => v, set() {} });
+    // de chaque point de vue, trois minutes de trafic : une voiture ne saute que hors de la vue (au-delà de la brume, ou
+    // derrière la crête) ; elle suit la route, sur sa file
+    let sauts = 0, vus = [], file = 0, cap = 0, haut = 0, passe = 0;
+    for (const x of [100, 330, 500, 688, -230, -420, -688]) {
+      CL.teleporter(x, R.zRN(x) + 9.5, x > 0 ? Math.PI / 2 : -Math.PI / 2); CL.step(3); const av = V.map(v => v.x);
+      for (let i = 0; i < 2400; i++) { CL.step(1); V.forEach((v, k) => { const d = v.x - av[k]; if (Math.abs(d) > 40) { sauts++; for (const q of [v.x, av[k]]) { const l = Math.abs(q - cam.position.x), crete = Math.abs(q) > 830 && Math.abs(cam.position.x) < 720; if (!crete && l < CL.scene.fog.far * 1.35) vus.push(`${q.toFixed(0)} vu de ${cam.position.x.toFixed(0)}`); } } av[k] = v.x;
+        if (Math.abs(v.x) > 240 && Math.abs(v.x) < 800 && !v.dep && (!v.corps || v.corps.mode === 'mene')) { passe++; const lat = v.z - R.zRN(v.x) - (v.sens > 0 ? 1.7 : -1.7); if (Math.abs(lat) > 0.3) file++; const p = (R.zRN(v.x + 1) - R.zRN(v.x - 1)) / 2, H = Math.atan2(v.sens, v.sens * p), dh = Math.atan2(Math.sin(v.mesh.rotation.y - H), Math.cos(v.mesh.rotation.y - H)); if (Math.abs(dh) > 0.05) cap++; if (Math.abs(v.mesh.position.y - R.sol(v.x, v.z)) > 0.05) haut++; } }); }
+    }
+    log.push([`les voitures : ${sauts} tours du monde, ${vus.length} sous les yeux${vus.length ? ' : ' + vus.slice(0, 5).join(' ; ') : ''}`, sauts > 3 && !vus.length]);
+    log.push([`sur la nationale (${passe} relevés) : hors de leur file ${file}, de travers ${cap}, au-dessus ou au-dessous du sol ${haut}`, passe > 2000 && file < passe * 0.01 && cap < passe * 0.01 && !haut]);
+    // le car : il s'en va jusqu'à la crête quand on le regarde ; il vient de derrière elle
+    const Q = CL.quartier, c = Q.cars[0], C = c.C; log.push([`le chemin du car : de x = ${C.X[0].toFixed(0)} à x = ${C.X[C.L].toFixed(0)}, les horaires comptés de ${C.X[C.i0].toFixed(0)} à ${C.X[C.i1].toFixed(0)}`, C.X[0] > 825 && C.X[C.L] > 825 && Math.abs(C.X[C.i0] - 455) < 8 && Math.abs(C.X[C.i1] - 455) < 8]);
+    let car = 0, visible = [], etat = Q.cars.map(k => [k.etat, k.x]); CL.teleporter(560, R.zRN(560) + 14, Math.PI / 2); const w0 = J.minutes = 1440 + 600;
+    for (let i = 0; i < 60 * 330; i++) { CL.step(1); Q.cars.forEach((k, n) => { const [e, x] = etat[n]; if ((e === 'absent') !== (k.etat === 'absent')) { car++; const q = k.etat === 'absent' ? x : k.x, l = Math.abs(q - cam.position.x); if (Q.vu(q, R.zRN(q), CL.scene.fog.far) && Math.abs(q) < 825) visible.push(`${k.etat} en ${q.toFixed(0)}`); } etat[n] = [k.etat, k.x]; }); }
+    log.push([`le car, vu de la nationale pendant ${((J.minutes - w0) / 60).toFixed(1)} h : ${car} apparitions et départs, ${visible.length} sous les yeux${visible.length ? ' : ' + visible.join(' ; ') : ''}`, car > 1 && !visible.length]);
+    return log;
+  }, DEFAUT));
+}
 if (scenario === 'rivesud') {
   // La rive d'en face, le pont des Mariniers, la falaise, la voie verte (rivesud.js ; Teddy, 27/12/2026). Chaque façade est
   // dans une falaise, jamais dans un pré ; le quai, le pont et les voies sont libres ; le réseau passe par le pont ; à pied :
@@ -20166,7 +20293,7 @@ if (scenario === 'rivesud') {
         // 3. le réseau passe par le pont ; le chemin des Caves est raccordé ; le registre
         const via = (a, b) => J.reseau.itineraire(a, b), t1 = via({ x: 47, z: 120 }, { x: -100, z: axe(-100) + 121.4 }), t2 = via({ x: 160, z: 130 }, { x: 290, z: 203 }), pt = t1.filter(q => Math.abs(q[0] - P.x) < 1 && q[1] > za + 20 && q[1] < za + 100).length;
         log.push([`le réseau : de l'avenue au quai par le pont (${pt} points dessus), au chemin des Caves (${t2.length} points)`, pt >= 4 && t2.some(q => q[1] > 190 && q[0] > 200)]);
-        const n18 = L.filter(q => q.rang === 18).length, n16 = L.filter(q => q.rang === 16).length, i0 = L.findIndex(q => q.rang === 18); log.push([`le registre : ${n16} boîtes au rang 16, ${n18} objets au rang 18, au bout`, n16 === 6 && n18 > 25 && L.slice(i0).every(q => q.rang === 18)]);
+        const n18 = L.filter(q => q.rang === 18).length, n16 = L.filter(q => q.rang === 16).length, i0 = L.findIndex(q => q.rang === 18); log.push([`le registre : ${n16} boîtes au rang 16, ${n18} objets au rang 18, au bout`, n16 === 6 && n18 > 25 && L.slice(i0).every(q => q.rang >= 18)]);
         // 4. à pied : le pont, le trottoir, les garde-corps, dessous, l'escalier du sud, les bouts
         const a = marcher(P.x, za + 1, 0, 2600), b = marcher(P.x + 4.3, za + 6, 0, 2600);
         log.push([`à pied, d'une rive à l'autre : par la chaussée (${(a.z - za).toFixed(0)} m, à ${a.y.toFixed(2)}), par le trottoir (${(b.z - za).toFixed(0)} m, à ${b.y.toFixed(2)})`, a.z > P.z1 + 1 && b.z > P.z1 + 1 && Math.abs(a.y - H) < 0.2 && Math.abs(b.y - H) < 0.2]);
@@ -21414,7 +21541,8 @@ if (scenario === 'car') {
     try {
       for (const [sens, h, heure] of [[-1, Math.PI / 2, 9 * 60 + 30], [-1, Math.PI / 2, 12 * 60 + 30]]) {
         J.minutes = 9 * 1440 + heure; CL.step(5);
-        CL.remonter('tracteur'); CL.teleporter(83, 9.4, h); CL.step(30);
+        CL.remonter('tracteur'); for (let k = 0; k < 60 * 120 && Q.cars.some(q => q.etat !== 'absent' && Math.abs(q.x - 83) < 50 && Math.abs(q.z - 10) < 6); k++) CL.step(1); // (29/12/2026 : jamais posé contre un car qui passe)
+        CL.teleporter(83, 9.4, h); CL.step(30);
         const loin = k => (k.x - 83) * -sens;
         let c = null, n = 0;
         while (n++ < 60 * 400 && !c) { CL.step(1); c = Q.cars.find(k => k.etat !== 'absent' && k.sens === sens && loin(k) > 14 && loin(k) < 60) || null; }
@@ -21533,7 +21661,7 @@ if (scenario === 'carfluide') {
     let n = 0; while (c.rot !== 10 && n++ < 600) CL.step(1);
     // (ce que coûte le car : son update, image par image)
     let tU = 0, nU = 0; const u0 = c.update; c.update = function (...a) { const t = performance.now(), r = u0.apply(this, a); tU += performance.now() - t; nU++; return r; };
-    const m0 = J.minutes, T = TF.suivre(c, 60 * 600);
+    let mFin = 0; const m0 = J.minutes, T = TF.suivre(c, 60 * 600, k => { if (!mFin && C.i1 && k.s >= C.i1 - 0.5) mFin = J.minutes; return false; }); // (29/12/2026 : suivi, il va jusqu'à la crête de la nationale ; ses horaires finissent en x = 455 : autocar.js, i1)
     delete c.update; TF.cout = tU / Math.max(1, nU);
     CL.photo();
     // (au virage de l'embranchement, vers la rue des Varennes : le tour de sa caisse, image par image, à moins de 18 m du
@@ -21545,7 +21673,7 @@ if (scenario === 'carfluide') {
       vusV++;
       for (let lz = E[2]; lz <= E[3] + 0.01; lz += 0.5) for (const lx of [E[0], E[1]]) { const px = x + lx * ch + lz * sh, pz = z - lx * sh + lz * ch; if (Math.hypot(px - Jn.x, pz - Jn.z) < 18 && !sur(px, pz)) horsV++; }
     }
-    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L, tQuai: C.TT[C.iQuai], tL: C.TT[C.L], tt: Object.fromEntries(Object.entries(C.morceaux).map(([k, [a, b]]) => [k, C.TT[b] - C.TT[Math.max(0, a - 1)]])) }, rot: c.rot, pourquoi: c.pourquoi, m0, H: c.H, evts: TF.evts, fin: J.minutes, cout: TF.cout, horsV, vusV };
+    return { T, C: { morceaux: C.morceaux, iQuai: C.iQuai, iCede: C.iCede, L: C.L, tQuai: C.TT[C.iQuai], tL: C.TT[C.L], tt: Object.fromEntries(Object.entries(C.morceaux).map(([k, [a, b]]) => [k, C.TT[b] - C.TT[Math.max(0, a - 1)]])) }, rot: c.rot, pourquoi: c.pourquoi, m0, H: c.H, evts: TF.evts, fin: mFin || J.minutes, cout: TF.cout, horsV, vusV };
   });
   const tout = analyser(boucle.T, boucle.C, `la boucle de ${boucle.rot % 24} h 22 (fin : ${boucle.pourquoi})`);
   ok(boucle.T.length > 60 * 60 && boucle.pourquoi === 'au bout', `le car fait toute sa boucle, jusqu'au bout est (${boucle.T.length} images, ${boucle.pourquoi})`);
@@ -21580,6 +21708,7 @@ if (scenario === 'carfluide') {
   // rotation suivante freine en douceur, s'arrête derrière, attend, le double quand la voie d'en face est libre, se rabat
   const double = await ev(() => {
     const J = CL.jeu, Q = CL.quartier, log = [];
+    J.minutes = Math.min(J.minutes, 11 * 60 + 10); // (avant l'heure du suivant : il naissait pendant qu'on pose le van)
     CL.remonter('van'); CL.teleporter(250, 8.3, -Math.PI / 2); CL.step(30); CL.agir(); CL.finirGeste(); CL.step(10);
     CL.teleporter(-99, -55, 0); CL.step(10);
     const van = CL.vehicule('van'), c = Q.cars[0], C = c.C, A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
@@ -23435,7 +23564,7 @@ if (scenario === 'gravite' && process.env.GRAVITE !== 'captures') {
     for (const [g, tr] of Object.entries(V)) {
       if (!tr) continue;
       const dt = 1 / 60, m = { air: 0, haut: 0, v: 0, plonge: 0, cabre: 0, roulis: 0, porte: [9, 0] };
-      tr.colle = false; tr.charge = 0; tr.placer(-330, 8.4, Math.PI / 2);
+      tr.colle = false; tr.charge = 0; tr.placer(-226, 8.4, Math.PI / 2); // (la nationale, 29/12/2026 : à l'ouest de -232 la route tourne et monte)
       for (let i = 0; i < 600; i++) { tr.update(dt, 1, 0, col, [], t += dt); if (tr.air) m.air++; m.haut = Math.max(m.haut, tr.haut); if (i > 20) m.cabre = Math.min(m.cabre, tr.tg); m.porte[0] = Math.min(m.porte[0], tr.porteAv, tr.porteAr); m.porte[1] = Math.max(m.porte[1], tr.porteAv, tr.porteAr); if (tr.pos.x > -150) break; }
       m.v = tr.v;
       for (let i = 0; i < 240 && tr.v > 0.5; i++) { tr.update(dt, -1, 0, col, [], t += dt); m.plonge = Math.max(m.plonge, tr.tg); if (tr.air) m.air++; }

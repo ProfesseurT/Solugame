@@ -3221,6 +3221,34 @@ export const EGLISE = {
    que la tournée. Ce que disent les prospects en livraison : leur fiche (RESTAURATEURS, livraison), sinon ces mots-ci. */
 // Le dernier recours (main.js : secourir) : le véhicule coincé, remis sur la route derrière un fondu. Attelé, aux heures du
 // domaine, Marc est venu donner un coup de main ; sinon, on s'en est sorti tout seul.
+// (29/12/2026) La nationale (nationale.js) : les panneaux (des villes inventées, sans kilométrage), les lieux du GPS, et ce qu'on
+// se dit au bout de la route, après le demi-tour, jamais deux fois de suite la même chose.
+export const NATIONALE_T = {
+  noms: { ouest: 'Route de Chantebrume', est: 'Route de Vaudrenelle', 'ferme-ouest': 'Ferme des Quatre-Vents', 'ferme-est': 'Ferme de la Grande-Noue', eau: "Château d'eau" },
+  panneaux: { est: ['Vaudrenelle', 'toutes directions'], ouest: ['Chantebrume', 'toutes directions'], retour: ['Le Bourg', 'La Garenne'], retourO: ['Le Bourg', 'Le Château'] },
+  bout: {
+    volant: [
+      { qui: '', txt: 'La suite de la route attendra. Les vignes, non.' },
+      { qui: '', txt: "Assez d'horizon pour aujourd'hui, on rentre." },
+      { qui: '', txt: "J'ai fait demi-tour au rond-point d'après. La route est belle, dans ce sens aussi." },
+      { qui: '', txt: "Plus loin, ce n'est plus chez nous. Retour au pays." },
+      { qui: '', txt: "Un peu d'air, et me revoilà." },
+    ],
+    attele: [
+      { qui: '', txt: "Demi-tour chez un collègue, dans sa grande cour. L'attelage est droit, on rentre." },
+      { qui: '', txt: "Avec ça derrière, on ne va pas au bout du monde. Retour au pays." },
+    ],
+    velo: [
+      { qui: '', txt: 'Les mollets disent non. On rentre.' },
+      { qui: '', txt: 'Demi-tour, avec le vent dans le dos cette fois.' },
+    ],
+    pied: [
+      { qui: '', txt: 'À pied, la prochaine ville est bien trop loin. Demi-tour.' },
+      { qui: '', txt: "J'ai assez marché, le bourg est de l'autre côté." },
+    ],
+  },
+};
+
 export const SECOURS = {
   marc: [
     { qui: 'Marc', txt: 'Voilà, je t\'ai dégagé l\'attelage. Tu peux repartir.' },

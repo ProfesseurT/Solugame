@@ -50,6 +50,7 @@ const GENRES = {
 };
 const ORDRE = ['domaine', 'client', 'commerce', 'service', 'sante', 'sport', 'lieu', 'quartier', 'vigne', 'rue'];
 const ZOOM0 = 1.55, ZOOM_MAX = 7, TAILLE = CARTE0 + CARTE1;
+const LOIN_N = 330; // (29/12/2026 : la nationale va plus loin que la carte, des deux côtés : nationale.js)
 const RELIEF = [-830, 790]; // le relief dessiné déborde de la carte (les collines autour, quand on voit tout le pays)
 const A_PIED = 3; // m/s : le pas pressé du doigt (pieton.js), pour l'heure d'arrivée à pied
 const sans = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // (chercher sans les accents)
@@ -334,7 +335,7 @@ export class Gps {
     if (Math.abs(px - this.W / 2) + Math.abs(py - this.H / 2) > 2) this.libre(); // (zoomer au centre en se suivant : on se suit toujours)
     this.cadrer();
   }
-  cadrer() { this.cx = borne(this.cx, -CARTE0, CARTE1); this.cz = borne(this.cz, -CARTE0, CARTE1); this.fondSale = true; }
+  cadrer() { this.cx = borne(this.cx, -CARTE0 - LOIN_N, CARTE1 + LOIN_N); this.cz = borne(this.cz, -CARTE0, CARTE1); this.fondSale = true; }
   libre() { if (this.suivre) { this.suivre = false; this.dom.moi.classList.remove('on'); } }
   centrer(x, z, s) { this.cx = x; this.cz = z; if (s) this.s = borne(s, this.zoomMin, ZOOM_MAX); this.libre(); this.cadrer(); }
   monde(px, py) { return { x: this.cx + (px - this.W / 2) / this.s, z: this.cz + (py - this.H / 2) / this.s }; }
@@ -393,7 +394,7 @@ export class Gps {
       if (d < dmin) { dmin = d; best = r; }
     }
     const w = this.monde(px, py);
-    if (!best && (w.x < -CARTE0 || w.x > CARTE1 || w.z < -CARTE0 || w.z > CARTE1)) return;
+    if (!best && (w.x < -CARTE0 - LOIN_N || w.x > CARTE1 + LOIN_N || w.z < -CARTE0 || w.z > CARTE1)) return;
     this.ouvrirFiche(best || { id: null, nom: TX.point, genre: 'point', x: w.x, z: w.z, sous: '' }, false);
   }
   // la fiche d'un lieu : son nom, la distance par la route, l'heure d'arrivée, « Y aller » ; centrer : la carte va dessus

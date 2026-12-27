@@ -26,7 +26,7 @@
 // leurs boîtes de collision ont vehicule, Collisions.resoudre les saute pour lui).
 // Sans allocation à chaque image : les corps sont faits une fois par véhicule, les listes réutilisées.
 import { angle, borne } from './outils.js';
-import { sol as solEn, autreEtage } from './relief.js';
+import { sol as solEn, autreEtage, zRN } from './relief.js';
 import { natureSol } from './vehicules.js';
 
 const G = 9.81;
@@ -426,7 +426,7 @@ export class Chocs {
   repartir(c) {
     const o = c.src, sx = Math.sin(c.h), cz = Math.cos(c.h);
     if (c.type === 'dep') {
-      if (Math.abs(c.z - 10) > 8) { c.perdu = true; return; }
+      if (Math.abs(c.z - zRN(c.x)) > 8) { c.perdu = true; return; }
       c.sensR = Math.abs(sx) > 0.3 ? Math.sign(sx) : o.sens;
     } else {
       const C = o.C, ox = c.x - sx * c.oc, oz = c.z - cz * c.oc;
@@ -454,8 +454,8 @@ export class Chocs {
     const o = c.src, sx = Math.sin(c.h), cz = Math.cos(c.h), Lr = 2.6;
     let tx, tz, fini;
     if (c.type === 'dep') {
-      const zV = o.voieDe(c.sensR), hb = c.sensR > 0 ? Math.PI / 2 : -Math.PI / 2;
-      tx = c.x + c.sensR * 9; tz = zV;
+      const zV = o.voieDe(c.sensR) + zRN(c.x) - 10, hb = (c.sensR > 0 ? Math.PI / 2 : -Math.PI / 2) - Math.atan((zRN(c.x + 1) - zRN(c.x - 1)) / 2); // (la nationale tourne : relief.js)
+      tx = c.x + c.sensR * 9; tz = o.voieDe(c.sensR) + zRN(tx) - 10;
       fini = Math.abs(c.z - zV) < 0.15 && Math.abs(angle(c.h - hb)) < 0.07;
     } else {
       const C = o.C, ox = c.x - sx * c.oc, oz = c.z - cz * c.oc;

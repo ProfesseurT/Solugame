@@ -29,7 +29,7 @@ import { ROUTE, CHATEAU, CLOS, sol } from './relief.js';
 import { hasard, angle, borne, amortir, versAngle, sorteEcole } from './outils.js';
 import { Tracteur, natureSol } from './vehicules.js';
 import { VELOS as REPLIQUES } from './textes.js';
-import { zLevee, PONT } from './relief.js';
+import { zLevee, PONT, zRN } from './relief.js';
 import { PLAN_S, COURBE_S } from './services.js'; // (les rues neuves : lus dans chemins(), pas au chargement)
 import { PLAN_M } from './midi.js';
 
@@ -1412,7 +1412,7 @@ function chemins() {
       [S.P3[0] - 5, zp, 2.8, 0.45, 3], [xr, zp - 6, 3.2, 0.45, 3], ...fin], { evts: [cede] });
     const M = PLAN_M.ligne.filter((p, i) => i % 2 === 0 || i === PLAN_M.ligne.length - 1).map(p => [p[0], p[1]]), bd = decaler(M, 1.35, 2.4, 0.4).filter(p => p[0] > -86 && p[0] < 1);
     const courbe = decaler(COURBE_S.filter((p, i) => i % 3 === 0), 1.75, 3.2, 0.45).slice(1);
-    C.midi = new Chemin('midi', [[-335, E, 4.3, 0.45], [-164.4, E, 4.3, 0.45, 2.2], [-163.4, 19, 2.0, 0.35, 2.2], [-166.1, 31, 2.0, 0.35, 3], [-166.1, 124.5, 2.0, 0.35], ...arcDe(-157, 126, 9.1, Math.PI, Math.PI / 2, 2.0, 0.35).slice(1),
+    C.midi = new Chemin('midi', [.../* (la nationale tourne à l'ouest de -262 : relief.js zRN) */[-335, -322, -309, -296, -283, -270, -257].map(x => [x, E + zRN(x) - 10, 4.3, 0.45]), [-164.4, E, 4.3, 0.45, 2.2], [-163.4, 19, 2.0, 0.35, 2.2], [-166.1, 31, 2.0, 0.35, 3], [-166.1, 124.5, 2.0, 0.35], ...arcDe(-157, 126, 9.1, Math.PI, Math.PI / 2, 2.0, 0.35).slice(1),
       [-150, 135.2, 2.4, 0.4], [-91, 135.2, 2.4, 0.4], ...bd, [6, 139.7, 3.2, 0.45], [116, 139.7, 3.2, 0.45], ...courbe, [xr, 100, 3.2, 0.45], ...fin], { evts: [cede] });
   }
   // (27/12/2026, rivesud.js) la voie verte : la levée d'un bout à l'autre, dans les deux sens ; et le tour par le pont des
