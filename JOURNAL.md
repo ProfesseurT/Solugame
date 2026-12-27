@@ -1901,3 +1901,15 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 
 **Reste** : jamais essayé sur un vrai téléphone ni dans Safari ; les morceaux de radio, le son des électriques et les voix des chats jamais écoutés ; le palissage et les réponses aux visiteurs du caveau à faire relire par un vigneron ; un demi-tour avec la remorque au fond d'une impasse finit par un fondu.
 
+
+## 27/12/2026 · La rive d'en face, le pont, la falaise, la voie verte
+
+**Demande de Teddy** : retirer les « bosses maison », des maisons de tuffeau seulement dans une falaise, la levée sans goudron en voie cyclable, des caves et des maisons bien mieux faites au pied de la falaise, un pont de type Eiffel vers l'autre rive.
+
+**Fait** : les quinze caves des prés retirées, avec le code qui les modelait ; `rivesud.js` : le pont des Mariniers, trente façades dans la falaise du sud et huit au pied du coteau de l'est, le quai des Troglodytes, le chemin des Caves, la voie verte et quatre cyclistes. La carte et le GPS vont jusqu'à z = 380.
+
+**Trouvé aux essais** : les piliers du pont accrochés en tournant (les poutres reculées de 3,4 m), les platanes sur le bord de la route (l'axe du quai décalé d'un mètre), une treille et des bancs jusqu'à la chaussée.
+
+**Bancs** : rivesud (neuf ; défauts pre, garde, borne : vus), caves (défaut pre : vu), loire, velos, gps, sauvegarde, tousvehicules, apparitions, budget. Plafonds du budget remontés : l'îlot 683 k triangles pour 679 (moyen), la rue du Pressoir 424 pour 423 (faible), le tas 85 Mo pour 84.
+
+**Reste** : pas essayé sur un vrai téléphone ni dans Safari ; pas de mesure de temps par image avant et après.

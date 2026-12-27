@@ -29,6 +29,7 @@ import { ROUTE, CHATEAU, CLOS, sol } from './relief.js';
 import { hasard, angle, borne, amortir, versAngle, sorteEcole } from './outils.js';
 import { Tracteur, natureSol } from './vehicules.js';
 import { VELOS as REPLIQUES } from './textes.js';
+import { zLevee, PONT } from './relief.js';
 import { PLAN_S, COURBE_S } from './services.js'; // (les rues neuves : lus dans chemins(), pas au chargement)
 import { PLAN_M } from './midi.js';
 
@@ -1414,6 +1415,15 @@ function chemins() {
     C.midi = new Chemin('midi', [[-335, E, 4.3, 0.45], [-164.4, E, 4.3, 0.45, 2.2], [-163.4, 19, 2.0, 0.35, 2.2], [-166.1, 31, 2.0, 0.35, 3], [-166.1, 124.5, 2.0, 0.35], ...arcDe(-157, 126, 9.1, Math.PI, Math.PI / 2, 2.0, 0.35).slice(1),
       [-150, 135.2, 2.4, 0.4], [-91, 135.2, 2.4, 0.4], ...bd, [6, 139.7, 3.2, 0.45], [116, 139.7, 3.2, 0.45], ...courbe, [xr, 100, 3.2, 0.45], ...fin], { evts: [cede] });
   }
+  // (27/12/2026, rivesud.js) la voie verte : la levée d'un bout à l'autre, dans les deux sens ; et le tour par le pont des
+  // Mariniers : de l'ouest, à droite sur le pont, la voie du quai jusqu'au bout, le demi-tour, le quai, le pont, à droite vers l'est
+  {
+    const V = (x, v, g = 2.2, d = 0.5, r) => [x, zLevee(x) + v, g, d, r], suite = (a, b, v, g, d) => { const l = [], n = Math.ceil(Math.abs(b - a) / 12); for (let i = 0; i <= n; i++) l.push(V(a + (b - a) * i / n, v, g, d)); return l; }, X = PONT.x, F = 400;
+    C.levee = new Chemin('levee', suite(-F, F, 1.3));
+    C.leveeo = new Chemin('leveeo', suite(F, -F, -1.3));
+    C.pont = new Chemin('pont', [...suite(-F, X - 9, 1.3), V(X - 1.9, 1.5, 1.6, 0.4, 3.5), V(X - 1.9, 110, 1.6, 0.4), V(X - 1.9, 117.6, 1.2, 0.3, 2.4), V(X - 9, 117.2, 0.7, 0.3), ...suite(X - 14, -176, 115.75, 0.6, 0.25),
+      V(-181, 115.9, 0.6, 0.25), V(-183.6, 116.8, 0.6, 0.25, 0.8), V(-181, 117.6, 0.6, 0.25), ...suite(-176, X - 14, 116.75, 0.6, 0.25), V(X - 7, 118.9, 1.0, 0.3), V(X + 1.9, 119.2, 1.2, 0.3, 2.4), V(X + 1.9, 110, 1.6, 0.4), V(X + 1.9, 1.5, 1.6, 0.4, 3.5), ...suite(X + 10, F, 1.3)], { evts: [[X + 1.9, zLevee(X) + 5, 'cede']] });
+  }
   return C;
 }
 
@@ -1456,6 +1466,15 @@ const DEFS = [
     p: { peau: '#d4a373', cheveux: '#151515', coiffure: 'court', barbe: true, tenue: 'veste', matelasse: true, haut: '#8e2a3b', bas: '#2c3038', lunettes: true, taille: 1.0, corpulence: 1.02 } },
   { chemin: 'midi', s0: 380, genre: 'course', couleur: '#f39c12', vc: 7.4, h: [510, 1080], casque: '#f2f0ea', bidon: '#2e86de',
     p: { femme: true, peau: '#ffdbac', cheveux: '#3f2a1c', coiffure: 'queue', tenue: 'gilet', haut: '#2e86de', manches: '#f2efe6', bas: '#1b1c1f', chaussures: '#1b1c1f', lunettes: true, taille: 0.98, corpulence: 0.9 } },
+  // (27/12/2026, après les autres : la voie verte et le pont, rivesud.js)
+  { chemin: 'levee', s0: 260, genre: 'vae', couleur: '#e9e6de', vc: 5.4, h: [500, 1110], casque: '#8e2a3b', sacoche: '#3a4a2a',
+    p: { femme: true, peau: '#f1c27d', cheveux: '#c9c9c9', coiffure: 'carre', tenue: 'veste', matelasse: true, haut: '#3d6a8a', bas: '#3a3f47', lunettes: true, taille: 0.95 } },
+  { chemin: 'leveeo', s0: 330, genre: 'course', couleur: '#8e2a3b', vc: 7.2, h: [510, 1080], casque: '#f1c40f', bidon: '#f2efe6',
+    p: { peau: '#8d5524', cheveux: '#151515', coiffure: 'court', tenue: 'gilet', haut: '#8e2a3b', manches: '#1f1f24', bas: '#1b1c1f', chaussures: '#f2efe6', lunettes: true, taille: 1.01, corpulence: 0.9 } },
+  { chemin: 'pont', s0: 390, genre: 'ville', couleur: '#5a7a5e', vc: 4.6, h: [480, 1170], lumiere: true, panier: 'fleurs',
+    p: { peau: '#e0ac69', cheveux: '#6b4423', coiffure: 'court', barbe: true, tenue: 'veste', matelasse: true, haut: '#c9a23a', bas: '#2c3e50', chapeau: 'bonnet', chapeauC: '#8e2a3b', taille: 1.0 } },
+  { chemin: 'pont', s0: 980, genre: 'vtt', couleur: '#2e86de', vc: 5.2, h: [510, 1080], casque: '#e9e6de',
+    p: { femme: true, peau: '#c68642', cheveux: '#2b1d0e', coiffure: 'queue', tenue: 'pull', haut: '#e84e1b', bas: '#34495e', chaussures: '#e9e6de', taille: 0.93, corpulence: 0.9 } },
 ];
 
 // Le casque, posé sur l'os de la tête d'un personnage (repère de la tête : perso.js, le crâne centré en (0, 0,2, 0,017)) :

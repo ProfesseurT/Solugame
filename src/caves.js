@@ -1,6 +1,5 @@
 // Les caves de tuffeau (Teddy, 27/12/2026 : « Les caves de Tuffeau seront à créer un peu partout et des maisons blanches
-// aussi »). Au pied des coteaux, là où le terrain monte : un pan de roche blanche taillé à la main, son chapeau d'herbe qui
-// rejoint la pente, et dans la roche une entrée. Cinq modèles :
+// aussi »). La maçonnerie d'une entrée, dans une roche déjà là. Cinq modèles :
 //   vigneron  l'arc de pierre, la porte de bois à deux battants, le soupirail
 //   fronton   la façade appareillée, ses pilastres, son fronton triangulaire et son oculus
 //   troglo    l'habitation : une façade blanche, la porte, la fenêtre et ses volets, la cheminée qui sort de l'herbe
@@ -8,16 +7,16 @@
 //   muree     la vieille entrée fermée de moellons, son lierre
 //
 // batirEntree(o, terrain) : une entrée posée n'importe où ({ x, y, z, cap, large }) ; rend ses morceaux et ses collisions.
-// construireCaves(K) : celles du pays (PLACES), la cave qu'on visite aux Caves-Blanches (sa galerie sous le coteau) ;
-// K.autres : des places de plus (la rive de la Loire). CaveVisite : la visite, côté jeu (main.js).
+// construireCaves(K) : la cave qu'on visite aux Caves-Blanches (sa galerie sous le coteau). Les autres sont dans les falaises :
+// rivesud.js ; jamais dans un pré (Teddy, 27/12/2026). CaveVisite : la visite, côté jeu (main.js).
 // Fiche : .claude/rules/caves.md.
 import * as THREE from 'three';
 import { B, C, S, T, MAT, teinter, tournerY, deplacer, indexer, fusion, texturePeinte } from './modeles.js';
 import { Atelier } from './engins.js';
 import { terrain as TERRAIN_, etage } from './relief.js';
-import { hasard, hache, lisse, mix, $ } from './outils.js';
+import { hasard, hache, $ } from './outils.js';
 import { lod, QUARTIER } from './lod.js';
-import { renversable, lier } from './mobilier.js';
+import { lier } from './mobilier.js';
 import { CAVES as TXT } from './textes.js';
 import { BLANCS } from './blancs.js';
 
@@ -25,47 +24,11 @@ const TUF = '#ebe0c6', PIERRE = '#e3dac6', APPUI = '#d9cdb2', TAILLE = '#efe6d3'
 const HERBE = '#8a9a4c', GRAV = '#cfc1a0', VITRE = '#2f3c4f', ALLUMEE = '#4a3a2a', LAMPE = '#ffe1a0', FER = '#25262a', NOIR = '#14110f';
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', DOUELLE = '#6e4227', LIERRE = '#4a5a34';
 
-/* ---------------------------------------------------------------- les places du pays
-   cap : vers où regarde la façade (avant = (sin cap, cos cap)) ; large : la largeur du pan ; haut : celle de la roche.
-   Choisies sur le terrain tel qu'il est (relief.js n'est pas touché), hors des routes, des vignes et du couloir du
-   tremplin. */
-export const PLACES = [
-  // la route de la coopérative, passé les Caves-Blanches
-  { id: 'coop-fronton', modele: 'fronton', x: 38, z: -268.7, cap: 0.01, large: 12, haut: 4.7, devant: 3.3 },
-  // (pas de cave entre x = 48 et 67 : le chemin des vignes de la coopérative, où son tracteur passe, y débouche)
-  { id: 'coop-muree', modele: 'muree', x: 82.6, z: -275.6, cap: 0.4, large: 11, haut: 4.0, devant: 3.2 },
-  // la route de la Garenne, au pied de la colline, et la dernière au bord de la tranchée, avant la tête nord du tunnel
-  { id: 'garenne-troglo', modele: 'troglo', x: 190, z: -126.0, cap: 0, large: 15, haut: 4.8, blanc: true, devant: 4.6 },
-  { id: 'garenne-remise', modele: 'remise', x: 217, z: -124.6, cap: 0, large: 12, haut: 4.9, devant: 4 },
-  { id: 'garenne-vigneron', modele: 'vigneron', x: 239.2, z: -124.6, cap: 0, large: 13, haut: 5.0, devant: 4 },
-  { id: 'garenne-fronton', modele: 'fronton', x: 260, z: -96, cap: 4.71, large: 13, haut: 5.0 },
-  // la tête sud du tunnel, face à la départementale
-  { id: 'tunnel-muree', modele: 'muree', x: 295, z: -1.2, cap: 0, large: 11, haut: 3.9 },
-  { id: 'tunnel-fronton', modele: 'fronton', x: 337, z: -1.2, cap: 0, large: 13, haut: 4.8 },
-  // la route du château
-  { id: 'chateau-remise', modele: 'remise', x: -180, z: -200, cap: 1.18, large: 12, haut: 4.5, outils: true },
-  { id: 'chateau-vigneron', modele: 'vigneron', x: -224, z: -316, cap: 1.96, large: 13, haut: 4.4 },
-  { id: 'chateau-troglo', modele: 'troglo', x: -142.3, z: -328.3, cap: 4.32, large: 14, haut: 4.6 },
-  // le pied des collines : à l'ouest derrière la Croix-Verte, au-dessus des Varennes, à l'est de la rocade
-  { id: 'ouest-troglo', modele: 'troglo', x: -188, z: 132, cap: 1.57, large: 15, haut: 4.6, blanc: true },
-  { id: 'ouest-vigneron', modele: 'vigneron', x: -184, z: 160, cap: 1.57, large: 13, haut: 4.6 },
-  { id: 'nord-fronton', modele: 'fronton', x: 132, z: -200, cap: 0, large: 13, haut: 4.7 },
-  { id: 'rocade-vigneron', modele: 'vigneron', x: 208, z: 116, cap: 3.93, large: 13, haut: 4.8 },
-];
-// (monde.js, cooperative.js : ni arbre des collines, ni balle de foin, ni touffe d'herbe sur une cave ou devant elle ; lu
-// après les tirages, comme aHameau : le tirage du monde ne bouge pas)
-export function aCave(x, z, m = 0) {
-  for (let i = 0; i < PLACES.length; i++) {
-    const P = PLACES[i], dx = x - P.x, dz = z - P.z, si = Math.sin(P.cap), co = Math.cos(P.cap), u = dx * co - dz * si, w = -(dx * si + dz * co);
-    if (Math.abs(u) < P.large / 2 + 3.5 + m && w > -8 - m && w < 12 + m) return true;
-  }
-  return false;
-}
-
 /* ---------------------------------------------------------------- une entrée
    Tout est écrit dans le repère de l'entrée (la façade vers +z, le nu de la roche en z = 0, le sol du seuil à y = 0), puis
    tourné et posé. o : { x, z, cap, y (le sol du seuil ; sans lui, celui du terrain), large, haut, modele, blanc, outils,
-   graine, roche (faux : la falaise existe déjà, on n'en fait que l'entrée) } ; T_ : la hauteur du terrain (x, z).
+   graine }. L'entrée seule : la roche est déjà là (Teddy, 27/12/2026 : « uniquement dans une falaise [...] les bosses "maison"
+   c'est pas possible » : la butte qu'on modelait autour, dans les prés, a été retirée) ; T_ : la hauteur du terrain (x, z).
    Rend { G (ce qui porte son ombre : la roche, la maçonnerie), D (les détails fins), S (les sols), boites ([u, w, l, p] dans
    le repère, posées par poserBoites), y, cheminee, lampes }. */
 const TROU = { vigneron: [2.25, 3.95], fronton: [2.0, 3.3], troglo: [3.3, 3.25], remise: [2.2, 3.75], muree: [1.75, 3.3], visite: [2.15, 3.95] }; // (demi-largeur et hauteur de la maçonnerie)
@@ -81,51 +44,7 @@ export function batirEntree(o, T_ = TERRAIN_) {
   const at = new Atelier(), ad = new Atelier(), as = new Atelier();
   const bois = (g, c) => teinter(g, c, T.bois), feuil = (g, c) => teinter(g, c, T.feuillage);
 
-  /* -- la roche : son chapeau (une grille de hauteurs qui passe sous le terrain en arrière et sur les côtés), son front à
-     facettes percé devant la maçonnerie */
-  if (o.roche !== false) {
-    // (W : la demi-largeur, épaulements compris ; coeur : ce qui est taillé droit autour de la maçonnerie. De chaque côté, la
-    // roche tombe d'un cran, traîne en épaulements bas et longs qui reculent dans la pente, et finit sous l'herbe)
-    const coeur = a + 0.7, H = Math.max(o.haut ?? 4.4, b + 0.75), ep = o.epaules || [1, 1], cote = u => (u < 0 ? 0 : 1);
-    const Ws = [0, 1].map(k => coeur + Math.max(2.2, ((o.large ?? 10) / 2 + 2.2 - coeur) * (0.85 + 0.3 * hh(k, 41)) * ep[k]));
-    const us = []; for (const k of [0, 1]) { const L = [coeur]; for (let t = 1; t < 5; t++) L.push(coeur + (Ws[k] - coeur) * (t + 0.35 * (hh(t, k + 61) - 0.5)) / 5); L.push(Ws[k]); if (k) us.push(...[-0.5, 0, 0.5].map(q => q * a), a, ...L); else us.push(...L.reverse().map(q => -q), -a); }
-    const T0 = [0, 1].map(k => [[0, 1], [0.2, 0.66 + 0.16 * hh(k, 44)], [0.42, 0.44 + 0.2 * hh(k, 45)], [0.6, 0.34 + 0.24 * hh(k, 46)], [0.8, 0.14 + 0.16 * hh(k, 47)], [1, 0]]);
-    const loin = u => Math.max(0, (Math.abs(u) - coeur) / (Ws[cote(u)] - coeur));
-    const prof = u => { const s = loin(u), L = T0[cote(u)]; let n = 1; while (n < L.length - 1 && L[n][0] < s) n++; const [p, q] = [L[n - 1], L[n]]; return s >= 1 ? 0 : p[1] + (q[1] - p[1]) * (s - p[0]) / (q[0] - p[0]); };
-    const recul = u => 3.4 * (0.7 + 0.6 * hh(cote(u), 48)) * Math.pow(Math.min(1, loin(u)), 1.35);
-    const pen = hh(5, 49) < 0.5 ? -1 : 1, bosse = u => 0.4 + 0.42 * (1 + pen * Math.max(-1, Math.min(1, u / coeur))) - 0.4 * Math.min(1, (u / coeur) ** 2); // (la crête penche d'un côté et bombe : jamais une table)
-    const cap = (i, w) => { const p = prof(us[i]), u = us[i], v = Math.max(0, w - recul(u)); return mix(sol(u, Math.max(0, w)) - 0.5, H + bosse(u) + 0.5 * (hh(i, 3) - 0.35) + 0.6 * (hh(i, Math.round(v)) - 0.5) * lisse(v / 3), p) - 0.3 * (v < 0.1 ? 1 : 0) - 0.05 * v - 0.9 * lisse((v - 5) / 8) * p; };
-    const ws = [0]; for (let w = 1.1; w < 17; w += 1.45) { ws.push(w); if (us.every((u, i) => cap(i, w + recul(u)) < sol(u, w + recul(u)) - 0.15)) break; }
-    const P = (i, j) => { const u = us[i], w = ws[j] + recul(u), e = j === 0 ? 0.12 + 0.3 * hh(i, 9) : 0; return [u + (j && Math.abs(u) > coeur + 0.1 ? 0.5 * (hh(i, j + 70) - 0.5) : 0), cap(i, w), -w + (Math.abs(u) <= a + 0.01 ? Math.min(e, 0.2) : e)]; };
-    const face = (p, q, r) => { // une facette du chapeau : de l'herbe, ou de la roche quand elle est raide
-      const ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2], bx = r[0] - p[0], by = r[1] - p[1], bz = r[2] - p[2], nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz) || 1, raide = Math.abs(ny) / l < 0.66;
-      const m = [(p[0] + q[0] + r[0]) / 3, (p[2] + q[2] + r[2]) / 3]; if (Math.max(p[1] - sol(p[0], -p[2]), q[1] - sol(q[0], -q[2]), r[1] - sol(r[0], -r[2])) < -0.02) return; // (tout entière sous le terrain)
-      at.tri(p, q, r, raide ? [ROCHE, ROCHE2, PIERRE][Math.floor(hache(m[0] * 3, m[1] * 3 + gr) * 3)] : HERBE, raide ? T.enduit : T.herbe, [raide ? Math.sign(m[0]) * 0.6 : 0, 1, raide ? 0.2 : 0]);
-    };
-    for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < ws.length - 1; j++) { face(P(i, j), P(i, j + 1), P(i + 1, j)); face(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)); }
-    // le front : des lits à hauteur fixe, rabattus sous le chapeau ; chaque sommet avance plus ou moins
-    const Y = [-9, 0.75 + 0.3 * hh(1, 1), 1.9 + 0.3 * hh(2, 2), b, b + 0.55 + 0.2 * hh(3, 3), 99];
-    const F = (i, k) => { const u = us[i], h = P(i, 0), r = recul(u), bas = Math.min(sol(u, r), sol(u, r - 0.5), sol(u, r - 1)) - 0.35, y = Math.min(h[1], Math.max(bas, Y[k] * (0.45 + 0.55 * prof(u)))), bord = Math.abs(u) <= a + 0.01; return [u, y, y >= h[1] ? h[2] : bord ? 0.16 : -r + (k === 0 ? 0.4 + 0.35 * hh(i, 7) : 0.02 + 0.55 * hh(i, k + 11))]; };
-    for (let i = 0; i < us.length - 1; i++) { const dans = us[i] >= -a - 0.01 && us[i + 1] <= a + 0.01; for (let k = 0; k < 5; k++) { if (dans && k < 3) continue; at.quad(F(i, k), F(i + 1, k), F(i + 1, k + 1), F(i, k + 1), k === 0 ? ROCHE2 : [ROCHE, PIERRE, ROCHE2, TUF][Math.floor(hh(i + 0.5, k + 20) * 4)], T.enduit, [0, 0.1, 1]); } }
-    // l'herbe qui retombe sur l'arête, en languettes inégales
-    for (let i = 0; i < us.length - 1; i++) { const p = P(i, 0), q = P(i + 1, 0), n = q[0] - p[0] > 1.3 ? 2 : 1; for (let k = 0; k < n; k++) { const l = hh(i, k + 86), t0 = Math.max(0, k - 0.3 * l) / n, t1 = Math.min(n, k + 1.3 - 0.3 * l) / n, tm = (k + 0.3 + 0.4 * hh(i, k + 80)) / n, at_ = t => [0, 1, 2].map(m => p[m] + (q[m] - p[m]) * t), A = at_(t0), Bb = at_(t1), M = at_(tm); A[1] += 0.04; Bb[1] += 0.04; A[2] += 0.05; Bb[2] += 0.05; M[1] -= 0.14 + 0.5 * hh(i, k + 82) ** 2; M[2] += 0.13; if (M[1] > sol(M[0], -M[2])) at.tri(A, Bb, M, HERBE, T.herbe, [0, 0.3, 1]); } }
-    // ses boîtes : par tranches de profondeur, là où la roche dépasse le terrain (une pointe seule, au ras de l'herbe : rien)
-    for (let w = 0; w < 17; w += 1.25) {
-      let u0 = Infinity, u1 = -Infinity; const wm = w + 0.62;
-      for (let i = 0; i < us.length; i++) if (wm >= recul(us[i]) && cap(i, wm) > sol(us[i], wm) + 0.25) { u0 = Math.min(u0, us[i] - (i ? 0.3 : 0)); u1 = Math.max(u1, us[i] + (i < us.length - 1 ? 0.3 : 0)); }
-      if (u1 - u0 > 0.65) boites.push([(u0 + u1) / 2, w ? wm : 0.475, u1 - u0, w ? 1.27 : 1.55]);
-    }
-    // des affleurements dans la pente, des éboulis au pied des épaulements
-    for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1, W = Ws[k % 2], haut = k > 3, u = s * (haut ? 1 + (W - 1) * hh(k, 90) : coeur + 0.6 + (W + 0.8 - coeur) * hh(k, 90)), w = haut ? ws[ws.length - 1] * 0.8 + 1.5 * hh(k, 91) : recul(Math.min(W, Math.abs(u)) * s) - 0.7 - 0.8 * hh(k, 91), r = haut ? 0.5 + 0.3 * hh(k, 92) : 0.2 + 0.22 * hh(k, 92), g = S(r, k % 3 ? ROCHE : ROCHE2, 0, 0, 0, 1.4, 0.75, 1, 0); tournerY(g, 6 * hh(k, 93)); deplacer(g, u, sol(u, w) + r * (haut ? -0.15 : 0.1), -w); G.push(teinter(g, k % 3 ? ROCHE : ROCHE2, T.enduit)); }
-    // en haut, des buissons nus et des touffes ; du lierre qui retombe de la lèvre
-    for (let k = 0; k < 3; k++) { const u = (rr() * 2 - 1) * a, r = 0.35 + 0.35 * rr(), c = rr() < 0.5 ? '#6b5a3e' : '#5d6b3a', w = 1.6 + 1.8 * rr(); G.push(feuil(S(r, c, u, H + r * 0.4 - 0.1, -w, 1.25, 0.8, 1, 0), c)); }
-    // (des coulées de lierre, larges en haut, effilochées en bas : jamais la même d'un côté et de l'autre)
-    for (let k = 0; k < 2; k++) {
-      if (hh(k, 51) < 0.25) continue;
-      const s = k ? 1 : -1, u0 = s * (a + 0.45 + 0.5 * hh(k, 52)), n = 3 + Math.floor(3 * hh(k, 53));
-      for (let i = 0; i < n; i++) { const r = 0.46 - 0.06 * i, c = i % 2 ? LIERRE : '#55663c'; G.push(feuil(S(r, c, u0 + (hh(i, k + 54) - 0.5) * 0.7 + s * 0.08 * i, H - 0.35 - 0.42 * i, 0.3, 1.15, 0.8, 0.4, 0), c)); }
-    }
-  } else boites.push([0, 0.1, 2 * a, 1.3]);
+  boites.push([0, 0.1, 2 * a, 1.3]); // (la roche autour : rivesud.js falaise ; aux Caves-Blanches, hameaux.js)
 
   /* -- la maçonnerie : un mur percé d'une arche (l : sa largeur, hp : le départ de l'arc, r : sa flèche), du nu zf au fond zb */
   const zf = 0.42, N = 10;
@@ -246,21 +165,11 @@ export function batirEntree(o, T_ = TERRAIN_) {
 export function poserBoites(col, boites) { for (const q of boites) { const b = col.boiteO(q.x, q.z, q.l, q.p, q.rot); if (q.haut) { b.haut = true; b.relief = true; } if (q.h) b.h = q.h; } }
 
 /* ---------------------------------------------------------------- les caves du pays
-   Cinq secteurs (la route du château, l'ouest, la route de la coopérative, la route de la Garenne, l'est), et ceux
-   des places de plus (K.autres : [nom, places]). Par secteur : la roche et la maçonnerie, toujours dessinées (de loin aussi :
-   un pan de falaise blanche ne doit ni apparaître ni changer de forme en roulant), leurs sols, et les détails fins, de près
-   seulement. */
-const RANG = 16; // (registre du mobilier)
+   Il n'en reste qu'une ici, celle qu'on visite ; les autres sont dans les falaises (rivesud.js). */
 export function construireCaves(K) {
   const { scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe, interieurs, coteau } = K;
   const lieux = { entrees: [], flaques: [], cheminees: [], reperes: [], mobilier: [], visite: null }, groupes = [], boites = [];
-  const neuf = it => { it.rang = RANG; lieux.mobilier.push(it); return it; };
-  const secteurs = [['chateau', p => p.x < -90 && p.z < 0], ['ouest', p => p.x < -90 && p.z >= 0], ['coop', p => p.x >= -90 && p.x < 120], ['garenne', p => p.x >= 120 && p.z < -60], ['est', p => p.x >= 120 && p.z >= -60]].map(([nom, f]) => ({ nom, L: PLACES.filter(f) })); // (petits : hors du champ, un secteur ne coûte rien)
-  for (const [nom, L] of K.autres || []) secteurs.push({ nom, L: L.map((p, i) => {
-    // (roche : false, la falaise est déjà là et n'a pas de trou : l'entrée avancée de sa profondeur, sinon la roche la bouche)
-    const k = p.roche === false ? FOND[p.modele] + 0.12 : 0;
-    return { id: nom + '-' + i, ...p, x: p.x + Math.sin(p.cap) * k, z: p.z + Math.cos(p.cap) * k, autre: true };
-  }) });
+  const secteurs = [{ nom: 'coop', L: [] }];
   const V = coteau && coteau.visite ? visite(coteau.visite) : null;
   if (V) secteurs.find(s => s.nom === 'coop').L.push(V.place);
   const maillage = (liste, nom, ombre) => {
@@ -280,13 +189,6 @@ export function construireCaves(K) {
       if (e.cheminee) lieux.cheminees.push(e.cheminee);
       { const R = P.large / 2 + 2, ex = Math.abs(fz) * R + Math.abs(fx) * 6, ez = Math.abs(fx) * R + Math.abs(fz) * 6; sansHerbe.push([P.x - ex, P.z - ez, P.x + ex, P.z + ez]); }
       if (!P.interieur) { const c = [[-1, 0], [1, 0], [1, 5], [-1, 5]].map(([u, w]) => [P.x + u * (P.large / 2 - 1.4) * fz - w * fx, P.z - u * (P.large / 2 - 1.4) * fx - w * fz]); plan.push({ t: 'p', pts: c }); }
-      // une habitation : sa boîte aux lettres, au bord de la cour (renversable)
-      if (P.modele === 'troglo') {
-        const u = 4.6, w = -4.4, bx = P.x + u * fz - w * fx, bz = P.z - u * fx - w * fz, y = TERRAIN_(bx, bz), it = neuf(renversable('boite', bx, bz)), cb = ['#2f5d50', '#8e2a3b', '#2f4a6b'][lieux.mobilier.length % 3];
-        const PT = (v, h, d, c, dy) => B(v, h, d, c, bx + fx * dy[0], y + dy[1], bz + fz * dy[0], P.cap);
-        G.push(...it.geos(PT(0.08, 1.05, 0.08, '#4a3324', [0, 0.52]), PT(0.42, 0.3, 0.27, cb, [-0.015, 1.15])), ...it.abattant(bx + fx * 0.15, y + 1.0, bz + fz * 0.15, fz, -fx, 1.75, PT(0.42, 0.3, 0.03, cb, [0.135, 1.15]), PT(0.3, 0.025, 0.015, '#d9cdb2', [0.155, 1.2])));
-        const q = [bx - 0.2, bz - 0.2, bx + 0.2, bz + 0.2]; it.differee(q); boites.push({ q });
-      }
     }
     // (les plages de ce qu'on renverse : mobilier.js retrouve ses sommets dans le maillage fusionné)
     const plages = []; let n0 = 0;

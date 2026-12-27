@@ -29,9 +29,9 @@ Le port : la cale pavée, un perré, des escaliers, une gabare à voile carrée,
 
 `VieLoire` (main.js) : `rouler(tr, dt)`, appelé au sud de z = 228 seulement : l'eau freine, la gerbe, le son `plouf`, la secousse ; à la borne on s'arrête, la marche arrière en sort toujours. Attelé : remorque.js `heurte` arrête aussi quand un coin du plateau passe la borne (en reculant). `maj` : le bruit d'eau, les bateaux qui se balancent.
 
-## Les caves
+## La rive d'en face, le pont, la voie verte (27/12/2026)
 
-`PLACES_CAVES` : treize emplacements `{ x, y, z, cap, large }`, neuf dans la falaise du sud (hors d'atteinte), quatre au pied du coteau de l'est (on y va). Des bouches sombres provisoires y sont posées : `sansBouches: true` à l'appel de `construireLoire` (monde.js) les retire.
+Tout est dans `src/rivesud.js` (fiche `rivesud.md`) ; relief.js en porte le terrain (`SUD`, `quaiS`, `bordS`, `frontS`, `ySud`, `PONT`, `surPont`). On traverse : `profondeur(x, z, y)` rend 0 à qui est au-dessus de l'eau (le tablier). Au-delà des maisons, des deux côtés, la chaussée de la levée est du stabilisé ocre entre deux filets de gravier (`terrainLoire`).
 
 ## La carte
 
@@ -45,4 +45,4 @@ La primitive `{ t: 'e', c, pts }` de `plan` : un polygone de couleur (l'eau, l'�
 
 Moyen, 1280 x 720 : le domaine 193/547 puis 209/602, le stade 146/490 puis 163/574, la Croix-Verte 208/679 puis 224/759, le Midi 145/535 puis 158/617, les Coteaux 250/1092 puis 265/1143 ; la route de la Levée 135/559. Faible, 390 x 844 : le domaine 81/254 puis 90/288, le stade 62/181 puis 73/236, la Croix-Verte 102/357 puis 112/412, le Midi 67/199 puis 78/252 ; la levée 58/232. Sommets 2 096 puis 2 215 k, géométries 106,1 puis 109,7 Mo, un programme de plus (l'eau). Le terrain : dix blocs d'herbe et de sable, et la roche des deux falaises en un seul maillage.
 
-(27/12/2026, à la fusion) `PLACES_CAVES` est branché sur caves.js (`autres`), les bouches provisoires retirées (`sansBouches`) ; chaque place a son modèle ; `decor` : hors d'atteinte. Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore libres dans `HABITANTS`).
+Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore libres dans `HABITANTS`).

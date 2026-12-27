@@ -823,8 +823,26 @@ export function yRampe(x, z) {
 export const surRampe = (x, z, m = 0) => { for (const xr of LEVEE.rampes) if (Math.abs(x - xr) < LEVEE.rampe + m && z > LEVEE.zR - 10 && z < zAxe(x) - LEVEE.demi) return true; return false; };
 // la falaise du coteau de l'est (au pied du coteau de Solumatic) et celle de la rive d'en face : leur hauteur
 export const falaiseE = x => 9.5 * cloche(x, 204, 316, 16) * (0.86 + 0.14 * Math.sin(x / 9));
-export const falaiseS = x => 13 + 2.2 * Math.sin(x / 47 + 1) + 1.1 * Math.sin(x / 17);
-export const LIT = { z0: BORD + 64 * PAS, z1: BORD + 80 * PAS, zE: 190, vF: 124 };
+export const falaiseS = x => 17.2 + 2.3 * Math.sin(x / 47 + 1) + 1.1 * Math.sin(x / 17);
+export const LIT = { z0: BORD + 64 * PAS, z1: BORD + 80 * PAS, zE: 190, vF: 134 };
+/* La rive d'en face, où l'on va depuis le pont (Teddy, 27/12/2026 : « tu vas mettre un pont aussi pour atteindre l'autre
+   coté ») : un quai à la hauteur de la levée (LEVEE.h), au pied de la falaise ; à chaque bout la falaise s'avance jusqu'au
+   fleuve et le ferme. Tout en v, compté depuis l'axe de la levée. quaiS : 1 le long du quai, 0 à ses bouts ; bordS : le haut
+   du perré ; piedS : le pied de la falaise ; frontS : le nu de la roche dessinée (rivesud.js), trois mètres devant. */
+export const SUD = { x0: -205, x1: 215, eau: 108, gue: 105.6, roche: 3.2 };
+export const quaiS = x => cloche(x, SUD.x0 - 30, SUD.x1, 30);
+export const bordS = x => mix(110, 114.4, quaiS(x));
+export const piedS = x => mix(111.5, LIT.vF + 1.4 * Math.sin(x / 31), quaiS(x));
+export const frontS = x => piedS(x) - SUD.roche * quaiS(x);
+export const ySud = x => mix(0.4, LEVEE.h, quaiS(x));
+/* Le pont des Mariniers (rivesud.js), dans l'axe de la rampe des Mariniers, de la levée au quai d'en face : tout droit, à
+   plat. demi : la demi-largeur de la chaussée ; bord : celle du tablier, trottoirs compris ; culee : jusqu'où descend le
+   massif de pierre du nord. Un étage (sol, plus bas : TABLIER) : qui est sous `dessous` passe dessous. */
+export const PONT = { x: 43.7, demi: 3.0, bord: 5.2, y: 4.44, dessous: 2.4, culee: 13.6 };
+PONT.z0 = zAxe(PONT.x) + 4.25; PONT.z1 = zAxe(PONT.x) + 114.5;
+export const surPont = (x, z, y, m = 0) => Math.abs(x - PONT.x) < PONT.bord + m && z > PONT.z0 - m && z < PONT.z1 + m && !(y < PONT.dessous);
+// (le tablier du pont : qui vient par en bas, sur la grève, reste sur la grève)
+etage({ x0: PONT.x - PONT.bord, x1: PONT.x + PONT.bord, z0: PONT.z0, z1: PONT.z1, sol: (x, z, y) => (y < PONT.dessous ? null : PONT.y) });
 {
   const L = LEVEE, X = [];
   for (let i = 0; i <= GRAND.n; i++) { X.push(BORD + i * PAS); if (i >= 40 && i < 76) X.push(BORD + (i + 1 / 3) * PAS, BORD + (i + 2 / 3) * PAS); }
@@ -840,7 +858,7 @@ export const LIT = { z0: BORD + 64 * PAS, z1: BORD + 80 * PAS, zE: 190, vF: 124 
     const cale = v => enCale ? Math.max(-2.6, L.h - C.pente * Math.max(0, v - C.v0)) : null;
     const l = [[LIT.z0, null], ...[148, 152, 156, 163, 170, 177, 184].map(z => [z, nord(z)]), [LIT.zE, enR ? yRampe(x, LIT.zE) : Hc], [LIT.zE + 0.7, enR ? yRampe(x, LIT.zE + 0.7) : Hc > 0.05 ? 0.5 : 0], [197, enR ? yRampe(x, 197) : 0]];
     for (const [z, h] of [[tN - 8.9, 0], [tN - 5.5, L.h * 0.40], [tN - 2.4, L.h * 0.76], [tN, L.h]]) l.push([z, enR ? yRampe(x, z) : h]);
-    for (const [v, h] of [[-L.demi, L.h], [-L.demi + 0.6, L.h], [L.demi - 0.6, L.h], [L.demi, L.h], [L.tete, L.h], [L.pied, 0.2], [19 + e * 0.35, -0.35], [23 + e, L.eau], [27 + e, L.eau - L.gue], [35 + e, -2.2], [44 + e, -2.6], [100, -2.6], [108, L.eau], [112, 0.5], [LIT.vF, 1.3], [LIT.vF + 0.9, falaiseS(x)], [LIT.vF + 11, falaiseS(x) + 3]]) l.push([A + v, (v < 90 ? cale(v) : null) ?? h]);
+    for (const [v, h] of [[-L.demi, L.h], [-L.demi + 0.6, L.h], [L.demi - 0.6, L.h], [L.demi, L.h], [L.tete, L.h], [L.pied, 0.2], [19 + e * 0.35, -0.35], [23 + e, L.eau], [27 + e, L.eau - L.gue], [35 + e, -2.2], [44 + e, -2.6], [100, -2.6], [SUD.eau, L.eau], [bordS(x), ySud(x)], [piedS(x), ySud(x)], [piedS(x) + 0.9, falaiseS(x)], [piedS(x) + 11, falaiseS(x) + 3]]) l.push([A + v, (v < 90 ? cale(v) : null) ?? h]);
     l.push([LIT.z1, null]);
     return l;
   };
@@ -866,18 +884,20 @@ export function terrainL(x, z) {
 const dansCale = x => x > LEVEE.cale.x0 && x < LEVEE.cale.x1;
 export const zGue = x => dansCale(x) ? zAxe(x) + LEVEE.cale.v0 + (LEVEE.h - LEVEE.eau + LEVEE.gue) / LEVEE.cale.pente : zGreve(x) + 4;
 // la profondeur de l'eau sous un point (0 : au sec)
-export const profondeur = (x, z) => z < 236 ? 0 : Math.max(0, LEVEE.eau - terrain(x, z));
+// (y : la hauteur de qui demande ; sur le pont, au sec)
+export const profondeur = (x, z, y) => z < 236 || y > LEVEE.eau + 1.6 ? 0 : Math.max(0, LEVEE.eau - terrain(x, z));
 // ce que la Loire réserve : ni arbre des collines ni balle de foin (à part de reserve : le tirage du monde n'en sait rien)
 export const aLoire = (x, z, m = 0) => z > (x > 140 && x < 182 ? 136 : Math.abs(x) < 200 ? 168 : 186) - m && z < zAxe(x) + LIT.vF + 9 + m;
 // la nature du sol : l'enrobé clair entre ses rives pavées, les rampes et la cale pavées, la grève ; SOLS_L : les cours
 export const SOLS_L = [];
-function chausseeL(x, z) {
+function chausseeL(x, z, y) {
+  if (surPont(x, z, y)) return Math.abs(x - PONT.x) < PONT.demi ? 'asphalte' : 'paves';
   for (let i = SOLS_L.length - 1; i >= 0; i--) { const c = SOLS_L[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; }
   if (surRampe(x, z)) return z > LEVEE.zR - 4 ? 'paves' : null;
   const v = z - zAxe(x), a = Math.abs(v);
   if (dansCale(x) && v > 2.6 && v < 46) return 'paves';
   if (a < LEVEE.demi) return x < LEVEE.x0 - 5 || x > LEVEE.x1 + 5 ? 'gravier' : a < 2 ? 'asphalte' : 'paves';
-  return v > 19 && v < 40 ? 'gravier' : null;
+  return (v > 19 && v < 40) || (v > 100 && v < 109) ? 'gravier' : null;
 }
 
 // Le terrain lui-même (et où l'on pose les arbres) : les triangles mêmes du terrain dessiné ; sous la voûte du tunnel de
@@ -924,11 +944,20 @@ export const LARGE = VERGE - 0.8; // demi-largeur de la chaussée et de ses bas-
 export const COUR = [[-10, -14, 10, 0.5], [-3.6, -30, 3.6, -14]];
 export const SORTIE = { x: 0, z: 0, nx: 0, nz: 0 };
 // (la Loire : on y entre jusqu'aux genoux, zGue ; un véhicule s'y arrête de même)
-export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r); }
+export function permis(x, z, r = 0) { return x * x + z * z < (MONDE - r) * (MONDE - r) && (z < 236 || z < zGue(x) - r || surPont(x, z, undefined, 0.5) || rive(x, z, r)); }
+// (la rive d'en face : de l'eau aux genoux au pied de la falaise)
+const rive = (x, z, r) => x > SUD.x0 - 20 + r && x < SUD.x1 + 20 - r && z > zAxe(x) + SUD.gue && z < zAxe(x) + piedS(x) - r;
 export function ramener(x, z, r) {
   const d = Math.hypot(x, z) || 1, k = (MONDE - r - 0.01) / d, S = SORTIE;
   if (d >= MONDE - r) { S.x = x * k; S.z = z * k; S.nx = -x / d; S.nz = -z / d; } else { S.x = x; S.z = z; S.nx = 0; S.nz = -1; }
-  if (S.z > 236 && S.z >= zGue(S.x) - r) {
+  if (S.z > 236 && !permis(S.x, S.z, r)) {
+    const A = zAxe(S.x), dp = S.x - PONT.x;
+    if (Math.abs(dp) < PONT.bord + 2 && S.z > PONT.z0 + 12 && S.z < PONT.z1 - 10) { S.nx = dp > 0 ? -1 : 1; S.nz = 0; S.x = PONT.x - S.nx * (PONT.bord + 0.45); return Math.max(0, Math.hypot(S.x - x, S.z - z)); } // (le bord du pont)
+    if (S.z > A + 66) { // (la rive d'en face : la falaise, l'eau, ses deux bouts)
+      const xs = Math.max(SUD.x0 - 19.99 + r, Math.min(SUD.x1 + 19.99 - r, S.x)), a = zAxe(xs) + SUD.gue + 0.01, b = zAxe(xs) + piedS(xs) - r - 0.01;
+      if (xs !== S.x) { S.nx = xs > S.x ? 1 : -1; S.nz = 0; } else S.nz = S.z < a ? 1 : -1;
+      S.x = xs; S.z = Math.max(Math.min(a, b), Math.min(b, S.z)); return Math.max(0, Math.hypot(S.x - x, S.z - z));
+    }
     // au bord de l'eau : tout droit vers la berge ; sorti de la cale par le côté (ses murs l'empêchent), on y revient
     const zb = zGue(S.x) - r - 0.01, C = LEVEE.cale, c = S.x <= C.x0 ? C.x0 : C.x1;
     if (S.z - zb > 1.5 && Math.abs(S.x - c) < 1.5 && S.z < zGue((C.x0 + C.x1) / 2) - r) { S.nx = c === C.x0 ? 1 : -1; S.nz = 0; S.x = c + S.nx * 0.01; }
@@ -956,7 +985,7 @@ export function chaussee(x, z, y) {
   if (x > 40 && x < 330 && z > -130 && z < 12 && !(y > GARENNE.etage) && (surGarenne(x, z, 0.1) || sousVoute(x, z) || dansTranchee(x, z))) return 'asphalte'; // la route de la Garenne, son tunnel, ses tranchées
   if (x > BOITE_C.x0 && x < BOITE_C.x1 && z > BOITE_C.z0 && z < BOITE_C.z1) { const c = chausseeC(x, z); if (c) return c; } // (la coopérative)
   { const c = chausseeH(x, z); if (c) return c; } // (les hameaux : hameaux.js)
-  if (z > LEVEE.zR - 10) { const c = chausseeL(x, z); if (c) return c; } // (la levée, ses rampes, la cale, la grève : loire.js)
+  if (z > LEVEE.zR - 10) { const c = chausseeL(x, z, y); if (c) return c; } // (la levée, ses rampes, la cale, la grève : loire.js)
   if (x > 50 && x < 178 && z > 33 && z < 136) { const c = chausseeB(x, z); if (c) return c; } // (le Clos du Bourg : clos.js)
   if (x > -3 && x < 45 && z > 13.4 && z < 111) for (let i = SOLS_I.length - 1; i >= 0; i--) { const c = SOLS_I[i]; if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return c[4]; } // (l'îlot des Vendangeurs : ilot.js)
   if (x > 184 && x < 326 && z > -112 && z < 80) { const c = chausseeZ(x, z); if (c) return c; } // (Solumatic aux Coteaux, le jardin du Presbytère : monde.js)

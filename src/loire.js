@@ -12,16 +12,15 @@
 // - le port : le perré, la cale pavée, les escaliers, les bateaux de Loire (toues cabanées, gabare, fûtreaux) ;
 // - la Loire : une seule matière (MAT_LOIRE), son courant, le ciel de l'heure (les uniformes de ciel.js), la rive d'en face
 //   reflétée par calcul (ni miroir ni passe de plus) ; les bancs de sable, l'île, les épis ;
-// - la rive d'en face, un décor : la falaise de tuffeau, ses maisons blanches, le bois au-dessus.
 //
 // construireLoire(K) (monde.js, à la suite des quartiers) : les outils de faubourgs.js (outilsQuartier), son propre tirage au
-// sort, ce qu'on renverse au rang 15 du registre. Rend { lieux (lieux.loire), reseau, groupes }. PLACES_CAVES : où creuser les
-// caves de tuffeau (caves.js). VieLoire (main.js) : les bateaux qui dansent, la gerbe d'eau et le frein de qui entre dans le
+// sort, ce qu'on renverse au rang 15 du registre. Rend { lieux (lieux.loire), reseau, groupes }. Les caves,
+// le pont et la rive d'en face : rivesud.js.
 // fleuve. Des noms inventés pour le village ; aucun fait, aucune date, aucune hauteur de crue.
 import * as THREE from 'three';
 import { B, C, S, teinter, deplacer, tournerY, toit, fusion, indexer, T, MAT, MAT_SOL, UNI, BRUIT, SOLEIL, GLSL_BRUME, icosa } from './modeles.js';
 import { Atelier } from './engins.js';
-import { dalle, terrain, LEVEE, LIT, SOLS_L, zLevee, zGreve, zGue, yRampe, falaiseE, falaiseS, profondeur } from './relief.js';
+import { dalle, terrain, LEVEE, LIT, SOLS_L, zLevee, zGreve, zGue, yRampe, falaiseE, quaiS, PONT, profondeur } from './relief.js';
 import { hasard } from './outils.js';
 import { lod } from './lod.js';
 import { plaque4 } from './hameaux.js';
@@ -30,14 +29,6 @@ import { outilsQuartier, MURS, PLAQUE } from './faubourgs.js';
 const { TUF, PIERRE, APPUI, MOELLONS, NEUFS, ARD, VITRE, ENR, GRAV, GRAV2, PAVE, TERRE, BOIS, BOIS2, BOIS_CLAIR, FER, HAIE } = MURS;
 const CHAUX = '#f1ebdf', BLANC = '#efe7d6', TAILLE = '#efe6d3', PAVES = '#a89c88', CLAIR = '#8f8a80', SABLE = '#d9c79c', SABLE_H = '#a8946c', HERBE = '#87994c', GOUDRON = '#2f2a26';
 export const NOMS = { quartier: 'La Levée', route: 'Route de la Levée', cale: 'La cale du Passeur', port: 'Le port des Mariniers', loire: 'La Loire', relais: 'Au Relais des Mariniers', passeur: 'La maison du Passeur', varenne: 'La Varenne', rampeO: 'Rampe des Carriers', rampeC: 'Rampe des Mariniers', rampeE: 'Rampe du Château d\'Eau' };
-
-/* Où creuser les caves (caves.js, l'autre lot) : x, y (le seuil), z (le nu de la roche), cap (la direction de l'ouverture : PI
-   vers le nord, 0 vers le sud), large (la place). Neuf sur la falaise d'en face, quatre au pied du coteau de l'est, où l'on va. */
-const MODELES_S = ['muree', 'vigneron', 'troglo', 'troglo', 'vigneron', 'fronton', 'muree', 'fronton', 'vigneron'], MODELES_E = ['vigneron', 'fronton', 'muree', 'troglo']; // (les modèles : caves.js ; roche : la falaise est déjà là)
-export const PLACES_CAVES = [
-  ...[[-168, 6], [-121, 5], [-83, 7], [-36, 6], [4, 5], [52, 7], [93, 5], [137, 6], [184, 5]].map(([x, large], i) => ({ modele: MODELES_S[i], roche: false, decor: true, x, y: 1.3, z: +(zLevee(x) + LIT.vF + 0.1).toFixed(2), cap: Math.PI, large })),
-  ...[[224, 5], [246, 6], [270, 5], [294, 6]].map(([x, large], i) => ({ modele: MODELES_E[i], roche: false, x, y: 0.5, z: LIT.zE + 0.7, cap: 0, large })),
-];
 
 /* ---------------------------------------------------------------- le terrain (les triangles mêmes de relief.js, terrainL) */
 // les lignes de LIT (relief.js), par leur numéro
@@ -52,18 +43,19 @@ function terrainLoire(scene, ORDRE) {
     if (k >= 1 && k < L_R0 && rampe) return [PAVES, T.petitsPaves, true];
     if (k >= 1 && k < L_TETE && mur) return [MOELLONS[0], T.moellon, true];
     if (k === L_TETE) return bouche ? [GRAV2, T.gravier, true] : dans(x, -152, 150) ? [PAVE, T.gravier, true] : [HERBE, T.herbe];
-    if (k === L_R0 + 1) return route ? [CLAIR, T.enrobe, true] : [GRAV2, T.gravier, true];
-    if (k === L_R0 || k === L_R0 + 2) return route ? [PAVES, T.petitsPaves, true] : [HERBE, T.herbe];
+    // (au-delà des maisons, la voie verte : du sable de Loire stabilisé entre deux filets de pierre, sans goudron ; rivesud.js)
+    if (k === L_R0 + 1) return route ? [CLAIR, T.enrobe, true] : ['#d6bf90', T.enduit, true];
+    if (k === L_R0 || k === L_R0 + 2) return route ? [PAVES, T.petitsPaves, true] : [GRAV2, T.gravier, true];
     if (x > cale.x0 && x < cale.x1 && k >= L_R1 && k < 26) return k === L_R1 ? [PAVES, T.petitsPaves, true] : [PAVE, T.paves, true];
     if ((dans(x, cale.x0 - 0.4, cale.x0) || dans(x, cale.x1, cale.x1 + 0.4)) && k > L_R1 && k < 26) return [MOELLONS[1], T.moellon, true];
     if (k === L_TS && dans(x, -64, 36)) return [MOELLONS[2], T.moellon, true]; // (le perré du port)
     if (k === L_R1 && dans(x, -64, 36)) return [GRAV2, T.gravier, true];
     if (k < L_ZE || (k >= L_ZE + 1 && k < L_PIED + 1)) return [HERBE, T.herbe];
-    if (k === L_ZE) return falaiseE(x) > 1 ? [BLANC, T.pierre, true] : [HERBE, T.herbe];
+    if (k === L_ZE) return falaiseE(x) > 1 && x > 219 && x < 317 ? [BLANC, T.pierre, true] : [HERBE, T.herbe];
     if (k === L_PIED + 1) return [SABLE, T.gravier];
     if (k < L_RIVE - 1) return [SABLE_H, T.gravier];
-    if (k === L_RIVE - 1) return [SABLE, T.gravier];
-    if (k === L_RIVE) return ['#7f9046', T.herbe];
+    if (k === L_RIVE - 1) return quaiS(x) > 0.5 ? [MOELLONS[2], T.moellon, true] : [SABLE, T.gravier]; // (le perré du quai d'en face)
+    if (k === L_RIVE) return [HERBE, T.herbe];
     if (k === L_F0) return [BLANC, T.pierre, true];
     return ['#6f7a45', T.herbe];
   };
@@ -144,15 +136,15 @@ void main() {
   ciel = mix(ciel, vec3(lum) * 1.12, 0.35 * smoothstep(0.35, 0.7, texture(tBruit, R.xz / (R.y + 0.25) * 0.11 + t * 0.002).g) * uMeteo.w);
   ciel = ciel * (1.0 + 0.9 * nuit) + vec3(0.012, 0.02, 0.042) * nuit; // (la nuit, le fleuve garde la clarté du ciel)
   // ce qu'elle voit de la rive : la hauteur où le rayon touche la falaise (au sud) ou la levée (au nord)
-  float axe = 224.0 + 7.0 * sin(p.x / 150.0), dz = R.z > 0.0 ? axe + 118.0 - p.y : p.y - axe - 6.0, u = dz / max(abs(R.z), 0.02), hr = -1.0 + R.y * u, xr = p.x + R.x * u;
+  float axe = 224.0 + 7.0 * sin(p.x / 150.0), dz = R.z > 0.0 ? axe + 122.0 - p.y : p.y - axe - 6.0, u = dz / max(abs(R.z), 0.02), hr = -1.0 + R.y * u, xr = p.x + R.x * u;
   float flou = 1.2 + dz * 0.045;
   if (R.z > 0.0) {
-    float hf = 13.0 + 2.2 * sin(xr / 47.0 + 1.0), roche = smoothstep(1.2 - flou, 2.4 + flou, hr);
+    float hf = 17.2 + 2.3 * sin(xr / 47.0 + 1.0), roche = smoothstep(-0.6 - flou, 0.6 + flou, hr);
     vec3 rive = mix(vec3(0.20, 0.23, 0.12), vec3(0.80, 0.74, 0.62), roche);
     rive = mix(rive, vec3(0.17, 0.17, 0.12), smoothstep(hf - flou, hf + flou, hr));
     ciel = mix(ciel, rive * lum * 1.05, (1.0 - smoothstep(hf + 9.0, hf + 15.0, hr)) * 0.86 * (1.0 - smoothstep(330.0, 520.0, abs(xr))));
     // la nuit, les fenêtres des maisons d'en face
-    float lf = abs(mod(xr + 60.0, 41.0) - 20.5); ciel += vec3(1.0, 0.6, 0.25) * nuit * smoothstep(3.0, 0.4, lf) * smoothstep(1.0, 3.0, hr) * smoothstep(11.0, 5.0, hr) * 0.32 * step(abs(xr), 230.0);
+    float lf = abs(mod(xr + 60.0, 41.0) - 20.5); ciel += vec3(1.0, 0.6, 0.25) * nuit * smoothstep(3.0, 0.4, lf) * smoothstep(4.0, 6.0, hr) * smoothstep(13.0, 8.0, hr) * 0.32 * step(abs(xr), 230.0);
   } else {
     float ville = step(abs(xr), 150.0), ht = 4.4 + ville * smoothstep(-0.4, 0.3, sin(xr * 0.19) + 0.6 * sin(xr * 0.43)) * 5.5;
     vec3 rive = mix(vec3(0.19, 0.22, 0.11), vec3(0.72, 0.68, 0.58), smoothstep(4.0, 5.2, hr));
@@ -280,7 +272,7 @@ export function construireLoire(K) {
   function route() {
     const libre = (x, m = 0) => LEVEE.rampes.every(r => Math.abs(x - r) > 8 + m) && (x < LEVEE.cale.x0 - 1.5 - m || x > LEVEE.cale.x1 + 1.5 + m);
     // côté fleuve : les bornes de pierre (là où il n'y a pas le parapet du port), les platanes, les réverbères
-    for (let x = -176; x <= 172; x += 8) { if (x > -66 && x < 38) continue; en(x); const z = zLevee(x) + 3.35; H.G.push(C(0.15, 0.2, 0.75, 7, PIERRE, x, Y + 0.36, z), S(0.155, PIERRE, x, Y + 0.72, z, 1, 0.6, 1, 0)); boite(x - 0.2, z - 0.2, x + 0.2, z + 0.2, false, 0.8); }
+    for (let x = -176; x <= 172; x += 8) { if ((x > -66 && x < 38) || Math.abs(x - PONT.x) < 6.6) continue; en(x); const z = zLevee(x) + 3.35; H.G.push(C(0.15, 0.2, 0.75, 7, PIERRE, x, Y + 0.36, z), S(0.155, PIERRE, x, Y + 0.72, z, 1, 0.6, 1, 0)); boite(x - 0.2, z - 0.2, x + 0.2, z + 0.2, false, 0.8); }
     for (let x = -152, i = 0; x <= 156; x += 19, i++) { const xa = x + (rr() - 0.5) * 3; if (!libre(xa, 1) || [-52, 24, 96].some(e => Math.abs(xa - e) < 3.2)) continue; en(xa); arbre('platane', xa, zLevee(xa) + (xa > -66 && xa < 38 ? 3.2 : 5.2), 9.5 + rr() * 2, 3.4); }
     for (let k = -6; k <= 5; k++) { const x = k * 26 + (k ? 4 : 5.9); if (!libre(x)) continue; en(x); reverbere(x, zLevee(x) + 3.6, 0, -1, Y); /* contre le parapet : on fait demi-tour au large */ }
     // le parapet du port, ouvert à la cale et aux escaliers ; les bancs face au fleuve, à travers ses ouvertures
@@ -454,7 +446,7 @@ export function construireLoire(K) {
     // les vergers de la varenne, en rangs, et une haie de saules têtards le long du fossé
     for (const [x0, x1, z0] of [[-146, -124, 190], [62, 84, 178], [100, 118, 184]]) for (let x = x0; x <= x1; x += 7.3) for (const z of [z0, z0 + 7.2]) { en(x); arbre('fruitier', x + rr(), z + rr(), 4 + rr(), 1.6); }
     for (const x of [-92, -70, 124, 140]) { en(x); tetard(x, 187 + rr() * 3); }
-    for (const [x, v, h] of [[-140, 17, 4.6], [-128, 18.4, 5], [-104, 17.4, 4.4], [-72, 18, 5], [44, 17.6, 5], [56, 18.6, 4.4], [122, 18, 5], [136, 17.2, 4.6], [151, 18.3, 5]]) { en(x); tetard(x, zLevee(x) + v, h); }
+    for (const [x, v, h] of [[-140, 17, 4.6], [-128, 18.4, 5], [-104, 17.4, 4.4], [-72, 18, 5], [57, 18.6, 4.4], [122, 18, 5], [136, 17.2, 4.6], [151, 18.3, 5]]) { en(x); tetard(x, zLevee(x) + v, h); }
     for (const [x, v] of [[-182, 20], [-158, 21], [148, 21.5], [176, 20], [196, 19]]) arbre('peuplier', x, zLevee(x) + v, 15 + rr() * 3, 1.9);
     // des touffes de roseaux au bord
     for (let i = 0; i < 46; i++) { const x = -175 + rr() * 350; if ((x > -66 && x < 16) || (x > 60 && x < 122)) continue; en(x); const z = zGreve(x) - 0.4 + rr() * 1.6, y = terrain(x, z); for (let k = 0; k < 4; k++) { const h = 0.9 + rr() * 0.7; H.D.push(feuillage(B(0.05, h, 0.05, '#b39a5e', x + (rr() - 0.5) * 1.1, y + h / 2, z + (rr() - 0.5) * 0.7, rr()), '#b39a5e')); } }
@@ -498,28 +490,11 @@ export function construireLoire(K) {
     // un héron sur l'épi, des mouettes sur le sable, un cormoran sur son pieu : immobiles
     { const x = -119, z = zl(-119) + 35; G.push(C(0.02, 0.02, 0.6, 4, '#4a4a42', x, LEVEE.eau + 0.55, z), S(0.2, '#8f98a3', x, LEVEE.eau + 1.0, z, 0.8, 0.8, 1.6), C(0.04, 0.06, 0.6, 5, '#c9ced4', x, LEVEE.eau + 1.35, z + 0.25), S(0.08, '#c9ced4', x, LEVEE.eau + 1.68, z + 0.3), B(0.03, 0.03, 0.24, '#c8a13a', x, LEVEE.eau + 1.67, z + 0.48)); }
     for (let i = 0; i < 14; i++) { const x = [-96, 36, -14][i % 3] + (br() - 0.5) * 24, z = zl(x) + [63, 58, 88][i % 3] + (br() - 0.5) * 3, y = LEVEE.eau + 0.42; G.push(S(0.14, '#f4f4f0', x, y + 0.2, z, 1.7, 0.9, 0.9), S(0.075, '#f4f4f0', x + 0.2, y + 0.35, z), B(0.3, 0.05, 0.12, '#9aa3ad', x - 0.12, y + 0.24, z)); }
-    /* -- la rive d'en face : le pied de la falaise, ses maisons blanches, le bois du coteau */
-    const F = LIT.vF, maison = (x, w, d, h, mur, dv = 0, ard = 0) => {
-      const z = zl(x) + F - 5.4 - dv, y = 0.9; G.push(B(w, h, d, mur, x, y + h / 2, z), ...toit(w, d, d * 0.5, ARD[ard % 3], x, y + h, z, false, { mur, egout: 0.35, rive: 0.2, ep: 0.2 }), B(0.8, 2.6, 0.7, APPUI, x + w / 2 - 0.7, y + h + d * 0.42, z));
-      const n = Math.max(2, Math.round(w / 2.8)); for (let e = 0; e < (h > 4.5 ? 2 : 1); e++) for (let k = 0; k < n; k++) { const u = x - w / 2 + (k + 0.5) * w / n, p = !e && k === 1; G.push(B(p ? 1.1 : 0.85, p ? 2.1 : 1.25, 0.08, p ? BOIS2 : br() < 0.34 ? '#4a3a2a' : VITRE, u, y + (p ? 1.05 : 1.7 + e * 2.7), z - d / 2 - 0.03)); if (!p) for (const s of [-1, 1]) G.push(B(0.42, 1.25, 0.06, ['#6f8f9a', '#8a8f9a', '#4f6f5f'][ard % 3], u + s * 0.66, y + 1.7 + e * 2.7, z - d / 2 - 0.03)); }
-    };
-    [[-190, 9, 6, 3.1, CHAUX], [-148, 10, 6.4, 5.6, TUF], [-137, 7.5, 6, 3, CHAUX], [-104, 9, 6.2, 5.4, CHAUX], [-60, 11, 6.4, 3.2, TUF], [-49.4, 8, 6, 5.5, CHAUX], [-18, 9.5, 6, 3.1, CHAUX], [22, 10, 6.4, 5.7, TUF], [32.4, 8, 6, 3, CHAUX], [73, 12, 6.6, 5.8, CHAUX], [114, 9, 6, 3.1, TUF], [160, 10, 6.2, 5.5, CHAUX], [206, 9, 6, 3.1, CHAUX]].forEach(([x, w, d, h, c], i) => maison(x, w, d, h, c, (i % 3) * 1.1, i));
-    // la falaise : des bancs de roche plus clairs, des contreforts, des plis (le plan du terrain seul était trop lisse)
-    for (let x = -330, i = 0; x < 330; x += 11 + br() * 9, i++) { const w = 3.5 + br() * 7, hf = falaiseS(x), h = (hf - 2.2) * (0.5 + br() * 0.42), e = 0.5 + br() * 0.9; if (PLACES_CAVES.some(p => p.cap > 1 && Math.abs(p.x - x) < p.large / 2 + w / 2 + 0.5)) continue; const c = ['#efe6d3', '#e3dac6', '#ebe0c6'][i % 3]; G.push(teinter(B(w, h, e * 2, c, x, 1.2 + h / 2, zl(x) + F + 0.7), c, T.pierre)); }
-    for (let x = -330; x < 330; x += 15.5) for (const k of [0.36, 0.7]) G.push(teinter(B(15.6, 0.35, 0.8, '#d9cdb2', x, 1.2 + (falaiseS(x) - 1) * k, zl(x) + F + 0.35 + k * 0.5, -Math.atan(7 / 150 * Math.cos(x / 150))), '#d9cdb2', T.pierre));
-    // la lisière du bois au-dessus, et des broussailles au pied
-    for (let x = -330, i = 0; x < 330; x += 19, i++) { const x1 = x + br() * 9, z = zl(x1) + F + 3.5 + br() * 7; planter(['charme', 'erable', 'chene'][i % 3], x1, terrain(x1, z) - 0.2, z, 5 + br() * 3, { R: 3.2, loin: true }); }
-    for (let i = 0; i < 66; i++) { const x = -330 + br() * 660, h = 11 + br() * 6, z = zl(x) + F + 8 + br() * br() * 52, e = ['chene', 'charme', 'erable', 'peuplier'][i % 4]; planter(e, x, terrain(x, z) - 0.2, z, e === 'peuplier' ? h * 1.1 : h * 0.8, { R: e === 'peuplier' ? 1.9 : 3.8, loin: true }); }
-    // (en attendant les caves de caves.js : une bouche sombre dans la roche ; à retirer quand il les creuse)
-    const bouches = []; for (const p of PLACES_CAVES) { const s = Math.cos(p.cap), l = Math.min(3, p.large * 0.5), b = [B(l, 2.3, 0.3, '#2a241d', p.x, p.y + 1.15, p.z + s * 0.02), C(l / 2, l / 2, 0.3, 10, '#2a241d', p.x, p.y + 2.3, p.z + s * 0.02, 'z')]; for (const g of b) bouches.push(teinter(g, '#2a241d', T.lisse)); }
-    if (!K.sansBouches) G.push(...bouches);
     for (const g of G) if (g.attributes.uv) g.deleteAttribute('uv');
     // (deux maillages : les bancs, l'île et les épis ; la rive d'en face. Ni ombre portée, ni détail : on ne les voit que du bord)
     const geo = indexer(fusion(G.map(g => { const q = g.index ? g.toNonIndexed() : g; if (q.attributes.uv) q.deleteAttribute('uv'); if (!q.attributes.aMat) teinter(q, '#ffffff'); return q; })), true), m = new THREE.Mesh(geo, MAT);
-    m.name = 'la rive d\'en face'; m.receiveShadow = false; m.renderOrder = ORDRE.bati; m.matrixAutoUpdate = false; geo.computeBoundingSphere(); scene.add(m); lieux.rive = m;
-    // la falaise de l'est arrête qui vient par en bas
-    lieux.falaise = { z0: LIT.zE - 0.4 };
-    for (let x = 206; x < 330; x += 8) if (falaiseE(x + 4) > 1.5) boite(x, LIT.zE - 0.4, x + 8, LIT.zE + 0.75);
+    m.name = 'les bancs de sable'; m.receiveShadow = false; m.renderOrder = ORDRE.bati; m.matrixAutoUpdate = false; geo.computeBoundingSphere(); scene.add(m); lieux.rive = m;
+    lieux.falaise = { z0: LIT.zE + 2.3 }; // (le nu de la roche du coteau de l'est : rivesud.js)
   }
 
   /* ================================================================ la carte : la Loire en bleu, les sables, la levée */
@@ -572,7 +547,7 @@ export class VieLoire {
   // tr : le véhicule qu'on conduit, juste après son pas de conduite. Il freine d'autant plus que l'eau monte devant lui, jamais
   // quand il en ressort ; la gerbe à l'entrée, puis des éclaboussures sous les roues
   rouler(tr, dt) {
-    const fx = Math.sin(tr.h), fz = Math.cos(tr.h), s = tr.v < 0 ? -1 : 1, e = 1.5, pa = profondeur(tr.pos.x + fx * e * s, tr.pos.z + fz * e * s), pr = profondeur(tr.pos.x - fx * e * s, tr.pos.z - fz * e * s), av = Math.abs(tr.v), p = Math.max(pa, pr);
+    const fx = Math.sin(tr.h), fz = Math.cos(tr.h), s = tr.v < 0 ? -1 : 1, e = 1.5, y = tr.pos.y, pa = profondeur(tr.pos.x + fx * e * s, tr.pos.z + fz * e * s, y), pr = profondeur(tr.pos.x - fx * e * s, tr.pos.z - fz * e * s, y), av = Math.abs(tr.v), p = Math.max(pa, pr);
     if (p < 0.02) { this.dedans = false; return; }
     if (tr.pos.y > LEVEE.eau + 1.2) return; // (en l'air, au-dessus)
     if (p > 0.1) tr.chocVu = 0; // (l'eau qui l'arrête : ni bruit de tôle ni dégât)
@@ -587,7 +562,7 @@ export class VieLoire {
     this.t += dt; const b = this.L.bateaux;
     if (cam.z > 90 && b.visible) { b.position.y = Math.sin(this.t * 0.9) * 0.025 + Math.sin(this.t * 0.53 + 1) * 0.02; b.updateMatrix(); b.matrixWorldNeedsUpdate = true; }
     if (!joueur || joueur.pos.z < 236 || (this.tP -= dt) > 0) return;
-    if (joueur.v > 0.4 && profondeur(joueur.pos.x, joueur.pos.z) > 0.04) { this.tP = 0.75 / Math.max(1, joueur.v); this.son.jouer('clapot'); for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; this.goutte(joueur.pos.x + Math.sin(a) * 0.2, joueur.pos.z + Math.cos(a) * 0.2, Math.sin(a) * 0.9, 0.8 + Math.random() * joueur.v * 0.4, Math.cos(a) * 0.9, 0.34); } }
+    if (joueur.v > 0.4 && profondeur(joueur.pos.x, joueur.pos.z, joueur.pos.y) > 0.04) { this.tP = 0.75 / Math.max(1, joueur.v); this.son.jouer('clapot'); for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; this.goutte(joueur.pos.x + Math.sin(a) * 0.2, joueur.pos.z + Math.cos(a) * 0.2, Math.sin(a) * 0.9, 0.8 + Math.random() * joueur.v * 0.4, Math.cos(a) * 0.9, 0.34); } }
     else if (profondeur(joueur.pos.x, joueur.pos.z + 5) > 0) { this.tP = 1.6 + Math.random() * 2.4; this.son.jouer('clapot'); } else this.tP = 0.4;
   }
 }

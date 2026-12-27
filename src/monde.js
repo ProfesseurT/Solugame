@@ -3,7 +3,7 @@
 // Le décor fixe est fusionné par quartiers (et par secteurs au loin) : l'élagage hors champ
 // et hors de la zone d'ombre ne dessine que ce qui sert.
 import { blancDe, HABITATIONS } from './blancs.js'; // les maisons blanches
-import { construireCaves, aCave } from './caves.js'; // les caves de tuffeau, celle qu'on visite
+import { construireCaves } from './caves.js'; // les caves de tuffeau, celle qu'on visite
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
@@ -21,7 +21,8 @@ import { construireFaubourgs } from './faubourgs.js'; // (26/12/2026) les faubou
 import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville : la rue des Hauts, les Hauts du Bourg, la Garenne
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireCroix } from './croix.js'; // (28/12/2026) le faubourg de la Croix : l'entrée de ville, au nord de la départementale, de l'allée du domaine au calvaire
-import { construireLoire, raccorderLoire, PLACES_CAVES } from './loire.js'; // (27/12/2026) la Loire, la levée et ses maisons, la varenne
+import { construireRiveSud } from './rivesud.js'; // (27/12/2026) le pont, la rive d'en face et sa falaise, la voie verte
+import { construireLoire, raccorderLoire } from './loire.js'; // (27/12/2026) la Loire, la levée et ses maisons, la varenne
 import { construireIlot, noeud } from './ilot.js'; // (28/12/2026) l'îlot des Vendangeurs : la rue des Sarments, la rue de la Serpette, la médiathèque, la place de l'Échiquier
 import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
 import { construireServices } from './services.js'; // les services de la commune : la place du Marché, la rocade est, la station, les secours, la maison de santé, le stade
@@ -42,7 +43,7 @@ import { naturelle, forme, sol, terrain, dalle, activerDalles, avantRoute, proch
 export { SOLEIL };
 export const BRUME = '#efb68a';
 export const ECH = 1.5; // pixels par mètre sur le fond de la mini-carte
-export const CARTE0 = 380, CARTE1 = 340; // le fond de la mini-carte va de -380 à 340 m (x et z) : la zone de jeu, la route du château, la zone d'activités, le tunnel de la Garenne
+export const CARTE0 = 380, CARTE1 = 380; // le fond de la mini-carte va de -380 à 340 m (x et z) : la zone de jeu, la route du château, la zone d'activités, le tunnel de la Garenne
 const TUF = '#ebe0c6', ARD = '#5d626e', ARD2 = '#686d78';
 
 /* Le site de Solumatic (Teddy, 27/11/2026 : « y'a une route qui fait le tour du bureau avec des arbres de l'autre côté de la
@@ -3809,7 +3810,7 @@ export function* construireMonde(scene, col, opts) {
       if (y === 0 && dansEntrepot(x, z, 0)) continue;
       // de même ceux de la route de la Garenne, de ses tranchées et du dessus de son tunnel (relief.js, tunnel.js)
       if (dansGarenne(x, z, 1)) continue;
-      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4) || aCave(x, z) || aLoire(x, z, 2))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
+      if (colline && (aHameau(x, z) || aFaubourg(x, z) || aRocade(x, z, 4) || aNord(x, z) || aCoteaux(x, z, 4) || aLoire(x, z, 2))) continue; // (de même ceux du hameau du coteau, hameaux.js, et des faubourgs, faubourgs.js)
       // de même, le peuplier à l'est de l'entrée de l'allée du domaine : une remorque qui y entre en venant du bourg
       // passe à l'intérieur du virage (mission 3)
       if (t === 'peuplier' && z === -3.5 && x > -86 && x < -76) continue;
@@ -3880,7 +3881,7 @@ export function* construireMonde(scene, col, opts) {
     if (Math.abs(z - 10) < 30 || naturelle(x, z) < 2) continue;
     const rot = rnd() * 6.28;
     // (sa boîte, posée une fois les herbes semées : on la traversait, 09/12/2026)
-    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !aLoire(x, z, 4) && !presMaison(x, z, 4) && !aCave(x, z, 2) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
+    if (!reserve(x, z, 4) && !aHameau(x, z, 4) && !aFaubourg(x, z, 4) && !aRocade(x, z, 6) && !aNord(x, z, 4) && !aCoteaux(x, z, 6) && !aLoire(x, z, 4) && !presMaison(x, z, 4) && !dansZA(x, z, 6) && !dansGarenne(x, z, 4)) { bati.push(C(0.78, 0.78, 1.25, 12, '#d6b058', x, sol(x, z) + 0.72, z, 'z', rot)); plusTard.push(() => col.boiteO(x, z, 1.5, 1.2, rot)); }
   }
 
   // panneaux routiers (dessinés en code dans l'atlas, transparents autour de la forme)
@@ -5079,9 +5080,10 @@ export function* construireMonde(scene, col, opts) {
   // (28/12/2026) l'îlot des Vendangeurs (ilot.js : le prolongement du centre, à la place de la huitième vigne ; son propre tirage au sort)
   const ilot = construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (27/12/2026) les caves de tuffeau, au pied des coteaux (caves.js ; celle qu'on visite aux Caves-Blanches)
-  const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau, autres: [['loire', PLACES_CAVES]] });
+  const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau });
   // (27/12/2026) la Loire, la varenne et la levée (loire.js ; le terrain : relief.js, LIT ; son propre tirage au sort)
-  const loire = construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel, sansBouches: true });
+  const loire = construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel });
+  construireRiveSud({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE }, loire);
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de

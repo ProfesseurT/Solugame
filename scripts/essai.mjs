@@ -231,6 +231,7 @@
 //             sans choc) ; à pied (la cour, la cuverie par sa grande porte, ses murs, une cuve, le hangar) ; les trajets du
 //             tracteur de la CUMA dégagés ; la vie à 10 h (cavistes, passerelle, chariot et palettes, le tracteur qui part
 //             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
+//   rivesud   la rive d'en face, le pont des Mariniers, la falaise, la voie verte (PART=pied ou conduite : une moitié)
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
 //             montent et s'assoient (visibles), son conducteur en tenue ; l'emprunter, le conduire au clavier et en conduite
 //             assistée, en descendre, y remonter ; un autre car reprend la ligne ; mode WTF : le voler (le conducteur tombe,
@@ -5843,7 +5844,9 @@ if (scenario === 'budget') {
     // (28/12/2026 : l'îlot des Vendangeurs, de sa bouche, vers le sud : la rue des Sarments)
     ['ilot', 19.2, 26, 0],
     // (28/12/2026 : la route de la Levée, du port, vers l'est : loire.js)
-    ['levee', -40, 222, Math.PI / 2]];
+    ['levee', -40, 222, Math.PI / 2],
+    // (27/12/2026 : le quai des Troglodytes, sur la rive d'en face, vers le pont : rivesud.js)
+    ['quai', -60, 342.6, Math.PI / 2]];
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
@@ -5890,8 +5893,8 @@ if (scenario === 'budget') {
     // 90/288, le stade 62/181 -> 73/236, la Croix-Verte 102/357 -> 112/412, le Midi 67/199 -> 78/252, l'îlot 72/238 ->
     // 84/285, la levée 58/232. Géométries 106,1 -> 109,7 Mo, textures 86,4 -> 89,4, tampons 120 -> 124 (à l'accueil 78 ->
     // 81), 2 096 -> 2 215 k sommets, 62 -> 63 programmes. Remontés à la marge du banc.)
-    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [213, 679], [190, 600]], geoMo: 118, texMo: 96, tasMo: 84, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
-    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [113, 423], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330]], geoMo: 118, texMo: 92, tasMo: 83, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
+    moyen: { vues: [[241, 680], [271, 937], [232, 1076], [210, 1125], [234, 1018], [349, 1575], [189, 648], [257, 856], [224, 1041], [315, 983], [103, 479], [434, 1775], [183, 697], [187, 899], [131, 637], [303, 1286], [113, 596], [269, 971], [222, 700], [190, 600], [112, 432]], geoMo: 118, texMo: 96, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 68, koImage: 300, construction: 12000 },
+    faible: { vues: [[107, 328], [146, 599], [116, 512], [94, 437], [115, 440], [132, 629], [88, 270], [132, 467], [108, 559], [113, 389], [61, 231], [199, 860], [94, 288], [92, 342], [63, 228], [169, 718], [59, 228], [155, 605], [101, 325], [110, 330], [48, 205]], geoMo: 118, texMo: 92, tasMo: 88, tamponsMo: 138, tamponsAccueilMo: 88, sommetsK: 2400, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
   for (const [pal, w, h, tel] of [['moyen', 1280, 720, false], ['faible', 390, 844, true]]) {
@@ -18392,7 +18395,7 @@ if (scenario === 'gps') {
   g3 = await G();
   ok(Math.abs(g3.s / g.s - 2) < 0.05 && !g3.fiche, `le double toucher zoome deux fois (${g.s.toFixed(2)} → ${g3.s.toFixed(2)}) et ne laisse pas de fiche`);
   const bornes = await ev(() => { const g = CL.gps; for (let i = 0; i < 30; i++) g.zoomer(0.5); const s0 = g.s; for (let i = 0; i < 30; i++) g.zoomer(2); const s1 = g.s; g.centrer(9999, -9999, 1); return { s0, s1, cx: g.cx, cz: g.cz, min: g.zoomMin }; });
-  ok(Math.abs(bornes.s0 - bornes.min) < 1e-6 && bornes.s1 === 7 && bornes.cx <= 340 && bornes.cz >= -380, `le zoom est borné (de ${bornes.s0.toFixed(2)}, tout le pays, à ${bornes.s1}) et la carte ne sort pas du pays`);
+  ok(Math.abs(bornes.s0 - bornes.min) < 1e-6 && bornes.s1 === 7 && bornes.cx <= 380 && bornes.cz >= -380, `le zoom est borné (de ${bornes.s0.toFixed(2)}, tout le pays, à ${bornes.s1}) et la carte ne sort pas du pays`);
   await toucherEl('[data-a="gps-tout"]'); await ev(() => CL.step(2)); await capture('gps-2-pays');
   await toucherEl('[data-a="gps-moi"]'); await ev(() => CL.step(2));
   g = await G();
@@ -18414,7 +18417,7 @@ if (scenario === 'gps') {
   // 4. les lieux : la liste, les catégories, les « reperes » des autres modules (le contrat), la recherche
   await ev(() => { CL.jeu.lieux.essai = { reperes: [{ id: 'essai-pharmacie', nom: 'Pharmacie d\'essai', genre: 'sante', x: 60, z: 22 }, { id: 'essai-stade', nom: 'Stade d\'essai', genre: 'sport', x: 20, z: -20 }, { id: 'essai-drole', nom: 'Genre inconnu', genre: 'bizarre', x: 0, z: 0 }, { id: 'essai-casse', nom: 'Sans place' }] }; CL.gps.liste = null; });
   await toucherEl('[data-a="gps-lieux"]'); await ev(() => CL.step(2));
-  const liste = await ev(() => { const L = CL.gps.lieux, noms = [...document.querySelectorAll('.gps-l b')].map(b => b.textContent); return { n: L.length, lignes: noms.length, chips: [...document.querySelectorAll('.gps-chips button')].map(b => b.textContent), titres: [...document.querySelectorAll('.gps-lieux h3')].map(h => h.textContent), noms, genres: Object.fromEntries(['essai-pharmacie', 'essai-stade', 'essai-drole', 'essai-casse'].map(id => [id, (CL.gps.lieu(id) || {}).genre || null])), horsCarte: L.filter(r => !(r.x >= -380 && r.x <= 340 && r.z >= -380 && r.z <= 340)).map(r => r.nom), doubles: L.length - new Set(L.map(r => r.id)).size }; });
+  const liste = await ev(() => { const L = CL.gps.lieux, noms = [...document.querySelectorAll('.gps-l b')].map(b => b.textContent); return { n: L.length, lignes: noms.length, chips: [...document.querySelectorAll('.gps-chips button')].map(b => b.textContent), titres: [...document.querySelectorAll('.gps-lieux h3')].map(h => h.textContent), noms, genres: Object.fromEntries(['essai-pharmacie', 'essai-stade', 'essai-drole', 'essai-casse'].map(id => [id, (CL.gps.lieu(id) || {}).genre || null])), horsCarte: L.filter(r => !(r.x >= -380 && r.x <= 380 && r.z >= -380 && r.z <= 380)).map(r => r.nom), doubles: L.length - new Set(L.map(r => r.id)).size }; });
   const attendus = ['La maison', 'Le chai', 'Cave du Pressoir', 'Bar Le Cep', 'Restaurant La Treille', 'Épicerie du Bourg', 'Auberge du Moulin', 'Mairie du bourg', 'Le Grand Panier', 'École des Tilleuls', 'Église Saint-Vincent', 'Gare routière des Varennes', 'Solumatic', 'Château des Tourelles', 'Cave coopérative des Coteaux de la Garenne', 'Imprimerie Saint-Vincent', 'Les Caves-Blanches', 'Le Clos des Varennes', 'Les Perrières', 'Rue du Presbytère', 'Pharmacie d\'essai', 'Stade d\'essai'];
   const manquent = attendus.filter(n => !liste.noms.includes(n));
   ok(liste.n >= 60 && !manquent.length && !liste.horsCarte.length && !liste.doubles, `la liste : ${liste.n} lieux (${liste.lignes} lignes), tous dans la carte, sans doublon${manquent.length ? ' ; MANQUENT : ' + manquent.join(', ') : ''}${liste.horsCarte.length ? ' ; hors carte : ' + liste.horsCarte.join(', ') : ''}`);
@@ -19262,8 +19265,7 @@ if (scenario === 'caves') {
   // le terrain (ni trou ni flottement), le seuil au-dessus du sol et à portée de pas, hors des chaussées, des vignes et du
   // couloir du tremplin ; on y vient à pied, la porte arrête. La cave qu'on visite : entrer, aller au fond, la chambre, la
   // pierre, en regardant partout, sortir ; la caméra ne quitte jamais la galerie ; la colline au-dessus reste une colline.
-  // Un tiers des habitations blanches. DEFAUT=flotte (la roche d'un secteur relevée de 60 cm), DEFAUT=mur (les boîtes d'une
-  // entrée retirées), DEFAUT=blanc (plus une maison blanche), DEFAUT=creme (les blancs crème d'avant) : le banc le voit.
+  // Un tiers des habitations blanches. DEFAUT=pre (une entrée dans un pré), DEFAUT=blanc (plus une maison blanche), DEFAUT=creme (les blancs crème d'avant) : le banc le voit.
   const DEFAUT = process.env.DEFAUT || '';
   const r = await ev(DEFAUT => {
     const log = [], J = CL.jeu, col = CL.col, R = CL.relief, X = J.lieux.caves, E = X.entrees, dehors = E.filter(e => e.modele !== 'visite');
@@ -19272,50 +19274,10 @@ if (scenario === 'caves') {
     try {
       CL.jouer(); CL.step(60); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.step(5);
       for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
-      if (DEFAUT === 'flotte') { const p = X.groupes[0].gros.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.6); }
-      if (DEFAUT === 'mur') { const e = dehors[1]; for (const b of [...col.boites]) if (Math.hypot((b.x0 + b.x1) / 2 - e.x, (b.z0 + b.z1) / 2 - e.z) < 7) col.retirer(b); for (const b of [...(col.boitesO || [])]) if (Math.hypot(b.cx - e.x, b.cz - e.z) < 7) col.retirer(b); }
-      const mod = new Set(dehors.map(e => e.modele));
-      log.push([`${dehors.length} entrées dans le coteau, ${mod.size} modèles (${[...mod].join(' ')}), et celle qu'on visite`, dehors.length >= 12 && mod.size === 5 && !!X.visite]);
-      // la roche : au pied du front, elle descend sous le terrain partout ; en arrière, son chapeau rejoint la pente
-      // (27/12/2026 : celles de la Loire sont posées contre une falaise déjà là, taillee ; celles de la rive d'en face, decor :
-      // hors d'atteinte, on ne fait que les voir)
-      const enLair = [], seuils = [], alle = dehors.filter(e => !e.decor);
-      for (const e of dehors) {
-        if (e.taillee) { const [xs, zs] = rep(e, 0, -0.9), h = e.y - R.terrain(xs, zs); if (h < -0.05 || h > 1.15) seuils.push(`${e.id} ${h.toFixed(2)}`); const [xf, zf] = rep(e, 0, 1.6); if (R.terrain(xf, zf) < e.y + 2) enLair.push(`${e.id} : pas de falaise derrière`); continue; }
-        const g = X.groupes.find(q => q.nom === e.secteur).gros.geometry.attributes.position, W = e.large / 2, bas = new Map(); let arr = Infinity;
-        for (let i = 0; i < g.count; i++) {
-          const x = g.getX(i), z = g.getZ(i), dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); if (Math.abs(u) > W + 3.6 || w < -0.8 || w > 18) continue;
-          const d = g.getY(i) - R.terrain(x, z); if (w < 5.2 && Math.abs(u) > (e.modele === 'troglo' ? 4 : 1.4)) { const k = Math.round(u / 1.6); bas.set(k, Math.min(bas.get(k) ?? 99, d)); } if (w > 2) arr = Math.min(arr, d);
-        }
-        const pire = Math.max(...bas.values()); if (bas.size < 3 || pire > -0.05 || arr > -0.05) enLair.push(`${e.id} (front ${pire.toFixed(2)} en u ${[...bas].filter(q => q[1] > -0.05).map(q => (q[0] * 1.6).toFixed(1)).join(" ")}, arrière ${arr.toFixed(2)})`);
-        const [xs, zs] = rep(e, 0, -0.9), h = e.y - R.terrain(xs, zs); if (h < -0.05 || h > 1.15) seuils.push(`${e.id} ${h.toFixed(2)}`);
-      }
-      log.push([`la roche entre dans le terrain, devant et derrière${enLair.length ? ' : ' + enLair.join(', ') : ''}`, !enLair.length]);
-      log.push([`chaque seuil au ras du sol, ou quelques marches au-dessus${seuils.length ? ' : ' + seuils.join(', ') : ''}`, !seuils.length]);
-      // hors des chaussées, des vignes, du couloir du tremplin
-      const mal = [];
-      for (const e of dehors) for (let u = -e.large / 2; u <= e.large / 2; u += 1) for (let w = -3; w <= 3; w += 1) {
-        const [x, z] = rep(e, u, w), n = CL.natureSol(x, z); if (R.chaussee(x, z, R.sol(x, z)) || n === 'asphalte' || n === 'paves' || n === 'vigne') { mal.push(`${e.id} ${n}`); u = 99; break; }
-        const a = 1.9, dx = x - 114, dz = z + 136.5, av = dx * Math.sin(a) + dz * Math.cos(a), cote = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (av > -44 && av < 60 && cote < (av < -15 ? 1.6 : 3)) { mal.push(`${e.id} tremplin`); u = 99; break; }
-      }
-      // (la roche va plus loin derrière : aucune de ses boîtes sur une chaussée)
-      for (const e of dehors) if (e.boites.some(b => [-0.5, 0, 0.5].some(i => [-0.5, 0, 0.5].some(k => { const x = b.x + i * b.l * Math.cos(b.rot) + k * b.p * Math.sin(b.rot), z = b.z - i * b.l * Math.sin(b.rot) + k * b.p * Math.cos(b.rot); return R.chaussee(x, z, R.sol(x, z)); })))) mal.push(`${e.id} : sa roche sur une chaussée`);
-      log.push([`rien sur une chaussée, une vigne ni le couloir du tremplin${mal.length ? ' : ' + mal.join(', ') : ''}`, !mal.length]);
-      // le devant de chaque entrée est libre : ni piquet, ni poteau, ni panneau, ni glissière, ni arbre entre la route et la porte
-      const gene = [], dem = { remise: 2, troglo: 3 };
-      for (const e of alle) {
-        const D = (dem[e.modele] || 1.5) + 0.8, dv = Math.min(5.5, e.cour), dans = (x, z) => { const dx = x - e.x, dz = z - e.z, u = dx * Math.cos(e.cap) - dz * Math.sin(e.cap), w = -(dx * Math.sin(e.cap) + dz * Math.cos(e.cap)); return Math.abs(u) < D && w < -1.6 && w > -dv - 0.8; };
-        for (const q of CL.mobilier.liste) if (dans(q.x, q.z)) gene.push(`${e.id} : ${q.genre}`);
-        for (let u = -D; u <= D; u += 0.5) for (let w = -dv - 0.8; w < -1.6; w += 0.5) { const [x, z] = rep(e, u, w); if (col.resoudre({ x, z }, 0.15, true, R.sol(x, z))) { gene.push(`${e.id} : une boîte en u ${u.toFixed(1)}, w ${w.toFixed(1)}`); u = 99; break; } if (CL.natureSol(x, z) === 'vigne') { gene.push(`${e.id} : la vigne`); u = 99; break; } }
-      }
-      log.push([`le devant de chaque entrée est libre (ni piquet, ni poteau, ni panneau)${gene.length ? ' : ' + gene.join(', ') : ''}`, !gene.length]);
-      // à pied : de la cour à la porte, on y arrive, elle arrête
-      const loin = [];
-      for (const e of alle) { const [x, z] = rep(e, 0, -3.6); CL.teleporter(x, z, e.cap + Math.PI); CL.step(20); CL.cam.yaw = e.cap + Math.PI; pousser(200); const p = J.joueur.pos, w = -((p.x - e.x) * Math.sin(e.cap) + (p.z - e.z) * Math.cos(e.cap)), dy = p.y - e.y; if (w < -1.9 || w > (e.modele === 'remise' ? 2.6 : 0.4) || dy > 1.5) loin.push(`${e.id} ${w.toFixed(1)} m, ${dy.toFixed(1)}`); }
-      log.push([`on va à pied jusqu'à chaque porte, elle arrête${loin.length ? ' : ' + loin.join(', ') : ''}`, !loin.length]);
-      // le registre : le rang 16 au bout, chaque boîte aux lettres au sol
-      const L = CL.mobilier.liste, i0 = L.findIndex(q => q.rang === 16), n16 = L.filter(q => q.rang === 16).length;
-      log.push([`le registre : ${n16} objets au rang 16, au bout`, n16 === X.mobilier.length && n16 >= 3 && L.slice(i0).every(q => q.rang >= 16)]);
+      if (DEFAUT === 'pre') dehors.push({ ...X.visite, id: 'essai', modele: 'vigneron' });
+      // (27/12/2026, Teddy : « elles sont uniquement dans une falaise [...] les bosses "maison" c'est pas possible » : les quinze
+      // entrées des prés ont été retirées ; celles des falaises : banc rivesud)
+      log.push([`plus aucune cave dans les prés (${dehors.length}) ; celle qu'on visite, aux Caves-Blanches`, !dehors.length && !!X.visite]);
       // la cave qu'on visite
       const V = X.visite, p = J.joueur.pos, voir = []; let hors = 0, pas = 0;
       const regarde = () => { const c = CL.camera.position; pas++; if (c.x < V.emprise.x0 + 0.5 || c.x > V.emprise.x1 - 0.5 || c.z < V.emprise.z0 + 0.5 || c.z > V.emprise.z1 - 0.5 || c.y < V.y + 0.3 || c.y > V.y + 3.2 || V.murs.some(m => c.x > m[0] && c.x < m[2] && c.z > m[1] && c.z < m[3])) { hors++; if (voir.length < 3) voir.push([c.x - V.x, c.y - V.y, c.z - V.porte.z].map(q => q.toFixed(1)).join(' ')); } };
@@ -19357,7 +19319,7 @@ if (scenario === 'caves') {
   const cout = await ev(() => { CL.caveT.placer(true); CL.step(10); const b = CL.bench(20); CL.caveT.placer(false); CL.step(5); return JSON.stringify(b); }); console.log('dedans : ' + cout.slice(0, 300));
   if (!DEFAUT && !process.env.SANSVUES) for (const [hn, h] of [['jour', 11], ['soir', 19.4], ['neige', 11]]) {
     await ev((h, neige) => { CL.meteo.forcer(neige ? 'neige' : 'beau'); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + h * 60; CL.step(neige ? 600 : 30); }, h, hn === 'neige');
-    for (const id of ['coop-fronton', 'garenne-troglo', 'rocade-vigneron']) { await ev(id => { const e = CL.jeu.lieux.caves.entrees.find(q => q.id === id), s = Math.sin(e.cap), c = Math.cos(e.cap), x = e.x + s * 12 + c * 4, z = e.z + c * 12 - s * 4; CL.teleporter(e.devant.x + c * 2, e.devant.z - s * 2, e.cap + 2.6); CL.step(40); CL.photo(x, Math.max(e.y, CL.relief.sol(x, z)) + 2.4, z, e.x, e.y + 2, e.z); CL.step(2); }, id); await capture(`caves-${id}-${hn}`); }
+    await ev(() => { const V = CL.jeu.lieux.caves.visite; CL.teleporter(V.dehors.x + 2, V.dehors.z + 2, 2.6); CL.step(40); CL.photo(V.dehors.x + 4, V.y + 2.4, V.dehors.z + 11, V.dehors.x, V.y + 2, V.dehors.z); CL.step(2); }); await capture(`caves-visite-${hn}`);
   }
   console.log(erreurs.length ? erreurs.join('\n') : 'Aucune erreur.'); await navigateur.close(); process.exit(erreurs.length ? 1 : 0);
 }
@@ -19798,6 +19760,81 @@ if (scenario === 'faubourgs') {
   ok(choc.bal.etat !== 'debout' && choc.bal.lettres >= 4 && choc.pot.etat !== 'debout' && choc.pot.fils >= 2 && choc.rev.etat !== 'debout' && choc.garde, `le van renverse la boîte aux lettres du fond de l'impasse (${choc.bal.etat}, numéro ${choc.bal.k}, ses lettres : ${choc.bal.lettres}), un poteau électrique de la rue des Carriers (${choc.pot.etat}, numéro ${choc.pot.k}, ${choc.pot.fils} travées et branchements) et un réverbère de la place (${choc.rev.etat}, numéro ${choc.rev.k}) ; la partie enregistrée les garde (${choc.garde})`);
   ok(choc.remis.every(Boolean), `les services techniques les remettent (${choc.remis.join(', ')}) : debout, leur boîte de collision revenue`);
 }
+if (scenario === 'rivesud') {
+  // La rive d'en face, le pont des Mariniers, la falaise, la voie verte (rivesud.js ; Teddy, 27/12/2026). Chaque façade est
+  // dans une falaise, jamais dans un pré ; le quai, le pont et les voies sont libres ; le réseau passe par le pont ; à pied :
+  // le pont, son trottoir, ses garde-corps, dessous l'eau arrête, chaque porte arrête, l'escalier du sud, les deux bouts ; en
+  // véhicule : la conduite assistée d'une rive à l'autre et retour, un virage sur le pont ne tombe pas à l'eau ; les cyclistes.
+  // DEFAUT=pre (une maison dans un pré), DEFAUT=garde (le pont sans ses poutres ni garde-corps), DEFAUT=borne (une boîte au
+  // milieu du pont) ; PART=pied, conduite : une moitié du banc, pour lancer les deux ensemble.
+  const DEFAUT = process.env.DEFAUT || '', PART = process.env.PART || '';
+  const preparer = DEFAUT => { CL.jouer(); CL.step(60); CL.jeu.minutes = 1440 + 610; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330; const P = CL.relief.PONT, z = CL.relief.zLevee(P.x);
+    if (DEFAUT === 'garde') for (const b of [...CL.col.boites]) if (b.sur > 0 && b.x0 > P.x - 6 && b.x1 < P.x + 6 && b.z1 - b.z0 > 50) CL.col.retirer(b);
+    if (DEFAUT === 'borne') CL.col.boiteC(P.x + 1.6, z + 60, 0.8, 0.8); };
+  await ev(preparer, DEFAUT);
+  if (PART !== 'conduite') {
+    const r = await ev(DEFAUT => {
+      const log = [], J = CL.jeu, col = CL.col, RL = CL.relief, ct = CL.ctrl, L = CL.mobilier.liste, S = J.lieux.loire.sud, P = RL.PONT, axe = RL.zLevee, za = axe(P.x), H = RL.LEVEE.h, joueur = J.joueur, p = joueur.pos;
+      const touche = (x, z, r = 0.02, y = RL.sol(x, z)) => col.resoudre({ x, z }, r, true, y);
+      const marcher = (x, z, h, n) => { CL.teleporter(x, z, h, z !== za + 20 && RL.surPont(x, z, 9) ? P.y : 0); CL.step(8); CL.cam.yaw = h; ct.ky = -1; for (let i = 0; i < n; i += 10) { CL.cam.yaw = h; CL.step(10); } ct.ky = 0; CL.step(20); return { x: p.x, z: p.z, y: p.y }; };
+      try {
+        const E = S.entrees.slice(); if (DEFAUT === 'pre') E.push({ id: 'essai', modele: 'troglo', x: 0, z: 194, y: 0.3, cap: 0, large: 8, devant: { x: 0, z: 196 } });
+        // 1. dans la falaise : la roche monte derrière chaque façade, et devant c'est plat
+        const pre = [], n = {}; for (const e of E) { n[e.modele] = (n[e.modele] || 0) + 1; const f = [Math.sin(e.cap), Math.cos(e.cap)], d = e.modele === 'bati' ? 9.5 : 6, h = RL.terrain(e.x - f[0] * d, e.z - f[1] * d) - e.y, dv = RL.sol(e.x + f[0] * 2.5, e.z + f[1] * 2.5) - e.y; if (h < 4.5 || Math.abs(dv) > 0.6) pre.push(`${e.id} (${h.toFixed(1)} m derrière, ${dv.toFixed(2)} devant)`); }
+        log.push([`${E.length} façades (${Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ')}), toutes dans une falaise${pre.length ? ' ; SAUF ' + pre.join(', ') : ''}`, E.length >= 34 && !pre.length]);
+        // 2. rien sur le pont, le quai, le chemin des Caves, les voies des vélos
+        const sur = [], voir = (nom, x, z, r, y) => { if (touche(x, z, r, y)) sur.push(`${nom} ${x.toFixed(1)}, ${z.toFixed(1)}`); };
+        for (let z = P.z0; z < P.z1; z += 0.4) for (const w of [-2.6, 0, 2.6, -4.3, 4.3]) voir('pont', P.x + w, z, 0.1, P.y);
+        for (let x = RL.SUD.x0 + 16; x < RL.SUD.x1 - 14; x += 0.5) for (const v of [119.2, 121.4, 123.6]) voir('quai', x, axe(x) + v, 0.02);
+        for (const [x, z] of S.chemin) voir('chemin', x, z, 1.6);
+        for (const nom of ['levee', 'leveeo', 'pont']) { const c = CL.velos.ch[nom]; for (let i = 0; i < c.n; i += 2) if (Math.abs(c.X[i]) < 380) voir('vélo ' + nom, c.X[i], c.Z[i], 0.3, c.Y[i]); }
+        const NS = [[P.x, za + 60, 'asphalte'], [0, axe(0) + 121.4, 'asphalte'], [0, axe(0) + 116.2, 'gravier'], [262, 203, 'gravier'], [-250, axe(-250), 'gravier']].map(([x, z, v]) => [CL.natureSol(x, z), v]);
+        log.push([`rien sur le pont, le quai, le chemin des Caves ni les voies des vélos${sur.length ? ' : ' + sur.length + ', ' + sur.slice(0, 8).join(' ; ') : ''} ; la nature du sol : ${NS.map(q => q[0]).join(', ')}`, !sur.length && NS.every(q => q[0] === q[1])]);
+        // 3. le réseau passe par le pont ; le chemin des Caves est raccordé ; le registre
+        const via = (a, b) => J.reseau.itineraire(a, b), t1 = via({ x: 47, z: 120 }, { x: -100, z: axe(-100) + 121.4 }), t2 = via({ x: 160, z: 130 }, { x: 290, z: 203 }), pt = t1.filter(q => Math.abs(q[0] - P.x) < 1 && q[1] > za + 20 && q[1] < za + 100).length;
+        log.push([`le réseau : de l'avenue au quai par le pont (${pt} points dessus), au chemin des Caves (${t2.length} points)`, pt >= 4 && t2.some(q => q[1] > 190 && q[0] > 200)]);
+        const n18 = L.filter(q => q.rang === 18).length, n16 = L.filter(q => q.rang === 16).length, i0 = L.findIndex(q => q.rang === 18); log.push([`le registre : ${n16} boîtes au rang 16, ${n18} objets au rang 18, au bout`, n16 === 6 && n18 > 25 && L.slice(i0).every(q => q.rang === 18)]);
+        // 4. à pied : le pont, le trottoir, les garde-corps, dessous, l'escalier du sud, les bouts
+        const a = marcher(P.x, za + 1, 0, 2600), b = marcher(P.x + 4.3, za + 6, 0, 2600);
+        log.push([`à pied, d'une rive à l'autre : par la chaussée (${(a.z - za).toFixed(0)} m, à ${a.y.toFixed(2)}), par le trottoir (${(b.z - za).toFixed(0)} m, à ${b.y.toFixed(2)})`, a.z > P.z1 + 1 && b.z > P.z1 + 1 && Math.abs(a.y - H) < 0.2 && Math.abs(b.y - H) < 0.2]);
+        const g = [[P.x + 4.3, Math.PI / 2], [P.x - 4.3, -Math.PI / 2], [P.x, Math.PI / 2]].map(([x, h]) => marcher(x, za + 60, h, 200)); log.push([`les garde-corps et les poutres arrêtent (${g.map(q => (q.x - P.x).toFixed(1) + ' m, à ' + q.y.toFixed(1)).join(' ; ')})`, g.every(q => Math.abs(q.x - P.x) < P.bord && q.y > 4) && Math.abs(g[2].x - P.x) < P.demi + 0.1]);
+        const u = marcher(P.x - 12, axe(P.x - 12) + 20, Math.PI / 2, 700), u2 = marcher(P.x, za + 20, 0, 600); log.push([`dessous : on longe la grève (${(u.x - P.x).toFixed(1)}, à ${u.y.toFixed(1)}), l'eau arrête (${(u2.z - za).toFixed(1)} m de l'axe, à ${u2.y.toFixed(1)})`, u.y < 2.4 && u.x > P.x + 4 && u2.y < 1 && u2.z - za < 30]);
+        const e = marcher(-30, axe(-30) + 117, Math.PI, 700), w = marcher(-180, axe(-180) + 121.4, -Math.PI / 2, 900), o = marcher(196, axe(196) + 121.4, Math.PI / 2, 900);
+        log.push([`l'escalier du quai jusqu'à l'eau (${(e.z - axe(-30)).toFixed(1)} m, à ${e.y.toFixed(1)}) ; aux deux bouts on s'arrête (${w.x.toFixed(0)}, ${o.x.toFixed(0)})`, e.y < 0 && e.z - axe(-30) > 100 && w.x > -245 && o.x < 245]);
+        // 5. chaque porte arrête
+        const loin = []; for (const q of S.entrees) { const f = [Math.sin(q.cap), Math.cos(q.cap)]; const r = marcher(q.devant.x + f[0] * 1.6, q.devant.z + f[1] * 1.6, q.cap + Math.PI, 160), d = (r.x - q.x) * f[0] + (r.z - q.z) * f[1]; if (d < (q.modele === 'remise' ? -3 : -0.4) || d > 3 || Math.abs(r.y - q.y) > 0.7) loin.push(`${q.id} ${q.modele} à ${d.toFixed(1)} m, ${(r.y - q.y).toFixed(1)}`); }
+        log.push([`on va jusqu'à chaque façade, elle arrête${loin.length ? ' : ' + loin.join(', ') : ''}`, !loin.length]);
+        // 6. les voitures garées, la nuit, les repères
+        const GA = CL.GAREES.filter(q => S.garees.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 0.01)); log.push([`${GA.length} voitures garées au quai, posées`, GA.length === S.garees.length && GA.every(q => Math.abs(q.y - RL.sol(q.x, q.z)) < 0.1)]);
+        const FE = CL.habitants.fenetres.groupes.filter(q => /^(rive|chemin)/.test(q.nom)), compte = h => { J.minutes = 1440 + h * 60; CL.step(45); return FE.reduce((s, q) => s + q.n, 0); }; CL.teleporter(0, axe(0) + 120, 0); const f15 = compte(15), f20 = compte(20.75); log.push([`les fenêtres d'en face : ${f15} à 15 h, ${f20} à 20 h 45`, !f15 && f20 > 12]);
+        log.push([`les repères (${S.reperes.map(q => q.nom).join(', ')})`, S.reperes.length >= 6 && S.reperes.every(q => J.lieux.loire.reperes.includes(q))]);
+      } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+      return log;
+    }, DEFAUT);
+    for (const [m, c] of r) ok(c, m);
+  }
+  if (PART !== 'pied') {
+    const c = await ev(() => {
+      const J = CL.jeu, M = CL.mission, ct = CL.ctrl, RL = CL.relief, axe = RL.zLevee, P = RL.PONT, o = []; J.minutes = 1440 + 610;
+      const aller = (nom, genre, depart, c, max) => {
+        if (!J.auVolant || CL.tr !== CL.vehicule(genre).p) { if (J.auVolant) { CL.agir(); CL.finirGeste(); CL.step(5); const l = J.lieux.van; CL.vehicule('van').p.placer(l.x, l.z, l.h); } CL.remonter(genre); } const tr = CL.tr; if (depart) { CL.teleporter(...depart); CL.step(5); }
+        const debout = CL.mobilier.liste.filter(it => it.etat === 'debout'), pts = J.reseau.itineraire(tr.pos, c); Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+        let t = 0, ch = 0, ou = '', arret = 0, bas = 9; ct.id = 1; ct.jx = 0; ct.jy = 0;
+        for (let i = 0; i < 60 * max; i++) { CL.step(1); t++; const p = tr.pos; if (Math.abs(p.x - P.x) < 5 && p.z > P.z0 && p.z < P.z1) bas = Math.min(bas, p.y); if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (en ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`; } arret = Math.abs(tr.v) < 0.2 ? arret + 1 : 0; if (Math.hypot(p.x - c.x, p.z - c.z) < 8 && arret > 40) break; }
+        ct.id = null; CL.step(20); delete M.route; delete M.cible; o.push([`en conduite assistée, ${genre}, ${nom} : ${Math.round(t / 60)} s, à ${Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z).toFixed(1)} m du but, ${ch} choc${ou}, le tablier à ${bas.toFixed(2)}`, Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 9 && !ch && (bas > 4.3) && debout.every(it => it.etat === 'debout')]);
+      };
+      for (const g of ['van', 'tracteur']) { aller('de la rue des Vendangeurs au quai, vers l\'ouest', g, [47.3, 118, 0], { x: -100, z: axe(-100) + 121.4 }, 120); aller('du quai au bourg', g, null, { x: 47.3, z: 110 }, 120); aller('de la levée au quai, vers l\'est', g, [-60, axe(-60) + 1.3, Math.PI / 2], { x: 130, z: axe(130) + 121.4 }, 120); }
+      // à la main, un virage sur le pont : la poutre arrête, on reste dessus
+      CL.agir(); CL.finirGeste(); CL.step(5); CL.remonter('van'); const tr = CL.tr; CL.teleporter(P.x, axe(P.x), 0); for (let i = 0; i < 200; i++) { ct.ky = -1; CL.step(1); } for (let i = 0; i < 240; i++) { ct.ky = -1; ct.kx = 1; CL.step(1); } ct.ky = ct.kx = 0; CL.step(60);
+      o.push([`le van, lancé contre la poutre : il reste sur le pont (à ${(tr.pos.x - P.x).toFixed(1)} m de l'axe, à ${tr.pos.y.toFixed(1)})`, Math.abs(tr.pos.x - P.x) < P.demi && tr.pos.y > 4]);
+      // les cyclistes : chacun avance, sans rester planté
+      CL.agir(); CL.finirGeste(); CL.teleporter(30, axe(30) - 3, 0); const V = CL.velos.liste.filter(c => ['levee', 'leveeo', 'pont'].includes(c.def.chemin)), s0 = V.map(c => [c.x, c.z]), par = V.map(() => 0), y = V.map(() => 0); let der = s0; for (let k = 0; k < 40; k++) { CL.step(120); const n = V.map(c => [c.x, c.z]); n.forEach((q, i) => { par[i] += Math.hypot(q[0] - der[i][0], q[1] - der[i][1]); if (Math.abs(q[0] - P.x) < 3 && q[1] > P.z0 && q[1] < P.z1) y[i] = V[i].y; }); der = n; }
+      o.push([`les cyclistes des voies, en 80 s : ${par.map((q, i) => V[i].def.chemin + ' ' + q.toFixed(0) + ' m').join(', ')}`, V.length === 4 && par.every(q => q > 120)]);
+      return o;
+    });
+    for (const [m, k] of c) ok(k, m);
+  }
+}
 if (scenario === 'loire') {
   // La Loire, la levée et ses rampes (loire.js, relief.js LIT ; Teddy, 27/12/2026 : « y'a la Loire qui passe sur la Map [...]
   // une levée avec une route à l'ancienne et des maisons qui jouxtent cette route »). Le terrain dessiné et celui où l'on
@@ -19832,7 +19869,7 @@ if (scenario === 'loire') {
     const touche = (x, z, r = 0.02) => col.resoudre({ x, z }, r, true, sol(x, z));
     try {
       CL.jouer(); CL.step(60); J.minutes = 1440 + 600; CL.step(5); for (const w of CL.voitures()) w.x = w.sens > 0 ? -330 : 330;
-      const M0 = J.lieux.loire, Ms = M0.maisons, LV = RL.LEVEE, LT = RL.LIT, axe = RL.zLevee;
+      const M0 = J.lieux.loire, Ms = M0.maisons.filter(q => q.z < 250 && q.x < 200), LV = RL.LEVEE, LT = RL.LIT, axe = RL.zLevee;
       if (DEFAUT === 'mur') col.boiteC(-90, axe(-90), 0.8, 1.8);
       // 1. le terrain : les lignes de la grille dans l'ordre ; sans marche à ses deux bords ; les triangles dessinés sont ceux où l'on marche
       let croise = 0; for (let c = 0; c < LT.nc; c++) for (let k = 1; k < LT.nl; k++) if (LT.Z[c * LT.nl + k] - LT.Z[c * LT.nl + k - 1] < 0.02) croise++;
