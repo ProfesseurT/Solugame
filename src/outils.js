@@ -133,6 +133,7 @@ export const HORAIRES = {
   // les bureaux de Solumatic (solumatic.js : les horaires de chacun) : de l'arrivée de Romane, la première, au départ du
   // dernier ; fermés le samedi et le dimanche
   solumatic: [7 * 60 + 40, 18 * 60 + 45],
+  caves: [9 * 60 + 30, 19 * 60], cavesFete: [19 * 60, 23 * 60 + 30], // (souterrain-vie.js : le petit train ; la fête, le vendredi et le samedi)
   // le quartier des Varennes (quartier.js : ouvertQ, qui y ajoute le dimanche matin et les jours fériés) : le supermarché Le
   // Grand Panier, le tabac-presse
   supermarche: [8 * 60 + 30, 20 * 60],

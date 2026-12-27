@@ -41,7 +41,7 @@ const bois = (g, c) => teinter(g, c, T.bois);
 // habille : les bouteilles habillées (le lendemain, mission 3) : la capsule bordeaux sur le col, l'étiquette crème
 const geoPaloxP = {};
 let nOmbrePalox = 0;
-function geoPalox(habille = false) {
+export function geoPalox(habille = false) { // (aussi dans les Caves du domaine : souterrain.js)
   if (geoPaloxP[habille]) return geoPaloxP[habille];
   const { w: W, l: D, h: H } = PALOX, L = [], B1 = '#c9a46a', B2 = '#b48c56', B3 = '#9c7646', V = '#1f3b2a', BOUCHON = '#c9a46a';
   for (const z of [-0.42, 0, 0.42]) L.push(bois(B(W, 0.1, 0.1, B3, 0, 0.05, z), B3));

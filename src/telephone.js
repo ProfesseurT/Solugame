@@ -805,7 +805,7 @@ export class Telephone {
       const bts = gagnee ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>${caisse ? `<button class="ap-bt plein" data-a="rejouer:caisse">${esc(K.bouton)}</button>` : ''}</div>` : '';
       return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${rec}${bts}</div>`;
     }).join('');
-    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
+    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${this.jeu.galerie ? this.jeu.galerie.carte() : ''}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
   }
   // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
   // ses étoiles et où l'on en est du suivant), les statistiques

@@ -1537,8 +1537,9 @@ const VOIT_DEP = [...voitures];
 // le tunnel de la Garenne (tunnel.js) : l'intérieur dessiné de près, les phares et l'écho du moteur sous la voûte
 const tunnel = new Tunnel(monde.tunnel);
 // les Caves du domaine (souterrain.js) : le portail, les salles, la caméra ; on y entre à pied et en véhicule
-const souterrain = jeu.souterrain = new Souterrain({ jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, garder: o => GARDES.add(o),
+const souterrain = jeu.souterrain = new Souterrain({ jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, bas: paliers.q.bas, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue && !joueur.service, finir, garder: o => GARDES.add(o),
   vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))] });
+ETQ_ACTION.push(...souterrain.etiquettes);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
@@ -2230,6 +2231,7 @@ function agir() {
   if (bureau.agir()) return; // la porte, le chèque, le portable (bureau.js)
   if (solu.agir()) return; // la porte d'entrée de Solumatic (solumatic.js)
   if (caveT.agir()) return; // la cave de tuffeau (caves.js)
+  if (!jeu.auVolant && !jeu.dedans && souterrain.agir()) return; // les Caves du domaine, la galerie murée (souterrain.js, galerie.js)
   if (eglise.agir()) return; // l'église : la porte, un lumignon, un banc (eglise.js)
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
   if (vrac.pompeProche) { vrac.remplir(); return; } // mission 5 : la pompe à vin
@@ -2418,6 +2420,7 @@ function lireEntrees() {
     else if (a === 'echap' && tel.ouvert && mission.peutFermer()) tel.fermer();
     else if (a === 'echap' && pc.ouvert) pc.lever(); // (se lever : le bureau du chai, ou la table de la caisse)
     else if ((a === 'echap' || a === 'sauter') && taille.actif) taille.quitter(); // (devant le cep : on range le sécateur)
+    else if (a === 'echap' && souterrain.vie.tour) souterrain.vie.quitter(); // (le petit train des Caves : on redescend)
     else if (a === 'echap' && travaux.actif) travaux.quitter(); // (un travail du domaine : on arrête)
     else if (a === 'sauter') sauterJ();
     else if (a === 'parler' && etat === 'jeu' && !tel.ouvert && !pc.ouvert && !gestes.actif && !joueur.service) rencontres.parler(); // (F : rencontres.js)
@@ -2852,7 +2855,7 @@ function doreA(minutes) {
 }
 // où l'on est à l'abri (meteo.js : dedans, pas de flocons ; dans la halle du chai, la caméra au fond, comme dans la maison : la
 // neige reste dehors, vue par la porte)
-function abriMeteo() { return jeu.dedans || ((meteo.halle && meteo.halle.dansChai) || tunnel.dedans ? 'maison' : null); } // (ni dans la halle ni sous le tunnel : pas de flocons)
+function abriMeteo() { return jeu.dedans || ((meteo.halle && meteo.halle.dansChai) || tunnel.dedans || souterrain.ici ? 'maison' : null); } // (ni dans la halle ni sous le tunnel : pas de flocons)
 function majNuit() {
   const n = nuitA(jeu.minutes), d = doreA(jeu.minutes), temps = meteo.heure(jeu.minutes, abriMeteo()); // (le temps qu'il fait : meteo.js)
   if (n !== UNI.uNuit.value || d !== UNI.uDore.value || temps) { monde.nuit(n, d); if (temps) regarder(vueDedans, vueLoin); } // (les phares : phares)
@@ -3092,7 +3095,7 @@ function reperes(dt, ego, cible) {
   hud.placer(etqFete, fa ? fa.x : 0, fa ? fa.y : 0, fa ? fa.z : 0, !!fa);
   const egl0 = caveT.maj(dt, temps); // (la cave de tuffeau : ses étiquettes, ses bougies ; caves.js)
   const egl = eglise.maj(dt, temps) || egl0; // (l'église : chaque image, ses étiquettes, ceux qui y viennent, l'horloge, la façade)
-  const pcPres = bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
+  const pcPres = !!souterrain.offre || bureau.maj() || solu.maj(dt, temps) || egl || pp || po || tc || !!fa || fete.mains || !!chariots.tenu || !!chatPorte(); // (un chariot, le chat dans les mains : on le lâche, on le pose d'abord)
   verres.chercher(!jeu.auVolant && !tel.ouvert && !pc.ouvert && !joueur.service && joueur.sautT <= 0 && !gestes.actif && !rencontres.enChoix); // (pas pendant qu'on nous pose une question : rencontres.js)
   const servable = verres.servable;
   // un restaurateur du coin, tout près, à pied : « Présenter nos vins » (ou lui parler, déjà rencontré)
@@ -3309,7 +3312,7 @@ function majTaches() {
   const t = taches;
   t.debut();
   if (!jeu.auVolant && joueur.m.groupe.visible) t.poser(joueur.pos.x, joueur.pos.z, 0.42, 0.42, 0, joueur.pos.y);
-  if (isoles) { solu.taches(t); eglise.taches(t); t.fin(); return; } // (chez Solumatic, dans l'église : ceux qui y sont, debout)
+  if (isoles) { if (souterrain.isole) { souterrain.taches(t); for (const v of VEHICULES) if (v.m.groupe.parent) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); } } solu.taches(t); eglise.taches(t); t.fin(); return; } // (chez Solumatic, dans l'église : ceux qui y sont, debout)
   for (const v of VEHICULES) { const [lx, lz] = TACHES[v.genre], g = v.m.groupe; t.poser(g.position.x, g.position.z, lx, lz, 0, g.position.y, g.quaternion); }
   { const g = mRem.groupe; t.poser(g.position.x, g.position.z, 1.2, 3.15, 0, g.position.y, g.quaternion); } // la remorque de palox
   if (mChariot.groupe.visible) { const g = mChariot.groupe; t.poser(g.position.x, g.position.z, 0.62, 1.35, 0, 0, g.quaternion); }
@@ -3729,8 +3732,8 @@ function instantaneMonde() {
       ve.push([v.gare ?? -1, m.genre, m.couleur, o.panier || 0, o.selle2 || 0, o.lumiere ? 1 : 0, x, z, h, ...pose, r3(p.mani), r3(p.roue), r3(p.selleE), y]);
     }
   }
-  const mo = mobilier.instantane(), ch = chariots.instantane(), ta = taille.instantane(); // (ta : les ceps taillés, taille.js)
-  return ot.length || ga.length || pr.length || ve.length || mo.length || ch || ta ? { ot, ga, pr, ve, mo, ch, ta } : undefined;
+  const mo = mobilier.instantane(), ch = chariots.instantane(), ta = taille.instantane(), gl = souterrain.galerie.instantane(); // (gl : la galerie murée, galerie.js) (ta : les ceps taillés, taille.js)
+  return ot.length || ga.length || pr.length || ve.length || mo.length || ch || ta || gl ? { ot, ga, pr, ve, mo, ch, ta, gl } : undefined;
 }
 // une machine de la coopérative prise (src : son numéro, cooperative.js : machines ; mT, le tracteur de la CUMA ; mC, le
 // chariot élévateur) : retirée du décor ou de la coopérative, sa jumelle là où on l'a laissée
@@ -3755,6 +3758,7 @@ function reprendreMachine(genre, x, z, h, y, nom, src) {
 }
 function reprendreMonde(M) {
   if (!M) return;
+  souterrain.galerie.reprendre(M.gl);
   // (chacun à part : une entrée qu'une autre version du jeu ne comprend plus est laissée, les autres sont remises)
   const chacun = (l, f) => { for (const e of Array.isArray(l) ? l : []) try { f(e); } catch (_) { /* laissée */ } };
   chacun(M.ot, id => {

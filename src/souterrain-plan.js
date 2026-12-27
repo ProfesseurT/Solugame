@@ -1,0 +1,180 @@
+// Le plan des Caves du domaine (souterrain.js) : les salles, la distance à la roche (creux), la voûte, les lampes et leur
+// GLSL, le maillage de la roche, les points du contrat. Rien d'autre que des nombres : souterrain-decor.js, souterrain-vie.js
+// et galerie.js s'en servent aussi (à part, pour que personne n'attende personne au chargement).
+import * as THREE from 'three';
+import { T, teinter } from './modeles.js';
+import { zLevee, frontS, LEVEE } from './relief.js';
+import { borne } from './outils.js';
+
+export const XP = 3;                                   // l'axe du portail
+export const YS = +(LEVEE.h + 0.045).toFixed(3);       // le sol des galeries : celui du quai
+export const ZF = zLevee(XP) + frontS(XP);             // le nu de la falaise au portail (355,1)
+export const HAUT = 12;                                // au-dessus, on est sur la colline (relief.js : les étages)
+
+/* ---------------------------------------------------------------- le plan
+   Une salle : un rectangle arrondi (x0, z0, x1, z1, a), un disque (x, z, r) ou une ligne (pts, l : la demi-largeur). H :
+   sous la clé ; Hn : la naissance de la voûte ; R : sur combien de mètres elle monte. p : le pas de son maillage. */
+export const VOIE = [[-33, 398], [-52, 398], [-60, 396.6], [-68, 392.4], [-76, 388.6], [-86, 387], [-96, 389.4], [-103.4, 396], [-106, 405], [-103.6, 414], [-97.4, 420.4], [-92, 427], [-86, 433.6], [-77, 436.4], [-68, 434], [-61.6, 427.4], [-57, 419.4], [-50.6, 413.2], [-42, 411.2], [-34.6, 410.6], [-29.6, 407.6], [-28.2, 403.6], [-29.4, 399.8]];
+export const SECRET = [[196, 365.4], [196, 370], [191, 375], [180, 377], [169, 383], [156, 386], [144, 383], [132, 378.6], [120, 381], [110, 389], [98, 393], [86, 391], [76, 385.6], [69, 383.6], [62.4, 383.4]];
+export const SALLES = {
+  entree: { x0: XP - 3.7, z0: ZF - 0.4, x1: XP + 3.7, z1: 391, a: 0.01, H: 6.1, Hn: 4.7, R: 3.7 },
+  rond: { x: XP, z: 391.4, r: 9, H: 7, Hn: 4.4, R: 6 }, // (l'évasement au bout de la galerie : le tracteur attelé y tourne)
+  depot: { x0: -17, z0: 388, x1: 23, z1: 422, a: 4, H: 7.8, Hn: 4.4, R: 5 },
+  chais: { x0: 11, z0: 366.5, x1: 30, z1: 382.5, a: 2, H: 5.4, Hn: 3.0, R: 5 },
+  passage: { x0: 16.6, z0: 381, x1: 21, z1: 389.5, a: 0.01, H: 4.2, Hn: 2.9, R: 2.2 },
+  galerieE: { x0: 21, z0: 401.6, x1: 38, z1: 408.4, a: 0.01, H: 5.4, Hn: 3.6, R: 3.4 },
+  salle: { x0: 36, z0: 379, x1: 64, z1: 426, a: 3, H: 11.6, Hn: 5.0, R: 13 },
+  galerieO: { x0: -29, z0: 401.8, x1: -15, z1: 407.2, a: 0.01, H: 4.6, Hn: 3.1, R: 2.7 },
+  gare: { x0: -53, z0: 392, x1: -25.4, z1: 417, a: 4, H: 6.6, Hn: 3.8, R: 6 },
+  voie: { pts: VOIE, ferme: true, l: 1.75, H: 3.35, Hn: 2.5, R: 1.7 },
+  taille: { x: -76, z: 387.4, r: 6.2, H: 6.2, Hn: 3.4, R: 5 },
+  carriere: { x: -104, z: 405, r: 10, H: 10, Hn: 5.6, R: 8 },
+  puits: { x: -78, z: 437.4, r: 6.6, H: 7.2, Hn: 3.4, R: 5.4 },
+  secrete: { pts: SECRET, l: 1.05, H: 2.45, Hn: 1.75, R: 1.0 },
+  goutte: { x: 156, z: 387.5, r: 4, H: 4.2, Hn: 2.2, R: 3.4 },
+  tresor: { x: 98, z: 395, r: 4.6, H: 4.6, Hn: 2.3, R: 4 },
+};
+// les piliers tournés, laissés par les carriers [x, z, rayon]
+const PAS = 1, PAS_FIN = 0.55, FINES = ['secrete', 'goutte', 'tresor']; // (le pas du maillage : une grille commune, sans couture ; la galerie secrète a la sienne)
+export const PILIERS = [[-1.2, 399.6, 1.05], [7.2, 399.6, 1.05], [-1.2, 410.4, 1.05], [7.2, 410.4, 1.05], [18.6, 396.4, 1.0], [18.6, 413.6, 1.0], [-39, 404.4, 0.95], [-46.5, 404.4, 0.95]];
+
+const dRect = (s, x, z) => { const a = s.a || 0, qx = Math.abs(x - (s.x0 + s.x1) / 2) - (s.x1 - s.x0) / 2 + a, qz = Math.abs(z - (s.z0 + s.z1) / 2) - (s.z1 - s.z0) / 2 + a; return a - Math.min(Math.max(qx, qz), 0) - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)); };
+const dLigne = (P, x, z, ferme) => { let m = 1e9; const n = P.length - (ferme ? 0 : 1); for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % P.length], ux = b[0] - a[0], uz = b[1] - a[1], t = borne(((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz), 0, 1), dx = x - a[0] - ux * t, dz = z - a[1] - uz * t, d = dx * dx + dz * dz; if (d < m) m = d; } return Math.sqrt(m); };
+const LS = Object.entries(SALLES).map(([nom, s]) => {
+  s.nom = nom; s.fine = FINES.includes(nom); s.d = s.pts ? (x, z) => s.l - dLigne(s.pts, x, z, s.ferme) : s.r ? (x, z) => s.r - Math.hypot(x - s.x, z - s.z) : (x, z) => dRect(s, x, z);
+  const P = s.pts ? s.pts.flatMap(([x, z]) => [[x - s.l, z - s.l], [x + s.l, z + s.l]]) : s.r ? [[s.x - s.r, s.z - s.r], [s.x + s.r, s.z + s.r]] : [[s.x0, s.z0], [s.x1, s.z1]];
+  s.bb = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+  return s;
+});
+export const EMPRISE = { x0: Math.min(...LS.map(s => s.bb[0])) - 1.5, z0: ZF - 1.5, x1: Math.max(...LS.map(s => s.bb[2])) + 1.5, z1: Math.max(...LS.map(s => s.bb[3])) + 1.5 };
+// la distance à la roche (positive dans le vide) ; loin de tout : -9
+const vide = (x, z, gros) => {
+  let m = -9;
+  for (let i = 0; i < LS.length; i++) { const s = LS[i], b = s.bb; if ((gros && s.fine) || x < b[0] - 3 || x > b[2] + 3 || z < b[1] - 3 || z > b[3] + 3) continue; const d = s.d(x, z); if (d > m) m = d; }
+  return m;
+};
+export function creux(x, z) {
+  let m = vide(x, z);
+  if (m > -1) for (let i = 0; i < PILIERS.length; i++) { const p = PILIERS[i], d = Math.hypot(x - p[0], z - p[1]) - p[2]; if (d < m) m = d; }
+  return m;
+}
+const penteDe = f => (x, z, S) => { const e = 0.05, a = f(x + e, z) - f(x - e, z), b = f(x, z + e) - f(x, z - e), l = Math.hypot(a, b) || 1; S.x = a / l; S.z = b / l; return S; };
+export const pente = penteDe(creux), penteV = penteDe(vide);
+// sous la voûte, du sol à la roche
+const profil = (s, d) => { const u = 1 - Math.min(1, Math.max(0, d) / s.R); return s.Hn + (s.H - s.Hn) * Math.sqrt(1 - u * u); };
+export function voute(x, z, gros) {
+  let h = 0;
+  for (let i = 0; i < LS.length; i++) { const s = LS[i], b = s.bb; if ((gros && s.fine) || x < b[0] - 0.1 || x > b[2] + 0.1 || z < b[1] - 0.1 || z > b[3] + 0.1) continue; const d = s.d(x, z); if (d > -0.06) { const v = profil(s, d); if (v > h) h = v; } }
+  return h || 2;
+}
+export const salleDe = (x, z) => { let m = -1, n = null; for (const s of LS) { const b = s.bb; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; const d = s.d(x, z); if (d > m) { m = d; n = s; } } return n && n.nom; };
+
+/* ---------------------------------------------------------------- la lumière
+   Chaque lampe : [x, y (du sol), z, portée, couleur, force, genre]. Une pièce ne calcule que celles qui l'atteignent. genre :
+   'jour' s'éteint la nuit, 'fete' suit la fête (partie décimale de uLampes). Le GLSL est écrit ici, modeles.js ne fait que
+   le poser (b.corps). */
+const CHAUD = [1.0, 0.8, 0.56], AMBRE = [1.0, 0.68, 0.38], BLANCHE = [1.0, 0.92, 0.8], JOUR = [0.75, 0.88, 1.0], FROID = [0.5, 0.72, 0.9], ROSE = [1.0, 0.36, 0.5], BLEUE = [0.36, 0.5, 1.0];
+export const LAMPES = [
+  [XP, 3.2, ZF - 1, 15, JOUR, 2.6, 'jour'], [XP, 4.6, 365, 11, CHAUD, 1.5], [XP, 4.6, 377, 13, CHAUD, 1.6],
+  [-10.5, 5.2, 396, 15, BLANCHE, 1.8], [-10.5, 5.2, 412, 15, BLANCHE, 1.8], [3, 6.2, 405, 17, CHAUD, 2.0], [16, 5.2, 404.5, 14, CHAUD, 1.7], [3, 5.6, 392, 12, CHAUD, 1.2], [3, 5.6, 418.5, 12, CHAUD, 1.2],
+  [15, 3.3, 374.5, 9.5, AMBRE, 1.7], [25, 3.3, 374.5, 9.5, AMBRE, 1.7], [18.8, 3.0, 385.5, 7, AMBRE, 1.1],
+  [29.5, 3.9, 405, 12, CHAUD, 1.6],
+  [50, 7.0, 392.5, 22, BLANCHE, 2.5], [50, 7.0, 404.5, 22, CHAUD, 2.6], [50, 7.0, 416.5, 22, BLANCHE, 2.4], [50, 5.2, 384.6, 12, ROSE, 3.4, 'fete'], [44, 5.0, 390, 14, BLEUE, 5.0, 'fete'], [57, 5.0, 390, 14, AMBRE, 4.0, 'fete'], [45, 4.6, 399, 12, ROSE, 3.6, 'fete'], [57, 4.6, 400, 12, BLEUE, 4.2, 'fete'],
+  [-21, 3.4, 404.5, 10, CHAUD, 1.5], [-33, 4.6, 398, 13, CHAUD, 1.8], [-46, 4.6, 398, 13, CHAUD, 1.7], [-39, 4.6, 411, 14, CHAUD, 1.8],
+  [-59, 2.7, 396.6, 9, AMBRE, 1.4], [-73, 3.6, 386, 11, BLANCHE, 1.9], [-88, 2.7, 387.6, 9, AMBRE, 1.3], [-104, 6.2, 400, 17, BLANCHE, 2.3], [-104, 5.4, 411, 14, AMBRE, 1.8], [-93, 2.7, 426, 9, AMBRE, 1.4], [-78, 4.0, 438, 13, FROID, 2.6], [-60, 2.7, 424.6, 9, AMBRE, 1.4],
+  // (au ras du sol, contre la roche : des lampes qui éclairent le mur de bas en haut, au pied des piles et des piliers)
+  [37.6, 0.5, 394, 7, AMBRE, 2.2], [37.6, 0.5, 414.5, 7, AMBRE, 2.2], [62.6, 0.5, 406.4, 7, AMBRE, 2.2], [62.6, 0.5, 416, 7, AMBRE, 2.2], [50, 0.5, 424.8, 8, AMBRE, 2.2], [50, 5.0, 387.6, 10, CHAUD, 1.7],
+  [-15.6, 0.5, 406.6, 7, AMBRE, 2.0], [-9, 0.5, 389.2, 6.5, AMBRE, 1.7], [-1.2, 0.5, 398.2, 6, AMBRE, 1.6], [7.2, 0.5, 411.8, 6, AMBRE, 1.6], [21.6, 0.5, 407.8, 6.5, AMBRE, 1.8],
+  [-50, 0.5, 404, 7, AMBRE, 2.0], [-31.4, 0.5, 415.6, 7, AMBRE, 1.9], [-110.6, 0.5, 404.6, 8, AMBRE, 2.2], [-76, 0.5, 382.6, 6, AMBRE, 1.8],
+  [156, 1.4, 390, 6, FROID, 0.9], [98, 2.4, 396.8, 7.5, AMBRE, 1.9, 'tresor'],
+];
+const PIECES = [['entree', -1, 354, 7, 391], ['chais', 10, 365, 31, 384.5], ['depot', -18, 384.5, 24, 423], ['galerieE', 24, 400, 36, 410], ['salle', 35, 378, 64.6, 427], ['galerieO', -25.4, 400, -18, 410], ['gare', -54, 391, -25.4, 418], ['bN', -92, 378, -54, 398], ['carriere', -115, 378, -92, 422], ['bS', -92, 398, -54, 445], ['bC', -115, 422, -92, 445], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
+const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
+// Une seule boucle, sur des tableaux constants : chaque pièce y prend sa tranche de NL (le numéro de ses lampes). Dépliées
+// lampe par lampe, les treize pièces comptaient 90 appels dans chaque programme : la compilation de tout le jeu durait trois
+// fois plus longtemps. cl_ec : l'éclairage, 1, ou les veilleuses la nuit.
+const pres = (p, l) => { const dx = Math.max(p[1] - l[0], 0, l[0] - p[3]), dz = Math.max(p[2] - l[2], 0, l[2] - p[4]); return dx * dx + dz * dz < l[3] * l[3] * 0.8; };
+const TRANCHES = (() => { let n = 0; const ids = [], P = PIECES.map(p => { const L = LAMPES.map((l, i) => i).filter(i => pres(p, LAMPES[i])), a = n; ids.push(...L); n += L.length; return { p, a, b: n }; }); return { ids, P }; })();
+export function glsl() {
+  return `vec3 cl_f = vec3( 0.95, 0.88, 0.81 ), cl_a = vec3( 0.0 ); int cl_i0 = 0, cl_i1 = 0;
+    ${TRANCHES.P.map(({ p, a, b }) => `if ( cl_pm.x > ${f2(p[1])} && cl_pm.x < ${f2(p[3])} && cl_pm.z > ${f2(p[2])} && cl_pm.z < ${f2(p[4])} ) { cl_i0 = ${a}; cl_i1 = ${b};${p[0] === 'secrete' || p[0] === 'tresor' ? ' cl_f = vec3( 0.0 );' : ''} }`).join('\n    else ')}
+    #ifdef TONE_MAPPING
+    cl_froid = 0.0;
+    #endif
+    cl_a = cl_caves( cl_i0, cl_i1, cl_pm, cl_n, uLampes, cl_nuitL );
+    if ( cl_f.x == 0.0 ) { cl_f = vec3( 0.020, 0.022, 0.030 ); float q = dot( vViewPosition, vViewPosition ), c = vViewPosition.z * inversesqrt( q ); cl_a += vec3( 1.0, 0.95, 0.86 ) * ( 3.1 * smoothstep( 0.80, 0.97, c ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) * step( 0.5, mod( floor( uLampes / 4.0 ), 2.0 ) ); }
+    if ( cl_pm.x > 35.0 ) cl_f *= 1.0 - 0.5 * fract( uLampes ); // (la fête : la salle baisse)
+    cl_l = cl_f * ( 0.93 + 0.1 * cl_n.y ) + cl_a;`;
+}
+const arr = (t, L) => `${t}[${L.length}]( ${L.join(', ')} )`;
+export const CL_SRC = `const vec4 cl_LP[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${f2(l[0])}, ${f2(YS + l[1])}, ${f2(l[2])}, ${f2(l[3] * l[3])} )`))};
+const vec4 cl_LC[${LAMPES.length}] = ${arr('vec4', LAMPES.map(l => `vec4( ${l[4].map(v => f2(v * l[5] * 2.1)).join(', ')}, ${GENRES.indexOf(l[6] || '')}.0 )`))};
+const int cl_LN[${TRANCHES.ids.length}] = ${arr('int', TRANCHES.ids)};
+vec3 cl_caves( int i0, int i1, vec3 p, vec3 n, float u, float nuit ) {
+  float fe = p.x > 35.0 ? fract( u ) : 0.0; vec3 a = vec3( 0.0 ); vec4 g = vec4( ( 0.45 + 0.55 * step( 0.5, mod( floor( u ), 2.0 ) ) ) * ( 1.0 - 0.5 * fe ), 1.0 - 0.94 * nuit, fract( u ), step( 0.5, mod( floor( u / 2.0 ), 2.0 ) ) );
+  for ( int i = i0; i < i1; i ++ ) {
+    vec4 l = cl_LP[ cl_LN[ i ] ], c = cl_LC[ cl_LN[ i ] ]; vec3 d = l.xyz - p; float q = dot( d, d );
+    if ( q < l.w ) { float w = 1.0 - q / l.w; a += c.rgb * ( w * w / ( 1.0 + q * 0.055 ) * ( 0.3 + 0.7 * max( dot( n, d ) * inversesqrt( q + 0.01 ), 0.0 ) ) * dot( g, vec4( equal( vec4( c.w ), vec4( 0.0, 1.0, 2.0, 3.0 ) ) ) ) ); }
+  }
+  return a;
+}`;
+
+/* ---------------------------------------------------------------- le maillage de la roche
+   Une grille par salle ; chaque case du vide est découpée au bord (marching squares) : un morceau de sol, un de voûte, et un
+   pan de mur entre les deux. Une case revient à la salle où elle est la plus profonde. */
+const ROCHE = [new THREE.Color('#e2d3ba'), new THREE.Color('#d3c0a4'), new THREE.Color('#ebdfca')], SOLC = new THREE.Color('#d6c4a8'), PLAT = new THREE.Color('#dccbb1');
+const grain = (x, y, z) => 0.5 * Math.sin(x * 1.31 + z * 0.77 + y * 0.6) + 0.3 * Math.sin(x * 2.9 - z * 2.3 + y * 1.7) + 0.2 * Math.sin(z * 4.7 + x * 3.9 - y * 2.9);
+export function roche(noms) {
+  const pos = [], nor = [], cols = [], types = [], cc = new THREE.Color(), g = { x: 0, z: 0 };
+  const v = (x, y, z, nx, ny, nz, c, k, ty) => { pos.push(x, y, z); nor.push(nx, ny, nz); cols.push(c.r * k, c.g * k, c.b * k); types.push(ty); };
+  const lit = y => ROCHE[Math.floor((y - YS) / 0.92 + 40) % 3]; // (les bancs de pierre, d'une teinte à l'autre)
+  for (const nom of noms) {
+    const s = SALLES[nom], fine = FINES.includes(nom), p = fine ? PAS_FIN : PAS, b = s.bb, x0 = Math.floor((b[0] - EMPRISE.x0) / p - 1) * p + EMPRISE.x0, z0 = Math.floor((b[1] - EMPRISE.z0) / p - 1) * p + EMPRISE.z0, nx = Math.ceil((b[2] - b[0]) / p) + 3, nz = Math.ceil((b[3] - b[1]) / p) + 3, D = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) D[j * (nx + 1) + i] = vide(x0 + i * p, z0 + j * p, !fine);
+    const haut = (x, z, d) => { const h = voute(x, z, !fine); return YS + h + (d > 0.05 ? 0.13 * grain(x, h, z) * Math.min(1, d) : 0); };
+    const nVoute = (x, z, S) => { const e = 0.2, a = voute(x + e, z) - voute(x - e, z), c = voute(x, z + e) - voute(x, z - e), l = Math.hypot(a, c, 2 * e); S[0] = a / l; S[1] = -2 * e / l; S[2] = c / l; return S; }, N = [0, 0, 0];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const q = [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i], d = q.map(k => D[k]); if (d.every(k => k <= 0)) continue;
+      const xm = x0 + (i + 0.5) * p, zm = z0 + (j + 0.5) * p; { let m = -9, n = null; for (const t of LS) { const bb = t.bb; if (fine !== t.fine) { if (fine && t.d(xm, zm) > 0.1) { n = null; m = 99; break; } continue; } if (xm < bb[0] - 2 || xm > bb[2] + 2 || zm < bb[1] - 2 || zm > bb[3] + 2) continue; const e = t.d(xm, zm); if (e > m) { m = e; n = t; } } if (n !== s) continue; }
+      const cx = [x0 + i * p, x0 + (i + 1) * p, x0 + (i + 1) * p, x0 + i * p], cz = [z0 + j * p, z0 + j * p, z0 + (j + 1) * p, z0 + (j + 1) * p], P = [], M = [];
+      for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; if (d[k] > 0) P.push([cx[k], cz[k], d[k]]); if (d[k] > 0 !== d[n] > 0) { const t = d[k] / (d[k] - d[n]), w = [cx[k] + (cx[n] - cx[k]) * t, cz[k] + (cz[n] - cz[k]) * t, 0]; P.push(w); M.push(w); } }
+      const F = P.map(([x, z, e]) => { const y = haut(x, z, e); nVoute(x, z, N); return [x, z, e, y, N[0], N[1], N[2]]; });
+      for (let k = 1; k < P.length - 1; k++) {
+        for (const w of [F[0], F[k + 1], F[k]]) v(w[0], YS, w[1], 0, 1, 0, SOLC, 0.72 + 0.28 * Math.min(1, w[2] / 1.3), T.roche);
+        for (const w of [F[0], F[k], F[k + 1]]) v(w[0], w[3], w[1], w[4], w[5], w[6], PLAT, 0.8 + 0.2 * Math.min(1, w[2] / 2), T.roche);
+      }
+      // le mur : de bas en haut, des bancs de 1,1 m ; il ondule, jamais au ras du sol ni de la voûte
+      for (let m = 0; m + 1 < M.length; m += 2) {
+        let [a, c] = [M[m], M[m + 1]]; penteV((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, g);
+        if (nom === 'salle' && a[0] > 62.5 && Math.abs((a[1] + c[1]) / 2 - 383.4) < 1.6) continue; // (la porte de la galerie murée : galerie.js la referme de moellons)
+        if ((c[0] - a[0]) * g.z - (c[1] - a[1]) * g.x < 0) [a, c] = [c, a];
+        // (une colonne ne dépend que de son point : deux cases voisines ont la même, aucune fente entre elles)
+        const col = w => { const G = penteV(w[0], w[1], { x: 0, z: 0 }), h = haut(w[0], w[1], 0) - YS, L = [], pt = y => { const e = y > 0 && y < h ? 0.1 * (0.6 + grain(w[0], YS + y, w[1])) : 0; L.push([w[0] + G.x * e, YS + y, w[1] + G.z * e, G.x, G.z, y ? 0.94 : 0.62]); }; for (let y = 0; y < h - 0.6; y += 1.1) pt(y); pt(h); return L; };
+        const A = col(a), Z = col(c), tri = L => { cc.copy(ROCHE[Math.round((Math.min(L[0][1], L[1][1], L[2][1]) - YS) / 1.1) % 3]); for (const w of L) v(w[0], w[1], w[2], w[3], 0.05, w[4], cc, w[5], T.roche); };
+        for (let r = 0, t = 0; r < A.length - 1 || t < Z.length - 1;) { if (t === Z.length - 1 || (r < A.length - 1 && A[r + 1][1] < Z[t + 1][1])) { tri([A[r], Z[t], A[r + 1]]); r++; } else { tri([A[r], Z[t], Z[t + 1]]); t++; } }
+      }
+    }
+  }
+  // les piliers tournés : un fût un peu renflé, taillé dans la masse, qui s'évase dans la voûte et dans le sol
+  for (const [px, pz, r] of PILIERS) {
+    if (!noms.includes(salleDe(px, pz))) continue; const h = voute(px, pz) + 0.25, n = 14, R = [[0, 1.32], [0.35, 1.16], [0.8, 1.0], [1.8, 0.95], [2.8, 0.96], [h - 1.5, 1.02], [h - 0.8, 1.2], [h - 0.35, 1.55], [h, 2.1]];
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) {
+      const q = (t, m) => { const y = R[m][0], a = 2 * Math.PI * t / n, e = r * R[m][1] * (1 + 0.035 * grain(t % n * 2.1, y, px)); return [px + Math.cos(a) * e, YS + y, pz + Math.sin(a) * e, Math.cos(a), Math.sin(a), y]; }, A = q(i, k), Bb = q(i + 1, k), Cc = q(i + 1, k + 1), Dd = q(i, k + 1), pl = (R[k + 1][1] - R[k][1]) * r / (R[k + 1][0] - R[k][0]);
+      for (const w of [A, Cc, Bb, A, Dd, Cc]) { cc.copy(lit((A[1] + Cc[1]) / 2)); v(w[0], w[1], w[2], w[3], -pl, w[4], cc, w[5] < 0.1 ? 0.66 : 0.98, T.roche); }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setAttribute('aMat', new THREE.Float32BufferAttribute(types, 1));
+  return geo;
+}
+
+/* ---------------------------------------------------------------- les points du contrat (missions 3 et 6)
+   Le tour du dépôt est à sens unique, autour d'un îlot : le tracteur attelé en ressort sans manœuvre. */
+export const XO = -6.6, XE = 12.6, TOUR = [[XP, 385.4], [0.4, 388.2], [-3.4, 390.2], [XO, 393.6], [XO, 405], [XO, 412.4], [-3.8, 416.2], [XP, 417.6], [9.8, 416.2], [XE, 412.4], [XE, 405], [XE, 396.4], [9.9, 391.6], [6, 388.6], [XP, 385.4]];
+export const zQ = x => +(zLevee(x) + 121.4).toFixed(2);
+const PLACES = [-14.8].flatMap(x => [398, 399.6, 401.2].flatMap(z => [0, 0.78].map(y => ({ x, z, y: YS + y, h: -Math.PI / 2 }))));
+export const POINTS = {
+  approche: { x: XP, z: 351.2, h: 0 }, stock: { x: XO, z: 411, h: 0 }, sortie: { x: XP, z: 351.2, h: Math.PI },
+  palox: PLACES, paloxNeufs: PLACES.map(p => ({ ...p, z: p.z + 7.4 })), chariot: { x: -12.6, z: 394.4, h: 0 }, gardien: { x: -10.4, z: 390.6, h: Math.PI / 2 },
+};
+export const net = L => L.map(g => { if (g.index) g = g.toNonIndexed(); if (g.attributes.uv) g.deleteAttribute('uv'); if (!g.attributes.aMat) teinter(g, '#ffffff'); return g; });

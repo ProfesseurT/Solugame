@@ -524,6 +524,7 @@ const REPETITION = [[SEG_R, 0.16], [SEG_V, 0.16], [SEG_R, 0.16], 7, [SEG_R2, 0.2
 let EG = null;
 // les réglages, dedans et dehors (son.eglise, egliseHorsLigne) : le direct de l'orgue, son envoi dans la nef, le retour de la
 // nef, l'envoi des pas (les pas : envoi x retour, comme avant)
+let GR = null; // (l'écho des Caves du domaine : grotte)
 const NEF = { direct: 0.6, envoi: 1.15, retour: 0.9, pas: 0.33, dehorsDirect: 0.26, dehorsRetour: 0.14 };
 function reglerEglise(dedans, on, k, t = -1) {
   const v = (p, x, tc) => { if (t < 0) p.value = x; else p.setTargetAtTime(x, t, tc); };
@@ -1314,12 +1315,25 @@ export const son = {
       return new Promise(ok => { let s = 0, n = 0, c = 0; const iv = setInterval(() => { a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; n++; if (Math.abs(v) > c) c = Math.abs(v); } }, 40); setTimeout(() => { clearInterval(iv); maitre.disconnect(a); ok({ rms: 10 * Math.log10(s / n + 1e-12), crete: 20 * Math.log10(c + 1e-12), etat: ctx.state }); }, ms); });
     },
   },
+  // sous la roche des Caves du domaine (souterrain.js ; k : 0 dehors, 1 au fond ; large : une grande salle) : les pas et ce qui
+  // se joue reviennent en deux échos assourdis, branchés seulement dedans
+  grotte(k, large = 0) {
+    if (!ctx || !actif || (!GR && k < 0.02)) return;
+    if (!GR) { const e = gain(1), lp = filtre('lowpass', 1900), so = gain(0), d1 = ctx.createDelay(0.5), d2 = ctx.createDelay(0.5), f1 = gain(0.42), f2 = gain(0.36), re = gain(0.9); d1.delayTime.value = 0.043; d2.delayTime.value = 0.071;
+      e.connect(d1); e.connect(d2); d1.connect(f1); d2.connect(f2); f1.connect(lp); f2.connect(lp); lp.connect(re); re.connect(d1); re.connect(d2); lp.connect(so); GR = { so, re, be: branchement(sfx, e), bs: branchement(so, maitre) }; }
+    const on = k > 0.02; GR.be(on); GR.bs(on); GR.so.gain.setTargetAtTime(on ? (0.34 + 0.16 * large) * k : 0, ctx.currentTime, 0.2); GR.re.gain.setTargetAtTime(0.78 + 0.16 * large, ctx.currentTime, 0.3);
+  },
   jouer(nom) {
     if (!ctx || !actif) return;
     const t = ctx.currentTime;
     switch (nom) {
       case 'vibre': for (const k of [0, 0.42]) note(150, t + k, 0.3, 'square', 0.05, sfx, 500); break;
       case 'notif': note(1046, t, 0.08, 'sine', 0.12, sfx); note(1568, t + 0.09, 0.12, 'sine', 0.12, sfx); break;
+      case 'goutte': { const h = 900 + Math.random() * 700; note(h, t, 0.07, 'sine', 0.05, sfx, 0, true); note(h * 1.6, t + 0.03, 0.05, 'sine', 0.025, sfx, 0, true); break; } // (les Caves : l'eau qui passe la roche)
+      case 'portail': bruit(t, 1.3, 190, 0.16, 'lowpass'); note(74, t, 1.1, 'sawtooth', 0.02, sfx, 260); bruit(t + 1.35, 0.12, 140, 0.3, 'lowpass'); break;
+      case 'rail': bruit(t, 0.03, 1500, 0.05, 'bandpass'); bruit(t + 0.11, 0.03, 1250, 0.05, 'bandpass'); break;
+      case 'cloche-train': note(1318, t, 0.5, 'sine', 0.09, sfx, 0, true); note(1318, t + 0.35, 0.7, 'sine', 0.09, sfx, 0, true); break;
+      case 'pierre': bruit(t, 0.35, 320, 0.2, 'lowpass'); note(95, t + 0.3, 0.12, 'sine', 0.2, sfx); break;
       case 'bouchon': // le bouchon qui saute
         note(620, t, 0.05, 'sine', 0.12, sfx, 0, true); bruit(t, 0.03, 2400, 0.08, 'bandpass'); break;
       case 'verser': // le vin coule : glouglous de bruit filtré
