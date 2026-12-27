@@ -392,6 +392,7 @@ vec3 CustomToneMapping( vec3 color ) {
 				float z = shadowCoord.z + dot( cl_plan, q ), b = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + q ) );
 				if ( b < z ) { nb += 1.0; zb += z - b; }
 			}
+			cl_epais = nb > 0.5 ? zb / nb * 219.0 : 0.0; // (en mètres : ce que la lumière a traversé, pour les feuilles et la peau)
 			if ( nb > 7.5 ) shadow = 0.0;
 			else if ( nb > 0.5 ) {
 				// (la carte va de 1 à 220 m ; cinq millimètres et demi de pénombre par mètre, à peine plus que le vrai soleil, jamais moins qu'un texel ni plus que la recherche)
@@ -404,7 +405,7 @@ vec3 CustomToneMapping( vec3 color ) {
 				}
 				shadow *= 0.0625;
 			}
-		`).replace('float getShadow(', 'vec2 cl_plan = vec2( 0.0 );\n\tfloat getShadow(');
+		`).replace('float getShadow(', 'vec2 cl_plan = vec2( 0.0 ); float cl_epais = 0.0;\n\tfloat getShadow(');
   // La carte d'ombre n'est lue que là où le soleil compte : à 4 lectures (16 en ombres douces) par pixel, c'est le plus
   // gros de l'éclairage. Lambert ne garde du soleil que max(n.l, 0) : une face du décor tournée à l'opposé n'en reçoit rien,
   // ombre ou pas (CL_LU, posé par les matières du décor, detailler : la face elle-même, à facettes ; vide ailleurs, la
@@ -1203,6 +1204,8 @@ float cl_lampeJ = 0.0;
   }
 #endif
 }`;
+// (ce qui laisse passer la lumière : les feuillages, un peu l'herbe des prés)
+const CL_TRANS = '#define CL_TRANS ( abs( vMat - 8.0 ) < 0.5 ? 1.0 : abs( vMat - 4.0 ) < 0.5 ? 0.35 : 0.0 )\n';
 // Le reflet du soleil (27/12/2026 : le modèle GGX, celui des moteurs réalistes, à la place du Blinn-Phong ; et toutes les
 // matières en ont un, d'après leur rugosité, cl_rug, plus seulement celles qui brillent). Il s'étale et pâlit quand la
 // matière est rugueuse, se resserre quand elle est polie ; ce qui brille (cl_brille, posé par cl_detail : ardoise, vernis,
@@ -1424,7 +1427,7 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + (m.flatShading || o.adoucir ? '#define CL_LU && dot( geometryNormal, directLight.direction ) > 0.0\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
@@ -1447,6 +1450,18 @@ if ( uPano > 0.5 ) {
   cl_nc = normalize( cl_nc + vec3( 0.0, 0.35, 0.0 ) );
   vec3 cl_i = textureLod( tCiel, vec2( atan( cl_nc.z, cl_nc.x ) * 0.1591549, asin( cl_nc.y ) * 0.3183099 + 0.5 ), 5.3 ).rgb, cl_m = textureLod( tCiel, vec2( 0.5, 0.75 ), 6.0 ).rgb;
   irradiance *= mix( vec3( 1.0 ), clamp( cl_i / max( cl_m, vec3( 0.004 ) ), 0.6, 1.6 ), 0.5 * cl_ton );
+}
+#endif
+#if CL_NIVEAU > 1 && defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF_SOFT ) && NUM_DIR_LIGHT_SHADOWS > 0
+if ( CL_TRANS > 0.0 && uFin > 0.5 ) {
+  // La lumière qui traverse les feuilles et l'herbe (27/12/2026, « subsurface scattering ») : à contre-jour, elles
+  // s'allument, plus jaunes ; d'autant moins que la lumière a traversé d'épaisseur (cl_epais, lue dans la carte d'ombre)
+  vec3 L = directionalLights[ 0 ].direction;
+  // (ce qui est vert seulement : le bois des ceps et les sarments sont aussi du type feuillage)
+  float vert = smoothstep( 0.95, 1.35, diffuseColor.g / max( diffuseColor.r, 0.004 ) );
+  float face = pow( saturate( dot( geometryViewDir, - normalize( L + geometryNormal * 0.35 ) ) ), 3.0 );
+  reflectedLight.directDiffuse += directionalLights[ 0 ].color * BRDF_Lambert( diffuseColor.rgb ) * vec3( 1.15, 1.05, 0.45 )
+    * ( CL_TRANS * ( 0.22 * saturate( 0.2 - dot( geometryNormal, L ) ) + 0.7 * face ) * vert * exp( - 3.5 * cl_epais ) * cl_ton * ( 1.0 - 0.7 * uNeige ) );
 }
 #endif`)
       // (la grille des chariots : au tout début, juste après diffuseColor)
