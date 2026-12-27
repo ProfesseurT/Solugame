@@ -18805,6 +18805,8 @@ if (scenario === 'caves') {
         const [x, z] = rep(e, u, w), n = CL.natureSol(x, z); if (R.chaussee(x, z, R.sol(x, z)) || n === 'asphalte' || n === 'paves' || n === 'vigne') { mal.push(`${e.id} ${n}`); u = 99; break; }
         const a = 1.9, dx = x - 114, dz = z + 136.5, av = dx * Math.sin(a) + dz * Math.cos(a), cote = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (av > -44 && av < 60 && cote < (av < -15 ? 1.6 : 3)) { mal.push(`${e.id} tremplin`); u = 99; break; }
       }
+      // (la roche va plus loin derrière : aucune de ses boîtes sur une chaussée)
+      for (const e of dehors) if (e.boites.some(b => [-0.5, 0, 0.5].some(i => [-0.5, 0, 0.5].some(k => { const x = b.x + i * b.l * Math.cos(b.rot) + k * b.p * Math.sin(b.rot), z = b.z - i * b.l * Math.sin(b.rot) + k * b.p * Math.cos(b.rot); return R.chaussee(x, z, R.sol(x, z)); })))) mal.push(`${e.id} : sa roche sur une chaussée`);
       log.push([`rien sur une chaussée, une vigne ni le couloir du tremplin${mal.length ? ' : ' + mal.join(', ') : ''}`, !mal.length]);
       // à pied : de la cour à la porte, on y arrive, elle arrête
       const loin = [];
@@ -18836,7 +18838,7 @@ if (scenario === 'caves') {
       log.push([`${B.length} maisons blanches sur ${H.length} habitations (${Math.round(part * 100)} %), quatre blancs (${new Set(B.map(q => q[3])).size})`, part > 0.27 && part < 0.42 && new Set(B.map(q => q[3])).size === 4]);
       // le coût
       let tri = 0, app = 0, det = 0; for (const g of X.groupes) { tri += g.gros.geometry.index.count / 3; app++; det += (g.sols.geometry.index.count + g.det.geometry.index.count) / 3; }
-      log.push([`le coût : ${app} appels et ${tri} triangles toujours là, ${2 * app} appels et ${det} triangles de près`, app <= 4 && tri < 20000 && det < 20000]);
+      log.push([`le coût : ${app} appels et ${tri} triangles toujours là, ${2 * app} appels et ${det} triangles de près`, app <= 5 && tri < 20000 && det < 20000]);
     } catch (e) { log.push(['exception ' + e.stack, false]); }
     return log;
   }, DEFAUT);

@@ -12,13 +12,13 @@ La roche : une grille de hauteurs (le chapeau, herbe à plat, roche quand c'est 
 
 ## Les places
 
-`PLACES` (16) : la route de la coopérative (3), la route de la Garenne et la tranchée nord du tunnel (4), la tête sud du tunnel (2), la route du château (3), la Croix-Verte à l'ouest (1), au-dessus des vignes et des Varennes (2), à l'est de la rocade (1). Il faut un terrain qui monte de 2,5 m en 6 m (1,7 m côté château) : sur un pré plat, l'entrée a l'air d'une casemate. `aCave(x, z, m)` : ni arbre des collines ni balle de foin (monde.js, lu après les tirages, comme `aHameau`). `K.autres = [[nom, places], ...]` : un secteur de plus (la rive de la Loire).
+`PLACES` (16) : la route de la coopérative (3), la route de la Garenne et la tranchée nord du tunnel (4), la tête sud du tunnel (2), la route du château (3), la Croix-Verte à l'ouest (2), au-dessus des Varennes (1), à l'est de la rocade (1). Il faut un terrain qui monte de 2,5 m en 6 m (1,7 m côté château) : sur un pré plat, l'entrée a l'air d'une casemate. `aCave(x, z, m)` : ni arbre des collines ni balle de foin (monde.js, lu après les tirages, comme `aHameau`). `K.autres = [[nom, places], ...]` : un secteur de plus (la rive de la Loire).
 
 `construireCaves(K)` (monde.js, après l'îlot, avant `definirInterieur`) rend `{ lieux, groupes, visite }` ; `lieux.caves` : `entrees`, `flaques`, `cheminees`, `reperes`, `mobilier`, `visite`, `habitations`. Mobilier au rang 16 : la boîte aux lettres de chaque troglodyte.
 
 ## La cave qu'on visite
 
-Aux Caves-Blanches, le premier portail de la cour des caves (hameaux.js donne `lieux.coteau.visite`, et garde la plaque). La galerie est à sa vraie place sous le coteau (19 m, voûte, barriques, casiers, grille ; une chambre à l'est : le tonneau, le banc taillé, la pierre gravée). `jeu.dedans = 'cave'` ; `CaveVisite` (main.js `caveT`), sur le modèle de l'église : `gestes.passer`, fondu, `isoler`. La porte du dedans est à 4 m de celle du dehors : on y est posé d'un coup, derrière le fondu. Le sol : `etage` (relief.js), seulement pour qui est sous `lieu.haut` ; les murs portent `sous`, ce que le coteau porte au-dessus reçoit `sur` : là-haut, la colline ne sait rien de la galerie. La caméra : `cam.interieur`, puis deux garde-fous (le point suivi jamais dans un mur, la caméra ramenée si un demi-tour brusque la met derrière). Texte : `CAVES` (textes.js), aucun chiffre ; le personnage ne boit pas.
+Aux Caves-Blanches, le premier portail de la cour des caves (hameaux.js donne `lieux.coteau.visite`, et garde la plaque). La galerie est à sa vraie place sous le coteau (19 m, voûte, barriques, casiers, grille ; une chambre à l'est : le tonneau, le banc taillé, la pierre gravée). `jeu.dedans = 'cave'` ; `CaveVisite` (main.js `caveT`), sur le modèle de l'église : `gestes.passer`, fondu, `isoler`. La porte du dedans est à 4 m de celle du dehors : on y est posé d'un coup, derrière le fondu. Le sol : `etage` (relief.js), seulement pour qui est sous `lieu.haut` ; les murs portent `sous`, ce que le coteau porte au-dessus reçoit `sur` le temps qu'on est dedans (`colline`) : dehors, la falaise arrête la caméra et le joueur comme avant. La caméra : `cam.interieur`, puis deux garde-fous (le point suivi jamais dans un mur, la caméra ramenée si un demi-tour brusque la met derrière). Texte : `CAVES` (textes.js), aucun chiffre ; le personnage ne boit pas.
 
 ## Les maisons blanches
 
@@ -26,8 +26,10 @@ Aux Caves-Blanches, le premier portail de la cour des caves (hameaux.js donne `l
 
 ## Légèreté
 
-Trois secteurs : un maillage de roche toujours dessiné (rien n'apparaît en roulant), ses sols et ses détails de près. Dedans, l'extérieur est retiré de la scène. Mesures au banc : 3 appels et environ 14 500 triangles toujours là, 6 appels et 5 000 triangles de près ; dedans, 6 appels au téléphone.
+Cinq secteurs : un maillage de roche toujours dessiné (rien n'apparaît en roulant), ses sols et ses détails de près. Dedans, l'extérieur est retiré de la scène. Mesures au banc : 5 maillages et environ 14 500 triangles en tout (un secteur hors du champ ne coûte rien), 5 000 triangles de détails et de sols de près ; dedans, 6 appels au téléphone.
 
 ## Banc
 
 `node scripts/essai.mjs caves 1280x720` ; `VUES=toutes` (ou des noms, `galerie`) et `HEURES=jour,soir,nuit,neige` : des captures seules ; `DEFAUT=flotte`, `mur` ou `blanc` : un défaut remis, le banc le voit.
+
+`budget`, avant puis après ce lot (appels / milliers de triangles, ombres comprises). Faible, 390 x 844 : le domaine 81/254 puis 81/254, le bourg 93/430 puis 94/433, la coopérative 49/211 puis 52/216, l'entrée est 166/732 puis 170/738. Moyen, 1280 x 720 : le bourg 203/956 puis 205/965, la coopérative 87/434 puis 92/446, l'entrée est 371/1540 puis 378/1557, le domaine 193/547 puis 194/549 (au-dessus de son plafond de 530 avant ce lot déjà).

@@ -46,9 +46,9 @@ export const PLACES = [
   { id: 'chateau-remise', modele: 'remise', x: -180, z: -200, cap: 1.18, large: 12, haut: 4.5, outils: true },
   { id: 'chateau-vigneron', modele: 'vigneron', x: -224, z: -316, cap: 1.96, large: 13, haut: 4.4 },
   { id: 'chateau-troglo', modele: 'troglo', x: -142.3, z: -328.3, cap: 4.32, large: 14, haut: 4.6 },
-  // le pied des collines : à l'ouest derrière la Croix-Verte, au nord au-dessus des vignes et des Varennes, à l'est de la rocade
+  // le pied des collines : à l'ouest derrière la Croix-Verte, au-dessus des Varennes, à l'est de la rocade
   { id: 'ouest-troglo', modele: 'troglo', x: -188, z: 132, cap: 1.57, large: 15, haut: 4.6, blanc: true },
-  { id: 'nord-vigneron', modele: 'vigneron', x: -88, z: -245, cap: 0, large: 13, haut: 4.6 },
+  { id: 'ouest-vigneron', modele: 'vigneron', x: -184, z: 160, cap: 1.57, large: 13, haut: 4.6 },
   { id: 'nord-fronton', modele: 'fronton', x: 132, z: -200, cap: 0, large: 13, haut: 4.7 },
   { id: 'rocade-vigneron', modele: 'vigneron', x: 208, z: 116, cap: 3.93, large: 13, haut: 4.8 },
 ];
@@ -238,7 +238,7 @@ export function batirEntree(o, T_ = TERRAIN_) {
 export function poserBoites(col, boites) { for (const q of boites) { const b = col.boiteO(q.x, q.z, q.l, q.p, q.rot); if (q.haut) { b.haut = true; b.relief = true; } if (q.h) b.h = q.h; } }
 
 /* ---------------------------------------------------------------- les caves du pays
-   Trois secteurs (l'ouest et la route du château, la route de la coopérative, la route de la Garenne et le tunnel), et ceux
+   Cinq secteurs (la route du château, l'ouest, la route de la coopérative, la route de la Garenne, l'est), et ceux
    des places de plus (K.autres : [nom, places]). Par secteur : la roche et la maçonnerie, toujours dessinées (de loin aussi :
    un pan de falaise blanche ne doit ni apparaître ni changer de forme en roulant), leurs sols, et les détails fins, de près
    seulement. */
@@ -247,10 +247,10 @@ export function construireCaves(K) {
   const { scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe, interieurs, coteau } = K;
   const lieux = { entrees: [], flaques: [], cheminees: [], reperes: [], mobilier: [], visite: null }, groupes = [], boites = [];
   const neuf = it => { it.rang = RANG; lieux.mobilier.push(it); return it; };
-  const secteurs = [['ouest', p => p.x < -90 && p.id && !p.autre], ['coop', p => p.x >= -90 && p.x < 120 && !p.autre], ['garenne', p => p.x >= 120 && !p.autre]].map(([nom, f]) => ({ nom, L: PLACES.filter(f) }));
+  const secteurs = [['chateau', p => p.x < -90 && p.z < 0], ['ouest', p => p.x < -90 && p.z >= 0], ['coop', p => p.x >= -90 && p.x < 120], ['garenne', p => p.x >= 120 && p.z < -60], ['est', p => p.x >= 120 && p.z >= -60]].map(([nom, f]) => ({ nom, L: PLACES.filter(f) })); // (petits : hors du champ, un secteur ne coûte rien)
   for (const [nom, L] of K.autres || []) secteurs.push({ nom, L: L.map((p, i) => ({ id: nom + '-' + i, ...p, autre: true })) });
   const V = coteau && coteau.visite ? visite(coteau.visite) : null;
-  if (V) secteurs[1].L.push(V.place);
+  if (V) secteurs.find(s => s.nom === 'coop').L.push(V.place);
   const maillage = (liste, nom, ombre) => {
     for (let i = 0; i < liste.length; i++) { let g = liste[i]; if (g.index) g = liste[i] = g.toNonIndexed(); if (g.attributes.uv) g.deleteAttribute('uv'); if (!g.attributes.aMat) teinter(g, '#ffffff'); }
     const geo = indexer(fusion(liste), true), m = new THREE.Mesh(geo, MAT);
@@ -357,7 +357,7 @@ export function construireCaves(K) {
     const flammes = [], bougie = (x, v, z) => { D.push(C(0.028, 0.032, 0.13, 8, '#efe6cc', x, y + v + 0.065, z), C(0.06, 0.07, 0.02, 8, '#a58a4a', x, y + v + 0.01, z)); flammes.push([x, y + v + 0.165, z]); };
     bougie(xt - 0.02, 1.0, zt + 0.02);
     for (const z of [zA - 1.4, zA - 15.2]) { G.push(B(0.05, 0.42, 0.34, '#6b5f4c', xc - R + 0.13, y + 1.55, z), B(0.2, 0.05, 0.42, PIERRE, xc - R + 0.2, y + 1.33, z)); bougie(xc - R + 0.22, 1.355, z); }
-    const ampoules = [[xc, zA - 2.2], [xc, zA - 7.2], [xc, zA - 11.6], [xc, zA - 16.6], [xt, zt]];
+    const ampoules = [[xc, zA - 2.2], [xc, zA - 7.2], [xc, zA - 11.6], [xc, zA - 16.6], [xt + 1.3, zt + 0.5]];
     ampoules.forEach(([x, z], i) => { const top = i === 4 ? y + 2.95 : Y1 - 0.08, v = i === 4 ? y + 2.3 : y + 2.62; D.push(C(0.008, 0.008, top - v, 4, '#1e1e22', x, (top + v) / 2, z), C(0.03, 0.03, 0.07, 6, '#1e1e22', x, v + 0.03, z)); G.push(S(0.055, LAMPE, x, v - 0.04, z, 1, 1.25, 1, 1)); });
     D.push(C(0.012, 0.012, LG - 2, 4, '#1e1e22', xc + 0.12, Y1 - 0.12, (zA + zB) / 2, 'z'));
     // la porte, vue du dedans (à part : elle s'ouvre avec celle du dehors)
@@ -386,7 +386,7 @@ export function construireCaves(K) {
     pIn.pivot.matrixAutoUpdate = true;
     scene.add(dedans);
     // la lumière : le soleil coupé, une pénombre fraîche, les ampoules ; la chambre par la sienne
-    interieurs.push({ min: [xc - R - 0.2, y - 0.6, zB - 0.2], max: [CH.x1 + 0.2, Y1 + 0.1, zA + 0.2], lampes: ampoules.slice(0, 4).map(([x, z]) => [x, y + 2.45, z]), pieces: [{ x0: xc + R + 0.3, x1: CH.x1 + 0.3, z0: CH.zb - 0.3, z1: CH.za + 0.3, lampes: [[xt, y + 2.1, zt]] }], couleur: [1.0, 0.76, 0.5], fond: [0.2, 0.2, 0.22], force: 1.5, portee: 0.14, relief: true });
+    interieurs.push({ min: [xc - R - 0.2, y - 0.6, zB - 0.2], max: [CH.x1 + 0.2, Y1 + 0.1, zA + 0.2], lampes: ampoules.slice(0, 4).map(([x, z]) => [x, y + 2.45, z]), pieces: [{ x0: xc + R + 0.3, x1: CH.x1 + 0.3, z0: CH.zb - 0.3, z1: CH.za + 0.3, lampes: [[xt + 0.6, y + 2.1, zt]] }], couleur: [1.0, 0.76, 0.5], fond: [0.2, 0.2, 0.22], force: 1.5, portee: 0.14, relief: true });
     // le portail du dehors : il s'ouvre (sa maçonnerie : batirEntree, sans roche, le front de taille est là)
     const zP = front + 0.62, place = { id: 'coteau-visite', modele: 'visite', x: xc, z: zP, y, cap: 0, large: 6, roche: false, devant: 0, interieur: true };
     const pEx = portail(zP - 0.24, 1); scene.add(pEx.gr); lod.ajouter(pEx.gr, { taille: QUARTIER.taille, boite: new THREE.Box3(new THREE.Vector3(xc - 1.2, y, zP - 0.4), new THREE.Vector3(xc + 1.2, y + 3, zP + 0.8)) });
@@ -411,14 +411,15 @@ export class CaveVisite {
     const h = c.hud, E = TXT.etiquettes;
     this.etq = { entrer: h.action(E.entrer), sortir: h.action(E.sortir), lire: h.action(E.lire) }; this.etiquettes = Object.values(this.etq);
     c.garder(this.V.dedans);
-    // les murs et les meubles de la galerie, pour qui y est ; et ce que le coteau porte au-dessus (un arbre, sa lèvre) n'arrête
-    // que là-haut
+    // les murs et les meubles de la galerie, pour qui y est ; ce que le coteau porte au-dessus (un arbre, sa lèvre) n'arrête
+    // plus que là-haut, le temps qu'on est dedans (dehors, la falaise arrête la caméra comme avant)
     const L = this.L, col = c.col, E0 = L.emprise;
-    for (const b of col.boites) if (b.sur === -Infinity && b.sous === Infinity && b.x1 > E0.x0 && b.x0 < E0.x1 && b.z1 > E0.z0 && b.z0 < E0.z1) b.sur = L.haut;
+    this.dessus = () => col.boites.filter(b => b.sur === -Infinity && b.sous === Infinity && b.x1 > E0.x0 && b.x0 < E0.x1 && b.z1 > E0.z0 && b.z0 < E0.z1); this.levees = [];
     for (const [x0, z0, x1, z1] of [...L.murs, ...L.obstacles]) col.boite(x0, z0, x1, z1).sous = L.haut;
     this.M = new THREE.Matrix4();
   }
   get dedans() { return this.c.jeu.dedans === 'cave'; }
+  colline(oui) { for (const b of this.levees) b.sur = -Infinity; this.levees = oui ? this.dessus() : []; for (const b of this.levees) b.sur = this.L.haut; }
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.2) && Math.abs(j.joueur.pos.y - this.L.y) < 1.5; }
   get porteDedans() { return this.dedans && this.pres(this.L.porte, 1.9); }
@@ -439,7 +440,7 @@ export class CaveVisite {
     c.gestes.passer(B0, entrer, {
       fondu: noir => $('fondu').classList.toggle('noir', noir),
       passe: () => {
-        c.jeu.dedans = entrer ? 'cave' : false; c.regarder(entrer, 45); c.isoler(entrer); this.V.dedans.visible = entrer;
+        c.jeu.dedans = entrer ? 'cave' : false; c.regarder(entrer, 45); c.isoler(entrer); this.V.dedans.visible = entrer; this.colline(entrer);
         if (entrer) this.poser(L.x, L.porte.z, Math.PI); else this.poser(L.seuil.x, L.seuil.z, 0);
         c.cam.pret = false; c.cam.yaw = entrer ? Math.PI : 0; c.cam.hInt = null; if (!entrer) j.m.groupe.visible = true;
         for (const o of c.hud.etiquettes) if (o.bu) { o.t = 0; o.vu = false; } // (ce qu'on se disait de l'autre côté de la porte s'arrête là)
@@ -451,7 +452,7 @@ export class CaveVisite {
   // posé d'un coup, les pieds sur le sol de ce côté-là
   poser(x, z, h) { const j = this.c.jeu.joueur; j.pos.y = this.L.y; j.placer(x, z, h, this.L.y); j.pos.y = this.L.y; j.sync(0, 0); }
   // (essais) dedans ou dehors, sans la porte
-  placer(entrer) { const c = this.c; c.jeu.dedans = entrer ? 'cave' : false; c.regarder(entrer, 45); c.isoler(entrer); this.V.dedans.visible = entrer; if (entrer) this.poser(this.L.dedans.x, this.L.dedans.z, Math.PI); else { this.poser(this.L.dehors.x, this.L.dehors.z, 0); c.jeu.joueur.m.groupe.visible = true; } c.cam.pret = false; c.cam.hInt = null; }
+  placer(entrer) { const c = this.c; c.jeu.dedans = entrer ? 'cave' : false; c.regarder(entrer, 45); c.isoler(entrer); this.V.dedans.visible = entrer; this.colline(entrer); if (entrer) this.poser(this.L.dedans.x, this.L.dedans.z, Math.PI); else { this.poser(this.L.dehors.x, this.L.dehors.z, 0); c.jeu.joueur.m.groupe.visible = true; } c.cam.pret = false; c.cam.hInt = null; }
   // par image, avec les étiquettes ; rend vrai si l'une d'elles est montrée
   maj(dt, t) {
     const c = this.c, L = this.L, h = c.hud, V = this.V, libre = !c.tel.ouvert && !c.gestes.actif;
