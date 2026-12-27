@@ -14417,6 +14417,7 @@ if (scenario === 'lissage-rendu') {
       const geos = new Set(), texs = new Set(), tex = v => { if (v && v.isTexture) texs.add(v); };
       CL.scene.traverse(o => {
         if (o.geometry) geos.add(o.geometry);
+        if (o.skeleton) tex(o.skeleton.boneTexture); // (27/12/2026 : la texture des os d'un personnage est dans la scène avec lui ; comptée orpheline, chaque passant dessiné pour la première fois passait pour une fuite)
         for (const m of [].concat(o.material || [], o.customDepthMaterial || [])) { for (const k in m) tex(m[k]); if (m.uniforms) for (const k in m.uniforms) tex(m.uniforms[k].value); }
       });
       let gS = 0, tS = 0; for (const g of geos) if (envoye(g)) gS++; for (const t of texs) if (envoye(t)) tS++;
@@ -14463,9 +14464,11 @@ if (scenario === 'lissage-rendu') {
     note('le bourg');
     // une nuit sur deux : rentrer dormir (le jour suivant) ; sinon l'heure avance
     if (c % 2) CL.dormir(); else { J.minutes += 120; im(200); }
+    if (window.__fuite) for (let k = 0; k < 2; k++) { const b = J.joueur.m.maillage.skeleton.boneTexture, t = new b.constructor(new Float32Array(16), 2, 2, b.format, b.type); t.needsUpdate = true; CL.renderer.initTexture(t); } // (DEFAUT=texture)
     note(c % 2 ? 'la nuit' : 'deux heures');
     return { minutes: J.minutes, auVolant: J.auVolant, dedans: J.dedans || '', ph };
   }, c);
+  if (process.env.DEFAUT === 'texture') await ev(() => { window.__fuite = true; });
   const nTours = Math.max(4, Math.round(MINUTES * 3600 / 4300)); // (un tour : environ 4 300 images de jeu, 1,2 minute)
   const etats = [];
   const t0 = Date.now();

@@ -1698,7 +1698,11 @@ export class Chat {
   taches(t, vu) {
     if (!this.m || !this.g.visible || this.etat === 'porte' || this.sur === TOIT || (this.sur && this.sur.vehicule)) return;
     const y = this.sur ? this.sur.y : sol(this.x, this.z);
-    if (vu(this.m, this.x, this.z)) t.poser(this.x, this.z, 0.13, 0.3, this.h, y);
+    if (!vu(this.m, this.x, this.z)) return;
+    // (27/12/2026 : son ombre portée jusqu'à 14 m, au lieu de 32 pour les gens ; au-delà, un animal de trente centimètres n'a
+    // que sa tache de contact, et 8 000 triangles de moins par chat dans la carte d'ombre)
+    const C = this.c.camera.position, dx = C.x - this.x, dz = C.z - this.z; if (dx * dx + dz * dz > 196) this.m.maillage.castShadow = false;
+    t.poser(this.x, this.z, 0.13, 0.3, this.h, y);
   }
 }
 

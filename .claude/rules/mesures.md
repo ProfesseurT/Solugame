@@ -82,3 +82,5 @@ Bancs du lot (la page finale, deux à la fois, aux tailles de verifie.mjs) : `bu
 (26/12/2026) `budget`, les tampons à l'accueil : plafond 74 remonté à 80 (la maquette).
 
 (27/12/2026, voir de loin) lod.md, « Mesures » : plafonds du domaine et des géométries.
+
+**Le lot du 26/12/2026 réuni (27/12/2026)** : la vue du domaine, palier moyen, 547 k triangles puis 532 (en ligne avant le lot : une vingtaine de milliers de moins) ; comparé objet par objet : Esca 16 k (8 k depuis que l'ombre des chats s'arrête à 14 m), les façades des silhouettes une dizaine. Le fil du palissage a ses deux faces dans sa forme (une matière à deux faces compilait un programme en pleine partie). Banc `lissage-rendu` : la texture des os d'un personnage compte dans la scène ; avant, chaque passant dessiné pour la première fois passait pour une texture non libérée (c'était le rouge irrégulier 273 -> 276) ; `DEFAUT=texture` remet une vraie fuite, le contrôle tombe (21 -> 29).
