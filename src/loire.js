@@ -78,6 +78,7 @@ function terrainLoire(scene, ORDRE) {
     for (const [c0, c1, k0, k1, dur] of morceaux) {
       const pos = [], nor = [], cols = [], types = [];
       for (let c = c0; c < c1; c++) for (let k = k0; k < k1; k++) {
+        if (k === L_F0 && X[c + 1] > -0.7 && X[c] < 6.7) continue; // (le portail des Caves du domaine : souterrain.js ; la roche dessinée de rivesud.js est devant)
         const x = (X[c] + X[c + 1]) / 2, [coul, ty, d = false] = genre(x, k); if (d !== dur) continue;
         lg.set(coul);
         const m = (c * (nl - 1) + k) * 3, sommet = (ci, ki) => {

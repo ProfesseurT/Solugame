@@ -22,6 +22,7 @@ import { construireNord } from './nord.js'; // (27/12/2026) le nord de la ville 
 import { construireClos, raccorder } from './clos.js'; // (27/12/2026) le Clos du Bourg : la rue du Pressoir, la rue des Treilles, leurs maisons, le square
 import { construireCroix } from './croix.js'; // (28/12/2026) le faubourg de la Croix : l'entrée de ville, au nord de la départementale, de l'allée du domaine au calvaire
 import { construireRiveSud } from './rivesud.js'; // (27/12/2026) le pont, la rive d'en face et sa falaise, la voie verte
+import { construireSouterrain } from './souterrain.js'; // (28/12/2026) les Caves du domaine, creusées dans la falaise de la rive sud
 import { construireLoire, raccorderLoire } from './loire.js'; // (27/12/2026) la Loire, la levée et ses maisons, la varenne
 import { construireIlot, noeud } from './ilot.js'; // (28/12/2026) l'îlot des Vendangeurs : la rue des Sarments, la rue de la Serpette, la médiathèque, la place de l'Échiquier
 import { construireMidi } from './midi.js'; // (27/12/2026) le Midi : le boulevard, de la Croix-Verte à l'avenue du Stade, ses habitations, ses jardins ouvriers
@@ -5084,6 +5085,7 @@ export function* construireMonde(scene, col, opts) {
   // (27/12/2026) la Loire, la varenne et la levée (loire.js ; le terrain : relief.js, LIT ; son propre tirage au sort)
   const loire = construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel });
   construireRiveSud({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE }, loire);
+  const souterrain = construireSouterrain({ scene, col, plusTard, interieurs, plan }); // (28/12/2026) les Caves du domaine (souterrain.js)
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -6035,6 +6037,9 @@ export function* construireMonde(scene, col, opts) {
   lieux.loire = loire.lieux; lieux.loire.groupes = loire.groupes; lieux.reseau.push(...loire.reseau);
   for (const P of loire.lieux.biais) noeud(lieux.reseau, P);
   raccorderLoire(lieux.reseau, loire.lieux, raccorder);
+  // (28/12/2026) les Caves du domaine (souterrain.js) : leurs voies, du quai au tour du dépôt ; leurs deux départs glissés dans la ligne du quai
+  lieux.souterrain = souterrain.lieux; { const l = loire.lieux.sud.ligne; for (const P of souterrain.lieux.noeuds) { const i = l.findIndex(q => q[0] > P[0] + 0.01), [a, b] = [l[i - 1], l[i]]; P[1] = +(a[1] + (b[1] - a[1]) * (P[0] - a[0]) / (b[0] - a[0])).toFixed(3); if (P[0] - a[0] > 0.1) l.splice(i, 0, [...P]); else { P[0] = a[0]; P[1] = a[1]; } } }
+  lieux.reseau.push(...souterrain.lieux.reseau); loire.lieux.reperes.push(...souterrain.lieux.reperes);
   lieux.ecole = lieuxEcole; // l'école (ecole.js : les enfants, les adultes, le portail, la porte, les jeux, l'horloge, la cloche)
   lieux.eglise = eglise.lieux; // l'église Saint-Vincent (eglise.js : la porte, dedans, ceux qui y viennent)
   // l'enjambeur (enjambeur.js), rangé dans le hangar, la travée du milieu, le nez vers la sortie ; le transpalette (le
@@ -6205,5 +6210,5 @@ export function* construireMonde(scene, col, opts) {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { cave: caves.visite, ciel, panorama: leCiel.panorama, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { cave: caves.visite, ciel, panorama: leCiel.panorama, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative, souterrain };
 }
