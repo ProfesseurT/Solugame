@@ -1,4 +1,4 @@
-// La galerie murée (28/12/2026), une quête annexe facultative des Caves du domaine. Une vieille façade murée, tout à l'est du
+// La galerie murée (27/12/2026), une quête annexe facultative des Caves du domaine. Une vieille façade murée, tout à l'est du
 // quai des Troglodytes (x = 196) : quatre pierres gravées dépassent (marteau, goutte, grappe, soleil). Trois mots laissés
 // par les carriers en donnent l'ordre (une borne du quai, le puits du petit train, la cave des Caves-Blanches) ; Basile, le
 // gardien, dit où les chercher. Derrière : une galerie dans le noir, à la lampe du téléphone ; une grille et trois anneaux

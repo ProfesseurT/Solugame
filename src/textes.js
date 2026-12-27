@@ -4077,7 +4077,7 @@ export const TRAVAUX_DOMAINE = {
   },
 };
 
-/* Les Caves du domaine (souterrain.js ; 28/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
+/* Les Caves du domaine (souterrain.js ; 27/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
    disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date. Deux
    chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
    visite de leurs caves de tuffeau) ; « neuf mois au moins » sur lattes (INAO, Crémant de Loire). La Champagne, dans la craie :

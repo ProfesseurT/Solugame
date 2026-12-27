@@ -5,7 +5,7 @@ paths:
 
 # `src/galerie.js`
 
-La galerie murée, quête annexe facultative des Caves du domaine (Teddy, 28/12/2026 : « il faut creuser une galerie secrète qui sera une side quest »). Jamais en travers d'une mission. Textes : `GALERIE` (textes.js).
+La galerie murée, quête annexe facultative des Caves du domaine (Teddy, 27/12/2026 : « il faut creuser une galerie secrète qui sera une side quest »). Jamais en travers d'une mission. Textes : `GALERIE` (textes.js).
 
 État `E` : `e` (0 rien, 1 commencée, 2 le mur ouvert, 3 la grille levée, 4 les chandelles allumées, 5 finie), `i` (les indices lus). Gardé avec le monde (main.js `instantaneMonde`, clé `gl`) ; suivi par une ligne dans l'appli Missions (`carte`, telephone.js `missions`) dès qu'elle a commencé, rien avant. Succès `galerie`, caché.
 
