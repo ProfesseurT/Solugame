@@ -49,4 +49,4 @@ Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore li
 
 (27/12/2026) L'eau reflète vraiment la rive sur ordinateur au palier haut : `src/miroir.js` (rendu.md) ; ailleurs, le reflet calculé d'avant.
 
-(28/12/2026) Le terrain raide de la falaise est ouvert de x = -0,7 à 6,7, derrière la roche dessinée : le portail des Caves du domaine (souterrain.md).
+(27/12/2026) Le terrain raide de la falaise est ouvert de x = -0,7 à 6,7, derrière la roche dessinée : le portail des Caves du domaine (souterrain.md).

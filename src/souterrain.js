@@ -1,4 +1,4 @@
-// Les Caves du domaine (Teddy, 28/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du
+// Les Caves du domaine (Teddy, 27/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du
 // domaine [...] accueille aussi une grande salle des fêtes et des anciens parcours de trains de mine »). Creusées dans la
 // falaise de la rive sud, derrière un grand portail du quai des Troglodytes. On y entre à pied, en van, en tracteur attelé.
 //
@@ -144,11 +144,12 @@ export class Souterrain {
     else if (!fond && this.isole) { this.isole = false; c.isoler(false); c.regarder(false); }
     this.ici = ici; const vu = ici || this.k > 0; this.g.visible = vu;
     if (vu) {
-      if (!this.tenu) { this.tenu = true; this.lampes0 = UNI.uLampes ? UNI.uLampes.value : 1; }
+      if (UNI.uLampes && (!this.tenu || UNI.uLampes.value !== this.lampesIci)) this.lampes0 = UNI.uLampes.value; // (réglées par un autre module pendant qu'on est au fond : c'est sa valeur qu'on rend)
+      this.tenu = true;
       this.salle = salleDe(ego.x, ego.z) || this.salle || 'entree'; const L = VUES[this.salle].split(' '), V = new Set(L.map(n => this.blocs.get(n))); if (!ici) V.clear(), V.add(this.blocs.get('entree')), V.add(this.blocs.get('depot'));
       const cs = salleDe(c.camera.position.x, c.camera.position.z); if (cs) for (const n of VUES[cs].split(' ')) V.add(this.blocs.get(n));
       for (const g of this.g.children) if (g.userData.toujours !== true) g.visible = V.has(g);
-      if (UNI.uLampes) UNI.uLampes.value = 1 + (this.tresor ? 2 : 0) + (this.torche ? 4 : 0) + Math.min(0.96, this.fete);
+      if (UNI.uLampes) this.lampesIci = UNI.uLampes.value = 1 + (this.tresor ? 2 : 0) + (this.torche ? 4 : 0) + Math.min(0.96, this.fete);
     } else if (this.tenu) { this.tenu = false; if (UNI.uLampes) UNI.uLampes.value = this.lampes0; }
     for (const f of this.quand) f(dt, ego, ici);
   }
