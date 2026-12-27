@@ -127,7 +127,8 @@ for (const [c, t] of [['#8f9094', T.granit], ['#9b9a97', T.granit], ['#7f8185', 
 // l'herbe, les toits, la terre des rangs, le dessus des murets ; la chaussée reste dégagée) et le givre du matin (un voile
 // blanc sur ce qui regarde le ciel) ; des uniformes : rien à recompiler quand le temps change
 export const UNI = { uTemps: { value: 0 }, uLoin: { value: 140 }, uNuit: { value: 0 }, uLampes: { value: 1 }, uDore: { value: 1 }, uHerbe: { value: 58 }, uFin: { value: 2 },
-  uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) }, uNeige: { value: 0 }, uGivre: { value: 0 } };
+  uCielH: { value: new THREE.Color(1.0, 0.7, 0.48) }, uCielZ: { value: new THREE.Color(0.3, 0.4, 0.7) }, uNeige: { value: 0 }, uGivre: { value: 0 },
+  tCiel: { value: null }, uPano: { value: 0 } }; // (tCiel : le panorama du ciel, ciel.js ; uPano : 1 quand il est là)
 // L'anticrénelage du contexte (main.js le note à la création du rendu, avant de construire le monde). Les matières
 // découpées (alphaTest : les lettres des enseignes, du van) passent alors leur bord par la couverture des échantillons
 // (alpha-to-coverage) : le MSAA n'adoucit que les arêtes des triangles, le bord d'une lettre découpée restait en marches
@@ -513,6 +514,10 @@ uniform float uDore;
 uniform float uFin;
 uniform vec3 uCielH;
 uniform vec3 uCielZ;
+#if CL_NIVEAU > 1
+uniform sampler2D tCiel;
+uniform float uPano;
+#endif
 varying vec3 vPosM;
 varying float vMat;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -576,10 +581,18 @@ vec3 cl_route() {
 // zénith) ; au ras de l'horizon, tout autour, la silhouette des façades, des haies et des collines d'en face (plus ou moins
 // haute selon la direction : des lectures du bruit d'après l'azimut, un nombre entier de fois sur le tour, sans couture) ;
 // dessous, le sol et le bas des façades. lod : le flou (0 net).
+// (27/12/2026 : sur ordinateur, le vrai ciel, lu dans son panorama, tCiel, nuages compris ; lod : 0 net, 6 presque uni.
+// Rendu à la clarté du jour : ceux qui s'en servent l'assombrissent déjà la nuit)
+vec3 cl_ciel(vec3 r, float lod) {
+#if CL_NIVEAU > 1
+  if (uPano > 0.5) return textureLod(tCiel, vec2(atan(r.z, r.x) * 0.1591549, asin(clamp(r.y, -1.0, 1.0)) * 0.3183099 + 0.5), lod).rgb / mix(1.0, 0.12, uNuit);
+#endif
+  return mix(uCielH, uCielZ, clamp(r.y * 2.2, 0.0, 1.0));
+}
 vec3 cl_reflet(vec3 r, float lod) {
   float a = atan(r.z, r.x) * 0.159155;
   float sil = 0.05 + 0.2 * textureLod(tBruit, vec2(a * 3.0, 0.31), lod).g + 0.08 * textureLod(tBruit, vec2(a * 14.0, 0.77), lod).r;
-  vec3 ciel = mix(uCielH, uCielZ, clamp(r.y * 2.2, 0.0, 1.0));
+  vec3 ciel = cl_ciel(vec3(r.x, max(r.y, 0.03), r.z), 0.5 + 1.6 * lod);
   vec3 bas = uCielH * vec3(0.3, 0.29, 0.27);
   return mix(bas, ciel, smoothstep(sil - 0.012 - 0.03 * lod, sil + 0.012 + 0.03 * lod, r.y));
 }
@@ -1144,7 +1157,7 @@ float cl_lampeJ = 0.0;
     // dedans (le béton du chai, les bureaux : pas de brillant).
     vec3 cn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), cv = normalize(cameraPosition - vPosM), r = reflect(-cv, cn);
     float c = 1.0 - max(dot(cn, cv), 0.0), c2 = c * c;
-    vec3 ciel = mix(uCielH * 0.42, mix(uCielH, uCielZ, clamp(r.y * 2.2, 0.0, 1.0)), smoothstep(0.03, 0.2, r.y));
+    vec3 cr = cl_ciel(vec3(r.x, max(r.y, 0.05), r.z), 5.0 - 3.5 * cl_brille), ciel = mix(cr * 0.42, cr, smoothstep(0.03, 0.2, r.y));
     ciel = mix(vec3(dot(ciel, vec3(0.3, 0.59, 0.11))), ciel, 0.55); // (flou, le bleu s'y perd)
     totalEmissiveRadiance += ciel * ((0.04 + 0.96 * c2 * c2 * c) * cl_brille * 0.7 * mix(1.0, 0.12, uNuit));
   }
@@ -1311,7 +1324,7 @@ export function detailler(m, typeFixe, o = {}) {
   m.onBeforeCompile = sh => {
     sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.tGrain = { value: GRAIN }; sh.uniforms.uNuit = UNI.uNuit;
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
-    sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
+    sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.tCiel = UNI.tCiel; sh.uniforms.uPano = UNI.uPano; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
     sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;
     if (vent) sh.uniforms.uVent = { value: new THREE.Vector4(...vent) };
     const poids = vent ? 'float pv = clamp((position.y - uVent.y) / (uVent.z - uVent.y), 0.0, 1.0); pv *= pv * uVent.x; float tv = uTemps * uVent.w;' + (attr ? ' pv *= step(7.5, aMat) * step(aMat, 8.5);' : '')
@@ -1385,6 +1398,17 @@ ${poids ? `{
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''))
+      // (la lumière du ciel, d'après son panorama : une face regardant le ciel clair du couchant n'est pas éclairée comme celle
+      // qui regarde le bleu du nord ; la réduction la plus floue, comparée à la moyenne du ciel ; dehors seulement, cl_ton)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if CL_NIVEAU > 1
+if ( uPano > 0.5 ) {
+  vec3 cl_nc = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
+  cl_nc = normalize( cl_nc + vec3( 0.0, 0.35, 0.0 ) );
+  vec3 cl_i = textureLod( tCiel, vec2( atan( cl_nc.z, cl_nc.x ) * 0.1591549, asin( cl_nc.y ) * 0.3183099 + 0.5 ), 5.3 ).rgb, cl_m = textureLod( tCiel, vec2( 0.5, 0.75 ), 6.0 ).rgb;
+  irradiance *= mix( vec3( 1.0 ), clamp( cl_i / max( cl_m, vec3( 0.004 ) ), 0.6, 1.6 ), 0.5 * cl_ton );
+}
+#endif`)
       // (la grille des chariots : au tout début, juste après diffuseColor)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (o.grille ? GLSL_GRILLE : ''))
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)

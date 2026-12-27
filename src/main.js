@@ -3368,6 +3368,7 @@ function majNoel() {
 function avantRendu(ego) {
   UNI.uTemps.value = temps;
   majNoel();
+  if (!tactile && !paliers.q.bas && !isoles) monde.panorama(renderer, temps); // (le ciel que reflètent les matières : ciel.js)
   if (camLibre) ego = camera.position; // caméra posée à la main (captures) : l'ombre suit ce qu'on regarde
   placerLumiere(ego.x, ego.z, camLibre ? 0 : ego.y);
   voirLoin();

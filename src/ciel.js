@@ -24,6 +24,12 @@ const CREPUSCULE = { milieu: C('#5a6c98'), zenith: C('#1d2a52'), nuL: C('#d2957c
 const NUIT = { milieu: C('#131c3b'), zenith: C('#050a1e'), nuL: C('#34406a'), nuO: C('#131933') };
 const GRIS = { milieu: C('#aeb6c0'), zenith: C('#8e98a6'), nuL: C('#d9dde1'), nuO: C('#a2a9b3') };
 
+const DEGRADE = `vec3 cl_degrade(vec3 d) {
+  float y = max(d.y, 0.0), k = dot(d, uAstre), s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
+  return mix(uMilieu, uZenith, smoothstep(0.1, 0.8, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
+}`;
+// La taille du panorama (panorama(), plus bas)
+const PANO = [256, 128];
 export function creerCiel() {
   const groupe = new THREE.Group(), brumeC = new THREE.Color(), brumeE = new THREE.Color(); // (brumeE : la brume en tons d'écran, celle du brouillard)
   // le soleil couchant descend un peu (la lumière, elle, garde sa direction : les ombres s'éteignent avec lui) ; la lune
@@ -40,36 +46,50 @@ export function creerCiel() {
     uNuit: { value: 0 }, uBande: { value: 0 }, uDore: UNI.uDore, uTemps: UNI.uTemps, uFin: UNI.uFin, tBruit: { value: BRUIT },
   };
   // le dégradé se calcule aux sommets ; le soleil, la lune, les étoiles et les nuages aux pixels (ceux que le décor laisse)
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
+  const matiere = new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: `varying vec3 vDir;
 varying vec3 vCiel;
 uniform vec3 uBrume, uMilieu, uZenith, uAstre;
 uniform float uNuit, uBande;
 ${GLSL_BRUME}
+${DEGRADE}
 void main() {
   vDir = position;
   vec3 d = normalize(position);
-  float y = max(d.y, 0.0), k = dot(d, uAstre), s = max(k, 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4;
-  vCiel = mix(uMilieu, uZenith, smoothstep(0.1, 0.8, y)) + cl_lueur(uBrume) * (s8 * s2 * 0.3) * smoothstep(-0.04, 0.08, d.y) * (1.0 - uNuit);
+  vCiel = cl_degrade(d);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
-    fragmentShader: `varying vec3 vDir;
+    fragmentShader: `#ifdef CL_PANO
+varying vec2 vU;
+uniform vec3 uMilieu, uZenith;
+#else
+varying vec3 vDir;
 varying vec3 vCiel;
+#endif
 uniform float uNuit, uDore, uTemps, uFin, uBande;
 uniform vec3 uBrume, uBrumeE, uNuL, uNuO, uAstre;
 uniform vec4 uMeteo;
 uniform sampler2D tBruit;
 ${GLSL_BRUME}
+#ifdef CL_PANO
+${DEGRADE}
+#endif
 const vec3 LUNE_U = ${V3(lu)};
 const vec3 LUNE_V = ${V3(lv)};
 // les cumulus : de grandes masses, des plaques, un grain ; p : le plan des nuages, v : leur dérive
 float cl_masse(vec2 p, vec2 v) { return texture(tBruit, p * 0.11 + v).g * 0.56 + texture(tBruit, p * 0.37 + v * 2.3).a * 0.32; }
 void main() {
+#ifdef CL_PANO
+  float az = vU.x * 6.2831853, el = (vU.y - 0.5) * 3.1415927;
+  vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el)), c = cl_degrade(d);
+#else
   vec3 c = vCiel;
   vec3 d = normalize(vDir);
+#endif
   float k = dot(d, uAstre), jour = 1.0 - uNuit, haut = smoothstep(-0.03, 0.03, d.y);
   vec3 lueur = cl_lueur(uBrume);
+#ifndef CL_PANO
   if (uNuit > 0.0 && d.y > 0.02) {
     // les étoiles, quand la nuit tombe : une sur quelques centaines de cases du ciel, rondes, d'éclat inégal ; elles
     // scintillent, chacune à son rythme
@@ -89,13 +109,16 @@ void main() {
       c = mix(c, vec3(1.9, 1.92, 2.0) * mers, disque * (1.0 - ombre * 0.93) * nl);
     }
   }
+#endif
   if (k > 0.72 && jour > 0.0) {
     // le soleil : son halo, son disque (blanc à midi, doré le soir, rouge en se couchant ; voilé, il pâlit)
     float y = max(d.y, 0.0), vu = uMeteo.y;
     c += lueur * cl_halo(k) * (1.0 - smoothstep(0.0, 0.22, y)) * (1.0 - smoothstep(0.12, 0.75, y)) * jour * (0.4 + 0.6 * vu);
     c += lueur * pow(k, 120.0) * 0.9 * haut * jour * (0.3 + 0.7 * vu);
+#ifndef CL_PANO
     vec3 disque = mix(mix(vec3(5.0, 4.75, 4.3), vec3(5.0, 4.0, 2.8), uDore), vec3(4.6, 1.9, 0.8), uNuit * 1.6);
     c = mix(c, mix(lueur * 1.6, disque, vu), smoothstep(0.99885, 0.9992, k) * haut * jour * (0.25 + 0.75 * vu) * (1.0 - smoothstep(0.35, 0.62, uNuit)));
+#endif
   }
   if (d.y > 0.01 && uMeteo.w > 0.0) {
     float fond = smoothstep(0.02 + uBande * 0.3, 0.13 + uBande, d.y); // les nuages se fondent dans la brume de l'horizon
@@ -120,6 +143,12 @@ void main() {
       c = mix(c, cn, al * fond * uMeteo.w);
     }
   }
+#ifdef CL_PANO
+  // (l'horizon dans la brume ; dessous, le sol : la lumière du ciel qu'il renvoie, brune, plus chaude du côté du soleil)
+  c = mix(c, cl_brume(uBrume, d), 1.0 - smoothstep(uBande * 0.4, 0.15 + uBande, d.y));
+  c = mix(c, dot(uMilieu, vec3(0.3, 0.55, 0.15)) * vec3(0.42, 0.37, 0.29) * (1.0 + 0.35 * k * jour), smoothstep(0.02, -0.08, d.y));
+  gl_FragColor = vec4(min(c, vec3(24.0)), 1.0);
+#else
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -131,9 +160,36 @@ void main() {
   // cette bande unie, sans un nuage)
   float bas = 1.0 - smoothstep(uBande * 0.4, 0.15 + uBande, d.y);
   if (bas > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, cl_brume(uBrumeE, d), bas);
+#endif
 }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
-  }));
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), matiere);
+  /* Le panorama (27/12/2026, « HDRI ») : ce même ciel, nuages, halo et brume compris, peint dans une image panoramique en
+     lumière vraie (virgule flottante : le ciel près du soleil y vaut plusieurs fois le blanc), et ses réductions
+     successives, de plus en plus floues. Les matières (modeles.js : cl_ciel, UNI.tCiel) y lisent ce qu'elles reflètent, net
+     ou flou d'après leur rugosité, et la lumière du ciel de chaque côté. Le disque du soleil, la lune et les étoiles n'y sont
+     pas : le soleil a déjà sa lumière et son reflet. Refait une fois par seconde au plus (les nuages dérivent), tout de suite
+     quand l'heure ou le temps sautent ; 0,1 ms. Sans images flottantes (de vieux téléphones), rien : l'ancien dégradé. */
+  let pano = null, tPano = -1e9, clePano = '', scP = null, camP = null;
+  function panorama(r, t) {
+    const c = U.uBrume.value, cle = `${Math.round(U.uNuit.value * 40)} ${Math.round(UNI.uDore.value * 25)} ${Math.round(U.uMeteo.value.x * 12)} ${Math.round(c.r * 30)}`;
+    if (pano === false || (cle === clePano && t >= tPano && t - tPano < 1)) return;
+    if (!pano) {
+      if (!r.extensions.has('EXT_color_buffer_float') && !r.extensions.has('EXT_color_buffer_half_float')) { pano = false; return; }
+      pano = new THREE.WebGLRenderTarget(PANO[0], PANO[1], { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
+      const m = new THREE.ShaderMaterial({
+        uniforms: U, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
+        vertexShader: 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: '#define CL_PANO\n' + matiere.fragmentShader,
+      });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const plein = new THREE.Mesh(g, m); plein.frustumCulled = false; scP = new THREE.Scene(); scP.add(plein); camP = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      UNI.tCiel.value = pano.texture; UNI.uPano.value = 1;
+    }
+    clePano = cle; tPano = t;
+    const avant = r.getRenderTarget(); r.setRenderTarget(pano); r.render(scP, camP); r.setRenderTarget(avant);
+  }
   dome.renderOrder = 10; dome.frustumCulled = false; dome.name = 'ciel'; groupe.add(dome); groupe.userData.dome = dome;
 
   const a = new THREE.Color(), b = new THREE.Color(), gris = new THREE.Color();
@@ -165,5 +221,5 @@ void main() {
     reglage.gris.setRGB(0.8, 0.83, 0.88).lerp(NUIT.nuL, 1 - jour);
     return reglage;
   }
-  return { groupe, dome, regler, U }; // (U : l'eau de la Loire reflète ce ciel : loire.js)
+  return { groupe, dome, regler, panorama, U }; // (U : l'eau de la Loire reflète ce ciel : loire.js)
 }
