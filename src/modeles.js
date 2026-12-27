@@ -203,6 +203,43 @@ function caillouxTuilables() {
 }
 export const CAILLOUX = caillouxTuilables();
 
+// Le grain des matières (27/12/2026), tuilable, 256 x 256 : un vrai bruit de Perlin (des pentes tirées au sort, pas des
+// valeurs : ni carrés ni taches rondes) à cinq octaves. R : la hauteur, G et B : sa pente (la carte de normales, 0,5 à plat :
+// filtrée au loin, elle retombe d'elle-même à plat), A : la rugosité (des cellules, usées ou non, et un grain fin).
+// Lu en déformant ses coordonnées par lui-même (cl_detail) : la répétition ne se voit pas.
+function grainTuilable() {
+  const N = 256, h = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
+  const ha = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  for (let o = 0, L = 8, a = 1; o < 5; o++, L *= 2, a *= 0.52) {
+    const gx = new Float32Array(L * L), gy = new Float32Array(L * L), pas = N / L;
+    for (let i = 0; i < L * L; i++) { const t = ha(i % L, Math.floor(i / L), o + 3) * Math.PI * 2; gx[i] = Math.cos(t); gy[i] = Math.sin(t); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x + 0.5) / pas, fy = (y + 0.5) / pas, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
+      const c = (i, j) => { const q = ((iy + j) % L) * L + (ix + i) % L; return gx[q] * (u - i) + gy[q] * (v - j); };
+      const su = u * u * u * (u * (u * 6 - 15) + 10), sv = v * v * v * (v * (v * 6 - 15) + 10);
+      const p = c(0, 0), q = c(0, 1); h[y * N + x] += a * ((p + (c(1, 0) - p) * su) * (1 - sv) + (q + (c(1, 1) - q) * su) * sv);
+    }
+  }
+  const C = 16, octet = v => Math.round(255 * Math.min(1, Math.max(0, v)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, cx = x / N * C, cy = y / N * C; let m = 9;
+    for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) {
+      const a = Math.floor(cx) + k, b = Math.floor(cy) + j, ax = (a + C) % C, by = (b + C) % C, e = (a + ha(ax, by, 41) - cx) ** 2 + (b + ha(ax, by, 43) - cy) ** 2;
+      if (e < m) m = e;
+    }
+    d[i * 4] = octet(0.5 + h[i] * 0.62);
+    d[i * 4 + 1] = octet(0.5 + (h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N]) * 2.2);
+    d[i * 4 + 2] = octet(0.5 + (h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x]) * 2.2);
+    d[i * 4 + 3] = octet(Math.sqrt(m) * 0.62 + h[i] * 0.35 + 0.2);
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+export const GRAIN = grainTuilable();
+
 // Une texture peinte en code (un canevas), sans copie gardée : une fois envoyée à la carte graphique (la première fois
 // qu'un objet qui la porte est dessiné), le canevas est rendu (largeur nulle : sa mémoire est libérée) ; s'il fallait la
 // renvoyer (contexte WebGL perdu puis rendu), elle serait repeinte. peindre(c, l, h) ; quand : 'tot' (peinte tout de suite :
@@ -468,6 +505,7 @@ vec3 cl_egliseEmis(int me, vec3 dc) {
 const GLSL = `
 uniform sampler2D tBruit;
 uniform sampler2D tCailloux;
+uniform sampler2D tGrain;
 uniform float uNuit;
 uniform float uTemps;
 uniform float uLoin;
@@ -482,6 +520,9 @@ vec3 normaleMonde() { return normalize(cross(dFdx(vPosM), dFdy(vPosM))); }
 const vec2 SOLEIL_XZ = ${V2(SOLEIL)}; // vers le soleil, au sol
 // éclat moyen de chaque matière (celui du détail de près), pour la version allégée au loin
 const float KLOIN[21] = float[21](1.0, 0.9, 0.86, 0.93, 0.95, 0.9, 0.92, 0.88, 0.9, 1.0, 0.86, 0.86, 0.86, 0.96, 1.0, 1.0, 1.0, 0.89, 0.97, 0.82, 0.95);
+// Le grain de chaque matière (tGrain), par type : combien de fois il tient dans un mètre (x), ce qu'il change au ton (y)
+const vec2 GRAIN_M[21] = vec2[21](vec2(1.0, 0.05), vec2(2.1, 0.17), vec2(2.2, 0.12), vec2(4.6, 0.17), vec2(2.3, 0.17), vec2(1.1, 0.12), vec2(1.6, 0.28), vec2(1.3, 0.14), vec2(1.0, 0.2), vec2(0.0),
+  vec2(1.9, 0.2), vec2(0.0), vec2(1.0, 0.1), vec2(0.35, 0.2), vec2(0.0), vec2(0.0), vec2(0.0), vec2(1.5, 0.22), vec2(0.8, 0.13), vec2(2.1, 0.2), vec2(5.2, 0.16));
 /* Le relief simulé et le brillant (le tour des matières, 01/12/2026). cl_detail ne change pas que la couleur : il penche la
    normale (cl_bosse, la pente du relief dans le monde, en mètres de relief par mètre : les joints creusés, les pierres
    bombées, les arêtes émoussées, les mottes, les galets prennent le soleil d'un côté et l'ombre de l'autre, et la carte
@@ -991,6 +1032,19 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     // (Solumatic) le grillage ; le polyester, couché : ses fibres, en nuages (leur opacité est dans GLSL_ALPHA)
     k = sol ? 0.9 + 0.16 * texture(tBruit, uv * 2.3).r * (0.7 + 0.3 * g) : 0.97 + 0.06 * f;
   }
+#if CL_NIVEAU > 0
+  // le grain (27/12/2026) : de grandes nuances de quelques mètres et un grain fin, lus à travers une déformation (le bruit
+  // déplacé par lui-même) : ni tuile ni grille visibles, d'un mur à l'autre comme sur dix mètres de chaussée
+  if (rel && (m <= 20 || m == 28 || m == 30 || m == 40)) {
+    vec2 gm = m <= 20 ? GRAIN_M[m] : m == 40 ? vec2(1.7, 0.2) : vec2(0.9, 0.06);
+    if (gm.x > 0.0) {
+      vec2 dw = texture(tGrain, uv * 0.037 + 0.21).ra - 0.5;
+      vec4 gr = texture(tGrain, uv * gm.x + dw * 0.6);
+      float gg = texture(tGrain, uv * 0.13 + dw * 0.45).r, pg = 1.0 - smoothstep(0.7, 1.0, dist / (30.0 + 20.0 * uFin));
+      k *= 1.0 + pg * gm.y * ((gr.r - 0.5) * 1.5 + (gg - 0.5) * 1.3);
+    }
+  }
+#endif
   // le relief et le brillant s'effacent avec le détail, au loin
   float pres = smoothstep(uLoin * 0.8, uLoin, dist);
   cl_brille *= 1.0 - pres;
@@ -1236,7 +1290,7 @@ if (aCep > 0.5) {
 export function detailler(m, typeFixe, o = {}) {
   const attr = typeFixe === undefined, vent = o.vent, vs0 = !vent && attr && o.ventSommets;
   m.onBeforeCompile = sh => {
-    sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.uNuit = UNI.uNuit;
+    sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.tGrain = { value: GRAIN }; sh.uniforms.uNuit = UNI.uNuit;
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
     sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
     sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;

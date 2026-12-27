@@ -2,7 +2,7 @@
 // d'une image pendant l'accueil (rendu synchronisé), puis une résolution qui s'adapte en continu.
 // ?qualite=faible|moyen|haut|ultra force un palier (essais).
 import * as THREE from 'three';
-import { UNI, BRUIT, CAILLOUX, niveauRelief, BRUME_PLEINE } from './modeles.js';
+import { UNI, BRUIT, CAILLOUX, GRAIN, niveauRelief, BRUME_PLEINE } from './modeles.js';
 import { SOLEIL } from './monde.js';
 
 export const QUALITES = {
@@ -92,7 +92,7 @@ export class Paliers {
     scene.fog.near = q.brume[0]; scene.fog.far = q.brume[1];
     UNI.uLoin.value = q.loin; UNI.uFin.value = Math.max(0, Math.min(2, ORDRE_Q.indexOf(q.nom) - I_FAIBLE)); // (modeles.js : le relief simulé le plus fin, pas au palier faible)
     // filtrage anisotrope du bruit des matières (sol vu de biais) : jusqu'à 4 lectures de plus par texture, réservé aux appareils puissants
-    for (const t of [BRUIT, CAILLOUX]) if (t.anisotropy !== q.aniso) { t.anisotropy = q.aniso; t.needsUpdate = true; }
+    for (const t of [BRUIT, CAILLOUX, GRAIN]) if (t.anisotropy !== q.aniso) { t.anisotropy = q.aniso; t.needsUpdate = true; }
     monde.regler(q);
     this.c.regler(q);
     // (le post-traitement : sur téléphone, seulement au palier haut ; sa netteté suit le rapport de pixels)
