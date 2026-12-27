@@ -18,3 +18,5 @@ Lissage du 09/12/2026 : une fumée (une particule qui monte) enfle puis rapetiss
 (24/12/2026) `emettre(..., sol, r)` : l'angle de départ peut être donné (la buée de meteo.js : aucun tirage du jeu).
 
 (26/12/2026) L'échappement du tracteur : un seul point, `v.m.echappement` ([x, y, z] dans le repère du modèle, engins.js) ; les deux cheminées qui fumaient à tour de rôle sont parties.
+
+Une électrique (`v.m.elec`) ne fait aucune fumée, ni au démarrage ni en roulant (27/12/2026).

@@ -29,3 +29,5 @@ Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026)
 
 (23/12/2026) Le bug des pare-brise restés sur place (Teddy : « des pare brise qui reste sur place suite à des chocs ou des passages ») : les vitres des voitures figées sont dans un maillage à part, chacune sa plage de sommets (`P.vitres`), notée en sommets dépliés ; puis main.js `finir` indexait le maillage entier (matière à facettes), et les plages ne tombaient plus sur leurs vitres : une voiture prise ou poussée laissait les siennes en l'air à sa place (les cinq dernières des douze : plage hors du tampon, rien d'effacé) ou effaçait celles des voisines. Corrigé : chaque voiture indexée à part avant la fusion (le maillage naît indexé, `finir` n'y touche plus ; 400 sommets comme avant). De même à la coopérative (cooperative.js). Banc `vitres`.
 (27/12/2026) Les gens des Varennes dehors (un voyageur : quand il attend) sont dans `gens` des rencontres (rencontres.js, sorte `varennes`).
+
+27/12/2026 : le car garé de la ligne 18 se prend aussi sans le mode WTF (« Prendre le car » : personne dedans).

@@ -1396,10 +1396,25 @@ export const COOPERATIVE = {
 // bas, les voler quoi » ; main.js, machines) : leur nom (l'étiquette « Prendre ... », « Voler ... », « Emprunter ... »,
 // « Monter dans ... ») ; ce que dit celui qui la prête, ou à qui on la vole (mode WTF), puis en attendant qu'elle revienne
 export const CUMA = {
-  noms: { etroit: 'le tracteur', vendangeuse: 'la machine à vendanger', enjambeurC: 'l\'enjambeur', elevateur: 'le chariot élévateur' },
+  noms: { gerbeur: 'le gerbeur', etroit: 'le tracteur', vendangeuse: 'la machine à vendanger', enjambeurC: 'l\'enjambeur', elevateur: 'le chariot élévateur' },
   pretee: ['Allez-y, il est à la CUMA. Ramenez-le avant ce soir !', 'Doucement sur les freins, il est réglé serré.', 'Bon, je vous le prête. Faites attention aux rangs.'],
   volee: ['Hé ! C\'est le matériel de la CUMA !', 'Mais revenez ! J\'avais pas fini !', 'Il me l\'a pris, comme ça !'],
   attente: { tractoriste: ['J\'attends mon tracteur, moi.', 'Il revient demain matin, paraît-il.', 'Sans tracteur, pas de prétaille.'], cariste: ['Plus de chariot, je fais une pause.', 'Les palettes attendront qu\'il revienne.', 'Quelqu\'un a vu mon chariot ?'] },
+};
+
+// Un visiteur des portes ouvertes à qui l'on emprunte (ou vole) la voiture au moment où il repart (portes.js)
+export const VISITEURS_VOITURE = {
+  prete: ['Prenez-la, on rentre à pied. Ça nous fera du bien.', 'Bon, d\'accord. Mais pas une rayure !'],
+  vole: ['Hé ! Nos cartons sont dans le coffre !', 'Au moins, laissez-nous le vin !'],
+};
+
+// Les engins qu'on prend et qu'on rend (engins-pretes.js) : pourquoi pas maintenant, ce qu'on se dit en le touchant ; ce
+// qu'en dit celui à qui il est
+export const ENGINS = {
+  sert: { eJ: ['Julien s\'en sert', 'Julien décharge les palox. Je le prendrai après.'], eM: ['L\'agent municipal s\'en sert', 'Il charge le matériel. Je le prendrai après.'], eT: ['Marc s\'en sert', 'Marc rentre les palox au chai. Je le prendrai après.'] },
+  pont: ['Il manque une roue', 'Sur le pont, une roue démontée. Celui-là n\'ira nulle part aujourd\'hui.'],
+  prete: ['Prenez-le, mais il me le faut demain matin.', 'Allez-y, doucement avec les fourches.'],
+  vole: ['Hé ! Mon chariot !', 'Et je décharge comment, moi ?'],
 };
 
 // Le village du château (village.js) : ceux qui déjeunent en terrasse, le serveur, les touristes, le belvédère

@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, fusion, deplacer, indexer, T, MAT, MAT_VITRE, UNI, texturePeinte } from './modeles.js';
 import { hasard, angle, versAngle, ouvertLe, heureDe, assombrir } from './outils.js';
-import { Atelier, figer, voiture, camion } from './engins.js';
+import { Atelier, figer, voiture, camion, electrique } from './engins.js';
 import { ROUTE, sol, terrain, GARENNE, voieGarenne, autreEtage } from './relief.js';
 import { Pieton, Passant } from './pieton.js';
 import { CARS } from './textes.js';
@@ -989,7 +989,8 @@ function finirQuartier(X) {
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6', '#2f4a6b', '#a3aab2'];
     const garer = (x, z, rot, c) => {
-      const m = voiture(c), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
+      const e = electrique(x, z, c); if (e) c = e[0]; // (une électrique : engins.js)
+      const m = voiture(c, e ? e[1] : undefined), gs = figer(m), v = m.userData.vitres.clone(), P = { morceaux: [], vitres: { morceaux: [] }, boite: null, contact: null };
       for (const g of gs) { if (!g.attributes.aMat) continue; g.rotateY(rot); g.translate(x, 0.03, z); g.userData = { ...g.userData, plage: P }; L.push(g); }
       v.rotateY(rot); v.translate(x, 0.03, z); v.userData = {}; VITRES_G.push([v, P]); // (un clone, qui partageait le userData de la géométrie gardée)
       boitesO.push([x, z, 1.85, 4.3, rot, P]);
@@ -1460,7 +1461,7 @@ export class Quartier {
     car.conducteur = null; car.rotFaite = car.rot; car.pourquoi = 'emprunté'; car.absent(); car.attente = 20;
     this.sorties = { m, recs: recs.filter(Boolean), wtf, t: 0, k: 0 };
   }
-  // le car garé de la ligne 18 volé (mode WTF) : il disparaît du décor (ses triangles, ses textes, sa boîte, sa tache) ;
+  // le car garé de la ligne 18 pris (ou volé, mode WTF) : il disparaît du décor (ses triangles, ses textes, sa boîte, sa tache) ;
   // rend sa place. col : les collisions ; ao : le maillage des taches de contact (monde.js)
   retirerCar18(col, ao) {
     const A = this.car18, P = A.P;
@@ -1472,9 +1473,9 @@ export class Quartier {
     if (at && P.contact) { const [a0, a1] = P.contact, s = at.itemSize; for (let i = a0; i < a1; i++) at.array[i * s + 3] = 0; at.addUpdateRange(a0 * s, (a1 - a0) * s); at.needsUpdate = true; }
     return { x: A.x, z: A.z, h: A.h };
   }
-  // un car à emprunter (ou à voler), tout près de sa porte : celui de la ligne 12 arrêté ; en mode WTF, aussi celui de la
+  // un car à emprunter (ou à voler), tout près de sa porte : celui de la ligne 12 arrêté ; celui de la
   // ligne 18, garé. Rend { car } ou { garee } (et où mettre l'étiquette : x, z), ou null
-  carProche(x, z, wtf) {
+  carProche(x, z) {
     let best = null, dmin = 2.6;
     for (const car of this.cars) {
       if (car.etat === 'absent' || Math.abs(car.v) > 0.6 || !car.conducteur) continue;
@@ -1483,7 +1484,7 @@ export class Quartier {
       if (d < dmin) { dmin = d; best = { car, x: PD.x, y: car.y, z: PD.z }; }
     }
     const A = this.car18;
-    if (wtf && A && !A.pris) { porteDehors(A.x, A.z, A.h, PD); const d = Math.hypot(x - PD.x, z - PD.z); if (d < dmin) best = { garee: A, x: PD.x, y: 0.2, z: PD.z }; }
+    if (A && !A.pris) { porteDehors(A.x, A.z, A.h, PD); const d = Math.hypot(x - PD.x, z - PD.z); if (d < dmin) best = { garee: A, x: PD.x, y: 0.2, z: PD.z }; }
     return best;
   }
 

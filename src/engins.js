@@ -269,7 +269,7 @@ export function roue(r, l, n, cote, dedans, jante = '#c4c8cd', style) {
   if (style === 'tole') for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * TAU; at.poly([0, 1, 2, 3].map(k => P(xf + 0.034, 0.012, k / 4 * TAU)).map(p => [p[0], p[1] + Math.cos(a) * rj * 0.24, p[2] + Math.sin(a) * rj * 0.24]), '#8d9298', T.carrosserie, X); }
   if (style === 'sport') at.poly(Array.from({ length: n }, (_, i) => P(-h * 0.7, rj * 0.93, i / n * TAU)), '#141518', 0, X); // (le fond du bol)
   if (dedans) at.poly(Array.from({ length: n }, (_, i) => P(-h, rs, i / n * TAU)), FLANC, 0, [-cote, 0, 0]);
-  g = fusion(at.geos());
+  g = fusion(at.geos()); g.userData.roue = 1; // (une vraie roue : l'inventaire du banc tousvehicules, monde.js ROUES_POSEES)
   ROUES.set(cle, g);
   return g;
 }
@@ -1481,6 +1481,7 @@ export function figer(objet) {
     f.applyMatrix4(MF.multiplyMatrices(MI, o.matrixWorld));
     out.push(f);
   });
+  if (out[0]) out[0].userData.roue = 1; // (un véhicule posé dans le décor : le banc tousvehicules vérifie qu'on peut le prendre)
   return out;
 }
 
@@ -1792,6 +1793,32 @@ const MODELES = {
     yt: [[-2.1, 0.77], [-2.06, 0.85], [-1.98, 0.91], [-1.7, 0.99], [-1.0, 1.04], [0.72, 1.05], [1.4, 1.03], [1.85, 0.96], [2.06, 0.87], [2.1, 0.81]],
     gh: [[-1.5, null, 'lunette'], [-0.98, 1.44, 'plein'], [-0.8, 1.48, 'vitre'], [-0.36, 1.5, 'montant'], [-0.28, 1.5, 'vitre'], [0.16, 1.48, 'pare-brise'], [0.72, null]],
   },
+  /* Les deux électriques (Teddy, 26/12/2026 : « des voitures electriques (certaines, pas toutes) »), inventées, d'aucune
+     marque : la puce, une citadine de 3,46 m, haute, presque monovolume, trois portes, le toit noir ; la brise, un SUV au
+     pavillon fuyant de 4,26 m. elec : pas de calandre (calandre 'aucune' : une fine barre lumineuse d'un phare à l'autre, la
+     même en rouge derrière), pas de pot, des roues pleines ('plein'), un liseré vert d'eau au bas des flancs, la trappe de
+     charge sur l'aile avant (PRISE_E : bornes.js y accroche le câble), une pastille verte au pare-brise. Jamais tirées
+     d'après une couleur (NOMS) : electrique() dit lesquelles, d'après leur place. */
+  puce: {
+    elec: true, zAv: 1.16, zAr: -1.14, ra: 0.335, rr: 0.3, xr: 0.72, wr: 0.61, portes: [0.74, -0.42], poignees: [-0.3],
+    jante: '#dfe3e6', style: 'plein', toit: '#17181b', face: { av: 'fin', calandre: 'aucune', ar: 'bande' }, bombe: [0.04, 0.1], galbe: [0.06, 0.13],
+    zs: [-1.72, -1.69, -1.62, -1.55, ...archeZ(-1.14, 0.335), -0.42, 0.3, ...archeZ(1.16, 0.335), 1.56, 1.66, 1.71, 1.74],
+    W: [[-1.72, 0.74], [-1.69, 0.79], [-1.62, 0.815], [-1.3, 0.83], [1.3, 0.83], [1.56, 0.815], [1.66, 0.77], [1.71, 0.72], [1.74, 0.65]],
+    yb: [[-1.72, 0.36], [-1.62, 0.27], [-1.45, 0.23], [1.45, 0.23], [1.66, 0.25], [1.74, 0.29]],
+    ys: [[-1.72, 0.98], [-1.69, 1.01], [-1.6, 1.03], [-0.8, 1.0], [1.0, 0.97], [1.35, 0.94], [1.56, 0.89], [1.68, 0.83], [1.74, 0.76]],
+    yt: [[-1.72, 1.02], [-1.69, 1.06], [-1.6, 1.09], [1.0, 1.03], [1.35, 1.0], [1.56, 0.95], [1.68, 0.88], [1.71, 0.84], [1.74, 0.79]],
+    gh: [[-1.64, null, 'lunette'], [-1.46, 1.46, 'plein'], [-1.26, 1.5, 'vitre'], [-0.47, 1.535, 'montant'], [-0.38, 1.535, 'vitre'], [0.36, 1.505, 'pare-brise'], [1.02, null]],
+  },
+  brise: {
+    elec: true, zAv: 1.36, zAr: -1.34, ra: 0.4, rr: 0.35, xr: 0.785, wr: 0.67, portes: [0.9, -0.38, -1.12], poignees: [-0.24, -1.0],
+    jante: '#cfd4d8', style: 'plein', bas: true, antenne: 'aileron', face: { av: 'double', calandre: 'aucune', ar: 'bande' }, galbe: [0.05, 0.1],
+    zs: [-2.12, -2.07, -1.98, -1.88, ...archeZ(-1.34, 0.4), -0.38, 0.3, ...archeZ(1.36, 0.4), 1.9, 2.03, 2.1, 2.14],
+    W: [[-2.12, 0.79], [-2.07, 0.86], [-1.98, 0.89], [-1.7, 0.9], [1.65, 0.9], [1.9, 0.88], [2.03, 0.83], [2.1, 0.76], [2.14, 0.69]],
+    yb: [[-2.12, 0.42], [-1.98, 0.33], [-1.75, 0.28], [1.78, 0.28], [2.03, 0.3], [2.14, 0.35]],
+    ys: [[-2.12, 1.02], [-2.07, 1.06], [-1.92, 1.09], [-1.0, 1.07], [1.08, 1.05], [1.6, 1.02], [1.9, 0.96], [2.03, 0.9], [2.14, 0.83]],
+    yt: [[-2.12, 1.06], [-2.07, 1.12], [-1.92, 1.15], [1.08, 1.11], [1.6, 1.08], [1.9, 1.02], [2.03, 0.95], [2.1, 0.9], [2.14, 0.86]],
+    gh: [[-1.86, null, 'lunette'], [-1.2, 1.5, 'plein'], [-1.0, 1.54, 'vitre'], [-0.44, 1.57, 'montant'], [-0.35, 1.57, 'vitre'], [0.4, 1.545, 'pare-brise'], [1.08, null]],
+  },
   /* La Vrille (Teddy, 01/12/2026 : « tu vas aussi cacher une bagnole de sport ultra bien configurée quelque part. héhé. ») :
      un coupé deux places inventé, d'aucune marque, qui ne copie aucun modèle (son nom : la vrille de la vigne, et la vrille
      d'un avion qui part en tournant). Moteur avant en retrait, propulsion : un long capot, l'habitacle reculé, un pavillon
@@ -1817,6 +1844,7 @@ const MODELES = {
 };
 // d'après la couleur : des citadines et des SUV surtout, comme sur les routes de France aujourd'hui (la fourgonnette : le
 // blanc des voitures de la palette, comme les vrais utilitaires)
+for (const [nom, M] of Object.entries(MODELES)) if (M.elec) M.nomE = nom;
 const NOMS = ['citadine', 'suv', 'berline', 'break', 'citadine', 'utilitaire', 'suv'];
 // Les peintures : la palette des autres modules (main.js, monde.js, village.js, portes.js) donnée en teintes de jeu, rendue
 // en vraies teintes de carrosserie (des rouges profonds, des bleus sombres, des gris, des blancs un peu cassés) ; une
@@ -1838,12 +1866,29 @@ function modeleDe(v) {
   const h = Math.imul(v, 3266489917) >>> 0, nom = NOMS[(h >>> 15) % NOMS.length], V = VARIANTES[nom];
   return V && ((h >>> 5) & 7) < V[1] ? V[0] : nom;
 }
+/* Les électriques (MODELES.puce, brise) : environ une voiture sur quatre. electrique(x, z, couleur) : la voiture de cette
+   couleur, garée là, en est-elle une ? Rend [sa couleur, son modèle], ou null. D'après la place seulement (toujours pareil,
+   aucun tirage au sort) ; jamais plus grande que celle qu'elle remplace : la puce pour une citadine, la brise pour une
+   familiale ; une fourgonnette, un pick-up, une vieille populaire restent ce qu'elles sont. Trois couleurs par modèle
+   (chaque couleur est une géométrie). */
+export const COULEURS_E = { puce: ['#8fc1ba', '#efeee8', '#d9b44a'], brise: ['#4f727c', '#e2e6e7', '#31424f'] };
+const EN_ELEC = { citadine: 'puce', suv: 'brise', berline: 'brise', break: 'brise', monospace: 'brise' };
+export const modeleElec = nom => !!(MODELES[nom] && MODELES[nom].elec);
+export function electrique(x, z, couleur, part = 0.36) {
+  const nom = EN_ELEC[modeleDe(parseInt(String(couleur).replace('#', ''), 16) || 0)];
+  if (!nom) return null;
+  let h = Math.imul(Math.round(x * 10) ^ 0x2f6b, 374761393) + Math.imul(Math.round(z * 10), 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0;
+  return h % 1000 < part * 1000 ? [COULEURS_E[nom][(h >>> 12) % 3], nom] : null;
+}
+// où se branche une électrique : la trappe, sur l'aile avant gauche (+x), dans le repère de la voiture
+export function priseElec(nom) { const M = MODELES[nom]; return [courbe(M.W)(M.zAv - M.ra - 0.1) - 0.014, courbe(M.ys)(M.zAv - M.ra - 0.1) - 0.2, M.zAv - M.ra - 0.1]; }
 /* La roue d'une voiture, de près (fin) : le pneu (la bande, ses épaules, le flanc bombé, le bourrelet), le rebord et le
    creux de la jante, le disque de frein derrière les branches, et la face selon le dessin (style) :
    'alu' cinq branches larges, 'alu7' sept branches, 'alu10' dix branches fines, 'alu5d' cinq branches doubles, 'tole' la
-   jante d'acier ajourée et ses écrous, 'enjo' l'enjoliveur plein à fentes. De loin : le pneu et un disque. Centre à
+   jante d'acier ajourée et ses écrous, 'enjo' l'enjoliveur plein à fentes, 'plein' le disque lisse des électriques. De loin : le pneu et un disque. Centre à
    l'origine, axe x, face du côté cote. Géométries dépliées, gardées (à copier). La Vrille garde les siennes (roue). */
-const ROUES_AUTO = new Map();
+const ROUES_AUTO = new Map(), LISERE_E = '#58b8a4';
 function roueAuto(r, l, cote, jante, style, fin) {
   const cle = [r, l, cote, jante, style, fin].join();
   let g = ROUES_AUTO.get(cle);
@@ -1863,7 +1908,7 @@ function roueAuto(r, l, cote, jante, style, fin) {
   anneau(-hs, r, hs, r, PNEU, 0, 1);
   if (!fin) {
     anneau(hs, r, xj, rj * 1.04, FLANC, 0, 1);
-    disque(xj, rj * 1.04, style === 'tole' ? assombrir(jante, 0.8) : assombrir(jante, 0.72), M);
+    disque(xj, rj * 1.04, style === 'tole' || style === 'plein' ? assombrir(jante, 0.86) : assombrir(jante, 0.72), M);
     ROUES_AUTO.set(cle, g = fusion(at.geos()));
     return g;
   }
@@ -1878,7 +1923,12 @@ function roueAuto(r, l, cote, jante, style, fin) {
     const d = x => [x[0] - 0.03 * cote, x[1], x[2]];
     at.quad(A, D, d(D), d(A), sombre, M, [0, Math.sin(a), -Math.cos(a)]); at.quad(B2, C2, d(C2), d(B2), sombre, M, [0, -Math.sin(a), Math.cos(a)]);
   };
-  if (style === 'tole' || style === 'enjo') {
+  if (style === 'plein') {
+    // (un disque lisse, bombé, cinq fentes fines près du bord, un filet vert d'eau, un moyeu sombre)
+    anneau(xd, rj * 0.93, xf + 0.004, rj * 0.88, jante, M); anneau(xf + 0.004, rj * 0.88, xf + 0.012, rj * 0.74, jante, M, 0, 20, i => i % 4 === 0);
+    anneau(xf + 0.004, rj * 0.88, xf + 0.008, rj * 0.74, '#17181b', 0, 0, 20, i => i % 4 !== 0);
+    anneau(xf + 0.012, rj * 0.74, xf + 0.016, rj * 0.69, LISERE_E, M); anneau(xf + 0.016, rj * 0.69, xf + 0.028, rj * 0.2, jante, M); disque(xf + 0.028, rj * 0.2, '#2c2f34', M, 10);
+  } else if (style === 'tole' || style === 'enjo') {
     const tole = style === 'tole', c0 = tole ? jante : '#c4c8cd';
     // le voile embouti (ou l'enjoliveur bombé), ses ouvertures (une facette sur deux d'un tour), le moyeu, les écrous
     anneau(xd, rj * 0.93, xf, rj * 0.8, c0, tole ? 0 : M);
@@ -1915,7 +1965,7 @@ function options(M, v) {
   const h = Math.imul(v ^ 0x5bd1e995, 2654435761) >>> 0, alu = String(M.style).startsWith('alu');
   return {
     jante: alu && !M.sport && (h >>> 3) % 4 === 0 ? '#3a3d42' : M.jante,
-    attelage: !M.sport && !M.rare && (h >>> 7) % 4 === 0,
+    attelage: !M.sport && !M.rare && !M.elec && (h >>> 7) % 4 === 0,
     coffre: (M.barres || M.leve === 0.1) && (h >>> 11) % 3 === 0,
     disqueA: !M.sport && !M.rare && !M.cargo && M.benne == null && (h >>> 15) % 8 === 0,
   };
@@ -1981,7 +2031,7 @@ export function voitureConduite(couleur, nom) {
     groupe, caisse, rouesAr, rouesAv, pivots, essieu, volant: null, feux: corps.userData.feux, corps, siege: s,
     porte: corps.userData.porte, porteOuverte: -1.1, // la portière du conducteur (gestes.js : portiere)
     poignee: new THREE.Vector3(0.05, M.yPoignee ?? 0.9, M.poignees[0] - corps.userData.porte.position.z), // sa poignée (repère de la portière)
-    phares: ph, sport: !!M.sport, // (la Vrille : main.js, Sportive ; camera.js, audio.js)
+    phares: ph, sport: !!M.sport, elec: !!M.elec, // (la Vrille : main.js, Sportive ; camera.js, audio.js)
     dims: {
       rAr: M.rr, rAv: M.rr, yAr: M.rr, yAv: M.rr, emp: M.zAv - M.zAr, off: [L * 0.48, -L * 0.48], r: W + 0.08, pivot: new THREE.Vector3(0, 0.55, 0),
       zAr: M.zAr, zAv: M.zAv, xAr: M.xr, xAv: M.xr, assise: P.assise, plancher: P.plancher, emprise: [[-W, W, zR, zF]],
@@ -2153,9 +2203,10 @@ function placeOptiques(M) {
   // hauts : deux l'un sur l'autre)
   const xa = F.av === 'rond' ? av[1] - 0.105 : F.av === 'double' ? av[1] - 0.13 : (av[0] + av[1]) / 2 + 0.03, ya = F.av === 'double' ? sF - 0.25 : (av[2] + av[3]) / 2;
   const xr = F.ar === 'rond' ? ar[1] - 0.09 : (ar[0] + ar[1]) / 2, yr = (ar[2] + ar[3]) / 2;
+  const barreE = M.elec ? [0.1, 0.27].map(x => [x, F.av === 'double' ? sF - 0.03 : sF - 0.034, zA(x), 0.05]) : [];
   const plus = F.av === 'double' ? [[av[1] - 0.12, sF - 0.035, zA(av[1] - 0.12), 0.07]] : F.av === 'fin' ? [[av[0] + 0.07, ya, zA(av[0] + 0.07), 0.07]] : F.av === 'haut' ? [[xa, ya + 0.05, zA(xa), 0.08]] : [];
   const arPlus = F.ar === 'bande' ? [0.08, 0.24].map(x => [x, yr + 0.01, zB(x), 0.07]) : F.ar === 'haut' || F.ar === 'L' ? [[xr, yr + 0.1, zB(xr), 0.08], [xr, yr - 0.1, zB(xr), 0.08]] : [];
-  return { zF, zR, av, ar, lampes: { av: [xa, ya, zA(xa)], ar: [xr, yr, zB(xr)], halo: F.av === 'rond' ? 0.2 : F.av === 'fin' || F.av === 'double' ? 0.13 : 0.16, plus, arPlus } };
+  return { zF, zR, av, ar, lampes: { av: [xa, ya, zA(xa)], ar: [xr, yr, zB(xr)], halo: F.av === 'rond' ? 0.2 : F.av === 'fin' || F.av === 'double' ? 0.13 : 0.16, plus: [...plus, ...barreE], arPlus } };
 }
 // Une plaque d'immatriculation de 52 x 11 cm, centrée en x = cx (0 sans rien dire), son bas à y0, dans le plan z, tournée
 // vers sz : le cadre, le fond blanc, deux bandes bleues sans lettre, sept caractères fictifs et deux tirets (des traits :
@@ -2282,7 +2333,11 @@ function optiques(at, cr, M, e, f, fin = true) {
   const cal = F.calandre || 'lames', xc = rondAv ? cxp - 0.13 : xp0 - 0.03, yc0 = yp0 + (rondAv ? 0.02 : hp * 0.3), yc1 = yp1 - (rondAv ? 0.02 : 0.008);
   const lames = (x1, y0, y1, pasY, col, ty) => { const nb = Math.max(2, Math.round((y1 - y0) / pasY)); for (let k = 1; k < nb; k++) rect(at, 1, 0, x1, y0 + (y1 - y0) * k / nb - 0.003, y0 + (y1 - y0) * k / nb + 0.003, col, ty, 0.003); };
   let yPlaque = bF + 0.17, prise = !M.pc;
-  if (cal === 'pleine') rect(at, 1, 0, xc - 0.06, yc0 + 0.008, yc0 + 0.03, NG, 0);
+  if (cal === 'aucune') {
+    // (une électrique : le nez plein, la fine barre lumineuse d'un phare à l'autre dans son filet sombre)
+    const y = yp1 - (av === 'double' ? 0.018 : 0.022);
+    rect(at, 1, 0, xp0 + 0.03, y - 0.017, y + 0.012, NG, 0); rect(at, 1, 0, xp0 + 0.035, y - 0.011, y + 0.006, '#f3f7f7', T.vitre, 0.003);
+  } else if (cal === 'pleine') rect(at, 1, 0, xc - 0.06, yc0 + 0.008, yc0 + 0.03, NG, 0);
   else if (cal === 'large') {
     // une grande calandre à six pans, du capot au bas du bouclier, son cadre chromé ; la plaque posée dessus
     const y1 = yp1 + 0.004, y0 = bF + 0.07, six = [[0, y0], [xc * 0.66, y0], [xc + 0.02, y0 + (y1 - y0) * 0.62], [xc - 0.01, y1], [0, y1]];
@@ -2318,6 +2373,14 @@ function optiques(at, cr, M, e, f, fin = true) {
       face(at, 1, [[0.54, bF + 0.05], [xp1 - 0.03, bF + 0.07], [xp1 - 0.03, bF + 0.13], [0.54, bF + 0.13]], NG, 0);
       rect(at, 1, 0.56, 0.615, bF + 0.075, bF + 0.108, '#e8e6dc', T.vitre, 0.002);
     }
+  }
+  if (M.elec && fin) {
+    // le liseré au bas des flancs, entre les roues ; la trappe de charge sur l'aile avant gauche ; la pastille au pare-brise
+    decor(at, basse, 4, M.zAr + M.ra + 0.05, M.zAv - M.ra - 0.05, 0.85, 0.9, 0.004, LISERE_E, T.carrosserie);
+    const [px, py, pz] = priseElec(M.nomE), R4 = (d, k, col) => at.quad([px + k, py - d, pz - d], [px + k, py - d, pz + d], [px + k, py + d, pz + d], [px + k, py + d, pz - d], col, T.carrosserie, [1, 0, 0]);
+    R4(0.075, 0.002, J); R4(0.066, 0.004, at.couleur); R4(0.014, 0.006, LISERE_E);
+    const zp = haute.cles[haute.cles.length - 1], dp = haute.cles[haute.cles.length - 2] - zp, c0 = surCoque(haute, zp + dp * 0.14, 0, 0.78, 0.01), c1 = surCoque(haute, zp + dp * 0.28, 0, 0.78, 0.01);
+    at.poly(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, w = 0.5 + 0.5 * Math.sin(a); return [-c0[0] + 0.045 * Math.cos(a), c0[1] + (c1[1] - c0[1]) * w, c0[2] + (c1[2] - c0[2]) * w]; }), '#3f9f63', 0, [0, 0.5, 1]);
   }
   /* ---- l'arrière : feux (et leur retour sur l'aile), recul, clignotant, le hayon ou le coffre (ses joints), la plaque, le
      bas du bouclier noir, les catadioptres */
@@ -2467,7 +2530,7 @@ function habitacleSport(at, extra, cr, M, teinte) {
 }
 
 // les modèles, pour les bancs d'essai : nom, cotes attendues (longueur et largeur de la caisse, empattement, rayon des roues)
-export const modelesVoitures = () => Object.entries(MODELES).map(([nom, M]) => ({ nom, L: M.zs[M.zs.length - 1] - M.zs[0], W: 2 * Math.max(...M.W.map(w => w[1])), emp: M.zAv - M.zAr, rr: M.rr, xr: M.xr, sport: !!M.sport, rare: !!M.rare }));
+export const modelesVoitures = () => Object.entries(MODELES).map(([nom, M]) => ({ nom, L: M.zs[M.zs.length - 1] - M.zs[0], W: 2 * Math.max(...M.W.map(w => w[1])), emp: M.zAv - M.zAr, rr: M.rr, xr: M.xr, sport: !!M.sport, rare: !!M.rare, elec: !!M.elec }));
 const ESSIEUX = new Map(); // géométrie d'un essieu de voiture qui roule, par modèle
 const VOITURES = new Map(), FEUX = new Map(), VITRES_M = new Map();
 // feux qui s'allument (stop, clignotants) : matières sans éclairage, partagées par toutes les voitures
@@ -2554,7 +2617,7 @@ function fabriquer(M, couleur, v, roule, P0, fin) {
     const yPB = ys(zPB) + 0.075, bv = (M.bombe || [0, 0.09])[1];
     for (const x0 of [0.06, -0.5]) barre(at, [x0, yPB, zPB - 0.03 + bv * (1 - x0 * x0 * 1.6)], [x0 + 0.46, yPB + 0.012, zPB - 0.05 + bv * (1 - (x0 + 0.46) * (x0 + 0.46) * 1.6)], 0.009, '#151517', 0);
     if (M.sport) detailsSport(at, extra, cr, M, teinte); // (la Vrille : lame, écopes, ouïes, becquet, diffuseur, échappements)
-    else extra.push(C(0.034, 0.034, 0.14, 8, '#3a3b3f', 0.42, cr.yb(cr.zR) + 0.07, cr.zR + 0.02, 'z'), C(0.026, 0.026, 0.02, 8, '#0e0f10', 0.42, cr.yb(cr.zR) + 0.07, cr.zR - 0.055, 'z'));
+    else if (!M.elec) extra.push(C(0.034, 0.034, 0.14, 8, '#3a3b3f', 0.42, cr.yb(cr.zR) + 0.07, cr.zR + 0.02, 'z'), C(0.026, 0.026, 0.02, 8, '#0e0f10', 0.42, cr.yb(cr.zR) + 0.07, cr.zR - 0.055, 'z'));
     const zA = M.gh[1][0] + 0.12;
     if (M.antenne === 'aileron') bloc(at, [[0.015, yToit + 0.015, zA - 0.08], [-0.015, yToit + 0.015, zA - 0.08], [-0.015, yToit + 0.015, zA + 0.08], [0.015, yToit + 0.015, zA + 0.08], [0.008, yToit + 0.075, zA - 0.06], [-0.008, yToit + 0.075, zA - 0.06], [-0.008, yToit + 0.02, zA + 0.07], [0.008, yToit + 0.02, zA + 0.07]], M.bas ? '#1d1e22' : teinte, T.carrosserie);
     else if (M.antenne) barre(at, [0.3, yToit + 0.01, zA], [0.3, yToit + 0.32, zA - 0.16], 0.004, '#151517', 0);

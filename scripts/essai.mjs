@@ -250,6 +250,9 @@
 //             fois lâché ; le frein à main, la limite, la glisse au pied ; un mur à fond à 20 images par seconde ; un choc ;
 //             les entrées (Maj, le clic du stick gauche, le doigt, la conduite assistée qui ne l'allume pas) ; le témoin ; les
 //             pétarades, les flammes, la fumée noire, la danseuse ; la caméra ; le coût ; captures
+//   tousvehicules  l'inventaire de tous les véhicules (26/12/2026) : chacun se prend, roule 20 m, se quitte, dans les deux
+//                 modes ; un véhicule neuf qu'on ne peut pas prendre le fait échouer ; les missions récupèrent les leurs
+//   electrique    les voitures électriques et leurs bornes : leur part, le son, pas de fumée, le câble
 //   carrosseries  les carrosseries des voitures (24/12/2026) : chaque modèle existe, garé, roulant et conduit, ses cotes,
 //             ses nœuds, ses deux niveaux de détail et leur budget de triangles, ses normales, ses phares la nuit ; captures
 //             de chaque modèle, de la rangée de près et à 50 m, la nuit (CARROSSERIES=citadine,suv ; PHOTOS=0)
@@ -897,6 +900,243 @@ if (scenario === 'voitures') {
   await capture('fin');
 }
 
+if (scenario === 'electrique') {
+  // Les voitures électriques (Teddy, 26/12/2026 : « des voitures electriques (certaines, pas toutes) ») : leur part, leur
+  // dessin, leur son, aucune fumée, leur couple et leur frein moteur ; les bornes, le câble, débrancher avant de monter.
+  const E1 = await ev(() => {
+    CL.jouer(); CL.step(60); CL.jeu.minutes = 1440 + 630; CL.step(5);
+    const el = new Set(CL.modelesVoitures().filter(m => m.elec).map(m => m.nom)), g = CL.sourcesGarees.flatMap(S => S.liste()).filter(g => g.genre !== 'camion'), nom = q => q.m ? q.m.userData.nom : q.nom;
+    const R = CL.voitures().map(v => v.mesh.userData.nom);
+    return { el: [...el], n: g.length, e: g.filter(q => el.has(nom(q))).length, r: R.filter(n => el.has(n)).length, R: R.length, B: CL.bornes.l.map(o => ({ nom: o.b.nom, x: o.b.x, y: o.b.y, z: o.b.z, cap: o.b.cap, branche: !!o.g, elec: o.g ? el.has(nom(o.g)) : null, rang: o.b.it.rang, mob: CL.monde.lieux.mobilier.liste.includes(o.b.it), range: o.range.visible })) };
+  });
+  ok(E1.el.length === 2, 'deux modèles électriques : ' + E1.el.join(', '));
+  ok(E1.e / E1.n > 0.17 && E1.e / E1.n < 0.33, `garées : ${E1.e} électriques sur ${E1.n} (${Math.round(100 * E1.e / E1.n)} %)`);
+  ok(E1.r >= 1 && E1.r < E1.R, `sur la départementale : ${E1.r} sur ${E1.R}`);
+  ok(E1.B.length === 4 && E1.B.every(b => b.rang === 17 && b.mob), 'quatre bornes, au registre du mobilier, rang 17');
+  ok(E1.B.filter(b => b.branche).length === 3 && E1.B.every(b => !b.branche || b.elec) && E1.B.every(b => b.range === !b.branche), 'trois voitures branchées, des électriques ; le câble enroulé à l\'autre : ' + E1.B.map(b => b.nom + (b.branche ? ' oui' : ' non')).join(', '));
+  for (const b of E1.B) for (const [h, q] of [[12, 'jour'], [21, 'nuit']]) {
+    await ev((b, h) => { CL.jeu.minutes = 1440 + h * 60; const s = Math.cos(b.cap); CL.teleporter(b.x + 6, b.z + s * 6, 0, b.y); CL.step(30); CL.photo(b.x + 2.6, b.y + 1.9, b.z + s * 3.8, b.x - 0.4, b.y + 0.75, b.z + s * 1.2); CL.step(3); }, b, h);
+    await capture(`borne-${b.nom}-${q}`);
+  }
+  // conduire une branchée : le geste, le câble parti, la jumelle ; le son, la fumée, l'élan ; puis une thermique pareil
+  const E2 = await ev(() => {
+    CL.photo(); CL.jeu.minutes = 1440 + 660;
+    const J = CL.jeu, o = CL.bornes.l.find(o => o.b.nom === 'grand-panier'), g = o.g, R = { log: [] };
+    CL.teleporter(g.x + Math.cos(g.h) * 1.9, g.z - Math.sin(g.h) * 1.9, 0); CL.step(5);
+    R.proche = CL.voitureProche === g; CL.prendreVoiture(g); CL.step(1); R.avant = !!o.g && !!o.branche; let libre = -1;
+    for (let i = 0; i < 1800 && !J.auVolant; i++) { CL.step(1); if (libre < 0 && !o.g) { libre = i; R.assis = J.joueur.assis; R.dist = Math.hypot(J.joueur.pos.x - o.prise.x, J.joueur.pos.z - o.prise.z); } }
+    R.libre = libre; R.volant = J.auVolant; R.range = o.range.visible && !o.branche; R.elec = !!J.veh.p.elec;
+    window.essaiE = v => { // l'élan, le frein moteur, la fumée
+      const p = v.p; if (!CL.effets.compte) { const E = CL.effets, e0 = E.echappement; E.compte = 1; E.fumees = 0; E.echappement = function (...a) { this.fumees++; return e0.apply(this, a); }; } p.placer(-215, 11.7, -Math.PI / 2); CL.step(5); const f = [], u0 = CL.effets.fumees || 0;
+      CL.ctrl.ky = -1; let t5 = 0; for (let i = 0; i < 90; i++) { CL.step(1); if (!t5 && p.v > 5) t5 = i / 60; if (i % 30 === 29) f.push({ v: p.v, f: CL.son.elecVu.f, g: CL.son.elecVu.g, n: CL.son.elecVu.n }); }
+      CL.ctrl.ky = 0; const v0 = p.v; CL.ctrl.relacher && CL.ctrl.relacher(); CL.step(30); return { t5, f, v0, v1: p.v, fumees: (CL.effets.fumees || 0) - u0 };
+    };
+    R.e = essaiE(J.veh); for (let i = 0; i < 400 && Math.abs(J.veh.p.v) > 0.05; i++) CL.step(1); CL.step(40); R.repos = { f: CL.son.elecVu.f, g: CL.son.elecVu.g };
+    CL.agir(); CL.finirGeste(); CL.step(3);
+    const el = new Set(CL.modelesVoitures().filter(m => m.elec).map(m => m.nom)), t = CL.sourcesGarees[0].liste().find(q => q.m && !el.has(q.m.userData.nom) && q.m.userData.nom !== 'sport');
+    CL.teleporter(t.x + 6, t.z, 0, t.y || 0); CL.step(3); for (const [a, b] of [[1.8, 0], [-1.8, 0], [0, 3], [0, -3]]) { CL.teleporter(t.x + a * Math.cos(t.h) + b * Math.sin(t.h), t.z - a * Math.sin(t.h) + b * Math.cos(t.h), 0, t.y || 0); CL.step(3); if (CL.voitureProche === t) break; }
+    CL.agir(); CL.finirGeste(); CL.step(3); R.tNom = J.veh.m.corps && J.veh.m.corps.userData.nom; const n0 = CL.son.elecVu.n; R.t = essaiE(J.veh); R.tSon = CL.son.elecVu.n - n0; CL.agir(); CL.finirGeste();
+    return R;
+  });
+  ok(E2.proche && E2.avant && E2.libre > 0 && !E2.assis && E2.dist < 0.7, `une voiture branchée : on va d'abord à sa trappe la débrancher (à ${E2.dist?.toFixed(2)} m, debout, ${(E2.libre / 60).toFixed(1)} s après)`);
+  ok(E2.volant && E2.range && E2.elec, 'puis on monte ; le câble est rangé à la borne');
+  console.log(JSON.stringify(E2));
+  ok(E2.e.f[2].f > E2.e.f[0].f + 80 && E2.e.f[2].n > E2.e.f[0].n, `le sifflement monte avec la vitesse : ${E2.e.f.map(q => `${q.v.toFixed(1)} m/s ${Math.round(q.f)} Hz`).join(', ')}`);
+  ok(E2.repos.g < 0.005 && E2.e.f[2].g > 5 * E2.repos.g, `presque rien à l'arrêt (${E2.repos.g.toFixed(4)}), en route ${E2.e.f[2].g.toFixed(4)}`);
+  ok(E2.tSon === 0 && !/puce|brise/.test(E2.tNom || ''), `une thermique (${E2.tNom}) garde son moteur`);
+  ok(E2.e.fumees === 0 && E2.t.fumees > 0, `aucune fumée d'échappement (${E2.e.fumees}) ; la thermique, ${E2.t.fumees} bouffées`);
+  ok(E2.e.t5 > 0 && E2.e.t5 < E2.t.t5 * 0.9, `le couple franc : 5 m/s en ${E2.e.t5.toFixed(2)} s, la thermique en ${E2.t.t5.toFixed(2)} s`);
+  // (au doigt, le doigt levé freine de lui-même : les deux ralentissent, l'électrique un peu plus)
+  ok(E2.e.v0 - E2.e.v1 > (E2.t.v0 - E2.t.v1 > 1 ? 1.05 : 1.3) * (E2.t.v0 - E2.t.v1), `le frein moteur marqué : pied levé, ${(E2.e.v0 - E2.e.v1).toFixed(2)} m/s perdus en une demi-seconde, la thermique ${(E2.t.v0 - E2.t.v1).toFixed(2)}`);
+  // un choc sur la branchée de la coopérative, la borne de Solumatic renversée : le câble se rend
+  const E3 = await ev(() => {
+    const B = CL.bornes.l, c = B.find(o => o.b.nom === 'cooperative'), s = B.find(o => o.b.nom === 'solumatic'), g = c.g, x = g.x;
+    CL.teleporter(-90, -40, 0); g.x += 0.5; CL.step(40); const a = !c.g && c.range.visible; g.x = x;
+    s.b.it.etat = 'couche'; CL.step(40); const b = !s.g && !s.range.visible && !s.branche; s.b.it.etat = 'debout'; CL.step(40); return [a, b, s.range.visible];
+  });
+  ok(E3[0], 'bougée par un choc, la voiture arrache son câble : rangé à la borne'); ok(E3[1] && E3[2], 'la borne renversée : plus de câble ; relevée, il y pend');
+}
+if (scenario === 'tousvehicules') {
+  // « On peut vraiment conduire et voler tous les véhicules du jeu » (Teddy, 26/12/2026). L'inventaire : chaque roue de la
+  // scène (celles des objets, celles fondues dans le décor : monde.js, ROUES_POSEES) doit être celle d'un véhicule qu'on
+  // peut prendre, ou d'une exception dite ici avec sa raison ; un véhicule neuf qu'on ne peut pas prendre le fait échouer.
+  // Puis chacun est essayé : s'en approcher à pied, l'étiquette dans les deux modes, monter, rouler 20 m, descendre. Puis
+  // ceux dont une mission a besoin : ils reviennent, ou l'étiquette dit pourquoi pas maintenant.
+  await ev(() => {
+    const J = CL.jeu, L = CL.monde.lieux;
+    CL.jouer(); CL.step(60); J.minutes = 1440 + 630; CL.step(5);
+    window.TV = {
+      log: [], n: {}, etq: () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | '),
+      pied(g, proche, pts) {
+        const co = Math.cos(g.h), si = Math.sin(g.h);
+        for (const [lx, lz] of pts) {
+          const x = g.x + lx * co + lz * si, z = g.z + lz * co - lx * si;
+          CL.teleporter(x, z, Math.atan2(g.x - x, g.z - z), g.y || 0); CL.step(3);
+          if (Math.hypot(J.joueur.pos.x - x, J.joueur.pos.z - z) < 0.6 && proche() && !CL.restos.presentable) return true;
+        }
+        return false;
+      },
+      autour(g) { const [W, l] = g.demi || [0.9, 2.2], R = []; for (const m of [0.6, 0.9, 1.3]) R.push([W + m, 0], [-W - m, 0], [0, -l - m], [0, l + m], [W + m, -l * 0.6], [-W - m, l * 0.6], [W + m, l * 0.5], [-W - m, -l * 0.6]); return R; },
+      // un essai entier ; mots : ce que dit l'étiquette sans et avec le mode WTF
+      essai(nom, g, proche, pts, mots, wtf) {
+        const ko = [];
+        try {
+          if (J.wtf) J.basculerWtf();
+          if (!this.pied(g, proche, pts)) return this.dire(nom, wtf, ['on ne peut pas s\'en approcher']);
+          CL.step(1); if (!this.etq().includes(mots[0])) ko.push(`étiquette « ${this.etq()} » au lieu de « ${mots[0]} »`);
+          J.basculerWtf(); CL.step(1); if (!this.etq().includes(mots[1])) ko.push(`en mode WTF « ${this.etq()} » au lieu de « ${mots[1]} »`);
+          if (!wtf) J.basculerWtf();
+          const nv = J.vehicules.length; CL.agir(); CL.finirGeste(2400); CL.step(5);
+          const v = J.veh, p = v.p;
+          if (!J.auVolant || J.vehicules.length !== nv + 1) return this.dire(nom, wtf, [...ko, 'on n\'est pas au volant']);
+          // rouler 20 m, sur la départementale, à l'ouest
+          let d = 0;
+          const libre = q => CL.voitures().every(c => Math.abs(c.x - q[0]) > 45); // (personne tout près : un gerbeur n'avance pas vite)
+          for (const [x, z, h] of [[-215, 11.7, -Math.PI / 2], [-250, 8.3, Math.PI / 2], [-230, 8.3, -Math.PI / 2]].sort((a, b) => libre(b) - libre(a))) {
+            p.placer(x, z, h); p.v = 0; CL.step(3);
+            CL.ctrl.ky = -1; for (let i = 0; i < 1100 && d < 20; i++) { CL.step(1); d = Math.hypot(p.pos.x - x, p.pos.z - z); }
+            CL.ctrl.ky = 0; if (d >= 20) break;
+          }
+          if (d < 20) ko.push(`il n'a roulé que ${d.toFixed(1)} m`);
+          if (v.genre === 'velo') CL.ctrl.ky = 1; // (il file en roue libre : on freine)
+          for (let i = 0; i < 600 && p.v > 0.3; i++) CL.step(1);
+          CL.ctrl.ky = 0; for (let i = 0; i < 300 && Math.abs(p.v) > 0.1; i++) CL.step(1);
+          CL.agir(); CL.finirGeste(2400); CL.step(3);
+          if (J.auVolant || J.joueur.assis || J.joueur.m.groupe.parent !== CL.scene) ko.push(`on n'en descend pas (au volant ${J.auVolant}, assis ${J.joueur.assis}, à ${p.v.toFixed(2)} m/s, ${J.joueur.m.groupe.parent && J.joueur.m.groupe.parent.type})`);
+          else if (Math.hypot(J.joueur.pos.x - p.pos.x, J.joueur.pos.z - p.pos.z) > 7) ko.push('on en descend loin');
+          this.dernier = v;
+        } catch (e) { ko.push('interrompu, ' + e.message); }
+        this.dire(nom, wtf, ko);
+        return ko.length === 0;
+      },
+      dire(nom, wtf, ko) { const k = nom.split(' : ')[0], n = this.n[k] = this.n[k] || [0, 0, 0]; n[wtf ? 1 : 0]++; if (ko.length) { n[2]++; this.log.push([`${nom}${wtf ? ' (WTF)' : ''} : ${ko.join(' ; ')}`, false]); } return !ko.length; },
+      // le véhicule pris s'en va (qu'il ne gêne pas les suivants)
+      oter() { const v = this.dernier; this.dernier = null; if (!v || !J.vehicules.includes(v)) return; if (v.machine && v.machine[0] === 'e') { CL.rendreEngin(v.machine); return; } if (v.genre === 'velo') { v.p.placer(-300 - Math.random() * 40, -40, 0); return; } CL.mondeBouge.oter(v); },
+    };
+  });
+  // 1. l'inventaire
+  const I = await ev(() => {
+    const L = CL.monde.lieux, P = [], add = (l, r) => { for (const g of l) if (g) P.push([g.x, g.z, r]); };
+    for (const v of CL.jeu.vehicules) P.push([v.p.pos.x, v.p.pos.z, v.genre === 'car' ? 7 : 3.4]);
+    for (const S of CL.sourcesGarees) add(S.liste(), 3.4);
+    add(L.camions, 4); add(CL.cooperative.machines(), 3.4); add(CL.pretes.liste().filter(e => e.id !== 'eP'), 3); add([CL.quartier.car18, ...CL.quartier.cars], 7); add(CL.voitures(), 3.4); add(CL.village.voitures, 3.4);
+    const EXC = [ // (ce qui a des roues et ne se conduit pas : pourquoi)
+      [CL.attelage.pos.x, CL.attelage.pos.z, 4.5, 'la remorque : elle se tracte (le tracteur)'],
+      [113, -340.4, 3.2, 'le tracteur sur le pont de l\'atelier, une roue démontée'], [110, -343, 1, 'la roue démontée'],
+    ];
+    for (const m of L.cooperative.remorques || []) EXC.push([m[0], m[1], 3.2, 'une remorque à vendange : elle se tracte']);
+    const seul = [], vus = {}; let n = 0;
+    const voir = (x, y, z, qui) => { n++; if (P.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2])) return; const e = EXC.find(q => Math.hypot(q[0] - x, q[1] - z) < q[2]); if (e) vus[e[3]] = (vus[e[3]] || 0) + 1; else seul.push(`${qui} en ${x.toFixed(1)}, ${z.toFixed(1)}`); };
+    for (const [x, y, z] of L.rouesPosees) voir(x, y, z, 'une roue du décor');
+    const V = new CL.Boite().min.clone();
+    CL.scene.updateMatrixWorld(true);
+    CL.scene.traverse(o => { if (o.isMesh && (o.geometry.userData.roue || o.userData.essieux)) { o.getWorldPosition(V); if (Math.abs(V.x) < 5000) voir(V.x, V.y, V.z, `« ${o.name || o.parent.name || 'un objet'} »`); } });
+    return { n, seul, vus, G: CL.sourcesGarees.map(S => S.liste().length), velos: CL.gares.length };
+  });
+  console.log('garées par source', I.G.join(', '), '; vélos garés', I.velos, '; ne se conduisent pas :', JSON.stringify(I.vus));
+  ok(I.n > 60 && !I.seul.length, `l'inventaire : ${I.n} roues ou véhicules trouvés dans la scène, tous se prennent (hors exceptions dites)` + (I.seul.length ? ' ; SANS ÉTIQUETTE : ' + I.seul.slice(0, 8).join(' ; ') : ''));
+  // 2. chacun est essayé. D'abord ceux qui roulent : la départementale, le tour du château, le car de la ligne 12, un cycliste
+  await ev(() => {
+    const T = TV, J = CL.jeu, MOTS = { voiture: ['Prendre la voiture', 'Voler la voiture'], camion: ['Prendre le camion', 'Voler le camion'] };
+    for (const wtf of [false, true]) for (const [nom, l] of [['la départementale', () => CL.voitures()], ['le tour du château', () => CL.village.voitures]]) {
+      const v = l().find(c => c.conducteur && (nom[3] !== 'd' || Math.abs(c.x) < 280)); if (!v) { T.dire(nom, wtf, ['aucune voiture']); continue; }
+      // (planté devant elle, elle s'arrête ; puis on va à sa portière)
+      const y = v.mesh.position.y; let fin = false;
+      for (let i = 0; i < 40 && !fin; i++) { const h = v.mesh.rotation.y; CL.teleporter(v.x + Math.sin(h) * 5.5, v.z + Math.cos(h) * 5.5, h + Math.PI, y); CL.step(25); fin = Math.abs(v.v) < 0.1; }
+      const g = { x: v.x, z: v.z, h: v.mesh.rotation.y, y };
+      T.essai(nom + ' : une voiture qui roule', g, () => CL.voitureProche === v, [[0.9, 3.2], [-0.9, 3.2], [0, 3.4], [1.7, 1], [-1.7, 1]], ['Emprunter la voiture', 'Voler la voiture'], wtf); T.oter();
+    }
+  });
+  const garees = await ev(() => { TV.G = CL.sourcesGarees.map(S => S.liste().slice()).flat(); return TV.G.length; });
+  for (let a = 0; a < garees; a += 12) await ev(a => {
+    const T = TV;
+    for (let i = a; i < Math.min(a + 12, T.G.length); i++) {
+      const g = T.G[i], cam = g.genre === 'camion';
+      if (g.pris) continue;
+      T.essai(`${cam ? 'camion garé' : 'voiture garée'} : ${g.id || i} (${g.m ? g.m.userData.nom : g.nom || ''}, ${g.x.toFixed(0)}, ${g.z.toFixed(0)})`, g, () => CL.voitureProche === g, T.autour(g), cam ? ['Prendre le camion', 'Voler le camion'] : ['Prendre la voiture', 'Voler la voiture'], i % 2 === 1); T.oter();
+    }
+  }, a);
+  await ev(() => {
+    const T = TV, NOM = { etroit: 'le tracteur', vendangeuse: 'la machine à vendanger', enjambeurC: 'l\'enjambeur', elevateur: 'le chariot élévateur', gerbeur: 'le gerbeur' };
+    // les machines de la coopérative et de la CUMA, les engins prêtés : dans les deux modes (rendus entre les deux)
+    for (const wtf of [false, true]) {
+      for (const src of [() => CL.cooperative.machines(), () => CL.pretes.liste().filter(e => e.id !== 'eP')]) for (const id of src().map(m => m.id)) {
+        const trouver = () => src().find(m => m.id === id), g = trouver(); if (!g) { T.dire('machine : ' + id, wtf, ['introuvable']); continue; }
+        CL.teleporter(g.x + 6, g.z, 0, g.y || 0); CL.step(10); const q = { ...trouver() };
+        T.essai(`machine : ${id} (${g.genre})`, q, () => CL.voitureProche && CL.voitureProche.id === id, T.autour(q), [(q.conducteur ? 'Emprunter ' : 'Prendre ') + NOM[g.genre], 'Voler ' + NOM[g.genre]], wtf);
+        const v = T.dernier; T.oter(); if (v && id[0] !== 'e') CL.cooperative.rendre(id);
+      }
+    }
+    // les cars : celui de la ligne 18, garé ; celui de la ligne 12, à l'arrêt
+    const A = CL.quartier.car18, W = CL.jeu.wtf; if (W) CL.jeu.basculerWtf();
+    T.essai('car : ligne 18', { ...A, y: 0 }, () => CL.carProche && CL.carProche.garee === A, [[-1.9, 4.2], [-2, 3.6], [-2, 4.8], [-2.4, 4.2], [1.9, 4.2]], ['Prendre le car', 'Voler le car'], false); T.oter();
+  });
+  await ev(() => {
+    // (le car de 9 h 50 : on l'attend dans le square, on vient au quai quand il y arrive ; banc car)
+    const T = TV, J = CL.jeu; let q = null, c = null, venu = false; J.minutes = Math.floor(J.minutes / 1440) * 1440 + 9 * 60 + 50; CL.step(10); CL.teleporter(8, -158, Math.PI);
+    for (let n = 0; n < 60 * 400 && !q; n++) {
+      CL.step(1); c = CL.quartier.cars.find(k => k.etat === 'route' || k.etat === 'quai');
+      if (c && !venu && c.etat === 'route' && c.s > c.C.iQuai - 110) { venu = true; CL.teleporter(-104, -132, Math.PI); }
+      if (c && c.etat === 'quai' && c.ouv > 0.99 && Math.abs(c.v) < 0.05 && c.conducteur) q = c;
+    }
+    for (const g of CL.gens) g.p.placer(g.p.pos.x + 400, g.p.pos.z, 0);
+    if (!q) T.dire('car : ligne 12', true, ['jamais à l\'arrêt']);
+    else T.essai('car : ligne 12', { x: c.x, z: c.z, h: c.h, y: c.y }, () => CL.carProche && CL.carProche.car === c, [[-1.9, 4.2], [-2, 3.6], [-2, 4.8], [-2.4, 4.2], [-2.2, 5.2]], ['Emprunter le car', 'Voler le car'], true); T.oter();
+  });
+  // les vélos garés
+  for (let a = 0; a < I.velos; a += 10) await ev(a => {
+    const T = TV;
+    for (let i = a; i < Math.min(a + 10, CL.gares.length); i++) {
+      const G = CL.gares[i]; if (G.pris) continue;
+      T.essai(`vélo garé : ${i} (${G.genre}, ${G.x.toFixed(0)}, ${G.z.toFixed(0)})`, G, () => CL.veloProche && CL.veloProche.gare === G, [[0.7, 0], [-0.7, 0], [0.6, -1.0], [-0.6, -1.0], [0, -1.35], [0, 1.35], [1.1, -0.6], [-1.1, -0.6], [0.6, 1], [-0.6, 1]], ['Prendre le vélo', 'Voler le vélo'], i % 2 === 1); T.oter();
+    }
+  }, a);
+  // les véhicules du domaine : monter, descendre (leur conduite : banc conduite)
+  await ev(() => { const J = CL.jeu; if (J.wtf) J.basculerWtf(); for (const g of ['tracteur', 'van', 'enjambeur']) { const m = CL.remonter(g); CL.agir(); CL.finirGeste(2400); CL.step(3); TV.dire('domaine : ' + g, false, m && !J.auVolant ? [] : ['on n\'y monte pas, ou l\'on n\'en descend pas']); } });
+  const R = await ev(() => ({ log: TV.log, n: TV.n }));
+  for (const [t, bon] of R.log) ok(bon, t);
+  for (const k in R.n) { const [a, b, f] = R.n[k]; ok(f === 0, `${k} : ${a + b} essayés (${a} pris, ${b} volés), ${f} en échec ; étiquette, monter, 20 m, descendre`); }
+  // 3. une mission en a besoin : il revient, ou l'étiquette dit pourquoi ; les PNJ ne se bloquent pas ; la sauvegarde ; le matin
+  const M = await ev(() => {
+    const T = TV, J = CL.jeu, L = [], dit = (t, b) => L.push([t, !!b]), E = id => CL.pretes.liste().find(e => e.id === id);
+    if (J.wtf) J.basculerWtf();
+    const prendre = id => { const e = { ...E(id) }; const r = T.pied(e, () => CL.voitureProche && CL.voitureProche.id === id, T.autour(e)); CL.agir(); CL.finirGeste(2400); CL.step(3); return r && J.auVolant && J.veh.machine === id; };
+    // le chariot de Julien pris, laissé ; l'habillage fini le lendemain : il est rendu, à sa place
+    dit('le chariot de Julien : pris', prendre('eJ')); CL.agir(); CL.finirGeste(2400);
+    const S = CL.mondeBouge.instantane(); dit('la sauvegarde le garde là où on l\'a laissé', S.pr.some(p => p[0] === 'elevateur' && p[6] === 'eJ'));
+    CL.rendreEngin('eJ'); dit('rendu : le vrai n\'est plus là, celui de Julien est à sa place, sa boîte aussi', !CL.machine('eJ') && !!CL.mChariot.boite && CL.col.boites.includes(CL.mChariot.boite) && !!E('eJ'));
+    CL.mondeBouge.reprendre({ pr: S.pr.filter(p => p[6] === 'eJ') }); dit('« Continuer » le remet là où on l\'avait laissé', !!CL.machine('eJ') && !E('eJ') && !CL.mChariot.boite);
+    J.remorque.habillee(); CL.step(5); dit('l\'habillage en a besoin (la remorque rechargée) : il lui revient', !CL.machine('eJ') && !!E('eJ'));
+    J.remorque.ranger();
+    // le gerbeur : on le conduit, Marc en a besoin
+    dit('le gerbeur : pris', prendre('eT')); J.marc.attendre(); CL.step(5);
+    dit('Marc en a besoin : on se retrouve à pied, il est dessus, l\'étiquette dit pourquoi', !J.auVolant && !J.joueur.assis && !CL.machine('eT') && E('eT') && E('eT').pourquoi && CL.libellePrendre(E('eT')) === 'Marc s\'en sert');
+    { const e = { ...E('eT') }, n = J.vehicules.length; T.pied(e, () => CL.voitureProche && CL.voitureProche.id === 'eT', T.autour(e)); CL.prendreVoiture(E('eT')); CL.step(5); dit('on ne le lui prend pas', !J.auVolant && J.vehicules.length === n); }
+    J.remorque.ranger(); const m = CL.gens3.liste[2]; m.p.outil = null; m.etat = 'dedans'; CL.step(3);
+    // celui de la mairie : là la veille des portes ouvertes ; pris, l'agent municipal le récupère
+    CL.versMission4(); CL.step(5); const F = CL.fete; F.mairie('veille'); CL.step(5);
+    const la = !!E('eM'); dit('le chariot de la mairie : là la veille des portes ouvertes', la);
+    if (la) { dit('le chariot de la mairie : pris', prendre('eM')); CL.agir(); CL.finirGeste(2400); CL.step(3); const n0 = !!CL.machine('eM'); F.possible(1); CL.step(3); dit('l\'agent municipal en a besoin : il lui revient', n0 && !CL.machine('eM') && F.cm.ch.groupe.visible !== undefined && !F.cm.ch.pris && !!F.cm.ch.boite); }
+    // le matin, tout revient
+    dit('le chariot de la tonnellerie : pris', prendre('e0')); CL.agir(); CL.finirGeste(2400); CL.dormir(); CL.step(30);
+    dit('le lendemain matin, il est revenu à sa place', !CL.machine('e0') && !!E('e0') && CL.col.boites.includes(CL.pretes.e.e0.P.boite));
+    return L;
+  });
+  for (const [t, bon] of M) ok(bon, t);
+  // 4. la voiture d'un visiteur des portes ouvertes qui repart, arrêtée devant nous
+  const Vi = await ev(() => {
+    const J = CL.jeu, V = CL.visiteurs; if (J.wtf) J.basculerWtf();
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 11 * 60; CL.teleporter(-86, -47, -Math.PI / 2); CL.step(10); V.ouvrir();
+    let pl = null; for (let i = 0; i < 90 && !pl; i++) { CL.step(60); pl = V.places.find(p => p.m && p.m.visible && !p.roule && p.g && p.chemin); }
+    if (!pl) return [['un visiteur arrivé en voiture', false]];
+    const g = pl.g; V.embarquer(g); let st = false;
+    for (let i = 0; i < 200 && !st; i++) { const m = pl.m, h = m.rotation.y; if (pl.roule && pl.roule.s > 6) CL.teleporter(m.position.x + Math.sin(h) * 4.4, m.position.z + Math.cos(h) * 4.4, h + Math.PI); CL.step(15); st = !!pl.roule && pl.roule.s > 6 && pl.roule.v < 0.1; }
+    const q = CL.voitureProche, lb = q && CL.libellePrendre(q); if (!q || !q.repart) return [[`une voiture qui repart, arrêtée devant nous : « ${lb} »`, false]];
+    CL.agir(); CL.finirGeste(2400); CL.step(5);
+    return [[`une voiture qui repart, arrêtée devant nous : « ${lb} », au volant ; ses occupants à pied, repartent`, lb === 'Emprunter la voiture' && J.auVolant && J.veh.genre === 'voiture' && !pl.m.visible && !pl.roule && g.etat === 'part' && g.membres[0].present]];
+  });
+  for (const [t, bon] of Vi) ok(bon, t);
+}
 if (scenario === 'garees') {
   // Toutes les voitures se conduisent, partout (Teddy, 01/12/2026 : « tu vas rendre TOUTES les voitures possible à conduire.
   // partout. »). Pour chaque sorte de voiture garée (le parking du domaine, le village du château, la voiture du personnel de
@@ -5600,6 +5840,7 @@ if (scenario === 'budget') {
   // par palier : [appels de dessin, milliers de triangles] de chaque point de vue, dans l'ordre de VUES ; puis la mémoire (Mo)
   // et le reste
   const PLAFONDS = {
+    // (27/12/2026, les électriques, les bornes, les vélos : le faubourg de la Croix, 812 k avant, 829 après, remonté de 828 à 860)
     // (mesuré le 27/12/2026 : moyen 148/388, 195/640, 197/864, 182/1000, 187/734, 306/1363, 114/389, 194/588, 190/836,
     // 249/752, 86/423, 341/1443 ; géométries 81,6 Mo, textures 77,6, tas 64, tampons 94 (61 à l'accueil), 1 915 k sommets,
     // 62 programmes, 179 Ko par image ; faible 65/196, 106/380, 91/392, 78/339, 88/301, 103/495, 45/108, 81/279, 91/444,
@@ -5634,7 +5875,7 @@ if (scenario === 'budget') {
     // (27/12/2026, la maison agrandie : le domaine 179/492 puis 193/548 au palier moyen, 78/242 puis 81/254 au faible. La maison
     // elle-même coûte autant qu'avant (son intérieur +0,5 k) : l'écart est ce qui passe dans le champ (Esca, des passants, des
     // silhouettes). Triangles du domaine au palier moyen remontés de 45 k, à la marge du banc.)
-    moyen: { vues: [[200, 575], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 828], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
+    moyen: { vues: [[200, 575], [271, 937], [232, 1076], [210, 1125], [216, 916], [349, 1532], [161, 552], [231, 736], [224, 1041], [285, 848], [103, 479], [388, 1622], [172, 583], [187, 899], [131, 637], [273, 1128], [113, 596], [246, 860], [194, 645]], geoMo: 112, texMo: 94, tasMo: 84, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 68, koImage: 300, construction: 12000 },
     faible: { vues: [[86, 262], [131, 529], [112, 487], [94, 437], [113, 423], [129, 604], [76, 208], [117, 371], [108, 559], [111, 349], [61, 231], [186, 744], [82, 236], [92, 342], [63, 228], [164, 655], [59, 228], [142, 551], [83, 253]], geoMo: 112, texMo: 90, tasMo: 83, tamponsMo: 130, tamponsAccueilMo: 80, sommetsK: 2310, programmes: 59, koImage: 260, construction: 12000 },
   };
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
@@ -22692,7 +22933,6 @@ if (scenario === 'post') {
   }
 }
 
-// (TEMPORAIRE, à retirer : JS=... évalué dans la page)
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
 try { console.log('heure du jeu à la fin : ' + await ev(() => (CL.jeu ? `jour ${Math.floor(CL.jeu.minutes / 1440)}, ${CL.jeu.heureTxt}` : '?'))); } catch (_) { /* page fermée */ }

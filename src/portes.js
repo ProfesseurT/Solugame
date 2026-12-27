@@ -42,11 +42,11 @@
 import * as THREE from 'three';
 import { persoPas, tirerApparence, OS } from './perso.js';
 import { Pieton } from './pieton.js';
-import { voiture } from './engins.js';
+import { voiture, electrique } from './engins.js';
 import { pileCartons } from './gestes.js';
 import { B, C, S as SPH, fusion, MAT, UNI } from './modeles.js';
 import { son } from './audio.js';
-import { PORTES as P, PORTES_VISITEURS as TX } from './textes.js';
+import { PORTES as P, PORTES_VISITEURS as TX, VISITEURS_VOITURE } from './textes.js';
 import { hasard, borne, heureDe, angle, lisse } from './outils.js';
 import { sol } from './relief.js';
 
@@ -606,7 +606,7 @@ export class Visiteurs {
     // (poussée hors de sa place par un choc, chocs.js : la place reprend sa position et sa boîte de collision d'origine)
     if (pl.orig) { const O = pl.orig, col = this.c.col; if (pl.boite !== O.boite) col.retirer(pl.boite); col.remettre(O.boite); pl.boite = O.boite; pl.x = O.x; pl.z = O.z; pl.h = O.h; pl.orig = null; }
     if (on && !pl.m) {
-      const m = pl.m = voiture(COULEURS[pl.k % COULEURS.length], undefined, true);
+      const c = COULEURS[pl.k % COULEURS.length], e = electrique(pl.k * 3.7, 11, c), m = pl.m = e ? voiture(e[0], e[1], true) : voiture(c, undefined, true);
       m.receiveShadow = true; m.name = 'voiture de visiteur'; m.matrixAutoUpdate = false;
       this.c.scene.add(m);
     }
@@ -625,10 +625,31 @@ export class Visiteurs {
     for (const pl of this.places) if (pl.m && pl.m.visible && !pl.roule) { pl.y = pl.m.position.y; pl.genre = 'voiture'; l.push(pl); }
     return l;
   }
+  // Une voiture qui repart, arrêtée (devant nous, le plus souvent) : on l'emprunte, ou en mode WTF on la vole (main.js :
+  // voitureProche). (repart : son étiquette, « Emprunter » ; refaite à chaque appel, sans allocation)
+  quiRepartent() {
+    const l = this.lesRepart || (this.lesRepart = []);
+    l.length = 0;
+    for (const pl of this.places) if (pl.roule && pl.roule.t <= 0 && pl.roule.v < 0.3 && pl.m && pl.m.visible) {
+      const r = pl.sort || (pl.sort = { genre: 'voiture', repart: true, pl }), p = pl.m.position; r.m = pl.m; r.x = p.x; r.z = p.z; r.y = p.y; r.h = pl.m.rotation.y; l.push(r);
+    }
+    return l;
+  }
   // La voiture de la place pl prise par le joueur (main.js : prendreGaree ; sa jumelle prend sa place) : cachée, sa boîte
   // fantôme ; ses propriétaires repartiront à pied, par l'allée (déjà en chemin vers elle : ils changent de cap). La place
   // resservira, hors de la vue, quand aucun véhicule du joueur n'y sera plus (placeLibre).
   prendreVoiture(pl) {
+    if (pl.repart) { // (elle repartait : ses occupants en descendent, de l'autre côté, et rentrent à pied par l'allée)
+      const { x, z, h } = pl; pl = pl.pl; const g = pl.g;
+      this.garer(pl, false);
+      if (g) {
+        g.voiture = -1;
+        g.membres.forEach((v, i) => { if (!v.p) return; const d = -1.9, r = 0.4 - i * 0.9; this.montrer(v, x + Math.cos(h) * d + Math.sin(h) * r, z - Math.sin(h) * d + Math.cos(h) * r, h - Math.PI / 2); });
+        this.partir(g);
+        if (g.membres[0].present) this.dire(g.membres[0], this.choix(this.c.jeu.wtf ? VISITEURS_VOITURE.vole : VISITEURS_VOITURE.prete), 3);
+      }
+      return;
+    }
     const g = pl.g;
     pl.m.visible = false; pl.boite.fantome = true; pl.g = null; pl.roule = null;
     if (g && g.voiture === pl.k) { g.voiture = -1; if (g.etat === 'part') this.partir(g); }

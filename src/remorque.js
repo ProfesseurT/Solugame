@@ -180,7 +180,7 @@ export function surRemorque(R, k, out) {
 function paire(gG, gD, voie) {
   const a = gG.clone(), b = gD.clone();
   a.translate(voie, 0, 0); b.translate(-voie, 0, 0);
-  return compacter(fusion([a, b]));
+  const g = compacter(fusion([a, b])); g.userData.roue = 1; return g;
 }
 const M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // montrer ou cacher le palox k de la remorque (caché : réduit à rien, à sa place)
@@ -1289,4 +1289,4 @@ export function placerChariot(ch, P, col) {
   if (ch.boite) col.retirer(ch.boite);
   ch.boite = col.boiteO(P.x + Math.sin(P.h) * 0.25, P.z + Math.cos(P.h) * 0.25, 1.2, 3.1, P.h);
 }
-export function voirChariot(ch, cx, cz) { const dx = cx - ch.groupe.position.x, dz = cz - ch.groupe.position.z, vu = dx * dx + dz * dz < 8100; if (ch.groupe.visible !== vu) ch.groupe.visible = vu; }
+export function voirChariot(ch, cx, cz) { const dx = cx - ch.groupe.position.x, dz = cz - ch.groupe.position.z, vu = !ch.pris && dx * dx + dz * dz < 8100; if (ch.groupe.visible !== vu) ch.groupe.visible = vu; }

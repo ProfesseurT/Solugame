@@ -132,7 +132,6 @@ export function construireIlot(K) {
   const pot = (x, z, y = 0.12, c = '#9a5a3e', f = BUIS) => { H.G.push(C(0.2, 0.15, 0.34, 8, c, x, y + 0.17, z), feuillage(S(0.25, f, x, y + 0.5, z, 1, 0.95, 1, 1), f)); };
   const buis = (x, z, r = 0.45, y = 0) => { H.G.push(feuillage(S(r, BUIS, x, y + r * 0.9, z, 1, 0.95, 1, 1), BUIS)); boite(x - r * 0.8, z - r * 0.8, x + r * 0.8, z + r * 0.8); };
   const arbreF = (e, x, z, h, r, y = 0.12) => { arbre(e, x, z, h, r); H.S.push(teinter(B(1.3, 0.05, 1.3, '#6b5a48', x, y - 0.005, z), '#6b5a48', T.terre), B(1.5, 0.06, 1.5, FER, x, y - 0.02, z)); };
-  const velo = (x, z, rot, c) => { const g = []; for (const s of [-0.52, 0.52]) { for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; g.push(B(0.03, 0.225, 0.03, '#1d1d1f').rotateX(-a).translate(0, 0.34 + Math.sin(a) * 0.33, s + Math.cos(a) * 0.33)); } g.push(C(0.03, 0.03, 0.06, 6, ALU, 0, 0.34, s, 'x')); } const tube = (a, b) => { const dy = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dy, dz); g.push(B(0.035, 0.035, l, c).rotateX(-Math.atan2(dy, dz)).translate(0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); }; tube([0.34, -0.52], [0.36, -0.08]); tube([0.36, -0.08], [0.82, -0.2]); tube([0.36, -0.08], [0.74, 0.36]); tube([0.78, -0.18], [0.78, 0.35]); tube([0.34, 0.52], [0.98, 0.32]); g.push(B(0.14, 0.05, 0.24, '#2b2622', 0, 0.88, -0.22), B(0.52, 0.03, 0.03, FER, 0, 1.0, 0.3)); for (const q of g) { tournerY(q, rot); deplacer(q, x, 0.1, z); H.D.push(q); } };
   const sapin = (x, z, y = 0.12, k = 1) => {
     H.G.push(C(0.34 * k, 0.26 * k, 0.5 * k, 8, '#9a5a3e', x, y + 0.25 * k, z)); for (const [r, h, yy, c] of [[0.95, 1.1, 1.05, '#2f5d3a'], [0.72, 1.0, 1.75, '#35663f'], [0.46, 0.9, 2.4, '#3d6b3a']]) H.G.push(feuillage(C(0, r * k, h * k, 8, c, x, y + yy * k, z), c));
     for (let i = 0; i < 14; i++) { const a = i * 2.4, yy = 0.75 + i * 0.13, r0 = 0.86 * (1 - (yy - 0.5) / 2.5) + 0.05; H.D.push(S(0.055 * k, ['#b8202a', '#d6a92a', '#e9ecef'][i % 3], x + Math.cos(a) * r0 * k, y + yy * k, z + Math.sin(a) * r0 * k)); }
@@ -308,7 +307,7 @@ export function construireIlot(K) {
     ia.up = 0; seuil(ia, '#2f4a6b'); pot(28.6, 18.1, 0.06, '#8d9196', LAURIER); pot(31.5, 18.1, 0.06, '#8d9196', LAURIER);
     // sa cour, derrière un mur et son portillon : les bacs, les vélos, le linge
     sole(25.5, 27.7, 34.9, 30, PAVE, 0.05, T.paves, 'paves'); mur(25.2, 27.7, 25.5, 28.35, 1.7, MOELLONS[1]); mur(25.2, 29.35, 25.5, 30, 1.7, MOELLONS[1]); portillon(25.35, 28.85, true, 0.95, 1.5, '#2f4a6b');
-    poubelle(33.9, 28.4, PI, false, 0.05, true); poubelle(33.1, 28.4, PI, true, 0.05, true); velo(27.2, 29.55, PI / 2 + 0.06, '#8e2a3b'); velo(28.9, 29.55, PI / 2 - 0.05, '#2f6f8f'); boite(26.4, 29.25, 29.7, 29.9, false, 1.0); linge(30.4, 29.5, 33.6, 29.5);
+    poubelle(33.9, 28.4, PI, false, 0.05, true); poubelle(33.1, 28.4, PI, true, 0.05, true); linge(30.4, 29.5, 33.6, 29.5);
     // le jardin de la maison du bourg : ses murs, un fruitier
     mur(34.9, 27.7, 35.2, 30, 1.8, MOELLONS[0]); mur(41, 29.7, 42.5, 30, 1.8, MOELLONS[0]); mur(42.2, 26.5, 42.5, 29.7, 1.8, MOELLONS[0]); arbre('fruitier', 38.6, 28.3, 4.4, 1.5);
 
@@ -329,7 +328,7 @@ export function construireIlot(K) {
     { const x = 31.85, z = zM + 0.35; H.G.push(B(0.6, 1.15, 0.5, '#2f6f8f', x, 0.7, z), B(0.66, 0.06, 0.56, '#24566f', x, 1.3, z), B(0.4, 0.05, 0.03, '#1d1d1f', x, 1.0, z + 0.26)); boite(x - 0.3, z - 0.25, x + 0.3, z + 0.25); V.retour = [x, z + 0.85]; }
     V.bancMed = [[27.6, zM + 0.43, 0], [39.3, zM + 0.43, 0]]; for (const [x, z, cap] of V.bancMed) banc(x, z - 0.08, cap);
     trottoir(XE + TR, 30, 25.8, zM); sole(25, zM, 41, ZT - DT - TR, PAVE, 0.12, T.paves, 'paves'); sole(41, 30, XT, ZT - DT - 3, TROTT, 0.12, undefined, 'paves'); sole(41, ZT - DT - 3, XV - 3, ZT - DT - TR, TROTT, 0.12, undefined, 'paves'); rect(25, zM, XT, ZT - DT, '#cdb998'); rect(XE + TR, 18.5, 25.8, zM, '#c9c3b6');
-    for (const z of [33.2, 34.1, 35.0]) { H.G.push(B(0.05, 0.8, 0.05, ALU, 24.3, 0.52, z), B(0.05, 0.8, 0.05, ALU, 25.3, 0.52, z), B(1.05, 0.05, 0.05, ALU, 24.8, 0.92, z)); } boite(24.2, 33.0, 25.4, 35.2, false, 0.95); velo(24.8, 33.65, PI / 2, '#3f6b57'); velo(24.8, 34.55, -PI / 2, '#c8803a');
+    for (const z of [33.2, 34.1, 35.0]) { H.G.push(B(0.05, 0.8, 0.05, ALU, 24.3, 0.52, z), B(0.05, 0.8, 0.05, ALU, 25.3, 0.52, z), B(1.05, 0.05, 0.05, ALU, 24.8, 0.92, z)); } boite(24.2, 33.0, 25.4, 35.2, false, 0.95);
     arbreF('erable', 24.8, 37.8, 7, 1.9); arbreF('erable', 24.8, 31.2, 6.6, 1.8);
     for (const z of [31.6, 34.0, 36.6, 39.0]) pot(41.5, z, 0.12, '#8d9196', BUIS);
     repere('mediatheque', NOMS.mediatheque, 'service', 33.4, 42.4);
@@ -482,7 +481,7 @@ export function construireIlot(K) {
     garees.push([27.9, 76.5, 0, '#5c6f8a', 0.05], [27.9, 86.6, PI, '#8d9aa6', 0.05]); V.cour = { voitures: [[27.9, 76.5], [27.9, 86.6]], entree: [xw - 0.9, 82.75], dedans: [25.4, 82.75] };
     { const x = 30.6, z = 71.8; H.G.push(bois(B(2.6, 1.5, 0.08, '#7d6b55', x, 0.8, z - 1.0), '#7d6b55'), bois(B(0.08, 1.5, 1.6, '#7d6b55', x + 1.3, 0.8, z - 0.2), '#7d6b55'), ...plaque4([[x - 1.4, 1.9, z - 1.1], [x + 1.4, 1.9, z - 1.1], [x + 1.4, 1.7, z + 0.7], [x - 1.4, 1.7, z + 0.7]], 0.06, ZINC, T.lisse)); for (const dx of [-1.3, 1.3]) H.D.push(B(0.08, 1.7, 0.08, '#5b4a3a', x + dx, 0.9, z + 0.6)); boite(x - 1.35, z - 1.05, x + 1.35, z - 0.95); boite(x + 1.25, z - 1.0, x + 1.35, z + 0.6);
       poubelle(x - 0.7, z - 0.4, 0, false, 0.05, true); poubelle(x + 0.1, z - 0.4, 0, true, 0.05, true); poubelle(x + 0.9, z - 0.4, 0, false, 0.05, true); V.bacs = [x, z + 1.0]; }
-    velo(24.75, 71.4, 0.05, '#2f6f8f'); velo(25.2, 71.5, -0.04, '#c8553d'); boite(24.5, 70.5, 25.5, 72.4, false, 1.0);
+    // (les vélos de l'îlot : monde.js, garerVelos)
     reverbere(24.55, 78.6, 1, 0, 0.05); pot(24.55, 74.2, 0.05, '#8d9196', LAURIER); pot(24.55, 87.2, 0.05, '#8d9196', LAURIER);
     // le coin arrondi du virage : un massif de buis derrière une bordure ; le jardin de la maison étroite
     for (const [x, z, r] of [[26.9, 91.2, 0.6], [27.6, 92.4, 0.45], [25.9, 90.6, 0.45]]) buis(x, z, r);

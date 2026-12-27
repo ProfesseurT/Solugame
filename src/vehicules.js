@@ -88,6 +88,14 @@ export const TEMPERAMENTS = {
     rapports: [0, 5, 10, 15.5, 99], resVigne: 2.2, ressorts: 0.55,
     mu: 1.2, muGlisse: 0.62, avant: 0.58, hauteur: 0.21, giration: 0.6, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.7,
     susp: { f: 1.55, fAr: 1.75, z: 0.36, deb: 0.1, barre: 0.7 } },
+  // une voiture électrique (engins.js : MODELES, elec ; main.js : Electrique) : la voiture, à trois choses près : le couple
+  // tout de suite là (acc), un frein moteur marqué quand on lâche (freinMoteur : 2,6 au lieu
+  // de 1,3 m/s²), un seul rapport (le régime suit la vitesse, tout droit : son sifflement) ; ses batteries au plancher, le
+  // centre de gravité un peu plus bas
+  electrique: { vmax: 23, vmaxVigne: 2.4, vmaxAr: 5, vmaxArVigne: 1.6, acc: 7, accAr: 3, frein: 9.5, alat: 8.6, braqMax: 0.58, volant: 8,
+    rapports: [0, 99], resVigne: 2.2, ressorts: 0.5, freinMoteur: 2.6,
+    mu: 1.2, muGlisse: 0.62, avant: 0.54, hauteur: 0.19, giration: 0.6, pneu: 11, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 1.7,
+    susp: { f: 1.6, fAr: 1.75, z: 0.38, deb: 0.1, barre: 0.8 } },
   // un car (autocar.js : emprunté, ou volé en mode WTF) : lourd, lent à partir, il freine long, braque large (6,3 m
   // d'empattement : un demi-tour de 10 m de rayon), penche dans les virages ; perdu dans les vignes ; il ne glisse pas (son
   // frein de parc ne bloque pas les roues en roulant, l'ESP veille)
@@ -111,6 +119,11 @@ export const TEMPERAMENTS = {
     rapports: [0, 99], resVigne: 2.5, ressorts: 0.4,
     mu: 1, muGlisse: 0.8, avant: 0.55, hauteur: 0.35, giration: 0.55, pneu: 9, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 0.5,
     susp: { f: 3.6, fAr: 3.6, z: 0.25, deb: 0.025, barre: 0 } },
+  // le gerbeur du domaine (remorque.js : transpalette) : au pas d'un homme pressé, debout sur sa plateforme, électrique
+  gerbeur: { vmax: 3.2, vmaxVigne: 0.9, vmaxAr: 2.4, vmaxArVigne: 0.8, acc: 2.0, accAr: 1.8, frein: 5, freinMoteur: 2.6, alat: 2.4, braqMax: 0.9, volant: 7,
+    rapports: [0, 99], resVigne: 2.5, ressorts: 0.3,
+    mu: 1, muGlisse: 0.8, avant: 0.5, hauteur: 0.3, giration: 0.55, pneu: 9, arriere: 1.05, esp: 1, freinAr: 0.8, frMain: 0.5,
+    susp: { f: 3.8, fAr: 3.8, z: 0.3, deb: 0.018, barre: 0 } },
   // un vélo (velos.js : VeloJoueur, sa propre physique) : ce que lisent la conduite assistée et la caméra
   velo: { vmax: 7, vmaxVigne: 2, vmaxAr: 0.8, vmaxArVigne: 0.6, acc: 1.3, accAr: 1.2, frein: 5.2, alat: 5, braqMax: 0.7, volant: 1,
     rapports: [0, 99], resVigne: 1, ressorts: 0 },
@@ -132,6 +145,7 @@ export const SPORT = {
   enjambeur: { acc: 1.2, vmax: 1.1, rapports: 1.15, alat: 1, vif: 1.1, esp: 1, croisiere: 1.08 },
   van: { acc: 1.35, vmax: 1.22, rapports: 1.25, alat: 1.08, vif: 1.25, esp: 0.6, croisiere: 1.2, essence: true },
   voiture: { acc: 1.45, vmax: 1.28, rapports: 1.3, alat: 1.1, vif: 1.3, esp: 0.45, croisiere: 1.25, patin: true, essence: true },
+  electrique: { acc: 1.4, vmax: 1.25, rapports: 1, alat: 1.1, vif: 1.3, esp: 0.45, croisiere: 1.25, patin: true }, // (ni pétarade ni flamme)
   car: { acc: 1.2, vmax: 1.12, rapports: 1.15, alat: 1.03, vif: 1.1, esp: 1, croisiere: 1.08 },
   camion: { acc: 1.22, vmax: 1.12, rapports: 1.15, alat: 1.04, vif: 1.1, esp: 0.9, croisiere: 1.08 },
   sport: { acc: 1.4, vmax: 1.25, rapports: 1.15, alat: 1.08, vif: 1.35, esp: 0.4, croisiere: 1.6, patin: true, essence: true },
@@ -274,7 +288,7 @@ export class Tracteur {
   // le tempérament du mode sport : celui du véhicule, retouché par ses facteurs (SPORT) au niveau ms ; un objet gardé, rempli
   // à chaque pas (la remorque attelée change this.T : remorque.js)
   tSport() {
-    const T = this.T, K = SPORT[this.sport ? 'sport' : this.genre] || SPORT.voiture, m = this.ms;
+    const T = this.T, K = SPORT[this.sport ? 'sport' : this.elec ? 'electrique' : this.genre] || SPORT.voiture, m = this.ms;
     if (!this.TS) { this.TS = {}; this.RS = []; }
     const S = Object.assign(this.TS, T), R = this.RS, n = T.rapports.length;
     S.vmax = T.vmax * (1 + (K.vmax - 1) * m); S.acc = T.acc * (1 + (K.acc - 1) * m); S.alat = T.alat * (1 + (K.alat - 1) * m);
@@ -285,7 +299,7 @@ export class Tracteur {
   }
   // une fois par image, en mode sport ou juste après : la croisière au doigt, la vitesse gardée au-delà de vmax, les pétarades
   apresSport(dt) {
-    const K = SPORT[this.sport ? 'sport' : this.genre] || SPORT.voiture, m = this.ms;
+    const K = SPORT[this.sport ? 'sport' : this.elec ? 'electrique' : this.genre] || SPORT.voiture, m = this.ms;
     this.kCroisiere = m > 0 ? 1 + ((K.croisiere ?? 1) - 1) * m : 1;
     // lâché au-delà de sa vitesse de pointe ordinaire, on ralentit en roue libre (la résistance de l'air, le frein moteur) ;
     // le frein des vignes (entrer trop vite dans un rang) ne sert qu'à elles
@@ -352,7 +366,7 @@ export class Tracteur {
     // rien quand le doigt est posé (la vitesse est gardée)
     let res = 0;
     if (this.air) res = 0.0015 * av0 * av0; // (en l'air : l'air seul)
-    else if (!garder) res = S.res * (vign ? T.resVigne : 1) * (1 - 0.6 * Math.abs(this.pedale)) + 0.0015 * av0 * av0 + (Math.abs(this.pedale) < 0.05 ? 1.3 : 0);
+    else if (!garder) res = S.res * (vign ? T.resVigne : 1) * (1 - 0.6 * Math.abs(this.pedale)) + 0.0015 * av0 * av0 + (Math.abs(this.pedale) < 0.05 ? T.freinMoteur ?? 1.3 : 0);
     // entrée dans les vignes trop vite (hors des vignes, lâché du mode sport au-delà de vmax : la roue libre, vHaut)
     const vLim = vign || !this.vHaut ? vmax : Math.max(vmax, this.vHaut);
     if (this.v > vLim && !this.air) res += 1.2 + (this.v - vLim) * 1.6;
