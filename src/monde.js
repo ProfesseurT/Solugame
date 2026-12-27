@@ -6,7 +6,7 @@ import { blancDe, HABITATIONS } from './blancs.js'; // les maisons blanches
 import { halleChai, bureauChai, LUMIERE_CHAI, LUMIERE_BUREAU } from './chai-interieur.js'; // l'intérieur du chai
 import { construireCaves } from './caves.js'; // les caves de tuffeau, celle qu'on visite
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, MAT_LISSE, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
+import { B, C, S, toit, teinter, fusion, poser, deplacer, tournerY, indexer, definirInterieur, abriter, MAT_VITRINE, MAT, MAT_VENT, MAT_SOL, MAT_CHAI, matiere, detailler, T, SOLEIL, GLSL_BRUME, UNI, texturePeinte, geoPlages, Plages, cheminTrace, lignesFil, RENDU, GLSL_TAILLE } from './modeles.js';
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
@@ -1587,7 +1587,7 @@ export function* construireMonde(scene, col, opts) {
        droite de l'endroit où le véhicule s'arrête. */
     const H9 = halleChai();
     dallesDe([B(11.2, 0.06, 19.8, '#8f8a80', -70, 0.03, -49.3)]); // (le sol de béton de la halle, où l'on pose les pieds)
-    const halle = new THREE.Mesh(H9.geo, MAT_LISSE);
+    const halle = new THREE.Mesh(H9.geo, MAT_CHAI);
     halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // (le soleil n'y entre que par la porte et les fenêtres : definirInterieur, chai)
     halle.add(H9.ecrits, H9.luit); scene.add(halle);
     o.halle = halle; // dessiné seulement de près, porte ouverte, ou quand on est dedans (main.js)
@@ -1622,7 +1622,7 @@ export function* construireMonde(scene, col, opts) {
     // meubles : on ne les traverse pas
     for (const [x0, z0, x1, z1] of [[-72.0, -63.42, -71.2, -61.78], [EX0 - 0.03, zS, EX1 + 0.03, zS + 0.38], [-75.7, -64.2, -75.12, -63.64], [-71.82, -60.25, -71.4, -59.6], [-72.75, -60.15, -72.35, -59.6], [-74.25, zS, -73.65, zS + 0.9]]) col.boite(x0, z0, x1, z1);
     dallesDe([B(lx, 0.04, lz, '#9a7b55', cx, 0.02, cz), B(2.0, 0.012, 1.45, '#c9a86a', -73.5, 0.055, -62.35)]); // (le parquet, le tapis)
-    const dedans = new THREE.Mesh(bureauChai(H, PH), MAT_LISSE);
+    const dedans = new THREE.Mesh(bureauChai(H, PH), MAT_CHAI);
     dedans.receiveShadow = true; dedans.castShadow = false; dedans.name = 'bureau du chai';
     scene.add(dedans);
     o.interieur = dedans; // dessiné seulement quand on le voit (main.js : dedans, ou porte ouverte)

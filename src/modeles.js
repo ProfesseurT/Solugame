@@ -726,6 +726,7 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
    mieux rendu, sans scintillement »). Rien de fin : chaque motif s'efface dans sa moyenne avant de tomber sous deux pixels
    (cl_fw), le reste est du dégradé. Ce qui brille reflète la salle elle-même, calculée (cl_salle : la grande porte et les
    fenêtres claires, les murs, le plafond, le soleil au sol, les cuves), pas le ciel. */
+#ifdef CL_CHAI
 vec3 cl_chai(vec3 col, vec2 uv, int m, bool sol, inout float brille) {
   cl_fw = max(length(dFdx(vPosM)), length(dFdy(vPosM)));
   float y = vPosM.y, k = 1.0, pied = mix(0.62, 1.0, smoothstep(0.0, 0.55, y - 0.06));
@@ -766,6 +767,7 @@ vec3 cl_chai(vec3 col, vec2 uv, int m, bool sol, inout float brille) {
   }
   return m == 255 ? col : col * pied;
 }
+#endif
 // Les champs au-delà des prés, en décembre (type 13) : des parcelles droites, en lanières de 34 à 70 m sur 52, chacune sa
 // culture (labour brun, blé d'hiver levé, chaume pâle, pré, colza vert sombre, friche), ses sillons ou ses rangs dans un sens
 // ou dans l'autre ; entre elles, une bordure d'herbe plus sombre (une haie basse, un fossé). Calculées ici, d'après la
@@ -827,7 +829,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   // un chemin des champs, une bande d'herbe au milieu ; CHEMIN, plus bas)
   float lat = 9.0, hbC = 0.0;
   if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
-  if (m >= 250 || m == 48) return cl_chai(col, uv, m, sol, cl_brille); // (l'intérieur du chai)
+#ifdef CL_CHAI
+  return m >= 250 || m == 48 ? cl_chai(col, uv, m, sol, cl_brille) : col; // (l'intérieur du chai : ses matières, aucune autre)
+#else
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
   if ((m >= 21 && m <= 27) || (m >= 45 && m <= 47)) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic ; la maison du domaine, 45 et 46)
   if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
@@ -1177,6 +1181,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
 #endif
   }
   return mix(col * k * pied, loin, pres);
+#endif
 }
 // (Solumatic, type 29) debout, le grillage des panneaux rigides : fils verticaux tous les 5,5 cm, horizontaux tous les
 // 20 cm, plus serrés vus de biais, leur moyenne au loin (pas de moiré) ; couché, le polyester ondulé, laiteux
@@ -1219,12 +1224,6 @@ vec3 cl_salle(vec3 p, vec3 r, float f) {
   c += (uCielH * 1.5 + 0.25 * soleil) * jour * ou * cl_bande(q.z, -53.8, -50.2, b) * (1.0 - smoothstep(5.0 - b, 5.0 + b, q.y));
   return c + uCielH * (1.3 * jour * h * fe);
 }
-// les quatre suspensions dans un poli : un éclat rond (n : plus grand, plus serré)
-float cl_lampes(vec3 p, vec3 r, float n) {
-  float s = 0.0;
-  for (int i = 0; i < 4; i++) { vec3 d = vec3(-70.0, 4.8, -56.5 + 5.0 * float(i)) - p; float q = dot(d, d); s += exp2(n * (dot(r, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.03 * q); }
-  return s;
-}
 vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
   #ifdef FLAT_SHADED
   vec3 n = normaleMonde();
@@ -1246,15 +1245,23 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
     bool metal = me == 250 || me == 254; vec3 e = vec3(0.32, 0.27, 0.2) * (0.5 + 0.5 * r.y * r.y) + uCielH * (1.3 * w * (1.0 - 0.94 * uNuit)) + chaud * exp2(70.0 * (dot(r, l) - 1.0));
     return e * (metal ? 0.7 : (me == 48 ? 0.07 : 0.03) + 0.4 * fr) * (me == 254 ? vec3(0.95, 0.6, 0.3) : vec3(1.0)) * pied;
   }
-  if (me == 250 || me == 254) {
-    // l'inox brossé couché : le reflet s'étire de haut en bas (les hauteurs moyennées, les azimuts gardés), une traînée
-    // debout sous chaque suspension ; le cuivre, plus rond
-    float debout = 1.0 - abs(n.y), al = me == 250 ? debout : 0.3 * debout;
-    vec3 ra = normalize(vec3(r.x, r.y * mix(1.0, 0.3, al), r.z));
-    vec3 e = 0.5 * (cl_salle(vPosM, ra, 0.3 + 0.35 * al + rn) + cl_salle(vPosM, normalize(ra + vec3(0.0, 0.5 * al - 0.2, 0.0)), 0.9));
-    vec2 h = normalize(r.xz + 1e-4); float s = 0.0;
-    for (int i = 0; i < 4; i++) { vec2 d = vec2(-70.0, -56.5 + 5.0 * float(i)) - vPosM.xz; float q = dot(d, d); s += exp2(60.0 * (dot(h, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.05 * q); }
-    s = mix(cl_lampes(vPosM, r, 40.0), s * (0.35 + 0.65 * smoothstep(0.3, 3.0, vPosM.y)), al);
+  // le reflet de la salle et celui des lampes : calculés une fois, pour la matière qu'on a (ra : le rayon, b : son flou, ec :
+  // la finesse de l'éclat des lampes)
+  bool metal = me == 250 || me == 254, la = me == 48;
+  float debout = 1.0 - abs(n.y), al = me == 250 ? debout : 0.3 * debout;
+  // l'inox brossé couché : le reflet s'étire de haut en bas (les hauteurs moyennées, les azimuts gardés), une traînée debout
+  // sous chaque suspension ; le cuivre, plus rond
+  vec3 ra = metal ? normalize(vec3(r.x, r.y * mix(1.0, 0.3, al) + 0.12 * al, r.z)) : r;
+  float b = metal ? 0.5 + 0.3 * al + rn : me == 251 ? mix(0.75, 0.22, cl_eau) : (la ? 0.45 : 1.0) + rn;
+  float ec = metal ? 40.0 : me == 251 ? mix(60.0, 180.0, cl_eau) : la ? 90.0 : 22.0;
+  vec3 e = cl_salle(vPosM, ra, b); vec2 h = normalize(r.xz + 1e-4); float s = 0.0, st = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec3 d = vec3(-70.0, 4.8, -56.5 + 5.0 * float(i)) - vPosM; float q = dot(d, d), qh = dot(d.xz, d.xz);
+    s += exp2(ec * (dot(r, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.03 * q);
+    st += exp2(60.0 * (dot(h, d.xz) * inversesqrt(qh) - 1.0)) / (1.0 + 0.05 * qh);
+  }
+  if (metal) {
+    s = mix(s, st * (0.35 + 0.65 * smoothstep(0.3, 3.0, vPosM.y)), al);
     vec3 teinte = me == 250 ? vec3(0.93, 0.96, 1.0) * (0.8 + 0.4 * fr * (1.0 - rn)) : vec3(0.95, 0.5, 0.27);
     return (e * 0.85 + chaud * s * 0.5) * teinte * pied * (me == 250 ? clamp(dc.g * 9.0, 0.2, 1.2) : 1.0);
   }
@@ -1262,18 +1269,19 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
     // le béton quartzé : satiné partout, un miroir là où il est mouillé ; dans l'ombre au pied des objets (la couleur du
     // sommet, plus sombre), le reflet s'éteint aussi
     float omb = clamp(vColor.g / 0.17, 0.0, 1.0);
-    vec3 e = cl_salle(vPosM, r, mix(0.75, 0.22, cl_eau));
-    vec3 ra = normalize(vec3(r.x, r.y, r.z)); float s = cl_lampes(vPosM, ra, mix(60.0, 180.0, cl_eau));
     return (e + chaud * s * mix(0.7, 1.6, cl_eau)) * (mix(0.1, 0.2, cl_eau) + mix(0.55, 0.8, cl_eau) * fr) * omb * omb;
   }
   // le chêne ciré, la laque et le caoutchouc : un vernis
-  bool la = me == 48;
-  return (cl_salle(vPosM, r, (la ? 0.45 : 1.0) + rn) * ((la ? 0.05 : 0.025) + (la ? 0.5 : 0.22) * fr * (1.0 - 0.8 * rn)) + chaud * cl_lampes(vPosM, r, la ? 90.0 : 22.0) * (la ? 0.3 : 0.05)) * pied;
+  return (e * ((la ? 0.05 : 0.025) + (la ? 0.5 : 0.22) * fr * (1.0 - 0.8 * rn)) + chaud * s * (la ? 0.3 : 0.05)) * pied;
 }`;
 const GLSL_EMISSIF = `
 float cl_lampeJ = 0.0;
 {
   int me = int(vMat + 0.5);
+#ifdef CL_CHAI
+  if (me == 14) { float jl = mix(0.06, 1.1, uDore); cl_lampeJ = 1.1 - jl; totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * (jl + 1.2 * uNuit); }
+  else if (me >= 250 || me == 48) totalEmissiveRadiance += cl_chaiEmis(me, diffuseColor.rgb, normal); // (l'intérieur du chai)
+#else
   if (me == 9 || me == 15) {
     // le verre ancien n'est pas tout à fait plan : le reflet ondule un peu d'un carreau à l'autre ; il reflète le ciel et,
     // au ras de l'horizon, les façades et les arbres d'en face (cl_reflet)
@@ -1323,7 +1331,6 @@ float cl_lampeJ = 0.0;
     // (Solumatic) le polyester ondulé : le jour passe au travers, il luit
     if (abs(normaleMonde().y) > 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.5 * (1.0 - 0.9 * uNuit);
   } else if (me >= 31 && me <= 39) totalEmissiveRadiance += cl_egliseEmis(me, diffuseColor.rgb); // (l'église Saint-Vincent)
-  else if (me >= 250 || me == 48) totalEmissiveRadiance += cl_chaiEmis(me, diffuseColor.rgb, normal); // (l'intérieur du chai)
 #if CL_NIVEAU > 1
   else if (cl_brille > 0.0 && uFin > 0.5) {
     // Ce qui brille (cl_brille : ardoise, pavés, chaussée polie, flaques) reflète le ciel, flou, plus en incidence rasante
@@ -1335,6 +1342,7 @@ float cl_lampeJ = 0.0;
     ciel = mix(vec3(dot(ciel, vec3(0.3, 0.59, 0.11))), ciel, 0.55); // (flou, le bleu s'y perd)
     totalEmissiveRadiance += ciel * ((0.04 + 0.96 * c2 * c2 * c) * cl_brille * 0.7 * mix(1.0, 0.12, uNuit));
   }
+#endif
 #endif
 }`;
 // (ce qui laisse passer la lumière : les feuillages, un peu l'herbe des prés)
@@ -1434,6 +1442,9 @@ const glslHiver = () => `
 uniform float uNeige;
 uniform float uGivre;
 vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
+#ifdef CL_CHAI
+  return col;
+#else
   if (uNeige + uGivre <= 0.0) return col;
   int m = int(vMat + 0.5);
   if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) m = 5;
@@ -1465,6 +1476,7 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche); cl_rug = mix(cl_rug, 0.7, couche);
   }
   return col;
+#endif
 }`;
 // Vent : balancement doux et rafales qui traversent le paysage (position dans le monde, temps ; aussi l'enveloppe des
 // brindilles des arbres nus, arbres.js : elle bouge avec leurs branches)
@@ -1560,8 +1572,8 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
-      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (attr ? GLSL_SALLE : ''))
+      .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (o.chai ? GLSL_SALLE : ''))
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
       // tout le reste à facettes)
@@ -1602,7 +1614,7 @@ if ( CL_TRANS > 0.0 && uFin > 0.5 ) {
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
       .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.taille ? '-ta' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.chai ? '-chai' : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.taille ? '-ta' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }
@@ -1637,6 +1649,10 @@ export const MAT_SOL = detailler(new THREE.MeshLambertMaterial({ vertexColors: t
 // galbes lisses, les arêtes vives gardées). Le même programme que le terrain (rien de plus à compiler) ; une matière à
 // elle (three.js garde par matière ses paramètres : le terrain et les voitures ne se les disputent pas).
 export const MAT_LISSE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }));
+// L'intérieur du chai, la halle et le bureau (chai-interieur.js) : la seule matière qui porte ses matières et ses reflets
+// (CL_CHAI : les types 48 et 250 à 255). Dans toutes les matières, ils allongeaient d'un cinquième la compilation à froid
+// (cachée par le cache de shaders du système : elle se paie au premier dessin, pas au chargement).
+export const MAT_CHAI = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }), undefined, { chai: true });
 // La même, pour les quartiers du décor qui contiennent des feuillages agités par le vent (attribut aVent).
 // Les houppiers des arbres y sont arrondis (adoucir).
 export const MAT_VENT = detailler(new THREE.MeshLambertMaterial({ vertexColors: true }), undefined, { ventSommets: true, adoucir: 0.72 });
@@ -1869,7 +1885,7 @@ export function definirInterieur(boites) {
   // seulement dans la boîte ; le tunnel de la Garenne et son virage : tunnel.js)
   // (b.nuit : une pièce que le jour éclaire par sa porte et sa fenêtre, et sa lampe la nuit seulement, le bureau du chai :
   // la boîte n'existe qu'avec la nuit, cl_nuitL)
-  const fin = (b, i) => `${b.nuit ? ` cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );` : ''} cl_dehors = min( cl_dehors, cl_k${i} );`;
+  const fin = (b, i) => `${b.simple && b.simple.nuit ? `\n#ifndef CL_CHAI\n cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );\n#endif\n` : ''}${b.nuit ? ` cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );` : ''} cl_dehors = min( cl_dehors, cl_k${i} );`;
   const dans = boites.map((b, i) => (b.forme
     ? `float cl_k${i} = 1.0; if ( all( greaterThan( cl_pm, ${v(b.min)} ) ) && all( lessThan( cl_pm, ${v(b.max)} ) ) ) cl_k${i} = smoothstep( -0.12, 0.12, ${b.forme} );`
     : `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) );`) + fin(b, i));
@@ -1917,9 +1933,7 @@ ${tab('cl_cL', b.lampes)}
     cl_a += cl_so * ( cl_fen * max( dot( geometryNormal, directionalLights[ 0 ].direction ), 0.0 ) );
     #endif
     cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * ( 0.82 + 0.18 * cl_n.y + 0.08 * cl_n.x ) + cl_a;`;
-  const corps = boites.map((b, i) => {
-    if (b.chai) return `if ( cl_k${i} < 1.0 ) {\n    ${chai(b)}\n  }`;
-    if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
+  const pieceDe = (b, i) => {
     const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
     pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);
@@ -1928,6 +1942,12 @@ ${tab('cl_cL', b.lampes)}
     ${pieces.join('\n    else ')}
     cl_l += ( ${v(b.fond || [0.5, 0.49, 0.47])}${u ? ` * mix( 0.45, 1.0, ${u} )` : ''} + ${v(b.couleur || [1.0, 0.86, 0.68])} * cl_b )${b.relief ? ' * cl_r' : ''};
   }`;
+  };
+  const corps = boites.map((b, i) => {
+    // (le modelé, le jour et les rais : la matière du chai seule. Ce qui y entre, les gens, les véhicules, garde l'éclairage
+    // simple d'avant, b.simple : le pixel des matières communes ne change pas, il se paie à la compilation de chacune)
+    if (b.chai) return `\n#ifdef CL_CHAI\n  if ( cl_k${i} < 1.0 ) {\n    ${chai(b)}\n  }\n#else\n  ${pieceDe(b.simple, i)}\n#endif\n`;
+    return `\n#ifndef CL_CHAI\n  ${b.vie ? `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }` : pieceDe(b, i)}\n#endif\n`; // (la matière du chai n'est que dans le chai)
   });
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
@@ -1945,14 +1965,19 @@ float cl_nuitL = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0
 float cl_nuitL = 0.0;
 #endif
 ${dans.join('\n')}
+#ifdef CL_CHAI
 float cl_rai = 0.0, cl_fen = 0.0; // (le soleil qui entre au chai)
 ${rais}
+#define CL_SOLEIL max( cl_dehors, cl_rai )
+#else
+#define CL_SOLEIL cl_dehors
+#endif
 #ifdef TONE_MAPPING
 cl_ton = cl_dehors;
 #endif`)
-    .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= max( cl_dehors, cl_rai );')
+    .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= CL_SOLEIL;')
     // tout à fait dedans, le soleil ne compte plus : la carte d'ombre n'y est pas lue
-    .replace('receiveShadow CL_LU ) ? getShadow( directionalShadowMap', 'receiveShadow && max( cl_dehors, cl_rai ) > 0.0 CL_LU ) ? getShadow( directionalShadowMap') + `
+    .replace('receiveShadow CL_LU ) ? getShadow( directionalShadowMap', 'receiveShadow && CL_SOLEIL > 0.0 CL_LU ) ? getShadow( directionalShadowMap') + `
 #if defined( RE_IndirectDiffuse )
 if ( cl_dehors < 1.0 ) {
   vec3 cl_l = vec3( 0.0 );

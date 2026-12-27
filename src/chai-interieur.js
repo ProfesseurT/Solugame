@@ -1,7 +1,7 @@
 // L'intérieur du chai (Teddy, 28/12/2026 : « rendre l'interieur du chai beaucoup mieux rendu, sans scintillement aussi et les
 // outils et détails beaucoup plus stylisé. on a besoin de mettre en avant ça »). La halle, ses cuves, ses barriques, le
 // pressoir, la pompe, l'établi et ses outils, tout est ici ; monde.js (chaiEtBureau) garde les murs du dehors, les portes et
-// les boîtes. Trois maillages seulement : la halle (MAT_LISSE : des volumes tournés, lisses, aux arêtes arrondies), ce qui est
+// les boîtes. Trois maillages seulement : la halle (MAT_CHAI : des volumes tournés, lisses, aux arêtes arrondies), ce qui est
 // écrit (une texture peinte : ardoises, tableau, cadrans, silhouettes des outils), ce qui luit et bouge (un maillage additif :
 // halos, rais de lumière, poussière, goutte, aiguille, voyants). Les matières et leurs reflets : modeles.js (cl_chai,
 // cl_chaiEmis) ; la lumière : definirInterieur, option chai (LUMIERE_CHAI).
@@ -146,6 +146,8 @@ export const LUMIERE_CHAI = {
   rebond: [-71.4, 0.1, -55.2, 0.42],
   lampes: HALLE.lampes.map(z => [-70, 4.95, z]), couleur: [1.0, 0.74, 0.44], force: 4.3, portee: 0.07, cone: [0.12, 0.72],
   fond: [0.26, 0.25, 0.25], fondNuit: [0.27, 0.2, 0.15],
+  // (l'éclairage de ce qui y entre, dans les matières communes : modeles.js)
+  simple: { lampes: HALLE.lampes.map(z => [-70, 5.0, z]) },
 };
 
 /* ---------------------------------------------------------------- ce qui est écrit : une texture peinte de 1024 x 860 */
@@ -593,6 +595,7 @@ export const LUMIERE_BUREAU = H => ({
   rebond: [-73.4, 0.1, -63.6, 0.3],
   lampes: [[(BU.xF + BU.xE) / 2, H - 0.42, (BU.zS + BU.zN) / 2], [-71.62, 1.12, -61.95]], couleur: [1.0, 0.78, 0.5], force: 2.3, portee: 0.22, cone: [-0.5, 0.35],
   fond: [0.62, 0.56, 0.5], fondNuit: [0.5, 0.42, 0.33],
+  simple: { lampes: [[(BU.xF + BU.xE) / 2, H - 0.7, (BU.zS + BU.zN) / 2]], nuit: true, force: 1.9, portee: 0.1, fond: [0.3, 0.29, 0.27] },
 });
 export function bureauChai(H, PH) {
   const L = [], { xF, xE, zS, zN } = BU, cx = (xF + xE) / 2, cz = (zS + zN) / 2, CREME = '#efe6d3', LAMBRIS = '#5f7466', SOMBRE = '#5f4129', NOYER = '#8a5c34';
