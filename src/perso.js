@@ -111,7 +111,7 @@ const GLSL_LUSTRE = `#include <lights_fragment_end>
 #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF_SOFT ) && NUM_DIR_LIGHT_SHADOWS > 0
   // (27/12/2026) la lumière traverse la peau, surtout la rouge : une oreille, les doigts, le bord du visage à contre-jour ;
   // selon l'épaisseur traversée, lue dans la carte d'ombre (modeles.js, cl_epais), chaque couleur s'éteint à son rythme
-  if (peau) reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(material.diffuseColor) * vec3(1.0, 0.36, 0.22) * exp(-cl_epais * vec3(14.0, 45.0, 80.0)) * (0.75 * max(0.25 - nl0, 0.0) * cl_ton);
+  if (peau) reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(material.diffuseColor) * vec3(1.0, 0.36, 0.22) * exp(-cl_epais * vec3(14.0, 45.0, 80.0)) * (0.34 * max(0.25 - nl0, 0.0) * cl_ton);
 #endif
 }
 #endif

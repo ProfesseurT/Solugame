@@ -3,10 +3,91 @@
 // Réserves fixes d'objets réutilisés : aucune allocation pendant le jeu. Couleurs en nombres (0xrrggbb).
 import * as THREE from 'three';
 import { sol as solEn } from './relief.js';
+import { UNI, GRAIN, SOLEIL } from './modeles.js';
 
 const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pp = new THREE.Vector3(), pe = new THREE.Vector3();
 const AXE_P = new THREE.Vector3(0.6, 1, 0.3).normalize(), AXE_Y = new THREE.Vector3(0, 1, 0);
 
+// (sans particule, pas d'appel de dessin du tout)
+function envoyer(im, n) {
+  im.count = n; im.visible = n > 0;
+  if (!n) return;
+  im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges();
+  im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceColor.addUpdateRange(0, n * 3);
+  im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+}
+/* Les fumées, la poussière, la vapeur et la buée (27/12/2026, « particles » : elles étaient en petits cubes) : tout ce qui
+   monte (gravité négative). Des bouffées rondes tournées vers la caméra, au bord effiloché par le grain des matières
+   (GRAIN), qui enflent, tournent et se dissolvent ; éclairées comme une boule molle (le côté du soleil plus clair, le bord
+   qui s'allume à contre-jour), fondues dans la brume et au ras du sol. Un appel de dessin tant qu'il y en a. Chaque bouffée
+   tient dans sa matrice d'instance : sa place (4e colonne), sa taille, son angle, sa force, son grain (1re), son sol (2e). */
+const EAUX = new Set([0xd8eef6, 0xa9d3e6, 0xeaf6fb, 0xdfe9ef]); // (l'eau de la fontaine, du lavage : des gouttes douces, elles aussi)
+const FUMEE = {
+  vertexShader: `varying vec2 vC, vG; varying float vA, vH; varying vec3 vT;
+#include <fog_pars_vertex>
+void main() {
+  vec4 i = instanceMatrix[0]; vec3 c = instanceMatrix[3].xyz;
+  vec4 mvPosition = viewMatrix * vec4(c, 1.0);
+  float s = sin(i.y), k = cos(i.y);
+  vC = position.xy; vG = vec2(vC.x * k - vC.y * s, vC.x * s + vC.y * k) * 0.13 + vec2(i.w, i.w * 1.7);
+  mvPosition.xy += vC * i.x;
+  // (celles qui frôlent l'objectif s'effacent, au lieu de boucher l'image)
+  vA = i.z * smoothstep(0.7, 2.6, -mvPosition.z);
+  vH = (c.y + vC.y * i.x * 0.8 - instanceMatrix[1].x) / (0.12 + i.x * 0.5); vT = instanceColor;
+  gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+  fragmentShader: `varying vec2 vC, vG; varying float vA, vH; varying vec3 vT;
+uniform sampler2D tG; uniform float uNuit, uDore; uniform vec3 uSol;
+#include <common>
+#include <fog_pars_fragment>
+void main() {
+  float r2 = dot(vC, vC); if (r2 > 1.0) discard;
+  vec2 g = texture2D(tG, vG).ra;
+  float a = smoothstep(1.0, 0.1, r2 + (g.x - 0.5) * 1.5 + (g.y - 0.5) * 0.5) * (1.0 - r2 * r2) * vA * clamp(vH, 0.0, 1.0);
+  if (a < 0.004) discard;
+  vec3 L = normalize((viewMatrix * vec4(uSol, 0.0)).xyz), n = vec3(vC, sqrt(1.0 - r2));
+  float jour = 1.0 - uNuit, dos = max(-L.z, 0.0);
+  vec3 lum = mix(vec3(0.62, 0.68, 0.78), vec3(0.07, 0.08, 0.12), uNuit)
+    + mix(vec3(0.62, 0.58, 0.5), vec3(0.8, 0.52, 0.28), uDore) * jour * (0.35 + 0.65 * (dot(n, L) * 0.5 + 0.5) + dos * dos * (1.0 - a) * 0.8);
+  gl_FragColor = vec4(vT * lum * (0.86 + 0.28 * g.x), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+};
+/* Les poussières dans le soleil : de minuscules grains en suspension autour de la caméra, qui ne se voient qu'à
+   contre-jour, surtout à l'heure dorée ; rien la nuit, sous la neige, dedans, ni sur téléphone. Un appel de dessin, tout dans le
+   shader (comme les flocons : meteo.js). */
+function creerPoussieres(N = 420) {
+  const base = new Float32Array(N * 16), coin = new Float32Array(N * 8), ix = new Uint16Array(N * 6);
+  let s = 27122026; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; // (son propre tirage)
+  for (let i = 0; i < N; i++) {
+    const b = [rnd(), rnd(), rnd(), rnd()];
+    for (let k = 0; k < 4; k++) { base.set(b, (i * 4 + k) * 4); coin.set([k % 2 ? 1 : -1, k > 1 ? 1 : -1], (i * 4 + k) * 2); }
+    ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); g.setAttribute('aBase', new THREE.BufferAttribute(base, 4)); g.setAttribute('aCoin', new THREE.BufferAttribute(coin, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { uTemps: UNI.uTemps, uDore: UNI.uDore, uForce: { value: 0 }, uSol: { value: SOLEIL } }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 aBase; attribute vec2 aCoin; uniform float uTemps, uForce; uniform vec3 uSol; varying vec2 vC; varying float vA;
+const float L = 13.0;
+void main() {
+  float a = aBase.w, t = uTemps; vec3 b = aBase.xyz * L;
+  b += vec3(t * 0.16 + 0.35 * sin(t * (0.2 + 0.3 * a) + a * 40.0), 0.3 * sin(t * (0.15 + 0.25 * a) + a * 17.0) - t * 0.02, 0.35 * cos(t * (0.18 + 0.2 * a) + a * 23.0));
+  vec3 p = mod(b - cameraPosition, L) - 0.5 * L; float d = length(p), k = max(dot(p / max(d, 0.01), normalize(uSol)), 0.0);
+  vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0); mv.xy += aCoin * (0.005 + 0.006 * fract(a * 7.3)) * (0.7 + 0.2 * d); vC = aCoin;
+  // (chaque grain scintille en tournant ; la lumière ne vient vers nous qu'autour du soleil)
+  vA = uForce * pow(k, 3.0) * (0.45 + 0.55 * sin(t * (0.8 + 2.0 * a) + a * 90.0)) * (1.0 - smoothstep(L * 0.3, L * 0.5, d)) * smoothstep(0.5, 1.4, -mv.z);
+  gl_Position = vA > 0.01 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+}`,
+    fragmentShader: `uniform float uDore; varying vec2 vC; varying float vA;
+void main() { float r = dot(vC, vC); gl_FragColor = vec4(mix(vec3(1.0, 0.97, 0.9), vec3(1.0, 0.8, 0.5), uDore), vA * (1.0 - smoothstep(0.0, 1.0, r))); }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 31; m.name = 'poussières'; m.visible = false; m.matrixAutoUpdate = false;
+  return m;
+}
 export class Particules {
   // rnd : le tirage au sort du jeu (main.js), partagé : mêmes tirages qu'avant pour les passants
   constructor(scene, camera, rnd, max = 220) {
@@ -16,22 +97,28 @@ export class Particules {
     im.setColorAt(0, new THREE.Color());
     scene.add(im);
     this.im = im;
+    const u = THREE.UniformsUtils.clone(THREE.UniformsLib.fog); Object.assign(u, { tG: { value: GRAIN }, uNuit: UNI.uNuit, uDore: UNI.uDore, uSol: { value: SOLEIL } });
+    const fu = this.fu = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...FUMEE, uniforms: u, fog: true, transparent: true, depthWrite: false }), max);
+    fu.count = 0; fu.frustumCulled = false; fu.name = 'fumées'; fu.renderOrder = 28; fu.visible = false; fu.setColorAt(0, new THREE.Color()); scene.add(fu);
+    this.grains = creerPoussieres(); scene.add(this.grains);
     this.pool = [];
-    for (let i = 0; i < max; i++) this.pool.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vie: 0, v0: 1, c: new THREE.Color(), s: 1, g: 0, r: 0, sol: 0.05 });
+    for (let i = 0; i < max; i++) this.pool.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vie: 0, v0: 1, c: new THREE.Color(), s: 1, g: 0, r: 0, sol: 0.05, eau: false });
     this.emettre = this.emettre.bind(this); // passée telle quelle (main.js), sans fonction neuve à chaque appel
     this.flammes = new Flammes(scene); // (les flammes d'échappement du mode sport : EffetsVehicule)
   }
+  // les poussières dans le soleil : force de 0 à 1 (main.js, à chaque image)
+  soleil(force) { const g = this.grains; g.visible = force > 0.02; g.material.uniforms.uForce.value = force; }
   // une particule en (x, y, z), vitesse (vx, vy, vz), durée de vie, couleur, taille, gravité (négative : elle monte),
   // hauteur du sol où elle se pose ; r : son angle de départ (sinon tiré au sort ; la buée de meteo.js le donne, pour ne
   // rien changer aux tirages du jeu)
   emettre(x, y, z, vx, vy, vz, vie, couleur, taille, grav, sol = 0.05, r) {
     if (this.n >= this.max) return;
     const p = this.pool[this.n++];
-    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.vie = vie; p.v0 = vie; p.c.setHex(couleur); p.s = taille; p.g = grav; p.r = r ?? this.rnd() * 6; p.sol = sol;
+    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.vie = vie; p.v0 = vie; p.c.setHex(couleur); p.s = taille; p.g = grav; p.r = r ?? this.rnd() * 6; p.sol = sol; p.eau = grav > 0 && EAUX.has(couleur);
   }
   maj(dt) {
-    const pool = this.pool, im = this.im, cam = this.camera.position;
-    let n = 0;
+    const pool = this.pool, im = this.im, fu = this.fu, cam = this.camera.position;
+    let n = 0, a = 0, b = 0; // (les vivantes ; les solides, les fumées)
     for (let i = 0; i < this.n; i++) {
       const p = pool[i];
       p.vie -= dt;
@@ -39,24 +126,24 @@ export class Particules {
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.y < p.sol) { p.y = p.sol; p.vy = 0; p.vx *= 0.8; p.vz *= 0.8; }
       p.r += dt * 4;
-      // (une fumée, qui monte, enfle puis se dissout : elle rapetisse jusqu'à rien sur le dernier tiers de sa vie, au lieu
-      // de disparaître d'un coup à sa taille la plus grande ; lissage du 09/12/2026)
       const cx = p.x - cam.x, cy = p.y - cam.y, cz = p.z - cam.z, f = 1 - p.vie / p.v0;
-      const k = cx * cx + cy * cy + cz * cz < 9 ? 0.001 : p.s * (p.g < 0 ? (1 + f * 1.5) * Math.min(1, (1 - f) * 3.3) : Math.min(1, p.vie * 2));
-      pq.setFromAxisAngle(AXE_P, p.r);
-      pm.compose(pp.set(p.x, p.y, p.z), pq, pe.set(k, k, k));
-      im.setMatrixAt(n, pm); im.setColorAt(n, p.c);
+      if (p.g < 0 || p.eau) {
+        const e = pm.elements, t0 = p.eau ? p.s * 0.11 : p.s * 0.17 * (1 + f * 2.4);
+        e[0] = t0; e[1] = p.r * 0.12; e[2] = p.eau ? 0.8 * Math.min(1, p.vie * 5) : 0.62 * Math.min(1, f * 7) * (1 - f) * (1.4 - 0.4 * f); e[3] = (p.r * 0.37) % 1 - f * 0.05;
+        e[4] = p.sol <= p.y ? p.sol : p.y - 9; e[12] = p.x; e[13] = p.y; e[14] = p.z;
+        fu.setMatrixAt(b, pm); fu.setColorAt(b++, p.c);
+      } else {
+        const k = cx * cx + cy * cy + cz * cz < 9 ? 0.001 : p.s * Math.min(1, p.vie * 2);
+        pq.setFromAxisAngle(AXE_P, p.r);
+        pm.compose(pp.set(p.x, p.y, p.z), pq, pe.set(k, k, k));
+        im.setMatrixAt(a, pm); im.setColorAt(a++, p.c);
+      }
       if (i !== n) { pool[i] = pool[n]; pool[n] = p; } // garde les vivantes au début, sans rien créer
       n++;
     }
     // seulement les particules vivantes partent à la carte graphique (rien quand il n'y en a pas ; avant, les 220 à chaque
     // image : 17 Ko)
-    if (n) {
-      im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges();
-      im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceColor.addUpdateRange(0, n * 3);
-      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
-    }
-    this.n = n; im.count = n; im.visible = n > 0; // (sans particule, pas d'appel de dessin du tout)
+    this.n = n; envoyer(im, a); envoyer(fu, b);
     this.flammes.maj(dt);
   }
   // la fontaine f (x, y, z) coule : quatre filets du bassin haut vers le bassin bas, un petit jet au centre ; seulement

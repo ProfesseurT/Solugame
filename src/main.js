@@ -3371,6 +3371,8 @@ function avantRendu(ego) {
   UNI.uTemps.value = temps;
   majNoel();
   if (!tactile && !paliers.q.bas && !isoles) monde.panorama(renderer, temps); // (le ciel que reflètent les matières : ciel.js)
+  // (les poussières dans le soleil : particules.js ; sur ordinateur, dehors, de jour, sans neige ni ciel bouché)
+  particules.soleil(tactile || paliers.q.bas || jeu.dedans || isoles || tunnel.dedans ? 0 : (0.3 + 0.5 * UNI.uDore.value) * (1 - UNI.uNuit.value) * (1 - TEMPS.couvert) * (1 - TEMPS.neige));
   if (camLibre) ego = camera.position; // caméra posée à la main (captures) : l'ombre suit ce qu'on regarde
   placerLumiere(ego.x, ego.z, camLibre ? 0 : ego.y);
   voirLoin();
