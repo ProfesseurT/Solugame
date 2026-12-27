@@ -162,6 +162,7 @@ export class Rendu {
     // tout ce qui dessine la scène du jeu au canevas passe par ici (la boucle, les bancs d'essai, les captures)
     // (la nuit voyage dans l'exposition jusqu'à la courbe des tons de toutes les matières : modeles.js, CustomToneMapping)
     renderer.render = (s, c) => { renderer.toneMappingExposure = EXPOSITION + UNI.uNuit.value; if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
+    this.miroir = null; // (le miroir de la Loire : miroir.js, posé par main.js)
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); // (un seul triangle qui déborde de l'écran : pas de diagonale dessinée deux fois)
@@ -180,7 +181,7 @@ export class Rendu {
   }
   actif() { return !this.coupe && this.niveau > 0; }
   // (au niveau 0, un téléphone qui descend de palier : les images de travail rendues à la carte graphique)
-  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; if (!this.niveau) this.liberer(); }
+  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; this.miroir?.regler(this.niveau >= 4 ? 1 : this.niveau === 3 ? 2 : 0); if (!this.niveau) this.liberer(); }
   // la netteté, d'après ce que la résolution adaptative a retiré : rien tant que l'image garde les trois quarts de la
   // finesse de l'écran (ou du double des pixels CSS : au rapport 1,5 d'un écran à double densité, elle faisait scintiller
   // les arêtes d'un quart de plus, banc crenelage : 0,59 -> 0,73), jusqu'à 0,4 quand elle est bien en dessous
@@ -225,9 +226,13 @@ export class Rendu {
     r.getDrawingBufferSize(this.taille);
     const l = this.taille.x, h = this.taille.y, occlusion = n >= 3 && V.occlusion > 0;
     this.images(l, h, n >= 3);
+    // (le miroir d'abord : il met à jour les matrices de la scène et la carte d'ombre, l'image ne les refait pas)
+    const fait = this.miroir !== null && this.miroir.maj(r, this.brut, scene, camera, l, h);
+    scene.matrixWorldAutoUpdate = !fait;
     let image;
     if (this.cible) { r.setRenderTarget(this.cible); this.brut(scene, camera); image = this.cible.texture; }
     else { this.brut(scene, camera); r.copyFramebufferToTexture(this.copie); image = this.copie; }
+    scene.matrixWorldAutoUpdate = true;
     const halo = n >= 1 ? V.halo : 0;
     if (halo > 0) {
       // le jour, seul ce qui est presque blanc rayonne un peu (le ciel près du soleil, un mur de tuffeau en plein soleil) ;

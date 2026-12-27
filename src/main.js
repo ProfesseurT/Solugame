@@ -36,6 +36,8 @@ import { Gestes, pileCartons } from './gestes.js';
 import { FIN, DIALOGUES, CHOCS_VOITURE, VOITURES as REPLIQUES, CARS as REPLIQUES_CAR, TRAITEMENT, HABILLAGE, PHYTO, LP_URL, MISSIONS, CHIEN, CHAT, CHATTE, GUIDE_VEHICULE as GV, PORTES, PORTES_MISSION as PM, PORTES_ORDI, VRAC as VX } from './textes.js';
 import { Paliers, appareilModeste, boutDeVue } from './qualite.js';
 import { Rendu } from './rendu.js';
+import { Miroir } from './miroir.js';
+import { LEVEE } from './relief.js';
 import { Particules, Taches, Traces, EffetsVehicule } from './particules.js';
 import { Meteo, ETAT as TEMPS, tempsA } from './meteo.js'; // la météo d'hiver : un temps par jour, la neige, le givre, la brume
 import { Bureau } from './bureau.js';
@@ -3498,6 +3500,7 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 // rechargée au retour du contexte : « Continuer » la reprend.
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+if (L.loire.eau && !tactile) rendu.miroir = new Miroir(L.loire.eau, LEVEE.eau); // (la Loire, un vrai miroir : miroir.js)
 redimensionner();
 paliers.appliquer(paliers.q);
 // toujours compiler au démarrage (appliquer ne le fait que si le type d'ombre change : sinon l'image restait noire)

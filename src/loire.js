@@ -103,7 +103,8 @@ function terrainLoire(scene, ORDRE) {
    un calcul de hauteur. Le fond se voit au bord (aFond : la profondeur, aux sommets de relief.js). Au palier faible (uFin à 0),
    une lecture de moins. */
 export function creerEau(ciel) {
-  const U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTemps: UNI.uTemps, uFin: UNI.uFin, tBruit: { value: BRUIT }, uDore: UNI.uDore };
+  const U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTemps: UNI.uTemps, uFin: UNI.uFin, tBruit: { value: BRUIT }, uDore: UNI.uDore,
+    tMiroir: { value: null }, uMiroir: { value: 0 }, uMatMiroir: { value: new THREE.Matrix4() } }; // (le vrai reflet : miroir.js)
   for (const k of ['uBrume', 'uMilieu', 'uZenith', 'uAstre', 'uMeteo', 'uNuit']) U[k] = ciel.U[k];
   return new THREE.ShaderMaterial({
     uniforms: U, fog: true, transparent: true,
@@ -115,7 +116,7 @@ void main() { vP = position; vFond = aFond; vec4 mvPosition = modelViewMatrix * 
 }`,
     fragmentShader: `varying vec3 vP; varying float vFond;
 uniform float uTemps, uFin, uNuit, uDore;
-uniform vec3 uBrume, uMilieu, uZenith, uAstre; uniform vec4 uMeteo; uniform sampler2D tBruit;
+uniform vec3 uBrume, uMilieu, uZenith, uAstre; uniform vec4 uMeteo; uniform sampler2D tBruit, tMiroir; uniform float uMiroir; uniform mat4 uMatMiroir;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
@@ -138,7 +139,8 @@ void main() {
   // ce qu'elle voit de la rive : la hauteur où le rayon touche la falaise (au sud) ou la levée (au nord)
   float axe = 224.0 + 7.0 * sin(p.x / 150.0), dz = R.z > 0.0 ? axe + 122.0 - p.y : p.y - axe - 6.0, u = dz / max(abs(R.z), 0.02), hr = -1.0 + R.y * u, xr = p.x + R.x * u;
   float flou = 1.2 + dz * 0.045;
-  if (R.z > 0.0) {
+  if (uMiroir > 0.5) { } // (le miroir voit la vraie rive)
+  else if (R.z > 0.0) {
     float hf = 17.2 + 2.3 * sin(xr / 47.0 + 1.0), roche = smoothstep(-0.6 - flou, 0.6 + flou, hr);
     vec3 rive = mix(vec3(0.20, 0.23, 0.12), vec3(0.80, 0.74, 0.62), roche);
     rive = mix(rive, vec3(0.17, 0.17, 0.12), smoothstep(hf - flou, hf + flou, hr));
@@ -156,15 +158,23 @@ void main() {
   float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0); fr = min(fr * 1.25, 0.94);
   // l'eau elle-même : blonde sur le sable, verte et grise au large
   vec3 eau = mix(vec3(0.36, 0.31, 0.19), vec3(0.115, 0.15, 0.125), smoothstep(0.1, 1.5, vFond)) * (0.9 + 0.3 * veine.a) * lum;
-  vec3 c = mix(eau, ciel, fr);
+  vec3 c = mix(eau, ciel, fr * (1.0 - 0.68 * uMiroir)); // (le flanc des rides renvoie toujours un peu du haut du ciel)
   // le soleil bas, puis la lune : un chemin de paillettes
   float jour = (1.0 - smoothstep(0.35, 0.6, nuit)) * uMeteo.y, k = max(dot(R, uAstre), 0.0), kl = max(dot(R, SOLEIL_DIR), 0.0);
-  c += cl_lueur(uBrume) * (pow(k, 260.0) * 2.6 + pow(k, 28.0) * 0.16) * jour + vec3(0.55, 0.65, 0.9) * (pow(kl, 220.0) * 0.8 + pow(kl, 24.0) * 0.05) * smoothstep(0.5, 1.0, nuit) * uMeteo.y;
+  vec3 pail = cl_lueur(uBrume) * (pow(k, 260.0) * 2.6 + pow(k, 28.0) * 0.16) * jour + vec3(0.55, 0.65, 0.9) * (pow(kl, 220.0) * 0.8 + pow(kl, 24.0) * 0.05) * smoothstep(0.5, 1.0, nuit) * uMeteo.y;
+  c += pail;
   // le liseré du bord
   float bord = smoothstep(0.09, 0.02, vFond + (a.r - 0.5) * 0.06); c = mix(c, vec3(0.85) * lum, bord * 0.35);
   gl_FragColor = vec4(c, smoothstep(0.0, 0.06, vFond) * mix(0.55, 1.0, smoothstep(0.05, 0.75, vFond + fr * 0.6)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  if (uMiroir > 0.5) {
+    // le miroir (miroir.js, déjà en tons d'écran) : relu là où la ride renvoie le regard, étiré vers le bas comme un reflet
+    // sur l'eau qui bouge ; trois lectures le long de la ride. Les paillettes du soleil passent devant
+    vec4 q = uMatMiroir * vec4(vP, 1.0); vec2 uv = q.xy / q.w, d = n * vec2(0.25, 0.55) * (0.35 + 0.65 * loin);
+    vec3 mi = texture(tMiroir, uv + d).rgb * 0.5 + texture(tMiroir, uv + d * 0.35).rgb * 0.25 + texture(tMiroir, uv + d * 1.8).rgb * 0.25;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mi * vec3(0.93, 0.96, 0.95), fr * 0.68 * (1.0 - min(dot(pail, vec3(0.5)), 0.9)));
+  }
   #include <fog_fragment>
 }`,
   });
