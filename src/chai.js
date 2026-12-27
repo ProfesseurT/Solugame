@@ -7,6 +7,7 @@
 // dans une mission »). La halle est dans monde.js (chaiEtBureau), les gestes dans gestes.js (rouler, charger).
 import { lisse } from './outils.js';
 import { DIALOGUES } from './textes.js';
+import { majLueurs } from './chai-interieur.js';
 
 // déjà sur le seuil ou dedans : droit vers la palette, sans repasser par la porte (une courbe de Bézier, puis tout droit)
 function cheminEntree(x0, z0, h0, D) {
@@ -87,6 +88,7 @@ export class Chai {
     PC.col.fantome = PC.k > 0.5; // ouverte, elle n'arrête personne, mais compte toujours pour la caméra du dehors (le linteau)
     const cx = position.x, cz = position.z, dedansC = cx > -76 && cx < -64 && cz > -59.6 && cz < -39;
     monde.halleChai.visible = this.auChai || this.dehors || dedansC || (PC.k > 0.02 && (cx + 70) * (cx + 70) + (cz + 49) * (cz + 49) < 2500);
+    if (monde.halleChai.visible) majLueurs(monde.lueursChai, monde.soleil, cam.c, innerHeight);
     // (le chargement dehors : on entre et l'on sort à pied ; dans la cour, la caméra suit le personnage ; dans la halle,
     // celle du fond, comme quand on y entre à pied)
     if (this.dehors) { const P = jeu.joueur.pos; this.cadreDehors.x = P.x; this.cadreDehors.z = P.z; }

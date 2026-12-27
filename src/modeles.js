@@ -110,6 +110,13 @@ for (const [c, t] of [['#8f9094', T.granit], ['#9b9a97', T.granit], ['#7f8185', 
   ['#3e4045', T.dallage], ['#2f3034', T.dallage], ['#e2dccd', T.dallage], ['#c9a24a', T.dorure], ['#b38a36', T.dorure], ['#2b4a8c', T.etoiles], ['#e9e6df', T.marbre],
   ['#8e3b36', T.marbre], ['#2a2b2e', T.marbre], ['#5a3a22', T.chene], ['#6b4628', T.chene], ['#e8dfcc', T.fauxJoints], ['#2a3440', T.vitrail]]) TYPES.set(c, t);
 
+// (28/12/2026) L'intérieur du chai (chai-interieur.js, cl_chai et cl_chaiEmis plus bas) : l'inox brossé, le béton quartzé, le
+// tuffeau chaulé, le chêne ciré, le cuivre, la vitre d'une fenêtre vue de dedans ; laque : la peinture émaillée, le
+// caoutchouc, le plastique, le verre des bouteilles (un vernis, le même partout). Les types de 51 à 249 disent la distance à
+// l'axe d'un chemin (CHEMIN) : une matière neuve se prend sous 50 ou au-dessus de 249, jamais entre les deux. Ces types
+// n'ont pas de couleur réservée : on les donne à teinter(g, couleur, T.inox). Ils n'existent que dedans.
+Object.assign(T, { laque: 48, inox: 250, quartz: 251, chaule: 252, cire: 253, cuivre: 254, fenetreChai: 255 });
+
 // Uniformes partagés par toutes les matières du décor : le temps (vent, eau) et la distance
 // au-delà de laquelle le détail procédural passe en version allégée (réglée par la qualité).
 // uNuit : 0 en plein jour (la lumière dorée), 1 en pleine nuit (main.js, d'après l'heure ; monde.js : nuit)
@@ -588,6 +595,7 @@ float cl_rug = 1.0; // (posée par cl_detail, lue par RE_Direct_CL)
 // L'empreinte d'un pixel sur la surface, en mètres (posée au début de cl_detail) : un motif plus fin qu'elle (joints,
 // sillons, gravillons) se fond dans sa moyenne au lieu de scintiller ou de faire du moiré au loin.
 float cl_fw = 0.01;
+float cl_eau = 0.0; // (le sol du chai : ce qui est mouillé, cl_chai)
 // La pente d'une hauteur h (en mètres) calculée par pixel, d'après sa variation d'un pixel à son voisin (dFdx, dFdy), dans le
 // repère du motif (uv) : pour un relief qui fait au moins quelques pixels (mottes, touffes, bosses de l'enduit). Par carré de
 // 2 x 2 pixels : une pente par carré, qui saute d'un carré à l'autre quand le relief n'en fait plus que quelques-uns, et
@@ -714,6 +722,50 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
   }
   return col * k;
 }
+/* L'intérieur du chai (chai-interieur.js ; types 48 et 250 à 255 ; Teddy, 28/12/2026 : « rendre l'interieur du chai beaucoup
+   mieux rendu, sans scintillement »). Rien de fin : chaque motif s'efface dans sa moyenne avant de tomber sous deux pixels
+   (cl_fw), le reste est du dégradé. Ce qui brille reflète la salle elle-même, calculée (cl_salle : la grande porte et les
+   fenêtres claires, les murs, le plafond, le soleil au sol, les cuves), pas le ciel. */
+vec3 cl_chai(vec3 col, vec2 uv, int m, bool sol, inout float brille) {
+  cl_fw = max(length(dFdx(vPosM)), length(dFdy(vPosM)));
+  float y = vPosM.y, k = 1.0, pied = mix(0.62, 1.0, smoothstep(0.0, 0.55, y - 0.06));
+  if (m == 250) {
+    // l'inox : le brossage, en longs traits couchés, de tout près seulement
+    float t = texture(tBruit, vec2(uv.x * 0.35, uv.y * 5.0)).r;
+    return col * (0.2 + 0.05 * (t - 0.5) * (1.0 - smoothstep(0.002, 0.007, cl_fw))) * pied; // (un métal : presque tout est reflet, cl_chaiEmis)
+  }
+  if (m == 251) {
+    // le béton quartzé : de grands nuages, plus sombre et mouillé le long du caniveau, les joints sciés tous les 4 m
+    float n = texture(tBruit, vPosM.xz * 0.045 + 0.13).g, n2 = texture(tBruit, vPosM.xz * 0.16).r;
+    float d = abs(vPosM.x + 66.8), eau = (1.0 - smoothstep(0.25, 1.9, d + (n - 0.5) * 2.4)) * smoothstep(0.32, 0.6, n2 + 0.3 * (1.0 - smoothstep(0.0, 0.8, d)));
+    k = (0.86 + 0.2 * n + 0.1 * n2) * (1.0 - 0.34 * eau);
+    vec2 j = abs(fract(vec2(vPosM.x + 70.2, vPosM.z + 49.3) / 4.0) - 0.5) * 4.0;
+    float w = max(0.007, cl_fw); // (jamais plus fin qu'un pixel : plus large, il pâlit)
+    k *= 1.0 - 0.45 * 0.007 / w * (1.0 - smoothstep(w, 2.0 * w, 2.0 - max(j.x, j.y)));
+    brille = 0.0; cl_eau = eau;
+    return col * k;
+  }
+  if (m == 252) {
+    // le tuffeau chaulé : des assises de 34 cm, chaque bloc d'un ton à peine différent, le joint doux, la chaux en nuages
+    // qui s'use ; dans les angles et sous le plafond, un peu d'ombre
+    float a = uv.y / 0.34, r = floor(a), x = uv.x / 0.68 + 0.5 * mod(r, 2.0) + 0.17 * h21(vec2(r, 3.0));
+    vec2 c = vec2(floor(x), r), f = vec2(fract(x), fract(a));
+    float n = texture(tBruit, uv * 0.13 + 0.4).g, n2 = texture(tBruit, uv * 0.52).r, use = smoothstep(0.4, 0.75, n * 0.7 + n2 * 0.3);
+    float e = min(min(f.x, 1.0 - f.x) * 0.68, min(f.y, 1.0 - f.y) * 0.34), net = 1.0 - smoothstep(0.012, 0.045, cl_fw);
+    k = 0.95 + 0.08 * n + 0.03 * (n2 - 0.5) + (0.05 + 0.05 * use) * (h21(c) - 0.5) * net;
+    k *= 1.0 - (0.09 + 0.16 * use) * (1.0 - smoothstep(0.0, 0.022, e)) * net;
+    col = mix(col, col * vec3(0.98, 0.92, 0.82), 0.4 * use);
+    float an = vPosM.z < -59.4 ? max(min(vPosM.x + 75.66, -71.24 - vPosM.x), min(vPosM.z + 64.66, -59.64 - vPosM.z)) : max(min(vPosM.x + 75.6, -64.4 - vPosM.x), min(vPosM.z + 59.2, -39.4 - vPosM.z)); // (la distance à l'angle, le long du mur)
+    k *= mix(0.72, 1.0, smoothstep(0.0, 1.1, an)) * mix(0.75, 1.0, smoothstep(0.0, 0.7, 6.08 - y)) * mix(0.8, 1.0, smoothstep(0.0, 0.8, y));
+    return col * k;
+  }
+  if (m == 253) {
+    // le chêne : le fil du bois en grandes veines douces
+    float n = texture(tBruit, vec2(uv.x * 0.5, uv.y * 0.7) + 0.2).g, t = texture(tBruit, uv.xy * 2.1).r;
+    return col * (0.9 + 0.2 * n + 0.1 * (t - 0.5) * (1.0 - smoothstep(0.006, 0.02, cl_fw))) * pied;
+  }
+  return m == 255 ? col : col * pied;
+}
 // Les champs au-delà des prés, en décembre (type 13) : des parcelles droites, en lanières de 34 à 70 m sur 52, chacune sa
 // culture (labour brun, blé d'hiver levé, chaume pâle, pré, colza vert sombre, friche), ses sillons ou ses rangs dans un sens
 // ou dans l'autre ; entre elles, une bordure d'herbe plus sombre (une haie basse, un fossé). Calculées ici, d'après la
@@ -774,7 +826,8 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   // (un chemin de gravier : son type porte la distance à son axe, lat, en mètres, interpolée d'un sommet à l'autre ; hbC :
   // un chemin des champs, une bande d'herbe au milieu ; CHEMIN, plus bas)
   float lat = 9.0, hbC = 0.0;
-  if (vMat > ${CHEMIN.min.toFixed(1)}) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
+  if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) { hbC = step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat); lat = (vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, hbC)) / ${CHEMIN.k.toFixed(1)}; m = 5; }
+  if (m >= 250 || m == 48) return cl_chai(col, uv, m, sol, cl_brille); // (l'intérieur du chai)
   float g = texture(tBruit, uv * 0.061 + 0.37).g;
   if ((m >= 21 && m <= 27) || (m >= 45 && m <= 47)) return cl_bureaux(col, uv, m, g); // (les bureaux de Solumatic ; la maison du domaine, 45 et 46)
   if (m >= 31 && m <= 39) return cl_eglise(col, uv, m, g, sol); // (l'église Saint-Vincent)
@@ -1141,6 +1194,79 @@ float cl_translucide(vec3 n, vec3 v) {
 // décembre, le soleil se couche vers 17 h) on allume ; la nuit, tout brille plus fort. Les lampes des intérieurs (le chai,
 // le bureau, l'entrepôt : definirInterieur) restent allumées le jour : cl_lampeJ, rendu après l'éclairage, là où le soleil
 // n'entre pas.
+// Ce que voit un reflet dans la halle du chai (mêmes cotes que chai-interieur.js) : le rayon r, parti de p, arrêté par les
+// murs de la salle ; f : le flou, qui grandit avec la distance. Sans texture ni boucle : tout est en dégradés, un reflet ne
+// scintille pas.
+const GLSL_SALLE = `
+float cl_bande(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+vec3 cl_salle(vec3 p, vec3 r, float f) {
+  r += vec3(1e-4);
+  vec3 t = (mix(vec3(-75.6, 0.06, -59.2), vec3(-64.4, 6.08, -39.4), step(0.0, r)) - p) / r;
+  float k = max(min(t.x, min(t.y, t.z)), 0.0), b = 0.05 + f * (0.15 + 0.22 * k), jour = 1.0 - 0.93 * uNuit;
+  vec3 q = p + r * k, soleil = mix(vec3(1.0, 0.86, 0.68), vec3(1.0, 0.62, 0.34), uDore) * jour;
+  float bas = 1.0 - smoothstep(0.06, 0.3 + b, q.y), haut = smoothstep(5.7 - b, 6.08, q.y);
+  // les murs, plus sombres au fond (loin de la porte) et vers le bas ; le plafond de planches ; le béton et sa tache de soleil
+  vec3 c = vec3(0.34, 0.28, 0.2) * mix(0.55, 1.0, smoothstep(0.0, 3.0, q.y)) * mix(0.6, 1.0, exp(-0.02 * (q.z + 52.0) * (q.z + 52.0)));
+  c = mix(c, vec3(0.1, 0.07, 0.045), haut);
+  float d = q.x + 75.8, ta = cl_bande(q.z + 0.7333 * d, -53.8, -51.45, 0.1 + b) * cl_bande(q.y + 0.56 * d, -1.0, 5.0, 0.1 + b);
+  c = mix(c, vec3(0.15, 0.14, 0.125) + soleil * 1.5 * ta, bas);
+  // à l'est, les cuves : des colonnes d'inox devant le mur
+  c = mix(c, vec3(0.42, 0.42, 0.41), smoothstep(-65.6, -64.9, q.x) * cl_bande(q.y, 0.3, 3.7, 0.2 + b) * (1.0 - smoothstep(0.75 - b, 1.0 + b, abs(mod(q.z + 57.6 + 1.65, 3.3) - 1.65))) * 0.8);
+  // la grande porte (le dehors, clair), les fenêtres
+  float ou = 1.0 - smoothstep(0.0, 0.1 + b, d - 0.2), es = smoothstep(-64.5 - b, -64.4, q.x), h = cl_bande(q.y, 1.2, 2.3, b);
+  float fe = es * (1.0 - smoothstep(0.37 - b, 0.37 + b, abs(mod(q.z + 58.3 + 2.1625, 4.325) - 2.1625)));
+  fe += ou * (cl_bande(q.z, -56.87, -56.13, b) + cl_bande(q.z, -45.87, -45.13, b) + cl_bande(q.z, -41.57, -40.83, b));
+  c += (uCielH * 1.5 + 0.25 * soleil) * jour * ou * cl_bande(q.z, -53.8, -50.2, b) * (1.0 - smoothstep(5.0 - b, 5.0 + b, q.y));
+  return c + uCielH * (1.3 * jour * h * fe);
+}
+// les quatre suspensions dans un poli : un éclat rond (n : plus grand, plus serré)
+float cl_lampes(vec3 p, vec3 r, float n) {
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) { vec3 d = vec3(-70.0, 4.8, -56.5 + 5.0 * float(i)) - p; float q = dot(d, d); s += exp2(n * (dot(r, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.03 * q); }
+  return s;
+}
+vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
+  #ifdef FLAT_SHADED
+  vec3 n = normaleMonde();
+  #else
+  vec3 n = normalize((vec4(nv, 0.0) * viewMatrix).xyz);
+  #endif
+  vec3 vd = normalize(cameraPosition - vPosM);
+  if (dot(n, vd) < 0.0) n = -n;
+  vec3 r = reflect(-vd, n), chaud = vec3(1.0, 0.78, 0.5);
+  float c = 1.0 - max(dot(n, vd), 0.0), c2 = c * c, fr = c2 * c2 * c, pied = mix(0.5, 1.0, smoothstep(0.0, 0.6, vPosM.y - 0.06));
+  if (me == 255) return uCielH * (1.0 - 0.94 * uNuit) * (0.62 + 0.25 * smoothstep(1.2, 2.3, vPosM.y));
+  if (vPosM.z < -59.45) {
+    // (le bureau, à côté : sa fenêtre, sa suspension)
+    vec3 l = normalize(vec3(-73.45, 2.36, -62.15) - vPosM); float t = r.x < -0.01 ? (-75.66 - vPosM.x) / r.x : 0.0; vec2 q = vPosM.yz + r.yz * t;
+    float w = r.x < -0.01 ? cl_bande(q.x, 1.2, 2.3, 0.12) * cl_bande(q.y, -63.2, -62.46, 0.12) : 0.0;
+    bool metal = me == 250 || me == 254; vec3 e = vec3(0.32, 0.27, 0.2) * (0.5 + 0.5 * r.y * r.y) + uCielH * (1.3 * w * (1.0 - 0.94 * uNuit)) + chaud * exp2(70.0 * (dot(r, l) - 1.0));
+    return e * (metal ? 0.7 : (me == 48 ? 0.07 : 0.03) + 0.4 * fr) * (me == 254 ? vec3(0.95, 0.6, 0.3) : vec3(1.0)) * pied;
+  }
+  if (me == 250 || me == 254) {
+    // l'inox brossé couché : le reflet s'étire de haut en bas (les hauteurs moyennées, les azimuts gardés), une traînée
+    // debout sous chaque suspension ; le cuivre, plus rond
+    float debout = 1.0 - abs(n.y), al = me == 250 ? debout : 0.3 * debout;
+    vec3 ra = normalize(vec3(r.x, r.y * mix(1.0, 0.3, al), r.z));
+    vec3 e = 0.5 * (cl_salle(vPosM, ra, 0.3 + 0.35 * al) + cl_salle(vPosM, normalize(ra + vec3(0.0, 0.5 * al - 0.2, 0.0)), 0.9));
+    vec2 h = normalize(r.xz + 1e-4); float s = 0.0;
+    for (int i = 0; i < 4; i++) { vec2 d = vec2(-70.0, -56.5 + 5.0 * float(i)) - vPosM.xz; float q = dot(d, d); s += exp2(60.0 * (dot(h, d) * inversesqrt(q) - 1.0)) / (1.0 + 0.05 * q); }
+    s = mix(cl_lampes(vPosM, r, 40.0), s * (0.35 + 0.65 * smoothstep(0.3, 3.0, vPosM.y)), al);
+    vec3 teinte = me == 250 ? vec3(0.93, 0.96, 1.0) * (0.8 + 0.4 * fr) : vec3(0.95, 0.5, 0.27);
+    return (e * 0.85 + chaud * s * 0.5) * teinte * pied * (me == 250 ? clamp(dc.g * 9.0, 0.2, 1.2) : 1.0);
+  }
+  if (me == 251) {
+    // le béton quartzé : satiné partout, un miroir là où il est mouillé ; dans l'ombre au pied des objets (la couleur du
+    // sommet, plus sombre), le reflet s'éteint aussi
+    float omb = clamp(vColor.g / 0.17, 0.0, 1.0);
+    vec3 e = cl_salle(vPosM, r, mix(0.75, 0.22, cl_eau));
+    vec3 ra = normalize(vec3(r.x, r.y, r.z)); float s = cl_lampes(vPosM, ra, mix(60.0, 180.0, cl_eau));
+    return (e + chaud * s * mix(0.7, 1.6, cl_eau)) * (mix(0.1, 0.2, cl_eau) + mix(0.55, 0.8, cl_eau) * fr) * omb * omb;
+  }
+  // le chêne ciré, la laque et le caoutchouc : un vernis
+  bool la = me == 48;
+  return (cl_salle(vPosM, r, la ? 0.45 : 1.0) * ((la ? 0.05 : 0.025) + (la ? 0.5 : 0.22) * fr) + chaud * cl_lampes(vPosM, r, la ? 90.0 : 22.0) * (la ? 0.3 : 0.05)) * pied;
+}`;
 const GLSL_EMISSIF = `
 float cl_lampeJ = 0.0;
 {
@@ -1194,6 +1320,7 @@ float cl_lampeJ = 0.0;
     // (Solumatic) le polyester ondulé : le jour passe au travers, il luit
     if (abs(normaleMonde().y) > 0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.5 * (1.0 - 0.9 * uNuit);
   } else if (me >= 31 && me <= 39) totalEmissiveRadiance += cl_egliseEmis(me, diffuseColor.rgb); // (l'église Saint-Vincent)
+  else if (me >= 250 || me == 48) totalEmissiveRadiance += cl_chaiEmis(me, diffuseColor.rgb, normal); // (l'intérieur du chai)
 #if CL_NIVEAU > 1
   else if (cl_brille > 0.0 && uFin > 0.5) {
     // Ce qui brille (cl_brille : ardoise, pavés, chaussée polie, flaques) reflète le ciel, flou, plus en incidence rasante
@@ -1306,7 +1433,7 @@ uniform float uGivre;
 vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   if (uNeige + uGivre <= 0.0) return col;
   int m = int(vMat + 0.5);
-  if (vMat > ${CHEMIN.min.toFixed(1)}) m = 5;
+  if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) m = 5;
   float kn = 0.0, kg = 0.0;
   if (m == 4 || m == 13) { kn = 1.0; kg = 1.0; }
   else if (m == 2) { kn = 1.0; kg = 0.85; }
@@ -1431,7 +1558,7 @@ ${poids ? `{
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n#define CL_NIVEAU ' + NIVEAU + '\n' + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
-      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE)
+      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (attr ? GLSL_SALLE : ''))
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
       // tout le reste à facettes)
@@ -1726,6 +1853,13 @@ export function compacter(g) {
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
 // pieces, relief, nuit, vie }].
+// (28/12/2026) chai : la halle du chai et son bureau (chai-interieur.js, qui donne ces nombres). Le jour y vient du dehors tel
+// qu'il est, d'après les lumières de la scène (l'heure, le temps qu'il fait, la nuit : aucun uniforme de plus).
+//   porte { x, y0, y1, z0, z1 } : une ouverture à l'ouest par où entre le vrai soleil : son rayon, au bord de plus en plus
+//     flou, coupé par la carte d'ombre (les vantaux, le véhicule, les gens y font leur ombre) ;
+//   rais : pareil, sans la carte d'ombre (les fenêtres, bouchées dans le volume du bâtiment ; meneau : leur croisée) ;
+//   ciel [{ min, max, n, k, p }] : le ciel par une ouverture (sa plus proche partie éclaire, et de face, n) ;
+//   rebond [x, y, z, k] : le soleil renvoyé par le sol ; lampes : des suspensions à abat-jour (un cône) ; fond : ce qui reste.
 export function definirInterieur(boites) {
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
   // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
@@ -1757,7 +1891,26 @@ export function definirInterieur(boites) {
     ${pieces.join('\n    else ')}
     cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * cl_r + cl_a;`;
   };
+  const S0 = SOLEIL, n0 = -1 / S0.x;
+  // la tache de soleil d'une ouverture : le point remonté vers le soleil jusqu'au plan de l'ouverture (x = o.x)
+  const rai = o => `{ float t = max( cl_pm.x - ${f(o.x)}, 0.0 ) * ${f(n0)}, w = 0.015 + 0.016 * t; vec2 q = cl_pm.yz + t * vec2( ${f(S0.y)}, ${f(S0.z)} ); float m = smoothstep( ${f(o.z0)} - w, ${f(o.z0)} + w, q.y ) * ( 1.0 - smoothstep( ${f(o.z1)} - w, ${f(o.z1)} + w, q.y ) ) * smoothstep( ${f(o.y0)} - w, ${f(o.y0)} + w, q.x ) * ( 1.0 - smoothstep( ${f(o.y1)} - w, ${f(o.y1)} + w, q.x ) );${o.meneau ? ` m *= 1.0 - clamp( 0.05 / ( w + 0.03 ), 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.03 + w, abs( q.y - ${f((o.z0 + o.z1) / 2)} ) ) );` : ''}`;
+  const rais = boites.map((b, i) => (b.chai ? `if ( cl_k${i} < 1.0 ) { ${b.porte ? rai(b.porte) + ` cl_rai = m * ( 1.0 - cl_k${i} ); }` : ''} ${(b.rais || []).map(o => rai(o) + ' cl_fen = max( cl_fen, m ); }').join(' ')} }` : '')).join('');
+  const chai = b => `vec3 cl_a = vec3( 0.0 ), cl_ci = vec3( 0.0 ), cl_so = vec3( 0.0 );
+    #if NUM_HEMI_LIGHTS > 0
+    cl_ci = hemisphereLights[ 0 ].skyColor;
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+    cl_so = directionalLights[ 0 ].color;
+    #endif
+    ${b.ciel.map(o => `{ vec3 d = clamp( cl_pm, ${v(o.min)}, ${v(o.max)} ) - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += cl_ci * ( ${f(o.k)} / ( 1.0 + q * ${f(o.p)} ) * max( - dot( d, ${v(o.n)} ) * iq, 0.0 ) * ( 0.3 + 0.7 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }`).join('\n    ')}
+    ${b.rebond ? `{ vec3 d = ${v(b.rebond.slice(0, 3))} - cl_pm; float q = dot( d, d ); cl_a += cl_so * vec3( 1.0, 0.9, 0.74 ) * ( ${f(b.rebond[3])} / ( 1.0 + q * 0.12 ) * ( 0.35 + 0.65 * max( dot( cl_n, d ) * inversesqrt( q + 0.01 ), 0.0 ) ) ); }` : ''}
+    ${b.lampes.map(p => `{ vec3 d = ${v(p)} - cl_pm; float q = dot( d, d ), iq = inversesqrt( q + 0.01 ); cl_a += ${v(b.couleur)} * ( ${f(b.force)} / ( 1.0 + q * ${f(b.portee)} ) * smoothstep( ${b.cone[0].toFixed(2)}, ${b.cone[1].toFixed(2)}, d.y * iq ) * ( 0.22 + 0.78 * max( dot( cl_n, d ) * iq, 0.0 ) ) ); }`).join('\n    ')}
+    #if NUM_DIR_LIGHTS > 0
+    cl_a += cl_so * ( cl_fen * max( dot( geometryNormal, directionalLights[ 0 ].direction ), 0.0 ) );
+    #endif
+    cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * ( 0.82 + 0.18 * cl_n.y + 0.08 * cl_n.x ) + cl_a;`;
   const corps = boites.map((b, i) => {
+    if (b.chai) return `if ( cl_k${i} < 1.0 ) {\n    ${chai(b)}\n  }`;
     if (b.vie) return `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }`;
     const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
     const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
@@ -1771,7 +1924,7 @@ export function definirInterieur(boites) {
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
+  const relief = boites.some(b => b.relief || b.vie || b.chai) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
 #define CL_INTERIEUR
@@ -1784,12 +1937,14 @@ float cl_nuitL = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0
 float cl_nuitL = 0.0;
 #endif
 ${dans.join('\n')}
+float cl_rai = 0.0, cl_fen = 0.0; // (le soleil qui entre au chai)
+${rais}
 #ifdef TONE_MAPPING
 cl_ton = cl_dehors;
 #endif`)
-    .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cl_dehors;')
+    .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= max( cl_dehors, cl_rai );')
     // tout à fait dedans, le soleil ne compte plus : la carte d'ombre n'y est pas lue
-    .replace('receiveShadow CL_LU ) ? getShadow( directionalShadowMap', 'receiveShadow && cl_dehors > 0.0 CL_LU ) ? getShadow( directionalShadowMap') + `
+    .replace('receiveShadow CL_LU ) ? getShadow( directionalShadowMap', 'receiveShadow && max( cl_dehors, cl_rai ) > 0.0 CL_LU ) ? getShadow( directionalShadowMap') + `
 #if defined( RE_IndirectDiffuse )
 if ( cl_dehors < 1.0 ) {
   vec3 cl_l = vec3( 0.0 );
