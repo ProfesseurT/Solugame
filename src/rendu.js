@@ -48,13 +48,16 @@ void main() {
   c += ( lire( t, vUv + vec2( -1.0, 1.0 ) * uPas ) + lire( t, vUv + vec2( 1.0, 1.0 ) * uPas ) + lire( t, vUv + vec2( -1.0, -1.0 ) * uPas ) + lire( t, vUv + vec2( 1.0, -1.0 ) * uPas ) ) * 2.0;
   o = vec4( sqrt( c * ( uK.x / 12.0 ) + lire( tPlus, vUv ) * uK.y ), 1.0 );
 }`;
-// L'occlusion ambiante (palier ultra), à la moitié de la taille : la position de chaque pixel retrouvée d'après la
+// L'occlusion ambiante (sur ordinateur, dès le palier haut), à la moitié de la taille : la position de chaque pixel retrouvée d'après la
 // profondeur, sa normale d'après ses voisins (le plus proche de chaque côté : pas de fausse pente aux silhouettes), huit
 // points en spirale dans un rayon de 70 cm, tournés d'un pixel à l'autre ; ce qui dépasse du plan du pixel l'assombrit
 // (d'après son angle, et de moins en moins en s'éloignant). Elle s'efface au loin (de 30 à 55 m) : là-bas, un pixel est plus gros que le rayon.
 const OCCLUSION = TETE + `uniform sampler2D tProf;
 uniform vec2 uPas;
 uniform vec4 uCam; // tan(champ / 2) x rapport, tan(champ / 2), proche, loin
+uniform int uN; // (les points : 8, 14 au palier ultra)
+// (la profondeur part avec l'occlusion, sur deux octets : le flou ne traverse pas les arêtes)
+vec4 rendre( float ao, float z ) { float k = min( z / 60.0, 0.9999 ) * 255.0; return vec4( ao, floor( k ) / 255.0, fract( k ), 1.0 ); }
 // (chaque lecture au centre d'un pixel de la profondeur : lue à côté, un mur vu de biais se croirait caché par lui-même)
 vec3 pos( vec2 uv ) {
   ivec2 t = textureSize( tProf, 0 ), i = clamp( ivec2( uv * vec2( t ) ), ivec2( 0 ), t - 1 );
@@ -64,25 +67,27 @@ vec3 pos( vec2 uv ) {
 void main() {
   vec3 p = pos( vUv );
   float z = -p.z;
-  if ( z > 55.0 ) { o = vec4( 1.0 ); return; }
+  if ( z > 55.0 ) { o = rendre( 1.0, 60.0 ); return; }
   vec3 dx1 = pos( vUv + vec2( uPas.x, 0.0 ) ) - p, dx0 = p - pos( vUv - vec2( uPas.x, 0.0 ) );
   vec3 dy1 = pos( vUv + vec2( 0.0, uPas.y ) ) - p, dy0 = p - pos( vUv - vec2( 0.0, uPas.y ) );
   vec3 dx = abs( dx1.z ) < abs( dx0.z ) ? dx1 : dx0, dy = abs( dy1.z ) < abs( dy0.z ) ? dy1 : dy0;
   vec3 n = cross( dx, dy );
   // (au bord de l'image, le voisin est le pixel lui-même : pas de normale, pas d'occlusion plutôt qu'un pixel indéfini)
-  if ( dot( n, n ) < 1e-14 ) { o = vec4( 1.0 ); return; }
+  if ( dot( n, n ) < 1e-14 ) { o = rendre( 1.0, z ); return; }
   n = normalize( n );
   // (la marge : la profondeur d'un pixel anticrénelé est celle d'un de ses échantillons, pas de son centre ; sur une
   // surface vue de biais, l'écart suit sa pente)
   float marge = 0.015 + 0.3 * ( abs( dx.z ) + abs( dy.z ) );
   // 70 cm, en part de la hauteur de l'image ; tout près de la caméra (une cuve à un mètre), le rayon se resserre : huit
   // points sur un quart de l'écran ne faisaient que des taches
-  float rm = 0.7 * clamp( z / 6.0, 0.2, 1.0 );
+  float rm = 0.8 * clamp( z / 6.0, 0.2, 1.0 );
   float rayon = min( rm / ( z * uCam.y ) * 0.5, 0.07 );
-  float a = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
-  float s = 0.0;
-  for ( int i = 0; i < 8; i++ ) {
-    float k = ( float( i ) + 0.5 ) / 8.0, b = a + float( i ) * 2.39996;
+  // (seize angles, un carré de 4 x 4 pixels : exactement ce que le flou réunit ensuite, il ne reste aucun grain)
+  ivec2 g = ivec2( gl_FragCoord.xy ) & 3;
+  float a = float( ( ( ( g.x ^ g.y ) & 1 ) << 3 ) | ( ( g.y & 1 ) << 2 ) | ( ( ( g.x ^ g.y ) & 2 ) ) | ( ( g.y & 2 ) >> 1 ) ) * 0.3926991;
+  float s = 0.0, N = float( uN );
+  for ( int i = 0; i < uN; i++ ) {
+    float k = ( float( i ) + 0.5 ) / N, b = a + float( i ) * 2.39996;
     vec2 uv = vUv + vec2( cos( b ) * uCam.y / uCam.x, sin( b ) ) * ( rayon * sqrt( k ) );
     vec3 v = pos( uv ) - p;
     // (ce qui dépasse compte d'après son angle, et de moins en moins en s'éloignant : un tuyau à dix centimètres d'un mur,
@@ -91,14 +96,23 @@ void main() {
     float vv = dot( v, v ), f = max( 1.0 - vv / ( rm * rm * 1.3 ), 0.0 );
     s += max( dot( v, n ) - marge, 0.0 ) * inversesqrt( vv + 0.0004 ) * f * f;
   }
-  float ao = clamp( 1.0 - s * 0.45, 0.35, 1.0 );
-  o = vec4( mix( ao, 1.0, smoothstep( 30.0, 55.0, z ) ) );
+  float ao = clamp( 1.0 - s * 3.6 / N, 0.35, 1.0 );
+  o = rendre( mix( ao, 1.0, smoothstep( 30.0, 55.0, z ) ), z );
 }`;
-// (le grain de l'occlusion fondu : quatre lectures filtrées, chacune au coin de quatre pixels, un carré de 4 x 4 ; il est
-// décalé d'un demi-pixel, que le plein écran final rattrape)
+// (le grain de l'occlusion fondu : le carré de 4 x 4 pixels où chaque angle passe une fois ; un voisin d'une autre
+// profondeur ne compte pas : le coin d'un mur ne déteint pas sur ce qu'on voit derrière)
 const ADOUCIR = TETE + `uniform sampler2D t;
-uniform vec2 uPas;
-void main() { o = vec4( ( texture( t, vUv + vec2( -0.5, -0.5 ) * uPas ).r + texture( t, vUv + vec2( 1.5, -0.5 ) * uPas ).r + texture( t, vUv + vec2( -0.5, 1.5 ) * uPas ).r + texture( t, vUv + vec2( 1.5, 1.5 ) * uPas ).r ) * 0.25 ); }`;
+void main() {
+  ivec2 i = ivec2( gl_FragCoord.xy ), m = textureSize( t, 0 ) - 1;
+  vec3 c = texelFetch( t, i, 0 ).rgb;
+  float z = c.g * 255.0 + c.b, s = 0.0, w = 0.0;
+  for ( int y = -2; y < 2; y++ ) for ( int x = -2; x < 2; x++ ) {
+    vec3 v = texelFetch( t, clamp( i + ivec2( x, y ), ivec2( 0 ), m ), 0 ).rgb;
+    float k = max( 1.0 - abs( v.g * 255.0 + v.b - z ) / ( 0.6 + 0.05 * z ), 0.0 ) + 0.0001;
+    s += v.r * k; w += k;
+  }
+  o = vec4( s / w );
+}`;
 // Le plein écran final. uP : la force du halo, de l'occlusion, de la netteté, de la vignette ; uT : le contraste, la
 // saturation, l'heure dorée, la nuit. Tout à zéro (uT.y à 1) : l'image de la scène, telle quelle.
 const FINAL = TETE + `uniform sampler2D tScene;
@@ -114,7 +128,8 @@ void main() {
     vec3 v = texture( tScene, vUv + vec2( uPas.x, 0.0 ) ).rgb + texture( tScene, vUv - vec2( uPas.x, 0.0 ) ).rgb + texture( tScene, vUv + vec2( 0.0, uPas.y ) ).rgb + texture( tScene, vUv - vec2( 0.0, uPas.y ) ).rgb;
     c = clamp( c + clamp( c - v * 0.25, -0.08, 0.08 ) * uP.z, 0.0, 1.0 );
   }
-  if ( uP.y > 0.0 ) c *= mix( 1.0, texture( tOcc, vUv - uPas ).r, uP.y );
+  // (l'occlusion retient la lumière du ciel, pas celle du soleil : un point déjà très clair, au soleil, en perd moins)
+  if ( uP.y > 0.0 ) c *= mix( 1.0, texture( tOcc, vUv - uPas ).r, uP.y * ( 1.0 - 0.55 * smoothstep( 0.45, 0.9, max( c.r, max( c.g, c.b ) ) ) ) );
   if ( uP.x > 0.0 ) {
     // le halo s'ajoute « en écran » : une lumière déjà blanche ne brûle pas plus, son tour s'éclaire
     vec3 h = texture( tHalo, vUv ).rgb * uP.x; // (la racine de la lumière : des tons d'écran)
@@ -134,7 +149,8 @@ void main() {
 }`;
 
 // Ce que fait chaque niveau (QUALITES.post, qualite.js) : 0 rien (la scène droit au canevas, comme avant : aucun coût),
-// 1 le halo à trois niveaux, l'étalonnage et la vignette, 2 le halo à quatre niveaux et la netteté, 3 l'occlusion en plus.
+// 1 le halo à trois niveaux, l'étalonnage et la vignette, 2 le halo à quatre niveaux et la netteté (un téléphone au palier
+// haut), 3 ce qui lit la profondeur en plus (un ordinateur, dès le palier haut), 4 le même, plus fin (palier ultra).
 export class Rendu {
   // aa : le canevas a l'anticrénelage (MSAA 4x), la cible du palier ultra le prend aussi ; coupe : ?post=0 (essais)
   constructor(renderer, { aa = false, coupe = false } = {}) {
@@ -156,8 +172,8 @@ export class Rendu {
     this.mClair = mat(CLAIR, { t: { value: null }, uPas: v2(), uS: v2() });
     this.mReduire = mat(REDUIRE, { t: { value: null }, uPas: v2() });
     this.mMonter = mat(MONTER, { t: { value: null }, tPlus: { value: null }, uPas: v2(), uK: v2() });
-    this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() } });
-    this.mAdoucir = mat(ADOUCIR, { t: { value: null }, uPas: v2() });
+    this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() }, uN: { value: 8 } });
+    this.mAdoucir = mat(ADOUCIR, { t: { value: null } });
     this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
     this.copie = null; this.cible = null; this.bas = []; this.haut = []; this.occ = null; this.l = 0; this.h = 0; this.prof = false;
     this.taille = new THREE.Vector2();
@@ -193,7 +209,7 @@ export class Rendu {
     }
     const petite = (w, k) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(l / w)), Math.max(1, Math.round(h / w)), { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, format: k ? THREE.RedFormat : THREE.RGBAFormat });
     for (let i = 0, w = 4; i < 4; i++, w *= 2) { this.bas.push(petite(w)); if (i < 3) this.haut.push(petite(w)); }
-    if (prof) this.occ = [petite(2, true), petite(2, true)];
+    if (prof) this.occ = [petite(2), petite(2, true)];
   }
   liberer() {
     for (const c of [this.cible, this.copie, ...this.bas, ...this.haut, ...(this.occ || [])]) if (c) { c.depthTexture?.dispose(); c.dispose(); }
@@ -229,9 +245,9 @@ export class Rendu {
     }
     if (occlusion) {
       const u = this.mOcc.uniforms, t = Math.tan(camera.fov * Math.PI / 360);
-      u.tProf.value = this.cible.depthTexture; u.uPas.value.set(2 / l, 2 / h); u.uCam.value.set(t * camera.aspect, t, camera.near, camera.far);
+      u.tProf.value = this.cible.depthTexture; u.uPas.value.set(2 / l, 2 / h); u.uN.value = n >= 4 ? 14 : 8; u.uCam.value.set(t * camera.aspect, t, camera.near, camera.far);
       this.passe(this.mOcc, this.occ[0]);
-      const a = this.mAdoucir.uniforms; a.t.value = this.occ[0].texture; a.uPas.value.set(1 / this.occ[0].width, 1 / this.occ[0].height);
+      const a = this.mAdoucir.uniforms; a.t.value = this.occ[0].texture;
       this.passe(this.mAdoucir, this.occ[1]);
     }
     const u = this.mFinal.uniforms, ton = V.ton;

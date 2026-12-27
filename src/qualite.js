@@ -17,16 +17,16 @@ export const QUALITES = {
   // téléphone moyen : ombres 1024 filtrées à 4 lectures, recalculées une image sur deux
   moyen: { nom: 'moyen', ratioMax: 1.6, ratioMin: 0.75, ombres: 'pcf', ombreTaille: 1024, boite: 72, ombrePas: 2, herbe: 58, herbeN: 0.85, vigne: 55, parcelle: 75, brume: [90, 360], loin: 130, tache: 0.45, aniso: 2, persos: 140, post: 1 },
   // ordinateur ou téléphone puissant : ombres 2048 à chaque image (douces sur ordinateur), herbe jusqu'à 95 m
-  haut: { nom: 'haut', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 2048, boite: 96, ombrePas: 1, herbe: 95, herbeN: 1, vigne: 95, parcelle: 120, brume: [110, 430], loin: 200, tache: 0.36, aniso: 4, persos: 200, post: 2 },
+  haut: { nom: 'haut', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 2048, boite: 96, ombrePas: 1, herbe: 95, herbeN: 1, vigne: 95, parcelle: 120, brume: [110, 430], loin: 200, tache: 0.36, aniso: 4, persos: 200, post: 3 },
   // ordinateur qui a de la marge (24/12/2026 ; la sonde y monte toute seule, jamais sur téléphone) : la carte d'ombre deux
   // fois plus fine (4096, des texels de 2,9 cm au lieu de 4,7) sur un cadre plus large, tout affiché plus loin, le bruit
   // des matières filtré à 8, l'occlusion ambiante du post-traitement (rendu.js)
-  ultra: { nom: 'ultra', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 4096, boite: 120, ombrePas: 1, herbe: 125, herbeN: 1, vigne: 125, parcelle: 160, brume: [125, 480], loin: 260, tache: 0.36, aniso: 8, persos: 260, post: 3 },
+  ultra: { nom: 'ultra', ratioMax: 2, ratioMin: 1, ombres: 'soft', ombreTaille: 4096, boite: 120, ombrePas: 1, herbe: 125, herbeN: 1, vigne: 125, parcelle: 160, brume: [125, 480], loin: 260, tache: 0.36, aniso: 8, persos: 260, post: 4 },
 };
 // jusqu'où la caméra dessine dehors : là où la brume est pleine à toute hauteur (modeles.js), et un peu de marge
 export const boutDeVue = q => q.brume[1] * BRUME_PLEINE + 40;
 // post : le niveau du post-traitement (rendu.js) : 0 rien, 1 halo, étalonnage et vignette, 2 la netteté en plus, 3
-// l'occlusion ambiante en plus. Sur téléphone, le post-traitement ne sert qu'au palier haut (appliquer).
+// ce qui lit la profondeur en plus (l'occlusion ambiante...), 4 le même, plus fin. Sur téléphone, le post-traitement ne sert qu'au palier haut (appliquer).
 // (bas : les paliers sans carte d'ombre ni relief des matières, minimal et faible ; ce qui disait « au palier faible » le lit)
 const ORDRE_Q = ['minimal', 'faible', 'moyen', 'haut', 'ultra'], I_FAIBLE = 1;
 // un rendu logiciel (pas de carte graphique, ou son pilote refusé par le navigateur : SwiftShader, llvmpipe, « Basic Render
@@ -96,7 +96,8 @@ export class Paliers {
     monde.regler(q);
     this.c.regler(q);
     // (le post-traitement : sur téléphone, seulement au palier haut ; sa netteté suit le rapport de pixels)
-    this.c.rendu.regler(q.bas || (tactile && q.nom !== 'haut') ? QUALITES.faible : q); this.c.rendu.nettete(this.ratio, this.dpr);
+    // (post 3 et 4 lisent la profondeur : sur ordinateur seulement)
+    this.c.rendu.regler(q.bas || (tactile && q.nom !== 'haut') ? QUALITES.faible : tactile ? { ...q, post: 2 } : q); this.c.rendu.nettete(this.ratio, this.dpr);
     this.ratioMaxEff = Math.min(this.dpr, q.ratioMax);
     if (this.ratio > this.ratioMaxEff) this.changerRatio(this.ratioMaxEff);
   }
