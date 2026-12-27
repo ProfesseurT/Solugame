@@ -39,3 +39,5 @@ La maison du domaine (18/12/2026, maison.js) : `dedans` (entré par la chatière
 - **Jamais au même endroit** : `ou(C)` (la fin de son trajet), `prisePar`, `ceder` (deux fois et demie par seconde : elle s'en va si Mildiou arrive), `horsDeLautre` ; dans la maison, `versCoin` change de coin s'il y est ou y va.
 
 Banc `chatte` ; `QUI=chatte` au banc `chat-planche`. Le banc `chat` juge Mildiou seul (Esca endormie, `duo` coupé).
+
+(27/12/2026) L'ombre portée des deux chats s'arrête à 14 m de la caméra (`taches`), leur tache de contact continue : 8 000 triangles de moins par chat dans la vue du domaine.

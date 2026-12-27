@@ -38,7 +38,7 @@ Rend `{ lieux, reseau, groupes }`. `lieux` (devient `lieux.faubourgs`) : `maison
 
 ## Légèreté
 
-Par quartier : un groupe de près (le décor et son ombre, `porteurs` ; les détails, `lod` taille 0,10 ; les sols ; les fils) et une silhouette de loin (`lod` taille 0,42, un appel de dessin, sans ombre). Rien n'est animé dans ce module. Mesures : mesures.md.
+Par quartier : un groupe de près (le décor et son ombre, `porteurs` ; les détails, `lod` taille 0,10 ; les sols ; les fils) et une silhouette de loin (`lod` QUARTIER.taille, un appel de dessin, sans ombre). Rien n'est animé dans ce module. Mesures : mesures.md.
 
 ## Branchements
 

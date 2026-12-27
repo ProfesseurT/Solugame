@@ -38,7 +38,7 @@ const Z_REM = -36.8, Z_PAL = -36.3, PORTE = [0, 0.95, 0.36];
 const NIDS = [[-86, -38.6, -79.3, -37.6], [-81, -42.9, -78.6, -42.1]];
 const PERCHES = [[-84.4, 0.79, -34.93], [-83.2, 0.79, -34.93], [-82.3, 0.79, -34.93], [-81.2, 1.11, -33.5], [-79.4, 1.11, -33.5], [-77.6, 1.11, -33.5],
   [-77, 1.43, -44.8], [-77, 1.43, -43.3], [-76.35, 6.25, -44.5], [-76.35, 6.25, -41.2]];
-const CHEMINEE = [[-95.37, 13.95, -64], [-95.03, 13.95, -64]];
+const CHEMINEE = [[-95.37, 14.78, -66], [-95.03, 14.78, -66]];
 // (le parvis rangé pour les portes ouvertes, mission 4 : ni la remorque ni le chantier des barriques ; le muret, le toit)
 const PERCHES_FETE = PERCHES.filter((P, i) => i >= 3 && i !== 6 && i !== 7);
 

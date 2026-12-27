@@ -312,8 +312,8 @@ class Palissage extends Travail {
     // le fil du haut, un ruban de deux faces, réécrit quand il bouge
     const n = 4 * PA.seg + 1, geo = new THREE.BufferGeometry(), I = [];
     this.pf = new Float32Array(n * 4 * 3); geo.setAttribute('position', new THREE.BufferAttribute(this.pf, 3).setUsage(THREE.DynamicDrawUsage));
-    for (let i = 0; i < n - 1; i++) { const a = i * 4; I.push(a, a + 1, a + 5, a, a + 5, a + 4, a + 2, a + 3, a + 7, a + 2, a + 7, a + 6); }
-    geo.setIndex(I); this.fm = new THREE.Mesh(geo, nue(0xc3cad2)); this.fm.material.side = THREE.DoubleSide; this.fm.frustumCulled = false; g.add(this.fm);
+    for (let i = 0; i < n - 1; i++) { const a = i * 4; for (const b of [a, a + 2]) I.push(b, b + 1, b + 5, b, b + 5, b + 4, b, b + 5, b + 1, b, b + 4, b + 5); } // (les deux faces dans la forme : une matière à deux faces aurait son propre programme, compilé en pleine partie)
+    geo.setIndex(I); this.fm = new THREE.Mesh(geo, nue(0xc3cad2)); this.fm.frustumCulled = false; g.add(this.fm);
     this.masse = new THREE.Group(); this.masse.matrixAutoUpdate = true;
     const mm = maille(compacter(fusion([C(0.018, 0.02, 0.85, 6, '#8a6a4c', 0, 0, 0.425, 'z'), B(0.2, 0.1, 0.1, '#4a4a50', 0, 0, 0.86), B(0.21, 0.08, 0.08, '#5d5d64', 0, 0, 0.86)])), false); mm.updateMatrix();
     this.masse.add(mm); this.masse.visible = false; g.add(this.masse);

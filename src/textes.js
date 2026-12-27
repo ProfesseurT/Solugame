@@ -119,6 +119,18 @@ export const CONSIGNE_RETOUR = 'Tout est fait dehors. La suite se passe dans Vit
 // la nuit, l'écran Tournée : les clients sont fermés (outils.js : HORAIRES)
 export const CONSIGNE_NUIT = 'Il fait nuit : les clients sont fermés. La tournée reprend demain matin, dès 7 h.';
 
+// la maison : ce que font le lit et le canapé (dit une fois, en entrant), pourquoi on ne s'assoit pas maintenant (main.js : refusCanape)
+const reposTxt = txt => [{ qui: '', txt }];
+export const REPOS = {
+  premiere: reposTxt('Chez moi. Au lit, je me réveille à 7 h le lendemain. Sur le canapé, je me relève trois heures après.'),
+  pose: h => reposTxt(`Je me pose un moment. Debout à ${h}.`),
+  appel: reposTxt('Pas maintenant : je suis au téléphone.'),
+  livraison: reposTxt('Pas le canapé maintenant : un client attend ses cartons. Trois heures de plus, et je suis en retard.'),
+  enCours: reposTxt('Pas le canapé maintenant : je finis d\'abord ce que j\'ai commencé.'),
+  jourJ: reposTxt('Pas le temps de m\'asseoir : les portes ouvertes, c\'est aujourd\'hui, jusqu\'à 21 h.'),
+  veille: reposTxt('Pas le temps de m\'asseoir : demain, ce sont les portes ouvertes, et la cour n\'est pas prête.'),
+  demain: reposTxt('Trop tard pour le canapé : demain, ce sont les portes ouvertes. Au lit !'),
+};
 export const DIALOGUES = {
   intro: [{ qui: '', txt: '17 h 40. La journée n\'est pas finie.' }],
   appel: {
@@ -3157,6 +3169,21 @@ export const EGLISE = {
    reste de place, son arrêt dans l'écran Tournée du bureau, le bon de livraison signé au doigt, la facture dans Vitisoft
    (Factur-X, puis l'envoi de la facture électronique : ce que disent déjà les textes de la tournée). Ce qu'on dit du produit : rien de plus
    que la tournée. Ce que disent les prospects en livraison : leur fiche (RESTAURATEURS, livraison), sinon ces mots-ci. */
+// Le dernier recours (main.js : secourir) : le véhicule coincé, remis sur la route derrière un fondu. Attelé, aux heures du
+// domaine, Marc est venu donner un coup de main ; sinon, on s'en est sorti tout seul.
+export const SECOURS = {
+  marc: [
+    { qui: 'Marc', txt: 'Voilà, je t\'ai dégagé l\'attelage. Tu peux repartir.' },
+    { qui: 'Marc', txt: 'À deux, ça passe. La remorque est droite derrière toi.' },
+    { qui: 'Marc', txt: 'C\'est étroit, ici ! Je t\'ai remis dans l\'axe, tu peux y aller.' },
+    { qui: 'Marc', txt: 'Avec une remorque, le demi-tour, c\'est toute une histoire. Allez, la route est à toi.' },
+  ],
+  seul: [
+    { qui: '', txt: 'En manœuvrant doucement, c\'est passé. Me revoilà sur la route.' },
+    { qui: '', txt: 'Un peu en avant, un peu en arrière... C\'est dégagé.' },
+    { qui: '', txt: 'Ouf, plus rien ne coince. On repart.' },
+  ],
+};
 export const HORS = {
   // le bureau : la commande signée, ses cartons au chai
   signee: c => `${c.nom} a signé la commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} à livrer, ils vous attendent au chai.`,

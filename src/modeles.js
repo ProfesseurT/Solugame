@@ -1587,11 +1587,12 @@ export function definirInterieur(boites) {
   // (b.vie : une maison habitée, maison.js. La lumière y a du modelé (chaque source éclaire les faces tournées vers elle), le
   // jour entre par les fenêtres (jours : [x, y, z] juste derrière chaque vitre, éteintes avec la nuit, cl_nuitL), chaque pièce
   // a son interrupteur (bit : son rang dans la partie entière de uLampes, que maison.js écrit tant qu'on voit l'intérieur) et
+  // (une lampe de la pièce d'à côté, vue par une grande baie : son propre interrupteur en cinquième valeur)
   // le feu de la cheminée danse (feu : [x, y, z], sa force dans la partie décimale de uLampes). Aucun uniforme de plus.)
   const vie = b => {
     const src = (p, col, k, por) => `{ vec3 d = ${v(p.slice(0, 3))} - cl_pm; float q = dot( d, d ); cl_a += ${col} * ( ${k} / ( 1.0 + q * ${f(por)} ) * ( 0.4 + 0.6 * max( dot( cl_n, d ) * inversesqrt( q + 0.0001 ), 0.0 ) ) ); }`;
     const de = q => `float cl_on = step( 0.5, mod( floor( uLampes / ${(2 ** q.bit).toFixed(1)} ), 2.0 ) ); `
-      + (q.lampes || []).map(p => src(p, v(b.couleur), `cl_on * ${f(p[3] ?? b.force ?? 1.2)}`, b.portee ?? 0.4)).join(' ')
+      + (q.lampes || []).map(p => src(p, v(b.couleur), `${p[4] === undefined ? 'cl_on' : `step( 0.5, mod( floor( uLampes / ${(2 ** p[4]).toFixed(1)} ), 2.0 ) )`} * ${f(p[3] ?? b.force ?? 1.2)}`, b.portee ?? 0.4)).join(' ')
       + (q.jours || []).map(p => src(p, v(b.jour), `cl_j * ${f(p[3] ?? 1)}`, b.porteeJ ?? 0.22)).join(' ')
       + (q.feu ? src(q.feu, 'vec3( 1.0, 0.5, 0.2 )', `fract( uLampes ) * ${f(q.feu[3] ?? 1.6)}`, 0.3) : '')
       + ` cl_a += ${v(b.couleur)} * ( cl_on * ${f(b.rebond ?? 0.1)} );`;
