@@ -20,6 +20,7 @@
 // quartier a le sien (hasard(2312)) ; ses collisions sont posées une fois les herbes semées, les herbes de ses maisons, de
 // ses murs et de ses rues réduites à rien. Ce qu'on renverse (poubelles, boîtes aux lettres, poteaux, réverbères :
 // mobilier.js) est au rang 4 du registre, après la rue du Chevet : aucun numéro d'une partie enregistrée ne bouge.
+import { blanchir } from './blancs.js';
 import * as THREE from 'three';
 import { B, C, S, toit, teinter, T, poser, lignesFil } from './modeles.js';
 import { renversable, lier } from './mobilier.js';
@@ -351,7 +352,8 @@ export function construireVieuxBourg(K) {
     { id: 'etroite', x: 182.0, z: -53.8, w: 6.4, d: 6.0, h: 10.8, rot: -PI2, etages: 4, h0: 3.2, nf: 2, porte: 0, toit: 'pignon', ht: 4.4, mur: TUF, volets: '#6b7f99', porteC: '#7a2a24', mit: { g: true, d: true }, seuil: 0.3, ardoise: ARD3 },
     { id: 'moellons-chevet', jard: '#b5527a', x: 182.0, z: -46.8, w: 7.6, d: 6.0, h: 7.8, rot: -PI2, etages: 3, h0: 3.2, nf: 3, porte: 1, toit: 'pans', ht: 4.4, mur: MOELLONS[2], chaines: true, volets: '#7a8f6a', porteC: '#5b3a2a', luc: [0], mit: { g: true }, seuil: 0.3, lanterne: 1.3, souches: [[3.4, 0, 0.7, 1.2]] },
   ];
-  for (const m of MAISONS) {
+  for (const m0 of MAISONS) {
+    const m = blanchir(m0, m0.x, m0.z, m0.id); // (les maisons blanches : blancs.js)
     const [x0, z0, x1, z1] = batir(m, K, rnd);
     const E = m.toit === 'pignon' ? m.w / 2 : m.d / 2;
     plan.push({ t: 'b', x0, z0, x1, z1 });

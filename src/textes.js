@@ -3131,6 +3131,16 @@ export const JOURNEES = {
   affiche: { titre: ['PORTES', 'OUVERTES', 'DE NOËL'], domaine: D.maj, heures: 'de 10 h à 21 h', lignes: ['Dégustation du Clos 2025', 'Buffet de La Table de Clémence', 'Bal à la tombée de la nuit', 'Entrée libre'], mention: ['L\'abus d\'alcool est dangereux pour la santé.', 'À consommer avec modération.'] },
 };
 
+// (la cave de tuffeau, aux Caves-Blanches ; caves.js) Un usage bien connu du pays : la pierre tirée du coteau a servi à
+// bâtir, le creux a servi de cave. Aucun chiffre, aucune date, aucune température.
+export const CAVES = {
+  nom: 'La cave de tuffeau', sous: 'Les Caves-Blanches',
+  etiquettes: { entrer: 'Entrer dans la cave', sortir: 'Sortir', lire: 'Lire la pierre' },
+  entree: 'La porte se referme. Il fait frais, tout devient calme ; ça sent la pierre et le bois.',
+  gravure: ['Ici, la pierre a d\'abord bâti', 'les maisons. Le creux qu\'elle', 'a laissé garde le vin.'],
+  phrase: 'Gravé dans la pierre : « Ici, la pierre a d\'abord bâti les maisons. Le creux qu\'elle a laissé garde le vin. »',
+};
+
 /* L'église Saint-Vincent du bourg (eglise.js ; Teddy, 01/12/2026 : « je veux me retrouver dans une eglise de Loire
    atlantique majestueuse et authentique »). Rien ici ne touche à un produit. La paroisse, ses clochers voisins, les noms de
    la plaque aux morts, les horaires des messes et ceux qui viennent à l'église sont inventés. Saint Vincent, diacre et

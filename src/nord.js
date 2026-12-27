@@ -16,6 +16,7 @@
 // lod.js), ses collisions posées une fois les herbes semées, ce qu'on renverse (mobilier.js, rang 10), la mini-carte, ses
 // rues dans le réseau, ses voitures garées (main.js), ses flaques de lumière (monde.js), ses fenêtres et ses habitants
 // (habitants.js : quartiers), ses vélos (monde.js, garerVelos), ses repères (lieux.reperes : l'appli GPS).
+import { blanchir } from './blancs.js';
 import * as THREE from 'three';
 import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
@@ -127,6 +128,7 @@ export function construireNord(K) {
   // un logis posé dans le monde : (x, z) son centre, rot (0 : la façade vers +z, le sud), y son rez-de-chaussée ; sa boîte
   // (elle compte pour la caméra), son ombre de contact, la mini-carte, ses fenêtres éteintes (habitants.js)
   const poserLogis = (o, x, z, rot, y, id) => {
+    o = blanchir(o, x, z, id); // (les maisons blanches : blancs.js)
     const m = logis(o, rr), t = Math.abs(Math.sin(rot)) > 0.5, ex = (t ? o.d : o.w) / 2, ez = (t ? o.w : o.d) / 2;
     for (const [src, dst] of [[m.G, H.G], [m.D, H.D], [m.LO, H.LO]]) for (const g of src) { if (rot) tournerY(g, rot); deplacer(g, x, y, z); dst.push(g); }
     boite(x - ex, z - ez, x + ex, z + ez, true);

@@ -47,3 +47,5 @@ relief.js (`COTEAU`, `CLOS`, `dansCoteau`, `aHameau`, `COURS`, `chausseeH` ; une
 
 (27/12/2026) Le Clos n'est plus une impasse : la raquette s'ouvre au nord sur la rue des Merisiers (nord.js), qui revient sur la route de la Garenne. La bordure et la haie du nord coupées, le banc décalé (`lieux.clos.banc`, lu par habitants.js), le lampadaire de la raquette au nord-est, la plaque « Rue des Pampres », le panneau de voie sans issue retiré ; le registre ne bouge pas (33 objets).
 (27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque hameau, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).
+
+(27/12/2026) Le premier portail de la cour des caves s'ouvre : `lieux.coteau.visite` ({ x, y, front }), son portail et sa galerie bâtis par caves.js ; ici, sa plaque et son ombre. `poserLogis` passe par `blanchir` (blancs.js : les maisons blanches).

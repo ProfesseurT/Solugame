@@ -20,6 +20,7 @@
 // construireIlot(K) (monde.js, après le nord de la ville) : les outils de faubourgs.js (outilsQuartier), son propre tirage au
 // sort, ce qu'on renverse au rang 13 du registre. Tout est à y = 0. Rend { lieux (lieux.ilot), reseau, groupes }.
 // VieIlot (main.js, après les habitants) : les baies de la médiathèque éclairées à ses heures, les guirlandes de la place.
+import { blanchir } from './blancs.js';
 import * as THREE from 'three';
 import { B, C, S, teinter, fusion, deplacer, tournerY, T } from './modeles.js';
 import { Atelier } from './engins.js';
@@ -158,6 +159,7 @@ export function construireIlot(K) {
      { f, u, y, bal: [longueur, avancée] ou null, fleurs }), pans (des pans de bois : [y0, y1]), baies (de grandes baies de
      tuffeau : { f, u, l, h, y (leur appui), porte, k (la case de l'intérieur peint) }), plus(pose, m, q). */
   const batir = (o, x, z, rot, id, y = 0) => {
+    o = blanchir(o, x, z, id); // (les maisons blanches : blancs.js)
     const { w, d } = o, m = logis({ ...o, ...(o.croup ? { toitG: croupes } : {}) }, rr), zF = d / 2;
     const pose = (f, gs, dd = []) => { const a = ANG[f], dx = f === 'E' ? w / 2 : f === 'O' ? -w / 2 : 0, dz = f === 'S' ? zF : f === 'N' ? -zF : 0; for (const [l, dest] of [[gs, m.G], [dd, m.D]]) for (const g of l) { if (a) tournerY(g, a); deplacer(g, dx, 0, dz); dest.push(g); } };
     for (const yb of o.bandes || []) { for (const f of ['S', 'N']) pose(f, [B(w + 0.08, 0.16, 0.1, APPUI, 0, yb, 0.04)]); for (const f of ['E', 'O']) pose(f, [B(d + 0.08, 0.16, 0.1, APPUI, 0, yb, 0.04)]); }
