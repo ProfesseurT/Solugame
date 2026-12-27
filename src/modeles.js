@@ -1872,13 +1872,6 @@ export function compacter(g) {
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
 // pieces, relief, nuit, vie }].
-// (28/12/2026) chai : la halle du chai et son bureau (chai-interieur.js, qui donne ces nombres). Le jour y vient du dehors tel
-// qu'il est, d'après les lumières de la scène (l'heure, le temps qu'il fait, la nuit : aucun uniforme de plus).
-//   porte { x, y0, y1, z0, z1 } : une ouverture à l'ouest par où entre le vrai soleil : son rayon, au bord de plus en plus
-//     flou, coupé par la carte d'ombre (les vantaux, le véhicule, les gens y font leur ombre) ;
-//   rais : pareil, sans la carte d'ombre (les fenêtres, bouchées dans le volume du bâtiment ; meneau : leur croisée) ;
-//   ciel [{ min, max, n, k, p }] : le ciel par une ouverture (sa plus proche partie éclaire, et de face, n) ;
-//   rebond [x, y, z, k] : le soleil renvoyé par le sol ; lampes : des suspensions à abat-jour (un cône) ; fond : ce qui reste.
 export function definirInterieur(boites) {
   const C = THREE.ShaderChunk, v = p => `vec3(${p.map(n => n.toFixed(2)).join(', ')})`, f = n => n.toFixed(3);
   // (une boîte peut avoir une forme : une expression GLSL de cl_pm, la distance au volume, négative dedans, calculée
@@ -1910,6 +1903,13 @@ export function definirInterieur(boites) {
     ${pieces.join('\n    else ')}
     cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * cl_r + cl_a;`;
   };
+  // (28/12/2026) chai : la halle du chai et son bureau (chai-interieur.js, qui donne ces nombres). Le jour y vient du dehors tel
+  // qu'il est, d'après les lumières de la scène (l'heure, le temps qu'il fait, la nuit : aucun uniforme de plus).
+  //   porte { x, y0, y1, z0, z1 } : une ouverture à l'ouest par où entre le vrai soleil : son rayon, au bord de plus en plus
+  //     flou, coupé par la carte d'ombre (les vantaux, le véhicule, les gens y font leur ombre) ;
+  //   rais : pareil, sans la carte d'ombre (les fenêtres, bouchées dans le volume du bâtiment ; meneau : leur croisée) ;
+  //   ciel [{ min, max, n, k, p }] : le ciel par une ouverture (sa plus proche partie éclaire, et de face, n) ;
+  //   rebond [x, y, z, k] : le soleil renvoyé par le sol ; lampes : des suspensions à abat-jour (un cône) ; fond : ce qui reste.
   const S0 = SOLEIL, n0 = -1 / S0.x;
   // la tache de soleil d'une ouverture : le point remonté vers le soleil jusqu'au plan de l'ouverture (x = o.x)
   const rai = o => `{ float t = max( cl_pm.x - ${f(o.x)}, 0.0 ) * ${f(n0)}, w = 0.015 + 0.016 * t; vec2 q = cl_pm.yz + t * vec2( ${f(S0.y)}, ${f(S0.z)} ); float m = smoothstep( ${f(o.z0)} - w, ${f(o.z0)} + w, q.y ) * ( 1.0 - smoothstep( ${f(o.z1)} - w, ${f(o.z1)} + w, q.y ) ) * smoothstep( ${f(o.y0)} - w, ${f(o.y0)} + w, q.x ) * ( 1.0 - smoothstep( ${f(o.y1)} - w, ${f(o.y1)} + w, q.x ) );${o.meneau ? ` m *= 1.0 - clamp( 0.05 / ( w + 0.03 ), 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.03 + w, abs( q.y - ${f((o.z0 + o.z1) / 2)} ) ) );` : ''}`;
@@ -1952,7 +1952,7 @@ ${tab('cl_cL', b.lampes)}
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = boites.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
-  const relief = boites.some(b => b.relief || b.vie || b.chai) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
+  const relief = boites.some(b => b.relief || b.vie) ? 'vec3 cl_n = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz; float cl_r = 0.86 + 0.1 * cl_n.y + 0.05 * cl_n.x - 0.03 * cl_n.z;' : '';
   C.lights_fragment_begin = C.lights_fragment_begin
     .replace('vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
 #define CL_INTERIEUR

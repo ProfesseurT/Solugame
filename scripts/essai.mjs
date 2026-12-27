@@ -14468,13 +14468,13 @@ if (scenario === 'chaidedans') {
   const neuf = await ev(d => {
     CL.jouer(); CL.step(30); const M = CL.monde, h = M.halleChai, C = h.constructor;
     if (d === 'plan') { const m = h.material.clone(); m.color.setRGB(0.4, 0.6, 1); m.onBeforeCompile = h.material.onBeforeCompile; m.customProgramCacheKey = h.material.customProgramCacheKey; const q = new C(h.geometry, m); q.receiveShadow = true; q.rotation.y = 3e-6; q.updateMatrix(); h.add(q); }
-    if (d === 'grain') { const a = h.geometry.attributes.aMat; for (let i = 0; i < a.count; i++) if (a.array[i] === 251 || a.array[i] === 252) a.array[i] = 3; a.needsUpdate = true; }
+    if (d === 'grain') { const a = h.geometry.attributes.aMat; for (let i = 0; i < a.count; i++) if (a.array[i] === 251 || a.array[i] === 252) a.array[i] = 3; a.needsUpdate = true; CL.scene.traverse(o => { const m = o.material; if (m && m !== h.material && m.customProgramCacheKey && /^cl-attr-n/.test(m.customProgramCacheKey()) && !m.flatShading) h.material = m; }); } // (la matière du terrain : celle du chai n'a pas d'asphalte)
     if (d === 'passage') CL.col.boite(-71.5, -51.5, -70.8, -50.8);
     if (d === 'cout') for (let i = 0; i < 6; i++) h.add(new C(h.geometry, h.material));
     window.__lum = () => { const gl = CL.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H, b = new Uint8Array(n * 4); CL.renderer.render(CL.scene, CL.camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); const l = new Uint8Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) l[i] = (0.2126 * b[j] + 0.7152 * b[j + 1] + 0.0722 * b[j + 2] + 0.5) | 0; return l; };
     // (les personnages, les bêtes et la poussière cachés : ce sont les surfaces qu'on mesure)
     window.__pose = (v, min, pas = 160) => { CL.photo(); CL.jeu.minutes = min; CL.teleporter(-70, v[2] < -59.6 ? -53 : v[7] || -52, 0); CL.step(pas); if (v[2] < -59.6) M.interieurBureau.visible = true; CL.photo(...v.slice(0, 6)); CL.step(0); if (v[2] < -59.6) M.interieurBureau.visible = true; CL.scene.traverse(o => { if (o.isSkinnedMesh) o.visible = false; }); if (CL.particules && CL.particules.grains) CL.particules.grains.visible = false; if (M.lueursChai) M.lueursChai.visible = false; CL.renderer.shadowMap.needsUpdate = true; CL.renderer.render(CL.scene, CL.camera); };
-    return !!M.lueursChai;
+    return !!h.userData.lueurs;
   }, DEFAUT);
   const VUES = { nord: [-70.6, 1.65, -55, -70.4, 1.35, -40], sud: [-70.4, 1.65, -44.8, -70.2, 1.3, -60], cuves: [-69.6, 1.65, -53, -65.6, 1.6, -47], fond: [-70.6, 4.6, -40.6, -70.8, 1, -50.5], bureau: [-71.7, 2.3, -64.2, -75, 0.9, -60.6], 'bureau, l\'autre coin': [-75.3, 1.75, -60.2, -72, 0.95, -64] };
   // 1. les faces confondues

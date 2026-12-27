@@ -1591,7 +1591,7 @@ export function* construireMonde(scene, col, opts) {
     halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // (le soleil n'y entre que par la porte et les fenêtres : definirInterieur, chai)
     halle.add(H9.ecrits, H9.luit); scene.add(halle);
     o.halle = halle; // dessiné seulement de près, porte ouverte, ou quand on est dedans (main.js)
-    o.cuve = H9.cuve; o.lueurs = H9.luit;
+    o.cuve = H9.cuve; halle.userData.lueurs = H9.luit; // (chai.js : majLueurs)
     for (const [x0, z0, x1, z1, haut] of H9.boites) { const b = col.boite(x0, z0, x1, z1); if (haut) b.haut = true; } // ce qui arrête
     // la grande porte : deux vantaux de planches sur leurs gonds, qui s'ouvrent vers la cour (main.js les anime)
     const vantail = s => {
@@ -5986,5 +5986,5 @@ export function* construireMonde(scene, col, opts) {
   }
 
   activerDalles(); // le monde est construit : les pieds et les roues se posent désormais sur les dalles (relief.js)
-  return { cave: caves.visite, ciel, panorama: leCiel.panorama, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, lueursChai: chai.lueurs, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
+  return { cave: caves.visite, ciel, panorama: leCiel.panorama, soleil: soleilL, hemi, carte, plan, lieux, noel, hiver, repeindreDomaine: r => atlas.repeindre(r), panneaux: [enseignes], regler, maj, ombres, nuit, porteBureau: chai.porte, interieurBureau: chai.interieur, portableBureau: chai.portable, decorPortes: DECOR4.maillages, parvis4: PARVIS4, porteChai: chai.porteChai, halleChai: chai.halle, moulin, vignes, traiter, retraiter, tailler, ligne, porteSolu: za.porteSolu, toitSolu: za.toitSolu, interieurSolu: za.interieurSolu, vitresSolu: za.vitresSolu, tunnel, eglise, cooperative };
 }
