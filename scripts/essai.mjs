@@ -5920,8 +5920,12 @@ if (scenario === 'budget') {
     // textures 93,7 -> 96,8 (l'atlas des enseignes : les panneaux), tampons 131 -> 137 (à l'accueil 88 -> 93), 2 374 -> 2 566 k
     // sommets, 66 programmes comme avant. Remontés à la marge du banc où la mesure y touchait ; deux vues neuves.
     // Les allocations : huit mesures avant, 237 à 286 Ko ; huit après, 236 à 370, les mêmes fonctions en tête : 300 -> 380.)
-    moyen: { vues: [[241, 680], [315, 1062], [267, 1180], [210, 1125], [256, 1092], [349, 1575], [189, 749], [257, 921], [248, 1121], [344, 1072], [127, 541], [434, 1775], [214, 768], [187, 899], [160, 699], [303, 1286], [113, 596], [269, 971], [222, 768], [190, 689], [131, 477], [113, 310], [78, 282]], geoMo: 130, texMo: 104, tasMo: 88, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2770, programmes: 68, koImage: 380, construction: 12000 },
-    faible: { vues: [[107, 355], [146, 599], [133, 512], [94, 437], [144, 511], [132, 629], [101, 314], [132, 467], [108, 602], [113, 389], [61, 231], [199, 860], [111, 331], [92, 342], [77, 263], [169, 718], [59, 228], [155, 605], [101, 365], [110, 330], [48, 205], [84, 204], [55, 184]], geoMo: 130, texMo: 100, tasMo: 88, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2770, programmes: 59, koImage: 260, construction: 12000 },
+    // (27/12/2026, les nationales, les Caves, la mission 6, le chai refait, le manège. Avant le manège : textures 104,6 et
+    // 100,6 Mo, 70 et 60 programmes (deux pour le chai) ; le manège : 3,8 Mo, un programme (ses ampoules), la place
+    // 195/1054 -> 207/1182 au palier moyen, 88/391 -> 96/459 au faible, 88 k sommets. Remontés une seule fois : la place, les
+    // textures, le tas, les sommets, les programmes.)
+    moyen: { vues: [[241, 680], [315, 1062], [267, 1180], [232, 1325], [256, 1092], [349, 1575], [189, 749], [257, 921], [248, 1121], [344, 1072], [127, 541], [434, 1775], [214, 768], [187, 899], [160, 699], [303, 1286], [113, 596], [269, 971], [222, 768], [190, 689], [131, 477], [113, 310], [78, 282]], geoMo: 130, texMo: 112, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2850, programmes: 72, koImage: 380, construction: 12000 },
+    faible: { vues: [[107, 355], [146, 599], [133, 512], [108, 515], [144, 511], [132, 629], [101, 314], [132, 467], [108, 602], [113, 389], [61, 231], [199, 860], [111, 331], [92, 342], [77, 263], [169, 718], [59, 228], [155, 605], [101, 365], [110, 330], [48, 205], [84, 204], [55, 184]], geoMo: 130, texMo: 108, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 101, sommetsK: 2850, programmes: 62, koImage: 260, construction: 12000 },
   };
   // (28/12/2026, l'intérieur du chai refait : 60 000 sommets, 4 Mo de textures et 2 Mo de tampons de plus ; .claude/rules/chai.md)
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
