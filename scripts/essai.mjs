@@ -15825,6 +15825,9 @@ if (scenario === 'embouteillage') {
       log.push([`la ligne tourne : ${plans.size} vues, ${max} bouteilles à la fois ; une bouteille mal bouchée arrive, dans l'image (${S.x.toFixed(2)}, ${S.y.toFixed(2)}), « ${M.etiquetteJeu.t} »`, b && plans.size === 5 && max > 60 && Math.abs(S.x) < 0.8 && Math.abs(S.y) < 0.75 && M.etiquetteJeu.t === 'La retirer !']);
     });
     await ev(() => CL.bench(1)); await capture('embouteillage-sortie');
+    // (le tuyau, de la vanne de la cuve au camion : vu de la halle, puis de la cour)
+    for (const [n, v] of [['halle', [-71.5, 3.2, -44.5, -68, 0.4, -53]], ['cour', [-84, 4.5, -44, -74, 0.5, -53]]]) { await ev(v => { CL.photo(...v); CL.bench(1); }, v); await capture('embouteillage-tuyau-' + n); await ev(() => CL.photo()); }
+    ok(await ev(() => CL.monde.porteChai.k > 0.9), 'le tuyau passe par la grande porte ouverte');
     await jouer((J, M, L, T, E, log) => {
       let n = 0; T.jusqua(() => { if (M.jeu && (n = n + 1) % 40 === 0) CL.agir(); return M.faite && !M.occupe; }, 60 * 120); CL.step(20); const dm = J.minutes - M06;
       const libre = []; for (let z = -52; z <= -10; z += 2) if (CL.col.bloque(-90, z, 1.2)) libre.push(z);
