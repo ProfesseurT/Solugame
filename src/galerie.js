@@ -85,7 +85,7 @@ export class Galerie {
   /* à chaque image */
   maj(dt, ego, ici) {
     const c = this.c, E = this.E, S = this.S; this.t += dt; const salle = ici ? salleDe(ego.x, ego.z) : null, noir = salle === 'secrete' || salle === 'goutte' || salle === 'tresor';
-    S.torche = noir; S.tresor = E.e >= 4; const j = c.jeu.joueur; if (noir !== this.noir) { this.noir = noir; if (!c.jeu.auVolant) j.telephone = noir; if (noir && !this.dit.dedans && E.e < 5) { this.dit.dedans = true; c.hud.dire(TX.dedans); } }
+    S.torche = noir; S.tresor = E.e >= 4; if (noir !== this.noir) { this.noir = noir; if (noir && !this.dit.dedans && E.e < 5) { this.dit.dedans = true; c.hud.dire(TX.dedans); } }
     for (let i = 0; i < 4; i++) if (this.k[i] !== this.but[i]) { this.k[i] += Math.sign(this.but[i] - this.k[i]) * Math.min(Math.abs(this.but[i] - this.k[i]), dt * 3); this.pierres[i].position.z = ZM - 0.1 + 0.16 * lisse(this.k[i]); }
     if (this.bati && ici) {
       const bg = E.e >= 3 ? 1 : 0; if (this.kG !== bg) { this.kG = borne(this.kG + dt * 0.55, 0, 1); this.gr.position.y = YS + 2.3 * lisse(this.kG); if (this.kG === 1) this.bGrille.fantome = true; }

@@ -3177,7 +3177,7 @@ function miseAJour(dt) {
   ctrl.aPied = !jeu.auVolant && !gestes.actif; joueur.sauteur = !jeu.auVolant && !jeu.dedans && !chariots.tenu;
   if (gestes.actif && (joueur.air > 0 || joueur.franch || joueur.enVol || joueur.bondT > 0)) joueur.poser();
   lireEntrees();
-  joueur.telephone = tel.ouvert; // le personnage lève son téléphone quand on l'ouvre
+  joueur.telephone = tel.ouvert || !!souterrain.galerie.noir; // (dans la galerie murée, il s'en éclaire : galerie.js) le personnage lève son téléphone quand on l'ouvre
   if (maison.auPoste) maison.avant(); else bureau.avant(); // assis au portable : les mains sur le clavier ; après un appel passé depuis le portable, on y revient
   if (gestes.actif) {
     // un geste se joue (monter, descendre, porter les cartons) : il mène le personnage ; le véhicule reste à l'arrêt.

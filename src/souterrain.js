@@ -12,10 +12,10 @@ import * as THREE from 'three';
 import { B, C, T, MAT, MAT_SOL, UNI, teinter, indexer, fusion } from './modeles.js';
 import { Atelier } from './engins.js';
 import { etage, creuser, zLevee, frontS, LEVEE } from './relief.js';
-import { XP, YS, ZF, HAUT, EMPRISE, POINTS, SALLES, TOUR, XE, XO, zQ, creux, pente, voute, salleDe, glsl, CL_SRC, roche, net } from './souterrain-plan.js';
+import { XP, YS, ZF, HAUT, EMPRISE, POINTS, SALLES, TOUR, XE, XO, zQ, creux, pente, voute, salleDe, glsl, roche, net } from './souterrain-plan.js';
 import { borne, lisse, angle, amortir as lisser } from './outils.js';
 import { lod, QUARTIER } from './lod.js';
-import { decorer } from './souterrain-decor.js';
+import { decorer, temoin } from './souterrain-decor.js';
 import { VieSouterrain } from './souterrain-vie.js';
 import { Galerie } from './galerie.js';
 import { geoPalox } from './remorque.js';
@@ -28,10 +28,10 @@ export function construireSouterrain(K) {
   etage({ ...EMPRISE, sol: (x, z, y) => ((y === undefined || y < HAUT) && creux(x, z) > -0.25 ? YS + dessus(x, z) : null) });
   creuser({ ...EMPRISE, creux, pente });
   // la lumière : l'entrée, à part (au-dessus d'elle, la falaise est au soleil), puis tout le reste, sous 8 m de roche
-  const corps = glsl(), box = (x0, y1, z0, x1, z1) => interieurs.push({ min: [x0, YS - 0.6, z0], max: [x1, y1, z1], lampes: [], corps, decl: CL_SRC });
-  box(XP - 3.95, YS + 6.5, ZF + 1.5, XP + 3.95, 364.4); box(-116, 16.6, 364, 201, 446);
+  const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 446]]], S0 = glsl(B0);
+  for (const [min, max] of B0) interieurs.push({ min, max, lampes: [], sommet: S0 });
   // le portail
-  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false;
+  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false; scene.add(temoin());
   scene.add(portail.gr, portail.vantaux[0], portail.vantaux[1], groupe);
   lod.ajouter(portail.gr, { taille: QUARTIER.taille, boite: new THREE.Box3(new THREE.Vector3(XP - 4, YS, ZF - 1), new THREE.Vector3(XP + 4, YS + 7, ZF + 2)) });
   const bPorte = []; plusTard.push(() => {
@@ -67,6 +67,7 @@ function portique() {
   for (const s of [-1, 1]) for (let y = 0, k = 0; y < hp - 0.05; y += hp / 9, k++) { const w = 0.62 - (k % 2) * 0.1, h = hp / 9 - 0.012; G.push(teinter(B(w, h, z1 - z0, k % 2 ? TAILLE : PIERRE, XP + s * (l + w / 2), YS + y + h / 2, (z0 + z1) / 2), k % 2 ? TAILLE : PIERRE, T.pierre)); }
   G.push(teinter(B(0.8, 0.95, 0.5, TAILLE, XP, YS + H + 0.3, z0 + 0.1), TAILLE, T.pierre)); // (la clé)
   for (const s of [-1, 1]) G.push(teinter(C(0.2, 0.28, 0.9, 8, PIERRE, XP + s * (l - 0.02), YS + 0.42, z0 - 0.12), PIERRE, T.pierre)); // (les chasse-roues)
+  G.push(teinter(B(2 * l, 0.3, 2.2, PIERRE, XP, YS - 0.13, ZF + 0.65), PIERRE, T.pierre)); // (le seuil)
   // l'imposte : le linteau, les rayons, un vitrage sombre
   const zi = ZF + 1.36; G.push(teinter(B(2 * l, 0.24, 0.2, BOIS, XP, YS + hp - 0.02, zi), BOIS, T.bois));
   { const L = [pt([l, hp], zi), pt([-l, hp], zi)]; for (let k = 0; k <= N; k++) L.push(pt(arc(0, k), zi)); at.poly(L, '#3b3226', T.lisse, [0, 0, -1]); at.poly(L, '#3b3226', T.lisse, [0, 0, 1]); }

@@ -15,6 +15,8 @@ const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) =>
 /* ---------------------------------------------------------------- les deux textures : les culs de bouteilles, les panneaux */
 const lampees = m => { m.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.customProgramCacheKey = () => 'souterrain'; return m; };
 let MATS = null;
+// la même matière, sur un point blanc, dès le démarrage : son programme naît avec les autres, pas en arrivant sur le quai
+export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.visible = false; for (const side of [THREE.FrontSide, THREE.DoubleSide]) g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t, side })))); return g; }
 export function matieres() {
   if (MATS) return MATS;
   const t = texturePeinte(512, 512, (c, W) => {
@@ -80,11 +82,11 @@ export function geoBarrique() {
 }
 // un palox du domaine (nos caisses, vides ou de matériel) : ses lattes, ses patins
 let GP = null;
-function geoCaisse() { if (GP) return GP; const g = []; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const c = k % 2 ? CLAIR : '#9a6f47'; g.push(bois(B(1.2, 0.14, 0.03, c, 0, 0.2 + k * 0.165, s * 0.485), c), bois(B(0.03, 0.14, 0.94, c, s * 0.585, 0.2 + k * 0.165, 0), c)); } for (const x of [-0.56, 0.56]) for (const z of [-0.46, 0.46]) g.push(bois(B(0.08, 0.72, 0.08, BOIS, x, 0.4, z))); g.push(bois(B(1.16, 0.04, 0.96, BOIS3, 0, 0.12, 0), BOIS3)); for (const x of [-0.5, 0, 0.5]) g.push(bois(B(0.1, 0.1, 0.96, BOIS2, x, 0.05, 0), BOIS2)); return (GP = indexer(fusion(net(g)), true)); }
+function geoCaisse() { if (GP) return GP; const g = []; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const c = k % 2 ? '#a8957c' : '#96836b'; g.push(bois(B(1.2, 0.14, 0.03, c, 0, 0.2 + k * 0.165, s * 0.485), c), bois(B(0.03, 0.14, 0.94, c, s * 0.585, 0.2 + k * 0.165, 0), c)); } for (const x of [-0.56, 0.56]) for (const z of [-0.46, 0.46]) g.push(bois(B(0.08, 0.72, 0.08, BOIS, x, 0.4, z))); g.push(bois(B(1.16, 0.04, 0.96, BOIS3, 0, 0.12, 0), BOIS3)); for (const x of [-0.5, 0, 0.5]) g.push(bois(B(0.1, 0.1, 0.96, BOIS2, x, 0.05, 0), BOIS2)); return (GP = indexer(fusion(net(g)), true)); }
 // les suspensions : une au-dessous de chaque lampe du plan (souterrain.js : LAMPES) ; l'abat-jour d'émail, l'ampoule
 function suspensions(q, noms) {
   for (const [x, y, z, , , , genre] of LAMPES) {
-    if (genre || !noms.includes(salleDe(x, z)) || (q.nom === 'salle' && y > 1)) continue; const h = voute(x, z), v = YS + y + 0.28;
+    if (genre || (q.nom === 'entree' && y < 3) || !noms.includes(salleDe(x, z)) || (q.nom === 'salle' && y > 1)) continue; const h = voute(x, z), v = YS + y + 0.28;
     if (y < 1) { q.add(B(0.34, 0.1, 0.34, FER, x, YS + 0.05, z), C(0.11, 0.13, 0.12, 10, CUIVRE, x, YS + 0.15, z), C(0.1, 0.1, 0.02, 10, LAMPE, x, YS + 0.215, z)); continue; } // (celles du sol)
     if (h - y > 0.5) q.add(C(0.012, 0.012, YS + h - v, 4, FER, x, (YS + h + v) / 2, z, 'y', 0, 0));
     q.add(C(0.05, 0.26, 0.16, 12, '#2f4a40', x, v - 0.02, z, 'y', 0, 1), C(0.24, 0.24, 0.02, 12, '#e8e2d0', x, v - 0.095, z), BOULE(0.075, LAMPE, x, v - 0.14, z, 1, 1.2, 1, 1));
@@ -149,13 +151,22 @@ const SALLES = {
     for (const w of [-0.92, 0.92]) for (let i = 0; i < TOUR.length - 1; i++) { const [ax, az] = TOUR[i], [bx, bz] = TOUR[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round(l / 1.22)); for (let k = 0; k < n; k++) { const t = (k + 0.5) * l / n, c = (i + k) % 2 ? '#d8c7aa' : '#e6d8bf'; q.add(pierre(B(0.86, 0.02, l / n - 0.04, c, ax + ux * t - uz * w, YS + 0.004 + 0.0008 * (i % 2), az + uz * t + ux * w, Math.atan2(ux, uz)), c)); } }
     // l'îlot : deux grands casiers à deux faces entre les piliers ; le long des murs, d'autres
     for (const x of [0.9, 5.1]) { casier(q, [x + 0.46, 401.4], [x + 0.46, 408.6], 4.0, [1, 0], 0.46); casier(q, [x - 0.46, 401.4], [x - 0.46, 408.6], 4.0, [-1, 0], 0.46); }
-    casier(q, [-7.5, 421.4], [16, 421.4], 3.9, [0, -1], 0.42); for (const [a, b] of [[393.2, 399.8], [410.4, 417.4]]) casier(q, [22.4, a], [22.4, b], 3.9, [-1, 0], 0.42);
-    casier(q, [-16.4, 411.2], [-16.4, 417.4], 3.9, [1, 0], 0.42);
+    casier(q, [-7.5, 421.4], [11.4, 421.4], 4.6, [0, -1], 0.42); casier(q, [-16.4, 392.8], [-16.4, 400.6], 4.4, [1, 0], 0.42); casier(q, [12.8, 388.7], [15.9, 388.7], 4.4, [0, 1], 0.42);
+    // le cœur de l'îlot : la réserve en palox grisés, quatre de haut ; à ses deux bouts, une pyramide de barriques
+    const RES = []; for (const x of [2.36, 3.64]) for (let k = 0; k < 6; k++) for (let y = 0; y < 4; y++) RES.push([x, YS + y * 0.78, 402.1 + k * 1.16, Math.PI / 2 + 0.03 * Math.sin(x * 9 + k * 5 + y * 3)]);
+    for (const [x, z, n] of [[-13.5, 419.3, 3], [-12.2, 419.4, 4], [-10.9, 419.3, 3], [-9.6, 419.4, 2], [-13.0, 420.5, 4], [-11.7, 420.6, 4], [-10.4, 420.5, 4], [-9.1, 420.6, 3], [21.4, 390.6, 3], [20.1, 390.2, 2]]) { for (let k = 0; k < n; k++) RES.push([x, YS + k * 0.78, z, 0.05 * Math.sin(x * 7 + k * 2)]); q.mur(x - 0.64, z - 0.54, x + 0.64, z + 0.54, n * 0.78); }
+    q.instances(geoCaisse(), RES, 'réserve'); const BQ = []; for (const [z, s] of [[399.9, 1], [410.1, -1]]) { for (let r = 0; r < 4; r++) for (let k = 0; k < 5 - r; k++) BQ.push([3 + (k - (4 - r) / 2) * 0.76, YS + 0.37 + r * 0.645, z, Math.PI / 2 * s]); q.mur(0.9, z - 0.5, 5.1, z + 0.5, 2.6); q.add(bois(B(4.2, 0.1, 0.12, BOIS, 3, YS + 0.05, z - 0.3)), bois(B(4.2, 0.1, 0.12, BOIS, 3, YS + 0.05, z + 0.3))); }
+    q.instances(geoBarrique(), BQ, 'pyramides'); for (const x of [14.6, 17.1, 19.6]) foudre(q, x, 420.4, true); q.mur(13.3, 418.9, 20.9, 421.8, 2.7);
+    // les niches et leurs lampes, taillées aux murs de l'est ; les ornières des véhicules vers les galeries
+    for (const z of [391.6, 401.0, 409.2, 418.8]) niche(q, 22.86, z, -1);
+    orniere(q, [[12.6, 405], [24, 405], [40, 405]]); orniere(q, [[-6.6, 412.4], [-10, 408.6], [-14, 405], [-27, 404.6]]);
+ for (const [a, b] of [[393.2, 399.8], [410.4, 417.4]]) casier(q, [22.4, a], [22.4, b], 4.5, [-1, 0], 0.42);
+    casier(q, [-16.4, 411.2], [-16.4, 417.4], 4.4, [1, 0], 0.42);
     // les ardoises des lots, au bout de chaque casier
     [[0.9, 401.3, Math.PI], [5.1, 401.3, Math.PI], [0.9, 408.75, 0], [5.1, 408.75, 0]].forEach(([x, z, cap], i) => panneau(q.P, 'ardoise-' + i, x, YS + 1.75, z + Math.cos(cap) * 0.02, 0.86, cap));
-    for (const [i, z] of [[4, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.25, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', 3, YS + 4.25, 421.36, 0.9, Math.PI);
+    for (const [i, z] of [[4, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.8, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', 0, YS + 4.9, 421.36, 0.9, Math.PI);
     // des caisses en piles, des barriques debout
-    const L = []; for (const [x, z, n] of [[-13.4, 419, 2], [-12, 419.2, 3], [-10.6, 419.6, 2], [19.4, 419.2, 3], [18, 419.6, 2], [20.4, 391.4, 2]]) { for (let k = 0; k < n; k++) L.push([x, YS + k * 0.78, z, 0.04 * Math.sin(x * 3 + k)]); q.mur(x - 0.64, z - 0.54, x + 0.64, z + 0.54, n * 0.78); } q.instances(geoCaisse(), L, 'caisses');
+    const L = []; for (const [x, z, n] of []) { for (let k = 0; k < n; k++) L.push([x, YS + k * 0.78, z, 0.04 * Math.sin(x * 3 + k)]); q.mur(x - 0.64, z - 0.54, x + 0.64, z + 0.54, n * 0.78); } void L;
     // le bureau du gardien : une table, sa lampe, le registre, le poêle, les clés au mur
     const x = -12.6, z = 390.2; q.add(bois(B(0.9, 0.06, 1.7, CLAIR, x, YS + 0.76, z), CLAIR)); for (const a of [-0.36, 0.36]) for (const b of [-0.74, 0.74]) q.add(bois(B(0.07, 0.74, 0.07, BOIS, x + a, YS + 0.37, z + b)));
     q.add(B(0.3, 0.05, 0.42, '#7a2433', x + 0.1, YS + 0.815, z + 0.1), B(0.28, 0.02, 0.4, '#efe6d3', x + 0.1, YS + 0.85, z + 0.1), C(0.07, 0.09, 0.03, 10, FER, x - 0.2, YS + 0.8, z - 0.5), C(0.012, 0.012, 0.34, 5, FER, x - 0.2, YS + 0.97, z - 0.5), C(0.06, 0.15, 0.14, 12, '#2f5d50', x - 0.2, YS + 1.18, z - 0.5), BOULE(0.05, LAMPE, x - 0.2, YS + 1.1, z - 0.5, 1, 1, 1, 1), C(0.045, 0.04, 0.1, 10, '#e9e4d8', x + 0.25, YS + 0.84, z - 0.42));
@@ -163,7 +174,7 @@ const SALLES = {
     panneau(q.P, 'enseigne-chais', 18.8, YS + 3.35, 388.6, 2.6, 0); panneau(q.P, 'enseigne-fetes', 22.6, YS + 4.7, 405, 3.4, -Math.PI / 2); panneau(q.P, 'enseigne-gare', -15.6, YS + 4.0, 404.5, 3.2, Math.PI / 2); panneau(q.P, 'enseigne-sortie', 3, YS + 5.4, 400.6, 2.8, Math.PI);
     q.add(bois(B(3.0, 0.1, 0.1, BOIS, 3, YS + 5.8, 400.66)), C(0.012, 0.012, 2.4, 4, FER, 1.8, YS + 6.9, 400.66), C(0.012, 0.012, 2.4, 4, FER, 4.2, YS + 6.9, 400.66));
     // le transpalette du dépôt, une échelle contre les casiers, des caisses de bouteilles ouvertes
-    { const X = 9.0, Z = 418.9; q.add(B(0.16, 0.08, 1.15, '#d9a02e', X - 0.2, YS + 0.12, Z), B(0.16, 0.08, 1.15, '#d9a02e', X + 0.2, YS + 0.12, Z), B(0.5, 0.42, 0.18, '#d9a02e', X, YS + 0.3, Z - 0.62), C(0.02, 0.02, 1.05, 6, FER, X, YS + 0.95, Z - 0.7), B(0.42, 0.05, 0.05, FER, X, YS + 1.46, Z - 0.7)); q.mur(X - 0.35, Z - 0.8, X + 0.35, Z + 0.6, 0.5); }
+    { const X = -5.6, Z = 419.9; q.add(B(0.16, 0.08, 1.15, '#d9a02e', X - 0.2, YS + 0.12, Z), B(0.16, 0.08, 1.15, '#d9a02e', X + 0.2, YS + 0.12, Z), B(0.5, 0.42, 0.18, '#d9a02e', X, YS + 0.3, Z - 0.62), C(0.02, 0.02, 1.05, 6, FER, X, YS + 0.95, Z - 0.7), B(0.42, 0.05, 0.05, FER, X, YS + 1.46, Z - 0.7)); q.mur(X - 0.35, Z - 0.8, X + 0.35, Z + 0.6, 0.5); }
   },
   chais(q) {
     arche(q, 18.8, 382.3, false, 2.2, 2.9, 1.3);
@@ -171,24 +182,31 @@ const SALLES = {
     const L = []; for (const [z, s] of [[368.3, 1], [380.9, -1]]) for (let k = 0; k < 16; k++) { const x = 13.4 + k * 0.98; if (s < 0 && x > 15.4 && x < 22.2) continue; L.push([x, YS + 0.52, z, Math.PI / 2]); if (k < 15 && !(s < 0 && x > 14.4 && x < 22.2)) L.push([x + 0.49, YS + 1.14, z, Math.PI / 2]); }
     q.instances(geoBarrique(), L, 'barriques');
     for (const [z, a, b] of [[368.3, 12.9, 28.6], [380.9, 12.9, 15.0], [380.9, 22.3, 28.6]]) { for (const e of [-0.3, 0.3]) q.add(bois(B(b - a, 0.16, 0.14, BOIS, (a + b) / 2, YS + 0.08, z + e))); q.mur(a, z - 0.52, b, z + 0.52, 1.5); }
-    for (const z of [371.8, 374.5, 377.2]) { // un foudre : couché, son fond vers la salle, sa porte, son robinet
-      const X = 27.6, R = 1.18; q.add(bois(C(R, R * 1.04, 1.1, 24, DOUELLE, X + 0.55, YS + 1.42, z, 'x', 0, 0), DOUELLE), bois(C(R * 1.04, R, 1.1, 24, '#7a4a2c', X - 0.55, YS + 1.42, z, 'x', 0, 0), '#7a4a2c'), bois(C(R - 0.05, R - 0.05, 0.05, 24, CLAIR, X - 1.02, YS + 1.42, z, 'x'), CLAIR)); for (const e of [-0.98, -0.6, 0.0]) q.add(C(R * 1.045, R * 1.045, 0.07, 24, '#3a3a3e', X + e, YS + 1.42, z, 'x', 0, 0));
-      q.add(bois(B(0.06, 0.62, 0.46, BOIS, X - 1.06, YS + 0.86, z)), B(0.05, 0.08, 0.66, FER, X - 1.11, YS + 0.86, z), C(0.03, 0.03, 0.16, 8, CUIVRE, X - 1.16, YS + 0.52, z, 'x'), B(0.12, 0.4, 1.9, BOIS2, X - 0.7, YS + 0.2, z), B(0.12, 0.4, 1.9, BOIS2, X + 0.7, YS + 0.2, z));
-    }
+    for (const z of [371.8, 374.5, 377.2]) { foudre(q, 27.6, z); }
     q.mur(26.4, 370.5, 29.6, 378.5, 2.7); panneau(q.P, 'ardoise-7', 26.5, YS + 3.0, 374.5, 0.9, -Math.PI / 2);
     // la table de tri au milieu : la pipette, les verres, un broc
     q.add(bois(C(0.34, 0.34, 0.9, 14, DOUELLE, 20, YS + 0.45, 374.5), DOUELLE), bois(C(0.5, 0.5, 0.05, 18, BOIS, 20, YS + 0.93, 374.5)), C(0.1, 0.12, 0.24, 10, CUIVRE, 20.12, YS + 1.07, 374.62)); for (const [a, b] of [[-0.2, 0.1], [-0.05, -0.22], [0.2, -0.12]]) q.add(C(0.035, 0.022, 0.09, 8, '#cfd6d6', 20 + a, YS + 1.08, 374.5 + b), C(0.006, 0.03, 0.08, 6, '#cfd6d6', 20 + a, YS + 1.0, 374.5 + b)); q.mur(19.5, 374, 20.5, 375, 0.95);
   },
   galerieE(q) {
+    orniere(q, [[24, 405], [40, 405]]);
     arche(q, 36.3, 405, true, 3.4, 3.6, 1.8);
     // des niches et leurs bougies, le long des murs
-    for (const z of [401.75, 408.25]) for (const x of [26, 29.5, 33]) { const s = z < 405 ? 1 : -1; q.add(teinter(B(0.8, 1.1, 0.08, '#8b7d62', x, YS + 1.75, z + s * 0.1), '#8b7d62', T.roche), pierre(B(1.0, 0.1, 0.34, PIERRE, x, YS + 1.18, z + s * 0.16)), C(0.045, 0.05, 0.2, 8, '#efe6cc', x, YS + 1.33, z + s * 0.2), BOULE(0.03, LAMPE, x, YS + 1.47, z + s * 0.2, 1, 1.8, 1, 0)); }
+    for (const z of [401.75, 408.25]) for (const x of [26, 29.5, 33]) { const s = z < 405 ? 1 : -1; q.add(teinter(B(0.8, 1.1, 0.08, '#4d4336', x, YS + 1.75, z + s * 0.1), '#4d4336', T.roche), pierre(B(1.0, 0.1, 0.34, PIERRE, x, YS + 1.18, z + s * 0.16)), C(0.045, 0.05, 0.2, 8, '#efe6cc', x, YS + 1.33, z + s * 0.2), BOULE(0.03, LAMPE, x, YS + 1.47, z + s * 0.2, 1, 1.8, 1, 0)); }
   },
   galerieO(q) { arche(q, -25.7, 404.5, true, 2.7, 3.1, 1.5); for (const x of [-18.4, -21.4, -24.4]) etai(q, x, 404.5, Math.PI / 2, 2.45, 3.0); },
   salle: salleDesFetes,
   gare,
   voie,
 };
+// un foudre : couché, son fond vers l'ouest (ou vers le nord : s), sa porte, son robinet
+function foudre(q, X, z, s) {
+  const R = 1.18, G = [bois(C(R, R * 1.04, 1.1, 24, DOUELLE, 0.55, 1.42, 0, 'x', 0, 0), DOUELLE), bois(C(R * 1.04, R, 1.1, 24, '#7a4a2c', -0.55, 1.42, 0, 'x', 0, 0), '#7a4a2c'), bois(C(R - 0.05, R - 0.05, 0.05, 24, CLAIR, -1.02, 1.42, 0, 'x'), CLAIR), ...[-0.98, -0.6, 0].map(e => C(R * 1.045, R * 1.045, 0.07, 24, '#3a3a3e', e, 1.42, 0, 'x', 0, 0)), bois(B(0.06, 0.62, 0.46, BOIS, -1.06, 0.86, 0)), B(0.05, 0.08, 0.66, FER, -1.11, 0.86, 0), C(0.03, 0.03, 0.16, 8, CUIVRE, -1.16, 0.52, 0, 'x'), B(0.12, 0.4, 1.9, BOIS2, -0.7, 0.2, 0), B(0.12, 0.4, 1.9, BOIS2, 0.7, 0.2, 0)];
+  for (const g of G) q.add(deplacer(s ? tournerY(g, -Math.PI / 2) : g, X, YS, z));
+}
+// une niche en plein cintre dans un mur de l'est ou de l'ouest (s : vers où elle regarde), sa tablette, sa bougie
+function niche(q, x, z, s) { q.add(teinter(B(0.1, 1.1, 0.7, '#4d4336', x + s * 0.06, YS + 1.75, z), '#4d4336', T.roche), pierre(B(0.34, 0.1, 0.95, PIERRE, x + s * 0.16, YS + 1.15, z)), pierre(B(0.2, 0.16, 1.0, TAILLE, x + s * 0.1, YS + 2.38, z), TAILLE), C(0.045, 0.05, 0.2, 8, '#efe6cc', x + s * 0.2, YS + 1.3, z), BOULE(0.03, LAMPE, x + s * 0.2, YS + 1.44, z, 1, 1.8, 1, 0)); }
+// deux ornières de terre tassée, le long d'un chemin
+function orniere(q, pts) { for (const w of [-0.86, 0.86]) for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, P = (t, e) => [ax + ux * t - uz * (w + e), YS + 0.007, az + uz * t + ux * (w + e)]; for (const e of [-0.2, 0, 0.2]) q.at.quad(P(-0.1, e - 0.1), P(l + 0.1, e - 0.1), P(l + 0.1, e + 0.1), P(-0.1, e + 0.1), e ? '#b39f82' : '#a08b6e', T.roche, [0, 1, 0]); } }
 // une arche de pierre de taille à l'entrée d'une galerie : ses jambages, ses claveaux (la même ellipse que la voûte)
 function arche(q, x, z, enX, demi, Hn, m, e = 0.36) {
   const at = q.at, P = (u, y, w) => (enX ? [x + w, YS + y, z + u] : [x + u, YS + y, z + w]), N = 13, a = demi - 0.16, b = m - 0.14, L = 0.72, pt = (k, r) => { const t = Math.PI * k / N; return [-(a + r) * Math.cos(t), Hn + (b + r) * Math.sin(t)]; }, no = (u, y, w) => (enX ? [w, y, u] : [u, y, w]);
