@@ -1100,14 +1100,14 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     if (gm.x > 0.0) {
       vec2 dw = texture(tGrain, uv * 0.037 + 0.21).ra - 0.5;
       vec4 gr = texture(tGrain, uv * gm.x + dw * 0.6);
-      float gg = texture(tGrain, uv * 0.13 + dw * 0.45).r, pg = 1.0 - smoothstep(0.7, 1.0, dist / (30.0 + 20.0 * uFin));
-      k *= 1.0 + pg * gm.y * ((gr.r - 0.5) * 1.5 + (gg - 0.5) * 1.3);
+      float gg = texture(tGrain, uv * 0.13 + dw * 0.45).r, pg = 1.0 - smoothstep(0.7, 1.0, dist / (30.0 + 20.0 * uFin)), pn = 1.0 - smoothstep(0.004, 0.02, cl_fw * gm.x);
+      k *= 1.0 + pg * gm.y * ((gr.r - 0.5) * (0.9 + 0.6 * pn) + (gg - 0.5) * 1.3);
       // sa carte de normales : la pente lue, pas déduite d'un pixel à l'autre (cl_gradH) ; elle marche donc aussi sur
-      // téléphone, et ses niveaux filtrés (mipmaps) l'aplatissent au loin sans scintiller ; une flaque reste lisse
+      // téléphone, et ses niveaux filtrés (mipmaps) l'aplatissent au loin, et elle s'efface quand un pixel couvre plusieurs grains (banc scintille) ; une flaque reste lisse
 #if CL_NIVEAU > 1
-      cl_rug = mix(1.0, clamp((m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8) + (gr.a - 0.52) * 0.5, 0.3, 1.0), pg);
+      cl_rug = mix(1.0, clamp((m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8) + (gr.a - 0.52) * 0.5 * pn, 0.3, 1.0), pg);
 #endif
-      cl_pente((gr.gb - 0.5) * 2.0 * (m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1) * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))));
+      cl_pente((gr.gb - 0.5) * 2.0 * (m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1) * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))) * pn);
     }
   }
 #endif

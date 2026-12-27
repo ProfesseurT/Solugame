@@ -14315,6 +14315,8 @@ if (scenario === 'scintille') {
   // 2. ce qui scintille, au palier haut
   await ev(() => { CL.palier('haut'); CL.step(5); });
   const AA = await ev(() => CL.renderer.getContext().getContextAttributes().antialias);
+  // COUPE=occlusion (rayons, ton, halo... : rendu.voir ; ombre, ciel, grain) : l'effet coupé, pour savoir lequel scintille
+  if (process.env.COUPE) await ev(c => { const U = CL.meteo.uni; if (c === 'ciel') Object.defineProperty(U.uPano, 'value', { get: () => 0, set() {} }); else if (c === 'ombre') CL.monde.soleil.shadow.radius *= 0.05; else CL.rendu.voir[c] = 0; }, process.env.COUPE);
   for (const [nom, x, z, h, min] of [['domaine', -95, -30, Math.PI, 720], ['route', -30, 10.5, Math.PI / 2, 720], ['bourg', 62, 10.5, Math.PI / 2, 720], ['route-soir', -30, 10.5, Math.PI / 2, 1060]]) {
     const r = await ev((x, z, h, min) => {
       CL.jeu.minutes = min; CL.teleporter(x, z, h); CL.step(120);
@@ -22323,11 +22325,14 @@ if (scenario === 'meteo') {
     heure(12); CL.teleporter(-68, -72, 0); CL.step(30);
     { const cam = [-68, 3.5, -81.5, -68, 0, -89], F = M.objet.flocons, l = (b, i) => 0.3 * b[i] + 0.55 * b[i + 1] + 0.15 * b[i + 2];
       M.forcer('beau'); CL.step(3); const beau = image(cam);
-      M.forcer('neige'); CL.step(3); F.visible = false; const neige = image(cam); F.visible = true; const flo = image(cam);
+      M.forcer('neige'); CL.step(3); F.visible = false; const neige = image(cam);
+      // (la couche de neige seule : la même image, uNeige à zéro ; un ciel gris au lieu de bleu dans le reflet d'une carrosserie n'en est pas)
+      const sansCouche = c => { const v = M.uni.uNeige.value, R = CL.renderer, gl = R.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); CL.photo(...c); CL.step(0); M.uni.uNeige.value = 0; R.render(CL.scene, CL.camera); R.render(CL.scene, CL.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); M.uni.uNeige.value = v; CL.photo(); return b; };
+      const nue = sansCouche(cam); F.visible = true; const flo = image(cam);
       r.blanchis = 0; r.flocons = 0;
-      for (let i = 0; i < beau.length; i += 28) { if (l(neige, i) > l(beau, i) + 40) r.blanchis++; if (Math.abs(l(flo, i) - l(neige, i)) > 25) r.flocons++; }
+      for (let i = 0; i < beau.length; i += 28) { if (l(neige, i) > l(nue, i) + 25) r.blanchis++; if (Math.abs(l(flo, i) - l(neige, i)) > 25) r.flocons++; }
       // (dehors, la cour blanchit bien)
-      const COUR = [-68, 3, -70, -68, 0.2, -60]; const cn = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); M.forcer('beau'); CL.step(3); const cb = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); r.cour = [cb, cn]; }
+      const COUR = [-68, 3, -70, -68, 0.2, -60]; { const a = image(COUR), b = sansCouche(COUR); r.couche = 0; for (let i = 0; i < a.length; i += 28) if (l(a, i) > l(b, i) + 25) r.couche++; } const cn = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); M.forcer('beau'); CL.step(3); const cb = moy(grille(COUR, 0.3, 0.7, 0.7, 0.95, 10)); r.cour = [cb, cn]; }
     // la brume du matin, vers le soleil : deux colonnes de pixels à travers la crête des collines noyées, le plus grand saut
     M.forcer('brume'); heure(8); CL.teleporter(20, 10, 0); CL.step(30);
     { const cam = [20, 6, 10, 20 - 75, 26, 10 + 55];
@@ -22346,7 +22351,7 @@ if (scenario === 'meteo') {
   });
   for (const c of lum2.ciel) ok(c.hautS[2] > c.hautS[0] + 20 && c.hautO[2] > c.hautO[0] + 20 && c.basS[0] > c.basS[2] + 20, `à ${c.h} : le haut du ciel bleu vers le soleil (${c.hautS}) et à l'opposé (${c.hautO}), l'horizon chaud (${c.basS})`);
   ok(lum2.nuitSat < 0.5 && lum2.nuitMoy[2] > lum2.nuitMoy[0] && lum2.nuitMoy[2] < lum2.nuitMoy[0] * 1.8 && lum2.nuitClair > 8, `la nuit, une rue du bourg : un bleu gris (saturation moyenne ${lum2.nuitSat.toFixed(2)}, moyenne ${lum2.nuitMoy} ; elle était à 0,77, bleu roi), les lumières chaudes ressortent (${lum2.nuitClair} points clairs et chauds)`);
-  ok(lum2.blanchis < 150 && lum2.flocons <= 3 && lum(lum2.cour[1]) > lum(lum2.cour[0]) + 25, `sous le hangar du domaine, par temps de neige : rien ne blanchit (${lum2.blanchis} points sur 146 000 ; 1 200 avant), aucun flocon (${lum2.flocons}) ; dehors la cour blanchit (${lum(lum2.cour[0])} puis ${lum(lum2.cour[1])})`);
+  ok(lum2.blanchis < 30 && lum2.couche > 5000 && lum2.flocons <= 3 && lum(lum2.cour[1]) > lum(lum2.cour[0]) + 25, `sous le hangar du domaine, par temps de neige : rien ne blanchit (${lum2.blanchis} points sur 146 000 ; 1 200 avant), aucun flocon (${lum2.flocons}) ; dehors la cour blanchit (${lum2.couche} points, ${lum(lum2.cour[0])} puis ${lum(lum2.cour[1])})`);
   // (25/12/2026 : sept colonnes et leur médiane ; une fumée de cheminée ou une guirlande traverse parfois une colonne, un liseré les traverse toutes)
   ok([...lum2.crete].sort((a, b) => a - b)[3] <= 6, `la brume du matin : pas de liseré à la crête des collines noyées (le plus grand saut d'un pixel au suivant : ${lum2.crete} niveaux ; 14 et 9 avant)`);
   ok(lum2.abri.every(Boolean) && lum2.halle[0].every((v, c) => Math.abs(v - lum2.halle[1][c]) <= 4), `la halle du chai, éclairée par ses lampes : le même mur à 11 h (${lum2.halle[0]}) et à 23 h (${lum2.halle[1]})`);
@@ -23190,16 +23195,18 @@ if (scenario === 'gravite' && process.env.GRAVITE === 'captures') {
 if (scenario === 'post') {
   // Le post-traitement (rendu.js, 24/12/2026 ; Teddy : « une version maximum (texture, jouabilité et style) ») et le palier
   // ultra (qualite.js). Sur ordinateur : au palier faible, rien (la scène droit au canevas, aucun plein écran) ; aux
-  // paliers moyen et haut, l'image du canevas recopiée, le halo, l'étalonnage, la vignette (et la netteté) ; au palier
-  // ultra, la scène dans une cible qui donne sa profondeur, l'occlusion en plus : l'image change quand on coupe les effets,
+  // palier moyen, l'image du canevas recopiée, le halo, l'étalonnage, la vignette ; aux paliers haut et ultra (27/12/2026),
+  // la scène dans une cible qui donne sa profondeur, l'occlusion et les rayons du soleil en plus ; le flou de mouvement au
+  // volant, le miroir de la Loire, les fumées sans cubes. DEFAUT=rayons|flou|miroir|fumee : l'effet coupé, son contrôle tombe.
+  // L'image change quand on coupe les effets,
   // et sans eux elle est celle de la scène dessinée droit au canevas ; l'image n'est ni noire ni brûlée, de jour et de
-  // nuit ; le halo éclaire la nuit, reste discret le jour ; l'occlusion assombrit un peu, au palier ultra seulement ;
+  // nuit ; le halo éclaire la nuit, reste discret le jour ; l'occlusion assombrit un peu ;
   // l'image de travail suit la résolution adaptative ; changer de palier entre haut et ultra, couper un effet : aucun
   // programme recompilé ; la sonde monte au palier ultra quand il reste de la marge (jamais sur téléphone) et en
   // redescend ; aucune erreur WebGL. Sur téléphone (une seconde page) : aux paliers faible et moyen, rien, la scène va
   // droit au canevas ; au palier haut, les effets.
   await page.waitForFunction(() => window.CL && CL.mesures && CL.mesures.pret, { timeout: 240000, polling: 50 });
-  const r = await ev(() => {
+  const r = await ev(DEF => {
     const log = [], R = CL.renderer, gl = R.getContext(), P = CL.rendu, V = P.voir;
     CL.jouer(); CL.step(30);
     const W = () => gl.drawingBufferWidth, H = () => gl.drawingBufferHeight;
@@ -23221,7 +23228,7 @@ if (scenario === 'post') {
     CL.palier('haut'); CL.step(5); vue(600);
     const jour = lire();
     const prog0 = R.info.programs.length, compil0 = CL.paliers.nCompil;
-    log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.passes} pleins écrans par image), l'image du canevas recopiée à sa taille (${P.l} x ${P.h}, canevas ${W()} x ${H()}), le canevas garde son anticrénelage (${gl.getContextAttributes().antialias})`, P.actif() && P.niveau === 2 && P.passes === 8 && P.l === W() && P.h === H() && !!P.copie && !P.cible && gl.getContextAttributes().antialias]);
+log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.passes} pleins écrans par image), la scène dans une cible à la taille du canevas (${P.l} x ${P.h}, canevas ${W()} x ${H()}), anticrénelée (${P.cible && P.cible.samples}), avec sa profondeur`, P.actif() && P.niveau === 3 && P.passes === 12 && P.l === W() && P.h === H() && !P.copie && !!P.cible && !!P.cible.depthTexture && P.cible.samples === 4]);
     tout(0); const jourSans = lire(), jourBrut = lire(true); tout(1);
     log.push([`de jour, l'image n'est ni noire ni brûlée : luminance moyenne ${f(jour.moy)} (de 70 à 190 ; ${f(jourSans.moy)} sans les effets), ${f(jour.brule * 100)} % de pixels brûlés (moins de 4), ${f(jour.noir * 100)} % de noirs (${f(jourSans.noir * 100)} sans les effets : pas plus de 2 points de plus, la devanture bleu nuit)`, jour.moy > 70 && jour.moy < 190 && jour.brule < 0.04 && jour.noir < jourSans.noir + 0.02 && jour.noir < 0.1]);
     const eA = ecart(jour, jourSans), eB = ecart(jourSans, jourBrut);
@@ -23239,7 +23246,7 @@ if (scenario === 'post') {
     CL.palier('ultra'); CL.step(5); vue(600);
     const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;
     const dO = ultraSans.moy - ultra.moy, q = CL.qualite;
-    log.push([`palier ultra : niveau ${P.niveau}, ${pU} pleins écrans, la scène dans une cible${P.cible && P.cible.samples ? ' anticrénelée' : ''} qui donne sa profondeur (${P.cible && P.cible.depthTexture ? 'oui' : 'non'}), l'occlusion assombrit un peu (${f(dO)} niveaux en moyenne, de 0,1 à 6) ; la carte d'ombre ${q.ombreTaille}, les personnages à ${q.persos} m, l'herbe à ${q.herbe} m`, P.niveau === 3 && pU === 10 && !!(P.cible && P.cible.depthTexture) && dO > 0.1 && dO < 6 && q.ombreTaille === 4096]);
+    log.push([`palier ultra : niveau ${P.niveau}, ${pU} pleins écrans, la scène dans une cible${P.cible && P.cible.samples ? ' anticrénelée' : ''} qui donne sa profondeur (${P.cible && P.cible.depthTexture ? 'oui' : 'non'}), l'occlusion assombrit un peu (${f(dO)} niveaux en moyenne, de 0,1 à 6) ; la carte d'ombre ${q.ombreTaille}, les personnages à ${q.persos} m, l'herbe à ${q.herbe} m`, P.niveau === 4 && pU === 12 && !!(P.cible && P.cible.depthTexture) && dO > 0.1 && dO < 6 && q.ombreTaille === 4096]);
     let progHalle = 0; // (ce que la halle fait compiler quand on y entre : pas l'affaire du contrôle d'après)
     // dans la halle du chai (24/12/2026) : l'occlusion ne borde plus les poutres et les tuyaux d'un halo sombre (les points
     // assombris de plus de 22 niveaux : plus de 6 000 sur 132 000 avant, avec 4,6 niveaux en moyenne)
@@ -23253,7 +23260,30 @@ if (scenario === 'post') {
       vue(600);
     }
     CL.palier('haut'); CL.step(5); lire();
-    log.push([`de haut à ultra et retour, les effets coupés et remis : aucun programme recompilé (${prog0} programmes avant, ${R.info.programs.length} après : les deux de l'occlusion en plus ; ${CL.paliers.nCompil - compil0} compilation relancée), l'occlusion n'est plus calculée (${P.passes} pleins écrans, la cible libérée : ${P.cible ? 'non' : 'oui'})`, R.info.programs.length - progHalle <= prog0 + 2 && CL.paliers.nCompil === compil0 && P.passes === 8 && !P.cible && !!P.copie]);
+    log.push([`de haut à ultra et retour, les effets coupés et remis : aucun programme recompilé (${prog0} programmes avant, ${R.info.programs.length} après ; ${CL.paliers.nCompil - compil0} compilation relancée ; ${P.passes} pleins écrans)`, R.info.programs.length - progHalle <= prog0 + 2 && CL.paliers.nCompil === compil0 && P.passes === 12]);
+    // 3 bis. (27/12/2026) les effets qui lisent la profondeur ou l'ombre
+    {
+      const def = DEF, S = CL.monde.soleil, sx = S.position.x - S.target.position.x, sz = S.position.z - S.target.position.z, h = Math.hypot(sx, sz), ux = sx / h, uz = sz / h;
+      // les rayons du soleil : face à lui, l'après-midi ; rien la nuit
+      const face = min => { CL.jeu.minutes = min; CL.teleporter(95, -45, 0); CL.step(60); CL.photo(95 - ux * 7, 1.9, -45 - uz * 7, 95 + ux * 10, 1.1, -45 + uz * 10); CL.step(0); if (def === 'rayons') V.rayons = 0; const a = lire(); V.rayons = 0; const b = lire(); V.rayons = 1; return ecart(a, b).moy; };
+      const rJ = face(960), rN = face(1320);
+      log.push([`les rayons du soleil dans l'air : face à lui à 16 h, ils éclairent (${f(rJ)} niveaux, de 1 à 30) ; la nuit, rien (${f(rN)})`, rJ > 1 && rJ < 30 && rN < 0.05]);
+      // le flou de mouvement : la caméra avance d'un quart de mètre entre deux images ; net sans vitesse, à l'arrêt, et sur le véhicule
+      vue(600); const net = lire(), F = P.flou, g = CL.vehicule('van').m.groupe, B = { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
+      const bouger = force => { F.force = def === 'flou' ? 0 : force; F.dt = 1 / 60; F.groupe = g; F.boite = B; CL.camera.position.z += 0.25; CL.camera.updateMatrixWorld(); R.render(CL.scene, CL.camera); CL.camera.position.z -= 0.25; CL.camera.updateMatrixWorld(); R.render(CL.scene, CL.camera); const px = new Uint8Array(W() * H() * 4); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px); F.force = 0; return { px }; };
+      const eF1 = ecart(net, bouger(1)).moy, eF0 = ecart(net, bouger(0)).moy;
+      F.force = 1; F.groupe = g; F.boite = B; R.render(CL.scene, CL.camera); const px = new Uint8Array(W() * H() * 4); R.render(CL.scene, CL.camera); gl.readPixels(0, 0, W(), H(), gl.RGBA, gl.UNSIGNED_BYTE, px); F.force = 0; const eS = ecart(net, { px }).moy;
+      log.push([`le flou de mouvement : la caméra qui avance brouille le décor (${f(eF1)} niveaux, plus de 0,8), pas sans vitesse (${f(eF0)}) ni caméra arrêtée (${f(eS)})`, eF1 > 0.8 && eF0 < 0.3 && eS < 0.3]);
+      // le miroir de la Loire : dessiné quand on voit le fleuve, jamais depuis la place
+      const M = P.miroir, pasM = M.pas; if (def === 'miroir') M.pas = 0;
+      const m0 = M.rendus; vue(600); lire(); lire(); const mP = M.rendus - m0;
+      CL.teleporter(43.7, 214, 0); CL.step(30); CL.photo(60, 1.5, 238, 95, 6, 340); const m1 = M.rendus; lire(); lire(); const mL = M.rendus - m1, allume = M.U.uMiroir.value, a = lire(); M.U.uMiroir.value = 0; M.vu = () => false; const b = lire(); delete M.vu; const eM = ecart(a, b).moy; M.pas = pasM;
+      log.push([`le miroir de la Loire : ${mP} rendu depuis la place, ${mL} en deux images devant le fleuve (allumé : ${allume}), l'eau change (${f(eM)} niveaux en moyenne sur toute l'image)`, mP === 0 && mL >= 1 && allume === 1 && eM > 0.3]);
+      // les fumées : ce qui monte n'est plus un cube
+      vue(600); const Q = CL.particules; for (let i = 0; i < 20; i++) Q.emettre(95, 1, -25, 0, 0.5, 0, 2, 0x7d7a85, 1, def === 'fumee' ? 0.1 : -0.3); const c0 = Q.im.count; Q.maj(1 / 60);
+      log.push([`les fumées en bouffées douces (${Q.fu.count}), pas en cubes (${Q.im.count - c0} de plus)`, Q.fu.count >= 20]);
+      for (let i = 0; i < 200; i++) Q.maj(1 / 60); vue(600);
+    }
     // 4. la cible suit la résolution adaptative ; la netteté ne vient que quand elle a baissé
     const l0 = P.l, net0 = P.net;
     CL.changerRatio(0.6); lire(); const l1 = P.l, c1 = W(), net1 = P.net;
@@ -23277,7 +23307,7 @@ if (scenario === 'post') {
     log.push([`aucune erreur WebGL (${err})`, err === 0]);
     CL.photo();
     return log;
-  });
+  }, process.env.DEFAUT || '');
   for (const [m, c] of r) ok(c, m);
   // captures : la place de jour et de nuit, au palier haut puis ultra
   for (const [nom, pal, min] of [['jour-haut', 'haut', 600], ['nuit-haut', 'haut', 1320], ['jour-ultra', 'ultra', 600], ['nuit-ultra', 'ultra', 1320]]) {

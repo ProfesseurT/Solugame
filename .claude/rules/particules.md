@@ -20,3 +20,5 @@ Lissage du 09/12/2026 : une fumée (une particule qui monte) enfle puis rapetiss
 (26/12/2026) L'échappement du tracteur : un seul point, `v.m.echappement` ([x, y, z] dans le repère du modèle, engins.js) ; les deux cheminées qui fumaient à tour de rôle sont parties.
 
 Une électrique (`v.m.elec`) ne fait aucune fumée, ni au démarrage ni en roulant (27/12/2026).
+
+(27/12/2026) Ce qui monte (gravité négative : fumée, poussière, vapeur, buée) et l'eau (`EAUX`, d'après sa couleur) ne sont plus des cubes : des bouffées rondes tournées vers la caméra (`FUMEE`, maillage `fumées`), effilochées par `GRAIN`, éclairées, fondues dans la brume et au ras du sol ; tous paliers. Le reste (mottes, éclats, feuilles) garde ses cubes. `soleil(force)` : les poussières en suspension, visibles à contre-jour, sur ordinateur, de jour, dehors (main.js `avantRendu`).

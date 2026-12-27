@@ -219,7 +219,8 @@ void main() {
 // chauds contre des ombres bleu ardoise (sans elles, toute l'image virait à l'orange) ; la nuit, un bleu tenu ; la brume, des
 // noirs laiteux et peu de couleur ; la neige, propre et froide ; dedans, neutre, un peu chaud. Mêlés par etalonner().
 const ETALONS = {
-  jour: [1.02, 1.005, 0.985, -0.004, 0, 0.01, 0.99, 0.985, 0.985, 1.09, 0.17],
+  // (le jour, presque neutre : plus chaud ou plus saturé, les maisons blanches jaunissent, banc caves)
+  jour: [1.005, 1, 0.998, -0.004, 0, 0.01, 1, 0.995, 0.99, 1.05, 0.13],
   dore: [1.035, 1, 0.955, -0.012, 0.002, 0.026, 1, 0.99, 0.97, 1.03, 0.17],
   nuit: [0.97, 0.99, 1.03, 0, 0.002, 0.008, 1, 1, 0.985, 1.02, 0.04],
   brume: [0.98, 0.99, 1, 0.016, 0.018, 0.024, 0.98, 0.98, 0.98, 0.9, 0.06],

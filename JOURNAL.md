@@ -1913,3 +1913,15 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **Bancs** : rivesud (neuf ; défauts pre, garde, borne : vus), caves (défaut pre : vu), loire, velos, gps, sauvegarde, tousvehicules, apparitions, budget. Plafonds du budget remontés : l'îlot 683 k triangles pour 679 (moyen), la rue du Pressoir 424 pour 423 (faible), le tas 85 Mo pour 84.
 
 **Reste** : pas essayé sur un vrai téléphone ni dans Safari ; pas de mesure de temps par image avant et après.
+
+## 27/12/2026 · Le rendu : douze effets
+
+**Demande de Teddy** : bruit procédural, normales, rugosité, occlusion ambiante, ciel HDRI, ombres douces, réflexion planaire, diffusion sous la surface, particules, lumière volumétrique, flou de mouvement, étalonnage, l'un après l'autre et dans l'ordre.
+
+**Fait**, un commit par effet (« Rendu 1/12 » à « Rendu 12/12 ») : le détail dans rendu.md, modeles.md, ciel.md, particules.md, loire.md. Le ciel HDRI est peint par le jeu (son propre ciel en virgule flottante), pas une photo. Tout sur ordinateur dès le palier haut ; sur téléphone, le grain et ses normales (moyen et haut), l'étalonnage (haut), les fumées (partout).
+
+**Trouvé aux essais** : l'étalonnage de jour jaunissait les maisons blanches (rendu presque neutre) ; le grain scintillait au loin ; le banc `meteo` prenait pour de la neige le reflet du ciel gris sur un engin (il mesure maintenant la couche seule).
+
+**Bancs verts** : post (contrôles neufs prouvés par quatre défauts), budget, loire, rivesud, meteo, carrosseries, caves, noel, solumatic, scintillement, scintille, modesport, vitres, gravite, maison, parcours, essai-allege.
+
+**Reste** : jamais essayé sur un vrai téléphone ni dans Safari ou Firefox ; deux passes du banc `post` lancées ensemble ont perdu leur navigateur une fois, pas revu sur les huit suivantes, cause non trouvée.
