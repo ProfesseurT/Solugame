@@ -149,13 +149,44 @@ const FINAL = TETE + `uniform sampler2D tScene;
 uniform sampler2D tHalo;
 uniform sampler2D tOcc;
 uniform sampler2D tRayons;
+uniform sampler2D tProf;
+uniform vec4 uCam;
+uniform vec4 uFl; // le flou de mouvement : sa force (0 : rien), la longueur la plus grande
+uniform mat4 uAvant; // de la vue de cette image à l'écran de l'image d'avant
+uniform mat4 uEngin; // de la vue au véhicule qu'on conduit
+uniform vec3 uE0, uE1; // sa boîte
 uniform vec4 uRay; // la couleur des rayons du soleil, leur force
 uniform vec2 uPas;
 uniform vec4 uP;
 uniform vec4 uT;
+vec3 vue( vec2 uv ) {
+  float d = texture( tProf, uv ).r, z = uCam.z * uCam.w / ( uCam.w - d * ( uCam.w - uCam.z ) );
+  return vec3( ( uv * 2.0 - 1.0 ) * uCam.xy * z, - z );
+}
+// (le véhicule qu'on conduit avance avec la caméra : lui reste net)
+bool engin( vec3 v ) { vec3 q = ( uEngin * vec4( v, 1.0 ) ).xyz; return all( greaterThan( q, uE0 ) ) && all( lessThan( q, uE1 ) ); }
 void main() {
   vec3 c = texture( tScene, vUv ).rgb;
-  if ( uP.z > 0.0 ) {
+  bool flou = false;
+  if ( uFl.x > 0.0 ) {
+    // le flou de mouvement (27/12/2026, « motion blur ») : où ce point du décor était à l'écran l'image d'avant, d'après sa
+    // profondeur ; sept lectures le long de ce chemin. Le bord de la route file, l'horizon et le véhicule restent nets
+    vec3 v = vue( vUv );
+    if ( ! engin( v ) ) {
+      vec4 a = uAvant * vec4( v, 1.0 );
+      vec2 d = a.w > 0.05 ? ( a.xy / a.w * 0.5 + 0.5 - vUv ) * uFl.x : vec2( 0.0 );
+      float l = length( d ); d *= min( 1.0, uFl.y / max( l, 1e-6 ) );
+      if ( l > 0.0012 ) {
+        float w = 1.0, j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5;
+        for ( int i = 1; i < 7; i++ ) {
+          vec2 q = vUv + d * ( ( float( i ) + j ) / 6.0 - 0.5 );
+          if ( ! engin( vue( clamp( q, 0.001, 0.999 ) ) ) ) { c += texture( tScene, q ).rgb; w += 1.0; }
+        }
+        c /= w; flou = true;
+      }
+    }
+  }
+  if ( uP.z > 0.0 && ! flou ) {
     // la netteté : l'écart du pixel à ses quatre voisins, borné (ni liseré clair ni liseré noir autour des contrastes forts)
     vec3 v = texture( tScene, vUv + vec2( uPas.x, 0.0 ) ).rgb + texture( tScene, vUv - vec2( uPas.x, 0.0 ) ).rgb + texture( tScene, vUv + vec2( 0.0, uPas.y ) ).rgb + texture( tScene, vUv - vec2( 0.0, uPas.y ) ).rgb;
     c = clamp( c + clamp( c - v * 0.25, -0.08, 0.08 ) * uP.z, 0.0, 1.0 );
@@ -190,11 +221,14 @@ export class Rendu {
     this.r = renderer; this.aa = aa; this.coupe = coupe;
     this.niveau = 0; this.net = 0; this.scene = null; this.passes = 0;
     // (essais : chaque effet se coupe à la main, CL.rendu.voir)
-    this.voir = { halo: 1, occlusion: 1, rayons: 1, ton: 1, vignette: 1, nettete: 1 };
+    this.voir = { halo: 1, occlusion: 1, rayons: 1, flou: 1, ton: 1, vignette: 1, nettete: 1 };
     this.brut = renderer.render.bind(renderer);
     // tout ce qui dessine la scène du jeu au canevas passe par ici (la boucle, les bancs d'essai, les captures)
     // (la nuit voyage dans l'exposition jusqu'à la courbe des tons de toutes les matières : modeles.js, CustomToneMapping)
     renderer.render = (s, c) => { renderer.toneMappingExposure = EXPOSITION + UNI.uNuit.value; if (s === this.scene && renderer.getRenderTarget() === null && this.actif()) this.image(s, c); else this.brut(s, c); };
+    // (le véhicule qu'on conduit, donné par main.js à chaque image : flou.force de 0 à 1, flou.dt, flou.groupe, flou.boite)
+    this.flou = { force: 0, dt: 1 / 60, groupe: null, boite: null };
+    this.avantVP = new THREE.Matrix4(); this.avantPos = new THREE.Vector3(1e9, 0, 0); this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.soleil = null; // (la lumière du soleil et sa carte d'ombre, posées par main.js : les rayons)
     this.miroir = null; // (le miroir de la Loire : miroir.js, posé par main.js)
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -210,7 +244,7 @@ export class Rendu {
     this.mOcc = mat(OCCLUSION, { tProf: { value: null }, uPas: v2(), uCam: { value: new THREE.Vector4() }, uN: { value: 8 } });
     this.mAdoucir = mat(ADOUCIR, { t: { value: null } });
     this.mRayons = mat(RAYONS, { tProf: { value: null }, tOmbre: { value: null }, uCam: { value: new THREE.Vector4() }, uOmbre: { value: new THREE.Matrix4() }, uSol: { value: new THREE.Vector3() }, uR: v2() });
-    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
+    this.mFinal = mat(FINAL, { tScene: { value: null }, tHalo: { value: null }, tOcc: { value: null }, tRayons: { value: null }, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uFl: { value: new THREE.Vector4() }, uAvant: { value: new THREE.Matrix4() }, uEngin: { value: new THREE.Matrix4() }, uE0: { value: new THREE.Vector3() }, uE1: { value: new THREE.Vector3() }, uRay: { value: new THREE.Vector4() }, uPas: v2(), uP: { value: new THREE.Vector4() }, uT: { value: new THREE.Vector4(0, 1, 0, 0) } });
     this.copie = null; this.cible = null; this.bas = []; this.haut = []; this.occ = null; this.l = 0; this.h = 0; this.prof = false;
     this.taille = new THREE.Vector2();
   }
@@ -309,6 +343,16 @@ export class Rendu {
     // (la nuit, la courbe en S boucherait les ombres : presque droite ; la saturation un peu relevée le jour seulement :
     // la nuit, la courbe des tons la baisse déjà, à tous les paliers, modeles.js)
     u.uT.value.set(ton * 0.16 * (1 - 0.75 * nuit), 1 + ton * 0.07 * (1 - nuit), ton * dore, ton * nuit);
+    // le flou de mouvement : au volant, lancé ; rien si la caméra a sauté, si le joueur préfère moins de mouvement
+    const F = this.flou, ff = n >= 3 && F.force > 0.01 && F.boite && !this.calme && this.avantPos.distanceToSquared(camera.position) < 9 ? F.force * V.flou : 0;
+    u.uFl.value.set(ff * Math.min(1.5, 1 / 60 / Math.max(F.dt, 0.004)) * 1.0, 0.035, 0, 0); // (la pose : un soixantième de seconde, la même à toute cadence)
+    if (ff) {
+      const t = Math.tan(camera.fov * Math.PI / 360);
+      u.tProf.value = this.cible.depthTexture; u.uCam.value.set(t * camera.aspect, t, camera.near, camera.far);
+      u.uAvant.value.multiplyMatrices(this.avantVP, camera.matrixWorld);
+      u.uEngin.value.copy(F.groupe.matrixWorld).invert().multiply(camera.matrixWorld); u.uE0.value.copy(F.boite.min); u.uE1.value.copy(F.boite.max);
+    } else u.tProf.value = null;
+    this.avantVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.avantPos.copy(camera.position);
     this.passe(this.mFinal, null);
   }
 }

@@ -3367,6 +3367,21 @@ function majNoel() {
   monde.hiver.maj(Math.min(1, Math.max(0, temps - tHiver)), C); tHiver = temps;
   son.neige(C.dedans ? 0 : TEMPS.neige);
 }
+// Le flou de mouvement (rendu.js) : au volant, il vient avec la vitesse (de 18 à 50 km/h) ; le véhicule, son conducteur et ce
+// qu'il tire restent nets : sa boîte, dans son repère, calculée une fois
+const mFlou = new THREE.Matrix4(), bFlou = new THREE.Box3();
+function boiteEngin(m) {
+  if (m.boiteFlou) return m.boiteFlou;
+  const b = new THREE.Box3(); m.groupe.updateWorldMatrix(true, true); const inv = mFlou.copy(m.groupe.matrixWorld).invert().clone();
+  m.groupe.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry.attributes.position || !o.castShadow) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(bFlou.copy(o.geometry.boundingBox).applyMatrix4(mFlou.multiplyMatrices(inv, o.matrixWorld))); });
+  b.min.x -= 0.2; b.max.x += 0.2; b.min.z -= 0.25; b.max.z += 0.25; b.max.y += 0.9; b.min.y = 0.06;
+  return m.boiteFlou = b;
+}
+function flouter(dt) {
+  const F = rendu.flou, v = Math.abs(tr.v);
+  F.force = jeu.auVolant && etat === 'jeu' && !jeu.dedans && !camLibre && !photo.actif && !att.attelee ? Math.min(1, Math.max(0, (v - 5) / 9)) : 0;
+  F.dt = dt; if (F.force > 0) { F.groupe = tm.groupe; F.boite = boiteEngin(tm); }
+}
 function avantRendu(ego) {
   UNI.uTemps.value = temps;
   majNoel();
@@ -3460,6 +3475,7 @@ function boucle(maintenant) {
   else { miseAJour(dt); if ((tSauve += dt) > 4) { tSauve = 0; sauver(); } }
   particules.maj(dt);
   monde.moulin.rotation.x -= dt * 0.35; // les ailes du moulin des Grands Champs
+  flouter(dt);
   const ego = etat === 'accueil' ? VISE : etat === 'jeu' && jeu.auVolant ? tr.pos : joueur.pos;
   avantRendu(ego);
   hud.update(dt, camera, largeur, hauteurE);
