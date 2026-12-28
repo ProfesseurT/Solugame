@@ -129,6 +129,7 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 | `scripts/essai-allege.mjs` | Banc qui prouve que l'allègement ne change rien (programmes, GLSL, shaders traduits, images au bit près) : à relancer après une mise à jour de three ou un changement de matière. |
 | `scripts/essai.mjs` | Banc d'essai sans fenêtre (Chrome et puppeteer-core) et tous ses scénarios. Fiche : `.claude/rules/essai.md`. |
 | `scripts/essai-tas.mjs`, `scripts/essai-retenu.mjs` | Le tas et les tableaux typés après ramasse-miettes ; qui retient les tableaux typés. Fiche : `.claude/rules/mesures.md`. |
+| `scripts/publie.mjs` | Met le site sur Cloudflare Pages ; avec `scripts/pages/functions/` (la musique lue par morceaux : sans réponse 206, l'iPhone ne la joue pas). |
 | `scripts/verifie.mjs` | `npm run verifie` : build, une centaine de bancs en parallèle (trois à la fois : `PARALLELE=3`), contrôle git. Fiche : `.claude/rules/verifie.md`. |
 | `index.html` | Généré : page complète pour GitHub Pages. Ne pas éditer à la main. |
 | `dist/jeu.html` | Généré : fragment publié en Artifact (non versionné). |
@@ -137,6 +138,8 @@ Tenir à jour : à la fin d'un lot, le détail nouveau va dans la fiche du modul
 Première fois : `npm install`. Après toute modification de `src/` : `npm run build` sans erreur, puis les bancs liés au changement (ceux du module touché et de ce qui s'en sert : `node scripts/essai.mjs <scenario>`), un défaut remis pour prouver un contrôle neuf. `npm run verifie` (la vérification complète, une vingtaine de minutes) n'est plus exigé avant de pousser (Teddy, 18/12/2026 : « c'est trop long ces vérifications » ; « oui tu changes »). Essai local dans un navigateur : `npm run serve` puis http://127.0.0.1:8642/. Forcer un palier : `?qualite=faible|moyen|haut|ultra` (ultra : ordinateurs qui ont de la marge, la sonde y monte seule). Forcer le temps : `?meteo=beau|voile|brume|givre|neige`. Le jeu fini, sans rien enregistrer : `?fin` (les prospects à découvrir) ou `?fin=tout` (les prospects livrés aussi).
 
 Adresse publique : https://professeurt.github.io/Solugame/ (GitHub Pages, branche `main`, racine, `.nojekyll`). Chaque push sur `main` met le jeu en ligne en une minute environ : Claude pousse lui-même, après le build et les bancs liés au changement (`index.html` dans le même commit que `src/`).
+
+Cloudflare Pages (28/12/2026, projet `tournee-generale`) : https://tournee-generale-b07.pages.dev/, bientôt `jeu.vitisoft.fr` (le DNS reste chez Scaleway). `npm run publie` (scripts/publie.mjs) y envoie le site, après chaque push : un push ne le met pas à jour tout seul. Tant que `jeu.vitisoft.fr` ne répond pas, `URL_JEU` (textes.js, build.mjs, essai.mjs) reste l'adresse GitHub. Un nouvel hôte : `SITES` (inscription.js) et `base` (musique.js).
 
 Artifact privé de test : https://claude.ai/artifact/4ajbpvSSK4StrtXKRcdWJ6 (republier depuis `dist/jeu.html`).
 

@@ -1984,3 +1984,13 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 
 **Dans les bancs, le jeu avait raison** : annexes (la caméra du chai suit le personnage depuis la veille) ; za (la mini-carte fait 760 m) ; portes et lendemain (la règle vérifiée elle-même : rien ne disparaît sous les yeux) ; saut (le talus adouci par la nationale, une colline devenue la Loire) ; tunnel (une voiture de passage touchait le tracteur ; un bruit de circulation sans doute couvrait la Vrille au carrefour) ; poteaux (la rotation du car remise à zéro) ; lissage-gens (les gens sur le manège) ; lissage-peripherie (plantait au-delà de 470 m ; ce sont ses résultats qui ont montré les arbres) ; post (le halo de nuit : 3,2 au lieu de 2,5, la vue a maintenant le manège illuminé, l'image reste nette).
 
+
+## 28/12/2026 · Le jeu sur Cloudflare Pages
+
+**Demande de Teddy** : la meilleure plateforme gratuite. Choix : Cloudflare Pages, pour les conditions (requêtes statiques illimitées ; GitHub Pages a une limite souple de 100 Go par mois et exclut les sites surtout commerciaux ; Vercel gratuit : non commercial). La fluidité ne change pas : tout se calcule chez le joueur.
+
+- Projet créé avec `--force` (Pages d'avant sa fusion avec Workers) : Workers exige que le DNS du domaine soit chez Cloudflare, or vitisoft.fr est chez Scaleway.
+- Mesuré : la page fait 1,65 Mo compressée, comme sur GitHub (1,64) ; aucun gain de poids.
+- Pages ignore la lecture par morceaux (`Range`) : une fonction la gère pour `/musique/`. Vérifié : 206 sur huit morceaux, la radio joue en ligne (Chrome) ; pas encore essayé sur un vrai iPhone.
+- Seuls la page, les icônes, l'image de partage et la musique sont envoyés ; les sources et le journal répondent 404.
+- Reste : le domaine `jeu.vitisoft.fr`, puis `URL_JEU`, puis le renvoi depuis GitHub (les parties enregistrées sont liées à l'adresse).
