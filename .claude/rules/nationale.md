@@ -48,3 +48,5 @@ Au bas de la route du château, la conduite assistée attend 13 m en retrait que
 ## Banc
 
 `node scripts/essai.mjs nationale 1280x720` ; `PART=sol`, `route`, `bout`, `trafic`. `DEFAUT=borne`, `maison` (sol), `file`, `saut`, `remorque`, `laisse` (bout), `trafic` : chacun fait tomber son contrôle.
+
+(28/12/2026) Une travée de vigne est droite : elle se pose au milieu de ce que fait le sol sous elle ; à plus de 7,5 cm (un talus, un bord de chemin), pas de vigne ni de fil à cet endroit (`creux`). Banc `cooperative` (il compte aussi ces vignes).

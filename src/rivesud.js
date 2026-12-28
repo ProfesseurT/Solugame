@@ -267,7 +267,7 @@ export function* construireRiveSud(K, loire) {
     lieux.roche = F; repartir(F.G);
     tailles([[-181.5, 'jour', 6.4], [-170, 'pigeons', 7.6], [-158.4, 'jour', 7.4], [-144.6, 'porte', 7.2], [-119, 'pigeons', 7.2], [-107, 'jour', 6.8], [-94.6, 'jour', 7.6], [-80.6, 'pigeons', 8.4], [-67, 'jour', 8.2], [-55, 'porte', 6.6], [-43.5, 'jour', 6.6], [-31.6, 'pigeons', 7.4], [-18, 'jour', 7.4], [-6.6, 'jour', 8.4], [21, 'jour', 6.4], [33.4, 'jour', 7.6], [53, 'porte', 6.8], [65, 'jour', 7.8], [78, 'jour', 7.2], [90, 'pigeons', 7.0], [103, 'jour', 7.0], [116, 'jour', 7.6], [128.5, 'pigeons', 7.4], [141.5, 'jour', 6.4], [153.5, 'jour', 7.0], [166, 'porte', 6.6], [178, 'jour', 6.2]], { s: -1, zN, y, F, zoneDe });
     // le bois du coteau, au-dessus, et sa lisière ; au-delà des bouts du quai, la falaise lisse du terrain se perd dans les broussailles
-    const br = hasard(78), pose = (e, x, v, h, R) => { const z = zS(x, piedS(x) + v); planter(e, x, terrain(x, z) - 0.2, z, h, { R, loin: true }); };
+    const br = hasard(78), pose = (e, x, v, h, R) => { const z = zS(x, piedS(x) + v); planter(e, x, terrain(x, z) - 0.2, z, h, { R, loin: true }); hautes.push([x - 0.32, z - 0.32, x + 0.32, z + 0.32, terrain(x, z) > 12.5 ? 12 : null, null]); }; // (28/12/2026 : leur tronc arrête, comme partout ; là-haut seulement, les Caves sont dessous)
     for (let x = -330, i = 0; x < 330; x += 17, i++) pose(['charme', 'erable', 'chene'][i % 3], x + br() * 8, 3.4 + br() * 5, 5 + br() * 3, 3.2);
     for (let i = 0; i < 70; i++) { const x = -330 + br() * 660, h = 11 + br() * 6, e = ['chene', 'charme', 'erable', 'peuplier'][i % 4]; pose(e, x, 7.5 + br() * br() * 42, e === 'peuplier' ? h * 1.1 : h * 0.8, e === 'peuplier' ? 1.9 : 3.8); }
   }

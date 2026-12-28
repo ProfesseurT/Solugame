@@ -194,17 +194,21 @@ export function* construireNationale(K) {
     let e0 = s > 0 ? -1e9 : 1e9; for (let x = x0; x <= x1; x += 2) e0 = s > 0 ? Math.max(e0, zRN(x) + d0) : Math.min(e0, zRN(x) - d0);
     const z0 = s > 0 ? e0 : e0 - prof, z1 = s > 0 ? e0 + prof : e0, q = col.parcelle(x0, z0, x1, z1, 2.2); q.cep = cep; q.zr1T = q.zr1;
     SOLS_NAT.push([x0, z0, x1, z1, null]);
-    const pal = PAL[cep].map(h => new THREE.Color(h)), L = new Map(), fils = [], m = new THREE.Matrix4(), cc = new THREE.Color(), v0 = new THREE.Vector3();
+    const pal = PAL[cep].map(h => new THREE.Color(h)), L = new Map(), creux = new Set(), fils = [], m = new THREE.Matrix4(), cc = new THREE.Color(), v0 = new THREE.Vector3();
     aller((x0 + x1) / 2);
     const nt = Math.max(1, Math.round((q.zr1 - q.zr0) / 5.6)), len = (q.zr1 - q.zr0) / nt;
     for (let k = 0; k < q.n; k++) {
       const x = q.xr + k * q.ecart;
       for (let i = 0; i < nt; i++) {
-        const za = q.zr0 + i * len, ya = terrain(x, za), yb = terrain(x, za + len), ym = terrain(x, za + len / 2), cle = Math.floor((x - x0) / 26);
+        const za = q.zr0 + i * len, ya = terrain(x, za), yb = terrain(x, za + len), cle = Math.floor((x - x0) / 26);
         if (rr() < 0.03) continue;
-        if (!L.has(cle)) L.set(cle, []); L.get(cle).push([x, za + len / 2, (ya + yb + ym) / 3 - 0.02, yb - ya, 0.92 + rr() * 0.16, 0.9 + rr() * 0.2, pal[Math.floor(rr() * pal.length)]]);
+        // (28/12/2026 : une travée est droite ; sur un talus, un bord de chemin, ses ceps flottaient ou s'enfonçaient jusqu'à
+        // 70 cm. La droite au milieu de ce que fait le sol sous elle ; à plus de 7,5 cm, pas de vigne à cet endroit)
+        let hi = -1e9, lo = 1e9; for (let j = 0; j <= 12; j++) { const e = terrain(x, za + len * j / 12) - (ya + (yb - ya) * j / 12); if (e > hi) hi = e; if (e < lo) lo = e; }
+        if (hi - lo > 0.15) { creux.add(k * nt + i); continue; }
+        if (!L.has(cle)) L.set(cle, []); L.get(cle).push([x, za + len / 2, (ya + yb) / 2 + (hi + lo) / 2, yb - ya, 0.92 + rr() * 0.16, 0.9 + rr() * 0.2, pal[Math.floor(rr() * pal.length)]]);
       }
-      for (const y of [0.62, 1.15, 1.55]) for (let i = 0; i < nt; i++) { const za = q.zr0 + i * len; fils.push(x, terrain(x, za) + y, za, x, terrain(x, za + len) + y, za + len); }
+      for (const y of [0.62, 1.15, 1.55]) for (let i = 0; i < nt; i++) { if (creux.has(k * nt + i)) continue; const za = q.zr0 + i * len; fils.push(x, terrain(x, za) + y, za, x, terrain(x, za + len) + y, za + len); }
       for (const t of [-1, 1]) { const z = t < 0 ? q.zr0 - 0.15 : q.zr1 + 0.15; H.G.push(deplacer(teinter(new THREE.BoxGeometry(0.11, 2.1, 0.11).translate(0, 1.0, 0).rotateX(t * 0.2), '#7d6b55', T.bois), x, terrain(x, z), z)); }
     }
     // (l'herbe un rang sur deux)

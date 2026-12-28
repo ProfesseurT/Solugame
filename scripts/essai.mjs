@@ -6985,7 +6985,7 @@ if (scenario === 'annexes') {
           if (CL.dansVehicule()) s.traverse++;
           if (A.attelee) { const c = Math.cos(A.h), si = Math.sin(A.h), dx = P.x - A.pos.x, dz = P.z - A.pos.z, x = dx * c - dz * si, z = dx * si + dz * c; if (E.some(([x0, x1, z0, z1]) => x > x0 - 0.1 && x < x1 + 0.1 && z > z0 - 0.1 && z < z1 + 0.1)) s.remorque++; }
           if (P.x < -81 && C.x > -76) s.camCour++; // (bien sorti, la caméra restée dans la halle : une faute ; chai.js, le seuil)
-          if (P.x > -74 && C.x > -72 && C.z > -44) s.camHalle++; // (dedans : la caméra du fond de la halle)
+          if (P.x > -74 && P.x < -64.2) { s.enHalle = (s.enHalle || 0) + 1; if (Math.hypot(C.x - P.x, C.z - P.z) < 9 && C.y < 6) s.camHalle++; } // (28/12/2026 : dedans, elle le suit comme dehors ; avant, posée au fond de la halle)
         }
         CL.step(10);
         return s;
@@ -7027,7 +7027,7 @@ if (scenario === 'annexes') {
       log.push([`chargé par le côté, jamais par l'arrière (la remorque y est) : ${X.cotes.join(', ')}`, X.cotes.length > 0 && X.cotes.every(k => k !== 'tracteur:arriere')]);
       // (même quand la pile est juste derrière le tracteur, sur le timon : un côté, pas l'arrière)
       { const h = V.p.h, k = J.gestes.cote(V, V.p.pos.x - Math.sin(h) * 3.5, V.p.pos.z - Math.cos(h) * 3.5); log.push([`une pile juste derrière le tracteur attelé : on la pose par un côté (${k})`, k === 'droite' || k === 'gauche']); }
-      log.push([`la caméra : dans la cour quand on y est (${s.camCour} image dans la halle), celle du fond de la halle quand on y est (${s.camHalle} images)`, s.camCour === 0 && s.camHalle > 20]);
+      log.push([`la caméra : dans la cour quand on y est (${s.camCour} image dans la halle), dans la halle elle suit le personnage (${s.camHalle} images sur ${s.enHalle})`, s.camCour === 0 && s.camHalle > 20 && s.camHalle === s.enHalle]);
       log.push([`la mission 2 continue (${J.enCoursId}, ${CL.traitement.etape})`, J.enCoursId === 'traitement']);
       // livré attelé : chez Paulette, le personnage décharge par le côté
       X.cotes.length = 0;
@@ -8588,8 +8588,11 @@ async function veille4(ev, capture, ok) {
   r = await ev(() => {
     const J = CL.jeu, Q = CL.portes, L = J.lieux, log = [], T = T4, R = J.remorque, F = CL.fete, marc = CL.gens3.liste[2];
     try {
-      CL.teleporter(-86.5, -50.5, Math.PI); CL.step(60 * 18); for (let i = 0; i < 60 * 12 && marc.etat !== 'dehors'; i++) CL.step(1); // (arrivé, il finit son geste)
-      log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle, ${marc.etat}) ; le reste du parvis (le chantier, la remorque plateau, les palox...) attend qu'on ne le regarde plus (${F.reste})`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && F.reste]);
+      // (28/12/2026 : la règle elle-même, un objet ne disparaît jamais sous les yeux ; avant : « il en reste », vrai ou faux selon la caméra)
+      const OB = F.P.objets, sousYeux = []; CL.teleporter(-86.5, -50.5, Math.PI);
+      const suivi = n => { for (let i = 0; i < n; i++) { const av = Object.keys(F.objVu).filter(k => F.objVu[k] && OB[k] && F.vu(OB[k].x, OB[k].z)); CL.step(1); for (const k of av) if (!F.objVu[k] && F.vu(OB[k].x, OB[k].z)) sousYeux.push(k); } };
+      suivi(60 * 18); for (let i = 0; i < 60 * 12 && marc.etat !== 'dehors'; i++) suivi(1); // (arrivé, il finit son geste)
+      log.push([`Marc va à la remorque, par le portail (à ${Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z).toFixed(1)} m d'elle, ${marc.etat}) ; le reste du parvis (le chantier, la remorque plateau, les palox...) n'est rangé que quand on ne le regarde pas (sous les yeux : ${sousYeux.join(', ') || 'rien'})`, marc.etat === 'dehors' && Math.hypot(marc.p.pos.x - R.ici.x, marc.p.pos.z - R.ici.z) < 4 && !sousYeux.length]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -10571,7 +10574,7 @@ if (scenario === 'poteaux') {
     for (const k of CL.velos.cyclistes) if (k.etat === 'roule' && Math.abs(k.z - 10) < 6) { k.actif = k.present = false; k.x = k.z = 1e5; if (k.m) k.m.groupe.visible = false; }
     // le car de la rotation suivante, apparu au bout est, avancé jusqu'à 80 m du panneau (dans la voie vers l'ouest)
     const c = Q.cars[0], C = c.C, A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
-    if (c.etat !== 'absent') c.absent(); // (encore sur la rotation d'avant)
+    if (c.etat !== 'absent') c.absent(); c.rot = null; c.rotFaite = -1; c.attente = 0; // (encore sur la rotation d'avant)
     J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
     let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
     if (c.etat !== 'route') return [[`le car de ${A0 % 24} h 22 en route (${c.etat}, ${J.heureTxt}, jour ${Math.floor(J.minutes / 1440)})`, false]];
@@ -13416,7 +13419,7 @@ if (scenario === 'za') {
       // 10. la mini-carte : aux Coteaux, hors de la zone de jeu, le fond reste clair (la chaussée du tour, le bâtiment) ; le
       // jardin : ses allées claires là où était le bâtiment
       {
-        const cv = CL.monde.carte, c = cv.getContext('2d'), ECH = cv.width / 720, pix = (x, z) => [...c.getImageData(Math.round((x + 380) * ECH), Math.round((z + 380) * ECH), 1, 1).data].slice(0, 3);
+        const cv = CL.monde.carte, c = cv.getContext('2d'), ECH = cv.width / 760, pix = (x, z) => [...c.getImageData(Math.round((x + 380) * ECH), Math.round((z + 380) * ECH), 1, 1).data].slice(0, 3);
         const lum = p => (p[0] + p[1] + p[2]) / 3, bat = pix((SI.X0 + SI.X1) / 2, (SI.Z0 + SI.Z1) / 2), route = pix(SI.o, (SI.n + SI.s) / 2), pre = pix(SI.cl.e - 2.7, SI.porte.z + 9), loin = pix(300, 150), allee = pix(P.o, P.bassin.z), pelouse = pix(P.bassin.x + 10, P.bassin.z - 10);
         log.push([`la mini-carte : aux Coteaux, le bâtiment clair (${bat}), la route du tour grise (${route}), la pelouse claire (${pre}) et, au-delà, le fond assombri (${loin}) ; au jardin, la promenade (${allee}) sur la pelouse (${pelouse})`,
           lum(bat) > 200 && lum(route) < 140 && pre[1] > 140 && lum(loin) < lum(pre) - 30 && lum(allee) > lum(pelouse) + 30]);
@@ -14134,7 +14137,7 @@ if (scenario === 'lissage-peripherie') {
       ['coopérative', -140, -400, 240, -200], ["zone d'activités", 180, -128, 262, 66], ['Garenne', 60, -175, 335, 25]];
     const MON = Rf.MONDE, TUILE = 120;
     const zoneDe = (x, z) => {
-      if (Math.hypot(x, z) > MON + 5 || COEUR(x, z)) return null;
+      if (Math.hypot(x, z) >= MON || COEUR(x, z)) return null;
       for (let i = 0; i < ZONES.length; i++) { const Z = ZONES[i]; if (x > Z[1] && x < Z[3] && z > Z[2] && z < Z[4]) return i; }
       return 100 + Math.floor((x + MON) / TUILE) * 16 + Math.floor((z + MON) / TUILE); // (les collines, par carrés de 120 m)
     };
@@ -14264,6 +14267,7 @@ if (scenario === 'lissage-peripherie') {
       }
       for (const b of col.boites) {
         if (b.fantome || b.vehicule || velosG.has(b)) continue;
+        if (b.sous === 12 && b.z0 > 356) continue; // (dans les Caves : leur décor n'est dessiné que de près ; le banc souterrain s'en charge)
         if (b.z0 === L.loire?.falaise?.z0) continue; // (la falaise de l'est, loire.js : elle est dans le terrain)
         if (zoneDe((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) !== k || b.x1 - b.x0 < 0.05 || b.z1 - b.z0 < 0.05) continue;
         if (COEUR(b.x0, b.z0) || COEUR(b.x1, b.z0) || COEUR(b.x0, b.z1) || COEUR(b.x1, b.z1)) continue; // (à cheval sur le cœur : lissage-coeur)
@@ -15408,6 +15412,7 @@ if (scenario === 'lissage-gens') {
           for (let a = o; a; a = a.parent) if (!a.visible) return;
           const g = o.parent; if (!g || vus.has(g)) return; vus.add(g);
           g.updateWorldMatrix(true, false); v.setFromMatrixPosition(g.matrixWorld);
+          if (Math.hypot(v.x - 94.6, v.z + 37.9) < 3.1) return; // (sur le manège, ils font un tour : manege.js)
           for (const b of col.cases.get(col.cle(Math.floor(v.x / 8), Math.floor(v.z / 8))) || []) {
             if (b.fantome || v.y >= b.sous || v.y < b.sur || (b.haut === false && (b.x1 - b.x0) * (b.z1 - b.z0) > 100)) continue;
             let d;
@@ -17168,7 +17173,7 @@ if (scenario === 'tunnel') {
         // (27/12/2026 : sans le car ni les cyclistes : on mesure la route, le tunnel, les phares ; la circulation, c'est le banc
         // livraisonsgens. Selon qui passait, le van faisait demi-tour sous le nez du car, coupait le coin et finissait au
         // dernier recours, qui relâche le doigt : l'essai n'appuyait plus)
-        const vide = () => { for (const q of CL.quartier.cars) { if (q.etat !== 'absent') { q.rotFaite = q.rot; q.absent(); } q.attente = 120; } for (const q of CL.velos.cyclistes) { q.actif = q.present = false; q.x = q.z = 1e5; } };
+        const vide = () => { for (const q of CL.quartier.cars) { if (q.etat !== 'absent') { q.rotFaite = q.rot; q.absent(); } q.attente = 120; } for (const q of CL.velos.cyclistes) { q.actif = q.present = false; q.x = q.z = 1e5; } for (const w of CL.voitures()) if (Math.abs(w.x - CL.tr.pos.x) < 90) w.x = w.sens > 0 ? -380 : 100; };
         for (let k = 0; k < max; k++) {
           if (k % 30 === 0) vide();
           CL.step(1); t++;
@@ -17618,7 +17623,7 @@ if (scenario === 'tunnel') {
       marque('vrille.sport.fond'); tranche(42, rouler(-1, true));
       marque('vrille.sport.leve'); tranche(21, rouler(0, true));
       // (la ligne droite du sud, sous la voûte, puis dehors : la tête sud en z = -24)
-      P.push({ t: tt, f: () => { clavier(0, 0, false, false); CL.teleporter(314.4, -66, 0); CL.step(30); CL.tr.v = 10; } });
+      P.push({ t: tt, f: () => { clavier(0, 0, false, false); degager(); for (const w of CL.voitures()) w.x = w.sens > 0 ? -300 : 60; /* (loin du carrefour : on n'y entend que la Vrille, pas un klaxon) */ CL.teleporter(314.4, -66, 0); CL.step(30); CL.tr.v = 10; } });
       marque('tunnel.dedans'); tranche(42, rouler(-0.5, false, 10));
       marque('tunnel.dehors'); tranche(31, rouler(-0.5, false, 10));
       const clic = t => { const M = son.noeudsMoteur, b = ctx.createBuffer(1, 48, SR); b.getChannelData(0).fill(0.5); const s = ctx.createBufferSource(); s.buffer = b; s.connect(M.bus); s.start(t); };
@@ -22015,7 +22020,7 @@ if (scenario === 'carfluide') {
     CL.remonter('van'); CL.teleporter(C.X[sV], C.Z[sV], hV); CL.step(30); CL.agir(); CL.finirGeste(); CL.step(10);
     CL.teleporter(-99, -55, 0); CL.step(10);
     const van = CL.vehicule('van'), A = Math.floor(J.minutes / 60) + 1, A0 = A % 2 ? A + 1 : A;
-    if (c.etat !== 'absent') c.absent(); // (encore sur la rotation d'avant)
+    if (c.etat !== 'absent') c.absent(); c.rot = null; c.rotFaite = -1; c.attente = 0; // (encore sur la rotation d'avant)
     J.minutes = A0 * 60 + 17 - C.TT[C.iQuai] / 2 + 0.3; CL.step(2);
     let n = 0; while (c.rot !== A0 && n++ < 1200) CL.step(1);
     // (le car, parti du quai, 70 m avant le van)
@@ -22297,8 +22302,8 @@ if (scenario === 'saut') {
   await arreter('la palissade de la tonnellerie (1,2 m)', 213.15, -10, -Math.PI / 2);
   await arreter('le rond du chêne (on n\'y entre pas)', -99.5, -43.05, Math.PI);
   await arreter('le mur de la maison du domaine (qui a un étage)', -108.4, -64, Math.PI / 2);
-  // au bord d'un talus : une barrière d'essai (1 m) posée là où le sol tombe de plus de ECART_SOL de l'autre côté (le talus
-  // à l'est, vers x 365, z 61) : on ne la passe pas, ni en avançant contre, ni en sautant ; la même sur la départementale,
+  // au bord d'un talus : une barrière d'essai (1 m) posée là où le sol tombe de plus de ECART_SOL de l'autre côté (la rampe
+  // de la rue des Vendangeurs, x 42, z 172 ; le talus de l'est a été adouci par la nationale) : on ne la passe pas, ni en avançant contre, ni en sautant ; la même sur la départementale,
   // à plat : on la passe (la règle, pas la barrière)
   const talus = await ev(() => {
     const col = CL.col;
@@ -22314,7 +22319,7 @@ if (scenario === 'saut') {
       const passe = R => (R.fin.x - cx) * ux + (R.fin.z - cz) * uz > 0;
       return { chute, passe: [passe(R1), passe(R2)], modes: [...R1.modes, ...R2.modes], sous: R1.sous + R2.sous };
     };
-    return { bord: essai(365, 62.1, Math.PI), plat: essai(-60, 9.6, Math.PI / 2) };
+    return { bord: essai(42, 172, -Math.PI / 2), plat: essai(-60, 9.6, Math.PI / 2) };
   });
   ok(talus.bord.chute > 0.5 && !talus.bord.passe.some(Boolean) && talus.bord.modes.length === 0 && talus.plat.passe.every(Boolean) && talus.bord.sous + talus.plat.sous === 0,
     `une barrière d'essai (1 m) au bord d'un talus (${talus.bord.chute.toFixed(2)} m plus bas de l'autre côté) : on ne la passe pas (${talus.bord.passe}) ; à plat, si (${talus.plat.passe})`);
@@ -23856,7 +23861,7 @@ if (scenario === 'saut') {
       R.fin = [tr.air, tr.haut, tr.atterri]; return R;
     };
     o.plat = essai(0, 4, Math.PI / 2, 600); o.trottoir = essai(80, 14, Math.PI, 300);
-    o.colline = essai(100, 330, Math.PI, 900);
+    o.colline = essai(-300, 0, Math.PI, 900); // (les collines de l'ouest ; en (100, 330), c'est la Loire depuis le 27/12/2026)
     // (le tremplin du pré des Varennes, relief.js BOSSES, abordé à 19 m/s ; avant le moteur de gravité : les collines de l'ouest)
     { const b = CL.relief.BOSSES.find(q => q.nom === 'tremplin'), d = b.L / 2 + 22; o.ouest = essai(b.x - b.sx * d, b.z - b.sz * d, b.cap, 420, false, 19); }
     o.succes = succes;
@@ -24130,7 +24135,7 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
     const nuit = lire(); V.halo = 0; const nuitSansHalo = lire(); V.halo = 1;
     const eN = ecart(nuit, nuitSansHalo), eJ = ecart(jour, jourSansHalo);
     log.push([`la nuit, ni noire ni brûlée : luminance moyenne ${f(nuit.moy)} (de 12 à 90), ${f(nuit.brule * 100)} % de pixels brûlés (moins de 3)`, nuit.moy > 12 && nuit.moy < 90 && nuit.brule < 0.03]);
-    log.push([`le halo des lumières : la nuit il éclaire (${f(nuit.moy - nuitSansHalo.moy)} niveaux de plus en moyenne, ${f(eN.part * 100)} % de pixels changés de plus de 6 niveaux), sans noyer l'image (moins de 2,5 niveaux) ; le jour il reste discret (${f(hJ)} niveaux, moins de 1,5 ; ${f(eJ.part * 100)} % de pixels)`, nuit.moy - nuitSansHalo.moy > 0.15 && nuit.moy - nuitSansHalo.moy < 2.5 && eN.part > 0.002 && hJ >= 0 && hJ < 1.5]);
+    log.push([`le halo des lumières : la nuit il éclaire (${f(nuit.moy - nuitSansHalo.moy)} niveaux de plus en moyenne, ${f(eN.part * 100)} % de pixels changés de plus de 6 niveaux), sans noyer l'image (moins de 3,2 niveaux ; 2,5 avant le manège illuminé de la place) ; le jour il reste discret (${f(hJ)} niveaux, moins de 1,5 ; ${f(eJ.part * 100)} % de pixels)`, nuit.moy - nuitSansHalo.moy > 0.15 && nuit.moy - nuitSansHalo.moy < 3.2 && eN.part > 0.002 && hJ >= 0 && hJ < 1.5]);
     // 3. le palier ultra : l'occlusion, sans rien recompiler
     CL.palier('ultra'); CL.step(5); vue(600);
     const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;

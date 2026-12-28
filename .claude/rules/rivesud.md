@@ -30,3 +30,5 @@ Quai des Troglodytes : parapet (on l'enjambe), voie cyclable (v = 116,2), platan
 (27/12/2026, Teddy : « c'est toujours encastré entièrement ») Plus aucune maison posée contre la falaise (`bati` retiré, cinq maisons devenues `troglo`), ni toit, ni auvent, ni fronton devant : ne pas en remettre. `trous: [x, demi, haut, prof]` : `prof` dessine les joues et le plafond de roche de l'ouverture. `nu(x, y)` : où est vraiment la roche, lue dans ses facettes. Banc `rivesud` (`PART=pied`) : la roche passe devant chaque façade, de côté et au-dessus ; `DEFAUT=saillie` avance une façade, le contrôle tombe.
 
 (27/12/2026) En x = 3, la remise a laissé la place au grand portail des Caves du domaine (souterrain.md) : la falaise y est ouverte (`perce: [-1, 7]`), le cadre et les vantaux sont à souterrain.js. Le pigeonnier voisin (x = 9), que la roche coupait, est retiré, et le jour de x = -3,4 mis en -6,6. Les façades murées x = -187 et 196 n'ont pas bougé ; en 196, le mur aux quatre pierres (galerie.md).
+
+(28/12/2026) Les arbres du bois du coteau arrêtent (`hautes`, 64 cm de côté), là-haut seulement au-dessus des Caves (`sur = 12`). Banc `lissage-peripherie`.

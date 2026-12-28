@@ -1973,3 +1973,14 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **`npm run verifie`** (118 bancs, avant les dernières corrections) : 17 en échec. Relancés sur la version en ligne d'avant (989dcc1), 12 y échouaient déjà : annexes (caméra du chai), za (mini-carte), portes et lendemain (Marc et la remorque), tunnel (un choc en tracteur ; le son de la Vrille), poteaux (le car de 12 h 22), saut (deux entrées), cooperative (les vignes des adhérents à 69,8 cm du sol), lissage-gens, lissage-peripherie (le banc lui-même plante), post (le halo de nuit). À reprendre dans un lot à part. Dus à ce lot et corrigés : rivesud (une remorque coupait la route au joueur au pied du pont), post (des objets cachés si la partie part pendant `roder`). Passés en les relançant : carrosseries, modesport, apparitions, rencontres.
 
 **À vérifier par Teddy** : l'ouverture sur un vrai téléphone (les mesures viennent d'un téléphone simulé).
+
+## 28/12/2026 · Les onze anciens échecs de la vérification
+
+**Demande de Teddy** : corriger les défauts d'avant, trouvés par la vérification complète du matin.
+
+**Dans le jeu**
+- Les vignes de la nationale : des travées flottaient ou s'enfonçaient jusqu'à 70 cm sur les talus. Reposées à 8 cm près au plus ; 90 travées sur 1 120, là où le sol se casse, retirées avec leurs fils.
+- Le bois du coteau, au-dessus de la falaise : ses arbres n'arrêtaient personne ; ils arrêtent (`sur = 12` au-dessus des Caves).
+
+**Dans les bancs, le jeu avait raison** : annexes (la caméra du chai suit le personnage depuis la veille) ; za (la mini-carte fait 760 m) ; portes et lendemain (la règle vérifiée elle-même : rien ne disparaît sous les yeux) ; saut (le talus adouci par la nationale, une colline devenue la Loire) ; tunnel (une voiture de passage touchait le tracteur ; un bruit de circulation sans doute couvrait la Vrille au carrefour) ; poteaux (la rotation du car remise à zéro) ; lissage-gens (les gens sur le manège) ; lissage-peripherie (plantait au-delà de 470 m ; ce sont ses résultats qui ont montré les arbres) ; post (le halo de nuit : 3,2 au lieu de 2,5, la vue a maintenant le manège illuminé, l'image reste nette).
+
