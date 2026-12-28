@@ -247,7 +247,7 @@ const CRUES = (c, W, H) => {
 };
 
 /* ---------------------------------------------------------------- la construction */
-export function construireLoire(K) {
+export function* construireLoire(K) {
   const { scene, contact, atlas, plan, planter, ORDRE, ciel } = K;
   const lieux = { maisons: [], garees: [], flaques: [], noms: NOMS, mobilier: [], fenetres: [], reperes: [], vie: {}, plan: { LEVEE } }, reseau = [], { garees, vie: V } = lieux;
   const O = outilsQuartier(K, { rang: 15, graine: 271227, sols: SOLS_L, lieux, vie: {} });
@@ -258,20 +258,28 @@ export function construireLoire(K) {
   const oz = x => ouvrir(ZONES[H_(x)], H_(x)), H_ = x => (x < -56 ? 0 : x < 50 ? 1 : 2);
   const en = x => { H = oz(x); return H; };
   en(0);
+  yield;
   const blocs = terrainLoire(scene, ORDRE), fleuve = eau(scene, ciel);
+  yield;
   lieux.eau = fleuve; lieux.terrain = blocs;
 
   route();
   rampes();
+  yield;
   maisons();
+  yield;
   port();
+  yield;
   varenne();
+  yield;
   const bateaux = flotte();
   riveSud();
   carte();
   habitants();
   lieux.reseau0 = reseau;
+  yield;
   const groupes = mailler(ZONES);
+  yield;
   lieux.bateaux = bateaux;
   return { lieux, reseau, groupes };
 

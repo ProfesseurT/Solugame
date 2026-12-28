@@ -98,7 +98,7 @@ function terrainBandes(scene, ORDRE) {
   return blocs;
 }
 
-export function construireNationale(K) {
+export function* construireNationale(K) {
   const { scene, atlas, plan, col, plusTard, ORDRE, vignes, PAL, porteurs, porteur, contact } = K;
   const lieux = { maisons: [], garees: [], flaques: [], mobilier: [], fenetres: [], reperes: [], noms: NATIONALE_T.noms, arbres: 0, logis: [] };
   const O = outilsQuartier(K, { rang: 19, graine: 291226, sols: SOLS_NAT, lieux, vie: {} });
@@ -109,9 +109,11 @@ export function construireNationale(K) {
   const pente = x => (zRN(x + 1) - zRN(x - 1)) / 2;
   const P = (x, v) => { const p = pente(x), l = Math.sqrt(1 + p * p); return [x - v * p / l, zRN(x) + v / l]; };
   const cap = x => Math.atan2(1, pente(x));
+  yield;
   const blocs = terrainBandes(scene, ORDRE);
 
   /* -- le marquage : posé 1 cm au-dessus de la maille de la chaussée, coupé à chaque colonne (il en suit les plis) */
+  yield;
   {
     const lots = Array.from({ length: 8 }, () => new Atelier());
     for (const Bd of BANDES) {
@@ -148,15 +150,19 @@ export function construireNationale(K) {
     plan.push({ t: 'a', x, z, r: h * 0.18 });
   };
   // les platanes d'alignement, au-delà du fossé, des deux côtés ; une dent creuse de temps en temps
+  yield;
   for (const [a, b] of [[-404, -262], [-598, -500], [368, 498], [585, 668]]) for (let x = a; x <= b; x += 13) for (const s of [-1, 1]) {
     if (rr() < 0.09 || ACCES_N.some(([q, c]) => c === s && Math.abs(q - x) < 5.5)) continue;
     const [px, pz] = P(x + (rr() - 0.5), s * 10.6); arbre('platane', px, pz, 10.5 + rr() * 2, { R: 3.6 + rr() * 0.6, loin: false }); // (au bord de la route : leurs branches fines aussi)
   }
   // un rideau de peupliers (le bas d'un pré), des bosquets sur les versants, des arbres seuls dans les champs
+  yield;
   for (let k = 0; k < 11; k++) { const x = -520 + k * 6.4; arbre('peuplier', x, zRN(x) - 26 - k * 0.5, 13 + rr() * 3, { R: 1.7 }); }
   for (let k = 0; k < 9; k++) { const x = 486 + k * 6.4; arbre('peuplier', x, zRN(x) + 24 + k * 0.4, 12.5 + rr() * 3, { R: 1.7 }); }
+  yield;
   for (const [x, v, n, r] of [[-335, 66, 9, 13], [-430, -62, 9, 13], [-560, 58, 10, 15], [-700, -48, 11, 14], [-742, 40, 9, 12], [-800, -30, 8, 11], [-806, 30, 8, 11], [402, 62, 8, 12], [470, -56, 9, 12], [560, 92, 9, 13], [650, 56, 10, 14], [716, -44, 10, 13], [742, 38, 9, 12], [806, -30, 8, 11], [800, 30, 8, 11]])
     for (let k = 0; k < n; k++) { const a = rr() * 6.283, q = Math.sqrt(rr()) * r, px = x + Math.cos(a) * q * 1.4, pz = zRN(x) + v + Math.sin(a) * q; if (Math.abs(ecartRN(px, pz)) > 15 && pz > N.z0 + 2 && pz < N.z1 - 2 && Math.abs(px) < 846) arbre(rr() < 0.3 ? 'charme' : 'chene', px, pz, 7.5 + rr() * 4); }
+  yield;
   for (const [x, v] of [[-355, 30], [-455, -34], [-540, 34], [-625, -30], [-675, 27], [452, -31], [520, -38], [604, 40], [684, -26], [700, 24]]) arbre('chene', x, zRN(x) + v, 9.5 + rr() * 2, { R: 3.8 });
 
   /* -- les haies : le long des champs, et en travers, entre deux lanières ; des buissons serrés, bruns et verts */
@@ -176,10 +182,13 @@ export function construireNationale(K) {
   };
   const long = (x0, x1, v) => { const L = []; for (let x = x0; x < x1 + 0.1; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 10))) L.push([x, zRN(x) + v]); return L; };
   haie(long(-345, -322, -17)); haie(long(-428, -405, 20)); haie(long(-600, -520, 19), 1.7); haie(long(-600, -545, -20)); haie(long(-690, -664, -18));
+  yield;
   haie(long(476, 505, -18)); haie(long(560, 640, 20), 1.7); haie(long(630, 668, -18)); haie(long(362, 380, 15));
+  yield;
   for (const [x, v0, v1] of [[-342, 18, 60], [-428, 20, 62], [-482, 18, 66], [-520, -21, -60], [-600, 20, 58], [-600, -20, -52], [-664, -18, -52], [398, -48, -18], [480, 20, 60], [560, -20, -54], [640, 20, 62], [630, -18, -50]]) haie([[x, zRN(x) + v0], [x + 2, zRN(x) + (v0 + v1) / 2], [x, zRN(x) + v1]]);
 
   /* -- les vignes des versants : les travées du pays (monde.js), en instances, posées sur la pente */
+  yield;
   VIGNES_N.forEach(vigneN);
   function vigneN([x0, x1, s, d0, prof, cep]) {
     let e0 = s > 0 ? -1e9 : 1e9; for (let x = x0; x <= x1; x += 2) e0 = s > 0 ? Math.max(e0, zRN(x) + d0) : Math.min(e0, zRN(x) - d0);
@@ -275,6 +284,7 @@ export function construireNationale(K) {
     boite(Math.min(x0, x1), Math.min(z0, z1) - 0.05, Math.max(x0, x1), Math.max(z0, z1) + 0.05); lieux.glissieres++;
   }
   /* -- la ligne électrique : des poteaux de béton, du côté sud à l'ouest, du côté nord à l'est, trois fils */
+  yield;
   for (const [a, b, v] of [[-846, -246, 21], [372, 846, -21.5]]) {
     const n = Math.round((b - a) / 43), Q = [];
     for (let k = 0; k <= n; k++) { let x = a + (b - a) * k / n; let z = zRN(x) + v; if (!libreA(x, z, 0.6)) { x += 11; z = zRN(x) + v; } Q.push([x, terrain(x, z), z]); }
@@ -341,7 +351,9 @@ export function construireNationale(K) {
   // les groupes, puis les arbres
   // (faubourgs.js, mailler, veut un sol à chaque morceau : ceux du bout, sans allée, ont une dalle enterrée)
   ZONES.forEach((q, i) => { if (q.G.length && !q.S.length) { const x = (i < 4 ? -1 : 1) * (TRANCHES[i % 4] + 40); q.S.push(teinter(B(0.3, 0.02, 0.3, GRAV, x, yRN(x) - 0.4, zRN(x)), GRAV, T.gravier)); } });
+  yield;
   const groupes = mailler(ZONES.filter(q => q.G.length));
+  yield;
   for (const b of bosquet) {
     if (!b.gros.length) continue;
     for (const [l, ombre] of [[b.gros, true], [b.moyens, false]]) {
@@ -354,6 +366,7 @@ export function construireNationale(K) {
   }
 
   /* -- la carte, le réseau, les repères */
+  yield;
   const trace = (a, b) => { const L = []; for (let x = a; x <= b + 0.1; x += 8) L.push([x, +zRN(x).toFixed(2)]); return L; };
   lieux.trace = [trace(-848, -200), trace(352, 848)];
   for (const pts of lieux.trace) plan.push({ t: 'l', pts, c: '#4a4c55', w: 8.4 });

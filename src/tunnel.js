@@ -81,7 +81,7 @@ const arrondi = (A, coin, c, r, a0, a1, y, nb = 6) => {
 /* ---------------------------------------------------------------- le décor
    K : ce que monde.js prête (comme à quartier.js) : bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene.
    Rend les lieux (lieux.tunnel), les lignes du réseau, le toit de la caméra et ce que Tunnel anime. */
-export function construireTunnel(K) {
+export function* construireTunnel(K) {
   const { bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene } = K;
   const L = [], D = [], SURF = [], INT = [[], [], []], boites = [], boitesO = [];
   // (etage : -1, elle n'arrête que ceux d'en dessous, sur la route ; 1, que ceux d'en haut, sur la colline ; 0, tous)
@@ -165,6 +165,7 @@ export function construireTunnel(K) {
   }
 
   /* -- les deux têtes et leurs tranchées */
+  yield;
   for (const P of [G.O, G.S]) tete(P, L, D, atlas);
 
   /* -- la départementale prolongée jusqu'à 460 m de chaque côté (les voitures y font le tour du monde hors de la vue du
@@ -198,7 +199,9 @@ export function construireTunnel(K) {
   }
 
   /* -- l'intérieur (un maillage par tiers : INT) ; le mobilier de la route et l'accès arrière de Solumatic */
+  yield;
   interieurTunnel(INT, D, atlas);
+  yield;
   mobilier(L, D, atlas, boites, R, I, aDroite);
 
   /* -- les collisions : les piédroits du tunnel (des boîtes tournées le long du virage), les murs en aile, les têtes.

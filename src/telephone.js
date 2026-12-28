@@ -157,6 +157,7 @@ export class Telephone {
       case 'rejouer': this.confirme = arg; break;
       case 'rejouerNon': this.confirme = null; break;
       case 'rejouerOk': SAUVE.rejouer(arg); return;
+      case 'passer': SAUVE.passerA(arg); return; // (du jeu libre à la mission en cours, ou l'inverse)
       // Soluphyto (mission 2) : une saisie en cinq écrans, que l'appli vérifie à chaque étape
       case 'rp-nouveau': R.nouvelleSaisie(); this.app = 'phytoP'; break;
       case 'rp-cocher': R.cocher(arg); break;
@@ -798,18 +799,21 @@ export class Telephone {
   // Missions : les six missions, rien d'autre (les travaux du domaine et les prospects sont dans Le bureau) ; où l'on en est (gagnée, en cours, à venir) ; une mission gagnée se rejoue, après confirmation ; la mission 4
   // gagnée, la caisse se rejoue seule (le jour J, 10 h, de nouvelles commandes) et le meilleur service est rappelé
   missions() {
-    const G = SAUVE.gagnees, cours = this.jeu.enCoursId, K = MISSIONS.caisse, c = MISSIONS.liste.find(x => x.id === this.confirme);
+    const G = SAUVE.gagnees, libre = this.jeu.libre, P = SAUVE.partie, cours = libre ? P?.mission : this.jeu.enCoursId, K = MISSIONS.caisse, c = MISSIONS.liste.find(x => x.id === this.confirme);
     const oui = (id, t) => `<div class="reg-choix"><button class="ap-bt plein" data-a="rejouerOk:${id}">${esc(t)}</button><button class="ap-bt" data-a="rejouerNon">Annuler</button></div>`;
     const conf = this.confirme === 'caisse' ? `<div class="carte-a-faire ms-conf"><p>${esc(K.confirme)}</p>${oui('caisse', K.bouton)}</div>`
-      : c ? `<div class="carte-a-faire ms-conf"><p>${esc(MISSIONS.confirme(c.titre))}</p>${oui(c.id, 'Rejouer')}</div>` : '';
-    const lignes = MISSIONS.liste.map(M => {
+      : c ? `<div class="carte-a-faire ms-conf"><p>${esc(G[c.id] ? MISSIONS.confirme(c.titre) : MISSIONS.libre.confirme(c.titre))}</p>${oui(c.id, G[c.id] ? 'Rejouer' : 'Jouer')}</div>` : '';
+    const dom = SAUVE.essai ? '' : libre ? `<p class="ap-note">${esc(MISSIONS.libre.note)}</p>` : `<button class="ap-bt large" data-a="passer:domaine">${esc(MISSIONS.libre.bouton)}</button><p class="ap-note">${esc(MISSIONS.libre.aide)}</p>`;
+    const lignes = MISSIONS.liste.map((M, i) => {
       const gagnee = !!G[M.id], etat = gagnee ? '<b class="ms-e ok">Gagnée ✓</b>' : M.id === cours ? '<b class="ms-e cours">En cours</b>' : '<b class="ms-e">À venir</b>';
       const caisse = M.id === 'portes' && gagnee;
       const rec = caisse ? `<p class="ms-rec">${esc((this.jeu.meilleurService && this.jeu.meilleurService()) || K.aucun)}</p><p class="ap-note">${esc(K.texte)}</p>` : '';
-      const bts = gagnee ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>${caisse ? `<button class="ap-bt plein" data-a="rejouer:caisse">${esc(K.bouton)}</button>` : ''}</div>` : '';
+      const bts = gagnee ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Rejouer</button>${caisse ? `<button class="ap-bt plein" data-a="rejouer:caisse">${esc(K.bouton)}</button>` : ''}</div>`
+        : libre && M.id === cours ? '<div class="ms-bts"><button class="ap-bt plein" data-a="passer:reprendre">Continuer</button></div>'
+          : libre && (i === 0 || G[MISSIONS.liste[i - 1].id]) ? (P ? `<div class="ms-bts"><button class="ap-bt" data-a="rejouer:${M.id}">Jouer</button></div>` : `<div class="ms-bts"><button class="ap-bt plein" data-a="rejouerOk:${M.id}">Jouer</button></div>`) : '';
       return `<div class="ms"><p class="ms-n">${esc(M.n)}${etat}</p><p class="ms-t">${esc(M.titre)}</p><p class="ap-note">${esc(M.texte)}</p>${rec}${bts}</div>`;
     }).join('');
-    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${lignes}${this.jeu.galerie ? this.jeu.galerie.carte() : ''}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
+    return this.entete('Missions', 'missions') + `<div class="ap-corps">${conf}${dom}${lignes}${this.jeu.galerie ? this.jeu.galerie.carte() : ''}<p class="ap-note">${esc(MISSIONS.note)}</p></div>`;
   }
   // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
   // ses étoiles et où l'on en est du suivant), les statistiques

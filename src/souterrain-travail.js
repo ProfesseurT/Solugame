@@ -21,7 +21,7 @@ export const NAVETTE = { A: { x: 11.5, z: 470, h: Math.PI / 2 }, B: { x: 41.3, z
 /* ---------------------------------------------------------------- les pièces en nombre, légères */
 let GF = null, GX = null, GY = null, GU = null;
 // une barrique couchée (axe x), allégée : les cercles dans la forme même (160 triangles, contre 420)
-function geoFut() {
+export function geoFut() {
   if (GF) return GF; const g = [], X = [-0.47, -0.41, -0.22, -0.17, 0.17, 0.22, 0.41, 0.47], R = [0.3, 0.317, 0.35, 0.355, 0.355, 0.35, 0.317, 0.3];
   for (let k = 0; k < 7; k++) { const fer = k % 2 === 0 && k !== 3, c = k === 3 ? '#7a4a2c' : fer ? '#3a3a3e' : DOUELLE, m = C(R[k] + (fer ? 0.006 : 0), R[k + 1] + (fer ? 0.006 : 0), X[k + 1] - X[k], 12, c, (X[k] + X[k + 1]) / 2, 0, 0, 'x', 0, 0); g.push(fer ? m : bois(m, c)); }
   for (const s of [-1, 1]) g.push(bois(C(0.29, 0.29, 0.02, 12, CLAIR, s * 0.442, 0, 0, 'x', 0, s > 0 ? 1 : 2), CLAIR)); g.push(C(0.035, 0.035, 0.04, 6, '#c9b48a', 0, 0.36, 0)); return (GF = fondre(g));

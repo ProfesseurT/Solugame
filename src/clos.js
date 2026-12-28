@@ -129,7 +129,7 @@ export function raccorder(reseau, P, A, r = 5.5) {
 }
 
 /* ---------------------------------------------------------------- la construction */
-export function construireClos(K) {
+export function* construireClos(K) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE } = K;
   const rr = hasard(271226); // (son propre tirage au sort : rien ne bouge ailleurs)
   const boites = [], garees = [], flaques = [], reperes = [], reseau = [], VIT = {};
@@ -305,11 +305,15 @@ export function construireClos(K) {
     return q;
   };
   const couronne = (x, z, cap, y) => { const g = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, c = k % 2 ? '#2f5d3a' : '#3d6b3a'; g.push(feuillage(S(0.07, c, Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0, 1, 1, 0.7, 0), c)); } g.push(B(0.16, 0.09, 0.05, '#b8202a', 0, -0.2, 0.03), S(0.03, '#b8202a', 0.12, 0.12, 0.05, 1, 1, 1, 0)); for (const q of g) { if (cap) tournerY(q, cap); deplacer(q, x, y, z); H.D.push(q); } };
+  yield;
   const rangee = (f, w, n, y, porte = -1) => Array.from({ length: n }, (_, i) => ({ f, u: -w / 2 + (i + 0.5) * w / n, y, t: i === porte ? 'p' : 'f' }));
 
   voies();
+  yield;
   nord();
+  yield;
   sud();
+  yield;
   cour();
   treilles();
   square();
@@ -336,7 +340,9 @@ export function construireClos(K) {
     return m;
   };
   const groupes = [];
+  yield;
   for (const h of ZONES) {
+    yield;
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
     const gros = maillage(h.G, h.nom + ' : décor'); proche.add(gros); porteurs.push(porteur(gros, gros.geometry.boundingBox));
@@ -355,6 +361,7 @@ export function construireClos(K) {
     for (const l of [h.G, h.D, h.S, h.LO]) l.length = 0;
   }
   // les vitrines : l'intérieur éclairé quand c'est ouvert, le rideau quand c'est fermé (VieClos)
+  yield;
   {
     const mat = lieux.matVitrines = new THREE.MeshBasicMaterial({ map: texBoutiques(), color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
     for (const id in VIT) {

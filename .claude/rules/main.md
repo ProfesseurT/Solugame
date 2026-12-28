@@ -113,3 +113,11 @@ La maison visitable (18/12/2026, maison.js) : `maison = new Maison(...)` après 
 27/12/2026 : `Electrique` (les voitures électriques), `bornes` (bornes.md), `pretes`, `rendreEngin` (engins-pretes.md). Règle : un véhicule neuf passe par `voitureProche` (ou `carProche`, `veloProche`) ; le banc `tousvehicules` échoue sinon.
 
 (27/12/2026) Mission 6 : `mise`, `jeu.miseMonde`, `jourMise`, `lancerMise`, `CL.versMission6`. `jeu.caves` : le chargement et le déchargement aux Caves (missions 3 et 6), sa caméra posée au fond du dépôt (`vueDepot`, par `souterrain.vue`) ; `jouer(o)` sert aussi au bord de l'allée. `mise.jeu` (« Stop ! », « La retirer ! ») passe avant tout le reste dans `agir` et `toucher`, pendant un geste.
+
+## L'ouverture et le jeu libre (28/12/2026)
+
+Teddy : « que la page d'accueil ne rame pas et nous montre un chargement ». Tous les constructeurs (monde, quartiers, maquette, personnages) sont des générateurs : un `yield` entre deux morceaux ; chargement.js `mener()` les déroule par tranches de 10 ms (`TRANCHE`) et rend la main ; `await charge.souffle()` entre deux modules. Un constructeur neuf qui dure plus de 30 ms prend ses `yield`. Rien n'est retiré ni dégradé. Les deux boutons répondent dès la première seconde (`scriptFini`, `retenir`) : le dernier touché l'emporte, la partie part toute seule. Banc `ouverture` (processeur ralenti quatre fois ; `DEFAUT=<une page d'avant>`), à lancer seul.
+
+« Rejoindre mon domaine » : `rejoindreDomaine()`, `jeu.libre` ; au domaine à 9 h, aucune mission ne court, on dort sans en lancer une. `sauver()` écrit alors dans `SAUVE.libre`, jamais sur la mission en cours. Les missions se prennent dans l'appli Missions du téléphone. Banc `libre` (`DEFAUT=ecrase`).
+
+`roder` cache le monde (`layers.mask = 0`) pour le dessiner par petits lots : `rendreCaches()` le rend d'un coup quand la partie part. Sans lui, 208 objets manquaient aux premières images (banc `post`).

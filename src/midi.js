@@ -56,7 +56,7 @@ const BOIS_PEINT = (l1, l2, fond = '#5b6b3a') => (c, W, H) => {
 };
 const LETTRES = (t, encre = '#3b3f46', fond = '#efe7d6') => (c, W, H) => { c.fillStyle = fond; c.fillRect(0, 0, W, H); c.fillStyle = encre; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${H * 0.56}px Georgia, serif`; c.fillText(t, W / 2, H * 0.54); };
 
-export function construireMidi(K) {
+export function* construireMidi(K) {
   const { atlas, plan, planter, contact } = K;
   const lieux = { maisons: [], garees: [], flaques: [], noms: NOMS, mobilier: [], fenetres: [], reperes: [], vie: {}, plan: PLAN_M }, reseau = [], garees = lieux.garees;
   const { rr, zone, ouvrir, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, ruban, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, lampadaire, reverbere, arbre, banc, rangee, COUL_BOITES, pioche, lot, terrain, terrasse, abri, potager, fruitier, bucher, linge } =
@@ -107,11 +107,15 @@ export function construireMidi(K) {
   const murX = (x0, z0, x1, z1, h, c, chap) => lot(x0, z1, 0, x1 - x0, z1 - z0).mur(0, x1 - x0, 0, z1 - z0, h, c, chap);
 
   H = ouvrir(ZONES[0], 0);
+  yield;
   boulevard(); residence(); pavillons(); jardins(); square();
+  yield;
   H = ouvrir(ZONES[1], 1);
   clos(); ville(); perche(); architecte();
+  yield;
   vie();
   lieux.reseau0 = reseau; // (ses lignes : le banc midi les retire pour comparer)
+  yield;
   const groupes = mailler(ZONES); // (les sols jusqu'à 250 m : d'en haut, de la colline, les rues ne s'effacent pas)
   // (de près à moins de 125 m : ni de la cour du domaine, ni de la place du bourg)
   return { lieux, reseau, groupes };

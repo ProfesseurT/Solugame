@@ -110,7 +110,9 @@ export class Paliers {
     const fin = () => { if (n === this.nCompil) { this.pret = true; if (!m.pret) m.pret = Math.round(performance.now()); } };
     this.c.renderer.compileAsync(this.c.scene, this.c.camera).then(fin, fin);
     // filet de sécurité : sur certains appareils la compilation en tâche de fond ne signale jamais sa fin
-    setTimeout(fin, 2500);
+    // (28/12/2026 ; au démarrage, la maquette couvre tout et la page vit : on attend vraiment la fin. À 2,5 s, un téléphone
+    // n'avait pas fini, et le premier dessin attendait le reste d'un bloc, l'accueil gelé)
+    setTimeout(fin, n === 1 ? 9000 : 2500);
   }
   changerRatio(r) {
     r = Math.round(r * 100) / 100;

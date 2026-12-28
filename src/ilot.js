@@ -91,7 +91,7 @@ export function noeud(reseau, P) {
 }
 
 /* ---------------------------------------------------------------- la construction */
-export function construireIlot(K) {
+export function* construireIlot(K) {
   const { scene, atlas, plan, planter, contact, ORDRE } = K;
   const lieux = { maisons: [], garees: [], flaques: [], noms: NOMS, mobilier: [], fenetres: [], reperes: [], vie: {}, plan: PLAN_I }, reseau = [], garees = lieux.garees, flaques = lieux.flaques, V = lieux.vie, VIT = [];
   const { rr, zone, ouvrir, neuf, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, couronne, boiteAuxLettres, poubelle, corbeille, panneau, reverbere, arbre, banc, lot, potager, fruitier, abri, linge } =
@@ -212,14 +212,19 @@ export function construireIlot(K) {
   nord();
   place();
   H = ouvrir(ZONES[1], 0);
+  yield;
   ouest();
+  yield;
   est();
+  yield;
   jardin();
   habitants();
   lieux.reseau0 = reseau; // (ses lignes : le banc les retire pour comparer)
+  yield;
   const groupes = mailler(ZONES);
   // (la distance du quartier se compte jusqu'à ses maisons, pas jusqu'aux murs des jardins de l'ouest : de la cour du domaine,
   // à 125 m, c'est la silhouette qu'on voit ; lod.js garde la boîte qu'on lui a donnée)
+  yield;
   for (const g of groupes) g.boite.min.x = Math.max(g.boite.min.x, XO - TR - 8);
   // les baies de la médiathèque : l'intérieur peint, éclairé à ses heures (VieIlot)
   {

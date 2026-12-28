@@ -175,7 +175,7 @@ export function plaque4(P, ep, c, ty) {
 }
 
 /* ---------------------------------------------------------------- la construction */
-export function construireHameaux(K) {
+export function* construireHameaux(K) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE } = K;
   const rr = hasard(231226); // (son propre tirage au sort : rien ne bouge ailleurs)
   const boites = [], garees = [], flaques = [], lieux = { coteau: {}, clos: {}, maisons: [], garees, flaques, noms: NOMS, mobilier: [], fenetres: [] }, reseau = [];
@@ -239,6 +239,7 @@ export function construireHameaux(K) {
     boite(x - l / 2, z - 0.3, x + l / 2, z + 0.3);
   };
   // une barrique debout ou couchée (le parvis d'une cave)
+  yield;
   const barrique = (x, z, y, couchee = false, ry = 0) => {
     if (couchee) { H.G.push(bois(C(0.3, 0.3, 0.92, 10, '#6e4227', x, y + 0.34, z, 'z', ry), '#6e4227')); for (const s of [-0.3, 0.3]) H.D.push(C(0.315, 0.315, 0.04, 10, '#3a3a3e', x + Math.sin(ry) * s, y + 0.34, z + Math.cos(ry) * s, 'z', ry, 0)); }
     else { H.G.push(bois(C(0.27, 0.27, 0.9, 10, '#6e4227', x, y + 0.45, z), '#6e4227')); for (const yy of [0.2, 0.7]) H.D.push(C(0.285, 0.285, 0.04, 10, '#3a3a3e', x, y + yy, z, 'y', 0, 0)); }
@@ -246,6 +247,7 @@ export function construireHameaux(K) {
   };
 
   coteau();
+  yield;
   clos();
 
   /* -- les maillages : par hameau, de près (le décor et son ombre, les détails, les sols, les fils) et de loin (la silhouette) */
@@ -268,6 +270,7 @@ export function construireHameaux(K) {
     return m;
   };
   const groupes = [];
+  yield;
   for (const h of [lieux.coteau.h, lieux.clos.h]) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)

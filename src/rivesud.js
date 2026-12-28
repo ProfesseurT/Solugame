@@ -101,7 +101,7 @@ const PLAN_VOIE = (c, W, H) => {
 };
 
 /* ---------------------------------------------------------------- la construction */
-export function construireRiveSud(K, loire) {
+export function* construireRiveSud(K, loire) {
   const { scene, atlas, plan, planter, col, plusTard } = K; void scene;
   const lieux = { maisons: [], garees: [], flaques: [], mobilier: [], fenetres: [], reperes: [], entrees: [], biais: [], pont: { ...PONT }, voies: [] }, reseau = [];
   const O = outilsQuartier(K, { rang: 18, graine: 271228, sols: SOLS_L, lieux, vie: {} });
@@ -109,11 +109,15 @@ export function construireRiveSud(K, loire) {
   const noms = ['Les Troglodytes, à l\'ouest', 'Les Troglodytes, le pont', 'Les Troglodytes, à l\'est', 'Le chemin des Caves', 'Le pont des Mariniers', 'La voie verte, à l\'ouest', 'La voie verte, à l\'est'], Z7 = noms.map(zone);
   const Y = LEVEE.h, bois = (g, c) => teinter(g, c, T.bois), feuil = (g, c) => teinter(g, c, T.feuillage), hautes = []; // (hautes : les boîtes du pont, qui ne comptent que pour qui est dessus)
   let H = null; const zoneS = x => (x < -62 ? 0 : x < 84 ? 1 : 2), en = i => (H = ouvrir(Z7[i], i)), enS = x => en(zoneS(x));
+  yield;
   const zS = (x, v) => zLevee(x) + v, V = 121.4; // (V : l'axe de la route du quai)
 
   pont(); quai(); chemin(); voieVerte();
+  yield;
   rochers(); coteau();
+  yield;
   const groupes = mailler(Z7);
+  yield;
   plusTard.push(() => { for (const [x0, z0, x1, z1, sur, sous] of hautes) { const b = col.boite(x0, z0, x1, z1); if (sur !== null) b.sur = sur; if (sous !== null) b.sous = sous; } });
   // tout rejoint la Loire
   for (const k of ['maisons', 'garees', 'flaques', 'fenetres', 'reperes', 'biais']) loire.lieux[k].push(...lieux[k]);

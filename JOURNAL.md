@@ -1957,3 +1957,19 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **Trouvé en route** : les vantaux tournaient sans que l'image bouge (matrice figée au démarrage) ; du volant, le portail se refermait avant qu'on démarre ; du quai, on voyait le ciel au bout de la rue. Corrigés, un contrôle chacun.
 
 **À faire relire par un vigneron** : les scènes de la vendange, de la fermentation, de l'ouillage et du remuage. Pas essayé sur un vrai téléphone.
+
+## 28/12/2026 · L'ouverture, le jeu libre, la roche et les livraisons des Caves
+
+**Demande de Teddy** : « une vraie stratégie d'ouverture du jeu avec une optimisation maximale (sans perdre de la qualité) », un bouton « rejoindre mon domaine (jeu libre) », de bien meilleures textures dans le souterrain, « des tracteurs qui amènent et qui retirent des bouteilles, tonneaux et tout ».
+
+**Fait**
+- L'ouverture : tout se construit par petits morceaux ; la barre et son petit tracteur avancent sans s'arrêter ; les deux boutons répondent dès la première seconde. Rien n'est retiré du jeu.
+- « Rejoindre mon domaine » : le domaine sans mission, une sauvegarde à part de celle des missions, qui se prennent dans le téléphone.
+- La roche des Caves reprise (souterrain.md).
+- Les livraisons : deux tracteurs et remorques, un quai de chargement, Moussa au chariot, quatre sortes de voyages.
+
+**Trouvé par les bancs, corrigé** : un tracteur garé au quai arrêtait la conduite assistée des missions 3 et 6 ; un tracteur qui attendait sur la chaussée bloquait le van ; une poche où l'on se coinçait derrière les palox livrés ; « Rejoindre mon domaine » touché trop tôt ne répondait pas.
+
+**`npm run verifie`** (118 bancs, avant les dernières corrections) : 17 en échec. Relancés sur la version en ligne d'avant (989dcc1), 12 y échouaient déjà : annexes (caméra du chai), za (mini-carte), portes et lendemain (Marc et la remorque), tunnel (un choc en tracteur ; le son de la Vrille), poteaux (le car de 12 h 22), saut (deux entrées), cooperative (les vignes des adhérents à 69,8 cm du sol), lissage-gens, lissage-peripherie (le banc lui-même plante), post (le halo de nuit). À reprendre dans un lot à part. Dus à ce lot et corrigés : rivesud (une remorque coupait la route au joueur au pied du pont), post (des objets cachés si la partie part pendant `roder`). Passés en les relançant : carrosseries, modesport, apparitions, rencontres.
+
+**À vérifier par Teddy** : l'ouverture sur un vrai téléphone (les mesures viennent d'un téléphone simulé).

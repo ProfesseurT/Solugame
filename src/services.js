@@ -213,7 +213,7 @@ function plaque4(P, ep, c, ty, dessous = '#d9d6ce') {
 }
 
 /* ---------------------------------------------------------------- la construction */
-export function construireServices(K) {
+export function* construireServices(K) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions } = K;
   const rr = hasard(261226); // (son propre tirage au sort : rien ne bouge ailleurs)
   const boites = [], garees = [], flaques = [], reperes = [], reseau = [];
@@ -380,10 +380,12 @@ export function construireServices(K) {
   rue(); passageMarche();
   avenue(); rocade();
   H = Z_EST; dans(R_STATION, station);
+  yield;
   H = Z_PLACE; dans(R_PLACE, place);
   H = Z_STADE; salle(); cimetiere();
   H = Z_EST; dans(R_SECOURS, secours);
   H = Z_STADE; stade();
+  yield;
   H = Z_SANTE; dans(R_SANTE, sante); abordsSante();
   const eauG = chateauDeau();
   quartiers();
@@ -408,6 +410,7 @@ export function construireServices(K) {
     return m;
   };
   const groupes = [];
+  yield;
   for (const h of ZONES) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)
@@ -445,6 +448,7 @@ export function construireServices(K) {
     }
   }
   // le château d'eau : un maillage à lui, toujours dessiné (on le voit de partout : c'est fait pour)
+  yield;
   {
     const m = maillage(eauG, 'Le château d\'eau : décor'), gr = new THREE.Group(); gr.name = 'Le château d\'eau'; gr.matrixAutoUpdate = false; gr.add(m); scene.add(gr);
     porteurs.push(porteur(m, m.geometry.boundingBox));

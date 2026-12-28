@@ -61,3 +61,5 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 (28/12/2026) `croix` (1280 x 720, juste avant `faubourgs` ; fiche croix.md) : le faubourg de la Croix ; `VUES=`, `HEURES=`, `SANSVUES=1`, `DEFAUT=borne|mur`. `budget` : un point de vue de plus (`faubourg-croix`). `habitants` : le faubourg n'est pas compté dans « loin des quartiers ».
 
 Les bancs du 2 au 12/12/2026 : `.claude/rules/essai-anciens.md`.
+
+(28/12/2026) Trois bancs neufs : `ouverture` (390x844, seul : il mesure le temps réel), `libre`, `livraisons-caves` ; leurs défauts dans main.md et souterrain.md.

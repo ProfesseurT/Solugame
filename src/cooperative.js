@@ -127,7 +127,7 @@ const VITRINE = (c, W, H) => {
 };
 
 /* ---------------------------------------------------------------- la construction */
-export function construireCooperative(K) {
+export function* construireCooperative(K) {
   const { scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE } = K;
   const rr = hasard(90127); // (son propre tirage au sort : rien ne bouge ailleurs)
   // les morceaux : LOTS, le décor qui porte son ombre (par lot : un maillage chacun) ; DET, les petits détails (de près,
@@ -221,6 +221,7 @@ export function construireCooperative(K) {
     for (let k = 0; k <= 4; k++) { const a = f - Math.PI / 2 + k / 4 * Math.PI; b(0.03, y1 + 1.0 - y0 - 2.3, 0.03, GALVA, cx + Math.sin(a) * R2, (y0 + 2.3 + y1 + 1.0) / 2, cz + Math.cos(a) * R2, 0, DET); }
   };
   // une ombre de contact qui suit la pente : le pied d'un rang de vigne des adhérents (contact.bande, sur le terrain)
+  yield;
   const contactPente = (x, z0, z1) => {
     for (let z = z0; z < z1 - 0.01; z += 3) {
       const zb = Math.min(z1, z + 3), y = (xx, zz) => terrain(xx, zz) + 0.04;
@@ -235,6 +236,7 @@ export function construireCooperative(K) {
   const TERRAIN_N = terrainNord(scene, ORDRE);
 
   /* -- la route : de l'embranchement sur la route du château au portail ; un ruban sur le terrain (un point par mètre) */
+  yield;
   const R = ROUTE_C, n = R.n;
   const tan = i => { const a = Math.max(0, i - 2), c2 = Math.min(n - 1, i + 2), dx = R.x[c2] - R.x[a], dz = R.z[c2] - R.z[a], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
   const aDroite = (i, w) => { const [tx, tz] = tan(i); return [R.x[i] - tz * w, R.z[i] + tx * w]; };
@@ -486,6 +488,7 @@ export function construireCooperative(K) {
 
   /* -- les voitures garées (figées dans le décor, sans appel de dessin de plus ; chacune se prend : main.js, comme celles
      des Varennes). Deux devant le caveau (visiteurs), trois au parking du personnel */
+  yield;
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6'];
     const garer = (x, z, rot, c) => {
@@ -506,6 +509,7 @@ export function construireCooperative(K) {
 
   /* -- l'embouteillage : bardage sur un soubassement de béton, toit à deux pentes ; au nord, les deux portes du quai (l'une
      ouverte, ses lanières), l'enseigne ; dehors, les palettes filmées, les palettes vides, la cage des bouteilles de gaz */
+  yield;
   {
     L = LOTS.accueil;
     const e = EMB, xm = (e.x0 + e.x1) / 2, zm = (e.z0 + e.z1) / 2;
@@ -767,6 +771,7 @@ export function construireCooperative(K) {
 
   /* -- la CUMA : le hangar de matériel (charpente métallique, bardage vert de gris, toit à une pente, ouvert à l'est),
      l'atelier au nord derrière une cloison (sa porte sectionnelle sur la cour), les travées du matériel ; l'enseigne */
+  yield;
   {
     L = LOTS.cuma;
     const h = HG, yT = x => h.hAr + (h.hAv - h.hAr) * (x - h.x0) / (h.x1 - h.x0), VERTG = '#7d8a7a', VERTN = '#6f7c6c';
@@ -839,6 +844,7 @@ export function construireCooperative(K) {
     MACHINES.push({ id: 'm' + MACHINES.length, genre, x: bx, z: bz, h: rot, demi: [(bb.max.x - bb.min.x) / 2, (bb.max.z - bb.min.z) / 2], ox: x, oz: z, y: Y + 0.05, P, pris: false });
   };
   const MACHINES = [];
+  yield;
   {
     L = LOTS.cuma;
     machine('vendangeuse', machineVendanger(), 113.4, -330.0, Math.PI / 2);
@@ -855,6 +861,7 @@ export function construireCooperative(K) {
      dessus, une roue avant déposée ; l'établi, son étau, le panneau d'outils, la perceuse à colonne ; les rayonnages de
      pièces, les pneus en pile, le compresseur, les fûts d'huile sur leur bac, la potence d'atelier, le poste à souder ; une
      fontaine de dégraissage. Dessiné de près (INT) */
+  yield;
   {
     L = INT;
     const yA = 0.43, zP = -339.8, zR = HG.at - 0.45; // (le dessus des bras du pont ; la rangée des rayonnages)
@@ -971,6 +978,7 @@ export function construireCooperative(K) {
      l'autre), en instances, par blocs de 30 m ; leurs piquets de tête, leur palissage, l'enherbement un rang sur deux et
      les tournières (des rubans sur le terrain), leurs rangs dans les collisions et sur la mini-carte. Le terrain dessous
      est de la terre (terrainNord). Dans vignes (monde.maj : de près, de loin), après les parcelles du monde */
+  yield;
   {
     const rv = hasard(5531), m = new THREE.Matrix4(), cc = new THREE.Color(), fils = [], at = atDe(SURF);
     const P8 = [-0.5, ...[0, 1, 2, 3, 4, 5].map(i => -0.5 + (i + 0.5) / 6), 0.5]; // (le long d'une travée : son piquet, ses six ceps, son bout)
@@ -1073,6 +1081,7 @@ export function construireCooperative(K) {
   }
 
   /* -- un chemin de terre, de la route aux vignes du bas (celles où la CUMA va prétailler : Cooperative) */
+  yield;
   {
     const at = atDe(SURF), xa = 56.1, i = (() => { let best = 0, d = Infinity; for (let k = 0; k < n; k++) { const e = Math.abs(R.x[k] - xa); if (e < d) { d = e; best = k; } } return best; })();
     const z0 = R.z[i] - DEMI - 0.55, z1 = VIGNES_C[3][3] + 0.2;
@@ -1105,11 +1114,14 @@ export function construireCooperative(K) {
   };
   const proche = new THREE.Group(); proche.name = 'la coopérative, de près'; proche.matrixAutoUpdate = false;
   const lots = {};
+  yield;
   for (const [k, l] of Object.entries(LOTS)) if (l.length) lots[k] = maillage(l, MAT, 'la coopérative : ' + k);
+  yield;
   scene.add(lots.route); porteurs.push(porteur(lots.route, lots.route.geometry.boundingBox)); // (la route, ses balises, ses glissières, la haie : partout)
   for (const k of ['accueil', 'cave', 'cuma']) { proche.add(lots[k]); porteurs.push(porteur(lots[k], lots[k].geometry.boundingBox)); }
   const surf = maillage(SURF, MAT, 'la coopérative : sols', false); surf.renderOrder = ORDRE.sol; scene.add(surf);
   const det = maillage(DET, MAT, 'la coopérative : détails'); proche.add(det);
+  yield;
   const int = maillage(INT, MAT, 'la coopérative : dedans', false); proche.add(int);
   const trans = maillage(TRANS, MAT_VITRINE, 'la coopérative : grillages, polyester', false); trans.renderOrder = 3; proche.add(trans);
   if (VIT.length) {

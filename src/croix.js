@@ -56,7 +56,7 @@ const PEINT = (l1, l2, fond, encre = '#efe6d3') => (c, W, H) => {
 };
 const GRAVE = t => (c, W, H) => { c.fillStyle = '#e6dcc6'; c.fillRect(0, 0, W, H); c.strokeStyle = '#b8ab8e'; c.lineWidth = 3; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = '#6b5a48'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${H * 0.5}px Georgia, serif`; c.fillText(t, W / 2, H * 0.55); };
 
-export function construireCroix(K) {
+export function* construireCroix(K) {
   const { atlas, plan, contact } = K;
   const lieux = { maisons: [], garees: [], flaques: [], noms: NOMS, mobilier: [], fenetres: [], reperes: [], vie: {}, plan: PLAN_X, reseau0: [] }, reseau = [], garees = lieux.garees;
   const { rr, zone, ouvrir, repere, mailler, boite, sansHerbe, feuillage, bois, sole, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, reverbere, arbre, banc, rangee, COUL_BOITES, pioche, lot, terrain, terrasse, abri, potager, fruitier, bucher, linge } =
@@ -111,12 +111,15 @@ export function construireCroix(K) {
   const lampe = x => reverbere(x, 5.92, 0, 1, 0.11);
 
   H = ouvrir(ZONES[0], 0);
+  yield;
   trottoir(X0, PLAN_X.coupe); passage(PLAN_X.passages[0]);
   sentes(); domaine(); placette(); bande(); fondOuest();
   H = ouvrir(ZONES[1], 0);
   trottoir(PLAN_X.coupe, X1);
+  yield;
   relais(); tourelle(); collectif(); parvis(); fondEst();
   vie();
+  yield;
   const groupes = mailler(ZONES);
   return { lieux, reseau, groupes };
 

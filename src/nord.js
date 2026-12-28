@@ -53,7 +53,7 @@ const PLAQUE = (l1, l2) => (c, W, H) => {
 const ENSEIGNE = (nom, c0) => (c, W, H) => { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = c0; c.fillRect(0, H * 0.82, W, H * 0.18); c.fillStyle = '#3b3f46'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${H * (nom.length > 18 ? 0.27 : 0.36)}px Arial, sans-serif`; c.fillText(nom, W / 2, H * 0.42); };
 const CEDEZ = (c, W, H) => { c.clearRect(0, 0, W, H); const t = (m, f) => { c.beginPath(); c.moveTo(m, m * 0.7); c.lineTo(W - m, m * 0.7); c.lineTo(W / 2, H - m * 1.2); c.closePath(); c.fillStyle = f; c.fill(); }; t(3, '#c8202a'); t(17, '#ffffff'); };
 
-export function construireNord(K) {
+export function* construireNord(K) {
   const { scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE } = K;
   const rr = hasard(271226); // (son propre tirage au sort : rien ne bouge ailleurs)
   const boites = [], garees = [], flaques = [], reperes = [];
@@ -296,8 +296,11 @@ export function construireNord(K) {
   const linge = (x0, z0, x1, z1) => { for (const [x, z] of [[x0, z0], [x1, z1]]) { H.G.push(B(0.07, 1.9, 0.07, '#8d9196', x, 0.95, z)); boite(x - 0.1, z - 0.1, x + 0.1, z + 0.1); } H.D.push(B(Math.abs(x1 - x0) + 0.02, 0.015, Math.abs(z1 - z0) + 0.02, '#c9ccd1', (x0 + x1) / 2, 1.85, (z0 + z1) / 2)); const lx = Math.abs(x1 - x0) > Math.abs(z1 - z0); for (const [t, w, hh, c] of [[0.22, 1.1, 0.95, '#f4f1ea'], [0.52, 0.6, 0.6, '#b9c7d6'], [0.76, 0.7, 0.75, '#e6c9c0']]) H.G.push(B(lx ? w : 0.03, hh, lx ? 0.03 : w, c, x0 + (x1 - x0) * t, 1.84 - hh / 2, z0 + (z1 - z0) * t)); };
 
   const noeud = i => [+TRACE_G.x[i].toFixed(2), +TRACE_G.z[i].toFixed(2)]; // (un nœud de la route de la Garenne : tunnel.js, un point sur six)
+  yield;
   hauts();
+  yield;
   garenne();
+  yield;
   gens();
 
   /* -- les maillages : par quartier, de près (le décor et son ombre, les détails, les sols, les fils) et de loin (la silhouette) */
@@ -320,6 +323,7 @@ export function construireNord(K) {
     return m;
   };
   const groupes = [];
+  yield;
   for (const h of [lieux.hauts.h, lieux.garenne.h]) {
     const proche = new THREE.Group(); proche.name = h.nom + ', de près'; proche.matrixAutoUpdate = false;
     h.LO.push(...facades(h.G, h.D)); // (les fenêtres, les volets et les portes dans la silhouette : modeles.js)

@@ -19,7 +19,7 @@ import { nettoyerDomaine } from './outils.js';
 
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
 const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true, mise: true }; // (vrac : la mission 5, 12/12/2026)
-const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', TRAVAUX = 'tournee-generale-travaux', V = 1;
+const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', TRAVAUX = 'tournee-generale-travaux', LIBRE = 'tournee-generale-libre', V = 1;
 
 // Ce qui est relu du navigateur est une donnée comme une autre (audit de sécurité, 24/12/2026) : quelqu'un a pu l'écrire à la
 // main, une vieille version, un import, une extension. Rien d'abîmé n'empêche le jeu de démarrer : la partie n'est rendue
@@ -89,10 +89,20 @@ export const SAUVE = {
   // instantaneMonde ; absent s'il n'y a rien, ou dans une partie plus ancienne)
   get partie() { return ESSAI ? null : lire().partie; },
   enregistrer(p) { if (this.fige) return; const o = lire(); o.partie = p; ecrire(o); },
+  // Le jeu libre (« Rejoindre mon domaine », main.js rejoindreDomaine), à part : ni une mission lancée ni une mission rejouée ne
+  // l'efface, et il n'efface pas la mission en cours. La même forme qu'une partie (partieSaine).
+  get libre() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(LIBRE)); if (partieSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  enregistrerLibre(p) { if (this.fige) return; try { localStorage.setItem(LIBRE, JSON.stringify(p)); } catch (_) { /* navigation privée, ou plein */ } },
   effacerPartie() { if (ESSAI) return; const o = lire(); o.partie = null; ecrire(o); },
   // rejouer une mission (gagnée) : la partie en cours est remplacée ; la page se recharge et la lance
   rejouer(id) {
     this.effacerPartie(); this.fige = true; // plus rien ne s'enregistre d'ici le rechargement (pagehide)
+    try { sessionStorage.setItem(LANCER, id); } catch (_) { /* tant pis : l'accueil s'affichera */ }
+    location.reload();
+  },
+  // passer du jeu libre à la mission en cours ('reprendre'), ou l'inverse ('domaine') : la page se recharge, rien n'est effacé
+  passerA(id) {
+    this.fige = true;
     try { sessionStorage.setItem(LANCER, id); } catch (_) { /* tant pis : l'accueil s'affichera */ }
     location.reload();
   },
@@ -119,9 +129,9 @@ export const SAUVE = {
   get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = JSON.parse(localStorage.getItem(TRAVAUX)); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d, a: o.a }; },
   enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d, a: E.a || {} }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } try { localStorage.setItem(TRAVAUX, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
-  get aGarder() { return !ESSAI && (!!this.partie || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
+  get aGarder() { return !ESSAI && (!!this.partie || !!this.libre || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
   exporter() {
-    const o = { v: V, jeu: lire(), restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, travaux: travauxBruts(), prefs: {} };
+    const o = { v: V, jeu: lire(), libre: this.libre, restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, travaux: travauxBruts(), prefs: {} };
     for (const k of PREFS) { const x = brut(k); if (x !== null) o.prefs[k] = x; }
     if (inscription()?.inscrit === true) o.inscrit = true;
     let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c);
@@ -139,6 +149,7 @@ export const SAUVE = {
       const P = o.jeu.partie ?? null, gagnees = {};
       for (const id of Object.keys(TOUTES)) if (o.jeu.gagnees[id] === true) gagnees[id] = true;
       if (P !== null && !partieSaine(P)) return null;
+      if (o.libre != null && !partieSaine(o.libre)) return null;
       if (o.restos != null && !restosSains(o.restos)) return null;
       if (o.caisse != null && !caisseSaine(o.caisse)) return null;
       if (o.carnet != null && !carnetSain(o.carnet)) return null;
@@ -150,13 +161,13 @@ export const SAUVE = {
         if (c === 'domaine') { const n = nettoyerDomaine(x); if (n) prefs[k] = n; } else if (PREF[c].test(x) && !(x in {})) prefs[k] = x; // (ni « constructor » ni « toString » : le jeu cherche ces valeurs dans ses tables)
       }
       // (un export d'avant le carnet n'en dit rien : undefined, le carnet de l'appareil reste tel quel ; null : un carnet vide)
-      return { gagnees, partie: P, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, prefs, inscrit: o.inscrit === true };
+      return { gagnees, partie: P, libre: o.libre ?? null, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, prefs, inscrit: o.inscrit === true };
     } catch (_) { return null; }
   },
   // remplace tout par un export relu ; faux si le navigateur refuse d'écrire (ce qu'il y avait est remis)
   importer(o) {
     if (ESSAI) return false;
-    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
+    const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [LIBRE, o.libre && JSON.stringify(o.libre)], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
     if (o.carnet !== undefined) L.push([CARNET, o.carnet && JSON.stringify(o.carnet)]);
     if (o.travaux !== undefined) L.push([TRAVAUX, o.travaux && JSON.stringify(o.travaux)]); // (un export d'avant les travaux : ceux de l'appareil restent)
     { const i = inscription(); if (o.inscrit && i?.inscrit !== true) L.push([INSCRIT, JSON.stringify({ ...i, v: 1, inscrit: true })]); }
@@ -168,7 +179,7 @@ export const SAUVE = {
   // le jeu recommencé de zéro : missions, partie, prospects, caisse, carnet ; l'inscription et les réglages restent
   toutEffacer() {
     if (ESSAI) return;
-    for (const k of [CLE, RESTOS, CAISSE, CARNET, TRAVAUX, 'tournee-generale-rencontres', 'tournee-generale-maison']) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
+    for (const k of [CLE, LIBRE, RESTOS, CAISSE, CARNET, TRAVAUX, 'tournee-generale-rencontres', 'tournee-generale-maison']) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
     this.fige = this.clos = true;
   },
 };

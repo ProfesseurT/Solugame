@@ -294,7 +294,7 @@ export const MONTURES = [
   { g: carpe, ph: 1 }, { g: () => cheval(ROBES[3], 4), ph: 2, joueur: true }, { g: carrosse, ph: -1 }, { g: () => cheval(ROBES[4], 5), ph: 0 }, { g: () => cheval(ROBES[5], 6), ph: 1 },
 ].map((m, i) => ({ ...m, a: i / 9 * TAU }));
 
-export function construireManege(K) {
+export function* construireManege(K) {
   const { scene, col, contact, plusTard, plan, sansHerbe } = K, y0 = sol(M.x, M.z);
   const mat = detailler(new THREE.MeshLambertMaterial({ vertexColors: true })); // (le même programme que MAT_LISSE : rien de plus à compiler ; sa couleur, à elle, le réchauffe la nuit)
   const lum = [], CH = [1, 0.66, 0.3], CR = [1, 0.8, 0.5], globes = [], amp = (p, r, ph, so, f, c = CH, corps = 0.03, L = globes) => { lum.push([...p, c, r, ph, so, f]); if (corps) L.push(S(corps, '#fff0c8', ...p, 1, 1, 1, 0)); };
@@ -304,6 +304,7 @@ export function construireManege(K) {
   tournage(fx, [[M.marche + 0.012, 0.165], [M.marche + 0.012, 0.205]], 48, OR);
   // le chapiteau : seize fuseaux de toile, deux bandes chacun ; la matière d'un enduit (la neige et le givre s'y posent)
   tournage(fx, TOILE, N * 2, i => (((i + 1) >> 1) % 2 ? ROUGE_T : CREME_T), T.enduit, { haut: true, d: 0.5 });
+  yield;
   for (let i = 0; i < N; i++) { const a = (i + 0.5) / N * TAU; for (let k = 0; k + 1 < TOILE.length; k++) barre(fx, mur(a, TOILE[k][0], TOILE[k][1] + 0.012), mur(a, TOILE[k + 1][0], TOILE[k + 1][1] + 0.012), 0.022, OR, V); }
   tournage(fx, [[0.36, 5.55], [0.42, 5.62], [0.3, 5.72], [0.12, 5.8], [0.09, 5.95]], 12, OR, V, { haut: true });
   F.push(S(0.17, OR, 0, 6.05, 0, 1, 1, 1, 2), C(0.012, 0.05, 0.75, 8, OR, 0, 6.5, 0, 'y', 0, 1), S(0.05, OR, 0, 6.88, 0, 1, 1, 1, 1));
@@ -384,13 +385,17 @@ export function construireManege(K) {
   for (const m of MONTURES) { const a = mur(m.a, 0.95, YP - 0.035), b = mur(m.a, RC - 0.1, YP - 0.035); barre(tn, a, b, 0.032, OR2, V); if (m.ph >= 0) R.push(S(0.075, OR, ...mur(m.a + 0.2 / RM, RM, YP - 0.05), 1, 0.7, 1, 1)); }
   const poser = (L, m, yy) => L.map(g => { tournerY(g, m.a + Math.PI / 2); return deplacer(g, Math.sin(m.a) * RM, yy, Math.cos(m.a) * RM); });
   const PH = [[], [], []];
+  yield;
   for (const m of MONTURES) { if (m.ph < 0) R.push(...poser(m.g(), m, y)); else PH[m.ph].push(...poser(m.g(), m, y + SELLE)); }
   /* ---- les maillages */
+  yield;
   const vernis = L => { for (const g of L) { const t = g.attributes.aMat.array; if (t[0] === T.lisse) t.fill(V); } return L; };
   const maille = (L, nom) => { const m = new THREE.Mesh(compacter(lisserGeo(fusion(L))), mat); m.castShadow = m.receiveShadow = true; m.name = 'manège : ' + nom; return m; };
   const proche = new THREE.Group(), tourne = new THREE.Group(); proche.name = 'manège'; proche.add(tourne);
   const fixe = maille([...fx.geos(), ...vernis(F), ...globes], 'chapiteau et caisse'), plancher = maille([...tn.geos(), ...vernis(R), ...glT], 'plancher et mât');
+  yield;
   const phases = PH.map((L, i) => maille(L.map(g => { const t = g.attributes.aMat.array; if (t[0] === T.lisse) t.fill(V); return g; }), 'montures ' + (i + 1)));
+  yield;
   const tex = texturePeinte(768, 960, peindre, 'repos'), matP = new THREE.MeshLambertMaterial({ map: tex });
   const peintF = new THREE.Mesh(geoPeinte(pf), matP), peintT = new THREE.Mesh(geoPeinte(pt), matP); peintF.name = 'manège : couronne peinte'; peintT.name = 'manège : tableaux du mât';
   peintF.receiveShadow = peintT.receiveShadow = true;

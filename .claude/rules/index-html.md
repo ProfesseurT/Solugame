@@ -42,3 +42,5 @@ La fin d'une mission : `#fin-scene` (la maquette) et `.carte-fin` (le pupitre ; 
 (27/12/2026) `#tv-jauge` (travaux.js : la jauge d'un travail du domaine, au-dessus des sous-titres).
 
 (26/12/2026) `#tableau-tv` (travaux.js : le tableau des travaux, une fenêtre `piece` ; une colonne au téléphone, deux sur ordinateur ; les fiches dans un creux, `.tb-e` l'état) ; `#tache` dans `#obj-bloc` (hud.js `tache(titre, texte, part)` : le geste en cours et son avancement ; tant qu'il est là, la classe `geste` cache l'objectif ; `tache(null)` le range).
+
+(28/12/2026) `#charge-e` : le petit tracteur qui roule au bord du grand bouton, au bout de la barre, animé par le compositeur (il avance même quand le script travaille) ; hors de la page une fois prêt. `#jouer-libre` : « Rejoindre mon domaine », `class="bt"`, sous le grand bouton ; `aria-pressed` pendant l'attente ; caché en mode essai (`?fin`).

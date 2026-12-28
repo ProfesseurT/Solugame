@@ -23,3 +23,5 @@ Bancs : `accueil` (à 390x844, 360x640, 844x390, 1440x900), `sauvegarde`, `parta
 (26/12/2026) Le petit tracteur suit celui du jeu : bordeaux (`P.bordeaux`), toit clair, tube d'échappement mince contre la cabine. `partage.jpg` montre encore l'ancien.
 
 (27/12/2026) Six parts, une par mission (`NB`) ; l'icône a six côtés, `picto` six dessins ; `lotDe(rang)` : trois lettres du nom pour les missions 1 à 3, deux pour 4 à 6.
+
+(28/12/2026) `batirMaquette` est un générateur, mené par `charge.mener` : la maquette se construit par morceaux, sans figer l'accueil ; `creerMaquette` reste l'enveloppe synchrone.

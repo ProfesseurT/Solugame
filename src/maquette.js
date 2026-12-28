@@ -18,7 +18,9 @@ import { arrondi, composer, GLYPHES, lotDe } from './lettres.js';
 const deplier = s => { const D = t => t.replace(/^[ \t]*#include +<([\w./]+)>/gm, (_, n) => D(CHUNKS[n] || '')); s.vertexShader = D(s.vertexShader); s.fragmentShader = D(s.fragmentShader); };
 const brute = m => { m.onBeforeCompile = deplier; m.customProgramCacheKey = () => 'maquette-' + m.type; return m; };
 
-export function creerMaquette(boiteScene, E, { choisir, prendre }) {
+// (28/12/2026) construite par morceaux (`batirMaquette`, un générateur) : à l'ouverture, la page garde la main entre deux parts
+export function creerMaquette(...a) { const G = batirMaquette(...a); let r; while (!(r = G.next()).done); return r.value; }
+export function* batirMaquette(boiteScene, E, { choisir, prendre }) {
 const CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let mort = false;
 const TOUT = () => E.gagnee.every(Boolean), DEBOUT = () => W / Hh < 1.05;
@@ -216,7 +218,8 @@ function carteAO(emp) { const c = document.createElement('canvas'); c.width = 41
   for (const [x, z, w, d, f] of emp) { g.shadowColor = `rgba(0,0,0,${.62 * f})`; g.shadowBlur = 15; g.fillStyle = '#000'; g.fillRect((x - w / 2 - .04 + 6.5) * k - 2000, (z - d / 2 - .04 - 3.59) * k, (w + .08) * k, (d + .08) * k); }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 const pays = new THREE.Group(); pays.scale.setScalar(ECH); pays.position.y = -HB * (1 - ECH); scene.add(pays); const parts = [], prises = [];
-PARTS.forEach((D, i) => {
+for (const [i, D] of PARTS.entries()) {
+  yield;
   const M = new Moule(), J = .05, hw = z => z * TAN - J, H = (x, z) => alt(x, z + DZ, i), et1 = -PAS;
   // la coupe de face, percée ; les côtés sciés
   const S = new THREE.ShapeGeometry(forme([[-hw(FACE), -HB], [hw(FACE), -HB], [hw(FACE), et1], [-hw(FACE), et1]], D.caves)); M.add(S, P.tuf, { z: FACE, ao: [.86, 1], sol: 2 });
@@ -239,7 +242,7 @@ PARTS.forEach((D, i) => {
   const g = new THREE.Group(); g.add(m); g.rotation.y = i * ANG; pays.add(g);
   const C = new Moule(); C.et = 1; C.dans(0, 0, DZ, 0, () => D.cave(C)); const mc = new THREE.Mesh(C.geo(), mat); mc.castShadow = mc.receiveShadow = true; g.add(mc);
   m.userData.part = i; prises.push(m); parts.push({ g, m, mc, mat, av: 0, p: 0, c: 0 });
-});
+}
 // les cinq cartons de la tournée : ils tombent un par un dans la cave
 const gc = (() => { const M = new Moule(); M.et = 1; carton(M, {}, 1.18); return M.geo(); })();
 const cartons = [[-1.45, 0], [-.68, 0], [.09, 0], [-1.07, 1], [-.3, 1]].map(([x, e]) => { const m = new THREE.Mesh(gc, null); m.position.set(x, 0, 7.05 + DZ); m.y0 = SOLCAVE + e * .545; m.material = parts[0].mat; m.castShadow = m.receiveShadow = true; m.rotation.y = (e ? -.06 : .05) * (x + 1.5); parts[0].g.add(m); return m; });
@@ -334,8 +337,14 @@ function alleger(ms) {
   lentes = 0; if (px > 1) { plafond = 1; taille(true); } else if (soleil.castShadow) soleil.castShadow = false;
 }
 let plafond = 2;
+// ce qui bouge en ce moment (le doigt, le pays qui tourne, une part ou une figurine qui se peint)
+const bouge = () => vues < 3 || tenu !== null || plongee || Math.abs(rotBut - rot) + Math.abs(vit) > .002 || parts.some((q, i) => { const b = buts(i); return Math.abs(q.av - b.av) + Math.abs(q.p - b.p) + Math.abs(q.c - b.c) > .01; })
+  || figs.some((m, i) => Math.abs(m.p - (i === E.perso ? 1 : 0)) > .01) || lettres.some((m, i) => Math.abs(m.p - (E.gagnee[i] ? 1 : 0)) > .01);
 function image(ms) {
-  marche = 0; if (!actif()) return; const dt = Math.min(.05, (ms - der) / 1000 || .016); der = ms; if (!CALME) tps += dt;
+  marche = 0; if (!actif()) return;
+  // (28/12/2026) pendant que le monde se construit, elle ne se redessine que si quelque chose bouge : le temps va au chargement
+  if (M.externe && !bouge()) { der = ms; demande(); return; }
+  const dt = Math.min(.05, (ms - der) / 1000 || .016); der = ms; if (!CALME) tps += dt;
   if (tenu === null) { const f = 46, z = 10.5; vit += ((rotBut - rot) * f - vit * z) * dt; rot += vit * dt; }
   const fin = E.vue === 'fin';
   parts.forEach((q, i) => { const b = buts(i); q.av = vers(q.av, b.av, 6, dt); q.p = lin(q.p, b.p, dt / 1.15); q.c = lin(q.c, b.c, dt / 1.1); });
@@ -346,7 +355,7 @@ function image(ms) {
   appliquer(tps); cadrer(C); rendu.render(scene, cam); vues++; alleger(ms); demande();
 }
 const actif = () => !document.hidden && !mort;
-const demande = () => { if (!marche && !M.externe && actif()) marche = requestAnimationFrame(image); };
+const demande = () => { if (!marche && actif()) marche = requestAnimationFrame(image); };
 document.addEventListener('visibilitychange', demande);
 
 /* Tailles et vues */
@@ -362,7 +371,7 @@ function photo(cible, c, etat, seul) {
   sauter(); if (seul) seul(); appliquer(1.2); rendu.setPixelRatio(1); rendu.setSize(w, h, false); cadrer({ cx: .5, cy: .5, az: 0, ...c }, w, h); rendu.render(scene, cam); const g = cible.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(rendu.domElement, 0, 0);
   Object.assign(E, svE); [rot, rotBut] = r0; parts.forEach((q, i) => Object.assign(q, sv[0][i])); lettres.forEach((m, i) => m.p = sv[1][i]); figs.forEach((m, i) => m.p = sv[2][i]); cart = sv[3]; moyeu.p = sv[4]; scene.children.forEach((o, i) => o.visible = vis[i]);
 }
-function portraits() { document.querySelectorAll('.perso canvas').forEach((c, i) => photo(c, { x: 0, y: 1.5, z: 0, el: .12, az: -.1, u: 2.55, ref: 1 }, {}, () => { scene.children.forEach(o => { if (o.isMesh || o === pays) o.visible = false; }); const f = figs[i >> 1]; f.visible = true; f.p = i % 2 ? 0 : 1; f.scale.setScalar(1); f.position.set(0, 0, 0); })); }
+function* portraits() { let i = -1; for (const c of document.querySelectorAll('.perso canvas')) { i++; photo(c, { x: 0, y: 1.5, z: 0, el: .12, az: -.1, u: 2.55, ref: 1 }, {}, () => { scene.children.forEach(o => { if (o.isMesh || o === pays) o.visible = false; }); const f = figs[i >> 1]; f.visible = true; f.p = i % 2 ? 0 : 1; f.scale.setScalar(1); f.position.set(0, 0, 0); }); taille(true); yield; } }
 /* Le doigt : tourner le pays, toucher une part ou une figurine */
 const rayon = new THREE.Raycaster(); let parcours = 0; const ECOUTE = [], ecoute = (n, f) => { ECOUTE.push([n, f]); boiteScene.addEventListener(n, f); };
 ecoute('pointerdown', v => { if (E.vue === 'fin') return; tenu = v.clientX; parcours = 0; vit = 0; boiteScene.setPointerCapture(v.pointerId); boiteScene.classList.add('tenue'); });
@@ -383,12 +392,8 @@ const M = {
     der = performance.now(); demande();
   },
   plonger() { plongee = .001; demande(); },
-  // une image à la demande de main.js (calme : seulement si quelque chose bouge) ; libre : elle reprend sa propre boucle
-  image(ms, calme = false) {
-    this.externe = true;
-    if (calme && vues > 2 && tenu === null && Math.abs(rotBut - rot) + Math.abs(vit) < .002 && !plongee && !parts.some((q, i) => Math.abs(q.av - buts(i).av) + Math.abs(q.p - buts(i).p) > .01)) { der = ms; return; }
-    image(ms);
-  },
+  image(ms) { const e = this.externe; this.externe = false; image(ms); this.externe = e; }, // (une image tout de suite : banc accueil)
+  // externe : le monde se construit ou se mesure (main.js) ; libre : elle s'anime de nouveau sans cesse
   libre() { if (this.externe) { this.externe = false; der = performance.now(); demande(); } },
   detruire() {
     if (mort) return; mort = true; cancelAnimationFrame(marche); observe.disconnect(); document.removeEventListener('visibilitychange', demande);
@@ -397,6 +402,6 @@ const M = {
     soleil.shadow.map?.dispose(); rendu.dispose(); rendu.forceContextLoss(); rendu.domElement.remove(); cacheBloc.clear();
   },
 };
-sauter(); taille(true); portraits(); taille(true);
+sauter(); taille(true); yield; yield* portraits(); taille(true);
 return M;
 }

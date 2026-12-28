@@ -27,7 +27,7 @@ const SOLS = [], dessus = (x, z) => { for (let i = 0; i < SOLS.length; i++) { co
 
 // (ce que relief.js lit : le sol des galeries, la roche qui arrête ; le banc les fausse pour prouver ses contrôles)
 const TROUS = { etage: { ...EMPRISE, sol: (x, z, y) => ((y === undefined || y < HAUT) && creux(x, z) > -0.25 ? YS + dessus(x, z) : null) }, roche: { ...EMPRISE, creux, pente } };
-export function construireSouterrain(K) {
+export function* construireSouterrain(K) {
   const { scene, col, plusTard, interieurs, plan } = K;
   etage(TROUS.etage); creuser(TROUS.roche);
   // la lumière : l'entrée, à part (au-dessus d'elle, la falaise est au soleil), puis tout le reste, sous 8 m de roche
@@ -52,7 +52,7 @@ export function construireSouterrain(K) {
     [[+(XP + 27).toFixed(2), zQ(XP + 27)], [XP + 12, zQ(XP + 12) + 0.3], [XP + 5.4, 347.4], [XP + 1.2, 351], [XP, 354.5], [XP, 385.4]],
     [[XP - 24, zQ(XP - 24)], [XP - 11, zQ(XP - 11) + 0.6], [XP - 5, 347.6], [XP - 1.2, 351], [XP, 354.5]],
     { sens: true, points: TOUR },
-    [[XE, 405], [24, 405], [40, 405]], [[XO, 412.4], [-14, 405], [-24, 404.6]],
+    [[XE, 412.4], [17, 410.3], [21.4, 406.6], [24.6, 405], [40, 405]] /* (autour du quai de chargement : souterrain-livraisons.js) */, [[XO, 412.4], [-14, 405], [-24, 404.6]],
     [[XP, 417.6], [XP, 446], [XP, 468]], [[XP, 446], [-22, 446]], [[XP, 446], [28, 446]],
   ];
   if (plan) plan.push({ t: 'p', pts: [[XP - 3.6, ZF - 0.5], [XP + 3.6, ZF - 0.5], [XP + 3.6, ZF + 4], [XP - 3.6, ZF + 4]] });

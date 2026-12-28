@@ -19,7 +19,7 @@ import { angle, borne, lisse, mix } from './outils.js';
 const TAU = Math.PI * 2;
 // la remorque : l'anneau du timon (z, y), le plateau (dessus à BY), les six palox (centres le long de z, de l'arrière vers
 // l'avant), le tandem (deux essieux), ses roues
-const REMORQUE = { RZ: 5.0, RY: 0.55, BY: 1.06, Z0: -3.25, Z1: 2.95, W: 2.3, PZ: [-2.735, -1.705, -0.675, 0.355, 1.385, 2.415] };
+export const REMORQUE = { RZ: 5.0, RY: 0.55, BY: 1.06, Z0: -3.25, Z1: 2.95, W: 2.3, PZ: [-2.735, -1.705, -0.675, 0.355, 1.385, 2.415] };
 const ESSIEUX = [0.58, -0.58], VOIE = 0.86, RR = 0.42;
 export const PALOX = { w: 1.2, l: 1.0, h: 0.76, plancher: 0.1 }; // en travers, le long, de haut ; dessous du plancher (patins)
 const MAXI = 1.25;    // angle de portefeuille (rad) : la remorque ne tourne pas plus par rapport au tracteur

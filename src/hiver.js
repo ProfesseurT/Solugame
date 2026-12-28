@@ -36,7 +36,7 @@ export function feuxA(minutes) {
   return (m >= 390 && m < 600) || (m >= 1020 && m < 1380) ? 1 : m >= 600 && m < 1020 ? 0.34 : 0.2;
 }
 
-export function construireHiver(K) {
+export function* construireHiver(K) {
   const { scene, col, maisons, vieuxBourg = [], hameaux = [], toits = [], sapin, chalets = [] } = K;
   const pt = (m, lx, ly, lz) => { const co = Math.cos(m.rot), si = Math.sin(m.rot); return [m.x + lx * co + lz * si, (m.y || 0) + ly, m.z + lz * co - lx * si]; };
 

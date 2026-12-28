@@ -120,8 +120,9 @@ class Grille {
     }
     return this.cases.size;
   }
-  ajouter(scene, ombre, porteurs) {
+  *ajouter(scene, ombre, porteurs) { // (un quartier à la fois : le chargement rend la main entre deux)
     for (let l of this.cases.values()) {
+      yield;
       const detail = l.detail;
       // le vent n'existe que sur certaines géométries (feuillages) : les autres reçoivent un poids nul
       const vent = l.some(g => g.attributes.aVent);
@@ -219,7 +220,7 @@ class Atlas {
   // Un autre rectangle du monde (g : une géométrie de plan, déjà posée) qui montre la même case k, ou la bande [u0, u1] de
   // sa largeur : un panneau répété, le dos d'un drapeau, les chiffres d'une marelle (l'école) ; rien de plus dans l'atlas
   copie(k, g, u0 = 0, u1 = 1) { this.geos.push(g); k.copies.push({ g, u0, u1 }); }
-  maillage() {
+  *maillage() {
     // le rangement « en ligne d'horizon » : les cases de la plus large à la plus étroite, chacune posée là où son haut monte
     // le moins (puis le plus à gauche), à 4 pixels de ses voisines ; ciel : le dessus de ce qui est déjà posé, en segments.
     // (2 410 pixels de haut au lieu de 3 990 en rangées dans l'ordre d'arrivée ; le 28/11/2026, avec les panneaux du site de
@@ -250,9 +251,10 @@ class Atlas {
       }
     }
     // peint tout de suite ; une fois envoyé à la carte graphique, le canevas est rendu (14 Mo de moins : modeles.js, texturePeinte)
-    const tex = texturePeinte(1024, H, c => {
-      for (const { px, py, w, h, dessin } of this.cases) { c.save(); c.translate(px, py); c.beginPath(); c.rect(0, 0, w, h); c.clip(); dessin(c, w, h); c.restore(); }
-    }, 'tot');
+    const peindre = (c, { px, py, w, h, dessin }) => { c.save(); c.translate(px, py); c.beginPath(); c.rect(0, 0, w, h); c.clip(); dessin(c, w, h); c.restore(); };
+    const tex = texturePeinte(1024, H, c => { for (const k of this.cases) peindre(c, k); }, 'pas'), ctx = tex.userData.ctx;
+    delete tex.userData.ctx;
+    for (let i = 0; i < this.cases.length; i++) { peindre(ctx, this.cases[i]); if (i % 8 === 7) yield; }
     this.tex = tex; this.H = H;
     // (un rectangle qu'on montre ou cache, la banderole des portes ouvertes : userData.plage, ses sommets dans le maillage)
     const plages = [];
@@ -362,6 +364,7 @@ export function* construireMonde(scene, col, opts) {
 
   yield 'terrain'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ terrain */
+  yield;
   {
     let g = new THREE.PlaneGeometry(1700, 1700, 110, 110);
     g.rotateX(-Math.PI / 2);
@@ -432,6 +435,7 @@ export function* construireMonde(scene, col, opts) {
   // hauteur de la chaussée (ni sur un remblai, ni contre un déblai, loin des lacets). Choisies avant le terrain (des prés
   // autour d'elles, pas de champ, ni d'arbre des collines) ; bâties avec le château (chateau). Leur propre tirage au sort.
   // (les parcelles de vigne : x0, z0, x1, z1, cépage ; plantées plus bas)
+  yield;
   const PARCELLES = [
     [-165, -110, -125, -20, 'chenin'], [-58, -110, -12, -25, 'cabernet'], [0, -110, 50, -25, 'chenin'],
     [145, -110, 178, -10, 'cabernet'], [-160, 25, -112, 100, 'chenin'], [-106, 25, -60, 100, 'cabernet'],
@@ -485,6 +489,7 @@ export function* construireMonde(scene, col, opts) {
   // La zone retouchée autour du château (relief.js) : sa grille fine, les triangles mêmes du sol où l'on marche ; des
   // prés le long de la route et autour du château, des champs ailleurs (comme le grand terrain). En blocs de 6 x 6
   // mailles du grand terrain, élagués hors champ.
+  yield;
   {
     const Z = ZONE, L = Z.nx + 1, BLOC = 6 * FIN, c = new THREE.Color();
     const herbes = ['#87994c'].map(h => new THREE.Color(h));
@@ -732,6 +737,7 @@ export function* construireMonde(scene, col, opts) {
       if (Math.abs(aire) / 2 >= 1.2) dalle(P, y1);
     }
   }
+  yield;
   dallesDe(surf);
   const surfaces = new THREE.Mesh(fusion(surf), MAT);
   surfaces.receiveShadow = true; surfaces.renderOrder = ORDRE.sol; surfaces.name = 'surfaces';
@@ -1551,7 +1557,7 @@ export function* construireMonde(scene, col, opts) {
      l'intérieur, leurs faces cacheraient le sol). L'intérieur est un maillage à part, éclairé sans ombre portée (sinon
      le toit le plongerait dans le noir). Repère local : lx le long de la façade (monde z = -52 + lx), lz vers la façade
      (monde x = -70 - lz). Pièce : x de -75,7 à -71,2, z de -64,7 à -59,6, plafond à 2,8 m ; porte en z = -60,6. */
-  function chaiEtBureau() {
+  function* chaiEtBureau() {
     const o = { x: -70, z: -52, w: 26, d: 12, h: 6.2, rot: -Math.PI / 2 }, { w, d, h } = o, L = [];
     const H = 2.8, PL = -9.1, PR = -8.1, PH = 2.15; // plafond de la pièce, porte (lx de PL à PR, hauteur PH)
     // la halle du chai : quatre murs (40 cm), la façade ouverte à la grande porte (lx de -1,8 à 1,8, 5 m de haut : l'enjambeur
@@ -1590,7 +1596,9 @@ export function* construireMonde(scene, col, opts) {
     /* -- le chai lui-même (28/12/2026 : chai-interieur.js, sa fiche) : une halle de x -75,6 à -64,4 et de z -59,2 à -39,4, où
        l'on entre en véhicule par la grande porte (z de -53,8 à -50,2). La palette des commandes du jour (lieux.palette) à
        droite de l'endroit où le véhicule s'arrête. */
+    yield;
     const H9 = halleChai();
+    yield;
     dallesDe([B(11.2, 0.06, 19.8, '#8f8a80', -70, 0.03, -49.3)]); // (le sol de béton de la halle, où l'on pose les pieds)
     const halle = new THREE.Mesh(H9.geo, MAT_CHAI);
     halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // (le soleil n'y entre que par la porte et les fenêtres : definirInterieur, chai)
@@ -1628,7 +1636,9 @@ export function* construireMonde(scene, col, opts) {
     // meubles : on ne les traverse pas
     for (const [x0, z0, x1, z1] of [[-72.0, -63.42, -71.2, -61.78], [EX0 - 0.03, zS, EX1 + 0.03, zS + 0.38], [-75.7, -64.2, -75.12, -63.64], [-71.82, -60.25, -71.4, -59.6], [-72.75, -60.15, -72.35, -59.6], [-74.25, zS, -73.65, zS + 0.9]]) col.boite(x0, z0, x1, z1);
     dallesDe([B(lx, 0.04, lz, '#9a7b55', cx, 0.02, cz), B(2.0, 0.012, 1.45, '#c9a86a', -73.5, 0.055, -62.35)]); // (le parquet, le tapis)
+    yield;
     const dedans = new THREE.Mesh(bureauChai(H, PH), MAT_CHAI);
+    yield;
     dedans.receiveShadow = true; dedans.castShadow = false; dedans.name = 'bureau du chai';
     scene.add(dedans);
     o.interieur = dedans; // dessiné seulement quand on le voit (main.js : dedans, ou porte ouverte)
@@ -1917,7 +1927,9 @@ export function* construireMonde(scene, col, opts) {
   // Le domaine (son nom : celui du joueur, outils.js nomDomaine)
   const VOLETS = ['#5d7d8f', '#7a8f6a', '#9aa3ad', '#6b7f99', '#8e6f5a', '#5f8a87'];
   // (agrandie de 4 m vers le nord, 29/12/2026 : la façade, la porte et la cour n'ont pas bougé)
+  yield;
   maison({ x: -100, z: -66, zh: -64, w: 16, d: 14, ht: 6.3, h: 7.2, rot: 0, volets: '#6b7f99', porteC: '#3e4f63', creux: true });
+  yield;
   const FUT = '#7a4a2a', CERCLE = '#3a3a3e', INOX = '#a3aab2';
   // une barrique de 225 L, tournée (axe y, centre à l'origine) : les douelles (une sur deux un peu plus sombre), le bouge
   // au milieu (70 cm), les fonds (58 cm) et leur jable, quatre cercles de fer peints à même le bois (sans facette de plus) ;
@@ -1967,7 +1979,7 @@ export function* construireMonde(scene, col, opts) {
     }
     tuyau(L, pts, r, c);
   };
-  const chai = chaiEtBureau();
+  const chai = yield* chaiEtBureau();
   {
     enseigne('CHAI', facade(chai, 0, 0.12), 5.75, 2.2, 0.62, '#5b3a2a', '#f1e2c4');
   }
@@ -2233,6 +2245,7 @@ export function* construireMonde(scene, col, opts) {
   /* -- L'arbre centenaire, au milieu de la cour (Teddy, 25/11/2026 : « un arbre centenaire au milieu, avec un peu d'herbe
      autour ») : un vieux chêne, tronc épais, empattement, cinq maîtresses branches et un grand houppier ; un rond d'herbe
      bordé de tuffeau, un banc circulaire autour du tronc, des feuilles tombées ; le vieux pressoir à cage à côté. */
+  yield;
   {
     const X = -99.5, Z = -46.5, ECORCE = '#5a4636';
     const L = [];
@@ -2514,6 +2527,7 @@ export function* construireMonde(scene, col, opts) {
   // (27/12/2026 : de même celui de x = 74 à 79 : l'arche du passage du Marché, services.js)
   for (const [x0, x1, p] of [[58.5, 62], [89, 95, 1], [105, 108.5], [119.5, 123], [133, 136]]) cloture(x0, x1, 18.75, p);
   // rue de la place
+  yield;
   for (const z of [-14, -24]) {
     const RB = RESTOS_BOURG['r86' + z]; // (un restaurateur à découvrir)
     const o = maison({ x: 86, z, w: z === -14 ? 9 : 8, d: 8, h: 6.6 + rnd(), rot: Math.PI / 2, volets: pick(VOLETS), ...devantureDe(RB) });
@@ -2539,7 +2553,7 @@ export function* construireMonde(scene, col, opts) {
      tombent sur la nouvelle sont réduites à rien. */
   const egliseAncienne = [col.boite(115.2, -51.95, 140, -40.05), col.boite(140, -49.8, 143.85, -42.2)];
   for (const b of egliseAncienne) b.haut = true;
-  const eglise = construireEglise({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene, dallesDe, sansHerbe: SANS_HERBE, ancienne: egliseAncienne });
+  const eglise = yield* construireEglise({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene, dallesDe, sansHerbe: SANS_HERBE, ancienne: egliseAncienne });
   // calvaire de pierre à l'entrée du bourg, croix de fer sur son socle au carrefour du chemin des Grands Champs
   {
     const P = '#cbbf9f';
@@ -3560,6 +3574,7 @@ export function* construireMonde(scene, col, opts) {
     scene.add(ms);
     rnd = rndMonde;
   }
+  yield;
   chateau();
 
   yield 'arbres'; // (le chargement : main.js rend la main au navigateur, la barre avance)
@@ -3568,6 +3583,7 @@ export function* construireMonde(scene, col, opts) {
      branches, avec une ombre ; les branches fines et les rameaux, des détails de près), l'enveloppe de leurs brindilles
      (ramures), les feuilles mortes au pied (tapis) ; le cèdre reste vert. Un poids de vent par sommet, plus fort au bout
      des branches. */
+  yield;
   {
     const arbres = [...arbresChateau]; // [x, z, type, y]
     for (let x = -170; x < -14; x += 9) if (Math.abs(x + 90) > 6) arbres.push([x + rnd() * 2, -3.5, 'peuplier']);
@@ -3587,7 +3603,9 @@ export function* construireMonde(scene, col, opts) {
       if (!reserve(x, z) && !presMaison(x, z, 6) && !presVigne(x, z) && !dansZA(x, z, 8)) arbres.push([x, z, t, sol(x, z), true]); // (la zone d'activités : tirés, pas plantés ; true : un arbre des collines, plus simple)
     }
     // (en décembre, nus : arbres.js ; le cèdre reste vert, en étages)
+    let nA = 0;
     for (const [x, z, t, y = 0, colline = false] of arbres) {
+      if (++nA % 12 === 0) yield;
       // les tirages de l'arbre d'avant, dans le même ordre (sa taille, son orientation, la couleur et la largeur de son
       // feuillage) : le tirage du monde ne bouge pas
       const k = 0.85 + rnd() * 0.35, rot = rnd() * 6.28; rnd(); rnd();
@@ -3969,7 +3987,7 @@ export function* construireMonde(scene, col, opts) {
      du Coteau et son parvis ; à l'ouest, un lot à vendre. Coordonnées du monde ; rien n'est tiré au sort ; collisions
      posées après les herbes. Le bâti fusionné avec son quartier ; le toit de Solumatic à part (il disparaît quand on est
      dedans), son intérieur à part (dessiné seulement dedans ou porte ouverte : solumatic.js). */
-  function zoneActivites() {
+  function* zoneActivites() {
     // la plaque au logo de Solumatic (à l'entrée, à la grille) : un seul dessin, une seule case de l'atlas
     const PLAQUE_LOGO = (c, W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); logoSolumatic(c, 16, 6, W - 32); };
     const L = [], boites = [], D = []; // (D : les petits détails de Solumatic, dessinés de près seulement : proches)
@@ -4051,7 +4069,9 @@ export function* construireMonde(scene, col, opts) {
        dessiné : l'intérieur (un maillage à part, son plafond, ses écrans) se suffit à lui-même. La nuit, les lampadaires,
        l'applique, les projecteurs, le spot du porche et les bornes allument leurs flaques au sol et leurs halos sur les murs
        (lumieres : plus bas). */
+    yield;
     const I = interieurSolumatic();
+    yield;
     const toitS = [], trans = [], sols = [], nuitSol = [], nuitMur = []; // le toit (à part) ; des dalles ; la nuit : [x, z, rayon], [mur, le long, y, largeur, hauteur, vers le haut]
     const ANTH = GRIS_F, CREPI = '#ecebe5', SOCLE = '#e0ded7', BETON = '#a9a399', APPUI = '#bdb7a9', VOLET = '#eeeeea', LAME = '#d6d6d1', PVC = '#f1f1ee', COUV = '#e9eae6';
     const GRILLAGE = '#3c3f45', POLY = '#efe6cc', LAMPE = '#ffe1a0', GALVA = '#9aa0a6', PIERRE = '#d5d3cc', BLANC = '#e9ebe8', NOIR = '#2b2b30';
@@ -4059,7 +4079,9 @@ export function* construireMonde(scene, col, opts) {
     // (27/12/2026) le jardin du Presbytère, là où était le site jusqu'au déménagement (jardin.js) : avant le bâtiment, pour que
     // son mobilier, celui de l'ancien site, garde ses numéros au registre ; tout ce qui se renverse chez Solumatic, posé
     // après lui, va au rang 12 (mobilier.js : au bout du registre)
+    yield;
     const murets = [], jardin = construireJardin({ L, D, boites, bas: murets, plan, rect, contact, planter, panneau, pique, dalle4, dallesDe, feuille });
+    yield;
     plusTard.push(() => { for (const [a, b, c, d, h] of murets) { const bo = col.boite(a, b, c, d); bo.haut = false; if (h) bo.h = h; } });
     const nMob = MOBILIER.liste.length;
     let porteSolu, bache;
@@ -4375,13 +4397,17 @@ export function* construireMonde(scene, col, opts) {
       for (const [fx, fz] of [[0.36, 0.45], [0.64, 0.2], [0.58, 0.82]]) { const x = x0 + lx * fx, z = z0 + (ZB - z0) * fz; toitS.push(C(0.08, 0.08, 0.6, 6, GALVA, x, H + 0.3, z), C(0.13, 0.13, 0.08, 6, GALVA, x, H + 0.62, z)); }
       toitS.push(B(0.95, 0.28, 0.95, '#9aa0a6', x1 - 2.6, H + 0.12, z0 + 2.4), B(1.0, 0.04, 1.0, '#7d8288', x1 - 2.6, H + 0.28, z0 + 2.4));
     }
+    yield;
     const toitSolu = new THREE.Mesh(indexer(fusion(toitS), true), MAT);
     toitSolu.castShadow = true; toitSolu.receiveShadow = true; toitSolu.renderOrder = ORDRE.bati; toitSolu.name = 'toit Solumatic';
     toitSolu.matrixAutoUpdate = false; toitSolu.add(bache); scene.add(toitSolu);
     // l'intérieur, ses affiches et ses écrans (dessinés seulement dedans ou porte ouverte) ; dedans, le soleil coupé, des
     // lampes pièce par pièce (definirInterieur : une pièce n'est éclairée que par les siennes, les couloirs par les leurs)
+    yield;
     dallesDe(I.geos); // (les sols de chaque pièce)
+    yield;
     const interieurSolu = new THREE.Mesh(indexer(fusion(I.geos), true), MAT);
+    yield;
     interieurSolu.castShadow = false; interieurSolu.receiveShadow = true; interieurSolu.name = 'intérieur Solumatic'; interieurSolu.visible = false;
     const vitresSolu = new THREE.Mesh(indexer(fusion(I.vitres), true), new THREE.MeshBasicMaterial({ color: '#d9e6ef' }));
     vitresSolu.name = 'vitres Solumatic'; vitresSolu.matrixAutoUpdate = false;
@@ -4395,6 +4421,7 @@ export function* construireMonde(scene, col, opts) {
        coulissante au bout de la rue ; de l'autre côté de la route, un alignement d'arbres plantés, d'essences variées ; les
        lampadaires, les bornes lumineuses, les potelets ; les panneaux (zone 20, parking visiteurs, accueil) ; sur la pelouse
        à l'est, les tables de pique-nique et leur allée, l'abri à vélos (les vélos : garerVelos). Rien n'est tiré au sort. */
+    yield;
     {
       const { X0, X1, Z1, L: LR, o, e, n, s, park, cl, porte, xp: [xp0, xp1] } = SITE, clotures = [], zp = (park[0] + park[1]) / 2;
       const DXS = SOLU.x1 - 226, DZS = SOLU.z1 + 60; // (ce qui était posé à la main contre le chevet de l'église : déplacé d'autant, 27/12/2026)
@@ -4623,6 +4650,7 @@ export function* construireMonde(scene, col, opts) {
       }
       dallesDe(sols); L.push(...sols);
     }
+    yield;
     for (let i = nMob; i < MOBILIER.liste.length; i++) MOBILIER.liste[i].rang = 12;
     // les lumières de la nuit (nuit : leur éclat) : une flaque au sol sous chaque lampadaire, applique et borne, sous la
     // marquise et le porche ; un halo sur le mur sous chaque applique et chaque projecteur. Un seul maillage additif (la
@@ -4665,6 +4693,7 @@ export function* construireMonde(scene, col, opts) {
        qui sèchent dehors deux ou trois ans) le long de la route, les grumes de chêne, le stock de barriques finies (en
        pyramides, filmées sur palettes), le camion de livraison, le chariot élévateur ; un muret le long de la route, une
        palissade le long de la rue. */
+    yield;
     {
       const MO = '#cdbf9f', TU = '#ebe0c6', SOMBRE = '#1e1a16', BOIS_V = '#5b3a2a', CHENE = '#c9a87a', GRIS_B = '#a59a86', GRIS_B2 = '#978c78';
       const x0 = 233, x1 = 249, z0 = -40, z1 = -16, H = 5.0, P0 = -31, P1 = -25.5, PH = 4.2, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, XR = 235.4;
@@ -4820,6 +4849,7 @@ export function* construireMonde(scene, col, opts) {
     }
 
     /* -- le panneau de la zone, à son entrée (côté bourg) ; des lampadaires le long de la route */
+    yield;
     panneau((c, W, H) => {
       c.fillStyle = '#2c3e66'; c.fillRect(0, 0, W, H); c.fillStyle = '#f6f1e8'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = 'bold 30px Arial, sans-serif'; c.fillText('ZA des Coteaux', W / 2, H * 0.17);
@@ -4837,42 +4867,47 @@ export function* construireMonde(scene, col, opts) {
     plusTard.push(() => { for (const q of boites) { const [a, b, c, d, h] = q, bo = lier(q, col.boite(a, b, c, d)); bo.haut = d - b > 4 || c - a > 4; if (h) bo.h = h; } });
     return { jardin, porteSolu, toitSolu, interieurSolu, vitresSolu, lumieres, devanture, gens: I.gens, murs: I.murs, portes: I.portes, babyfoot: I.babyfoot };
   }
-  const za = zoneActivites();
+  const za = yield* zoneActivites();
   lumieresSolu = za.lumieres;
   yield 'quartier'; // (le chargement)
   // le quartier des Varennes (quartier.js : la rue, la gare routière, le supermarché, la résidence ; son propre tirage au sort)
-  const quartier = construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS, planter }); // (camions : celui du supermarché y est noté ; planter : ses arbres nus, arbres.js)
+  const quartier = yield* construireQuartier({ bati, proches, contact, atlas, plan, col, plusTard, vitres: vitresB, interieurs, dallesDe, scene, camions: CAMIONS, planter }); // (camions : celui du supermarché y est noté ; planter : ses arbres nus, arbres.js)
   yield 'tunnel'; // (le chargement)
   // la route de la Garenne et son tunnel (tunnel.js : la route, les têtes, l'intérieur, le mobilier, l'accès arrière de Solumatic)
-  const tunnel = construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
+  const tunnel = yield* construireTunnel({ bati, proches, contact, atlas, plan, col, plusTard, interieurs, scene });
   yield 'cooperative'; // (le chargement)
   // la cave coopérative et sa CUMA (cooperative.js : son terrain, sa route, ses bâtiments, ses cuves, son matériel, les vignes
   // des adhérents ; son propre tirage au sort ; ses maillages à elle, de près et de loin)
-  const cooperative = construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
+  const cooperative = yield* construireCooperative({ scene, contact, atlas, plan, col, plusTard, interieurs, vignes, porteurs, porteur, planter, PAL, ORDRE });
   // les hameaux du nord (hameaux.js : les Caves-Blanches au pied du coteau, le Clos des Varennes ; leur propre tirage au sort)
-  const hameaux = construireHameaux({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  const hameaux = yield* construireHameaux({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (26/12/2026) les faubourgs du sud-ouest (faubourgs.js : le Faubourg des Carriers, la Croix-Verte ; leur propre tirage au sort)
-  const faubourgs = construireFaubourgs({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  const faubourgs = yield* construireFaubourgs({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (27/12/2026) le Clos du Bourg, le nouveau centre, au dos du bourg (clos.js ; son propre tirage au sort)
-  const closBourg = construireClos({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  yield;
+  const closBourg = yield* construireClos({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (27/12/2026) le Midi (midi.js : le boulevard qui relie les faubourgs à l'avenue du Stade ; son propre tirage au sort)
-  const midi = construireMidi({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  const midi = yield* construireMidi({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // les services de la commune (services.js : la place du Marché, la station, le stade, la rocade ; son propre tirage au sort ; son camion : CAMIONS)
-  const services = construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
+  yield;
+  const services = yield* construireServices({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, camions: CAMIONS });
   // (27/12/2026) le nord de la ville (nord.js : la rue des Hauts et les Hauts du Bourg, la Garenne ; leur propre tirage au sort)
-  const nordV = construireNord({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  const nordV = yield* construireNord({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (28/12/2026) le faubourg de la Croix (croix.js : l'entrée de ville, le trottoir du portail du domaine au bourg ; son propre tirage au sort)
-  const croix = construireCroix({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  const croix = yield* construireCroix({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (28/12/2026) l'îlot des Vendangeurs (ilot.js : le prolongement du centre, à la place de la huitième vigne ; son propre tirage au sort)
-  const ilot = construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
+  yield;
+  const ilot = yield* construireIlot({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE });
   // (27/12/2026) les caves de tuffeau, au pied des coteaux (caves.js ; celle qu'on visite aux Caves-Blanches)
+  yield;
   const caves = construireCaves({ scene, contact, plan, col, plusTard, porteurs, porteur, ORDRE, sansHerbe: SANS_HERBE, interieurs, coteau: hameaux.lieux.coteau });
   // (27/12/2026) la Loire, la varenne et la levée (loire.js ; le terrain : relief.js, LIT ; son propre tirage au sort)
-  const loire = construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel });
-  construireRiveSud({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE }, loire);
-  const souterrain = construireSouterrain({ scene, col, plusTard, interieurs, plan }); // (27/12/2026) les Caves du domaine (souterrain.js)
+  yield;
+  const loire = yield* construireLoire({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, ciel: leCiel });
+  yield* construireRiveSud({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE }, loire);
+  const souterrain = yield* construireSouterrain({ scene, col, plusTard, interieurs, plan }); // (27/12/2026) les Caves du domaine (souterrain.js)
   // (27/12/2026) la nationale, des deux côtés, jusqu'au bout du monde (nationale.js ; son terrain, son axe : relief.js, NATIONALE ; son propre tirage au sort)
-  const nationale = construireNationale({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, vignes, PAL });
+  const nationale = yield* construireNationale({ scene, contact, atlas, plan, col, plusTard, porteurs, porteur, planter, ORDRE, sansHerbe: SANS_HERBE, vignes, PAL });
   yield 'velos'; // (le chargement : main.js rend la main au navigateur, la barre avance)
   /* ------------------------------------------------------------ les vélos garés (velos.js : rangeVelos, veloSeul ; Teddy,
      26/11/2026 : « on doit pouvoir voir des vélos dans la rue aussi »). Fondus dans le décor de leur quartier (aucun appel de
@@ -4922,7 +4957,7 @@ export function* construireMonde(scene, col, opts) {
      registre : après tous les autres, aucun numéro d'une partie enregistrée ne bouge. Son propre tirage au sort (celui du
      monde ne bouge pas) ; ses collisions posées une fois les herbes semées, les herbes de ses maisons, de ses murs et de
      ses allées réduites à rien. Rend ses lieux (le banc maisons-eglise) et sa ligne du réseau (lieux.reseau). */
-  function rueChevet() {
+  function* rueChevet() {
     const rndMonde = rnd;
     rnd = hasard(1812);
     const { x: X, demi, cani, ouest: XO, est: XE, place: PL, parvis: PV } = CHEVET, xa = X - demi - cani, xb = X + demi + cani, PI2 = Math.PI / 2;
@@ -5116,6 +5151,7 @@ export function* construireMonde(scene, col, opts) {
     { const x = 171.5, z = 0.95; bati.push(B(1.7, 0.42, 0.44, PIERRE, x, 0.21, z), B(1.8, 0.06, 0.5, APPUI, x, 0.45, z)); boite(x - 0.9, z - 0.25, x + 0.9, z + 0.25); }
     bucher(146.0, 0.85, 2.6, false, -1); bucher(184.45, -17.0, 3.0, true, -1); bucher(144.4, -19.0, 2.4, true, 1);
     arbre('fruitier', 146.5, -5.0, 6.2, 2.4); arbre('fruitier', 145.8, -16.0, 5.8, 2.0); arbre('fruitier', 146.2, -30.2, 5.6, 1.9);
+    yield;
     arbre('erable', 184.0, -5.6, 8.0, 2.4); arbre('fruitier', 182.6, -13.2, 5.8, 2.0); arbre('fruitier', 182.4, -20.6, 6.2, 2.2);
     arbre('tilleul', 171.7, -36.3, 8.5, 2.3); arbre('fruitier', 183.4, -31.5, 5.0, 1.5);
 
@@ -5193,18 +5229,23 @@ export function* construireMonde(scene, col, opts) {
   yield 'hameau'; // (le chargement)
   definirInterieur(interieurs); // le chai et l'entrepôt : le soleil coupé, les lampes
   const moulin = hameau();
+  yield;
   const grangeSport = grangeDuMoulin(); // (derrière le moulin, la Vrille sous sa bâche)
+  yield;
   relaisCroisee(); // (le relais routier de la départementale : un restaurateur à découvrir)
-  const chevet = rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
-  const vieuxBourg = construireVieuxBourg({ bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe: SANS_HERBE, planter, panneau }); // (le Vieux Bourg, autour de l'église : vieuxbourg.js)
+  const chevet = yield* rueChevet(); // (les maisons derrière l'église : la rue du Chevet)
+  const vieuxBourg = yield* construireVieuxBourg({ bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe: SANS_HERBE, planter, panneau }); // (le Vieux Bourg, autour de l'église : vieuxbourg.js)
+  yield;
   construireBosses({ bati, panneau, sansHerbe: SANS_HERBE }); // (les ralentisseurs, le tremplin, la butte : bosses.js, relief.js BOSSES)
   construireBornes({ bati, contact, plusTard, col, lier, sansHerbe: SANS_HERBE }); // (les bornes de recharge : bornes.js)
   // Noël au village (noel.js) et l'hiver qui se voit (hiver.js) : leur propre tirage au sort, leurs propres maillages ; la
   // banderole passe par l'atlas des enseignes (avant qu'il soit fermé), leurs boîtes par plusTard
-  const noel = construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
-  const manege = construireManege({ scene, col, contact, plusTard, plan, sansHerbe: SANS_HERBE }); // (le manège de la place : manege.js)
-  const hiver = construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu), ...loire.lieux.maisons.filter(m => m.feu), ...nationale.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
-  const enseignes = atlas.maillage();
+  const noel = yield* construireNoel({ scene, col, contact, plusTard, porteurs, porteur, maisons: MAISONS_NOEL, enseigne, sansHerbe: SANS_HERBE, coop: { x0: 128, x1: 140, z0: -282, y: cooperative.lieux.y }, chateau: CHATEAU });
+  const manege = yield* construireManege({ scene, col, contact, plusTard, plan, sansHerbe: SANS_HERBE }); // (le manège de la place : manege.js)
+  const hiver = yield* construireHiver({ scene, col, maisons: MAISONS_NOEL, vieuxBourg: vieuxBourg.lieux.maisons, hameaux: [...hameaux.lieux.maisons, ...faubourgs.lieux.maisons.filter(m => m.feu), ...closBourg.lieux.maisons.filter(m => m.feu), ...nordV.lieux.maisons.filter(m => m.feu), ...midi.lieux.maisons.filter(m => m.feu), ...croix.lieux.maisons.filter(m => m.feu), ...ilot.lieux.maisons.filter(m => m.feu), ...loire.lieux.maisons.filter(m => m.feu), ...nationale.lieux.maisons.filter(m => m.feu)], toits: [{ x0: -76.5, z0: -94, x1: -60, z1: -80 }, { x0: -76.2, z0: -65.2, x1: -63.8, z1: -38.8 }, ...cooperative.lieux.toits], sapin: noel.lieux.sapin, chalets: noel.lieux.chalets });
+  yield;
+  const enseignes = yield* atlas.maillage();
+  yield;
   scene.add(enseignes);
   if (atlas.lumineux) scene.add(atlas.lumineux);
   // les vitres des boutiques, transparentes (un seul maillage)
@@ -5258,9 +5299,13 @@ export function* construireMonde(scene, col, opts) {
   }
   yield 'fusion'; // (le chargement)
   const velosGares = garerVelos();
-  bati.ajouter(scene, true, porteurs);
+  yield;
+  yield* bati.ajouter(scene, true, porteurs);
+  yield;
   ramures.construire(scene); // l'enveloppe des brindilles des arbres nus (arbres.js)
-  proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
+  yield;
+  yield* proches.ajouter(scene, false, porteurs); // les marchandises des vitrines : seulement de près (maj)
+  yield;
   const ao = contact.maillage(); PARVIS4.ao = ao; MOBILIER.ao = ao; // (les taches du parvis rangé : fete.js ; d'un réverbère renversé : mobilier.js)
   scene.add(ao);
   scene.add(tapis.maillage()); // les feuilles mortes au pied des arbres nus (arbres.js)
@@ -5269,6 +5314,7 @@ export function* construireMonde(scene, col, opts) {
   // pour n'afficher que celles qui sont proches (au loin, elles ne feraient que scintiller)
   yield 'herbes'; // (le chargement)
   const herbes = [];
+  yield;
   {
     const libre = (x, z) => {
       if (Math.abs(x) > 183 || Math.abs(z) > 183) return false;
@@ -5280,6 +5326,7 @@ export function* construireMonde(scene, col, opts) {
     };
     const pos = [];
     for (let i = 0; i < 11000 && pos.length < 5000; i++) {
+      if (i % 500 === 499) yield;
       // en grappes : près d'un point précédent une fois sur deux
       let x, z;
       if (pos.length && rnd() < 0.55) { const p = pos[Math.floor(rnd() * pos.length)]; x = p[0] + (rnd() - 0.5) * 3; z = p[1] + (rnd() - 0.5) * 3; }
@@ -5303,6 +5350,7 @@ export function* construireMonde(scene, col, opts) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), pv = new THREE.Vector3(), c = new THREE.Color(), axe = new THREE.Vector3(0, 1, 0);
     const TEINTES = ['#7f9a3e', '#94a845', '#a9a24a', '#6f8a3a', '#b8a050', '#c2a85a'].map(h => new THREE.Color(h));
     for (const l of cases.values()) {
+      yield;
       const n = l.length / 2, im = new THREE.InstancedMesh(gT, matH, n);
       let sx = 0, sz = 0;
       for (let i = 0; i < n; i++) {
@@ -5324,6 +5372,7 @@ export function* construireMonde(scene, col, opts) {
   // Cailloux en relief sur la cour et le chemin du domaine (le gravier est peint dans le shader : tCailloux) : de petits
   // octaèdres aplatis, en instances rangées par cases de 48 m, comptés et affichés de près comme les herbes. Leur
   // propre tirage au sort : le reste du monde ne bouge pas.
+  yield;
   {
     const r = hasard(97), gC = new THREE.OctahedronGeometry(1, 0), matC = matiere(T.gravier, null, false, { fondu: true });
     const TEINTES = ['#d4c7a8', '#e2d8c0', '#bfb092', '#ece4d0', '#a99c84', '#d8c49c'].map(h => new THREE.Color(h));
@@ -5754,7 +5803,9 @@ export function* construireMonde(scene, col, opts) {
     tables: [[-93.5, -44.3, Math.PI / 2], [-86.0, -47.6, 0], [-85.0, -41.2, 0], [-87.0, -53.2, 0], [-106.5, -45.5, Math.PI / 2]],
     traiteur: 'clemence',
   };
+  yield;
   const DECOR4 = decorPortes(PORTES4);
+  yield;
   PORTES4.boites = DECOR4.boites; // (posées à l'installation, retirées au rangement : main.js)
   PORTES4.meubles = DECOR4.meubles; // (montrés un à un, leurs boîtes avec eux : fete.js)
   PORTES4.lumieres = DECOR4.lumieres; // (les guirlandes allumées le soir : portes.js)

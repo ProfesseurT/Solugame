@@ -74,3 +74,18 @@ Les lampes (`UNI.uLampes`) appartiennent aussi à la maison et à Solumatic, et 
 ## Banc
 
 `node scripts/essai.mjs souterrain 1280x720` ; `PART=demarrage` (à froid, au format téléphone), `pied`, `facades`, `vehicules`, `train`, `quete` se lancent ensemble ; `VUES=toutes HEURES=jour,fete,nuit` : des captures seules ; `DEFAUT=depliee|facade|etat|mur|roche|dehors|dessus|camera|ordre|garde`.
+
+## Les livraisons (28/12/2026)
+
+Teddy : « plus de passage professionnel, avec des tracteurs qui amènent et qui retirent des bouteilles, tonneaux et tout ». `souterrain-livraisons.js`, classe `Livraisons` (`S.vie.livraisons`) : deux tracteurs vignerons et leur remorque se relaient de 7 h à 19 h 30, quatre voyages en boucle (palox apportés, repris ; fûts apportés, repris). Arrivée par l'ouest du quai, attente sur le gravier, le portail ouvert devant eux, le tour du dépôt, le quai de chargement (`QX`, `QZ`, entre deux piliers : 25 cm à l'est et la roche est frôlée) ; Moussa et le chariot vert (`Navette` de remorque.js) déchargent ou chargent ; départ vers l'est. Entre les Caves et le domaine seulement : aucune règle des douanes n'y est inventée.
+- Une remorque à la fois dans la galerie d'entrée. `genant()` : le véhicule du joueur dans les Caves ou devant le portail, ils lui laissent la place. `bloque()` : quelqu'un devant, ils s'arrêtent.
+- **Garé au quai, un tracteur est un meuble** (deux boîtes) ; en route, c'est un véhicule à qui la conduite assistée cède (`autos`). L'inverse l'arrêtait net dans les missions 3 et 6.
+- Le tour (`TOUR`, `XE` = 11,2) est serré contre l'îlot : attelé, le tracteur du joueur sort de l'angle sud-est 1,6 m plus large que son tracé. Toucher à `TOUR`, `XE`, `QX` ou `QZ` : bancs `livraisons-caves`, `habillage`, `embouteillage`.
+- Sur le quai, `voieQ` serre à droite et s'écarte des poteaux (x = 35, x = 52) : on s'y croise.
+- Bancs : `livraisons-caves` (`DEFAUT=aveugle|etroit`) ; `S.vie.sansLivraisons` les coupe pour un banc qui compare un état au repos.
+
+## La roche, reprise (28/12/2026)
+
+La branche `CL_ROCHE` (modeles.js) : au sol, terre battue, éclats, graviers, fissures, flaques, traces de pneus dans la galerie et la rue ; aux murs, bancs et fronts de taille, saignées, coups de pic en éventail, écaillures, silex, veines de rouille, humidité, algue près des lampes, salpêtre, suie. Le brillant est à elle (`cl_mou`, lu par `glsl().pixel` de souterrain-plan.js : l'éclat des lampes) : avec `cl_brille`, les flaques reflétaient le ciel, blanches sous terre.
+
+Au pied du pont, une remorque qui repart vers l'est attend (quinze secondes au plus) que le véhicule du joueur soit passé : banc `rivesud`.

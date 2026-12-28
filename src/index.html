@@ -1043,7 +1043,8 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .mi.gagnee::after{content:"";position:absolute;left:50%;bottom:7px;width:22px;height:4px;margin-left:-11px;border-radius:2px;background:var(--sapin)}
 .acc-persos{grid-column:1;grid-row:1;display:flex;gap:12px}
 .perso{min-width:122px;--ep:7px} .perso canvas{display:none}
-.acc-jouer{grid-column:3;grid-row:1;justify-self:end}
+.acc-jouer{position:relative;grid-column:3;grid-row:1;justify-self:end;display:grid;gap:4px}
+#jouer-libre{min-height:52px;font-size:18px;font-weight:700;padding-block:6px} #jouer-libre small{font-size:14px;font-weight:500}
 /* le grand bouton est la barre de chargement (chargement.js ; Teddy, 12/12/2026) : tant qu'il charge (.charge), une pièce de
    plâtre où le rosé monte de gauche à droite (#charge-b, un scaleX : l'amorce est une animation CSS, avant que le script ne
    tourne ; ensuite des transitions de transform, que le compositeur joue même pendant que le script construit le monde) */
@@ -1052,6 +1053,14 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 @keyframes amorce{to{transform:scaleX(.08)}}
 #jouer.charge{--f:#C3D0D3;--h:transparent;--f1:#8fa5ac;--f2:#768e96;cursor:progress}
 #jouer.charge #jouer-t,#jouer.charge #jouer-s,#jouer:not(.charge) #charge-t,#jouer:not(.charge) #charge-s,#jouer:not(.charge) #charge-b{display:none}
+/* le petit tracteur qui roule au bord du bouton, au bout de la barre (chargement.js : engin) ; tout en transform, joué par le
+   compositeur : il roule même quand le script travaille */
+#charge-e{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;will-change:transform;animation:amorce-e 2.6s cubic-bezier(.15,.7,.35,1) .1s forwards}
+#charge-e svg{position:absolute;left:-34px;bottom:-2px;width:40px;height:28px;overflow:visible;animation:cahot .5s ease-in-out infinite alternate}
+#charge-e .rv{transform-box:fill-box;transform-origin:center;animation:roule 1.1s linear infinite}
+@keyframes amorce-e{to{transform:translateX(8%)}} @keyframes cahot{to{transform:translateY(-1.500px) rotate(-1.200deg)}} @keyframes roule{to{transform:rotate(360deg)}}
+#jouer:not(.charge)~#charge-e{display:none}
+@media (prefers-reduced-motion:reduce){#charge-e :is(svg,.rv){animation:none}}
 #charge-t{font-size:22px} #jouer.long #jouer-t{font-size:19px;letter-spacing:0}
 /* sous la réglette, ce que la mission choisie a de plus : la reprendre du début, la caisse rejouée et son meilleur service */
 .acc-plus{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;align-items:center;min-height:30px;font:400 15px/1.3 var(--ui)}
@@ -1321,7 +1330,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
           <li><button class="mi verrou" data-m="mise" disabled><svg viewBox="0 0 48 48"  aria-hidden="true"><path d="M3 10H31V34H3ZM33 17H41L45 25V34H33Z" transform="translate(0 4)" fill="#125e5e"/><path d="M3 10H31V34H3ZM33 17H41L45 25V34H33Z" fill="#1D8C8C"/><path d="M6 14H28V28H6Z" fill="#F1F4F2"/><path d="M9 28V20L10.500 16H12L13.500 20V28ZM15 28V20L16.500 16H18L19.500 20V28ZM21 28V20L22.500 16H24L25.500 20V28Z" fill="#2F6B4A"/><path d="M36 20H39.500L42 25H36Z" fill="#C9D6DB"/><path d="M6 35A4 4 0 0 1 14 35A4 4 0 0 1 6 35ZM33 35A4 4 0 0 1 41 35A4 4 0 0 1 33 35Z" fill="#12303C"/></svg><span class="mi-date"><b>22</b><span class="vh"> mardi décembre</span></span><span class="vh"><span class="mi-t">La mise en bouteille</span>, <span class="mi-lieu">la cour du domaine</span></span></button></li>
         </ol>
       </div>
-      <div class="acc-jouer"><button id="jouer" class="bt rose charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s" class="vh">Mission 1 : La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button></div>
+      <div class="acc-jouer"><button id="jouer" class="bt rose charge" aria-busy="true"><i id="charge-b" aria-hidden="true"></i><span id="jouer-t">Jouer</span><small id="jouer-s" class="vh">Mission 1 : La tournée de Noël</small><span id="charge-t">Chargement</span><small id="charge-s">Le ciel et la lumière</small></button><i id="charge-e" aria-hidden="true"><svg viewBox="0 0 40 28"><path d="M4 12H17V4H28V12L36 14V21H4Z" fill="#D8402F"/><path d="M19 6H26V12H19Z" fill="#C9D6DB"/><path d="M31 6H33V13H31Z" fill="#12303C"/><g class="rv"><circle cx="11" cy="19" r="8.500" fill="#12303C"/><path d="M11 13.500V24.500M5.500 19H16.500" stroke="#F1F4F2" stroke-width="2.400"/></g><g class="rv"><circle cx="31" cy="22" r="5.500" fill="#12303C"/><path d="M31 18.500V25.500M27.500 22H34.500" stroke="#F1F4F2" stroke-width="2"/></g></svg></i><button id="jouer-libre" class="bt" aria-pressed="false">Rejoindre mon domaine<small>Jeu libre</small></button></div>
       <div class="acc-plus"><button class="lien" id="mi-debut" hidden>Reprendre cette mission du début</button><button class="lien" id="mi-caisse" hidden></button><span id="mi-rec" hidden></span></div>
       <div class="acc-pied">
         <p class="version" id="acc-carnet"></p>

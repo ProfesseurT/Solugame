@@ -343,7 +343,7 @@ class Vitrines {
    collisions : posées par plusTard, une fois les herbes semées), vitres (les vitres traversées du regard, et les translucides),
    interieurs (definirInterieur : l'intérieur du supermarché), dallesDe (le sol des dalles), scene. Rend les lieux du quartier
    (lieux.quartier) et ses lignes du réseau. Son propre tirage au sort (hasard(2911)) : rien ne bouge ailleurs. */
-export function construireQuartier(K) {
+export function* construireQuartier(K) {
   const { bati, proches, contact, atlas, plan, col, plusTard, vitres, interieurs, dallesDe, scene } = K;
   const L = [], D = [], SURF = [], INT = [], boites = [], boitesO = [], V = new Vitrines();
   const rq = hasard(2911), entre = (a, b) => a + (b - a) * rq();
@@ -479,7 +479,7 @@ export function construireQuartier(K) {
   const nSurf = SURF.length;
   void nSurf;
   // (la suite : les bâtiments, le mobilier ; plus bas, le maillage des surfaces)
-  return finirQuartier({ K, L, D, SURF, INT, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK });
+  return yield* finirQuartier({ K, L, D, SURF, INT, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK });
 }
 
 /* ---------------------------------------------------------------- un immeuble de la résidence
@@ -761,7 +761,7 @@ function supermarche(X) {
    vit) */
 
 /* ---------------------------------------------------------------- le reste du décor, puis tout est rangé */
-function finirQuartier(X) {
+function* finirQuartier(X) {
   const { K, L, D, SURF, INT, boites, boitesO, V, rq, entre, rect, bat, boite, boiteC, pave, PARK } = X;
   const { bati, proches, contact, atlas, plan, col, plusTard, vitres, dallesDe, scene } = K;
   X.boiteC = boiteC;
@@ -802,11 +802,14 @@ function finirQuartier(X) {
   const haie = (x0, z0, x1, z1, h = 0.9) => { L.push(feuille(B(x1 - x0, h, z1 - z0, HAIE, (x0 + x1) / 2, h / 2, (z0 + z1) / 2), (Math.round(x0 * 7 + z0) % 2) ? HAIE : HAIE2, 0.15)); boite(x0, z0, x1, z1); };
 
   /* -- les immeubles, le supermarché */
+  yield;
   const IM = Q.imm.map(b => immeuble(b, X));
+  yield;
   const SUP = supermarche(X);
 
   /* -- la gare routière : l'îlot (ses arbres, le totem), les deux abris, les poteaux d'arrêt, les horaires, le distributeur,
      les bancs, les corbeilles, l'arceau à vélos (monde.js, garerVelos : velosQuartier), le car de la ligne 18 garé au quai A */
+  yield;
   {
     const zi = (G.ilot[0] + G.ilot[1]) / 2, yq = 0.2, zq = (G.quai[0] + G.quai[1]) / 2;
     arbre(-116, zi, 'tilleul', 8); arbre(-106, zi, 'erable', 7.5); arbre(-96, zi, 'tilleul', 8);
@@ -934,6 +937,7 @@ function finirQuartier(X) {
 
   /* -- la résidence : les jardinets devant (haies, allées), le square (ses allées, ses arbres, le tilleul au milieu et son
      banc rond, les bancs, les lanternes), l'aire de jeux (sa clôture, le toboggan, les balançoires, les jeux à ressort) */
+  yield;
   {
     const R0 = Q.res, zt = R0.trott[1];
     // les allées jusqu'aux portes ; devant le tabac, le trottoir va jusqu'à la vitrine
@@ -986,6 +990,7 @@ function finirQuartier(X) {
      entier : les plages ne tombaient plus sur leurs vitres, une voiture prise ou poussée laissait les siennes en l'air
      à sa place, ou effaçait celles de ses voisines) */
   const GAREES = [], VITRES_G = [];
+  yield;
   {
     const COUL = ['#c9cdd2', '#1f2a3a', '#8a3a32', '#f2efe6', '#5c6f8a', '#3a3c42', '#6c8f4e', '#d8cfa6', '#2f4a6b', '#a3aab2'];
     const garer = (x, z, rot, c) => {
@@ -998,8 +1003,8 @@ function finirQuartier(X) {
       GAREES.push({ x, z, h: rot, c, couleur: c, nom: m.userData.nom, y: 0.03, genre: 'voiture', P, pris: false });
     };
     const libres = PARK.filter(p => !p.pmr);
-    for (const k of [1, 4, 9, 12, 17, 22, 25]) { const p = libres[k % libres.length]; if (p) garer(p.x, p.z + (p.h ? 0.3 : -0.3), p.h + (rq() < 0.3 ? Math.PI : 0), COUL[Math.floor(rq() * COUL.length)]); }
-    for (const x of [-27.25, -10.75, 0.25, 16.75, 33.25]) garer(x, (Q.res.park[0] + Q.res.park[1]) / 2 - 0.0, Math.PI / 2 * (rq() < 0.5 ? 1 : -1), COUL[Math.floor(rq() * COUL.length)]);
+    for (const k of [1, 4, 9, 12, 17, 22, 25]) { const p = libres[k % libres.length]; if (p) garer(p.x, p.z + (p.h ? 0.3 : -0.3), p.h + (rq() < 0.3 ? Math.PI : 0), COUL[Math.floor(rq() * COUL.length)]); yield; }
+    for (const x of [-27.25, -10.75, 0.25, 16.75, 33.25]) { garer(x, (Q.res.park[0] + Q.res.park[1]) / 2 - 0.0, Math.PI / 2 * (rq() < 0.5 ? 1 : -1), COUL[Math.floor(rq() * COUL.length)]); yield; }
     if (VITRES_G.length) {
       let n = 0;
       for (const V of VITRES_G) { const g = V[0] = indexer(V[0].index ? V[0].toNonIndexed() : V[0], true), k = g.attributes.position.count; V[1].vitres.morceaux.push({ m: null, i0: n, n: k }); n += k; }
@@ -1012,6 +1017,7 @@ function finirQuartier(X) {
 
   /* -- les panneaux : à l'embranchement (la direction du quartier dans les deux sens, le cédez-le-passage, le nom de la rue),
      l'entrée de la zone 30, la gare routière */
+  yield;
   {
     // (tous renversables, mobilier.js : poteau rend le panneau, ses faces s'y ajoutent ; deux : la plaque à deux faces)
     const poteau = (x, z, h = 2.7) => { const it = renversable('panneau', x, z); L.push(...it.geos(C(0.04, 0.04, h, 6, '#9aa0a6', x, h / 2, z))); it.differee(boiteC(x, z, 0.15, 0.15)); return it; };

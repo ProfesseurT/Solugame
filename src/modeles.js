@@ -267,6 +267,8 @@ export function texturePeinte(l, h, peindre, quand) {
   t.userData.octets = Math.round(l * h * 4 * 4 / 3);
   t.needsUpdate = true;
   if (quand === 'tot') canevas();
+  // (peinte par petits bouts, par l'appelant : le chargement rend la main entre deux ; monde.js, Atlas)
+  else if (quand === 'pas') { cv = document.createElement('canvas'); cv.width = l; cv.height = h; t.userData.ctx = cv.getContext('2d'); }
   else if (quand === 'repos') {
     const plusTard = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 8000 }) : f => setTimeout(f, 3000);
     setTimeout(() => plusTard(() => { if (!t.userData.envoyee) canevas(); }), 1500);
@@ -822,6 +824,9 @@ vec3 cl_murVieux(vec3 col, vec2 uv, vec3 nW, float f, float g, float hy) {
   float nord = smoothstep(0.15, 0.8, -nW.z) * smoothstep(0.45, 0.7, g * 0.75 + f * 0.25) * (1.0 - 0.65 * smoothstep(0.5, 4.0, hy));
   return mix(col, col * vec3(0.8, 0.88, 0.71), nord * 0.65);
 }
+#ifdef CL_ROCHE
+float cl_mou = 0.0; // (ce qui est mouillé, sous terre : l'éclat des lampes seulement, souterrain-plan.js ; pas de ciel à refléter)
+#endif
 vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   vec2 cl_g = vec2(0.0);
   vec3 nW = normaleMonde(), an = abs(nW);
@@ -1092,29 +1097,64 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     // la roche des Caves du domaine (souterrain.js) : le tuffeau taillé au pic, par volées obliques, d'un banc à l'autre ;
     // au pied, l'humidité et son liseré de salpêtre ; des coulures sous la voûte. Le sol : la poussière tassée, humide par
     // plaques. Chaque motif se fond dans sa moyenne quand il devient plus fin que deux pixels (cl_motif)
+    // (28/12/2026, Teddy : « tu vas améliorer beaucoup aussi les textures » ; mêmes principes que dehors : une matière qui a
+    // une histoire, du relief qui prend la lumière rasante des lampes, ce qui est humide brille, rien qui grouille au loin)
     float hy = vPosM.y - 4.44, gz = texture(tBruit, uv * 0.017 + 0.11).a;
     if (sol && nW.y > 0.0) {
-      float hum = smoothstep(0.5, 0.74, gz * 0.6 + g * 0.45);
-      // (la terre battue : des plaques tassées, des graviers, la poussière claire qui s'y est posée)
-      float gr = h21(floor(uv / 0.07)), gv = smoothstep(0.86, 0.96, gr) * (1.0 - smoothstep(0.3, 0.46, length(fract(uv / 0.07) - 0.5))) * cl_motif(0.07), cr = texture(tBruit, uv * 0.21 + 0.3).r;
-      k = (0.8 + 0.26 * g + 0.2 * (cr - 0.5) + 0.16 * (f - 0.5)) * mix(1.0, 0.72, hum) * (1.0 + gv * (fract(gr * 37.0) > 0.5 ? 0.22 : -0.26));
-      col = mix(col, col * vec3(0.95, 0.9, 0.84), smoothstep(0.42, 0.62, cr)); col = mix(col, vec3(0.86, 0.8, 0.7), 0.35 * smoothstep(0.55, 0.75, g * 0.6 + gz * 0.5) * (1.0 - hum));
-      cl_brille = 0.05 * hum;
-      if (rel) cl_g += cl_gradH(f * 0.012 * (1.0 - hum), uv, 0.043) * cl_motif(0.06);
+      // la terre battue des caves : la craie tassée, luisante là où l'on passe ; des graviers enfoncés et des éclats de
+      // tuffeau ; des fissures de séchage ; des flaques sombres et lisses ; les passages des pneus dans la galerie et la rue
+      float hum = smoothstep(0.5, 0.72, gz * 0.6 + g * 0.45), fl = smoothstep(0.7, 0.735, gz * 0.6 + g * 0.45 + 0.03 * (f - 0.5)), se = 1.0 - hum;
+      float cr = texture(tBruit, uv * 0.21 + 0.3).r, n1 = texture(tBruit, uv * 1.9 + 0.17).b, n2 = texture(tBruit, uv * 0.083 + 0.6).g;
+      k = (0.8 + 0.2 * g + 0.26 * (cr - 0.5) + 0.12 * (f - 0.5) + 0.1 * (n1 - 0.5) * cl_motif(0.06)) * mix(1.0, 0.7, hum) * (0.9 + 0.2 * n2);
+      vec2 pe = vec2(0.0);
+      for (int e = 0; e < 2; e ++) {
+        // (deux tailles : des éclats de 5 à 11 cm, rares ; des graviers de 1 à 2 cm)
+        float pa = e == 0 ? 0.34 : 0.055; vec2 q = uv / pa + (e == 0 ? 0.0 : 17.3), ci = floor(q); float t = h21(ci + 5.0), ra = (e == 0 ? 0.16 : 0.3) * (0.5 + 0.7 * h21(ci + 9.0));
+        vec2 d = fract(q) - 0.5 - 0.3 * (vec2(h21(ci + 2.0), h21(ci + 3.0)) - 0.5); d.x *= 0.7 + 0.6 * h21(ci + 4.0); float r = length(d) + 0.05 * sin(atan(d.y, d.x + 1e-5) * 3.0 + t * 40.0);
+        float on = step(e == 0 ? 0.74 : 0.62, t) * cl_motif(pa * 0.35) * (1.0 - fl), av = max(cl_fw / pa, 0.02), c = on * (1.0 - smoothstep(ra - av, ra + av, r)), om = on * (1.0 - smoothstep(ra, ra + 0.09, r)) * (1.0 - c);
+        k *= (1.0 - 0.26 * om) * mix(1.0, 0.92 + 0.34 * h21(ci + 7.0), c); col = mix(col, vec3(0.8, 0.76, 0.68), c * 0.35 * step(0.86, t)); pe += c * d / ra * 0.55;
+      }
+      float cb = texture(tBruit, uv * 0.42 + 0.7).r - 0.5, fi = (1.0 - smoothstep(0.006, 0.012 + fwidth(cb), abs(cb))) * smoothstep(0.55, 0.7, n2 * 0.5 + g * 0.5) * se * cl_motif(0.05); k *= 1.0 - 0.26 * fi;
+      // (les pneus : deux bandes tassées, leurs chevrons dans la poussière)
+      float xr = vPosM.x - 3.0, lg = step(420.0, vPosM.z) * step(vPosM.z, 465.0) + step(vPosM.z, 387.0) * step(355.0, vPosM.z), bd = abs(abs(xr + 0.12 * sin(vPosM.z * 0.31)) - 0.95), pn = lg * step(abs(xr), 3.2) * (1.0 - smoothstep(0.17, 0.27, bd)) * (0.5 + 0.7 * cr);
+      float chv = fract((vPosM.z + bd * 0.9 * sign(xr)) / 0.17), ch = smoothstep(0.0, 0.12, chv) * (1.0 - smoothstep(0.42, 0.54, chv)); k *= 1.0 - pn * mix(0.13, 0.24 * ch, cl_motif(0.09)); if (rel) pe.y += pn * cl_motif(0.09) * 0.3 * (chv < 0.12 ? 1.0 : chv > 0.42 && chv < 0.54 ? -1.0 : 0.0);
+      col = mix(col, col * vec3(0.93, 0.87, 0.8), smoothstep(0.42, 0.62, cr)); col = mix(col, vec3(0.86, 0.8, 0.7), 0.42 * smoothstep(0.55, 0.75, g * 0.6 + gz * 0.5) * se * (1.0 - pn)); col = mix(col, col * vec3(0.66, 0.64, 0.6), fl);
+      cl_mou = max(0.16 * hum, 0.85 * fl); cl_mou = max(cl_mou, 0.12 * smoothstep(0.5, 0.7, n2) * se);
+      if (rel) { cl_pente(pe * (1.0 - fl)); cl_g += cl_gradH((f * 0.014 + n1 * 0.004) * (1.0 - fl), uv, 0.043) * cl_motif(0.06); }
     } else {
-      float lb = uv.y / 0.92, rb = floor(lb); vec2 cp = vec2(floor(uv.x / 1.55 + h21(vec2(rb, 3.0)) * 4.0), sol ? floor(uv.y / 1.55) : rb);
-      float a = (h21(cp) > 0.5 ? 1.0 : -1.0) * (0.55 + 0.4 * h21(cp + 3.0)); vec2 dd = vec2(cos(a), sin(a)), nn = vec2(-dd.y, dd.x);
-      float vv = dot(uv, nn) / 0.115 + 0.35 * (g - 0.5), rv = floor(vv), fv = fract(vv), uu = dot(uv, dd) / 0.6 + h21(vec2(rv, cp.x)) * 5.0, fu = fract(uu);
-      float mo = cl_motif(0.115), on = step(0.2, h21(vec2(floor(uu), rv) + cp)) * smoothstep(0.0, 0.12, fu) * smoothstep(1.0, 0.8, fu);
-      k = (0.9 + 0.14 * g + 0.1 * (f - 0.5)) * mix(1.0, 0.86 + 0.2 * smoothstep(0.0, 0.75, fv), on * mo * 0.75);
-      if (rel) cl_pente(nn * on * (fv < 0.2 ? -0.75 : 0.2) * mo);
-      if (rel) cl_g += cl_gradH(f * 0.007, uv, 0.043) * cl_motif(0.06);
-      if (!sol) k *= 1.0 - 0.16 * cl_trait(min(fract(lb), 1.0 - fract(lb)) * 0.92 + 0.012 * (f - 0.5), 0.011, 0.92);
+      // le tuffeau de la carrière : des bancs de 92 cm, dans chacun des fronts d'un à deux mètres, chacun dans son plan ; la
+      // saignée qui les sépare, creusée et sombre ; les coups de pic en éventail, ébréchés ; les lits de silex gris qui
+      // courent dans la craie ; des veines de rouille ; ce qui s'est écaillé, plus clair ; au pied, l'eau, l'algue et le
+      // salpêtre ; sous la voûte, la suie des chandelles et les coulures
+      float lo = 0.05 * sin(uv.x * 0.9 + gz * 9.0) + 0.05 * (g - 0.5), lb = (uv.y + lo) / 0.92, rb = floor(lb), fy = fract(lb);
+      float L = 1.15 + 0.85 * h21(vec2(rb, 8.0)), xb = uv.x / L + h21(vec2(rb, 3.0)) * 4.0, yb = uv.y / 1.55; vec2 cp = vec2(floor(xb), sol ? floor(yb) : rb), fr = vec2(fract(xb), sol ? fract(yb) : fy), ec = min(fr, 1.0 - fr) * vec2(L, sol ? 1.55 : 0.92) + 0.022 * (f - 0.5);
+      float t = h21(cp), mb = cl_motif(0.9), a = (h21(cp + 11.0) > 0.5 ? 1.0 : -1.0) * (0.55 + 0.4 * h21(cp + 3.0)) + 0.35 * (fr.x - 0.5); vec2 dd = vec2(cos(a), sin(a)), nn = vec2(-dd.y, dd.x);
+      float esp = 0.095 + 0.05 * h21(cp + 6.0), vv = dot(uv, nn) / esp + 0.5 * (g - 0.5) + 0.22 * (f - 0.5), rv = floor(vv), fv = fract(vv), uu = dot(uv, dd) / 0.52 + h21(vec2(rv, cp.x)) * 5.0, fu = fract(uu);
+      float ecl = smoothstep(0.6, 0.72, texture(tBruit, uv * 0.13 + 0.47).r * 0.7 + f * 0.3), mo = cl_motif(esp) * (1.0 - ecl), on = step(0.16, h21(vec2(floor(uu), rv) + cp)) * smoothstep(0.0, 0.1, fu) * smoothstep(1.0, 0.72, fu) * (0.55 + 0.75 * h21(vec2(rv, floor(uu)) + 2.0));
+      float n1 = texture(tBruit, uv * 1.7 + 0.31).b, sa = max(cl_trait(ec.x, 0.014, L), cl_trait(ec.y, 0.017, 0.92)) * (0.45 + 0.55 * smoothstep(0.3, 0.55, h21(cp + 21.0) * 0.5 + g * 0.5));
+      k = (0.88 + 0.16 * g + 0.1 * (f - 0.5) + 0.07 * (n1 - 0.5) * cl_motif(0.06)) * (1.0 + mb * 0.17 * (t - 0.5)) * mix(1.0, 0.8 + 0.27 * smoothstep(0.0, 0.7, fv), min(on, 1.0) * mo * 0.85);
+      col *= mix(vec3(1.0), t > 0.72 ? vec3(1.05, 1.0, 0.88) : t < 0.2 ? vec3(0.95, 0.98, 1.02) : vec3(1.0), mb);
+      k *= 1.0 + 0.09 * ecl; k *= 1.0 - 0.42 * sa;
+      if (rel) {
+        cl_pente(nn * on * (fv < 0.16 ? -1.15 : 0.3) * mo);
+        cl_pente((vec2(h21(cp + 1.0), h21(cp + 6.0)) - 0.5) * 0.22 * mb);
+        cl_pente(vec2((fr.x < 0.5 ? 1.0 : -1.0) * cl_biseau(ec.x - 0.012, 0.05), (fr.y < 0.5 ? 1.0 : -1.0) * cl_biseau(ec.y - 0.014, 0.055)) * 0.34);
+        cl_g += cl_gradH(f * (0.009 + 0.012 * ecl) + n1 * 0.004, uv, 0.043) * cl_motif(0.06);
+      }
+      // (les silex : un lit sur trois bancs, au bas du banc ; ronds, gris-bleu, leur gangue blanche, ils luisent un peu)
+      if (!sol) {
+        float li = step(0.6, h21(vec2(rb, 14.0))), xs = uv.x / 0.27 + rb * 3.7, cs = floor(xs), ts = h21(vec2(cs, rb + 30.0)); vec2 ds = vec2((fract(xs) - 0.5 - 0.3 * (ts - 0.5)) * 0.27, (fy - 0.14 - 0.3 * h21(vec2(cs, rb + 31.0))) * 0.92); ds.y *= 1.5;
+        float rs = 0.024 + 0.075 * h21(vec2(cs, rb + 32.0)), r = length(ds) + 0.012 * (f - 0.5) + 0.006 * sin(atan(ds.y, ds.x + 1e-5) * 3.0 + ts * 30.0), aa = max(cl_fw, 0.002), s0 = li * step(0.7, ts) * cl_motif(0.09), gan = s0 * (1.0 - smoothstep(rs - aa, rs + aa, r)), sx = s0 * (1.0 - smoothstep(rs * 0.72 - aa, rs * 0.72 + aa, r));
+        col = mix(col, vec3(0.88, 0.86, 0.8), gan * 0.75); col = mix(col, mix(vec3(0.13, 0.14, 0.16), vec3(0.3, 0.27, 0.24), n1), sx); if (rel) cl_pente(gan * ds / rs * 0.9); cl_mou = 0.45 * sx;
+      }
+      // (les veines de rouille : l'eau a suivi une fissure)
+      float ve = texture(tBruit, uv * vec2(0.11, 0.17) + 0.83).r - 0.5, vr = (1.0 - smoothstep(0.004, 0.02 + fwidth(ve), abs(ve))) * smoothstep(0.52, 0.68, texture(tBruit, uv * 0.045 + 0.2).g); col = mix(col, col * vec3(0.93, 0.68, 0.42), 0.62 * vr * cl_motif(0.3));
       float lis = 0.42 + 0.5 * g + 0.12 * sin(uv.x * 1.7 + g * 5.0), hu = 1.0 - smoothstep(lis - 0.2, lis + 0.03, hy);
-      col = mix(col, col * vec3(0.72, 0.72, 0.68), hu * 0.8);
-      col = mix(col, vec3(0.86, 0.84, 0.78), smoothstep(lis - 0.02, lis + 0.05, hy) * (1.0 - smoothstep(lis + 0.05, lis + 0.3, hy)) * smoothstep(0.42, 0.62, f) * 0.5 * cl_motif(0.1));
-      if (!sol) k *= 1.0 - 0.2 * smoothstep(0.62, 0.82, texture(tBruit, vec2(uv.x * 0.6, uv.y * 0.035) + 0.21).r) * smoothstep(0.4, 0.66, g);
-      cl_brille = 0.16 * hu;
+      col = mix(col, col * vec3(0.64, 0.67, 0.58), hu * 0.85); col = mix(col, col * vec3(0.72, 0.84, 0.56), smoothstep(0.5, 0.7, f * 0.5 + g * 0.5) * hu * 0.6);
+      float sel = smoothstep(lis - 0.02, lis + 0.05, hy) * (1.0 - smoothstep(lis + 0.05, lis + 0.4, hy)) * smoothstep(0.42, 0.6, f * 0.6 + n1 * 0.4) * cl_motif(0.1); col = mix(col, vec3(0.9, 0.88, 0.83), sel * 0.7); if (rel) cl_g += cl_gradH(sel * n1 * 0.02, uv, 0.043);
+      float cou = smoothstep(0.6, 0.8, texture(tBruit, vec2(uv.x * 0.6, uv.y * 0.035) + 0.21).r) * smoothstep(0.4, 0.66, g); if (!sol) { k *= 1.0 - 0.24 * cou; cl_mou = max(cl_mou, 0.3 * cou * smoothstep(0.45, 0.6, gz)); }
+      col *= 1.0 - vec3(0.2, 0.22, 0.24) * smoothstep(3.4, 5.6, hy) * smoothstep(0.4, 0.7, gz * 0.5 + g * 0.5);
+      cl_mou = max(cl_mou, 0.3 * hu);
     }
 #endif
   } else if (m == 17 || m == 18) {
@@ -1191,7 +1231,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   float gu = m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8, gp = m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1;
 #ifdef CL_ROCHE
   // (28/12/2026 : la roche des Caves reçoit le grain, sa carte de normales et sa rugosité, comme les murs du dehors)
-  if (m == ${T.roche}) { gm = vec2(0.62, 0.24); gu = 0.9; gp = 0.5; }
+  if (m == ${T.roche}) { gm = vec2(0.62, 0.3); gu = 0.9; gp = sol ? 0.4 : 0.75; }
 #endif
   if (rel) {
     if (gm.x > 0.0) {

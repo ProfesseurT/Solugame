@@ -341,17 +341,20 @@ export function outilsQuartier(K, { rang, graine, sols, lieux, vie }) {
   return { rr, zone, ouvrir, neuf, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, ruban, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, lampadaire, reverbere, arbre, fil, banc, rangee, COUL_BOITES, pioche, lot, cloture, terrain, terrasse, abri, potager, fruitier, bucher, linge };
 }
 
-export function construireFaubourgs(K) {
+export function* construireFaubourgs(K) {
   const { atlas, plan, planter, contact } = K;
   const garees = [], flaques = [], reperes = [];
   const lieux = { carriers: { vie: [] }, croix: { vie: {} }, maisons: [], garees, flaques, noms: NOMS, mobilier: [], fenetres: [], reperes, plan: { RUE, GV, IMP, PLACE } }, reseau = [];
+  yield;
   const O = outilsQuartier(K, { rang: 6, graine: 261226, sols: SOLS_F, lieux, vie: lieux.croix.vie }); // (son propre tirage au sort : rien ne bouge ailleurs)
   const { rr, zone, ouvrir, neuf: neuf6, repere, mailler, boite, sansHerbe, feuillage, bois, sole, bordure, ruban, couronne, poserLogis, boiteAuxLettres, poubelle, corbeille, panneau, lampadaire, reverbere, arbre, fil, banc, rangee, COUL_BOITES, pioche, lot, terrain, terrasse, abri, potager, fruitier, bucher, linge } = O;
   let H = null;
   const ZONES = [zone(NOMS.carriers), zone(NOMS.croix)];
 
   carriers();
+  yield;
   croixVerte();
+  yield;
   const groupes = mailler(ZONES);
   return { lieux, reseau, groupes };
 

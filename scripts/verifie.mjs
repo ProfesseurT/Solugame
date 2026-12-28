@@ -130,6 +130,8 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'loire', '1280x720', 'loire']).then(r => ({ ...r, nom: 'la Loire (loire.js : la levée et ses trois rampes, les maisons, l\'eau à pied, en véhicule, avec la remorque, la conduite assistée)' })),
   lancer(['scripts/essai.mjs', 'rivesud', '1280x720', 'rivesud']).then(r => ({ ...r, nom: 'la rive d\'en face (rivesud.js : le pont, la falaise, la voie verte, à pied et en conduite assistée)' })),
   ...['pied', 'facades', 'vehicules', 'train', 'quete', 'cout'].map(P => lancer(['scripts/essai.mjs', 'souterrain', '1280x720', 'souterrain-' + P], { PART: P }).then(r => ({ ...r, nom: 'les Caves du domaine : ' + P + ' (souterrain.js)' }))),
+  lancer(['scripts/essai.mjs', 'livraisons-caves', '1280x720', 'livraisons-caves']).then(r => ({ ...r, nom: 'les livraisons des Caves (souterrain-livraisons.js : quatre voyages, le portail, la roche, quelqu\'un devant, le véhicule du joueur, le soir)' })),
+  lancer(['scripts/essai.mjs', 'libre', '1280x720', 'libre']).then(r => ({ ...r, nom: '« Rejoindre mon domaine » (le jeu libre, sa sauvegarde à part, les missions prises dans le téléphone)' })),
   lancer(['scripts/essai.mjs', 'chaisuivi', '1280x720', 'chaisuivi']).then(r => ({ ...r, nom: 'la caméra qui suit dans la halle du chai (chai.js, camera.js)' })),
   lancer(['scripts/essai.mjs', 'gps', '390x844', 'gps']).then(r => ({ ...r, nom: 'le GPS du téléphone (gps.js : la carte, la recherche, l\'itinéraire, la durée du trajet, le rappel)' })),
   lancer(['scripts/essai.mjs', 'gravite', '900x600', 'gravite']).then(r => ({ ...r, nom: 'le moteur de gravité (les suspensions, le vol, l\'atterrissage, les ralentisseurs, le tremplin, la butte)' })),
@@ -160,6 +162,8 @@ const parcours = await Promise.all([
 ]);
 // (23/12/2026 : tous les résultats, pas seulement jusqu'au premier échec : ceux d'après restaient inconnus, et le compte
 // rendu d'une vérification disait « tout passe sauf un » sans le savoir ; le détail des échecs vient après la liste)
+// (28/12/2026 : l'ouverture de la page, seule, après tous les autres : ses gels se mesurent en temps réel)
+parcours.push({ ...(await lancer(['scripts/essai.mjs', 'ouverture', '390x844', 'ouverture'])), nom: 'l\'ouverture de la page (aucun gel long, la barre qui avance, le bouton touché avant la fin)' });
 const rates = parcours.filter(r => r.code !== 0 || !r.sortie.includes('Aucune erreur.'));
 for (const r of parcours) console.log(rates.includes(r) ? `ÉCHEC ${r.nom}` : `OK   ${r.nom} : ${(r.sortie.match(/^OK /gm) || []).length} étapes, aucune erreur`);
 if (rates.length) {

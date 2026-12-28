@@ -2311,6 +2311,13 @@ export const MISSIONS = {
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
   enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes finies : le domaine est à vous', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Rentrez dormir : la mission 6 commence au réveil', mise: 'La mise en bouteille, en cours', dodo6: 'La mise en bouteille finie : rentrez dormir', libre6: 'Les six missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
+  // le jeu libre (« Rejoindre mon domaine », à l'accueil et dans l'app Missions)
+  libre: {
+    bouton: 'Rejoindre mon domaine', banniere: ['Le domaine est à vous', 'Les missions sont dans le téléphone, app Missions'],
+    note: 'Jeu libre : allez où vous voulez. Une mission se lance d\'ici quand vous le souhaitez ; votre domaine vous attend ensuite.',
+    aide: 'Le jeu libre, sans mission. Celle-ci reste enregistrée là où vous en êtes.',
+    confirme: t => `Jouer « ${t} » ? La mission en cours sera remplacée.`,
+  },
   // le jeu fini, pour l'essayer (sauvegarde.js : ESSAI ; les adresses ?fin et ?fin=tout) : sous « Jouer », à l'accueil ; la
   // bannière au lancement
   fin: { fin: 'Le jeu fini : les prospects à découvrir', tout: 'Le jeu fini : les prospects aussi',
@@ -3327,7 +3334,7 @@ export const CHARGEMENT = {
     chateau: 'Le château', arbres: 'Les arbres', details: 'Les poteaux et les panneaux', entrepot: 'L\'imprimerie',
     zone: 'La zone d\'activités', quartier: 'Les Varennes', tunnel: 'Le tunnel de la Garenne', cooperative: 'La coopérative',
     velos: 'Les vélos', hameau: 'Les Grands Champs', fusion: 'Le décor', herbes: 'Les herbes et les cailloux', carte: 'La mini-carte',
-    vehicules: 'Les véhicules', finitions: 'Les finitions', ombres: 'Les ombres et la lumière', gens: 'Les gens du bourg', pret: 'Prêt',
+    vehicules: 'Les véhicules', finitions: 'Les finitions', ombres: 'Les ombres et la lumière', images: 'Les premières images', gens: 'Les gens du bourg', pret: 'Prêt',
   },
 };
 
@@ -4118,6 +4125,9 @@ export const SOUTERRAIN = {
     laveur: { nom: 'Yann', dit: ['Un fût se rince à l\'eau chaude, puis il s\'égoutte. Attention, ça glisse.', 'Celui-là a déjà bien servi. On l\'écoute, on le sent, et il repart.'] },
     mireuse: { nom: 'Agathe', dit: ['Je mire : la bouteille devant la lumière. Le vin doit être net.', 'Les étiquettes, c\'est à la fin. Ici, on vérifie.'] },
     cariste: { nom: 'Rachid', dit: ['Restez sur le côté, je passe !'] },
+    quai: { nom: 'Moussa', dit: ['Attention au chariot, reculez un peu !'] },
+    livreur1: { nom: 'Fabien', dit: ['Je passe tout doucement, serrez-vous !', 'Ça descend du domaine, ça remonte au domaine. Toute la journée.', 'On me charge, et je repars. Le quai ne reste jamais vide longtemps.'] },
+    livreur2: { nom: 'Maëlle', dit: ['Pardon, j\'ai une remorque derrière moi !', 'Les fûts, on les cale sur leur berceau : ça ne roule pas.', 'Bouteilles à l\'aller, fûts au retour. Ou l\'inverse.'] },
     guide: { nom: 'Zélie', dit: ['Je raconte, vous regardez : on fait équipe.', 'Au puits, ouvrez l\'œil : les carriers écrivaient sur les murs.'] },
     conducteur: { nom: 'Léonce', dit: ['Elle démarre au premier coup. Enfin, au deuxième.'] },
     bar: { nom: 'Au comptoir', dit: ['Jus de raisin du domaine pour ceux qui conduisent !', 'La grande salle, c\'est mon salon.'] },

@@ -12,6 +12,7 @@ import { COURBE, PRES, RONDES, surVoie, train } from './souterrain-decor.js';
 import { NICHES } from './souterrain-travail.js';
 import { SALLES as PLAN } from './souterrain-plan.js';
 import { Cariste, grilles } from './souterrain-cariste.js';
+import { Livraisons } from './souterrain-livraisons.js';
 import { succes } from './succes.js';
 
 const LIBRE = { resoudre: () => false, rangs: () => false };
@@ -53,6 +54,8 @@ export class VieSouterrain {
     P('atelier', 'laveur', [[-5.4, 470.7, Math.PI], [-6.6, 469.4, O], [-5.4, 468.1, 0]], main([-0.16, 1.0, 0.46], [0.18, 1.08, 0.44], 2.4, 0.12), { femme: false }, { tenue: 'salopette', haut: '#3f6a86', col: '#e9e1cf', bas: '#3f6a86', bottes: true });
     P('atelier', 'mireuse', [[4.6, 476.25, 0], [8.6, 476.25, 0]], main([-0.12, 1.34, 0.4], [0.12, 1.2, 0.4], 0.9, 0.06), { femme: true }, { tenue: 'chemise', haut: '#5c7f8c', bas: '#33333a', tablier: '#efe6d3' });
     L.push({ salle: 'rue', quand: jour, mode: 'chariot', fiche: G.cariste, id: 'cariste', ap: { femme: false }, o: { tenue: 'pull', haut: '#d9662a', bas: '#2e3a4a', chapeau: 'casquette' } });
+    // (les livraisons : deux conducteurs et le cariste du quai)
+    for (const [k, id, h, ch] of [[2, 'quai', '#3f7d4e', 'bonnet'], [0, 'livreur1', '#4a5a3a', 'casquette'], [1, 'livreur2', '#7a3a2c', 'bonnet']]) L.push({ salle: 'depot', quand: jour, mode: 'livraison', k, fiche: G[id], id, ap: { femme: k === 1 }, o: { tenue: 'veste', haut: h, bas: '#2f3a4a', chapeau: ch } });
     L.push({ salle: 'gare', quand: tr, mode: 'debout', x: -31.6, z: 393.3, h: 0, fiche: G.accueil, id: 'accueil', ap: { femme: true }, o: U });
     L.push({ salle: 'gare', quand: tr, mode: 'train', car: 0, x: 0, z: -0.62, y: 1.0, plancher: 0.55, h: 0, fiche: G.conducteur, id: 'conducteur', ap: { femme: false }, o: { tenue: 'chemise', haut: '#2f4a6b', bas: '#26303f', chapeau: 'casquette' } });
     L.push({ salle: 'gare', quand: tr, mode: 'train', car: 1, banc: 2, fiche: G.guide, id: 'guide', ap: { femme: true }, o: { ...U, tablier: undefined } });
@@ -69,16 +72,24 @@ export class VieSouterrain {
   }
   // une étape de fabrication par image, ceux qu'il faut maintenant d'abord
   creer(m, tout) {
-    const F = this.enCours || this.fiches.find(f => !f.g && f.quand(m) && (this.c.bas ? !(f.fete && this.fiches.indexOf(f) % 2) : true)); if (!F) return false;
-    if (!this.enCours) { this.enCours = F; const i = this.fiches.indexOf(F), r = hasard(9100 + i * 37), a = tirerApparence(r, { hiver: false, actif: !F.visiteur, ...(F.mode === 'train' || F.mode === 'table' || F.mode === 'chariot' ? { assis: true } : {}), ...F.ap }), H = ['#7a4b5a', '#4f6f7a', '#8a7a4a', '#5a6a4a', '#94593f', '#4a4f6a'], B = ['#33333a', '#4a4038', '#2e3a4a']; F.it = persoPas({ haut: H[i % 6], bas: B[i % 3], ...a, ...(F.o || {}) }); }
+    const F = this.enCours || this.fiches.find(f => !f.g && f.quand(m) && !(f.mode === 'livraison' && this.livraisons.E) && (this.c.bas ? !(f.fete && this.fiches.indexOf(f) % 2) : true)); if (!F) return false;
+    if (!this.enCours) { this.enCours = F; const i = this.fiches.indexOf(F), r = hasard(9100 + i * 37), a = tirerApparence(r, { hiver: false, actif: !F.visiteur, ...(F.mode === 'train' || F.mode === 'table' || F.mode === 'chariot' || F.mode === 'livraison' ? { assis: true } : {}), ...F.ap }), H = ['#7a4b5a', '#4f6f7a', '#8a7a4a', '#5a6a4a', '#94593f', '#4a4f6a'], B = ['#33333a', '#4a4038', '#2e3a4a']; F.it = persoPas({ haut: H[i % 6], bas: B[i % 3], ...a, ...(F.o || {}) }); }
     let r = F.it.next(); while (tout && !r.done) r = F.it.next(); if (!r.done) return true;
     this.enCours = null; const p = new Pieton(r.value), g = { p, F, etq: this.c.hud.etiquette('', 'bulle'), i: 0, k: 0, at: 0, ph: this.fiches.indexOf(F) * 1.3 }; F.g = g; p.m.maillage.castShadow = false; this.g.add(p.m.groupe); this.gens.push(g);
     p.pos.y = YS;
     if (F.mode === 'train') { p.passager = true; p.assis = true; const q = this.voiture(F.car, o1); p.pos.set(q.x, YS, q.z); } else if (F.mode === 'table') { p.passager = true; p.assis = true; p.y0 = YS; p.siege = 0.48; p.h = F.h; p.m.groupe.position.set(F.x, YS - 0.34 + 0.02, F.z); p.m.groupe.rotation.y = F.h; p.pos.set(F.x, YS, F.z); }
     else if (F.mode === 'chariot') this.cariste.prendre(p);
+    else if (F.mode === 'livraison') this.livraisons.conducteur(F.k, p);
     else if (F.mode === 'marche') p.placer(F.pts[0][0], F.pts[0][1], F.pts[0][2], YS); else p.placer(F.x, F.z, F.h, F.z < 386 && F.salle === 'salle' ? YS + 0.9 : YS);
     if (F.mode === 'danse') p.danse = { s: F.style, b: 0, a: 1, d: 0.8, sc: F.style, sp: F.style, k: 1 };
     this.c.finir?.(p.m.groupe); return true;
+  }
+  // ceux des livraisons : une phrase quand on leur barre le passage, ou qu'on est tout près
+  livreur(g, dt) {
+    const L = this.livraisons, k = g.F.k, x = L.L[k], q = k === 2 ? L.ch.groupe.position : x.tr.pos, gene = k === 2 ? L.gene : x.gene && x.etat !== 'loin', c = this.c, j = c.jeu.joueur, D = g.F.fiche.dit;
+    if (g.etq.vu) c.hud.placer(g.etq, q.x, YS + 2.9, q.z, true);
+    g.dit = Math.max(0, (g.dit || 0) - dt); const d = Math.hypot(q.x - j.pos.x, q.z - j.pos.z);
+    if (!g.dit && !this.tour && !c.jeu.auVolant && (gene ? d < 7 : k < 2 && x.etat === 'quai' && d < 4)) { g.dit = gene ? 8 : 16; c.hud.bulle(g.etq, gene ? D[0] : D[1 + (g.i++ % (D.length - 1))], 3, g.F.fiche.nom); }
   }
   siege(car, banc) { return BANCS[banc]; }
   // où est la voiture k (0 : la locomotive) quand la tête du train est en s
@@ -92,7 +103,8 @@ export class VieSouterrain {
     const S = this.S, c = this.c, m = c.jeu.minutes; this.t += dt; const t = this.t;
     if (S.pret < S.nBlocs) return;
     if (!this.T) { this.T = train(); for (const x of [this.T.loco, ...this.T.voitures]) { this.g.add(x); } this.poserTrain(); this.cariste = new Cariste(this); this.grilles = grilles(this); }
-    this.g.visible = ici; if (!ici) { if (this.etqVue) this.offrir(null); if (this.son) { this.son = false; c.son.grotte(0); if (this.sono) { this.sono = false; c.son.sono(0); } } S.fete = 0; this.kFete = 0; return; }
+    if (!this.livraisons) this.livraisons = new Livraisons(this); if (!this.sansLivraisons) this.livraisons.maj(dt, t, ego, ici); /* (sansLivraisons : un banc qui compare un état au repos) */
+    this.g.visible = ici || S.k > 0; if (!ici) { if (this.etqVue) this.offrir(null); if (this.son) { this.son = false; c.son.grotte(0); if (this.sono) { this.sono = false; c.son.sono(0); } } S.fete = 0; this.kFete = 0; return; }
     this.creer(m);
     const salle = S.salle, vu = VOIT[salle] || salle, fete = enFete(m);
     // la lumière et la musique de la fête
@@ -105,6 +117,7 @@ export class VieSouterrain {
     const j = c.jeu.joueur, bt = c.son.battement?.() ?? -1, beat = bt >= 0 ? bt : t * 1.9; let pres = null, dp = 2.6;
     for (const g of this.gens) {
       if (g.F.mode === 'chariot') { if (g.etq.vu) c.hud.placer(g.etq, p0(g).x, YS + 2.7, p0(g).z, true); if (this.cariste.gene && !g.dit) { g.dit = 9; c.hud.bulle(g.etq, TX.gens.cariste.dit[0], 2.5, 'Rachid'); } g.dit = Math.max(0, (g.dit || 0) - dt); continue; }
+      if (g.F.mode === 'livraison') { this.livreur(g, dt); continue; }
       const F = g.F, p = g.p, la = F.quand(m), d = Math.hypot(p.pos.x - c.camera.position.x, p.pos.z - c.camera.position.z), meme = F.mode === 'train' ? VUE_TRAIN.has(salle) : (vu.includes?.(F.salle) || F.salle === salle);
       const v = la && meme && d < 60; if (p.m.groupe.visible !== v) p.m.groupe.visible = v; if (!v) continue;
       const dj = Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z), proche = dj < 4.5 && !c.jeu.auVolant; p.regard = proche && F.mode !== 'danse' ? (g.reg || (g.reg = { x: 0, y: 0, z: 0 })) : null; if (p.regard) { g.reg.x = j.pos.x; g.reg.y = j.pos.y + 1.6; g.reg.z = j.pos.z; }

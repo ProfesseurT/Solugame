@@ -271,7 +271,7 @@ function batir(o, K, rnd) {
 /* ------------------------------------------------------------------ la construction
    K : { bati, contact, plan, col, plusTard, scene, dallesDe, sansHerbe (la liste), planter, panneau }. Rend ses lieux (le
    banc quartier-eglise) et sa ligne du réseau. */
-export function construireVieuxBourg(K) {
+export function* construireVieuxBourg(K) {
   const { bati, contact, plan, col, plusTard, scene, dallesDe } = K;
   const rnd = hasard(2312), PI2 = Math.PI / 2;
   const L = { maisons: [], murs: [], arbres: [], poteaux: [], reverberes: [], poubelles: [], boites: [], potelets: [], bancs: [], fenetres: [], rues: VB };
@@ -385,6 +385,7 @@ export function construireVieuxBourg(K) {
 
   /* -- le mail : quatre tilleuls, deux bancs, des bornes de pierre du côté du parking ; la croix de mission au coin du
      jardin du chevet, ses buis ; les arbres des jardins */
+  yield;
   for (const x of [118.6, 124.2, 129.8, 135.4]) arbre('tilleul', x, -75.2, 7.6 + rnd() * 0.8, 2.1);
   banc(121.4, -76.9); banc(132.6, -76.9);
   // (les potelets de fonte du mail, du côté du parking : on les renverse en véhicule, comme les autres ; mobilier.js)

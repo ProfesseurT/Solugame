@@ -2141,9 +2141,11 @@ const R_LUMIGNONS = (() => { const r = hasard(1225), l = new Array(24).fill(0); 
 /* ------------------------------------------------------------------ la construction
    K : ce que monde.js prête (comme à quartier.js et tunnel.js) : bati, proches, contact, atlas, plan, col, plusTard,
    interieurs, scene, dallesDe, sansHerbe. Rend les maillages du dedans, la porte, les aiguilles de l'horloge, les lieux. */
-export function construireEglise(K) {
+export function* construireEglise(K) {
   const { bati, contact, plan, col, plusTard, scene, sansHerbe } = K;
+  yield;
   const E = dehors(K), Pv = parvis(K);
+  yield;
   bati.push(...E.X, ...Pv.X);
   bati.push(...fin([...E.D, ...Pv.D], 0.1), ...fin(E.DG, 0.24), ...fin(E.DA, 0.12));
   const nt = L => L.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
@@ -2218,13 +2220,19 @@ export function construireEglise(K) {
 
   /* -- le dedans : un maillage (MAT), les panneaux peints (l'atlas du dedans), les vitraux, leur lumière, les flammes ; tout
      dans un groupe, caché tant qu'on n'est pas dedans (ou la porte ouverte, tout près) */
+  yield;
   const D = dedans(K), D2 = dedans2(K, D);
+  yield;
   const TX = texturesDedans(), tex = TX.couleur;
   const V = vitraux(TX), feux = flammes(D2.F3);
   const interieur = new THREE.Group(); interieur.name = 'intérieur de l\'église'; interieur.visible = false;
+  yield;
   const gI = fusion([...D.I, ...D.at.geos()]);
+  yield;
   stats.pieds = ombrer(gI, [Y0, Y0 + 0.15, NIV.croisee, NIV.choeur, NIV.choeur + 0.15, NIV.sanctuaire, NIV.predelle, YTRIB]);
+  yield;
   const mI = new THREE.Mesh(indexer(gI, true), MAT);
+  yield;
   mI.receiveShadow = true; mI.castShadow = false; mI.name = 'église (dedans)'; stats.dedans = mI.geometry.index.count / 3;
   const mD = D.doux.maillage(); stats.doux = D.doux.K.length / 6;
   const mP = new THREE.Mesh(fusion(D.PG), new THREE.MeshLambertMaterial({ map: tex })); mP.name = 'église (tableaux)';

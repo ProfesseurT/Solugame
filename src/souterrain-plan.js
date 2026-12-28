@@ -152,7 +152,12 @@ uniform highp sampler2D tCaves;`,
   } }`,
     // (la lampe du téléphone : un cône devant la caméra, au pixel)
     pixel: `cl_l = cl_vF * ( 0.93 + 0.1 * cl_n.y ) + cl_vE.rgb * ( 0.22 + 0.78 * max( dot( cl_n, cl_vD ), 0.0 ) + 0.2 * ( 1.0 - length( cl_vD ) ) );
-    if ( mod( uLampes, 8.0 ) >= 4.0 ) { float q = dot( vViewPosition, vViewPosition ); cl_l += vec3( 1.0, 0.95, 0.86 ) * ( ( 3.1 * smoothstep( 0.80, 0.97, vViewPosition.z * inversesqrt( q ) ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) ); }`,
+    if ( mod( uLampes, 8.0 ) >= 4.0 ) { float q = dot( vViewPosition, vViewPosition ); cl_l += vec3( 1.0, 0.95, 0.86 ) * ( ( 3.1 * smoothstep( 0.80, 0.97, vViewPosition.z * inversesqrt( q ) ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) ); }
+#ifdef CL_ROCHE
+    // (ce qui est mouillé, un silex : l'éclat de la lampe la plus forte, d'après la direction moyenne calculée au sommet)
+    if ( cl_mou > 0.02 ) { vec3 v = ( vec4( normalize( vViewPosition ), 0.0 ) * viewMatrix ).xyz, h = normalize( v + normalize( cl_vD + vec3( 0.0, 1e-3, 0.0 ) ) ); totalEmissiveRadiance += cl_vE.rgb * ( cl_mou * length( cl_vD ) * ( 0.4 * pow( max( dot( cl_n, h ), 0.0 ), 48.0 ) + 0.05 * pow( 1.0 - max( dot( cl_n, v ), 0.0 ), 3.0 ) ) ); }
+#endif
+    `,
   };
 }
 
@@ -207,7 +212,7 @@ export function roche(noms) {
 
 /* ---------------------------------------------------------------- les points du contrat (missions 3 et 6)
    Le tour du dépôt est à sens unique, autour d'un îlot : le tracteur attelé en ressort sans manœuvre. */
-export const XO = -6.6, XE = 12.6, TOUR = [[XP, 385.4], [0.4, 388.2], [-3.4, 390.2], [XO, 393.6], [XO, 405], [XO, 412.4], [-3.8, 416.2], [XP, 417.6], [9.8, 416.2], [XE, 412.4], [XE, 405], [XE, 396.4], [9.9, 391.6], [6, 388.6], [XP, 385.4]];
+export const XO = -6.6, XE = 11.2, TOUR = [[XP, 385.4], [0.4, 388.2], [-3.4, 390.2], [XO, 393.6], [XO, 405], [XO, 412.4], [-3.8, 416.2], [XP, 417.2], [7.8, 415.6], [XE, 412.4], [XE, 405], [XE, 396.4], [9.9, 391.6], [6, 388.6], [XP, 385.4]];
 export const zQ = x => +(zLevee(x) + 121.4).toFixed(2);
 const PLACES = [-14.8].flatMap(x => [398, 399.6, 401.2].flatMap(z => [0, 0.78].map(y => ({ x, z, y: YS + y, h: -Math.PI / 2 }))));
 export const POINTS = {

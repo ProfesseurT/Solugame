@@ -164,7 +164,7 @@ void main() {
 });
 MAT_LUM.name = 'lumières de Noël';
 
-export function construireNoel(K) {
+export function* construireNoel(K) {
   const { scene, col, contact, plusTard, porteurs, porteur, maisons, enseigne, sansHerbe } = K;
   const rnd = hasard(241226);
   const ZONES = {}, boites = [];
@@ -310,6 +310,7 @@ export function construireNoel(K) {
 
   /* ------------------------------------------------------------ les maisons : portes, toits, boutiques */
   const lesMaisons = maisons.map((m, i) => ({ ...m, i, zone: zoneDe(m) }));
+  yield;
   for (const m of lesMaisons) {
     if (!m.zone) continue;
     const Z = zone(m.zone), place = m.zone === 'bourg' && m.z < -30 && m.z > -95 && m.x < 115, rueP = m.zone === 'bourg' && m.z < -8 && m.z > -30 && m.x > 80 && m.x < 110;
@@ -373,6 +374,7 @@ export function construireNoel(K) {
   }
   // la départementale : neuf guirlandes d'une façade à l'autre (rangée nord, rangée sud), une étoile, un flocon, tour à tour
   const TRAVEES = [];
+  yield;
   {
     const N = lesMaisons.filter(m => m.zone === 'bourg' && Math.abs(m.z + 2.75) < 0.5 && m.rot === 0), Sd = lesMaisons.filter(m => m.zone === 'bourg' && Math.abs(m.z - 22.75) < 0.5);
     const sur = (l, x) => l.find(m => Math.abs(x - m.x) < m.w / 2 - 0.4);
@@ -470,6 +472,7 @@ export function construireNoel(K) {
 
   /* ------------------------------------------------------------ les maillages */
   const zones = {};
+  yield;
   for (const Z of Object.values(ZONES)) {
     const z = zones[Z.nom] = { nom: Z.nom, ess: null, det: null, lum: null };
     const monter = (listes, nom, ombre) => {
