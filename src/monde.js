@@ -1596,7 +1596,8 @@ export function* construireMonde(scene, col, opts) {
     halle.receiveShadow = true; halle.castShadow = false; halle.name = 'chai'; // (le soleil n'y entre que par la porte et les fenêtres : definirInterieur, chai)
     halle.add(H9.ecrits, H9.luit); scene.add(halle);
     o.halle = halle; // dessiné seulement de près, porte ouverte, ou quand on est dedans (main.js)
-    o.cuve = H9.cuve; halle.userData.lueurs = H9.luit; // (chai.js : majLueurs)
+    o.cuve = H9.cuve; halle.userData.lueurs = H9.luit; halle.userData.hauts = H9.boites.filter(b => b[4]); // (ce qui tient la caméra : chai.js)
+    // (chai.js : majLueurs)
     for (const [x0, z0, x1, z1, haut] of H9.boites) { const b = col.boite(x0, z0, x1, z1); if (haut) b.haut = true; } // ce qui arrête
     // la grande porte : deux vantaux de planches sur leurs gonds, qui s'ouvrent vers la cour (main.js les anime)
     const vantail = s => {

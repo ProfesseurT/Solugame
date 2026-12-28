@@ -1187,8 +1187,13 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
 #if CL_NIVEAU > 0
   // le grain (27/12/2026) : de grandes nuances de quelques mètres et un grain fin, lus à travers une déformation (le bruit
   // déplacé par lui-même) : ni tuile ni grille visibles, d'un mur à l'autre comme sur dix mètres de chaussée
-  if (rel && (m <= 20 || m == 28 || m == 30 || m == 40)) {
-    vec2 gm = m <= 20 ? GRAIN_M[m] : m == 40 ? vec2(1.7, 0.2) : vec2(0.9, 0.06);
+  vec2 gm = m <= 20 ? GRAIN_M[m] : m == 40 ? vec2(1.7, 0.2) : m == 28 || m == 30 ? vec2(0.9, 0.06) : vec2(0.0);
+  float gu = m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8, gp = m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1;
+#ifdef CL_ROCHE
+  // (28/12/2026 : la roche des Caves reçoit le grain, sa carte de normales et sa rugosité, comme les murs du dehors)
+  if (m == ${T.roche}) { gm = vec2(0.62, 0.24); gu = 0.9; gp = 0.5; }
+#endif
+  if (rel) {
     if (gm.x > 0.0) {
       vec2 dw = texture(tGrain, uv * 0.037 + 0.21).ra - 0.5;
       vec4 gr = texture(tGrain, uv * gm.x + dw * 0.6);
@@ -1197,9 +1202,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       // sa carte de normales : la pente lue, pas déduite d'un pixel à l'autre (cl_gradH) ; elle marche donc aussi sur
       // téléphone, et ses niveaux filtrés (mipmaps) l'aplatissent au loin, et elle s'efface quand un pixel couvre plusieurs grains (banc scintille) ; une flaque reste lisse
 #if CL_NIVEAU > 1
-      cl_rug = mix(1.0, clamp((m <= 20 ? RUGO_M[m] : m == 40 ? 0.88 : 0.8) + (gr.a - 0.52) * 0.5 * pn, 0.3, 1.0), pg);
+      cl_rug = mix(1.0, clamp(gu + (gr.a - 0.52) * 0.5 * pn, 0.3, 1.0), pg);
 #endif
-      cl_pente((gr.gb - 0.5) * 2.0 * (m <= 20 ? GRAIN_N[m] : m == 40 ? 0.4 : 0.1) * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))) * pn);
+      cl_pente((gr.gb - 0.5) * 2.0 * gp * (1.0 - smoothstep(0.15, 0.4, cl_brille) * step(2.5, float(m))) * pn);
     }
   }
 #endif

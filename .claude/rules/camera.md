@@ -19,3 +19,5 @@ Un toit peut être donné par des fonctions (`dedans`, `haut` : le tunnel de la 
 
 (24/12/2026) En l'air (vehicules.js, le moteur de gravité : `engin.haut`) : la caméra recule de 0,9 m par mètre de hauteur des roues (3 m au plus), et main.js ne lui donne que 45 % de la montée du véhicule : il s'élève dans l'image, l'horizon tient.
 (28/12/2026) `interieur(..., sol0, visee)` : `visee` baisse le regard (la maison sur un téléphone tenu debout : maison.md).
+
+(28/12/2026) `abri(dt, ego, cap, v, vehicule, o)` : la caméra qui suit, sous un toit. `o.libre(x, z)` la distance au premier obstacle, `o.large` sans les meubles, `o.plafond`. Elle se rapproche d'un coup devant un obstacle et recule en douceur. Les Caves (souterrain.js) et la halle du chai (chai.js).

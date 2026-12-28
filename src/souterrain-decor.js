@@ -8,6 +8,7 @@ import { Atelier, barre, geoCarton } from './engins.js';
 import { hasard } from './outils.js';
 import { SOUTERRAIN as TX } from './textes.js';
 import { YS, LAMPES, VOIE, TOUR, creux, voute, salleDe, net } from './souterrain-plan.js';
+import { TRAVAIL, NICHES, niches } from './souterrain-travail.js'; // (la rue, les chais neufs, l'atelier, les scènes du petit train)
 
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', CLAIR = '#a97b4f', DOUELLE = '#6e4227', FER = '#25262a', FER2 = '#5c5f66', TAILLE = '#efe6d3', PIERRE = '#e3dac6', LAMPE = '#ffe1a0', ROUGE = '#7a2433', CUIVRE = '#b06a3a';
 const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) => teinter(g, c, T.pierre);
@@ -32,12 +33,13 @@ export function matieres() {
       c.fillStyle = 'rgba(12,16,12,.75)'; c.beginPath(); c.arc(x, y, p * 0.2, 0, 7); c.fill(); c.fillStyle = `rgba(214,200,170,${0.04 + 0.1 * rr()})`; c.beginPath(); c.arc(x, y, p * 0.47, 3.14, 6.28); c.fill();
     }
   }, 'repos'); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const P = texturePeinte(1024, 640, (c, W) => { for (const [k, [x, y, w, h, e]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(e, e); PEINTRES[k.split('-')[0]](c, w / e, h / e, k.split('-')[1]); c.restore(); } void W; }, 'repos');
+  const P = texturePeinte(1024, PLANCHE, (c, W) => { for (const [k, [x, y, w, h, e]] of Object.entries(CASES)) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(e, e); PEINTRES[k.split('-')[0]](c, w / e, h / e, k.split('-')[1]); c.restore(); } void W; }, 'repos');
   return (MATS = { culs: lampees(new THREE.MeshLambertMaterial({ map: t })), panneaux: lampees(new THREE.MeshLambertMaterial({ map: P })) });
 }
-// (la planche : [x, y, largeur, hauteur, échelle du dessin] ; 1024 x 640, chaque case à la taille où on la lit)
+const PLANCHE = 1024;
+// (la planche : [x, y, largeur, hauteur, échelle du dessin] ; 1024 x 1024, chaque case à la taille où on la lit)
 const CASES = { ...Object.fromEntries(['depot', 'fetes', 'gare', 'chais', 'sortie', 'bar'].map((k, i) => ['enseigne-' + k, [(i % 3) * 320, (i / 3 | 0) * 80, 320, 80, 0.625]])),
-  ...Object.fromEntries([0, 1, 2].map(i => ['tableau-' + i, [i * 256, 160, 256, 192, 0.75]])), 'horaires-0': [768, 160, 255, 85, 0.664], 'plan-0': [768, 246, 255, 85, 0.664],
+  ...Object.fromEntries([0, 1, 2].map(i => ['tableau-' + i, [i * 256, 160, 256, 192, 0.75]])), ...Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((n, i) => ['tableau-' + n, [(i % 4) * 256, 640 + (i >> 2) * 192, 256, 192, 0.75]])), ...Object.fromEntries(['futs', 'tirage', 'atelier'].map((k, i) => ['enseigne-' + k, [768, 832 + i * 64, 256, 64, 0.5]])), 'horaires-0': [768, 160, 255, 85, 0.664], 'plan-0': [768, 246, 255, 85, 0.664],
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['ardoise-' + i, [(i % 6) * 160, 352 + (i / 6 | 0) * 80, 160, 80, 0.625]])), 'vestiaire-0': [320, 432, 160, 80, 0.625], 'elevage-0': [480, 432, 544, 208, 1] };
 const centre = (c, l, w, y, taille, coul, police = 'Georgia, serif') => { c.fillStyle = coul; c.textAlign = 'center'; c.textBaseline = 'middle'; let t = taille; c.font = `600 ${t}px ${police}`; while (c.measureText(l).width > w * 0.9 && t > 9) c.font = `600 ${--t}px ${police}`; c.fillText(l, w / 2, y); };
 const craie = (c, w, h) => { c.fillStyle = '#6b4a30'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2e2f'; c.fillRect(8, 8, w - 16, h - 16); };
@@ -52,7 +54,7 @@ const PEINTRES = {
 };
 // un panneau : la case k de la planche, au centre (x, y, z), tourné vers cap
 export function panneau(L, k, x, y, z, w, cap, h) {
-  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / 640);
+  const [a, b, cw, ch] = CASES[k], H = h || w * ch / cw, g = new THREE.PlaneGeometry(w, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + 2 + uv.getX(i) * (cw - 4)) / 1024, 1 - (b + 2 + (1 - uv.getY(i)) * (ch - 4)) / PLANCHE);
   g.rotateY(cap); g.translate(x, y, z); L.push(g);
 }
 
@@ -71,7 +73,7 @@ class Piece {
   instances(geo, L, nom, mat = MAT) { const m = new THREE.InstancedMesh(geo, mat, L.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(); L.forEach(([x, y, z, ry = 0, rz = 0, k = 1], i) => m.setMatrixAt(i, M.compose(p.set(x, y, z), q.setFromEuler(e.set(0, ry, rz)), s.setScalar(k)))); m.name = 'souterrain : ' + nom; m.computeBoundingSphere(); this.g.add(m); return m; }
 }
 // un casier de pierre, du sol au plafond : montants, tablettes, les bouteilles couchées dedans. De a à b, la face vers n
-function casier(q, a, b, h, n, prof = 0.45) {
+export function casier(q, a, b, h, n, prof = 0.45) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, m = Math.max(1, Math.round(l / 1.45)), ry = Math.atan2(-uz, ux), nr = Math.round(h / 0.66), dh = h / nr;
   const P = (u, w) => [a[0] + ux * u - n[0] * w, a[1] + uz * u - n[1] * w];
   for (let k = 0; k <= m; k++) { const [x, z] = P(l * k / m, prof / 2); q.add(pierre(B(0.13, h + 0.1, prof, PIERRE, x, YS + h / 2, z, ry))); }
@@ -104,7 +106,7 @@ function suspensions(q, noms) {
 /* ---------------------------------------------------------------- les mannequins de bois des tableaux
    Des silhouettes de menuisier, habillées de toile : on voit tout de suite que ce sont des figures. J : les articulations
    dans leur repère (avant = +z) ; tournées de cap. */
-function mannequin(q, x, z, cap, pose, outil) {
+export function mannequin(q, x, z, cap, pose, outil) {
   const at = new Atelier(), V = (a, b, r, c, ty) => barre(at, a, b, r, c, ty), P = {
     pic: { b: [0, 1.0, 0], c: [0, 1.42, 0.12], t: [0, 1.62, 0.2], mg: [-0.1, 1.72, 0.42], md: [0.12, 1.5, 0.5], pg: [-0.14, 0, 0.3], pd: [0.16, 0, -0.22] },
     scie: { b: [0, 0.92, 0], c: [0, 1.3, 0.24], t: [0, 1.5, 0.38], mg: [-0.12, 1.0, 0.62], md: [0.12, 1.0, 0.62], pg: [-0.15, 0, 0.34], pd: [0.15, 0, -0.28] },
@@ -119,7 +121,7 @@ function mannequin(q, x, z, cap, pose, outil) {
   if (outil === 'lampe') { G.push(C(0.06, 0.08, 0.16, 8, CUIVRE, P.md[0], P.md[1] - 0.14, P.md[2]), BOULE(0.045, LAMPE, P.md[0], P.md[1] - 0.03, P.md[2])); }
   for (const g of [...at.geos(), ...G]) q.add(deplacer(tournerY(g, cap), x, YS, z));
 }
-const bloc = (q, x, y, z, w, h, d, ry = 0) => q.add(pierre(B(w, h, d, TAILLE, x, YS + y + h / 2, z, ry), TAILLE));
+export const bloc = (q, x, y, z, w, h, d, ry = 0) => q.add(pierre(B(w, h, d, TAILLE, x, YS + y + h / 2, z, ry), TAILLE));
 
 /* ---------------------------------------------------------------- la voie : la même courbe pour les rails et pour le train */
 export const COURBE = (() => {
@@ -130,6 +132,8 @@ export function surVoie(s, o) {
   const { L, D, l } = COURBE; s = ((s % l) + l) % l; let i = 0, j = L.length - 1; while (i < j) { const m = (i + j + 1) >> 1; if (D[m] <= s) i = m; else j = m - 1; }
   const a = L[i], b = L[(i + 1) % L.length], e = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = (s - D[i]) / e; o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; o.h = Math.atan2(b[0] - a[0], b[1] - a[1]); return o;
 }
+// l'abscisse de la voie au plus près d'un point
+export const PRES = (x, z) => { let m = 1e9, s = 0; const o = { x: 0, z: 0, h: 0 }; for (let u = 0; u < COURBE.l; u += 0.5) { surVoie(u, o); const d = Math.hypot(o.x - x, o.z - z); if (d < m) { m = d; s = u; } } return s; };
 function rails(q, pts, ferme) {
   const at = q.at, n = pts.length, N = ferme ? n : n - 1, nor = i => { const a = pts[ferme ? (i + n - 1) % n : Math.max(0, i - 1)], b = pts[ferme ? (i + 1) % n : Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
   for (const s of [-0.3, 0.3]) for (let i = 0; i < N; i++) {
@@ -141,7 +145,7 @@ function rails(q, pts, ferme) {
 }
 // un wagonnet basculant (les vieux, à pierre), en instances
 let GW = null;
-function geoWagonnet() { if (GW) return GW; const at = new Atelier(), g = [], a = 0.62, b = 0.4, c = 0.75; const p = (x, y, z) => [x, y, z]; for (const s of [-1, 1]) { at.quad(p(s * b, 0.45, -a), p(s * b, 0.45, a), p(s * 0.62, 1.1, c), p(s * 0.62, 1.1, -c), '#6d4a3a', T.lisse, [s, -0.3, 0]); at.quad(p(s * b, 0.45, -a), p(s * b, 0.45, a), p(s * 0.62, 1.1, c), p(s * 0.62, 1.1, -c), '#4c352b', T.lisse, [-s, 0.3, 0]); for (const f of [-1, 1]) at.quad(p(-b, 0.45, s * a), p(b, 0.45, s * a), p(0.62, 1.1, s * c), p(-0.62, 1.1, s * c), f > 0 ? '#6d4a3a' : '#4c352b', T.lisse, [0, 0, s * f]); g.push(B(0.06, 0.06, 1.55, '#4a3228', s * 0.63, 1.11, 0), B(1.3, 0.06, 0.06, '#4a3228', 0, 1.11, s * 0.76), B(0.1, 0.12, 1.5, FER, s * 0.24, 0.33, 0)); for (const z of [-0.38, 0.38]) g.push(C(0.15, 0.15, 0.06, 12, FER2, s * 0.3, 0.27, z, 'x')); } at.quad(p(-b, 0.45, -a), p(b, 0.45, -a), p(b, 0.45, a), p(-b, 0.45, a), '#4c352b', T.lisse, [0, 1, 0]); return (GW = indexer(fusion(net([...at.geos(), ...g])), true)); }
+export function geoWagonnet() { if (GW) return GW; const at = new Atelier(), g = [], a = 0.62, b = 0.4, c = 0.75; const p = (x, y, z) => [x, y, z]; for (const s of [-1, 1]) { at.quad(p(s * b, 0.45, -a), p(s * b, 0.45, a), p(s * 0.62, 1.1, c), p(s * 0.62, 1.1, -c), '#6d4a3a', T.lisse, [s, -0.3, 0]); at.quad(p(s * b, 0.45, -a), p(s * b, 0.45, a), p(s * 0.62, 1.1, c), p(s * 0.62, 1.1, -c), '#4c352b', T.lisse, [-s, 0.3, 0]); for (const f of [-1, 1]) at.quad(p(-b, 0.45, s * a), p(b, 0.45, s * a), p(0.62, 1.1, s * c), p(-0.62, 1.1, s * c), f > 0 ? '#6d4a3a' : '#4c352b', T.lisse, [0, 0, s * f]); g.push(B(0.06, 0.06, 1.55, '#4a3228', s * 0.63, 1.11, 0), B(1.3, 0.06, 0.06, '#4a3228', 0, 1.11, s * 0.76), B(0.1, 0.12, 1.5, FER, s * 0.24, 0.33, 0)); for (const z of [-0.38, 0.38]) g.push(C(0.15, 0.15, 0.06, 12, FER2, s * 0.3, 0.27, z, 'x')); } at.quad(p(-b, 0.45, -a), p(b, 0.45, -a), p(b, 0.45, a), p(-b, 0.45, a), '#4c352b', T.lisse, [0, 1, 0]); return (GW = indexer(fusion(net([...at.geos(), ...g])), true)); }
 
 /* ---------------------------------------------------------------- les salles */
 const SALLES = {
@@ -159,7 +163,7 @@ const SALLES = {
     for (const w of [-0.92, 0.92]) for (let i = 0; i < TOUR.length - 1; i++) { const [ax, az] = TOUR[i], [bx, bz] = TOUR[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round(l / 1.22)); for (let k = 0; k < n; k++) { const t = (k + 0.5) * l / n, c = (i + k) % 2 ? '#d8c7aa' : '#e6d8bf'; q.add(pierre(B(0.86, 0.02, l / n - 0.04, c, ax + ux * t - uz * w, YS + 0.004 + 0.0008 * (i % 2), az + uz * t + ux * w, Math.atan2(ux, uz)), c)); } }
     // l'îlot : deux grands casiers à deux faces entre les piliers ; le long des murs, d'autres
     for (const x of [0.9, 5.1]) { casier(q, [x + 0.46, 401.4], [x + 0.46, 408.6], 4.0, [1, 0], 0.46); casier(q, [x - 0.46, 401.4], [x - 0.46, 408.6], 4.0, [-1, 0], 0.46); }
-    casier(q, [-7.5, 421.4], [11.4, 421.4], 4.6, [0, -1], 0.42); casier(q, [-16.4, 392.8], [-16.4, 400.6], 4.4, [1, 0], 0.42); casier(q, [12.8, 388.7], [15.9, 388.7], 4.4, [0, 1], 0.42);
+    casier(q, [-7.5, 421.4], [-1.7, 421.4], 4.2, [0, -1], 0.42); casier(q, [7.7, 421.4], [11.4, 421.4], 4.2, [0, -1], 0.42); casier(q, [-16.4, 392.8], [-16.4, 400.6], 4.4, [1, 0], 0.42); casier(q, [12.8, 388.7], [15.9, 388.7], 4.4, [0, 1], 0.42);
     // le cœur de l'îlot : la réserve en palox grisés, quatre de haut ; à ses deux bouts, une pyramide de barriques
     const RES = []; for (const x of [2.36, 3.64]) for (let k = 0; k < 6; k++) for (let y = 0; y < 4; y++) RES.push([x, YS + y * 0.78, 402.1 + k * 1.16, Math.PI / 2 + 0.03 * Math.sin(x * 9 + k * 5 + y * 3)]);
     for (const [x, z, n] of [[-13.5, 419.3, 3], [-12.2, 419.4, 4], [-10.9, 419.3, 3], [-9.6, 419.4, 2], [-13.0, 420.5, 4], [-11.7, 420.6, 4], [-10.4, 420.5, 4], [-9.1, 420.6, 3], [21.4, 390.6, 3], [20.1, 390.2, 2]]) { for (let k = 0; k < n; k++) RES.push([x, YS + k * 0.78, z, 0.05 * Math.sin(x * 7 + k * 2)]); q.mur(x - 0.64, z - 0.54, x + 0.64, z + 0.54, n * 0.78); }
@@ -180,7 +184,7 @@ const SALLES = {
     casier(q, [-16.4, 411.2], [-16.4, 417.4], 4.4, [1, 0], 0.42);
     // les ardoises des lots, au bout de chaque casier
     [[0.9, 401.3, Math.PI, 0], [5.1, 401.3, Math.PI, 1], [0.9, 408.75, 0, 0], [5.1, 408.75, 0, 1]].forEach(([x, z, cap, i]) => panneau(q.P, 'ardoise-' + i, x, YS + 1.75, z + Math.cos(cap) * 0.02, 0.86, cap));
-    for (const [i, z] of [[3, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.8, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', 0, YS + 4.9, 421.36, 0.9, Math.PI);
+    for (const [i, z] of [[3, 396.5], [5, 414]]) panneau(q.P, 'ardoise-' + i, 22.36, YS + 4.8, z, 0.9, -Math.PI / 2); panneau(q.P, 'ardoise-6', -4.6, YS + 4.5, 421.36, 0.9, Math.PI);
     // l'élevage en bouteille (Teddy, 27/12/2026) : le panneau, sur le chemin de qui entre, près du bureau de Basile ; les coins des
     // cuvées : un bandeau lie de vin sur les rouges, paille sur les blancs ; le crémant couché sur lattes, à l'ouest de l'îlot
     { const X = -7.8, Z = 389.85, a = 1.15, g = []; for (const e of [-1.45, 1.45]) g.push(bois(B(0.1, 2.75, 0.1, BOIS2, e, 1.37, -0.08), BOIS2)); g.push(bois(B(3.14, 1.28, 0.05, BOIS, 0, 2.05, -0.05))); for (const m of g) q.add(deplacer(tournerY(m, a), X, YS, Z)); panneau(q.P, 'elevage-0', X, YS + 2.05, Z, 3.0, a); for (const e of [-1.1, -0.4, 0.4, 1.1]) q.mur(X + Math.cos(a) * e - 0.3, Z - Math.sin(a) * e - 0.42, X + Math.cos(a) * e + 0.3, Z - Math.sin(a) * e + 0.42, 1.4); }
@@ -219,18 +223,19 @@ const SALLES = {
   salle: salleDesFetes,
   gare,
   voie,
+  ...TRAVAIL,
 };
 // un foudre : couché, son fond vers l'ouest (ou vers le nord : s), sa porte, son robinet
-function foudre(q, X, z, s) {
+export function foudre(q, X, z, s) {
   const R = 1.18, G = [bois(C(R, R * 1.04, 1.1, 24, DOUELLE, 0.55, 1.42, 0, 'x', 0, 0), DOUELLE), bois(C(R * 1.04, R, 1.1, 24, '#7a4a2c', -0.55, 1.42, 0, 'x', 0, 0), '#7a4a2c'), bois(C(R - 0.05, R - 0.05, 0.05, 24, CLAIR, -1.02, 1.42, 0, 'x'), CLAIR), ...[-0.98, -0.6, 0].map(e => C(R * 1.045, R * 1.045, 0.07, 24, '#3a3a3e', e, 1.42, 0, 'x', 0, 0)), bois(B(0.06, 0.62, 0.46, BOIS, -1.06, 0.86, 0)), B(0.05, 0.08, 0.66, FER, -1.11, 0.86, 0), C(0.03, 0.03, 0.16, 8, CUIVRE, -1.16, 0.52, 0, 'x'), B(0.12, 0.4, 1.9, BOIS2, -0.7, 0.2, 0), B(0.12, 0.4, 1.9, BOIS2, 0.7, 0.2, 0)];
-  for (const g of G) q.add(deplacer(s ? tournerY(g, -Math.PI / 2) : g, X, YS, z));
+  for (const g of G) q.add(deplacer(s ? tournerY(g, s === true ? -Math.PI / 2 : s) : g, X, YS, z));
 }
 // une niche en plein cintre dans un mur de l'est ou de l'ouest (s : vers où elle regarde), sa tablette, sa bougie
 function niche(q, x, z, s) { q.add(teinter(B(0.1, 1.1, 0.7, '#4d4336', x + s * 0.06, YS + 1.75, z), '#4d4336', T.pierre), pierre(B(0.34, 0.1, 0.95, PIERRE, x + s * 0.16, YS + 1.15, z)), pierre(B(0.2, 0.16, 1.0, TAILLE, x + s * 0.1, YS + 2.38, z), TAILLE), C(0.045, 0.05, 0.2, 8, '#efe6cc', x + s * 0.2, YS + 1.3, z), BOULE(0.03, LAMPE, x + s * 0.2, YS + 1.44, z, 1, 1.8, 1, 0)); }
 // deux ornières de terre tassée, le long d'un chemin
-function orniere(q, pts) { for (const w of [-0.86, 0.86]) for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, P = (t, e) => [ax + ux * t - uz * (w + e), YS + 0.007, az + uz * t + ux * (w + e)]; for (const e of [-0.2, 0, 0.2]) q.at.quad(P(-0.1, e - 0.1), P(l + 0.1, e - 0.1), P(l + 0.1, e + 0.1), P(-0.1, e + 0.1), e ? '#b39f82' : '#a08b6e', T.lisse, [0, 1, 0]); } }
+export function orniere(q, pts) { for (const w of [-0.86, 0.86]) for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, P = (t, e) => [ax + ux * t - uz * (w + e), YS + 0.007, az + uz * t + ux * (w + e)]; for (const e of [-0.2, 0, 0.2]) q.at.quad(P(-0.1, e - 0.1), P(l + 0.1, e - 0.1), P(l + 0.1, e + 0.1), P(-0.1, e + 0.1), e ? '#b39f82' : '#a08b6e', T.lisse, [0, 1, 0]); } }
 // une arche de pierre de taille à l'entrée d'une galerie : ses jambages, ses claveaux (la même ellipse que la voûte)
-function arche(q, x, z, enX, demi, Hn, m, e = 0.36) {
+export function arche(q, x, z, enX, demi, Hn, m, e = 0.36) {
   const at = q.at, P = (u, y, w) => (enX ? [x + w, YS + y, z + u] : [x + u, YS + y, z + w]), N = 13, a = demi - 0.16, b = m - 0.14, L = 0.72, pt = (k, r) => { const t = Math.PI * k / N; return [-(a + r) * Math.cos(t), Hn + (b + r) * Math.sin(t)]; }, no = (u, y, w) => (enX ? [w, y, u] : [u, y, w]);
   for (let k = 0; k < N; k++) { const c = k % 2 ? TAILLE : PIERRE, A = pt(k, 0), Bb = pt(k + 1, 0), Cc = pt(k + 1, L), D = pt(k, L), ta = Math.PI * (k + 0.5) / N; for (const s of [-1, 1]) at.quad(P(A[0], A[1], s * e), P(Bb[0], Bb[1], s * e), P(Cc[0], Cc[1], s * e), P(D[0], D[1], s * e), c, T.pierre, no(0, 0, s)); at.quad(P(A[0], A[1], -e), P(Bb[0], Bb[1], -e), P(Bb[0], Bb[1], e), P(A[0], A[1], e), '#cbbf9f', T.pierre, no(Math.cos(ta), -Math.sin(ta), 0)); at.quad(P(D[0], D[1], -e), P(Cc[0], Cc[1], -e), P(Cc[0], Cc[1], e), P(D[0], D[1], e), '#cbbf9f', T.pierre, no(-Math.cos(ta), Math.sin(ta), 0)); }
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const h = Hn / 6, w = L - (k % 2) * 0.12, c = k % 2 ? TAILLE : PIERRE, [X, Y, Z] = P(s * (a + w / 2), (k + 0.5) * h, 0); q.add(pierre(enX ? B(e * 2, h - 0.012, w, c, X, Y, Z) : B(w, h - 0.012, e * 2, c, X, Y, Z), c)); }
@@ -336,9 +341,9 @@ function voie(q) {
   // troisième tableau : le puits de lumière et la nappe d'eau, le wagonnet qu'on pousse
   mannequin(q, -81.3, 440.6, 1.7, 'pousse'); q.instances(geoWagonnet(), [[-79.7, YS, 440.5, 1.6]], 'wagonnet'); for (let k = 0; k < 3; k++) bloc(q, -80 + k * 0.35, 0.8 + 0.1 * k, 440.4, 0.45, 0.3, 0.4, k);
   mannequin(q, -76.4, 441.2, 3.0, 'assis', 'lampe'); q.add(bois(B(0.8, 0.44, 0.44, BOIS, -76.4, YS + 0.22, 441.3))); panneau(q.P, 'tableau-2', -74.2, YS + 1.5, 440.2, 1.5, Math.PI + 0.5); pied(q, -74.2, 440.25, Math.PI + 0.5);
-  q.S.obstaclesVoie = true;
+  niches(q);
 }
-function pied(q, x, z, cap) { q.add(tournerPied(cap, x, z)); }
+export function pied(q, x, z, cap) { q.add(tournerPied(cap, x, z)); }
 const tournerPied = (cap, x, z) => { const g = fusion(net([B(1.62, 1.24, 0.04, BOIS, 0, 1.5, -0.05), B(0.08, 1.0, 0.08, BOIS2, -0.6, 0.5, -0.06), B(0.08, 1.0, 0.08, BOIS2, 0.6, 0.5, -0.06)])); return deplacer(tournerY(g, cap), x, YS, z); };
 
 /* le petit train : la locomotive et ses trois voitures, chacune un groupe qui suit la voie */
@@ -351,5 +356,5 @@ export function train() {
 
 /* une salle meublée (Souterrain.construire) */
 export function decorer(nom, g, S) {
-  const f = SALLES[nom]; if (!f) return; const q = new Piece(nom, g, S); f(q); suspensions(q, { depot: ['depot', 'rond'], chais: ['chais', 'passage'], voie: ['voie', 'taille', 'carriere', 'puits'] }[nom] || [nom]); q.finir();
+  const f = SALLES[nom]; if (!f) return; const q = new Piece(nom, g, S); f(q); suspensions(q, { depot: ['depot', 'rond'], chais: ['chais', 'passage'], voie: ['voie', 'taille', 'carriere', 'puits', ...NICHES] }[nom] || [nom]); q.finir();
 }

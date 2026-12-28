@@ -4,18 +4,32 @@ paths:
   - "src/souterrain-plan.js"
   - "src/souterrain-decor.js"
   - "src/souterrain-vie.js"
+  - "src/souterrain-travail.js"
+  - "src/souterrain-cariste.js"
 ---
 
 # Les Caves du domaine
 
-Teddy, 27/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du domaine [...] Ce souterrain accueille aussi une grande salle des fêtes et des anciens parcours de trains de mine gardées pour faire de l'oenotourisme par des gens sur place. » Dans la falaise de la rive sud, derrière un grand portail du quai des Troglodytes (3 ; 355,1). Textes : `SOUTERRAIN` (textes.js), aucune date ni fait historique ; les Caves sont une annexe du domaine, aucune règle des douanes n'y est inventée ; le personnage du joueur ne boit jamais.
+Teddy, 27/12/2026 : « il y a un vrai souterrain ultra important qui permet de stocker les vins du domaine [...] Ce souterrain accueille aussi une grande salle des fêtes et des anciens parcours de trains de mine gardées pour faire de l'oenotourisme par des gens sur place. » Dans la falaise de la rive sud, derrière un grand portail du quai des Troglodytes (3 ; 355,1). Textes : `SOUTERRAIN` (textes.js) : les faits historiques des tableaux ont leurs sources en tête du bloc, rien d'autre ne s'y ajoute sans source ; les Caves sont une annexe du domaine, aucune règle des douanes n'y est inventée ; le personnage du joueur ne boit jamais.
 
-## Quatre fichiers
+## Les lieux de travail et le petit train (28/12/2026)
+
+Teddy : « [la cave] manque d'endroits de travail. on y dépose des tonneaux pour de l'élevage, des palox de bouteille aussi, beaucoup beaucoup [...] il faut un bouton pour l'ouvrir [...] Le petit train est accessible tout le temps : on est sur du didactique [...] on ne peut pas y aller à pied, c'est séparé du reste. »
+
+- **Le portail** : au bouton. Borne dehors (`POINTS.boutons.dehors`), boîtier dedans, « Ouvrir le portail » (à pied, au volant : `agirPorte`, 20 s pour démarrer) ; en conduite assistée vers l'autre côté, `telecommande` le presse. Il se referme tout seul, jamais sur quelqu'un (`passe`). Le défaut d'avant : main.js fige `matrixAutoUpdate` de toute la scène au démarrage, les vantaux tournaient sans que l'image bouge et l'on passait au travers. **Ce qui bouge dans la scène remet `matrixAutoUpdate = true`** (banc : `DEFAUT=fige`).
+- **La rue des Tonneliers** (`rue`, z 420 à 466) part du sud du dépôt. À l'ouest le chai d'élevage (`futs` : rangs doubles sur trois hauteurs, foudres, jarres, ouillage, soutirage) ; à l'est, en miroir autour de x = 3, la cave des bouteilles (`tirage` : palox pleins, pupitres, tas sur lattes) ; au bout l'atelier (laveur de fûts, établi, mirage, étiquetage, palettes). Environ 600 fûts et 650 palox, en instances légères (`geoFut` 160 triangles, `geoFace` : la face seule, les culs de bouteilles sont un pan de texture).
+- **Ceux qui y travaillent** (de 7 h à 20 h) : Germain, Solène, Odile, Yann, Agathe (`mains(t)` : leur geste, par `p.outil`), et Rachid au chariot : `Cariste` (souterrain-cariste.js), sur `Manoeuvre` de remorque.js. Il porte un palox de l'atelier au bout de la cave des bouteilles, le rapporte, attend qui est sur son chemin.
+- **Le petit train** roule à toute heure. Dix arrêts (`ARRETS`, triés par abscisse) : la mer, la taille, la gabare, la carrière, l'habitat, le puits, la vendange, la fermentation, l'élevage, la bulle. Une scène est une niche du plan ; `scene()` lui donne son repère (+z vers la voie). Textes et sources en tête de `SOUTERRAIN` ; les gestes du vin sont à faire relire par un vigneron. Les deux grilles (`grilles`) s'ouvrent devant le train et arrêtent toujours les gens ; la gravure du puits se lit de la voiture (`galerie.lirePuits`).
+- Le grain, les normales et l'occlusion des matières valent aussi pour `T.roche` (modeles.js, `CL_ROCHE`).
+- Dessin, palier moyen : 26 à 56 appels par salle, 338 k triangles au plus (la rue). Banc `PART=cout` ; `VUES` : `rue`, `futs`, `tirage`, `atelier`, les niches, `grille` ; `DEFAUT=fige|grille`.
+
+## Les fichiers
 
 - `souterrain-plan.js` : des nombres seulement. `SALLES` (rectangle arrondi, disque ou ligne ; H sous la clé, Hn la naissance de la voûte, R sa montée), `PILIERS`, `LAMPES`, `PIECES`, `VOIE`, `SECRET`, `POINTS` (le contrat des missions 3 et 6), `TOUR`. **`creux(x, z)`** : la distance à la roche, positive dans le vide. Elle seule sert au maillage (`roche`), au sol (relief.js `etage`), à ce qui arrête (relief.js `creuser` : `permis`, `ramener`), à la caméra et au banc : ce qu'on voit et ce qui arrête sont une seule chose. Aucune boîte de collision pour les murs.
 - `souterrain.js` : `construireSouterrain(K)` (monde.js : le portail, le sol, le réseau, la lumière) et la classe `Souterrain` (`jeu.souterrain`).
 - `souterrain-decor.js` : `decorer(nom, g, S)`, une salle à la fois ; `COURBE` et `surVoie(s, o)`, la voie du petit train ; `train()`.
 - `souterrain-vie.js` : ceux qui y sont, le train et son tour, la fête.
+- `souterrain-travail.js` : les lieux de travail (`TRAVAIL`) et les scènes du train (`niches`) ; `souterrain-cariste.js` : le chariot et les grilles.
 
 ## Le contrat (ne pas déplacer)
 
@@ -27,17 +41,17 @@ Sol des galeries `YS` = 4,445 ; `HAUT` = 12 : au-dessus, on est sur la colline. 
 
 ## Dessin
 
-Une salle est bâtie par image en approchant (moins de 60 m ; toutes d'un coup si l'on y est ou à moins de 16 m : qui longe le quai au loin ne les charge pas) : neuf groupes (`BLOCS`), `VUES` dit lesquels on voit de chaque salle. Au fond, portail refermé, l'extérieur quitte la scène (`isoler`) ; dehors, le groupe est caché. `userData.toujours` : un enfant du groupe que `VUES` ne cache pas (les gens, le train) ; `userData.bouge` : sa matrice reste vivante. `jeu.dedans` reste faux : on conduit dedans.
+Une salle est bâtie par image en approchant (moins de 60 m ; toutes d'un coup si l'on y est ou à moins de 16 m : qui longe le quai au loin ne les charge pas) : treize groupes (`BLOCS`), `VUES` dit lesquels on voit de chaque salle. Au fond, portail refermé, l'extérieur quitte la scène (`isoler`) ; dehors, le groupe est caché. `userData.toujours` : un enfant du groupe que `VUES` ne cache pas (les gens, le train) ; `userData.bouge` : sa matrice reste vivante. `jeu.dedans` reste faux : on conduit dedans.
 
 Lumière : `LAMPES` et `PIECES` (avec la pénombre de chaque pièce) écrites en GLSL par `glsl(boites)`, posées par modeles.js `definirInterieur` (`b.sommet`). **Tout se calcule au shader de sommets** : une boucle sur une petite texture de nombres (`tCaves`, `table()` : les lampes de chaque pièce à la suite ; posée dans `ShaderLib.lambert.uniforms`), trois varyings (`cl_vE` la lumière reçue et la part du dedans, `cl_vD` sa direction, `cl_vF` la pénombre) ; le pixel n'a qu'un produit scalaire et la lampe du téléphone. **Ne jamais remettre de calcul de lampe au pixel** : ce code est dans chaque programme du jeu, la carte graphique mettait des minutes à le compiler. Une lampe de plus est une ligne de `LAMPES`. `UNI.uLampes`, partie entière : 1 l'éclairage, 2 la chandelle du trésor, 4 la lampe du téléphone ; partie décimale : la fête. Matière `T.roche` (44) : coups de pic, bancs de pierre, humidité, salpêtre, chaque motif fondu dans sa moyenne sous deux pixels. L'étalonnage est celui du dedans (main.js `abriMeteo`).
 
-Caméra (`camera`) : celle de dehors, mais elle recule tant que `libre()` (la roche, les grands meubles) le permet et reste sous la voûte. `S.vue` : un plan à elle (le petit train).
+Caméra : camera.js `abri` (partagée avec le chai) : celle de dehors, mais elle recule tant que `libre()` (la roche, les grands meubles) le permet et reste sous la voûte. `S.vue` : un plan à elle (le petit train).
 
 ## La vie
 
-De 7 h à 20 h le gardien et la caviste ; de 9 h 30 à 19 h (`HORAIRES.caves`) la gare : accueil, guide, conducteur, visiteurs. Le vendredi et le samedi, de 19 h à 23 h 30 (`cavesFete`), la fête : danseurs au battement de la sono, attablés, bar, lumières. Un personnage est fabriqué en plusieurs images, à la demande.
+De 7 h à 20 h le gardien et la caviste ; à toute heure la gare : accueil, guide, conducteur, visiteurs. Le vendredi et le samedi, de 19 h à 23 h 30 (`cavesFete`), la fête : danseurs au battement de la sono, attablés, bar, lumières. Un personnage est fabriqué en plusieurs images, à la demande.
 
-Le petit train : « Monter dans le petit train », sur le quai de bois. À bord, une étape sans fin de gestes.js (ni étiquette ni sauvegarde). 2,8 m/s, au pas devant les trois tableaux (`ARRETS`), doigt posé ou flèche : plus vite ; Échap : on redescend. Caméra : trois plans posés (`PLANS`), sinon au-dessus de la voie, le regard glissant vers chaque tableau. À vide, il fait son tour tout seul et attend qui est sur la voie. Succès `caves`.
+Le petit train : « Monter dans le petit train », sur le quai de bois. À bord, une étape sans fin de gestes.js (ni étiquette ni sauvegarde). 2,8 m/s, au pas devant les tableaux (`ARRETS`), doigt posé ou flèche : plus vite ; Échap : on redescend. Caméra : trois plans posés (`PLANS`), sinon au-dessus de la voie, le regard glissant vers chaque tableau. À vide, il fait son tour tout seul et attend qui est sur la voie. Succès `caves`.
 
 La branche `T.roche` n'est que dans le programme de `MAT_ROCHE` (la roche des salles) : une pièce de décor prend `T.pierre`, jamais `T.roche`.
 

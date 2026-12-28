@@ -17,7 +17,9 @@ import { borne, lisse, angle, amortir as lisser } from './outils.js';
 import { lod, QUARTIER } from './lod.js';
 import { decorer, temoin } from './souterrain-decor.js';
 import { VieSouterrain } from './souterrain-vie.js';
+import { versVoie } from './souterrain-travail.js';
 import { Galerie } from './galerie.js';
+import { SOUTERRAIN as TX } from './textes.js';
 import { geoPalox } from './remorque.js';
 
 // ce qui est plus haut que le sol : la scène et ses marches, le quai de bois de la gare [x0, z0, x1, z1, h] (souterrain-decor.js)
@@ -29,13 +31,17 @@ export function construireSouterrain(K) {
   const { scene, col, plusTard, interieurs, plan } = K;
   etage(TROUS.etage); creuser(TROUS.roche);
   // la lumière : l'entrée, à part (au-dessus d'elle, la falaise est au soleil), puis tout le reste, sous 8 m de roche
-  const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 446]]], S0 = glsl(B0);
+  const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 481]]], S0 = glsl(B0);
   for (const [min, max] of B0) interieurs.push({ min, max, lampes: [], sommet: S0 });
   // le portail
   const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false; scene.add(temoin());
   scene.add(portail.gr, portail.vantaux[0], portail.vantaux[1], groupe);
   lod.ajouter(portail.gr, { taille: QUARTIER.taille, boite: new THREE.Box3(new THREE.Vector3(XP - 4, YS, ZF - 1), new THREE.Vector3(XP + 4, YS + 7, ZF + 2)) });
+  // les deux boutons du portail (28/12/2026, Teddy : « il faut un bouton pour l'ouvrir ») : une borne sur le quai, un boîtier au
+  // mur, dedans ; leur voyant : rouge, fermé ; vert, ouvert
+  const boutons = bornesPortail(); scene.add(boutons.gr, ...boutons.voyants); lod.ajouter(boutons.gr, { portee: 60, centre: { x: XP + 4, y: YS + 1, z: ZF } });
   const bPorte = []; plusTard.push(() => {
+    { const q = POINTS.boutons.dehors, b = col.boite(q.x - 0.16, q.z - 0.14, q.x + 0.16, q.z + 0.14); b.sous = HAUT; b.h = 1.3; }
     // (les jambages ; la porte, fermée : deux boîtes, retirées quand elle s'ouvre ; les arbres du coteau n'arrêtent que là-haut)
     for (const s of [-1, 1]) { const b = col.boite(...(s < 0 ? [XP - 7.5, ZF - 0.1, XP - 3.42, ZF + 1.6] : [XP + 3.42, ZF - 0.1, XP + 7.5, ZF + 1.6])); b.haut = true; b.relief = true; }
     const b = col.boite(XP - 3.5, ZF + 1.2, XP + 3.5, ZF + 1.5); b.haut = true; b.sous = HAUT; bPorte.push(b);
@@ -46,12 +52,23 @@ export function construireSouterrain(K) {
     [[+(XP + 27).toFixed(2), zQ(XP + 27)], [XP + 12, zQ(XP + 12) + 0.3], [XP + 5.4, 347.4], [XP + 1.2, 351], [XP, 354.5], [XP, 385.4]],
     [[XP - 24, zQ(XP - 24)], [XP - 11, zQ(XP - 11) + 0.6], [XP - 5, 347.6], [XP - 1.2, 351], [XP, 354.5]],
     { sens: true, points: TOUR },
-    [[XE, 405], [24, 405], [40, 405]], [[XO, 412.4], [-14, 405], [-27, 404.6]],
+    [[XE, 405], [24, 405], [40, 405]], [[XO, 412.4], [-14, 405], [-24, 404.6]],
+    [[XP, 417.6], [XP, 446], [XP, 468]], [[XP, 446], [-22, 446]], [[XP, 446], [28, 446]],
   ];
   if (plan) plan.push({ t: 'p', pts: [[XP - 3.6, ZF - 0.5], [XP + 3.6, ZF - 0.5], [XP + 3.6, ZF + 4], [XP - 3.6, ZF + 4]] });
   const lieux = { ...POINTS, reseau, portail: { x: XP, z: ZF, large: 6.8, haut: 6 }, emprise: EMPRISE, y: YS,
-    noeuds: [reseau[0][0], reseau[1][0]], reperes: [{ id: 'caves-domaine', nom: 'Les Caves du domaine', genre: 'lieu', x: XP, z: ZF - 3.4, sous: 'Le dépôt, la salle des fêtes, le petit train des carriers' }] };
-  return { lieux, groupe, portail, bPorte };
+    noeuds: [reseau[0][0], reseau[1][0]], reperes: [{ id: 'caves-domaine', nom: 'Les Caves du domaine', genre: 'lieu', x: XP, z: ZF - 3.4, sous: 'Les chais, la cave des bouteilles, la salle des fêtes, le petit train' }] };
+  return { lieux, groupe, portail, bPorte, boutons };
+}
+function bornesPortail() {
+  const G = [], V = [], JAUNE = '#d9a02e', NOIR = '#25262a', at = (x, y, z, ry, L) => { for (const g of L) { g.rotateY(ry); g.translate(x, YS + y, z); G.push(g); } };
+  const boitier = () => [teinter(B(0.26, 0.36, 0.12, JAUNE, 0, 0, 0), JAUNE, T.carrosserie), B(0.2, 0.3, 0.02, NOIR, 0, 0, 0.065), C(0.055, 0.055, 0.05, 14, '#3d8a4f', 0, 0.02, 0.09, 'z'), C(0.07, 0.07, 0.02, 14, '#c9ccd1', 0, 0.02, 0.075, 'z'), C(0.03, 0.035, 0.05, 10, '#a5303a', 0, -0.1, 0.085, 'z')];
+  const { dehors: a, dedans: b } = POINTS.boutons;
+  at(a.x, 1.12, a.z, Math.PI, boitier()); G.push(teinter(B(0.14, 1.0, 0.1, '#5c5f66', a.x, YS + 0.5, a.z + 0.03), '#5c5f66', T.carrosserie), teinter(B(0.4, 0.06, 0.34, '#e3dac6', a.x, YS + 0.03, a.z), '#e3dac6', T.pierre));
+  at(b.x, 1.25, b.z, -Math.PI / 2, boitier()); G.push(B(0.04, 2.6, 0.04, '#5c5f66', b.x + 0.1, YS + 2.7, b.z));
+  const gr = new THREE.Mesh(indexer(fusion(net(G)), true), MAT); gr.name = 'souterrain : boutons'; gr.castShadow = false; gr.receiveShadow = true;
+  for (const [q, y, dx, dz, ry] of [[a, 1.255, 0, -0.082, Math.PI], [b, 1.385, -0.082, 0, -Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.032, 12), new THREE.MeshBasicMaterial({ color: '#ff5340' })); m.rotation.y = ry; m.position.set(q.x + dx, YS + y, q.z + dz); m.name = 'souterrain : voyant'; m.castShadow = false; V.push(m); }
+  return { gr, voyants: V };
 }
 
 // le portail : l'arche de pierre taillée dans la roche, en retrait, ses deux vantaux de bois, l'imposte vitrée au-dessus
@@ -81,21 +98,28 @@ function portique() {
     const g = [], w = l - 0.02; for (let k = 0; k < 11; k++) { const c = ['#6b4a30', '#745136', '#63452d'][k % 3]; g.push(teinter(B(w / 11 - 0.008, hp - 0.2, 0.1, c, -s * (k + 0.5) * w / 11, hp / 2 - 0.05, 0), c, T.bois)); }
     for (const y of [0.55, hp / 2, hp - 0.75]) for (const f of [-1, 1]) g.push(B(w - 0.25, 0.13, 0.03, FER, -s * (w - 0.25) / 2, y, f * 0.06), ...[0.4, 1.2, 2.0, 2.8].map(u => C(0.035, 0.035, 0.03, 6, '#3a3b40', -s * u, y, f * 0.085, 'z')));
     for (const f of [-1, 1]) g.push(B(0.06, 0.5, 0.05, FER, -s * (w - 0.3), 1.35, f * 0.09));
-    const v = new THREE.Mesh(indexer(fusion(net(g)), true), MAT); v.castShadow = v.receiveShadow = true; v.position.set(XP + s * l, YS, ZF + 1.36); v.name = 'souterrain : vantail'; v.userData.s = s; return v;
+    const v = new THREE.Mesh(indexer(fusion(net(g)), true), MAT); v.userData.bouge = true; v.castShadow = v.receiveShadow = true; v.position.set(XP + s * l, YS, ZF + 1.36); v.name = 'souterrain : vantail'; v.userData.s = s; return v;
   });
   return { gr: m, vantaux };
 }
 
 /* ---------------------------------------------------------------- côté jeu (main.js : jeu.souterrain)
    c : { jeu, monde, scene, col, camera, cam, hud, gestes, regarder, isoler, vehicules(), remorque, garder, son } */
-const BLOCS = [['entree'], ['depot', 'rond'], ['chais', 'passage'], ['galerieE'], ['salle'], ['galerieO'], ['gare'], ['voie', 'taille', 'carriere', 'puits'], ['secrete', 'goutte', 'tresor']];
+const BLOCS = [['entree'], ['depot', 'rond'], ['chais', 'passage'], ['galerieE'], ['salle'], ['galerieO'], ['gare'], ['voie', 'taille', 'carriere', 'puits', 'mer', 'gabare', 'abri', 'pressoir', 'cuvier', 'eleve', 'lattes'], ['rue', 'porteF', 'porteB'], ['futs'], ['tirage'], ['atelier'], ['secrete', 'goutte', 'tresor']];
 // d'une salle, celles qu'on voit
-const VUES = { entree: 'entree depot galerieE galerieO', rond: 'entree depot chais galerieE galerieO gare', depot: 'entree depot chais galerieE galerieO salle gare', chais: 'chais depot', passage: 'chais depot', galerieE: 'depot galerieE salle galerieO entree', salle: 'salle galerieE depot secrete', galerieO: 'galerieO depot gare galerieE voie', gare: 'gare galerieO depot voie', voie: 'voie gare galerieO', taille: 'voie gare', carriere: 'voie', puits: 'voie gare', secrete: 'secrete salle', goutte: 'secrete', tresor: 'secrete' };
+const VUES = { entree: 'entree depot galerieE galerieO rue atelier', rond: 'entree depot chais galerieE galerieO gare rue atelier', depot: 'entree depot chais galerieE galerieO salle gare rue futs tirage atelier',
+  rue: 'rue depot futs tirage atelier', porteF: 'rue futs tirage', porteB: 'rue futs tirage', futs: 'futs rue tirage', tirage: 'tirage rue futs', atelier: 'atelier rue depot', chais: 'chais depot', passage: 'chais depot', galerieE: 'depot galerieE salle galerieO entree', salle: 'salle galerieE depot secrete', galerieO: 'galerieO depot gare galerieE voie', gare: 'gare galerieO depot voie', voie: 'voie gare galerieO', taille: 'voie gare', carriere: 'voie', puits: 'voie gare', secrete: 'secrete salle', goutte: 'secrete', tresor: 'secrete' };
+for (const n of BLOCS[7]) if (!VUES[n]) VUES[n] = 'voie gare';
 export class Souterrain {
+  versVoie(n) { return versVoie(n); } // (le banc : ses captures des scènes du train)
   constructor(c) {
     this.c = c; const M = c.monde.souterrain; this.M = M; this.L = M.lieux; this.g = M.groupe; this.v = M.portail.vantaux; this.bPorte = M.bPorte;
     this.k = 0; this.force = 0; this.isole = false; this.blocs = new Map(); this.pret = 0; this.lampes0 = 1; this.fete = 0; this.obstacles = []; this.quand = []; this.sols = SOLS; this.plan = { trous: TROUS, creux, voute, salleDe, SALLES, YS, HAUT, ZF, XP }; // (plan : pour le banc)
-    c.garder(this.g); for (const o of [...this.v, M.portail.gr]) c.garder(o);
+    c.garder(this.g); for (const o of [...this.v, M.portail.gr, M.boutons.gr, ...M.boutons.voyants]) c.garder(o);
+    // (28/12/2026 : main.js fige la matrice de tout ce que contient la scène au démarrage ; les vantaux tournaient sur le papier,
+    // à l'image ils restaient fermés, et l'on passait au travers)
+    for (const v of this.v) v.matrixAutoUpdate = true;
+    this.voulu = false; this.tempo = 0; this.nBlocs = BLOCS.length; this.etqPorte = c.hud.action(''); this.offrePorte = null;
     this.dehors0 = true; this.salle = null; this.paloxN = 0; this.neufsN = 0; this.nus = true;
     this.galerie = new Galerie(this); this.vie = new VieSouterrain(this);
   }
@@ -113,9 +137,23 @@ export class Souterrain {
     this.pal[0].count = this.paloxN; this.pal[0].visible = this.paloxN > 0; this.pal[0].geometry = geoPalox(!this.nus); this.pal[1].count = this.neufsN; this.pal[1].visible = this.neufsN > 0; this.bPal[0].fantome = !this.paloxN; this.bPal[1].fantome = !this.neufsN;
   }
   // ce qu'on peut faire ici, à pied (main.js : agir, toucher) ; Échap pendant le tour du petit train
-  get offre() { return this.galerie.offre || (this.ici ? this.vie.offre : null); }
-  get etiquettes() { return [this.vie.etq, this.galerie.etq]; }
-  agir() { return this.galerie.agir() || (this.ici && this.vie.agir()); }
+  get offre() { return this.galerie.offre || this.offrePorte || (this.ici ? this.vie.offre : null); }
+  get etiquettes() { return [this.vie.etq, this.galerie.etq, this.etqPorte]; }
+  agir() { return this.galerie.agir() || this.agirPorte() || (this.ici && this.vie.agir()); }
+  // le bouton du portail, à pied ; au volant, la télécommande du tableau de bord (main.js : agir)
+  agirPorte() { if (!this.offrePorte || this.c.gestes.actif) return false; this.voulu = !this.voulu; this.tempo = this.c.jeu.auVolant ? 20 : 8; /* (le temps de démarrer) */ this.c.son?.jouer?.('tap'); return true; }
+  // au volant, conduite au doigt, la mission de l'autre côté du portail : on presse la télécommande tout seul
+  telecommande(ego, ici) { const j = this.c.jeu, q = j.auVolant && this.c.ctrl.id !== null ? this.c.cible?.() : null; if (!q) return false; const la = q.z > ZF + 2 && (q.y === undefined || q.y < HAUT) && creux(q.x, q.z) > 0; return la !== ici && Math.hypot(ego.x - XP, ego.z - ZF) < (ici ? 27 : 30) && ego.y < HAUT; }
+  chercherPorte(ego, ici) {
+    const c = this.c, j = c.jeu, B = this.L.boutons, z = ego.z - ZF, dx = Math.abs(ego.x - XP), ouvert = this.voulu || this.k > 0.5; let O = null;
+    if (!j.dedans && !c.gestes.actif && c.libre() && ego.y > YS - 1.5 && ego.y < HAUT && !(this.vie.tour)) {
+      const E = TX.etiquettes, txt = this.voulu ? E.fermer : E.ouvrir;
+      if (j.auVolant) { if (!ouvert && ((dx < 9 && z > -15 && z < 0) || (ici && dx < 4 && z > 0 && z < 22))) O = { txt, x: XP, y: YS + 2.4, z: ici ? ZF + 1.8 : ZF + 0.9 }; }
+      else if (!ici) { if (Math.hypot(ego.x - B.dehors.x, ego.z - B.dehors.z) < 2.3 || (!ouvert && dx < 3.8 && z > -6)) O = { txt, x: B.dehors.x, y: YS + 1.75, z: B.dehors.z }; }
+      else if (z > 5 && z < 12) O = { txt, x: B.dedans.x - 0.1, y: YS + 1.85, z: B.dedans.z };
+    }
+    this.offrePorte = O; if (O) c.hud.libeller(this.etqPorte, O.txt); c.hud.placer(this.etqPorte, O ? O.x : 0, O ? O.y : 0, O ? O.z : 0, !!O);
+  }
   taches(t) { this.vie.taches(t); }
   // la construction, une salle par image, en approchant (tout de suite si l'on y est déjà)
   construire(tout) {
@@ -132,29 +170,34 @@ export class Souterrain {
   maj(dt, ego) {
     const c = this.c, d = Math.hypot(ego.x - XP, ego.z - ZF), ici = this.dedans(ego.x, ego.z, ego.y);
     if (this.pret < BLOCS.length && (d < 60 || ici)) this.construire(ici || d < 16); // (60 m : qui passe le pont ou longe le quai au loin ne les charge pas)
-    // les vantaux : qui approche (le joueur, son véhicule et ce qu'il tire) ; ils se referment quand tout est passé
-    const pres = this.passe(ego); this.force -= dt;
-    const but = pres || this.force > 0 ? 1 : 0; this.k = borne(this.k + Math.sign(but - this.k) * dt / 1.5, 0, 1); if (Math.abs(but - this.k) < 1e-3) this.k = but;
+    // les vantaux : au bouton (voulu) ; ils se referment au bouton, ou tout seuls quand on s'est éloigné ; jamais sur
+    // quelqu'un (balaie : là où ils passent)
+    const pres = this.passe(ego); this.force -= dt; if (!this.voulu && this.telecommande(ego, ici)) { this.voulu = true; this.tempo = 4; c.son?.jouer?.('tap'); }
+    if (this.voulu) { if (pres) this.tempo = 4; else if ((this.tempo -= dt) <= 0) this.voulu = false; }
+    let but = this.voulu || this.force > 0 ? 1 : 0; if (!but && this.k > 0 && this.passe(ego, true)) but = this.k > 0.6 ? 1 : this.k;
+    this.k = borne(this.k + Math.sign(but - this.k) * dt / 2.4, 0, 1); if (Math.abs(but - this.k) < 1e-3) this.k = but;
     const a = lisse(this.k) * 1.52; for (const v of this.v) v.rotation.y = v.userData.s * a;
-    for (const b of this.bPorte) b.fantome = this.k > 0.6;
+    for (const b of this.bPorte) b.fantome = this.k > 0.7;
+    if (this.vert !== this.k > 0.7) { this.vert = this.k > 0.7; for (const m of this.M.boutons.voyants) m.material.color.set(this.vert ? '#5dff8a' : '#ff5340'); }
+    this.chercherPorte(ego, ici);
     if (this.k > 0 && this.k < 1 && !this.tP) { this.tP = 1; c.son?.jouer?.('portail'); } else if (this.k === 0 || this.k === 1) this.tP = 0;
     // au fond, les vantaux fermés : l'extérieur quitte la scène ; il revient avant qu'ils ne se rouvrent
-    const fond = ici && !pres && this.k === 0;
+    const fond = ici && !but && this.k === 0;
     if (fond && !this.isole) { this.isole = true; c.regarder(true, 120); c.isoler(true, c.vehicules()); }
     else if (!fond && this.isole) { this.isole = false; c.isoler(false); c.regarder(false); }
     this.ici = ici; const vu = ici || this.k > 0; this.g.visible = vu;
     if (vu) {
       if (UNI.uLampes && (!this.tenu || UNI.uLampes.value !== this.lampesIci)) this.lampes0 = UNI.uLampes.value; // (réglées par un autre module pendant qu'on est au fond : c'est sa valeur qu'on rend)
       this.tenu = true;
-      this.salle = salleDe(ego.x, ego.z) || this.salle || 'entree'; const L = VUES[this.salle].split(' '), V = new Set(L.map(n => this.blocs.get(n))); if (!ici) V.clear(), V.add(this.blocs.get('entree')), V.add(this.blocs.get('depot'));
+      this.salle = salleDe(ego.x, ego.z) || this.salle || 'entree'; const L = VUES[this.salle].split(' '), V = new Set(L.map(n => this.blocs.get(n))); if (!ici) V.clear(), ['entree', 'depot', 'rue', 'atelier'].forEach(n => V.add(this.blocs.get(n))); // (le portail, l'arche et la rue sont dans le même axe)
       const cs = salleDe(c.camera.position.x, c.camera.position.z); if (cs) for (const n of VUES[cs].split(' ')) V.add(this.blocs.get(n));
       for (const g of this.g.children) if (g.userData.toujours !== true) g.visible = V.has(g);
       if (UNI.uLampes) this.lampesIci = UNI.uLampes.value = 1 + (this.tresor ? 2 : 0) + (this.torche ? 4 : 0) + Math.min(0.96, this.fete);
     } else if (this.tenu) { this.tenu = false; if (UNI.uLampes) UNI.uLampes.value = this.lampes0; }
     for (const f of this.quand) f(dt, ego, ici);
   }
-  passe(ego) {
-    const z0 = this.ici ? 340 : ZF - 14, dans = p => Math.abs(p.x - XP) < (p.z < ZF ? 11 : 4.5) && p.z > z0 && p.z < ZF + 16.5 && (p.y === undefined || p.y < HAUT);
+  passe(ego, balaie) {
+    const dans = balaie ? p => Math.abs(p.x - XP) < 4 && p.z > ZF - 2.4 && p.z < ZF + (p === ego && !this.c.jeu.auVolant ? 5.4 : 7.5) && (p.y === undefined || p.y < HAUT) : p => Math.abs(p.x - XP) < (p.z < ZF ? 11 : 4.5) && p.z > 340 && p.z < ZF + 16.5 && (p.y === undefined || p.y < HAUT);
     if (dans(ego)) return true; const r = this.c.remorque; return !!(r && r.attelee && dans(r.pos)) ;
   }
 
@@ -163,20 +206,7 @@ export class Souterrain {
   libre(x, z) { let d = z < ZF + 1.2 ? (Math.abs(x - XP) < 3.3 || z < ZF - 0.4 ? 3 : -1) : creux(x, z); for (const o of this.obstacles) { const e = Math.max(o[0] - x, x - o[2], o[1] - z, z - o[3]); if (e < d) d = e; } return d; }
   camera(dt, ego, cap, v, vehicule) {
     if (!this.ici || this.vue) return this.vue ? this.vue(dt) : false;
-    const cam = this.c.cam, ct = cam.ctrl, pret = cam.pret;
-    if (ct) { const r = ct.cam; if (r.x || r.y) { cam.tourner(-r.x, r.y); r.x = r.y = 0; } if (ct.kcam || ct.kcamY) cam.tourner(-ct.kcam * 2.1 * dt, ct.kcamY * 1.1 * dt); if (r.zoom !== 1) { cam.zoom = borne(cam.zoom * r.zoom, 0.6, 1.4); r.zoom = 1; } if (r.recentrer) { r.recentrer = false; cam.tMain = 99; cam.recentre = true; } }
-    cam.tMain += dt; const av = Math.abs(v), etroit = lisse(borne((creux(ego.x, ego.z) - 1) / 2.5, 0, 1)), dist = (vehicule ? 8.4 : 3.1 + 2.2 * etroit) * cam.zoom, haut = vehicule ? 3.9 : 1.75 + 0.75 * etroit;
-    if (!pret) { cam.tMain = 99; cam.tangage = 0; cam.cx = ego.x; cam.cz = ego.z; cam.cy = ego.y; cam.yaw = cap; cam.dist = dist; cam.haut = haut; cam.ax = cam.az = 0; }
-    cam.dist += (dist - cam.dist) * lisser(dt, 2.2); cam.haut += (haut - cam.haut) * lisser(dt, 2.2);
-    if (cam.tMain > (vehicule ? 1.4 : 2.4)) { const e = angle(cap - cam.yaw), f = (1 + Math.cos(e)) / 2; let k = vehicule ? (v > 0.4 ? 2.1 * Math.min(1, av / 4) : v < -0.4 ? 0.3 : 0) : 1.7 * Math.min(1, av / 2.6) * f * f; if (cam.recentre) { k = Math.max(k, 4); if (Math.abs(e) < 0.03) cam.recentre = false; } cam.yaw = angle(cam.yaw + e * lisser(dt, k)); cam.tangage *= 1 - lisser(dt, 0.9); }
-    const kc = lisser(dt, 11), la = borne(v * 0.2, -1, vehicule ? 2 : 0.6); cam.ax += (Math.sin(cap) * la - cam.ax) * lisser(dt, 2.4); cam.az += (Math.cos(cap) * la - cam.az) * lisser(dt, 2.4);
-    let px = ego.x + cam.ax, pz = ego.z + cam.az; if (this.libre(px, pz) < 0.35) { px = ego.x; pz = ego.z; } cam.cx += (px - cam.cx) * kc; cam.cz += (pz - cam.cz) * kc; cam.cy += (ego.y - cam.cy) * lisser(dt, 6);
-    px = cam.cx; pz = cam.cz; const yx = Math.sin(cam.yaw), yz = Math.cos(cam.yaw), M = 0.38; let s = 0;
-    while (s < cam.dist) { const d = this.libre(px - yx * s, pz - yz * s); if (d < M) break; s += Math.max(0.06, (d - M) * 0.7); }
-    s = Math.min(s, cam.dist); cam.dCol = pret ? (s < cam.dCol ? s : cam.dCol + (s - cam.dCol) * lisser(dt, 2.4)) : s;
-    const D = Math.max(0.05, Math.min(cam.dist, cam.dCol)), x = px - yx * D, z = pz - yz * D, h = cam.haut + cam.tangage * cam.dist + (cam.dist - D) * 0.1, plaf = (z < ZF + 1.2 ? 5.4 : voute(x, z)) - 0.45;
-    cam.pos.set(x, cam.cy + borne(h, 0.9, Math.max(1.3, plaf)), z); cam.regard.set(px + yx * 2.6, cam.cy + (vehicule ? 1.8 : 1.45) + Math.max(0, -cam.tangage) * 3, pz + yz * 2.6); cam.pret = true;
-    cam.c.position.copy(cam.pos); cam.c.lookAt(cam.regard); cam.fovPlus += (0 - cam.fovPlus) * lisser(dt, 2); if (Math.abs(cam.c.fov - cam.fovBase - cam.fovPlus) > 0.02) { cam.c.fov = cam.fovBase + cam.fovPlus; cam.c.updateProjectionMatrix(); } cam.fovPose = cam.c.fov;
+    const D = this.c.cam.abri(dt, ego, cap, v, vehicule, this.abri || (this.abri = { libre: (x, z) => this.libre(x, z), large: (x, z) => creux(x, z), plafond: (x, z) => (z < ZF + 1.2 ? 5.4 : voute(x, z)) }));
     this.pres = D < 0.9 && !vehicule; return true;
   }
 }

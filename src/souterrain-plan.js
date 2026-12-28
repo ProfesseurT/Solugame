@@ -30,13 +30,25 @@ export const SALLES = {
   taille: { x: -76, z: 387.4, r: 6.2, H: 6.2, Hn: 3.4, R: 5 },
   carriere: { x: -104, z: 405, r: 10, H: 10, Hn: 5.6, R: 8 },
   puits: { x: -78, z: 437.4, r: 6.6, H: 7.2, Hn: 3.4, R: 5.4 },
+  // (28/12/2026, Teddy : « manque d'endroits de travail [...] des tonneaux pour de l'élevage, des palox de bouteille aussi,
+  // beaucoup beaucoup ») la rue des Tonneliers, au sud du dépôt, et ce qu'elle dessert : le chai d'élevage à l'ouest, la cave
+  // des bouteilles à l'est (le même plan, en miroir autour de x = 3), l'atelier au bout
+  rue: { x0: XP - 4, z0: 420, x1: XP + 4, z1: 466, a: 0.01, H: 6, Hn: 4.2, R: 4 },
+  porteF: { x0: -6.5, z0: 442.4, x1: 0, z1: 449.6, a: 0.01, H: 5.2, Hn: 3.6, R: 3.6 },
+  porteB: { x0: 6, z0: 442.4, x1: 12.5, z1: 449.6, a: 0.01, H: 5.2, Hn: 3.6, R: 3.6 },
+  futs: { x0: -38, z0: 430, x1: -5, z1: 462, a: 3, H: 7.2, Hn: 4.2, R: 7 },
+  tirage: { x0: 11, z0: 430, x1: 44, z1: 462, a: 3, H: 7.2, Hn: 4.2, R: 7 },
+  atelier: { x0: -9, z0: 464, x1: 15, z1: 478, a: 3, H: 6.6, Hn: 4, R: 6 },
+  // (les niches du petit train, le long de la voie : on ne les voit que de la voiture)
+  mer: { x: -62.5, z: 389, r: 4.8, H: 5.2, Hn: 3, R: 4 }, gabare: { x: -89, z: 393.6, r: 4.9, H: 5.4, Hn: 3, R: 4 }, abri: { x: -86.8, z: 423.4, r: 4.9, H: 5, Hn: 3, R: 4 },
+  pressoir: { x: -57.4, z: 431, r: 4.6, H: 5.4, Hn: 3, R: 4 }, cuvier: { x: -65, z: 421, r: 4.8, H: 5.6, Hn: 3, R: 4 }, eleve: { x: -58.4, z: 412.4, r: 4.5, H: 5, Hn: 3, R: 4 }, lattes: { x: -51.2, z: 421.6, r: 4.3, H: 5, Hn: 3, R: 4 },
   secrete: { pts: SECRET, l: 1.05, H: 2.45, Hn: 1.75, R: 1.0 },
   goutte: { x: 156, z: 387.5, r: 4, H: 4.2, Hn: 2.2, R: 3.4 },
   tresor: { x: 98, z: 395, r: 4.6, H: 4.6, Hn: 2.3, R: 4 },
 };
 // les piliers tournés, laissés par les carriers [x, z, rayon]
 const PAS = 1, PAS_FIN = 0.55, FINES = ['secrete', 'goutte', 'tresor']; // (le pas du maillage : une grille commune, sans couture ; la galerie secrète a la sienne)
-export const PILIERS = [[-1.2, 399.6, 1.05], [7.2, 399.6, 1.05], [-1.2, 410.4, 1.05], [7.2, 410.4, 1.05], [18.6, 396.4, 1.0], [18.6, 413.6, 1.0], [-39, 404.4, 0.95], [-46.5, 404.4, 0.95]];
+export const PILIERS = [[-1.2, 399.6, 1.05], [7.2, 399.6, 1.05], [-1.2, 410.4, 1.05], [7.2, 410.4, 1.05], [18.6, 396.4, 1.0], [18.6, 413.6, 1.0], [-16, 441.2, 0.9], [-32, 441.2, 0.9], [-16, 450.8, 0.9], [-32, 450.8, 0.9], [22, 441.2, 0.9], [38, 441.2, 0.9], [22, 450.8, 0.9], [38, 450.8, 0.9], [-39, 404.4, 0.95], [-46.5, 404.4, 0.95]];
 
 const dRect = (s, x, z) => { const a = s.a || 0, qx = Math.abs(x - (s.x0 + s.x1) / 2) - (s.x1 - s.x0) / 2 + a, qz = Math.abs(z - (s.z0 + s.z1) / 2) - (s.z1 - s.z0) / 2 + a; return a - Math.min(Math.max(qx, qz), 0) - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)); };
 const dLigne = (P, x, z, ferme) => { let m = 1e9; const n = P.length - (ferme ? 0 : 1); for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % P.length], ux = b[0] - a[0], uz = b[1] - a[1], t = borne(((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz), 0, 1), dx = x - a[0] - ux * t, dz = z - a[1] - uz * t, d = dx * dx + dz * dz; if (d < m) m = d; } return Math.sqrt(m); };
@@ -90,10 +102,17 @@ export const LAMPES = [
   [-15.6, 0.5, 406.6, 7, AMBRE, 2.0], [-9, 0.5, 389.2, 6.5, AMBRE, 1.7], [-1.2, 0.5, 398.2, 6, AMBRE, 1.6], [7.2, 0.5, 411.8, 6, AMBRE, 1.6], [21.6, 0.5, 407.8, 6.5, AMBRE, 1.8],
   [-50, 0.5, 404, 7, AMBRE, 2.0], [-31.4, 0.5, 415.6, 7, AMBRE, 1.9], [-110.6, 0.5, 404.6, 8, AMBRE, 2.2], [-76, 0.5, 382.6, 6, AMBRE, 1.8],
   [-0.2, 2.5, 362, 5, AMBRE, 0.9], [6.2, 2.5, 362, 5, AMBRE, 0.9], [-0.2, 2.5, 370, 5, AMBRE, 0.9], [6.2, 2.5, 370, 5, AMBRE, 0.9], [-0.2, 2.5, 378, 5, AMBRE, 0.9], [6.2, 2.5, 378, 5, AMBRE, 0.9], // (les lanternes de la galerie d'entrée)
+  // (28/12/2026 : la rue, le chai d'élevage, la cave des bouteilles, l'atelier)
+  [XP, 4.9, 428, 12, BLANCHE, 1.6], [XP, 4.9, 437, 12, BLANCHE, 1.6], [XP, 4.9, 446, 13, BLANCHE, 1.8], [XP, 4.9, 456.5, 12, BLANCHE, 1.6],
+  [-11.5, 5.0, 446, 14, CHAUD, 1.8], [-22.5, 5.2, 446, 15, CHAUD, 1.8], [-33, 5.0, 446, 13, CHAUD, 1.7], [-13, 5.0, 434.8, 13, AMBRE, 1.7], [-29, 5.0, 434.8, 13, AMBRE, 1.7], [-13, 5.0, 457.2, 13, AMBRE, 1.7], [-29, 5.0, 457.2, 13, AMBRE, 1.7], [-6.2, 0.5, 440.6, 7, AMBRE, 2.0], [-6.2, 0.5, 451.4, 7, AMBRE, 2.0], [-32, 0.5, 442.6, 6, AMBRE, 1.6], [-16, 0.5, 449.4, 6, AMBRE, 1.6],
+  [17.5, 5.0, 446, 14, BLANCHE, 1.8], [28.5, 5.2, 446, 15, BLANCHE, 1.9], [39, 5.0, 446, 13, BLANCHE, 1.8], [19, 5.0, 434.8, 13, CHAUD, 1.7], [35, 5.0, 434.8, 13, CHAUD, 1.7], [19, 5.0, 457.2, 13, CHAUD, 1.7], [35, 5.0, 457.2, 13, CHAUD, 1.7], [12.2, 0.5, 440.6, 7, AMBRE, 2.0], [12.2, 0.5, 451.4, 7, AMBRE, 2.0], [38, 0.5, 442.6, 6, AMBRE, 1.6], [22, 0.5, 449.4, 6, AMBRE, 1.6],
+  [-3.6, 4.5, 471, 13, BLANCHE, 2.0], [XP, 4.8, 470, 12, BLANCHE, 1.6], [9.6, 4.5, 471, 13, BLANCHE, 2.0],
+  // (les niches du petit train)
+  [-62.5, 3.4, 388.6, 9, FROIDE, 1.7], [-89, 3.5, 394.2, 9, CHAUD, 1.7], [-86.8, 3.3, 423, 9, CHAUD, 1.6], [-57.4, 3.5, 431, 9, CHAUD, 1.8], [-65, 3.6, 420.8, 9, CHAUD, 1.8], [-58.4, 3.3, 412, 8.5, AMBRE, 1.8], [-51.2, 3.3, 422, 8.5, CHAUD, 1.8],
   [156, 1.4, 390, 6, FROID, 0.9], [98, 2.4, 396.8, 7.5, AMBRE, 1.9, 'tresor'],
 ];
 // (la dernière colonne : la pénombre de la pièce, sa teinte ; le dépôt chaud, la mine plus sombre et froide)
-const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.34, 0.28, 0.25]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -54, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
+const DEP = [0.46, 0.38, 0.30], MINE = [0.20, 0.22, 0.25], PIECES = [['rue', -1.6, 423, 7.6, 464.4, [0.38, 0.34, 0.29]], ['futs', -40, 428, -1.6, 463.6, [0.36, 0.28, 0.20]], ['tirage', 7.6, 428, 46, 463.6, [0.36, 0.33, 0.29]], ['atelier', -11, 463.6, 17, 481, [0.42, 0.38, 0.33]], ['entree', -1, 354, 7, 384.5, [0.42, 0.36, 0.29]], ['chais', 10, 365, 31, 384.5, [0.34, 0.25, 0.17]], ['depot', -18, 384.5, 24, 423, DEP], ['galerieE', 24, 400, 36, 410, [0.32, 0.26, 0.21]], ['salle', 35, 378, 64.6, 427, [0.34, 0.28, 0.25]], ['galerieO', -25.4, 400, -18, 410, [0.26, 0.24, 0.22]], ['gare', -54, 391, -25.4, 418, [0.32, 0.30, 0.28]], ['bN', -92, 378, -54, 398, MINE], ['carriere', -115, 378, -92, 422, MINE], ['bS', -92, 398, -46.4, 445, MINE], ['bC', -115, 422, -92, 445, MINE], ['tresor', 92, 388, 104, 401], ['secrete', 64.6, 360, 200, 400]];
 const f2 = n => n.toFixed(2), GENRES = ['', 'jour', 'fete', 'tresor'];
 // La lumière des Caves est calculée au SOMMET (27/12/2026) : le shader de sommets fait la somme des lampes de sa pièce, en
 // une boucle sur la texture des lampes (chaque pièce y a sa tranche), et passe au pixel trois varyings : la
@@ -193,6 +212,6 @@ export const zQ = x => +(zLevee(x) + 121.4).toFixed(2);
 const PLACES = [-14.8].flatMap(x => [398, 399.6, 401.2].flatMap(z => [0, 0.78].map(y => ({ x, z, y: YS + y, h: -Math.PI / 2 }))));
 export const POINTS = {
   approche: { x: XP, z: 351.2, h: 0 }, stock: { x: XO, z: 411, h: 0 }, sortie: { x: XP, z: 351.2, h: Math.PI },
-  palox: PLACES, paloxNeufs: PLACES.map(p => ({ ...p, z: p.z + 7.4 })), chariot: { x: -12.6, z: 394.4, h: 0 }, gardien: { x: -10.4, z: 390.6, h: Math.PI / 2 },
+  palox: PLACES, paloxNeufs: PLACES.map(p => ({ ...p, z: p.z + 7.4 })), chariot: { x: -12.6, z: 394.4, h: 0 }, boutons: { dehors: { x: XP + 4.7, z: ZF - 1.7 }, dedans: { x: XP + 3.52, z: 363.6 } }, gardien: { x: -10.4, z: 390.6, h: Math.PI / 2 },
 };
 export const net = L => L.map(g => { if (g.index) g = g.toNonIndexed(); if (g.attributes.uv) g.deleteAttribute('uv'); if (!g.attributes.aMat) teinter(g, '#ffffff'); return g; });

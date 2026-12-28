@@ -295,6 +295,26 @@ export class Camera {
     this.pret = true;
     return d;
   }
+  // Sous un toit ou sous la roche (28/12/2026 : les Caves du domaine et la halle du chai) : la même que dehors, derrière le
+  // personnage ou le véhicule, mais elle recule tant que o.libre(x, z) le permet (la distance au premier mur) et reste sous
+  // o.plafond(x, z) ; o.large(x, z) : la place autour de lui (dans une galerie étroite, elle se rapproche). Rend son recul.
+  abri(dt, ego, cap, v, vehicule, o) {
+    const cam = this, ct = cam.ctrl, pret = cam.pret;
+    if (ct) { const r = ct.cam; if (r.x || r.y) { cam.tourner(-r.x, r.y); r.x = r.y = 0; } if (ct.kcam || ct.kcamY) cam.tourner(-ct.kcam * 2.1 * dt, ct.kcamY * 1.1 * dt); if (r.zoom !== 1) { cam.zoom = borne(cam.zoom * r.zoom, 0.6, 1.4); r.zoom = 1; } if (r.recentrer) { r.recentrer = false; cam.tMain = 99; cam.recentre = true; } }
+    cam.tMain += dt; const av = Math.abs(v), etroit = lisse(borne((o.large(ego.x, ego.z) - 1) / 2.5, 0, 1)), dist = (vehicule ? 8.4 : 3.1 + 2.2 * etroit) * cam.zoom, haut = vehicule ? 3.9 : 1.75 + 0.75 * etroit;
+    if (!pret) { cam.tMain = 99; cam.tangage = 0; cam.cx = ego.x; cam.cz = ego.z; cam.cy = ego.y; cam.yaw = cap; cam.dist = dist; cam.haut = haut; cam.ax = cam.az = 0; }
+    cam.dist += (dist - cam.dist) * lisser(dt, 2.2); cam.haut += (haut - cam.haut) * lisser(dt, 2.2);
+    if (cam.tMain > (vehicule ? 1.4 : 2.4)) { const e = angle(cap - cam.yaw), f = (1 + Math.cos(e)) / 2; let k = vehicule ? (v > 0.4 ? 2.1 * Math.min(1, av / 4) : v < -0.4 ? 0.3 : 0) : 1.7 * Math.min(1, av / 2.6) * f * f; if (cam.recentre) { k = Math.max(k, 4); if (Math.abs(e) < 0.03) cam.recentre = false; } cam.yaw = angle(cam.yaw + e * lisser(dt, k)); cam.tangage *= 1 - lisser(dt, 0.9); }
+    const kc = lisser(dt, 11), la = borne(v * 0.2, -1, vehicule ? 2 : 0.6); cam.ax += (Math.sin(cap) * la - cam.ax) * lisser(dt, 2.4); cam.az += (Math.cos(cap) * la - cam.az) * lisser(dt, 2.4);
+    let px = ego.x + cam.ax, pz = ego.z + cam.az; if (o.libre(px, pz) < 0.35) { px = ego.x; pz = ego.z; } cam.cx += (px - cam.cx) * kc; cam.cz += (pz - cam.cz) * kc; cam.cy += (ego.y - cam.cy) * lisser(dt, 6);
+    px = cam.cx; pz = cam.cz; const yx = Math.sin(cam.yaw), yz = Math.cos(cam.yaw), M = 0.38; let s = 0;
+    while (s < cam.dist) { const d = o.libre(px - yx * s, pz - yz * s); if (d < M) break; s += Math.max(0.06, (d - M) * 0.7); }
+    s = Math.min(s, cam.dist); cam.dCol = pret ? (s < cam.dCol ? s : cam.dCol + (s - cam.dCol) * lisser(dt, 2.4)) : s;
+    const D = Math.max(0.05, Math.min(cam.dist, cam.dCol)), x = px - yx * D, z = pz - yz * D, h = cam.haut + cam.tangage * cam.dist + (cam.dist - D) * 0.1, plaf = o.plafond(x, z) - 0.45;
+    cam.pos.set(x, cam.cy + borne(h, 0.9, Math.max(1.3, plaf)), z); cam.regard.set(px + yx * 2.6, cam.cy + (vehicule ? 1.8 : 1.45) + Math.max(0, -cam.tangage) * 3, pz + yz * 2.6); cam.pret = true;
+    cam.c.position.copy(cam.pos); cam.c.lookAt(cam.regard); cam.fovPlus += (0 - cam.fovPlus) * lisser(dt, 2); if (Math.abs(cam.c.fov - cam.fovBase - cam.fovPlus) > 0.02) { cam.c.fov = cam.fovBase + cam.fovPlus; cam.c.updateProjectionMatrix(); } cam.fovPose = cam.c.fov;
+    return D;
+  }
   // Un plan de l'accueil (main.js : PLANS), à la fraction u de sa durée : la caméra glisse de P.de à P.a en regardant de
   // P.vise à P.viseA. Large : le sujet passe à droite du titre ; étroit : en haut de l'écran, au-dessus des boutons.
   plan(P, u, large) {

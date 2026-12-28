@@ -1,5 +1,5 @@
 // Le chai côté jeu : la grande porte (ouverte quand on vient charger, ou qu'on s'en approche), la halle dessinée
-// seulement de près, la caméra posée au fond de la halle quand on y est ; le chargement (les vantaux s'ouvrent, le
+// seulement de près, la caméra qui y suit comme dehors, tenue par les murs ; le chargement (les vantaux s'ouvrent, le
 // véhicule entre tout seul jusqu'à la palette, on charge dedans, il ressort en marche arrière dans la cour, le nez vers le
 // chemin du domaine). Le tracteur attelé (la remorque des palox, celle de la mairie, la citerne) n'entre pas : il reste
 // là où on l'a arrêté, devant la porte, et l'on porte les piles de la palette jusqu'à son plateau, par la grande porte
@@ -7,7 +7,7 @@
 // dans une mission »). La halle est dans monde.js (chaiEtBureau), les gestes dans gestes.js (rouler, charger).
 import { lisse } from './outils.js';
 import { DIALOGUES } from './textes.js';
-import { majLueurs } from './chai-interieur.js';
+import { HALLE, majLueurs } from './chai-interieur.js';
 
 // déjà sur le seuil ou dedans : droit vers la palette, sans repasser par la porte (une courbe de Bézier, puis tout droit)
 function cheminEntree(x0, z0, h0, D) {
@@ -41,7 +41,7 @@ export class Chai {
     this.auChai = false;   // le chargement se joue (le véhicule entre, on charge, il ressort)
     this.dehors = false;   // le chargement du tracteur attelé, resté devant la porte (on y va et vient à pied)
     this.cadreDehors = null; // sa caméra dans la cour : le point suivi (le personnage) et son cap
-    this.dansChai = false; // dans la halle, ou sur son seuil : la caméra est posée au fond de la halle
+    this.dansChai = false; // dans la halle, ou sur son seuil : la caméra est tenue par ses murs
     this.accelerVu = false;
   }
   // devant la grande porte, dans son axe, ou déjà dedans (mission.js : le chargement commence)
@@ -56,7 +56,7 @@ export class Chai {
     if (dehors) {
       this.dehors = true; cam.pret = false;
       // dehors, la caméra suit le personnage, tournée vers la porte dans l'axe du côté du tracteur où l'on pose les cartons
-      // (le flanc du tracteur près de lui, la porte ouverte devant) ; dans la halle, c'est celle du fond (dansChai, maj)
+      // (le flanc du tracteur près de lui, la porte ouverte devant) ; dans la halle, celle de la halle (camera)
       const P = jeu.joueur.pos, D = PORTE[1], g = piles[0].groupe.position, [lx, lz] = v.m.chargeur[gestes.cote(v, g.x, g.z)];
       const c = Math.cos(h0), s = Math.sin(h0), sx = x0 + lx * c + lz * s, sz = z0 - lx * s + lz * c;
       this.cadreDehors = { x: P.x, z: P.z, h: Math.atan2(D.x - sx, D.z - sz) };
@@ -90,17 +90,16 @@ export class Chai {
     monde.halleChai.visible = this.auChai || this.dehors || dedansC || (PC.k > 0.02 && (cx + 70) * (cx + 70) + (cz + 49) * (cz + 49) < 2500);
     if (monde.halleChai.visible) majLueurs(monde.halleChai.userData.lueurs, monde.soleil, cam.c, innerHeight);
     // (le chargement dehors : on entre et l'on sort à pied ; dans la cour, la caméra suit le personnage ; dans la halle,
-    // celle du fond, comme quand on y entre à pied)
+    // celle de la halle, comme quand on y entre à pied)
     if (this.dehors) { const P = jeu.joueur.pos; this.cadreDehors.x = P.x; this.cadreDehors.z = P.z; }
     if (this.auChai) return;
-    // Dedans ou sur le seuil, la caméra est au fond de la halle (la caméra qui suit buterait sur les murs et monterait dans
-    // le toit). On passe de l'une à l'autre d'un coup, sans travelling à travers le mur ; il faut être bien entré pour
-    // basculer dedans, bien sorti pour revenir dehors (pas de va-et-vient sur le seuil). En sortant le nez dehors, la
-    // caméra qui suit serait collée au mur : on garde celle de la halle quelques mètres de plus.
+    // Dedans, sur le seuil, ou à peine sorti (elle est encore dans la halle), la caméra suit comme dehors, mais ce sont les
+    // murs de la halle qui la tiennent (camera.js : abri) ; celle du dehors buterait sur le linteau et monterait dans le toit.
+    // (28/12/2026, Teddy : « tu vas changer la vue dans le chai, on va pouvoir suivre le personnage comme partout ailleurs »)
     const x = ego.x, z = ego.z, sortant = Math.sin(cap) < -0.3;
     const seuil = this.dansChai ? (sortant ? (jeu.auVolant ? -82.5 : -80) : -78.6) : -76.4, large = this.dansChai ? 4 : 2.6;
     const dans = z > -59.3 && z < -39.3 && x < -64.3 && (x > -75.6 || (x > seuil && Math.abs(z + 52) < large));
-    if (dans !== this.dansChai) { this.dansChai = dans; cam.pret = false; if (!dans) cam.yaw = cap; }
+    if (dans !== this.dansChai) { this.dansChai = dans; if (this.dehors) cam.pret = false; }
   }
   // Le passage à pied par la grande porte est libre : aucun véhicule (ni la remorque attelée) devant elle ni dans l'ouverture
   passageLibre() {
@@ -116,13 +115,17 @@ export class Chai {
     }
     return true;
   }
-  // La caméra de la halle, posée au fond, qui regarde vers la porte (dehors, le véhicule est derrière le mur) ; les
-  // commandes suivent son axe. Rend vrai si elle est posée.
-  camera(dt, ego) {
+  // La caméra dans la halle : la même que dehors, derrière le personnage ou le véhicule, tenue par les murs, les cuves et le
+  // toit. Rend vrai si elle est posée.
+  camera(dt, ego, cap, v, vehicule) {
     if (!this.auChai && !this.dansChai) return false;
-    const { jeu, cam } = this.c, S = jeu.lieux.chaiSalle;
-    cam.salle(dt, S, Math.max(ego.x, -73.5), ego.z, false);
-    cam.yaw = Math.atan2(S.centre.x - S.camera.x, S.centre.z - S.camera.z);
-    return true;
+    const D = this.c.cam.abri(dt, ego, cap, v, vehicule, this.halle || (this.halle = halle(this.c.monde.halleChai.userData.hauts || [])));
+    this.pres = D < 0.9 && !vehicule; return true;
   }
+}
+// ce qui tient la caméra : la distance au premier mur (la grande porte est un passage, de z = -53,8 à -50,2 dans le mur ouest),
+// aux cuves et aux grands meubles (hauts : [x0, z0, x1, z1]) ; dessous du toit
+function halle(hauts) {
+  const { x0, x1, z0, z1, y1 } = HALLE, large = (x, z) => { const p = 1.8 - Math.abs(z + 52); return x < -76.1 ? Math.max(-76.1 - x, p) : x < x0 ? p : Math.min(Math.max(x - x0, p), x1 - x, z - z0, z1 - z); };
+  return { large, plafond: x => (x < -76.1 ? 9 : x < x0 + 0.4 ? 4.9 : y1), libre: (x, z) => { let d = large(x, z); for (const b of hauts) { const e = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3]); if (e < d) d = e; } return d; } };
 }

@@ -4078,41 +4078,64 @@ export const TRAVAUX_DOMAINE = {
   },
 };
 
-/* Les Caves du domaine (souterrain.js ; 27/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux ne
-   disent que ce qui se sait partout au pays (on tirait la pierre pour bâtir, le creux a servi de cave) : aucune date. Deux
-   chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
+/* Les Caves du domaine (souterrain.js ; 27/12/2026). Tout est inventé : les gens, la fête, le petit train. Les tableaux
+   du petit train (28/12/2026, Teddy : « l'histoire des caves de tuffeau de la Loire et de la fabrication du vin »), leurs sources,
+   lues le 28/12/2026. Le tuffeau, une craie du Turonien, il y a environ 90 millions d'années, une mer peu profonde, de minuscules
+   algues : DREAL Centre-Val de Loire (37-58, Sainte-Radegonde à Chinon) et Wikipédia (« Tuffeau »). Extrait dès l'époque
+   gallo-romaine ; Chambord, Chinon, Azay-le-Rideau : Wikipédia. Les gabares, les habitations, les caves à vin et les champignons
+   dans les carrières vides : Parc naturel régional Loire-Anjou-Touraine. Le vin : des gestes, sans dose ni durée, à faire
+   relire par un vigneron. Sur l'élevage, deux chiffres seulement, avec leur source (27/12/2026) : « autour de 12 degrés » (ackerman.fr et langlois-cremantdeloire.fr, la
    visite de leurs caves de tuffeau) ; « neuf mois au moins » sur lattes (INAO, Crémant de Loire). La Champagne, dans la craie :
    ruinart.com. Aucun chiffre d'hygrométrie : les sources ne s'accordent pas. Le personnage du joueur ne boit pas : on le salue, on lui raconte. */
 export const SOUTERRAIN = {
   nom: 'Les Caves du domaine',
-  enseignes: { depot: ['Le dépôt'], fetes: ['La salle des fêtes'], gare: ['Le train des carriers', 'visite des galeries'], chais: ['Les chais'], sortie: ['Sortie', 'le quai'], bar: ['Le comptoir'] },
+  enseignes: { depot: ['Le dépôt'], fetes: ['La salle des fêtes'], gare: ['Le train des carriers', 'visite des galeries'], chais: ['Les chais'], sortie: ['Sortie', 'le quai'], bar: ['Le comptoir'], futs: ['Le chai d\'élevage'], tirage: ['La cave des bouteilles'], atelier: ['L\'atelier'] },
   ardoises: [['Les rouges', 'chacun son temps'], ['Les blancs', 'au frais, au noir'], ['Le crémant', 'sur lattes, avec ses levures'], ['Clos', 'à habiller'], ['Magnums', 'ne pas empiler'], ['Rosé', 'à goûter au printemps'], ['Vieux lots', 'demander à Basile'], ['Foudres', 'on écoute, on attend']],
   tableaux: [
     { titre: 'La taille', lignes: ['Le carrier suit le banc de pierre.', 'Au pic, il dégage le bloc,', 'une saignée après l\'autre.', 'Les traces au mur sont les siennes.'] },
     { titre: 'La grande carrière', lignes: ['On laissait des piliers', 'pour porter le coteau.', 'Le reste partait en blocs,', 'pour les murs du village.'] },
     { titre: 'Le puits d\'eau', lignes: ['L\'eau passe la roche', 'goutte après goutte.', 'On remplissait les seaux ici,', 'hommes et chevaux ensemble.'] },
+    { titre: 'D\'abord, une mer', lignes: ['Il y a environ 90 millions d\'années,', 'une mer peu profonde, ici même.', 'De minuscules algues s\'y déposent :', 'elles deviendront le tuffeau.'] },
+    { titre: 'Les gabares', lignes: ['Les blocs descendaient à la Loire,', 'puis voyageaient en gabare.', 'Chambord, Chinon, Azay-le-Rideau :', 'des murs de tuffeau.'] },
+    { titre: 'Habiter la roche', lignes: ['La carrière vide a servi encore :', 'des maisons, des caves à vin,', 'des champignonnières.', 'Même fraîcheur, hiver comme été.'] },
+    { titre: 'La vendange', lignes: ['Le raisin arrive, on le trie.', 'Pour un blanc, on presse aussitôt.', 'Pour un rouge, le jus reste', 'avec les peaux : elles le colorent.'] },
+    { titre: 'La fermentation', lignes: ['Les levures mangent le sucre :', 'il devient alcool, un gaz s\'échappe.', 'Dans un rouge, on enfonce les peaux', 'qui remontent : c\'est le pigeage.'] },
+    { titre: 'L\'élevage', lignes: ['Le vin se repose et se précise,', 'en cuve, en fût, puis en bouteille.', 'Un fût se garde plein à la bonde :', 'remettre du vin, c\'est ouiller.'] },
+    { titre: 'La bulle', lignes: ['Le crémant fermente deux fois :', 'la seconde, dans sa bouteille.', 'Neuf mois au moins sur lattes,', 'puis on le tourne sur les pupitres.'] },
   ],
   elevage: { titre: 'L\'élevage en bouteille', lignes: ['Autour de 12 degrés, été comme hiver.', 'L\'air humide : des bouchons souples.', 'Le noir et le calme font le reste.', 'Rouges et blancs : chacun son temps.', 'Le crémant : sur lattes, avec ses levures,', 'neuf mois au moins.'] },
-  horaires: ['Le petit train', 'tous les jours, de 9 h 30 à 19 h', 'un départ quand vous êtes prêts'],
+  horaires: ['Le petit train', 'à toute heure, tous les jours', 'les galeries, en train seulement'],
   vestiaire: 'Vestiaire',
-  etiquettes: { parler: 'Parler', monter: 'Monter dans le petit train', danser: 'Danser' },
+  etiquettes: { parler: 'Parler', monter: 'Monter dans le petit train', danser: 'Danser', ouvrir: 'Ouvrir le portail', fermer: 'Fermer le portail' },
+  grille: [{ txt: 'Au-delà de la grille, la visite se fait en petit train. On monte à quai.' }],
   gens: {
     gardien: { nom: 'Basile', dit: ['Bienvenue aux Caves. Le vin dort, on parle doucement.', 'Ici, les bouteilles finissent de s\'élever. La roche garde autour de 12 degrés toute l\'année : pas de coup de chaud, pas de coup de froid.', 'L\'air est humide, et c\'est voulu : un bouchon qui sèche laisse passer l\'air. L\'étiquette, elle, attendra la sortie.', 'En Loire, beaucoup de domaines élèvent leurs bouteilles sous le coteau. En Champagne, c\'est dans la craie. Même idée.', 'Tout ce qui sort est noté, tout ce qui entre aussi. Au crayon.', 'Le tour de l\'îlot se fait toujours dans le même sens. Même en tracteur.', 'Vous entendez ? Rien. C\'est bon signe.'] },
     caviste: { nom: 'La caviste', dit: ['Le crémant repose sur ses lattes, avec ses levures, neuf mois au moins. C\'est là que la bulle se fait fine.', 'Un rouge se fond, un blanc s\'ouvre. Pas au même rythme : chaque cuvée a son coin, et son ardoise.', 'Je passe voir les barriques. Elles ne répondent pas, mais elles écoutent.', 'Un fût, ça se remplit jusqu\'à la bonde. Toujours.', 'Les foudres du fond sont plus vieux que nous deux réunis.'] },
-    accueil: { nom: 'Nadège', dit: ['Bonjour ! Le petit train est à quai, montez quand vous voulez.', 'Gardez les bras dans la voiture, la roche ne se pousse pas.', 'Le vendredi et le samedi soir, on danse dans la grande salle.'], ferme: ['Le petit train est rentré. Revenez demain, à partir de 9 h 30.'] },
+    accueil: { nom: 'Nadège', dit: ['Bonjour ! Le petit train est à quai, montez quand vous voulez.', 'Gardez les bras dans la voiture, la roche ne se pousse pas.', 'Il part à toute heure. Les galeries, c\'est en train ou pas du tout.', 'Le vendredi et le samedi soir, on danse dans la grande salle.'] },
+    ouilleur: { nom: 'Germain', dit: ['J\'ouille. Le vin s\'évapore un peu à travers le bois : je remets ce qui manque, jusqu\'à la bonde.', 'Un fût mal rempli, c\'est de l\'air dedans. Et l\'air, le vin n\'aime pas.', 'Chaque ardoise dit le lot. On n\'en déplace pas une.'] },
+    maitre: { nom: 'Solène', dit: ['Je passe rang par rang. On goûte, on recrache, on note.', 'Le bois, il faut qu\'on le sente à peine.', 'Les jarres, au fond : de la terre cuite, pas de goût de bois.'] },
+    remueuse: { nom: 'Odile', dit: ['Un petit tour, un peu plus penchée : le dépôt descend vers le bouchon.', 'Ne touchez pas aux pupitres, je sais où j\'en suis !', 'Le crémant attend sur lattes, puis il passe par mes mains.'] },
+    laveur: { nom: 'Yann', dit: ['Un fût se rince à l\'eau chaude, puis il s\'égoutte. Attention, ça glisse.', 'Celui-là a déjà bien servi. On l\'écoute, on le sent, et il repart.'] },
+    mireuse: { nom: 'Agathe', dit: ['Je mire : la bouteille devant la lumière. Le vin doit être net.', 'Les étiquettes, c\'est à la fin. Ici, on vérifie.'] },
+    cariste: { nom: 'Rachid', dit: ['Restez sur le côté, je passe !'] },
     guide: { nom: 'Zélie', dit: ['Je raconte, vous regardez : on fait équipe.', 'Au puits, ouvrez l\'œil : les carriers écrivaient sur les murs.'] },
     conducteur: { nom: 'Léonce', dit: ['Elle démarre au premier coup. Enfin, au deuxième.'] },
     bar: { nom: 'Au comptoir', dit: ['Jus de raisin du domaine pour ceux qui conduisent !', 'La grande salle, c\'est mon salon.'] },
     fete: ['Quelle salle !', 'On ne sent même pas passer l\'hiver.', 'Encore une danse et je m\'assois.', 'Vous avez vu la voûte ?', 'On danse sous le coteau, c\'est fou.'],
     visiteurs: ['Tout ça, à la main ?', 'On se croirait dans une église.', 'Il fait bon, ici.', 'Tu as vu la petite locomotive ?'],
   },
-  ferme: [{ qui: 'Nadège', txt: 'Le petit train est rentré. Revenez demain, à partir de 9 h 30.' }],
-  fermeVide: [{ txt: 'Le petit train est au repos. Il roule de 9 h 30 à 19 h.' }],
   tour: {
     depart: [{ qui: 'Zélie', txt: 'Bienvenue à bord ! On suit la voie des carriers, celle qui sortait la pierre.' }],
     taille: [{ qui: 'Zélie', txt: 'Ici, la taille. Regardez les traces de pic : chaque trait est un coup donné à la main.' }],
     carriere: [{ qui: 'Zélie', txt: 'Et voilà la grande carrière. La pierre est partie bâtir des maisons ; il est resté ce silence.' }],
     puits: [{ qui: 'Zélie', txt: 'Le puits d\'eau. Elle traverse le coteau, goutte à goutte. Les carriers gravaient des signes tout autour.' }],
+    mer: [{ qui: 'Zélie', txt: 'Tout commence sous l\'eau. Il y a environ 90 millions d\'années, une mer peu profonde. Ce qui se dépose au fond deviendra le tuffeau.' }],
+    gabare: [{ qui: 'Zélie', txt: 'Une pierre tendre, claire, facile à tailler. On la charge sur les gabares, et la Loire la mène aux chantiers : Chambord, Chinon, Azay-le-Rideau.' }],
+    abri: [{ qui: 'Zélie', txt: 'La pierre partie, il reste le creux. On y habite, on y cultive des champignons, et surtout, on y met le vin.' }],
+    pressoir: [{ qui: 'Zélie', txt: 'Le vin, justement. À la vendange, le blanc passe tout de suite au pressoir. Le rouge, lui, garde ses peaux.' }],
+    cuvier: [{ qui: 'Zélie', txt: 'La fermentation : les levures mangent le sucre, il devient alcool, et ça bulle. Lui, il enfonce les peaux. C\'est le pigeage.' }],
+    eleve: [{ qui: 'Zélie', txt: 'Puis on attend. En cuve, en fût, en bouteille. Un fût se remplit jusqu\'à la bonde : c\'est l\'ouillage.' }],
+    lattes: [{ qui: 'Zélie', txt: 'Et la bulle ? Le crémant fermente une seconde fois, dans sa bouteille. Neuf mois au moins sur lattes, puis on le tourne.' }],
     fin: [{ qui: 'Zélie', txt: 'Terminus ! Attention à la marche, et bon retour au jour.' }],
   },
 };
@@ -4122,7 +4145,7 @@ export const GALERIE = {
   titre: 'La galerie murée', sous: 'Rive sud, quai des Troglodytes',
   signes: { marteau: 'le marteau', goutte: 'la goutte', grappe: 'la grappe', soleil: 'le soleil' },
   etiquettes: { mur: 'Regarder le mur', pousser: s => `Pousser ${s}`, entrer: 'Entrer dans la galerie', sortir: 'Ressortir', lire: 'Lire la pierre', anneau: 'Tirer l\'anneau', chandelle: 'Allumer la chandelle', poser: 'Poser votre bouteille', noms: 'Lire les noms' },
-  basile: [{ qui: 'Basile', txt: 'Sur le vieux plan, il y a une galerie de trop. Personne ne sait où elle mène.' }, { qui: 'Basile', txt: 'Son entrée est murée, tout à l\'est du quai. Quatre pierres dépassent, avec des signes. Trois ouvrent, dans l\'ordre. Lesquelles, ça...' }, { qui: 'Basile', txt: 'Les carriers laissaient des mots : sur une borne du quai, près du pont, au puits du petit train, et dans la cave des Caves-Blanches.' }],
+  basile: [{ qui: 'Basile', txt: 'Sur le vieux plan, il y a une galerie de trop. Personne ne sait où elle mène.' }, { qui: 'Basile', txt: 'Son entrée est murée, tout à l\'est du quai. Quatre pierres dépassent, avec des signes. Trois ouvrent, dans l\'ordre. Lesquelles, ça...' }, { qui: 'Basile', txt: 'Les carriers laissaient des mots : sur une borne du quai, près du pont, au puits (le petit train s\'y arrête), et dans la cave des Caves-Blanches.' }],
   mur: [{ txt: 'Quatre pierres dépassent du mur : un marteau, une goutte, une grappe, un soleil. Elles bougent un peu sous la main.' }, { txt: 'Il doit y avoir un ordre. Le gardien des Caves du domaine en sait peut-être quelque chose.' }],
   indices: {
     quai: 'Gravé sur la borne : « Le marteau est entré le premier. »',
@@ -4130,7 +4153,7 @@ export const GALERIE = {
     cave: 'Plus bas, en petit, un autre mot : « La grappe est entrée la dernière. Le soleil, jamais. »',
   },
   resume: { basile: 'Basile : trois des quatre pierres ouvrent, dans l\'ordre.', quai: 'La borne du quai : le marteau, le premier.', puits: 'Le puits : l\'eau après lui.', cave: 'La cave des Caves-Blanches : la grappe en dernier, le soleil jamais.' },
-  manque: { quai: 'une borne du quai, près du pont', puits: 'le puits du petit train', cave: 'la cave des Caves-Blanches' },
+  manque: { quai: 'une borne du quai, près du pont', puits: 'le puits, depuis le petit train', cave: 'la cave des Caves-Blanches' },
   rate: 'Un choc sourd. Les pierres reviennent toutes à leur place.',
   ouvre: [{ txt: 'Quelque chose glisse derrière le mur. Les moellons pivotent d\'un bloc : un courant d\'air, et le noir.' }],
   dedans: [{ txt: 'Vous allumez la lampe du téléphone. La galerie est étroite, elle descend dans la roche.' }],

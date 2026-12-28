@@ -21,7 +21,7 @@ const TAU = Math.PI * 2;
 // l'avant), le tandem (deux essieux), ses roues
 const REMORQUE = { RZ: 5.0, RY: 0.55, BY: 1.06, Z0: -3.25, Z1: 2.95, W: 2.3, PZ: [-2.735, -1.705, -0.675, 0.355, 1.385, 2.415] };
 const ESSIEUX = [0.58, -0.58], VOIE = 0.86, RR = 0.42;
-const PALOX = { w: 1.2, l: 1.0, h: 0.76, plancher: 0.1 }; // en travers, le long, de haut ; dessous du plancher (patins)
+export const PALOX = { w: 1.2, l: 1.0, h: 0.76, plancher: 0.1 }; // en travers, le long, de haut ; dessous du plancher (patins)
 const MAXI = 1.25;    // angle de portefeuille (rad) : la remorque ne tourne pas plus par rapport au tracteur
 const ATT_Z = -2.2;   // le point d'attelage du tracteur, derrière son centre (engins.js : tracteur().attelage)
 const DEDANS = new Set(); // ce que la remorque attelée recouvre déjà (Attelage.relever)
@@ -747,7 +747,7 @@ export function etapesDeteler(G, v, att, o) {
    conducteur à quatre montants et toit à barreaux (phares de travail, gyrophare orange), planche de bord, colonne et
    volant ; le mât à deux étages (le second monte quand les fourches passent 1,2 m), ses vérins d'inclinaison et de
    levée, ses chaînes ; le tablier, son dosseret et deux fourches ; roues motrices à l'avant, directrices à l'arrière. */
-const CHARIOT = { FZ: 1.74, assise: 1.04, plancher: 0.74 }; // FZ : le milieu des fourches (repère du chariot)
+export const CHARIOT = { FZ: 1.74, assise: 1.04, plancher: 0.74 }; // FZ : le milieu des fourches (repère du chariot)
 export function chariot(couleur = '#e0b13a') {
   const groupe = new THREE.Group(), caisse = new THREE.Group(); groupe.add(caisse);
   const JAUNE = couleur, CONTRE = '#3a3c42', MAT_C = '#3b3d44', at = new Atelier(), L = [], j = g => peint(g, JAUNE);
@@ -934,7 +934,7 @@ const V3 = new THREE.Vector3();
 // marche avant ou arrière ; fourches : à une hauteur ; gyro ; et celles de chaque manœuvre : etape) ; le chariot posé à
 // chaque image, son conducteur avec lui. P : sa pose de départ (x, z, h). Le déchargement des palox (mission 3) et le
 // chariot de la mairie (mission 4) en sont deux.
-class Manoeuvre {
+export class Manoeuvre { // (aussi le cariste des Caves : souterrain-cariste.js)
   constructor(ch, P, conducteur, vite) {
     this.ch = ch; this.p = conducteur; this.vite = vite;
     this.x = P.x; this.z = P.z; this.h = P.h; this.y = 0.08; this.braq = 0; this.rotAv = 0; this.rotAr = 0;

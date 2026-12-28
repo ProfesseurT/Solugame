@@ -1651,7 +1651,8 @@ const VOIT_DEP = [...voitures];
 const tunnel = new Tunnel(monde.tunnel);
 // les Caves du domaine (souterrain.js) : le portail, les salles, la caméra ; on y entre à pied et en véhicule
 const souterrain = jeu.souterrain = new Souterrain({ matBal: piste.mesh.material, jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, bas: paliers.q.bas, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue && !joueur.service, finir, garder: o => GARDES.add(o),
-  vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))] });
+  vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))], moteurChariot,
+  cible: () => (NAV ? NAV.lieu : jeu.guide ? jeu.guide.lieu : enCours().cible) }); // (où l'on va : la télécommande du portail)
 ETQ_ACTION.push(...souterrain.etiquettes);
 // le manège de la place (manege.js) : il tourne, s'illumine, on y monte (facultatif ; un tour est un geste : ni sauvegarde ni téléphone)
 const manege = new Manege({ jeu, monde, scene, camera, cam, hud, gestes, ctrl, son, bas: paliers.q.bas, vehicule: () => tr, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue });
@@ -2358,6 +2359,7 @@ function agir() {
   if (habillage.echantillonProche) { habillage.prendreEchantillon(); return; } // mission 3 : le carton ouvert du chai
   if (mise.offre) { mise.agir(); return; } // mission 6 : les matières sèches, le vin, le camion, le tuyau, la pompe
   if (vrac.pompeProche) { vrac.remplir(); return; } // mission 5 : la pompe à vin
+  if (jeu.auVolant && !jeu.dedans && souterrain.agirPorte()) return; // (la télécommande du portail des Caves)
   if (jeu.auVolant) { if (Math.abs(tr.v) < 1.5) descendre(); return; }
   if (travaux.offre && travaux.agir()) return; // un travail du domaine, le tableau du chai (travaux.js)
   if (verres.servable) { verres.servir(verres.servable); return; }
@@ -3417,7 +3419,7 @@ function miseAJour(dt) {
   else if (mise.camera(dt, cam)) { /* posée par la scène de la mise en bouteille (mission6.js) */ }
   else if (travaux.camera(dt)) { /* posée par le travail du domaine en cours (travaux.js) : avant celle de la halle */ }
   else if (souterrain.camera(dt, ego, cap, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant)) { /* dans les Caves du domaine, tenue par la roche */ }
-  else if (chai.camera(dt, ego)) { /* posée au fond de la halle */ }
+  else if (chai.camera(dt, ego, cap, jeu.auVolant ? tr.v : joueur.v, jeu.auVolant)) { /* dans la halle du chai : la même que dehors, tenue par ses murs */ }
   else if (taille.camera(dt)) { /* posée devant le cep qu'on taille (taille.js) */ }
   else if (gestes.cadre) cam.cadrer(dt, gestes.cadre, col);
   else {
@@ -3780,7 +3782,7 @@ const dateHeure = m => { const h = Math.floor(heureDe(m)); return PARTAGE.carte.
 const SUJET = { x: 0, y: 0, z: 0, vehicule: false, fixe: false };
 const photo = new Photo({
   camera, sol: relief.sol, col, cliche, ctrl,
-  sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans || chai.dansChai; return SUJET; },
+  sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans; return SUJET; },
   contexte: () => ({ domaine: nomDomaine(), date: dateHeure(jeu.minutes) }),
   // (ni à l'accueil, ni derrière l'ordinateur, la carte de fin, « Ma partie » ou l'inscription, ni pendant un fondu)
   peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),

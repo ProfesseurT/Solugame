@@ -7,7 +7,7 @@
 // L'état (E) est gardé avec le monde (main.js : instantaneMonde, clé gl) ; on suit la quête dans l'appli Missions (carte).
 import * as THREE from 'three';
 import { B, C, S as BOULE, T, MAT, UNI, teinter, indexer, fusion, texturePeinte } from './modeles.js';
-import { GALERIE as TX } from './textes.js';
+import { GALERIE as TX, SOUTERRAIN as SOUT } from './textes.js';
 import { borne, lisse, esc, nomDomaine } from './outils.js';
 import { zLevee, frontS } from './relief.js';
 import { YS, HAUT, net, salleDe } from './souterrain-plan.js';
@@ -85,6 +85,8 @@ export class Galerie {
   instantane() { return this.E.e || Object.keys(this.E.i).length ? { e: this.E.e, i: Object.keys(this.E.i) } : undefined; }
   reprendre(o) { if (!o || typeof o !== 'object') return; this.E.e = borne(Math.floor(+o.e || 0), 0, 5); this.E.i = {}; for (const k of Array.isArray(o.i) ? o.i : []) if (Object.hasOwn(TX.resume, k)) this.E.i[k] = 1; this.remettre(); }
   avance(e) { if (e > this.E.e) this.E.e = e; }
+  // la gravure du puits : lue de la voiture, à l'arrêt du petit train (on ne va plus dans les galeries à pied ; 28/12/2026)
+  lirePuits() { if (this.E.i.puits) return; this.E.i.puits = 1; this.avance(1); this.c.son.jouer('notif'); this.c.hud.dire([...SOUT.tour.puits, { txt: TX.indices.puits }]); }
   indice(k) { if (!this.E.i[k]) { this.E.i[k] = 1; this.avance(1); this.c.son.jouer('notif'); } this.c.hud.dire([{ txt: TX.indices[k] }]); }
   parler(g) { if (g.F.id !== 'gardien' || this.E.i.basile || this.E.e >= 2) return false; this.E.i.basile = 1; this.avance(1); this.c.hud.dire(TX.basile); g.p.saluer(); return true; }
 
@@ -110,7 +112,7 @@ export class Galerie {
           else if (!E.e) O = { txt: L.mur, x: X0, y: YS + 2.0, z: ZM - 0.2, fn: () => { this.avance(1); c.hud.dire(TX.mur); } };
           else { let i = 0, m = 9; for (let k = 0; k < 4; k++) { const d = Math.abs(p.x - signeX(k)); if (d < m) { m = d; i = k; } } if (!this.suite.includes(i)) O = { txt: L.pousser(TX.signes[SIGNES[i]]), x: signeX(i), y: YS + 1.75, z: ZM - 0.25, fn: () => this.pousser(i) }; }
         } else if (pres(BORNE.x, BORNE.z, 1.7)) O = { txt: L.lire, x: BORNE.x, y: YS + 1.5, z: BORNE.z, fn: () => this.indice('quai') };
-      } else if (salle === 'puits' && pres(PUITS.x, PUITS.z, 1.9)) O = { txt: L.lire, x: PUITS.x, y: YS + 2.0, z: PUITS.z + 0.6, fn: () => this.indice('puits') };
+      }
       else if (salle === 'goutte' && E.e < 3) { for (let i = 0; i < 3; i++) if (pres(ANNEAUX[i][0], ANNEAUX[i][1] - 0.9, 1.15)) O = { txt: L.anneau, x: ANNEAUX[i][0], y: YS + 1.75, z: ANNEAUX[i][1], fn: () => this.tirer(i) }; }
       else if (salle === 'tresor') { const [x, z, cap] = niche(NICHES - 1); if (E.e === 3 && pres(TRESOR.x, TRESOR.z, 1.6)) O = { txt: L.chandelle, x: TRESOR.x, y: YS + 1.5, z: TRESOR.z, fn: () => { this.avance(4); this.fl.visible = true; c.hud.dire([...TX.tresor, { txt: TX.vide }]); } }; else if (E.e === 4 && pres(x + Math.sin(cap), z + Math.cos(cap), 1.5)) O = { txt: L.poser, x, y: YS + 1.9, z, fn: () => this.poser() }; }
       else if (salle === 'secrete' && pres(X0, 366.6, 1.7)) O = { txt: L.sortir, x: X0, y: YS + 1.7, z: 366, fn: () => this.passer(false) };

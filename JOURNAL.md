@@ -1947,3 +1947,13 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 **Sources** : crémant de Loire, neuf mois au moins sur lies (info.agriculture.gouv.fr) ; environ 12 degrés (ackerman.fr, langlois-cremantdeloire.fr) ; la craie de Champagne (ruinart.com). L'hygrométrie : sources contradictoires, aucun chiffre affiché.
 
 **À faire relire par un vigneron** : une mise en bouteille fin décembre, dehors ; le blanc de l'année déjà mis en décembre ; qui fournit bouteilles et bouchons ; l'ordre rinçage, remplissage, bouchage, palox ; 27 hL pour 3 600 bouteilles, sans perte ; 2 h 30 à deux ; la pompe du domaine ; une bouteille mal bouchée retirée ; les bouteilles couchées aussitôt bouchées ; les volumes en cuve (27, 60, 45 hL) ; neuf mois sur lattes (la maison Langlois parle de douze) ; les Caves comme annexe du domaine et le DAE avant le départ (à confirmer côté douanes).
+
+## 28/12/2026 · Les Caves : un lieu de travail, le petit train didactique, la caméra du chai
+
+**Demande de Teddy** : des endroits de travail dans le souterrain, beaucoup de tonneaux et de palox, l'accès dès le début, un bouton pour le portail qui s'ouvrait mal, les textures décidées pour le reste de la carte, le petit train à toute heure (l'histoire du tuffeau et la fabrication du vin), sans accès à pied, et une caméra qui suit le personnage dans le chai.
+
+**Fait** : le chai d'élevage, la cave des bouteilles, l'atelier et leur rue (environ 600 fûts, 650 palox), six personnes au travail dont un cariste qui roule ; sept scènes de plus le long de la voie, deux grilles ; le bouton du portail ; la roche au même grain que le reste ; la caméra du chai.
+
+**Trouvé en route** : les vantaux tournaient sans que l'image bouge (matrice figée au démarrage) ; du volant, le portail se refermait avant qu'on démarre ; du quai, on voyait le ciel au bout de la rue. Corrigés, un contrôle chacun.
+
+**À faire relire par un vigneron** : les scènes de la vendange, de la fermentation, de l'ouillage et du remuage. Pas essayé sur un vrai téléphone.
