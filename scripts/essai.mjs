@@ -2979,7 +2979,7 @@ if (scenario === 'partage') {
   const { readFileSync, writeFileSync, statSync } = await import('node:fs');
   const html = readFileSync(process.env.HTML || join(root, 'index.html'), 'utf8'), tete = html.slice(0, html.indexOf('<style>'));
   const meta = n => (new RegExp(`<meta (?:name|property)="${n}" content="([^"]*)"`).exec(tete) || [])[1];
-  const URL_JEU = 'https://professeurt.github.io/Solugame/';
+  const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
   ok(meta('og:title') && meta('og:description') && meta('og:url') === URL_JEU && meta('og:image') === URL_JEU + 'partage.jpg' && meta('og:image:width') === '1200' && meta('og:image:height') === '630' && meta('og:type') === 'website',
     `Open Graph : « ${meta('og:title')} », l'image en adresse absolue (${meta('og:image')})`);
   ok(meta('twitter:card') === 'summary_large_image' && meta('twitter:image') === URL_JEU + 'partage.jpg' && !!meta('twitter:title') && !!meta('theme-color'), 'Twitter : la grande image, le titre ; la couleur du thème');

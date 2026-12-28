@@ -11,7 +11,7 @@ import { SAUVE } from './sauvegarde.js';
 const TALLY = 'https://tally.so', FORMULAIRES = { inscription: 'WJ0pGk', question: 'aOGrbX' };
 // (les deux formulaires publiés le 23/12/2026) false : plus d'inscription ni de questions, sauf à l'adresse ?inscription
 const OUVERTE = true;
-const SITES = ['professeurt.github.io', 'tournee-generale-b07.pages.dev', 'jeu.vitisoft.fr', 'localhost', '127.0.0.1']; // (ailleurs, l'Artifact d'essai par exemple : rien)
+const SITES = ['professeurt.github.io', 'tournee-generale-solumatic.pages.dev', 'localhost', '127.0.0.1']; // (ailleurs, l'Artifact d'essai par exemple : rien)
 const CLE = 'tournee-generale-inscription', TARD = 'tournee-generale-inscription-tard', ATTENTE = 12000;
 const $ = id => document.getElementById(id);
 

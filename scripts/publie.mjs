@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(root, 'dist', 'site');
-const PROJET = 'tournee-generale';
+const PROJET = 'tournee-generale-solumatic';
 await rm(site, { recursive: true, force: true }); await mkdir(site, { recursive: true });
 for (const f of ['index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icone-192.png', 'icone-512.png', 'partage.jpg', 'musique']) await cp(join(root, f), join(site, f), { recursive: true, filter: s => !s.endsWith('.DS_Store') });
 // la page est revérifiée à chaque visite (le réglage de Cloudflare : jamais une version périmée) ; la musique passe par

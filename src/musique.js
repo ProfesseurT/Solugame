@@ -83,13 +83,13 @@ export const ORIGINAUX = ['Valse du Clos', 'Polka des sarments', 'Noël au Clos'
 
 // Où sont les fichiers : à côté de la page sur GitHub Pages, sur Cloudflare Pages (28/12/2026) et sur le serveur d'essai (npm run serve) ; ailleurs, à
 // l'adresse publique ; null : pas de fichiers (un banc d'essai, sauf s'il en donne une)
-const PUBLIQUE = 'https://professeurt.github.io/Solugame/musique/';
+const PUBLIQUE = 'https://tournee-generale-solumatic.pages.dev/musique/';
 let baseForcee;
 export function base() {
   if (baseForcee !== undefined) return baseForcee;
   if (typeof navigator !== 'undefined' && navigator.webdriver) return null;
   const p = location.protocol, h = location.hostname;
-  return (p === 'http:' || p === 'https:') && (/\.github\.io$|(^|\.)tournee-generale[a-z0-9-]*\.pages\.dev$|^jeu\.vitisoft\.fr$/.test(h) || h === 'localhost' || h === '127.0.0.1') ? 'musique/' : PUBLIQUE;
+  return (p === 'http:' || p === 'https:') && (/\.github\.io$|(^|\.)tournee-generale[a-z0-9-]*\.pages\.dev$/.test(h) || h === 'localhost' || h === '127.0.0.1') ? 'musique/' : PUBLIQUE;
 }
 export function forcerBase(b) { baseForcee = b; }
 

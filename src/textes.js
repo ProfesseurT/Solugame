@@ -17,7 +17,7 @@ export const LP_URL = 'https://doc.solumatic.fr/registre-phyto-numerique-a-vous-
 
 // L'adresse publique du jeu (GitHub Pages) : le lien des partages (partage.js) ; la même dans scripts/build.mjs (les
 // balises de l'aperçu du lien), le banc `partage` vérifie qu'elles disent pareil
-export const URL_JEU = 'https://professeurt.github.io/Solugame/';
+export const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
 
 const s = n => (n > 1 ? 's' : ''); // pluriel
 const liste = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0] || ''); // « a, b et c »

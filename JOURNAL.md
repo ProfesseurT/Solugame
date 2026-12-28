@@ -1993,4 +1993,4 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 - Mesuré : la page fait 1,65 Mo compressée, comme sur GitHub (1,64) ; aucun gain de poids.
 - Pages ignore la lecture par morceaux (`Range`) : une fonction la gère pour `/musique/`. Vérifié : 206 sur huit morceaux, la radio joue en ligne (Chrome) ; pas encore essayé sur un vrai iPhone.
 - Seuls la page, les icônes, l'image de partage et la musique sont envoyés ; les sources et le journal répondent 404.
-- Reste : le domaine `jeu.vitisoft.fr`, puis `URL_JEU`, puis le renvoi depuis GitHub (les parties enregistrées sont liées à l'adresse).
+- Teddy ne met pas de nom de domaine : l'adresse officielle devient tournee-generale-solumatic.pages.dev (partage, aperçus, musique) ; l'adresse GitHub reste en ligne, sans renvoi, pour les parties déjà commencées. Le premier projet d'essai (`tournee-generale`, suffixe b07) ne sert plus.

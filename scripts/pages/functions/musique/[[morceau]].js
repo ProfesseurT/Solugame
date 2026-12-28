@@ -5,7 +5,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   const r = await env.ASSETS.fetch(new Request(request.url));
   if (r.status !== 200) return r;
-  const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=2592000', 'X-Content-Type-Options': 'nosniff' });
+  const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', /* (le jeu ouvert ailleurs, l'Artifact d'essai) */ 'Cache-Control': 'public, max-age=2592000', 'X-Content-Type-Options': 'nosniff' });
   const corps = await r.arrayBuffer(), n = corps.byteLength, tete = request.method === 'HEAD';
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
   if (!m || (!m[1] && !m[2])) { h.set('Content-Length', n); return new Response(tete ? null : corps, { headers: h }); }

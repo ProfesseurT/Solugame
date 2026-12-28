@@ -57,7 +57,7 @@ const depart = `(()=>{let p=0;const f=()=>{if(p)return;p=1;${js}};requestAnimati
    Pas de service worker : une version périmée resterait dans les téléphones.
    Règle de vérité : ces textes ne parlent que du jeu, aucune promesse sur nos logiciels. L'adresse est celle de
    textes.js (URL_JEU) : le banc `partage` vérifie qu'elles disent pareil. */
-const URL_JEU = 'https://professeurt.github.io/Solugame/';
+const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
 const OG = {
   titre: 'Tournée générale : le monde ouvert du vigneron et de la vigneronne',
   texte: 'Un village de Loire, des vignes, un tracteur, six missions. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
@@ -115,7 +115,7 @@ const CSP = [
   'style-src \'unsafe-inline\' https://fonts.googleapis.com',
   'font-src https://fonts.gstatic.com',
   'img-src \'self\' data: blob:',
-  'media-src \'self\' blob: https://professeurt.github.io http://127.0.0.1:* http://localhost:*',
+  'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev http://127.0.0.1:* http://localhost:*',
   'frame-src https://tally.so',
   'connect-src \'none\'',
   'manifest-src \'self\'',
