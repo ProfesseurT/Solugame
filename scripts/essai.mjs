@@ -20364,6 +20364,12 @@ if (scenario === 'souterrain') {
     const r = await ev(() => { const S = CL.souterrain, P = S.plan, R = CL.renderer, o = []; CL.jeu.minutes = 1440 + 690; const g0 = R.info.memory.geometries; for (const [n, x, z, h] of [['dépôt', 3, 392, 0], ['rue', 3, 424, 0], ['fûts', -7, 446, -1.57], ['bouteilles', 13, 446, 1.57], ['atelier', 3, 466.4, 0], ['gare', -30, 404.6, -1.57], ['salle des fêtes', 40, 405, 1.57]]) { CL.teleporter(x, z, h); CL.jeu.joueur.placer(x, z, h, P.YS); S.construire(true); CL.step(5); for (let i = 0; i < 80; i++) if (!S.vie.creer(CL.jeu.minutes, true)) break; S.c.cam.pret = false; CL.step(200); R.info.autoReset = false; R.info.reset(); CL.step(0); R.render(CL.scene, CL.camera); const c = R.info.render.calls, t = Math.round(R.info.render.triangles / 1000); R.info.autoReset = true; o.push([`${n} : ${c} appels, ${t} k triangles`, c <= 170 && t <= 900]); } o.push([`géométries ${g0} puis ${R.info.memory.geometries}`, true]); return o; }); for (const [m, c] of r) ok(c, m);
   }
   if (PART.includes('facades')) {
+    // (29/12/2026, Teddy : « bug à la sortie de la carrière, on voit un mur ») de la galerie, le portail ouvert : rien entre l'œil et le quai
+    const bouche = await ev(() => { const S = CL.souterrain, { XP, YS, ZF } = S.plan, J = CL.jeu; CL.teleporter(XP, 372, Math.PI); J.joueur.placer(XP, 372, Math.PI, YS); S.construire(true); CL.step(5); let m = null, n = 0; S.g.traverse(o => { if (o.name === 'souterrain : roche entree') m = o; }); if (!m) return 'pas de roche';
+      const P = m.geometry.attributes.position, I = m.geometry.index, N = I ? I.count : P.count, g = i => (I ? I.getX(i) : i), W = [0, 1, 2];
+      for (let i = 0; i < N; i += 3) { const [x, y, z] = [P.getX.bind(P), P.getY.bind(P), P.getZ.bind(P)].map(f => W.map(k => f(g(i + k)))); if (Math.max(...z) < ZF + 1.2 && Math.max(...x) > XP - 3 && Math.min(...x) < XP + 3 && Math.max(...y) - Math.min(...y) > 0.5 && Math.min(...y) < YS + 4) n++; }
+      return n; });
+    ok(bouche === 0, `le portail ouvert, vu de dedans : aucune paroi de roche en travers (${bouche} triangles)`);
     // la falaise arrête encore, avant d'entrer dans les Caves et après, quelle que soit la sortie (27/12/2026 : les façades de
     // l'est n'arrêtaient personne) ; et l'état du dehors est rendu : boîtes, lampes, extérieur. DEFAUT=facade, DEFAUT=etat
     const r = await ev(DEFAUT => {

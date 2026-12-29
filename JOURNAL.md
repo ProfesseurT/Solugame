@@ -2006,3 +2006,7 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 - Incohérences retirées : tailles posées en caisses sur la roche, fente entre les vantaux du portail, tonneau à pans, volets sans bois, trame du gravier, taches noires au sol de la salle des fêtes.
 - Choix : les textures restent calculées en code, sans photo (règle du projet). Le miroir et les ombres des Caves sont réservés à l'ordinateur ; le téléphone a la roche (en 512), les feuillages, les fumées, les faisceaux et les sons.
 - Vérifié : bancs rive (neuf, six défauts remis, tous vus), noel, budget (plafonds du quai, des textures et des programmes remontés), ouverture, post, loire, caves, rivesud, souterrain, essai-allege. Pas essayé sur un vrai téléphone.
+
+## 29/12/2026 · Un mur à la sortie des Caves
+
+- Signalé par Teddy (capture) : le portail ouvert, vu de dedans, donnait sur une paroi de pierre. Le maillage de l'entrée était fermé de ses quatre côtés ; de dehors la paroi, vue de dos, ne se voyait pas. Elle datait de la construction des Caves. Retirée ; contrôle ajouté au banc `souterrain`, qui échoue sur la version d'avant.

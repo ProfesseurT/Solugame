@@ -95,3 +95,5 @@ Au pied du pont, une remorque qui repart vers l'est attend (quinze secondes au p
 - L'ombre des lampes, sur ordinateur : la carte d'ombre du soleil sert aux Caves quand on y est (main.js `placerLumiere`, `DCAVE` ; `uLampes`, bit 8). La lumière est presque d'aplomb et basse (3,5 m) : plus penchée, son plan de coupe remonte de plusieurs mètres à l'autre bout de la salle, et les tentures jettent de grandes taches noires. Tout meuble ajouté à un bloc porte et reçoit l'ombre tout seul.
 - La piste de la salle des fêtes : un maillage à part (`MAT_CIRE`), reflété par un second `Miroir` (rendu.md), sur ordinateur dès le palier haut.
 - Les faisceaux et les poussières : faisceaux.md. `temoin(leger)` compile les matières neuves derrière l'accueil.
+
+(29/12/2026) `roche('entree')` laisse ouvert le bout du portail (aucun pan de mur en z < ZF + 0,3 qui regarde vers le fond) : une paroi y bouchait la sortie, vue de dedans seulement. Contrôle : banc `souterrain`, PART=facades.

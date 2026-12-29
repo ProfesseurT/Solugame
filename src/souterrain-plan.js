@@ -198,6 +198,7 @@ export function roche(noms) {
       // le mur : de bas en haut, des bancs de 1,1 m ; il ondule, jamais au ras du sol ni de la voûte
       for (let m = 0; m + 1 < M.length; m += 2) {
         let [a, c] = [M[m], M[m + 1]]; penteV((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, g);
+        if (nom === 'entree' && g.z > 0.7 && a[1] < ZF + 0.3 && c[1] < ZF + 0.3) continue; // (29/12/2026 : le bout du portail est ouvert ; une paroi le bouchait, vue de dedans)
         if (nom === 'salle' && a[0] > 62.5 && Math.abs((a[1] + c[1]) / 2 - 383.4) < 1.6) continue; // (la porte de la galerie murée : galerie.js la referme de moellons)
         if ((c[0] - a[0]) * g.z - (c[1] - a[1]) * g.x < 0) [a, c] = [c, a];
         // (une colonne ne dépend que de son point : deux cases voisines ont la même, aucune fente entre elles)
